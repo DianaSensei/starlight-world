@@ -1,0 +1,5 @@
+# Git LFS: only optimized runtime assets live in the repo
+assets/runtime/**/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/runtime/**/*.hdr filter=lfs diff=lfs merge=lfs -text
+assets/runtime/**/*.png filter=lfs diff=lfs merge=lfs -text
+assets/runtime/**/*.ktx2 filter=lfs diff=lfs merge=lfs -text

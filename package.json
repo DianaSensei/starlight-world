@@ -1,0 +1,12 @@
+{
+  "name": "starlight-world",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Starlight World (Village RPG): a 2.5D/3D village RPG that runs in any browser and ships as a DevTool plugin.",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  }
+}
