@@ -6,7 +6,8 @@
   "description": "Starlight World (Village RPG): a 2.5D/3D village RPG that runs in any browser and ships as a DevTool plugin.",
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
-    "typecheck": "echo \"typecheck: enabled in step 3 (no packages yet)\"",
-    "test": "echo \"tests: enabled in step 3 (no packages yet)\""
-  }
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "npm test --workspaces --if-present"
+  },
+  "devDependencies": { "typescript": "^5.6.3" }
 }
