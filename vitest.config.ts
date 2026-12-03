@@ -1,0 +1,20 @@
+import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+import path from 'node:path';
+
+const pkg = (name: string) => path.resolve(import.meta.dirname, 'packages', name, 'src');
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: [
+      { find: /^@starlight\/platform$/, replacement: path.join(pkg('platform'), 'index.ts') },
+      { find: /^@starlight\/(content|sim|runtime|ui)\//, replacement: (_m: string, p: string) => pkg(p) + '/' },
+    ],
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    include: ['packages/**/*.test.{ts,tsx}', 'apps/**/*.test.{ts,tsx}'],
+  },
+});

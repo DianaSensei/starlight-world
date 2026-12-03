@@ -4,10 +4,31 @@
   "version": "0.0.0",
   "type": "module",
   "description": "Starlight World (Village RPG): a 2.5D/3D village RPG that runs in any browser and ships as a DevTool plugin.",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "npm test --workspaces --if-present"
+    "test": "vitest run",
+    "sim": "SIM_REPORT=1 vitest run packages/sim/src/balance.test.ts --reporter=verbose",
+    "story-map": "esbuild tools/story-map.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/story-map.mjs --log-level=error && node /tmp/story-map.mjs",
+    "story-plan": "esbuild tools/story-plan-doc.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/story-plan-doc.mjs --log-level=error && node /tmp/story-plan-doc.mjs"
   },
-  "devDependencies": { "typescript": "^5.6.3" }
+  "devDependencies": {
+    "@pixi/3d": "^0.1.0",
+    "@testing-library/react": "^16.0.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "esbuild": "^0.25.0",
+    "jsdom": "^26.0.0",
+    "pixi.js": "^8.9.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^6.0.0",
+    "vitest": "^3.2.4"
+  }
 }

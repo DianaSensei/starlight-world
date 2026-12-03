@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
@@ -10,7 +14,34 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@starlight/platform": [
+        "./packages/platform/src/index.ts"
+      ],
+      "@starlight/content/*": [
+        "./packages/content/src/*"
+      ],
+      "@starlight/sim/*": [
+        "./packages/sim/src/*"
+      ],
+      "@starlight/runtime/*": [
+        "./packages/runtime/src/*"
+      ],
+      "@starlight/ui/*": [
+        "./packages/ui/src/*"
+      ]
+    }
   },
-  "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/**/*.ts", "apps/**/*.tsx"]
+  "include": [
+    "packages/**/*.ts",
+    "packages/**/*.tsx",
+    "apps/**/*.ts",
+    "apps/**/*.tsx"
+  ],
+  "exclude": [
+    "apps/*/vite.config.ts",
+    "**/*.test.ts",
+    "**/*.test.tsx"
+  ]
 }
