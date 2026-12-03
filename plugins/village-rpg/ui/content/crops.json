@@ -1,0 +1,506 @@
+{
+  "_comment": "Crops. Times are REAL minutes. seasons: 0 spring, 1 summer, 2 autumn, 3 winter. regrowMinutes: after harvest the plant regrows instead of being removed. Edit freely; npm run sim checks the balance.",
+  "crops": [
+    {
+      "id": "turnip",
+      "name": "Củ cải",
+      "seasons": [
+        0
+      ],
+      "growMinutes": 6,
+      "sellPrice": 14,
+      "seedPrice": 6,
+      "xp": 4,
+      "color": "#f2efe4",
+      "leaf": "#6fae4f",
+      "shape": "root"
+    },
+    {
+      "id": "wheat",
+      "name": "Lúa mì",
+      "seasons": [
+        0,
+        1,
+        2
+      ],
+      "growMinutes": 10,
+      "sellPrice": 22,
+      "seedPrice": 9,
+      "xp": 6,
+      "color": "#e2bf5a",
+      "leaf": "#9fbf55",
+      "shape": "wheat"
+    },
+    {
+      "id": "tomato",
+      "name": "Cà chua",
+      "seasons": [
+        0,
+        1
+      ],
+      "growMinutes": 18,
+      "regrowMinutes": 9,
+      "sellPrice": 30,
+      "seedPrice": 24,
+      "xp": 8,
+      "color": "#e0473a",
+      "leaf": "#4f8f3a",
+      "shape": "bush"
+    },
+    {
+      "id": "pumpkin",
+      "name": "Bí ngô",
+      "seasons": [
+        1,
+        2
+      ],
+      "growMinutes": 30,
+      "sellPrice": 100,
+      "seedPrice": 40,
+      "xp": 16,
+      "color": "#e8892c",
+      "leaf": "#5b8c3a",
+      "shape": "gourd"
+    },
+    {
+      "id": "carrot",
+      "name": "Cà rốt",
+      "seasons": [
+        0,
+        2
+      ],
+      "growMinutes": 8,
+      "sellPrice": 20,
+      "seedPrice": 8,
+      "xp": 5,
+      "color": "#f08a2a",
+      "leaf": "#6fae4f",
+      "shape": "carrot"
+    },
+    {
+      "id": "potato",
+      "name": "Khoai tây",
+      "seasons": [
+        0,
+        2
+      ],
+      "growMinutes": 14,
+      "sellPrice": 34,
+      "seedPrice": 14,
+      "xp": 7,
+      "color": "#c9a26a",
+      "leaf": "#5f9a45",
+      "shape": "tuber"
+    },
+    {
+      "id": "strawberry",
+      "name": "Dâu tây",
+      "seasons": [
+        0
+      ],
+      "growMinutes": 16,
+      "sellPrice": 28,
+      "seedPrice": 22,
+      "xp": 8,
+      "color": "#e03a52",
+      "leaf": "#4f9a40",
+      "shape": "berry",
+      "regrowMinutes": 8
+    },
+    {
+      "id": "cabbage",
+      "name": "Bắp cải",
+      "seasons": [
+        0,
+        2
+      ],
+      "growMinutes": 20,
+      "sellPrice": 48,
+      "seedPrice": 20,
+      "xp": 9,
+      "color": "#8ccf6a",
+      "leaf": "#5fae4a",
+      "shape": "head"
+    },
+    {
+      "id": "corn",
+      "name": "Bắp ngô",
+      "seasons": [
+        1
+      ],
+      "growMinutes": 24,
+      "sellPrice": 46,
+      "seedPrice": 30,
+      "xp": 10,
+      "color": "#f2d34a",
+      "leaf": "#7fae48",
+      "shape": "stalk",
+      "regrowMinutes": 12
+    },
+    {
+      "id": "eggplant",
+      "name": "Cà tím",
+      "seasons": [
+        1
+      ],
+      "growMinutes": 20,
+      "sellPrice": 36,
+      "seedPrice": 26,
+      "xp": 9,
+      "color": "#6a3a8a",
+      "leaf": "#4f8f3a",
+      "shape": "bush",
+      "regrowMinutes": 10
+    },
+    {
+      "id": "melon",
+      "name": "Dưa hấu",
+      "seasons": [
+        1
+      ],
+      "growMinutes": 34,
+      "sellPrice": 120,
+      "seedPrice": 48,
+      "xp": 18,
+      "color": "#3f9a4a",
+      "leaf": "#4f8f3a",
+      "shape": "gourd"
+    },
+    {
+      "id": "sweetpotato",
+      "name": "Khoai lang",
+      "seasons": [
+        2
+      ],
+      "growMinutes": 18,
+      "sellPrice": 42,
+      "seedPrice": 18,
+      "xp": 8,
+      "color": "#c0532a",
+      "leaf": "#6f9a45",
+      "shape": "tuber"
+    },
+    {
+      "id": "kale",
+      "name": "Cải xoăn",
+      "seasons": [
+        2,
+        3
+      ],
+      "growMinutes": 12,
+      "sellPrice": 30,
+      "seedPrice": 10,
+      "xp": 6,
+      "color": "#3f8f5a",
+      "leaf": "#3a7a4a",
+      "shape": "head"
+    },
+    {
+      "id": "garlic",
+      "name": "Tỏi",
+      "seasons": [
+        3
+      ],
+      "growMinutes": 16,
+      "sellPrice": 38,
+      "seedPrice": 12,
+      "xp": 7,
+      "color": "#f4efe0",
+      "leaf": "#6f9a55",
+      "shape": "root"
+    },
+    {
+      "id": "onion",
+      "name": "Hành tây",
+      "seasons": [
+        3,
+        0
+      ],
+      "growMinutes": 14,
+      "sellPrice": 32,
+      "seedPrice": 12,
+      "xp": 6,
+      "color": "#e2c88a",
+      "leaf": "#6f9a55",
+      "shape": "root"
+    },
+    {
+      "id": "butternut",
+      "name": "Bí đao vàng",
+      "seasons": [
+        2,
+        3
+      ],
+      "growMinutes": 28,
+      "sellPrice": 90,
+      "seedPrice": 36,
+      "xp": 14,
+      "color": "#e0a840",
+      "leaf": "#5b8c3a",
+      "shape": "gourd"
+    },
+    {
+      "id": "oak",
+      "name": "Cây sồi",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 36,
+      "regrowMinutes": 24,
+      "sellPrice": 1,
+      "seedPrice": 30,
+      "xp": 6,
+      "color": "#6a8a3a",
+      "leaf": "#4f8f3a",
+      "shape": "tree",
+      "yields": {
+        "res:log": 4
+      }
+    },
+    {
+      "id": "pinetree",
+      "name": "Cây thông",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 44,
+      "regrowMinutes": 30,
+      "sellPrice": 1,
+      "seedPrice": 40,
+      "xp": 7,
+      "color": "#2f6a44",
+      "leaf": "#2f6a44",
+      "shape": "tree",
+      "yields": {
+        "res:log": 5
+      }
+    },
+    {
+      "id": "hedge",
+      "name": "Bụi rào",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 16,
+      "regrowMinutes": 10,
+      "sellPrice": 1,
+      "seedPrice": 18,
+      "xp": 4,
+      "color": "#3f7a34",
+      "leaf": "#3f7a34",
+      "shape": "hedge",
+      "yields": {
+        "mat:fence": 2
+      }
+    },
+    {
+      "id": "meadowgrass",
+      "name": "Cỏ chăn nuôi",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 8,
+      "regrowMinutes": 4,
+      "sellPrice": 1,
+      "seedPrice": 4,
+      "xp": 2,
+      "color": "#9acb55",
+      "leaf": "#7fb046",
+      "shape": "grass",
+      "yields": {
+        "res:hay": 3
+      }
+    },
+    {
+      "id": "radish",
+      "name": "Củ cải đỏ",
+      "seasons": [
+        0,
+        2
+      ],
+      "growMinutes": 8,
+      "sellPrice": 18,
+      "seedPrice": 6,
+      "xp": 3,
+      "color": "#e0506a",
+      "leaf": "#7fb046",
+      "shape": "root"
+    },
+    {
+      "id": "pepper",
+      "name": "Ớt chuông",
+      "seasons": [
+        1
+      ],
+      "growMinutes": 20,
+      "sellPrice": 52,
+      "seedPrice": 18,
+      "xp": 7,
+      "color": "#e8452c",
+      "leaf": "#6a9a3a",
+      "shape": "bush"
+    },
+    {
+      "id": "sunflower",
+      "name": "Hướng dương",
+      "seasons": [
+        1,
+        2
+      ],
+      "growMinutes": 16,
+      "sellPrice": 40,
+      "seedPrice": 14,
+      "xp": 6,
+      "color": "#f2c230",
+      "leaf": "#6f9a3a",
+      "shape": "head"
+    },
+    {
+      "id": "blueberry",
+      "name": "Việt quất",
+      "seasons": [
+        0,
+        1
+      ],
+      "growMinutes": 24,
+      "sellPrice": 70,
+      "seedPrice": 24,
+      "xp": 8,
+      "color": "#4a5cc8",
+      "leaf": "#4f8a46",
+      "shape": "berry"
+    },
+    {
+      "id": "beet",
+      "name": "Củ dền",
+      "seasons": [
+        2,
+        3
+      ],
+      "growMinutes": 14,
+      "sellPrice": 34,
+      "seedPrice": 11,
+      "xp": 5,
+      "color": "#a02858",
+      "leaf": "#7a9a46",
+      "shape": "root"
+    },
+    {
+      "id": "rice",
+      "name": "Lúa nước",
+      "seasons": [
+        0,
+        1
+      ],
+      "growMinutes": 18,
+      "sellPrice": 44,
+      "seedPrice": 15,
+      "xp": 6,
+      "color": "#e8e0b0",
+      "leaf": "#8fb04a",
+      "shape": "wheat"
+    },
+    {
+      "id": "ash_sprout",
+      "name": "Cây tro",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 14,
+      "sellPrice": 48,
+      "seedPrice": 30,
+      "xp": 8,
+      "color": "#8a7f7a",
+      "leaf": "#5b6b52",
+      "shape": "root",
+      "rare": true
+    },
+    {
+      "id": "serpent_root",
+      "name": "Rễ xà",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 20,
+      "sellPrice": 70,
+      "seedPrice": 40,
+      "xp": 10,
+      "color": "#4f6a3a",
+      "leaf": "#2f4a2a",
+      "shape": "root",
+      "rare": true
+    },
+    {
+      "id": "night_lotus",
+      "name": "Sen đêm",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 24,
+      "sellPrice": 85,
+      "seedPrice": 45,
+      "xp": 12,
+      "color": "#6a5a9a",
+      "leaf": "#3a4a6a",
+      "shape": "root",
+      "rare": true
+    },
+    {
+      "id": "stone_bloom",
+      "name": "Hoa đá",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 28,
+      "sellPrice": 95,
+      "seedPrice": 50,
+      "xp": 14,
+      "color": "#8a8f9a",
+      "leaf": "#5a6a62",
+      "shape": "root",
+      "rare": true
+    },
+    {
+      "id": "dragon_fire",
+      "name": "Hoa Lửa Rồng",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 30,
+      "sellPrice": 120,
+      "seedPrice": 60,
+      "xp": 16,
+      "color": "#e0602a",
+      "leaf": "#8a2a1a",
+      "shape": "root",
+      "rare": true
+    }
+  ]
+}

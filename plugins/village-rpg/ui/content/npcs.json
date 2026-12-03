@@ -1,0 +1,2306 @@
+{
+  "_comment": "Village residents. places: tiles the resident walks between; schedule: hour ranges (game time) → place. loves/likes: gift item keys ('crop:<id>' = any quality). requests: one is picked each day; the player delivers it at the notice board or to the resident. dailySales: what the resident sells to the market each game day (pushes those prices down a little). contribution: what the resident puts into the beacon each game day while a stage is open. stamina: talking to this resident once a day restores stamina.",
+  "pointsPerHeart": 10,
+  "maxHearts": 10,
+  "talkPoints": 2,
+  "giftPoints": {
+    "loved": 8,
+    "liked": 4,
+    "other": 1
+  },
+  "requestPoints": 6,
+  "residents": [
+    {
+      "id": "healer",
+      "name": "Ilva",
+      "job": "Người giữ đèn",
+      "places": {
+        "home": [
+          14,
+          7
+        ],
+        "work": [
+          13,
+          10
+        ],
+        "market": [
+          15,
+          10
+        ]
+      },
+      "schedule": [
+        [
+          6,
+          12,
+          "work"
+        ],
+        [
+          12,
+          14,
+          "market"
+        ],
+        [
+          14,
+          19,
+          "work"
+        ],
+        [
+          19,
+          6,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:pumpkin_pie",
+        "food:tomato_soup",
+        "food:milk_pudding"
+      ],
+      "likes": [
+        "food:bread",
+        "crop:turnip",
+        "food:grilled_fish"
+      ],
+      "stamina": 15,
+      "requests": [
+        {
+          "item": "food:bread",
+          "qty": 1,
+          "gold": 70
+        },
+        {
+          "item": "mat:plank",
+          "qty": 4,
+          "gold": 70
+        },
+        {
+          "item": "crop:turnip",
+          "qty": 4,
+          "gold": 70
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Đèn tắt từ mùa đông năm ngoái. Từ đó bóng tối cứ bò sát bìa rừng.",
+          "Con không phải người đầu tiên được gọi tới đây. Bà chỉ mong con là người ở lại."
+        ],
+        "3": [
+          "Nhờ con mà dân làng dám ra đồng lúc chạng vạng.",
+          "Bà giữ mấy trang nhật ký của những người đến trước. Khi nào con thấy sẵn sàng thì đọc."
+        ],
+        "6": [
+          "Hồi xưa ánh đèn chạm tới tận cây cầu đá. Biết đâu mình làm lại được."
+        ],
+        "from:lamp_night": [
+          "Bà không ngủ nổi từ đêm đó. Con cũng nên nghỉ."
+        ],
+        "from:crag_peak": [
+          "Lira lạnh quá. Bà đắp cho em ba lớp chăn mà tay em vẫn lạnh. Có gì đó không đúng."
+        ],
+        "from:ash_fade": [
+          "Lira lạnh dần. Bà đắp ba lớp chăn mà tay em vẫn lạnh. Bà biết đó là gì, và bà ghét việc mình biết."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Bà giữ đèn bao lâu rồi?",
+          "say": "Lâu lắm. Bà đếm mùa đông chứ không đếm năm.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Ngọn đèn này là gì vậy?",
+          "say": "Nó là ngọn thứ bảy trong bảy ngọn từng giữ {lore.dark}. Sáu ngọn kia tắt cả rồi.",
+          "minHearts": 3
+        },
+        {
+          "ask": "Bà có hối tiếc điều gì không?",
+          "say": "Bà tiếc là không nhờ ai giúp sớm hơn. Nhưng rồi con tới.",
+          "minHearts": 6
+        }
+      ]
+    },
+    {
+      "id": "farmer",
+      "name": "Pell",
+      "job": "Nông dân",
+      "places": {
+        "home": [
+          19,
+          19
+        ],
+        "work": [
+          20,
+          21
+        ],
+        "market": [
+          16,
+          12
+        ]
+      },
+      "schedule": [
+        [
+          5,
+          11,
+          "work"
+        ],
+        [
+          11,
+          13,
+          "market"
+        ],
+        [
+          13,
+          18,
+          "work"
+        ],
+        [
+          18,
+          5,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:turnip_stew",
+        "crop:pumpkin"
+      ],
+      "likes": [
+        "crop:wheat",
+        "food:bread"
+      ],
+      "requests": [
+        {
+          "item": "crop:wheat",
+          "qty": 5,
+          "gold": 80
+        },
+        {
+          "item": "mat:fence",
+          "qty": 1,
+          "gold": 60
+        },
+        {
+          "item": "res:log",
+          "qty": 6,
+          "gold": 45
+        },
+        {
+          "item": "fish:perch",
+          "qty": 2,
+          "gold": 50
+        }
+      ],
+      "dailySales": {
+        "crop:wheat": 4,
+        "crop:turnip": 3
+      },
+      "lines": {
+        "0": [
+          "Lúa đâu có lớn nhanh hơn vì mình đứng nhìn.",
+          "Hạt giống thì tôi bán. Muốn bán nông sản thì đi tìm Mira."
+        ],
+        "3": [
+          "Ruộng của bạn dạo này khá đấy. Nhớ tưới đều tay.",
+          "Đất phía nam bỏ hoang lâu rồi. Thuê đi cho có hơi người."
+        ],
+        "6": [
+          "Hồi nhỏ tôi thấy một lần ánh đèn xanh. Lạnh mà ấm, tả không ra."
+        ],
+        "from:forest_mist": [
+          "Sương ngoài ruộng dày hơn mọi năm. Cây trồng không héo, nhưng cứ chậm lớn như đang chờ gì đó."
+        ],
+        "from:crag_dig": [
+          "Tiếng đập dưới núi làm gà mái không đẻ. Tôi nói thế để bạn biết đừng bỏ qua."
+        ],
+        "from:ash_field": [
+          "Đất phía nam ấm hơn mọi năm. Cây ở đó chín sớm một tuần. Tôi không biết nên mừng hay lo."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Năm nay mùa màng sao rồi?",
+          "say": "Tàm tạm. Đất ở đây hiền, chỉ cần người chịu khó.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Ông sống ở đây từ bao giờ?",
+          "say": "Từ hồi tóc còn đen. Tôi thấy cái đèn cháy rồi tắt không chỉ một lần.",
+          "minHearts": 3
+        }
+      ]
+    },
+    {
+      "id": "smith",
+      "name": "Borra",
+      "job": "Thợ rèn",
+      "places": {
+        "home": [
+          7,
+          8
+        ],
+        "work": [
+          7,
+          7
+        ],
+        "market": [
+          15,
+          11
+        ]
+      },
+      "schedule": [
+        [
+          7,
+          12,
+          "work"
+        ],
+        [
+          12,
+          13,
+          "market"
+        ],
+        [
+          13,
+          20,
+          "work"
+        ],
+        [
+          20,
+          7,
+          "home"
+        ]
+      ],
+      "loves": [
+        "res:stone",
+        "food:pumpkin_pie"
+      ],
+      "likes": [
+        "food:bread",
+        "mat:plank",
+        "food:grilled_fish",
+        "food:omelette"
+      ],
+      "requests": [
+        {
+          "item": "res:stone",
+          "qty": 6,
+          "gold": 60
+        },
+        {
+          "item": "res:log",
+          "qty": 8,
+          "gold": 55
+        },
+        {
+          "item": "food:turnip_stew",
+          "qty": 2,
+          "gold": 80
+        }
+      ],
+      "dailySales": {
+        "res:stone": 3
+      },
+      "lines": {
+        "0": [
+          "Lò chưa đỏ lại được. Thiếu đá, thiếu than, thiếu cả người.",
+          "Gom đá cho tôi đi, tôi rèn cho bạn cái cuốc ra hồn."
+        ],
+        "3": [
+          "Đá bạn mang về tốt đấy. Mùa sau lò mở.",
+          "Cẩn thận ngoài vùng hoang. Ở đó sắt cũng gỉ nhanh hơn."
+        ],
+        "6": [
+          "Cái búa của tôi nhớ từng nhát gõ. Còn bạn nhớ được gì từ chỗ bạn đến?"
+        ],
+        "from:forest_mist": [
+          "Người Sương Mai tới mua đinh mà không dám ở lại. Họ bảo đường về cứ dẫn họ quay vòng."
+        ],
+        "from:crag_dig": [
+          "Quặng từ núi về hôm nay có vị lạ, như đá đang nhớ gì đó."
+        ],
+        "from:ash_field": [
+          "Tro từ Đồng Tro về làng làm lò rèn bám bụi đỏ. Tôi nghĩ thép mới sẽ tốt, mà tôi không biết vì sao."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Bên này rèn được những gì?",
+          "say": "Dao, cuốc, kiếm, giáp. Có sắt với vàng là tôi rèn.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Thép nào tốt nhất?",
+          "say": "Thép tôi luyện qua lửa của {boss.ash}. Nghe nói chỉ ai tới tận đó mới lấy được.",
+          "minHearts": 4
+        }
+      ]
+    },
+    {
+      "id": "merchant",
+      "name": "Mira",
+      "job": "Thương nhân",
+      "places": {
+        "home": [
+          16,
+          13
+        ],
+        "work": [
+          14,
+          13
+        ],
+        "market": [
+          14,
+          13
+        ]
+      },
+      "schedule": [
+        [
+          7,
+          20,
+          "work"
+        ],
+        [
+          20,
+          7,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:tomato_soup",
+        "mat:fence",
+        "fish:koi"
+      ],
+      "likes": [
+        "crop:tomato",
+        "food:bread"
+      ],
+      "requests": [
+        {
+          "item": "food:bread",
+          "qty": 2,
+          "gold": 130
+        },
+        {
+          "item": "mat:plank",
+          "qty": 3,
+          "gold": 55
+        },
+        {
+          "item": "crop:turnip",
+          "qty": 6,
+          "gold": 110
+        },
+        {
+          "item": "animal:egg",
+          "qty": 3,
+          "gold": 70
+        }
+      ],
+      "dailySales": {
+        "food:bread": 1
+      },
+      "lines": {
+        "0": [
+          "Giá mỗi ngày mỗi khác, tùy người mua người bán. Bán dồn một món thì giá tụt.",
+          "Đồ nấu sẵn bán được giá hơn nông sản thô."
+        ],
+        "3": [
+          "Có khách lạ hỏi mua ván gỗ. Làng mình làm ăn được rồi.",
+          "Đừng bán dồn một món, bán xen kẽ mới lời."
+        ],
+        "6": [
+          "Tôi buôn qua nhiều làng rồi, chưa làng nào giữ lửa giỏi như ở đây."
+        ],
+        "from:forest_mist": [
+          "Thương nhân qua đây ít hẳn. Ai cũng kể đường biến mất, mà chẳng ai dám nói ai làm."
+        ],
+        "from:crag_peak": [
+          "Có tin Lira ngất trên đường xuống núi. Bạn đừng quên mang cô ấy đi nghỉ."
+        ],
+        "from:ash_dragon": [
+          "Có tin rồng bị xích. Tôi bán đồ cho cả hai phe nên tôi không nói gì cả."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Bà buôn những gì?",
+          "say": "Đủ thứ, miễn có người mua. Có đường là có hàng.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Có chỗ nào đáng đi buôn không?",
+          "say": "Phía nam, chỗ {region.desert} giáp {region.valley}. Chưa ai dám đi xa tới đó.",
+          "minHearts": 4
+        }
+      ]
+    },
+    {
+      "id": "guard",
+      "name": "Kael",
+      "job": "Lính gác cầu",
+      "places": {
+        "home": [
+          23,
+          10
+        ],
+        "work": [
+          24,
+          12
+        ],
+        "market": [
+          16,
+          11
+        ]
+      },
+      "schedule": [
+        [
+          6,
+          12,
+          "work"
+        ],
+        [
+          12,
+          13,
+          "market"
+        ],
+        [
+          13,
+          22,
+          "work"
+        ],
+        [
+          22,
+          6,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:fish_soup",
+        "food:pumpkin_pie",
+        "gear:fang_charm"
+      ],
+      "likes": [
+        "food:bread",
+        "food:grilled_fish",
+        "mat:iron_bar"
+      ],
+      "stamina": 10,
+      "requests": [
+        {
+          "item": "res:slime_gel",
+          "qty": 3,
+          "gold": 60
+        },
+        {
+          "item": "food:bread",
+          "qty": 1,
+          "gold": 70
+        },
+        {
+          "item": "res:wolf_pelt",
+          "qty": 1,
+          "gold": 80
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Cầu đá này dẫn sang rừng hoang. Từ lúc đèn tắt, sau chạng vạng không ai dám qua.",
+          "Thấy chất nhờn thì đừng đứng yên. Chúng nảy lên trước khi đánh. Lúc đó lùi là kịp."
+        ],
+        "3": [
+          "Ban đêm có mấy cái bóng đi lang thang ngoài kia. Mang theo thuốc, đừng đi sâu một mình.",
+          "Ngày xưa có một người được gọi tới, dựng trại bên kia sông. Tôi chưa thấy ông ấy quay về."
+        ],
+        "6": [
+          "Bạn đánh ra dáng lính gác rồi đó. Biết đâu có ngày mình dời hàng rào ra tận rìa rừng sâu."
+        ],
+        "from:lamp_night": [
+          "Họ sẽ quay lại. Tôi chưa biết khi nào."
+        ],
+        "from:crag_dig": [
+          "Hội Gãy Xích. Tôi từng nghe tên đó trong báo cáo, và mỗi lần là một trang bị gạch đen."
+        ],
+        "from:ash_dragon": [
+          "Ta nghe nói chuỗi ấn trên cổ con rồng là của Hội đồng. Ta chưa dám tin."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Ông gác cầu này lâu chưa?",
+          "say": "Bốn chục năm. Cái giáp tôi mặc còn cũ hơn bạn.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Ông sợ gì nhất?",
+          "say": "Quái thì không. Tôi sợ ngày đèn tắt mà chẳng ai nhớ làng này từng sáng.",
+          "minHearts": 4
+        }
+      ]
+    },
+    {
+      "id": "herbalist",
+      "name": "Thessa",
+      "job": "Người hái thuốc",
+      "places": {
+        "home": [
+          2,
+          13
+        ],
+        "work": [
+          2,
+          11
+        ],
+        "market": [
+          15,
+          12
+        ]
+      },
+      "schedule": [
+        [
+          6,
+          10,
+          "work"
+        ],
+        [
+          10,
+          14,
+          "market"
+        ],
+        [
+          14,
+          19,
+          "work"
+        ],
+        [
+          19,
+          6,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:milk_pudding",
+        "food:omelette",
+        "res:shadow_essence"
+      ],
+      "likes": [
+        "crop:tomato",
+        "res:herb",
+        "fish:trout"
+      ],
+      "stamina": 10,
+      "requests": [
+        {
+          "item": "res:herb",
+          "qty": 4,
+          "gold": 50
+        },
+        {
+          "item": "crop:tomato",
+          "qty": 2,
+          "gold": 60
+        },
+        {
+          "item": "animal:egg",
+          "qty": 2,
+          "gold": 60
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Thảo dược mọc quanh bìa làng, ra rừng hoang còn nhiều hơn. Hai nhánh là đủ pha một ấm trà.",
+          "Nhựa chất nhờn trộn thảo dược ra thuốc hồi máu. Nghe ghê nhưng hiệu quả."
+        ],
+        "3": [
+          "Người cắm trại bên kia sông từng mua thuốc của mẹ tôi. Ông ấy nói đang đi tìm một người gọi.",
+          "Bóng ma chỉ ra khi trời tối. Tinh chất của chúng lạnh như sương sớm."
+        ],
+        "6": [
+          "Bạn như người trong làng rồi. Tôi để dành cho bạn mấy nhánh thảo dược tốt nhất."
+        ],
+        "from:swamp_body": [
+          "Torvin chết nhẹ lắm, không vết thương. Thuốc nào làm người ta chết nhẹ vậy, tôi không biết."
+        ],
+        "from:crag_trapped": [
+          "Người dưới hầm bị bụi đá vào phổi. Tôi pha thuốc cả đêm. Bạn mang cho họ thêm thảo dược nhé."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Cây nào chữa được vết thương?",
+          "say": "Lá thuốc mọc ven rừng. Hái buổi sáng là mạnh nhất.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Cô học nghề này từ ai?",
+          "say": "Từ một người đến trước bạn. Ông ấy dạy tôi nhìn cây kỹ rồi mới hái.",
+          "minHearts": 3
+        }
+      ]
+    },
+    {
+      "id": "hermit",
+      "name": "Orrin",
+      "job": "Ẩn sĩ đầm lầy",
+      "places": {
+        "home": [
+          55,
+          63
+        ],
+        "work": [
+          54,
+          63
+        ],
+        "market": [
+          56,
+          64
+        ]
+      },
+      "schedule": [
+        [
+          6,
+          11,
+          "work"
+        ],
+        [
+          11,
+          13,
+          "market"
+        ],
+        [
+          13,
+          20,
+          "work"
+        ],
+        [
+          20,
+          6,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:herb_tea",
+        "res:shadow_essence",
+        "food:milk_pudding"
+      ],
+      "likes": [
+        "res:herb",
+        "fish:catfish",
+        "food:fish_soup"
+      ],
+      "stamina": 12,
+      "requests": [
+        {
+          "item": "res:slime_gel",
+          "qty": 4,
+          "gold": 70
+        },
+        {
+          "item": "res:herb",
+          "qty": 5,
+          "gold": 60
+        },
+        {
+          "item": "fish:catfish",
+          "qty": 1,
+          "gold": 80
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Ít ai tới đây. Sương nuốt dấu chân, còn thứ ở giữa đầm thì nuốt người.",
+          "Ngươi có mùi của làng. Ngồi đi, ta pha trà thảo dược."
+        ],
+        "3": [
+          "Mẹ Đầm đâu phải quái thường. Bà ta là cái đầm đã tỉnh dậy, vì đèn làng sáng hơn mọi đêm.",
+          "Người cắm trại bên rừng từng ghé đây xin thuốc. Ông ấy bảo còn một ngôi đền trên đồng tro, nơi ngọn lửa đầu tiên được thắp."
+        ],
+        "6": [
+          "Ngươi mà hạ được bà ta thì đầm sẽ ngủ lại. Mang theo thuốc, đừng đánh lúc sương dày."
+        ],
+        "from:swamp_mother": [
+          "Ngươi đã làm một việc mà ta đợi cả đời. Ta sẽ làm thuốc cho ngươi, miễn ngươi đừng hỏi ta vì sao ta biết đọc dòng chảy."
+        ],
+        "from:ash_dragon": [
+          "Rồng bị giữ. Tôi biết từ lâu. Tôi không nói, vì ta cũng đang bị giữ."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Sao ông sống một mình giữa đầm?",
+          "say": "Ở một mình mới nghe được nước nói.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Nước nói gì?",
+          "say": "Nó nhớ. Nhớ hoài, mà nhớ thì đau.",
+          "minHearts": 3
+        },
+        {
+          "ask": "Ông giúp tôi pha thuốc được không?",
+          "say": "Được. Mang thảo dược và than tới, ta đổi cho ngươi thuốc hồi sức. Ta già rồi nhưng tay chưa quên công thức nào.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Con ếch ở lều ông là sao?",
+          "say": "Nó chỉ ăn bánh mì. Mà bánh nào cũng chọn đúng loại. Ngươi thấy lạ không? Ta thấy lạ lắm.",
+          "minHearts": 0
+        }
+      ]
+    },
+    {
+      "id": "miner",
+      "name": "Tor",
+      "job": "Thợ mỏ",
+      "places": {
+        "home": [
+          73,
+          22
+        ],
+        "work": [
+          72,
+          22
+        ],
+        "market": [
+          74,
+          23
+        ]
+      },
+      "schedule": [
+        [
+          6,
+          12,
+          "work"
+        ],
+        [
+          12,
+          14,
+          "market"
+        ],
+        [
+          14,
+          20,
+          "work"
+        ],
+        [
+          20,
+          6,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:pumpkin_pie",
+        "mat:iron_bar",
+        "gear:iron_sword"
+      ],
+      "likes": [
+        "food:bread",
+        "res:iron_ore",
+        "food:grilled_fish"
+      ],
+      "stamina": 10,
+      "requests": [
+        {
+          "item": "res:iron_ore",
+          "qty": 6,
+          "gold": 90
+        },
+        {
+          "item": "food:bread",
+          "qty": 2,
+          "gold": 110
+        },
+        {
+          "item": "res:wolf_pelt",
+          "qty": 2,
+          "gold": 100
+        }
+      ],
+      "dailySales": {
+        "mat:iron_bar": 2
+      },
+      "lines": {
+        "0": [
+          "Núi này nhiều quặng hơn làng bạn cần. Chỉ có sói tuyết là phiền.",
+          "Lấy được quặng thì mang tới, tôi đổi thỏi sắt cho. Đỡ phải vác về lò rèn."
+        ],
+        "3": [
+          "Phía đông là đồng tro. Đêm đến thấy lửa lập lòe trên đền, như có ai còn giữ nó cháy.",
+          "Kael gửi lời hỏi thăm hả? Bảo hắn dời hàng rào lên tận đây đi."
+        ],
+        "6": [
+          "Bạn mặc giáp sắt vào thì sói tuyết chỉ biết đứng nhìn. Tôi bán giá tốt."
+        ],
+        "from:swamp_body": [
+          "Dưới hầm tôi nghe nhiều thứ. Hôm nay nghe cả tiếng người tranh nhau chuyện ai sẽ bị ghi tên tiếp."
+        ],
+        "from:crag_trapped": [
+          "Dưới đó tối lắm. Tôi vẫn thấy tối khi nhắm mắt. Cảm ơn bạn, thật đấy."
+        ],
+        "from:ash_field": [
+          "Dưới Đồng Tro cũng có hầm. Tôi nghe tiếng gõ dưới đó, mà không phải của thợ."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Quặng ở đây sao rồi?",
+          "say": "Sắt thì nhiều, than thì ít. Mà làng cần than hơn.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Ông ở đây một mình à?",
+          "say": "Hồi trước có mười người. Giờ có cái lò, với bạn đang đứng đó.",
+          "minHearts": 3
+        }
+      ]
+    },
+    {
+      "id": "builder",
+      "name": "Bram",
+      "job": "Thợ xây",
+      "places": {
+        "home": [
+          10,
+          12
+        ],
+        "work": [
+          11,
+          12
+        ],
+        "market": [
+          13,
+          13
+        ]
+      },
+      "schedule": [
+        [
+          7,
+          12,
+          "work"
+        ],
+        [
+          12,
+          14,
+          "market"
+        ],
+        [
+          14,
+          19,
+          "work"
+        ],
+        [
+          19,
+          7,
+          "home"
+        ]
+      ],
+      "loves": [
+        "mat:brick",
+        "food:baked_potato"
+      ],
+      "likes": [
+        "res:stone",
+        "mat:plank",
+        "food:bread",
+        "food:corn_bread"
+      ],
+      "stamina": 15,
+      "requests": [
+        {
+          "item": "mat:plank",
+          "qty": 6,
+          "gold": 85
+        },
+        {
+          "item": "res:stone",
+          "qty": 8,
+          "gold": 80
+        },
+        {
+          "item": "mat:brick",
+          "qty": 3,
+          "gold": 120
+        }
+      ],
+      "dailySales": {
+        "mat:plank": 2
+      },
+      "lines": {
+        "0": [
+          "Làng có đất, có đá, có gỗ. Chỉ thiếu người biết đặt chúng cạnh nhau.",
+          "Cần xây gì cứ hỏi. Gạch tôi xây không bị cong."
+        ],
+        "3": [
+          "Giếng, cầu, đường lát, cái nào cũng đáng làm. Có nước và có lối đi thì mới thành làng.",
+          "Lò nung của bạn chạy ổn chứ? Gạch tốt thì mùa mưa không dột."
+        ],
+        "6": [
+          "Hồi trước tôi xây ở thành phố lớn. Ở đây viên gạch nào cũng có tên người đặt."
+        ],
+        "from:forest_mist": [
+          "Rào dựng xong thì sương khựng lại. Tôi không hiểu vì sao, nhưng tôi không hỏi."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Ông xây được gì?",
+          "say": "Rào, đèn, giếng, chuồng, nhà. Có ván, đá và chỗ đất là xây.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Làng này rồi sẽ lớn tới đâu?",
+          "say": "Đèn sáng thì người về. Người về thì làng rộng ra.",
+          "minHearts": 3
+        }
+      ]
+    },
+    {
+      "id": "hunter",
+      "name": "Sera",
+      "job": "Thợ săn",
+      "places": {
+        "home": [
+          22,
+          13
+        ],
+        "work": [
+          23,
+          11
+        ],
+        "market": [
+          22,
+          14
+        ]
+      },
+      "schedule": [
+        [
+          7,
+          12,
+          "work"
+        ],
+        [
+          12,
+          14,
+          "market"
+        ],
+        [
+          14,
+          19,
+          "work"
+        ],
+        [
+          19,
+          7,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:smoked_fish",
+        "food:heal_potion"
+      ],
+      "likes": [
+        "food:grilled_fish",
+        "food:bread",
+        "mat:iron_bar"
+      ],
+      "stamina": 15,
+      "requests": [
+        {
+          "item": "res:wolf_pelt",
+          "qty": 3,
+          "gold": 130
+        },
+        {
+          "item": "res:slime_gel",
+          "qty": 5,
+          "gold": 75
+        },
+        {
+          "item": "res:wolf_fang",
+          "qty": 2,
+          "gold": 105
+        }
+      ],
+      "dailySales": {
+        "res:bone": 2
+      },
+      "lines": {
+        "0": [
+          "Tôi theo dấu sói từ bên kia sông. Trời tối đừng đi một mình.",
+          "Mang da với nanh về đây, tôi trả đàng hoàng."
+        ],
+        "3": [
+          "Bạn đánh khá hơn rồi. Nhớ lăn tránh đúng lúc, đừng cố chịu đòn.",
+          "Đầm lầy có thứ lạ. Mang theo thuốc."
+        ],
+        "6": [
+          "Có con quái trên núi tôi theo cả năm nay. Hẹn bạn một ngày đi cùng."
+        ],
+        "from:forest_mist": [
+          "Dấu thú trong rừng đổi hướng hết. Tôi đi cùng một lối cả chục năm mà nay lạc."
+        ],
+        "from:crag_peak": [
+          "Dấu chân trên đỉnh núi chỉ có một đôi. Người ở trên đó không đi lại nhiều."
+        ],
+        "from:ash_field": [
+          "Dấu chân ở Đồng Tro dẫn thẳng tới những bức tượng, rồi mất. Tôi không dám đi tiếp."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Con mồi nào khó săn nhất?",
+          "say": "Sói. Chúng đói đã đành, còn nhớ mặt thợ săn nữa.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Cô săn một mình à?",
+          "say": "Hiếm khi. Mà đi với bạn thì chắc ăn hơn.",
+          "minHearts": 4
+        }
+      ]
+    },
+    {
+      "id": "fisher",
+      "name": "Pip",
+      "job": "Người đánh cá",
+      "places": {
+        "home": [
+          19,
+          10
+        ],
+        "work": [
+          18,
+          12
+        ],
+        "market": [
+          17,
+          13
+        ]
+      },
+      "schedule": [
+        [
+          7,
+          12,
+          "work"
+        ],
+        [
+          12,
+          14,
+          "market"
+        ],
+        [
+          14,
+          19,
+          "work"
+        ],
+        [
+          19,
+          7,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:fish_soup",
+        "food:smoked_fish"
+      ],
+      "likes": [
+        "food:grilled_fish",
+        "fish:carp",
+        "fish:perch"
+      ],
+      "stamina": 15,
+      "requests": [
+        {
+          "item": "fish:carp",
+          "qty": 3,
+          "gold": 75
+        },
+        {
+          "item": "fish:perch",
+          "qty": 3,
+          "gold": 85
+        },
+        {
+          "item": "food:grilled_fish",
+          "qty": 2,
+          "gold": 135
+        }
+      ],
+      "dailySales": {
+        "fish:carp": 2
+      },
+      "lines": {
+        "0": [
+          "Mỗi khu có một cái ao, mỗi ao có loại cá riêng. Biết chỗ thì cá tự tìm tới.",
+          "Chiều tối giăng lưới, sáng ra kéo. Chỉ vậy thôi."
+        ],
+        "3": [
+          "Cá hiếm thích chỗ vắng người và giờ lạ. Đừng sốt ruột.",
+          "Đừng bán hết cá. Hun khói lên giá gấp mấy lần."
+        ],
+        "6": [
+          "Nghe nói có con cá vàng ở núi đá, lạnh tới mức nước đóng váng."
+        ],
+        "from:swamp_body": [
+          "Torvin ngồi bên tôi mười năm. Nay cái ghế đó trống. Tôi không muốn ra bãi sông nữa."
+        ],
+        "from:crag_trapped": [
+          "Cá ở sông đi sâu hơn từ khi núi rung. Tôi nghĩ nó cũng nghe thấy gì đó."
+        ],
+        "from:ash_dragon": [
+          "Cá ở suối nóng bên Đồng Tro chín ngay khi vừa mắc câu. Tôi không dám ăn."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Cá cắn câu lúc nào?",
+          "say": "Chạng vạng. Cá cũng thích ánh sáng cuối ngày.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Ông ngồi bên hồ làm gì cả ngày?",
+          "say": "Chờ. Chờ cá, chờ một người chưa về. Hai chuyện này giống nhau hơn bạn tưởng.",
+          "minHearts": 4
+        }
+      ]
+    },
+    {
+      "id": "baker",
+      "name": "Marta",
+      "job": "Thợ bánh",
+      "places": {
+        "home": [
+          18,
+          8
+        ],
+        "work": [
+          19,
+          11
+        ],
+        "market": [
+          17,
+          10
+        ]
+      },
+      "schedule": [
+        [
+          5,
+          11,
+          "work"
+        ],
+        [
+          11,
+          13,
+          "market"
+        ],
+        [
+          13,
+          18,
+          "work"
+        ],
+        [
+          18,
+          5,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:pumpkin_pie",
+        "food:milk_pudding"
+      ],
+      "likes": [
+        "food:bread",
+        "crop:wheat",
+        "animal:egg"
+      ],
+      "stamina": 15,
+      "requests": [
+        {
+          "item": "crop:wheat",
+          "qty": 6,
+          "gold": 90
+        },
+        {
+          "item": "animal:egg",
+          "qty": 4,
+          "gold": 80
+        },
+        {
+          "item": "food:bread",
+          "qty": 3,
+          "gold": 110
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Bánh mì ngon cần lúa mì tốt với lò nóng đều. Bà có lò, con có ruộng, hợp nhau quá.",
+          "Sáng sớm bà đã nhóm lửa. Ghé lấy bánh còn nóng nhé."
+        ],
+        "3": [
+          "Dân làng thích bánh hơn thích lời hứa. Con mang lúa tới, bà nướng."
+        ],
+        "6": [
+          "Công thức bánh của mẹ bà cần cả sữa lẫn trứng. Một ngày nào đó bà dạy con."
+        ],
+        "from:swamp_body": [
+          "Bà nướng thêm một ổ bánh cho nhà Torvin, rồi mới nhớ nhà đó không còn ai."
+        ],
+        "from:crag_trapped": [
+          "Tor về rồi, bà làm cho anh ấy cái bánh to nhất. Anh ấy khóc khi cắn miếng đầu."
+        ],
+        "from:ash_fade": [
+          "Bà làm cho Lira một cái bánh nóng. Em ăn hết mà không nói cảm ơn. Lạ lắm, em vốn lễ phép."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Bánh nào bán chạy nhất?",
+          "say": "Bánh mì còn nóng, buổi sáng. Ai cũng thích cái gì còn hơi ấm.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Bà có công thức bí mật không?",
+          "say": "Có. Thêm một chút thời gian chờ, và một chút thương.",
+          "minHearts": 3
+        }
+      ]
+    },
+    {
+      "id": "nomad",
+      "name": "Zahir",
+      "job": "Lữ khách sa mạc",
+      "places": {
+        "home": [
+          70,
+          148
+        ],
+        "work": [
+          73,
+          148
+        ],
+        "market": [
+          71,
+          148
+        ]
+      },
+      "schedule": [
+        [
+          6,
+          12,
+          "work"
+        ],
+        [
+          12,
+          14,
+          "market"
+        ],
+        [
+          14,
+          19,
+          "work"
+        ],
+        [
+          19,
+          6,
+          "home"
+        ]
+      ],
+      "loves": [
+        "fish:oasis_koi",
+        "food:grilled_fish"
+      ],
+      "likes": [
+        "fish:sandfish",
+        "fish:carp",
+        "res:ember_core"
+      ],
+      "stamina": 15,
+      "requests": [
+        {
+          "item": "fish:sandfish",
+          "qty": 3,
+          "gold": 120
+        },
+        {
+          "item": "res:stone",
+          "qty": 8,
+          "gold": 90
+        },
+        {
+          "item": "res:ash",
+          "qty": 4,
+          "gold": 100
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Ban ngày cát đốt chân, ban đêm cát đóng băng. Mang đồ chống nóng, rồi mang đồ chống lạnh.",
+          "Ốc đảo có cá. Câu chiều tối, đừng để nắng gắt làm mờ mắt."
+        ],
+        "3": [
+          "Ta đi qua nhiều làng. Làng ngươi hiếm hoi có người đón khách bằng bát canh."
+        ],
+        "6": [
+          "Có tin đồn về con rồng ngủ dưới đồng tro. Chưa chuẩn bị thì đừng đánh thức nó."
+        ],
+        "from:swamp_mother": [
+          "Ngươi nên đi khi nước còn trong. Ta thấy nhiều làng ở đây rồi biến mất cùng sương."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Ông từ đâu tới?",
+          "say": "Từ chỗ cát chạy và gió kể chuyện. Ta đã đi qua đủ bảy vùng.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Ông biết gì về bảy ngọn lửa?",
+          "say": "Ta biết chỗ nào còn tàn than. Ngươi biết rồi, tự đi mà tìm.",
+          "minHearts": 3
+        }
+      ]
+    },
+    {
+      "id": "lira",
+      "name": "Lira",
+      "job": "Em gái",
+      "places": {
+        "home": [
+          15,
+          11
+        ],
+        "work": [
+          14,
+          12
+        ],
+        "market": [
+          16,
+          12
+        ]
+      },
+      "schedule": [
+        [
+          6,
+          12,
+          "work"
+        ],
+        [
+          12,
+          14,
+          "market"
+        ],
+        [
+          14,
+          19,
+          "work"
+        ],
+        [
+          19,
+          6,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:milk_pudding"
+      ],
+      "likes": [
+        "crop:turnip",
+        "food:bread"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "crop:turnip",
+          "qty": 1,
+          "gold": 12
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Về rồi hả! Em đợi mãi.",
+          "Hôm nay em ra ngọn đèn nghe hát. Không biết ai hát, nghe buồn lắm."
+        ],
+        "3": [
+          "Mình ngồi ở góc cây đi. Em thích chỗ đó, mà không nhớ vì sao.",
+          "Em hay quên mấy chuyện nhỏ. Mà chuyện lớn thì em nhớ rõ."
+        ],
+        "6": [
+          "Có hôm em thấy mình nhẹ hẳn, như gió thổi là bay. Mình đừng nói với ai nhé."
+        ],
+        "from:swamp_order": [
+          "Em mơ thấy bãi sông. Em không biết mình đứng đó làm gì."
+        ],
+        "from:forest_stone": [
+          "Anh Valdor kể về con rắn. Em muốn gặp nó, nhưng em chưa dám."
+        ],
+        "from:crag_peak": [
+          "Em mơ thấy đỉnh núi. Em không nhớ mình từng lên đó."
+        ],
+        "from:ash_fade": [
+          "Em thấy mình nhẹ hơn mọi hôm. Anh nhìn em kìa, sao anh buồn?"
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Em ở làng này lâu chưa?",
+          "say": "Em quên rồi. Hình như lâu lắm, mà cũng như mới hôm qua.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Em nhớ gì về nhà mình?",
+          "say": "Có cái bàn. Bàn đá. Em không thích nghĩ tới nó.",
+          "minHearts": 3
+        }
+      ]
+    },
+    {
+      "id": "zeph",
+      "name": "Zeph",
+      "job": "Hạt giống biết nói",
+      "places": {
+        "home": [
+          11,
+          17
+        ],
+        "work": [
+          11,
+          17
+        ],
+        "market": [
+          11,
+          17
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "work"
+        ]
+      ],
+      "loves": [
+        "food:bread"
+      ],
+      "likes": [
+        "crop:turnip"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "crop:turnip",
+          "qty": 1,
+          "gold": 12
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Ê, nhìn đất kìa. Đất khô là hạt buồn.",
+          "Tôi biết mọi thứ về làm vườn. Hỏi gì cũng được, trừ chuyện tôi từ đâu tới."
+        ],
+        "3": [
+          "Bạn tưới đúng giờ rồi đó. Tôi tự hào, dù tôi chỉ là hạt.",
+          "Đừng nghe ai nói gì về cái đèn. Tự nhìn đi."
+        ],
+        "6": [
+          "Có lúc tôi nhớ mình từng có tay chân. Rồi tôi quên. Hay nhớ nhầm, chưa biết."
+        ],
+        "from:swamp_body": [
+          "Có chuyện không hay trong làng nhỉ. Tôi nghe rồi, tôi sợ thật."
+        ],
+        "from:ash_fade": [
+          "Lira mờ rồi hả. Tôi biết chuyện này sẽ tới. Tôi chưa từng quen ai không mờ."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Zeph, sao ông biết nhiều thế?",
+          "say": "Hạt giống thì phải biết. Còn nếu bạn hỏi vì sao tôi biết cả những thứ không liên quan tới hạt... thì đừng hỏi hôm nay.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Ông là hạt gì vậy?",
+          "say": "Hạt không có tên trong sách. Gọi tôi là Zeph là đủ.",
+          "minHearts": 2
+        }
+      ]
+    },
+    {
+      "id": "valdor",
+      "name": "Valdor",
+      "job": "Người dẫn đường",
+      "places": {
+        "home": [
+          29,
+          6
+        ],
+        "work": [
+          29,
+          9
+        ],
+        "market": [
+          25,
+          9
+        ]
+      },
+      "schedule": [
+        [
+          6,
+          20,
+          "work"
+        ],
+        [
+          20,
+          6,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:bread"
+      ],
+      "likes": [
+        "food:tomato_soup"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "crop:turnip",
+          "qty": 1,
+          "gold": 12
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Tay con biết làm gì thì cứ để nó làm. Đầu con quên, tay không quên đâu.",
+          "Ta ở bìa rừng, chỗ ít người hỏi. Con cần gì cứ tới."
+        ],
+        "3": [
+          "Ba tháng nay trời ít sương, không biết có phải điềm gì.",
+          "Con học nhanh. Nhanh hơn mức một người xa lạ nên học."
+        ],
+        "6": [
+          "Ta già rồi. Có những chuyện ta muốn kể mà chưa dám."
+        ],
+        "from:forest_stone": [
+          "Cái găng chưa quen tay bạn thì đừng dùng ở chỗ nguy hiểm. Mất ba ngày mới thuộc."
+        ],
+        "from:swamp_mother": [
+          "Nước đầm thay đổi rồi. Ta chưa biết tốt hay xấu, nhưng không còn đục như hôm trước."
+        ],
+        "from:ash_memory": [
+          "Ta có chuyện cần nói với bạn, nhưng chưa phải hôm nay. Hôm nay bạn nghỉ đi."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Ông ở đây lâu chưa?",
+          "say": "Đủ lâu để thấy nhiều người tới rồi đi. Con thì khác. Con tới rồi không đi được.",
+          "minHearts": 0
+        },
+        {
+          "ask": "Ông biết gì về quá khứ của tôi?",
+          "say": "Ta biết con từng ngồi trước một cái bàn đá. Ta chỉ biết bấy nhiêu thôi.",
+          "minHearts": 4
+        }
+      ]
+    },
+    {
+      "id": "isolde",
+      "name": "Isolde",
+      "job": "Pháp quan",
+      "places": {
+        "home": [
+          40,
+          10
+        ],
+        "work": [
+          40,
+          10
+        ],
+        "market": [
+          40,
+          10
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:bread"
+      ],
+      "likes": [
+        "food:tomato_soup"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "crop:turnip",
+          "qty": 1,
+          "gold": 12
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Tôi đang làm nhiệm vụ. Xin đừng cản trở."
+        ],
+        "3": [
+          "Tôi không ghét bạn. Tôi chỉ chưa biết nên tin bạn tới đâu."
+        ],
+        "6": [
+          "Có những điều tôi chưa nói với ai, kể cả với Hội đồng."
+        ],
+        "from:swamp_body": [
+          "Giáo hội có phần trong vụ này, tôi biết. Tôi chưa biết phần nào."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Cô tới đây làm gì?",
+          "say": "Kiểm tra. Chỉ vậy thôi.",
+          "minHearts": 0
+        }
+      ],
+      "appears": "lamp_night/night"
+    },
+    {
+      "id": "rook",
+      "name": "Rook",
+      "job": "Kẻ trộm",
+      "places": {
+        "home": [
+          30,
+          8
+        ],
+        "work": [
+          31,
+          10
+        ],
+        "market": [
+          30,
+          12
+        ]
+      },
+      "schedule": [
+        [
+          6,
+          12,
+          "work"
+        ],
+        [
+          12,
+          18,
+          "market"
+        ],
+        [
+          18,
+          6,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:bread"
+      ],
+      "likes": [
+        "crop:turnip"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "crop:turnip",
+          "qty": 2,
+          "gold": 20
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Đừng nhìn túi. Không có gì trong túi hết. Nói nhỏ thôi.",
+          "Tôi đang đi qua. Chỉ đi qua thôi."
+        ],
+        "3": [
+          "Bạn là người đầu tiên mời tôi bữa trưa mà không hỏi tôi trộn gì trong đồ ăn.",
+          "Nếu có ai hỏi, tôi ở đây từ sáng."
+        ],
+        "6": [
+          "Tôi có một lý do để giấu cổ tay. Chưa phải hôm nay."
+        ],
+        "from:crag_dig": [
+          "Dấu bàn tay mười ba ngón. Tôi chưa thấy nó trước đây, và tôi ghét điều tôi chưa thấy."
+        ],
+        "from:crag_peak": [
+          "Bạn gặp bà Skadira rồi. Ngón tay tôi lạnh khi nghe tên bà. Tôi không biết vì sao."
+        ],
+        "from:ash_dragon": [
+          "Con rồng bị giữ bằng một chuỗi ấn mà tôi từng thấy trên tường hầm. Tôi không muốn nói thêm."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Bạn từ đâu tới?",
+          "say": "Điều kiện thứ nhất: không hỏi tôi từ đâu tới. Bạn quên rồi à?",
+          "minHearts": 0
+        },
+        {
+          "ask": "Cái hình ở cổ tay là gì?",
+          "say": "Tôi nói sau. Đừng nhìn chằm chằm nữa, nó nhột.",
+          "minHearts": 2
+        },
+        {
+          "ask": "Bạn đi theo tôi làm gì?",
+          "say": "Ba điều kiện, nhớ không? Điều thứ tư là tôi nhặt được nhiều hơn khi đi cùng bạn. Hạ quái xong thế nào cũng thấy đồng vàng lăn ra.",
+          "minHearts": 0
+        }
+      ],
+      "appears": "forest_veyra/hollow"
+    },
+    {
+      "id": "veyra",
+      "name": "Veyra",
+      "job": "Xà thần",
+      "places": {
+        "home": [
+          55,
+          27
+        ],
+        "work": [
+          55,
+          27
+        ],
+        "market": [
+          55,
+          27
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "res:log"
+      ],
+      "likes": [
+        "crop:turnip"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "res:log",
+          "qty": 3,
+          "gold": 10
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Ta nghe được tiếng bước chân của từng cái cây."
+        ],
+        "3": [
+          "Lời hứa dài ra, đời ta ngắn lại. Ta chịu được."
+        ],
+        "6": [
+          "Ngươi mang mùi của một người ta từng quen. Ta chưa nhớ ra là ai."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Cô có đau không?",
+          "say": "Ranh giới đau thay ta. Ta chỉ thấy nhẹ đi mỗi ngày.",
+          "minHearts": 0
+        }
+      ],
+      "appears": "forest_veyra/hollow"
+    },
+    {
+      "id": "neris",
+      "name": "Neris",
+      "job": "Người lai",
+      "places": {
+        "home": [
+          50,
+          60
+        ],
+        "work": [
+          50,
+          60
+        ],
+        "market": [
+          50,
+          60
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:herb_tea"
+      ],
+      "likes": [
+        "res:herb"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "res:herb",
+          "qty": 3,
+          "gold": 15
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Đừng lại gần. Da tôi đang thay.",
+          "Tôi từng có một cái tên khác. Giờ nghe tên đó tôi không quay đầu."
+        ],
+        "3": [
+          "Bạn không nhìn tôi như người ta nhìn một thứ bị hỏng. Cảm ơn."
+        ],
+        "6": [
+          "Nếu tôi nhớ lại tên, bạn là người đầu tiên tôi nói."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Bạn bị sao vậy?",
+          "say": "Nước. Cứ uống nước đầm đủ lâu là da thành vảy. Người đầm nào cũng vậy.",
+          "minHearts": 0
+        }
+      ],
+      "appears": "swamp_water/neris"
+    },
+    {
+      "id": "naiya",
+      "name": "Naiya",
+      "job": "Mẫu Thủy",
+      "places": {
+        "home": [
+          46,
+          48
+        ],
+        "work": [
+          46,
+          48
+        ],
+        "market": [
+          46,
+          48
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "res:herb"
+      ],
+      "likes": [
+        "food:herb_tea"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "res:herb",
+          "qty": 4,
+          "gold": 12
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Nước nhớ mọi thứ. Kể cả những thứ người ta muốn quên."
+        ],
+        "3": [
+          "Ngươi có mùi của bùn sạch. Lâu lắm rồi ta không ngửi thấy."
+        ],
+        "6": [
+          "Có vị đắng trong dòng nước. Ta nhớ nó từ lúc nó bắt đầu."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Bà có đau không?",
+          "say": "Nửa ta đau, nửa ta quên đau. Nửa nào cũng mệt.",
+          "minHearts": 0
+        }
+      ],
+      "appears": "swamp_mother/pool"
+    },
+    {
+      "id": "hen",
+      "name": "Gà",
+      "job": "Con gà lạ",
+      "places": {
+        "home": [
+          14,
+          18
+        ],
+        "work": [
+          14,
+          18
+        ],
+        "market": [
+          14,
+          18
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "crop:wheat"
+      ],
+      "likes": [
+        "food:bread"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "crop:turnip",
+          "qty": 1,
+          "gold": 6
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Cục tác. (Nó nhìn bạn rất có ý đồ.)"
+        ],
+        "3": [
+          "Cục tác cục tác. (Hình như nó đang nói gì đó.)"
+        ],
+        "6": [
+          "Cục. (Nó cúi đầu, rất lịch sự.)"
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Gà đứng đây làm gì?",
+          "say": "Cục tác. (Nó chỉ bằng mỏ về phía ngọn đèn rồi nhìn đi chỗ khác.)",
+          "minHearts": 0
+        }
+      ]
+    },
+    {
+      "id": "frog",
+      "name": "Ếch",
+      "job": "Con ếch lạ",
+      "places": {
+        "home": [
+          48,
+          62
+        ],
+        "work": [
+          48,
+          62
+        ],
+        "market": [
+          48,
+          62
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:bread"
+      ],
+      "likes": [
+        "res:herb"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "res:herb",
+          "qty": 1,
+          "gold": 6
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Ộp. (Nó chớp mắt chậm rãi.)"
+        ],
+        "3": [
+          "Ộp ộp. (Nó nhích lại gần túi bánh của bạn.)"
+        ],
+        "6": [
+          "Ộp. (Hình như nó nhớ bạn.)"
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Ếch ở đây lâu chưa?",
+          "say": "Ộp. (Nó nhìn Orrin, rồi nhìn bạn, như thể cả hai đều đã quên điều gì.)",
+          "minHearts": 0
+        }
+      ],
+      "appears": "swamp_water/enter"
+    },
+    {
+      "id": "skadira",
+      "name": "Skadira",
+      "job": "Nhà tiên tri",
+      "places": {
+        "home": [
+          90,
+          5
+        ],
+        "work": [
+          90,
+          5
+        ],
+        "market": [
+          90,
+          5
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:herb_tea"
+      ],
+      "likes": [
+        "res:frost_shard"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "res:frost_shard",
+          "qty": 1,
+          "gold": 40
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Ta không nói chuyện với kẻ chưa biết mình đã làm gì."
+        ],
+        "3": [
+          "Ngươi đứng gần ta mà không run. Lâu lắm ta không gặp người như vậy."
+        ],
+        "6": [
+          "Ta thấy cả hai phần của ngươi. Chưa phần nào là sai."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Bà thấy gì ở tôi?",
+          "say": "Ta thấy một người đang mang cái bóng dài hơn mình.",
+          "minHearts": 0
+        }
+      ],
+      "appears": "crag_peak/climb"
+    },
+    {
+      "id": "ordun",
+      "name": "Ordun",
+      "job": "Cự thạch",
+      "places": {
+        "home": [
+          89,
+          24
+        ],
+        "work": [
+          89,
+          24
+        ],
+        "market": [
+          89,
+          24
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "res:stone"
+      ],
+      "likes": [
+        "res:iron_ore"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "res:stone",
+          "qty": 4,
+          "gold": 10
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Đá nhớ lâu hơn người. Đá cũng đau lâu hơn người."
+        ],
+        "3": [
+          "Ngươi nói chậm. Ta thích. Núi ghét kẻ vội."
+        ],
+        "6": [
+          "Ngươi nhớ tên người tạc ta. Ta chưa quên ơn đó."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Ông có đau không?",
+          "say": "Mỗi nhịp máy là một nhịp ta bị rút ra. Đau là từ đó.",
+          "minHearts": 0
+        }
+      ],
+      "appears": "crag_trapped/ordun_hall"
+    },
+    {
+      "id": "kalrath",
+      "name": "Kalrath",
+      "job": "Rồng Tro",
+      "places": {
+        "home": [
+          84,
+          58
+        ],
+        "work": [
+          84,
+          58
+        ],
+        "market": [
+          84,
+          58
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "res:ash"
+      ],
+      "likes": [
+        "food:ash_tea"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "res:ash",
+          "qty": 4,
+          "gold": 15
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Ba trăm năm là lâu hơn ngươi nghĩ. Và ngắn hơn ta mong."
+        ],
+        "3": [
+          "Ngươi cầm lửa của ta mà không bỏng. Hiếm lắm."
+        ],
+        "6": [
+          "Ngươi nhìn ta như nhìn một người. Đã lâu không ai nhìn ta như vậy."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Bà có đau không?",
+          "say": "Không đau. Chỉ là cái xích kéo ta về phía lửa mỗi lần ta muốn đi.",
+          "minHearts": 0
+        }
+      ],
+      "appears": "ash_dragon/flame"
+    },
+    {
+      "id": "statue",
+      "name": "Tượng đá",
+      "job": "Tượng đá lạ",
+      "places": {
+        "home": [
+          79,
+          52
+        ],
+        "work": [
+          79,
+          52
+        ],
+        "market": [
+          79,
+          52
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "food:bread"
+      ],
+      "likes": [
+        "crop:wheat"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "food:bread",
+          "qty": 1,
+          "gold": 5
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "(Bức tượng đá không động đậy. Một bàn tay giơ ra, lòng bàn tay ngửa.)"
+        ],
+        "3": [
+          "(Bàn tay đá vẫn giơ ra. Có vẻ nó chờ ai đó.)"
+        ],
+        "6": [
+          "(Tượng nhìn bạn. Bạn cảm thấy nó nhìn bạn.)"
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Tượng có đói không?",
+          "say": "(Không có tiếng trả lời. Nhưng bàn tay đá dường như hơi nghiêng đi.)",
+          "minHearts": 0
+        }
+      ],
+      "appears": "ash_field/enter"
+    }
+  ]
+}
