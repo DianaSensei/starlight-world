@@ -13,7 +13,9 @@
     "test": "vitest run",
     "sim": "SIM_REPORT=1 vitest run packages/sim/src/balance.test.ts --reporter=verbose",
     "story-map": "esbuild tools/story-map.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/story-map.mjs --log-level=error && node /tmp/story-map.mjs",
-    "story-plan": "esbuild tools/story-plan-doc.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/story-plan-doc.mjs --log-level=error && node /tmp/story-plan-doc.mjs"
+    "story-plan": "esbuild tools/story-plan-doc.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/story-plan-doc.mjs --log-level=error && node /tmp/story-plan-doc.mjs",
+    "build:web": "vite build --config apps/web/vite.config.ts",
+    "build:plugin": "vite build --config apps/devtool-plugin/vite.config.ts"
   },
   "devDependencies": {
     "@pixi/3d": "^0.1.0",
