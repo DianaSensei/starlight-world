@@ -1,0 +1,691 @@
+{
+  "_comment": "Full-screen puzzles. A puzzle opens from where it says (the lamp, a station...), only while the story is at its step (`at`). Solving it sets its flag (default solved:<id>), which a quest step can wait for, and pays its reward. Hints appear after 3 and 6 wrong tries.",
+  "puzzles": [
+    {
+      "id": "lamp_glyphs",
+      "title": "Ba ký hiệu quanh ngọn đèn",
+      "text": "Quanh ngọn đèn có ba ký hiệu xoay được. Lira hát một câu, và bạn thấy mỗi nốt ứng với một ký hiệu.",
+      "at": "lamp_lira/glyphs",
+      "where": "ngọn đèn giữa làng",
+      "dials": [
+        {
+          "label": "Ký hiệu thứ nhất",
+          "symbols": [
+            "Nước",
+            "Lửa",
+            "Đá",
+            "Gió"
+          ]
+        },
+        {
+          "label": "Ký hiệu thứ hai",
+          "symbols": [
+            "Nước",
+            "Lửa",
+            "Đá",
+            "Gió"
+          ]
+        },
+        {
+          "label": "Ký hiệu thứ ba",
+          "symbols": [
+            "Nước",
+            "Lửa",
+            "Đá",
+            "Gió"
+          ]
+        }
+      ],
+      "solution": [
+        2,
+        0,
+        1
+      ],
+      "hints": [
+        "Lira hát ba nốt: nặng, êm, sáng. Nốt nặng nghe như tiếng đá rơi.",
+        "Nặng là đá, êm là nước, sáng là lửa."
+      ],
+      "reward": {
+        "clues": [
+          "lamp_glyphs",
+          "lira_pin"
+        ],
+        "items": {
+          "gear:lira_pin": 1
+        }
+      }
+    },
+    {
+      "id": "glove_trial",
+      "title": "Thử Găng Ấn",
+      "text": "Găng Ấn kéo, đẩy và xoay được những thứ có khắc ký hiệu. Valdor chỉ cho bạn hai thứ để thử: một tảng đá chắn lối và một tấm gương.",
+      "at": "lamp_village/glove",
+      "where": "ngọn đèn giữa làng",
+      "requires": {
+        "items": {
+          "tool:seal_glove": 1
+        }
+      },
+      "dials": [
+        {
+          "label": "Tảng đá chắn lối",
+          "symbols": [
+            "Kéo",
+            "Đẩy",
+            "Xoay"
+          ]
+        },
+        {
+          "label": "Tấm gương",
+          "symbols": [
+            "Nghiêng trái",
+            "Giữ thẳng",
+            "Nghiêng phải"
+          ]
+        }
+      ],
+      "solution": [
+        0,
+        2
+      ],
+      "hints": [
+        "Tảng đá nằm giữa lối đi. Muốn nó rời khỏi lối thì kéo nó về phía mình.",
+        "Nắng chiếu từ bên trái. Muốn hắt vào hầm thì nghiêng gương sang phải."
+      ],
+      "reward": {
+        "clues": [
+          "ancient_script"
+        ]
+      }
+    },
+    {
+      "id": "pillars",
+      "title": "Ba cột đá ranh giới",
+      "text": "Ba cột đá cổ nghiêng mỗi cột một hướng. Valdor đã chỉ cột nào phải nhìn về đâu: cột thứ nhất về làng, cột thứ hai về phía mặt trời mọc, cột thứ ba về thung rắn.",
+      "at": "forest_mist/pillars",
+      "where": "border-pillars",
+      "dials": [
+        {
+          "label": "Cột thứ nhất",
+          "symbols": [
+            "Bắc",
+            "Đông",
+            "Nam",
+            "Tây"
+          ]
+        },
+        {
+          "label": "Cột thứ hai",
+          "symbols": [
+            "Bắc",
+            "Đông",
+            "Nam",
+            "Tây"
+          ]
+        },
+        {
+          "label": "Cột thứ ba",
+          "symbols": [
+            "Bắc",
+            "Đông",
+            "Nam",
+            "Tây"
+          ]
+        }
+      ],
+      "solution": [
+        3,
+        1,
+        2
+      ],
+      "hints": [
+        "Làng ở phía tây của khu rừng này.",
+        "Mặt trời mọc ở phía đông. Thung rắn nằm xuôi về phía nam."
+      ],
+      "reward": {
+        "clues": [
+          "f02"
+        ]
+      }
+    },
+    {
+      "id": "twelfth_pillar",
+      "title": "Cột đá thứ mười hai",
+      "text": "Cột đá hiện ra dưới ánh trăng. Trên đó có hai vòng khắc xoay được và một dòng chữ nhỏ: \"Rắn cắn đuôi\".",
+      "at": "forest_stone/moon",
+      "where": "twelfth-pillar",
+      "night": true,
+      "closed": "Ở đây chỉ có một khoảng đất trống. Valdor nói cột thứ mười hai chỉ hiện khi trăng đứng, giữa đêm.",
+      "dials": [
+        {
+          "label": "Vòng ngoài",
+          "symbols": [
+            "Đầu",
+            "Thân",
+            "Đuôi"
+          ]
+        },
+        {
+          "label": "Vòng trong",
+          "symbols": [
+            "Đầu",
+            "Thân",
+            "Đuôi"
+          ]
+        }
+      ],
+      "solution": [
+        0,
+        2
+      ],
+      "hints": [
+        "Dòng chữ nói: rắn cắn đuôi. Cái cắn là đầu.",
+        "Vòng ngoài là kẻ cắn, vòng trong là thứ bị cắn."
+      ],
+      "reward": {
+        "clues": [
+          "f03"
+        ]
+      }
+    },
+    {
+      "id": "deduction",
+      "title": "Ba dấu vết trên bãi sông",
+      "text": "Torvin nằm cạnh mép nước. Ba thứ bạn thấy: bùn trên giày ông là bùn đen của đầm, trong miệng có mùi thuốc ngủ, và cổ tay trái bị cắt ba nhát như nghi lễ. Hãy nối chúng lại.",
+      "at": "swamp_body/scene",
+      "where": "riverbank-scene",
+      "dials": [
+        {
+          "label": "Bùn trên giày",
+          "symbols": [
+            "Từ đầm",
+            "Từ sông",
+            "Từ ruộng"
+          ]
+        },
+        {
+          "label": "Mùi trong miệng",
+          "symbols": [
+            "Rượu",
+            "Thuốc ngủ",
+            "Khói"
+          ]
+        },
+        {
+          "label": "Ký hiệu cổ tay",
+          "symbols": [
+            "Dao thợ rèn",
+            "Cắt nghi lễ",
+            "Dây thừng"
+          ]
+        }
+      ],
+      "solution": [
+        0,
+        1,
+        1
+      ],
+      "hints": [
+        "Bùn đen chỉ có ở một nơi gần đây, và nó không phải ruộng.",
+        "Người ta không rượu say rồi để người khác cắt đều như vậy. Hãy nghĩ tới thuốc."
+      ],
+      "reward": {
+        "clues": [
+          "deduction"
+        ]
+      },
+      "wrongMinutes": 30
+    },
+    {
+      "id": "filter_water",
+      "title": "Công thức lọc nước",
+      "text": "Orrin đưa tờ công thức bị rách: than hai phần, sen đêm một phần, muối đá ba phần. Bạn mang theo than, thảo dược và đá. Pha đúng thì nước trong lại.",
+      "at": "swamp_water/recipe",
+      "where": "lều ẩn sĩ",
+      "requires": {
+        "items": {
+          "res:charcoal": 2,
+          "res:herb": 1,
+          "res:stone": 3
+        }
+      },
+      "dials": [
+        {
+          "label": "Than",
+          "symbols": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Sen đêm",
+          "symbols": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Muối đá",
+          "symbols": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        }
+      ],
+      "solution": [
+        2,
+        1,
+        3
+      ],
+      "hints": [
+        "Đọc lại dòng đầu tờ công thức: phần nào nhiều nhất?",
+        "Thứ cuối cùng gấp ba thứ ở giữa."
+      ],
+      "reward": {
+        "clues": [
+          "recipe"
+        ]
+      }
+    },
+    {
+      "id": "drowned_pillar",
+      "title": "Cột đá dưới đáy đầm",
+      "text": "Cột đá nằm nửa chìm trong bùn, xa hơn tầm tay. Găng Ấn đã được Valdor chỉnh để kéo từ xa. Bạn chỉ cần chọn đúng hướng và đúng lực.",
+      "where": "drowned-pillar",
+      "requires": {
+        "items": {
+          "tool:seal_glove": 1
+        },
+        "flag": "glove_reach"
+      },
+      "dials": [
+        {
+          "label": "Hướng kéo",
+          "symbols": [
+            "Lên",
+            "Xuống",
+            "Sang bên"
+          ]
+        },
+        {
+          "label": "Lực",
+          "symbols": [
+            "Nhẹ",
+            "Vừa",
+            "Mạnh"
+          ]
+        }
+      ],
+      "solution": [
+        0,
+        1
+      ],
+      "hints": [
+        "Cột bị bùn hút xuống. Muốn nó trồi lên thì kéo lên, không kéo ngang.",
+        "Bùn càng giật mạnh càng bám. Dùng lực vừa."
+      ],
+      "reward": {
+        "clues": [
+          "f04"
+        ]
+      }
+    },
+    {
+      "id": "scale_machine",
+      "title": "Cân ba đĩa của Ordun",
+      "text": "Trước cỗ máy đá là cái cân ba đĩa. Từ trong hầm vọng ra tiếng đập: một, ba, hai, rồi lặp lại. Đặt đá, quặng và than lên ba đĩa cho cân.",
+      "at": "crag_dig/scale",
+      "where": "machine-gate",
+      "requires": {
+        "items": {
+          "res:stone": 3,
+          "res:iron_ore": 1,
+          "res:charcoal": 2
+        }
+      },
+      "dials": [
+        {
+          "label": "Đĩa đá",
+          "symbols": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Đĩa quặng",
+          "symbols": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Đĩa than",
+          "symbols": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        }
+      ],
+      "solution": [
+        3,
+        1,
+        2
+      ],
+      "hints": [
+        "Tiếng đập có ba nhịp: một, ba, hai. Nhưng thứ tự đĩa không giống thứ tự nhịp.",
+        "Đĩa nào nặng nhất thì đá, và đá là nhịp ba."
+      ],
+      "reward": {
+        "clues": [
+          "lab_crag"
+        ]
+      }
+    },
+    {
+      "id": "mirror_hall",
+      "title": "Sảnh gương",
+      "text": "Ba tấm gương dẫn ánh đèn tới những tinh thể. Găng Ấn kéo xa chỉnh được từng tấm. Chỉnh sai thì trần hầm rung và đá rơi.",
+      "at": "crag_dig/mirrors",
+      "where": "mirror-hall",
+      "requires": {
+        "items": {
+          "tool:seal_glove": 1
+        },
+        "flag": "glove_reach"
+      },
+      "dials": [
+        {
+          "label": "Gương thứ nhất",
+          "symbols": [
+            "Nghiêng trái",
+            "Thẳng",
+            "Nghiêng phải"
+          ]
+        },
+        {
+          "label": "Gương thứ hai",
+          "symbols": [
+            "Nghiêng trái",
+            "Thẳng",
+            "Nghiêng phải"
+          ]
+        },
+        {
+          "label": "Gương thứ ba",
+          "symbols": [
+            "Nghiêng trái",
+            "Thẳng",
+            "Nghiêng phải"
+          ]
+        }
+      ],
+      "solution": [
+        2,
+        0,
+        1
+      ],
+      "wrongHurt": 8,
+      "hints": [
+        "Ánh đèn vào từ bên phải: gương đầu nghiêng đón nó.",
+        "Gương cuối hắt xuống tinh thể ở thấp, nên nghiêng nhẹ vào trong."
+      ],
+      "reward": {
+        "clues": [
+          "f08"
+        ]
+      }
+    },
+    {
+      "id": "silence_trial",
+      "title": "Thử thách im lặng",
+      "text": "Skadira không nói. Bà chỉ vào ba chỗ trống trên nền băng. Hãy đặt ba mảnh khắc bạn đã gom: mảnh người đứng riêng, mảnh vòng người quanh con rắn, mảnh người khắc chữ có hai bóng.",
+      "at": "crag_peak/silence",
+      "where": "skadira-peak",
+      "requires": {
+        "clues": [
+          "f01",
+          "f02",
+          "f03"
+        ]
+      },
+      "dials": [
+        {
+          "label": "Mảnh người đứng riêng",
+          "symbols": [
+            "Trái",
+            "Giữa",
+            "Phải"
+          ]
+        },
+        {
+          "label": "Mảnh vòng người quanh rắn",
+          "symbols": [
+            "Trái",
+            "Giữa",
+            "Phải"
+          ]
+        },
+        {
+          "label": "Mảnh người khắc chữ",
+          "symbols": [
+            "Trái",
+            "Giữa",
+            "Phải"
+          ]
+        }
+      ],
+      "solution": [
+        0,
+        1,
+        2
+      ],
+      "hints": [
+        "Các mảnh được gom theo thứ tự thời gian: mảnh cũ nhất ở bên trái.",
+        "Mảnh bạn tìm sau cùng đặt ở bên phải."
+      ],
+      "reward": {
+        "clues": [
+          "f09"
+        ]
+      }
+    },
+    {
+      "id": "cache_door",
+      "title": "Hốc đá sau thác băng",
+      "text": "Sau thác băng có một cánh cửa đá nặng, trên đó khắc hình một bàn tay xòe. Skadira đã nói trang kế tiếp nằm ở nơi người đó từng đứng. Găng Ấn giữ lâu có thể giữ cánh cửa mở trong lúc bạn đặt tay vào hình. Trang đầu bạn đã đọc có nhắc một con số.",
+      "where": "butcher-cache",
+      "requires": {
+        "flag": "glove_hold",
+        "clues": [
+          "butcher_note1"
+        ],
+        "items": {
+          "tool:seal_glove": 1
+        }
+      },
+      "dials": [
+        {
+          "label": "Số ngón của bàn tay khắc",
+          "symbols": [
+            "Mười",
+            "Mười hai",
+            "Mười ba",
+            "Mười bốn"
+          ]
+        },
+        {
+          "label": "Bàn tay đặt vào",
+          "symbols": [
+            "Trái",
+            "Phải"
+          ]
+        }
+      ],
+      "solution": [
+        2,
+        1
+      ],
+      "hints": [
+        "Trang một nói: tôi đếm tay. Nghĩ tới dấu của người áo xám.",
+        "Người đó cầm dao bằng tay phải."
+      ],
+      "reward": {
+        "clues": [
+          "butcher_note2",
+          "butcher_note3"
+        ]
+      }
+    },
+    {
+      "id": "statue_law",
+      "title": "Luật của Đồng Tro",
+      "text": "Ba bức tượng người đá đứng chặn lối: một người giơ hai tay trống, một người nắm chặt tay trước ngực, một người đang cúi xuống đặt thứ gì đó. Luật khế ước ở đây: ai ra tay sẽ bị đốt. Hãy đáp lại mỗi bức tượng bằng một cử chỉ không phải là đòn đánh.",
+      "at": "ash_field/law",
+      "where": "statue-field",
+      "wrongHurt": 10,
+      "dials": [
+        {
+          "label": "Người giơ hai tay trống",
+          "symbols": [
+            "Đáp bằng tay trống",
+            "Giơ vũ khí",
+            "Quay lưng"
+          ]
+        },
+        {
+          "label": "Người nắm chặt tay",
+          "symbols": [
+            "Nắm tay lại",
+            "Đứng yên lắng nghe",
+            "Giằng ra"
+          ]
+        },
+        {
+          "label": "Người đang đặt thứ gì",
+          "symbols": [
+            "Đặt vũ khí xuống",
+            "Đưa tay đỡ",
+            "Bước qua"
+          ]
+        }
+      ],
+      "solution": [
+        0,
+        1,
+        0
+      ],
+      "hints": [
+        "Người giơ tay trống: đáp bằng cùng cử chỉ, đừng mang vũ khí.",
+        "Người nắm chặt tay đang giữ một thứ họ sợ mất. Đừng giằng."
+      ],
+      "reward": {
+        "clues": [
+          "f10",
+          "statue_note"
+        ]
+      }
+    },
+    {
+      "id": "seven_shards",
+      "title": "Bảy mảnh ký ức",
+      "text": "Kalrath bày trước bạn bảy mảnh ký ức. Ba mảnh là giả: chúng chỉ nằm trong đầu bạn, chưa từng xảy ra, hoặc đã bị sửa. Hãy phân từng mảnh là thật hay giả. Bạn đã thấy những dấu hiệu mâu thuẫn trong Sổ điều tra.",
+      "at": "ash_field/memory",
+      "where": "ash-camp",
+      "requires": {
+        "clues": [
+          "scar_mismatch",
+          "ink_dry"
+        ]
+      },
+      "wrongMinutes": 20,
+      "dials": [
+        {
+          "label": "1. Em gái ở làng đợi bạn",
+          "symbols": [
+            "Thật",
+            "Giả"
+          ]
+        },
+        {
+          "label": "2. Vết sẹo là của một người lính",
+          "symbols": [
+            "Thật",
+            "Giả"
+          ]
+        },
+        {
+          "label": "3. Ngày bạn tới làng",
+          "symbols": [
+            "Thật",
+            "Giả"
+          ]
+        },
+        {
+          "label": "4. Nét chữ trên lá thư là của Lira",
+          "symbols": [
+            "Thật",
+            "Giả"
+          ]
+        },
+        {
+          "label": "5. Bạn đã trộm một thứ ở nhà thờ",
+          "symbols": [
+            "Thật",
+            "Giả"
+          ]
+        },
+        {
+          "label": "6. Bạn sợ lửa",
+          "symbols": [
+            "Thật",
+            "Giả"
+          ]
+        },
+        {
+          "label": "7. Bạn có một người thầy",
+          "symbols": [
+            "Thật",
+            "Giả"
+          ]
+        }
+      ],
+      "solution": [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "hints": [
+        "Sẹo của người dùng dây không phải sẹo của người lính. Mực lá thư khô trước ngày bạn tới.",
+        "Nét chữ lá thư nghiêng nghiêng và quen. Nó quen vì nó giống nét chữ chính bạn."
+      ],
+      "reward": {
+        "clues": [
+          "memory_false",
+          "f11"
+        ]
+      }
+    }
+  ]
+}

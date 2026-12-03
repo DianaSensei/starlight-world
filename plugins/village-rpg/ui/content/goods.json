@@ -1,0 +1,1492 @@
+{
+  "_comment": "Stackable goods other than crops (crop produce prices live in crops.json). key = kind:id. stamina: restored when eaten (food only). animal: goods come from the pens (animals.json); fish: goods are caught at the pond (fishing.json); tool:/farm: goods are bought from residents' shops (prices in shops.json) and cannot be sold. hp: health restored when eaten. gear: equipment (slot weapon/armor/charm; atk, def, hp bonuses), worn from the character sheet (C). gear.effects: crit (chance of a double hit), burn (damage per second for 4 s after a hit), dodge (chance to avoid a hit), thorns (damage back to an attacker), regen (hp per minute), killHeal (hp when you defeat a monster), loot (extra gold share from defeats). Enhancement (+1…+5) at the character sheet raises a worn piece's atk/def/hp. rarity (optional): common (default), uncommon, rare, epic, legendary — colours the name and frame on item cards and slots. gear.type (weapon look and swing): sword, dagger, spear, hammer, blade. More effects: speed (attack speed ±), range (tiles of reach ±), critDmg (extra crit multiplier), accuracy (offsets monsters' evade), bleed (chance to open a wound), knock (extra knockback).",
+  "goods": [
+    {
+      "key": "res:log",
+      "name": "Gỗ",
+      "sellPrice": 4
+    },
+    {
+      "key": "res:stone",
+      "name": "Đá",
+      "sellPrice": 5
+    },
+    {
+      "key": "mat:plank",
+      "name": "Ván gỗ",
+      "sellPrice": 12
+    },
+    {
+      "key": "mat:fence",
+      "name": "Hàng rào",
+      "sellPrice": 30,
+      "rarity": "common"
+    },
+    {
+      "key": "food:turnip_stew",
+      "name": "Canh củ cải",
+      "sellPrice": 34,
+      "stamina": 20
+    },
+    {
+      "key": "food:bread",
+      "name": "Bánh mì",
+      "sellPrice": 54,
+      "stamina": 25
+    },
+    {
+      "key": "food:tomato_soup",
+      "name": "Súp cà chua",
+      "sellPrice": 74,
+      "stamina": 40
+    },
+    {
+      "key": "food:pumpkin_pie",
+      "name": "Bánh bí",
+      "sellPrice": 150,
+      "stamina": 70,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "tool:hoe",
+      "name": "Cuốc đồng",
+      "sellPrice": 0
+    },
+    {
+      "key": "tool:can",
+      "name": "Bình tưới lớn",
+      "sellPrice": 0
+    },
+    {
+      "key": "tool:axe",
+      "name": "Rìu thép",
+      "sellPrice": 0
+    },
+    {
+      "key": "tool:pick",
+      "name": "Cuốc chim",
+      "sellPrice": 0
+    },
+    {
+      "key": "farm:fertilizer",
+      "name": "Phân bón",
+      "sellPrice": 0
+    },
+    {
+      "key": "fish:carp",
+      "name": "Cá chép",
+      "sellPrice": 12
+    },
+    {
+      "key": "fish:perch",
+      "name": "Cá rô",
+      "sellPrice": 18
+    },
+    {
+      "key": "fish:trout",
+      "name": "Cá hồi suối",
+      "sellPrice": 26,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "fish:catfish",
+      "name": "Cá trê",
+      "sellPrice": 32,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "fish:koi",
+      "name": "Cá chép vàng",
+      "sellPrice": 120,
+      "rarity": "rare"
+    },
+    {
+      "key": "food:grilled_fish",
+      "name": "Cá nướng",
+      "sellPrice": 40,
+      "stamina": 30
+    },
+    {
+      "key": "food:fish_soup",
+      "name": "Súp cá",
+      "sellPrice": 95,
+      "stamina": 50,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "animal:egg",
+      "name": "Trứng gà",
+      "sellPrice": 18
+    },
+    {
+      "key": "animal:milk",
+      "name": "Sữa bò",
+      "sellPrice": 40
+    },
+    {
+      "key": "food:omelette",
+      "name": "Trứng chiên",
+      "sellPrice": 50,
+      "stamina": 30
+    },
+    {
+      "key": "food:milk_pudding",
+      "name": "Bánh flan sữa",
+      "sellPrice": 110,
+      "stamina": 55,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "res:iron_ore",
+      "name": "Quặng sắt",
+      "sellPrice": 8,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "res:herb",
+      "name": "Thảo dược",
+      "sellPrice": 5
+    },
+    {
+      "key": "res:slime_gel",
+      "name": "Nhựa chất nhờn",
+      "sellPrice": 6
+    },
+    {
+      "key": "res:wolf_pelt",
+      "name": "Da sói bóng",
+      "sellPrice": 18,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "res:wolf_fang",
+      "name": "Nanh sói",
+      "sellPrice": 14,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "res:shadow_essence",
+      "name": "Tinh chất bóng",
+      "sellPrice": 30,
+      "rarity": "rare"
+    },
+    {
+      "key": "res:ember_core",
+      "name": "Lõi than hồng",
+      "sellPrice": 150,
+      "rarity": "epic"
+    },
+    {
+      "key": "mat:iron_bar",
+      "name": "Thỏi sắt",
+      "sellPrice": 35,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "food:herb_tea",
+      "name": "Trà thảo dược",
+      "sellPrice": 14,
+      "stamina": 15,
+      "hp": 15,
+      "climate": {
+        "warm": 3,
+        "hours": 6
+      }
+    },
+    {
+      "key": "food:heal_potion",
+      "name": "Thuốc hồi máu",
+      "sellPrice": 25,
+      "stamina": 5,
+      "hp": 45,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "gear:wood_sword",
+      "name": "Kiếm gỗ",
+      "sellPrice": 8,
+      "gear": {
+        "slot": "weapon",
+        "atk": 3,
+        "type": "sword"
+      },
+      "rarity": "common"
+    },
+    {
+      "key": "gear:hunter_spear",
+      "name": "Giáo săn",
+      "sellPrice": 60,
+      "gear": {
+        "slot": "weapon",
+        "atk": 6,
+        "effects": {
+          "crit": 0.08,
+          "range": 0.8,
+          "accuracy": 0.1,
+          "speed": -0.1
+        },
+        "type": "spear"
+      },
+      "rarity": "uncommon"
+    },
+    {
+      "key": "gear:iron_sword",
+      "name": "Kiếm sắt",
+      "sellPrice": 140,
+      "gear": {
+        "slot": "weapon",
+        "atk": 10,
+        "effects": {
+          "crit": 0.1,
+          "accuracy": 0.05
+        },
+        "type": "sword"
+      },
+      "rarity": "rare"
+    },
+    {
+      "key": "gear:moon_blade",
+      "name": "Kiếm Ánh Trăng",
+      "sellPrice": 500,
+      "gear": {
+        "slot": "weapon",
+        "atk": 17,
+        "hp": 10,
+        "effects": {
+          "crit": 0.18,
+          "burn": 3,
+          "critDmg": 0.5
+        },
+        "type": "blade"
+      },
+      "rarity": "legendary"
+    },
+    {
+      "key": "gear:cloth_armor",
+      "name": "Áo vải dày",
+      "sellPrice": 40,
+      "gear": {
+        "slot": "armor",
+        "def": 2,
+        "effects": {
+          "warm": 4
+        }
+      },
+      "rarity": "common"
+    },
+    {
+      "key": "gear:wolf_coat",
+      "name": "Áo da sói",
+      "sellPrice": 90,
+      "gear": {
+        "slot": "armor",
+        "def": 4,
+        "hp": 10,
+        "effects": {
+          "dodge": 0.08,
+          "warm": 8
+        }
+      },
+      "rarity": "uncommon"
+    },
+    {
+      "key": "gear:iron_armor",
+      "name": "Giáp sắt",
+      "sellPrice": 220,
+      "gear": {
+        "slot": "armor",
+        "def": 7,
+        "effects": {
+          "thorns": 4,
+          "warm": 2
+        }
+      },
+      "rarity": "rare"
+    },
+    {
+      "key": "gear:fang_charm",
+      "name": "Bùa nanh sói",
+      "sellPrice": 70,
+      "gear": {
+        "slot": "charm",
+        "hp": 25,
+        "effects": {
+          "killHeal": 8
+        }
+      },
+      "rarity": "uncommon"
+    },
+    {
+      "key": "gear:lantern_charm",
+      "name": "Bùa đèn nhỏ",
+      "sellPrice": 50,
+      "gear": {
+        "slot": "charm",
+        "atk": 1,
+        "hp": 15,
+        "effects": {
+          "regen": 6
+        }
+      },
+      "rarity": "uncommon"
+    },
+    {
+      "key": "gear:ember_charm",
+      "name": "Bùa than hồng",
+      "sellPrice": 400,
+      "gear": {
+        "slot": "charm",
+        "atk": 3,
+        "def": 2,
+        "hp": 30,
+        "effects": {
+          "burn": 4,
+          "regen": 10,
+          "loot": 0.25
+        }
+      },
+      "rarity": "epic"
+    },
+    {
+      "key": "gear:bone_dagger",
+      "name": "Dao xương sói",
+      "sellPrice": 110,
+      "gear": {
+        "slot": "weapon",
+        "atk": 7,
+        "effects": {
+          "crit": 0.15,
+          "speed": 0.35,
+          "bleed": 0.25,
+          "range": -0.3
+        },
+        "type": "dagger"
+      },
+      "rarity": "uncommon"
+    },
+    {
+      "key": "gear:shadow_cloak",
+      "name": "Áo choàng bóng",
+      "sellPrice": 260,
+      "gear": {
+        "slot": "armor",
+        "def": 5,
+        "hp": 20,
+        "effects": {
+          "dodge": 0.14
+        }
+      },
+      "rarity": "epic"
+    },
+    {
+      "key": "gear:thorn_mail",
+      "name": "Giáp gai",
+      "sellPrice": 300,
+      "gear": {
+        "slot": "armor",
+        "def": 8,
+        "effects": {
+          "thorns": 8
+        }
+      },
+      "rarity": "epic"
+    },
+    {
+      "key": "gear:herb_amulet",
+      "name": "Bùa thảo dược",
+      "sellPrice": 80,
+      "gear": {
+        "slot": "charm",
+        "hp": 15,
+        "effects": {
+          "regen": 12
+        }
+      },
+      "rarity": "uncommon"
+    },
+    {
+      "key": "gear:hunter_ring",
+      "name": "Bùa thợ săn",
+      "sellPrice": 160,
+      "gear": {
+        "slot": "charm",
+        "atk": 2,
+        "effects": {
+          "killHeal": 12,
+          "loot": 0.15,
+          "accuracy": 0.08
+        }
+      },
+      "rarity": "rare"
+    },
+    {
+      "key": "res:bone",
+      "name": "Xương",
+      "sellPrice": 6
+    },
+    {
+      "key": "gear:war_hammer",
+      "name": "Búa chiến",
+      "sellPrice": 260,
+      "rarity": "epic",
+      "gear": {
+        "slot": "weapon",
+        "type": "hammer",
+        "atk": 14,
+        "effects": {
+          "knock": 0.9,
+          "speed": -0.25,
+          "crit": 0.05,
+          "critDmg": 0.3
+        }
+      }
+    },
+    {
+      "key": "gear:serrated_blade",
+      "name": "Kiếm răng cưa",
+      "sellPrice": 190,
+      "rarity": "rare",
+      "gear": {
+        "slot": "weapon",
+        "type": "sword",
+        "atk": 9,
+        "effects": {
+          "bleed": 0.4,
+          "accuracy": 0.1,
+          "crit": 0.06
+        }
+      }
+    },
+    {
+      "key": "res:ash",
+      "name": "Tro",
+      "sellPrice": 4
+    },
+    {
+      "key": "food:baked_potato",
+      "name": "Khoai tây nướng",
+      "sellPrice": 60,
+      "stamina": 35
+    },
+    {
+      "key": "food:carrot_soup",
+      "name": "Súp cà rốt",
+      "sellPrice": 70,
+      "stamina": 38
+    },
+    {
+      "key": "food:berry_jam",
+      "name": "Mứt dâu",
+      "sellPrice": 105,
+      "stamina": 28
+    },
+    {
+      "key": "food:garlic_bread",
+      "name": "Bánh mì tỏi",
+      "sellPrice": 120,
+      "stamina": 45
+    },
+    {
+      "key": "food:corn_bread",
+      "name": "Bánh ngô",
+      "sellPrice": 110,
+      "stamina": 60
+    },
+    {
+      "key": "food:melon_juice",
+      "name": "Nước dưa hấu",
+      "sellPrice": 170,
+      "stamina": 55,
+      "climate": {
+        "cool": 7,
+        "hours": 8
+      }
+    },
+    {
+      "key": "food:veggie_stew",
+      "name": "Hầm rau củ",
+      "sellPrice": 230,
+      "stamina": 90,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "food:roast_squash",
+      "name": "Bí nướng",
+      "sellPrice": 150,
+      "stamina": 70,
+      "rarity": "uncommon",
+      "climate": {
+        "warm": 4,
+        "hours": 8
+      }
+    },
+    {
+      "key": "fish:sunfish",
+      "name": "Cá nắng",
+      "sellPrice": 24
+    },
+    {
+      "key": "fish:eel",
+      "name": "Lươn đồng",
+      "sellPrice": 40
+    },
+    {
+      "key": "fish:glowfin",
+      "name": "Cá vây sáng",
+      "sellPrice": 300,
+      "rarity": "rare"
+    },
+    {
+      "key": "fish:icefish",
+      "name": "Cá băng",
+      "sellPrice": 34
+    },
+    {
+      "key": "fish:goldtrout",
+      "name": "Cá hồi vàng",
+      "sellPrice": 340,
+      "rarity": "rare"
+    },
+    {
+      "key": "fish:mudskipper",
+      "name": "Cá thòi lòi",
+      "sellPrice": 22
+    },
+    {
+      "key": "fish:swampgar",
+      "name": "Cá hô đầm",
+      "sellPrice": 320,
+      "rarity": "rare"
+    },
+    {
+      "key": "fish:lavaeel",
+      "name": "Lươn dung nham",
+      "sellPrice": 46
+    },
+    {
+      "key": "fish:embercarp",
+      "name": "Cá chép than hồng",
+      "sellPrice": 380,
+      "rarity": "rare"
+    },
+    {
+      "key": "mat:brick",
+      "name": "Gạch nung",
+      "sellPrice": 30
+    },
+    {
+      "key": "res:charcoal",
+      "name": "Than củi",
+      "sellPrice": 16
+    },
+    {
+      "key": "farm:flour",
+      "name": "Bột mì",
+      "sellPrice": 26
+    },
+    {
+      "key": "farm:cornmeal",
+      "name": "Bột ngô",
+      "sellPrice": 24
+    },
+    {
+      "key": "food:smoked_fish",
+      "name": "Cá hun khói",
+      "sellPrice": 110,
+      "stamina": 45
+    },
+    {
+      "key": "food:cheese",
+      "name": "Phô mai",
+      "sellPrice": 120,
+      "stamina": 40
+    },
+    {
+      "key": "food:butter",
+      "name": "Bơ",
+      "sellPrice": 64,
+      "stamina": 20
+    },
+    {
+      "key": "food:pancake",
+      "name": "Bánh kếp",
+      "sellPrice": 150,
+      "stamina": 60
+    },
+    {
+      "key": "food:corn_porridge",
+      "name": "Cháo ngô",
+      "sellPrice": 78,
+      "stamina": 40
+    },
+    {
+      "key": "food:flour_bread",
+      "name": "Bánh mì bột",
+      "sellPrice": 95,
+      "stamina": 45
+    },
+    {
+      "key": "food:cheese_toast",
+      "name": "Bánh mì phô mai",
+      "sellPrice": 210,
+      "stamina": 75
+    },
+    {
+      "key": "fish:minnow",
+      "name": "Cá rô con",
+      "sellPrice": 12
+    },
+    {
+      "key": "fish:bream",
+      "name": "Cá chày",
+      "sellPrice": 30
+    },
+    {
+      "key": "fish:pike",
+      "name": "Cá măng",
+      "sellPrice": 280,
+      "rarity": "rare"
+    },
+    {
+      "key": "gear:frost_charm",
+      "name": "Bùa chống lạnh",
+      "sellPrice": 160,
+      "rarity": "uncommon",
+      "gear": {
+        "slot": "charm",
+        "def": 0,
+        "hp": 8,
+        "effects": {
+          "warm": 10
+        }
+      }
+    },
+    {
+      "key": "gear:sun_amulet",
+      "name": "Bùa chống nóng",
+      "sellPrice": 160,
+      "rarity": "uncommon",
+      "gear": {
+        "slot": "charm",
+        "def": 0,
+        "hp": 8,
+        "effects": {
+          "cool": 10
+        }
+      }
+    },
+    {
+      "key": "gear:linen_shirt",
+      "name": "Áo vải thoáng",
+      "sellPrice": 70,
+      "gear": {
+        "slot": "armor",
+        "def": 1,
+        "hp": 4,
+        "effects": {
+          "cool": 6
+        }
+      }
+    },
+    {
+      "key": "gear:padded_vest",
+      "name": "Áo lót ấm",
+      "sellPrice": 120,
+      "gear": {
+        "slot": "armor",
+        "def": 3,
+        "hp": 6,
+        "effects": {
+          "warm": 6
+        }
+      }
+    },
+    {
+      "key": "food:warming_stew",
+      "name": "Hầm ấm bụng",
+      "sellPrice": 90,
+      "stamina": 30,
+      "climate": {
+        "warm": 8,
+        "hours": 8
+      }
+    },
+    {
+      "key": "food:cool_salad",
+      "name": "Gỏi mát",
+      "sellPrice": 80,
+      "stamina": 25,
+      "climate": {
+        "cool": 8,
+        "hours": 8
+      }
+    },
+    {
+      "key": "animal:wool",
+      "name": "Len cừu",
+      "sellPrice": 45
+    },
+    {
+      "key": "animal:goat_milk",
+      "name": "Sữa dê",
+      "sellPrice": 48
+    },
+    {
+      "key": "animal:truffle",
+      "name": "Nấm cục",
+      "sellPrice": 120,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "animal:duck_egg",
+      "name": "Trứng vịt",
+      "sellPrice": 26
+    },
+    {
+      "key": "animal:rabbit_fur",
+      "name": "Lông thỏ",
+      "sellPrice": 40
+    },
+    {
+      "key": "food:goat_cheese",
+      "name": "Phô mai dê",
+      "sellPrice": 150,
+      "stamina": 45
+    },
+    {
+      "key": "food:truffle_pasta",
+      "name": "Mì nấm cục",
+      "sellPrice": 340,
+      "stamina": 95,
+      "rarity": "uncommon"
+    },
+    {
+      "key": "gear:wool_coat",
+      "name": "Áo len",
+      "sellPrice": 150,
+      "gear": {
+        "slot": "armor",
+        "def": 2,
+        "hp": 8,
+        "effects": {
+          "warm": 9
+        }
+      }
+    },
+    {
+      "key": "gear:rabbit_scarf",
+      "name": "Khăn lông thỏ",
+      "sellPrice": 130,
+      "gear": {
+        "slot": "charm",
+        "def": 0,
+        "hp": 6,
+        "effects": {
+          "warm": 6
+        }
+      }
+    },
+    {
+      "key": "res:hay",
+      "name": "Cỏ khô",
+      "sellPrice": 6
+    },
+    {
+      "key": "tool:rod",
+      "name": "Cần câu",
+      "sellPrice": 0
+    },
+    {
+      "key": "tool:scythe",
+      "name": "Liềm",
+      "sellPrice": 0
+    },
+    {
+      "key": "farm:tarp",
+      "name": "Bạt che",
+      "sellPrice": 20
+    },
+    {
+      "key": "farm:mulch",
+      "name": "Rơm phủ",
+      "sellPrice": 8
+    },
+    {
+      "key": "farm:pesticide",
+      "name": "Thuốc trừ sâu",
+      "sellPrice": 24
+    },
+    {
+      "key": "mat:steel_bar",
+      "name": "Thỏi thép tinh",
+      "sellPrice": 60
+    },
+    {
+      "key": "res:frost_shard",
+      "name": "Mảnh băng vĩnh cửu",
+      "sellPrice": 90,
+      "rarity": "epic"
+    },
+    {
+      "key": "res:bone_crest",
+      "name": "Mão xương cổ",
+      "sellPrice": 110,
+      "rarity": "epic"
+    },
+    {
+      "key": "res:slime_core",
+      "name": "Lõi nhầy cổ",
+      "sellPrice": 100,
+      "rarity": "epic"
+    },
+    {
+      "key": "res:drake_scale",
+      "name": "Vảy rồng tro",
+      "sellPrice": 160,
+      "rarity": "legendary"
+    },
+    {
+      "key": "gear:steel_sword",
+      "name": "Kiếm thép tinh",
+      "sellPrice": 420,
+      "rarity": "epic",
+      "gear": {
+        "slot": "weapon",
+        "type": "sword",
+        "atk": 16,
+        "effects": {
+          "crit": 0.12,
+          "accuracy": 0.08
+        }
+      }
+    },
+    {
+      "key": "gear:steel_armor",
+      "name": "Giáp thép tinh",
+      "sellPrice": 480,
+      "rarity": "epic",
+      "gear": {
+        "slot": "armor",
+        "def": 11,
+        "hp": 15,
+        "effects": {
+          "thorns": 6,
+          "warm": 2
+        }
+      }
+    },
+    {
+      "key": "gear:frost_edge",
+      "name": "Kiếm Băng Hà",
+      "sellPrice": 900,
+      "rarity": "legendary",
+      "gear": {
+        "slot": "weapon",
+        "type": "blade",
+        "atk": 23,
+        "hp": 10,
+        "effects": {
+          "crit": 0.2,
+          "critDmg": 0.6,
+          "accuracy": 0.1,
+          "warm": 6
+        }
+      }
+    },
+    {
+      "key": "gear:king_plate",
+      "name": "Giáp Vua Xương",
+      "sellPrice": 950,
+      "rarity": "legendary",
+      "gear": {
+        "slot": "armor",
+        "def": 16,
+        "hp": 40,
+        "effects": {
+          "thorns": 10,
+          "knock": 0.3
+        }
+      }
+    },
+    {
+      "key": "gear:slime_charm",
+      "name": "Bùa lõi nhầy",
+      "sellPrice": 700,
+      "rarity": "epic",
+      "gear": {
+        "slot": "charm",
+        "hp": 60,
+        "effects": {
+          "regen": 20,
+          "killHeal": 15
+        }
+      }
+    },
+    {
+      "key": "gear:drake_blade",
+      "name": "Kiếm Vảy Rồng",
+      "sellPrice": 1500,
+      "rarity": "legendary",
+      "gear": {
+        "slot": "weapon",
+        "type": "blade",
+        "atk": 31,
+        "hp": 20,
+        "effects": {
+          "crit": 0.22,
+          "critDmg": 0.8,
+          "burn": 6,
+          "accuracy": 0.1
+        }
+      }
+    },
+    {
+      "key": "gear:drake_mail",
+      "name": "Giáp Vảy Rồng",
+      "sellPrice": 1500,
+      "rarity": "legendary",
+      "gear": {
+        "slot": "armor",
+        "def": 20,
+        "hp": 60,
+        "effects": {
+          "thorns": 14,
+          "dodge": 0.05,
+          "cool": 6
+        }
+      }
+    },
+    {
+      "key": "gear:dragonfire_charm",
+      "name": "Bùa Long Hỏa",
+      "sellPrice": 1100,
+      "rarity": "legendary",
+      "gear": {
+        "slot": "charm",
+        "atk": 6,
+        "def": 4,
+        "hp": 60,
+        "effects": {
+          "burn": 8,
+          "regen": 15,
+          "loot": 0.3
+        }
+      }
+    },
+    {
+      "key": "fish:sandfish",
+      "name": "Cá cát",
+      "sellPrice": 45
+    },
+    {
+      "key": "fish:oasis_koi",
+      "name": "Cá koi ốc đảo",
+      "sellPrice": 240,
+      "rarity": "epic"
+    },
+    {
+      "key": "tool:seal_glove",
+      "name": "Găng Ấn",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "memory": "Chiếc găng da khắc một vòng ký hiệu. Tay bạn biết nó dùng để làm gì, dù đầu bạn không nhớ."
+    },
+    {
+      "key": "gear:lira_pin",
+      "name": "Kẹp tóc của Lira",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "gear": {
+        "slot": "charm",
+        "atk": 0,
+        "hp": 25,
+        "effects": {
+          "regen": 10
+        }
+      },
+      "memory": "Kẹp tóc nhỏ, có một vết cháy cũ ở mép. Lira không nhớ vì sao."
+    },
+    {
+      "key": "gear:veyra_fang",
+      "name": "Nanh Veyra",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "gear": {
+        "slot": "weapon",
+        "atk": 16,
+        "effects": {
+          "crit": 0.15,
+          "accuracy": 0.05
+        },
+        "type": "dagger"
+      },
+      "memory": "Một chiếc nanh dài bằng cẳng tay, nhẹ hơn bạn tưởng. Nó còn ấm rất lâu sau khi rơi xuống."
+    },
+    {
+      "key": "gear:veyra_scale",
+      "name": "Vảy Veyra",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "gear": {
+        "slot": "charm",
+        "atk": 0,
+        "hp": 35,
+        "effects": {
+          "regen": 8
+        }
+      },
+      "memory": "Một chiếc vảy xanh sẫm, mép hơi cong. Cầm lâu thì nghe như có ai đang đếm rất khẽ."
+    },
+    {
+      "key": "gear:naiya_robe",
+      "name": "Áo Nước Mẹ",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "gear": {
+        "slot": "armor",
+        "def": 6,
+        "hp": 30,
+        "effects": {
+          "regen": 6
+        }
+      },
+      "memory": "Vải ướt mà không bao giờ khô. Mặc vào nghe tiếng nước chảy rất xa."
+    },
+    {
+      "key": "res:ancient_coin",
+      "name": "Đồng xu cổ",
+      "sellPrice": 150,
+      "rarity": "rare",
+      "memory": "Mặt khắc hình một con ếch đội mão nhỏ xíu. Không ai nói được nó thuộc thời nào."
+    },
+    {
+      "key": "gear:hen_crown",
+      "name": "Mão gà",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "gear": {
+        "slot": "charm",
+        "atk": 0,
+        "effects": {
+          "loot": 0.05
+        }
+      },
+      "memory": "Một chiếc mão nhỏ bằng vàng lá, vừa vặn với đầu một con gà. Bạn không dám hỏi nó lấy ở đâu."
+    },
+    {
+      "key": "gear:veyra_hide",
+      "name": "Giáp da Veyra",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "gear": {
+        "slot": "armor",
+        "def": 5,
+        "hp": 20,
+        "effects": {
+          "regen": 4
+        }
+      },
+      "memory": "Da rắn đã thay, nhẹ như lụa. Chạm vào thì thấy ấm, như vừa có ai mặc."
+    },
+    {
+      "key": "food:antidote",
+      "name": "Thuốc giải độc",
+      "sellPrice": 60,
+      "stamina": 10,
+      "hp": 60,
+      "rarity": "rare",
+      "memory": "Pha xong thì nước trong đến mức thấy rõ đáy chén. Orrin bảo đó là dấu hiệu của một công thức đúng."
+    },
+    {
+      "key": "food:serpent_tonic",
+      "name": "Thuốc Rễ xà",
+      "sellPrice": 75,
+      "stamina": 30,
+      "hp": 40,
+      "rarity": "rare",
+      "memory": "Vị đắng đi trước, vị ngọt đi sau. Veyra từng nói cống phẩm thật phải có đủ cả hai."
+    },
+    {
+      "key": "tool:village_hoe",
+      "name": "Cuốc Làng",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "dl",
+      "memory": "Cán cuốc mòn nhẵn, mỗi người trong làng từng cầm nó một mùa trước khi truyền cho người sau."
+    },
+    {
+      "key": "gear:thread_charm",
+      "name": "Dây Tơ Làng",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "dl",
+      "memory": "Sợi tơ đỏ, mỗi nút thắt là một nhà trong làng. Hội Làng thắt thêm một nút mỗi khi có người mới.",
+      "gear": {
+        "slot": "charm",
+        "atk": 0,
+        "hp": 30,
+        "effects": {
+          "regen": 8
+        }
+      }
+    },
+    {
+      "key": "food:village_stew",
+      "name": "Súp Làng",
+      "sellPrice": 40,
+      "rarity": "uncommon",
+      "faction": "dl",
+      "memory": "Nồi nào của Hội Làng cũng có thêm một muỗng cho người đến muộn.",
+      "stamina": 60,
+      "hp": 30
+    },
+    {
+      "key": "tool:guard_axe",
+      "name": "Rìu Thanh Vệ",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "gh",
+      "memory": "Lưỡi rìu khắc dấu ấn của Hội đồng. Nặng hơn rìu thường, và không bao giờ cùn."
+    },
+    {
+      "key": "gear:guard_plate",
+      "name": "Áo giáp Thanh Vệ",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "faction": "gh",
+      "memory": "Mỗi mảnh giáp mang số hiệu của người từng mặc. Mảnh ngực của bạn mang một số đã bị mài đi.",
+      "gear": {
+        "slot": "armor",
+        "def": 8,
+        "hp": 20,
+        "effects": {
+          "thorns": 0.1
+        }
+      }
+    },
+    {
+      "key": "food:blessed_bread",
+      "name": "Bánh Thánh",
+      "sellPrice": 50,
+      "rarity": "uncommon",
+      "faction": "gh",
+      "memory": "Bánh nhạt, nướng theo một công thức mà không ai được ghi lại.",
+      "stamina": 25,
+      "hp": 70
+    },
+    {
+      "key": "tool:mist_rod",
+      "name": "Cần Câu Sương",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "hk",
+      "memory": "Cần mảnh như cành, kéo lên cá lẫn trong sương. Người Hội kín bảo nó nhớ cả những con cá chưa ai thấy."
+    },
+    {
+      "key": "gear:night_dagger",
+      "name": "Dao Găm Hội",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "faction": "hk",
+      "memory": "Chuôi dao khắc một vòng tròn ba vạch rất nhỏ. Người cầm nó phải học cách không nhìn xuống khi đi qua Thanh Vệ.",
+      "gear": {
+        "slot": "weapon",
+        "atk": 14,
+        "effects": {
+          "crit": 0.2,
+          "dodge": 0.05,
+          "accuracy": 0.05
+        },
+        "type": "dagger"
+      }
+    },
+    {
+      "key": "food:night_wine",
+      "name": "Rượu Đêm",
+      "sellPrice": 45,
+      "rarity": "uncommon",
+      "faction": "hk",
+      "memory": "Rượu nhẹ, ấm bụng, và uống lúc trời tối thì thấy đường rõ hơn.",
+      "stamina": 40,
+      "hp": 20,
+      "climate": {
+        "warm": 4,
+        "hours": 6
+      }
+    },
+    {
+      "key": "tool:master_pick",
+      "name": "Búa Thợ",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "ht",
+      "memory": "Búa nhỏ, cân bằng tới mức đập đá mà tay không thấy mỏi. Dấu của Hội Thợ in ở đầu búa."
+    },
+    {
+      "key": "gear:guild_ring",
+      "name": "Nhẫn Thợ",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "ht",
+      "memory": "Chiếc nhẫn đồng có khắc con số: giá của chính nó. Hội Thợ bảo thứ gì cũng nên có giá.",
+      "gear": {
+        "slot": "charm",
+        "atk": 0,
+        "hp": 10,
+        "effects": {
+          "loot": 0.08
+        }
+      }
+    },
+    {
+      "key": "food:guild_meal",
+      "name": "Cơm Thợ",
+      "sellPrice": 50,
+      "rarity": "uncommon",
+      "faction": "ht",
+      "memory": "Một bữa đầy bụng, nhanh, đủ để làm thêm một ca nữa.",
+      "stamina": 70,
+      "hp": 10
+    },
+    {
+      "key": "gear:village_hoe_war",
+      "name": "Cuốc Chiến Làng",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "dl",
+      "memory": "Cuốc làng, nhưng lưỡi mài mỏng và cán gia cố. Hội Làng bảo cuốc nào cũng là vũ khí nếu cần bảo vệ cái nồi.",
+      "gear": {
+        "slot": "weapon",
+        "atk": 11,
+        "effects": {
+          "killHeal": 4
+        },
+        "type": "hammer"
+      }
+    },
+    {
+      "key": "gear:elder_cloak",
+      "name": "Áo Choàng Trưởng Xóm",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "faction": "dl",
+      "memory": "Tấm choàng len dày, mỗi mũi khâu do một nhà trong làng khâu. Mặc nó thì thấy ấm, và không muốn lùi.",
+      "gear": {
+        "slot": "armor",
+        "def": 6,
+        "hp": 50,
+        "effects": {
+          "regen": 8
+        }
+      }
+    },
+    {
+      "key": "gear:guard_sword",
+      "name": "Kiếm Thanh Vệ",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "gh",
+      "memory": "Kiếm thẳng, sạch, không một vết xước. Số hiệu ở chuôi đã bị ai đó mài đi.",
+      "gear": {
+        "slot": "weapon",
+        "atk": 13,
+        "effects": {
+          "accuracy": 0.1,
+          "crit": 0.05
+        },
+        "type": "sword"
+      }
+    },
+    {
+      "key": "gear:judge_seal",
+      "name": "Dấu Ấn Pháp Quan",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "faction": "gh",
+      "memory": "Chiếc ấn đồng của Hội đồng. Mỗi lần ai đó đánh bạn, nó nóng lên một chút.",
+      "gear": {
+        "slot": "charm",
+        "atk": 0,
+        "hp": 30,
+        "effects": {
+          "thorns": 0.15
+        }
+      }
+    },
+    {
+      "key": "gear:night_cloak",
+      "name": "Áo Choàng Đêm",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "hk",
+      "memory": "Choàng xám, không bóng, nhẹ như thở. Người Hội kín nói áo này dạy người ta biết cách không có mặt.",
+      "gear": {
+        "slot": "armor",
+        "def": 3,
+        "hp": 15,
+        "effects": {
+          "dodge": 0.15
+        }
+      }
+    },
+    {
+      "key": "gear:ring_key",
+      "name": "Chìa Khóa Vòng",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "faction": "hk",
+      "memory": "Chiếc chìa khóa không mở cửa nào bạn biết. Nó đeo ở cổ tay, ngay chỗ người ta hay xăm một vòng tròn.",
+      "gear": {
+        "slot": "charm",
+        "atk": 0,
+        "effects": {
+          "crit": 0.15,
+          "dodge": 0.08
+        }
+      }
+    },
+    {
+      "key": "gear:guild_hammer",
+      "name": "Búa Chiến Thợ",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "ht",
+      "memory": "Búa rèn cân bằng đến mức ném cũng trúng. Hội Thợ bảo đồ nghề tốt thì đánh cũng tốt.",
+      "gear": {
+        "slot": "weapon",
+        "atk": 13,
+        "effects": {
+          "accuracy": 0.08
+        },
+        "type": "hammer"
+      }
+    },
+    {
+      "key": "gear:master_apron",
+      "name": "Tạp Dề Thợ Cả",
+      "sellPrice": 0,
+      "rarity": "rare",
+      "faction": "ht",
+      "memory": "Da dày, vết cháy ở mép, túi nào cũng có một chiếc đinh. Thợ cả không bao giờ ra khỏi xưởng mà thiếu nó.",
+      "gear": {
+        "slot": "armor",
+        "def": 7,
+        "hp": 25
+      }
+    },
+    {
+      "key": "gear:owner_hammer",
+      "name": "Búa Chủ Xưởng",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "faction": "ht",
+      "memory": "Chiếc búa đầu tiên của người lập xưởng. Trên cán có bốn mươi vết khắc, mỗi vết là một hợp đồng.",
+      "gear": {
+        "slot": "weapon",
+        "atk": 19,
+        "effects": {
+          "crit": 0.1,
+          "loot": 0.05
+        },
+        "type": "hammer"
+      }
+    },
+    {
+      "key": "food:ash_tea",
+      "name": "Trà tro",
+      "sellPrice": 55,
+      "stamina": 35,
+      "hp": 25,
+      "rarity": "rare",
+      "climate": {
+        "warm": 5,
+        "hours": 8
+      },
+      "memory": "Trà đen, hơi khói. Lira bảo nó có vị của nơi nào đó em chưa từng tới."
+    },
+    {
+      "key": "gear:ordun_hammer",
+      "name": "Búa Ordun",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "gear": {
+        "slot": "weapon",
+        "atk": 18,
+        "effects": {
+          "crit": 0.08,
+          "burn": 0
+        },
+        "type": "hammer"
+      },
+      "memory": "Một tảng đá được đẽo thành búa. Nặng ngang một đứa trẻ, mà tay bạn cầm nhẹ như chuôi dao."
+    },
+    {
+      "key": "gear:ordun_plate",
+      "name": "Giáp Ordun",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "gear": {
+        "slot": "armor",
+        "def": 9,
+        "hp": 35
+      },
+      "memory": "Từng mảng đá xám ghép bằng dây da. Mặc vào nghe tiếng đập rất chậm trong ngực, như có ai đang đếm hộ."
+    },
+    {
+      "key": "food:stone_cake",
+      "name": "Bánh đá nở",
+      "sellPrice": 65,
+      "stamina": 80,
+      "hp": 40,
+      "rarity": "rare",
+      "memory": "Cắn một miếng nghe tiếng giòn như đá vỡ, rồi mềm ra như bánh mật. Tor bảo thợ mỏ làm món này mỗi khi một ca hầm xong."
+    },
+    {
+      "key": "gear:kalrath_scale",
+      "name": "Vảy Kalrath",
+      "sellPrice": 0,
+      "rarity": "legendary",
+      "gear": {
+        "slot": "armor",
+        "def": 12,
+        "hp": 45,
+        "effects": {
+          "thorns": 0.15
+        }
+      },
+      "memory": "Vảy to bằng bàn tay, đỏ sẫm, vẫn còn nóng. Mặc nó vào nghe như có một ngọn lửa nhỏ ngủ trong ngực."
+    },
+    {
+      "key": "gear:kalrath_ember",
+      "name": "Than Rồng",
+      "sellPrice": 0,
+      "rarity": "legendary",
+      "gear": {
+        "slot": "charm",
+        "atk": 3,
+        "hp": 30,
+        "effects": {
+          "regen": 12,
+          "burn": 0.12
+        }
+      },
+      "memory": "Một cục than đỏ không bao giờ tàn. Kalrath bảo nó là tiếng cười đầu tiên của cô, sau ba trăm năm."
+    },
+    {
+      "key": "res:memory_scale",
+      "name": "Vảy ký ức",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "memory": "Ai nhìn vào cũng thấy ký ức gần nhất của chủ nhân. Của bạn là một phòng đá, một giáo sĩ già, và một cây bút."
+    },
+    {
+      "key": "food:dragon_broth",
+      "name": "Canh Lửa Rồng",
+      "sellPrice": 120,
+      "stamina": 100,
+      "hp": 80,
+      "rarity": "epic",
+      "memory": "Canh đỏ, vị cay rất sâu. Ilva bảo đây là thứ duy nhất ở Đồng Tro mà người chết sống ăn được."
+    }
+  ]
+}

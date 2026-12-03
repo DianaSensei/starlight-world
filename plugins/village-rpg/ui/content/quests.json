@@ -1,0 +1,776 @@
+{
+  "_comment": "Mùa 0 của truyện (Lá thư và ngọn đèn): bốn chương. Các bước chờ một lựa chọn trong hội thoại (flag), một câu đố (solved:...), hoặc việc chơi thường (tutorialDone, beacon). Xem docs/STORY_SEASONS.md.",
+  "chapters": [
+    {
+      "id": "lamp_wake",
+      "title": "Tỉnh dậy",
+      "intro": "Bạn tỉnh dậy trên một con đường đá, không nhớ tên mình. Trong túi có một lá thư viết bằng nét chữ trẻ con.",
+      "outro": "Bạn đã có chỗ ngủ, một cái cuốc và một hạt giống biết nói. Chưa biết nhiều hơn thế, nhưng đủ để bắt đầu.",
+      "reward": {
+        "gold": 80,
+        "items": {
+          "food:heal_potion": 2
+        }
+      },
+      "steps": [
+        {
+          "id": "wake",
+          "text": "Tỉnh dậy trên con đường tới làng",
+          "check": {
+            "flag": "wake_done"
+          }
+        },
+        {
+          "id": "gate",
+          "text": "Nói chuyện với {npc.guard} ở đầu cầu đá (phía đông làng)",
+          "giver": "@npc.guard",
+          "check": {
+            "flag": "gate_passed"
+          }
+        },
+        {
+          "id": "zeph",
+          "text": "Nói chuyện với {npc.zeph}, hạt giống biết nói cạnh ruộng thuê",
+          "giver": "@npc.zeph",
+          "check": {
+            "flag": "zeph_met"
+          }
+        },
+        {
+          "id": "firstday",
+          "text": "Hoàn thành ngày đầu tiên ở làng",
+          "check": {
+            "tutorialDone": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "lamp_lira",
+      "requires": [
+        "lamp_wake"
+      ],
+      "title": "Lira",
+      "intro": "Một cô bé chạy ra đón bạn như đã đợi từ rất lâu. Bạn có một đứa em gái, bạn biết thế. Nhưng khuôn mặt này, bạn chỉ nhận ra từng mảnh.",
+      "outro": "Lira cười. Bạn chưa hiểu vì sao nhìn nụ cười ấy lại thấy lo.",
+      "reward": {
+        "gold": 120
+      },
+      "steps": [
+        {
+          "id": "meet",
+          "text": "Nói chuyện với {npc.lira} ở làng",
+          "giver": "@npc.lira",
+          "check": {
+            "flag": "lira_met"
+          }
+        },
+        {
+          "id": "glyphs",
+          "text": "Xoay ba ký hiệu quanh ngọn đèn giữa làng",
+          "check": {
+            "flag": "solved:lamp_glyphs"
+          }
+        },
+        {
+          "id": "shelter",
+          "text": "Chặt gỗ làm 20 tấm ván để dựng chỗ ngủ cho {npc.lira}",
+          "check": {
+            "have": "mat:plank",
+            "n": 20
+          }
+        },
+        {
+          "id": "teach",
+          "text": "Nói chuyện với {npc.lira} bên ngọn đèn",
+          "giver": "@npc.lira",
+          "check": {
+            "flag": "lira_teach1"
+          }
+        }
+      ],
+      "opens": 1
+    },
+    {
+      "id": "lamp_village",
+      "requires": [
+        "lamp_lira"
+      ],
+      "title": "Người ở bìa rừng",
+      "intro": "Lira đã có chỗ ngủ, và tin lan nhanh. Ở bìa rừng có một ông già đã nhìn bạn từ xa mấy ngày nay.",
+      "outro": "Chiếc găng vừa vặn tới mức đáng ngờ. Bạn bắt đầu tự hỏi mình từng làm nghề gì.",
+      "reward": {
+        "gold": 150
+      },
+      "steps": [
+        {
+          "id": "valdor",
+          "text": "Tìm {npc.valdor} ở bìa rừng (phía đông bắc làng)",
+          "giver": "@npc.valdor",
+          "check": {
+            "flag": "glove_given"
+          }
+        },
+        {
+          "id": "glove",
+          "text": "Thử Găng Ấn ở ngọn đèn: kéo tảng đá, xoay tấm gương",
+          "giver": "@npc.valdor",
+          "check": {
+            "flag": "solved:glove_trial"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lamp_night",
+      "requires": [
+        "lamp_village"
+      ],
+      "title": "Đêm Thanh Vệ",
+      "intro": "{npc.guard} chặn bạn lại trên đường về, mặt tái. Ông nói Giáo hội đã cử người tới làng.",
+      "outro": "Thanh Vệ rút đi trước khi trời sáng. Trên tay bạn có một vết sáng, và cả làng đã nhìn thấy.",
+      "reward": {
+        "gold": 200,
+        "items": {
+          "seed:ash_sprout": 3
+        },
+        "clues": []
+      },
+      "steps": [
+        {
+          "id": "warning",
+          "text": "Nghe {npc.guard} nói về những người mới tới",
+          "giver": "@npc.guard",
+          "check": {
+            "flag": "warned"
+          }
+        },
+        {
+          "id": "night",
+          "text": "Giữ yên làng trong đêm Thanh Vệ tới",
+          "check": {
+            "flag": "night_done"
+          }
+        }
+      ],
+      "opens": 2
+    },
+    {
+      "id": "forest_mist",
+      "requires": [
+        "lamp_night"
+      ],
+      "title": "Sương đổi lối",
+      "intro": "Một người lạ tới cầu đá lúc sáng sớm, ướt sương, bảo đường ra các làng khác đã biến mất sau một đêm. {npc.valdor} nhìn về phía rừng và nói đã đến lúc bạn bước vào.",
+      "outro": "Ba cột đã thẳng hàng, sương rút bớt. Phía sau cột thứ ba có một người vừa chạy vừa ôm cái túi, và Thanh Vệ đuổi sát gót.",
+      "reward": {
+        "gold": 150
+      },
+      "steps": [
+        {
+          "id": "envoy",
+          "text": "Nghe người từ Làng Sương Mai kể chuyện ở cầu đá",
+          "check": {
+            "flag": "mist_envoy"
+          }
+        },
+        {
+          "id": "fence",
+          "text": "Dựng 4 đoạn rào quanh ruộng nhà để sương bớt lấn vào (phím K)",
+          "check": {
+            "built": "fence",
+            "n": 4
+          }
+        },
+        {
+          "id": "pillars",
+          "text": "Xoay ba cột đá ở {place.pillars} theo hướng {npc.valdor} đã chỉ",
+          "check": {
+            "flag": "solved:pillars"
+          }
+        },
+        {
+          "id": "rook",
+          "text": "Nhìn người vừa lao ra khỏi cột thứ ba",
+          "check": {
+            "flag": "rook_seen"
+          }
+        },
+        {
+          "id": "chase",
+          "text": "Chạy theo Rook tới {place.hideout}, né Thanh Vệ đang đuổi",
+          "check": {
+            "visit": "@place.hideout"
+          }
+        },
+        {
+          "id": "rook_end",
+          "text": "Quyết định làm gì với Rook và cái túi",
+          "check": {
+            "flag": "rook_met"
+          }
+        }
+      ]
+    },
+    {
+      "id": "forest_veyra",
+      "requires": [
+        "forest_mist"
+      ],
+      "title": "Con rắn không muốn nhớ",
+      "intro": "Dấu vết sương dẫn xuống phía nam, tới một thung rừng nơi mọi cột đá đều chỉ về cùng một chỗ.",
+      "outro": "Dù bạn chọn cách nào, khu rừng đã khác đi. Một số thứ không quay lại như cũ.",
+      "reward": {
+        "gold": 250
+      },
+      "steps": [
+        {
+          "id": "hollow",
+          "text": "Tới {place.hollow}, nơi {npc.veyra} nằm",
+          "check": {
+            "visit": "@place.hollow"
+          }
+        },
+        {
+          "id": "parley",
+          "text": "Nói chuyện với {npc.veyra}",
+          "check": {
+            "flag": "veyra_end"
+          },
+          "giver": "@npc.veyra"
+        }
+      ]
+    },
+    {
+      "id": "forest_stone",
+      "requires": [
+        "forest_veyra"
+      ],
+      "title": "Cột đá thứ mười hai",
+      "intro": "Cột đá cổ nhất nằm ở phía bắc, và nó chỉ hiện ra vào một lúc rất cụ thể.",
+      "outro": "Câu tiên tri đầu đã được đọc, và nó nói về cái cổng dưới chân làng bạn. Trong rừng, ai đó còn thì thầm một cái tên: Đầm. Nước nhớ.",
+      "reward": {
+        "gold": 300,
+        "items": {
+          "gear:veyra_hide": 1
+        },
+        "page": "journal-4"
+      },
+      "steps": [
+        {
+          "id": "stone",
+          "text": "Nghe chỉ dẫn về cột đá cổ nhất",
+          "check": {
+            "flag": "stone_told"
+          }
+        },
+        {
+          "id": "moon",
+          "text": "Tìm cột thứ mười hai ở {place.twelfth} vào giữa đêm",
+          "check": {
+            "flag": "solved:twelfth_pillar"
+          }
+        },
+        {
+          "id": "defend",
+          "text": "Đẩy lùi 5 {mob.guardsman} đang phá cột quanh thung",
+          "check": {
+            "defeat": "@mob.guardsman",
+            "n": 5
+          }
+        },
+        {
+          "id": "prophecy",
+          "text": "Đọc câu khắc trên cột cùng {npc.valdor}",
+          "check": {
+            "flag": "prophecy_1"
+          },
+          "giver": "@npc.valdor"
+        },
+        {
+          "id": "lira",
+          "text": "Nói chuyện với {npc.lira} khi về làng",
+          "check": {
+            "flag": "lira_teach2"
+          },
+          "giver": "@npc.lira"
+        }
+      ]
+    },
+    {
+      "id": "swamp_body",
+      "requires": [
+        "forest_stone"
+      ],
+      "title": "Xác không còn lửa",
+      "intro": "Sáng nọ, người ta tìm thấy một người chết ở rìa làng. {npc.guard} đứng bên cái xác, mặt không còn chút mệt mỏi quen thuộc.",
+      "outro": "Nạn nhân bị đưa tới đầm, rồi bị đưa về lại làng. Ai đó muốn người ta thấy.",
+      "reward": {
+        "gold": 200
+      },
+      "steps": [
+        {
+          "id": "found",
+          "text": "Đến xem người được tìm thấy ở rìa làng",
+          "check": {
+            "flag": "body_found"
+          }
+        },
+        {
+          "id": "scene",
+          "text": "Xem xét hiện trường ở {place.scene}",
+          "check": {
+            "flag": "solved:deduction"
+          }
+        },
+        {
+          "id": "envoy",
+          "text": "Nghe người của {npc.hermit} báo về nước đầm",
+          "check": {
+            "flag": "water_warn"
+          }
+        }
+      ]
+    },
+    {
+      "id": "swamp_water",
+      "requires": [
+        "swamp_body"
+      ],
+      "title": "Nước nhớ sông",
+      "intro": "Nước đầm đổi màu, và dân ven đầm đổi theo. {npc.hermit} gửi lời nhắn: có thứ gì đó bên dưới.",
+      "outro": "Công trình dưới đầm có thật, và nó mang dấu của một người chưa ai gọi tên. Đêm tới, những thứ nó tạo ra đã tìm tới làng.",
+      "reward": {
+        "gold": 300
+      },
+      "steps": [
+        {
+          "id": "enter",
+          "text": "Tới {place.swamp}, nơi {npc.hermit} ở",
+          "check": {
+            "visit": "@place.swamp"
+          }
+        },
+        {
+          "id": "neris",
+          "text": "Gặp người lai đầu tiên ở đầm",
+          "check": {
+            "flag": "neris_met"
+          }
+        },
+        {
+          "id": "recipe",
+          "text": "Pha nước lọc theo công thức của {npc.hermit} (cần 2 than, 1 thảo dược, 3 đá)",
+          "check": {
+            "flag": "solved:filter_water"
+          }
+        },
+        {
+          "id": "lab",
+          "text": "Tìm cửa hầm ở {place.lab}",
+          "check": {
+            "visit": "@place.lab"
+          }
+        },
+        {
+          "id": "warn",
+          "text": "Nghe {npc.guard} nói về đêm nay",
+          "check": {
+            "flag": "raid_warned"
+          },
+          "giver": "@npc.guard"
+        },
+        {
+          "id": "defend",
+          "text": "Đẩy lùi 6 {mob.hybrid} tấn công làng, chúng chỉ ra vào ban đêm",
+          "check": {
+            "defeat": "@mob.hybrid",
+            "n": 6
+          }
+        },
+        {
+          "id": "dawn",
+          "text": "Xem làng sau đêm bầy lai tấn công",
+          "check": {
+            "flag": "raid_done"
+          }
+        }
+      ]
+    },
+    {
+      "id": "swamp_mother",
+      "requires": [
+        "swamp_water"
+      ],
+      "title": "Mẹ Đầm",
+      "intro": "Nước đầm dẫn về một vũng sâu, nơi Mẫu Thủy nằm, đau và nửa tỉnh.",
+      "outro": "Dòng nước đã khác, theo cách mà bạn chọn. Orrin nhìn bạn thật lâu rồi hỏi bạn có nhớ mình từng đọc câu này chưa.",
+      "reward": {
+        "gold": 400
+      },
+      "steps": [
+        {
+          "id": "pool",
+          "text": "Tới {place.pool}, nơi {npc.naiya} nằm",
+          "check": {
+            "visit": "@place.pool"
+          }
+        },
+        {
+          "id": "naiya",
+          "text": "Nói chuyện với {npc.naiya}",
+          "check": {
+            "flag": "naiya_end"
+          },
+          "giver": "@npc.naiya"
+        },
+        {
+          "id": "reveal",
+          "text": "Nghe {npc.hermit} đọc dòng chảy",
+          "check": {
+            "flag": "vein_known"
+          },
+          "giver": "@npc.hermit"
+        }
+      ]
+    },
+    {
+      "id": "swamp_order",
+      "requires": [
+        "swamp_mother"
+      ],
+      "title": "Người ra lệnh",
+      "intro": "Bạn về làng và thấy cờ đen buộc trước một cửa nhà. Án mạng thứ hai.",
+      "outro": "Bạn giữ một điều cho riêng mình. Orrin nói khẽ trước khi bạn rời đầm: \"Núi nhớ lửa. Có kẻ đang đào dưới núi.\"",
+      "reward": {
+        "gold": 500,
+        "page": "journal-5"
+      },
+      "steps": [
+        {
+          "id": "second",
+          "text": "Xem người chết thứ hai",
+          "check": {
+            "flag": "second_body"
+          }
+        },
+        {
+          "id": "kael",
+          "text": "Nói chuyện với {npc.guard}",
+          "check": {
+            "flag": "kael_said"
+          },
+          "giver": "@npc.guard"
+        },
+        {
+          "id": "lira",
+          "text": "Nói chuyện với {npc.lira}",
+          "check": {
+            "flag": "lira_teach3"
+          },
+          "giver": "@npc.lira"
+        }
+      ]
+    },
+    {
+      "id": "crag_dig",
+      "requires": [
+        "swamp_order"
+      ],
+      "title": "Tiếng đào dưới núi",
+      "intro": "{npc.tor} không về làng ba ngày. Từ phía núi vọng về tiếng đập đều như nhịp tim.",
+      "outro": "Cỗ máy đã được quyết định số phận. Dưới hầm có người đang chờ.",
+      "reward": {
+        "gold": 400
+      },
+      "steps": [
+        {
+          "id": "call",
+          "text": "Nghe tin về {npc.tor}",
+          "check": {
+            "flag": "tor_missing"
+          }
+        },
+        {
+          "id": "machine",
+          "text": "Tới {place.machine}",
+          "check": {
+            "visit": "@place.machine"
+          }
+        },
+        {
+          "id": "scale",
+          "text": "Cân ba đĩa trước cỗ máy (cần 3 đá, 1 quặng sắt, 2 than)",
+          "check": {
+            "flag": "solved:scale_machine"
+          }
+        },
+        {
+          "id": "mirrors",
+          "text": "Chỉnh ba tấm gương ở {place.mirror} bằng Găng Ấn",
+          "check": {
+            "flag": "solved:mirror_hall"
+          }
+        },
+        {
+          "id": "order",
+          "text": "Nói chuyện với người áo xám ở cỗ máy",
+          "check": {
+            "flag": "machine_choice"
+          }
+        }
+      ]
+    },
+    {
+      "id": "crag_trapped",
+      "requires": [
+        "crag_dig"
+      ],
+      "title": "Người dưới hầm",
+      "intro": "Hầm sập từng mảng. Dưới đáy có tiếng người gõ vào đá.",
+      "outro": "Ordun đã nói hết câu mà Naiya bắt đầu. Skadira đang chờ trên đỉnh.",
+      "reward": {
+        "gold": 600,
+        "items": {
+          "gear:ordun_plate": 1
+        }
+      },
+      "steps": [
+        {
+          "id": "bottom",
+          "text": "Xuống {place.bottom}",
+          "check": {
+            "visit": "@place.bottom"
+          }
+        },
+        {
+          "id": "rescue",
+          "text": "Cứu những người bị kẹt",
+          "check": {
+            "flag": "rescue"
+          }
+        },
+        {
+          "id": "ordun_hall",
+          "text": "Tới {place.ordun}, nơi {npc.ordun} bị trói vào cỗ máy",
+          "check": {
+            "visit": "@place.ordun"
+          }
+        },
+        {
+          "id": "ordun",
+          "text": "Nói chuyện với {npc.ordun}",
+          "check": {
+            "flag": "ordun_end"
+          },
+          "giver": "@npc.ordun"
+        }
+      ]
+    },
+    {
+      "id": "crag_peak",
+      "requires": [
+        "crag_trapped"
+      ],
+      "title": "Người trên đỉnh",
+      "intro": "Trên đỉnh băng có một người đàn bà biết nhiều hơn bà nói.",
+      "outro": "Trên đường xuống núi, Lira ngất đi. Bạn bế cô lên, bàn tay cô lạnh như đá, và ngực không đập.",
+      "reward": {
+        "gold": 800,
+        "items": {
+          "seed:stone_bloom": 2
+        },
+        "page": "journal-6"
+      },
+      "steps": [
+        {
+          "id": "climb",
+          "text": "Leo tới {place.peak}",
+          "check": {
+            "visit": "@place.peak"
+          }
+        },
+        {
+          "id": "silence",
+          "text": "Trả lời {npc.skadira} bằng hành động, không bằng lời",
+          "check": {
+            "flag": "solved:silence_trial"
+          }
+        },
+        {
+          "id": "vision",
+          "text": "Nhìn điều {npc.skadira} cho bạn thấy",
+          "check": {
+            "flag": "vision_seen"
+          }
+        },
+        {
+          "id": "lira",
+          "text": "Nói chuyện với {npc.lira} khi xuống núi",
+          "check": {
+            "flag": "lira_teach4"
+          },
+          "giver": "@npc.lira"
+        }
+      ]
+    },
+    {
+      "id": "ash_fade",
+      "requires": [
+        "crag_peak"
+      ],
+      "title": "Lira mờ đi",
+      "intro": "Lira tỉnh dậy trong tay Ilva, nhẹ như không có sức nặng. Ilva nhìn bạn và không nói gì.",
+      "outro": "Ilva đã nói hết. Bạn không tin, nhưng bạn không còn lý do để không tin.",
+      "reward": {
+        "gold": 300
+      },
+      "steps": [
+        {
+          "id": "exam",
+          "text": "Chờ {npc.keeper} khám cho {npc.lira}",
+          "check": {
+            "flag": "exam_done"
+          }
+        },
+        {
+          "id": "truth",
+          "text": "Nghe {npc.keeper} nói sự thật",
+          "check": {
+            "flag": "truth_told"
+          },
+          "giver": "@npc.keeper"
+        },
+        {
+          "id": "feed",
+          "text": "Cho {npc.lira} ăn bất cứ món gì để giữ Mạch (tab Nuôi Lira)",
+          "check": {
+            "flag": "lira_fed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ash_field",
+      "requires": [
+        "ash_fade"
+      ],
+      "title": "Đồng Tro",
+      "intro": "{npc.valdor} bảo ở phía nam có một con rồng giữ ngọn lửa đầu tiên của thế giới, và có thể có cách nuôi Lira mà không hại ai.",
+      "outro": "Ký ức của bạn không nguyên vẹn. Ba mảnh giả, và bạn không biết ai đã bịa ra chúng.",
+      "reward": {
+        "gold": 400
+      },
+      "steps": [
+        {
+          "id": "go",
+          "text": "Nghe {npc.valdor} nói về Đồng Tro",
+          "check": {
+            "flag": "ash_go"
+          },
+          "giver": "@npc.valdor"
+        },
+        {
+          "id": "enter",
+          "text": "Tới {place.ashgate}",
+          "check": {
+            "visit": "@place.ashgate"
+          }
+        },
+        {
+          "id": "law",
+          "text": "Vượt qua các tượng đá ở {place.statues} bằng cử chỉ, không bằng đòn đánh",
+          "check": {
+            "flag": "solved:statue_law"
+          }
+        },
+        {
+          "id": "dream",
+          "text": "Ngủ một đêm ở {place.ashcamp}",
+          "check": {
+            "flag": "dream_seen"
+          }
+        },
+        {
+          "id": "memory",
+          "text": "Đối chiếu bảy mảnh ký ức ở {place.ashcamp}",
+          "check": {
+            "flag": "solved:seven_shards"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ash_dragon",
+      "requires": [
+        "ash_field"
+      ],
+      "title": "Con rồng bị giữ",
+      "intro": "Ngọn lửa đầu tiên cháy giữa Đồng Tro, và một người đàn bà khổng lồ bị xích vào đó.",
+      "outro": "Kalrath đã nói hết lời thề của cô. Còn bạn đã chọn.",
+      "reward": {
+        "gold": 600,
+        "items": {
+          "seed:dragon_fire": 1
+        }
+      },
+      "steps": [
+        {
+          "id": "flame",
+          "text": "Tới ngọn lửa đầu tiên ở {place.flame}",
+          "check": {
+            "visit": "@place.flame"
+          }
+        },
+        {
+          "id": "kal",
+          "text": "Nói chuyện với {npc.kalrath}",
+          "check": {
+            "flag": "kalrath_end"
+          },
+          "giver": "@npc.kalrath"
+        }
+      ]
+    },
+    {
+      "id": "ash_memory",
+      "requires": [
+        "ash_dragon"
+      ],
+      "title": "Ký ức thật đầu tiên",
+      "intro": "Kalrath đưa bạn một cái vảy còn ấm, và bảo hãy nhìn vào nó.",
+      "outro": "Lira tỉnh dậy và nói: \"Em nhớ cái bàn. Bàn đá. Anh cầm dao.\" Bạn đóng băng.",
+      "reward": {
+        "gold": 800,
+        "items": {
+          "res:memory_scale": 1
+        },
+        "page": "journal-7"
+      },
+      "steps": [
+        {
+          "id": "scale",
+          "text": "Nhìn vào vảy ký ức",
+          "check": {
+            "flag": "scale_seen"
+          }
+        },
+        {
+          "id": "lira",
+          "text": "Cho {npc.lira} chạm vào vảy",
+          "check": {
+            "flag": "lira_teach5"
+          },
+          "giver": "@npc.lira"
+        },
+        {
+          "id": "hook",
+          "text": "Nghe {npc.lira} nói điều em nhớ",
+          "check": {
+            "flag": "hook4"
+          }
+        }
+      ]
+    }
+  ]
+}

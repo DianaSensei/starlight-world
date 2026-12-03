@@ -1,0 +1,829 @@
+{
+  "_comment": "Residents' shops and trades. stock: what each shop sells, its base price and how many a day (restocked every game morning). Buying pushes that item's price up (buyRisePerUnit, capped at buyMaxFactor); it eases back like market prices. Each heart with the shopkeeper takes heartDiscount off. tools: owned once, make a job cheaper in stamina. fertilizer: put on a tilled tile, lasts until harvest. barters: a resident's trade offers, minHearts to unlock, daily = times per game day. Reselling (or crafting / trading and reselling) at a profit is allowed; `npm run sim` lists each loop's margin for balancing.",
+  "buyRisePerUnit": 0.03,
+  "buyMaxFactor": 1.6,
+  "heartDiscount": 0.01,
+  "shops": [
+    {
+      "id": "mira",
+      "npc": "merchant",
+      "name": "Quầy hàng của Mira",
+      "stock": [
+        {
+          "item": "res:log",
+          "price": 8,
+          "daily": 12
+        },
+        {
+          "item": "res:stone",
+          "price": 9,
+          "daily": 10
+        },
+        {
+          "item": "mat:plank",
+          "price": 22,
+          "daily": 6
+        },
+        {
+          "item": "food:turnip_stew",
+          "price": 55,
+          "daily": 2
+        },
+        {
+          "item": "food:bread",
+          "price": 90,
+          "daily": 3
+        }
+      ]
+    },
+    {
+      "id": "borra",
+      "npc": "smith",
+      "name": "Lò rèn của Borra",
+      "stock": [
+        {
+          "item": "tool:hoe",
+          "price": 250,
+          "daily": 1
+        },
+        {
+          "item": "tool:can",
+          "price": 220,
+          "daily": 1
+        },
+        {
+          "item": "tool:axe",
+          "price": 350,
+          "daily": 1
+        },
+        {
+          "item": "tool:pick",
+          "price": 350,
+          "daily": 1
+        },
+        {
+          "item": "gear:hunter_spear",
+          "price": 240,
+          "daily": 1
+        },
+        {
+          "item": "gear:cloth_armor",
+          "price": 160,
+          "daily": 1
+        },
+        {
+          "item": "tool:scythe",
+          "price": 300,
+          "daily": 1
+        }
+      ]
+    },
+    {
+      "id": "ilva",
+      "npc": "healer",
+      "name": "Vườn thuốc của Ilva",
+      "stock": [
+        {
+          "item": "farm:fertilizer",
+          "price": 15,
+          "daily": 8
+        }
+      ]
+    },
+    {
+      "id": "thao",
+      "npc": "herbalist",
+      "name": "Gùi thuốc của Thessa",
+      "stock": [
+        {
+          "item": "food:heal_potion",
+          "price": 40,
+          "daily": 6
+        },
+        {
+          "item": "food:herb_tea",
+          "price": 22,
+          "daily": 6
+        },
+        {
+          "item": "farm:pesticide",
+          "price": 34,
+          "daily": 4
+        }
+      ]
+    },
+    {
+      "id": "rue",
+      "npc": "hermit",
+      "name": "Lều của Orrin",
+      "stock": [
+        {
+          "item": "food:herb_tea",
+          "price": 24,
+          "daily": 6
+        },
+        {
+          "item": "food:heal_potion",
+          "price": 42,
+          "daily": 4
+        },
+        {
+          "item": "res:herb",
+          "price": 9,
+          "daily": 10
+        }
+      ]
+    },
+    {
+      "id": "tor",
+      "npc": "miner",
+      "name": "Quầy quặng của Tor",
+      "stock": [
+        {
+          "item": "mat:iron_bar",
+          "price": 40,
+          "daily": 4
+        },
+        {
+          "item": "res:iron_ore",
+          "price": 10,
+          "daily": 10
+        },
+        {
+          "item": "res:stone",
+          "price": 7,
+          "daily": 10
+        }
+      ]
+    },
+    {
+      "id": "bram",
+      "npc": "builder",
+      "name": "Vật liệu của Bram",
+      "stock": [
+        {
+          "item": "res:stone",
+          "price": 9,
+          "daily": 10
+        },
+        {
+          "item": "mat:plank",
+          "price": 22,
+          "daily": 6
+        },
+        {
+          "item": "mat:fence",
+          "price": 45,
+          "daily": 4
+        },
+        {
+          "item": "mat:brick",
+          "price": 46,
+          "daily": 6
+        },
+        {
+          "item": "farm:tarp",
+          "price": 38,
+          "daily": 4
+        },
+        {
+          "item": "farm:mulch",
+          "price": 12,
+          "daily": 6
+        }
+      ]
+    },
+    {
+      "id": "sera",
+      "npc": "hunter",
+      "name": "Đồ nghề của Sera",
+      "stock": [
+        {
+          "item": "food:heal_potion",
+          "price": 44,
+          "daily": 4
+        },
+        {
+          "item": "res:herb",
+          "price": 8,
+          "daily": 6
+        }
+      ]
+    },
+    {
+      "id": "pip",
+      "npc": "fisher",
+      "name": "Quầy cá của Pip",
+      "stock": [
+        {
+          "item": "res:charcoal",
+          "price": 20,
+          "daily": 6
+        },
+        {
+          "item": "food:grilled_fish",
+          "price": 85,
+          "daily": 3
+        },
+        {
+          "item": "tool:rod",
+          "price": 180,
+          "daily": 1
+        }
+      ]
+    }
+  ],
+  "tools": {
+    "tool:hoe": {
+      "text": "Cuốc đất chỉ tốn 1 thể lực (thay vì 2)",
+      "stamina": {
+        "till": 1
+      },
+      "upgrades": [
+        {
+          "gold": 200,
+          "items": {
+            "mat:plank": 6,
+            "mat:iron_bar": 2
+          },
+          "stamina": {
+            "till": 0
+          },
+          "bonus": 0
+        },
+        {
+          "gold": 500,
+          "items": {
+            "mat:plank": 10,
+            "mat:iron_bar": 5
+          },
+          "stamina": {
+            "till": 0,
+            "harvest": 0
+          },
+          "bonus": 0
+        }
+      ]
+    },
+    "tool:can": {
+      "text": "Tưới cây không tốn thể lực",
+      "stamina": {
+        "water": 0
+      }
+    },
+    "tool:axe": {
+      "text": "Chặt cây chỉ tốn 2 thể lực (thay vì 4)",
+      "stamina": {
+        "gather:wood": 2
+      },
+      "bonusFor": [
+        "wood",
+        "ash"
+      ],
+      "upgrades": [
+        {
+          "gold": 250,
+          "items": {
+            "mat:iron_bar": 3
+          },
+          "stamina": {
+            "gather:wood": 1,
+            "gather:ash": 1
+          },
+          "bonus": 0.2
+        },
+        {
+          "gold": 600,
+          "items": {
+            "mat:iron_bar": 8
+          },
+          "stamina": {
+            "gather:wood": 0,
+            "gather:ash": 0
+          },
+          "bonus": 0.4
+        }
+      ]
+    },
+    "tool:pick": {
+      "text": "Đập đá chỉ tốn 2 thể lực (thay vì 4)",
+      "stamina": {
+        "gather:stone": 2
+      },
+      "bonusFor": [
+        "stone",
+        "ore"
+      ],
+      "upgrades": [
+        {
+          "gold": 250,
+          "items": {
+            "mat:iron_bar": 3
+          },
+          "stamina": {
+            "gather:stone": 1,
+            "gather:ore": 1
+          },
+          "bonus": 0.2
+        },
+        {
+          "gold": 600,
+          "items": {
+            "mat:iron_bar": 8
+          },
+          "stamina": {
+            "gather:stone": 0,
+            "gather:ore": 0
+          },
+          "bonus": 0.4
+        }
+      ]
+    },
+    "tool:rod": {
+      "text": "Câu cá chỉ tốn 1 thể lực",
+      "stamina": {
+        "gather:pond": 1
+      },
+      "upgrades": [
+        {
+          "gold": 250,
+          "items": {
+            "mat:iron_bar": 2,
+            "mat:plank": 4
+          },
+          "stamina": {
+            "gather:pond": 0
+          },
+          "bonus": 0
+        },
+        {
+          "gold": 600,
+          "items": {
+            "mat:iron_bar": 6
+          },
+          "stamina": {
+            "gather:pond": 0
+          },
+          "bonus": 0
+        }
+      ]
+    },
+    "tool:scythe": {
+      "text": "Thu hoạch chỉ tốn 0 thể lực",
+      "stamina": {
+        "harvest": 0
+      },
+      "upgrades": []
+    },
+    "tool:village_hoe": {
+      "text": "Cuốc đất và thu hoạch không tốn thể lực. Chỉ hội viên Hội Làng dùng được.",
+      "faction": "dl",
+      "stamina": {
+        "till": 0,
+        "harvest": 0
+      }
+    },
+    "tool:guard_axe": {
+      "text": "Chặt cây tốn 1 thể lực, có thêm gỗ. Chỉ hội viên Giáo hội dùng được.",
+      "faction": "gh",
+      "stamina": {
+        "gather:wood": 1,
+        "gather:ash": 1
+      },
+      "bonusFor": [
+        "wood",
+        "ash"
+      ],
+      "baseBonus": 0.3
+    },
+    "tool:mist_rod": {
+      "text": "Câu cá không tốn thể lực. Chỉ hội viên Hội kín dùng được.",
+      "faction": "hk",
+      "stamina": {
+        "gather:pond": 0
+      },
+      "bonusFor": [
+        "pond"
+      ],
+      "baseBonus": 0.25
+    },
+    "tool:master_pick": {
+      "text": "Đập đá và đào quặng tốn 1 thể lực, có thêm khoáng. Chỉ hội viên Hội Thợ dùng được.",
+      "faction": "ht",
+      "stamina": {
+        "gather:stone": 1,
+        "gather:ore": 1
+      },
+      "bonusFor": [
+        "stone",
+        "ore"
+      ],
+      "baseBonus": 0.3
+    }
+  },
+  "fertilizer": {
+    "item": "farm:fertilizer",
+    "stamina": 1,
+    "speedBonus": 0.3,
+    "qualityBonus": 0.1,
+    "text": "Bón vào ô đã cuốc: cây lớn nhanh hơn 30% và dễ ra sao hơn, tới lúc thu hoạch"
+  },
+  "barters": [
+    {
+      "id": "smith-bread",
+      "npc": "smith",
+      "give": {
+        "food:bread": 1
+      },
+      "get": {
+        "res:stone": 6
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "smith-pie",
+      "npc": "smith",
+      "give": {
+        "food:pumpkin_pie": 1
+      },
+      "get": {
+        "res:stone": 25
+      },
+      "minHearts": 4,
+      "daily": 1
+    },
+    {
+      "id": "farmer-plank",
+      "npc": "farmer",
+      "give": {
+        "mat:plank": 2
+      },
+      "get": {
+        "seed:tomato": 3
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "farmer-bread",
+      "npc": "farmer",
+      "give": {
+        "food:bread": 1
+      },
+      "get": {
+        "seed:pumpkin": 2
+      },
+      "minHearts": 3,
+      "daily": 1
+    },
+    {
+      "id": "healer-turnip",
+      "npc": "healer",
+      "give": {
+        "crop:turnip": 4
+      },
+      "get": {
+        "farm:fertilizer": 3
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "healer-tomato",
+      "npc": "healer",
+      "give": {
+        "crop:tomato": 3
+      },
+      "get": {
+        "food:tomato_soup": 1
+      },
+      "minHearts": 4,
+      "daily": 1
+    },
+    {
+      "id": "merchant-log",
+      "npc": "merchant",
+      "give": {
+        "res:log": 5
+      },
+      "get": {
+        "mat:plank": 2
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "merchant-stone",
+      "npc": "merchant",
+      "give": {
+        "res:stone": 10
+      },
+      "get": {
+        "mat:fence": 1
+      },
+      "minHearts": 3,
+      "daily": 1
+    },
+    {
+      "id": "smith-fish",
+      "npc": "smith",
+      "give": {
+        "fish:perch": 2
+      },
+      "get": {
+        "res:stone": 6
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "farmer-fish",
+      "npc": "farmer",
+      "give": {
+        "fish:carp": 3
+      },
+      "get": {
+        "seed:tomato": 2
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "healer-fish",
+      "npc": "healer",
+      "give": {
+        "fish:trout": 1
+      },
+      "get": {
+        "farm:fertilizer": 2
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "merchant-koi",
+      "npc": "merchant",
+      "give": {
+        "fish:koi": 1
+      },
+      "get": {
+        "mat:fence": 3
+      },
+      "minHearts": 2,
+      "daily": 1
+    },
+    {
+      "id": "guard-pelt",
+      "npc": "guard",
+      "give": {
+        "res:wolf_pelt": 2
+      },
+      "get": {
+        "mat:iron_bar": 1
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "guard-essence",
+      "npc": "guard",
+      "give": {
+        "res:shadow_essence": 3
+      },
+      "get": {
+        "gear:lantern_charm": 1
+      },
+      "minHearts": 2,
+      "daily": 1
+    },
+    {
+      "id": "herbalist-gel",
+      "npc": "herbalist",
+      "give": {
+        "res:slime_gel": 3
+      },
+      "get": {
+        "food:heal_potion": 1
+      },
+      "minHearts": 0,
+      "daily": 3
+    },
+    {
+      "id": "herbalist-fish",
+      "npc": "herbalist",
+      "give": {
+        "fish:*": 2
+      },
+      "get": {
+        "res:herb": 4
+      },
+      "minHearts": 1,
+      "daily": 2
+    },
+    {
+      "id": "hermit-gel",
+      "npc": "hermit",
+      "give": {
+        "res:slime_gel": 4
+      },
+      "get": {
+        "res:herb": 6
+      },
+      "minHearts": 0,
+      "daily": 3
+    },
+    {
+      "id": "hermit-essence",
+      "npc": "hermit",
+      "give": {
+        "res:shadow_essence": 2
+      },
+      "get": {
+        "food:heal_potion": 3
+      },
+      "minHearts": 2,
+      "daily": 2
+    },
+    {
+      "id": "miner-ore",
+      "npc": "miner",
+      "give": {
+        "res:iron_ore": 5
+      },
+      "get": {
+        "mat:iron_bar": 2
+      },
+      "minHearts": 0,
+      "daily": 3
+    },
+    {
+      "id": "miner-pelt",
+      "npc": "miner",
+      "give": {
+        "res:wolf_pelt": 3
+      },
+      "get": {
+        "mat:iron_bar": 3
+      },
+      "minHearts": 1,
+      "daily": 2
+    },
+    {
+      "id": "bram-iron",
+      "npc": "builder",
+      "give": {
+        "mat:iron_bar": 1
+      },
+      "get": {
+        "mat:brick": 2
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "sera-pelt",
+      "npc": "hunter",
+      "give": {
+        "res:wolf_pelt": 3
+      },
+      "get": {
+        "mat:iron_bar": 1
+      },
+      "minHearts": 1,
+      "daily": 1
+    },
+    {
+      "id": "pip-carp",
+      "npc": "fisher",
+      "give": {
+        "fish:carp": 3
+      },
+      "get": {
+        "res:charcoal": 2
+      },
+      "minHearts": 0,
+      "daily": 2
+    },
+    {
+      "id": "orrin-tonic",
+      "npc": "hermit",
+      "give": {
+        "res:herb": 3
+      },
+      "get": {
+        "food:heal_potion": 1
+      },
+      "minHearts": 0,
+      "daily": 3
+    },
+    {
+      "id": "orrin-tonic-plus",
+      "npc": "hermit",
+      "give": {
+        "res:herb": 3,
+        "res:charcoal": 2
+      },
+      "get": {
+        "food:heal_potion": 3
+      },
+      "minHearts": 3,
+      "daily": 2
+    },
+    {
+      "id": "valdor-mist-cheese",
+      "npc": "valdor",
+      "give": {
+        "res:log": 6
+      },
+      "get": {
+        "food:goat_cheese": 2
+      },
+      "minHearts": 0,
+      "daily": 2,
+      "when": {
+        "flag": "veyra_end",
+        "is": "bond"
+      }
+    },
+    {
+      "id": "neris-tea",
+      "npc": "neris",
+      "give": {
+        "res:herb": 2
+      },
+      "get": {
+        "food:herb_tea": 2
+      },
+      "minHearts": 0,
+      "daily": 3,
+      "when": {
+        "flag": "naiya_end",
+        "is": "bond"
+      }
+    },
+    {
+      "id": "tor-bond-ore",
+      "npc": "miner",
+      "give": {
+        "food:bread": 2
+      },
+      "get": {
+        "res:iron_ore": 4
+      },
+      "minHearts": 0,
+      "daily": 3,
+      "when": {
+        "flag": "ordun_end",
+        "is": "bond"
+      }
+    },
+    {
+      "id": "tor-spare-stone",
+      "npc": "miner",
+      "give": {
+        "food:bread": 1
+      },
+      "get": {
+        "res:stone": 6
+      },
+      "minHearts": 0,
+      "daily": 3,
+      "when": {
+        "flag": "ordun_end",
+        "is": "spare"
+      }
+    },
+    {
+      "id": "kalrath-ember",
+      "npc": "kalrath",
+      "give": {
+        "res:ash": 4
+      },
+      "get": {
+        "res:ember_core": 1
+      },
+      "minHearts": 0,
+      "daily": 2,
+      "when": {
+        "flag": "kalrath_end",
+        "is": "bond"
+      }
+    },
+    {
+      "id": "valdor-ash",
+      "npc": "valdor",
+      "give": {
+        "res:ash": 3
+      },
+      "get": {
+        "food:ash_tea": 1
+      },
+      "minHearts": 0,
+      "daily": 2,
+      "when": {
+        "flag": "ordun_end"
+      }
+    }
+  ]
+}

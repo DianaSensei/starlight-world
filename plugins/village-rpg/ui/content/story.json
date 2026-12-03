@@ -1,0 +1,153 @@
+{
+  "_comment": "Journal pages and the scripted first day. Pages are written against names ({npc.keeper}, {boss.forest}, {lore.dark}): `refs` says which resident / monster / place / beacon stage each stands for and `lore` holds the story's own names, so rewriting or re-casting the story means editing this table, not the text (see docs/STORY.md). tutorial steps advance on the named event.",
+  "refs": {
+    "npc.keeper": "healer",
+    "npc.guard": "guard",
+    "npc.hermit": "hermit",
+    "npc.miner": "miner",
+    "npc.fisher": "fisher",
+    "npc.nomad": "nomad",
+    "npc.baker": "baker",
+    "boss.forest": "ember_eater",
+    "boss.swamp": "bog_matron",
+    "boss.crag": "crag_titan",
+    "boss.ash": "cinder_lord",
+    "boss.pack": "alpha_wolf",
+    "boss.south": "bone_king",
+    "boss.cold": "frost_queen",
+    "boss.horde": "slime_king",
+    "boss.final": "ember_drake",
+    "mob.starter": "slime",
+    "mob.swamp": "bog_slime",
+    "mob.crag": "golem",
+    "mob.ash": "ember_wolf",
+    "mob.night": "wraith",
+    "place.camp": "camp",
+    "place.swamp": "swamp-hut",
+    "place.crag": "crag-outpost",
+    "place.ash": "ash-shrine",
+    "place.lake": "lake-cabin",
+    "place.grove": "grove-camp",
+    "place.desert": "desert-well",
+    "place.valley": "valley-ruin",
+    "region.swamp": "swamp",
+    "region.crag": "crag",
+    "region.ash": "ash",
+    "region.desert": "desert",
+    "region.valley": "valley",
+    "stage.light": 1,
+    "stage.mirror": 2,
+    "stage.union": 3,
+    "stage.dawn": 4,
+    "item.ore": "res:iron_ore",
+    "npc.hunter": "hunter",
+    "npc.lira": "lira",
+    "npc.zeph": "zeph",
+    "npc.valdor": "valdor",
+    "npc.isolde": "isolde",
+    "npc.rook": "rook",
+    "npc.veyra": "veyra",
+    "place.pillars": "border-pillars",
+    "place.hollow": "veyra-hollow",
+    "place.twelfth": "twelfth-pillar",
+    "mob.guardsman": "enforcer",
+    "npc.neris": "neris",
+    "npc.naiya": "naiya",
+    "place.scene": "riverbank-scene",
+    "place.drowned": "drowned-pillar",
+    "place.lab": "lab-hatch",
+    "place.pool": "naiya-pool",
+    "mob.hybrid": "hybrid",
+    "place.hideout": "rook-hideout",
+    "npc.tor": "miner",
+    "npc.skadira": "skadira",
+    "npc.ordun": "ordun",
+    "place.machine": "machine-gate",
+    "place.mirror": "mirror-hall",
+    "place.bottom": "mine-bottom",
+    "place.ordun": "ordun-heart",
+    "place.peak": "skadira-peak",
+    "place.cache": "butcher-cache",
+    "mob.grey": "grey_guard",
+    "npc.kalrath": "kalrath",
+    "npc.statue": "statue",
+    "place.ashgate": "ash-gate",
+    "place.statues": "statue-field",
+    "place.ashcamp": "ash-camp",
+    "place.flame": "ash-shrine",
+    "mob.frostwolf": "frost_wolf"
+  },
+  "lore": {
+    "predecessor": "Han",
+    "dark": "Đêm Dài",
+    "village": "làng Ngọn Đèn"
+  },
+  "pages": [
+    {
+      "id": "journal-1",
+      "title": "Trang nhật ký của {lore.predecessor}, ngày thứ ba",
+      "text": "Ngày thứ ba ở {lore.village}. Họ gọi tôi là người được gọi tới, như thể tôi tự chọn đến. Ngọn đèn giữa làng còn sáng nhưng nhỏ đi mỗi đêm. Cô giữ đèn tên {npc.keeper}, còn trẻ mà mắt đã mệt như người già. Cô bảo lửa sống nhờ những gì người ta góp vào. Tôi góp tấm ván đầu tiên. Nghĩ lại thấy ngớ ngẩn, nhưng đêm đó tôi ngủ được."
+    },
+    {
+      "id": "journal-2",
+      "title": "Trang nhật ký của {lore.predecessor}, chữ nghiêng",
+      "text": "Làng ổn lại rồi. Dân làng đứng quanh đèn đến khuya, ai cũng cười. Tôi thì cứ nhìn bìa rừng. Bóng tối ngoài đó không lùi, nó đứng chờ, và có thứ gì đó đang học cách đi vòng qua ánh sáng. Nếu bạn đọc được trang này, đừng qua cầu đá lúc trời tối."
+    },
+    {
+      "id": "journal-3",
+      "title": "Trang nhật ký của {lore.predecessor}, mực đã nhoè",
+      "text": "Tấm gương bắt ánh trăng rồi hắt ra tận đồng cỏ. Dưới ánh đó vùng hoang trông không chết, nó đang ngủ. {npc.keeper} bảo ngọn đèn này là ngọn thứ bảy trong bảy ngọn từng giữ {lore.dark} ở ngoài thế giới. Sáu ngọn kia tắt rồi. Tôi sẽ đi tìm chúng."
+    },
+    {
+      "id": "journal-4",
+      "title": "Trang nhật ký của {lore.predecessor}, nét chữ vội",
+      "text": "Rừng không thù ai. Con rắn nằm đó từ trước cả làng, và nó chỉ muốn được hứa một điều thật. Tôi hứa trả gỗ, rồi mãi chưa trả. Nếu bạn đọc được trang này, đừng để lời hứa của tôi nằm lại."
+    },
+    {
+      "id": "journal-5",
+      "title": "Trang nhật ký của {lore.predecessor}, mực lem",
+      "text": "Đầm có mùi thuốc. Tôi thấy Ilva mang túi tới nhà Kael, và Kael cứ uống mà không hỏi. Người ta tin nhau nhiều quá nên nghĩ không cần hỏi. Tôi viết trang này rồi sẽ giấu dưới đá, ở chỗ ngọn đèn."
+    },
+    {
+      "id": "journal-6",
+      "title": "Trang nhật ký của {lore.predecessor}, nét chữ cứng",
+      "text": "Dưới núi có tiếng đập đều như nhịp tim. Tôi xuống hầm ba lần và ba lần nghe cùng một nhịp: một, ba, hai. Tôi nghĩ nó đang đếm thứ gì đó. Người trong hầm mặc áo xám bảo họ đang cứu chúng tôi, và họ không nói dối. Chuyện đó mới đáng sợ."
+    },
+    {
+      "id": "journal-7",
+      "title": "Trang nhật ký của {lore.predecessor}, giấy cháy xém mép",
+      "text": "Tôi tới Đồng Tro vào mùa mà gió thổi ngược. Con rồng không cắn tôi. Nó nhìn tôi và hỏi tôi có biết cái xích trên cổ nó là của ai không. Tôi bảo tôi biết. Nó bảo vậy thì tôi nợ nó một câu trả lời, và tôi vẫn chưa trả."
+    }
+  ],
+  "tutorial": [
+    {
+      "id": "meet",
+      "text": "Nói chuyện với Ilva",
+      "event": "talk:healer"
+    },
+    {
+      "id": "plant",
+      "text": "Cuốc đất và gieo hạt ở ruộng nhà",
+      "event": "plant"
+    },
+    {
+      "id": "plank",
+      "text": "Chặt 4 gỗ rồi làm ván ở bàn mộc",
+      "event": "queue:carpenter"
+    },
+    {
+      "id": "cook",
+      "text": "Nấu một món ở bếp (thu hoạch củ cải hoặc lúa trước)",
+      "event": "queue:kitchen"
+    },
+    {
+      "id": "lira",
+      "text": "Nói chuyện với Lira",
+      "event": "talk:lira"
+    }
+  ],
+  "tutorialReward": {
+    "gold": 100,
+    "page": "journal-1"
+  }
+}

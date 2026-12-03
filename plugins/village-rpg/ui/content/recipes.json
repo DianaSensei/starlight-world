@@ -1,0 +1,1139 @@
+{
+  "_comment": "Workshops and recipes. Inputs use item keys; \"crop:<id>\" accepts any star quality (lowest stars are used first). minutes = REAL minutes per job; jobs also run while the game is closed, up to rules.json time.offlineCapHours on the next open. skill gets xp per job. outputQty (default 1) = units made per job. Stations: slots = jobs worked in parallel (each shown as a permanent slot), queue = most jobs (working + waiting) at once. A job can be queued several times in one go (quantity).",
+  "stations": [
+    {
+      "id": "kitchen",
+      "name": "Bếp",
+      "queue": 9,
+      "skill": "cooking",
+      "slots": 3,
+      "upgrades": [
+        {
+          "gold": 200,
+          "items": {
+            "mat:plank": 10
+          }
+        },
+        {
+          "gold": 500,
+          "items": {
+            "mat:plank": 20,
+            "mat:iron_bar": 4
+          }
+        },
+        {
+          "gold": 1000,
+          "items": {
+            "mat:plank": 40,
+            "mat:iron_bar": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "carpenter",
+      "name": "Bàn mộc",
+      "queue": 8,
+      "skill": "carpentry",
+      "slots": 2,
+      "upgrades": [
+        {
+          "gold": 200,
+          "items": {
+            "mat:plank": 10
+          }
+        },
+        {
+          "gold": 500,
+          "items": {
+            "mat:plank": 20,
+            "mat:iron_bar": 4
+          }
+        },
+        {
+          "gold": 1000,
+          "items": {
+            "mat:plank": 40,
+            "mat:iron_bar": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "forge",
+      "name": "Lò rèn",
+      "queue": 6,
+      "skill": "combat",
+      "slots": 2,
+      "upgrades": [
+        {
+          "gold": 200,
+          "items": {
+            "mat:plank": 10
+          }
+        },
+        {
+          "gold": 500,
+          "items": {
+            "mat:plank": 20,
+            "mat:iron_bar": 4
+          }
+        },
+        {
+          "gold": 1000,
+          "items": {
+            "mat:plank": 40,
+            "mat:iron_bar": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "sawmill",
+      "name": "Xưởng cưa",
+      "queue": 8,
+      "skill": "carpentry",
+      "slots": 2,
+      "upgrades": [
+        {
+          "gold": 200,
+          "items": {
+            "mat:plank": 10
+          }
+        },
+        {
+          "gold": 500,
+          "items": {
+            "mat:plank": 20,
+            "mat:iron_bar": 4
+          }
+        },
+        {
+          "gold": 1000,
+          "items": {
+            "mat:plank": 40,
+            "mat:iron_bar": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "kiln",
+      "name": "Lò nung",
+      "queue": 8,
+      "skill": "carpentry",
+      "slots": 2,
+      "upgrades": [
+        {
+          "gold": 200,
+          "items": {
+            "mat:plank": 10
+          }
+        },
+        {
+          "gold": 500,
+          "items": {
+            "mat:plank": 20,
+            "mat:iron_bar": 4
+          }
+        },
+        {
+          "gold": 1000,
+          "items": {
+            "mat:plank": 40,
+            "mat:iron_bar": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "mill",
+      "name": "Cối xay",
+      "queue": 8,
+      "skill": "cooking",
+      "slots": 2,
+      "upgrades": [
+        {
+          "gold": 200,
+          "items": {
+            "mat:plank": 10
+          }
+        },
+        {
+          "gold": 500,
+          "items": {
+            "mat:plank": 20,
+            "mat:iron_bar": 4
+          }
+        },
+        {
+          "gold": 1000,
+          "items": {
+            "mat:plank": 40,
+            "mat:iron_bar": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "smokehouse",
+      "name": "Lò hun khói",
+      "queue": 8,
+      "skill": "cooking",
+      "slots": 2,
+      "upgrades": [
+        {
+          "gold": 200,
+          "items": {
+            "mat:plank": 10
+          }
+        },
+        {
+          "gold": 500,
+          "items": {
+            "mat:plank": 20,
+            "mat:iron_bar": 4
+          }
+        },
+        {
+          "gold": 1000,
+          "items": {
+            "mat:plank": 40,
+            "mat:iron_bar": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "dairy",
+      "name": "Xưởng sữa",
+      "queue": 8,
+      "skill": "cooking",
+      "slots": 2,
+      "upgrades": [
+        {
+          "gold": 200,
+          "items": {
+            "mat:plank": 10
+          }
+        },
+        {
+          "gold": 500,
+          "items": {
+            "mat:plank": 20,
+            "mat:iron_bar": 4
+          }
+        },
+        {
+          "gold": 1000,
+          "items": {
+            "mat:plank": 40,
+            "mat:iron_bar": 10
+          }
+        }
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "turnip_stew",
+      "station": "kitchen",
+      "inputs": {
+        "crop:turnip": 2
+      },
+      "output": "food:turnip_stew",
+      "minutes": 1.2,
+      "xp": 3
+    },
+    {
+      "id": "bread",
+      "station": "kitchen",
+      "inputs": {
+        "crop:wheat": 2
+      },
+      "output": "food:bread",
+      "minutes": 1.8,
+      "xp": 4
+    },
+    {
+      "id": "tomato_soup",
+      "station": "kitchen",
+      "inputs": {
+        "crop:tomato": 2
+      },
+      "output": "food:tomato_soup",
+      "minutes": 2.4,
+      "xp": 6
+    },
+    {
+      "id": "pumpkin_pie",
+      "station": "kitchen",
+      "inputs": {
+        "crop:pumpkin": 1,
+        "crop:wheat": 1
+      },
+      "output": "food:pumpkin_pie",
+      "minutes": 3.6,
+      "xp": 10
+    },
+    {
+      "id": "plank",
+      "station": "carpenter",
+      "inputs": {
+        "res:log": 2
+      },
+      "output": "mat:plank",
+      "minutes": 2.4,
+      "xp": 3,
+      "outputQty": 2
+    },
+    {
+      "id": "fence",
+      "station": "carpenter",
+      "inputs": {
+        "mat:plank": 2
+      },
+      "output": "mat:fence",
+      "minutes": 1.8,
+      "xp": 5
+    },
+    {
+      "id": "grilled_fish",
+      "station": "kitchen",
+      "inputs": {
+        "fish:*": 1
+      },
+      "output": "food:grilled_fish",
+      "minutes": 1.8,
+      "xp": 3
+    },
+    {
+      "id": "fish_soup",
+      "station": "kitchen",
+      "inputs": {
+        "fish:*": 2,
+        "crop:tomato": 1
+      },
+      "output": "food:fish_soup",
+      "minutes": 3.0,
+      "xp": 5
+    },
+    {
+      "id": "omelette",
+      "station": "kitchen",
+      "inputs": {
+        "animal:egg": 2
+      },
+      "output": "food:omelette",
+      "minutes": 1.2,
+      "xp": 3
+    },
+    {
+      "id": "milk_pudding",
+      "station": "kitchen",
+      "inputs": {
+        "animal:milk": 1,
+        "animal:egg": 1
+      },
+      "output": "food:milk_pudding",
+      "minutes": 2.4,
+      "xp": 5
+    },
+    {
+      "id": "herb_tea",
+      "station": "kitchen",
+      "inputs": {
+        "res:herb": 2
+      },
+      "output": "food:herb_tea",
+      "minutes": 1,
+      "xp": 2
+    },
+    {
+      "id": "heal_potion",
+      "station": "kitchen",
+      "inputs": {
+        "res:herb": 2,
+        "res:slime_gel": 1
+      },
+      "output": "food:heal_potion",
+      "minutes": 1.5,
+      "xp": 4
+    },
+    {
+      "id": "iron_bar",
+      "station": "forge",
+      "inputs": {
+        "res:iron_ore": 3,
+        "res:log": 1
+      },
+      "output": "mat:iron_bar",
+      "minutes": 1.5,
+      "xp": 3
+    },
+    {
+      "id": "iron_sword",
+      "station": "forge",
+      "inputs": {
+        "mat:iron_bar": 3,
+        "mat:plank": 1
+      },
+      "output": "gear:iron_sword",
+      "minutes": 3,
+      "xp": 12
+    },
+    {
+      "id": "wolf_coat",
+      "station": "forge",
+      "inputs": {
+        "res:wolf_pelt": 4
+      },
+      "output": "gear:wolf_coat",
+      "minutes": 2.5,
+      "xp": 10
+    },
+    {
+      "id": "iron_armor",
+      "station": "forge",
+      "inputs": {
+        "mat:iron_bar": 5,
+        "res:wolf_pelt": 2
+      },
+      "output": "gear:iron_armor",
+      "minutes": 4,
+      "xp": 16
+    },
+    {
+      "id": "fang_charm",
+      "station": "forge",
+      "inputs": {
+        "res:wolf_fang": 3,
+        "res:slime_gel": 2
+      },
+      "output": "gear:fang_charm",
+      "minutes": 2,
+      "xp": 8
+    },
+    {
+      "id": "moon_blade",
+      "station": "forge",
+      "inputs": {
+        "mat:iron_bar": 3,
+        "res:shadow_essence": 4,
+        "res:ember_core": 1
+      },
+      "output": "gear:moon_blade",
+      "minutes": 5,
+      "xp": 30
+    },
+    {
+      "id": "ember_charm",
+      "station": "forge",
+      "inputs": {
+        "res:ember_core": 1,
+        "res:shadow_essence": 2,
+        "res:wolf_fang": 2
+      },
+      "output": "gear:ember_charm",
+      "minutes": 4,
+      "xp": 20
+    },
+    {
+      "id": "bone_dagger",
+      "station": "forge",
+      "inputs": {
+        "res:wolf_fang": 4,
+        "mat:iron_bar": 1
+      },
+      "output": "gear:bone_dagger",
+      "minutes": 2,
+      "xp": 10
+    },
+    {
+      "id": "shadow_cloak",
+      "station": "forge",
+      "inputs": {
+        "res:shadow_essence": 5,
+        "res:wolf_pelt": 3
+      },
+      "output": "gear:shadow_cloak",
+      "minutes": 4,
+      "xp": 22
+    },
+    {
+      "id": "thorn_mail",
+      "station": "forge",
+      "inputs": {
+        "mat:iron_bar": 6,
+        "res:wolf_fang": 4
+      },
+      "output": "gear:thorn_mail",
+      "minutes": 5,
+      "xp": 24
+    },
+    {
+      "id": "herb_amulet",
+      "station": "forge",
+      "inputs": {
+        "res:herb": 6,
+        "res:slime_gel": 3,
+        "mat:iron_bar": 1
+      },
+      "output": "gear:herb_amulet",
+      "minutes": 2,
+      "xp": 8
+    },
+    {
+      "id": "hunter_ring",
+      "station": "forge",
+      "inputs": {
+        "res:wolf_pelt": 2,
+        "res:wolf_fang": 3,
+        "mat:iron_bar": 2
+      },
+      "output": "gear:hunter_ring",
+      "minutes": 3,
+      "xp": 14
+    },
+    {
+      "id": "war_hammer",
+      "station": "forge",
+      "inputs": {
+        "mat:iron_bar": 5,
+        "res:bone": 4,
+        "mat:plank": 2
+      },
+      "output": "gear:war_hammer",
+      "minutes": 4,
+      "xp": 20
+    },
+    {
+      "id": "serrated_blade",
+      "station": "forge",
+      "inputs": {
+        "mat:iron_bar": 3,
+        "res:wolf_fang": 4
+      },
+      "output": "gear:serrated_blade",
+      "minutes": 3,
+      "xp": 14
+    },
+    {
+      "id": "ash_fertilizer",
+      "station": "kitchen",
+      "inputs": {
+        "res:ash": 3,
+        "res:herb": 1
+      },
+      "output": "farm:fertilizer",
+      "minutes": 1,
+      "xp": 2
+    },
+    {
+      "id": "baked_potato",
+      "station": "kitchen",
+      "inputs": {
+        "crop:potato": 1
+      },
+      "output": "food:baked_potato",
+      "minutes": 1.5,
+      "xp": 4
+    },
+    {
+      "id": "carrot_soup",
+      "station": "kitchen",
+      "inputs": {
+        "crop:carrot": 2
+      },
+      "output": "food:carrot_soup",
+      "minutes": 2.0,
+      "xp": 5
+    },
+    {
+      "id": "berry_jam",
+      "station": "kitchen",
+      "inputs": {
+        "crop:strawberry": 2
+      },
+      "output": "food:berry_jam",
+      "minutes": 2.4,
+      "xp": 6
+    },
+    {
+      "id": "garlic_bread",
+      "station": "kitchen",
+      "inputs": {
+        "crop:garlic": 1,
+        "crop:wheat": 1
+      },
+      "output": "food:garlic_bread",
+      "minutes": 2.4,
+      "xp": 6
+    },
+    {
+      "id": "corn_bread",
+      "station": "kitchen",
+      "inputs": {
+        "crop:corn": 1,
+        "crop:wheat": 1
+      },
+      "output": "food:corn_bread",
+      "minutes": 2.8,
+      "xp": 7
+    },
+    {
+      "id": "melon_juice",
+      "station": "kitchen",
+      "inputs": {
+        "crop:melon": 1
+      },
+      "output": "food:melon_juice",
+      "minutes": 2.4,
+      "xp": 8
+    },
+    {
+      "id": "veggie_stew",
+      "station": "kitchen",
+      "inputs": {
+        "crop:cabbage": 1,
+        "crop:carrot": 1,
+        "crop:potato": 1
+      },
+      "output": "food:veggie_stew",
+      "minutes": 4.0,
+      "xp": 12
+    },
+    {
+      "id": "roast_squash",
+      "station": "kitchen",
+      "inputs": {
+        "crop:butternut": 1
+      },
+      "output": "food:roast_squash",
+      "minutes": 3.0,
+      "xp": 9
+    },
+    {
+      "id": "planks_bulk",
+      "station": "sawmill",
+      "inputs": {
+        "res:log": 3
+      },
+      "output": "mat:plank",
+      "minutes": 1.5,
+      "xp": 3,
+      "outputQty": 3
+    },
+    {
+      "id": "fence_bulk",
+      "station": "sawmill",
+      "inputs": {
+        "mat:plank": 4
+      },
+      "output": "mat:fence",
+      "minutes": 1.5,
+      "xp": 3,
+      "outputQty": 3
+    },
+    {
+      "id": "bricks",
+      "station": "kiln",
+      "inputs": {
+        "res:stone": 3
+      },
+      "output": "mat:brick",
+      "minutes": 1.6,
+      "xp": 4,
+      "outputQty": 1
+    },
+    {
+      "id": "charcoal",
+      "station": "kiln",
+      "inputs": {
+        "res:log": 2
+      },
+      "output": "res:charcoal",
+      "minutes": 1.5,
+      "xp": 3
+    },
+    {
+      "id": "flour",
+      "station": "mill",
+      "inputs": {
+        "crop:wheat": 2
+      },
+      "output": "farm:flour",
+      "minutes": 1.2,
+      "xp": 3,
+      "outputQty": 2
+    },
+    {
+      "id": "cornmeal",
+      "station": "mill",
+      "inputs": {
+        "crop:corn": 1
+      },
+      "output": "farm:cornmeal",
+      "minutes": 1.2,
+      "xp": 3,
+      "outputQty": 2
+    },
+    {
+      "id": "smoked_fish",
+      "station": "smokehouse",
+      "inputs": {
+        "fish:*": 2,
+        "res:charcoal": 1
+      },
+      "output": "food:smoked_fish",
+      "minutes": 3.0,
+      "xp": 6
+    },
+    {
+      "id": "cheese",
+      "station": "dairy",
+      "inputs": {
+        "animal:milk": 2
+      },
+      "output": "food:cheese",
+      "minutes": 3.0,
+      "xp": 6
+    },
+    {
+      "id": "butter",
+      "station": "dairy",
+      "inputs": {
+        "animal:milk": 1
+      },
+      "output": "food:butter",
+      "minutes": 1.5,
+      "xp": 3
+    },
+    {
+      "id": "pancake",
+      "station": "kitchen",
+      "inputs": {
+        "farm:flour": 1,
+        "animal:egg": 1,
+        "animal:milk": 1
+      },
+      "output": "food:pancake",
+      "minutes": 2.4,
+      "xp": 7
+    },
+    {
+      "id": "corn_porridge",
+      "station": "kitchen",
+      "inputs": {
+        "farm:cornmeal": 2
+      },
+      "output": "food:corn_porridge",
+      "minutes": 1.8,
+      "xp": 4
+    },
+    {
+      "id": "flour_bread",
+      "station": "kitchen",
+      "inputs": {
+        "farm:flour": 3
+      },
+      "output": "food:flour_bread",
+      "minutes": 2.0,
+      "xp": 5
+    },
+    {
+      "id": "cheese_toast",
+      "station": "kitchen",
+      "inputs": {
+        "food:cheese": 1,
+        "farm:flour": 1
+      },
+      "output": "food:cheese_toast",
+      "minutes": 2.4,
+      "xp": 8
+    },
+    {
+      "id": "warming_stew",
+      "station": "kitchen",
+      "inputs": {
+        "crop:potato": 1,
+        "crop:garlic": 1
+      },
+      "output": "food:warming_stew",
+      "minutes": 2.4,
+      "xp": 6
+    },
+    {
+      "id": "cool_salad",
+      "station": "kitchen",
+      "inputs": {
+        "crop:cabbage": 1,
+        "crop:carrot": 1
+      },
+      "output": "food:cool_salad",
+      "minutes": 2.0,
+      "xp": 5
+    },
+    {
+      "id": "frost_charm",
+      "station": "forge",
+      "inputs": {
+        "res:wolf_pelt": 2,
+        "res:herb": 2,
+        "mat:iron_bar": 1
+      },
+      "output": "gear:frost_charm",
+      "minutes": 3,
+      "xp": 8
+    },
+    {
+      "id": "sun_amulet",
+      "station": "forge",
+      "inputs": {
+        "res:herb": 3,
+        "res:ash": 2,
+        "mat:iron_bar": 1
+      },
+      "output": "gear:sun_amulet",
+      "minutes": 3,
+      "xp": 8
+    },
+    {
+      "id": "linen_shirt",
+      "station": "forge",
+      "inputs": {
+        "res:herb": 5,
+        "mat:plank": 2
+      },
+      "output": "gear:linen_shirt",
+      "minutes": 2.4,
+      "xp": 6
+    },
+    {
+      "id": "padded_vest",
+      "station": "forge",
+      "inputs": {
+        "res:wolf_pelt": 2,
+        "mat:plank": 2,
+        "mat:iron_bar": 1
+      },
+      "output": "gear:padded_vest",
+      "minutes": 3,
+      "xp": 8
+    },
+    {
+      "id": "goat_cheese",
+      "station": "dairy",
+      "inputs": {
+        "animal:goat_milk": 2
+      },
+      "output": "food:goat_cheese",
+      "minutes": 3,
+      "xp": 6
+    },
+    {
+      "id": "truffle_pasta",
+      "station": "kitchen",
+      "inputs": {
+        "animal:truffle": 1,
+        "farm:flour": 1,
+        "animal:duck_egg": 1
+      },
+      "output": "food:truffle_pasta",
+      "minutes": 3.6,
+      "xp": 10
+    },
+    {
+      "id": "wool_coat",
+      "station": "forge",
+      "inputs": {
+        "animal:wool": 4,
+        "mat:plank": 1
+      },
+      "output": "gear:wool_coat",
+      "minutes": 3,
+      "xp": 8
+    },
+    {
+      "id": "rabbit_scarf",
+      "station": "forge",
+      "inputs": {
+        "animal:rabbit_fur": 3
+      },
+      "output": "gear:rabbit_scarf",
+      "minutes": 2.4,
+      "xp": 6
+    },
+    {
+      "id": "tarp",
+      "station": "carpenter",
+      "inputs": {
+        "mat:plank": 1,
+        "res:hay": 4
+      },
+      "output": "farm:tarp",
+      "outputQty": 2,
+      "minutes": 1.8,
+      "xp": 4
+    },
+    {
+      "id": "mulch",
+      "station": "carpenter",
+      "inputs": {
+        "res:hay": 3
+      },
+      "output": "farm:mulch",
+      "outputQty": 3,
+      "minutes": 1.2,
+      "xp": 3
+    },
+    {
+      "id": "pesticide",
+      "station": "kitchen",
+      "inputs": {
+        "res:herb": 2,
+        "res:ash": 1
+      },
+      "output": "farm:pesticide",
+      "outputQty": 2,
+      "minutes": 1.8,
+      "xp": 4
+    },
+    {
+      "id": "steel_bar",
+      "station": "forge",
+      "inputs": {
+        "mat:iron_bar": 3,
+        "res:ember_core": 1
+      },
+      "output": "mat:steel_bar",
+      "minutes": 3,
+      "xp": 12
+    },
+    {
+      "id": "steel_sword",
+      "station": "forge",
+      "inputs": {
+        "mat:steel_bar": 3,
+        "gear:iron_sword": 1
+      },
+      "output": "gear:steel_sword",
+      "minutes": 5,
+      "xp": 40
+    },
+    {
+      "id": "steel_armor",
+      "station": "forge",
+      "inputs": {
+        "mat:steel_bar": 5,
+        "gear:iron_armor": 1,
+        "res:wolf_pelt": 3
+      },
+      "output": "gear:steel_armor",
+      "minutes": 6,
+      "xp": 45
+    },
+    {
+      "id": "frost_edge",
+      "station": "forge",
+      "inputs": {
+        "res:frost_shard": 6,
+        "gear:steel_sword": 1,
+        "mat:steel_bar": 2
+      },
+      "output": "gear:frost_edge",
+      "minutes": 8,
+      "xp": 80
+    },
+    {
+      "id": "king_plate",
+      "station": "forge",
+      "inputs": {
+        "res:bone_crest": 3,
+        "gear:steel_armor": 1,
+        "mat:steel_bar": 4
+      },
+      "output": "gear:king_plate",
+      "minutes": 8,
+      "xp": 80
+    },
+    {
+      "id": "slime_charm",
+      "station": "forge",
+      "inputs": {
+        "res:slime_core": 2,
+        "gear:herb_amulet": 1,
+        "gear:fang_charm": 1
+      },
+      "output": "gear:slime_charm",
+      "minutes": 6,
+      "xp": 60
+    },
+    {
+      "id": "drake_blade",
+      "station": "forge",
+      "inputs": {
+        "res:drake_scale": 5,
+        "gear:moon_blade": 1,
+        "mat:steel_bar": 3
+      },
+      "output": "gear:drake_blade",
+      "minutes": 10,
+      "xp": 120
+    },
+    {
+      "id": "drake_mail",
+      "station": "forge",
+      "inputs": {
+        "res:drake_scale": 6,
+        "gear:thorn_mail": 1,
+        "gear:steel_armor": 1
+      },
+      "output": "gear:drake_mail",
+      "minutes": 10,
+      "xp": 120
+    },
+    {
+      "id": "dragonfire_charm",
+      "station": "forge",
+      "inputs": {
+        "res:drake_scale": 2,
+        "gear:ember_charm": 1,
+        "res:ember_core": 2
+      },
+      "output": "gear:dragonfire_charm",
+      "minutes": 8,
+      "xp": 100
+    },
+    {
+      "id": "antidote",
+      "station": "kitchen",
+      "inputs": {
+        "res:herb": 2,
+        "crop:night_lotus": 1
+      },
+      "output": "food:antidote",
+      "minutes": 2.2,
+      "xp": 8,
+      "when": {
+        "flag": "solved:filter_water"
+      }
+    },
+    {
+      "id": "serpent_tonic",
+      "station": "kitchen",
+      "inputs": {
+        "crop:serpent_root": 1,
+        "res:herb": 1
+      },
+      "output": "food:serpent_tonic",
+      "minutes": 2.0,
+      "xp": 7,
+      "when": {
+        "flag": "veyra_end"
+      }
+    },
+    {
+      "id": "village_stew",
+      "station": "kitchen",
+      "inputs": {
+        "food:bread": 1,
+        "crop:turnip": 2
+      },
+      "output": "food:village_stew",
+      "minutes": 1.6,
+      "xp": 5,
+      "when": {
+        "faction": "dl",
+        "rank": 1
+      }
+    },
+    {
+      "id": "blessed_bread",
+      "station": "kitchen",
+      "inputs": {
+        "food:bread": 1,
+        "res:herb": 2
+      },
+      "output": "food:blessed_bread",
+      "minutes": 2.0,
+      "xp": 6,
+      "when": {
+        "faction": "gh",
+        "rank": 2
+      }
+    },
+    {
+      "id": "night_wine",
+      "station": "kitchen",
+      "inputs": {
+        "crop:wheat": 2,
+        "res:herb": 1
+      },
+      "output": "food:night_wine",
+      "minutes": 2.0,
+      "xp": 6,
+      "when": {
+        "faction": "hk",
+        "rank": 1
+      }
+    },
+    {
+      "id": "guild_meal",
+      "station": "kitchen",
+      "inputs": {
+        "crop:wheat": 3,
+        "res:charcoal": 1
+      },
+      "output": "food:guild_meal",
+      "minutes": 1.8,
+      "xp": 6,
+      "when": {
+        "faction": "ht",
+        "rank": 2
+      }
+    },
+    {
+      "id": "ash_tea",
+      "station": "kitchen",
+      "inputs": {
+        "crop:ash_sprout": 1,
+        "res:herb": 1
+      },
+      "output": "food:ash_tea",
+      "minutes": 1.8,
+      "xp": 6,
+      "when": {
+        "flag": "night_done"
+      }
+    },
+    {
+      "id": "stone_cake",
+      "station": "kitchen",
+      "inputs": {
+        "crop:stone_bloom": 1,
+        "food:bread": 1
+      },
+      "output": "food:stone_cake",
+      "minutes": 2.4,
+      "xp": 8,
+      "when": {
+        "flag": "ordun_end"
+      }
+    },
+    {
+      "id": "dragon_broth",
+      "station": "kitchen",
+      "inputs": {
+        "crop:dragon_fire": 1,
+        "res:herb": 2
+      },
+      "output": "food:dragon_broth",
+      "minutes": 3.0,
+      "xp": 10,
+      "when": {
+        "flag": "kalrath_end"
+      }
+    }
+  ]
+}

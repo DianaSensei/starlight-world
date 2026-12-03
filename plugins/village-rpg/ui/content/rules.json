@@ -1,0 +1,77 @@
+{
+  "_comment": "Core rules. One real second = one game minute while dayRealMinutes is 24. Edit freely; npm run sim checks the balance.",
+  "time": {
+    "dayRealMinutes": 24,
+    "daysPerSeason": 5,
+    "startHour": 6,
+    "offlineCapHours": 8,
+    "seasonNames": [
+      "Xuân",
+      "Hạ",
+      "Thu",
+      "Đông"
+    ],
+    "_offline": "offlineCapHours: hours of time away the world catches up on when the game opens (and when it comes back to the front after another tool was on top): crops grow, jobs finish, hung nets fish, auto-farm machines work. 0 = the world pauses while the game is closed. The catch-up is capped so a week away does not flood the plots."
+  },
+  "stamina": {
+    "max": 100,
+    "till": 1,
+    "plant": 1,
+    "water": 1,
+    "harvest": 1,
+    "regenPerGameHour": 10
+  },
+  "farming": {
+    "waterSpeedBonus": 0.25,
+    "qualityTwoStar": 0.25,
+    "qualityThreeStar": 0.06,
+    "wateredQualityBonus": 0.1,
+    "starPriceMultiplier": [
+      1,
+      1.25,
+      1.6
+    ]
+  },
+  "weather": {
+    "_comment": "Chance of each weather per season [spring, summer, autumn, winter]. Rain waters every outdoor plot for that day. fogNight = fog rolls in from the wilds after dark.",
+    "rain": [
+      0.25,
+      0.12,
+      0.35,
+      0.15
+    ],
+    "cloudy": [
+      0.25,
+      0.18,
+      0.25,
+      0.4
+    ],
+    "fogNight": [
+      0.2,
+      0.1,
+      0.35,
+      0.3
+    ]
+  },
+  "starter": {
+    "items": {
+      "seed:turnip": 12,
+      "seed:wheat": 6
+    },
+    "gold": 50
+  },
+  "land": {
+    "_comment": "Rent is charged automatically at the start of each season; unpaid rent locks the plot (crops pause) until paid. Buying is permanent; each purchase costs buyGrowth times the previous one. The starter plot rents for starterRentPerSeason so casual players can always keep it; extra plots pay rentPerSeason.",
+    "rentPerSeason": 100,
+    "buyPrice": 2000,
+    "buyGrowth": 1.5,
+    "starterRentPerSeason": 40
+  },
+  "market": {
+    "_comment": "Each unit sold lowers that item's price by dropPerUnit; prices drift back toward the day's demand by recoverPerDay of the gap per game day. Daily demand wobbles within ±dailyWobble (same for everyone in the village).",
+    "dropPerUnit": 0.015,
+    "recoverPerDay": 0.6,
+    "minFactor": 0.3,
+    "dailyWobble": 0.15
+  }
+}

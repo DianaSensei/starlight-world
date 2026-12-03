@@ -1,0 +1,29 @@
+{
+  "_comment": "Stages the story opens (a chapter's `opens` says which). Each stage unlocks parcels and journal pages; the world's gates and regions wait for a stage too (world.json).",
+  "spot": [
+    12,
+    9
+  ],
+  "stages": [
+    {
+      "name": "Lớp ấn thứ nhất",
+      "unlocks": {
+        "parcels": [
+          "east"
+        ],
+        "pages": [
+          "journal-2"
+        ]
+      }
+    },
+    {
+      "name": "Lớp ấn thứ hai",
+      "unlocks": {
+        "parcels": [],
+        "pages": [
+          "journal-3"
+        ]
+      }
+    }
+  ]
+}

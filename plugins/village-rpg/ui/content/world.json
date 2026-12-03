@@ -1,0 +1,1309 @@
+{
+  "_comment": "The map. width × height tiles; the village (x 0–25, y 0–25) and the river (x 26–27) are hand-placed in game/world.ts, everything east and south is generated from this. regions: area [x0,y0,x1,y1] painted with `ground` and filled with trees / rocks / ore / herbs / dead trees at `density` (share of tiles, scaled by smooth noise so they form groves); `stage` = beacon stage that lights the region (monster zones and chests in combat.json follow it); `skip` = a hand-placed rectangle left alone. trails: dirt paths [x0,y0,x1,y1] (axis-aligned). ponds: [x,y,w,h] of water you can fish from (each is a resource node). color: minimap. landmarks: hand-placed points of interest — a prop (kind), the spot the story's `visit` check uses (center, r tiles), and `clear` tiles around it kept free of generated props.",
+  "width": 96,
+  "height": 216,
+  "regions": [
+    {
+      "id": "wilds",
+      "name": "Rừng hoang",
+      "area": [
+        28,
+        0,
+        38,
+        39
+      ],
+      "ground": "wild",
+      "stage": 1,
+      "skip": [
+        28,
+        0,
+        47,
+        25
+      ],
+      "density": {
+        "tree": 0.07,
+        "rock": 0.012,
+        "ore": 0.008,
+        "herb": 0.014,
+        "dead": 0.012,
+        "decor": 0.05
+      },
+      "mix": [
+        {
+          "ground": "moss",
+          "share": 0.25,
+          "scale": 6
+        },
+        {
+          "ground": "dirt",
+          "share": 0.12,
+          "scale": 5
+        }
+      ]
+    },
+    {
+      "id": "deep",
+      "name": "Rừng sâu",
+      "area": [
+        40,
+        0,
+        60,
+        39
+      ],
+      "ground": "wild",
+      "stage": 2,
+      "skip": [
+        28,
+        0,
+        47,
+        25
+      ],
+      "density": {
+        "tree": 0.09,
+        "rock": 0.01,
+        "ore": 0.012,
+        "herb": 0.012,
+        "dead": 0.03,
+        "decor": 0.07
+      },
+      "mix": [
+        {
+          "ground": "moss",
+          "share": 0.3,
+          "scale": 7
+        },
+        {
+          "ground": "grass",
+          "share": 0.12,
+          "scale": 8
+        }
+      ]
+    },
+    {
+      "id": "crag",
+      "name": "Núi Đá Xám",
+      "area": [
+        61,
+        0,
+        95,
+        39
+      ],
+      "ground": "crag",
+      "stage": 2,
+      "density": {
+        "tree": 0.015,
+        "rock": 0.042,
+        "ore": 0.022,
+        "herb": 0.006,
+        "dead": 0.012,
+        "decor": 0.015
+      },
+      "mix": [
+        {
+          "ground": "snow",
+          "share": 0.3,
+          "scale": 9
+        },
+        {
+          "ground": "stone",
+          "share": 0.18,
+          "scale": 6
+        }
+      ]
+    },
+    {
+      "id": "swamp",
+      "name": "Đầm lầy Sương",
+      "area": [
+        28,
+        40,
+        70,
+        71
+      ],
+      "ground": "mud",
+      "stage": 1,
+      "density": {
+        "tree": 0.02,
+        "rock": 0.006,
+        "ore": 0.004,
+        "herb": 0.04,
+        "dead": 0.05,
+        "decor": 0.03
+      },
+      "mix": [
+        {
+          "ground": "moss",
+          "share": 0.3,
+          "scale": 6
+        },
+        {
+          "ground": "wild",
+          "share": 0.15,
+          "scale": 8
+        }
+      ]
+    },
+    {
+      "id": "ash",
+      "name": "Đồng Tro",
+      "area": [
+        71,
+        40,
+        95,
+        71
+      ],
+      "ground": "ash",
+      "stage": 2,
+      "density": {
+        "tree": 0.0,
+        "rock": 0.03,
+        "ore": 0.03,
+        "herb": 0.0,
+        "dead": 0.045,
+        "decor": 0.0
+      },
+      "mix": [
+        {
+          "ground": "crag",
+          "share": 0.2,
+          "scale": 7
+        },
+        {
+          "ground": "dirt",
+          "share": 0.12,
+          "scale": 6
+        }
+      ]
+    },
+    {
+      "id": "orchard",
+      "name": "Vườn quả",
+      "area": [
+        0,
+        72,
+        45,
+        120
+      ],
+      "ground": "grass",
+      "stage": 0,
+      "density": {
+        "tree": 0.09,
+        "rock": 0.004,
+        "ore": 0,
+        "herb": 0.02,
+        "dead": 0,
+        "decor": 0.06
+      },
+      "mix": [
+        {
+          "ground": "wild",
+          "share": 0.15,
+          "scale": 8
+        },
+        {
+          "ground": "dirt",
+          "share": 0.08,
+          "scale": 5
+        }
+      ]
+    },
+    {
+      "id": "lakes",
+      "name": "Vùng hồ",
+      "area": [
+        46,
+        72,
+        95,
+        120
+      ],
+      "ground": "grass",
+      "stage": 0,
+      "density": {
+        "tree": 0.03,
+        "rock": 0.01,
+        "ore": 0,
+        "herb": 0.02,
+        "dead": 0,
+        "decor": 0.02
+      },
+      "mix": [
+        {
+          "ground": "sand",
+          "share": 0.12,
+          "scale": 6
+        },
+        {
+          "ground": "moss",
+          "share": 0.12,
+          "scale": 8
+        }
+      ]
+    },
+    {
+      "id": "meadowfar",
+      "name": "Đồng cỏ Gió",
+      "area": [
+        0,
+        121,
+        45,
+        170
+      ],
+      "ground": "grass",
+      "stage": 0,
+      "density": {
+        "tree": 0.02,
+        "rock": 0.015,
+        "ore": 0.004,
+        "herb": 0.03,
+        "dead": 0,
+        "decor": 0.03
+      },
+      "mix": [
+        {
+          "ground": "wild",
+          "share": 0.18,
+          "scale": 9
+        },
+        {
+          "ground": "dirt",
+          "share": 0.1,
+          "scale": 6
+        }
+      ]
+    },
+    {
+      "id": "farmland",
+      "name": "Cánh đồng xa",
+      "area": [
+        46,
+        121,
+        95,
+        145
+      ],
+      "ground": "field",
+      "stage": 0,
+      "density": {
+        "tree": 0.01,
+        "rock": 0.006,
+        "ore": 0,
+        "herb": 0.025,
+        "dead": 0,
+        "decor": 0.01,
+        "wheat": 0.14
+      },
+      "mix": [
+        {
+          "ground": "dirt",
+          "share": 0.14,
+          "scale": 6
+        },
+        {
+          "ground": "grass",
+          "share": 0.18,
+          "scale": 9
+        }
+      ]
+    },
+    {
+      "id": "grove",
+      "name": "Rừng sồi",
+      "area": [
+        0,
+        171,
+        45,
+        215
+      ],
+      "ground": "wild",
+      "stage": 0,
+      "density": {
+        "tree": 0.12,
+        "rock": 0.01,
+        "ore": 0,
+        "herb": 0.02,
+        "dead": 0.005,
+        "decor": 0.08
+      },
+      "mix": [
+        {
+          "ground": "moss",
+          "share": 0.28,
+          "scale": 7
+        },
+        {
+          "ground": "grass",
+          "share": 0.15,
+          "scale": 9
+        }
+      ]
+    },
+    {
+      "id": "desert",
+      "name": "Sa mạc Cát Đỏ",
+      "area": [
+        46,
+        146,
+        95,
+        170
+      ],
+      "ground": "sand",
+      "stage": 0,
+      "density": {
+        "tree": 0,
+        "rock": 0.03,
+        "ore": 0.012,
+        "herb": 0.004,
+        "dead": 0.02,
+        "decor": 0
+      },
+      "mix": [
+        {
+          "ground": "dirt",
+          "share": 0.15,
+          "scale": 6
+        },
+        {
+          "ground": "crag",
+          "share": 0.12,
+          "scale": 8
+        }
+      ]
+    },
+    {
+      "id": "valley",
+      "name": "Thung lũng Xanh",
+      "area": [
+        46,
+        171,
+        70,
+        215
+      ],
+      "ground": "grass",
+      "stage": 0,
+      "density": {
+        "tree": 0.05,
+        "rock": 0.004,
+        "ore": 0,
+        "herb": 0.05,
+        "dead": 0.002,
+        "decor": 0.07
+      },
+      "mix": [
+        {
+          "ground": "moss",
+          "share": 0.2,
+          "scale": 7
+        },
+        {
+          "ground": "dirt",
+          "share": 0.08,
+          "scale": 5
+        }
+      ]
+    },
+    {
+      "id": "marsh",
+      "name": "Đầm lầy Sâu",
+      "area": [
+        71,
+        171,
+        95,
+        215
+      ],
+      "ground": "mud",
+      "stage": 0,
+      "density": {
+        "tree": 0.02,
+        "rock": 0.003,
+        "ore": 0,
+        "herb": 0.06,
+        "dead": 0.03,
+        "decor": 0.02
+      },
+      "mix": [
+        {
+          "ground": "moss",
+          "share": 0.28,
+          "scale": 5
+        },
+        {
+          "ground": "wild",
+          "share": 0.12,
+          "scale": 8
+        }
+      ]
+    }
+  ],
+  "trails": [
+    [
+      47,
+      12,
+      94,
+      12
+    ],
+    [
+      33,
+      13,
+      33,
+      45
+    ],
+    [
+      33,
+      45,
+      94,
+      45
+    ],
+    [
+      62,
+      13,
+      62,
+      30
+    ],
+    [
+      75,
+      45,
+      75,
+      60
+    ],
+    [
+      52,
+      45,
+      52,
+      61
+    ],
+    [
+      62,
+      20,
+      72,
+      20
+    ],
+    [
+      75,
+      55,
+      84,
+      55
+    ],
+    [
+      14,
+      40,
+      14,
+      215
+    ],
+    [
+      14,
+      96,
+      95,
+      96
+    ],
+    [
+      14,
+      146,
+      95,
+      146
+    ],
+    [
+      14,
+      196,
+      95,
+      196
+    ]
+  ],
+  "ponds": [
+    [
+      40,
+      52,
+      5,
+      4
+    ],
+    [
+      56,
+      58,
+      4,
+      3
+    ],
+    [
+      34,
+      64,
+      6,
+      3
+    ],
+    [
+      29,
+      30,
+      4,
+      4
+    ],
+    [
+      42,
+      20,
+      6,
+      5
+    ],
+    [
+      53,
+      28,
+      4,
+      3
+    ],
+    [
+      78,
+      22,
+      7,
+      5
+    ],
+    [
+      88,
+      6,
+      4,
+      3
+    ],
+    [
+      82,
+      62,
+      6,
+      4
+    ],
+    [
+      88,
+      50,
+      4,
+      3
+    ],
+    [
+      52,
+      78,
+      12,
+      8
+    ],
+    [
+      72,
+      100,
+      10,
+      7
+    ],
+    [
+      60,
+      106,
+      6,
+      5
+    ],
+    [
+      4,
+      84,
+      6,
+      5
+    ],
+    [
+      30,
+      100,
+      5,
+      4
+    ],
+    [
+      3,
+      130,
+      7,
+      5
+    ],
+    [
+      30,
+      150,
+      9,
+      6
+    ],
+    [
+      60,
+      128,
+      5,
+      4
+    ],
+    [
+      80,
+      152,
+      6,
+      5
+    ],
+    [
+      20,
+      185,
+      8,
+      6
+    ],
+    [
+      60,
+      200,
+      10,
+      6
+    ]
+  ],
+  "gates": [
+    {
+      "x0": 70,
+      "y0": 44,
+      "x1": 70,
+      "y1": 46,
+      "stage": 2,
+      "label": "Vùng tro nóng · mở khi qua đêm đầu tiên"
+    },
+    {
+      "x0": 26,
+      "y0": 95,
+      "x1": 27,
+      "y1": 97,
+      "stage": 1,
+      "label": "Cầu phía nam · mở khi xong chương của Lira"
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "swamp-hut",
+      "name": "Lều ẩn sĩ",
+      "kind": "camp",
+      "x": 52,
+      "y": 62,
+      "w": 2,
+      "h": 1,
+      "center": [
+        53,
+        63
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "crag-outpost",
+      "name": "Tiền đồn thợ mỏ",
+      "kind": "camp",
+      "x": 70,
+      "y": 20,
+      "w": 2,
+      "h": 1,
+      "center": [
+        71,
+        21
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "ash-shrine",
+      "name": "Đền tro",
+      "kind": "lair",
+      "x": 84,
+      "y": 55,
+      "w": 1,
+      "h": 1,
+      "center": [
+        84.5,
+        56
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "lake-cabin",
+      "name": "Chòi bên hồ",
+      "kind": "camp",
+      "x": 69,
+      "y": 91,
+      "w": 2,
+      "h": 1,
+      "center": [
+        70,
+        92
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "grove-camp",
+      "name": "Trại rừng sồi",
+      "kind": "camp",
+      "x": 39,
+      "y": 190,
+      "w": 2,
+      "h": 1,
+      "center": [
+        40,
+        191
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "desert-well",
+      "name": "Giếng cát",
+      "kind": "camp",
+      "x": 69,
+      "y": 157,
+      "w": 2,
+      "h": 1,
+      "center": [
+        70,
+        158
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "valley-ruin",
+      "name": "Phế tích thung lũng",
+      "kind": "lair",
+      "x": 58,
+      "y": 192,
+      "w": 1,
+      "h": 1,
+      "center": [
+        58.5,
+        193
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "border-pillars",
+      "name": "Cột đá ranh giới",
+      "kind": "rock",
+      "x": 47,
+      "y": 16,
+      "w": 2,
+      "h": 1,
+      "center": [
+        48,
+        17
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "veyra-hollow",
+      "name": "Thung của Veyra",
+      "kind": "lair",
+      "x": 54,
+      "y": 28,
+      "w": 1,
+      "h": 1,
+      "center": [
+        55,
+        27
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "twelfth-pillar",
+      "name": "Cột đá thứ mười hai",
+      "kind": "rock",
+      "x": 50,
+      "y": 4,
+      "w": 2,
+      "h": 1,
+      "center": [
+        51,
+        5
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "riverbank-scene",
+      "name": "Bãi sông nơi tìm thấy Torvin",
+      "kind": "camp",
+      "x": 30,
+      "y": 15,
+      "w": 2,
+      "h": 1,
+      "center": [
+        31,
+        16
+      ],
+      "r": 3,
+      "clear": 4
+    },
+    {
+      "id": "lab-hatch",
+      "name": "Cửa hầm dưới đầm",
+      "kind": "lair",
+      "x": 60,
+      "y": 52,
+      "w": 1,
+      "h": 1,
+      "center": [
+        60,
+        54
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "drowned-pillar",
+      "name": "Cột đá dưới đáy đầm",
+      "kind": "rock",
+      "x": 36,
+      "y": 60,
+      "w": 2,
+      "h": 1,
+      "center": [
+        37,
+        61
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "naiya-pool",
+      "name": "Vũng nước của Mẹ Đầm",
+      "kind": "lair",
+      "x": 45,
+      "y": 46,
+      "w": 1,
+      "h": 1,
+      "center": [
+        46,
+        48
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "rook-hideout",
+      "name": "Hang giấu của Rook",
+      "kind": "lair",
+      "x": 44,
+      "y": 24,
+      "w": 1,
+      "h": 1,
+      "center": [
+        45,
+        26
+      ],
+      "r": 3,
+      "clear": 4
+    },
+    {
+      "id": "machine-gate",
+      "name": "Cửa cỗ máy đá",
+      "kind": "lair",
+      "x": 64,
+      "y": 16,
+      "w": 1,
+      "h": 1,
+      "center": [
+        65,
+        17
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "mirror-hall",
+      "name": "Sảnh gương",
+      "kind": "rock",
+      "x": 78,
+      "y": 10,
+      "w": 2,
+      "h": 1,
+      "center": [
+        79,
+        11
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "mine-bottom",
+      "name": "Đáy hầm",
+      "kind": "rock",
+      "x": 78,
+      "y": 30,
+      "w": 2,
+      "h": 1,
+      "center": [
+        79,
+        31
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "ordun-heart",
+      "name": "Tim núi",
+      "kind": "lair",
+      "x": 88,
+      "y": 23,
+      "w": 1,
+      "h": 1,
+      "center": [
+        89,
+        24
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "skadira-peak",
+      "name": "Đỉnh băng",
+      "kind": "camp",
+      "x": 89,
+      "y": 4,
+      "w": 2,
+      "h": 1,
+      "center": [
+        90,
+        5
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "butcher-cache",
+      "name": "Hốc đá sau thác băng",
+      "kind": "rock",
+      "x": 68,
+      "y": 12,
+      "w": 2,
+      "h": 1,
+      "center": [
+        69,
+        13
+      ],
+      "r": 3,
+      "clear": 4
+    },
+    {
+      "id": "ash-gate",
+      "name": "Cổng vào Đồng Tro",
+      "kind": "camp",
+      "x": 74,
+      "y": 45,
+      "w": 2,
+      "h": 1,
+      "center": [
+        75,
+        46
+      ],
+      "r": 3,
+      "clear": 4
+    },
+    {
+      "id": "statue-field",
+      "name": "Cánh đồng tượng đá",
+      "kind": "rock",
+      "x": 78,
+      "y": 50,
+      "w": 2,
+      "h": 1,
+      "center": [
+        79,
+        51
+      ],
+      "r": 3,
+      "clear": 4
+    },
+    {
+      "id": "ash-camp",
+      "name": "Chỗ cắm trại trong tro",
+      "kind": "camp",
+      "x": 80,
+      "y": 62,
+      "w": 2,
+      "h": 1,
+      "center": [
+        81,
+        63
+      ],
+      "r": 3,
+      "clear": 4
+    }
+  ],
+  "cliffs": [
+    [
+      84,
+      27,
+      10,
+      9,
+      1
+    ],
+    [
+      86,
+      28,
+      6,
+      7,
+      2
+    ],
+    [
+      88,
+      30,
+      2,
+      3,
+      3
+    ],
+    [
+      68,
+      2,
+      12,
+      7,
+      1
+    ],
+    [
+      70,
+      3,
+      8,
+      5,
+      2
+    ],
+    [
+      73,
+      4,
+      2,
+      2,
+      3
+    ],
+    [
+      63,
+      33,
+      9,
+      2,
+      1
+    ],
+    [
+      65,
+      33,
+      5,
+      1,
+      2
+    ],
+    [
+      74,
+      34,
+      9,
+      2,
+      1
+    ],
+    [
+      76,
+      34,
+      4,
+      1,
+      2
+    ]
+  ],
+  "hills": [
+    [
+      74,
+      6,
+      10,
+      6,
+      1.56
+    ],
+    [
+      90,
+      16,
+      6,
+      8,
+      1.3
+    ],
+    [
+      66,
+      28,
+      8,
+      5,
+      1.04
+    ],
+    [
+      30,
+      135,
+      15,
+      10,
+      1.17
+    ],
+    [
+      10,
+      160,
+      10,
+      8,
+      0.91
+    ],
+    [
+      78,
+      138,
+      18,
+      10,
+      1.04
+    ],
+    [
+      50,
+      100,
+      9,
+      6,
+      0.91
+    ],
+    [
+      85,
+      198,
+      12,
+      8,
+      1.17
+    ],
+    [
+      70,
+      10,
+      12,
+      10,
+      2.2
+    ],
+    [
+      92,
+      34,
+      8,
+      8,
+      2.0
+    ],
+    [
+      60,
+      155,
+      16,
+      11,
+      1.6
+    ],
+    [
+      88,
+      128,
+      10,
+      8,
+      1.5
+    ],
+    [
+      10,
+      185,
+      10,
+      10,
+      1.8
+    ],
+    [
+      34,
+      25,
+      10,
+      9,
+      1.6
+    ],
+    [
+      50,
+      12,
+      14,
+      11,
+      2.4
+    ],
+    [
+      52,
+      32,
+      12,
+      8,
+      1.8
+    ],
+    [
+      80,
+      25,
+      16,
+      12,
+      3.0
+    ],
+    [
+      45,
+      50,
+      12,
+      8,
+      1.0
+    ],
+    [
+      85,
+      55,
+      14,
+      12,
+      2.6
+    ],
+    [
+      76,
+      66,
+      9,
+      7,
+      1.6
+    ],
+    [
+      15,
+      90,
+      16,
+      12,
+      2.0
+    ],
+    [
+      35,
+      108,
+      12,
+      9,
+      1.6
+    ],
+    [
+      65,
+      95,
+      14,
+      10,
+      1.8
+    ],
+    [
+      22,
+      150,
+      18,
+      12,
+      2.2
+    ],
+    [
+      8,
+      130,
+      10,
+      8,
+      1.4
+    ],
+    [
+      40,
+      190,
+      20,
+      14,
+      2.8
+    ],
+    [
+      70,
+      205,
+      14,
+      9,
+      2.0
+    ],
+    [
+      47,
+      195,
+      6,
+      18,
+      2.6
+    ],
+    [
+      69,
+      195,
+      6,
+      18,
+      2.6
+    ],
+    [
+      75,
+      160,
+      12,
+      6,
+      1.2
+    ],
+    [
+      55,
+      150,
+      10,
+      5,
+      1.0
+    ]
+  ]
+}
