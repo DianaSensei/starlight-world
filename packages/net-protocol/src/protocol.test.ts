@@ -45,4 +45,13 @@ describe('parseClientMessage', () => {
   it('encode round-trips', () => {
     expect(JSON.parse(encode({ t: 'pong', n: 2 }))).toEqual({ t: 'pong', n: 2 });
   });
+
+  it('accepts flat number arrays and null, rejects nesting and long arrays', () => {
+    const cmd = (action: unknown) => parseClientMessage({ t: 'cmd', seq: 1, action });
+    expect(cmd({ kind: 'solve', puzzle: 'p', answer: [1, 2, 3] }).ok).toBe(true);
+    expect(cmd({ kind: 'setHotbar', slot: 1, skill: null }).ok).toBe(true);
+    expect(cmd({ kind: 'solve', puzzle: 'p', answer: [[1]] }).ok).toBe(false);
+    expect(cmd({ kind: 'solve', puzzle: 'p', answer: Array(65).fill(1) }).ok).toBe(false);
+    expect(cmd({ kind: 'talk', npc: 'smith' }).ok).toBe(true);
+  });
 });
