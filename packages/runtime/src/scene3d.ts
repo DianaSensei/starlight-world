@@ -16,7 +16,7 @@ import type { VillageState } from '@starlight/sim/village';
 import { Farm3D } from './farm3d';
 import type { Chest } from './chests';
 import type { Content } from '@starlight/content/content';
-import { paintGround, TEX_PER_TILE } from './ground3d';
+import { paintGround, paintGroundSteps, TEX_PER_TILE } from './ground3d';
 import { buildProp, M, type Built, type Glow } from './props3d';
 import type { Sprite } from './sprites';
 import { Character3D, buildHuman, type Anim, type HumanSpec } from './chars3d';
@@ -32,6 +32,24 @@ import { buildKayHuman, KAY_LOOKS } from './kayChars';
 import { kayReady, loadKay } from './kay';
 import { buildDecor } from './decor3d';
 import type { Prop, World } from '@starlight/sim/world/world';
+
+/** Work longer than this (ms) without handing the thread back is cut into slices while the world is built. */
+const SLICE_MS = 12;
+let sliceStart = 0;
+/** Gives the browser a turn (to paint the loading cover, run its spinner) once a slice of work has used up its time. */
+async function pause(force = false): Promise<void> {
+  if (!force && performance.now() - sliceStart < SLICE_MS) return;
+  await new Promise<void>((r) => {
+    // A message, not a timer: timers are held back at least 4 ms once nested, which would slow the build by a third.
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => {
+      ch.port1.close();
+      r();
+    };
+    ch.port2.postMessage(0);
+  });
+  sliceStart = performance.now();
+}
 
 /** Screen px per world unit along the camera's right axis (a tile step along x is 32 px: 32·√2). */
 const PX = 32 * Math.SQRT2;
@@ -137,9 +155,13 @@ export class Scene3D {
     view.camera.far = 600;
     app.stage.addChild(view);
     const s = new Scene3D(app, view, world);
-    s.buildGround();
-    s.buildProps();
-    s.scatter();
+    // The world is built in slices, so the page keeps painting (the loading cover) instead of freezing for seconds.
+    sliceStart = performance.now();
+    await pause(true);
+    await s.buildGround();
+    await pause(true);
+    await s.buildProps();
+    await s.scatter();
     return s;
   }
 
@@ -189,9 +211,20 @@ export class Scene3D {
     return new Geometry3D({ positions: pos, normals: nor, uvs: uv, indices: idx });
   }
 
-  private buildGround(): void {
+  private async buildGround(): Promise<void> {
     const w = this.world;
-    const tex = Texture.from(paintGround(w));
+    // The painted map is the heaviest single job (every pixel is computed): paint it a row at a time.
+    const paint = paintGroundSteps(w);
+    let painted: HTMLCanvasElement;
+    for (;;) {
+      const r = paint.next();
+      if (r.done) {
+        painted = r.value;
+        break;
+      }
+      await pause();
+    }
+    const tex = Texture.from(painted);
     this.groundTex = tex;
     this.groundRev = w.groundRev ?? 0;
     tex.source.style.scaleMode = 'linear';
@@ -231,7 +264,7 @@ export class Scene3D {
   }
 
   /** Grass tufts and wildflowers scattered over open grass, so the ground is not a flat sheet. */
-  private scatter(): void {
+  private async scatter(): Promise<void> {
     const w = this.world;
     const blade = new ConeGeometry({ radius: 0.05, height: 0.34, radialSegments: 4 });
     const greens = [0x5aa04a, 0x6bb356, 0x4a8a40, 0x7cc060].map((c) => new Material3D({ baseColor: c, roughness: 1, metallic: 0 }));
@@ -250,6 +283,7 @@ export class Scene3D {
       return c;
     };
     for (let y = 1; y < w.height - 1; y++) {
+      await pause();
       for (let x = 1; x < w.width - 1; x++) {
         const k = w.ground[y][x];
         if ((k !== 'grass' && k !== 'wild') || w.blocked[y][x]) continue;
@@ -273,9 +307,13 @@ export class Scene3D {
     }
   }
 
-  private buildProps(): void {
+  private async buildProps(): Promise<void> {
     this.worldRoot.addChild(buildDecor());
-    for (const p of this.world.props) this.place(this.worldRoot, p, this.entries);
+    await pause(true);
+    for (const p of this.world.props) {
+      this.place(this.worldRoot, p, this.entries);
+      await pause();
+    }
     this.syncStructures();
   }
 

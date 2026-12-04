@@ -49,7 +49,8 @@ const PAL: Record<string, [RGB, RGB]> = {
   water: [[40, 108, 150], [72, 154, 190]],
 };
 
-export function paintGround(world: World): HTMLCanvasElement {
+/** The ground painter as steps: it yields after each row of pixels so a caller can hand the thread back between rows. */
+export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasElement> {
   const T = TEX_PER_TILE;
   const W = world.width * T;
   const H = world.height * T;
@@ -156,7 +157,16 @@ export function paintGround(world: World): HTMLCanvasElement {
       d[i + 2] = col[2];
       d[i + 3] = 255;
     }
+    yield;
   }
   g.putImageData(img, 0, 0);
   return c;
+}
+
+export function paintGround(world: World): HTMLCanvasElement {
+  const it = paintGroundSteps(world);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
 }
