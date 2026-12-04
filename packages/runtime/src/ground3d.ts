@@ -5,6 +5,12 @@
  * sits along each border so paths and water read at a glance.
  */
 import type { World } from '@starlight/sim/world/world';
+import coastSandUrl from './ground/coast_sand_01.webp?inline';
+import dryGroundUrl from './ground/dry_ground_01.webp?inline';
+import farmSoilUrl from './ground/farm_soil.webp?inline';
+import leafyGrassUrl from './ground/leafy_grass.webp?inline';
+import rockWallUrl from './ground/rock_wall_08.webp?inline';
+import witheredGrassUrl from './ground/withered_grass.webp?inline';
 
 /** Texture pixels per tile. */
 export const TEX_PER_TILE = 24;
@@ -48,6 +54,83 @@ const PAL: Record<string, [RGB, RGB]> = {
   snow: [[222, 230, 238], [246, 250, 252]],
   water: [[40, 108, 150], [72, 154, 190]],
 };
+
+/**
+ * Real surface detail (Poly Haven CC0 photographs, shrunk to 256 px) for a few ground kinds. Only the
+ * light and dark pattern is borrowed, so the painted palette stays in charge of the colour and the
+ * ground keeps the game's warm look.
+ */
+interface Detail {
+  /** Luminance (0..1 relative to the texture's mean) at each texel. */
+  lum: Float32Array;
+  /** Texels per side. */
+  n: number;
+  /** Mean colour of the texture, to nudge the palette a little. */
+  mean: RGB;
+}
+const DETAIL_URLS: Record<string, string> = { grass: leafyGrassUrl, wild: witheredGrassUrl, dirt: dryGroundUrl, mud: dryGroundUrl, field: farmSoilUrl, sand: coastSandUrl, crag: rockWallUrl };
+let details: Map<string, Detail> | null = null;
+let detailLoading: Promise<void> | null = null;
+/** Texels covered by one repeat, in tiles: a few tiles per repeat reads as grain, not as a pattern. */
+const DETAIL_TILES = 3;
+/** How much of the texture's light and dark pattern shows (0 none, 1 all). */
+const DETAIL_STRENGTH = 0.9;
+
+function decode(url: string): Promise<Detail> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const n = img.naturalWidth;
+      const c = document.createElement('canvas');
+      c.width = c.height = n;
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(img, 0, 0, n, n);
+      const px = g.getImageData(0, 0, n, n).data;
+      const lum = new Float32Array(n * n);
+      let sum = 0;
+      let r = 0;
+      let gr = 0;
+      let b = 0;
+      for (let i = 0; i < n * n; i++) {
+        const l = (px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114) / 255;
+        lum[i] = l;
+        sum += l;
+        r += px[i * 4];
+        gr += px[i * 4 + 1];
+        b += px[i * 4 + 2];
+      }
+      const mean = sum / (n * n) || 1;
+      for (let i = 0; i < n * n; i++) lum[i] /= mean;
+      resolve({ lum, n, mean: [r / (n * n), gr / (n * n), b / (n * n)] });
+    };
+    img.onerror = () => reject(new Error('ground detail failed to load'));
+    img.src = url;
+  });
+}
+
+/** Loads the detail textures once. Resolves either way: without them the ground is painted as before. */
+export function loadGroundDetail(): Promise<void> {
+  if (details) return Promise.resolve();
+  detailLoading ??= (async () => {
+    try {
+      if (localStorage.getItem('starlight-world:pref:groundtex') === 'off') return;
+      const out = new Map<string, Detail>();
+      const cache = new Map<string, Detail>();
+      for (const [kind, url] of Object.entries(DETAIL_URLS)) {
+        let d = cache.get(url);
+        if (!d) {
+          d = await decode(url);
+          cache.set(url, d);
+        }
+        out.set(kind, d);
+      }
+      details = out;
+    } catch (e) {
+      console.warn('[starlight-world] ground detail textures unavailable, painting the plain ground', e);
+    }
+  })();
+  return detailLoading;
+}
 
 /** The ground painter as steps: it yields after each row of pixels so a caller can hand the thread back between rows. */
 export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasElement> {
@@ -141,6 +224,15 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
           if (ripple > 0.78) col = mix(col, [220, 244, 255], 0.55);
           break;
         }
+      }
+      const dt = details?.get(kind);
+      if (dt) {
+        // Borrow the pattern of a real surface: two repeats at different scales, so the tiling does not show.
+        const n = dt.n;
+        const a = dt.lum[(((Math.floor((v / DETAIL_TILES) * n) % n) + n) % n) * n + (((Math.floor((u / DETAIL_TILES) * n) % n) + n) % n)];
+        const b = dt.lum[(((Math.floor((v / 7.3 + 0.37) * n) % n) + n) % n) * n + (((Math.floor((u / 7.3 + 0.61) * n) % n) + n) % n)];
+        const f = 1 + ((a * 0.65 + b * 0.35) - 1) * DETAIL_STRENGTH;
+        col = [col[0] * f, col[1] * f, col[2] * f];
       }
       // a darker rim and a lighter fringe along borders between kinds
       const e = 0.07;

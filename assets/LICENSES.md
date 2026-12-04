@@ -6,6 +6,7 @@ One row per asset or asset pack. Nothing enters `assets/runtime` without a row h
 | --- | --- | --- | --- | --- |
 | KayKit character/prop packs | KayKit (Kay Lousberg) | CC0 (to be re-verified at import) | yes | TODO |
 | Poly Haven HDR/props | polyhaven.com | CC0 | yes | TODO |
+| Ground detail textures `packages/runtime/src/ground/*.webp` (256 px, from the owner's `fantasy-today-2026-12-03` pack, `assets/output/env/terrain/layers`): `leafy_grass` (Charlotte Baglioni), `withered_grass` (Charlotte Baglioni), `dry_ground_01` (Rob Tuytel), `rock_wall_08` (Amal Kumar), `coast_sand_01` (Rob Tuytel), `farm_soil` (source not recorded in the pack) | polyhaven.com (`farm_soil`: unverified) | CC0-1.0 (Poly Haven; `farm_soil` unverified) | yes (`farm_soil` to confirm) | authors from the Poly Haven API, 2026-12-04; the pack's terrain.json records `CC0-1.0` for the layers it uses |
 | Original models built by `assets/pipeline` scripts (monsters, story characters) | this project | CC BY 4.0 | yes, as long as no third-party mesh or texture is baked in (to verify per model) | scripts in `assets/pipeline` |
 | Mixamo-rigged characters (GLB with baked clips) | Adobe Mixamo | Mixamo terms (no standalone redistribution of raw clips) | only baked into characters | TODO |
 | Tripo models | - | Knight dropped (free plan). Future Tripo models only on a paid plan | only if paid plan | - |

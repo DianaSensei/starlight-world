@@ -16,7 +16,7 @@ import type { VillageState } from '@starlight/sim/village';
 import { Farm3D } from './farm3d';
 import type { Chest } from './chests';
 import type { Content } from '@starlight/content/content';
-import { paintGround, paintGroundSteps, TEX_PER_TILE } from './ground3d';
+import { loadGroundDetail, paintGround, paintGroundSteps, TEX_PER_TILE } from './ground3d';
 import { buildProp, M, type Built, type Glow } from './props3d';
 import type { Sprite } from './sprites';
 import { Character3D, buildHuman, type Anim, type HumanSpec } from './chars3d';
@@ -231,6 +231,7 @@ export class Scene3D {
 
   private async buildGround(): Promise<void> {
     const w = this.world;
+    await loadGroundDetail();
     // The painted map is the heaviest single job (every pixel is computed): paint it a row at a time.
     const paint = paintGroundSteps(w);
     let painted: HTMLCanvasElement;
