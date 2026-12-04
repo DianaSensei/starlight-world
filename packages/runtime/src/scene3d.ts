@@ -162,6 +162,15 @@ export class Scene3D {
     await pause(true);
     await s.buildProps();
     await s.scatter();
+    await pause(true);
+    // One drawing pass now, while the loading cover is up: it compiles the shaders (lighting, shadows, SSAO, bloom) that the first real frame would otherwise stall on.
+    try {
+      s.begin();
+      s.render(12, 14, host.clientWidth || 800, host.clientHeight || 600, 0, 0, 0);
+    } catch (e) {
+      console.warn('[starlight-world] 3D warm-up skipped', e);
+    }
+    await pause(true);
     return s;
   }
 
