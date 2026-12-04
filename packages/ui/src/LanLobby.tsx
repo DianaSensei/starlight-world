@@ -28,7 +28,9 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
   const [, tick] = useState(0);
   const pos = useRef({ ...SPAWN });
 
-  useEffect(() => () => client?.close(), [client]);
+  // Once Play hands the client to the game screen, closing it is the game screen's job.
+  const handedOff = useRef(false);
+  useEffect(() => () => { if (!handedOff.current) client?.close(); }, [client]);
   // Redraw a few times a second so other players glide.
   useEffect(() => {
     if (!client) return;
@@ -107,7 +109,7 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
       <div style={{ display: 'flex', gap: 8 }}>
         <button style={btn} onClick={() => { client?.close(); setClient(null); setSnap(null); onBack(); }}>Back</button>
         {!online && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} disabled={snap?.status === 'connecting'} onClick={connect}>Connect</button>}
-        {online && onPlay && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} onClick={() => onPlay(client!, name)}>Play</button>}
+        {online && onPlay && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} onClick={() => { handedOff.current = true; onPlay(client!, name); }}>Play</button>}
         {online && <button style={btn} onClick={() => client?.close()}>Disconnect</button>}
       </div>
     </div>

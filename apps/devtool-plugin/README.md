@@ -294,7 +294,7 @@ dark outline (`outlined()` in `game/sprites.ts`) and a light colour grade is
 applied. Menu → Đồ hoạ switches between Pixel, Sắc nét (native resolution),
 Tự động and Nhẹ máy. Panels share one ornate frame, items have rarity colours,
 the item card shows a framed icon, a headline stat and grouped lines, and the
-wanderer has a pixel portrait (`farm/portrait.ts`). Items have drawn icons
+wanderer has a pixel portrait (`farm/portraitUrl.ts`). Items have drawn icons
 (`farm/itemIcons.ts`).
 
 ## Rendering and 60 fps
