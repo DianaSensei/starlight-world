@@ -22,7 +22,7 @@ describe('parseClientMessage', () => {
 
   it('rejects commands outside the allow-list and odd action shapes', () => {
     const cmd = (action: unknown) => ok({ t: 'cmd', seq: 0, action });
-    expect(cmd({ kind: 'gather', node: 'tree-1' }).ok).toBe(false); // shared nodes: later milestone
+    expect(cmd({ kind: 'placeNode', node: 'tree-1', x: 1, y: 1 }).ok).toBe(false); // the server chooses where nodes return
     expect(cmd({ kind: 'attack' }).ok).toBe(false);
     expect(cmd({ kind: 'plant', x: 1, y: 2, crop: { nested: true } }).ok).toBe(false);
     expect(cmd({ kind: 'plant', x: Infinity, y: 2, crop: 'a' }).ok).toBe(false);
@@ -33,6 +33,13 @@ describe('parseClientMessage', () => {
 
   it('every allowed command kind passes the kind check', () => {
     for (const kind of COMMAND_KINDS) expect(ok({ t: 'cmd', seq: 0, action: { kind } }).ok, kind).toBe(true);
+  });
+
+  it('validates move messages', () => {
+    expect(ok({ t: 'move', seq: 1, x: 12.5, y: 14 }).ok).toBe(true);
+    for (const bad of [{ t: 'move', seq: 1, x: 'a', y: 1 }, { t: 'move', seq: 1, x: 1e9, y: 1 }, { t: 'move', seq: -2, x: 1, y: 1 }, { t: 'move', seq: 1, x: NaN, y: 1 }, { t: 'move', seq: 1, x: 1 }]) {
+      expect(ok(bad).ok, JSON.stringify(bad)).toBe(false);
+    }
   });
 
   it('encode round-trips', () => {

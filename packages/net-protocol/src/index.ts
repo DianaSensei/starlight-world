@@ -6,15 +6,15 @@
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
 
 /** Bumped on any incompatible change. A server refuses a client with a different number. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** Largest raw client message the server will parse, in bytes (UTF-16 units for strings). */
 export const MAX_MESSAGE_CHARS = 4096;
 
 /**
- * Commands a client may send in protocol 1: the farm loop only. Movement,
- * gathering from shared nodes and combat are added by later milestones, each
- * with its own server-side checks.
+ * Commands a client may send: the farm loop plus gathering from shared nodes
+ * (the server checks the player is near the node). Combat is added by a later
+ * milestone with its own server-side checks. Movement has its own message.
  */
 export const COMMAND_KINDS = [
   'till', 'plant', 'water', 'harvest', 'fertilize',
@@ -22,12 +22,15 @@ export const COMMAND_KINDS = [
   'queue', 'collect', 'cancelJob', 'upgradeStation', 'upgradeTool', 'eat',
   'rent', 'buyLand', 'payRent',
   'claimTask',
+  'gather',
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
 export type ClientMessage =
   | { t: 'hello'; v: number; name: string }
   | { t: 'cmd'; seq: number; action: Action }
+  /** Where the client says it is now. The server checks speed and terrain and may answer with `correct`. */
+  | { t: 'move'; seq: number; x: number; y: number }
   | { t: 'ping'; n: number };
 
 export type ServerMessage =
@@ -36,8 +39,19 @@ export type ServerMessage =
   | { t: 'result'; seq: number; ok: true; events: VillageEvent[] }
   | { t: 'result'; seq: number; ok: false; reason: string }
   | { t: 'events'; tick: number; events: VillageEvent[] }
+  /** Other players near this one. Sent when it changes. */
+  | { t: 'presence'; tick: number; others: PlayerView[] }
+  /** The server rejected a move: snap to this position. */
+  | { t: 'correct'; seq: number; x: number; y: number }
   | { t: 'pong'; n: number }
   | { t: 'error'; code: ProtocolErrorCode; message: string };
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+}
 
 export type ProtocolErrorCode = 'bad-message' | 'version' | 'not-joined' | 'room-full' | 'forbidden' | 'internal';
 
@@ -67,6 +81,12 @@ export function parseClientMessage(raw: unknown): Parsed {
     case 'ping':
       if (!Number.isSafeInteger(v.n)) return { ok: false, message: 'ping.n must be an integer' };
       return { ok: true, msg: { t: 'ping', n: v.n as number } };
+    case 'move': {
+      if (!Number.isSafeInteger(v.seq) || (v.seq as number) < 0) return { ok: false, message: 'move.seq must be a non-negative integer' };
+      const { x, y } = v;
+      if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 10_000 || Math.abs(y) > 10_000) return { ok: false, message: 'move.x and move.y must be finite numbers' };
+      return { ok: true, msg: { t: 'move', seq: v.seq as number, x, y } };
+    }
     case 'cmd': {
       if (!Number.isSafeInteger(v.seq) || (v.seq as number) < 0) return { ok: false, message: 'cmd.seq must be a non-negative integer' };
       if (!isObj(v.action) || typeof v.action.kind !== 'string') return { ok: false, message: 'cmd.action is invalid' };
