@@ -1,0 +1,7 @@
+{
+  "bodies_dir": "../test-output/mocap-retarget",
+  "source_npcs": "../fantasy-npc-merged",
+  "mocap_dirs": ["../mocap/mixamo", "../mocap/mixamo_skills", "../mocap/mixamo_npc"],
+  "blender": "/Applications/Blender.app/Contents/MacOS/Blender",
+  "fps": 24
+}

@@ -1,0 +1,7 @@
+{"name": "Isolde", "ops": [
+  {"op": "base", "body": "Healer"},
+  {"op": "recolor", "parts": {"skin": [0.86,0.62,0.48], "hair": [0.05,0.04,0.05], "shirt": [0.22,0.08,0.30], "pants": [0.16,0.06,0.22], "boots": [0.08,0.05,0.06], "belt": [0.85,0.68,0.25], "buckle": [0.95,0.85,0.5]}},
+  {"op": "rings", "id": "collar", "at": "Neck", "offset": [0,0,-0.01], "axis": [0,0,1], "R": 0.085, "r": 0.022, "segments": 20, "material": {"rgb": [0.95,0.94,0.90], "rough": 0.5}},
+  {"op": "rings", "id": "chain", "at": "Spine2", "offset": [0,-0.05,0.08], "axis": [0,0.35,1], "R": 0.11, "r": 0.008, "segments": 20, "material": {"rgb": [0.9,0.72,0.28], "rough": 0.3, "metal": 1.0}},
+  {"op": "rings", "id": "circlet", "at": "Head@0.62", "axis": [0,0.1,1], "R": 0.135, "r": 0.008, "segments": 24, "material": {"rgb": [0.9,0.72,0.28], "rough": 0.3, "metal": 1.0}}
+]}

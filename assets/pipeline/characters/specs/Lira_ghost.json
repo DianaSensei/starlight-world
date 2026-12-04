@@ -1,0 +1,6 @@
+{"name": "Lira_ghost", "ops": [
+  {"op": "base", "body": "Innkeeper"},
+  {"op": "recolor", "parts": {"hair": [0.80,0.62,0.30], "shirt": [0.55,0.70,0.88], "skirt": [0.20,0.32,0.60], "pants": [0.20,0.32,0.60], "apron": [0.95,0.94,0.90], "belt": [0.35,0.22,0.45], "boots": [0.30,0.17,0.10]}},
+  {"op": "ghost", "alpha": 0.45, "tint": [0.70,0.88,1.0], "emit": [0.55,0.80,1.0], "emit_strength": 0.6},
+  {"op": "scale", "value": 0.85}
+]}

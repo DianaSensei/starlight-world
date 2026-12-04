@@ -1,0 +1,10 @@
+{"name": "Statue_beg", "seed": 5, "ops": [
+  {"op": "base", "body": "Adventurer"},
+  {"op": "statue", "pose": [
+    {"bone": "Spine1", "axis": [1,0,0], "deg": 10}, {"bone": "Spine2", "axis": [1,0,0], "deg": 6},
+    {"bone": "Head", "axis": [1,0,0], "deg": 14}, {"bone": "Head", "axis": [0,0,1], "deg": -10},
+    {"bone": "RightArm", "aim": [-0.12,-0.88,-0.45]}, {"bone": "RightForeArm", "aim": [-0.05,-0.98,-0.05], "twist": -80},
+    {"bone": "RightHand", "aim": [-0.05,-0.95,0.10]},
+    {"bone": "LeftArm", "aim": [0.35,0.05,-0.94]}, {"bone": "LeftForeArm", "aim": [0.20,-0.25,-0.95]}
+  ]}
+]}
