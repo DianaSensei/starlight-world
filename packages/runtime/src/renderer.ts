@@ -122,7 +122,7 @@ export interface FrameState {
   focusMonster?: Monster | null;
   /** Other players in a shared world (online), already smoothed. Absent offline. */
   others?: readonly OtherPlayer[];
-  /** The local player's name, drawn above them. */
+  /** Your own name, shown over the hero. */
   playerName?: string;
 }
 
@@ -1220,11 +1220,11 @@ export class Renderer {
           else this.blit(ctx, facings[b.facing === 1 ? 0 : 1], bx, by + breathe);
           // Speech bubble: small and faint at a distance, pops to full size up close.
           const k = 0.55 + 0.45 * easeOutBack(b.shown);
-          const my = by - Math.round((70 + Math.sin(st.time * 3 + n.y) * 3 + b.shown * 4) * S);
+          const my = by - Math.round((84 + Math.sin(st.time * 3 + n.y) * 3 + b.shown * 4) * S);
           ctx.globalAlpha = 0.55 + 0.45 * b.shown;
           this.blitScaled(ctx, this.fx.talk, bx, my, k);
           ctx.globalAlpha = 1;
-          this.nameTag(ctx, n.name, bx, by - Math.round(92 * S), '#ffe9a3');
+          this.nameTag(ctx, n.name, bx, by - 66 * S, '#ffe3a3');
           break;
         }
         case 3: {
@@ -1416,7 +1416,7 @@ export class Renderer {
           const stepping = isStepping(m);
           if (!sc3) this.blit(ctx, this.fx.shadow, bx, by);
           if (sc3) {
-            sc3.character(`other:${o.id}`, 'other', sc3.human({ who: `other:${o.id}`, pal: { ...PLAYER, tunic: look.tunic, hair: look.hair, skin: look.skin, cape: look.tunic, scarf: look.hair, sword: false } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
+            sc3.character(`other:${o.id}`, 'other', sc3.human({ who: 'player', pal: { ...PLAYER, cape: look.tunic, scarf: look.tunic } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
           } else {
             const a = this.player;
             const facings = stepping ? frameAt(a.walk, m.phase * cycleDuration(a.walk)) : frameAt(a.idle, st.time + o.id.length);
@@ -1431,13 +1431,7 @@ export class Renderer {
           ctx.ellipse(bx, by, 18 * S, 8 * S, 0, 0, Math.PI * 2);
           ctx.stroke();
           ctx.globalAlpha = 1;
-          ctx.font = `${Math.round(11 * S)}px ${GAME_MONO}`;
-          ctx.textAlign = 'center';
-          ctx.lineWidth = 3 * S;
-          ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-          ctx.fillStyle = '#f4ecd8';
-          ctx.strokeText(o.name, bx, by - 66 * S);
-          ctx.fillText(o.name, bx, by - 66 * S);
+          this.nameTag(ctx, o.name, bx, by - 66 * S, '#f4ecd8');
           ctx.restore();
           break;
         }
@@ -1490,7 +1484,7 @@ export class Renderer {
             ctx.globalAlpha = 1;
             if (Math.random() < 0.3) this.cfx.burst({ x: pl.x, y: pl.y }, '#ffb347', 1, 18, 60, 0.6, 2.2);
           }
-          if (st.playerName) this.nameTag(ctx, st.playerName, bx, by - Math.round(70 * S), '#b8f0b0');
+          if (st.playerName) this.nameTag(ctx, st.playerName, bx, by - 66 * S, '#9fe3c0');
           break;
         }
       }
@@ -2047,9 +2041,9 @@ export class Renderer {
     }
   }
 
-  /** A name floating above a character: light text with a dark outline. */
-  private nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color = '#f4ecd8'): void {
-    const S = this.textScale;
+  /** A name floating over a head: light text with a dark outline so it reads on any ground. */
+  private nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
+    const S = this.scale;
     ctx.save();
     ctx.font = `${Math.round(11 * S)}px ${GAME_MONO}`;
     ctx.textAlign = 'center';

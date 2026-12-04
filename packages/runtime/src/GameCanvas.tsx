@@ -98,10 +98,10 @@ interface Props {
   farmRef?: MutableRefObject<FrameState['farm'] | null>;
   /** Other players in a shared world, smoothed; read every frame. Absent offline. */
   othersRef?: MutableRefObject<FrameState['others'] | null>;
-  /** The local player's name, drawn above them. */
+  /** Your own name, shown over the hero. */
   playerName?: string;
-  /** Round-trip time to the game server in ms (online only), shown with the FPS readout. */
-  getPing?: () => number | null;
+  /** Extra text for the diagnostics box (e.g. the server ping), read every frame. */
+  statsExtra?: () => string;
   /** A plot tile, resource node or workshop was clicked and the player is now next to it. */
   onFarmTile?(tile: Vec2): void;
   /** Whether a tile holds something to interact with besides plot tiles (nodes, workshops). */
@@ -139,12 +139,12 @@ interface Props {
  * state is only touched on discrete events (stopped moving, picked up loot,
  * talked to someone) so a 60 fps loop never re-renders the React tree.
  */
-export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, getPing, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge }: Props) {
+export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, statsExtra, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
   // Latest props for the loop without restarting it.
-  const live = useRef({ onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, playerName, getPing });
-  live.current = { onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, playerName, getPing };
+  const live = useRef({ statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
+  live.current = { statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -1412,7 +1412,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       hitStop = Math.max(0, hitStop - dt * 2.5); // hit-stop freezes for a much shorter moment
       step(gdt);
       posTimer += dt;
-      if (posTimer >= 0.2) {
+      if (posTimer >= 0.1) {
         posTimer = 0;
         live.current.onPosition?.({ x: player.x, y: player.y });
       }
@@ -1433,7 +1433,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         const f = what ? footprintOf(what, CONTENT, placement.rot) : null;
         if (!what || !t || !f || !farm2) return null;
         return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: canBuildAt(world, farm2.village, what, t.x, t.y, placement.rot).ok };
-      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur }, focusMonster: kbMode ? focusMonster : null, world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target, focus: kbMode ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName: live.current.playerName }, size.w, size.h);
+      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur }, focusMonster: kbMode ? focusMonster : null, world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target, focus: kbMode ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
       const work = performance.now() - t0;
 
       // `canvas.dataset.forceScale` (settable from DevTools) pins the render
@@ -1506,21 +1506,16 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         const fx0 = 12;
         const fy0 = Math.round(size.h - 12 - 34);
         ctx.beginPath();
-        ctx.roundRect(fx0, fy0, 196, 34, 6);
+        const extra = live.current.statsExtra?.() ?? '';
+        ctx.roundRect(fx0, fy0, 380, 34, 6);
         ctx.fill();
         ctx.font = `10px ${GAME_MONO}`;
         ctx.textAlign = 'left';
         ctx.fillStyle = stats.fps >= 55 || stats.fps === 0 ? '#7bd88f' : stats.fps >= 40 ? '#e9c46a' : '#ff8a7a';
-        const ping = live.current.getPing?.();
-        ctx.fillText(`${stats.fps.toFixed(0)} fps  ${quality.avgMs.toFixed(1)} ms/frame`, fx0 + 8, fy0 + 14);
-        if (ping !== undefined) {
-          ctx.fillStyle = ping === null ? '#d6d3cb' : ping <= 60 ? '#7bd88f' : ping <= 150 ? '#e9c46a' : '#ff8a7a';
-          ctx.textAlign = 'right';
-          ctx.fillText(ping === null ? 'ping …' : `ping ${ping.toFixed(0)} ms`, fx0 + 188, fy0 + 14);
-          ctx.textAlign = 'left';
-        }
+        ctx.fillText(`${stats.fps.toFixed(0)} fps  ${quality.avgMs.toFixed(1)} ms/frame${extra ? `  ·  ${extra}` : ''}`, fx0 + 8, fy0 + 14);
         ctx.fillStyle = '#d6d3cb';
-        ctx.fillText(`${renderer.scale}x ${mode} · particles ${renderer.particles.count}`, fx0 + 8, fy0 + 27);
+        const state3d = renderer.scene3d ? '3D bật' : creating3d ? '3D đang khởi động' : off3d ? '3D tắt (cài đặt)' : err3d ? `3D lỗi: ${err3d.slice(0, 40)}` : '3D không có (WebGL?)';
+        ctx.fillText(`${renderer.scale}x ${mode} · particles ${renderer.particles.count} · ${state3d}`, fx0 + 8, fy0 + 27);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
     };

@@ -334,7 +334,10 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     const id = setInterval(() => { othersRef.current = network.others.sample(Date.now()); }, 60);
     return () => clearInterval(id);
   }, [network]);
-  const getPing = useCallback(() => network?.pingMs ?? null, [network]);
+  const statsExtra = useCallback(() => {
+    const ms = network?.pingMs;
+    return ms == null ? 'ping …' : `ping ${Math.round(ms)} ms`;
+  }, [network]);
   const onPosition = useCallback((pos: Vec2) => network?.move(pos.x, pos.y), [network]);
   const updates = useUpdates(sdk, async () => {
     // The app restarts after an update: make sure the latest state is stored.
@@ -772,11 +775,11 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         keysRef={keysRef}
         fxRef={fxRef}
         showStats={showStats}
-        playerName={save.player.name}
-        getPing={network ? getPing : undefined}
         showTimers={showTimers}
         quality={renderQuality}
         onMoved={onMoved}
+        playerName={save.player.name}
+        statsExtra={network ? statsExtra : undefined}
         onPosition={network ? onPosition : undefined}
         othersRef={network ? othersRef : undefined}
         onTalk={onTalk}

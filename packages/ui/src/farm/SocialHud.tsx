@@ -569,6 +569,7 @@ export function BeaconDialog({ v, onPuzzle, onClose }: { v: VillageState; onPuzz
 export const chapterLabel = (idx: number): string => (C.chapters[idx] ? `Chương ${idx + 1} · ${C.chapters[idx].title}` : '');
 
 export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: boolean }) {
+  const [open, setOpen] = useState(false);
   const steps = C.tutorial;
   let text = '';
   if (v.tutorial < steps.length) text = steps[v.tutorial].text;
@@ -582,9 +583,20 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
   }
   if (!text) return null;
   const chapter = v.tutorial >= steps.length ? chapterLabel(v.story.chapter) : 'Ngày đầu tiên';
+  // Click to read the whole goal: the collapsed line is cut to fit.
   return (
-    <div style={{ ...chip, position: 'absolute', left: 12, top: 80, width: 164, padding: '2px 6px', display: 'flex', gap: 4, alignItems: 'center', fontSize: 10, color: '#fff3c4', whiteSpace: 'nowrap', pointerEvents: 'auto' }} data-hud="goals">
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</span>
+    <div
+      style={{ ...chip, position: 'absolute', left: 12, top: 80, width: 220, padding: '4px 8px', display: 'flex', gap: 6, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.4, color: '#fff3c4', pointerEvents: 'auto', cursor: 'pointer' }}
+      data-hud="goals"
+      role="button"
+      aria-expanded={open}
+      onClick={() => setOpen((o) => !o)}
+    >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
+        <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
+        {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginTop: 4 }}>Shift + W/A/S/D đặt con trỏ, E để làm việc ở ô đó. H xem mọi phím.</div>}
+      </div>
       <KeyCap>G</KeyCap>
     </div>
   );
