@@ -28,6 +28,7 @@ import { itemGlyph } from './icons';
 import { Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList } from './ui';
 import { DialogShell } from './DialogShell';
 import { openPuzzles } from '@starlight/sim/puzzle';
+import { useDraggable } from './useDraggable';
 import { decayMult, liraStarted, liraVein } from '@starlight/sim/lira';
 
 const C = CONTENT;
@@ -570,15 +571,24 @@ export const chapterLabel = (idx: number): string => (C.chapters[idx] ? `Chươn
 
 export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
+  const drag = useDraggable('goals');
   const steps = C.tutorial;
   let text = '';
-  if (v.tutorial < steps.length) text = steps[v.tutorial].text;
-  else {
+  // What the open chip adds: the story so far (a short summary) and how to do the step.
+  let summary = '';
+  let hint = '';
+  if (v.tutorial < steps.length) {
+    text = steps[v.tutorial].text;
+    summary = C.tutorialIntro;
+    hint = steps[v.tutorial].hint ?? '';
+  } else {
     const step = currentStep(v, C);
     const ch = C.chapters[v.story.chapter];
+    summary = ch?.intro ?? '';
     if (step) {
       const n = step.check.n ?? 1;
       text = `${step.text}${n > 1 ? ` (${v.story.count}/${n})` : ''}`;
+      hint = step.hint ?? '';
     } else text = ch ? 'Đã xong mọi chương hiện có' : '';
   }
   if (!text) return null;
@@ -586,16 +596,25 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
   // Click to read the whole goal: the collapsed line is cut to fit.
   return (
     <div
-      style={{ ...chip, position: 'absolute', left: 12, top: 80, width: 220, padding: '4px 8px', display: 'flex', gap: 6, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.4, color: '#fff3c4', pointerEvents: 'auto', cursor: 'pointer' }}
+      ref={drag.ref}
+      {...drag.handle}
+      style={{ ...chip, ...drag.style, width: 220, flexShrink: 0, padding: '4px 8px', display: 'flex', gap: 6, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.4, color: '#fff3c4', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'none' }}
       data-hud="goals"
       role="button"
       aria-expanded={open}
+      title="Bấm để đọc đủ · kéo để dời · nhấp đúp để đặt lại"
       onClick={() => setOpen((o) => !o)}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
         {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
         <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
-        {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginTop: 4 }}>Shift + W/A/S/D đặt con trỏ, E để làm việc ở ô đó. H xem mọi phím.</div>}
+        {open && summary && <div style={{ fontSize: 11, color: '#d9d0bd', marginTop: 5, lineHeight: 1.45 }}>{summary}</div>}
+        {open && hint && (
+          <div style={{ fontSize: 11, color: '#9fe39a', marginTop: 5, lineHeight: 1.45 }}>
+            <b style={{ color: '#ffd166' }}>Cách làm: </b>
+            {hint}
+          </div>
+        )}
       </div>
       <KeyCap>G</KeyCap>
     </div>
@@ -852,6 +871,7 @@ export const hasStatusAlerts = (v: VillageState): boolean => statusRows(v).some(
 
 /** Full "what needs me" list, one line per thing. Toggled with I. */
 export function StatusPanel({ v, compact }: { v: VillageState; compact?: boolean }) {
+  const drag = useDraggable('status');
   const rows = statusRows(v);
   const color = { good: '#7bd88f', warn: '#ffb347', info: '#9fd3f0', mute: '#8a8272' };
   const groups: { name: string; rows: StatusRow[] }[] = [];
@@ -861,8 +881,8 @@ export function StatusPanel({ v, compact }: { v: VillageState; compact?: boolean
     else groups.push({ name: r.group ?? '', rows: [r] });
   }
   return (
-    <div style={{ ...panel, position: 'absolute', left: 12, top: 100, padding: 0, width: compact ? 230 : 270, pointerEvents: 'none' }} data-hud="status">
-      <div style={{ padding: '5px 10px', background: '#0e0c09', borderBottom: '1px solid #6b5a36', fontSize: 12, color: '#ffd166', display: 'flex', justifyContent: 'space-between', alignItems: 'center', letterSpacing: 0.5, textTransform: 'uppercase' }}>
+    <div ref={drag.ref} style={{ ...panel, ...drag.style, flexShrink: 0, padding: 0, width: compact ? 230 : 270, pointerEvents: 'none' }} data-hud="status">
+      <div {...drag.handle} title="Kéo để dời · nhấp đúp để đặt lại" style={{ ...drag.handle.style, padding: '5px 10px', background: '#0e0c09', borderBottom: '1px solid #6b5a36', fontSize: 12, color: '#ffd166', display: 'flex', justifyContent: 'space-between', alignItems: 'center', letterSpacing: 0.5, textTransform: 'uppercase' }}>
         <span>📊 Tình hình</span>
         <span style={{ display: 'flex', gap: 4, alignItems: 'center', color: '#8a8272', textTransform: 'none', fontSize: 10.5 }}>
           <KeyCap>I</KeyCap> ẩn

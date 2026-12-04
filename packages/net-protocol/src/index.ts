@@ -43,11 +43,33 @@ export type ClientMessage =
   | { t: 'cmd'; seq: number; action: Action }
   /** Where the client says it is now. The server checks speed and terrain and may answer with `correct`. */
   | { t: 'move'; seq: number; x: number; y: number }
-  | { t: 'ping'; n: number };
+  | { t: 'ping'; n: number }
+  /** The player's own settings (HUD places, zoom, ...), kept by the server with the character. Replaces the whole set. */
+  | { t: 'prefs'; prefs: Prefs };
+
+/** Small string settings of one player, by key. See `parsePrefs` for the limits. */
+export type Prefs = Record<string, string>;
+export const MAX_PREFS = 40;
+export const MAX_PREF_VALUE = 512;
+const PREF_KEY = /^[A-Za-z0-9:_.-]{1,64}$/;
+
+/** A valid settings object, or null. Never accepts prototype keys, non-strings, too many or too long values. */
+export function parsePrefs(v: unknown): Prefs | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const out: Prefs = Object.create(null) as Prefs;
+  const keys = Object.keys(v);
+  if (keys.length > MAX_PREFS) return null;
+  for (const k of keys) {
+    const x = (v as Record<string, unknown>)[k];
+    if (!PREF_KEY.test(k) || k === '__proto__' || typeof x !== 'string' || x.length > MAX_PREF_VALUE) return null;
+    out[k] = x;
+  }
+  return { ...out };
+}
 
 export type ServerMessage =
   /** `x`,`y`: where the server has this player; `resumed`: the same player as before the connection dropped. */
-  | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean }
+  | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean; prefs?: Prefs }
   | { t: 'snapshot'; tick: number; state: VillageState }
   | { t: 'result'; seq: number; ok: true; events: VillageEvent[] }
   | { t: 'result'; seq: number; ok: false; reason: string }
@@ -96,6 +118,11 @@ export function parseClientMessage(raw: unknown): Parsed {
     case 'ping':
       if (!Number.isSafeInteger(v.n)) return { ok: false, message: 'ping.n must be an integer' };
       return { ok: true, msg: { t: 'ping', n: v.n as number } };
+    case 'prefs': {
+      const prefs = parsePrefs(v.prefs);
+      if (!prefs) return { ok: false, message: 'prefs is invalid' };
+      return { ok: true, msg: { t: 'prefs', prefs } };
+    }
     case 'move': {
       if (!Number.isSafeInteger(v.seq) || (v.seq as number) < 0) return { ok: false, message: 'move.seq must be a non-negative integer' };
       const { x, y } = v;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { GameClient, type ClientSnapshot, type SocketFactory } from '@starlight/client-net';
+import { createPrefsSync, GameClient, type ClientSnapshot, type SocketFactory } from '@starlight/client-net';
 import type { Action } from '@starlight/sim/village';
 
 /**
@@ -64,7 +64,9 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
   const connect = () => {
     client?.close();
     const who = name.trim() || 'Wanderer';
-    const c = new GameClient({ url: url.trim(), name: who, createSocket, resumeKey: playerKey(who) });
+    const sync = createPrefsSync(localStorage);
+    const c = new GameClient({ url: url.trim(), name: who, createSocket, resumeKey: playerKey(who), onPrefs: sync.onPrefs });
+    sync.attach(c);
     setSnap(c.snapshot);
     c.subscribe(setSnap);
     c.connect();

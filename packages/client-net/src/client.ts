@@ -7,7 +7,7 @@
  * Reconnects with backoff after a dropped connection and asks the server for
  * the same player back (a resume key). Not yet: client-side prediction of movement.
  */
-import { encode, PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '@starlight/net-protocol';
+import { encode, PROTOCOL_VERSION, type ClientMessage, type Prefs, type ServerMessage } from '@starlight/net-protocol';
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
 import { Interpolator } from './interpolate';
 
@@ -41,6 +41,8 @@ export interface GameClientOptions {
   reconnectDelaysMs?: number[];
   /** Give up after this many failed attempts in a row (default 40, about three minutes). */
   maxReconnectAttempts?: number;
+  /** Called on each welcome with the settings the server keeps for this player (undefined: it has none yet). */
+  onPrefs?: (prefs: Prefs | undefined) => void;
   /** The secret that identifies this play session to the server. Default: a random one. */
   resumeKey?: string;
 }
@@ -171,7 +173,19 @@ export class GameClient {
   }
 
   /** Close for good (the player left): no reconnect. */
+  /** Send the player's settings (they replace what the server kept). Dropped when offline: the sync sends them again on the next welcome. */
+  sendPrefs(prefs: Prefs): void {
+    if (this.snap.status === 'online') this.raw({ t: 'prefs', prefs });
+  }
+
+  /** Run `fn` once when `close()` is called (for helpers that watch this client). */
+  onClose(fn: () => void): void {
+    this.closers.push(fn);
+  }
+  private closers: Array<() => void> = [];
+
   close(): void {
+    for (const f of this.closers.splice(0)) f();
     this.wanted = false;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -221,6 +235,7 @@ export class GameClient {
         this.attempts = 0;
         this.set({ status: 'online', playerId: m.playerId, error: null, ...(typeof m.x === 'number' && typeof m.y === 'number' ? { me: { x: m.x, y: m.y } } : {}) });
         this.startPing();
+        this.opts.onPrefs?.(m.prefs);
         break;
       }
       case 'snapshot':

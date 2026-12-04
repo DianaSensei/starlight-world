@@ -342,6 +342,8 @@ export interface QuestReward {
 export interface QuestStep {
   id: string;
   text: string;
+  /** How to do this step, shown when the goal chip is open (optional). */
+  hint?: string;
   /** The resident who gives this quest: it is listed in their Quests tab. A `give` step lists under whoever it is handed to. */
   giver?: string;
   check: QuestCheck;
@@ -703,6 +705,8 @@ export interface TutorialStep {
   text: string;
   /** "talk:<npc>", "plant", "queue:<station>", "contribute:<key>". */
   event: string;
+  /** How to do it, shown when the goal chip is open. */
+  hint?: string;
 }
 
 export interface Content {
@@ -724,6 +728,8 @@ export interface Content {
   pages: Map<string, StoryPage>;
   tutorial: TutorialStep[];
   tutorialReward: { gold: number; page: string };
+  /** A short story summary for the first day, shown when the goal chip is open. */
+  tutorialIntro: string;
   shops: ShopDef[];
   shopById: Map<string, ShopDef>;
   barters: BarterDef[];
@@ -943,7 +949,7 @@ export function buildContent(
   // Beacon and story
   const bj = beacon as { spot: [number, number]; stages: BeaconStage[] };
   if (!Array.isArray(bj?.stages) || !bj.stages.length) throw new ContentError('beacon.json has no stages');
-  const sj = story as { pages: StoryPage[]; tutorial: TutorialStep[]; tutorialReward: { gold: number; page: string } };
+  const sj = story as { pages: StoryPage[]; tutorial: TutorialStep[]; tutorialReward: { gold: number; page: string }; tutorialIntro?: string };
   const pageMap = new Map((sj?.pages ?? []).map((p) => [p.id, p]));
   for (const st of bj.stages) {
     for (const pg of st.unlocks.pages) if (!pageMap.has(pg)) throw new ContentError(`beacon stage ${st.name}: unknown page ${pg}`);
@@ -1435,6 +1441,7 @@ export function buildContent(
     pages: pageMap,
     tutorial: sj.tutorial,
     tutorialReward: sj.tutorialReward,
+    tutorialIntro: sj.tutorialIntro ?? '',
     crops: out,
     cropById: new Map(out.map((c) => [c.id, c])),
     rules: r,
