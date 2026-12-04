@@ -572,13 +572,21 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
   const [open, setOpen] = useState(false);
   const steps = C.tutorial;
   let text = '';
-  if (v.tutorial < steps.length) text = steps[v.tutorial].text;
-  else {
+  // What the open chip adds: the story so far (a short summary) and how to do the step.
+  let summary = '';
+  let hint = '';
+  if (v.tutorial < steps.length) {
+    text = steps[v.tutorial].text;
+    summary = C.tutorialIntro;
+    hint = steps[v.tutorial].hint ?? '';
+  } else {
     const step = currentStep(v, C);
     const ch = C.chapters[v.story.chapter];
+    summary = ch?.intro ?? '';
     if (step) {
       const n = step.check.n ?? 1;
       text = `${step.text}${n > 1 ? ` (${v.story.count}/${n})` : ''}`;
+      hint = step.hint ?? '';
     } else text = ch ? 'Đã xong mọi chương hiện có' : '';
   }
   if (!text) return null;
@@ -595,7 +603,13 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
       <div style={{ flex: 1, minWidth: 0 }}>
         {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
         <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
-        {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginTop: 4 }}>Shift + W/A/S/D đặt con trỏ, E để làm việc ở ô đó. H xem mọi phím.</div>}
+        {open && summary && <div style={{ fontSize: 11, color: '#d9d0bd', marginTop: 5, lineHeight: 1.45 }}>{summary}</div>}
+        {open && hint && (
+          <div style={{ fontSize: 11, color: '#9fe39a', marginTop: 5, lineHeight: 1.45 }}>
+            <b style={{ color: '#ffd166' }}>Cách làm: </b>
+            {hint}
+          </div>
+        )}
       </div>
       <KeyCap>G</KeyCap>
     </div>

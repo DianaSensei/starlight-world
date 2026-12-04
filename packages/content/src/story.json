@@ -119,35 +119,41 @@
       "text": "Tôi tới Đồng Tro vào mùa mà gió thổi ngược. Con rồng không cắn tôi. Nó nhìn tôi và hỏi tôi có biết cái xích trên cổ nó là của ai không. Tôi bảo tôi biết. Nó bảo vậy thì tôi nợ nó một câu trả lời, và tôi vẫn chưa trả."
     }
   ],
+  "tutorialReward": {
+    "gold": 100,
+    "page": "journal-1"
+  },
+  "tutorialIntro": "Bạn vừa đến Làng Rìa Sáng và không nhớ mình là ai, chỉ có lá thư của một đứa trẻ: \"Em ở làng có ngọn đèn. Về với em đi.\" Ilva, người chữa bệnh trong làng, cho bạn một ruộng nhỏ. Ngày đầu tiên là để có chỗ đứng và tìm người đã viết lá thư.",
   "tutorial": [
     {
       "id": "meet",
       "text": "Nói chuyện với Ilva",
-      "event": "talk:healer"
+      "event": "talk:healer",
+      "hint": "Đi lại gần Ilva và nhấn E để nói chuyện; Ilva sẽ giao ruộng nhà và hạt giống đầu tiên."
     },
     {
       "id": "plant",
       "text": "Cuốc đất và gieo hạt ở ruộng nhà",
-      "event": "plant"
+      "event": "plant",
+      "hint": "Cuốc một ô đất ở ruộng nhà, gieo củ cải rồi tưới nước; cây lớn dần qua từng ngày."
     },
     {
       "id": "plank",
       "text": "Chặt 4 gỗ rồi làm ván ở bàn mộc",
-      "event": "queue:carpenter"
+      "event": "queue:carpenter",
+      "hint": "Dùng rìu chặt cây lấy 4 gỗ, rồi cho ván vào hàng đợi ở bàn mộc."
     },
     {
       "id": "cook",
       "text": "Nấu một món ở bếp (thu hoạch củ cải hoặc lúa trước)",
-      "event": "queue:kitchen"
+      "event": "queue:kitchen",
+      "hint": "Thu hoạch củ cải hoặc lúa, rồi chọn một công thức ở bếp."
     },
     {
       "id": "lira",
       "text": "Nói chuyện với Lira",
-      "event": "talk:lira"
+      "event": "talk:lira",
+      "hint": "Lira là người đã gửi lá thư gọi bạn về làng. Tìm và nói chuyện với bé."
     }
-  ],
-  "tutorialReward": {
-    "gold": 100,
-    "page": "journal-1"
-  }
+  ]
 }
