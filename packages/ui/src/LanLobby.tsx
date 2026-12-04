@@ -8,7 +8,8 @@ import type { Action } from '@starlight/sim/village';
  * commands and walk in small steps. The full game view over the network comes
  * in a later slice; the offline game is untouched.
  */
-const DEFAULT_URL = 'ws://localhost:8788/ws';
+// Opened from another machine as http://192.168.x.x:5173, the server is on that same address.
+const DEFAULT_URL = `ws://${typeof location !== 'undefined' && location.hostname ? location.hostname : 'localhost'}:8788/ws`;
 const SPAWN = { x: 12, y: 14 };
 
 const browserSocket: SocketFactory = (url) => {
