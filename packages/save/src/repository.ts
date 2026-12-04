@@ -1,4 +1,4 @@
-import type { SaveData } from './model';
+import type { SaveData } from '@starlight/sim/data/model';
 
 export type GameMode = 'offline' | 'online';
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RemoteSaveRepository, TradeError, type Goods, type TradeOffer } from '@starlight/sim/data/remoteRepository';
-import type { SaveRepository } from '@starlight/sim/data/repository';
+import { RemoteSaveRepository, TradeError, type Goods, type TradeOffer } from '@starlight/save/remoteRepository';
+import type { SaveRepository } from '@starlight/save/repository';
 import type { VillageApi } from './useVillage';
 
 /** How often the mailbox is checked while playing online. */

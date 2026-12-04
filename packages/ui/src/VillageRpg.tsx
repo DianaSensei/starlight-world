@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { moveFocus } from './farm/DialogShell';
 import { usePluginSdk, usePluginState } from '@starlight/platform';
 import { GAME_INFO as manifest } from './gameInfo';
-import { LocalSaveRepository } from '@starlight/sim/data/localRepository';
+import { LocalSaveRepository } from '@starlight/save/localRepository';
 import { newSave, type SaveData } from '@starlight/sim/data/model';
-import { GameApi, normalizeServerUrl, RemoteSaveRepository } from '@starlight/sim/data/remoteRepository';
-import type { SaveRepository } from '@starlight/sim/data/repository';
+import { GameApi, normalizeServerUrl, RemoteSaveRepository } from '@starlight/save/remoteRepository';
+import type { SaveRepository } from '@starlight/save/repository';
 import { buildVillage } from '@starlight/sim/world/world';
 import { GameScreen } from './GameScreen';
 import { panel } from './ItemTooltip';

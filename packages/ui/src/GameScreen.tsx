@@ -1,8 +1,8 @@
 import { RENDER_QUALITIES, type RenderQuality } from '@starlight/runtime/quality';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { SaveData, Vec2 } from '@starlight/sim/data/model';
-import type { SaveRepository } from '@starlight/sim/data/repository';
-import { useSaveSync, type SyncStatus } from '@starlight/sim/data/useSaveSync';
+import type { SaveRepository } from '@starlight/save/repository';
+import { useSaveSync, type SyncStatus } from '@starlight/save/useSaveSync';
 import { GameCanvas, type GameFx, type MonsterHint } from '@starlight/runtime/GameCanvas';
 import { penAt, pondAt, type Npc, type World } from '@starlight/sim/world/world';
 import { placement } from '@starlight/sim/world/building';

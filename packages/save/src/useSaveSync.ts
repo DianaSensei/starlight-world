@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SaveData } from './model';
+import type { SaveData } from '@starlight/sim/data/model';
 import { AuthError, SaveConflictError, type SaveRepository } from './repository';
 
 export type SyncStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict' | 'signed-out';

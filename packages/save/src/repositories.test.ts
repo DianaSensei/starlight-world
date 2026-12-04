@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LocalSaveRepository, type KeyValueStore } from './localRepository';
-import { InvalidSaveError, newSave, parseSave } from './model';
+import { InvalidSaveError, newSave, parseSave } from '@starlight/sim/data/model';
 import { GameApi, normalizeServerUrl, RemoteSaveRepository } from './remoteRepository';
 import { AuthError, NetworkError, SaveConflictError } from './repository';
 
