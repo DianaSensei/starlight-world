@@ -1412,7 +1412,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       hitStop = Math.max(0, hitStop - dt * 2.5); // hit-stop freezes for a much shorter moment
       step(gdt);
       posTimer += dt;
-      if (posTimer >= 0.2) {
+      if (posTimer >= 0.1) {
         posTimer = 0;
         live.current.onPosition?.({ x: player.x, y: player.y });
       }
