@@ -122,6 +122,8 @@ export interface FrameState {
   focusMonster?: Monster | null;
   /** Other players in a shared world (online), already smoothed. Absent offline. */
   others?: readonly OtherPlayer[];
+  /** Your own name, shown over the hero. */
+  playerName?: string;
 }
 
 /** Sky state derived from the world clock and weather each frame. */
@@ -1218,10 +1220,11 @@ export class Renderer {
           else this.blit(ctx, facings[b.facing === 1 ? 0 : 1], bx, by + breathe);
           // Speech bubble: small and faint at a distance, pops to full size up close.
           const k = 0.55 + 0.45 * easeOutBack(b.shown);
-          const my = by - Math.round((70 + Math.sin(st.time * 3 + n.y) * 3 + b.shown * 4) * S);
+          const my = by - Math.round((84 + Math.sin(st.time * 3 + n.y) * 3 + b.shown * 4) * S);
           ctx.globalAlpha = 0.55 + 0.45 * b.shown;
           this.blitScaled(ctx, this.fx.talk, bx, my, k);
           ctx.globalAlpha = 1;
+          this.nameTag(ctx, n.name, bx, by - 66 * S, '#ffe3a3');
           break;
         }
         case 3: {
@@ -1428,13 +1431,7 @@ export class Renderer {
           ctx.ellipse(bx, by, 18 * S, 8 * S, 0, 0, Math.PI * 2);
           ctx.stroke();
           ctx.globalAlpha = 1;
-          ctx.font = `${Math.round(11 * S)}px ${GAME_MONO}`;
-          ctx.textAlign = 'center';
-          ctx.lineWidth = 3 * S;
-          ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-          ctx.fillStyle = '#f4ecd8';
-          ctx.strokeText(o.name, bx, by - 66 * S);
-          ctx.fillText(o.name, bx, by - 66 * S);
+          this.nameTag(ctx, o.name, bx, by - 66 * S, '#f4ecd8');
           ctx.restore();
           break;
         }
@@ -1487,6 +1484,7 @@ export class Renderer {
             ctx.globalAlpha = 1;
             if (Math.random() < 0.3) this.cfx.burst({ x: pl.x, y: pl.y }, '#ffb347', 1, 18, 60, 0.6, 2.2);
           }
+          if (st.playerName) this.nameTag(ctx, st.playerName, bx, by - 66 * S, '#9fe3c0');
           break;
         }
       }
@@ -2041,6 +2039,20 @@ export class Renderer {
       this.blit(ctx, this.fx.ready, bx, by - Math.round((26 + Math.sin(t * 10) * 2) * S));
       if (Math.random() < 0.3) this.particles.spawn(PType.Sparkle, s.x + (Math.random() - 0.5) * 10, s.y, 2, (Math.random() - 0.5) * 30, 0, 30 + Math.random() * 30, 0.5, 0.7, 0);
     }
+  }
+
+  /** A name floating over a head: light text with a dark outline so it reads on any ground. */
+  private nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
+    const S = this.scale;
+    ctx.save();
+    ctx.font = `${Math.round(11 * S)}px ${GAME_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3 * S;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillStyle = color;
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+    ctx.restore();
   }
 
   /** "7'", "1h05" — compact minutes for countdown labels. */
