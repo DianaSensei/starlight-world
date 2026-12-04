@@ -6,7 +6,7 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 
 1. Ba chế độ: Offline local, LAN (một máy làm host), Global server ở Việt Nam.
 2. **Offline KHÔNG chạy qua `server-core`.** Giữ nguyên đường chạy hiện nay (`MonsterField` trong client). Lõi `packages/sim` vẫn dùng chung, nhưng vòng chiến đấu thời gian thực sẽ có hai bản triển khai (client cho Offline, headless cho LAN và Global). Xem rủi ro lệch hành vi ở mục 5.
-3. **Host LAN là bản desktop** (ban đầu là `npm run host`). Host bằng tab trình duyệt (WebRTC) không làm. **Cần xác nhận lại:** làm host bằng DevTool plugin hiện **không khả thi** (Phụ lục E.1), nên bản đầu chỉ có `npm run host` (Node).
+3. **Host LAN là bản desktop** (ban đầu là `npm run host`). Host bằng tab trình duyệt (WebRTC) không làm. **Cần xác nhận lại:** làm host bằng DevTool plugin **không khả thi** (Phụ lục E.1, vì plugin không chạy được Node, kể cả khi sửa DevTool), nên bản đầu chỉ có `npm run host` (Node).
 4. **Không cho mang nhân vật từ Offline/LAN lên Global.** Global bắt đầu nhân vật từ đầu.
 5. **Global công khai: bất kỳ ai có tài khoản đăng nhập vào được.** Chi phí tính sau (trả theo mức dùng), nên cần giới hạn và theo dõi chi phí từ đầu.
 6. **Global là MỘT world chung duy nhất, không chia kênh.** Mọi người chơi gặp được nhau. Mục tiêu từ 100 người trở lên, có thể nhiều hơn. Kiến trúc là một tiến trình có thẩm quyền cho cả thế giới (Phụ lục A.5).
@@ -19,6 +19,7 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 13. **Chưa làm tính năng tổ đội (party).** Ghi công đánh quái tính theo từng người, không có tiến độ nhiệm vụ chia sẻ (Phụ lục C.4).
 14. **Mục tiêu kỳ vọng thực tế: 500 người online cùng lúc (CCU) trong một world, scale dần theo các bậc tải** (Phụ lục D.0, mỗi bậc có điều kiện đo được để lên bậc). Chi phí ưu tiên hạ tầng tự setup (mini PC bắt đầu, sau đó máy chủ riêng) cho hợp lý. Phụ lục D.
 15. **Đã chốt: cách 1, bản riêng từng người, và người khác nhìn thấy nhưng không thao tác được** (C.2a). Quái của vùng phụ thuộc lựa chọn chỉ tấn công và chỉ nhận đòn từ chủ của nó. Người ở gần vẫn thấy chúng (làm mờ hoặc có dấu hiệu khác) nhưng không đánh được, không bị đánh, không va chạm, không nhận ghi công.
+16. **Nền tảng chính là bản web** (nhiều nền tảng). DevTool chỉ là client phụ, thêm WebSocket sau nếu cần (E.1). Ràng buộc hiệu năng web: giới hạn số người vẽ đầy đủ, người xa vẽ đơn giản, người từ xa không đổ bóng, có chế độ Pixel 2D cho máy yếu (E.3). Cần đo trên máy thật trước khi chốt số liệu.
 
 ## 1. Kết luận ngắn
 
@@ -744,7 +745,8 @@ Cách dùng đề xuất cho mini PC tại nhà ở bậc 1 đến 3 [SUY]: Clou
 - DevTool là ứng dụng Tauri với chính sách bảo mật nội dung (CSP) `connect-src 'self' ipc: http://ipc.localhost`. Nghĩa là trang trong ứng dụng **không được mở kết nối trực tiếp** tới máy chủ bên ngoài, kể cả WebSocket. Mọi cuộc gọi mạng của plugin đi qua `sdk.http.fetch`, bị giới hạn bởi danh sách `hosts` trong manifest (hiện chỉ `localhost`, `127.0.0.1`). **[ĐO, `src-tauri/tauri.conf.json`, `manifest.plugin.json`]**
 - Hệ quả: **chế độ LAN và Global không chạy được trong DevTool plugin** nếu không đổi DevTool (thêm quyền WebSocket) hoặc dùng cách khác (kéo dữ liệu bằng `fetch` dài, chưa kiểm chứng DevTool có hỗ trợ truyền dòng). Bản **web** (`apps/web`, chạy trên trình duyệt) thì không bị chặn vì CSP do ta tự đặt khi triển khai. **[SUY]**
 - Hệ quả thứ hai: **host LAN bằng DevTool plugin cũng không khả thi.** Plugin chạy trong trình duyệt nhúng, không chạy được máy chủ Node. DevTool có "sidecar Tier B" nhưng là tiến trình Rust nói JSONL với host, không phải Node. Bản đầu chỉ có `npm run host` (Node trên máy tính). Đóng gói thành một file chạy được cho người không cài Node là việc riêng, để sau. **[ĐO, `docs/plugin-sdk/04-tier-b-sidecars.md`]**
-- Bạn đã quyết không đổi ứng dụng cũ và catalog DevTool hiện có. **Cần bạn quyết:** (a) online chỉ trên bản web, DevTool plugin chỉ Offline (đề xuất, ít việc nhất), (b) thêm quyền WebSocket vào DevTool (cần sửa repo `developer-desktop-utils`, ngoài phạm vi hiện tại), hoặc (c) thử chuyển tiếp bằng `fetch` (cần kiểm chứng).
+- **Cập nhật (2026-12-04):** bạn cho phép sửa DevTool nếu cần. Vì vậy hướng **(b) khả thi**: DevTool là Tauri nên có plugin WebSocket chính thức (`tauri-plugin-websocket`, WebSocket chạy ở phía Rust, không bị CSP của trang chặn). Việc cần làm ở repo `developer-desktop-utils`: thêm plugin vào `src-tauri`, cấp quyền (capability) cho cửa sổ plugin, thêm mặt `sdk.ws` vào SDK (`connect/send/close` + sự kiện), và thêm quyền `ws` (kèm danh sách host) vào manifest để plugin chỉ nối được tới host đã khai báo. **[SUY, chưa viết mã, chưa kiểm chứng cách cấp quyền theo từng plugin]** Ước tính 1 đến 2 tuần, làm ở một PR riêng bên DevTool, và chỉ cần cho bản chạy trong DevTool. Quyết định "không đổi catalog/ứng dụng cũ" của bản này vẫn giữ: phần sửa DevTool chỉ thêm khả năng, không đổi plugin cũ.
+- **Việc cần bạn quyết:** (a) online chỉ trên bản web, DevTool plugin chỉ Offline (ít việc nhất), hoặc (b) thêm WebSocket vào DevTool để DevTool cũng chơi được LAN/Global (đề xuất nếu bạn muốn một ứng dụng duy nhất). Hướng (c) (dùng `fetch` kéo dài) không đề xuất vì chưa chắc có truyền dòng. Host LAN vẫn là `npm run host`, DevTool chỉ là client.
 
 ### E.2 Code client đang giả định một người chơi
 
@@ -760,11 +762,34 @@ Cách dùng đề xuất cho mini PC tại nhà ở bậc 1 đến 3 [SUY]: Clou
 | Cảm ứng, thiết bị di động | Không thấy xử lý cảm ứng (`touch`, `pointerdown`) trong runtime và giao diện chính | Chưa trong phạm vi. Cần bạn quyết có làm bản điện thoại không |
 | Âm thanh | Không thấy `AudioContext` hay `Audio` trong runtime | Không cần cho mạng, ghi nhận để biết |
 
-### E.3 Chi phí vẽ nhiều nhân vật: chưa đo được
+### E.3 Chi phí vẽ nhiều nhân vật: đã đo một phần
 
-- Renderer là canvas 2D (kiểu Pixel mặc định, nhiều chế độ chất lượng) kèm lớp 3D tuỳ chọn (`Scene3D`, `Character3D`). Có sẵn bộ tự hạ độ phân giải theo thời gian vẽ mỗi khung (`quality.ts`, có kiểm thử) nên tự bảo vệ khi nặng. **[ĐO]**
-- Hiện cảnh có tối đa vài chục nhân vật (khoảng 27 NPC, quái trong tầm 45 ô, 1 người chơi). Với 500 CCU tụ tập, một client phải vẽ **khoảng 40 người chơi khác cộng quái và NPC**. **[SUY, từ ngưỡng 40 người ở A.5]**
-- **[CHƯA ĐO]** Tôi chưa có cách đo thật: container không có GPU, nên số vẽ ở đây không đại diện cho máy người chơi. Cần một **thử nghiệm vẽ** ngay đầu M3c: thêm 40 và 80 nhân vật giả vào cảnh, đo thời gian khung hình trên vài máy mục tiêu (máy mạnh, máy yếu, màn hình mật độ cao) ở cả kiểu Pixel và 3D. Nếu nặng, các cách giảm: chỉ vẽ nhân vật đơn giản cho người xa, tắt hiệu ứng của người khác, giảm số người hiển thị (đã có CAP 30 đến 40 ở server).
+Đã dựng bài đo `docs/online/bench/render/` dùng **đúng `Renderer` và `Scene3D` của game** (cảnh làng thật, đổ bóng, SSAO, bloom, nhân vật KayKit 3D như NPC), thêm N "người chơi từ xa" đi lại quanh camera, màn hình 960×600.
+
+**Kết quả đo trong container (Chromium không GPU, GL giả lập bằng phần mềm SwiftShader, 4 vCPU). [ĐO]**
+
+| Người chơi từ xa thêm vào | Thời gian JS của `render()` (trung vị) | Khoảng cách giữa các khung (trung vị) | Khung vẽ so với cảnh trống |
+| --- | --- | --- | --- |
+| 0 | 5,2 ms | 417 ms | 1,00× |
+| 20 | 5,9 ms | 517 ms | 1,24× |
+| 40 | 6,1 ms | 633 ms | 1,52× |
+| 80 | 7,3 ms | 800 ms | 1,92× |
+| 150 | 7,7 ms | 1.083 ms | 2,60× |
+
+Cách đọc, phân biệt rõ đo và suy luận:
+- **Phần CPU (JS) rẻ [ĐO]:** thêm mỗi người chỉ tốn khoảng **0,017 ms** JS (0 → 150 người: 5,2 → 7,7 ms). Cập nhật bộ xương, đặt vị trí và gửi lệnh vẽ không phải điểm nghẽn.
+- **Phần GPU là phần đáng quan tâm [ĐO tương đối, SUY tuyệt đối]:** số mili giây ở đây **không đại diện** máy người chơi (GPU giả lập chậm hơn GPU thật hàng trăm lần). Chỉ có **tỉ lệ** là có nghĩa: với cảnh làng hiện tại, **40 người từ xa làm khung tăng khoảng 50%, 80 người tăng khoảng 90%**. Mỗi người thêm khoảng 1% chi phí cảnh trống, vì mỗi nhân vật có lưới có xương và vẽ thêm một lần cho bản đồ bóng. Tỉ lệ này trên GPU thật có thể khác (GPU thật thường bị giới hạn bởi số lệnh vẽ và điền điểm ảnh, không giống bộ giả lập), nên coi là ước lượng thô.
+- **[CHƯA ĐO]:** số khung/giây thật trên Mac, máy yếu, màn hình mật độ cao. Bài đo chạy được trên trình duyệt của bạn (xem `docs/online/bench/render/README.md`): chạy một lệnh dựng rồi mở trang, thêm `?counts=0,40,80,150` vào địa chỉ, trang tự in số khung/giây và loại GPU.
+- Đo chưa gồm: quái (141 trong khu có thể vẽ), nhãn tên, thanh máu, hiệu ứng chiến đấu của người khác, và việc tải mô hình ngoại hình riêng cho từng người.
+
+**Kết luận render:** không phải điểm chặn, nhưng **không nên vẽ tất cả đầy đủ ở 500 người tụ tập**. Cách giữ khung hình, xếp theo chi phí/giá trị:
+1. Giới hạn cứng số người vẽ đầy đủ ở khoảng 30 đến 40 (khớp CAP của server, mục 3.2); người xa hơn hiện thành chấm hoặc bóng mờ, người vượt ngưỡng không vẽ.
+2. Người từ xa **không đổ bóng** (bớt một lượt vẽ), dùng bóng tròn dưới chân như hiện có cho quái.
+3. Dùng chung vật liệu và hình học (đã dùng chung mô hình KayKit), chỉ khác màu.
+4. Bộ tự hạ chất lượng (`quality.ts`) đã có sẵn làm lưới an toàn.
+5. Kiểu Pixel 2D (không 3D) rẻ hơn nhiều với đám đông vì chỉ là bản vẽ ảnh; có thể là chế độ mặc định khi máy yếu.
+
+Đo thật trên Mac là việc đầu của M3c (xem E.6), nhưng không chặn quyết định kế hoạch.
 
 ### E.4 Tương tác và cảm giác chơi qua mạng
 
@@ -780,6 +805,6 @@ Bản web (JS, ảnh, mô hình 3D) phải đến tay người chơi. Với 500 
 ### E.6 Kết luận phần client
 
 Không có vấn đề **chặn tuyệt đối** về render và tương tác, nhưng có ba điều phải xử lý và làm tăng công sức:
-1. **DevTool plugin không dùng được cho online và LAN** nếu không đổi host (E.1). Cần bạn quyết hướng (a, b hay c).
+1. **DevTool plugin không dùng được cho online và LAN nếu chưa đổi DevTool** (E.1). Bạn đã cho phép sửa, nên có hướng (b) thêm WebSocket (1 đến 2 tuần, PR riêng). Cần bạn chọn (a) chỉ web hoặc (b).
 2. **Client giả định một người chơi:** tách `GameCanvas`, vẽ người chơi khác, trò chuyện, giao diện kết nối, thêm 3 đến 5 tuần (M3c). Tổng công sức dự án tăng khoảng 3 đến 5 tuần.
-3. **Chi phí vẽ nhiều nhân vật và cảm giác chiến đấu qua mạng chưa đo được**, cần thử vẽ và thử chơi thật.
+3. **Vẽ nhiều nhân vật khả thi nếu giới hạn số người vẽ đầy đủ** (E.3, đã đo tỉ lệ). Số khung/giây tuyệt đối trên máy thật và cảm giác chiến đấu qua mạng vẫn cần thử thật.
