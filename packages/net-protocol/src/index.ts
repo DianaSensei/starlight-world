@@ -28,7 +28,8 @@ export const COMMAND_KINDS = [
   // Tools and gear: only your own state.
   'equip', 'unequip', 'dismantle', 'enhance', 'heal', 'learnSkill', 'setHotbar', 'useSkill', 'dodge', 'feedLira',
   'faction', 'factionBuy', 'factionClaim', 'setArea', 'explore',
-  // Your own farm: fishing, animal pens, building, auto-farm machines (all checked against your own state by the sim).
+  // Combat results (the server checks the place and the pace, see sim/anchors and Room). Your own farm: fishing, animal pens, building, auto-farm machines (all checked against your own state by the sim).
+  'defeat', 'hurt', 'openChest',
   'fish', 'autoFishStart', 'autoFishCollect', 'autoFishStop',
   'buildPen', 'buyAnimal', 'feedPen', 'petAnimal', 'collectPen',
   'build', 'demolish',
