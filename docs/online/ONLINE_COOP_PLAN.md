@@ -6,7 +6,7 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 
 1. Ba chế độ: Offline local, LAN (một máy làm host), Global server ở Việt Nam.
 2. **Offline KHÔNG chạy qua `server-core`.** Giữ nguyên đường chạy hiện nay (`MonsterField` trong client). Lõi `packages/sim` vẫn dùng chung, nhưng vòng chiến đấu thời gian thực sẽ có hai bản triển khai (client cho Offline, headless cho LAN và Global). Xem rủi ro lệch hành vi ở mục 5.
-3. **Host LAN là bản desktop** (DevTool plugin hoặc `npm run host`). Host bằng tab trình duyệt (WebRTC) không làm.
+3. **Host LAN là bản desktop** (ban đầu là `npm run host`). Host bằng tab trình duyệt (WebRTC) không làm. **Cần xác nhận lại:** làm host bằng DevTool plugin hiện **không khả thi** (Phụ lục E.1), nên bản đầu chỉ có `npm run host` (Node).
 4. **Không cho mang nhân vật từ Offline/LAN lên Global.** Global bắt đầu nhân vật từ đầu.
 5. **Global công khai: bất kỳ ai có tài khoản đăng nhập vào được.** Chi phí tính sau (trả theo mức dùng), nên cần giới hạn và theo dõi chi phí từ đầu.
 6. **Global là MỘT world chung duy nhất, không chia kênh.** Mọi người chơi gặp được nhau. Mục tiêu từ 100 người trở lên, có thể nhiều hơn. Kiến trúc là một tiến trình có thẩm quyền cho cả thế giới (Phụ lục A.5).
@@ -212,7 +212,8 @@ Trình duyệt làm chủ phòng, WebRTC, ghép trận tự động, bảng xế
 | M0 | Khảo sát sâu và dựng lưới an toàn: bộ test deterministic (chạy cùng seed hai lần ra cùng kết quả), đo kích thước snapshot, xác nhận `world`/`worldgen` deterministic | `npm test` có thêm test tất định, báo cáo đo | 2 đến 4 ngày |
 | M1 | Dọn `sim`: RNG có seed, tách file lưu trữ, tách `WorldState`/`PlayerState`, chạy được trong Node | Toàn bộ test cũ xanh, script Node chạy một ngày game không cần trình duyệt | 1 đến 2 tuần |
 | M2 | `server-core` + giao thức. Một phòng, vòng tick, một người chơi, lệnh nông trại qua WebSocket, snapshot/delta | Một client chơi nông trại qua WebSocket giống Offline | 1 đến 1,5 tuần |
-| M3 | Nhiều người chơi: di chuyển có dự đoán, vẽ người khác, tài nguyên chung, tương tác tránh xung đột (hai người cùng chặt một cây) | 2 trình duyệt cùng thấy và tác động lên một làng | 1 đến 1,5 tuần |
+| M3 | Phía server cho nhiều người chơi: di chuyển có kiểm tra, tài nguyên chung, tương tác tránh xung đột (hai người cùng chặt một cây), kiểm tra bằng bot | 100 bot cùng thấy và tác động lên một làng | 1 đến 1,5 tuần |
+| M3c | **Phía client nhiều người chơi** (Phụ lục E): tách `GameCanvas.tsx`, đầu vào thành lệnh, dự đoán và đối chiếu, nội suy, vẽ người chơi khác (tên, bong bóng chat), cắt tầm nhìn, giao diện kết nối, trò chuyện, thử tải vẽ | 2 trình duyệt thấy nhau mượt, 40 nhân vật cùng khung hình đạt khung hình mục tiêu trên máy mục tiêu | 3 đến 5 tuần |
 | M4 | Chiến đấu headless: quái nhiều mục tiêu, tick cố định, boss, rơi đồ, chia kinh nghiệm | 2 người đánh chung một boss, kết quả như nhau ở cả hai máy | 1 đến 2 tuần |
 | M5 | Chế độ LAN: chủ phòng, phục vụ web client, mã phòng, QR, mDNS desktop, lưu thế giới trên host, cốt truyện và hội thoại theo phòng | 2 máy trong LAN chơi qua chương mở đầu | 3 đến 5 ngày |
 | M5b | Lưu và chuyển save: schema 3 (`world` + `character`), migration từ schema 2, xuất/nhập nhân vật giữa Offline và LAN (mục 3A.2). Không có nhập lên Global | Save offline cũ mở được, nhân vật đi LAN rồi xuất về offline không mất dữ liệu | 3 đến 5 ngày |
@@ -222,7 +223,7 @@ Trình duyệt làm chủ phòng, WebRTC, ghép trận tự động, bảng xế
 | M7 | Cốt truyện chung toàn server và chơi không cùng thời gian (Phụ lục C.3, C.5): bộ máy cốt truyện chung, đóng góp tích luỹ theo ngày, biên niên sử và bản tóm tắt cho người vào sau, sự kiện theo khung giờ cao điểm, thư và bảng trao đổi, vào lại sau khi rớt mạng | Một mục tiêu chung hoàn thành bởi nhiều người ở nhiều giờ khác nhau, người vào sau xem được lịch sử | 3 đến 4 tuần |
 | M8 (để sau) | Cân bằng kinh tế và tài nguyên cho đông người (Phụ lục B) | Chơi thử 30 đến 100 người | 3 đến 5 tuần |
 
-Tổng M0 đến M5b (Offline giữ nguyên, LAN dùng được): khoảng 6 đến 8 tuần. Global công khai nhiều người với tiến độ riêng và cốt truyện chung (M3b, M6a, M6b, M7): thêm khoảng 11 đến 16 tuần. Cân bằng kinh tế (M8) để sau, thêm 3 đến 5 tuần. Cả dự án trước M8 khoảng 17 đến 24 tuần công, với độ bất định lớn vì chưa đo được AI nhiều mục tiêu và tải thật.
+Tổng M0 đến M5b (Offline giữ nguyên, LAN dùng được, gồm cả phần client M3c): khoảng 9 đến 13 tuần. Global công khai nhiều người với tiến độ riêng và cốt truyện chung (M3b, M6a, M6b, M7): thêm khoảng 11 đến 16 tuần. Cân bằng kinh tế (M8) để sau, thêm 3 đến 5 tuần. Cả dự án trước M8 khoảng 20 đến 29 tuần công, với độ bất định lớn vì chưa đo được AI nhiều mục tiêu, tải thật và chi phí vẽ nhiều nhân vật.
 
 Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo số đo thật), kết thúc M3 (đã đủ để quyết định có đáng đầu tư chiến đấu M4 không), và **trước M6** (có chi phí hosting thật và bề mặt tấn công công khai).
 
@@ -732,3 +733,53 @@ Cách dùng đề xuất cho mini PC tại nhà ở bậc 1 đến 3 [SUY]: Clou
 - CPU cụ thể của mini PC khi bạn chọn mua (hoặc kết quả bench ở `docs/online/bench/README.md` sau khi mua).
 - Kết quả kiểm tra mạng nhà (upload thấp nhất, IP công cộng hay CGNAT, điều khoản nhà mạng). Bạn đã nói chưa có đường truyền doanh nghiệp, IP tĩnh hay quan hệ với trung tâm dữ liệu.
 - Ngân sách hằng tháng (bạn nói chưa chốt). Phần cứng một lần: mini PC.
+
+## Phụ lục E. Client: render, tương tác và giới hạn của DevTool
+
+Đã đọc code client (`packages/runtime`, `packages/ui`, `packages/platform`) và host DevTool (`developer-desktop-utils`). Nhãn: **[ĐO]** từ code, **[SUY]**, **[GIẢ ĐỊNH]**, **[CHƯA ĐO]** là việc cần đo khi làm.
+
+### E.1 Điều chặn quan trọng: DevTool plugin hiện không mở được WebSocket
+
+- Game hiện **không có dòng WebSocket nào** trong mã. `PlatformSdk` chỉ có `storage`, `http.fetch`, `secrets`, `updates`. **[ĐO]**
+- DevTool là ứng dụng Tauri với chính sách bảo mật nội dung (CSP) `connect-src 'self' ipc: http://ipc.localhost`. Nghĩa là trang trong ứng dụng **không được mở kết nối trực tiếp** tới máy chủ bên ngoài, kể cả WebSocket. Mọi cuộc gọi mạng của plugin đi qua `sdk.http.fetch`, bị giới hạn bởi danh sách `hosts` trong manifest (hiện chỉ `localhost`, `127.0.0.1`). **[ĐO, `src-tauri/tauri.conf.json`, `manifest.plugin.json`]**
+- Hệ quả: **chế độ LAN và Global không chạy được trong DevTool plugin** nếu không đổi DevTool (thêm quyền WebSocket) hoặc dùng cách khác (kéo dữ liệu bằng `fetch` dài, chưa kiểm chứng DevTool có hỗ trợ truyền dòng). Bản **web** (`apps/web`, chạy trên trình duyệt) thì không bị chặn vì CSP do ta tự đặt khi triển khai. **[SUY]**
+- Hệ quả thứ hai: **host LAN bằng DevTool plugin cũng không khả thi.** Plugin chạy trong trình duyệt nhúng, không chạy được máy chủ Node. DevTool có "sidecar Tier B" nhưng là tiến trình Rust nói JSONL với host, không phải Node. Bản đầu chỉ có `npm run host` (Node trên máy tính). Đóng gói thành một file chạy được cho người không cài Node là việc riêng, để sau. **[ĐO, `docs/plugin-sdk/04-tier-b-sidecars.md`]**
+- Bạn đã quyết không đổi ứng dụng cũ và catalog DevTool hiện có. **Cần bạn quyết:** (a) online chỉ trên bản web, DevTool plugin chỉ Offline (đề xuất, ít việc nhất), (b) thêm quyền WebSocket vào DevTool (cần sửa repo `developer-desktop-utils`, ngoài phạm vi hiện tại), hoặc (c) thử chuyển tiếp bằng `fetch` (cần kiểm chứng).
+
+### E.2 Code client đang giả định một người chơi
+
+| Vấn đề | Hiện trạng [ĐO] | Cần làm |
+| --- | --- | --- |
+| Vòng lặp chính | `GameCanvas.tsx` 1.538 dòng, biến `player` được nhắc 220 lần. Di chuyển, va chạm, chiến đấu, tương tác chạy trong một hàm `step(dt)` | Tách thành: thu thập đầu vào, ý định gửi lên server, dự đoán chuyển động của bản thân, vẽ. Đây là phần tốn nhất của M3c |
+| Dữ liệu vẽ | `FrameState` chỉ có một `PlayerView`, các mảng `monsters`, `chests`. Không có khái niệm người chơi khác | Thêm `others[]`: vị trí nội suy, hướng, hoạt ảnh, ngoại hình |
+| Thứ tự vẽ | Toàn bộ thực thể được đưa vào danh sách rồi sắp xếp theo độ sâu mỗi khung. NPC được thêm vào danh sách không cắt theo tầm nhìn (27 NPC thì nhẹ) | Cắt theo tầm nhìn cho người chơi và quái, nhất là khi đông người |
+| Hình dạng người chơi khác | Nhân vật 3D dựng bằng `buildHuman` (bảng màu, tên `who`), có thể dùng mô hình KayKit. Không có dữ liệu ngoại hình riêng cho người chơi | Thêm trường ngoại hình nhỏ (bảng màu, trang bị hiện ra) lưu trong `character` và gửi cho người khác |
+| Nhãn, bong bóng, thanh máu | Chưa có cho người chơi khác | Tên, bong bóng chat, thanh máu. Giới hạn số nhãn khi đông |
+| Trò chuyện, danh sách người, báo cáo/chặn, biểu cảm | **Không có** trong `packages/ui`. Không thấy trò chuyện nào | Tối thiểu: trò chuyện theo vùng, danh sách người trong tầm nhìn, nút chặn và báo cáo. Bắt buộc trước khi mở công khai (kèm điều khoản, đang hoãn) |
+| Giao diện React | `GameScreen.tsx` 1.293 dòng với khoảng 40 trạng thái `useState` | Snapshot mạng 10 lần mỗi giây **không được** đi qua `setState` mỗi lần. Đưa vào kho ngoài hoặc `ref`, giao diện chỉ cập nhật theo lát và khi có thay đổi có nghĩa |
+| Cảm ứng, thiết bị di động | Không thấy xử lý cảm ứng (`touch`, `pointerdown`) trong runtime và giao diện chính | Chưa trong phạm vi. Cần bạn quyết có làm bản điện thoại không |
+| Âm thanh | Không thấy `AudioContext` hay `Audio` trong runtime | Không cần cho mạng, ghi nhận để biết |
+
+### E.3 Chi phí vẽ nhiều nhân vật: chưa đo được
+
+- Renderer là canvas 2D (kiểu Pixel mặc định, nhiều chế độ chất lượng) kèm lớp 3D tuỳ chọn (`Scene3D`, `Character3D`). Có sẵn bộ tự hạ độ phân giải theo thời gian vẽ mỗi khung (`quality.ts`, có kiểm thử) nên tự bảo vệ khi nặng. **[ĐO]**
+- Hiện cảnh có tối đa vài chục nhân vật (khoảng 27 NPC, quái trong tầm 45 ô, 1 người chơi). Với 500 CCU tụ tập, một client phải vẽ **khoảng 40 người chơi khác cộng quái và NPC**. **[SUY, từ ngưỡng 40 người ở A.5]**
+- **[CHƯA ĐO]** Tôi chưa có cách đo thật: container không có GPU, nên số vẽ ở đây không đại diện cho máy người chơi. Cần một **thử nghiệm vẽ** ngay đầu M3c: thêm 40 và 80 nhân vật giả vào cảnh, đo thời gian khung hình trên vài máy mục tiêu (máy mạnh, máy yếu, màn hình mật độ cao) ở cả kiểu Pixel và 3D. Nếu nặng, các cách giảm: chỉ vẽ nhân vật đơn giản cho người xa, tắt hiệu ứng của người khác, giảm số người hiển thị (đã có CAP 30 đến 40 ở server).
+
+### E.4 Tương tác và cảm giác chơi qua mạng
+
+- **Di chuyển bằng chuột:** hiện client tự tìm đường (A*) rồi đi. Qua mạng: client gửi đích hoặc các điểm đường đi, server kiểm tra từng bước (tốc độ, `walkable`). Client dự đoán ngay, server sửa khi lệch. **[SUY]**
+- **Chiến đấu thời gian thực:** hiện có hit-stop (làm chậm gameplay vài khung khi đòn mạnh) và lăn né có thời gian bất tử. Hit-stop chỉ là hiệu ứng client, giữ được. **Lăn né và trúng đòn ở ping 30 đến 80 ms là điểm khó nhất**: nếu server xét sát thương nghiêm ngặt thì người chơi thấy mình "đã né" nhưng vẫn bị trúng. Cần chọn mô hình: server cho phép khoảng thời gian dung sai theo ping (lag compensation) hoặc tin trạng thái né của client trong giới hạn hợp lý. Đây là quyết định thiết kế cần thử chơi, ghi vào M4. **[GIẢ ĐỊNH]**
+- **Tab bị ẩn:** vòng vẽ đã bỏ qua khung khi `document.visibilityState === 'hidden'`. Khi online, trình duyệt làm chậm bộ hẹn giờ của tab nền (có thể xuống mức khoảng một lần mỗi phút sau vài phút ẩn). Tin WebSocket vẫn đến, nhưng nhịp tim gửi đi bằng `setInterval` có thể bị trễ và server tưởng đã rớt. Cách xử lý: đặt bộ hẹn giờ nhịp tim trong Web Worker, server chịu được khoảng trễ dài và coi người chơi ở tab nền là "đứng yên, an toàn" thay vì ngắt ngay. **[SUY]**
+- **Cập nhật phiên bản:** client web phải khớp phiên bản giao thức của server. Lời chào đầu có số phiên bản (mục 3.2) và server từ chối bản cũ, kèm cách tải lại trang.
+
+### E.5 Phục vụ file client cho nhiều người
+
+Bản web (JS, ảnh, mô hình 3D) phải đến tay người chơi. Với 500 người, **không nên phục vụ từ mini PC tại nhà**: mỗi lần tải mô hình là một đợt băng thông lớn ngoài lưu lượng chơi. Nên đặt bản web ở dịch vụ tĩnh (CDN, Cloudflare Pages hoặc GitHub Pages) và để mini PC chỉ nhận WebSocket. Các mô hình đã đi qua Git LFS (`assets/runtime`), cần kiểm tra tổng dung lượng thật khi triển khai. Chế độ LAN thì host phục vụ luôn file client (mục 3.3) vì nhỏ và không qua Internet. **[SUY]**
+
+### E.6 Kết luận phần client
+
+Không có vấn đề **chặn tuyệt đối** về render và tương tác, nhưng có ba điều phải xử lý và làm tăng công sức:
+1. **DevTool plugin không dùng được cho online và LAN** nếu không đổi host (E.1). Cần bạn quyết hướng (a, b hay c).
+2. **Client giả định một người chơi:** tách `GameCanvas`, vẽ người chơi khác, trò chuyện, giao diện kết nối, thêm 3 đến 5 tuần (M3c). Tổng công sức dự án tăng khoảng 3 đến 5 tuần.
+3. **Chi phí vẽ nhiều nhân vật và cảm giác chiến đấu qua mạng chưa đo được**, cần thử vẽ và thử chơi thật.
