@@ -11,6 +11,7 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 5. **Global công khai: bất kỳ ai có tài khoản đăng nhập vào được.** Chi phí tính sau (trả theo mức dùng), nên cần giới hạn và theo dõi chi phí từ đầu.
 6. **Global là MỘT world chung duy nhất, không chia kênh.** Mọi người chơi gặp được nhau. Mục tiêu từ 100 người trở lên, có thể nhiều hơn. Kiến trúc là một tiến trình có thẩm quyền cho cả thế giới (Phụ lục A.5).
 7. **Có đặt hạn mức chi phí cứng hằng tháng** (con số cụ thể quyết sau). Chi phí tính sau, cần ước tính và đánh giá phần game trước (Phụ lục B).
+9. **Trọng tâm của kế hoạch là người chơi cùng chơi và chơi vào các khoảng thời gian khác nhau.** Mỗi người có tiến độ cốt truyện riêng, ngoài ra có cốt truyện chung toàn server. **Cân bằng kinh tế và tài nguyên để sau** (Phụ lục B giữ làm tham khảo, không làm ở giai đoạn này). Thiết kế chi tiết ở Phụ lục C.
 8. **Tài nguyên dùng chung hoàn toàn** (cây, đá, quặng, thảo dược, quái, ao cá và các thứ khác trên bản đồ). Các tính năng riêng khác tính sau. Đăng ký tài khoản và quy định/pháp lý để sau.
 
 Ngày đánh giá: 2026-12-04, trên `main` sau PR #4.
@@ -172,7 +173,7 @@ Cái gì **chung** và cái gì **riêng** cần chốt sớm (liên quan mục 
 
 - **Chung:** bản đồ, thời tiết, đồng hồ, quái và boss, tài nguyên trên bản đồ (cây, đá), công trình và đất đai, trạng thái cốt truyện và phe phái, NPC.
 - **Riêng:** vàng, túi đồ, kỹ năng, trang bị, máu, thể lực, nhật ký/nhiệm vụ cá nhân.
-- **Cốt truyện:** tiến độ chương là của phòng (cả nhóm cùng xem), ngoại truyện có thể riêng.
+- **Cốt truyện:** **đã quyết khác bản đề xuất ban đầu**: tiến độ cốt truyện là của **từng người**, ngoài ra có một cốt truyện chung toàn server (Phụ lục C).
 - Dùng chung vàng là lựa chọn dễ làm hơn nhưng làm kinh tế mất cân bằng và mất ý nghĩa thương lượng. Không đề xuất.
 
 ## 5. Rủi ro
@@ -213,9 +214,11 @@ Trình duyệt làm chủ phòng, WebRTC, ghép trận tự động, bảng xế
 | M5b | Lưu và chuyển save: schema 3 (`world` + `character`), migration từ schema 2, xuất/nhập nhân vật giữa Offline và LAN (mục 3A.2). Không có nhập lên Global | Save offline cũ mở được, nhân vật đi LAN rồi xuất về offline không mất dữ liệu | 3 đến 5 ngày |
 | M6a | Global cơ bản: tài khoản (đăng ký/đăng nhập, quên mật khẩu, khoá tài khoản), lưu bền, giới hạn tốc độ, TLS, triển khai, giám sát | Vài chục người chơi qua Internet, không mất dữ liệu khi khởi động lại | 1,5 đến 2,5 tuần, cộng chi phí hosting |
 | M6b | Một world chung quy mô lớn: lưới băm không gian (spatial hash) cho vùng quan tâm, delta + nhị phân, luồng worker cho mã hoá và gửi, chống gian lận chặt, hạn mức chi phí cứng và theo dõi, kiểm tra tải bằng bot 100 đến 500 trong thời gian dài, quy trình cập nhật và khởi động lại không mất dữ liệu | 300 bot tụ tập cùng world, tick và vòng gửi ổn định dưới ngân sách 50 ms | 3 đến 5 tuần |
-| M7 | Cân bằng game cho một world chung đông người (Phụ lục B): tốc độ hồi tài nguyên và quái theo số người online, boss nhiều người, thị trường và đất đai, cốt truyện chung | Chơi thử 30 đến 100 người, tài nguyên không cạn trong vài phút, giá không sập | 3 đến 5 tuần, phần lớn là thiết kế và nội dung |
+| M3b | Nhiều tiến độ trong một world (Phụ lục C.2 đến C.4): cổng và vùng theo tiến độ từng người, NPC hiện theo từng người, quái của vùng phụ thuộc lựa chọn cốt truyện thành bản riêng, hội thoại có vỏ bảo vệ, ghi công đóng góp cho nhiệm vụ cá nhân | Hai người ở hai chương khác nhau cùng đứng trong làng, mỗi người thấy và làm đúng phần của mình | 2 đến 3 tuần |
+| M7 | Cốt truyện chung toàn server và chơi không cùng thời gian (Phụ lục C.3, C.5): bộ máy cốt truyện chung, đóng góp tích luỹ theo ngày, biên niên sử và bản tóm tắt cho người vào sau, sự kiện theo khung giờ cao điểm, thư và bảng trao đổi, vào lại sau khi rớt mạng | Một mục tiêu chung hoàn thành bởi nhiều người ở nhiều giờ khác nhau, người vào sau xem được lịch sử | 3 đến 4 tuần |
+| M8 (để sau) | Cân bằng kinh tế và tài nguyên cho đông người (Phụ lục B) | Chơi thử 30 đến 100 người | 3 đến 5 tuần |
 
-Tổng M0 đến M5b (Offline giữ nguyên, LAN dùng được): khoảng 6 đến 8 tuần. Global công khai nhiều người (M6a, M6b, M7): thêm khoảng 8 đến 12 tuần. Cả dự án khoảng 14 đến 20 tuần công, với độ bất định lớn vì chưa đo được AI nhiều mục tiêu và tải thật.
+Tổng M0 đến M5b (Offline giữ nguyên, LAN dùng được): khoảng 6 đến 8 tuần. Global công khai nhiều người với tiến độ riêng và cốt truyện chung (M3b, M6a, M6b, M7): thêm khoảng 11 đến 16 tuần. Cân bằng kinh tế (M8) để sau, thêm 3 đến 5 tuần. Cả dự án trước M8 khoảng 17 đến 24 tuần công, với độ bất định lớn vì chưa đo được AI nhiều mục tiêu và tải thật.
 
 Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo số đo thật), kết thúc M3 (đã đủ để quyết định có đáng đầu tư chiến đấu M4 không), và **trước M6** (có chi phí hosting thật và bề mặt tấn công công khai).
 
@@ -227,16 +230,16 @@ Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo
 
 ## 9. Câu hỏi còn lại cần người chơi quyết
 
-Các câu chính đã chốt ở mục 0. Còn lại, ưu tiên cho phần game (Phụ lục B):
+Các câu chính đã chốt ở mục 0. Cân bằng kinh tế và tài nguyên (Phụ lục B) đã hoãn. Còn lại, tập trung vào chơi cùng nhau và tiến độ (Phụ lục C.7):
 
-1. **Thị trường:** giá hiện tại là của cả làng và mỗi đơn vị bán làm giảm 1,5%. Với 100 người cùng bán, giá sập về sàn 30% (B.4). Chọn: (a) giảm mức giảm theo số người online, (b) chợ theo khu vực hoặc theo người, (c) giữ nguyên để người chơi tự xử lý. Đề xuất (a).
-2. **Tài nguyên cạn (B.1):** chọn cách chống cạn: (a) tốc độ hồi và số điểm tài nguyên tăng theo số người online, (b) thêm khu vực mới, (c) giữ nguyên, ai nhanh hơn thì được. Đề xuất (a) cộng một ít (b).
-3. **Đất trồng trọt:** chỉ có 3 mảnh (37 ô) cho cả thế giới. Cho cả thế giới dùng chung 37 ô (ai đến trước trồng trước), hay thêm nhiều mảnh, hay đã quyết là tính năng riêng làm sau (câu bạn nói "tính năng riêng tính sau")?
-4. **Boss:** 9 con boss, mỗi con một lần mỗi ngày game (24 phút thật). Chọn: boss nhiều người (máu và phần thưởng theo số người tham gia), hay boss riêng cho nhóm nhỏ. Đề xuất boss nhiều người.
-5. **Cốt truyện chung:** `openStage` và các lựa chọn cốt truyện (ví dụ Brin/Ovan) là của cả thế giới. Ai quyết định, và tiến độ có thể bị một nhóm nhỏ làm thay mọi người không? (Bạn nói tính năng riêng làm sau, nhưng cốt truyện chung cần một quy tắc trước M7.)
-6. **Quy mô cụ thể:** "từ 100 trở lên" là con số tối đa bao nhiêu: 100, 300 hay 500? Khoảng 300 là mức một tiến trình xử lý được sau tối ưu (A.5). Hơn thế thì phải chia thế giới theo vùng nhiều tiến trình, rất phức tạp.
-7. **Hạn mức chi phí cứng:** con số tối đa mỗi tháng (VND) và hành động khi chạm hạn mức: ngừng nhận người chơi mới, hay giảm số người tối đa.
-8. **Để sau (đã ghi nhận):** cách đăng ký tài khoản, quy định và pháp lý, nhà cung cấp hosting trong nước.
+1. **Cốt truyện chung toàn server, chạy theo cái gì?** Mục tiêu đóng góp tích luỹ qua nhiều ngày, mốc thời gian (mùa, năm), mốc tiến độ của người chơi (ví dụ "50 người đã qua chương 5"), sự kiện theo khung giờ cao điểm, hay vận hành thủ công? Tôi đề xuất kết hợp đóng góp tích luỹ và mốc thời gian, hạn chế phụ thuộc vào việc nhiều người online cùng lúc.
+2. **Người vào sau và cốt truyện chung đã xảy ra:** cho xem lại bằng "biên niên sử" cộng hội thoại kể lại (đề xuất), hay cho chơi lại cảnh đó?
+3. **Người ở chương khác nhau cùng một chỗ:** cho vào cùng vùng nguy hiểm không? Đề xuất: người cấp thấp bị cổng chặn theo tiến độ riêng (đã có trong game), nhưng được dẫn bởi người cao hơn (cùng nhóm) thì vào được và chỉ nhận phần thưởng theo tiến độ của mình.
+4. **Quái của vùng phụ thuộc lựa chọn cốt truyện (8 vùng):** làm thành bản riêng cho từng người (đề xuất, vì lựa chọn là cá nhân), hay làm lựa chọn đó thành quyết định chung?
+5. **Nhóm:** nhóm tối đa mấy người, và tiến độ nhiệm vụ cá nhân có tính cho mọi người trong nhóm khi đánh quái, hay chỉ người ra đòn chính?
+6. **Quy mô cụ thể:** "từ 100 trở lên" là con số tối đa bao nhiêu: 100, 300 hay 500? Khoảng 300 là mức một tiến trình xử lý được sau tối ưu (A.5).
+7. **Hạn mức chi phí cứng:** con số tối đa mỗi tháng (VND) và hành động khi chạm hạn mức.
+8. **Để sau (đã ghi nhận):** cân bằng kinh tế và tài nguyên, đất trồng trọt, đăng ký tài khoản, quy định pháp lý, nhà cung cấp hosting trong nước.
 
 ## 10. Việc tiếp theo nếu được duyệt
 
@@ -360,7 +363,9 @@ Lên server: ~100 KB/s cho cả 100 người (~1 KB/s mỗi người). RSS tiế
 - Ping: ở Việt Nam, vài chục ms trong nước (xem 3A.3).
 - Kết luận: **một VPS 2 vCPU, 2 GB ở trong nước chịu được 100 người ở mức kỹ thuật**, chi phí cỡ 10 đến 25 USD/tháng theo giá tham khảo ở A.3. Việc khó là thiết kế game và nhiều người tụ tập, không phải tài nguyên máy.
 
-## Phụ lục B. Đánh giá phần game cho một world chung
+## Phụ lục B. Đánh giá phần game cho một world chung (tham khảo, hoãn theo quyết định)
+
+Phụ lục này đã hoãn (kinh tế và tài nguyên tính sau). Giữ lại số đo để dùng ở M8.
 
 Điểm xuất phát đã chốt: một world chung, mọi tài nguyên dùng chung, tính năng riêng làm sau. Phụ lục này so sánh **cung** (tài nguyên và quái trên bản đồ, đo từ nội dung và `buildVillage()`) với **cầu** (100 người chơi). Nhãn như Phụ lục A: **[ĐO]** từ dữ liệu game, **[SUY]** tính từ số liệu, **[GIẢ ĐỊNH]** cần thử chơi thật.
 
@@ -411,3 +416,114 @@ Từ công thức đó: bán khoảng 80 đơn vị một mặt hàng trong mộ
 ### B.6 Kết luận phần game
 
 Về kỹ thuật, một world chung 100 đến 300 người chạy được trên một VPS (Phụ lục A.5). Phần game hiện được cân bằng cho **một người chơi**, nên để một world chung đông người chơi được cần làm lại bốn thứ: tốc độ hồi tài nguyên, thị trường, boss, và đất đai. Cả bốn đều là việc chỉnh số liệu và thêm cơ chế, không phải viết lại, nhưng cần thử chơi thật (M7, ước tính 3 đến 5 tuần) và cần bạn chọn hướng ở mục 9 trước khi bắt đầu.
+
+## Phụ lục C. Chơi cùng nhau, tiến độ riêng và cốt truyện chung
+
+Mục tiêu đã chốt: nhiều người cùng một world chung, vào chơi vào các khoảng thời gian khác nhau, mỗi người một tiến độ cốt truyện riêng, thêm một cốt truyện chung toàn server. Nhãn: **[ĐO]** từ dữ liệu và code, **[SUY]** suy luận, **[GIẢ ĐỊNH]** cần thử chơi.
+
+### C.1 Hiện trạng: tiến độ cốt truyện đã nằm trong state của từng người
+
+Điều tốt: `StoryState` (`chapter`, `step`, `flags`, `values`, `trace`, `rep`, danh sách chương đã xong) nằm trong `VillageState`, tức là dữ liệu của **một người**. `progressStory(state, events)` chỉ đọc sự kiện của người đó. **[ĐO]** Cốt truyện cá nhân gần như dùng được nguyên cho nhiều người.
+
+Số liệu nội dung **[ĐO]** (`quests.json`, `npcs.json`, `dialogues.json`, `combat.json`, `world.json`):
+
+| Thành phần | Số lượng | Ý nghĩa cho nhiều tiến độ |
+| --- | --- | --- |
+| Chương cốt truyện | 18 chương, 67 bước, 17 chương có điều kiện `requires` (đồ thị phụ thuộc) | Mỗi người đi theo đồ thị riêng |
+| Bước chờ cờ (`flag`) | 51 trên 67 bước | Phần lớn là lựa chọn và hội thoại, tức dữ liệu cá nhân |
+| Hội thoại | 72 | Cần chạy riêng cho từng người, không chặn người khác |
+| Cư dân xuất hiện theo cốt truyện (`appears`) | 10 trên 27 | Cùng một NPC, người này thấy, người kia chưa thấy |
+| Chương mở ra giai đoạn thế giới (`opens`) | 2 (lamp_lira mở giai đoạn 1, lamp_night mở giai đoạn 2) | Là điểm mà tiến độ cá nhân đang làm thay đổi "thế giới" |
+| Cổng chặn vùng theo giai đoạn | 2 cổng (giai đoạn 1 và 2), 13 vùng trong `world.json`, 5 vùng có giai đoạn 1 hoặc 2 | Theo từng người nếu đổi cách kiểm tra |
+| Vùng sinh quái phụ thuộc lựa chọn cốt truyện hoặc phe (`when`) | 8 trên 44 | **Chỗ xung đột chính**: quái là của chung nhưng điều kiện là cá nhân |
+| Beacon (giai đoạn thế giới) | 2 giai đoạn | Đang là của từng người, mở bãi đất và trang nhật ký |
+
+Điểm xung đột **[ĐO]**: `GameCanvas.tsx` đặt `world.openStage = beacon.stage` và `world.flags = story.flags` của **người chơi duy nhất** lên cả bản đồ. Quái (`MonsterField`), cổng và vùng đều đọc hai biến này. Trong world chung phải thay bằng kiểm tra theo từng người.
+
+### C.2 Cốt truyện cá nhân trong world chung
+
+Quy tắc: cốt truyện cá nhân giữ nguyên, nhưng mọi thứ "của thế giới" mà nó chạm vào được tách thành ba loại.
+
+| Loại | Cách xử lý | Ví dụ |
+| --- | --- | --- |
+| **Hiển thị theo người** (phasing) | Cùng một đối tượng tồn tại, mỗi người thấy theo state của mình. Máy chủ gửi đầy đủ, client lọc theo tiến độ | 10 cư dân `appears`: vị trí theo lịch chung (tất cả giống nhau), nhưng chỉ hiện với người đủ điều kiện. Cổng giai đoạn 1 và 2: mở hay đóng theo `beacon.stage` của từng người. Va chạm tính theo người |
+| **Bản riêng theo người** | Thực thể chỉ tồn tại với người đó (và nhóm của họ), tạo khi họ vào vùng | 8 vùng quái phụ thuộc cờ cốt truyện (`void_shade`, `grey_guard`, `golem`, `ember_wolf`, `frost_wolf`...). Quái đồng hành (Lira, và Brin, Ovan khi có) cũng là thực thể riêng của chủ, người khác thấy qua cờ của chủ chứ không tốn một thực thể mô phỏng riêng |
+| **Chung thật sự** | Một bản cho cả thế giới | Đồng hồ, thời tiết, quái thường (35 vùng không phụ thuộc cờ), điểm tài nguyên, người chơi khác, NPC (vị trí, lịch) |
+
+Hệ quả kỹ thuật **[SUY]**:
+- `walkable(world, x, y)` và kiểm tra cổng nhận thêm tham số giai đoạn của người chơi thay vì đọc `world.openStage` toàn cục. Chỉ 2 cổng, việc nhỏ.
+- `MonsterField` nhận giai đoạn **cao nhất** trong số người đang ở gần vùng để quyết định vùng thường có hoạt động không (để người cấp thấp không làm quái cấp cao biến mất hay xuất hiện sai chỗ), và có một lớp "bản riêng" cho 8 vùng phụ thuộc cờ. Số thực thể thêm tối đa khoảng vài chục mỗi người đang trong vùng đó, nhỏ so với 148 chỗ quái chung.
+- Máy chủ phải tạo sự kiện cốt truyện (`defeated`, `visited`, `talked`) và gọi `progressStory` **cho từng người**. Khi nhiều người cùng đánh một con quái, cần quy tắc ghi công (câu hỏi 5): đề xuất mọi người có sát thương từ một ngưỡng nhỏ đều nhận sự kiện.
+- Hội thoại và giải đố: chạy riêng cho từng người trên máy chủ. Trong lúc hội thoại dài, người chơi cần **vỏ bảo vệ** (không bị quái nhắm tới và không nhận sát thương, vài giây sau khi kết thúc), nếu không một người đứng đọc thoại giữa làng có thể bị quái giết. **[SUY: cần thử chơi để chỉnh thời gian]**
+- Spoiler: người chưa đến chương cao không được nhìn thấy kẻ thù hay NPC của chương đó. Do hiển thị theo người xử lý ở máy chủ, người chơi không nhận dữ liệu về thực thể họ chưa mở.
+
+### C.3 Cốt truyện chung toàn server
+
+Là một lớp **thứ hai** nằm trên cốt truyện cá nhân, có state riêng trong `WorldState`: `WorldStory`. Ý tưởng thiết kế (chưa viết code):
+
+```
+WorldChapter {
+  id, tên, mô tả
+  requires?: [id chương chung]
+  trigger:                      // điều kiện hoàn thành
+    | { kind: 'contribution', goal: item | metric, target }   // mọi người góp dần, tích luỹ nhiều ngày
+    | { kind: 'time', at: ngày/mùa/năm game hoặc ngày thật }  // đến hẹn thì xảy ra
+    | { kind: 'milestone', chapter, players }                 // ví dụ 50 người đã qua chương 5
+    | { kind: 'defeat', monster, times }                      // boss thế giới
+    | { kind: 'manual' }                                      // vận hành bật
+  effects: [openRegion, spawnBoss, changeNpc, announce, grantPersonalReward]
+  progress, state: locked | active | done, doneAt
+  contributions: { playerId -> số }                           // để chia phần thưởng, chống phá
+}
+```
+
+Quy tắc để hai lớp cốt truyện không cản nhau:
+1. **Cốt truyện chung không bao giờ chặn cốt truyện cá nhân.** Một chương cá nhân chỉ được `requires` điều kiện đơn điệu trên cốt truyện chung ("thế giới đã đến mốc X"), không "vừa xảy ra" hay "đang xảy ra".
+2. **Người vào sau vẫn chơi được:** nếu mốc X đã xảy ra từ trước khi họ đến, chương cá nhân có nhánh hội thoại kể lại ("bạn đã bỏ lỡ"). Có một **biên niên sử** (nhật ký sự kiện chung theo thứ tự thời gian) và con trỏ "đã xem đến đâu" của từng người để hiện bản tóm tắt khi đăng nhập.
+3. **Cốt truyện cá nhân chỉ tác động vào cốt truyện chung qua cửa rõ ràng:** góp tài nguyên, đánh boss thế giới, hoặc các mốc tổng hợp. Lựa chọn cá nhân (ví dụ chọn Brin hay Ovan) **không** thay đổi thế giới của người khác.
+4. **Phần thưởng theo đóng góp, nhận sau được:** người đã góp nhận thưởng dù offline lúc chương hoàn thành, qua hòm thư hoặc khi đăng nhập.
+
+Chi phí **[SUY]**: bộ máy `WorldStory` là module mới nhỏ (state vài KB, kiểm tra điều kiện khi có đóng góp hoặc mỗi vài giây), nội dung (viết các chương chung) mới là phần tốn công. Tải mạng không đáng kể.
+
+### C.4 Người ở tiến độ khác nhau chơi cùng nhau
+
+- **Nhóm (party):** mời, rời, trò chuyện nhóm, chia sát thương và ghi công quái. Người cấp thấp được người cấp cao dẫn vào vùng bị cổng chặn chỉ khi thiết kế cho phép (câu hỏi 3). Mặc định cổng chặn theo tiến độ riêng, không theo nhóm, để tránh bị "kéo" qua chương.
+- **Phần thưởng và nhiệm vụ theo tiến độ riêng:** rơi đồ và kinh nghiệm tính theo người, nhiệm vụ cá nhân chỉ nhận sự kiện hợp lệ với bước hiện tại của người đó.
+- **Độ nguy hiểm:** quái vùng cấp cao có thể giết người cấp thấp rất nhanh nếu họ lọt vào. Cổng chặn theo từng người và vỏ bảo vệ khi hội thoại giảm rủi ro này. Co giãn sức mạnh theo cấp (level sync) chưa làm ở giai đoạn này.
+- **Đụng độ đồng thời trên cùng một vật thể:** máy chủ xử lý lệnh theo thứ tự trong tick, nên hai người chặt cùng một cây trong một tick thì người đến trước được. Client đoán trước, máy chủ sửa lại khi sai. Đã nằm trong M3.
+
+### C.5 Chơi vào các khoảng thời gian khác nhau
+
+**Đo: mô phỏng lại phần của người vắng mặt rẻ.** `catchUp()` của một người chơi mới đăng nhập (bù giờ vắng mặt tối đa 8 giờ, `offlineCapHours`) tốn **0,06 ms** cho 1 giờ và **0,26 ms** cho 8 giờ; đọc và kiểm tra `VillageState` mất ~0,05 ms. **[ĐO, trên state mới, nông trại phát triển sẽ nặng hơn nhưng vẫn cùng bậc]** Nghĩa là **không cần mô phỏng người offline**: state riêng chỉ cần được tính bù khi họ đăng nhập. Chi phí CPU của 10.000 tài khoản offline gần như bằng 0, và mỗi state ~7 KB (10.000 tài khoản ~70 MB trên đĩa).
+
+Các việc cần làm cho chơi không đồng thời **[SUY]**:
+
+| Vấn đề | Giải pháp đề xuất |
+| --- | --- |
+| Giờ vắng người, thế giới trống | NPC vẫn sống theo lịch. Đóng góp cho cốt truyện chung tích luỹ **qua nhiều ngày**, không đòi hỏi nhiều người cùng online. Sự kiện cần có mặt (boss thế giới) mở theo khung giờ cao điểm lặp lại |
+| Giờ cao điểm đông bất thường | Đo tải đỉnh (Phụ lục A.5). Cần một thiết kế "hạn mức chi phí cứng": khi đầy người có thể xếp hàng thay vì tăng chi phí |
+| Người chơi thoát | Thân xác ở lại thế giới 30 đến 60 giây (an toàn trong làng thì biến ngay). Trong chiến đấu, không cho thoát để né, giữ thân xác tới hết chiến đấu hoặc hết thời gian |
+| Rớt mạng và vào lại | Giữ chỗ trong vòng khoảng 60 giây, khôi phục vị trí và trạng thái; sau đó quay về điểm an toàn gần nhất. Lệnh có số thứ tự để không lặp lại hành động khi gửi lại |
+| Thế giới đổi trong lúc vắng | Biên niên sử cộng bản tóm tắt khi vào lại (C.3). Tài nguyên, quái và cổng đã đổi, state của người chơi giữ nguyên |
+| Giao dịch và liên lạc không đồng thời | Hòm thư và bảng trao đổi đã có trong `server.mjs` (ký quỹ hàng, hòm thư từng tài khoản); đưa vào `server-core` có thẩm quyền. Nhắn tin riêng và danh sách bạn bè |
+| Khởi động lại máy chủ khi cập nhật | Lưu state thế giới và từng người định kỳ (30 giây khi có thay đổi) và khi thoát; thông báo trước, đưa người chơi về điểm an toàn, vào lại tự động |
+| Đồng hồ game 24 phút thật một ngày | Chung cho mọi người, độc lập với giờ thật. Người chơi ở giờ thật khác nhau vẫn thấy cùng một chu kỳ ngày đêm, nên cần đánh giá xem có chấp nhận (ví dụ nhiều người luôn gặp đêm) hay cần một mốc theo giờ thật cho một số sự kiện |
+
+### C.6 Ước tính công sức (đã thêm vào mục 7)
+
+| Việc | Ước tính |
+| --- | --- |
+| M3b: nhiều tiến độ trong một world (cổng, hiển thị NPC, bản riêng cho 8 vùng quái, vỏ bảo vệ hội thoại, ghi công) | 2 đến 3 tuần |
+| M7: `WorldStory` + biên niên sử + bản tóm tắt + sự kiện khung giờ + thư/bảng trao đổi + vào lại | 3 đến 4 tuần |
+| Nội dung cốt truyện chung (viết các chương chung) | Không tính ở đây, là công việc của bạn hoặc một nhánh nội dung riêng |
+| Đo lại tải thật với nhiều tiến độ và bản riêng | Gộp vào M6b |
+
+### C.7 Rủi ro riêng của phần này
+
+| Rủi ro | Mức | Giảm bớt |
+| --- | --- | --- |
+| Hai tiến độ làm lệch thế giới (người này thấy quái, người kia không) gây nhầm trong nhóm | Trung bình | Nhóm chia sẻ "bản riêng" của người dẫn đầu (người chủ nhóm quyết định phase) |
+| Nội dung cốt truyện chung phụ thuộc nhiều người online cùng lúc nên giờ vắng không hoàn thành được | Cao nếu không chú ý | Quy tắc C.3: mục tiêu tích luỹ qua ngày, khung giờ lặp lại |
+| Spoiler cốt truyện chung với người vào sau, hoặc spoiler cốt truyện cá nhân qua thực thể của người khác | Trung bình | Máy chủ chỉ gửi thực thể người đó đủ điều kiện thấy |
+| Người chơi lạm dụng nhóm để "kéo cày" tiến độ | Trung bình | Phần thưởng theo tiến độ riêng, giới hạn chia sẻ ghi công |
+| Mỗi người có bản riêng nên số thực thể tăng, nhất là khi đông người ở vùng cờ cốt truyện | Thấp | Chỉ 8 vùng, giới hạn số bản riêng mỗi người, đo ở M6b |
