@@ -14,9 +14,13 @@ export interface Anchor {
   spots: [number, number][];
   /** How close, in tiles, a player must be to any of the spots. */
   range: number;
+  /** Areas [x0, y0, x1, y1] (tiles) the player may also be inside or within `range` of. */
+  rects?: [number, number, number, number][];
 }
 
 export const NPC_RANGE = 6;
+/** How far outside a monster zone or chest area a fight may drift (monsters chase, the hero dodges). */
+export const FIGHT_MARGIN = 14;
 /** Who runs the shop and the forge: the actions that need them anchor to their places. */
 const SHOPKEEPER = 'merchant';
 const SMITH = 'smith';
@@ -39,6 +43,15 @@ export function anchorFor(action: Action, content: Content): Anchor | null {
       return at(SHOPKEEPER);
     case 'upgradeTool':
       return at(SMITH);
+    case 'defeat':
+    case 'hurt': {
+      // Summoned minions have no zone of their own: any zone counts for them.
+      const own = content.combat.zones.filter((z) => z.monster === action.monster);
+      const zones = own.length ? own : content.combat.zones;
+      return { spots: [], range: FIGHT_MARGIN, rects: zones.map((z) => z.area) };
+    }
+    case 'openChest':
+      return { spots: [], range: FIGHT_MARGIN, rects: content.combat.chests.areas.map((a) => a.area) };
     default:
       return null;
   }
@@ -47,5 +60,6 @@ export function anchorFor(action: Action, content: Content): Anchor | null {
 /** True when the player is close enough (or the action needs no place). */
 export function isInReach(a: Anchor | null, x: number, y: number): boolean {
   if (!a) return true;
-  return a.spots.some(([sx, sy]) => Math.hypot(sx - x, sy - y) <= a.range);
+  if (a.spots.some(([sx, sy]) => Math.hypot(sx - x, sy - y) <= a.range)) return true;
+  return (a.rects ?? []).some(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)) <= a.range);
 }

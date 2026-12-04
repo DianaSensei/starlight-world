@@ -19,4 +19,15 @@ describe('anchors', () => {
     expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), 14, 13)).toBe(true);
     expect(isInReach(anchorFor({ kind: 'sell', key: 'wheat', qty: 1 }, CONTENT), 70, 148)).toBe(false);
   });
+  it('a fight must be near the monster\'s zone, a chest near a chest area', () => {
+    const z = CONTENT.combat.zones[0];
+    const [x0, y0, x1, y1] = z.area;
+    const a = anchorFor({ kind: 'defeat', monster: z.monster }, CONTENT);
+    expect(isInReach(a, (x0 + x1) / 2, (y0 + y1) / 2)).toBe(true);
+    expect(isInReach(a, x1 + 200, y1 + 200)).toBe(false);
+    expect(isInReach(anchorFor({ kind: 'hurt', monster: z.monster }, CONTENT), x0 - 3, y0)).toBe(true);
+    const c = CONTENT.combat.chests.areas[0].area;
+    expect(isInReach(anchorFor({ kind: 'openChest', tier: 'wood' }, CONTENT), c[0], c[1])).toBe(true);
+    expect(isInReach(anchorFor({ kind: 'openChest', tier: 'wood' }, CONTENT), c[2] + 200, c[3] + 200)).toBe(false);
+  });
 });
