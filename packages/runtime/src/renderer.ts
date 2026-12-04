@@ -18,6 +18,7 @@ import { parcelUnlockStage } from '@starlight/sim/social';
 import { ELEV_PX, TILE_H, TILE_W, getViewAngle, getZoom, groundHeight, screenToTile, sideOf, tileToScreen } from '@starlight/sim/world/iso';
 import { ITEM_DEFS, RARITY_COLOR } from '@starlight/sim/world/items';
 import { ParticlePool, PType } from './particles';
+import { isStepping, otherLook, stepOtherMotion, type OtherMotion, type OtherPlayer } from './others';
 import {
   beamSprite,
   drawGrassFringe,
@@ -119,6 +120,8 @@ export interface FrameState {
   focusChest?: Chest | null;
   /** The monster the keyboard target points at. */
   focusMonster?: Monster | null;
+  /** Other players in a shared world (online), already smoothed. Absent offline. */
+  others?: readonly OtherPlayer[];
 }
 
 /** Sky state derived from the world clock and weather each frame. */
@@ -217,7 +220,7 @@ const NOTICE_RANGE = 3.5;
 
 interface Drawable {
   depth: number;
-  kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11; // prop, wheat, npc, loot, player, crop, animal, monster, gate, chest, built structure, bolt
+  kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12; // prop, wheat, npc, loot, player, crop, animal, monster, gate, chest, built structure, bolt, other player
   index: number;
 }
 
@@ -298,6 +301,8 @@ export class Renderer {
   /** The 3D world, once it is up: ground, props and light come from it, and sprites stand in it as billboards. */
   scene3d: Scene3D | null = null;
   private npcFrames = new Map<string, CharacterAnim>();
+  /** Walk state of other players, by id. */
+  private otherMotion = new Map<string, OtherMotion>();
   /** The player's action poses, a few arm positions each (facing right and left). */
   private poseSprites: Record<string, [Sprite, Sprite][]> = {};
   /** Decoded sprite-sheet images by character id (see characters.ts). */
@@ -1119,6 +1124,11 @@ export class Renderer {
       list.push({ depth: w.depth, kind: 1, index: i });
     }
     st.world.npcs.forEach((n, i) => n.hidden || list.push({ depth: n.x + n.y + 0.01, kind: 2, index: i }));
+    st.others?.forEach((o, i) => list.push({ depth: o.x + o.y + 0.005, kind: 12, index: i }));
+    if (this.otherMotion.size && (!st.others || this.otherMotion.size > st.others.length + 8)) {
+      const here = new Set(st.others?.map((o) => o.id));
+      for (const id of [...this.otherMotion.keys()]) if (!here.has(id)) this.otherMotion.delete(id);
+    }
     st.world.loot.forEach((l, i) => {
       if (!st.lootTaken.has(l.id)) list.push({ depth: l.x + l.y - 0.05, kind: 3, index: i });
     });
@@ -1390,6 +1400,42 @@ export class Renderer {
             const sp = tileToScreen(x, y);
             this.blit(ctx, art, X(sp.x), Y(sp.y));
           }
+          break;
+        }
+        case 12: {
+          const o = st.others![d.index];
+          const s = tileToScreen(o.x, o.y);
+          const bx = X(s.x);
+          const by = Y(s.y);
+          const m = stepOtherMotion(this.otherMotion.get(o.id), o.x, o.y, st.dt);
+          this.otherMotion.set(o.id, m);
+          const look = otherLook(o.id);
+          const stepping = isStepping(m);
+          if (!sc3) this.blit(ctx, this.fx.shadow, bx, by);
+          if (sc3) {
+            sc3.character(`other:${o.id}`, 'other', sc3.human({ who: `other:${o.id}`, pal: { ...PLAYER, tunic: look.tunic, hair: look.hair, skin: look.skin, cape: look.tunic, scarf: look.hair, sword: false } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
+          } else {
+            const a = this.player;
+            const facings = stepping ? frameAt(a.walk, m.phase * cycleDuration(a.walk)) : frameAt(a.idle, st.time + o.id.length);
+            this.blit(ctx, facings[m.facing === 1 ? 0 : 1], bx, by);
+          }
+          // A coloured ring under the feet tells players apart, and the name floats above.
+          ctx.save();
+          ctx.globalAlpha = 0.8;
+          ctx.strokeStyle = look.ring;
+          ctx.lineWidth = 2 * S;
+          ctx.beginPath();
+          ctx.ellipse(bx, by, 18 * S, 8 * S, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.font = `${Math.round(11 * S)}px ${GAME_MONO}`;
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 3 * S;
+          ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+          ctx.fillStyle = '#f4ecd8';
+          ctx.strokeText(o.name, bx, by - 66 * S);
+          ctx.fillText(o.name, bx, by - 66 * S);
+          ctx.restore();
           break;
         }
         case 4: {
