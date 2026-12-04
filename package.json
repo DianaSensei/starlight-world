@@ -14,6 +14,7 @@
     "sim": "SIM_REPORT=1 vitest run packages/sim/src/balance.test.ts --reporter=verbose",
     "measure-state": "esbuild tools/measure-state.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/measure-state.mjs --log-level=error && node /tmp/measure-state.mjs",
     "host": "esbuild apps/server/src/host.ts --bundle --platform=node --format=esm --external:ws --loader:.json=json --outfile=apps/server/dist/host.mjs --log-level=error && node apps/server/dist/host.mjs",
+    "bots": "esbuild apps/server/src/bots.ts --bundle --platform=node --format=esm --external:ws --loader:.json=json --outfile=apps/server/dist/bots.mjs --log-level=error && node apps/server/dist/bots.mjs",
     "story-map": "esbuild tools/story-map.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/story-map.mjs --log-level=error && node /tmp/story-map.mjs",
     "story-plan": "esbuild tools/story-plan-doc.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/story-plan-doc.mjs --log-level=error && node /tmp/story-plan-doc.mjs",
     "build:web": "vite build --config apps/web/vite.config.ts",
