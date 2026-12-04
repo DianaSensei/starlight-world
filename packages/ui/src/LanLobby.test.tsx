@@ -64,4 +64,22 @@ describe('LanLobby', () => {
     });
     expect(screen.getByRole('status').textContent).toContain('room is full');
   });
+
+  it('keeps the connection open when Play hands it to the game screen', () => {
+    const sock = new FakeSocket();
+    let closed = false;
+    sock.close = () => { closed = true; sock.onclose?.(); };
+    let played: unknown = null;
+    const { unmount } = render(<LanLobby onBack={() => {}} onPlay={(c) => { played = c; }} createSocket={() => sock} initialUrl="ws://lan.test/ws" initialName="Mai" />);
+    fireEvent.click(screen.getByText('Connect'));
+    act(() => (sock as any).onopen?.());
+    act(() => {
+      sock.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000 });
+      sock.push({ t: 'snapshot', tick: 0, state: state() });
+    });
+    fireEvent.click(screen.getByText('Play'));
+    expect(played).not.toBeNull();
+    unmount();
+    expect(closed).toBe(false);
+  });
 });

@@ -1,5 +1,5 @@
 import { maxHp } from '@starlight/sim/combat';
-import { portraitUrl } from './portrait';
+import { portraitUrl } from './portraitUrl';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { GAME_MONO } from '../fonts';
 import { CLIMATE, exposure } from '@starlight/sim/climate';
