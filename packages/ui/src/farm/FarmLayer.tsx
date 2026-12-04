@@ -206,8 +206,11 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
       <ClockBar v={v} tuned={tuned} compact={compact} />
       <ItemCardLayer v={v} />
       <SkillBarLive v={v} skillsRef={skillsRef} />
-      {showStatus && <StatusPanel v={v} compact={compact} />}
-      {showGoals && <PlayerPanel v={v} />}
+      {/* The goal chip and the status panel stack, so a chip that opens pushes the panel down instead of covering it. Each can be dragged. */}
+      <div style={{ position: 'absolute', left: 12, top: 80, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
+        {showGoals && <PlayerPanel v={v} />}
+        {showStatus && <StatusPanel v={v} compact={compact} />}
+      </div>
       <SeedBar v={v} selected={selectedSeed} onSelect={onSelectSeed} onEat={onEat} onEquip={onEquip} open={bagOpen} />
       {hint && text && <HoverHint hint={text} x={hint.x} y={hint.y} keyboard={!!hint.keyboard} />}
       {machine && <AutoFarmDialog v={v} id={machine} onAct={onMachine} onClose={onCloseMachine} />}
