@@ -1,0 +1,12 @@
+{"name": "Naiya", "seed": 17, "ops": [
+  {"op": "base", "body": "Healer"},
+  {"op": "recolor", "parts": {"skin": [0.46,0.62,0.60], "hair": [0.06,0.20,0.10], "shirt": [0.12,0.30,0.32], "pants": [0.10,0.26,0.28], "boots": [0.08,0.2,0.2], "belt": [0.30,0.45,0.30], "buckle": [0.85,0.80,0.55], "eye": {"Base Color": [0.5,0.95,1.0], "Emission Color": [0.4,0.9,1.0], "Emission Strength": 2.0}}},
+  {"op": "keep_clips", "clips": ["idle","talk","lookAround","castChannel","castHeal","skillQuake","skillWave","skillStorm","skillThunderClap","skillBlast","attack","heavyAttack","hit","death","point","wave","shakeNo","nodYes","prayer","stunned","victory"]},
+  {"op": "waist_cut", "at": "Hips", "offset": 0.04},
+  {"op": "ribbons", "count": 14, "materials": [{"rgb": [0.04,0.18,0.08], "rough": 0.8}, {"rgb": [0.08,0.32,0.12], "rough": 0.7}]},
+  {"op": "foam_ring"},
+  {"op": "hips_offset_clip", "name": "rise", "source": "idle", "frames": 72, "from": -1.2, "to": 0.0},
+  {"op": "hips_offset_clip", "name": "sink", "source": "idle", "frames": 72, "from": 0.0, "to": -1.2},
+  {"op": "scale", "value": 5.0},
+  {"op": "ground_offset", "to": "cut"}
+]}

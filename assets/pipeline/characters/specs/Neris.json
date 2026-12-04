@@ -1,0 +1,6 @@
+{"name": "Neris", "seed": 11, "ops": [
+  {"op": "base", "body": "Rogue"},
+  {"op": "recolor", "parts": {"skin": [0.55,0.62,0.42], "hand": [0.55,0.62,0.42], "hair": [0.10,0.16,0.10], "shirt": [0.14,0.28,0.24], "sleeve": [0.14,0.28,0.24], "hood": [0.10,0.22,0.18], "scarf": [0.55,0.42,0.12], "belt": [0.30,0.20,0.08], "buckle": [0.85,0.70,0.25], "eye": {"Base Color": [0.95,0.80,0.10], "Emission Color": [0.95,0.80,0.1], "Emission Strength": 1.5}}},
+  {"op": "snake_body", "radius": 0.14},
+  {"op": "scale_plates"}
+]}

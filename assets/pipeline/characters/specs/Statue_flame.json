@@ -1,0 +1,9 @@
+{"name": "Statue_flame", "seed": 5, "ops": [
+  {"op": "base", "body": "Adventurer"},
+  {"op": "statue", "pose": [
+    {"bone": "Spine1", "axis": [1,0,0], "deg": 8}, {"bone": "Head", "axis": [1,0,0], "deg": 18},
+    {"bone": "LeftArm", "aim": [0.30,-0.70,-0.65]}, {"bone": "LeftForeArm", "aim": [0.05,-0.85,0.15], "twist": 60}, {"bone": "LeftHand", "aim": [0,-0.55,0.85]},
+    {"bone": "RightArm", "aim": [-0.30,-0.70,-0.65]}, {"bone": "RightForeArm", "aim": [-0.05,-0.85,0.15], "twist": -60}, {"bone": "RightHand", "aim": [0,-0.55,0.85]},
+    {"bone": "LeftUpLeg", "axis": [1,0,0], "deg": -8}, {"bone": "RightUpLeg", "axis": [1,0,0], "deg": 6}
+  ]}
+]}
