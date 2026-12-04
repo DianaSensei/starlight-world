@@ -11,6 +11,7 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 5. **Global công khai: bất kỳ ai có tài khoản đăng nhập vào được.** Chi phí tính sau (trả theo mức dùng), nên cần giới hạn và theo dõi chi phí từ đầu.
 6. **Global là MỘT world chung duy nhất, không chia kênh.** Mọi người chơi gặp được nhau. Mục tiêu từ 100 người trở lên, có thể nhiều hơn. Kiến trúc là một tiến trình có thẩm quyền cho cả thế giới (Phụ lục A.5).
 7. **Có đặt hạn mức chi phí cứng hằng tháng** (con số cụ thể quyết sau). Chi phí tính sau, cần ước tính và đánh giá phần game trước (Phụ lục B).
+8. **Tài nguyên dùng chung hoàn toàn** (cây, đá, quặng, thảo dược, quái, ao cá và các thứ khác trên bản đồ). Các tính năng riêng khác tính sau. Đăng ký tài khoản và quy định/pháp lý để sau.
 9. **Trọng tâm của kế hoạch là người chơi cùng chơi và chơi vào các khoảng thời gian khác nhau.** Mỗi người có tiến độ cốt truyện riêng, ngoài ra có cốt truyện chung toàn server. **Cân bằng kinh tế và tài nguyên để sau** (Phụ lục B giữ làm tham khảo, không làm ở giai đoạn này). Thiết kế chi tiết ở Phụ lục C.
 10. **Cốt truyện chung chạy bằng đóng góp tích luỹ qua nhiều ngày cộng mốc thời gian**, không đòi hỏi nhiều người online cùng lúc (Phụ lục C.3).
 11. **Người vào sau xem lại cốt truyện chung qua biên niên sử và hội thoại kể lại.**
@@ -18,9 +19,6 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 13. **Chưa làm tính năng tổ đội (party).** Ghi công đánh quái tính theo từng người, không có tiến độ nhiệm vụ chia sẻ (Phụ lục C.4).
 14. **Mục tiêu 500 người online cùng lúc (CCU) trong một world.** Chi phí ưu tiên hạ tầng tự setup (mua máy chủ riêng hoặc tái sử dụng máy sẵn có) cho hợp lý. Phụ lục D.
 15. **Chờ xác nhận:** quái của 8 vùng phụ thuộc lựa chọn cốt truyện làm thành bản riêng từng người (đề xuất, đã giải thích ở C.2a). Bạn cần đọc ví dụ rồi chốt.
-8. **Tài nguyên dùng chung hoàn toàn** (cây, đá, quặng, thảo dược, quái, ao cá và các thứ khác trên bản đồ). Các tính năng riêng khác tính sau. Đăng ký tài khoản và quy định/pháp lý để sau.
-
-Ngày đánh giá: 2026-12-04, trên `main` sau PR #4.
 
 ## 1. Kết luận ngắn
 
