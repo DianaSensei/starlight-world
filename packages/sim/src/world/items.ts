@@ -102,10 +102,13 @@ export const RARITY_LABEL: Record<Rarity, string> = {
   mythic: 'Mythic',
 };
 
-let counter = 0;
-const uid = () => `${Date.now().toString(36)}-${(counter++).toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+/** Item uid source. Takes the clock and RNG as inputs so the rules engine stays reproducible. */
+export function uidFactory(now: () => number, rng: () => number): () => string {
+  let counter = 0;
+  return () => `${now().toString(36)}-${(counter++).toString(36)}-${rng().toString(36).slice(2, 7)}`;
+}
 
-export function makeItem(defId: string): Item {
+export function makeItem(defId: string, uid: () => string): Item {
   const def = ITEM_DEFS[defId];
   if (!def) throw new Error(`Unknown item "${defId}"`);
   return { uid: uid(), defId, ...def, primary: [...def.primary], bonus: [...def.bonus] };

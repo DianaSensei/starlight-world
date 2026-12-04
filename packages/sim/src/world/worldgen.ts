@@ -5,20 +5,12 @@
  * sprinkling). The same map for every player: the seed is fixed.
  */
 import type { Prop, PropKind } from './world';
+import { mulberry32 } from '../rng';
 import type { Ground } from './world';
 import type { RegionDef, WorldRules } from '@starlight/content/content';
 
 const SEED = 20240611;
-
-function mulberry(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const mulberry = mulberry32;
 
 /** Smooth 2-D value noise in [0, 1]. */
 function noise(seed: number) {
