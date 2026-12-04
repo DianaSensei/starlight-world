@@ -12,6 +12,12 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 6. **Global là MỘT world chung duy nhất, không chia kênh.** Mọi người chơi gặp được nhau. Mục tiêu từ 100 người trở lên, có thể nhiều hơn. Kiến trúc là một tiến trình có thẩm quyền cho cả thế giới (Phụ lục A.5).
 7. **Có đặt hạn mức chi phí cứng hằng tháng** (con số cụ thể quyết sau). Chi phí tính sau, cần ước tính và đánh giá phần game trước (Phụ lục B).
 9. **Trọng tâm của kế hoạch là người chơi cùng chơi và chơi vào các khoảng thời gian khác nhau.** Mỗi người có tiến độ cốt truyện riêng, ngoài ra có cốt truyện chung toàn server. **Cân bằng kinh tế và tài nguyên để sau** (Phụ lục B giữ làm tham khảo, không làm ở giai đoạn này). Thiết kế chi tiết ở Phụ lục C.
+10. **Cốt truyện chung chạy bằng đóng góp tích luỹ qua nhiều ngày cộng mốc thời gian**, không đòi hỏi nhiều người online cùng lúc (Phụ lục C.3).
+11. **Người vào sau xem lại cốt truyện chung qua biên niên sử và hội thoại kể lại.**
+12. **Cổng chặn vùng theo tiến độ riêng từng người, không có đường tắt**: người ở chương thấp không được người khác dẫn vào vùng bị chặn.
+13. **Chưa làm tính năng tổ đội (party).** Ghi công đánh quái tính theo từng người, không có tiến độ nhiệm vụ chia sẻ (Phụ lục C.4).
+14. **Mục tiêu 500 người online cùng lúc (CCU) trong một world.** Chi phí ưu tiên hạ tầng tự setup (mua máy chủ riêng hoặc tái sử dụng máy sẵn có) cho hợp lý. Phụ lục D.
+15. **Chờ xác nhận:** quái của 8 vùng phụ thuộc lựa chọn cốt truyện làm thành bản riêng từng người (đề xuất, đã giải thích ở C.2a). Bạn cần đọc ví dụ rồi chốt.
 8. **Tài nguyên dùng chung hoàn toàn** (cây, đá, quặng, thảo dược, quái, ao cá và các thứ khác trên bản đồ). Các tính năng riêng khác tính sau. Đăng ký tài khoản và quy định/pháp lý để sau.
 
 Ngày đánh giá: 2026-12-04, trên `main` sau PR #4.
@@ -213,7 +219,7 @@ Trình duyệt làm chủ phòng, WebRTC, ghép trận tự động, bảng xế
 | M5 | Chế độ LAN: chủ phòng, phục vụ web client, mã phòng, QR, mDNS desktop, lưu thế giới trên host, cốt truyện và hội thoại theo phòng | 2 máy trong LAN chơi qua chương mở đầu | 3 đến 5 ngày |
 | M5b | Lưu và chuyển save: schema 3 (`world` + `character`), migration từ schema 2, xuất/nhập nhân vật giữa Offline và LAN (mục 3A.2). Không có nhập lên Global | Save offline cũ mở được, nhân vật đi LAN rồi xuất về offline không mất dữ liệu | 3 đến 5 ngày |
 | M6a | Global cơ bản: tài khoản (đăng ký/đăng nhập, quên mật khẩu, khoá tài khoản), lưu bền, giới hạn tốc độ, TLS, triển khai, giám sát | Vài chục người chơi qua Internet, không mất dữ liệu khi khởi động lại | 1,5 đến 2,5 tuần, cộng chi phí hosting |
-| M6b | Một world chung quy mô lớn: lưới băm không gian (spatial hash) cho vùng quan tâm, delta + nhị phân, luồng worker cho mã hoá và gửi, chống gian lận chặt, hạn mức chi phí cứng và theo dõi, kiểm tra tải bằng bot 100 đến 500 trong thời gian dài, quy trình cập nhật và khởi động lại không mất dữ liệu | 300 bot tụ tập cùng world, tick và vòng gửi ổn định dưới ngân sách 50 ms | 3 đến 5 tuần |
+| M6b | Một world chung **500 CCU**: lưới băm không gian (spatial hash) cho vùng quan tâm, delta + nhị phân, luồng worker cho mã hoá và gửi, chống gian lận chặt, hạn mức chi phí cứng và theo dõi, kiểm tra tải bằng bot 500 (tụ tập và rải) trong nhiều giờ **trên đúng loại máy sẽ dùng** (Phụ lục D), quy trình cập nhật và khởi động lại không mất dữ liệu | 500 bot tụ tập cùng world, tick và vòng gửi ổn định dưới ngân sách 50 ms (p99), CPU dưới 60% | 4 đến 6 tuần |
 | M3b | Nhiều tiến độ trong một world (Phụ lục C.2 đến C.4): cổng và vùng theo tiến độ từng người, NPC hiện theo từng người, quái của vùng phụ thuộc lựa chọn cốt truyện thành bản riêng, hội thoại có vỏ bảo vệ, ghi công đóng góp cho nhiệm vụ cá nhân | Hai người ở hai chương khác nhau cùng đứng trong làng, mỗi người thấy và làm đúng phần của mình | 2 đến 3 tuần |
 | M7 | Cốt truyện chung toàn server và chơi không cùng thời gian (Phụ lục C.3, C.5): bộ máy cốt truyện chung, đóng góp tích luỹ theo ngày, biên niên sử và bản tóm tắt cho người vào sau, sự kiện theo khung giờ cao điểm, thư và bảng trao đổi, vào lại sau khi rớt mạng | Một mục tiêu chung hoàn thành bởi nhiều người ở nhiều giờ khác nhau, người vào sau xem được lịch sử | 3 đến 4 tuần |
 | M8 (để sau) | Cân bằng kinh tế và tài nguyên cho đông người (Phụ lục B) | Chơi thử 30 đến 100 người | 3 đến 5 tuần |
@@ -230,16 +236,16 @@ Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo
 
 ## 9. Câu hỏi còn lại cần người chơi quyết
 
-Các câu chính đã chốt ở mục 0. Cân bằng kinh tế và tài nguyên (Phụ lục B) đã hoãn. Còn lại, tập trung vào chơi cùng nhau và tiến độ (Phụ lục C):
+Các quyết định chính ở mục 0 (đến quyết định 15). Còn lại:
 
-1. **Cốt truyện chung toàn server, chạy theo cái gì?** Mục tiêu đóng góp tích luỹ qua nhiều ngày, mốc thời gian (mùa, năm), mốc tiến độ của người chơi (ví dụ "50 người đã qua chương 5"), sự kiện theo khung giờ cao điểm, hay vận hành thủ công? Tôi đề xuất kết hợp đóng góp tích luỹ và mốc thời gian, hạn chế phụ thuộc vào việc nhiều người online cùng lúc.
-2. **Người vào sau và cốt truyện chung đã xảy ra:** cho xem lại bằng "biên niên sử" cộng hội thoại kể lại (đề xuất), hay cho chơi lại cảnh đó?
-3. **Người ở chương khác nhau cùng một chỗ:** cho vào cùng vùng nguy hiểm không? Đề xuất: người cấp thấp bị cổng chặn theo tiến độ riêng (đã có trong game), nhưng được dẫn bởi người cao hơn (cùng nhóm) thì vào được và chỉ nhận phần thưởng theo tiến độ của mình.
-4. **Quái của vùng phụ thuộc lựa chọn cốt truyện (8 vùng):** làm thành bản riêng cho từng người (đề xuất, vì lựa chọn là cá nhân), hay làm lựa chọn đó thành quyết định chung?
-5. **Nhóm:** nhóm tối đa mấy người, và tiến độ nhiệm vụ cá nhân có tính cho mọi người trong nhóm khi đánh quái, hay chỉ người ra đòn chính?
-6. **Quy mô cụ thể:** "từ 100 trở lên" là con số tối đa bao nhiêu: 100, 300 hay 500? Khoảng 300 là mức một tiến trình xử lý được sau tối ưu (A.5).
-7. **Hạn mức chi phí cứng:** con số tối đa mỗi tháng (VND) và hành động khi chạm hạn mức.
-8. **Để sau (đã ghi nhận):** cân bằng kinh tế và tài nguyên, đất trồng trọt, đăng ký tài khoản, quy định pháp lý, nhà cung cấp hosting trong nước.
+1. **Quái của 8 vùng phụ thuộc lựa chọn cốt truyện:** chốt một trong ba cách ở C.2a (đề xuất cách 1, bản riêng từng người).
+2. **Hạ tầng cho 500 CCU (Phụ lục D):** bạn muốn đi theo hướng nào trước?
+   (a) Thuê hoặc chạy thử máy nhỏ để làm bản thử công khai (chi phí thấp, chưa mua phần cứng), rồi mua máy chủ đặt tại trung tâm dữ liệu (colocation) khi tải thật vượt khoảng 150 đến 200 CCU (đề xuất).
+   (b) Mua máy chủ và đặt colocation ngay từ đầu.
+   (c) Đặt máy tại nhà hoặc văn phòng (rủi ro cao, xem D.3).
+3. **Máy sẵn có:** bạn đã có máy nào có thể tái sử dụng làm máy chủ không (cấu hình, bao nhiêu nhân, RAM, ổ đĩa)? Tôi cần thông số để đánh giá có đủ cho giai đoạn thử không.
+4. **Hạn mức chi phí cứng hằng tháng (VND)** và hành động khi chạm hạn mức (ngừng nhận người mới hay giảm số người tối đa).
+5. **Để sau (đã ghi nhận):** cân bằng kinh tế và tài nguyên, đất trồng trọt, tổ đội, đăng ký tài khoản, quy định pháp lý.
 
 ## 10. Việc tiếp theo nếu được duyệt
 
@@ -457,6 +463,31 @@ Hệ quả kỹ thuật **[SUY]**:
 - Hội thoại và giải đố: chạy riêng cho từng người trên máy chủ. Trong lúc hội thoại dài, người chơi cần **vỏ bảo vệ** (không bị quái nhắm tới và không nhận sát thương, vài giây sau khi kết thúc), nếu không một người đứng đọc thoại giữa làng có thể bị quái giết. **[SUY: cần thử chơi để chỉnh thời gian]**
 - Spoiler: người chưa đến chương cao không được nhìn thấy kẻ thù hay NPC của chương đó. Do hiển thị theo người xử lý ở máy chủ, người chơi không nhận dữ liệu về thực thể họ chưa mở.
 
+### C.2a Giải thích: quái của vùng phụ thuộc lựa chọn cốt truyện
+
+Trong game, có 8 vùng quái chỉ xuất hiện (hoặc đổi loại) tuỳ theo lựa chọn bạn đã làm trong cốt truyện **[ĐO, `combat.json`]**:
+
+| Vùng | Điều kiện | Ý nghĩa trong truyện |
+| --- | --- | --- |
+| `void-forest` | `veyra_end = kill` | Bạn giết Veyra ở khu rừng, bóng hư không (`void_shade`) xuất hiện trong rừng |
+| `void-swamp` | `naiya_end = kill` | Bạn giết Naiya ở đầm lầy, bóng hư không xuất hiện ở đầm |
+| `crag-quake` | `ordun_end = kill` | Bạn giết Ordun ở vách đá, golem địa chấn (`golem`) xuất hiện |
+| `ash-frost` | `kalrath_end = kill` | Bạn giết Kalrath, sói băng (`frost_wolf`) xuất hiện ở vùng tro |
+| `ash-burn` | `kalrath_end = spare` | Bạn tha Kalrath, sói lửa (`ember_wolf`) xuất hiện thay vào đó |
+| `crag-grey` | `machine_choice = on` | Bạn bật cỗ máy, lính xám (`grey_guard`) xuất hiện |
+| `chase-patrol` | `chase_active = yes` | Bạn đang bị truy đuổi, lính tuần (`enforcer`) tuần tra |
+| `deep-patrol` | không thuộc phe Nhà thờ (`gh`) | Lính tuần chỉ tuần tra nếu bạn không thuộc phe Nhà thờ |
+
+Trong game một người, điều này có nghĩa: **thế giới phản ứng với lựa chọn của bạn.** Trong world chung có hai người chơi A và B cùng đứng trong khu rừng. A đã giết Veyra, B đã tha Veyra. Có ba cách:
+
+| Cách | Chuyện gì xảy ra | Ưu | Nhược |
+| --- | --- | --- | --- |
+| **1. Bản riêng từng người (đề xuất)** | Bóng hư không chỉ hiện với A và chỉ tấn công A. B đi cạnh không thấy và không bị đánh. Khu rừng của B vẫn yên ổn | Mỗi người giữ đúng câu chuyện của mình. Lựa chọn của A không phá cốt truyện của B | Nếu A và B đứng gần nhau, B thấy A "đánh vào không khí". Tốn thêm thực thể (chỉ 8 vùng, chỉ khi người đó ở trong vùng) |
+| 2. Quyết định chung | Thế giới theo lựa chọn của một người, hoặc người đầu tiên, hoặc đa số. Ví dụ A giết Veyra thì cả khu rừng có bóng hư không với mọi người | Đơn giản, không cần bản riêng. Mọi người cùng thấy giống nhau | B đã tha Veyra mà rừng vẫn bị bóng hư không: lựa chọn của B mất ý nghĩa, truyện không khớp. Một người có thể "phá" truyện của cả server |
+| 3. Bỏ hiệu ứng này trong world chung | Các vùng này không phụ thuộc lựa chọn nữa, mọi người gặp cùng một bộ quái | Dễ nhất | Mất đúng phần thú vị nhất mà bạn đã thiết kế (thế giới phản ứng với lựa chọn) |
+
+Vì chưa có tính năng tổ đội (quyết định 13), cách 1 không gặp vấn đề nhóm. Chi phí cách 1: tối đa vài chục thực thể thêm mỗi người khi đang trong các vùng này, rất nhỏ so với 148 chỗ quái chung **[SUY]**. **Cần bạn chốt một trong ba cách (quyết định 15 ở mục 0).**
+
 ### C.3 Cốt truyện chung toàn server
 
 Là một lớp **thứ hai** nằm trên cốt truyện cá nhân, có state riêng trong `WorldState`: `WorldStory`. Ý tưởng thiết kế (chưa viết code):
@@ -487,7 +518,7 @@ Chi phí **[SUY]**: bộ máy `WorldStory` là module mới nhỏ (state vài KB
 
 ### C.4 Người ở tiến độ khác nhau chơi cùng nhau
 
-- **Nhóm (party):** mời, rời, trò chuyện nhóm, chia sát thương và ghi công quái. Người cấp thấp được người cấp cao dẫn vào vùng bị cổng chặn chỉ khi thiết kế cho phép (câu hỏi 3). Mặc định cổng chặn theo tiến độ riêng, không theo nhóm, để tránh bị "kéo" qua chương.
+- **Nhóm (party): chưa làm** (quyết định 13). Không có mời nhóm, trò chuyện nhóm, tiến độ nhiệm vụ chia sẻ. Ghi công quái theo từng người: ai gây sát thương từ một ngưỡng nhỏ (ví dụ 5% máu quái) thì nhận sự kiện cho nhiệm vụ cá nhân. Cổng chặn vùng theo tiến độ riêng, không có đường tắt do người khác dẫn vào (quyết định 12). Sau này thêm nhóm là một module riêng, không đụng kiến trúc đã làm.
 - **Phần thưởng và nhiệm vụ theo tiến độ riêng:** rơi đồ và kinh nghiệm tính theo người, nhiệm vụ cá nhân chỉ nhận sự kiện hợp lệ với bước hiện tại của người đó.
 - **Độ nguy hiểm:** quái vùng cấp cao có thể giết người cấp thấp rất nhanh nếu họ lọt vào. Cổng chặn theo từng người và vỏ bảo vệ khi hội thoại giảm rủi ro này. Co giãn sức mạnh theo cấp (level sync) chưa làm ở giai đoạn này.
 - **Đụng độ đồng thời trên cùng một vật thể:** máy chủ xử lý lệnh theo thứ tự trong tick, nên hai người chặt cùng một cây trong một tick thì người đến trước được. Client đoán trước, máy chủ sửa lại khi sai. Đã nằm trong M3.
@@ -527,3 +558,64 @@ Các việc cần làm cho chơi không đồng thời **[SUY]**:
 | Spoiler cốt truyện chung với người vào sau, hoặc spoiler cốt truyện cá nhân qua thực thể của người khác | Trung bình | Máy chủ chỉ gửi thực thể người đó đủ điều kiện thấy |
 | Người chơi lạm dụng nhóm để "kéo cày" tiến độ | Trung bình | Phần thưởng theo tiến độ riêng, giới hạn chia sẻ ghi công |
 | Mỗi người có bản riêng nên số thực thể tăng, nhất là khi đông người ở vùng cờ cốt truyện | Thấp | Chỉ 8 vùng, giới hạn số bản riêng mỗi người, đo ở M6b |
+
+## Phụ lục D. Hạ tầng tự setup cho 500 CCU
+
+Mục tiêu đã chốt: 500 người online cùng lúc trong một world, ưu tiên hạ tầng tự setup cho chi phí hợp lý. Nhãn: **[ĐO]** từ bench, **[SUY]**, **[GIẢ ĐỊNH]**, **[GIÁ]** là con số giá từ trang so sánh, chưa xác nhận cấu hình.
+
+### D.1 Yêu cầu tối thiểu cho 500 CCU
+
+Từ bench Phụ lục A.5: ở 500 người tụ tập, cách làm đơn giản đã tốn 70% một lõi và vượt ngân sách tick **[ĐO]**. Sau khi dùng lưới băm không gian, chọn 40 người gần nhất không sắp xếp toàn bộ, và đẩy mã hoá, gửi sang luồng worker, mục tiêu là dưới 60% của một lõi cho luồng chính **[SUY, cần đo lại ở M6b]**.
+
+| Tài nguyên | Yêu cầu [SUY] | Lý do |
+| --- | --- | --- |
+| CPU | 6 đến 8 nhân thực, ưu tiên xung nhịp đơn luồng cao (bất kỳ CPU máy chủ hoặc máy trạm đời gần đây) | Luồng chính chạy sim và tick, 2 đến 3 luồng worker cho mã hoá và gửi, còn lại cho hệ điều hành, TLS, lưu |
+| RAM | 8 đến 16 GB | Tiến trình dưới 300 MB ở 500 CCU (đo 146 MB ở 500 bot bản đơn giản) **[ĐO]**, phần còn lại cho hệ điều hành, cơ sở dữ liệu, đệm |
+| Ổ đĩa | SSD hoặc NVMe 100 GB trở lên | State mỗi người ~7 KB nên 10.000 tài khoản chỉ ~70 MB **[ĐO]**; phần lớn là nhật ký và bản sao lưu |
+| Mạng, đỉnh | 40 Mbps cho cách gửi đơn giản (500 x ~8,6 KB/s ~ 4,3 MB/s **[ĐO]**), 10 đến 15 Mbps nếu có delta và nhị phân **[SUY]**; thêm ~0,5 MB/s chiều lên; nên có đường 100 Mbps để dư | Băng thông đỉnh khi 500 người tụ tập |
+| Mạng, tháng | 500 CCU đỉnh 4 giờ mỗi ngày ~65 GB/ngày ~2 TB/tháng nếu gửi đơn giản, ~0,6 TB nếu tối ưu **[SUY, giả định]** | Cần biết nhà cung cấp có tính theo băng thông trong nước hay không |
+| Độ trễ | Trong nước, ở Việt Nam, vài chục ms | Chiến đấu thời gian thực |
+| Sao lưu | Bản sao lưu hằng ngày ra nơi khác (đĩa ngoài, đám mây rẻ) | Mất ổ đĩa là mất cả server |
+| Bảo vệ DDoS | Cần có (game công khai) | Xem D.3 |
+
+### D.2 Các lựa chọn hạ tầng
+
+| Lựa chọn | Chi phí [GIÁ / SUY] | Ưu | Nhược |
+| --- | --- | --- | --- |
+| **A. Mua máy chủ hoặc máy trạm, đặt colocation (đề xuất khi tải thật)** | Phần cứng mua một lần (hiện chưa có báo giá, cần lấy báo giá). Thuê chỗ 1U ở trung tâm dữ liệu trong nước, các gói ghi trên trang so sánh khoảng **1,35 đến 2,65 triệu VND/tháng** (Viettel IDC COLO 1 đến 4, vnetwork, PA Vietnam, BKNS) và khoảng 84 USD/tháng (VinaHost). Chưa xác nhận băng thông và điều khoản từng gói | Chi phí hằng tháng thấp và ổn định, có điện dự phòng, mạng chuyên dụng, thường có bảo vệ DDoS cơ bản. Mua một lần, tái sử dụng sau này | Phải mua phần cứng trước, tự lo thay linh kiện, đi lại khi hỏng. Cần xem hạn mức băng thông của gói |
+| B. Thuê máy chủ riêng (dedicated) | Các gói ghi trên trang so sánh: khoảng 108 USD/tháng (TGS, có quản lý) đến khoảng 208 USD/tháng (VinaHost Xeon 8 nhân). Chưa xác nhận cấu hình | Không phải mua phần cứng, nhà cung cấp thay linh kiện khi hỏng, bắt đầu nhanh | Chi phí hằng tháng cao hơn colocation, không phải của mình |
+| C. VPS hoặc cloud trong nước | Trang so sánh liệt kê gói VPS khoảng 0,5 đến 1,07 triệu VND/tháng cho cấu hình 8 (BKNS) và nhiều gói khác. Chưa xác nhận số nhân và băng thông | Rẻ nhất để bắt đầu thử, tăng giảm nhanh, tính theo giờ ở nhiều nhà cung cấp | CPU thường dùng chung (hiệu năng thấp và dao động), không đủ ổn định cho tick thời gian thực ở 500 CCU |
+| D. Đặt máy tại nhà hoặc văn phòng | Chi phí điện và mạng sẵn có | Rẻ nhất về tiền mặt | Rủi ro cao nhất: xem D.3 |
+| E. Tái sử dụng máy sẵn có (máy trạm cũ, máy mini) | Gần 0 nếu đủ cấu hình | Dùng cho giai đoạn thử hoặc LAN host | Phải đủ nhân, RAM, và đặt ở nơi có mạng tốt. Một máy xách tay không hợp làm máy chủ chạy dài |
+
+Con số giá trên đến từ [Viettel IDC COLO 1](https://www.whtop.com/plans/viettelidc.com.vn/147265), [COLO 3](https://www.whtop.com/plans/viettelidc.com.vn/147267), [COLO 4](https://www.whtop.com/plans/viettelidc.com.vn/147268), [vnetwork Rack Units](https://www.whtop.com/plans/vnetwork.vn/119974), [PA Vietnam Colo-Unlimited](https://www.whtop.com/plans/pavietnam.vn/89350), [BKNS BK-CMC01](https://www.whtop.com/plans/bkns.vn/154124), [VinaHost Colo VNPT 1](https://www.whtop.com/plans/vinahost.vn/147424), [TGS dedicated](https://www.whtop.com/plans/tgs.com.vn/81434), [VinaHost Xeon 8 Core](https://www.whtop.com/plans/vinahost.vn/147420) và [BKNS Cloud VPS](https://www.whtop.com/plans/bkns.vn/154090). Đây chỉ là tín hiệu cỡ giá, **không phải báo giá**: thiếu thông tin băng thông, đường truyền, điều khoản và thuế. Cần yêu cầu báo giá trực tiếp từ vài nhà cung cấp.
+
+### D.3 Rủi ro khi tự đặt máy, đặc biệt tại nhà hoặc văn phòng
+
+| Rủi ro | Mức | Ghi chú |
+| --- | --- | --- |
+| **DDoS** vào một game công khai | Cao | Máy tại nhà hầu như không chống được, đường truyền bị nghẽn là cả nhà mất mạng. Trung tâm dữ liệu thường có lọc cơ bản. Có thể đặt dịch vụ che chắn phía trước |
+| Băng thông chiều **lên** (upload) | Cao nếu tại nhà | 40 Mbps liên tục chiều lên, nhiều gói dân dụng không đảm bảo hoặc có điều khoản cấm chạy máy chủ công khai. Cần đường doanh nghiệp |
+| Địa chỉ IP tĩnh, mở cổng, CGNAT | Trung bình | Nhiều nhà mạng cấp IP chung (CGNAT), không mở cổng vào được. Cần IP tĩnh công cộng |
+| Điện và mất mạng | Trung bình | Cần UPS và hạn chế rớt. Trung tâm dữ liệu có nguồn dự phòng và đường truyền dự phòng |
+| An ninh vật lý và mạng nội bộ | Trung bình | Máy chủ game công khai nên tách khỏi mạng nhà, có tường lửa riêng, cập nhật vá lỗi thường xuyên |
+| Mất dữ liệu | Cao nếu không sao lưu | Sao lưu hằng ngày ra nơi khác là bắt buộc |
+| Điều khoản nhà mạng và quy định | Trung bình | Chạy dịch vụ công khai thu hút người chơi có thể vướng điều khoản và quy định, cần xem trước (đang hoãn) |
+
+### D.4 Kế hoạch theo giai đoạn (đề xuất)
+
+1. **Giai đoạn 1: LAN và thử nghiệm kín.** Dùng máy sẵn có (nếu đủ cấu hình) cho host LAN và thử Global kín với vài chục người. Không cần mua gì. Đo tải thật.
+2. **Giai đoạn 2: bản thử công khai (đến ~100 đến 200 CCU).** Thuê máy chủ riêng hoặc VPS mạnh tính theo giờ trong nước, hoặc một máy nhỏ ở colocation. Mục đích là thu số đo thật, chưa mua phần cứng lớn.
+3. **Kiểm tra tải 500 CCU trên đúng loại máy** trước khi mua: thuê tạm một máy cùng cấu hình theo giờ hoặc tháng, chạy 500 bot tụ tập nhiều giờ (M6b). Nếu đạt ngân sách tick và CPU dưới 60% thì mới mua.
+4. **Giai đoạn 3: mua máy chủ và đặt colocation** khi tải thật vượt ~150 đến 200 CCU ổn định hoặc khi chi phí thuê tháng vượt giá phần cứng cộng chi phí đặt chỗ trong khoảng thời gian bạn muốn hoàn vốn.
+5. Giữ **hạn mức chi phí cứng** ở mọi giai đoạn.
+
+### D.5 So sánh thuê và mua (cách tính, chưa có giá thật)
+
+Hoàn vốn (tháng) = giá phần cứng / (chi phí thuê máy tương đương hằng tháng - chi phí đặt chỗ hằng tháng). Ví dụ minh hoạ, **không phải báo giá**: nếu thuê máy chủ riêng tương đương khoảng 200 USD/tháng và đặt colocation khoảng 2 triệu VND (~80 USD)/tháng thì mỗi tháng tiết kiệm khoảng 120 USD, nên phần cứng 1.500 USD hoàn vốn sau ~12 đến 13 tháng. Sau hoàn vốn, phần cứng thuộc về bạn và có thể tái sử dụng cho LAN, bản thử hay làm máy dự phòng. Cần báo giá thật để có số chính xác.
+
+### D.6 Cần bạn cung cấp
+
+- Thông số máy sẵn có (nhân, RAM, ổ đĩa, mạng) để tôi đánh giá có làm máy thử không.
+- Bạn có sẵn đường truyền doanh nghiệp, IP tĩnh hoặc quan hệ với trung tâm dữ liệu nào không.
+- Ngân sách phần cứng một lần và ngân sách hằng tháng.
