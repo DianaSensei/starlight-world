@@ -779,17 +779,28 @@ Cách dùng đề xuất cho mini PC tại nhà ở bậc 1 đến 3 [SUY]: Clou
 Cách đọc, phân biệt rõ đo và suy luận:
 - **Phần CPU (JS) rẻ [ĐO]:** thêm mỗi người chỉ tốn khoảng **0,017 ms** JS (0 → 150 người: 5,2 → 7,7 ms). Cập nhật bộ xương, đặt vị trí và gửi lệnh vẽ không phải điểm nghẽn.
 - **Phần GPU là phần đáng quan tâm [ĐO tương đối, SUY tuyệt đối]:** số mili giây ở đây **không đại diện** máy người chơi (GPU giả lập chậm hơn GPU thật hàng trăm lần). Chỉ có **tỉ lệ** là có nghĩa: với cảnh làng hiện tại, **40 người từ xa làm khung tăng khoảng 50%, 80 người tăng khoảng 90%**. Mỗi người thêm khoảng 1% chi phí cảnh trống, vì mỗi nhân vật có lưới có xương và vẽ thêm một lần cho bản đồ bóng. Tỉ lệ này trên GPU thật có thể khác (GPU thật thường bị giới hạn bởi số lệnh vẽ và điền điểm ảnh, không giống bộ giả lập), nên coi là ước lượng thô.
-- **[CHƯA ĐO]:** số khung/giây thật trên Mac, máy yếu, màn hình mật độ cao. Bài đo chạy được trên trình duyệt của bạn (xem `docs/online/bench/render/README.md`): chạy một lệnh dựng rồi mở trang, thêm `?counts=0,40,80,150` vào địa chỉ, trang tự in số khung/giây và loại GPU.
+**Kết quả đo thật trên Mac (Apple M1 Pro, Chromium/ANGLE Metal, màn hình mật độ cao dpr 2, 960×600, khung hình bị khoá ở 120 Hz của màn hình). [ĐO, 2026-12-04]**
+
+| Người chơi từ xa | JS của `render()` (trung vị) | Khoảng khung (trung vị / p95) | fps |
+| --- | --- | --- | --- |
+| 0 | 1,8 ms | 8,3 / 8,4 ms | 120 |
+| 40 | 2,2 ms | 8,3 / 9,3 ms | 120 |
+| 80 | 2,6 ms | 8,4 / 16,7 ms | 119 |
+| 150 | 3,2 ms | 8,8 / 17,2 ms | 114 |
+
+- Trên máy mạnh, **150 người từ xa vẫn gần 120 fps**, mỗi khung chỉ khoảng 9 ms. Nghĩa là khoảng 40 người (con số đám đông thực tế ở 500 CCU) không còn là vấn đề trên loại máy này. Lỗi lệch nhỏ (p95 16,7 ms) là thỉnh thoảng rớt một nhịp 120 Hz.
+- Bảng đo phần mềm ở trên chỉ còn giá trị tương đối, **không dùng để kết luận**: GPU thật nhanh hơn hàng trăm lần.
+- **[CHƯA ĐO]:** máy yếu hơn (laptop văn phòng, GPU tích hợp cũ, Windows/WebView2, Linux WebKitGTK), điện thoại, và Safari/DevTool. Chỉ cần chạy lại cùng bài đo trên các máy đó.
 - Đo chưa gồm: quái (141 trong khu có thể vẽ), nhãn tên, thanh máu, hiệu ứng chiến đấu của người khác, và việc tải mô hình ngoại hình riêng cho từng người.
 
-**Kết luận render:** không phải điểm chặn, nhưng **không nên vẽ tất cả đầy đủ ở 500 người tụ tập**. Cách giữ khung hình, xếp theo chi phí/giá trị:
-1. Giới hạn cứng số người vẽ đầy đủ ở khoảng 30 đến 40 (khớp CAP của server, mục 3.2); người xa hơn hiện thành chấm hoặc bóng mờ, người vượt ngưỡng không vẽ.
+**Kết luận render:** không phải điểm chặn. Máy mạnh dư sức; máy yếu chưa đo, nên vẫn **không vẽ tất cả đầy đủ ở 500 người tụ tập**. Cách giữ khung hình, xếp theo chi phí/giá trị:
+1. Giữ giới hạn số người vẽ đầy đủ ở khoảng 30 đến 40 (khớp CAP của server, mục 3.2). Trên M1 Pro 150 người vẫn mượt, nên giới hạn này chủ yếu bảo vệ máy yếu, và có thể nới nếu máy yếu đo cũng ổn; người xa hơn hiện thành chấm hoặc bóng mờ, người vượt ngưỡng không vẽ.
 2. Người từ xa **không đổ bóng** (bớt một lượt vẽ), dùng bóng tròn dưới chân như hiện có cho quái.
 3. Dùng chung vật liệu và hình học (đã dùng chung mô hình KayKit), chỉ khác màu.
 4. Bộ tự hạ chất lượng (`quality.ts`) đã có sẵn làm lưới an toàn.
 5. Kiểu Pixel 2D (không 3D) rẻ hơn nhiều với đám đông vì chỉ là bản vẽ ảnh; có thể là chế độ mặc định khi máy yếu.
 
-Đo thật trên Mac là việc đầu của M3c (xem E.6), nhưng không chặn quyết định kế hoạch.
+Còn lại là đo trên vài máy yếu, làm ở đầu M3c, không chặn quyết định kế hoạch.
 
 ### E.4 Tương tác và cảm giác chơi qua mạng
 
@@ -807,4 +818,4 @@ Bản web (JS, ảnh, mô hình 3D) phải đến tay người chơi. Với 500 
 Không có vấn đề **chặn tuyệt đối** về render và tương tác, nhưng có ba điều phải xử lý và làm tăng công sức:
 1. **DevTool plugin không dùng được cho online và LAN nếu chưa đổi DevTool** (E.1). Bạn đã cho phép sửa, nên có hướng (b) thêm WebSocket (1 đến 2 tuần, PR riêng). Cần bạn chọn (a) chỉ web hoặc (b).
 2. **Client giả định một người chơi:** tách `GameCanvas`, vẽ người chơi khác, trò chuyện, giao diện kết nối, thêm 3 đến 5 tuần (M3c). Tổng công sức dự án tăng khoảng 3 đến 5 tuần.
-3. **Vẽ nhiều nhân vật khả thi nếu giới hạn số người vẽ đầy đủ** (E.3, đã đo tỉ lệ). Số khung/giây tuyệt đối trên máy thật và cảm giác chiến đấu qua mạng vẫn cần thử thật.
+3. **Vẽ nhiều nhân vật khả thi nếu giới hạn số người vẽ đầy đủ** (E.3, đã đo tỉ lệ). Máy mạnh (M1 Pro) đã đo: 150 người vẫn khoảng 114 fps. Máy yếu và cảm giác chiến đấu qua mạng vẫn cần thử thật.
