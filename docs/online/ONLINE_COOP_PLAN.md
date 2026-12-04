@@ -5,6 +5,7 @@ Ngày đánh giá: 2026-12-04, trên `main` sau PR #4.
 
 ## 1. Kết luận ngắn
 
+- **Ba chế độ chốt: Offline local, LAN (một máy làm host), Global server đặt ở Việt Nam.** Cả ba dùng **cùng một lõi sim** (`server-core` bọc `packages/sim`), chỉ khác lớp truyền (transport) và nơi lưu. Chi tiết ở mục 3A.
 - Làm được, và nền móng khá tốt: phần luật chơi nằm riêng trong `packages/sim`, không import React hay Pixi, thời gian là một con số duy nhất (`gameMs`), và hầu hết ngẫu nhiên là hàm băm theo seed (`hash01`), không phải `Math.random`.
 - Khoảng cách lớn nhất không nằm ở mạng mà ở **trạng thái**: toàn bộ game là một `VillageState` của một người chơi (vàng, túi đồ, nông trại, nhiệm vụ, cốt truyện). Coop cần tách thành trạng thái **chung của thế giới** và trạng thái **riêng từng người**. Đây là phần refactor tốn công nhất.
 - Phần chiến đấu thời gian thực (`MonsterField`, di chuyển, trúng đòn) đang chạy trong `GameCanvas.tsx` ở client, giả định đúng một người chơi. Cần kéo ra chạy headless được trên server.
@@ -31,6 +32,68 @@ Ngày đánh giá: 2026-12-04, trên `main` sau PR #4.
 Những điều **chưa kiểm chứng** (cần làm ở M0): `world` và `worldgen` có sinh deterministic theo seed không, toàn bộ `village.ts` có chỗ nào đọc đồng hồ thật không (comment nói không), kích thước một bản snapshot thế giới thực tế.
 
 ## 3. Kiến trúc đề xuất
+
+## 3A. Ba chế độ triển khai (một lõi, ba transport)
+
+Nguyên tắc: **một lõi sim duy nhất.** Mỗi chế độ chỉ khác ba thứ: (1) transport, (2) ai chạy lõi, (3) nơi lưu. Không có nhánh luật chơi riêng cho từng chế độ.
+
+| | Offline local | LAN (host một máy) | Global server (Việt Nam) |
+| --- | --- | --- | --- |
+| Ai chạy `server-core` | Chính trình duyệt/desktop của người chơi (trong Worker hoặc cùng luồng), một phòng một người | Máy chủ phòng (desktop/DevTool plugin hoặc `npm run host`), Node | Server ở Việt Nam, Node, nhiều phòng |
+| Transport | `LocalTransport`: gọi hàm trong cùng tiến trình, không có mạng | `WebSocket` tới host trong LAN (`ws://IP:cổng`, cùng origin với web client host phục vụ). Máy host tự nối bằng loopback hoặc in-process | `WebSocket` bảo mật (`wss://`) tới server |
+| Xác thực | Không | Mã phòng + tên hiển thị, `playerKey` ngẫu nhiên sinh trên máy | Tài khoản (đăng nhập), token |
+| Thẩm quyền | Máy người chơi (không ai để gian lận) | Máy host. Bạn bè tin nhau, kiểm tra nhẹ | Server. Kiểm tra chặt |
+| Lưu thế giới | Local: `localStorage`/IndexedDB hoặc DevTool storage (như hiện nay) | **Trên host** (file hoặc IndexedDB của host) | Cơ sở dữ liệu trên server |
+| Lưu nhân vật (`PlayerState`) | Cùng save local | Trên host, khoá bằng `playerKey` của từng người | Trên server, gắn tài khoản |
+| Số người | 1 | 2 đến 4 (xem A.3, thử lên cao hơn sau) | 2 đến 4 mỗi phòng. Một thế giới chung nhiều người: xem A.5 |
+| Chi phí | 0 | 0 | VPS ở Việt Nam |
+
+**Điều quan trọng nhất: Offline cũng chạy qua `server-core`**, dưới dạng "host nhúng" một người với `LocalTransport`. Chỉ có một đường mã (code path) cho luật chơi. Rủi ro: hiệu năng offline và lỗi hồi quy khi chuyển. Cách giảm: giữ đường chạy `MonsterField` cục bộ hiện nay cho tới khi `server-core` qua hết test tương đương, rồi mới đổi.
+
+Giao diện transport (ý tưởng, chưa viết code):
+
+```
+interface GameTransport {
+  connect(auth): Promise<Session>        // Local: tạo phòng nhúng. LAN/Global: mở WebSocket
+  send(cmd)                              // lệnh người chơi
+  onSnapshot(cb), onDelta(cb), onEvent(cb)
+  close()
+}
+```
+
+UI và `client-net` chỉ biết `GameTransport`. Thêm chế độ thứ tư sau này (ví dụ host trong trình duyệt bằng WebRTC) chỉ là thêm một lớp transport.
+
+### 3A.1 "LAN peer to peer" nghĩa là gì
+
+Ở đây hiểu là **một máy làm host, các máy khác nối vào host** (host có thẩm quyền), không phải lưới ngang hàng mà mỗi máy tự mô phỏng. Lưới ngang hàng thuần cần lockstep, mà mục 3.1 đã giải thích vì sao không chọn.
+
+Host có hai lựa chọn kỹ thuật, cần bạn quyết (câu hỏi 4):
+
+- **A. Host là desktop/Node (đề xuất).** Dễ, ổn định, bất kỳ trình duyệt nào trong LAN cũng vào được qua `http://IP-host:cổng`.
+- **B. Host là một tab trình duyệt** (WebRTC DataChannel, báo hiệu bằng QR hoặc dán mã tay). Không cần cài gì, nhưng: tab nền bị trình duyệt làm chậm timer khiến cả thế giới giật khi host chuyển tab; Chrome che địa chỉ LAN bằng mDNS nên đôi khi hai thiết bị không thấy nhau; cần thao tác đổi mã thủ công. Chỉ nên thử sau khi A chạy.
+
+### 3A.2 Lưu và chuyển save giữa các chế độ
+
+Đổi schema save lên bản 3, tách hai loại tài liệu: `world` (thế giới chung) và `character` (`PlayerState`). Mỗi tài liệu có số phiên bản schema và hàm nâng cấp (migration) từ schema 2. Save offline hiện nay đọc được và được nâng cấp thành `world` + một `character`.
+
+| Từ → Tới | Cách | Kiểm soát |
+| --- | --- | --- |
+| Offline → LAN | "Mang nhân vật vào phòng": gửi `character` lên host. Thế giới offline không đi cùng | Host quyết bật hay tắt nhận nhân vật ngoài. Bạn bè tin nhau nên mặc định bật |
+| LAN → Offline | "Xuất nhân vật": bản sao `character` của người đó. Thế giới chung ở lại host | Bản sao, không đồng bộ ngược |
+| Offline/LAN → Global | "Nhập nhân vật" một lần lúc tạo nhân vật. Server kiểm tra hợp lệ và giới hạn (ví dụ trần cấp, vàng, vật phẩm hiếm) hoặc cho bắt đầu từ đầu | Đây là cửa gian lận lớn nhất. Quyết định ở câu hỏi 5 |
+| Global → Offline/LAN | "Tải nhân vật" thành bản sao chỉ đọc hoặc bản sao chơi riêng, không đồng bộ ngược | Tuỳ chọn. Có thể để sau |
+| Giữa hai thiết bị cùng chế độ offline | Xuất/nhập file như hiện nay, hoặc dùng tài khoản Global | Không đổi |
+
+Không có đồng bộ liên tục giữa các chế độ ở bản đầu. Mỗi nhân vật "thuộc" một chế độ tại một thời điểm, chuyển bằng xuất/nhập, để khỏi phải giải quyết xung đột hai bản cùng thay đổi. Đồng bộ nền hai chiều là bước sau và cần quy tắc xung đột riêng.
+
+### 3A.3 Ping và đặt server ở Việt Nam
+
+Server đặt ở Việt Nam thay cho Singapore cho người chơi trong nước: ping thường chỉ vài chục ms so với mức cao hơn khi đi quốc tế, và game có chiến đấu thời gian thực nên điều này đáng giá. Hệ quả:
+
+- Chọn nhà cung cấp trong nước có đường truyền nội địa tốt (Viettel IDC, VNPT, FPT, VinaHost...). Người chơi khác nhà mạng nên thử ping giữa các nhà mạng trước khi chốt.
+- Người chơi ở nước ngoài sẽ ping cao hơn. Nếu quan trọng thì cần thêm vùng, nhưng không nằm trong bản đầu.
+- Nhà cung cấp trong nước thường cho băng thông trong nước rộng, nhưng có thể giới hạn tốc độ quốc tế. Cần kiểm tra điều khoản băng thông và hạn mức trước khi thuê.
+- Chứng chỉ TLS, tên miền `.vn` hoặc quốc tế, và quy định lưu dữ liệu người dùng tại Việt Nam là việc cần xem trước khi mở công khai (xem rủi ro mục 5).
 
 ### 3.1 Server có thẩm quyền, không lockstep
 
@@ -61,7 +124,7 @@ Client (trình duyệt/desktop)          Server (Node, headless)
 - Kiểu tin được mô tả bằng TypeScript trong một gói riêng `packages/net-protocol`, dùng chung cho client và server, kèm kiểm tra schema ở server (không tin dữ liệu từ client).
 - WebRTC: **không dùng ở bản đầu.** Cần máy chủ báo hiệu và STUN/TURN, thêm độ phức tạp mà 2 đến 4 người không cần.
 
-### 3.3 Coop LAN trên trình duyệt và desktop
+### 3.3 Coop LAN trên trình duyệt và desktop (chế độ LAN)
 
 Trình duyệt không gửi được UDP broadcast hay mDNS, nên "tự động tìm" thuần trình duyệt là không có. Ngoài ra trang `https` không được mở `ws://` tới IP LAN (mixed content), còn trang LAN `http` thì được. Vì vậy:
 
@@ -72,7 +135,7 @@ Trình duyệt không gửi được UDP broadcast hay mDNS, nên "tự động 
 
 Chủ phòng chạy cả client lẫn server trên một máy: server trong tiến trình Node riêng (desktop) hoặc worker (chưa chắc thực hiện được trong trình duyệt thuần, vì vậy host trong trình duyệt **không** nằm trong kế hoạch bản đầu).
 
-### 3.4 Server chung (online công khai)
+### 3.4 Server chung (chế độ Global, đặt ở Việt Nam)
 
 Cùng mã server như LAN, chạy trên VPS, đặt sau TLS (`wss://`). Thêm so với LAN: tài khoản (tái dùng đăng nhập từ `server.mjs`), danh sách phòng/mã mời, lưu thế giới bền vững, giới hạn tốc độ, giám sát.
 
@@ -84,9 +147,9 @@ Một tiến trình Node chứa nhiều phòng. Mỗi phòng 2 đến 4 người
 | --- | --- | --- |
 | `packages/sim` (giữ) | Bỏ `useSaveSync.ts` và `localRepository.ts` ra gói riêng. RNG có seed thay `Math.random`/`Date.now` ở ba chỗ. Tách `VillageState` thành `WorldState` (chung) và `PlayerState` (riêng) | Không import gì ngoài `content`. Chạy được trong Node |
 | `packages/net-protocol` (mới) | Kiểu tin, mã hoá, kiểm tra schema, số phiên bản | Chỉ kiểu và hàm thuần |
-| `packages/server-core` (mới) | Phòng, vòng tick, nhận lệnh, kiểm tra, snapshot/delta, lưu. Chiến đấu headless | Chỉ phụ thuộc `sim`, `net-protocol`. Không biết gì về HTTP |
+| `packages/server-core` (mới) | Phòng, vòng tick, nhận lệnh, kiểm tra, snapshot/delta, lưu. Chiến đấu headless. Chạy nhúng trong client (Offline), trong host (LAN) hoặc trên server (Global) | Chỉ phụ thuộc `sim`, `net-protocol`. Không biết gì về HTTP |
 | `apps/server` (mở rộng) | HTTP, WebSocket, tài khoản, TLS ở lớp ngoài, phục vụ web client cho chế độ LAN | Chỉ gọi `server-core` |
-| `packages/client-net` (mới) | Kết nối, dự đoán, nội suy, hàng đợi lệnh, nối lại | Giao diện giống `repository.ts`, UI không biết là mạng hay local |
+| `packages/client-net` (mới) | `GameTransport` với `LocalTransport` (offline nhúng), WebSocket (LAN, Global). Dự đoán, nội suy, hàng đợi lệnh, nối lại | Giao diện giống `repository.ts`, UI không biết là mạng hay local |
 | `packages/runtime` | Vẽ nhiều người chơi, quái nhận trạng thái ngoài thay vì tự chạy AI khi ở chế độ mạng | Chế độ offline vẫn chạy `MonsterField` cục bộ |
 | `packages/ui` | Danh sách người trong phòng, trò chuyện, màn hình tạo/vào phòng, trạng thái kết nối | Thêm vào `VillageRpg.tsx` (hiện đã có Offline/Online) |
 | `packages/platform` | Thêm lấy IP LAN, mDNS (chỉ desktop) | Đi qua `PlatformSdk` như cũ |
@@ -121,19 +184,20 @@ Trình duyệt làm chủ phòng, WebRTC, ghép trận tự động, bảng xế
 
 ## 7. Các mốc và ước tính
 
-Ước tính là số tuần công của một người, có Claude hỗ trợ viết code, chưa gồm thời gian chờ duyệt. Khoảng ước tính rộng vì chưa kiểm chứng hết ở M0.
+Ước tính (đã tính cả chế độ Offline chạy qua `server-core` và lưu giữa ba chế độ) là số tuần công của một người, có Claude hỗ trợ viết code, chưa gồm thời gian chờ duyệt. Khoảng ước tính rộng vì chưa kiểm chứng hết ở M0.
 
 | Mốc | Nội dung | Kết quả kiểm tra được | Ước tính |
 | --- | --- | --- | --- |
 | M0 | Khảo sát sâu và dựng lưới an toàn: bộ test deterministic (chạy cùng seed hai lần ra cùng kết quả), đo kích thước snapshot, xác nhận `world`/`worldgen` deterministic | `npm test` có thêm test tất định, báo cáo đo | 2 đến 4 ngày |
 | M1 | Dọn `sim`: RNG có seed, tách file lưu trữ, tách `WorldState`/`PlayerState`, chạy được trong Node | Toàn bộ test cũ xanh, script Node chạy một ngày game không cần trình duyệt | 1 đến 2 tuần |
-| M2 | Server-core + giao thức: một phòng, vòng tick, một người chơi, lệnh nông trại qua mạng, snapshot/delta | Một client chơi nông trại qua WebSocket như offline | 1 đến 1,5 tuần |
+| M2 | `server-core` + giao thức + giao diện `GameTransport` với hai bản: `LocalTransport` (offline nhúng) và WebSocket. Một phòng, vòng tick, một người chơi, lệnh nông trại, snapshot/delta | Cùng một lõi chơi nông trại được ở offline (không mạng) và qua WebSocket, kết quả giống nhau | 1,5 đến 2 tuần |
 | M3 | Nhiều người chơi: di chuyển có dự đoán, vẽ người khác, tài nguyên chung, tương tác tránh xung đột (hai người cùng chặt một cây) | 2 trình duyệt cùng thấy và tác động lên một làng | 1 đến 1,5 tuần |
 | M4 | Chiến đấu headless: quái nhiều mục tiêu, tick cố định, boss, rơi đồ, chia kinh nghiệm | 2 người đánh chung một boss, kết quả như nhau ở cả hai máy | 1 đến 2 tuần |
-| M5 | Coop LAN: chế độ chủ phòng, phục vụ web client, mã phòng, QR, mDNS desktop, cốt truyện và hội thoại theo phòng | 2 máy trong LAN chơi qua chương mở đầu | 3 đến 5 ngày |
-| M6 | Server chung: tài khoản, phòng và mã mời, lưu bền, giới hạn tốc độ, TLS, triển khai, giám sát | Chơi qua Internet với bạn bè, không mất dữ liệu khi khởi động lại | 1 đến 2 tuần, cộng chi phí hosting hằng tháng |
+| M5 | Chế độ LAN: chủ phòng, phục vụ web client, mã phòng, QR, mDNS desktop, lưu thế giới trên host, cốt truyện và hội thoại theo phòng | 2 máy trong LAN chơi qua chương mở đầu | 3 đến 5 ngày |
+| M5b | Lưu và chuyển save giữa ba chế độ: schema 3 (`world` + `character`), migration từ schema 2, xuất/nhập nhân vật (mục 3A.2) | Save offline cũ mở được, nhân vật đi LAN rồi xuất về offline không mất dữ liệu | 4 đến 6 ngày |
+| M6 | Chế độ Global (server ở Việt Nam): tài khoản, phòng và mã mời, lưu bền, giới hạn tốc độ, TLS, triển khai, giám sát, kiểm tra nhập nhân vật | Chơi qua Internet với bạn bè, không mất dữ liệu khi khởi động lại | 1 đến 2 tuần, cộng chi phí hosting hằng tháng |
 
-Tổng M0 đến M5: khoảng 5 đến 8 tuần. M6 thêm 1 đến 2 tuần.
+Tổng M0 đến M5b: khoảng 6 đến 9 tuần. M6 thêm 1 đến 2 tuần. Một thế giới chung rất đông (Phụ lục A.5) là khối việc riêng, ước tính thêm 2 đến 4 tuần cộng thiết kế lại đất đai và tài nguyên, không tính ở đây.
 
 Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo số đo thật), kết thúc M3 (đã đủ để quyết định có đáng đầu tư chiến đấu M4 không), và **trước M6** (có chi phí hosting thật và bề mặt tấn công công khai).
 
@@ -145,14 +209,17 @@ Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo
 
 ## 9. Câu hỏi cần người chơi quyết
 
-1. **Quy mô:** 2 người hay tối đa 4 người mỗi thế giới? (Đề xuất: 4, thiết kế cho 2 đến 4.)
-2. **Của chung hay của riêng:** đồng ý mặc định ở mục 4 (đất, cốt truyện, quái là chung; vàng, túi đồ, kỹ năng là riêng)? Hai người có được có nông trại riêng trong cùng làng không?
-3. **Cốt truyện:** tiến độ chương chung cho cả phòng, hay mỗi người một tiến độ? (Đề xuất: chung, ngoại truyện riêng.)
-4. **Chủ phòng LAN:** chạy bằng bản desktop/DevTool plugin, hay chấp nhận lệnh `npm run host` cho bản đầu? Trình duyệt thuần làm chủ phòng không có trong kế hoạch.
-5. **Server chung:** có làm công khai (cho người lạ vào) hay chỉ bạn bè với mã mời? Ngân sách hosting hằng tháng nào chấp nhận được? Bản chỉ bạn bè rẻ và ít rủi ro hơn nhiều.
-6. **Mang nhân vật offline vào phòng chung:** có cho không? Nếu có, chấp nhận giới hạn để tránh gian lận (đưa nhân vật lên ở mức đầu).
-7. **Chống gian lận:** chỉ bạn bè chơi với nhau (nới lỏng, làm nhanh hơn), hay công khai (kiểm tra chặt)?
-8. **Thứ tự ưu tiên:** làm LAN trước (M5 sớm) hay online trước? (Đề xuất: LAN trước vì không tốn hosting và kiểm tra được kiến trúc.)
+Đã chốt: ba chế độ Offline, LAN (một máy host), Global (Việt Nam). Còn cần quyết:
+
+1. **Offline qua `server-core`:** đồng ý cho Offline cũng chạy qua lõi dùng chung (một đường mã, đổi lại cần giữ đường cũ cho tới khi test tương đương xanh)? (Đề xuất: đồng ý.)
+2. **Quy mô mỗi phòng:** 2 đến 4 người cho LAN và phòng riêng, còn "một world chung 100 người" có là mục tiêu thật hay chỉ là câu hỏi tham khảo? Nếu là mục tiêu thì cần thiết kế lại đất đai và tài nguyên (A.5), không chỉ kỹ thuật.
+3. **Của chung hay của riêng:** đồng ý mặc định ở mục 4 (đất, cốt truyện, quái là chung; vàng, túi đồ, kỹ năng là riêng)? Hai người có được nông trại riêng trong cùng làng không? Hiện chỉ có 3 mảnh đất (A.5).
+4. **Host LAN là gì:** bản desktop/DevTool plugin hoặc `npm run host` (đề xuất, dễ và ổn định), hay phải là một tab trình duyệt qua WebRTC (mục 3A.1, nhiều rủi ro, để sau)?
+5. **Chuyển nhân vật giữa chế độ:** cho mang nhân vật Offline/LAN lên Global không? Nếu có, nhập nguyên vẹn hay giới hạn (trần cấp, vàng, đồ hiếm) hay bắt đầu từ đầu? Đây là cửa gian lận lớn nhất.
+6. **Global công khai hay chỉ bạn bè với mã mời?** Công khai: kiểm tra chặt hơn, rủi ro DoS và pháp lý hơn. Chỉ bạn bè: rẻ, đơn giản.
+7. **Nhà cung cấp và ngân sách ở Việt Nam:** chọn nhà mạng nào (Viettel IDC, VNPT, FPT, VinaHost...), ngân sách hosting hằng tháng nào chấp nhận? Cần bạn hoặc tôi so sánh gói thật trước khi thuê.
+8. **Cốt truyện:** tiến độ chương chung cho cả phòng hay mỗi người một tiến độ? (Đề xuất: chung, ngoại truyện riêng.)
+9. **Thứ tự:** làm Offline-qua-lõi và LAN trước (M1 đến M5b, không tốn hosting), Global sau. (Đề xuất như vậy.)
 
 ## 10. Việc tiếp theo nếu được duyệt
 
@@ -162,7 +229,7 @@ Bắt đầu từ M0 (vài ngày, chi phí thấp), rồi gửi báo cáo số �
 
 Nhãn: **[ĐO]** là số đo bằng cách chạy sim thật (`MonsterField`, `advance`, `findPath`) trong Node, **[SUY]** là suy luận từ số đo, **[GIẢ ĐỊNH]** là chưa đo được vì phần đó chưa tồn tại (server, nhiều người chơi).
 
-Máy đo: container 4 vCPU Xeon 2,1 GHz, Node 22. Gần với một VPS nhỏ đến vừa. Script: `docs/online/bench/load-bench.ts` và `load-bench-wire.ts`, build bằng esbuild như `npm run story-map` (alias `@starlight/content` và `@starlight/sim` trỏ vào `packages/*/src`).
+Máy đo: container 4 vCPU Xeon 2,1 GHz, Node 22. Gần với một VPS nhỏ đến vừa. Script: `docs/online/bench/load-bench.ts`, `load-bench-wire.ts` (A.1) và `load-test-server.ts`, `load-test-bots.ts` (A.5; cần gói `ws`), build bằng esbuild như `npm run story-map` (alias `@starlight/content` và `@starlight/sim` trỏ vào `packages/*/src`).
 
 ### A.1 Số đo
 
@@ -203,7 +270,9 @@ Node chạy tick trong một luồng, nên một tiến trình dùng một lõi.
 
 Băng thông theo tháng: một người chơi 2 giờ mỗi ngày ~ 2,2 GB xuống mỗi tháng, tức một VPS 1 TB tải nổi hàng trăm người chơi thường xuyên. Với nhóm bạn bè (chục người) không đáng kể.
 
-Hạn chế thật sự có thể là độ trễ (vị trí máy chủ gần người chơi) chứ không phải tài nguyên. Chọn vùng gần Việt Nam (Singapore) cho ping dưới 50 ms.
+Hạn chế thật sự có thể là độ trễ chứ không phải tài nguyên. Server đặt trong nước (xem mục 3A.3) để ping thấp cho người chơi Việt Nam.
+
+**Giá tham khảo tại Việt Nam (chưa kiểm chứng cấu hình, chỉ là tín hiệu cỡ giá):** trang so sánh `whtop.com` liệt kê gói nền tảng của các nhà cung cấp trong nước từ khoảng 216.000 đến 299.000 VND/tháng (ví dụ Viettel IDC "T1.Base 02", HostingViet "Cloud VPS Basic 2") và gói cloud 2 GB của VinaHost khoảng 24 USD/tháng. Chưa xác nhận số vCPU, RAM, băng thông của từng gói, nên cần xem trang chính của nhà cung cấp trước khi quyết. Nguồn: [Viettel IDC T1.Base 02](https://www.whtop.com/plans/viettelidc.com.vn/147274), [HostingViet Cloud VPS Basic 2](https://www.whtop.com/plans/hostingviet.vn/124498), [VinaHost Cloud 2G](https://www.whtop.com/plans/vinahost.vn/88876).
 
 ### A.4 Điều chưa đo, sẽ đo khi làm
 
@@ -211,3 +280,54 @@ Hạn chế thật sự có thể là độ trễ (vị trí máy chủ gần ng
 - Kích thước `VillageState` khi chơi lâu (khám phá bản đồ, nhiệm vụ, nhà cửa). Đo trên save thật của bạn (nếu bạn cho phép) thay vì state mới.
 - Chi phí lưu bền (ghi file hoặc cơ sở dữ liệu mỗi 30 giây mỗi thế giới): với state ~7 KB là rất nhỏ, nhưng cần xác nhận khi thế giới chung có nhiều dữ liệu hơn.
 - Thế giới sau cập nhật tách trạng thái chung và riêng sẽ có kích thước khác.
+
+### A.5 Một thế giới chung 100 người cùng lúc
+
+Câu hỏi: nếu 100 người chơi cùng lúc trong **một** world chung thì sao. Có đo bằng bot thật qua WebSocket.
+
+**Cách đo [ĐO]:** một server Node (`docs/online/bench/load-test-server.ts`) giữ một world, 100 bot (`load-test-bots.ts`, tiến trình riêng) nối WebSocket qua loopback, mỗi bot gửi lệnh di chuyển 20 lần/giây (server kiểm tra tốc độ và `walkable`). Server chạy tick 20 Hz, gửi bản tin 10 Hz cho từng người theo **vùng quan tâm** (chỉ gửi người và quái trong 20 ô), có đo CPU tiến trình, trễ vòng lặp sự kiện, byte gửi. 148 quái (tổng `max` của các vùng spawn mở ở giai đoạn 3) được tính chi phí AI như đang đuổi một người, cộng tìm mục tiêu gần nhất cho mỗi quái. Chạy 20 giây mỗi kịch bản trong container 4 vCPU, bot và server dùng chung máy.
+
+| Kịch bản (100 bot, AOI 20 ô, snapshot 10 Hz) | CPU server | Tick sim (trung bình / p99) | Vòng gửi cho 100 người (trung bình / p99) | Trễ vòng lặp p99 | Băng thông ra | Người trong AOI |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rải khắp bản đồ | 17% một lõi | 3,2 / 8,1 ms | 1,6 / 6,4 ms | 5 ms | 305 KB/s (3 KB/s mỗi người) | ~7 |
+| Tụ tập một chỗ (cả 100 trong vùng 20 x 20 ô, ví dụ giữa làng) | 17% | 3,0 / 7,1 ms | 2,2 / 6,8 ms | 5 ms | **1.416 KB/s (14 KB/s mỗi người, bản tin ~1,45 KB)** | ~70 |
+| Tụ tập, chỉ gửi 30 người gần nhất | 19% | 3,0 / 7,1 ms | 3,7 / 10,9 ms | 6 ms | 862 KB/s (8,6 KB/s mỗi người) | 30 |
+| Đối chiếu: 20 bot, tụ tập | 14% | 2,7 / 8,1 ms | 0,5 / 2,1 ms | 4 ms | 119 KB/s (6 KB/s mỗi người) | 15 |
+
+Lên server: ~100 KB/s cho cả 100 người (~1 KB/s mỗi người). RSS tiến trình 85 đến 103 MB.
+
+**Đọc kết quả:**
+- **CPU không phải điểm nghẽn của 100 người.** Khoảng 17 đến 19% một lõi, tick và vòng gửi đều dưới 50 ms (ngân sách tick 20 Hz) với dư rất lớn. Gấp đôi hoặc gấp ba cho phần chưa đo (xem bên dưới) vẫn ở khoảng 40 đến 60% một lõi.
+- **Điểm nghẽn là băng thông khi đông người tụ lại**, tăng theo bình phương: mỗi người thấy N-1 người khác. 100 người tụ tập ~1,4 MB/s (~11 Mbps) chỉ cho vị trí và quái, chưa có sự kiện. Giới hạn số người hiển thị mỗi bản tin cho giảm một phần ba, nhưng tốn thêm CPU sắp xếp.
+- Băng thông theo tháng nếu 100 người luôn có mặt: kịch bản rải ~1,1 GB/giờ, kịch bản tụ tập ~5 GB/giờ. Giả sử tụ tập 4 giờ mỗi ngày: ~20 GB/ngày, ~600 GB/tháng. Cần xem hạn mức băng thông của nhà cung cấp trong nước.
+
+**Điều chưa mô phỏng (là suy luận / cận dưới, số thật sẽ cao hơn) [GIẢ ĐỊNH]:**
+- AI quái nhiều mục tiêu thật (hiện `MonsterField` chỉ một mục tiêu; tôi chỉ tính chi phí xấp xỉ).
+- Sự kiện chiến đấu (đánh trúng, rơi đồ, hiệu ứng) từ 100 người, lệnh nông trại, chế tạo, trò chuyện. Tính thêm +50% băng thông và vài chục % CPU.
+- Va chạm giữa người chơi, kiểm tra chống gian lận, ghi lưu từng người, TLS, và gửi qua mạng thật (đo qua loopback nên chưa gồm độ trễ, mất gói, phụ phí card mạng).
+- Bản tin hiện là toàn bộ AOI, không phải delta, và JSON, chưa nén hay nhị phân. Nhị phân và delta có thể giảm băng thông ~3 đến 5 lần.
+
+**Kiến trúc cần đổi để chịu 100 người (nếu là mục tiêu thật):**
+
+| Việc | Lý do | Mức |
+| --- | --- | --- |
+| Vùng quan tâm (interest management) theo lưới ô | Bắt buộc. Đã dùng AOI 20 ô trong bench, nhưng bench dùng duyệt thẳng O(N x M); ở quy mô lớn dùng lưới băm (spatial hash) | Đã cần ở M3 |
+| Delta thay vì toàn bộ snapshot, nhị phân | Giảm băng thông 3 đến 5 lần | M3 đến M4 |
+| Giới hạn số thực thể hiển thị mỗi người (ví dụ 30 đến 40 người gần nhất, người xa vẽ thưa hoặc ẩn) và hạ tần suất cho thực thể xa | Chặn tăng bình phương khi đông người tụ lại | M4 |
+| Tick nhiều mục tiêu cho quái, giới hạn A* mỗi tick và ngân sách thời gian | Tránh tick vọt vì đường đi (4 đến 8 ms mỗi lần) | M4 |
+| Tách luồng gửi tin (worker) và nén ở mức WebSocket | Nếu CPU gửi thành nghẽn khi thật | Chỉ khi đo thấy cần |
+| Chia kênh (channel/instance): nhiều bản sao của world, mỗi bản 30 đến 50 người, người chơi chọn hoặc tự cân bằng | **Cách ưu tiên** thay vì ép 100 vào một | Thiết kế ở M2, làm ở M6 |
+| Chia theo vùng bản đồ (spatial shard) nhiều tiến trình, chuyển người qua biên | Chỉ khi cần vượt 300 đến 500 người một world. Rất phức tạp (biên, chuyển giao, đồng bộ trạng thái chung) | Không đề xuất |
+
+**Vấn đề thiết kế game, không phải kỹ thuật (quan trọng hơn):**
+- Chỉ có **3 mảnh đất** (`PARCELS`: `home`, `south`, `east`) trong 96 x 216 ô. 100 người cần 100 chỗ trồng. Phải tạo đất riêng cho từng người (đảo hay khu riêng) hoặc chia theo vùng.
+- Tài nguyên (1.917 điểm tài nguyên trong bản đồ) và quái (148 con) bị tranh chấp. Người đông thì quái và boss bị giết sạch ngay, nên cần tuỳ biến tốc độ hồi và cơ chế chia phần (mỗi người có bản boss riêng hoặc "phần thưởng theo đóng góp").
+- Cốt truyện và hội thoại theo từng người, một thế giới chung với cốt truyện chung không hợp với 100 người (ai quyết định lựa chọn? xem câu hỏi 8).
+- Kinh tế chung (giá chợ, `demandFactor`) đang là của một người. Với 100 người cần mô hình thị trường chung.
+
+**Cỡ VPS cho 100 người trong một world [SUY, từ bench trên]:**
+- CPU: bench 17 đến 19% một lõi. Có đệm cho phần chưa đo: giữ trong 50 đến 60% của một lõi. Hai vCPU là đủ, một lõi chạy sim, lõi còn lại cho hệ điều hành, TLS và lưu.
+- RAM: 2 GB dư (tiến trình dưới 150 MB, thêm lưu bền và đệm gửi).
+- Băng thông: kênh 20 đến 50 Mbps ổn định để chịu đỉnh tụ tập (~11 Mbps nếu chưa nén và chưa delta, ~3 Mbps nếu có delta và nhị phân), cộng hạn mức tháng như trên.
+- Ping: ở Việt Nam, vài chục ms trong nước (xem 3A.3).
+- Kết luận: **một VPS 2 vCPU, 2 GB ở trong nước chịu được 100 người ở mức kỹ thuật**, chi phí cỡ 10 đến 25 USD/tháng theo giá tham khảo ở A.3. Việc khó là thiết kế game và nhiều người tụ tập, không phải tài nguyên máy.
