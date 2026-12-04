@@ -54,7 +54,7 @@ export class GameClient {
   private readonly timeoutMs: number;
   readonly others = new Interpolator();
   private snap: ClientSnapshot = { status: 'idle', error: null, playerId: null, state: null, me: null };
-  /** Server events (harvests, level ups...) for the UI to show. */
+  /** Events the server produced by itself while time passed (new day, crop ready). Events from your own commands come back in the command's result instead. */
   onEvents: ((events: VillageEvent[]) => void) | null = null;
 
   constructor(private opts: GameClientOptions) {
@@ -153,7 +153,6 @@ export class GameClient {
         clearTimeout(p.timer);
         this.pending.delete(m.seq);
         p.res(m.ok ? { ok: true, events: m.events } : { ok: false, reason: m.reason });
-        if (m.ok) this.onEvents?.(m.events);
         break;
       }
       case 'error':
