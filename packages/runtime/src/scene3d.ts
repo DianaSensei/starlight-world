@@ -116,6 +116,8 @@ export class Scene3D {
     await app.init({ resizeTo: host, backgroundColor: 0x1a2716, antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
     app.ticker.stop(); // we render in step with the 2D canvas
     host.appendChild(app.canvas);
+    // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
+    await new Promise<void>((r) => setTimeout(r, 50));
     app.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
     // Contact shadows (SSAO), glow (bloom) and smooth edges (FXAA), then an ACES curve for a filmic, less flat picture.
     const ssao = new SsaoEffect({ radius: 0.9, intensity: 1.5, samples: 12 });
