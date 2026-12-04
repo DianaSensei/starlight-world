@@ -23,6 +23,11 @@ export const COMMAND_KINDS = [
   'rent', 'buyLand', 'payRent',
   'claimTask',
   'gather',
+  // Social, dialogue and story: a place is checked by the server (sim/anchors).
+  'talk', 'gift', 'deliver', 'turnin', 'choose', 'solve', 'visit', 'storySeen',
+  // Tools and gear: only your own state.
+  'equip', 'unequip', 'dismantle', 'enhance', 'heal', 'learnSkill', 'setHotbar', 'useSkill', 'dodge', 'feedLira',
+  'faction', 'factionBuy', 'factionClaim', 'setArea', 'explore',
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
@@ -99,7 +104,7 @@ export function parseClientMessage(raw: unknown): Parsed {
   }
 }
 
-/** Fields of an action must be plain short strings, finite numbers or flat number arrays: no nesting, no surprises. */
+/** Fields of an action must be plain short strings, finite numbers flat number arrays, or null for `skill` (an empty hotbar slot): no nesting, no surprises. */
 function shapeOk(a: Record<string, unknown>): boolean {
   const keys = Object.keys(a);
   if (keys.length > 8) return false;
@@ -110,8 +115,10 @@ function shapeOk(a: Record<string, unknown>): boolean {
       if (x.length > 64) return false;
     } else if (typeof x === 'number') {
       if (!Number.isFinite(x)) return false;
-    } else if (typeof x === 'boolean') {
+    } else if (typeof x === 'boolean' || (x === null && k === 'skill')) {
       continue;
+    } else if (Array.isArray(x)) {
+      if (x.length > 64 || !x.every((n) => typeof n === 'number' && Number.isFinite(n))) return false;
     } else return false;
   }
   return true;
