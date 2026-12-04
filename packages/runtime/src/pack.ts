@@ -11,26 +11,20 @@
 import { Container3D, Model3D, type Scene3DSource } from '@pixi/3d';
 import { Assets } from 'pixi.js';
 import barn from './pack/barn.glb?inline';
-import fenceGate from './pack/fence_gate.glb?inline';
 import fenceSection from './pack/fence_section.glb?inline';
-import forge from './pack/forge.glb?inline';
 import houseLarge from './pack/house_large.glb?inline';
 import houseSmall from './pack/house_small.glb?inline';
-import marketStall from './pack/market_stall.glb?inline';
 import well from './pack/well.glb?inline';
 
-const URLS = { barn, fence_gate: fenceGate, fence_section: fenceSection, forge, house_large: houseLarge, house_small: houseSmall, market_stall: marketStall, well } as const;
+const URLS = { barn, fence_section: fenceSection, house_large: houseLarge, house_small: houseSmall, well } as const;
 export type PackName = keyof typeof URLS;
 
 /** Footprint of each model in metres (width along x, depth along z), from the pack's manifest. */
 const SIZE: Record<PackName, [number, number]> = {
   barn: [8.119, 11],
-  fence_gate: [2.52, 0.12],
   fence_section: [2.52, 0.12],
-  forge: [7, 6.093],
   house_large: [9.3, 8.074],
   house_small: [7, 6.013],
-  market_stall: [3.4, 2.527],
   well: [2, 1.701],
 };
 
