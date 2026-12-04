@@ -21,7 +21,10 @@ import { dayMs } from '@starlight/sim/clock';
 import { goodsLabel } from './farm/SocialHud';
 import { SmallButton } from './farm/FarmHud';
 import { needName } from './farm/SocialHud';
+import type { FrameState } from '@starlight/runtime/renderer';
 import { useVillage } from './farm/useVillage';
+import { useNetworkVillage } from './farm/useNetworkVillage';
+import type { GameClient } from '@starlight/client-net';
 import { CONTENT } from '@starlight/content/content';
 import { areaAt } from '@starlight/sim/weather';
 import { hazardById } from '@starlight/sim/hazards';
@@ -49,9 +52,11 @@ interface Props {
   initial: SaveData;
   onExit(): void;
   sdk: PluginSdk;
+  /** Set when playing on a server (LAN / Global): the server owns time and state. Constant for the life of the screen. */
+  network?: GameClient;
 }
 
-export function GameScreen({ world, repo, initial, onExit, sdk }: Props) {
+export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props) {
   const sync = useSaveSync(repo, initial);
   const { save, update } = sync;
   const keysRef = useRef(new Set<string>());
@@ -319,7 +324,17 @@ export function GameScreen({ world, repo, initial, onExit, sdk }: Props) {
     if (ready && !info.awayMs) flash(ready === 1 ? 'Một ô ruộng vừa chín' : `${ready} ô ruộng vừa chín`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const village = useVillage(save, update, sync.generation, onVillageEvents, world, tuning.timeScale);
+  // `network` never changes while the screen is mounted, so the hook order is stable.
+  /* eslint-disable react-hooks/rules-of-hooks */
+  const village = network ? useNetworkVillage(network, onVillageEvents) : useVillage(save, update, sync.generation, onVillageEvents, world, tuning.timeScale);
+  /* eslint-enable react-hooks/rules-of-hooks */
+  const othersRef = useRef<FrameState['others'] | null>(null);
+  useEffect(() => {
+    if (!network) return;
+    const id = setInterval(() => { othersRef.current = network.others.sample(Date.now()); }, 60);
+    return () => clearInterval(id);
+  }, [network]);
+  const onPosition = useCallback((pos: Vec2) => network?.move(pos.x, pos.y), [network]);
   const updates = useUpdates(sdk, async () => {
     // The app restarts after an update: make sure the latest state is stored.
     const v = village.get();
@@ -759,6 +774,8 @@ export function GameScreen({ world, repo, initial, onExit, sdk }: Props) {
         showTimers={showTimers}
         quality={renderQuality}
         onMoved={onMoved}
+        onPosition={network ? onPosition : undefined}
+        othersRef={network ? othersRef : undefined}
         onTalk={onTalk}
         farmRef={village.farmRef}
         onFarmTile={onFarmTile}
