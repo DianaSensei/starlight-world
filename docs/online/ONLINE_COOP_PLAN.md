@@ -681,7 +681,7 @@ Tức là băng thông upload **không còn là điểm nghẽn** về lý thuy�
 - **DDoS:** vẫn là rủi ro lớn nhất cho game công khai. Một đợt tấn công làm nghẽn đường truyền là cả nhà mất mạng.
 - **Điều khoản gói dân dụng:** nhiều gói gia đình ghi không dùng để chạy dịch vụ công khai. Cần hỏi FPT hoặc đọc hợp đồng. Đây là rủi ro bị khoá hoặc hạn chế dịch vụ khi lượng người chơi tăng.
 - **IP công cộng và mở cổng:** chưa rõ, cần kiểm tra (mục 2 bên dưới). Nếu là CGNAT thì không mở cổng vào được.
-- **Độ ổn định:** một đường truyền, một máy, một nguồn điện. Gián đoạn là cả server dừng. Hợp lý với bản thử, không hợp lý với dịch vụ công khai lâu dài.
+- **Độ ổn định:** một đường truyền, một máy, một nguồn điện. Gián đoạn là cả server dừng. **Bạn đã chốt không cần high availability tuyệt đối**, nên chấp nhận có lúc ngừng. Điều kiện tối thiểu để chấp nhận: sao lưu hằng ngày ra ngoài nhà, máy tự khởi động lại dịch vụ khi mất điện (systemd), client tự nối lại khi mất kết nối (đã có trong kế hoạch C.5), và thông báo trước khi bảo trì.
 
 **Kết luận cập nhật:** với FPT Sky và Ryzen 7, **bậc 1 đến 3 (đến ~200 CCU) có thể chạy tại nhà về mặt kỹ thuật** nếu đã kiểm tra IP và điều khoản. Từ bậc 4 trở đi (hoặc khi mở công khai rộng) nên có bảo vệ DDoS (dịch vụ che chắn phía trước hoặc colocation) và xin xác nhận bằng văn bản về điều khoản dịch vụ, vì rủi ro lúc đó là vận hành và điều khoản, không phải băng thông.
 
@@ -697,6 +697,35 @@ Tức là băng thông upload **không còn là điểm nghẽn** về lý thuy�
 **Dịch vụ che chắn hoặc tunnel phía trước** có thể giải quyết CGNAT và một phần DDoS, nhưng cần kiểm tra điều khoản băng thông cho lưu lượng WebSocket của game và độ trễ thêm vào. Tôi chưa kiểm chứng, không nên giả định là dùng được cho 500 CCU.
 
 **Đường nâng cấp ít rủi ro:** mini PC không bị phí. Khi tải thật vượt ~100 đến 150 CCU hoặc khi cần bảo vệ DDoS, có hai cách giữ nó có ích: đưa vào colocation nếu nhà cung cấp cho đặt máy nhỏ (cần hỏi, nhiều nơi chỉ nhận máy rack 1U), hoặc giữ làm máy dev, LAN host và dự phòng rồi thuê máy chủ riêng cho phần công khai (D.2 phương án B). Đây cũng là lý do mua mini PC là bước ít rủi ro nhất cho giai đoạn đầu.
+
+### D.7b Giải thích hai địa chỉ IP, và Cloudflare
+
+**Hai địa chỉ IP khác nhau chỗ nào (mục kiểm tra số 2):**
+- **IP trên trang quản trị của router (mục WAN)** là địa chỉ mà FPT cấp cho **router nhà bạn**.
+- **IP mà trang "IP của tôi" báo** là địa chỉ mà **Internet nhìn thấy** khi bạn truy cập từ nhà.
+- Hai số **giống nhau** và không thuộc dải riêng (10.x.x.x, 172.16 đến 172.31.x.x, 192.168.x.x, 100.64 đến 100.127.x.x): router có **IP công cộng thật**, người ngoài nối vào được nếu mở cổng.
+- Hai số **khác nhau**, hoặc số trên router là dải riêng như trên: nhà bạn nằm sau **CGNAT**, tức nhà mạng dùng chung một IP công cộng cho nhiều nhà. Khi đó người ngoài **không nối vào được** mini PC của bạn dù mở cổng trên router, trừ khi xin FPT cấp IP công cộng hoặc dùng tunnel như bên dưới.
+- Dù có IP công cộng thật, nó có thể **đổi theo thời gian** (IP động). Khi đó cần tên miền có cập nhật tự động (DDNS) hoặc xin IP tĩnh.
+
+**Cloudflare có giúp được không.** Có, và đúng hướng với game của bạn, vì giao thức game là WebSocket qua HTTPS. Dưới đây là điều tài liệu Cloudflare ghi và điều chưa rõ. Nguồn đọc: [WebSockets](https://developers.cloudflare.com/network/websockets/), [giới hạn kết nối](https://developers.cloudflare.com/fundamentals/reference/connection-limits/), [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/), [Spectrum](https://developers.cloudflare.com/spectrum/), [bảo vệ origin](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/).
+
+| Điều | Tài liệu nói gì | Ý nghĩa cho dự án |
+| --- | --- | --- |
+| WebSocket | Hỗ trợ trên **mọi gói**, kể cả Free. Cloudflare đóng kết nối nếu không có dữ liệu hai chiều trong một khoảng thời gian (**không nêu số giây**), khuyến nghị gửi ping/pong định kỳ. Khi Cloudflare triển khai bản mới có thể ngắt kết nối WebSocket | Cần ping/pong trong giao thức và client tự nối lại (đã có trong C.5) |
+| Cloudflare Tunnel | Chương trình `cloudflared` trên server tạo kết nối **chỉ đi ra** tới Cloudflare, "không cần cổng mở vào, không cần IP công cộng", ẩn IP thật của server. Có trên mọi gói | **Giải quyết CGNAT** (tài liệu không nhắc CGNAT, nhưng vì chỉ kết nối đi ra nên về thiết kế không cần IP công cộng, đây là suy luận của tôi) và ẩn IP nhà bạn khỏi kẻ tấn công |
+| Chống DDoS | Áp dụng cho lưu lượng đi qua proxy của Cloudflare. Tunnel được xếp là cách bảo vệ "rất an toàn" cho server gốc | Giảm đáng kể rủi ro DDoS lớn nhất ở nhà, miễn là IP nhà không bị lộ (xem bên dưới) |
+| Spectrum (proxy cho TCP/UDP bất kỳ) | Cần gói trả phí, ứng dụng TCP/UDP tuỳ ý cần Enterprise | **Không cần**: WebSocket đi qua proxy thường. Chỉ cần nếu sau này dùng UDP hay WebRTC |
+| WAF | Chỉ kiểm tra yêu cầu HTTP ban đầu (nâng cấp lên WebSocket), không kiểm tra từng tin nhắn sau đó | **Giới hạn tốc độ và chống lạm dụng ở tầng game vẫn là việc của server** |
+| Giới hạn băng thông, điều khoản cho lưu lượng WebSocket nặng ở gói Free | **Các trang tôi đọc không nêu** | **Chưa biết.** 500 CCU có thể là khoảng 2 TB/tháng nếu gửi đơn giản (D.1). Cần đọc điều khoản dịch vụ của Cloudflare hoặc hỏi họ trước khi dựa vào |
+| Độ trễ thêm | Không nêu | Lưu lượng đi vòng qua điểm Cloudflare gần nhất. **Chưa đo**, cần thử ping từ FPT qua tunnel |
+
+Cách dùng đề xuất cho mini PC tại nhà ở bậc 1 đến 3 [SUY]: Cloudflare Tunnel cộng proxy, miễn phí về giá niêm yết, để vừa **qua được CGNAT** vừa **ẩn IP nhà** và hưởng lọc DDoS. Điều kiện và việc phải làm trước khi tin dùng:
+1. **Không để lộ IP nhà:** không đặt máy chủ thư trên máy này, đổi IP sau khi bắt đầu dùng (nếu có thể), không để bản ghi DNS không qua proxy chứa IP nhà.
+2. **Thử 100 bot qua tunnel** từ ngoài mạng nhà, đo độ trễ thêm, độ ổn định của WebSocket và có bị chặn bớt không, trước khi mở người chơi thật.
+3. **Đọc điều khoản băng thông** cho lưu lượng WebSocket nặng, nhất là khi lên bậc 3 trở đi.
+4. Giữ **phương án dự phòng**: nếu Cloudflare hạn chế, chuyển sang thuê máy chủ ở trung tâm dữ liệu trong nước có bảo vệ DDoS (D.2).
+5. Giữ **giới hạn tốc độ ở tầng game** vì WAF không kiểm tra từng tin sau khi kết nối.
+Ở bậc 4 đến 5 (350 đến 500), cần kiểm tra lại: lưu lượng liên tục ~35 Mbps qua Cloudflare Free có thể gặp giới hạn mà tài liệu không nêu.
 
 ### D.6 Cần bạn cung cấp
 
