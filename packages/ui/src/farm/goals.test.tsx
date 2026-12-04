@@ -9,16 +9,20 @@ afterEach(cleanup);
 if (typeof window.PointerEvent === 'undefined') (window as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent = class extends MouseEvent {} as typeof MouseEvent;
 
 describe('goal chip', () => {
-  it('opens on click to show the whole goal and how to act', () => {
+  it('opens on click to show how to do the task and the story so far', () => {
     const v = newVillage(CONTENT, [{ id: 'home', x0: 0, y0: 0, w: 4, h: 4, starter: true }], 1, 0, []);
     const { container } = render(<PlayerPanel v={v} />);
     const chip = container.querySelector('[data-hud="goals"]') as HTMLElement;
-    expect(chip.textContent).not.toContain('Shift');
+    expect(chip.textContent).not.toContain('Cách làm');
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-expanded')).toBe('true');
-    expect(chip.textContent).toContain('Shift');
-    fireEvent.click(chip);
+    // the open chip says how to do the task and the story so far, not what the keys are
+    expect(chip.textContent).toContain('Cách làm');
+    expect(chip.textContent).toContain(CONTENT.chapters[0].intro);
     expect(chip.textContent).not.toContain('Shift');
+    expect(chip.textContent).not.toContain('H xem mọi phím');
+    fireEvent.click(chip);
+    expect(chip.textContent).not.toContain('Cách làm');
   });
 });
 

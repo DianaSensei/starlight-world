@@ -569,6 +569,41 @@ export function BeaconDialog({ v, onPuzzle, onClose }: { v: VillageState; onPuzz
 /** "Chương 3 · Tiêu đề": the number comes from the chapter's place in the list, so reordering chapters renumbers them. */
 export const chapterLabel = (idx: number): string => (C.chapters[idx] ? `Chương ${idx + 1} · ${C.chapters[idx].title}` : '');
 
+const residentName = (id: string | undefined): string => (id ? C.residents.find((r) => r.id === id)?.name ?? id : '');
+
+/** How to go about a first-day task (by the event that completes it), in plain words and without key names. */
+function tutorialHow(event: string): string {
+  const [kind, arg] = event.split(':');
+  if (kind === 'talk') return `Đi tới ${residentName(arg === 'healer' ? 'healer' : arg)} trong làng và nói chuyện.`;
+  if (kind === 'plant') return 'Ra ruộng thuê của bạn, cuốc đất rồi gieo hạt giống có trong túi.';
+  if (kind === 'queue' && arg === 'carpenter') return 'Chặt gỗ ở bìa rừng, rồi đặt làm ván ở bàn mộc trong làng.';
+  if (kind === 'queue' && arg === 'kitchen') return 'Thu hoạch củ cải hoặc lúa, rồi mang ra bếp nấu.';
+  return '';
+}
+
+/** How to go about a story step, from what completes it. */
+function stepHow(step: NonNullable<ReturnType<typeof currentStep>>): string {
+  const c = step.check;
+  if (c.give) return `Mang vật phẩm tới ${residentName(c.to)} và giao ở tab Nhiệm vụ khi nói chuyện với họ.`;
+  if (c.built) return 'Mở bảng Xây dựng, chọn công trình này và đặt xuống đất của bạn.';
+  if (c.talk) return `Đi tới ${residentName(c.talk)} và nói chuyện.`;
+  if (c.equip) return 'Mở túi đồ và trang bị món đồ phù hợp.';
+  if (c.defeat) return 'Ra vùng hoang, tìm và hạ những con quái được nêu (đánh từng con, lùi khi nó loé đỏ).';
+  if (c.visit) return 'Đi tới nơi được nhắc; xem vị trí trên bản đồ nhỏ.';
+  if (c.have) return 'Thu thập hoặc chế tạo vật phẩm đó, số lượng cần có ghi ngay ở dòng nhiệm vụ.';
+  if (c.flag) return step.giver ? `Nói chuyện với ${residentName(step.giver)} và trả lời để câu chuyện đi tiếp; việc của họ ghi ở tab Nhiệm vụ.` : 'Nói chuyện với người được nhắc và chọn câu trả lời để câu chuyện đi tiếp.';
+  return '';
+}
+
+/** What the open goal chip says: the story so far in a few lines, and how to do the current task. */
+export function goalGuide(v: VillageState): { chapter: string; story: string; how: string } {
+  const steps = C.tutorial;
+  const ch = C.chapters[v.story.chapter];
+  const inTutorial = v.tutorial < steps.length;
+  const how = inTutorial ? tutorialHow(steps[v.tutorial].event) : ((st) => (st ? stepHow(st) : ''))(currentStep(v, C));
+  return { chapter: inTutorial ? 'Ngày đầu tiên' : chapterLabel(v.story.chapter), story: ch?.intro ?? '', how };
+}
+
 export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const drag = useDraggable('goals');
@@ -584,8 +619,9 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
     } else text = ch ? 'Đã xong mọi chương hiện có' : '';
   }
   if (!text) return null;
-  const chapter = v.tutorial >= steps.length ? chapterLabel(v.story.chapter) : 'Ngày đầu tiên';
-  // Click to read the whole goal: the collapsed line is cut to fit.
+  const guide = goalGuide(v);
+  const chapter = guide.chapter;
+  // Click to read more: the collapsed line is cut to fit; the open chip tells the story so far and how to do the task.
   return (
     <div
       ref={drag.ref}
@@ -594,13 +630,21 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
       data-hud="goals"
       role="button"
       aria-expanded={open}
-      title="Bấm để đọc đủ · kéo để dời · nhấp đúp để đặt lại"
+      title="Bấm để đọc thêm · kéo để dời · nhấp đúp để đặt lại"
       onClick={() => setOpen((o) => !o)}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
         {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
         <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
-        {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginTop: 4 }}>Shift + W/A/S/D đặt con trỏ, E để làm việc ở ô đó. H xem mọi phím.</div>}
+        {open && guide.how && (
+          <div style={{ fontSize: 11, color: '#e8e2d4', marginTop: 4 }}>
+            <span style={{ color: '#bfb6a3' }}>Cách làm: </span>
+            {guide.how}
+          </div>
+        )}
+        {open && guide.story && (
+          <div style={{ fontSize: 10.5, color: '#bfb6a3', marginTop: 4, fontStyle: 'italic', lineHeight: 1.45 }}>{guide.story}</div>
+        )}
       </div>
       <KeyCap>G</KeyCap>
     </div>
