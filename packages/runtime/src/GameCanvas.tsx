@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { GAME_MONO } from '@starlight/ui/fonts';
 import type { Vec2 } from '@starlight/sim/data/model';
 import { ACCEL, advancePhase, approachSpeed, arrivalSpeed, DECEL, IDLE_SPEED, MAX_SPEED, settlePhase } from './anim/motion';
@@ -142,6 +142,8 @@ interface Props {
 export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, statsExtra, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
+  // True while the 3D world starts up: the 2D fallback would draw a different picture for a few seconds, so a loading cover hides it.
+  const [booting, setBooting] = useState(true);
   // Latest props for the loop without restarting it.
   const live = useRef({ statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
   live.current = { statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
@@ -648,17 +650,21 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     } catch {
       // storage blocked: 3D stays on
     }
+    if (!host3d || off3d) setBooting(false);
     if (host3d && !off3d) {
       creating3d = true;
+      setBooting(true);
       Scene3D.create(host3d, world)
         .then((sc) => {
           creating3d = false;
+          if (!disposed) setBooting(false);
           if (disposed) return sc.destroy();
           scene3d = sc;
           renderer.scene3d = sc;
         })
         .catch((e) => {
           creating3d = false;
+          if (!disposed) setBooting(false);
           err3d = String((e as Error)?.message ?? e).slice(0, 90);
           console.warn('[starlight-world] 3D unavailable, drawing in 2D', e);
           renderer.floatText(`3D không khởi động (${err3d.slice(0, 60)}) — đang vẽ 2D`, '#ff9f8a', player, true);
@@ -1550,6 +1556,11 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <div ref={host3dRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#1a2716' }} />
       <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', cursor: 'pointer' }} />
+      {booting && (
+        <div role="status" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a2716', color: '#e8e2d4', fontSize: 14, letterSpacing: 1 }}>
+          Đang tải thế giới…
+        </div>
+      )}
     </div>
   );
 }
