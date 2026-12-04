@@ -165,8 +165,17 @@ export class Scene3D {
     await pause(true);
     // One drawing pass now, while the loading cover is up: it compiles the shaders (lighting, shadows, SSAO, bloom) that the first real frame would otherwise stall on.
     try {
+      const w = host.clientWidth || 800;
+      const h = host.clientHeight || 600;
       s.begin();
-      s.render(12, 14, host.clientWidth || 800, host.clientHeight || 600, 0, 0, 0);
+      s.render(12, 14, w, h, 0, 0, 0);
+      // Night lights and rain change the lighting and sky shaders: warm those too, then return to day.
+      await pause(true);
+      s.begin();
+      s.render(12, 14, w, h, 1, 1, 0);
+      await pause(true);
+      s.begin();
+      s.render(12, 14, w, h, 0, 0, 0);
     } catch (e) {
       console.warn('[starlight-world] 3D warm-up skipped', e);
     }
