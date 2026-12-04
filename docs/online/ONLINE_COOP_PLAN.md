@@ -230,7 +230,7 @@ Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo
 
 ## 9. Câu hỏi còn lại cần người chơi quyết
 
-Các câu chính đã chốt ở mục 0. Cân bằng kinh tế và tài nguyên (Phụ lục B) đã hoãn. Còn lại, tập trung vào chơi cùng nhau và tiến độ (Phụ lục C.7):
+Các câu chính đã chốt ở mục 0. Cân bằng kinh tế và tài nguyên (Phụ lục B) đã hoãn. Còn lại, tập trung vào chơi cùng nhau và tiến độ (Phụ lục C):
 
 1. **Cốt truyện chung toàn server, chạy theo cái gì?** Mục tiêu đóng góp tích luỹ qua nhiều ngày, mốc thời gian (mùa, năm), mốc tiến độ của người chơi (ví dụ "50 người đã qua chương 5"), sự kiện theo khung giờ cao điểm, hay vận hành thủ công? Tôi đề xuất kết hợp đóng góp tích luỹ và mốc thời gian, hạn chế phụ thuộc vào việc nhiều người online cùng lúc.
 2. **Người vào sau và cốt truyện chung đã xảy ra:** cho xem lại bằng "biên niên sử" cộng hội thoại kể lại (đề xuất), hay cho chơi lại cảnh đó?
