@@ -13,12 +13,15 @@ describe('goal chip', () => {
     const v = newVillage(CONTENT, [{ id: 'home', x0: 0, y0: 0, w: 4, h: 4, starter: true }], 1, 0, []);
     const { container } = render(<PlayerPanel v={v} />);
     const chip = container.querySelector('[data-hud="goals"]') as HTMLElement;
-    expect(chip.textContent).not.toContain('Shift');
+    expect(chip.textContent).not.toContain('Cách làm');
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-expanded')).toBe('true');
-    expect(chip.textContent).toContain('Shift');
-    fireEvent.click(chip);
+    // The open chip tells the story and how to do the step, not the key bindings.
+    expect(chip.textContent).toContain(CONTENT.tutorialIntro.slice(0, 30));
+    expect(chip.textContent).toContain('Cách làm');
     expect(chip.textContent).not.toContain('Shift');
+    fireEvent.click(chip);
+    expect(chip.textContent).not.toContain('Cách làm');
   });
 });
 
