@@ -100,6 +100,8 @@ interface Props {
   othersRef?: MutableRefObject<FrameState['others'] | null>;
   /** The local player's name, drawn above them. */
   playerName?: string;
+  /** Round-trip time to the game server in ms (online only), shown with the FPS readout. */
+  getPing?: () => number | null;
   /** A plot tile, resource node or workshop was clicked and the player is now next to it. */
   onFarmTile?(tile: Vec2): void;
   /** Whether a tile holds something to interact with besides plot tiles (nodes, workshops). */
@@ -137,12 +139,12 @@ interface Props {
  * state is only touched on discrete events (stopped moving, picked up loot,
  * talked to someone) so a 60 fps loop never re-renders the React tree.
  */
-export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge }: Props) {
+export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, getPing, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
   // Latest props for the loop without restarting it.
-  const live = useRef({ onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, playerName });
-  live.current = { onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, playerName };
+  const live = useRef({ onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, playerName, getPing });
+  live.current = { onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, playerName, getPing };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -1509,7 +1511,14 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         ctx.font = `10px ${GAME_MONO}`;
         ctx.textAlign = 'left';
         ctx.fillStyle = stats.fps >= 55 || stats.fps === 0 ? '#7bd88f' : stats.fps >= 40 ? '#e9c46a' : '#ff8a7a';
+        const ping = live.current.getPing?.();
         ctx.fillText(`${stats.fps.toFixed(0)} fps  ${quality.avgMs.toFixed(1)} ms/frame`, fx0 + 8, fy0 + 14);
+        if (ping !== undefined) {
+          ctx.fillStyle = ping === null ? '#d6d3cb' : ping <= 60 ? '#7bd88f' : ping <= 150 ? '#e9c46a' : '#ff8a7a';
+          ctx.textAlign = 'right';
+          ctx.fillText(ping === null ? 'ping …' : `ping ${ping.toFixed(0)} ms`, fx0 + 188, fy0 + 14);
+          ctx.textAlign = 'left';
+        }
         ctx.fillStyle = '#d6d3cb';
         ctx.fillText(`${renderer.scale}x ${mode} · particles ${renderer.particles.count}`, fx0 + 8, fy0 + 27);
         ctx.setTransform(1, 0, 0, 1, 0, 0);

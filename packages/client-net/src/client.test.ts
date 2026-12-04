@@ -54,7 +54,7 @@ describe('GameClient', () => {
     const { client, sock } = online();
     const a = client.command({ kind: 'till', x: 0, y: 0 });
     const b = client.command({ kind: 'water', x: 0, y: 0 });
-    const [ca, cb] = sock.sent.slice(1);
+    const [ca, cb] = sock.sent.filter((m) => m.t === 'cmd');
     expect(ca.t).toBe('cmd');
     sock.push({ t: 'result', seq: cb.seq, ok: false, reason: 'no crop' });
     sock.push({ t: 'result', seq: ca.seq, ok: true, events: [] });
@@ -79,6 +79,17 @@ describe('GameClient', () => {
     sock.close();
     expect(await p).toEqual({ ok: false, reason: 'Mất kết nối.' });
     expect(client.snapshot.status).toBe('closed');
+  });
+
+  it('measures the round trip with ping/pong and clears it when the connection drops', () => {
+    const { client, sock, clock } = online();
+    expect(sock.sent.at(-1)).toEqual({ t: 'ping', n: 0 });
+    expect(client.pingMs).toBeNull();
+    clock.t = 40;
+    sock.push({ t: 'pong', n: 0 });
+    expect(client.pingMs).toBe(40);
+    sock.close();
+    expect(client.pingMs).toBeNull();
   });
 
   it('move updates our position and a server correction snaps it back', () => {
