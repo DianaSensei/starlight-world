@@ -328,6 +328,17 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   /* eslint-disable react-hooks/rules-of-hooks */
   const village = network ? useNetworkVillage(network, onVillageEvents) : useVillage(save, update, sync.generation, onVillageEvents, world, tuning.timeScale);
   /* eslint-enable react-hooks/rules-of-hooks */
+  // Connection state of a server game: a banner while it is away, and a remount when the server puts the hero somewhere else.
+  const [netStatus, setNetStatus] = useState(network?.snapshot.status ?? 'online');
+  const [netTele, setNetTele] = useState(0);
+  useEffect(() => {
+    if (!network) return;
+    setNetStatus(network.snapshot.status);
+    return network.subscribe((s) => {
+      setNetStatus(s.status);
+      setNetTele(network.teleports);
+    });
+  }, [network]);
   const othersRef = useRef<FrameState['others'] | null>(null);
   useEffect(() => {
     if (!network) return;
@@ -769,9 +780,9 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', outline: 'none', userSelect: 'none' }}
     >
       <GameCanvas
-        key={sync.generation}
+        key={`${sync.generation}:${netTele}`}
         world={world}
-        initialPos={save.player.pos}
+        initialPos={network?.snapshot.me ?? save.player.pos}
         keysRef={keysRef}
         fxRef={fxRef}
         showStats={showStats}
@@ -832,6 +843,18 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         }}
       />
 
+      {network && netStatus !== 'online' && (
+        <div role="alert" data-hud="net-status" style={{ ...panel, position: 'absolute', left: '50%', top: 56, transform: 'translateX(-50%)', padding: '8px 14px', fontSize: 13, display: 'flex', gap: 10, alignItems: 'center', zIndex: 5 }}>
+          {netStatus === 'reconnecting' || netStatus === 'connecting' ? (
+            <span>⚠ Mất kết nối với máy chủ, đang kết nối lại…</span>
+          ) : (
+            <>
+              <span>⚠ Không kết nối lại được với máy chủ.</span>
+              <SmallButton onClick={onExit}>Về menu</SmallButton>
+            </>
+          )}
+        </div>
+      )}
       {toast && (
         <Enter kind="rise" animKey={toast} base="translateX(-50%)" style={{ ...panel, position: 'absolute', left: '50%', bottom: 110, transform: 'translateX(-50%)', padding: '6px 12px', fontSize: 13, maxWidth: 'calc(100% - 32px)' }}>
           {toast}

@@ -32,14 +32,16 @@ export const COMMAND_KINDS = [
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
 export type ClientMessage =
-  | { t: 'hello'; v: number; name: string }
+  /** `resume`: a secret the client keeps for this play session; after a dropped connection the server gives the same player back for it. */
+  | { t: 'hello'; v: number; name: string; resume?: string }
   | { t: 'cmd'; seq: number; action: Action }
   /** Where the client says it is now. The server checks speed and terrain and may answer with `correct`. */
   | { t: 'move'; seq: number; x: number; y: number }
   | { t: 'ping'; n: number };
 
 export type ServerMessage =
-  | { t: 'welcome'; v: number; playerId: string; tickMs: number }
+  /** `x`,`y`: where the server has this player; `resumed`: the same player as before the connection dropped. */
+  | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean }
   | { t: 'snapshot'; tick: number; state: VillageState }
   | { t: 'result'; seq: number; ok: true; events: VillageEvent[] }
   | { t: 'result'; seq: number; ok: false; reason: string }
@@ -63,6 +65,7 @@ export type ProtocolErrorCode = 'bad-message' | 'version' | 'not-joined' | 'room
 export type Parsed = { ok: true; msg: ClientMessage } | { ok: false; message: string };
 
 const NAME = /^[\p{L}\p{N}_ .-]{1,24}$/u;
+const RESUME = /^[A-Za-z0-9_-]{8,64}$/;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const COMMANDS = new Set<string>(COMMAND_KINDS);
 
@@ -82,7 +85,8 @@ export function parseClientMessage(raw: unknown): Parsed {
     case 'hello':
       if (!Number.isInteger(v.v)) return { ok: false, message: 'hello.v must be an integer' };
       if (typeof v.name !== 'string' || !NAME.test(v.name)) return { ok: false, message: 'hello.name is invalid' };
-      return { ok: true, msg: { t: 'hello', v: v.v as number, name: v.name } };
+      if (v.resume !== undefined && (typeof v.resume !== 'string' || !RESUME.test(v.resume))) return { ok: false, message: 'hello.resume is invalid' };
+      return { ok: true, msg: { t: 'hello', v: v.v as number, name: v.name, ...(v.resume !== undefined ? { resume: v.resume as string } : {}) } };
     case 'ping':
       if (!Number.isSafeInteger(v.n)) return { ok: false, message: 'ping.n must be an integer' };
       return { ok: true, msg: { t: 'ping', n: v.n as number } };
