@@ -18,7 +18,7 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 12. **Cổng chặn vùng theo tiến độ riêng từng người, không có đường tắt**: người ở chương thấp không được người khác dẫn vào vùng bị chặn.
 13. **Chưa làm tính năng tổ đội (party).** Ghi công đánh quái tính theo từng người, không có tiến độ nhiệm vụ chia sẻ (Phụ lục C.4).
 14. **Mục tiêu 500 người online cùng lúc (CCU) trong một world.** Chi phí ưu tiên hạ tầng tự setup (mua máy chủ riêng hoặc tái sử dụng máy sẵn có) cho hợp lý. Phụ lục D.
-15. **Chờ xác nhận:** quái của 8 vùng phụ thuộc lựa chọn cốt truyện làm thành bản riêng từng người (đề xuất, đã giải thích ở C.2a). Bạn cần đọc ví dụ rồi chốt.
+15. **Đã chốt: cách 1, bản riêng từng người, và người khác nhìn thấy nhưng không thao tác được** (C.2a). Quái của vùng phụ thuộc lựa chọn chỉ tấn công và chỉ nhận đòn từ chủ của nó. Người ở gần vẫn thấy chúng (làm mờ hoặc có dấu hiệu khác) nhưng không đánh được, không bị đánh, không va chạm, không nhận ghi công.
 
 ## 1. Kết luận ngắn
 
@@ -451,7 +451,7 @@ Quy tắc: cốt truyện cá nhân giữ nguyên, nhưng mọi thứ "của th�
 | Loại | Cách xử lý | Ví dụ |
 | --- | --- | --- |
 | **Hiển thị theo người** (phasing) | Cùng một đối tượng tồn tại, mỗi người thấy theo state của mình. Máy chủ gửi đầy đủ, client lọc theo tiến độ | 10 cư dân `appears`: vị trí theo lịch chung (tất cả giống nhau), nhưng chỉ hiện với người đủ điều kiện. Cổng giai đoạn 1 và 2: mở hay đóng theo `beacon.stage` của từng người. Va chạm tính theo người |
-| **Bản riêng theo người** | Thực thể chỉ tồn tại với người đó (và nhóm của họ), tạo khi họ vào vùng | 8 vùng quái phụ thuộc cờ cốt truyện (`void_shade`, `grey_guard`, `golem`, `ember_wolf`, `frost_wolf`...). Quái đồng hành (Lira, và Brin, Ovan khi có) cũng là thực thể riêng của chủ, người khác thấy qua cờ của chủ chứ không tốn một thực thể mô phỏng riêng |
+| **Bản riêng theo người** | Thực thể thuộc về một chủ: chỉ chủ tương tác được. Người khác nhìn thấy dạng bóng nhưng không thao tác được (quyết định 15). Tạo khi chủ vào vùng | 8 vùng quái phụ thuộc cờ cốt truyện (`void_shade`, `grey_guard`, `golem`, `ember_wolf`, `frost_wolf`...). Quái đồng hành (Lira, và Brin, Ovan khi có) cũng là thực thể riêng của chủ, người khác thấy qua cờ của chủ chứ không tốn một thực thể mô phỏng riêng |
 | **Chung thật sự** | Một bản cho cả thế giới | Đồng hồ, thời tiết, quái thường (35 vùng không phụ thuộc cờ), điểm tài nguyên, người chơi khác, NPC (vị trí, lịch) |
 
 Hệ quả kỹ thuật **[SUY]**:
@@ -484,7 +484,12 @@ Trong game một người, điều này có nghĩa: **thế giới phản ứng 
 | 2. Quyết định chung | Thế giới theo lựa chọn của một người, hoặc người đầu tiên, hoặc đa số. Ví dụ A giết Veyra thì cả khu rừng có bóng hư không với mọi người | Đơn giản, không cần bản riêng. Mọi người cùng thấy giống nhau | B đã tha Veyra mà rừng vẫn bị bóng hư không: lựa chọn của B mất ý nghĩa, truyện không khớp. Một người có thể "phá" truyện của cả server |
 | 3. Bỏ hiệu ứng này trong world chung | Các vùng này không phụ thuộc lựa chọn nữa, mọi người gặp cùng một bộ quái | Dễ nhất | Mất đúng phần thú vị nhất mà bạn đã thiết kế (thế giới phản ứng với lựa chọn) |
 
-Vì chưa có tính năng tổ đội (quyết định 13), cách 1 không gặp vấn đề nhóm. Chi phí cách 1: tối đa vài chục thực thể thêm mỗi người khi đang trong các vùng này, rất nhỏ so với 148 chỗ quái chung **[SUY]**. **Cần bạn chốt một trong ba cách (quyết định 15 ở mục 0).**
+**Đã chốt (quyết định 15): cách 1, với bổ sung của bạn: B vẫn nhìn thấy quái riêng của A nhưng không thao tác được.** Quy tắc thực hiện:
+- Quái riêng thuộc về một chủ (`owner` là người chơi). Chỉ chủ mới bị chúng tấn công, mới gây sát thương lên chúng và nhận ghi công.
+- Người khác trong tầm nhìn nhận được vị trí và hoạt ảnh của quái riêng, vẽ ở dạng "bóng" (mờ, hoặc có viền khác) để phân biệt với quái thật. Họ không đánh trúng, không bị đánh, không va chạm, không bị quái riêng nhắm làm mục tiêu.
+- Hệ quả: máy chủ phải gửi thêm quái riêng của người khác trong cùng vùng quan tâm (cùng cơ chế vùng quan tâm đã có). Số lượng nhỏ vì chỉ 8 vùng, nên băng thông và CPU thêm không đáng kể **[SUY]**; đo lại ở M3b và M6b.
+- Chi tiết cần chú ý: B nhìn thấy loại quái của một nhánh cốt truyện khác, nên tiết lộ nhẹ rằng nhánh đó tồn tại (ví dụ B thấy bóng hư không và đoán được có kết cục giết Veyra). Chấp nhận được vì không lộ nội dung, và chính là phần "thế giới sống" bạn muốn; nếu không muốn, có thể làm bóng mờ không rõ loại.
+- Vì chưa có tổ đội (quyết định 13), không có luật chia sẻ quái riêng giữa nhóm. Khi thêm nhóm, quyết định lại.
 
 ### C.3 Cốt truyện chung toàn server
 
