@@ -9,7 +9,9 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 3. **Host LAN là bản desktop** (DevTool plugin hoặc `npm run host`). Host bằng tab trình duyệt (WebRTC) không làm.
 4. **Không cho mang nhân vật từ Offline/LAN lên Global.** Global bắt đầu nhân vật từ đầu.
 5. **Global công khai: bất kỳ ai có tài khoản đăng nhập vào được.** Chi phí tính sau (trả theo mức dùng), nên cần giới hạn và theo dõi chi phí từ đầu.
-6. **Một world chung 100 người là mục tiêu thật, và có thể nhiều hơn.** Cần thiết kế cho quy mô lớn hơn 100, xem Phụ lục A.5.
+6. **Global là MỘT world chung duy nhất, không chia kênh.** Mọi người chơi gặp được nhau. Mục tiêu từ 100 người trở lên, có thể nhiều hơn. Kiến trúc là một tiến trình có thẩm quyền cho cả thế giới (Phụ lục A.5).
+7. **Có đặt hạn mức chi phí cứng hằng tháng** (con số cụ thể quyết sau). Chi phí tính sau, cần ước tính và đánh giá phần game trước (Phụ lục B).
+8. **Tài nguyên dùng chung hoàn toàn** (cây, đá, quặng, thảo dược, quái, ao cá và các thứ khác trên bản đồ). Các tính năng riêng khác tính sau. Đăng ký tài khoản và quy định/pháp lý để sau.
 
 Ngày đánh giá: 2026-12-04, trên `main` sau PR #4.
 
@@ -210,8 +212,8 @@ Trình duyệt làm chủ phòng, WebRTC, ghép trận tự động, bảng xế
 | M5 | Chế độ LAN: chủ phòng, phục vụ web client, mã phòng, QR, mDNS desktop, lưu thế giới trên host, cốt truyện và hội thoại theo phòng | 2 máy trong LAN chơi qua chương mở đầu | 3 đến 5 ngày |
 | M5b | Lưu và chuyển save: schema 3 (`world` + `character`), migration từ schema 2, xuất/nhập nhân vật giữa Offline và LAN (mục 3A.2). Không có nhập lên Global | Save offline cũ mở được, nhân vật đi LAN rồi xuất về offline không mất dữ liệu | 3 đến 5 ngày |
 | M6a | Global cơ bản: tài khoản (đăng ký/đăng nhập, quên mật khẩu, khoá tài khoản), lưu bền, giới hạn tốc độ, TLS, triển khai, giám sát | Vài chục người chơi qua Internet, không mất dữ liệu khi khởi động lại | 1,5 đến 2,5 tuần, cộng chi phí hosting |
-| M6b | Global công khai ở quy mô lớn: kênh (channel) nhiều bản sao world, cân bằng tải, delta + nhị phân, chống gian lận chặt, theo dõi chi phí và hạn mức, kiểm tra tải bằng bot 100 đến 200+ | 100 bot cùng world trong thời gian dài, độ trễ tick ổn định | 3 đến 5 tuần |
-| M7 | Thiết kế lại cho đông người: đất riêng cho từng người, tài nguyên và boss theo kênh hoặc theo người, kinh tế chung, cốt truyện theo người (xem A.5) | Chơi thử 30 đến 100 người, không tranh chấp vô lý | 3 đến 5 tuần, phần lớn là thiết kế và nội dung |
+| M6b | Một world chung quy mô lớn: lưới băm không gian (spatial hash) cho vùng quan tâm, delta + nhị phân, luồng worker cho mã hoá và gửi, chống gian lận chặt, hạn mức chi phí cứng và theo dõi, kiểm tra tải bằng bot 100 đến 500 trong thời gian dài, quy trình cập nhật và khởi động lại không mất dữ liệu | 300 bot tụ tập cùng world, tick và vòng gửi ổn định dưới ngân sách 50 ms | 3 đến 5 tuần |
+| M7 | Cân bằng game cho một world chung đông người (Phụ lục B): tốc độ hồi tài nguyên và quái theo số người online, boss nhiều người, thị trường và đất đai, cốt truyện chung | Chơi thử 30 đến 100 người, tài nguyên không cạn trong vài phút, giá không sập | 3 đến 5 tuần, phần lớn là thiết kế và nội dung |
 
 Tổng M0 đến M5b (Offline giữ nguyên, LAN dùng được): khoảng 6 đến 8 tuần. Global công khai nhiều người (M6a, M6b, M7): thêm khoảng 8 đến 12 tuần. Cả dự án khoảng 14 đến 20 tuần công, với độ bất định lớn vì chưa đo được AI nhiều mục tiêu và tải thật.
 
@@ -225,14 +227,16 @@ Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo
 
 ## 9. Câu hỏi còn lại cần người chơi quyết
 
-Các câu chính đã chốt ở mục 0. Còn lại:
+Các câu chính đã chốt ở mục 0. Còn lại, ưu tiên cho phần game (Phụ lục B):
 
-1. **Mục tiêu quy mô ("có thể nhiều hơn 100"):** con số cụ thể là bao nhiêu người cùng lúc toàn hệ thống và tối đa trong một kênh? Ví dụ 100 mỗi kênh, 500 toàn hệ thống. Con số này quyết định ngân sách hạ tầng và có cần chia nhiều server.
-2. **Chi phí "tính sau":** có đặt **hạn mức chi phí hằng tháng** (ví dụ tự chặn tạo kênh mới khi vượt) và nhà cung cấp trả theo giờ trong nước nào? Tôi đề xuất hạn mức cứng từ đầu để khỏi bị hoá đơn bất ngờ khi mở công khai.
-3. **Đăng ký tài khoản công khai:** cần email xác minh, hay đăng nhập bằng tài khoản ngoài (Google/GitHub), hay chỉ tên và mật khẩu? Công khai cần chống tạo tài khoản hàng loạt (spam, bot).
-4. **Quy định và nội dung:** có cần điều khoản sử dụng, chính sách dữ liệu cá nhân (mật khẩu, email, IP), và công cụ báo cáo/khoá người chơi (trò chuyện công khai)? Chưa tư vấn pháp lý ở đây, nên xem quy định lưu dữ liệu tại Việt Nam trước khi mở.
-5. **Thiết kế cho đông người (M7):** đất riêng từng người (đảo/khu riêng), boss theo kênh hay theo người, kinh tế chung, cốt truyện theo người hay chung. Cần bạn quyết hướng trước khi làm M7.
-6. **Thứ tự:** M0 đến M5b (LAN dùng được, không tốn hosting) trước, rồi Global. Đề xuất như vậy. Bạn có muốn đổi không?
+1. **Thị trường:** giá hiện tại là của cả làng và mỗi đơn vị bán làm giảm 1,5%. Với 100 người cùng bán, giá sập về sàn 30% (B.4). Chọn: (a) giảm mức giảm theo số người online, (b) chợ theo khu vực hoặc theo người, (c) giữ nguyên để người chơi tự xử lý. Đề xuất (a).
+2. **Tài nguyên cạn (B.1):** chọn cách chống cạn: (a) tốc độ hồi và số điểm tài nguyên tăng theo số người online, (b) thêm khu vực mới, (c) giữ nguyên, ai nhanh hơn thì được. Đề xuất (a) cộng một ít (b).
+3. **Đất trồng trọt:** chỉ có 3 mảnh (37 ô) cho cả thế giới. Cho cả thế giới dùng chung 37 ô (ai đến trước trồng trước), hay thêm nhiều mảnh, hay đã quyết là tính năng riêng làm sau (câu bạn nói "tính năng riêng tính sau")?
+4. **Boss:** 9 con boss, mỗi con một lần mỗi ngày game (24 phút thật). Chọn: boss nhiều người (máu và phần thưởng theo số người tham gia), hay boss riêng cho nhóm nhỏ. Đề xuất boss nhiều người.
+5. **Cốt truyện chung:** `openStage` và các lựa chọn cốt truyện (ví dụ Brin/Ovan) là của cả thế giới. Ai quyết định, và tiến độ có thể bị một nhóm nhỏ làm thay mọi người không? (Bạn nói tính năng riêng làm sau, nhưng cốt truyện chung cần một quy tắc trước M7.)
+6. **Quy mô cụ thể:** "từ 100 trở lên" là con số tối đa bao nhiêu: 100, 300 hay 500? Khoảng 300 là mức một tiến trình xử lý được sau tối ưu (A.5). Hơn thế thì phải chia thế giới theo vùng nhiều tiến trình, rất phức tạp.
+7. **Hạn mức chi phí cứng:** con số tối đa mỗi tháng (VND) và hành động khi chạm hạn mức: ngừng nhận người chơi mới, hay giảm số người tối đa.
+8. **Để sau (đã ghi nhận):** cách đăng ký tài khoản, quy định và pháp lý, nhà cung cấp hosting trong nước.
 
 ## 10. Việc tiếp theo nếu được duyệt
 
@@ -314,6 +318,17 @@ Lên server: ~100 KB/s cho cả 100 người (~1 KB/s mỗi người). RSS tiế
 - **Điểm nghẽn là băng thông khi đông người tụ lại**, tăng theo bình phương: mỗi người thấy N-1 người khác. 100 người tụ tập ~1,4 MB/s (~11 Mbps) chỉ cho vị trí và quái, chưa có sự kiện. Giới hạn số người hiển thị mỗi bản tin cho giảm một phần ba, nhưng tốn thêm CPU sắp xếp.
 - Băng thông theo tháng nếu 100 người luôn có mặt: kịch bản rải ~1,1 GB/giờ, kịch bản tụ tập ~5 GB/giờ. Giả sử tụ tập 4 giờ mỗi ngày: ~20 GB/ngày, ~600 GB/tháng. Cần xem hạn mức băng thông của nhà cung cấp trong nước.
 
+**Mở rộng: 300 và 500 người trong một world, không chia kênh [ĐO]:** cùng bench, cùng AOI 20 ô, chỉ gửi tối đa 40 người gần nhất ở kịch bản tụ tập. Bot và server dùng chung một máy 4 vCPU nên số đo hơi xấu hơn thực tế.
+
+| Kịch bản | CPU server | Vòng gửi cho cả N người (trung bình / p99) | Trễ vòng lặp p99 | Băng thông ra | Ghi chú |
+| --- | --- | --- | --- | --- | --- |
+| 300, rải khắp bản đồ | 25% | 5,8 / 13,4 ms | 8 ms | 1,7 MB/s (5,6 KB/s mỗi người) | Ổn |
+| 300, tụ tập (cắt 40 người gần nhất) | 42% | **26 / 47 ms** | 27 ms | 3,1 MB/s (10 KB/s mỗi người) | Sát ngưỡng, vòng gửi gần bằng cả tick 50 ms |
+| 500, rải khắp bản đồ | 34% | 12 / 22 ms | 13 ms | 4,0 MB/s (8 KB/s mỗi người) | Ổn |
+| 500, tụ tập (cắt 40 người gần nhất) | **70%** | **65 / 96 ms** | **69 ms** | 4,3 MB/s (8,6 KB/s mỗi người) | **Vượt ngân sách: vòng gửi dài hơn khoảng giữa hai lần gửi, trễ vòng lặp tăng** |
+
+Đọc: bản bench dùng cách duyệt thẳng O(N x người) và sắp xếp để cắt 40 người gần nhất, nên thời gian vòng gửi tăng theo bình phương khi đông người tụ lại. Đây là cận trên của cách làm đơn giản chứ chưa phải giới hạn của kiến trúc: dùng lưới băm không gian và chọn 40 người gần nhất không cần sắp xếp toàn bộ, cộng luồng worker cho mã hoá và gửi, sẽ kéo giảm đáng kể. Kết luận thực tế: **một tiến trình, một world, không chia kênh chịu được khoảng 100 đến 300 người (kể cả tụ tập) sau khi làm lưới băm; khoảng 500 người cần thêm tối ưu (worker, delta, nhị phân) và chưa chắc đủ; trên mức đó phải chia thế giới theo vùng nhiều tiến trình.** Hai điều này đều là suy luận, cần đo lại khi có cài đặt thật.
+
 **Điều chưa mô phỏng (là suy luận / cận dưới, số thật sẽ cao hơn) [GIẢ ĐỊNH]:**
 - AI quái nhiều mục tiêu thật (hiện `MonsterField` chỉ một mục tiêu; tôi chỉ tính chi phí xấp xỉ).
 - Sự kiện chiến đấu (đánh trúng, rơi đồ, hiệu ứng) từ 100 người, lệnh nông trại, chế tạo, trò chuyện. Tính thêm +50% băng thông và vài chục % CPU.
@@ -329,10 +344,10 @@ Lên server: ~100 KB/s cho cả 100 người (~1 KB/s mỗi người). RSS tiế
 | Giới hạn số thực thể hiển thị mỗi người (ví dụ 30 đến 40 người gần nhất, người xa vẽ thưa hoặc ẩn) và hạ tần suất cho thực thể xa | Chặn tăng bình phương khi đông người tụ lại | M4 |
 | Tick nhiều mục tiêu cho quái, giới hạn A* mỗi tick và ngân sách thời gian | Tránh tick vọt vì đường đi (4 đến 8 ms mỗi lần) | M4 |
 | Tách luồng gửi tin (worker) và nén ở mức WebSocket | Nếu CPU gửi thành nghẽn khi thật | Chỉ khi đo thấy cần |
-| Chia kênh (channel/instance): nhiều bản sao của world, mỗi bản 30 đến 50 người, người chơi chọn hoặc tự cân bằng | **Cách ưu tiên** thay vì ép 100 vào một | Thiết kế ở M2, làm ở M6 |
-| Chia theo vùng bản đồ (spatial shard) nhiều tiến trình, chuyển người qua biên | Chỉ khi cần vượt 300 đến 500 người một world. Rất phức tạp (biên, chuyển giao, đồng bộ trạng thái chung) | Không đề xuất |
+| ~~Chia kênh (nhiều bản sao world)~~ | **Đã loại theo quyết định:** một world chung, mọi người gặp nhau | Không làm |
+| Chia theo vùng bản đồ (spatial shard) nhiều tiến trình, chuyển người qua biên | Chỉ khi cần vượt khoảng 300 đến 500 người **trong cùng một world**. Rất phức tạp (biên, chuyển giao, đồng bộ trạng thái chung). Vì không chia kênh, đây là cách duy nhất để vượt giới hạn một tiến trình | Chỉ khi mục tiêu vượt 300 đến 500 |
 
-**Vấn đề thiết kế game, không phải kỹ thuật (quan trọng hơn):**
+**Vấn đề thiết kế game, không phải kỹ thuật (quan trọng hơn): xem Phụ lục B, đo cung cầu thật.** Tóm tắt:
 - Chỉ có **3 mảnh đất** (`PARCELS`: `home`, `south`, `east`) trong 96 x 216 ô. 100 người cần 100 chỗ trồng. Phải tạo đất riêng cho từng người (đảo hay khu riêng) hoặc chia theo vùng.
 - Tài nguyên (1.917 điểm tài nguyên trong bản đồ) và quái (148 con) bị tranh chấp. Người đông thì quái và boss bị giết sạch ngay, nên cần tuỳ biến tốc độ hồi và cơ chế chia phần (mỗi người có bản boss riêng hoặc "phần thưởng theo đóng góp").
 - Cốt truyện và hội thoại theo từng người, một thế giới chung với cốt truyện chung không hợp với 100 người (ai quyết định lựa chọn? xem câu hỏi 8).
@@ -344,3 +359,55 @@ Lên server: ~100 KB/s cho cả 100 người (~1 KB/s mỗi người). RSS tiế
 - Băng thông: kênh 20 đến 50 Mbps ổn định để chịu đỉnh tụ tập (~11 Mbps nếu chưa nén và chưa delta, ~3 Mbps nếu có delta và nhị phân), cộng hạn mức tháng như trên.
 - Ping: ở Việt Nam, vài chục ms trong nước (xem 3A.3).
 - Kết luận: **một VPS 2 vCPU, 2 GB ở trong nước chịu được 100 người ở mức kỹ thuật**, chi phí cỡ 10 đến 25 USD/tháng theo giá tham khảo ở A.3. Việc khó là thiết kế game và nhiều người tụ tập, không phải tài nguyên máy.
+
+## Phụ lục B. Đánh giá phần game cho một world chung
+
+Điểm xuất phát đã chốt: một world chung, mọi tài nguyên dùng chung, tính năng riêng làm sau. Phụ lục này so sánh **cung** (tài nguyên và quái trên bản đồ, đo từ nội dung và `buildVillage()`) với **cầu** (100 người chơi). Nhãn như Phụ lục A: **[ĐO]** từ dữ liệu game, **[SUY]** tính từ số liệu, **[GIẢ ĐỊNH]** cần thử chơi thật.
+
+### B.1 Tài nguyên thu hoạch
+
+Nguồn dữ liệu: `packages/content/src/gathering.json`, `rules.json`, bản đồ dựng từ `buildVillage()`. Một giây thật là một phút trong game; mọi thời gian dưới đây là phút thật.
+
+- Thể lực: tối đa 100, hồi 10 mỗi phút thật. Chặt cây tốn 2 thể lực, đào đá 2, quặng 3, hái thảo dược 1. Bền vững một người làm được khoảng 5 lần chặt cây mỗi phút (sau khi dùng hết 100 thể lực ban đầu). **[ĐO]**
+- Mỗi lần thu hoạch cho trung bình khoảng 1,3 đến 1,5 đơn vị (xác suất thêm 30 đến 50%). **[ĐO]**
+- Mỗi điểm tài nguyên có kho 3 đến 14 đơn vị và hồi một đơn vị mỗi 4 đến 12 phút. Cây, đá, quặng, thảo dược biến mất khi hết kho và mọc lại sau 8 đến 16 phút ở chỗ khác. **[ĐO]**
+
+| Loại | Số điểm trên bản đồ [ĐO] | Cung bền vững (đơn vị/phút) [SUY] | Một người làm riêng loại này lấy (đơn vị/phút) [SUY] | Bao nhiêu người làm liên tục thì cạn |
+| --- | --- | --- | --- | --- |
+| Cây | 1.017 | ~170 | ~7,5 | ~23 người |
+| Thảo dược | 303 | ~61 | ~14 | ~4 người |
+| Đá | 166 | ~28 | ~7,5 | ~4 người |
+| Quặng sắt | 63 | ~8 | ~4,3 | **~2 người** |
+| Lúa dại | 170 | ~14 | ~14 | ~1 người |
+| Cá (22 ao) | 22 | ~5,5 | ~7 | ~1 người |
+
+Đọc: tài nguyên dựng cho một người chơi, với 100 người thì đá, quặng, cá và lúa dại cạn rất nhanh. Ví dụ nếu 20 người cùng đào đá: cầu ~150 đơn vị/phút so với cung bền vững ~28; kho ban đầu (166 điểm x 12 = ~2.000 đơn vị) cạn sau ~16 phút, sau đó chỉ còn ~28 đơn vị/phút chia cho 20 người. Quặng sắt còn tệ hơn: kho ban đầu chỉ ~380 đơn vị. Cây thì có dư. **[SUY: giả định mọi người dùng hết thể lực để thu hoạch một loại. Thực tế chia thời gian cho nhiều việc nên áp lực thấp hơn, nhưng thứ tự vẫn là quặng, cá, đá, thảo dược cạn trước.]**
+
+Đề xuất (cần bạn chọn, câu hỏi 2): tăng tốc độ hồi và số điểm tài nguyên theo số người online (ví dụ tỷ lệ với căn bậc hai của số người), thêm một ít khu vực mới.
+
+### B.2 Quái và boss
+
+- 139 chỗ quái thường (44 vùng spawn, gồm 9 vùng boss) và 9 chỗ boss. Tốc độ sinh tối đa lý thuyết ~242 con/phút trên toàn bản đồ. **[ĐO]**
+- Boss chỉ xuất hiện một lần mỗi ngày game (24 phút thật), máu từ 320 (Ember Eater) đến 1.700 (Ember Drake). **[ĐO]** Với 100 người cùng ở gần một boss, boss chết trong vài giây và chỉ vài người đánh trúng, phần thưởng hiện tại là của một người chơi. **[SUY]**
+- Quái thường: một người đánh khoảng 3 đến 6 con mỗi phút **[GIẢ ĐỊNH]**. Khoảng 60 người đánh liên tục là mức cung sinh tối đa chịu được, nhưng cung phân bố theo vùng và theo giai đoạn truyện, nên các vùng cấp cao (ít chỗ, sinh chậm, ví dụ golem 2 chỗ sinh mỗi 18 giây) cạn nhanh hơn nhiều.
+
+Đề xuất (câu hỏi 4): boss nhiều người, máu và phần thưởng theo số người tham gia gần boss, đóng góp tính theo sát thương; số chỗ quái và tốc độ sinh tăng theo số người trong vùng (đã có kiểm soát vùng hoạt động theo khoảng cách, mở rộng sang nhiều người).
+
+### B.3 Đất trồng trọt
+
+Chỉ có 3 mảnh đất (`home` 16 ô, `south` 12 ô, `east` 9 ô), tổng 37 ô, cho cả thế giới. **[ĐO]** Với 100 người là 0,37 ô mỗi người. Đất mua với giá 2.000 vàng, mỗi lần mua đắt hơn 1,5 lần (`land` trong `rules.json`), tiền thuê tính mỗi mùa. Đất là một trong những vòng chơi chính (trồng, chế biến, bán). Nếu "tài nguyên tất cả dùng chung" gồm cả đất thì 37 ô chia cho 100 người không đủ để chơi vòng này. Đây là việc phải quyết trước khi làm M7 (câu hỏi 3).
+
+### B.4 Kinh tế và thị trường
+
+Giá một mặt hàng: mỗi đơn vị bán làm giảm 1,5%, hồi 60% khoảng chênh mỗi ngày game, sàn 30% (`market` trong `rules.json`). Giá hiện là của cả làng. **[ĐO]**
+
+Từ công thức đó: bán khoảng 80 đơn vị một mặt hàng trong một ngày game (24 phút thật) là đủ kéo giá về sàn. Với 100 người cùng bán, mỗi người một ngày bán vài chục đến vài trăm đơn vị, giá cả mọi mặt hàng chung nằm gần sàn 30% liên tục, thu nhập mỗi người còn khoảng 30% thiết kế. **[SUY, dựa trên công thức, chưa thử chơi]** Cần hiệu chỉnh: giảm mức giảm mỗi đơn vị theo số người online (ví dụ chia cho số người), hoặc chợ theo khu vực (câu hỏi 1).
+
+### B.5 Đồng hồ, thời tiết, cốt truyện chung
+
+- Đồng hồ: một ngày game 24 phút thật, một mùa 5 ngày (2 giờ thật), một năm 8 giờ thật. Với world chung chạy liên tục, đồng hồ và thời tiết chung cho mọi người là hợp lý. Cây trồng và tiền thuê đất chạy theo giờ server, kể cả lúc người chơi offline. **[ĐO]** Giới hạn bù giờ khi vắng mặt (`offlineCapHours` 8) hiện áp dụng cho một người.
+- Cốt truyện chung: `openStage` mở các vùng quái (`z.stage <= openStage`) và các cờ truyện (`flags`) của cả thế giới. Một nhóm nhỏ có thể làm thay mọi người tiến độ hoặc đóng một lựa chọn quan trọng (như Brin/Ovan). Bạn nói tính năng riêng tính sau, nhưng cần một quy tắc cho tiến độ chung trước M7 (câu hỏi 5). **[ĐO] cơ chế, [GIẢ ĐỊNH] hệ quả.**
+
+### B.6 Kết luận phần game
+
+Về kỹ thuật, một world chung 100 đến 300 người chạy được trên một VPS (Phụ lục A.5). Phần game hiện được cân bằng cho **một người chơi**, nên để một world chung đông người chơi được cần làm lại bốn thứ: tốc độ hồi tài nguyên, thị trường, boss, và đất đai. Cả bốn đều là việc chỉnh số liệu và thêm cơ chế, không phải viết lại, nhưng cần thử chơi thật (M7, ước tính 3 đến 5 tuần) và cần bạn chọn hướng ở mục 9 trước khi bắt đầu.
