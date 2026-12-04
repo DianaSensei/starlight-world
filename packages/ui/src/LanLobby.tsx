@@ -19,7 +19,7 @@ const browserSocket: SocketFactory = (url) => {
 const box: CSSProperties = { background: '#0f0e0c', border: '1px solid #4a4237', padding: '6px 8px', fontSize: 12 };
 const btn: CSSProperties = { background: '#2a2622', border: '1px solid #4a4237', color: '#e8e2d4', padding: '6px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' };
 
-export function LanLobby({ onBack, createSocket = browserSocket, initialUrl = DEFAULT_URL, initialName = 'Wanderer' }: { onBack(): void; createSocket?: SocketFactory; initialUrl?: string; initialName?: string }) {
+export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initialUrl = DEFAULT_URL, initialName = 'Wanderer' }: { onBack(): void; onPlay?(client: GameClient, name: string): void; createSocket?: SocketFactory; initialUrl?: string; initialName?: string }) {
   const [url, setUrl] = useState(initialUrl);
   const [name, setName] = useState(initialName);
   const [client, setClient] = useState<GameClient | null>(null);
@@ -107,6 +107,7 @@ export function LanLobby({ onBack, createSocket = browserSocket, initialUrl = DE
       <div style={{ display: 'flex', gap: 8 }}>
         <button style={btn} onClick={() => { client?.close(); setClient(null); setSnap(null); onBack(); }}>Back</button>
         {!online && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} disabled={snap?.status === 'connecting'} onClick={connect}>Connect</button>}
+        {online && onPlay && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} onClick={() => onPlay(client!, name)}>Play</button>}
         {online && <button style={btn} onClick={() => client?.close()}>Disconnect</button>}
       </div>
     </div>

@@ -124,6 +124,8 @@ interface Props {
   onDefeat?(monster: string): void;
   /** The player reached a named story place. */
   onVisit?(place: string): void;
+  /** Called about 5 times a second with the live position while the game runs (for a server to follow along). */
+  onPosition?(pos: Vec2): void;
   onMoved(pos: Vec2): void;
   onTalk(npc: Npc): void;
 }
@@ -133,12 +135,12 @@ interface Props {
  * state is only touched on discrete events (stopped moving, picked up loot,
  * talked to someone) so a 60 fps loop never re-renders the React tree.
  */
-export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge }: Props) {
+export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
   // Latest props for the loop without restarting it.
-  const live = useRef({ onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
-  live.current = { onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
+  const live = useRef({ onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
+  live.current = { onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -613,6 +615,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     let raf = 0;
     let last = performance.now();
     let time = 0;
+    let posTimer = 0;
     const NO_LOOT: ReadonlySet<string> = new Set();
 
     // Render resolution steps down on slow machines (see quality.ts).
@@ -1404,6 +1407,11 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       const gdt = hitStop > 0 ? dt * 0.06 : dt;
       hitStop = Math.max(0, hitStop - dt * 2.5); // hit-stop freezes for a much shorter moment
       step(gdt);
+      posTimer += dt;
+      if (posTimer >= 0.2) {
+        posTimer = 0;
+        live.current.onPosition?.({ x: player.x, y: player.y });
+      }
       if (kbMode && focus) {
         // The camera follows the player: keep the prompt on its tile.
         const p = renderer.tileToView(focus.x, focus.y);
