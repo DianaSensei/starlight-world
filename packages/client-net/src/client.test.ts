@@ -19,15 +19,15 @@ class FakeSocket implements SocketLike {
 
 const state = () => newVillage(CONTENT, [{ id: 'home', x0: 0, y0: 0, w: 4, h: 4, starter: true }], 1, 0, []);
 
-function setup() {
+function setup(pingIntervalMs = 0) {
   const sock = new FakeSocket();
   const clock = { t: 0 };
-  const client = new GameClient({ url: 'ws://x/ws', name: 'Mai', createSocket: () => sock, now: () => clock.t, commandTimeoutMs: 1000 });
+  const client = new GameClient({ url: 'ws://x/ws', name: 'Mai', createSocket: () => sock, now: () => clock.t, commandTimeoutMs: 1000, pingIntervalMs });
   return { sock, client, clock };
 }
 
-function online() {
-  const s = setup();
+function online(pingIntervalMs = 0) {
+  const s = setup(pingIntervalMs);
   s.client.connect();
   s.sock.open();
   s.sock.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000 });
@@ -35,6 +35,29 @@ function online() {
 }
 
 describe('GameClient', () => {
+  it('measures the round trip from ping and pong, smoothed, and stops when closed', () => {
+    vi.useFakeTimers();
+    try {
+      const { client, sock, clock } = online(2000);
+      expect(client.pingMs).toBeNull();
+      const ping = sock.sent.find((m) => m.t === 'ping');
+      expect(ping).toBeTruthy();
+      clock.t = 40;
+      sock.push({ t: 'pong', n: ping.n } as ServerMessage);
+      expect(client.pingMs).toBe(40);
+      vi.advanceTimersByTime(2000);
+      const second = sock.sent.filter((m) => m.t === 'ping')[1];
+      expect(second).toBeTruthy();
+      clock.t = 2040 + 20;
+      sock.push({ t: 'pong', n: second.n } as ServerMessage);
+      expect(client.pingMs).toBeCloseTo(40 * 0.7 + (clock.t - second.n) * 0.3, 5);
+      client.close();
+      expect(client.pingMs).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says hello on open, goes online on welcome and keeps the snapshot', () => {
     const { client, sock } = setup();
     const seen: string[] = [];
