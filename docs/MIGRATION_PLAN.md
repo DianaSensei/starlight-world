@@ -139,3 +139,9 @@ Ghi chú 2026-12-03: Knight Tripo (v1-v8, rig v1-v4, concepts) bị loại khỏ
 - PR #109: chuyển thẳng nhánh project-thread-0q0wos sang repo mới, không merge vào miniapp trước.
 - Công cụ workspace: npm workspaces (giữ như hiện tại).
 - Bắt đầu bước 1 (khởi tạo repo) trên nhánh claude/project-thread-4s20ib.
+
+## 11. Progress log (2026-12-04)
+- Step 1 scaffold, step 2 history import: merged (#1).
+- Steps 3-6: platform seam, package split, builds (web + DevTool bundle), release pipeline ported (dry-run only, no release published), docs moved: PR #2.
+- Step 7 (model pipeline, runtime GLB via LFS): not started. Needs the Mac pipeline sources (refine/Blender), the license audit in `assets/LICENSES.md`, and the KayKit GLB LFS move.
+- Step 8 (notice in miniapp, old copy kept): after PR #2 merges.
