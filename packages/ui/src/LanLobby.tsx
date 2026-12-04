@@ -17,6 +17,25 @@ const browserSocket: SocketFactory = (url) => {
   return new WebSocket(url) as never;
 };
 
+/**
+ * The secret that makes this browser's character with this name the same
+ * player next time (after a dropped connection, a page reload or a server
+ * restart). Kept per name, so two tabs with different names are two players.
+ */
+export function playerKey(name: string): string | undefined {
+  const k = `starlight-world:lan-key:${name.toLowerCase()}`;
+  try {
+    let v = localStorage.getItem(k);
+    if (!v || !/^[A-Za-z0-9_-]{8,64}$/.test(v)) {
+      v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(k, v);
+    }
+    return v;
+  } catch {
+    return undefined; // storage blocked: a fresh player each visit
+  }
+}
+
 const box: CSSProperties = { background: '#0f0e0c', border: '1px solid #4a4237', padding: '6px 8px', fontSize: 12 };
 const btn: CSSProperties = { background: '#2a2622', border: '1px solid #4a4237', color: '#e8e2d4', padding: '6px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' };
 
@@ -42,7 +61,8 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
 
   const connect = () => {
     client?.close();
-    const c = new GameClient({ url: url.trim(), name: name.trim() || 'Wanderer', createSocket });
+    const who = name.trim() || 'Wanderer';
+    const c = new GameClient({ url: url.trim(), name: who, createSocket, resumeKey: playerKey(who) });
     setSnap(c.snapshot);
     c.subscribe(setSnap);
     c.connect();

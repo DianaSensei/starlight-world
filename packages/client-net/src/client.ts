@@ -4,7 +4,8 @@
  * players. Transport-agnostic (a socket factory is injected) so it is tested
  * without a network and can run in a browser, the DevTool plugin or Node.
  *
- * Not yet: reconnect with backoff, client-side prediction of movement.
+ * Reconnects with backoff after a dropped connection and asks the server for
+ * the same player back (a resume key). Not yet: client-side prediction of movement.
  */
 import { encode, PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '@starlight/net-protocol';
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
@@ -21,7 +22,7 @@ export interface SocketLike {
 }
 
 export type SocketFactory = (url: string) => SocketLike;
-export type ClientStatus = 'idle' | 'connecting' | 'online' | 'closed' | 'error';
+export type ClientStatus = 'idle' | 'connecting' | 'online' | 'reconnecting' | 'closed' | 'error';
 export type CommandResult = { ok: true; events: VillageEvent[] } | { ok: false; reason: string };
 
 export interface GameClientOptions {
@@ -34,6 +35,14 @@ export interface GameClientOptions {
   commandTimeoutMs?: number;
   /** How often to measure the round trip to the server (0: never). */
   pingIntervalMs?: number;
+  /** Come back by itself after a dropped connection (default true). */
+  reconnect?: boolean;
+  /** Waits between reconnect attempts, in ms; the last one repeats. Default 0.5 s up to 5 s. */
+  reconnectDelaysMs?: number[];
+  /** Give up after this many failed attempts in a row (default 40, about three minutes). */
+  maxReconnectAttempts?: number;
+  /** The secret that identifies this play session to the server. Default: a random one. */
+  resumeKey?: string;
 }
 
 export interface ClientSnapshot {
@@ -47,6 +56,11 @@ export interface ClientSnapshot {
 
 type Listener = (s: ClientSnapshot) => void;
 
+function randomKey(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  return c?.randomUUID ? c.randomUUID().replace(/-/g, '') : Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+}
+
 export class GameClient {
   private ws: SocketLike | null = null;
   private seq = 0;
@@ -57,6 +71,13 @@ export class GameClient {
   readonly others = new Interpolator();
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private rtt: number | null = null;
+  private readonly resumeKey: string;
+  private wanted = false;
+  private attempts = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private wasOnline = false;
+  /** Counts how many times the server put us somewhere else than we were (after a reconnect), so the game can move the hero. */
+  teleports = 0;
   private snap: ClientSnapshot = { status: 'idle', error: null, playerId: null, state: null, me: null };
   /** Events the server produced by itself while time passed (new day, crop ready). Events from your own commands come back in the command's result instead. */
   onEvents: ((events: VillageEvent[]) => void) | null = null;
@@ -64,6 +85,7 @@ export class GameClient {
   constructor(private opts: GameClientOptions) {
     this.now = opts.now ?? (() => Date.now());
     this.timeoutMs = opts.commandTimeoutMs ?? 10_000;
+    this.resumeKey = opts.resumeKey ?? randomKey();
   }
 
   get snapshot(): ClientSnapshot {
@@ -96,29 +118,65 @@ export class GameClient {
 
   connect(): void {
     if (this.ws) return;
+    this.wanted = true;
+    this.attempts = 0;
     this.set({ status: 'connecting', error: null });
+    this.open();
+  }
+
+  private open(): void {
     let ws: SocketLike;
     try {
       ws = this.opts.createSocket(this.opts.url);
     } catch (e) {
+      if (this.wasOnline && this.canRetry()) return this.scheduleRetry();
       this.set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
       return;
     }
     this.ws = ws;
-    ws.onopen = () => this.raw({ t: 'hello', v: PROTOCOL_VERSION, name: this.opts.name });
+    ws.onopen = () => this.raw({ t: 'hello', v: PROTOCOL_VERSION, name: this.opts.name, resume: this.resumeKey });
     ws.onmessage = (ev) => this.receive(ev.data);
-    ws.onerror = () => this.set({ status: 'error', error: 'Không kết nối được tới máy chủ.' });
+    ws.onerror = () => {
+      // While reconnecting the close that follows decides what happens next.
+      if (!(this.wasOnline && this.canRetry())) this.set({ status: 'error', error: 'Không kết nối được tới máy chủ.' });
+    };
     ws.onclose = () => {
       this.ws = null;
       this.stopPing();
       this.failPending('Mất kết nối.');
       this.others.clear();
+      if (this.wasOnline && this.canRetry()) return this.scheduleRetry();
       if (this.snap.status !== 'error') this.set({ status: 'closed' });
     };
   }
 
+  private canRetry(): boolean {
+    return this.wanted && this.opts.reconnect !== false;
+  }
+
+  private scheduleRetry(): void {
+    this.attempts++;
+    if (this.attempts > (this.opts.maxReconnectAttempts ?? 40)) {
+      this.wanted = false;
+      this.set({ status: 'error', error: 'Không kết nối lại được tới máy chủ.' });
+      return;
+    }
+    this.set({ status: 'reconnecting', error: null });
+    const delays = this.opts.reconnectDelaysMs ?? [500, 1000, 2000, 4000, 5000];
+    const wait = delays[Math.min(this.attempts - 1, delays.length - 1)];
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (this.wanted && !this.ws) this.open();
+    }, wait);
+  }
+
+  /** Close for good (the player left): no reconnect. */
   close(): void {
-    this.ws?.close();
+    this.wanted = false;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    if (this.ws) this.ws.close();
+    else if (this.snap.status === 'reconnecting') this.set({ status: 'closed' });
   }
 
   /** Send a game command; resolves when the server answers. */
@@ -155,10 +213,16 @@ export class GameClient {
       return;
     }
     switch (m.t) {
-      case 'welcome':
-        this.set({ status: 'online', playerId: m.playerId });
+      case 'welcome': {
+        const here = this.snap.me;
+        const moved = here && typeof m.x === 'number' && typeof m.y === 'number' && Math.hypot(m.x - here.x, m.y - here.y) > 1.5;
+        if (moved) this.teleports++;
+        this.wasOnline = true;
+        this.attempts = 0;
+        this.set({ status: 'online', playerId: m.playerId, error: null, ...(typeof m.x === 'number' && typeof m.y === 'number' ? { me: { x: m.x, y: m.y } } : {}) });
         this.startPing();
         break;
+      }
       case 'snapshot':
         this.set({ state: m.state });
         break;
@@ -181,6 +245,7 @@ export class GameClient {
         break;
       }
       case 'error':
+        if (m.code === 'room-full' || m.code === 'version') this.wanted = false;
         this.set({ error: m.message, status: m.code === 'room-full' || m.code === 'version' ? 'error' : this.snap.status });
         break;
       case 'pong': {

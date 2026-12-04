@@ -22,7 +22,7 @@ const state = () => newVillage(CONTENT, [{ id: 'home', x0: 0, y0: 0, w: 4, h: 4,
 function setup(pingIntervalMs = 0) {
   const sock = new FakeSocket();
   const clock = { t: 0 };
-  const client = new GameClient({ url: 'ws://x/ws', name: 'Mai', createSocket: () => sock, now: () => clock.t, commandTimeoutMs: 1000, pingIntervalMs });
+  const client = new GameClient({ url: 'ws://x/ws', name: 'Mai', createSocket: () => sock, now: () => clock.t, commandTimeoutMs: 1000, pingIntervalMs, reconnect: false });
   return { sock, client, clock };
 }
 
@@ -35,6 +35,92 @@ function online(pingIntervalMs = 0) {
 }
 
 describe('GameClient', () => {
+  describe('reconnect', () => {
+    function rig(opts: Record<string, unknown> = {}) {
+      const socks: FakeSocket[] = [];
+      const client = new GameClient({ url: 'ws://x/ws', name: 'Mai', createSocket: () => { const k = new FakeSocket(); socks.push(k); return k; }, pingIntervalMs: 0, resumeKey: 'secretkey1234', ...opts });
+      const join = (k: FakeSocket, x?: number, y?: number) => {
+        k.open();
+        k.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000, x, y } as ServerMessage);
+      };
+      return { socks, client, join };
+    }
+
+    it('comes back by itself after the server drops us, asking for the same player', () => {
+      vi.useFakeTimers();
+      try {
+        const { socks, client, join } = rig();
+        client.connect();
+        join(socks[0], 12, 14);
+        expect(socks[0].sent[0]).toMatchObject({ t: 'hello', resume: 'secretkey1234' });
+        socks[0].close(); // server went away
+        expect(client.snapshot.status).toBe('reconnecting');
+        vi.advanceTimersByTime(500);
+        expect(socks).toHaveLength(2);
+        expect(socks[1].sent).toEqual([]);
+        join(socks[1], 12, 14);
+        expect(socks[1].sent[0]).toMatchObject({ t: 'hello', resume: 'secretkey1234' });
+        expect(client.snapshot.status).toBe('online');
+        expect(client.teleports).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('backs off while the server stays down, and gives up after the limit', () => {
+      vi.useFakeTimers();
+      try {
+        const { socks, client, join } = rig({ reconnectDelaysMs: [100, 200], maxReconnectAttempts: 3 });
+        client.connect();
+        join(socks[0]);
+        socks[0].close();
+        vi.advanceTimersByTime(100);
+        expect(socks).toHaveLength(2);
+        socks[1].close(); // attempt 1 failed
+        vi.advanceTimersByTime(199);
+        expect(socks).toHaveLength(2);
+        vi.advanceTimersByTime(1);
+        expect(socks).toHaveLength(3);
+        socks[2].close();
+        vi.advanceTimersByTime(200);
+        expect(socks).toHaveLength(4);
+        socks[3].close(); // attempt 3 failed, over the limit on the next close
+        vi.advanceTimersByTime(200);
+        expect(client.snapshot.status).toBe('error');
+        const n = socks.length;
+        vi.advanceTimersByTime(10_000);
+        expect(socks).toHaveLength(n);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not reconnect after close(), and counts a teleport when the server puts us elsewhere', () => {
+      vi.useFakeTimers();
+      try {
+        const a = rig();
+        a.client.connect();
+        a.join(a.socks[0], 12, 14);
+        a.client.close();
+        vi.advanceTimersByTime(10_000);
+        expect(a.socks).toHaveLength(1);
+        expect(a.client.snapshot.status).toBe('closed');
+
+        const b = rig();
+        b.client.connect();
+        b.join(b.socks[0], 12, 14);
+        b.client.move(40, 40);
+        b.socks[0].close();
+        vi.advanceTimersByTime(500);
+        b.join(b.socks[1], 12, 14); // a fresh player at the spawn
+        expect(b.client.teleports).toBe(1);
+        expect(b.client.snapshot.me).toEqual({ x: 12, y: 14 });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it('measures the round trip from ping and pong, smoothed, and stops when closed', () => {
     vi.useFakeTimers();
     try {
@@ -65,7 +151,7 @@ describe('GameClient', () => {
     client.connect();
     expect(client.snapshot.status).toBe('connecting');
     sock.open();
-    expect(sock.sent[0]).toEqual({ t: 'hello', v: PROTOCOL_VERSION, name: 'Mai' });
+    expect(sock.sent[0]).toMatchObject({ t: 'hello', v: PROTOCOL_VERSION, name: 'Mai' });
     sock.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000 });
     sock.push({ t: 'snapshot', tick: 0, state: state() });
     expect(client.snapshot).toMatchObject({ status: 'online', playerId: 'p1' });
