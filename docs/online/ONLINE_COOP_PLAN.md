@@ -17,7 +17,7 @@ Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** C�
 11. **Người vào sau xem lại cốt truyện chung qua biên niên sử và hội thoại kể lại.**
 12. **Cổng chặn vùng theo tiến độ riêng từng người, không có đường tắt**: người ở chương thấp không được người khác dẫn vào vùng bị chặn.
 13. **Chưa làm tính năng tổ đội (party).** Ghi công đánh quái tính theo từng người, không có tiến độ nhiệm vụ chia sẻ (Phụ lục C.4).
-14. **Mục tiêu 500 người online cùng lúc (CCU) trong một world.** Chi phí ưu tiên hạ tầng tự setup (mua máy chủ riêng hoặc tái sử dụng máy sẵn có) cho hợp lý. Phụ lục D.
+14. **Mục tiêu kỳ vọng thực tế: 500 người online cùng lúc (CCU) trong một world, scale dần theo các bậc tải** (Phụ lục D.0, mỗi bậc có điều kiện đo được để lên bậc). Chi phí ưu tiên hạ tầng tự setup (mini PC bắt đầu, sau đó máy chủ riêng) cho hợp lý. Phụ lục D.
 15. **Đã chốt: cách 1, bản riêng từng người, và người khác nhìn thấy nhưng không thao tác được** (C.2a). Quái của vùng phụ thuộc lựa chọn chỉ tấn công và chỉ nhận đòn từ chủ của nó. Người ở gần vẫn thấy chúng (làm mờ hoặc có dấu hiệu khác) nhưng không đánh được, không bị đánh, không va chạm, không nhận ghi công.
 
 ## 1. Kết luận ngắn
@@ -612,6 +612,25 @@ Con số giá trên đến từ [Viettel IDC COLO 1](https://www.whtop.com/plans
 ### D.5 So sánh thuê và mua (cách tính, chưa có giá thật)
 
 Hoàn vốn (tháng) = giá phần cứng / (chi phí thuê máy tương đương hằng tháng - chi phí đặt chỗ hằng tháng). Ví dụ minh hoạ, **không phải báo giá**: nếu thuê máy chủ riêng tương đương khoảng 200 USD/tháng và đặt colocation khoảng 2 triệu VND (~80 USD)/tháng thì mỗi tháng tiết kiệm khoảng 120 USD, nên phần cứng 1.500 USD hoàn vốn sau ~12 đến 13 tháng. Sau hoàn vốn, phần cứng thuộc về bạn và có thể tái sử dụng cho LAN, bản thử hay làm máy dự phòng. Cần báo giá thật để có số chính xác.
+
+### D.0 Các bậc tải để scale dần đến 500 CCU
+
+Bạn chốt 500 là con số kỳ vọng thực tế, đi theo từng mốc và scale dần. Mỗi bậc dưới đây có hạ tầng, việc kỹ thuật cần có, và **điều kiện đo được để lên bậc tiếp**. Không lên bậc khi chưa đạt. Số CPU, băng thông lấy từ bench Phụ lục A.5 **[ĐO]**, phần còn lại **[SUY]**, sẽ đo lại ở mỗi bậc.
+
+| Bậc | CCU đỉnh | Hạ tầng | Việc kỹ thuật cần có | Điều kiện lên bậc tiếp |
+| --- | --- | --- | --- | --- |
+| 0 | 2 đến 4 (LAN) | Máy của người chơi (host desktop) | M0 đến M5b | LAN dùng được ổn định |
+| 1 | đến ~20 (thử kín) | Mini PC tại nhà | M6a. Tài khoản, lưu bền, TLS, sao lưu ra ngoài | Upload nhà ổn định, không mất dữ liệu khi khởi động lại, đo CPU và băng thông thật |
+| 2 | đến ~100 | Mini PC tại nhà (nếu upload 30 đến 50 Mbps, có IP công cộng) hoặc máy chủ thuê nhỏ | Vùng quan tâm cơ bản, giới hạn tốc độ, hạn mức chi phí | 100 bot (rải và tụ tập) đạt: CPU dưới 40%, vòng gửi p99 dưới 30 ms, trên đúng máy sẽ dùng |
+| 3 | đến ~200 | Máy chủ thuê riêng hoặc colocation (bảo vệ DDoS) | Lưới băm không gian, delta và nhị phân, luồng worker cho gửi | 200 bot tụ tập đạt CPU dưới 50%, vòng gửi p99 dưới 30 ms |
+| 4 | đến ~350 | Cùng máy bậc 3 nếu đủ, nếu không nâng cấu hình | Chống gian lận chặt, theo dõi và cảnh báo, quy trình cập nhật không mất dữ liệu | 350 bot tụ tập đạt CPU dưới 55% |
+| 5 | **500** | Máy chủ riêng 8 nhân trở lên tại colocation hoặc thuê | M6b hoàn chỉnh | 500 bot tụ tập nhiều giờ: CPU dưới 60%, vòng gửi p99 dưới 30 ms, trễ vòng lặp p99 dưới 20 ms, upload đủ |
+
+Quy tắc kèm theo mọi bậc:
+- **Không đoán bằng số liệu của tôi:** mỗi bậc phải chạy bot trên đúng máy và mạng sẽ dùng rồi mới mở người chơi thật. Hướng dẫn ở `docs/online/bench/README.md`.
+- **Hạn mức chi phí cứng** (bạn nói chưa chốt số) áp dụng từ bậc 1.
+- **Giới hạn số người tối đa** đặt cứng theo bậc đang chạy, tăng khi qua điều kiện, để không bị quá tải khi đông đột biến. Người ngoài hạn mức xếp hàng.
+- Mini PC của bạn dùng ở bậc 1 và 2, sau đó giữ làm máy dev và dự phòng (D.7).
 
 ### D.7 Mini PC tại nhà (kế hoạch của bạn)
 
