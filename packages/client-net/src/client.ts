@@ -4,7 +4,8 @@
  * players. Transport-agnostic (a socket factory is injected) so it is tested
  * without a network and can run in a browser, the DevTool plugin or Node.
  *
- * Not yet: reconnect with backoff, client-side prediction of movement.
+ * Reconnects with backoff after a dropped connection (opt-in). Not yet:
+ * client-side prediction of movement.
  */
 import { encode, PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '@starlight/net-protocol';
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
@@ -21,7 +22,7 @@ export interface SocketLike {
 }
 
 export type SocketFactory = (url: string) => SocketLike;
-export type ClientStatus = 'idle' | 'connecting' | 'online' | 'closed' | 'error';
+export type ClientStatus = 'idle' | 'connecting' | 'online' | 'reconnecting' | 'closed' | 'error';
 export type CommandResult = { ok: true; events: VillageEvent[] } | { ok: false; reason: string };
 
 export interface GameClientOptions {
@@ -34,6 +35,11 @@ export interface GameClientOptions {
   commandTimeoutMs?: number;
   /** How often to measure the round trip to the server (0: never). */
   pingIntervalMs?: number;
+  /** Reconnect (with growing waits) after an established connection drops. Off by default. */
+  autoReconnect?: boolean;
+  /** First wait before a reconnect attempt, doubled each time up to `reconnectMaxMs`. */
+  reconnectBaseMs?: number;
+  reconnectMaxMs?: number;
 }
 
 export interface ClientSnapshot {
@@ -57,6 +63,12 @@ export class GameClient {
   readonly others = new Interpolator();
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private rtt: number | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retries = 0;
+  /** We were online at least once: only then is a drop worth retrying. */
+  private wasOnline = false;
+  /** close() was called on purpose, or the server refused us for good. */
+  private halted = false;
   private snap: ClientSnapshot = { status: 'idle', error: null, playerId: null, state: null, me: null };
   /** Events the server produced by itself while time passed (new day, crop ready). Events from your own commands come back in the command's result instead. */
   onEvents: ((events: VillageEvent[]) => void) | null = null;
@@ -96,7 +108,8 @@ export class GameClient {
 
   connect(): void {
     if (this.ws) return;
-    this.set({ status: 'connecting', error: null });
+    this.halted = false;
+    this.set({ status: this.wasOnline && this.canRetryNow() ? 'reconnecting' : 'connecting', error: null });
     let ws: SocketLike;
     try {
       ws = this.opts.createSocket(this.opts.url);
@@ -107,18 +120,50 @@ export class GameClient {
     this.ws = ws;
     ws.onopen = () => this.raw({ t: 'hello', v: PROTOCOL_VERSION, name: this.opts.name });
     ws.onmessage = (ev) => this.receive(ev.data);
-    ws.onerror = () => this.set({ status: 'error', error: 'Không kết nối được tới máy chủ.' });
+    ws.onerror = () => {
+      if (this.canRetry()) return; // the close that follows schedules the next try
+      this.set({ status: 'error', error: 'Không kết nối được tới máy chủ.' });
+    };
     ws.onclose = () => {
       this.ws = null;
       this.stopPing();
       this.failPending('Mất kết nối.');
       this.others.clear();
+      if (this.canRetry()) {
+        this.scheduleRetry();
+        return;
+      }
       if (this.snap.status !== 'error') this.set({ status: 'closed' });
     };
   }
 
+  private canRetryNow(): boolean {
+    return !!this.opts.autoReconnect;
+  }
+
+  private canRetry(): boolean {
+    return !!this.opts.autoReconnect && this.wasOnline && !this.halted;
+  }
+
+  private scheduleRetry(): void {
+    const base = this.opts.reconnectBaseMs ?? 1000;
+    const max = this.opts.reconnectMaxMs ?? 8000;
+    const wait = Math.min(max, base * 2 ** this.retries);
+    this.retries++;
+    this.set({ status: 'reconnecting', error: null });
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (!this.halted) this.connect();
+    }, wait);
+  }
+
+  /** Close the connection on purpose; no reconnect follows. */
   close(): void {
-    this.ws?.close();
+    this.halted = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    if (this.ws) this.ws.close();
+    else if (this.snap.status === 'reconnecting') this.set({ status: 'closed' });
   }
 
   /** Send a game command; resolves when the server answers. */
@@ -156,7 +201,9 @@ export class GameClient {
     }
     switch (m.t) {
       case 'welcome':
-        this.set({ status: 'online', playerId: m.playerId });
+        this.wasOnline = true;
+        this.retries = 0;
+        this.set({ status: 'online', playerId: m.playerId, error: null });
         this.startPing();
         break;
       case 'snapshot':
@@ -181,6 +228,7 @@ export class GameClient {
         break;
       }
       case 'error':
+        if (m.code === 'room-full' || m.code === 'version') this.halted = true; // retrying cannot help
         this.set({ error: m.message, status: m.code === 'room-full' || m.code === 'version' ? 'error' : this.snap.status });
         break;
       case 'pong': {

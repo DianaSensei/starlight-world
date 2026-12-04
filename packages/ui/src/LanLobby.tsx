@@ -42,7 +42,7 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
 
   const connect = () => {
     client?.close();
-    const c = new GameClient({ url: url.trim(), name: name.trim() || 'Wanderer', createSocket });
+    const c = new GameClient({ url: url.trim(), name: name.trim() || 'Wanderer', createSocket, autoReconnect: true });
     setSnap(c.snapshot);
     c.subscribe(setSnap);
     c.connect();
@@ -80,7 +80,7 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
         </>
       )}
       <div role="status" style={{ fontSize: 12, color: snap?.status === 'error' ? '#ff8a7a' : '#bfb6a3' }}>
-        {!snap || snap.status === 'idle' ? 'Not connected.' : snap.status === 'connecting' ? 'Connecting…' : snap.status === 'online' ? `Connected as ${name}.` : snap.status === 'closed' ? 'Disconnected.' : 'Connection failed.'}
+        {!snap || snap.status === 'idle' ? 'Not connected.' : snap.status === 'connecting' ? 'Connecting…' : snap.status === 'online' ? `Connected as ${name}.` : snap.status === 'reconnecting' ? 'Connection lost, reconnecting…' : snap.status === 'closed' ? 'Disconnected.' : 'Connection failed.'}
         {snap?.error ? ` ${snap.error}` : ''}
       </div>
       {online && st && (
@@ -110,7 +110,7 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
       )}
       <div style={{ display: 'flex', gap: 8 }}>
         <button style={btn} onClick={() => { client?.close(); setClient(null); setSnap(null); onBack(); }}>Back</button>
-        {!online && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} disabled={snap?.status === 'connecting'} onClick={connect}>Connect</button>}
+        {!online && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} disabled={snap?.status === 'connecting' || snap?.status === 'reconnecting'} onClick={connect}>Connect</button>}
         {online && onPlay && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} onClick={() => { handedOff.current = true; onPlay(client!, name); }}>Play</button>}
         {online && <button style={btn} onClick={() => client?.close()}>Disconnect</button>}
       </div>

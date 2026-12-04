@@ -334,6 +334,13 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     const id = setInterval(() => { othersRef.current = network.others.sample(Date.now()); }, 60);
     return () => clearInterval(id);
   }, [network]);
+  // The server link: shown over the game while it drops and while we try to get it back.
+  const [netStatus, setNetStatus] = useState<string | null>(network?.snapshot.status ?? null);
+  useEffect(() => {
+    if (!network) return;
+    setNetStatus(network.snapshot.status);
+    return network.subscribe((s) => setNetStatus(s.status));
+  }, [network]);
   const statsExtra = useCallback(() => {
     const ms = network?.pingMs;
     return ms == null ? 'ping …' : `ping ${Math.round(ms)} ms`;
@@ -831,6 +838,12 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
             'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(8,6,20,0.55) 100%), linear-gradient(180deg, rgba(255,190,120,0.06), rgba(40,30,90,0.10))',
         }}
       />
+
+      {network && netStatus && netStatus !== 'online' && (
+        <div role="status" style={{ ...panel, position: 'absolute', left: '50%', top: 64, transform: 'translateX(-50%)', padding: '6px 14px', fontSize: 13, zIndex: 20, color: netStatus === 'reconnecting' ? '#ffd166' : '#ff9f8a' }}>
+          {netStatus === 'reconnecting' || netStatus === 'connecting' ? 'Mất kết nối với máy chủ, đang kết nối lại…' : 'Đã mất kết nối với máy chủ. Mở menu để quay lại.'}
+        </div>
+      )}
 
       {toast && (
         <Enter kind="rise" animKey={toast} base="translateX(-50%)" style={{ ...panel, position: 'absolute', left: '50%', bottom: 110, transform: 'translateX(-50%)', padding: '6px 12px', fontSize: 13, maxWidth: 'calc(100% - 32px)' }}>

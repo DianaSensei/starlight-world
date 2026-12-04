@@ -161,3 +161,113 @@ describe('Interpolator', () => {
     expect(p.y).toBe(0);
   });
 });
+
+describe('GameClient reconnect', () => {
+  function reconnecting(opts: { autoReconnect?: boolean } = { autoReconnect: true }) {
+    const socks: FakeSocket[] = [];
+    const client = new GameClient({
+      url: 'ws://x/ws',
+      name: 'Mai',
+      createSocket: () => {
+        const s = new FakeSocket();
+        socks.push(s);
+        return s;
+      },
+      now: () => 0,
+      pingIntervalMs: 0,
+      reconnectBaseMs: 1000,
+      reconnectMaxMs: 4000,
+      ...opts,
+    });
+    const welcome = (i: number, id: string) => {
+      socks[i].open();
+      socks[i].push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: id, tickMs: 1000 });
+    };
+    return { client, socks, welcome };
+  }
+
+  it('reconnects with backoff after a drop and goes online again with a new id', () => {
+    vi.useFakeTimers();
+    try {
+      const { client, socks, welcome } = reconnecting();
+      client.connect();
+      welcome(0, 'p1');
+      expect(client.snapshot.status).toBe('online');
+      socks[0].close();
+      expect(client.snapshot.status).toBe('reconnecting');
+      expect(socks).toHaveLength(1);
+      vi.advanceTimersByTime(999);
+      expect(socks).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(socks).toHaveLength(2);
+      // the second attempt fails too: wait doubles
+      socks[1].close();
+      expect(client.snapshot.status).toBe('reconnecting');
+      vi.advanceTimersByTime(1999);
+      expect(socks).toHaveLength(2);
+      vi.advanceTimersByTime(1);
+      expect(socks).toHaveLength(3);
+      welcome(2, 'p2');
+      expect(client.snapshot.status).toBe('online');
+      expect(client.snapshot.playerId).toBe('p2');
+      // a healthy connection resets the wait
+      socks[2].close();
+      vi.advanceTimersByTime(1000);
+      expect(socks).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('close() stops reconnecting, and a first connection that fails is not retried', () => {
+    vi.useFakeTimers();
+    try {
+      const a = reconnecting();
+      a.client.connect();
+      a.socks[0].onerror?.();
+      a.socks[0].close();
+      expect(a.client.snapshot.status).toBe('error');
+      vi.advanceTimersByTime(60_000);
+      expect(a.socks).toHaveLength(1);
+
+      const b = reconnecting();
+      b.client.connect();
+      b.welcome(0, 'p1');
+      b.socks[0].close();
+      expect(b.client.snapshot.status).toBe('reconnecting');
+      b.client.close();
+      expect(b.client.snapshot.status).toBe('closed');
+      vi.advanceTimersByTime(60_000);
+      expect(b.socks).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not retry when the server refuses us, and stays closed when auto-reconnect is off', () => {
+    vi.useFakeTimers();
+    try {
+      const a = reconnecting();
+      a.client.connect();
+      a.welcome(0, 'p1');
+      a.socks[0].close();
+      vi.advanceTimersByTime(1000);
+      a.socks[1].open();
+      a.socks[1].push({ t: 'error', code: 'room-full', message: 'room is full' });
+      a.socks[1].close();
+      vi.advanceTimersByTime(60_000);
+      expect(a.socks).toHaveLength(2);
+      expect(a.client.snapshot.status).toBe('error');
+
+      const b = reconnecting({});
+      b.client.connect();
+      b.welcome(0, 'p1');
+      b.socks[0].close();
+      expect(b.client.snapshot.status).toBe('closed');
+      vi.advanceTimersByTime(60_000);
+      expect(b.socks).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
