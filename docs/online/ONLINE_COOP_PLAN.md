@@ -237,12 +237,8 @@ Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo
 Các quyết định chính ở mục 0 (đến quyết định 15). Còn lại:
 
 1. **Quái của 8 vùng phụ thuộc lựa chọn cốt truyện:** chốt một trong ba cách ở C.2a (đề xuất cách 1, bản riêng từng người).
-2. **Hạ tầng cho 500 CCU (Phụ lục D):** bạn muốn đi theo hướng nào trước?
-   (a) Thuê hoặc chạy thử máy nhỏ để làm bản thử công khai (chi phí thấp, chưa mua phần cứng), rồi mua máy chủ đặt tại trung tâm dữ liệu (colocation) khi tải thật vượt khoảng 150 đến 200 CCU (đề xuất).
-   (b) Mua máy chủ và đặt colocation ngay từ đầu.
-   (c) Đặt máy tại nhà hoặc văn phòng (rủi ro cao, xem D.3).
-3. **Máy sẵn có:** bạn đã có máy nào có thể tái sử dụng làm máy chủ không (cấu hình, bao nhiêu nhân, RAM, ổ đĩa)? Tôi cần thông số để đánh giá có đủ cho giai đoạn thử không.
-4. **Hạn mức chi phí cứng hằng tháng (VND)** và hành động khi chạm hạn mức (ngừng nhận người mới hay giảm số người tối đa).
+2. **Hạ tầng (Phụ lục D.7):** bạn dự định mua một mini PC 16 đến 32 GB RAM, SSD 1 TB, cắm vào mạng nhà. Cần bạn cho biết **CPU cụ thể** (số nhân) khi chọn mua, và **kết quả đo upload tại nhà** (D.7). Tôi cần hai thông tin này để chốt giai đoạn dùng mini PC và thời điểm chuyển sang colocation hoặc máy chủ thuê.
+3. **Hạn mức chi phí cứng hằng tháng (VND)** và hành động khi chạm hạn mức (ngừng nhận người mới hay giảm số người tối đa). Chưa chốt.
 5. **Để sau (đã ghi nhận):** cân bằng kinh tế và tài nguyên, đất trồng trọt, tổ đội, đăng ký tài khoản, quy định pháp lý.
 
 ## 10. Việc tiếp theo nếu được duyệt
@@ -617,8 +613,47 @@ Con số giá trên đến từ [Viettel IDC COLO 1](https://www.whtop.com/plans
 
 Hoàn vốn (tháng) = giá phần cứng / (chi phí thuê máy tương đương hằng tháng - chi phí đặt chỗ hằng tháng). Ví dụ minh hoạ, **không phải báo giá**: nếu thuê máy chủ riêng tương đương khoảng 200 USD/tháng và đặt colocation khoảng 2 triệu VND (~80 USD)/tháng thì mỗi tháng tiết kiệm khoảng 120 USD, nên phần cứng 1.500 USD hoàn vốn sau ~12 đến 13 tháng. Sau hoàn vốn, phần cứng thuộc về bạn và có thể tái sử dụng cho LAN, bản thử hay làm máy dự phòng. Cần báo giá thật để có số chính xác.
 
+### D.7 Mini PC tại nhà (kế hoạch của bạn)
+
+Bạn dự định mua một mini PC 16 đến 32 GB RAM, SSD 1 TB, cắm mạng nhà như máy thường. Đánh giá thẳng: **tốt cho LAN, phát triển, thử kín và bản thử công khai nhỏ, không đủ cho 500 CCU công khai, vì nghẽn nằm ở mạng nhà chứ không phải ở máy.**
+
+**Cấu hình nên chọn [SUY]:**
+- CPU: từ 6 nhân thật trở lên, tốt nhất 8 nhân (ví dụ dòng Ryzen 7 hoặc Intel Core i5/i7 đời gần đây). Tránh dòng tiết kiệm điện 4 nhân (kiểu Intel N100/N95) nếu muốn hướng tới 500 CCU, vì luồng chính chạy sim và các luồng worker mã hoá cần xung nhịp cao.
+- RAM 16 GB là đủ (cần dưới 1 GB cho tiến trình, **[ĐO]** 146 MB ở 500 bot bản đơn giản), 32 GB dư. SSD 1 TB là thừa (state mỗi người ~7 KB).
+- Cắm dây mạng Gigabit, không dùng Wi-Fi. Nên có UPS nhỏ cho mini PC và modem/router.
+- CPU của mini PC hiện đại thường có hiệu năng đơn luồng cao hơn mức Xeon 2,1 GHz ở bench của tôi **[SUY, chưa đo trên máy bạn]**, nên CPU ít khả năng là điểm nghẽn. Sau khi mua, chạy hướng dẫn `docs/online/bench/README.md` để có số thật.
+
+**Mạng nhà quyết định giới hạn.** Từ số đo ở Phụ lục A.5 **[ĐO]** và quy đổi sang Mbps **[SUY]**:
+
+| Tải | Băng thông ra (upload) cần có |
+| --- | --- |
+| 100 người rải khắp bản đồ | ~305 KB/s, khoảng 2,4 Mbps |
+| 100 người tụ tập một chỗ | ~1,4 MB/s, khoảng 11 Mbps |
+| 500 người rải | ~4,0 MB/s, khoảng 32 Mbps |
+| 500 người tụ tập | ~4,3 MB/s, khoảng 35 Mbps (cách gửi đơn giản), khoảng 10 đến 15 Mbps nếu tối ưu delta và nhị phân |
+
+| Giai đoạn | Mini PC tại nhà có phù hợp không |
+| --- | --- |
+| LAN host, phát triển, kiểm tra | Phù hợp, không cần Internet |
+| Thử kín vài chục người | Phù hợp nếu upload ổn định vài chục Mbps |
+| Thử công khai khoảng 100 CCU | Có thể, nếu upload ổn định từ 30 đến 50 Mbps, có IP công cộng mở cổng, và bạn chấp nhận không có bảo vệ DDoS |
+| **500 CCU công khai** | **Không khuyến nghị tại nhà**: upload và rủi ro DDoS (D.3). Nên chuyển sang colocation hoặc máy chủ thuê |
+
+**Cần kiểm tra ở nhà trước khi mua hoặc trước khi mở công khai:**
+1. Đo upload thật bằng speed test vào nhiều giờ, kể cả giờ tối. Ghi lại số thấp nhất.
+2. Nhà bạn có **IP công cộng thật** hay đang dùng CGNAT: so địa chỉ IP trên trang router với IP mà một trang "IP của tôi" báo. Khác nhau thường là CGNAT, không mở cổng vào được.
+3. Nhà mạng có cho mở cổng và chạy dịch vụ công khai không (điều khoản gói), có bán IP tĩnh không. Nếu IP động thì cần DDNS.
+4. Tên miền cho game và chứng chỉ TLS (Let's Encrypt miễn phí).
+5. Tách mini PC khỏi mạng cá nhân (VLAN hoặc tường lửa riêng), cập nhật hệ điều hành thường xuyên, chỉ mở đúng cổng cần dùng.
+6. **Sao lưu ra ngoài nhà** hằng ngày (đám mây rẻ hoặc ổ đĩa ở nơi khác). Mất mini PC là mất dữ liệu người chơi.
+7. Nhiệt độ và quạt khi chạy 24/7, UPS cho mất điện ngắn.
+
+**Dịch vụ che chắn hoặc tunnel phía trước** có thể giải quyết CGNAT và một phần DDoS, nhưng cần kiểm tra điều khoản băng thông cho lưu lượng WebSocket của game và độ trễ thêm vào. Tôi chưa kiểm chứng, không nên giả định là dùng được cho 500 CCU.
+
+**Đường nâng cấp ít rủi ro:** mini PC không bị phí. Khi tải thật vượt ~100 đến 150 CCU hoặc khi cần bảo vệ DDoS, có hai cách giữ nó có ích: đưa vào colocation nếu nhà cung cấp cho đặt máy nhỏ (cần hỏi, nhiều nơi chỉ nhận máy rack 1U), hoặc giữ làm máy dev, LAN host và dự phòng rồi thuê máy chủ riêng cho phần công khai (D.2 phương án B). Đây cũng là lý do mua mini PC là bước ít rủi ro nhất cho giai đoạn đầu.
+
 ### D.6 Cần bạn cung cấp
 
-- Thông số máy sẵn có (nhân, RAM, ổ đĩa, mạng) để tôi đánh giá có làm máy thử không.
-- Bạn có sẵn đường truyền doanh nghiệp, IP tĩnh hoặc quan hệ với trung tâm dữ liệu nào không.
-- Ngân sách phần cứng một lần và ngân sách hằng tháng.
+- CPU cụ thể của mini PC khi bạn chọn mua (hoặc kết quả bench ở `docs/online/bench/README.md` sau khi mua).
+- Kết quả kiểm tra mạng nhà (upload thấp nhất, IP công cộng hay CGNAT, điều khoản nhà mạng). Bạn đã nói chưa có đường truyền doanh nghiệp, IP tĩnh hay quan hệ với trung tâm dữ liệu.
+- Ngân sách hằng tháng (bạn nói chưa chốt). Phần cứng một lần: mini PC.
