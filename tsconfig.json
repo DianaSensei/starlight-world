@@ -25,6 +25,9 @@
       "@starlight/sim/*": [
         "./packages/sim/src/*"
       ],
+      "@starlight/save/*": [
+        "./packages/save/src/*"
+      ],
       "@starlight/runtime/*": [
         "./packages/runtime/src/*"
       ],

@@ -1,4 +1,4 @@
-import { parseSave, serializeSave, type SaveData } from './model';
+import { parseSave, serializeSave, type SaveData } from '@starlight/sim/data/model';
 import type { SaveRepository } from './repository';
 
 /** The slice of `sdk.storage` this repository needs (keeps tests SDK-free). */

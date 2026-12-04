@@ -3,8 +3,8 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newSave } from '@starlight/sim/data/model';
-import { GameApi, TradeError } from '@starlight/sim/data/remoteRepository';
-import { SaveConflictError, AuthError } from '@starlight/sim/data/repository';
+import { GameApi, TradeError } from '@starlight/save/remoteRepository';
+import { SaveConflictError, AuthError } from '@starlight/save/repository';
 // @ts-expect-error — plain .mjs with no type declarations
 import { createServer } from './server.mjs';
 

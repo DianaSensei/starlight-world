@@ -1,4 +1,4 @@
-import { parseSave, serializeSave, type SaveData } from './model';
+import { parseSave, serializeSave, type SaveData } from '@starlight/sim/data/model';
 import { AuthError, NetworkError, SaveConflictError, type SaveRepository } from './repository';
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
