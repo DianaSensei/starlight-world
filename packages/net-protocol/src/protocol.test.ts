@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { COMMAND_KINDS, encode, MAX_MESSAGE_CHARS, parseClientMessage, PROTOCOL_VERSION } from './index';
+
+const ok = (m: unknown) => parseClientMessage(typeof m === 'string' ? m : JSON.stringify(m));
+
+describe('parseClientMessage', () => {
+  it('accepts hello, ping and a farm command', () => {
+    expect(ok({ t: 'hello', v: PROTOCOL_VERSION, name: 'Lan Anh' }).ok).toBe(true);
+    expect(ok({ t: 'ping', n: 3 }).ok).toBe(true);
+    expect(ok({ t: 'cmd', seq: 1, action: { kind: 'plant', x: 1, y: 2, crop: 'turnip' } }).ok).toBe(true);
+  });
+
+  it('rejects junk', () => {
+    for (const bad of ['', 'not json', '[]', 'null', '{}', { t: 'nope' }, { t: 'hello', v: 'x', name: 'a' }, { t: 'hello', v: 1, name: '<script>' }, { t: 'ping', n: 1.5 }]) {
+      expect(ok(bad).ok, JSON.stringify(bad)).toBe(false);
+    }
+  });
+
+  it('rejects oversized messages', () => {
+    expect(ok('x'.repeat(MAX_MESSAGE_CHARS + 1)).ok).toBe(false);
+  });
+
+  it('rejects commands outside the allow-list and odd action shapes', () => {
+    const cmd = (action: unknown) => ok({ t: 'cmd', seq: 0, action });
+    expect(cmd({ kind: 'gather', node: 'tree-1' }).ok).toBe(false); // shared nodes: later milestone
+    expect(cmd({ kind: 'attack' }).ok).toBe(false);
+    expect(cmd({ kind: 'plant', x: 1, y: 2, crop: { nested: true } }).ok).toBe(false);
+    expect(cmd({ kind: 'plant', x: Infinity, y: 2, crop: 'a' }).ok).toBe(false);
+    expect(cmd({ kind: 'plant', crop: 'x'.repeat(65) }).ok).toBe(false);
+    expect(ok('{"t":"cmd","seq":0,"action":{"kind":"till","__proto__":1,"x":1,"y":1}}').ok).toBe(false);
+    expect(ok({ t: 'cmd', seq: -1, action: { kind: 'till', x: 1, y: 1 } }).ok).toBe(false);
+  });
+
+  it('every allowed command kind passes the kind check', () => {
+    for (const kind of COMMAND_KINDS) expect(ok({ t: 'cmd', seq: 0, action: { kind } }).ok, kind).toBe(true);
+  });
+
+  it('encode round-trips', () => {
+    expect(JSON.parse(encode({ t: 'pong', n: 2 }))).toEqual({ t: 'pong', n: 2 });
+  });
+});

@@ -1,0 +1,100 @@
+/**
+ * Wire protocol between a Starlight client and a server (LAN host or Global).
+ * Pure types and functions only: no sockets, no Node, no DOM. The server never
+ * trusts a client message; `parseClientMessage` is the single gate.
+ */
+import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
+
+/** Bumped on any incompatible change. A server refuses a client with a different number. */
+export const PROTOCOL_VERSION = 1;
+
+/** Largest raw client message the server will parse, in bytes (UTF-16 units for strings). */
+export const MAX_MESSAGE_CHARS = 4096;
+
+/**
+ * Commands a client may send in protocol 1: the farm loop only. Movement,
+ * gathering from shared nodes and combat are added by later milestones, each
+ * with its own server-side checks.
+ */
+export const COMMAND_KINDS = [
+  'till', 'plant', 'water', 'harvest', 'fertilize',
+  'buy', 'sell',
+  'queue', 'collect', 'cancelJob', 'upgradeStation', 'upgradeTool', 'eat',
+  'rent', 'buyLand', 'payRent',
+  'claimTask',
+] as const;
+export type CommandKind = (typeof COMMAND_KINDS)[number];
+
+export type ClientMessage =
+  | { t: 'hello'; v: number; name: string }
+  | { t: 'cmd'; seq: number; action: Action }
+  | { t: 'ping'; n: number };
+
+export type ServerMessage =
+  | { t: 'welcome'; v: number; playerId: string; tickMs: number }
+  | { t: 'snapshot'; tick: number; state: VillageState }
+  | { t: 'result'; seq: number; ok: true; events: VillageEvent[] }
+  | { t: 'result'; seq: number; ok: false; reason: string }
+  | { t: 'events'; tick: number; events: VillageEvent[] }
+  | { t: 'pong'; n: number }
+  | { t: 'error'; code: ProtocolErrorCode; message: string };
+
+export type ProtocolErrorCode = 'bad-message' | 'version' | 'not-joined' | 'room-full' | 'forbidden' | 'internal';
+
+export type Parsed = { ok: true; msg: ClientMessage } | { ok: false; message: string };
+
+const NAME = /^[\p{L}\p{N}_ .-]{1,24}$/u;
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const COMMANDS = new Set<string>(COMMAND_KINDS);
+
+/** Decode and validate one client message (JSON text, or an already parsed value). */
+export function parseClientMessage(raw: unknown): Parsed {
+  let v = raw;
+  if (typeof raw === 'string') {
+    if (raw.length > MAX_MESSAGE_CHARS) return { ok: false, message: 'message too large' };
+    try {
+      v = JSON.parse(raw);
+    } catch {
+      return { ok: false, message: 'invalid JSON' };
+    }
+  }
+  if (!isObj(v) || typeof v.t !== 'string') return { ok: false, message: 'missing type' };
+  switch (v.t) {
+    case 'hello':
+      if (!Number.isInteger(v.v)) return { ok: false, message: 'hello.v must be an integer' };
+      if (typeof v.name !== 'string' || !NAME.test(v.name)) return { ok: false, message: 'hello.name is invalid' };
+      return { ok: true, msg: { t: 'hello', v: v.v as number, name: v.name } };
+    case 'ping':
+      if (!Number.isSafeInteger(v.n)) return { ok: false, message: 'ping.n must be an integer' };
+      return { ok: true, msg: { t: 'ping', n: v.n as number } };
+    case 'cmd': {
+      if (!Number.isSafeInteger(v.seq) || (v.seq as number) < 0) return { ok: false, message: 'cmd.seq must be a non-negative integer' };
+      if (!isObj(v.action) || typeof v.action.kind !== 'string') return { ok: false, message: 'cmd.action is invalid' };
+      if (!COMMANDS.has(v.action.kind)) return { ok: false, message: `command "${v.action.kind}" is not allowed` };
+      if (!shapeOk(v.action)) return { ok: false, message: 'cmd.action has an invalid field' };
+      return { ok: true, msg: { t: 'cmd', seq: v.seq as number, action: v.action as unknown as Action } };
+    }
+    default:
+      return { ok: false, message: `unknown message type "${v.t}"` };
+  }
+}
+
+/** Fields of an action must be plain short strings, finite numbers or flat number arrays: no nesting, no surprises. */
+function shapeOk(a: Record<string, unknown>): boolean {
+  const keys = Object.keys(a);
+  if (keys.length > 8) return false;
+  for (const k of keys) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') return false;
+    const x = a[k];
+    if (typeof x === 'string') {
+      if (x.length > 64) return false;
+    } else if (typeof x === 'number') {
+      if (!Number.isFinite(x)) return false;
+    } else if (typeof x === 'boolean') {
+      continue;
+    } else return false;
+  }
+  return true;
+}
+
+export const encode = (m: ServerMessage | ClientMessage): string => JSON.stringify(m);
