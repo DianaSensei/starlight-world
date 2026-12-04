@@ -63,7 +63,7 @@ const kindOf = (id: string) => nodeTypeOfId(id, CONTENT);
  * the player, preferring tiles 1–3 away from other standing nodes of its
  * kind (groves and quarries refill rather than sprinkle).
  */
-export function pickNodeSpot(world: World, village: VillageState, id: string, player: { x: number; y: number }, rand: () => number = Math.random): { x: number; y: number } | null {
+export function pickNodeSpot(world: World, village: VillageState, id: string, player: { x: number; y: number }, rand: () => number): { x: number; y: number } | null {
   const type = kindOf(id);
   const home = homeOf(world, id);
   if (!type || !home) return null;

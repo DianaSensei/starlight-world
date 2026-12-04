@@ -11,6 +11,7 @@ import { ELEV_PX, getZoom, setElevation, setViewAngle, setZoom, setViewPivot, si
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
 import { footprint as footprintOf } from '@starlight/sim/building';
+import { ambientRng } from '@starlight/sim/rng';
 import { pickNodeSpot } from '@starlight/sim/world/nodeSpots';
 import { ChestField, type Chest } from './chests';
 import { CONTENT } from '@starlight/content/content';
@@ -142,7 +143,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const field = new MonsterField(world, CONTENT.combat.monsters, CONTENT.combat.zones);
+    const field = new MonsterField(world, CONTENT.combat.monsters, CONTENT.combat.zones, ambientRng);
     let lastCell = { c: -1, r: -1 };
     let lastExploreAt = 0;
     const asked = new Set<number>();
@@ -1290,7 +1291,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         }
         for (const [id, n] of Object.entries(farm.village.nodes)) {
           if (!n.place) continue;
-          const at = pickNodeSpot(world, farm.village, id, player);
+          const at = pickNodeSpot(world, farm.village, id, player, ambientRng);
           if (at) live.current.onPlaceNode?.(id, at.x, at.y);
         }
       }

@@ -10,6 +10,7 @@
  * poise; enough of it staggers them (bosses are heavy and rarely budge).
  */
 import type { Vec2 } from '../data/model';
+import type { Rng } from '../rng';
 import type { MonsterAttackDef, MonsterDef, SpawnZoneDef } from '@starlight/content/content';
 import { sideOf } from './iso';
 import { findPath, walkable, type World } from './world';
@@ -123,7 +124,7 @@ export class MonsterField {
     private world: World,
     private defs: Record<string, MonsterDef>,
     private zones: SpawnZoneDef[],
-    private seed = Math.random,
+    private seed: Rng,
   ) {
     this.cooldown = zones.map(() => 0);
     this.alive = zones.map(() => 0);
