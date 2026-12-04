@@ -1,5 +1,6 @@
 import { maxHp } from '@starlight/sim/combat';
 import { portraitUrl } from './portraitUrl';
+import { useDraggable } from './useDraggable';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { GAME_MONO } from '../fonts';
 import { CLIMATE, exposure } from '@starlight/sim/climate';
@@ -49,6 +50,7 @@ export const STAR_COLOR = ['#d6d3cb', '#7cc4ff', '#ffd166'];
 /** Day, clock and weather, top centre. Health, stamina and gold are in the vitals panel (top left). */
 /** `tuned`: test speed-up label, shown while any tuning is on. */
 export function ClockBar({ v, tuned, compact }: { v: VillageState; tuned?: string; compact?: boolean }) {
+  const drag = useDraggable('clock');
   const t = timeOf(v.gameMs, C.rules);
   const w = weatherToday(v, C);
   const rainElsewhere = w.sky === 'rain' && !rainAreasToday(v, C).has('village');
@@ -62,7 +64,10 @@ export function ClockBar({ v, tuned, compact }: { v: VillageState; tuned?: strin
   const skyLabel = `${label}${w.fogNight ? ' · sương đêm' : ''}`;
   return (
     <div
-      style={{ ...chip, position: 'absolute', left: '50%', top: 12, transform: 'translateX(-50%)', padding: '0 10px', height: 22, display: 'flex', gap: compact ? 7 : 11, alignItems: 'center', fontSize: 10.5, whiteSpace: 'nowrap', pointerEvents: 'auto', cursor: 'default' }}
+      ref={drag.ref}
+      {...drag.handle}
+      title="Kéo để dời · nhấp đúp để đặt lại"
+      style={{ ...chip, ...drag.style, position: 'absolute', left: '50%', top: 12, transform: `translateX(-50%)${drag.style.transform ? ` ${drag.style.transform}` : ''}`, padding: '0 10px', height: 22, display: 'flex', gap: compact ? 7 : 11, alignItems: 'center', fontSize: 10.5, whiteSpace: 'nowrap', pointerEvents: 'auto', ...drag.handle.style }}
       data-hud="clock"
     >
       <span title={`Ngày ${t.day}`}>📅 <b style={{ color: '#ffd166' }}>{t.day}</b></span>
@@ -107,6 +112,7 @@ function VitalBar({ value, max, color, warn, title }: { value: number; max: numb
  * as icons under it, and beside it the name, gold and two thin bars. Details live in tooltips.
  */
 export function VitalsPanel({ v, name, onOpen }: { v: VillageState; name: string; compact?: boolean; onOpen?(): void }) {
+  const drag = useDraggable('vitals');
   const hpMax = maxHp(v, C);
   const face = portraitUrl();
   const ex = exposure(v, C);
@@ -117,7 +123,7 @@ export function VitalsPanel({ v, name, onOpen }: { v: VillageState; name: string
   if (hz) status.push({ icon: hz.icon, tip: `${hz.name}: ${hz.text}` });
   if (v.combat.hp < hpMax * 0.3) status.push({ icon: '🩸', tip: 'Máu thấp: R uống thuốc' });
   return (
-    <div style={{ position: 'absolute', left: 12, top: 12, width: 164, display: 'grid', gridTemplateColumns: '38px 1fr', gap: 6, alignItems: 'start', pointerEvents: 'auto' }} data-hud="vitals">
+    <div ref={drag.ref} {...drag.handle} title="Kéo để dời · nhấp đúp để đặt lại" style={{ ...drag.style, position: 'absolute', left: 12, top: 12, width: 164, display: 'grid', gridTemplateColumns: '38px 1fr', gap: 6, alignItems: 'start', pointerEvents: 'auto', ...drag.handle.style }} data-hud="vitals">
       <div style={{ display: 'grid', gap: 2, justifyItems: 'center' }}>
         <button
           type="button"

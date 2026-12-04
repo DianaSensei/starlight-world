@@ -1,3 +1,4 @@
+import { useDraggable } from './useDraggable';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { GAME_MONO } from '../fonts';
@@ -57,6 +58,7 @@ function readZoom(): number {
 
 /** Minimap: the area around the wanderer (+ / − zoom), explored ground bright and the rest dim; where you face, the story's next place, bosses, monsters, chests, shut gates. */
 export function MiniMap({ v, world, poll, children }: { v: VillageState; world: World; poll: { current: { skillStatus(): MapSnapshot } | null }; children?: React.ReactNode }) {
+  const drag = useDraggable('minimap');
   const ref = useRef<HTMLCanvasElement>(null);
   const [name, setName] = useState('');
   const [zoom, setZoom] = useState(readZoom);
@@ -251,9 +253,9 @@ export function MiniMap({ v, world, poll, children }: { v: VillageState; world: 
     return () => clearInterval(id);
   }, [world, poll, v.explored, zoom, goal, v.beacon.stage, W, H]);
   return (
-    <div style={{ position: 'absolute', right: 12, top: 12, zIndex: 3, maxWidth: 'calc(100% - 140px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-    <div style={{ ...panel, position: 'relative', padding: 5 }} data-hud="minimap">
-      <div onPointerDown={startResize} title="Kéo để đổi cỡ bản đồ" style={{ position: 'absolute', left: -2, bottom: -2, width: 16, height: 16, cursor: 'nesw-resize', zIndex: 2, background: 'linear-gradient(45deg, #ffd166 0 2px, transparent 2px 5px, #ffd166 5px 7px, transparent 7px)', opacity: 0.85 }} />
+    <div ref={drag.ref} style={{ ...drag.style, position: 'absolute', right: 12, top: 12, zIndex: 3, maxWidth: 'calc(100% - 140px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+    <div {...drag.handle} title="Kéo để dời · nhấp đúp để đặt lại" style={{ ...panel, position: 'relative', padding: 5, ...drag.handle.style }} data-hud="minimap">
+      <div onPointerDown={(e) => { e.stopPropagation(); startResize(e); }} title="Kéo để đổi cỡ bản đồ" style={{ position: 'absolute', left: -2, bottom: -2, width: 16, height: 16, cursor: 'nesw-resize', zIndex: 2, background: 'linear-gradient(45deg, #ffd166 0 2px, transparent 2px 5px, #ffd166 5px 7px, transparent 7px)', opacity: 0.85 }} />
       <canvas ref={ref} width={W} height={H} style={{ width: W, height: H, display: 'block', imageRendering: 'pixelated' }} />
       <div style={{ fontFamily: GAME_MONO, fontSize: 9, marginTop: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, color: '#bfb6a3', whiteSpace: 'nowrap', width: W, overflow: 'hidden' }}>
         <span title="Khu vực hiện tại · +/- zoom · M toàn cảnh" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {name}</span>
