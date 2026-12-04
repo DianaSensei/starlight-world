@@ -28,6 +28,11 @@ export const COMMAND_KINDS = [
   // Tools and gear: only your own state.
   'equip', 'unequip', 'dismantle', 'enhance', 'heal', 'learnSkill', 'setHotbar', 'useSkill', 'dodge', 'feedLira',
   'faction', 'factionBuy', 'factionClaim', 'setArea', 'explore',
+  // Your own farm: fishing, animal pens, building, auto-farm machines (all checked against your own state by the sim).
+  'fish', 'autoFishStart', 'autoFishCollect', 'autoFishStop',
+  'buildPen', 'buyAnimal', 'feedPen', 'petAnimal', 'collectPen',
+  'build', 'demolish',
+  'autoSeed', 'autoLoad', 'autoPower',
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
@@ -108,7 +113,7 @@ export function parseClientMessage(raw: unknown): Parsed {
   }
 }
 
-/** Fields of an action must be plain short strings, finite numbers flat number arrays, or null for `skill` (an empty hotbar slot): no nesting, no surprises. */
+/** Fields of an action must be plain short strings, finite numbers flat number arrays, or null for `skill` (an empty hotbar slot) or `crop` (auto-farm with no seed): no nesting, no surprises. */
 function shapeOk(a: Record<string, unknown>): boolean {
   const keys = Object.keys(a);
   if (keys.length > 8) return false;
@@ -119,7 +124,7 @@ function shapeOk(a: Record<string, unknown>): boolean {
       if (x.length > 64) return false;
     } else if (typeof x === 'number') {
       if (!Number.isFinite(x)) return false;
-    } else if (typeof x === 'boolean' || (x === null && k === 'skill')) {
+    } else if (typeof x === 'boolean' || (x === null && (k === 'skill' || k === 'crop'))) {
       continue;
     } else if (Array.isArray(x)) {
       if (x.length > 64 || !x.every((n) => typeof n === 'number' && Number.isFinite(n))) return false;

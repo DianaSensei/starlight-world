@@ -35,6 +35,12 @@ describe('parseClientMessage', () => {
     for (const kind of COMMAND_KINDS) expect(ok({ t: 'cmd', seq: 0, action: { kind } }).ok, kind).toBe(true);
   });
 
+  it('allows farm commands incl. an auto-farm machine with no seed, but null elsewhere stays refused', () => {
+    expect(ok({ t: 'cmd', seq: 0, action: { kind: 'autoSeed', id: 'm1', crop: null } }).ok).toBe(true);
+    expect(ok({ t: 'cmd', seq: 0, action: { kind: 'build', what: 'coop', x: 1, y: 2, rot: true } }).ok).toBe(true);
+    expect(ok({ t: 'cmd', seq: 0, action: { kind: 'till', x: null, y: 1 } }).ok).toBe(false);
+  });
+
   it('validates move messages', () => {
     expect(ok({ t: 'move', seq: 1, x: 12.5, y: 14 }).ok).toBe(true);
     for (const bad of [{ t: 'move', seq: 1, x: 'a', y: 1 }, { t: 'move', seq: 1, x: 1e9, y: 1 }, { t: 'move', seq: -2, x: 1, y: 1 }, { t: 'move', seq: 1, x: NaN, y: 1 }, { t: 'move', seq: 1, x: 1 }]) {
