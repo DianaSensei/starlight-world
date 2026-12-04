@@ -1416,7 +1416,7 @@ export class Renderer {
           const stepping = isStepping(m);
           if (!sc3) this.blit(ctx, this.fx.shadow, bx, by);
           if (sc3) {
-            sc3.character(`other:${o.id}`, 'other', sc3.human({ who: `other:${o.id}`, pal: { ...PLAYER, tunic: look.tunic, hair: look.hair, skin: look.skin, cape: look.tunic, scarf: look.hair, sword: false } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
+            sc3.character(`other:${o.id}`, 'other', sc3.human({ who: 'player', pal: { ...PLAYER, cape: look.tunic, scarf: look.tunic } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
           } else {
             const a = this.player;
             const facings = stepping ? frameAt(a.walk, m.phase * cycleDuration(a.walk)) : frameAt(a.idle, st.time + o.id.length);

@@ -8,7 +8,8 @@ import type { Action } from '@starlight/sim/village';
  * commands and walk in small steps. The full game view over the network comes
  * in a later slice; the offline game is untouched.
  */
-const DEFAULT_URL = 'ws://localhost:8788/ws';
+// Opened from another machine as http://192.168.x.x:5173, the server is on that same address.
+const DEFAULT_URL = `ws://${typeof location !== 'undefined' && location.hostname ? location.hostname : 'localhost'}:8788/ws`;
 const SPAWN = { x: 12, y: 14 };
 
 const browserSocket: SocketFactory = (url) => {
@@ -19,9 +20,10 @@ const browserSocket: SocketFactory = (url) => {
 const box: CSSProperties = { background: '#0f0e0c', border: '1px solid #4a4237', padding: '6px 8px', fontSize: 12 };
 const btn: CSSProperties = { background: '#2a2622', border: '1px solid #4a4237', color: '#e8e2d4', padding: '6px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' };
 
-export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initialUrl = DEFAULT_URL, initialName = 'Wanderer' }: { onBack(): void; onPlay?(client: GameClient, name: string): void; createSocket?: SocketFactory; initialUrl?: string; initialName?: string }) {
+export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initialUrl = DEFAULT_URL, initialName }: { onBack(): void; onPlay?(client: GameClient, name: string): void; createSocket?: SocketFactory; initialUrl?: string; initialName?: string }) {
   const [url, setUrl] = useState(initialUrl);
-  const [name, setName] = useState(initialName);
+  // A different default per visit, so two tabs on one server are told apart.
+  const [name, setName] = useState(() => initialName ?? `Wanderer ${Math.floor(Math.random() * 900 + 100)}`);
   const [client, setClient] = useState<GameClient | null>(null);
   const [snap, setSnap] = useState<ClientSnapshot | null>(null);
   const [note, setNote] = useState<string | null>(null);
