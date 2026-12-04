@@ -10,6 +10,7 @@ Ngày đánh giá: 2026-12-04, trên `main` sau PR #4.
 - Phần chiến đấu thời gian thực (`MonsterField`, di chuyển, trúng đòn) đang chạy trong `GameCanvas.tsx` ở client, giả định đúng một người chơi. Cần kéo ra chạy headless được trên server.
 - Đề xuất: **server có thẩm quyền (authoritative) chạy sim bằng Node, giao tiếp WebSocket**; coop LAN là cùng đoạn server đó chạy trên máy của một người trong nhóm. Không dùng lockstep. Không dùng WebRTC cho bản đầu.
 - Quy mô hợp lý: **2 đến 4 người mỗi thế giới**. Cỡ này một VPS 5 đến 10 USD/tháng chạy được nhiều thế giới cùng lúc.
+- Tải thực tế (đo bằng sim thật, xem Phụ lục A): một thế giới 4 người tốn khoảng 1 đến 6% một lõi CPU, 2 đến 3 MB RAM, ~40 KB/s băng thông. Một VPS 5 USD chịu khoảng 10 đến 20 thế giới. Phần nhiều người chơi là suy luận, sẽ đo lại bằng bot ở M3, M4.
 - Ước tính tổng: khoảng **5 đến 8 tuần công** cho bản coop dùng được (M0 đến M5), thêm 1 đến 2 tuần cho server chung bản công khai (M6). Chi tiết ở mục 7.
 
 ## 2. Hiện trạng đã đọc trong repo
@@ -156,3 +157,57 @@ Cổng duyệt giữa các mốc: kết thúc M0 (cập nhật ước tính theo
 ## 10. Việc tiếp theo nếu được duyệt
 
 Bắt đầu từ M0 (vài ngày, chi phí thấp), rồi gửi báo cáo số đo và ước tính cập nhật để duyệt M1.
+
+## Phụ lục A. Ước tính tải thực tế
+
+Nhãn: **[ĐO]** là số đo bằng cách chạy sim thật (`MonsterField`, `advance`, `findPath`) trong Node, **[SUY]** là suy luận từ số đo, **[GIẢ ĐỊNH]** là chưa đo được vì phần đó chưa tồn tại (server, nhiều người chơi).
+
+Máy đo: container 4 vCPU Xeon 2,1 GHz, Node 22. Gần với một VPS nhỏ đến vừa. Script: `docs/online/bench/load-bench.ts` và `load-bench-wire.ts`, build bằng esbuild như `npm run story-map` (alias `@starlight/content` và `@starlight/sim` trỏ vào `packages/*/src`).
+
+### A.1 Số đo
+
+| Hạng mục | Kết quả [ĐO] |
+| --- | --- |
+| Dựng một thế giới (`buildVillage`) | ~80 ms lần đầu, bộ nhớ ~0,9 MB heap mỗi thế giới. Bản đồ 96 x 216 ô |
+| Tick quái, 1 người chơi trong vùng quái, 20 Hz, 44 vùng spawn, 60 đến 78 quái còn sống | trung bình **0,04 đến 0,07 ms** mỗi tick, p99 0,09 đến 0,20 ms, đỉnh lẻ 0,4 đến 2,5 ms |
+| Tick quái, cảnh hỗn chiến ép (141 quái, gồm triệu hồi, 1 người chạy vòng) | trung bình **0,56 ms**, p99 1,07 ms, đỉnh 1,5 ms |
+| Tìm đường A* (`findPath`) | 4,5 ms (giới hạn 2500 nút) đến 7,7 ms (giới hạn 60000). Đây là nguồn của các đỉnh lẻ |
+| `advance()` của nông trại và đồng hồ | 0,01 đến 0,02 ms mỗi lần gọi, không đáng kể |
+| Kích thước `VillageState` (riêng một người, JSON) | 6,4 KB lúc mới, 7,1 KB sau 3 ngày game (gzip 1,1 đến 1,4 KB). Trần cứng 256 KiB của save |
+| Danh sách **toàn bộ** quái, JSON đầy đủ trường | 30 đến 37 KB (gzip 5,6 đến 6,8 KB). Cảnh ép 141 quái: 84 KB. Quá lớn để gửi mỗi lần |
+| Bản tin gửi cho một người: quái trong bán kính 20 ô (16 đến 28 con) + 3 người chơi khác, dạng mảng gọn | **430 đến 690 byte** JSON, ước ~270 đến 440 byte nhị phân. Bán kính 12 ô: 220 đến 340 byte |
+| Chi phí tạo bản tin đó (`JSON.stringify`) | 0,001 đến 0,003 ms |
+
+Kết luận từ số đo: **chi phí CPU của sim nhỏ hơn nhiều so với dự đoán.** Quái chỉ tính khi ở gần người chơi (ACTIVE_RANGE 45 ô), nên cả một vùng chỉ tốn vài phần mười mili giây mỗi tick.
+
+### A.2 Suy ra mỗi thế giới (4 người chơi)
+
+**CPU [SUY, GIẢ ĐỊNH]:**
+- Tick quái: chưa có AI nhiều mục tiêu. Lấy cận trên là gấp 4 lần số đo 1 người nếu cả 4 người ở các vùng riêng: 4 x 0,06 = ~0,25 ms (bình thường) đến 4 x 0,56 = ~2,2 ms (cả nhóm đánh hỗn chiến) mỗi tick. Ở 20 Hz là **0,5% đến 4,5% một lõi.**
+- Mô phỏng di chuyển 4 người, kiểm tra va chạm, xử lý lệnh, gửi tin: chưa đo vì chưa có. Giả định thêm cùng cỡ phần quái, cộng ~0,2% cho cuộc gọi hệ thống mạng (40 lần gửi mỗi giây) và TLS.
+- Đỉnh A*: 4 đến 8 ms mỗi lần tìm đường. Nếu nhiều quái cùng tìm đường trong một tick thì tick đó có thể lên tới 20 đến 40 ms, sát ngưỡng 50 ms của tick 20 Hz. Cần giới hạn số lần tìm đường mỗi tick và ngân sách thời gian (việc nhỏ, đưa vào M4).
+- Tổng ước tính: **1% đến 6% một lõi cho một thế giới đang chơi.** Thế giới không có người nào: gần 0 nếu tạm dừng tick và dùng `catchUp()` khi có người vào lại.
+
+**Bộ nhớ [ĐO + SUY]:** thế giới 0,9 MB, quái và state người chơi thêm dưới 1 MB. Tính 2 đến 3 MB mỗi thế giới có đệm. Tiến trình Node nền khoảng 60 đến 110 MB (RSS đo được 108 MB trong script bench, đã gồm dữ liệu bench).
+
+**Băng thông [ĐO + SUY]:** bản tin xuống mỗi người ~0,6 KB (JSON, đã gồm quái trong 20 ô và 3 người khác) cộng ~70 byte phụ phí gói tin, 10 lần mỗi giây, khoảng **6 KB/s**. Sự kiện (đánh trúng, rơi đồ, trò chuyện, thay đổi nông trại) tính thêm 50%: **~9 KB/s, khoảng 30 MB mỗi giờ mỗi người** xuống. Lên: lệnh di chuyển 20 Hz, ~2 KB/s, ~7 MB mỗi giờ. Nhị phân giảm xuống khoảng 60 đến 65% lúc cần. Một thế giới 4 người: **~40 KB/s hai chiều, khoảng 0,13 GB mỗi giờ.**
+
+### A.3 Một VPS chịu được bao nhiêu [SUY, chưa kiểm chứng]
+
+Node chạy tick trong một luồng, nên một tiến trình dùng một lõi. Giữ dưới 50% lõi để còn chỗ cho đỉnh tick và lưu file.
+
+| Cấu hình | Giới hạn theo CPU | Giới hạn theo RAM | Giới hạn theo băng thông | Con số nên dùng |
+| --- | --- | --- | --- | --- |
+| 1 vCPU, 1 GB RAM (~5 USD/tháng) | 8 đến 50 thế giới đang chơi | hàng trăm | rộng rãi (gói thường 1 đến 20 TB/tháng) | **10 đến 20 thế giới, 40 đến 80 người cùng lúc** |
+| 2 vCPU, 2 GB (~10 USD/tháng) | chạy 2 tiến trình Node, gấp đôi | hàng trăm | rộng rãi | 20 đến 40 thế giới, 80 đến 160 người |
+
+Băng thông theo tháng: một người chơi 2 giờ mỗi ngày ~ 2,2 GB xuống mỗi tháng, tức một VPS 1 TB tải nổi hàng trăm người chơi thường xuyên. Với nhóm bạn bè (chục người) không đáng kể.
+
+Hạn chế thật sự có thể là độ trễ (vị trí máy chủ gần người chơi) chứ không phải tài nguyên. Chọn vùng gần Việt Nam (Singapore) cho ping dưới 50 ms.
+
+### A.4 Điều chưa đo, sẽ đo khi làm
+
+- Chi phí thật của server nhiều người chơi (di chuyển, kiểm tra, lệnh, tick nhiều mục tiêu). Đo ở **M3 và M4** bằng bot giả lập 4 người mỗi phòng, nhiều phòng, ghi lại CPU, độ trễ tick p99, băng thông. Cổng duyệt trước M6 nên dựa trên số đo này, không dựa vào phụ lục này.
+- Kích thước `VillageState` khi chơi lâu (khám phá bản đồ, nhiệm vụ, nhà cửa). Đo trên save thật của bạn (nếu bạn cho phép) thay vì state mới.
+- Chi phí lưu bền (ghi file hoặc cơ sở dữ liệu mỗi 30 giây mỗi thế giới): với state ~7 KB là rất nhỏ, nhưng cần xác nhận khi thế giới chung có nhiều dữ liệu hơn.
+- Thế giới sau cập nhật tách trạng thái chung và riêng sẽ có kích thước khác.
