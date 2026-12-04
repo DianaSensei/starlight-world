@@ -634,7 +634,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     let creating3d = false;
     let err3d = '';
     try {
-      off3d = localStorage.getItem('village-rpg:pref:3d') === 'off';
+      off3d = localStorage.getItem('starlight-world:pref:3d') === 'off';
     } catch {
       // storage blocked: 3D stays on
     }
@@ -650,11 +650,11 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         .catch((e) => {
           creating3d = false;
           err3d = String((e as Error)?.message ?? e).slice(0, 90);
-          console.warn('[village-rpg] 3D unavailable, drawing in 2D', e);
+          console.warn('[starlight-world] 3D unavailable, drawing in 2D', e);
           renderer.floatText(`3D không khởi động (${err3d.slice(0, 60)}) — đang vẽ 2D`, '#ff9f8a', player, true);
         });
     }
-    void loadSheetImages((id, e) => console.warn(`[village-rpg] could not load sprite sheet "${id}":`, e)).then((imgs) => {
+    void loadSheetImages((id, e) => console.warn(`[starlight-world] could not load sprite sheet "${id}":`, e)).then((imgs) => {
       if (!disposed && imgs.size) renderer.setSheetImages(imgs);
     });
     if (fxRef) {
@@ -668,7 +668,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           if (!renderer.scene3d) return;
           zoomGoal = s === 0 ? 1 : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((zoomGoal + s * 0.2) * 100) / 100));
           try {
-            localStorage.setItem('village-rpg:zoom', String(zoomGoal));
+            localStorage.setItem('starlight-world:zoom', String(zoomGoal));
           } catch {
             /* no storage */
           }
@@ -1067,7 +1067,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     const ZOOM_MAX = 1.8;
     let zoomGoal = 1;
     try {
-      const z = Number(localStorage.getItem('village-rpg:zoom'));
+      const z = Number(localStorage.getItem('starlight-world:zoom'));
       if (z >= ZOOM_MIN && z <= ZOOM_MAX) zoomGoal = z;
     } catch {
       /* no storage */

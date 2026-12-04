@@ -37,7 +37,7 @@ const MAX_W = 460;
 
 function readWidth(): number {
   try {
-    const n = Number(localStorage.getItem('village-rpg:pref:minimapWidth'));
+    const n = Number(localStorage.getItem('starlight-world:pref:minimapWidth'));
     return n >= MIN_W && n <= MAX_W ? n : BASE_W;
   } catch {
     return BASE_W;
@@ -48,7 +48,7 @@ const ZOOMS = [32, 48, 72];
 
 function readZoom(): number {
   try {
-    const n = Number(localStorage.getItem('village-rpg:pref:minimapZoom'));
+    const n = Number(localStorage.getItem('starlight-world:pref:minimapZoom'));
     return n >= 0 && n < ZOOMS.length ? n : 1;
   } catch {
     return 1;
@@ -64,7 +64,7 @@ export function MiniMap({ v, world, poll, children }: { v: VillageState; world: 
   const H = Math.round((W * 3) / 4);
   useEffect(() => {
     try {
-      localStorage.setItem('village-rpg:pref:minimapWidth', String(W));
+      localStorage.setItem('starlight-world:pref:minimapWidth', String(W));
     } catch {
       // Storage blocked: the size lasts for this session.
     }
@@ -86,7 +86,7 @@ export function MiniMap({ v, world, poll, children }: { v: VillageState; world: 
   };
   useEffect(() => {
     try {
-      localStorage.setItem('village-rpg:pref:minimapZoom', String(zoom));
+      localStorage.setItem('starlight-world:pref:minimapZoom', String(zoom));
     } catch {
       // Storage blocked: the zoom lasts for this session.
     }

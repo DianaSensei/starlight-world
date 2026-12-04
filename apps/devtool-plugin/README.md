@@ -8,7 +8,7 @@ Two save modes:
 
 | Mode | Where the save lives | Needs |
 |---|---|---|
-| **Offline** | `sdk.storage` (`devtool:village-rpg:save.offline`) on this device | nothing |
+| **Offline** | `sdk.storage` (`devtool:starlight-world:save.offline`) on this device | nothing |
 | **Online** | a game server, one save per account | a server URL in the manifest's `hosts` |
 
 ## Layout
@@ -263,8 +263,8 @@ itself. On older DevTool builds the dialog points to Settings → Extensions.
 ## Running the server
 
 ```bash
-node plugins/village-rpg/server/server.mjs                  # http://localhost:8787
-PORT=9000 DATA_FILE=/var/lib/vrpg.json node plugins/village-rpg/server/server.mjs
+node apps/server/server.mjs                  # http://localhost:8787
+PORT=9000 DATA_FILE=/var/lib/vrpg.json node apps/server/server.mjs
 ```
 
 API: `POST /api/register`, `POST /api/login`, `GET /api/save`,
