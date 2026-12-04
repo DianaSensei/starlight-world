@@ -63,6 +63,11 @@ export function createPrefsSync(storage: Storage, everyMs = 1500): PrefsSync & {
   };
   return {
     onPrefs(server) {
+      // Changed here while the connection was down: those are newer than what the server kept, so they win.
+      if (last !== null && !same(collectPrefs(storage), last)) {
+        flush();
+        return;
+      }
       if (server && Object.keys(server).length > 0) {
         applyPrefs(storage, server);
         last = server;

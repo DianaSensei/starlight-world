@@ -52,4 +52,16 @@ describe('prefs sync', () => {
     sync.stop();
     vi.useRealTimers();
   });
+  it('keeps what was changed while offline when the server answers again', () => {
+    const s = mem({ 'starlight-world:hud:goals': '{"x":1,"y":1}' });
+    const sent: unknown[] = [];
+    const sync = createPrefsSync(s, 100000);
+    sync.attach({ sendPrefs: (p: unknown) => sent.push(p), onClose: () => {} } as never);
+    sync.onPrefs({ 'starlight-world:hud:goals': '{"x":1,"y":1}' });
+    s.setItem('starlight-world:hud:goals', '{"x":7,"y":7}'); // dragged while the link was down
+    sync.onPrefs({ 'starlight-world:hud:goals': '{"x":1,"y":1}' }); // welcome after reconnect
+    expect(s.getItem('starlight-world:hud:goals')).toBe('{"x":7,"y":7}');
+    expect(sent).toEqual([{ 'starlight-world:hud:goals': '{"x":7,"y":7}' }]);
+    sync.stop();
+  });
 });
