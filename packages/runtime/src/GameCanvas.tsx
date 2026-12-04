@@ -1507,14 +1507,15 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         const fy0 = Math.round(size.h - 12 - 34);
         ctx.beginPath();
         const extra = live.current.statsExtra?.() ?? '';
-        ctx.roundRect(fx0, fy0, extra ? 270 : 196, 34, 6);
+        ctx.roundRect(fx0, fy0, 380, 34, 6);
         ctx.fill();
         ctx.font = `10px ${GAME_MONO}`;
         ctx.textAlign = 'left';
         ctx.fillStyle = stats.fps >= 55 || stats.fps === 0 ? '#7bd88f' : stats.fps >= 40 ? '#e9c46a' : '#ff8a7a';
         ctx.fillText(`${stats.fps.toFixed(0)} fps  ${quality.avgMs.toFixed(1)} ms/frame${extra ? `  ·  ${extra}` : ''}`, fx0 + 8, fy0 + 14);
         ctx.fillStyle = '#d6d3cb';
-        ctx.fillText(`${renderer.scale}x ${mode} · particles ${renderer.particles.count}`, fx0 + 8, fy0 + 27);
+        const state3d = renderer.scene3d ? '3D bật' : creating3d ? '3D đang khởi động' : off3d ? '3D tắt (cài đặt)' : err3d ? `3D lỗi: ${err3d.slice(0, 40)}` : '3D không có (WebGL?)';
+        ctx.fillText(`${renderer.scale}x ${mode} · particles ${renderer.particles.count} · ${state3d}`, fx0 + 8, fy0 + 27);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
     };
