@@ -121,6 +121,22 @@ describe('GameClient', () => {
     });
   });
 
+  it('hands the server-kept settings to the game on every welcome, and sends changed ones in small batches', () => {
+    const { client, sock } = setup();
+    const got: Record<string, string>[] = [];
+    client.onPrefs = (p) => got.push(p);
+    expect(client.setPrefs({ zoom: '2' })).toBe(false); // offline: nothing sent
+    client.connect();
+    sock.open();
+    sock.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000, prefs: { zoom: '3' } } as ServerMessage);
+    expect(got).toEqual([{ zoom: '3' }]);
+    const many = Object.fromEntries(Array.from({ length: 8 }, (_, n) => [`k${n}`, String(n)]));
+    expect(client.setPrefs(many)).toBe(true);
+    expect(sock.sent.filter((m) => m.t === 'prefs').map((m) => Object.keys(m.values).length)).toEqual([6, 2]);
+    sock.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000 } as ServerMessage);
+    expect(got.at(-1)).toEqual({});
+  });
+
   it('measures the round trip from ping and pong, smoothed, and stops when closed', () => {
     vi.useFakeTimers();
     try {

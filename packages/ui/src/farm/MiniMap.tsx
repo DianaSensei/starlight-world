@@ -1,4 +1,5 @@
 import { useDraggable } from './useDraggable';
+import { getPref, setPref } from '@starlight/runtime/prefs';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { GAME_MONO } from '../fonts';
@@ -38,7 +39,7 @@ const MAX_W = 460;
 
 function readWidth(): number {
   try {
-    const n = Number(localStorage.getItem('starlight-world:pref:minimapWidth'));
+    const n = Number(getPref('pref:minimapWidth'));
     return n >= MIN_W && n <= MAX_W ? n : BASE_W;
   } catch {
     return BASE_W;
@@ -49,7 +50,7 @@ const ZOOMS = [32, 48, 72];
 
 function readZoom(): number {
   try {
-    const n = Number(localStorage.getItem('starlight-world:pref:minimapZoom'));
+    const n = Number(getPref('pref:minimapZoom'));
     return n >= 0 && n < ZOOMS.length ? n : 1;
   } catch {
     return 1;
@@ -66,7 +67,7 @@ export function MiniMap({ v, world, poll, children }: { v: VillageState; world: 
   const H = Math.round((W * 3) / 4);
   useEffect(() => {
     try {
-      localStorage.setItem('starlight-world:pref:minimapWidth', String(W));
+      setPref('pref:minimapWidth', String(W));
     } catch {
       // Storage blocked: the size lasts for this session.
     }
@@ -88,7 +89,7 @@ export function MiniMap({ v, world, poll, children }: { v: VillageState; world: 
   };
   useEffect(() => {
     try {
-      localStorage.setItem('starlight-world:pref:minimapZoom', String(zoom));
+      setPref('pref:minimapZoom', String(zoom));
     } catch {
       // Storage blocked: the zoom lasts for this session.
     }

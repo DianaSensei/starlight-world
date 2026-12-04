@@ -43,11 +43,13 @@ export type ClientMessage =
   | { t: 'cmd'; seq: number; action: Action }
   /** Where the client says it is now. The server checks speed and terrain and may answer with `correct`. */
   | { t: 'move'; seq: number; x: number; y: number }
+  /** Player settings to keep on the server (HUD places, zoom, …): key → JSON text, or null to forget the key. Merged into what is stored. */
+  | { t: 'prefs'; values: Record<string, string | null> }
   | { t: 'ping'; n: number };
 
 export type ServerMessage =
   /** `x`,`y`: where the server has this player; `resumed`: the same player as before the connection dropped. */
-  | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean }
+  | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean; prefs?: Record<string, string> }
   | { t: 'snapshot'; tick: number; state: VillageState }
   | { t: 'result'; seq: number; ok: true; events: VillageEvent[] }
   | { t: 'result'; seq: number; ok: false; reason: string }
@@ -72,6 +74,11 @@ export type Parsed = { ok: true; msg: ClientMessage } | { ok: false; message: st
 
 const NAME = /^[\p{L}\p{N}_ .-]{1,24}$/u;
 const RESUME = /^[A-Za-z0-9_-]{8,64}$/;
+/** Limits on the settings a player keeps on the server, so a client cannot fill the disk. */
+export const PREF_KEY = /^[a-z][A-Za-z0-9:_.-]{0,47}$/;
+export const MAX_PREF_VALUE = 512;
+export const MAX_PREFS_PER_MESSAGE = 6;
+export const MAX_PREFS_STORED = 64;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const COMMANDS = new Set<string>(COMMAND_KINDS);
 
@@ -96,6 +103,19 @@ export function parseClientMessage(raw: unknown): Parsed {
     case 'ping':
       if (!Number.isSafeInteger(v.n)) return { ok: false, message: 'ping.n must be an integer' };
       return { ok: true, msg: { t: 'ping', n: v.n as number } };
+    case 'prefs': {
+      if (!isObj(v.values)) return { ok: false, message: 'prefs.values must be an object' };
+      const keys = Object.keys(v.values);
+      if (keys.length === 0 || keys.length > MAX_PREFS_PER_MESSAGE) return { ok: false, message: 'prefs.values has too many or no keys' };
+      const values: Record<string, string | null> = {};
+      for (const k of keys) {
+        const x = v.values[k];
+        if (!PREF_KEY.test(k)) return { ok: false, message: 'prefs key is invalid' };
+        if (x !== null && (typeof x !== 'string' || x.length > MAX_PREF_VALUE)) return { ok: false, message: 'prefs value must be a short string or null' };
+        values[k] = x as string | null;
+      }
+      return { ok: true, msg: { t: 'prefs', values } };
+    }
     case 'move': {
       if (!Number.isSafeInteger(v.seq) || (v.seq as number) < 0) return { ok: false, message: 'move.seq must be a non-negative integer' };
       const { x, y } = v;

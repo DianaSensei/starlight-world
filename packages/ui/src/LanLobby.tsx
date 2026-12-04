@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { GameClient, type ClientSnapshot, type SocketFactory } from '@starlight/client-net';
+import { detachPrefs, syncPrefs } from '@starlight/runtime/prefs';
 import type { Action } from '@starlight/sim/village';
 
 /**
@@ -66,7 +67,12 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
     const who = name.trim() || 'Wanderer';
     const c = new GameClient({ url: url.trim(), name: who, createSocket, resumeKey: playerKey(who) });
     setSnap(c.snapshot);
-    c.subscribe(setSnap);
+    // The player's settings live on the server too: take its copy on every welcome, and send changes up.
+    c.onPrefs = (remote) => syncPrefs(remote, { send: (v) => c.setPrefs(v) });
+    c.subscribe((s) => {
+      setSnap(s);
+      if (s.status === 'closed' || s.status === 'error') detachPrefs();
+    });
     c.connect();
     setClient(c);
     setNote(null);

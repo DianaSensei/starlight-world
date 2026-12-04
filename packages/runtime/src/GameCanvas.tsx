@@ -10,6 +10,7 @@ import { Scene3D } from './scene3d';
 import { ELEV_PX, getZoom, setElevation, setViewAngle, setZoom, setViewPivot, sideOf, unrotateDelta } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
+import { getPref, setPref } from './prefs';
 import { footprint as footprintOf } from '@starlight/sim/building';
 import { ambientRng } from '@starlight/sim/rng';
 import { pickNodeSpot } from '@starlight/sim/world/nodeSpots';
@@ -646,7 +647,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     let creating3d = false;
     let err3d = '';
     try {
-      off3d = localStorage.getItem('starlight-world:pref:3d') === 'off';
+      off3d = getPref('pref:3d') === 'off';
     } catch {
       // storage blocked: 3D stays on
     }
@@ -684,7 +685,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           if (!renderer.scene3d) return;
           zoomGoal = s === 0 ? 1 : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((zoomGoal + s * 0.2) * 100) / 100));
           try {
-            localStorage.setItem('starlight-world:zoom', String(zoomGoal));
+            setPref('zoom', String(zoomGoal));
           } catch {
             /* no storage */
           }
@@ -1083,7 +1084,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     const ZOOM_MAX = 1.8;
     let zoomGoal = 1;
     try {
-      const z = Number(localStorage.getItem('starlight-world:zoom'));
+      const z = Number(getPref('zoom'));
       if (z >= ZOOM_MIN && z <= ZOOM_MAX) zoomGoal = z;
     } catch {
       /* no storage */

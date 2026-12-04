@@ -25,6 +25,7 @@ import type { FrameState } from '@starlight/runtime/renderer';
 import { useVillage } from './farm/useVillage';
 import { useNetworkVillage } from './farm/useNetworkVillage';
 import type { GameClient } from '@starlight/client-net';
+import { getPref, setPref } from '@starlight/runtime/prefs';
 import { CONTENT } from '@starlight/content/content';
 import { areaAt } from '@starlight/sim/weather';
 import { hazardById } from '@starlight/sim/hazards';
@@ -1179,21 +1180,17 @@ const KEYS: [string, string][] = [
   ['Chuột', 'Click để đi và làm việc · kéo qua nhiều ô ruộng để làm lần lượt · kéo hộp thoại để dời chỗ.'],
 ];
 
-/** Per-device display preferences and test tuning (not part of the save). */
+/** Display preferences and test tuning (not part of the save): kept in this browser and, online, on the server. */
 function readPref<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(`starlight-world:pref:${key}`);
+    const raw = getPref(`pref:${key}`);
     return raw === null ? fallback : (JSON.parse(raw) as T);
   } catch {
     return fallback;
   }
 }
 function writePref(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(`starlight-world:pref:${key}`, JSON.stringify(value));
-  } catch {
-    // Storage blocked: the preference lasts for this session only.
-  }
+  setPref(`pref:${key}`, JSON.stringify(value));
 }
 
 /** In-game update: current vs newest version, save and open DevTool's update dialog. */

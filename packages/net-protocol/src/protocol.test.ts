@@ -70,4 +70,14 @@ describe('parseClientMessage', () => {
     expect(hello({ resume: 'has spaces and !!' }).ok).toBe(false);
     expect(hello({ resume: 5 }).ok).toBe(false);
   });
+
+  it('accepts a few short settings, and refuses odd keys, long values and too many keys', () => {
+    expect(ok({ t: 'prefs', values: { 'hud:goals': '{"x":1,"y":2}', zoom: null } }).ok).toBe(true);
+    expect(ok({ t: 'prefs', values: {} }).ok).toBe(false);
+    expect(ok({ t: 'prefs', values: { 'Bad Key': 'x' } }).ok).toBe(false);
+    expect(ok({ t: 'prefs', values: { __proto__x: 'x' } }).ok).toBe(false);
+    expect(ok({ t: 'prefs', values: { zoom: 'x'.repeat(513) } }).ok).toBe(false);
+    expect(ok({ t: 'prefs', values: { zoom: 3 } }).ok).toBe(false);
+    expect(ok({ t: 'prefs', values: Object.fromEntries(Array.from({ length: 7 }, (_, n) => [`k${n}`, 'x'])) }).ok).toBe(false);
+  });
 });

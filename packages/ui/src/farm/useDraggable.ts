@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { getPref, setPref } from '@starlight/runtime/prefs';
 
 interface Offset {
   x: number;
   y: number;
 }
 
-const KEY = (id: string): string => `starlight-world:hud:${id}`;
+const KEY = (id: string): string => `hud:${id}`;
 const MARGIN = 4;
 /** Pixels of movement before a press becomes a drag (below it, it is still a click). */
 const THRESHOLD = 4;
 
 function load(id: string): Offset {
   try {
-    const o = JSON.parse(localStorage.getItem(KEY(id)) ?? 'null') as Partial<Offset> | null;
+    const o = JSON.parse(getPref(KEY(id)) ?? 'null') as Partial<Offset> | null;
     if (o && Number.isFinite(o.x) && Number.isFinite(o.y)) return { x: o.x as number, y: o.y as number };
   } catch {
     // storage blocked or not JSON: start from the default place
@@ -22,15 +23,14 @@ function load(id: string): Offset {
 
 function save(id: string, o: Offset): void {
   try {
-    if (o.x === 0 && o.y === 0) localStorage.removeItem(KEY(id));
-    else localStorage.setItem(KEY(id), JSON.stringify(o));
+    setPref(KEY(id), o.x === 0 && o.y === 0 ? null : JSON.stringify(o));
   } catch {
     // storage blocked: the panel just keeps its place for this visit
   }
 }
 
 /**
- * Lets a HUD panel be dragged by a handle and remembers where it was left, in this browser, so the
+ * Lets a HUD panel be dragged by a handle and remembers where it was left (in this browser and, online, on the server), so the
  * place survives leaving the game, a dropped connection and a reload. The panel keeps its normal
  * place in the layout; the saved value is only an offset from it. Double-click the handle to put it back.
  */

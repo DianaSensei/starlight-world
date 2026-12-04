@@ -7,7 +7,7 @@
  * Reconnects with backoff after a dropped connection and asks the server for
  * the same player back (a resume key). Not yet: client-side prediction of movement.
  */
-import { encode, PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '@starlight/net-protocol';
+import { encode, MAX_PREFS_PER_MESSAGE, PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '@starlight/net-protocol';
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
 import { Interpolator } from './interpolate';
 
@@ -81,6 +81,8 @@ export class GameClient {
   private snap: ClientSnapshot = { status: 'idle', error: null, playerId: null, state: null, me: null };
   /** Events the server produced by itself while time passed (new day, crop ready). Events from your own commands come back in the command's result instead. */
   onEvents: ((events: VillageEvent[]) => void) | null = null;
+  /** The settings the server keeps for this player, given on every welcome (also after a reconnect). */
+  onPrefs: ((prefs: Record<string, string>) => void) | null = null;
 
   constructor(private opts: GameClientOptions) {
     this.now = opts.now ?? (() => Date.now());
@@ -193,6 +195,18 @@ export class GameClient {
     });
   }
 
+  /** Asks the server to keep these settings (key → JSON text, null forgets the key). Sent in small batches. Returns false (nothing sent) while offline so the caller can send again after the next welcome. */
+  setPrefs(values: Record<string, string | null>): boolean {
+    if (this.snap.status !== 'online') return false;
+    const keys = Object.keys(values);
+    for (let i = 0; i < keys.length; i += MAX_PREFS_PER_MESSAGE) {
+      const part: Record<string, string | null> = {};
+      for (const k of keys.slice(i, i + MAX_PREFS_PER_MESSAGE)) part[k] = values[k];
+      this.raw({ t: 'prefs', values: part });
+    }
+    return true;
+  }
+
   /** Tell the server where this player is now. */
   move(x: number, y: number): void {
     if (this.snap.status !== 'online') return;
@@ -221,6 +235,7 @@ export class GameClient {
         this.attempts = 0;
         this.set({ status: 'online', playerId: m.playerId, error: null, ...(typeof m.x === 'number' && typeof m.y === 'number' ? { me: { x: m.x, y: m.y } } : {}) });
         this.startPing();
+        this.onPrefs?.(m.prefs ?? {});
         break;
       }
       case 'snapshot':
