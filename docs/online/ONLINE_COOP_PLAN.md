@@ -788,6 +788,8 @@ Cách đọc, phân biệt rõ đo và suy luận:
 | 80 | 2,6 ms | 8,4 / 16,7 ms | 119 |
 | 150 | 3,2 ms | 8,8 / 17,2 ms | 114 |
 
+**Safari 27.3 (WebKit, cùng engine với webview của DevTool trên Mac), cùng máy M1 Pro, dpr 2. [ĐO, 2026-12-04]** Safari giới hạn ở 60 Hz: 0, 40, 80, 150 người đều ra **58,8 fps** (khung 17 ms), JS của `render()` 2 đến 3 ms, không giảm khi thêm người. Lưu ý **lần vẽ đầu mất khoảng 12 giây** (biên dịch shader, cả hai dòng "0 người" đầu); cần màn hình tải và nên làm nóng shader trước khi vào game. Chrome/ANGLE Metal lần đầu chỉ mất khoảng 1 giây.
+
 - Trên máy mạnh, **150 người từ xa vẫn gần 120 fps**, mỗi khung chỉ khoảng 9 ms. Nghĩa là khoảng 40 người (con số đám đông thực tế ở 500 CCU) không còn là vấn đề trên loại máy này. Lỗi lệch nhỏ (p95 16,7 ms) là thỉnh thoảng rớt một nhịp 120 Hz.
 - Bảng đo phần mềm ở trên chỉ còn giá trị tương đối, **không dùng để kết luận**: GPU thật nhanh hơn hàng trăm lần.
 - **[CHƯA ĐO]:** máy yếu hơn (laptop văn phòng, GPU tích hợp cũ, Windows/WebView2, Linux WebKitGTK), điện thoại, và Safari/DevTool. Chỉ cần chạy lại cùng bài đo trên các máy đó.
