@@ -41,7 +41,7 @@ export class Room {
   private lastTickMs: number;
   private tickNo = 0;
   readonly tickMs: number;
-  private readonly maxPlayers: number;
+  readonly maxPlayers: number;
   private readonly seedState: { world: WorldState; player: PlayerState };
 
   constructor(private opts: RoomOptions) {
