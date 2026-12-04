@@ -13,6 +13,7 @@
     "test": "vitest run",
     "sim": "SIM_REPORT=1 vitest run packages/sim/src/balance.test.ts --reporter=verbose",
     "measure-state": "esbuild tools/measure-state.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/measure-state.mjs --log-level=error && node /tmp/measure-state.mjs",
+    "host": "esbuild apps/server/src/host.ts --bundle --platform=node --format=esm --external:ws --loader:.json=json --outfile=apps/server/dist/host.mjs --log-level=error && node apps/server/dist/host.mjs",
     "story-map": "esbuild tools/story-map.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/story-map.mjs --log-level=error && node /tmp/story-map.mjs",
     "story-plan": "esbuild tools/story-plan-doc.ts --bundle --platform=node --format=esm --loader:.json=json --outfile=/tmp/story-plan-doc.mjs --log-level=error && node /tmp/story-plan-doc.mjs",
     "build:web": "vite build --config apps/web/vite.config.ts",
@@ -24,6 +25,7 @@
     "@types/node": "^22.20.7",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.3.4",
     "esbuild": "^0.25.0",
     "jsdom": "^26.0.0",
@@ -32,6 +34,7 @@
     "react-dom": "^18.3.1",
     "typescript": "^7.0.2",
     "vite": "^6.0.0",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "ws": "^8.18.3"
   }
 }
