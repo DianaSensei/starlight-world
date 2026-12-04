@@ -379,7 +379,7 @@ Nguồn dữ liệu: `packages/content/src/gathering.json`, `rules.json`, bản 
 | Đá | 166 | ~28 | ~7,5 | ~4 người |
 | Quặng sắt | 63 | ~8 | ~4,3 | **~2 người** |
 | Lúa dại | 170 | ~14 | ~14 | ~1 người |
-| Cá (22 ao) | 22 | ~5,5 | ~7 | ~1 người |
+| Cá (22 ao) | 22 | ~5,5 | ~5 | ~1 người |
 
 Đọc: tài nguyên dựng cho một người chơi, với 100 người thì đá, quặng, cá và lúa dại cạn rất nhanh. Ví dụ nếu 20 người cùng đào đá: cầu ~150 đơn vị/phút so với cung bền vững ~28; kho ban đầu (166 điểm x 12 = ~2.000 đơn vị) cạn sau ~16 phút, sau đó chỉ còn ~28 đơn vị/phút chia cho 20 người. Quặng sắt còn tệ hơn: kho ban đầu chỉ ~380 đơn vị. Cây thì có dư. **[SUY: giả định mọi người dùng hết thể lực để thu hoạch một loại. Thực tế chia thời gian cho nhiều việc nên áp lực thấp hơn, nhưng thứ tự vẫn là quặng, cá, đá, thảo dược cạn trước.]**
 
