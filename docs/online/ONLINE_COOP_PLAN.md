@@ -792,6 +792,8 @@ Cách đọc, phân biệt rõ đo và suy luận:
 
 **Thử đẩy đến giới hạn (Safari, M1 Pro, 60 Hz, tất cả đứng chen trong khoảng 9 ô quanh camera). [ĐO, 2026-12-04]** 300 người: 62 fps (p95 32 ms); 500 người: 56 fps (p95 33 ms); **1000 người: 33 fps** (JS 10 ms, khung 30 ms). Khung chỉ bắt đầu dài ra từ khoảng 300 trở lên, tức GPU còn dư lớn ở mốc 40 đến 150. Đám đông thực tế khoảng 40 người nên có dư sức gấp 7 đến 10 lần trên máy loại này. Máy yếu vẫn chưa đo.
 
+**Cùng bài đẩy giới hạn trên Chrome (ANGLE Metal, 120 Hz). [ĐO, 2026-12-04]** 150 người: 116 fps; 300: 61 fps (khung 16,3 ms); 500: 60 fps (p95 24 ms); **1000: 40,5 fps** (khung 24,7 ms). GPU bắt đầu là điểm nghẽn từ khoảng 300 người. Ở mức nặng Chrome nhỉnh hơn Safari (40,5 so với 33 fps ở 1000 người); ở mức đám đông thực tế (40 đến 150) hai bên đều dư sức.
+
 - Trên máy mạnh, **150 người từ xa vẫn gần 120 fps**, mỗi khung chỉ khoảng 9 ms. Nghĩa là khoảng 40 người (con số đám đông thực tế ở 500 CCU) không còn là vấn đề trên loại máy này. Lỗi lệch nhỏ (p95 16,7 ms) là thỉnh thoảng rớt một nhịp 120 Hz.
 - Bảng đo phần mềm ở trên chỉ còn giá trị tương đối, **không dùng để kết luận**: GPU thật nhanh hơn hàng trăm lần.
 - **[CHƯA ĐO]:** máy yếu hơn (laptop văn phòng, GPU tích hợp cũ, Windows/WebView2, Linux WebKitGTK), điện thoại, và Safari/DevTool. Chỉ cần chạy lại cùng bài đo trên các máy đó.
