@@ -122,6 +122,8 @@ export interface FrameState {
   focusMonster?: Monster | null;
   /** Other players in a shared world (online), already smoothed. Absent offline. */
   others?: readonly OtherPlayer[];
+  /** The local player's name, drawn above them. */
+  playerName?: string;
 }
 
 /** Sky state derived from the world clock and weather each frame. */
@@ -1222,6 +1224,7 @@ export class Renderer {
           ctx.globalAlpha = 0.55 + 0.45 * b.shown;
           this.blitScaled(ctx, this.fx.talk, bx, my, k);
           ctx.globalAlpha = 1;
+          this.nameTag(ctx, n.name, bx, by - Math.round(92 * S), '#ffe9a3');
           break;
         }
         case 3: {
@@ -1487,6 +1490,7 @@ export class Renderer {
             ctx.globalAlpha = 1;
             if (Math.random() < 0.3) this.cfx.burst({ x: pl.x, y: pl.y }, '#ffb347', 1, 18, 60, 0.6, 2.2);
           }
+          if (st.playerName) this.nameTag(ctx, st.playerName, bx, by - Math.round(70 * S), '#b8f0b0');
           break;
         }
       }
@@ -2041,6 +2045,20 @@ export class Renderer {
       this.blit(ctx, this.fx.ready, bx, by - Math.round((26 + Math.sin(t * 10) * 2) * S));
       if (Math.random() < 0.3) this.particles.spawn(PType.Sparkle, s.x + (Math.random() - 0.5) * 10, s.y, 2, (Math.random() - 0.5) * 30, 0, 30 + Math.random() * 30, 0.5, 0.7, 0);
     }
+  }
+
+  /** A name floating above a character: light text with a dark outline. */
+  private nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color = '#f4ecd8'): void {
+    const S = this.textScale;
+    ctx.save();
+    ctx.font = `${Math.round(11 * S)}px ${GAME_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3 * S;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillStyle = color;
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+    ctx.restore();
   }
 
   /** "7'", "1h05" — compact minutes for countdown labels. */

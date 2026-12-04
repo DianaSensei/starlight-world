@@ -771,6 +771,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         keysRef={keysRef}
         fxRef={fxRef}
         showStats={showStats}
+        playerName={save.player.name}
         showTimers={showTimers}
         quality={renderQuality}
         onMoved={onMoved}
