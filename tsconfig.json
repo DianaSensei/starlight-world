@@ -31,9 +31,6 @@
       "@starlight/net-protocol": [
         "./packages/net-protocol/src/index.ts"
       ],
-      "@starlight/server-core": [
-        "./packages/server-core/src/index.ts"
-      ],
       "@starlight/runtime/*": [
         "./packages/runtime/src/*"
       ],

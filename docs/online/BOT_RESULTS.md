@@ -1,6 +1,6 @@
 # Bot load test results (online M3b)
 
-Tool: `npm run bots -- <bots> <seconds>` (`apps/server/src/bots.ts`). N bots connect over real WebSockets to an in-process host (1 Hz world tick), then walk 5 times a second and send a farm command every 2 seconds. All bots stand in the same village, so everyone sees everyone (worst case for presence traffic).
+Tool: `npm run bots -- <bots> <seconds>` in the [starlight-game-server](https://github.com/DianaSensei/starlight-game-server) repo (`apps/server/src/bots.ts`; the server code moved there after these measurements, with the rules pinned as a submodule). N bots connect over real WebSockets to an in-process host (1 Hz world tick), then walk 5 times a second and send a farm command every 2 seconds. All bots stand in the same village, so everyone sees everyone (worst case for presence traffic).
 
 Machine: a shared cloud container (not the planned mini PC). Treat as relative numbers; re-run on the real hardware before opening a load stage (plan D.0).
 

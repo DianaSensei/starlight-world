@@ -8,7 +8,7 @@ const pkg = (name) => path.join(repoRoot, 'packages', name, 'src');
 export function starlightAliases() {
   return [
     { find: /^@starlight\/platform$/, replacement: path.join(pkg('platform'), 'index.ts') },
-    { find: /^@starlight\/(net-protocol|server-core)$/, replacement: (_m, p) => path.join(pkg(p), 'index.ts') },
+    { find: /^@starlight\/(net-protocol)$/, replacement: (_m, p) => path.join(pkg(p), 'index.ts') },
     { find: /^@starlight\/(content|sim|save|runtime|ui)\//, replacement: (_m, p) => pkg(p) + '/' },
     // Pixi's eval-free uniform tables are not in its public exports; the 3D layer extends them.
     { find: 'pixi-unsafe-uniforms', replacement: path.join(repoRoot, 'node_modules/pixi.js/lib/unsafe-eval/uniforms/uniformSyncFunctions.mjs') },
