@@ -634,7 +634,7 @@ Quy tắc kèm theo mọi bậc:
 
 ### D.7 Mini PC tại nhà (kế hoạch của bạn)
 
-Bạn dự định mua một mini PC 16 đến 32 GB RAM, SSD 1 TB, cắm mạng nhà như máy thường. Đánh giá thẳng: **tốt cho LAN, phát triển, thử kín và bản thử công khai nhỏ, không đủ cho 500 CCU công khai, vì nghẽn nằm ở mạng nhà chứ không phải ở máy.**
+Bạn dự định mua một mini PC 16 đến 32 GB RAM, SSD 1 TB, cắm mạng nhà như máy thường. Đánh giá thẳng: **tốt cho LAN, phát triển, thử kín và bản thử công khai; chưa nên là nơi chạy 500 CCU công khai vì rủi ro DDoS, điều khoản nhà mạng và độ ổn định, không còn vì băng thông upload (xem D.7a sau khi biết gói FPT Sky).**
 
 **Cấu hình nên chọn [SUY]:**
 - CPU: từ 6 nhân thật trở lên, tốt nhất 8 nhân (ví dụ dòng Ryzen 7 hoặc Intel Core i5/i7 đời gần đây). Tránh dòng tiết kiệm điện 4 nhân (kiểu Intel N100/N95) nếu muốn hướng tới 500 CCU, vì luồng chính chạy sim và các luồng worker mã hoá cần xung nhịp cao.
@@ -655,8 +655,35 @@ Bạn dự định mua một mini PC 16 đến 32 GB RAM, SSD 1 TB, cắm mạng
 | --- | --- |
 | LAN host, phát triển, kiểm tra | Phù hợp, không cần Internet |
 | Thử kín vài chục người | Phù hợp nếu upload ổn định vài chục Mbps |
-| Thử công khai khoảng 100 CCU | Có thể, nếu upload ổn định từ 30 đến 50 Mbps, có IP công cộng mở cổng, và bạn chấp nhận không có bảo vệ DDoS |
-| **500 CCU công khai** | **Không khuyến nghị tại nhà**: upload và rủi ro DDoS (D.3). Nên chuyển sang colocation hoặc máy chủ thuê |
+| Thử công khai khoảng 100 đến 200 CCU | Có thể (gói FPT Sky có trần upload 150 Mbps theo bài báo 2023, cần kiểm tra lại), nếu có IP công cộng mở cổng, điều khoản gói cho phép, và bạn chấp nhận không có bảo vệ DDoS |
+| **500 CCU công khai** | **Chưa khuyến nghị tại nhà** vì DDoS, điều khoản gói dân dụng và độ ổn định (D.3, D.7a), không phải vì upload. Cần bảo vệ DDoS phía trước hoặc chuyển sang colocation/máy chủ thuê |
+
+### D.7a Cập nhật: gói FPT Sky và CPU AMD Ryzen 7
+
+Bạn đang dùng gói **FPT Sky** và dự định chọn CPU **AMD Ryzen 7**.
+
+**Gói FPT Sky [thông tin từ một bài báo năm 2023, cần kiểm tra lại trên trang chính thức của FPT Telecom]:** tải xuống 1 Gbps, tải lên **giới hạn ở mức 150 Mbps** (là mức trần, bài không nói là cam kết tối thiểu), giá 235.000 VND/tháng. Bài không nói gì về IP công cộng, IP tĩnh hay mở cổng. Nguồn: [Báo Hà Tĩnh, 06/04/2023](https://baohatinh.vn/fpt-telecom-cung-cap-goi-cuoc-sky-fpt-toc-do-1gbps-download-post246747.html). Gói và giá có thể đã đổi trong gần 3 năm.
+
+**Hệ quả cho băng thông [SUY, nếu upload thật đạt gần 150 Mbps]:** nhu cầu upload ở mọi bậc nằm dưới mức trần:
+
+| Tải | Upload cần (D.7) | So với trần 150 Mbps |
+| --- | --- | --- |
+| 100 người tụ tập | ~11 Mbps | ~7% |
+| 500 người rải | ~32 Mbps | ~21% |
+| 500 người tụ tập (cách gửi đơn giản) | ~35 Mbps | ~23% |
+| 500 người tụ tập (sau tối ưu) | ~10 đến 15 Mbps | ~7 đến 10% |
+
+Tức là băng thông upload **không còn là điểm nghẽn** về lý thuyết, kể cả ở 500 CCU, miễn là mức 150 Mbps đạt được thật trong giờ cao điểm. Mức trần là "giới hạn tối đa", nên vẫn cần đo upload thật vào giờ tối (mục kiểm tra bên dưới) và cần dư thêm cho các thiết bị khác trong nhà.
+
+**Ryzen 7 [SUY]:** dòng Ryzen 7 có 8 nhân (16 luồng), đúng mức khuyến nghị 6 đến 8 nhân. Hiệu năng đơn luồng nhiều khả năng cao hơn Xeon 2,1 GHz đã dùng làm bench, nên CPU ít khả năng là điểm nghẽn cho bậc 1 đến 4. Cần bench thật trên máy (`docs/online/bench/README.md`). Khi chọn mua, lưu ý dòng mini PC thường dùng bản di động tiết kiệm điện của Ryzen 7 (tên có chữ U hoặc HS), nên cho tôi tên chính xác của CPU để so sánh.
+
+**Rủi ro còn lại với gói gia đình, không phụ thuộc băng thông:**
+- **DDoS:** vẫn là rủi ro lớn nhất cho game công khai. Một đợt tấn công làm nghẽn đường truyền là cả nhà mất mạng.
+- **Điều khoản gói dân dụng:** nhiều gói gia đình ghi không dùng để chạy dịch vụ công khai. Cần hỏi FPT hoặc đọc hợp đồng. Đây là rủi ro bị khoá hoặc hạn chế dịch vụ khi lượng người chơi tăng.
+- **IP công cộng và mở cổng:** chưa rõ, cần kiểm tra (mục 2 bên dưới). Nếu là CGNAT thì không mở cổng vào được.
+- **Độ ổn định:** một đường truyền, một máy, một nguồn điện. Gián đoạn là cả server dừng. Hợp lý với bản thử, không hợp lý với dịch vụ công khai lâu dài.
+
+**Kết luận cập nhật:** với FPT Sky và Ryzen 7, **bậc 1 đến 3 (đến ~200 CCU) có thể chạy tại nhà về mặt kỹ thuật** nếu đã kiểm tra IP và điều khoản. Từ bậc 4 trở đi (hoặc khi mở công khai rộng) nên có bảo vệ DDoS (dịch vụ che chắn phía trước hoặc colocation) và xin xác nhận bằng văn bản về điều khoản dịch vụ, vì rủi ro lúc đó là vận hành và điều khoản, không phải băng thông.
 
 **Cần kiểm tra ở nhà trước khi mua hoặc trước khi mở công khai:**
 1. Đo upload thật bằng speed test vào nhiều giờ, kể cả giờ tối. Ghi lại số thấp nhất.
