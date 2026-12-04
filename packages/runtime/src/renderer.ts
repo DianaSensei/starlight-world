@@ -638,7 +638,7 @@ export class Renderer {
         try {
           return sheetAnim(this.scale, sheet, img);
         } catch (e) {
-          console.warn(`[village-rpg] sprite sheet for "${id}" rejected, using placeholder art:`, e);
+          console.warn(`[starlight-world] sprite sheet for "${id}" rejected, using placeholder art:`, e);
         }
       }
       return proceduralAnim(this.scale, pal);

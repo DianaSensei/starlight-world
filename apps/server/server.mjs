@@ -3,7 +3,7 @@
 //
 // Dependency-free (node:http + node:crypto) so it runs with a bare `node`:
 //
-//   node plugins/village-rpg/server/server.mjs              # port 8787, ./village-rpg-data.json
+//   node apps/server/server.mjs              # port 8787, ./starlight-world-data.json
 //   PORT=9000 DATA_FILE=/var/lib/vrpg.json node .../server.mjs
 //
 // It is a starting point, not a production backend: one JSON file, one
@@ -289,7 +289,7 @@ export function createServer({ dataFile = null, now = () => Date.now() } = {}) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const port = Number(process.env.PORT ?? 8787);
-  const dataFile = process.env.DATA_FILE ?? 'village-rpg-data.json';
+  const dataFile = process.env.DATA_FILE ?? 'starlight-world-data.json';
   createServer({ dataFile }).listen(port, () => {
     console.log(`Village RPG server on http://localhost:${port} (data: ${dataFile})`);
   });

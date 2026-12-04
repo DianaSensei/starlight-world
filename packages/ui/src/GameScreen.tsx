@@ -1136,7 +1136,7 @@ const KEYS: [string, string][] = [
 /** Per-device display preferences and test tuning (not part of the save). */
 function readPref<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(`village-rpg:pref:${key}`);
+    const raw = localStorage.getItem(`starlight-world:pref:${key}`);
     return raw === null ? fallback : (JSON.parse(raw) as T);
   } catch {
     return fallback;
@@ -1144,7 +1144,7 @@ function readPref<T>(key: string, fallback: T): T {
 }
 function writePref(key: string, value: unknown): void {
   try {
-    localStorage.setItem(`village-rpg:pref:${key}`, JSON.stringify(value));
+    localStorage.setItem(`starlight-world:pref:${key}`, JSON.stringify(value));
   } catch {
     // Storage blocked: the preference lasts for this session only.
   }

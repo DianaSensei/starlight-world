@@ -14,7 +14,7 @@ Status: repository scaffold. Game code, content and docs are being moved in from
 | `packages/ui` | React HUD and panels |
 | `packages/platform` | Storage/HTTP interface and adapters (browser, DevTool plugin) |
 | `apps/web` | Standalone browser/desktop build |
-| `apps/devtool-plugin` | DevTool plugin shell (id `village-rpg`) |
+| `apps/devtool-plugin` | DevTool plugin shell (id `starlight-world`) |
 | `apps/server` | Reference online server (runs `sim`) |
 | `assets/runtime` | Optimized GLB the game loads (Git LFS) |
 | `assets/pipeline` | Model pipeline scripts, briefs, `SOURCES.md` |

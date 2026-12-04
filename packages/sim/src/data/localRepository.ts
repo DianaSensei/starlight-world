@@ -12,7 +12,7 @@ export const LOCAL_SAVE_KEY = 'save.offline';
 
 /**
  * Offline mode: the save is a JSON string in the plugin's own storage
- * namespace (`devtool:village-rpg:save.offline`). No network, no account.
+ * namespace (`devtool:starlight-world:save.offline`). No network, no account.
  */
 export class LocalSaveRepository implements SaveRepository {
   readonly mode = 'offline' as const;

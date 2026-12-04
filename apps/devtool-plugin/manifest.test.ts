@@ -3,8 +3,8 @@ import manifest from './manifest.plugin.json';
 import { GAME_INFO } from '@starlight/ui/gameInfo';
 
 describe('plugin manifest', () => {
-  it('keeps the plugin id stable so installed copies auto-update', () => {
-    expect(manifest.id).toBe('village-rpg');
+  it('has its own plugin id, separate from the old village-rpg plugin', () => {
+    expect(manifest.id).toBe('starlight-world');
   });
   it('matches GAME_INFO used by the UI', () => {
     expect(GAME_INFO.version).toBe(manifest.version);

@@ -24,7 +24,7 @@ export class TradeError extends Error {
 
 /**
  * Small client for the game server's HTTP API (reference implementation:
- * `plugins/village-rpg/server/server.mjs`). All traffic goes through
+ * `apps/server/server.mjs`). All traffic goes through
  * `sdk.http.fetch`, so the host enforces the manifest's `hosts` allowlist.
  *
  *   POST /api/register  {username, password}            → {token, username}

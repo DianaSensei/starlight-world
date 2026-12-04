@@ -1,9 +1,9 @@
-name: Release village-rpg
+name: Release starlight-world
 
-# Releases the village-rpg DevTool plugin from apps/devtool-plugin. Ported from developer-desktop-miniapp;
+# Releases the starlight-world DevTool plugin from apps/devtool-plugin. Ported from developer-desktop-miniapp;
 # starlight-world has one plugin, so catalog.json on main has one entry. Nothing runs until a tag is pushed.
 #
-# Tag push (village-rpg-v*) builds the plugin bundle (kind="plugin"), computes SHA-256
+# Tag push (starlight-world-v*) builds the plugin bundle (kind="plugin"), computes SHA-256
 # for each artifact, fills the manifest templates with real URLs/integrity,
 # and publishes everything as assets on a GitHub Release — then merges
 # just this plugin's entry into the aggregated catalog.json living on
@@ -15,16 +15,16 @@ name: Release village-rpg
 # token). `gh release create` below creates the tag itself, pointed at
 # whatever ref the manual run used, if it doesn't already exist.
 env:
-  PLUGIN_ID: village-rpg
+  PLUGIN_ID: starlight-world
 
 on:
   push:
     tags:
-      - 'village-rpg-v*'
+      - 'starlight-world-v*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release tag to create (e.g. village-rpg-v0.1.0)'
+        description: 'Release tag to create (e.g. starlight-world-v0.1.0)'
         required: true
         type: string
 

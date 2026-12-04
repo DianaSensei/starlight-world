@@ -5,7 +5,7 @@ import type { PlatformSdk } from './types';
  * NOTE: secrets are kept in localStorage here (no OS keychain in a browser),
  * so only a session token may be stored there, never a password.
  */
-export function createBrowserSdk(id = 'village-rpg', store: Storage = globalThis.localStorage): PlatformSdk {
+export function createBrowserSdk(id = 'starlight-world', store: Storage = globalThis.localStorage): PlatformSdk {
   const ns = (key: string) => `${id}:${key}`;
   return {
     id,

@@ -1,11 +1,11 @@
 {
   "kind": "plugin",
-  "id": "village-rpg",
+  "id": "starlight-world",
   "version": "1.7.0",
   "sdk": "^1.0.0",
   "entry": "REPLACED_BY_CI",
   "integrity": "REPLACED_BY_CI",
-  "label": "Village RPG",
+  "label": "Starlight World",
   "description": "2.5D isometric village life-sim: farm, craft, befriend and trade with the residents, relight the village beacon together. Plays offline, or online with a game server and a player market.",
   "icon": "dices",
   "keywords": [
@@ -17,7 +17,7 @@
     "offline",
     "online"
   ],
-  "route": "/village-rpg",
+  "route": "/starlight-world",
   "permissions": [
     "storage",
     "secrets",
