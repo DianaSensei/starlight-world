@@ -28,6 +28,7 @@ import { itemGlyph } from './icons';
 import { Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList } from './ui';
 import { DialogShell } from './DialogShell';
 import { openPuzzles } from '@starlight/sim/puzzle';
+import { useDraggable } from './useDraggable';
 import { decayMult, liraStarted, liraVein } from '@starlight/sim/lira';
 
 const C = CONTENT;
@@ -570,6 +571,7 @@ export const chapterLabel = (idx: number): string => (C.chapters[idx] ? `Chươn
 
 export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
+  const drag = useDraggable('goals');
   const steps = C.tutorial;
   let text = '';
   if (v.tutorial < steps.length) text = steps[v.tutorial].text;
@@ -586,10 +588,13 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
   // Click to read the whole goal: the collapsed line is cut to fit.
   return (
     <div
-      style={{ ...chip, position: 'absolute', left: 12, top: 80, width: 220, padding: '4px 8px', display: 'flex', gap: 6, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.4, color: '#fff3c4', pointerEvents: 'auto', cursor: 'pointer' }}
+      ref={drag.ref}
+      {...drag.handle}
+      style={{ ...chip, ...drag.style, width: 220, flexShrink: 0, padding: '4px 8px', display: 'flex', gap: 6, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.4, color: '#fff3c4', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'none' }}
       data-hud="goals"
       role="button"
       aria-expanded={open}
+      title="Bấm để đọc đủ · kéo để dời · nhấp đúp để đặt lại"
       onClick={() => setOpen((o) => !o)}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -852,6 +857,7 @@ export const hasStatusAlerts = (v: VillageState): boolean => statusRows(v).some(
 
 /** Full "what needs me" list, one line per thing. Toggled with I. */
 export function StatusPanel({ v, compact }: { v: VillageState; compact?: boolean }) {
+  const drag = useDraggable('status');
   const rows = statusRows(v);
   const color = { good: '#7bd88f', warn: '#ffb347', info: '#9fd3f0', mute: '#8a8272' };
   const groups: { name: string; rows: StatusRow[] }[] = [];
@@ -861,8 +867,8 @@ export function StatusPanel({ v, compact }: { v: VillageState; compact?: boolean
     else groups.push({ name: r.group ?? '', rows: [r] });
   }
   return (
-    <div style={{ ...panel, position: 'absolute', left: 12, top: 100, padding: 0, width: compact ? 230 : 270, pointerEvents: 'none' }} data-hud="status">
-      <div style={{ padding: '5px 10px', background: '#0e0c09', borderBottom: '1px solid #6b5a36', fontSize: 12, color: '#ffd166', display: 'flex', justifyContent: 'space-between', alignItems: 'center', letterSpacing: 0.5, textTransform: 'uppercase' }}>
+    <div ref={drag.ref} style={{ ...panel, ...drag.style, flexShrink: 0, padding: 0, width: compact ? 230 : 270, pointerEvents: 'none' }} data-hud="status">
+      <div {...drag.handle} title="Kéo để dời · nhấp đúp để đặt lại" style={{ ...drag.handle.style, padding: '5px 10px', background: '#0e0c09', borderBottom: '1px solid #6b5a36', fontSize: 12, color: '#ffd166', display: 'flex', justifyContent: 'space-between', alignItems: 'center', letterSpacing: 0.5, textTransform: 'uppercase' }}>
         <span>📊 Tình hình</span>
         <span style={{ display: 'flex', gap: 4, alignItems: 'center', color: '#8a8272', textTransform: 'none', fontSize: 10.5 }}>
           <KeyCap>I</KeyCap> ẩn
