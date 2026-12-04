@@ -28,6 +28,9 @@
       "@starlight/save/*": [
         "./packages/save/src/*"
       ],
+      "@starlight/client-net": [
+        "./packages/client-net/src/index.ts"
+      ],
       "@starlight/net-protocol": [
         "./packages/net-protocol/src/index.ts"
       ],

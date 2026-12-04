@@ -1,0 +1,114 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { GameClient, type ClientSnapshot, type SocketFactory } from '@starlight/client-net';
+import type { Action } from '@starlight/sim/village';
+
+/**
+ * Experimental co-op lobby (online M3c, first slice). It connects to a
+ * Starlight game server, shows who is nearby and lets you try a few farm
+ * commands and walk in small steps. The full game view over the network comes
+ * in a later slice; the offline game is untouched.
+ */
+const DEFAULT_URL = 'ws://localhost:8788/ws';
+const SPAWN = { x: 12, y: 14 };
+
+const browserSocket: SocketFactory = (url) => {
+  if (typeof WebSocket === 'undefined') throw new Error('This environment cannot open WebSockets (the DevTool plugin cannot yet; use the web version).');
+  return new WebSocket(url) as never;
+};
+
+const box: CSSProperties = { background: '#0f0e0c', border: '1px solid #4a4237', padding: '6px 8px', fontSize: 12 };
+const btn: CSSProperties = { background: '#2a2622', border: '1px solid #4a4237', color: '#e8e2d4', padding: '6px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' };
+
+export function LanLobby({ onBack, createSocket = browserSocket, initialUrl = DEFAULT_URL, initialName = 'Wanderer' }: { onBack(): void; createSocket?: SocketFactory; initialUrl?: string; initialName?: string }) {
+  const [url, setUrl] = useState(initialUrl);
+  const [name, setName] = useState(initialName);
+  const [client, setClient] = useState<GameClient | null>(null);
+  const [snap, setSnap] = useState<ClientSnapshot | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [, tick] = useState(0);
+  const pos = useRef({ ...SPAWN });
+
+  useEffect(() => () => client?.close(), [client]);
+  // Redraw a few times a second so other players glide.
+  useEffect(() => {
+    if (!client) return;
+    const id = setInterval(() => tick((n) => n + 1), 250);
+    return () => clearInterval(id);
+  }, [client]);
+
+  const connect = () => {
+    client?.close();
+    const c = new GameClient({ url: url.trim(), name: name.trim() || 'Wanderer', createSocket });
+    setSnap(c.snapshot);
+    c.subscribe(setSnap);
+    c.connect();
+    setClient(c);
+    setNote(null);
+  };
+
+  const run = async (action: Action) => {
+    const r = await client!.command(action);
+    setNote(r.ok ? `${action.kind}: ok` : `${action.kind}: ${r.reason}`);
+  };
+  const step = (dx: number, dy: number) => {
+    const me = client?.snapshot.me ?? pos.current;
+    pos.current = { x: me.x + dx, y: me.y + dy };
+    client!.move(pos.current.x, pos.current.y);
+  };
+
+  const online = snap?.status === 'online';
+  const others = useMemo(() => (client && online ? client.others.sample(Date.now()) : []), [client, online, snap]);
+  const st = snap?.state;
+
+  return (
+    <div style={{ display: 'grid', gap: 10 }} aria-label="LAN co-op lobby">
+      <div style={{ fontSize: 14 }}>LAN co-op <span style={{ color: '#9a917f', fontSize: 11 }}>(experimental)</span></div>
+      {!online && (
+        <>
+          <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#bfb6a3' }}>
+            Server address
+            <input style={{ ...box, color: '#e8e2d4' }} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={DEFAULT_URL} />
+          </label>
+          <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#bfb6a3' }}>
+            Your name
+            <input style={{ ...box, color: '#e8e2d4' }} value={name} onChange={(e) => setName(e.target.value)} maxLength={24} />
+          </label>
+        </>
+      )}
+      <div role="status" style={{ fontSize: 12, color: snap?.status === 'error' ? '#ff8a7a' : '#bfb6a3' }}>
+        {!snap || snap.status === 'idle' ? 'Not connected.' : snap.status === 'connecting' ? 'Connecting…' : snap.status === 'online' ? `Connected as ${name}.` : snap.status === 'closed' ? 'Disconnected.' : 'Connection failed.'}
+        {snap?.error ? ` ${snap.error}` : ''}
+      </div>
+      {online && st && (
+        <>
+          <div style={box}>
+            {st.gold} gold · stamina {Math.round(st.stamina)}
+          </div>
+          <div style={box} aria-label="Players nearby">
+            <div style={{ color: '#ffd166', marginBottom: 4 }}>Players nearby ({others.length})</div>
+            {others.length === 0 && <div style={{ color: '#9a917f' }}>Nobody else is close.</div>}
+            {others.map((o) => (
+              <div key={o.id}>
+                {o.name} <span style={{ color: '#9a917f' }}>({o.x.toFixed(1)}, {o.y.toFixed(1)})</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button style={btn} onClick={() => step(-1, 0)}>←</button>
+            <button style={btn} onClick={() => step(0, -1)}>↑</button>
+            <button style={btn} onClick={() => step(0, 1)}>↓</button>
+            <button style={btn} onClick={() => step(1, 0)}>→</button>
+            <button style={btn} onClick={() => run({ kind: 'till', x: 0, y: 0 })}>Till (0,0)</button>
+            <button style={btn} onClick={() => run({ kind: 'water', x: 0, y: 0 })}>Water (0,0)</button>
+          </div>
+          {note && <div style={{ fontSize: 12, color: '#bfb6a3' }}>{note}</div>}
+        </>
+      )}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button style={btn} onClick={() => { client?.close(); setClient(null); setSnap(null); onBack(); }}>Back</button>
+        {!online && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} disabled={snap?.status === 'connecting'} onClick={connect}>Connect</button>}
+        {online && <button style={btn} onClick={() => client?.close()}>Disconnect</button>}
+      </div>
+    </div>
+  );
+}

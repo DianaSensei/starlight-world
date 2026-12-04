@@ -1,0 +1,140 @@
+import { describe, expect, it, vi } from 'vitest';
+import { PROTOCOL_VERSION, type ServerMessage } from '@starlight/net-protocol';
+import { CONTENT } from '@starlight/content/content';
+import { newVillage } from '@starlight/sim/village';
+import { GameClient, Interpolator, type SocketLike } from './index';
+
+class FakeSocket implements SocketLike {
+  sent: any[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  send(d: string) { this.sent.push(JSON.parse(d)); }
+  close() { this.onclose?.(); }
+  // test helpers
+  open() { this.onopen?.(); }
+  push(m: ServerMessage | string) { this.onmessage?.({ data: typeof m === 'string' ? m : JSON.stringify(m) }); }
+}
+
+const state = () => newVillage(CONTENT, [{ id: 'home', x0: 0, y0: 0, w: 4, h: 4, starter: true }], 1, 0, []);
+
+function setup() {
+  const sock = new FakeSocket();
+  const clock = { t: 0 };
+  const client = new GameClient({ url: 'ws://x/ws', name: 'Mai', createSocket: () => sock, now: () => clock.t, commandTimeoutMs: 1000 });
+  return { sock, client, clock };
+}
+
+function online() {
+  const s = setup();
+  s.client.connect();
+  s.sock.open();
+  s.sock.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000 });
+  return s;
+}
+
+describe('GameClient', () => {
+  it('says hello on open, goes online on welcome and keeps the snapshot', () => {
+    const { client, sock } = setup();
+    const seen: string[] = [];
+    client.subscribe((s) => seen.push(s.status));
+    client.connect();
+    expect(client.snapshot.status).toBe('connecting');
+    sock.open();
+    expect(sock.sent[0]).toEqual({ t: 'hello', v: PROTOCOL_VERSION, name: 'Mai' });
+    sock.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000 });
+    sock.push({ t: 'snapshot', tick: 0, state: state() });
+    expect(client.snapshot).toMatchObject({ status: 'online', playerId: 'p1' });
+    expect(client.snapshot.state?.seed).toBe(1);
+    expect(seen).toContain('online');
+  });
+
+  it('matches command results to their sequence number, out of order', async () => {
+    const { client, sock } = online();
+    const a = client.command({ kind: 'till', x: 0, y: 0 });
+    const b = client.command({ kind: 'water', x: 0, y: 0 });
+    const [ca, cb] = sock.sent.slice(1);
+    expect(ca.t).toBe('cmd');
+    sock.push({ t: 'result', seq: cb.seq, ok: false, reason: 'no crop' });
+    sock.push({ t: 'result', seq: ca.seq, ok: true, events: [] });
+    expect(await a).toEqual({ ok: true, events: [] });
+    expect(await b).toEqual({ ok: false, reason: 'no crop' });
+  });
+
+  it('commands fail fast when offline and time out when the server is silent', async () => {
+    const { client } = setup();
+    expect(await client.command({ kind: 'till', x: 0, y: 0 })).toEqual({ ok: false, reason: 'Chưa kết nối.' });
+    vi.useFakeTimers();
+    const on = online();
+    const p = on.client.command({ kind: 'till', x: 0, y: 0 });
+    vi.advanceTimersByTime(1500);
+    expect(await p).toMatchObject({ ok: false });
+    vi.useRealTimers();
+  });
+
+  it('a dropped connection fails pending commands and closes', async () => {
+    const { client, sock } = online();
+    const p = client.command({ kind: 'till', x: 0, y: 0 });
+    sock.close();
+    expect(await p).toEqual({ ok: false, reason: 'Mất kết nối.' });
+    expect(client.snapshot.status).toBe('closed');
+  });
+
+  it('move updates our position and a server correction snaps it back', () => {
+    const { client, sock } = online();
+    client.move(13, 14);
+    expect(sock.sent.at(-1)).toMatchObject({ t: 'move', x: 13, y: 14 });
+    expect(client.snapshot.me).toEqual({ x: 13, y: 14 });
+    sock.push({ t: 'correct', seq: 1, x: 12, y: 14 });
+    expect(client.snapshot.me).toEqual({ x: 12, y: 14 });
+  });
+
+  it('room full and version errors end in the error state; ignores junk frames', () => {
+    const { client, sock } = setup();
+    client.connect();
+    sock.open();
+    sock.push('not json');
+    sock.onmessage?.({ data: new ArrayBuffer(4) });
+    sock.push({ t: 'error', code: 'room-full', message: 'room is full' });
+    expect(client.snapshot).toMatchObject({ status: 'error', error: 'room is full' });
+  });
+
+  it('forwards server events and smooths presence', () => {
+    const { client, sock, clock } = online();
+    const got: unknown[] = [];
+    client.onEvents = (e) => got.push(...e);
+    sock.push({ t: 'events', tick: 1, events: [{ type: 'newDay', day: 2, season: 0, weather: 'sun' } as never] });
+    expect(got).toHaveLength(1);
+    clock.t = 0;
+    sock.push({ t: 'presence', tick: 1, others: [{ id: 'b', name: 'B', x: 10, y: 10 }] });
+    clock.t = 1000;
+    sock.push({ t: 'presence', tick: 2, others: [{ id: 'b', name: 'B', x: 14, y: 10 }] });
+    clock.t = 1500;
+    const [b] = client.others.sample(clock.t);
+    expect(b.x).toBeCloseTo(12, 5); // halfway through the 1 s glide
+  });
+});
+
+describe('Interpolator', () => {
+  it('glides to the newest position and drops players that left', () => {
+    const it = new Interpolator();
+    it.update([{ id: 'a', name: 'A', x: 0, y: 0 }], 0);
+    it.update([{ id: 'a', name: 'A', x: 10, y: 0 }], 500);
+    expect(it.sample(500)[0].x).toBe(0);
+    expect(it.sample(750)[0].x).toBeCloseTo(5, 5);
+    expect(it.sample(5000)[0].x).toBe(10);
+    it.update([], 6000);
+    expect(it.sample(6000)).toEqual([]);
+  });
+
+  it('a new update mid-glide continues from where the player was drawn', () => {
+    const it = new Interpolator();
+    it.update([{ id: 'a', name: 'A', x: 0, y: 0 }], 0);
+    it.update([{ id: 'a', name: 'A', x: 10, y: 0 }], 1000);
+    it.update([{ id: 'a', name: 'A', x: 10, y: 10 }], 1500); // was at x=5
+    const p = it.sample(1500)[0];
+    expect(p.x).toBeCloseTo(5, 5);
+    expect(p.y).toBe(0);
+  });
+});

@@ -9,6 +9,7 @@ import type { SaveRepository } from '@starlight/save/repository';
 import { buildVillage } from '@starlight/sim/world/world';
 import { GameScreen } from './GameScreen';
 import { panel } from './ItemTooltip';
+import { LanLobby } from './LanLobby';
 
 const SESSION_KEY = 'online.session';
 const DEFAULT_SERVER = 'http://localhost:8787';
@@ -23,6 +24,7 @@ type Screen =
   | { kind: 'menu' }
   | { kind: 'offline-new' }
   | { kind: 'online-login' }
+  | { kind: 'lan' }
   | { kind: 'online-empty'; repo: RemoteSaveRepository; username: string; offline: SaveData | null }
   | { kind: 'playing'; repo: SaveRepository; save: SaveData };
 
@@ -161,8 +163,11 @@ export function VillageRpg() {
           <div style={{ display: 'grid', gap: 10 }}>
             <ModeCard title="Offline" desc="Play on this device. Progress is saved locally and never leaves your computer." onClick={playOffline} disabled={busy} />
             <ModeCard title="Online" desc="Sign in to a game server. Progress follows your account to any device." onClick={playOnline} disabled={busy} />
+            <ModeCard title="LAN co-op (experimental)" desc="Join a game server on your network and see other players. Early preview: the full game view is not connected yet." onClick={() => setScreen({ kind: 'lan' })} disabled={busy} />
           </div>
         )}
+
+        {screen.kind === 'lan' && <LanLobby onBack={() => setScreen({ kind: 'menu' })} />}
 
         {screen.kind === 'offline-new' && (
           <NameForm
