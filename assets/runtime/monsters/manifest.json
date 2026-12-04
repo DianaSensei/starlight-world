@@ -1,0 +1,3988 @@
+{
+ "version": 2,
+ "source": "blender-game",
+ "style": "fantasy-character-pipeline template (chibi, Mixamo rig)",
+ "models": [
+  {
+   "id": "aelith",
+   "file": "aelith.glb",
+   "kind": "humanoid",
+   "gameScale": 1.25,
+   "height": 2.12,
+   "sizeVsHuman": 1.33,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 403396,
+   "sha256": "aa629c63076c99be74e32c30a093fe2af1c3d70fe28709615a4aaedfd8841323"
+  },
+  {
+   "id": "alpha_wolf",
+   "file": "alpha_wolf.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 1.43,
+   "sizeVsHuman": 0.89,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "howl",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 2,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.2,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.4,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1,
+     "loop": true
+    }
+   ],
+   "bytes": 269524,
+   "sha256": "14e33b6bd699301fb34f0bc6ee169372752867c1e29ebc3542968caa3bb5a8fa"
+  },
+  {
+   "id": "bandit_chief",
+   "file": "bandit_chief.glb",
+   "kind": "humanoid",
+   "gameScale": 1.156,
+   "height": 2.04,
+   "sizeVsHuman": 1.27,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false,
+     "from": "attack"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 444640,
+   "sha256": "2885b75404bacc87ba2ef7536beaacff7d4e261326525d741a0cc1a5b050d3e1"
+  },
+  {
+   "id": "bat",
+   "file": "bat.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 0.33,
+   "sizeVsHuman": 0.21,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.3,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.3,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 1,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 1,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 1,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 0.4,
+     "loop": true
+    }
+   ],
+   "bytes": 83728,
+   "sha256": "b290dc60d268df68f39452e6ebf32f198ca7ca61927c9740bcb4faaed394ac3c"
+  },
+  {
+   "id": "bog_matron",
+   "file": "bog_matron.glb",
+   "kind": "humanoid",
+   "gameScale": 1,
+   "height": 1.81,
+   "sizeVsHuman": 1.13,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false,
+     "from": "attack"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 452720,
+   "sha256": "b04825c179c9ae55b254667787df8171427b3bbcd3d84260b05b4656f0316fd4"
+  },
+  {
+   "id": "bog_slime",
+   "file": "bog_slime.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 0.62,
+   "sizeVsHuman": 0.39,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 1.2,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 1.2,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 1,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 1,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 0.8,
+     "loop": true
+    }
+   ],
+   "bytes": 65724,
+   "sha256": "b5218d28d8b96d3fe5b6c9ed30b234ab612089ee1c7e3379e76ad8d6c13c0fe6"
+  },
+  {
+   "id": "bone_king",
+   "file": "bone_king.glb",
+   "kind": "humanoid",
+   "gameScale": 1.437,
+   "height": 2.75,
+   "sizeVsHuman": 1.72,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1,
+     "loop": false,
+     "from": "swordSlash"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 385208,
+   "sha256": "361e3ab8c233e3b5c2a0b7078bbc4e9576bd19d434867374351d843657bfe8d1"
+  },
+  {
+   "id": "cinder_lord",
+   "file": "cinder_lord.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 1.34,
+   "sizeVsHuman": 0.84,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 3.133,
+     "loop": false
+    },
+    {
+     "name": "breath",
+     "duration": 3.133,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "devour",
+     "duration": 2.633,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 2.867,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.333,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 1.667,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2.867,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 1.333,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 1.333,
+     "loop": false
+    },
+    {
+     "name": "tailSwipe",
+     "duration": 1.667,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 3.133,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1.567,
+     "loop": true
+    }
+   ],
+   "bytes": 342608,
+   "sha256": "c0ba33233ff449dc9d114189589aacef3d27d92a0e6b44186fb2fe8450ca5d21"
+  },
+  {
+   "id": "crag_titan",
+   "file": "crag_titan.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 4.71,
+   "sizeVsHuman": 2.94,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.9,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.9,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 2.8,
+     "loop": false
+    },
+    {
+     "name": "enrage",
+     "duration": 2.6,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 2.4,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "roar",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1.6,
+     "loop": true
+    }
+   ],
+   "bytes": 350512,
+   "sha256": "d6f08c491cd77580dd696c9496d7fd15ba2071975f515f1898be3b65b6da57d7"
+  },
+  {
+   "id": "dark_knight",
+   "file": "dark_knight.glb",
+   "kind": "humanoid",
+   "gameScale": 1.25,
+   "height": 2.35,
+   "sizeVsHuman": 1.47,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 429268,
+   "sha256": "865d3a8bcdabff2be6a6764ed342856b3beda3f1e25d954b18f8cb53647911cd"
+  },
+  {
+   "id": "ember_drake",
+   "file": "ember_drake.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 2.7,
+   "sizeVsHuman": 1.69,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 3.633,
+     "loop": false
+    },
+    {
+     "name": "breath",
+     "duration": 3.633,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.967,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.967,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 2.8,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 1.4,
+     "loop": true
+    },
+    {
+     "name": "idle",
+     "duration": 3.367,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.533,
+     "loop": false
+    },
+    {
+     "name": "roar",
+     "duration": 3.067,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 1.967,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 3.067,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 3.067,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 1.533,
+     "loop": false
+    },
+    {
+     "name": "tailSwipe",
+     "duration": 1.967,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 3.633,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1.833,
+     "loop": true
+    },
+    {
+     "name": "wingBuffet",
+     "duration": 2.533,
+     "loop": false
+    }
+   ],
+   "bytes": 405744,
+   "sha256": "a505d7fcbf5a2102fa8cc5b9143250c8eac3d8b21b67dca6688fd9defe5b339f"
+  },
+  {
+   "id": "ember_eater",
+   "file": "ember_eater.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 0.99,
+   "sizeVsHuman": 0.62,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 3.133,
+     "loop": false
+    },
+    {
+     "name": "breath",
+     "duration": 3.133,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "devour",
+     "duration": 2.633,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 2.867,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.333,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 1.667,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2.867,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 1.333,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 1.333,
+     "loop": false
+    },
+    {
+     "name": "tailSwipe",
+     "duration": 1.667,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 3.133,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1.567,
+     "loop": true
+    }
+   ],
+   "bytes": 342448,
+   "sha256": "b54255bc8fcab4252c46b566a98657f0b2710497f2fcd44d3f4e2e87ca3c7745"
+  },
+  {
+   "id": "ember_wolf",
+   "file": "ember_wolf.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 1.07,
+   "sizeVsHuman": 0.67,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "howl",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 2,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.2,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.4,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1,
+     "loop": true
+    }
+   ],
+   "bytes": 269472,
+   "sha256": "dc3a5cc747c8a8e50b750c2900440285002f03d1fced23565fa84fea2a7906b6"
+  },
+  {
+   "id": "enforcer",
+   "file": "enforcer.glb",
+   "kind": "humanoid",
+   "gameScale": 1.094,
+   "height": 2.06,
+   "sizeVsHuman": 1.29,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1,
+     "loop": false,
+     "from": "spearThrust"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 412952,
+   "sha256": "1f1e221c3b354617b83f8d71425ecaa6cd36133033b272e8ee03af90dcb0ad93"
+  },
+  {
+   "id": "frost_queen",
+   "file": "frost_queen.glb",
+   "kind": "humanoid",
+   "gameScale": 1.25,
+   "height": 2.41,
+   "sizeVsHuman": 1.51,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 436284,
+   "sha256": "d1dab91ddff670d30bdf5a6fadbcb893ae3ec313d5a4c319799f5ad9ce164643"
+  },
+  {
+   "id": "frost_wolf",
+   "file": "frost_wolf.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 1.07,
+   "sizeVsHuman": 0.67,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "howl",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 2,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.2,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.4,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1,
+     "loop": true
+    }
+   ],
+   "bytes": 269452,
+   "sha256": "8e2c1e3b884963b2f51f1273f1c45b3bfb0807e664beb103b7fbb7ada1d81cb6"
+  },
+  {
+   "id": "golem",
+   "file": "golem.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 2.77,
+   "sizeVsHuman": 1.73,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.9,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.9,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 2.8,
+     "loop": false
+    },
+    {
+     "name": "enrage",
+     "duration": 2.6,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 2.4,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "roar",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1.6,
+     "loop": true
+    }
+   ],
+   "bytes": 350344,
+   "sha256": "a094a86085febf4f4ad02390c79ba35ab4e2961829becab73013a48a6342ba00"
+  },
+  {
+   "id": "grey_guard",
+   "file": "grey_guard.glb",
+   "kind": "humanoid",
+   "gameScale": 1.094,
+   "height": 2,
+   "sizeVsHuman": 1.25,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1,
+     "loop": false,
+     "from": "spearThrust"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 430344,
+   "sha256": "fd8291ae8c830a46362ba3b2c99cdda3914c4b104fa60212d5ff3617026d6439"
+  },
+  {
+   "id": "haldren",
+   "file": "haldren.glb",
+   "kind": "humanoid",
+   "gameScale": 1.187,
+   "height": 2.31,
+   "sizeVsHuman": 1.44,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 405392,
+   "sha256": "0a9697ce9b0c8b4825e936d534664608eee76ea550f0ce96ceb900fbd19cdb3a"
+  },
+  {
+   "id": "hybrid",
+   "file": "hybrid.glb",
+   "kind": "humanoid",
+   "gameScale": 1.187,
+   "height": 1.96,
+   "sizeVsHuman": 1.22,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false,
+     "from": "attack"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 444320,
+   "sha256": "eef1e4a5866117b4cfbaf5014a5f3cc16193366a7b24eb05cf310bb6f5381406"
+  },
+  {
+   "id": "kalrath",
+   "file": "kalrath.glb",
+   "kind": "humanoid",
+   "gameScale": 1.75,
+   "height": 2.91,
+   "sizeVsHuman": 1.82,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false,
+     "from": "attack"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 444988,
+   "sha256": "f99b51881fd47044c1114bd2a5ff7bf668b6601ad4cb546abd1cf74dd2ce0aba"
+  },
+  {
+   "id": "lilune",
+   "file": "lilune.glb",
+   "kind": "humanoid",
+   "gameScale": 1.437,
+   "height": 2.48,
+   "sizeVsHuman": 1.55,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 436808,
+   "sha256": "94175f481640105d8464be29b0cb2e7645a11bc3976779460e2a1a25be060ae3"
+  },
+  {
+   "id": "mairo",
+   "file": "mairo.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 2.89,
+   "sizeVsHuman": 1.81,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 2.6,
+     "loop": false
+    },
+    {
+     "name": "breath",
+     "duration": 2.6,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.9,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.9,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "dive",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 3,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.2,
+     "loop": false
+    },
+    {
+     "name": "roar",
+     "duration": 2.2,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2.2,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.5,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2.2,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 1.2,
+     "loop": false
+    },
+    {
+     "name": "tailSlam",
+     "duration": 1.6,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 2.6,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1.6,
+     "loop": true
+    }
+   ],
+   "bytes": 226776,
+   "sha256": "ed0d740f3868f2177ec2082fb9899b61a3bf89025219db66bcd504fa57311d30"
+  },
+  {
+   "id": "mordhain",
+   "file": "mordhain.glb",
+   "kind": "humanoid",
+   "gameScale": 1.625,
+   "height": 2.96,
+   "sizeVsHuman": 1.85,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 431224,
+   "sha256": "99d26e38ebaf29564e786987fe39858a5ae298475580e6943dba4566f3da69cc"
+  },
+  {
+   "id": "necromancer",
+   "file": "necromancer.glb",
+   "kind": "humanoid",
+   "gameScale": 1.156,
+   "height": 2,
+   "sizeVsHuman": 1.25,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 422532,
+   "sha256": "78aa256d0670239976b1e031fc46a363231b982a6496a91d31fb0372b260c5a3"
+  },
+  {
+   "id": "ordun",
+   "file": "ordun.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 3.71,
+   "sizeVsHuman": 2.32,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 2.2,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 1.6,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 1.8,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 3,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 4,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "roar",
+     "duration": 2.6,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 2.2,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 3,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2.6,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 2.2,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 2.4,
+     "loop": true
+    }
+   ],
+   "bytes": 134536,
+   "sha256": "32fbdf29cc618ec801b6066401da3889b0035012e7af2588294fb01cb2cc8502"
+  },
+  {
+   "id": "ossuar",
+   "file": "ossuar.glb",
+   "kind": "humanoid",
+   "gameScale": 1.653,
+   "height": 3.43,
+   "sizeVsHuman": 2.14,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1,
+     "loop": false,
+     "from": "swordSlash"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 392552,
+   "sha256": "a07a3dc089152a0c276b8ec01a6fb66dd78c0a981eb512951e9181f506bd405c"
+  },
+  {
+   "id": "rock_slime",
+   "file": "rock_slime.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 0.56,
+   "sizeVsHuman": 0.35,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 1.2,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 1.2,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 1,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 1,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 0.8,
+     "loop": true
+    }
+   ],
+   "bytes": 65912,
+   "sha256": "af9f6c75e493fcd0cfc3c821ab8857873f4d16b935f6ca6ea451bbc0f395fb64"
+  },
+  {
+   "id": "sahrem",
+   "file": "sahrem.glb",
+   "kind": "humanoid",
+   "gameScale": 2,
+   "height": 3.19,
+   "sizeVsHuman": 1.99,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 0.8,
+     "loop": false,
+     "from": "unarmed"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 430312,
+   "sha256": "974cba04777adf276b5c7db2cea68e836f28d73cf53e73e0a251730d3e233bc1"
+  },
+  {
+   "id": "seramis",
+   "file": "seramis.glb",
+   "kind": "humanoid",
+   "gameScale": 1.562,
+   "height": 2.96,
+   "sizeVsHuman": 1.85,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1,
+     "loop": false,
+     "from": "spearThrust"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 443680,
+   "sha256": "8b5de1f0e2c70b9bb6149ee298dba6ffad923ac2c3eb36e769d4115ec3c48f5f"
+  },
+  {
+   "id": "skeleton_soldier",
+   "file": "skeleton_soldier.glb",
+   "kind": "humanoid",
+   "gameScale": 1,
+   "height": 1.79,
+   "sizeVsHuman": 1.12,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1,
+     "loop": false,
+     "from": "swordSlash"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 351660,
+   "sha256": "e080701396d3e2f16e0778a51188304be40a61158a2b059441939c6b741976b2"
+  },
+  {
+   "id": "slime",
+   "file": "slime.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 0.56,
+   "sizeVsHuman": 0.35,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 1.2,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 1.2,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 1,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 1,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 0.8,
+     "loop": true
+    }
+   ],
+   "bytes": 65996,
+   "sha256": "eb15138a5fec7d617b26030f8cb6c270a6171a17189075bdd4b2e40fc3161fb5"
+  },
+  {
+   "id": "slime_king",
+   "file": "slime_king.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 1.83,
+   "sizeVsHuman": 1.14,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 1.6,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.8,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.8,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 1.8,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.6,
+     "loop": false
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 1.6,
+     "loop": false
+    },
+    {
+     "name": "split",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.5,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 1.6,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1.2,
+     "loop": true
+    }
+   ],
+   "bytes": 96092,
+   "sha256": "b519513e5273b7bf542a94c640b794b6cc30641c2417d439e2288eb6ff2dd6d6"
+  },
+  {
+   "id": "terrahn",
+   "file": "terrahn.glb",
+   "kind": "humanoid",
+   "gameScale": 1.688,
+   "height": 3.95,
+   "sizeVsHuman": 2.47,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 454276,
+   "sha256": "e44b0ff890298a26db60ffab3da89674425375ef6096bc640170b726b09a05aa"
+  },
+  {
+   "id": "veyra",
+   "file": "veyra.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 1.48,
+   "sizeVsHuman": 0.93,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 1.4,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 1.4,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 2.6,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 4,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.6,
+     "loop": false
+    },
+    {
+     "name": "roar",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2.6,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 1.6,
+     "loop": false
+    },
+    {
+     "name": "tailSlam",
+     "duration": 1.8,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 2.4,
+     "loop": true
+    }
+   ],
+   "bytes": 168064,
+   "sha256": "6ea91deda18d0891bf10ff0be22ebf68999b2e18c7eec82001af240acde82386"
+  },
+  {
+   "id": "void_shade",
+   "file": "void_shade.glb",
+   "kind": "humanoid",
+   "gameScale": 1.312,
+   "height": 2.54,
+   "sizeVsHuman": 1.59,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false,
+     "from": "attack"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 379900,
+   "sha256": "83596569915fdc32895900ceec454f13387d60d1ecd8d165954991d85d2b6b7e"
+  },
+  {
+   "id": "vorth",
+   "file": "vorth.glb",
+   "kind": "humanoid",
+   "gameScale": 1.625,
+   "height": 2.71,
+   "sizeVsHuman": 1.69,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false,
+     "from": "attack"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 454480,
+   "sha256": "9a77bae214ddc120ff3cb70d1e56c3244b66b91b332005aff26b29dbae9f91d3"
+  },
+  {
+   "id": "wolf",
+   "file": "wolf.glb",
+   "kind": "beast",
+   "gameScale": 1,
+   "height": 1.02,
+   "sizeVsHuman": 0.64,
+   "clips": [
+    {
+     "name": "bolt",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "charge",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "chase",
+     "duration": 0.5,
+     "loop": true
+    },
+    {
+     "name": "dead",
+     "duration": 1.4,
+     "loop": false
+    },
+    {
+     "name": "howl",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "idle",
+     "duration": 2,
+     "loop": true
+    },
+    {
+     "name": "pounce",
+     "duration": 1.2,
+     "loop": false
+    },
+    {
+     "name": "slam",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "spawn",
+     "duration": 2,
+     "loop": false
+    },
+    {
+     "name": "stagger",
+     "duration": 0.4,
+     "loop": false
+    },
+    {
+     "name": "summon",
+     "duration": 2.4,
+     "loop": false
+    },
+    {
+     "name": "swing",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "volley",
+     "duration": 0.8,
+     "loop": false
+    },
+    {
+     "name": "walk",
+     "duration": 1,
+     "loop": true
+    }
+   ],
+   "bytes": 270124,
+   "sha256": "be75af3ad2ffcaae6adf16d2f3cc80488c186a04fff144d12682fe73ec7dbb88"
+  },
+  {
+   "id": "yrenne",
+   "file": "yrenne.glb",
+   "kind": "humanoid",
+   "gameScale": 1.375,
+   "height": 2.42,
+   "sizeVsHuman": 1.51,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 1.6,
+     "loop": true,
+     "from": "combatIdle"
+    },
+    {
+     "name": "walk",
+     "duration": 0.64,
+     "loop": true,
+     "from": "walk"
+    },
+    {
+     "name": "chase",
+     "duration": 0.44,
+     "loop": true,
+     "from": "run"
+    },
+    {
+     "name": "swing",
+     "duration": 0.9,
+     "loop": false,
+     "from": "attack"
+    },
+    {
+     "name": "slam",
+     "duration": 1.6,
+     "loop": false,
+     "from": "heavyAttack"
+    },
+    {
+     "name": "bolt",
+     "duration": 1.4,
+     "loop": false,
+     "from": "staffCast"
+    },
+    {
+     "name": "volley",
+     "duration": 1.8,
+     "loop": false,
+     "from": "bowShoot"
+    },
+    {
+     "name": "summon",
+     "duration": 2,
+     "loop": false,
+     "from": "castHeal"
+    },
+    {
+     "name": "charge",
+     "duration": 0.36,
+     "loop": true,
+     "from": "sprint"
+    },
+    {
+     "name": "pounce",
+     "duration": 0.9,
+     "loop": false,
+     "from": "kick"
+    },
+    {
+     "name": "stagger",
+     "duration": 0.6,
+     "loop": false,
+     "from": "hit"
+    },
+    {
+     "name": "dead",
+     "duration": 1.7,
+     "loop": false,
+     "from": "death"
+    },
+    {
+     "name": "spawn",
+     "duration": 0.8,
+     "loop": false,
+     "from": "drawWeapon"
+    },
+    {
+     "name": "block",
+     "duration": 1.2,
+     "loop": false,
+     "from": "block"
+    },
+    {
+     "name": "stunned",
+     "duration": 2,
+     "loop": true,
+     "from": "stunned"
+    },
+    {
+     "name": "roar",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "enrage",
+     "duration": 1.8,
+     "loop": false,
+     "from": "victory"
+    },
+    {
+     "name": "talk",
+     "duration": 3.2,
+     "loop": true,
+     "from": "talk"
+    }
+   ],
+   "bytes": 450704,
+   "sha256": "09278930f65962b7f5acc796addb31dce38799b9a4213fea0037cb4752d5aecb"
+  }
+ ]
+}

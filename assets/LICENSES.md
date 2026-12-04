@@ -13,3 +13,4 @@ One row per asset or asset pack. Nothing enters `assets/runtime` without a row h
 Notes:
 - The story characters start from a merged NPC body set and Mixamo clips. Before any of those GLBs enters `assets/runtime`, confirm where the body mesh came from and that the baked animation is allowed to be redistributed inside a game asset (Mixamo allows use in projects but not resharing raw clips).
 - Tripo: the Knight was made on the free plan and is excluded. Future Tripo models only enter this public repo if made on a paid plan.
+- Status 2026-12-04: `assets/runtime/characters` (16) and `assets/runtime/monsters` (39) are in the repo. The 12 NPC bodies they start from are the project's own blockout geometry (original). The animation in them is Mixamo-retargeted and baked in; raw Mixamo FBX are not in the repo. Mixamo's full terms were not found, so redistribution of baked clips in a public repo is accepted by the owner (2026-12-04) and still unverified.
