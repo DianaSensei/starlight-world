@@ -1,5 +1,5 @@
 import { RENDER_QUALITIES, type RenderQuality } from '@starlight/runtime/quality';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { SaveData, Vec2 } from '@starlight/sim/data/model';
 import type { SaveRepository } from '@starlight/save/repository';
 import { useSaveSync, type SyncStatus } from '@starlight/save/useSaveSync';
@@ -339,11 +339,11 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       setNetTele(network.teleports);
     });
   }, [network]);
-  const othersRef = useRef<FrameState['others'] | null>(null);
-  useEffect(() => {
-    if (!network) return;
-    const id = setInterval(() => { othersRef.current = network.others.sample(Date.now()); }, 60);
-    return () => clearInterval(id);
+  // Other players are placed from the interpolator on every frame the canvas draws. (A timer that refreshed a stored copy every 60 ms made them move in visible steps, out of phase with the frames.)
+  const othersRef = useMemo(() => {
+    const ref = { current: null } as { current: FrameState['others'] | null };
+    Object.defineProperty(ref, 'current', { get: () => (network ? network.others.sample(Date.now()) : null), enumerable: true });
+    return ref;
   }, [network]);
   const statsExtra = useCallback(() => {
     const ms = network?.pingMs;
