@@ -1434,6 +1434,7 @@ export class Renderer {
           ctx.stroke();
           ctx.globalAlpha = 1;
           this.nameTag(ctx, o.name, bx, by - 66 * S, '#f4ecd8');
+          if (o.say) this.speechBubble(ctx, o.say, bx, by - 80 * S);
           ctx.restore();
           break;
         }
@@ -2047,6 +2048,33 @@ export class Renderer {
   }
 
   /** A name floating over a head: light text with a dark outline so it reads on any ground. */
+  /** A small rounded bubble with the words, sitting above the name; long lines are cut short. */
+  private speechBubble(ctx: CanvasRenderingContext2D, text: string, x: number, bottom: number): void {
+    const S = this.scale;
+    const t = text.length > 60 ? `${text.slice(0, 59)}…` : text;
+    ctx.save();
+    ctx.font = `${Math.round(11 * S)}px ${GAME_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = Math.min(ctx.measureText(t).width, 200 * S) + 14 * S;
+    const h = 20 * S;
+    const l = x - w / 2;
+    const top = bottom - h;
+    ctx.fillStyle = 'rgba(20,16,12,0.85)';
+    ctx.strokeStyle = 'rgba(244,236,216,0.55)';
+    ctx.lineWidth = 1 * S;
+    ctx.beginPath();
+    ctx.roundRect(l, top, w, h, 6 * S);
+    ctx.moveTo(x - 4 * S, bottom);
+    ctx.lineTo(x, bottom + 5 * S);
+    ctx.lineTo(x + 4 * S, bottom);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f4ecd8';
+    ctx.fillText(t, x, top + h / 2, 200 * S);
+    ctx.restore();
+  }
+
   private nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
     const S = this.scale;
     ctx.save();

@@ -52,6 +52,9 @@ const STATUS_TEXT: Record<SyncStatus, [string, string]> = {
 
 const GIFT_TEXT = { loved: ['Rất thích món này!', '#ff6b8a'], liked: ['Thích món này', '#ffb3c4'], other: ['Cảm ơn nhé', '#d6d3cb'] } as const;
 
+/** A chat line stays over its speaker's head this long (ms). */
+const SAY_MS = 6000;
+
 interface Props {
   world: World;
   repo: SaveRepository;
@@ -359,7 +362,17 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   // Other players are placed from the interpolator on every frame the canvas draws. (A timer that refreshed a stored copy every 60 ms made them move in visible steps, out of phase with the frames.)
   const othersRef = useMemo(() => {
     const ref = { current: null } as { current: FrameState['others'] | null };
-    Object.defineProperty(ref, 'current', { get: () => (network ? network.others.sample(Date.now()) : null), enumerable: true });
+    Object.defineProperty(ref, 'current', { get: () => {
+      if (!network) return null;
+      const now = Date.now();
+      const list = network.others.sample(now);
+      const log = network.chatLog;
+      if (!log.length) return list;
+      return list.map((o) => {
+        for (let i = log.length - 1; i >= 0 && now - log[i].at < SAY_MS; i--) if (log[i].id === o.id) return { ...o, say: log[i].text };
+        return o;
+      });
+    }, enumerable: true });
     return ref;
   }, [network]);
   const statsExtra = useCallback(() => {
