@@ -516,6 +516,18 @@ describe('first day', () => {
   });
 });
 
+describe('first day without turnips', () => {
+  it('the cooking step can be finished with two wild herbs (herb tea), so missing spring does not block the tutorial', () => {
+    let s = { ...fresh(), items: { ...fresh().items, 'res:log': 4, 'res:herb': 2 } };
+    s = must(s, { kind: 'talk', npc: 'healer' });
+    s = must(must(s, { kind: 'till', x: 6, y: 14 }), { kind: 'plant', x: 6, y: 14, crop: 'turnip' });
+    s = must(s, { kind: 'queue', station: 'carpenter', recipe: 'plank' });
+    expect(s.tutorial).toBe(3);
+    s = must(s, { kind: 'queue', station: 'kitchen', recipe: 'herb_tea' });
+    expect(s.tutorial).toBe(4);
+  });
+});
+
 describe('shops, trades and tools', () => {
   const mira = C.shopById.get('mira')!;
   const withGold = (gold: number): VillageState => ({ ...fresh(), gold });
