@@ -1,0 +1,61 @@
+/**
+ * Small models from the owner's `fantasy-today-2026-12-03` asset set (CC0): mushrooms, a bench, hay bales
+ * and a market stall. The files were run through `tools/glb_unwebp.mjs` (WebP textures to PNG/JPEG, at most
+ * 512 px) because PixiJS 3D cannot read WebP textures in glTF; the mesh data is untouched. They are
+ * inlined as data URLs like the other packs. Each model is sized by its measured bounds, so no table of
+ * sizes is needed. If they fail to load the game keeps its hand-built shapes.
+ */
+import { Container3D, Model3D, type Scene3DSource } from '@pixi/3d';
+import { Assets } from 'pixi.js';
+import bench from './nature/painted_wooden_bench.glb?inline';
+import hayBale from './nature/hay_bale.glb?inline';
+import marketStall from './nature/market_stall.glb?inline';
+import mushrooms from './nature/mushrooms.glb?inline';
+
+const URLS = { bench, hay_bale: hayBale, market_stall: marketStall, mushrooms } as const;
+export type NatureName = keyof typeof URLS;
+
+let loaded: Record<string, Scene3DSource> | null = null;
+let loading: Promise<boolean> | null = null;
+
+/** Loads each model on its own: one that fails does not take the others with it. */
+export function loadNature(): Promise<boolean> {
+  if (loaded) return Promise.resolve(true);
+  loading ??= (async () => {
+    const out: Record<string, Scene3DSource> = {};
+    for (const [k, u] of Object.entries(URLS)) {
+      try {
+        out[k] = await Assets.load<Scene3DSource>({ src: u, alias: `nature:${k}` });
+      } catch (e) {
+        console.warn(`[starlight-world] nature model "${k}" unavailable`, e);
+      }
+    }
+    loaded = out;
+    return Object.keys(out).length > 0;
+  })();
+  return loading;
+}
+
+export const natureReady = (name: NatureName): boolean => !!loaded?.[name];
+
+/**
+ * One model, with its base on the ground at the origin, scaled so its `by` size is `target` tiles
+ * (height, or the larger of width and depth). Null when it is not loaded.
+ */
+export function natureFit(name: NatureName, target: number, by: 'height' | 'width' = 'height', ry = 0): Container3D | null {
+  const source = loaded?.[name];
+  if (!source) return null;
+  const m = new Model3D({ source, castShadow: true, receiveShadow: true });
+  const b = m.getLocalBounds();
+  const size = b.getSize();
+  const k = target / Math.max(1e-6, by === 'height' ? size.y : Math.max(size.x, size.z));
+  const holder = new Container3D();
+  // centre it over the origin and stand its lowest point on the ground
+  const inner = new Container3D();
+  inner.addChild(m);
+  inner.scale.set(k, k, k);
+  inner.rotation.set(0, ry, 0);
+  m.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+  holder.addChild(inner);
+  return holder;
+}

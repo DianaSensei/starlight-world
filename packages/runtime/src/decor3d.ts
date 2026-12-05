@@ -8,6 +8,7 @@
 import { Container3D } from '@pixi/3d';
 import { groundHeight } from '@starlight/sim/world/iso';
 import { kayProp, type KayPack } from './kay';
+import { natureFit, type NatureName } from './nature';
 
 type D = [pack: KayPack, name: string, x: number, z: number, ry?: number, scale?: number];
 
@@ -58,6 +59,14 @@ const DECOR: D[] = [
   ['halloween', 'pumpkin_orange_jackolantern', 43.6, 11.6, 0.9, 0.7],
 ];
 
+/** From the owner's asset set (nature.ts): [model, x, z, turn, size in tiles, by]. Drawn only if the models loaded. */
+const NATURE_DECOR: [NatureName, number, number, number, number, 'height' | 'width'][] = [
+  ['hay_bale', 12.4, 22.3, 0.3, 0.9, 'width'],
+  ['hay_bale', 12.2, 23.5, 1.2, 0.9, 'width'],
+  ['hay_bale', 16.6, 24.9, 0.6, 0.9, 'width'],
+  ['market_stall', 17.4, 12.1, Math.PI, 2.6, 'width'],
+];
+
 export function buildDecor(): Container3D {
   const root = new Container3D();
   for (const [pack, name, x, z, ry = 0, s = 1] of DECOR) {
@@ -66,6 +75,12 @@ export function buildDecor(): Container3D {
     m.position.set(x, groundHeight(x, z), z);
     m.rotation.set(0, ry, 0);
     m.scale.set(s, s, s);
+    root.addChild(m);
+  }
+  for (const [name, x, z, ry, size, by] of NATURE_DECOR) {
+    const m = natureFit(name, size, by, ry);
+    if (!m) continue;
+    m.position.set(x, groundHeight(x, z), z);
     root.addChild(m);
   }
   return root;
