@@ -73,8 +73,8 @@ let details: Map<string, Detail> | null = null;
 let detailLoading: Promise<void> | null = null;
 /** Texels covered by one repeat, in tiles: a few tiles per repeat reads as grain, not as a pattern. */
 const DETAIL_TILES = 3;
-/** How much of the texture's light and dark pattern shows (0 none, 1 all). */
-const DETAIL_STRENGTH = 0.9;
+/** How much of the texture's light and dark pattern shows (0 none, 1 as photographed; above 1 exaggerates it so it reads at the game's camera distance). */
+const DETAIL_STRENGTH = 2.2;
 
 function decode(url: string): Promise<Detail> {
   return new Promise((resolve, reject) => {
@@ -231,7 +231,7 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
         const n = dt.n;
         const a = dt.lum[(((Math.floor((v / DETAIL_TILES) * n) % n) + n) % n) * n + (((Math.floor((u / DETAIL_TILES) * n) % n) + n) % n)];
         const b = dt.lum[(((Math.floor((v / 7.3 + 0.37) * n) % n) + n) % n) * n + (((Math.floor((u / 7.3 + 0.61) * n) % n) + n) % n)];
-        const f = 1 + ((a * 0.65 + b * 0.35) - 1) * DETAIL_STRENGTH;
+        const f = Math.max(0.3, 1 + ((a * 0.65 + b * 0.35) - 1) * DETAIL_STRENGTH);
         col = [col[0] * f, col[1] * f, col[2] * f];
       }
       // a darker rim and a lighter fringe along borders between kinds
