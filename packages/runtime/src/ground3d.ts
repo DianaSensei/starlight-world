@@ -193,7 +193,9 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
   c.width = W;
   c.height = H;
   const g = c.getContext('2d')!;
-  const img = g.createImageData(W, H);
+  // Painted in bands of rows: one full-map ImageData (about 48 MB) would sit in memory next to the canvas it is copied into.
+  const BAND = 8;
+  const img = g.createImageData(W, BAND);
   const d = img.data;
   const kindAt = (tx: number, ty: number): string => {
     const x = Math.max(0, Math.min(world.width - 1, tx));
@@ -295,15 +297,15 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
         else if (kr === 'water' || kb === 'water') col = shade(col, 0.7);
         else col = shade(col, 0.82);
       }
-      const i = (py * W + px) * 4;
+      const i = ((py % BAND) * W + px) * 4;
       d[i] = col[0];
       d[i + 1] = col[1];
       d[i + 2] = col[2];
       d[i + 3] = 255;
     }
+    if (py % BAND === BAND - 1 || py === H - 1) g.putImageData(img, 0, py - (py % BAND));
     yield;
   }
-  g.putImageData(img, 0, 0);
   return c;
 }
 
