@@ -11,6 +11,7 @@ import type { Chest } from './chests';
 import { groundHeight } from '@starlight/sim/world/iso';
 import { kayProp } from './kay';
 import { BROAD, M, T, box, cone, cyl, flat, glow, leafMat, put, quad, textured } from './props3d';
+import { buildGlbAnimal } from './animals';
 import { hash2 } from './sprites';
 import type { World } from '@starlight/sim/world/world';
 
@@ -254,6 +255,7 @@ interface Animal {
   root: Container3D;
   kind: string;
   seen: boolean;
+  tick?: (dt: number, moving: boolean) => void;
 }
 interface ChestObj {
   root: Container3D;
@@ -266,6 +268,7 @@ export class Farm3D {
   private soil = new Map<string, Soil>();
   private crops = new Map<string, Crop>();
   private animals = new Map<string, Animal>();
+  private lastAnimT = 0;
   private chests = new Map<number, ChestObj>();
   private root = new Container3D();
   private glintMat = M({ baseColor: 0x201810, emissive: { color: 0xfff0b0, strength: 4 } });
@@ -333,6 +336,8 @@ export class Farm3D {
         });
       }
       // animals strolling in front of their pens
+      const dtA = this.lastAnimT ? Math.min(0.1, Math.max(0, time - this.lastAnimT)) : 0;
+      this.lastAnimT = time;
       for (const prop of world.props) {
         const pen = prop.id ? village.pens?.[prop.id] : undefined;
         if (!pen?.built) continue;
@@ -341,9 +346,10 @@ export class Farm3D {
           let an = this.animals.get(key);
           if (!an || an.kind !== a.kind) {
             if (an) this.root.removeChild(an.root);
-            const r = buildAnimal(a.kind);
+            const glb = buildGlbAnimal(a.kind, ai + 1);
+            const r = glb ? glb.root : buildAnimal(a.kind);
             this.root.addChild(r);
-            an = { root: r, kind: a.kind, seen: true };
+            an = { root: r, kind: a.kind, seen: true, tick: glb?.update };
             this.animals.set(key, an);
           }
           an.seen = true;
@@ -354,6 +360,7 @@ export class Farm3D {
           const vz = -Math.sin(t * 0.8) * 0.25 * 0.8 * 0.35;
           an.root.position.set(prop.x + (ai % prop.w) + ox, a.kind === 'chicken' ? Math.abs(Math.sin(time * 6 + ai)) * 0.04 : 0, prop.y + prop.h + oz - 0.15 + Math.floor(ai / prop.w) * 0.35);
           an.root.rotation.y = Math.atan2(vx, vz);
+          an.tick?.(dtA, true);
         });
       }
     }
