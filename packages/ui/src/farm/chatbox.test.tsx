@@ -85,4 +85,22 @@ describe('ChatBox', () => {
     fireEvent.click(getByLabelText('Mở khung trò chuyện'));
     expect(container.textContent).toContain('cũ');
   });
+
+  it('channel tabs filter the open box: players only, system only, all', () => {
+    const { client, say } = fakeClient();
+    const { container, getByText, queryByText } = render(<ChatBox client={client} now={() => 0} />);
+    say('p2', 'Lan', 'chào cả nhà');
+    say('', '', 'Kim vào làng');
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    fireEvent.keyDown(window, { key: '/' });
+    fireEvent.click(getByText('Người chơi'));
+    expect(queryByText(/chào cả nhà/)).not.toBeNull();
+    expect(queryByText(/Kim vào làng/)).toBeNull();
+    fireEvent.click(getByText('Hệ thống'));
+    expect(queryByText(/chào cả nhà/)).toBeNull();
+    expect(queryByText(/Kim vào làng/)).not.toBeNull();
+    fireEvent.click(getByText('Tất cả'));
+    expect(queryByText(/chào cả nhà/)).not.toBeNull();
+    expect(queryByText(/Kim vào làng/)).not.toBeNull();
+  });
 });
