@@ -123,7 +123,9 @@ export class Sky3D {
       // The playfield stays clear: clouds only show toward the edges of the view, thin and soft (their shadows still drift over the ground).
       const near = Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 1.1) / 0.9));
       c.mat.alpha = (0.32 + s * 0.2) * near;
-      for (const m of c.puffs) m.visible = near > 0.02;
+      // Fair-weather clouds are only their shadows on the ground: the 3D puffs read as white smears. Storm clouds still show, dark, at the edges.
+      const puffs = s > 0.3 && near > 0.02;
+      for (const m of c.puffs) m.visible = puffs;
       c.shadow.position.set(x + 2, 0.04, z + 2);
       c.shadow.scale.set(7.5 * big, 5.2 * big, 1); // a flat plane turned to lie on the ground: its own x and y
     }
