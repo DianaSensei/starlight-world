@@ -134,6 +134,8 @@ interface Env {
   fog: boolean;
   /** Blizzard here: snow instead of rain, and a white-out. */
   snow: boolean;
+  /** 0 spring … 3 winter. */
+  season: number;
   /** Thunderstorm here: lightning. */
   storm: boolean;
 }
@@ -317,7 +319,7 @@ export class Renderer {
   private labels = new Map<string, Sprite>();
   private occ: { x: number; y: number; w: number; h: number; H: number }[] = [];
   private occKey = '';
-  private env: Env = { night: 0, rain: false, cloudy: false, fog: false, snow: false, storm: false };
+  private env: Env = { night: 0, rain: false, cloudy: false, fog: false, snow: false, storm: false, season: 0 };
   private lightning = 0;
   private nextBolt = 6;
   private rainAreas = new Set<string>();
@@ -870,7 +872,7 @@ export class Renderer {
     const areas = rainAreasToday(village, content);
     const here = areaAt(st.world.regionAt, st.world.width, st.player.x, st.player.y);
     const wet = w.sky === 'rain' && areas.has(here);
-    this.env = { night: t.night, rain: wet && w.severe !== 'blizzard', cloudy: w.sky !== 'sun', fog: w.fogNight && t.night > 0.2, snow: wet && w.severe === 'blizzard', storm: wet && w.severe === 'storm' };
+    this.env = { night: t.night, rain: wet && w.severe !== 'blizzard', cloudy: w.sky !== 'sun', fog: w.fogNight && t.night > 0.2, snow: wet && w.severe === 'blizzard', storm: wet && w.severe === 'storm', season: t.season };
     this.rainAreas = areas;
     this.sky = w.sky;
   }
@@ -1495,6 +1497,8 @@ export class Renderer {
       const g = screenToTile(this.cam.x, this.cam.y);
       const world3 = st.world;
       sc3.setSky(this.sky === 'rain' ? (this.env.storm ? 0.95 : 0.75) : this.sky === 'cloudy' ? 0.5 : 0.1, (x, z) => (this.sky === 'rain' && this.rainAreas.has(areaAt(world3.regionAt, world3.width, x, z)) ? 1 : 0));
+      // The ground shows the weather: wet and puddles in rain, snow in a blizzard (a dusting all winter), light pools in clear daytime.
+      sc3.setGroundWeather({ wet: this.env.rain ? 1 : 0, snow: this.env.snow ? 1 : this.env.season === 3 ? 0.45 : 0, sun: this.sky === 'sun' ? Math.max(0, 1 - this.env.night * 2.2) : 0 });
       sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, getViewAngle());
     }
 

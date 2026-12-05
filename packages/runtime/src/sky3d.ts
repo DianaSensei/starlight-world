@@ -3,7 +3,8 @@
  * ground. Over an area where it rains they are bigger and dark. The sky is endless: a grid of
  * cloud cells moves with the wind and only the cells near the camera get a cloud from a small pool.
  */
-import { Container3D, CylinderGeometry, Material3D, Mesh3D, SphereGeometry } from '@pixi/3d';
+import { Container3D, Material3D, Mesh3D, PlaneGeometry, SphereGeometry } from '@pixi/3d';
+import { softShadowTexture } from './weather3d';
 import { ELEV_PX, tileToScreen } from '@starlight/sim/world/iso';
 
 const CELL = 15;
@@ -30,13 +31,14 @@ export class Sky3D {
   private readonly root = new Container3D();
   private readonly pool: Cloud[] = [];
   private readonly live = new Map<string, Cloud>();
-  private readonly shadowMat = new Material3D({ baseColor: 0x000000, alpha: 0.2, alphaMode: 'blend', roughness: 1 });
+  // a soft, round shadow (dark in the middle, fading out), not a hard-edged disc
+  private readonly shadowMat = new Material3D({ baseColor: 0xffffff, baseColorTexture: softShadowTexture(), alpha: 1, alphaMode: 'blend', roughness: 1 });
   private t = 0;
 
   constructor(parent: Container3D) {
     parent.addChild(this.root);
     const puffGeo = new SphereGeometry({ radius: 1 });
-    const shadowGeo = new CylinderGeometry({ radiusTop: 1, radiusBottom: 1, height: 0.01, radialSegments: 20 });
+    const shadowGeo = new PlaneGeometry({ width: 2, height: 2 });
     for (let i = 0; i < POOL; i++) {
       const mat = new Material3D({ baseColor: 0xffffff, alpha: 0.7, alphaMode: 'blend', roughness: 1, metallic: 0 });
       const root = new Container3D();
@@ -46,7 +48,7 @@ export class Sky3D {
         puffs.push(m);
         root.addChild(m);
       }
-      const shadow = new Mesh3D({ geometry: shadowGeo, material: this.shadowMat, castShadow: false, receiveShadow: false });
+      const shadow = new Mesh3D({ geometry: shadowGeo, material: this.shadowMat, castShadow: false, receiveShadow: false, rotation: { x: -Math.PI / 2, y: 0, z: 0 } });
       root.visible = false;
       shadow.visible = false;
       this.root.addChild(root, shadow);
@@ -121,7 +123,7 @@ export class Sky3D {
       const near = Math.min(1, Math.max(0.1, (Math.hypot(dx, dy) - 0.55) / 0.7));
       c.mat.alpha = (0.55 + s * 0.2) * near;
       c.shadow.position.set(x + 2, 0.04, z + 2);
-      c.shadow.scale.set(6.5 * big, 1, 4.5 * big);
+      c.shadow.scale.set(7.5 * big, 5.2 * big, 1); // a flat plane turned to lie on the ground: its own x and y
     }
   }
 }
