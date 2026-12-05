@@ -304,6 +304,8 @@ export function buildVillage(): World {
     for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) blocked[y][x] = true;
   }
   for (const p of ponds) for (let y = p.y0; y < p.y0 + p.h; y++) for (let x = p.x0; x < p.x0 + p.w; x++) blocked[y][x] = true;
+  // The market stall's counter (drawn in decor3d.ts): nobody walks through it.
+  for (const x of [16, 17, 18]) blocked[12][x] = true;
   // The river is not a pond: no fishing, no walking (except on the bridge).
   for (let y = 0; y < height; y++) for (const x of [26, 27]) if (ground[y][x] === 'water') blocked[y][x] = true;
   const gates: Gate[] = [
