@@ -1192,7 +1192,7 @@ export function buildContent(
     title: fill(ch.title),
     intro: fill(ch.intro),
     outro: fill(ch.outro),
-    steps: ch.steps.map((stp) => ({ ...stp, text: fill(stp.text), giver: typeof stp.giver === 'string' && stp.giver.startsWith('@') ? String(refTarget(stp.giver.slice(1))) : stp.giver, check: resolveCheck(stp.check ?? {}) })),
+    steps: ch.steps.map((stp) => ({ ...stp, text: fill(stp.text), hint: stp.hint ? fill(stp.hint) : undefined, giver: typeof stp.giver === 'string' && stp.giver.startsWith('@') ? String(refTarget(stp.giver.slice(1))) : stp.giver, check: resolveCheck(stp.check ?? {}) })),
   }));
   for (const [id, p] of [...pageMap]) pageMap.set(id, { ...p, title: fill(p.title), text: fill(p.text) });
   // The investigation book: clues grouped in mysteries.
