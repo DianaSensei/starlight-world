@@ -61,10 +61,11 @@ const PAL: Record<string, [RGB, RGB]> = {
  * ground keeps the game's warm look.
  */
 interface Detail {
-  /** Luminance (0..1 relative to the texture's mean) at each texel. */
-  lum: Float32Array;
-  /** Texels per side. */
-  n: number;
+  /** The light/dark pattern at two scales, one value per painted pixel, standardised (mean 0, spread 1): `a` repeats every DETAIL_TILES tiles, `b` every DETAIL_TILES_FAR. */
+  a: Float32Array;
+  na: number;
+  b: Float32Array;
+  nb: number;
   /** Mean colour of the texture, to nudge the palette a little. */
   mean: RGB;
 }
@@ -73,8 +74,35 @@ let details: Map<string, Detail> | null = null;
 let detailLoading: Promise<void> | null = null;
 /** Texels covered by one repeat, in tiles: a few tiles per repeat reads as grain, not as a pattern. */
 const DETAIL_TILES = 3;
-/** How much of the texture's light and dark pattern shows (0 none, 1 all). */
-const DETAIL_STRENGTH = 0.9;
+/** The second, slower repeat, in tiles (not a multiple of the first, so the tiling does not show). */
+const DETAIL_TILES_FAR = 7.3;
+/** How far the pattern moves the brightness, per standard deviation of the texture (0.1 = ±10%; a real grass photo is only ±5% across its own mean, so it is stretched). */
+const DETAIL_AMP = 0.15;
+
+/** Averages an n×n map down to m×m (so every painted pixel gets the mean of the texels under it, not one noisy sample) and standardises it. */
+function shrink(lum: Float32Array, n: number, m: number): Float32Array {
+  const out = new Float32Array(m * m);
+  const cnt = new Float32Array(m * m);
+  for (let y = 0; y < n; y++) {
+    const oy = Math.min(m - 1, Math.floor((y / n) * m));
+    for (let x = 0; x < n; x++) {
+      const k = oy * m + Math.min(m - 1, Math.floor((x / n) * m));
+      out[k] += lum[y * n + x];
+      cnt[k]++;
+    }
+  }
+  let sum = 0;
+  for (let i = 0; i < out.length; i++) {
+    out[i] /= cnt[i] || 1;
+    sum += out[i];
+  }
+  const mean = sum / out.length;
+  let v = 0;
+  for (let i = 0; i < out.length; i++) v += (out[i] - mean) ** 2;
+  const sd = Math.sqrt(v / out.length) || 1;
+  for (let i = 0; i < out.length; i++) out[i] = Math.max(-2.5, Math.min(2.5, (out[i] - mean) / sd));
+  return out;
+}
 
 function decode(url: string): Promise<Detail> {
   return new Promise((resolve, reject) => {
@@ -101,7 +129,9 @@ function decode(url: string): Promise<Detail> {
       }
       const mean = sum / (n * n) || 1;
       for (let i = 0; i < n * n; i++) lum[i] /= mean;
-      resolve({ lum, n, mean: [r / (n * n), gr / (n * n), b / (n * n)] });
+      const na = Math.round(TEX_PER_TILE * DETAIL_TILES);
+      const nb = Math.round(TEX_PER_TILE * DETAIL_TILES_FAR);
+      resolve({ a: shrink(lum, n, na), na, b: shrink(lum, n, nb), nb, mean: [r / (n * n), gr / (n * n), b / (n * n)] });
     };
     img.onerror = () => reject(new Error('ground detail failed to load'));
     img.src = url;
@@ -228,10 +258,10 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       const dt = details?.get(kind);
       if (dt) {
         // Borrow the pattern of a real surface: two repeats at different scales, so the tiling does not show.
-        const n = dt.n;
-        const a = dt.lum[(((Math.floor((v / DETAIL_TILES) * n) % n) + n) % n) * n + (((Math.floor((u / DETAIL_TILES) * n) % n) + n) % n)];
-        const b = dt.lum[(((Math.floor((v / 7.3 + 0.37) * n) % n) + n) % n) * n + (((Math.floor((u / 7.3 + 0.61) * n) % n) + n) % n)];
-        const f = 1 + ((a * 0.65 + b * 0.35) - 1) * DETAIL_STRENGTH;
+        const ix = (t: number, m: number): number => (((Math.floor(t * TEX_PER_TILE) % m) + m) % m);
+        const za = dt.a[ix(v, dt.na) * dt.na + ix(u, dt.na)];
+        const zb = dt.b[ix(v + 0.37, dt.nb) * dt.nb + ix(u + 0.61, dt.nb)];
+        const f = 1 + (za * 0.65 + zb * 0.35) * DETAIL_AMP * 1.35;
         col = [col[0] * f, col[1] * f, col[2] * f];
       }
       // a darker rim and a lighter fringe along borders between kinds
