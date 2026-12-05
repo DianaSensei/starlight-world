@@ -4,7 +4,7 @@
  * and the request they have for you today.
  */
 import { CONTENT as C, type QuestReward } from '@starlight/content/content';
-import { KIND_ICON, KIND_LABEL, questsFor, type QuestEntry } from '@starlight/sim/quests';
+import { KIND_ICON, KIND_LABEL, placeWord, questsFor, type QuestEntry } from '@starlight/sim/quests';
 import { holdingFor } from '@starlight/sim/social';
 import { itemName, type VillageState } from '@starlight/sim/village';
 import { SmallButton } from './FarmHud';
@@ -21,18 +21,6 @@ const card = (state: QuestEntry['state']) => ({
   borderRadius: 8,
   padding: '6px 8px',
 });
-
-/** Where a fight or a trip happens, in words. */
-function whereOf(e: QuestEntry): string | null {
-  if (!e.target) return null;
-  if (e.target.kind === 'place') return C.world.landmarks.find((l) => l.id === e.target!.id)?.name ?? (e.target.id === 'camp' ? 'Trại cũ' : null);
-  const z = C.combat.zones.find((zone) => zone.monster === e.target!.id);
-  if (!z) return null;
-  const cx = (z.area[0] + z.area[2]) / 2;
-  const cy = (z.area[1] + z.area[3]) / 2;
-  const region = C.world.regions.find((r) => cx >= r.area[0] && cx <= r.area[2] && cy >= r.area[1] && cy <= r.area[3]);
-  return region?.name ?? null;
-}
 
 const rewardRow = (r: QuestReward | undefined) =>
   r && (r.gold || r.items || r.page) ? (
@@ -65,7 +53,7 @@ export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; np
         <div style={{ ...muted, textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 }}>Nhiệm vụ cốt truyện</div>
         {entries.length === 0 && <div style={muted}>Không có nhiệm vụ nào lúc này.</div>}
         {entries.map((e) => {
-          const where = e.state === 'active' ? whereOf(e) : null;
+          const where = e.state === 'active' ? placeWord(e.target, C) : null;
           return (
             <div key={e.key} style={card(e.state)} data-quest={e.state}>
               <span title={KIND_LABEL[e.kind]} style={{ fontSize: 18, textAlign: 'center' }}>
