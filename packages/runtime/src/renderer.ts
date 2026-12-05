@@ -143,7 +143,7 @@ interface Env {
 }
 
 
-const NIGHT_TINT = [58, 66, 120]; // multiply colour at full night
+const NIGHT_TINT = [100, 116, 172]; // multiply colour at full night: moonlit blue, still readable
 const RAIN_TINT = 0.82;
 const CLOUD_TINT = 0.92;
 
