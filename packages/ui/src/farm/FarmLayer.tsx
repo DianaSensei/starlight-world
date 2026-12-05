@@ -152,7 +152,8 @@ interface Props {
  */
 export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onBuy, onCloseShop, marketOpen, onSell, onCloseMarket, landPlot, onLand, onCloseLand, world, workshop, onQueue, onCollect, onUpgradeStation, onUpgradeTool, onCancelJob, onCloseWorkshop, onEat, social, onEquip, onUnequip, onStorySeen, onEnhance, onDismantle, onLearnSkill, onSetHotbar, skillsRef, showStatus, onToggleStatus, showGoals, showMap, onToggleGoals, bagOpen, onToggleBag, sheetOpen, onToggleSheet, codexOpen, onToggleCodex, mapOpen, onToggleFullMap, buildOpen, placing, onToggleBuild, onStartPlacing, onDemolish, fishPhase, tuned, topRight, machine, onMachine, onCloseMachine }: Props) {
   const v = useVillageState(api);
-  const compact = useViewportWidth() < 1240;
+  const vw = useViewportWidth();
+  const compact = vw < 1240;
   if (!v) return null;
   const at = (p: { x: number; y: number }) => !!hint && hint.tile.x === p.x && hint.tile.y === p.y;
   const npc = hint ? world.npcs.find((n) => !n.hidden && Math.hypot(n.x - hint.tile.x, n.y - hint.tile.y) < 0.8) : undefined;
@@ -207,7 +208,7 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
       <ItemCardLayer v={v} />
       <SkillBarLive v={v} skillsRef={skillsRef} />
       {/* The goal chip and the status panel stack, so a chip that opens pushes the panel down instead of covering it. Each can be dragged. */}
-      <div style={{ position: 'absolute', left: 12, top: 80, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', left: 12, top: vw < 720 ? 102 : 80, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
         {showGoals && <PlayerPanel v={v} world={world} poll={skillsRef as never} />}
         {showStatus && <StatusPanel v={v} compact={compact} />}
       </div>

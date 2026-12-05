@@ -41,7 +41,7 @@ import {
 } from '@starlight/sim/village';
 import { toolStamina, whenOk } from '@starlight/sim/shops';
 import { emptyAutoFarm, machinePlot, plotCounts, STEP_MS, type AutoFarmAction } from '@starlight/sim/autofarm';
-import { ItemIcon, ItemSlot, PagedList, SLOT_GRID } from './ui';
+import { ItemIcon, ItemSlot, PagedList, SLOT_GRID, useViewportWidth } from './ui';
 
 const C = CONTENT;
 const mono = GAME_MONO;
@@ -52,6 +52,8 @@ export const STAR_COLOR = ['#d6d3cb', '#7cc4ff', '#ffd166'];
 /** `tuned`: test speed-up label, shown while any tuning is on. */
 export function ClockBar({ v, tuned, compact }: { v: VillageState; tuned?: string; compact?: boolean }) {
   const drag = useDraggable('clock');
+  // A narrow window has no room for the player panel, the clock and the minimap on one row: the clock drops under the player panel.
+  const narrow = useViewportWidth() < 720;
   const t = timeOf(v.gameMs, C.rules);
   const w = weatherToday(v, C);
   const rainElsewhere = w.sky === 'rain' && !rainAreasToday(v, C).has('village');
@@ -68,7 +70,7 @@ export function ClockBar({ v, tuned, compact }: { v: VillageState; tuned?: strin
       ref={drag.ref}
       {...drag.handle}
       title="Kéo để dời · nhấp đúp để đặt lại"
-      style={{ ...chip, ...drag.style, position: 'absolute', left: '50%', top: 12, transform: `translateX(-50%)${drag.style.transform ? ` ${drag.style.transform}` : ''}`, padding: '0 10px', height: 22, display: 'flex', gap: compact ? 7 : 11, alignItems: 'center', fontSize: 10.5, whiteSpace: 'nowrap', pointerEvents: 'auto', ...drag.handle.style }}
+      style={{ ...chip, ...drag.style, position: 'absolute', left: narrow ? 12 : '50%', top: narrow ? 70 : 12, transform: `${narrow ? '' : 'translateX(-50%)'}${drag.style.transform ? ` ${drag.style.transform}` : ''}`, padding: '0 10px', height: 22, display: 'flex', gap: compact ? 7 : 11, alignItems: 'center', fontSize: 10.5, whiteSpace: 'nowrap', pointerEvents: 'auto', ...drag.handle.style }}
       data-hud="clock"
     >
       <span title={`Ngày ${t.day}`}>📅 <b style={{ color: '#ffd166' }}>{t.day}</b></span>
