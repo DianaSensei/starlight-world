@@ -27,3 +27,23 @@ export function chooseNpc<T extends Near>(npcs: readonly T[], player: { x: numbe
   if (best && workAhead && bestD > 1 && bestCos < 0.4) return null;
   return best;
 }
+
+/**
+ * When nothing is in front of you, E still reaches a station, node or pond on one of the eight tiles around you: the one closest to the way you face wins,
+ * so standing beside a bench and pressing E opens it even if you are looking a little off.
+ */
+export function neighbourTarget(at: { x: number; y: number }, dir: { x: number; y: number }, interactive: (t: { x: number; y: number }) => boolean): { x: number; y: number } | null {
+  const dl = Math.hypot(dir.x, dir.y) || 1;
+  let best: { x: number; y: number } | null = null;
+  let bestScore = -Infinity;
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const t = { x: at.x + dx, y: at.y + dy };
+      if (!interactive(t)) continue;
+      // facing counts most; straight neighbours beat diagonal ones when it is a tie
+      const score = (dx * dir.x + dy * dir.y) / (Math.hypot(dx, dy) * dl) - (dx && dy ? 0.01 : 0);
+      if (score > bestScore) (best = t), (bestScore = score);
+    }
+  return best;
+}
