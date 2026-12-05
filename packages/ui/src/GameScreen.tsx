@@ -29,6 +29,7 @@ import { needName } from './farm/SocialHud';
 import type { FrameState } from '@starlight/runtime/renderer';
 import { useVillage } from './farm/useVillage';
 import { useNetworkVillage } from './farm/useNetworkVillage';
+import { ChatBox } from './farm/ChatBox';
 import type { GameClient } from '@starlight/client-net';
 import { CONTENT } from '@starlight/content/content';
 import { areaAt } from '@starlight/sim/weather';
@@ -884,6 +885,8 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         </Enter>
       )}
 
+      {network && !showMap && <ChatBox client={network} />}
+
       {!showMap && <div data-hud="system" style={{ position: 'absolute', right: 12, top: 12, zIndex: 3 }}>{systemCluster}</div>}
 
       <FarmLayer
@@ -1173,6 +1176,7 @@ const KEYS: [string, string][] = [
   ['W A S D / mũi tên', 'Đi lại (hoặc click chuột lên đất). Hướng theo màn hình: W lên, S xuống, A trái, D phải; bấm hai phím để đi chéo.'],
   ['E / Space / Enter', 'Làm việc với ô đang chọn (khung vàng, có gợi ý [E] ngay trên ô): cuốc, gieo, tưới, thu hoạch, chặt cây, đập đá, mở bếp, bàn mộc, đèn, bảng tin; nói chuyện với người ở gần.'],
   ['Ô nào được chọn?', '1) người ở sát bạn hoặc phía trước bạn (người đứng sau lưng, hay đứng lệch sang bên khi trước mặt có việc để làm, thì không giành phím E); 2) ô ngay trước mặt theo hướng vừa đi, nếu ở đó có việc để làm; 3) ô ruộng bạn đang đứng; 4) bàn mộc, bếp, cây, đá hay ao ở ngay cạnh bạn, ưu tiên cái bạn đang hướng về. Khung trắng mờ là ô trước mặt; đường chấm vàng nối bạn với ô sẽ được làm.'],
+  ['/', 'Chơi online: mở khung trò chuyện với người chơi khác (gõ rồi Enter để gửi, Esc để đóng). Chơi một mình thì không có.'],
   ['Cuộn chuột', 'Phóng to / thu nhỏ camera (cảnh 3D); cũng có nút ＋ －. Mức zoom được nhớ.'],
   ['Shift + Q · Shift + E · [ · ]', 'Xoay camera 90° sang trái / phải (cảnh 3D); cũng có hai nút ↺ ↻ trên thanh bên trái. Q và E thường vẫn là đổi hạt giống và hành động.'],
   ['Shift + hướng', 'Con trỏ tự do (khung xanh): chọn ô bất kỳ như dùng chuột; E để đi tới và làm. Esc hoặc đi bình thường để bỏ con trỏ.'],
