@@ -17,7 +17,7 @@ import { pickNodeSpot } from '@starlight/sim/world/nodeSpots';
 import { ChestField, type Chest } from './chests';
 import { CONTENT } from '@starlight/content/content';
 import { ROOK_EVERY, ROOK_RANGE, ROOK_SHARE, bossAvailable, damageDealt, damageTaken, effectSum, scaleSkill, skillLevelOf } from '@starlight/sim/combat';
-import { PIXEL_SCALE, initialQuality, nativeScale, qualityScales, setLiteMode, stepQuality, type RenderQuality } from './quality';
+import { PIXEL_SCALE, initialQuality, nativeScale, liteByDefault, qualityScales, setLiteMode, stepQuality, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, findPath, walkable, type Npc, type World } from '@starlight/sim/world/world';
@@ -666,7 +666,13 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       const g = startGuard(guardStore, Date.now());
       safe3d = g.safe;
       // One death: the same 3D world with the memory-hungry extras off. Two: 2D.
-      setLiteMode(g.deaths >= 1 && !g.safe);
+      let override: string | null = null;
+      try {
+        override = localStorage.getItem('starlight-world:3d-quality');
+      } catch {
+        // storage blocked
+      }
+      setLiteMode((g.deaths >= 1 && !g.safe) || liteByDefault(navigator.userAgent, override));
       if (g.deaths >= 1 && !g.safe) window.setTimeout(() => renderer.floatText('Trang vừa bị trình duyệt tải lại vì hết bộ nhớ — đang dùng đồ hoạ tiết kiệm bộ nhớ', '#ffd166', player, true), 1500);
       if (safe3d) {
         off3d = true;

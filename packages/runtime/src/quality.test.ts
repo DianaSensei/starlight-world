@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liteMode, scale3d, setLiteMode } from './quality';
+import { isSafari, liteByDefault, liteMode, scale3d, setLiteMode } from './quality';
 
 describe('scale3d', () => {
   it('keeps the screen ratio for a normal window and lowers it for a huge Retina one', () => {
@@ -26,5 +26,26 @@ describe('lite mode', () => {
     setLiteMode(true);
     expect(scale3d(1100, 700, 2)).toBe(1);
     setLiteMode(false);
+  });
+});
+
+describe('Safari detection', () => {
+  const safari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
+  const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+  const edge = `${chrome} Edg/124.0.0.0`;
+  const iosChrome = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/124.0.0.0 Mobile/15E148 Safari/604.1';
+  const iosSafari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+  it('tells Safari from the browsers that name it too', () => {
+    expect(isSafari(safari)).toBe(true);
+    expect(isSafari(iosSafari)).toBe(true);
+    expect(isSafari(chrome)).toBe(false);
+    expect(isSafari(edge)).toBe(false);
+    expect(isSafari(iosChrome)).toBe(false);
+  });
+  it('lets a stored choice override', () => {
+    expect(liteByDefault(safari, null)).toBe(true);
+    expect(liteByDefault(safari, 'full')).toBe(false);
+    expect(liteByDefault(chrome, null)).toBe(false);
+    expect(liteByDefault(chrome, 'lite')).toBe(true);
   });
 });

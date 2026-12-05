@@ -138,3 +138,15 @@ export function liteMode(): boolean {
 export function setLiteMode(on: boolean): void {
   lite = on;
 }
+
+/** Safari proper (not Chrome, Edge, Opera or Firefox, which also name Safari in their user agent). Safari kills a tab that holds a lot of video memory, so it starts in lite 3D. */
+export function isSafari(ua: string): boolean {
+  return /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|EdgiOS|OPR|OPiOS|Android|SamsungBrowser/.test(ua);
+}
+
+/** Lite 3D from the first start: Safari by default; `localStorage['starlight-world:3d-quality']` = 'full' or 'lite' overrides. */
+export function liteByDefault(ua: string, override: string | null): boolean {
+  if (override === 'full') return false;
+  if (override === 'lite') return true;
+  return isSafari(ua);
+}
