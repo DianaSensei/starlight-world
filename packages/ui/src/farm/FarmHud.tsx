@@ -357,6 +357,10 @@ export function hoverHint(v: VillageState, x: number, y: number, selected: strin
   if (a?.kind === 'plant') {
     const def = C.cropById.get(a.crop)!;
     const have = v.items[seedKey(def.id)] ?? 0;
+    if (have && !canPlantNow(v, def, C)) {
+      const names = def.seasons.map((i) => C.rules.time.seasonNames[i]).join(', ');
+      return { info: `${def.name} chỉ gieo được vào mùa ${names} — chọn hạt khác (phím 1–9)` };
+    }
     return have ? { act: `Gieo ${def.name}`, info: `${def.growMinutes} phút · ${cost('plant')}${fert}` } : { info: `Hết hạt ${def.name} — mua ở chỗ Pell, hoặc chọn hạt khác (1–9)` };
   }
   if (a?.kind === 'harvest') return { act: `Thu hoạch ${C.cropById.get(t.crop!.id)!.name}`, info: cost('harvest') };
