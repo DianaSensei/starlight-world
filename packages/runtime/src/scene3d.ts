@@ -153,7 +153,7 @@ export class Scene3D {
     const bloom = new BloomEffect({ intensity: 0.5, radius: 0.5, threshold: 1.15 });
     const view = new View3D({
       autoResize: true,
-      shadowQuality: 'ultra',
+      shadowQuality: 'high',
       shadowFilter: 'pcf-high',
       toneMapping: 'aces',
       exposure: 0.96,
