@@ -59,6 +59,7 @@ function readZoom(): number {
 export function MiniMap({ v, world, poll, children }: { v: VillageState; world: World; poll: { current: { skillStatus(): MapSnapshot } | null }; children?: React.ReactNode }) {
   const drag = useDraggable('minimap');
   const ref = useRef<HTMLCanvasElement>(null);
+  const [pos, setPos] = useState('');
   const [name, setName] = useState('');
   const [zoom, setZoom] = useState(readZoom);
   const [W, setW] = useState(readWidth);
@@ -245,6 +246,7 @@ export function MiniMap({ v, world, poll, children }: { v: VillageState; world: 
       g.stroke();
       g.restore();
       setName(areaName(world, st.x, st.y));
+      setPos(`${Math.round(st.x)}, ${Math.round(st.y)}`);
     };
     draw();
     const id = setInterval(draw, 120);
@@ -257,6 +259,7 @@ export function MiniMap({ v, world, poll, children }: { v: VillageState; world: 
       <canvas ref={ref} width={W} height={H} style={{ width: W, height: H, display: 'block', imageRendering: 'pixelated' }} />
       <div style={{ fontFamily: GAME_MONO, fontSize: 9, marginTop: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, color: '#bfb6a3', whiteSpace: 'nowrap', width: W, overflow: 'hidden' }}>
         <span title="Khu vực hiện tại · +/- zoom · M toàn cảnh" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {name}</span>
+        <span title="Tọa độ ô đang đứng (cột, hàng)" style={{ flexShrink: 0, color: '#8f8676' }}>{pos}</span>
       </div>
     </div>
       {children && <div data-hud="system" style={{ display: 'flex', justifyContent: 'flex-end' }}>{children}</div>}
