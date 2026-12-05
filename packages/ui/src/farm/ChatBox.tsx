@@ -10,6 +10,15 @@ export const CHAT_FADE_MS = 12_000;
 const SHOW_CLOSED = 5;
 const SHOW_OPEN = 14;
 
+/** Channels shown as tabs while the box is open: everything, players only, or system lines only (joins, announcements). */
+const TABS = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'say', label: 'Người chơi' },
+  { id: 'sys', label: 'Hệ thống' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
+const inTab = (l: ChatLine, tab: Tab) => tab === 'all' || (tab === 'sys') === (l.id === '');
+
 /**
  * Text chat for games played on a server. `/` (or the little button) opens the line to type,
  * Enter sends and closes, Esc closes. Typing in the field is not a game key (the game ignores form fields),
@@ -21,6 +30,7 @@ export function ChatBox({ client, now = Date.now }: { client: GameClient; now?: 
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [tick, setTick] = useState(0);
+  const [tab, setTab] = useState<Tab>('all');
   const input = useRef<HTMLInputElement>(null);
   const me = client.snapshot.playerId;
 
@@ -57,10 +67,20 @@ export function ChatBox({ client, now = Date.now }: { client: GameClient; now?: 
   };
 
   const t = now();
-  const shown = open ? log.slice(-SHOW_OPEN) : log.filter((l) => t - l.at < CHAT_FADE_MS).slice(-SHOW_CLOSED);
+  const shown = open ? log.filter((l) => inTab(l, tab)).slice(-SHOW_OPEN) : log.filter((l) => t - l.at < CHAT_FADE_MS).slice(-SHOW_CLOSED);
 
   return (
     <div data-hud="chat" style={{ position: 'absolute', left: 12, bottom: 12, width: 'min(300px, calc(100% - 24px))', display: 'flex', flexDirection: 'column', gap: 4, zIndex: 6, pointerEvents: 'none' }}>
+      {open && (
+        <div role="tablist" aria-label="Kênh trò chuyện" style={{ display: 'flex', gap: 4, pointerEvents: 'auto' }}>
+          {TABS.map((x) => (
+            // mouse down must not take focus from the input, or the box would close before the click lands
+            <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onMouseDown={(e) => e.preventDefault()} onClick={() => setTab(x.id)} style={{ ...chip, background: tab === x.id ? '#5a4a28' : '#2a241c', color: tab === x.id ? '#ffe9a8' : '#bfb6a3', padding: '3px 9px', fontSize: 11.5, border: 'none', cursor: 'pointer' }}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      )}
       {shown.length > 0 && (
         <div style={{ ...panel, background: open ? '#1b1713' : 'rgba(27,23,19,0.62)', padding: '6px 8px', fontSize: 12, lineHeight: 1.35, display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 200, overflow: 'hidden', pointerEvents: open ? 'auto' : 'none' }}>
           {shown.map((l) => (
