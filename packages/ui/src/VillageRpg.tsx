@@ -48,6 +48,8 @@ export function VillageRpg() {
   const local = useMemo(() => new LocalSaveRepository(sdk.storage), [sdk]);
   const [serverUrl, setServerUrl] = usePluginState(sdk, 'online.serverUrl', DEFAULT_SERVER);
   const [screen, setScreen] = useState<Screen>({ kind: 'menu' });
+  // The mode played last: opening the game again goes straight back into it (no menu), unless the player left to the menu on purpose this visit.
+  const [lastMode, setLastMode] = usePluginState<'offline' | 'online' | 'menu'>(sdk, 'lastMode', 'menu');
   const lanRepo = useMemo(() => new MemorySaveRepository(), []);
   const menuRef = useRef<HTMLDivElement>(null);
   // Keyboard first: each menu screen starts with focus on its first control
@@ -76,6 +78,7 @@ export function VillageRpg() {
   // ── Offline ────────────────────────────────────────────────────────────
   const playOffline = () =>
     run(async () => {
+      setLastMode('offline');
       const existing = await local.load();
       if (existing) setScreen({ kind: 'playing', repo: local, save: existing });
       else setScreen({ kind: 'offline-new' });
@@ -95,6 +98,7 @@ export function VillageRpg() {
 
   const playOnline = () =>
     run(async () => {
+      setLastMode('online');
       // Resume a stored session if there is one; fall back to the sign-in form.
       const raw = await sdk.secrets.get(SESSION_KEY);
       if (raw) {
@@ -129,6 +133,15 @@ export function VillageRpg() {
     await sdk.secrets.delete(SESSION_KEY);
     setScreen({ kind: 'menu' });
   };
+
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    resumed.current = true;
+    if (lastMode === 'offline') void playOffline();
+    else if (lastMode === 'online') void playOnline();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ── Render ─────────────────────────────────────────────────────────────
   if (screen.kind === 'lan-playing') {
@@ -179,7 +192,7 @@ export function VillageRpg() {
           <div style={{ display: 'grid', gap: 10 }}>
             <ModeCard title="Offline" desc="Play on this device. Progress is saved locally and never leaves your computer." onClick={playOffline} disabled={busy} />
             <ModeCard title="Online" desc="Sign in to a game server. Progress follows your account to any device." onClick={playOnline} disabled={busy} />
-            <ModeCard title="LAN co-op (experimental)" desc="Join a game server on your network and see other players. Early preview." onClick={() => setScreen({ kind: 'lan' })} disabled={busy} />
+            <ModeCard title="LAN co-op (experimental)" desc="Join a game server on your network and see other players. Early preview." onClick={() => { setLastMode('menu'); setScreen({ kind: 'lan' }); }} disabled={busy} />
           </div>
         )}
 
