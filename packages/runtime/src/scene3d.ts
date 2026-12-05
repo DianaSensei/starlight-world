@@ -618,13 +618,13 @@ export class Scene3D {
     cam.lookAt({ x: tx, y: eh, z: ty });
     this.fadeCover(tx, ty, cam.position.x - tx, cam.position.z - ty);
     // Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over.
-    const dim = 1 - night * 0.86;
+    const dim = 1 - night * 0.74; // moonlight: nights stay dim and blue but the paths and bodies can still be seen
     const gray = rain > 0 ? 0.78 : 1;
     this.sun.intensity = 3.4 * dim * gray;
     this.sun.color = night > 0.4 ? 0x9fb4ff : 0xffe6c0;
     const env = this.view.environment as { skyColor: number; groundColor: number; intensity: number };
-    env.intensity = (0.95 - night * 0.6) * (rain > 0 ? 0.9 : 1);
-    env.skyColor = night > 0.4 ? 0x5a6a9a : 0xcfdcff;
+    env.intensity = (0.95 - night * 0.42) * (rain > 0 ? 0.92 : 1);
+    env.skyColor = night > 0.4 ? 0x6e80b4 : 0xcfdcff;
     // Warm point lights: the nearest few, brighter after dark.
     const boost = 0.45 + night * 1.2;
     const near = this.glows
