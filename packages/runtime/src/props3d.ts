@@ -348,6 +348,15 @@ function kayNature(p: Prop, root: Container3D, fade: Built['fade'] & object): bo
     return m;
   };
   let node: Container3D | null = null;
+  if (p.kind === 'ore') {
+    // The set's own ore nodes: iron most often, then copper, now and then gold or a crystal vein.
+    const r = hash2(p.x * 3 + 1, p.y * 7 + 2);
+    const own = natureFit(r < 0.4 ? 'ore_iron' : r < 0.7 ? 'ore_copper' : r < 0.88 ? 'ore_gold' : 'crystal_node', 1.25, 'width', h * 6.28);
+    if (own) {
+      root.addChild(own);
+      return true;
+    }
+  }
   if (p.kind === 'tree') node = fit(pick(['Tree_1_A_Color1', 'Tree_1_B_Color1', 'Tree_2_A_Color1', 'Tree_2_B_Color1', 'Tree_2_C_Color1', 'Tree_3_A_Color1', 'Tree_4_A_Color1', 'Tree_4_B_Color1']), 2.7 + h * 0.9, 'height');
   else if (p.kind === 'deadtree') node = fit(pick(['tree_dead_large', 'tree_dead_medium', 'tree_dead_small']), 2.4, 'height', 'halloween');
   else node = fit(pick(['Rock_1_G_Color1', 'Rock_2_D_Color1', 'Rock_3_J_Color1', 'Rock_3_A_Color1', 'Rock_1_D_Color1']), 1.1 + h * 0.4, 'width');

@@ -1,6 +1,6 @@
 /**
- * Small models from the owner's `fantasy-today-2026-12-03` asset set (CC0): mushrooms, a bench, hay bales
- * and a market stall. The files were run through `tools/glb_unwebp.mjs` (WebP textures to PNG/JPEG, at most
+ * Small models from the owner's `fantasy-today-2026-12-03` asset set (CC0): mushrooms, a bench, hay bales,
+ * a market stall and the ore and crystal nodes. The files were run through `tools/glb_unwebp.mjs` (WebP textures to PNG/JPEG, at most
  * 512 px) because PixiJS 3D cannot read WebP textures in glTF; the mesh data is untouched. They are
  * inlined as data URLs like the other packs. Each model is sized by its measured bounds, so no table of
  * sizes is needed. If they fail to load the game keeps its hand-built shapes.
@@ -11,8 +11,12 @@ import bench from './nature/painted_wooden_bench.glb?inline';
 import hayBale from './nature/hay_bale.glb?inline';
 import marketStall from './nature/market_stall.glb?inline';
 import mushrooms from './nature/mushrooms.glb?inline';
+import crystalNode from './nature/crystal_node.glb?inline';
+import oreCopper from './nature/ore_copper.glb?inline';
+import oreGold from './nature/ore_gold.glb?inline';
+import oreIron from './nature/ore_iron.glb?inline';
 
-const URLS = { bench, hay_bale: hayBale, market_stall: marketStall, mushrooms } as const;
+const URLS = { bench, hay_bale: hayBale, market_stall: marketStall, mushrooms, ore_iron: oreIron, ore_copper: oreCopper, ore_gold: oreGold, crystal_node: crystalNode } as const;
 export type NatureName = keyof typeof URLS;
 
 let loaded: Record<string, Scene3DSource> | null = null;
