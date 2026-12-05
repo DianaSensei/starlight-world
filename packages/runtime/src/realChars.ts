@@ -1,0 +1,78 @@
+/**
+ * The realistic set of story characters: the project's own rigged models (assets/runtime/characters, about 6 MB
+ * each) in place of the chibi KayKit figures. They are not inlined: each is fetched when the player has chosen the
+ * realistic style and the character comes into the world, and the chibi figure stands in until it arrives. If a file
+ * fails to load that character stays chibi. The choice is a setting (`pref:chars`, kept on the server with the others).
+ */
+import type { Scene3DSource } from '@pixi/3d';
+import { Assets } from 'pixi.js';
+import type { Character3D } from './chars3d';
+import { buildRig } from './rigged';
+
+export type CharStyle = 'real' | 'chibi';
+const KEY = 'starlight-world:pref:chars';
+
+let style: CharStyle = readStyle();
+function readStyle(): CharStyle {
+  try {
+    const raw = globalThis.localStorage?.getItem(KEY);
+    return raw !== null && raw !== undefined && JSON.parse(raw) === 'chibi' ? 'chibi' : 'real';
+  } catch {
+    return 'real';
+  }
+}
+export const getCharStyle = (): CharStyle => style;
+export function setCharStyle(s: CharStyle): void {
+  style = s;
+}
+
+/** Residents that have a realistic model: the file and the scale (the files are 1 to 2 units; the village's people are about 1.5 tiles). */
+const MODELS: Record<string, { file: string; scale: number }> = {
+  healer: { file: 'Ilva', scale: 1.1 },
+  guard: { file: 'Kael', scale: 1.1 },
+  lira: { file: 'Lira', scale: 1.15 },
+  valdor: { file: 'Valdor', scale: 1.1 },
+  isolde: { file: 'Isolde', scale: 1.1 },
+  rook: { file: 'Rook', scale: 1.1 },
+  neris: { file: 'Neris', scale: 1.1 },
+  skadira: { file: 'Skadira', scale: 1.1 },
+  kalrath: { file: 'Kalrath', scale: 1 },
+};
+
+const sources = new Map<string, Scene3DSource>();
+const loading = new Map<string, Promise<void>>();
+const failed = new Set<string>();
+
+const base = (): string => (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+
+function load(who: string): void {
+  const m = MODELS[who];
+  if (!m || sources.has(m.file) || failed.has(m.file) || loading.has(m.file)) return;
+  loading.set(
+    m.file,
+    Assets.load<Scene3DSource>({ src: `${base()}characters/${m.file}.glb`, alias: `real:${m.file}` })
+      .then((s) => void sources.set(m.file, s))
+      .catch((e) => {
+        failed.add(m.file);
+        console.warn(`realistic model "${m.file}" unavailable, keeping the chibi figure`, e);
+      }),
+  );
+}
+
+/** Whether `who` is drawn with a realistic model right now. */
+export const realReady = (who: string): boolean => style === 'real' && !!MODELS[who] && sources.has(MODELS[who].file);
+
+/**
+ * What decides how `who` is drawn, for the scene to rebuild a figure when it changes: the style and whether the
+ * realistic model has arrived. Calling it starts the download the first time the realistic style needs it.
+ */
+export function styleKey(who: string): string {
+  if (style === 'real') load(who);
+  return `${style}:${realReady(who) ? 1 : 0}`;
+}
+
+export function buildReal(who: string): Character3D | null {
+  const m = MODELS[who];
+  const source = m && sources.get(m.file);
+  return source ? buildRig(source, { scale: m.scale, npc: true }) : null;
+}

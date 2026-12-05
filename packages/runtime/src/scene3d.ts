@@ -33,6 +33,7 @@ import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
 import { buildKayHuman, KAY_LOOKS } from './kayChars';
 import { kayReady, loadKay } from './kay';
 import { buildHero, heroReady, loadHero } from './heroChar';
+import { buildReal, getCharStyle, realReady, styleKey } from './realChars';
 import { loadPack } from './pack';
 import { loadAnimals } from './animals';
 import { loadNature, natureFit, natureReady } from './nature';
@@ -430,6 +431,11 @@ export class Scene3D {
     l.shadow.scale.set(sh * 1.6, 1, sh * 1.6);
   }
 
+  /** What decides how a person is drawn (style, and whether the realistic model is in): the figure is rebuilt when it changes. */
+  styleKey(who: string): string {
+    return styleKey(who);
+  }
+
   human(spec: HumanSpec): () => Character3D {
     const creature = spec.who ? CREATURES[spec.who] : undefined;
     if (creature) {
@@ -444,9 +450,13 @@ export class Scene3D {
       };
     }
     return () => {
-      if (spec.who === 'player' && heroReady()) {
+      if (spec.who === 'player' && heroReady() && getCharStyle() === 'real') {
         const h = buildHero(spec.weapon);
         if (h) return h;
+      }
+      if (spec.who && realReady(spec.who)) {
+        const r = buildReal(spec.who);
+        if (r) return r;
       }
       const look = spec.who ? KAY_LOOKS[spec.who] : undefined;
       if (look && kayReady()) {

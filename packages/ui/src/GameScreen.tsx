@@ -13,6 +13,7 @@ import { STAR_COLOR } from './farm/FarmHud';
 import { FarmLayer } from './farm/FarmLayer';
 import { resetHudPlaces } from './farm/useDraggable';
 import { previewGroundWeather } from '@starlight/runtime/weather3d';
+import { setCharStyle, type CharStyle } from '@starlight/runtime/realChars';
 import { DialogShell, focusFirst, isFormField, useInputModeTracking } from './farm/DialogShell';
 import { useTrading } from './farm/useTrading';
 import { useUpdates, type UpdateState } from './farm/useUpdates';
@@ -68,6 +69,11 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const [showStats, setShowStats] = useState(false);
   const [renderQuality, setRenderQuality] = useState<RenderQuality>(() => readPref<RenderQuality>('style', 'pixel'));
   useEffect(() => writePref('style', renderQuality), [renderQuality]);
+  const [charStyle, setCharStyleState] = useState<CharStyle>(() => (readPref<CharStyle>('chars', 'real') === 'chibi' ? 'chibi' : 'real'));
+  useEffect(() => {
+    writePref('chars', charStyle);
+    setCharStyle(charStyle);
+  }, [charStyle]);
   const [showTimers, setShowTimers] = useState(() => readPref('timers', true));
   const [showStatus, setShowStatus] = useState(() => readPref('status', false));
   const [showMap, setShowMap] = useState(() => readPref('minimap', true));
@@ -1086,6 +1092,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
             >
               Đồ hoạ: {RENDER_QUALITIES.find((q) => q.id === renderQuality)?.name} ↻
             </SmallButton>
+            <SmallButton onClick={() => setCharStyleState(charStyle === 'real' ? 'chibi' : 'real')}>Nhân vật: {charStyle === 'real' ? 'Thực tế' : 'Chibi'} ↻</SmallButton>
             <SmallButton onClick={() => (setMenuOpen(false), setShowStats((v) => !v))}>Hiện/ẩn FPS (F3)</SmallButton>
             <SmallButton
               onClick={() => {

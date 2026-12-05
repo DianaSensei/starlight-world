@@ -1218,7 +1218,7 @@ export class Renderer {
           const stepping = !!n.moving || (n.phase !== undefined && n.phase !== 0 && n.phase !== 0.5 && n.phase !== 1);
           const breathe = !stepping && f.breathe ? Math.round(Math.sin(st.time * 2 + n.id.length) * 0.8 * S) : 0;
           const facings = stepping ? frameAt(f.walk, (n.phase ?? 0) * cycleDuration(f.walk)) : frameAt(f.idle, st.time + n.id.length);
-          if (sc3) sc3.character(`npc:${n.id}`, n.id, sc3.human({ who: n.id, pal: NPC_PALETTES[n.id] ?? { skin: '#f1c9a5', hair: n.hair, tunic: n.body, pants: '#3b2c22', boots: '#2a1a10' } }), n.x, n.y, { time: st.time + n.id.length, moving: stepping, phase: n.phase ?? 0, speed: stepping ? 1.7 : 0, extra: near ? 1 : 0 }, { look: near ? { x: st.player.x, y: st.player.y } : null });
+          if (sc3) sc3.character(`npc:${n.id}`, `${n.id}:${sc3.styleKey(n.id)}`, sc3.human({ who: n.id, pal: NPC_PALETTES[n.id] ?? { skin: '#f1c9a5', hair: n.hair, tunic: n.body, pants: '#3b2c22', boots: '#2a1a10' } }), n.x, n.y, { time: st.time + n.id.length, moving: stepping, phase: n.phase ?? 0, speed: stepping ? 1.7 : 0, extra: near ? 1 : 0 }, { look: near ? { x: st.player.x, y: st.player.y } : null });
           else this.blit(ctx, facings[b.facing === 1 ? 0 : 1], bx, by + breathe);
           // Speech bubble: small and faint at a distance, pops to full size up close.
           const k = 0.55 + 0.45 * easeOutBack(b.shown);
@@ -1418,7 +1418,7 @@ export class Renderer {
           const stepping = isStepping(m);
           if (!sc3) this.blit(ctx, this.fx.shadow, bx, by);
           if (sc3) {
-            sc3.character(`other:${o.id}`, 'other', sc3.human({ who: 'player', pal: { ...PLAYER, cape: look.tunic, scarf: look.tunic } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
+            sc3.character(`other:${o.id}`, `other:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: { ...PLAYER, cape: look.tunic, scarf: look.tunic } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
           } else {
             const a = this.player;
             const facings = stepping ? frameAt(a.walk, m.phase * cycleDuration(a.walk)) : frameAt(a.idle, st.time + o.id.length);
@@ -1788,7 +1788,7 @@ export class Renderer {
     const sc3 = this.scene3d;
     if (sc3) {
       // The 3D figure poses its own joints; the 2D sprite and weapon overlay are not drawn.
-      sc3.character('player', `player:${st.weapon ?? ''}`, sc3.human({ who: 'player', pal: PLAYER, weapon: st.weapon }), pl.x, pl.y, { time: st.time, moving: stepping, phase: pl.phase, speed: pl.speed, pose: p, guard: (st.buffs?.guard ?? 0) > 0 || (st.buffs?.parry ?? 0) > 0, flash: p?.kind === 'hurt' && k < 0.4 ? 'hit' : 'none' }, { heading: pl.heading });
+      sc3.character('player', `player:${st.weapon ?? ''}:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: PLAYER, weapon: st.weapon }), pl.x, pl.y, { time: st.time, moving: stepping, phase: pl.phase, speed: pl.speed, pose: p, guard: (st.buffs?.guard ?? 0) > 0 || (st.buffs?.parry ?? 0) > 0, flash: p?.kind === 'hurt' && k < 0.4 ? 'hit' : 'none' }, { heading: pl.heading });
     } else this.blit(ctx, drawn, bx, by);
     if (!sc3 && p && pose && (p.kind === 'swing' || p.kind === 'thrust' || p.kind === 'smash' || p.kind === 'spin')) this.drawWeapon(ctx, bx + dir * handOf(PLAYER, pose).x * S, by + handOf(PLAYER, pose).y * S, p, dir, st.time, true);
     else if (!sc3 && p && (p.kind === 'swing' || p.kind === 'thrust' || p.kind === 'smash' || p.kind === 'spin')) this.drawWeapon(ctx, bx, by, p, dir, st.time);
