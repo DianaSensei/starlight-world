@@ -5246,6 +5246,50 @@
           ]
         }
       }
+    },
+    {
+      "id": "zahir_offer",
+      "npc": "nomad",
+      "at": "sand_hours/zahir",
+      "start": "z1",
+      "nodes": {
+        "z1": {
+          "text": "Ngươi tới. Ngươi đã tới. Ta không bán gì hôm nay. Ta là tu sĩ cuối cùng của một ngôi đền mà cát đã chôn.",
+          "mood": "sad",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Ông có chuyện cần nói với tôi?",
+              "next": "z2"
+            }
+          ]
+        },
+        "z2": {
+          "text": "Ngươi cần thời gian cho em ngươi. Ta biết một kẻ có nhiều thời gian hơn ai hết. Ông ấy ngồi ở đền thứ ba, và chỉ gặp ai đã mở hai đền kia.",
+          "mood": "normal",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Hai đền kia ở đâu?",
+              "next": "z3"
+            }
+          ]
+        },
+        "z3": {
+          "text": "Đền Bình Minh ở rìa đông, chỉ mở lúc mặt trời mới lên, từ sáu đến tám giờ. Đền Hoàng Hôn ở rìa tây, chỉ mở lúc mặt trời xuống, từ mười bảy đến mười chín giờ. Lỡ giờ thì chờ ngày sau. Ghé Thị trấn Đồng Hồ Dừng trước, phía tây giếng này. Mọi đồng hồ ở đó đều dừng đúng một giờ.",
+          "mood": "normal",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Tôi sẽ đi.",
+              "end": true,
+              "set": {
+                "zahir_offer": "yes"
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }

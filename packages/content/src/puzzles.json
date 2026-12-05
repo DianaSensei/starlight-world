@@ -686,6 +686,66 @@
           "f11"
         ]
       }
+    },
+    {
+      "id": "temple_dawn",
+      "title": "Cửa đá Đền Bình Minh",
+      "text": "Cửa đá chỉ nhúc nhích khi mặt trời mới lên, từ 6 đến 8 giờ. Trên cửa khắc một vòng quay: hãy chọn hướng quay mặt cửa.",
+      "at": "sand_hours/dawn",
+      "where": "dawn-temple",
+      "hours": [
+        6,
+        8
+      ],
+      "closed": "Cửa đá Đền Bình Minh đóng chặt. Zahir bảo nó chỉ mở lúc 6 đến 8 giờ sáng.",
+      "dials": [
+        {
+          "label": "Quay mặt cửa về",
+          "symbols": [
+            "Đông",
+            "Tây",
+            "Nam",
+            "Bắc"
+          ]
+        }
+      ],
+      "solution": [
+        0
+      ],
+      "hints": [
+        "Mặt trời lên ở phía nào thì cửa của đền Bình Minh quay về phía đó.",
+        "Zahir nói: bình minh là phía chim thức dậy trước."
+      ]
+    },
+    {
+      "id": "temple_dusk",
+      "title": "Cửa đá Đền Hoàng Hôn",
+      "text": "Cửa này chỉ mở khi mặt trời xuống, từ 17 đến 19 giờ. Cũng một vòng quay: chọn hướng.",
+      "at": "sand_hours/dusk",
+      "where": "dusk-temple",
+      "hours": [
+        17,
+        19
+      ],
+      "closed": "Cửa đá Đền Hoàng Hôn đóng chặt. Nó chỉ mở lúc 17 đến 19 giờ chiều.",
+      "dials": [
+        {
+          "label": "Quay mặt cửa về",
+          "symbols": [
+            "Đông",
+            "Tây",
+            "Nam",
+            "Bắc"
+          ]
+        }
+      ],
+      "solution": [
+        1
+      ],
+      "hints": [
+        "Hoàng hôn là hướng ngược với bình minh.",
+        "Mặt trời xuống ở phía nào thì cửa quay về phía đó."
+      ]
     }
   ]
 }
