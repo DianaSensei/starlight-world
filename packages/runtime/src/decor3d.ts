@@ -67,8 +67,26 @@ const NATURE_DECOR: [NatureName, number, number, number, number, 'height' | 'wid
   ['market_stall', 17.4, 12.1, Math.PI, 2.6, 'width'],
 ];
 
-export function buildDecor(): Container3D {
+/** A tall piece of set dressing that shrinks out of the way while it hides the hero (like the trees do). */
+export interface Duck {
+  node: Container3D;
+  x: number;
+  z: number;
+  /** Its own scale, which the duck multiplies. */
+  base: number;
+  /** 1 = standing, lower = ducked (eased by the scene). */
+  alpha: number;
+}
+
+/** Taller than this many tiles, a piece can hide the hero. */
+const TALL = 0.75;
+
+export function buildDecor(): { root: Container3D; ducks: Duck[] } {
   const root = new Container3D();
+  const ducks: Duck[] = [];
+  const track = (m: Container3D, x: number, z: number, s: number): void => {
+    if (m.getLocalBounds().getSize().y * s > TALL) ducks.push({ node: m, x, z, base: s, alpha: 1 });
+  };
   for (const [pack, name, x, z, ry = 0, s = 1] of DECOR) {
     const m = kayProp(pack, name);
     if (!m) continue;
@@ -76,12 +94,14 @@ export function buildDecor(): Container3D {
     m.rotation.set(0, ry, 0);
     m.scale.set(s, s, s);
     root.addChild(m);
+    track(m, x, z, s);
   }
   for (const [name, x, z, ry, size, by] of NATURE_DECOR) {
     const m = natureFit(name, size, by, ry);
     if (!m) continue;
     m.position.set(x, groundHeight(x, z), z);
     root.addChild(m);
+    track(m, x, z, m.scale.x);
   }
-  return root;
+  return { root, ducks };
 }

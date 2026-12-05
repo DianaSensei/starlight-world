@@ -37,7 +37,7 @@ import { buildReal, getCharStyle, realReady, styleKey } from './realChars';
 import { loadPack } from './pack';
 import { loadAnimals } from './animals';
 import { loadNature, natureFit, natureReady } from './nature';
-import { buildDecor } from './decor3d';
+import { buildDecor, type Duck } from './decor3d';
 import type { Prop, World } from '@starlight/sim/world/world';
 
 /** Work longer than this (ms) without handing the thread back is cut into slices while the world is built. */
@@ -348,7 +348,9 @@ export class Scene3D {
   }
 
   private async buildProps(): Promise<void> {
-    this.worldRoot.addChild(buildDecor());
+    const decor = buildDecor();
+    this.decorDucks = decor.ducks;
+    this.worldRoot.addChild(decor.root);
     await pause(true);
     for (const p of this.world.props) {
       this.place(this.worldRoot, p, this.entries);
@@ -556,6 +558,7 @@ export class Scene3D {
 
   /** Draws the world for a camera centred on ground point (tx, ty) in tiles. */
   /** Trees between the camera and the player duck down (they shrink toward the ground), so the hero is never lost behind a crown. See-through leaves drew as a white haze, so they shrink instead. */
+  private decorDucks: Duck[] = [];
   private fadeCover(px: number, pz: number, cx: number, cz: number): void {
     const len = Math.hypot(cx, cz) || 1;
     const ux = cx / len;
@@ -572,6 +575,18 @@ export class Scene3D {
       const cur = e.built.fadeAlpha ?? 1;
       if (cur === goal) continue;
       e.built.fadeAlpha = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
+    }
+    // Tall set dressing (the market stall, kegs, lanterns) ducks the same way.
+    for (const d of this.decorDucks) {
+      const dx = d.x - px;
+      const dz = d.z - pz;
+      const along = dx * ux + dz * uz;
+      const across = Math.abs(dx * uz - dz * ux);
+      const goal = along > 0.1 && along < 7 && across < 1.5 ? 0.32 : 1;
+      if (d.alpha === goal) continue;
+      d.alpha = Math.abs(goal - d.alpha) < 0.02 ? goal : d.alpha + (goal - d.alpha) * 0.18;
+      const k = d.base * d.alpha;
+      d.node.scale.set(k, k, k);
     }
   }
 
