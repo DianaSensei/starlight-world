@@ -648,7 +648,7 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
     >
       <div style={{ flex: 1, minWidth: 0, ...(open ? { maxHeight: '60vh', overflowY: 'auto' } : null) }}>
         {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
-        <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
+        <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
         {way && <div style={{ fontSize: 10.5, color: '#7be0ff', marginTop: 1 }}>◆ {way}</div>}
         {open && summary && <div style={{ fontSize: 11, color: '#d9d0bd', marginTop: 5, lineHeight: 1.45 }}>{summary}</div>}
         {open && hint && (
