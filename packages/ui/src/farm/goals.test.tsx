@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { CONTENT } from '@starlight/content/content';
 import { newVillage } from '@starlight/sim/village';
 import { PlayerPanel } from './SocialHud';
+import { resetHudPlaces } from './useDraggable';
 
 afterEach(cleanup);
 // jsdom has no PointerEvent: a mouse event carries the same coordinates and button.
@@ -60,5 +61,20 @@ describe('draggable HUD', () => {
     fireEvent.doubleClick(chip);
     expect(chip.style.transform).toBe('');
     expect(localStorage.getItem('starlight-world:hud:goals')).toBeNull();
+  });
+
+  it('"reset places" puts every panel back at once and forgets the saved places, but not other settings', () => {
+    localStorage.clear();
+    localStorage.setItem('starlight-world:hud:goals', JSON.stringify({ x: 50, y: 20 }));
+    localStorage.setItem('starlight-world:hud:minimap', JSON.stringify({ x: 5, y: 5 }));
+    localStorage.setItem('starlight-world:zoom', '3');
+    const { container } = render(<PlayerPanel v={v()} />);
+    const chip = container.querySelector('[data-hud="goals"]') as HTMLElement;
+    expect(chip.style.transform).toBe('translate(50px, 20px)');
+    act(() => resetHudPlaces());
+    expect(chip.style.transform).toBe('');
+    expect(localStorage.getItem('starlight-world:hud:goals')).toBeNull();
+    expect(localStorage.getItem('starlight-world:hud:minimap')).toBeNull();
+    expect(localStorage.getItem('starlight-world:zoom')).toBe('3');
   });
 });

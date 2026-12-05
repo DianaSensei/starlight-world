@@ -10,6 +10,23 @@ const MARGIN = 4;
 /** Pixels of movement before a press becomes a drag (below it, it is still a click). */
 const THRESHOLD = 4;
 
+const RESET_EVENT = 'starlight-world:hud-reset';
+
+/** Puts every dragged HUD panel back in its normal place and forgets the saved places (the server copy follows). */
+export function resetHudPlaces(): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(KEY(''))) keys.push(k);
+    }
+    for (const k of keys) localStorage.removeItem(k);
+  } catch {
+    // storage blocked: the panels still go back for this visit
+  }
+  window.dispatchEvent(new Event(RESET_EVENT));
+}
+
 function load(id: string): Offset {
   try {
     const o = JSON.parse(localStorage.getItem(KEY(id)) ?? 'null') as Partial<Offset> | null;
@@ -86,6 +103,12 @@ export function useDraggable(id: string): {
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
   }, [id, clamp]);
+
+  useEffect(() => {
+    const back = () => setOff({ x: 0, y: 0 });
+    window.addEventListener(RESET_EVENT, back);
+    return () => window.removeEventListener(RESET_EVENT, back);
+  }, []);
 
   const ref = useCallback((n: HTMLElement | null) => {
     el.current = n;
