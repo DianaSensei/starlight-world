@@ -35,6 +35,19 @@ const dialog = (v: VillageState, npc: string, onChoose: (d: string, n: string, c
   createElement(NpcDialog, { v, npc, line: 'Chào bạn.', onGift: () => {}, onDeliver: () => {}, onChoose, onTurnIn, onBarter: () => {}, onLearnSkill: () => {}, onClose: () => {} });
 
 describe('the resident window: talk tab', () => {
+  it('a free question gets one answer a day: asked again it is greyed out, not answered again', () => {
+    const v = at('lamp_village', 'valdor');
+    const zeph = C.residentById.get('nomad')!;
+    const q = zeph.topics![0].ask;
+    render(dialog(v, 'nomad', () => true));
+    fireEvent.click(screen.getByRole('tab', { name: /Trò chuyện/ }));
+    fireEvent.click(screen.getByText(q, { exact: false }));
+    expect(screen.getAllByText(zeph.topics![0].say, { exact: false })).toHaveLength(1);
+    const again = screen.getByRole('button', { name: new RegExp(q.replace('?', '\\?')) }) as HTMLButtonElement;
+    expect(again.disabled).toBe(true);
+    expect(again.textContent).toContain('đã hỏi hôm nay');
+  });
+
   it('opens on the conversation the story has for this resident, with its answers', () => {
     const calls: [string, string, number][] = [];
     render(dialog(at('lamp_village', 'valdor'), 'valdor', (d, n, c) => (calls.push([d, n, c]), true)));
