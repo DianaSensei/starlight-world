@@ -89,6 +89,16 @@ interface Bill {
   used: boolean;
 }
 
+/**
+ * Trees and tall props duck down only when they really stand in front of the hero: no further than this many
+ * tiles toward the camera (a 3 tile crown seen from 30° hides ground about 5 tiles behind it), and no wider than a
+ * crown plus half the hero across. They used to shrink up to 1.5 tiles to the side, which made trees beside the hero
+ * shrink for no reason, and down to a third of their size, which looked like a glitch.
+ */
+const DUCK_ALONG = 5;
+const DUCK_ACROSS = 0.9;
+const DUCK_SIZE = 0.5;
+
 export class Scene3D {
   private bills = new Map<string, Bill>();
   private live = new Map<string, Live>();
@@ -586,8 +596,8 @@ export class Scene3D {
       const dz = e.built.root.position.z - pz;
       const along = dx * ux + dz * uz;
       const across = Math.abs(dx * uz - dz * ux);
-      const cover = along > 0.1 && along < 7 && across < 1.5;
-      const goal = cover ? 0.32 : 1;
+      const cover = along > 0.1 && along < DUCK_ALONG && across < DUCK_ACROSS;
+      const goal = cover ? DUCK_SIZE : 1;
       const cur = e.built.fadeAlpha ?? 1;
       if (cur === goal) continue;
       e.built.fadeAlpha = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
@@ -598,7 +608,7 @@ export class Scene3D {
       const dz = d.z - pz;
       const along = dx * ux + dz * uz;
       const across = Math.abs(dx * uz - dz * ux);
-      const goal = along > 0.1 && along < 7 && across < 1.5 ? 0.32 : 1;
+      const goal = along > 0.1 && along < DUCK_ALONG && across < DUCK_ACROSS ? DUCK_SIZE : 1;
       if (d.alpha === goal) continue;
       d.alpha = Math.abs(goal - d.alpha) < 0.02 ? goal : d.alpha + (goal - d.alpha) * 0.18;
       const k = d.base * d.alpha;
