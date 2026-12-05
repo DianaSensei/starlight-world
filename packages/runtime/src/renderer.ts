@@ -1508,7 +1508,7 @@ export class Renderer {
     const sky = env.rain ? (env.storm ? RAIN_TINT * 0.85 : RAIN_TINT) : env.cloudy ? CLOUD_TINT : 1;
     if (env.snow) {
       // White-out: the blizzard thickens the air.
-      ctx.fillStyle = 'rgba(214,228,250,0.2)';
+      ctx.fillStyle = 'rgba(214,228,250,0.1)';
       ctx.fillRect(0, 0, devW, devH);
     }
     if (this.lightning > 0.02) {
