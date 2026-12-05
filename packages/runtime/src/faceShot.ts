@@ -48,10 +48,17 @@ async function photograph(model: Model3D, w: number, h: number, f: { down: numbe
     app.render();
     return (app.canvas as HTMLCanvasElement).toDataURL('image/png');
   } finally {
-    // Take the model out first: tearing the throwaway app down with its children also destroyed geometry the world's own
-    // characters share (the KayKit sources), and the main 3D scene then died with "reading 'aNormal'" when the next portrait was shot.
+    // Take the model out first, and do NOT call app.destroy(): destroying a View3D's renderer clears PixiJS 3D's one global
+    // geometry-atlas pool, which destroys the merged geometry of the world's own scene (45 geometries per portrait), and the
+    // main 3D scene then failed every frame with "reading 'aNormal'" (the game dropped to 2D after clicking a resident).
+    // Release the throwaway GPU context directly instead; the rest is plain garbage.
     model.parent?.removeChild(model);
-    app.destroy(true);
+    try {
+      (app.renderer as unknown as { gl?: WebGLRenderingContext }).gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      // the context is already gone
+    }
+    (app.canvas as HTMLCanvasElement).remove();
   }
 }
 
