@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMAND_KINDS, encode, MAX_MESSAGE_CHARS, parseClientMessage, PROTOCOL_VERSION } from './index';
+import { cleanChatText, COMMAND_KINDS, encode, MAX_CHAT_CHARS, MAX_MESSAGE_CHARS, parseClientMessage, PROTOCOL_VERSION } from './index';
 
 const ok = (m: unknown) => parseClientMessage(typeof m === 'string' ? m : JSON.stringify(m));
 
@@ -70,5 +70,23 @@ describe('parseClientMessage', () => {
     expect(hello({ resume: 'short' }).ok).toBe(false);
     expect(hello({ resume: 'has spaces and !!' }).ok).toBe(false);
     expect(hello({ resume: 5 }).ok).toBe(false);
+  });
+});
+
+describe('chat', () => {
+  it('cleans a line: control characters, repeated spaces, ends, length', () => {
+    expect(cleanChatText('  xin   chào\n\tbạn\u0000 ')).toBe('xin chào bạn');
+    expect(cleanChatText('\u202eevil')).toBe('evil');
+    expect(cleanChatText('   ')).toBeNull();
+    expect(cleanChatText(5)).toBeNull();
+    expect(Array.from(cleanChatText('a'.repeat(1000))!)).toHaveLength(MAX_CHAT_CHARS);
+  });
+
+  it('parses a chat message with the cleaned text and refuses empty or huge ones', () => {
+    const r = ok({ t: 'chat', text: '  hello  there ' });
+    expect(r.ok && r.msg).toEqual({ t: 'chat', text: 'hello there' });
+    expect(ok({ t: 'chat', text: '  ' }).ok).toBe(false);
+    expect(ok({ t: 'chat' }).ok).toBe(false);
+    expect(ok({ t: 'chat', text: 'x'.repeat(MAX_CHAT_CHARS * 8 + 1) }).ok).toBe(false);
   });
 });
