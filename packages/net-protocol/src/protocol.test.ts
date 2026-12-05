@@ -22,6 +22,7 @@ describe('parseClientMessage', () => {
 
   it('rejects commands outside the allow-list and odd action shapes', () => {
     const cmd = (action: unknown) => ok({ t: 'cmd', seq: 0, action });
+    expect(cmd({ kind: 'fillPond', pond: 'pond-1' }).ok).toBe(true); // own gold and stone only
     expect(cmd({ kind: 'placeNode', node: 'tree-1', x: 1, y: 1 }).ok).toBe(false); // the server chooses where nodes return
     expect(cmd({ kind: 'attack' }).ok).toBe(false);
     expect(cmd({ kind: 'plant', x: 1, y: 2, crop: { nested: true } }).ok).toBe(false);
