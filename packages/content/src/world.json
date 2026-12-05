@@ -1013,6 +1013,51 @@
       ],
       "r": 3,
       "clear": 4
+    },
+    {
+      "id": "clockwatch-town",
+      "name": "Thị trấn Đồng Hồ Dừng",
+      "kind": "camp",
+      "x": 58,
+      "y": 153,
+      "w": 2,
+      "h": 1,
+      "center": [
+        59,
+        154
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "dawn-temple",
+      "name": "Đền Bình Minh",
+      "kind": "camp",
+      "x": 88,
+      "y": 150,
+      "w": 2,
+      "h": 1,
+      "center": [
+        89,
+        151
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "dusk-temple",
+      "name": "Đền Hoàng Hôn",
+      "kind": "camp",
+      "x": 50,
+      "y": 164,
+      "w": 2,
+      "h": 1,
+      "center": [
+        51,
+        165
+      ],
+      "r": 3,
+      "clear": 5
     }
   ],
   "cliffs": [

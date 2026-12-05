@@ -463,6 +463,8 @@ export interface PuzzleDef {
   wrongMinutes?: number;
   /** Only at night (the story says the thing shows only by moonlight). */
   night?: boolean;
+  /** Only in these game hours, [from, to): a door that opens with the sun. */
+  hours?: [number, number];
   /** What the player is told when they are at the place, the story waits for the puzzle, but it cannot be tried yet. */
   closed?: string;
   /** Flag set when solved (default "solved:<id>"). */
@@ -1296,6 +1298,7 @@ export function buildContent(
       if (!dl.symbols || dl.symbols.length < 2) throw new ContentError(`${where}: dial ${i} needs at least two symbols`);
     });
     if (!Array.isArray(p.solution) || p.solution.length !== p.dials.length || p.solution.some((x, i) => !Number.isInteger(x) || x < 0 || x >= p.dials[i].symbols.length)) throw new ContentError(`${where}: solution must pick one symbol per dial`);
+    if (p.hours && (p.hours.length !== 2 || p.hours.some((h) => !Number.isFinite(h) || h < 0 || h > 24) || p.hours[0] >= p.hours[1])) throw new ContentError(`${where}: hours must be [from, to) within one day`);
     rewardOk(p.reward, `${where}.reward`);
     for (const k of Object.keys(p.requires?.items ?? {})) if (!knownItem(k)) throw new ContentError(`${where}: unknown required item ${k}`);
     const out = { ...p, title: fill(p.title), text: fill(p.text), hints: p.hints?.map(fill), flag: p.flag ?? `solved:${p.id}` };
