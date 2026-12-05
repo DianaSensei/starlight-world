@@ -27,6 +27,8 @@ export function loadHero(): Promise<boolean> {
   return loading;
 }
 export const heroReady = (): boolean => loaded !== null;
+/** The hero's loaded model file (for a portrait), or null. */
+export const heroSource = (): Scene3DSource | null => loaded;
 
 /** The model stands 1 m tall in the file; the village's people are about 1.5 tiles; the hero is a little taller (a grown man among chibi neighbours). */
 const HEIGHT = 1.7;
