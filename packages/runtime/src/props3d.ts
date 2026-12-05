@@ -6,6 +6,7 @@
 import { ConeGeometry, Container3D, CubeGeometry, PlaneGeometry, CylinderGeometry, IcosahedronGeometry, Material3D, Mesh3D, SphereGeometry } from '@pixi/3d';
 import { Matrix, Texture } from 'pixi.js';
 import { kayProp } from './kay';
+import { packFit, type PackName } from './pack';
 import { hash2 } from './sprites';
 import type { Prop } from '@starlight/sim/world/world';
 
@@ -374,13 +375,21 @@ function kayPut(root: Container3D, name: string, target: number, by: 'height' | 
   return true;
 }
 
+/** A model of the village pack fitted to a footprint; false when the pack is not loaded (the caller then builds its own). */
+function packPut(root: Container3D, name: PackName, w: number, d: number, turn = Math.PI): boolean {
+  const m = packFit(name, w, d, turn);
+  if (!m) return false;
+  root.addChild(m);
+  return true;
+}
+
 export function buildProp(p: Prop): Built | null {
   const root = new Container3D();
   const glows: Glow[] = [];
   const fade: NonNullable<Built['fade']> = [];
   switch (p.kind) {
     case 'house':
-      house(p, root, glows);
+      if (!packPut(root, p.w * p.h > 12 ? 'house_large' : 'house_small', p.w, p.h)) house(p, root, glows);
       break;
     case 'tree':
       if (!kayNature(p, root, fade)) tree(p, root);
@@ -450,6 +459,7 @@ export function buildProp(p: Prop): Built | null {
       break;
     }
     case 'fence':
+      if (packPut(root, 'fence_section', 1, 1, 0)) break;
       put(root, box(1, 0.08, 0.08), flat(0x8a5a30), 0, 0.5, 0);
       put(root, box(1, 0.08, 0.08), flat(0x8a5a30), 0, 0.3, 0);
       put(root, box(0.1, 0.62, 0.1), flat(0x6a4426), -0.45, 0.31, 0);
@@ -570,6 +580,7 @@ export function buildProp(p: Prop): Built | null {
       glows.push({ x: 0, y: 1.1, z: 0.4, color: 0xff8a3a, intensity: 5, range: 5 });
       break;
     case 'well':
+      if (packPut(root, 'well', p.w, p.h)) break;
       put(root, cyl(0.55, 0.6, 0.55, 14), textured(T.stone, 'w', 3), 0, 0.28, 0);
       put(root, cyl(0.4, 0.4, 0.06, 14), flat(0x2f78a8, 0.15), 0, 0.5, 0, { shadow: false });
       put(root, box(0.08, 0.9, 0.08), flat(0x6a4426), -0.5, 0.95, 0);
@@ -603,6 +614,7 @@ export function buildProp(p: Prop): Built | null {
     case 'coop':
     case 'barn': {
       const big = p.kind === 'barn';
+      if (big && packPut(root, 'barn', p.w, p.h)) break;
       const w = big ? 2.2 : 1.6;
       put(root, box(w, big ? 1.4 : 1.0, big ? 2 : 1.4), flat(big ? 0xa83a32 : 0xd9c28a), 0, big ? 0.7 : 0.5, 0);
       put(root, cone(w * 0.75, big ? 1.1 : 0.8, 4), textured(T.planks, 'rf', 2, 0x6a5a48), 0, (big ? 1.4 : 1.0) + (big ? 0.55 : 0.4), 0, { ry: Math.PI / 4, sx: 1, sz: big ? 0.95 : 0.9 });

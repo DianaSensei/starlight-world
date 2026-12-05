@@ -30,6 +30,7 @@ import { getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
 import { buildKayHuman, KAY_LOOKS } from './kayChars';
 import { kayReady, loadKay } from './kay';
+import { loadPack } from './pack';
 import { buildDecor } from './decor3d';
 import type { Prop, World } from '@starlight/sim/world/world';
 
@@ -128,7 +129,7 @@ export class Scene3D {
 
   static async create(host: HTMLElement, world: World): Promise<Scene3D> {
     // The models must never hold the 3D world back: wait for them a while, then go on without.
-    await Promise.race([loadKay(), new Promise((r) => setTimeout(r, 12_000))]);
+    await Promise.race([Promise.all([loadKay(), loadPack()]), new Promise((r) => setTimeout(r, 12_000))]);
     patchPixiForCsp();
     const app = new Application();
     await app.init({ resizeTo: host, backgroundColor: 0x1a2716, antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
