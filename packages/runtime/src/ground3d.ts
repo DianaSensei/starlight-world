@@ -77,7 +77,7 @@ const DETAIL_TILES = 3;
 /** The second, slower repeat, in tiles (not a multiple of the first, so the tiling does not show). */
 const DETAIL_TILES_FAR = 7.3;
 /** How far the pattern moves the brightness, per standard deviation of the texture (0.1 = ±10%; a real grass photo is only ±5% across its own mean, so it is stretched). */
-const DETAIL_AMP = 0.15;
+const DETAIL_AMP = 0.24;
 
 /** Averages an n×n map down to m×m (so every painted pixel gets the mean of the texels under it, not one noisy sample) and standardises it. */
 function shrink(lum: Float32Array, n: number, m: number): Float32Array {
