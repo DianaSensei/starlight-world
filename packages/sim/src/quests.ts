@@ -102,3 +102,43 @@ export function stepTarget(step: QuestStep | null, places: { id: string; x: numb
   }
   return null;
 }
+
+/** Compass words for a heading in world axes: +x is east, -y is north (the story's own "phía đông bắc"). */
+export function compassWord(dx: number, dy: number): string {
+  const names = ['Đông', 'Đông Nam', 'Nam', 'Tây Nam', 'Tây', 'Tây Bắc', 'Bắc', 'Đông Bắc'];
+  const a = Math.atan2(dy, dx); // 0 = east, +π/2 = south
+  return names[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+}
+
+/**
+ * Where the goal on the card wants the player right now: the tutorial's own step on the first day (talk to a
+ * resident, the home plot, a workbench or the stove), otherwise the story step's place, monster zone, puzzle or
+ * the resident who gives it. Null when the step has no place (build, have, flags set anywhere).
+ */
+export function goalTarget(
+  v: { tutorial: number; story: { chapter: number; step: number } },
+  world: { npcs: { id: string; x: number; y: number; hidden?: boolean }[]; stations: { id: string; x: number; y: number }[]; parcels: { id: string; x0: number; y0: number; w: number; h: number }[]; places: { id: string; x: number; y: number }[] },
+  content: Content,
+): { x: number; y: number } | null {
+  const npc = (id: string) => {
+    const n = world.npcs.find((m) => m.id === id && !m.hidden);
+    return n ? { x: n.x, y: n.y } : null;
+  };
+  if (v.tutorial < content.tutorial.length) {
+    const ev = content.tutorial[v.tutorial].event ?? '';
+    if (ev.startsWith('talk:')) return npc(ev.slice(5));
+    if (ev === 'plant') {
+      const home = world.parcels.find((p) => p.id === 'home');
+      return home ? { x: home.x0 + home.w / 2, y: home.y0 + home.h / 2 } : null;
+    }
+    if (ev.startsWith('queue:')) {
+      const st = world.stations.find((m) => m.id === ev.slice(6));
+      return st ? { x: st.x, y: st.y } : null;
+    }
+    return null;
+  }
+  const step = content.chapters[v.story.chapter]?.steps[v.story.step] ?? null;
+  const t = stepTarget(step, world.places, content);
+  if (t) return t;
+  return step?.giver ? npc(step.giver) : null;
+}
