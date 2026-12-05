@@ -32,7 +32,7 @@ const CAPS: Record<string, { w: number; thick: number; drop: number }> = {
   rock: { w: 0.4, thick: 0.1, drop: 0.12 },
 };
 const capGeometry = new SphereGeometry({ radius: 1 });
-const capMaterial = new Material3D({ baseColor: [0.96, 0.98, 1] as never, roughness: 0.9, metallic: 0, emissive: { color: 0xdfe9ff, strength: 0.3 } });
+const capMaterial = new Material3D({ baseColor: [0.9, 0.94, 1] as never, roughness: 0.9, metallic: 0, emissive: { color: 0xdfe9ff, strength: 0.06 } });
 
 export class SurfaceWeather {
   private readonly caps: { mesh: Mesh3D; rx: number; ry: number; rz: number }[] = [];
@@ -54,8 +54,14 @@ export class SurfaceWeather {
     const w = max.x - min.x;
     const d = max.z - min.z;
     if (!(w > 0.2) || !(d > 0.2) || !Number.isFinite(max.y)) return;
-    const rx = Math.min(w, d * 1.3) * spec.w;
-    const rz = Math.min(d, w * 1.3) * spec.w;
+    // Snow lies along the ridge of a roof: long on the longer side, narrow across it (a round cap would read as a white disc).
+    const long = Math.max(w, d);
+    const short = Math.min(w, d);
+    const alongX = w >= d;
+    const rLong = long * spec.w * 0.9;
+    const rShort = short * spec.w * (kind === 'tree' || kind === 'rock' ? 1 : 0.5);
+    const rx = alongX ? rLong : rShort;
+    const rz = alongX ? rShort : rLong;
     const mesh = new Mesh3D({ geometry: capGeometry, material: capMaterial, castShadow: false, receiveShadow: false });
     mesh.position.set((min.x + max.x) / 2, max.y - (max.y - min.y) * spec.drop, (min.z + max.z) / 2);
     mesh.scale.set(rx, 0.0001, rz);
