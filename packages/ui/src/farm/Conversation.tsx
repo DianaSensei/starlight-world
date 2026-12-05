@@ -9,10 +9,14 @@ import type { Mood } from '@starlight/runtime/portrait';
 import { TalkStyles, Typed, animationsOn, fadeIn, popIn } from './talkAnim';
 import { CONTENT as C } from '@starlight/content/content';
 import { choiceBlock, dialogueFor, nodeText, visibleChoices } from '@starlight/sim/dialogue';
+import { dayIndexOf } from '@starlight/sim/clock';
 import { hearts } from '@starlight/sim/social';
 import { itemName, type VillageState } from '@starlight/sim/village';
 
 type Msg = { from: 'npc'; text: string } | { from: 'npc'; dialogue: string; node: string } | { from: 'you'; text: string };
+
+/** Topics already asked, per resident and game day: a question gets one answer a day, not the same line again and again. */
+const askedToday = new Set<string>();
 
 const SHOWN = 4; // the log shows the last few messages: no scrolling
 
@@ -49,6 +53,7 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
   const [node, setNode] = useState<string | null>(dlgId ? (C.dialogueById.get(dlgId)?.start ?? null) : null);
   const [log, setLog] = useState<Msg[]>(() => [{ from: 'npc', text: greeting }, ...(dlgId ? [{ from: 'npc' as const, dialogue: dlgId, node: C.dialogueById.get(dlgId)!.start }] : [])]);
   const [left, setLeft] = useState(false); // closed a conversation without finishing it
+  const [, bump] = useState(0);
   const [shown, setShown] = useState(0); // how many messages are fully on screen
   const anim = useRef(animationsOn()).current;
   const last = log[log.length - 1];
@@ -80,7 +85,13 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
     setLeft(false);
     say([{ from: 'npc', dialogue: d.id, node: d.start }]);
   };
-  const ask = (t: { ask: string; say: string }) => say([{ from: 'you', text: t.ask }, { from: 'npc', text: t.say }]);
+  const day = dayIndexOf(v.gameMs, C.rules);
+  const askKey = (t: { ask: string }) => `${npc}:${day}:${t.ask}`;
+  const ask = (t: { ask: string; say: string }) => {
+    askedToday.add(askKey(t));
+    bump((n) => n + 1);
+    say([{ from: 'you', text: t.ask }, { from: 'npc', text: t.say }]);
+  };
 
   const text = (m: Msg): string => ('text' in m ? m.text : nodeText(v, C.dialogueById.get(m.dialogue)!, m.node, C));
   const topics = r.topics ?? [];
@@ -127,9 +138,15 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
           )}
           {topics.map((t, i) =>
             (t.minHearts ?? 0) <= h ? (
-              <button key={i} type="button" onClick={() => ask(t)} style={answer(false, false)}>
-                💬 {t.ask}
-              </button>
+              askedToday.has(askKey(t)) ? (
+                <button key={i} type="button" disabled title="Hỏi rồi, mai hỏi lại" style={answer(true, false)}>
+                  ✓ {t.ask} <span style={{ fontSize: 11 }}>(đã hỏi hôm nay)</span>
+                </button>
+              ) : (
+                <button key={i} type="button" onClick={() => ask(t)} style={answer(false, false)}>
+                  💬 {t.ask}
+                </button>
+              )
             ) : (
               <button key={i} type="button" disabled title={`Cần ${t.minHearts} tim`} style={answer(true, false)}>
                 🔒 Thân thiết hơn mới hỏi được ({t.minHearts} tim)

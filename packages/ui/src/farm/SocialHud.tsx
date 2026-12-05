@@ -622,10 +622,10 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
       data-hud="goals"
       role="button"
       aria-expanded={open}
-      title="Bấm để đọc đủ · kéo để dời · nhấp đúp để đặt lại"
-      onClick={() => setOpen((o) => !o)}
+      title={open ? 'Kéo để dời · nhấp đúp để đặt lại' : 'Bấm để đọc đủ · kéo để dời · nhấp đúp để đặt lại'}
+      onClick={() => !open && setOpen(true)}
     >
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: 1, minWidth: 0, ...(open ? { maxHeight: '60vh', overflowY: 'auto' } : null) }}>
         {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
         <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
         {open && summary && <div style={{ fontSize: 11, color: '#d9d0bd', marginTop: 5, lineHeight: 1.45 }}>{summary}</div>}
@@ -636,7 +636,22 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
           </div>
         )}
       </div>
-      <KeyCap>G</KeyCap>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }}>
+        <KeyCap>G</KeyCap>
+        <button
+          type="button"
+          aria-label={open ? 'Thu gọn mục tiêu' : 'Mở mục tiêu'}
+          title={open ? 'Thu gọn' : 'Mở rộng'}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen((o) => !o);
+          }}
+          style={{ background: '#372f25', border: 'none', borderRadius: 6, color: '#ffd166', width: 22, height: 20, fontSize: 11, lineHeight: 1, cursor: 'pointer', padding: 0 }}
+        >
+          {open ? '▲' : '▼'}
+        </button>
+      </div>
     </div>
   );
 }
