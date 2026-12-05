@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scale3d } from './quality';
+import { liteMode, scale3d, setLiteMode } from './quality';
 
 describe('scale3d', () => {
   it('keeps the screen ratio for a normal window and lowers it for a huge Retina one', () => {
@@ -12,5 +12,19 @@ describe('scale3d', () => {
   });
   it('never goes below 1', () => {
     expect(scale3d(6000, 4000, 2)).toBe(1);
+  });
+});
+
+describe('lite mode', () => {
+  it('is off by default and the lite scale is 1', () => {
+    setLiteMode(false);
+    expect(liteMode()).toBe(false);
+    expect(scale3d(1100, 700, 2, true)).toBe(1);
+    expect(scale3d(1100, 700, 2)).toBe(2);
+  });
+  it('lowers the scale to 1 when switched on', () => {
+    setLiteMode(true);
+    expect(scale3d(1100, 700, 2)).toBe(1);
+    setLiteMode(false);
   });
 });

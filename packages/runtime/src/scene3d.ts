@@ -33,7 +33,7 @@ import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
 import { buildKayHuman, KAY_LOOKS } from './kayChars';
 import { kayReady, loadKay } from './kay';
 import { buildHero, heroReady, loadHero } from './heroChar';
-import { scale3d } from './quality';
+import { liteMode, scale3d } from './quality';
 import { buildReal, getCharStyle, realReady, styleKey } from './realChars';
 import { loadPack } from './pack';
 import { loadAnimals } from './animals';
@@ -142,24 +142,25 @@ export class Scene3D {
     await Promise.race([Promise.all([loadKay(), loadPack(), loadNature(), loadAnimals(), loadHero()]), new Promise((r) => setTimeout(r, 12_000))]);
     patchPixiForCsp();
     const app = new Application();
-    await app.init({ resizeTo: host, backgroundColor: 0x1a2716, antialias: true, resolution: scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
+    await app.init({ resizeTo: host, backgroundColor: 0x1a2716, antialias: !liteMode(), resolution: scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
     app.ticker.stop(); // we render in step with the 2D canvas
     host.appendChild(app.canvas);
     // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
     await new Promise<void>((r) => setTimeout(r, 50));
     app.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
     // Contact shadows (SSAO), glow (bloom) and smooth edges (FXAA), then an ACES curve for a filmic, less flat picture.
+    const lite = liteMode();
     const ssao = new SsaoEffect({ radius: 0.9, intensity: 1.5, samples: 12 });
     const bloom = new BloomEffect({ intensity: 0.5, radius: 0.5, threshold: 1.15 });
     const view = new View3D({
       autoResize: true,
-      shadowQuality: 'high',
+      shadowQuality: lite ? 'low' : 'high',
       shadowFilter: 'pcf-high',
       toneMapping: 'aces',
       exposure: 0.96,
       environment: { skyColor: 0xdfe8ff, groundColor: 0x6a5a40, intensity: 0.9 },
       background: 0x1a2716,
-      passes: [ssao, bloom, new FxaaEffect()],
+      passes: lite ? [new FxaaEffect()] : [ssao, bloom, new FxaaEffect()],
     });
     view.camera.mode = 'orthographic';
     view.camera.near = 1;

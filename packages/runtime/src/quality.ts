@@ -120,9 +120,21 @@ export function stepQuality(q: QualityState, workMs: number, intervalMs: number,
 export const MAX_3D_PIXELS = 4_500_000;
 
 /** The device scale for a 3D canvas of this CSS size: the screen's own ratio (1–2), lowered only when the canvas would pass the pixel budget. */
-export function scale3d(cssW: number, cssH: number, dpr: number): number {
+export function scale3d(cssW: number, cssH: number, dpr: number, lite = liteMode()): number {
+  if (lite) return 1;
   const native = Math.min(2, Math.max(1, dpr));
   const area = Math.max(1, cssW * cssH);
   const fit = Math.sqrt(MAX_3D_PIXELS / area);
   return Math.max(1, Math.min(native, Math.round(fit * 100) / 100));
+}
+
+let lite = false;
+
+/** Memory-saving 3D: no deeper than the screen's own pixels, no glow or contact shading, no edge multisampling, cheaper shadows. Switched on for a start that follows a page the browser killed for memory (see crashGuard.ts). */
+export function liteMode(): boolean {
+  return lite;
+}
+
+export function setLiteMode(on: boolean): void {
+  lite = on;
 }
