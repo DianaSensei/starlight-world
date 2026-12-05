@@ -35,3 +35,13 @@ export function riggedClip(a: Anim, weapon: string, npc: boolean, has?: (clip: s
   if (a.moving) return { name: a.speed > 3.2 ? 'run' : 'walk', once: false };
   return { name: 'idle', once: false };
 }
+
+/**
+ * The part of a work clip that is played, as fractions of its length: the mocap clips are long (digging and planting,
+ * picking something up and standing with it), and the game plays a work pose in well under a second, so only the
+ * bend, the stroke or the grab is shown. Clips not listed play whole.
+ */
+export const CLIP_WINDOW: Record<string, readonly [number, number]> = {
+  dig: [0.1, 0.4],
+  pickUp: [0.09, 0.3],
+};

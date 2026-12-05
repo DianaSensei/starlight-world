@@ -7,7 +7,7 @@ import { Container3D, Model3D, type AnimationState, type Scene3DSource } from '@
 import type { Anim } from './chars3d';
 import { Character3D } from './chars3d';
 import { kayHas, kayProp, kayReady, skinnedMesh } from './kay';
-import { riggedClip } from './riggedClip';
+import { CLIP_WINDOW, riggedClip } from './riggedClip';
 import { UPRIGHT, WEAPON_HAND, boneMatrix, place, plainTool } from './kayChars';
 
 export interface RigOptions {
@@ -88,12 +88,14 @@ export function buildRig(source: Scene3DSource, o: RigOptions): Character3D | nu
       live.set(want.name, entry);
       st.loop = !want.once;
       st.weight = entry.w;
-      st.gotoAndPlay(0);
-      if (want.once) st.animationSpeed = st.animation.duration / Math.max(0.12, p?.dur ?? 0.5);
+      const win = want.once ? CLIP_WINDOW[want.name] : undefined;
+      st.gotoAndPlay(win ? win[0] * st.animation.duration : 0);
+      if (want.once) st.animationSpeed = (st.animation.duration * (win ? win[1] - win[0] : 1)) / Math.max(0.12, p?.dur ?? 0.5);
     } else if (fresh) {
       entry.st.loop = false;
-      entry.st.gotoAndPlay(0);
-      entry.st.animationSpeed = entry.st.animation.duration / Math.max(0.12, p?.dur ?? 0.5);
+      const win = CLIP_WINDOW[want.name];
+      entry.st.gotoAndPlay(win ? win[0] * entry.st.animation.duration : 0);
+      entry.st.animationSpeed = (entry.st.animation.duration * (win ? win[1] - win[0] : 1)) / Math.max(0.12, p?.dur ?? 0.5);
       entry.w = Math.max(entry.w, 0.5);
     }
     if (!want.once) entry.st.animationSpeed = a.moving ? Math.max(0.7, Math.min(1.6, a.speed / (want.name === 'run' ? 4.2 : 2.0))) : 1;
