@@ -145,9 +145,9 @@
     },
     {
       "id": "cook",
-      "text": "Nấu một món ở bếp (thu hoạch củ cải hoặc lúa trước)",
+      "text": "Nấu một món ở bếp (củ cải, lúa hoặc thảo dược)",
       "event": "queue:kitchen",
-      "hint": "Mỗi ô ruộng cho 1 củ cải mà Canh củ cải cần 2: cuốc, gieo thêm một ô nữa rồi thu hoạch cả hai, sau đó chọn công thức ở bếp."
+      "hint": "Mỗi ô ruộng cho 1 củ cải mà Canh củ cải cần 2: cuốc, gieo thêm một ô nữa rồi thu hoạch cả hai. Trễ mùa xuân hay không có củ cải thì hái 2 thảo dược ở các bụi ngoài đồng rồi nấu Trà thảo dược. Rồi chọn công thức ở bếp."
     },
     {
       "id": "lira",
