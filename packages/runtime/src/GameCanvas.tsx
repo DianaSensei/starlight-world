@@ -6,6 +6,7 @@ import { loadSheetImages } from './characters';
 import { MonsterField, type Monster, type MonsterEnv } from '@starlight/sim/world/monsters';
 import { screenAngle } from './combatFx';
 import type { PoseKind } from './renderer';
+import { markClean, markLive, startGuard } from './crashGuard';
 import { Scene3D } from './scene3d';
 import { ELEV_PX, getZoom, setElevation, setViewAngle, setZoom, setViewPivot, sideOf, unrotateDelta } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
@@ -652,9 +653,30 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     } catch {
       // storage blocked: 3D stays on
     }
+    // A browser that kills the page for memory and reloads it would build the same heavy scene again: after two such deaths, play in 2D for a while.
+    let safe3d = false;
+    const guardStore = (() => {
+      try {
+        return localStorage;
+      } catch {
+        return null;
+      }
+    })();
+    if (guardStore && !off3d) {
+      safe3d = startGuard(guardStore, Date.now()).safe;
+      if (safe3d) {
+        off3d = true;
+        window.setTimeout(() => renderer.floatText('Trang vừa bị trình duyệt tải lại vì hết bộ nhớ — đang chơi 2D, sẽ thử 3D lại sau ít phút', '#ffd166', player, true), 1500);
+      }
+    }
+    const onPageHide = () => {
+      if (guardStore) markClean(guardStore);
+    };
+    window.addEventListener('pagehide', onPageHide);
     if (!host3d || off3d) setBooting(false);
     /** Builds the 3D world; if the GPU drops its context later (a driver reset, too many tabs), draws in 2D meanwhile and builds it again when the browser gives the context back. */
     const start3d = (first: boolean): void => {
+      if (guardStore) markLive(guardStore, Date.now());
       creating3d = true;
       if (first) setBooting(true);
       Scene3D.create(host3d!, world)
@@ -699,7 +721,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         floatText: (text, color, big) => renderer.floatText(text, color, player, big),
         rotateView: (d) => {
           if (renderer.scene3d) viewTarget += d;
-          else renderer.floatText(off3d ? 'Xoay camera cần chế độ 3D (đang tắt trong cài đặt)' : creating3d ? 'Cảnh 3D đang khởi động, thử lại sau vài giây' : err3d ? `3D không chạy: ${err3d}` : 'Xoay camera cần 3D: máy hoặc trình duyệt này không chạy được WebGL', '#ffd166', player);
+          else renderer.floatText(safe3d ? 'Đang chơi 2D vì trang bị tải lại do hết bộ nhớ; 3D sẽ tự thử lại sau ít phút' : off3d ? 'Xoay camera cần chế độ 3D (đang tắt trong cài đặt)' : creating3d ? 'Cảnh 3D đang khởi động, thử lại sau vài giây' : err3d ? `3D không chạy: ${err3d}` : 'Xoay camera cần 3D: máy hoặc trình duyệt này không chạy được WebGL', '#ffd166', player);
         },
         zoomBy: (s) => {
           if (!renderer.scene3d) return;
@@ -1575,6 +1597,8 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
 
     return () => {
       disposed = true;
+      window.removeEventListener('pagehide', onPageHide);
+      onPageHide();
       renderer.scene3d = null;
       scene3d?.destroy();
       setViewAngle(0);
