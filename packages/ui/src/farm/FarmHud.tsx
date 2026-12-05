@@ -1,7 +1,8 @@
 import { maxHp } from '@starlight/sim/combat';
 import { portraitUrl } from './portraitUrl';
+import { currentFace, onFaceChange } from '@starlight/runtime/faceStore';
 import { useDraggable } from './useDraggable';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { GAME_MONO } from '../fonts';
 import { CLIMATE, exposure } from '@starlight/sim/climate';
 import { hazardToday, hazardTomorrow } from '@starlight/sim/hazards';
@@ -114,7 +115,8 @@ function VitalBar({ value, max, color, warn, title }: { value: number; max: numb
 export function VitalsPanel({ v, name, onOpen }: { v: VillageState; name: string; compact?: boolean; onOpen?(): void }) {
   const drag = useDraggable('vitals');
   const hpMax = maxHp(v, C);
-  const face = portraitUrl();
+  const photo = useSyncExternalStore(onFaceChange, currentFace);
+  const face = photo ?? portraitUrl();
   const ex = exposure(v, C);
   const hz = hazardToday(v, C);
   const status: { icon: string; tip: string }[] = [];
@@ -131,7 +133,7 @@ export function VitalsPanel({ v, name, onOpen }: { v: VillageState; name: string
           title="Nhân vật, kỹ năng (C)"
           style={{ ...chip, width: 38, height: 38, padding: 0, cursor: 'pointer', overflow: 'hidden', pointerEvents: 'auto', background: '#27323f' }}
         >
-          {face && <img src={face} alt="" draggable={false} style={{ width: 34, height: 34, imageRendering: 'pixelated', display: 'block', margin: '0 auto' }} />}
+          {face && <img src={face} alt="" draggable={false} style={{ width: 34, height: 34, ...(photo ? null : { imageRendering: 'pixelated' as const }), display: 'block', margin: '0 auto' }} />}
         </button>
         <span title="Cấp nhân vật" style={{ fontFamily: mono, fontSize: 9.5, color: '#ffd166', lineHeight: 1 }}>Lv {characterLevel(v, C)}</span>
         <span style={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'center', pointerEvents: 'auto' }}>

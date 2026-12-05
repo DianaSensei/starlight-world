@@ -14,6 +14,7 @@ import { FarmLayer } from './farm/FarmLayer';
 import { resetHudPlaces } from './farm/useDraggable';
 import { previewGroundWeather } from '@starlight/runtime/weather3d';
 import { setCharStyle, type CharStyle } from '@starlight/runtime/realChars';
+import { requestFace } from '@starlight/runtime/faceShot';
 import { DialogShell, focusFirst, isFormField, useInputModeTracking } from './farm/DialogShell';
 import { useTrading } from './farm/useTrading';
 import { useUpdates, type UpdateState } from './farm/useUpdates';
@@ -73,6 +74,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   useEffect(() => {
     writePref('chars', charStyle);
     setCharStyle(charStyle);
+    void requestFace(charStyle);
   }, [charStyle]);
   const [showTimers, setShowTimers] = useState(() => readPref('timers', true));
   const [showStatus, setShowStatus] = useState(() => readPref('status', false));
