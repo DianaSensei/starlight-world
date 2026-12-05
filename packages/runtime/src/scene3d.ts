@@ -32,6 +32,7 @@ import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
 import { buildKayHuman, KAY_LOOKS } from './kayChars';
 import { kayReady, loadKay } from './kay';
 import { loadPack } from './pack';
+import { loadNature, natureFit, natureReady } from './nature';
 import { buildDecor } from './decor3d';
 import type { Prop, World } from '@starlight/sim/world/world';
 
@@ -132,7 +133,7 @@ export class Scene3D {
 
   static async create(host: HTMLElement, world: World): Promise<Scene3D> {
     // The models must never hold the 3D world back: wait for them a while, then go on without.
-    await Promise.race([Promise.all([loadKay(), loadPack()]), new Promise((r) => setTimeout(r, 12_000))]);
+    await Promise.race([Promise.all([loadKay(), loadPack(), loadNature()]), new Promise((r) => setTimeout(r, 12_000))]);
     patchPixiForCsp();
     const app = new Application();
     await app.init({ resizeTo: host, backgroundColor: 0x1a2716, antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
@@ -328,6 +329,12 @@ export class Scene3D {
           const f = new Mesh3D({ geometry: dot, material: petals[h1 % 4], castShadow: false, receiveShadow: false });
           f.position.set(x + oy, 0.2 + groundHeight(x, y), y + ox);
           chunkOf(x, y).addChild(f);
+        } else if (r < 0.034 && k === 'wild' && natureReady('mushrooms')) {
+          const m = natureFit('mushrooms', 0.22 + ((h1 >> 4) % 10) / 80, 'height', (h1 % 628) / 100);
+          if (m) {
+            m.position.set(x + ox, groundHeight(x, y), y + oy);
+            chunkOf(x, y).addChild(m);
+          }
         }
       }
     }

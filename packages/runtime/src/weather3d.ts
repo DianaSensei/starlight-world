@@ -89,7 +89,7 @@ export function softShadowTexture(): Texture {
   return makeTexture(64, (u, v) => {
     const d = Math.hypot(u - 0.5, v - 0.5) * 2;
     const a = 1 - smooth(0.15, 1, d);
-    return [20, 28, 40, a * 0.3];
+    return [20, 28, 40, a * 0.1];
   });
 }
 

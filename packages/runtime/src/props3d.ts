@@ -7,6 +7,7 @@ import { ConeGeometry, Container3D, CubeGeometry, PlaneGeometry, CylinderGeometr
 import { Matrix, Texture } from 'pixi.js';
 import { kayProp } from './kay';
 import { packFit, type PackName } from './pack';
+import { natureFit, natureReady } from './nature';
 import { hash2 } from './sprites';
 import type { Prop } from '@starlight/sim/world/world';
 
@@ -638,12 +639,18 @@ export function buildProp(p: Prop): Built | null {
       put(root, new SphereGeometry({ radius: 0.16 }), glow(0xffb54a, 4), 0, 1.7, 0, { shadow: false });
       glows.push({ x: 0, y: 1.75, z: 0, color: 0xffb04a, intensity: 14, range: 8 });
       break;
-    case 'bench':
+    case 'bench': {
+      const nb = natureReady('bench') ? natureFit('bench', 1.15, 'width', Math.PI) : null;
+      if (nb) {
+        root.addChild(nb);
+        break;
+      }
       put(root, box(0.9, 0.08, 0.3), textured(T.planks, 'bn', 1), 0, 0.4, 0);
       put(root, box(0.9, 0.3, 0.06), textured(T.planks, 'bn', 1), 0, 0.65, -0.14);
       put(root, box(0.08, 0.4, 0.28), flat(0x6a4426), -0.38, 0.2, 0);
       put(root, box(0.08, 0.4, 0.28), flat(0x6a4426), 0.38, 0.2, 0);
       break;
+    }
     case 'flowers':
       for (let i = 0; i < 7; i++) {
         const a = i * 0.9 + hash2(p.x, p.y) * 6;
