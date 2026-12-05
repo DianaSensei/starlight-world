@@ -545,6 +545,8 @@ export class Scene3D {
         if (pen && !pen.built) visible = false;
       }
       if (r.visible !== visible) r.visible = visible;
+      // A tree ducking out of the hero's way (fadeCover) shrinks on top of its own size.
+      sc *= e.built.fadeAlpha ?? 1;
       if (e.scale !== sc) {
         e.scale = sc;
         r.scale.set(sc, sc, sc);
@@ -553,7 +555,7 @@ export class Scene3D {
   }
 
   /** Draws the world for a camera centred on ground point (tx, ty) in tiles. */
-  /** Trees between the camera and the player turn see-through, so the hero is never lost behind a crown. */
+  /** Trees between the camera and the player duck down (they shrink toward the ground), so the hero is never lost behind a crown. See-through leaves drew as a white haze, so they shrink instead. */
   private fadeCover(px: number, pz: number, cx: number, cz: number): void {
     const len = Math.hypot(cx, cz) || 1;
     const ux = cx / len;
@@ -566,15 +568,10 @@ export class Scene3D {
       const along = dx * ux + dz * uz;
       const across = Math.abs(dx * uz - dz * ux);
       const cover = along > 0.1 && along < 7 && across < 1.5;
-      const goal = cover ? 0.3 : 1;
+      const goal = cover ? 0.32 : 1;
       const cur = e.built.fadeAlpha ?? 1;
       if (cur === goal) continue;
-      const next = Math.abs(goal - cur) < 0.03 ? goal : cur + (goal - cur) * 0.2;
-      e.built.fadeAlpha = next;
-      for (const m of f) {
-        m.alpha = next;
-        m.alphaMode = next < 0.999 ? 'blend' : 'opaque';
-      }
+      e.built.fadeAlpha = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
     }
   }
 
