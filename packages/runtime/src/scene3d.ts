@@ -33,6 +33,7 @@ import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
 import { buildKayHuman, KAY_LOOKS } from './kayChars';
 import { kayReady, loadKay } from './kay';
 import { buildHero, heroReady, loadHero } from './heroChar';
+import { scale3d } from './quality';
 import { buildReal, getCharStyle, realReady, styleKey } from './realChars';
 import { loadPack } from './pack';
 import { loadAnimals } from './animals';
@@ -141,7 +142,7 @@ export class Scene3D {
     await Promise.race([Promise.all([loadKay(), loadPack(), loadNature(), loadAnimals(), loadHero()]), new Promise((r) => setTimeout(r, 12_000))]);
     patchPixiForCsp();
     const app = new Application();
-    await app.init({ resizeTo: host, backgroundColor: 0x1a2716, antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
+    await app.init({ resizeTo: host, backgroundColor: 0x1a2716, antialias: true, resolution: scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
     app.ticker.stop(); // we render in step with the 2D canvas
     host.appendChild(app.canvas);
     // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
@@ -670,6 +671,11 @@ export class Scene3D {
 
   /** The renderer's own device scale changed with the canvas size: nothing to do, the camera works in CSS px. */
   resize(): void {
+    const host = this.app.canvas.parentElement;
+    if (host) {
+      const r = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1);
+      if (Math.abs(r - this.app.renderer.resolution) > 0.01) this.app.renderer.resolution = r;
+    }
     this.app.resize();
   }
 

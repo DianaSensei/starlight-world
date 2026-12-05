@@ -754,6 +754,12 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       canvas.height = Math.max(1, Math.round(r.height * renderer.scale));
       // Sprites are pre-scaled; blits are 1:1, smoothing only matters for particles.
       ctx.imageSmoothingEnabled = true;
+      // The 3D canvas keeps to its pixel budget when the window grows.
+      try {
+        scene3d?.resize();
+      } catch {
+        // not built yet, or just lost its context
+      }
     };
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
