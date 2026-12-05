@@ -20,6 +20,7 @@ import { PIXEL_SCALE, initialQuality, nativeScale, qualityScales, stepQuality, t
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, findPath, walkable, type Npc, type World } from '@starlight/sim/world/world';
+import { pickBody } from './bodyPick';
 import { npcAtTile, stepNpcs } from './npcMotion';
 
 /** Effects the React layer can trigger in the canvas (level-up text, potion heal…). */
@@ -759,10 +760,33 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
 
     const propById = new Map<string, (typeof world.props)[number]>();
     /** Mouse position → tile under it, using the renderer's camera. */
+    /** The resident or monster whose body is under the pointer in the last tileAt() call (null when none). */
+    let pickedNpc: Npc | null = null;
+    let pickedMon: Monster | null = null;
+    /** Bodies are tall: point at a resident's or monster's head, chest or feet and you get them, not the ground behind. The nearest to the camera wins. */
+    const pickBodies = (mx: number, my: number): void => {
+      const zz = getZoom();
+      const proj = (x: number, y: number) => renderer.tileToView(x, y);
+      const hit = pickBody<{ npc?: Npc; mon?: Monster }>(
+        [
+          ...field.list.filter((m) => m.state !== 'dead').map((m) => ({ item: { mon: m }, x: m.x, y: m.y, halfW: 26, up: 54 })),
+          ...world.npcs.filter((n) => !n.hidden).map((n) => ({ item: { npc: n }, x: n.x, y: n.y, halfW: 22, up: 52 })),
+        ],
+        proj,
+        mx,
+        my,
+        zz,
+      );
+      pickedNpc = hit?.npc ?? null;
+      pickedMon = hit?.mon ?? null;
+    };
     const tileAt = (e: MouseEvent): Vec2 => {
       const r = canvas.getBoundingClientRect();
       const mx = e.clientX - r.left;
       const my = e.clientY - r.top;
+      pickBodies(mx, my);
+      if (pickedNpc) return { x: Math.round(pickedNpc.x), y: Math.round(pickedNpc.y) };
+      if (pickedMon) return { x: Math.round(pickedMon.x), y: Math.round(pickedMon.y) };
       // Trees, rocks, ore and herbs are tall: pointing at the crown or the boulder picks that node, not the ground tile behind it.
       if (renderer.scene3d) {
         const vil = farmRef?.current?.village;
@@ -921,7 +945,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       }
       const t = tileAt(e);
       // A monster under the click: hit it if close, else walk up to it.
-      const mon = field.at(t);
+      const mon = pickedMon ?? field.at(t);
       if (mon) {
         player.farmTarget = null;
         player.talkTo = null;
@@ -936,7 +960,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         return;
       }
       // Residents walk around: a click near one talks to them, before anything else.
-      const npc = npcAtTile(world, t);
+      const npc = pickedMon ? null : pickedNpc ?? npcAtTile(world, t);
       if (npc) {
         player.farmTarget = null;
         const at = { x: Math.round(npc.x), y: Math.round(npc.y) };
