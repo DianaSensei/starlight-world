@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseNpc } from './focusRules';
+import { chooseNpc, neighbourTarget } from './focusRules';
 
 const me = { x: 10, y: 10 };
 const east = { x: 1, y: 0 };
@@ -25,5 +25,19 @@ describe('which resident E means', () => {
     expect(chooseNpc([{ id: 'side', x: 10.3, y: 11.4 }], me, east, true)).toBeNull();
     expect(chooseNpc([{ id: 'ahead', x: 11.4, y: 10.1 }], me, east, true)?.id).toBe('ahead');
     expect(chooseNpc([{ id: 'side', x: 10.3, y: 11.4 }], me, east, false)?.id).toBe('side');
+  });
+});
+
+describe('E beside a station', () => {
+  const bench = (t: { x: number; y: number }) => t.x === 11 && t.y === 10;
+  it('finds a station on a neighbouring tile', () => {
+    expect(neighbourTarget(me, { x: 0, y: -1 }, bench)).toEqual({ x: 11, y: 10 });
+  });
+  it('prefers the one you face', () => {
+    const two = (t: { x: number; y: number }) => (t.x === 11 && t.y === 10) || (t.x === 9 && t.y === 10);
+    expect(neighbourTarget(me, { x: -1, y: 0 }, two)).toEqual({ x: 9, y: 10 });
+  });
+  it('ignores things two tiles away', () => {
+    expect(neighbourTarget({ x: 8, y: 10 }, east, bench)).toBeNull();
   });
 });
