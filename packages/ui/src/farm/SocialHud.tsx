@@ -615,6 +615,9 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
   const drag = useDraggable('goals');
   const steps = C.tutorial;
   let text = '';
+  const inTutorial = v.tutorial < steps.length;
+  const list: { id: string; text: string }[] = inTutorial ? steps.map((t, n) => ({ id: String(n), text: t.text })) : C.chapters[v.story.chapter]?.steps ?? [];
+  const at = inTutorial ? v.tutorial : v.story.step;
   // What the open chip adds: the story so far (a short summary) and how to do the step.
   let summary = '';
   let hint = '';
@@ -650,6 +653,15 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
         {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
         <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
         {way && <div style={{ fontSize: 10.5, color: '#7be0ff', marginTop: 1 }}>◆ {way}</div>}
+        {open && list.length > 1 && (
+          <div style={{ fontSize: 11, marginTop: 5, display: 'grid', gap: 1 }} data-goal-steps>
+            {list.map((st, i) => (
+              <div key={st.id} style={{ color: i < at ? '#7d9a78' : i === at ? '#ffd166' : '#8f8878', textDecoration: i < at ? 'line-through' : 'none' }}>
+                {i < at ? '✓' : i === at ? '▸' : '○'} {i <= at ? st.text : '???'}
+              </div>
+            ))}
+          </div>
+        )}
         {open && summary && <div style={{ fontSize: 11, color: '#d9d0bd', marginTop: 5, lineHeight: 1.45 }}>{summary}</div>}
         {open && hint && (
           <div style={{ fontSize: 11, color: '#9fe39a', marginTop: 5, lineHeight: 1.45 }}>
