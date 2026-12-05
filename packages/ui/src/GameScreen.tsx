@@ -732,6 +732,11 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         e.preventDefault();
         return;
       }
+      if (bagOpen) {
+        setBagOpen(false);
+        e.preventDefault();
+        return;
+      }
       const open = anyDialog;
       closeDialogs();
       if (!open) setMenuOpen(true);
