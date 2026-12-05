@@ -21,6 +21,7 @@ import { convexHull, Renderer, type FrameState, type PlayerView } from './render
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, findPath, walkable, type Npc, type World } from '@starlight/sim/world/world';
 import { pickBody } from './bodyPick';
+import { chooseNpc } from './focusRules';
 import { npcAtTile, stepNpcs } from './npcMotion';
 
 /** Effects the React layer can trigger in the canvas (level-up text, potion heal…). */
@@ -1046,12 +1047,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         npc = npcAtTile(world, cursor);
         tile = cursor;
       } else {
-        let nd = 1.6;
-        for (const n of world.npcs) {
-          if (n.hidden) continue;
-          const d = Math.hypot(n.x - player.x, n.y - player.y);
-          if (d < nd) (npc = n), (nd = d);
-        }
+        npc = chooseNpc(world.npcs, player, dir, isFarmTile(aim));
         if (npc) tile = { x: Math.round(npc.x), y: Math.round(npc.y) };
         else if (isFarmTile(aim)) tile = aim;
         else if (isPlot({ x: px, y: py })) tile = { x: px, y: py };

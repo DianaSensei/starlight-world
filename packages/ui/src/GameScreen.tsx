@@ -1165,7 +1165,7 @@ function Modal({ children, onClose = () => {} }: { children: ReactNode; onClose?
 const KEYS: [string, string][] = [
   ['W A S D / mũi tên', 'Đi lại (hoặc click chuột lên đất). Hướng theo màn hình: W lên, S xuống, A trái, D phải; bấm hai phím để đi chéo.'],
   ['E / Space / Enter', 'Làm việc với ô đang chọn (khung vàng, có gợi ý [E] ngay trên ô): cuốc, gieo, tưới, thu hoạch, chặt cây, đập đá, mở bếp, bàn mộc, đèn, bảng tin; nói chuyện với người ở gần.'],
-  ['Ô nào được chọn?', '1) người ở sát bạn; 2) ô ngay trước mặt theo hướng vừa đi, nếu ở đó có việc để làm; 3) ô ruộng bạn đang đứng. Khung trắng mờ là ô trước mặt; đường chấm vàng nối bạn với ô sẽ được làm.'],
+  ['Ô nào được chọn?', '1) người ở sát bạn hoặc phía trước bạn (người đứng sau lưng, hay đứng lệch sang bên khi trước mặt có việc để làm, thì không giành phím E); 2) ô ngay trước mặt theo hướng vừa đi, nếu ở đó có việc để làm; 3) ô ruộng bạn đang đứng. Khung trắng mờ là ô trước mặt; đường chấm vàng nối bạn với ô sẽ được làm.'],
   ['Cuộn chuột', 'Phóng to / thu nhỏ camera (cảnh 3D); cũng có nút ＋ －. Mức zoom được nhớ.'],
   ['Shift + Q · Shift + E · [ · ]', 'Xoay camera 90° sang trái / phải (cảnh 3D); cũng có hai nút ↺ ↻ trên thanh bên trái. Q và E thường vẫn là đổi hạt giống và hành động.'],
   ['Shift + hướng', 'Con trỏ tự do (khung xanh): chọn ô bất kỳ như dùng chuột; E để đi tới và làm. Esc hoặc đi bình thường để bỏ con trỏ.'],
