@@ -11,6 +11,8 @@ export interface OtherPlayer {
   name: string;
   x: number;
   y: number;
+  /** What they just said in chat (shown as a bubble over their head for a few seconds). */
+  say?: string;
 }
 
 const TUNICS = ['#3d6fb5', '#b5483d', '#4f9d5d', '#8a5ab5', '#c9893d', '#3d9da8', '#b5527f', '#7d8a3d'];
