@@ -106,7 +106,8 @@ interface Layer {
 export class GroundWeather {
   private readonly root = new Container3D();
   private readonly layers: { snow: Layer; wet: Layer; puddle: Layer; sunA: Layer; sunB: Layer };
-  private level: GroundWeatherTarget = { wet: 0, snow: 0, sun: 0 };
+  /** How wet / snowy / sunny the ground is right now (eased). */
+  level: GroundWeatherTarget = { wet: 0, snow: 0, sun: 0 };
   private t = 0;
   private ripple = 0;
 
