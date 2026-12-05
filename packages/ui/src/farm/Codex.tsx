@@ -69,15 +69,15 @@ export function CodexDialog({ v, onClose }: { v: VillageState; onClose(): void }
   const got = entries.filter(unlocked).length;
   return (
     <DialogShell width={700} onClose={onClose} label="Sổ tay">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-        <span style={{ display: 'flex', gap: 4 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '4px 12px', marginBottom: 6 }}>
+        <span style={{ display: 'flex', gap: 4, flex: 'none' }}>
           {(['codex', 'ach'] as const).map((id) => (
-            <button key={id} type="button" onClick={() => setView(id)} style={{ border: 'none', borderRadius: 8, padding: '3px 12px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: view === id ? '#5a4a28' : '#2a241c', color: view === id ? '#ffd166' : '#bfb6a3' }}>
+            <button key={id} type="button" onClick={() => setView(id)} style={{ border: 'none', borderRadius: 8, padding: '3px 12px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap', background: view === id ? '#5a4a28' : '#2a241c', color: view === id ? '#ffd166' : '#bfb6a3' }}>
               {id === 'codex' ? '📖 Sổ tay' : `🏆 Thành tựu ${doneCount}/${ACHIEVEMENTS.length}`}
             </button>
           ))}
         </span>
-        <span style={{ fontSize: 11, color: '#9a917f' }}>
+        <span style={{ fontSize: 11, color: '#9a917f', flex: '1 1 240px', minWidth: 0, textAlign: 'right' }}>
           {view === 'codex' ? `đã mở ${got}/${total} · món nào bạn từng có (hoặc quái từng hạ) sẽ hiện chi tiết` : 'tính từ tiến trình của bạn, không cần nhận'} · <KeyCap>N</KeyCap>
         </span>
       </div>
