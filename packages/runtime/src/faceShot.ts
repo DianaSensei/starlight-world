@@ -21,11 +21,28 @@ let busy: FaceStyle | null = null;
 /** Frame: where the head's middle is, as a share of the model's height from its top, and the half-height of the shot. */
 const FRAME: Record<FaceStyle, { down: number; half: number }> = { real: { down: 0.17, half: 0.2 }, chibi: { down: 0.25, half: 0.27 } };
 
-/** Photographs a model's head into a data URL: a throwaway view, one light, the camera on the head. */
-async function photograph(model: Model3D, w: number, h: number, f: { down: number; half: number }): Promise<string> {
-  patchPixiForCsp();
-  const app = new Application();
-  try {
+interface Studio {
+  app: Application;
+  view: View3D;
+}
+let studio: Studio | null = null;
+/** One photograph at a time: they share one throwaway view. */
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * The throwaway view, built once and kept. Tearing a view down (`app.destroy`) after a portrait destroyed geometry
+ * the world's own characters share with the model (the KayKit sources), and the main 3D scene then died with
+ * "reading 'aNormal'" the next time it drew a character, which showed as the world freezing or dropping to 2D after
+ * clicking a resident. Nothing here is ever destroyed, so shared geometry cannot be.
+ */
+async function getStudio(w: number, h: number): Promise<Studio> {
+  if (studio) {
+    const gl = (studio.app.renderer as { gl?: WebGLRenderingContext }).gl;
+    if (gl?.isContextLost?.()) studio = null; // the GPU took its context back: build a new one (the old is left alone)
+  }
+  if (!studio) {
+    patchPixiForCsp();
+    const app = new Application();
     await app.init({ width: w, height: h, backgroundColor: 0x27323f, antialias: true, resolution: 2, preference: 'webgl' });
     app.ticker.stop();
     const view = new View3D({ autoResize: false, toneMapping: 'aces', exposure: 1, environment: { skyColor: 0xdfe8ff, groundColor: 0x6a5a40, intensity: 1.1 }, background: 0x27323f });
@@ -33,26 +50,38 @@ async function photograph(model: Model3D, w: number, h: number, f: { down: numbe
     view.camera.near = 0.01;
     view.camera.far = 50;
     app.stage.addChild(view);
-    view.setSize(w, h);
     const sun = new DirectionalLight({ color: 0xfff0d8, intensity: 2.6 });
     sun.rotation.set(-0.35, 0.4, 0);
-    view.root.addChild(model, sun);
-    const b = model.getLocalBounds();
-    const mh = b.max.y - b.min.y;
-    const cy = b.max.y - mh * f.down;
-    const cx = (b.min.x + b.max.x) / 2;
-    const cz = (b.min.z + b.max.z) / 2;
-    view.camera.orthographicSize = mh * f.half;
-    view.camera.position.set(cx, cy, cz + mh * 2);
-    view.camera.lookAt({ x: cx, y: cy, z: cz });
-    app.render();
-    return (app.canvas as HTMLCanvasElement).toDataURL('image/png');
-  } finally {
-    // Take the model out first: tearing the throwaway app down with its children also destroyed geometry the world's own
-    // characters share (the KayKit sources), and the main 3D scene then died with "reading 'aNormal'" when the next portrait was shot.
-    model.parent?.removeChild(model);
-    app.destroy(true);
+    view.root.addChild(sun);
+    studio = { app, view };
   }
+  studio.app.renderer.resize(w, h);
+  studio.view.setSize(w, h);
+  return studio;
+}
+
+/** Photographs a model's head into a data URL: the throwaway view, one light, the camera on the head. */
+function photograph(model: Model3D, w: number, h: number, f: { down: number; half: number }): Promise<string> {
+  const job = queue.then(async () => {
+    const { app, view } = await getStudio(w, h);
+    view.root.addChild(model);
+    try {
+      const b = model.getLocalBounds();
+      const mh = b.max.y - b.min.y;
+      const cy = b.max.y - mh * f.down;
+      const cx = (b.min.x + b.max.x) / 2;
+      const cz = (b.min.z + b.max.z) / 2;
+      view.camera.orthographicSize = mh * f.half;
+      view.camera.position.set(cx, cy, cz + mh * 2);
+      view.camera.lookAt({ x: cx, y: cy, z: cz });
+      app.render();
+      return (app.canvas as HTMLCanvasElement).toDataURL('image/png');
+    } finally {
+      view.root.removeChild(model);
+    }
+  });
+  queue = job.catch(() => undefined);
+  return job;
 }
 
 async function shoot(style: FaceStyle): Promise<string | null> {
