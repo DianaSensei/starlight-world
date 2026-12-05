@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The rig builder pulls in inlined GLB imports that vitest cannot parse; these tests never build a figure.
+vi.mock('./rigged', () => ({ buildRig: () => null }));
+
 import { getCharStyle, realReady, setCharStyle, styleKey } from './realChars';
 
 describe('character style', () => {
