@@ -32,7 +32,7 @@ const CAPS: Record<string, { w: number; thick: number; drop: number }> = {
   rock: { w: 0.4, thick: 0.1, drop: 0.12 },
 };
 const capGeometry = new SphereGeometry({ radius: 1 });
-const capMaterial = new Material3D({ baseColor: [0.9, 0.94, 0.99] as never, roughness: 0.95, metallic: 0, emissive: { color: 0xdfe9ff, strength: 0.12 } });
+const capMaterial = new Material3D({ baseColor: [0.9, 0.94, 1] as never, roughness: 0.9, metallic: 0, emissive: { color: 0xdfe9ff, strength: 0.06 } });
 
 export class SurfaceWeather {
   private readonly caps: { mesh: Mesh3D; rx: number; ry: number; rz: number }[] = [];
@@ -54,14 +54,20 @@ export class SurfaceWeather {
     const w = max.x - min.x;
     const d = max.z - min.z;
     if (!(w > 0.2) || !(d > 0.2) || !Number.isFinite(max.y)) return;
-    const rx = Math.min(w, d * 1.3) * spec.w * 0.85;
-    const rz = Math.min(d, w * 1.3) * spec.w * 0.85;
+    // Snow lies along the ridge of a roof: long on the longer side, narrow across it (a round cap would read as a white disc).
+    const long = Math.max(w, d);
+    const short = Math.min(w, d);
+    const alongX = w >= d;
+    const rLong = long * spec.w * 0.9;
+    const rShort = short * spec.w * (kind === 'tree' || kind === 'rock' ? 1 : 0.5);
+    const rx = alongX ? rLong : rShort;
+    const rz = alongX ? rShort : rLong;
     const mesh = new Mesh3D({ geometry: capGeometry, material: capMaterial, castShadow: false, receiveShadow: false });
     mesh.position.set((min.x + max.x) / 2, max.y - (max.y - min.y) * spec.drop, (min.z + max.z) / 2);
     mesh.scale.set(rx, 0.0001, rz);
     mesh.visible = false;
     root.addChild(mesh);
-    this.caps.push({ mesh, rx, ry: spec.thick * 0.65, rz });
+    this.caps.push({ mesh, rx, ry: spec.thick, rz });
   }
 
   private readonly seen = new Set<Material3D>();
@@ -100,7 +106,7 @@ export class SurfaceWeather {
     this.applied = { wet, snow };
     for (const t of this.list) {
       const dark = mix(1, WET_DARK, wet);
-      const s = snow * 0.4;
+      const s = snow * 0.55;
       t.mat.baseColor = [mix(t.rgb[0] * dark, SNOW[0], s), mix(t.rgb[1] * dark, SNOW[1], s), mix(t.rgb[2] * dark, SNOW[2], s)] as never;
       if (t.emissive && t.mat.emissive) t.mat.emissive.strength = snow * 0.35;
       t.mat.roughness = mix(t.rough, Math.min(t.rough, 0.42), wet);

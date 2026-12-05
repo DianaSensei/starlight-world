@@ -50,6 +50,16 @@ describe('village', () => {
     }
   });
 
+  it('residents gathering at the market stand apart, and not behind the stall counter', () => {
+    const spots = CONTENT.residents.filter((r) => r.places.market[0] < 30).map((r) => ({ id: r.id, x: r.places.market[0], y: r.places.market[1] }));
+    expect(spots.length).toBeGreaterThan(5);
+    for (const a of spots) {
+      expect(walkable(world, a.x, a.y), a.id).toBe(true);
+      for (const b of spots) if (a.id < b.id) expect(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)), `${a.id} / ${b.id}`).toBeGreaterThanOrEqual(2);
+    }
+    expect(walkable(world, 17, 12)).toBe(false);
+  });
+
   it('residents follow their schedule and reach the place', () => {
     const w = buildVillage();
     const healer = CONTENT.residentById.get('healer')!;
