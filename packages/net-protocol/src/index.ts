@@ -45,7 +45,9 @@ export type ClientMessage =
   | { t: 'move'; seq: number; x: number; y: number }
   | { t: 'ping'; n: number }
   /** The player's own settings (HUD places, zoom, ...), kept by the server with the character. Replaces the whole set. */
-  | { t: 'prefs'; prefs: Prefs };
+  | { t: 'prefs'; prefs: Prefs }
+  /** Say something to the other players in the room. The server cleans it, limits the pace and tags the sender. */
+  | { t: 'chat'; text: string };
 
 /** Small string settings of one player, by key. See `parsePrefs` for the limits. */
 export type Prefs = Record<string, string>;
@@ -79,6 +81,8 @@ export type ServerMessage =
   /** The server rejected a move: snap to this position. */
   | { t: 'correct'; seq: number; x: number; y: number }
   | { t: 'pong'; n: number }
+  /** A line somebody said. `id` is the sender's player id, `name` the name they joined with. */
+  | { t: 'chat'; id: string; name: string; text: string }
   | { t: 'error'; code: ProtocolErrorCode; message: string };
 
 export interface PlayerView {
@@ -86,6 +90,18 @@ export interface PlayerView {
   name: string;
   x: number;
   y: number;
+}
+
+/** Longest chat line, in characters. */
+export const MAX_CHAT_CHARS = 160;
+
+/** A chat line made safe to show: control characters become spaces, runs of spaces collapse, the ends are trimmed and it is cut at MAX_CHAT_CHARS. Null when nothing is left. */
+export function cleanChatText(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  // eslint-disable-next-line no-control-regex
+  const t = raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  return Array.from(t).slice(0, MAX_CHAT_CHARS).join('').trim() || null;
 }
 
 export type ProtocolErrorCode = 'bad-message' | 'version' | 'not-joined' | 'room-full' | 'forbidden' | 'internal';
@@ -122,6 +138,12 @@ export function parseClientMessage(raw: unknown): Parsed {
       const prefs = parsePrefs(v.prefs);
       if (!prefs) return { ok: false, message: 'prefs is invalid' };
       return { ok: true, msg: { t: 'prefs', prefs } };
+    }
+    case 'chat': {
+      const text = cleanChatText(v.text);
+      if (text === null) return { ok: false, message: 'chat.text is empty' };
+      if ((v.text as string).length > MAX_CHAT_CHARS * 8) return { ok: false, message: 'chat.text is too long' };
+      return { ok: true, msg: { t: 'chat', text } };
     }
     case 'move': {
       if (!Number.isSafeInteger(v.seq) || (v.seq as number) < 0) return { ok: false, message: 'move.seq must be a non-negative integer' };
