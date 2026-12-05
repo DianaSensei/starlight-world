@@ -77,7 +77,10 @@ const DETAIL_TILES = 3;
 /** The second, slower repeat, in tiles (not a multiple of the first, so the tiling does not show). */
 const DETAIL_TILES_FAR = 7.3;
 /** How far the pattern moves the brightness, per standard deviation of the texture (0.1 = ±10%; a real grass photo is only ±5% across its own mean, so it is stretched). */
-const DETAIL_AMP = 0.24;
+const DETAIL_AMP = 0.14;
+
+/** Samples of the pattern per tile: well below the painted 24 px, so it reads as soft clumps of lighter and darker grass instead of photographic speckle (which looks dirty next to the game's clean, warm shapes). */
+const DETAIL_RES = 9;
 
 /** Averages an n×n map down to m×m (so every painted pixel gets the mean of the texels under it, not one noisy sample) and standardises it. */
 function shrink(lum: Float32Array, n: number, m: number): Float32Array {
@@ -129,8 +132,8 @@ function decode(url: string): Promise<Detail> {
       }
       const mean = sum / (n * n) || 1;
       for (let i = 0; i < n * n; i++) lum[i] /= mean;
-      const na = Math.round(TEX_PER_TILE * DETAIL_TILES);
-      const nb = Math.round(TEX_PER_TILE * DETAIL_TILES_FAR);
+      const na = Math.round(DETAIL_RES * DETAIL_TILES);
+      const nb = Math.round(DETAIL_RES * DETAIL_TILES_FAR);
       resolve({ a: shrink(lum, n, na), na, b: shrink(lum, n, nb), nb, mean: [r / (n * n), gr / (n * n), b / (n * n)] });
     };
     img.onerror = () => reject(new Error('ground detail failed to load'));
@@ -258,9 +261,22 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       const dt = details?.get(kind);
       if (dt) {
         // Borrow the pattern of a real surface: two repeats at different scales, so the tiling does not show.
-        const ix = (t: number, m: number): number => (((Math.floor(t * TEX_PER_TILE) % m) + m) % m);
-        const za = dt.a[ix(v, dt.na) * dt.na + ix(u, dt.na)];
-        const zb = dt.b[ix(v + 0.37, dt.nb) * dt.nb + ix(u + 0.61, dt.nb)];
+        const at = (m: Float32Array, nn: number, uu: number, vv: number): number => {
+          const x = uu * DETAIL_RES - 0.5;
+          const y = vv * DETAIL_RES - 0.5;
+          const x0 = Math.floor(x);
+          const y0 = Math.floor(y);
+          const fx = x - x0;
+          const fy = y - y0;
+          const w = (k: number): number => ((k % nn) + nn) % nn;
+          const p00 = m[w(y0) * nn + w(x0)];
+          const p10 = m[w(y0) * nn + w(x0 + 1)];
+          const p01 = m[w(y0 + 1) * nn + w(x0)];
+          const p11 = m[w(y0 + 1) * nn + w(x0 + 1)];
+          return (p00 * (1 - fx) + p10 * fx) * (1 - fy) + (p01 * (1 - fx) + p11 * fx) * fy;
+        };
+        const za = at(dt.a, dt.na, u, v);
+        const zb = at(dt.b, dt.nb, u + 0.61, v + 0.37);
         const f = 1 + (za * 0.65 + zb * 0.35) * DETAIL_AMP * 1.35;
         col = [col[0] * f, col[1] * f, col[2] * f];
       }
