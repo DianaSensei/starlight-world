@@ -90,13 +90,14 @@ interface Bill {
 }
 
 /**
- * Trees and tall props duck down only when they really stand in front of the hero: no further than this many
+ * Trees fade (and tall props duck down) only when they really stand in front of the hero: no further than this many
  * tiles toward the camera (a 3 tile crown seen from 30° hides ground about 5 tiles behind it), and no wider than a
  * crown plus half the hero across. They used to shrink up to 1.5 tiles to the side, which made trees beside the hero
  * shrink for no reason, and down to a third of their size, which looked like a glitch.
  */
 const DUCK_ALONG = 5;
 const DUCK_ACROSS = 0.9;
+const TREE_ALPHA = 0.35;
 const DUCK_SIZE = 0.5;
 
 export class Scene3D {
@@ -573,8 +574,7 @@ export class Scene3D {
         if (pen && !pen.built) visible = false;
       }
       if (r.visible !== visible) r.visible = visible;
-      // A tree ducking out of the hero's way (fadeCover) shrinks on top of its own size.
-      sc *= e.built.fadeAlpha ?? 1;
+      // Only resource nodes and pens change size here; covering trees fade instead (fadeCover).
       if (e.scale !== sc) {
         e.scale = sc;
         r.scale.set(sc, sc, sc);
@@ -583,7 +583,7 @@ export class Scene3D {
   }
 
   /** Draws the world for a camera centred on ground point (tx, ty) in tiles. */
-  /** Trees between the camera and the player duck down (they shrink toward the ground), so the hero is never lost behind a crown. See-through leaves drew as a white haze, so they shrink instead. */
+  /** Trees between the camera and the player fade to TREE_ALPHA (own per-tree materials, blended only while faded), so the hero is never lost behind a crown. */
   private decorDucks: Duck[] = [];
   private fadeCover(px: number, pz: number, cx: number, cz: number): void {
     const len = Math.hypot(cx, cz) || 1;
@@ -597,10 +597,15 @@ export class Scene3D {
       const along = dx * ux + dz * uz;
       const across = Math.abs(dx * uz - dz * ux);
       const cover = along > 0.1 && along < DUCK_ALONG && across < DUCK_ACROSS;
-      const goal = cover ? DUCK_SIZE : 1;
+      const goal = cover ? TREE_ALPHA : 1;
       const cur = e.built.fadeAlpha ?? 1;
       if (cur === goal) continue;
-      e.built.fadeAlpha = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
+      const next = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
+      e.built.fadeAlpha = next;
+      for (const m of f) {
+        m.alpha = next;
+        m.alphaMode = next < 0.999 ? 'blend' : 'opaque';
+      }
     }
     // Tall set dressing (the market stall, kegs, lanterns) ducks the same way.
     for (const d of this.decorDucks) {
