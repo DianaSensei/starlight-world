@@ -595,6 +595,8 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   // Every action has a key: the mouse is optional.
   const onKeyDown = (e: KeyboardEvent) => {
     if (isFormField(e.target)) return; // typing in a field is not a game key
+    // A full-screen story scene listens on the window for 1–9, Space and Enter: the game must not swallow them first (stopPropagation here would stop them reaching it).
+    if (scene) return;
     const k = e.key.toLowerCase();
     const onButton = e.target instanceof HTMLButtonElement;
     if ((e.ctrlKey || e.metaKey) && k === 's') {
