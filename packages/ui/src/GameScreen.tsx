@@ -11,6 +11,7 @@ import { chip, panel } from './ItemTooltip';
 import { useEnter, type EnterKind } from './useEnter';
 import { STAR_COLOR } from './farm/FarmHud';
 import { FarmLayer } from './farm/FarmLayer';
+import { resetHudPlaces } from './farm/useDraggable';
 import { DialogShell, focusFirst, isFormField, useInputModeTracking } from './farm/DialogShell';
 import { useTrading } from './farm/useTrading';
 import { useUpdates, type UpdateState } from './farm/useUpdates';
@@ -1085,6 +1086,14 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
               Đồ hoạ: {RENDER_QUALITIES.find((q) => q.id === renderQuality)?.name} ↻
             </SmallButton>
             <SmallButton onClick={() => (setMenuOpen(false), setShowStats((v) => !v))}>Hiện/ẩn FPS (F3)</SmallButton>
+            <SmallButton
+              onClick={() => {
+                resetHudPlaces();
+                flash('Đã đặt lại vị trí các bảng');
+              }}
+            >
+              Đặt lại vị trí các bảng
+            </SmallButton>
             <SmallButton onClick={onExit}>Lưu và thoát</SmallButton>
           </div>
           <div style={{ fontSize: 11, color: '#9a917f', marginTop: 10 }}>
