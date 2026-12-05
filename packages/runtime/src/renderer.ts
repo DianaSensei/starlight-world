@@ -305,6 +305,7 @@ export class Renderer {
   private player!: CharacterAnim;
   /** The 3D world, once it is up: ground, props and light come from it, and sprites stand in it as billboards. */
   scene3d: Scene3D | null = null;
+  private render3dFails = 0;
   private npcFrames = new Map<string, CharacterAnim>();
   /** Walk state of other players, by id. */
   private otherMotion = new Map<string, OtherMotion>();
@@ -1505,7 +1506,18 @@ export class Renderer {
       sc3.setSky(this.sky === 'rain' ? (this.env.storm ? 0.95 : 0.75) : this.sky === 'cloudy' ? 0.5 : 0.1, (x, z) => (this.sky === 'rain' && this.rainAreas.has(areaAt(world3.regionAt, world3.width, x, z)) ? 1 : 0));
       // The ground shows the weather: wet and puddles in rain, snow in a blizzard (a dusting all winter), light pools in clear daytime.
       sc3.setGroundWeather({ wet: this.env.rain ? 1 : 0, snow: this.env.snow ? 1 : this.env.season === 3 ? 0.45 : 0, sun: this.sky === 'sun' ? Math.max(0, 1 - this.env.night * 2.2) : 0 });
-      sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, getViewAngle());
+      try {
+        sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, getViewAngle());
+        this.render3dFails = 0;
+      } catch (e) {
+        // A 3D frame that keeps failing leaves an empty world under the HUD: after a few in a row, draw in 2D instead.
+        if (++this.render3dFails >= 20) {
+          console.warn('[starlight-world] 3D rendering keeps failing, drawing in 2D', e);
+          this.scene3d = null;
+          this.render3dFails = 0;
+          this.floatText('3D bị lỗi — đang vẽ 2D', '#ff9f8a', { x: g.x, y: g.y }, true);
+        }
+      }
     }
 
     // 3b. Sky: darken for night and bad weather with one multiply fill, so
