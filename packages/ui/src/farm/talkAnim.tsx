@@ -23,7 +23,9 @@ export function TalkStyles() {
       @keyframes vrpg-pop { from { opacity: 0; transform: translateY(4px) scale(.97); } to { opacity: 1; transform: none; } }
       @keyframes vrpg-fade { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
       @keyframes vrpg-talk { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-      @media (prefers-reduced-motion: reduce) { .vrpg-anim { animation: none !important; } }
+      .vrpg-opt { transition: background .12s, padding-left .12s; }
+      .vrpg-opt:not(:disabled):hover, .vrpg-opt:not(:disabled):focus-visible { background: #4a3a1c !important; padding-left: 16px !important; outline: none; }
+      @media (prefers-reduced-motion: reduce) { .vrpg-anim, .vrpg-opt { animation: none !important; } }
     `}</style>
   );
 }

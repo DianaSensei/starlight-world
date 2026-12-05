@@ -32,18 +32,30 @@ const bubble = (mine: boolean) => ({
   fontStyle: mine ? ('normal' as const) : ('italic' as const),
 });
 
+/** The answers form one framed list of rows (a menu), the way old RPGs lay out replies. */
+const optionList = {
+  display: 'grid',
+  border: '1px solid #4a3d20',
+  borderRadius: 8,
+  overflow: 'hidden',
+  background: '#1a1714',
+} as const;
+
 const answer = (disabled: boolean, story: boolean) => ({
   background: '#2a2418',
+  borderTop: '1px solid #3a3020',
+  borderLeft: story && !disabled ? '3px solid #ffd166' : '3px solid transparent',
   color: disabled ? '#7a7264' : story ? '#ffd166' : '#e8e2d4',
-  borderRadius: 8,
-  padding: '8px 12px',
+  borderRadius: 0,
+  padding: '9px 12px',
   fontFamily: 'inherit',
   fontSize: 13,
   lineHeight: 1.45,
   width: '100%',
   textAlign: 'left' as const,
   cursor: disabled ? 'default' : 'pointer',
-  border: 'none',
+  borderRight: 'none',
+  borderBottom: 'none',
 });
 
 export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: VillageState; npc: string; greeting: string; onChoose(dialogue: string, node: string, choice: number): boolean; /** The resident's face and whether they are speaking, for the portrait. */ onFace?(mood: Mood, speaking: boolean): void }) {
@@ -116,11 +128,11 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
         })}
       </div>
       {typing ? null : d && node ? (
-        <div style={{ display: 'grid', gap: 4 }}>
+        <div style={optionList}>
           {visibleChoices(v, d, node, C).map(({ c, i }, pos) => {
             const block = choiceBlock(v, d, c, C);
             return (
-              <button key={`${node}:${i}`} type="button" className="vrpg-anim" disabled={!!block} title={block ?? undefined} onClick={() => choose(i)} style={{ ...answer(!!block, !!c.end), ...(anim ? fadeIn(i) : null) }}>
+              <button key={`${node}:${i}`} type="button" className="vrpg-anim vrpg-opt" disabled={!!block} title={block ?? undefined} onClick={() => choose(i)} style={{ ...answer(!!block, !!c.end), ...(anim ? fadeIn(i) : null) }}>
                 {c.end ? '▸ ' : `${pos + 1}. `}
                 {c.text}
                 {c.cost ? <span style={{ marginLeft: 6, fontSize: 11, color: block ? '#ff8a7a' : '#ffd166' }}>({[c.cost.gold ? `${c.cost.gold} ●` : '', ...Object.entries(c.cost.items ?? {}).map(([k, n]) => `${n} ${itemName(k, C)}`)].filter(Boolean).join(', ')})</span> : null}
@@ -130,9 +142,9 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
           })}
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: 4 }}>
+        <div style={optionList}>
           {left && d && (
-            <button type="button" onClick={resume} style={answer(false, true)}>
+            <button type="button" className="vrpg-opt" onClick={resume} style={answer(false, true)}>
               ❗ Nói tiếp chuyện lúc nãy
             </button>
           )}
@@ -143,7 +155,7 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
                   ✓ {t.ask} <span style={{ fontSize: 11 }}>(đã hỏi hôm nay)</span>
                 </button>
               ) : (
-                <button key={i} type="button" onClick={() => ask(t)} style={answer(false, false)}>
+                <button key={i} type="button" className="vrpg-opt" onClick={() => ask(t)} style={answer(false, false)}>
                   💬 {t.ask}
                 </button>
               )
