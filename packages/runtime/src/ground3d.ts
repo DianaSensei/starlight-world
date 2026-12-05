@@ -77,7 +77,11 @@ const DETAIL_TILES = 3;
 /** The second, slower repeat, in tiles (not a multiple of the first, so the tiling does not show). */
 const DETAIL_TILES_FAR = 7.3;
 /** How far the pattern moves the brightness, per standard deviation of the texture (0.1 = ±10%; a real grass photo is only ±5% across its own mean, so it is stretched). */
-const DETAIL_AMP = 0.24;
+const DETAIL_AMP = 0.1;
+/** Softness: the pattern is blurred by this many texels, so it reads as soft patches of light and shade, not photo grain. */
+const DETAIL_BLUR = 3;
+/** Light patches lean warm and dark ones cool, by this much of the brightness change (the game's look is warm). */
+const DETAIL_TINT = 0.3;
 
 /** Averages an n×n map down to m×m (so every painted pixel gets the mean of the texels under it, not one noisy sample) and standardises it. */
 function shrink(lum: Float32Array, n: number, m: number): Float32Array {
@@ -96,6 +100,24 @@ function shrink(lum: Float32Array, n: number, m: number): Float32Array {
     out[i] /= cnt[i] || 1;
     sum += out[i];
   }
+  const mean = sum / out.length;
+  let v = 0;
+  for (let i = 0; i < out.length; i++) v += (out[i] - mean) ** 2;
+  const sd = Math.sqrt(v / out.length) || 1;
+  for (let i = 0; i < out.length; i++) out[i] = Math.max(-2.5, Math.min(2.5, (out[i] - mean) / sd));
+  return out;
+}
+
+/** Box blur that wraps around, so a repeating pattern stays seamless; `r` in texels. */
+function blurWrap(a: Float32Array, m: number, r: number): Float32Array {
+  if (r <= 0) return a;
+  const tmp = new Float32Array(m * m);
+  const out = new Float32Array(m * m);
+  const w = 2 * r + 1;
+  for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { let t = 0; for (let k = -r; k <= r; k++) t += a[y * m + ((x + k + m * 4) % m)]; tmp[y * m + x] = t / w; }
+  for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { let t = 0; for (let k = -r; k <= r; k++) t += tmp[((y + k + m * 4) % m) * m + x]; out[y * m + x] = t / w; }
+  let sum = 0;
+  for (let i = 0; i < out.length; i++) sum += out[i];
   const mean = sum / out.length;
   let v = 0;
   for (let i = 0; i < out.length; i++) v += (out[i] - mean) ** 2;
@@ -131,7 +153,7 @@ function decode(url: string): Promise<Detail> {
       for (let i = 0; i < n * n; i++) lum[i] /= mean;
       const na = Math.round(TEX_PER_TILE * DETAIL_TILES);
       const nb = Math.round(TEX_PER_TILE * DETAIL_TILES_FAR);
-      resolve({ a: shrink(lum, n, na), na, b: shrink(lum, n, nb), nb, mean: [r / (n * n), gr / (n * n), b / (n * n)] });
+      resolve({ a: blurWrap(shrink(lum, n, na), na, DETAIL_BLUR), na, b: blurWrap(shrink(lum, n, nb), nb, DETAIL_BLUR), nb, mean: [r / (n * n), gr / (n * n), b / (n * n)] });
     };
     img.onerror = () => reject(new Error('ground detail failed to load'));
     img.src = url;
@@ -261,8 +283,8 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
         const ix = (t: number, m: number): number => (((Math.floor(t * TEX_PER_TILE) % m) + m) % m);
         const za = dt.a[ix(v, dt.na) * dt.na + ix(u, dt.na)];
         const zb = dt.b[ix(v + 0.37, dt.nb) * dt.nb + ix(u + 0.61, dt.nb)];
-        const f = 1 + (za * 0.65 + zb * 0.35) * DETAIL_AMP * 1.35;
-        col = [col[0] * f, col[1] * f, col[2] * f];
+        const z = (za * 0.65 + zb * 0.35) * DETAIL_AMP * 1.35;
+        col = [col[0] * (1 + z * (1 + DETAIL_TINT)), col[1] * (1 + z), col[2] * (1 + z * (1 - DETAIL_TINT * 1.5))];
       }
       // a darker rim and a lighter fringe along borders between kinds
       const e = 0.07;
