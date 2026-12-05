@@ -111,6 +111,19 @@ export function compassWord(dx: number, dy: number): string {
 }
 
 /**
+ * The same heading as the player sees it on screen, which follows the view angle (the default view is turned 45°,
+ * so world north is not screen-up). `screen` is the heading after `rotateDelta`; down on screen is +y.
+ */
+export function screenWord(dx: number, dy: number, rotate: (dx: number, dy: number) => { x: number; y: number }): string {
+  const r = rotate(dx, dy);
+  const sx = r.x - r.y;
+  const sy = (r.x + r.y) / 2;
+  const names = ['bên phải', 'phía dưới bên phải', 'phía dưới', 'phía dưới bên trái', 'bên trái', 'phía trên bên trái', 'phía trên', 'phía trên bên phải'];
+  const a = Math.atan2(sy, sx); // 0 = screen right, +π/2 = screen down
+  return names[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+}
+
+/**
  * Where the goal on the card wants the player right now: the tutorial's own step on the first day (talk to a
  * resident, the home plot, a workbench or the stove), otherwise the story step's place, monster zone, puzzle or
  * the resident who gives it. Null when the step has no place (build, have, flags set anywhere).

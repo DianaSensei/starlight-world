@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT as C } from '@starlight/content/content';
 import { buildVillage } from './world/world';
-import { compassWord, goalTarget } from './quests';
+import { compassWord, goalTarget, screenWord } from './quests';
+import { rotateDelta } from './world/iso';
 
 const W = buildVillage();
 const at = (tutorial: number, chapter = 0, step = 0) => ({ tutorial, story: { chapter, step } });
@@ -35,5 +36,15 @@ describe('goal compass', () => {
   it('has no target when the step has no place', () => {
     const build = C.chapters.flatMap((c, ci) => c.steps.map((s, si) => ({ s, ci, si }))).find(({ s }) => s.check.built && !s.giver)!;
     expect(goalTarget(at(C.tutorial.length, build.ci, build.si), W, C)).toBeNull();
+  });
+});
+
+describe('screenWord', () => {
+  it('names the heading as drawn: world south-west is screen left, north-east screen right (default view)', () => {
+    expect(screenWord(-5, 5, rotateDelta)).toBe('bên trái');
+    expect(screenWord(5, -5, rotateDelta)).toBe('bên phải');
+    expect(screenWord(5, 5, rotateDelta)).toBe('phía dưới');
+    expect(screenWord(-5, -5, rotateDelta)).toBe('phía trên');
+    expect(screenWord(0, -5, rotateDelta)).toBe('phía trên bên phải');
   });
 });

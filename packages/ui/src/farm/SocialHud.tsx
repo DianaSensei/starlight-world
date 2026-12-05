@@ -10,7 +10,8 @@ import { Portrait } from './Portrait';
 import { ConversationPane } from './Conversation';
 import { QuestPane } from './QuestPane';
 import { TalkStyles, animationsOn, talking } from './talkAnim';
-import { compassWord, goalTarget, questsFor } from '@starlight/sim/quests';
+import { goalTarget, questsFor, screenWord } from '@starlight/sim/quests';
+import { rotateDelta } from '@starlight/sim/world/iso';
 import type { World } from '@starlight/sim/world/world';
 import type { Mood } from '@starlight/runtime/portrait';
 import { dialogueFor } from '@starlight/sim/dialogue';
@@ -605,7 +606,7 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
       const dx = tx - me.x;
       const dy = ty - me.y;
       const d = Math.hypot(dx, dy);
-      setWay(d < 3 ? 'ngay đây' : `${Math.round(d)} ô về phía ${compassWord(dx, dy)}`);
+      setWay(d < 3 ? 'ngay đây' : `${Math.round(d)} ô ${screenWord(dx, dy, rotateDelta)}`);
     };
     tick();
     const id = setInterval(tick, 500);
