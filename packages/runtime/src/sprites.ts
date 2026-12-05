@@ -1599,9 +1599,9 @@ export function gemSprite(scale: number, color: string): Sprite {
 }
 
 /** "!" speech bubble shown over NPCs you can talk to. */
-export function talkSprite(scale: number): Sprite {
+export function talkSprite(scale: number, quest = false): Sprite {
   return makeSprite(scale, { left: 11, right: 11, top: 13, bottom: 13 }, (ctx) => {
-    ctx.fillStyle = '#fff6d8';
+    ctx.fillStyle = quest ? '#ffd25a' : '#fff6d8';
     ctx.strokeStyle = 'rgba(30,20,10,0.85)';
     ctx.lineWidth = 1.5;
     // Hand-built rounded rect + tail (CanvasRenderingContext2D.roundRect is
@@ -1618,7 +1618,7 @@ export function talkSprite(scale: number): Sprite {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#d97706';
+    ctx.fillStyle = quest ? '#7c2d12' : '#d97706';
     ctx.fillRect(-1.5, -8, 3, 7);
     ctx.fillRect(-1.5, 0, 3, 2.5);
   });
