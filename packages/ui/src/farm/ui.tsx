@@ -313,7 +313,7 @@ export function ItemSlot({
 /** A small rounded tag: status next to a row ("còn 2 lượt", "🔒 4 tim"). */
 export function Chip({ children, color = '#9a917f' }: { children: ReactNode; color?: string }) {
   return (
-    <span style={{ fontSize: 10.5, color, border: `1px solid ${color}55`, borderRadius: 8, padding: '0 6px', whiteSpace: 'nowrap' }}>{children}</span>
+    <span style={{ fontSize: 11.5, color, border: `1px solid ${color}55`, borderRadius: 8, padding: '1px 7px', whiteSpace: 'nowrap' }}>{children}</span>
   );
 }
 

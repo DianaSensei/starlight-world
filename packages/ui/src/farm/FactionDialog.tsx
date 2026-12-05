@@ -11,7 +11,7 @@ import { DialogShell } from './DialogShell';
 import { SmallButton } from './FarmHud';
 import { ItemIcon } from './ui';
 
-const muted = { color: '#9a917f', fontSize: 11 } as const;
+const muted = { color: '#b0a792', fontSize: 12, lineHeight: 1.45 } as const;
 const card = { background: '#2a2418', borderRadius: 10, padding: '8px 10px' } as const;
 
 export interface FactionActions {

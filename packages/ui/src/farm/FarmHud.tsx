@@ -476,8 +476,10 @@ export function SmallButton({ children, onClick, disabled, primary, title }: { c
         borderRadius: 7,
         outline: 'none',
         color: disabled ? '#6b6458' : '#e8e2d4',
-        padding: '3px 10px',
-        fontSize: 12,
+        padding: '5px 12px',
+        fontSize: 12.5,
+        minHeight: 26,
+        whiteSpace: 'nowrap',
         cursor: disabled ? 'default' : 'pointer',
         fontFamily: 'inherit',
       }}

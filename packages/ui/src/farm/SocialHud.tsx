@@ -34,7 +34,7 @@ import { decayMult, liraStarted, liraVein } from '@starlight/sim/lira';
 const C = CONTENT;
 const mono = GAME_MONO;
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', borderBottom: '1px solid #2a2622', fontSize: 13 };
-const muted: CSSProperties = { color: '#9a917f', fontSize: 11 };
+const muted: CSSProperties = { color: '#b0a792', fontSize: 12, lineHeight: 1.45 };
 
 /** Name of an item key ("gold", "food:*", item keys). */
 export function needName(key: string): string {
@@ -48,8 +48,8 @@ const whoName = (who: string) => (who === 'player' ? 'Bạn' : (C.residentById.g
 function Dialog({ title, right, width = 400, children, onClose }: { title: ReactNode; right?: ReactNode; width?: number; children: ReactNode; onClose(): void }) {
   return (
     <DialogShell width={width} onClose={onClose} label={typeof title === 'string' ? title : undefined}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8, gap: 8 }}>
-        <span style={{ color: '#ffd166', fontSize: 14 }}>{title}</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
+        <span style={{ color: '#ffd166', fontSize: 15, minWidth: 0 }}>{title}</span>
         {right}
       </div>
       {children}
@@ -167,7 +167,7 @@ export function NpcDialog({
           </span>
         </span>
       }
-      width={500}
+      width={620}
       onClose={onClose}
     >
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -175,13 +175,13 @@ export function NpcDialog({
           <Portrait id={npc} scale={1} mood={cur === 'talk' && face.mood !== 'normal' ? face.mood : giftedToday || h >= C.social.maxHearts - 1 ? 'smile' : 'normal'} />
         </div>
         <TalkStyles />
-        <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: '#bfb6a3', lineHeight: 1.6 }}>
-          <div>{giftedToday ? '🎁 Hôm nay bạn đã tặng quà' : '🎁 Hôm nay chưa tặng quà'}</div>
-          <div>{req ? '📋 Có việc nhờ chưa giao' : '✓ Không có việc nhờ'}</div>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <Chip color={giftedToday ? '#9fe39a' : '#ffd166'}>{giftedToday ? '🎁 Đã tặng quà hôm nay' : '🎁 Chưa tặng quà hôm nay'}</Chip>
+          <Chip color={req ? '#ffd166' : '#9fe39a'}>{req ? '📋 Có việc nhờ chưa giao' : '✓ Không có việc nhờ'}</Chip>
         </div>
       </div>
 
-      <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '8px 0 6px', borderBottom: '1px solid #3a342c' }}>
+      <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '10px 0 10px', borderBottom: '1px solid #3a342c' }}>
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -194,20 +194,21 @@ export function NpcDialog({
               color: cur === t.id ? '#ffd166' : '#bfb6a3',
               border: 'none',
               borderBottom: `2px solid ${cur === t.id ? '#ffd166' : 'transparent'}`,
-              padding: '4px 8px',
+              padding: '7px 9px',
               fontFamily: 'inherit',
-              fontSize: 12,
+              fontSize: 13,
               cursor: 'pointer',
               whiteSpace: 'nowrap',
+              borderRadius: '6px 6px 0 0',
             }}
           >
             {t.icon} {t.label}
-            {t.badge && <span style={{ color: '#ff9f6a', marginLeft: 3 }}>{t.badge}</span>}
+            {t.badge && <span style={{ color: '#ff9f6a', marginLeft: 4, fontWeight: 700 }}>{t.badge}</span>}
           </button>
         ))}
       </div>
 
-      <div style={{ minHeight: 180 }}>
+      <div style={{ minHeight: 220 }}>
         {cur === 'talk' && <ConversationPane v={v} npc={npc} greeting={line} onChoose={onChoose} onFace={(mood, speaking) => setFace({ mood, speaking })} />}
         {cur === 'quests' && <QuestPane v={v} npc={npc} onDeliver={onDeliver} onTurnIn={onTurnIn} />}
 
@@ -291,11 +292,11 @@ export function NpcDialog({
         )}
 
         {cur === 'shop' && (
-          <div style={{ display: 'grid', gap: 6 }}>
-            {onShop && <SmallButton onClick={onShop}>🌱 Mua hạt giống</SmallButton>}
-            {shop && onBuy && <SmallButton onClick={() => onBuy(shop.id)}>🛍️ {shop.name}</SmallButton>}
-            {onMarket && <SmallButton onClick={onMarket}>💰 Bán nông sản, đồ, cá…</SmallButton>}
-            {shop && <div style={muted}>Mỗi tim thân thiết giảm {Math.round(C.shopRules.heartDiscount * 100)}% giá ({Math.round(heartDiscount(v, shop, C) * 100)}% hiện tại).</div>}
+          <div style={{ display: 'grid', gap: 8 }}>
+            {onShop && <ServiceCard icon="🌱" title="Mua hạt giống" note="Hạt giống cho ruộng" onClick={onShop} />}
+            {shop && onBuy && <ServiceCard icon="🛍️" title={shop.name} note="Hàng hôm nay, giá tăng khi mua nhiều" onClick={() => onBuy(shop.id)} />}
+            {onMarket && <ServiceCard icon="💰" title="Bán đồ" note="Nông sản, cá, đồ nhặt được" onClick={onMarket} />}
+            {shop && <div style={muted}>Mỗi tim thân thiết giảm {Math.round(C.shopRules.heartDiscount * 100)}% giá (hiện giảm {Math.round(heartDiscount(v, shop, C) * 100)}%).</div>}
           </div>
         )}
 
@@ -306,8 +307,8 @@ export function NpcDialog({
               const left = barterLeft(v, b.id, C);
               const enough = Object.entries(b.give).every(([k, n]) => holdingFor(v, k) >= n);
               return (
-                <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '4px 0', borderTop: '1px solid #2a2622', color: open ? undefined : '#6b6458' }}>
-                  <span style={{ flex: 1, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '6px 0', borderTop: '1px solid #2a2622', flexWrap: 'wrap', color: open ? undefined : '#8a8272' }}>
+                  <span style={{ flex: '1 1 220px', minWidth: 0, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     {goodsRow(b.give)} <span style={{ color: '#8a8272' }}>→</span> {goodsRow(b.get)}
                   </span>
                   {open ? <Chip color={left ? '#9fe39a' : '#9a917f'}>còn {left}</Chip> : <Chip>🔒 {b.minHearts} tim</Chip>}
@@ -345,41 +346,60 @@ export function NpcDialog({
           </div>
         )}
         {cur === 'gift' && (
-          <div>
-            <div style={{ ...muted, marginBottom: 4 }}>{giftedToday ? '✓ Đã tặng hôm nay' : 'Mỗi ngày 1 món · ♥♥ rất thích · ♥ thích'}</div>
+          <div style={{ display: 'grid', gap: 6 }}>
+            <div style={muted}>{giftedToday ? '✓ Đã tặng hôm nay, mai tặng tiếp.' : 'Mỗi ngày tặng 1 món. ♥♥ rất thích, ♥ thích.'}</div>
             {gifts.length === 0 ? (
               <div style={muted}>Bạn chưa có gì để tặng.</div>
             ) : (
-              <div style={{ ...SLOT_GRID, gridTemplateColumns: 'repeat(8, 1fr)', opacity: giftedToday ? 0.55 : 1 }}>
-                {gifts.map(([k, n]) => {
-                  const loved = r.loves.includes(base(k));
-                  const liked = r.likes.includes(base(k));
-                  const stars = k.startsWith('crop:') ? Number(k.split(':')[2]) : 0;
-                  return (
-                    <ItemSlot
-                      key={k}
-                      itemKey={k}
-                      height={36}
-                      title={`Tặng ${itemName(k, C)}${stars ? ` ${'★'.repeat(stars)}` : ''}${loved ? ' · rất thích (+' + C.social.giftPoints.loved + ')' : liked ? ' · thích (+' + C.social.giftPoints.liked + ')' : ' · (+' + C.social.giftPoints.other + ')'}`}
-                      count={n}
-                      corner={loved ? '♥♥' : liked ? '♥' : stars ? '★'.repeat(stars) : ''}
-                      cornerColor={loved || liked ? '#ff6b8a' : stars ? STAR_COLOR[stars - 1] : undefined}
-                      tint={loved ? '#a84a64' : liked ? '#7a4a56' : undefined}
-                      onClick={giftedToday ? undefined : () => onGift(k)}
-                    >
-                      <ItemIcon k={k} />
-                    </ItemSlot>
-                  );
-                })}
+              <div style={{ display: 'grid', gap: 2, maxHeight: 190, overflowY: 'auto', opacity: giftedToday ? 0.55 : 1 }}>
+                {[...gifts]
+                  .map(([k, n]) => ({ k, n, tier: r.loves.includes(base(k)) ? 2 : r.likes.includes(base(k)) ? 1 : 0 }))
+                  .sort((a, b) => b.tier - a.tier)
+                  .map(({ k, n, tier }) => {
+                    const stars = k.startsWith('crop:') ? Number(k.split(':')[2]) : 0;
+                    const pts = tier === 2 ? C.social.giftPoints.loved : tier === 1 ? C.social.giftPoints.liked : C.social.giftPoints.other;
+                    return (
+                      <div key={k} style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto auto', gap: 8, alignItems: 'center', padding: '4px 6px', borderRadius: 6, background: tier ? '#2a2025' : 'transparent' }}>
+                        <ItemIcon k={k} size={22} tip />
+                        <span style={{ minWidth: 0, fontSize: 13 }}>
+                          {itemName(k, C)} {stars ? <span style={{ color: STAR_COLOR[stars - 1] }}>{'★'.repeat(stars)}</span> : null} <span style={muted}>×{n}</span>
+                        </span>
+                        <span style={{ fontSize: 12, color: tier ? '#ff8aa3' : '#b0a792', whiteSpace: 'nowrap' }}>
+                          {tier === 2 ? '♥♥ ' : tier === 1 ? '♥ ' : ''}+{pts}
+                        </span>
+                        <SmallButton primary={tier > 0} disabled={giftedToday} onClick={() => onGift(k)}>
+                          Tặng
+                        </SmallButton>
+                      </div>
+                    );
+                  })}
               </div>
             )}
-            <div style={{ ...muted, marginTop: 4 }}>
-              ♥♥ {r.loves.map((k) => itemName(k, C)).join(', ')} · ♥ {r.likes.map((k) => itemName(k, C)).join(', ')}
+            <div style={{ ...muted, borderTop: '1px solid #2a2622', paddingTop: 6 }}>
+              <div>♥♥ Rất thích: {r.loves.map((k) => itemName(k, C)).join(', ') || '—'}</div>
+              <div>♥ Thích: {r.likes.map((k) => itemName(k, C)).join(', ') || '—'}</div>
             </div>
           </div>
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** A service of a resident (buy, sell…) as a full-width card that says what it is. */
+function ServiceCard({ icon, title, note, onClick }: { icon: string; title: string; note: string; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr)', gap: 10, alignItems: 'center', textAlign: 'left', width: '100%', background: '#2a2418', border: 'none', borderRadius: 8, padding: '10px 12px', color: '#e8e2d4', fontFamily: 'inherit', cursor: 'pointer' }}
+    >
+      <span style={{ fontSize: 20, textAlign: 'center' }}>{icon}</span>
+      <span style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 14, color: '#ffd166' }}>{title}</div>
+        <div style={muted}>{note}</div>
+      </span>
+    </button>
   );
 }
 
