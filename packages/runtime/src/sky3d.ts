@@ -120,8 +120,10 @@ export class Sky3D {
       const at = tileToScreen(x, z);
       const dx = (at.x - centre.x) / 340;
       const dy = (at.y - HEIGHT * ELEV_PX - centre.y) / 230;
-      const near = Math.min(1, Math.max(0.1, (Math.hypot(dx, dy) - 0.55) / 0.7));
-      c.mat.alpha = (0.55 + s * 0.2) * near;
+      // The playfield stays clear: clouds only show toward the edges of the view, thin and soft (their shadows still drift over the ground).
+      const near = Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 1.1) / 0.9));
+      c.mat.alpha = (0.32 + s * 0.2) * near;
+      for (const m of c.puffs) m.visible = near > 0.02;
       c.shadow.position.set(x + 2, 0.04, z + 2);
       c.shadow.scale.set(7.5 * big, 5.2 * big, 1); // a flat plane turned to lie on the ground: its own x and y
     }
