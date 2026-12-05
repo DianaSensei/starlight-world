@@ -290,6 +290,7 @@ export class Scene3D {
     built.root.position.set(p.x + (p.w - 1) / 2, groundHeight(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2), p.y + (p.h - 1) / 2);
     root.addChild(built.root);
     this.surfaces.track(built.root);
+    this.surfaces.addCap(built.root, p.kind);
     const e: Entry = { prop: p, built, x: p.x, y: p.y, scale: 1 };
     list.push(e);
     for (const g of built.glows) this.glows.push({ g, e });
