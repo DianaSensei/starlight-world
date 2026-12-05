@@ -155,3 +155,20 @@ export function goalTarget(
   if (t) return t;
   return step?.giver ? npc(step.giver) : null;
 }
+
+/**
+ * The resident the current goal is about, so the world can mark them (a gold "!" over their head, as in Stardew
+ * Valley): the tutorial's "talk to" step, or the story step's conversation, hand-over target or giver.
+ */
+export function questNpc(v: { tutorial: number; story: { chapter: number; step: number } }, content: Content): string | null {
+  if (v.tutorial < content.tutorial.length) {
+    const ev = content.tutorial[v.tutorial].event ?? '';
+    return ev.startsWith('talk:') ? ev.slice(5) : null;
+  }
+  const ch = content.chapters[v.story.chapter];
+  const step = ch?.steps[v.story.step];
+  if (!ch || !step) return null;
+  const kind = kindOf(step);
+  if (kind !== 'talk' && kind !== 'give') return null;
+  return content.dialogues.find((d) => d.at === `${ch.id}/${step.id}`)?.npc ?? step.check.to ?? step.giver ?? null;
+}

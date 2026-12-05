@@ -4,6 +4,7 @@ import { CombatFx } from './combatFx';
 import type { Scene3D } from './scene3d';
 import { POSES } from './poses';
 import { maxHp } from '@starlight/sim/combat';
+import { questNpc } from '@starlight/sim/quests';
 import type { Vec2 } from '@starlight/sim/data/model';
 import { GAME_MONO } from '@starlight/ui/fonts';
 import { advanceTweens, easeInQuad, easeOutBack, easeOutCubic, lerp, progress, type Tween } from './anim/easing';
@@ -340,6 +341,7 @@ export class Renderer {
     gems: Record<string, Sprite>;
     ring: Sprite;
     talk: Sprite;
+    talkQuest: Sprite;
     sign: Sprite;
     ready: Sprite;
     rain: Sprite;
@@ -723,6 +725,7 @@ export class Renderer {
       gems,
       ring: { canvas: ringCanvas, ax: Math.round(20 * s), ay: Math.round(11 * s) },
       talk: talkSprite(s),
+      talkQuest: talkSprite(s, true),
       sign: signSprite(s),
       ready: readySprite(s),
       rain: rainSprite(s),
@@ -1221,10 +1224,12 @@ export class Renderer {
           if (sc3) sc3.character(`npc:${n.id}`, `${n.id}:${sc3.styleKey(n.id)}`, sc3.human({ who: n.id, pal: NPC_PALETTES[n.id] ?? { skin: '#f1c9a5', hair: n.hair, tunic: n.body, pants: '#3b2c22', boots: '#2a1a10' } }), n.x, n.y, { time: st.time + n.id.length, moving: stepping, phase: n.phase ?? 0, speed: stepping ? 1.7 : 0, extra: near ? 1 : 0 }, { look: near ? { x: st.player.x, y: st.player.y } : null });
           else this.blit(ctx, facings[b.facing === 1 ? 0 : 1], bx, by + breathe);
           // Speech bubble: small and faint at a distance, pops to full size up close.
-          const k = 0.55 + 0.45 * easeOutBack(b.shown);
-          const my = by - Math.round((84 + Math.sin(st.time * 3 + n.y) * 3 + b.shown * 4) * S);
-          ctx.globalAlpha = 0.55 + 0.45 * b.shown;
-          this.blitScaled(ctx, this.fx.talk, bx, my, k);
+          // The resident the current goal is about gets a bigger gold "!" that stays bright from afar.
+          const wanted = st.farm ? questNpc(st.farm.village, st.farm.content) === n.id : false;
+          const k = (0.55 + 0.45 * easeOutBack(b.shown)) * (wanted ? 1.3 : 1);
+          const my = by - Math.round(((wanted ? 90 : 84) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4) * S);
+          ctx.globalAlpha = wanted ? 1 : 0.55 + 0.45 * b.shown;
+          this.blitScaled(ctx, wanted ? this.fx.talkQuest : this.fx.talk, bx, my, k);
           ctx.globalAlpha = 1;
           this.nameTag(ctx, n.name, bx, by - 66 * S, '#ffe3a3');
           break;
@@ -2063,8 +2068,14 @@ export class Renderer {
     ctx.fillStyle = 'rgba(20,16,12,0.85)';
     ctx.strokeStyle = 'rgba(244,236,216,0.55)';
     ctx.lineWidth = 1 * S;
+    const r = 6 * S;
     ctx.beginPath();
-    ctx.roundRect(l, top, w, h, 6 * S);
+    ctx.moveTo(l + r, top);
+    ctx.arcTo(l + w, top, l + w, bottom, r);
+    ctx.arcTo(l + w, bottom, l, bottom, r);
+    ctx.arcTo(l, bottom, l, top, r);
+    ctx.arcTo(l, top, l + w, top, r);
+    ctx.closePath();
     ctx.moveTo(x - 4 * S, bottom);
     ctx.lineTo(x, bottom + 5 * S);
     ctx.lineTo(x + 4 * S, bottom);

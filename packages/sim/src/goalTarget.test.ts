@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT as C } from '@starlight/content/content';
 import { buildVillage } from './world/world';
-import { compassWord, goalTarget, screenWord } from './quests';
+import { compassWord, goalTarget, questNpc, screenWord } from './quests';
 import { rotateDelta } from './world/iso';
 
 const W = buildVillage();
@@ -46,5 +46,21 @@ describe('screenWord', () => {
     expect(screenWord(5, 5, rotateDelta)).toBe('phía dưới');
     expect(screenWord(-5, -5, rotateDelta)).toBe('phía trên');
     expect(screenWord(0, -5, rotateDelta)).toBe('phía trên bên phải');
+  });
+});
+
+describe('quest resident mark', () => {
+  it('marks the resident of the tutorial talk step, and no one for a plant step', () => {
+    expect(questNpc(at(0), C)).toBe('healer');
+    expect(questNpc(at(1), C)).toBeNull();
+  });
+  it('after the first day names a real resident for every talk or hand-over step', () => {
+    const ids = new Set(W.npcs.map((n) => n.id));
+    C.chapters.forEach((ch, ci) =>
+      ch.steps.forEach((step, si) => {
+        const who = questNpc(at(C.tutorial.length, ci, si), C);
+        if (who) expect(ids.has(who), `${ch.id}/${step.id} -> ${who}`).toBe(true);
+      }),
+    );
   });
 });
