@@ -1892,7 +1892,8 @@ export class Renderer {
       return [X(p.x), Y(p.y)] as const;
     };
     const rgb = (ATTACK_STYLE[a.type] ?? ATTACK_STYLE.swing).rgb;
-    const fill = `rgba(${rgb},${0.14 + 0.3 * k})`;
+    // light fill: the ring is drawn over the monster's 3D body, so a heavy fill hid the very thing you must watch
+    const fill = `rgba(${rgb},${0.05 + 0.12 * k})`;
     const edge = `rgba(${rgb},0.95)`;
     ctx.lineWidth = 1.5 * S;
     ctx.fillStyle = fill;
