@@ -27,7 +27,7 @@ import { autoInterval } from '@starlight/sim/fishing';
 import { timeOf } from '@starlight/sim/clock';
 import { KeyCap, sellable, SmallButton, STAR_COLOR } from './FarmHud';
 import { itemGlyph } from './icons';
-import { Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList } from './ui';
+import { Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList, useViewportWidth } from './ui';
 import { DialogShell } from './DialogShell';
 import { openPuzzles } from '@starlight/sim/puzzle';
 import { useDraggable } from './useDraggable';
@@ -1496,6 +1496,8 @@ export function SkillBar({
   onDodge(): void;
 }) {
   const [hover, setHover] = useState<string | null>(null);
+  // On a narrow screen the bar would sit under the toolbar in the bottom-right corner: lift it above.
+  const lift = useViewportWidth() < 860;
   if (!status || (!status.inWilds && !v.combat.learned.length)) return null;
   const now = performance.now();
   const atk = attackPower(v, C);
@@ -1589,7 +1591,7 @@ export function SkillBar({
   ].filter(Boolean);
   const hovered = hover === 'dodge' ? 'dodge' : hover && C.combat.skills[hover] ? hover : null;
   return (
-    <div style={{ position: 'absolute', left: '50%', bottom: 12, transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, zIndex: 3, pointerEvents: 'none' }} data-hud="hotbar">
+    <div style={{ position: 'absolute', left: '50%', bottom: lift ? 58 : 12, transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, zIndex: 3, pointerEvents: 'none' }} data-hud="hotbar">
       <style>{'@keyframes vrpgShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}'}</style>
       {hovered && <div style={{ ...panel, padding: '6px 10px', width: 270, marginBottom: 2 }}>{card(hovered)}</div>}
       {chips.length > 0 && <div style={{ display: 'flex', gap: 5 }}>{chips}</div>}
