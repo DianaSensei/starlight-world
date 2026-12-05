@@ -8,7 +8,8 @@ import { DirectionalLight, Model3D, View3D } from '@pixi/3d';
 import { Application } from 'pixi.js';
 import { heroSource, loadHero } from './heroChar';
 import { kayCharacter, kayReady, loadKay } from './kay';
-import { setFace } from './faceStore';
+import { setFace, setNpcFace } from './faceStore';
+import { KAY_LOOKS } from './kayChars';
 import { patchPixiForCsp } from './unsafeEval';
 
 export type FaceStyle = 'real' | 'chibi';
@@ -20,6 +21,37 @@ let busy: FaceStyle | null = null;
 /** Frame: where the head's middle is, as a share of the model's height from its top, and the half-height of the shot. */
 const FRAME: Record<FaceStyle, { down: number; half: number }> = { real: { down: 0.17, half: 0.2 }, chibi: { down: 0.25, half: 0.27 } };
 
+/** Photographs a model's head into a data URL: a throwaway view, one light, the camera on the head. */
+async function photograph(model: Model3D, w: number, h: number, f: { down: number; half: number }): Promise<string> {
+  patchPixiForCsp();
+  const app = new Application();
+  try {
+    await app.init({ width: w, height: h, backgroundColor: 0x27323f, antialias: true, resolution: 2, preference: 'webgl' });
+    app.ticker.stop();
+    const view = new View3D({ autoResize: false, toneMapping: 'aces', exposure: 1, environment: { skyColor: 0xdfe8ff, groundColor: 0x6a5a40, intensity: 1.1 }, background: 0x27323f });
+    view.camera.mode = 'orthographic';
+    view.camera.near = 0.01;
+    view.camera.far = 50;
+    app.stage.addChild(view);
+    view.setSize(w, h);
+    const sun = new DirectionalLight({ color: 0xfff0d8, intensity: 2.6 });
+    sun.rotation.set(-0.35, 0.4, 0);
+    view.root.addChild(model, sun);
+    const b = model.getLocalBounds();
+    const mh = b.max.y - b.min.y;
+    const cy = b.max.y - mh * f.down;
+    const cx = (b.min.x + b.max.x) / 2;
+    const cz = (b.min.z + b.max.z) / 2;
+    view.camera.orthographicSize = mh * f.half;
+    view.camera.position.set(cx, cy, cz + mh * 2);
+    view.camera.lookAt({ x: cx, y: cy, z: cz });
+    app.render();
+    return (app.canvas as HTMLCanvasElement).toDataURL('image/png');
+  } finally {
+    app.destroy(true, { children: true });
+  }
+}
+
 async function shoot(style: FaceStyle): Promise<string | null> {
   let model: Model3D | null = null;
   if (style === 'real') {
@@ -30,35 +62,28 @@ async function shoot(style: FaceStyle): Promise<string | null> {
     await loadKay();
     if (kayReady()) model = kayCharacter('Rogue')?.model ?? null;
   }
-  if (!model) return null;
-  patchPixiForCsp();
-  const app = new Application();
-  try {
-    await app.init({ width: SIZE, height: SIZE, backgroundColor: 0x27323f, antialias: true, resolution: 2, preference: 'webgl' });
-    app.ticker.stop();
-    const view = new View3D({ autoResize: false, toneMapping: 'aces', exposure: 1, environment: { skyColor: 0xdfe8ff, groundColor: 0x6a5a40, intensity: 1.1 }, background: 0x27323f });
-    view.camera.mode = 'orthographic';
-    view.camera.near = 0.01;
-    view.camera.far = 50;
-    app.stage.addChild(view);
-    view.setSize(SIZE, SIZE);
-    const sun = new DirectionalLight({ color: 0xfff0d8, intensity: 2.6 });
-    sun.rotation.set(-0.35, 0.4, 0);
-    view.root.addChild(model, sun);
-    const b = model.getLocalBounds();
-    const f = FRAME[style];
-    const h = b.max.y - b.min.y;
-    const cy = b.max.y - h * f.down;
-    const cx = (b.min.x + b.max.x) / 2;
-    const cz = (b.min.z + b.max.z) / 2;
-    view.camera.orthographicSize = h * f.half;
-    view.camera.position.set(cx, cy, cz + h * 2);
-    view.camera.lookAt({ x: cx, y: cy, z: cz });
-    app.render();
-    return (app.canvas as HTMLCanvasElement).toDataURL('image/png');
-  } finally {
-    app.destroy(true, { children: true });
-  }
+  return model ? photograph(model, SIZE, SIZE, FRAME[style]) : null;
+}
+
+// ── Residents ──────────────────────────────────────────────────────────────
+const asked = new Set<string>();
+let chain: Promise<void> = Promise.resolve();
+
+/** Takes a resident's portrait from the model they wear in the world (once each, one at a time). Safe to call often. */
+export function requestNpcFace(id: string): void {
+  if (typeof document === 'undefined' || asked.has(id) || !KAY_LOOKS[id]) return;
+  asked.add(id);
+  chain = chain.then(async () => {
+    try {
+      await loadKay();
+      const look = KAY_LOOKS[id];
+      const model = kayReady() ? kayCharacter(look.char, look.tint)?.model : null;
+      if (model) setNpcFace(id, await photograph(model, 144, 168, FRAME.chibi));
+      else asked.delete(id);
+    } catch (e) {
+      console.warn('[starlight-world] portrait unavailable, keeping the drawn one', id, e);
+    }
+  });
 }
 
 /** Takes the portrait for this style (once; a changed style takes a new one). Safe to call often. */

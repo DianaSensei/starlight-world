@@ -14,7 +14,8 @@ import { FarmLayer } from './farm/FarmLayer';
 import { resetHudPlaces } from './farm/useDraggable';
 import { previewGroundWeather } from '@starlight/runtime/weather3d';
 import { setCharStyle, type CharStyle } from '@starlight/runtime/realChars';
-import { requestFace } from '@starlight/runtime/faceShot';
+import { requestFace, requestNpcFace } from '@starlight/runtime/faceShot';
+import { setNpcFaceRequester } from '@starlight/runtime/faceStore';
 import { DialogShell, focusFirst, isFormField, useInputModeTracking } from './farm/DialogShell';
 import { useTrading } from './farm/useTrading';
 import { useUpdates, type UpdateState } from './farm/useUpdates';
@@ -76,6 +77,11 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     setCharStyle(charStyle);
     void requestFace(charStyle);
   }, [charStyle]);
+  // Resident portraits are photographed from their models once the game is up.
+  useEffect(() => {
+    setNpcFaceRequester(requestNpcFace);
+    return () => setNpcFaceRequester(null);
+  }, []);
   const [showTimers, setShowTimers] = useState(() => readPref('timers', true));
   const [showStatus, setShowStatus] = useState(() => readPref('status', false));
   const [showMap, setShowMap] = useState(() => readPref('minimap', true));
