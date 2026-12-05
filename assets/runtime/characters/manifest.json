@@ -1038,6 +1038,40 @@
    ],
    "source": "custom/zeph_build.py",
    "sha256": "c5dcdf6ef7b424eaefdc38c2b7879a3b84b90bf10f3541cbe0df6fdd598468e2"
+  },
+  {
+   "name": "Hero_m",
+   "file": "Hero_m.glb",
+   "bytes": 1856760,
+   "joints": 65,
+   "clips": [
+    "attack",
+    "block",
+    "blockHit",
+    "combatIdle",
+    "death",
+    "drawWeapon",
+    "getUp",
+    "heavyAttack",
+    "hit",
+    "idle",
+    "jump",
+    "kick",
+    "nodYes",
+    "point",
+    "prayer",
+    "run",
+    "shakeNo",
+    "sheatheWeapon",
+    "shrug",
+    "sitIdle",
+    "sprint",
+    "stunned",
+    "swordSlash",
+    "walk"
+   ],
+   "source": "Tripo multiview + Tripo rig, Mixamo clips retargeted (HANDOFF_hero-m)",
+   "sha256": "c6b0767a57fc65ed57d24a67a53dc0bfd839c3c74ebe3c7e7e4fddc994c2b890"
   }
  ]
 }

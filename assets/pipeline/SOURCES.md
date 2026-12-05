@@ -9,3 +9,4 @@ Raw sources, zips and intermediate outputs stay off-repo (the author's machine, 
 | Mixamo animation clips (84) | author's Mac `mocap/` | Adobe Mixamo, retargeted by `retarget_mixamo.py` | never committed as raw clips |
 | Knight (Tripo) | author's Mac `test-output/tripo-knight` | Tripo free plan | excluded, do not add |
 | KayKit packs (current game) | `packages/runtime/src/kay/*.glb` (in git, 6.7 MB) | third party | license row TODO in `LICENSES.md` |
+| Hero (male) | `assets/runtime/characters/Hero_m.glb` (Git LFS), from the character thread's `Hero_m_uncompressed.glb` (sha256 `c35d734d...cf52`, 3.7 MB) | Tripo multiview HD v3.5 + Tripo rig, 24 Mixamo clips via `retarget_tripo.py`; here: gltf-transform `resample`, `prune`, `dedup`, `meshopt --level high` (1.86 MB) | in repo and wired as the player model (`packages/runtime/src/heroChar.ts`); no hand slots yet, so no held tools; glove glyph and hero-f still to do |
