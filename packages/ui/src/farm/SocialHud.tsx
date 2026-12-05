@@ -10,7 +10,7 @@ import { Portrait } from './Portrait';
 import { ConversationPane } from './Conversation';
 import { QuestPane } from './QuestPane';
 import { TalkStyles, animationsOn, talking } from './talkAnim';
-import { goalTarget, questsFor, screenWord } from '@starlight/sim/quests';
+import { KIND_ICON, KIND_LABEL, goalTarget, questsFor, screenWord, stepBrief } from '@starlight/sim/quests';
 import { rotateDelta } from '@starlight/sim/world/iso';
 import type { World } from '@starlight/sim/world/world';
 import type { Mood } from '@starlight/runtime/portrait';
@@ -621,6 +621,7 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
   // What the open chip adds: the story so far (a short summary) and how to do the step.
   let summary = '';
   let hint = '';
+  let brief: ReturnType<typeof stepBrief> = null;
   if (v.tutorial < steps.length) {
     text = steps[v.tutorial].text;
     summary = C.tutorialIntro;
@@ -628,6 +629,7 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
   } else {
     const step = currentStep(v, C);
     const ch = C.chapters[v.story.chapter];
+    brief = ch ? stepBrief(v, step, ch.id, C) : null;
     summary = ch?.intro ?? '';
     if (step) {
       const n = step.check.n ?? 1;
@@ -652,7 +654,35 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
       <div style={{ flex: 1, minWidth: 0, ...(open ? { maxHeight: '60vh', overflowY: 'auto' } : null) }}>
         {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
         <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
-        {way && <div style={{ fontSize: 10.5, color: '#7be0ff', marginTop: 1 }}>◆ {way}</div>}
+        {way && <div style={{ fontSize: 10.5, color: '#7be0ff', marginTop: 1 }}>◆ {brief?.who ?? brief?.where ? `${brief.who ?? brief.where} · ` : ''}{way}</div>}
+        {open && brief && (
+          <div style={{ fontSize: 11, marginTop: 5, display: 'grid', gap: 2, color: '#e8e2d4' }} data-goal-brief>
+            <div>
+              {KIND_ICON[brief.kind]} {KIND_LABEL[brief.kind]}
+              {brief.who ? ` · gặp ${brief.who}` : ''}
+              {brief.where ? ` · 📍 ${brief.where}` : ''}
+            </div>
+            {brief.need && (
+              <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                Cần: <ItemIcon k={brief.need.key} size={12} tip /> {brief.need.qty} {brief.need.key === 'gold' ? 'vàng' : itemName(brief.need.key, C)}
+                <span style={{ color: brief.need.have >= brief.need.qty ? '#9fe39a' : '#bfb6a3' }}>(có {brief.need.have})</span>
+              </div>
+            )}
+            {brief.reward && (
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', color: '#ffd166' }}>
+                🎁 Thưởng:
+                {brief.reward.gold ? <span>{brief.reward.gold} ●</span> : null}
+                {Object.entries(brief.reward.items ?? {}).map(([k, n]) => (
+                  <span key={k} style={{ display: 'inline-flex', gap: 3, alignItems: 'center' }}>
+                    <ItemIcon k={k} size={12} tip />
+                    {n}
+                  </span>
+                ))}
+                {brief.reward.page ? <span>📜</span> : null}
+              </div>
+            )}
+          </div>
+        )}
         {open && list.length > 1 && (
           <div style={{ fontSize: 11, marginTop: 5, display: 'grid', gap: 1 }} data-goal-steps>
             {list.map((st, i) => (

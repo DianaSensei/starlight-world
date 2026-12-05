@@ -172,3 +172,42 @@ export function questNpc(v: { tutorial: number; story: { chapter: number; step: 
   if (kind !== 'talk' && kind !== 'give') return null;
   return content.dialogues.find((d) => d.at === `${ch.id}/${step.id}`)?.npc ?? step.check.to ?? step.giver ?? null;
 }
+
+/** Where a fight or a trip of a step happens, in words: the landmark, or the region of the monster's zone. */
+export function placeWord(target: { kind: 'monster' | 'place'; id: string } | undefined, content: Content): string | null {
+  if (!target) return null;
+  if (target.kind === 'place') return content.world.landmarks.find((l) => l.id === target.id)?.name ?? (target.id === 'camp' ? 'Trại cũ' : null);
+  const z = content.combat.zones.find((zone) => zone.monster === target.id);
+  if (!z) return null;
+  const cx = (z.area[0] + z.area[2]) / 2;
+  const cy = (z.area[1] + z.area[3]) / 2;
+  return content.world.regions.find((r) => cx >= r.area[0] && cx <= r.area[2] && cy >= r.area[1] && cy <= r.area[3])?.name ?? null;
+}
+
+/** What the goal card says about the current story step: what kind of task it is, with whom, where, what it needs and what it pays. */
+export interface StepBrief {
+  kind: QuestKind;
+  /** The resident to talk to or hand goods to. */
+  who?: string;
+  where?: string;
+  /** Goods to bring: `have` is how many you hold now. */
+  need?: { key: string; qty: number; have: number };
+  reward?: QuestReward;
+}
+
+export function stepBrief(s: VillageState, step: QuestStep | null, chapterId: string, content: Content): StepBrief | null {
+  if (!step) return null;
+  const c = step.check;
+  const kind = kindOf(step);
+  const brief: StepBrief = { kind };
+  const dlg = content.dialogues.find((d) => d.at === `${chapterId}/${step.id}`);
+  const whoId = kind === 'talk' || kind === 'give' ? (dlg?.npc ?? c.to ?? step.giver) : undefined;
+  const who = whoId ? content.residentById.get(whoId)?.name : undefined;
+  if (who) brief.who = who;
+  const where = placeWord(c.defeat ? { kind: 'monster', id: c.defeat } : c.visit ? { kind: 'place', id: c.visit } : undefined, content);
+  if (where) brief.where = where;
+  const item = c.give ?? c.have;
+  if (item) brief.need = { key: item, qty: c.n ?? 1, have: item === 'gold' ? s.gold : holdingFor(s, item) };
+  if (step.reward && (step.reward.gold || step.reward.items || step.reward.page)) brief.reward = step.reward;
+  return brief;
+}
