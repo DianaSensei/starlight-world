@@ -77,7 +77,7 @@ export const T = {
   }),
 };
 
-export const M = (o: ConstructorParameters<typeof Material3D>[0]) => new Material3D({ metallic: 0, roughness: 0.88, ...o });
+export const M = (o: ConstructorParameters<typeof Material3D>[0]) => new Material3D({ metallic: 0, roughness: 0.88, emissive: { color: 0xdfe9ff, strength: 0 }, ...o });
 const mats = new Map<string, Material3D>();
 const mat = (key: string, make: () => Material3D) => {
   let m = mats.get(key);

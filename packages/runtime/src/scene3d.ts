@@ -17,6 +17,7 @@ import { Farm3D } from './farm3d';
 import type { Chest } from './chests';
 import type { Content } from '@starlight/content/content';
 import { loadGroundDetail, paintGround, paintGroundSteps, TEX_PER_TILE } from './ground3d';
+import { SurfaceWeather } from './surface3d';
 import { buildProp, M, type Built, type Glow } from './props3d';
 import type { Sprite } from './sprites';
 import { Character3D, buildHuman, type Anim, type HumanSpec } from './chars3d';
@@ -107,6 +108,7 @@ export class Scene3D {
   private farm: Farm3D;
   private sky: Sky3D;
   weather: GroundWeather | null = null;
+  private surfaces = new SurfaceWeather();
   private weatherWant: GroundWeatherTarget = { wet: 0, snow: 0, sun: 0 };
   private skyState = { cover: 0.25, storm: (_x: number, _z: number): number => 0 };
   private lastRender = 0;
@@ -285,6 +287,7 @@ export class Scene3D {
     if (!built) return;
     built.root.position.set(p.x + (p.w - 1) / 2, groundHeight(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2), p.y + (p.h - 1) / 2);
     root.addChild(built.root);
+    this.surfaces.track(built.root);
     const e: Entry = { prop: p, built, x: p.x, y: p.y, scale: 1 };
     list.push(e);
     for (const g of built.glows) this.glows.push({ g, e });
@@ -586,6 +589,7 @@ export class Scene3D {
     this.sky.update(this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0, this.skyState.cover, this.skyState.storm, tx, ty);
     const dtW = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0;
     this.weather?.update(dtW, this.weatherWant);
+    if (this.weather) this.surfaces.update(this.weather.level);
     this.lastRender = now;
     for (const c of this.tuftChunks) c.root.visible = (c.x - tx) ** 2 + (c.y - ty) ** 2 < (CULL / Math.min(1, getZoom()) + 12) ** 2;
     cam.orthographicSize = cssW / 2 / PX / getZoom();
