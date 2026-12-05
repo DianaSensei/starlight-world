@@ -613,17 +613,14 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
   }
   if (!text) return null;
   const chapter = v.tutorial >= steps.length ? chapterLabel(v.story.chapter) : 'Ngày đầu tiên';
-  // Click to read the whole goal: the collapsed line is cut to fit.
+  // The arrow button reads the whole goal: the collapsed line is cut to fit. Clicking the text does nothing, so a drag or a stray click never hides it.
   return (
     <div
       ref={drag.ref}
       {...drag.handle}
-      style={{ ...chip, ...drag.style, width: 220, flexShrink: 0, padding: '4px 8px', display: 'flex', gap: 6, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.4, color: '#fff3c4', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'none' }}
+      style={{ ...chip, ...drag.style, width: 220, flexShrink: 0, padding: '4px 8px', display: 'flex', gap: 6, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.4, color: '#fff3c4', pointerEvents: 'auto', cursor: 'grab', touchAction: 'none' }}
       data-hud="goals"
-      role="button"
-      aria-expanded={open}
-      title="Bấm để đọc đủ · kéo để dời · nhấp đúp để đặt lại"
-      onClick={() => setOpen((o) => !o)}
+      title="Kéo để dời · nhấp đúp để đặt lại"
     >
       <div style={{ flex: 1, minWidth: 0 }}>
         {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
@@ -636,7 +633,20 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
           </div>
         )}
       </div>
-      <KeyCap>G</KeyCap>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+        <KeyCap>G</KeyCap>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={open ? 'Thu gọn mục tiêu' : 'Đọc đủ mục tiêu'}
+          title={open ? 'Thu gọn' : 'Đọc đủ'}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => setOpen((o) => !o)}
+          style={{ background: '#2a2418', color: '#ffd166', border: '1px solid #4a3f2a', borderRadius: 4, width: 22, height: 20, padding: 0, fontFamily: 'inherit', fontSize: 11, lineHeight: 1, cursor: 'pointer' }}
+        >
+          {open ? '▴' : '▾'}
+        </button>
+      </div>
     </div>
   );
 }

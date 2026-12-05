@@ -35,6 +35,16 @@ const dialog = (v: VillageState, npc: string, onChoose: (d: string, n: string, c
   createElement(NpcDialog, { v, npc, line: 'Chào bạn.', onGift: () => {}, onDeliver: () => {}, onChoose, onTurnIn, onBarter: () => {}, onLearnSkill: () => {}, onClose: () => {} });
 
 describe('the resident window: talk tab', () => {
+  it('offers each small-talk topic once, then says there is nothing more to ask', async () => {
+    const v = newVillage(C, W.parcels, 7, 1_000, W.nodes);
+    v.tutorial = C.tutorial.length;
+    render(dialog(v, 'zeph', () => true));
+    fireEvent.click(screen.getByRole('tab', { name: /Trò chuyện/ }));
+    const first = C.residentById.get('zeph')!.topics![0].ask;
+    fireEvent.click(screen.getByText(new RegExp(first.replace('?', '\\?'))));
+    expect(screen.getAllByText(new RegExp(first.replace('?', '\\?')))).toHaveLength(1); // your question in the log only, the button is gone
+    expect(await screen.findByText(/đã hỏi hết/i, {}, { timeout: 4000 })).toBeTruthy();
+  });
   it('opens on the conversation the story has for this resident, with its answers', () => {
     const calls: [string, string, number][] = [];
     render(dialog(at('lamp_village', 'valdor'), 'valdor', (d, n, c) => (calls.push([d, n, c]), true)));

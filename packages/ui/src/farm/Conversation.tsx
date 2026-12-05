@@ -49,6 +49,7 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
   const [node, setNode] = useState<string | null>(dlgId ? (C.dialogueById.get(dlgId)?.start ?? null) : null);
   const [log, setLog] = useState<Msg[]>(() => [{ from: 'npc', text: greeting }, ...(dlgId ? [{ from: 'npc' as const, dialogue: dlgId, node: C.dialogueById.get(dlgId)!.start }] : [])]);
   const [left, setLeft] = useState(false); // closed a conversation without finishing it
+  const [asked, setAsked] = useState<ReadonlySet<number>>(new Set()); // topics already answered in this window: each is asked once
   const [shown, setShown] = useState(0); // how many messages are fully on screen
   const anim = useRef(animationsOn()).current;
   const last = log[log.length - 1];
@@ -80,7 +81,10 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
     setLeft(false);
     say([{ from: 'npc', dialogue: d.id, node: d.start }]);
   };
-  const ask = (t: { ask: string; say: string }) => say([{ from: 'you', text: t.ask }, { from: 'npc', text: t.say }]);
+  const ask = (i: number, t: { ask: string; say: string }) => {
+    setAsked((a) => new Set(a).add(i));
+    say([{ from: 'you', text: t.ask }, { from: 'npc', text: t.say }]);
+  };
 
   const text = (m: Msg): string => ('text' in m ? m.text : nodeText(v, C.dialogueById.get(m.dialogue)!, m.node, C));
   const topics = r.topics ?? [];
@@ -126,8 +130,8 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
             </button>
           )}
           {topics.map((t, i) =>
-            (t.minHearts ?? 0) <= h ? (
-              <button key={i} type="button" onClick={() => ask(t)} style={answer(false, false)}>
+            asked.has(i) ? null : (t.minHearts ?? 0) <= h ? (
+              <button key={i} type="button" onClick={() => ask(i, t)} style={answer(false, false)}>
                 💬 {t.ask}
               </button>
             ) : (
@@ -136,7 +140,7 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
               </button>
             ),
           )}
-          {!topics.length && !left && <div style={{ fontSize: 12, color: '#b0a792' }}>Không còn gì để nói lúc này.</div>}
+          {!left && topics.every((t, i) => asked.has(i) || (t.minHearts ?? 0) > h) && <div style={{ fontSize: 12, color: '#b0a792' }}>{topics.length ? 'Bạn đã hỏi hết những gì có thể hỏi lúc này. Tặng quà hoặc trò chuyện mỗi ngày để thân thiết hơn.' : 'Không còn gì để nói lúc này.'}</div>}
         </div>
       )}
     </div>
