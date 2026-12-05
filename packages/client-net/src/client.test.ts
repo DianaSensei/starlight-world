@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PROTOCOL_VERSION, type ServerMessage } from '@starlight/net-protocol';
 import { CONTENT } from '@starlight/content/content';
 import { newVillage } from '@starlight/sim/village';
-import { GameClient, Interpolator, type SocketLike } from './index';
+import { CHAT_KEEP, GameClient, Interpolator, type SocketLike } from './index';
 
 class FakeSocket implements SocketLike {
   sent: any[] = [];
@@ -245,5 +245,27 @@ describe('Interpolator', () => {
     const p = it.sample(1500)[0];
     expect(p.x).toBeCloseTo(5, 5);
     expect(p.y).toBe(0);
+  });
+});
+
+describe('chat', () => {
+  it('sends a line only while online, and keeps what arrives, oldest first and capped', () => {
+    const { client, sock } = setup();
+    client.sendChat('too early');
+    client.connect();
+    sock.open();
+    sock.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000 });
+    const seen: number[] = [];
+    client.subscribeChat((log) => seen.push(log.length));
+    client.sendChat('  ');
+    client.sendChat('xin chào');
+    expect(sock.sent.filter((m) => m.t === 'chat')).toEqual([{ t: 'chat', text: 'xin chào' }]);
+    sock.push({ t: 'chat', id: 'p2', name: 'Lan', text: 'chào Mai' });
+    expect(client.chatLog).toHaveLength(1);
+    expect(client.chatLog[0]).toMatchObject({ id: 'p2', name: 'Lan', text: 'chào Mai' });
+    for (let i = 0; i < CHAT_KEEP + 5; i++) sock.push({ t: 'chat', id: 'p2', name: 'Lan', text: `#${i}` });
+    expect(client.chatLog).toHaveLength(CHAT_KEEP);
+    expect(client.chatLog[CHAT_KEEP - 1].text).toBe(`#${CHAT_KEEP + 4}`);
+    expect(seen[0]).toBe(1);
   });
 });

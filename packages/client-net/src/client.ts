@@ -58,6 +58,18 @@ export interface ClientSnapshot {
 
 type Listener = (s: ClientSnapshot) => void;
 
+/** One line in the chat log. `id` is the sender's player id; "" is the game itself (a notice). */
+export interface ChatLine {
+  n: number;
+  id: string;
+  name: string;
+  text: string;
+  /** Client time the line arrived (ms). */
+  at: number;
+}
+/** Most chat lines the client keeps. */
+export const CHAT_KEEP = 60;
+
 function randomKey(): string {
   const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
   return c?.randomUUID ? c.randomUUID().replace(/-/g, '') : Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
@@ -68,6 +80,10 @@ export class GameClient {
   private seq = 0;
   private pending = new Map<number, { res: (r: CommandResult) => void; timer: ReturnType<typeof setTimeout> }>();
   private listeners = new Set<Listener>();
+  private chatListeners = new Set<(log: readonly ChatLine[]) => void>();
+  private chatN = 0;
+  /** The last CHAT_KEEP chat lines, oldest first. A new array on every line, so it can go straight into React state. */
+  chatLog: readonly ChatLine[] = [];
   private readonly now: () => number;
   private readonly timeoutMs: number;
   readonly others = new Interpolator();
@@ -178,6 +194,17 @@ export class GameClient {
     if (this.snap.status === 'online') this.raw({ t: 'prefs', prefs });
   }
 
+  /** Say something to the room. Dropped when offline. */
+  sendChat(text: string): void {
+    if (this.snap.status === 'online' && text.trim()) this.raw({ t: 'chat', text });
+  }
+
+  /** Called with the whole log each time a line arrives. Returns the way to stop. */
+  subscribeChat(fn: (log: readonly ChatLine[]) => void): () => void {
+    this.chatListeners.add(fn);
+    return () => this.chatListeners.delete(fn);
+  }
+
   /** Run `fn` once when `close()` is called (for helpers that watch this client). */
   onClose(fn: () => void): void {
     this.closers.push(fn);
@@ -245,6 +272,12 @@ export class GameClient {
         this.others.update(m.others, this.now());
         this.emit();
         break;
+      case 'chat': {
+        const line: ChatLine = { n: ++this.chatN, id: String(m.id), name: String(m.name), text: String(m.text).slice(0, 400), at: this.now() };
+        this.chatLog = [...this.chatLog, line].slice(-CHAT_KEEP);
+        for (const l of this.chatListeners) l(this.chatLog);
+        break;
+      }
       case 'correct':
         this.set({ me: { x: m.x, y: m.y } });
         break;
