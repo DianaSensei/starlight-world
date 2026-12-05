@@ -48,7 +48,10 @@ async function photograph(model: Model3D, w: number, h: number, f: { down: numbe
     app.render();
     return (app.canvas as HTMLCanvasElement).toDataURL('image/png');
   } finally {
-    app.destroy(true, { children: true });
+    // Take the model out first: tearing the throwaway app down with its children also destroyed geometry the world's own
+    // characters share (the KayKit sources), and the main 3D scene then died with "reading 'aNormal'" when the next portrait was shot.
+    model.parent?.removeChild(model);
+    app.destroy(true);
   }
 }
 
