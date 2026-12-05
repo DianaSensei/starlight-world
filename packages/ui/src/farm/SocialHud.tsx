@@ -10,7 +10,8 @@ import { Portrait } from './Portrait';
 import { ConversationPane } from './Conversation';
 import { QuestPane } from './QuestPane';
 import { TalkStyles, animationsOn, talking } from './talkAnim';
-import { questsFor } from '@starlight/sim/quests';
+import { compassWord, goalTarget, questsFor } from '@starlight/sim/quests';
+import type { World } from '@starlight/sim/world/world';
 import type { Mood } from '@starlight/runtime/portrait';
 import { dialogueFor } from '@starlight/sim/dialogue';
 import { hearts, holdingFor } from '@starlight/sim/social';
@@ -589,8 +590,27 @@ export function BeaconDialog({ v, onPuzzle, onClose }: { v: VillageState; onPuzz
 /** "Chương 3 · Tiêu đề": the number comes from the chapter's place in the list, so reordering chapters renumbers them. */
 export const chapterLabel = (idx: number): string => (C.chapters[idx] ? `Chương ${idx + 1} · ${C.chapters[idx].title}` : '');
 
-export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: boolean }) {
+export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string; compact?: boolean; world?: World; poll?: { current: { skillStatus(): { x: number; y: number } } | null } }) {
   const [open, setOpen] = useState(false);
+  // How far and which way the goal is, refreshed twice a second from where the wanderer stands.
+  const [way, setWay] = useState('');
+  const target = world ? goalTarget(v, world, C) : null;
+  const tx = target?.x;
+  const ty = target?.y;
+  useEffect(() => {
+    if (tx === undefined || ty === undefined || !poll) return setWay('');
+    const tick = () => {
+      const me = poll.current?.skillStatus();
+      if (!me) return;
+      const dx = tx - me.x;
+      const dy = ty - me.y;
+      const d = Math.hypot(dx, dy);
+      setWay(d < 3 ? 'ngay đây' : `${Math.round(d)} ô về phía ${compassWord(dx, dy)}`);
+    };
+    tick();
+    const id = setInterval(tick, 500);
+    return () => clearInterval(id);
+  }, [tx, ty, poll]);
   const drag = useDraggable('goals');
   const steps = C.tutorial;
   let text = '';
@@ -628,6 +648,7 @@ export function PlayerPanel({ v }: { v: VillageState; name?: string; compact?: b
       <div style={{ flex: 1, minWidth: 0, ...(open ? { maxHeight: '60vh', overflowY: 'auto' } : null) }}>
         {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
         <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
+        {way && <div style={{ fontSize: 10.5, color: '#7be0ff', marginTop: 1 }}>◆ {way}</div>}
         {open && summary && <div style={{ fontSize: 11, color: '#d9d0bd', marginTop: 5, lineHeight: 1.45 }}>{summary}</div>}
         {open && hint && (
           <div style={{ fontSize: 11, color: '#9fe39a', marginTop: 5, lineHeight: 1.45 }}>

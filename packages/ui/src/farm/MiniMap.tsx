@@ -6,8 +6,7 @@ import { panel } from '../ItemTooltip';
 import { CONTENT } from '@starlight/content/content';
 import { CELL, type VillageState } from '@starlight/sim/village';
 import type { World } from '@starlight/sim/world/world';
-import { currentStep } from '@starlight/sim/story';
-import { stepTarget } from '@starlight/sim/quests';
+import { goalTarget } from '@starlight/sim/quests';
 import { drawChest, drawLandmark, drawLock, drawMonster, drawNpc, MAP_S, worldImage } from './mapArt';
 
 const C = CONTENT;
@@ -104,8 +103,7 @@ export function MiniMap({ v, world, poll, children }: { v: VillageState; world: 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const step = currentStep(v, C);
-  const goal = stepTarget(step, world.places, C) ?? undefined;
+  const goal = goalTarget(v, world, C) ?? undefined;
   useEffect(() => {
     const TILES_W = ZOOMS[zoom];
     const TILES_H = Math.round((TILES_W * H) / W);

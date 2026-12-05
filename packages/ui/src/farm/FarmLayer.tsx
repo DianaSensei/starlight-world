@@ -208,7 +208,7 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
       <SkillBarLive v={v} skillsRef={skillsRef} />
       {/* The goal chip and the status panel stack, so a chip that opens pushes the panel down instead of covering it. Each can be dragged. */}
       <div style={{ position: 'absolute', left: 12, top: 80, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
-        {showGoals && <PlayerPanel v={v} />}
+        {showGoals && <PlayerPanel v={v} world={world} poll={skillsRef as never} />}
         {showStatus && <StatusPanel v={v} compact={compact} />}
       </div>
       <SeedBar v={v} selected={selectedSeed} onSelect={onSelectSeed} onEat={onEat} onEquip={onEquip} open={bagOpen} />
