@@ -22,8 +22,8 @@ const bubble = (mine: boolean) => ({
   background: mine ? '#4a3a1c' : '#2a2418',
   color: mine ? '#fff3c4' : '#f1e6c8',
   borderRadius: 10,
-  padding: '6px 10px',
-  fontSize: 13,
+  padding: '7px 12px',
+  fontSize: 13.5,
   lineHeight: 1.5,
   fontStyle: mine ? ('normal' as const) : ('italic' as const),
 });
@@ -32,9 +32,11 @@ const answer = (disabled: boolean, story: boolean) => ({
   background: '#2a2418',
   color: disabled ? '#7a7264' : story ? '#ffd166' : '#e8e2d4',
   borderRadius: 8,
-  padding: '6px 10px',
+  padding: '8px 12px',
   fontFamily: 'inherit',
-  fontSize: 12.5,
+  fontSize: 13,
+  lineHeight: 1.45,
+  width: '100%',
   textAlign: 'left' as const,
   cursor: disabled ? 'default' : 'pointer',
   border: 'none',
@@ -85,7 +87,7 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <TalkStyles />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minHeight: 120, justifyContent: 'flex-end' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minHeight: 130, justifyContent: 'flex-end' }}>
         {log.slice(-SHOWN).map((m, i, arr) => {
           const idx = log.length - arr.length + i;
           const live = anim && idx === log.length - 1 && m.from === 'npc';
@@ -134,7 +136,7 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
               </button>
             ),
           )}
-          {!topics.length && !left && <div style={{ fontSize: 12, color: '#8a8272' }}>Không còn gì để nói lúc này.</div>}
+          {!topics.length && !left && <div style={{ fontSize: 12, color: '#b0a792' }}>Không còn gì để nói lúc này.</div>}
         </div>
       )}
     </div>

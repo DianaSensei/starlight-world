@@ -10,7 +10,7 @@ import { itemName, type VillageState } from '@starlight/sim/village';
 import { SmallButton } from './FarmHud';
 import { ItemIcon } from './ui';
 
-const muted = { color: '#9a917f', fontSize: 11 } as const;
+const muted = { color: '#b0a792', fontSize: 12, lineHeight: 1.45 } as const;
 const card = (state: QuestEntry['state']) => ({
   display: 'grid',
   gridTemplateColumns: '26px 1fr auto',
@@ -62,7 +62,7 @@ export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; np
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'grid', gap: 4 }}>
-        <div style={{ ...muted, textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 10 }}>Nhiệm vụ cốt truyện</div>
+        <div style={{ ...muted, textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 }}>Nhiệm vụ cốt truyện</div>
         {entries.length === 0 && <div style={muted}>Không có nhiệm vụ nào lúc này.</div>}
         {entries.map((e) => {
           const where = e.state === 'active' ? whereOf(e) : null;
@@ -71,7 +71,7 @@ export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; np
               <span title={KIND_LABEL[e.kind]} style={{ fontSize: 18, textAlign: 'center' }}>
                 {e.state === 'done' ? '✓' : KIND_ICON[e.kind]}
               </span>
-              <span style={{ minWidth: 0, fontSize: 12.5, lineHeight: 1.45 }}>
+              <span style={{ minWidth: 0, fontSize: 13, lineHeight: 1.45 }}>
                 <span style={{ color: e.state === 'active' ? '#ffd166' : '#e8e2d4' }}>{e.text}</span>
                 <div style={muted}>
                   {KIND_LABEL[e.kind]}
@@ -95,7 +95,7 @@ export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; np
       </div>
 
       <div style={{ display: 'grid', gap: 4 }}>
-        <div style={{ ...muted, textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 10 }}>Việc nhờ hôm nay</div>
+        <div style={{ ...muted, textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 }}>Việc nhờ hôm nay</div>
         {req ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
             <span style={{ flex: 1 }}>
