@@ -1482,8 +1482,31 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       }
     };
 
+    // A frame that throws must not fail silently (the world just stops moving, as seen in Safari): show the message so it can be reported.
+    let errBox: HTMLDivElement | null = null;
+    let errCount = 0;
+    const reportFrameError = (e: unknown): void => {
+      errCount++;
+      if (errCount === 1) console.error('[starlight-world] frame error', e);
+      const err = e as Error;
+      const line = `${err?.name ?? 'Error'}: ${String(err?.message ?? e).slice(0, 140)} @ ${String(err?.stack ?? '').split('\n').find((l) => /\.(tsx?|js):/.test(l))?.trim().slice(-90) ?? ''}`;
+      if (!errBox) {
+        errBox = document.createElement('div');
+        errBox.dataset.hud = 'frame-error';
+        errBox.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;max-width:92vw;padding:6px 10px;background:rgba(120,20,20,0.92);color:#ffe9e0;font:11px/1.35 ui-monospace,monospace;border-radius:6px;pointer-events:none';
+        document.body.appendChild(errBox);
+      }
+      errBox.textContent = `Lỗi khi vẽ khung hình (x${errCount}): ${line}`;
+    };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
+      try {
+        frameInner(now);
+      } catch (e) {
+        reportFrameError(e);
+      }
+    };
+    const frameInner = (now: number): void => {
       const intervalMs = now - last;
       const dt = Math.min(0.05, intervalMs / 1000);
       last = now;
@@ -1615,6 +1638,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       setZoom(1);
       canvas.removeEventListener('wheel', onWheel);
       if (fxRef) fxRef.current = null;
+      errBox?.remove();
       cancelAnimationFrame(raf);
       ro.disconnect();
       canvas.removeEventListener('mousemove', onMove);
