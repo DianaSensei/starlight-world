@@ -1,4 +1,5 @@
 import type { Monster } from '@starlight/sim/world/monsters';
+import { roundRectPath } from './roundRect';
 import type { Chest } from './chests';
 import { CombatFx } from './combatFx';
 import type { Scene3D } from './scene3d';
@@ -823,7 +824,7 @@ export class Renderer {
       if (st.pill) {
         ctx.fillStyle = st.pill;
         ctx.beginPath();
-        ctx.roundRect(1, 1, w - 2, hgt - 2, (hgt - 2) / 2);
+        roundRectPath(ctx, 1, 1, w - 2, hgt - 2, (hgt - 2) / 2);
         ctx.fill();
       }
       ctx.font = font;
@@ -2134,7 +2135,7 @@ export class Renderer {
     g.scale(S, S);
     g.fillStyle = 'rgba(14,12,10,0.78)';
     g.beginPath();
-    g.roundRect(0.5, 0.5, w - 1, h - 1, 4);
+    roundRectPath(g, 0.5, 0.5, w - 1, h - 1, 4);
     g.fill();
     g.font = font;
     g.textAlign = 'center';

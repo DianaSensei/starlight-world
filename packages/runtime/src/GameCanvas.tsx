@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { roundRectPath } from './roundRect';
 import { GAME_MONO } from '@starlight/ui/fonts';
 import type { Vec2 } from '@starlight/sim/data/model';
 import { ACCEL, advancePhase, approachSpeed, arrivalSpeed, DECEL, IDLE_SPEED, MAX_SPEED, settlePhase } from './anim/motion';
@@ -1591,7 +1592,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         const fy0 = Math.round(size.h - 12 - 34);
         ctx.beginPath();
         const extra = live.current.statsExtra?.() ?? '';
-        ctx.roundRect(fx0, fy0, 380, 34, 6);
+        roundRectPath(ctx, fx0, fy0, 380, 34, 6);
         ctx.fill();
         ctx.font = `10px ${GAME_MONO}`;
         ctx.textAlign = 'left';
