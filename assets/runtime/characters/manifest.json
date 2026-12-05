@@ -1042,8 +1042,8 @@
   {
    "name": "Hero_m",
    "file": "Hero_m.glb",
-   "bytes": 1856760,
-   "joints": 65,
+   "bytes": 934840,
+   "joints": 67,
    "clips": [
     "attack",
     "block",
@@ -1070,8 +1070,8 @@
     "swordSlash",
     "walk"
    ],
-   "source": "Tripo multiview + Tripo rig, Mixamo clips retargeted (HANDOFF_hero-m)",
-   "sha256": "c6b0767a57fc65ed57d24a67a53dc0bfd839c3c74ebe3c7e7e4fddc994c2b890"
+   "source": "Tripo multiview + Tripo rig, Mixamo clips retargeted, gltfpack -cc; v2 adds handslot.r and handslot.l (HANDOFF_hero-m)",
+   "sha256": "e13585fdd42502c23ff0b1d93d8fb58440572dcb0a0e696335437967539c5ba4"
   }
  ]
 }

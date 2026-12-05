@@ -55,10 +55,10 @@ export const KAY_LOOKS: Record<string, KayLook> = {
 };
 
 /** What the game's weapon types hold in the hand. */
-const WEAPON_HAND: Record<string, string> = { axe: 'axe_1handed', pickaxe: 'pickaxe', hoe: 'hoe', sword: 'sword_1handed', blade: 'sword_1handed', dagger: 'dagger', hammer: 'axe_2handed', spear: 'spear', staff: 'staff', bow: 'bow' };
+export const WEAPON_HAND: Record<string, string> = { axe: 'axe_1handed', pickaxe: 'pickaxe', hoe: 'hoe', sword: 'sword_1handed', blade: 'sword_1handed', dagger: 'dagger', hammer: 'axe_2handed', spear: 'spear', staff: 'staff', bow: 'bow' };
 
 /** Held with their long side up when the arm hangs (blades keep pointing forward). */
-const UPRIGHT = new Set(['staff', 'spear', 'hammer', 'hoe', 'pickaxe', 'cane', 'axe_2handed', 'sword_2handed', 'mug_full', 'bow']);
+export const UPRIGHT = new Set(['staff', 'spear', 'hammer', 'hoe', 'pickaxe', 'cane', 'axe_2handed', 'sword_2handed', 'mug_full', 'bow']);
 
 const SCALE = 0.7; // KayKit figures stand ~2.3 units tall; the village's are ~1.5
 
@@ -66,7 +66,7 @@ const wood = () => flat(0x6b4423, 0.9);
 const steel = () => M({ baseColor: 0xd8dee8, metallic: 0.8, roughness: 0.3 });
 
 /** Tools KayKit has no model for, built from boxes; they stand along +Y from the hand. */
-function plainTool(name: string): Container3D | null {
+export function plainTool(name: string): Container3D | null {
   const g = new Container3D();
   if (name === 'spear') {
     put(g, cyl(0.025, 0.025, 1.7, 6), wood(), 0, 0.5, 0, { shadow: false });
@@ -131,7 +131,7 @@ function clipFor(a: Anim, weapon: string): { name: string; once: boolean } {
 }
 
 /** Matrix elements of a bone in the space of the skinned mesh's parent. */
-function boneMatrix(model: Model3D, bone: string): Float32Array | null {
+export function boneMatrix(model: Model3D, bone: string): Float32Array | null {
   const sk = model.skeletons[0] as unknown as { updateWorld(): void; indexOf(l: string): number; _nodeWorldMatrix: Float32Array };
   if (!sk) return null;
   sk.updateWorld();
@@ -139,7 +139,7 @@ function boneMatrix(model: Model3D, bone: string): Float32Array | null {
   return sk._nodeWorldMatrix.subarray(i * 16, i * 16 + 16);
 }
 
-function place(node: Container3D, m: Float32Array): void {
+export function place(node: Container3D, m: Float32Array): void {
   const sx = Math.hypot(m[0], m[1], m[2]);
   const sy = Math.hypot(m[4], m[5], m[6]);
   const sz = Math.hypot(m[8], m[9], m[10]);
