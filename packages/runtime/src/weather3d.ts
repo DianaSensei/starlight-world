@@ -133,7 +133,7 @@ export class GroundWeather {
     };
     const snowTex = makeTexture(256, (u, v) => {
       const n = fbm(u, v, 11);
-      const cover = 0.7 + 0.3 * smooth(0.38, 0.6, n);
+      const cover = 0.5 + 0.45 * smooth(0.36, 0.62, n); // patchy: the ground and paving still show through
       // a little sparkle in the snow, and blue-grey in the hollows
       const sp = hash(Math.floor(u * 256), Math.floor(v * 256), 3) > 0.985 ? 1 : 0;
       const shade = 0.9 + 0.1 * n + sp * 0.2;
@@ -149,7 +149,7 @@ export class GroundWeather {
     const sunTexB = makeTexture(256, (u, v) => [255, 226, 150, smooth(0.5, 0.72, fbm(u, v, 91)) * 0.34]);
     this.layers = {
       // snow is bright even in shade, and a little of it glows after dark
-      snow: mk(snowTex, 0xffffff, 0.9, [0, 0], 1, { color: 0xdfe9ff, strength: 0.55 }),
+      snow: mk(snowTex, 0xf4f8ff, 0.9, [0, 0], 1, { color: 0xdfe9ff, strength: 0.12 }),
       // an even darkening of the whole ground, no texture
       wet: mk(null, 0x16222f, 1, [0, 0]),
       puddle: mk(puddleTex, 0xdfeaf5, 0.08, [0.002, 0.001]),
@@ -197,7 +197,7 @@ export class GroundWeather {
     const { wet, snow, sun } = this.level;
     const L = this.layers;
     // snow covers the wetness and the sunlight is dimmer on it, but still shows
-    this.show(L.snow, snow * 0.92);
+    this.show(L.snow, snow * 0.85);
     this.show(L.wet, wet * 0.2 * (1 - snow * 0.8));
     this.show(L.puddle, wet * wet * (1 - snow));
     // the two sun patterns trade places slowly, so the pools of light seem to move
