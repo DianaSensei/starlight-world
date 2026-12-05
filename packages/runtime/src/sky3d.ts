@@ -32,7 +32,7 @@ export class Sky3D {
   private readonly pool: Cloud[] = [];
   private readonly live = new Map<string, Cloud>();
   // a soft, round shadow (dark in the middle, fading out), not a hard-edged disc
-  private readonly shadowMat = new Material3D({ baseColor: 0xffffff, baseColorTexture: softShadowTexture(), alpha: 1, alphaMode: 'blend', roughness: 1 });
+  private readonly shadowMat = new Material3D({ baseColor: 0xffffff, baseColorTexture: softShadowTexture(), alpha: 0.4, alphaMode: 'blend', roughness: 1 });
   private t = 0;
 
   constructor(parent: Container3D) {
