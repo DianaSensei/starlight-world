@@ -1,0 +1,47 @@
+import type { Anim } from './chars3d';
+
+export interface Want {
+  name: string;
+  once: boolean;
+}
+
+/** Which clip plays for what the game is doing; `npc` characters talk when the player is near and do not fight. */
+/**
+ * Work (chopping, mining, digging, picking up) plays a clip made for it when the model has one, so it does not read as
+ * a fight; models without those clips (the hero has only combat and talk clips so far) fall back to the closest others.
+ */
+const WORK_CLIPS: Record<string, readonly string[]> = {
+  chop: ['chop', 'attack'],
+  mine: ['mine', 'heavyAttack'],
+  dig: ['dig', 'heavyAttack'],
+  pick: ['pickUp', 'shrug'],
+};
+const pickClip = (names: readonly string[], has?: (clip: string) => boolean): string => (has ? names.find(has) : undefined) ?? names[names.length - 1];
+
+export function riggedClip(a: Anim, weapon: string, npc: boolean, has?: (clip: string) => boolean): Want {
+  const p = a.pose;
+  if (p) {
+    if (WORK_CLIPS[p.kind]) return { name: pickClip(WORK_CLIPS[p.kind], has), once: true };
+    if (p.kind === 'thrust') return { name: 'attack', once: true };
+    if (p.kind === 'smash' || p.kind === 'spin') return { name: 'heavyAttack', once: true };
+    if (p.kind === 'hurt') return { name: 'hit', once: true };
+    if (p.kind === 'roll') return { name: 'jump', once: true };
+    if (p.kind === 'cast') return { name: 'point', once: true };
+    if (p.kind === 'swing') return { name: weapon === 'dagger' ? 'attack' : 'swordSlash', once: true };
+    if (p.kind === 'guard') return { name: 'block', once: false };
+  }
+  if (a.guard) return { name: 'block', once: false };
+  if (!a.moving && a.extra === 1) return { name: npc ? 'talk' : 'nodYes', once: false };
+  if (a.moving) return { name: a.speed > 3.2 ? 'run' : 'walk', once: false };
+  return { name: 'idle', once: false };
+}
+
+/**
+ * The part of a work clip that is played, as fractions of its length: the mocap clips are long (digging and planting,
+ * picking something up and standing with it), and the game plays a work pose in well under a second, so only the
+ * bend, the stroke or the grab is shown. Clips not listed play whole.
+ */
+export const CLIP_WINDOW: Record<string, readonly [number, number]> = {
+  dig: [0.1, 0.4],
+  pickUp: [0.09, 0.3],
+};

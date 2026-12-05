@@ -7,31 +7,8 @@ import { Container3D, Model3D, type AnimationState, type Scene3DSource } from '@
 import type { Anim } from './chars3d';
 import { Character3D } from './chars3d';
 import { kayHas, kayProp, kayReady, skinnedMesh } from './kay';
+import { CLIP_WINDOW, riggedClip } from './riggedClip';
 import { UPRIGHT, WEAPON_HAND, boneMatrix, place, plainTool } from './kayChars';
-
-interface Want {
-  name: string;
-  once: boolean;
-}
-
-/** Which clip plays for what the game is doing; `npc` characters talk when the player is near and do not fight. */
-export function riggedClip(a: Anim, weapon: string, npc: boolean): Want {
-  const p = a.pose;
-  if (p) {
-    if (p.kind === 'chop' || p.kind === 'thrust') return { name: 'attack', once: true };
-    if (p.kind === 'mine' || p.kind === 'dig' || p.kind === 'smash' || p.kind === 'spin') return { name: 'heavyAttack', once: true };
-    if (p.kind === 'pick') return { name: 'shrug', once: true };
-    if (p.kind === 'hurt') return { name: 'hit', once: true };
-    if (p.kind === 'roll') return { name: 'jump', once: true };
-    if (p.kind === 'cast') return { name: 'point', once: true };
-    if (p.kind === 'swing') return { name: weapon === 'dagger' ? 'attack' : 'swordSlash', once: true };
-    if (p.kind === 'guard') return { name: 'block', once: false };
-  }
-  if (a.guard) return { name: 'block', once: false };
-  if (!a.moving && a.extra === 1) return { name: npc ? 'talk' : 'nodYes', once: false };
-  if (a.moving) return { name: a.speed > 3.2 ? 'run' : 'walk', once: false };
-  return { name: 'idle', once: false };
-}
 
 export interface RigOptions {
   /** Scale of the whole model (the files are 1 to 2 units tall; the village's people are about 1.5 tiles). */
@@ -56,6 +33,8 @@ export function buildRig(source: Scene3DSource, o: RigOptions): Character3D | nu
   const model = new Model3D({ source, autoUpdate: false, castShadow: true, receiveShadow: true });
   const player = model.player;
   if (!player) return null;
+  const clipNames = new Set<string>(player.animationLabels);
+  const has = (n: string) => clipNames.has(n);
   const c = new Character3D((a) => animate(a));
   model.scale.set(HEIGHT, HEIGHT, HEIGHT);
   const holder = new Container3D();
@@ -96,7 +75,7 @@ export function buildRig(source: Scene3DSource, o: RigOptions): Character3D | nu
   function animate(a: Anim): void {
     const dt = last < 0 ? 1 / 60 : Math.min(0.1, Math.max(0, a.time - last));
     last = a.time;
-    const want = riggedClip(a, weapon ?? '', !!o.npc);
+    const want = riggedClip(a, weapon ?? '', !!o.npc, has);
     const p = a.pose;
     const key = p?.kind ?? '';
     const fresh = want.once && (key !== lastKind || (!!p && p.k < lastK - 0.2));
@@ -109,12 +88,14 @@ export function buildRig(source: Scene3DSource, o: RigOptions): Character3D | nu
       live.set(want.name, entry);
       st.loop = !want.once;
       st.weight = entry.w;
-      st.gotoAndPlay(0);
-      if (want.once) st.animationSpeed = st.animation.duration / Math.max(0.12, p?.dur ?? 0.5);
+      const win = want.once ? CLIP_WINDOW[want.name] : undefined;
+      st.gotoAndPlay(win ? win[0] * st.animation.duration : 0);
+      if (want.once) st.animationSpeed = (st.animation.duration * (win ? win[1] - win[0] : 1)) / Math.max(0.12, p?.dur ?? 0.5);
     } else if (fresh) {
       entry.st.loop = false;
-      entry.st.gotoAndPlay(0);
-      entry.st.animationSpeed = entry.st.animation.duration / Math.max(0.12, p?.dur ?? 0.5);
+      const win = CLIP_WINDOW[want.name];
+      entry.st.gotoAndPlay(win ? win[0] * entry.st.animation.duration : 0);
+      entry.st.animationSpeed = (entry.st.animation.duration * (win ? win[1] - win[0] : 1)) / Math.max(0.12, p?.dur ?? 0.5);
       entry.w = Math.max(entry.w, 0.5);
     }
     if (!want.once) entry.st.animationSpeed = a.moving ? Math.max(0.7, Math.min(1.6, a.speed / (want.name === 'run' ? 4.2 : 2.0))) : 1;
