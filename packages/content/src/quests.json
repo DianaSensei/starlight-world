@@ -18,7 +18,8 @@
           "text": "Tỉnh dậy trên con đường tới làng",
           "check": {
             "flag": "wake_done"
-          }
+          },
+          "hint": "Làm theo lời kể ở màn mở đầu rồi đi theo con đường đá vào làng."
         },
         {
           "id": "gate",
@@ -26,7 +27,8 @@
           "giver": "@npc.guard",
           "check": {
             "flag": "gate_passed"
-          }
+          },
+          "hint": "Đi về phía đông làng, tới cầu đá và bấm vào lính gác để nói chuyện."
         },
         {
           "id": "zeph",
@@ -34,14 +36,16 @@
           "giver": "@npc.zeph",
           "check": {
             "flag": "zeph_met"
-          }
+          },
+          "hint": "Ra ruộng thuê, bấm vào hạt giống biết nói để trò chuyện."
         },
         {
           "id": "firstday",
           "text": "Hoàn thành ngày đầu tiên ở làng",
           "check": {
             "tutorialDone": true
-          }
+          },
+          "hint": "Làm theo các mục việc hằng ngày trên thẻ mục tiêu: cuốc đất, gieo, tưới, rồi đi ngủ khi trời tối."
         }
       ]
     },
@@ -63,14 +67,16 @@
           "giver": "@npc.lira",
           "check": {
             "flag": "lira_met"
-          }
+          },
+          "hint": "Đi tới {npc.lira} và bấm vào nhân vật để nói chuyện."
         },
         {
           "id": "glyphs",
           "text": "Xoay ba ký hiệu quanh ngọn đèn giữa làng",
           "check": {
             "flag": "solved:lamp_glyphs"
-          }
+          },
+          "hint": "Tới ngọn đèn giữa làng, bấm vào từng ký hiệu để xoay cho tới khi ba ký hiệu khớp nhau; đọc kỹ gợi ý trong hộp thoại câu đố."
         },
         {
           "id": "shelter",
@@ -78,7 +84,8 @@
           "check": {
             "have": "mat:plank",
             "n": 20
-          }
+          },
+          "hint": "Mang rìu ra chỗ cây và chặt cho đủ gỗ, rồi ghép ván ở bàn chế tạo (phím K) cho đủ 20 tấm."
         },
         {
           "id": "teach",
@@ -86,7 +93,8 @@
           "giver": "@npc.lira",
           "check": {
             "flag": "lira_teach1"
-          }
+          },
+          "hint": "Đi tới {npc.lira} và bấm vào nhân vật để nói chuyện. Lira đứng cạnh ngọn đèn."
         }
       ],
       "opens": 1
@@ -109,7 +117,8 @@
           "giver": "@npc.valdor",
           "check": {
             "flag": "glove_given"
-          }
+          },
+          "hint": "Đi về phía đông bắc làng tới bìa rừng và nói chuyện với {npc.valdor}."
         },
         {
           "id": "glove",
@@ -117,7 +126,8 @@
           "giver": "@npc.valdor",
           "check": {
             "flag": "solved:glove_trial"
-          }
+          },
+          "hint": "Ra ngọn đèn, dùng Găng Ấn để kéo tảng đá và xoay tấm gương theo gợi ý của câu đố."
         }
       ]
     },
@@ -143,14 +153,16 @@
           "giver": "@npc.guard",
           "check": {
             "flag": "warned"
-          }
+          },
+          "hint": "Đi tới {npc.guard} và bấm vào nhân vật để nói chuyện."
         },
         {
           "id": "night",
           "text": "Giữ yên làng trong đêm Thanh Vệ tới",
           "check": {
             "flag": "night_done"
-          }
+          },
+          "hint": "Ở yên trong làng và chờ qua đêm; đừng đi xa, ngủ khi cảm thấy mệt."
         }
       ],
       "opens": 2
@@ -172,7 +184,8 @@
           "text": "Nghe người từ Làng Sương Mai kể chuyện ở cầu đá",
           "check": {
             "flag": "mist_envoy"
-          }
+          },
+          "hint": "Ra cầu đá vào đầu ngày và nghe người từ Làng Sương Mai kể."
         },
         {
           "id": "fence",
@@ -180,35 +193,40 @@
           "check": {
             "built": "fence",
             "n": 4
-          }
+          },
+          "hint": "Mở bảng xây dựng (phím K), chọn hàng rào và đặt 4 đoạn quanh ruộng nhà."
         },
         {
           "id": "pillars",
           "text": "Xoay ba cột đá ở {place.pillars} theo hướng {npc.valdor} đã chỉ",
           "check": {
             "flag": "solved:pillars"
-          }
+          },
+          "hint": "Đi tới ba cột đá, bấm vào từng cột để xoay đúng hướng {npc.valdor} đã chỉ."
         },
         {
           "id": "rook",
           "text": "Nhìn người vừa lao ra khỏi cột thứ ba",
           "check": {
             "flag": "rook_seen"
-          }
+          },
+          "hint": "Đứng gần cột thứ ba và xem cảnh người lao ra."
         },
         {
           "id": "chase",
           "text": "Chạy theo Rook tới {place.hideout}, né Thanh Vệ đang đuổi",
           "check": {
             "visit": "@place.hideout"
-          }
+          },
+          "hint": "Chạy theo Rook tới nơi ẩn nấp, tránh các Thanh Vệ đang đuổi (đi vòng, đừng đứng gần)."
         },
         {
           "id": "rook_end",
           "text": "Quyết định làm gì với Rook và cái túi",
           "check": {
             "flag": "rook_met"
-          }
+          },
+          "hint": "Nói chuyện với Rook và chọn trong hộp thoại."
         }
       ]
     },
@@ -229,7 +247,8 @@
           "text": "Tới {place.hollow}, nơi {npc.veyra} nằm",
           "check": {
             "visit": "@place.hollow"
-          }
+          },
+          "hint": "Đi theo dấu trên bản đồ nhỏ tới chỗ Veyra nằm."
         },
         {
           "id": "parley",
@@ -237,7 +256,8 @@
           "check": {
             "flag": "veyra_end"
           },
-          "giver": "@npc.veyra"
+          "giver": "@npc.veyra",
+          "hint": "Đi tới {npc.veyra} và bấm vào nhân vật để nói chuyện."
         }
       ]
     },
@@ -262,14 +282,16 @@
           "text": "Nghe chỉ dẫn về cột đá cổ nhất",
           "check": {
             "flag": "stone_told"
-          }
+          },
+          "hint": "Nghe người chỉ dẫn trong hộp thoại về cột đá cổ nhất."
         },
         {
           "id": "moon",
           "text": "Tìm cột thứ mười hai ở {place.twelfth} vào giữa đêm",
           "check": {
             "flag": "solved:twelfth_pillar"
-          }
+          },
+          "hint": "Đi tới cột thứ mười hai và đợi tới giữa đêm (đồng hồ ở trên cùng) rồi bấm vào cột."
         },
         {
           "id": "defend",
@@ -277,7 +299,8 @@
           "check": {
             "defeat": "@mob.guardsman",
             "n": 5
-          }
+          },
+          "hint": "Đánh các lính Thanh Vệ quanh thung bằng vũ khí đang cầm; giữ thanh máu đầy và nghỉ khi cần."
         },
         {
           "id": "prophecy",
@@ -285,7 +308,8 @@
           "check": {
             "flag": "prophecy_1"
           },
-          "giver": "@npc.valdor"
+          "giver": "@npc.valdor",
+          "hint": "Đi tới {npc.valdor} và bấm vào nhân vật để nói chuyện."
         },
         {
           "id": "lira",
@@ -293,7 +317,8 @@
           "check": {
             "flag": "lira_teach2"
           },
-          "giver": "@npc.lira"
+          "giver": "@npc.lira",
+          "hint": "Về làng và nói chuyện với {npc.lira}."
         }
       ]
     },
@@ -314,21 +339,24 @@
           "text": "Đến xem người được tìm thấy ở rìa làng",
           "check": {
             "flag": "body_found"
-          }
+          },
+          "hint": "Đi tới rìa làng nơi mọi người tụ lại và bấm vào người được tìm thấy."
         },
         {
           "id": "scene",
           "text": "Xem xét hiện trường ở {place.scene}",
           "check": {
             "flag": "solved:deduction"
-          }
+          },
+          "hint": "Tới hiện trường, xem các manh mối và ghép chúng trong cuốn sổ điều tra (phím O)."
         },
         {
           "id": "envoy",
           "text": "Nghe người của {npc.hermit} báo về nước đầm",
           "check": {
             "flag": "water_warn"
-          }
+          },
+          "hint": "Nói chuyện với người đưa tin của ẩn sĩ để nghe báo về nước đầm."
         }
       ]
     },
@@ -349,28 +377,32 @@
           "text": "Tới {place.swamp}, nơi {npc.hermit} ở",
           "check": {
             "visit": "@place.swamp"
-          }
+          },
+          "hint": "Đi theo dấu trên bản đồ nhỏ tới đầm lầy và gặp ẩn sĩ."
         },
         {
           "id": "neris",
           "text": "Gặp người lai đầu tiên ở đầm",
           "check": {
             "flag": "neris_met"
-          }
+          },
+          "hint": "Tìm người lai ở đầm và nói chuyện với họ."
         },
         {
           "id": "recipe",
           "text": "Pha nước lọc theo công thức của {npc.hermit} (cần 2 than, 1 thảo dược, 3 đá)",
           "check": {
             "flag": "solved:filter_water"
-          }
+          },
+          "hint": "Chuẩn bị 2 than, 1 thảo dược, 3 đá trong túi rồi dùng bàn pha nước của ẩn sĩ."
         },
         {
           "id": "lab",
           "text": "Tìm cửa hầm ở {place.lab}",
           "check": {
             "visit": "@place.lab"
-          }
+          },
+          "hint": "Đi tới hầm thí nghiệm theo dấu trên bản đồ nhỏ và tìm cửa hầm."
         },
         {
           "id": "warn",
@@ -378,7 +410,8 @@
           "check": {
             "flag": "raid_warned"
           },
-          "giver": "@npc.guard"
+          "giver": "@npc.guard",
+          "hint": "Đi tới {npc.guard} và bấm vào nhân vật để nói chuyện."
         },
         {
           "id": "defend",
@@ -386,14 +419,16 @@
           "check": {
             "defeat": "@mob.hybrid",
             "n": 6
-          }
+          },
+          "hint": "Ban đêm, đánh lùi 6 con lai tấn công làng."
         },
         {
           "id": "dawn",
           "text": "Xem làng sau đêm bầy lai tấn công",
           "check": {
             "flag": "raid_done"
-          }
+          },
+          "hint": "Chờ trời sáng và đi xem làng sau đêm bị tấn công."
         }
       ]
     },
@@ -414,7 +449,8 @@
           "text": "Tới {place.pool}, nơi {npc.naiya} nằm",
           "check": {
             "visit": "@place.pool"
-          }
+          },
+          "hint": "Đi theo dấu trên bản đồ nhỏ tới hồ nơi Naiya nằm."
         },
         {
           "id": "naiya",
@@ -422,7 +458,8 @@
           "check": {
             "flag": "naiya_end"
           },
-          "giver": "@npc.naiya"
+          "giver": "@npc.naiya",
+          "hint": "Đi tới {npc.naiya} và bấm vào nhân vật để nói chuyện."
         },
         {
           "id": "reveal",
@@ -430,7 +467,8 @@
           "check": {
             "flag": "vein_known"
           },
-          "giver": "@npc.hermit"
+          "giver": "@npc.hermit",
+          "hint": "Đi tới {npc.hermit} và bấm vào nhân vật để nói chuyện."
         }
       ]
     },
@@ -452,7 +490,8 @@
           "text": "Xem người chết thứ hai",
           "check": {
             "flag": "second_body"
-          }
+          },
+          "hint": "Tới nơi mọi người tụ lại và xem người chết thứ hai."
         },
         {
           "id": "kael",
@@ -460,7 +499,8 @@
           "check": {
             "flag": "kael_said"
           },
-          "giver": "@npc.guard"
+          "giver": "@npc.guard",
+          "hint": "Đi tới {npc.guard} và bấm vào nhân vật để nói chuyện."
         },
         {
           "id": "lira",
@@ -468,7 +508,8 @@
           "check": {
             "flag": "lira_teach3"
           },
-          "giver": "@npc.lira"
+          "giver": "@npc.lira",
+          "hint": "Đi tới {npc.lira} và bấm vào nhân vật để nói chuyện."
         }
       ]
     },
@@ -489,35 +530,40 @@
           "text": "Nghe tin về {npc.tor}",
           "check": {
             "flag": "tor_missing"
-          }
+          },
+          "hint": "Nghe tin về Tor từ người trong làng (hãy nói chuyện với dân làng)."
         },
         {
           "id": "machine",
           "text": "Tới {place.machine}",
           "check": {
             "visit": "@place.machine"
-          }
+          },
+          "hint": "Đi theo dấu trên bản đồ nhỏ tới cỗ máy."
         },
         {
           "id": "scale",
           "text": "Cân ba đĩa trước cỗ máy (cần 3 đá, 1 quặng sắt, 2 than)",
           "check": {
             "flag": "solved:scale_machine"
-          }
+          },
+          "hint": "Mang 3 đá, 1 quặng sắt, 2 than và đặt chúng lên ba đĩa cân trước cỗ máy."
         },
         {
           "id": "mirrors",
           "text": "Chỉnh ba tấm gương ở {place.mirror} bằng Găng Ấn",
           "check": {
             "flag": "solved:mirror_hall"
-          }
+          },
+          "hint": "Dùng Găng Ấn xoay ba tấm gương trong sảnh cho ánh sáng chạm vào nhau."
         },
         {
           "id": "order",
           "text": "Nói chuyện với người áo xám ở cỗ máy",
           "check": {
             "flag": "machine_choice"
-          }
+          },
+          "hint": "Nói chuyện với người áo xám ở cỗ máy và chọn trong hộp thoại."
         }
       ]
     },
@@ -541,21 +587,24 @@
           "text": "Xuống {place.bottom}",
           "check": {
             "visit": "@place.bottom"
-          }
+          },
+          "hint": "Đi xuống đáy hố theo dấu trên bản đồ nhỏ."
         },
         {
           "id": "rescue",
           "text": "Cứu những người bị kẹt",
           "check": {
             "flag": "rescue"
-          }
+          },
+          "hint": "Tìm những người bị kẹt và bấm vào từng người để cứu."
         },
         {
           "id": "ordun_hall",
           "text": "Tới {place.ordun}, nơi {npc.ordun} bị trói vào cỗ máy",
           "check": {
             "visit": "@place.ordun"
-          }
+          },
+          "hint": "Đi theo dấu trên bản đồ nhỏ tới nơi Ordun bị trói."
         },
         {
           "id": "ordun",
@@ -563,7 +612,8 @@
           "check": {
             "flag": "ordun_end"
           },
-          "giver": "@npc.ordun"
+          "giver": "@npc.ordun",
+          "hint": "Đi tới {npc.ordun} và bấm vào nhân vật để nói chuyện."
         }
       ]
     },
@@ -588,21 +638,24 @@
           "text": "Leo tới {place.peak}",
           "check": {
             "visit": "@place.peak"
-          }
+          },
+          "hint": "Leo theo đường mòn lên đỉnh núi theo dấu trên bản đồ nhỏ."
         },
         {
           "id": "silence",
           "text": "Trả lời {npc.skadira} bằng hành động, không bằng lời",
           "check": {
             "flag": "solved:silence_trial"
-          }
+          },
+          "hint": "Trả lời bằng hành động: làm theo gợi ý của câu đố thay vì chọn câu nói."
         },
         {
           "id": "vision",
           "text": "Nhìn điều {npc.skadira} cho bạn thấy",
           "check": {
             "flag": "vision_seen"
-          }
+          },
+          "hint": "Đứng yên và xem điều {npc.skadira} cho thấy."
         },
         {
           "id": "lira",
@@ -610,7 +663,8 @@
           "check": {
             "flag": "lira_teach4"
           },
-          "giver": "@npc.lira"
+          "giver": "@npc.lira",
+          "hint": "Xuống núi, về làng và nói chuyện với {npc.lira}."
         }
       ]
     },
@@ -631,7 +685,8 @@
           "text": "Chờ {npc.keeper} khám cho {npc.lira}",
           "check": {
             "flag": "exam_done"
-          }
+          },
+          "hint": "Đứng yên cạnh Lira và chờ người giữ khám xong."
         },
         {
           "id": "truth",
@@ -639,14 +694,16 @@
           "check": {
             "flag": "truth_told"
           },
-          "giver": "@npc.keeper"
+          "giver": "@npc.keeper",
+          "hint": "Đi tới {npc.keeper} và bấm vào nhân vật để nói chuyện."
         },
         {
           "id": "feed",
           "text": "Cho {npc.lira} ăn bất cứ món gì để giữ Mạch (tab Nuôi Lira)",
           "check": {
             "flag": "lira_fed"
-          }
+          },
+          "hint": "Mở tab Nuôi Lira trong thẻ nhân vật và cho em ăn bất kỳ món nào trong túi."
         }
       ]
     },
@@ -668,35 +725,40 @@
           "check": {
             "flag": "ash_go"
           },
-          "giver": "@npc.valdor"
+          "giver": "@npc.valdor",
+          "hint": "Đi tới {npc.valdor} và bấm vào nhân vật để nói chuyện."
         },
         {
           "id": "enter",
           "text": "Tới {place.ashgate}",
           "check": {
             "visit": "@place.ashgate"
-          }
+          },
+          "hint": "Đi theo dấu trên bản đồ nhỏ tới cổng Đồng Tro."
         },
         {
           "id": "law",
           "text": "Vượt qua các tượng đá ở {place.statues} bằng cử chỉ, không bằng đòn đánh",
           "check": {
             "flag": "solved:statue_law"
-          }
+          },
+          "hint": "Đi qua các tượng đá mà không ra đòn; làm theo gợi ý của câu đố."
         },
         {
           "id": "dream",
           "text": "Ngủ một đêm ở {place.ashcamp}",
           "check": {
             "flag": "dream_seen"
-          }
+          },
+          "hint": "Tới trại và ngủ một đêm ở đó."
         },
         {
           "id": "memory",
           "text": "Đối chiếu bảy mảnh ký ức ở {place.ashcamp}",
           "check": {
             "flag": "solved:seven_shards"
-          }
+          },
+          "hint": "Ở trại, đối chiếu bảy mảnh ký ức trong câu đố cho khớp."
         }
       ]
     },
@@ -720,7 +782,8 @@
           "text": "Tới ngọn lửa đầu tiên ở {place.flame}",
           "check": {
             "visit": "@place.flame"
-          }
+          },
+          "hint": "Đi theo dấu trên bản đồ nhỏ tới ngọn lửa đầu tiên."
         },
         {
           "id": "kal",
@@ -728,7 +791,8 @@
           "check": {
             "flag": "kalrath_end"
           },
-          "giver": "@npc.kalrath"
+          "giver": "@npc.kalrath",
+          "hint": "Đi tới {npc.kalrath} và bấm vào nhân vật để nói chuyện."
         }
       ]
     },
@@ -753,7 +817,8 @@
           "text": "Nhìn vào vảy ký ức",
           "check": {
             "flag": "scale_seen"
-          }
+          },
+          "hint": "Bấm vào vảy ký ức và nhìn."
         },
         {
           "id": "lira",
@@ -761,14 +826,16 @@
           "check": {
             "flag": "lira_teach5"
           },
-          "giver": "@npc.lira"
+          "giver": "@npc.lira",
+          "hint": "Dẫn Lira tới vảy và nói chuyện với em."
         },
         {
           "id": "hook",
           "text": "Nghe {npc.lira} nói điều em nhớ",
           "check": {
             "flag": "hook4"
-          }
+          },
+          "hint": "Nói chuyện với {npc.lira} và nghe em kể."
         }
       ]
     }
