@@ -21,8 +21,12 @@ describe('goal chip', () => {
     expect(chip.textContent).toContain(CONTENT.tutorialIntro.slice(0, 30));
     expect(chip.textContent).toContain('Cách làm');
     expect(chip.textContent).not.toContain('Shift');
+    // Clicking the text does not close it again; the arrow does.
     fireEvent.click(chip);
+    expect(chip.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(chip.querySelector('button') as HTMLElement);
     expect(chip.textContent).not.toContain('Cách làm');
+    expect(chip.getAttribute('aria-expanded')).toBe('false');
   });
 });
 
