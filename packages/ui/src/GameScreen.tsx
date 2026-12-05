@@ -12,6 +12,7 @@ import { useEnter, type EnterKind } from './useEnter';
 import { STAR_COLOR } from './farm/FarmHud';
 import { FarmLayer } from './farm/FarmLayer';
 import { resetHudPlaces } from './farm/useDraggable';
+import { previewGroundWeather } from '@starlight/runtime/weather3d';
 import { DialogShell, focusFirst, isFormField, useInputModeTracking } from './farm/DialogShell';
 import { useTrading } from './farm/useTrading';
 import { useUpdates, type UpdateState } from './farm/useUpdates';
@@ -1278,6 +1279,23 @@ function TestDialog({ tuning, onChange, onSkip, onClose }: { tuning: Tuning; onC
         <SmallButton onClick={() => onSkip(1)}>+1 giờ</SmallButton>
         <SmallButton onClick={() => onSkip(6)}>+6 giờ</SmallButton>
         <SmallButton onClick={() => onSkip(24)}>+1 ngày</SmallButton>
+      </div>
+      <div style={{ fontSize: 12, margin: '10px 0 3px' }}>
+        Xem thời tiết trên mặt đất <span style={{ color: '#9a917f', fontSize: 11 }}>· không đổi thời tiết thật</span>
+      </div>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+        {(
+          [
+            ['Theo trời', null],
+            ['Nắng', { wet: 0, snow: 0, sun: 1 }],
+            ['Mưa', { wet: 1, snow: 0, sun: 0 }],
+            ['Tuyết', { wet: 0, snow: 1, sun: 0 }],
+          ] as const
+        ).map(([name, w]) => (
+          <SmallButton key={name} onClick={() => previewGroundWeather(w)}>
+            {name}
+          </SmallButton>
+        ))}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12 }}>
         <SmallButton onClick={() => onChange(DEFAULT_TUNING)}>Về bình thường</SmallButton>

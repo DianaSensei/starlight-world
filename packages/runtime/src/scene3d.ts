@@ -26,6 +26,7 @@ import { buildAnimal } from './farm3d';
 const CREATURES: Record<string, string> = { hen: 'chicken', frog: 'frog' };
 import { buildMonster } from './monsters3d';
 import { Sky3D } from './sky3d';
+import { GroundWeather, type GroundWeatherTarget } from './weather3d';
 import { getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
 import { buildKayHuman, KAY_LOOKS } from './kayChars';
@@ -104,6 +105,8 @@ export class Scene3D {
   private focus = { x: 0, y: 0 };
   private farm: Farm3D;
   private sky: Sky3D;
+  weather: GroundWeather | null = null;
+  private weatherWant: GroundWeatherTarget = { wet: 0, snow: 0, sun: 0 };
   private skyState = { cover: 0.25, storm: (_x: number, _z: number): number => 0 };
   private lastRender = 0;
 
@@ -168,6 +171,7 @@ export class Scene3D {
     try {
       const w = host.clientWidth || 800;
       const h = host.clientHeight || 600;
+      s.weather?.prime(true); // the weather layers' shaders too
       s.begin();
       s.render(12, 14, w, h, 0, 0, 0);
       // Night lights and rain change the lighting and sky shaders: warm those too, then return to day.
@@ -180,6 +184,7 @@ export class Scene3D {
     } catch (e) {
       console.warn('[starlight-world] 3D warm-up skipped', e);
     }
+    s.weather?.prime(false);
     await pause(true);
     return s;
   }
@@ -260,6 +265,7 @@ export class Scene3D {
           receiveShadow: true,
         });
     this.worldRoot.addChild(plane);
+    this.weather = new GroundWeather(this.worldRoot, this.terrainGeometry(), Math.max(w.width, w.height));
     void TEX_PER_TILE;
     // Grass apron around the map so the edge is never a hard cut.
     const apron = new Mesh3D({
@@ -545,6 +551,11 @@ export class Scene3D {
     }
   }
 
+  /** What the ground should look like in this weather (the layers ease towards it). */
+  setGroundWeather(want: GroundWeatherTarget): void {
+    this.weatherWant = want;
+  }
+
   /** How cloudy it is (0..1) and where it storms; the clouds follow. */
   setSky(cover: number, storm: (x: number, z: number) => number): void {
     this.skyState = { cover, storm };
@@ -566,6 +577,8 @@ export class Scene3D {
     this.focus.y = ty;
     const now = performance.now();
     this.sky.update(this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0, this.skyState.cover, this.skyState.storm, tx, ty);
+    const dtW = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0;
+    this.weather?.update(dtW, this.weatherWant);
     this.lastRender = now;
     for (const c of this.tuftChunks) c.root.visible = (c.x - tx) ** 2 + (c.y - ty) ** 2 < (CULL / Math.min(1, getZoom()) + 12) ** 2;
     cam.orthographicSize = cssW / 2 / PX / getZoom();
