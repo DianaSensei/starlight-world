@@ -10,6 +10,7 @@ import { buildVillage } from '@starlight/sim/world/world';
 import { GameScreen } from './GameScreen';
 import { panel } from './ItemTooltip';
 import { LanLobby } from './LanLobby';
+import { readLastPlay, rememberPlay, skipResumeOnce, takeSkipResume, type LastPlay } from './resume';
 import { MemorySaveRepository } from '@starlight/save/memoryRepository';
 import type { GameClient } from '@starlight/client-net';
 
@@ -26,7 +27,7 @@ type Screen =
   | { kind: 'menu' }
   | { kind: 'offline-new' }
   | { kind: 'online-login' }
-  | { kind: 'lan' }
+  | { kind: 'lan'; auto?: LastPlay }
   | { kind: 'lan-playing'; client: GameClient; save: SaveData }
   | { kind: 'online-empty'; repo: RemoteSaveRepository; username: string; offline: SaveData | null }
   | { kind: 'playing'; repo: SaveRepository; save: SaveData };
@@ -71,13 +72,28 @@ export function VillageRpg() {
     }
   };
 
+  // Reloading the page goes back into the character played last, with no menu; leaving the game on purpose (Esc menu) shows the menu once.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    resumed.current = true;
+    const last = readLastPlay();
+    if (!last || takeSkipResume()) return;
+    if (last.mode === 'lan') setScreen({ kind: 'lan', auto: last });
+    else if (last.mode === 'offline') void playOffline();
+    else void playOnline();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const fetchFn = (input: string, init?: RequestInit) => sdk.http.fetch(input, init);
 
   // ── Offline ────────────────────────────────────────────────────────────
   const playOffline = () =>
     run(async () => {
       const existing = await local.load();
-      if (existing) setScreen({ kind: 'playing', repo: local, save: existing });
+      if (existing) {
+        rememberPlay({ mode: 'offline' });
+        setScreen({ kind: 'playing', repo: local, save: existing });
+      }
       else setScreen({ kind: 'offline-new' });
     });
 
@@ -86,6 +102,7 @@ export function VillageRpg() {
     const repo = new RemoteSaveRepository(api, username);
     const remote = await repo.load();
     if (remote) {
+      rememberPlay({ mode: 'online' });
       setScreen({ kind: 'playing', repo, save: remote });
       return;
     }
@@ -137,7 +154,7 @@ export function VillageRpg() {
         world={world}
         repo={lanRepo}
         initial={screen.save}
-        onExit={() => { screen.client.close(); setScreen({ kind: 'menu' }); }}
+        onExit={() => { screen.client.close(); skipResumeOnce(); setScreen({ kind: 'menu' }); }}
         sdk={sdk}
         network={screen.client}
       />
@@ -149,7 +166,7 @@ export function VillageRpg() {
         world={world}
         repo={screen.repo}
         initial={screen.save}
-        onExit={() => setScreen({ kind: 'menu' })}
+        onExit={() => { skipResumeOnce(); setScreen({ kind: 'menu' }); }}
         sdk={sdk}
       />
     );
@@ -183,7 +200,7 @@ export function VillageRpg() {
           </div>
         )}
 
-        {screen.kind === 'lan' && <LanLobby onBack={() => setScreen({ kind: 'menu' })} onPlay={(client, name) => { const save = newSave(name, client.snapshot.me ?? world.spawn); setScreen({ kind: 'lan-playing', client, save }); }} />}
+        {screen.kind === 'lan' && <LanLobby autoStart={!!screen.auto} initialUrl={screen.auto?.url} initialName={screen.auto?.name} onBack={() => { skipResumeOnce(); setScreen({ kind: 'menu' }); }} onPlay={(client, name, url) => { rememberPlay({ mode: 'lan', url, name }); const save = newSave(name, client.snapshot.me ?? world.spawn); setScreen({ kind: 'lan-playing', client, save }); }} />}
 
         {screen.kind === 'offline-new' && (
           <NameForm

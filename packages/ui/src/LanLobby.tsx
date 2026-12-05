@@ -36,13 +36,27 @@ export function playerKey(name: string): string | undefined {
   }
 }
 
+/** The name this browser used last, so a reload is the same player (a random one only the very first time). */
+export function rememberedName(): string {
+  const k = 'starlight-world:lan-name';
+  try {
+    const v = localStorage.getItem(k);
+    if (v && v.trim()) return v;
+    const fresh = `Wanderer ${Math.floor(Math.random() * 900 + 100)}`;
+    localStorage.setItem(k, fresh);
+    return fresh;
+  } catch {
+    return `Wanderer ${Math.floor(Math.random() * 900 + 100)}`;
+  }
+}
+
 const box: CSSProperties = { background: '#0f0e0c', border: '1px solid #4a4237', padding: '6px 8px', fontSize: 12 };
 const btn: CSSProperties = { background: '#2a2622', border: '1px solid #4a4237', color: '#e8e2d4', padding: '6px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' };
 
-export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initialUrl = DEFAULT_URL, initialName }: { onBack(): void; onPlay?(client: GameClient, name: string): void; createSocket?: SocketFactory; initialUrl?: string; initialName?: string }) {
+export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initialUrl = DEFAULT_URL, initialName, autoStart }: { onBack(): void; onPlay?(client: GameClient, name: string, url: string): void; createSocket?: SocketFactory; initialUrl?: string; initialName?: string; /** Connect at once and go straight into the game (resuming the last character). */ autoStart?: boolean }) {
   const [url, setUrl] = useState(initialUrl);
   // A different default per visit, so two tabs on one server are told apart.
-  const [name, setName] = useState(() => initialName ?? `Wanderer ${Math.floor(Math.random() * 900 + 100)}`);
+  const [name, setName] = useState(() => initialName ?? rememberedName());
   const [client, setClient] = useState<GameClient | null>(null);
   const [snap, setSnap] = useState<ClientSnapshot | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -64,6 +78,7 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
   const connect = () => {
     client?.close();
     const who = name.trim() || 'Wanderer';
+    try { localStorage.setItem('starlight-world:lan-name', who); } catch { /* storage blocked */ }
     const sync = createPrefsSync(localStorage);
     const c = new GameClient({ url: url.trim(), name: who, createSocket, resumeKey: playerKey(who), onPrefs: sync.onPrefs });
     sync.attach(c);
@@ -85,6 +100,14 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
   };
 
   const online = snap?.status === 'online';
+  // Resuming: connect as the remembered character and hand over to the game as soon as the server says hello.
+  const started = useRef(false);
+  useEffect(() => {
+    if (autoStart && !started.current) { started.current = true; connect(); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (autoStart && online && client && onPlay && !handedOff.current) { handedOff.current = true; onPlay(client, name, url.trim()); }
+  }, [autoStart, online, client]); // eslint-disable-line react-hooks/exhaustive-deps
   const others = useMemo(() => (client && online ? client.others.sample(Date.now()) : []), [client, online, snap]);
   const st = snap?.state;
 
@@ -135,7 +158,7 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
       <div style={{ display: 'flex', gap: 8 }}>
         <button style={btn} onClick={() => { client?.close(); setClient(null); setSnap(null); onBack(); }}>Back</button>
         {!online && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} disabled={snap?.status === 'connecting'} onClick={connect}>Connect</button>}
-        {online && onPlay && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} onClick={() => { handedOff.current = true; onPlay(client!, name); }}>Play</button>}
+        {online && onPlay && <button style={{ ...btn, background: '#6b4f12', borderColor: '#c9a227' }} onClick={() => { handedOff.current = true; onPlay(client!, name, url.trim()); }}>Play</button>}
         {online && <button style={btn} onClick={() => client?.close()}>Disconnect</button>}
       </div>
     </div>
