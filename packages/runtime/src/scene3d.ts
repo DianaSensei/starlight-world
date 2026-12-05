@@ -144,6 +144,11 @@ export class Scene3D {
     const app = new Application();
     await app.init({ resizeTo: host, backgroundColor: 0x1a2716, antialias: !liteMode(), resolution: scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
     app.ticker.stop(); // we render in step with the 2D canvas
+    // The GPU can drop its context while the world is still being built (memory pressure): the build then "succeeds" with a broken GL and shows nothing but the background. Note it, and fail instead.
+    let lostWhileBuilding = false;
+    app.canvas.addEventListener('webglcontextlost', () => {
+      lostWhileBuilding = true;
+    });
     host.appendChild(app.canvas);
     // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
     await new Promise<void>((r) => setTimeout(r, 50));
@@ -194,6 +199,15 @@ export class Scene3D {
     }
     s.weather?.prime(false);
     await pause(true);
+    const gl = (app.renderer as unknown as { gl?: { isContextLost?: () => boolean } }).gl;
+    if (lostWhileBuilding || gl?.isContextLost?.()) {
+      try {
+        s.destroy();
+      } catch {
+        // its GPU objects are gone with the context
+      }
+      throw new Error('the GPU dropped its context while the world was loading');
+    }
     return s;
   }
 
