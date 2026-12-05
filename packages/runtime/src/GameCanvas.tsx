@@ -651,16 +651,34 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       // storage blocked: 3D stays on
     }
     if (!host3d || off3d) setBooting(false);
-    if (host3d && !off3d) {
+    /** Builds the 3D world; if the GPU drops its context later (a driver reset, too many tabs), draws in 2D meanwhile and builds it again when the browser gives the context back. */
+    const start3d = (first: boolean): void => {
       creating3d = true;
-      setBooting(true);
-      Scene3D.create(host3d, world)
+      if (first) setBooting(true);
+      Scene3D.create(host3d!, world)
         .then((sc) => {
           creating3d = false;
           if (!disposed) setBooting(false);
           if (disposed) return sc.destroy();
           scene3d = sc;
           renderer.scene3d = sc;
+          const canvas3d = sc.app.canvas as HTMLCanvasElement;
+          canvas3d.addEventListener('webglcontextlost', (e) => {
+            e.preventDefault(); // ask the browser to give the context back
+            if (scene3d !== sc) return;
+            renderer.scene3d = null;
+            scene3d = null;
+            renderer.floatText('Card đồ hoạ vừa ngắt 3D — đang vẽ 2D, sẽ tự bật lại', '#ffd166', player, true);
+          });
+          canvas3d.addEventListener('webglcontextrestored', () => {
+            if (disposed || scene3d || creating3d) return;
+            try {
+              sc.destroy();
+            } catch {
+              // the old scene's GPU objects are gone with the context
+            }
+            start3d(false);
+          });
         })
         .catch((e) => {
           creating3d = false;
@@ -669,7 +687,8 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           console.warn('[starlight-world] 3D unavailable, drawing in 2D', e);
           renderer.floatText(`3D không khởi động (${err3d.slice(0, 60)}) — đang vẽ 2D`, '#ff9f8a', player, true);
         });
-    }
+    };
+    if (host3d && !off3d) start3d(true);
     void loadSheetImages((id, e) => console.warn(`[starlight-world] could not load sprite sheet "${id}":`, e)).then((imgs) => {
       if (!disposed && imgs.size) renderer.setSheetImages(imgs);
     });
