@@ -183,12 +183,14 @@ export function NpcDialog({
         </div>
       </div>
 
-      <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '10px 0 10px', borderBottom: '1px solid #3a342c' }}>
+      <style>{`@media (max-width: 560px), (max-height: 600px) { .vrpg-tabs { margin: 6px 0 !important; } .vrpg-tabs button { padding: 6px 7px !important; } .vrpg-tabs button[aria-selected="false"] .vrpg-tab-label { display: none; } .vrpg-tabpane { min-height: 0 !important; } }`}</style>
+      <div role="tablist" className="vrpg-tabs" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '10px 0 10px', borderBottom: '1px solid #3a342c' }}>
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
+            title={t.label}
             aria-selected={cur === t.id}
             onClick={() => setTab(t.id)}
             style={{
@@ -204,13 +206,14 @@ export function NpcDialog({
               borderRadius: '6px 6px 0 0',
             }}
           >
-            {t.icon} {t.label}
+            {t.icon}
+            <span className="vrpg-tab-label"> {t.label}</span>
             {t.badge && <span style={{ color: '#ff9f6a', marginLeft: 4, fontWeight: 700 }}>{t.badge}</span>}
           </button>
         ))}
       </div>
 
-      <div style={{ minHeight: 220 }}>
+      <div className="vrpg-tabpane" style={{ minHeight: 220 }}>
         {cur === 'talk' && <ConversationPane v={v} npc={npc} greeting={line} onChoose={onChoose} onFace={(mood, speaking) => setFace({ mood, speaking })} />}
         {cur === 'quests' && <QuestPane v={v} npc={npc} onDeliver={onDeliver} onTurnIn={onTurnIn} />}
 
