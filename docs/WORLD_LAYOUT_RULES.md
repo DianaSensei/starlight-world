@@ -8,7 +8,7 @@
 2. **Vật cản và đồ trang trí chỉ được chồng lên mép đường, tối đa 1 ô**, và **không bao giờ lên đường tim** (x = 12 của đường bắc–nam, y = 12 của đường đông–tây) hay ngã tư (3×3 ở giữa). Mép đường là ô đường có ít nhất một ô bên cạnh (8 hướng) không phải đường.
 3. **Mỗi tiết diện đường còn trống quá nửa bề rộng** (3/5 hoặc 2/3 ô đi được), tức là giữa các vật cản trên cùng một hàng/cột luôn còn khoảng hở ít nhất 1 ô.
 4. **NPC đứng gần đường, không đứng trên đường tim hay ngã tư.** Chỗ ở / chỗ làm / chỗ họp chợ đặt theo vai trò (người giữ đèn cạnh đèn hiệu, thợ rèn cạnh lò, ngư dân cạnh ao…).
-5. **Giãn cách NPC:** trong làng hai cư dân cách nhau ít nhất 3 ô ở mọi giờ trong ngày (mục tiêu 4 ô); chỗ họp chợ cách nhau ít nhất 3 ô.
+5. **Giãn cách NPC:** trong làng hai cư dân cách nhau ít nhất 4 ô ở mọi giờ trong ngày (đang đạt ~4,5; không hạ được thấp hơn vì Zeph, Gà và quầy Mira đứng cố định). Làng dài x0–25, y0–71 nên NPC được rải dọc đường nam (nhà ở y 23–37), không dồn vào lõi 26×26; đường đi nhà→chỗ làm→chợ dưới 40 ô.
 6. **Quầy chợ** nằm trên mép nam của đường đông (hằng `MARKET_COUNTER` trong `sim/world/world.ts`), người bán đứng phía sau (phía nam).
 7. Ngoại lệ phải ghi rõ trong `EXEMPT` của test (hiện chỉ có đèn hiệu `beacon`, cuối đường bắc).
 8. Dữ liệu đồ trang trí nằm ở `packages/runtime/src/decorData.ts` (thuần dữ liệu, test đọc được). Thêm đồ mới thì thêm vào đó, đừng rải vào code vẽ.
@@ -19,7 +19,7 @@
 
 - Roads stay clear: village roads are 5 tiles wide (north road and east–west road), the south road 3 tiles.
 - A blocking prop or set-dressing item may cover at most the road edge tile (one tile in), never the centre line (x = 12 / y = 12) or the crossing, and every road cross-section keeps more than half its width walkable.
-- NPCs stand near the road, not on its centre line or the crossing, near their role; village residents stay at least 3 tiles apart at every hour (goal 4), market spots too.
+- NPCs stand near the road, not on its centre line or the crossing, near their role; village residents stay at least 4 tiles apart at every hour; the village strip is x0–25, y0–71 and residents are spread along the south road, not packed in the core (routes under 40 tiles).
 - The market stall counter sits on the south edge of the east road (`MARKET_COUNTER`).
 - Enforced by `packages/runtime/src/layoutRules.test.ts`; exceptions go in its `EXEMPT` set; decor positions live in `packages/runtime/src/decorData.ts`.
 - Nobody is hidden: no tall prop within 2.5 tiles toward the camera (and 0.8 tile across) of a resident's spot; at runtime anything still covering a resident, player or monster fades to 55% (never shrinks).
