@@ -4,10 +4,29 @@
  * realistic style and the character comes into the world, and the chibi figure stands in until it arrives. If a file
  * fails to load that character stays chibi. The choice is a setting (`pref:chars`, kept on the server with the others).
  */
-import type { Scene3DSource } from '@pixi/3d';
+import { Container3D, Model3D, type Scene3DSource } from '@pixi/3d';
 import { Assets } from 'pixi.js';
-import type { Character3D } from './chars3d';
+import { Character3D } from './chars3d';
 import { buildRig } from './rigged';
+
+/** A figure with no skeleton (Zeph the seed has no limbs): a still model that breathes and sways in code. */
+function buildStatic(source: Scene3DSource, scale: number): Character3D {
+  const model = new Model3D({ source, autoUpdate: false, castShadow: true, receiveShadow: true });
+  model.scale.set(scale, scale, scale);
+  const holder = new Container3D();
+  holder.addChild(model);
+  const c = new Character3D((a) => {
+    const t = a.time;
+    const k = a.moving ? 2.2 : 1;
+    const squash = 1 + 0.03 * Math.sin(t * 2.4 * k);
+    holder.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+    holder.rotation.z = 0.05 * Math.sin(t * 1.3 * k);
+    holder.position.y = a.moving ? Math.abs(Math.sin(t * 6)) * 0.06 : 0;
+  });
+  c.yaw.addChild(holder);
+  c.collect();
+  return c;
+}
 
 export type CharStyle = 'real' | 'chibi';
 const KEY = 'starlight-world:pref:chars';
@@ -31,7 +50,9 @@ export function setCharStyle(s: CharStyle): void {
  * Tripo file is normalised to the same size whatever the person, so the scale IS the height. Adults run 1.5 to 1.8.
  */
 /** Residents that have a realistic model: the file and the scale (the files are 1 to 2 units; the village's people are about 1.5 tiles). */
-const MODELS: Record<string, { file: string; scale: number }> = {
+const MODELS: Record<string, { file: string; scale: number; still?: boolean }> = {
+  // Zeph, the talking seed (canon: no arms or legs, about knee high next to the hoe): a still model, animated in code.
+  zeph: { file: 'ZephSeed', scale: 0.75, still: true },
   healer: { file: 'Ilva', scale: 1.52 },
   guard: { file: 'Kael', scale: 1.78 },
   lira: { file: 'Lira', scale: 1.55 },
@@ -89,5 +110,6 @@ export function styleKey(who: string): string {
 export function buildReal(who: string): Character3D | null {
   const m = MODELS[who];
   const source = m && sources.get(m.file);
-  return source ? buildRig(source, { scale: m.scale, npc: true }) : null;
+  if (!source) return null;
+  return m.still ? buildStatic(source, m.scale) : buildRig(source, { scale: m.scale, npc: true });
 }

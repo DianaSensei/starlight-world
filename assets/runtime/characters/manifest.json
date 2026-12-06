@@ -1580,6 +1580,15 @@
    ],
    "source": "custom/zeph_build.py",
    "sha256": "c5dcdf6ef7b424eaefdc38c2b7879a3b84b90bf10f3541cbe0df6fdd598468e2"
+  },
+  {
+   "name": "ZephSeed",
+   "file": "ZephSeed.glb",
+   "bytes": 362500,
+   "joints": 0,
+   "clips": [],
+   "source": "Tripo text-to-model HD v3.5 + PBR (no rig; the seed has no limbs, the game bobs it in code), 15k triangles, gltfpack -cc -kn -km (2026-12-06)",
+   "sha256": "53efe1de8a24d9dd02027163ebcd09b87d8a3ddc83765dc4d46a1618fbf9b696"
   }
  ]
 }
