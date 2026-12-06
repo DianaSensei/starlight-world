@@ -8,6 +8,7 @@ import type { Scene3DSource } from '@pixi/3d';
 import { Assets } from 'pixi.js';
 import type { Character3D } from './chars3d';
 import { buildRig } from './rigged';
+import { buildStatic } from './stillRig';
 
 export type CharStyle = 'real' | 'chibi';
 const KEY = 'starlight-world:pref:chars';
@@ -31,7 +32,9 @@ export function setCharStyle(s: CharStyle): void {
  * Tripo file is normalised to the same size whatever the person, so the scale IS the height. Adults run 1.5 to 1.8.
  */
 /** Residents that have a realistic model: the file and the scale (the files are 1 to 2 units; the village's people are about 1.5 tiles). */
-const MODELS: Record<string, { file: string; scale: number }> = {
+const MODELS: Record<string, { file: string; scale: number; still?: boolean }> = {
+  // Zeph, the talking seed (canon: no arms or legs, about knee high next to the hoe): a still model, animated in code.
+  zeph: { file: 'ZephSeed', scale: 0.75, still: true },
   healer: { file: 'Ilva', scale: 1.52 },
   guard: { file: 'Kael', scale: 1.78 },
   lira: { file: 'Lira', scale: 1.55 },
@@ -89,5 +92,6 @@ export function styleKey(who: string): string {
 export function buildReal(who: string): Character3D | null {
   const m = MODELS[who];
   const source = m && sources.get(m.file);
-  return source ? buildRig(source, { scale: m.scale, npc: true }) : null;
+  if (!source) return null;
+  return m.still ? buildStatic(source, m.scale) : buildRig(source, { scale: m.scale, npc: true });
 }
