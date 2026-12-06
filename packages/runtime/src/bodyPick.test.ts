@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickBody } from './bodyPick';
+import { pickBody, pickFront } from './bodyPick';
 
 // A flat projection: a tile's foot is at (x * 64, y * 32).
 const project = (x: number, y: number) => ({ x: x * 64, y: y * 32 });
@@ -27,5 +27,12 @@ describe('picking a body under the pointer', () => {
     const bodies = [body('a', 5, 5)];
     expect(pickBody(bodies, project, 320 + 30, 160, 1)).toBeNull();
     expect(pickBody(bodies, project, 320 + 30, 160, 1.5)).toBe('a');
+  });
+
+  it('reports the depth of what it picked, so a tree in front can outrank a body behind it', () => {
+    const hit = pickFront([body('back', 5, 5), body('front', 5, 5.7)], project, 320, 170, 1);
+    expect(hit?.item).toBe('front');
+    expect(hit?.depth).toBe(5.7 * 32);
+    expect(pickFront([body('a', 5, 5)], project, 0, 0, 1)).toBeNull();
   });
 });

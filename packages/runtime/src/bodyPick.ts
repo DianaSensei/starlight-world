@@ -8,14 +8,15 @@ export interface Pickable<T> {
   up: number;
 }
 
-/** `project` gives a tile's foot as a CSS-pixel point. The body nearest the camera (lowest on screen) wins. */
-export function pickBody<T>(bodies: readonly Pickable<T>[], project: (x: number, y: number) => { x: number; y: number }, mx: number, my: number, zoom: number): T | null {
-  let best: T | null = null;
-  let bestY = -Infinity;
+/** `project` gives a tile's foot as a CSS-pixel point. The body nearest the camera (lowest on screen) wins; `depth` is that foot's screen y, to rank it against other pickable things (trees, rocks). */
+export function pickFront<T>(bodies: readonly Pickable<T>[], project: (x: number, y: number) => { x: number; y: number }, mx: number, my: number, zoom: number): { item: T; depth: number } | null {
+  let best: { item: T; depth: number } | null = null;
   for (const b of bodies) {
     const v = project(b.x, b.y);
     if (Math.abs(mx - v.x) > b.halfW * zoom || my < v.y - b.up * zoom || my > v.y + 8 * zoom) continue;
-    if (v.y > bestY) (bestY = v.y), (best = b.item);
+    if (!best || v.y > best.depth) best = { item: b.item, depth: v.y };
   }
   return best;
 }
+
+export const pickBody = <T>(bodies: readonly Pickable<T>[], project: (x: number, y: number) => { x: number; y: number }, mx: number, my: number, zoom: number): T | null => pickFront(bodies, project, mx, my, zoom)?.item ?? null;
