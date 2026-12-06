@@ -346,7 +346,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   }, []);
   // `network` never changes while the screen is mounted, so the hook order is stable.
   /* eslint-disable react-hooks/rules-of-hooks */
-  const village = network ? useNetworkVillage(network, onVillageEvents) : useVillage(save, update, sync.generation, onVillageEvents, world, tuning.timeScale);
+  const village = network ? useNetworkVillage(network, onVillageEvents, flash) : useVillage(save, update, sync.generation, onVillageEvents, world, tuning.timeScale);
   /* eslint-enable react-hooks/rules-of-hooks */
   // Connection state of a server game: a banner while it is away, and a remount when the server puts the hero somewhere else.
   const [netStatus, setNetStatus] = useState(network?.snapshot.status ?? 'online');
