@@ -593,12 +593,12 @@ export class Scene3D {
     // Whoever must stay readable: the hero, and every resident, other player and monster on screen.
     const targets: { x: number; z: number }[] = [{ x: px, z: pz }];
     for (const l of this.live.values()) if (l.used && l.c.root.visible && (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR) targets.push({ x: l.x, z: l.z });
-    const covers = (x: number, z: number, r = 0): boolean => {
+    const covers = (x: number, z: number, r = 0, back = 0): boolean => {
       for (const t of targets) {
         const dx = x - t.x;
         const dz = z - t.z;
         const along = dx * ux + dz * uz;
-        if (along > 0.1 && along < DUCK_ALONG && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) return true;
+        if (along > 0.1 - back && along < DUCK_ALONG && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) return true;
       }
       return false;
     };
@@ -617,7 +617,7 @@ export class Scene3D {
     }
     // Tall set dressing (the market stall, kegs, lanterns) fades the same way; nothing shrinks.
     for (const d of this.decorDucks) {
-      const goal = covers(d.x, d.z, Math.min(1.4, d.r)) ? TREE_ALPHA : 1;
+      const goal = covers(d.x, d.z, Math.min(1.4, d.r), d.back) ? TREE_ALPHA : 1;
       if (d.alpha === goal) continue;
       d.alpha = Math.abs(goal - d.alpha) < 0.02 ? goal : d.alpha + (goal - d.alpha) * 0.18;
       for (const m of d.mats) {
