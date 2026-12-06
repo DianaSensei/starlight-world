@@ -7,7 +7,7 @@
  * Reconnects with backoff after a dropped connection and asks the server for
  * the same player back (a resume key). Not yet: client-side prediction of movement.
  */
-import { encode, PROTOCOL_VERSION, type ClientMessage, type Prefs, type ServerMessage } from '@starlight/net-protocol';
+import { COMMAND_KINDS, encode, PROTOCOL_VERSION, type ClientMessage, type Prefs, type ServerMessage } from '@starlight/net-protocol';
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
 import { Interpolator } from './interpolate';
 
@@ -223,6 +223,8 @@ export class GameClient {
   /** Send a game command; resolves when the server answers. */
   command(action: Action): Promise<CommandResult> {
     if (this.snap.status !== 'online') return Promise.resolve({ ok: false, reason: 'Chưa kết nối.' });
+    // Things the server does by itself (such as placing a node that is due back) are never sent: it would answer with an error.
+    if (!(COMMAND_KINDS as readonly string[]).includes(action.kind)) return Promise.resolve({ ok: false, reason: 'Máy chủ tự làm việc này.' });
     const seq = ++this.seq;
     return new Promise((res) => {
       const timer = setTimeout(() => {

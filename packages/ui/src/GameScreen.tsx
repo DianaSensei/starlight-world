@@ -853,7 +853,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           const r = perform({ kind: 'build', what, x, y, rot: placement.rot });
           if (r.ok && CONTENT.penById.has(what)) setPlacing(null);
         }}
-        onPlaceNode={(node, x, y) => village.perform({ kind: 'placeNode', node, x, y })}
+        onPlaceNode={network ? undefined : (node, x, y) => village.perform({ kind: 'placeNode', node, x, y })}
         onExplore={(cells) => village.perform({ kind: 'explore', cells })}
         onDefeat={(monster) => perform({ kind: 'defeat', monster })}
         onVisit={(place) => {
