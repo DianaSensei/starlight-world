@@ -7,7 +7,7 @@ import { ConeGeometry, Container3D, CubeGeometry, PlaneGeometry, CylinderGeometr
 import { Matrix, Texture } from 'pixi.js';
 import { kayProp } from './kay';
 import { packFit, type PackName } from './pack';
-import { natureFit, natureReady } from './nature';
+import { natureFit, natureReady, type NatureName } from './nature';
 import { hash2 } from './sprites';
 import type { Prop } from '@starlight/sim/world/world';
 
@@ -321,6 +321,12 @@ function rock(p: Prop, root: Container3D, ore = false): void {
 
 function bush(p: Prop, root: Container3D): void {
   const h = hash2(p.x, p.y);
+  // The set's own shrubs (four variants); the hand-built bush below is the fallback.
+  const own = natureFit(`shrub_02_${'abcd'[Math.floor(h * 1000) % 4]}` as NatureName, 0.8, 'width', h * 6.28);
+  if (own) {
+    root.addChild(own);
+    return;
+  }
   put(root, new SphereGeometry({ radius: 0.28 }), flat(0x2f6a34, 1), 0, 0.25, 0, { sy: 0.8 });
   const mt = leafMat(BROAD[Math.floor(h * 1000) % 3], `b${Math.floor(h * 1000) % 3}`);
   for (let i = 0; i < 5; i++) {
