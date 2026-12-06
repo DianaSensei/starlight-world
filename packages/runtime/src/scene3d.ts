@@ -96,7 +96,7 @@ interface Bill {
  */
 const DUCK_ALONG = 3.5;
 const DUCK_ACROSS = 0.75;
-const TREE_ALPHA = 0.25;
+const TREE_ALPHA = 0.2;
 /** Residents, players and monsters farther than this many tiles from the camera target are not covered for (off screen anyway). */
 const FADE_NEAR = 24;
 
