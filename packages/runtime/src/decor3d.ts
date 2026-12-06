@@ -26,7 +26,7 @@ export interface Duck {
 }
 
 /** Taller than this many tiles, a piece can hide the hero. */
-const TALL = 0.75;
+const TALL = 1.2;
 
 export function buildDecor(): { root: Container3D; ducks: Duck[] } {
   const root = new Container3D();
