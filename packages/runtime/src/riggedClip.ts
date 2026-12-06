@@ -31,7 +31,7 @@ export function riggedClip(a: Anim, weapon: string, npc: boolean, has?: (clip: s
     if (p.kind === 'guard') return { name: 'block', once: false };
   }
   if (a.guard) return { name: 'block', once: false };
-  if (!a.moving && a.extra === 1) return { name: npc ? 'talk' : 'nodYes', once: false };
+  if (!a.moving && a.extra === 1) return { name: npc ? pickClip(['talk', 'nodYes'], has) : 'nodYes', once: false };
   if (a.moving) return { name: a.speed > 3.2 ? 'run' : 'walk', once: false };
   return { name: 'idle', once: false };
 }
