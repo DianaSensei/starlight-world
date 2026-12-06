@@ -29,6 +29,7 @@ import { needName } from './farm/SocialHud';
 import type { FrameState } from '@starlight/runtime/renderer';
 import { useVillage } from './farm/useVillage';
 import { useNetworkVillage } from './farm/useNetworkVillage';
+import { lagLevel } from './lagLevel';
 import { ChatBox } from './farm/ChatBox';
 import type { GameClient } from '@starlight/client-net';
 import { CONTENT } from '@starlight/content/content';
@@ -358,6 +359,13 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       setNetStatus(s.status);
       setNetTele(network.teleports);
     });
+  }, [network]);
+  // A slow link is told apart from a lost one: a small badge, never a blocking banner.
+  const [lagMs, setLagMs] = useState<number | null>(null);
+  useEffect(() => {
+    if (!network) return;
+    const id = setInterval(() => setLagMs((cur) => { const next = lagLevel(network.pingMs); return next === cur ? cur : next; }), 2000);
+    return () => clearInterval(id);
   }, [network]);
   // Other players are placed from the interpolator on every frame the canvas draws. (A timer that refreshed a stored copy every 60 ms made them move in visible steps, out of phase with the frames.)
   const othersRef = useMemo(() => {
@@ -880,6 +888,11 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         }}
       />
 
+      {network && netStatus === 'online' && lagMs !== null && (
+        <div role="status" data-hud="net-lag" style={{ ...panel, position: 'absolute', left: '50%', top: 56, transform: 'translateX(-50%)', padding: '3px 10px', fontSize: 12, zIndex: 4, opacity: 0.9 }}>
+          📶 Mạng chậm · {lagMs} ms
+        </div>
+      )}
       {network && netStatus !== 'online' && (
         <div role="alert" data-hud="net-status" style={{ ...panel, position: 'absolute', left: '50%', top: 56, transform: 'translateX(-50%)', padding: '8px 14px', fontSize: 13, display: 'flex', gap: 10, alignItems: 'center', zIndex: 5 }}>
           {netStatus === 'reconnecting' || netStatus === 'connecting' ? (
