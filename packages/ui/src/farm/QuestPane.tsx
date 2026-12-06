@@ -37,6 +37,16 @@ const rewardRow = (r: QuestReward | undefined) =>
     </span>
   ) : null;
 
+/** Small windows: the hand-over button drops under the text, hints and finished/upcoming details fold away, padding shrinks. */
+const COMPACT_CSS = `
+@media (max-width: 560px), (max-height: 600px) {
+  .vrpg-q { grid-template-columns: 22px 1fr !important; padding: 4px 6px !important; gap: 4px 6px !important; }
+  .vrpg-q > .vrpg-q-act { grid-column: 2; justify-self: start; }
+  .vrpg-q > .vrpg-q-act:empty { display: none; }
+  .vrpg-q .vrpg-q-hint, .vrpg-q-note { display: none; }
+  .vrpg-q[data-quest="done"] .vrpg-q-sub, .vrpg-q[data-quest="upcoming"] .vrpg-q-sub { display: none; }
+}`;
+
 export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; npc: string; onDeliver(): void; onTurnIn(): void }) {
   const { entries, doneBefore } = questsFor(v, npc, C);
   const req = v.npcs[npc]?.request;
@@ -49,33 +59,34 @@ export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; np
     ));
   return (
     <div style={{ display: 'grid', gap: 8 }}>
+      <style>{COMPACT_CSS}</style>
       <div style={{ display: 'grid', gap: 4 }}>
         <div style={{ ...muted, textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 }}>Nhiệm vụ cốt truyện</div>
         {entries.length === 0 && <div style={muted}>Không có nhiệm vụ nào lúc này.</div>}
         {entries.map((e) => {
           const where = e.state === 'active' ? placeWord(e.target, C) : null;
           return (
-            <div key={e.key} style={card(e.state)} data-quest={e.state}>
+            <div key={e.key} className="vrpg-q" style={card(e.state)} data-quest={e.state}>
               <span title={KIND_LABEL[e.kind]} style={{ fontSize: 18, textAlign: 'center' }}>
                 {e.state === 'done' ? '✓' : KIND_ICON[e.kind]}
               </span>
               <span style={{ minWidth: 0, fontSize: 13, lineHeight: 1.45 }}>
                 <span style={{ color: e.state === 'active' ? '#ffd166' : '#e8e2d4' }}>{e.text}</span>
-                <div style={muted}>
+                <div className="vrpg-q-sub" style={muted}>
                   {KIND_LABEL[e.kind]}
                   {e.progress && e.progress.need > 1 ? ` · ${e.progress.have}/${e.progress.need}` : ''}
                   {where ? ` · 📍 ${where}` : ''}
-                  {e.hasConversation ? ' · ❗ có chuyện cần nói (tab Trò chuyện)' : ''}
+                  {e.hasConversation ? <span className="vrpg-q-hint"> · ❗ có chuyện cần nói (tab Trò chuyện)</span> : ''}
                 </div>
                 {e.state !== 'done' && rewardRow(e.reward)}
               </span>
-              {e.state === 'active' && e.give ? (
-                <SmallButton primary={e.give.enough} disabled={!e.give.enough} onClick={onTurnIn}>
-                  Nộp {e.give.key === 'gold' ? `${e.give.qty} ●` : `${e.give.qty} ${itemName(e.give.key, C)}`}
-                </SmallButton>
-              ) : (
-                <span />
-              )}
+              <span className="vrpg-q-act">
+                {e.state === 'active' && e.give ? (
+                  <SmallButton primary={e.give.enough} disabled={!e.give.enough} onClick={onTurnIn}>
+                    Nộp {e.give.key === 'gold' ? `${e.give.qty} ●` : `${e.give.qty} ${itemName(e.give.key, C)}`}
+                  </SmallButton>
+                ) : null}
+              </span>
             </div>
           );
         })}
@@ -97,7 +108,7 @@ export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; np
         ) : (
           <div style={muted}>✓ Đã giao hôm nay. Mai có việc mới.</div>
         )}
-        <div style={muted}>Giao xong: +{C.social.requestPoints} điểm thân thiết, và vàng. Việc nhờ cũng có trên bảng tin.</div>
+        <div className="vrpg-q-note" style={muted}>Giao xong: +{C.social.requestPoints} điểm thân thiết, và vàng. Việc nhờ cũng có trên bảng tin.</div>
       </div>
     </div>
   );
