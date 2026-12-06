@@ -17,6 +17,7 @@ import { CONTENT, type Content } from '@starlight/content/content';
 import { minutesLeft, nodeAt, nodeRegenLeftMs, rainAreasToday, weatherToday, type VillageState } from '@starlight/sim/village';
 import { areaAt } from '@starlight/sim/weather';
 import { parcelUnlockStage } from '@starlight/sim/social';
+import { TAG_GAP, headAnchorY } from './tagAnchor';
 import { ELEV_PX, TILE_H, TILE_W, getViewAngle, getZoom, groundHeight, screenToTile, sideOf, tileToScreen } from '@starlight/sim/world/iso';
 import { ITEM_DEFS, RARITY_COLOR } from '@starlight/sim/world/items';
 import { ParticlePool, PType } from './particles';
@@ -1229,11 +1230,11 @@ export class Renderer {
           // The resident the current goal is about gets a bigger gold "!" that stays bright from afar.
           const wanted = st.farm ? questNpc(st.farm.village, st.farm.content) === n.id : false;
           const k = (0.55 + 0.45 * easeOutBack(b.shown)) * (wanted ? 1.3 : 1);
-          const my = by - Math.round(((wanted ? 90 : 84) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4) * S);
+          const my = this.headY(by, (wanted ? 22 : 16) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4);
           ctx.globalAlpha = wanted ? 1 : 0.55 + 0.45 * b.shown;
           this.blitScaled(ctx, wanted ? this.fx.talkQuest : this.fx.talk, bx, my, k);
           ctx.globalAlpha = 1;
-          this.nameTag(ctx, n.name, bx, by - 66 * S, '#ffe3a3');
+          this.nameTag(ctx, n.name, bx, this.headY(by, 0), '#ffe3a3');
           break;
         }
         case 3: {
@@ -1331,7 +1332,8 @@ export class Renderer {
           }
           if (m.burnT > 0 && Math.random() < 0.35) this.cfx.burst({ x: m.x, y: m.y }, '#ff9a3c', 1, 25, 70, 0.4, 2);
           const def = st.farm?.content.combat.monsters[m.kind];
-          const top = (def?.boss ? 104 : m.kind === 'wraith' ? 52 : 36) * (def?.scale && !def.boss ? def.scale : def?.boss ? Math.max(1, (def.scale ?? 1) * 0.75) : 1) * S;
+          // Fixed rest-pose height (never the animated bounds), grown with the zoom like the model, plus a constant gap.
+          const top = ((def?.boss ? 104 : m.kind === 'wraith' ? 52 : 36) * (def?.scale && !def.boss ? def.scale : def?.boss ? Math.max(1, (def.scale ?? 1) * 0.75) : 1) * getZoom() + TAG_GAP) * S;
           const focused = st.focusMonster === m;
           if (m.hp < m.maxHp || focused || def?.boss) {
             const w = (def?.boss ? 60 : 28) * S;
@@ -1440,8 +1442,8 @@ export class Renderer {
           ctx.ellipse(bx, by, 18 * S, 8 * S, 0, 0, Math.PI * 2);
           ctx.stroke();
           ctx.globalAlpha = 1;
-          this.nameTag(ctx, o.name, bx, by - 66 * S, '#f4ecd8');
-          if (o.say) this.speechBubble(ctx, o.say, bx, by - 80 * S);
+          this.nameTag(ctx, o.name, bx, this.headY(by, 0), '#f4ecd8');
+          if (o.say) this.speechBubble(ctx, o.say, bx, this.headY(by, 14));
           ctx.restore();
           break;
         }
@@ -1494,7 +1496,7 @@ export class Renderer {
             ctx.globalAlpha = 1;
             if (Math.random() < 0.3) this.cfx.burst({ x: pl.x, y: pl.y }, '#ffb347', 1, 18, 60, 0.6, 2.2);
           }
-          if (st.playerName) this.nameTag(ctx, st.playerName, bx, by - 66 * S, '#9fe3c0');
+          if (st.playerName) this.nameTag(ctx, st.playerName, bx, this.headY(by, 0), '#9fe3c0');
           break;
         }
       }
@@ -2097,6 +2099,15 @@ export class Renderer {
     ctx.fillStyle = '#f4ecd8';
     ctx.fillText(t, x, top + h / 2, 200 * S);
     ctx.restore();
+  }
+
+  /**
+   * The screen y of a point above a character's head: a fixed rest-pose head height in world units
+   * (it scales with the zoom like the model) plus a constant pixel gap, never the animated bounds, so
+   * name tags, bubbles and quest marks keep the same distance from the head at every zoom and clip.
+   */
+  private headY(groundY: number, lift: number): number {
+    return headAnchorY(groundY, getZoom(), this.scale, lift);
   }
 
   private nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
