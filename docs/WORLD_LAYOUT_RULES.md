@@ -13,7 +13,7 @@
 7. Ngoại lệ phải ghi rõ trong `EXEMPT` của test (hiện chỉ có đèn hiệu `beacon`, cuối đường bắc).
 8. Dữ liệu đồ trang trí nằm ở `packages/runtime/src/decorData.ts` (thuần dữ liệu, test đọc được). Thêm đồ mới thì thêm vào đó, đừng rải vào code vẽ.
 
-9. **Không ai bị che.** Máy quay nhìn từ phía +x,+z. Vật cao (cây, nhà, chuồng lớn, lò rèn, quầy chợ) không được đứng trong vùng 2,5 ô phía máy quay của chỗ đứng NPC (lệch ngang dưới 0,8 ô). Nếu vẫn bị che lúc chạy, vật cản (cây, đồ trang trí cao) tự mờ về 55% cho **mọi** NPC, người chơi và quái đang trên màn hình, không chỉ nhân vật chính. Không bao giờ co nhỏ.
+9. **Không ai bị che.** Máy quay nhìn từ phía +x,+z. Vật cao (cây, nhà, chuồng lớn, lò rèn, quầy chợ) không được đứng trong vùng 2,5 ô phía máy quay của chỗ đứng NPC (lệch ngang dưới 0,8 ô). Nếu vẫn bị che lúc chạy, vật cản (cây, đồ trang trí cao) tự mờ về 25% cho **mọi** NPC, người chơi và quái đang trên màn hình, không chỉ nhân vật chính. Không bao giờ co nhỏ.
 
 ## Summary (English)
 
@@ -22,4 +22,4 @@
 - NPCs stand near the road, not on its centre line or the crossing, near their role; village residents stay at least 3 tiles apart at every hour (goal 4), market spots too.
 - The market stall counter sits on the south edge of the east road (`MARKET_COUNTER`).
 - Enforced by `packages/runtime/src/layoutRules.test.ts`; exceptions go in its `EXEMPT` set; decor positions live in `packages/runtime/src/decorData.ts`.
-- Nobody is hidden: no tall prop within 2.5 tiles toward the camera (and 0.8 tile across) of a resident's spot; at runtime anything still covering a resident, player or monster fades to 55% (never shrinks).
+- Nobody is hidden: no tall prop within 2.5 tiles toward the camera (and 0.8 tile across) of a resident's spot; at runtime anything still covering a resident, player or monster fades to 25% (never shrinks).
