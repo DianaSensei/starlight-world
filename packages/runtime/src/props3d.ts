@@ -364,9 +364,9 @@ function kayNature(p: Prop, root: Container3D, fade: Built['fade'] & object): bo
     }
   }
   if (p.kind === 'ore') {
-    // The set's own ore nodes: iron most often, then copper, now and then gold or a crystal vein.
+    // Every ore node is iron (the only ore in gathering.json): dark rock with silver-blue metal shards, two variants.
     const r = hash2(p.x * 3 + 1, p.y * 7 + 2);
-    const own = natureFit(r < 0.4 ? 'ore_iron' : r < 0.7 ? 'ore_copper' : r < 0.88 ? 'ore_gold' : 'crystal_node', 1.25, 'width', h * 6.28);
+    const own = natureFit(r < 0.5 ? 'ore_iron' : 'ore_iron_b', 1.25, 'width', h * 6.28);
     if (own) {
       root.addChild(own);
       return true;
