@@ -37,6 +37,17 @@ const MODELS: Record<string, { file: string; scale: number }> = {
   neris: { file: 'Neris', scale: 1.1 },
   skadira: { file: 'Skadira', scale: 1.1 },
   kalrath: { file: 'Kalrath', scale: 1 },
+  // Tripo set (24 clips, 30k triangles, 2026-12-06): the villagers who had no realistic model yet.
+  farmer: { file: 'Pell', scale: 1.1 },
+  smith: { file: 'Borra', scale: 1.1 },
+  herbalist: { file: 'Thessa', scale: 1.1 },
+  hermit: { file: 'Orrin', scale: 1.1 },
+  miner: { file: 'Tor', scale: 1.1 },
+  builder: { file: 'Bram', scale: 1.1 },
+  hunter: { file: 'Sera', scale: 1.1 },
+  fisher: { file: 'Pip', scale: 1.05 },
+  baker: { file: 'Marta', scale: 1.1 },
+  nomad: { file: 'Zahir', scale: 1.1 },
 };
 
 const sources = new Map<string, Scene3DSource>();
