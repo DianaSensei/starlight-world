@@ -90,14 +90,13 @@ interface Bill {
 }
 
 /**
- * Trees fade (as does tall set dressing) only when they really stand in front of the hero: no further than this many
- * tiles toward the camera (a 3 tile crown seen from 30° hides ground about 5 tiles behind it), and no wider than a
- * crown plus half the hero across. They used to shrink up to 1.5 tiles to the side, which made trees beside the hero
- * shrink for no reason, and down to a third of their size, which looked like a glitch.
+ * Trees fade (as does tall set dressing) only when they really overlap someone on screen: no further than DUCK_ALONG
+ * tiles toward the camera and DUCK_ACROSS tiles to the side (plus the prop's own half width for wide decor), and only down
+ * to TREE_ALPHA, so few things are translucent at once and a faded one still reads as a solid object. Tune these three together.
  */
-const DUCK_ALONG = 5;
-const DUCK_ACROSS = 0.9;
-const TREE_ALPHA = 0.35;
+const DUCK_ALONG = 3.5;
+const DUCK_ACROSS = 0.75;
+const TREE_ALPHA = 0.55;
 /** Residents, players and monsters farther than this many tiles from the camera target are not covered for (off screen anyway). */
 const FADE_NEAR = 24;
 
