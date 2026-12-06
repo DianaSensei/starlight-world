@@ -26,28 +26,32 @@ export function setCharStyle(s: CharStyle): void {
   style = s;
 }
 
+/**
+ * Height in world units of each Tripo person, from the character sheets (age and build) with the hero at 1.7: every
+ * Tripo file is normalised to the same size whatever the person, so the scale IS the height. Adults run 1.5 to 1.8.
+ */
 /** Residents that have a realistic model: the file and the scale (the files are 1 to 2 units; the village's people are about 1.5 tiles). */
 const MODELS: Record<string, { file: string; scale: number }> = {
-  healer: { file: 'Ilva', scale: 1.1 },
-  guard: { file: 'Kael', scale: 1.1 },
-  lira: { file: 'Lira', scale: 1.15 },
-  valdor: { file: 'Valdor', scale: 1.1 },
-  isolde: { file: 'Isolde', scale: 1.1 },
-  rook: { file: 'Rook', scale: 1.1 },
+  healer: { file: 'Ilva', scale: 1.52 },
+  guard: { file: 'Kael', scale: 1.78 },
+  lira: { file: 'Lira', scale: 1.55 },
+  valdor: { file: 'Valdor', scale: 1.62 },
+  isolde: { file: 'Isolde', scale: 1.62 },
+  rook: { file: 'Rook', scale: 1.68 },
   neris: { file: 'Neris', scale: 1.1 },
   skadira: { file: 'Skadira', scale: 1.1 },
   kalrath: { file: 'Kalrath', scale: 1 },
   // Tripo set (24 clips, 30k triangles, 2026-12-06): the villagers who had no realistic model yet.
-  farmer: { file: 'Pell', scale: 1.1 },
-  smith: { file: 'Borra', scale: 1.1 },
-  herbalist: { file: 'Thessa', scale: 1.1 },
-  hermit: { file: 'Orrin', scale: 1.1 },
-  miner: { file: 'Tor', scale: 1.1 },
-  builder: { file: 'Bram', scale: 1.1 },
-  hunter: { file: 'Sera', scale: 1.1 },
-  fisher: { file: 'Pip', scale: 1.05 },
-  baker: { file: 'Marta', scale: 1.1 },
-  nomad: { file: 'Zahir', scale: 1.1 },
+  farmer: { file: 'Pell', scale: 1.65 },
+  smith: { file: 'Borra', scale: 1.78 },
+  herbalist: { file: 'Thessa', scale: 1.6 },
+  hermit: { file: 'Orrin', scale: 1.6 },
+  miner: { file: 'Tor', scale: 1.7 },
+  builder: { file: 'Bram', scale: 1.78 },
+  hunter: { file: 'Sera', scale: 1.65 },
+  fisher: { file: 'Pip', scale: 1.62 },
+  baker: { file: 'Marta', scale: 1.55 },
+  nomad: { file: 'Zahir', scale: 1.72 },
 };
 
 const sources = new Map<string, Scene3DSource>();
