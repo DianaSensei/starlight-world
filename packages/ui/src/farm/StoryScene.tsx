@@ -1,6 +1,6 @@
 /**
- * A story scene: the whole screen goes to a conversation (arrival, a quiet night, a confession).
- * The backdrop and speaker come from dialogues.json; the answers are the same ones the resident's window shows,
+ * A story scene: a conversation along the bottom of the screen (arrival, a quiet night, a confession) with the world still visible behind it, dimmed a little and tinted by the scene's mood.
+ * The tint and speaker come from dialogues.json; the answers are the same ones the resident's window shows,
  * and they change the story the same way. Keys 1–9 answer, Space or Enter finishes the typing.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -23,12 +23,12 @@ const BACKDROPS: Record<string, string> = {
 
 const sheet = { background: 'rgba(16,12,6,.82)', borderRadius: 14, padding: '14px 18px' };
 
-/** Short windows: the portrait shrinks (from its top edge) and moves up so it stays clear of the text box and the choices. */
-const SHRINK_CSS = `
-.vrpg-sp-in { transform-origin: top center; }
-@media (max-height: 820px) { .vrpg-sp { top: 6% !important; } .vrpg-sp-in { transform: scale(.72); margin-bottom: -94px; } }
-@media (max-height: 680px) { .vrpg-sp-in { transform: scale(.52); margin-bottom: -161px; } }
-@media (max-height: 540px) { .vrpg-sp { top: 3% !important; } .vrpg-sp-in { transform: scale(.36); margin-bottom: -215px; } }`;
+/** The portrait keeps its own slot beside the text box (never positioned from its own size, so it cannot shift when the talking bob starts); it is smaller on short or narrow windows. */
+const LAYOUT_CSS = `
+.vrpg-ss-portrait { flex: 0 0 auto; width: 144px; height: 168px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+.vrpg-ss-portrait > div { transform-origin: bottom center; }
+@media (max-height: 760px), (max-width: 700px) { .vrpg-ss-portrait { width: 96px; height: 112px; } .vrpg-ss-portrait > div { transform: scale(.667); } }
+@media (max-height: 520px), (max-width: 460px) { .vrpg-ss-portrait { width: 64px; height: 76px; } .vrpg-ss-portrait > div { transform: scale(.444); } }`;
 
 export function StoryScene({ v, dialogue, onChoose, onClose }: { v: VillageState; dialogue: string; onChoose(dialogue: string, node: string, choice: number): boolean; onClose(): void }) {
   const d = C.dialogueById.get(dialogue)!;
@@ -41,7 +41,7 @@ export function StoryScene({ v, dialogue, onChoose, onClose }: { v: VillageState
   const mood: Mood = n.mood ?? 'normal';
   const text = nodeText(v, d, node, C);
   const shown = !anim || done;
-  const backdrop = BACKDROPS[n.backdrop ?? 'day'] ?? BACKDROPS.day;
+  const tint = BACKDROPS[n.backdrop ?? 'day'] ?? BACKDROPS.day;
 
   const choose = (i: number) => {
     const c = n.choices[i];
@@ -65,26 +65,25 @@ export function StoryScene({ v, dialogue, onChoose, onClose }: { v: VillageState
   });
 
   return (
-    <div role="dialog" aria-label="Cảnh truyện" onClick={() => !shown && setDone(true)} style={{ position: 'fixed', inset: 0, zIndex: 60, background: backdrop, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 12, padding: 24, transition: 'background .6s' }}>
+    <div role="dialog" aria-label="Cảnh truyện" onClick={() => !shown && setDone(true)} style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 8, padding: 'clamp(8px, 2vw, 20px)', background: `linear-gradient(to bottom, rgba(8,6,16,.10) 0%, rgba(8,6,16,.22) 55%, rgba(8,6,16,.55) 100%)`, transition: 'background .6s' }}>
+      <div aria-hidden style={{ position: 'absolute', inset: 0, background: tint, opacity: 0.2, pointerEvents: 'none', transition: 'background .6s' }} />
       <TalkStyles />
-      <style>{SHRINK_CSS}</style>
-      {resident && (
-        <div className="vrpg-sp" style={{ position: 'absolute', left: '50%', top: '14%', transform: 'translateX(-50%)', ...(anim && !shown ? talking : null) }}>
-          <div className="vrpg-sp-in">
-            <Portrait id={who} mood={mood} scale={4} />
+      <style>{LAYOUT_CSS}</style>
+      <div style={{ width: 'min(820px, 100%)', display: 'flex', alignItems: 'flex-end', gap: 10 }}>
+        {resident && (
+          <div className="vrpg-ss-portrait">
+            <div style={anim && !shown ? talking : undefined}>
+              <Portrait id={who} mood={mood} scale={2} />
+            </div>
           </div>
-        </div>
-      )}
-      <div style={{ ...sheet, width: 'min(760px, 100%)', color: '#f1e6c8' }}>
-        {who !== 'narrator' && (
-          <div style={{ fontSize: 12, color: '#ffd166', marginBottom: 4 }}>{who === 'you' ? 'Bạn' : (resident?.name ?? who)}</div>
         )}
-        <div style={{ fontSize: 16, lineHeight: 1.6, fontStyle: who === 'narrator' ? 'italic' : 'normal', minHeight: 52 }}>
-          {shown ? text : <Typed key={node} text={text} animate onDone={() => setDone(true)} />}
+        <div style={{ ...sheet, flex: 1, minWidth: 0, color: '#f1e6c8' }}>
+          {who !== 'narrator' && <div style={{ fontSize: 12, color: '#ffd166', marginBottom: 4 }}>{who === 'you' ? 'Bạn' : (resident?.name ?? who)}</div>}
+          <div style={{ fontSize: 16, lineHeight: 1.6, fontStyle: who === 'narrator' ? 'italic' : 'normal', minHeight: 52 }}>{shown ? text : <Typed key={node} text={text} animate onDone={() => setDone(true)} />}</div>
         </div>
       </div>
       {shown && (
-        <div style={{ width: 'min(760px, 100%)', display: 'grid', gap: 6 }}>
+        <div style={{ width: 'min(820px, 100%)', display: 'grid', gap: 6 }}>
           {visibleChoices(v, d, node, C).map(({ c, i }, pos) => {
             const block = choiceBlock(v, d, c, C);
             return (
