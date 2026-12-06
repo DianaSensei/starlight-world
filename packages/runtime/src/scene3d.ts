@@ -603,10 +603,19 @@ export class Scene3D {
       }
       return false;
     };
-    this.updateRims(targets, (t) => {
-      for (const e of this.entries) if (e.built.fade && covers(e.built.root.position.x, e.built.root.position.z, 0, 0, t)) return true;
-      return this.decorDucks.some((d) => covers(d.x, d.z, Math.min(1.4, d.r), d.back, t));
-    });
+    // The ring is an extra: if it ever throws (an odd GPU or browser), switch it off rather than lose the whole 3D frame.
+    if (!this.rimsOff) {
+      try {
+        this.updateRims(targets, (t) => {
+          for (const e of this.entries) if (e.built.fade && covers(e.built.root.position.x, e.built.root.position.z, 0, 0, t)) return true;
+          return this.decorDucks.some((d) => covers(d.x, d.z, Math.min(1.4, d.r), d.back, t));
+        });
+      } catch (e) {
+        this.rimsOff = true;
+        for (const r of this.rims) r.sprite.visible = false;
+        console.warn('[starlight-world] cover rings switched off', e);
+      }
+    }
     for (const e of this.entries) {
       const f = e.built.fade;
       if (!f) continue;
@@ -632,6 +641,7 @@ export class Scene3D {
     }
   }
 
+  private rimsOff = false;
   private rimTex: Texture | null = null;
   private rims: { sprite: Sprite3D; a: number }[] = [];
   /**

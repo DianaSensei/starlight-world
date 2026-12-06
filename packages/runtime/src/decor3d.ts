@@ -8,7 +8,7 @@
 import { Container3D } from '@pixi/3d';
 import { groundHeight } from '@starlight/sim/world/iso';
 import { kayProp, type KayPack } from './kay';
-import { natureFadeMaterials, natureFit, type NatureName } from './nature';
+import { fadeHandles, natureFadeMaterials, natureFit, type NatureName } from './nature';
 import { DECOR, NATURE_DECOR } from './decorData';
 
 /** A tall piece of set dressing that fades while it hides the hero (like the trees do); it never changes size. */
@@ -37,13 +37,13 @@ export function buildDecor(): { root: Container3D; ducks: Duck[] } {
     if (size.y * s > TALL) ducks.push({ mats, x, z, r: (Math.max(size.x, size.z) * s) / 2, back: Math.min(2.5, Math.max(0, size.y * s - 0.6)), alpha: 1 });
   };
   for (const [pack, name, x, z, ry = 0, s = 1] of DECOR) {
-    const m = kayProp(pack as KayPack, name, true);
+    const m = kayProp(pack as KayPack, name);
     if (!m) continue;
     m.position.set(x, groundHeight(x, z), z);
     m.rotation.set(0, ry, 0);
     m.scale.set(s, s, s);
     root.addChild(m);
-    track(m, m.materials as unknown as Duck['mats'], x, z, s);
+    track(m, fadeHandles(m), x, z, s);
   }
   for (const [name, x, z, ry, size, by] of NATURE_DECOR) {
     const m = natureFit(name as NatureName, size, by, ry, true);

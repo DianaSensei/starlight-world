@@ -42,6 +42,27 @@ export function startGuard(store: GuardStore, now: number): { safe: boolean; dea
   }
 }
 
+/** When the 2D fallback ends by itself: the moment the second-newest death leaves the window (ms from `now`), or null when nothing is waiting. */
+export function retryDelayMs(store: GuardStore, now: number): number | null {
+  try {
+    const deaths = readDeaths(store, now).sort((a, b) => a - b);
+    if (deaths.length < DEATH_LIMIT) return null;
+    return Math.max(0, deaths[deaths.length - DEATH_LIMIT] + DEATH_WINDOW_MS - now) + 1000;
+  } catch {
+    return null;
+  }
+}
+
+/** Forget every recorded death and the live marker (the player asked for 3D again). */
+export function resetGuard(store: GuardStore): void {
+  try {
+    store.removeItem(LIVE);
+    store.removeItem(DEATHS);
+  } catch {
+    // ignore
+  }
+}
+
 /** The 3D world is up: from now on, finding this marker at the next start means the page died. */
 export function markLive(store: GuardStore, now: number): void {
   try {

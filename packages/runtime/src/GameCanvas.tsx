@@ -7,7 +7,7 @@ import { loadSheetImages } from './characters';
 import { MonsterField, type Monster, type MonsterEnv } from '@starlight/sim/world/monsters';
 import { screenAngle } from './combatFx';
 import type { PoseKind } from './renderer';
-import { markClean, markLive, startGuard } from './crashGuard';
+import { markClean, markLive, resetGuard, retryDelayMs, startGuard } from './crashGuard';
 import { Scene3D } from './scene3d';
 import { ELEV_PX, getZoom, setElevation, setViewAngle, setZoom, setViewPivot, sideOf, unrotateDelta } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
@@ -656,6 +656,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     }
     // A browser that kills the page for memory and reloads it would build the same heavy scene again: after two such deaths, play in 2D for a while.
     let safe3d = false;
+    let retry3dTimer = 0;
     const guardStore = (() => {
       try {
         return localStorage;
@@ -663,6 +664,12 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         return null;
       }
     })();
+    // ?3d=force in the address: forget past page deaths and build 3D now.
+    try {
+      if (guardStore && new URLSearchParams(location.search).get('3d') === 'force') resetGuard(guardStore);
+    } catch {
+      // no location: nothing to force
+    }
     if (guardStore && !off3d) {
       const g = startGuard(guardStore, Date.now());
       safe3d = g.safe;
@@ -677,9 +684,21 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       if (g.deaths >= 1 && !g.safe) window.setTimeout(() => renderer.floatText('Trang vừa bị trình duyệt tải lại vì hết bộ nhớ — đang dùng đồ hoạ tiết kiệm bộ nhớ', '#ffd166', player, true), 1500);
       if (safe3d) {
         off3d = true;
+        // The guard expires by itself: try 3D again when it does (or at once when the player turns the camera).
+        const wait = retryDelayMs(guardStore, Date.now());
+        if (wait !== null) retry3dTimer = window.setTimeout(() => retry3d(), wait);
         window.setTimeout(() => renderer.floatText('Trang vừa bị trình duyệt tải lại vì hết bộ nhớ — đang chơi 2D, sẽ thử 3D lại sau ít phút', '#ffd166', player, true), 1500);
       }
     }
+    const retry3d = (): void => {
+      window.clearTimeout(retry3dTimer);
+      if (disposed || scene3d || creating3d || !host3d || !safe3d) return;
+      safe3d = false;
+      off3d = false;
+      if (guardStore) resetGuard(guardStore);
+      renderer.floatText('Đang thử bật lại 3D…', '#ffd166', player, true);
+      start3d(true);
+    };
     const onPageHide = () => {
       if (guardStore) markClean(guardStore);
     };
@@ -732,6 +751,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         floatText: (text, color, big) => renderer.floatText(text, color, player, big),
         rotateView: (d) => {
           if (renderer.scene3d) viewTarget += d;
+          else if (safe3d) retry3d();
           else renderer.floatText(safe3d ? 'Đang chơi 2D vì trang bị tải lại do hết bộ nhớ; 3D sẽ tự thử lại sau ít phút' : off3d ? 'Xoay camera cần chế độ 3D (đang tắt trong cài đặt)' : creating3d ? 'Cảnh 3D đang khởi động, thử lại sau vài giây' : err3d ? `3D không chạy: ${err3d}` : 'Xoay camera cần 3D: máy hoặc trình duyệt này không chạy được WebGL', '#ffd166', player);
         },
         zoomBy: (s) => {
@@ -1641,6 +1661,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
 
     return () => {
       disposed = true;
+      window.clearTimeout(retry3dTimer);
       window.removeEventListener('pagehide', onPageHide);
       onPageHide();
       renderer.scene3d = null;
