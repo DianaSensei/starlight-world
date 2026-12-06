@@ -354,6 +354,14 @@ function kayNature(p: Prop, root: Container3D, fade: Built['fade'] & object): bo
     return m;
   };
   let node: Container3D | null = null;
+  if (p.kind === 'rock') {
+    // The set's mossy rocks (simplified); the KayKit rocks below are the fallback.
+    const own = natureFit(`rock_${'abcd'[Math.floor(h * 997) % 4]}` as NatureName, 1.1 + h * 0.4, 'width', h * 6.28);
+    if (own) {
+      root.addChild(own);
+      return true;
+    }
+  }
   if (p.kind === 'ore') {
     // The set's own ore nodes: iron most often, then copper, now and then gold or a crystal vein.
     const r = hash2(p.x * 3 + 1, p.y * 7 + 2);
