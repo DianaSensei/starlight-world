@@ -57,7 +57,7 @@ describe('village', () => {
       expect(walkable(world, a.x, a.y), a.id).toBe(true);
       for (const b of spots) if (a.id < b.id) expect(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)), `${a.id} / ${b.id}`).toBeGreaterThanOrEqual(3);
     }
-    expect(walkable(world, 17, 12)).toBe(false);
+    expect(walkable(world, 22, 14)).toBe(false);
   });
 
   it('residents follow their schedule and reach the place', () => {

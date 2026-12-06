@@ -148,6 +148,9 @@ export const PARCELS: ParcelSpot[] = [
   { id: 'east', x0: 17, y0: 8, w: 3, h: 3 },
 ];
 
+/** The market stall counter: one tile deep on the south edge of the east road, so the lane stays open (docs/WORLD_LAYOUT_RULES.md). The stall's own side is south, where Mira stands. */
+export const MARKET_COUNTER = { x: [21, 22, 23], y: 14 } as const;
+
 export function buildVillage(): World {
   // The village is x 0–25; a river (26–27) with the stone bridge on the east
   // road; the wilds beyond (28–), with the deep woods behind black thorns.
@@ -210,8 +213,8 @@ export function buildVillage(): World {
     { kind: 'rock', x: 24, y: 23, w: 1, h: 1, id: 'rock-6' },
     { kind: 'rock', x: 22, y: 5, w: 1, h: 1, id: 'rock-7' },
     { kind: 'rock', x: 25, y: 8, w: 1, h: 1, id: 'rock-8' },
-    // Mira's market stall beside the crossroads.
-    { kind: 'crate', x: 15, y: 13, w: 1, h: 1 },
+    // Mira's market stall: on the south edge of the east road (see MARKET_COUNTER).
+    { kind: 'crate', x: 24, y: 15, w: 1, h: 1 },
     // The player's outdoor workshops, just south of the plot.
     { kind: 'stove', x: 7, y: 19, w: 1, h: 1, id: 'kitchen' },
     { kind: 'workbench', x: 9, y: 19, w: 1, h: 1, id: 'carpenter' },
@@ -264,7 +267,7 @@ export function buildVillage(): World {
     { id: 'baker', name: 'Marta', x: 20, y: 5, body: '#e8d8b8', hair: '#8a5a3a' },
     { id: 'nomad', name: 'Zahir', x: 70, y: 148, body: '#c8a870', hair: '#3b2a1e' },
     { id: 'healer', name: 'Ilva', x: 13, y: 7, body: '#e8e4da', hair: '#e9c46a' },
-    { id: 'merchant', name: 'Mira', x: 18, y: 13, body: '#7a3e6a', hair: '#2b1d14' },
+    { id: 'merchant', name: 'Mira', x: 22, y: 15, body: '#7a3e6a', hair: '#2b1d14' },
     { id: 'farmer', name: 'Pell', x: 19, y: 24, body: '#b39b72', hair: '#d9c28a' },
     { id: 'guard', name: 'Kael', x: 25, y: 10, body: '#5a6b7d', hair: '#3b2a1e' },
     { id: 'herbalist', name: 'Thessa', x: 1, y: 10, body: '#5f8a4a', hair: '#1f1a17' },
@@ -272,7 +275,7 @@ export function buildVillage(): World {
     { id: 'miner', name: 'Tor', x: 73, y: 22, body: '#7a5a3a', hair: '#8a3a1a' },
     { id: 'builder', name: 'Bram', x: 11, y: 22, body: '#8a6a3a', hair: '#6b4a2a' },
     { id: 'hunter', name: 'Sera', x: 24, y: 21, body: '#4f6a3a', hair: '#3b2a1e' },
-    { id: 'fisher', name: 'Pip', x: 21, y: 17, body: '#3d6fb5', hair: '#c9a64a' },
+    { id: 'fisher', name: 'Pip', x: 19, y: 18, body: '#3d6fb5', hair: '#c9a64a' },
     { id: 'lira', name: 'Lira', x: 14, y: 11, body: '#9a6a3a', hair: '#5a3a22' },
     { id: 'zeph', name: 'Zeph', x: 11, y: 17, body: '#4a4a6a', hair: '#cfd2c4' },
     { id: 'valdor', name: 'Valdor', x: 29, y: 6, body: '#6a2a2a', hair: '#2b1d14' },
@@ -306,7 +309,7 @@ export function buildVillage(): World {
   }
   for (const p of ponds) for (let y = p.y0; y < p.y0 + p.h; y++) for (let x = p.x0; x < p.x0 + p.w; x++) blocked[y][x] = true;
   // The market stall's counter (drawn in decor3d.ts): nobody walks through it.
-  for (const x of [16, 17, 18]) blocked[12][x] = true;
+  for (const x of MARKET_COUNTER.x) blocked[MARKET_COUNTER.y][x] = true;
   // The river is not a pond: no fishing, no walking (except on the bridge).
   for (let y = 0; y < height; y++) for (const x of [26, 27]) if (ground[y][x] === 'water') blocked[y][x] = true;
   const gates: Gate[] = [
