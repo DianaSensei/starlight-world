@@ -68,10 +68,10 @@ export const natureReady = (name: NatureName): boolean => !!loaded?.[name];
  * One model, with its base on the ground at the origin, scaled so its `by` size is `target` tiles
  * (height, or the larger of width and depth). Null when it is not loaded.
  */
-export function natureFit(name: NatureName, target: number, by: 'height' | 'width' = 'height', ry = 0): Container3D | null {
+export function natureFit(name: NatureName, target: number, by: 'height' | 'width' = 'height', ry = 0, ownMaterials = false): Container3D | null {
   const source = loaded?.[name];
   if (!source) return null;
-  const m = new Model3D({ source, castShadow: true, receiveShadow: true });
+  const m = new Model3D({ source, castShadow: true, receiveShadow: true, materials: ownMaterials ? (mat) => mat.clone() : undefined });
   const b = m.getLocalBounds();
   const size = b.getSize();
   const k = target / Math.max(1e-6, by === 'height' ? size.y : Math.max(size.x, size.z));
@@ -83,5 +83,11 @@ export function natureFit(name: NatureName, target: number, by: 'height' | 'widt
   inner.rotation.set(0, ry, 0);
   m.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
   holder.addChild(inner);
+  if (ownMaterials) fadeMats.set(holder, m.materials as unknown as FadeMat[]);
   return holder;
 }
+
+export type FadeMat = { alpha: number; alphaMode: string };
+const fadeMats = new WeakMap<Container3D, FadeMat[]>();
+/** The private materials of a model made with `ownMaterials`, which a caller may fade without touching other copies. */
+export const natureFadeMaterials = (holder: Container3D): FadeMat[] => fadeMats.get(holder) ?? [];

@@ -90,7 +90,7 @@ interface Bill {
 }
 
 /**
- * Trees fade (and tall props duck down) only when they really stand in front of the hero: no further than this many
+ * Trees fade (as does tall set dressing) only when they really stand in front of the hero: no further than this many
  * tiles toward the camera (a 3 tile crown seen from 30° hides ground about 5 tiles behind it), and no wider than a
  * crown plus half the hero across. They used to shrink up to 1.5 tiles to the side, which made trees beside the hero
  * shrink for no reason, and down to a third of their size, which looked like a glitch.
@@ -98,7 +98,6 @@ interface Bill {
 const DUCK_ALONG = 5;
 const DUCK_ACROSS = 0.9;
 const TREE_ALPHA = 0.35;
-const DUCK_SIZE = 0.5;
 
 export class Scene3D {
   private bills = new Map<string, Bill>();
@@ -607,17 +606,19 @@ export class Scene3D {
         m.alphaMode = next < 0.999 ? 'blend' : 'opaque';
       }
     }
-    // Tall set dressing (the market stall, kegs, lanterns) ducks the same way.
+    // Tall set dressing (the market stall, kegs, lanterns) fades the same way; nothing shrinks.
     for (const d of this.decorDucks) {
       const dx = d.x - px;
       const dz = d.z - pz;
       const along = dx * ux + dz * uz;
       const across = Math.abs(dx * uz - dz * ux);
-      const goal = along > 0.1 && along < DUCK_ALONG && across < DUCK_ACROSS ? DUCK_SIZE : 1;
+      const goal = along > 0.1 && along < DUCK_ALONG && across < DUCK_ACROSS ? TREE_ALPHA : 1;
       if (d.alpha === goal) continue;
       d.alpha = Math.abs(goal - d.alpha) < 0.02 ? goal : d.alpha + (goal - d.alpha) * 0.18;
-      const k = d.base * d.alpha;
-      d.node.scale.set(k, k, k);
+      for (const m of d.mats) {
+        m.alpha = d.alpha;
+        m.alphaMode = d.alpha < 0.999 ? 'blend' : 'opaque';
+      }
     }
   }
 
