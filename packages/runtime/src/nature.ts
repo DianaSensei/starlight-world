@@ -25,12 +25,19 @@ import rockD from './nature/rock_02_rock11.glb?inline';
 import oakA from './nature/tree_oak_a.glb?inline';
 import oakB from './nature/tree_oak_b.glb?inline';
 import oakC from './nature/tree_oak_c.glb?inline';
+import pinea from './nature/tree_pine_a.glb?inline';
+import pineb from './nature/tree_pine_b.glb?inline';
+import pinec from './nature/tree_pine_c.glb?inline';
+import fruita from './nature/tree_fruit_a.glb?inline';
+import fruitb from './nature/tree_fruit_b.glb?inline';
+import deada from './nature/tree_dead_a.glb?inline';
+import deadb from './nature/tree_dead_b.glb?inline';
 import shrubA from './nature/shrub_02_a.glb?inline';
 import shrubB from './nature/shrub_02_b.glb?inline';
 import shrubC from './nature/shrub_02_c.glb?inline';
 import shrubD from './nature/shrub_02_d.glb?inline';
 
-const URLS = { bench, hay_bale: hayBale, market_stall: marketStall, mushrooms, ore_iron: oreIron, ore_copper: oreCopper, ore_gold: oreGold, crystal_node: crystalNode, kit_smith_hammer: smithHammer, stone_fire_pit: stoneFirePit, wooden_lantern_01: woodenLantern, rock_a: rockA, rock_b: rockB, rock_c: rockC, rock_d: rockD, shrub_02_a: shrubA, shrub_02_b: shrubB, shrub_02_c: shrubC, shrub_02_d: shrubD, tree_oak_a: oakA, tree_oak_b: oakB, tree_oak_c: oakC } as const;
+const URLS = { bench, hay_bale: hayBale, market_stall: marketStall, mushrooms, ore_iron: oreIron, ore_copper: oreCopper, ore_gold: oreGold, crystal_node: crystalNode, kit_smith_hammer: smithHammer, stone_fire_pit: stoneFirePit, wooden_lantern_01: woodenLantern, rock_a: rockA, rock_b: rockB, rock_c: rockC, rock_d: rockD, shrub_02_a: shrubA, shrub_02_b: shrubB, shrub_02_c: shrubC, shrub_02_d: shrubD, tree_oak_a: oakA, tree_oak_b: oakB, tree_oak_c: oakC, tree_pine_a: pinea, tree_pine_b: pineb, tree_pine_c: pinec, tree_fruit_a: fruita, tree_fruit_b: fruitb, tree_dead_a: deada, tree_dead_b: deadb } as const;
 export type NatureName = keyof typeof URLS;
 
 let loaded: Record<string, Scene3DSource> | null = null;
