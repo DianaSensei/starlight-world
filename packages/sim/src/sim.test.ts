@@ -14,7 +14,7 @@ import { toolBonus, toolStamina } from './shops';
 import { HAZARDS, hazardOn, hazardTomorrow } from './hazards';
 import { CLIMATE } from './climate';
 import { dayIndexOf } from './clock';
-import { weatherAreas, stationQueueCap, stationSlots, nodeAt, act, advance, catchUp, ensureWorld, landPrice, minutesLeft, newVillage, nodeRegenLeftMs, parseVillage, priceFactor, rentOwed, sellQuote, skillLevel, staminaCost, suggestAction, tileAt, VILLAGE_VERSION, FERTILIZE, type VillageEvent, type VillageState } from './village';
+import { gatherNow, weatherAreas, stationQueueCap, stationSlots, nodeAt, act, advance, catchUp, ensureWorld, landPrice, minutesLeft, newVillage, nodeRegenLeftMs, parseVillage, priceFactor, rentOwed, sellQuote, skillLevel, staminaCost, suggestAction, tileAt, VILLAGE_VERSION, FERTILIZE, type VillageEvent, type VillageState } from './village';
 import { barterLeft, buyQuote, stockLeft } from './shops';
 
 const C = CONTENT;
@@ -285,9 +285,15 @@ describe('save migration', () => {
   });
 });
 
+const gatherOk = (s: VillageState, id: string): VillageState => {
+  const r = gatherNow(s, id, C);
+  if (!r.ok) throw new Error(r.reason);
+  return r.state;
+};
+
 describe('gathering', () => {
   it('takes stamina and stock, gives logs and gathering XP', () => {
-    const s = must(fresh(), { kind: 'gather', node: 'tree-1' });
+    const s = gatherOk(fresh(), 'tree-1');
     const def = C.nodeTypes.wood;
     expect(node(s, 'tree-1').stock).toBe(def.stock - 1);
     expect(s.stamina).toBe(C.rules.stamina.max - def.stamina);
@@ -300,9 +306,9 @@ describe('gathering', () => {
     const vanishes = def.vanishes;
     def.vanishes = false;
     let s = { ...fresh(), stamina: 1e6 };
-    for (let i = 0; i < def.stock; i++) s = must(s, { kind: 'gather', node: 'rock-1' });
+    for (let i = 0; i < def.stock; i++) s = gatherOk(s, 'rock-1');
     expect(node(s, 'rock-1')).toMatchObject({ stock: 0, exhausted: true });
-    expect(act(s, { kind: 'gather', node: 'rock-1' }, C)).toMatchObject({ ok: false });
+    expect(gatherNow(s, 'rock-1', C)).toMatchObject({ ok: false });
     expect(nodeRegenLeftMs(node(s, 'rock-1')!, C)).toBe(def.regenMinutes * 2 * MIN);
     s = advance(s, def.regenMinutes * 2 * MIN, C).state;
     expect(node(s, 'rock-1')!.stock).toBe(1);

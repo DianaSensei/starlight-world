@@ -108,6 +108,12 @@ interface Props {
   statsExtra?: () => string;
   /** A plot tile, resource node or workshop was clicked and the player is now next to it. */
   onFarmTile?(tile: Vec2): void;
+  /**
+   * A timed gather job on a node: `start` returns the job's length (ok false = refused, already explained);
+   * the hero works for that long (progress bar, looping work pose) and then `finish` completes it.
+   * Walking away, Esc or clicking the node again calls `cancel`, which spends and yields nothing.
+   */
+  onGather?: { start(node: string): { ok: true; durMs: number } | { ok: false }; finish(node: string): void; cancel(): void };
   /** Whether a tile holds something to interact with besides plot tiles (nodes, workshops). */
   isInteractive?(tile: Vec2): boolean;
   /** The tile under the mouse changed (null = left the canvas). */
@@ -143,14 +149,14 @@ interface Props {
  * state is only touched on discrete events (stopped moving, picked up loot,
  * talked to someone) so a 60 fps loop never re-renders the React tree.
  */
-export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, statsExtra, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge }: Props) {
+export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, statsExtra, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, onGather }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
   // True while the 3D world starts up: the 2D fallback would draw a different picture for a few seconds, so a loading cover hides it.
   const [booting, setBooting] = useState(true);
   // Latest props for the loop without restarting it.
-  const live = useRef({ statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
-  live.current = { statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
+  const live = useRef({ onGather, statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
+  live.current = { onGather, statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -902,9 +908,35 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       return { x: Math.round(t.x), y: Math.round(t.y) };
     };
 
+    /** The timed gather job the hero is working, or null (see Props.onGather). */
+    let job: { id: string; kind: PoseKind; tool: string; x: number; y: number; from: Vec2; t0: number; dur: number } | null = null;
+    const endJob = (cancelled: boolean): void => {
+      if (!job) return;
+      const j = job;
+      job = null;
+      pose.kind = 'none';
+      if (cancelled) live.current.onGather?.cancel();
+      else live.current.onGather?.finish(j.id);
+    };
+
     /** Works a tile: the body chops, mines, digs or picks as the tile asks, then the farm layer acts. */
     const touch = (t: Vec2): void => {
       const n = world.nodes.find((q) => q.x === t.x && q.y === t.y);
+      const gather = live.current.onGather;
+      const workKind = n ? ({ wood: 'chop', ash: 'chop', stone: 'mine', ore: 'mine', herb: 'pick', grain: 'pick' } as Record<string, PoseKind>)[n.type] : undefined;
+      if (n && gather && workKind) {
+        // Tapping the node being worked stops the job.
+        if (job) {
+          const same = job.id === n.id;
+          endJob(true);
+          if (same) return;
+        }
+        const r = gather.start(n.id);
+        if (!r.ok) return;
+        face(t.x - player.x, t.y - player.y);
+        job = { id: n.id, kind: workKind, tool: ({ chop: 'axe', mine: 'pickaxe', pick: '' } as Record<string, string>)[workKind], x: t.x, y: t.y, from: { x: player.x, y: player.y }, t0: performance.now(), dur: r.durMs };
+        return;
+      }
       const kind = n ? ({ wood: 'chop', ash: 'chop', stone: 'mine', ore: 'mine', herb: 'pick', grain: 'pick' } as Record<string, PoseKind>)[n.type] : isFarmTile(t) ? 'dig' : undefined;
       if (kind) {
         face(t.x - player.x, t.y - player.y);
@@ -1081,6 +1113,10 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       e.preventDefault();
       fxRef?.current?.zoomBy(e.deltaY < 0 ? 1 : -1);
     };
+    const onEsc = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') endJob(true);
+    };
+    window.addEventListener('keydown', onEsc);
     canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('mousemove', onMove);
     canvas.addEventListener('mouseleave', onLeave);
@@ -1253,6 +1289,18 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       world.flags = fv?.story.flags;
       attackCd = Math.max(0, attackCd - dt);
       if (pose.kind !== 'none' && (pose.t += dt) >= pose.dur) pose.kind = 'none';
+      if (job) {
+        const elapsed = performance.now() - job.t0;
+        if (Math.hypot(player.x - job.from.x, player.y - job.from.y) > 0.35 || player.path.length) endJob(true);
+        else if (elapsed >= job.dur) endJob(false);
+        else {
+          // The work pose loops for the whole job.
+          pose.kind = job.kind;
+          pose.dur = 0.9;
+          pose.t = (elapsed / 1000) % 0.9;
+          pose.tool = job.tool;
+        }
+      }
       HIT_RANGE = BASE_RANGE + (fv ? effectSum(fv, 'range', CONTENT) : 0);
       if (buffered > 0) {
         buffered -= dt;
@@ -1363,7 +1411,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           if (player.farmTarget) {
             const ft = player.farmTarget;
             player.farmTarget = null;
-            live.current.onFarmTile?.(ft);
+            touch(ft);
             nextQueued();
           }
           const npc = player.talkTo;
@@ -1571,7 +1619,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         const f = what ? footprintOf(what, CONTENT, placement.rot) : null;
         if (!what || !t || !f || !farm2) return null;
         return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: canBuildAt(world, farm2.village, what, t.x, t.y, placement.rot).ok };
-      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur }, focusMonster: kbMode ? focusMonster : null, world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target, focus: kbMode ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
+      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur }, focusMonster: kbMode ? focusMonster : null, world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target, focus: kbMode ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
       const work = performance.now() - t0;
 
       // `canvas.dataset.forceScale` (settable from DevTools) pins the render
@@ -1668,6 +1716,8 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       scene3d?.destroy();
       setViewAngle(0);
       setZoom(1);
+      window.removeEventListener('keydown', onEsc);
+      endJob(true);
       canvas.removeEventListener('wheel', onWheel);
       if (fxRef) fxRef.current = null;
       errBox?.remove();

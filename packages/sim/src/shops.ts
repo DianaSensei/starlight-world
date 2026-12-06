@@ -130,6 +130,17 @@ export function toolBonus(s: VillageState, nodeType: string, content: Content): 
   return b;
 }
 
+/** Time factor of a gather job from the owned tool (axe, pick) and its upgrade level: 1 without one. */
+export function toolSpeed(s: VillageState, nodeType: string, content: Content): number {
+  const w = content.gatherWork;
+  let f = 1;
+  for (const [tool, def] of Object.entries(content.shopRules.tools)) {
+    if ((s.items[tool] ?? 0) < 1 || !def.bonusFor?.includes(nodeType) || (def.faction && factionOf(s) !== def.faction)) continue;
+    f = Math.min(f, Math.max(0.3, w.toolOwned - w.toolPerLevel * (s.toolLevels?.[tool] ?? 0)));
+  }
+  return f;
+}
+
 /** Eases buy prices back toward 1 over `fraction` of a game day. */
 export function recoverShopPrices(s: VillageState, keep: number): void {
   for (const [k, f] of Object.entries(s.shops.factor)) {

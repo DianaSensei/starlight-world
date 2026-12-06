@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT as C } from '@starlight/content/content';
-import { act, newVillage } from './village';
+import { gatherNow, newVillage } from './village';
 import { buildVillage } from './world/world';
 
 describe('wild wheat', () => {
@@ -15,7 +15,7 @@ describe('wild wheat', () => {
 
   it('can be gathered for wheat', () => {
     let s = newVillage(C, W.parcels, 7, 1_000, W.nodes);
-    const r = act(s, { kind: 'gather', node: grain[0].id }, C);
+    const r = gatherNow(s, grain[0].id, C);
     expect(r.ok).toBe(true);
     if (r.ok) s = r.state;
     expect(s.items['crop:wheat:0']).toBeGreaterThanOrEqual(1);
