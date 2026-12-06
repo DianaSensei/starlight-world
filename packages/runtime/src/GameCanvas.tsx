@@ -22,7 +22,7 @@ import { PIXEL_SCALE, initialQuality, nativeScale, liteByDefault, qualityScales,
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, findPath, walkable, type Npc, type World } from '@starlight/sim/world/world';
-import { pickBody } from './bodyPick';
+import { pickFront } from './bodyPick';
 import { chooseNpc, neighbourTarget } from './focusRules';
 import { npcAtTile, stepNpcs } from './npcMotion';
 
@@ -803,11 +803,13 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     /** The resident or monster whose body is under the pointer in the last tileAt() call (null when none). */
     let pickedNpc: Npc | null = null;
     let pickedMon: Monster | null = null;
+    /** Screen y of the picked body's feet: a tree or rock standing nearer the camera outranks it. */
+    let pickedDepth = -Infinity;
     /** Bodies are tall: point at a resident's or monster's head, chest or feet and you get them, not the ground behind. The nearest to the camera wins. */
     const pickBodies = (mx: number, my: number): void => {
       const zz = getZoom();
       const proj = (x: number, y: number) => renderer.tileToView(x, y);
-      const hit = pickBody<{ npc?: Npc; mon?: Monster }>(
+      const front = pickFront<{ npc?: Npc; mon?: Monster }>(
         [
           ...field.list.filter((m) => m.state !== 'dead').map((m) => ({ item: { mon: m }, x: m.x, y: m.y, halfW: 26, up: 54 })),
           ...world.npcs.filter((n) => !n.hidden).map((n) => ({ item: { npc: n }, x: n.x, y: n.y, halfW: 22, up: 52 })),
@@ -817,16 +819,16 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         my,
         zz,
       );
-      pickedNpc = hit?.npc ?? null;
-      pickedMon = hit?.mon ?? null;
+      pickedNpc = front?.item.npc ?? null;
+      pickedMon = front?.item.mon ?? null;
+      pickedDepth = front?.depth ?? -Infinity;
     };
     const tileAt = (e: MouseEvent): Vec2 => {
       const r = canvas.getBoundingClientRect();
       const mx = e.clientX - r.left;
       const my = e.clientY - r.top;
       pickBodies(mx, my);
-      if (pickedNpc) return { x: Math.round(pickedNpc.x), y: Math.round(pickedNpc.y) };
-      if (pickedMon) return { x: Math.round(pickedMon.x), y: Math.round(pickedMon.y) };
+      const bodyTile = (): Vec2 | null => (pickedNpc ? { x: Math.round(pickedNpc.x), y: Math.round(pickedNpc.y) } : pickedMon ? { x: Math.round(pickedMon.x), y: Math.round(pickedMon.y) } : null);
       // Trees, rocks, ore and herbs are tall: pointing at the crown or the boulder picks that node, not the ground tile behind it.
       if (renderer.scene3d) {
         const vil = farmRef?.current?.village;
@@ -846,6 +848,12 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           if (Math.abs(mx - v.x) > halfW || my < v.y - up || my > v.y + 10 * zz) continue;
           if (!best || v.y > best.depth) best = { x: n.x, y: n.y, depth: v.y };
         }
+        // A tree or rock nearer the camera than the resident or monster under the pointer hides it, so it is the one picked;
+        // otherwise (they stand in front of it) the body wins.
+        if (best && (pickedNpc || pickedMon) && best.depth <= pickedDepth) best = null;
+        else if (best) (pickedNpc = null), (pickedMon = null);
+        const body = bodyTile();
+        if (body) return body;
         if (best) return { x: best.x, y: best.y };
         // Workshops: pointing at any part of the building (its footprint or its raised body) picks it.
         // The auto-farm machine stands among the crops: pointing at its body picks it, not the tile behind it.
@@ -868,6 +876,8 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           if (inside) return { x: stn.x, y: stn.y };
         }
       }
+      const bodyOnly = bodyTile();
+      if (bodyOnly) return bodyOnly;
       const t = renderer.screenToTile(mx, my);
       return { x: Math.round(t.x), y: Math.round(t.y) };
     };
