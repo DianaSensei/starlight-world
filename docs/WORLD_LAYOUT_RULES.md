@@ -23,3 +23,7 @@
 - The market stall counter sits on the south edge of the east road (`MARKET_COUNTER`).
 - Enforced by `packages/runtime/src/layoutRules.test.ts`; exceptions go in its `EXEMPT` set; decor positions live in `packages/runtime/src/decorData.ts`.
 - Nobody is hidden: no tall prop within 2.5 tiles toward the camera (and 0.8 tile across) of a resident's spot; at runtime a prop covering the hero fades to 20%, one covering a resident, other player or monster only to 72% (single prop, never within 2.5 tiles of that NPC's own spot); no rings or outlines; nothing shrinks.
+
+11. **Cửa nhà hướng ra đường.** Mỗi nhà và chuồng lớn có hướng cửa (`door` trên prop, hoặc suy ra cho chuồng: quay về đường nam). Ô trước cửa (`doorsteps`) phải đi được và nối tới đường trong 8 bước (đường lát đá, hoặc một lối đất 1–2 ô đã vẽ sẵn). Mô hình nhà/chuồng gốc có cửa ở +z khi `turn = 0`; trước đây mọi nhà bị quay `turn = π` nên cửa quay về hướng -z, tức mặt khuất. Test `layoutRules.test.ts` kiểm cả hai điều.
+
+- Doors face roads: every house and barn has a door side; the doorstep tile is walkable and reaches a road within 8 steps (paved road or a short dirt footpath). The pack models have their door on +z at `turn = 0`; they used to be turned by π, hiding every door on the far side.

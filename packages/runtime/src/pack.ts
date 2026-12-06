@@ -48,13 +48,15 @@ export function loadPack(): Promise<boolean> {
 }
 export const packReady = (): boolean => loaded !== null;
 
-/** One model scaled (uniformly) to fit a footprint of w x d tiles, door side towards +z. Null when the pack is not loaded. */
+/** One model scaled (uniformly) to fit a footprint of w x d tiles, door side towards +z at turn 0 (the default turn of pi puts it towards -z). Null when the pack is not loaded. */
 export function packFit(name: PackName, w: number, d: number, turn = Math.PI): Container3D | null {
   const source = loaded?.[name];
   if (!source) return null;
   const m = new Model3D({ source, castShadow: true, receiveShadow: true });
   const [sw, sd] = SIZE[name];
-  const k = Math.min(w / sw, d / sd);
+  // Turned a quarter, the model's width runs along z: fit it to the footprint the other way round.
+  const quarter = Math.abs(Math.sin(turn)) > 0.5;
+  const k = quarter ? Math.min(d / sw, w / sd) : Math.min(w / sw, d / sd);
   const holder = new Container3D();
   m.rotation.set(0, turn, 0);
   holder.scale.set(k, k, k);

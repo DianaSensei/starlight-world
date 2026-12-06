@@ -26,6 +26,8 @@ export interface Prop {
   y: number;
   w: number;
   h: number;
+  /** Houses: the side the door is on. Doors face a road (docs/WORLD_LAYOUT_RULES.md, rule 11). */
+  door?: 'n' | 'e' | 's' | 'w';
   /** House roof / wall tint. */
   tint?: string;
   /** Interactive props: a resource node id (trees, rocks) or a workshop id (stove, workbench). */
@@ -174,14 +176,18 @@ export function buildVillage(): World {
   paint(28, 12, 46, 12, 'dirt');
   paint(42, 9, 46, 15, 'ash');
   paint(5, 6, 9, 10, 'dirt');
+  // Footpaths from three house doors to the nearest road (rule 11: doors face roads, the doorstep leads to one).
+  paint(7, 3, 9, 3, 'dirt');
+  paint(17, 7, 18, 9, 'dirt');
+  paint(6, 18, 10, 18, 'dirt');
   // The pond on the meadow, south-east of the crossroads.
   const ponds = [{ id: 'pond-1', x0: 17, y0: 15, w: 4, h: 3 }];
   for (const p of ponds) paint(p.x0, p.y0, p.x0 + p.w - 1, p.y0 + p.h - 1, 'water');
 
   const props: Prop[] = [
-    { kind: 'house', x: 3, y: 2, w: 4, h: 3, tint: '#c4623a', style: 'wood' },
-    { kind: 'house', x: 16, y: 3, w: 4, h: 4, tint: '#a8492c', style: 'brick' },
-    { kind: 'house', x: 3, y: 16, w: 3, h: 4, tint: '#b8683c', style: 'wood' },
+    { kind: 'house', x: 3, y: 2, w: 4, h: 3, tint: '#c4623a', style: 'wood', door: 'e' },
+    { kind: 'house', x: 16, y: 3, w: 4, h: 4, tint: '#a8492c', style: 'brick', door: 's' },
+    { kind: 'house', x: 3, y: 16, w: 3, h: 4, tint: '#b8683c', style: 'wood', door: 'e' },
     { kind: 'forge', x: 7, y: 5, w: 1, h: 1, id: 'forge' },
     { kind: 'anvil', x: 8, y: 8, w: 1, h: 1 },
     { kind: 'barrel', x: 5, y: 9, w: 1, h: 1 },
@@ -319,6 +325,28 @@ export function buildVillage(): World {
   ];
 
   return { width, height, ground, props, npcs, loot, spawn: { x: 12, y: 14 }, blocked, nodes, stations, parcels: PARCELS, beacon: { x: 12, y: 9 }, board: { x: 10, y: 15 }, ponds, gates, openStage: 0, places: [{ id: 'camp', x: 35.5, y: 6, r: 2.2 }, ...CONTENT.world.landmarks.map((l) => ({ id: l.id, x: l.center[0], y: l.center[1], r: l.r }))], wildsX: 28, structures: [], structSig: '', regionAt: gen.regionAt, regions: CONTENT.world.regions.map((r) => ({ id: r.id, name: r.name, area: r.area, stage: r.stage })) };
+}
+
+/** The side a building's door is on: set on houses; barns and pens face the south road (x 11-13) from either side. */
+export function doorOf(p: Prop): 'n' | 'e' | 's' | 'w' | undefined {
+  if (p.kind === 'house') return p.door;
+  if (p.kind === 'barn') return p.door ?? (p.x + p.w / 2 > 12.5 ? 'w' : 'e');
+  return undefined;
+}
+
+/** The tiles just outside a building's door (the doorstep): they must stay free and lead to a road. */
+export function doorsteps(p: Prop): Vec2[] {
+  const d = doorOf(p);
+  if (!d) return [];
+  const out: Vec2[] = [];
+  if (d === 'n' || d === 's') {
+    const y = d === 'n' ? p.y - 1 : p.y + p.h;
+    for (let x = p.x + Math.floor((p.w - 1) / 2); x <= p.x + Math.floor(p.w / 2); x++) out.push({ x, y });
+  } else {
+    const x = d === 'w' ? p.x - 1 : p.x + p.w;
+    for (let y = p.y + Math.floor((p.h - 1) / 2); y <= p.y + Math.floor(p.h / 2); y++) out.push({ x, y });
+  }
+  return out;
 }
 
 export function walkable(world: World, x: number, y: number): boolean {
