@@ -16,12 +16,14 @@ import oreCopper from './nature/ore_copper.glb?inline';
 import oreGold from './nature/ore_gold.glb?inline';
 import oreIron from './nature/ore_iron.glb?inline';
 import smithHammer from './nature/kit_smith_hammer.glb?inline';
+import stoneFirePit from './nature/stone_fire_pit.glb?inline';
+import woodenLantern from './nature/wooden_lantern_01.glb?inline';
 import shrubA from './nature/shrub_02_a.glb?inline';
 import shrubB from './nature/shrub_02_b.glb?inline';
 import shrubC from './nature/shrub_02_c.glb?inline';
 import shrubD from './nature/shrub_02_d.glb?inline';
 
-const URLS = { bench, hay_bale: hayBale, market_stall: marketStall, mushrooms, ore_iron: oreIron, ore_copper: oreCopper, ore_gold: oreGold, crystal_node: crystalNode, kit_smith_hammer: smithHammer, shrub_02_a: shrubA, shrub_02_b: shrubB, shrub_02_c: shrubC, shrub_02_d: shrubD } as const;
+const URLS = { bench, hay_bale: hayBale, market_stall: marketStall, mushrooms, ore_iron: oreIron, ore_copper: oreCopper, ore_gold: oreGold, crystal_node: crystalNode, kit_smith_hammer: smithHammer, stone_fire_pit: stoneFirePit, wooden_lantern_01: woodenLantern, shrub_02_a: shrubA, shrub_02_b: shrubB, shrub_02_c: shrubC, shrub_02_d: shrubD } as const;
 export type NatureName = keyof typeof URLS;
 
 let loaded: Record<string, Scene3DSource> | null = null;

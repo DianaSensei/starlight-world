@@ -640,7 +640,13 @@ export function buildProp(p: Prop): Built | null {
     case 'camp':
       put(root, cone(0.8, 1.0, 4), flat(0xd9c8a0), 0, 0.5, 0, { ry: Math.PI / 4 });
       put(root, box(0.3, 0.5, 0.05), flat(0x3a2e24), 0, 0.25, 0.55);
-      put(root, cyl(0.2, 0.25, 0.1, 8), flat(0x55504a), 1, 0.05, 0.6, { shadow: false });
+      {
+        const pit = natureFit('stone_fire_pit', 0.8, 'width');
+        if (pit) {
+          pit.position.set(1, 0, 0.6);
+          root.addChild(pit);
+        } else put(root, cyl(0.2, 0.25, 0.1, 8), flat(0x55504a), 1, 0.05, 0.6, { shadow: false });
+      }
       put(root, new SphereGeometry({ radius: 0.12 }), glow(0xff8a3a, 3), 1, 0.2, 0.6, { shadow: false });
       glows.push({ x: 1, y: 0.4, z: 0.6, color: 0xff9a4a, intensity: 4, range: 4 });
       break;
@@ -652,6 +658,14 @@ export function buildProp(p: Prop): Built | null {
     case 'lamp':
       put(root, cyl(0.04, 0.06, 1.6, 6), flat(0x2a2420), 0, 0.8, 0);
       put(root, new SphereGeometry({ radius: 0.16 }), glow(0xffb54a, 4), 0, 1.7, 0, { shadow: false });
+      {
+        // the set's wooden lantern around the flame
+        const lan = natureFit('wooden_lantern_01', 0.42, 'height');
+        if (lan) {
+          lan.position.set(0, 1.5, 0);
+          root.addChild(lan);
+        }
+      }
       glows.push({ x: 0, y: 1.75, z: 0, color: 0xffb04a, intensity: 14, range: 8 });
       break;
     case 'bench': {
