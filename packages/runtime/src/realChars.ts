@@ -32,7 +32,7 @@ export function setCharStyle(s: CharStyle): void {
  * Tripo file is normalised to the same size whatever the person, so the scale IS the height. Adults run 1.5 to 1.8.
  */
 /** Residents that have a realistic model: the file and the scale (the files are 1 to 2 units; the village's people are about 1.5 tiles). */
-const MODELS: Record<string, { file: string; scale: number; still?: boolean }> = {
+const MODELS: Record<string, { file: string; scale: number; still?: boolean; old?: boolean }> = {
   // Zeph, the talking seed (canon: no arms or legs, about knee high next to the hoe): a still model, animated in code.
   zeph: { file: 'ZephSeed', scale: 0.75, still: true },
   healer: { file: 'Ilva', scale: 1.52 },
@@ -41,9 +41,9 @@ const MODELS: Record<string, { file: string; scale: number; still?: boolean }> =
   valdor: { file: 'Valdor', scale: 1.62 },
   isolde: { file: 'Isolde', scale: 1.62 },
   rook: { file: 'Rook', scale: 1.68 },
-  neris: { file: 'Neris', scale: 1.1 },
-  skadira: { file: 'Skadira', scale: 1.1 },
-  kalrath: { file: 'Kalrath', scale: 1 },
+  neris: { file: 'Neris', scale: 1.1, old: true },
+  skadira: { file: 'Skadira', scale: 1.1, old: true },
+  kalrath: { file: 'Kalrath', scale: 1, old: true },
   // Tripo set (24 clips, 30k triangles, 2026-12-06): the villagers who had no realistic model yet.
   farmer: { file: 'Pell', scale: 1.65 },
   smith: { file: 'Borra', scale: 1.78 },
@@ -94,4 +94,24 @@ export function buildReal(who: string): Character3D | null {
   const source = m && sources.get(m.file);
   if (!source) return null;
   return m.still ? buildStatic(source, m.scale) : buildRig(source, { scale: m.scale, npc: true });
+}
+
+/**
+ * The head height of `who` in world units when a realistic Tripo model stands in the world (the scale is the height),
+ * for tags and bubbles; undefined for the older kit figures, which keep the default.
+ */
+export function realHeight(who: string): number | undefined {
+  const m = MODELS[who];
+  return m && !m.old && realReady(who) ? m.scale : undefined;
+}
+
+/** The realistic model of `who` once loaded (null when the style is chibi, there is none, or it failed), and how to frame its portrait. */
+export async function realPortrait(who: string): Promise<{ source: Scene3DSource; down: number; half: number } | null> {
+  const m = MODELS[who];
+  if (style !== 'real' || !m || m.old) return null;
+  load(who);
+  await loading.get(m.file);
+  const source = sources.get(m.file);
+  if (!source) return null;
+  return m.still ? { source, down: 0.45, half: 0.6 } : { source, down: 0.17, half: 0.2 };
 }

@@ -10,4 +10,4 @@ export const TAG_GAP = 4;
  * screen y `groundY`: a fixed rest-pose head height that grows with the zoom like the model, plus a
  * constant pixel gap. It never reads animated bounds, so tags do not bob with clips.
  */
-export const headAnchorY = (groundY: number, zoom: number, scale: number, lift = 0): number => groundY - (HEAD_WORLD * PX_PER_UNIT * zoom + TAG_GAP + lift) * scale;
+export const headAnchorY = (groundY: number, zoom: number, scale: number, lift = 0, head = HEAD_WORLD): number => groundY - (head * PX_PER_UNIT * zoom + TAG_GAP + lift) * scale;

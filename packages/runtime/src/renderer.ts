@@ -1,4 +1,5 @@
 import type { Monster } from '@starlight/sim/world/monsters';
+import { realHeight } from './realChars';
 import { roundRectPath } from './roundRect';
 import type { Chest } from './chests';
 import { CombatFx } from './combatFx';
@@ -1232,11 +1233,12 @@ export class Renderer {
           // The resident the current goal is about gets a bigger gold "!" that stays bright from afar.
           const wanted = st.farm ? questNpc(st.farm.village, st.farm.content) === n.id : false;
           const k = (0.55 + 0.45 * easeOutBack(b.shown)) * (wanted ? 1.3 : 1);
-          const my = this.headY(by, (wanted ? 22 : 16) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4);
+          const head = sc3 ? realHeight(n.id) : undefined;
+          const my = this.headY(by, (wanted ? 22 : 16) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4, head);
           ctx.globalAlpha = wanted ? 1 : 0.55 + 0.45 * b.shown;
           this.blitScaled(ctx, wanted ? this.fx.talkQuest : this.fx.talk, bx, my, k);
           ctx.globalAlpha = 1;
-          this.nameTag(ctx, n.name, bx, this.headY(by, 0), '#ffe3a3');
+          this.nameTag(ctx, n.name, bx, this.headY(by, 0, head), '#ffe3a3');
           break;
         }
         case 3: {
@@ -2109,8 +2111,8 @@ export class Renderer {
    * (it scales with the zoom like the model) plus a constant pixel gap, never the animated bounds, so
    * name tags, bubbles and quest marks keep the same distance from the head at every zoom and clip.
    */
-  private headY(groundY: number, lift: number): number {
-    return headAnchorY(groundY, getZoom(), this.scale, lift);
+  private headY(groundY: number, lift: number, head?: number): number {
+    return headAnchorY(groundY, getZoom(), this.scale, lift, head);
   }
 
   /** A small progress bar for a timed job (chop, mine, pick), centred on x. */
