@@ -90,15 +90,19 @@ interface Bill {
 }
 
 /**
- * Trees fade (as does tall set dressing) only when they really overlap someone on screen: no further than DUCK_ALONG
- * tiles toward the camera and DUCK_ACROSS tiles to the side (plus the prop's own half width for wide decor), and only down
- * to TREE_ALPHA, so few things are translucent at once and a faded one still reads as a solid object. Tune these three together.
+ * Props (trees, roofs, tall set dressing) fade only when they really overlap someone on screen: no further than
+ * DUCK_ALONG tiles toward the camera and DUCK_ACROSS tiles to the side (plus the prop's own half width for wide decor).
+ * The hero is covered strongly (HERO_COVER_ALPHA), so the player never loses their own character. Residents, other players and
+ * monsters only get a light fade (NPC_COVER_ALPHA) from the single prop that overlaps them in a narrower zone, and never from
+ * a prop standing within NPC_OWN_RADIUS tiles of them, so a stall stays solid around its own keeper. Tune these together.
  */
 const DUCK_ALONG = 3.5;
 const DUCK_ACROSS = 0.75;
-const TREE_ALPHA = 0.2;
-/** Highest opacity of the rim ring drawn around someone standing behind a cover (it eases in and out). */
-const RIM_ALPHA = 0.85;
+const HERO_COVER_ALPHA = 0.2;
+const NPC_COVER_ALPHA = 0.72;
+const NPC_ALONG = 2.4;
+const NPC_ACROSS = 0.5;
+const NPC_OWN_RADIUS = 2.5;
 /** Residents, players and monsters farther than this many tiles from the camera target are not covered for (off screen anyway). */
 const FADE_NEAR = 24;
 
@@ -585,41 +589,34 @@ export class Scene3D {
   }
 
   /** Draws the world for a camera centred on ground point (tx, ty) in tiles. */
-  /** Trees between the camera and the player fade to TREE_ALPHA (own per-tree materials, blended only while faded), so the hero is never lost behind a crown. */
+  /** Props over the hero fade to HERO_COVER_ALPHA and lightly over anyone else (NPC_COVER_ALPHA), blended only while faded. */
   private decorDucks: Duck[] = [];
   private fadeCover(px: number, pz: number, cx: number, cz: number): void {
     const len = Math.hypot(cx, cz) || 1;
     const ux = cx / len;
     const uz = cz / len;
-    // Whoever must stay readable: the hero, and every resident, other player and monster on screen.
-    const targets: { x: number; z: number }[] = [{ x: px, z: pz }];
-    for (const l of this.live.values()) if (l.used && l.c.root.visible && (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR) targets.push({ x: l.x, z: l.z });
-    const covers = (x: number, z: number, r = 0, back = 0, only?: { x: number; z: number }): boolean => {
-      for (const t of only ? [only] : targets) {
-        const dx = x - t.x;
-        const dz = z - t.z;
-        const along = dx * ux + dz * uz;
-        if (along > 0.1 - back && along < DUCK_ALONG && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) return true;
+    // Whoever must stay readable: the hero (strong fade), and every resident, other player and monster on screen (light fade).
+    const others: { x: number; z: number }[] = [];
+    for (const l of this.live.values()) if (l.used && l.c.root.visible && (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR && Math.hypot(l.x - px, l.z - pz) > 0.4) others.push({ x: l.x, z: l.z });
+    /** The opacity a prop at (x, z) should have: HERO_COVER_ALPHA over the hero, NPC_COVER_ALPHA over someone else, else 1. */
+    const goalAt = (x: number, z: number, r = 0, back = 0): number => {
+      let dx = x - px;
+      let dz = z - pz;
+      let along = dx * ux + dz * uz;
+      if (along > 0.1 - back && along < DUCK_ALONG && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) return HERO_COVER_ALPHA;
+      for (const t of others) {
+        dx = x - t.x;
+        dz = z - t.z;
+        if (Math.hypot(dx, dz) < NPC_OWN_RADIUS + r) continue; // their own workplace stays solid
+        along = dx * ux + dz * uz;
+        if (along > 0.1 - back && along < NPC_ALONG && Math.abs(dx * uz - dz * ux) < NPC_ACROSS + r) return NPC_COVER_ALPHA;
       }
-      return false;
+      return 1;
     };
-    // The ring is an extra: if it ever throws (an odd GPU or browser), switch it off rather than lose the whole 3D frame.
-    if (!this.rimsOff) {
-      try {
-        this.updateRims(targets, (t) => {
-          for (const e of this.entries) if (e.built.fade && covers(e.built.root.position.x, e.built.root.position.z, 0, 0, t)) return true;
-          return this.decorDucks.some((d) => covers(d.x, d.z, Math.min(1.4, d.r), d.back, t));
-        });
-      } catch (e) {
-        this.rimsOff = true;
-        for (const r of this.rims) r.sprite.visible = false;
-        console.warn('[starlight-world] cover rings switched off', e);
-      }
-    }
     for (const e of this.entries) {
       const f = e.built.fade;
       if (!f) continue;
-      const goal = covers(e.built.root.position.x, e.built.root.position.z) ? TREE_ALPHA : 1;
+      const goal = goalAt(e.built.root.position.x, e.built.root.position.z);
       const cur = e.built.fadeAlpha ?? 1;
       if (cur === goal) continue;
       const next = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
@@ -631,65 +628,13 @@ export class Scene3D {
     }
     // Tall set dressing (the market stall, kegs, lanterns) fades the same way; nothing shrinks.
     for (const d of this.decorDucks) {
-      const goal = covers(d.x, d.z, Math.min(1.4, d.r), d.back) ? TREE_ALPHA : 1;
+      const goal = goalAt(d.x, d.z, Math.min(1.4, d.r), d.back);
       if (d.alpha === goal) continue;
       d.alpha = Math.abs(goal - d.alpha) < 0.02 ? goal : d.alpha + (goal - d.alpha) * 0.18;
       for (const m of d.mats) {
         m.alpha = d.alpha;
         m.alphaMode = d.alpha < 0.999 ? 'blend' : 'opaque';
       }
-    }
-  }
-
-  private rimsOff = false;
-  private rimTex: Texture | null = null;
-  private rims: { sprite: Sprite3D; a: number }[] = [];
-  /**
-   * Whoever stands behind a faded cover gets a soft light ring (drawn with depth testing off, so it shows through roofs and
-   * crowns, day and night). The ring is hollow, so it never washes over the figure itself; name tags are on a canvas above.
-   */
-  private updateRims(targets: { x: number; z: number }[], covered: (t: { x: number; z: number }) => boolean): void {
-    if (!this.rimTex) {
-      const c = document.createElement('canvas');
-      c.width = 128;
-      c.height = 192;
-      const g = c.getContext('2d');
-      if (!g) return;
-      // A dark edge under a light line, so the ring reads on pale ground in daylight and on dark roofs at night.
-      g.beginPath();
-      g.ellipse(64, 96, 46, 78, 0, 0, Math.PI * 2);
-      g.lineWidth = 14;
-      g.strokeStyle = 'rgba(20,20,40,0.85)';
-      g.stroke();
-      g.lineWidth = 7;
-      g.shadowColor = '#ffe9a8';
-      g.shadowBlur = 10;
-      g.strokeStyle = '#fff6cf';
-      g.stroke();
-      this.rimTex = Texture.from(c);
-    }
-    for (let i = 0; i < targets.length; i++) {
-      let r = this.rims[i];
-      if (!r) {
-        const sprite = new Sprite3D({ texture: this.rimTex, width: 1.1, height: 1.65, anchor: { x: 0.5, y: 0.5 }, billboardMode: 'cylindrical', alphaMode: 'blend', parent: this.view.root });
-        sprite.material.state.depthTest = false;
-        sprite.invalidate();
-        sprite.visible = false;
-        r = { sprite, a: 0 };
-        this.rims[i] = r;
-      }
-      const t = targets[i];
-      const goal = covered(t) ? RIM_ALPHA : 0;
-      r.a = Math.abs(goal - r.a) < 0.02 ? goal : r.a + (goal - r.a) * 0.2;
-      r.sprite.visible = r.a > 0;
-      if (r.a > 0) {
-        r.sprite.position.set(t.x, groundHeight(t.x, t.z) + 0.8, t.z);
-        r.sprite.material.alpha = r.a;
-      }
-    }
-    for (let i = targets.length; i < this.rims.length; i++) {
-      this.rims[i].sprite.visible = false;
-      this.rims[i].a = 0;
     }
   }
 
