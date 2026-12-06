@@ -29,3 +29,7 @@ Boundaries: `sim` and `content` never import `runtime`/`ui`/DOM; `runtime` and `
 - Third-party assets keep their own licenses, listed in `assets/LICENSES.md`.
 
 Never commit secrets, tokens, `.env` files or personal paths. Large raw sources stay outside the repo.
+
+## World layout rules
+
+Roads stay clear, set dressing does not crowd them, NPCs are spread out: see [`docs/WORLD_LAYOUT_RULES.md`](docs/WORLD_LAYOUT_RULES.md) (enforced by `packages/runtime/src/layoutRules.test.ts`).

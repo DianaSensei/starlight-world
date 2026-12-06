@@ -1,0 +1,71 @@
+/**
+ * The world layout rules (docs/WORLD_LAYOUT_RULES.md): props, set dressing and residents keep the roads clear.
+ * Failures list every offender with its tile so a future change can be fixed from the message alone.
+ */
+import { describe, expect, it } from 'vitest';
+import { CONTENT as C } from '@starlight/content/content';
+import { buildVillage, walkable } from '@starlight/sim/world/world';
+import { DECOR, NATURE_DECOR } from './decorData';
+
+const W = buildVillage();
+const VILLAGE_X = 26; // the village is x 0–25; the wilds start beyond the river
+const road = (x: number, y: number) => x >= 0 && y >= 0 && x < W.width && y < W.height && (W.ground[y][x] === 'stone' || W.ground[y][x] === 'bridge');
+/** On the road's edge: a neighbour (8 ways) that is not road. Only edge tiles may be covered by a prop. */
+const edge = (x: number, y: number) => {
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!road(x + dx, y + dy)) return true;
+  return false;
+};
+/** The road's centre lines (x = 12 on the north-south road, y = 12 on the east-west one) and the crossing. */
+const centre = (x: number, y: number) => road(x, y) && (x === 12 || y === 12 || (Math.abs(x - 12) <= 1 && Math.abs(y - 12) <= 1));
+/** Landmarks that are meant to stand in the road (the beacon is the end of the north road). */
+const EXEMPT = new Set(['beacon']);
+
+describe('world layout rules: the roads stay clear', () => {
+  it('blocking props and the stall counter cover at most the road edge, never the centre line', () => {
+    const exempt = new Set<string>();
+    for (const p of W.props) if (p.kind && EXEMPT.has(p.kind)) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) exempt.add(`${x},${y}`);
+    const bad: string[] = [];
+    for (let y = 0; y < W.height; y++)
+      for (let x = 0; x < VILLAGE_X; x++)
+        if (W.blocked[y][x] && road(x, y) && !exempt.has(`${x},${y}`) && (!edge(x, y) || centre(x, y))) bad.push(`blocked tile (${x},${y}) sits inside the road`);
+    expect(bad).toEqual([]);
+  });
+
+  it('set dressing stands off the road centre and no deeper than the road edge', () => {
+    const bad: string[] = [];
+    const check = (name: string, x: number, z: number) => {
+      const tx = Math.floor(x), ty = Math.floor(z);
+      if (tx >= VILLAGE_X) return;
+      if (road(tx, ty) && (!edge(tx, ty) || centre(tx, ty))) bad.push(`decor ${name} at (${x},${z}) is on road tile (${tx},${ty})`);
+    };
+    for (const [, name, x, z] of DECOR) check(name, x, z);
+    for (const [name, x, z] of NATURE_DECOR) check(name, x, z);
+    expect(bad).toEqual([]);
+  });
+
+  it('every road keeps more than half its width free (3 of 5, 2 of 3)', () => {
+    const bad: string[] = [];
+    for (let x = 0; x < VILLAGE_X; x++) {
+      const rows = [10, 11, 12, 13, 14].filter((y) => road(x, y));
+      const free = rows.filter((y) => walkable(W, x, y)).length;
+      if (road(x, 12) && free < Math.ceil((rows.length + 1) / 2)) bad.push(`east-west road at x=${x}: only ${free} of ${rows.length} tiles free`);
+    }
+    for (let y = 0; y < 40; y++) {
+      const cols = y <= 14 ? [10, 11, 12, 13, 14] : [11, 12, 13];
+      const width = cols.filter((x) => road(x, y)).length;
+      const free = cols.filter((x) => road(x, y) && walkable(W, x, y)).length;
+      if (road(12, y) && free < Math.ceil((width + 1) / 2)) bad.push(`north-south road at y=${y}: only ${free} of ${width} tiles free`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('residents stand near the road, never on its centre line or the crossing', () => {
+    const bad: string[] = [];
+    for (const r of C.residents)
+      for (const [k, v] of Object.entries(r.places)) {
+        const [x, y] = [Math.round(v[0]), Math.round(v[1])];
+        if (x < VILLAGE_X && centre(x, y)) bad.push(`${r.id}.${k} stands on the road centre at (${x},${y})`);
+      }
+    expect(bad).toEqual([]);
+  });
+});

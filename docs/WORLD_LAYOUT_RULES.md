@@ -1,0 +1,22 @@
+# Quy tắc bố cục thế giới (đường, bố cảnh, NPC)
+
+Áp dụng cho mọi luồng làm việc: thêm cảnh, đổi bản đồ, đặt NPC, thêm đồ trang trí. Được kiểm tự động bằng `packages/runtime/src/layoutRules.test.ts` (và `residentSpots.test.ts`, `world.test.ts`), nên vi phạm sẽ làm test đỏ và in ra từng ô sai.
+
+## Quy tắc
+
+1. **Đường luôn thông.** Đường trong làng rộng 5 ô (đường bắc và đường đông–tây), đường phía nam rộng 3 ô. Ô lát đá/cầu là đường.
+2. **Vật cản và đồ trang trí chỉ được chồng lên mép đường, tối đa 1 ô**, và **không bao giờ lên đường tim** (x = 12 của đường bắc–nam, y = 12 của đường đông–tây) hay ngã tư (3×3 ở giữa). Mép đường là ô đường có ít nhất một ô bên cạnh (8 hướng) không phải đường.
+3. **Mỗi tiết diện đường còn trống quá nửa bề rộng** (3/5 hoặc 2/3 ô đi được), tức là giữa các vật cản trên cùng một hàng/cột luôn còn khoảng hở ít nhất 1 ô.
+4. **NPC đứng gần đường, không đứng trên đường tim hay ngã tư.** Chỗ ở / chỗ làm / chỗ họp chợ đặt theo vai trò (người giữ đèn cạnh đèn hiệu, thợ rèn cạnh lò, ngư dân cạnh ao…).
+5. **Giãn cách NPC:** trong làng hai cư dân cách nhau ít nhất 3 ô ở mọi giờ trong ngày (mục tiêu 4 ô); chỗ họp chợ cách nhau ít nhất 3 ô.
+6. **Quầy chợ** nằm trên mép nam của đường đông (hằng `MARKET_COUNTER` trong `sim/world/world.ts`), người bán đứng phía sau (phía nam).
+7. Ngoại lệ phải ghi rõ trong `EXEMPT` của test (hiện chỉ có đèn hiệu `beacon`, cuối đường bắc).
+8. Dữ liệu đồ trang trí nằm ở `packages/runtime/src/decorData.ts` (thuần dữ liệu, test đọc được). Thêm đồ mới thì thêm vào đó, đừng rải vào code vẽ.
+
+## Summary (English)
+
+- Roads stay clear: village roads are 5 tiles wide (north road and east–west road), the south road 3 tiles.
+- A blocking prop or set-dressing item may cover at most the road edge tile (one tile in), never the centre line (x = 12 / y = 12) or the crossing, and every road cross-section keeps more than half its width walkable.
+- NPCs stand near the road, not on its centre line or the crossing, near their role; village residents stay at least 3 tiles apart at every hour (goal 4), market spots too.
+- The market stall counter sits on the south edge of the east road (`MARKET_COUNTER`).
+- Enforced by `packages/runtime/src/layoutRules.test.ts`; exceptions go in its `EXEMPT` set; decor positions live in `packages/runtime/src/decorData.ts`.

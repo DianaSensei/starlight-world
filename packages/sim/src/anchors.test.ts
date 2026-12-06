@@ -16,7 +16,7 @@ describe('anchors', () => {
     expect(isInReach(anchorFor({ kind: 'talk', npc: 'nobody' }, CONTENT), 0, 0)).toBe(false);
   });
   it('anchors the shop to the merchant', () => {
-    expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), 14, 13)).toBe(true);
+    expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), 21, 13)).toBe(true);
     expect(isInReach(anchorFor({ kind: 'sell', key: 'wheat', qty: 1 }, CONTENT), 70, 148)).toBe(false);
   });
   it('a fight must be near the monster\'s zone, a chest near a chest area', () => {
