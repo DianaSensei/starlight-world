@@ -7,6 +7,7 @@ import { Container3D, Mesh3D, type AnimationState, type Model3D } from '@pixi/3d
 import type { Anim } from './chars3d';
 import { Character3D } from './chars3d';
 import { kayCharacter, kayHas, kayProp, skinnedMesh, type KayChar } from './kay';
+import { natureFit, natureReady } from './nature';
 import { M, box, cone, cyl, flat, put } from './props3d';
 
 export interface KayLook {
@@ -72,6 +73,12 @@ export function plainTool(name: string): Container3D | null {
     put(g, cyl(0.025, 0.025, 1.7, 6), wood(), 0, 0.5, 0, { shadow: false });
     put(g, cone(0.08, 0.34, 5), steel(), 0, 1.5, 0);
   } else if (name === 'hammer') {
+    const own = natureReady('kit_smith_hammer') ? natureFit('kit_smith_hammer', 1.05, 'height') : null;
+    if (own) {
+      own.position.y = -0.18; // grip sits a little way up the handle
+      g.addChild(own);
+      return g;
+    }
     put(g, cyl(0.03, 0.03, 0.9, 6), wood(), 0, 0.3, 0, { shadow: false });
     put(g, box(0.36, 0.22, 0.22), steel(), 0, 0.82, 0);
   } else if (name === 'hoe') {
