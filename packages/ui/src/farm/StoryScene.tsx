@@ -23,6 +23,13 @@ const BACKDROPS: Record<string, string> = {
 
 const sheet = { background: 'rgba(16,12,6,.82)', borderRadius: 14, padding: '14px 18px' };
 
+/** Short windows: the portrait shrinks (from its top edge) and moves up so it stays clear of the text box and the choices. */
+const SHRINK_CSS = `
+.vrpg-sp-in { transform-origin: top center; }
+@media (max-height: 820px) { .vrpg-sp { top: 6% !important; } .vrpg-sp-in { transform: scale(.72); margin-bottom: -94px; } }
+@media (max-height: 680px) { .vrpg-sp-in { transform: scale(.52); margin-bottom: -161px; } }
+@media (max-height: 540px) { .vrpg-sp { top: 3% !important; } .vrpg-sp-in { transform: scale(.36); margin-bottom: -215px; } }`;
+
 export function StoryScene({ v, dialogue, onChoose, onClose }: { v: VillageState; dialogue: string; onChoose(dialogue: string, node: string, choice: number): boolean; onClose(): void }) {
   const d = C.dialogueById.get(dialogue)!;
   const [node, setNode] = useState(d.start);
@@ -60,7 +67,14 @@ export function StoryScene({ v, dialogue, onChoose, onClose }: { v: VillageState
   return (
     <div role="dialog" aria-label="Cảnh truyện" onClick={() => !shown && setDone(true)} style={{ position: 'fixed', inset: 0, zIndex: 60, background: backdrop, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 12, padding: 24, transition: 'background .6s' }}>
       <TalkStyles />
-      {resident && <div style={{ position: 'absolute', left: '50%', top: '14%', transform: 'translateX(-50%)', ...(anim && !shown ? talking : null) }}><Portrait id={who} mood={mood} scale={4} /></div>}
+      <style>{SHRINK_CSS}</style>
+      {resident && (
+        <div className="vrpg-sp" style={{ position: 'absolute', left: '50%', top: '14%', transform: 'translateX(-50%)', ...(anim && !shown ? talking : null) }}>
+          <div className="vrpg-sp-in">
+            <Portrait id={who} mood={mood} scale={4} />
+          </div>
+        </div>
+      )}
       <div style={{ ...sheet, width: 'min(760px, 100%)', color: '#f1e6c8' }}>
         {who !== 'narrator' && (
           <div style={{ fontSize: 12, color: '#ffd166', marginBottom: 4 }}>{who === 'you' ? 'Bạn' : (resident?.name ?? who)}</div>
