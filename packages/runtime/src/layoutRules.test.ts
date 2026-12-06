@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CONTENT as C } from '@starlight/content/content';
-import { buildVillage, walkable } from '@starlight/sim/world/world';
+import { buildVillage, doorOf, doorsteps, walkable } from '@starlight/sim/world/world';
 import { DECOR, NATURE_DECOR } from './decorData';
 
 const W = buildVillage();
@@ -88,6 +88,42 @@ describe('world layout rules: the roads stay clear', () => {
           if (along > 0.1 && along < 2.5 && across < 0.8) bad.push(`${r.id}.${k} at (${x},${y}) is hidden by ${t.what} at (${t.x},${t.z})`);
         }
       }
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('world layout rules: doors face roads', () => {
+  const buildings = W.props.filter((p) => (p.kind === 'house' || p.kind === 'barn') && p.x < VILLAGE_X);
+  it('every house and barn has a door side', () => {
+    expect(buildings.filter((p) => !doorOf(p)).map((p) => `${p.kind}@${p.x},${p.y}`)).toEqual([]);
+  });
+  it('the doorstep is free and walks to a road within 8 steps', () => {
+    const bad: string[] = [];
+    for (const p of buildings) {
+      const steps = doorsteps(p);
+      if (!steps.length || steps.some((s) => !walkable(W, s.x, s.y))) {
+        bad.push(`${p.kind}@${p.x},${p.y}: doorstep ${steps.map((s) => `(${s.x},${s.y})`).join(' ')} is blocked`);
+        continue;
+      }
+      // Breadth-first over walkable tiles from the doorstep to the nearest road tile.
+      const seen = new Set<string>(steps.map((s) => `${s.x},${s.y}`));
+      let frontier = steps.map((s) => ({ x: s.x, y: s.y }));
+      let reached = frontier.some((t) => road(t.x, t.y));
+      for (let d = 0; d < 8 && !reached; d++) {
+        const next: { x: number; y: number }[] = [];
+        for (const t of frontier)
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const x = t.x + dx;
+            const y = t.y + dy;
+            if (seen.has(`${x},${y}`) || !walkable(W, x, y)) continue;
+            seen.add(`${x},${y}`);
+            next.push({ x, y });
+            if (road(x, y)) reached = true;
+          }
+        frontier = next;
+      }
+      if (!reached) bad.push(`${p.kind}@${p.x},${p.y}: no road within 8 steps of the door`);
+    }
     expect(bad).toEqual([]);
   });
 });

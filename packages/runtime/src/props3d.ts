@@ -10,7 +10,7 @@ import { packFit, type PackName } from './pack';
 import { fadeHandles, natureFadeMaterials, natureFit, natureReady, type NatureName } from './nature';
 import { hash2 } from './sprites';
 import { treeSpecies } from './treeSpecies';
-import type { Prop } from '@starlight/sim/world/world';
+import { doorOf, type Prop } from '@starlight/sim/world/world';
 
 function tex(size: number, paint: (g: CanvasRenderingContext2D, s: number) => void): Texture {
   const c = document.createElement('canvas');
@@ -413,6 +413,9 @@ function kayPut(root: Container3D, name: string, target: number, by: 'height' | 
   return true;
 }
 
+/** Turn of a pack model for the side its door is on (the model's own door faces +z, south, at turn 0). */
+const DOOR_TURN = { s: 0, e: Math.PI / 2, w: -Math.PI / 2, n: Math.PI } as const;
+
 /** A model of the village pack fitted to a footprint; false when the pack is not loaded (the caller then builds its own). */
 function packPut(root: Container3D, name: PackName, w: number, d: number, turn = Math.PI): boolean {
   const m = packFit(name, w, d, turn);
@@ -427,7 +430,7 @@ export function buildProp(p: Prop): Built | null {
   const fade: NonNullable<Built['fade']> = [];
   switch (p.kind) {
     case 'house':
-      if (!packPut(root, p.w * p.h > 12 ? 'house_large' : 'house_small', p.w, p.h)) house(p, root, glows);
+      if (!packPut(root, p.w * p.h > 12 ? 'house_large' : 'house_small', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) house(p, root, glows);
       break;
     case 'tree':
       if (!kayNature(p, root, fade)) tree(p, root);
@@ -659,7 +662,7 @@ export function buildProp(p: Prop): Built | null {
     case 'coop':
     case 'barn': {
       const big = p.kind === 'barn';
-      if (big && packPut(root, 'barn', p.w, p.h)) break;
+      if (big && packPut(root, 'barn', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) break;
       const w = big ? 2.2 : 1.6;
       put(root, box(w, big ? 1.4 : 1.0, big ? 2 : 1.4), flat(big ? 0xa83a32 : 0xd9c28a), 0, big ? 0.7 : 0.5, 0);
       put(root, cone(w * 0.75, big ? 1.1 : 0.8, 4), textured(T.planks, 'rf', 2, 0x6a5a48), 0, (big ? 1.4 : 1.0) + (big ? 0.55 : 0.4), 0, { ry: Math.PI / 4, sx: 1, sz: big ? 0.95 : 0.9 });
