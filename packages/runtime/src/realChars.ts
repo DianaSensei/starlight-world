@@ -37,7 +37,7 @@ const MODELS: Record<string, { file: string; scale: number; still?: boolean; old
   zeph: { file: 'ZephSeed', scale: 0.75, still: true },
   healer: { file: 'Ilva', scale: 1.52 },
   guard: { file: 'Kael', scale: 1.78 },
-  lira: { file: 'Lira', scale: 1.55 },
+  lira: { file: 'Lira', scale: 1.42 },
   valdor: { file: 'Valdor', scale: 1.62 },
   isolde: { file: 'Isolde', scale: 1.62 },
   rook: { file: 'Rook', scale: 1.68 },
