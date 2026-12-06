@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Mood } from '@starlight/runtime/portrait';
 import { Portrait } from './Portrait';
-import { TalkStyles, Typed, animationsOn, fadeIn, talking } from './talkAnim';
+import { TalkStyles, Typed, animationsOn } from './talkAnim';
 import { CONTENT as C } from '@starlight/content/content';
 import { choiceBlock, nodeText, speakerOf, visibleChoices } from '@starlight/sim/dialogue';
 import { itemName, type VillageState } from '@starlight/sim/village';
@@ -21,14 +21,22 @@ const BACKDROPS: Record<string, string> = {
   dream: 'linear-gradient(#3a2a5a, #0e0a1c 70%)',
 };
 
-const sheet = { background: 'rgba(16,12,6,.82)', borderRadius: 14, padding: '14px 18px' };
+const sheet = { background: 'rgba(16,12,6,.82)', borderRadius: 14, padding: '12px 18px' };
 
+/** One fixed layout for the whole scene: the portrait slot and the text box have the same fixed height (long text scrolls inside), the answers float above the row instead of pushing it,
+ * and the only animation is opacity, so nothing moves from one line to the next. */
 /** The portrait keeps its own slot beside the text box (never positioned from its own size, so it cannot shift when the talking bob starts); it is smaller on short or narrow windows. */
 const LAYOUT_CSS = `
+@keyframes vrpg-ss-fade { from { opacity: 0; } to { opacity: 1; } }
+.vrpg-ss-row { position: relative; width: min(820px, 100%); display: flex; align-items: flex-end; gap: 10px; }
+.vrpg-ss-sheet { height: 168px; box-sizing: border-box; overflow-y: auto; scrollbar-width: none; }
+.vrpg-ss-sheet::-webkit-scrollbar { display: none; }
+.vrpg-ss-choices { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); display: grid; gap: 6px; }
+.vrpg-ss-choices button { animation: vrpg-ss-fade .2s ease-out both; }
 .vrpg-ss-portrait { flex: 0 0 auto; width: 144px; height: 168px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
 .vrpg-ss-portrait > div { transform-origin: bottom center; }
-@media (max-height: 760px), (max-width: 700px) { .vrpg-ss-portrait { width: 96px; height: 112px; } .vrpg-ss-portrait > div { transform: scale(.667); } }
-@media (max-height: 520px), (max-width: 460px) { .vrpg-ss-portrait { width: 64px; height: 76px; } .vrpg-ss-portrait > div { transform: scale(.444); } }`;
+@media (max-height: 760px), (max-width: 700px) { .vrpg-ss-sheet { height: 112px; } .vrpg-ss-portrait { width: 96px; height: 112px; } .vrpg-ss-portrait > div { transform: scale(.667); } }
+@media (max-height: 520px), (max-width: 460px) { .vrpg-ss-sheet { height: 76px; padding: 6px 10px !important; } .vrpg-ss-portrait { width: 64px; height: 76px; } .vrpg-ss-portrait > div { transform: scale(.444); } }`;
 
 export function StoryScene({ v, dialogue, onChoose, onClose }: { v: VillageState; dialogue: string; onChoose(dialogue: string, node: string, choice: number): boolean; onClose(): void }) {
   const d = C.dialogueById.get(dialogue)!;
@@ -69,25 +77,24 @@ export function StoryScene({ v, dialogue, onChoose, onClose }: { v: VillageState
       <div aria-hidden style={{ position: 'absolute', inset: 0, background: tint, opacity: 0.2, pointerEvents: 'none', transition: 'background .6s' }} />
       <TalkStyles />
       <style>{LAYOUT_CSS}</style>
-      <div style={{ width: 'min(820px, 100%)', display: 'flex', alignItems: 'flex-end', gap: 10 }}>
+      <div className="vrpg-ss-row" data-testid="ss-row">
         {resident && (
-          <div className="vrpg-ss-portrait">
-            <div style={anim && !shown ? talking : undefined}>
+          <div className="vrpg-ss-portrait" data-testid="ss-portrait">
+            <div>
               <Portrait id={who} mood={mood} scale={2} />
             </div>
           </div>
         )}
-        <div style={{ ...sheet, flex: 1, minWidth: 0, color: '#f1e6c8' }}>
+        <div className="vrpg-ss-sheet" data-testid="ss-sheet" style={{ ...sheet, flex: 1, minWidth: 0, color: '#f1e6c8' }}>
           {who !== 'narrator' && <div style={{ fontSize: 12, color: '#ffd166', marginBottom: 4 }}>{who === 'you' ? 'Bạn' : (resident?.name ?? who)}</div>}
-          <div style={{ fontSize: 16, lineHeight: 1.6, fontStyle: who === 'narrator' ? 'italic' : 'normal', minHeight: 52 }}>{shown ? text : <Typed key={node} text={text} animate onDone={() => setDone(true)} />}</div>
+          <div style={{ fontSize: 16, lineHeight: 1.6, fontStyle: who === 'narrator' ? 'italic' : 'normal' }}>{shown ? text : <Typed key={node} text={text} animate onDone={() => setDone(true)} />}</div>
         </div>
-      </div>
       {shown && (
-        <div style={{ width: 'min(820px, 100%)', display: 'grid', gap: 6 }}>
+        <div className="vrpg-ss-choices" data-testid="ss-choices">
           {visibleChoices(v, d, node, C).map(({ c, i }, pos) => {
             const block = choiceBlock(v, d, c, C);
             return (
-              <button key={`${node}:${i}`} type="button" className="vrpg-anim" disabled={!!block} title={block ?? undefined} onClick={() => choose(i)} style={{ ...(anim ? fadeIn(i) : null), background: 'rgba(42,36,24,.92)', color: block ? '#7a7264' : c.end ? '#ffd166' : '#e8e2d4', border: 'none', borderRadius: 10, padding: '10px 14px', fontFamily: 'inherit', fontSize: 14, textAlign: 'left', cursor: block ? 'default' : 'pointer' }}>
+              <button key={`${node}:${i}`} type="button" disabled={!!block} title={block ?? undefined} onClick={() => choose(i)} style={{ background: 'rgba(42,36,24,.92)', color: block ? '#7a7264' : c.end ? '#ffd166' : '#e8e2d4', border: 'none', borderRadius: 10, padding: '10px 14px', fontFamily: 'inherit', fontSize: 14, textAlign: 'left', cursor: block ? 'default' : 'pointer' }}>
                 {c.end ? '▸ ' : `${pos + 1}. `}
                 {c.text}
                 {c.cost ? <span style={{ marginLeft: 8, fontSize: 12 }}>({[c.cost.gold ? `${c.cost.gold} ●` : '', ...Object.entries(c.cost.items ?? {}).map(([k, q]) => `${q} ${itemName(k, C)}`)].filter(Boolean).join(', ')})</span> : null}
@@ -97,6 +104,7 @@ export function StoryScene({ v, dialogue, onChoose, onClose }: { v: VillageState
           })}
         </div>
       )}
+      </div>
     </div>
   );
 }
