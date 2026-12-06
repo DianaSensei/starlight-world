@@ -7,7 +7,7 @@ import { ConeGeometry, Container3D, CubeGeometry, PlaneGeometry, CylinderGeometr
 import { Matrix, Texture } from 'pixi.js';
 import { kayProp } from './kay';
 import { packFit, type PackName } from './pack';
-import { natureFit, natureReady, type NatureName } from './nature';
+import { natureFadeMaterials, natureFit, natureReady, type NatureName } from './nature';
 import { hash2 } from './sprites';
 import { treeSpecies } from './treeSpecies';
 import type { Prop } from '@starlight/sim/world/world';
@@ -378,9 +378,9 @@ function kayNature(p: Prop, root: Container3D, fade: Built['fade'] & object): bo
     const pickOf = (letters: string, n: string) => `tree_${n}_${letters[Math.floor(h * 997) % letters.length]}` as NatureName;
     const [name, size] =
       p.kind === 'deadtree' ? [pickOf('ab', 'dead'), 2.4] : sp === 'oak' ? [pickOf('abc', 'oak'), 2.7 + h * 0.9] : sp === 'pine' ? [pickOf('abc', 'pine'), 3.3 + h * 1.0] : [pickOf('ab', 'fruit'), 2.3 + h * 0.5];
-    const own = natureFit(name, size, 'height', h * 6.28);
+    const own = natureFit(name, size, 'height', h * 6.28, true);
     if (own) {
-      fade.push(...((own as unknown as { materials: { alpha: number; alphaMode: string }[] }).materials ?? []));
+      fade.push(...natureFadeMaterials(own));
       root.addChild(own);
       return true;
     }
