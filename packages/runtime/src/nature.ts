@@ -1,6 +1,6 @@
 /**
  * Small models from the owner's `fantasy-today-2026-12-03` asset set (CC0): mushrooms, a bench, hay bales,
- * a market stall and the ore and crystal nodes and four shrubs. The files were run through `tools/glb_unwebp.mjs` (WebP textures to PNG/JPEG, at most
+ * a market stall and the ore and crystal nodes four shrubs and four mossy rocks (simplified to ~250 triangles by `tools/glb_slim.mjs`). The files were run through `tools/glb_unwebp.mjs` (WebP textures to PNG/JPEG, at most
  * 512 px) because PixiJS 3D cannot read WebP textures in glTF; the mesh data is untouched. They are
  * inlined as data URLs like the other packs. Each model is sized by its measured bounds, so no table of
  * sizes is needed. If they fail to load the game keeps its hand-built shapes.
@@ -18,12 +18,16 @@ import oreIron from './nature/ore_iron.glb?inline';
 import smithHammer from './nature/kit_smith_hammer.glb?inline';
 import stoneFirePit from './nature/stone_fire_pit.glb?inline';
 import woodenLantern from './nature/wooden_lantern_01.glb?inline';
+import rockA from './nature/rock_01_rock01.glb?inline';
+import rockB from './nature/rock_01_rock03.glb?inline';
+import rockC from './nature/rock_01_rock04.glb?inline';
+import rockD from './nature/rock_02_rock11.glb?inline';
 import shrubA from './nature/shrub_02_a.glb?inline';
 import shrubB from './nature/shrub_02_b.glb?inline';
 import shrubC from './nature/shrub_02_c.glb?inline';
 import shrubD from './nature/shrub_02_d.glb?inline';
 
-const URLS = { bench, hay_bale: hayBale, market_stall: marketStall, mushrooms, ore_iron: oreIron, ore_copper: oreCopper, ore_gold: oreGold, crystal_node: crystalNode, kit_smith_hammer: smithHammer, stone_fire_pit: stoneFirePit, wooden_lantern_01: woodenLantern, shrub_02_a: shrubA, shrub_02_b: shrubB, shrub_02_c: shrubC, shrub_02_d: shrubD } as const;
+const URLS = { bench, hay_bale: hayBale, market_stall: marketStall, mushrooms, ore_iron: oreIron, ore_copper: oreCopper, ore_gold: oreGold, crystal_node: crystalNode, kit_smith_hammer: smithHammer, stone_fire_pit: stoneFirePit, wooden_lantern_01: woodenLantern, rock_a: rockA, rock_b: rockB, rock_c: rockC, rock_d: rockD, shrub_02_a: shrubA, shrub_02_b: shrubB, shrub_02_c: shrubC, shrub_02_d: shrubD } as const;
 export type NatureName = keyof typeof URLS;
 
 let loaded: Record<string, Scene3DSource> | null = null;
