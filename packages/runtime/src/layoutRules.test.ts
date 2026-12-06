@@ -68,4 +68,26 @@ describe('world layout rules: the roads stay clear', () => {
       }
     expect(bad).toEqual([]);
   });
+
+  it('nothing tall stands in front of a resident (toward the camera), so nobody is hidden', () => {
+    // The camera looks from +x,+z. A tall prop whose tile lies up to 2.5 tiles toward the camera and within 0.8 tile sideways would cover the resident.
+    const TALL_KINDS = new Set(['tree', 'deadtree', 'house', 'barn', 'forge', 'lair', 'camp']);
+    const tall: { what: string; x: number; z: number }[] = [];
+    for (const p of W.props) if (TALL_KINDS.has(p.kind)) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) tall.push({ what: `${p.kind}${p.id ? ' ' + p.id : ''}`, x, z: y });
+    for (const [n, x, z] of NATURE_DECOR) if (n === 'market_stall') tall.push({ what: 'market stall', x: Math.floor(x), z: Math.floor(z) });
+    const bad: string[] = [];
+    for (const r of C.residents)
+      for (const [k, v] of Object.entries(r.places)) {
+        const [x, y] = v;
+        if (x >= VILLAGE_X) continue;
+        for (const t of tall) {
+          const dx = t.x - x;
+          const dz = t.z - y;
+          const along = (dx + dz) * Math.SQRT1_2;
+          const across = Math.abs(dx - dz) * Math.SQRT1_2;
+          if (along > 0.1 && along < 2.5 && across < 0.8) bad.push(`${r.id}.${k} at (${x},${y}) is hidden by ${t.what} at (${t.x},${t.z})`);
+        }
+      }
+    expect(bad).toEqual([]);
+  });
 });
