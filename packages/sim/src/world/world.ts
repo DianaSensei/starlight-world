@@ -2,6 +2,7 @@ import type { Vec2 } from '../data/model';
 import type { NodeSpot, ParcelSpot } from '../village';
 import { CONTENT } from '@starlight/content/content';
 import { generateRegions } from './worldgen';
+import { decorTiles } from './decorData';
 
 /**
  * The village map: a fixed grid of ground tiles plus props that stand on it.
@@ -310,6 +311,8 @@ export function buildVillage(): World {
   for (const p of ponds) for (let y = p.y0; y < p.y0 + p.h; y++) for (let x = p.x0; x < p.x0 + p.w; x++) blocked[y][x] = true;
   // The market stall's counter (drawn in decor3d.ts): nobody walks through it.
   for (const x of MARKET_COUNTER.x) blocked[MARKET_COUNTER.y][x] = true;
+  // Set dressing is solid (decorData.ts DECOR_FOOTPRINT): nobody stands inside a bale, a log pile or a barrel.
+  for (const t of decorTiles()) if (t.x >= 0 && t.y >= 0 && t.x < width && t.y < height) blocked[t.y][t.x] = true;
   // The river is not a pond: no fishing, no walking (except on the bridge).
   for (let y = 0; y < height; y++) for (const x of [26, 27]) if (ground[y][x] === 'water') blocked[y][x] = true;
   const gates: Gate[] = [

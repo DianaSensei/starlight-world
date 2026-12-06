@@ -23,3 +23,7 @@
 - The market stall counter sits on the south edge of the east road (`MARKET_COUNTER`).
 - Enforced by `packages/runtime/src/layoutRules.test.ts`; exceptions go in its `EXEMPT` set; decor positions live in `packages/runtime/src/decorData.ts`.
 - Nobody is hidden: no tall prop within 2.5 tiles toward the camera (and 0.8 tile across) of a resident's spot; at runtime anything still covering a resident, player or monster fades to 20% (never shrinks).
+
+10. **Mọi vật bày đều đặc.** Mỗi mẫu đồ trang trí có bán kính va chạm trong `DECOR_FOOTPRINT` (`packages/sim/src/world/decorData.ts`; 0 = cố ý đi xuyên được: bí ngô, xương, đồng xu trên quầy). Các ô chạm vòng đó bị chặn trong bản đồ đi lại dùng chung (`buildVillage`), nên client và hàm `move` của máy chủ nhất quán và không ai đứng trong bó rơm, đống gỗ hay thùng. Thêm đồ mới thì phải thêm dòng footprint (test kiểm).
+
+- Every set-dressing model has a solid radius in `DECOR_FOOTPRINT` (0 = walkable on purpose); the tiles it touches are blocked in the shared walkability map used by client and server, and a test requires each model to be listed.
