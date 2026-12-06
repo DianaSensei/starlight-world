@@ -9,6 +9,7 @@ import { Application } from 'pixi.js';
 import { heroSource, loadHero } from './heroChar';
 import { kayCharacter, kayReady, loadKay } from './kay';
 import { setFace, setNpcFace } from './faceStore';
+import { realPortrait } from './realChars';
 import { KAY_LOOKS } from './kayChars';
 import { patchPixiForCsp } from './unsafeEval';
 
@@ -99,14 +100,26 @@ async function shoot(style: FaceStyle): Promise<string | null> {
 
 // ── Residents ──────────────────────────────────────────────────────────────
 const asked = new Set<string>();
+const askedReal = new Set<string>();
 let chain: Promise<void> = Promise.resolve();
 
 /** Takes a resident's portrait from the model they wear in the world (once each, one at a time). Safe to call often. */
 export function requestNpcFace(id: string): void {
-  if (typeof document === 'undefined' || asked.has(id) || !KAY_LOOKS[id]) return;
-  asked.add(id);
+  if (typeof document === 'undefined') return;
   chain = chain.then(async () => {
     try {
+      // The realistic style: photograph the same Tripo model the resident wears in the world.
+      if (!askedReal.has(id)) {
+        const real = await realPortrait(id);
+        if (real) {
+          askedReal.add(id);
+          const model = new Model3D({ source: real.source, autoUpdate: false });
+          setNpcFace(id, await photograph(model, 144, 168, real));
+          return;
+        }
+      }
+      if (asked.has(id) || !KAY_LOOKS[id]) return;
+      asked.add(id);
       await loadKay();
       const look = KAY_LOOKS[id];
       const model = kayReady() ? kayCharacter(look.char, look.tint)?.model : null;
