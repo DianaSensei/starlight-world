@@ -838,6 +838,53 @@
           "hint": "Nói chuyện với {npc.lira} và nghe em kể."
         }
       ]
+    },
+    {
+      "id": "sand_hours",
+      "requires": [
+        "ash_memory"
+      ],
+      "title": "Cát và giờ",
+      "intro": "Lira ngủ ba ngày liền sau đêm em nói về bàn đá. Thanh Mạch tụt nhanh hơn. Ở giếng cát phía nam, người lữ khách Zahir nhắn rằng ông biết một kẻ có nhiều thời gian hơn ai hết.",
+      "outro": "Hai cánh cửa đá đã mở theo đúng giờ của chúng. Zahir nhìn vòng đá ở đền thứ ba, nơi cát đã ngừng chảy, và nói khẽ: \"Giờ còn thiếu một viên. Hãy xuống giếng.\"",
+      "reward": {
+        "gold": 600
+      },
+      "steps": [
+        {
+          "id": "zahir",
+          "text": "Nghe {npc.nomad} nói về người giữ giờ",
+          "check": {
+            "flag": "zahir_offer"
+          },
+          "giver": "nomad",
+          "hint": "Đi xuống Giếng cát ở phía nam (sa mạc) và nói chuyện với {npc.nomad}."
+        },
+        {
+          "id": "town",
+          "text": "Tới Thị trấn Đồng Hồ Dừng",
+          "check": {
+            "visit": "clockwatch-town"
+          },
+          "hint": "Thị trấn nằm phía tây giếng cát, trong sa mạc. Đi theo đường mòn cát."
+        },
+        {
+          "id": "dawn",
+          "text": "Mở Đền Bình Minh (chỉ mở lúc 6 đến 8 giờ sáng)",
+          "check": {
+            "flag": "solved:temple_dawn"
+          },
+          "hint": "Tới đền ở rìa đông sa mạc đúng giờ sáng, rồi quay mặt cửa đá về hướng mặt trời mọc."
+        },
+        {
+          "id": "dusk",
+          "text": "Mở Đền Hoàng Hôn (chỉ mở lúc 17 đến 19 giờ chiều)",
+          "check": {
+            "flag": "solved:temple_dusk"
+          },
+          "hint": "Đền ở rìa tây sa mạc, cách đền sáng gần một ngày đường. Ngủ ở giếng cát hoặc trạm nghỉ nếu lỡ giờ."
+        }
+      ]
     }
   ]
 }

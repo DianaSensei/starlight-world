@@ -17,7 +17,7 @@ import { residentGone, residentLine } from './social';
 import { barterUnlocked } from './shops';
 import { ROOK_EVERY, ROOK_SHARE } from './combat';
 import { liraStarted, liraVein } from './lira';
-import { dayMs } from './clock';
+import { dayMs, timeOf } from './clock';
 
 const W = buildVillage();
 const fresh = (): VillageState => newVillage(C, W.parcels, 11, 1_000, W.nodes);
@@ -151,6 +151,7 @@ function solveFlag(s: VillageState, flag: string): VillageState | null {
   if (p.requires?.flag) s.story = { ...s.story, flags: { ...(s.story.flags ?? {}), [p.requires.flag]: 'yes' } };
   s.clues = { ...(s.clues ?? {}), ...Object.fromEntries((p.requires?.clues ?? []).map((id) => [id, 1])) };
   if (p.night) s.gameMs = Math.ceil(((24 - C.rules.time.startHour) / 24) * dayMs(C.rules)); // midnight
+  if (p.hours) s.gameMs = Math.ceil((((p.hours[0] - C.rules.time.startHour + 24) % 24) / 24) * dayMs(C.rules)) + 1000; // the hour its door opens
   return must(s, { kind: 'solve', puzzle: p.id, answer: p.solution });
 }
 
@@ -1034,5 +1035,24 @@ describe('season 4: the ash field', () => {
     expect(dialogueFor(low, 'healer', C)?.id).not.toBe('ilva_low'); // not below 25 yet
     const lower = { ...low, story: { ...low.story, flags: { ...low.story.flags, lira_val: '10' } } };
     expect(dialogueFor(lower, 'healer', C)?.id).toBe('ilva_low');
+  });
+});
+
+describe('doors that open with the sun (puzzle hours)', () => {
+  it('the dawn temple opens only between 6 and 8, the dusk temple between 17 and 19', () => {
+    const at = (hour: number): VillageState => {
+      const s = newVillage(C, [{ id: 'home', x0: 0, y0: 0, w: 4, h: 4, starter: true }], 1, 0, []);
+      s.gameMs = Math.ceil((((hour - C.rules.time.startHour + 24) % 24) / 24) * dayMs(C.rules)) + 1000;
+      s.story = { ...s.story, flags: { ...(s.story.flags ?? {}) }, cur: 'sand_hours', chapter: C.chapters.findIndex((c) => c.id === 'sand_hours'), step: C.chapters.find((c) => c.id === 'sand_hours')!.steps.findIndex((x) => x.id === 'dawn') };
+      return s;
+    };
+    const dawn = C.puzzleById.get('temple_dawn')!;
+    expect(timeOf(at(7).gameMs, C.rules).hour).toBe(7);
+    expect(puzzleOpen(at(7), dawn, C)).toBe(true);
+    expect(puzzleOpen(at(12), dawn, C)).toBe(false);
+    expect(puzzleOpen(at(8), dawn, C)).toBe(false);
+    const msg = puzzlesAt(at(12), C, 'dawn-temple');
+    expect(msg.open).toHaveLength(0);
+    expect(msg.closed).toContain('6 đến 8');
   });
 });
