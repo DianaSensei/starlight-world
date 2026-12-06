@@ -41,8 +41,9 @@ const MODELS: Record<string, { file: string; scale: number; still?: boolean; old
   valdor: { file: 'Valdor', scale: 1.62 },
   isolde: { file: 'Isolde', scale: 1.62 },
   rook: { file: 'Rook', scale: 1.68 },
-  neris: { file: 'Neris', scale: 1.1, old: true },
-  skadira: { file: 'Skadira', scale: 1.1, old: true },
+  neris: { file: 'Neris', scale: 1.62 },
+  skadira: { file: 'Skadira', scale: 1.65 },
+  merchant: { file: 'Mira', scale: 1.6 },
   kalrath: { file: 'Kalrath', scale: 1, old: true },
   // Tripo set (24 clips, 30k triangles, 2026-12-06): the villagers who had no realistic model yet.
   farmer: { file: 'Pell', scale: 1.65 },
