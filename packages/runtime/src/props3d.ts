@@ -371,6 +371,15 @@ function kayNature(p: Prop, root: Container3D, fade: Built['fade'] & object): bo
       return true;
     }
   }
+  if (p.kind === 'tree' && hash2(p.x * 5 + 3, p.y * 11 + 1) < 0.55) {
+    // Our own block-style oaks (tools: Blender, ~200 tris); the rest of the trees stay KayKit until the other species land.
+    const own = natureFit(`tree_oak_${'abc'[Math.floor(h * 997) % 3]}` as NatureName, 2.7 + h * 0.9, 'height', h * 6.28);
+    if (own) {
+      fade.push(...((own as unknown as { materials: { alpha: number; alphaMode: string }[] }).materials ?? []));
+      root.addChild(own);
+      return true;
+    }
+  }
   if (p.kind === 'tree') node = fit(pick(['Tree_1_A_Color1', 'Tree_1_B_Color1', 'Tree_2_A_Color1', 'Tree_2_B_Color1', 'Tree_2_C_Color1', 'Tree_3_A_Color1', 'Tree_4_A_Color1', 'Tree_4_B_Color1']), 2.7 + h * 0.9, 'height');
   else if (p.kind === 'deadtree') node = fit(pick(['tree_dead_large', 'tree_dead_medium', 'tree_dead_small']), 2.4, 'height', 'halloween');
   else node = fit(pick(['Rock_1_G_Color1', 'Rock_2_D_Color1', 'Rock_3_J_Color1', 'Rock_3_A_Color1', 'Rock_1_D_Color1']), 1.1 + h * 0.4, 'width');
