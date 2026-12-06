@@ -98,6 +98,8 @@ interface Bill {
 const DUCK_ALONG = 5;
 const DUCK_ACROSS = 0.9;
 const TREE_ALPHA = 0.35;
+/** Residents, players and monsters farther than this many tiles from the camera target are not covered for (off screen anyway). */
+const FADE_NEAR = 24;
 
 export class Scene3D {
   private bills = new Map<string, Bill>();
@@ -588,15 +590,22 @@ export class Scene3D {
     const len = Math.hypot(cx, cz) || 1;
     const ux = cx / len;
     const uz = cz / len;
+    // Whoever must stay readable: the hero, and every resident, other player and monster on screen.
+    const targets: { x: number; z: number }[] = [{ x: px, z: pz }];
+    for (const l of this.live.values()) if (l.used && l.c.root.visible && (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR) targets.push({ x: l.x, z: l.z });
+    const covers = (x: number, z: number, r = 0, back = 0): boolean => {
+      for (const t of targets) {
+        const dx = x - t.x;
+        const dz = z - t.z;
+        const along = dx * ux + dz * uz;
+        if (along > 0.1 - back && along < DUCK_ALONG && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) return true;
+      }
+      return false;
+    };
     for (const e of this.entries) {
       const f = e.built.fade;
       if (!f) continue;
-      const dx = e.built.root.position.x - px;
-      const dz = e.built.root.position.z - pz;
-      const along = dx * ux + dz * uz;
-      const across = Math.abs(dx * uz - dz * ux);
-      const cover = along > 0.1 && along < DUCK_ALONG && across < DUCK_ACROSS;
-      const goal = cover ? TREE_ALPHA : 1;
+      const goal = covers(e.built.root.position.x, e.built.root.position.z) ? TREE_ALPHA : 1;
       const cur = e.built.fadeAlpha ?? 1;
       if (cur === goal) continue;
       const next = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
@@ -608,11 +617,7 @@ export class Scene3D {
     }
     // Tall set dressing (the market stall, kegs, lanterns) fades the same way; nothing shrinks.
     for (const d of this.decorDucks) {
-      const dx = d.x - px;
-      const dz = d.z - pz;
-      const along = dx * ux + dz * uz;
-      const across = Math.abs(dx * uz - dz * ux);
-      const goal = along > 0.1 && along < DUCK_ALONG && across < DUCK_ACROSS ? TREE_ALPHA : 1;
+      const goal = covers(d.x, d.z, Math.min(1.4, d.r), d.back) ? TREE_ALPHA : 1;
       if (d.alpha === goal) continue;
       d.alpha = Math.abs(goal - d.alpha) < 0.02 ? goal : d.alpha + (goal - d.alpha) * 0.18;
       for (const m of d.mats) {
