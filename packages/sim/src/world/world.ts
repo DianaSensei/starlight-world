@@ -158,18 +158,19 @@ export function buildVillage(): World {
   const paint = (x0: number, y0: number, x1: number, y1: number, g: Ground) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) ground[y][x] = g;
   };
-  // Main crossroads and the square in front of the forge.
+  // Main crossroads and the square in front of the forge. The village part is five tiles wide (north road and the east-west road), the road south stays three.
   paint(11, 0, 13, height - 1, 'stone');
-  paint(0, 11, 25, 13, 'stone');
+  paint(10, 0, 14, 14, 'stone');
+  paint(0, 10, 25, 14, 'stone');
   // River and bridge; the wilds and their trail; the ember eater's ashen lair.
   paint(28, 0, width - 1, height - 1, 'wild'); // regions below repaint most of it
   paint(26, 0, 27, height - 1, 'water'); // the river runs the whole height
-  paint(26, 11, 27, 13, 'bridge');
+  paint(26, 10, 27, 14, 'bridge');
   paint(31, 4, 36, 4, 'dirt');
   paint(31, 5, 31, 11, 'dirt');
   paint(28, 12, 46, 12, 'dirt');
   paint(42, 9, 46, 15, 'ash');
-  paint(5, 6, 10, 10, 'dirt');
+  paint(5, 6, 9, 10, 'dirt');
   // The pond on the meadow, south-east of the crossroads.
   const ponds = [{ id: 'pond-1', x0: 17, y0: 15, w: 4, h: 3 }];
   for (const p of ponds) paint(p.x0, p.y0, p.x0 + p.w - 1, p.y0 + p.h - 1, 'water');
@@ -182,7 +183,7 @@ export function buildVillage(): World {
     { kind: 'anvil', x: 8, y: 8, w: 1, h: 1 },
     { kind: 'barrel', x: 5, y: 9, w: 1, h: 1 },
     { kind: 'barrel', x: 6, y: 10, w: 1, h: 1 },
-    { kind: 'crate', x: 10, y: 6, w: 1, h: 1 },
+    { kind: 'crate', x: 9, y: 6, w: 1, h: 1 },
     { kind: 'well', x: 15, y: 9, w: 1, h: 1 },
     { kind: 'tree', x: 1, y: 8, w: 1, h: 1, id: 'tree-1' },
     { kind: 'tree', x: 22, y: 2, w: 1, h: 1, id: 'tree-2' },
@@ -259,27 +260,27 @@ export function buildVillage(): World {
   ponds.push(...gen.ponds);
   // Start positions; the schedule moves them from the first frame on.
   const npcs: Npc[] = [
-    { id: 'smith', name: 'Borra', x: 7, y: 7, body: '#7b4a2a', hair: '#c4532b' },
-    { id: 'baker', name: 'Marta', x: 18, y: 8, body: '#e8d8b8', hair: '#8a5a3a' },
+    { id: 'smith', name: 'Borra', x: 5, y: 6, body: '#7b4a2a', hair: '#c4532b' },
+    { id: 'baker', name: 'Marta', x: 20, y: 5, body: '#e8d8b8', hair: '#8a5a3a' },
     { id: 'nomad', name: 'Zahir', x: 70, y: 148, body: '#c8a870', hair: '#3b2a1e' },
-    { id: 'healer', name: 'Ilva', x: 13, y: 10, body: '#e8e4da', hair: '#e9c46a' },
-    { id: 'merchant', name: 'Mira', x: 14, y: 13, body: '#7a3e6a', hair: '#2b1d14' },
-    { id: 'farmer', name: 'Pell', x: 20, y: 21, body: '#b39b72', hair: '#d9c28a' },
-    { id: 'guard', name: 'Kael', x: 24, y: 12, body: '#5a6b7d', hair: '#3b2a1e' },
-    { id: 'herbalist', name: 'Thessa', x: 2, y: 11, body: '#5f8a4a', hair: '#1f1a17' },
+    { id: 'healer', name: 'Ilva', x: 13, y: 7, body: '#e8e4da', hair: '#e9c46a' },
+    { id: 'merchant', name: 'Mira', x: 18, y: 13, body: '#7a3e6a', hair: '#2b1d14' },
+    { id: 'farmer', name: 'Pell', x: 19, y: 24, body: '#b39b72', hair: '#d9c28a' },
+    { id: 'guard', name: 'Kael', x: 25, y: 10, body: '#5a6b7d', hair: '#3b2a1e' },
+    { id: 'herbalist', name: 'Thessa', x: 1, y: 10, body: '#5f8a4a', hair: '#1f1a17' },
     { id: 'hermit', name: 'Orrin', x: 55, y: 63, body: '#4f6a4a', hair: '#cfd2c4' },
     { id: 'miner', name: 'Tor', x: 73, y: 22, body: '#7a5a3a', hair: '#8a3a1a' },
-    { id: 'builder', name: 'Bram', x: 11, y: 12, body: '#8a6a3a', hair: '#6b4a2a' },
-    { id: 'hunter', name: 'Sera', x: 23, y: 11, body: '#4f6a3a', hair: '#3b2a1e' },
-    { id: 'fisher', name: 'Pip', x: 18, y: 12, body: '#3d6fb5', hair: '#c9a64a' },
-    { id: 'lira', name: 'Lira', x: 15, y: 11, body: '#9a6a3a', hair: '#5a3a22' },
+    { id: 'builder', name: 'Bram', x: 11, y: 22, body: '#8a6a3a', hair: '#6b4a2a' },
+    { id: 'hunter', name: 'Sera', x: 24, y: 21, body: '#4f6a3a', hair: '#3b2a1e' },
+    { id: 'fisher', name: 'Pip', x: 21, y: 17, body: '#3d6fb5', hair: '#c9a64a' },
+    { id: 'lira', name: 'Lira', x: 14, y: 11, body: '#9a6a3a', hair: '#5a3a22' },
     { id: 'zeph', name: 'Zeph', x: 11, y: 17, body: '#4a4a6a', hair: '#cfd2c4' },
     { id: 'valdor', name: 'Valdor', x: 29, y: 6, body: '#6a2a2a', hair: '#2b1d14' },
     { id: 'rook', name: 'Rook', x: 30, y: 8, body: '#4a5a4a', hair: '#2b1d14' },
     { id: 'veyra', name: 'Veyra', x: 55, y: 27, body: '#2f5a3a', hair: '#9fe0a0' },
     { id: 'neris', name: 'Neris', x: 50, y: 60, body: '#4a6a5a', hair: '#2a4a3a' },
     { id: 'naiya', name: 'Naiya', x: 46, y: 48, body: '#3a5a7a', hair: '#6a9a8a' },
-    { id: 'hen', name: 'Gà', x: 14, y: 18, body: '#e8d8b8', hair: '#d9a05a' },
+    { id: 'hen', name: 'Gà', x: 16, y: 20, body: '#e8d8b8', hair: '#d9a05a' },
     { id: 'frog', name: 'Ếch', x: 48, y: 62, body: '#4a8a4a', hair: '#2a5a2a' },
     { id: 'skadira', name: 'Skadira', x: 90, y: 5, body: '#bcd4e8', hair: '#f0f4ff' },
     { id: 'ordun', name: 'Ordun', x: 89, y: 24, body: '#6a6e76', hair: '#4a4e56' },
@@ -309,7 +310,7 @@ export function buildVillage(): World {
   // The river is not a pond: no fishing, no walking (except on the bridge).
   for (let y = 0; y < height; y++) for (const x of [26, 27]) if (ground[y][x] === 'water') blocked[y][x] = true;
   const gates: Gate[] = [
-    { x0: 26, y0: 11, x1: 27, y1: 13, stage: 1, label: 'Cầu đá · mở khi xong chương của Lira' },
+    { x0: 26, y0: 10, x1: 27, y1: 14, stage: 1, label: 'Cầu đá · mở khi xong chương của Lira' },
     { x0: 39, y0: 11, x1: 39, y1: 13, stage: 2, label: 'Bụi gai đen · tan khi qua đêm đầu tiên' },
     ...CONTENT.world.gates,
   ];
