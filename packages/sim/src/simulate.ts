@@ -150,6 +150,8 @@ function play(s: VillageState, content: Content, stats: Stats, gather: boolean, 
       const def = content.nodeTypes[type];
       while ((nodeAt(s.nodes, id, content)?.stock ?? 0) > 0 && s.stamina - def.stamina >= 15) {
         const before = s.actions;
+        s = tryAct(s, { kind: 'gatherStart', node: id }, content, stats);
+        if (s.work) s = { ...s, work: { ...s.work, startMs: s.work.startMs - s.work.durMs } };
         s = tryAct(s, { kind: 'gather', node: id }, content, stats);
         if (s.actions === before) break;
       }

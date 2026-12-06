@@ -22,7 +22,7 @@ export const COMMAND_KINDS = [
   'queue', 'collect', 'cancelJob', 'upgradeStation', 'upgradeTool', 'eat',
   'rent', 'buyLand', 'payRent',
   'claimTask',
-  'gather',
+  'gather', 'gatherStart', 'gatherCancel',
   // Social, dialogue and story: a place is checked by the server (sim/anchors).
   'talk', 'gift', 'deliver', 'turnin', 'choose', 'solve', 'visit', 'storySeen',
   // Tools and gear: only your own state.

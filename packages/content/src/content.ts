@@ -643,12 +643,24 @@ export interface RecipeDef {
   when?: WhenCond;
 }
 
+/** How long a node job takes (gathering.json "work"). */
+export interface GatherWork {
+  toolOwned: number;
+  toolPerLevel: number;
+  skillPerLevel: number;
+  minSkillFactor: number;
+  minMs: number;
+  slackMs: number;
+}
+
 export interface NodeTypeDef {
   name: string;
   item: string;
   stock: number;
   regenMinutes: number;
   stamina: number;
+  /** How long one gather takes before tool and skill (ms); absent for ponds (fishing has its own timing). */
+  workMs?: number;
   xp: number;
   bonusChance: number;
   bonusPerLevel: number;
@@ -718,6 +730,7 @@ export interface Content {
   recipes: RecipeDef[];
   recipeById: Map<string, RecipeDef>;
   nodeTypes: Record<string, NodeTypeDef>;
+  gatherWork: GatherWork;
   /** Node type by id prefix ('tree' → 'wood'). */
   nodeTypeByPrefix: Record<string, string>;
   skills: { names: Record<SkillId, string>; base: number; characterBase: number; perks: { farmingQualityPerLevel: number; workshopSpeedPerLevel: number } };
@@ -903,7 +916,7 @@ export function buildContent(
   }
 
   // Gathering nodes and skills
-  const gj = gathering as { nodes?: Record<string, NodeTypeDef>; skills?: Content['skills'] };
+  const gj = gathering as { nodes?: Record<string, NodeTypeDef>; skills?: Content['skills']; work?: GatherWork };
   if (!gj?.nodes || !Object.keys(gj.nodes).length) throw new ContentError('gathering.json has no nodes');
   for (const [id, n] of Object.entries(gj.nodes)) {
     const cropDrop = /^crop:([a-z_]+):[0-3]$/.exec(n.item); // a node may yield a crop's produce (wild wheat)
@@ -911,7 +924,9 @@ export function buildContent(
     for (const k of ['stock', 'regenMinutes', 'stamina', 'xp', 'bonusChance', 'bonusPerLevel'] as const) num(n[k], `node ${id}.${k}`);
     if (typeof n.idPrefix !== 'string' || !/^[a-z]+$/.test(n.idPrefix)) throw new ContentError(`node ${id}: needs an idPrefix (letters)`);
     if (n.vanishes) num(n.respawnMinutes, `node ${id}.respawnMinutes`, 0.1);
+    if (id !== 'pond') num(n.workMs, `node ${id}.workMs`, 500);
   }
+  for (const k of ['toolOwned', 'toolPerLevel', 'skillPerLevel', 'minSkillFactor', 'minMs', 'slackMs'] as const) num(gj.work?.[k], `gathering work.${k}`);
   if (!gj.skills || SKILLS.some((k) => typeof gj.skills!.names?.[k] !== 'string')) throw new ContentError('gathering.json skills.names must name every skill');
   num(gj.skills.base, 'skills.base', 1);
   num(gj.skills.characterBase, 'skills.characterBase', 1);
@@ -1450,6 +1465,7 @@ export function buildContent(
     recipes: rj.recipes,
     recipeById: recipeMap,
     nodeTypes: gj.nodes,
+    gatherWork: gj.work!,
     nodeTypeByPrefix: Object.fromEntries(Object.entries(gj.nodes).map(([k, n]) => [n.idPrefix, k])),
     skills: gj.skills,
   };

@@ -9,13 +9,13 @@
 import { CLIMATE, exposure } from './climate';
 import { applyHazard, hazardOn } from './hazards';
 import { claimTask, emptyTasks, ensureTasks, trackTasks, type TasksState } from './tasks';
-import { SKILLS, type Content, type CropDef, type SkillId } from '@starlight/content/content';
+import { SKILLS, type Content, type CropDef, type NodeTypeDef, type SkillId } from '@starlight/content/content';
 import { dayIndexOf, dayMs as dayMsOf, gameMinutesPerRealMs, timeOf } from './clock';
 import { hash01, rainAreas, weatherFor, type Weather } from './weather';
 import { animalAct, dailyAnimals, emptyPens, type AnimalAction, type PenState } from './animals';
 import { advanceAutoFarm, autoFarmAct, type AutoFarm, type AutoFarmAction } from './autofarm';
 import { advanceAutoFish, basketCount, rollFish, type AutoFishState, type FishAction } from './fishing';
-import { emptyBarter, emptyShops, recoverShopPrices, shopAct, toolBonus, toolStamina, whenOk, type BarterState, type ShopAction as BuyAction, type ShopState } from './shops';
+import { emptyBarter, emptyShops, recoverShopPrices, shopAct, toolBonus, toolSpeed, toolStamina, whenOk, type BarterState, type ShopAction as BuyAction, type ShopState } from './shops';
 import { buildAct, fillPondAct, type BuildAction, type Structure } from './building';
 import { combatAct, emptyCombat, maxHp, regenHp, type CombatAction, type CombatState } from './combat';
 import { STORY_REV, emptyStory, progressStory, turnIn, type StoryAction, type StoryState } from './story';
@@ -185,6 +185,8 @@ export interface VillageState extends SocialState {
   barter: BarterState;
   /** A rod hung at a pond (auto fishing), or null. */
   autoFish: AutoFishState | null;
+  /** The timed gather job in progress (not saved across a reload). */
+  work?: { node: string; startMs: number; durMs: number } | null;
   /** Auto-farm machines by structure id (seeds, fertilizer and on/off). */
   autoFarm?: Record<string, AutoFarm>;
   /** Natural ponds the player has filled in (their ids), for good. */
@@ -221,6 +223,8 @@ export type VillageEvent =
   | { type: 'harvest'; x: number; y: number; crop: string; stars: number; xp: number }
   | { type: 'levelUp'; skill: SkillId; level: number }
   | { type: 'gathered'; node: string; item: string; qty: number }
+  /** A gather job began: the work takes `durMs` and nothing is spent until it completes. */
+  | { type: 'gatherStarted'; node: string; durMs: number }
   | { type: 'jobDone'; station: string; recipe: string; output: string }
   | { type: 'ate'; key: string; stamina: number }
   | { type: 'rentPaid'; plot: string; amount: number }
@@ -288,7 +292,12 @@ export type TileAction =
 export type ShopAction = { kind: 'buy'; crop: string; qty: number } | { kind: 'sell'; key: string; qty: number };
 
 export type WorkAction =
+  /** Completes the job `gatherStart` began (stock, stamina, yield and xp apply now). */
   | { kind: 'gather'; node: string }
+  /** Begins a timed gather job: range and stock are checked, nothing is consumed. */
+  | { kind: 'gatherStart'; node: string }
+  /** Drops the current job; nothing was consumed, nothing is given. */
+  | { kind: 'gatherCancel' }
   | { kind: 'queue'; station: string; recipe: string; qty?: number }
   | { kind: 'collect'; station: string }
   /** Pay for one more slot (and queue places) at a workshop. */
@@ -338,6 +347,7 @@ export function newVillage(content: Content, parcels: ParcelSpot[], seed: number
     shops: emptyShops(),
     barter: emptyBarter(),
     autoFish: null,
+    work: null,
     pens: emptyPens(content),
     combat: emptyCombat(content),
     story: emptyStory(),
@@ -553,6 +563,7 @@ export function parseVillage(input: unknown, content: Content): VillageState {
     const def = content.nodeTypes[n.type];
     return !!def && nodeTypeOfId(id, content) === n.type && !isDefault(n, def);
   }));
+  out.work = null; // a job cannot outlive the session
   progressStory(out, [], content);
   markSeen(out);
   markAchieved(out, content);
@@ -1080,7 +1091,7 @@ function actInner(state: VillageState, action: Action, content: Content): ActRes
     s.actions += 1;
     return { ok: true, state: s, events: [] };
   }
-  if (action.kind === 'gather' || action.kind === 'queue' || action.kind === 'upgradeStation' || action.kind === 'upgradeTool' || action.kind === 'cancelJob' || action.kind === 'placeNode' || action.kind === 'collect' || action.kind === 'eat' || action.kind === 'fish' || action.kind === 'autoFishStart' || action.kind === 'autoFishCollect' || action.kind === 'autoFishStop') return work(state, action, content);
+  if (action.kind === 'gather' || action.kind === 'gatherStart' || action.kind === 'gatherCancel' || action.kind === 'queue' || action.kind === 'upgradeStation' || action.kind === 'upgradeTool' || action.kind === 'cancelJob' || action.kind === 'placeNode' || action.kind === 'collect' || action.kind === 'eat' || action.kind === 'fish' || action.kind === 'autoFishStart' || action.kind === 'autoFishCollect' || action.kind === 'autoFishStop') return work(state, action, content);
   if (action.kind === 'rent' || action.kind === 'buyLand' || action.kind === 'payRent') return land(state, action, content);
   const t = tileAt(state, action.x, action.y);
   const plot = plotAt(state, action.x, action.y);
@@ -1190,6 +1201,32 @@ function trade(state: VillageState, action: ShopAction, content: Content): ActRe
   return { ok: true, state: s, events: [] };
 }
 
+/** A whole job at once, for tests and the bot: start it, let its time pass (the start is back-dated, the clock stays), complete it. */
+export function gatherNow(state: VillageState, node: string, content: Content): ActResult {
+  const a = act(state, { kind: 'gatherStart', node }, content);
+  if (!a.ok || !a.state.work) return a;
+  const w = a.state.work;
+  return act({ ...a.state, work: { ...w, startMs: w.startMs - w.durMs } }, { kind: 'gather', node }, content);
+}
+
+/** How long a gather job on `nodeType` takes this player: base × tool × skill, never below the floor. */
+export function gatherMs(s: VillageState, nodeType: string, content: Content): number {
+  const w = content.gatherWork;
+  const base = content.nodeTypes[nodeType]?.workMs ?? 0;
+  const skill = Math.max(w.minSkillFactor, 1 - w.skillPerLevel * (skillLevel(s.skills.gathering, content) - 1));
+  return Math.max(w.minMs, Math.round(base * toolSpeed(s, nodeType, content) * skill));
+}
+
+/** Why a node cannot be gathered right now (null = it can). `late`: it was free when the job began. */
+function gatherBlock(s: VillageState, n: NodeState, def: NodeTypeDef, content: Content, late = false): string | null {
+  const taken = late ? 'Người khác đã lấy trước rồi.' : null;
+  if (n.gone) return taken ?? `${def.name} đã hết, sẽ mọc lại ở chỗ khác sau khoảng ${Math.ceil((n.respawnMs ?? 0) / 60_000)} phút.`;
+  if (n.stock < 1) return taken ?? `${def.name} đã cạn, mọc lại sau khoảng ${Math.ceil(nodeRegenLeftMs(n, content) / 60_000)} phút.`;
+  const cost = toolStamina(s, `gather:${n.type}`, def.stamina, content);
+  if (s.stamina < cost) return 'Hết thể lực. Ăn gì đó hoặc nghỉ một lát.';
+  return null;
+}
+
 function work(state: VillageState, action: WorkAction | FishAction, content: Content): ActResult {
   const s = cloneState(state);
   const events: VillageEvent[] = [];
@@ -1233,17 +1270,33 @@ function work(state: VillageState, action: WorkAction | FishAction, content: Con
       s.autoFish = action.kind === 'autoFishStop' ? null : { ...a, basket: {} };
       break;
     }
+    case 'gatherStart': {
+      const n = touchNode(s, action.node, content);
+      const def = n && content.nodeTypes[n.type];
+      if (!n || !def || n.type === 'pond') return { ok: false, reason: 'Không có gì để khai thác ở đây.' };
+      const refused = gatherBlock(s, n, def, content);
+      if (refused) return { ok: false, reason: refused };
+      const durMs = gatherMs(s, n.type, content);
+      s.work = { node: action.node, startMs: s.gameMs, durMs };
+      events.push({ type: 'gatherStarted', node: action.node, durMs });
+      return { ok: true, state: s, events };
+    }
+    case 'gatherCancel':
+      if (!s.work) return { ok: true, state: state, events: [] };
+      s.work = null;
+      return { ok: true, state: s, events: [] };
     case 'gather': {
       const n = touchNode(s, action.node, content);
       const def = n && content.nodeTypes[n.type];
       if (!n || !def || n.type === 'pond') return { ok: false, reason: 'Không có gì để khai thác ở đây.' };
-      if (n.gone) return { ok: false, reason: `${def.name} đã hết, sẽ mọc lại ở chỗ khác sau khoảng ${Math.ceil((n.respawnMs ?? 0) / 60_000)} phút.` };
-      if (n.stock < 1) {
-        const mins = Math.ceil(nodeRegenLeftMs(n, content) / 60_000);
-        return { ok: false, reason: `${def.name} đã cạn, mọc lại sau khoảng ${mins} phút.` };
-      }
+      const job = s.work;
+      if (!job || job.node !== action.node) return { ok: false, reason: 'Hãy bắt đầu khai thác trước.' };
+      if (s.gameMs - job.startMs < job.durMs - content.gatherWork.slackMs) return { ok: false, reason: 'Chưa xong, chờ thêm chút nữa.' };
+      s.work = null;
+      // Someone else may have taken the last of it while this job ran.
+      const refused = gatherBlock(s, n, def, content, true);
+      if (refused) return { ok: false, reason: refused };
       const cost = toolStamina(s, `gather:${n.type}`, def.stamina, content);
-      if (s.stamina < cost) return { ok: false, reason: 'Hết thể lực. Ăn gì đó hoặc nghỉ một lát.' };
       const level = skillLevel(s.skills.gathering, content);
       const qty = hash01(s.seed, s.actions, 11) < def.bonusChance + def.bonusPerLevel * (level - 1) + toolBonus(s, n.type, content) ? 2 : 1;
       n.stock -= 1;

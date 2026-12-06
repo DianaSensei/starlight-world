@@ -480,6 +480,22 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     perform({ kind: 'fish', pond: f.pond, perfect });
   };
 
+  /** Timed gathering: the canvas runs the clock, the sim checks range, stock and the time (and the server again in LAN). */
+  const onGather = {
+    start: (node: string): { ok: true; durMs: number } | { ok: false } => {
+      const r = perform({ kind: 'gatherStart', node });
+      const w = village.get()?.work;
+      return r.ok && w ? { ok: true, durMs: w.durMs } : { ok: false };
+    },
+    finish: (node: string) => {
+      // A refusal (someone else took it first, out of stamina) is flashed by perform; drop the job either way.
+      if (!perform({ kind: 'gather', node }).ok) village.perform({ kind: 'gatherCancel' });
+    },
+    cancel: () => {
+      village.perform({ kind: 'gatherCancel' });
+    },
+  };
+
   const onFarmTile = useCallback(
     (t: Vec2) => {
       const cur = village.get();
@@ -534,7 +550,9 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         setLandPlot(plot.id);
         return;
       }
-      const action = node ? ({ kind: 'gather', node: node.id } as const) : suggestAction(cur, t.x, t.y, selectedSeed, CONTENT);
+      // Nodes are worked as timed jobs by the canvas (onGather), never here.
+      if (node) return;
+      const action = suggestAction(cur, t.x, t.y, selectedSeed, CONTENT);
       if (!action) {
         flash(here?.crop ? 'Cây đang lớn, đã tưới hôm nay.' : selectedSeed === FERTILIZE && here?.fert ? 'Ô này đã bón phân. Chọn hạt để gieo (phím 1–9).' : 'Chọn hạt giống trước (phím Q).');
         return;
@@ -841,6 +859,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         onTalk={onTalk}
         farmRef={village.farmRef}
         onFarmTile={onFarmTile}
+        onGather={onGather}
         isInteractive={interactive}
         onHoverTile={(tile, at, keyboard, monster) => setHint(tile && at ? { tile, ...at, keyboard, monster } : null)}
         onHurt={(monster, guard, mult) => perform({ kind: 'hurt', monster, guard, mult })}

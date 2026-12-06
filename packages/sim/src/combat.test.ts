@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT as C } from '@starlight/content/content';
 import { attackPower, damageDealt, dismantleYield, damageTaken, effectSum, enhanceCost, maxHp, SKILL_MAX, scaleSkill, skillLevelOf, skillRows } from './combat';
-import { act, advance, exploredDims, newVillage, parseVillage, type VillageState } from './village';
+import { act, advance, exploredDims, gatherNow, newVillage, parseVillage, type VillageState } from './village';
 import { buildVillage, findPath, walkable as walkableAt } from './world/world';
 import { applyNodeStates, pickNodeSpot } from './world/nodeSpots';
 import { applyWorldState, canBuildAt } from './world/building';
@@ -231,9 +231,13 @@ describe('vanishing nodes', () => {
     const id = 'tree-1';
     s.nodes[id] = { type: 'wood', stock: 1, regenMs: 0, exhausted: false };
     s.stamina = 100;
-    s = must(s, { kind: 'gather', node: id });
+    {
+      const r = gatherNow(s, id, C);
+      if (!r.ok) throw new Error(r.reason);
+      s = r.state;
+    }
     expect(s.nodes[id].gone).toBe(true);
-    expect(act(s, { kind: 'gather', node: id }, C)).toMatchObject({ ok: false });
+    expect(gatherNow(s, id, C)).toMatchObject({ ok: false });
     expect(applyNodeStates(w, s.nodes)).toBe(true);
     expect(w.props.find((p) => p.id === id)!.hidden).toBe(true);
     s = advance(s, (C.nodeTypes.wood.respawnMinutes! + 1) * 60_000, C).state;

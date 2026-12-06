@@ -127,6 +127,8 @@ export interface FrameState {
   others?: readonly OtherPlayer[];
   /** Your own name, shown over the hero. */
   playerName?: string;
+  /** The timed gather job being worked (progress 0–1), drawn as a bar over the hero. */
+  work?: { x: number; y: number; p: number };
 }
 
 /** Sky state derived from the world clock and weather each frame. */
@@ -1497,6 +1499,7 @@ export class Renderer {
             if (Math.random() < 0.3) this.cfx.burst({ x: pl.x, y: pl.y }, '#ffb347', 1, 18, 60, 0.6, 2.2);
           }
           if (st.playerName) this.nameTag(ctx, st.playerName, bx, this.headY(by, 0), '#9fe3c0');
+          if (st.work) this.workBar(ctx, bx, this.headY(by, 16), st.work.p);
           break;
         }
       }
@@ -2108,6 +2111,19 @@ export class Renderer {
    */
   private headY(groundY: number, lift: number): number {
     return headAnchorY(groundY, getZoom(), this.scale, lift);
+  }
+
+  /** A small progress bar for a timed job (chop, mine, pick), centred on x. */
+  private workBar(ctx: CanvasRenderingContext2D, x: number, y: number, p: number): void {
+    const S = this.scale;
+    const w = 44 * S;
+    const h = 6 * S;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,6,6,0.85)';
+    ctx.fillRect(x - w / 2 - S, y - h - S, w + 2 * S, h + 2 * S);
+    ctx.fillStyle = '#f2c35b';
+    ctx.fillRect(x - w / 2, y - h, w * Math.max(0, Math.min(1, p)), h);
+    ctx.restore();
   }
 
   private nameTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string): void {
