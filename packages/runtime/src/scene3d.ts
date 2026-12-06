@@ -96,7 +96,9 @@ interface Bill {
  */
 const DUCK_ALONG = 3.5;
 const DUCK_ACROSS = 0.75;
-const TREE_ALPHA = 0.55;
+const TREE_ALPHA = 0.2;
+/** Highest opacity of the rim ring drawn around someone standing behind a cover (it eases in and out). */
+const RIM_ALPHA = 0.85;
 /** Residents, players and monsters farther than this many tiles from the camera target are not covered for (off screen anyway). */
 const FADE_NEAR = 24;
 
@@ -592,8 +594,8 @@ export class Scene3D {
     // Whoever must stay readable: the hero, and every resident, other player and monster on screen.
     const targets: { x: number; z: number }[] = [{ x: px, z: pz }];
     for (const l of this.live.values()) if (l.used && l.c.root.visible && (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR) targets.push({ x: l.x, z: l.z });
-    const covers = (x: number, z: number, r = 0, back = 0): boolean => {
-      for (const t of targets) {
+    const covers = (x: number, z: number, r = 0, back = 0, only?: { x: number; z: number }): boolean => {
+      for (const t of only ? [only] : targets) {
         const dx = x - t.x;
         const dz = z - t.z;
         const along = dx * ux + dz * uz;
@@ -601,6 +603,10 @@ export class Scene3D {
       }
       return false;
     };
+    this.updateRims(targets, (t) => {
+      for (const e of this.entries) if (e.built.fade && covers(e.built.root.position.x, e.built.root.position.z, 0, 0, t)) return true;
+      return this.decorDucks.some((d) => covers(d.x, d.z, Math.min(1.4, d.r), d.back, t));
+    });
     for (const e of this.entries) {
       const f = e.built.fade;
       if (!f) continue;
@@ -623,6 +629,57 @@ export class Scene3D {
         m.alpha = d.alpha;
         m.alphaMode = d.alpha < 0.999 ? 'blend' : 'opaque';
       }
+    }
+  }
+
+  private rimTex: Texture | null = null;
+  private rims: { sprite: Sprite3D; a: number }[] = [];
+  /**
+   * Whoever stands behind a faded cover gets a soft light ring (drawn with depth testing off, so it shows through roofs and
+   * crowns, day and night). The ring is hollow, so it never washes over the figure itself; name tags are on a canvas above.
+   */
+  private updateRims(targets: { x: number; z: number }[], covered: (t: { x: number; z: number }) => boolean): void {
+    if (!this.rimTex) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 192;
+      const g = c.getContext('2d');
+      if (!g) return;
+      // A dark edge under a light line, so the ring reads on pale ground in daylight and on dark roofs at night.
+      g.beginPath();
+      g.ellipse(64, 96, 46, 78, 0, 0, Math.PI * 2);
+      g.lineWidth = 14;
+      g.strokeStyle = 'rgba(20,20,40,0.85)';
+      g.stroke();
+      g.lineWidth = 7;
+      g.shadowColor = '#ffe9a8';
+      g.shadowBlur = 10;
+      g.strokeStyle = '#fff6cf';
+      g.stroke();
+      this.rimTex = Texture.from(c);
+    }
+    for (let i = 0; i < targets.length; i++) {
+      let r = this.rims[i];
+      if (!r) {
+        const sprite = new Sprite3D({ texture: this.rimTex, width: 1.1, height: 1.65, anchor: { x: 0.5, y: 0.5 }, billboardMode: 'cylindrical', alphaMode: 'blend', parent: this.view.root });
+        sprite.material.state.depthTest = false;
+        sprite.invalidate();
+        sprite.visible = false;
+        r = { sprite, a: 0 };
+        this.rims[i] = r;
+      }
+      const t = targets[i];
+      const goal = covered(t) ? RIM_ALPHA : 0;
+      r.a = Math.abs(goal - r.a) < 0.02 ? goal : r.a + (goal - r.a) * 0.2;
+      r.sprite.visible = r.a > 0;
+      if (r.a > 0) {
+        r.sprite.position.set(t.x, groundHeight(t.x, t.z) + 0.8, t.z);
+        r.sprite.material.alpha = r.a;
+      }
+    }
+    for (let i = targets.length; i < this.rims.length; i++) {
+      this.rims[i].sprite.visible = false;
+      this.rims[i].a = 0;
     }
   }
 
