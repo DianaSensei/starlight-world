@@ -189,14 +189,14 @@ describe('building', () => {
     s.items['mat:plank'] = 20;
     s.gold = 1000;
     applyWorldState(w, s);
-    const ok = canBuildAt(w, s, 'coop', 20, 5);
+    const ok = canBuildAt(w, s, 'coop', 24, 1);
     expect(ok.ok, ok.reason).toBe(true);
-    s = must(s, { kind: 'build', what: 'coop', x: 20, y: 5 });
-    expect(s.pens.coop).toMatchObject({ built: true, x: 20, y: 5 });
+    s = must(s, { kind: 'build', what: 'coop', x: 24, y: 1 });
+    expect(s.pens.coop).toMatchObject({ built: true, x: 24, y: 1 });
     expect(s.gold).toBe(800);
     applyWorldState(w, s);
-    expect(w.blocked[5][20]).toBe(true);
-    expect(canBuildAt(w, s, 'bench', 20, 5).ok).toBe(false); // occupied
+    expect(w.blocked[1][24]).toBe(true);
+    expect(canBuildAt(w, s, 'bench', 24, 1).ok).toBe(false); // occupied
     expect(act(s, { kind: 'build', what: 'coop', x: 8, y: 5 }, C)).toMatchObject({ ok: false }); // already built
     s = must(s, { kind: 'buyAnimal', pen: 'coop' });
     const gold = s.gold;
@@ -204,7 +204,7 @@ describe('building', () => {
     expect(s.pens.coop.built).toBe(false);
     expect(s.gold).toBe(gold + 100 + Math.floor(C.animals.animals.chicken.price * C.building.refund));
     applyWorldState(w, s);
-    expect(w.blocked[5][20]).toBe(false);
+    expect(w.blocked[1][24]).toBe(false);
   });
 
   it('decorations: cost, no building on fields or roads, refund on demolish', () => {
