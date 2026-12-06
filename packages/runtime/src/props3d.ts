@@ -7,7 +7,7 @@ import { ConeGeometry, Container3D, CubeGeometry, PlaneGeometry, CylinderGeometr
 import { Matrix, Texture } from 'pixi.js';
 import { kayProp } from './kay';
 import { packFit, type PackName } from './pack';
-import { natureFadeMaterials, natureFit, natureReady, type NatureName } from './nature';
+import { fadeHandles, natureFadeMaterials, natureFit, natureReady, type NatureName } from './nature';
 import { hash2 } from './sprites';
 import { treeSpecies } from './treeSpecies';
 import type { Prop } from '@starlight/sim/world/world';
@@ -345,9 +345,9 @@ function kayNature(p: Prop, root: Container3D, fade: Built['fade'] & object): bo
   const pick = (list: string[]) => list[Math.floor(h * 997) % list.length];
   const fit = (name: string, target: number, by: 'height' | 'width', pack: 'nature' | 'halloween' = 'nature'): Container3D | null => {
     const tall = by === 'height';
-    const m = kayProp(pack, name, tall);
+    const m = kayProp(pack, name);
     if (!m) return null;
-    if (tall) fade.push(...(m.materials as unknown as { alpha: number; alphaMode: string }[]));
+    if (tall) fade.push(...fadeHandles(m));
     const b = m.getLocalBounds().getSize();
     const k = target / (by === 'height' ? b.y : Math.max(b.x, b.z));
     m.scale.set(k, k, k);

@@ -5,7 +5,7 @@
  * inlined as data URLs like the other packs. Each model is sized by its measured bounds, so no table of
  * sizes is needed. If they fail to load the game keeps its hand-built shapes.
  */
-import { Container3D, Model3D, type Scene3DSource } from '@pixi/3d';
+import { Container3D, Material3D, Mesh3D, Model3D, type Scene3DSource } from '@pixi/3d';
 import { Assets } from 'pixi.js';
 import bench from './nature/painted_wooden_bench.glb?inline';
 import hayBale from './nature/hay_bale.glb?inline';
@@ -71,7 +71,7 @@ export const natureReady = (name: NatureName): boolean => !!loaded?.[name];
 export function natureFit(name: NatureName, target: number, by: 'height' | 'width' = 'height', ry = 0, ownMaterials = false): Container3D | null {
   const source = loaded?.[name];
   if (!source) return null;
-  const m = new Model3D({ source, castShadow: true, receiveShadow: true, materials: ownMaterials ? (mat) => mat.clone() : undefined });
+  const m = new Model3D({ source, castShadow: true, receiveShadow: true });
   const b = m.getLocalBounds();
   const size = b.getSize();
   const k = target / Math.max(1e-6, by === 'height' ? size.y : Math.max(size.x, size.z));
@@ -83,11 +83,83 @@ export function natureFit(name: NatureName, target: number, by: 'height' | 'widt
   inner.rotation.set(0, ry, 0);
   m.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
   holder.addChild(inner);
-  if (ownMaterials) fadeMats.set(holder, m.materials as unknown as FadeMat[]);
+  if (ownMaterials) fadeMats.set(holder, fadeHandles(m));
   return holder;
 }
 
 export type FadeMat = { alpha: number; alphaMode: string };
+
+/**
+ * Fades one model without giving every copy of it private materials up front (1,200 trees with their own material
+ * sets cost ~90 MB of heap, enough for a phone browser to kill the page). Copies share the loaded materials; only
+ * while this one is faded do its meshes get private clones, and they go back to the shared ones when it is opaque again.
+ * Set `alpha` then `alphaMode`, as with a material.
+ */
+class FadeHandle implements FadeMat {
+  private own: Material3D[] | null = null;
+  private a = 1;
+  private mode = 'opaque';
+  private readonly shared: Material3D[];
+  constructor(private meshes: Mesh3D[]) {
+    this.shared = meshes.map((m) => m.material as Material3D);
+  }
+  get alpha(): number {
+    return this.a;
+  }
+  set alpha(v: number) {
+    this.a = v;
+    this.apply();
+  }
+  get alphaMode(): string {
+    return this.mode;
+  }
+  set alphaMode(v: string) {
+    this.mode = v;
+    this.apply();
+  }
+  /** Whether private clones are in use right now (for tests and diagnostics). */
+  get isOwn(): boolean {
+    return this.own !== null;
+  }
+  private apply(): void {
+    if (this.a >= 0.999 && this.mode === 'opaque') {
+      if (this.own) {
+        this.meshes.forEach((m, i) => (m.material = this.shared[i]));
+        this.own = null;
+      }
+      return;
+    }
+    if (!this.own) {
+      const clones = new Map<Material3D, Material3D>();
+      this.own = this.shared.map((sm) => {
+        let c = clones.get(sm);
+        if (!c) clones.set(sm, (c = sm.clone() as Material3D));
+        return c;
+      });
+      this.meshes.forEach((m, i) => (m.material = this.own![i]));
+    }
+    for (const c of new Set(this.own)) {
+      c.alpha = this.a;
+      c.alphaMode = this.mode as Material3D['alphaMode'];
+    }
+  }
+}
+
+const meshesOf = (root: Container3D): Mesh3D[] => {
+  const out: Mesh3D[] = [];
+  const walk = (n: Container3D): void => {
+    if (n instanceof Mesh3D) out.push(n);
+    for (const c of n.children as Container3D[]) walk(c);
+  };
+  walk(root);
+  return out;
+};
+
+/** A fade handle for a model's meshes: the model keeps its shared materials until it actually fades. */
+export function fadeHandles(model: Container3D): FadeMat[] {
+  const meshes = meshesOf(model);
+  return meshes.length ? [new FadeHandle(meshes)] : [];
+}
 const fadeMats = new WeakMap<Container3D, FadeMat[]>();
 /** The private materials of a model made with `ownMaterials`, which a caller may fade without touching other copies. */
 export const natureFadeMaterials = (holder: Container3D): FadeMat[] => fadeMats.get(holder) ?? [];
