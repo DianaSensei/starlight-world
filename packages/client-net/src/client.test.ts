@@ -159,6 +159,13 @@ describe('GameClient', () => {
     expect(seen).toContain('online');
   });
 
+  it('does not send commands the server does not take (placeNode is the server\'s own job)', async () => {
+    const { sock, client } = online();
+    const before = sock.sent.length;
+    await expect(client.command({ kind: 'placeNode', node: 'tree-1', x: 3, y: 4 })).resolves.toMatchObject({ ok: false });
+    expect(sock.sent.length).toBe(before);
+  });
+
   it('matches command results to their sequence number, out of order', async () => {
     const { client, sock } = online();
     const a = client.command({ kind: 'till', x: 0, y: 0 });
