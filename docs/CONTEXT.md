@@ -9,6 +9,8 @@ Nguồn đã đọc: phiên "Plugin game 2.5D" (các lượt cuối, 2026-12-02)
 - Kết xuất: PixiJS. Có lớp 3D (`@pixi/3d`, `ui/game/scene3d.ts`) cho người, quái, đạo cụ và trời; nếu không có 3D thì dùng sprite pixel 2D.
 - Repo `developer-desktop-utils` không có nhánh `claude/keen-cori-x9mkgf`. Code game chỉ nằm trong `developer-desktop-miniapp`.
 
+> **Quy tắc bố cục thế giới** (đường thông, bố cảnh không lấn đường, giãn cách NPC): xem [`docs/WORLD_LAYOUT_RULES.md`](WORLD_LAYOUT_RULES.md). Mọi luồng làm việc phải theo; test `layoutRules.test.ts` sẽ báo lỗi.
+
 ## 2. Cấu trúc code (`plugins/village-rpg/`)
 
 | Thư mục | Việc |
