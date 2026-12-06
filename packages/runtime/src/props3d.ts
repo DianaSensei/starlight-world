@@ -636,12 +636,19 @@ export function buildProp(p: Prop): Built | null {
       for (const [x, z] of [[-0.42, -0.22], [0.42, -0.22], [-0.42, 0.22], [0.42, 0.22]] as const) put(root, box(0.08, 0.7, 0.08), flat(0x6a4426), x, 0.35, z);
       put(root, box(0.3, 0.06, 0.5), flat(0x6b7280, 0.4), 0.15, 0.78, 0);
       break;
-    case 'beacon':
-      put(root, cyl(0.45, 0.6, 0.5, 8), textured(T.stone, 'bc', 2), 0, 0.25, 0);
-      put(root, cyl(0.2, 0.3, 1.8, 8), textured(T.stone, 'bc', 2), 0, 1.4, 0);
-      put(root, new SphereGeometry({ radius: 0.26 }), glow(0xffcf7a, 2), 0, 2.5, 0, { shadow: false });
-      glows.push({ x: 0, y: 2.6, z: 0, color: 0xffcf7a, intensity: 30, range: 11 });
+    case 'beacon': {
+      // Our own block-style tower (stone shaft, red band, iron cage); the old stone cylinders stay as fallback.
+      const tower = natureFit('beacon_tower', 2.75, 'height');
+      if (tower) root.addChild(tower);
+      else {
+        put(root, cyl(0.45, 0.6, 0.5, 8), textured(T.stone, 'bc', 2), 0, 0.25, 0);
+        put(root, cyl(0.2, 0.3, 1.8, 8), textured(T.stone, 'bc', 2), 0, 1.4, 0);
+      }
+      const fy = tower ? 2.3 : 2.5;
+      put(root, new SphereGeometry({ radius: 0.26 }), glow(0xffcf7a, 2), 0, fy, 0, { shadow: false });
+      glows.push({ x: 0, y: fy + 0.1, z: 0, color: 0xffcf7a, intensity: 30, range: 11 });
       break;
+    }
     case 'board':
       put(root, box(0.1, 1.3, 0.1), flat(0x6a4426), -0.4, 0.65, 0);
       put(root, box(0.1, 1.3, 0.1), flat(0x6a4426), 0.4, 0.65, 0);
