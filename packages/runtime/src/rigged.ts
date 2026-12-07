@@ -61,7 +61,8 @@ export function buildRig(source: Scene3DSource, o: RigOptions): Character3D | nu
     parent.addChild(wrap);
     return wrap;
   };
-  const base = WEAPON_HAND[weapon ?? 'sword'] ?? 'sword_1handed';
+  // Bare-handed ('fist') holds nothing; no weapon given means the old sword.
+  const base = weapon === 'fist' ? '' : WEAPON_HAND[weapon ?? 'sword'] ?? 'sword_1handed';
   const held = new Map<string, Container3D | null>();
   const heldFor = (name: string): Container3D | null => {
     if (!held.has(name)) held.set(name, make(name));

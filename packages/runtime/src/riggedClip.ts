@@ -1,4 +1,5 @@
 import type { Anim } from './chars3d';
+import { BASIC_ATTACK, SKILL_LOOK } from './skillLook';
 
 export interface Want {
   name: string;
@@ -26,6 +27,11 @@ export function riggedClip(a: Anim, weapon: string, npc: boolean, has?: (clip: s
   const p = a.pose;
   if (p) {
     if (WORK_CLIPS[p.kind]) return { name: pickClip(WORK_CLIPS[p.kind], has), once: true };
+    // A skill has its own move; an ordinary swing follows the weapon in hand (and the second blow of a chain comes from the other side).
+    const look = p.skill ? SKILL_LOOK[p.skill] : undefined;
+    if (look) return { name: pickClip(look.clips, has), once: true, key: `skill:${p.skill}`, dur: look.dur };
+    const basic = !npc && ['swing', 'thrust', 'smash'].includes(p.kind) ? BASIC_ATTACK[weapon] : undefined;
+    if (basic) return { name: pickClip(basic.clips[(p.flip === 1 ? 0 : 1) % basic.clips.length], has), once: true, dur: basic.dur };
     if (p.kind === 'thrust') return { name: 'attack', once: true };
     if (p.kind === 'smash' || p.kind === 'spin') return { name: 'heavyAttack', once: true };
     if (p.kind === 'hurt') return { name: 'hit', once: true };

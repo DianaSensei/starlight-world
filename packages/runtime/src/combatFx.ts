@@ -174,18 +174,21 @@ export class CombatFx {
       const rx = rad * (TILE_W / 2) * 1.414 * S * getZoom();
       const ry = rad * (TILE_H / 2) * 1.414 * S * getZoom();
       if (r.fill) {
-        ctx.globalAlpha = 0.18 * (1 - k);
+        ctx.globalAlpha = 0.3 * (1 - k);
         ctx.fillStyle = r.color;
         ctx.beginPath();
         ctx.ellipse(X(sp.x), Y(sp.y), rx, ry, 0, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = 0.85 * (1 - k);
       ctx.strokeStyle = r.color;
-      ctx.lineWidth = (3.5 - 2.5 * k) * S;
-      ctx.beginPath();
-      ctx.ellipse(X(sp.x), Y(sp.y), rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      for (const [w, al] of [[9, 0.28], [4.5, 0.95]] as const) {
+        // a wide soft band under a bright core, so the ring still reads on pale ground
+        ctx.globalAlpha = al * (1 - k * k);
+        ctx.lineWidth = (w - 3 * k) * S;
+        ctx.beginPath();
+        ctx.ellipse(X(sp.x), Y(sp.y), rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     // Slash arcs: a bright head sweeping across with a fading tail.
     for (const a of this.arcs) {
@@ -261,7 +264,7 @@ export class CombatFx {
       const cx = X(sp.x);
       const cy = Y(sp.y) - 14 * S;
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = 2.4 * S;
+      ctx.lineWidth = 3.4 * S;
       ctx.globalAlpha = 1 - k;
       ctx.beginPath();
       const rad = (6 + 16 * k) * s.size * S;
@@ -282,7 +285,7 @@ export class CombatFx {
       const k = p.t / p.dur;
       ctx.globalAlpha = 1 - k;
       ctx.fillStyle = p.color;
-      const sz = p.size * (1 - k * 0.5) * S;
+      const sz = p.size * 1.5 * (1 - k * 0.5) * S;
       ctx.fillRect(X(p.x) - sz / 2, Y(p.y) - p.z * S - sz / 2, sz, sz);
     }
     ctx.restore();
