@@ -9,7 +9,7 @@
 import { CLIMATE, exposure } from './climate';
 import { applyHazard, hazardOn } from './hazards';
 import { claimTask, emptyTasks, ensureTasks, trackTasks, type TasksState } from './tasks';
-import { SKILLS, type Content, type CropDef, type NodeTypeDef, type SkillId } from '@starlight/content/content';
+import { SKILLS, type Content, type CropDef, type NodeTypeDef, type SkillId, type WeaponKind } from '@starlight/content/content';
 import { dayIndexOf, dayMs as dayMsOf, gameMinutesPerRealMs, timeOf } from './clock';
 import { hash01, rainAreas, weatherFor, type Weather } from './weather';
 import { animalAct, dailyAnimals, emptyPens, type AnimalAction, type PenState } from './animals';
@@ -17,7 +17,7 @@ import { advanceAutoFarm, autoFarmAct, type AutoFarm, type AutoFarmAction } from
 import { advanceAutoFish, basketCount, rollFish, type AutoFishState, type FishAction } from './fishing';
 import { emptyBarter, emptyShops, recoverShopPrices, shopAct, toolBonus, toolSpeed, toolStamina, whenOk, type BarterState, type ShopAction as BuyAction, type ShopState } from './shops';
 import { buildAct, fillPondAct, type BuildAction, type Structure } from './building';
-import { combatAct, emptyCombat, maxHp, regenHp, type CombatAction, type CombatState } from './combat';
+import { combatAct, emptyCombat, maxHp, normalizeBars, regenHp, type CombatAction, type CombatState } from './combat';
 import { STORY_REV, emptyStory, progressStory, turnIn, type StoryAction, type StoryState } from './story';
 import { dialogueAct, type DialogueAction } from './dialogue';
 import { solvePuzzle } from './puzzle';
@@ -501,6 +501,12 @@ export function parseVillage(input: unknown, content: Content): VillageState {
   const cb = raw.combat;
   if (!isObj(cb) || !isNum(cb.hp) || !isObj(cb.equip) || !isObj(cb.kills) || !isObj(cb.bossDay) || !Array.isArray(cb.learned) || !Array.isArray(cb.hotbar) || !isObj(cb.upgrades) || !isObj(cb.chests)) throw new InvalidVillageError('bad combat');
   if (cb.hotbar.length !== content.combat.hotbarSize) raw = { ...raw, combat: { ...cb, hotbar: Array.from({ length: content.combat.hotbarSize }, (_, i) => (cb.hotbar as unknown[])[i] ?? null) } };
+  // Weapon skills: the bare-handed ones are always known, and each weapon type has its own bar (older saves had one mixed bar).
+  {
+    const eq = (cb.equip as Record<string, unknown>).weapon;
+    const kind = ((typeof eq === 'string' && content.goods.get(eq)?.gear?.type) as WeaponKind | undefined) || 'fist';
+    raw = { ...raw, combat: normalizeBars({ ...(raw.combat as unknown as CombatState), hotbar: ((raw.combat as { hotbar: unknown[] }).hotbar as (string | null)[]) }, kind, content) };
+  }
   // Content that no longer exists is dropped instead of refusing the whole save.
   for (const [slot, k] of Object.entries(cb.equip)) if (k !== null && !content.goods.get(k as string)?.gear) (cb.equip as Record<string, unknown>)[slot] = null;
   const sto = raw.story;

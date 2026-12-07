@@ -185,10 +185,10 @@ describe('factions: combat for every faction', () => {
     s = withRep(s, { gh: 4 });
     s = must(s, { kind: 'learnSkill', skill });
     expect(s.combat.learned).toContain(skill);
-    expect(s.combat.hotbar).toContain(skill);
+    expect(s.combat.hotbars.blade).toContain(skill); // a blade skill: it waits on the blade's bar
     const out = must(s, { kind: 'faction', op: 'leave' });
     expect(out.combat.learned).not.toContain(skill);
-    expect(out.combat.hotbar).not.toContain(skill);
+    expect(out.combat.hotbars.blade).not.toContain(skill);
     const outsider = fresh();
     outsider.skills.combat = 10_000;
     expect(act(outsider, { kind: 'learnSkill', skill }, C).ok).toBe(false);

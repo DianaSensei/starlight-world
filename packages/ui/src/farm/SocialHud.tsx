@@ -1603,7 +1603,7 @@ export function SkillBar({
         <b style={{ color: '#ffd166' }}>
           {sk.icon} {sk.name} <span style={{ fontFamily: mono, fontSize: 11 }}>Lv {lvl}</span>
         </b>
-        {skillRows(sk, lvl, atk).map((r) => (
+        {skillRows(sk, lvl, atk, C.combat.weaponNames).map((r) => (
           <div key={r.label} style={{ display: 'grid', gridTemplateColumns: '78px 1fr', fontSize: 11.5, lineHeight: 1.45 }}>
             <span style={{ color: '#8a8272' }}>{r.label}</span>
             <span>{r.text}</span>
@@ -1871,7 +1871,7 @@ function CombatTab({ v, onSetHotbar }: { v: VillageState; onSetHotbar(slot: numb
             <div style={{ color: '#9a917f', fontSize: 10.5, margin: '1px 0 4px' }}>
               {prog.to === null ? 'Đã tối đa' : `${prog.xp - prog.from}/${prog.to - prog.from} lần dùng để lên cấp`}
             </div>
-            {skillRows(tipSk, skillLevelOf(v, tip.id), atk).map((r) => (
+            {skillRows(tipSk, skillLevelOf(v, tip.id), atk, C.combat.weaponNames).map((r) => (
               <div key={r.label} style={{ display: 'grid', gridTemplateColumns: '104px 1fr', lineHeight: 1.45 }}>
                 <span style={{ color: '#8a8272' }}>{r.label}</span>
                 <span>{r.text}</span>

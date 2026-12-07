@@ -99,9 +99,19 @@ export interface GearEffects {
   cool?: number;
 }
 export type GearEffect = keyof GearEffects;
+export type WeaponKind = 'fist' | 'sword' | 'blade' | 'dagger' | 'spear' | 'hammer' | 'bow' | 'staff';
+export const WEAPON_KINDS: WeaponKind[] = ['fist', 'sword', 'blade', 'dagger', 'spear', 'hammer', 'bow', 'staff'];
+/** A trait that comes with combat level, with no gear: stats and small perks of the bare-handed fighter. */
+export interface PassiveDef {
+  id: string;
+  name: string;
+  text: string;
+  level: number;
+  effects: GearEffects;
+}
 export interface GearStats {
   slot: GearSlot;
-  /** Weapon look and swing: sword, dagger, spear, hammer, blade. */
+  /** Weapon look and swing: sword, blade, dagger, spear, hammer, bow, staff (no weapon is 'fist'). */
   type?: string;
   atk?: number;
   def?: number;
@@ -208,7 +218,7 @@ export interface MonsterAttackDef {
   arc?: number;
 }
 
-export type SkillEffect = 'strike' | 'sweep' | 'dash' | 'guard' | 'heal' | 'rally' | 'stun' | 'wave' | 'lunge' | 'quake' | 'rend' | 'execute' | 'parry' | 'frenzy';
+export type SkillEffect = 'strike' | 'sweep' | 'dash' | 'guard' | 'heal' | 'rally' | 'stun' | 'wave' | 'lunge' | 'quake' | 'rend' | 'execute' | 'parry' | 'frenzy' | 'rain';
 export interface CombatSkillDef {
   name: string;
   icon: string;
@@ -224,6 +234,14 @@ export interface CombatSkillDef {
   below?: number;
   cooldown: number;
   stamina: number;
+  /** The weapon type it needs in hand (sword, blade, dagger, spear, hammer, bow, staff), or 'any' for skills usable with whatever is held. */
+  weapon: WeaponKind | 'any';
+  /** Known from the start (the bare-handed basics): it needs no teacher and is never lost. */
+  innate?: boolean;
+  /** Reach (tiles) of a skill that needs a target (default SKILL_TARGET_RANGE); bows and staves shoot further. */
+  range?: number;
+  /** strike: leaves a burn of this many damage per second for 4 s. */
+  burn?: number;
   /** A faction's skill: learned in the factions panel by its members of at least `rank`, and lost on leaving. */
   faction?: string;
   rank?: number;
@@ -340,6 +358,10 @@ export interface CombatRules {
   dismantle: { ratio: Record<string, number>; fallback: Record<string, Record<string, number>>; enhanceRefund: number };
   hotbarSize: number;
   skills: Record<string, CombatSkillDef>;
+  /** Traits that come with combat level alone. */
+  passives: PassiveDef[];
+  /** Name of each weapon type, for messages ("needs a bow"). */
+  weaponNames: Record<WeaponKind, string>;
   baseHp: number;
   hpPerLevel: number;
   baseAtk: number;
@@ -908,6 +930,7 @@ export function buildContent(
         if (!['crit', 'burn', 'dodge', 'thorns', 'regen', 'killHeal', 'loot', 'speed', 'range', 'critDmg', 'accuracy', 'bleed', 'knock', 'warm', 'cool'].includes(k)) throw new ContentError(`good ${g.key}: unknown effect ${k}`);
         num(x, `good ${g.key}.effects.${k}`, ['speed', 'range'].includes(k) ? -1 : 0);
       }
+      if (g.gear.slot === 'weapon' && (!g.gear.type || !WEAPON_KINDS.includes(g.gear.type as WeaponKind) || g.gear.type === 'fist')) throw new ContentError(`good ${g.key}: a weapon needs a type (${WEAPON_KINDS.filter((k) => k !== 'fist').join(', ')})`);
     }
     goodMap.set(g.key, g);
   }
@@ -1115,15 +1138,26 @@ export function buildContent(
 
   if (!residentMap.has(cj.teacher ?? '')) throw new ContentError(`combat.teacher: unknown resident ${String(cj.teacher)}`);
   num(cj.hotbarSize, 'combat.hotbarSize', 1);
-  const EFFECTS = ['strike', 'sweep', 'dash', 'guard', 'heal', 'rally', 'stun', 'wave', 'lunge', 'quake', 'rend', 'execute', 'parry', 'frenzy'];
+  const EFFECTS = ['strike', 'sweep', 'dash', 'guard', 'heal', 'rally', 'stun', 'wave', 'lunge', 'quake', 'rend', 'execute', 'parry', 'frenzy', 'rain'];
   for (const [id, sk] of Object.entries(cj.skills ?? {})) {
     const where = `combat skill ${id}`;
     if (!EFFECTS.includes(sk.effect)) throw new ContentError(`${where}: unknown effect ${String(sk.effect)}`);
     num(sk.cooldown, `${where}.cooldown`, 0.1);
     num(sk.stamina, `${where}.stamina`);
-    for (const k of ['mult', 'radius', 'tiles', 'seconds', 'reduce', 'hp', 'below'] as const) if (sk[k] !== undefined) num(sk[k], `${where}.${k}`);
+    for (const k of ['mult', 'radius', 'tiles', 'seconds', 'reduce', 'hp', 'below', 'range', 'burn'] as const) if (sk[k] !== undefined) num(sk[k], `${where}.${k}`);
+    if (sk.weapon !== 'any' && !WEAPON_KINDS.includes(sk.weapon)) throw new ContentError(`${where}: weapon must be a weapon type or 'any'`);
+    if (sk.innate && (sk.weapon !== 'any' || sk.faction || Object.keys(sk.needs ?? {}).length)) throw new ContentError(`${where}: an innate skill is usable with any weapon and needs nothing`);
     for (const k of Object.keys(sk.needs?.items ?? {})) if (!knownItem(k)) throw new ContentError(`${where}: unknown item ${k}`);
     for (const k of Object.keys(sk.needs?.kills ?? {})) if (!cj.monsters[k]) throw new ContentError(`${where}: unknown monster ${k}`);
+  }
+
+  for (const k of WEAPON_KINDS) if (typeof cj.weaponNames?.[k] !== 'string') throw new ContentError(`combat.weaponNames: name for ${k}`);
+  const passiveIds = new Set<string>();
+  for (const pa of cj.passives ?? []) {
+    if (passiveIds.has(pa.id)) throw new ContentError(`combat.passives: duplicate ${pa.id}`);
+    passiveIds.add(pa.id);
+    num(pa.level, `passive ${pa.id}.level`, 1);
+    for (const [k, x] of Object.entries(pa.effects ?? {})) if (!['crit', 'dodge', 'regen', 'speed', 'range', 'critDmg', 'accuracy', 'knock', 'warm', 'cool'].includes(k)) throw new ContentError(`passive ${pa.id}: unknown effect ${k}`);
   }
 
   const rect = (a: unknown, where: string) => {

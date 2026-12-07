@@ -345,7 +345,9 @@ describe('combat skills', () => {
     s.gold = 5000;
     s = must(s, { kind: 'learnSkill', skill: 'power_strike' });
     expect(s.gold).toBe(4900);
-    expect(s.combat.hotbar[0]).toBe('power_strike');
+    // It needs a sword, so it waits on the sword's bar while you hold nothing.
+    expect(s.combat.hotbar).not.toContain('power_strike');
+    expect(s.combat.hotbars.sword).toContain('power_strike');
     expect(act(s, { kind: 'learnSkill', skill: 'power_strike' }, C)).toMatchObject({ ok: false });
     // Kill-gated skill refuses until the kills are in.
     expect(act(s, { kind: 'learnSkill', skill: 'whirl' }, C)).toMatchObject({ ok: false });
@@ -353,21 +355,28 @@ describe('combat skills', () => {
     s.npcs.guard = { ...(s.npcs.guard ?? { talkedDay: -1, giftedDay: -1, request: null }), points: 60 };
     s = must(s, { kind: 'learnSkill', skill: 'whirl' });
     // Items are consumed.
-    s.items['res:herb'] = 4;
-    s = must(s, { kind: 'learnSkill', skill: 'second_wind' });
+    s.items['res:herb'] = 3;
+    s = must(s, { kind: 'learnSkill', skill: 'mend' });
     expect(s.items['res:herb']).toBeUndefined();
+    // The bare-handed basics need no teacher: they are known already and cannot be bought again.
+    expect(act(s, { kind: 'learnSkill', skill: 'second_wind' }, C)).toMatchObject({ ok: false });
     expect(C.combat.hotbarSize).toBe(8);
     expect(s.combat.hotbar).toHaveLength(8);
+    expect(s.combat.hotbars.sword).toHaveLength(8);
   });
 
   it('a skill sits in one slot only; using one pays stamina and refuses unlearned skills', () => {
     let s = fresh();
     s.skills.combat = 400;
     s.gold = 5000;
+    s.items['gear:iron_sword'] = 1;
+    s = must(s, { kind: 'equip', item: 'gear:iron_sword' });
     s = must(s, { kind: 'learnSkill', skill: 'power_strike' });
-    s = must(s, { kind: 'setHotbar', slot: 3, skill: 'power_strike' });
-    expect(s.combat.hotbar[0]).toBeNull();
-    expect(s.combat.hotbar[3]).toBe('power_strike');
+    const slot = s.combat.hotbar.indexOf('power_strike');
+    expect(slot).toBeGreaterThanOrEqual(0);
+    s = must(s, { kind: 'setHotbar', slot: 7, skill: 'power_strike' });
+    expect(s.combat.hotbar[slot]).toBeNull();
+    expect(s.combat.hotbar[7]).toBe('power_strike');
     const before = s.stamina;
     s = must(s, { kind: 'useSkill', skill: 'power_strike' });
     expect(s.stamina).toBe(before - C.combat.skills.power_strike.stamina);
@@ -396,7 +405,9 @@ describe('story', () => {
 
   it('skills level up by use (1 to 10) and get stronger and quicker at each level', () => {
     let s = fresh();
-    s.combat = { ...s.combat, learned: ['power_strike'], hotbar: ['power_strike', ...s.combat.hotbar.slice(1)] };
+    s.items['gear:iron_sword'] = 1;
+    s = must(s, { kind: 'equip', item: 'gear:iron_sword' });
+    s.combat = { ...s.combat, learned: [...s.combat.learned, 'power_strike'], hotbar: ['power_strike', ...s.combat.hotbar.slice(1)] };
     expect(skillLevelOf(s, 'power_strike')).toBe(1);
     for (let i = 0; i < 8; i++) {
       s.stamina = C.rules.stamina.max;
