@@ -10,19 +10,24 @@ import { Assets } from 'pixi.js';
 import type { Anim, Character3D } from './chars3d';
 import { getCharStyle } from './realChars';
 import { buildRig } from './rigged';
+import { buildBeast } from './stillRig';
 import type { Want } from './riggedClip';
 
 /**
  * `base` is the height in world units at the content's own scale of 1 (combat.json multiplies it per monster):
  * every Tripo file is normalised to the same size, so the scale IS the height. The hero is 1.55.
  */
-export const REAL_MONSTERS: Record<string, { file: string; base: number }> = {
+export const REAL_MONSTERS: Record<string, { file: string; base: number; still?: boolean }> = {
   ember_eater: { file: 'EmberEater', base: 2.2 },
   bog_matron: { file: 'BogMatron', base: 2.6 },
   crag_titan: { file: 'CragTitan', base: 2.15 },
   cinder_lord: { file: 'CinderLord', base: 2.2 },
   frost_queen: { file: 'FrostQueen', base: 1.4 },
   slime_king: { file: 'SlimeKing', base: 1.0 },
+  // The four-legged ones have no rig (a biped skeleton does not fit them): still models that fight in code (buildBeast).
+  // The drake is a boss at content scale 1.7 (about 3.2 high, twice the heroes and above the others), the alpha wolf at 1.7 is a big wolf (1.5 to the head).
+  ember_drake: { file: 'EmberDrake', base: 1.9, still: true },
+  alpha_wolf: { file: 'AlphaWolf', base: 0.9, still: true },
 };
 
 const sources = new Map<string, Scene3DSource>();
@@ -86,5 +91,5 @@ export function buildRealMonster(id: string, m: number): Character3D | null {
   const spec = REAL_MONSTERS[id];
   const source = spec && ready(id) ? sources.get(spec.file) : undefined;
   if (!spec || !source) return null;
-  return buildRig(source, { scale: spec.base * m, pick: monsterClip });
+  return spec.still ? buildBeast(source, spec.base * m) : buildRig(source, { scale: spec.base * m, pick: monsterClip });
 }
