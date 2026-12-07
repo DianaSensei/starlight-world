@@ -1,6 +1,15 @@
 {
  "characters": [
   {
+   "name": "AlphaWolf",
+   "file": "AlphaWolf.glb",
+   "bytes": 280728,
+   "joints": 0,
+   "clips": [],
+   "source": "Tripo multiview HD v3.5 (concept art front and back), no rig (the four-legged boss fights in code), Blender decimate to 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
+   "sha256": "169a5e60f11949a396a9ebb88d665c3b1b412a6e8e1164ae3530f5e3e3c2d2e0"
+  },
+  {
    "name": "Ayla",
    "file": "Ayla.glb",
    "bytes": 2211664,
@@ -607,6 +616,15 @@
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
    "sha256": "c7612d6eaee4115d87f13586186d480325c47f398871470247f98e0bfb8521b1"
+  },
+  {
+   "name": "EmberDrake",
+   "file": "EmberDrake.glb",
+   "bytes": 325536,
+   "joints": 0,
+   "clips": [],
+   "source": "Tripo multiview HD v3.5 (concept art front and back), no rig (the four-legged boss fights in code), Blender decimate to 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
+   "sha256": "ea6101ee3a27e974191beb4fa6ea87050aa7071778a13c46de86e4844312f875"
   },
   {
    "name": "EmberEater",

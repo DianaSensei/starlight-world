@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // The rig builder pulls in inlined GLB imports that vitest cannot parse; these tests never build a figure.
 vi.mock('./rigged', () => ({ buildRig: () => null }));
-vi.mock('./stillRig', () => ({ buildStatic: () => null }));
+vi.mock('./stillRig', () => ({ buildStatic: () => null, buildBeast: () => null }));
 
 import type { Anim } from './chars3d';
 import { REAL_MONSTERS, monsterClip, monsterKey } from './realMonsters';
@@ -12,7 +12,7 @@ const anim = (o: Partial<Anim>): Anim => ({ time: 1, moving: false, phase: 0, sp
 
 describe('boss models', () => {
   it('only the bosses with a model get one, and nothing is ready before its file loads', () => {
-    expect(Object.keys(REAL_MONSTERS)).toEqual(['ember_eater', 'bog_matron', 'crag_titan', 'cinder_lord', 'frost_queen', 'slime_king']);
+    expect(Object.keys(REAL_MONSTERS)).toEqual(['ember_eater', 'bog_matron', 'crag_titan', 'cinder_lord', 'frost_queen', 'slime_king', 'ember_drake', 'alpha_wolf']);
     expect(monsterKey('wolf')).toBe('code');
     expect(monsterKey('crag_titan')).toBe('code');
   });
