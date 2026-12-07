@@ -2372,6 +2372,15 @@
    "clips": [],
    "source": "Tripo text-to-model HD v3.5 + PBR (no rig; the seed has no limbs, the game bobs it in code), 15k triangles, gltfpack -cc -kn -km (2026-12-06)",
    "sha256": "53efe1de8a24d9dd02027163ebcd09b87d8a3ddc83765dc4d46a1618fbf9b696"
+  },
+  {
+   "name": "Mairo",
+   "file": "Mairo.glb",
+   "bytes": 465660,
+   "joints": 0,
+   "clips": [],
+   "source": "Tripo Studio mobile image-to-model (owner's free generation, textured from the Mairo concept art; no rig), Blender decimate to 11k triangles, gltfpack -cc -kn -km (2026-12-07)",
+   "sha256": "bdca93c9d96c09250013dc50a1f313375471d19cb7fb7520b5ec8a41d62cd69d"
   }
  ]
 }
