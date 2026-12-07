@@ -99,10 +99,10 @@ interface Bill {
 const DUCK_ALONG = 3.5;
 const DUCK_ACROSS = 0.75;
 const HERO_COVER_ALPHA = 0.2;
-const NPC_COVER_ALPHA = 0.72;
-const NPC_ALONG = 2.4;
-const NPC_ACROSS = 0.5;
-const NPC_OWN_RADIUS = 2.5;
+const NPC_COVER_ALPHA = 0.4;
+const NPC_ALONG = 3.2;
+const NPC_ACROSS = 0.85;
+const NPC_OWN_RADIUS = 1;
 /** Residents, players and monsters farther than this many tiles from the camera target are not covered for (off screen anyway). */
 const FADE_NEAR = 24;
 
