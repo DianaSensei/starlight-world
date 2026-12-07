@@ -28,13 +28,14 @@ export function riggedClip(a: Anim, weapon: string, npc: boolean, has?: (clip: s
   if (p) {
     if (WORK_CLIPS[p.kind]) return { name: pickClip(WORK_CLIPS[p.kind], has), once: true };
     // A skill has its own move; an ordinary swing follows the weapon in hand (and the second blow of a chain comes from the other side).
-    const look = p.skill ? SKILL_LOOK[p.skill] : undefined;
+    const look = p.skill && !p.skill.startsWith('_') ? SKILL_LOOK[p.skill] : undefined;
     if (look) return { name: pickClip(look.clips, has), once: true, key: `skill:${p.skill}`, dur: look.dur };
     const basic = !npc && ['swing', 'thrust', 'smash'].includes(p.kind) ? BASIC_ATTACK[weapon] : undefined;
     if (basic) return { name: pickClip(basic.clips[(p.flip === 1 ? 0 : 1) % basic.clips.length], has), once: true, dur: basic.dur };
     if (p.kind === 'thrust') return { name: 'attack', once: true };
     if (p.kind === 'smash' || p.kind === 'spin') return { name: 'heavyAttack', once: true };
-    if (p.kind === 'hurt') return { name: 'hit', once: true };
+    // A blow on the hero: guarding shows the shield taking it, a boss-sized one staggers, the rest flinch.
+    if (p.kind === 'hurt') return { name: p.skill === '_block' ? pickClip(['blockHit', 'hit'], has) : p.skill === '_heavy' ? pickClip(['stunned', 'hit'], has) : 'hit', once: true, dur: p.skill === '_heavy' ? 0.5 : undefined };
     if (p.kind === 'roll') return { name: 'jump', once: true };
     if (p.kind === 'cast') return { name: 'point', once: true };
     if (p.kind === 'swing') return { name: weapon === 'dagger' ? 'attack' : 'swordSlash', once: true };

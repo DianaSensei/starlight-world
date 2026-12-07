@@ -20,6 +20,7 @@ import { CONTENT } from '@starlight/content/content';
 import { ROOK_EVERY, ROOK_RANGE, ROOK_SHARE, SKILL_TARGET_RANGE, bossAvailable, skillWeaponNeed, weaponKind, damageDealt, damageTaken, effectSum, scaleSkill, skillLevelOf } from '@starlight/sim/combat';
 import { ELEMENT, elementOf } from './bossFx';
 import { FxQueue, NO_FX, playSkillFx } from './skillFx';
+import { WEAPON_HIT, hitFx, monsterHitStyle } from './hitFx';
 import { SKILL_LOOK } from './skillLook';
 import { PIXEL_SCALE, initialQuality, nativeScale, liteByDefault, qualityScales, setLiteMode, stepQuality, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
@@ -382,6 +383,11 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         fx.burst(player, g > 0 ? '#bfe6ff' : '#ff6b5b', 10, 90, 50);
         hitStop = Math.max(hitStop, boss ? 0.09 : 0.06);
         setPose('hurt', 0.3, screenAngle(m.x - player.x, m.y - player.y));
+        pose.skill = g > 0 ? '_block' : mult >= 1.5 || boss ? '_heavy' : undefined; // picks the hit clip: block, stagger or flinch
+        // The blow shows on the hero: the attacker's claws, slam or element, a ring on the ground, a shove back.
+        hitFx(fx, player, m, { style: monsterHitStyle(atk?.type ?? m.atk?.type), color: g > 0 ? '#bfe6ff' : elementOf(atk)?.hex ?? '#ff6b5b', big: boss || mult >= 1.5 });
+        fx.ring(player, g > 0 ? 1.1 : 1.4, g > 0 ? '#9fd3f0' : '#ff4d3b', 0.3, 0.2, false);
+        if (!g && !buff.invuln) impulse(player.x - m.x, player.y - m.y, boss ? 5 : 3);
         live.current.onHurt?.(m.kind, g, mult);
         // What the attack leaves on you: a burn that keeps biting, or a chill that slows your steps.
         if (atk?.status === 'burn') {
@@ -418,6 +424,8 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       const fx = renderer.cfx;
       fx.burst(m, crit ? COLORS.orange : color, crit || opts.heavy ? 12 : 6, 100 + mult * 20, 50);
       fx.pop(m, crit ? COLORS.orange : COLORS.gold, crit || opts.heavy ? 1.3 : 0.9);
+      // The mark of the weapon in hand where the blow lands (a boss shrugs off the shove but flashes bigger).
+      hitFx(fx, m, player, { style: WEAPON_HIT[weaponType()] ?? 'slash', color: crit ? COLORS.orange : color, big: crit || opts.heavy || !!mdef.boss });
       fx.kick(1.6 + (crit ? 2 : 0) + (opts.heavy ? 2.5 : 0) + (killed ? 2.5 : 0));
       hitStop = Math.max(hitStop, 0.035 + (crit ? 0.03 : 0) + (opts.heavy ? 0.03 : 0) + (killed ? 0.05 : 0));
       if (opts.heavy || (killed && CONTENT.combat.monsters[m.kind].boss)) fx.white = 1;
@@ -1396,6 +1404,16 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         equip(key: string | null) {
           const v = farmRef?.current?.village;
           if (v) v.combat.equip.weapon = key;
+        },
+        /** The hero's blow lands on the nearest monster (for screenshots of the hit effect). */
+        hitIt() {
+          const t = field.nearest(player, 9);
+          if (t) strike(t, 1, COLORS.white, { heavy: true });
+        },
+        /** The nearest monster's blow lands on the hero. */
+        hitMe(mult = 1) {
+          const t = field.nearest(player, 9);
+          if (t) monsterEnv.onHit(t, mult, undefined, false);
         },
         /** Plays the body move and effects of a skill on the nearest monster, without its rules (for screenshots). */
         look(id: string) {
