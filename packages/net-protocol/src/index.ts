@@ -47,7 +47,21 @@ export type ClientMessage =
   /** The player's own settings (HUD places, zoom, ...), kept by the server with the character. Replaces the whole set. */
   | { t: 'prefs'; prefs: Prefs }
   /** Say something to the other players in the room. The server cleans it, limits the pace and tags the sender. */
-  | { t: 'chat'; text: string };
+  | { t: 'chat'; text: string }
+  /** Host only (the server checks where the connection comes from): reset the world, or call a pending reset off. `confirm` must be RESET_CONFIRM_WORD. */
+  | { t: 'admin'; op: 'reset'; scope: ResetScope; confirm: string }
+  | { t: 'admin'; op: 'cancelReset' };
+
+/**
+ * What a reset wipes. `world`: the shared world (resource nodes, market, beacon, built and removed set dressing, game clock);
+ * every character keeps its own farm, bag, level and story. `all`: the same, and every character is deleted too (online and saved).
+ */
+export type ResetScope = 'world' | 'all';
+export const RESET_SCOPES: readonly ResetScope[] = ['world', 'all'];
+/** The word the host types to confirm a reset. */
+export const RESET_CONFIRM_WORD = 'RESET';
+/** How long players are warned before a reset happens, in ms. */
+export const RESET_WARNING_MS = 15_000;
 
 /** Small string settings of one player, by key. See `parsePrefs` for the limits. */
 export type Prefs = Record<string, string>;
@@ -71,7 +85,7 @@ export function parsePrefs(v: unknown): Prefs | null {
 
 export type ServerMessage =
   /** `x`,`y`: where the server has this player; `resumed`: the same player as before the connection dropped. */
-  | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean; prefs?: Prefs }
+  | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean; prefs?: Prefs; /** This connection may reset the server (it comes from the host machine). */ host?: boolean }
   | { t: 'snapshot'; tick: number; state: VillageState }
   | { t: 'result'; seq: number; ok: true; events: VillageEvent[] }
   | { t: 'result'; seq: number; ok: false; reason: string }
@@ -83,6 +97,10 @@ export type ServerMessage =
   | { t: 'pong'; n: number }
   /** A line somebody said. `id` is the sender's player id, `name` the name they joined with. */
   | { t: 'chat'; id: string; name: string; text: string }
+  /** A server reset: `countdown` (happens in `inMs`), `cancelled`, or `done` (`backup`: the folder the old data was copied to, when there was one). */
+  | { t: 'reset'; phase: 'countdown'; scope: ResetScope; inMs: number; by: string }
+  | { t: 'reset'; phase: 'cancelled' }
+  | { t: 'reset'; phase: 'done'; scope: ResetScope; backup?: string }
   | { t: 'error'; code: ProtocolErrorCode; message: string };
 
 export interface PlayerView {
@@ -144,6 +162,13 @@ export function parseClientMessage(raw: unknown): Parsed {
       if (text === null) return { ok: false, message: 'chat.text is empty' };
       if ((v.text as string).length > MAX_CHAT_CHARS * 8) return { ok: false, message: 'chat.text is too long' };
       return { ok: true, msg: { t: 'chat', text } };
+    }
+    case 'admin': {
+      if (v.op === 'cancelReset') return { ok: true, msg: { t: 'admin', op: 'cancelReset' } };
+      if (v.op !== 'reset') return { ok: false, message: 'admin.op is invalid' };
+      if (!(RESET_SCOPES as readonly unknown[]).includes(v.scope)) return { ok: false, message: 'admin.scope is invalid' };
+      if (typeof v.confirm !== 'string' || v.confirm.length > 32) return { ok: false, message: 'admin.confirm is invalid' };
+      return { ok: true, msg: { t: 'admin', op: 'reset', scope: v.scope as ResetScope, confirm: v.confirm } };
     }
     case 'move': {
       if (!Number.isSafeInteger(v.seq) || (v.seq as number) < 0) return { ok: false, message: 'move.seq must be a non-negative integer' };

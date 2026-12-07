@@ -90,3 +90,14 @@ describe('chat', () => {
     expect(ok({ t: 'chat', text: 'x'.repeat(MAX_CHAT_CHARS * 8 + 1) }).ok).toBe(false);
   });
 });
+
+describe('admin reset', () => {
+  it('parses a reset with a known scope and refuses the rest', () => {
+    const r = ok({ t: 'admin', op: 'reset', scope: 'world', confirm: 'RESET' });
+    expect(r.ok && r.msg).toEqual({ t: 'admin', op: 'reset', scope: 'world', confirm: 'RESET' });
+    expect(ok({ t: 'admin', op: 'cancelReset' }).ok).toBe(true);
+    expect(ok({ t: 'admin', op: 'reset', scope: 'everything', confirm: 'RESET' }).ok).toBe(false);
+    expect(ok({ t: 'admin', op: 'reset', scope: 'all' }).ok).toBe(false);
+    expect(ok({ t: 'admin', op: 'drop' }).ok).toBe(false);
+  });
+});

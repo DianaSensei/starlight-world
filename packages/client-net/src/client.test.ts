@@ -275,4 +275,33 @@ describe('chat', () => {
     expect(client.chatLog[CHAT_KEEP - 1].text).toBe(`#${CHAT_KEEP + 4}`);
     expect(seen[0]).toBe(1);
   });
+
+  describe('server reset', () => {
+    it('knows it is the host from the welcome, and sends the reset with the confirm word', () => {
+      const { sock, client } = setup();
+      client.connect();
+      sock.open();
+      sock.push({ t: 'welcome', v: PROTOCOL_VERSION, playerId: 'p1', tickMs: 1000, host: true });
+      expect(client.snapshot.host).toBe(true);
+      client.requestReset('all');
+      expect(sock.sent.at(-1)).toEqual({ t: 'admin', op: 'reset', scope: 'all', confirm: 'RESET' });
+      client.cancelReset();
+      expect(sock.sent.at(-1)).toEqual({ t: 'admin', op: 'cancelReset' });
+    });
+
+    it('shows the countdown and a system line, then clears it when cancelled or done', () => {
+      const { sock, client, clock } = online();
+      expect(client.snapshot.host).toBe(false);
+      clock.t = 1000;
+      sock.push({ t: 'reset', phase: 'countdown', scope: 'world', inMs: 15000, by: 'Mai' });
+      expect(client.snapshot.reset).toEqual({ at: 16000, scope: 'world', by: 'Mai' });
+      expect(client.chatLog.at(-1)).toMatchObject({ id: '', text: expect.stringContaining('15 giây') });
+      sock.push({ t: 'reset', phase: 'cancelled' });
+      expect(client.snapshot.reset).toBeNull();
+      sock.push({ t: 'reset', phase: 'countdown', scope: 'all', inMs: 15000, by: 'Mai' });
+      sock.push({ t: 'reset', phase: 'done', scope: 'all' });
+      expect(client.snapshot.reset).toBeNull();
+      expect(client.chatLog.at(-1)?.text).toContain('bắt đầu mới');
+    });
+  });
 });
