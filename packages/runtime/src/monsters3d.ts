@@ -6,6 +6,7 @@ import { buildKayMonster, hasKayMonster } from './kayChars';
 import { kayReady } from './kay';
 import { Container3D, Material3D } from '@pixi/3d';
 import { Character3D, cap, ico, sph } from './chars3d';
+import { buildRealMonster, monsterKey } from './realMonsters';
 import { M, box, cone, cyl, flat, glow, put } from './props3d';
 
 const hex = (s: number) => s;
@@ -316,7 +317,11 @@ const PLANS: Record<string, Build> = {
   cinder_lord: eater(true),
 };
 export const hasMonster3D = (sprite: string): boolean => sprite in PLANS;
+/** What decides how the monster is drawn right now (a boss's own model arrives after the code figure). */
+export const monsterSig = (id: string): string => monsterKey(id);
 export function buildMonster(id: string, sprite: string, m: number): Character3D {
+  const real = buildRealMonster(id, m);
+  if (real) return real;
   if (kayReady() && hasKayMonster(sprite)) {
     const c = buildKayMonster(sprite, m);
     if (c) return c;
