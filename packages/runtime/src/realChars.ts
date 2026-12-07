@@ -28,7 +28,7 @@ export function setCharStyle(s: CharStyle): void {
 }
 
 /**
- * Height in world units of each Tripo person, from the character sheets (age and build) with the hero at 1.7: every
+ * Height in world units of each Tripo person, from the character sheets (age and build) with the hero at 1.55 (heroChar.ts): every
  * Tripo file is normalised to the same size whatever the person, so the scale IS the height. Adults run 1.5 to 1.8.
  */
 /** Residents that have a realistic model: the file and the scale (the files are 1 to 2 units; the village's people are about 1.5 tiles). */
