@@ -31,6 +31,7 @@ import { useVillage } from './farm/useVillage';
 import { useNetworkVillage } from './farm/useNetworkVillage';
 import { lagLevel } from './lagLevel';
 import { ChatBox } from './farm/ChatBox';
+import { HostResetDialog, ResetBanner } from './farm/HostReset';
 import type { GameClient } from '@starlight/client-net';
 import { CONTENT } from '@starlight/content/content';
 import { areaAt } from '@starlight/sim/weather';
@@ -153,11 +154,12 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const [factionOpen, setFactionOpen] = useState(false);
   const [puzzle, setPuzzle] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hostOpen, setHostOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [buyShop, setBuyShop] = useState<string | null>(null);
   const [tradeOpen, setTradeOpen] = useState(false);
   useInputModeTracking();
-  const anyDialog = shopOpen || !!workshop || marketOpen || !!landPlot || !!npcTalk || boardOpen || beaconOpen || journalOpen || menuOpen || helpOpen || !!buyShop || tradeOpen || testOpen || updateOpen || !!pondDialog || !!machine || !!confirmDemolish || sheetOpen || codexOpen || mapOpen || !!penDialog || !!scene || bookOpen || factionOpen || !!puzzle;
+  const anyDialog = shopOpen || !!workshop || marketOpen || !!landPlot || !!npcTalk || boardOpen || beaconOpen || journalOpen || menuOpen || hostOpen || helpOpen || !!buyShop || tradeOpen || testOpen || updateOpen || !!pondDialog || !!machine || !!confirmDemolish || sheetOpen || codexOpen || mapOpen || !!penDialog || !!scene || bookOpen || factionOpen || !!puzzle;
   // When the last dialog closes (Esc, a button that closes it), hand the
   // keyboard back to the game instead of leaving focus on the page.
   useEffect(() => {
@@ -931,6 +933,8 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       )}
 
       {network && !showMap && <ChatBox client={network} />}
+      {network && <ResetBanner client={network} />}
+      {network && hostOpen && <HostResetDialog client={network} onClose={() => setHostOpen(false)} />}
 
       {!showMap && <div data-hud="system" style={{ position: 'absolute', right: 12, top: 12, zIndex: 3 }}>{systemCluster}</div>}
 
@@ -1165,6 +1169,9 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
             >
               Đặt lại vị trí các bảng
             </SmallButton>
+            {network?.snapshot.host && netStatus === 'online' && (
+              <SmallButton onClick={() => (setMenuOpen(false), setHostOpen(true))}>Chủ phòng: đặt lại máy chủ…</SmallButton>
+            )}
             <SmallButton onClick={onExit}>Lưu và thoát</SmallButton>
           </div>
           <div style={{ fontSize: 11, color: '#9a917f', marginTop: 10 }}>
