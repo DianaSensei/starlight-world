@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { GAME_MONO } from '../fonts';
-import { CONTENT } from '@starlight/content/content';
+import { CONTENT, type MonsterDef, type MonsterStageDef } from '@starlight/content/content';
 import { itemName, seenKey, type VillageState } from '@starlight/sim/village';
 import { DialogShell } from './DialogShell';
 import { KeyCap, SmallButton } from './FarmHud';
@@ -54,7 +54,13 @@ function allEntries(): Entry[] {
 const nameOf = (e: Entry) => (e.monster ? C.combat.monsters[e.monster].name : e.key.startsWith('seed:') ? `Hạt ${C.cropById.get(e.key.slice(5))?.name}` : itemName(e.card, C));
 
 /** Codex (N): every item and monster with how it works; entries unlock the first time you own the item / defeat the monster. */
-const ATTACK_NAMES: Record<string, string> = { swing: 'vồ', slam: 'đập đất', pounce: 'nhảy chồm', charge: 'lao tới', bolt: 'bắn', volley: 'bắn loạt', summon: 'triệu hồi' };
+/** The fight stages of a boss in order (its `enrage` and what follows it). */
+const stagesOf = (m: MonsterDef): MonsterStageDef[] => {
+  const out: MonsterStageDef[] = [];
+  for (let st = m.enrage; st; st = st.then) out.push(st);
+  return out;
+};
+const ATTACK_NAMES: Record<string, string> = { swing: 'vồ', slam: 'đập đất', pounce: 'nhảy chồm', charge: 'lao tới', bolt: 'bắn', volley: 'bắn loạt', summon: 'triệu hồi', rain: 'mưa đòn', line: 'nứt đất', nova: 'sóng chấn', cone: 'phun' };
 
 export function CodexDialog({ v, onClose }: { v: VillageState; onClose(): void }) {
   const entries = useMemo(allEntries, []);
@@ -190,8 +196,8 @@ function MonsterDetail({ v, id }: { v: VillageState; id: string }) {
         ❤️ {m.hp} · ⚔️ {m.atk} · 🛡️ {m.def} · tốc độ {m.speed}
       </Row>
       <Row label="Đòn đánh">
-        {[...m.attacks, ...(m.enrage?.attacks ?? [])].map((a) => `${ATTACK_NAMES[a.type]} (báo trước ${a.windup}s)`).join(' · ')}
-        {m.enrage ? ` · dưới ${Math.round(m.enrage.at * 100)}% máu nó nổi điên: nhanh hơn, báo trước ngắn hơn` : ''}
+        {[...m.attacks, ...stagesOf(m).flatMap((st) => st.attacks)].map((a) => `${a.name ?? ATTACK_NAMES[a.type]} (báo trước ${a.windup}s)`).join(' · ')}
+        {stagesOf(m).map((st, i) => ` · dưới ${Math.round(st.at * 100)}% máu ${i === 0 ? 'nó nổi điên: nhanh hơn, báo trước ngắn hơn' : 'nó cuồng nộ: nhanh hơn nữa, bỏ bớt đòn cũ, thêm đòn mới'}`).join('')}
       </Row>
       {(m.weight ?? 1) > 1.5 && <Row label="Nặng">khó đẩy lùi, hiếm khi choáng</Row>}
       {!!m.evade && <Row label="Né">{Math.round(m.evade * 100)}% né đòn (cần chính xác)</Row>}

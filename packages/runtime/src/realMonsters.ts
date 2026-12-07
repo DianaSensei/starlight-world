@@ -66,6 +66,11 @@ const ATTACK: Record<string, { clips: readonly string[]; dur: number }> = {
   summon: { clips: ['skillPowerUp', 'castBuff'], dur: 1.6 },
   charge: { clips: ['sprint', 'run'], dur: 0.9 },
   pounce: { clips: ['jump', 'kick'], dur: 0.9 },
+  // The new boss moves: ground markers and rings are cast with a power-up or a quake, a cone is breathed or blasted out, a line is struck down.
+  rain: { clips: ['skillPowerUp', 'castBuff', 'skillBlast'], dur: 1.4 },
+  line: { clips: ['heavyAttack', 'skillQuake', 'attack'], dur: 1.2 },
+  nova: { clips: ['skillQuake', 'skillPowerUp', 'heavyAttack'], dur: 1.2 },
+  cone: { clips: ['skillBlast', 'skillProjectile', 'staffCast'], dur: 1.3 },
 };
 const first = (names: readonly string[], has: (c: string) => boolean): string => names.find(has) ?? names[names.length - 1];
 

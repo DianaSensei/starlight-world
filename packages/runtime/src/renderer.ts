@@ -1,4 +1,5 @@
-import type { Monster } from '@starlight/sim/world/monsters';
+import type { Hazard, Monster } from '@starlight/sim/world/monsters';
+import { ELEMENT, drawHazards, elementOf } from './bossFx';
 import { realHeight } from './realChars';
 import { roundRectPath } from './roundRect';
 import type { Chest } from './chests';
@@ -14,7 +15,7 @@ import { cycleDuration, frameAt } from './anim/clip';
 import { IDLE_SPEED } from './anim/motion';
 import { CHARACTER_SHEETS, proceduralAnim, sheetAnim, type CharacterAnim } from './characters';
 import { dayIndexOf, timeOf } from '@starlight/sim/clock';
-import { CONTENT, type Content } from '@starlight/content/content';
+import { CONTENT, type AttackElement, type Content } from '@starlight/content/content';
 import { minutesLeft, nodeAt, nodeRegenLeftMs, rainAreasToday, weatherToday, type VillageState } from '@starlight/sim/village';
 import { areaAt } from '@starlight/sim/weather';
 import { parcelUnlockStage } from '@starlight/sim/social';
@@ -116,7 +117,9 @@ export interface FrameState {
   /** Treasure chests in the wilds (game/chests.ts). */
   chests?: readonly Chest[];
   /** Bolts in flight (monsters' ranged attacks). */
-  projectiles?: readonly { x: number; y: number }[];
+  projectiles?: readonly { x: number; y: number; atk?: { fx?: string } }[];
+  /** What the bosses have left on the ground: markers, rings, pools (sim/world/monsters.ts). */
+  hazards?: readonly Hazard[];
   /** The player's combat buffs (seconds left) and roll invulnerability. */
   buffs?: { guard: number; rally: number; invuln: number; parry?: number; haste?: number };
   /** The body's current action (a swing, a roll, a flinch…) and how far along it is (0–1). */
@@ -172,6 +175,10 @@ const ATTACK_STYLE: Record<string, { rgb: string; icon: string; name: string }> 
   bolt: { rgb: '170,130,255', icon: '✦', name: 'Bắn' },
   volley: { rgb: '170,130,255', icon: '✦✦', name: 'Bắn loạt' },
   summon: { rgb: '140,90,255', icon: '☠', name: 'Triệu hồi' },
+  rain: { rgb: '255,120,60', icon: '☄', name: 'Mưa đòn' },
+  line: { rgb: '255,150,60', icon: '⇶', name: 'Nứt đất' },
+  nova: { rgb: '255,200,80', icon: '◎', name: 'Sóng chấn' },
+  cone: { rgb: '255,110,40', icon: '◣', name: 'Phun' },
 };
 
 const NPC_PALETTES: Record<string, Palette> = {
@@ -1169,6 +1176,7 @@ export class Renderer {
       list.push({ depth: p.depth, kind: 10, index: i });
     }
     st.projectiles?.forEach((p, i) => list.push({ depth: p.x + p.y + 0.04, kind: 11, index: i }));
+    if (st.hazards?.length) list.push({ depth: -1e5, kind: 12, index: 0 }); // on the ground, under everything standing on it
     st.chests?.forEach((c, i) => list.push({ depth: c.x + c.y + 0.02, kind: 9, index: i }));
     st.world.gates.forEach((g, i) => {
       if (st.world.openStage < g.stage) for (let y = g.y0; y <= g.y1; y++) list.push({ depth: g.x0 + y + 0.5, kind: 8, index: i * 100 + (y - g.y0) });
@@ -1363,25 +1371,30 @@ export class Renderer {
             ctx.font = `bold ${14 * this.textScale}px ${GAME_MONO}`;
             ctx.textAlign = 'center';
             const style = ATTACK_STYLE[m.atk?.type ?? 'swing'] ?? ATTACK_STYLE.swing;
-            ctx.fillStyle = `rgb(${style.rgb})`;
+            ctx.fillStyle = `rgb(${elementOf(m.atk)?.rgb ?? style.rgb})`;
             ctx.strokeStyle = 'rgba(10,6,6,0.9)';
             ctx.lineWidth = 3 * S;
-            const label = `${style.icon} ${style.name}`;
+            const label = `${style.icon} ${m.atk?.name ?? style.name}`;
             ctx.strokeText(label, X(sp.x), Y(sp.y) - top - 8 * S);
             ctx.fillText(label, X(sp.x), Y(sp.y) - top - 8 * S);
           }
           break;
         }
+        case 12: {
+          drawHazards(ctx, st.hazards!, X, Y, S, st.time);
+          break;
+        }
         case 11: {
           const b = st.projectiles![d.index];
+          const el = b.atk?.fx ? ELEMENT[b.atk.fx as AttackElement] : undefined;
           const sp = tileToScreen(b.x, b.y);
           const x = X(sp.x);
           const y = Y(sp.y) - 18 * S;
           ctx.globalCompositeOperation = 'lighter';
           const g = ctx.createRadialGradient(x, y, 0, x, y, 11 * S);
           g.addColorStop(0, 'rgba(255,255,255,0.95)');
-          g.addColorStop(0.35, 'rgba(180,140,255,0.8)');
-          g.addColorStop(1, 'rgba(120,80,220,0)');
+          g.addColorStop(0.35, el ? `rgba(${el.rgb},0.85)` : 'rgba(180,140,255,0.8)');
+          g.addColorStop(1, el ? `rgba(${el.rgb},0)` : 'rgba(120,80,220,0)');
           ctx.fillStyle = g;
           ctx.beginPath();
           ctx.arc(x, y, 11 * S, 0, Math.PI * 2);
@@ -1917,7 +1930,7 @@ export class Renderer {
       const p = tileToScreen(x, y);
       return [X(p.x), Y(p.y)] as const;
     };
-    const rgb = (ATTACK_STYLE[a.type] ?? ATTACK_STYLE.swing).rgb;
+    const rgb = elementOf(a)?.rgb ?? (ATTACK_STYLE[a.type] ?? ATTACK_STYLE.swing).rgb;
     // light fill: the ring is drawn over the monster's 3D body, so a heavy fill hid the very thing you must watch
     const fill = `rgba(${rgb},${0.05 + 0.12 * k})`;
     const edge = `rgba(${rgb},0.95)`;
@@ -2005,6 +2018,63 @@ export class Renderer {
           ctx.lineTo(x1, y1);
           ctx.stroke();
         }
+        ctx.setLineDash([]);
+        break;
+      }
+      case 'nova': {
+        // The whole reach is shown at once (faint) with the ring's start filling out to it: step out of the band or roll through it.
+        const [cx, cy] = at(m.x, m.y);
+        ctx.setLineDash([6 * S, 5 * S]);
+        circle(cx, cy, a.radius ?? 5);
+        ctx.setLineDash([]);
+        break;
+      }
+      case 'cone': {
+        const reach = (a.radius ?? 4) + 0.35;
+        const base = Math.atan2(m.ay - m.y, m.ax - m.x);
+        const arc = a.arc ?? 1;
+        const edgePts: (readonly [number, number])[] = [];
+        for (let i = 0; i <= 14; i++) edgePts.push(at(m.x + Math.cos(base - arc / 2 + (arc * i) / 14) * reach, m.y + Math.sin(base - arc / 2 + (arc * i) / 14) * reach));
+        const wedge = (f: number) => {
+          const o = at(m.x, m.y);
+          ctx.beginPath();
+          ctx.moveTo(o[0], o[1]);
+          for (const [px, py] of edgePts) ctx.lineTo(o[0] + (px - o[0]) * f, o[1] + (py - o[1]) * f);
+          ctx.closePath();
+        };
+        wedge(1);
+        ctx.fill();
+        ctx.stroke();
+        wedge(k);
+        ctx.fill();
+        break;
+      }
+      case 'rain': {
+        // Where the markers will fall: a loose ring around where you stand now, closing in as the cast ends.
+        const [cx, cy] = at(m.ax, m.ay);
+        ctx.setLineDash([4 * S, 5 * S]);
+        circle(cx, cy, (a.scatter ?? 3) + (a.radius ?? 1.4) * 0.6);
+        ctx.setLineDash([]);
+        break;
+      }
+      case 'line': {
+        const dx = m.ax - m.x;
+        const dy = m.ay - m.y;
+        const l = Math.hypot(dx, dy) || 1;
+        const ux = dx / l;
+        const uy = dy / l;
+        const len = (a.count ?? 5) * (a.dist ?? 1.6);
+        const hw = (a.radius ?? 1) * 0.9;
+        const px = -uy * hw;
+        const py = ux * hw;
+        const pts = [at(m.x + px, m.y + py), at(m.x + ux * len + px, m.y + uy * len + py), at(m.x + ux * len - px, m.y + uy * len - py), at(m.x - px, m.y - py)];
+        ctx.setLineDash([5 * S, 4 * S]);
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         ctx.setLineDash([]);
         break;
       }

@@ -18,6 +18,7 @@ import { pickNodeSpot } from '@starlight/sim/world/nodeSpots';
 import { ChestField, type Chest } from './chests';
 import { CONTENT } from '@starlight/content/content';
 import { ROOK_EVERY, ROOK_RANGE, ROOK_SHARE, bossAvailable, damageDealt, damageTaken, effectSum, scaleSkill, skillLevelOf } from '@starlight/sim/combat';
+import { ELEMENT, elementOf } from './bossFx';
 import { PIXEL_SCALE, initialQuality, nativeScale, liteByDefault, qualityScales, setLiteMode, stepQuality, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
@@ -202,7 +203,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     const SEEK_RANGE = 4.6;
     // Combat state: skill cooldowns, buffs, the combo chain, the roll, hit-stop (a freeze of a few frames on impact).
     const cd: Record<string, number> = {};
-    const buff = { guard: 0, guardReduce: 0, rally: 0, rallyMult: 1, invuln: 0, parry: 0, parryMult: 1.5, haste: 0, hasteMult: 1 };
+    const buff = { guard: 0, guardReduce: 0, rally: 0, rallyMult: 1, invuln: 0, parry: 0, parryMult: 1.5, haste: 0, hasteMult: 1, slow: 0, burn: 0, burnKind: '', burnTick: 0 };
     const combo = { n: 0, t: 0 };
     let dodgeCd = 0;
     /** The body's current action, for the animation: swing/thrust/spin/smash (attacks), roll, hurt, cast. */
@@ -264,34 +265,79 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         return !!v && bossAvailable(v, k, CONTENT);
       },
       onBurnKill: (m) => defeated(m),
-      onEvent: (kind, m, atk) => {
+      onEvent: (kind, m, atk, at) => {
         const fx = renderer.cfx;
         const big = !!CONTENT.combat.monsters[m.kind].boss;
-        if (kind === 'fire') fx.pop(m, '#c9a8ff', 0.8);
+        const el = elementOf(atk);
+        const col = el?.hex ?? '#ff8a5b';
+        if (kind === 'fire') fx.pop(m, el?.hex ?? '#c9a8ff', 0.8);
         else if (kind === 'slam') {
           const r = (atk?.radius ?? 1.5) + 0.2;
-          fx.ring(m, r, '#ff8a5b', 0.45);
-          fx.burst(m, '#c9b18a', big ? 14 : 8, 110, 40, 0.5, 2.4);
+          fx.ring(m, r, col, 0.45);
+          fx.burst(m, el?.glow ?? '#c9b18a', big ? 14 : 8, 110, 40, 0.5, 2.4);
           fx.kick(big ? 6 : 3);
-        } else if (kind === 'swing') fx.pop(m, '#ffd0c0', 0.7);
-        else if (kind === 'leap' || kind === 'dash') fx.burst(m, '#d8d2c0', 6, 60, 30, 0.35, 2);
-        else if (kind === 'summon') {
+        } else if (kind === 'swing') fx.pop(m, el?.glow ?? '#ffd0c0', 0.7);
+        else if (kind === 'leap' || kind === 'dash') fx.burst(m, el?.glow ?? '#d8d2c0', 6, 60, 30, 0.35, 2);
+        else if (kind === 'blast') {
+          // A marker bursts: a flash and a ring on the spot, grit or sparks thrown up, a light shake for the big ones.
+          const p = at ?? m;
+          fx.pop(p, el?.glow ?? '#fff', 1.3);
+          fx.ring(p, (atk?.radius ?? 1.4) + 0.3, col, 0.4);
+          fx.burst(p, col, 9, 90, 70, 0.5, 2.4);
+          if (atk?.fx === 'rock') fx.burst(p, '#8a7a66', 6, 60, 90, 0.6, 3);
+          fx.kick(2.5);
+        } else if (kind === 'nova') {
+          fx.ring(m, 2.2, col, 0.5);
+          fx.burst(m, el?.glow ?? '#fff', 12, 120, 40, 0.5, 2.4);
+          fx.kick(5);
+        } else if (kind === 'cone') {
+          // A breath: a crescent sent out along the aim and a trail of sparks down its length.
+          const dx = m.ax - m.x;
+          const dy = m.ay - m.y;
+          const l = Math.hypot(dx, dy) || 1;
+          const reach = atk?.radius ?? 4;
+          fx.wave(m, dx, dy, reach, col, 0.4);
+          for (let i = 1; i <= 4; i++) fx.burst({ x: m.x + (dx / l) * (reach * i) / 4, y: m.y + (dy / l) * (reach * i) / 4 }, i % 2 ? col : el?.glow ?? '#fff', 7, 80, 30, 0.45, 2.6);
+          fx.kick(4);
+        } else if (kind === 'roar') {
+          if (atk) fx.pop(m, el?.glow ?? '#fff', 1);
+          else {
+            // A boss notices you: it roars (shake, a ring, a short flash).
+            fx.ring(m, 3.2, '#ffd9a0', 0.8);
+            fx.kick(7);
+            fx.white = Math.max(fx.white, 0.25);
+            renderer.floatText('Gầm!', '#ffd9a0', m, true);
+          }
+        } else if (kind === 'summon') {
           fx.ring(m, 2.2, '#b48cff', 0.6);
           renderer.floatText('Triệu hồi!', '#c9a8ff', m, true);
         } else if (kind === 'enrage') {
-          fx.ring(m, 3, '#ff3b3b', 0.7);
-          fx.kick(8);
-          fx.white = 0.6;
-          renderer.floatText('Nổi điên!', '#ff5a4a', m, true);
+          const last = m.stage > 1;
+          fx.ring(m, last ? 4.5 : 3, '#ff3b3b', 0.7);
+          fx.kick(last ? 10 : 8);
+          fx.white = last ? 0.9 : 0.6;
+          renderer.floatText(last ? 'Cuồng nộ!' : 'Nổi điên!', '#ff5a4a', m, true);
         } else if (kind === 'stagger') {
           fx.pop(m, '#ffe9a3', 1.1);
           renderer.floatText('Choáng!', '#ffe9a3', m);
         }
       },
-      onHit: (m, mult) => {
+      onHit: (m, mult, atk, tick) => {
         const v = farmRef?.current?.village;
         if (!v) return;
         const fx = renderer.cfx;
+        // One beat of damage from standing in a pool: quiet (no shake or freeze), a roll or a parry window still saves you.
+        if (tick) {
+          if (buff.invuln > 0) return;
+          const g = buff.guard > 0 ? buff.guardReduce : 0;
+          const dmg = Math.max(1, Math.round(damageTaken(v, m.kind, CONTENT) * mult * (1 - g)));
+          renderer.floatText(`-${dmg}`, elementOf(atk)?.hex ?? '#ff6b5b', player);
+          fx.burst(player, elementOf(atk)?.hex ?? '#ff6b5b', 4, 50, 40);
+          fx.hurt = Math.max(fx.hurt, 0.25);
+          if (atk?.status === 'slow') buff.slow = Math.max(buff.slow, 1);
+          live.current.onHurt?.(m.kind, g, mult);
+          return;
+        }
         // A parry turns the blow back on whoever threw it.
         if (buff.parry > 0) {
           buff.parry = 0;
@@ -330,6 +376,16 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         hitStop = Math.max(hitStop, boss ? 0.09 : 0.06);
         setPose('hurt', 0.3, screenAngle(m.x - player.x, m.y - player.y));
         live.current.onHurt?.(m.kind, g, mult);
+        // What the attack leaves on you: a burn that keeps biting, or a chill that slows your steps.
+        if (atk?.status === 'burn') {
+          buff.burn = Math.max(buff.burn, atk.statusSec ?? 3);
+          buff.burnKind = m.kind;
+          if (buff.burnTick <= 0) buff.burnTick = 1;
+          renderer.floatText('Cháy!', ELEMENT.fire.hex, player);
+        } else if (atk?.status === 'slow') {
+          buff.slow = Math.max(buff.slow, atk.statusSec ?? 2);
+          renderer.floatText(atk.fx === 'poison' ? 'Dính nhầy!' : 'Chậm!', elementOf(atk)?.hex ?? '#7fd0ff', player);
+        }
       },
     };
     /** One blow lands: damage, impact effects, shake and a hit-stop scaled to how hard it was. */
@@ -1277,10 +1333,31 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       const def = st && CONTENT.building.buildables[st.kind];
       // Uphill is slower, downhill a little faster.
       const slope = hasHills ? Math.max(0.65, Math.min(1.25, 1 - 0.55 * slopeAlong(player.x, player.y, dir.x, dir.y))) : 1;
-      if (def?.speed) return def.speed * slope;
-      return (world.ground[ty]?.[tx] === 'stone' ? 1.1 : 1) * slope;
+      // Chilled or stuck in a pool (a boss's slow): slower on foot.
+      const chill = buff.slow > 0 ? 0.6 : 1;
+      if (def?.speed) return def.speed * slope * chill;
+      return (world.ground[ty]?.[tx] === 'stone' ? 1.1 : 1) * slope * chill;
     };
 
+    // Dev builds only: a handle for staging a fight (tests and screenshots): `__starlight.fight('ember_drake', 'breath')`.
+    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) {
+      (window as unknown as { __starlight?: unknown }).__starlight = {
+        field,
+        player,
+        buff,
+        /** Puts the hero 5 tiles from a fresh boss, which starts winding up the attack with this id. */
+        fight(kind: string, attack?: string, dx = 5, dy = 0) {
+          const m = field.spawnAt(kind, player.x + dx, player.y + dy);
+          if (m && attack) {
+            const def = CONTENT.combat.monsters[kind];
+            const list = [...def.attacks]; for (let st = def.enrage; st; st = st.then) list.push(...st.attacks);
+            const a = list.find((x) => x.id === attack);
+            if (a) { m.state = 'windup'; m.atk = a; m.wt = m.t = a.windup; m.ax = player.x; m.ay = player.y; }
+          }
+          return m;
+        },
+      };
+    }
     const step = (dt: number) => {
       updateView(dt);
       const wasMoving = player.moving;
@@ -1318,6 +1395,17 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       buff.parry = Math.max(0, buff.parry - dt);
       buff.haste = Math.max(0, buff.haste - dt);
       buff.invuln = Math.max(0, buff.invuln - dt);
+      buff.slow = Math.max(0, buff.slow - dt);
+      if (buff.burn > 0) {
+        // Burning: a small bite every second until it burns out (a roll through water is not modelled; it just ends).
+        buff.burn = Math.max(0, buff.burn - dt);
+        buff.burnTick -= dt;
+        if (buff.burnTick <= 0) {
+          buff.burnTick = 1;
+          renderer.cfx.burst(player, ELEMENT.fire.hex, 5, 50, 60, 0.5, 2);
+          live.current.onHurt?.(buff.burnKind, 0, 0.12);
+        }
+      }
       const startX = player.x;
       const startY = player.y;
       const keys = keysRef.current;
@@ -1619,7 +1707,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         const f = what ? footprintOf(what, CONTENT, placement.rot) : null;
         if (!what || !t || !f || !farm2) return null;
         return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: canBuildAt(world, farm2.village, what, t.x, t.y, placement.rot).ok };
-      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur }, focusMonster: kbMode ? focusMonster : null, world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target, focus: kbMode ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
+      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, hazards: field.hazards, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur }, focusMonster: kbMode ? focusMonster : null, world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target, focus: kbMode ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
       const work = performance.now() - t0;
 
       // `canvas.dataset.forceScale` (settable from DevTools) pins the render
