@@ -11,7 +11,7 @@
  */
 import type { Vec2 } from '../data/model';
 import type { Rng } from '../rng';
-import type { MonsterAttackDef, MonsterDef, SpawnZoneDef } from '@starlight/content/content';
+import type { MonsterAttackDef, MonsterDef, MonsterStageDef, SpawnZoneDef } from '@starlight/content/content';
 import { sideOf } from './iso';
 import { findPath, walkable, type World } from './world';
 
@@ -59,6 +59,12 @@ export interface Monster {
   /** Poise damage taken lately; at the threshold it staggers. */
   poise: number;
   enraged: boolean;
+  /** Fight stage: 0 normal, 1 the first `enrage`, 2 its `then`, and so on. */
+  stage: number;
+  /** Straight runs (leaps, dashes) still to come in the current attack. */
+  rep: number;
+  /** It has already roared at the player this aggro. */
+  roared: boolean;
   /** Direction and speed of the current leap/dash. */
   dx: number;
   dy: number;
@@ -81,6 +87,32 @@ export interface Bolt {
   life: number;
   mult: number;
   from: Monster;
+  atk?: MonsterAttackDef;
+}
+
+/**
+ * Something a boss leaves on the ground: a marker that bursts after its fuse (`blast`), a ring spreading outward
+ * (`ring`, hits once as it passes) or ground that keeps hurting (`pool`).
+ */
+export interface Hazard {
+  kind: 'blast' | 'ring' | 'pool';
+  x: number;
+  y: number;
+  /** Radius of the blast or pool; for a ring the current radius. */
+  r: number;
+  /** Seconds to burst (blast), life left (pool), or the ring's furthest radius minus the current one is `max - r`. */
+  t: number;
+  /** The fuse it started with, for drawing how close it is. */
+  fuse: number;
+  max: number;
+  thick: number;
+  speed: number;
+  /** Damage multiplier of the burst, and of each tick of a pool. */
+  mult: number;
+  tick: number;
+  hit: boolean;
+  from: Monster;
+  atk: MonsterAttackDef;
 }
 
 /** A zone's `when`: a story flag set (to a value), or the player in / out of a faction (the flags carry the faction id). */
@@ -92,18 +124,18 @@ export function zoneWhen(w: { flag?: string; is?: string; faction?: string; notF
   return true;
 }
 
-export type MonsterEvent = 'fire' | 'slam' | 'swing' | 'leap' | 'dash' | 'summon' | 'enrage' | 'stagger';
+export type MonsterEvent = 'fire' | 'slam' | 'swing' | 'leap' | 'dash' | 'summon' | 'enrage' | 'stagger' | 'roar' | 'blast' | 'nova' | 'cone';
 
 export interface MonsterEnv {
   night: boolean;
   /** Whether this boss is around today. */
   bossAvailable(kind: string): boolean;
-  /** An attack landed on the player (`mult`: its damage multiplier). */
-  onHit(m: Monster, mult: number): void;
+  /** An attack landed on the player (`mult`: its damage multiplier; `tick`: one beat of damage from standing in a pool). */
+  onHit(m: Monster, mult: number, atk?: MonsterAttackDef, tick?: boolean): void;
   /** A monster died of burns or bleeding. */
   onBurnKill(m: Monster): void;
   /** Something visible happened (for effects and sound). */
-  onEvent?(kind: MonsterEvent, m: Monster, atk?: MonsterAttackDef): void;
+  onEvent?(kind: MonsterEvent, m: Monster, atk?: MonsterAttackDef, at?: Vec2): void;
 }
 
 const ACTIVE_RANGE = 45;
@@ -114,6 +146,7 @@ const POISE_BASE = 9;
 export class MonsterField {
   list: Monster[] = [];
   bolts: Bolt[] = [];
+  hazards: Hazard[] = [];
   private nextId = 1;
   /** Per zone: seconds until it may spawn again. */
   private cooldown: number[];
@@ -152,7 +185,7 @@ export class MonsterField {
     return {
       id: this.nextId++, kind, zone, owner, x, y, hp: def.hp, maxHp: def.hp, state, t: state === 'idle' ? 1 + this.seed() * 2 : 0, goal: null, facing: 1,
       hitT: 0, phase: this.seed() * 4, stun: 0, recoil: 0, burn: 0, burnT: 0, bleed: 0, bleedT: 0, kx: 0, ky: 0, strafe: this.seed() < 0.5 ? 1 : -1, ax: 0, ay: 0,
-      atk: null, wt: 0, cds: {}, poise: 0, enraged: false, dx: 0, dy: 0, v: 0, hitDone: false, stuck: 0, path: null, pathT: 0, clock: this.seed() * 6,
+      atk: null, wt: 0, cds: {}, poise: 0, enraged: false, stage: 0, rep: 0, roared: false, dx: 0, dy: 0, v: 0, hitDone: false, stuck: 0, path: null, pathT: 0, clock: this.seed() * 6,
     };
   }
 
@@ -177,10 +210,25 @@ export class MonsterField {
     }
   }
 
-  /** The attacks this monster can use now (enraged ones add theirs). */
+  /** The stages of a boss fight in order (the first is `enrage`, then its `then` chain). */
+  private stages(m: Monster): MonsterStageDef[] {
+    const out: MonsterStageDef[] = [];
+    for (let s = this.defs[m.kind].enrage; s; s = s.then) out.push(s);
+    return out;
+  }
+
+  /** The stage the monster is in now, or undefined in the first, calm one. */
+  private stageOf(m: Monster): MonsterStageDef | undefined {
+    return m.stage > 0 ? this.stages(m)[m.stage - 1] : undefined;
+  }
+
+  /** The attacks this monster can use now: its own, plus each stage's, minus what a stage drops. */
   private attacksOf(m: Monster): MonsterAttackDef[] {
     const def = this.defs[m.kind];
-    return m.enraged && def.enrage ? [...def.attacks, ...def.enrage.attacks] : def.attacks;
+    if (m.stage === 0) return def.attacks;
+    const st = this.stages(m).slice(0, m.stage);
+    const dropped = new Set(st.flatMap((x) => x.drop ?? []));
+    return [...def.attacks, ...st.flatMap((x) => x.attacks)].filter((a) => !dropped.has(a.id));
   }
 
   /** Clear straight line between two points (sampled), for deciding to walk direct or plan a route. */
@@ -276,10 +324,20 @@ export class MonsterField {
   }
 
   private checkEnrage(m: Monster, env?: MonsterEnv): void {
-    const e = this.defs[m.kind].enrage;
-    if (e && !m.enraged && m.state !== 'dead' && m.hp / m.maxHp <= e.at) {
+    if (m.state === 'dead') return;
+    const next = this.stages(m)[m.stage];
+    if (next && m.hp / m.maxHp <= next.at) {
+      m.stage++;
       m.enraged = true;
+      // A stage shift cuts the move in progress and clears the markers it left: a clean breath before the harder phase.
+      if (m.stage > 1) {
+        m.state = 'recover';
+        m.t = 1;
+        m.atk = null;
+        this.hazards = this.hazards.filter((h) => h.from !== m);
+      }
       env?.onEvent?.('enrage', m);
+      this.checkEnrage(m, env);
     }
   }
 
@@ -309,12 +367,17 @@ export class MonsterField {
     const def = this.defs[m.kind];
     m.atk = a;
     m.state = 'windup';
-    m.wt = m.t = a.windup * (m.enraged && def.enrage ? def.enrage.windup : 1);
+    m.wt = m.t = a.windup * (this.stageOf(m)?.windup ?? 1);
+    m.rep = a.repeat ?? 0;
     m.ax = player.x;
     m.ay = player.y;
     m.cds[a.id] = a.cd ?? 0;
     m.hitDone = false;
     { const sd = sideOf(player.x - m.x, player.y - m.y); if (Math.abs(sd) > 0.1) m.facing = sd > 0 ? 1 : -1; }
+  }
+
+  private addBlast(m: Monster, a: MonsterAttackDef, x: number, y: number, fuse: number): void {
+    this.hazards.push({ kind: 'blast', x, y, r: a.radius ?? 1.4, t: fuse, fuse, max: 0, thick: 0, speed: 0, mult: a.mult ?? 1, tick: 0, hit: false, from: m, atk: a });
   }
 
   /** The windup ends: the attack happens. */
@@ -335,7 +398,7 @@ export class MonsterField {
       case 'swing':
       case 'slam': {
         env.onEvent?.(a.type === 'slam' ? 'slam' : 'swing', m, a);
-        if (d <= (a.radius ?? def.range) + 0.35) env.onHit(m, mult);
+        if (d <= (a.radius ?? def.range) + 0.35) env.onHit(m, mult, a);
         recover();
         break;
       }
@@ -369,9 +432,50 @@ export class MonsterField {
         for (let i = 0; i < n; i++) {
           const ang = n === 1 ? base : base - spread / 2 + (spread * i) / (n - 1);
           const sp = a.speed ?? 6;
-          this.bolts.push({ x: m.x, y: m.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 1.7, mult, from: m });
+          this.bolts.push({ x: m.x, y: m.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 1.7, mult, from: m, atk: a });
         }
         env.onEvent?.('fire', m, a);
+        recover();
+        break;
+      }
+      case 'rain': {
+        // Markers drop around you (the first right on you), each bursting after its own fuse, one after another.
+        const n = Math.max(1, Math.round(a.count ?? 3));
+        for (let i = 0; i < n; i++) {
+          const ang = this.seed() * Math.PI * 2;
+          const rad = i === 0 ? 0 : (0.4 + this.seed() * 0.6) * (a.scatter ?? 3);
+          this.addBlast(m, a, _player.x + Math.cos(ang) * rad, _player.y + Math.sin(ang) * rad, (a.fuse ?? 1) + i * (a.gap ?? 0.25));
+        }
+        env.onEvent?.('roar', m, a);
+        recover();
+        break;
+      }
+      case 'line': {
+        // A row of bursts marching from the boss toward where you stood.
+        const g = aim();
+        const n = Math.max(1, Math.round(a.count ?? 5));
+        const step = a.dist ?? 1.6;
+        for (let i = 0; i < n; i++) this.addBlast(m, a, m.x + g.dx * step * (i + 1), m.y + g.dy * step * (i + 1), (a.fuse ?? 0.7) + i * (a.gap ?? 0.14));
+        env.onEvent?.('roar', m, a);
+        recover();
+        break;
+      }
+      case 'nova': {
+        this.hazards.push({ kind: 'ring', x: m.x, y: m.y, r: 0.5, t: 0, fuse: 0, max: a.radius ?? 5, thick: a.thick ?? 0.9, speed: a.speed ?? 6, mult, tick: 0, hit: false, from: m, atk: a });
+        env.onEvent?.('nova', m, a);
+        recover();
+        break;
+      }
+      case 'cone': {
+        const g = aim();
+        const reach = (a.radius ?? 4) + 0.35;
+        const px = _player.x - m.x;
+        const py = _player.y - m.y;
+        const dist = Math.hypot(px, py);
+        let diff = Math.abs(Math.atan2(py, px) - Math.atan2(g.dy, g.dx));
+        if (diff > Math.PI) diff = Math.PI * 2 - diff;
+        env.onEvent?.('cone', m, a);
+        if (dist <= reach && (dist < 0.8 || diff <= (a.arc ?? 1) / 2)) env.onHit(m, mult, a);
         recover();
         break;
       }
@@ -476,11 +580,12 @@ export class MonsterField {
       }
       const d = Math.hypot(player.x - m.x, player.y - m.y);
       m.phase = (m.phase + dt * 2.5) % 4;
-      const spd = def.speed * (m.enraged && def.enrage ? def.enrage.speed : 1);
+      const spd = def.speed * (this.stageOf(m)?.speed ?? 1);
       switch (m.state) {
         case 'idle': {
           if (inWilds && d < def.aggro) {
             m.state = 'chase';
+            if (def.boss && !m.roared) (m.roared = true), env.onEvent?.('roar', m);
             break;
           }
           m.t -= dt;
@@ -551,12 +656,22 @@ export class MonsterField {
           m.phase = (m.phase + dt * 14) % 4;
           if (a.type === 'charge' && !m.hitDone && d <= (a.width ?? 1) / 2 + 0.45 + (this.defs[m.kind].scale ?? 1) * 0.15) {
             m.hitDone = true;
-            env.onHit(m, a.mult ?? 1);
+            env.onHit(m, a.mult ?? 1, a);
           }
           if (m.t <= 0 || !ok) {
             if (a.type === 'pounce') {
               env.onEvent?.('slam', m, a);
-              if (d <= (a.radius ?? def.range + 0.45) + 0.2) env.onHit(m, a.mult ?? 1);
+              if (d <= (a.radius ?? def.range + 0.45) + 0.2) env.onHit(m, a.mult ?? 1, a);
+            }
+            if ((a.type === 'pounce' || a.type === 'charge') && m.rep > 0 && ok) {
+              // A run of leaps or dashes: it turns on you and goes again after a short beat, fast enough to read as a combo.
+              m.rep--;
+              m.state = 'windup';
+              m.wt = m.t = Math.max(0.15, (a.chain ?? 0.35) * (this.stageOf(m)?.windup ?? 1));
+              m.ax = player.x;
+              m.ay = player.y;
+              m.hitDone = false;
+              break;
             }
             m.state = 'recover';
             m.t = a.recover;
@@ -577,6 +692,41 @@ export class MonsterField {
         }
       }
     }
+    // Ground the bosses leave: markers burst, rings sweep outward, pools keep hurting.
+    for (const h of this.hazards) {
+      if (h.from.state === 'dead') {
+        h.t = 0;
+        h.kind = 'pool';
+        h.max = -1; // marks it gone
+        continue;
+      }
+      const dp = Math.hypot(player.x - h.x, player.y - h.y);
+      if (h.kind === 'blast') {
+        h.t -= dt;
+        if (h.t <= 0) {
+          env.onEvent?.('blast', h.from, h.atk, { x: h.x, y: h.y });
+          if (dp <= h.r + 0.3) env.onHit(h.from, h.mult, h.atk);
+          if (h.atk.linger) (h.kind = 'pool'), (h.t = h.atk.linger), (h.tick = 0.5);
+          else h.max = -1;
+        }
+      } else if (h.kind === 'ring') {
+        h.r += h.speed * dt;
+        if (!h.hit && Math.abs(dp - h.r) <= h.thick / 2 + 0.3) {
+          h.hit = true;
+          env.onHit(h.from, h.mult, h.atk);
+        }
+        if (h.r >= h.max) h.max = -1;
+      } else {
+        h.t -= dt;
+        h.tick -= dt;
+        if (h.tick <= 0) {
+          h.tick = 0.5;
+          if (dp <= h.r + 0.1) env.onHit(h.from, h.atk.dot ?? 0.4, h.atk, true);
+        }
+        if (h.t <= 0) h.max = -1;
+      }
+    }
+    this.hazards = this.hazards.filter((h) => h.max !== -1 && Math.abs(h.x - player.x) < FORGET_RANGE && Math.abs(h.y - player.y) < FORGET_RANGE);
     // Bolts fly straight, hit the player once, and die on walls.
     for (const b of this.bolts) {
       b.x += b.vx * dt;
@@ -584,7 +734,7 @@ export class MonsterField {
       b.life -= dt;
       if (!walkable(this.world, Math.round(b.x), Math.round(b.y))) b.life = 0;
       else if (Math.hypot(b.x - player.x, b.y - player.y) < 0.6) {
-        env.onHit(b.from, b.mult);
+        env.onHit(b.from, b.mult, b.atk);
         b.life = 0;
       }
     }
@@ -686,6 +836,8 @@ export class MonsterField {
 
   /** All monsters go home (after the player faints). */
   calm(): void {
+    this.hazards = [];
+    this.bolts = [];
     for (const m of this.list) if (m.state !== 'dead') (m.state = 'idle'), (m.goal = null), (m.atk = null);
   }
 }

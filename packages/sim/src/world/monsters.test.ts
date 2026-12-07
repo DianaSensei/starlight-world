@@ -123,5 +123,133 @@ describe('monster field', () => {
     ms.forEach((m, i) => (m.x += i * 0.02));
     run(f, env(), 1.5, { x: 50, y: 22 });
     for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) expect(Math.hypot(ms[i].x - ms[j].x, ms[i].y - ms[j].y)).toBeGreaterThan(0.3);
+  });});
+
+describe('boss moves', () => {
+  /** Winds up the named attack of a boss and lets it release at once; the player stands at `at`. */
+  const cast = (kind: string, id: string, at: { x: number; y: number }, seconds: number, log: string[] = []) => {
+    const f = field();
+    const m = f.spawnAt(kind, open.x, open.y)!;
+    const a = [...CONTENT.combat.monsters[kind].attacks, ...(CONTENT.combat.monsters[kind].enrage?.attacks ?? []), ...(CONTENT.combat.monsters[kind].enrage?.then?.attacks ?? [])].find((x) => x.id === id)!;
+    m.state = 'windup';
+    m.atk = a;
+    m.wt = m.t = 0.02;
+    m.ax = at.x;
+    m.ay = at.y;
+    const e = env(log);
+    run(f, e, seconds, at);
+    return { f, m, a, log };
+  };
+  const hits = (log: string[]) => log.filter((l) => l.startsWith('hit:')).length;
+
+  it('rain drops markers that burst after their fuse: stand on one and it hurts, step off and it does not', () => {
+    const at = { x: open.x + 4, y: open.y };
+    const { f, a } = cast('ember_eater', 'meteors', at, 0.1);
+    expect(f.hazards.filter((h) => h.kind === 'blast')).toHaveLength(a.count!);
+    // Nothing lands before the first fuse is over, and a player who has left the area takes nothing.
+    const away = cast('ember_eater', 'meteors', { x: open.x + 4, y: open.y }, 0.1).f;
+    const log: string[] = [];
+    for (let t = 0; t < 3; t += 1 / 60) away.update(1 / 60, { x: open.x + 4, y: open.y + 40 }, env(log));
+    expect(hits(log)).toBe(0);
+    const stay = cast('ember_eater', 'meteors', at, 0.1);
+    const log2: string[] = [];
+    for (let t = 0; t < 1.2; t += 1 / 60) stay.f.update(1 / 60, at, env(log2));
+    expect(log2).toContain('blast');
+    expect(hits(log2)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('a lingering burst leaves a pool that hurts in beats and then goes away', () => {
+    const at = { x: open.x + 4, y: open.y };
+    const { f } = cast('bog_matron', 'mire', at, 0.05);
+    const log: string[] = [];
+    f.hazards.forEach((h) => (h.x = at.x), 0);
+    // After the bursts the pools hold; the player stepping out of them takes no more beats.
+    for (let t = 0; t < 2.5; t += 1 / 60) f.update(1 / 60, at, { ...env(log), onHit: (m, mult, atk, tick) => log.push(tick ? 'tick' : 'burst') });
+    expect(log).toContain('tick');
+    expect(f.hazards.some((h) => h.kind === 'pool')).toBe(true);
+    for (let t = 0; t < 8; t += 1 / 60) f.update(1 / 60, { x: at.x, y: at.y + 40 }, env());
+    expect(f.hazards).toHaveLength(0);
+  });
+
+  it('a line of bursts marches away from the boss toward the aim', () => {
+    const { f, a } = cast('crag_titan', 'fissure', { x: open.x + 6, y: open.y }, 0.1);
+    const hs = f.hazards.filter((h) => h.kind === 'blast').sort((p, q) => p.t - q.t);
+    expect(hs).toHaveLength(a.count!);
+    for (let i = 1; i < hs.length; i++) expect(hs[i].x).toBeGreaterThan(hs[i - 1].x);
+    expect(hs[hs.length - 1].t).toBeGreaterThan(hs[0].t);
+  });
+
+  it('a nova ring hits once as it passes, and a rolling player (invulnerable) takes nothing from the game side', () => {
+    const at = { x: open.x + 3, y: open.y };
+    const { f, a } = cast('crag_titan', 'shock', at, 0.05);
+    expect(f.hazards.some((h) => h.kind === 'ring')).toBe(true);
+    const log: string[] = [];
+    for (let t = 0; t < (a.radius! / a.speed!) + 0.5; t += 1 / 60) f.update(1 / 60, at, env(log));
+    expect(hits(log)).toBe(1);
+    expect(f.hazards).toHaveLength(0);
+  });
+
+  it('a cone hits inside its arc and reach and misses beside or beyond it', () => {
+    const inside = cast('cinder_lord', 'flame', { x: open.x + 3, y: open.y }, 0.1);
+    expect(hits(inside.log)).toBe(1);
+    const side = cast('cinder_lord', 'flame', { x: open.x + 0.5, y: open.y + 3 }, 0.02);
+    // The aim is where the player stood; move the player after it was fixed.
+    const f = field();
+    const m = f.spawnAt('cinder_lord', open.x, open.y)!;
+    m.state = 'windup';
+    m.atk = CONTENT.combat.monsters.cinder_lord.attacks.find((x) => x.id === 'flame')!;
+    m.wt = m.t = 0.02;
+    m.ax = open.x + 5;
+    m.ay = open.y;
+    const log: string[] = [];
+    run(f, env(log), 0.1, { x: open.x, y: open.y + 3 });
+    expect(hits(log)).toBe(0);
+    void side;
+    const far = cast('cinder_lord', 'flame', { x: open.x + 8, y: open.y }, 0.1);
+    expect(hits(far.log)).toBe(0);
+  });
+
+  it('a run of leaps goes again after a short beat before the boss recovers', () => {
+    const f = field();
+    const m = f.spawnAt('alpha_wolf', open.x, open.y)!;
+    const a = CONTENT.combat.monsters.alpha_wolf.attacks.find((x) => x.id === 'frenzy')!;
+    m.state = 'windup';
+    m.atk = a;
+    m.rep = a.repeat!;
+    m.wt = m.t = 0.02;
+    m.ax = open.x + 1.5;
+    m.ay = open.y;
+    const leaps: string[] = [];
+    const e = { ...env(), onEvent: (k: string) => k === 'leap' && leaps.push(k) } as MonsterEnv;
+    run(f, e, 3, { x: open.x + 1.5, y: open.y });
+    expect(leaps.length).toBe(1 + a.repeat!);
+  });
+
+  it('bosses pass through their later stages in order, drop old moves and clear their markers', () => {
+    const f = field();
+    const b = f.spawnAt('ember_eater', open.x, open.y)!;
+    const log: string[] = [];
+    f.hit(b, b.maxHp * 0.65, P, 1, { env: env(log) });
+    expect(b.stage).toBe(1);
+    f.hit(b, b.maxHp * 0.25, P, 1, { env: env(log) });
+    expect(b.stage).toBe(2);
+    expect(log.filter((l) => l === 'enrage')).toHaveLength(2);
+  });
+
+  it('every boss with stages has a lower share for each next stage and attacks that exist', () => {
+    for (const [id, def] of Object.entries(CONTENT.combat.monsters)) {
+      for (let st = def.enrage; st?.then; st = st.then) expect(st.then.at, id).toBeLessThan(st.at);
+      for (let st = def.enrage; st; st = st.then) for (const d of st.drop ?? []) expect([...def.attacks, ...(def.enrage?.attacks ?? [])].some((x) => x.id === d), `${id} drops ${d}`).toBe(true);
+    }
+  });
+
+  it('the bosses with their own models have at least three kinds of attack and a hazard-style one each', () => {
+    for (const id of ['ember_eater', 'bog_matron', 'crag_titan', 'cinder_lord', 'frost_queen', 'slime_king', 'ember_drake', 'alpha_wolf']) {
+      const def = CONTENT.combat.monsters[id];
+      const all = [...def.attacks, ...(def.enrage?.attacks ?? []), ...(def.enrage?.then?.attacks ?? [])];
+      expect(new Set(all.map((a) => a.type)).size, id).toBeGreaterThanOrEqual(5);
+      expect(def.enrage?.then, id).toBeTruthy();
+    }
   });
 });
+

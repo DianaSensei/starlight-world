@@ -139,11 +139,26 @@ export interface MonsterDef {
   /** Flits about instead of walking straight. */
   erratic?: boolean;
   attacks: MonsterAttackDef[];
-  enrage?: { at: number; speed: number; windup: number; attacks: MonsterAttackDef[] };
+  /** A boss's later fight stages: below `at` of its health it speeds up, winds up faster and gains attacks (and may lose some: `drop`). `then` is the next stage below it. */
+  enrage?: MonsterStageDef;
 }
 
-export type MonsterAttackType = 'swing' | 'slam' | 'pounce' | 'charge' | 'bolt' | 'volley' | 'summon';
-export const ATTACK_TYPES: MonsterAttackType[] = ['swing', 'slam', 'pounce', 'charge', 'bolt', 'volley', 'summon'];
+export interface MonsterStageDef {
+  at: number;
+  speed: number;
+  windup: number;
+  attacks: MonsterAttackDef[];
+  /** Ids of attacks it stops using in this stage. */
+  drop?: string[];
+  /** The next stage, entered at a lower `at`. */
+  then?: MonsterStageDef;
+}
+
+export type MonsterAttackType = 'swing' | 'slam' | 'pounce' | 'charge' | 'bolt' | 'volley' | 'summon' | 'rain' | 'line' | 'nova' | 'cone';
+export const ATTACK_TYPES: MonsterAttackType[] = ['swing', 'slam', 'pounce', 'charge', 'bolt', 'volley', 'summon', 'rain', 'line', 'nova', 'cone'];
+/** The element of an attack: its colours, particles and the status it may leave. */
+export type AttackElement = 'fire' | 'frost' | 'rock' | 'poison' | 'void';
+export const ATTACK_ELEMENTS: AttackElement[] = ['fire', 'frost', 'rock', 'poison', 'void'];
 export interface MonsterAttackDef {
   id: string;
   type: MonsterAttackType;
@@ -171,6 +186,26 @@ export interface MonsterAttackDef {
   /** summon: monster id and the most that may be alive. */
   minion?: string;
   limit?: number;
+  /** Shown over the monster while it winds up (default: the type's name). */
+  name?: string;
+  /** Element of the effects (default: by type). */
+  fx?: AttackElement;
+  /** What a hit leaves on the player: burn (damage over time) or slow (seconds in `statusSec`). */
+  status?: 'burn' | 'slow';
+  statusSec?: number;
+  /** pounce/charge: how many more times it goes straight after the first, and the windup between them. */
+  repeat?: number;
+  chain?: number;
+  /** rain/line: blasts, seconds from marker to burst, seconds between blasts, how far from the player they fall (rain) or apart (line, tiles). */
+  fuse?: number;
+  gap?: number;
+  scatter?: number;
+  /** rain/line: seconds the ground stays dangerous after the burst, and the damage multiplier it deals each half second. */
+  linger?: number;
+  dot?: number;
+  /** nova: ring thickness (tiles); `speed` is how fast it spreads and `radius` how far. cone: the angle (rad) and `radius` the reach. */
+  thick?: number;
+  arc?: number;
 }
 
 export type SkillEffect = 'strike' | 'sweep' | 'dash' | 'guard' | 'heal' | 'rally' | 'stun' | 'wave' | 'lunge' | 'quake' | 'rend' | 'execute' | 'parry' | 'frenzy';
@@ -1143,13 +1178,21 @@ export function buildContent(
     if (!ATTACK_TYPES.includes(a.type)) throw new ContentError(`${where}: unknown attack type ${String(a.type)}`);
     num(a.windup, `${where}.windup`, 0.1);
     num(a.recover, `${where}.recover`);
-    for (const k of ['mult', 'min', 'max', 'cd', 'weight', 'radius', 'dist', 'len', 'width', 'speed', 'count', 'spread', 'limit'] as const) if (a[k] !== undefined) num(a[k], `${where}.${k}`);
+    for (const k of ['mult', 'min', 'max', 'cd', 'weight', 'radius', 'dist', 'len', 'width', 'speed', 'count', 'spread', 'limit', 'statusSec', 'repeat', 'chain', 'fuse', 'gap', 'scatter', 'linger', 'dot', 'thick', 'arc'] as const) if (a[k] !== undefined) num(a[k], `${where}.${k}`);
     if (a.type === 'summon' && !cj.monsters![a.minion ?? '']) throw new ContentError(`${where}: unknown minion ${String(a.minion)}`);
+    if (a.fx !== undefined && !ATTACK_ELEMENTS.includes(a.fx)) throw new ContentError(`${where}: unknown element ${String(a.fx)}`);
+    if (a.status !== undefined && a.status !== 'burn' && a.status !== 'slow') throw new ContentError(`${where}: unknown status ${String(a.status)}`);
+    if ((a.type === 'rain' || a.type === 'line') && !(a.radius && a.count)) throw new ContentError(`${where}: ${a.type} needs radius and count`);
+    if (a.type === 'nova' && !(a.radius && a.speed)) throw new ContentError(`${where}: nova needs radius and speed`);
+    if (a.type === 'cone' && !(a.radius && a.arc)) throw new ContentError(`${where}: cone needs radius and arc`);
   };
   for (const [id, m] of Object.entries(cj.monsters)) {
     if (!Array.isArray(m.attacks) || !m.attacks.length) throw new ContentError(`monster ${id}: needs at least one attack`);
     m.attacks.forEach((a) => attackOk(a, `monster ${id} attack ${a.id}`));
-    (m.enrage?.attacks ?? []).forEach((a) => attackOk(a, `monster ${id} enrage ${a.id}`));
+    for (let st = m.enrage, n = 1; st; st = st.then, n++) {
+      st.attacks.forEach((a) => attackOk(a, `monster ${id} stage ${n} ${a.id}`));
+      if (st.then && !(st.then.at < st.at)) throw new ContentError(`monster ${id}: stage ${n + 1} must start at a lower health share`);
+    }
     for (const k of ['weight', 'evade', 'scale', 'kite'] as const) if (m[k] !== undefined) num(m[k], `monster ${id}.${k}`);
   }
   const en = cj.enhance!;
