@@ -25,7 +25,7 @@ import { buildAnimal } from './farm3d';
 
 /** Residents who are small animals, and the figure each one wears. */
 const CREATURES: Record<string, string> = { hen: 'chicken', frog: 'frog' };
-import { buildMonster } from './monsters3d';
+import { buildMonster, monsterSig } from './monsters3d';
 import { Sky3D } from './sky3d';
 import { GroundWeather, type GroundWeatherTarget } from './weather3d';
 import { getZoom, groundHeight } from '@starlight/sim/world/iso';
@@ -500,6 +500,10 @@ export class Scene3D {
       }
       return buildHuman(spec);
     };
+  }
+  /** Part of a monster's cache key: changes when its own model has arrived. */
+  monsterSig(id: string): string {
+    return monsterSig(id);
   }
   monster(id: string, sprite: string, m: number): () => Character3D {
     return () => buildMonster(id, sprite, m);

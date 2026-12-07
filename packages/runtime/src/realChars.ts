@@ -44,7 +44,12 @@ const MODELS: Record<string, { file: string; scale: number; still?: boolean; old
   neris: { file: 'Neris', scale: 1.62 },
   skadira: { file: 'Skadira', scale: 1.65 },
   merchant: { file: 'Mira', scale: 1.6 },
-  kalrath: { file: 'Kalrath', scale: 1, old: true },
+  // The guardians: huge (the story calls them "rất lớn"). Veyra (the serpent of stone and roots), Naiya (in her basin)
+  // and Ordun (chained to the machine) are still models animated in code; Kalrath, the ember dragon-man, has a rig.
+  veyra: { file: 'Veyra', scale: 1.8, still: true },
+  naiya: { file: 'Naiya', scale: 1.9, still: true },
+  ordun: { file: 'Ordun', scale: 3, still: true },
+  kalrath: { file: 'Kalrath', scale: 2.6 },
   // Tripo set (24 clips, 30k triangles, 2026-12-06): the villagers who had no realistic model yet.
   farmer: { file: 'Pell', scale: 1.65 },
   smith: { file: 'Borra', scale: 1.78 },

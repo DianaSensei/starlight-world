@@ -3,6 +3,10 @@ import type { Anim } from './chars3d';
 export interface Want {
   name: string;
   once: boolean;
+  /** Identifies a one-shot action, so a new one restarts the clip (defaults to the pose kind). */
+  key?: string;
+  /** Seconds a one-shot clip should take (defaults to the pose's duration). */
+  dur?: number;
 }
 
 /** Which clip plays for what the game is doing; `npc` characters talk when the player is near and do not fight. */

@@ -7,7 +7,7 @@ import { Container3D, Model3D, type AnimationState, type Scene3DSource } from '@
 import type { Anim } from './chars3d';
 import { Character3D } from './chars3d';
 import { kayHas, kayProp, kayReady, skinnedMesh } from './kay';
-import { CLIP_WINDOW, riggedClip } from './riggedClip';
+import { CLIP_WINDOW, riggedClip, type Want } from './riggedClip';
 import { UPRIGHT, WEAPON_HAND, boneMatrix, place, plainTool } from './kayChars';
 
 export interface RigOptions {
@@ -19,6 +19,8 @@ export interface RigOptions {
   weapon?: string;
   /** A resident: talks when the player is near. */
   npc?: boolean;
+  /** Picks the clip for what the character is doing, in place of the people's own choice (used by monsters). */
+  pick?: (a: Anim, has: (clip: string) => boolean) => Want;
 }
 
 /** What the held thing is turned by in the hand slot (X along the fingers, Y towards the thumb, Z out of the palm). */
@@ -75,9 +77,9 @@ export function buildRig(source: Scene3DSource, o: RigOptions): Character3D | nu
   function animate(a: Anim): void {
     const dt = last < 0 ? 1 / 60 : Math.min(0.1, Math.max(0, a.time - last));
     last = a.time;
-    const want = riggedClip(a, weapon ?? '', !!o.npc, has);
+    const want = o.pick ? o.pick(a, has) : riggedClip(a, weapon ?? '', !!o.npc, has);
     const p = a.pose;
-    const key = p?.kind ?? '';
+    const key = want.key ?? p?.kind ?? '';
     const fresh = want.once && (key !== lastKind || (!!p && p.k < lastK - 0.2));
     lastKind = key;
     lastK = p?.k ?? 0;
@@ -90,12 +92,12 @@ export function buildRig(source: Scene3DSource, o: RigOptions): Character3D | nu
       st.weight = entry.w;
       const win = want.once ? CLIP_WINDOW[want.name] : undefined;
       st.gotoAndPlay(win ? win[0] * st.animation.duration : 0);
-      if (want.once) st.animationSpeed = (st.animation.duration * (win ? win[1] - win[0] : 1)) / Math.max(0.12, p?.dur ?? 0.5);
+      if (want.once) st.animationSpeed = (st.animation.duration * (win ? win[1] - win[0] : 1)) / Math.max(0.12, want.dur ?? p?.dur ?? 0.5);
     } else if (fresh) {
       entry.st.loop = false;
       const win = CLIP_WINDOW[want.name];
       entry.st.gotoAndPlay(win ? win[0] * entry.st.animation.duration : 0);
-      entry.st.animationSpeed = (entry.st.animation.duration * (win ? win[1] - win[0] : 1)) / Math.max(0.12, p?.dur ?? 0.5);
+      entry.st.animationSpeed = (entry.st.animation.duration * (win ? win[1] - win[0] : 1)) / Math.max(0.12, want.dur ?? p?.dur ?? 0.5);
       entry.w = Math.max(entry.w, 0.5);
     }
     if (!want.once) entry.st.animationSpeed = a.moving ? Math.max(0.7, Math.min(1.6, a.speed / (want.name === 'run' ? 4.2 : 2.0))) : 1;
