@@ -25,6 +25,8 @@ export interface RigOptions {
 
 /** What the held thing is turned by in the hand slot (X along the fingers, Y towards the thumb, Z out of the palm). */
 const HAND_ROT: [number, number, number] = [0, Math.PI / 2, 0];
+/** Carried-upright turn (radians, x y z) of a held weapon in the skinned mesh's space, for weapons whose long axis must not follow the wrist. */
+const CARRY: Record<string, [number, number, number]> = { spear: [-Math.PI / 2, 0, 0], staff: [-Math.PI / 2, 0, 0], hammer: [-Math.PI / 2, 0, 0] };
 /** KayKit weapons are made for figures 2.3 tall, which the game shows at this scale. */
 const KAY_HEIGHT = 0.7;
 
@@ -119,6 +121,9 @@ export function buildRig(source: Scene3DSource, o: RigOptions): Character3D | nu
     const m = w && o.hand ? boneMatrix(model, o.hand) : null;
     if (w && m) {
       place(w, m);
+      // Long weapons are carried upright when the hero is not striking (the idle and run clips turn the hand every which way).
+      const carry = CARRY[weapon ?? ''];
+      if (carry && !a.pose && !a.guard) w.quaternion.set(Math.sin(carry[0] / 2), 0, 0, Math.cos(carry[0] / 2));
     }
   }
   c.collect();
