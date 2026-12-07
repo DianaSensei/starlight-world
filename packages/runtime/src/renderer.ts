@@ -123,7 +123,7 @@ export interface FrameState {
   /** The player's combat buffs (seconds left) and roll invulnerability. */
   buffs?: { guard: number; rally: number; invuln: number; parry?: number; haste?: number };
   /** The body's current action (a swing, a roll, a flinch…) and how far along it is (0–1). */
-  pose?: { kind: PoseKind; k: number; ang: number; flip: 1 | -1; weapon: string; dur?: number };
+  pose?: { kind: PoseKind; k: number; ang: number; flip: 1 | -1; weapon: string; dur?: number; skill?: string };
   focusChest?: Chest | null;
   /** The monster the keyboard target points at. */
   focusMonster?: Monster | null;
@@ -1829,7 +1829,7 @@ export class Renderer {
       // The 3D figure poses its own joints; the 2D sprite and weapon overlay are not drawn.
       sc3.character('player', `player:${st.weapon ?? ''}:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: PLAYER, weapon: st.weapon }), pl.x, pl.y, { time: st.time, moving: stepping, phase: pl.phase, speed: pl.speed, pose: p, guard: (st.buffs?.guard ?? 0) > 0 || (st.buffs?.parry ?? 0) > 0, flash: p?.kind === 'hurt' && k < 0.4 ? 'hit' : 'none' }, { heading: pl.heading });
     } else this.blit(ctx, drawn, bx, by);
-    if (!sc3 && p && pose && (p.kind === 'swing' || p.kind === 'thrust' || p.kind === 'smash' || p.kind === 'spin')) this.drawWeapon(ctx, bx + dir * handOf(PLAYER, pose).x * S, by + handOf(PLAYER, pose).y * S, p, dir, st.time, true);
+    if (!sc3 && p && pose && p.weapon !== 'fist' && (p.kind === 'swing' || p.kind === 'thrust' || p.kind === 'smash' || p.kind === 'spin')) this.drawWeapon(ctx, bx + dir * handOf(PLAYER, pose).x * S, by + handOf(PLAYER, pose).y * S, p, dir, st.time, true);
     else if (!sc3 && p && (p.kind === 'swing' || p.kind === 'thrust' || p.kind === 'smash' || p.kind === 'spin')) this.drawWeapon(ctx, bx, by, p, dir, st.time);
     ctx.restore();
     if (!sc3 && p?.kind === 'hurt' && k < 0.5) {

@@ -19,6 +19,8 @@ import { ChestField, type Chest } from './chests';
 import { CONTENT } from '@starlight/content/content';
 import { ROOK_EVERY, ROOK_RANGE, ROOK_SHARE, SKILL_TARGET_RANGE, bossAvailable, skillWeaponNeed, weaponKind, damageDealt, damageTaken, effectSum, scaleSkill, skillLevelOf } from '@starlight/sim/combat';
 import { ELEMENT, elementOf } from './bossFx';
+import { FxQueue, NO_FX, playSkillFx } from './skillFx';
+import { SKILL_LOOK } from './skillLook';
 import { PIXEL_SCALE, initialQuality, nativeScale, liteByDefault, qualityScales, setLiteMode, stepQuality, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
@@ -207,7 +209,9 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     const combo = { n: 0, t: 0 };
     let dodgeCd = 0;
     /** The body's current action, for the animation: swing/thrust/spin/smash (attacks), roll, hurt, cast. */
-    const pose = { kind: 'none' as PoseKind, t: 0, dur: 0.2, ang: 0, flip: 1 as 1 | -1, tool: undefined as string | undefined };
+    const pose = { kind: 'none' as PoseKind, t: 0, dur: 0.2, ang: 0, flip: 1 as 1 | -1, tool: undefined as string | undefined, skill: undefined as string | undefined };
+    /** Things the skills schedule for a moment later (the flurry of a combo, a rain of arrows). */
+    const fxQueue = new FxQueue();
     const setPose = (kind: PoseKind, dur: number, ang = 0, flip: 1 | -1 = 1) => {
       pose.kind = kind;
       pose.t = 0;
@@ -215,12 +219,15 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       pose.ang = ang;
       pose.flip = flip;
       pose.tool = undefined;
+      pose.skill = undefined;
     };
     const weaponType = () => {
       const k = farmRef?.current?.village.combat.equip.weapon;
-      return (k && CONTENT.goods.get(k)?.gear?.type) || 'sword';
+      return (k && CONTENT.goods.get(k)?.gear?.type) || 'fist';
     };
     let hitStop = 0;
+    /** Dev builds: game time runs at this share of real time (for screenshots of short effects). */
+    let devSlow = 1;
     let lastCast = { id: '', at: 0 };
     let fail = { id: '', reason: '', at: 0 };
     /** A burst of velocity (tiles/s) that fades: lunges, rolls, dashes and knockback. */
@@ -446,8 +453,14 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       const ang = screenAngle(lx, ly);
       // Each swing of the chain comes from the other side.
       const flip = combo.n % 2 ? 1 : -1;
-      setPose(weaponType() === 'spear' ? 'thrust' : weaponType() === 'hammer' ? 'smash' : 'swing', Math.min(0.3, CONTENT.combat.attackCooldown * 0.9), ang, flip as 1 | -1);
-      renderer.cfx.arc(player, ang + flip * 0.25, last ? 34 : 26, last ? COLORS.orange : COLORS.gold, last ? 0.26 : 0.2, last ? 3.1 : 2.3, last ? 7 : 5);
+      const wk = weaponType();
+      setPose(wk === 'spear' || wk === 'dagger' ? 'thrust' : wk === 'hammer' ? 'smash' : 'swing', Math.min(0.3, CONTENT.combat.attackCooldown * 0.9), ang, flip as 1 | -1);
+      // Each weapon leaves its own mark: a bow and a staff shoot, a spear and a dagger stab, hands strike, blades and hammers sweep.
+      if (wk === 'bow') renderer.cfx.streak(player, m, last ? '#f4ffd6' : '#d9f0b0', 0.14);
+      else if (wk === 'staff') (renderer.cfx.streak(player, m, last ? '#ffd18a' : '#ff9f43', 0.18), renderer.cfx.pop(m, '#fff0cf', 0.7));
+      else if (wk === 'spear' || wk === 'dagger') renderer.cfx.streak({ x: player.x + (m.x - player.x) * 0.2, y: player.y + (m.y - player.y) * 0.2 }, m, last ? COLORS.orange : '#e8f4ff', 0.12);
+      else if (wk === 'fist') renderer.cfx.pop({ x: m.x + (Math.random() - 0.5) * 0.3, y: m.y + (Math.random() - 0.5) * 0.3 }, last ? COLORS.orange : '#ffe9a3', last ? 1.1 : 0.7);
+      else renderer.cfx.arc(player, ang + flip * 0.25, last ? 34 : 26, last ? COLORS.orange : COLORS.gold, last ? 0.26 : 0.2, last ? 3.1 : 2.3, last ? 7 : 5);
       strike(m, mult, last ? COLORS.orange : COLORS.white, { heavy: last, force: (last ? 8 : 4.5) * (buff.haste > 0 ? 1.4 : 1) });
       if (last) renderer.floatText(`Liên hoàn ×${cfg.hits}!`, COLORS.orange, player, true);
     };
@@ -471,7 +484,11 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       cd[id] = sk.cooldown;
       lastCast = { id, at: performance.now() };
       const mult = sk.mult ?? 1;
-      const fx = renderer.cfx;
+      // A skill with its own look draws it here; the generic effects of its kind below are then muted.
+      const aim = target ? { x: target.x - player.x, y: target.y - player.y } : { ...heading() };
+      const aimLen = Math.hypot(aim.x, aim.y) || 1;
+      const custom = playSkillFx(id, { fx: renderer.cfx, q: fxQueue, p: { x: player.x, y: player.y }, t: target ? { x: target.x, y: target.y } : null, u: { x: aim.x / aimLen, y: aim.y / aimLen }, r: sk.radius ?? sk.tiles ?? 2 });
+      const fx = custom ? NO_FX : renderer.cfx;
       {
         const tgt = target ? screenAngle(target.x - player.x, target.y - player.y) : screenAngle(heading().x, heading().y);
         const k = sk.effect;
@@ -481,6 +498,12 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         else if (k === 'rain') setPose('cast', 0.5, tgt);
         else if (k === 'quake' || k === 'stun') setPose('smash', 0.45, tgt);
         else setPose('cast', 0.5, 0);
+        // Its own body move: a clip of its own (see skillLook.ts) over its own length.
+        const look = SKILL_LOOK[id];
+        if (look) {
+          setPose(look.pose, look.dur, tgt, 1);
+          pose.skill = id;
+        }
       }
       switch (sk.effect) {
         case 'strike': {
@@ -1365,6 +1388,28 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         field,
         player,
         buff,
+        cfx: renderer.cfx,
+        slow(n: number) {
+          devSlow = n;
+        },
+        /** Holds this weapon (a gear key, or null) without going through the rules. */
+        equip(key: string | null) {
+          const v = farmRef?.current?.village;
+          if (v) v.combat.equip.weapon = key;
+        },
+        /** Plays the body move and effects of a skill on the nearest monster, without its rules (for screenshots). */
+        look(id: string) {
+          const look = SKILL_LOOK[id];
+          const t = field.nearest(player, 9);
+          const aim = t ? { x: t.x - player.x, y: t.y - player.y } : { ...heading() };
+          const l = Math.hypot(aim.x, aim.y) || 1;
+          if (look) {
+            face(aim.x, aim.y);
+            setPose(look.pose, look.dur, screenAngle(aim.x, aim.y), 1);
+            pose.skill = id;
+          }
+          return playSkillFx(id, { fx: renderer.cfx, q: fxQueue, p: { x: player.x, y: player.y }, t: t ? { x: t.x, y: t.y } : null, u: { x: aim.x / l, y: aim.y / l }, r: CONTENT.combat.skills[id]?.radius ?? CONTENT.combat.skills[id]?.tiles ?? 2 });
+        },
         /** Puts the hero 5 tiles from a fresh boss, which starts winding up the attack with this id. */
         fight(kind: string, attack?: string, dx = 5, dy = 0) {
           const m = field.spawnAt(kind, player.x + dx, player.y + dy);
@@ -1416,6 +1461,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       buff.haste = Math.max(0, buff.haste - dt);
       buff.invuln = Math.max(0, buff.invuln - dt);
       buff.slow = Math.max(0, buff.slow - dt);
+      fxQueue.update(dt);
       if (buff.burn > 0) {
         // Burning: a small bite every second until it burns out (a roll through water is not modelled; it just ends).
         buff.burn = Math.max(0, buff.burn - dt);
@@ -1702,7 +1748,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       const t0 = performance.now();
       time += dt;
       // Hit-stop: gameplay nearly freezes for a few frames on a heavy blow; effects and the camera keep running.
-      const gdt = hitStop > 0 ? dt * 0.06 : dt;
+      const gdt = (hitStop > 0 ? dt * 0.06 : dt) * devSlow;
       hitStop = Math.max(0, hitStop - dt * 2.5); // hit-stop freezes for a much shorter moment
       step(gdt);
       posTimer += dt;
@@ -1727,7 +1773,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         const f = what ? footprintOf(what, CONTENT, placement.rot) : null;
         if (!what || !t || !f || !farm2) return null;
         return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: canBuildAt(world, farm2.village, what, t.x, t.y, placement.rot).ok };
-      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, hazards: field.hazards, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur }, focusMonster: kbMode ? focusMonster : null, world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target, focus: kbMode ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
+      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, hazards: field.hazards, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur, skill: pose.skill }, focusMonster: kbMode ? focusMonster : null, world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target, focus: kbMode ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
       const work = performance.now() - t0;
 
       // `canvas.dataset.forceScale` (settable from DevTools) pins the render

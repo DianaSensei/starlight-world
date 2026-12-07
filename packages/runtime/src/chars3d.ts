@@ -49,7 +49,7 @@ export interface Anim {
   /** Walk phase 0..1 (distance based) or time based for monsters. */
   phase: number;
   speed: number;
-  pose?: { kind: string; k: number; ang: number; flip: 1 | -1; weapon: string; dur?: number };
+  pose?: { kind: string; k: number; ang: number; flip: 1 | -1; weapon: string; dur?: number; skill?: string };
   guard?: boolean;
   flash?: 'none' | 'hit' | 'wind';
   /** A monster's own state tag, for models with attack animations. */
