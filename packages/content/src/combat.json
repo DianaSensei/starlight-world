@@ -2975,7 +2975,8 @@
       "needs": {
         "level": 2,
         "gold": 100
-      }
+      },
+      "weapon": "sword"
     },
     "dash": {
       "name": "Lướt",
@@ -2988,7 +2989,8 @@
       "needs": {
         "level": 2,
         "gold": 120
-      }
+      },
+      "weapon": "dagger"
     },
     "stun": {
       "name": "Đập choáng",
@@ -3002,7 +3004,8 @@
       "needs": {
         "level": 3,
         "gold": 180
-      }
+      },
+      "weapon": "hammer"
     },
     "whirl": {
       "name": "Xoáy kiếm",
@@ -3019,22 +3022,21 @@
         "kills": {
           "slime": 10
         }
-      }
+      },
+      "weapon": "sword"
     },
     "guard": {
       "name": "Thủ thế",
       "icon": "🛡️",
-      "text": "Giảm 60% sát thương nhận vào trong 4 giây.",
+      "text": "Giảm 60% sát thương nhận vào trong 4 giây. Ai cũng biết, không cần vũ khí.",
       "effect": "guard",
       "reduce": 0.6,
       "seconds": 4,
       "cooldown": 14,
       "stamina": 6,
-      "needs": {
-        "level": 3,
-        "gold": 200,
-        "hearts": 2
-      }
+      "needs": {},
+      "weapon": "any",
+      "innate": true
     },
     "war_cry": {
       "name": "Tiếng hô",
@@ -3051,23 +3053,20 @@
         "kills": {
           "wolf": 8
         }
-      }
+      },
+      "weapon": "sword"
     },
     "second_wind": {
       "name": "Hít thở sâu",
       "icon": "🍃",
-      "text": "Hồi 30 máu ngay giữa trận.",
+      "text": "Hồi 30 máu ngay giữa trận. Ai cũng biết, không cần vũ khí.",
       "effect": "heal",
       "hp": 30,
       "cooldown": 30,
       "stamina": 12,
-      "needs": {
-        "level": 4,
-        "gold": 300,
-        "items": {
-          "res:herb": 4
-        }
-      }
+      "needs": {},
+      "weapon": "any",
+      "innate": true
     },
     "moon_wave": {
       "name": "Sóng trăng",
@@ -3085,7 +3084,8 @@
           "res:shadow_essence": 3
         },
         "hearts": 4
-      }
+      },
+      "weapon": "sword"
     },
     "ember_slash": {
       "name": "Chém than hồng",
@@ -3104,7 +3104,8 @@
         "kills": {
           "ember_eater": 1
         }
-      }
+      },
+      "weapon": "blade"
     },
     "pierce": {
       "name": "Xuyên kích",
@@ -3121,7 +3122,8 @@
         "kills": {
           "bat": 6
         }
-      }
+      },
+      "weapon": "spear"
     },
     "quake": {
       "name": "Địa chấn",
@@ -3139,7 +3141,8 @@
         "kills": {
           "golem": 3
         }
-      }
+      },
+      "weapon": "hammer"
     },
     "rend": {
       "name": "Xé toạc",
@@ -3155,7 +3158,8 @@
         "kills": {
           "wolf": 15
         }
-      }
+      },
+      "weapon": "blade"
     },
     "execute": {
       "name": "Kết liễu",
@@ -3172,7 +3176,8 @@
         "kills": {
           "bone_knight": 3
         }
-      }
+      },
+      "weapon": "blade"
     },
     "parry": {
       "name": "Phản đòn",
@@ -3190,7 +3195,8 @@
         "kills": {
           "bone_archer": 4
         }
-      }
+      },
+      "weapon": "sword"
     },
     "frenzy": {
       "name": "Cuồng phong",
@@ -3207,7 +3213,8 @@
         "kills": {
           "alpha_wolf": 1
         }
-      }
+      },
+      "weapon": "dagger"
     },
     "village_warmth": {
       "name": "Hơi ấm Nồi chung",
@@ -3222,7 +3229,8 @@
         "gold": 250
       },
       "faction": "dl",
-      "rank": 2
+      "rank": 2,
+      "weapon": "any"
     },
     "village_shield": {
       "name": "Rào chắn xóm",
@@ -3238,7 +3246,8 @@
         "gold": 600
       },
       "faction": "dl",
-      "rank": 3
+      "rank": 3,
+      "weapon": "any"
     },
     "verdict": {
       "name": "Phán quyết",
@@ -3254,7 +3263,8 @@
         "gold": 500
       },
       "faction": "gh",
-      "rank": 2
+      "rank": 2,
+      "weapon": "blade"
     },
     "seal_strike": {
       "name": "Ấn Thanh Vệ",
@@ -3270,7 +3280,8 @@
         "gold": 800
       },
       "faction": "gh",
-      "rank": 3
+      "rank": 3,
+      "weapon": "spear"
     },
     "night_step": {
       "name": "Bước đêm",
@@ -3285,7 +3296,8 @@
         "gold": 150
       },
       "faction": "hk",
-      "rank": 1
+      "rank": 1,
+      "weapon": "dagger"
     },
     "shadow_stab": {
       "name": "Nhát giấu mặt",
@@ -3301,7 +3313,8 @@
         "gold": 700
       },
       "faction": "hk",
-      "rank": 3
+      "rank": 3,
+      "weapon": "dagger"
     },
     "forge_slam": {
       "name": "Búa nện",
@@ -3318,7 +3331,8 @@
         "gold": 600
       },
       "faction": "ht",
-      "rank": 2
+      "rank": 2,
+      "weapon": "hammer"
     },
     "hammer_beat": {
       "name": "Nhịp búa",
@@ -3334,7 +3348,198 @@
         "gold": 700
       },
       "faction": "ht",
-      "rank": 3
+      "rank": 3,
+      "weapon": "hammer"
+    },
+    "punch_combo": {
+      "name": "Đấm liên hoàn",
+      "icon": "👊",
+      "text": "Ba cú đấm dồn: ×1.4 sát thương lên mục tiêu. Tay không cũng đánh được.",
+      "effect": "strike",
+      "mult": 1.4,
+      "innate": true,
+      "cooldown": 3,
+      "stamina": 3,
+      "weapon": "any",
+      "needs": {}
+    },
+    "sweep_kick": {
+      "name": "Đá quét",
+      "icon": "🦶",
+      "text": "Xoay người đá quét một vòng 1.6 ô: ×1 sát thương mọi quái quanh bạn.",
+      "effect": "sweep",
+      "mult": 1.0,
+      "radius": 1.6,
+      "innate": true,
+      "cooldown": 6,
+      "stamina": 5,
+      "weapon": "any",
+      "needs": {}
+    },
+    "spear_sweep": {
+      "name": "Quét giáo",
+      "icon": "🔱",
+      "text": "Quét cán giáo một vòng 2.4 ô: ×1.4 sát thương mọi quái quanh bạn.",
+      "effect": "sweep",
+      "mult": 1.4,
+      "radius": 2.4,
+      "cooldown": 9,
+      "stamina": 9,
+      "weapon": "spear",
+      "needs": {
+        "level": 4,
+        "gold": 400
+      }
+    },
+    "spear_throw": {
+      "name": "Ném giáo",
+      "icon": "🗡️",
+      "text": "Phóng giáo thành luồng dài 5 ô: ×1.8 sát thương mọi quái trên đường.",
+      "effect": "wave",
+      "mult": 1.8,
+      "radius": 5,
+      "cooldown": 8,
+      "stamina": 9,
+      "weapon": "spear",
+      "needs": {
+        "level": 5,
+        "gold": 500
+      }
+    },
+    "quick_shot": {
+      "name": "Bắn nhanh",
+      "icon": "🏹",
+      "text": "Một mũi tên nhanh vào mục tiêu trong 7 ô: ×1.8 sát thương.",
+      "effect": "strike",
+      "mult": 1.8,
+      "range": 7,
+      "cooldown": 3,
+      "stamina": 4,
+      "weapon": "bow",
+      "needs": {
+        "level": 2,
+        "gold": 150
+      }
+    },
+    "arrow_rain": {
+      "name": "Mưa tên",
+      "icon": "🌧️",
+      "text": "Bắn một trận mưa tên xuống quanh mục tiêu (3 ô): ×1.3 sát thương mọi quái trong vùng.",
+      "effect": "rain",
+      "mult": 1.3,
+      "radius": 3,
+      "range": 8,
+      "cooldown": 11,
+      "stamina": 10,
+      "weapon": "bow",
+      "needs": {
+        "level": 5,
+        "gold": 500,
+        "items": {
+          "res:wolf_fang": 3
+        }
+      }
+    },
+    "pin_shot": {
+      "name": "Ghim chân",
+      "icon": "📌",
+      "text": "Bắn ghim mục tiêu xuống đất, choáng 1.5 giây.",
+      "effect": "stun",
+      "seconds": 1.5,
+      "mult": 1.0,
+      "range": 7,
+      "cooldown": 9,
+      "stamina": 6,
+      "weapon": "bow",
+      "needs": {
+        "level": 4,
+        "gold": 350
+      }
+    },
+    "snipe": {
+      "name": "Bắn tỉa",
+      "icon": "🎯",
+      "text": "Ngắm kỹ rồi bắn một phát mạnh: ×4 sát thương từ xa 9 ô.",
+      "effect": "strike",
+      "mult": 4,
+      "range": 9,
+      "cooldown": 13,
+      "stamina": 12,
+      "weapon": "bow",
+      "needs": {
+        "level": 8,
+        "gold": 1200,
+        "items": {
+          "res:wolf_pelt": 4
+        }
+      }
+    },
+    "fire_bolt": {
+      "name": "Cầu lửa",
+      "icon": "🔥",
+      "text": "Bắn cầu lửa vào mục tiêu trong 7 ô: ×1.6 sát thương và thiêu cháy 4 giây.",
+      "effect": "strike",
+      "mult": 1.6,
+      "range": 7,
+      "burn": 3,
+      "cooldown": 4,
+      "stamina": 5,
+      "weapon": "staff",
+      "needs": {
+        "level": 2,
+        "gold": 180
+      }
+    },
+    "frost_nova": {
+      "name": "Vòng băng",
+      "icon": "❄️",
+      "text": "Vòng giá lan 2.8 ô: ×1.1 sát thương và đóng băng mọi quái quanh bạn 1.5 giây.",
+      "effect": "sweep",
+      "mult": 1.1,
+      "radius": 2.8,
+      "seconds": 1.5,
+      "cooldown": 12,
+      "stamina": 10,
+      "weapon": "staff",
+      "needs": {
+        "level": 5,
+        "gold": 550,
+        "items": {
+          "res:frost_shard": 1
+        }
+      }
+    },
+    "arcane_ward": {
+      "name": "Khiên phép",
+      "icon": "🔮",
+      "text": "Giảm 50% sát thương nhận vào trong 6 giây.",
+      "effect": "guard",
+      "reduce": 0.5,
+      "seconds": 6,
+      "cooldown": 16,
+      "stamina": 7,
+      "weapon": "staff",
+      "needs": {
+        "level": 3,
+        "gold": 250
+      }
+    },
+    "mend": {
+      "name": "Chữa lành",
+      "icon": "💚",
+      "text": "Hồi 40 máu ngay giữa trận.",
+      "effect": "heal",
+      "hp": 40,
+      "cooldown": 18,
+      "stamina": 10,
+      "weapon": "staff",
+      "needs": {
+        "level": 4,
+        "gold": 380,
+        "items": {
+          "res:herb": 3
+        }
+      }
     }
   },
   "enhance": {
@@ -4224,5 +4429,72 @@
       }
     },
     "enhanceRefund": 0.5
-  }
+  },
+  "weaponNames": {
+    "fist": "tay không",
+    "sword": "kiếm",
+    "blade": "đao",
+    "dagger": "dao găm",
+    "spear": "giáo",
+    "hammer": "búa",
+    "bow": "cung",
+    "staff": "gậy phép"
+  },
+  "passives": [
+    {
+      "id": "quick_hands",
+      "name": "Tay nhanh",
+      "text": "Ra đòn nhanh hơn 5%.",
+      "level": 1,
+      "effects": {
+        "speed": 0.05
+      }
+    },
+    {
+      "id": "keen_eye",
+      "name": "Mắt tinh",
+      "text": "Chính xác hơn 5%: khó bị quái né.",
+      "level": 3,
+      "effects": {
+        "accuracy": 0.05
+      }
+    },
+    {
+      "id": "light_step",
+      "name": "Bước nhẹ",
+      "text": "3% né hẳn một đòn.",
+      "level": 5,
+      "effects": {
+        "dodge": 0.03
+      }
+    },
+    {
+      "id": "steady_breath",
+      "name": "Hơi thở đều",
+      "text": "Hồi thêm 2 máu mỗi giây ngoài trận.",
+      "level": 7,
+      "effects": {
+        "regen": 2
+      }
+    },
+    {
+      "id": "killer_instinct",
+      "name": "Bản năng sát thủ",
+      "text": "Đòn chí mạng dễ hơn 5% và mạnh hơn 15%.",
+      "level": 10,
+      "effects": {
+        "crit": 0.05,
+        "critDmg": 0.15
+      }
+    },
+    {
+      "id": "long_reach",
+      "name": "Tay dài",
+      "text": "Tầm đánh xa thêm 0.3 ô.",
+      "level": 12,
+      "effects": {
+        "range": 0.3
+      }
+    }
+  ]
 }

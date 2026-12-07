@@ -67,6 +67,16 @@
           "daily": 1
         },
         {
+          "item": "gear:short_bow",
+          "price": 220,
+          "daily": 1
+        },
+        {
+          "item": "gear:apprentice_staff",
+          "price": 220,
+          "daily": 1
+        },
+        {
           "item": "gear:cloth_armor",
           "price": 160,
           "daily": 1

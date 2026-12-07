@@ -230,6 +230,70 @@
       "rarity": "uncommon"
     },
     {
+      "key": "gear:short_bow",
+      "name": "Cung ngắn",
+      "sellPrice": 70,
+      "rarity": "uncommon",
+      "gear": {
+        "slot": "weapon",
+        "atk": 5,
+        "effects": {
+          "range": 3,
+          "accuracy": 0.05,
+          "speed": -0.05
+        },
+        "type": "bow"
+      }
+    },
+    {
+      "key": "gear:hunter_bow",
+      "name": "Cung thợ săn",
+      "sellPrice": 210,
+      "rarity": "rare",
+      "gear": {
+        "slot": "weapon",
+        "atk": 10,
+        "effects": {
+          "range": 3.5,
+          "crit": 0.1,
+          "accuracy": 0.1
+        },
+        "type": "bow"
+      }
+    },
+    {
+      "key": "gear:apprentice_staff",
+      "name": "Gậy học việc",
+      "sellPrice": 70,
+      "rarity": "uncommon",
+      "gear": {
+        "slot": "weapon",
+        "atk": 4,
+        "effects": {
+          "range": 2,
+          "burn": 0.1,
+          "regen": 1
+        },
+        "type": "staff"
+      }
+    },
+    {
+      "key": "gear:ember_staff",
+      "name": "Gậy than hồng",
+      "sellPrice": 230,
+      "rarity": "rare",
+      "gear": {
+        "slot": "weapon",
+        "atk": 11,
+        "effects": {
+          "range": 2.5,
+          "burn": 0.2,
+          "crit": 0.05
+        },
+        "type": "staff"
+      }
+    },
+    {
       "key": "gear:iron_sword",
       "name": "Kiếm sắt",
       "sellPrice": 140,

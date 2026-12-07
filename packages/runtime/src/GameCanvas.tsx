@@ -17,7 +17,7 @@ import { ambientRng } from '@starlight/sim/rng';
 import { pickNodeSpot } from '@starlight/sim/world/nodeSpots';
 import { ChestField, type Chest } from './chests';
 import { CONTENT } from '@starlight/content/content';
-import { ROOK_EVERY, ROOK_RANGE, ROOK_SHARE, bossAvailable, damageDealt, damageTaken, effectSum, scaleSkill, skillLevelOf } from '@starlight/sim/combat';
+import { ROOK_EVERY, ROOK_RANGE, ROOK_SHARE, SKILL_TARGET_RANGE, bossAvailable, skillWeaponNeed, weaponKind, damageDealt, damageTaken, effectSum, scaleSkill, skillLevelOf } from '@starlight/sim/combat';
 import { ELEMENT, elementOf } from './bossFx';
 import { PIXEL_SCALE, initialQuality, nativeScale, liteByDefault, qualityScales, setLiteMode, stepQuality, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
@@ -459,9 +459,12 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       const sk = scaleSkill(base, skillLevelOf(v, id)); // the level makes it stronger, longer and quicker to come back
       if ((cd[id] ?? 0) > 0) return failWith(id, `${sk.name}: còn ${Math.ceil(cd[id])}s`);
       const near = (r: number) => field.list.filter((m) => m.state !== 'dead' && Math.hypot(m.x - player.x, m.y - player.y) <= r);
-      const target = focusMonster ?? field.nearest(player, 3.8);
-      const needsTarget = sk.effect === 'strike' || sk.effect === 'stun' || sk.effect === 'rend' || sk.effect === 'execute';
-      if (needsTarget && !target) return failWith(id, 'Không có mục tiêu gần');
+      const need = skillWeaponNeed(base, weaponKind(v, CONTENT), CONTENT);
+      if (need) return failWith(id, need);
+      const reach = sk.range ?? SKILL_TARGET_RANGE;
+      const target = focusMonster && Math.hypot(focusMonster.x - player.x, focusMonster.y - player.y) <= reach + 0.5 ? focusMonster : field.nearest(player, reach);
+      const needsTarget = sk.effect === 'strike' || sk.effect === 'stun' || sk.effect === 'rend' || sk.effect === 'execute' || sk.effect === 'rain';
+      if (needsTarget && !target) return failWith(id, sk.range ? `Không có mục tiêu trong ${sk.range} ô` : 'Không có mục tiêu gần');
       if ((sk.effect === 'sweep' || sk.effect === 'quake') && !near(sk.radius ?? 2).length) return failWith(id, 'Không có quái trong tầm');
       if (sk.effect === 'execute' && target && target.hp / target.maxHp > (sk.below ?? 0.4)) return failWith(id, `Mục tiêu còn quá khỏe (dưới ${Math.round((sk.below ?? 0.4) * 100)}% máu)`);
       if (!live.current.onSkill?.(id)) return failWith(id, 'Không đủ thể lực');
@@ -475,6 +478,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         if (k === 'strike' || k === 'rend' || k === 'execute' || k === 'wave') setPose('swing', 0.32, tgt, 1);
         else if (k === 'lunge' || k === 'dash') setPose('thrust', 0.35, tgt);
         else if (k === 'sweep') setPose('spin', 0.45, 0);
+        else if (k === 'rain') setPose('cast', 0.5, tgt);
         else if (k === 'quake' || k === 'stun') setPose('smash', 0.45, tgt);
         else setPose('cast', 0.5, 0);
       }
@@ -488,6 +492,19 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           fx.ring(target!, 1.5, COLORS.orange, 0.4);
           fx.kick(3);
           strike(target!, mult, COLORS.orange, { heavy: true, force: 10 });
+          if (sk.burn && target!.state !== 'dead') (target!.burn = sk.burn), (target!.burnT = 4);
+          break;
+        }
+        case 'rain': {
+          // Shots fall in a ring around the target: every monster inside is hit.
+          const tx = target!.x;
+          const ty = target!.y;
+          face(tx - player.x, ty - player.y);
+          const r = sk.radius ?? 3;
+          fx.ring({ x: tx, y: ty }, r + 0.3, '#9bd37a', 0.5, 0.4);
+          for (let i = 0; i < 9; i++) fx.streak({ x: tx + (Math.random() - 0.5) * 2 * r, y: ty + (Math.random() - 0.5) * 2 * r - 3 }, { x: tx + (Math.random() - 0.5) * 2 * r, y: ty + (Math.random() - 0.5) * 2 * r }, '#d9f0b0', 0.3);
+          fx.kick(3);
+          for (const m of field.list) if (m.state !== 'dead' && Math.hypot(m.x - tx, m.y - ty) <= r) strike(m, mult, '#9bd37a', { heavy: true, force: 6 });
           break;
         }
         case 'stun': {
@@ -569,7 +586,10 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           fx.ring(player, r + 0.4, COLORS.orange, 0.42, 0.4);
           fx.arc(player, 0, 30, COLORS.gold, 0.3, Math.PI * 2, 8);
           fx.kick(4);
-          for (const m of near(r)) strike(m, mult, COLORS.orange, { heavy: true, force: 9 });
+          for (const m of near(r)) {
+            strike(m, mult, COLORS.orange, { heavy: true, force: 9 });
+            if (sk.seconds && m.state !== 'dead') m.stun = Math.max(m.stun, sk.seconds);
+          }
           break;
         }
         case 'wave': {

@@ -1134,6 +1134,52 @@
       "when": {
         "flag": "kalrath_end"
       }
+    },
+    {
+      "id": "short_bow",
+      "station": "carpenter",
+      "inputs": {
+        "mat:plank": 3,
+        "res:wolf_pelt": 1
+      },
+      "output": "gear:short_bow",
+      "minutes": 2,
+      "xp": 8
+    },
+    {
+      "id": "hunter_bow",
+      "station": "carpenter",
+      "inputs": {
+        "mat:plank": 5,
+        "res:wolf_fang": 3,
+        "res:wolf_pelt": 3
+      },
+      "output": "gear:hunter_bow",
+      "minutes": 3,
+      "xp": 14
+    },
+    {
+      "id": "apprentice_staff",
+      "station": "carpenter",
+      "inputs": {
+        "mat:plank": 2,
+        "res:slime_gel": 3
+      },
+      "output": "gear:apprentice_staff",
+      "minutes": 2,
+      "xp": 8
+    },
+    {
+      "id": "ember_staff",
+      "station": "forge",
+      "inputs": {
+        "mat:plank": 2,
+        "res:ember_core": 2,
+        "res:shadow_essence": 2
+      },
+      "output": "gear:ember_staff",
+      "minutes": 4,
+      "xp": 16
     }
   ]
 }

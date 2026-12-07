@@ -5,7 +5,7 @@
  * attack and the player's armour), rewards for a defeat, fainting.
  */
 import { rankIn } from './faction';
-import { GEAR_SLOTS, type CombatSkillDef, type Content, type GearEffect, type GearSlot } from '@starlight/content/content';
+import { GEAR_SLOTS, type CombatSkillDef, type Content, type GearEffect, type GearEffects, type GearSlot, type WeaponKind } from '@starlight/content/content';
 import { dayIndexOf } from './clock';
 import { hash01 } from './weather';
 import type { VillageEvent, VillageState } from './village';
@@ -25,6 +25,8 @@ export interface CombatState {
   chests: Record<string, number>;
   /** Skills on the hotbar (keys 1–8 in the wilds); null = empty slot. */
   hotbar: (string | null)[];
+  /** The hotbar of each weapon type: swapping weapons swaps the bar (the bar in use is `hotbar`). */
+  hotbars: Record<string, (string | null)[]>;
   /** Times each skill has been cast: its level (1–10) comes from this. */
   skillXp: Record<string, number>;
 }
@@ -47,17 +49,100 @@ export type CombatAction =
   /** The roll (X): pays its stamina; the client does the movement and the invulnerability. */
   | { kind: 'dodge' };
 
-export const emptyCombat = (content: Content): CombatState => ({
-  hp: content.combat.baseHp,
-  equip: { weapon: null, armor: null, charm: null },
-  kills: {},
-  bossDay: {},
-  learned: [],
-  upgrades: {},
-  chests: {},
-  hotbar: Array.from({ length: content.combat.hotbarSize }, () => null),
-  skillXp: {},
-});
+/** The skills everyone knows from the start (the bare-handed basics). */
+export const innateSkills = (content: Content): string[] => Object.entries(content.combat.skills).filter(([, sk]) => sk.innate).map(([k]) => k);
+
+/** The type of the weapon in hand ('fist' when there is none). */
+export function weaponKind(s: VillageState, content: Content): WeaponKind {
+  const k = s.combat.equip.weapon;
+  return ((k && content.goods.get(k)?.gear?.type) as WeaponKind | undefined) || 'fist';
+}
+
+/** Whether a skill can be used with this weapon type in hand. */
+export const skillFits = (sk: CombatSkillDef, kind: WeaponKind): boolean => sk.weapon === 'any' || sk.weapon === kind;
+
+/** Why this skill cannot be used with this weapon, or null. */
+export function skillWeaponNeed(sk: CombatSkillDef, kind: WeaponKind, content: Content): string | null {
+  return skillFits(sk, kind) ? null : `${sk.name} cần cầm ${content.combat.weaponNames[sk.weapon as WeaponKind]}.`;
+}
+
+/** A fresh bar for a weapon type: its own skills (in the order of the catalogue), then the ones that go with anything. */
+function defaultBar(learned: string[], kind: WeaponKind, content: Content): (string | null)[] {
+  const all = Object.entries(content.combat.skills).filter(([id]) => learned.includes(id));
+  const own = all.filter(([, sk]) => sk.weapon === kind).map(([id]) => id);
+  const any = all.filter(([, sk]) => sk.weapon === 'any').map(([id]) => id);
+  const bar: (string | null)[] = [...own, ...any].slice(0, content.combat.hotbarSize);
+  while (bar.length < content.combat.hotbarSize) bar.push(null);
+  return bar;
+}
+
+/** Puts the bar of the weapon now in hand in use, keeping the bar of the one put away. Skills no longer known or no longer fitting are dropped. */
+export function switchBar(c: CombatState, from: WeaponKind, to: WeaponKind, content: Content): CombatState {
+  const hotbars = { ...c.hotbars, [from]: c.hotbar };
+  const clean = (bar: (string | null)[]) => bar.map((id) => (id && c.learned.includes(id) && skillFits(content.combat.skills[id], to) ? id : null));
+  const next = hotbars[to] ? clean(hotbars[to]) : defaultBar(c.learned, to, content);
+  return { ...c, hotbars, hotbar: next };
+}
+
+/**
+ * Brings a combat state in line with the rules: the bare-handed skills are always known, every bar holds only skills that fit
+ * its weapon, and a save from before weapon skills (one bar of mixed skills) is split into one bar per weapon type.
+ */
+export function normalizeBars(c: CombatState, kind: WeaponKind, content: Content): CombatState {
+  const learned = [...new Set([...innateSkills(content), ...c.learned.filter((id) => content.combat.skills[id])])];
+  const size = content.combat.hotbarSize;
+  const fit = (bar: unknown, k: WeaponKind) => Array.from({ length: size }, (_, i) => {
+    const id = Array.isArray(bar) ? (bar as unknown[])[i] : null;
+    return typeof id === 'string' && learned.includes(id) && skillFits(content.combat.skills[id], k) ? id : null;
+  });
+  const hotbars: Record<string, (string | null)[]> = {};
+  const old = c.hotbars && typeof c.hotbars === 'object' ? c.hotbars : {};
+  for (const [k, bar] of Object.entries(old)) if (k !== kind && (['fist', 'sword', 'blade', 'dagger', 'spear', 'hammer', 'bow', 'staff'] as string[]).includes(k)) hotbars[k] = fit(bar, k as WeaponKind);
+  let hotbar = fit(c.hotbar, kind);
+  if (!c.hotbars || !Object.keys(c.hotbars).length) {
+    // An old save: the skills it had on its single bar go to the bar of the weapon they need.
+    for (const id of c.hotbar) {
+      const sk = id ? content.combat.skills[id] : undefined;
+      if (!id || !sk || sk.weapon === 'any' || sk.weapon === kind || !learned.includes(id)) continue;
+      const bar = hotbars[sk.weapon] ?? defaultBar([], sk.weapon, content);
+      if (!bar.includes(id)) bar[bar.indexOf(null)] = id;
+      hotbars[sk.weapon] = bar;
+    }
+  }
+  if (!hotbar.some(Boolean)) hotbar = defaultBar(learned, kind, content);
+  return { ...c, learned, hotbar, hotbars };
+}
+
+/** Puts a newly learned skill on the bar of the weapon it needs (the one in use when it fits), in the first free slot. */
+function seatSkill(c: CombatState, id: string, kind: WeaponKind, content: Content): CombatState {
+  const sk = content.combat.skills[id];
+  if (skillFits(sk, kind)) {
+    const hotbar = [...c.hotbar];
+    const free = hotbar.indexOf(null);
+    if (free >= 0) hotbar[free] = id;
+    return { ...c, hotbar };
+  }
+  const bar = c.hotbars[sk.weapon] ? [...c.hotbars[sk.weapon]] : defaultBar([], sk.weapon as WeaponKind, content);
+  const free = bar.indexOf(null);
+  if (free >= 0) bar[free] = id;
+  return { ...c, hotbars: { ...c.hotbars, [sk.weapon]: bar } };
+}
+
+export const emptyCombat = (content: Content): CombatState => {
+  const c: CombatState = {
+    hp: content.combat.baseHp,
+    equip: { weapon: null, armor: null, charm: null },
+    kills: {},
+    bossDay: {},
+    learned: innateSkills(content),
+    upgrades: {},
+    chests: {},
+    hotbar: [],
+    hotbars: {},
+    skillXp: {},
+  };
+  return { ...c, hotbar: defaultBar(c.learned, 'fist', content) };
+};
 
 export const SKILL_MAX = 10;
 /** Casts at which a skill reaches each level (level 1 at 0 casts, level 10 at 240). */
@@ -98,17 +183,19 @@ export const SKILL_TARGET_RANGE = 3.8;
  * What a skill does at a level, as short label/value rows for its tooltip: damage, control, heal,
  * stamina, cooldown, cast range, area of effect, and the condition to use it (rows appear only when they apply).
  */
-export function skillRows(sk: CombatSkillDef, level: number, atk: number): { label: string; text: string }[] {
+export function skillRows(sk: CombatSkillDef, level: number, atk: number, weaponNames?: Record<string, string>): { label: string; text: string }[] {
   const s = scaleSkill(sk, level);
   const m = s.mult ?? 1;
   const dmg = `×${m} công (≈${Math.round(atk * m)})`;
   const rows: { label: string; text: string }[] = [];
   const e = s.effect;
-  if (['strike', 'stun', 'sweep', 'wave', 'lunge', 'quake', 'rend', 'execute'].includes(e)) rows.push({ label: 'Sát thương', text: dmg });
+  if (['strike', 'stun', 'sweep', 'wave', 'lunge', 'quake', 'rend', 'execute', 'rain'].includes(e)) rows.push({ label: 'Sát thương', text: dmg });
   if (e === 'parry') rows.push({ label: 'Sát thương', text: `${dmg} phản lại` });
   if (e === 'strike') rows.push({ label: 'Khống chế', text: 'đẩy lùi mạnh' });
   if (e === 'stun' || e === 'quake') rows.push({ label: 'Khống chế', text: `choáng ${s.seconds}s` });
   if (e === 'rend') rows.push({ label: 'Khống chế', text: 'chảy máu 4s' });
+  if (e === 'strike' && s.burn) rows.push({ label: 'Khống chế', text: `thiêu cháy ${s.burn}/giây, 4s` });
+  if (e === 'sweep' && s.seconds) rows.push({ label: 'Khống chế', text: `choáng ${s.seconds}s` });
   if (e === 'parry') rows.push({ label: 'Khống chế', text: 'choáng kẻ đánh 1,5s' });
   if (e === 'heal') rows.push({ label: 'Hồi máu', text: `${s.hp}` });
   if (e === 'guard') rows.push({ label: 'Hiệu ứng', text: `giảm ${Math.round((s.reduce ?? 0) * 100)}% sát thương, ${s.seconds}s` });
@@ -116,11 +203,12 @@ export function skillRows(sk: CombatSkillDef, level: number, atk: number): { lab
   if (e === 'frenzy') rows.push({ label: 'Hiệu ứng', text: `đánh nhanh +${Math.round((m - 1) * 100)}%, ${s.seconds}s` });
   if (e === 'dash') rows.push({ label: 'Hiệu ứng', text: 'không bị trúng đòn ~0,45s' });
   if (e === 'lunge') rows.push({ label: 'Hiệu ứng', text: 'không bị trúng đòn lúc lao' });
+  rows.push({ label: 'Vũ khí', text: sk.innate ? 'không cần (ai cũng biết)' : sk.weapon === 'any' ? 'cầm gì cũng dùng được' : `cần cầm ${weaponNames?.[sk.weapon] ?? sk.weapon}` });
   rows.push({ label: 'Thể lực', text: `${s.stamina}` });
   rows.push({ label: 'Hồi chiêu', text: `${s.cooldown}s` });
-  const cast = ['strike', 'stun', 'rend', 'execute'].includes(e) ? `${SKILL_TARGET_RANGE} ô (cần mục tiêu)` : e === 'dash' || e === 'lunge' ? `lao ${s.tiles} ô theo hướng đi` : e === 'wave' ? `bắn ra phía trước` : 'tại chỗ';
+  const cast = ['strike', 'stun', 'rend', 'execute', 'rain'].includes(e) ? `${s.range ?? SKILL_TARGET_RANGE} ô (cần mục tiêu)` : e === 'dash' || e === 'lunge' ? `lao ${s.tiles} ô theo hướng đi` : e === 'wave' ? `bắn ra phía trước` : 'tại chỗ';
   rows.push({ label: 'Tầm thi triển', text: cast });
-  const area = e === 'sweep' || e === 'quake' ? `vòng ${s.radius} ô quanh bạn` : e === 'wave' ? `đường dài ${s.radius} ô` : e === 'lunge' ? `đường ${s.tiles} ô, rộng ~2 ô` : ['strike', 'stun', 'rend', 'execute'].includes(e) ? '1 mục tiêu' : e === 'parry' ? 'kẻ đánh trúng đòn' : 'bản thân';
+  const area = e === 'sweep' || e === 'quake' ? `vòng ${s.radius} ô quanh bạn` : e === 'wave' ? `đường dài ${s.radius} ô` : e === 'rain' ? `vòng ${s.radius} ô quanh mục tiêu` : e === 'lunge' ? `đường ${s.tiles} ô, rộng ~2 ô` : ['strike', 'stun', 'rend', 'execute'].includes(e) ? '1 mục tiêu' : e === 'parry' ? 'kẻ đánh trúng đòn' : 'bản thân';
   rows.push({ label: 'Phạm vi', text: area });
   if (e === 'execute') rows.push({ label: 'Điều kiện', text: `mục tiêu dưới ${Math.round((s.below ?? 0.4) * 100)}% máu` });
   else if (['sweep', 'quake'].includes(e)) rows.push({ label: 'Điều kiện', text: 'có quái trong phạm vi' });
@@ -184,8 +272,12 @@ export function effectSum(s: VillageState, effect: GearEffect, content: Content)
     const k = s.combat.equip[slot];
     if (k) n += content.goods.get(k)?.gear?.effects?.[effect] ?? 0;
   }
-  return n;
+  return n + passiveSum(s, effect, content);
 }
+
+/** The traits that come with combat level (see combat.json `passives`), unlocked one by one. */
+export const passivesOf = (s: VillageState, content: Content) => content.combat.passives.filter((p) => levelOf(s.skills.combat, content) >= p.level);
+export const passiveSum = (s: VillageState, effect: keyof GearEffects, content: Content): number => passivesOf(s, content).reduce((n, p) => n + (p.effects[effect] ?? 0), 0);
 
 /** What breaking one `item` down would return (materials, not gold), by its recipe and rarity. */
 export function dismantleYield(s: VillageState, item: string, content: Content): Record<string, number> {
@@ -270,7 +362,9 @@ export function combatAct(s: VillageState, action: CombatAction, content: Conten
       s.items[action.item] -= 1;
       if (s.items[action.item] === 0) delete s.items[action.item];
       if (prev) s.items[prev] = (s.items[prev] ?? 0) + 1;
+      const was = weaponKind(s, content);
       s.combat = { ...s.combat, equip: { ...s.combat.equip, [slot]: action.item } };
+      if (slot === 'weapon') s.combat = switchBar(s.combat, was, weaponKind(s, content), content);
       s.combat.hp = Math.min(s.combat.hp, maxHp(s, content));
       events.push({ type: 'equipped', item: action.item, slot });
       return null;
@@ -296,7 +390,9 @@ export function combatAct(s: VillageState, action: CombatAction, content: Conten
       const prev = s.combat.equip[action.slot];
       if (!prev) return 'Ô này đang trống.';
       s.items[prev] = (s.items[prev] ?? 0) + 1;
+      const was = weaponKind(s, content);
       s.combat = { ...s.combat, equip: { ...s.combat.equip, [action.slot]: null } };
+      if (action.slot === 'weapon') s.combat = switchBar(s.combat, was, weaponKind(s, content), content);
       s.combat.hp = Math.min(s.combat.hp, maxHp(s, content));
       return null;
     }
@@ -385,16 +481,17 @@ export function combatAct(s: VillageState, action: CombatAction, content: Conten
         s.items[k] -= n;
         if (s.items[k] === 0) delete s.items[k];
       }
-      const hotbar = [...s.combat.hotbar];
-      const free = hotbar.indexOf(null);
-      if (free >= 0) hotbar[free] = action.skill;
-      s.combat = { ...s.combat, learned: [...s.combat.learned, action.skill], hotbar };
-      events.push({ type: 'skillLearned', skill: action.skill, slot: free });
+      s.combat = seatSkill({ ...s.combat, learned: [...s.combat.learned, action.skill] }, action.skill, weaponKind(s, content), content);
+      events.push({ type: 'skillLearned', skill: action.skill, slot: s.combat.hotbar.indexOf(action.skill) });
       return null;
     }
     case 'setHotbar': {
       if (!Number.isInteger(action.slot) || action.slot < 0 || action.slot >= content.combat.hotbarSize) return 'Ô phím tắt không hợp lệ.';
       if (action.skill !== null && !s.combat.learned.includes(action.skill)) return 'Bạn chưa học kỹ năng này.';
+      if (action.skill !== null) {
+        const need = skillWeaponNeed(content.combat.skills[action.skill], weaponKind(s, content), content);
+        if (need) return need;
+      }
       // A skill sits in one slot only: moving it clears the old one.
       const hotbar = s.combat.hotbar.map((x) => (x === action.skill ? null : x));
       hotbar[action.slot] = action.skill;
@@ -404,6 +501,8 @@ export function combatAct(s: VillageState, action: CombatAction, content: Conten
     case 'useSkill': {
       const sk = content.combat.skills[action.skill];
       if (!sk || !s.combat.learned.includes(action.skill)) return 'Bạn chưa học kỹ năng này.';
+      const need = skillWeaponNeed(sk, weaponKind(s, content), content);
+      if (need) return need;
       if (s.stamina < sk.stamina) return `Không đủ thể lực cho ${sk.name} (cần ${sk.stamina}).`;
       s.stamina -= sk.stamina;
       const before = skillLevelOf(s, action.skill);
