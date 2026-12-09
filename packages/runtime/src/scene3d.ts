@@ -28,6 +28,7 @@ const CREATURES: Record<string, string> = { hen: 'chicken', frog: 'frog' };
 import { buildMonster, monsterSig } from './monsters3d';
 import { Sky3D } from './sky3d';
 import { GroundWeather, type GroundWeatherTarget } from './weather3d';
+import { GradeEffect } from './grade3d';
 import { getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
 import { buildKayHuman, KAY_LOOKS } from './kayChars';
@@ -182,7 +183,7 @@ export class Scene3D {
       exposure: 0.96,
       environment: { skyColor: 0xdfe8ff, groundColor: 0x6a5a40, intensity: 0.9 },
       background: 0x1a2716,
-      passes: lite ? [new FxaaEffect()] : [ssao, bloom, new FxaaEffect()],
+      passes: lite ? [new FxaaEffect()] : [ssao, bloom, new GradeEffect(), new FxaaEffect()],
     });
     view.camera.mode = 'orthographic';
     view.camera.near = 1;

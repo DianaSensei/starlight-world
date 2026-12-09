@@ -1400,6 +1400,14 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         slow(n: number) {
           devSlow = n;
         },
+        /** Sets the time of day (hour 0-24) on the current day, for screenshots that must compare like with like. */
+        clock(hour: number) {
+          const v = farmRef?.current?.village;
+          const rules = farmRef?.current?.content.rules;
+          if (!v || !rules) return;
+          const perMs = (24 * 60) / (rules.time.dayRealMinutes * 60_000);
+          v.gameMs = (hour * 60 - rules.time.startHour * 60) / perMs;
+        },
         /** Holds this weapon (a gear key, or null) without going through the rules. */
         equip(key: string | null) {
           const v = farmRef?.current?.village;
