@@ -4181,6 +4181,23 @@
         "flag": "kalrath_end",
         "is": "spare"
       }
+    },
+    {
+      "id": "desert-void",
+      "monster": "void_shade",
+      "area": [
+        48,
+        148,
+        93,
+        168
+      ],
+      "max": 4,
+      "every": 12,
+      "stage": 0,
+      "when": {
+        "flag": "sahrem_end",
+        "is": "kill"
+      }
     }
   ],
   "chests": {

@@ -12,7 +12,8 @@
     "food:stone_cake": 12,
     "food:antidote": 15,
     "food:blessed_bread": 15,
-    "food:dragon_broth": 40
+    "food:dragon_broth": 40,
+    "food:gold_sand_cake": 30
   },
   "modifiers": [
     {

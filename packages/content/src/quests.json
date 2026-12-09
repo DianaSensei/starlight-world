@@ -838,6 +838,148 @@
           "hint": "Nói chuyện với {npc.lira} và nghe em kể."
         }
       ]
+    },
+    {
+      "id": "sand_hours",
+      "requires": [
+        "ash_memory"
+      ],
+      "title": "Cát và giờ",
+      "intro": "Lira ngủ ba ngày liền sau đêm em nói về bàn đá. Thanh Mạch tụt nhanh hơn. Ở giếng cát phía nam, người lữ khách Zahir nhắn rằng ông biết một kẻ có nhiều thời gian hơn ai hết.",
+      "outro": "Hai cánh cửa đá đã mở đúng giờ của chúng, và dưới đền thứ ba có một cái giếng không phải của sa mạc. Phía trước, cửa Đền thứ ba đã hé. Zahir nói khẽ: \"Ông ấy đã đợi ngươi. Ông ấy luôn đợi ngươi.\"",
+      "reward": {
+        "gold": 600
+      },
+      "steps": [
+        {
+          "id": "zahir",
+          "text": "Nghe {npc.nomad} nói về người giữ giờ",
+          "check": {
+            "flag": "zahir_offer"
+          },
+          "giver": "nomad",
+          "hint": "Đi xuống Giếng cát ở phía nam (sa mạc) và nói chuyện với {npc.nomad}."
+        },
+        {
+          "id": "town",
+          "text": "Tới Thị trấn Đồng Hồ Dừng",
+          "check": {
+            "visit": "clockwatch-town"
+          },
+          "hint": "Thị trấn nằm phía tây giếng cát, trong sa mạc. Đi theo đường mòn cát.",
+          "reward": {
+            "clues": [
+              "town_empty"
+            ]
+          }
+        },
+        {
+          "id": "dawn",
+          "text": "Mở Đền Bình Minh (chỉ mở lúc 6 đến 8 giờ sáng)",
+          "check": {
+            "flag": "solved:temple_dawn"
+          },
+          "hint": "Tới đền ở rìa đông sa mạc đúng giờ sáng, rồi quay mặt cửa đá về hướng mặt trời mọc."
+        },
+        {
+          "id": "dusk",
+          "text": "Mở Đền Hoàng Hôn (chỉ mở lúc 17 đến 19 giờ chiều)",
+          "check": {
+            "flag": "solved:temple_dusk"
+          },
+          "hint": "Đền ở rìa tây sa mạc, cách đền sáng gần một ngày đường. Ngủ ở giếng cát hoặc trạm nghỉ nếu lỡ giờ."
+        },
+        {
+          "id": "hand",
+          "text": "Đặt tay vào dấu bàn tay trong tường Đền Hoàng Hôn",
+          "check": {
+            "flag": "hand_seen"
+          },
+          "hint": "Ngay sau khi cửa Đền Hoàng Hôn mở, đi vào trong và nhìn lên tường."
+        },
+        {
+          "id": "well",
+          "text": "Xuống Giếng Giờ dưới Đền thứ ba và nói với {npc.nomad} bạn chọn gì",
+          "check": {
+            "flag": "well_done"
+          },
+          "giver": "nomad",
+          "hint": "Giếng nằm cạnh Đền thứ ba. Phá van bằng Găng Ấn là tùy bạn, rồi nói chuyện với {npc.nomad}."
+        }
+      ]
+    },
+    {
+      "id": "sand_guardian",
+      "requires": [
+        "sand_hours"
+      ],
+      "title": "Người đã thấy hết",
+      "intro": "Cửa Đền thứ ba hé ra một khe tối. Trong đó có một pho tượng sa thạch ngồi xổm, và mười viên đá cát bay vòng quanh eo, chừa hai chỗ trống.",
+      "outro": "Dù bạn chọn cách nào, viên đá cát nào đó đã đổi chỗ, và sa mạc nhớ điều đó. Zahir nhìn bạn rất lâu, như nhìn một người ông đã tiễn từ trước.",
+      "reward": {
+        "gold": 800,
+        "items": {
+          "gear:sahrem_veil": 1
+        }
+      },
+      "steps": [
+        {
+          "id": "temple",
+          "text": "Vào Đền thứ ba, nơi {npc.sahrem} ngồi",
+          "check": {
+            "visit": "third-temple"
+          },
+          "hint": "Đền thứ ba nằm giữa sa mạc, phía nam giếng cát."
+        },
+        {
+          "id": "talk",
+          "text": "Nói chuyện với {npc.sahrem}",
+          "check": {
+            "flag": "sahrem_end"
+          },
+          "giver": "sahrem",
+          "hint": "Đi tới Sahrem và bấm vào ông để nói chuyện. Hỏi người làng về đêm ngọn đèn thắp lần đầu nếu bạn muốn trả lại giờ cho họ."
+        }
+      ]
+    },
+    {
+      "id": "sand_valdor",
+      "requires": [
+        "sand_guardian"
+      ],
+      "title": "Thầy và trò",
+      "intro": "Trên đường về, ở trạm đá giữa sa mạc, có một người đã đi theo bạn suốt ba ngày mà không dám lên tiếng.",
+      "outro": "Có những lời nói ra không sửa được gì, nhưng làm người ta thở được. Lira nhìn bạn, và bạn hiểu cô bé cũng đang học thở.",
+      "reward": {
+        "gold": 700
+      },
+      "steps": [
+        {
+          "id": "station",
+          "text": "Nghỉ chân ở Trạm đá giữa đường",
+          "check": {
+            "visit": "stone-station"
+          },
+          "hint": "Trạm đá nằm giữa đường từ Đền thứ ba về phía bắc."
+        },
+        {
+          "id": "confess",
+          "text": "Nghe {npc.valdor}",
+          "check": {
+            "flag": "valdor_trust"
+          },
+          "giver": "valdor",
+          "hint": "Ở lại trạm đá và nghe {npc.valdor} nói."
+        },
+        {
+          "id": "lira",
+          "text": "Nói chuyện với {npc.lira} khi về làng",
+          "check": {
+            "flag": "lira_teach6"
+          },
+          "hint": "Về làng và nói chuyện với {npc.lira}."
+        }
+      ]
     }
   ]
 }

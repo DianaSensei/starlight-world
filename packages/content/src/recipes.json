@@ -1180,6 +1180,20 @@
       "output": "gear:ember_staff",
       "minutes": 4,
       "xp": 16
+    },
+    {
+      "id": "gold_sand_cake",
+      "station": "kitchen",
+      "inputs": {
+        "crop:gold_sand": 1,
+        "food:bread": 1
+      },
+      "output": "food:gold_sand_cake",
+      "minutes": 2.8,
+      "xp": 10,
+      "when": {
+        "flag": "sahrem_end"
+      }
     }
   ]
 }

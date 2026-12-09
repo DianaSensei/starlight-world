@@ -17,7 +17,8 @@ import { residentGone, residentLine } from './social';
 import { barterUnlocked } from './shops';
 import { ROOK_EVERY, ROOK_SHARE } from './combat';
 import { liraStarted, liraVein } from './lira';
-import { dayMs } from './clock';
+import { dayMs, timeOf } from './clock';
+import { zoneWhen } from './world/monsters';
 
 const W = buildVillage();
 const fresh = (): VillageState => newVillage(C, W.parcels, 11, 1_000, W.nodes);
@@ -151,6 +152,7 @@ function solveFlag(s: VillageState, flag: string): VillageState | null {
   if (p.requires?.flag) s.story = { ...s.story, flags: { ...(s.story.flags ?? {}), [p.requires.flag]: 'yes' } };
   s.clues = { ...(s.clues ?? {}), ...Object.fromEntries((p.requires?.clues ?? []).map((id) => [id, 1])) };
   if (p.night) s.gameMs = Math.ceil(((24 - C.rules.time.startHour) / 24) * dayMs(C.rules)); // midnight
+  if (p.hours) s.gameMs = Math.ceil((((p.hours[0] - C.rules.time.startHour + 24) % 24) / 24) * dayMs(C.rules)) + 1000; // the hour its door opens
   return must(s, { kind: 'solve', puzzle: p.id, answer: p.solution });
 }
 
@@ -1034,5 +1036,70 @@ describe('season 4: the ash field', () => {
     expect(dialogueFor(low, 'healer', C)?.id).not.toBe('ilva_low'); // not below 25 yet
     const lower = { ...low, story: { ...low.story, flags: { ...low.story.flags, lira_val: '10' } } };
     expect(dialogueFor(lower, 'healer', C)?.id).toBe('ilva_low');
+  });
+});
+
+describe('doors that open with the sun (puzzle hours)', () => {
+  it('the dawn temple opens only between 6 and 8, the dusk temple between 17 and 19', () => {
+    const at = (hour: number): VillageState => {
+      const s = newVillage(C, [{ id: 'home', x0: 0, y0: 0, w: 4, h: 4, starter: true }], 1, 0, []);
+      s.gameMs = Math.ceil((((hour - C.rules.time.startHour + 24) % 24) / 24) * dayMs(C.rules)) + 1000;
+      s.story = { ...s.story, flags: { ...(s.story.flags ?? {}) }, cur: 'sand_hours', chapter: C.chapters.findIndex((c) => c.id === 'sand_hours'), step: C.chapters.find((c) => c.id === 'sand_hours')!.steps.findIndex((x) => x.id === 'dawn') };
+      return s;
+    };
+    const dawn = C.puzzleById.get('temple_dawn')!;
+    expect(timeOf(at(7).gameMs, C.rules).hour).toBe(7);
+    expect(puzzleOpen(at(7), dawn, C)).toBe(true);
+    expect(puzzleOpen(at(12), dawn, C)).toBe(false);
+    expect(puzzleOpen(at(8), dawn, C)).toBe(false);
+    const msg = puzzlesAt(at(12), C, 'dawn-temple');
+    expect(msg.open).toHaveLength(0);
+    expect(msg.closed).toContain('6 đến 8');
+  });
+});
+
+describe('season 5: the sand desert', () => {
+  const choose = (s: VillageState, d: string, path: [string, number][]) => path.reduce((st, [node, choice]) => must(st, { kind: 'choose', dialogue: d, node, choice }), s);
+
+  it('the hour well can be skipped or broken, and Sahrem speaks more plainly after it is broken', () => {
+    const base = atStep('sand_hours', 'well');
+    const d = C.dialogueById.get('zahir_well')!;
+    expect(visibleChoices(base, d, 'w1', C)).toHaveLength(1); // only "I have not touched it" until the valves are turned
+    const skipped = choose(base, 'zahir_well', [['w1', 0], ['w3', 0]]);
+    expect(skipped.story.flags).toMatchObject({ well_done: 'yes', hourwell_broken: 'no' });
+    const broken = solveFlag(atStep('sand_hours', 'well'), 'hourwell_broken')!;
+    expect(visibleChoices(broken, d, 'w1', C)).toHaveLength(2);
+    expect(nodeText(broken, C.dialogueById.get('sahrem_talk')!, 's3', C)).toContain('phá cái giếng');
+    expect(broken.clues?.lab_hour).toBeDefined();
+  });
+
+  it('three ways to meet Sahrem: the fragments and the prophecy come first, the kind ending needs the lost hour', () => {
+    const talk = () => atStep('sand_guardian', 'talk');
+    const head: [string, number][] = [['s1', 0], ['s2', 0], ['s3', 0], ['s4', 0]];
+    const killed = choose(talk(), 'sahrem_talk', [...head, ['s5', 0], ['s6k', 0], ['s6k2', 0]]);
+    expect(killed.story.flags?.sahrem_end).toBe('kill');
+    expect(killed.items['gear:sahrem_clock']).toBe(1);
+    expect(killed.clues).toMatchObject({ f15: expect.anything(), p04: expect.anything() });
+    expect(zoneWhen(C.combat.zones.find((z) => z.id === 'desert-void')!.when, killed.story.flags)).toBe(true);
+    const spared = choose(talk(), 'sahrem_talk', [...head, ['s5', 1], ['s6s', 0]]);
+    expect(spared.items['seed:gold_sand']).toBe(3);
+    // a wrong hour sends you back to the question; the right one (canh tư) gives the hour back
+    const bond = choose(talk(), 'sahrem_talk', [...head, ['s5', 2], ['s7', 0], ['s7n', 0], ['s7', 2], ['s8', 0]]);
+    expect(bond.story.flags?.sahrem_end).toBe('bond');
+    expect(bond.items['res:returned_hour']).toBe(1);
+    expect(bond.story.trace).toMatchObject({ g: 0, t: 0, k: 1 });
+  });
+
+  it('the villagers hold the three details of the lost hour, and Valdor\'s confession has its own endings', () => {
+    const s = atStep('sand_valdor', 'confess');
+    const forgiven = choose(s, 'valdor_confess', [['v1', 0], ['v2', 0], ['v3', 0], ['v4f', 0], ['v5f', 0]]);
+    expect(forgiven.story.flags?.valdor_trust).toBe('forgive');
+    expect(forgiven.items['res:memory_seed']).toBe(1);
+    const given = choose(s, 'valdor_confess', [['v1', 0], ['v2', 0], ['v3', 1], ['v4c', 2]]);
+    expect(given.story.flags).toMatchObject({ valdor_trust: 'confront', valdor_fate: 'give', gone_valdor: 'yes' });
+    expect(residentGone(given, 'valdor')).toBe(true);
+    for (const [npc, word] of [['farmer', 'trăng vừa khuất'], ['baker', 'không một ánh trăng'], ['healer', 'canh cuối']] as const) {
+      expect(JSON.stringify(C.residents.find((r) => r.id === npc)!.lines['from:sand_hours']), npc).toContain(word);
+    }
   });
 });

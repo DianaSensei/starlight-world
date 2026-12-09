@@ -4,8 +4,8 @@
 
 ## 1. Tổng quan
 
-- 18 chương, 67 bước, 7 trang nhật ký, 73 cuộc hội thoại.
-- Thứ tự chương (mũi tên = phải xong trước): lamp_wake; lamp_wake → lamp_lira; lamp_lira → lamp_village; lamp_village → lamp_night; lamp_night → forest_mist; forest_mist → forest_veyra; forest_veyra → forest_stone; forest_stone → swamp_body; swamp_body → swamp_water; swamp_water → swamp_mother; swamp_mother → swamp_order; swamp_order → crag_dig; crag_dig → crag_trapped; crag_trapped → crag_peak; crag_peak → ash_fade; ash_fade → ash_field; ash_field → ash_dragon; ash_dragon → ash_memory.
+- 21 chương, 78 bước, 7 trang nhật ký, 80 cuộc hội thoại.
+- Thứ tự chương (mũi tên = phải xong trước): lamp_wake; lamp_wake → lamp_lira; lamp_lira → lamp_village; lamp_village → lamp_night; lamp_night → forest_mist; forest_mist → forest_veyra; forest_veyra → forest_stone; forest_stone → swamp_body; swamp_body → swamp_water; swamp_water → swamp_mother; swamp_mother → swamp_order; swamp_order → crag_dig; crag_dig → crag_trapped; crag_trapped → crag_peak; crag_peak → ash_fade; ash_fade → ash_field; ash_field → ash_dragon; ash_dragon → ash_memory; ash_memory → sand_hours; sand_hours → sand_guardian; sand_guardian → sand_valdor.
 
 ## 2. Các chương và bước
 
@@ -290,6 +290,53 @@ Cần xong trước: `ash_dragon`
 Kết chương: Lira tỉnh dậy và nói: "Em nhớ cái bàn. Bàn đá. Anh cầm dao." Bạn đóng băng.
 
 Thưởng chương: 800 vàng, 1 Vảy ký ức, 📜 Trang nhật ký của Han, giấy cháy xém mép
+
+### Chương 19 · Cát và giờ  `sand_hours`
+Cần xong trước: `ash_memory`
+
+> Mở đầu: Lira ngủ ba ngày liền sau đêm em nói về bàn đá. Thanh Mạch tụt nhanh hơn. Ở giếng cát phía nam, người lữ khách Zahir nhắn rằng ông biết một kẻ có nhiều thời gian hơn ai hết.
+
+| # | Loại | Bước | Người giao | Điều kiện hoàn thành | Thưởng |
+|---|---|---|---|---|---|
+| 1 | 💬 Trò chuyện | Nghe Zahir nói về người giữ giờ | Zahir | chờ lựa chọn "zahir_offer" trong hội thoại | · |
+| 2 | 📍 Đến nơi | Tới Thị trấn Đồng Hồ Dừng | · | đến Thị trấn Đồng Hồ Dừng | · |
+| 3 | 💬 Trò chuyện | Mở Đền Bình Minh (chỉ mở lúc 6 đến 8 giờ sáng) | · | chờ lựa chọn "solved:temple_dawn" trong hội thoại | · |
+| 4 | 💬 Trò chuyện | Mở Đền Hoàng Hôn (chỉ mở lúc 17 đến 19 giờ chiều) | · | chờ lựa chọn "solved:temple_dusk" trong hội thoại | · |
+| 5 | 💬 Trò chuyện | Đặt tay vào dấu bàn tay trong tường Đền Hoàng Hôn | · | chờ lựa chọn "hand_seen" trong hội thoại | · |
+| 6 | 💬 Trò chuyện | Xuống Giếng Giờ dưới Đền thứ ba và nói với Zahir bạn chọn gì | Zahir | chờ lựa chọn "well_done" trong hội thoại | · |
+
+Kết chương: Hai cánh cửa đá đã mở đúng giờ của chúng, và dưới đền thứ ba có một cái giếng không phải của sa mạc. Phía trước, cửa Đền thứ ba đã hé. Zahir nói khẽ: "Ông ấy đã đợi ngươi. Ông ấy luôn đợi ngươi."
+
+Thưởng chương: 600 vàng
+
+### Chương 20 · Người đã thấy hết  `sand_guardian`
+Cần xong trước: `sand_hours`
+
+> Mở đầu: Cửa Đền thứ ba hé ra một khe tối. Trong đó có một pho tượng sa thạch ngồi xổm, và mười viên đá cát bay vòng quanh eo, chừa hai chỗ trống.
+
+| # | Loại | Bước | Người giao | Điều kiện hoàn thành | Thưởng |
+|---|---|---|---|---|---|
+| 1 | 📍 Đến nơi | Vào Đền thứ ba, nơi Sahrem ngồi | · | đến Đền thứ ba | · |
+| 2 | 💬 Trò chuyện | Nói chuyện với Sahrem | Sahrem | chờ lựa chọn "sahrem_end" trong hội thoại | · |
+
+Kết chương: Dù bạn chọn cách nào, viên đá cát nào đó đã đổi chỗ, và sa mạc nhớ điều đó. Zahir nhìn bạn rất lâu, như nhìn một người ông đã tiễn từ trước.
+
+Thưởng chương: 800 vàng, 1 Khăn Sahrem
+
+### Chương 21 · Thầy và trò  `sand_valdor`
+Cần xong trước: `sand_guardian`
+
+> Mở đầu: Trên đường về, ở trạm đá giữa sa mạc, có một người đã đi theo bạn suốt ba ngày mà không dám lên tiếng.
+
+| # | Loại | Bước | Người giao | Điều kiện hoàn thành | Thưởng |
+|---|---|---|---|---|---|
+| 1 | 📍 Đến nơi | Nghỉ chân ở Trạm đá giữa đường | · | đến Trạm đá giữa đường | · |
+| 2 | 💬 Trò chuyện | Nghe Valdor | Valdor | chờ lựa chọn "valdor_trust" trong hội thoại | · |
+| 3 | 💬 Trò chuyện | Nói chuyện với Lira khi về làng | · | chờ lựa chọn "lira_teach6" trong hội thoại | · |
+
+Kết chương: Có những lời nói ra không sửa được gì, nhưng làm người ta thở được. Lira nhìn bạn, và bạn hiểu cô bé cũng đang học thở.
+
+Thưởng chương: 700 vàng
 
 ## 3. Hội thoại và rẽ nhánh
 
@@ -1454,6 +1501,152 @@ Mở khi: {"flag":"truth_told","veinBelow":25} (không gắn với bước nào)
   1. "Tôi sẽ lo." ⏹ kết thúc _(đặt `ilva_low=yes`)_
 
 
+### `zahir_offer` · Zahir
+Mở khi truyện ở bước `sand_hours/zahir`.
+
+[z1] (bắt đầu) _(sad)_ Zahir: "Ngươi tới. Ngươi đã tới. Ta không bán gì hôm nay. Ta là tu sĩ cuối cùng của một ngôi đền mà cát đã chôn."
+  1. "Ông có chuyện cần nói với tôi?" → [z2]
+
+[z2] _(normal)_ Zahir: "Ngươi cần thời gian cho em ngươi. Ta biết một kẻ có nhiều thời gian hơn ai hết. Ông ấy ngồi ở đền thứ ba, và chỉ gặp ai đã mở hai đền kia."
+  1. "Hai đền kia ở đâu?" → [z3]
+
+[z3] _(normal)_ Zahir: "Đền Bình Minh ở rìa đông, chỉ mở lúc mặt trời mới lên, từ sáu đến tám giờ. Đền Hoàng Hôn ở rìa tây, chỉ mở lúc mặt trời xuống, từ mười bảy đến mười chín giờ. Lỡ giờ thì chờ ngày sau. Ghé Thị trấn Đồng Hồ Dừng trước, phía tây giếng này. Mọi đồng hồ ở đó đều dừng đúng một giờ."
+  1. "Tôi sẽ đi." ⏹ kết thúc _(đặt `zahir_offer=yes`)_
+
+
+### `hand_scene` · Zahir
+Mở khi truyện ở bước `sand_hours/hand`.
+
+[h1] (bắt đầu) Zahir: "Bên trong Đền Hoàng Hôn, trên bức tường đá cổ, có một dấu bàn tay in sâu như in vào bùn. Nó cũ hàng trăm năm. Ngón cái hơi cong ra ngoài."
+  1. "Đặt tay vào." → [h2]
+
+[h2] Zahir: "Tay bạn khớp từng đường chỉ, từng khớp ngón. Dưới dấu tay, cát lộ ra một hình khắc cũ hơn cả đền."
+  1. "Chép lại hình khắc." → [h3] _(thưởng )_
+
+[h3] _(sad)_ Zahir: "Zahir đứng ở cửa, không nói gì. Rồi ông nói, rất khẽ: "Ta không giải thích. Ta chỉ nhìn.""
+  1. "Đi ra." ⏹ kết thúc _(đặt `hand_seen=yes`)_
+
+
+### `zahir_well` · Zahir
+Mở khi truyện ở bước `sand_hours/well`.
+
+[w1] (bắt đầu) Zahir: "Giếng này không phải của sa mạc. Nước ở đây không có, chỉ có cát chảy ngược về phía bắc, về Thánh Thành. Ngươi chọn gì?"
+  1. "Tôi chưa động vào giếng. Đi tiếp." → [w3]
+  2. "Tôi đã xoay van, giếng nằm yên rồi." → [w2] _(cần {"flag":"hourwell_broken"})_
+
+[w2] _(smile)_ Zahir: "Cát ngừng chảy về phía bắc. Dấu bàn tay mười ba ngón trên thành giếng nằm im. Sahrem sẽ tỉnh hơn. Ông sẽ nói rõ."
+  1. "Đi tới Đền thứ ba." ⏹ kết thúc _(đặt `well_done=yes`)_
+
+[w3] Zahir: "Giếng còn chảy, và ông ấy sẽ nói rối gấp đôi. Nhưng ông ấy sẽ nói. Cứ đi."
+  1. "Đi tới Đền thứ ba." ⏹ kết thúc _(đặt `well_done=yes`, `hourwell_broken=no`)_
+
+
+### `sahrem_talk` · Sahrem
+Mở khi truyện ở bước `sand_guardian/talk`.
+
+[s1] (bắt đầu) Sahrem: "Mười viên đá cát bay vòng quanh eo một pho tượng sa thạch đỏ ngồi xổm, khăn xanh thẫm phủ đầu. Hai mắt là hai vạch chữ sáng. Vòng đá có chỗ cho mười hai viên. Hai chỗ trống."
+  1. "Tiến lại gần." → [s2]
+
+[s2] Sahrem: "Ngươi tới. Ngươi đã tới. Mỗi lần ngươi tới, ngươi hỏi cùng một câu."
+  - nếu `{"faction":"dl"}`: "Ngươi mang mùi bánh mì. Ta đã quên mùi đó bao lâu rồi. Ngươi tới. Ngươi đã tới."
+  - nếu `{"faction":"gh"}`: "Áo ngươi mặc từng tới đây đào cát. Họ tìm giờ, không tìm ta. Ngươi tới. Ngươi đã tới."
+  - nếu `{"faction":"hk"}`: "Kẻ đi đêm, ngươi không có đồng hồ nào. Tốt. Ngươi tới. Ngươi đã tới."
+  - nếu `{"faction":"ht"}`: "Ngươi nhìn bánh răng của ta như nhìn việc. Ngươi tới. Ngươi đã tới."
+  1. "Câu gì?" → [s3]
+
+[s3] Sahrem: "Câu ngươi sắp hỏi: giờ nào nuôi được em ngươi. Ngươi hỏi rồi. Ngươi sắp hỏi."
+  - nếu `{"flag":"hourwell_broken","is":"yes"}`: "Câu ngươi sắp hỏi: giờ nào nuôi được em ngươi. Ngươi đã phá cái giếng của họ, nên ta nhìn rõ ngươi hơn. Hỏi đi."
+  1. "Giờ nào nuôi được em tôi?" → [s4]
+
+[s4] Sahrem: "Vòng này có mười hai viên, giờ còn mười. Hai giờ đã mất. Một giờ Giáo hội lấy khỏi làng của ngươi: giờ Han chết, giờ ngọn đèn lần đầu được thắp bằng một đời người. Giờ kia là giờ của ngươi, giờ ngươi mở cổng dưới ngọn đèn. Giờ đó ta không trả. Lời ngươi viết cho ngươi vẫn còn đó. Ngươi đã đặt tay lên tường. Ngươi sẽ đặt tay lên tường."
+  1. "Tôi nghe rồi." → [s5] _(thưởng )_
+
+[s5] Sahrem: "Cát đếm giờ cho kẻ không có giờ. Giờ ngươi chọn. Ngươi chọn rồi."
+  1. "Tôi tới lấy Đồng Hồ Cát Vỡ của ông." → [s6k]
+  2. "Tôi tới xem ông ra sao rồi đi." → [s6s]
+  3. "Tôi muốn trả lại giờ đã mất của làng." → [s7]
+
+[s6k] Sahrem: "Ông không nhúc nhích. Cát trong vòng chậm lại, rồi chảy ngược. Bạn không nhớ mình đã giơ tay từ lúc nào."
+  1. "Làm đi." → [s6k2]
+  2. "Khoan. Tôi nghĩ lại." → [s5]
+
+[s6k2] Sahrem: "Pho tượng nứt từ ngực xuống. Mười viên đá cát rơi thành mười tiếng, rất đều. Ở sa mạc, bóng cát bắt đầu đứng dậy."
+  1. "Nhặt chiếc đồng hồ vỡ." ⏹ kết thúc _(đặt `sahrem_end=kill`; thưởng 1 Đồng Hồ Cát Vỡ)_
+
+[s6s] Sahrem: "Xem ta ra sao. Có người hỏi. Có người đã hỏi. Cầm lấy mấy hạt này, ta không dùng nữa. Bão cát vẫn về, ba ngày một lần."
+  1. "Nhận hạt giống." ⏹ kết thúc _(đặt `sahrem_end=spare`; +2 thân thiết; thưởng 3 seed:gold_sand)_
+
+[s7] Sahrem: "Giờ của làng. Ngươi hỏi về nó. Đêm ngọn đèn thắp lần đầu: giờ nào?"
+  1. "Lúc chạng vạng." → [s7n]
+  2. "Nửa đêm, lúc trăng lên đỉnh." → [s7n]
+  3. "Canh tư, lúc trăng khuất." → [s8]
+  4. "Lúc bình minh." → [s7n]
+  5. "Để tôi hỏi người làng đã." ⏹ kết thúc
+
+[s7n] Sahrem: "Không. Cát nhớ khác. Cát nhớ."
+  1. "Để tôi nghĩ lại." → [s7]
+
+[s8] Sahrem: "Canh tư. Trăng khuất. Viên đá thứ mười một trở về vòng. Ngươi đã trả. Ngươi sẽ trả."
+  1. "Cảm ơn ông." ⏹ kết thúc _(đặt `sahrem_end=bond`; +3 thân thiết; thưởng 1 Một Giờ Trả Lại)_
+
+
+### `valdor_confess` · Valdor
+Mở khi truyện ở bước `sand_valdor/confess`.
+
+[v1] (bắt đầu) Valdor: "Trạm đá nhỏ, nền còn ấm hơi cát chiều. Valdor ngồi dựa tường, áo đẫm bụi, mắt đỏ như người không ngủ ba đêm. Ông không đứng dậy."
+  1. "Ông đi theo tôi từ bao giờ?" → [v2]
+
+[v2] _(sad)_ Valdor: "Từ khi con rời Đồng Tro. Ba ngày. Ta không dám lên tiếng. Ta là Đại Lục Sự của Giáo hội, người đã xóa ký ức con theo lệnh họ. Và cũng là người lén gieo hạt ký ức, để con còn đường nhớ lại."
+  1. "Ông nói gì?" → [v3] _(thưởng )_
+
+[v3] _(sad)_ Valdor: "Ta đã hứa với một đứa trẻ rằng ta sẽ giữ người học trò kế tiếp sống. Ta giữ con sống. Ta chỉ không giữ được con là con."
+  1. "Tôi tha thứ cho ông." → [v4f]
+  2. "Ông phải trả lời cho điều đã làm." → [v4c]
+
+[v4f] Valdor: "Ta không xứng, nhưng ta nhận. Đây. Hạt này ta gieo vào con từ lâu. Nó đã nảy. Nhìn đi."
+  1. "Nhận hạt." → [v5f] _(thưởng 1 Hạt Ký Ức)_
+
+[v5f] Valdor: "Bạn nhìn vào hạt: một phòng đá, một cây bút, và một bàn tay run đưa nó cho bạn. Lần này bạn thấy rõ mặt người cầm. Ông ấy trẻ hơn bây giờ, và ông ấy đang khóc."
+  1. "Cất hạt đi." ⏹ kết thúc _(đặt `valdor_trust=forgive`; +3 thân thiết)_
+
+[v4c] Valdor: "Ta chịu. Con muốn ta ở đâu, ta ở đó. Trói ta nếu cần."
+  1. "Ông ở lại làng, dưới mắt Kael." ⏹ kết thúc _(đặt `valdor_trust=confront`, `valdor_fate=keep`)_
+  2. "Ông đi đi. Tôi không muốn thấy ông." ⏹ kết thúc _(đặt `valdor_trust=confront`, `valdor_fate=free`)_
+  3. "Tôi giao ông cho Thanh Vệ." ⏹ kết thúc _(đặt `valdor_trust=confront`, `valdor_fate=give`, `gone_valdor=yes`)_
+
+
+### `lira_teach6` · Lira
+Mở khi truyện ở bước `sand_valdor/lira`.
+
+[l1] (bắt đầu) Lira: "Anh về rồi. Mà sao anh giận vậy? Em thấy anh nhìn Valdor, rồi nhìn xuống đất."
+  1. "Anh kể thật cho em nghe." → [l2a]
+  2. "Không sao đâu, chuyện người lớn." → [l2b]
+  3. "Giận là đúng, em ạ." → [l2c]
+
+[l2a] Lira: "Vậy anh giận vì ông ấy làm sai, hay vì ông ấy làm vì thương anh? Em không biết cái nào nặng hơn."
+  1. "Cả hai." ⏹ kết thúc _(đặt `lira_teach6=tb`; +2 thân thiết)_
+
+[l2b] Lira: "Ừ. Nhưng tay anh siết chặt lắm. Em thấy rồi."
+  1. "Anh sẽ thả ra." ⏹ kết thúc _(đặt `lira_teach6=td`; +1 thân thiết)_
+
+[l2c] Lira: "Vậy em cũng giận được không? Em chưa biết giận ai, nhưng em thấy có chỗ để dành."
+  1. "Được." ⏹ kết thúc _(đặt `lira_teach6=pk`; +2 thân thiết)_
+
+
+### `zahir_after` · Zahir
+Mở khi: {"flag":"sahrem_end"} (không gắn với bước nào).
+
+[a1] (bắt đầu) Zahir: "Ngươi đã gặp ông ấy."
+  - nếu `{"flag":"sahrem_end","is":"kill"}`: "Ngươi đã đập vỡ ông ấy. Cát chảy ngược từ sáng. Ta cảm nó dưới chân."
+  - nếu `{"flag":"sahrem_end","is":"spare"}`: "Ngươi để ông ấy lại. Bão cát vẫn về. Ta ở lại giữ đền."
+  - nếu `{"flag":"sahrem_end","is":"bond"}`: "Ngươi trả lại giờ cho làng. Đồng hồ ở thị trấn chạy lại một phút rồi dừng. Một phút. Ta đã đợi cả đời."
+  1. "Ông ấy sao rồi?" → [a2]
+
+[a2] Zahir: "Nhớ thế này: Sahrem nói câu trước lẫn câu sau. Đừng bao giờ coi một câu của ông là xong."
+  - nếu `{"flag":"sahrem_end","is":"bond"}`: "Ta sẽ về làng ngươi khi sa mạc yên. Ta muốn thử bát canh đó thêm một lần."
+  1. "Tôi nhớ." ⏹ kết thúc _(đặt `zahir_after=yes`; +1 thân thiết)_
+
+
 ### `rook_cold` · Rook
 Mở khi: {"flag":"rook_met","is":"give"} (không gắn với bước nào).
 
@@ -1547,11 +1740,21 @@ Mở khi: {"flag":"rook_met","is":"give"} (không gắn với bước nào).
 | `statue_fed` | statue_bread=yes | mở hội thoại statue_bread |
 | `lira_fading` | lira_fading=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `ilva_low` | ilva_low=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
+| `zahir_offer` | zahir_offer=yes | bước sand_hours/zahir |
+| `hand_seen` | hand_scene=yes | bước sand_hours/hand |
+| `well_done` | zahir_well=yes | bước sand_hours/well |
+| `hourwell_broken` | zahir_well=no | câu trả lời trong zahir_well[w1]; lời thoại sahrem_talk[s3] |
+| `sahrem_end` | sahrem_talk=kill, sahrem_talk=spare, sahrem_talk=bond | bước sand_guardian/talk; mở hội thoại zahir_after; lời thoại zahir_after[a1]; lời thoại zahir_after[a1]; lời thoại zahir_after[a1]; lời thoại zahir_after[a2] |
+| `valdor_trust` | valdor_confess=forgive, valdor_confess=confront | bước sand_valdor/confess |
+| `valdor_fate` | valdor_confess=keep, valdor_confess=free, valdor_confess=give | chưa dùng ở đâu (chỉ để ghi nhận) |
+| `gone_valdor` | valdor_confess=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
+| `lira_teach6` | lira_teach6=tb, lira_teach6=td, lira_teach6=pk | bước sand_valdor/lira |
+| `zahir_after` | zahir_after=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `rook_cold` | rook_cold=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 
 ## 5. Hệ quả của các lựa chọn
 
-Cờ đặt ra nhưng chưa có hệ quả nào trong truyện: `lira_lamp_intro`, `glove_reach`, `gone_neris`, `gone_baker`, `hen_crown`, `valdor_after`, `neris_after`, `chase_active`, `dl_s1`, `dl_s2`, `dl_s3`, `gh_s1`, `gh_s2`, `gh_s3`, `hk_s1`, `hk_s2`, `hk_s3`, `ht_s1`, `ht_s2`, `ht_s3`, `zeph_hollow`, `zeph_pool`, `zeph_after_veyra`, `zeph_after_naiya`, `gone_miner`, `glove_hold`, `zeph_heart`, `zeph_after_ordun`, `valdor_crag`, `skadira_verse`, `zeph_ash`, `zeph_after_kalrath`, `valdor_ash`, `lira_fading`, `ilva_low`, `rook_cold`. Đây là chỗ có thể mở rộng thêm nhánh.
+Cờ đặt ra nhưng chưa có hệ quả nào trong truyện: `lira_lamp_intro`, `glove_reach`, `gone_neris`, `gone_baker`, `hen_crown`, `valdor_after`, `neris_after`, `chase_active`, `dl_s1`, `dl_s2`, `dl_s3`, `gh_s1`, `gh_s2`, `gh_s3`, `hk_s1`, `hk_s2`, `hk_s3`, `ht_s1`, `ht_s2`, `ht_s3`, `zeph_hollow`, `zeph_pool`, `zeph_after_veyra`, `zeph_after_naiya`, `gone_miner`, `glove_hold`, `zeph_heart`, `zeph_after_ordun`, `valdor_crag`, `skadira_verse`, `zeph_ash`, `zeph_after_kalrath`, `valdor_ash`, `lira_fading`, `ilva_low`, `valdor_fate`, `gone_valdor`, `zahir_after`, `rook_cold`. Đây là chỗ có thể mở rộng thêm nhánh.
 
 ## 6. Trang nhật ký
 
@@ -1569,11 +1772,13 @@ Ilva
 - từ chương `lamp_night`: "Bà không ngủ nổi từ đêm đó. Con cũng nên nghỉ."
 - từ chương `crag_peak`: "Lira lạnh quá. Bà đắp cho em ba lớp chăn mà tay em vẫn lạnh. Có gì đó không đúng."
 - từ chương `ash_fade`: "Lira lạnh dần. Bà đắp ba lớp chăn mà tay em vẫn lạnh. Bà biết đó là gì, và bà ghét việc mình biết."
+- từ chương `sand_hours`: "Bà nhớ tên Han, nhưng không nhớ giờ. Chỉ nhớ đêm ấy chia bốn canh, đèn thắp ở canh cuối, và không có trăng."
 
 Pell
 - từ chương `forest_mist`: "Sương ngoài ruộng dày hơn mọi năm. Cây trồng không héo, nhưng cứ chậm lớn như đang chờ gì đó."
 - từ chương `crag_dig`: "Tiếng đập dưới núi làm gà mái không đẻ. Tôi nói thế để bạn biết đừng bỏ qua."
 - từ chương `ash_field`: "Đất phía nam ấm hơn mọi năm. Cây ở đó chín sớm một tuần. Tôi không biết nên mừng hay lo."
+- từ chương `sand_hours`: "Đêm đèn thắp lại lần đầu, tôi nhớ tiếng chuông. Nó ngân đúng lúc trăng vừa khuất sau núi."
 
 Borra
 - từ chương `forest_mist`: "Người Sương Mai tới mua đinh mà không dám ở lại. Họ bảo đường về cứ dẫn họ quay vòng."
@@ -1620,15 +1825,18 @@ Marta
 - từ chương `swamp_body`: "Bà nướng thêm một ổ bánh cho nhà Torvin, rồi mới nhớ nhà đó không còn ai."
 - từ chương `crag_trapped`: "Tor về rồi, bà làm cho anh ấy cái bánh to nhất. Anh ấy khóc khi cắn miếng đầu."
 - từ chương `ash_fade`: "Bà làm cho Lira một cái bánh nóng. Em ăn hết mà không nói cảm ơn. Lạ lắm, em vốn lễ phép."
+- từ chương `sand_hours`: "Đêm đó bà nướng cháy mất một mẻ bánh. Lò nhóm khi trời còn đen thui, không một ánh trăng."
 
 Zahir
 - từ chương `swamp_mother`: "Ngươi nên đi khi nước còn trong. Ta thấy nhiều làng ở đây rồi biến mất cùng sương."
+- từ chương `sand_guardian`: "Ta là tu sĩ cuối cùng của Sahrem. Ngươi vừa gặp người ta thờ cả đời, và ông ấy nhớ ngươi hơn ta."
 
 Lira
 - từ chương `swamp_order`: "Em mơ thấy bãi sông. Em không biết mình đứng đó làm gì."
 - từ chương `forest_stone`: "Anh Valdor kể về con rắn. Em muốn gặp nó, nhưng em chưa dám."
 - từ chương `crag_peak`: "Em mơ thấy đỉnh núi. Em không nhớ mình từng lên đó."
 - từ chương `ash_fade`: "Em thấy mình nhẹ hơn mọi hôm. Anh nhìn em kìa, sao anh buồn?"
+- từ chương `sand_hours`: "Em ngủ lâu quá phải không anh. Em mơ thấy cát, và một cái đồng hồ không chạy."
 
 Zeph
 - từ chương `swamp_body`: "Có chuyện không hay trong làng nhỉ. Tôi nghe rồi, tôi sợ thật."
@@ -1638,6 +1846,7 @@ Valdor
 - từ chương `forest_stone`: "Cái găng chưa quen tay bạn thì đừng dùng ở chỗ nguy hiểm. Mất ba ngày mới thuộc."
 - từ chương `swamp_mother`: "Nước đầm thay đổi rồi. Ta chưa biết tốt hay xấu, nhưng không còn đục như hôm trước."
 - từ chương `ash_memory`: "Ta có chuyện cần nói với bạn, nhưng chưa phải hôm nay. Hôm nay bạn nghỉ đi."
+- từ chương `sand_valdor`: "Ta đã nói ra. Nhẹ hơn ta tưởng, và nặng hơn ta mong."
 
 Isolde
 - từ chương `swamp_body`: "Giáo hội có phần trong vụ này, tôi biết. Tôi chưa biết phần nào."

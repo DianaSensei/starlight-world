@@ -75,7 +75,8 @@
     "place.statues": "statue-field",
     "place.ashcamp": "ash-camp",
     "place.flame": "ash-shrine",
-    "mob.frostwolf": "frost_wolf"
+    "mob.frostwolf": "frost_wolf",
+    "npc.sahrem": "sahrem"
   },
   "lore": {
     "predecessor": "Han",

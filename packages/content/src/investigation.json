@@ -66,6 +66,16 @@
           "id": "f12",
           "text": "Trên vảy Kalrath: chữ \"Bảy lần ba\" và dưới nó một con số: mười ba.",
           "hint": "Nhìn vào vảy ký ức."
+        },
+        {
+          "id": "f13",
+          "text": "Dấu bàn tay in sâu vào đá của Đền Hoàng Hôn. Bạn đặt tay vào và khớp từng đường chỉ, như tay mình đã ở đó từ hàng trăm năm trước.",
+          "hint": "Có thứ gì đó nằm dưới dấu tay trên tường đền thứ hai."
+        },
+        {
+          "id": "f15",
+          "text": "Cát dưới chân Sahrem xếp thành một hình: một người ngồi viết lên tường, và người đó có hai cái bóng.",
+          "hint": "Nhìn xuống nền cát quanh chỗ Sahrem ngồi."
         }
       ]
     },
@@ -121,6 +131,11 @@
           "id": "the_mark",
           "text": "Trên mu bàn tay bạn hiện ra một dấu sáng như móc câu. Người ta gọi nó là dấu Kẻ Chăn Giả.",
           "hint": "Sau đêm Thanh Vệ tới."
+        },
+        {
+          "id": "valdor_confession",
+          "text": "Valdor đã tự thú: ông là người xóa ký ức của bạn theo lệnh Giáo hội, và cũng là người lén gieo hạt ký ức.",
+          "hint": "Valdor đã đi theo bạn suốt ba ngày. Ông có điều muốn nói."
         }
       ]
     },
@@ -195,6 +210,11 @@
           "id": "p03",
           "text": "Câu 3: \"Rồng không giữ, rồng bị giữ.\"",
           "hint": "Kalrath nói câu này khi được hỏi về lời thề."
+        },
+        {
+          "id": "p04",
+          "text": "\"Cát đếm giờ cho kẻ không có giờ.\" (câu thứ tư của bài ca)",
+          "hint": "Sahrem nói nhiều câu hai lần, một trong số đó là bài ca."
         }
       ]
     },
@@ -277,6 +297,11 @@
           "id": "lab_ash",
           "text": "Chuỗi ấn của Giáo hội buộc Kalrath vào ngọn lửa đầu tiên. Đó là công trình thứ ba dưới lòng đất, và nó nằm ngay trên đầu con rồng.",
           "hint": "Nhìn vào chuỗi xích của Kalrath."
+        },
+        {
+          "id": "lab_hour",
+          "text": "Giếng Giờ: Giáo hội đào để hút cát giờ của Sahrem về Thánh Thành. Trên thành giếng có dấu bàn tay mười ba ngón còn mới. (4/6)",
+          "hint": "Dưới Đền thứ ba có một cái giếng không phải của sa mạc."
         }
       ]
     },
@@ -448,6 +473,18 @@
           "id": "g13_a",
           "text": "\"Bảy lần ba\": hai mươi mốt. Hay mười hai cộng chín. Hay mười ba. Chưa rõ.",
           "hint": "Chữ trên vảy Kalrath."
+        }
+      ]
+    },
+    {
+      "id": "clockwatch",
+      "title": "Thị trấn không người",
+      "intro": "Một thị trấn ở rìa sa mạc nơi mọi đồng hồ dừng cùng một giờ, còn nhà thì vẫn còn bát cơm.",
+      "clues": [
+        {
+          "id": "town_empty",
+          "text": "Thị trấn Đồng Hồ Dừng: mọi đồng hồ dừng đúng giờ thứ bảy, bát cơm còn trên bàn, và trên cửa nhà thị trưởng là chiếu chỉ của Giáo hội: \"Vinh dự cho cả thị trấn: dâng một đêm cho Lò Lọc.\"",
+          "hint": "Có một thị trấn bỏ hoang ở phía tây giếng cát."
         }
       ]
     }
