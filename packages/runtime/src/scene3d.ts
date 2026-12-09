@@ -120,6 +120,7 @@ export class Scene3D {
   private structRoot = new Container3D();
   private glows: { g: Glow; e: Entry }[] = [];
   private sun: DirectionalLight;
+  private fill: DirectionalLight;
   grade: GradeEffect | null = null;
   /** The season's colour mood (0 spring … 3 winter): the grade eases toward it. */
   setSeason(season: number): void {
@@ -152,6 +153,10 @@ export class Scene3D {
     this.sun = new DirectionalLight({ color: 0xffe2b0, intensity: 3.4, castShadow: true, shadow: { cascades: 3, maxDistance: 50 } });
     this.sun.rotation.set(-1.0, 0.75, 0);
     view.root.addChild(this.sun);
+    // Dofus-style shadows: the side the sun misses is lit by a cool violet fill from the opposite quarter, so shadows are colour, not grey.
+    this.fill = new DirectionalLight({ color: 0x8a7cff, intensity: 0.7 });
+    this.fill.rotation.set(-0.7, 0.75 + Math.PI * 0.85, 0);
+    view.root.addChild(this.fill);
     for (let i = 0; i < MAX_LIGHTS; i++) {
       const l = new PointLight({ color: 0xffa94a, intensity: 0, range: 7 });
       l.visible = false;
@@ -696,6 +701,8 @@ export class Scene3D {
     const dim = 1 - night * 0.74; // moonlight: nights stay dim and blue but the paths and bodies can still be seen
     const gray = rain > 0 ? 0.78 : 1;
     this.sun.intensity = 3.4 * dim * gray;
+    this.fill.intensity = (0.7 + night * 0.25) * gray;
+    this.fill.color = night > 0.4 ? 0x7088ff : 0x8a7cff;
     this.sun.color = night > 0.4 ? 0x9fb4ff : 0xffe6c0;
     const env = this.view.environment as { skyColor: number; groundColor: number; intensity: number };
     env.intensity = (0.95 - night * 0.42) * (rain > 0 ? 0.92 : 1);
