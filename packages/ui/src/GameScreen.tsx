@@ -340,7 +340,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         if (next) flash(`✓ Tiếp theo: ${next.text}`);
         else {
           fxRef.current?.floatText(`+${C.tutorialReward.gold} vàng`, '#ffd166');
-          flash('Bạn đã qua ngày đầu tiên ở Làng Rìa Sáng.');
+          flash('Bạn đã qua ngày đầu tiên ở Làng Ngọn Đèn.');
         }
       }
     }

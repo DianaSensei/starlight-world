@@ -19,7 +19,7 @@ export function areaName(world: World, x: number, y: number): string {
   const ty = Math.max(0, Math.min(world.height - 1, Math.round(y)));
   const id = world.regionAt[ty * world.width + tx];
   if (id) return world.regions.find((r) => r.id === id)?.name ?? '';
-  return tx >= 26 && tx <= 27 ? 'Bờ sông' : 'Làng Rìa Sáng';
+  return tx >= 26 && tx <= 27 ? 'Bờ sông' : 'Làng Ngọn Đèn';
 }
 
 /** What the maps ask the game for: where you are and who and what is around. */

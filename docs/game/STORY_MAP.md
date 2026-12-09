@@ -4,7 +4,7 @@
 
 ## 1. Tổng quan
 
-- 21 chương, 78 bước, 7 trang nhật ký, 79 cuộc hội thoại.
+- 21 chương, 78 bước, 7 trang nhật ký, 80 cuộc hội thoại.
 - Thứ tự chương (mũi tên = phải xong trước): lamp_wake; lamp_wake → lamp_lira; lamp_lira → lamp_village; lamp_village → lamp_night; lamp_night → forest_mist; forest_mist → forest_veyra; forest_veyra → forest_stone; forest_stone → swamp_body; swamp_body → swamp_water; swamp_water → swamp_mother; swamp_mother → swamp_order; swamp_order → crag_dig; crag_dig → crag_trapped; crag_trapped → crag_peak; crag_peak → ash_fade; ash_fade → ash_field; ash_field → ash_dragon; ash_dragon → ash_memory; ash_memory → sand_hours; sand_hours → sand_guardian; sand_guardian → sand_valdor.
 
 ## 2. Các chương và bước
@@ -1646,6 +1646,17 @@ Mở khi: {"flag":"sahrem_end"} (không gắn với bước nào).
   - nếu `{"flag":"sahrem_end","is":"bond"}`: "Ta sẽ về làng ngươi khi sa mạc yên. Ta muốn thử bát canh đó thêm một lần."
   1. "Tôi nhớ." ⏹ kết thúc _(đặt `zahir_after=yes`; +1 thân thiết)_
 
+
+### `rook_cold` · Rook
+Mở khi: {"flag":"rook_met","is":"give"} (không gắn với bước nào).
+
+[c1] (bắt đầu) Rook: "Bạn đã đưa cái túi cho họ. Tôi không đi theo bạn nữa, và đừng mong tôi cười. Nhưng cửa Hội kín vẫn mở, vì tôi nhớ bạn đã không đẩy tôi cho họ khi còn chọn được. Hóa ra bạn chọn rồi. Cứ coi như hòa."
+  1. "Tôi xin lỗi, Rook." → [c2]
+  2. "Tôi làm điều tôi thấy đúng." → [c2]
+
+[c2] Rook: "Xin lỗi thì để dành cho người đáng nhận. Đi đi. Có việc gì tôi biết ở đâu mà tìm."
+  1. "Ừ." ⏹ kết thúc _(đặt `rook_cold=yes`)_
+
 ## 4. Các cờ (lựa chọn) và nơi chúng được dùng
 
 | Cờ | Được đặt bởi (hội thoại=giá trị) | Dùng ở |
@@ -1686,7 +1697,7 @@ Mở khi: {"flag":"sahrem_end"} (không gắn với bước nào).
 | `neris_after` | neris_after=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `rook_seen` | rook_start=yes | bước forest_mist/rook |
 | `chase_active` | rook_start=yes, rook_end=no | chưa dùng ở đâu (chỉ để ghi nhận) |
-| `rook_met` | rook_end=help, rook_end=give | bước forest_mist/rook_end; lời thoại hk_s1[h1] |
+| `rook_met` | rook_end=help, rook_end=give | bước forest_mist/rook_end; lời thoại hk_s1[h1]; mở hội thoại rook_cold |
 | `dl_s1` | dl_s1=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `dl_s2` | dl_s2=keep, dl_s2=tell | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `dl_s3` | dl_s3=refuse, dl_s3=wait | chưa dùng ở đâu (chỉ để ghi nhận) |
@@ -1739,10 +1750,11 @@ Mở khi: {"flag":"sahrem_end"} (không gắn với bước nào).
 | `gone_valdor` | valdor_confess=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `lira_teach6` | lira_teach6=tb, lira_teach6=td, lira_teach6=pk | bước sand_valdor/lira |
 | `zahir_after` | zahir_after=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
+| `rook_cold` | rook_cold=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 
 ## 5. Hệ quả của các lựa chọn
 
-Cờ đặt ra nhưng chưa có hệ quả nào trong truyện: `lira_lamp_intro`, `glove_reach`, `gone_neris`, `gone_baker`, `hen_crown`, `valdor_after`, `neris_after`, `chase_active`, `dl_s1`, `dl_s2`, `dl_s3`, `gh_s1`, `gh_s2`, `gh_s3`, `hk_s1`, `hk_s2`, `hk_s3`, `ht_s1`, `ht_s2`, `ht_s3`, `zeph_hollow`, `zeph_pool`, `zeph_after_veyra`, `zeph_after_naiya`, `gone_miner`, `glove_hold`, `zeph_heart`, `zeph_after_ordun`, `valdor_crag`, `skadira_verse`, `zeph_ash`, `zeph_after_kalrath`, `valdor_ash`, `lira_fading`, `ilva_low`, `valdor_fate`, `gone_valdor`, `zahir_after`. Đây là chỗ có thể mở rộng thêm nhánh.
+Cờ đặt ra nhưng chưa có hệ quả nào trong truyện: `lira_lamp_intro`, `glove_reach`, `gone_neris`, `gone_baker`, `hen_crown`, `valdor_after`, `neris_after`, `chase_active`, `dl_s1`, `dl_s2`, `dl_s3`, `gh_s1`, `gh_s2`, `gh_s3`, `hk_s1`, `hk_s2`, `hk_s3`, `ht_s1`, `ht_s2`, `ht_s3`, `zeph_hollow`, `zeph_pool`, `zeph_after_veyra`, `zeph_after_naiya`, `gone_miner`, `glove_hold`, `zeph_heart`, `zeph_after_ordun`, `valdor_crag`, `skadira_verse`, `zeph_ash`, `zeph_after_kalrath`, `valdor_ash`, `lira_fading`, `ilva_low`, `valdor_fate`, `gone_valdor`, `zahir_after`, `rook_cold`. Đây là chỗ có thể mở rộng thêm nhánh.
 
 ## 6. Trang nhật ký
 

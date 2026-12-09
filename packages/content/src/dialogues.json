@@ -5934,6 +5934,45 @@
           ]
         }
       }
+    },
+    {
+      "id": "rook_cold",
+      "npc": "rook",
+      "when": {
+        "flag": "rook_met",
+        "is": "give"
+      },
+      "nodes": {
+        "c1": {
+          "text": "Bạn đã đưa cái túi cho họ. Tôi không đi theo bạn nữa, và đừng mong tôi cười. Nhưng cửa Hội kín vẫn mở, vì tôi nhớ bạn đã không đẩy tôi cho họ khi còn chọn được. Hóa ra bạn chọn rồi. Cứ coi như hòa.",
+          "choices": [
+            {
+              "text": "Tôi xin lỗi, Rook.",
+              "next": "c2",
+              "reputation": {
+                "hk": 1
+              }
+            },
+            {
+              "text": "Tôi làm điều tôi thấy đúng.",
+              "next": "c2"
+            }
+          ]
+        },
+        "c2": {
+          "text": "Xin lỗi thì để dành cho người đáng nhận. Đi đi. Có việc gì tôi biết ở đâu mà tìm.",
+          "choices": [
+            {
+              "text": "Ừ.",
+              "end": true,
+              "set": {
+                "rook_cold": "yes"
+              }
+            }
+          ]
+        }
+      },
+      "start": "c1"
     }
   ]
 }

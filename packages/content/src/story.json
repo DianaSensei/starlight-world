@@ -124,7 +124,7 @@
     "gold": 100,
     "page": "journal-1"
   },
-  "tutorialIntro": "Bạn vừa đến Làng Rìa Sáng và không nhớ mình là ai, chỉ có lá thư của một đứa trẻ: \"Em ở làng có ngọn đèn. Về với em đi.\" Ilva, người chữa bệnh trong làng, cho bạn một ruộng nhỏ. Ngày đầu tiên là để có chỗ đứng và tìm người đã viết lá thư.",
+  "tutorialIntro": "Bạn vừa đến Làng Ngọn Đèn và không nhớ mình là ai, chỉ có lá thư của một đứa trẻ: \"Em ở làng có ngọn đèn. Về với em đi.\" Ilva, người chữa bệnh trong làng, cho bạn một ruộng nhỏ. Ngày đầu tiên là để có chỗ đứng và tìm người đã viết lá thư.",
   "tutorial": [
     {
       "id": "meet",

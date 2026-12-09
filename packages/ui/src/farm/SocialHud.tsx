@@ -1047,7 +1047,7 @@ export function PondDialog({
     <Dialog
       title={
         <>
-          🎣 Ao cá <span style={muted}>· {C.world.regions.find((r) => r.id === pondRegion(C, pond))?.name ?? 'Làng Rìa Sáng'} · Câu cá cấp {level}</span>
+          🎣 Ao cá <span style={muted}>· {C.world.regions.find((r) => r.id === pondRegion(C, pond))?.name ?? 'Làng Ngọn Đèn'} · Câu cá cấp {level}</span>
         </>
       }
       right={<span style={{ fontSize: 12, color: n && n.stock > 0 ? '#9fd3f0' : '#9a917f' }}>{n && n.stock > 0 ? `còn ${n.stock} con` : 'vắng cá'}</span>}
