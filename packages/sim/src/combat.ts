@@ -258,7 +258,6 @@ function gearSum(s: VillageState, stat: 'atk' | 'def' | 'hp', content: Content):
   return n;
 }
 
-/** Sum of a special effect over worn gear (crit chance, thorns damage, …). */
 /** Rook, if you hid him in the forest, comes along and finds more on what monsters drop. */
 export const ROOK_LOOT = 0.15;
 /** And throws a knife: every ROOK_EVERY seconds, at what is within ROOK_RANGE tiles, for this share of your own hit. */
@@ -266,11 +265,14 @@ export const ROOK_EVERY = 5;
 export const ROOK_RANGE = 6;
 export const ROOK_SHARE = 0.5;
 
+/** Sum of a special effect over worn gear (crit chance, thorns damage, …) plus the passives. */
 export function effectSum(s: VillageState, effect: GearEffect, content: Content): number {
   let n = 0;
   for (const slot of GEAR_SLOTS) {
     const k = s.combat.equip[slot];
-    if (k) n += content.goods.get(k)?.gear?.effects?.[effect] ?? 0;
+    const g = k ? content.goods.get(k) : undefined;
+    // Faction gear gives nothing once its owner has left that faction (same rule as its attack / defence / health).
+    if (g && (!g.faction || g.faction === s.story.flags?.faction)) n += g.gear?.effects?.[effect] ?? 0;
   }
   return n + passiveSum(s, effect, content);
 }
