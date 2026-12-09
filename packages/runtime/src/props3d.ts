@@ -4,13 +4,14 @@
  * hand-made and consistent: hard-edged, warm light, soft shadows.
  */
 import { liteMode } from './quality';
-import { ConeGeometry, Container3D, CubeGeometry, PlaneGeometry, CylinderGeometry, IcosahedronGeometry, Material3D, Mesh3D, SphereGeometry } from '@pixi/3d';
+import { ConeGeometry, Container3D, Sprite3D, CubeGeometry, PlaneGeometry, CylinderGeometry, IcosahedronGeometry, Material3D, Mesh3D, SphereGeometry } from '@pixi/3d';
 import { Matrix, Texture } from 'pixi.js';
 import { kayProp } from './kay';
 import { packFit, type PackName } from './pack';
 import { fadeHandles, natureFadeMaterials, natureFit, natureReady, type NatureName } from './nature';
 import { hash2 } from './sprites';
 import { treeSpecies } from './treeSpecies';
+import { TREE_ASPECT, treeTexture, type TreeLook } from './treeSprite';
 import { doorOf, type Prop } from '@starlight/sim/world/world';
 
 function tex(size: number, paint: (g: CanvasRenderingContext2D, s: number) => void): Texture {
@@ -273,6 +274,14 @@ export const quad = (size: number) => {
 function tree(p: Prop, root: Container3D, dead = false): void {
   const h = hash2(p.x, p.y);
   const s = 0.85 + h * 0.5;
+  if (!dead) {
+    // Sharp quality: a hand-painted storybook tree that always faces the camera (Dofus look)
+    const pineTree = h > 0.45;
+    const look: TreeLook = pineTree ? 'pine' : (Math.floor(h * 977) % 10) < 3 ? (Math.floor(h * 313) % 2 ? 'gold' : 'rust') : 'green';
+    const ht = (pineTree ? 3.9 : 3.5) * s;
+    root.addChild(new Sprite3D({ texture: treeTexture(look, Math.floor(h * 1000) % 3), height: ht, width: ht * TREE_ASPECT, anchor: { x: 0.5, y: 1 }, billboardMode: 'cylindrical', position: { x: 0, y: 0, z: 0 }, alphaMode: 'mask' }));
+    return;
+  }
   put(root, cyl(0.11 * s, 0.2 * s, 1.0 * s, 8), textured(T.bark, 'k', 2, 0xffffff, 1), 0, 0.5 * s, 0);
   for (let i = 0; i < 3; i++) put(root, cyl(0.04, 0.09, 0.3, 5), textured(T.bark, 'k', 2, 0xffffff, 1), Math.cos(i * 2.1 + h * 7) * 0.14 * s, 0.08, Math.sin(i * 2.1 + h * 7) * 0.14 * s, { shadow: false });
   if (dead) {
