@@ -1551,6 +1551,62 @@
       "hp": 80,
       "rarity": "epic",
       "memory": "Canh đỏ, vị cay rất sâu. Ilva bảo đây là thứ duy nhất ở Đồng Tro mà người chết sống ăn được."
+    },
+    {
+      "key": "gear:sahrem_veil",
+      "name": "Khăn Sahrem",
+      "sellPrice": 0,
+      "rarity": "legendary",
+      "gear": {
+        "slot": "armor",
+        "def": 13,
+        "hp": 50,
+        "effects": {
+          "cool": 10,
+          "warm": 10,
+          "dodge": 0.04
+        }
+      },
+      "memory": "Một mảnh khăn xanh thẫm, nhẹ như cát. Đeo vào thì bạn thấy giờ trôi chậm lại một nhịp, đủ để nhìn đòn tới."
+    },
+    {
+      "key": "gear:sahrem_clock",
+      "name": "Đồng Hồ Cát Vỡ",
+      "sellPrice": 0,
+      "rarity": "legendary",
+      "gear": {
+        "slot": "weapon",
+        "atk": 22,
+        "type": "staff",
+        "effects": {
+          "accuracy": 0.1,
+          "knock": 0.4
+        }
+      },
+      "memory": "Một chiếc đồng hồ cát nứt đôi, cát chảy ngược trong nửa còn lại. Cầm lâu thì tay bạn nhớ những giờ chưa tới."
+    },
+    {
+      "key": "res:returned_hour",
+      "name": "Một Giờ Trả Lại",
+      "sellPrice": 0,
+      "rarity": "legendary",
+      "memory": "Viên đá cát thứ mười một, ấm như vừa rời bàn tay ai. Sahrem bảo nó cho bạn quay lại một lựa chọn, một lần duy nhất. Chưa tới lúc dùng."
+    },
+    {
+      "key": "res:memory_seed",
+      "name": "Hạt Ký Ức",
+      "sellPrice": 0,
+      "rarity": "epic",
+      "memory": "Hạt Valdor lén gieo vào bạn từ lâu. Nó nảy mầm khi bạn tha thứ, và cho thấy một căn phòng đá, một cây bút."
+    },
+    {
+      "key": "food:gold_sand_cake",
+      "name": "Bánh Cát Vàng",
+      "sellPrice": 150,
+      "stamina": 90,
+      "hp": 60,
+      "rarity": "epic",
+      "memory": "Bánh vàng nhạt, ngọt như vừa nướng đúng giờ. Zahir bảo ăn nó thì thời gian chậm lại đủ để nhai kỹ."
     }
   ]
 }

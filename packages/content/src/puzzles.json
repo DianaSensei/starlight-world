@@ -746,6 +746,62 @@
         "Hoàng hôn là hướng ngược với bình minh.",
         "Mặt trời xuống ở phía nào thì cửa quay về phía đó."
       ]
+    },
+    {
+      "id": "hour_well",
+      "title": "Giếng Giờ",
+      "text": "Ba van đồng quanh miệng giếng, mỗi van khắc bốn giờ của ngày. Giáo hội dựng nó để hút cát giờ của Sahrem. Xoay ba van theo thứ tự mặt trời đi qua một ngày, từ sớm tới chiều.",
+      "where": "hour-well",
+      "requires": {
+        "items": {
+          "tool:seal_glove": 1
+        },
+        "flag": "glove_reach"
+      },
+      "dials": [
+        {
+          "label": "Van thứ nhất",
+          "symbols": [
+            "Bình minh",
+            "Chính ngọ",
+            "Hoàng hôn",
+            "Nửa đêm"
+          ]
+        },
+        {
+          "label": "Van thứ hai",
+          "symbols": [
+            "Bình minh",
+            "Chính ngọ",
+            "Hoàng hôn",
+            "Nửa đêm"
+          ]
+        },
+        {
+          "label": "Van thứ ba",
+          "symbols": [
+            "Bình minh",
+            "Chính ngọ",
+            "Hoàng hôn",
+            "Nửa đêm"
+          ]
+        }
+      ],
+      "solution": [
+        0,
+        1,
+        2
+      ],
+      "hints": [
+        "Mặt trời đi từ sáng sớm, qua giữa trưa, rồi xuống.",
+        "Nửa đêm là lúc mặt trời không đi đâu cả."
+      ],
+      "reward": {
+        "clues": [
+          "lab_hour"
+        ]
+      },
+      "flag": "hourwell_broken"
     }
   ]
 }

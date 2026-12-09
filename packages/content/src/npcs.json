@@ -99,6 +99,9 @@
         ],
         "from:ash_fade": [
           "Lira lạnh dần. Bà đắp ba lớp chăn mà tay em vẫn lạnh. Bà biết đó là gì, và bà ghét việc mình biết."
+        ],
+        "from:sand_hours": [
+          "Bà nhớ tên Han, nhưng không nhớ giờ. Chỉ nhớ đêm ấy chia bốn canh, đèn thắp ở canh cuối, và không có trăng."
         ]
       },
       "topics": [
@@ -213,6 +216,9 @@
         ],
         "from:ash_field": [
           "Đất phía nam ấm hơn mọi năm. Cây ở đó chín sớm một tuần. Tôi không biết nên mừng hay lo."
+        ],
+        "from:sand_hours": [
+          "Đêm đèn thắp lại lần đầu, tôi nhớ tiếng chuông. Nó ngân đúng lúc trăng vừa khuất sau núi."
         ]
       },
       "topics": [
@@ -1251,6 +1257,9 @@
         ],
         "from:ash_fade": [
           "Bà làm cho Lira một cái bánh nóng. Em ăn hết mà không nói cảm ơn. Lạ lắm, em vốn lễ phép."
+        ],
+        "from:sand_hours": [
+          "Đêm đó bà nướng cháy mất một mẻ bánh. Lò nhóm khi trời còn đen thui, không một ánh trăng."
         ]
       },
       "topics": [
@@ -1347,6 +1356,9 @@
         ],
         "from:swamp_mother": [
           "Ngươi nên đi khi nước còn trong. Ta thấy nhiều làng ở đây rồi biến mất cùng sương."
+        ],
+        "from:sand_guardian": [
+          "Ta là tu sĩ cuối cùng của Sahrem. Ngươi vừa gặp người ta thờ cả đời, và ông ấy nhớ ngươi hơn ta."
         ]
       },
       "topics": [
@@ -1441,6 +1453,9 @@
         ],
         "from:ash_fade": [
           "Em thấy mình nhẹ hơn mọi hôm. Anh nhìn em kìa, sao anh buồn?"
+        ],
+        "from:sand_hours": [
+          "Em ngủ lâu quá phải không anh. Em mơ thấy cát, và một cái đồng hồ không chạy."
         ]
       },
       "topics": [
@@ -1593,6 +1608,9 @@
         ],
         "from:ash_memory": [
           "Ta có chuyện cần nói với bạn, nhưng chưa phải hôm nay. Hôm nay bạn nghỉ đi."
+        ],
+        "from:sand_valdor": [
+          "Ta đã nói ra. Nhẹ hơn ta tưởng, và nặng hơn ta mong."
         ]
       },
       "topics": [
@@ -2301,6 +2319,66 @@
         }
       ],
       "appears": "ash_field/enter"
+    },
+    {
+      "id": "sahrem",
+      "name": "Sahrem",
+      "job": "Thần Cát",
+      "places": {
+        "home": [
+          70,
+          164
+        ],
+        "work": [
+          70,
+          164
+        ],
+        "market": [
+          70,
+          164
+        ]
+      },
+      "schedule": [
+        [
+          0,
+          24,
+          "home"
+        ]
+      ],
+      "loves": [
+        "res:ancient_coin"
+      ],
+      "likes": [
+        "res:ash"
+      ],
+      "stamina": 0,
+      "requests": [
+        {
+          "item": "res:ash",
+          "qty": 4,
+          "gold": 20
+        }
+      ],
+      "dailySales": {},
+      "lines": {
+        "0": [
+          "Ngươi tới. Ngươi đã tới. Mỗi lần ngươi tới, ngươi hỏi cùng một câu."
+        ],
+        "3": [
+          "Cát đếm giờ cho kẻ không có giờ. Cát đếm. Cát đã đếm."
+        ],
+        "6": [
+          "Ngươi nhìn ta như nhìn một người. Ngươi nhìn ta như đã nhìn."
+        ]
+      },
+      "topics": [
+        {
+          "ask": "Ông có đau không?",
+          "say": "Giờ đau thay ta. Ta chỉ thấy nặng. Ta thấy nặng. Ta sẽ thấy nặng.",
+          "minHearts": 0
+        }
+      ],
+      "appears": "sand_guardian/temple"
     }
   ]
 }

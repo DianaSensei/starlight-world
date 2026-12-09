@@ -5338,6 +5338,602 @@
           ]
         }
       }
+    },
+    {
+      "id": "hand_scene",
+      "npc": "nomad",
+      "at": "sand_hours/hand",
+      "scene": true,
+      "auto": true,
+      "start": "h1",
+      "nodes": {
+        "h1": {
+          "text": "Bên trong Đền Hoàng Hôn, trên bức tường đá cổ, có một dấu bàn tay in sâu như in vào bùn. Nó cũ hàng trăm năm. Ngón cái hơi cong ra ngoài.",
+          "speaker": "narrator",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Đặt tay vào.",
+              "next": "h2"
+            }
+          ]
+        },
+        "h2": {
+          "text": "Tay bạn khớp từng đường chỉ, từng khớp ngón. Dưới dấu tay, cát lộ ra một hình khắc cũ hơn cả đền.",
+          "speaker": "narrator",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Chép lại hình khắc.",
+              "next": "h3",
+              "reward": {
+                "clues": [
+                  "f13"
+                ]
+              }
+            }
+          ]
+        },
+        "h3": {
+          "text": "Zahir đứng ở cửa, không nói gì. Rồi ông nói, rất khẽ: \"Ta không giải thích. Ta chỉ nhìn.\"",
+          "backdrop": "night",
+          "mood": "sad",
+          "choices": [
+            {
+              "text": "Đi ra.",
+              "end": true,
+              "set": {
+                "hand_seen": "yes"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "zahir_well",
+      "npc": "nomad",
+      "at": "sand_hours/well",
+      "start": "w1",
+      "nodes": {
+        "w1": {
+          "text": "Giếng này không phải của sa mạc. Nước ở đây không có, chỉ có cát chảy ngược về phía bắc, về Thánh Thành. Ngươi chọn gì?",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Tôi chưa động vào giếng. Đi tiếp.",
+              "next": "w3"
+            },
+            {
+              "text": "Tôi đã xoay van, giếng nằm yên rồi.",
+              "next": "w2",
+              "hideIfBlocked": true,
+              "requires": {
+                "flag": "hourwell_broken"
+              }
+            }
+          ]
+        },
+        "w2": {
+          "text": "Cát ngừng chảy về phía bắc. Dấu bàn tay mười ba ngón trên thành giếng nằm im. Sahrem sẽ tỉnh hơn. Ông sẽ nói rõ.",
+          "backdrop": "day",
+          "mood": "smile",
+          "choices": [
+            {
+              "text": "Đi tới Đền thứ ba.",
+              "end": true,
+              "set": {
+                "well_done": "yes"
+              }
+            }
+          ]
+        },
+        "w3": {
+          "text": "Giếng còn chảy, và ông ấy sẽ nói rối gấp đôi. Nhưng ông ấy sẽ nói. Cứ đi.",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Đi tới Đền thứ ba.",
+              "end": true,
+              "set": {
+                "well_done": "yes",
+                "hourwell_broken": "no"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sahrem_talk",
+      "npc": "sahrem",
+      "at": "sand_guardian/talk",
+      "scene": true,
+      "start": "s1",
+      "nodes": {
+        "s1": {
+          "text": "Mười viên đá cát bay vòng quanh eo một pho tượng sa thạch đỏ ngồi xổm, khăn xanh thẫm phủ đầu. Hai mắt là hai vạch chữ sáng. Vòng đá có chỗ cho mười hai viên. Hai chỗ trống.",
+          "speaker": "narrator",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Tiến lại gần.",
+              "next": "s2"
+            }
+          ]
+        },
+        "s2": {
+          "text": "Ngươi tới. Ngươi đã tới. Mỗi lần ngươi tới, ngươi hỏi cùng một câu.",
+          "backdrop": "night",
+          "variants": [
+            {
+              "if": {
+                "faction": "dl"
+              },
+              "text": "Ngươi mang mùi bánh mì. Ta đã quên mùi đó bao lâu rồi. Ngươi tới. Ngươi đã tới."
+            },
+            {
+              "if": {
+                "faction": "gh"
+              },
+              "text": "Áo ngươi mặc từng tới đây đào cát. Họ tìm giờ, không tìm ta. Ngươi tới. Ngươi đã tới."
+            },
+            {
+              "if": {
+                "faction": "hk"
+              },
+              "text": "Kẻ đi đêm, ngươi không có đồng hồ nào. Tốt. Ngươi tới. Ngươi đã tới."
+            },
+            {
+              "if": {
+                "faction": "ht"
+              },
+              "text": "Ngươi nhìn bánh răng của ta như nhìn việc. Ngươi tới. Ngươi đã tới."
+            }
+          ],
+          "choices": [
+            {
+              "text": "Câu gì?",
+              "next": "s3"
+            }
+          ]
+        },
+        "s3": {
+          "text": "Câu ngươi sắp hỏi: giờ nào nuôi được em ngươi. Ngươi hỏi rồi. Ngươi sắp hỏi.",
+          "backdrop": "night",
+          "variants": [
+            {
+              "if": {
+                "flag": "hourwell_broken",
+                "is": "yes"
+              },
+              "text": "Câu ngươi sắp hỏi: giờ nào nuôi được em ngươi. Ngươi đã phá cái giếng của họ, nên ta nhìn rõ ngươi hơn. Hỏi đi."
+            }
+          ],
+          "choices": [
+            {
+              "text": "Giờ nào nuôi được em tôi?",
+              "next": "s4"
+            }
+          ]
+        },
+        "s4": {
+          "text": "Vòng này có mười hai viên, giờ còn mười. Hai giờ đã mất. Một giờ Giáo hội lấy khỏi làng của ngươi: giờ Han chết, giờ ngọn đèn lần đầu được thắp bằng một đời người. Giờ kia là giờ của ngươi, giờ ngươi mở cổng dưới ngọn đèn. Giờ đó ta không trả. Lời ngươi viết cho ngươi vẫn còn đó. Ngươi đã đặt tay lên tường. Ngươi sẽ đặt tay lên tường.",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Tôi nghe rồi.",
+              "next": "s5",
+              "reward": {
+                "clues": [
+                  "f15",
+                  "p04"
+                ]
+              }
+            }
+          ]
+        },
+        "s5": {
+          "text": "Cát đếm giờ cho kẻ không có giờ. Giờ ngươi chọn. Ngươi chọn rồi.",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Tôi tới lấy Đồng Hồ Cát Vỡ của ông.",
+              "next": "s6k"
+            },
+            {
+              "text": "Tôi tới xem ông ra sao rồi đi.",
+              "next": "s6s"
+            },
+            {
+              "text": "Tôi muốn trả lại giờ đã mất của làng.",
+              "next": "s7"
+            }
+          ]
+        },
+        "s6k": {
+          "text": "Ông không nhúc nhích. Cát trong vòng chậm lại, rồi chảy ngược. Bạn không nhớ mình đã giơ tay từ lúc nào.",
+          "speaker": "narrator",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Làm đi.",
+              "next": "s6k2"
+            },
+            {
+              "text": "Khoan. Tôi nghĩ lại.",
+              "next": "s5"
+            }
+          ]
+        },
+        "s6k2": {
+          "text": "Pho tượng nứt từ ngực xuống. Mười viên đá cát rơi thành mười tiếng, rất đều. Ở sa mạc, bóng cát bắt đầu đứng dậy.",
+          "speaker": "narrator",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Nhặt chiếc đồng hồ vỡ.",
+              "end": true,
+              "set": {
+                "sahrem_end": "kill"
+              },
+              "reward": {
+                "items": {
+                  "gear:sahrem_clock": 1
+                }
+              },
+              "reputation": {
+                "gh": 1
+              },
+              "trace": "G"
+            }
+          ]
+        },
+        "s6s": {
+          "text": "Xem ta ra sao. Có người hỏi. Có người đã hỏi. Cầm lấy mấy hạt này, ta không dùng nữa. Bão cát vẫn về, ba ngày một lần.",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Nhận hạt giống.",
+              "end": true,
+              "set": {
+                "sahrem_end": "spare"
+              },
+              "reward": {
+                "items": {
+                  "seed:gold_sand": 3
+                }
+              },
+              "points": 2,
+              "reputation": {
+                "dl": 1
+              },
+              "trace": "T"
+            }
+          ]
+        },
+        "s7": {
+          "text": "Giờ của làng. Ngươi hỏi về nó. Đêm ngọn đèn thắp lần đầu: giờ nào?",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Lúc chạng vạng.",
+              "next": "s7n"
+            },
+            {
+              "text": "Nửa đêm, lúc trăng lên đỉnh.",
+              "next": "s7n"
+            },
+            {
+              "text": "Canh tư, lúc trăng khuất.",
+              "next": "s8"
+            },
+            {
+              "text": "Lúc bình minh.",
+              "next": "s7n"
+            },
+            {
+              "text": "Để tôi hỏi người làng đã.",
+              "end": true,
+              "leave": true
+            }
+          ]
+        },
+        "s7n": {
+          "text": "Không. Cát nhớ khác. Cát nhớ.",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Để tôi nghĩ lại.",
+              "next": "s7"
+            }
+          ]
+        },
+        "s8": {
+          "text": "Canh tư. Trăng khuất. Viên đá thứ mười một trở về vòng. Ngươi đã trả. Ngươi sẽ trả.",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Cảm ơn ông.",
+              "end": true,
+              "set": {
+                "sahrem_end": "bond"
+              },
+              "reward": {
+                "items": {
+                  "res:returned_hour": 1
+                }
+              },
+              "points": 3,
+              "reputation": {
+                "dl": 1,
+                "hk": 1
+              },
+              "trace": "K"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "valdor_confess",
+      "npc": "valdor",
+      "at": "sand_valdor/confess",
+      "scene": true,
+      "auto": true,
+      "start": "v1",
+      "nodes": {
+        "v1": {
+          "text": "Trạm đá nhỏ, nền còn ấm hơi cát chiều. Valdor ngồi dựa tường, áo đẫm bụi, mắt đỏ như người không ngủ ba đêm. Ông không đứng dậy.",
+          "speaker": "narrator",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Ông đi theo tôi từ bao giờ?",
+              "next": "v2"
+            }
+          ]
+        },
+        "v2": {
+          "text": "Từ khi con rời Đồng Tro. Ba ngày. Ta không dám lên tiếng. Ta là Đại Lục Sự của Giáo hội, người đã xóa ký ức con theo lệnh họ. Và cũng là người lén gieo hạt ký ức, để con còn đường nhớ lại.",
+          "backdrop": "night",
+          "mood": "sad",
+          "choices": [
+            {
+              "text": "Ông nói gì?",
+              "next": "v3",
+              "reward": {
+                "clues": [
+                  "valdor_confession"
+                ]
+              }
+            }
+          ]
+        },
+        "v3": {
+          "text": "Ta đã hứa với một đứa trẻ rằng ta sẽ giữ người học trò kế tiếp sống. Ta giữ con sống. Ta chỉ không giữ được con là con.",
+          "backdrop": "night",
+          "mood": "sad",
+          "choices": [
+            {
+              "text": "Tôi tha thứ cho ông.",
+              "next": "v4f"
+            },
+            {
+              "text": "Ông phải trả lời cho điều đã làm.",
+              "next": "v4c"
+            }
+          ]
+        },
+        "v4f": {
+          "text": "Ta không xứng, nhưng ta nhận. Đây. Hạt này ta gieo vào con từ lâu. Nó đã nảy. Nhìn đi.",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Nhận hạt.",
+              "next": "v5f",
+              "reward": {
+                "items": {
+                  "res:memory_seed": 1
+                }
+              }
+            }
+          ]
+        },
+        "v5f": {
+          "text": "Bạn nhìn vào hạt: một phòng đá, một cây bút, và một bàn tay run đưa nó cho bạn. Lần này bạn thấy rõ mặt người cầm. Ông ấy trẻ hơn bây giờ, và ông ấy đang khóc.",
+          "speaker": "narrator",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Cất hạt đi.",
+              "end": true,
+              "set": {
+                "valdor_trust": "forgive"
+              },
+              "points": 3
+            }
+          ]
+        },
+        "v4c": {
+          "text": "Ta chịu. Con muốn ta ở đâu, ta ở đó. Trói ta nếu cần.",
+          "backdrop": "night",
+          "choices": [
+            {
+              "text": "Ông ở lại làng, dưới mắt Kael.",
+              "end": true,
+              "set": {
+                "valdor_trust": "confront",
+                "valdor_fate": "keep"
+              }
+            },
+            {
+              "text": "Ông đi đi. Tôi không muốn thấy ông.",
+              "end": true,
+              "set": {
+                "valdor_trust": "confront",
+                "valdor_fate": "free"
+              }
+            },
+            {
+              "text": "Tôi giao ông cho Thanh Vệ.",
+              "end": true,
+              "set": {
+                "valdor_trust": "confront",
+                "valdor_fate": "give",
+                "gone_valdor": "yes"
+              },
+              "reputation": {
+                "gh": 2
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lira_teach6",
+      "npc": "lira",
+      "at": "sand_valdor/lira",
+      "scene": true,
+      "start": "l1",
+      "nodes": {
+        "l1": {
+          "text": "Anh về rồi. Mà sao anh giận vậy? Em thấy anh nhìn Valdor, rồi nhìn xuống đất.",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Anh kể thật cho em nghe.",
+              "next": "l2a",
+              "values": {
+                "tb": 1
+              }
+            },
+            {
+              "text": "Không sao đâu, chuyện người lớn.",
+              "next": "l2b",
+              "values": {
+                "td": 1
+              }
+            },
+            {
+              "text": "Giận là đúng, em ạ.",
+              "next": "l2c",
+              "values": {
+                "pk": 1
+              }
+            }
+          ]
+        },
+        "l2a": {
+          "text": "Vậy anh giận vì ông ấy làm sai, hay vì ông ấy làm vì thương anh? Em không biết cái nào nặng hơn.",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Cả hai.",
+              "end": true,
+              "set": {
+                "lira_teach6": "tb"
+              },
+              "points": 2
+            }
+          ]
+        },
+        "l2b": {
+          "text": "Ừ. Nhưng tay anh siết chặt lắm. Em thấy rồi.",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Anh sẽ thả ra.",
+              "end": true,
+              "set": {
+                "lira_teach6": "td"
+              },
+              "points": 1
+            }
+          ]
+        },
+        "l2c": {
+          "text": "Vậy em cũng giận được không? Em chưa biết giận ai, nhưng em thấy có chỗ để dành.",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Được.",
+              "end": true,
+              "set": {
+                "lira_teach6": "pk"
+              },
+              "points": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "zahir_after",
+      "npc": "nomad",
+      "when": {
+        "flag": "sahrem_end"
+      },
+      "start": "a1",
+      "nodes": {
+        "a1": {
+          "text": "Ngươi đã gặp ông ấy.",
+          "backdrop": "day",
+          "variants": [
+            {
+              "if": {
+                "flag": "sahrem_end",
+                "is": "kill"
+              },
+              "text": "Ngươi đã đập vỡ ông ấy. Cát chảy ngược từ sáng. Ta cảm nó dưới chân."
+            },
+            {
+              "if": {
+                "flag": "sahrem_end",
+                "is": "spare"
+              },
+              "text": "Ngươi để ông ấy lại. Bão cát vẫn về. Ta ở lại giữ đền."
+            },
+            {
+              "if": {
+                "flag": "sahrem_end",
+                "is": "bond"
+              },
+              "text": "Ngươi trả lại giờ cho làng. Đồng hồ ở thị trấn chạy lại một phút rồi dừng. Một phút. Ta đã đợi cả đời."
+            }
+          ],
+          "choices": [
+            {
+              "text": "Ông ấy sao rồi?",
+              "next": "a2"
+            }
+          ]
+        },
+        "a2": {
+          "text": "Nhớ thế này: Sahrem nói câu trước lẫn câu sau. Đừng bao giờ coi một câu của ông là xong.",
+          "backdrop": "day",
+          "variants": [
+            {
+              "if": {
+                "flag": "sahrem_end",
+                "is": "bond"
+              },
+              "text": "Ta sẽ về làng ngươi khi sa mạc yên. Ta muốn thử bát canh đó thêm một lần."
+            }
+          ],
+          "choices": [
+            {
+              "text": "Tôi nhớ.",
+              "end": true,
+              "set": {
+                "zahir_after": "yes"
+              },
+              "points": 1
+            }
+          ]
+        }
+      }
     }
   ]
 }

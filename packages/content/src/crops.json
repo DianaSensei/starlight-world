@@ -501,6 +501,24 @@
       "leaf": "#8a2a1a",
       "shape": "root",
       "rare": true
+    },
+    {
+      "id": "gold_sand",
+      "name": "Hoa Cát Vàng",
+      "seasons": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "growMinutes": 24,
+      "sellPrice": 240,
+      "seedPrice": 110,
+      "xp": 18,
+      "color": "#e8c050",
+      "leaf": "#a88a3a",
+      "shape": "root",
+      "rare": true
     }
   ]
 }

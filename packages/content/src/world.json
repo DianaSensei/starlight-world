@@ -1058,6 +1058,51 @@
       ],
       "r": 3,
       "clear": 5
+    },
+    {
+      "id": "third-temple",
+      "name": "Đền thứ ba",
+      "kind": "camp",
+      "x": 70,
+      "y": 166,
+      "w": 2,
+      "h": 1,
+      "center": [
+        71,
+        167
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "stone-station",
+      "name": "Trạm đá giữa đường",
+      "kind": "camp",
+      "x": 70,
+      "y": 157,
+      "w": 2,
+      "h": 1,
+      "center": [
+        71,
+        158
+      ],
+      "r": 3,
+      "clear": 5
+    },
+    {
+      "id": "hour-well",
+      "name": "Giếng Giờ",
+      "kind": "rock",
+      "x": 64,
+      "y": 164,
+      "w": 1,
+      "h": 1,
+      "center": [
+        65,
+        165
+      ],
+      "r": 3,
+      "clear": 5
     }
   ],
   "cliffs": [
