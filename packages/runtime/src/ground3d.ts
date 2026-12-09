@@ -52,7 +52,7 @@ const PAL: Record<string, [RGB, RGB]> = {
   sand: [[206, 178, 118], [232, 206, 146]],
   moss: [[52, 96, 58], [74, 128, 70]],
   snow: [[222, 230, 238], [246, 250, 252]],
-  water: [[40, 108, 150], [72, 154, 190]],
+  water: [[26, 120, 146], [70, 182, 190]],
 };
 
 /**
@@ -300,8 +300,15 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       const e = 0.07;
       const kr = kindAt(Math.floor(wu + e), Math.floor(wv));
       const kb = kindAt(Math.floor(wu), Math.floor(wv + e));
+      if (kind === 'water') {
+        // Foam: a bright line right at the shore and a broken, wavering band a little farther out (white foam edges as in Dofus).
+        const e2 = 0.22;
+        const near = kr !== kind || kb !== kind;
+        const far = kindAt(Math.floor(wu - e2), Math.floor(wv)) !== kind || kindAt(Math.floor(wu), Math.floor(wv - e2)) !== kind || kindAt(Math.floor(wu + e2), Math.floor(wv)) !== kind || kindAt(Math.floor(wu), Math.floor(wv + e2)) !== kind;
+        if (!near && far && vn(u * 11 + 3, v * 11 + 9) > 0.46) col = mix(col, [236, 250, 255], 0.62);
+      }
       if (kr !== kind || kb !== kind) {
-        if (kind === 'water') col = mix(col, [236, 250, 255], 0.5);
+        if (kind === 'water') col = mix(col, [244, 252, 255], 0.85);
         else if (kr === 'water' || kb === 'water') col = shade(col, 0.7);
         else col = shade(col, kind === 'grass' || kind === 'wild' ? 0.94 : 0.86);
       }
