@@ -40,11 +40,11 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] 
 const shade = (c: RGB, f: number): RGB => [c[0] * f, c[1] * f, c[2] * f];
 
 const PAL: Record<string, [RGB, RGB]> = {
-  grass: [[78, 140, 56], [112, 168, 66]],
+  grass: [[84, 146, 54], [122, 172, 64]],
   wild: [[46, 98, 50], [70, 124, 58]],
   dirt: [[132, 98, 64], [160, 122, 80]],
   field: [[104, 72, 48], [126, 90, 58]],
-  stone: [[120, 114, 104], [158, 150, 136]],
+  stone: [[134, 122, 102], [176, 160, 132]],
   bridge: [[138, 100, 64], [172, 128, 82]],
   ash: [[58, 52, 52], [84, 74, 70]],
   mud: [[84, 80, 44], [112, 104, 56]],
@@ -207,8 +207,8 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       const u = px / T;
       const v = py / T;
       // wandering borders
-      const wu = u + (vn(u * 2.6, v * 2.6) - 0.5) * 0.5;
-      const wv = v + (vn(u * 2.6 + 40, v * 2.6 + 40) - 0.5) * 0.5;
+      const wu = u + (vn(u * 2.6, v * 2.6) - 0.5) * 0.5 + (vn(u * 6.1 + 5, v * 6.1 + 5) - 0.5) * 0.22;
+      const wv = v + (vn(u * 2.6 + 40, v * 2.6 + 40) - 0.5) * 0.5 + (vn(u * 6.1 + 70, v * 6.1 + 70) - 0.5) * 0.22;
       const kind = kindAt(Math.floor(wu), Math.floor(wv));
       const pal = PAL[kind] ?? PAL.grass;
       // broad colour drift plus fine grain
@@ -216,6 +216,14 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       const mid = vn(u * 3.1 + 9, v * 3.1 + 9);
       const grain = h2(px, py);
       let col = mix(pal[0], pal[1], broad * 0.7 + mid * 0.3);
+      if (kind === 'grass' || kind === 'wild') {
+        // Painted look: big warm (yellow) and cool (teal) patches, then short slanted brush strokes of light and shade.
+        const patch = vn(u * 0.2 + 3, v * 0.2 + 7);
+        col = mix(col, [168, 184, 62], Math.max(0, Math.min(0.55, (patch - 0.42) * 1.5)));
+        col = mix(col, [44, 118, 82], Math.max(0, Math.min(0.35, (0.36 - patch) * 1.4)));
+        const stroke = vn((u * 1.0 + v * 0.55) * 3.4 + 20, (v * 1.0 - u * 0.2) * 9 + 20);
+        col = shade(col, 0.9 + stroke * 0.2);
+      }
       switch (kind) {
         case 'grass':
         case 'wild': {
@@ -295,7 +303,7 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       if (kr !== kind || kb !== kind) {
         if (kind === 'water') col = mix(col, [236, 250, 255], 0.5);
         else if (kr === 'water' || kb === 'water') col = shade(col, 0.7);
-        else col = shade(col, 0.82);
+        else col = shade(col, kind === 'grass' || kind === 'wild' ? 0.94 : 0.86);
       }
       const i = ((py % BAND) * W + px) * 4;
       d[i] = col[0];
