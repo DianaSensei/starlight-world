@@ -3,6 +3,7 @@
  * primitives with flat colours and a few procedural textures, so the look stays
  * hand-made and consistent: hard-edged, warm light, soft shadows.
  */
+import { liteMode } from './quality';
 import { ConeGeometry, Container3D, CubeGeometry, PlaneGeometry, CylinderGeometry, IcosahedronGeometry, Material3D, Mesh3D, SphereGeometry } from '@pixi/3d';
 import { Matrix, Texture } from 'pixi.js';
 import { kayProp } from './kay';
@@ -252,6 +253,11 @@ export const BROAD = [
   leafTexture('broad', ['#5a9e3a', '#6fb344', '#4a8a30', '#86c050', '#c4a838'], 2),
   leafTexture('broad', ['#3e8a46', '#4d9c50', '#337a3c', '#62ad5a', '#2f7440'], 3),
 ];
+// Warm crowns for a share of the broadleaf trees all year round (Dofus' Amakna mixes gold and rust trees among the green ones).
+const WARM = [
+  leafTexture('broad', ['#d9822b', '#e8a33a', '#c4521f', '#f0c04a', '#b8431f'], 6),
+  leafTexture('broad', ['#8fae3a', '#d9b53a', '#e08a2e', '#6f9a34', '#c4521f'], 7),
+];
 const PINE = [
   leafTexture('pine', ['#2c6a3c', '#357a45', '#265e36', '#418a50'], 4),
   leafTexture('pine', ['#33733f', '#3f8449', '#2a6636', '#4c9658'], 5),
@@ -295,14 +301,15 @@ function tree(p: Prop, root: Container3D, dead = false): void {
     }
     put(root, cone(0.16 * s, 0.5 * s, 6), flat(0x2f6b3a, 1), 0, (3.2 - 0.0) * s * 0.78, 0);
   } else {
-    put(root, new IcosahedronGeometry({ radius: 0.7 * s, detail: 1 }), flat(0x2c6a30, 1), 0, 1.75 * s, 0); // shadowed heart of the crown
-    const mt = leafMat(BROAD[variant], `b${variant}`);
-    const n = 9;
+    const warm = (Math.floor(h * 977) % 10) < 3;
+    put(root, new IcosahedronGeometry({ radius: 0.5 * s, detail: 1 }), flat(warm ? 0x6a3a1c : 0x23552a, 1), 0, 1.5 * s, 0); // shadowed heart of the crown, hidden behind the leaves
+    const mt = warm ? leafMat(WARM[variant % 2], `w${variant % 2}`) : leafMat(BROAD[variant], `b${variant}`);
+    const n = 15;
     for (let i = 0; i < n; i++) {
       const a = i * 2.4 + h * 7;
-      const rr = i === 0 ? 0 : 0.32 * s;
-      const y = (1.75 + (i % 3 - 1) * 0.35 + (i === 0 ? 0.3 : 0)) * s;
-      const q = put(root, quad(1.7 * s), mt, Math.cos(a) * rr, y, Math.sin(a) * rr);
+      const rr = i === 0 ? 0 : (0.3 + (i % 4) * 0.1) * s;
+      const y = (1.5 + ((i % 4) - 1.5) * 0.3 + (i === 0 ? 0.35 : 0)) * s;
+      const q = put(root, quad(1.9 * s), mt, Math.cos(a) * rr, y, Math.sin(a) * rr);
       q.rotation.set(((i % 3) - 1) * 0.55, a, ((i % 2) - 0.5) * 0.7);
     }
   }
@@ -433,7 +440,10 @@ export function buildProp(p: Prop): Built | null {
       if (!packPut(root, p.w * p.h > 12 ? 'house_large' : 'house_small', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) house(p, root, glows);
       break;
     case 'tree':
-      if (!kayNature(p, root, fade)) tree(p, root);
+      // Sharp quality: our own leaf-card trees (ragged, dense crowns). Lite keeps the lighter set models.
+      if (liteMode() && kayNature(p, root, fade)) break;
+      tree(p, root);
+      fade.push(...fadeHandles(root)); // the crown fades while it hides the hero, as the set's trees do
       break;
     case 'deadtree':
       if (!kayNature(p, root, fade)) tree(p, root, true);
