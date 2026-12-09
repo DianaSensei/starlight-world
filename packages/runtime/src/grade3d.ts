@@ -12,7 +12,7 @@ export const GRADE = { saturation: 1.18, contrast: 1.07, warm: 0.1, vignette: 0.
 const MOODS: [number, number, number, number, number][] = [
   [1.18, 1.07, 0.1, 0.2, 0],
   [1.22, 1.08, 0.12, 0.2, 0.08],
-  [1.2, 1.08, 0.2, 0.22, 0.34],
+  [1.2, 1.08, 0.2, 0.22, 1.0],
   [1.06, 1.06, -0.1, 0.18, -0.05],
 ];
 
@@ -35,7 +35,7 @@ export class GradeEffect extends PostEffect {
     gpu: `
 fn effect(uv: vec2<f32>) -> vec4<f32> {
   var c = sampleColor(uv);
-  c = vec4<f32>(c.r + fx.uHue.x * c.g, c.g, max(c.b - fx.uHue.x * 0.25 * c.g, 0.0), c.a);
+  c = vec4<f32>(c.r + fx.uHue.x * max(c.g - c.r, 0.0), c.g, max(c.b - fx.uHue.x * 0.5 * max(c.g - c.r, 0.0), 0.0), c.a);
   let l = dot(c.rgb, vec3<f32>(0.299, 0.587, 0.114));
   var rgb = mix(vec3<f32>(l), c.rgb, fx.uGrade.x);
   rgb = (rgb - 0.5) * fx.uGrade.y + 0.5;
@@ -48,7 +48,7 @@ fn effect(uv: vec2<f32>) -> vec4<f32> {
     gl: `
 vec4 effect(vec2 uv) {
   vec4 c = sampleColor(uv);
-  c = vec4(c.r + uHue.x * c.g, c.g, max(c.b - uHue.x * 0.25 * c.g, 0.0), c.a);
+  c = vec4(c.r + uHue.x * max(c.g - c.r, 0.0), c.g, max(c.b - uHue.x * 0.5 * max(c.g - c.r, 0.0), 0.0), c.a);
   float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
   vec3 rgb = mix(vec3(l), c.rgb, uGrade.x);
   rgb = (rgb - 0.5) * uGrade.y + 0.5;
