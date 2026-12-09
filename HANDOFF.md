@@ -43,7 +43,7 @@ Máy chủ tham chiếu: `apps/server/server.mjs` (chạy bằng `node`). Máy c
 1. **Mùa 5, chương 5.4 Isolde** (Thánh Thành, thư viện Lọc Hỏa, ống hút công trình ngầm 5/6): chưa làm. Dàn ý ở `docs/game/STORY_S5_S12.md`.
 2. **Bão cát** (đếm ngược), **thuê lạc đà**, trạm đá chống bão, "Một Giờ Trả Lại": chưa làm.
 3. **Bố cục bản đồ theo Dofus**: mới xong phần màu sắc/cây/nước (cảnh A, B, B2, C). Phần bố cục (ô, khối, đường) chưa đổi. Hãy làm theo `docs/WORLD_LAYOUT_RULES.md`.
-4. **Mô hình Tripo còn lại**: Brin (làm sau); Ayla, Elric, Vua giả đã có GLB nhưng chưa gắn vào NPC; Zahir, Sahrem còn dùng màu tạm. Giới hạn tín dụng đã duyệt khoảng 2700, đã dùng khoảng 1745 tính tới 2026-12-07 (số mới hơn nằm trong `TRIPO_COST_LOG.md` trên Mac, xem mục 7). Giá thật: tạo mô hình có texture và PBR 45, rig 20, tách phần 40.
+4. **Mô hình Tripo còn lại**: Brin (làm sau); Ayla, Elric, Vua giả đã có GLB nhưng chưa gắn vào NPC; Zahir, Sahrem còn dùng màu tạm. Gói Pro khoảng 6000 credit (người dùng xác nhận 2026-12-10). Đối chiếu qua API Studio ngày 2026-12-10: 45 lệnh multiview, 41 lệnh rig (2 hết hạn), 1 text-to-model, 1 segment, tức khoảng 2890 credit theo giá 45/20/45/40 (cần so với Activity của Tripo). Trước đó ghi "khoảng 1745 tính tới 2026-12-07" là số cũ (số mới hơn nằm trong `TRIPO_COST_LOG.md` trên Mac, xem mục 7). Giá thật: tạo mô hình có texture và PBR 45, rig 20, tách phần 40.
 5. **Trực tuyến**: Global (máy chủ ở Việt Nam), LAN, Offline. Mục tiêu 500 người chơi cùng lúc, trần chi phí cứng (số tiền chưa chốt), kinh tế game chưa cân bằng. Chưa chốt: loại tài khoản, hiển thị "bóng" quái riêng tư, điều khoản dịch vụ.
 6. **PR cũ còn mở**: #57 (Mùa 5 phần 1, nhánh `claude/season5-sahrem`; Mùa 5 đã vào main qua #172, có thể đã thừa) và #6 (kế hoạch co-op, chỉ tài liệu). Nhánh `claude/resume-last-mode` (PR #65 đóng, chưa merge): tính năng "mở lại game vào thẳng chế độ lần trước" chưa có trong `main`, còn trên remote.
 
@@ -53,5 +53,5 @@ Máy chủ tham chiếu: `apps/server/server.mjs` (chạy bằng `node`). Máy c
 
 ## 7. Chỉ có trên máy Mac, không nằm trong GitHub
 
-- `~/Documents/game_assets` (nguồn gốc: model thô, concept, Tripo export, pipeline Blender, `TRIPO_COST_LOG.md`, `character-design`). Quá lớn cho git thường. Giữ thư mục này và sao lưu (Time Machine hoặc ổ ngoài). Chỉ GLB đã tối ưu mới vào repo qua LFS (`assets/runtime`).
+- `~/Documents/GitHub/starlight/game_assets` (trước đây ghi nhầm là `~/Documents/game_assets`; nguồn gốc: model thô, concept, Tripo export, pipeline Blender, `TRIPO_COST_LOG.md`, `character-design`). Quá lớn cho git thường. **Hiện chưa có bản sao lưu nào** (không phải git repo, Time Machine chưa có đích, kiểm tra 2026-12-10). Phải sao lưu ra ổ ngoài hoặc cấu hình Time Machine. Chỉ GLB đã tối ưu mới vào repo qua LFS (`assets/runtime`).
 - Các file xem trước (HTML review, ảnh chụp) trong Project files của Cowork: không có giá trị lâu dài, tải về nếu cần.
