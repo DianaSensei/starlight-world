@@ -4,7 +4,7 @@ Nguồn đã đọc: phiên "Plugin game 2.5D" (các lượt cuối, 2026-12-02)
 
 ## 1. Game là gì
 
-- **Village RPG**: game sống ở làng kiểu RPG, góc nhìn 2.5D isometric, chạy dưới dạng plugin `village-rpg` (v1.7.0) của app DevTool. Người chơi bị triệu tới làng Làng Rìa Sáng (Làng Ngọn Đèn): làm ruộng, câu cá, nuôi thú, nấu ăn, chế tạo, xây dựng, kết bạn với cư dân, đánh quái, thắp lại ngọn đèn của làng.
+- **Village RPG**: game sống ở làng kiểu RPG, góc nhìn 2.5D isometric, chạy dưới dạng plugin `village-rpg` (v1.7.0) của app DevTool. Người chơi bị triệu tới làng Làng Ngọn Đèn (Làng Ngọn Đèn): làm ruộng, câu cá, nuôi thú, nấu ăn, chế tạo, xây dựng, kết bạn với cư dân, đánh quái, thắp lại ngọn đèn của làng.
 - Hai chế độ lưu: Offline (`sdk.storage`) và Online (server tham chiếu `server/server.mjs`).
 - Kết xuất: PixiJS. Có lớp 3D (`@pixi/3d`, `ui/game/scene3d.ts`) cho người, quái, đạo cụ và trời; nếu không có 3D thì dùng sprite pixel 2D.
 - Repo `developer-desktop-utils` không có nhánh `claude/keen-cori-x9mkgf`. Code game chỉ nằm trong `developer-desktop-miniapp`.

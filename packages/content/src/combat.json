@@ -675,7 +675,7 @@
       "evade": 0
     },
     "bog_matron": {
-      "name": "Mẹ Đầm",
+      "name": "Bà Chằn Đầm",
       "sprite": "ember_eater",
       "tint": "hue-rotate(95deg) saturate(0.9) brightness(0.9)",
       "hp": 520,
@@ -2435,7 +2435,7 @@
       ]
     },
     "ember_drake": {
-      "name": "Rồng Tro",
+      "name": "Hỏa Long",
       "sprite": "ember_eater",
       "tint": "saturate(1.8) brightness(1.1) hue-rotate(-25deg)",
       "scale": 1.7,

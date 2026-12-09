@@ -52,7 +52,7 @@ export function FullMap({ v, world, poll, onClose }: { v: VillageState; world: W
         const seen = v.explored[cy * cols + cx] === '1';
         label(seen ? r.name : '???', ((x0 + x1) / 2 + 0.5) * k, ((y0 + y1) / 2 + 0.5) * k, seen ? (REGION_TINT[r.id] ?? '#e8dcc0') : '#6a6256');
       }
-      label('Làng Rìa Sáng', 13 * k, 4 * k, '#ffe9a3');
+      label('Làng Ngọn Đèn', 13 * k, 4 * k, '#ffe9a3');
       g.font = `${Math.max(9, k * 1.6)}px ${GAME_MONO}`;
       // Landmarks.
       for (const l of CONTENT.world.landmarks) {

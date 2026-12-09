@@ -74,9 +74,9 @@
   },
   {
    "id": "drake",
-   "name": "Kẻ hạ Rồng Tro",
+   "name": "Kẻ hạ Hỏa Long",
    "icon": "🔥",
-   "text": "Hạ Rồng Tro.",
+   "text": "Hạ Hỏa Long.",
    "check": {
     "kind": "kills",
     "monster": "ember_drake",

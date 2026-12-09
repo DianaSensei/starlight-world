@@ -1,7 +1,7 @@
 # Village RPG
 
 A 2.5D isometric life-sim RPG that runs as a DevTool plugin. You are summoned
-to the village of Làng Rìa Sáng: farm, gather, cook and build, get to know the
+to the village of Làng Ngọn Đèn: farm, gather, cook and build, get to know the
 residents, and help the whole village relight its beacon.
 
 Two save modes:
