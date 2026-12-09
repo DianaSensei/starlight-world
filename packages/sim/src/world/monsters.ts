@@ -116,9 +116,10 @@ export interface Hazard {
 }
 
 /** A zone's `when`: a story flag set (to a value), or the player in / out of a faction (the flags carry the faction id). */
-export function zoneWhen(w: { flag?: string; is?: string; faction?: string; notFaction?: string } | undefined, flags: Record<string, string> | undefined): boolean {
+export function zoneWhen(w: { flag?: string; is?: string; notFlag?: string; faction?: string; notFaction?: string } | undefined, flags: Record<string, string> | undefined): boolean {
   if (!w) return true;
   if (w.flag !== undefined && (flags?.[w.flag] === undefined || (w.is !== undefined && flags[w.flag] !== w.is))) return false;
+  if (w.notFlag !== undefined && flags?.[w.notFlag] !== undefined) return false;
   if (w.faction !== undefined && flags?.faction !== w.faction) return false;
   if (w.notFaction !== undefined && flags?.faction === w.notFaction) return false;
   return true;

@@ -258,6 +258,8 @@ export interface WhenCond {
   rank?: number;
   /** Not a member of this faction. */
   notFaction?: string;
+  /** The flag must not be set yet (only spawn zones read this one). */
+  notFlag?: string;
 }
 
 export interface LiraRules {

@@ -11,7 +11,8 @@ import { zoneWhen } from './world/monsters';
 const W = buildVillage();
 const fresh = (done: string[] = ['lamp_wake', 'lamp_lira', 'lamp_village', 'lamp_night', 'forest_mist']): VillageState => {
   const s = newVillage(C, W.parcels, 3, 1_000, W.nodes);
-  s.story = { ...s.story, done };
+  // the faction scenes mention the deaths and the lab under the swamp, so they wait until the player has seen them
+  s.story = { ...s.story, done, flags: { body_found: 'yes', second_body: 'yes', lab_seen: 'yes', neris_met: 'help' } };
   s.gold = 5000;
   return s;
 };
