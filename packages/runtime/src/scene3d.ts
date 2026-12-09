@@ -120,6 +120,11 @@ export class Scene3D {
   private structRoot = new Container3D();
   private glows: { g: Glow; e: Entry }[] = [];
   private sun: DirectionalLight;
+  grade: GradeEffect | null = null;
+  /** The season's colour mood (0 spring … 3 winter): the grade eases toward it. */
+  setSeason(season: number): void {
+    this.grade?.mood(season);
+  }
   private structSig = '';
   private groundTex: Texture | null = null;
   private groundRev = 0;
@@ -175,6 +180,7 @@ export class Scene3D {
     const lite = liteMode();
     const ssao = new SsaoEffect({ radius: 0.9, intensity: 1.5, samples: 12 });
     const bloom = new BloomEffect({ intensity: 0.5, radius: 0.5, threshold: 1.15 });
+    const grade = new GradeEffect();
     const view = new View3D({
       autoResize: true,
       shadowQuality: lite ? 'low' : 'high',
@@ -183,13 +189,14 @@ export class Scene3D {
       exposure: 0.96,
       environment: { skyColor: 0xdfe8ff, groundColor: 0x6a5a40, intensity: 0.9 },
       background: 0x1a2716,
-      passes: lite ? [new FxaaEffect()] : [ssao, bloom, new GradeEffect(), new FxaaEffect()],
+      passes: lite ? [new FxaaEffect()] : [ssao, bloom, grade, new FxaaEffect()],
     });
     view.camera.mode = 'orthographic';
     view.camera.near = 1;
     view.camera.far = 600;
     app.stage.addChild(view);
     const s = new Scene3D(app, view, world);
+    s.grade = lite ? null : grade;
     // The world is built in slices, so the page keeps painting (the loading cover) instead of freezing for seconds.
     sliceStart = performance.now();
     await pause(true);

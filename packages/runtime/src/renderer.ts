@@ -1528,6 +1528,7 @@ export class Renderer {
       sc3.setSky(this.sky === 'rain' ? (this.env.storm ? 0.95 : 0.75) : this.sky === 'cloudy' ? 0.5 : 0.1, (x, z) => (this.sky === 'rain' && this.rainAreas.has(areaAt(world3.regionAt, world3.width, x, z)) ? 1 : 0));
       // The ground shows the weather: wet and puddles in rain, snow in a blizzard (a dusting all winter), light pools in clear daytime.
       sc3.setGroundWeather({ wet: this.env.rain ? 1 : 0, snow: this.env.snow ? 1 : this.env.season === 3 ? 0.45 : 0, sun: this.sky === 'sun' ? Math.max(0, 1 - this.env.night * 2.2) : 0 });
+      sc3.setSeason(this.env.season);
       try {
         sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, getViewAngle());
         this.render3dFails = 0;
