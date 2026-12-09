@@ -666,6 +666,7 @@ export class Scene3D {
   }
 
   render(tx: number, ty: number, cssW: number, _cssH: number, night: number, rain: number, time: number, turn = 0): void {
+    this.grade?.setSize(this.app.renderer.width, this.app.renderer.height);
     // A pond was filled in: paint the ground over again (into the same texture).
     if (this.groundTex && (this.world.groundRev ?? 0) !== this.groundRev) {
       this.groundRev = this.world.groundRev ?? 0;
