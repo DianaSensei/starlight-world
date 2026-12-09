@@ -4,6 +4,7 @@
  * thrust, smash, cast, guard, flinch and roll by moving those joints.
  */
 import { Container3D, Material3D, Mesh3D } from '@pixi/3d';
+import type { Texture } from 'pixi.js';
 import { POSES } from './poses';
 import { M, box, cone, cyl, flat, glow, put } from './props3d';
 import type { Palette } from './sprites';
@@ -59,6 +60,27 @@ export interface Anim {
   extra?: number;
 }
 
+/**
+ * Tripo textures are painted flat and pale, and the ACES curve flattens them further. Each opaque textured material
+ * gets a small glow of its own colour (its base texture used as the emissive map): shadowed sides keep their hue
+ * instead of going grey, and the figure reads against the pale cobbles. Materials that already glow are left alone.
+ */
+export const LIFT = { strength: 0.32, roughnessMin: 0.5 };
+const lifted = new WeakMap<Material3D, Material3D>();
+function lift(m: Material3D | undefined): Material3D | undefined {
+  if (!m) return m;
+  const done = lifted.get(m);
+  if (done) return done;
+  let out = m;
+  const o = (m as unknown as { _toOptions?: () => Record<string, unknown> })._toOptions?.();
+  const tex = o?.baseColorTexture as Texture | undefined;
+  if (o && tex && m.alphaMode !== 'blend' && !(m.emissive && m.emissive.strength > 0)) {
+    out = new Material3D({ ...o, roughness: Math.max(m.roughness, LIFT.roughnessMin), metallic: m.metallic, emissive: { texture: tex, color: 0xffffff, strength: LIFT.strength } } as never);
+  }
+  lifted.set(m, out);
+  return out;
+}
+
 export class Character3D {
   readonly root = new Container3D();
   /** Everything that turns to face a heading. */
@@ -78,6 +100,13 @@ export class Character3D {
       }
     };
     walk(this.yaw);
+    for (const e of this.meshes) {
+      const m = lift(e.mat);
+      if (m && m !== e.mat) {
+        e.mat = m;
+        e.mesh.material = m;
+      }
+    }
   }
   private flashMode: 'none' | 'hit' | 'wind' = 'none';
   setFlash(mode: 'none' | 'hit' | 'wind'): void {
