@@ -2154,6 +2154,15 @@
                 ]
               }
             }
+          ],
+          "variants": [
+            {
+              "if": {
+                "flag": "chicken",
+                "is": "killed"
+              },
+              "text": "Một con gà khác đứng ngay trên hàng rào, nhìn bạn như đã đợi từ lâu. Không phải con gà hôm nào. Nó cục tác một tiếng rất có ý đồ rồi chỉ bằng mỏ về phía ngọn đèn, và bạn có cảm giác nó biết chuyện đã xảy ra."
+            }
           ]
         }
       }
@@ -2630,7 +2639,8 @@
       "npc": "healer",
       "when": {
         "faction": "dl",
-        "rank": 1
+        "rank": 1,
+        "flag": "body_found"
       },
       "priority": 2,
       "scene": true,
@@ -2672,7 +2682,8 @@
       "npc": "healer",
       "when": {
         "faction": "dl",
-        "rank": 2
+        "rank": 2,
+        "flag": "second_body"
       },
       "priority": 2,
       "scene": true,
@@ -2816,7 +2827,7 @@
           ]
         },
         "g2": {
-          "text": "Của khế ước. Mười hai cổng, mỗi cổng một lời hứa. Nếu một cổng rạn thì cả thế giới rạn theo. Bạn đã thấy rừng, thấy đầm. Thứ tự là thứ duy nhất đứng giữa chúng ta và Đêm Dài.",
+          "text": "Của khế ước. Mười hai cổng, mỗi cổng một lời hứa. Nếu một cổng rạn thì cả thế giới rạn theo. Thứ tự là thứ duy nhất đứng giữa chúng ta và Đêm Dài.",
           "backdrop": "day",
           "choices": [
             {
@@ -2836,7 +2847,8 @@
       "npc": "isolde",
       "when": {
         "faction": "gh",
-        "rank": 2
+        "rank": 2,
+        "flag": "lab_seen"
       },
       "priority": 2,
       "scene": true,
@@ -2968,6 +2980,15 @@
               "text": "Cho tôi vào.",
               "next": "h2"
             }
+          ],
+          "variants": [
+            {
+              "if": {
+                "flag": "rook_met",
+                "is": "give"
+              },
+              "text": "Bạn đã đưa cái túi cho Thanh Vệ, và tôi vẫn ở đây. Tôi tự hỏi vì sao. Điều kiện thứ tư tôi chưa nói: hỏi tôi cái hình xăm là gì thì bạn sẽ muốn vào Hội. Vòng tròn, ba vạch. Ba thế hệ biết sự thật, và ba thế hệ bị bịt miệng. Hội không có lãnh đạo, chỉ có chìa khóa."
+            }
           ]
         },
         "h2": {
@@ -2991,7 +3012,8 @@
       "npc": "rook",
       "when": {
         "faction": "hk",
-        "rank": 2
+        "rank": 2,
+        "flag": "neris_met"
       },
       "priority": 2,
       "scene": true,
@@ -3044,7 +3066,8 @@
       "npc": "rook",
       "when": {
         "faction": "hk",
-        "rank": 3
+        "rank": 3,
+        "flag": "body_found"
       },
       "priority": 2,
       "scene": true,
@@ -3194,7 +3217,8 @@
       "npc": "merchant",
       "when": {
         "faction": "ht",
-        "rank": 3
+        "rank": 3,
+        "flag": "body_found"
       },
       "priority": 2,
       "scene": true,
@@ -4164,7 +4188,7 @@
                 "flag": "ordun_end",
                 "is": "spare"
               },
-              "text": "Bạn tha ông ta. Ba lần liên tiếp bạn không nghe tôi. Tôi nên tức, sao lại thấy vui?"
+              "text": "Bạn tha ông ta. Bạn lại không nghe tôi. Tôi nên tức, sao lại thấy vui?"
             },
             {
               "if": {
@@ -4475,10 +4499,35 @@
           "choices": [
             {
               "text": "Tôi nhớ.",
+              "next": "v3"
+            }
+          ]
+        },
+        "v3": {
+          "text": "Còn một chuyện nữa trước khi bạn đi. Vết sẹo trên tay bạn là sẹo của người dùng dây, không phải của người cầm kiếm. Người ta gán bạn là lính, ta thì chưa bao giờ tin. Ở vùng tro, ký ức sẽ cố nói dối bạn. Giữ chuyện cái sẹo trong đầu.",
+          "backdrop": "day",
+          "choices": [
+            {
+              "text": "Tôi nhớ.",
               "end": true,
               "set": {
                 "ash_go": "yes"
+              },
+              "reward": {
+                "clues": [
+                  "scar_mismatch"
+                ]
               }
+            }
+          ],
+          "variants": [
+            {
+              "if": {
+                "clues": [
+                  "scar_mismatch"
+                ]
+              },
+              "text": "Nhớ chuyện cái sẹo ta từng kể chứ. Ở vùng tro, ký ức sẽ cố nói dối bạn, và chỉ những điều bạn đã tự nhìn thấy mới đáng tin."
             }
           ]
         }
@@ -4673,7 +4722,6 @@
         },
         "k5k": {
           "text": "Ngươi muốn vảy ta. Ngươi sẽ lấy được. Nhưng ngọn lửa này sẽ tắt khi ta chết, Đồng Tro sẽ lạnh, và Mạch của cả thế giới cạn thêm. Ngươi biết không?",
-          "speaker": "narrator",
           "backdrop": "cellar",
           "choices": [
             {

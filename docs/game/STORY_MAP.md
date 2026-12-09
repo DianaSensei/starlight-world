@@ -226,7 +226,7 @@ Cần xong trước: `crag_trapped`
 | 3 | 💬 Trò chuyện | Nhìn điều Skadira cho bạn thấy | · | chờ lựa chọn "vision_seen" trong hội thoại | · |
 | 4 | 💬 Trò chuyện | Nói chuyện với Lira khi xuống núi | Lira | chờ lựa chọn "lira_teach4" trong hội thoại | · |
 
-Kết chương: Trên đường xuống núi, Lira ngất đi. Bạn bế cô lên, bàn tay cô lạnh như đá, và ngực không đập.
+Kết chương: Lira đang nói dở câu thì ngất đi. Bạn bế cô lên, bàn tay cô lạnh như đá, và ngực không đập.
 
 Thưởng chương: 800 vàng, 2 seed:stone_bloom, 📜 Trang nhật ký của Han, nét chữ cứng
 
@@ -776,6 +776,7 @@ Mở khi truyện ở bước `swamp_water/dawn`.
 Mở khi: {"notFlag":"hen_seen"} (không gắn với bước nào).
 
 [h1] (bắt đầu) Gà: "Con gà đứng ngay trên hàng rào, nhìn bạn như đã đợi từ lâu. Nó cục tác một tiếng rất có ý đồ rồi chỉ bằng mỏ về phía ngọn đèn."
+  - nếu `{"flag":"chicken","is":"killed"}`: "Một con gà khác đứng ngay trên hàng rào, nhìn bạn như đã đợi từ lâu. Không phải con gà hôm nào. Nó cục tác một tiếng rất có ý đồ rồi chỉ bằng mỏ về phía ngọn đèn, và bạn có cảm giác nó biết chuyện đã xảy ra."
   1. "Chào." ⏹ kết thúc _(đặt `hen_seen=yes`; thưởng )_
 
 
@@ -875,7 +876,7 @@ Mở khi truyện ở bước `forest_mist/rook_end`.
 
 
 ### `dl_s1` · Ilva
-Mở khi: {"faction":"dl","rank":1} (không gắn với bước nào).
+Mở khi: {"faction":"dl","rank":1,"flag":"body_found"} (không gắn với bước nào).
 
 [a1] (bắt đầu) Ilva: "Ngồi xuống đi. Hội Làng không có sổ sách, không có lời thề. Chúng ta chỉ có một cái nồi lớn, ai đói thì múc. Từ hôm Torvin mất, cái nồi ít người ngồi quanh hơn."
   1. "Tôi muốn góp một tay." → [a2]
@@ -886,7 +887,7 @@ Mở khi: {"faction":"dl","rank":1} (không gắn với bước nào).
 
 
 ### `dl_s2` · Ilva
-Mở khi: {"faction":"dl","rank":2} (không gắn với bước nào).
+Mở khi: {"faction":"dl","rank":2,"flag":"second_body"} (không gắn với bước nào).
 
 [a1] (bắt đầu) _(sad)_ Ilva: "Có một chuyện bà phải nói với bạn. Kael không ngủ được là do thuốc bà phát. Giáo hội đưa bà công thức và bảo nó chỉ giúp ngủ ngon. Bà tin, vì bà muốn tin."
   1. "Bà đã phát cho bao nhiêu người?" → [a2]
@@ -915,12 +916,12 @@ Mở khi: {"faction":"gh","rank":1} (không gắn với bước nào).
   1. "Tôi thề giữ thứ tự." → [g2]
   2. "Thứ tự của ai?" → [g2]
 
-[g2] Isolde: "Của khế ước. Mười hai cổng, mỗi cổng một lời hứa. Nếu một cổng rạn thì cả thế giới rạn theo. Bạn đã thấy rừng, thấy đầm. Thứ tự là thứ duy nhất đứng giữa chúng ta và Đêm Dài."
+[g2] Isolde: "Của khế ước. Mười hai cổng, mỗi cổng một lời hứa. Nếu một cổng rạn thì cả thế giới rạn theo. Thứ tự là thứ duy nhất đứng giữa chúng ta và Đêm Dài."
   1. "Tôi hiểu." ⏹ kết thúc _(đặt `gh_s1=yes`; +2 thân thiết)_
 
 
 ### `gh_s2` · Isolde
-Mở khi: {"faction":"gh","rank":2} (không gắn với bước nào).
+Mở khi: {"faction":"gh","rank":2,"flag":"lab_seen"} (không gắn với bước nào).
 
 [g1] (bắt đầu) Isolde: "Hội đồng cần danh sách những người ven đầm đã đổi dạng. Chỉ cần tên và số, không cần lý do. Bạn giữ sổ này."
   1. "Cầm sổ." → [g2] _(thưởng )_
@@ -945,6 +946,7 @@ Mở khi: {"faction":"gh","rank":3} (không gắn với bước nào).
 Mở khi: {"faction":"hk","rank":1} (không gắn với bước nào).
 
 [h1] (bắt đầu) _(smile)_ Rook: "Điều kiện thứ tư tôi chưa nói: hỏi tôi cái hình xăm là gì thì bạn sẽ muốn vào Hội. Vòng tròn, ba vạch. Ba thế hệ biết sự thật, và ba thế hệ bị bịt miệng. Hội không có lãnh đạo, chỉ có chìa khóa."
+  - nếu `{"flag":"rook_met","is":"give"}`: "Bạn đã đưa cái túi cho Thanh Vệ, và tôi vẫn ở đây. Tôi tự hỏi vì sao. Điều kiện thứ tư tôi chưa nói: hỏi tôi cái hình xăm là gì thì bạn sẽ muốn vào Hội. Vòng tròn, ba vạch. Ba thế hệ biết sự thật, và ba thế hệ bị bịt miệng. Hội không có lãnh đạo, chỉ có chìa khóa."
   1. "Hội làm gì?" → [h2]
   2. "Cho tôi vào." → [h2]
 
@@ -953,7 +955,7 @@ Mở khi: {"faction":"hk","rank":1} (không gắn với bước nào).
 
 
 ### `hk_s2` · Rook
-Mở khi: {"faction":"hk","rank":2} (không gắn với bước nào).
+Mở khi: {"faction":"hk","rank":2,"flag":"neris_met"} (không gắn với bước nào).
 
 [h1] (bắt đầu) Rook: "Tối nay có sáu người lai cần ra khỏi đầm. Đường hầm cũ dưới lều Orrin còn dùng được, nhưng phải có người canh cửa phía bắc. Thanh Vệ tuần gần đó."
   1. "Tôi canh cửa." ⏹ kết thúc _(đặt `hk_s2=guard`; thưởng 2 Rượu Đêm)_
@@ -961,7 +963,7 @@ Mở khi: {"faction":"hk","rank":2} (không gắn với bước nào).
 
 
 ### `hk_s3` · Rook
-Mở khi: {"faction":"hk","rank":3} (không gắn với bước nào).
+Mở khi: {"faction":"hk","rank":3,"flag":"body_found"} (không gắn với bước nào).
 
 [h1] (bắt đầu) _(sad)_ Rook: "Tôi nói điều này một lần. Ký hiệu ba nhát trên cổ tay Torvin không phải của người làng. Nó là chữ ký của một người trong Hội đồng, và nó giống chữ ký trong sổ xưởng."
   1. "Ai?" → [h2]
@@ -991,7 +993,7 @@ Mở khi: {"faction":"ht","rank":2} (không gắn với bước nào).
 
 
 ### `ht_s3` · Mira
-Mở khi: {"faction":"ht","rank":3} (không gắn với bước nào).
+Mở khi: {"faction":"ht","rank":3,"flag":"body_found"} (không gắn với bước nào).
 
 [t1] (bắt đầu) Mira: "Borra không nhớ mình đã rèn con dao ba nhát. Nhưng sổ của tôi nhớ. Đơn đặt hàng tới từ một người mang thuốc ngủ, ký bằng vòng tròn ba vạch."
   1. "Cho tôi xem sổ." → [t2]
@@ -1199,7 +1201,7 @@ Mở khi: {"flag":"ordun_end"} (không gắn với bước nào).
 
 [a1] (bắt đầu) _(sad)_ Zeph: "Ordun xong rồi hả."
   - nếu `{"flag":"ordun_end","is":"kill"}`: "Bạn đập vỡ ông ta rồi. Tôi bảo thế mà. Sao tôi cứ thấy lạnh cả hạt?"
-  - nếu `{"flag":"ordun_end","is":"spare"}`: "Bạn tha ông ta. Ba lần liên tiếp bạn không nghe tôi. Tôi nên tức, sao lại thấy vui?"
+  - nếu `{"flag":"ordun_end","is":"spare"}`: "Bạn tha ông ta. Bạn lại không nghe tôi. Tôi nên tức, sao lại thấy vui?"
   - nếu `{"flag":"ordun_end","is":"bond"}`: "Bạn nhớ tên người tạc ra ông ta. Tôi, tôi quên tên người đã gieo tôi từ lâu rồi."
   1. "Xong rồi." → [a2]
 
@@ -1274,7 +1276,11 @@ Mở khi truyện ở bước `ash_field/go`.
   2. "Tôi đi." → [v2]
 
 [v2] Valdor: "Không chắc. Nhưng ta biết bạn sẽ đi dù chắc hay không. Qua vùng tro nóng có những bức tượng, đừng ra tay với chúng. Luật khế ước ở đó rất cũ và rất nghiêm."
-  1. "Tôi nhớ." ⏹ kết thúc _(đặt `ash_go=yes`)_
+  1. "Tôi nhớ." → [v3]
+
+[v3] Valdor: "Còn một chuyện nữa trước khi bạn đi. Vết sẹo trên tay bạn là sẹo của người dùng dây, không phải của người cầm kiếm. Người ta gán bạn là lính, ta thì chưa bao giờ tin. Ở vùng tro, ký ức sẽ cố nói dối bạn. Giữ chuyện cái sẹo trong đầu."
+  - nếu `{"clues":["scar_mismatch"]}`: "Nhớ chuyện cái sẹo ta từng kể chứ. Ở vùng tro, ký ức sẽ cố nói dối bạn, và chỉ những điều bạn đã tự nhìn thấy mới đáng tin."
+  1. "Tôi nhớ." ⏹ kết thúc _(đặt `ash_go=yes`; thưởng )_
 
 
 ### `ash_dream` · Lira
@@ -1454,7 +1460,7 @@ Mở khi: {"flag":"truth_told","veinBelow":25} (không gắn với bước nào)
 | `wake_done` | wake_scene=yes | bước lamp_wake/wake |
 | `gate_passed` | gate_scene=yes | bước lamp_wake/gate |
 | `zeph_met` | zeph_intro=yes | bước lamp_wake/zeph |
-| `chicken` | zeph_intro=spared, zeph_intro=fed, zeph_intro=killed | chưa dùng ở đâu (chỉ để ghi nhận) |
+| `chicken` | zeph_intro=spared, zeph_intro=fed, zeph_intro=killed | lời thoại hen_first[h1] |
 | `lira_met` | lira_meet=yes | bước lamp_lira/meet |
 | `lira_lamp_intro` | lira_lamp=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `lira_teach1` | lira_teach1=tb, lira_teach1=td, lira_teach1=pk | bước lamp_lira/teach |
@@ -1467,15 +1473,15 @@ Mở khi: {"flag":"truth_told","veinBelow":25} (không gắn với bước nào)
 | `prophecy_1` | prophecy_scene=yes | bước forest_stone/prophecy; mở hội thoại hen_crown |
 | `glove_reach` | prophecy_scene=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `lira_teach2` | lira_teach2=tb, lira_teach2=td, lira_teach2=pk | bước forest_stone/lira |
-| `body_found` | body_scene=yes | bước swamp_body/found |
+| `body_found` | body_scene=yes | bước swamp_body/found; mở hội thoại dl_s1; mở hội thoại hk_s3; mở hội thoại ht_s3 |
 | `water_warn` | orrin_envoy=yes | bước swamp_body/envoy |
-| `neris_met` | neris_meet=hide, neris_meet=report | bước swamp_water/neris |
-| `lab_seen` | lab_scene=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
+| `neris_met` | neris_meet=hide, neris_meet=report | bước swamp_water/neris; mở hội thoại hk_s2 |
+| `lab_seen` | lab_scene=yes | mở hội thoại gh_s2 |
 | `raid_warned` | kael_warn=yes | bước swamp_water/warn |
 | `naiya_end` | naiya_talk=kill, naiya_talk=spare, naiya_talk=bond | bước swamp_mother/naiya; mở hội thoại neris_after; lời thoại neris_after[n1]; lời thoại neris_after[n1]; lời thoại neris_after[n2]; mở hội thoại zeph_after_naiya; lời thoại zeph_after_naiya[a1]; lời thoại zeph_after_naiya[a1]; lời thoại zeph_after_naiya[a1] |
 | `gone_neris` | naiya_talk=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `vein_known` | vein_scene=yes | bước swamp_mother/reveal |
-| `second_body` | second_body=yes | bước swamp_order/second |
+| `second_body` | second_body=yes | bước swamp_order/second; mở hội thoại dl_s2 |
 | `kael_said` | kael_night=keep, kael_night=lira, kael_night=rook | bước swamp_order/kael |
 | `lira_teach3` | lira_teach3=tb, lira_teach3=td, lira_teach3=pk | bước swamp_order/lira |
 | `raid_done` | raid_dawn=loss, raid_dawn=safe | bước swamp_water/dawn |
@@ -1487,7 +1493,7 @@ Mở khi: {"flag":"truth_told","veinBelow":25} (không gắn với bước nào)
 | `neris_after` | neris_after=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `rook_seen` | rook_start=yes | bước forest_mist/rook |
 | `chase_active` | rook_start=yes, rook_end=no | chưa dùng ở đâu (chỉ để ghi nhận) |
-| `rook_met` | rook_end=help, rook_end=give | bước forest_mist/rook_end |
+| `rook_met` | rook_end=help, rook_end=give | bước forest_mist/rook_end; lời thoại hk_s1[h1] |
 | `dl_s1` | dl_s1=yes | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `dl_s2` | dl_s2=keep, dl_s2=tell | chưa dùng ở đâu (chỉ để ghi nhận) |
 | `dl_s3` | dl_s3=refuse, dl_s3=wait | chưa dùng ở đâu (chỉ để ghi nhận) |
@@ -1533,7 +1539,7 @@ Mở khi: {"flag":"truth_told","veinBelow":25} (không gắn với bước nào)
 
 ## 5. Hệ quả của các lựa chọn
 
-Cờ đặt ra nhưng chưa có hệ quả nào trong truyện: `chicken`, `lira_lamp_intro`, `glove_reach`, `lab_seen`, `gone_neris`, `gone_baker`, `hen_crown`, `valdor_after`, `neris_after`, `chase_active`, `dl_s1`, `dl_s2`, `dl_s3`, `gh_s1`, `gh_s2`, `gh_s3`, `hk_s1`, `hk_s2`, `hk_s3`, `ht_s1`, `ht_s2`, `ht_s3`, `zeph_hollow`, `zeph_pool`, `zeph_after_veyra`, `zeph_after_naiya`, `gone_miner`, `glove_hold`, `zeph_heart`, `zeph_after_ordun`, `valdor_crag`, `skadira_verse`, `zeph_ash`, `zeph_after_kalrath`, `valdor_ash`, `lira_fading`, `ilva_low`. Đây là chỗ có thể mở rộng thêm nhánh.
+Cờ đặt ra nhưng chưa có hệ quả nào trong truyện: `lira_lamp_intro`, `glove_reach`, `gone_neris`, `gone_baker`, `hen_crown`, `valdor_after`, `neris_after`, `chase_active`, `dl_s1`, `dl_s2`, `dl_s3`, `gh_s1`, `gh_s2`, `gh_s3`, `hk_s1`, `hk_s2`, `hk_s3`, `ht_s1`, `ht_s2`, `ht_s3`, `zeph_hollow`, `zeph_pool`, `zeph_after_veyra`, `zeph_after_naiya`, `gone_miner`, `glove_hold`, `zeph_heart`, `zeph_after_ordun`, `valdor_crag`, `skadira_verse`, `zeph_ash`, `zeph_after_kalrath`, `valdor_ash`, `lira_fading`, `ilva_low`. Đây là chỗ có thể mở rộng thêm nhánh.
 
 ## 6. Trang nhật ký
 
@@ -1564,7 +1570,7 @@ Borra
 
 Mira
 - từ chương `forest_mist`: "Thương nhân qua đây ít hẳn. Ai cũng kể đường biến mất, mà chẳng ai dám nói ai làm."
-- từ chương `crag_peak`: "Có tin Lira ngất trên đường xuống núi. Bạn đừng quên mang cô ấy đi nghỉ."
+- từ chương `crag_peak`: "Có tin Lira ngất giữa làng. Bạn đừng quên cho cô ấy nghỉ."
 - từ chương `ash_dragon`: "Có tin rồng bị xích. Tôi bán đồ cho cả hai phe nên tôi không nói gì cả."
 
 Kael
