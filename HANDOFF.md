@@ -1,4 +1,4 @@
-# Bàn giao (HANDOFF) — 2026-12-09
+# Bàn giao (HANDOFF) — cập nhật 2026-12-10
 
 Mục đích: chuyển toàn bộ công việc từ Cowork về máy local mà không mất ngữ cảnh. Tài liệu viết tay, cập nhật lần cuối khi chuyển. Người dùng viết tiếng Việt.
 
@@ -11,7 +11,7 @@ Mục đích: chuyển toàn bộ công việc từ Cowork về máy local mà k
 | `DianaSensei/developer-desktop-miniapp` | Bản cũ plugin `village-rpg` (còn nguyên, KHÔNG xóa, KHÔNG sửa) | Đã có thông báo chuyển repo |
 | `DianaSensei/developer-desktop-utils` | App DevTool. Không đổi gì liên quan game | Catalog cũ giữ nguyên (quyết định của người dùng) |
 
-Nhánh `claude/*` còn nhiều trên remote là nhánh đã squash-merge, có thể xóa sau (chưa xóa gì).
+Nhánh `claude/*` cũ đã được dọn ngày 2026-12-10: cả hai repo chỉ còn `main` trên remote. Quy tắc từ giờ: mọi PR merge xong phải xóa nhánh (`gh pr merge --squash --delete-branch`). Commit đầu của các nhánh chưa merge đã xóa (ví dụ `chop-pose-wip`, `resume-last-mode`) không lưu trong repo; phần việc dở của chúng đã bỏ.
 
 ## 2. Chạy local
 
@@ -36,16 +36,19 @@ Máy chủ tham chiếu: `apps/server/server.mjs` (chạy bằng `node`). Máy c
 
 ## 4. Trạng thái hiện tại
 
-Đã vào `main` tới PR #180 (2026-12-09): Mùa 0-4 hoàn chỉnh, Mùa 5 chơi được 3 chương (PR #172), kỹ năng theo vũ khí, chiêu của boss, hiệu ứng trúng đòn, host reset máy chủ, và ba đợt chỉnh hình ảnh kiểu Dofus (cảnh A mặt đất, B cây, B2+C cây vẽ tay và nước). Chi tiết truyện: `docs/game/STORY_STATUS.md`.
+Đã vào `main` tới PR #182 (2026-12-10; #181 và #182 chỉ là tài liệu): Mùa 0-4 hoàn chỉnh, Mùa 5 chơi được 3 chương (PR #172), kỹ năng theo vũ khí, chiêu của boss, hiệu ứng trúng đòn, host reset máy chủ, và ba đợt chỉnh hình ảnh kiểu Dofus (cảnh A mặt đất, B cây, B2+C cây vẽ tay và nước). Chi tiết truyện: `docs/game/STORY_STATUS.md`.
+
+Máy chủ (`starlight-game-server`): PR #28 (2026-12-10) giới hạn cửa sổ thời gian khi kiểm `move` (3 giây) và kiểm đường đi với cú nhảy dài, host chỉ nhận khi `Origin` trống hoặc là loopback, kiểm tra biến môi trường khi khởi động (`HOST` ngoài loopback bắt buộc có `ALLOWED_ORIGINS`), đóng socket không `hello` sau 10 giây. PR #29 ghim `starlight-world` ở `f5fce66`. **LAN host dùng `HOST=0.0.0.0` phải đặt `ALLOWED_ORIGINS`** (hoặc `*`).
 
 ## 5. Việc đang dở
 
 1. **Mùa 5, chương 5.4 Isolde** (Thánh Thành, thư viện Lọc Hỏa, ống hút công trình ngầm 5/6): chưa làm. Dàn ý ở `docs/game/STORY_S5_S12.md`.
 2. **Bão cát** (đếm ngược), **thuê lạc đà**, trạm đá chống bão, "Một Giờ Trả Lại": chưa làm.
 3. **Bố cục bản đồ theo Dofus**: mới xong phần màu sắc/cây/nước (cảnh A, B, B2, C). Phần bố cục (ô, khối, đường) chưa đổi. Hãy làm theo `docs/WORLD_LAYOUT_RULES.md`.
-4. **Mô hình Tripo còn lại**: Brin (làm sau); Ayla, Elric, Vua giả đã có GLB nhưng chưa gắn vào NPC; Zahir, Sahrem còn dùng màu tạm. Gói Pro khoảng 6000 credit (người dùng xác nhận 2026-12-10). Đối chiếu qua API Studio ngày 2026-12-10: 45 lệnh multiview, 41 lệnh rig (2 hết hạn), 1 text-to-model, 1 segment, tức khoảng 2890 credit theo giá 45/20/45/40 (cần so với Activity của Tripo). Trước đó ghi "khoảng 1745 tính tới 2026-12-07" là số cũ (số mới hơn nằm trong `TRIPO_COST_LOG.md` trên Mac, xem mục 7). Giá thật: tạo mô hình có texture và PBR 45, rig 20, tách phần 40.
-5. **Trực tuyến**: Global (máy chủ ở Việt Nam), LAN, Offline. Mục tiêu 500 người chơi cùng lúc, trần chi phí cứng (số tiền chưa chốt), kinh tế game chưa cân bằng. Chưa chốt: loại tài khoản, hiển thị "bóng" quái riêng tư, điều khoản dịch vụ.
-6. **PR cũ còn mở**: #57 (Mùa 5 phần 1, nhánh `claude/season5-sahrem`; Mùa 5 đã vào main qua #172, có thể đã thừa) và #6 (kế hoạch co-op, chỉ tài liệu). Nhánh `claude/resume-last-mode` (PR #65 đóng, chưa merge): tính năng "mở lại game vào thẳng chế độ lần trước" chưa có trong `main`, còn trên remote.
+4. **Mô hình Tripo còn lại**: Brin (làm sau); Ayla, Elric, Vua giả đã có GLB nhưng chưa gắn vào NPC; Zahir, Sahrem còn dùng màu tạm. Gói Pro khoảng 6000 credit (người dùng xác nhận 2026-12-10); điều khoản Tripo mục 5.2.2 cho phép dùng thương mại nội dung tạo khi đang có gói trả phí (xem `assets/LICENSES.md`, mục "Review 2026-12-10"; cần giữ hóa đơn Pro có ngày mua trước 2026-12-04 05:59 UTC). Đối chiếu qua API Studio ngày 2026-12-10: 45 lệnh multiview, 41 lệnh rig (2 hết hạn), 1 text-to-model, 1 segment, tức khoảng 2890 credit theo giá 45/20/45/40 (cần so với Activity của Tripo). Số ghi trước đó ("khoảng 1745 tính tới 2026-12-07", trần 2700) đã lỗi thời. Số đối chiếu mới nằm trong `TRIPO_COST_LOG.md` (mục 7). Giá thật: tạo mô hình có texture và PBR 45, rig 20, tách phần 40.
+5. **Trực tuyến**: Global (máy chủ ở Việt Nam), LAN, Offline. Mục tiêu 500 người chơi cùng lúc, trần chi phí cứng (số tiền chưa chốt), kinh tế game chưa cân bằng. Đã làm ở máy chủ: kiểm tốc độ và địa hình khi di chuyển, chống reset giả mạo, giới hạn kết nối. Chưa làm: tài khoản và xác thực (khóa `resume` hiện là bí mật do client tự sinh), kiểm kết quả chiến đấu phía máy chủ (M4), tối ưu băng thông (xem `docs/online/BOT_RESULTS.md`). Chưa chốt: loại tài khoản, hiển thị "bóng" quái riêng tư, điều khoản dịch vụ.
+6. **Không còn PR mở.** #57 (Mùa 5 phần 1) đã đóng vì Mùa 5 vào `main` qua #172; #6 (kế hoạch co-op) đã merge. "Mở lại game vào thẳng nhân vật lần trước" đã có trong `main` (PR #62, `packages/ui/src/resume.ts`); phần "nhớ cả chế độ offline hay online" của nhánh `resume-last-mode` cũ chưa xác minh và nhánh đã bị xóa.
+7. **Giấy phép chưa chốt**: clip Mixamo nướng sẵn trong GLB ở repo công khai là vùng xám (Adobe General Terms 3.6 cấm phân phối độc lập). Ba hướng ở `assets/LICENSES.md`: giữ rủi ro, hỏi Adobe bằng văn bản, hoặc chuyển `assets/runtime` sang repo riêng tư.
 
 ## 6. Tài liệu chính
 
@@ -53,5 +56,5 @@ Máy chủ tham chiếu: `apps/server/server.mjs` (chạy bằng `node`). Máy c
 
 ## 7. Chỉ có trên máy Mac, không nằm trong GitHub
 
-- `~/Documents/GitHub/starlight/game_assets` (trước đây ghi nhầm là `~/Documents/game_assets`; nguồn gốc: model thô, concept, Tripo export, pipeline Blender, `TRIPO_COST_LOG.md`, `character-design`). Quá lớn cho git thường. **Hiện chưa có bản sao lưu nào** (không phải git repo, Time Machine chưa có đích, kiểm tra 2026-12-10). Phải sao lưu ra ổ ngoài hoặc cấu hình Time Machine. Chỉ GLB đã tối ưu mới vào repo qua LFS (`assets/runtime`).
+- `~/Documents/GitHub/starlight/game_assets` (trước đây ghi nhầm là `~/Documents/game_assets`; nguồn gốc: model thô, concept, Tripo export, pipeline Blender, `TRIPO_COST_LOG.md`, `character-design`). Quá lớn cho git thường. Không phải git repo và **không sao lưu: người dùng đã quyết định (2026-12-10) là không cần**. Rủi ro đã nói một lần: mất thư mục thì phải gen lại model Tripo. Chỉ GLB đã tối ưu mới vào repo qua LFS (`assets/runtime`).
 - Các file xem trước (HTML review, ảnh chụp) trong Project files của Cowork: không có giá trị lâu dài, tải về nếu cần.
