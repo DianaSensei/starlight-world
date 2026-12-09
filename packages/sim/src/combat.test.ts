@@ -16,6 +16,14 @@ function must(s: VillageState, a: Parameters<typeof act>[1]): VillageState {
 }
 
 describe('combat', () => {
+  it('faction gear gives its effects only to members of that faction', () => {
+    const s = fresh();
+    s.combat = { ...s.combat, equip: { ...s.combat.equip, charm: 'gear:thread_charm' } };
+    expect(effectSum(s, 'regen', C)).toBe(0);
+    s.story = { ...s.story, flags: { ...s.story.flags, faction: 'dl' } };
+    expect(effectSum(s, 'regen', C)).toBeGreaterThan(0);
+  });
+
   it('equipping gear raises attack / defence and swaps the old piece back into the bag', () => {
     let s = fresh();
     s.items['gear:wood_sword'] = 1;
