@@ -17,7 +17,7 @@ import { hash2 } from '../sprites';
 import { liteMode } from '../quality';
 import { treeSpecies } from '../treeSpecies';
 import { type PackName } from './assets';
-import { leafCanvas, propTextures } from './canvases';
+import { leafCanvas, noticeCanvas, propTextures } from './canvases';
 import { kayKey, natureKey, packKey, type Kit } from './kit';
 import type { Fader, TreeModels } from './treeModels';
 import type { NatureName } from './assets';
@@ -91,6 +91,11 @@ export class PropBuilder {
   private flat = (c: number, rough = 0.88) => this.pal.flat(c, rough);
   private glow = (c: number, s: number) => this.pal.glow(c, s);
   private tex = (name: keyof typeof this.T, key: string, repeat = 1, tint = 0xffffff, rough = 0.85) => this.pal.textured(this.T[name], key, repeat, tint, rough);
+
+  private readonly noticeCards: HTMLCanvasElement[] = [];
+  private noticeCard(i: number): HTMLCanvasElement {
+    return (this.noticeCards[i] ??= noticeCanvas(i + 1));
+  }
 
   private leaf(kind: 'broad' | 'pine', set: string[], seed: number, key: string): PBRMaterial {
     let c = this.leafCards.get(key);
@@ -558,6 +563,11 @@ export class PropBuilder {
         if (this.nature(root, 'notice_board', 1.5, 'height', -Math.PI / 2)) {
           // its lantern glows only in the texture: give it a light that shows at night
           glows.push({ x: -0.68, y: 0.95, z: 0.3, color: 0xffb04a, intensity: 8, range: 5 });
+          // handwriting on the three pinned papers (their places in the model, turned and scaled like the model itself)
+          for (const [i, [mz, my, w, h]] of ([[0.148, 0.56, 0.12, 0.14], [0, 0.505, 0.15, 0.17], [-0.16, 0.52, 0.135, 0.17]] as const).entries()) {
+            const note = put(quad(1), this.pal.leaves(this.noticeCard(i), `note${i}`), -mz * 1.5, my * 1.5, 0.063, { shadow: false });
+            note.scaling.set(w * 1.5, h * 1.5, 1);
+          }
           break;
         }
         put(box(0.1, 1.3, 0.1), flat(0x6a4426), -0.4, 0.65, 0);

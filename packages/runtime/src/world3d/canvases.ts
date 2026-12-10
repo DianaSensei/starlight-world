@@ -118,3 +118,19 @@ export function leafCanvas(kind: 'broad' | 'pine', palette: string[], seedN: num
   }
   return c;
 }
+
+/** Handwriting on a notice: a heading and lines of ink on a see-through card, laid over a blank pinned paper. */
+export function noticeCanvas(seedN: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 80;
+  const g = c.getContext('2d')!;
+  let sd = seedN * 977 + 13;
+  const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#3a2a1c';
+  g.fillRect(10, 8, 28 + r() * 16, 4); // the heading
+  for (let y = 20; y < 72; y += 6) {
+    g.fillRect(8, y, 30 + r() * 26, 2);
+  }
+  return c;
+}
