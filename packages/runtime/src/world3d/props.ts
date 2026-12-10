@@ -518,6 +518,7 @@ export class PropBuilder {
         put(cyl(0.33, 0.33, 0.05, 10), flat(0x3a3a40), 0, 0.5, 0);
         break;
       case 'crate':
+        if (this.nature(root, 'decor_crate', 0.85, 'width', hash2(p.x, p.y))) break;
         if (this.kay(root, 'dungeon', 'box_large', 0.85, 'width', hash2(p.x, p.y))) break;
         put(box(0.7, 0.6, 0.7), tex('planks', 'c', 1), 0, 0.3, 0, { ry: hash2(p.x, p.y) });
         break;
