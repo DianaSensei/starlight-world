@@ -71,10 +71,30 @@ function cropLeafTexture(): HTMLCanvasElement {
 }
 const cropLeaf = (leaf: string): PBRMaterial => K().palette.leaves(cropLeafTexture(), 'crop', hex(leaf));
 
+/** The crops with a model of their own for the ripe stage, and how tall each stands in a tile. */
+const CROP_MODELS: Record<string, [string, number]> = {
+  turnip: ['crop_turnip', 0.45],
+  tomato: ['crop_tomato', 0.85],
+  pumpkin: ['crop_pumpkin', 0.5],
+  carrot: ['crop_carrot', 0.5],
+  strawberry: ['crop_strawberry', 0.22],
+  cabbage: ['crop_cabbage', 0.35],
+  corn: ['crop_corn', 1.2],
+  sunflower: ['crop_sunflower', 1.2],
+};
+
 function buildCrop(def: { id: string; color: string; leaf: string; shape?: string }, stage: number, seed: number): TransformNode {
   const root = group();
   const col = hex(def.color);
   put(root, sphere(0.2), soilMaterial(false, false), 0, 0.05, 0, { sy: 0.3, shadow: false });
+  const own = stage === 3 ? CROP_MODELS[def.id] : undefined;
+  if (own) {
+    const m = K().models.fit(natureKey(own[0]), own[1], 'height', seed * 6);
+    if (m) {
+      m.root.parent = root;
+      return root;
+    }
+  }
   const leaves = [2, 3, 4, 5][stage];
   const size = [0.34, 0.5, 0.74, 0.86][stage];
   const mt = cropLeaf(def.leaf);
