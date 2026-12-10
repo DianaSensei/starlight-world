@@ -511,6 +511,7 @@ export class PropBuilder {
         }
         break;
       case 'barrel':
+        if (this.nature(root, 'prop_barrel', 0.8, 'height')) break;
         if (this.kay(root, 'dungeon', 'barrel_large', 0.8, 'height')) break;
         put(cyl(0.28, 0.32, 0.7, 10), tex('planks', 'b', 1), 0, 0.35, 0);
         put(cyl(0.33, 0.33, 0.05, 10), flat(0x3a3a40), 0, 0.2, 0);
