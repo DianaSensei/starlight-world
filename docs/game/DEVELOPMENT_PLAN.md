@@ -91,3 +91,5 @@ Khối cơ bản vẫn giữ làm dự phòng khi model chưa tải. Chế độ
 - Giai đoạn lúa non (mầm, lớn dần) vẫn là thân xanh dựng bằng khối.
 
 **Chưa đo sau các thay đổi này:** draw call, số tam giác, thời gian khởi động và dung lượng bản build (thêm khoảng 2,2 MB model). Cần đo lại trên máy yếu (xem mục 3).
+
+**Kiểu nhân vật Chibi đã bỏ (10/12):** menu không còn nút "Nhân vật: Thực tế/Chibi"; mọi cư dân dùng model thật. KayKit còn lại chỉ làm dự phòng cho cư dân chưa có model thật (ếch, gà mái, tượng, Sahrem), quái bộ xương và hiệp sĩ, vũ khí cầm tay, đồ trang trí và thùng/hòm/rương.

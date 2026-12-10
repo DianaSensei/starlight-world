@@ -25,7 +25,6 @@ import { setFace, setNpcFace } from '../faceStore';
 import { KAY_LOOKS } from './kayData';
 import { portraitOf } from './realData';
 import { KAY_CHAR_URLS, base } from './rigAssets';
-import { getCharStyle } from './style';
 
 export type FaceStyle = 'real' | 'chibi';
 
@@ -137,7 +136,7 @@ let chain: Promise<void> = Promise.resolve();
  */
 export function requestNpcFace(id: string): void {
   if (typeof document === 'undefined') return;
-  const style: FaceStyle = getCharStyle() === 'real' && portraitOf(id) ? 'real' : 'chibi';
+  const style: FaceStyle = portraitOf(id) ? 'real' : 'chibi';
   if (taken.get(id) === style) return;
   taken.set(id, style); // claimed now, so the many calls while the dialog draws do not queue it again
   chain = chain.then(async () => {

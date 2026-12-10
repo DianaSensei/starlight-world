@@ -15,7 +15,6 @@ import { MODELS, REAL_MONSTERS, monsterClip } from './realData';
 import { HERO_KEY, monsterFileKey, monsterKey, monsterReady, realFileKey, realReady, styleKey } from './rigAssets';
 import { buildBeast, buildRig, buildStatic } from './rigged';
 import { natureKey } from './kit';
-import { getCharStyle } from './style';
 
 /** Residents who are small animals, and the figure each one wears. */
 const CREATURES: Record<string, string> = { hen: 'chicken', frog: 'frog' };
@@ -44,7 +43,7 @@ export function humanFactory(spec: HumanSpec): () => Character3D {
   }
   return () => {
     const kit = K();
-    if (spec.who === 'player' && kit.models.has(HERO_KEY) && getCharStyle() === 'real') {
+    if (spec.who === 'player' && kit.models.has(HERO_KEY)) {
       const h = buildRig(HERO_KEY, { scale: HERO_HEIGHT, hand: 'handslot.r', weapon: spec.weapon });
       if (h) return h;
     }
@@ -84,7 +83,7 @@ export function buildMonster(id: string, sprite: string, m: number): Character3D
   }
   // the ordinary monsters that have a model of their own (the models face +X; the beast figure faces +Z)
   const still = STILL_MONSTERS[sprite];
-  if (still && getCharStyle() === 'real') {
+  if (still) {
     const c = buildBeast(natureKey(still.file), still.size * m, { by: still.by, turn: -Math.PI / 2 });
     if (c) return c;
   }

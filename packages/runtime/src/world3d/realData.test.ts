@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Anim } from '../anim';
 import { MODELS, REAL_MONSTERS, monsterClip, portraitOf } from './realData';
-import { getCharStyle, setCharStyle } from './style';
 
 const all = () => true;
 const anim = (o: Partial<Anim>): Anim => ({ time: 1, moving: false, phase: 0, speed: 1, ...o });
@@ -35,15 +34,5 @@ describe('residents with a realistic model', () => {
     expect(portraitOf('healer')).toMatchObject({ file: 'Ilva', down: 0.17 });
     expect(portraitOf('zeph')).toMatchObject({ file: 'ZephSeed', half: 0.6 });
     expect(portraitOf('hen')).toBeNull();
-  });
-});
-
-describe('character style', () => {
-  it('defaults to realistic and can be switched to chibi', () => {
-    expect(getCharStyle()).toBe('real');
-    setCharStyle('chibi');
-    expect(getCharStyle()).toBe('chibi');
-    setCharStyle('real');
-    expect(getCharStyle()).toBe('real');
   });
 });

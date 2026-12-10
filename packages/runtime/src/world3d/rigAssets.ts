@@ -1,6 +1,5 @@
 /** The rigged models and how they are loaded: the hero, the KayKit figures and their shared clips, farm animals (inlined), and the realistic set of residents and bosses (fetched when needed). */
 import { MODELS, REAL_MONSTERS } from './realData';
-import { getCharStyle } from './style';
 import animUrl from '../kay/anim.glb?inline';
 import barbarianUrl from '../kay/Barbarian.glb?inline';
 import skMageUrl from '../kay/Skeleton_Mage.glb?inline';
@@ -58,13 +57,13 @@ function fetchReal(kit: Kit, file: string): void {
 }
 
 /** Whether `who` is drawn with a realistic model right now. */
-export const realReady = (kit: Kit, who: string): boolean => getCharStyle() === 'real' && !!MODELS[who] && kit.models.has(realKey(MODELS[who].file));
+export const realReady = (kit: Kit, who: string): boolean => !!MODELS[who] && kit.models.has(realKey(MODELS[who].file));
 export const realFileKey = (who: string): string => realKey(MODELS[who].file);
 
-/** What decides how `who` is drawn, for the scene to rebuild a figure when it changes: the style and whether the realistic model has arrived. Starts the download the first time. */
+/** What decides how `who` is drawn, for the scene to rebuild a figure when it changes: whether the realistic model has arrived. Starts the download the first time. */
 export function styleKey(kit: Kit, who: string): string {
-  if (getCharStyle() === 'real' && MODELS[who]) fetchReal(kit, MODELS[who].file);
-  return `${getCharStyle()}:${realReady(kit, who) ? 1 : 0}`;
+  if (MODELS[who]) fetchReal(kit, MODELS[who].file);
+  return `real:${realReady(kit, who) ? 1 : 0}`;
 }
 
 /** The head height of `who` in world units when a realistic model stands in the world (the scale is the height), for tags and bubbles. */
@@ -73,10 +72,10 @@ export function realHeight(kit: Kit, who: string): number | undefined {
   return m && !m.old && realReady(kit, who) ? m.scale : undefined;
 }
 
-export const monsterReady = (kit: Kit, id: string): boolean => getCharStyle() === 'real' && !!REAL_MONSTERS[id] && kit.models.has(realKey(REAL_MONSTERS[id].file));
+export const monsterReady = (kit: Kit, id: string): boolean => !!REAL_MONSTERS[id] && kit.models.has(realKey(REAL_MONSTERS[id].file));
 export const monsterFileKey = (id: string): string => realKey(REAL_MONSTERS[id].file);
 /** What decides how the monster is drawn; starts the download the first time. */
 export function monsterKey(kit: Kit, id: string): string {
-  if (getCharStyle() === 'real' && REAL_MONSTERS[id]) fetchReal(kit, REAL_MONSTERS[id].file);
+  if (REAL_MONSTERS[id]) fetchReal(kit, REAL_MONSTERS[id].file);
   return monsterReady(kit, id) ? 'real' : 'code';
 }
