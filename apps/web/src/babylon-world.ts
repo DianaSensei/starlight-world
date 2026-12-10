@@ -5,6 +5,8 @@
 import { setZoom } from '@starlight/sim/world/iso';
 import { buildVillage } from '@starlight/sim/world/world';
 import { World3D } from '@starlight/runtime/r3/scene';
+import type { Anim } from '@starlight/runtime/anim';
+import type { Palette } from '@starlight/runtime/sprites';
 
 const host = document.getElementById('host') as HTMLDivElement;
 const hud = document.getElementById('hud') as HTMLDivElement;
@@ -17,6 +19,8 @@ async function main(): Promise<void> {
   const built = performance.now() - t0;
   let tx = Number(q.get('x') ?? world.width / 2);
   let ty = Number(q.get('y') ?? world.height / 2);
+  const tx0 = tx;
+  const ty0 = ty;
   let turn = Number(q.get('turn') ?? 0);
   let zoom = Number(q.get('zoom') ?? 1);
   let night = Number(q.get('night') ?? 0);
@@ -30,6 +34,18 @@ async function main(): Promise<void> {
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   addEventListener('wheel', (e) => (zoom = Math.max(0.4, Math.min(3, zoom * (e.deltaY > 0 ? 0.9 : 1.1)))));
   addEventListener('resize', () => sc.resize());
+  // A row of figures near the start tile: people, then monsters. Keys 1-4 set what they do.
+  const who = ['player', 'healer', 'guard', 'lira', 'smith', 'farmer', 'zeph', 'hen', 'merchant', 'valdor'];
+  const mons: [string, string, number][] = [['slime', 'slime', 1], ['wolf', 'wolf', 1], ['ember_eater', 'ember_eater', 1], ['skeleton', 'skeleton', 1], ['golem', 'golem', 1], ['bat', 'bat', 1], ['ember_drake', 'wolf', 1], ['frost_queen', 'wraith', 1]];
+  const palette: Palette = { skin: '#e8b890', hair: '#4a3020', tunic: '#3f7a5a', pants: '#5a4a3a', boots: '#3a2a1c', sword: true };
+  let doing = 'idle';
+  addEventListener('keydown', (e) => {
+    if (e.key === '1') doing = 'idle';
+    if (e.key === '2') doing = 'walk';
+    if (e.key === '3') doing = 'run';
+    if (e.key === '4') doing = 'swing';
+    if (e.key === '5') doing = 'hurt';
+  });
   let last = performance.now();
   const frame = (): void => {
     const now = performance.now();
@@ -49,9 +65,19 @@ async function main(): Promise<void> {
     if (keys.has('e')) turn += dt;
     setZoom(zoom);
     sc.update(undefined);
+    sc.begin();
+    const t = now / 1000;
+    const anim = (): Anim => {
+      const moving = doing === 'walk' || doing === 'run';
+      const a: Anim = { time: t, moving, phase: (t * (doing === 'run' ? 1.6 : 0.9)) % 1, speed: doing === 'run' ? 5 : doing === 'walk' ? 2 : 0 };
+      if (doing === 'swing' || doing === 'hurt') a.pose = { kind: doing, k: (t * 1.2) % 1, ang: 0, flip: 1, weapon: 'sword', dur: 0.6 };
+      return a;
+    };
+    who.forEach((w, i) => sc.character(`p:${w}`, `${sc.styleKey(w)}`, sc.human({ pal: palette, who: w, weapon: 'sword' }), tx0 + i * 1.6, ty0, anim(), { heading: 0.8 }));
+    mons.forEach(([id, sprite, m], i) => sc.character(`m:${id}`, sc.monsterSig(id), sc.monster(id, sprite, m), tx0 + i * 2.4, ty0 + 3, { ...anim(), state: doing === 'swing' ? 'act' : undefined }, { heading: 0.8 }));
     sc.render(tx, ty, host.clientWidth, host.clientHeight, night, rain, now / 1000, turn);
     const st = sc.stage.stats();
-    hud.textContent = `${sc.backend}  built ${(built / 1000).toFixed(1)}s\nfps ${st.fps.toFixed(0)}  draw ${st.drawCalls}  meshes ${st.activeMeshes}\ntile ${tx.toFixed(1)},${ty.toFixed(1)} turn ${turn.toFixed(2)} zoom ${zoom.toFixed(2)}\nnight ${night} rain ${rain}   WASD QE wheel N R`;
+    hud.textContent = `${sc.backend}  built ${(built / 1000).toFixed(1)}s\nfps ${st.fps.toFixed(0)}  draw ${st.drawCalls}  meshes ${st.activeMeshes}\ntile ${tx.toFixed(1)},${ty.toFixed(1)} turn ${turn.toFixed(2)} zoom ${zoom.toFixed(2)}\nnight ${night} rain ${rain}   WASD QE wheel N R 1-5 ${doing}`;
     requestAnimationFrame(frame);
   };
   frame();

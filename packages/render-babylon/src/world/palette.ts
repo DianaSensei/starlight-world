@@ -12,6 +12,16 @@ import { rgb } from './colour.js';
 /** Point lights the lit materials can use at once, next to the sun, the fill and the sky. */
 export const MAX_LIGHTS_PER_MATERIAL = 12;
 
+/** A material's look in the terms the figures are described in. */
+export interface LookSpec {
+  baseColor?: number;
+  metallic?: number;
+  roughness?: number;
+  emissive?: { color: number; strength: number };
+  alpha?: number;
+  doubleSided?: boolean;
+}
+
 export interface TextureOptions {
   /** Pixel-art look (no smoothing). */
   nearest?: boolean;
@@ -52,6 +62,33 @@ export class Palette {
     return m;
   }
 
+  /** A material described by its look; the same look gives the same material. `unique` makes a private copy that one object may animate. */
+  custom(o: LookSpec, unique = false): PBRMaterial {
+    const key = `c${JSON.stringify(o)}`;
+    const make = (m: PBRMaterial): void => {
+      m.albedoColor = rgb(o.baseColor ?? 0xffffff);
+      m.metallic = o.metallic ?? 0;
+      m.roughness = o.roughness ?? 0.88;
+      if (o.emissive) {
+        m.emissiveColor = rgb(o.emissive.color);
+        m.emissiveIntensity = o.emissive.strength;
+      }
+      if (o.alpha !== undefined && o.alpha < 1) {
+        m.alpha = o.alpha;
+        m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      }
+      if (o.doubleSided) {
+        m.backFaceCulling = false;
+        m.twoSidedLighting = true;
+      }
+    };
+    if (!unique) return this.get(key, make);
+    const m = new PBRMaterial(`${key}#${this.cache.size}`, this.scene);
+    m.maxSimultaneousLights = MAX_LIGHTS_PER_MATERIAL;
+    make(m);
+    return m;
+  }
+
   flat(color: number, roughness = 0.88): PBRMaterial {
     return this.get(`f${color}:${roughness}`, (m) => {
       m.albedoColor = rgb(color);
@@ -67,10 +104,10 @@ export class Palette {
     });
   }
 
-  textured(canvas: HTMLCanvasElement, key: string, repeat = 1, tint = 0xffffff, roughness = 0.85): PBRMaterial {
-    return this.get(`t${key}:${repeat}:${tint}:${roughness}`, (m) => {
+  textured(canvas: HTMLCanvasElement, key: string, repeat = 1, tint = 0xffffff, roughness = 0.85, smooth = false): PBRMaterial {
+    return this.get(`t${key}:${repeat}:${tint}:${roughness}:${smooth}`, (m) => {
       m.albedoColor = rgb(tint);
-      m.albedoTexture = canvasTexture(this.scene, canvas, { nearest: true, repeat });
+      m.albedoTexture = canvasTexture(this.scene, canvas, { nearest: !smooth, repeat });
       m.roughness = roughness;
     });
   }
@@ -84,9 +121,10 @@ export class Palette {
     });
   }
 
-  /** Cut-out leaves: a texture with ragged edges and gaps, lit on both sides. */
-  leaves(canvas: HTMLCanvasElement, key: string): PBRMaterial {
-    return this.get(`leaf${key}`, (m) => {
+  /** Cut-out leaves: a texture with ragged edges and gaps, lit on both sides, tinted. */
+  leaves(canvas: HTMLCanvasElement, key: string, tint = 0xffffff): PBRMaterial {
+    return this.get(`leaf${key}:${tint}`, (m) => {
+      m.albedoColor = rgb(tint);
       m.albedoTexture = canvasTexture(this.scene, canvas);
       m.albedoTexture.hasAlpha = true;
       m.useAlphaFromAlbedoTexture = true;

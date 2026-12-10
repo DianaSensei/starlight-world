@@ -1,4 +1,4 @@
-import type { Anim } from './chars3d';
+import type { Anim } from './anim';
 import { BASIC_ATTACK, SKILL_LOOK } from './skillLook';
 
 export interface Want {

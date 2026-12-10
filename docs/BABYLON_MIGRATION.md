@@ -115,3 +115,12 @@ Bài học:
 - Số đèn bật cùng lúc đổi thì shader biên dịch lại: giữ đủ 8 đèn điểm, đèn thừa để cường độ 0. Mỗi vật liệu `maxSimultaneousLights = 12`.
 - Bản gốc Pixi cũng để mặt trời chiếu từ phía camera nên bóng đổ ra sau vật; giữ nguyên cho giống.
 - Việc còn lại của giai đoạn 1 chuyển sang 3 và 5: thời tiết bề mặt (tuyết, ướt), mây, hậu kỳ; mờ dần bằng thuộc tính theo instance thay vì nhân bản vật liệu.
+
+### Giai đoạn 2 (xong): nhân vật, quái, thú, nông trại
+Mã trong `packages/runtime/src/r3/` (`character`, `human`, `codeMonsters`, `rigged`, `kayHuman`, `animals`, `farm`, `people`) và `packages/render-babylon/src/clips.ts`. Trang thử đã có hàng người và quái (phím 1–5: đứng, đi, chạy, vung, trúng đòn).
+- `ClipPlayer`: một bộ trộn clip dùng chung (clip mong muốn vào dần, các clip khác ra dần; clip một lần chạy lại khi hành động mới bắt đầu và chỉ phát đoạn cần; đi và chạy theo tốc độ). Có test.
+- Người có rig (hero, cư dân thực tế, boss): `Models.rig` nhân bản khung xương và clip; vũ khí/dụng cụ bám khớp `handslot.r` bằng ma trận xương mỗi khung hình (cầm đứng với giáo, trượng, búa).
+- Nhân vật KayKit dùng chung một file clip: `Models.retarget` dựng clip theo yêu cầu, trỏ vào khớp cùng tên của từng nhân vật.
+- Người và quái dựng từ hình khối giữ nguyên (fallback); mỗi mảnh là mesh riêng (không dùng instance) để nhân vật đổi vật liệu khi nháy trúng đòn.
+- Sprite billboard (xoay quanh trục đứng, neo theo điểm neo của sprite), bóng tròn dưới chân, ruộng, cây trồng, chuồng, rương.
+- Bẫy: instance không đổi được vật liệu riêng → nhân vật dùng mesh riêng; nháy trúng đòn bằng cách hoán vật liệu.

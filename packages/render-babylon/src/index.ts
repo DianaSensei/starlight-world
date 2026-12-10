@@ -3,3 +3,4 @@ export { createStage, type Stage } from './stage.js';
 export { loadContainer, loadRigCharacter, type RigCharacter } from './character.js';
 export { ISO_DISTANCE, ISO_ELEVATION, PX, isoFrustum, isoHalfWidth, isoPose, type IsoPose } from './isoCamera.js';
 export { useLocalMeshoptDecoder } from './meshopt.js';
+export { ClipPlayer, type ClipFrame, type ClipSource, type ClipWant, type ClipWindows } from './clips.js';

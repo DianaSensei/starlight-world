@@ -16,18 +16,33 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.j
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
-import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { elevationAt } from '@starlight/sim/world/terrain';
 import type { Prop, World } from '@starlight/sim/world/world';
 import { loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
 import { liteMode, scale3d } from '../quality';
 import { buildDecor, type Duck } from './decor';
+import { setKit } from './ctx';
+import { Farm3D } from './farm';
+import { Character3D } from './character';
+import type { Anim } from '../anim';
+import { humanFactory, buildMonster, monsterSig, personSig } from './people';
+import type { HumanSpec } from './human';
+import { loadFigures } from './rigAssets';
+import type { Sprite } from '../sprites';
+import type { VillageState } from '@starlight/sim/village';
+import type { Chest } from '../chests';
+import type { Content } from '@starlight/content/content';
+import { cyl } from '@starlight/render-babylon/world/index';
 import { createKit, loadWorldModels, natureKey, type Kit } from './kit';
 import { PropBuilder, type Built, type Glow } from './props';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import type { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
 import { canvasTexture, rgb } from '@starlight/render-babylon/world/index';
 
 /** Work longer than this (ms) without handing the thread back is cut into slices while the world is built. */
@@ -52,6 +67,27 @@ async function pause(force = false): Promise<void> {
 const MAX_LIGHTS = 8;
 /** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
 const CULL = 52;
+
+/** Screen px per world unit along the camera's right axis (a tile step along x is 32 px: 32·√2). */
+const PX = 32 * Math.SQRT2;
+/** Screen px per world unit of height at a 30° elevation. */
+const PXV = PX * Math.cos(Math.PI / 6);
+
+interface Live {
+  c: Character3D;
+  sig: string;
+  used: boolean;
+  x: number;
+  z: number;
+  shadow: AbstractMesh;
+}
+interface Bill {
+  mesh: Mesh;
+  mat: PBRMaterial;
+  shadow: AbstractMesh;
+  tex: DynamicTexture | null;
+  used: boolean;
+}
 
 interface Entry {
   prop: Prop;
@@ -102,8 +138,12 @@ export class World3D {
   private props: PropBuilder;
   /** Dofus-style shadows: the side the sun misses is lit by a cool violet fill from the opposite quarter, so shadows are colour, not grey. */
   private fill: DirectionalLight;
-  /** People on screen this frame (filled by the characters in phase 2). */
-  protected watched: Watched[] = [];
+  private live = new Map<string, Live>();
+  private bills = new Map<string, Bill>();
+  private texOf = new WeakMap<HTMLCanvasElement, DynamicTexture>();
+  private farm: Farm3D;
+  private shadowMat: PBRMaterial;
+  private cardGeo: Mesh;
 
   protected constructor(
     readonly canvas: HTMLCanvasElement,
@@ -115,6 +155,10 @@ export class World3D {
     this.worldRoot = new TransformNode('world', stage.scene);
     this.structRoot = new TransformNode('structures', stage.scene);
     this.props = new PropBuilder(kit);
+    this.farm = new Farm3D(this.worldRoot);
+    this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.32 });
+    this.cardGeo = CreatePlane('card', { size: 1, sideOrientation: Mesh.DOUBLESIDE }, stage.scene);
+    this.cardGeo.isVisible = false;
     stage.sun.direction.set(-0.368, -0.84, -0.395);
     this.fill = new DirectionalLight('fill', new Vector3(0.204, -0.644, 0.737), stage.scene);
     this.fill.diffuse = rgb(0x8a7cff);
@@ -146,10 +190,11 @@ export class World3D {
     ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
     ip.exposure = 0.96;
     const kit = createKit(scene, stage.shadows);
+    setKit(kit);
     const lite = liteMode();
     stage.shadows.mapSize = lite ? 1024 : 2048;
     // The models must never hold the 3D world back: wait for them a while, then go on without.
-    await Promise.race([loadWorldModels(kit), new Promise((r) => setTimeout(r, 12_000))]);
+    await Promise.race([Promise.all([loadWorldModels(kit), loadFigures(kit)]), new Promise((r) => setTimeout(r, 12_000))]);
     // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
     await new Promise<void>((r) => setTimeout(r, 50));
     const s = new World3D(canvas, stage, kit, backend, world);
@@ -415,13 +460,167 @@ export class World3D {
     }
   }
 
+  /** Starts a frame: billboards and figures not set again before `render` are hidden. */
+  begin(): void {
+    for (const b of this.bills.values()) b.used = false;
+    for (const l of this.live.values()) l.used = false;
+  }
+
+  /**
+   * A 3D figure standing at a tile: built once per `sig`, then moved and posed each frame.
+   * It turns toward `heading`, else where it is walking, else toward `look`.
+   */
+  character(key: string, sig: string, make: () => Character3D, wx: number, wy: number, a: Anim, o: { heading?: number; look?: { x: number; y: number } | null; shadow?: number; lift?: number; scale?: number } = {}): void {
+    let l = this.live.get(key);
+    if (!l || l.sig !== sig) {
+      if (l) this.dropLive(l);
+      const c = make();
+      c.root.parent = this.worldRoot;
+      const shadow = this.kit.shapes.put(this.worldRoot, cyl(0.5, 0.5, 0.01, 20), this.shadowMat, wx, 0, wy, { shadow: false });
+      l = { c, sig, used: true, x: wx, z: wy, shadow };
+      this.live.set(key, l);
+    }
+    l.used = true;
+    const dx = wx - l.x;
+    const dz = wy - l.z;
+    const moved = Math.hypot(dx, dz);
+    let want = l.c.heading;
+    if (o.heading !== undefined) want = o.heading;
+    else if (moved > 0.004) want = Math.atan2(dx, dz);
+    else if (o.look) want = Math.atan2(o.look.x - wx, o.look.y - wy);
+    let d = want - l.c.heading;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    l.c.heading += d * 0.3;
+    l.c.yaw.rotation.y = l.c.heading;
+    l.x = wx;
+    l.z = wy;
+    const gh = groundHeight(wx, wy);
+    l.c.root.position.set(wx, (o.lift ?? 0) + gh, wy);
+    const s = o.scale ?? 1;
+    if (s !== 1) l.c.root.scaling.setAll(s);
+    l.c.root.setEnabled(true);
+    a.moving = a.moving || moved > 0.004;
+    l.c.animate(a, l.c);
+    l.c.setFlash(a.flash ?? 'none');
+    const sh = o.shadow ?? 0.5;
+    l.shadow.setEnabled(sh > 0);
+    l.shadow.position.set(wx, 0.02 + gh, wy);
+    l.shadow.scaling.set(sh * 1.6, 1, sh * 1.6);
+  }
+
+  private dropLive(l: Live): void {
+    l.c.dispose();
+    l.shadow.dispose(false, false);
+  }
+
+  /** What decides how a person is drawn (style, and whether the realistic model is in): the figure is rebuilt when it changes. */
+  styleKey(who: string): string {
+    return personSig(who);
+  }
+
+  human(spec: HumanSpec): () => Character3D {
+    return humanFactory(spec);
+  }
+
+  /** Part of a monster's cache key: changes when its own model has arrived. */
+  monsterSig(id: string): string {
+    return monsterSig(id);
+  }
+
+  monster(id: string, sprite: string, m: number): () => Character3D {
+    return () => buildMonster(id, sprite, m);
+  }
+
+  /** Hides the billboards and figures that were not set this frame. */
+  end(): void {
+    for (const [k, l] of this.live) {
+      if (l.used) continue;
+      this.dropLive(l);
+      this.live.delete(k);
+    }
+    for (const b of this.bills.values()) {
+      b.mesh.setEnabled(b.used);
+      b.shadow.setEnabled(b.used && b.shadow.isEnabled(false));
+    }
+  }
+
+  private texture(sp: Sprite): DynamicTexture {
+    let t = this.texOf.get(sp.canvas);
+    if (!t) {
+      t = canvasTexture(this.stage.scene, sp.canvas, { nearest: true });
+      t.wrapU = t.wrapV = 0; // clamp
+      t.hasAlpha = true;
+      this.texOf.set(sp.canvas, t);
+    }
+    return t;
+  }
+
+  /**
+   * An upright sprite standing at a tile. `scale` is the renderer's device scale (sprites are baked at it);
+   * `offX/offY` are screen-px nudges (a hop, a lunge).
+   */
+  billboard(key: string, sp: Sprite, wx: number, wy: number, scale: number, offX = 0, offY = 0, opts: { shadow?: number; tint?: number; alpha?: number } = {}): void {
+    const tex = this.texture(sp);
+    const hUnits = sp.canvas.height / scale / PXV;
+    const wUnits = sp.canvas.width / scale / PX;
+    let b = this.bills.get(key);
+    if (!b) {
+      const mesh = this.cardGeo.clone(`bill:${key}`);
+      mesh.isVisible = true;
+      mesh.billboardMode = Mesh.BILLBOARDMODE_Y;
+      mesh.isPickable = false;
+      const mat = new PBRMaterial(`bill:${key}`, this.stage.scene);
+      mat.maxSimultaneousLights = 12;
+      mat.roughness = 1;
+      mat.metallic = 0;
+      mat.backFaceCulling = false;
+      mat.twoSidedLighting = true;
+      mat.useAlphaFromAlbedoTexture = true;
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+      mat.alphaCutOff = 0.5;
+      mesh.material = mat;
+      mesh.parent = this.worldRoot;
+      const shadow = this.kit.shapes.put(this.worldRoot, cyl(0.5, 0.5, 0.01, 20), this.shadowMat, wx, 0.02, wy, { shadow: false });
+      b = { mesh, mat, shadow, tex: null, used: true };
+      this.bills.set(key, b);
+    }
+    if (b.tex !== tex) {
+      b.mat.albedoTexture = tex;
+      b.tex = tex;
+    }
+    b.used = true;
+    b.mesh.setEnabled(true);
+    b.mesh.scaling.set(wUnits, hUnits, 1);
+    // anchor inside the canvas (y down) as a point of the unit card; the card turns and scales about it
+    b.mesh.setPivotPoint(new Vector3(sp.ax / sp.canvas.width - 0.5, 0.5 - sp.ay / sp.canvas.height, 0));
+    // screen-px offsets to world: right along (1,0,-1)/√2, up along y
+    const r = offX / PX / Math.SQRT2;
+    b.mesh.position.set(wx + r, -offY / PXV, wy - r);
+    b.mat.albedoColor = rgb(opts.tint ?? 0xffffff);
+    const alpha = opts.alpha ?? 1;
+    b.mat.alpha = alpha;
+    b.mat.transparencyMode = alpha < 0.999 ? PBRMaterial.PBRMATERIAL_ALPHABLEND : PBRMaterial.PBRMATERIAL_ALPHATEST;
+    const sh = opts.shadow ?? 0.5;
+    b.shadow.setEnabled(sh > 0);
+    b.shadow.position.set(wx, 0.02, wy);
+    b.shadow.scaling.set(sh * 1.6, 1, sh * 1.6);
+  }
+
+  /** Soil, crops and animals from the village state, chests from the wilds. */
+  syncFarm(village: VillageState | undefined, content: Content | undefined, chests: readonly Chest[] | undefined, time: number): void {
+    this.farm.sync(village, content, time, this.world);
+    this.farm.syncChests(chests, time);
+  }
+
   /** Props over the hero fade to HERO_COVER_ALPHA and lightly over anyone else (NPC_COVER_ALPHA), blended only while faded. */
   private fadeCover(px: number, pz: number, cx: number, cz: number): void {
     const len = Math.hypot(cx, cz) || 1;
     const ux = cx / len;
     const uz = cz / len;
     // Whoever must stay readable: the hero (strong fade), and every resident, other player and monster on screen (light fade).
-    const others = this.watched.filter((l) => (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR && Math.hypot(l.x - px, l.z - pz) > 0.4);
+    const watched: Watched[] = [];
+    for (const l of this.live.values()) if (l.used && l.c.root.isEnabled(false)) watched.push({ x: l.x, z: l.z });
+    const others = watched.filter((l) => (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR && Math.hypot(l.x - px, l.z - pz) > 0.4);
     /** The opacity a prop at (x, z) should have: HERO_COVER_ALPHA over the hero, NPC_COVER_ALPHA over someone else, else 1. */
     const goalAt = (x: number, z: number, r = 0, back = 0): number => {
       let dx = x - px;
@@ -484,6 +683,7 @@ export class World3D {
     const eye = isoPose(tx, ty, eh, turn).position;
     this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
     this.lighting(tx, ty, night, rain, time);
+    this.end();
     stage.scene.render();
   }
 
@@ -535,6 +735,7 @@ export class World3D {
   }
 
   destroy(): void {
+    setKit(null);
     this.stage.dispose();
     this.stage.engine.dispose();
     this.canvas.remove();
