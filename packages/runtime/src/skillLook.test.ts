@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT } from '@starlight/content/content';
 import { riggedClip } from './riggedClip';
 import { BASIC_ATTACK, SKILL_LOOK } from './skillLook';
-import type { Anim } from './chars3d';
+import type { Anim } from './anim';
 
 describe('clips follow the skill and the weapon', () => {
   const hero = new Set(['attack', 'block', 'blockHit', 'heavyAttack', 'swordSlash', 'kick', 'jump', 'point', 'prayer', 'sprint', 'shrug', 'idle', 'walk', 'run']);

@@ -66,8 +66,6 @@ export function LanLobby({ onBack, onPlay, createSocket = browserSocket, initial
   // Once Play hands the client to the game screen, closing it is the game screen's job.
   const handedOff = useRef(false);
   useEffect(() => () => { if (!handedOff.current) client?.close(); }, [client]);
-  // The 3D models take seconds to decode: start now, while the player is still in the lobby, so Play does not show the plain 2D scene first.
-  useEffect(() => { void import('@starlight/runtime/kay').then((m) => m.loadKay()).catch(() => {}); }, []);
   // Redraw a few times a second so other players glide.
   useEffect(() => {
     if (!client) return;

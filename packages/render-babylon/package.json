@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@babylonjs/core": "9.39.0",
-    "@babylonjs/loaders": "9.39.0"
+    "@babylonjs/loaders": "9.39.0",
+    "meshoptimizer": "1.3.0"
   }
 }

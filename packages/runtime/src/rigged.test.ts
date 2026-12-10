@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { riggedClip } from './riggedClip';
-import type { Anim } from './chars3d';
+import type { Anim } from './anim';
 
 const work = (kind: string): Anim => ({ time: 0, moving: false, phase: 0, speed: 0, pose: { kind, k: 0.3, ang: 0, flip: 1, weapon: 'axe' } }) as unknown as Anim;
 const HERO = new Set(['attack', 'heavyAttack', 'shrug', 'idle']);

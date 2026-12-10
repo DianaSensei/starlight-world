@@ -4,7 +4,7 @@
  */
 import { setZoom } from '@starlight/sim/world/iso';
 import { buildVillage } from '@starlight/sim/world/world';
-import { World3D } from '@starlight/runtime/r3/scene';
+import { Scene3D } from '@starlight/runtime/world3d/scene';
 import type { Anim } from '@starlight/runtime/anim';
 import type { Palette } from '@starlight/runtime/sprites';
 
@@ -15,7 +15,7 @@ const q = new URLSearchParams(location.search);
 async function main(): Promise<void> {
   const world = buildVillage();
   const t0 = performance.now();
-  const sc = await World3D.create(host, world);
+  const sc = await Scene3D.create(host, world);
   const built = performance.now() - t0;
   let tx = Number(q.get('x') ?? world.width / 2);
   let ty = Number(q.get('y') ?? world.height / 2);

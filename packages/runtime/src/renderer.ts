@@ -1,10 +1,10 @@
 import type { Hazard, Monster } from '@starlight/sim/world/monsters';
 import { ELEMENT, drawHazards, elementOf } from './bossFx';
-import { realHeight } from './realChars';
+import { realHeightOf } from './world3d/people';
 import { roundRectPath } from './roundRect';
 import type { Chest } from './chests';
 import { CombatFx } from './combatFx';
-import type { Scene3D } from './scene3d';
+import type { Scene3D } from './world3d/scene';
 import { POSES } from './poses';
 import { maxHp } from '@starlight/sim/combat';
 import { questNpc } from '@starlight/sim/quests';
@@ -1242,7 +1242,7 @@ export class Renderer {
           // The resident the current goal is about gets a bigger gold "!" that stays bright from afar.
           const wanted = st.farm ? questNpc(st.farm.village, st.farm.content) === n.id : false;
           const k = (0.55 + 0.45 * easeOutBack(b.shown)) * (wanted ? 1.3 : 1);
-          const head = sc3 ? realHeight(n.id) : undefined;
+          const head = sc3 ? realHeightOf(n.id) : undefined;
           const my = this.headY(by, (wanted ? 22 : 16) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4, head);
           ctx.globalAlpha = wanted ? 1 : 0.55 + 0.45 * b.shown;
           this.blitScaled(ctx, wanted ? this.fx.talkQuest : this.fx.talk, bx, my, k);

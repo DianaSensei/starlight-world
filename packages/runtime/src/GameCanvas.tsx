@@ -8,7 +8,7 @@ import { MonsterField, type Monster, type MonsterEnv } from '@starlight/sim/worl
 import { screenAngle } from './combatFx';
 import type { PoseKind } from './renderer';
 import { markClean, markLive, resetGuard, retryDelayMs, startGuard } from './crashGuard';
-import { Scene3D } from './scene3d';
+import { Scene3D } from './world3d/scene';
 import { ELEV_PX, getZoom, setElevation, setViewAngle, setZoom, setViewPivot, sideOf, unrotateDelta } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
@@ -756,7 +756,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     applyStyle();
     // Real sprite sheets (if any are registered) replace placeholder art once decoded.
     let disposed = false;
-    // The 3D world (PixiJS 3D) loads in the background; until it is up, or if WebGL is missing, the 2D renderer draws everything.
+    // The 3D world (Babylon.js) loads in the background; until it is up, or if WebGL is missing, the 2D renderer draws everything.
     let scene3d: Scene3D | null = null;
     const host3d = host3dRef.current;
     let off3d = false;
@@ -829,7 +829,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           if (disposed) return sc.destroy();
           scene3d = sc;
           renderer.scene3d = sc;
-          const canvas3d = sc.app.canvas as HTMLCanvasElement;
+          const canvas3d = sc.canvas;
           canvas3d.addEventListener('webglcontextlost', (e) => {
             e.preventDefault(); // ask the browser to give the context back
             if (scene3d !== sc) return;

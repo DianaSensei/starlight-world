@@ -132,3 +132,11 @@ Mã trong `packages/runtime/src/r3/` (`character`, `human`, `codeMonsters`, `rig
 - Bẫy: chỉ vật liệu của `Palette` mới nhận ánh sáng lạnh khi có tuyết (cờ `metadata.palette`); thẻ cây và vật liệu glTF thì không.
 - Chưa làm: SSAO và bloom (Pixi có); dành cho giai đoạn 5 để đo giá trị so với chi phí (GlowLayer cho bloom, SSAO2 cho bóng tiếp xúc).
 - WebGPU (`?renderer=webgpu`) vẫn thử nghiệm. Đã sửa: giới hạn 8 đèn mỗi vật liệu, bộ đệm trọng số xương dạng byte (nới thành float khi nạp). Còn một lỗi: khung hình treo ở trang thử khi bật hậu kỳ; WebGL2 là mặc định (D3) nên để giai đoạn 5 điều tra.
+
+### Giai đoạn 4 (xong, kèm cắt chuyển): nối vào game, chân dung, gỡ Pixi
+Vì chủ dự án bỏ phương án dự phòng Pixi, giai đoạn 4 làm luôn việc cắt chuyển (các giai đoạn 6 và 7 gộp vào đây):
+- `GameCanvas` và `renderer` dùng `world3d/scene.ts` (lớp `Scene3D`, cùng giao diện cũ). Chọn đối tượng, nhãn tên, thanh máu, chữ nổi vẫn là lớp 2D trên canvas, nên không cần đổi.
+- Chân dung HUD (`world3d/faceShot.ts`): một engine riêng, bản sao model riêng; chờ `whenReadyAsync()` trước khi vẽ (không thì khung đầu tiên bỏ qua mesh đang biên dịch shader).
+- Xoá toàn bộ mã Pixi (`scene3d`, `props3d`, `chars3d`, `monsters3d`, `farm3d`, `kay*`, `nature`, `pack`, `sky3d`, `weather3d`, `surface3d`, `grade3d`, `unsafeEval`, `pixiInternals.d.ts`...), gỡ `pixi.js` và `@pixi/3d`, bỏ alias `pixi-unsafe-*`; `meshoptimizer` thành phụ thuộc rõ ràng của `render-babylon`. Thư mục `r3` đổi tên `world3d`.
+- Đã chạy thử trong Chrome: vào làng, nói chuyện, đi bộ bằng chuột, nhãn tên đúng đầu người, minimap, hotbar, chân dung. Bản build plugin không còn `eval` hay `new Function` (đúng yêu cầu CSP của ứng dụng chủ).
+- Bản build plugin hiện 30 MB (14 MB gzip), một file `bundle.mjs`.

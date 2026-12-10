@@ -6,7 +6,7 @@ Nguồn đã đọc: phiên "Plugin game 2.5D" (các lượt cuối, 2026-12-02)
 
 - **Village RPG**: game sống ở làng kiểu RPG, góc nhìn 2.5D isometric, chạy dưới dạng plugin `village-rpg` (v1.7.0) của app DevTool. Người chơi bị triệu tới làng Làng Ngọn Đèn (Làng Ngọn Đèn): làm ruộng, câu cá, nuôi thú, nấu ăn, chế tạo, xây dựng, kết bạn với cư dân, đánh quái, thắp lại ngọn đèn của làng.
 - Hai chế độ lưu: Offline (`sdk.storage`) và Online (server tham chiếu `server/server.mjs`).
-- Kết xuất: PixiJS. Có lớp 3D (`@pixi/3d`, `ui/game/scene3d.ts`) cho người, quái, đạo cụ và trời; nếu không có 3D thì dùng sprite pixel 2D.
+- Kết xuất: Babylon.js (`packages/runtime/src/world3d/`) cho thế giới 3D (người, quái, đạo cụ, trời); nếu không có 3D thì dùng sprite pixel 2D trên Canvas.
 - Repo `developer-desktop-utils` không có nhánh `claude/keen-cori-x9mkgf`. Code game chỉ nằm trong `developer-desktop-miniapp`.
 
 > **Quy tắc bố cục thế giới** (đường thông, bố cảnh không lấn đường, giãn cách NPC): xem [`docs/WORLD_LAYOUT_RULES.md`](WORLD_LAYOUT_RULES.md). Mọi luồng làm việc phải theo; test `layoutRules.test.ts` sẽ báo lỗi.
