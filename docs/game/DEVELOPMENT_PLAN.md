@@ -63,8 +63,26 @@ Quyết định ngày 10/12: không tự hạ đồ họa theo FPS (đã bỏ b�
 5. Nội dung: hoàn tất Mùa 5, rồi Mùa 6; chốt mục tiêu long loop sau Mùa 4.
 6. Chơi thử FTUE với người mới và ghi lại điểm bí.
 
-## 5. Chuyển sang mô hình 3D thật (bắt đầu 10/12)
+## 5. Chuyển sang mô hình 3D thật (cập nhật 10/12)
 
-- Xong: cây (thông, linh sam, cây lá rộng, cây ăn quả, cây chết) thay cho thẻ vẽ. Còn dùng thẻ vẽ: không. Chế độ lite vẫn dùng bộ cây khối đơn giản.
-- Còn dựng bằng khối cơ bản trong `props.ts` (chưa có mô hình thật thay): thùng, kệ, đe, lò, bếp, bàn thợ, bảng tin, chuồng gà, trại, hang quái, đèn, ghế, cầu, đường lát, xưởng (cưa, nung, xay, hun khói, sữa), ao hồ, lúa, hoa, bụi. Kho `fantasy-today-2026-12-03` có sẵn forge, well, market_stall, bridge, shrine, watchtower, hay_bale, fence và thảm cỏ, hoa để ghép; phần còn lại cần dựng mới (Blender hoặc Tripo, cần duyệt chi phí).
-- Quái dựng bằng code (`codeMonsters.ts`): thay bằng mô hình có rig khi có asset.
+**Đã chuyển (PR #197–#207):**
+
+| Nhóm | Mô hình | Nguồn |
+| --- | --- | --- |
+| Cây (thông, linh sam, cây lá rộng, cây ăn quả, cây chết) | 10 file, mỗi cây là một bó instance (`treeModels.ts`) | Kho scan |
+| Bảng tin | 1 file 196 KB, đèn lồng có ánh sáng, chữ viết tay trên giấy | Tripo, dọn bằng Blender |
+| Lò rèn, đe, bếp, bàn thợ, chuồng gà, lều trại, hang quái, xưởng cưa, lò nung, cối xay | 10 file, 127–259 KB mỗi file (khoảng 1,8 MB) | Tripo |
+| Lúa dại (170 bụi) và lúa chín trên ruộng | 1 file 140 KB | Tripo |
+| Hoa xây được | 5 loài hoa (khoảng 170 KB) | Kho `fantasy-today` |
+| Thùng, bàn, ghế, giếng, đèn lồng, bụi, đá, quặng, hàng rào, cột mốc | Đã dùng model từ trước | Kho `fantasy-today`, KayKit |
+
+Khối cơ bản vẫn giữ làm dự phòng khi model chưa tải. Chế độ lite vẫn dùng bộ cây khối.
+
+**Cố ý để nguyên:** cầu, đường lát (gỗ, đá, gạch) và ao hồ. Đây là mảnh ghép theo ô phải nối liền nhau (ao còn tự gộp viền khi đào cạnh nhau), và model tạo từ chữ không đảm bảo nối khít. `bridge_wood.glb` của kho là cả cây cầu dài khoảng 6 m, không phải một ô. Nếu cần đẹp hơn, hướng hợp lý là làm lại bằng texture trên ô (không thêm model).
+
+**Còn dựng bằng khối:**
+- Cây trồng trên ruộng ngoài lúa: 31 loại cây, khoảng 10 dáng (củ, cà chua/cà tím/ớt, bí, cà rốt, khoai, dâu/việt quất, cải, ngô, cây gỗ, bụi hàng rào, cỏ). Kho có sẵn hành, khoai lang, táo, lê, chanh, chuối. Phần còn lại cần Tripo, khoảng 8 lần tạo, cần duyệt chi phí.
+- Quái dựng bằng code (`codeMonsters.ts`, 12 loại): slime, sói, dơi, bộ xương, hiệp sĩ, golem, ma, kẻ ăn tro. Thay bằng model có rig cần Tripo (tạo + rig mỗi con) và clip hoạt ảnh, nên tốn kém hơn nhiều; cần duyệt riêng.
+- Giai đoạn lúa non (mầm, lớn dần) vẫn là thân xanh dựng bằng khối.
+
+**Chưa đo sau các thay đổi này:** draw call, số tam giác, thời gian khởi động và dung lượng bản build (thêm khoảng 2,2 MB model). Cần đo lại trên máy yếu (xem mục 3).
