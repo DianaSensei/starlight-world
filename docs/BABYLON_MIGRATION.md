@@ -140,3 +140,12 @@ Vì chủ dự án bỏ phương án dự phòng Pixi, giai đoạn 4 làm luôn
 - Xoá toàn bộ mã Pixi (`scene3d`, `props3d`, `chars3d`, `monsters3d`, `farm3d`, `kay*`, `nature`, `pack`, `sky3d`, `weather3d`, `surface3d`, `grade3d`, `unsafeEval`, `pixiInternals.d.ts`...), gỡ `pixi.js` và `@pixi/3d`, bỏ alias `pixi-unsafe-*`; `meshoptimizer` thành phụ thuộc rõ ràng của `render-babylon`. Thư mục `r3` đổi tên `world3d`.
 - Đã chạy thử trong Chrome: vào làng, nói chuyện, đi bộ bằng chuột, nhãn tên đúng đầu người, minimap, hotbar, chân dung. Bản build plugin không còn `eval` hay `new Function` (đúng yêu cầu CSP của ứng dụng chủ).
 - Bản build plugin hiện 30 MB (14 MB gzip), một file `bundle.mjs`.
+
+### Giai đoạn 5 (xong một phần): hiệu năng và chất lượng
+Đo trên Chrome, Mac Apple Silicon, WebGL2, bản dev (làng thật, 10×8 tuổi trung tâm làng, 1.000+ prop):
+- Dựng thế giới 4,3–5,5 giây (lần đầu sau khi Vite tối ưu phụ thuộc có thể 20–30 giây; đó là chi phí của máy dev, không phải của bản build).
+- 58–60 FPS ở làng ban đêm (có glow, grade, FXAA, 8 đèn điểm, bóng đổ 2048), 720–1.040 draw call; rừng dày 969 draw call 60 FPS.
+- Thêm `GlowLayer` (bloom cho đèn lồng, cửa sổ, lò rèn) cho chế độ không lite: tốn khoảng 2 FPS và ~300 draw call.
+- Bản build plugin 30 MB một file (14 MB gzip): GLB inline chiếm phần lớn; Babylon không còn tải gì từ CDN (bộ giải nén meshopt đi kèm).
+- Chưa làm (có đo thì mới làm): SSAO (Pixi có), mờ cây bằng thuộc tính theo instance thay cho nhân bản vật liệu, thin instance cho thẻ cây, LOD và KTX2 cho nhân vật (hiện 30k tam giác, 1 vật liệu, bản đồ 1024, chưa LOD; ngân sách đích: LOD0 15–25k), WebGPU.
+- WebGPU: khung hình phải bọc trong `beginFrame/endFrame` khi game tự lái vòng lặp (đã làm). Trang thử WebGPU vẫn ra màn hình trống dù không còn lỗi trong console và có công việc GPU; WebGL2 là mặc định nên để lại, điều tra khi cần.

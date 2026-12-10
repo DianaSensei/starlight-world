@@ -225,7 +225,8 @@ export class Scene3D {
     // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
     await new Promise<void>((r) => setTimeout(r, 50));
     const s = new Scene3D(canvas, stage, kit, backend, world);
-    s.post = createPost(scene, stage.camera, { exposure: 0.96, lite });
+    // ?post=off in the address skips the post-processing chain (to tell a post-processing fault from a scene fault)
+    if (new URLSearchParams(location.search).get('post') !== 'off') s.post = createPost(scene, stage.camera, { exposure: 0.96, lite });
     sliceStart = performance.now();
     await pause(true);
     await s.buildGround();
@@ -723,7 +724,10 @@ export class Scene3D {
     this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
     this.lighting(tx, ty, night, rain, time);
     this.end();
+    // the game drives the frames, not the engine's own loop: WebGPU only submits work between these two calls
+    stage.engine.beginFrame();
     stage.scene.render();
+    stage.engine.endFrame();
   }
 
   /** Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over. */
