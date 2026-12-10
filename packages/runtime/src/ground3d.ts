@@ -4,6 +4,7 @@
  * between kinds wander instead of following the tile grid, and a darker rim
  * sits along each border so paths and water read at a glance.
  */
+import { liteMode } from './quality';
 import type { World } from '@starlight/sim/world/world';
 import coastSandUrl from './ground/coast_sand_01.webp?inline';
 import dryGroundUrl from './ground/dry_ground_01.webp?inline';
@@ -12,8 +13,8 @@ import leafyGrassUrl from './ground/leafy_grass.webp?inline';
 import rockWallUrl from './ground/rock_wall_08.webp?inline';
 import witheredGrassUrl from './ground/withered_grass.webp?inline';
 
-/** Texture pixels per tile. */
-export const TEX_PER_TILE = 24;
+/** Texture pixels per tile: 32 (a tile is about 100 screen pixels on a Retina display; 24 showed as brush-stroke blotches), 24 in the memory-saving mode. */
+export const texPerTile = (): number => (liteMode() ? 24 : 32);
 
 type RGB = [number, number, number];
 
@@ -151,8 +152,8 @@ function decode(url: string): Promise<Detail> {
       }
       const mean = sum / (n * n) || 1;
       for (let i = 0; i < n * n; i++) lum[i] /= mean;
-      const na = Math.round(TEX_PER_TILE * DETAIL_TILES);
-      const nb = Math.round(TEX_PER_TILE * DETAIL_TILES_FAR);
+      const na = Math.round(texPerTile() * DETAIL_TILES);
+      const nb = Math.round(texPerTile() * DETAIL_TILES_FAR);
       resolve({ a: blurWrap(shrink(lum, n, na), na, DETAIL_BLUR), na, b: blurWrap(shrink(lum, n, nb), nb, DETAIL_BLUR), nb, mean: [r / (n * n), gr / (n * n), b / (n * n)] });
     };
     img.onerror = () => reject(new Error('ground detail failed to load'));
@@ -186,7 +187,7 @@ export function loadGroundDetail(): Promise<void> {
 
 /** The ground painter as steps: it yields after each row of pixels so a caller can hand the thread back between rows. */
 export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasElement> {
-  const T = TEX_PER_TILE;
+  const T = texPerTile();
   const W = world.width * T;
   const H = world.height * T;
   const c = document.createElement('canvas');
@@ -290,7 +291,7 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       const dt = details?.get(kind);
       if (dt) {
         // Borrow the pattern of a real surface: two repeats at different scales, so the tiling does not show.
-        const ix = (t: number, m: number): number => (((Math.floor(t * TEX_PER_TILE) % m) + m) % m);
+        const ix = (t: number, m: number): number => (((Math.floor(t * T) % m) + m) % m);
         const za = dt.a[ix(v, dt.na) * dt.na + ix(u, dt.na)];
         const zb = dt.b[ix(v + 0.37, dt.nb) * dt.nb + ix(u + 0.61, dt.nb)];
         const z = (za * 0.65 + zb * 0.35) * DETAIL_AMP * 1.35;

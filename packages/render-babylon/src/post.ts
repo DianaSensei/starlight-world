@@ -22,15 +22,15 @@ import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
 /** Ink lines: a Sobel on brightness after grading; only strong edges (a figure against the ground) are darkened. */
-export const INK = { strength: 0.6, threshold: 0.34 };
-export const GRADE = { saturation: 1.18, contrast: 1.07, warm: 0.1, vignette: 0.2 };
+export const INK = { strength: 0.18, threshold: 0.42 };
+export const GRADE = { saturation: 1.06, contrast: 1.04, warm: 0.06, vignette: 0.16 };
 
 /** Per season (spring, summer, autumn, winter): saturation, contrast, warm(+)/cool(-) split tone, vignette, hue shift. Autumn burns orange like Dofus' Amakna, winter goes icy blue. */
 export const MOODS: readonly (readonly [number, number, number, number, number])[] = [
-  [1.18, 1.07, 0.1, 0.2, 0],
-  [1.22, 1.08, 0.12, 0.2, 0.08],
-  [1.2, 1.08, 0.2, 0.22, 1.0],
-  [1.06, 1.06, -0.1, 0.18, -0.05],
+  [1.06, 1.04, 0.06, 0.16, 0],
+  [1.1, 1.05, 0.08, 0.16, 0.05],
+  [1.1, 1.05, 0.14, 0.18, 0.6],
+  [1.0, 1.04, -0.08, 0.16, -0.05],
 ];
 
 const GLSL = `
