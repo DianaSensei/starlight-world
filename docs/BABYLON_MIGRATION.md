@@ -1,0 +1,98 @@
+# Chuyển renderer 3D từ PixiJS (@pixi/3d) sang Babylon.js
+
+Quyết định của chủ dự án ngày 2026-12-10. Tài liệu này là kế hoạch, kết quả đo của giai đoạn 0 và các quy tắc đã rút ra. Cập nhật mỗi khi xong một giai đoạn.
+
+Nguồn tham khảo: bộ tài liệu `fantasy-game-docs-2026-12-10` (dự án anh em `fantasy-character-pipeline`, đã chuyển sang Babylon.js 9.39 ngày 2026-12-09: `ADR-004-babylonjs`, `QUY-UOC`, `client-architecture`, `ASSET_SPEC`). Mã Babylon của dự án đó **không có trên máy này** (hai bản `fantasy-character-pipeline-refine` và `fantasy-today-2026-12-03` trong `game_assets` vẫn là Pixi), nên ở đây chỉ dùng tài liệu và tự viết lại.
+
+## 1. Hiện trạng
+
+- Phần dùng Pixi: **23 file, 4.815 dòng** trong `packages/runtime/src` (trên tổng 15.363 dòng không tính test). `renderer.ts`, `sprites.ts`, `GameCanvas.tsx` (chế độ 2D) vẽ bằng Canvas 2D và **không** import Pixi.
+- Điểm nối duy nhất là lớp `Scene3D` (`scene3d.ts`): `renderer.ts` tạo nó, vẽ sprite 2D làm billboard bên trong, và gọi `render(tx, ty, cssW, cssH, night, rain, time, turn)` mỗi khung. Các nơi khác gọi qua `renderer`, `faceShot`, `weather3d`, `portrait`.
+- 23 file: `scene3d`, `props3d`, `farm3d`, `chars3d`, `monsters3d`, `kayChars`, `weather3d`, `nature`, `faceShot`, `treeSprite`, `sky3d`, `rigged`, `realChars`, `surface3d`, `kay`, `realMonsters`, `animals`, `grade3d`, `unsafeEval`, `pack`, `stillRig`, `decor3d`, `heroChar`.
+- HUD là React (`packages/ui`) đè lên canvas. **Giữ nguyên** (ô nhập chữ HTML gõ được tiếng Việt, không cần Babylon GUI).
+
+## 2. Kiến trúc đích
+
+- Gói mới `packages/render-babylon` (`@starlight/render-babylon`). `packages/runtime` giữ nguyên cho tới khi Babylon đạt tương đương; sau đó xoá phần Pixi 3D.
+- `Scene3DBabylon` cài đặt **cùng giao diện công khai** với `Scene3D` (begin, billboard, human, monster, end, update, render, setGroundWeather, setSky, syncFarm, resize, destroy). Chọn backend lúc chạy bằng cờ (`?r=babylon` khi phát triển), nên có thể so hai bản cạnh nhau.
+- Logic thuần (`packages/sim`, `layoutRules`, `decorData`, đường đi, chiến đấu) **không đổi**. Dữ liệu toạ độ, yaw, tile không đổi: cảnh Babylon là tay phải, +Y lên, như glTF và bản Pixi.
+- Chế độ 2D Canvas **giữ lại** làm dự phòng cho máy yếu (không phụ thuộc Pixi).
+
+## 3. Ánh xạ tính năng (theo ADR-004, chỉnh theo code của dự án)
+
+| @pixi/3d (hiện tại) | Babylon.js | Giai đoạn |
+|---|---|---|
+| `Application` + `View3D`, camera trực giao | `createEngine` + `createStage` (`render-babylon`), camera `FreeCamera` trực giao, công thức `isoPose` | 0 (xong) |
+| `Assets.load` GLB, `Model3D` | `LoadAssetContainerAsync`, `instantiateModelsToScene` | 0 (xong) |
+| `player.animationLabels`, clip theo tên | `AnimationGroup` theo tên clip, `enableBlending` để chuyển clip | 0 (xong) |
+| `ParticleSystem3D`, mưa, tuyết (`weather3d`) | `ParticleSystem` / `SolidParticleSystem` | 3 |
+| Sky, mây (`sky3d`) | Mesh phẳng + vật liệu, hoặc `HDRCubeTexture` | 3 |
+| `ShaderBit` mặt đất ướt, tuyết (`surface3d`, `ground3d`) | `MaterialPluginBase` cho PBR, viết **cả GLSL và WGSL** | 3 |
+| Hậu kỳ `grade3d` (chỉnh màu, viền mực, màu mùa) | `PostProcess` tuỳ biến + `ImageProcessing` | 3 |
+| `Material3D` bóng giả (xi lanh đen), `DirectionalLight` | `ShadowGenerator` (PCF), sau đó `CascadedShadowGenerator` | 1 |
+| Cây lá thẻ (`treeSprite`, `nature`) | Instancing, billboard | 1 |
+| `faceShot`, chân dung | `RenderTargetTexture` hoặc engine phụ | 4 |
+| Chọn đối tượng (`bodyPick`) | `scene.pick` / ray | 4 |
+
+## 4. Các giai đoạn và tiêu chí xong
+
+| GĐ | Nội dung | Tiêu chí xong |
+|---|---|---|
+| **0** | Mũi khoan: engine, GLB, clip, camera, bóng, WebGPU (PR này) | Trang `babylon-spike.html` chạy WebGL2 và WebGPU với Hero, một dân làng, một boss; số đo ghi ở mục 5 |
+| 1 | Cảnh tĩnh tương đương: mặt đất (`paintGround`), prop, cây, nhà, ánh sáng ngày đêm, đèn điểm, mờ khi che nhân vật | Ảnh chụp cùng một điểm nhìn giống bản Pixi (so bằng mắt và ảnh tham chiếu) |
+| 2 | Nhân vật: hero, dân (`realChars`), quái (`monsters3d`), thú, KayKit; clip theo `riggedClip`, vũ khí gắn xương | Mọi nhân vật hiện đúng và chạy đúng clip trong `game` |
+| 3 | Thời tiết, bầu trời, bề mặt ướt và tuyết, hậu kỳ (chỉnh màu, viền mực) | Cảnh mưa, tuyết, đêm giống bản cũ |
+| 4 | Chân dung, chọn bằng chuột, nối `GameCanvas`, mức chất lượng | Chơi được cả màn hình `GameScreen` bằng Babylon |
+| 5 | Đo hiệu năng và ngân sách (mục 6), LOD, KTX2, tự chọn mức đồ hoạ | `docs/online/bench/render` chạy trên cả hai backend; đạt ngân sách |
+| 6 | Chuyển mặc định sang Babylon, giữ Pixi một bản phát hành | Không lỗi mới trong một vòng chơi thử |
+| 7 | Gỡ `@pixi/3d`, `unsafeEval.ts`, alias `pixi-unsafe-*`; cập nhật tài liệu | `npm ls @pixi/3d` trống, CI xanh |
+
+Mỗi giai đoạn là một hoặc vài PR nhỏ. Cờ chọn backend giữ Pixi làm mặc định cho tới giai đoạn 6.
+
+## 5. Kết quả giai đoạn 0 (đo ngày 2026-12-10, Chrome trên Mac Apple Silicon)
+
+Trang `apps/web/babylon-spike.html` (chạy `npx vite --config apps/web/vite.config.ts`, mở `/babylon-spike.html`, thêm `?renderer=webgpu` để thử WebGPU).
+
+| Hạng mục | Kết quả |
+|---|---|
+| Babylon | `@babylonjs/core` và `loaders` 9.39.0 (bản mới nhất, ghim cứng) |
+| WebGL2 | chạy, 116 đến 121 FPS (kịch trần màn hình), 7 draw call, 3 model nạp trong 1,0 đến 1,2 giây (lần đầu) |
+| WebGPU | chạy ngay, `fallbackReason` rỗng, hình giống WebGL2, 120 FPS, model nạp 226 ms |
+| GLB nén meshopt + lượng tử hoá (cả bộ `assets/runtime`) | nạp được, đủ 72 clip của Hero |
+| Camera | công thức iso của `Scene3D` đã tách thành hàm thuần `isoPose` có test; `orthographicSize` của Pixi là **nửa chiều rộng**, không phải chiều cao |
+| Kích thước gói (build thật, trang thử) | chunk chính 2,4 MB (586 KB gzip); toàn bộ chunk 4,0 MB (khoảng 950 KB gzip); bộ giải nén meshopt phát ra như một asset của bản build. Để so: `index.js` hiện tại của bản build Pixi là 21,6 MB (do nhúng sẵn GLB) |
+
+### Quy tắc và bẫy đã gặp (đọc trước khi làm giai đoạn 1)
+1. **Babylon tải bộ giải nén meshopt từ CDN theo mặc định.** Game không được phụ thuộc CDN: `useLocalMeshoptDecoder()` trỏ Babylon tới file của gói `meshoptimizer` đi cùng bản build.
+2. **Cảnh tay phải đảo chiều quay mặt.** Vật liệu GLB phải đặt `sideOrientation = CounterClockWise` (`faceOutwards` trong `character.ts`); mesh dựng bằng code (mặt đất) phải tắt `backFaceCulling`. Nếu sai, nhân vật biến mất hoặc hiện mặt trong tối. Đã xác nhận bằng ảnh.
+3. **Dùng import theo đường dẫn sâu** (`@babylonjs/core/...`) ngay từ đầu để cây loại bỏ mã thừa; một số tính năng cần import phụ (ví dụ `Ray`, `shadowGeneratorSceneComponent`), lỗi sẽ báo rõ.
+4. `npm install` có thể gỡ nhị phân tuỳ chọn của rollup trên Mac (lockfile sinh trên máy khác): chạy lại `npm install --no-save @rollup/rollup-darwin-arm64@<phiên bản trong lockfile>`.
+5. Model dùng `?inline` (Hero_m) cần được đưa cho Babylon bằng URL; các model còn lại đã có `characters/` tĩnh (`tools/build/charactersStatic.mjs`).
+
+## 6. Ngân sách áp dụng từ bộ tài liệu (`client-architecture.md` mục 7, `QUY-UOC.md`)
+
+| Hạng mục | Thấp (WebGL2, GPU tích hợp) | Trung bình | Cao |
+|---|---|---|---|
+| FPS | 30 ổn định | 60 | 60+ |
+| CPU mỗi khung | ≤ 16 ms | ≤ 10 ms | ≤ 10 ms |
+| Draw call | 300–700 | 1.000–2.000 | 1.000–2.500 |
+| Bộ nhớ texture | ≤ 512 MB | ≤ 1 GB | 1–2 GB |
+
+- Nhân vật: LOD0 15–25 nghìn tam giác, LOD1 khoảng 50%, LOD2 khoảng 20%; tối đa 2 vật liệu; atlas 1024 (Thấp/Trung bình) hoặc 2048 (Cao), KTX2. Hiện **mọi nhân vật là 30.000 tam giác, 1 vật liệu, texture 1024, không LOD** (xem kết quả kiểm tra model): cần LOD trước khi đông NPC.
+- Nên chọn mức đồ hoạ tự động theo phần cứng và tự hạ khi FPS thấp; WebGL2 mặc định mức Thấp.
+- Quy ước toạ độ và tên: `QUY-UOC.md` mục 1 và 2. Shader tuỳ biến luôn có cả GLSL và WGSL.
+
+## 7. Quyết định mặc định (đổi được nếu bạn muốn)
+
+| # | Quyết định | Lý do |
+|---|---|---|
+| D1 | Giữ HUD React, không dùng Babylon GUI | HUD đã có và gõ được tiếng Việt; ADR-004 chọn Babylon GUI vì dự án kia không có HUD web |
+| D2 | Giữ chế độ 2D Canvas làm dự phòng | Máy yếu, không phụ thuộc Pixi; đã tách khỏi phần cần chuyển |
+| D3 | WebGL2 mặc định, WebGPU khi chọn (`?renderer=webgpu`) cho tới khi đo ở giai đoạn 5 | WebGPU chạy tốt ở GĐ0 nhưng chưa đo trên máy yếu; đổi mặc định theo số đo |
+| D4 | Mỗi giai đoạn qua PR riêng, Pixi vẫn là mặc định tới GĐ6 | Không làm vỡ game đang chơi được |
+
+## 8. Việc khác rút ra từ bộ tài liệu (không thuộc di chuyển renderer)
+
+- `tools/mmorpg/balance_calc.py`, `economy_sim.py`, `validate_data.py` cho cân bằng và kiểm dữ liệu; áp dụng khi chỉnh các lệch kinh tế đã tìm thấy (hàng rào 6,0 vàng/phút/ô).
+- Quy ước ADR cho mỗi quyết định kiến trúc (mẫu `templates/adr.md`): tài liệu này đóng vai trò ADR của việc chuyển renderer.
+- Chuyển dữ liệu gameplay sang bảng JSON theo `data-schema.md`, kiểm bằng `validate_data.py` trước khi build (dự án này đã dùng JSON trong `packages/content`).
