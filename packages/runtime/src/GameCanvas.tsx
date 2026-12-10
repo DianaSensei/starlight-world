@@ -1881,7 +1881,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         ctx.fillText(`${stats.fps.toFixed(0)} fps  ${quality.avgMs.toFixed(1)} ms/frame${extra ? `  ·  ${extra}` : ''}`, fx0 + 8, fy0 + 14);
         ctx.fillStyle = '#d6d3cb';
         const state3d = renderer.scene3d ? '3D bật' : creating3d ? '3D đang khởi động' : off3d ? '3D tắt (cài đặt)' : err3d ? `3D lỗi: ${err3d.slice(0, 40)}` : '3D không có (WebGL?)';
-        ctx.fillText(`${renderer.scale}x ${mode} · particles ${renderer.particles.count} · ${state3d}`, fx0 + 8, fy0 + 27);
+        ctx.fillText(`${renderer.scale}x ${mode} · particles ${renderer.particles.count} · ${state3d}${renderer.scene3d ? ` ${renderer.scene3d.frameMs.toFixed(1)}ms` : ''}`, fx0 + 8, fy0 + 27);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
     };

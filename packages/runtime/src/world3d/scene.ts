@@ -164,6 +164,10 @@ export class Scene3D {
   private govSince = 0;
   private govFrames = 0;
   private govLast = 0;
+  /** Smoothed time between frames, ms (shown in the stats line). */
+  frameMs = 0;
+  /** Share of the device resolution in use: steps down when even the plain picture misses 50 fps. */
+  private resCut = 1;
   /** The season's colour mood (0 spring … 3 winter): the grade eases toward it. */
   setSeason(season: number): void {
     this.post?.mood(season);
@@ -775,6 +779,7 @@ export class Scene3D {
     const now = performance.now();
     if (this.govLast) {
       const dt = now - this.govLast;
+      if (dt < 250) this.frameMs = this.frameMs ? this.frameMs + (dt - this.frameMs) * 0.05 : dt;
       if (dt < 250) {
         this.govFrames++;
         if (!this.govSince) this.govSince = now;
@@ -787,6 +792,12 @@ export class Scene3D {
     this.govFrames = 0;
     if (this.extrasUntil === Number.POSITIVE_INFINITY) return;
     if (now > this.extrasUntil) this.extrasCap = 2;
+    if (avg > 21 && this.extras === 0 && this.resCut > 0.6) {
+      // nothing left to switch off: draw fewer pixels (the GPU fills every one, twice over on a Retina screen)
+      this.resCut = this.resCut > 0.8 ? 0.8 : 0.6;
+      this.resize();
+      return;
+    }
     if (avg > 21 && this.extras > 0) {
       this.extras = (this.extras - 1) as ExtrasLevel;
       this.extrasCap = this.extras;
@@ -838,7 +849,7 @@ export class Scene3D {
     const host = this.canvas.parentElement;
     if (host) {
       const r = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1);
-      this.stage.engine.setHardwareScalingLevel(1 / r);
+      this.stage.engine.setHardwareScalingLevel(1 / Math.max(1, r * this.resCut));
     }
     this.stage.engine.resize();
   }
