@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanChatText, COMMAND_KINDS, encode, MAX_CHAT_CHARS, MAX_MESSAGE_CHARS, parseClientMessage, PROTOCOL_VERSION } from './index';
+import { cleanChatText, COMMAND_KINDS, encode, MAX_CHAT_CHARS, MAX_MESSAGE_CHARS, parseClientMessage, PROTOCOL_VERSION, RESUME_KEY_MIN } from './index';
 
 const ok = (m: unknown) => parseClientMessage(typeof m === 'string' ? m : JSON.stringify(m));
 
@@ -64,10 +64,12 @@ describe('parseClientMessage', () => {
 
   it('accepts a resume key on hello and rejects a malformed one', () => {
     const hello = (extra: object) => parseClientMessage({ t: 'hello', v: 2, name: 'Mai', ...extra });
-    const good = hello({ resume: 'abcDEF123456_-xy' });
-    expect(good.ok && good.msg.t === 'hello' && good.msg.resume).toBe('abcDEF123456_-xy');
+    const good = hello({ resume: 'abcDEF123456_-xyABCDEF' });
+    expect(good.ok && good.msg.t === 'hello' && good.msg.resume).toBe('abcDEF123456_-xyABCDEF');
     expect(hello({}).ok).toBe(true);
     expect(hello({ resume: 'short' }).ok).toBe(false);
+    expect(hello({ resume: 'a'.repeat(RESUME_KEY_MIN - 1) }).ok).toBe(false); // too weak to be a credential
+    expect(hello({ resume: 'a'.repeat(RESUME_KEY_MIN) }).ok).toBe(true);
     expect(hello({ resume: 'has spaces and !!' }).ok).toBe(false);
     expect(hello({ resume: 5 }).ok).toBe(false);
   });
