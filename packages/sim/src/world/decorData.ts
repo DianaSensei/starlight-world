@@ -20,6 +20,61 @@ export const DECOR: D[] = [
   ['dungeon', 'keg_decorated', 24.4, 15.7, 0.9, 0.8],
   ['dungeon', 'barrel_small_stack', 9.3, 7.5, 0.5, 0.9],
   ['dungeon', 'sword_shield', 24.4, 10.5, -0.6, 0.8],
+  // ── each resident's corner: what they work with, so nobody stands on bare grass (x, z are near their work spot, never on it) ──
+  // Pell, the farmer: seed crates, a barrel and bales by his barn
+  ['dungeon', 'crates_stacked', 20.6, 26.4, 0.3, 0.9],
+  ['dungeon', 'barrel_large', 22.0, 25.6, 0, 0.8],
+  ['dungeon', 'box_large', 16.4, 25.6, 0.6, 0.7],
+  // Pip, the fisher: a stool, a crate of gear and a keg of bait by the water
+  ['dungeon', 'stool', 21.4, 19.9, 0.4, 0.8],
+  ['dungeon', 'box_large', 21.9, 18.5, 0.2, 0.7],
+  ['dungeon', 'barrel_small_stack', 18.6, 20.4, 1.1, 0.8],
+  // Marta, the baker: a laid table, a stool, a keg of flour and a shelf of candles
+  ['dungeon', 'table_medium_tablecloth_decorated_B', 22.6, 5.2, 0.1, 0.8],
+  ['dungeon', 'stool', 21.5, 5.0, 0.3, 0.8],
+  ['dungeon', 'keg_decorated', 20.2, 4.1, 0.5, 0.7],
+  ['dungeon', 'shelf_small_candles', 22.9, 2.1, 0, 0.8],
+  // Kael, the bridge guard: a banner, a torch and a shield on its rack
+  ['dungeon', 'banner_red', 26.9, 9.3, 0.1, 0.8],
+  ['dungeon', 'torch_lit', 26.9, 11.6, 0, 0.8],
+  ['dungeon', 'barrel_small_stack', 26.6, 7.4, 0.4, 0.8],
+  // Thessa, the herbalist: a table of jars, a stool and mushrooms under the bushes
+  ['dungeon', 'table_medium_tablecloth_decorated_B', 3.0, 8.7, 0.2, 0.7],
+  ['dungeon', 'bottle_A_green', 3.0, 8.6, 0, 1],
+  ['dungeon', 'stool', 4.0, 8.9, 0.8, 0.8],
+  // Borra, the smith: water and coal by the forge, finished blades on a rack
+  ['dungeon', 'barrel_large', 4.6, 8.3, 0, 0.8],
+  ['resources', 'Fuel_A_Barrel', 5.6, 8.5, 0.5, 0.8],
+  ['dungeon', 'sword_shield', 4.0, 7.6, 0.4, 0.8],
+  // Ilva, the lamp keeper: oil for the beacon and a place to sit
+  ['resources', 'Fuel_A_Barrel', 9.9, 7.3, 0.3, 0.8],
+  ['dungeon', 'stool', 9.5, 8.4, 0.5, 0.8],
+  ['halloween', 'lantern_standing', 10.3, 9.8, 0, 0.9],
+  // Bram, the builder: bricks, planks and a crate at his site
+  ['resources', 'Stone_Bricks_Stack_Small', 8.2, 24.6, 0.3, 0.9],
+  ['dungeon', 'crates_stacked', 7.4, 26.2, 0.2, 0.8],
+  // Sera, the hunter: quiver, a spare bow and a camp stool by the trail
+  ['weapons', 'quiver', 24.2, 25.6, 0.4, 1],
+  ['weapons', 'bow', 26.4, 25.2, 1.1, 1],
+  ['dungeon', 'stool', 26.1, 23.8, 0.2, 0.8],
+  // Rook, the thief: crates and a keg tucked off the road
+  ['dungeon', 'box_large', 32.4, 9.4, 0.4, 0.7],
+  ['dungeon', 'barrel_small_stack', 32.6, 10.9, 0.8, 0.8],
+  // Valdor, the guide: a trail sign and a blue banner
+  ['platformer', 'signage_arrows_right_yellow', 30.2, 11.4, 0.6, 0.7],
+  ['dungeon', 'banner_blue', 28.4, 9.0, 0.2, 0.8],
+  // Orrin, the marsh hermit: a stool, a table with a candle and herbs
+  ['dungeon', 'stool', 55.6, 62.6, 0.3, 0.8],
+  ['dungeon', 'candle_lit', 55.7, 64.3, 0, 1],
+  ['dungeon', 'barrel_small_stack', 53.1, 64.4, 0.5, 0.8],
+  // Tor, the miner: ore, stone and a cart barrel at the camp
+  ['resources', 'Stone_Chunks_Large', 73.2, 21.2, 0.5, 0.8],
+  ['resources', 'Iron_Nuggets', 71.6, 23.6, 0.2, 1],
+  ['dungeon', 'barrel_large', 74.6, 21.6, 0, 0.8],
+  // Zahir, the nomad: bales of cloth and a water keg
+  ['resources', 'Textiles_Stack_Small', 72.4, 146.6, 0.3, 0.9],
+  ['dungeon', 'keg_decorated', 74.4, 149.6, 0.5, 0.7],
+  ['dungeon', 'stool', 71.4, 149.4, 0.7, 0.8],
   // ── the village: pumpkins by the doors, banners, signposts, a rail on the bridge ──
   ['halloween', 'pumpkin_orange', 2.3, 5.4, 0.5, 0.9],
   ['halloween', 'pumpkin_orange', 2.9, 5.7, 2.1, 0.6],
@@ -77,6 +132,22 @@ export const DECOR_FOOTPRINT: Record<string, number> = {
   Wood_Planks_Stack_Small: 0.4,
   Textiles_Stack_Small: 0.4,
   coin_stack_medium: 0, // on the stall counter, which is blocked already
+  crates_stacked: 0.5,
+  barrel_large: 0.4,
+  box_large: 0.4,
+  stool: 0.2,
+  table_medium_tablecloth_decorated_B: 0.5,
+  shelf_small_candles: 0.4,
+  banner_red: 0.15,
+  banner_blue: 0.15,
+  bottle_A_green: 0,
+  candle_lit: 0,
+  Fuel_A_Barrel: 0.35,
+  Stone_Chunks_Large: 0.5,
+  Iron_Nuggets: 0,
+  signage_arrows_right_yellow: 0.15,
+  quiver: 0,
+  bow: 0,
   keg_decorated: 0.5,
   barrel_small_stack: 0.5,
   sword_shield: 0.3,
