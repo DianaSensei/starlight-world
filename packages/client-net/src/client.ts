@@ -74,9 +74,11 @@ export interface ChatLine {
 /** Most chat lines the client keeps. */
 export const CHAT_KEEP = 60;
 
+/** A 128-bit secret from the platform's secure random source. `getRandomValues` exists in every browser even on plain http (a LAN page), unlike `randomUUID`; there is no weaker fallback because this key is the player's only credential. */
 function randomKey(): string {
-  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  return c?.randomUUID ? c.randomUUID().replace(/-/g, '') : Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (!c?.getRandomValues) throw new Error('no secure random source: cannot create a resume key');
+  return Array.from(c.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
 export class GameClient {

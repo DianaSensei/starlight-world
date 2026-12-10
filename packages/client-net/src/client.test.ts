@@ -35,6 +35,41 @@ function online(pingIntervalMs = 0) {
 }
 
 describe('GameClient', () => {
+  describe('default resume key', () => {
+    const make = () => {
+      const socks: FakeSocket[] = [];
+      const client = new GameClient({ url: 'ws://x/ws', name: 'Mai', createSocket: () => { const k = new FakeSocket(); socks.push(k); return k; }, pingIntervalMs: 0 });
+      client.connect();
+      socks[0].open();
+      return (socks[0].sent[0] as { resume: string }).resume;
+    };
+
+    it('is 128 bits of hex from the secure source, different for every client, and never from Math.random', () => {
+      const rnd = vi.spyOn(Math, 'random');
+      try {
+        const a = make();
+        const b = make();
+        expect(a).toMatch(/^[0-9a-f]{32}$/);
+        expect(b).toMatch(/^[0-9a-f]{32}$/);
+        expect(a).not.toBe(b);
+        expect(rnd).not.toHaveBeenCalled();
+      } finally {
+        rnd.mockRestore();
+      }
+    });
+
+    it('works where randomUUID is missing (a plain-http LAN page) and refuses to run with no secure source at all', () => {
+      vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array) => a.fill(171) });
+      try {
+        expect(make()).toBe('ab'.repeat(16));
+        vi.stubGlobal('crypto', undefined);
+        expect(() => make()).toThrow(/secure random/);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
   describe('reconnect', () => {
     function rig(opts: Record<string, unknown> = {}) {
       const socks: FakeSocket[] = [];

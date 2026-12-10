@@ -127,7 +127,9 @@ export type ProtocolErrorCode = 'bad-message' | 'version' | 'not-joined' | 'room
 export type Parsed = { ok: true; msg: ClientMessage } | { ok: false; message: string };
 
 const NAME = /^[\p{L}\p{N}_ .-]{1,24}$/u;
-const RESUME = /^[A-Za-z0-9_-]{8,64}$/;
+/** The player's only credential: at least 22 characters of base64url or 32 of hex is 128 bits. Shorter keys are refused. */
+export const RESUME_KEY_MIN = 22;
+const RESUME = new RegExp(`^[A-Za-z0-9_-]{${RESUME_KEY_MIN},64}$`);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const COMMANDS = new Set<string>(COMMAND_KINDS);
 
