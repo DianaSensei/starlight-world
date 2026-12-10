@@ -8,6 +8,8 @@
  */
 import '@babylonjs/loaders/glTF/index.js';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import { AnimationGroup } from '@babylonjs/core/Animations/animationGroup.js';
+import type { Skeleton } from '@babylonjs/core/Bones/skeleton.js';
 import type { AssetContainer } from '@babylonjs/core/assetContainer.js';
 import { Material } from '@babylonjs/core/Materials/material.js';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -87,6 +89,19 @@ export class FadeHandle {
   }
 }
 
+/** One instance of a rigged model. */
+export interface Rig {
+  root: TransformNode;
+  skeletons: Skeleton[];
+  groups: Map<string, AnimationGroup>;
+  id: string;
+}
+
+/** Anything that hands out clips by name. */
+export interface ClipSourceLike {
+  get(name: string): AnimationGroup | undefined;
+}
+
 /** A model placed in the world, with the handle that fades it. */
 export interface Placed {
   root: TransformNode;
@@ -156,6 +171,53 @@ export class Models {
     }
     const inst = c.instantiateModelsToScene((n) => `${n}:${id}`, false, { doNotInstantiate: true });
     return (inst.rootNodes[0] as TransformNode | undefined) ?? null;
+  }
+
+  /** A rigged model of its own: root, skeletons and its own copy of every clip (names without the instance suffix). */
+  rig(key: string, o: { cloneMaterials?: boolean } = {}): Rig | null {
+    const c = this.boxes.get(key);
+    if (!c) return null;
+    const id = `${key}#${this.serial++}`;
+    const inst = c.instantiateModelsToScene((n) => `${n}:${id}`, o.cloneMaterials ?? false, { doNotInstantiate: true });
+    const root = inst.rootNodes[0] as TransformNode | undefined;
+    if (!root) return null;
+    const groups = new Map<string, AnimationGroup>();
+    for (const g of inst.animationGroups) {
+      g.stop();
+      groups.set(g.name.replace(`:${id}`, ''), g);
+    }
+    return { root, skeletons: inst.skeletons, groups, id };
+  }
+
+  /**
+   * The clips of one file (a shared clip set) as a source of clips for a character of another file: each clip is
+   * rebuilt on demand with its tracks pointing at the character's joints of the same name.
+   */
+  retarget(clipsKey: string, rig: Rig): ClipSourceLike {
+    const clips = this.boxes.get(clipsKey);
+    const joints = new Map<string, TransformNode>();
+    for (const n of rig.root.getDescendants(false)) {
+      const i = n.name.lastIndexOf(':');
+      joints.set(i < 0 ? n.name : n.name.slice(0, i), n as TransformNode);
+    }
+    const made = new Map<string, AnimationGroup>();
+    return {
+      get: (name) => {
+        let g = made.get(name);
+        if (!g && clips) {
+          const src = clips.animationGroups.find((x) => x.name === name);
+          if (!src) return undefined;
+          g = new AnimationGroup(`${name}:${rig.id}`, this.scene);
+          for (const t of src.targetedAnimations) {
+            const target = joints.get((t.target as { name: string }).name);
+            if (target) g.addTargetedAnimation(t.animation.clone(), target);
+          }
+          g.stop();
+          made.set(name, g);
+        }
+        return g;
+      },
+    };
   }
 
   /** The size of a model before any scaling (measured once per model). */

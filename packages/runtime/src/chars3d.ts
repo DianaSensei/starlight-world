@@ -43,22 +43,8 @@ export const ico = (r: number, d = 1) => {
 const FLASH_WHITE = M({ baseColor: 0xffffff, emissive: { color: 0xffffff, strength: 1.4 } });
 const FLASH_RED = M({ baseColor: 0xff7060, emissive: { color: 0xff3020, strength: 1.2 } });
 
-/** What a model needs each frame. */
-export interface Anim {
-  time: number;
-  moving: boolean;
-  /** Walk phase 0..1 (distance based) or time based for monsters. */
-  phase: number;
-  speed: number;
-  pose?: { kind: string; k: number; ang: number; flip: 1 | -1; weapon: string; dur?: number; skill?: string };
-  guard?: boolean;
-  flash?: 'none' | 'hit' | 'wind';
-  /** A monster's own state tag, for models with attack animations. */
-  state?: string;
-  /** The attack a monster is using (swing, slam, bolt…). */
-  atk?: string;
-  extra?: number;
-}
+export type { Anim } from './anim';
+import type { Anim } from './anim';
 
 /**
  * Tripo textures are painted flat and pale, and the ACES curve flattens them further. Each opaque textured material
