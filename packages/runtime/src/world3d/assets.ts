@@ -73,6 +73,7 @@ import decorKeg from '../nature/decor_keg.glb?inline';
 import decorPlanksStack from '../nature/decor_planks_stack.glb?inline';
 import decorLogStack from '../nature/decor_log_stack.glb?inline';
 import decorTable from '../nature/decor_table.glb?inline';
+import ownDecorUrl from '../nature/own_decor.glb?inline';
 import noticeBoard from '../nature/notice_board.glb?inline';
 import propAnvil from '../nature/prop_anvil.glb?inline';
 import propForge from '../nature/prop_forge.glb?inline';
@@ -111,5 +112,5 @@ export const NATURE_URLS = { bench, hay_bale: hayBale, market_stall: marketStall
 export type NatureName = keyof typeof NATURE_URLS;
 
 /** KayKit packs: one model per glTF scene. */
-export const KAY_PACK_URLS = { weapons: weaponsUrl, nature: natureUrl, resources: resourcesUrl, halloween: halloweenUrl, platformer: platformerUrl, dungeon: dungeonUrl } as const;
+export const KAY_PACK_URLS = { weapons: weaponsUrl, nature: natureUrl, resources: resourcesUrl, halloween: halloweenUrl, platformer: platformerUrl, dungeon: dungeonUrl, own: ownDecorUrl } as const;
 export type KayPack = keyof typeof KAY_PACK_URLS;
