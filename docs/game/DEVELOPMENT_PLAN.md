@@ -72,6 +72,7 @@ Quyết định ngày 10/12: không tự hạ đồ họa theo FPS (đã bỏ b�
 | Cây (thông, linh sam, cây lá rộng, cây ăn quả, cây chết) | 10 file, mỗi cây là một bó instance (`treeModels.ts`) | Kho scan |
 | Bảng tin | 1 file 196 KB, đèn lồng có ánh sáng, chữ viết tay trên giấy | Tripo, dọn bằng Blender |
 | Lò rèn, đe, bếp, bàn thợ, chuồng gà, lều trại, hang quái, xưởng cưa, lò nung, cối xay | 10 file, 127–259 KB mỗi file (khoảng 1,8 MB) | Tripo |
+| Quái thường: slime, sói, dơi, golem, bóng ma | 5 file tĩnh, 94–229 KB mỗi file | Tripo |
 | Lúa dại (170 bụi) và lúa chín trên ruộng | 1 file 140 KB | Tripo |
 | Hoa xây được | 5 loài hoa (khoảng 170 KB) | Kho `fantasy-today` |
 | Thùng, bàn, ghế, giếng, đèn lồng, bụi, đá, quặng, hàng rào, cột mốc | Đã dùng model từ trước | Kho `fantasy-today`, KayKit |
@@ -82,7 +83,7 @@ Khối cơ bản vẫn giữ làm dự phòng khi model chưa tải. Chế độ
 
 **Còn dựng bằng khối:**
 - Cây trồng trên ruộng ngoài lúa: 31 loại cây, khoảng 10 dáng (củ, cà chua/cà tím/ớt, bí, cà rốt, khoai, dâu/việt quất, cải, ngô, cây gỗ, bụi hàng rào, cỏ). Kho có sẵn hành, khoai lang, táo, lê, chanh, chuối. Phần còn lại cần Tripo, khoảng 8 lần tạo, cần duyệt chi phí.
-- Quái dựng bằng code (`codeMonsters.ts`, 12 loại): slime, sói, dơi, bộ xương, hiệp sĩ, golem, ma, kẻ ăn tro. Thay bằng model có rig cần Tripo (tạo + rig mỗi con) và clip hoạt ảnh, nên tốn kém hơn nhiều; cần duyệt riêng.
+- Quái dựng bằng code (`codeMonsters.ts`): boss và bộ xương, hiệp sĩ đã có model thật từ trước. Slime, sói, dơi, golem và bóng ma đã chuyển sang model Tripo tĩnh (không rig, chiến đấu bằng code qua `buildBeast`, mục 5 ngày 10/12). Còn lại bản code cho các biến thể slime (bog, rock), titan và kẻ ăn tro nhỏ; thay bằng model có rig cần Tripo (tạo + rig mỗi con) và clip hoạt ảnh, tốn kém hơn nhiều.
 - Giai đoạn lúa non (mầm, lớn dần) vẫn là thân xanh dựng bằng khối.
 
 **Chưa đo sau các thay đổi này:** draw call, số tam giác, thời gian khởi động và dung lượng bản build (thêm khoảng 2,2 MB model). Cần đo lại trên máy yếu (xem mục 3).
