@@ -44,7 +44,7 @@ import type { Content } from '@starlight/content/content';
 import { cyl } from '@starlight/render-babylon/world/index';
 import { createKit, loadWorldModels, natureKey, type Kit } from './kit';
 import { PropBuilder, type Built, type Glow } from './props';
-import { TreeBatch } from './trees';
+import { TreeModels } from './treeModels';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
@@ -145,7 +145,7 @@ export class Scene3D {
   private focus = { x: 0, y: 0 };
   private decorDucks: Duck[] = [];
   private props: PropBuilder;
-  private trees: TreeBatch;
+  private trees: TreeModels;
   /** Dofus-style shadows: the side the sun misses is lit by a cool violet fill from the opposite quarter, so shadows are colour, not grey. */
   private fill: DirectionalLight;
   private live = new Map<string, Live>();
@@ -187,7 +187,7 @@ export class Scene3D {
   ) {
     this.worldRoot = new TransformNode('world', stage.scene);
     this.structRoot = new TransformNode('structures', stage.scene);
-    this.trees = new TreeBatch(kit, this.worldRoot);
+    this.trees = new TreeModels(kit, this.worldRoot);
     this.props = new PropBuilder(kit, this.trees);
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
@@ -750,9 +750,6 @@ export class Scene3D {
     const eye = isoPose(tx, ty, eh, turn).position;
     this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
     this.lighting(tx, ty, night, rain, time);
-    this.trees.setNight(night);
-    this.trees.setTurn(turn);
-    this.trees.flush();
     this.pruneTinyCasters();
     this.end();
     // the game drives the frames, not the engine's own loop: WebGPU only submits work between these two calls
