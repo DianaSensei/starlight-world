@@ -109,14 +109,14 @@ interface Entry {
 /**
  * Props (trees, roofs, tall set dressing) fade only when they really overlap someone on screen: no further than
  * DUCK_ALONG tiles toward the camera and DUCK_ACROSS tiles to the side (plus the prop's own half width for wide decor).
- * The hero is covered more than the others (HERO_COVER_ALPHA, a prop still shows at about half), so the player never loses their own character. Residents, other players and
+ * The hero is covered more than the others (HERO_COVER_ALPHA, a prop still shows at more than half), so the player never loses their own character. Residents, other players and
  * monsters only get a light fade (NPC_COVER_ALPHA) from the single prop that overlaps them in a narrower zone, and never from
  * a prop standing within NPC_OWN_RADIUS tiles of them, so a stall stays solid around its own keeper. Tune these together.
  */
 const DUCK_ALONG = 3.5;
 const DUCK_ACROSS = 0.75;
-const HERO_COVER_ALPHA = 0.45;
-const NPC_COVER_ALPHA = 0.6;
+const HERO_COVER_ALPHA = 0.55;
+const NPC_COVER_ALPHA = 0.75;
 /** A tree is leaf cards with gaps already, so it fades no further than this: at the prop values only a wisp was left. */
 const TREE_COVER_ALPHA = 0.75;
 const NPC_ALONG = 3.2;
