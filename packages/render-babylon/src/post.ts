@@ -18,6 +18,7 @@ import { GlowLayer } from '@babylonjs/core/Layers/glowLayer.js';
 import '@babylonjs/core/Layers/effectLayerSceneComponent.js';
 import '@babylonjs/core/Rendering/geometryBufferRendererSceneComponent.js';
 import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline.js';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
@@ -108,6 +109,22 @@ export interface PostOptions {
   exposure: number;
   /** Skip the grade, ink and smoothing (a phone). */
   lite: boolean;
+  /** Smooth edges with FXAA; a screen drawn at 1.5x or more is sharp enough without the extra full-screen pass. */
+  fxaa?: boolean;
+}
+
+/** Only things that really glow (lanterns, windows, forge mouths, eyes) are drawn into the glow layer: left alone it redraws every mesh in view (about 300 extra draw calls) to light a few dozen. */
+const GLOW_MIN = 0.9;
+function glowsOnly(layer: GlowLayer): void {
+  const thin = (layer as unknown as { _thinEffectLayer?: { _shouldRenderMesh(m: AbstractMesh): boolean } })._thinEffectLayer;
+  if (!thin?._shouldRenderMesh) return;
+  const base = thin._shouldRenderMesh.bind(thin);
+  thin._shouldRenderMesh = (m) => {
+    const x = m.material as { emissiveTexture?: unknown; emissiveColor?: { r: number; g: number; b: number }; emissiveIntensity?: number } | null;
+    if (!x) return false;
+    const c = x.emissiveColor;
+    return (!!x.emissiveTexture || (!!c && (x.emissiveIntensity ?? 1) * (c.r + c.g + c.b) > GLOW_MIN)) && base(m);
+  };
 }
 
 /** Builds the chain on a camera. */
@@ -128,6 +145,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   if (glowLayer) {
     glowLayer.intensity = 0.55;
     glowLayer.isEnabled = false;
+    glowsOnly(glowLayer);
   }
   let ssao: SSAO2RenderingPipeline | null = null;
   let ssaoOn = false;
@@ -155,7 +173,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
     });
     post.push(grade);
   }
-  post.push(new FxaaPostProcess('fxaa', 1, camera, undefined, engine));
+  if (o.fxaa !== false) post.push(new FxaaPostProcess('fxaa', 1, camera, undefined, engine));
   return {
     setExtras(level) {
       if (glowLayer) glowLayer.isEnabled = level >= 1;

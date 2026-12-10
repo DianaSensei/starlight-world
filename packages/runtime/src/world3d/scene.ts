@@ -242,7 +242,7 @@ export class Scene3D {
     await new Promise<void>((r) => setTimeout(r, 50));
     const s = new Scene3D(canvas, stage, kit, backend, world);
     // ?post=off in the address skips the post-processing chain (to tell a post-processing fault from a scene fault)
-    if (new URLSearchParams(location.search).get('post') !== 'off') s.post = createPost(scene, stage.camera, { exposure: 0.96, lite });
+    if (new URLSearchParams(location.search).get('post') !== 'off') s.post = createPost(scene, stage.camera, { exposure: 0.96, lite, fxaa: dpr < 1.5 });
     sliceStart = performance.now();
     await pause(true);
     await s.buildGround();
@@ -341,6 +341,8 @@ export class Scene3D {
       await pause();
     }
     const tex = canvasTexture(scene, painted);
+    // the ground is seen at a slant: anisotropic sampling keeps it sharp toward the top of the screen
+    tex.anisotropicFilteringLevel = 4;
     this.groundTex = tex;
     this.groundRev = w.groundRev ?? 0;
     const mat = this.kit.palette.flat(0xffffff, 1);
