@@ -22,7 +22,7 @@ export function wishFromQuery(search: string): BackendWish {
 }
 
 function webgl(canvas: HTMLCanvasElement): Engine {
-  return new Engine(canvas, true, { antialias: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }, true);
+  return new Engine(canvas, true, { antialias: false, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }, true);
 }
 
 async function webgpu(canvas: HTMLCanvasElement): Promise<AbstractEngine> {

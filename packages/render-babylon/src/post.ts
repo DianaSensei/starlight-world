@@ -16,6 +16,8 @@ import { FxaaPostProcess } from '@babylonjs/core/PostProcesses/fxaaPostProcess.j
 import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess.js';
 import { GlowLayer } from '@babylonjs/core/Layers/glowLayer.js';
 import '@babylonjs/core/Layers/effectLayerSceneComponent.js';
+import '@babylonjs/core/Rendering/geometryBufferRendererSceneComponent.js';
+import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline.js';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
@@ -90,7 +92,12 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
 }
 `;
 
+/** What the extras cost: 0 none, 1 bloom, 2 bloom and contact shading. The scene steps this up while the frame rate has room and down when it does not. */
+export type ExtrasLevel = 0 | 1 | 2;
+
 export interface Post {
+  /** Switches the costly extras on or off by level. */
+  setExtras(level: ExtrasLevel): void;
   /** Eases the grade toward the season's mood (call once a frame). */
   mood(season: number, k?: number): void;
   dispose(): void;
@@ -117,8 +124,13 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   ip.exposure = o.exposure;
   const tone = new ImageProcessingPostProcess('tone', 1, camera, undefined, engine, false, Constants.TEXTURETYPE_HALF_FLOAT, ip);
   // Lanterns, windows and forge mouths bleed light into their surroundings (Pixi's bloom, threshold 1.15).
-  const glowLayer = o.lite ? null : new GlowLayer('glow', scene, { mainTextureSamples: 1, blurKernelSize: 24 });
-  if (glowLayer) glowLayer.intensity = 0.55;
+  const glowLayer = o.lite ? null : new GlowLayer('glow', scene, { mainTextureSamples: 1, blurKernelSize: 24, mainTextureFixedSize: 512 });
+  if (glowLayer) {
+    glowLayer.intensity = 0.55;
+    glowLayer.isEnabled = false;
+  }
+  let ssao: SSAO2RenderingPipeline | null = null;
+  let ssaoOn = false;
   const post: PostProcess[] = [tone];
   const cur: number[] = [...MOODS[0]];
   let grade: PostProcess | null = null;
@@ -145,6 +157,23 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   }
   post.push(new FxaaPostProcess('fxaa', 1, camera, undefined, engine));
   return {
+    setExtras(level) {
+      if (glowLayer) glowLayer.isEnabled = level >= 1;
+      const want = !o.lite && level >= 2;
+      if (want === ssaoOn) return;
+      ssaoOn = want;
+      if (want) {
+        if (!ssao) {
+          // half-size passes: contact shading is soft anyway
+          ssao = new SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera]);
+          ssao.radius = 1.2;
+          ssao.totalStrength = 1.1;
+          ssao.samples = 8;
+          ssao.expensiveBlur = false;
+          ssao.maxZ = 250;
+        } else scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('ssao', camera);
+      } else if (ssao) scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('ssao', camera);
+    },
     mood(season, k = 0.04) {
       const t = MOODS[Math.max(0, Math.min(3, Math.floor(season)))];
       for (let i = 0; i < 5; i++) cur[i] += (t[i] - cur[i]) * k;
@@ -152,6 +181,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       hue[0] = cur[4];
     },
     dispose() {
+      ssao?.dispose();
       glowLayer?.dispose();
       for (const p of post) p.dispose(camera);
     },

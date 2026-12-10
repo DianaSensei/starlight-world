@@ -11,6 +11,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { PutOptions } from '@starlight/render-babylon/world/index';
+import { groundHeight } from '@starlight/sim/world/iso';
 import { doorOf, type Prop } from '@starlight/sim/world/world';
 import { hash2 } from '../sprites';
 import { liteMode } from '../quality';
@@ -19,6 +20,7 @@ import { type PackName } from './assets';
 import { TREE_ASPECT, treeCanvas, type TreeLook } from './treeCanvas';
 import { leafCanvas, propTextures } from './canvases';
 import { kayKey, natureKey, packKey, type Kit } from './kit';
+import type { Fader, TreeBatch } from './trees';
 import type { NatureName } from './assets';
 
 /** A warm point light is added by the scene for the props that glow at night; this lists them. */
@@ -35,7 +37,9 @@ export interface Built {
   root: TransformNode;
   glows: Glow[];
   /** Handles of a tall prop that fades while it hides the player. */
-  fade?: FadeHandle[];
+  fade?: Fader[];
+  /** A tree drawn in a batch: it has no meshes of its own, so size and visibility go through here. */
+  tree?: { setScale(s: number): void; setVisible(v: boolean): void };
   fadeAlpha?: number;
 }
 
@@ -73,7 +77,10 @@ export class PropBuilder {
   private readonly leafCards = new Map<string, HTMLCanvasElement>();
   private treePlane: Mesh | null = null;
 
-  constructor(private readonly kit: Kit) {}
+  constructor(
+    private readonly kit: Kit,
+    private readonly trees: TreeBatch,
+  ) {}
 
   private get pal() {
     return this.kit.palette;
@@ -117,7 +124,7 @@ export class PropBuilder {
   }
 
   /** One nature-set model; the fade handle of tall ones is added to `fade`. */
-  private nature(root: TransformNode, name: NatureName, target: number, by: 'height' | 'width', ry = 0, fade?: FadeHandle[], at?: [number, number, number]): boolean {
+  private nature(root: TransformNode, name: NatureName, target: number, by: 'height' | 'width', ry = 0, fade?: Fader[], at?: [number, number, number]): boolean {
     const p = this.kit.models.fit(natureKey(name), target, by, ry);
     if (!p) return false;
     if (at) p.root.position.set(...at);
@@ -127,7 +134,7 @@ export class PropBuilder {
   }
 
   /** One KayKit model sized to a target height or width; false when the packs are not loaded. */
-  private kay(root: TransformNode, pack: string, name: string, target: number, by: 'height' | 'width', ry = 0, fade?: FadeHandle[]): boolean {
+  private kay(root: TransformNode, pack: string, name: string, target: number, by: 'height' | 'width', ry = 0, fade?: Fader[]): boolean {
     const p = this.kit.models.fit(kayKey(pack), target, by, ry, name);
     if (!p) return false;
     p.root.parent = root;
@@ -194,36 +201,20 @@ export class PropBuilder {
     put(box(0.5, 0.5, 0.1), this.glow(0xffc866, 1.2), 0, base + 0.95, -d / 2 - 0.03, { shadow: false });
   }
 
-  /** A painted storybook tree that always faces the camera (Dofus look), standing on the origin. */
-  private billboardTree(p: Prop, root: TransformNode, fade: FadeHandle[]): void {
+  /** A painted storybook tree that always faces the camera (Dofus look): a member of the tree batch, standing where the prop is. */
+  private billboardTree(p: Prop, root: TransformNode, fade: Fader[]): Built['tree'] {
     const h = hash2(p.x, p.y);
     const s = 0.85 + h * 0.5;
     const pineTree = h > 0.45;
     const look: TreeLook = pineTree ? 'pine' : Math.floor(h * 977) % 10 < 3 ? (Math.floor(h * 313) % 2 ? 'gold' : 'rust') : 'green';
     const variant = Math.floor(h * 1000) % 3;
     const ht = (pineTree ? 3.9 : 3.5) * s;
-    const m = this.treeCard().clone('tree', root) as Mesh;
-    m.material = this.pal.billboard(treeCanvas(look, variant), `${look}${variant}`);
-    m.scaling.set(ht * TREE_ASPECT, ht, 1);
-    m.isVisible = true;
-    m.isPickable = false;
-    m.receiveShadows = false;
-    const holder = new TransformNode('treeh', this.kit.scene);
-    holder.parent = root;
-    m.parent = holder;
-    fade.push(new FadeHandle(holder));
-  }
-
-  /** A unit card standing on its bottom edge, turning about the vertical axis to face the camera. */
-  private treeCard(): Mesh {
-    if (!this.treePlane) {
-      const m = CreatePlane('treecard', { size: 1, sideOrientation: Mesh.DOUBLESIDE }, this.kit.scene);
-      m.bakeTransformIntoVertices(Matrix.Translation(0, 0.5, 0));
-      m.billboardMode = Mesh.BILLBOARDMODE_Y;
-      m.isVisible = false;
-      this.treePlane = m;
-    }
-    return this.treePlane;
+    const cx = p.x + (p.w - 1) / 2;
+    const cz = p.y + (p.h - 1) / 2;
+    const t = this.trees.add(cx, groundHeight(cx, cz), cz, ht, look, variant);
+    fade.push(t.fader);
+    void root;
+    return { setScale: t.setScale, setVisible: t.setVisible };
   }
 
   private tree(p: Prop, root: TransformNode, dead = false): void {
@@ -299,7 +290,7 @@ export class PropBuilder {
   }
 
   /** Trees, rocks and ore from the nature set and the KayKit packs, sized to the village's tiles; false when they are not loaded. */
-  private setNature(p: Prop, root: TransformNode, fade: FadeHandle[]): boolean {
+  private setNature(p: Prop, root: TransformNode, fade: Fader[]): boolean {
     if (p.kind !== 'tree' && p.kind !== 'deadtree' && p.kind !== 'rock' && p.kind !== 'ore') return false;
     const h = hash2(p.x, p.y);
     const pick = (list: string[]) => list[Math.floor(h * 997) % list.length];
@@ -333,7 +324,8 @@ export class PropBuilder {
   buildProp(p: Prop): Built | null {
     const root = new TransformNode(`prop:${p.kind}`, this.kit.scene);
     const glows: Glow[] = [];
-    const fade: FadeHandle[] = [];
+    const fade: Fader[] = [];
+    let tree: Built['tree'];
     const put = (sh: Shape, m: PBRMaterial, x: number, y: number, z: number, o?: PutOptions) => this.put(root, sh, m, x, y, z, o);
     const flat = this.flat;
     const glow = this.glow;
@@ -345,7 +337,7 @@ export class PropBuilder {
       case 'tree':
         // Sharp quality: our own painted trees that face the camera. Lite keeps the lighter set models.
         if (liteMode() && this.setNature(p, root, fade)) break;
-        this.billboardTree(p, root, fade);
+        tree = this.billboardTree(p, root, fade);
         break;
       case 'deadtree':
         if (!this.setNature(p, root, fade)) this.tree(p, root, true);
@@ -611,7 +603,7 @@ export class PropBuilder {
         root.dispose();
         return null;
     }
-    return { root, glows, fade: fade.length ? fade : undefined };
+    return { root, glows, fade: fade.length ? fade : undefined, tree };
   }
 }
 

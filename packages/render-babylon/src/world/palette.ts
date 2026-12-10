@@ -155,6 +155,9 @@ export class Palette {
       m.backFaceCulling = false;
       m.twoSidedLighting = true;
       m.roughness = 1;
+      // painted trees keep their colour in the dark (a lit card at night goes near black)
+      m.emissiveTexture = t;
+      m.emissiveIntensity = 0.3;
     });
   }
 
