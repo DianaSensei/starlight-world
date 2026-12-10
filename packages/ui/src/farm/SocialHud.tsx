@@ -169,51 +169,69 @@ export function NpcDialog({
           </span>
         </span>
       }
-      width={620}
+      width={740}
       onClose={onClose}
     >
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <div className="vrpg-anim" style={face.speaking && animationsOn() ? talking : undefined}>
-          <Portrait id={npc} scale={1} mood={cur === 'talk' && face.mood !== 'normal' ? face.mood : giftedToday || h >= C.social.maxHearts - 1 ? 'smile' : 'normal'} />
-        </div>
-        <TalkStyles />
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          <Chip color={giftedToday ? '#9fe39a' : '#ffd166'}>{giftedToday ? '🎁 Đã tặng quà hôm nay' : '🎁 Chưa tặng quà hôm nay'}</Chip>
-          <Chip color={req ? '#ffd166' : '#9fe39a'}>{req ? '📋 Có việc nhờ chưa giao' : '✓ Không có việc nhờ'}</Chip>
-        </div>
-      </div>
+      <TalkStyles />
+      <style>{`
+        .vrpg-npc { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 16px; align-items: start; }
+        .vrpg-npc-side { display: grid; gap: 10px; justify-items: stretch; }
+        .vrpg-npc-face { display: flex; justify-content: center; padding: 6px; border-radius: 12px; background: radial-gradient(circle at 50% 30%, #3a2f1c, #17130e); border: 1px solid #3a342c; }
+        .vrpg-npc-chips { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+        .vrpg-tabs { display: grid; gap: 3px; }
+        .vrpg-tabs button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+        .vrpg-tabpane { min-height: 300px; max-height: min(64vh, 560px); overflow-y: auto; padding: 2px 4px 2px 2px; }
+        @media (max-width: 640px), (max-height: 600px) {
+          .vrpg-npc { grid-template-columns: 1fr; gap: 8px; }
+          .vrpg-npc-side { grid-template-columns: auto 1fr; align-items: start; }
+          .vrpg-npc-face { grid-row: span 2; }
+          .vrpg-npc-face canvas, .vrpg-npc-face img { width: 84px !important; height: 98px !important; }
+          .vrpg-tabs { display: flex; flex-wrap: wrap; grid-column: 1 / -1; }
+          .vrpg-tabs button { width: auto; padding: 6px 8px !important; }
+          .vrpg-tabs button[aria-selected="false"] .vrpg-tab-label { display: none; }
+          .vrpg-tabpane { min-height: 0; max-height: 46vh; }
+        }
+      `}</style>
+      <div className="vrpg-npc">
+        <aside className="vrpg-npc-side">
+          <div className="vrpg-npc-face vrpg-anim" style={face.speaking && animationsOn() ? talking : undefined}>
+            <Portrait id={npc} scale={2.4} mood={cur === 'talk' && face.mood !== 'normal' ? face.mood : giftedToday || h >= C.social.maxHearts - 1 ? 'smile' : 'normal'} />
+          </div>
+          <div className="vrpg-npc-chips">
+            <Chip color={giftedToday ? '#9fe39a' : '#ffd166'}>{giftedToday ? '🎁 Đã tặng hôm nay' : '🎁 Chưa tặng hôm nay'}</Chip>
+            <Chip color={req ? '#ffd166' : '#9fe39a'}>{req ? '📋 Có việc nhờ' : '✓ Không có việc nhờ'}</Chip>
+          </div>
+          <div role="tablist" className="vrpg-tabs" aria-orientation="vertical">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                title={t.label}
+                aria-selected={cur === t.id}
+                onClick={() => setTab(t.id)}
+                style={{
+                  background: cur === t.id ? '#2e2616' : '#1d1913',
+                  color: cur === t.id ? '#ffd166' : '#cfc6b2',
+                  border: `1px solid ${cur === t.id ? '#8a6d2a' : '#2f2a22'}`,
+                  borderLeft: `3px solid ${cur === t.id ? '#ffd166' : 'transparent'}`,
+                  padding: '7px 10px',
+                  fontFamily: 'inherit',
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  borderRadius: 7,
+                }}
+              >
+                <span aria-hidden>{t.icon}</span>
+                <span className="vrpg-tab-label" style={{ flex: 1 }}>{t.label}</span>
+                {t.badge && <span style={{ color: '#ff9f6a', fontWeight: 700 }}>{t.badge}</span>}
+              </button>
+            ))}
+          </div>
+        </aside>
 
-      <style>{`@media (max-width: 560px), (max-height: 600px) { .vrpg-tabs { margin: 6px 0 !important; } .vrpg-tabs button { padding: 6px 7px !important; } .vrpg-tabs button[aria-selected="false"] .vrpg-tab-label { display: none; } .vrpg-tabpane { min-height: 0 !important; } }`}</style>
-      <div role="tablist" className="vrpg-tabs" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '10px 0 10px', borderBottom: '1px solid #3a342c' }}>
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            title={t.label}
-            aria-selected={cur === t.id}
-            onClick={() => setTab(t.id)}
-            style={{
-              background: cur === t.id ? '#2a2418' : 'transparent',
-              color: cur === t.id ? '#ffd166' : '#bfb6a3',
-              border: 'none',
-              borderBottom: `2px solid ${cur === t.id ? '#ffd166' : 'transparent'}`,
-              padding: '7px 9px',
-              fontFamily: 'inherit',
-              fontSize: 13,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              borderRadius: '6px 6px 0 0',
-            }}
-          >
-            {t.icon}
-            <span className="vrpg-tab-label"> {t.label}</span>
-            {t.badge && <span style={{ color: '#ff9f6a', marginLeft: 4, fontWeight: 700 }}>{t.badge}</span>}
-          </button>
-        ))}
-      </div>
-
-      <div className="vrpg-tabpane" style={{ minHeight: 220 }}>
+      <section className="vrpg-tabpane">
         {cur === 'talk' && <ConversationPane v={v} npc={npc} greeting={line} onChoose={onChoose} onFace={(mood, speaking) => setFace({ mood, speaking })} />}
         {cur === 'quests' && <QuestPane v={v} npc={npc} onDeliver={onDeliver} onTurnIn={onTurnIn} />}
 
@@ -386,6 +404,7 @@ export function NpcDialog({
             </div>
           </div>
         )}
+      </section>
       </div>
     </Dialog>
   );

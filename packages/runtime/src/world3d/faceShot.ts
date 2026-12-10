@@ -125,36 +125,52 @@ async function shoot(style: FaceStyle): Promise<string | null> {
 }
 
 // ── Residents ──────────────────────────────────────────────────────────────
-const asked = new Set<string>();
-const askedReal = new Set<string>();
+/** Which style each resident's portrait on screen was taken in; a changed style takes a new one. */
+const taken = new Map<string, FaceStyle>();
+const tries = new Map<string, number>();
 let chain: Promise<void> = Promise.resolve();
 
-/** Takes a resident's portrait from the model they wear in the world (once each, one at a time). Safe to call often. */
+/**
+ * Takes a resident's portrait from the model they wear in the world (once per style, one at a time). Safe to call often.
+ * The realistic style photographs the same Tripo model the resident wears; when that photograph fails the drawn bust
+ * stays (a chibi photograph would show someone the world does not) and it is tried again a few seconds later.
+ */
 export function requestNpcFace(id: string): void {
   if (typeof document === 'undefined') return;
+  const style: FaceStyle = getCharStyle() === 'real' && portraitOf(id) ? 'real' : 'chibi';
+  if (taken.get(id) === style) return;
+  taken.set(id, style); // claimed now, so the many calls while the dialog draws do not queue it again
   chain = chain.then(async () => {
     try {
-      // The realistic style: photograph the same Tripo model the resident wears in the world.
-      const real = getCharStyle() === 'real' ? portraitOf(id) : null;
-      if (real && !askedReal.has(id)) {
-        const url = await photograph(async (s) => ((await s.models.load(`real:${real.file}`, `${base()}characters/${real.file}.glb`)) ? instance(s, `real:${real.file}`) : null), 144, 168, real);
-        if (url) {
-          askedReal.add(id);
-          setNpcFace(id, url);
-          return;
+      let url: string | null = null;
+      if (style === 'real') {
+        const real = portraitOf(id)!;
+        url = await photograph(async (s) => ((await s.models.load(`real:${real.file}`, `${base()}characters/${real.file}.glb`)) ? instance(s, `real:${real.file}`) : null), 144, 168, real);
+      } else {
+        const look = KAY_LOOKS[id];
+        if (look) {
+          const key = `kay:${look.char}`;
+          url = await photograph(async (s) => ((await s.models.load(key, (KAY_CHAR_URLS as Record<string, string>)[look.char])) ? instance(s, key, look.tint) : null), 144, 168, FRAME.chibi);
         }
       }
-      const look = KAY_LOOKS[id];
-      if (asked.has(id) || !look) return;
-      asked.add(id);
-      const key = `kay:${look.char}`;
-      const url = await photograph(async (s) => ((await s.models.load(key, (KAY_CHAR_URLS as Record<string, string>)[look.char])) ? instance(s, key, look.tint) : null), 144, 168, FRAME.chibi);
       if (url) setNpcFace(id, url);
-      else asked.delete(id);
+      else retry(id);
     } catch (e) {
       console.warn('[starlight-world] portrait unavailable, keeping the drawn one', id, e);
+      retry(id);
     }
   });
+}
+
+function retry(id: string): void {
+  const n = (tries.get(id) ?? 0) + 1;
+  tries.set(id, n);
+  // stays claimed meanwhile, so the dialog's redraws do not ask again at once
+  if (n < 3)
+    window.setTimeout(() => {
+      taken.delete(id);
+      requestNpcFace(id);
+    }, 4000 * n);
 }
 
 /** Takes the portrait for this style (once; a changed style takes a new one). Safe to call often. */
