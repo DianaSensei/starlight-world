@@ -25,11 +25,17 @@ async function main(): Promise<void> {
   let zoom = Number(q.get('zoom') ?? 1);
   let night = Number(q.get('night') ?? 0);
   let rain = Number(q.get('rain') ?? 0);
+  let snow = Number(q.get('snow') ?? 0);
+  let sun = Number(q.get('sun') ?? 0);
+  let season = Number(q.get('season') ?? 0);
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {
     keys.add(e.key.toLowerCase());
     if (e.key === 'n') night = night ? 0 : 1;
     if (e.key === 'r') rain = rain ? 0 : 1;
+    if (e.key === 't') snow = snow ? 0 : 1;
+    if (e.key === 'g') sun = sun ? 0 : 1;
+    if (e.key === 'z') season = (season + 1) % 4;
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   addEventListener('wheel', (e) => (zoom = Math.max(0.4, Math.min(3, zoom * (e.deltaY > 0 ? 0.9 : 1.1)))));
@@ -65,6 +71,9 @@ async function main(): Promise<void> {
     if (keys.has('e')) turn += dt;
     setZoom(zoom);
     sc.update(undefined);
+    sc.setGroundWeather({ wet: rain, snow, sun });
+    sc.setSky(rain ? 0.8 : 0.3, () => rain * 0.8);
+    sc.setSeason(season);
     sc.begin();
     const t = now / 1000;
     const anim = (): Anim => {
@@ -77,7 +86,7 @@ async function main(): Promise<void> {
     mons.forEach(([id, sprite, m], i) => sc.character(`m:${id}`, sc.monsterSig(id), sc.monster(id, sprite, m), tx0 + i * 2.4, ty0 + 3, { ...anim(), state: doing === 'swing' ? 'act' : undefined }, { heading: 0.8 }));
     sc.render(tx, ty, host.clientWidth, host.clientHeight, night, rain, now / 1000, turn);
     const st = sc.stage.stats();
-    hud.textContent = `${sc.backend}  built ${(built / 1000).toFixed(1)}s\nfps ${st.fps.toFixed(0)}  draw ${st.drawCalls}  meshes ${st.activeMeshes}\ntile ${tx.toFixed(1)},${ty.toFixed(1)} turn ${turn.toFixed(2)} zoom ${zoom.toFixed(2)}\nnight ${night} rain ${rain}   WASD QE wheel N R 1-5 ${doing}`;
+    hud.textContent = `${sc.backend}  built ${(built / 1000).toFixed(1)}s\nfps ${st.fps.toFixed(0)}  draw ${st.drawCalls}  meshes ${st.activeMeshes}\ntile ${tx.toFixed(1)},${ty.toFixed(1)} turn ${turn.toFixed(2)} zoom ${zoom.toFixed(2)}\nnight ${night} rain ${rain}   WASD QE wheel N R T G Z 1-5 ${doing}  snow ${snow} sun ${sun} season ${season}`;
     requestAnimationFrame(frame);
   };
   frame();

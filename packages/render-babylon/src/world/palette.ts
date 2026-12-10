@@ -9,8 +9,11 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { rgb } from './colour.js';
 
-/** Point lights the lit materials can use at once, next to the sun, the fill and the sky. */
-export const MAX_LIGHTS_PER_MATERIAL = 12;
+/** Lights a lit material can use at once (the sun, the fill, the sky and the warm point lights). WebGPU gives each light a uniform buffer and allows fewer. */
+export let MAX_LIGHTS_PER_MATERIAL = 12;
+export const setMaxLights = (n: number): void => {
+  MAX_LIGHTS_PER_MATERIAL = n;
+};
 
 /** A material's look in the terms the figures are described in. */
 export interface LookSpec {
@@ -56,6 +59,7 @@ export class Palette {
       m.roughness = 0.88;
       m.maxSimultaneousLights = MAX_LIGHTS_PER_MATERIAL;
       m.backFaceCulling = true;
+      m.metadata = { palette: true };
       make(m);
       this.cache.set(key, m);
     }
@@ -124,6 +128,7 @@ export class Palette {
   /** Cut-out leaves: a texture with ragged edges and gaps, lit on both sides, tinted. */
   leaves(canvas: HTMLCanvasElement, key: string, tint = 0xffffff): PBRMaterial {
     return this.get(`leaf${key}:${tint}`, (m) => {
+      m.metadata = { palette: false };
       m.albedoColor = rgb(tint);
       m.albedoTexture = canvasTexture(this.scene, canvas);
       m.albedoTexture.hasAlpha = true;
@@ -138,6 +143,7 @@ export class Palette {
   /** A painted card with a cut-out silhouette (a tree), lit from both sides. */
   billboard(canvas: HTMLCanvasElement, key: string): PBRMaterial {
     return this.get(`bb${key}`, (m) => {
+      m.metadata = { palette: false };
       const t = canvasTexture(this.scene, canvas);
       t.wrapU = Texture.CLAMP_ADDRESSMODE;
       t.wrapV = Texture.CLAMP_ADDRESSMODE;

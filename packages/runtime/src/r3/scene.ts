@@ -28,6 +28,10 @@ import { liteMode, scale3d } from '../quality';
 import { buildDecor, type Duck } from './decor';
 import { setKit } from './ctx';
 import { Farm3D } from './farm';
+import { GroundWeather, type GroundWeatherTarget } from './weather';
+import { SurfaceWeather } from './surface';
+import { Sky3D } from './sky';
+import { createPost, type Post } from '@starlight/render-babylon/post';
 import { Character3D } from './character';
 import type { Anim } from '../anim';
 import { humanFactory, buildMonster, monsterSig, personSig } from './people';
@@ -43,7 +47,7 @@ import { PropBuilder, type Built, type Glow } from './props';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
-import { canvasTexture, rgb } from '@starlight/render-babylon/world/index';
+import { MAX_LIGHTS_PER_MATERIAL, canvasTexture, rgb, setMaxLights } from '@starlight/render-babylon/world/index';
 
 /** Work longer than this (ms) without handing the thread back is cut into slices while the world is built. */
 const SLICE_MS = 12;
@@ -64,7 +68,7 @@ async function pause(force = false): Promise<void> {
 }
 
 /** Warm point lights alive at once. Every lit material pays for each of them, so the nearest few are enough. */
-const MAX_LIGHTS = 8;
+let MAX_LIGHTS = 8;
 /** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
 const CULL = 52;
 
@@ -142,6 +146,25 @@ export class World3D {
   private bills = new Map<string, Bill>();
   private texOf = new WeakMap<HTMLCanvasElement, DynamicTexture>();
   private farm: Farm3D;
+  private sky: Sky3D;
+  weather: GroundWeather | null = null;
+  private surfaces = new SurfaceWeather();
+  private weatherWant: GroundWeatherTarget = { wet: 0, snow: 0, sun: 0 };
+  private skyState = { cover: 0.25, storm: (_x: number, _z: number): number => 0 };
+  private lastRender = 0;
+  private post: Post | null = null;
+  /** The season's colour mood (0 spring … 3 winter): the grade eases toward it. */
+  setSeason(season: number): void {
+    this.post?.mood(season);
+  }
+  /** What the ground should look like in this weather (the layers ease towards it). */
+  setGroundWeather(want: GroundWeatherTarget): void {
+    this.weatherWant = want;
+  }
+  /** How cloudy it is (0..1) and where it storms; the clouds follow. */
+  setSky(cover: number, storm: (x: number, z: number) => number): void {
+    this.skyState = { cover, storm };
+  }
   private shadowMat: PBRMaterial;
   private cardGeo: Mesh;
 
@@ -156,6 +179,7 @@ export class World3D {
     this.structRoot = new TransformNode('structures', stage.scene);
     this.props = new PropBuilder(kit);
     this.farm = new Farm3D(this.worldRoot);
+    this.sky = new Sky3D(this.worldRoot);
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.32 });
     this.cardGeo = CreatePlane('card', { size: 1, sideOrientation: Mesh.DOUBLESIDE }, stage.scene);
     this.cardGeo.isVisible = false;
@@ -189,6 +213,9 @@ export class World3D {
     ip.toneMappingEnabled = true;
     ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
     ip.exposure = 0.96;
+    // the sun, the fill and the sky take three of the lights a material can use
+    setMaxLights(backend === 'webgpu' ? 8 : 12);
+    MAX_LIGHTS = (backend === 'webgpu' ? 8 : 12) - 3;
     const kit = createKit(scene, stage.shadows);
     setKit(kit);
     const lite = liteMode();
@@ -198,6 +225,7 @@ export class World3D {
     // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
     await new Promise<void>((r) => setTimeout(r, 50));
     const s = new World3D(canvas, stage, kit, backend, world);
+    s.post = createPost(scene, stage.camera, { exposure: 0.96, lite });
     sliceStart = performance.now();
     await pause(true);
     await s.buildGround();
@@ -209,6 +237,7 @@ export class World3D {
     try {
       const w = host.clientWidth || 800;
       const h = host.clientHeight || 600;
+      s.weather?.prime(true); // the weather layers' shaders too
       s.render(12, 14, w, h, 0, 0, 0);
       await pause(true);
       s.render(12, 14, w, h, 1, 1, 0);
@@ -217,6 +246,7 @@ export class World3D {
     } catch (e) {
       console.warn('[starlight-world] 3D warm-up skipped', e);
     }
+    s.weather?.prime(false);
     await pause(true);
     if (lost) {
       s.destroy();
@@ -306,6 +336,7 @@ export class World3D {
     plane.receiveShadows = true;
     plane.isPickable = false;
     plane.parent = this.worldRoot;
+    this.weather = new GroundWeather(this.worldRoot, plane as Mesh, Math.max(w.width, w.height));
     // Grass apron around the map so the edge is never a hard cut.
     const apron = CreateGround('apron', { width: w.width + 120, height: w.height + 120, subdivisions: 1 }, scene);
     apron.position.set((w.width - 1) / 2, -0.02, (w.height - 1) / 2);
@@ -321,6 +352,8 @@ export class World3D {
     if (!built) return;
     built.root.position.set(p.x + (p.w - 1) / 2, groundHeight(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2), p.y + (p.h - 1) / 2);
     built.root.parent = root;
+    this.surfaces.track(built.root);
+    this.surfaces.addCap(built.root, p.kind);
     const e: Entry = { prop: p, built, x: p.x, y: p.y, scale: 1 };
     list.push(e);
     for (const g of built.glows) this.glows.push({ g, e });
@@ -570,7 +603,7 @@ export class World3D {
       mesh.billboardMode = Mesh.BILLBOARDMODE_Y;
       mesh.isPickable = false;
       const mat = new PBRMaterial(`bill:${key}`, this.stage.scene);
-      mat.maxSimultaneousLights = 12;
+      mat.maxSimultaneousLights = MAX_LIGHTS_PER_MATERIAL;
       mat.roughness = 1;
       mat.metallic = 0;
       mat.backFaceCulling = false;
@@ -666,6 +699,12 @@ export class World3D {
     }
     this.focus.x = tx;
     this.focus.y = ty;
+    const now = performance.now();
+    const dtW = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0;
+    this.lastRender = now;
+    this.sky.update(dtW, this.skyState.cover, this.skyState.storm, tx, ty);
+    this.weather?.update(dtW, this.weatherWant);
+    if (this.weather) this.surfaces.update(this.weather.level);
     for (const c of this.tuftChunks) c.root.setEnabled((c.x - tx) ** 2 + (c.y - ty) ** 2 < (CULL / Math.min(1, getZoom()) + 12) ** 2);
     const eh = groundHeight(tx, ty);
     stage.setView(tx, ty, { turn, zoom: getZoom(), groundHeight: eh, cssWidth: cssW });
