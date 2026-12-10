@@ -17,6 +17,8 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
+import { Node } from '@babylonjs/core/node.js';
+import { SmartArray } from '@babylonjs/core/Misc/smartArray.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -129,6 +131,19 @@ export interface Watched {
   live?: { c: Character3D };
 }
 
+/** Bumped whenever any node is switched on or off, so a list of the enabled meshes knows when it is stale. */
+let enabledChanges = 0;
+let countingEnabled = false;
+function countEnabledChanges(): void {
+  if (countingEnabled) return;
+  countingEnabled = true;
+  const setEnabled = Node.prototype.setEnabled;
+  Node.prototype.setEnabled = function (this: Node, value: boolean): void {
+    if (this.isEnabled(false) !== value) enabledChanges++;
+    setEnabled.call(this, value);
+  };
+}
+
 export class Scene3D {
   private entries: Entry[] = [];
   private structEntries: Entry[] = [];
@@ -185,6 +200,21 @@ export class Scene3D {
     readonly backend: Backend,
     protected readonly world: World,
   ) {
+    // Thousands of meshes sit switched off (props out of range, pooled parts) and Babylon still asks each one every frame whether it is ready: hand it only the ones that are on, and rebuild that list only when something was switched, added or removed
+    const scene = stage.scene;
+    const live = new SmartArray<AbstractMesh>(1024);
+    let listed = -1;
+    scene.onNewMeshAddedObservable.add(() => enabledChanges++);
+    scene.onMeshRemovedObservable.add(() => enabledChanges++);
+    countEnabledChanges();
+    scene.getActiveMeshCandidates = () => {
+      if (listed !== enabledChanges) {
+        listed = enabledChanges;
+        live.reset();
+        for (const m of scene.meshes) if (m.isEnabled()) live.push(m);
+      }
+      return live;
+    };
     this.worldRoot = new TransformNode('world', stage.scene);
     this.structRoot = new TransformNode('structures', stage.scene);
     this.trees = new TreeModels(kit, this.worldRoot);
