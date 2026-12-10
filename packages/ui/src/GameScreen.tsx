@@ -674,9 +674,10 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         // A tap shorter than one frame still counts: the canvas consumes this marker.
         if (!e.repeat) keysRef.current.add('tap');
       }
-    } else if (/^[1-9]$/.test(k) && fxRef.current?.skillStatus().inWilds && (village.get()?.combat.learned.length ?? 0) > 0) {
-      // In the wilds the number keys are combat skills; elsewhere they pick seeds.
-      const id = village.get()?.combat.hotbar[Number(k) - 1];
+    } else if (/^[1-9]$/.test(k) && (village.get()?.combat.hotbar[Number(k) - 1] ?? null) !== null && (village.get()?.combat.learned.length ?? 0) > 0) {
+      // A number key fires the skill in that hotbar slot, in the wilds or not (the slot works when clicked, so it works when pressed).
+      // An empty slot keeps the old job: pick that seed.
+      const id = village.get()!.combat.hotbar[Number(k) - 1];
       if (id) fxRef.current?.useSkill(id);
     } else if (/^[1-9]$/.test(k)) {
       const id = seedOptions()[Number(k) - 1];
