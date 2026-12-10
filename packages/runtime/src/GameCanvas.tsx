@@ -770,6 +770,8 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     // A browser that kills the page for memory and reloads it would build the same heavy scene again: after two such deaths, play in 2D for a while.
     let safe3d = false;
     let retry3dTimer = 0;
+    /** Failed builds in a row: a GPU that drops its context mid-load is tried again a few times, slower each time, before the game settles for 2D. */
+    let failed3d = 0;
     const guardStore = (() => {
       try {
         return localStorage;
@@ -825,6 +827,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       Scene3D.create(host3d!, world)
         .then((sc) => {
           creating3d = false;
+          failed3d = 0;
           if (!disposed) setBooting(false);
           if (disposed) return sc.destroy();
           scene3d = sc;
@@ -853,6 +856,8 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           err3d = String((e as Error)?.message ?? e).slice(0, 90);
           console.warn('[starlight-world] 3D unavailable, drawing in 2D', e);
           renderer.floatText(`3D không khởi động (${err3d.slice(0, 60)}) — đang vẽ 2D`, '#ff9f8a', player, true);
+          const wait = [4000, 10_000, 25_000][failed3d++];
+          if (!disposed && wait !== undefined && /context/i.test(err3d)) window.setTimeout(() => !disposed && !scene3d && !creating3d && start3d(false), wait);
         });
     };
     if (host3d && !off3d) start3d(true);
@@ -1809,8 +1814,11 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         // Setting changed: start the new policy from its best scale.
         mode = live.current.qualityMode;
         quality = initialQuality();
-        renderer.build(fixedScale(mode) || scales[0]);
+        const next = fixedScale(mode) || scales[0];
         applyStyle();
+        // The 3D world sets its own resolution: a mode that lands on the scale already built costs nothing, and rebuilding anyway on every click is what drained the GPU
+        if (next === renderer.scale) return;
+        renderer.build(next);
         resize();
         justRebuilt = true;
         return;
@@ -1835,8 +1843,8 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           renderer.build(forced);
           resize();
         }
-      } else if (intervalMs < 500 && !justRebuilt) {
-        // Gaps over 0.5 s are a tab switch or a breakpoint, not render cost; a slow
+      } else if (!renderer.scene3d && intervalMs < 500 && !justRebuilt) {
+        // The 3D world sets its own resolution, so only the 2D drawing steps down here. Gaps over 0.5 s are a tab switch or a breakpoint, not render cost; a slow
         // machine's 100 ms frames are exactly what this must see.
         const prev = quality.level;
         quality = stepQuality(quality, work, intervalMs, scales.length);
