@@ -10,7 +10,7 @@ Status: repository scaffold. Game code, content and docs are being moved in from
 | --- | --- |
 | `packages/sim` | Rules engine, pure TypeScript, no DOM |
 | `packages/content` | Story and game data (JSON), schema and validator |
-| `packages/runtime` | PixiJS + `@pixi/3d` renderer and loaders |
+| `packages/runtime` | Canvas 2D renderer, Babylon.js 3D world (`world3d/`), loaders |
 | `packages/ui` | React HUD and panels |
 | `packages/platform` | Storage/HTTP interface and adapters (browser, DevTool plugin) |
 | `apps/web` | Standalone browser/desktop build |

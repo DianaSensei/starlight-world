@@ -124,7 +124,7 @@ export interface Watched {
   z: number;
 }
 
-export class World3D {
+export class Scene3D {
   private entries: Entry[] = [];
   private structEntries: Entry[] = [];
   private lights: PointLight[] = [];
@@ -196,7 +196,7 @@ export class World3D {
     }
   }
 
-  static async create(host: HTMLElement, world: World): Promise<World3D> {
+  static async create(host: HTMLElement, world: World): Promise<Scene3D> {
     const canvas = document.createElement('canvas');
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
     host.appendChild(canvas);
@@ -224,7 +224,7 @@ export class World3D {
     await Promise.race([Promise.all([loadWorldModels(kit), loadFigures(kit)]), new Promise((r) => setTimeout(r, 12_000))]);
     // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
     await new Promise<void>((r) => setTimeout(r, 50));
-    const s = new World3D(canvas, stage, kit, backend, world);
+    const s = new Scene3D(canvas, stage, kit, backend, world);
     s.post = createPost(scene, stage.camera, { exposure: 0.96, lite });
     sliceStart = performance.now();
     await pause(true);

@@ -1,4 +1,5 @@
 /** The rigged models and how they are loaded: the hero, the KayKit figures and their shared clips, farm animals (inlined), and the realistic set of residents and bosses (fetched when needed). */
+import { MODELS, REAL_MONSTERS } from './realData';
 import { getCharStyle } from './style';
 import animUrl from '../kay/anim.glb?inline';
 import barbarianUrl from '../kay/Barbarian.glb?inline';
@@ -25,7 +26,7 @@ export const HERO_KEY = 'hero:m';
 export const animalKey = (k: string): string => `animal:${k}`;
 const realKey = (file: string): string => `real:${file}`;
 
-const KAY_CHAR_URLS = { Skeleton_Mage: skMageUrl, Skeleton_Minion: skMinionUrl, Skeleton_Rogue: skRogueUrl, Skeleton_Warrior: skWarriorUrl, Knight: knightUrl, Mage: mageUrl, Barbarian: barbarianUrl, Rogue: rogueUrl, Rogue_Hooded: rogueHoodedUrl, Ranger: rangerUrl };
+export const KAY_CHAR_URLS = { Skeleton_Mage: skMageUrl, Skeleton_Minion: skMinionUrl, Skeleton_Rogue: skRogueUrl, Skeleton_Warrior: skWarriorUrl, Knight: knightUrl, Mage: mageUrl, Barbarian: barbarianUrl, Rogue: rogueUrl, Rogue_Hooded: rogueHoodedUrl, Ranger: rangerUrl };
 export const ANIMAL_URLS = { chicken, cow, pig, sheep } as const;
 /** Body length in tiles (the larger of width and depth, so it holds whichever way the model faces). */
 export const ANIMAL_LENGTH: Record<keyof typeof ANIMAL_URLS, number> = { cow: 1.05, sheep: 0.78, pig: 0.78, chicken: 0.42 };
@@ -38,51 +39,9 @@ export async function loadFigures(kit: Kit): Promise<void> {
   await Promise.all(jobs);
 }
 
-const MODELS: Record<string, { file: string; scale: number; still?: boolean; old?: boolean }> = {
-  // Zeph, the talking seed (canon: no arms or legs, about knee high next to the hoe): a still model, animated in code.
-  zeph: { file: 'ZephSeed', scale: 0.75, still: true },
-  healer: { file: 'Ilva', scale: 1.52 },
-  guard: { file: 'Kael', scale: 1.78 },
-  lira: { file: 'Lira', scale: 1.42 },
-  valdor: { file: 'Valdor', scale: 1.62 },
-  isolde: { file: 'Isolde', scale: 1.62 },
-  rook: { file: 'Rook', scale: 1.68 },
-  neris: { file: 'Neris', scale: 1.62 },
-  skadira: { file: 'Skadira', scale: 1.65 },
-  merchant: { file: 'Mira', scale: 1.6 },
-  // The guardians: huge (the story calls them "rất lớn"). Veyra (the serpent of stone and roots), Naiya (in her basin)
-  // and Ordun (chained to the machine) are still models animated in code; Kalrath, the ember dragon-man, has a rig.
-  veyra: { file: 'Veyra', scale: 1.8, still: true },
-  naiya: { file: 'Naiya', scale: 1.9, still: true },
-  ordun: { file: 'Ordun', scale: 3, still: true },
-  kalrath: { file: 'Kalrath', scale: 2.6 },
-  // Tripo set (24 clips, 30k triangles, 2026-12-06): the villagers who had no realistic model yet.
-  farmer: { file: 'Pell', scale: 1.65 },
-  smith: { file: 'Borra', scale: 1.78 },
-  herbalist: { file: 'Thessa', scale: 1.6 },
-  hermit: { file: 'Orrin', scale: 1.6 },
-  miner: { file: 'Tor', scale: 1.7 },
-  builder: { file: 'Bram', scale: 1.78 },
-  hunter: { file: 'Sera', scale: 1.65 },
-  fisher: { file: 'Pip', scale: 1.62 },
-  baker: { file: 'Marta', scale: 1.55 },
-  nomad: { file: 'Zahir', scale: 1.72 },
-};
 
-export const REAL_MONSTERS: Record<string, { file: string; base: number; still?: boolean }> = {
-  ember_eater: { file: 'EmberEater', base: 2.2 },
-  bog_matron: { file: 'BogMatron', base: 2.6 },
-  crag_titan: { file: 'CragTitan', base: 2.15 },
-  cinder_lord: { file: 'CinderLord', base: 2.2 },
-  frost_queen: { file: 'FrostQueen', base: 1.4 },
-  slime_king: { file: 'SlimeKing', base: 1.0 },
-  // The four-legged ones have no rig (a biped skeleton does not fit them): still models that fight in code (buildBeast).
-  // The drake is a boss at content scale 1.7 (about 3.2 high, twice the heroes and above the others), the alpha wolf at 1.7 is a big wolf (1.5 to the head).
-  ember_drake: { file: 'EmberDrake', base: 1.9, still: true },
-  alpha_wolf: { file: 'AlphaWolf', base: 0.9, still: true },
-};
 
-const base = (): string => (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+export const base = (): string => (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
 const failed = new Set<string>();
 const loadingReal = new Map<string, Promise<boolean>>();
 
@@ -98,7 +57,6 @@ function fetchReal(kit: Kit, file: string): void {
   );
 }
 
-export const realModel = (who: string) => MODELS[who];
 /** Whether `who` is drawn with a realistic model right now. */
 export const realReady = (kit: Kit, who: string): boolean => getCharStyle() === 'real' && !!MODELS[who] && kit.models.has(realKey(MODELS[who].file));
 export const realFileKey = (who: string): string => realKey(MODELS[who].file);

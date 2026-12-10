@@ -2,7 +2,6 @@
  * Who stands where: picks the figure for a resident, the hero, a creature or a monster from what has loaded (the
  * realistic model, the KayKit figure, or the one built from primitives), and the clips a boss uses for each attack.
  */
-import type { ClipWant } from '@starlight/render-babylon/clips';
 import type { Anim } from '../anim';
 import { add } from './build';
 import { Character3D } from './character';
@@ -12,7 +11,8 @@ import { buildHuman, type HumanSpec } from './human';
 import { buildKayHuman, buildKayMonster } from './kayHuman';
 import { KAY_LOOKS, hasKayMonster } from './kayData';
 import { buildCodeMonster } from './codeMonsters';
-import { HERO_KEY, REAL_MONSTERS, monsterFileKey, monsterKey, monsterReady, realFileKey, realModel, realReady, styleKey } from './rigAssets';
+import { MODELS, REAL_MONSTERS, monsterClip } from './realData';
+import { HERO_KEY, monsterFileKey, monsterKey, monsterReady, realFileKey, realReady, styleKey } from './rigAssets';
 import { buildBeast, buildRig, buildStatic } from './rigged';
 import { getCharStyle } from './style';
 
@@ -21,43 +21,8 @@ const CREATURES: Record<string, string> = { hen: 'chicken', frog: 'frog' };
 /** The hero is an ordinary young adult among the villagers (their heights run 1.4 to 1.8), not the tallest. */
 const HERO_HEIGHT = 1.55;
 
-/** The clips for each attack the game has (combat.json `type`), with the seconds the whole move takes (wind-up and strike). */
-const ATTACK: Record<string, { clips: readonly string[]; dur: number }> = {
-  swing: { clips: ['attack', 'swordSlash'], dur: 1.0 },
-  slam: { clips: ['skillQuake', 'heavyAttack'], dur: 1.4 },
-  bolt: { clips: ['skillProjectile', 'staffCast'], dur: 1.2 },
-  volley: { clips: ['skillBlast', 'skillProjectile'], dur: 1.4 },
-  summon: { clips: ['skillPowerUp', 'castBuff'], dur: 1.6 },
-  charge: { clips: ['sprint', 'run'], dur: 0.9 },
-  pounce: { clips: ['jump', 'kick'], dur: 0.9 },
-  // The new boss moves: ground markers and rings are cast with a power-up or a quake, a cone is breathed or blasted out, a line is struck down.
-  rain: { clips: ['skillPowerUp', 'castBuff', 'skillBlast'], dur: 1.4 },
-  line: { clips: ['heavyAttack', 'skillQuake', 'attack'], dur: 1.2 },
-  nova: { clips: ['skillQuake', 'skillPowerUp', 'heavyAttack'], dur: 1.2 },
-  cone: { clips: ['skillBlast', 'skillProjectile', 'staffCast'], dur: 1.3 },
-};
-const first = (names: readonly string[], has: (c: string) => boolean): string => names.find(has) ?? names[names.length - 1];
-
-/** Which clip plays for what the monster is doing. */
-export function monsterClip(a: Anim, has: (c: string) => boolean): ClipWant {
-  switch (a.state) {
-    case 'dead':
-      return { name: 'death', once: true, key: 'dead', dur: 1.2 };
-    case 'stagger':
-      return { name: first(['hit', 'stunned'], has), once: true, key: `hit:${Math.floor(a.time * 4)}`, dur: 0.6 };
-    case 'windup':
-    case 'act': {
-      const m = ATTACK[a.atk ?? 'swing'] ?? ATTACK.swing;
-      return { name: first(m.clips, has), once: true, key: `atk:${a.atk}`, dur: m.dur };
-    }
-    default:
-      return a.moving ? { name: 'run', once: false } : { name: first(['combatIdle', 'idle'], has), once: false };
-  }
-}
-
-
 function buildReal(who: string): Character3D | null {
-  const m = realModel(who);
+  const m = MODELS[who];
   if (!m) return null;
   return m.still ? buildStatic(realFileKey(who), m.scale) : buildRig(realFileKey(who), { scale: m.scale, npc: true });
 }
@@ -115,3 +80,14 @@ export function buildMonster(id: string, sprite: string, m: number): Character3D
 }
 
 void (null as unknown as Anim);
+
+/** The height of `who` in world units when a realistic model stands in the world, for tags and bubbles; undefined for the older figures, which keep the default. */
+export function realHeightOf(who: string): number | undefined {
+  const m = MODELS[who];
+  if (!m || m.old) return undefined;
+  try {
+    return realReady(K(), who) ? m.scale : undefined;
+  } catch {
+    return undefined; // no 3D scene yet
+  }
+}
