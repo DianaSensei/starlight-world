@@ -52,6 +52,8 @@ Mẹo và bẫy lấy từ `common-problems.md` mục E và `client-architecture
 | KTX2 cho texture | Chưa |
 | Đo ở kịch bản đông nhất, trên máy yếu nhất | Chưa: mới đo trên Mac Retina |
 
+Đo GPU ngày 10/12 (Mac M1 Pro, cảnh làng, canvas 2328×1375, timer query): mức 2 (có SSAO) 17,5–21,9 ms GPU, mức 1 (bloom, không SSAO) 8,7 ms, mức 0 8,3 ms; bóng đổ dưới 1 ms. SSAO là phần đắt nhất nên nút "Đồ hoạ: Nhẹ máy" tắt SSAO (mức 1); các chế độ khác giữ nguyên. Chưa đo trên máy yếu thật.
+
 Quyết định ngày 10/12: không tự hạ đồ họa theo FPS (đã bỏ bộ điều tiết); chất lượng là lựa chọn của người chơi. Chế độ lite chỉ bật sau khi trình duyệt bị chết vì bộ nhớ.
 
 ## 4. Việc tiếp theo, theo thứ tự

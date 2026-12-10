@@ -746,6 +746,8 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     let quality = initialQuality();
     let mode = live.current.qualityMode;
     const fixedScale = (m: RenderQuality) => (m === 'pixel' ? PIXEL_SCALE : m === 'sharp' ? nativeScale(window.devicePixelRatio || 1) : m === 'fast' ? 1 : 0);
+    /** The costly extras by graphics mode: the light mode drops the contact shading (SSAO), which cost 9–13 ms of GPU a frame in the village. */
+    const extrasFor = (m: RenderQuality): 1 | 2 => (m === 'fast' ? 1 : 2);
     /** Pixel style: drawn at half size and enlarged without smoothing, so every art pixel is a chunky square. */
     const applyStyle = () => {
       canvas.style.imageRendering = mode === 'pixel' ? 'pixelated' : 'auto';
@@ -832,6 +834,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           if (disposed) return sc.destroy();
           scene3d = sc;
           renderer.scene3d = sc;
+          sc.forceExtras(extrasFor(mode));
           const canvas3d = sc.canvas;
           canvas3d.addEventListener('webglcontextlost', (e) => {
             e.preventDefault(); // ask the browser to give the context back
@@ -1816,6 +1819,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         quality = initialQuality();
         const next = fixedScale(mode) || scales[0];
         applyStyle();
+        renderer.scene3d?.forceExtras(extrasFor(mode));
         // The 3D world sets its own resolution: a mode that lands on the scale already built costs nothing, and rebuilding anyway on every click is what drained the GPU
         if (next === renderer.scale) return;
         renderer.build(next);
