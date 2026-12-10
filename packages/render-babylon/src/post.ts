@@ -14,6 +14,8 @@ import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
 import { ImageProcessingPostProcess } from '@babylonjs/core/PostProcesses/imageProcessingPostProcess.js';
 import { FxaaPostProcess } from '@babylonjs/core/PostProcesses/fxaaPostProcess.js';
 import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess.js';
+import { GlowLayer } from '@babylonjs/core/Layers/glowLayer.js';
+import '@babylonjs/core/Layers/effectLayerSceneComponent.js';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
@@ -114,6 +116,9 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   ip.toneMappingType = 1; // ACES
   ip.exposure = o.exposure;
   const tone = new ImageProcessingPostProcess('tone', 1, camera, undefined, engine, false, Constants.TEXTURETYPE_HALF_FLOAT, ip);
+  // Lanterns, windows and forge mouths bleed light into their surroundings (Pixi's bloom, threshold 1.15).
+  const glowLayer = o.lite ? null : new GlowLayer('glow', scene, { mainTextureSamples: 1, blurKernelSize: 24 });
+  if (glowLayer) glowLayer.intensity = 0.55;
   const post: PostProcess[] = [tone];
   const cur: number[] = [...MOODS[0]];
   let grade: PostProcess | null = null;
@@ -147,6 +152,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       hue[0] = cur[4];
     },
     dispose() {
+      glowLayer?.dispose();
       for (const p of post) p.dispose(camera);
     },
   };
