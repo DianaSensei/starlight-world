@@ -40,12 +40,12 @@ function lift(m: Material | null): Material | null {
 
 const RIM = new Color3(1, 0.93, 0.7);
 const layers = new WeakMap<object, HighlightLayer>();
-/** One highlight layer for the scene: a crisp stroke, a couple of pixels wide, at half resolution. */
+/** One highlight layer for the scene: a thin stroke, just enough to notice, at half resolution (a blur size of 0.5 drew a halo about four times as wide). */
 function rimLayer(): HighlightLayer {
   const scene = K().scene;
   let l = layers.get(scene);
   if (!l) {
-    l = new HighlightLayer('rim', scene, { blurHorizontalSize: 0.5, blurVerticalSize: 0.5, mainTextureRatio: 0.5, isStroke: true });
+    l = new HighlightLayer('rim', scene, { blurHorizontalSize: 0.15, blurVerticalSize: 0.15, mainTextureRatio: 0.5, isStroke: true });
     l.innerGlow = false;
     layers.set(scene, l);
   }
