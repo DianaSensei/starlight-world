@@ -149,3 +149,12 @@ Vì chủ dự án bỏ phương án dự phòng Pixi, giai đoạn 4 làm luôn
 - Bản build plugin 30 MB một file (14 MB gzip): GLB inline chiếm phần lớn; Babylon không còn tải gì từ CDN (bộ giải nén meshopt đi kèm).
 - Chưa làm (có đo thì mới làm): SSAO (Pixi có), mờ cây bằng thuộc tính theo instance thay cho nhân bản vật liệu, thin instance cho thẻ cây, LOD và KTX2 cho nhân vật (hiện 30k tam giác, 1 vật liệu, bản đồ 1024, chưa LOD; ngân sách đích: LOD0 15–25k), WebGPU.
 - WebGPU: khung hình phải bọc trong `beginFrame/endFrame` khi game tự lái vòng lặp (đã làm). Trang thử WebGPU vẫn ra màn hình trống dù không còn lỗi trong console và có công việc GPU; WebGL2 là mặc định nên để lại, điều tra khi cần.
+
+### Sau khi chơi thử (2026-12-10): giảm giật, cây theo lô, SSAO, viền cho người bị che
+Người chơi thấy giật (54 FPS, 2× độ phân giải, 2.000 draw call ban đêm). Đã sửa:
+- Tắt MSAA của engine (đã có FXAA), trần điểm ảnh 3D 4,5 M → 3,2 M, 4 đèn điểm thay vì 8 (mỗi đèn tính trên mọi vật liệu), vùng đổ bóng 34 → 28 ô.
+- Cây vẽ tay thành 12 lô thin instance (theo kiểu tranh) thay vì 1.000 mesh; mỗi instance mang góc xoay theo camera và ghi lại khi xoay góc nhìn. Cây đang mờ rời lô và vẽ bằng một mesh riêng có vật liệu trong suốt. Ban đêm cây có ánh sáng riêng của màu nó (thông không còn đen kịt).
+- Bloom và SSAO (half-res, 8 mẫu) không còn bật cứng: bộ điều tốc đo khoảng thời gian khung hình mỗi 3 giây, đủ dư (≥ 57 FPS) thì bật dần (bloom, rồi SSAO), chậm thì tắt và giữ tắt 1 phút. Máy yếu sẽ không thấy SSAO; đây là ý định.
+- Người, quái bị prop mờ che có viền sáng nhẹ (`HighlightLayer`, nét liền) để còn nhận ra.
+- Bẫy: `Mesh.clone()` dùng chung bộ đệm thin instance với bản gốc, nên mọi lô sẽ vẽ cùng một dữ liệu. Mỗi lô tự tạo thẻ riêng.
+- Bẫy: trang thử phải gọi `setElevation` như `GameCanvas`, không thì prop nằm dưới đồi.

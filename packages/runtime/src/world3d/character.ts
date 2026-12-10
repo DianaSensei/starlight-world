@@ -2,9 +2,12 @@
  * A figure in the world: a root the scene moves, a yaw node that turns to its heading, and an `animate` the game calls
  * every frame with what the figure is doing. Figures are built from primitives (people, monsters) or from rigged models.
  */
+import { HighlightLayer } from '@babylonjs/core/Layers/highlightLayer.js';
+import '@babylonjs/core/Layers/effectLayerSceneComponent.js';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { Material } from '@babylonjs/core/Materials/material.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Anim } from '../anim';
@@ -33,6 +36,20 @@ function lift(m: Material | null): Material | null {
   }
   lifted.set(m, out);
   return out;
+}
+
+const RIM = new Color3(1, 0.93, 0.7);
+const layers = new WeakMap<object, HighlightLayer>();
+/** One highlight layer for the scene: a crisp stroke, a couple of pixels wide, at half resolution. */
+function rimLayer(): HighlightLayer {
+  const scene = K().scene;
+  let l = layers.get(scene);
+  if (!l) {
+    l = new HighlightLayer('rim', scene, { blurHorizontalSize: 0.5, blurVerticalSize: 0.5, mainTextureRatio: 0.5, isStroke: true });
+    l.innerGlow = false;
+    layers.set(scene, l);
+  }
+  return l;
 }
 
 export class Character3D {
@@ -71,6 +88,19 @@ export class Character3D {
     this.flashMode = mode;
     const m = mode === 'hit' ? M({ baseColor: 0xffffff, emissive: { color: 0xffffff, strength: 1.4 } }) : mode === 'wind' ? M({ baseColor: 0xff7060, emissive: { color: 0xff3020, strength: 1.2 } }) : null;
     for (const e of this.meshes) e.mesh.material = m ?? e.mat;
+  }
+
+  private outlined = false;
+  /** A light rim around the whole figure, so someone standing behind a faded tree or roof still reads as someone. */
+  setOutline(on: boolean): void {
+    if (on === this.outlined) return;
+    this.outlined = on;
+    const hl = rimLayer();
+    for (const e of this.meshes) {
+      if (on) {
+        if (e.mesh.getClassName() === 'Mesh') hl.addMesh(e.mesh as Mesh, RIM, true);
+      } else hl.removeMesh(e.mesh as Mesh);
+    }
   }
 
   dispose(): void {

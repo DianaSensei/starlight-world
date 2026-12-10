@@ -2,7 +2,8 @@
  * Dev page for the Babylon world: the real village, free camera. WASD move, Q/E turn the view, wheel zoom,
  * N night, R rain. Query: ?renderer=webgl|webgpu, ?x=&y= start tile.
  */
-import { setZoom } from '@starlight/sim/world/iso';
+import { setElevation, setZoom } from '@starlight/sim/world/iso';
+import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
 import { buildVillage } from '@starlight/sim/world/world';
 import { Scene3D } from '@starlight/runtime/world3d/scene';
 import type { Anim } from '@starlight/runtime/anim';
@@ -13,6 +14,7 @@ const hud = document.getElementById('hud') as HTMLDivElement;
 const q = new URLSearchParams(location.search);
 
 async function main(): Promise<void> {
+  setElevation(hasHills ? elevationAt : null); // the game does this before it builds the 3D world
   const world = buildVillage();
   const t0 = performance.now();
   const sc = await Scene3D.create(host, world);
@@ -51,6 +53,9 @@ async function main(): Promise<void> {
     if (e.key === '3') doing = 'run';
     if (e.key === '4') doing = 'swing';
     if (e.key === '5') doing = 'hurt';
+    if (e.key === '8') sc.forceExtras(0);
+    if (e.key === '9') sc.forceExtras(1);
+    if (e.key === '0') sc.forceExtras(2);
   });
   let last = performance.now();
   const frame = (): void => {

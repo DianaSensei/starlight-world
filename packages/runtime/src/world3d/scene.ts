@@ -31,7 +31,7 @@ import { Farm3D } from './farm';
 import { GroundWeather, type GroundWeatherTarget } from './weather';
 import { SurfaceWeather } from './surface';
 import { Sky3D } from './sky';
-import { createPost, type Post } from '@starlight/render-babylon/post';
+import { createPost, type ExtrasLevel, type Post } from '@starlight/render-babylon/post';
 import { Character3D } from './character';
 import type { Anim } from '../anim';
 import { humanFactory, buildMonster, monsterSig, personSig } from './people';
@@ -44,6 +44,7 @@ import type { Content } from '@starlight/content/content';
 import { cyl } from '@starlight/render-babylon/world/index';
 import { createKit, loadWorldModels, natureKey, type Kit } from './kit';
 import { PropBuilder, type Built, type Glow } from './props';
+import { TreeBatch } from './trees';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
@@ -68,7 +69,7 @@ async function pause(force = false): Promise<void> {
 }
 
 /** Warm point lights alive at once. Every lit material pays for each of them, so the nearest few are enough. */
-let MAX_LIGHTS = 8;
+let MAX_LIGHTS = 4;
 /** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
 const CULL = 52;
 
@@ -122,6 +123,8 @@ const FADE_NEAR = 24;
 export interface Watched {
   x: number;
   z: number;
+  /** The figure, to give it a rim while a faded prop hides it. */
+  live?: { c: Character3D };
 }
 
 export class Scene3D {
@@ -140,6 +143,7 @@ export class Scene3D {
   private focus = { x: 0, y: 0 };
   private decorDucks: Duck[] = [];
   private props: PropBuilder;
+  private trees: TreeBatch;
   /** Dofus-style shadows: the side the sun misses is lit by a cool violet fill from the opposite quarter, so shadows are colour, not grey. */
   private fill: DirectionalLight;
   private live = new Map<string, Live>();
@@ -153,6 +157,13 @@ export class Scene3D {
   private skyState = { cover: 0.25, storm: (_x: number, _z: number): number => 0 };
   private lastRender = 0;
   private post: Post | null = null;
+  /** Frame-rate governor for the costly extras: the level in use, the most the machine has shown it can carry, and the frames timed so far. */
+  private extras: ExtrasLevel = 0;
+  private extrasCap: ExtrasLevel = 2;
+  private extrasUntil = 0;
+  private govSince = 0;
+  private govFrames = 0;
+  private govLast = 0;
   /** The season's colour mood (0 spring … 3 winter): the grade eases toward it. */
   setSeason(season: number): void {
     this.post?.mood(season);
@@ -177,7 +188,8 @@ export class Scene3D {
   ) {
     this.worldRoot = new TransformNode('world', stage.scene);
     this.structRoot = new TransformNode('structures', stage.scene);
-    this.props = new PropBuilder(kit);
+    this.trees = new TreeBatch(kit, this.worldRoot);
+    this.props = new PropBuilder(kit, this.trees);
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.32 });
@@ -214,8 +226,8 @@ export class Scene3D {
     ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
     ip.exposure = 0.96;
     // the sun, the fill and the sky take three of the lights a material can use
-    setMaxLights(backend === 'webgpu' ? 8 : 12);
-    MAX_LIGHTS = (backend === 'webgpu' ? 8 : 12) - 3;
+    setMaxLights(backend === 'webgpu' ? 8 : 7);
+    MAX_LIGHTS = (backend === 'webgpu' ? 8 : 7) - 3;
     const kit = createKit(scene, stage.shadows);
     setKit(kit);
     const lite = liteMode();
@@ -485,11 +497,13 @@ export class Scene3D {
         const pen = village.pens?.[p.id];
         if (pen && !pen.built) visible = false;
       }
-      if (r.isEnabled(false) !== visible) r.setEnabled(visible);
+      if (e.built.tree) e.built.tree.setVisible(visible);
+      else if (r.isEnabled(false) !== visible) r.setEnabled(visible);
       // Only resource nodes and pens change size here; covering trees fade instead (fadeCover).
       if (e.scale !== sc) {
         e.scale = sc;
-        r.scaling.setAll(sc);
+        if (e.built.tree) e.built.tree.setScale(sc);
+        else r.scaling.setAll(sc);
       }
     }
   }
@@ -653,20 +667,29 @@ export class Scene3D {
     const uz = cz / len;
     // Whoever must stay readable: the hero (strong fade), and every resident, other player and monster on screen (light fade).
     const watched: Watched[] = [];
-    for (const l of this.live.values()) if (l.used && l.c.root.isEnabled(false)) watched.push({ x: l.x, z: l.z });
+    for (const l of this.live.values()) if (l.used && l.c.root.isEnabled(false)) watched.push({ x: l.x, z: l.z, live: l });
     const others = watched.filter((l) => (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR && Math.hypot(l.x - px, l.z - pz) > 0.4);
     /** The opacity a prop at (x, z) should have: HERO_COVER_ALPHA over the hero, NPC_COVER_ALPHA over someone else, else 1. */
+    /** Whoever a prop is currently faded for: they get a rim. */
+    const covered = new Set<Watched>();
+    const heroWatch: Watched = watched.find((w) => Math.hypot(w.x - px, w.z - pz) <= 0.4) ?? { x: px, z: pz };
     const goalAt = (x: number, z: number, r = 0, back = 0): number => {
       let dx = x - px;
       let dz = z - pz;
       let along = dx * ux + dz * uz;
-      if (along > 0.1 - back && along < DUCK_ALONG && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) return HERO_COVER_ALPHA;
+      if (along > 0.1 - back && along < DUCK_ALONG && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) {
+        covered.add(heroWatch);
+        return HERO_COVER_ALPHA;
+      }
       for (const t of others) {
         dx = x - t.x;
         dz = z - t.z;
         if (Math.hypot(dx, dz) < NPC_OWN_RADIUS + r) continue; // their own workplace stays solid
         along = dx * ux + dz * uz;
-        if (along > 0.1 - back && along < NPC_ALONG && Math.abs(dx * uz - dz * ux) < NPC_ACROSS + r) return NPC_COVER_ALPHA;
+        if (along > 0.1 - back && along < NPC_ALONG && Math.abs(dx * uz - dz * ux) < NPC_ACROSS + r) {
+          covered.add(t);
+          return NPC_COVER_ALPHA;
+        }
       }
       return 1;
     };
@@ -687,6 +710,7 @@ export class Scene3D {
       d.alpha = Math.abs(goal - d.alpha) < 0.02 ? goal : d.alpha + (goal - d.alpha) * 0.18;
       for (const m of d.fades) m.set(d.alpha);
     }
+    for (const w of watched) w.live?.c.setOutline(covered.has(w));
   }
 
   /** Draws the world for a camera centred on ground point (tx, ty) in tiles. */
@@ -713,7 +737,7 @@ export class Scene3D {
     const sun = stage.sun;
     sun.position.set(tx - sun.direction.x * 90, eh - sun.direction.y * 90, ty - sun.direction.z * 90);
     sun.autoUpdateExtends = false;
-    const ext = 34 / Math.min(1, getZoom());
+    const ext = 28 / Math.min(1, getZoom());
     sun.orthoLeft = -ext;
     sun.orthoRight = ext;
     sun.orthoTop = ext;
@@ -723,11 +747,53 @@ export class Scene3D {
     const eye = isoPose(tx, ty, eh, turn).position;
     this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
     this.lighting(tx, ty, night, rain, time);
+    this.govern();
+    this.trees.setNight(night);
+    this.trees.setTurn(turn);
+    this.trees.flush();
     this.end();
     // the game drives the frames, not the engine's own loop: WebGPU only submits work between these two calls
     stage.engine.beginFrame();
     stage.scene.render();
     stage.engine.endFrame();
+  }
+
+  /** Pins the extras at a level (a test or a settings choice); the frame-rate governor then leaves them alone for the session. */
+  forceExtras(level: ExtrasLevel): void {
+    this.extras = level;
+    this.extrasCap = level;
+    this.extrasUntil = Number.POSITIVE_INFINITY;
+    this.post?.setExtras(level);
+  }
+
+  /**
+   * Bloom and contact shading cost frame time. They start off; every three seconds the average frame interval decides:
+   * room to spare (a steady 60 Hz or better) turns the next one on, a slow stretch turns the last one off and keeps it
+   * off for a minute, so a weak machine does not flicker between the two.
+   */
+  private govern(): void {
+    const now = performance.now();
+    if (this.govLast) {
+      const dt = now - this.govLast;
+      if (dt < 250) {
+        this.govFrames++;
+        if (!this.govSince) this.govSince = now;
+      }
+    }
+    this.govLast = now;
+    if (!this.govSince || now - this.govSince < 3000 || this.govFrames < 30) return;
+    const avg = (now - this.govSince) / this.govFrames;
+    this.govSince = 0;
+    this.govFrames = 0;
+    if (this.extrasUntil === Number.POSITIVE_INFINITY) return;
+    if (now > this.extrasUntil) this.extrasCap = 2;
+    if (avg > 21 && this.extras > 0) {
+      this.extras = (this.extras - 1) as ExtrasLevel;
+      this.extrasCap = this.extras;
+      this.extrasUntil = now + 60_000;
+    } else if (avg < 17.6 && this.extras < this.extrasCap) this.extras = (this.extras + 1) as ExtrasLevel;
+    else return;
+    this.post?.setExtras(this.extras);
   }
 
   /** Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over. */

@@ -117,7 +117,7 @@ export function stepQuality(q: QualityState, workMs: number, intervalMs: number,
 }
 
 /** The most pixels the 3D canvas is drawn with. Every post-effect (shadows, glow, contact shading, edge smoothing) keeps its own full-size copy, so on a big Retina window the video memory, not the CPU, ran out and the browser reloaded the page. */
-export const MAX_3D_PIXELS = 4_500_000;
+export const MAX_3D_PIXELS = 3_200_000;
 
 /** The device scale for a 3D canvas of this CSS size: the screen's own ratio (1–2), lowered only when the canvas would pass the pixel budget. */
 export function scale3d(cssW: number, cssH: number, dpr: number, lite = liteMode()): number {
