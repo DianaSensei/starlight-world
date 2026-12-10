@@ -32,3 +32,5 @@
 
 - Doors face roads: every house and barn has a door side; the doorstep tile is walkable and reaches a road within 8 steps (paved road or a short dirt footpath). The pack models have their door on +z at `turn = 0`; they used to be turned by π, hiding every door on the far side.
 
+
+13. **Mỗi cư dân có một góc của mình.** Quanh chỗ làm của mỗi người (Pell: thùng giống và thùng chứa; Pip: ghế, thùng mồi; Marta: bàn phủ khăn, kệ nến; Kael: cờ và đuốc; Thessa: bàn lọ thuốc; Borra: thùng nước, thùng than, giá kiếm; Ilva: thùng dầu đèn; Bram: gạch, thùng hàng; Sera: ống tên, cung; Rook: thùng giấu; Valdor: biển chỉ đường, cờ xanh; Orrin, Tor, Zahir ở trại của họ) có vài món đồ trong `DECOR` (đoạn "each resident's corner"), để họ không đứng giữa bãi cỏ trống. Đồ đặt cách chỗ đứng ≥ 1 ô; các test chỗ đứng đi được và đi tới được (`residentSpots`, `world.test`) giữ cho chúng không bịt lối.
