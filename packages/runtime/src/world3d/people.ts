@@ -14,6 +14,7 @@ import { buildCodeMonster } from './codeMonsters';
 import { MODELS, REAL_MONSTERS, monsterClip } from './realData';
 import { HERO_KEY, monsterFileKey, monsterKey, monsterReady, realFileKey, realReady, styleKey } from './rigAssets';
 import { buildBeast, buildRig, buildStatic } from './rigged';
+import { natureKey } from './kit';
 import { getCharStyle } from './style';
 
 /** Residents who are small animals, and the figure each one wears. */
@@ -65,11 +66,26 @@ export const personSig = (who: string): string => styleKey(K(), who);
 /** What decides how a monster is drawn (a boss's own model arrives after the code figure). */
 export const monsterSig = (id: string): string => monsterKey(K(), id);
 
+/** Plain monster models (no skeleton) by sprite: the file, how big it stands in tiles (its height or its length). */
+const STILL_MONSTERS: Record<string, { file: string; size: number; by: 'height' | 'width' }> = {
+  slime: { file: 'mon_slime', size: 0.9, by: 'width' },
+  wolf: { file: 'mon_wolf', size: 1.1, by: 'width' },
+  bat: { file: 'mon_bat', size: 0.9, by: 'width' },
+  golem: { file: 'mon_golem', size: 1.7, by: 'height' },
+  wraith: { file: 'mon_wraith', size: 1.5, by: 'height' },
+};
+
 export function buildMonster(id: string, sprite: string, m: number): Character3D {
   const kit = K();
   const spec = REAL_MONSTERS[id];
   if (spec && monsterReady(kit, id)) {
     const c = spec.still ? buildBeast(monsterFileKey(id), spec.base * m) : buildRig(monsterFileKey(id), { scale: spec.base * m, pick: monsterClip });
+    if (c) return c;
+  }
+  // the ordinary monsters that have a model of their own (the models face +X; the beast figure faces +Z)
+  const still = STILL_MONSTERS[sprite];
+  if (still && getCharStyle() === 'real') {
+    const c = buildBeast(natureKey(still.file), still.size * m, { by: still.by, turn: -Math.PI / 2 });
     if (c) return c;
   }
   if (hasKayMonster(sprite)) {
