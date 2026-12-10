@@ -401,6 +401,7 @@ export class PropBuilder {
       case 'grain': {
         // A tuft of ripe wild wheat: golden stalks with ears.
         const h = hash2(p.x, p.y);
+        if (this.nature(root, 'prop_wheat', 0.85, 'height', h * 6)) break;
         for (let i = 0; i < 9; i++) {
           const a = i * 2.4 + h * 7;
           const rr = 0.06 + (i % 3) * 0.1;
@@ -629,12 +630,23 @@ export class PropBuilder {
         put(box(0.08, 0.4, 0.28), flat(0x6a4426), -0.38, 0.2, 0);
         put(box(0.08, 0.4, 0.28), flat(0x6a4426), 0.38, 0.2, 0);
         break;
-      case 'flowers':
+      case 'flowers': {
+        // a patch of the set's wild flowers: five or six small plants around the tile
+        const kinds = ['flower_gazania', 'flower_celandine', 'flower_ursinia', 'flower_dandelion', 'flower_heliophila'] as const;
+        const h0 = hash2(p.x, p.y);
+        let placed = 0;
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.05 + h0 * 6;
+          const r = 0.12 + (i % 3) * 0.1;
+          if (this.nature(root, kinds[(i + Math.floor(h0 * 5)) % 5], 0.3, 'width', a * 2, undefined, [Math.cos(a) * r, 0, Math.sin(a) * r])) placed++;
+        }
+        if (placed) break;
         for (let i = 0; i < 7; i++) {
           const a = i * 0.9 + hash2(p.x, p.y) * 6;
           put(sphere(0.07), flat(FLOWER[i % 4]), Math.cos(a) * 0.3, 0.12, Math.sin(a) * 0.3, { shadow: false });
         }
         break;
+      }
       default:
         root.dispose();
         return null;
