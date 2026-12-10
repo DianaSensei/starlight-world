@@ -39,6 +39,9 @@
       ],
       "@starlight/ui/*": [
         "./packages/ui/src/*"
+      ],
+      "@starlight/render-babylon/*": [
+        "./packages/render-babylon/src/*"
       ]
     }
   },
