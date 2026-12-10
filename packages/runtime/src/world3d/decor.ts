@@ -75,6 +75,58 @@ const OWN_NODE: Record<string, string> = {
   'weapons:quiver': 'own_quiver',
 };
 
+/**
+ * How big each piece built in Blender stands, in tiles: its height, or its length for low and long pieces (`width`).
+ * The people are 1.4 to 1.8 tiles tall (the hero 1.55, about 1.7 m, so a metre is about 0.9 tile): a barrel 0.85, a stool 0.42,
+ * a table 0.7, a flag 3. The KayKit pieces were made for figures 2.3 tall and were placed at their own size, which is why
+ * the first replacements came out up to twice as big as they should be. `decorData`'s scale (0.7 to 1.1) still varies them.
+ */
+const OWN_SIZE: Record<string, [number, 'height' | 'width']> = {
+  prop_barrel: [0.85, 'height'],
+  decor_barrel_small_stack: [0.85, 'height'],
+  decor_keg: [0.55, 'width'],
+  decor_crate: [0.62, 'height'],
+  decor_crates_stacked: [1.15, 'height'],
+  decor_stool: [0.42, 'height'],
+  decor_table: [0.7, 'height'],
+  decor_torch: [1.4, 'height'],
+  decor_lantern_standing: [1.6, 'height'],
+  decor_pumpkin: [0.3, 'height'],
+  decor_planks_stack: [0.95, 'width'],
+  decor_log_stack: [0.9, 'width'],
+  own_flag_red: [3.0, 'height'],
+  own_flag_green: [3.0, 'height'],
+  own_flag_blue: [3.0, 'height'],
+  own_sign: [1.2, 'height'],
+  own_sign_arrow: [1.4, 'height'],
+  own_sign_arrows: [1.6, 'height'],
+  own_gravestone: [0.8, 'height'],
+  own_grave: [0.75, 'height'],
+  own_gravemarker: [0.85, 'height'],
+  own_coffin: [1.7, 'width'],
+  own_skull: [0.25, 'width'],
+  own_bone: [0.55, 'width'],
+  own_ribcage: [1.1, 'width'],
+  own_fence_broken: [1.5, 'width'],
+  own_jackolantern: [0.32, 'height'],
+  own_iron_bars: [0.75, 'width'],
+  own_copper_bars: [0.75, 'width'],
+  own_stone_bricks: [0.7, 'width'],
+  own_stone_chunks: [0.85, 'width'],
+  own_textiles: [0.6, 'width'],
+  own_nuggets: [0.3, 'width'],
+  own_fuel_barrel: [0.6, 'height'],
+  own_banner_red: [2.2, 'height'],
+  own_banner_blue: [2.2, 'height'],
+  own_bottle: [0.28, 'height'],
+  own_candle: [0.22, 'height'],
+  own_coins: [0.3, 'width'],
+  own_shelf: [1.15, 'height'],
+  own_sword_shield: [0.9, 'height'],
+  own_bow: [0.9, 'height'],
+  own_quiver: [0.6, 'height'],
+};
+
 /** Taller than this many tiles, a piece can hide the hero. */
 const TALL = 1.2;
 
@@ -89,11 +141,17 @@ export function buildDecor(kit: Kit): { root: TransformNode; ducks: Duck[] } {
     const size = kit.models.sizeOf(kayKey(pack), name);
     const own = OWN[`${pack}:${name}`];
     const node = OWN_NODE[`${pack}:${name}`];
-    const mine = own && size && kit.models.has(natureKey(own)) ? kit.models.fit(natureKey(own), size.y * s, 'height', ry) : node && size && kit.models.has(kayKey('own'), node) ? kit.models.fit(kayKey('own'), size.y * s, 'height', ry, node) : null;
-    if (mine && size) {
+    const id = own ?? node;
+    const spec = id ? OWN_SIZE[id] : undefined;
+    const file = own ? natureKey(own) : kayKey('own');
+    const ready = own ? kit.models.has(file) : node ? kit.models.has(file, node) : false;
+    const real = spec && ready ? kit.models.sizeOf(file, node) : null;
+    const mine = spec && real ? kit.models.fit(file, spec[0] * s, spec[1], ry, node) : null;
+    if (mine && real && spec) {
       mine.root.position.set(x, groundHeight(x, z), z);
       mine.root.parent = root;
-      track(mine.fade.empty ? [] : [mine.fade], size, x, z, s);
+      const f = (spec[0] * s) / Math.max(1e-6, spec[1] === 'height' ? real.y : Math.max(real.x, real.z));
+      track(mine.fade.empty ? [] : [mine.fade], { x: real.x * f, y: real.y * f, z: real.z * f }, x, z, 1);
       continue;
     }
     const m = kit.models.pick(kayKey(pack), name);
