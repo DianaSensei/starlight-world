@@ -1,0 +1,542 @@
+/**
+ * The 3D world (Babylon.js): ground, props, lights and shadows.
+ *
+ * The camera is orthographic, 30° above the ground, turned 45°: ground tiles land exactly where the 2D renderer's iso
+ * maths puts them (a tile step along x is 32 px right and 16 px down), so picking, effects, floating text and health bars
+ * keep working in the same screen coordinates on a canvas above.
+ */
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
+import { createEngine, createStage, isoPose, wishFromQuery, type Backend, type Stage } from '@starlight/render-babylon/index';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
+import { Light } from '@babylonjs/core/Lights/light.js';
+import { PointLight } from '@babylonjs/core/Lights/pointLight.js';
+import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration.js';
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { getZoom, groundHeight } from '@starlight/sim/world/iso';
+import { elevationAt } from '@starlight/sim/world/terrain';
+import type { Prop, World } from '@starlight/sim/world/world';
+import { loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
+import { liteMode, scale3d } from '../quality';
+import { buildDecor, type Duck } from './decor';
+import { createKit, loadWorldModels, natureKey, type Kit } from './kit';
+import { PropBuilder, type Built, type Glow } from './props';
+import { canvasTexture, rgb } from '@starlight/render-babylon/world/index';
+
+/** Work longer than this (ms) without handing the thread back is cut into slices while the world is built. */
+const SLICE_MS = 12;
+let sliceStart = 0;
+/** Gives the browser a turn (to paint the loading cover, run its spinner) once a slice of work has used up its time. */
+async function pause(force = false): Promise<void> {
+  if (!force && performance.now() - sliceStart < SLICE_MS) return;
+  await new Promise<void>((r) => {
+    // A message, not a timer: timers are held back at least 4 ms once nested, which would slow the build by a third.
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => {
+      ch.port1.close();
+      r();
+    };
+    ch.port2.postMessage(0);
+  });
+  sliceStart = performance.now();
+}
+
+/** Warm point lights alive at once. Every lit material pays for each of them, so the nearest few are enough. */
+const MAX_LIGHTS = 8;
+/** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
+const CULL = 52;
+
+interface Entry {
+  prop: Prop;
+  built: Built;
+  x: number;
+  y: number;
+  scale: number;
+}
+
+/**
+ * Props (trees, roofs, tall set dressing) fade only when they really overlap someone on screen: no further than
+ * DUCK_ALONG tiles toward the camera and DUCK_ACROSS tiles to the side (plus the prop's own half width for wide decor).
+ * The hero is covered strongly (HERO_COVER_ALPHA), so the player never loses their own character. Residents, other players and
+ * monsters only get a light fade (NPC_COVER_ALPHA) from the single prop that overlaps them in a narrower zone, and never from
+ * a prop standing within NPC_OWN_RADIUS tiles of them, so a stall stays solid around its own keeper. Tune these together.
+ */
+const DUCK_ALONG = 3.5;
+const DUCK_ACROSS = 0.75;
+const HERO_COVER_ALPHA = 0.2;
+const NPC_COVER_ALPHA = 0.4;
+const NPC_ALONG = 3.2;
+const NPC_ACROSS = 0.85;
+const NPC_OWN_RADIUS = 1;
+/** Residents, players and monsters farther than this many tiles from the camera target are not covered for (off screen anyway). */
+const FADE_NEAR = 24;
+
+/** Someone on screen the props must not hide. */
+export interface Watched {
+  x: number;
+  z: number;
+}
+
+export class World3D {
+  private entries: Entry[] = [];
+  private structEntries: Entry[] = [];
+  private lights: PointLight[] = [];
+  private worldRoot: TransformNode;
+  private structRoot: TransformNode;
+  private glows: { g: Glow; e: Entry }[] = [];
+  private structSig = '';
+  private groundTex: ReturnType<typeof canvasTexture> | null = null;
+  private groundRev = 0;
+  /** Grass tufts in 16×16 chunks, shown only near the camera. */
+  private tuftChunks: { root: TransformNode; x: number; y: number }[] = [];
+  /** Where the camera looks (tiles), for hiding what is far away. */
+  private focus = { x: 0, y: 0 };
+  private decorDucks: Duck[] = [];
+  private props: PropBuilder;
+  /** Dofus-style shadows: the side the sun misses is lit by a cool violet fill from the opposite quarter, so shadows are colour, not grey. */
+  private fill: DirectionalLight;
+  /** People on screen this frame (filled by the characters in phase 2). */
+  protected watched: Watched[] = [];
+
+  protected constructor(
+    readonly canvas: HTMLCanvasElement,
+    readonly stage: Stage,
+    readonly kit: Kit,
+    readonly backend: Backend,
+    protected readonly world: World,
+  ) {
+    this.worldRoot = new TransformNode('world', stage.scene);
+    this.structRoot = new TransformNode('structures', stage.scene);
+    this.props = new PropBuilder(kit);
+    stage.sun.direction.set(-0.368, -0.84, -0.395);
+    this.fill = new DirectionalLight('fill', new Vector3(0.204, -0.644, 0.737), stage.scene);
+    this.fill.diffuse = rgb(0x8a7cff);
+    this.fill.specular = Color3.Black();
+    for (let i = 0; i < MAX_LIGHTS; i++) {
+      const l = new PointLight(`glow${i}`, new Vector3(0, -100, 0), stage.scene);
+      l.falloffType = Light.FALLOFF_STANDARD;
+      l.intensity = 0;
+      l.range = 6;
+      this.lights.push(l);
+    }
+  }
+
+  static async create(host: HTMLElement, world: World): Promise<World3D> {
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
+    host.appendChild(canvas);
+    const { engine, backend } = await createEngine(canvas, wishFromQuery(location.search));
+    const dpr = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1);
+    engine.setHardwareScalingLevel(1 / dpr);
+    let lost = false;
+    canvas.addEventListener('webglcontextlost', () => (lost = true));
+    const stage = createStage(engine);
+    const scene = stage.scene;
+    scene.autoClear = true;
+    scene.skipPointerMovePicking = true;
+    const ip = scene.imageProcessingConfiguration;
+    ip.toneMappingEnabled = true;
+    ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+    ip.exposure = 0.96;
+    const kit = createKit(scene, stage.shadows);
+    const lite = liteMode();
+    stage.shadows.mapSize = lite ? 1024 : 2048;
+    // The models must never hold the 3D world back: wait for them a while, then go on without.
+    await Promise.race([loadWorldModels(kit), new Promise((r) => setTimeout(r, 12_000))]);
+    // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
+    await new Promise<void>((r) => setTimeout(r, 50));
+    const s = new World3D(canvas, stage, kit, backend, world);
+    sliceStart = performance.now();
+    await pause(true);
+    await s.buildGround();
+    await pause(true);
+    await s.buildProps();
+    await s.scatter();
+    await pause(true);
+    // One drawing pass now, while the loading cover is up: it compiles the shaders (lighting, shadows) that the first real frame would otherwise stall on.
+    try {
+      const w = host.clientWidth || 800;
+      const h = host.clientHeight || 600;
+      s.render(12, 14, w, h, 0, 0, 0);
+      await pause(true);
+      s.render(12, 14, w, h, 1, 1, 0);
+      await pause(true);
+      s.render(12, 14, w, h, 0, 0, 0);
+    } catch (e) {
+      console.warn('[starlight-world] 3D warm-up skipped', e);
+    }
+    await pause(true);
+    if (lost) {
+      s.destroy();
+      throw new Error('the GPU dropped its context while the world was loading');
+    }
+    return s;
+  }
+
+  /** The ground as a grid of vertices lifted by the hills; the painted map is its texture. */
+  private terrain(): Mesh {
+    const { width: W, height: H } = this.world;
+    const nx = W + 1;
+    const nz = H + 1;
+    const pos = new Float32Array(nx * nz * 3);
+    const nor = new Float32Array(nx * nz * 3);
+    const uv = new Float32Array(nx * nz * 2);
+    const e = 0.25;
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const x = i - 0.5;
+        const z = j - 0.5;
+        const k = j * nx + i;
+        pos[k * 3] = x;
+        pos[k * 3 + 1] = elevationAt(x, z);
+        pos[k * 3 + 2] = z;
+        const dhx = (elevationAt(x + e, z) - elevationAt(x - e, z)) / (2 * e);
+        const dhz = (elevationAt(x, z + e) - elevationAt(x, z - e)) / (2 * e);
+        const l = Math.hypot(dhx, 1, dhz);
+        nor[k * 3] = -dhx / l;
+        nor[k * 3 + 1] = 1 / l;
+        nor[k * 3 + 2] = -dhz / l;
+        uv[k * 2] = i / W;
+        uv[k * 2 + 1] = 1 - j / H;
+      }
+    }
+    const idx = new Uint32Array(W * H * 6);
+    let n = 0;
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        const a = j * nx + i;
+        const b = a + 1;
+        const c = a + nx;
+        const d = c + 1;
+        idx[n++] = a;
+        idx[n++] = c;
+        idx[n++] = b;
+        idx[n++] = b;
+        idx[n++] = c;
+        idx[n++] = d;
+      }
+    }
+    const m = new Mesh('terrain', this.stage.scene);
+    const vd = new VertexData();
+    vd.positions = pos;
+    vd.normals = nor;
+    vd.uvs = uv;
+    vd.indices = idx;
+    vd.applyToMesh(m);
+    return m;
+  }
+
+  private async buildGround(): Promise<void> {
+    const w = this.world;
+    const scene = this.stage.scene;
+    await loadGroundDetail();
+    // The painted map is the heaviest single job (every pixel is computed): paint it a row at a time.
+    const paint = paintGroundSteps(w);
+    let painted: HTMLCanvasElement;
+    for (;;) {
+      const r = paint.next();
+      if (r.done) {
+        painted = r.value;
+        break;
+      }
+      await pause();
+    }
+    const tex = canvasTexture(scene, painted);
+    this.groundTex = tex;
+    this.groundRev = w.groundRev ?? 0;
+    const mat = this.kit.palette.flat(0xffffff, 1);
+    const groundMat = mat.clone('ground') as PBRMaterial;
+    groundMat.albedoTexture = tex;
+    // meshes built in code wind the other way round from glTF ones in this right-handed scene
+    groundMat.backFaceCulling = false;
+    const plane = this.terrain();
+    plane.material = groundMat;
+    plane.receiveShadows = true;
+    plane.isPickable = false;
+    plane.parent = this.worldRoot;
+    // Grass apron around the map so the edge is never a hard cut.
+    const apron = CreateGround('apron', { width: w.width + 120, height: w.height + 120, subdivisions: 1 }, scene);
+    apron.position.set((w.width - 1) / 2, -0.02, (w.height - 1) / 2);
+    const am = this.kit.palette.flat(0x23401f, 1).clone('apron') as PBRMaterial;
+    am.backFaceCulling = false;
+    apron.material = am;
+    apron.isPickable = false;
+    apron.parent = this.worldRoot;
+  }
+
+  private place(root: TransformNode, p: Prop, list: Entry[]): void {
+    const built = this.props.buildProp(p);
+    if (!built) return;
+    built.root.position.set(p.x + (p.w - 1) / 2, groundHeight(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2), p.y + (p.h - 1) / 2);
+    built.root.parent = root;
+    const e: Entry = { prop: p, built, x: p.x, y: p.y, scale: 1 };
+    list.push(e);
+    for (const g of built.glows) this.glows.push({ g, e });
+  }
+
+  /** Grass tufts and wildflowers scattered over open grass, so the ground is not a flat sheet. */
+  private async scatter(): Promise<void> {
+    const w = this.world;
+    const scene = this.stage.scene;
+    const blade = CreateCylinder('blade', { diameterTop: 0, diameterBottom: 0.1, height: 0.34, tessellation: 4 }, scene);
+    const dot = CreateSphere('dot', { diameter: 0.1, segments: 5 }, scene);
+    for (const m of [blade, dot]) {
+      m.isVisible = false;
+      m.position.y = -1000;
+      m.isPickable = false;
+    }
+    const greens = [0x5aa04a, 0x6bb356, 0x4a8a40, 0x7cc060].map((c) => this.kit.palette.flat(c, 1));
+    const petals = [0xe86a8a, 0xf4d35e, 0xffffff, 0xb992ff].map((c) => this.kit.palette.flat(c, 0.8));
+    interface Chunk {
+      root: TransformNode;
+      blades: number[][];
+      dots: number[][];
+    }
+    const chunks = new Map<string, Chunk>();
+    const chunkOf = (x: number, y: number): Chunk => {
+      const key = `${Math.floor(x / 16)},${Math.floor(y / 16)}`;
+      let c = chunks.get(key);
+      if (!c) {
+        const root = new TransformNode(`tufts${key}`, scene);
+        root.parent = this.worldRoot;
+        c = { root, blades: [[], [], [], []], dots: [[], [], [], []] };
+        chunks.set(key, c);
+        this.tuftChunks.push({ root, x: (Math.floor(x / 16) + 0.5) * 16, y: (Math.floor(y / 16) + 0.5) * 16 });
+      }
+      return c;
+    };
+    const m = new Matrix();
+    const push = (list: number[], pos: Vector3, rot: Quaternion): void => {
+      Matrix.ComposeToRef(Vector3.OneReadOnly, rot, pos, m);
+      list.push(...m.asArray());
+    };
+    const q = new Quaternion();
+    const v = new Vector3();
+    for (let y = 1; y < w.height - 1; y++) {
+      await pause();
+      for (let x = 1; x < w.width - 1; x++) {
+        const k = w.ground[y][x];
+        if ((k !== 'grass' && k !== 'wild') || w.blocked[y][x]) continue;
+        const h1 = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+        const r = (h1 % 1000) / 1000;
+        if (r > 0.3) continue;
+        const ox = (((h1 >> 3) % 100) / 100 - 0.5) * 0.8;
+        const oy = (((h1 >> 9) % 100) / 100 - 0.5) * 0.8;
+        const c = chunkOf(x, y);
+        for (let i = 0; i < 3; i++) {
+          Quaternion.RotationYawPitchRollToRef(h1 % 7, (i - 1) * 0.25, (i - 1) * 0.2, q);
+          push(c.blades[(h1 >>> (i + 2)) % 4], v.set(x + ox + (i - 1) * 0.07, 0.15 + groundHeight(x, y), y + oy + (i % 2) * 0.05), q);
+        }
+        if (r < 0.03 && k === 'grass') push(c.dots[h1 % 4], v.set(x + oy, 0.2 + groundHeight(x, y), y + ox), Quaternion.Identity());
+        else if (r < 0.034 && k === 'wild') {
+          const mush = this.kit.models.fit(natureKey('mushrooms'), 0.22 + ((h1 >> 4) % 10) / 80, 'height', (h1 % 628) / 100);
+          if (mush) {
+            mush.root.position.set(x + ox, groundHeight(x, y), y + oy);
+            mush.root.parent = c.root;
+          }
+        }
+      }
+    }
+    // One mesh per chunk and colour; every tuft is an instance of it.
+    for (const c of chunks.values()) {
+      const make = (src: Mesh, mat: PBRMaterial, list: number[]): void => {
+        if (!list.length) return;
+        const mesh = src.clone('tufts');
+        mesh.material = mat;
+        mesh.isVisible = true;
+        mesh.position.y = 0;
+        mesh.thinInstanceSetBuffer('matrix', new Float32Array(list), 16, true);
+        mesh.thinInstanceRefreshBoundingInfo(true);
+        mesh.alwaysSelectAsActiveMesh = true;
+        mesh.isPickable = false;
+        mesh.parent = c.root;
+      };
+      c.blades.forEach((l, i) => make(blade, greens[i], l));
+      c.dots.forEach((l, i) => make(dot, petals[i], l));
+    }
+  }
+
+  private async buildProps(): Promise<void> {
+    const decor = buildDecor(this.kit);
+    this.decorDucks = decor.ducks;
+    decor.root.parent = this.worldRoot;
+    await pause(true);
+    for (const p of this.world.props) {
+      this.place(this.worldRoot, p, this.entries);
+      await pause();
+    }
+    this.syncStructures();
+  }
+
+  /** Rebuilds what the player built (fences, lamps, benches…) when the world's list changes. */
+  syncStructures(): void {
+    if (this.structSig === this.world.structSig && this.structEntries.length === this.world.structures.length) return;
+    this.structSig = this.world.structSig;
+    for (const e of this.structEntries) {
+      this.glows = this.glows.filter((g) => g.e !== e);
+      this.kit.models.release(e.built.root); // geometry and materials are shared: never destroyed
+    }
+    this.structEntries = [];
+    for (const p of this.world.structures) this.place(this.structRoot, p, this.structEntries);
+  }
+
+  /** Per-frame state: resource nodes shrink to saplings until they regrow; pens show once built. */
+  update(village: { nodes: Record<string, { stock: number }>; pens?: Record<string, { built?: boolean }> } | undefined): void {
+    this.syncStructures();
+    for (const e of this.entries) {
+      const p = e.prop;
+      const r = e.built.root;
+      if (p.x !== e.x || p.y !== e.y) {
+        e.x = p.x;
+        e.y = p.y;
+        r.position.set(p.x + (p.w - 1) / 2, groundHeight(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2), p.y + (p.h - 1) / 2);
+      }
+      let visible = !p.hidden && (r.position.x - this.focus.x) ** 2 + (r.position.z - this.focus.y) ** 2 < (CULL / Math.min(1, getZoom())) ** 2;
+      let sc = 1;
+      if (p.id && village) {
+        const node = village.nodes[p.id];
+        if (node && node.stock < 1) sc = 0.4;
+        const pen = village.pens?.[p.id];
+        if (pen && !pen.built) visible = false;
+      }
+      if (r.isEnabled(false) !== visible) r.setEnabled(visible);
+      // Only resource nodes and pens change size here; covering trees fade instead (fadeCover).
+      if (e.scale !== sc) {
+        e.scale = sc;
+        r.scaling.setAll(sc);
+      }
+    }
+  }
+
+  /** Props over the hero fade to HERO_COVER_ALPHA and lightly over anyone else (NPC_COVER_ALPHA), blended only while faded. */
+  private fadeCover(px: number, pz: number, cx: number, cz: number): void {
+    const len = Math.hypot(cx, cz) || 1;
+    const ux = cx / len;
+    const uz = cz / len;
+    // Whoever must stay readable: the hero (strong fade), and every resident, other player and monster on screen (light fade).
+    const others = this.watched.filter((l) => (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR && Math.hypot(l.x - px, l.z - pz) > 0.4);
+    /** The opacity a prop at (x, z) should have: HERO_COVER_ALPHA over the hero, NPC_COVER_ALPHA over someone else, else 1. */
+    const goalAt = (x: number, z: number, r = 0, back = 0): number => {
+      let dx = x - px;
+      let dz = z - pz;
+      let along = dx * ux + dz * uz;
+      if (along > 0.1 - back && along < DUCK_ALONG && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) return HERO_COVER_ALPHA;
+      for (const t of others) {
+        dx = x - t.x;
+        dz = z - t.z;
+        if (Math.hypot(dx, dz) < NPC_OWN_RADIUS + r) continue; // their own workplace stays solid
+        along = dx * ux + dz * uz;
+        if (along > 0.1 - back && along < NPC_ALONG && Math.abs(dx * uz - dz * ux) < NPC_ACROSS + r) return NPC_COVER_ALPHA;
+      }
+      return 1;
+    };
+    for (const e of this.entries) {
+      const f = e.built.fade;
+      if (!f) continue;
+      const goal = goalAt(e.built.root.position.x, e.built.root.position.z);
+      const cur = e.built.fadeAlpha ?? 1;
+      if (cur === goal) continue;
+      const next = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
+      e.built.fadeAlpha = next;
+      for (const m of f) m.set(next);
+    }
+    // Tall set dressing (the market stall, kegs, lanterns) fades the same way; nothing shrinks.
+    for (const d of this.decorDucks) {
+      const goal = goalAt(d.x, d.z, Math.min(1.4, d.r), d.back);
+      if (d.alpha === goal) continue;
+      d.alpha = Math.abs(goal - d.alpha) < 0.02 ? goal : d.alpha + (goal - d.alpha) * 0.18;
+      for (const m of d.fades) m.set(d.alpha);
+    }
+  }
+
+  /** Draws the world for a camera centred on ground point (tx, ty) in tiles. */
+  render(tx: number, ty: number, cssW: number, _cssH: number, night: number, rain: number, time: number, turn = 0): void {
+    const { stage } = this;
+    // A pond was filled in: paint the ground over again (into the same texture).
+    if (this.groundTex && (this.world.groundRev ?? 0) !== this.groundRev) {
+      this.groundRev = this.world.groundRev ?? 0;
+      this.groundTex.getContext().drawImage(paintGround(this.world), 0, 0);
+      this.groundTex.update();
+    }
+    this.focus.x = tx;
+    this.focus.y = ty;
+    for (const c of this.tuftChunks) c.root.setEnabled((c.x - tx) ** 2 + (c.y - ty) ** 2 < (CULL / Math.min(1, getZoom()) + 12) ** 2);
+    const eh = groundHeight(tx, ty);
+    stage.setView(tx, ty, { turn, zoom: getZoom(), groundHeight: eh, cssWidth: cssW });
+    // the sun's shadow box follows the camera target
+    const sun = stage.sun;
+    sun.position.set(tx - sun.direction.x * 90, eh - sun.direction.y * 90, ty - sun.direction.z * 90);
+    sun.autoUpdateExtends = false;
+    const ext = 34 / Math.min(1, getZoom());
+    sun.orthoLeft = -ext;
+    sun.orthoRight = ext;
+    sun.orthoTop = ext;
+    sun.orthoBottom = -ext;
+    sun.shadowMinZ = 1;
+    sun.shadowMaxZ = 200;
+    const eye = isoPose(tx, ty, eh, turn).position;
+    this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
+    this.lighting(tx, ty, night, rain, time);
+    stage.scene.render();
+  }
+
+  /** Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over. */
+  private lighting(tx: number, ty: number, night: number, rain: number, time: number): void {
+    const { stage } = this;
+    const dim = 1 - night * 0.74; // moonlight: nights stay dim and blue but the paths and bodies can still be seen
+    const gray = rain > 0 ? 0.78 : 1;
+    stage.sun.intensity = 2.4 * dim * gray;
+    stage.sun.diffuse = rgb(night > 0.4 ? 0x9fb4ff : 0xffe6c0);
+    stage.sky.intensity = (0.95 - night * 0.42) * (rain > 0 ? 0.92 : 1) * 0.55;
+    stage.sky.diffuse = rgb(night > 0.4 ? 0x6e80b4 : 0xcfdcff);
+    stage.sky.groundColor = rgb(0x6a5a40).scale(0.6);
+    this.fill.intensity = (0.35 + night * 0.12) * gray;
+    this.fill.diffuse = rgb(night > 0.4 ? 0x7088ff : 0x8a7cff);
+    // Warm point lights: the nearest few, brighter after dark.
+    const boost = 0.45 + night * 1.2;
+    const near = this.glows
+      .map((g) => {
+        const wx = g.e.built.root.position.x + g.g.x;
+        const wz = g.e.built.root.position.z + g.g.z;
+        return { g, wx, wz, d: (wx - tx) ** 2 + (wz - ty) ** 2 };
+      })
+      .filter((n) => n.g.e.built.root.isEnabled(false) && n.d < 20 * 20)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, MAX_LIGHTS);
+    for (let i = 0; i < this.lights.length; i++) {
+      const l = this.lights[i];
+      const n = near[i];
+      if (!n) {
+        l.intensity = 0;
+        continue;
+      }
+      l.diffuse = rgb(n.g.g.color);
+      l.range = n.g.g.range * 1.4;
+      l.intensity = n.g.g.intensity * 0.35 * boost * (1 + 0.06 * Math.sin(time * 9 + i));
+      l.position.set(n.wx, n.g.g.y + n.g.e.built.root.position.y, n.wz);
+    }
+  }
+
+  /** The renderer's own device scale changed with the canvas size: the camera works in CSS px. */
+  resize(): void {
+    const host = this.canvas.parentElement;
+    if (host) {
+      const r = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1);
+      this.stage.engine.setHardwareScalingLevel(1 / r);
+    }
+    this.stage.engine.resize();
+  }
+
+  destroy(): void {
+    this.stage.dispose();
+    this.stage.engine.dispose();
+    this.canvas.remove();
+  }
+}

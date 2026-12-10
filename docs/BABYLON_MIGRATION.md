@@ -96,3 +96,22 @@ Trang `apps/web/babylon-spike.html` (chạy `npx vite --config apps/web/vite.con
 - `tools/mmorpg/balance_calc.py`, `economy_sim.py`, `validate_data.py` cho cân bằng và kiểm dữ liệu; áp dụng khi chỉnh các lệch kinh tế đã tìm thấy (hàng rào 6,0 vàng/phút/ô).
 - Quy ước ADR cho mỗi quyết định kiến trúc (mẫu `templates/adr.md`): tài liệu này đóng vai trò ADR của việc chuyển renderer.
 - Chuyển dữ liệu gameplay sang bảng JSON theo `data-schema.md`, kiểm bằng `validate_data.py` trước khi build (dự án này đã dùng JSON trong `packages/content`).
+
+## Cập nhật 2026-12-10: bỏ Pixi hoàn toàn, port mới
+
+Chủ dự án quyết định không giữ Pixi làm dự phòng: viết lại sang Babylon rồi gỡ hết PixiJS (chế độ 2D Canvas vẫn giữ). Mã mới nằm cạnh mã cũ (`packages/render-babylon` cho phần dùng chung, `packages/runtime/src/r3/` cho phần của game), không nối vào game cho tới giai đoạn 4; giai đoạn 6 xoá mã Pixi cũ và đổi tên `r3`.
+
+### Giai đoạn 1 (xong): cảnh tĩnh
+Trang thử: `apps/web/babylon-world.html` (làng thật, WASD đi, Q/E xoay, lăn chuột zoom, N đêm, R mưa, `?x=&y=` chọn ô, `?renderer=webgpu`).
+- Mặt đất từ `paintGround` (canvas), lưới địa hình có đồi, bãi cỏ ngoài biên, cỏ và hoa bằng thin instance theo ô 16×16.
+- Prop: nhà, hàng rào, giếng, kho từ gói làng; cây, đá, quặng, bụi từ bộ nature; còn lại dựng từ hình khối nguyên thuỷ (instance theo vật liệu: mọi tấm ván của mọi nhà vẽ trong một lệnh). Cây thường là thẻ vẽ tay xoay theo camera.
+- Đồ trang trí KayKit/nature (`decor.ts`), công trình người chơi xây (`syncStructures`), mờ dần khi che nhân vật (`FadeHandle`: vật liệu dùng chung, chỉ nhân bản khi đang mờ).
+- Ánh sáng: mặt trời + bóng đổ, đèn nền bán cầu, đèn tím bù, 8 đèn điểm gần nhất (ban đêm sáng hơn), tone mapping ACES.
+- Đo (Chrome, Mac, dev server): dựng làng 4,3 giây, 60 FPS, 537–969 draw call tuỳ chỗ nhìn.
+
+Bài học:
+- Ảnh canvas phải nạp với `invertY` mặc định (dòng trên cùng ở v=1, như glTF); mặt đất đặt `v = 1 - j/H`.
+- Mesh nhân bản (`clone`) thừa hưởng `isVisible=false` của bản mẫu: đặt lại `true`.
+- Số đèn bật cùng lúc đổi thì shader biên dịch lại: giữ đủ 8 đèn điểm, đèn thừa để cường độ 0. Mỗi vật liệu `maxSimultaneousLights = 12`.
+- Bản gốc Pixi cũng để mặt trời chiếu từ phía camera nên bóng đổ ra sau vật; giữ nguyên cho giống.
+- Việc còn lại của giai đoạn 1 chuyển sang 3 và 5: thời tiết bề mặt (tuyết, ướt), mây, hậu kỳ; mờ dần bằng thuộc tính theo instance thay vì nhân bản vật liệu.
