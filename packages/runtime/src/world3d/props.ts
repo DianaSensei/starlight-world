@@ -446,6 +446,8 @@ export class PropBuilder {
       case 'smokehouse':
       case 'dairy': {
         // A building of any footprint: a timber or stone base, with the sign of its trade on top. Local (0, 0) is the footprint centre.
+        const model = { sawmill: ['prop_sawmill', 1.3], kiln: ['prop_kiln', 1.2], mill: ['prop_mill', 2.2] }[p.kind as string] as [NatureName, number] | undefined;
+        if (model && this.nature(root, model[0], model[1], 'height', -Math.PI / 2)) break;
         const W = p.w;
         const D = p.h;
         const fx = (f: number) => f * (W / 2 - 0.25);
@@ -518,10 +520,15 @@ export class PropBuilder {
         put(box(0.7, 0.6, 0.7), tex('planks', 'c', 1), 0, 0.3, 0, { ry: hash2(p.x, p.y) });
         break;
       case 'anvil':
+        if (this.nature(root, 'prop_anvil', 0.7, 'height', -Math.PI / 2)) break;
         put(box(0.5, 0.3, 0.3), flat(0x4a4e58, 0.4), 0, 0.5, 0);
         put(box(0.3, 0.4, 0.25), flat(0x3a3e48, 0.5), 0, 0.2, 0);
         break;
       case 'forge':
+        if (this.nature(root, 'prop_forge', 1.7, 'height', -Math.PI / 2)) {
+          glows.push({ x: 0, y: 1.1, z: 0.4, color: 0xff8a3a, intensity: 5, range: 5 });
+          break;
+        }
         put(box(1.1, 0.9, 0.9), tex('stone', 'f', 2), 0, 0.45, 0);
         put(box(0.55, 0.15, 0.5), glow(0xff7a2a, 3.5), 0, 0.95, 0.05, { shadow: false });
         put(box(0.5, 0.9, 0.5), tex('stone', 'f', 2), -0.2, 1.3, -0.15);
@@ -536,12 +543,17 @@ export class PropBuilder {
         put(cone(0.8, 0.5, 4), flat(0xa04030), 0, 1.65, 0, { ry: Math.PI / 4 });
         break;
       case 'stove':
+        if (this.nature(root, 'prop_stove', 1.35, 'height', -Math.PI / 2)) {
+          glows.push({ x: 0, y: 0.6, z: 0.6, color: 0xff9a4a, intensity: 3, range: 3.5 });
+          break;
+        }
         put(box(0.9, 0.8, 0.7), tex('bricks', 's', 1), 0, 0.4, 0);
         put(box(0.3, 0.7, 0.3), flat(0x4a4e58), 0.25, 1.1, -0.1);
         put(box(0.4, 0.3, 0.1), glow(0xff8a3a, 2.5), -0.1, 0.4, 0.37, { shadow: false });
         glows.push({ x: 0, y: 0.6, z: 0.6, color: 0xff9a4a, intensity: 3, range: 3.5 });
         break;
       case 'workbench':
+        if (this.nature(root, 'prop_workbench', 0.95, 'height', -Math.PI / 2)) break;
         put(box(1, 0.1, 0.6), tex('planks', 'wb', 1), 0, 0.7, 0);
         for (const [x, z] of [[-0.42, -0.22], [0.42, -0.22], [-0.42, 0.22], [0.42, 0.22]] as const) put(box(0.08, 0.7, 0.08), flat(0x6a4426), x, 0.35, z);
         put(box(0.3, 0.06, 0.5), flat(0x6b7280, 0.4), 0.15, 0.78, 0);
@@ -579,6 +591,7 @@ export class PropBuilder {
       case 'coop':
       case 'barn': {
         const big = p.kind === 'barn';
+        if (!big && this.nature(root, 'prop_coop', 1.3, 'height', -Math.PI / 2)) break;
         if (big && this.packPut(root, 'barn', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) break;
         const w = big ? 2.2 : 1.6;
         put(box(w, big ? 1.4 : 1.0, big ? 2 : 1.4), flat(big ? 0xa83a32 : 0xd9c28a), 0, big ? 0.7 : 0.5, 0);
@@ -587,15 +600,19 @@ export class PropBuilder {
         break;
       }
       case 'camp':
-        put(cone(0.8, 1.0, 4), flat(0xd9c8a0), 0, 0.5, 0, { ry: Math.PI / 4 });
-        put(box(0.3, 0.5, 0.05), flat(0x3a2e24), 0, 0.25, 0.55);
+        if (!this.nature(root, 'prop_camp', 1.2, 'height', -Math.PI / 2)) {
+          put(cone(0.8, 1.0, 4), flat(0xd9c8a0), 0, 0.5, 0, { ry: Math.PI / 4 });
+          put(box(0.3, 0.5, 0.05), flat(0x3a2e24), 0, 0.25, 0.55);
+        }
         if (!this.nature(root, 'stone_fire_pit', 0.8, 'width', 0, undefined, [1, 0, 0.6])) put(cyl(0.2, 0.25, 0.1, 8), flat(0x55504a), 1, 0.05, 0.6, { shadow: false });
         put(sphere(0.12), glow(0xff8a3a, 3), 1, 0.2, 0.6, { shadow: false });
         glows.push({ x: 1, y: 0.4, z: 0.6, color: 0xff9a4a, intensity: 4, range: 4 });
         break;
       case 'lair':
-        put(cone(0.9, 1.6, 6), flat(0x2a1e20), 0, 0.8, 0);
-        put(sphere(0.3), glow(0xff3a2a, 3), 0, 0.6, 0.55, { shadow: false });
+        if (!this.nature(root, 'prop_lair', 1.6, 'height', -Math.PI / 2)) {
+          put(cone(0.9, 1.6, 6), flat(0x2a1e20), 0, 0.8, 0);
+          put(sphere(0.3), glow(0xff3a2a, 3), 0, 0.6, 0.55, { shadow: false });
+        }
         glows.push({ x: 0, y: 0.7, z: 0.9, color: 0xff4a2a, intensity: 6, range: 5 });
         break;
       case 'lamp':
