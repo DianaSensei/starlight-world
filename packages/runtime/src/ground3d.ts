@@ -198,10 +198,62 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
   const BAND = 8;
   const img = g.createImageData(W, BAND);
   const d = img.data;
-  const kindAt = (tx: number, ty: number): string => {
-    const x = Math.max(0, Math.min(world.width - 1, tx));
-    const y = Math.max(0, Math.min(world.height - 1, ty));
-    return world.ground[y][x];
+  // Water is drawn from a blurred map of the water tiles, not from the tiles themselves: a pond of whole tiles keeps its walking
+  // area but its shore is round and uneven, and a river keeps its straight banks.
+  const waterAt = (x: number, y: number): number => (x < 0 || y < 0 || x >= world.width || y >= world.height ? 0 : world.ground[y][x] === 'water' ? 1 : 0);
+  const SIG = 0.9;
+  const reach = 2;
+  const nearWater = new Uint8Array(world.width * world.height);
+  const soft = new Float32Array(world.width * world.height);
+  const land: string[] = new Array(world.width * world.height).fill('grass');
+  for (let y = 0; y < world.height; y++) {
+    for (let x = 0; x < world.width; x++) {
+      let hit = false;
+      let sum = 0;
+      let norm = 0;
+      const votes = new Map<string, number>();
+      for (let dy = -reach; dy <= reach; dy++) {
+        for (let dx = -reach; dx <= reach; dx++) {
+          const wgt = Math.exp(-(dx * dx + dy * dy) / (2 * SIG * SIG));
+          const w = waterAt(x + dx, y + dy);
+          norm += wgt;
+          sum += wgt * w;
+          if (w) hit = true;
+          else if (x + dx >= 0 && y + dy >= 0 && x + dx < world.width && y + dy < world.height) {
+            const k = world.ground[y + dy][x + dx];
+            votes.set(k, (votes.get(k) ?? 0) + wgt);
+          }
+        }
+      }
+      const i = y * world.width + x;
+      nearWater[i] = hit ? 1 : 0;
+      soft[i] = sum / norm;
+      let best = 'grass';
+      let top = 0;
+      for (const [k, n] of votes) if (n > top && k !== 'bridge' && k !== 'stone') (best = k), (top = n);
+      land[i] = best;
+    }
+  }
+  /** The blurred water map at a point in tiles (the values sit at the tile centres). */
+  const softAt = (x: number, y: number): number => {
+    const fx = x - 0.5;
+    const fy = y - 0.5;
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const at = (xx: number, yy: number): number => soft[Math.max(0, Math.min(world.height - 1, yy)) * world.width + Math.max(0, Math.min(world.width - 1, xx))];
+    return (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
+  };
+  /** The kind of ground at a point in tiles, with the shore of the water drawn round. */
+  const kindF = (x: number, y: number): string => {
+    const tx = Math.max(0, Math.min(world.width - 1, Math.floor(x)));
+    const ty = Math.max(0, Math.min(world.height - 1, Math.floor(y)));
+    const i = ty * world.width + tx;
+    const k = world.ground[ty][tx];
+    if (!nearWater[i] || k === 'bridge' || k === 'stone') return k;
+    if (softAt(x, y) > 0.5) return 'water';
+    return k === 'water' ? land[i] : k;
   };
   for (let py = 0; py < H; py++) {
     for (let px = 0; px < W; px++) {
@@ -210,7 +262,7 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       // wandering borders
       const wu = u + (vn(u * 2.6, v * 2.6) - 0.5) * 0.5 + (vn(u * 6.1 + 5, v * 6.1 + 5) - 0.5) * 0.22;
       const wv = v + (vn(u * 2.6 + 40, v * 2.6 + 40) - 0.5) * 0.5 + (vn(u * 6.1 + 70, v * 6.1 + 70) - 0.5) * 0.22;
-      const kind = kindAt(Math.floor(wu), Math.floor(wv));
+      const kind = kindF(wu, wv);
       const pal = PAL[kind] ?? PAL.grass;
       // broad colour drift plus fine grain
       const broad = vn(u * 0.7, v * 0.7);
@@ -299,13 +351,13 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       }
       // a darker rim and a lighter fringe along borders between kinds
       const e = 0.07;
-      const kr = kindAt(Math.floor(wu + e), Math.floor(wv));
-      const kb = kindAt(Math.floor(wu), Math.floor(wv + e));
+      const kr = kindF(wu + e, wv);
+      const kb = kindF(wu, wv + e);
       if (kind === 'water') {
         // Foam: a bright line right at the shore and a broken, wavering band a little farther out (white foam edges as in Dofus).
         const e2 = 0.22;
         const near = kr !== kind || kb !== kind;
-        const far = kindAt(Math.floor(wu - e2), Math.floor(wv)) !== kind || kindAt(Math.floor(wu), Math.floor(wv - e2)) !== kind || kindAt(Math.floor(wu + e2), Math.floor(wv)) !== kind || kindAt(Math.floor(wu), Math.floor(wv + e2)) !== kind;
+        const far = kindF(wu - e2, wv) !== kind || kindF(wu, wv - e2) !== kind || kindF(wu + e2, wv) !== kind || kindF(wu, wv + e2) !== kind;
         if (!near && far && vn(u * 11 + 3, v * 11 + 9) > 0.46) col = mix(col, [236, 250, 255], 0.62);
       }
       if (kr !== kind || kb !== kind) {
