@@ -117,6 +117,8 @@ const DUCK_ALONG = 3.5;
 const DUCK_ACROSS = 0.75;
 const HERO_COVER_ALPHA = 0.55;
 const NPC_COVER_ALPHA = 0.75;
+/** A tree is leaf cards with gaps already, so it fades no further than this: at the prop values only a wisp was left. */
+const TREE_COVER_ALPHA = 0.75;
 const NPC_ALONG = 3.2;
 const NPC_ACROSS = 0.85;
 const NPC_OWN_RADIUS = 1;
@@ -735,7 +737,8 @@ export class Scene3D {
     for (const e of this.entries) {
       const f = e.built.fade;
       if (!f) continue;
-      const goal = goalAt(e.built.root.position.x, e.built.root.position.z);
+      let goal = goalAt(e.built.root.position.x, e.built.root.position.z);
+      if (e.built.tree && goal < 1) goal = Math.max(goal, TREE_COVER_ALPHA);
       const cur = e.built.fadeAlpha ?? 1;
       if (cur === goal) continue;
       const next = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
