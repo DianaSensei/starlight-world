@@ -40,6 +40,41 @@ const OWN: Record<string, string> = {
   'resources:Wood_Planks_Stack_Medium': 'decor_planks_stack',
 };
 
+/** KayKit pieces that have a model built in Blender in the `own` pack (one file, one model per node), by the pack and name of the piece they replace. */
+const OWN_NODE: Record<string, string> = {
+  'platformer:flag_A_red': 'own_flag_red',
+  'platformer:flag_B_green': 'own_flag_green',
+  'platformer:flag_C_blue': 'own_flag_blue',
+  'platformer:sign': 'own_sign',
+  'platformer:signage_arrow_stand_yellow': 'own_sign_arrow',
+  'platformer:signage_arrows_right_yellow': 'own_sign_arrows',
+  'halloween:coffin': 'own_coffin',
+  'halloween:grave_A': 'own_grave',
+  'halloween:gravemarker_A': 'own_gravemarker',
+  'halloween:gravestone': 'own_gravestone',
+  'halloween:bone_A': 'own_bone',
+  'halloween:ribcage': 'own_ribcage',
+  'halloween:skull': 'own_skull',
+  'halloween:fence_broken': 'own_fence_broken',
+  'halloween:pumpkin_orange_jackolantern': 'own_jackolantern',
+  'resources:Iron_Bars_Stack_Small': 'own_iron_bars',
+  'resources:Copper_Bars_Stack_Small': 'own_copper_bars',
+  'resources:Stone_Bricks_Stack_Small': 'own_stone_bricks',
+  'resources:Stone_Chunks_Large': 'own_stone_chunks',
+  'resources:Textiles_Stack_Small': 'own_textiles',
+  'resources:Iron_Nuggets': 'own_nuggets',
+  'resources:Fuel_A_Barrel': 'own_fuel_barrel',
+  'dungeon:banner_blue': 'own_banner_blue',
+  'dungeon:banner_red': 'own_banner_red',
+  'dungeon:bottle_A_green': 'own_bottle',
+  'dungeon:candle_lit': 'own_candle',
+  'dungeon:coin_stack_medium': 'own_coins',
+  'dungeon:shelf_small_candles': 'own_shelf',
+  'dungeon:sword_shield': 'own_sword_shield',
+  'weapons:bow': 'own_bow',
+  'weapons:quiver': 'own_quiver',
+};
+
 /** Taller than this many tiles, a piece can hide the hero. */
 const TALL = 1.2;
 
@@ -53,7 +88,8 @@ export function buildDecor(kit: Kit): { root: TransformNode; ducks: Duck[] } {
   for (const [pack, name, x, z, ry = 0, s = 1] of DECOR) {
     const size = kit.models.sizeOf(kayKey(pack), name);
     const own = OWN[`${pack}:${name}`];
-    const mine = own && size && kit.models.has(natureKey(own)) ? kit.models.fit(natureKey(own), size.y * s, 'height', ry) : null;
+    const node = OWN_NODE[`${pack}:${name}`];
+    const mine = own && size && kit.models.has(natureKey(own)) ? kit.models.fit(natureKey(own), size.y * s, 'height', ry) : node && size && kit.models.has(kayKey('own'), node) ? kit.models.fit(kayKey('own'), size.y * s, 'height', ry, node) : null;
     if (mine && size) {
       mine.root.position.set(x, groundHeight(x, z), z);
       mine.root.parent = root;

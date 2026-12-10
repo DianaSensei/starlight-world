@@ -93,3 +93,5 @@ Khối cơ bản vẫn giữ làm dự phòng khi model chưa tải. Chế độ
 **Chưa đo sau các thay đổi này:** draw call, số tam giác, thời gian khởi động và dung lượng bản build (thêm khoảng 2,2 MB model). Cần đo lại trên máy yếu (xem mục 3).
 
 **Kiểu nhân vật Chibi đã bỏ (10/12):** menu không còn nút "Nhân vật: Thực tế/Chibi"; mọi cư dân dùng model thật. KayKit còn lại chỉ làm dự phòng cho cư dân chưa có model thật (ếch, gà mái, tượng, Sahrem), quái bộ xương và hiệp sĩ, vũ khí cầm tay, đồ trang trí và thùng/hòm/rương.
+
+**Đồ trang trí KayKit thay bằng Blender (10/12):** bộ 1 (ghế đẩu, bí ngô, đèn đứng, đuốc, hòm, thùng, ván, gỗ, bàn: `assets/pipeline/props/decor.py`) và bộ 2 (cờ, biển chỉ đường, nghĩa địa và đồ halloween, các chồng thanh sắt/đồng/gạch/đá/vải, băng rôn, chai, nến, tiền, kệ, kiếm và khiên, cung, ống tên: `decor_own.py`, 31 món trong một file `own_decor.glb`). Còn dùng KayKit cho vũ khí cầm tay của nhân vật, các nhân vật dự phòng và bộ xương.
