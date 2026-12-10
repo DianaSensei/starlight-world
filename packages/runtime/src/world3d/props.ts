@@ -555,7 +555,11 @@ export class PropBuilder {
       }
       case 'board':
         // the model's notices face +x, the prop faces +z: turn it a quarter
-        if (this.nature(root, 'notice_board', 1.5, 'height', -Math.PI / 2)) break;
+        if (this.nature(root, 'notice_board', 1.5, 'height', -Math.PI / 2)) {
+          // its lantern glows only in the texture: give it a light that shows at night
+          glows.push({ x: -0.68, y: 0.95, z: 0.3, color: 0xffb04a, intensity: 8, range: 5 });
+          break;
+        }
         put(box(0.1, 1.3, 0.1), flat(0x6a4426), -0.4, 0.65, 0);
         put(box(0.1, 1.3, 0.1), flat(0x6a4426), 0.4, 0.65, 0);
         put(box(1.0, 0.7, 0.1), tex('planks', 'bd', 1), 0, 1.0, 0.02);
