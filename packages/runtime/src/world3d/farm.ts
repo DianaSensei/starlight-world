@@ -13,7 +13,7 @@ import type { Chest } from '../chests';
 import { hash2 } from '../sprites';
 import { M, add, box, cone, cyl, flat, glow, group, put, quad, sph as sphere } from './build';
 import { K } from './ctx';
-import { kayKey } from './kit';
+import { kayKey, natureKey } from './kit';
 import { propTextures } from './canvases';
 import { buildGlbAnimal } from './animals';
 
@@ -79,6 +79,14 @@ function buildCrop(def: { id: string; color: string; leaf: string; shape?: strin
   const size = [0.34, 0.5, 0.74, 0.86][stage];
   const mt = cropLeaf(def.leaf);
   if (def.id === 'wheat') {
+    // ripe wheat is the model; the young stages stay green stalks
+    if (stage === 3) {
+      const m = K().models.fit(natureKey('prop_wheat'), 0.8, 'height', seed * 6);
+      if (m) {
+        m.root.parent = root;
+        return root;
+      }
+    }
     // stalks, green then gold, heavy with ears when ripe
     const n = [3, 5, 8, 10][stage];
     const stalk = stage === 3 ? flat(col, 0.9) : flat(hex(def.leaf), 0.9);
