@@ -21,8 +21,9 @@ export interface Anchor {
 export const NPC_RANGE = 6;
 /** How far outside a monster zone or chest area a fight may drift (monsters chase, the hero dodges). */
 export const FIGHT_MARGIN = 14;
-/** Who runs the shop and the forge: the actions that need them anchor to their places. */
+/** Who runs the market (Mira, buys the harvest), the seed stall (Pell) and the forge: the actions that need them anchor to their places. */
 const SHOPKEEPER = 'merchant';
+const SEED_SELLER = 'farmer';
 const SMITH = 'smith';
 
 const npcSpots = (content: Content, id: string): [number, number][] => {
@@ -39,6 +40,8 @@ export function anchorFor(action: Action, content: Content): Anchor | null {
     case 'turnin':
       return at(action.npc);
     case 'buy':
+      // The seed stall is Pell's; Mira's market counts too (the old rule), so nobody who could buy before is turned away.
+      return { spots: [...npcSpots(content, SEED_SELLER), ...npcSpots(content, SHOPKEEPER)], range: NPC_RANGE };
     case 'sell':
       return at(SHOPKEEPER);
     case 'upgradeTool':

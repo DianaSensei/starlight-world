@@ -15,6 +15,11 @@ describe('anchors', () => {
   it('an unknown resident is never reachable', () => {
     expect(isInReach(anchorFor({ kind: 'talk', npc: 'nobody' }, CONTENT), 0, 0)).toBe(false);
   });
+  it('anchors seed buying to Pell (and the market), selling to the merchant', () => {
+    const pell = CONTENT.residents.find((r) => r.id === 'farmer')!.places.work;
+    expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), pell[0], pell[1])).toBe(true);
+    expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), 70, 148)).toBe(false);
+  });
   it('anchors the shop to the merchant', () => {
     expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), 21, 13)).toBe(true);
     expect(isInReach(anchorFor({ kind: 'sell', key: 'wheat', qty: 1 }, CONTENT), 70, 148)).toBe(false);
