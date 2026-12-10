@@ -120,8 +120,8 @@ function glowsOnly(layer: GlowLayer): void {
   if (!thin?._shouldRenderMesh) return;
   const base = thin._shouldRenderMesh.bind(thin);
   thin._shouldRenderMesh = (m) => {
-    const x = m.material as { emissiveTexture?: unknown; emissiveColor?: { r: number; g: number; b: number }; emissiveIntensity?: number } | null;
-    if (!x) return false;
+    const x = m.material as { emissiveTexture?: unknown; emissiveColor?: { r: number; g: number; b: number }; emissiveIntensity?: number; metadata?: { lift?: boolean } | null } | null;
+    if (!x || x.metadata?.lift) return false; // figures borrow their colour as an emissive map to keep shaded sides from going grey: that is not a light
     const c = x.emissiveColor;
     return (!!x.emissiveTexture || (!!c && (x.emissiveIntensity ?? 1) * (c.r + c.g + c.b) > GLOW_MIN)) && base(m);
   };

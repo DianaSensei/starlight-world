@@ -29,6 +29,7 @@ function lift(m: Material | null): Material | null {
   if (m instanceof PBRMaterial && m.albedoTexture && m.transparencyMode !== PBRMaterial.PBRMATERIAL_ALPHABLEND && !m.emissiveTexture && m.emissiveIntensity * (m.emissiveColor.r + m.emissiveColor.g + m.emissiveColor.b) === 0) {
     const c = m.clone(`${m.name}~lift`);
     c.emissiveTexture = m.albedoTexture;
+    c.metadata = { ...(m.metadata ?? {}), lift: true }; // a tint, not a light: the glow layer must not pick it up
     c.emissiveColor = Color3.White();
     c.emissiveIntensity = LIFT.strength;
     c.roughness = Math.max(m.roughness ?? 1, LIFT.roughnessMin);
