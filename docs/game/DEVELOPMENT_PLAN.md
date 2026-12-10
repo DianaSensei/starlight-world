@@ -33,7 +33,7 @@ Cốt truyện "Khế ước mười hai cổng" đã đủ bộ (`STORY_BIBLE.m
 
 | Hạng mục | Mục tiêu mức Trung bình | Đo được | Nhận xét |
 | --- | --- | --- | --- |
-| CPU mỗi khung | ≤ 10 ms | 11–12 ms | Hơi quá |
+| CPU mỗi khung (`scene.render`) | ≤ 10 ms | 14,3 ms trước, 9,7 ms sau khi chỉ đưa mesh đang bật cho bước chọn vật (11/12) | Chọn vật từ 7,5 xuống 2,3 ms; còn bóng đổ + SSAO 3,2, vẽ chính 3,3, animation 0,7 |
 | Draw call | 1.000–2.000 | 1.200–1.500 | Trong ngân sách, nhưng vượt mức Thấp (300–700) |
 | Tam giác | 1–3 triệu | chưa đo | 23 vật tài nguyên "node" khoảng 15 nghìn tam giác mỗi vật (tổng khoảng 346 nghìn) |
 | Bóng đổ | chỉ vật gần | 2096 vật trong danh sách đổ bóng, mỗi khung dựng lại | Nên cắt theo khoảng cách |

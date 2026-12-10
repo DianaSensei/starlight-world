@@ -17,6 +17,8 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
+import { Node } from '@babylonjs/core/node.js';
+import { SmartArray } from '@babylonjs/core/Misc/smartArray.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -129,6 +131,19 @@ export interface Watched {
   live?: { c: Character3D };
 }
 
+/** Bumped whenever any node is switched on or off, so a list of the enabled meshes knows when it is stale. */
+let enabledChanges = 0;
+let countingEnabled = false;
+function countEnabledChanges(): void {
+  if (countingEnabled) return;
+  countingEnabled = true;
+  const setEnabled = Node.prototype.setEnabled;
+  Node.prototype.setEnabled = function (this: Node, value: boolean): void {
+    if (this.isEnabled(false) !== value) enabledChanges++;
+    setEnabled.call(this, value);
+  };
+}
+
 export class Scene3D {
   private entries: Entry[] = [];
   private structEntries: Entry[] = [];
@@ -185,6 +200,21 @@ export class Scene3D {
     readonly backend: Backend,
     protected readonly world: World,
   ) {
+    // Thousands of meshes sit switched off (props out of range, pooled parts) and Babylon still asks each one every frame whether it is ready: hand it only the ones that are on, and rebuild that list only when something was switched, added or removed
+    const scene = stage.scene;
+    const live = new SmartArray<AbstractMesh>(1024);
+    let listed = -1;
+    scene.onNewMeshAddedObservable.add(() => enabledChanges++);
+    scene.onMeshRemovedObservable.add(() => enabledChanges++);
+    countEnabledChanges();
+    scene.getActiveMeshCandidates = () => {
+      if (listed !== enabledChanges) {
+        listed = enabledChanges;
+        live.reset();
+        for (const m of scene.meshes) if (m.isEnabled()) live.push(m);
+      }
+      return live;
+    };
     this.worldRoot = new TransformNode('world', stage.scene);
     this.structRoot = new TransformNode('structures', stage.scene);
     this.trees = new TreeModels(kit, this.worldRoot);
@@ -216,56 +246,63 @@ export class Scene3D {
     engine.setHardwareScalingLevel(1 / dpr);
     let lost = false;
     canvas.addEventListener('webglcontextlost', () => (lost = true));
-    const stage = createStage(engine);
-    const scene = stage.scene;
-    scene.autoClear = true;
-    scene.skipPointerMovePicking = true;
-    const ip = scene.imageProcessingConfiguration;
-    ip.toneMappingEnabled = true;
-    ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-    ip.exposure = 0.96;
-    // the sun, the fill and the sky take three of the lights a material can use
-    setMaxLights(backend === 'webgpu' ? 8 : 7);
-    MAX_LIGHTS = (backend === 'webgpu' ? 8 : 7) - 3;
-    const kit = createKit(scene, stage.shadows);
-    setKit(kit);
-    const lite = liteMode();
-    stage.shadows.mapSize = lite ? 1024 : 2048;
-    // The models must never hold the 3D world back: wait for them a while, then go on without.
-    await Promise.race([Promise.all([loadWorldModels(kit), loadFigures(kit)]), new Promise((r) => setTimeout(r, 12_000))]);
-    // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
-    await new Promise<void>((r) => setTimeout(r, 50));
-    const s = new Scene3D(canvas, stage, kit, backend, world);
-    // ?post=off in the address skips the post-processing chain (to tell a post-processing fault from a scene fault)
-    if (new URLSearchParams(location.search).get('post') !== 'off') s.post = createPost(scene, stage.camera, { exposure: 0.96, lite, fxaa: dpr < 1.5 });
-    s.post?.setExtras(s.extras);
-    sliceStart = performance.now();
-    await pause(true);
-    await s.buildGround();
-    await pause(true);
-    await s.buildProps();
-    await s.scatter();
-    await pause(true);
-    // One drawing pass now, while the loading cover is up: it compiles the shaders (lighting, shadows) that the first real frame would otherwise stall on.
+    // Whatever fails while the world is built must not leave a canvas and a GPU context behind: a few of those and the browser drops them all.
     try {
-      const w = host.clientWidth || 800;
-      const h = host.clientHeight || 600;
-      s.weather?.prime(true); // the weather layers' shaders too
-      s.render(12, 14, w, h, 0, 0, 0);
+      const stage = createStage(engine);
+      const scene = stage.scene;
+      scene.autoClear = true;
+      scene.skipPointerMovePicking = true;
+      const ip = scene.imageProcessingConfiguration;
+      ip.toneMappingEnabled = true;
+      ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+      ip.exposure = 0.96;
+      // the sun, the fill and the sky take three of the lights a material can use
+      setMaxLights(backend === 'webgpu' ? 8 : 7);
+      MAX_LIGHTS = (backend === 'webgpu' ? 8 : 7) - 3;
+      const kit = createKit(scene, stage.shadows);
+      setKit(kit);
+      const lite = liteMode();
+      stage.shadows.mapSize = lite ? 1024 : 2048;
+      // The models must never hold the 3D world back: wait for them a while, then go on without.
+      await Promise.race([Promise.all([loadWorldModels(kit), loadFigures(kit)]), new Promise((r) => setTimeout(r, 12_000))]);
+      // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
+      await new Promise<void>((r) => setTimeout(r, 50));
+      const s = new Scene3D(canvas, stage, kit, backend, world);
+      // ?post=off in the address skips the post-processing chain (to tell a post-processing fault from a scene fault)
+      if (new URLSearchParams(location.search).get('post') !== 'off') s.post = createPost(scene, stage.camera, { exposure: 0.96, lite, fxaa: dpr < 1.5 });
+      s.post?.setExtras(s.extras);
+      sliceStart = performance.now();
       await pause(true);
-      s.render(12, 14, w, h, 1, 1, 0);
+      await s.buildGround();
       await pause(true);
-      s.render(12, 14, w, h, 0, 0, 0);
+      await s.buildProps();
+      await s.scatter();
+      await pause(true);
+      // One drawing pass now, while the loading cover is up: it compiles the shaders (lighting, shadows) that the first real frame would otherwise stall on.
+      try {
+        const w = host.clientWidth || 800;
+        const h = host.clientHeight || 600;
+        s.weather?.prime(true); // the weather layers' shaders too
+        s.render(12, 14, w, h, 0, 0, 0);
+        await pause(true);
+        s.render(12, 14, w, h, 1, 1, 0);
+        await pause(true);
+        s.render(12, 14, w, h, 0, 0, 0);
+      } catch (e) {
+        console.warn('[starlight-world] 3D warm-up skipped', e);
+      }
+      s.weather?.prime(false);
+      await pause(true);
+      if (lost) {
+        throw new Error('the GPU dropped its context while the world was loading');
+      }
+      return s;
     } catch (e) {
-      console.warn('[starlight-world] 3D warm-up skipped', e);
+      setKit(null);
+      engine.dispose();
+      canvas.remove();
+      throw e;
     }
-    s.weather?.prime(false);
-    await pause(true);
-    if (lost) {
-      s.destroy();
-      throw new Error('the GPU dropped its context while the world was loading');
-    }
-    return s;
   }
 
   /** The ground as a grid of vertices lifted by the hills; the painted map is its texture. */
