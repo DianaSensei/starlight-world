@@ -761,8 +761,9 @@ export class Scene3D {
     stage.engine.endFrame();
   }
 
-  /** Where the sweep over the shadow casters stands. */
+  /** Where the sweep over the shadow casters stands, and how long the list was when it last finished (it rests until the list changes). */
   private sweepAt = 0;
+  private sweptLen = -1;
 
   /**
    * Parts too small to show a shadow (a bolt, a petal, a picket) are taken off the sun's caster list: of the 2,000 casters
@@ -773,7 +774,11 @@ export class Scene3D {
   private pruneTinyCasters(): void {
     const list = this.stage.shadows.getShadowMap()?.renderList;
     if (!list || !list.length) return;
-    if (this.sweepAt >= list.length) this.sweepAt = 0;
+    if (this.sweepAt >= list.length) {
+      this.sweepAt = 0;
+      this.sweptLen = list.length;
+    }
+    if (this.sweptLen === list.length) return;
     const end = Math.min(list.length, this.sweepAt + 150);
     const drop: AbstractMesh[] = [];
     for (let i = this.sweepAt; i < end; i++) {
