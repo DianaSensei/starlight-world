@@ -17,10 +17,9 @@ import { hash2 } from '../sprites';
 import { liteMode } from '../quality';
 import { treeSpecies } from '../treeSpecies';
 import { type PackName } from './assets';
-import { TREE_ASPECT, treeCanvas, type TreeLook } from './treeCanvas';
 import { leafCanvas, propTextures } from './canvases';
 import { kayKey, natureKey, packKey, type Kit } from './kit';
-import type { Fader, TreeBatch } from './trees';
+import type { Fader, TreeModels } from './treeModels';
 import type { NatureName } from './assets';
 
 /** A warm point light is added by the scene for the props that glow at night; this lists them. */
@@ -79,7 +78,7 @@ export class PropBuilder {
 
   constructor(
     private readonly kit: Kit,
-    private readonly trees: TreeBatch,
+    private readonly trees: TreeModels,
   ) {}
 
   private get pal() {
@@ -201,19 +200,18 @@ export class PropBuilder {
     put(box(0.5, 0.5, 0.1), this.glow(0xffc866, 1.2), 0, base + 0.95, -d / 2 - 0.03, { shadow: false });
   }
 
-  /** A painted storybook tree that always faces the camera (Dofus look): a member of the tree batch, standing where the prop is. */
-  private billboardTree(p: Prop, root: TransformNode, fade: Fader[]): Built['tree'] {
+  /** A tree from the scanned models, drawn as hardware instances shared by every tree of its kind; null when the models are not loaded. */
+  private realTree(p: Prop, dead: boolean, fade: Fader[]): Built['tree'] | null {
     const h = hash2(p.x, p.y);
     const s = 0.85 + h * 0.5;
-    const pineTree = h > 0.45;
-    const look: TreeLook = pineTree ? 'pine' : Math.floor(h * 977) % 10 < 3 ? (Math.floor(h * 313) % 2 ? 'gold' : 'rust') : 'green';
-    const variant = Math.floor(h * 1000) % 3;
-    const ht = (pineTree ? 3.9 : 3.5) * s;
+    const pick = (names: string[]) => names[Math.floor(h * 997) % names.length];
+    const sp = treeSpecies(p.x, p.y);
+    const [name, ht] = dead ? [pick(['tree_real_dead_a', 'tree_real_dead_b']), 2.6 * s] : sp === 'pine' ? [pick(['tree_real_pine_a', 'tree_real_pine_b', 'tree_real_fir_a']), 4.4 * s] : sp === 'oak' ? [pick(['tree_real_broad_a', 'tree_real_broad_b', 'tree_real_broad_c']), 3.8 * s] : [pick(['tree_real_fruit_a', 'tree_real_fruit_b']), 3.0 * s];
     const cx = p.x + (p.w - 1) / 2;
     const cz = p.y + (p.h - 1) / 2;
-    const t = this.trees.add(cx, groundHeight(cx, cz), cz, ht, look, variant);
+    const t = this.trees.add(name, cx, groundHeight(cx, cz), cz, ht, h * 6.28);
+    if (!t) return null;
     fade.push(t.fader);
-    void root;
     return { setScale: t.setScale, setVisible: t.setVisible };
   }
 
@@ -335,11 +333,16 @@ export class PropBuilder {
         if (!this.packPut(root, p.w * p.h > 12 ? 'house_large' : 'house_small', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) this.house(p, root, glows);
         break;
       case 'tree':
-        // Sharp quality: our own painted trees that face the camera. Lite keeps the lighter set models.
+        // Sharp quality: the scanned models, instanced. Lite keeps the lighter block-style set.
         if (liteMode() && this.setNature(p, root, fade)) break;
-        tree = this.billboardTree(p, root, fade);
+        tree = this.realTree(p, false, fade) ?? undefined;
+        if (!tree && !this.setNature(p, root, fade)) this.tree(p, root);
         break;
       case 'deadtree':
+        if (!liteMode()) {
+          tree = this.realTree(p, true, fade) ?? undefined;
+          if (tree) break;
+        }
         if (!this.setNature(p, root, fade)) this.tree(p, root, true);
         break;
       case 'rock':

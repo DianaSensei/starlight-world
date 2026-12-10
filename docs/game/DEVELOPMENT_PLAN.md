@@ -42,7 +42,7 @@ Mẹo và bẫy lấy từ `common-problems.md` mục E và `client-architecture
 
 | Mẹo | Trạng thái |
 | --- | --- |
-| Instancing cho cây, cỏ | Đã làm (TreeBatch, tufts) |
+| Instancing cho cây, cỏ | Đã làm: cây là mô hình scan thật (10 file GLB nén meshopt + WebP 512 px, mỗi cây là một bó instance, `treeModels.ts`), cỏ là tufts |
 | Bloom chỉ trên vật phát sáng | Đã làm (PR #200) |
 | Bóng thật chỉ cho vật gần, xa thì thôi | Chưa: danh sách đổ bóng còn 2096 vật |
 | LOD nhân vật và giới hạn số nhân vật đầy đủ | Chưa: nhân vật 20–30 nghìn tam giác, một LOD |
@@ -62,3 +62,9 @@ Quyết định ngày 10/12: không tự hạ đồ họa theo FPS (đã bỏ b�
 4. Đo lại trên laptop GPU tích hợp, ghi số vào `BABYLON_MIGRATION.md`.
 5. Nội dung: hoàn tất Mùa 5, rồi Mùa 6; chốt mục tiêu long loop sau Mùa 4.
 6. Chơi thử FTUE với người mới và ghi lại điểm bí.
+
+## 5. Chuyển sang mô hình 3D thật (bắt đầu 10/12)
+
+- Xong: cây (thông, linh sam, cây lá rộng, cây ăn quả, cây chết) thay cho thẻ vẽ. Còn dùng thẻ vẽ: không. Chế độ lite vẫn dùng bộ cây khối đơn giản.
+- Còn dựng bằng khối cơ bản trong `props.ts` (chưa có mô hình thật thay): thùng, kệ, đe, lò, bếp, bàn thợ, bảng tin, chuồng gà, trại, hang quái, đèn, ghế, cầu, đường lát, xưởng (cưa, nung, xay, hun khói, sữa), ao hồ, lúa, hoa, bụi. Kho `fantasy-today-2026-12-03` có sẵn forge, well, market_stall, bridge, shrine, watchtower, hay_bale, fence và thảm cỏ, hoa để ghép; phần còn lại cần dựng mới (Blender hoặc Tripo, cần duyệt chi phí).
+- Quái dựng bằng code (`codeMonsters.ts`): thay bằng mô hình có rig khi có asset.

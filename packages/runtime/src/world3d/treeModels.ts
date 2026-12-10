@@ -1,0 +1,185 @@
+/**
+ * The village's trees as real 3D models (scanned pines, firs, broadleaf and dead trees), a thousand of them on the map.
+ *
+ * Every tree of a kind shares one set of meshes: a tree is a bundle of hardware instances (one per part of the model), so
+ * the forest in view costs a draw call per part and kind, not per tree. Instances share their material, so a tree that
+ * must fade (it hides the hero) swaps its instances for a full copy of its own with a see-through material, and goes
+ * back to the instances once it is solid again.
+ */
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Placed } from '@starlight/render-babylon/world/index';
+import type { Kit } from './kit';
+import { natureKey } from './kit';
+
+/** Something a prop can be faded through (a tree or a model's material set). */
+export interface Fader {
+  set(alpha: number): void;
+}
+
+/** How much brighter than the scan the trees are drawn. */
+const LIFT = 2.1;
+
+/** A model's mesh parts, each with where it sits in the model's own space, and what centres the model on its foot. */
+interface Proto {
+  key: string;
+  parts: { master: Mesh; local: Matrix }[];
+  /** Model height in its own units, and the offset that puts the middle of its foot at the origin. */
+  height: number;
+  foot: Vector3;
+}
+
+interface Tree {
+  proto: Proto;
+  holder: TransformNode;
+  instances: InstancedMesh[];
+  /** The full copy shown while the tree is see-through. */
+  ghost: Placed | null;
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  ry: number;
+  scale: number;
+  visible: boolean;
+}
+
+export class TreeModels {
+  private readonly protos = new Map<string, Proto | null>();
+  private readonly home: TransformNode;
+
+  constructor(
+    private readonly kit: Kit,
+    private readonly parent: TransformNode,
+  ) {
+    // the shared meshes wait far below the world; their instances are what is seen
+    this.home = new TransformNode('treeModels', kit.scene);
+    this.home.position.y = -1000;
+    this.home.parent = parent;
+  }
+
+  /** Whether a model is loaded (the caller falls back to something else when it is not). */
+  has(name: string): boolean {
+    return this.kit.models.has(natureKey(name));
+  }
+
+  private proto(name: string): Proto | null {
+    const key = natureKey(name);
+    let p = this.protos.get(key);
+    if (p !== undefined) return p;
+    p = null;
+    const model = this.kit.models.instantiate(key);
+    const size = this.kit.models.sizeOf(key);
+    if (model && size) {
+      model.parent = null;
+      model.position.setAll(0);
+      model.computeWorldMatrix(true);
+      const meshes = model.getChildMeshes(false).filter((m) => m.getTotalVertices() > 0) as Mesh[];
+      const parts = meshes.map((m) => ({ master: m, local: m.computeWorldMatrix(true).clone() }));
+      for (const { master } of parts) {
+        master.setParent(null);
+        master.parent = this.home;
+        master.position.setAll(0);
+        master.rotationQuaternion = null;
+        master.rotation.setAll(0);
+        master.scaling.setAll(1);
+        master.isPickable = false;
+      }
+      // Scanned leaves and bark are dark and slightly shiny: lift them to the village's daylight and take the sheen off
+      for (const { master } of parts) {
+        const m = master.material;
+        if (m instanceof PBRMaterial && !m.metadata?.treeLift) {
+          m.metadata = { ...m.metadata, treeLift: true };
+          m.albedoColor.scaleInPlace(LIFT);
+          m.metallic = 0;
+          m.roughness = Math.max(m.roughness ?? 1, 0.8);
+        }
+      }
+      const holder = new TransformNode('treeModels.casters', this.kit.scene);
+      holder.parent = this.home;
+      for (const { master } of parts) master.parent = holder;
+      this.kit.models.cast(holder);
+      model.dispose(false, false);
+      p = { key, parts, height: size.y, foot: new Vector3((size.min.x + size.max.x) / 2, size.min.y, (size.min.z + size.max.z) / 2) };
+    }
+    this.protos.set(key, p);
+    return p;
+  }
+
+  /** Plants a tree of the model `name`, `h` tall, standing at (x, y, z) turned `ry`. Null when the model is not loaded. */
+  add(name: string, x: number, y: number, z: number, h: number, ry: number): { fader: Fader; setScale(s: number): void; setVisible(v: boolean): void } | null {
+    const proto = this.proto(name);
+    if (!proto) return null;
+    const holder = new TransformNode('tree', this.kit.scene);
+    holder.parent = this.parent;
+    const t: Tree = { proto, holder, instances: [], ghost: null, x, y, z, h, ry, scale: 1, visible: true };
+    const offset = Matrix.Translation(-proto.foot.x, -proto.foot.y, -proto.foot.z);
+    const sc = new Vector3();
+    const q = new Quaternion();
+    const pos = new Vector3();
+    for (const part of proto.parts) {
+      const inst = part.master.createInstance('t');
+      part.local.multiply(offset).decompose(sc, q, pos);
+      inst.scaling.copyFrom(sc);
+      inst.rotationQuaternion = q.clone();
+      inst.position.copyFrom(pos);
+      inst.parent = holder;
+      inst.isPickable = false;
+      t.instances.push(inst);
+    }
+    this.place(t);
+    return {
+      fader: { set: (alpha) => this.fade(t, alpha) },
+      setScale: (s) => {
+        if (s === t.scale) return;
+        t.scale = s;
+        this.place(t);
+      },
+      setVisible: (v) => {
+        if (v === t.visible) return;
+        t.visible = v;
+        this.show(t);
+      },
+    };
+  }
+
+  private place(t: Tree): void {
+    const k = (t.h * t.scale) / Math.max(1e-6, t.proto.height);
+    t.holder.position.set(t.x, t.y, t.z);
+    t.holder.rotation.y = t.ry;
+    t.holder.scaling.setAll(k);
+    if (t.ghost) {
+      t.ghost.root.position.set(t.x, t.y, t.z);
+      t.ghost.root.scaling.setAll(t.scale);
+    }
+  }
+
+  private show(t: Tree): void {
+    const solid = !t.ghost;
+    for (const i of t.instances) i.setEnabled(t.visible && solid);
+    t.ghost?.root.setEnabled(t.visible);
+  }
+
+  private fade(t: Tree, alpha: number): void {
+    if (alpha >= 0.999) {
+      if (t.ghost) {
+        this.kit.models.release(t.ghost.root);
+        t.ghost = null;
+        this.show(t);
+      }
+      return;
+    }
+    if (!t.ghost) {
+      const g = this.kit.models.fit(t.proto.key, t.h, 'height', t.ry);
+      if (!g) return;
+      g.root.parent = this.parent;
+      t.ghost = g;
+      this.place(t);
+      this.show(t);
+    }
+    t.ghost.fade.set(alpha);
+  }
+}
