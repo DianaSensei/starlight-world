@@ -124,3 +124,11 @@ Mã trong `packages/runtime/src/r3/` (`character`, `human`, `codeMonsters`, `rig
 - Người và quái dựng từ hình khối giữ nguyên (fallback); mỗi mảnh là mesh riêng (không dùng instance) để nhân vật đổi vật liệu khi nháy trúng đòn.
 - Sprite billboard (xoay quanh trục đứng, neo theo điểm neo của sprite), bóng tròn dưới chân, ruộng, cây trồng, chuồng, rương.
 - Bẫy: instance không đổi được vật liệu riêng → nhân vật dùng mesh riêng; nháy trúng đòn bằng cách hoán vật liệu.
+
+### Giai đoạn 3 (xong): thời tiết, bầu trời, hậu kỳ
+- `r3/weather.ts` (tuyết, ướt, vũng nước, vệt nắng: năm lớp mờ phủ lên địa hình, dùng chung hình học, nhiễu vẽ bằng canvas), `r3/surface.ts` (mưa làm tối, tuyết trắng và có mũ tuyết trên mái, cây, đá), `r3/sky.ts` (mây trôi theo gió và bóng mây).
+- `render-babylon/src/post.ts`: chuỗi hậu kỳ ACES (half float) → grade (độ bão hoà, tương phản, ánh ấm/lạnh, tông theo mùa, nét mực Sobel, vignette) → FXAA. Shader viết hai bản GLSL và WGSL.
+- Bẫy: texture có kênh alpha phải đặt `hasAlpha = true` thì `useAlphaFromAlbedoTexture` mới có tác dụng (thiếu thì lớp trong suốt thành đen đặc).
+- Bẫy: chỉ vật liệu của `Palette` mới nhận ánh sáng lạnh khi có tuyết (cờ `metadata.palette`); thẻ cây và vật liệu glTF thì không.
+- Chưa làm: SSAO và bloom (Pixi có); dành cho giai đoạn 5 để đo giá trị so với chi phí (GlowLayer cho bloom, SSAO2 cho bóng tiếp xúc).
+- WebGPU (`?renderer=webgpu`) vẫn thử nghiệm. Đã sửa: giới hạn 8 đèn mỗi vật liệu, bộ đệm trọng số xương dạng byte (nới thành float khi nạp). Còn một lỗi: khung hình treo ở trang thử khi bật hậu kỳ; WebGL2 là mặc định (D3) nên để giai đoạn 5 điều tra.

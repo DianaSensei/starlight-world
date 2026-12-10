@@ -13,6 +13,7 @@ import type { Skeleton } from '@babylonjs/core/Bones/skeleton.js';
 import type { AssetContainer } from '@babylonjs/core/assetContainer.js';
 import { Material } from '@babylonjs/core/Materials/material.js';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
@@ -22,6 +23,19 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import { useLocalMeshoptDecoder } from '../meshopt.js';
 import { glbBytes, oneScene } from './glb.js';
 import { MAX_LIGHTS_PER_MATERIAL } from './palette.js';
+
+/**
+ * glTF stores skin joints and weights as bytes. WebGPU takes vertex formats literally and the shader reads floats,
+ * so a skinned mesh loaded with byte buffers fails pipeline validation and draws nothing: widen them once, here.
+ */
+function widenSkin(m: AbstractMesh): void {
+  for (const kind of [VertexBuffer.MatricesIndicesKind, VertexBuffer.MatricesWeightsKind, VertexBuffer.MatricesIndicesExtraKind, VertexBuffer.MatricesWeightsExtraKind]) {
+    const vb = m.getVertexBuffer?.(kind);
+    if (!vb || vb.type === VertexBuffer.FLOAT) continue;
+    const data = vb.getFloatData(m.getTotalVertices());
+    if (data) m.setVerticesData(kind, data instanceof Float32Array ? data : new Float32Array(data), false, vb.getSize());
+  }
+}
 
 export interface Size {
   x: number;
@@ -136,6 +150,7 @@ export class Models {
             // a right-handed scene culls glTF triangles the wrong way round
             if (m.backFaceCulling) m.sideOrientation = Material.CounterClockWiseSideOrientation;
           }
+          for (const m of c.meshes) widenSkin(m as AbstractMesh);
           this.boxes.set(key, c);
           if (o.pack) this.packs.add(key);
           return true;

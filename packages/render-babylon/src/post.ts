@@ -1,0 +1,153 @@
+/**
+ * What happens to the picture after the scene is drawn, in order: the tone curve (ACES, in half float so bright lights
+ * keep their glow), the colour grade, then smooth edges (FXAA).
+ *
+ * The grade pulls the picture back toward the painted look of Dofus / Wakfu and Ori after ACES has flattened and greyed
+ * it: richer colour, a little more contrast, a gentle split tone (warm lights, cool shadows), ink lines where a figure
+ * stands against the ground, and a soft vignette so the middle of the screen, where the hero and the monsters stand,
+ * glows. Season changes the mood. The shader is written twice, GLSL for WebGL and WGSL for WebGPU.
+ */
+import '@babylonjs/core/Engines/Extensions/engine.multiRender.js';
+import { Constants } from '@babylonjs/core/Engines/constants.js';
+import { ShaderLanguage } from '@babylonjs/core/Materials/shaderLanguage.js';
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
+import { ImageProcessingPostProcess } from '@babylonjs/core/PostProcesses/imageProcessingPostProcess.js';
+import { FxaaPostProcess } from '@babylonjs/core/PostProcesses/fxaaPostProcess.js';
+import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess.js';
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+
+/** Ink lines: a Sobel on brightness after grading; only strong edges (a figure against the ground) are darkened. */
+export const INK = { strength: 0.6, threshold: 0.34 };
+export const GRADE = { saturation: 1.18, contrast: 1.07, warm: 0.1, vignette: 0.2 };
+
+/** Per season (spring, summer, autumn, winter): saturation, contrast, warm(+)/cool(-) split tone, vignette, hue shift. Autumn burns orange like Dofus' Amakna, winter goes icy blue. */
+export const MOODS: readonly (readonly [number, number, number, number, number])[] = [
+  [1.18, 1.07, 0.1, 0.2, 0],
+  [1.22, 1.08, 0.12, 0.2, 0.08],
+  [1.2, 1.08, 0.2, 0.22, 1.0],
+  [1.06, 1.06, -0.1, 0.18, -0.05],
+];
+
+const GLSL = `
+precision highp float;
+varying vec2 vUV;
+uniform sampler2D textureSampler;
+uniform vec4 uGrade;
+uniform vec4 uHue;
+uniform vec4 uInk;
+float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+void main(void) {
+  vec4 c = texture2D(textureSampler, vUV);
+  c = vec4(c.r + uHue.x * max(c.g - c.r, 0.0), c.g, max(c.b - uHue.x * 0.5 * max(c.g - c.r, 0.0), 0.0), c.a);
+  float l = luma(c.rgb);
+  vec3 rgb = mix(vec3(l), c.rgb, uGrade.x);
+  rgb = (rgb - 0.5) * uGrade.y + 0.5;
+  rgb += uGrade.z * vec3(0.9, 0.3, -0.7) * (l - 0.45);
+  vec2 px = uInk.xy;
+  float la = luma(texture2D(textureSampler, vUV + vec2(-px.x, -px.y)).rgb);
+  float lb = luma(texture2D(textureSampler, vUV + vec2(px.x, -px.y)).rgb);
+  float lc = luma(texture2D(textureSampler, vUV + vec2(-px.x, px.y)).rgb);
+  float ld = luma(texture2D(textureSampler, vUV + vec2(px.x, px.y)).rgb);
+  float edge = abs(la - ld) + abs(lb - lc);
+  rgb *= 1.0 - uInk.z * smoothstep(uInk.w, uInk.w + 0.25, edge);
+  float d = distance(vUV, vec2(0.5, 0.52));
+  rgb *= 1.0 - uGrade.w * smoothstep(0.35, 0.85, d);
+  gl_FragColor = vec4(max(rgb, vec3(0.0)), c.a);
+}
+`;
+
+const WGSL = `
+varying vUV: vec2f;
+var textureSamplerSampler: sampler;
+var textureSampler: texture_2d<f32>;
+uniform uGrade: vec4f;
+uniform uHue: vec4f;
+uniform uInk: vec4f;
+fn luma(c: vec3f) -> f32 { return dot(c, vec3f(0.299, 0.587, 0.114)); }
+fn look(uv: vec2f) -> vec4f { return textureSampleLevel(textureSampler, textureSamplerSampler, uv, 0.0); }
+@fragment
+fn main(input: FragmentInputs) -> FragmentOutputs {
+  let uv = input.vUV;
+  var c = look(uv);
+  c = vec4f(c.r + uniforms.uHue.x * max(c.g - c.r, 0.0), c.g, max(c.b - uniforms.uHue.x * 0.5 * max(c.g - c.r, 0.0), 0.0), c.a);
+  let l = luma(c.rgb);
+  var rgb = mix(vec3f(l), c.rgb, uniforms.uGrade.x);
+  rgb = (rgb - 0.5) * uniforms.uGrade.y + 0.5;
+  rgb = rgb + uniforms.uGrade.z * vec3f(0.9, 0.3, -0.7) * (l - 0.45);
+  let px = uniforms.uInk.xy;
+  let la = luma(look(uv + vec2f(-px.x, -px.y)).rgb);
+  let lb = luma(look(uv + vec2f(px.x, -px.y)).rgb);
+  let lc = luma(look(uv + vec2f(-px.x, px.y)).rgb);
+  let ld = luma(look(uv + vec2f(px.x, px.y)).rgb);
+  let edge = abs(la - ld) + abs(lb - lc);
+  rgb = rgb * (1.0 - uniforms.uInk.z * smoothstep(uniforms.uInk.w, uniforms.uInk.w + 0.25, edge));
+  let d = distance(uv, vec2f(0.5, 0.52));
+  rgb = rgb * (1.0 - uniforms.uGrade.w * smoothstep(0.35, 0.85, d));
+  fragmentOutputs.color = vec4f(max(rgb, vec3f(0.0)), c.a);
+}
+`;
+
+export interface Post {
+  /** Eases the grade toward the season's mood (call once a frame). */
+  mood(season: number, k?: number): void;
+  dispose(): void;
+}
+
+export interface PostOptions {
+  /** ACES exposure. */
+  exposure: number;
+  /** Skip the grade, ink and smoothing (a phone). */
+  lite: boolean;
+}
+
+/** Builds the chain on a camera. */
+export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
+  const engine = scene.getEngine();
+  const wgsl = engine.isWebGPU;
+  const lang = wgsl ? ShaderLanguage.WGSL : ShaderLanguage.GLSL;
+  const store = wgsl ? ShaderStore.ShadersStoreWGSL : ShaderStore.ShadersStore;
+  store['gradePixelShader'] = wgsl ? WGSL : GLSL;
+
+  const ip = scene.imageProcessingConfiguration;
+  ip.toneMappingEnabled = true;
+  ip.toneMappingType = 1; // ACES
+  ip.exposure = o.exposure;
+  const tone = new ImageProcessingPostProcess('tone', 1, camera, undefined, engine, false, Constants.TEXTURETYPE_HALF_FLOAT, ip);
+  const post: PostProcess[] = [tone];
+  const cur: number[] = [...MOODS[0]];
+  let grade: PostProcess | null = null;
+  const lanes = new Float32Array([GRADE.saturation, GRADE.contrast, GRADE.warm, GRADE.vignette]);
+  const hue = new Float32Array([0, 0, 0, 0]);
+  const ink = new Float32Array([1 / 1280, 1 / 720, INK.strength, INK.threshold]);
+  if (!o.lite) {
+    grade = new PostProcess('grade', 'grade', {
+      uniforms: ['uGrade', 'uHue', 'uInk'],
+      camera,
+      engine,
+      size: 1,
+      samplingMode: Constants.TEXTURE_BILINEAR_SAMPLINGMODE,
+      shaderLanguage: lang,
+    });
+    grade.onApplyObservable.add((effect) => {
+      ink[0] = 1 / Math.max(1, grade!.width);
+      ink[1] = 1 / Math.max(1, grade!.height);
+      effect.setFloat4('uGrade', lanes[0], lanes[1], lanes[2], lanes[3]);
+      effect.setFloat4('uHue', hue[0], 0, 0, 0);
+      effect.setFloat4('uInk', ink[0], ink[1], ink[2], ink[3]);
+    });
+    post.push(grade);
+  }
+  post.push(new FxaaPostProcess('fxaa', 1, camera, undefined, engine));
+  return {
+    mood(season, k = 0.04) {
+      const t = MOODS[Math.max(0, Math.min(3, Math.floor(season)))];
+      for (let i = 0; i < 5; i++) cur[i] += (t[i] - cur[i]) * k;
+      for (let i = 0; i < 4; i++) lanes[i] = cur[i];
+      hue[0] = cur[4];
+    },
+    dispose() {
+      for (const p of post) p.dispose(camera);
+    },
+  };
+}
