@@ -72,6 +72,8 @@ async function pause(force = false): Promise<void> {
 let MAX_LIGHTS = 4;
 /** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
 const CULL = 52;
+/** A shadow caster narrower than this many tiles is dropped from the sun's shadow pass. */
+const TINY_CASTER = Number(new URLSearchParams(location.search).get('tiny') ?? 0.12); // ?tiny=0 keeps every caster (to compare)
 
 /** Screen px per world unit along the camera's right axis (a tile step along x is 32 px: 32·√2). */
 const PX = 32 * Math.SQRT2;
@@ -751,11 +753,37 @@ export class Scene3D {
     this.trees.setNight(night);
     this.trees.setTurn(turn);
     this.trees.flush();
+    this.pruneTinyCasters();
     this.end();
     // the game drives the frames, not the engine's own loop: WebGPU only submits work between these two calls
     stage.engine.beginFrame();
     stage.scene.render();
     stage.engine.endFrame();
+  }
+
+  /** Where the sweep over the shadow casters stands. */
+  private sweepAt = 0;
+
+  /**
+   * Parts too small to show a shadow (a bolt, a petal, a picket) are taken off the sun's caster list: of the 2,000 casters
+   * about 800 were under a tenth of a tile across, and each one in view is a draw call in the shadow pass. A slice of the
+   * list is checked every frame, so a model built later is checked too. Skinned figures and meshes that carry instances
+   * (the shapes drawn many times) stay.
+   */
+  private pruneTinyCasters(): void {
+    const list = this.stage.shadows.getShadowMap()?.renderList;
+    if (!list || !list.length) return;
+    if (this.sweepAt >= list.length) this.sweepAt = 0;
+    const end = Math.min(list.length, this.sweepAt + 150);
+    const drop: AbstractMesh[] = [];
+    for (let i = this.sweepAt; i < end; i++) {
+      const m = list[i] as AbstractMesh & { hasInstances?: boolean; thinInstanceCount?: number };
+      if (m.skeleton || m.hasInstances || m.thinInstanceCount) continue;
+      m.computeWorldMatrix(true);
+      if (m.getBoundingInfo().boundingSphere.radiusWorld < TINY_CASTER) drop.push(m);
+    }
+    for (const m of drop) this.stage.shadows.removeShadowCaster(m);
+    this.sweepAt = end - drop.length;
   }
 
   /** Sets the extras level (a test or a settings choice). */
