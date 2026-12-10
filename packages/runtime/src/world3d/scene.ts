@@ -157,17 +157,10 @@ export class Scene3D {
   private skyState = { cover: 0.25, storm: (_x: number, _z: number): number => 0 };
   private lastRender = 0;
   private post: Post | null = null;
-  /** Frame-rate governor for the costly extras: the level in use, the most the machine has shown it can carry, and the frames timed so far. */
-  private extras: ExtrasLevel = 0;
-  private extrasCap: ExtrasLevel = 2;
-  private extrasUntil = 0;
-  private govSince = 0;
-  private govFrames = 0;
-  private govLast = 0;
+  /** The costly extras in use (0 none, 1 bloom, 2 bloom and contact shading). Nothing lowers them by itself: the picture quality is the player's, not the frame rate's. */
+  private extras: ExtrasLevel = 2;
   /** Smoothed time between frames, ms (shown in the stats line). */
   frameMs = 0;
-  /** Share of the device resolution in use: steps down when even the plain picture misses 50 fps. */
-  private resCut = 1;
   /** The season's colour mood (0 spring … 3 winter): the grade eases toward it. */
   setSeason(season: number): void {
     this.post?.mood(season);
@@ -243,6 +236,7 @@ export class Scene3D {
     const s = new Scene3D(canvas, stage, kit, backend, world);
     // ?post=off in the address skips the post-processing chain (to tell a post-processing fault from a scene fault)
     if (new URLSearchParams(location.search).get('post') !== 'off') s.post = createPost(scene, stage.camera, { exposure: 0.96, lite, fxaa: dpr < 1.5 });
+    s.post?.setExtras(s.extras);
     sliceStart = performance.now();
     await pause(true);
     await s.buildGround();
@@ -733,6 +727,7 @@ export class Scene3D {
     const now = performance.now();
     const dtW = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0;
     this.lastRender = now;
+    if (dtW > 0 && dtW < 0.25) this.frameMs = this.frameMs ? this.frameMs + (dtW * 1000 - this.frameMs) * 0.05 : dtW * 1000;
     this.sky.update(dtW, this.skyState.cover, this.skyState.storm, tx, ty);
     this.weather?.update(dtW, this.weatherWant);
     if (this.weather) this.surfaces.update(this.weather.level);
@@ -753,7 +748,6 @@ export class Scene3D {
     const eye = isoPose(tx, ty, eh, turn).position;
     this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
     this.lighting(tx, ty, night, rain, time);
-    this.govern();
     this.trees.setNight(night);
     this.trees.setTurn(turn);
     this.trees.flush();
@@ -764,49 +758,10 @@ export class Scene3D {
     stage.engine.endFrame();
   }
 
-  /** Pins the extras at a level (a test or a settings choice); the frame-rate governor then leaves them alone for the session. */
+  /** Sets the extras level (a test or a settings choice). */
   forceExtras(level: ExtrasLevel): void {
     this.extras = level;
-    this.extrasCap = level;
-    this.extrasUntil = Number.POSITIVE_INFINITY;
     this.post?.setExtras(level);
-  }
-
-  /**
-   * Bloom and contact shading cost frame time. They start off; every three seconds the average frame interval decides:
-   * room to spare (a steady 60 Hz or better) turns the next one on, a slow stretch turns the last one off and keeps it
-   * off for a minute, so a weak machine does not flicker between the two.
-   */
-  private govern(): void {
-    const now = performance.now();
-    if (this.govLast) {
-      const dt = now - this.govLast;
-      if (dt < 250) this.frameMs = this.frameMs ? this.frameMs + (dt - this.frameMs) * 0.05 : dt;
-      if (dt < 250) {
-        this.govFrames++;
-        if (!this.govSince) this.govSince = now;
-      }
-    }
-    this.govLast = now;
-    if (!this.govSince || now - this.govSince < 3000 || this.govFrames < 30) return;
-    const avg = (now - this.govSince) / this.govFrames;
-    this.govSince = 0;
-    this.govFrames = 0;
-    if (this.extrasUntil === Number.POSITIVE_INFINITY) return;
-    if (now > this.extrasUntil) this.extrasCap = 2;
-    if (avg > 21 && this.extras === 0 && this.resCut > 0.6) {
-      // nothing left to switch off: draw fewer pixels (the GPU fills every one, twice over on a Retina screen)
-      this.resCut = this.resCut > 0.8 ? 0.8 : 0.6;
-      this.resize();
-      return;
-    }
-    if (avg > 21 && this.extras > 0) {
-      this.extras = (this.extras - 1) as ExtrasLevel;
-      this.extrasCap = this.extras;
-      this.extrasUntil = now + 60_000;
-    } else if (avg < 17.6 && this.extras < this.extrasCap) this.extras = (this.extras + 1) as ExtrasLevel;
-    else return;
-    this.post?.setExtras(this.extras);
   }
 
   /** Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over. */
@@ -851,7 +806,7 @@ export class Scene3D {
     const host = this.canvas.parentElement;
     if (host) {
       const r = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1);
-      this.stage.engine.setHardwareScalingLevel(1 / Math.max(1, r * this.resCut));
+      this.stage.engine.setHardwareScalingLevel(1 / r);
     }
     this.stage.engine.resize();
   }
