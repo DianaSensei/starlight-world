@@ -22,6 +22,8 @@ export interface Fader {
 
 /** How much brighter than the scan the trees are drawn. */
 const LIFT = 2.1;
+/** A leaf card shows where its texture is at least this opaque (the scan's 0.4 left the crowns thin: the texture thins out further as it shrinks). */
+const LEAF_CUTOFF = 0.15;
 
 /** A model's mesh parts, each with where it sits in the model's own space, and what centres the model on its foot. */
 interface Proto {
@@ -94,6 +96,7 @@ export class TreeModels {
         if (m instanceof PBRMaterial && !m.metadata?.treeLift) {
           m.metadata = { ...m.metadata, treeLift: true };
           m.albedoColor.scaleInPlace(LIFT);
+          if (m.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHATEST) m.alphaCutOff = LEAF_CUTOFF;
           m.metallic = 0;
           m.roughness = Math.max(m.roughness ?? 1, 0.8);
         }
