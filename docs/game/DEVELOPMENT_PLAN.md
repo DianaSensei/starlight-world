@@ -54,6 +54,8 @@ Mẹo và bẫy lấy từ `common-problems.md` mục E và `client-architecture
 
 Đo GPU ngày 10/12 (Mac M1 Pro, cảnh làng, canvas 2328×1375, timer query): mức 2 (có SSAO) 17,5–21,9 ms GPU, mức 1 (bloom, không SSAO) 8,7 ms, mức 0 8,3 ms; bóng đổ dưới 1 ms. SSAO là phần đắt nhất nên nút "Đồ hoạ: Nhẹ máy" tắt SSAO (mức 1); các chế độ khác giữ nguyên. Chưa đo trên máy yếu thật.
 
+Bộ nhớ texture trong GPU ngày 10/12 (ước lượng theo kích thước, cảnh làng): khoảng 778 MB, trong đó texture KayKit 1024×1024 chiếm khoảng 80 MB dù chỉ là bảng màu 13–17 KB; đã thu về 256×256 (còn khoảng 704 MB). Phần lớn còn lại: texture nhân vật Tripo 1024 (khoảng 170 MB), model 512 (khoảng 230 MB), texture nền 3072×6912 (108 MB), và các render target của SSAO (khoảng 49 MB, chỉ khi bật SSAO).
+
 Quyết định ngày 10/12: không tự hạ đồ họa theo FPS (đã bỏ bộ điều tiết); chất lượng là lựa chọn của người chơi. Chế độ lite chỉ bật sau khi trình duyệt bị chết vì bộ nhớ.
 
 ## 4. Việc tiếp theo, theo thứ tự
