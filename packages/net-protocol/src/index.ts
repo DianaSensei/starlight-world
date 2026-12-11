@@ -32,7 +32,7 @@ export const COMMAND_KINDS = [
   'defeat', 'hurt', 'openChest',
   'fish', 'autoFishStart', 'autoFishCollect', 'autoFishStop',
   'buildPen', 'buyAnimal', 'feedPen', 'petAnimal', 'collectPen',
-  'build', 'demolish', 'fillPond',
+  'build', 'demolish', 'fillPond', 'drawWater',
   'autoSeed', 'autoLoad', 'autoPower',
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];

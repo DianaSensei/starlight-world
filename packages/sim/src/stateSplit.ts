@@ -22,7 +22,7 @@ export const WORLD_KEYS = ['v', 'seed', 'gameMs', 'nodes', 'market', 'beacon', '
 export const PLAYER_KEYS = [
   'lastRealMs', 'stamina', 'gold', 'items', 'skills', 'stations', 'plots', 'landBought', 'actions', 'shops', 'barter',
   'autoFish', 'autoFarm', 'pens', 'combat', 'story', 'explored', 'structures', 'tasks', 'area', 'toolLevels',
-  'climateBuff', 'seen', 'clues', 'achieved', 'npcs', 'tutorial', 'pages', 'work',
+  'climateBuff', 'can', 'seen', 'clues', 'achieved', 'npcs', 'tutorial', 'pages', 'work',
 ] as const;
 
 export type WorldKey = (typeof WORLD_KEYS)[number];

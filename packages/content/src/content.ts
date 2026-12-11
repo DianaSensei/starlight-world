@@ -45,8 +45,8 @@ export interface CropDef {
 
 export interface Rules {
   time: { dayRealMinutes: number; daysPerSeason: number; startHour: number; offlineCapHours: number; seasonNames: string[] };
-  stamina: { max: number; till: number; plant: number; water: number; harvest: number; regenPerGameHour: number };
-  farming: { waterSpeedBonus: number; qualityTwoStar: number; qualityThreeStar: number; wateredQualityBonus: number; starPriceMultiplier: number[] };
+  stamina: { max: number; till: number; plant: number; water: number; drawWater: number; harvest: number; regenPerGameHour: number };
+  farming: { /** Tiles one fill of the watering can waters; 0 = unlimited. */ canCapacity: number; waterSpeedBonus: number; qualityTwoStar: number; qualityThreeStar: number; wateredQualityBonus: number; starPriceMultiplier: number[] };
   weather: { rain: number[]; cloudy: number[]; fogNight: number[] };
   starter: { items: Record<string, number>; gold: number };
   land: { rentPerSeason: number; starterRentPerSeason: number; buyPrice: number; buyGrowth: number };
@@ -896,8 +896,8 @@ export function buildContent(
   num(r.time?.startHour, 'time.startHour');
   num(r.time?.offlineCapHours, 'time.offlineCapHours');
   if (!Array.isArray(r.time?.seasonNames) || r.time.seasonNames.length !== 4) throw new ContentError('time.seasonNames needs 4 names');
-  for (const k of ['max', 'till', 'plant', 'water', 'harvest', 'regenPerGameHour'] as const) num(r.stamina?.[k], `stamina.${k}`);
-  for (const k of ['waterSpeedBonus', 'qualityTwoStar', 'qualityThreeStar', 'wateredQualityBonus'] as const) num(r.farming?.[k], `farming.${k}`);
+  for (const k of ['max', 'till', 'plant', 'water', 'drawWater', 'harvest', 'regenPerGameHour'] as const) num(r.stamina?.[k], `stamina.${k}`);
+  for (const k of ['canCapacity', 'waterSpeedBonus', 'qualityTwoStar', 'qualityThreeStar', 'wateredQualityBonus'] as const) num(r.farming?.[k], `farming.${k}`);
   if (!Array.isArray(r.farming.starPriceMultiplier) || r.farming.starPriceMultiplier.length !== 3) throw new ContentError('farming.starPriceMultiplier needs 3 values');
   four(r.weather?.rain, 'weather.rain');
   four(r.weather?.cloudy, 'weather.cloudy');
