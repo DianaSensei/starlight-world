@@ -495,10 +495,23 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     },
   };
 
+  /** The well on this tile (a built one, or the one from the start unless pulled down), as the id `drawWater` takes. */
+  const wellIdAt = (cur: NonNullable<ReturnType<typeof village.get>>, t: Vec2): string | null => {
+    const st = cur.structures.find((x) => x.x === t.x && x.y === t.y && CONTENT.building.buildables[x.kind]?.waterRadius);
+    if (st) return st.id;
+    const p = world.props.find((q) => q.kind === 'well' && !q.hidden && q.x === t.x && q.y === t.y);
+    return p ? `prop:well@${p.x},${p.y}` : null;
+  };
+
   const onFarmTile = useCallback(
     (t: Vec2) => {
       const cur = village.get();
       if (!cur) return;
+      const well = wellIdAt(cur, t);
+      if (well) {
+        if (perform({ kind: 'drawWater', well }).ok) flash('💧 Bình tưới đã đầy nước.');
+        return;
+      }
       const mach = cur.structures.find((st) => st.kind === 'harvester' && st.x === t.x && st.y === t.y);
       if (mach) {
         closeDialogs();
@@ -794,6 +807,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     (t.x === world.board.x && t.y === world.board.y) ||
     !!pondAt(world, t.x, t.y) ||
     !!penAt(world, t.x, t.y) ||
+    (!!village.get() && !!wellIdAt(village.get()!, t)) ||
     world.nodes.some((n) => n.x === t.x && n.y === t.y) ||
     world.stations.some((st) => st.x === t.x && st.y === t.y);
 

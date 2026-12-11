@@ -18,10 +18,12 @@
     "till": 1,
     "plant": 1,
     "water": 1,
+    "drawWater": 2,
     "harvest": 1,
     "regenPerGameHour": 10
   },
   "farming": {
+    "canCapacity": 8,
     "waterSpeedBonus": 0.25,
     "qualityTwoStar": 0.25,
     "qualityThreeStar": 0.06,

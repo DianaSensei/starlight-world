@@ -17,6 +17,7 @@ import { advanceAutoFarm, autoFarmAct, type AutoFarm, type AutoFarmAction } from
 import { advanceAutoFish, basketCount, rollFish, type AutoFishState, type FishAction } from './fishing';
 import { emptyBarter, emptyShops, recoverShopPrices, shopAct, toolBonus, toolSpeed, toolStamina, whenOk, type BarterState, type ShopAction as BuyAction, type ShopState } from './shops';
 import { buildAct, fillPondAct, type BuildAction, type Structure } from './building';
+import { drawWaterAct, spendCan, type WaterCanAction } from './watercan';
 import { combatAct, emptyCombat, maxHp, normalizeBars, regenHp, type CombatAction, type CombatState } from './combat';
 import { STORY_REV, emptyStory, progressStory, turnIn, type StoryAction, type StoryState } from './story';
 import { dialogueAct, type DialogueAction } from './dialogue';
@@ -209,6 +210,8 @@ export interface VillageState extends SocialState {
   toolLevels?: Record<string, number>;
   /** A warming or cooling dish still in effect. */
   climateBuff?: { warm: number; cool: number; untilMs: number };
+  /** Waterings left in the watering can (undefined = full); refilled at a well. */
+  can?: number;
   /** Items ever owned (by codex key: crops without their stars), for the codex. */
   seen: Record<string, true>;
   /** Clues found for the investigation book, by id: the game time they were found. */
@@ -274,7 +277,9 @@ export type VillageEvent =
   | { type: 'demolished'; what: string; refund: Record<string, number> }
   | { type: 'nodeGone'; node: string; name: string; minutes: number }
   | { type: 'nodeBack'; node: string; name: string }
-  | { type: 'chestOpened'; tier: string; gold: number; items: Record<string, number> };
+  | { type: 'chestOpened'; tier: string; gold: number; items: Record<string, number> }
+  /** The watering can was refilled at a well. */
+  | { type: 'drewWater'; can: number };
 
 export type ActionKind = 'till' | 'plant' | 'water' | 'harvest' | 'fertilize';
 
@@ -312,7 +317,7 @@ export type WorkAction =
 
 export type LandAction = { kind: 'rent'; plot: string } | { kind: 'buyLand'; plot: string } | { kind: 'payRent'; plot: string };
 
-export type Action = LiraAction | FactionAction | { kind: 'solve'; puzzle: string; answer: number[] } | { kind: 'turnin'; npc: string } | DialogueAction | AutoFarmAction | { kind: 'fillPond'; pond: string } | TileAction | ShopAction | WorkAction | LandAction | SocialAction | BuyAction | FishAction | AnimalAction | CombatAction | StoryAction | BuildAction | { kind: 'claimTask'; id: string } | { kind: 'setArea'; area: string } | { kind: 'explore'; cells: number[] };
+export type Action = LiraAction | FactionAction | { kind: 'solve'; puzzle: string; answer: number[] } | { kind: 'turnin'; npc: string } | DialogueAction | AutoFarmAction | { kind: 'fillPond'; pond: string } | WaterCanAction | TileAction | ShopAction | WorkAction | LandAction | SocialAction | BuyAction | FishAction | AnimalAction | CombatAction | StoryAction | BuildAction | { kind: 'claimTask'; id: string } | { kind: 'setArea'; area: string } | { kind: 'explore'; cells: number[] };
 
 export type ActResult = { ok: true; state: VillageState; events: VillageEvent[] } | { ok: false; reason: string };
 
@@ -1083,6 +1088,14 @@ function actInner(state: VillageState, action: Action, content: Content): ActRes
     s.actions += 1;
     return { ok: true, state: s, events };
   }
+  if (action.kind === 'drawWater') {
+    const s = cloneState(state);
+    const events: VillageEvent[] = [];
+    const reason = drawWaterAct(s, action, content, events);
+    if (reason) return { ok: false, reason };
+    s.actions += 1;
+    return { ok: true, state: s, events };
+  }
   if (action.kind === 'fillPond') {
     const s = cloneState(state);
     const reason = fillPondAct(s, action.pond, content);
@@ -1149,6 +1162,10 @@ function actInner(state: VillageState, action: Action, content: Content): ActRes
     case 'water':
       if (!tile.crop) return { ok: false, reason: 'Chưa có cây để tưới.' };
       if (tile.watered) return { ok: false, reason: 'Hôm nay đã tưới rồi.' };
+      {
+        const dry = spendCan(s, content);
+        if (dry) return { ok: false, reason: dry };
+      }
       tile.watered = true;
       break;
     case 'harvest': {

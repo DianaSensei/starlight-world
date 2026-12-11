@@ -41,6 +41,7 @@ import {
   type VillageState,
 } from '@starlight/sim/village';
 import { toolStamina, whenOk } from '@starlight/sim/shops';
+import { canCapacity, canLeft } from '@starlight/sim/watercan';
 import { emptyAutoFarm, machinePlot, plotCounts, STEP_MS, type AutoFarmAction } from '@starlight/sim/autofarm';
 import { ItemIcon, ItemSlot, PagedList, SLOT_GRID, useViewportWidth } from './ui';
 
@@ -154,6 +155,7 @@ export function VitalsPanel({ v, name, onOpen }: { v: VillageState; name: string
         </div>
         <VitalBar value={v.combat.hp} max={hpMax} color="#d9453f" warn="#ff3b3b" title="Máu: hồi dần; R uống thuốc" />
         <VitalBar value={v.stamina} max={C.rules.stamina.max} color="#3fae5f" title="Thể lực: hồi dần; ăn để hồi nhanh (F)" />
+        {canCapacity(C) > 0 && <VitalBar value={canLeft(v, C)} max={canCapacity(C)} color="#4aa3e0" warn="#7a8794" title="Bình tưới: mỗi ô tưới tốn một lần; ra giếng kéo nước để đầy lại" />}
       </div>
     </div>
   );

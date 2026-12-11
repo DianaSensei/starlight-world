@@ -6,6 +6,7 @@
  */
 import type { Content, CropDef } from '@starlight/content/content';
 import { timeOf } from './clock';
+import { canCapacity, canLeft } from './watercan';
 import { buildVillage } from './world/world';
 import { act, advance, canPlantNow, nodeAt, countInput, cropKey, itemValue, newVillage, priceFactor, seedKey, usablePlots, type Action, type ParcelSpot, type VillageState } from './village';
 
@@ -135,7 +136,11 @@ function play(s: VillageState, content: Content, stats: Stats, gather: boolean, 
       }
     }
     t = tile(x, y);
-    if (t.crop && t.crop.growth < 1 && !t.watered) s = tryAct(s, { kind: 'water', x, y }, content, stats);
+    if (t.crop && t.crop.growth < 1 && !t.watered) {
+      // The bot is not modelled walking to a well: it keeps the can topped up.
+      if (canLeft(s, content) < 1) s = { ...s, can: canCapacity(content) };
+      s = tryAct(s, { kind: 'water', x, y }, content, stats);
+    }
   }
   if (gather) {
     // Gather while stamina allows (keeping a reserve for the farm), the material
