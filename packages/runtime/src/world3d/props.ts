@@ -44,11 +44,11 @@ export interface Built {
 
 /** Size of a model in the village pack in metres (width along x, depth along z), from the pack's manifest. */
 const PACK_SIZE: Record<PackName, [number, number]> = {
-  barn: [8.119, 11],
+  barn: [0.877, 0.442],
   fence_section: [2.52, 0.12],
   house_large: [9.3, 8.074],
-  house_small: [7, 6.013],
-  well: [2, 1.701],
+  house_small: [0.753, 0.572],
+  well: [0.73, 0.803],
 };
 
 /** Turn of a pack model for the side its door is on (the model's own door faces +z, south, at turn 0). */
