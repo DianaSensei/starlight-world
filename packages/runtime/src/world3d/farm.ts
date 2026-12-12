@@ -225,6 +225,11 @@ export function buildAnimal(kind: string): TransformNode {
 const chestWood = (): PBRMaterial => K().palette.textured(propTextures().planks, 'chest', 1, 0xffffff, 0.85);
 function buildChest(tier: string): TransformNode {
   const root = group();
+  const own = K().models.fit(natureKey('treasure_chest'), tier === 'silver' ? 0.85 : tier === 'gold' ? 0.95 : 0.75, 'width', 0);
+  if (own) {
+    add(root, own.root);
+    return root;
+  }
   const km = K().models.fit(kayKey('dungeon'), tier === 'silver' ? 1.0 : tier === 'gold' ? 1.15 : 0.85, 'width', 0, tier === 'gold' ? 'chest_gold' : 'chest');
   if (km) {
     add(root, km.root);
