@@ -298,6 +298,10 @@ for v, co in zip(new.data.vertices, p):
             back = 'Hips' if stem == 'Thigh' else 'Spine3'
             trunk_w[back] = trunk_w.get(back, 0) + w - keep
             w = keep
+        if stem.startswith('Wing'):
+            # a one-piece model has no free wing: it only lifts a little, or the side tears open
+            trunk_w['Spine1'] = trunk_w.get('Spine1', 0) + w * 0.75
+            w *= 0.25
         trunk_w[n] = trunk_w.get(n, 0) + w
     tot = sum(trunk_w.values()) or 1.0
     out = {n: w / tot * (1 - leg) for n, w in trunk_w.items()}
