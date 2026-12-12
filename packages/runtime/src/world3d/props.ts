@@ -3,6 +3,9 @@
  * trees, rocks and shrubs the nature set's; everything else is built from primitives with flat colours and a few
  * procedural textures, so the look stays hand-made and consistent: hard-edged, warm light, soft shadows.
  */
+import roadBrickUrl from '../ground/road_brick.webp?inline';
+import roadFlagstoneUrl from '../ground/road_flagstone.webp?inline';
+import roadPlanksUrl from '../ground/road_planks.webp?inline';
 import { box, cone, cyl, ico, quad, sphere, FadeHandle, type Shape } from '@starlight/render-babylon/world/index';
 import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
@@ -482,8 +485,7 @@ export class PropBuilder {
         break;
       }
       case 'path_brick':
-        put(box(0.98, 0.07, 0.98), flat(0x9a3f32, 0.95), 0, 0.035, 0, { shadow: false });
-        for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) put(box(0.42, 0.03, 0.2), flat(r % 2 ? 0xc0583f : 0xb34c38, 0.9), -0.24 + c * 0.48 + (r % 2) * 0.12, 0.085, -0.37 + r * 0.25, { shadow: false });
+        put(box(0.98, 0.07, 0.98), this.pal.picture(roadBrickUrl, 'brick', 0.6), 0, 0.035, 0, { shadow: false });
         break;
       case 'harvester':
         // A scarecrow: a post, a cross-arm, a sack head and a straw hat.
@@ -495,12 +497,10 @@ export class PropBuilder {
         put(box(0.5, 0.5, 0.05), flat(0x8a5a3a, 0.9), 0, 0.78, 0.06);
         break;
       case 'path_stone':
-        // Fitted flagstones, slightly raised over the ground.
-        put(box(0.98, 0.07, 0.98), flat(0x8d8a84, 0.95), 0, 0.035, 0, { shadow: false });
-        for (const [x, z, w, d] of [[-0.24, -0.24, 0.44, 0.44], [0.25, -0.22, 0.42, 0.46], [-0.22, 0.26, 0.46, 0.4], [0.26, 0.25, 0.4, 0.42]] as const) put(box(w, 0.04, d), flat(0xb3b0a8, 0.9), x, 0.085, z, { shadow: false });
+        put(box(0.98, 0.07, 0.98), this.pal.picture(roadFlagstoneUrl, 'flagstone'), 0, 0.035, 0, { shadow: false });
         break;
       case 'path_wood':
-        for (let i = 0; i < 4; i++) put(box(0.96, 0.05, 0.21), flat(i % 2 ? 0xa87440 : 0x946636, 0.9), 0, 0.03, -0.375 + i * 0.25, { shadow: false });
+        put(box(0.98, 0.05, 0.98), this.pal.picture(roadPlanksUrl, 'planks', 0.5), 0, 0.03, 0, { shadow: false });
         break;
       case 'bridge':
         // Planks over the water, with a low rail on each side.

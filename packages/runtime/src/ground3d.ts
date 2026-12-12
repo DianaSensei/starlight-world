@@ -11,6 +11,8 @@ import dryGroundUrl from './ground/dry_ground_01.webp?inline';
 import farmSoilUrl from './ground/farm_soil.webp?inline';
 import leafyGrassUrl from './ground/leafy_grass.webp?inline';
 import rockWallUrl from './ground/rock_wall_08.webp?inline';
+import roadCobbleUrl from './ground/road_cobble.webp?inline';
+import roadPlanksUrl from './ground/road_planks.webp?inline';
 import witheredGrassUrl from './ground/withered_grass.webp?inline';
 
 /** Texture pixels per tile: 32 (a tile is about 100 screen pixels on a Retina display; 24 showed as brush-stroke blotches), 24 in the memory-saving mode. */
@@ -71,6 +73,38 @@ interface Detail {
   mean: RGB;
 }
 const DETAIL_URLS: Record<string, string> = { grass: leafyGrassUrl, wild: witheredGrassUrl, dirt: dryGroundUrl, mud: dryGroundUrl, field: farmSoilUrl, sand: coastSandUrl, crag: rockWallUrl };
+/**
+ * Painted road surfaces (our own seamless pictures), taken with their own colours, not only their pattern.
+ * `tiles` is how many map tiles one repeat covers; `swap` turns the picture a quarter (planks lie across the bridge).
+ */
+const ROAD_URLS: Record<string, { url: string; tiles: number; swap: boolean }> = { stone: { url: roadCobbleUrl, tiles: 5, swap: false }, bridge: { url: roadPlanksUrl, tiles: 2, swap: true } };
+interface Road {
+  px: Uint8ClampedArray;
+  n: number;
+  swap: boolean;
+}
+let roads: Map<string, Road> | null = null;
+/** The road colours are warmed a little to sit with the rest of the painted ground. */
+const ROAD_WARM: RGB = [1.05, 1, 0.92];
+
+/** A road picture shrunk to the painted ground's resolution (the browser averages, so no noise). */
+function decodeRoad(url: string, tiles: number, swap: boolean): Promise<Road> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const n = texPerTile() * tiles;
+      const c = document.createElement('canvas');
+      c.width = c.height = n;
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, n, n);
+      resolve({ px: g.getImageData(0, 0, n, n).data, n, swap });
+    };
+    img.onerror = () => reject(new Error('road picture failed to load'));
+    img.src = url;
+  });
+}
+
 let details: Map<string, Detail> | null = null;
 let detailLoading: Promise<void> | null = null;
 /** Texels covered by one repeat, in tiles: a few tiles per repeat reads as grain, not as a pattern. */
@@ -177,6 +211,9 @@ export function loadGroundDetail(): Promise<void> {
         }
         out.set(kind, d);
       }
+      const paved = new Map<string, Road>();
+      for (const [kind, r] of Object.entries(ROAD_URLS)) paved.set(kind, await decodeRoad(r.url, r.tiles, r.swap));
+      roads = paved;
       details = out;
     } catch (e) {
       console.warn('[starlight-world] ground detail textures unavailable, painting the plain ground', e);
@@ -339,6 +376,13 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
           if (ripple > 0.78) col = mix(col, [220, 244, 255], 0.55);
           break;
         }
+      }
+      const road = roads?.get(kind);
+      if (road) {
+        const wrap = (t: number): number => (((Math.floor(t * T) % road.n) + road.n) % road.n);
+        const k = (road.swap ? wrap(u) * road.n + wrap(v) : wrap(v) * road.n + wrap(u)) * 4;
+        const light = 0.9 + broad * 0.2;
+        col = [road.px[k] * ROAD_WARM[0] * light, road.px[k + 1] * ROAD_WARM[1] * light, road.px[k + 2] * ROAD_WARM[2] * light];
       }
       const dt = details?.get(kind);
       if (dt) {
