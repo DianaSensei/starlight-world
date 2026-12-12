@@ -1,5 +1,5 @@
 /**
- * The village's trees as real 3D models (scanned pines, firs, broadleaf and dead trees), a thousand of them on the map.
+ * The village's trees as real 3D models (oak, birch, willow, pine, fir, fruit and dead trees), a thousand of them on the map.
  *
  * Every tree of a kind shares one set of meshes: a tree is a bundle of hardware instances (one per part of the model), so
  * the forest in view costs a draw call per part and kind, not per tree. Instances share their material, so a tree that
@@ -20,9 +20,9 @@ export interface Fader {
   set(alpha: number): void;
 }
 
-/** How much brighter than the scan the trees are drawn. */
-const LIFT = 2.1;
-/** A leaf card shows where its texture is at least this opaque (the scan's 0.4 left the crowns thin: the texture thins out further as it shrinks). */
+/** How much brighter than their own textures the trees are drawn, to sit in the village's daylight. */
+const LIFT = 1.2;
+/** A leaf card shows where its texture is at least this opaque (lower than the file's 0.4: the texture thins out as it shrinks). */
 const LEAF_CUTOFF = 0.15;
 
 /** A model's mesh parts, each with where it sits in the model's own space, and what centres the model on its foot. */
@@ -90,7 +90,7 @@ export class TreeModels {
         master.scaling.setAll(1);
         master.isPickable = false;
       }
-      // Scanned leaves and bark are dark and slightly shiny: lift them to the village's daylight and take the sheen off
+      // Lift leaves and bark to the village's daylight and take the sheen off
       for (const { master } of parts) {
         const m = master.material;
         if (m instanceof PBRMaterial && !m.metadata?.treeLift) {
@@ -98,6 +98,7 @@ export class TreeModels {
           m.albedoColor.scaleInPlace(LIFT);
           if (m.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHATEST) m.alphaCutOff = LEAF_CUTOFF;
           m.metallic = 0;
+          m.specularIntensity = 0.15;
           m.roughness = Math.max(m.roughness ?? 1, 0.8);
         }
       }
