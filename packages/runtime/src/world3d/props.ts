@@ -48,7 +48,7 @@ export interface Built {
 /** Size of a model in the village pack in metres (width along x, depth along z), from the pack's manifest. */
 const PACK_SIZE: Record<PackName, [number, number]> = {
   barn: [0.718, 0.629],
-  fence_section: [2.52, 0.12],
+  fence_section: [0.907, 0.11],
   house_large: [0.772, 0.742],
   house_small: [0.783, 0.632],
   well: [0.67, 0.668],
