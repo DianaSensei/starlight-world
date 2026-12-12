@@ -250,6 +250,32 @@ function buildChest(tier: string): TransformNode {
   return root;
 }
 
+/** A wooden barrier across one tile of the way, running along y: two posts and two painted rails. */
+function barrier(x: number, y: number): TransformNode {
+  const root = group();
+  for (const z of [-0.46, 0.46]) put(root, box(0.1, 0.72, 0.1), flat(0x5a3f28, 0.8), 0, 0.36, z);
+  for (const h of [0.32, 0.6]) {
+    put(root, box(0.07, 0.13, 1.0), flat(0xc8a24a, 0.7), 0, h, 0);
+    for (const z of [-0.28, 0.02, 0.32]) put(root, box(0.085, 0.135, 0.13), flat(0xb8312b, 0.6), 0, h, z);
+  }
+  root.position.set(x, groundHeight(x, y), y);
+  return root;
+}
+
+/** A tangle of dark, pointed canes filling one tile. */
+function thorns(x: number, y: number): TransformNode {
+  const root = group();
+  for (let i = 0; i < 11; i++) {
+    const a = hash2(x * 31 + i, y * 17 + i);
+    const b = hash2(x * 13 + i * 7, y * 41 + i);
+    const h = 0.45 + 0.5 * hash2(x + i * 3, y + i * 5);
+    const cane = put(root, cone(0.07, h, 5), flat(i % 3 ? 0x2a1d22 : 0x4a2c50, 0.9), a - 0.5, h * 0.4, b - 0.5);
+    cane.rotation.set((b - 0.5) * 1.3, 0, (a - 0.5) * 1.3);
+  }
+  root.position.set(x, groundHeight(x, y), y);
+  return root;
+}
+
 interface Soil {
   mesh: AbstractMesh;
   wet: boolean;
@@ -283,10 +309,29 @@ export class Farm3D {
   private lastAnimT = 0;
   private chests = new Map<number, ChestObj>();
   private root = group();
+  private gates = group();
+  private gateStage = -1;
   private glintMat = M({ baseColor: 0x201810, emissive: { color: 0xfff0b0, strength: 4 } });
 
   constructor(parent: TransformNode) {
     add(parent, this.root);
+    add(parent, this.gates);
+  }
+
+  /** The passages still closed (the broken bridge, the thorns before the deep woods), rebuilt when the beacon opens one. */
+  syncGates(world: World): void {
+    if (this.gateStage === world.openStage) return;
+    this.gateStage = world.openStage;
+    this.gates.dispose(false, false);
+    this.gates = group();
+    add(this.root.parent as TransformNode, this.gates);
+    for (const g of world.gates) {
+      if (world.openStage >= g.stage) continue;
+      for (let y = g.y0; y <= g.y1; y++) {
+        if (g.stage === 1) add(this.gates, barrier(g.x0, y));
+        else for (let x = g.x0; x <= g.x1; x++) add(this.gates, thorns(x, y));
+      }
+    }
   }
 
   private drop<Key, V extends { seen: boolean; root?: TransformNode; mesh?: AbstractMesh; dispose?: () => void }>(map: Map<Key, V>): void {
