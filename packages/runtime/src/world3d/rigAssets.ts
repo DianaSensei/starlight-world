@@ -28,7 +28,7 @@ const realKey = (file: string): string => `real:${file}`;
 export const KAY_CHAR_URLS = { Skeleton_Mage: skMageUrl, Skeleton_Minion: skMinionUrl, Skeleton_Rogue: skRogueUrl, Skeleton_Warrior: skWarriorUrl, Knight: knightUrl, Mage: mageUrl, Barbarian: barbarianUrl, Rogue: rogueUrl, Rogue_Hooded: rogueHoodedUrl, Ranger: rangerUrl };
 export const ANIMAL_URLS = { chicken, cow, pig, sheep } as const;
 /** Body length in tiles (the larger of width and depth, so it holds whichever way the model faces). */
-export const ANIMAL_LENGTH: Record<keyof typeof ANIMAL_URLS, number> = { cow: 1.02, sheep: 0.66, pig: 0.78, chicken: 0.42 };
+export const ANIMAL_LENGTH: Record<keyof typeof ANIMAL_URLS, number> = { cow: 1.02, sheep: 0.66, pig: 0.55, chicken: 0.42 };
 
 /** Loads what is inlined in the bundle: the hero, the KayKit figures and clips, the farm animals. Each file on its own: one that fails does not take the others with it. */
 export async function loadFigures(kit: Kit): Promise<void> {
