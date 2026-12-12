@@ -217,7 +217,8 @@ export class PropBuilder {
     // Age of the tree: from a young one to an old one, so a grove of one kind is not all one size.
     const s = 0.65 + hash2(p.x * 7 + 2, p.y * 3 + 5) * 0.75;
     const pick = (names: string[]) => names[Math.floor(h * 997) % names.length];
-    const sp = treeSpecies(p.x, p.y);
+    // The orchard's planted rows are all fruit trees.
+    const sp = p.id?.startsWith('scene-tree') ? 'fruit' : treeSpecies(p.x, p.y);
     const [name, ht] = dead ? ['tree_real_dead', 2.6 * s] : sp === 'pine' ? [pick(['tree_real_pine', 'tree_real_fir']), 4.4 * s] : sp === 'oak' ? [pick(['tree_real_oak', 'tree_real_birch', 'tree_real_willow']), 3.8 * s] : ['tree_real_fruit', 3.0 * s];
     const cx = p.x + (p.w - 1) / 2;
     const cz = p.y + (p.h - 1) / 2;
@@ -312,7 +313,8 @@ export class PropBuilder {
     }
     if (p.kind === 'tree' || p.kind === 'deadtree') {
       // Our own block-style trees, told apart at a glance: round green oak, dark conical pine, small apple tree with red fruit, bare grey dead tree.
-      const sp = treeSpecies(p.x, p.y);
+      // The orchard's planted rows are all fruit trees.
+      const sp = p.id?.startsWith('scene-tree') ? 'fruit' : treeSpecies(p.x, p.y);
       const pickOf = (letters: string, n: string) => `tree_${n}_${letters[Math.floor(h * 997) % letters.length]}` as NatureName;
       const [name, size] = p.kind === 'deadtree' ? [pickOf('ab', 'dead'), 2.4] : sp === 'oak' ? [pickOf('abc', 'oak'), 2.7 + h * 0.9] : sp === 'pine' ? [pickOf('abc', 'pine'), 3.3 + h * 1.0] : [pickOf('ab', 'fruit'), 2.3 + h * 0.5];
       if (this.nature(root, name as NatureName, size as number, 'height', h * 6.28, fade)) return true;

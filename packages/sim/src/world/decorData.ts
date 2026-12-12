@@ -3,6 +3,8 @@
  * Rule: nothing here sits on the road centre line or deeper than the road's edge tile (docs/WORLD_LAYOUT_RULES.md).
  * x, z are in tile units (a tile covers [x, x+1)).
  */
+import { SCENE_DECOR, SCENE_NATURE } from './scenes';
+
 export type D = [pack: string, name: string, x: number, z: number, ry?: number, scale?: number];
 
 const R = Math.PI;
@@ -106,6 +108,8 @@ export const DECOR: D[] = [
   ['halloween', 'coffin', 45.2, 9.3, 0.5, 1],
   ['halloween', 'fence_broken', 42.8, 11.6, R / 2, 1],
   ['halloween', 'pumpkin_orange_jackolantern', 43.6, 11.6, 0.9, 0.7],
+  // ── the set pieces of the far regions (scenes.ts) ──
+  ...SCENE_DECOR,
 ];
 
 /** From the owner's asset set (nature.ts): [model, x, z, turn, size in tiles, by]. Drawn only if the models loaded. */
@@ -114,6 +118,7 @@ export const NATURE_DECOR: [string, number, number, number, number, 'height' | '
   ['hay_bale', 8.5, 27.7, 1.2, 0.9, 'width'],
   ['hay_bale', 17.5, 24.5, 0.6, 0.9, 'width'],
   ['market_stall', 22.5, 14.1, Math.PI, 2.6, 'width'],
+  ...SCENE_NATURE,
 ];
 
 
@@ -170,6 +175,30 @@ export const DECOR_FOOTPRINT: Record<string, number> = {
   fence_broken: 0.5,
   hay_bale: 0.5,
   market_stall: 0, // its counter tiles are blocked by MARKET_COUNTER in world.ts
+  scarecrow: 0.3,
+  bench: 0.5,
+  stone_fire_pit: 0.4,
+  wooden_lantern_01: 0.15,
+  rock_a: 0.45,
+  rock_b: 0.45,
+  rock_c: 0.45,
+  rock_d: 0.45,
+  shrub_02_a: 0.3,
+  shrub_02_b: 0.3,
+  shrub_02_c: 0.3,
+  shrub_02_d: 0.3,
+  tree_real_oak: 0.8,
+  tree_real_dead: 0.4,
+  mushrooms: 0,
+  crop_corn: 0,
+  crop_cabbage: 0,
+  crop_pumpkin: 0,
+  crop_sunflower: 0,
+  flower_gazania: 0,
+  flower_ursinia: 0,
+  flower_heliophila: 0,
+  flower_celandine: 0,
+  flower_dandelion: 0,
 };
 
 /** The tiles a decor piece makes solid: every tile its circle touches (the tile under its centre always). */
