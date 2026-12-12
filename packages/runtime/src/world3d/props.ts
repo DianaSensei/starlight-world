@@ -211,7 +211,7 @@ export class PropBuilder {
     const s = 0.85 + h * 0.5;
     const pick = (names: string[]) => names[Math.floor(h * 997) % names.length];
     const sp = treeSpecies(p.x, p.y);
-    const [name, ht] = dead ? [pick(['tree_real_dead_a', 'tree_real_dead_b']), 2.6 * s] : sp === 'pine' ? [pick(['tree_real_pine_a', 'tree_real_pine_b', 'tree_real_fir_a']), 4.4 * s] : sp === 'oak' ? [pick(['tree_real_broad_a', 'tree_real_broad_b', 'tree_real_broad_c']), 3.8 * s] : [pick(['tree_real_fruit_a', 'tree_real_fruit_b']), 3.0 * s];
+    const [name, ht] = dead ? ['tree_real_dead', 2.6 * s] : sp === 'pine' ? [pick(['tree_real_pine', 'tree_real_fir']), 4.4 * s] : sp === 'oak' ? [pick(['tree_real_oak', 'tree_real_birch', 'tree_real_willow']), 3.8 * s] : ['tree_real_fruit', 3.0 * s];
     const cx = p.x + (p.w - 1) / 2;
     const cz = p.y + (p.h - 1) / 2;
     const t = this.trees.add(name, cx, groundHeight(cx, cz), cz, ht, h * 6.28);

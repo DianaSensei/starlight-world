@@ -33,16 +33,13 @@ import shrubA from '../nature/shrub_02_a.glb?inline';
 import shrubB from '../nature/shrub_02_b.glb?inline';
 import shrubC from '../nature/shrub_02_c.glb?inline';
 import shrubD from '../nature/shrub_02_d.glb?inline';
-import realPineA from '../nature/tree_real_pine_a.glb?inline';
-import realPineB from '../nature/tree_real_pine_b.glb?inline';
-import realFirA from '../nature/tree_real_fir_a.glb?inline';
-import realBroadA from '../nature/tree_real_broad_a.glb?inline';
-import realBroadB from '../nature/tree_real_broad_b.glb?inline';
-import realBroadC from '../nature/tree_real_broad_c.glb?inline';
-import realFruitA from '../nature/tree_real_fruit_a.glb?inline';
-import realFruitB from '../nature/tree_real_fruit_b.glb?inline';
-import realDeadA from '../nature/tree_real_dead_a.glb?inline';
-import realDeadB from '../nature/tree_real_dead_b.glb?inline';
+import realOak from '../nature/tree_real_oak.glb?inline';
+import realBirch from '../nature/tree_real_birch.glb?inline';
+import realWillow from '../nature/tree_real_willow.glb?inline';
+import realPine from '../nature/tree_real_pine.glb?inline';
+import realFir from '../nature/tree_real_fir.glb?inline';
+import realFruit from '../nature/tree_real_fruit.glb?inline';
+import realDead from '../nature/tree_real_dead.glb?inline';
 import flowerGazania from '../nature/flower_gazania.glb?inline';
 import flowerUrsinia from '../nature/flower_ursinia.glb?inline';
 import flowerHeliophila from '../nature/flower_heliophila.glb?inline';
@@ -109,7 +106,7 @@ export const PACK_URLS = { barn, fence_section: fenceSection, house_large: house
 export type PackName = keyof typeof PACK_URLS;
 
 /** The owner's nature set, one model per file. */
-export const NATURE_URLS = { bench, hay_bale: hayBale, market_stall: marketStall, treasure_chest: treasureChest, mushrooms, ore_iron: oreIron, ore_iron_b: oreIronB, kit_smith_hammer: smithHammer, stone_fire_pit: stoneFirePit, wooden_lantern_01: woodenLantern, rock_a: rockA, rock_b: rockB, rock_c: rockC, rock_d: rockD, shrub_02_a: shrubA, shrub_02_b: shrubB, shrub_02_c: shrubC, shrub_02_d: shrubD, beacon_tower: beaconTower, tree_oak_a: oakA, tree_oak_b: oakB, tree_oak_c: oakC, tree_pine_a: pinea, tree_pine_b: pineb, tree_pine_c: pinec, tree_fruit_a: fruita, tree_fruit_b: fruitb, tree_dead_a: deada, tree_dead_b: deadb, tree_real_pine_a: realPineA, tree_real_pine_b: realPineB, tree_real_fir_a: realFirA, tree_real_broad_a: realBroadA, tree_real_broad_b: realBroadB, tree_real_broad_c: realBroadC, tree_real_fruit_a: realFruitA, tree_real_fruit_b: realFruitB, tree_real_dead_a: realDeadA, tree_real_dead_b: realDeadB, notice_board: noticeBoard, decor_stool: decorStool, decor_pumpkin: decorPumpkin, decor_lantern_standing: decorLanternStanding, decor_torch: decorTorch, decor_crate: decorCrate, decor_crates_stacked: decorCratesStacked, decor_barrel_small_stack: decorBarrelSmallStack, decor_keg: decorKeg, decor_planks_stack: decorPlanksStack, decor_log_stack: decorLogStack, decor_table: decorTable, prop_barrel: propBarrel, mon_slime: monSlime, mon_wolf: monWolf, mon_bat: monBat, mon_golem: monGolem, mon_wraith: monWraith, crop_turnip: cropTurnip, crop_tomato: cropTomato, crop_pumpkin: cropPumpkin, crop_carrot: cropCarrot, crop_strawberry: cropStrawberry, crop_cabbage: cropCabbage, crop_corn: cropCorn, crop_sunflower: cropSunflower, prop_wheat: propWheat, flower_gazania: flowerGazania, flower_ursinia: flowerUrsinia, flower_heliophila: flowerHeliophila, flower_celandine: flowerCelandine, flower_dandelion: flowerDandelion, prop_anvil: propAnvil, prop_forge: propForge, prop_stove: propStove, prop_workbench: propWorkbench, prop_coop: propCoop, prop_camp: propCamp, prop_lair: propLair, prop_sawmill: propSawmill, prop_kiln: propKiln, prop_mill: propMill } as const;
+export const NATURE_URLS = { bench, hay_bale: hayBale, market_stall: marketStall, treasure_chest: treasureChest, mushrooms, ore_iron: oreIron, ore_iron_b: oreIronB, kit_smith_hammer: smithHammer, stone_fire_pit: stoneFirePit, wooden_lantern_01: woodenLantern, rock_a: rockA, rock_b: rockB, rock_c: rockC, rock_d: rockD, shrub_02_a: shrubA, shrub_02_b: shrubB, shrub_02_c: shrubC, shrub_02_d: shrubD, beacon_tower: beaconTower, tree_oak_a: oakA, tree_oak_b: oakB, tree_oak_c: oakC, tree_pine_a: pinea, tree_pine_b: pineb, tree_pine_c: pinec, tree_fruit_a: fruita, tree_fruit_b: fruitb, tree_dead_a: deada, tree_dead_b: deadb, tree_real_oak: realOak, tree_real_birch: realBirch, tree_real_willow: realWillow, tree_real_pine: realPine, tree_real_fir: realFir, tree_real_fruit: realFruit, tree_real_dead: realDead, notice_board: noticeBoard, decor_stool: decorStool, decor_pumpkin: decorPumpkin, decor_lantern_standing: decorLanternStanding, decor_torch: decorTorch, decor_crate: decorCrate, decor_crates_stacked: decorCratesStacked, decor_barrel_small_stack: decorBarrelSmallStack, decor_keg: decorKeg, decor_planks_stack: decorPlanksStack, decor_log_stack: decorLogStack, decor_table: decorTable, prop_barrel: propBarrel, mon_slime: monSlime, mon_wolf: monWolf, mon_bat: monBat, mon_golem: monGolem, mon_wraith: monWraith, crop_turnip: cropTurnip, crop_tomato: cropTomato, crop_pumpkin: cropPumpkin, crop_carrot: cropCarrot, crop_strawberry: cropStrawberry, crop_cabbage: cropCabbage, crop_corn: cropCorn, crop_sunflower: cropSunflower, prop_wheat: propWheat, flower_gazania: flowerGazania, flower_ursinia: flowerUrsinia, flower_heliophila: flowerHeliophila, flower_celandine: flowerCelandine, flower_dandelion: flowerDandelion, prop_anvil: propAnvil, prop_forge: propForge, prop_stove: propStove, prop_workbench: propWorkbench, prop_coop: propCoop, prop_camp: propCamp, prop_lair: propLair, prop_sawmill: propSawmill, prop_kiln: propKiln, prop_mill: propMill } as const;
 export type NatureName = keyof typeof NATURE_URLS;
 
 /** KayKit packs: one model per glTF scene. */
