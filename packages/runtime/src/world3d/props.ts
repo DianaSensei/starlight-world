@@ -566,15 +566,14 @@ export class PropBuilder {
         put(box(0.3, 0.06, 0.5), flat(0x6b7280, 0.4), 0.15, 0.78, 0);
         break;
       case 'beacon': {
-        // Our own block-style tower (stone shaft, red band, iron cage); the old stone cylinders stay as fallback.
+        // The hand-painted tower; its lantern panes glow by themselves. The stone cylinders and the flame ball stay as fallback.
         const tower = this.nature(root, 'beacon_tower', 2.75, 'height');
         if (!tower) {
           put(cyl(0.45, 0.6, 0.5, 8), tex('stone', 'bc', 2), 0, 0.25, 0);
           put(cyl(0.2, 0.3, 1.8, 8), tex('stone', 'bc', 2), 0, 1.4, 0);
+          put(sphere(0.26), glow(0xffcf7a, 2), 0, 2.5, 0, { shadow: false });
         }
-        const fy = tower ? 2.3 : 2.5;
-        put(sphere(0.26), glow(0xffcf7a, 2), 0, fy, 0, { shadow: false });
-        glows.push({ x: 0, y: fy + 0.1, z: 0, color: 0xffcf7a, intensity: 30, range: 11 });
+        glows.push({ x: 0, y: tower ? 1.65 : 2.6, z: 0, color: 0xffcf7a, intensity: 30, range: 11 });
         break;
       }
       case 'board':
