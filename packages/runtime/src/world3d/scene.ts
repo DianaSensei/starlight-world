@@ -40,7 +40,7 @@ import { humanFactory, buildMonster, monsterSig, personSig } from './people';
 import type { HumanSpec } from './human';
 import { loadFigures } from './rigAssets';
 import type { Sprite } from '../sprites';
-import type { VillageState } from '@starlight/sim/village';
+import { nodeGrowth, type NodeState, type VillageState } from '@starlight/sim/village';
 import type { Chest } from '../chests';
 import type { Content } from '@starlight/content/content';
 import { cyl } from '@starlight/render-babylon/world/index';
@@ -519,7 +519,7 @@ export class Scene3D {
   }
 
   /** Per-frame state: resource nodes shrink to saplings until they regrow; pens show once built. */
-  update(village: { nodes: Record<string, { stock: number }>; pens?: Record<string, { built?: boolean }> } | undefined): void {
+  update(village: { nodes: Record<string, NodeState>; pens?: Record<string, { built?: boolean }> } | undefined, content?: Content): void {
     this.syncStructures();
     for (const e of this.entries) {
       const p = e.prop;
@@ -534,6 +534,8 @@ export class Scene3D {
       if (p.id && village) {
         const node = village.nodes[p.id];
         if (node && node.stock < 1) sc = 0.4;
+        // A sapling grows into its tree; in small steps, so the tree is not resized every frame.
+        else if (node && content) sc = Math.round((0.4 + 0.6 * nodeGrowth(node, content)) * 50) / 50;
         const pen = village.pens?.[p.id];
         if (pen && !pen.built) visible = false;
       }

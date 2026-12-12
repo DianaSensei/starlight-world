@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT as C } from '@starlight/content/content';
 import { attackPower, damageDealt, dismantleYield, damageTaken, effectSum, enhanceCost, maxHp, SKILL_MAX, scaleSkill, skillLevelOf, skillRows } from './combat';
-import { act, advance, exploredDims, gatherNow, newVillage, parseVillage, type VillageState } from './village';
+import { act, advance, exploredDims, gatherNow, newVillage, nodeGrowth, parseVillage, type VillageState } from './village';
 import { buildVillage, findPath, walkable as walkableAt } from './world/world';
 import { applyNodeStates, pickNodeSpot } from './world/nodeSpots';
 import { applyWorldState, canBuildAt } from './world/building';
@@ -257,6 +257,14 @@ describe('vanishing nodes', () => {
     expect(w.blocked[at.y][at.x]).toBe(false);
     s = must(s, { kind: 'placeNode', node: id, x: at.x, y: at.y });
     expect(s.nodes[id].stock).toBe(C.nodeTypes.wood.stock);
+    // It comes back as a sapling and grows to full size with play time.
+    const grow = C.nodeTypes.wood.growMinutes! * 60_000;
+    expect(nodeGrowth(s.nodes[id], C)).toBe(0);
+    s = advance(s, grow / 2, C).state;
+    expect(nodeGrowth(s.nodes[id], C)).toBeCloseTo(0.5);
+    s = advance(s, grow / 2, C).state;
+    expect(s.nodes[id].growMs).toBeUndefined();
+    expect(nodeGrowth(s.nodes[id], C)).toBe(1);
     applyNodeStates(w, s.nodes);
     expect(w.blocked[at.y][at.x]).toBe(true);
     expect(w.nodes.find((n) => n.id === id)).toMatchObject(at);

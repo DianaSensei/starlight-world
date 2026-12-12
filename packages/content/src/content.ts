@@ -725,6 +725,8 @@ export interface NodeTypeDef {
   xp: number;
   bonusChance: number;
   bonusPerLevel: number;
+  /** A node that comes back starts small and takes this many real minutes to be full grown (looks only). */
+  growMinutes?: number;
   /** Disappears when used up and comes back elsewhere after `respawnMinutes`. */
   vanishes?: boolean;
   respawnMinutes?: number;

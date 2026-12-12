@@ -208,7 +208,8 @@ export class PropBuilder {
   /** A tree from the scanned models, drawn as hardware instances shared by every tree of its kind; null when the models are not loaded. */
   private realTree(p: Prop, dead: boolean, fade: Fader[]): Built['tree'] | null {
     const h = hash2(p.x, p.y);
-    const s = 0.85 + h * 0.5;
+    // Age of the tree: from a young one to an old one, so a grove of one kind is not all one size.
+    const s = 0.65 + hash2(p.x * 7 + 2, p.y * 3 + 5) * 0.75;
     const pick = (names: string[]) => names[Math.floor(h * 997) % names.length];
     const sp = treeSpecies(p.x, p.y);
     const [name, ht] = dead ? ['tree_real_dead', 2.6 * s] : sp === 'pine' ? [pick(['tree_real_pine', 'tree_real_fir']), 4.4 * s] : sp === 'oak' ? [pick(['tree_real_oak', 'tree_real_birch', 'tree_real_willow']), 3.8 * s] : ['tree_real_fruit', 3.0 * s];

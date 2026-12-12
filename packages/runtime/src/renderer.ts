@@ -1043,7 +1043,7 @@ export class Renderer {
     if (sc3) {
       ctx.clearRect(0, 0, devW, devH);
       sc3.begin();
-      sc3.update(st.farm?.village);
+      sc3.update(st.farm?.village, st.farm?.content);
     }
     if (!sc3) {
     const gx = X(this.groundOrigin.x);
