@@ -40,6 +40,10 @@ const OWN: Record<string, string> = {
   'platformer:flag_C_blue': 'banner_blue',
   'dungeon:banner_red': 'banner_red',
   'dungeon:banner_blue': 'banner_blue',
+  // one hand-painted headstone for the three kinds of grave
+  'halloween:grave_A': 'gravestone',
+  'halloween:gravemarker_A': 'gravestone',
+  'halloween:gravestone': 'gravestone',
   'platformer:sign': 'sign_post',
   'platformer:signage_arrow_stand_yellow': 'sign_post',
   'platformer:signage_arrows_right_yellow': 'sign_post',
@@ -52,9 +56,6 @@ const OWN: Record<string, string> = {
 /** KayKit pieces that have a model built in Blender in the `own` pack (one file, one model per node), by the pack and name of the piece they replace. */
 const OWN_NODE: Record<string, string> = {
   'halloween:coffin': 'own_coffin',
-  'halloween:grave_A': 'own_grave',
-  'halloween:gravemarker_A': 'own_gravemarker',
-  'halloween:gravestone': 'own_gravestone',
   'halloween:bone_A': 'own_bone',
   'halloween:ribcage': 'own_ribcage',
   'halloween:skull': 'own_skull',
@@ -99,9 +100,7 @@ const OWN_SIZE: Record<string, [number, 'height' | 'width']> = {
   decor_pumpkin: [0.3, 'height'],
   decor_planks_stack: [0.95, 'width'],
   decor_log_stack: [0.9, 'width'],
-  own_gravestone: [0.8, 'height'],
-  own_grave: [0.75, 'height'],
-  own_gravemarker: [0.85, 'height'],
+  gravestone: [0.8, 'height'],
   own_coffin: [1.7, 'width'],
   own_skull: [0.25, 'width'],
   own_bone: [0.55, 'width'],
