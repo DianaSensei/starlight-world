@@ -7,9 +7,10 @@ import sys
 import bpy
 import bmesh
 import numpy as np
-from mathutils.kdtree import KDTree
 
-src_path, out_path = sys.argv[sys.argv.index('--') + 1:]
+args = sys.argv[sys.argv.index('--') + 1:]
+src_path, out_path = args[:2]
+preview = args[2] if len(args) > 2 else None  # a picture of the raw model beside the light one
 name = src_path.rsplit('/', 1)[-1].split('.')[0]
 rng = np.random.default_rng(3)
 D = bpy.data
@@ -55,7 +56,8 @@ area = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) * 
 
 floor = {'willow': 0.1, 'pine': 0.12, 'fir': 0.08}.get(name, 0.22)
 above = cen[:, 2] > zmin + floor * height
-leaf = (g >= r * 0.96) & (g - b > 0.035) & above
+# Leaves are green and saturated: pale bark (birch) is not, and must stay part of the trunk.
+leaf = (g >= r * 0.96) & (g - b > 0.035) & ((g - b) > 0.24 * g) & above
 if name == 'fruit_tree':
     leaf |= (r > g * 1.5) & (r > 0.2) & (cen[:, 2] > zmin + 0.4 * height)
 if name == 'dead_tree':
@@ -96,7 +98,7 @@ made = []
 lf = np.nonzero(leaf)[0]
 if len(lf):
     C = cen[lf]
-    K = 170
+    K = 300
     sub = C[rng.choice(len(C), min(20000, len(C)), replace=False)]
     ctr = sub[rng.choice(len(sub), K, replace=False)].copy()
     for _ in range(10):
@@ -106,7 +108,7 @@ if len(lf):
             if len(s):
                 ctr[k] = s.mean(0)
     spread = np.array([np.sqrt(((sub[lab == k] - ctr[k]) ** 2).sum(1).mean()) if (lab == k).any() else 0 for k in range(K)])
-    R = float(np.median(spread[spread > 0]) * 1.6)
+    R = float(np.median(spread[spread > 0]) * 1.9)
     crown = C.mean(0)
     T = 512
 
@@ -135,6 +137,18 @@ if len(lf):
         out[iy[o], ix[o], :3] = samp(uvs[o])
         out[iy[o], ix[o], 3] = 1
         dep[iy[o], ix[o]] = z[o]
+        for _ in range(3):  # thicken the leaves: thin gaps vanish at the size a tree is seen in the game
+            al = out[:, :, 3] > 0
+            new = out.copy()
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                sh = np.roll(out, (dy, dx), (0, 1))
+                m = (~al) & (sh[:, :, 3] > 0) & (new[:, :, 3] == 0)
+                new[m] = sh[m]
+                dep[m] = np.roll(dep, (dy, dx), (0, 1))[m]
+            out = new
+        if name == 'fruit_tree':  # keep the fruit readable at game size
+            red = out[:, :, 0] > out[:, :, 1] * 1.4
+            out[:, :, :3][red] = np.clip(out[:, :, :3][red] * np.array([1.45, 1.05, 1.05], np.float32), 0, 1)
         cover = out[:, :, 3].copy()
         near = np.clip((dep / R + 0.6) / 1.2, 0, 1)
         edge = np.zeros((T, T), np.float32)
@@ -142,8 +156,8 @@ if len(lf):
             edge = np.maximum(edge, np.roll(dep, (dy, dx), (0, 1)) - dep)
         shade = (0.7 + 0.65 * near) * (1 - 0.4 * np.clip(edge / (R * 0.25), 0, 1))
         grey = out[:, :, :3].mean(2, keepdims=True)
-        rich = grey + (out[:, :, :3] - grey) * 1.25  # the baked cards read grey in the game otherwise
-        out[:, :, :3] = np.clip(rich * shade[:, :, None] * 1.12, 0, 1)
+        rich = grey + (out[:, :, :3] - grey) * 1.08
+        out[:, :, :3] = np.clip(rich * shade[:, :, None] * 0.96, 0, 1)
         # bleed the colour well into the empty area, so smaller mip levels do not get dark fringes
         for i in range(40):
             al = out[:, :, 3] > 0
@@ -183,14 +197,39 @@ if len(lf):
             NR.append(d / np.linalg.norm(d))
         F.append([start, start + 1, start + 2, start + 3])
 
+    def curtain(c, side, width, drop, t_i):
+        start = len(V)
+        ox, oy = (t_i % 2) * 0.5, (t_i // 2) * 0.5
+        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            p = c + side * sx * width + np.array([0, 0, drop * (sy * 0.5 - 0.45)])
+            V.append(p)
+            # a narrow strip of the card picture, stretched downwards, reads as hanging twigs
+            UVs.append((ox + 0.25 + sx * 0.1, oy + (sy + 1) * 0.25))
+            d = p - crown
+            d = d / np.linalg.norm(d) + np.array([0, 0, 0.5])
+            NR.append(d / np.linalg.norm(d))
+        F.append([start, start + 1, start + 2, start + 3])
+
     for k in range(K):
         if counts[k] < 30:
             continue
         out = ctr[k] - crown
         out /= np.linalg.norm(out)
+        if name == 'willow':
+            for _ in range(4):
+                c = ctr[k] + rng.normal(0, R * 0.5, 3)
+                side = np.array([out[1], -out[0], 0.0]) + rng.normal(0, 0.35, 3) * np.array([1, 1, 0])
+                side /= np.linalg.norm(side)
+                drop = min(R * rng.uniform(2.5, 4.0), c[2] - (zmin + 0.06 * height))
+                if drop > R:
+                    curtain(c, side, R * 0.42, drop, int(rng.integers(4)))
+            card(ctr[k], out + rng.normal(0, 0.35, 3), R * 0.75, int(rng.integers(4)))
+            continue
         card(ctr[k], out + rng.normal(0, 0.35, 3), R * 1.05, int(rng.integers(4)))
         card(ctr[k] - out * R * 0.3, np.array([0, 0, 1.0]) + rng.normal(0, 0.5, 3), R, int(rng.integers(4)))
         card(ctr[k] - out * R * 0.3, np.array([out[1], -out[0], 0.1]) + rng.normal(0, 0.4, 3), R * 0.95, int(rng.integers(4)))
+        inner = crown + (ctr[k] - crown) * 0.6  # fills the middle, so the sky does not show through the crown
+        card(inner, rng.normal(0, 1, 3), R * 1.15, int(rng.integers(4)))
     cm = D.meshes.new('leaves')
     cm.from_pydata([tuple(float(x) for x in v) for v in V], [], F)
     layer = cm.uv_layers.new(name='UVMap')
@@ -202,14 +241,22 @@ if len(lf):
     scene.objects.link(leaves)
     made.append(leaves)
 
-# trunk: everything that is not a leaf
+# trunk: the model's own wood, decimated. No voxel remesh: the trunks are thin shells, which it tears apart.
+def apply(obj):
+    dg = bpy.context.evaluated_depsgraph_get()
+    new = D.meshes.new_from_object(obj.evaluated_get(dg))
+    obj.modifiers.clear()
+    obj.data = new
+
+
 bm = bmesh.new()
 bm.from_mesh(me)
 bm.faces.ensure_lookup_table()
 poly = read(me.loop_triangles, 'polygon_index', N, np.int32)
 drop = set(poly[lf].tolist())
 bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in drop], context='FACES')
-bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.003 if name == 'dead_tree' else 0.006)
+# join the copies of a vertex that the file keeps apart along texture seams, or decimation cannot collapse them
+bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
 bm.verts.index_update()
 seen, islands = set(), []
 for v in bm.verts:
@@ -227,51 +274,55 @@ for v in bm.verts:
                 stack.append(o2)
                 island.append(o2)
     islands.append(island)
-big = max(len(i) for i in islands)
-bmesh.ops.delete(bm, geom=[v for i in islands if len(i) < big * 0.03 for v in i], context='VERTS')
+if len(lf):  # leaf crumbs left behind by the colour test
+    bmesh.ops.delete(bm, geom=[v for i in islands if len(i) < 150 for v in i], context='VERTS')
 wood = D.meshes.new('wood')
 bm.to_mesh(wood)
 bm.free()
-layer = wood.uv_layers.active.data
-kd = KDTree(len(wood.polygons))
-face_uv = []
-for i, p in enumerate(wood.polygons):
-    kd.insert(p.center, i)
-    u = [layer[j].uv for j in p.loop_indices]
-    face_uv.append((sum(x[0] for x in u) / len(u), sum(x[1] for x in u) / len(u)))
-kd.balance()
 trunk = D.objects.new('trunk', wood)
 scene.objects.link(trunk)
-
-
-def apply(obj):
-    dg = bpy.context.evaluated_depsgraph_get()
-    new = D.meshes.new_from_object(obj.evaluated_get(dg))
-    obj.modifiers.clear()
-    obj.data = new
-
-
-md = trunk.modifiers.new('r', 'REMESH')
-md.mode = 'VOXEL'
-md.voxel_size = 0.0045 if name == 'dead_tree' else 0.006
-apply(trunk)
 md = trunk.modifiers.new('d', 'DECIMATE')
-target = 5000 if name == 'dead_tree' else 2800
-md.ratio = min(1.0, target / (len(trunk.data.polygons) * 2))
+md.ratio = min(1.0, (12000 if name == 'dead_tree' else 10000) / max(1, len(wood.polygons)))
 apply(trunk)
 low = trunk.data
 low.materials.clear()
 low.materials.append(material('bark', img, False))
-layer = low.uv_layers.active or low.uv_layers.new(name='UVMap')
 for p in low.polygons:
     p.use_smooth = True
-    _, i, _ = kd.find(p.center)
-    for j in p.loop_indices:
-        layer.data[j].uv = face_uv[i]
 made.append(trunk)
-img.scale(512, 512)  # bark is one colour per face, a small picture is enough
+img.scale(1024, 1024)
 img.pack()
 
+if preview:
+    import mathutils
+    src.location.x = -0.55
+    for o in made:
+        o.location.x += 0.55
+    cam = D.objects.new('cam', D.cameras.new('cam'))
+    scene.objects.link(cam)
+    cam.data.type = 'ORTHO'
+    cam.data.ortho_scale = 2.1
+    look = mathutils.Vector((0, -1, 0.75)).normalized()  # about the game's camera pitch
+    cam.location = mathutils.Vector((0, 0, zmin + height / 2)) + look * 4
+    cam.rotation_euler = (-look).to_track_quat('-Z', 'Y').to_euler()
+    sun = D.objects.new('sun', D.lights.new('sun', 'SUN'))
+    sun.data.energy = 3
+    sun.rotation_euler = (0.7, 0.5, 0)
+    scene.objects.link(sun)
+    sc = bpy.context.scene
+    sc.camera = cam
+    sc.world = D.worlds.new('w')
+    sc.world.use_nodes = True
+    bg = sc.world.node_tree.nodes['Background']
+    bg.inputs['Color'].default_value = (0.35, 0.45, 0.3, 1)
+    bg.inputs['Strength'].default_value = 1.2
+    sc.render.engine = 'BLENDER_EEVEE' if 'BLENDER_EEVEE' in [e.identifier for e in sc.render.bl_rna.properties['engine'].enum_items] else 'BLENDER_EEVEE_NEXT'
+    sc.render.resolution_x, sc.render.resolution_y = 1000, 600
+    sc.view_settings.view_transform = 'Standard'
+    sc.render.filepath = preview
+    bpy.ops.render.render(write_still=True)
+    for o in made:
+        o.location.x -= 0.55
 D.objects.remove(src)
 for o in D.objects:
     o.select_set(o in made)
