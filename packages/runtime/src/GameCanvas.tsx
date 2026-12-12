@@ -24,7 +24,7 @@ import { SKILL_LOOK } from './skillLook';
 import { PIXEL_SCALE, nativeScale, liteByDefault, setLiteMode, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
-import { adjacentWalkable, findPath, walkable, type Npc, type World } from '@starlight/sim/world/world';
+import { adjacentWalkable, findPath, nearestOpen, walkable, type Npc, type World } from '@starlight/sim/world/world';
 import { pickFront } from './bodyPick';
 import { chooseNpc, neighbourTarget } from './focusRules';
 import { BODY_GAP, giveRoom, npcAtTile, stepNpcs } from './npcMotion';
@@ -693,8 +693,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       renderer.cfx.burst(player, '#c9b99a', 8, 70, 30, 0.5, 3);
     };
     const player: PlayerView & { path: Vec2[]; talkTo: Npc | null; farmTarget: Vec2 | null } = {
-      x: initialPos.x,
-      y: initialPos.y,
+      ...nearestOpen(world, { x: initialPos.x, y: initialPos.y }),
       moving: false,
       speed: 0,
       phase: 0,
