@@ -15,6 +15,7 @@
       "item": "res:log",
       "stock": 12,
       "regenMinutes": 6,
+      "growMinutes": 20,
       "stamina": 2,
       "workMs": 3000,
       "xp": 2,

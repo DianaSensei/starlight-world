@@ -111,6 +111,8 @@ export interface NodeState {
   regenMs: number;
   /** Fully used up: regrows at half speed until back to half stock (overuse rule). */
   exhausted: boolean;
+  /** Real ms since a sapling was planted here; absent once it is full grown (nodes with `growMinutes`). */
+  growMs?: number;
   /** Used up and gone from the map (nodes that `vanish`). */
   gone?: boolean;
   /** Real ms until a gone node is due back. */
@@ -388,7 +390,7 @@ function touchNode(s: VillageState, id: string, content: Content): NodeState | u
 }
 
 /** Back to default → no need to keep it in the save. */
-const isDefault = (n: NodeState, def: { stock: number }) => !n.gone && !n.place && !n.exhausted && n.x === undefined && n.stock >= def.stock;
+const isDefault = (n: NodeState, def: { stock: number }) => !n.gone && !n.place && !n.exhausted && n.growMs === undefined && n.x === undefined && n.stock >= def.stock;
 
 /**
  * Adds state for world nodes and content stations the save does not know yet
@@ -718,6 +720,12 @@ const addItem = (items: Record<string, number>, key: string, n: number) => {
   items[key] = (items[key] ?? 0) + n;
 };
 
+/** How grown a node is, 0 (just planted) to 1 (full grown). */
+export function nodeGrowth(n: NodeState, content: Content): number {
+  const total = (content.nodeTypes[n.type]?.growMinutes ?? 0) * 60_000;
+  return n.growMs === undefined || total <= 0 ? 1 : Math.min(1, n.growMs / total);
+}
+
 /** Real ms until a node regrows its next unit (0 if full). */
 export function nodeRegenLeftMs(n: NodeState, content: Content): number {
   const def = content.nodeTypes[n.type];
@@ -792,6 +800,10 @@ function advanceWork(s: VillageState, ms: number, content: Content, events: Vill
         if (n.respawnMs <= 0) n.place = true;
       }
       continue;
+    }
+    if (n.growMs !== undefined) {
+      n.growMs += ms;
+      if (n.growMs >= (def.growMinutes ?? 0) * 60_000) delete n.growMs;
     }
     let t = ms;
     while (t > 0 && n.stock < def.stock) {
@@ -1341,7 +1353,7 @@ function work(state: VillageState, action: WorkAction | FishAction, content: Con
       const def = n && content.nodeTypes[n.type];
       if (!n || !def || !n.place) return { ok: false, reason: 'Không có gì cần đặt lại.' };
       if (![action.x, action.y].every((v) => Number.isInteger(v) && v >= 0 && v < 200)) return { ok: false, reason: 'Vị trí không hợp lệ.' };
-      s.nodes[action.node] = { ...n, x: action.x, y: action.y, gone: false, place: false, respawnMs: 0, stock: def.stock, regenMs: 0, exhausted: false };
+      s.nodes[action.node] = { ...n, x: action.x, y: action.y, gone: false, place: false, respawnMs: 0, stock: def.stock, regenMs: 0, exhausted: false, ...(def.growMinutes ? { growMs: 0 } : {}) };
       events.push({ type: 'nodeBack', node: action.node, name: def.name });
       break;
     }
