@@ -5,15 +5,12 @@ import { roundRectPath } from './roundRect';
 import type { Chest } from './chests';
 import { CombatFx } from './combatFx';
 import type { Scene3D } from './world3d/scene';
-import { POSES } from './poses';
 import { maxHp } from '@starlight/sim/combat';
 import { questNpc } from '@starlight/sim/quests';
 import type { Vec2 } from '@starlight/sim/data/model';
 import { GAME_MONO } from '@starlight/ui/fonts';
 import { advanceTweens, easeInQuad, easeOutBack, easeOutCubic, lerp, progress, type Tween } from './anim/easing';
-import { cycleDuration, frameAt } from './anim/clip';
 import { IDLE_SPEED } from './anim/motion';
-import { CHARACTER_SHEETS, proceduralAnim, sheetAnim, type CharacterAnim } from './characters';
 import { dayIndexOf, timeOf } from '@starlight/sim/clock';
 import { CONTENT, type AttackElement, type Content } from '@starlight/content/content';
 import { minutesLeft, nodeAt, nodeRegenLeftMs, rainAreasToday, weatherToday, type VillageState } from '@starlight/sim/village';
@@ -26,49 +23,27 @@ import { ParticlePool, PType } from './particles';
 import { isStepping, otherLook, stepOtherMotion, type OtherMotion, type OtherPlayer } from './others';
 import {
   beamSprite,
-  drawGrassFringe,
-  drawGroundTile,
   gemSprite,
   glowSprite,
   hash2,
   makeCanvas,
   propArt,
-  cropSprite,
-  CROP_STAGES,
   rainSprite,
-  soilSprite,
-  swayFrames,
   talkSprite,
   signSprite,
-  chickenSprite,
-  monsterSprite,
-  characterSprite,
-  handOf,
-  type CharPose,
-  gateSprite,
-  chestSprite,
-  cowSprite,
-  mirror,
   readySprite,
   shadowSprite,
-  wheatSprite,
   type Palette,
   type Sprite,
 } from './sprites';
-import type { Ground, World } from '@starlight/sim/world/world';
+import type { World } from '@starlight/sim/world/world';
 
 /**
- * Isometric renderer built around caching:
- *
- *  - the whole ground (textured tiles, grass fringes, baked prop shadows) is
- *    drawn ONCE into an offscreen canvas and blitted with a single drawImage;
- *  - every prop, character animation frame, glow and gem is a pre-drawn
- *    sprite, so a frame is ~100 `drawImage` calls and no path filling;
- *  - only what intersects the view is drawn;
- *  - caches are rebuilt only when the render scale changes.
+ * Everything drawn flat over the 3D world (names, bubbles, marks on tiles, loot
+ * beams, effects, floating text) and the per-frame hand-over of people and
+ * monsters to the 3D scene. The world itself is never drawn here.
  *
  * Coordinates: "world px" = tileToScreen() output (CSS pixels, camera-free).
- * Device px = world px × scale, snapped to integers so blits stay 1:1.
  */
 
 export type PoseKind = 'none' | 'swing' | 'thrust' | 'spin' | 'smash' | 'roll' | 'hurt' | 'cast' | 'chop' | 'mine' | 'dig' | 'pick';
@@ -150,9 +125,6 @@ interface Env {
 }
 
 
-const NIGHT_TINT = [100, 116, 172]; // multiply colour at full night: moonlit blue, still readable
-const RAIN_TINT = 0.82;
-const CLOUD_TINT = 0.92;
 
 const PLAYER: Palette = {
   skin: '#f1c9a5',
@@ -238,21 +210,15 @@ const NOTICE_RANGE = 3.5;
 
 interface Drawable {
   depth: number;
-  kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12; // prop, wheat, npc, loot, player, crop, animal, monster, gate, chest, built structure, bolt, other player
+  kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13; // 0 prop, 2 npc, 3 loot, 4 player, 5 crop, 7 monster, 9 chest, 11 bolt, 12 other player, 13 hazards
   index: number;
 }
 
-const SWAY_FRAMES = 9;
-
-/** Frame index for a sway value in [-1, 1]. */
-const swayIndex = (v: number) => Math.max(0, Math.min(SWAY_FRAMES - 1, Math.round(((v + 1) / 2) * (SWAY_FRAMES - 1))));
 
 interface StaticProp {
   sprite: Sprite;
   /** Resource node or workshop id, for state-dependent drawing. */
   id?: string;
-  /** Pre-sheared wind frames (trees). */
-  frames?: Sprite[];
   /** Resource node currently away from the map. */
   hidden?: boolean;
   /** Shadow drawn live (things that move or come and go do not get a baked one): half-axes in px and x offset. */
@@ -260,7 +226,6 @@ interface StaticProp {
   wx: number;
   wy: number;
   depth: number;
-  sway: boolean;
   /** Bounding box in world px for culling. */
   minX: number;
   minY: number;
@@ -277,16 +242,6 @@ function shadowOf(p: { kind: string; id?: string }): { rx: number; ry: number; d
   return undefined;
 }
 
-interface Light {
-  wx: number;
-  wy: number;
-  kind: 'window' | 'fire';
-  seed: number;
-}
-
-/** Max side of one baked ground chunk, device px. Well under any GPU's texture limit. */
-const GROUND_CHUNK = 1024;
-
 export class Renderer {
   scale = 1;
   readonly particles = new ParticlePool(700);
@@ -296,41 +251,22 @@ export class Renderer {
   private lastView = 0;
   private lastZoom = 1;
 
-  private groundChunks = new Map<string, { canvas: HTMLCanvasElement; dx: number; dy: number; used: number }>();
-  private groundGrid = { cols: 0, rows: 0, totalW: 0, totalH: 0 };
-  private groundPaint: (ix: number, iy: number) => { canvas: HTMLCanvasElement; dx: number; dy: number; used: number } = () => {
-    throw new Error('ground not built');
-  };
-  private frameNo = 0;
-  /** The first frame after a build paints everything in view at once (no half-drawn ground). */
-  private groundFirst = true;
-  private groundOrigin = { x: 0, y: 0 }; // world px of the ground layer's top-left
   private props: StaticProp[] = [];
-  private structProps: (StaticProp & { lampAt?: Vec2 })[] = [];
   private ghostArt = new Map<string, ReturnType<typeof propArt>>();
-  private wheat: { wx: number; wy: number; depth: number; v: number }[] = [];
-  private wheatSprites: Sprite[][] = [];
   private chimneys: Vec2[] = [];
   private forges: Vec2[] = [];
   /** World px of the beacon's brazier (null if the map has no beacon). */
   private beaconFlame: Vec2 | null = null;
-  private lights: Light[] = [];
-  private player!: CharacterAnim;
   /** The 3D world, once it is up: ground, props and light come from it, and sprites stand in it as billboards. */
   scene3d: Scene3D | null = null;
   private render3dFails = 0;
-  private npcFrames = new Map<string, CharacterAnim>();
+  /** Why the 3D world was given up mid-game, for the cover screen; cleared by the next build. */
+  lost3d = '';
   /** Walk state of other players, by id. */
   private otherMotion = new Map<string, OtherMotion>();
-  /** The player's action poses, a few arm positions each (facing right and left). */
-  private poseSprites: Record<string, [Sprite, Sprite][]> = {};
-  /** Decoded sprite-sheet images by character id (see characters.ts). */
-  private sheetImages = new Map<string, CanvasImageSource>();
   private pickups: Tween<PickupFx>[] = [];
   private floats: Tween<FloatFx>[] = [];
   private clicks: Tween<Vec2>[] = [];
-  private soil: { dry: Sprite[]; wet: Sprite[] } = { dry: [], wet: [] };
-  private crops = new Map<string, Sprite[]>();
   private labels = new Map<string, Sprite>();
   private occ: { x: number; y: number; w: number; h: number; H: number }[] = [];
   private occKey = '';
@@ -341,10 +277,7 @@ export class Renderer {
   private sky: 'sun' | 'cloudy' | 'rain' = 'sun';
   private bubbles = new Map<string, BubbleState>();
   private fx!: {
-    shadow: Sprite;
     shadowSmall: Sprite;
-    warm: Sprite;
-    fire: Sprite;
     spark: Sprite;
     smoke: Sprite;
     mote: Sprite;
@@ -359,11 +292,6 @@ export class Renderer {
     sign: Sprite;
     ready: Sprite;
     rain: Sprite;
-    beacon: Sprite;
-    animals: Record<string, [Sprite, Sprite]>;
-    monsters: Record<string, { frames: [Sprite, Sprite][]; flash: [Sprite, Sprite] }>;
-    gates: { bridge: Sprite; thorns: Sprite };
-    chests: Record<string, Sprite>;
   };
   private drawables: Drawable[] = [];
   private emit = { smoke: 0, spark: 0, dust: 0, sparkle: 0, beacon: 0 };
@@ -375,192 +303,11 @@ export class Renderer {
   /** (Re)builds every cache at `scale` device px per CSS px. */
   build(scale: number): void {
     this.scale = scale;
-    this.groundFirst = true;
-    this.buildGround();
     this.buildProps();
-    this.buildCharacters();
     this.buildFx();
-    this.buildFarm();
   }
 
   // ── Cache building ──────────────────────────────────────────────────────
-
-  private buildGround(): void {
-    const { world, scale } = this;
-    const pad = 4 * TILE_W;
-    const minX = -world.height * (TILE_W / 2) - pad;
-    const maxX = world.width * (TILE_W / 2) + pad;
-    const minY = -TILE_H - pad / 2;
-    const maxY = (world.width + world.height) * (TILE_H / 2) + pad / 2;
-    this.groundOrigin = { x: minX, y: minY };
-
-    // Pre-render tile variants once, then stamp them into every chunk.
-    const tiles = new Map<string, HTMLCanvasElement>();
-    const tileCanvas = (g: Ground, v: number) => {
-      const key = `${g}${v}`;
-      let t = tiles.get(key);
-      if (!t) {
-        t = makeCanvas((TILE_W + 4) * scale, (TILE_H + 4) * scale);
-        const tc = t.getContext('2d')!;
-        tc.scale(scale, scale);
-        tc.translate(TILE_W / 2 + 2, TILE_H / 2 + 2);
-        drawGroundTile(tc, g, v);
-        tiles.set(key, t);
-      }
-      return t;
-    };
-    // The layer is split into chunks no larger than GROUND_CHUNK device px
-    // (one big canvas would exceed the GPU's max texture size and fall back to
-    // a slow per-frame copy). Chunks are painted the first time they come into
-    // view and the least recently seen are dropped, so a large map costs only
-    // what is on screen, not the whole world.
-    const totalW = Math.ceil((maxX - minX) * scale);
-    const totalH = Math.ceil((maxY - minY) * scale);
-    this.groundChunks = new Map();
-    this.groundGrid = { cols: Math.ceil(totalW / GROUND_CHUNK), rows: Math.ceil(totalH / GROUND_CHUNK), totalW, totalH };
-    this.groundPaint = (ix: number, iy: number) => {
-      const cx = ix * GROUND_CHUNK;
-      const cy = iy * GROUND_CHUNK;
-      const c = makeCanvas(Math.min(GROUND_CHUNK, totalW - cx), Math.min(GROUND_CHUNK, totalH - cy));
-      const ctx = c.getContext('2d')!;
-      const r = { x0: minX + cx / scale, y0: minY + cy / scale, x1: minX + (cx + c.width) / scale, y1: minY + (cy + c.height) / scale };
-      ctx.scale(scale, scale);
-      ctx.translate(-r.x0, -r.y0);
-      this.paintGround(ctx, r, tileCanvas);
-      return { canvas: c, dx: cx, dy: cy, used: 0 };
-    };
-  }
-
-  private paintGround(ctx: CanvasRenderingContext2D, r: { x0: number; y0: number; x1: number; y1: number }, tileCanvas: (g: Ground, v: number) => HTMLCanvasElement): void {
-    const { world } = this;
-    const VARIANTS = 4;
-    // Surroundings: darker meadow fading out, so the map edge is not a void.
-    ctx.fillStyle = '#26381f';
-    ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
-
-    const visible = (x: number, y: number) => {
-      const s = tileToScreen(x, y);
-      return s.x + TILE_W > r.x0 && s.x - TILE_W < r.x1 && s.y + TILE_H > r.y0 && s.y - TILE_H < r.y1;
-    };
-    // The tiles this chunk can touch (its four corners mapped back to the grid), so a big map costs the chunk, not the world.
-    const corners = [screenToTile(r.x0 - TILE_W, r.y0 - TILE_H), screenToTile(r.x1 + TILE_W, r.y0 - TILE_H), screenToTile(r.x0 - TILE_W, r.y1 + TILE_H), screenToTile(r.x1 + TILE_W, r.y1 + TILE_H)];
-    const tx0 = Math.floor(Math.min(...corners.map((c) => c.x))) - 1;
-    const tx1 = Math.ceil(Math.max(...corners.map((c) => c.x))) + 1;
-    const ty0 = Math.floor(Math.min(...corners.map((c) => c.y))) - 1;
-    const ty1 = Math.ceil(Math.max(...corners.map((c) => c.y))) + 1;
-    const stamp = (g: Ground, x: number, y: number, v: number) => {
-      if (!visible(x, y)) return;
-      const s = tileToScreen(x, y);
-      ctx.drawImage(tileCanvas(g, v), s.x - TILE_W / 2 - 2, s.y - TILE_H / 2 - 2, TILE_W + 4, TILE_H + 4);
-    };
-    // A ring of grass around the playable area.
-    for (let y = Math.max(-4, ty0); y < Math.min(world.height + 4, ty1 + 1); y++) {
-      for (let x = Math.max(-4, tx0); x < Math.min(world.width + 4, tx1 + 1); x++) {
-        const inside = x >= 0 && y >= 0 && x < world.width && y < world.height;
-        stamp(inside ? world.ground[y][x] : 'grass', x, y, Math.floor(hash2(x, y) * VARIANTS));
-      }
-    }
-    // Darken the outside ring so the play area reads as the lit centre.
-    ctx.save();
-    ctx.globalAlpha = 0.35;
-    ctx.fillStyle = '#0d150b';
-    for (let y = Math.max(-4, ty0); y < Math.min(world.height + 4, ty1 + 1); y++) {
-      for (let x = Math.max(-4, tx0); x < Math.min(world.width + 4, tx1 + 1); x++) {
-        if ((x >= 0 && y >= 0 && x < world.width && y < world.height) || !visible(x, y)) continue;
-        const s = tileToScreen(x, y);
-        ctx.beginPath();
-        ctx.moveTo(s.x, s.y - TILE_H / 2 - 0.5);
-        ctx.lineTo(s.x + TILE_W / 2 + 0.5, s.y);
-        ctx.lineTo(s.x, s.y + TILE_H / 2 + 0.5);
-        ctx.lineTo(s.x - TILE_W / 2 - 0.5, s.y);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-
-    // Grass spilling over the edges of paths.
-    for (let y = Math.max(0, ty0); y < Math.min(world.height, ty1 + 1); y++) {
-      for (let x = Math.max(0, tx0); x < Math.min(world.width, tx1 + 1); x++) {
-        const g = world.ground[y][x];
-        if (g === 'grass' || !visible(x, y)) continue;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-          const nx = x + dx;
-          const ny = y + dy;
-          const ng = nx >= 0 && ny >= 0 && nx < world.width && ny < world.height ? world.ground[ny][nx] : 'grass';
-          if (ng !== 'grass') continue;
-          const s = tileToScreen(x, y);
-          ctx.save();
-          ctx.translate(s.x, s.y);
-          drawGrassFringe(ctx, dx, dy, x * 131 + y * 17 + dx * 3 + dy * 5);
-          ctx.restore();
-        }
-      }
-    }
-
-    // Baked soft shadows. Light comes from the upper left, so shadows fall
-    // toward +x (screen lower right). Several low-alpha passes = soft edge.
-    const shadowQuad = (x0: number, y0: number, x1: number, y1: number, grow: number) => {
-      const a = tileToScreen(x0 - grow, y0 - grow);
-      const b = tileToScreen(x1 + grow, y0 - grow);
-      const cc = tileToScreen(x1 + grow, y1 + grow);
-      const d = tileToScreen(x0 - grow, y1 + grow);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.lineTo(cc.x, cc.y);
-      ctx.lineTo(d.x, d.y);
-      ctx.closePath();
-      ctx.fill();
-    };
-    ctx.fillStyle = 'rgba(8,12,6,0.09)';
-    for (const p of world.props) {
-      if (p.x < tx0 - 4 || p.x > tx1 + 4 || p.y < ty0 - 4 || p.y > ty1 + 4) continue; // not near this chunk
-      if (shadowOf(p)) continue; // live shadow
-      const x0 = p.x - 0.5;
-      const y0 = p.y - 0.5;
-      const x1 = p.x + p.w - 0.5;
-      const y1 = p.y + p.h - 0.5;
-      for (let i = 0; i < 4; i++) {
-        const g = 0.05 + i * 0.07;
-        if (p.kind === 'house') shadowQuad(x0, y0, x1 + 1.4, y1, g);
-        else if (p.kind === 'forge' || p.kind === 'well') shadowQuad(x0 + 0.1, y0 + 0.1, x1 + 0.6, y1 - 0.1, g);
-        else if (p.kind === 'tree') {
-          const s = tileToScreen(p.x + 0.7, p.y + 0.1);
-          ctx.beginPath();
-          ctx.ellipse(s.x, s.y, 30 + i * 4, 13 + i * 2, 0, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.kind !== 'fence') shadowQuad(x0 + 0.2, y0 + 0.2, x1 + 0.2, y1 - 0.2, g * 0.6);
-      }
-    }
-  }
-
-  /** Builds the sprites for what the player has built (fences, lamps…); called when that changes. */
-  setStructures(): void {
-    const { world, scale } = this;
-    const cache = new Map<string, ReturnType<typeof propArt>>();
-    const fenceAt = new Set(world.structures.filter((p) => p.kind === 'fence').map((p) => `${p.x},${p.y}`));
-    this.structProps = world.structures.map((p) => {
-      const dirs = p.kind === 'fence' ? { x: fenceAt.has(`${p.x - 1},${p.y}`) || fenceAt.has(`${p.x + 1},${p.y}`), y: fenceAt.has(`${p.x},${p.y - 1}`) || fenceAt.has(`${p.x},${p.y + 1}`) } : undefined;
-      const key = p.kind === 'fence' ? `fence${dirs!.x}${dirs!.y}` : p.kind === 'flowers' ? `flowers${p.x},${p.y}` : p.kind;
-      let art = cache.get(key);
-      if (!art) cache.set(key, (art = propArt(scale, p, dirs)));
-      const base = tileToScreen(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2);
-      const sp = art.sprite;
-      return {
-        sprite: sp,
-        id: p.id,
-        wx: base.x,
-        wy: base.y,
-        depth: p.x + p.w - 1 + p.y + p.h - 1,
-        sway: false,
-        minX: base.x - sp.ax / scale - 8,
-        minY: base.y - sp.ay / scale,
-        maxX: base.x + (sp.canvas.width - sp.ax) / scale + 8,
-        maxY: base.y + (sp.canvas.height - sp.ay) / scale,
-        lampAt: art.lights?.[0] ? { x: base.x + art.lights[0].x, y: base.y + art.lights[0].y } : undefined,
-      };
-    });
-  }
 
   /** Moves / hides resource-node props after the map changed (see nodeSpots.ts). */
   refreshNodes(): void {
@@ -588,12 +335,10 @@ export class Renderer {
     const { world, scale } = this;
     const fenceAt = new Set(world.props.filter((p) => p.kind === 'fence').map((p) => `${p.x},${p.y}`));
     const cache = new Map<string, ReturnType<typeof propArt>>();
-    const frameCache = new Map<string, Sprite[]>();
     this.props = [];
     this.chimneys = [];
     this.forges = [];
     this.beaconFlame = null;
-    this.lights = [];
     for (const p of world.props) {
       let dirs: { x: boolean; y: boolean } | undefined;
       let key: string;
@@ -618,19 +363,12 @@ export class Renderer {
       }
       const base = tileToScreen(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2);
       const s = art.sprite;
-      let frames: Sprite[] | undefined;
-      if (p.kind === 'tree') {
-        frames = frameCache.get(key);
-        if (!frames) frameCache.set(key, (frames = swayFrames(s, 0.03, SWAY_FRAMES)));
-      }
       this.props.push({
         sprite: s,
         id: p.id,
-        frames,
         wx: base.x,
         wy: base.y,
         depth: p.x + p.w - 1 + p.y + p.h - 1,
-        sway: p.kind === 'tree',
         liveShadow: shadowOf(p),
         minX: base.x - s.ax / scale - 8,
         minY: base.y - s.ay / scale,
@@ -640,69 +378,7 @@ export class Renderer {
       if (art.chimney) this.chimneys.push({ x: base.x + art.chimney.x, y: base.y + art.chimney.y });
       if (art.fire) this.forges.push({ x: base.x + art.fire.x, y: base.y + art.fire.y });
       if (art.flame) this.beaconFlame = { x: base.x + art.flame.x, y: base.y + art.flame.y };
-      for (const l of art.lights ?? []) this.lights.push({ wx: base.x + l.x, wy: base.y + l.y, kind: 'window', seed: l.x * 0.13 + l.y });
-      if (art.fire) this.lights.push({ wx: base.x + art.fire.x, wy: base.y + art.fire.y, kind: 'fire', seed: 0 });
     }
-
-    this.wheatSprites = [0, 1, 2].map((v) => swayFrames(wheatSprite(scale, v), 0.12, SWAY_FRAMES));
-    this.wheat = [];
-    for (let y = 0; y < world.height; y++) {
-      for (let x = 0; x < world.width; x++) {
-        if (world.ground[y][x] !== 'field' || world.blocked[y][x]) continue;
-        const s = tileToScreen(x, y);
-        this.wheat.push({ wx: s.x, wy: s.y, depth: x + y - 0.2, v: Math.floor(hash2(x, y) * 3) });
-      }
-    }
-  }
-
-  private buildCharacters(): void {
-    const anim = (id: string, pal: Palette): CharacterAnim => {
-      const sheet = CHARACTER_SHEETS[id];
-      const img = this.sheetImages.get(id);
-      if (sheet && img) {
-        try {
-          return sheetAnim(this.scale, sheet, img);
-        } catch (e) {
-          console.warn(`[starlight-world] sprite sheet for "${id}" rejected, using placeholder art:`, e);
-        }
-      }
-      return proceduralAnim(this.scale, pal);
-    };
-    this.player = anim('player', PLAYER);
-    this.poseSprites = {};
-    if (!CHARACTER_SHEETS.player) {
-      for (const [name, list] of Object.entries(POSES)) {
-        this.poseSprites[name] = list.map((pose) => {
-          const sp = characterSprite(this.scale, PLAYER, 0, false, pose);
-          return [sp, mirror(sp)] as [Sprite, Sprite];
-        });
-      }
-    }
-    this.npcFrames.clear();
-    for (const n of this.world.npcs) {
-      this.npcFrames.set(n.id, anim(n.id, NPC_PALETTES[n.id] ?? { skin: '#f1c9a5', hair: n.hair, tunic: n.body, pants: '#3b2c22', boots: '#2a1a10' }));
-    }
-  }
-
-  /** Supplies decoded sheet images; rebuilds character sprites to use them. */
-  setSheetImages(images: Map<string, CanvasImageSource>): void {
-    this.sheetImages = images;
-    this.buildCharacters();
-  }
-
-  private buildFarm(): void {
-    const s = this.scale;
-    this.soil = { dry: [0, 1, 2].map((v) => soilSprite(s, false, v)), wet: [0, 1, 2].map((v) => soilSprite(s, true, v)) };
-    this.crops.clear(); // filled lazily per crop id (content can add crops)
-  }
-
-  private cropFrames(crop: { id: string; color: string; leaf: string }): Sprite[] {
-    let f = this.crops.get(crop.id);
-    if (!f) {
-      f = Array.from({ length: CROP_STAGES }, (_, i) => cropSprite(this.scale, crop, i));
-      this.crops.set(crop.id, f);
-    }
-    return f;
   }
 
   private buildFx(): void {
@@ -725,10 +401,7 @@ export class Renderer {
     rc.lineWidth = 4;
     rc.stroke();
     this.fx = {
-      shadow: shadowSprite(s, 15, 7),
       shadowSmall: shadowSprite(s, 10, 5),
-      warm: glowSprite(s, 22, '#ffb347'),
-      fire: glowSprite(s, 46, '#ff7a1f'),
       spark: glowSprite(s, 4, '#ffd27a', 0.3),
       smoke: glowSprite(s, 10, '#9a948c', 0.2),
       snow: glowSprite(s, 3, '#ffffff', 0.7),
@@ -743,25 +416,6 @@ export class Renderer {
       sign: signSprite(s),
       ready: readySprite(s),
       rain: rainSprite(s),
-      beacon: glowSprite(s, 150, '#ffcf7a'),
-      monsters: Object.fromEntries(
-        Object.entries(CONTENT.combat.monsters).map(([k, def]) => {
-          const base = def.sprite ?? k;
-          const frames = [0, 1, 2, 3].map((f) => {
-            const a = monsterSprite(s, base, f, false, def.tint, def.scale ?? 1);
-            return [a, mirror(a)] as [Sprite, Sprite];
-          });
-          const flash = monsterSprite(s, base, 0, true, def.tint, def.scale ?? 1);
-          return [k, { frames, flash: [flash, mirror(flash)] as [Sprite, Sprite] }];
-        }),
-      ),
-      gates: { bridge: gateSprite(s, 'bridge'), thorns: gateSprite(s, 'thorns') },
-      chests: { wood: chestSprite(s, 'wood'), silver: chestSprite(s, 'silver'), gold: chestSprite(s, 'gold') },
-      animals: (() => {
-        const c = chickenSprite(s);
-        const w = cowSprite(s);
-        return { chicken: [c, mirror(c)] as [Sprite, Sprite], cow: [w, mirror(w)] as [Sprite, Sprite] };
-      })(),
     };
   }
 
@@ -1038,49 +692,12 @@ export class Renderer {
     const devW = ctx.canvas.width;
     const devH = ctx.canvas.height;
 
-    // 1. Ground: blit the baked chunks that intersect the view (usually 4–9). With the 3D world up, the ground is 3D and this canvas is transparent.
+    // 1. The world itself is 3D; this canvas only holds what floats over it. With no 3D there is nothing to show (GameCanvas covers the screen).
+    ctx.clearRect(0, 0, devW, devH);
     const sc3 = this.scene3d;
-    if (sc3) {
-      ctx.clearRect(0, 0, devW, devH);
-      sc3.begin();
-      sc3.update(st.farm?.village, st.farm?.content);
-    }
-    if (!sc3) {
-    const gx = X(this.groundOrigin.x);
-    const gy = Y(this.groundOrigin.y);
-    const { cols, rows, totalW, totalH } = this.groundGrid;
-    if (gx > 0 || gy > 0 || gx + totalW < devW || gy + totalH < devH) {
-      ctx.fillStyle = '#1a2716';
-      ctx.fillRect(0, 0, devW, devH);
-    }
-    this.frameNo++;
-    // The chunk columns / rows that touch the screen (a margin of one ahead of the camera is prepared as well).
-    const ix0 = Math.max(0, Math.floor((-gx) / GROUND_CHUNK));
-    const ix1 = Math.min(cols - 1, Math.floor((devW - gx) / GROUND_CHUNK));
-    const iy0 = Math.max(0, Math.floor((-gy) / GROUND_CHUNK));
-    const iy1 = Math.min(rows - 1, Math.floor((devH - gy) / GROUND_CHUNK));
-    let painted = 0;
-    for (let iy = iy0; iy <= iy1; iy++) {
-      for (let ix = ix0; ix <= ix1; ix++) {
-        const key = `${ix},${iy}`;
-        let ch = this.groundChunks.get(key);
-        if (!ch) {
-          // Painting takes a few ms: at most two per frame, the rest appear a frame later (the fill above shows meanwhile).
-          if (painted >= 2 && !this.groundFirst) continue;
-          ch = this.groundPaint(ix, iy);
-          this.groundChunks.set(key, ch);
-          painted++;
-        }
-        ch.used = this.frameNo;
-        ctx.drawImage(ch.canvas, gx + ch.dx, gy + ch.dy);
-      }
-    }
-    this.groundFirst = false;
-    // Keep memory bounded: drop the chunks not seen for a while once there are many.
-    if (this.groundChunks.size > 30) {
-      for (const [k, ch] of this.groundChunks) if (this.frameNo - ch.used > 600) this.groundChunks.delete(k);
-    }
-    }
+    if (!sc3) return;
+    sc3.begin();
+    sc3.update(st.farm?.village, st.farm?.content);
 
     // 2a. The player's plot: boundary, tilled soil (dry or wet).
     if (st.farm) this.drawPlot(ctx, X, Y, st.farm.village, st.farm.content);
@@ -1138,12 +755,6 @@ export class Renderer {
       if (p.hidden || p.maxX < view.minX || p.minX > view.maxX || p.maxY < view.minY || p.minY > view.maxY) continue;
       list.push({ depth: p.depth, kind: 0, index: i });
     }
-    // The wild-wheat decor is 2D art with no depth or turning, and nothing to harvest: with the 3D world it is left out (the field shows its furrows).
-    for (let i = 0; !sc3 && i < this.wheat.length; i++) {
-      const w = this.wheat[i];
-      if (w.wx < view.minX - 40 || w.wx > view.maxX + 40 || w.wy < view.minY - 10 || w.wy > view.maxY + 40) continue;
-      list.push({ depth: w.depth, kind: 1, index: i });
-    }
     st.world.npcs.forEach((n, i) => n.hidden || list.push({ depth: n.x + n.y + 0.01, kind: 2, index: i }));
     st.others?.forEach((o, i) => list.push({ depth: o.x + o.y + 0.005, kind: 12, index: i }));
     if (this.otherMotion.size && (!st.others || this.otherMotion.size > st.others.length + 8)) {
@@ -1161,27 +772,10 @@ export class Renderer {
         }),
       );
     }
-    // Animals stroll in front of their pen; index = pen prop * 100 + animal.
-    if (st.farm) {
-      this.props.forEach((p, pi) => {
-        const pen = p.id ? st.farm!.village.pens?.[p.id] : undefined;
-        if (!pen?.built) return;
-        const prop = this.world.props.find((q) => q.id === p.id)!;
-        pen.animals.forEach((_, ai) => list.push({ depth: prop.x + (ai % prop.w) + prop.y + prop.h + 0.05, kind: 6, index: pi * 100 + ai }));
-      });
-    }
     st.monsters?.forEach((m, i) => list.push({ depth: m.x + m.y + 0.03, kind: 7, index: i }));
-    for (let i = 0; i < this.structProps.length; i++) {
-      const p = this.structProps[i];
-      if (p.maxX < view.minX || p.minX > view.maxX || p.maxY < view.minY || p.minY > view.maxY) continue;
-      list.push({ depth: p.depth, kind: 10, index: i });
-    }
     st.projectiles?.forEach((p, i) => list.push({ depth: p.x + p.y + 0.04, kind: 11, index: i }));
-    if (st.hazards?.length) list.push({ depth: -1e5, kind: 12, index: 0 }); // on the ground, under everything standing on it
+    if (st.hazards?.length) list.push({ depth: -1e5, kind: 13, index: 0 }); // on the ground, under everything standing on it
     st.chests?.forEach((c, i) => list.push({ depth: c.x + c.y + 0.02, kind: 9, index: i }));
-    st.world.gates.forEach((g, i) => {
-      if (st.world.openStage < g.stage) for (let y = g.y0; y <= g.y1; y++) list.push({ depth: g.x0 + y + 0.5, kind: 8, index: i * 100 + (y - g.y0) });
-    });
     list.push({ depth: st.player.x + st.player.y + 0.02, kind: 4, index: 0 });
     list.sort((a, b) => a.depth - b.depth);
 
@@ -1189,40 +783,13 @@ export class Renderer {
       switch (d.kind) {
         case 0: {
           const p = this.props[d.index];
-          // A bare resource node is drawn faded until it regrows; an unbuilt pen is a faint outline of what it will be.
-          const node = p.id && st.farm ? st.farm.village.nodes[p.id] : undefined;
-          if (node && node.stock < 1) ctx.globalAlpha = 0.45;
-          const pen = p.id && st.farm ? st.farm.village.pens?.[p.id] : undefined;
-          if (pen && !pen.built) ctx.globalAlpha = 0.3;
-          if (p.liveShadow && !sc3) {
-            ctx.fillStyle = 'rgba(8,12,6,0.16)';
-            ctx.beginPath();
-            ctx.ellipse(X(p.wx + p.liveShadow.dx), Y(p.wy + 3), p.liveShadow.rx * S, p.liveShadow.ry * S, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          if (sc3) {
-            // drawn in 3D
-          } else if (p.frames) {
-            // Trees lean gently in the wind.
-            this.blit(ctx, p.frames[swayIndex(Math.sin(st.time * 1.3 + p.wx * 0.05))], X(p.wx), Y(p.wy));
-          } else {
-            this.blit(ctx, p.sprite, X(p.wx), Y(p.wy));
-          }
-          ctx.globalAlpha = 1;
           const station = p.id && st.farm ? st.farm.village.stations[p.id] : undefined;
           if (station) this.drawStationBadge(ctx, station, X(p.wx), Y(p.wy), st);
-          break;
-        }
-        case 1: {
-          const w = this.wheat[d.index];
-          const v = Math.sin(st.time * 2.1 + w.wx * 0.04 + w.wy * 0.02);
-          this.blit(ctx, this.wheatSprites[w.v][swayIndex(v)], X(w.wx), Y(w.wy));
           break;
         }
         case 2: {
           const n = st.world.npcs[d.index];
           const s = tileToScreen(n.x, n.y);
-          const f = this.npcFrames.get(n.id)!;
           const b = this.bubbles.get(n.id) ?? { shown: 0, facing: -1 as const };
           // Notice the player: turn toward them and pop the talk bubble in.
           const near = Math.hypot(st.player.x - n.x, st.player.y - n.y) < NOTICE_RANGE;
@@ -1231,18 +798,14 @@ export class Renderer {
           this.bubbles.set(n.id, b);
           const bx = X(s.x);
           const by = Y(s.y);
-          if (!sc3) this.blit(ctx, this.fx.shadow, bx, by);
           if (!near && n.facing) b.facing = n.facing;
           const stepping = !!n.moving || (n.phase !== undefined && n.phase !== 0 && n.phase !== 0.5 && n.phase !== 1);
-          const breathe = !stepping && f.breathe ? Math.round(Math.sin(st.time * 2 + n.id.length) * 0.8 * S) : 0;
-          const facings = stepping ? frameAt(f.walk, (n.phase ?? 0) * cycleDuration(f.walk)) : frameAt(f.idle, st.time + n.id.length);
-          if (sc3) sc3.character(`npc:${n.id}`, `${n.id}:${sc3.styleKey(n.id)}`, sc3.human({ who: n.id, pal: NPC_PALETTES[n.id] ?? { skin: '#f1c9a5', hair: n.hair, tunic: n.body, pants: '#3b2c22', boots: '#2a1a10' } }), n.x, n.y, { time: st.time + n.id.length, moving: stepping, phase: n.phase ?? 0, speed: stepping ? 1.7 : 0, extra: near ? 1 : 0 }, { look: near ? { x: st.player.x, y: st.player.y } : null });
-          else this.blit(ctx, facings[b.facing === 1 ? 0 : 1], bx, by + breathe);
+          sc3.character(`npc:${n.id}`, `${n.id}:${sc3.styleKey(n.id)}`, sc3.human({ who: n.id, pal: NPC_PALETTES[n.id] ?? { skin: '#f1c9a5', hair: n.hair, tunic: n.body, pants: '#3b2c22', boots: '#2a1a10' } }), n.x, n.y, { time: st.time + n.id.length, moving: stepping, phase: n.phase ?? 0, speed: stepping ? 1.7 : 0, extra: near ? 1 : 0 }, { look: near ? { x: st.player.x, y: st.player.y } : null });
           // Speech bubble: small and faint at a distance, pops to full size up close.
           // The resident the current goal is about gets a bigger gold "!" that stays bright from afar.
           const wanted = st.farm ? questNpc(st.farm.village, st.farm.content) === n.id : false;
           const k = (0.55 + 0.45 * easeOutBack(b.shown)) * (wanted ? 1.3 : 1);
-          const head = sc3 ? realHeightOf(n.id) : undefined;
+          const head = realHeightOf(n.id);
           const my = this.headY(by, (wanted ? 22 : 16) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4, head);
           ctx.globalAlpha = wanted ? 1 : 0.55 + 0.45 * b.shown;
           this.blitScaled(ctx, wanted ? this.fx.talkQuest : this.fx.talk, bx, my, k);
@@ -1277,59 +840,21 @@ export class Renderer {
           const s = tileToScreen(x, y);
           const g = t.crop!.growth;
           const stage = g >= 1 ? 3 : Math.min(2, Math.floor(g * 3));
-          const frames = this.cropFrames(def);
-          // Ripe crops bob gently and glint so they read as "ready" at a glance.
-          const bob = stage === 3 ? Math.round(Math.abs(Math.sin(st.time * 2.4 + x * 1.7 + y)) * -2 * S) : 0;
-          if (!sc3) this.blit(ctx, frames[stage], X(s.x), Y(s.y) + bob);
           if (stage === 3 && Math.sin(st.time * 1.3 + x * 2.1 + y * 1.3) > 0.97) {
             this.particles.spawn(PType.Sparkle, s.x + (Math.random() - 0.5) * 12, s.y - 6, 18, 0, 0, 20, 0.7, 0.7, 0);
           }
           break;
         }
-        case 6: {
-          const p = this.props[Math.floor(d.index / 100)];
-          const prop = this.world.props.find((q) => q.id === p.id)!;
-          const ai = d.index % 100;
-          const kind = st.farm!.village.pens[p.id!].animals[ai]?.kind;
-          const frames = kind ? this.fx.animals[kind] : undefined;
-          if (!frames) break;
-          // A slow wander around a spot in front of the pen.
-          const t = st.time * 0.35 + ai * 1.7;
-          const ox = Math.sin(t) * 0.35;
-          const oy = Math.cos(t * 0.8) * 0.25;
-          const s = tileToScreen(prop.x + (ai % prop.w) + ox, prop.y + prop.h + oy - 0.15 + Math.floor(ai / prop.w) * 0.35);
-          const facing = Math.cos(t) - (-Math.sin(t * 0.8) * 0.8) * 0.25 >= 0 ? 0 : 1;
-          const hop = kind === 'chicken' ? Math.round(Math.abs(Math.sin(st.time * 6 + ai)) * -1.5 * S) : 0;
-          if (!sc3) this.blit(ctx, frames[facing], X(s.x), Y(s.y) + hop);
-          break;
-        }
         case 7: {
           const m = st.monsters![d.index];
-          const art = this.fx.monsters[m.kind];
-          if (!art) break;
           const sp = tileToScreen(m.x, m.y);
-          const side = m.facing === 1 ? 0 : 1;
-          const fr = (m.state === 'windup' || (m.state === 'act' && m.atk?.type === 'charge')) && Math.floor(st.time * 4) % 2 === 0 ? art.flash[side] : art.frames[Math.floor(m.phase) % 4][side];
           ctx.globalAlpha = m.state === 'dead' ? Math.max(0, m.t / 0.6) : 1;
           if (m.state === 'windup' && m.atk) this.drawTelegraph(ctx, m, X, Y, st.time);
-          if (!sc3) this.blit(ctx, this.fx.shadowSmall, X(sp.x), Y(sp.y));
-          // Squash on a hit and a hop while moving, so they feel alive; a stunned one sags.
-          const jig = m.hitT > 0 ? Math.round(Math.sin(m.hitT * 90) * (m.state === 'stagger' ? 3 : 2) * S) : m.state === 'windup' ? Math.round(Math.sin(st.time * 60) * 0.8 * S) : 0;
-          const bob = m.state === 'chase' || m.state === 'act' ? Math.round(Math.abs(Math.sin(st.time * 11 + m.id)) * -2 * S) : 0;
-          const leap = m.state === 'act' && m.atk?.type === 'pounce' ? -Math.round(Math.sin((1 - Math.max(0, m.t) / 0.18) * Math.PI) * 16 * S) : 0;
-          const crouch = m.state === 'windup' ? Math.round(Math.min(1, 1 - m.t / (m.wt || 1)) * 2 * S) : m.state === 'stagger' ? Math.round(2 * S) : 0;
           const mscale = st.farm?.content.combat.monsters[m.kind].scale ?? 1;
-          if (sc3) {
+          {
             const mdef = st.farm?.content.combat.monsters[m.kind];
             const aiming = m.state === 'windup' || m.state === 'act';
             sc3.character(`mon:${m.id}`, `${m.kind}:${sc3.monsterSig(m.kind)}`, sc3.monster(m.kind, mdef?.sprite ?? m.kind, mscale), m.x, m.y, { time: st.time + m.id, moving: m.state === 'chase' || m.state === 'act' || m.state === 'recover' && m.kx !== 0, phase: m.phase / 4, speed: 1, state: m.state, atk: m.atk?.type, flash: m.hitT > 0 ? 'hit' : (m.state === 'windup' || (m.state === 'act' && m.atk?.type === 'charge')) && Math.floor(st.time * 4) % 2 === 0 ? 'wind' : 'none' }, { look: aiming ? { x: m.ax, y: m.ay } : m.state === 'dead' || m.state === 'idle' ? null : { x: st.player.x, y: st.player.y }, shadow: 0.45 * Math.max(1, mscale * 0.9), lift: m.state === 'act' && m.atk?.type === 'pounce' ? Math.sin((1 - Math.max(0, m.t) / 0.18) * Math.PI) * 0.8 : 0, scale: m.state === 'dead' ? Math.max(0.01, m.t / 0.6) : 1 });
-          } else this.blit(ctx, fr, X(sp.x) + jig, Y(sp.y) + bob + leap + crouch);
-          if (m.hitT > 0 && !sc3) {
-            // White flash on the frame it is hit.
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = Math.min(1, m.hitT / 0.12) * 0.85;
-            this.blit(ctx, fr, X(sp.x) + jig, Y(sp.y) + bob + leap + crouch);
-            ctx.globalCompositeOperation = 'source-over';
           }
           ctx.globalAlpha = 1;
           if (m.state === 'dead') break;
@@ -1381,7 +906,7 @@ export class Renderer {
           }
           break;
         }
-        case 12: {
+        case 13: {
           drawHazards(ctx, st.hazards!, X, Y, S, st.time);
           break;
         }
@@ -1403,35 +928,9 @@ export class Renderer {
           ctx.globalCompositeOperation = 'source-over';
           break;
         }
-        case 10: {
-          const p = this.structProps[d.index];
-          if (!sc3) this.blit(ctx, p.sprite, X(p.wx), Y(p.wy));
-          break;
-        }
         case 9: {
           const c = st.chests![d.index];
-          const art = this.fx.chests[c.tier] ?? this.fx.chests.wood;
-          const sp = tileToScreen(c.x, c.y);
-          const pop = Math.min(1, c.age / 0.3);
-          // Fade out in the last seconds; a glint now and then says "take me".
-          ctx.globalAlpha = Math.min(1, c.life / 5);
-          if (!sc3) this.blit(ctx, art, X(sp.x), Y(sp.y) - Math.round((1 - pop) * 8 * S));
-          ctx.globalAlpha = 1;
-          if (!sc3 && Math.sin(st.time * 3 + c.id) > 0.85) {
-            ctx.fillStyle = 'rgba(255,245,200,0.9)';
-            ctx.fillRect(X(sp.x) + 8 * S, Y(sp.y) - 24 * S, 2 * S, 2 * S);
-          }
           if (st.focusChest === c) this.strokeTile(ctx, X, Y, { x: Math.round(c.x), y: Math.round(c.y) }, 'rgba(255,220,120,0.95)');
-          break;
-        }
-        case 8: {
-          const g = st.world.gates[Math.floor(d.index / 100)];
-          const y = g.y0 + (d.index % 100);
-          const art = g.stage === 1 ? this.fx.gates.bridge : this.fx.gates.thorns;
-          for (let x = g.x0; x <= g.x1; x++) {
-            const sp = tileToScreen(x, y);
-            this.blit(ctx, art, X(sp.x), Y(sp.y));
-          }
           break;
         }
         case 12: {
@@ -1443,14 +942,7 @@ export class Renderer {
           this.otherMotion.set(o.id, m);
           const look = otherLook(o.id);
           const stepping = isStepping(m);
-          if (!sc3) this.blit(ctx, this.fx.shadow, bx, by);
-          if (sc3) {
-            sc3.character(`other:${o.id}`, `other:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: { ...PLAYER, cape: look.tunic, scarf: look.tunic } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
-          } else {
-            const a = this.player;
-            const facings = stepping ? frameAt(a.walk, m.phase * cycleDuration(a.walk)) : frameAt(a.idle, st.time + o.id.length);
-            this.blit(ctx, facings[m.facing === 1 ? 0 : 1], bx, by);
-          }
+          sc3.character(`other:${o.id}`, `other:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: { ...PLAYER, cape: look.tunic, scarf: look.tunic } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
           // A coloured ring under the feet tells players apart, and the name floats above.
           ctx.save();
           ctx.globalAlpha = 0.8;
@@ -1470,19 +962,9 @@ export class Renderer {
           const s = tileToScreen(pl.x, pl.y);
           const bx = X(s.x);
           const by = Y(s.y);
-          if (!sc3) this.blit(ctx, this.fx.shadow, bx, by);
           this.blit(ctx, this.fx.ring, bx, by);
-          const side = pl.facing === 1 ? 0 : 1;
-          const a = this.player;
-          // Walking (or finishing a step): pick the walk frame from the phase, so
-          // legs move exactly as far as the body does. Otherwise idle.
           const stepping = pl.speed > IDLE_SPEED || (pl.phase !== 0 && pl.phase !== 0.5);
-          const facings = stepping ? frameAt(a.walk, pl.phase * cycleDuration(a.walk)) : frameAt(a.idle, st.time);
-          const breathe = !stepping && a.breathe ? Math.round(Math.sin(st.time * 2.2) * 0.8 * S) : 0;
-          const inv = st.buffs?.invuln ?? 0;
-          if (inv > 0) ctx.globalAlpha = 0.65;
-          this.drawBody(ctx, facings[side], bx, by + breathe, st, stepping);
-          ctx.globalAlpha = 1;
+          this.poseBody(st, stepping);
           const guard = st.buffs?.guard ?? 0;
           const rally = st.buffs?.rally ?? 0;
           if (guard > 0) {
@@ -1521,7 +1003,7 @@ export class Renderer {
       }
     }
 
-    if (sc3) {
+    {
       sc3.syncFarm(st.farm?.village, st.farm?.content, st.chests, st.time);
       const g = screenToTile(this.cam.x, this.cam.y);
       const world3 = st.world;
@@ -1533,12 +1015,12 @@ export class Renderer {
         sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, getViewAngle());
         this.render3dFails = 0;
       } catch (e) {
-        // A 3D frame that keeps failing leaves an empty world under the HUD: after a few in a row, draw in 2D instead.
+        // A 3D frame that keeps failing leaves an empty world under the HUD: after a few in a row, give the scene up and say so.
         if (++this.render3dFails >= 20) {
-          console.warn('[starlight-world] 3D rendering keeps failing, drawing in 2D', e);
+          console.warn('[starlight-world] 3D rendering keeps failing', e);
           this.scene3d = null;
           this.render3dFails = 0;
-          this.floatText('3D bị lỗi — đang vẽ 2D', '#ff9f8a', { x: g.x, y: g.y }, true);
+          this.lost3d = String((e as Error)?.message ?? e).slice(0, 90);
         }
       }
     }
@@ -1546,7 +1028,6 @@ export class Renderer {
     // 3b. Sky: darken for night and bad weather with one multiply fill, so
     // the lights drawn next stay bright against it.
     const env = this.env;
-    const sky = env.rain ? (env.storm ? RAIN_TINT * 0.85 : RAIN_TINT) : env.cloudy ? CLOUD_TINT : 1;
     if (env.snow) {
       // White-out: the blizzard thickens the air.
       ctx.fillStyle = 'rgba(214,228,250,0.1)';
@@ -1557,44 +1038,6 @@ export class Renderer {
       ctx.fillStyle = `rgba(235,240,255,${(0.28 * pulse * this.lightning).toFixed(3)})`;
       ctx.fillRect(0, 0, devW, devH);
     }
-    if (!sc3 && (env.night > 0.01 || sky < 1)) {
-      const c = (i: number) => Math.round((255 + (NIGHT_TINT.at(i)! - 255) * env.night) * sky);
-      ctx.globalCompositeOperation = 'multiply';
-      ctx.fillStyle = `rgb(${c(0)},${c(1)},${c(2)})`;
-      ctx.fillRect(0, 0, devW, devH);
-      ctx.globalCompositeOperation = 'source-over';
-    }
-
-    // 4. Light: additive glows for windows and the forge, brighter at night (3D has real lights instead).
-    ctx.globalCompositeOperation = 'lighter';
-    if (!sc3) {
-    const lightBoost = 0.55 + env.night * 0.9;
-    for (const l of this.lights) {
-      if (l.wx < view.minX - 50 || l.wx > view.maxX + 50 || l.wy < view.minY - 50 || l.wy > view.maxY + 50) continue;
-      const flicker = (l.kind === 'fire' ? 0.75 + 0.25 * Math.sin(st.time * 11) * Math.sin(st.time * 7.3) : 0.55 + 0.08 * Math.sin(st.time * 2 + l.seed)) * lightBoost;
-      ctx.globalAlpha = Math.min(1, flicker);
-      this.blit(ctx, l.kind === 'fire' ? this.fx.fire : this.fx.warm, X(l.wx), Y(l.wy));
-    }
-    // Street lamps glow after dark.
-    if (env.night > 0.15) {
-      ctx.globalAlpha = Math.min(1, env.night * 1.2);
-      for (const p of this.structProps) if (p.lampAt && p.maxX > view.minX && p.minX < view.maxX) this.blit(ctx, this.fx.warm, X(p.lampAt.x), Y(p.lampAt.y));
-    }
-    const lit = st.farm?.village.beacon.stage ?? 0;
-    if (lit > 0 && this.beaconFlame) {
-      // The beacon's flame and the wide warm pool of light it throws at night.
-      const f = this.beaconFlame;
-      const flick = 0.8 + 0.2 * Math.sin(st.time * 9) * Math.sin(st.time * 5.7);
-      ctx.globalAlpha = Math.min(1, flick);
-      this.blit(ctx, this.fx.fire, X(f.x), Y(f.y));
-      this.blit(ctx, this.fx.warm, X(f.x), Y(f.y) - Math.round(4 * this.scale));
-      ctx.globalAlpha = Math.min(1, (0.12 + env.night * 0.5) * (lit > 1 ? 1.4 : 1) * flick);
-      this.blitScaled(ctx, this.fx.beacon, X(f.x), Y(f.y + 70), lit > 1 ? 1.5 : 1);
-    }
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-
     // 5. Tweened effects over everything.
     // A hung rod's float near the pond's front edge.
     const rod = st.farm?.village.autoFish;
@@ -1721,206 +1164,13 @@ export class Renderer {
       const sc = tileToScreen(x0 + w - 1, y0 + h - 1);
       this.blit(ctx, this.fx.sign, X(sc.x), Y(sc.y));
     }
-    if (this.scene3d) return; // soil is 3D now
-    p.tiles.forEach((t, i) => {
-      if (t.soil !== 'tilled') return;
-      const tx = x0 + (i % w);
-      const ty = y0 + Math.floor(i / w);
-      const s = tileToScreen(tx, ty);
-      const variant = (tx * 7 + ty * 3) % 3;
-      this.blit(ctx, (t.watered ? this.soil.wet : this.soil.dry)[variant], X(s.x), Y(s.y));
-      if (t.fert) {
-        // Fertilized: a scatter of dark compost flecks on the soil.
-        const S = this.scale;
-        ctx.fillStyle = 'rgba(52,30,12,0.75)';
-        for (let k = 0; k < 7; k++) {
-          const fx = ((tx * 13 + ty * 7 + k * 29) % 23) - 11;
-          const fy = ((tx * 5 + ty * 11 + k * 17) % 11) - 5;
-          ctx.fillRect(X(s.x + fx) , Y(s.y + fy), 2 * S, 2 * S);
-        }
-      }
-    });
   }
 
-  /** Over a workshop: a progress ring while working, a bobbing bubble when goods are ready. */
-  /**
-   * The player's body with a pose applied at draw time: leaning into a walk, a
-   * wind-up and follow-through for each swing, a somersault for the roll, a
-   * flinch when hit — and the weapon drawn along the swing.
-   */
-  private drawBody(ctx: CanvasRenderingContext2D, sprite: Sprite, bx: number, by: number, st: FrameState, stepping: boolean): void {
-    const S = this.scale;
+  private poseBody(st: FrameState, stepping: boolean): void {
+    const sc3 = this.scene3d!;
     const pl = st.player;
     const p = st.pose;
-    const dir = pl.facing === 1 ? 1 : -1;
-    let rot = 0;
-    let sx = 1;
-    let sy = 1;
-    let ox = 0;
-    let oy = 0;
-    if (stepping && !p) {
-      // Lean into the run, a little more the faster it goes.
-      rot = dir * Math.min(0.1, pl.speed * 0.018);
-    }
-    const k = p?.k ?? 0;
-    const strike = (a: number, b: number) => Math.min(1, Math.max(0, (k - a) / (b - a)));
-    if (p) {
-      const fx = Math.cos(p.ang);
-      const fy = Math.sin(p.ang);
-      switch (p.kind) {
-        case 'swing':
-        case 'thrust':
-        case 'smash': {
-          // Draw back, then snap forward and settle.
-          const back = Math.sin(Math.min(1, k / 0.35) * Math.PI * 0.5) * (1 - strike(0.35, 0.6));
-          const fwd = Math.sin(strike(0.35, 0.65) * Math.PI) * (k < 0.9 ? 1 : 1 - (k - 0.9) * 10);
-          rot = dir * (-0.14 * back + 0.2 * fwd);
-          ox = fx * (-1.5 * back + 4 * fwd) * S;
-          oy = fy * (-1 * back + 2 * fwd) * S * 0.5;
-          sx = 1 + 0.07 * fwd;
-          sy = 1 - 0.06 * fwd;
-          break;
-        }
-        case 'spin':
-          rot = dir * k * Math.PI * 2;
-          sy = 1 - 0.1 * Math.sin(k * Math.PI);
-          break;
-        case 'roll':
-          rot = dir * k * Math.PI * 2;
-          sy = 0.82;
-          sx = 1.05;
-          oy = 6 * S * Math.sin(k * Math.PI) * -0.4;
-          break;
-        case 'hurt': {
-          const f = 1 - k;
-          rot = -dir * 0.3 * f;
-          ox = -Math.cos(p.ang) * 5 * f * S;
-          oy = -Math.sin(p.ang) * 2.5 * f * S;
-          sy = 1 - 0.08 * f;
-          sx = 1 + 0.08 * f;
-          break;
-        }
-        case 'cast':
-          sy = 1 + 0.09 * Math.sin(k * Math.PI);
-          sx = 1 - 0.04 * Math.sin(k * Math.PI);
-          oy = -3 * S * Math.sin(k * Math.PI);
-          break;
-      }
-    }
-    const cy = by - 16 * S;
-    ctx.save();
-    ctx.translate(bx + ox, cy + oy);
-    ctx.rotate(rot);
-    ctx.scale(sx, sy);
-    ctx.translate(-bx, -cy);
-    // The body in the action's own pose (arms wound back, thrust forward, raised…), not just tilted.
-    let drawn = sprite;
-    let pose: CharPose | null = null;
-    const kind = p && (p.kind === 'spin' ? 'swing' : p.kind === 'roll' ? '' : p.kind);
-    const guarding = !p && ((st.buffs?.guard ?? 0) > 0 || (st.buffs?.parry ?? 0) > 0);
-    const list = this.poseSprites[guarding ? 'guard' : (kind ?? '')];
-    if (list) {
-      const poseList = POSES[guarding ? 'guard' : kind!];
-      const eased = guarding ? 0 : p!.kind === 'spin' ? 4 / 5 : kind === 'hurt' ? 0 : Math.min(0.999, p!.k * (kind === 'swing' || kind === 'thrust' || kind === 'smash' ? 1.25 : 1));
-      const idx = Math.min(list.length - 1, Math.floor(eased * list.length));
-      drawn = list[idx][pl.facing === 1 ? 0 : 1];
-      pose = poseList[idx];
-    }
-    const sc3 = this.scene3d;
-    if (sc3) {
-      // The 3D figure poses its own joints; the 2D sprite and weapon overlay are not drawn.
-      sc3.character('player', `player:${st.weapon ?? ''}:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: PLAYER, weapon: st.weapon }), pl.x, pl.y, { time: st.time, moving: stepping, phase: pl.phase, speed: pl.speed, pose: p, guard: (st.buffs?.guard ?? 0) > 0 || (st.buffs?.parry ?? 0) > 0, flash: p?.kind === 'hurt' && k < 0.4 ? 'hit' : 'none' }, { heading: pl.heading });
-    } else this.blit(ctx, drawn, bx, by);
-    if (!sc3 && p && pose && p.weapon !== 'fist' && (p.kind === 'swing' || p.kind === 'thrust' || p.kind === 'smash' || p.kind === 'spin')) this.drawWeapon(ctx, bx + dir * handOf(PLAYER, pose).x * S, by + handOf(PLAYER, pose).y * S, p, dir, st.time, true);
-    else if (!sc3 && p && (p.kind === 'swing' || p.kind === 'thrust' || p.kind === 'smash' || p.kind === 'spin')) this.drawWeapon(ctx, bx, by, p, dir, st.time);
-    ctx.restore();
-    if (!sc3 && p?.kind === 'hurt' && k < 0.5) {
-      // A red flash on the body for the first moments.
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = (0.5 - k) * 0.9;
-      ctx.fillStyle = '#ff3b2b';
-      ctx.beginPath();
-      ctx.ellipse(bx, by - 18 * S, 9 * S, 20 * S, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  /** The weapon in hand, moving through the swing (so each weapon reads differently). */
-  private drawWeapon(ctx: CanvasRenderingContext2D, bx: number, by: number, p: NonNullable<FrameState['pose']>, dir: number, time: number, fromHand = false): void {
-    const S = this.scale;
-    const hx = fromHand ? bx : bx + dir * 6 * S;
-    const hy = fromHand ? by : by - 24 * S;
-    const k = p.k;
-    const ease = (t: number) => t * t * (3 - 2 * t);
-    const reach: Record<string, number> = { sword: 22, dagger: 13, spear: 30, hammer: 20, blade: 25 };
-    const len = (reach[p.weapon] ?? 22) * S;
-    let ang: number;
-    let ext = 1;
-    if (p.kind === 'spin') ang = p.ang + k * Math.PI * 2 * dir;
-    else if (p.kind === 'smash') ang = p.ang - p.flip * (1.3 - 2.3 * ease(Math.min(1, k / 0.6)));
-    else if (p.kind === 'thrust' || p.weapon === 'spear') {
-      ang = p.ang;
-      ext = 0.35 + 0.65 * Math.sin(Math.min(1, k / 0.55) * Math.PI * 0.5);
-      if (k > 0.7) ext *= 1 - (k - 0.7) * 1.4;
-    } else if (p.weapon === 'dagger') ang = p.ang + p.flip * (-0.5 + 1 * ease(Math.min(1, k / 0.5)));
-    else ang = p.ang + p.flip * (-1.1 + 2.2 * ease(Math.min(1, k / 0.6)));
-    const dx = Math.cos(ang);
-    const dy = Math.sin(ang) * 0.75;
-    const ex = hx + dx * len * ext;
-    const ey = hy + dy * len * ext;
-    ctx.lineCap = 'round';
-    const steel = p.weapon === 'blade' ? '#bfe3ff' : '#dfe6ee';
-    // Handle.
-    ctx.strokeStyle = '#6b4423';
-    ctx.lineWidth = 3 * S;
-    ctx.beginPath();
-    ctx.moveTo(hx, hy);
-    ctx.lineTo(hx + dx * len * 0.3 * ext, hy + dy * len * 0.3 * ext);
-    ctx.stroke();
-    if (p.weapon === 'hammer') {
-      ctx.strokeStyle = '#8a6a3a';
-      ctx.lineWidth = 3 * S;
-      ctx.beginPath();
-      ctx.moveTo(hx, hy);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-      ctx.fillStyle = '#9aa3ad';
-      ctx.save();
-      ctx.translate(ex, ey);
-      ctx.rotate(Math.atan2(dy, dx));
-      ctx.fillRect(-3 * S, -6 * S, 9 * S, 12 * S);
-      ctx.restore();
-    } else if (p.weapon === 'spear') {
-      ctx.strokeStyle = '#8a6a3a';
-      ctx.lineWidth = 2.4 * S;
-      ctx.beginPath();
-      ctx.moveTo(hx - dx * 8 * S, hy - dy * 8 * S);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-      ctx.fillStyle = steel;
-      ctx.beginPath();
-      ctx.moveTo(ex + dx * 7 * S, ey + dy * 7 * S);
-      ctx.lineTo(ex - dy * 3 * S, ey + dx * 3 * S);
-      ctx.lineTo(ex + dy * 3 * S, ey - dx * 3 * S);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      ctx.strokeStyle = steel;
-      ctx.lineWidth = (p.weapon === 'dagger' ? 2.4 : 3.4) * S;
-      ctx.beginPath();
-      ctx.moveTo(hx + dx * len * 0.3 * ext, hy + dy * len * 0.3 * ext);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-      ctx.strokeStyle = '#e0b04a';
-      ctx.lineWidth = 2 * S;
-      ctx.beginPath();
-      ctx.moveTo(hx + dx * len * 0.3 * ext - dy * 3 * S, hy + dy * len * 0.3 * ext + dx * 3 * S);
-      ctx.lineTo(hx + dx * len * 0.3 * ext + dy * 3 * S, hy + dy * len * 0.3 * ext - dx * 3 * S);
-      ctx.stroke();
-    }
-    void time;
+    sc3.character('player', `player:${st.weapon ?? ''}:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: PLAYER, weapon: st.weapon }), pl.x, pl.y, { time: st.time, moving: stepping, phase: pl.phase, speed: pl.speed, pose: p, guard: (st.buffs?.guard ?? 0) > 0 || (st.buffs?.parry ?? 0) > 0, flash: p?.kind === 'hurt' && p.k < 0.4 ? 'hit' : 'none' }, { heading: pl.heading });
   }
 
   /** The danger area of the attack a monster is winding up; it fills as the blow nears. */

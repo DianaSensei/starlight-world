@@ -3,11 +3,10 @@ import { roundRectPath } from './roundRect';
 import { GAME_MONO } from '@starlight/ui/fonts';
 import type { Vec2 } from '@starlight/sim/data/model';
 import { ACCEL, advancePhase, approachSpeed, arrivalSpeed, DECEL, IDLE_SPEED, MAX_SPEED, settlePhase } from './anim/motion';
-import { loadSheetImages } from './characters';
 import { MonsterField, type Monster, type MonsterEnv } from '@starlight/sim/world/monsters';
 import { screenAngle } from './combatFx';
 import type { PoseKind } from './renderer';
-import { markClean, markLive, resetGuard, retryDelayMs, startGuard } from './crashGuard';
+import { markClean, markLive, resetGuard, startGuard } from './crashGuard';
 import { Scene3D } from './world3d/scene';
 import { ELEV_PX, getZoom, setElevation, setViewAngle, setZoom, setViewPivot, sideOf, unrotateDelta } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
@@ -22,7 +21,7 @@ import { ELEMENT, elementOf } from './bossFx';
 import { FxQueue, NO_FX, playSkillFx } from './skillFx';
 import { WEAPON_HIT, hitFx, monsterHitStyle } from './hitFx';
 import { SKILL_LOOK } from './skillLook';
-import { PIXEL_SCALE, initialQuality, nativeScale, liteByDefault, qualityScales, setLiteMode, stepQuality, type RenderQuality } from './quality';
+import { PIXEL_SCALE, nativeScale, liteByDefault, setLiteMode, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, findPath, walkable, type Npc, type World } from '@starlight/sim/world/world';
@@ -156,8 +155,9 @@ interface Props {
 export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, statsExtra, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, onGather }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
-  // True while the 3D world starts up: the 2D fallback would draw a different picture for a few seconds, so a loading cover hides it.
-  const [booting, setBooting] = useState(true);
+  /** null: the 3D world is up. '': loading. Anything else: why it is not running. */
+  const [cover, setCover] = useState<string | null>('');
+  const retryRef = useRef<() => void>(() => {});
   // Latest props for the loop without restarting it.
   const live = useRef({ onGather, statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
   live.current = { onGather, statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
@@ -736,16 +736,14 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     const isPlot = (t: Vec2) => !!farmRef?.current && plotAt(farmRef.current.village, t.x, t.y) !== null;
     let size = { w: 0, h: 0 };
     let raf = 0;
+    let shownCover: string | null = '';
     let last = performance.now();
     let time = 0;
     let posTimer = 0;
     const NO_LOOT: ReadonlySet<string> = new Set();
 
-    // Render resolution steps down on slow machines (see quality.ts).
-    const scales = qualityScales(window.devicePixelRatio || 1);
-    let quality = initialQuality();
     let mode = live.current.qualityMode;
-    const fixedScale = (m: RenderQuality) => (m === 'pixel' ? PIXEL_SCALE : m === 'sharp' ? nativeScale(window.devicePixelRatio || 1) : m === 'fast' ? 1 : 0);
+    const fixedScale = (m: RenderQuality) => (m === 'pixel' ? PIXEL_SCALE : m === 'fast' ? 1 : nativeScale(window.devicePixelRatio || 1));
     /** The costly extras by graphics mode: the light mode drops the contact shading (SSAO), which cost 9–13 ms of GPU a frame in the village. */
     const extrasFor = (m: RenderQuality): 1 | 2 => (m === 'fast' ? 1 : 2);
     /** Pixel style: drawn at half size and enlarged without smoothing, so every art pixel is a chunky square. */
@@ -754,25 +752,16 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       canvas.style.filter = mode === 'pixel' ? 'saturate(1.14) contrast(1.05)' : '';
     };
     const renderer = new Renderer(world);
-    renderer.build(fixedScale(mode) || scales[0]);
+    renderer.build(fixedScale(mode));
     applyStyle();
     // Real sprite sheets (if any are registered) replace placeholder art once decoded.
     let disposed = false;
-    // The 3D world (Babylon.js) loads in the background; until it is up, or if WebGL is missing, the 2D renderer draws everything.
+    // The game is drawn in 3D only. Until the world is up, or if it cannot be, a cover says so: there is no flat fallback.
     let scene3d: Scene3D | null = null;
     const host3d = host3dRef.current;
-    let off3d = false;
     let creating3d = false;
     let err3d = '';
-    try {
-      off3d = localStorage.getItem('starlight-world:pref:3d') === 'off';
-    } catch {
-      // storage blocked: 3D stays on
-    }
-    // A browser that kills the page for memory and reloads it would build the same heavy scene again: after two such deaths, play in 2D for a while.
-    let safe3d = false;
-    let retry3dTimer = 0;
-    /** Failed builds in a row: a GPU that drops its context mid-load is tried again a few times, slower each time, before the game settles for 2D. */
+    /** Failed builds in a row: a GPU that drops its context mid-load is tried again a few times, slower each time, before the game gives up. */
     let failed3d = 0;
     const guardStore = (() => {
       try {
@@ -787,50 +776,32 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     } catch {
       // no location: nothing to force
     }
-    if (guardStore && !off3d) {
+    if (guardStore) {
       const g = startGuard(guardStore, Date.now());
-      safe3d = g.safe;
-      // One death: the same 3D world with the memory-hungry extras off. Two: 2D.
+      // A browser that kills the page for memory and reloads it would build the same heavy scene again: build it with the memory-hungry extras off.
       let override: string | null = null;
       try {
         override = localStorage.getItem('starlight-world:3d-quality');
       } catch {
         // storage blocked
       }
-      setLiteMode((g.deaths >= 1 && !g.safe) || liteByDefault(navigator.userAgent, override));
-      if (g.deaths >= 1 && !g.safe) window.setTimeout(() => renderer.floatText('Trang vừa bị trình duyệt tải lại vì hết bộ nhớ — đang dùng đồ hoạ tiết kiệm bộ nhớ', '#ffd166', player, true), 1500);
-      if (safe3d) {
-        off3d = true;
-        // The guard expires by itself: try 3D again when it does (or at once when the player turns the camera).
-        const wait = retryDelayMs(guardStore, Date.now());
-        if (wait !== null) retry3dTimer = window.setTimeout(() => retry3d(), wait);
-        window.setTimeout(() => renderer.floatText('Trang vừa bị trình duyệt tải lại vì hết bộ nhớ — đang chơi 2D, sẽ thử 3D lại sau ít phút', '#ffd166', player, true), 1500);
-      }
+      setLiteMode(g.deaths >= 1 || liteByDefault(navigator.userAgent, override));
+      if (g.deaths >= 1) window.setTimeout(() => renderer.floatText('Trang vừa bị trình duyệt tải lại vì hết bộ nhớ — đang dùng đồ hoạ tiết kiệm bộ nhớ', '#ffd166', player, true), 1500);
     }
-    const retry3d = (): void => {
-      window.clearTimeout(retry3dTimer);
-      if (disposed || scene3d || creating3d || !host3d || !safe3d) return;
-      safe3d = false;
-      off3d = false;
-      if (guardStore) resetGuard(guardStore);
-      renderer.floatText('Đang thử bật lại 3D…', '#ffd166', player, true);
-      start3d(true);
-    };
     const onPageHide = () => {
       if (guardStore) markClean(guardStore);
     };
     window.addEventListener('pagehide', onPageHide);
-    if (!host3d || off3d) setBooting(false);
-    /** Builds the 3D world; if the GPU drops its context later (a driver reset, too many tabs), draws in 2D meanwhile and builds it again when the browser gives the context back. */
-    const start3d = (first: boolean): void => {
+    /** Builds the 3D world; if the GPU drops its context later (a driver reset, too many tabs), covers the screen and builds it again when the browser gives the context back. */
+    const start3d = (): void => {
       if (guardStore) markLive(guardStore, Date.now());
       creating3d = true;
-      if (first) setBooting(true);
+      err3d = '';
+      renderer.lost3d = '';
       Scene3D.create(host3d!, world)
         .then((sc) => {
           creating3d = false;
           failed3d = 0;
-          if (!disposed) setBooting(false);
           if (disposed) return sc.destroy();
           scene3d = sc;
           renderer.scene3d = sc;
@@ -841,7 +812,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
             if (scene3d !== sc) return;
             renderer.scene3d = null;
             scene3d = null;
-            renderer.floatText('Card đồ hoạ vừa ngắt 3D — đang vẽ 2D, sẽ tự bật lại', '#ffd166', player, true);
+            renderer.lost3d = 'card đồ hoạ vừa ngắt 3D';
           });
           canvas3d.addEventListener('webglcontextrestored', () => {
             if (disposed || scene3d || creating3d) return;
@@ -850,30 +821,38 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
             } catch {
               // the old scene's GPU objects are gone with the context
             }
-            start3d(false);
+            start3d();
           });
         })
         .catch((e) => {
           creating3d = false;
-          if (!disposed) setBooting(false);
           err3d = String((e as Error)?.message ?? e).slice(0, 90);
-          console.warn('[starlight-world] 3D unavailable, drawing in 2D', e);
-          renderer.floatText(`3D không khởi động (${err3d.slice(0, 60)}) — đang vẽ 2D`, '#ff9f8a', player, true);
+          console.warn('[starlight-world] 3D unavailable', e);
           const wait = [4000, 10_000, 25_000][failed3d++];
-          if (!disposed && wait !== undefined && /context/i.test(err3d)) window.setTimeout(() => !disposed && !scene3d && !creating3d && start3d(false), wait);
+          if (!disposed && wait !== undefined && /context/i.test(err3d)) window.setTimeout(() => !disposed && !scene3d && !creating3d && start3d(), wait);
         });
     };
-    if (host3d && !off3d) start3d(true);
-    void loadSheetImages((id, e) => console.warn(`[starlight-world] could not load sprite sheet "${id}":`, e)).then((imgs) => {
-      if (!disposed && imgs.size) renderer.setSheetImages(imgs);
-    });
+    /** The cover's retry button: drops what is left of a broken scene and builds a fresh one. */
+    retryRef.current = () => {
+      if (disposed || creating3d) return;
+      try {
+        scene3d?.destroy();
+      } catch {
+        // already broken
+      }
+      scene3d = null;
+      renderer.scene3d = null;
+      failed3d = 0;
+      start3d();
+    };
+    if (host3d) start3d();
+    else err3d = 'không có chỗ để dựng cảnh';
     if (fxRef) {
       fxRef.current = {
         floatText: (text, color, big) => renderer.floatText(text, color, player, big),
         rotateView: (d) => {
           if (renderer.scene3d) viewTarget += d;
-          else if (safe3d) retry3d();
-          else renderer.floatText(safe3d ? 'Đang chơi 2D vì trang bị tải lại do hết bộ nhớ; 3D sẽ tự thử lại sau ít phút' : off3d ? 'Xoay camera cần chế độ 3D (đang tắt trong cài đặt)' : creating3d ? 'Cảnh 3D đang khởi động, thử lại sau vài giây' : err3d ? `3D không chạy: ${err3d}` : 'Xoay camera cần 3D: máy hoặc trình duyệt này không chạy được WebGL', '#ffd166', player);
+          else renderer.floatText('Cảnh 3D đang khởi động, thử lại sau vài giây', '#ffd166', player);
         },
         zoomBy: (s) => {
           if (!renderer.scene3d) return;
@@ -919,7 +898,6 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       };
     }
     const stats = { fps: 0, frames: 0, acc: 0, work: 0 };
-    let justRebuilt = false;
 
     const resize = () => {
       const r = canvas.getBoundingClientRect();
@@ -1362,7 +1340,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         if (Math.abs(cur - zoomGoal) > 0.001) setZoom(cur + (zoomGoal - cur) * Math.min(1, dt * 10));
         else if (cur !== zoomGoal) setZoom(zoomGoal);
       } else if (getZoom() !== 1) setZoom(1);
-      if (!renderer.scene3d && viewTarget !== 0) viewTarget = 0; // no 3D, no turning: the 2D sprites cannot turn
+      if (!renderer.scene3d && viewTarget !== 0) viewTarget = 0; // nothing to turn yet
       const goal = (viewTarget * Math.PI) / 2;
       if (goal !== turnGoal) {
         turnFrom = viewAng;
@@ -1646,7 +1624,6 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       if (farm) {
         // Resource nodes that vanished / came back: keep the map in step, and place the ones due back.
         if (applyWorldState(world, farm.village)) {
-          renderer.setStructures();
           renderer.refreshNodes();
         }
         for (const [id, n] of Object.entries(farm.village.nodes)) {
@@ -1795,6 +1772,9 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         const p = renderer.tileToView(focus.x, focus.y);
         if (Math.hypot(p.x - reported.x, p.y - reported.y) > 3 && now - reported.at > 80) reportFocus();
       }
+      // What the cover over the game says: loading, the reason 3D is not running, or nothing.
+      const cover = renderer.scene3d ? null : creating3d ? '' : renderer.lost3d || err3d || 'không rõ lý do';
+      if (cover !== shownCover) setCover((shownCover = cover));
       renderer.render(ctx, { weapon: weaponType(), ghost: (() => {
         const what = live.current.placing;
         const t = ghostTile();
@@ -1816,15 +1796,13 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       if (live.current.qualityMode !== mode) {
         // Setting changed: start the new policy from its best scale.
         mode = live.current.qualityMode;
-        quality = initialQuality();
-        const next = fixedScale(mode) || scales[0];
+        const next = fixedScale(mode);
         applyStyle();
         renderer.scene3d?.forceExtras(extrasFor(mode));
         // The 3D world sets its own resolution: a mode that lands on the scale already built costs nothing, and rebuilding anyway on every click is what drained the GPU
         if (next === renderer.scale) return;
         renderer.build(next);
         resize();
-        justRebuilt = true;
         return;
       }
       // `canvas.dataset.spawn = "wolf"` (DevTools / tests) drops a monster 3 tiles ahead of the player.
@@ -1842,24 +1820,10 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         delete canvas.dataset.chest;
       }
       const forced = Number(canvas.dataset.forceScale) || fixedScale(mode);
-      if (forced > 0) {
-        if (renderer.scale !== forced) {
-          renderer.build(forced);
-          resize();
-        }
-      } else if (!renderer.scene3d && intervalMs < 500 && !justRebuilt) {
-        // The 3D world sets its own resolution, so only the 2D drawing steps down here. Gaps over 0.5 s are a tab switch or a breakpoint, not render cost; a slow
-        // machine's 100 ms frames are exactly what this must see.
-        const prev = quality.level;
-        quality = stepQuality(quality, work, intervalMs, scales.length);
-        if (quality.level !== prev) {
-          renderer.build(scales[quality.level]);
-          resize();
-          justRebuilt = true; // the next interval includes the rebuild itself
-          return;
-        }
+      if (renderer.scale !== forced) {
+        renderer.build(forced);
+        resize();
       }
-      justRebuilt = false;
 
       stats.frames++;
       stats.acc += intervalMs;
@@ -1871,7 +1835,6 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         (canvas.dataset as DOMStringMap).scale = String(renderer.scale);
         // Camera centre in world px: lets automated tests map tiles to screen points.
         (canvas.dataset as DOMStringMap).cam = `${Math.round(renderer.cam.x)},${Math.round(renderer.cam.y)}`;
-        (canvas.dataset as DOMStringMap).q = `L${quality.level} int${quality.avgInterval.toFixed(0)} useless${quality.intervalUseless} probe${quality.probe ? 1 : 0} ceil${quality.ceiling}`;
         stats.frames = 0;
         stats.acc = 0;
         stats.work = 0;
@@ -1890,9 +1853,9 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         ctx.font = `10px ${GAME_MONO}`;
         ctx.textAlign = 'left';
         ctx.fillStyle = stats.fps >= 55 || stats.fps === 0 ? '#7bd88f' : stats.fps >= 40 ? '#e9c46a' : '#ff8a7a';
-        ctx.fillText(`${stats.fps.toFixed(0)} fps  ${quality.avgMs.toFixed(1)} ms/frame${extra ? `  ·  ${extra}` : ''}`, fx0 + 8, fy0 + 14);
+        ctx.fillText(`${stats.fps.toFixed(0)} fps  ${(Number((canvas.dataset as DOMStringMap).work) || 0).toFixed(1)} ms/frame${extra ? `  ·  ${extra}` : ''}`, fx0 + 8, fy0 + 14);
         ctx.fillStyle = '#d6d3cb';
-        const state3d = renderer.scene3d ? '3D bật' : creating3d ? '3D đang khởi động' : off3d ? '3D tắt (cài đặt)' : err3d ? `3D lỗi: ${err3d.slice(0, 40)}` : '3D không có (WebGL?)';
+        const state3d = renderer.scene3d ? '3D bật' : creating3d ? '3D đang khởi động' : '3D chưa chạy';
         ctx.fillText(`${renderer.scale}x ${mode} · particles ${renderer.particles.count} · ${state3d}${renderer.scene3d ? ` ${renderer.scene3d.frameMs.toFixed(1)}ms` : ''}`, fx0 + 8, fy0 + 27);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
@@ -1901,7 +1864,6 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
 
     return () => {
       disposed = true;
-      window.clearTimeout(retry3dTimer);
       window.removeEventListener('pagehide', onPageHide);
       onPageHide();
       renderer.scene3d = null;
@@ -1934,9 +1896,19 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <div ref={host3dRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#1a2716' }} />
       <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', cursor: 'pointer' }} />
-      {booting && (
-        <div role="status" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a2716', color: '#e8e2d4', fontSize: 14, letterSpacing: 1 }}>
-          Đang tải thế giới…
+      {cover !== null && (
+        <div role="status" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, textAlign: 'center', background: '#1a2716', color: '#e8e2d4', fontSize: 14, letterSpacing: 1 }}>
+          {cover === '' ? (
+            'Đang tải thế giới…'
+          ) : (
+            <>
+              <div>Không chạy được 3D: {cover}</div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" onClick={() => retryRef.current()}>Thử lại</button>
+                <button type="button" onClick={() => location.reload()}>Tải lại trang</button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

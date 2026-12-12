@@ -700,6 +700,7 @@ export class Scene3D {
   syncFarm(village: VillageState | undefined, content: Content | undefined, chests: readonly Chest[] | undefined, time: number): void {
     this.farm.sync(village, content, time, this.world);
     this.farm.syncChests(chests, time);
+    this.farm.syncGates(this.world);
   }
 
   /** Props over the hero fade to HERO_COVER_ALPHA and lightly over anyone else (NPC_COVER_ALPHA), blended only while faded. */

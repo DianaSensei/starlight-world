@@ -7,6 +7,7 @@ import type { Material } from '@babylonjs/core/Materials/material.js';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase.js';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer.js';
+import { RegisterClass } from '@babylonjs/core/Misc/typeStore.js';
 
 let level = 0;
 const plugins = new Set<SnowPlugin>();
@@ -55,6 +56,9 @@ class SnowPlugin extends MaterialPluginBase {
     };
   }
 }
+
+// Cloning a material re-creates its plugins by class name: without this, cloning a snowy material throws and the 3D world is lost.
+RegisterClass('BABYLON.SnowPlugin', SnowPlugin);
 
 /** Lets a material carry snow on its up-facing surfaces (once). */
 export function snowy(mat: PBRMaterial): void {
