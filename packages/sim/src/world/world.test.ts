@@ -31,7 +31,7 @@ describe('village', () => {
     for (const t of village) {
       const stand = adjacentWalkable(world, t, world.spawn);
       expect(stand, JSON.stringify(t)).not.toBeNull();
-      expect(findPath(world, world.spawn, stand!)).not.toBeNull();
+      expect(findPath(world, world.spawn, stand!), JSON.stringify(t)).not.toBeNull();
     }
     // Closed gates keep the wilds out of reach; open, everything there is reachable.
     const camp = { x: 34, y: 6 };

@@ -9,6 +9,7 @@ import { mulberry32 } from '../rng';
 import type { Ground } from './world';
 import type { RegionDef, WorldRules } from '@starlight/content/content';
 import { decorTiles } from './decorData';
+import { SCENES } from './scenes';
 
 const SEED = 20240611;
 const mulberry = mulberry32;
@@ -86,11 +87,10 @@ function distanceFrom(width: number, height: number, anchors: Set<string>): Int1
 }
 
 export function generateRegions(ground: Ground[][], props: Prop[], rules: WorldRules): Generated {
-  const clear = (rules.landmarks ?? []).map((l) => ({ x: l.center[0], y: l.center[1], r: l.clear }));
+  const clear = [...(rules.landmarks ?? []).map((l) => ({ x: l.center[0], y: l.center[1], r: l.clear })), ...SCENES.map((s) => ({ x: s.x, y: s.y, r: s.clear }))];
   const { width, height } = rules;
   const rnd = mulberry(SEED);
   const n1 = noise(SEED);
-  const n2 = noise(SEED ^ 0x9e3779b9);
   const regionAt: string[] = new Array(width * height).fill('');
   /** Dirt that is only a patch of a region's mix: it must not count as a trail when checking reachability. */
   const dirtPatch = new Set<string>();
@@ -125,6 +125,9 @@ export function generateRegions(ground: Ground[][], props: Prop[], rules: WorldR
   }
   // Stepped rock massifs: each is one blocking prop; stacked ones make terraces.
   for (const [x, y, w, h, tier] of rules.cliffs ?? []) props.push({ kind: 'cliff', x, y, w, h, tier });
+  // The scenes' own trees (the orchard rows): fellable like any other, under ids of their own.
+  let planted = 0;
+  for (const s of SCENES) for (const [dx, dy] of s.trees ?? []) props.push({ kind: 'tree', x: s.x + dx, y: s.y + dy, w: 1, h: 1, id: `scene-tree-${++planted}` });
   /** Tiles something placed by hand stands on: neither a bent trail nor new water may take them. */
   const kept = new Set<string>();
   const keep = (x0: number, y0: number, w: number, h: number) => {
@@ -228,28 +231,42 @@ export function generateRegions(ground: Ground[][], props: Prop[], rules: WorldR
     occupied.add(`${x},${y}`);
   };
   const GATE_ROW = (x: number, y: number) => y >= 10 && y <= 14 && x >= 26 && x <= 40;
+  // Resources come in stands, outcrops and patches with open ground between them. Each kind has its own
+  // smooth field; a region's `density` is still its share of tiles, only gathered where the field is high.
+  const KINDS = ['tree', 'rock', 'ore', 'herb', 'wheat', 'dead'] as const;
+  const WAVE = { tree: 7, rock: 5, ore: 4, herb: 5, wheat: 6, dead: 6 };
+  const fields = KINDS.map((k, i) => {
+    const n = noise(SEED + 101 * (i + 1));
+    return (x: number, y: number) => {
+      const t = Math.max(0, Math.min(1, (n(x / WAVE[k], y / WAVE[k]) - 0.52) / 0.22));
+      return 0.06 + t * t * (3 - 2 * t);
+    };
+  });
+  const free = (x: number, y: number) =>
+    !(ground[y][x] === 'water' || ground[y][x] === 'bridge' || occupied.has(`${x},${y}`) || trail.has(`${x},${y}`) || water.has(`${x},${y}`) || nearTrail(x, y) || nearWater(x, y) || GATE_ROW(x, y))
+    && x !== 39 // the thorn wall's line
+    && !clear.some((c) => Math.hypot(x - c.x, y - c.y) <= c.r); // around a landmark or a scene
   for (const r of rules.regions as RegionDef[]) {
-    for (let y = r.area[1]; y <= r.area[3]; y++) {
-      for (let x = r.area[0]; x <= r.area[2]; x++) {
-        if (r.skip && inRect(x, y, r.skip)) continue;
-        if (ground[y][x] === 'water' || ground[y][x] === 'bridge' || occupied.has(`${x},${y}`) || trail.has(`${x},${y}`) || water.has(`${x},${y}`) || nearTrail(x, y) || nearWater(x, y) || GATE_ROW(x, y)) continue;
-        if (x === 39) continue; // the thorn wall's line
-        if (clear.some((c) => Math.hypot(x - c.x, y - c.y) <= c.r)) continue; // around a landmark
-        // Groves: density follows a smooth field, lowest in the clearings.
-        const grove = 0.15 + 1.7 * n1(x / 7, y / 7);
-        const vein = 0.2 + 1.6 * n2(x / 5, y / 5);
-        const roll = rnd();
-        const d = r.density;
-        let acc = 0;
-        const pick = (p: number) => (roll < (acc += p) ? true : false);
-        if (pick(d.tree * grove)) add('tree', x, y, 'tree');
-        else if (pick(d.decor * grove)) add('tree', x, y, 'tree'); // every tree can be felled
-        else if (pick(d.rock * vein)) add('rock', x, y, 'rock');
-        else if (pick(d.ore * vein)) add('ore', x, y, 'ore');
-        else if (pick(d.herb * grove)) add('bush', x, y, 'herb');
-        else if (pick((d.wheat ?? 0) * grove)) add('grain', x, y, 'wheat'); // wild wheat: gather it for grain
-        else if (pick(d.dead)) add('deadtree', x, y, 'ash');
-      }
+    const d = r.density;
+    // Stands lose more to the walled-in check below than an even sprinkle would; these make up for it,
+    // so the map holds about as much wood, stone and ore as the densities say.
+    const share = [(d.tree + d.decor) * 1.62, d.rock * 1.4, d.ore * 0.85, d.herb * 1.32, (d.wheat ?? 0) * 4, d.dead * 1.25];
+    const spots: [number, number][] = [];
+    for (let y = r.area[1]; y <= r.area[3]; y++) for (let x = r.area[0]; x <= r.area[2]; x++) {
+      if (!(r.skip && inRect(x, y, r.skip)) && free(x, y)) spots.push([x, y]);
+    }
+    const mean = fields.map((f) => spots.reduce((a, [x, y]) => a + f(x, y), 0) / Math.max(1, spots.length));
+    for (const [x, y] of spots) {
+      const roll = rnd();
+      let acc = 0;
+      // Never more than about two tiles in three, so a stand can still be walked through.
+      const k = KINDS.findIndex((_, i) => roll < (acc += Math.min(0.65, (share[i] * fields[i](x, y)) / mean[i])));
+      if (k === 0) add('tree', x, y, 'tree'); // every tree can be felled
+      else if (k === 1) add('rock', x, y, 'rock');
+      else if (k === 2) add('ore', x, y, 'ore');
+      else if (k === 3) add('bush', x, y, 'herb');
+      else if (k === 4) add('grain', x, y, 'wheat'); // wild wheat: gather it for grain
+      else if (k === 5) add('deadtree', x, y, 'ash');
     }
   }
   // Nothing may be walled in: flood outwards from the trails over free tiles, and drop any
