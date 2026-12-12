@@ -51,7 +51,7 @@ const PACK_SIZE: Record<PackName, [number, number]> = {
   fence_section: [2.52, 0.12],
   house_large: [0.772, 0.742],
   house_small: [0.783, 0.632],
-  well: [0.73, 0.803],
+  well: [0.67, 0.668],
 };
 
 /** The share of its footprint the well's model fills, so it stands taller than the 1.55-tile hero and still inside the tiles it blocks. */
