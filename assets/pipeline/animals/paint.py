@@ -4,6 +4,7 @@ blender -b --factory-startup --python paint.py -- in.glb out.glb [dark_colour as
 
 `dark_colour` repaints the dark markings in one colour (a one-picture model drifts to black on its unseen side).
 """
+import os
 import sys
 
 import bpy
@@ -11,6 +12,7 @@ import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:]
 SRC, OUT = args[:2]
+GAIN = float(os.environ.get('GAIN', '1'))
 DARK = np.array([float(v) for v in args[2].split(',')]) if len(args) > 2 else None
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -87,6 +89,7 @@ rgb *= (np.clip(tone + 0.04, 0, 1) / (lum + 1e-4))[..., None]
 grey = (rgb @ LUM)[..., None]
 rgb = grey + (rgb - grey) * 1.18
 rgb *= np.array([1.05, 1.0, 0.93], np.float32)
+rgb = np.clip(rgb, 0, 1) ** (1 / GAIN)  # GAIN > 1 lifts a model that came out duller than its picture
 
 # Ink where one marking meets another.
 flat = rgb @ LUM

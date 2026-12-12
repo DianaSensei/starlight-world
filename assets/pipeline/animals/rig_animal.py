@@ -91,11 +91,16 @@ p = points(new)
 print('turn', round(float(np.degrees(turn)), 1), 'scale', round(float(k), 3))
 
 
+BIPED = 'UpperArm.L' not in arm.data.bones  # a bird: two legs
+
+
 def feet(a):
     """Centre of each of the four feet: FL, FR, HL, HR (.L is +X, front is -Y)."""
     low = a[a[:, 2] < a[:, 2].min() + 0.10 * np.ptp(a[:, 2])]
     mid = (low[:, 1].max() + low[:, 1].min()) / 2
     out = {}
+    if BIPED:
+        return {'H' + n: low[low[:, 0] * side > 0].mean(0) for n, side in (('L', 1), ('R', -1))}
     for name, front, side in (('FL', True, 1), ('FR', True, -1), ('HL', False, 1), ('HR', False, -1)):
         m = ((low[:, 1] < mid) == front) & (low[:, 0] * side > 0)
         out[name] = low[m].mean(0)
@@ -104,6 +109,15 @@ def feet(a):
 
 def belly(a):
     """Height of the underside of the trunk, between the front and hind legs."""
+    if BIPED:
+        # where the thin legs end: the first slice from the ground that is long like a body
+        z = a[:, 2] - a[:, 2].min()
+        step = z.max() / 60
+        for i in range(60):
+            part = a[(z >= i * step) & (z < (i + 2) * step), 1]
+            if i > 6 and len(part) and np.ptp(part) > 0.45 * np.ptp(a[:, 1]):
+                return float(i * step)
+        return float(z.max() * 0.3)
     f = feet(a)
     y0 = (f['FL'][1] + f['FR'][1]) / 2
     y1 = (f['HL'][1] + f['HR'][1]) / 2
@@ -112,6 +126,9 @@ def belly(a):
 
 
 def head(a):
+    if BIPED:
+        front = a[a[:, 1] < np.median(a[:, 1])]
+        return front[front[:, 2] > front[:, 2].max() - 0.12 * np.ptp(a[:, 2])].mean(0)
     front = a[a[:, 1] < a[:, 1].min() + 0.10 * np.ptp(a[:, 1])]
     return front.mean(0)
 
@@ -123,6 +140,10 @@ def rear(a):
 
 def trunk(a):
     f = feet(a)
+    if BIPED:
+        body = a[a[:, 2] > a[:, 2].min() + belly(a)]
+        mid = (np.quantile(body[:, 1], 0.05) + np.quantile(body[:, 1], 0.95)) / 2
+        return np.array([0.0, mid, (np.quantile(body[:, 2], 0.8) + a[:, 2].min() + belly(a)) / 2])
     y0 = (f['FL'][1] + f['FR'][1]) / 2
     y1 = (f['HL'][1] + f['HR'][1]) / 2
     m = (a[:, 1] > y0) & (a[:, 1] < y1)
@@ -238,6 +259,8 @@ idx = {g.name: g for g in new.vertex_groups}
 LOWER = {stem for chain in LEG.values() for stem in chain[1:]}
 chains = {}
 for leg, chain in LEG.items():
+    if BIPED and leg == 'F':
+        continue
     for side, sfx in (('L', '.L'), ('R', '.R')):
         pts = [np.array(arm.matrix_world @ arm.data.bones[c + sfx].head_local) for c in chain]
         foot = fn[leg + side]
@@ -296,7 +319,7 @@ for v in new.data.vertices:
         new.vertex_groups[gi].remove([v.index])
     tot = sum(w for _, w in gs[:4])
     if tot <= 1e-6:
-        idx['Spine2'].add([v.index], 1.0, 'REPLACE')
+        (idx.get('Spine2') or idx['Spine1']).add([v.index], 1.0, 'REPLACE')
         continue
     for gi, w in gs[:4]:
         new.vertex_groups[gi].add([v.index], w / tot, 'REPLACE')
