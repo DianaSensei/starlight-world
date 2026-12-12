@@ -491,7 +491,8 @@ export class PropBuilder {
         put(box(0.98, 0.07, 0.98), this.pal.picture(roadBrickUrl, 'brick', 0.6), 0, 0.035, 0, { shadow: false });
         break;
       case 'harvester':
-        // A scarecrow: a post, a cross-arm, a sack head and a straw hat.
+        if (this.nature(root, 'scarecrow', 1.6, 'height')) break;
+        // Without the model: a post, a cross-arm, a sack head and a straw hat.
         put(cyl(0.04, 0.05, 1.3, 6), flat(0x6e4a28, 0.9), 0, 0.65, 0);
         put(box(0.9, 0.06, 0.06), flat(0x6e4a28, 0.9), 0, 1.0, 0);
         put(sphere(0.17), flat(0xd9c28a, 0.9), 0, 1.38, 0);
