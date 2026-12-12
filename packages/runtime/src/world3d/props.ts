@@ -622,10 +622,13 @@ export class PropBuilder {
         glows.push({ x: 0, y: 0.7, z: 0.9, color: 0xff4a2a, intensity: 6, range: 5 });
         break;
       case 'lamp':
+        // The hand-painted lantern post; its lantern hangs to +x of the post.
+        if (this.nature(root, 'decor_lantern_standing', 1.8, 'height')) {
+          glows.push({ x: 0.22, y: 1.2, z: 0, color: 0xffb04a, intensity: 14, range: 8 });
+          break;
+        }
         put(cyl(0.04, 0.06, 1.6, 6), flat(0x2a2420), 0, 0.8, 0);
         put(sphere(0.16), glow(0xffb54a, 4), 0, 1.7, 0, { shadow: false });
-        // the set's wooden lantern around the flame
-        this.nature(root, 'wooden_lantern_01', 0.42, 'height', 0, undefined, [0, 1.5, 0]);
         glows.push({ x: 0, y: 1.75, z: 0, color: 0xffb04a, intensity: 14, range: 8 });
         break;
       case 'bench':
