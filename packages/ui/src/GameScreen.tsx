@@ -499,7 +499,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const wellIdAt = (cur: NonNullable<ReturnType<typeof village.get>>, t: Vec2): string | null => {
     const st = cur.structures.find((x) => x.x === t.x && x.y === t.y && CONTENT.building.buildables[x.kind]?.waterRadius);
     if (st) return st.id;
-    const p = world.props.find((q) => q.kind === 'well' && !q.hidden && q.x === t.x && q.y === t.y);
+    const p = world.props.find((q) => q.kind === 'well' && !q.hidden && t.x >= q.x && t.x < q.x + q.w && t.y >= q.y && t.y < q.y + q.h);
     return p ? `prop:well@${p.x},${p.y}` : null;
   };
 

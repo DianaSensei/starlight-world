@@ -6,7 +6,7 @@ import { buildProblem, dugPondId, footprint, penSpot } from '../building';
 import { CONTENT } from '@starlight/content/content';
 import { plotAt, type VillageState } from '../village';
 import { applyNodeStates } from './nodeSpots';
-import type { Prop, PropKind, World } from './world';
+import { clickableNear, type Prop, type PropKind, type World } from './world';
 
 const penProps = (world: World) => world.props.filter((p) => (p.kind === 'coop' || p.kind === 'barn') && p.id);
 
@@ -108,6 +108,7 @@ export function canBuildAt(world: World, v: VillageState, what: string, x: numbe
       const inPlot = !!CONTENT.building.buildables[what]?.inPlot;
       if (inPlot ? g === 'water' || g === 'bridge' || g === 'stone' : g !== 'grass' && g !== 'dirt') return { ok: false, reason: g === 'stone' ? 'Không xây lên đường.' : 'Chỗ này không xây được.' };
       if (world.blocked[ty][tx] && !occupiedBy.some((p) => p.id === what && tx >= p.x && tx < p.x + p.w)) return { ok: false, reason: 'Có vật cản.' };
+      if (clickableNear(world, tx, ty, what)) return { ok: false, reason: 'Chừa trống một ô quanh giếng, bảng tin, lò, bàn và chuồng.' };
       if (!inPlot && plotAt(v, tx, ty)) return { ok: false, reason: 'Không xây lên đất ruộng.' };
       if (world.npcs.some((n) => Math.round(n.x) === tx && Math.round(n.y) === ty)) return { ok: false, reason: 'Có người đứng đây.' };
       for (const r of CONTENT.residents) for (const [px, py] of Object.values(r.places)) if (px === tx && py === ty) return { ok: false, reason: 'Chỗ làm việc của cư dân.' };

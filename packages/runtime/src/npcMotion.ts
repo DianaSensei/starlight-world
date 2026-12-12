@@ -71,24 +71,45 @@ export function stepNpcs(world: World, content: Content, gameMs: number, player:
       }
     }
     // Residents give each other room instead of walking through one another.
-    if (n.moving !== false) {
-      for (const o of world.npcs) {
-        if (o === n) continue;
-        const dx = n.x - o.x;
-        const dy = n.y - o.y;
-        const d = Math.hypot(dx, dy);
-        if (d > 0.001 && d < 0.6) {
-          const push = Math.min(0.6 - d, 2 * dt) * 0.5;
-          const nx = n.x + (dx / d) * push;
-          const ny = n.y + (dy / d) * push;
-          if (walkable(world, Math.round(nx), Math.round(ny))) (n.x = nx), (n.y = ny);
-        }
-      }
-    }
+    if (n.moving !== false) giveRoom(world, n, world.npcs.filter((o) => o !== n && !o.hidden));
     const moved = Math.hypot(n.x - startX, n.y - startY);
     n.phase = moved > 0 ? advancePhase(n.phase ?? 0, moved) : settlePhase(n.phase ?? 0, dt);
     n.moving = moved > 0;
   }
+}
+
+/** How close two figures' middles may come, in tiles: closer and their bodies are drawn through each other. */
+export const BODY_GAP = 0.7;
+
+/**
+ * Keeps `body` at least BODY_GAP from every one of `others`, stepping it out (and a little to its right, so two that meet
+ * head on get past each other). A step that would leave the walkable ground is not taken. Returns whether it moved.
+ */
+export function giveRoom(world: World, body: Vec2, others: readonly Vec2[]): boolean {
+  let moved = false;
+  for (const o of others) {
+    let dx = body.x - o.x;
+    let dy = body.y - o.y;
+    let d = Math.hypot(dx, dy);
+    if (d >= BODY_GAP - 1e-3) continue;
+    if (d < 1e-4) (dx = 1), (dy = 0), (d = 1);
+    const ux = dx / d;
+    const uy = dy / d;
+    const slide = (BODY_GAP - d) * 0.5;
+    for (const [nx, ny] of [
+      [o.x + ux * BODY_GAP - uy * slide, o.y + uy * BODY_GAP + ux * slide],
+      [o.x + ux * BODY_GAP, o.y + uy * BODY_GAP],
+      [o.x - uy * BODY_GAP, o.y + ux * BODY_GAP],
+      [o.x + uy * BODY_GAP, o.y - ux * BODY_GAP],
+    ]) {
+      if (!walkable(world, Math.round(nx), Math.round(ny))) continue;
+      body.x = nx;
+      body.y = ny;
+      moved = true;
+      break;
+    }
+  }
+  return moved;
 }
 
 /** The NPC standing on or nearest to a clicked tile (within ~0.8 tile), if any. */

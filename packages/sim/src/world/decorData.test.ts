@@ -16,7 +16,7 @@ describe('set dressing is solid', () => {
   });
   it('a bale, a log pile and a barrel cannot be walked into', () => {
     const W = buildVillage();
-    for (const [x, y] of [[8, 26], [10, 21], [10, 19], [24, 15]]) expect(walkable(W, x, y), `${x},${y}`).toBe(false);
+    for (const [x, y] of [[8, 26], [10, 21], [9, 21], [24, 15]]) expect(walkable(W, x, y), `${x},${y}`).toBe(false);
   });
   it('the carpenter\'s yard leaves the footpath from the home door to the road and a lane south of the stock open', () => {
     const W = buildVillage();

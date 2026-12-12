@@ -27,7 +27,7 @@ import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, findPath, walkable, type Npc, type World } from '@starlight/sim/world/world';
 import { pickFront } from './bodyPick';
 import { chooseNpc, neighbourTarget } from './focusRules';
-import { npcAtTile, stepNpcs } from './npcMotion';
+import { BODY_GAP, giveRoom, npcAtTile, stepNpcs } from './npcMotion';
 
 /** Effects the React layer can trigger in the canvas (level-up text, potion heal…). */
 /** What the hotbar needs every few frames. */
@@ -1598,6 +1598,14 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         }
       } else {
         player.speed = 0;
+      }
+
+      // Nobody is drawn through anybody: the hero keeps a body's width from residents and other players.
+      {
+        const around = [...world.npcs.filter((n) => !n.hidden), ...(othersRef?.current ?? [])];
+        // A walk whose next step is where somebody stands ends there (or goes on to the step after).
+        while (player.path.length && around.some((o) => Math.hypot(o.x - player.path[0].x, o.y - player.path[0].y) < BODY_GAP)) player.path.shift();
+        giveRoom(world, player, around);
       }
 
       // Walk cycle follows distance travelled; on stopping, finish the step.

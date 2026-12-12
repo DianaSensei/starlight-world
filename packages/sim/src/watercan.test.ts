@@ -53,7 +53,7 @@ describe('drawing water', () => {
   it('fills the can at the well that stood from the start, for a little stamina', () => {
     const s0 = fresh();
     s0.can = 1;
-    const r = act(s0, { kind: 'drawWater', well: 'prop:well@15,9' }, C);
+    const r = act(s0, { kind: 'drawWater', well: 'prop:well@14,9' }, C);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(canLeft(r.state, C)).toBe(canCapacity(C));
@@ -71,15 +71,15 @@ describe('drawing water', () => {
 
   it('is refused for a full can, a pulled-down well, a non-well and a tired player', () => {
     const s = fresh();
-    expect(act(s, { kind: 'drawWater', well: 'prop:well@15,9' }, C)).toMatchObject({ ok: false, reason: 'Bình tưới đã đầy nước.' });
+    expect(act(s, { kind: 'drawWater', well: 'prop:well@14,9' }, C)).toMatchObject({ ok: false, reason: 'Bình tưới đã đầy nước.' });
 
     const low = fresh();
     low.can = 0;
-    expect(act({ ...low, removedProps: ['well@15,9'] }, { kind: 'drawWater', well: 'prop:well@15,9' }, C)).toMatchObject({ ok: false });
+    expect(act({ ...low, removedProps: ['well@14,9'] }, { kind: 'drawWater', well: 'prop:well@14,9' }, C)).toMatchObject({ ok: false });
     expect(act(low, { kind: 'drawWater', well: 'prop:barrel@5,9' }, C)).toMatchObject({ ok: false });
     expect(act(low, { kind: 'drawWater', well: 'nope' }, C)).toMatchObject({ ok: false });
     low.structures.push({ id: 'f1', kind: 'fence', x: 1, y: 1 });
     expect(act(low, { kind: 'drawWater', well: 'f1' }, C)).toMatchObject({ ok: false });
-    expect(act({ ...low, stamina: 0 }, { kind: 'drawWater', well: 'prop:well@15,9' }, C)).toMatchObject({ ok: false });
+    expect(act({ ...low, stamina: 0 }, { kind: 'drawWater', well: 'prop:well@14,9' }, C)).toMatchObject({ ok: false });
   });
 });

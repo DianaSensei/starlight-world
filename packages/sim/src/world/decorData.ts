@@ -8,13 +8,13 @@ export type D = [pack: string, name: string, x: number, z: number, ry?: number, 
 const R = Math.PI;
 export const DECOR: D[] = [
   // ── workshops: what they work with ──
-  ['resources', 'Iron_Bars_Stack_Small', 8.3, 4.6, 0.4, 0.9],
-  ['resources', 'Stone_Bricks_Stack_Small', 8.5, 6.2, 1.1, 0.9],
-  ['resources', 'Copper_Bars_Stack_Small', 6.3, 6.4, 0.2, 0.9],
+  ['resources', 'Iron_Bars_Stack_Small', 9.4, 4.6, 0.4, 0.9],
+  ['resources', 'Stone_Bricks_Stack_Small', 7.6, 7.4, 1.1, 0.9],
+  ['resources', 'Copper_Bars_Stack_Small', 5.6, 6.4, 0.2, 0.9],
   // the carpenter's yard south of the home plot: stock stacked against the road edge and the house wall, the middle left open
-  ['resources', 'Wood_Planks_Stack_Medium', 10.5, 19.7, 0.2, 0.9],
-  ['resources', 'Wood_Log_Stack', 10.6, 21.1, 1.4, 0.9],
-  ['resources', 'Wood_Planks_Stack_Small', 5.9, 20.9, 0.5, 0.9],
+  ['resources', 'Wood_Planks_Stack_Medium', 9.5, 21.5, 0.2, 0.9],
+  ['resources', 'Wood_Log_Stack', 10.5, 21.5, 1.4, 0.9],
+  ['resources', 'Wood_Planks_Stack_Small', 5.6, 20.9, 0.5, 0.9],
   ['resources', 'Textiles_Stack_Small', 21.4, 15.3, 0.3, 0.9],
   ['dungeon', 'coin_stack_medium', 22.6, 14.5, 0.4, 0.9],
   ['dungeon', 'keg_decorated', 24.4, 15.7, 0.9, 0.8],
@@ -22,9 +22,9 @@ export const DECOR: D[] = [
   ['dungeon', 'sword_shield', 24.4, 10.5, -0.6, 0.8],
   // ── each resident's corner: what they work with, so nobody stands on bare grass (x, z are near their work spot, never on it) ──
   // Pell, the farmer: seed crates, a barrel and bales by his barn
-  ['dungeon', 'crates_stacked', 20.6, 26.4, 0.3, 0.9],
+  ['dungeon', 'crates_stacked', 21.5, 27.5, 0.3, 0.9],
   ['dungeon', 'barrel_large', 22.0, 25.6, 0, 0.8],
-  ['dungeon', 'box_large', 16.4, 25.6, 0.6, 0.7],
+  ['dungeon', 'box_large', 18.4, 24.5, 0.6, 0.7],
   // Pip, the fisher: a stool, a crate of gear and a keg of bait by the water
   ['dungeon', 'stool', 21.4, 19.9, 0.4, 0.8],
   ['dungeon', 'box_large', 21.9, 18.5, 0.2, 0.7],
@@ -49,9 +49,9 @@ export const DECOR: D[] = [
   // Ilva, the lamp keeper: oil for the beacon and a place to sit
   ['resources', 'Fuel_A_Barrel', 9.9, 7.3, 0.3, 0.8],
   ['dungeon', 'stool', 9.5, 8.4, 0.5, 0.8],
-  ['halloween', 'lantern_standing', 10.3, 9.8, 0, 0.9],
+  ['halloween', 'lantern_standing', 10.3, 6.6, 0, 0.9],
   // Bram, the builder: bricks, planks and a crate at his site
-  ['resources', 'Stone_Bricks_Stack_Small', 8.2, 24.6, 0.3, 0.9],
+  ['resources', 'Stone_Bricks_Stack_Small', 5.4, 24.6, 0.3, 0.9],
   ['dungeon', 'crates_stacked', 7.4, 26.2, 0.2, 0.8],
   // Sera, the hunter: quiver, a spare bow and a camp stool by the trail
   ['weapons', 'quiver', 24.2, 25.6, 0.4, 1],
@@ -81,12 +81,12 @@ export const DECOR: D[] = [
   ['halloween', 'pumpkin_orange', 20.4, 6.6, 1, 0.9],
   ['halloween', 'pumpkin_orange', 15.6, 7.1, 3, 0.6],
   ['halloween', 'pumpkin_orange', 5.6, 20.3, 0.2, 0.9], // by the house wall, off the home plot (x 6–9, y 14–17) and off the footpath (y 18)
-  ['halloween', 'pumpkin_orange', 6.1, 20.8, 2.4, 0.6],
+  ['halloween', 'pumpkin_orange', 6.1, 21, 2.4, 0.6],
   ['platformer', 'flag_A_red', 10.5, 8.3, 0.4, 0.8],
-  ['platformer', 'flag_C_blue', 14.5, 8.3, -0.4, 0.8],
-  ['platformer', 'flag_B_green', 9.8, 14.4, 0.2, 0.7],
+  ['platformer', 'flag_C_blue', 14.5, 6.5, -0.4, 0.8],
+  ['platformer', 'flag_B_green', 10.4, 17.5, 0.2, 0.7],
   ['platformer', 'signage_arrow_stand_yellow', 28.7, 11.0, 0.6, 0.7],
-  ['platformer', 'signage_arrow_stand_yellow', 14.4, 10.6, -2.4, 0.7],
+  ['platformer', 'signage_arrow_stand_yellow', 9.4, 10.4, -2.4, 0.7],
   ['platformer', 'sign', 20.6, 10.5, 0.3, 0.7],
   ['halloween', 'lantern_standing', 25.4, 10.4, 0, 1],
   ['halloween', 'lantern_standing', 28.4, 13.6, 0, 1],
@@ -112,7 +112,7 @@ export const DECOR: D[] = [
 export const NATURE_DECOR: [string, number, number, number, number, 'height' | 'width'][] = [
   ['hay_bale', 8.4, 26.5, 0.3, 0.9, 'width'],
   ['hay_bale', 8.5, 27.7, 1.2, 0.9, 'width'],
-  ['hay_bale', 16.6, 24.9, 0.6, 0.9, 'width'],
+  ['hay_bale', 17.5, 24.5, 0.6, 0.9, 'width'],
   ['market_stall', 22.5, 14.1, Math.PI, 2.6, 'width'],
 ];
 
