@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { screenToTile, tileToScreen } from './iso';
 import { CONTENT } from '@starlight/content/content';
 import { placeAt, stepNpcs } from '@starlight/runtime/npcMotion';
-import { adjacentWalkable, buildVillage, findPath, lineClear, walkable } from './world';
+import { adjacentWalkable, buildVillage, findPath, lineClear, nearestOpen, walkable } from './world';
 
 describe('isometric projection', () => {
   it('screenToTile inverts tileToScreen', () => {
@@ -17,6 +17,13 @@ describe('isometric projection', () => {
 
 describe('village', () => {
   const world = buildVillage();
+
+  it('moves a saved position out of water onto the bank and leaves open ground alone', () => {
+    expect(nearestOpen(world, { x: 12.3, y: 14 })).toEqual({ x: 12.3, y: 14 });
+    const out = nearestOpen(world, { x: 26, y: 40 });
+    expect(walkable(world, out.x, out.y)).toBe(true);
+    expect(Math.hypot(out.x - 26, out.y - 40)).toBeLessThan(4);
+  });
 
   it('has a walkable spawn and reachable residents, workshops, beacon and board (wilds: once every gate is open)', () => {
     expect(walkable(world, world.spawn.x, world.spawn.y)).toBe(true);

@@ -49,7 +49,10 @@ export function applyWorldState(world: World, v: VillageState): boolean {
     if (fills.has(id)) continue;
     const pd = world.ponds.find((q) => q.id === id);
     if (!pd) continue;
-    for (let ty = pd.y0; ty < pd.y0 + pd.h; ty++) for (let tx = pd.x0; tx < pd.x0 + pd.w; tx++) {
+    // Its bulging shore goes too, but never the river beside it.
+    for (let ty = pd.y0 - 1; ty <= pd.y0 + pd.h; ty++) for (let tx = pd.x0 - 1; tx <= pd.x0 + pd.w; tx++) {
+      const inside = tx >= pd.x0 && tx < pd.x0 + pd.w && ty >= pd.y0 && ty < pd.y0 + pd.h;
+      if (!inside && (tx >= 25 && tx <= 29 || world.ground[ty]?.[tx] !== 'water')) continue;
       if (world.ground[ty]?.[tx] === 'water') world.ground[ty][tx] = 'grass';
       if (world.blocked[ty]?.[tx] !== undefined && !world.props.some((p) => !p.hidden && tx >= p.x && tx < p.x + p.w && ty >= p.y && ty < p.y + p.h)) world.blocked[ty][tx] = false;
     }

@@ -1,7 +1,7 @@
 import type { Vec2 } from '../data/model';
 import type { NodeSpot, ParcelSpot } from '../village';
 import { CONTENT } from '@starlight/content/content';
-import { generateRegions } from './worldgen';
+import { generateRegions, roundedOff } from './worldgen';
 import { decorTiles } from './decorData';
 
 /**
@@ -136,9 +136,16 @@ export function penAt(world: World, x: number, y: number): Prop | undefined {
   return world.props.find((p) => (p.kind === 'coop' || p.kind === 'barn') && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
 }
 
-/** The pond whose water covers (x, y), if any. */
+/**
+ * The pond whose water covers (x, y), if any. A natural pond's shore bulges up to a tile outside its
+ * rectangle and is cut at the corners, so the ground decides; a dug one is exactly its footprint.
+ */
 export function pondAt(world: World, x: number, y: number): World['ponds'][number] | undefined {
-  return world.ponds.find((p) => x >= p.x0 && x < p.x0 + p.w && y >= p.y0 && y < p.y0 + p.h);
+  return world.ponds.find((p) => {
+    const reach = p.id.startsWith('pond-d') ? 0 : 1;
+    if (x < p.x0 - reach || x >= p.x0 + p.w + reach || y < p.y0 - reach || y >= p.y0 + p.h + reach) return false;
+    return !reach || world.ground[y]?.[x] === 'water';
+  });
 }
 
 /**
@@ -191,7 +198,7 @@ export function buildVillage(): World {
   paint(6, 18, 10, 18, 'dirt');
   // The pond on the meadow, south-east of the crossroads.
   const ponds = [{ id: 'pond-1', x0: 17, y0: 15, w: 4, h: 3 }];
-  for (const p of ponds) paint(p.x0, p.y0, p.x0 + p.w - 1, p.y0 + p.h - 1, 'water');
+  for (const p of ponds) for (let y = p.y0; y < p.y0 + p.h; y++) for (let x = p.x0; x < p.x0 + p.w; x++) if (!roundedOff(p, x, y)) ground[y][x] = 'water';
 
   const props: Prop[] = [
     { kind: 'house', x: 3, y: 2, w: 4, h: 3, tint: '#c4623a', style: 'wood', door: 'e' },
@@ -323,13 +330,12 @@ export function buildVillage(): World {
   for (const p of props) {
     for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) blocked[y][x] = true;
   }
-  for (const p of ponds) for (let y = p.y0; y < p.y0 + p.h; y++) for (let x = p.x0; x < p.x0 + p.w; x++) blocked[y][x] = true;
   // The market stall's counter (drawn in decor3d.ts): nobody walks through it.
   for (const x of MARKET_COUNTER.x) blocked[MARKET_COUNTER.y][x] = true;
   // Set dressing is solid (decorData.ts DECOR_FOOTPRINT): nobody stands inside a bale, a log pile or a barrel.
   for (const t of decorTiles()) if (t.x >= 0 && t.y >= 0 && t.x < width && t.y < height) blocked[t.y][t.x] = true;
-  // The river is not a pond: no fishing, no walking (except on the bridge).
-  for (let y = 0; y < height; y++) for (const x of [26, 27]) if (ground[y][x] === 'water') blocked[y][x] = true;
+  // Water is not walked on: ponds, and the river (except on the bridges).
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (ground[y][x] === 'water') blocked[y][x] = true;
   const gates: Gate[] = [
     { x0: 26, y0: 10, x1: 27, y1: 14, stage: 1, label: 'Cầu đá · mở khi xong chương của Lira' },
     { x0: 39, y0: 11, x1: 39, y1: 13, stage: 2, label: 'Bụi gai đen · tan khi qua đêm đầu tiên' },
@@ -365,6 +371,22 @@ export function walkable(world: World, x: number, y: number): boolean {
   if (!(x >= 0 && y >= 0 && x < world.width && y < world.height) || world.blocked[y][x]) return false;
   const g = gateAt(world, x, y);
   return !g || world.openStage >= g.stage;
+}
+
+/** `from` if it is on open ground, else the closest open tile: a save made before the map changed may stand in water. */
+export function nearestOpen(world: World, from: Vec2): Vec2 {
+  const fx = Math.round(from.x);
+  const fy = Math.round(from.y);
+  if (!world.blocked[fy]?.[fx]) return from;
+  for (let r = 1; r <= 8; r++) {
+    let best: Vec2 | null = null;
+    for (let y = fy - r; y <= fy + r; y++) for (let x = fx - r; x <= fx + r; x++) {
+      if (world.blocked[y]?.[x] !== false) continue;
+      if (!best || Math.hypot(x - from.x, y - from.y) < Math.hypot(best.x - from.x, best.y - from.y)) best = { x, y };
+    }
+    if (best) return best;
+  }
+  return world.spawn;
 }
 
 /**

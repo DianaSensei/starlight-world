@@ -2,7 +2,7 @@ import type { GearSlot } from '@starlight/content/content';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameFx, SkillStatus } from '@starlight/runtime/GameCanvas';
 import { nodeAt, type VillageState } from '@starlight/sim/village';
-import { gateAt } from '@starlight/sim/world/world';
+import { gateAt, pondAt } from '@starlight/sim/world/world';
 import { canBuildAt, placement } from '@starlight/sim/world/building';
 import type { Vec2 } from '@starlight/sim/data/model';
 import { chip, ON_FILL, panel } from '../ItemTooltip';
@@ -158,7 +158,7 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
   const at = (p: { x: number; y: number }) => !!hint && hint.tile.x === p.x && hint.tile.y === p.y;
   const npc = hint ? world.npcs.find((n) => !n.hidden && Math.hypot(n.x - hint.tile.x, n.y - hint.tile.y) < 0.8) : undefined;
   const res = npc ? CONTENT.residentById.get(npc.id) : undefined;
-  const pond = hint ? world.ponds.find((p) => hint.tile.x >= p.x0 && hint.tile.x < p.x0 + p.w && hint.tile.y >= p.y0 && hint.tile.y < p.y0 + p.h) : undefined;
+  const pond = hint ? pondAt(world, hint.tile.x, hint.tile.y) : undefined;
   const pondNode = pond ? nodeAt(v.nodes, pond.id, CONTENT) : undefined;
   const pondHint = (): Hint => {
     if (fishPhase === 'bite') return { act: 'Kéo cần!', info: 'cá đang cắn câu' };
