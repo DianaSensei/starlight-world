@@ -54,6 +54,9 @@ const PACK_SIZE: Record<PackName, [number, number]> = {
   well: [0.73, 0.803],
 };
 
+/** How far the well's model reaches past its tile: the hero stands 1.55 tiles. */
+const WELL_SCALE = 1.7;
+
 /** Turn of a pack model for the side its door is on (the model's own door faces +z, south, at turn 0). */
 const DOOR_TURN = { s: 0, e: Math.PI / 2, w: -Math.PI / 2, n: Math.PI } as const;
 
@@ -539,7 +542,8 @@ export class PropBuilder {
         glows.push({ x: 0, y: 1.1, z: 0.4, color: 0xff8a3a, intensity: 5, range: 5 });
         break;
       case 'well':
-        if (this.packPut(root, 'well', p.w, p.h)) break;
+        // Fitted to its one tile the roof stood lower than a person: it is drawn larger than its footprint (about 1.8 tiles tall).
+        if (this.packPut(root, 'well', p.w * WELL_SCALE, p.h * WELL_SCALE)) break;
         put(cyl(0.55, 0.6, 0.55, 14), tex('stone', 'w', 3), 0, 0.28, 0);
         put(cyl(0.4, 0.4, 0.06, 14), flat(0x2f78a8, 0.15), 0, 0.5, 0, { shadow: false });
         put(box(0.08, 0.9, 0.08), flat(0x6a4426), -0.5, 0.95, 0);
