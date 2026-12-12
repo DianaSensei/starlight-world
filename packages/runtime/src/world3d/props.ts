@@ -50,7 +50,7 @@ const PACK_SIZE: Record<PackName, [number, number]> = {
   barn: [0.877, 0.442],
   fence_section: [2.52, 0.12],
   house_large: [0.772, 0.742],
-  house_small: [0.753, 0.572],
+  house_small: [0.783, 0.632],
   well: [0.73, 0.803],
 };
 
