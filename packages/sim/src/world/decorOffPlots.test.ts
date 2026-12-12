@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { DECOR } from './decorData';
-import { PARCELS } from './world';
+import { DECOR, decorTiles, NATURE_DECOR } from './decorData';
+import { buildVillage, clickableNear, PARCELS } from './world';
+
+const onParcel = (x: number, y: number) => PARCELS.find((p) => x >= p.x0 && x < p.x0 + p.w && y >= p.y0 && y < p.y0 + p.h)?.id;
 
 describe('set dressing', () => {
   it('never stands on a land parcel (a pumpkin in the middle of the crops)', () => {
-    for (const [pack, name, x, y] of DECOR) {
-      for (const p of PARCELS) {
-        const inside = x > p.x0 - 0.5 && x < p.x0 + p.w - 0.5 && y > p.y0 - 0.5 && y < p.y0 + p.h - 0.5;
-        expect(inside, `${pack}/${name} at ${x},${y} is on parcel ${p.id}`).toBe(false);
-      }
-    }
+    const all = [...DECOR.map(([, name, x, y]) => [name, x, y] as const), ...NATURE_DECOR.map(([name, x, y]) => [name, x, y] as const)];
+    for (const [name, x, y] of all) expect(onParcel(Math.floor(x), Math.floor(y)), `${name} at ${x},${y}`).toBeUndefined();
+  });
+});
+
+describe('the clear border around clickable fixtures', () => {
+  const world = buildVillage();
+
+  it('has no crop land in it', () => {
+    for (const p of PARCELS) for (let y = p.y0; y < p.y0 + p.h; y++) for (let x = p.x0; x < p.x0 + p.w; x++) expect(clickableNear(world, x, y)?.kind, `parcel ${p.id} ${x},${y}`).toBeUndefined();
+  });
+
+  it('has no set dressing in it', () => {
+    // The stall's own counter is a fixture of its own, away from every clickable one.
+    for (const t of decorTiles()) expect(clickableNear(world, t.x, t.y)?.kind, `${t.name} at ${t.x},${t.y}`).toBeUndefined();
   });
 });

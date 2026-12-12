@@ -151,6 +151,14 @@ export const PARCELS: ParcelSpot[] = [
   { id: 'east', x0: 17, y0: 8, w: 3, h: 3 },
 ];
 
+/** Fixed things the player clicks to use. Each keeps a border one tile wide clear: nothing is planted, built or set down there. */
+export const CLICKABLE: readonly PropKind[] = ['board', 'well', 'beacon', 'forge', 'stove', 'workbench', 'coop', 'barn'];
+
+/** The clickable prop whose border (or own ground) the tile is in, if any; `except` is the id of the thing being built. */
+export function clickableNear(world: World, x: number, y: number, except?: string): Prop | undefined {
+  return world.props.find((p) => !p.hidden && CLICKABLE.includes(p.kind) && !(except && p.id === except) && x >= p.x - 1 && x <= p.x + p.w && y >= p.y - 1 && y <= p.y + p.h);
+}
+
 /** The market stall counter: one tile deep on the south edge of the east road, so the lane stays open (docs/WORLD_LAYOUT_RULES.md). The stall's own side is south, where Mira stands. */
 export const MARKET_COUNTER = { x: [21, 22, 23], y: 14 } as const;
 
@@ -194,7 +202,7 @@ export function buildVillage(): World {
     { kind: 'barrel', x: 5, y: 9, w: 1, h: 1 },
     { kind: 'barrel', x: 6, y: 10, w: 1, h: 1 },
     { kind: 'crate', x: 9, y: 6, w: 1, h: 1 },
-    { kind: 'well', x: 15, y: 9, w: 1, h: 1 },
+    { kind: 'well', x: 14, y: 9, w: 2, h: 2 }, // two tiles a side: its roof and stone ring are wider than one
     { kind: 'tree', x: 1, y: 8, w: 1, h: 1, id: 'tree-1' },
     { kind: 'tree', x: 22, y: 2, w: 1, h: 1, id: 'tree-2' },
     { kind: 'tree', x: 23, y: 9, w: 1, h: 1, id: 'tree-3' },
@@ -227,7 +235,7 @@ export function buildVillage(): World {
     { kind: 'workbench', x: 9, y: 19, w: 1, h: 1, id: 'carpenter' },
     // The beacon on the north road and the notice board by the player's plot.
     { kind: 'beacon', x: 12, y: 9, w: 1, h: 1, id: 'beacon' },
-    { kind: 'board', x: 10, y: 15, w: 1, h: 1, id: 'board' },
+    { kind: 'board', x: 11, y: 15, w: 1, h: 1, id: 'board' },
     // Animal pens on the meadow by the road (shown faint until built).
     { kind: 'coop', x: 14, y: 20, w: 2, h: 2, id: 'coop' },
     { kind: 'barn', x: 14, y: 23, w: 2, h: 2, id: 'barn' },
@@ -328,7 +336,7 @@ export function buildVillage(): World {
     ...CONTENT.world.gates,
   ];
 
-  return { width, height, ground, props, npcs, loot, spawn: { x: 12, y: 14 }, blocked, nodes, stations, parcels: PARCELS, beacon: { x: 12, y: 9 }, board: { x: 10, y: 15 }, ponds, gates, openStage: 0, places: [{ id: 'camp', x: 35.5, y: 6, r: 2.2 }, ...CONTENT.world.landmarks.map((l) => ({ id: l.id, x: l.center[0], y: l.center[1], r: l.r }))], wildsX: 28, structures: [], structSig: '', regionAt: gen.regionAt, regions: CONTENT.world.regions.map((r) => ({ id: r.id, name: r.name, area: r.area, stage: r.stage })) };
+  return { width, height, ground, props, npcs, loot, spawn: { x: 12, y: 14 }, blocked, nodes, stations, parcels: PARCELS, beacon: { x: 12, y: 9 }, board: { x: 11, y: 15 }, ponds, gates, openStage: 0, places: [{ id: 'camp', x: 35.5, y: 6, r: 2.2 }, ...CONTENT.world.landmarks.map((l) => ({ id: l.id, x: l.center[0], y: l.center[1], r: l.r }))], wildsX: 28, structures: [], structSig: '', regionAt: gen.regionAt, regions: CONTENT.world.regions.map((r) => ({ id: r.id, name: r.name, area: r.area, stage: r.stage })) };
 }
 
 /** The side a building's door is on: set on houses; barns and pens face the south road (x 11-13) from either side. */

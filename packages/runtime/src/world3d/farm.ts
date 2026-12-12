@@ -418,7 +418,7 @@ export class Farm3D {
           const oz = Math.cos(t * 0.8) * 0.25;
           const vx = Math.cos(t) * 0.35 * 0.35;
           const vz = -Math.sin(t * 0.8) * 0.25 * 0.8 * 0.35;
-          an.root.position.set(prop.x + (ai % prop.w) + ox, a.kind === 'chicken' ? Math.abs(Math.sin(time * 6 + ai)) * 0.04 : 0, prop.y + prop.h + oz - 0.15 + Math.floor(ai / prop.w) * 0.35);
+          an.root.position.set(prop.x + (ai % prop.w) + ox, a.kind === 'chicken' ? Math.abs(Math.sin(time * 6 + ai)) * 0.04 : 0, prop.y + prop.h + oz + 0.3 + Math.floor(ai / prop.w) * 0.6);
           an.root.rotation.y = Math.atan2(vx, vz);
           an.tick?.(dtA, true);
         });

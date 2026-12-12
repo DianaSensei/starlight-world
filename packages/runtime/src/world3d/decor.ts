@@ -1,7 +1,7 @@
 /**
  * Set dressing from the KayKit packs, mixed by place so the map tells where you are: workshop stock by the forge and
  * the carpenter, pumpkins and banners around the village, signposts and lanterns at the crossroads and the bridge, and a
- * graveyard with a jack-o'-lantern in the wilds. Pure decoration: nothing here blocks a tile.
+ * graveyard with a jack-o'-lantern in the wilds. The solid pieces block their tiles (decorData.ts DECOR_FOOTPRINT).
  */
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { FadeHandle } from '@starlight/render-babylon/world/index';
@@ -127,6 +127,14 @@ const OWN_SIZE: Record<string, [number, 'height' | 'width']> = {
   own_quiver: [0.6, 'height'],
 };
 
+/**
+ * decorData counts tile k as [k, k + 1); the world centres tile k on k. A piece is drawn half a tile back, so it stands in
+ * the very tiles the walkability map blocks for it and nobody can walk into it. The stall and what lies on its counter are
+ * placed against the counter itself, in world units.
+ */
+const IN_WORLD_UNITS = new Set(['market_stall', 'coin_stack_medium']);
+const shift = (name: string): number => (IN_WORLD_UNITS.has(name) ? 0 : -0.5);
+
 /** Taller than this many tiles, a piece can hide the hero. */
 const TALL = 1.2;
 
@@ -137,7 +145,9 @@ export function buildDecor(kit: Kit): { root: TransformNode; ducks: Duck[] } {
     if (!fades.length) return;
     if (size.y * s > TALL) ducks.push({ fades, x, z, r: (Math.max(size.x, size.z) * s) / 2, back: Math.min(2.5, Math.max(0, size.y * s - 0.6)), alpha: 1 });
   };
-  for (const [pack, name, x, z, ry = 0, s = 1] of DECOR) {
+  for (const [pack, name, dx, dz, ry = 0, s = 1] of DECOR) {
+    const x = dx + shift(name);
+    const z = dz + shift(name);
     const size = kit.models.sizeOf(kayKey(pack), name);
     const own = OWN[`${pack}:${name}`];
     const node = OWN_NODE[`${pack}:${name}`];
@@ -162,7 +172,9 @@ export function buildDecor(kit: Kit): { root: TransformNode; ducks: Duck[] } {
     m.root.parent = root;
     if (size) track(m.fade.empty ? [] : [m.fade], size, x, z, s);
   }
-  for (const [name, x, z, ry, size, by] of NATURE_DECOR) {
+  for (const [name, dx, dz, ry, size, by] of NATURE_DECOR) {
+    const x = dx + shift(name);
+    const z = dz + shift(name);
     const m = kit.models.fit(natureKey(name), size, by, ry);
     if (!m) continue;
     m.root.position.set(x, groundHeight(x, z), z);

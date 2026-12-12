@@ -34,3 +34,7 @@
 
 
 13. **Mỗi cư dân có một góc của mình.** Quanh chỗ làm của mỗi người (Pell: thùng giống và thùng chứa; Pip: ghế, thùng mồi; Marta: bàn phủ khăn, kệ nến; Kael: cờ và đuốc; Thessa: bàn lọ thuốc; Borra: thùng nước, thùng than, giá kiếm; Ilva: thùng dầu đèn; Bram: gạch, thùng hàng; Sera: ống tên, cung; Rook: thùng giấu; Valdor: biển chỉ đường, cờ xanh; Orrin, Tor, Zahir ở trại của họ) có vài món đồ trong `DECOR` (đoạn "each resident's corner"), để họ không đứng giữa bãi cỏ trống. Đồ đặt cách chỗ đứng ≥ 1 ô; các test chỗ đứng đi được và đi tới được (`residentSpots`, `world.test`) giữ cho chúng không bịt lối.
+
+14. **Vật bấm được có viền trống 1 ô.** Bảng tin, giếng, đèn hiệu, lò rèn, bếp, bàn mộc và chuồng (`CLICKABLE` trong `sim/world/world.ts`): trong ô của nó và một vòng ô xung quanh không trồng, không xây, không đặt ô đất và không bày đồ trang trí. Test `decorOffPlots.test.ts` kiểm, `canBuildAt` chặn người chơi.
+
+- Clickable fixtures (board, well, beacon, forge, stove, workbench, pens) keep a one-tile border: no parcel, set dressing or player building in it.
