@@ -49,7 +49,7 @@ export interface Built {
 const PACK_SIZE: Record<PackName, [number, number]> = {
   barn: [0.718, 0.629],
   fence_section: [0.907, 0.11],
-  house_large: [0.772, 0.742],
+  house_large: [0.721, 0.697],
   house_small: [0.783, 0.632],
   well: [0.67, 0.668],
 };
