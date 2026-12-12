@@ -116,6 +116,16 @@ export class Palette {
     });
   }
 
+  /** A material showing a picture file (a repeating surface); `scale` is how much of the picture one face shows. */
+  picture(url: string, key: string, scale = 1): PBRMaterial {
+    return this.get(`p${key}:${scale}`, (m) => {
+      const t = new Texture(url, this.scene);
+      t.uScale = t.vScale = scale;
+      m.albedoTexture = t;
+      m.roughness = 0.9;
+    });
+  }
+
   /** Dark body that shines by itself: lanterns, forge mouths, windows. */
   glow(color: number, strength: number): PBRMaterial {
     return this.get(`g${color}:${strength}`, (m) => {
