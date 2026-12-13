@@ -150,12 +150,13 @@ export function pondAt(world: World, x: number, y: number): World['ponds'][numbe
 
 /**
  * Land parcels. `home` is the new arrival's plot (rented, first season free),
- * west of the crossroads; the others are free land to rent or buy.
+ * on the south-west meadow; the others are free land to rent or buy. All lie on
+ * grass, clear of the roads and footpaths.
  */
 export const PARCELS: ParcelSpot[] = [
-  { id: 'home', x0: 6, y0: 14, w: 4, h: 4, starter: true },
+  { id: 'home', x0: 2, y0: 26, w: 4, h: 4, starter: true },
   { id: 'south', x0: 6, y0: 22, w: 4, h: 3 },
-  { id: 'east', x0: 17, y0: 8, w: 3, h: 3 },
+  { id: 'east', x0: 21, y0: 6, w: 3, h: 3 },
 ];
 
 /** Fixed things the player clicks to use. Each keeps a border one tile wide clear: nothing is planted, built or set down there. */
