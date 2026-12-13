@@ -10,6 +10,7 @@ import { buildAnimal } from './farm';
 import { buildHuman, type HumanSpec } from './human';
 import { buildKayHuman, buildKayMonster } from './kayHuman';
 import { KAY_LOOKS, hasKayMonster } from './kayData';
+import { animalReady, buildGlbAnimal } from './animals';
 import { buildCodeMonster } from './codeMonsters';
 import { MODELS, REAL_MONSTERS, monsterClip } from './realData';
 import { HERO_KEY, monsterFileKey, monsterKey, monsterReady, realFileKey, realReady, styleKey } from './rigAssets';
@@ -33,6 +34,20 @@ export function humanFactory(spec: HumanSpec): () => Character3D {
   if (creature) {
     // The hen and the frog are not people: a small animal that hops while it moves.
     return () => {
+      // the hen is the farm's animated chicken, a touch bigger so she reads as somebody
+      const glb = animalReady(creature) ? buildGlbAnimal(creature) : null;
+      if (glb) {
+        let last = 0;
+        const c = new Character3D((a) => {
+          glb.update(last ? Math.min(0.1, Math.max(0, a.time - last)) : 0, a.moving);
+          last = a.time;
+        });
+        glb.root.scaling.setAll(1.3);
+        add(c.yaw, glb.root);
+        c.collect();
+        c.onDispose = () => glb.dispose();
+        return c;
+      }
       const c = new Character3D((a, self) => {
         self.yaw.position.y = a.moving ? Math.abs(Math.sin(a.phase * Math.PI * 2)) * 0.06 : 0;
       });
@@ -61,7 +76,7 @@ export function humanFactory(spec: HumanSpec): () => Character3D {
 }
 
 /** What decides how a person is drawn (style, and whether the realistic model is in): the figure is rebuilt when it changes. */
-export const personSig = (who: string): string => styleKey(K(), who);
+export const personSig = (who: string): string => (CREATURES[who] ? `animal:${animalReady(CREATURES[who]) ? 1 : 0}` : styleKey(K(), who));
 /** What decides how a monster is drawn (a boss's own model arrives after the code figure). */
 export const monsterSig = (id: string): string => monsterKey(K(), id);
 

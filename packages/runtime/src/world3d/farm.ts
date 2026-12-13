@@ -186,6 +186,11 @@ function buildCrop(def: { id: string; color: string; leaf: string; shape?: strin
 export function buildAnimal(kind: string): TransformNode {
   const root = group();
   if (kind === 'frog') {
+    const own = K().models.fit(natureKey('own_frog'), 0.5, 'width');
+    if (own) {
+      add(root, own.root);
+      return root;
+    }
     const skin = flat(0x5fae5a, 0.8);
     put(root, sphere(0.16), skin, 0, 0.14, 0, { sy: 0.7, sz: 1.2 });
     put(root, sphere(0.09), flat(0xcfe8a8, 0.8), 0, 0.1, 0.1, { sy: 0.6 });
