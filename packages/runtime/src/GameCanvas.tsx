@@ -855,7 +855,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         },
         zoomBy: (s) => {
           if (!renderer.scene3d) return;
-          zoomGoal = s === 0 ? 1 : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((zoomGoal + s * 0.2) * 100) / 100));
+          zoomGoal = s === 0 ? 1 : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoomGoal * 1.2 ** s * 100) / 100));
           try {
             localStorage.setItem('starlight-world:zoom', String(zoomGoal));
           } catch {
@@ -1317,7 +1317,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
     setElevation(hasHills ? elevationAt : null);
     setViewAngle(0);
     const ZOOM_MIN = 0.6;
-    const ZOOM_MAX = 1.8;
+    const ZOOM_MAX = 4; // close enough to look a building over; each step is 1.2x, so near and far feel alike
     let zoomGoal = 1;
     try {
       const z = Number(localStorage.getItem('starlight-world:zoom'));
