@@ -21,7 +21,7 @@ import { useTrading } from './farm/useTrading';
 import { useUpdates, type UpdateState } from './farm/useUpdates';
 import type { PluginSdk } from '@starlight/platform';
 import { GAME_INFO as manifest } from './gameInfo';
-import { applyWaitScales, DEFAULT_TUNING, isTuned, parseTuning, TIME_SCALES, WAIT_SCALES, type Tuning } from '@starlight/sim/tuning';
+import { applyWaitScales, DEFAULT_TUNING, isTuned, parseTuning, SKIP_HOURS, TIME_SCALES, WAIT_SCALES, type Tuning } from '@starlight/sim/tuning';
 import { dayMs } from '@starlight/sim/clock';
 import { goodsLabel } from './farm/SocialHud';
 import { SmallButton } from './farm/FarmHud';
@@ -119,7 +119,11 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   placement.rot = placeRot && !!placing;
   useEffect(() => setPlaceRot(false), [placing]);
   const [penDialog, setPenDialog] = useState<string | null>(null);
-  const [tuning, setTuning] = useState<Tuning>(() => parseTuning(readPref('tuning', DEFAULT_TUNING)));
+  const [localTuning, setLocalTuning] = useState<Tuning>(() => parseTuning(readPref('tuning', DEFAULT_TUNING)));
+  // On a server the room's speeds are the server's: this device's saved test values do not apply there.
+  const [roomTuning, setRoomTuning] = useState<Tuning>(network?.snapshot.tuning ?? DEFAULT_TUNING);
+  useEffect(() => network?.subscribe((s) => setRoomTuning(s.tuning)), [network]);
+  const tuning = network ? roomTuning : localTuning;
   // First visit: one hint at where the instructions are, then never again.
   useEffect(() => {
     if (readPref('helpTipShown', false)) return;
@@ -133,9 +137,9 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   useEffect(() => writePref('timers', showTimers), [showTimers]);
   useEffect(() => writePref('status', showStatus), [showStatus]);
   useEffect(() => {
-    writePref('tuning', tuning);
     applyWaitScales(CONTENT, tuning);
   }, [tuning]);
+  useEffect(() => writePref('tuning', localTuning), [localTuning]);
   const fxRef = useRef<GameFx | null>(null);
   const areaRef = useRef('village');
   const [selectedSeed, setSelectedSeed] = useState<string | null>('turnip');
@@ -1198,8 +1202,13 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       {testOpen && (
         <TestDialog
           tuning={tuning}
-          onChange={setTuning}
-          onSkip={(hours) => village.skip((dayMs(CONTENT.rules) / 24) * hours)}
+          shared={!!network}
+          locked={!!network && !network.snapshot.host}
+          onChange={(t) => (network ? network.setTuning(t) : setLocalTuning(t))}
+          onSkip={(hours) => {
+            if (network) return network.skip(hours);
+            village.skip((dayMs(CONTENT.rules) / 24) * hours);
+          }}
           onClose={() => setTestOpen(false)}
         />
       )}
@@ -1341,7 +1350,7 @@ function UpdateDialog({ updates, onClose }: { updates: UpdateState; onClose(): v
 }
 
 /** Testing: speed up the world, shorten specific waits, jump ahead. */
-function TestDialog({ tuning, onChange, onSkip, onClose }: { tuning: Tuning; onChange(t: Tuning): void; onSkip(hours: number): void; onClose(): void }) {
+function TestDialog({ tuning, shared, locked, onChange, onSkip, onClose }: { tuning: Tuning; /** A server game: the values are the room's. */ shared: boolean; /** A guest on somebody else's server. */ locked: boolean; onChange(t: Tuning): void; onSkip(hours: number): void; onClose(): void }) {
   const row = (label: string, key: keyof Tuning, values: number[], hint: string) => (
     <div style={{ marginBottom: 8 }}>
       <div style={{ fontSize: 12, marginBottom: 3 }}>
@@ -1360,18 +1369,27 @@ function TestDialog({ tuning, onChange, onSkip, onClose }: { tuning: Tuning; onC
     <DialogShell width={460} onClose={onClose} label="Thử nghiệm">
       <div style={{ color: '#ffd166', fontSize: 14, marginBottom: 4 }}>Thử nghiệm</div>
       <div style={{ fontSize: 11, color: '#9a917f', marginBottom: 10 }}>
-        Chỉ để test, lưu trên máy này (không vào bản lưu). Đồng hồ hiện » khi đang bật.
+        {locked
+          ? 'Chỉ chủ phòng mới đổi được tốc độ. Đồng hồ hiện » khi đang bật.'
+          : shared
+            ? 'Chỉ để test, áp dụng cho cả phòng đến khi máy chủ khởi động lại. Thời gian đã trôi thì được lưu. Đồng hồ hiện » khi đang bật.'
+            : 'Chỉ để test, lưu trên máy này (không vào bản lưu). Đồng hồ hiện » khi đang bật.'}
       </div>
+      <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0, opacity: locked ? 0.5 : 1 }}>
       {row('Tốc độ thời gian', 'timeScale', TIME_SCALES, 'cả đồng hồ, ngày, cây lớn, xưởng, thể lực chạy nhanh hơn')}
       {row('Cây lớn nhanh', 'grow', WAIT_SCALES, 'chỉ thời gian cây lớn')}
       {row('Xưởng làm nhanh', 'craft', WAIT_SCALES, 'chỉ bếp và bàn mộc')}
       {row('Cây, đá mọc lại nhanh', 'regen', WAIT_SCALES, 'chỉ tài nguyên chung')}
+      {row('Chặt, đào nhanh', 'gather', WAIT_SCALES, 'mỗi lượt chặt cây, đào đá ngắn hơn')}
       <div style={{ fontSize: 12, margin: '10px 0 3px' }}>Tua nhanh</div>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-        <SmallButton onClick={() => onSkip(1)}>+1 giờ</SmallButton>
-        <SmallButton onClick={() => onSkip(6)}>+6 giờ</SmallButton>
-        <SmallButton onClick={() => onSkip(24)}>+1 ngày</SmallButton>
+        {SKIP_HOURS.map((h) => (
+          <SmallButton key={h} onClick={() => onSkip(h)}>
+            {h === 24 ? '+1 ngày' : `+${h} giờ`}
+          </SmallButton>
+        ))}
       </div>
+      </fieldset>
       <div style={{ fontSize: 12, margin: '10px 0 3px' }}>
         Xem thời tiết trên mặt đất <span style={{ color: '#9a917f', fontSize: 11 }}>· không đổi thời tiết thật</span>
       </div>
@@ -1390,7 +1408,7 @@ function TestDialog({ tuning, onChange, onSkip, onClose }: { tuning: Tuning; onC
         ))}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12 }}>
-        <SmallButton onClick={() => onChange(DEFAULT_TUNING)}>Về bình thường</SmallButton>
+        <SmallButton onClick={() => !locked && onChange(DEFAULT_TUNING)}>Về bình thường</SmallButton>
         <SmallButton onClick={onClose}>Đóng</SmallButton>
       </div>
     </DialogShell>

@@ -641,14 +641,19 @@ describe('test tuning', () => {
     const grow = content.crops[0].growMinutes;
     const craft = content.recipes[0].minutes;
     const regen = content.nodeTypes.wood.regenMinutes;
-    applyWaitScales(content, { grow: 10, craft: 5, regen: 2 });
-    applyWaitScales(content, { grow: 10, craft: 5, regen: 2 }); // idempotent
+    const work = content.nodeTypes.wood.workMs;
+    const minMs = content.gatherWork.minMs;
+    applyWaitScales(content, { grow: 10, craft: 5, regen: 2, gather: 5 });
+    applyWaitScales(content, { grow: 10, craft: 5, regen: 2, gather: 5 }); // idempotent
     expect(content.crops[0].growMinutes).toBeCloseTo(grow / 10);
     expect(content.recipes[0].minutes).toBeCloseTo(craft / 5);
     expect(content.nodeTypes.wood.regenMinutes).toBeCloseTo(regen / 2);
-    applyWaitScales(content, { grow: 1, craft: 1, regen: 1 });
+    expect(content.nodeTypes.wood.workMs).toBeCloseTo(work! / 5);
+    expect(content.gatherWork.minMs).toBeCloseTo(minMs / 5);
+    applyWaitScales(content, { grow: 1, craft: 1, regen: 1, gather: 1 });
     expect(content.crops[0].growMinutes).toBe(grow);
     expect(content.recipes[0].minutes).toBe(craft);
+    expect(content.nodeTypes.wood.workMs).toBe(work);
   });
 });
 
