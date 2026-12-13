@@ -554,17 +554,17 @@ export class Scene3D {
         const sides = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).filter(([dx, dy]) => w.ground[y + dy]?.[x + dx] !== 'water' && w.ground[y + dy]?.[x + dx] !== 'bridge');
         if (!sides.length) continue;
         const [dx, dy] = sides[h % sides.length];
-        // tiles run from x to x + 1; `along` slides the piece along its stretch of shore
+        // tile (x, y) is centred on (x, y); `along` slides the piece along its stretch of shore
         const along = ((h >> 3) % 100) / 100 - 0.5;
-        const edge = (out: number): [number, number] => [x + 0.5 + dx * out + (dy ? along * 0.7 : 0), y + 0.5 + dy * out + (dx ? along * 0.7 : 0)];
+        const edge = (out: number): [number, number] => [x + dx * out + (dy ? along * 0.7 : 0), y + dy * out + (dx ? along * 0.7 : 0)];
         const roll = (h >> 5) % 100;
         const size = 0.8 + ((h >> 7) % 50) / 100;
         if (roll < 26) {
-          const [px, pz] = edge(0.36);
+          const [px, pz] = edge(0.3);
           add(0, px, pz, size, h % 7);
           if (roll < 14) add(1, px, pz, size, 0);
         } else if (roll < 52) {
-          const [px, pz] = edge(0.52);
+          const [px, pz] = edge(0.42);
           add(2, px, pz, size, h % 7);
           if (roll < 38) add(2, px + (dy ? 0.2 : 0.05), pz + (dx ? 0.2 : 0.05), size * 0.55, h % 5);
         } else if (roll < 68) {
