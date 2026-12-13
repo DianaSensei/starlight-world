@@ -10,7 +10,7 @@ import { GAME_MONO } from '../fonts';
 import { CLIMATE, exposure } from '@starlight/sim/climate';
 import { hazardToday, hazardTomorrow } from '@starlight/sim/hazards';
 import { chip, panel } from '../ItemTooltip';
-import { DialogShell } from './DialogShell';
+import { ActionButton, Browser, Detail, GameWindow, Need, Purse, Stepper } from './Window';
 import { pad2, timeOf } from '@starlight/sim/clock';
 import { CONTENT, type CropDef } from '@starlight/content/content';
 import type { NodeSpot } from '@starlight/sim/village';
@@ -50,6 +50,7 @@ import { drawerPlace, ItemIcon, ItemSlot, PagedList, SLOT_GRID, useViewportWidth
 const C = CONTENT;
 const mono = GAME_MONO;
 const SKY: Record<string, [string, string]> = { sun: ['☀', 'Nắng'], cloudy: ['☁', 'Nhiều mây'], rain: ['☂', 'Mưa'] };
+const STATION_ICON: Record<string, string> = { kitchen: '🍳', workbench: '🪚', forge: '🔨' };
 export const STAR_COLOR = ['#d6d3cb', '#7cc4ff', '#ffd166'];
 
 /** Day, clock and weather, top centre. Health, stamina and gold are in the vitals panel (top left). */
@@ -188,6 +189,7 @@ export function SeedBar({
   onEat,
   onEquip,
   open,
+  onClose,
 }: {
   v: VillageState;
   selected: string | null;
@@ -195,6 +197,7 @@ export function SeedBar({
   onEat(key: string): void;
   onEquip(key: string): void;
   open: boolean;
+  onClose(): void;
 }) {
   const inSeason = C.crops.filter((c) => canPlantNow(v, c, C));
   const fertKey = C.shopRules.fertilizer.item;
@@ -221,7 +224,8 @@ export function SeedBar({
   const offSeason = C.crops.filter((c) => (v.items[seedKey(c.id)] ?? 0) > 0 && !canPlantNow(v, c, C));
   const [tab, setTab] = useState<string>('all');
   const [page, setPage] = useState(0);
-  /** One item of the bag: eats food, equips gear (one click), shows its card on hover. */
+  const [picked, setPicked] = useState<string>();
+  /** One item of the bag: a click shows it beside the grid, a double click eats food or puts gear on. */
   const slot = (k: string, n: number) => {
     const g = C.goods.get(k);
     const food = g?.stamina;
@@ -230,13 +234,15 @@ export function SeedBar({
       <ItemSlot
         height={36}
         key={k}
-        itemKey={k}
-        title={`${itemName(k, C)}${stars ? ` ${'★'.repeat(stars)}` : ''}${food ? ` · bấm để ăn: +${food} thể lực${g?.hp ? ` +${g.hp} máu` : ''}` : ''}${g?.gear ? ' · bấm để mặc / cầm' : ''}${sellable(k) ? ` · bán ~${itemValue(k, C)}` : ''}${C.shopRules.tools[k] ? ` · ${C.shopRules.tools[k].text}` : ''}`}
+        rarityKey={k}
+        title={`${itemName(k, C)}${stars ? ` ${'★'.repeat(stars)}` : ''}${food ? ' · bấm đúp để ăn' : ''}${g?.gear ? ' · bấm đúp để mặc / cầm' : ''}`}
+        selected={picked === k}
         count={n}
         corner={stars ? '★'.repeat(stars) : ''}
         cornerColor={stars ? STAR_COLOR[stars - 1] : undefined}
         tint={food ? '#5c7a3a' : g?.gear ? '#6a5a8a' : undefined}
-        onClick={food ? () => onEat(k) : g?.gear ? () => onEquip(k) : undefined}
+        onClick={() => setPicked(k)}
+        onDoubleClick={food ? () => onEat(k) : g?.gear ? () => onEquip(k) : undefined}
       >
         <ItemIcon k={k} size={18} />
       </ItemSlot>
@@ -249,13 +255,16 @@ export function SeedBar({
       <ItemSlot
         height={36}
         key={p.id}
-        itemKey={p.key}
+        rarityKey={p.key}
         title={p.title}
-        selected={selected === p.id}
+        selected={picked ? picked === p.key : selected === p.id}
         dim={!usable}
         corner={usable ? hotkey(p.id) : '🔒'}
         count={p.count}
-        onClick={usable ? () => onSelect(p.id) : undefined}
+        onClick={() => {
+          setPicked(p.key);
+          if (usable) onSelect(p.id);
+        }}
       >
         <ItemIcon k={p.key} size={18} />
       </ItemSlot>
@@ -268,6 +277,10 @@ export function SeedBar({
   const pages = Math.max(1, Math.ceil(cells.length / perPage));
   const pageNo = Math.min(page, pages - 1);
   const pageCells = cells.slice(pageNo * perPage, (pageNo + 1) * perPage);
+  // Beside the grid: what was clicked, else the seed in hand, else the first thing carried.
+  const held = picked && (v.items[picked] ?? 0) > 0 ? picked : picked && plantables.some((p) => p.key === picked) ? picked : (sel?.key ?? goods[0]?.[0] ?? plantables[0]?.key);
+  const heldPlant = plantables.find((p) => p.key === held);
+  const heldGood = held ? C.goods.get(held) : undefined;
   return (
     <>
       {!open && sel && (
@@ -276,7 +289,15 @@ export function SeedBar({
         </div>
       )}
       {open && (
-        <div style={{ ...panel, position: 'absolute', ...drawerPlace(), padding: 8, width: 296, zIndex: 8 }} data-hud="bag">
+        <div style={{ ...panel, position: 'absolute', ...drawerPlace(), padding: 0, width: 520, maxWidth: 'calc(100% - 24px)', zIndex: 8 }} data-hud="bag">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', background: '#2a241c', borderBottom: '2px solid #5a4a28' }}>
+            <span aria-hidden>🎒</span>
+            <b style={{ flex: 1, color: '#ffd166', fontSize: 14 }}>Túi đồ</b>
+            <Purse value={v.gold} />
+            <button type="button" aria-label="Đóng" title="Đóng (B)" onClick={onClose} style={{ ...pagerBtn(false), background: '#4a3228' }}>✕</button>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, padding: 8, alignItems: 'stretch' }}>
+            <div style={{ flex: '1 1 260px', minWidth: 0 }}>
           {/* A fixed 6 × 5 page, whatever is inside: the extra items go to the next page. */}
           <div style={{ position: 'relative' }}>
             <div style={{ ...BAG_GRID, gridTemplateRows: `repeat(${BAG_ROWS}, 36px)`, alignContent: 'start' }}>{pageCells}</div>
@@ -310,6 +331,32 @@ export function SeedBar({
               {pageNo + 1}/{pages}
               <button type="button" title="Trang sau" disabled={pageNo >= pages - 1} onClick={() => setPage(pageNo + 1)} style={pagerBtn(pageNo >= pages - 1)}>›</button>
             </span>
+          </div>
+            </div>
+            {held && (
+              <div data-detail="" style={{ flex: '1 1 200px', minWidth: 0, background: '#14110d', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                <Detail
+                  v={v}
+                  itemKey={held}
+                  actions={
+                    heldGood?.stamina ? (
+                      <ActionButton disabled={!v.items[held]} onClick={() => onEat(held)}>Ăn · +{heldGood.stamina} thể lực</ActionButton>
+                    ) : heldGood?.gear ? (
+                      <ActionButton onClick={() => onEquip(held)}>Mặc / cầm</ActionButton>
+                    ) : heldPlant ? (
+                      <ActionButton disabled={selected === heldPlant.id || !(heldPlant.id === FERTILIZE || inSeason.some((c) => c.id === heldPlant.id))} onClick={() => onSelect(heldPlant.id)}>
+                        {heldPlant.id !== FERTILIZE && !inSeason.some((c) => c.id === heldPlant.id) ? '🔒 Trái mùa' : selected === heldPlant.id ? '✓ Đang cầm' : heldPlant.id === FERTILIZE ? 'Cầm phân bón' : 'Cầm để gieo'}
+                      </ActionButton>
+                    ) : undefined
+                  }
+                >
+                  <div style={{ fontSize: 11.5, color: '#bfb6a3', lineHeight: 1.5 }}>
+                    {heldPlant && <div>{heldPlant.title}</div>}
+                    {sellable(held) && <div>Bán ở chợ: ~{itemValue(held, C)}●</div>}
+                  </div>
+                </Detail>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -449,38 +496,42 @@ export function KeyCap({ children }: { children: ReactNode }) {
 export const sellable = (key: string) => /^(crop|food|res|mat|fish|animal|gear):/.test(key);
 
 export function ShopDialog({ v, onBuy, onClose }: { v: VillageState; onBuy(crop: string, qty: number): void; onClose(): void }) {
-  const row: CSSProperties = { display: 'grid', gridTemplateColumns: '22px 1fr 44px 44px 44px', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid #2a2622', fontSize: 13 };
+  const [qty, setQty] = useState(1);
+  const crops = C.crops.filter((c) => !c.rare && canPlantNow(v, c, C));
   return (
-    <DialogShell width={400} onClose={onClose} label="Quầy hạt giống">
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-        <span style={{ color: '#ffd166', fontSize: 14 }}>Quầy hạt giống của Pell</span>
-        <span style={{ color: '#ffd166', fontFamily: mono }}>● {v.gold}</span>
-      </div>
-      {C.crops
-        .filter((c) => !c.rare && canPlantNow(v, c, C))
-        .map((c) => (
-          <div key={c.id} style={row}>
-            <ItemIcon k={`seed:${c.id}`} size={18} tip />
-            <span style={{ minWidth: 0 }}>
-              <div style={{ whiteSpace: 'nowrap' }}>Hạt {c.name}</div>
-              <div style={{ color: '#9a917f', fontSize: 11, whiteSpace: 'nowrap' }}>
-                {fmtMinutes(c.growMinutes)}{c.regrowMinutes ? ' · ra quả nhiều lần' : ''} · bán {c.sellPrice}
+    <GameWindow icon="🌱" title="Quầy hạt giống của Pell" label="Quầy hạt giống" subtitle="Muốn bán đồ? Tìm Mira ở quầy chợ cạnh ngã tư." right={<Purse value={v.gold} />} width={580} onClose={onClose}>
+      <Browser
+        cols={4}
+        empty="Mùa này chưa có hạt nào để bán."
+        entries={crops.map((c) => ({ id: c.id, name: `Hạt ${c.name}`, itemKey: `seed:${c.id}`, count: c.seedPrice, dim: v.gold < c.seedPrice }))}
+        detail={(id) => {
+          const c = C.cropById.get(id)!;
+          const max = Math.min(999, Math.floor(v.gold / c.seedPrice));
+          const n = Math.min(qty, Math.max(1, max));
+          return (
+            <Detail
+              v={v}
+              itemKey={`seed:${c.id}`}
+              actions={
+                <>
+                  <Stepper value={n} max={max} onChange={setQty} />
+                  <ActionButton disabled={max < 1} onClick={() => onBuy(c.id, n)}>
+                    Mua {n} · {c.seedPrice * n}●
+                  </ActionButton>
+                </>
+              }
+            >
+              <div style={{ fontSize: 12, lineHeight: 1.6 }}>
+                <div>⏳ Lớn trong {fmtMinutes(c.growMinutes)}{c.regrowMinutes ? ' · ra quả nhiều lần' : ''}</div>
+                <div>
+                  💰 Giá mua <b style={{ color: '#ffd166' }}>{c.seedPrice}</b> · bán nông sản <b style={{ color: '#9fe39a' }}>{c.sellPrice}</b>
+                </div>
               </div>
-            </span>
-            <span style={{ fontFamily: mono, color: '#ffd166', textAlign: 'right' }}>{c.seedPrice}</span>
-            <SmallButton onClick={() => onBuy(c.id, 1)} disabled={v.gold < c.seedPrice}>
-              +1
-            </SmallButton>
-            <SmallButton onClick={() => onBuy(c.id, 5)} disabled={v.gold < c.seedPrice * 5}>
-              +5
-            </SmallButton>
-          </div>
-        ))}
-      <div style={{ fontSize: 11, color: '#9a917f', marginTop: 8 }}>Muốn bán nông sản, món ăn, gỗ đá? Tìm Mira ở quầy chợ cạnh ngã tư.</div>
-      <div style={{ textAlign: 'right', marginTop: 8 }}>
-        <SmallButton onClick={onClose}>Đóng</SmallButton>
-      </div>
-    </DialogShell>
+            </Detail>
+          );
+        }}
+      />
+    </GameWindow>
   );
 }
 
@@ -546,9 +597,12 @@ export function AutoFarmDialog({ v, id, onAct, onClose }: { v: VillageState; id:
     </div>
   );
   return (
-    <DialogShell width={440} onClose={onClose} label="Máy trồng gặt">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-        <span style={{ color: '#ffd166', fontSize: 14, flex: 1 }}>🧑‍🌾 Máy trồng gặt</span>
+    <GameWindow
+      icon="🧑‍🌾"
+      title="Máy trồng gặt"
+      width={440}
+      onClose={onClose}
+      right={
         <button
           type="button"
           role="switch"
@@ -559,7 +613,8 @@ export function AutoFarmDialog({ v, id, onAct, onClose }: { v: VillageState; id:
         >
           {st.on ? '● ĐANG BẬT' : '○ ĐANG TẮT'}
         </button>
-      </div>
+      }
+    >
       <div style={{ fontSize: 12, color: st.on ? '#7bd88f' : '#bfb6a3', marginBottom: 8 }}>{status}</div>
       <div style={{ fontSize: 11, color: '#bfb6a3', margin: '4px 0 2px' }}>LOẠI HẠT ĐỂ TRỒNG {crop && <b style={{ color: '#ffd166' }}>· {crop.name}</b>}</div>
       <PagedList
@@ -588,9 +643,8 @@ export function AutoFarmDialog({ v, id, onAct, onClose }: { v: VillageState; id:
         Mỗi ~{STEP_MS / 1000}s máy làm một việc (gặt, hoặc cuốc và gieo một ô), không tốn thể lực. Hết hạt: máy gặt nốt cây đang lớn rồi tự tắt. Gỡ máy ở bảng Xây dựng (K).
       </div>
       <div style={{ textAlign: 'right', marginTop: 8 }}>
-        <SmallButton onClick={onClose}>Đóng</SmallButton>
       </div>
-    </DialogShell>
+    </GameWindow>
   );
 }
 
@@ -616,6 +670,7 @@ export function WorkshopDialog({
   onDemolish?(): void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [qty, setQty] = useState(1);
   const def = C.stations.get(station);
   const st = v.stations[station];
   if (!def || !st) return null;
@@ -626,14 +681,17 @@ export function WorkshopDialog({
   const nextUp = def.upgrades?.[st.level ?? 0];
   const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', borderBottom: '1px solid #2a2622', fontSize: 13 };
   const waiting = st.queue.slice(slots);
+  const makeable = (rc: { inputs: Record<string, number> }) => Math.min(...Object.entries(rc.inputs).map(([k, n]) => Math.floor(countInput(v.items, k) / n)));
   return (
-    <DialogShell width={460} onClose={onClose} label="Xưởng">
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-        <span style={{ color: '#ffd166', fontSize: 14 }}>{def.name}</span>
-        <span style={{ fontSize: 11, color: '#9a917f' }}>
-          {C.skills.names[def.skill]} Lv {skillLevel(v.skills[def.skill], C)} · {st.queue.length}/{cap} việc · {slots} ô
-        </span>
-      </div>
+    <GameWindow
+      icon={STATION_ICON[station] ?? '⚒'}
+      title={def.name}
+      label="Xưởng"
+      subtitle={`${C.skills.names[def.skill]} cấp ${skillLevel(v.skills[def.skill], C)} · ${st.queue.length}/${cap} việc · ${slots} ô làm cùng lúc`}
+      right={<Purse value={v.gold} />}
+      width={600}
+      onClose={onClose}
+    >
       {/* Slots: one slim row each, always shown (empty or working), same columns top to bottom. */}
       <div style={{ display: 'grid', gap: 3 }}>
         {Array.from({ length: slots }, (_, i) => {
@@ -700,47 +758,45 @@ export function WorkshopDialog({
           )}
         </div>
       )}
-      <div style={{ fontSize: 11, color: '#bfb6a3', margin: '8px 0 2px' }}>CÔNG THỨC · làm 1, 5 hoặc tối đa theo nguyên liệu và chỗ trống</div>
-      <div>
-        <PagedList items={C.recipes.filter((rc) => rc.station === station && whenOk(v, rc.when, C))} text={(rc) => C.goods.get(rc.output)?.name ?? ''} perPage={5} render={(rc) => {
-            const canMake = Math.min(space, ...Object.entries(rc.inputs).map(([k, n]) => Math.floor(countInput(v.items, k) / n)));
+      <div style={{ marginTop: 10 }}>
+        <Browser
+          cols={4}
+          entries={C.recipes
+            .filter((rc) => rc.station === station && whenOk(v, rc.when, C))
+            .map((rc) => ({ id: rc.id, name: C.goods.get(rc.output)?.name ?? '', itemKey: rc.output, count: v.items[rc.output] ?? 0, dim: makeable(rc) < 1 }))}
+          detail={(id) => {
+            const rc = C.recipeById.get(id)!;
             const out = C.goods.get(rc.output);
+            const canMake = Math.min(space, makeable(rc));
+            const n = Math.min(qty, Math.max(1, canMake));
             return (
-              <div key={rc.id} style={row}>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <ItemIcon k={rc.output} size={14} tip /> {out?.name}
-                  {rc.outputQty && rc.outputQty > 1 ? ` ×${rc.outputQty}` : ''}
-                  <div style={{ fontSize: 11, color: '#9a917f' }}>
-                    {Object.entries(rc.inputs).map(([k, n], j) => {
-                      const have = countInput(v.items, k);
-                      return (
-                        <span key={k} style={{ color: have >= n ? '#9fe39a' : '#ff8a7a' }}>
-                          {j ? ' + ' : ''}
-                          <ItemIcon k={k} size={12} tip /> {itemName(k, C)} {have}/{n}
-                        </span>
-                      );
-                    })}
-                    {' · '}
-                    {fmtMinutes(rc.minutes)}{out?.stamina ? ` · +${out.stamina} thể lực` : ''}
-                  </div>
-                </span>
-                <SmallButton onClick={() => onQueue(rc.id, 1)} disabled={canMake < 1}>
-                  Làm
-                </SmallButton>
-                <SmallButton onClick={() => onQueue(rc.id, 5)} disabled={canMake < 2}>
-                  ×{Math.min(5, Math.max(2, canMake))}
-                </SmallButton>
-                <SmallButton onClick={() => onQueue(rc.id, canMake)} disabled={canMake < 3}>
-                  Tối đa {canMake > 0 ? canMake : ''}
-                </SmallButton>
-              </div>
+              <Detail
+                v={v}
+                itemKey={rc.output}
+                title={`${out?.name}${rc.outputQty && rc.outputQty > 1 ? ` ×${rc.outputQty}` : ''}`}
+                actions={
+                  <>
+                    <Stepper value={n} max={canMake} onChange={setQty} />
+                    <ActionButton disabled={canMake < 1} onClick={() => onQueue(rc.id, n)}>
+                      {space < 1 ? 'Hết chỗ chờ' : canMake < 1 ? 'Thiếu nguyên liệu' : `Làm ${n}`}
+                    </ActionButton>
+                  </>
+                }
+              >
+                <div style={{ display: 'grid', gap: 3 }}>
+                  {Object.entries(rc.inputs).map(([k, need]) => (
+                    <Need key={k} k={k} name={itemName(k, C)} have={countInput(v.items, k)} need={need * n} />
+                  ))}
+                </div>
+                <div style={{ fontSize: 11.5, color: '#bfb6a3' }}>
+                  ⏳ {fmtMinutes(rc.minutes)} mỗi mẻ{out?.stamina ? ` · +${out.stamina} thể lực` : ''}
+                </div>
+              </Detail>
             );
-          }} />
+          }}
+        />
       </div>
       <div style={{ fontSize: 11, color: '#9a917f', marginTop: 6 }}>Xưởng làm trong lúc bạn chơi; tắt game thì mọi thứ dừng lại, mở lại chạy tiếp.</div>
-      <div style={{ textAlign: 'right', marginTop: 8 }}>
-        <SmallButton onClick={onClose}>Đóng</SmallButton>
-      </div>
           {onDemolish && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, paddingTop: 6, borderTop: '1px solid #2a2622', fontSize: 11.5, color: '#9a917f' }}>
           <span style={{ flex: 1 }}>
@@ -756,62 +812,52 @@ export function WorkshopDialog({
           )}
         </div>
       )}
-    </DialogShell>
+    </GameWindow>
   );
 }
 
 /** Mira's market: today's prices vs base, and what a sale would pay before you sell. */
 export function MarketDialog({ v, onSell, onClose }: { v: VillageState; onSell(key: string, qty: number): void; onClose(): void }) {
+  const [qty, setQty] = useState(1);
   const goods = Object.entries(v.items).filter(([k, n]) => sellable(k) && n > 0);
-  const row: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 36px 52px 56px 84px', gap: 6, alignItems: 'center', padding: '3px 0', borderBottom: '1px solid #2a2622', fontSize: 13 };
   return (
-    <DialogShell width={470} onClose={onClose} label="Chợ">
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-        <span style={{ color: '#ffd166', fontSize: 14 }}>Chợ của Mira</span>
-        <span style={{ color: '#ffd166', fontFamily: mono }}>● {v.gold}</span>
-      </div>
-      <div style={{ fontSize: 11, color: '#9a917f', marginBottom: 8 }}>Bán nhiều một món thì giá món đó giảm, rồi hồi dần theo ngày. Bán xen nhiều món sẽ lời hơn.</div>
-      {goods.length === 0 && <div style={{ fontSize: 12, color: '#9a917f' }}>Bạn chưa có gì để bán.</div>}
-      {goods.length > 0 && (
-        <div style={{ ...row, fontSize: 10.5, color: '#8a8272', borderBottom: '1px solid #3a342c' }}>
-          <span>Món</span>
-          <span style={{ textAlign: 'right' }}>Giá</span>
-          <span style={{ textAlign: 'right' }}>Hôm nay</span>
-          <span />
-          <span />
-        </div>
-      )}
-      <div>
-      <PagedList items={goods} text={([k]) => itemName(k, C)} perPage={7} render={([k, n]) => {
-        const f = priceFactor(v, k, C);
-        const all = sellQuote(v, k, n, C);
-        const pct = Math.round(f * 100);
-        const color = pct >= 100 ? '#9fe39a' : pct >= 80 ? '#e9c46a' : '#ff8a7a';
-        const stars = k.startsWith('crop:') ? Number(k.split(':')[2]) : 0;
-        return (
-          <div key={k} style={row}>
-            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              <ItemIcon k={k} size={14} tip /> {itemName(k, C)}
-              {stars ? <span style={{ color: STAR_COLOR[stars - 1] }}> {'★'.repeat(stars)}</span> : null}
-              <span style={{ color: '#9a917f', fontSize: 11 }}> ×{n}</span>
-            </span>
-            <span style={{ fontFamily: mono, fontSize: 12, textAlign: 'right' }} title="Giá một đơn vị lúc này">
-              {all.unit}
-            </span>
-            <span style={{ fontFamily: mono, fontSize: 11, color, textAlign: 'right' }} title="So với giá gốc">
-              {pct >= 100 ? '▲' : '▼'}
-              {pct}%
-            </span>
-            <SmallButton onClick={() => onSell(k, 1)}>Bán 1</SmallButton>
-            <SmallButton onClick={() => onSell(k, n)}>Hết +{all.total}</SmallButton>
-          </div>
-        );
-      }} />
-      </div>
-      <div style={{ textAlign: 'right', marginTop: 8 }}>
-        <SmallButton onClick={onClose}>Đóng</SmallButton>
-      </div>
-    </DialogShell>
+    <GameWindow icon="💰" title="Chợ của Mira" label="Chợ" subtitle="Bán dồn một món thì giá giảm, rồi hồi dần theo ngày." right={<Purse value={v.gold} />} width={600} onClose={onClose}>
+      <Browser
+        empty="Bạn chưa có gì để bán."
+        entries={goods.map(([k, n]) => {
+          const stars = k.startsWith('crop:') ? Number(k.split(':')[2]) : 0;
+          return { id: k, name: itemName(k, C), itemKey: k, count: n, corner: stars ? '★'.repeat(stars) : undefined, cornerColor: stars ? STAR_COLOR[stars - 1] : undefined };
+        })}
+        detail={(k) => {
+          const have = v.items[k] ?? 0;
+          const n = Math.min(qty, 999, Math.max(1, have));
+          const quote = sellQuote(v, k, n, C);
+          const pct = Math.round(priceFactor(v, k, C) * 100);
+          return (
+            <Detail
+              v={v}
+              itemKey={k}
+              actions={
+                <>
+                  <Stepper value={n} max={Math.min(999, have)} onChange={setQty} />
+                  <ActionButton onClick={() => onSell(k, n)}>
+                    Bán {n} · +{quote.total}●
+                  </ActionButton>
+                </>
+              }
+            >
+              <div style={{ fontSize: 12 }}>
+                Giá mỗi món <b style={{ color: '#ffd166' }}>{quote.unit}●</b>{' '}
+                <span style={{ color: pct >= 100 ? '#9fe39a' : pct >= 80 ? '#e9c46a' : '#ff8a7a' }} title="So với giá gốc">
+                  {pct >= 100 ? '▲' : '▼'}
+                  {pct}% giá gốc
+                </span>
+              </div>
+            </Detail>
+          );
+        }}
+      />
+    </GameWindow>
   );
 }
 
@@ -827,11 +873,7 @@ export function LandDialog({ v, plotId, onAction, onClose }: { v: VillageState; 
   const name = p.starter ? 'Ruộng nhà' : `Đất ${p.w}×${p.h}`;
   const status = p.tenure === 'own' ? 'Đã mua · không phải trả tiền thuê' : p.tenure === 'rent' ? (p.locked ? `Bị khoá · nợ ${owed} vàng` : `Đang thuê · ${rent} vàng/mùa · kỳ tới sau ${daysLeft} ngày`) : 'Đất trống';
   return (
-    <DialogShell width={360} onClose={onClose} label="Đất">
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-        <span style={{ color: '#ffd166', fontSize: 14 }}>{name}</span>
-        <span style={{ color: '#ffd166', fontFamily: mono }}>● {v.gold}</span>
-      </div>
+    <GameWindow icon="🏡" title={name} label="Đất" right={<Purse value={v.gold} />} width={380} onClose={onClose}>
       <div style={{ fontSize: 13, marginBottom: 10, color: p.locked ? '#ff8a7a' : '#e8e2d4' }}>{status}</div>
       <div style={{ fontSize: 11, color: '#9a917f', marginBottom: 10, lineHeight: 1.6 }}>
         Thuê: trả mỗi mùa, tự trừ đầu mùa. Thiếu tiền thì đất bị khoá (vẫn thu hoạch được) cho tới khi trả nợ.
@@ -854,8 +896,7 @@ export function LandDialog({ v, plotId, onAction, onClose }: { v: VillageState; 
             Mua −{price}
           </SmallButton>
         )}
-        <SmallButton onClick={onClose}>Đóng</SmallButton>
       </div>
-    </DialogShell>
+    </GameWindow>
   );
 }

@@ -29,7 +29,8 @@ export const isFormField = (t: EventTarget | null) => t instanceof HTMLInputElem
 export function focusFirst(root: HTMLElement | null): void {
   if (!root) return;
   // The primary action, if marked, else the first enabled button.
-  const b = root.querySelector<HTMLElement>('button[data-primary]:not([disabled])') ?? root.querySelector<HTMLElement>('button:not([disabled])') ?? buttonsIn(root)[0];
+  // Never the title bar's ✕ while there is anything else: Enter on a fresh window must not shut it.
+  const b = root.querySelector<HTMLElement>('button[data-primary]:not([disabled])') ?? root.querySelector<HTMLElement>('button:not([disabled]):not([data-close])') ?? buttonsIn(root)[0];
   b?.focus({ preventScroll: true });
 }
 

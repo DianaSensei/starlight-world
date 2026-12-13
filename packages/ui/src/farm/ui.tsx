@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { panel } from '../ItemTooltip';
 import type { VillageState } from '@starlight/sim/village';
 import { itemInfo } from './itemInfo';
@@ -244,8 +244,10 @@ export function ItemSlot({
   dim,
   tint,
   onClick,
+  onDoubleClick,
   height = 42,
   itemKey,
+  rarityKey = itemKey,
 }: {
   children: ReactNode;
   title: string;
@@ -256,14 +258,17 @@ export function ItemSlot({
   dim?: boolean;
   /** Border colour hinting at what a click does (green = eat, pink = loved gift…). */
   tint?: string;
-  onClick?(): void;
+  onClick?(e: MouseEvent): void;
+  onDoubleClick?(): void;
   height?: number;
   /** Item shown in the hover / focus card (replaces the plain title). */
   itemKey?: string;
+  /** Item whose rarity tints the tile, without a card (the window shows its own detail). */
+  rarityKey?: string;
 }) {
   const [focused, setFocused] = useState(false);
   const tipH = itemTipHandlers(itemKey);
-  const rar = itemKey ? rarityOf(itemKey) : 'common';
+  const rar = rarityKey ? rarityOf(rarityKey) : 'common';
   useTipCleanup(itemKey);
   return (
     // Never `disabled`: a disabled button gets no hover or focus, and the card
@@ -274,6 +279,7 @@ export function ItemSlot({
       aria-label={title}
       aria-disabled={!onClick}
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
       onMouseEnter={tipH.onMouseEnter}
       onMouseLeave={tipH.onMouseLeave}
       onFocus={(e) => {

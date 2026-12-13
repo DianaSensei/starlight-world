@@ -7,7 +7,7 @@ import { CONTENT as C, type FactionDef } from '@starlight/content/content';
 import { skillConditions } from '@starlight/sim/combat';
 import { cooldownLeft, factionOf, gameSpan, joinBlock, LEAVE_PENALTY, questClaimed, rankIn, REJOIN_HOURS } from '@starlight/sim/faction';
 import { itemName, type VillageState } from '@starlight/sim/village';
-import { DialogShell } from './DialogShell';
+import { GameWindow } from './Window';
 import { SmallButton } from './FarmHud';
 import { ItemIcon } from './ui';
 
@@ -173,12 +173,8 @@ export function FactionDialog({ v, actions, onClose }: { v: VillageState; action
   const mine = factionOf(v);
   const f = mine ? C.factionById.get(mine) : undefined;
   return (
-    <DialogShell width={520} onClose={onClose} label="Phe phái">
-      <div style={{ color: '#ffd166', fontSize: 15, marginBottom: 6 }}>⚑ Phe phái</div>
+    <GameWindow icon="⚑" title="Phe phái" width={520} onClose={onClose}>
       {f ? <Member v={v} f={f} actions={actions} /> : <Overview v={v} actions={actions} />}
-      <div style={{ textAlign: 'right', marginTop: 10 }}>
-        <SmallButton onClick={onClose}>Đóng</SmallButton>
-      </div>
-    </DialogShell>
+    </GameWindow>
   );
 }
