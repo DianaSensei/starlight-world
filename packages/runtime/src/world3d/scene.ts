@@ -221,6 +221,7 @@ export class Scene3D {
     this.structRoot = new TransformNode('structures', stage.scene);
     this.trees = new TreeModels(kit, this.worldRoot);
     this.props = new PropBuilder(kit, this.trees);
+    this.props.residents = world.npcs;
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.24 });
