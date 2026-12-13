@@ -49,6 +49,7 @@ void main(void) {
   vec3 rgb = mix(vec3(l), c.rgb, uGrade.x);
   rgb = (rgb - 0.5) * uGrade.y + 0.5;
   rgb += uGrade.z * vec3(0.9, 0.3, -0.7) * (l - 0.45);
+  rgb *= mix(vec3(1.0), vec3(0.82, 0.93, 1.18), uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
   vec2 px = uInk.xy;
   float la = luma(texture2D(textureSampler, vUV + vec2(-px.x, -px.y)).rgb);
   float lb = luma(texture2D(textureSampler, vUV + vec2(px.x, -px.y)).rgb);
@@ -80,6 +81,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   var rgb = mix(vec3f(l), c.rgb, uniforms.uGrade.x);
   rgb = (rgb - 0.5) * uniforms.uGrade.y + 0.5;
   rgb = rgb + uniforms.uGrade.z * vec3f(0.9, 0.3, -0.7) * (l - 0.45);
+  rgb = rgb * mix(vec3f(1.0), vec3f(0.82, 0.93, 1.18), uniforms.uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
   let px = uniforms.uInk.xy;
   let la = luma(look(uv + vec2f(-px.x, -px.y)).rgb);
   let lb = luma(look(uv + vec2f(px.x, -px.y)).rgb);
@@ -101,11 +103,13 @@ export interface Post {
   setExtras(level: ExtrasLevel): void;
   /** Eases the grade toward the season's mood (call once a frame). */
   mood(season: number, k?: number): void;
+  /** 0 by day to 1 at night: the picture takes a blue moonlight wash and loses a little colour. */
+  setNight(night: number): void;
   dispose(): void;
 }
 
 export interface PostOptions {
-  /** ACES exposure. */
+  /** Tone mapping exposure. */
   exposure: number;
   /** Skip the grade, ink and smoothing (a phone). */
   lite: boolean;
@@ -137,7 +141,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
 
   const ip = scene.imageProcessingConfiguration;
   ip.toneMappingEnabled = true;
-  ip.toneMappingType = 1; // ACES
+  ip.toneMappingType = 2; // Khronos PBR neutral
   ip.exposure = o.exposure;
   const tone = new ImageProcessingPostProcess('tone', 1, camera, undefined, engine, false, Constants.TEXTURETYPE_HALF_FLOAT, ip);
   // Lanterns, windows and forge mouths bleed light into their surroundings (Pixi's bloom, threshold 1.15).
@@ -152,6 +156,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   const post: PostProcess[] = [tone];
   const cur: number[] = [...MOODS[0]];
   let grade: PostProcess | null = null;
+  let night = 0;
   const lanes = new Float32Array([GRADE.saturation, GRADE.contrast, GRADE.warm, GRADE.vignette]);
   const hue = new Float32Array([0, 0, 0, 0]);
   const ink = new Float32Array([1 / 1280, 1 / 720, INK.strength, INK.threshold]);
@@ -168,7 +173,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       ink[0] = 1 / Math.max(1, grade!.width);
       ink[1] = 1 / Math.max(1, grade!.height);
       effect.setFloat4('uGrade', lanes[0], lanes[1], lanes[2], lanes[3]);
-      effect.setFloat4('uHue', hue[0], 0, 0, 0);
+      effect.setFloat4('uHue', hue[0], night, 0, 0);
       effect.setFloat4('uInk', ink[0], ink[1], ink[2], ink[3]);
     });
     post.push(grade);
@@ -192,10 +197,15 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
         } else scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('ssao', camera);
       } else if (ssao) scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('ssao', camera);
     },
+    setNight(n) {
+      night = n;
+    },
     mood(season, k = 0.04) {
       const t = MOODS[Math.max(0, Math.min(3, Math.floor(season)))];
       for (let i = 0; i < 5; i++) cur[i] += (t[i] - cur[i]) * k;
       for (let i = 0; i < 4; i++) lanes[i] = cur[i];
+      lanes[0] *= 1 - 0.22 * night;
+      lanes[2] *= 1 - night; // the season's warmth belongs to the daylight
       hue[0] = cur[4];
     },
     dispose() {

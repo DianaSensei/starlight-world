@@ -119,6 +119,8 @@ const HERO_COVER_ALPHA = 0.55;
 const NPC_COVER_ALPHA = 0.75;
 /** A tree is leaf cards with gaps already, so it fades no further than this: at the prop values only a wisp was left. */
 const TREE_COVER_ALPHA = 0.75;
+/** The strongest a lamp may light the ground: the beacon's own figure would outshine the sun across the village. */
+const GLOW_MAX = 12;
 const NPC_ALONG = 3.2;
 const NPC_ACROSS = 0.85;
 const NPC_OWN_RADIUS = 1;
@@ -257,7 +259,7 @@ export class Scene3D {
       scene.skipPointerMovePicking = true;
       const ip = scene.imageProcessingConfiguration;
       ip.toneMappingEnabled = true;
-      ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+      ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL; // keeps the painted colours, no crushed darks
       ip.exposure = 0.96;
       // the sun, the fill and the sky take three of the lights a material can use
       setMaxLights(backend === 'webgpu' ? 8 : 7);
@@ -840,17 +842,19 @@ export class Scene3D {
   /** Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over. */
   private lighting(tx: number, ty: number, night: number, rain: number, time: number): void {
     const { stage } = this;
-    const dim = 1 - night * 0.68; // moonlight: nights are blue and calmer than day, never black
+    const dim = 1 - night * 0.55; // moonlight: nights are blue and calmer than day, never black
     const gray = rain > 0 ? 0.78 : 1;
+    this.sky.setNight(night);
+    this.post?.setNight(night);
     stage.sun.intensity = 2.1 * dim * gray;
-    stage.sun.diffuse = rgb(night > 0.4 ? 0x86a2ff : 0xffe6c0);
-    stage.sky.intensity = (0.95 - night * 0.42) * (rain > 0 ? 0.92 : 1) * 0.85;
-    stage.sky.diffuse = rgb(night > 0.4 ? 0x5f78c4 : 0xcfdcff);
-    stage.sky.groundColor = rgb(night > 0.4 ? 0x46527a : 0x8a7a5c); // bounce off the ground, so shaded sides keep their colour
+    stage.sun.diffuse = rgb(night > 0.4 ? 0x6d8dff : 0xffe6c0);
+    stage.sky.intensity = (0.95 - night * 0.3) * (rain > 0 ? 0.92 : 1) * 0.85;
+    stage.sky.diffuse = rgb(night > 0.4 ? 0x4a68d0 : 0xcfdcff);
+    stage.sky.groundColor = rgb(night > 0.4 ? 0x2e3c70 : 0x8a7a5c); // bounce off the ground, so shaded sides keep their colour
     this.fill.intensity = (0.35 + night * 0.2) * gray;
-    this.fill.diffuse = rgb(night > 0.4 ? 0x7088ff : 0x8a7cff);
+    this.fill.diffuse = rgb(night > 0.4 ? 0x5a74ff : 0x8a7cff);
     // Warm point lights: the nearest few, brighter after dark.
-    const boost = 0.45 + night * 0.75; // lamps warm their corner; the moon lights the rest
+    const boost = 0.2 + night * 0.85; // barely lit by day; at night they warm their corner and the moon lights the rest
     const near = this.glows
       .map((g) => {
         const wx = g.e.built.root.position.x + g.g.x;
@@ -868,8 +872,8 @@ export class Scene3D {
         continue;
       }
       l.diffuse = rgb(n.g.g.color);
-      l.range = n.g.g.range * 1.4;
-      l.intensity = n.g.g.intensity * 0.35 * boost * (1 + 0.06 * Math.sin(time * 9 + i));
+      l.range = n.g.g.range * 1.2;
+      l.intensity = Math.min(n.g.g.intensity, GLOW_MAX) * 0.3 * boost * (1 + 0.06 * Math.sin(time * 9 + i));
       l.position.set(n.wx, n.g.g.y + n.g.e.built.root.position.y, n.wz);
     }
   }
