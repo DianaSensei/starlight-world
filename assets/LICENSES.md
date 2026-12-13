@@ -59,3 +59,5 @@ Notes:
 Repainted 2026-12-13: the models that carried normal and metallic-roughness maps had them removed, and their colour pictures were smoothed to a flat matte paint (alpha-cut plants keep their pictures). Hashes quoted above are of the earlier files; `assets/runtime/characters/manifest.json` has the current ones.
 
 `assets/runtime/characters/BoneKing.glb`: our own model (picture FLUX.2 klein, shape Pixal3D through AssetFurnace, 2026-12-13).
+
+`assets/runtime/characters/EmberDrake.glb` (replaced 2026-12-13): our own model (picture FLUX.2 klein, shape Pixal3D through AssetFurnace).
