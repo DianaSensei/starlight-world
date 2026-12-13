@@ -82,11 +82,17 @@ const PINE = [
 ];
 const FLOWER = [0xe86a8a, 0xf4d35e, 0xffffff, 0xb992ff];
 
+/** Trees this near a resident's spot stay low, so the crown does not swallow them and their workplace. */
+const RESIDENT_CLEAR = 5;
+const LOW_TREE = 0.65;
+
 /** Builds the props of one scene. Holds the kit and the little state (the leaf cards) that the builders share. */
 export class PropBuilder {
   private readonly T = propTextures();
   private readonly leafCards = new Map<string, HTMLCanvasElement>();
   private treePlane: Mesh | null = null;
+  /** Where the residents stand (tiles); set by the scene. */
+  residents: readonly { x: number; y: number }[] = [];
 
   constructor(
     private readonly kit: Kit,
@@ -225,9 +231,13 @@ export class PropBuilder {
     const pick = (names: string[]) => names[Math.floor(h * 997) % names.length];
     // The orchard's planted rows are all fruit trees.
     const sp = p.id?.startsWith('scene-tree') ? 'fruit' : treeSpecies(p.x, p.y);
-    const [name, ht] = dead ? ['tree_real_dead', 2.6 * s] : sp === 'pine' ? [pick(['tree_real_pine', 'tree_real_fir']), 4.4 * s] : sp === 'oak' ? [pick(['tree_real_oak', 'tree_real_birch', 'tree_real_willow']), 3.8 * s] : ['tree_real_fruit', 3.0 * s];
     const cx = p.x + (p.w - 1) / 2;
     const cz = p.y + (p.h - 1) / 2;
+    const near = this.residents.some((r) => Math.hypot(r.x - cx, r.y - cz) < RESIDENT_CLEAR);
+    // The willow hangs to the ground, so it is not planted beside anyone.
+    const oaks = near ? ['tree_real_oak', 'tree_real_birch'] : ['tree_real_oak', 'tree_real_birch', 'tree_real_willow'];
+    const [name, full] = dead ? ['tree_real_dead', 2.6 * s] : sp === 'pine' ? [pick(['tree_real_pine', 'tree_real_fir']), 4.4 * s] : sp === 'oak' ? [pick(oaks), 3.8 * s] : ['tree_real_fruit', 3.0 * s];
+    const ht = near ? full * LOW_TREE : full;
     const t = this.trees.add(name, cx, groundHeight(cx, cz), cz, ht, h * 6.28);
     if (!t) return null;
     fade.push(t.fader);
