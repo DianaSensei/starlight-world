@@ -25,7 +25,8 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { elevationAt } from '@starlight/sim/world/terrain';
 import type { Prop, World } from '@starlight/sim/world/world';
-import { loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
+import { groundMaskOf, loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
+import { addGroundDetail } from './groundDetail';
 import { LightPools } from './pools';
 import { budMesh, cattailMesh, flowerMesh, lilyMesh, pebbleMesh, reedMesh, tuftMesh } from './meadow';
 import { liteMode, scale3d } from '../quality';
@@ -161,6 +162,7 @@ export class Scene3D {
   private pooled = -1;
   private structSig = '';
   private groundTex: ReturnType<typeof canvasTexture> | null = null;
+  private maskTex: ReturnType<typeof canvasTexture> | null = null;
   private groundRev = 0;
   private shores: { root: TransformNode; x: number; y: number }[] = [];
   /** Grass tufts in 16×16 chunks, shown only near the camera. */
@@ -393,6 +395,8 @@ export class Scene3D {
     const mat = this.kit.palette.flat(0xffffff, 1);
     const groundMat = mat.clone('ground') as PBRMaterial;
     groundMat.albedoTexture = tex;
+    this.maskTex = canvasTexture(scene, groundMaskOf.get(painted)!);
+    addGroundDetail(groundMat, scene, this.maskTex);
     // meshes built in code wind the other way round from glTF ones in this right-handed scene
     groundMat.backFaceCulling = false;
     const plane = this.terrain();
@@ -867,8 +871,11 @@ export class Scene3D {
     // A pond was filled in: paint the ground over again (into the same texture).
     if (this.groundTex && (this.world.groundRev ?? 0) !== this.groundRev) {
       this.groundRev = this.world.groundRev ?? 0;
-      this.groundTex.getContext().drawImage(paintGround(this.world), 0, 0);
+      const painted = paintGround(this.world);
+      this.groundTex.getContext().drawImage(painted, 0, 0);
       this.groundTex.update();
+      this.maskTex?.getContext().drawImage(groundMaskOf.get(painted)!, 0, 0);
+      this.maskTex?.update();
       this.dressShores();
     }
     this.focus.x = tx;
