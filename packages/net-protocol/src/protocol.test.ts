@@ -113,3 +113,11 @@ describe('playtest admin messages', () => {
     expect(parseClientMessage({ t: 'admin', op: 'skip', hours: 1e9 }).ok).toBe(false);
   });
 });
+
+describe('village shops', () => {
+  it('are commands a LAN client may send; goods that would mint items are not', () => {
+    expect(ok({ t: 'cmd', seq: 1, action: { kind: 'shopBuy', shop: 'mira', item: 'food:bread', qty: 1 } }).ok).toBe(true);
+    expect(ok({ t: 'cmd', seq: 2, action: { kind: 'barter', offer: 'merchant-log' } }).ok).toBe(true);
+    expect(ok({ t: 'cmd', seq: 3, action: { kind: 'receive', goods: { gold: 999 } } }).ok).toBe(false);
+  });
+});

@@ -19,7 +19,7 @@ export const MAX_MESSAGE_CHARS = 4096;
  */
 export const COMMAND_KINDS = [
   'till', 'plant', 'water', 'harvest', 'fertilize',
-  'buy', 'sell',
+  'buy', 'sell', 'shopBuy', 'barter',
   'queue', 'collect', 'cancelJob', 'upgradeStation', 'upgradeTool', 'eat',
   'rent', 'buyLand', 'payRent',
   'claimTask',
@@ -37,6 +37,13 @@ export const COMMAND_KINDS = [
   'autoSeed', 'autoLoad', 'autoPower',
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
+
+/** Never sent: the server places returning nodes itself, and trading moves goods only on the account server (`receive` would mint items). */
+type ServerOnly = 'placeNode' | 'receive' | 'escrow';
+/** Compile-time: fails when a new action is neither a command nor listed as server-only, so it cannot be silently refused in a LAN game. */
+type Unlisted = Exclude<Action['kind'], CommandKind | ServerOnly>;
+const _everyAction: [Unlisted] extends [never] ? true : { unlisted: Unlisted } = true;
+void _everyAction;
 
 export type ClientMessage =
   /** `resume`: a secret the client keeps for this play session; after a dropped connection the server gives the same player back for it. */

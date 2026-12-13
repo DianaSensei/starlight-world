@@ -44,6 +44,10 @@ export function anchorFor(action: Action, content: Content): Anchor | null {
       return { spots: [...npcSpots(content, SEED_SELLER), ...npcSpots(content, SHOPKEEPER)], range: NPC_RANGE };
     case 'sell':
       return at(SHOPKEEPER);
+    case 'shopBuy':
+      return at(content.shopById.get(action.shop)?.npc ?? '');
+    case 'barter':
+      return at(content.barterById.get(action.offer)?.npc ?? '');
     case 'upgradeTool':
       return at(SMITH);
     case 'defeat':
