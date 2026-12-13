@@ -1,3 +1,4 @@
+import { fmtMinutes } from '@starlight/sim/duration';
 import { farmPose } from './farm/farmPose';
 import { RENDER_QUALITIES, type RenderQuality } from '@starlight/runtime/quality';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
@@ -314,7 +315,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       } else if (e.type === 'healed') {
         fxRef.current?.floatText(`+${Math.round(e.hp)} máu`, '#ff8a8a');
       } else if (e.type === 'nodeGone') {
-        flash(`${e.name} đã hết và biến mất. Sẽ mọc lại ở chỗ khác sau khoảng ${e.minutes} phút chơi.`);
+        flash(`${e.name} đã hết và biến mất. Sẽ mọc lại ở chỗ khác sau khoảng ${fmtMinutes(e.minutes)} chơi.`);
       } else if (e.type === 'nodeBack') {
         fxRef.current?.floatText(`${e.name} mới mọc!`, '#9fe39a');
       } else if (e.type === 'chestOpened') {

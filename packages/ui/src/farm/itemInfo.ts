@@ -1,3 +1,4 @@
+import { fmtMinutes } from '@starlight/sim/duration';
 import { dismantleYield, effectTexts, enhancedStat } from '@starlight/sim/combat';
 import { CONTENT, type Rarity } from '@starlight/content/content';
 import { canPlantNow, itemName, itemValue, seedKey, skillLevel, type VillageState } from '@starlight/sim/village';
@@ -61,10 +62,10 @@ export function itemInfo(v: VillageState, key: string): ItemInfo {
     const crop = C.cropById.get(key.slice(5))!;
     const now = canPlantNow(v, crop, C);
     lines.push({ label: 'Gieo', text: seasons(crop.seasons), ok: now });
-    lines.push({ label: 'Lớn', text: `${Math.round(crop.growMinutes)} phút` });
+    lines.push({ label: 'Lớn', text: fmtMinutes(crop.growMinutes) });
     lines.push(
       crop.regrowMinutes
-        ? { label: 'Thu hoạch', text: `nhiều lần: ra quả lại mỗi ${Math.round(crop.regrowMinutes)} phút, tới khi hết mùa của nó` }
+        ? { label: 'Thu hoạch', text: `nhiều lần: ra quả lại mỗi ${fmtMinutes(crop.regrowMinutes)}, tới khi hết mùa của nó` }
         : { label: 'Thu hoạch', text: 'một lần, rồi gieo lại' },
     );
     lines.push({ label: 'Cho ra', text: `${crop.name} · giá gốc ${crop.sellPrice}` });

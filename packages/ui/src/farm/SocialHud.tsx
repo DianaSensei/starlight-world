@@ -1,3 +1,4 @@
+import { fmtMinutes } from '@starlight/sim/duration';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { GAME_MONO } from '../fonts';
 import { chip, panel } from '../ItemTooltip';
@@ -946,7 +947,7 @@ function statusRows(v: VillageState): StatusRow[] {
   const rows: StatusRow[] = [];
   let grp = 'Nông trại';
   rows.push({ group: grp, icon: '🌾', label: 'Ruộng', value: `${ripe} chín · ${growing} đang lớn`, tone: ripe ? 'good' : undefined });
-  if (growing) rows.push({ group: grp, icon: '⏱️', label: 'Chín tiếp', value: `${Math.max(1, Math.ceil(soonest))} phút` });
+  if (growing) rows.push({ group: grp, icon: '⏱️', label: 'Chín tiếp', value: fmtMinutes(soonest) });
   if (dry || empty) rows.push({ group: grp, icon: '💧', label: 'Cần làm', value: [dry ? `${dry} chưa tưới` : '', empty ? `${empty} ô trống` : ''].filter(Boolean).join(' · '), tone: 'warn' });
   grp = 'Xưởng';
   for (const def of C.stations.values()) {
@@ -958,7 +959,7 @@ function statusRows(v: VillageState): StatusRow[] {
     rows.push({ group: grp,
       icon: ({ kitchen: '🍳', forge: '🔨', carpenter: '🪚', sawmill: '🪚', kiln: '🧱', mill: '🌾', smokehouse: '🐟', dairy: '🧀' } as Record<string, string>)[def.id] ?? '🪚',
       label: def.name,
-      value: out ? 'có thành phẩm' : job ? `${st!.queue.length} việc · ${Math.max(1, Math.ceil(job.leftMs / 60_000))} phút` : 'rảnh',
+      value: out ? 'có thành phẩm' : job ? `${st!.queue.length} việc · ${fmtMinutes(job.leftMs / 60_000)}` : 'rảnh',
       tone: out ? 'good' : job ? undefined : 'mute',
     });
   }
