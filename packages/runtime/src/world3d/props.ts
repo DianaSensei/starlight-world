@@ -20,6 +20,7 @@ import { hash2 } from '../sprites';
 import { liteMode } from '../quality';
 import { treeSpecies } from '../treeSpecies';
 import { type PackName } from './assets';
+import { LAND, dugCanvas, dugTile, lilyShape, pebbleShape, reedShape } from './dugWater';
 import { leafCanvas, noticeCanvas, propTextures } from './canvases';
 import { kayKey, natureKey, packKey, type Kit } from './kit';
 import type { Fader, TreeModels } from './treeModels';
@@ -118,6 +119,17 @@ export class PropBuilder {
   }
   private flat = (c: number, rough = 0.88) => this.pal.flat(c, rough);
   private glow = (c: number, s: number) => this.pal.glow(c, s);
+  private readonly shoreMats = new Map<number, PBRMaterial>();
+  /** A flat colour seen from both sides, as a blade is. */
+  private shoreMat(c: number): PBRMaterial {
+    let m = this.shoreMats.get(c);
+    if (!m) {
+      m = this.flat(c, 1).clone('shore') as PBRMaterial;
+      m.backFaceCulling = false;
+      this.shoreMats.set(c, m);
+    }
+    return m;
+  }
   private tex = (name: keyof typeof this.T, key: string, repeat = 1, tint = 0xffffff, rough = 0.85) => this.pal.textured(this.T[name], key, repeat, tint, rough);
 
   private readonly noticeCards: HTMLCanvasElement[] = [];
@@ -406,32 +418,36 @@ export class PropBuilder {
         break;
       case 'pond':
       case 'lake': {
-        // Dug water, tile by tile: an earth rim only on the edges that face dry land, so ponds built side by side become one pond.
+        // Dug water, tile by tile: a bank only on the edges that face dry land, so ponds built side by side become one pond.
         const dug = p.dug ?? new Set<string>();
-        const R = 0.15;
         for (let j = 0; j < p.h; j++) {
           for (let i = 0; i < p.w; i++) {
             const gx = p.x + i;
             const gy = p.y + j;
             const ox = i - (p.w - 1) / 2;
             const oz = j - (p.h - 1) / 2;
-            const fw = !dug.has(`${gx - 1},${gy}`);
-            const fe = !dug.has(`${gx + 1},${gy}`);
-            const fn = !dug.has(`${gx},${gy - 1}`);
-            const fs = !dug.has(`${gx},${gy + 1}`);
-            const wx = 1.02 - (fw ? R : 0) - (fe ? R : 0);
-            const wz = 1.02 - (fn ? R : 0) - (fs ? R : 0);
-            put(box(wx, 0.05, wz), flat(0x3f86c9, 0.2), ox + ((fw ? R : 0) - (fe ? R : 0)) / 2, 0.075, oz + ((fn ? R : 0) - (fs ? R : 0)) / 2, { shadow: false });
-            put(box(0.96, 0.05, 0.96), flat(0x5a3f26, 0.95), ox, 0.025, oz, { shadow: false });
-            if (fw) put(box(R, 0.1, 1), flat(0x6a4a2e, 0.95), ox - 0.5 + R / 2, 0.05, oz);
-            if (fe) put(box(R, 0.1, 1), flat(0x6a4a2e, 0.95), ox + 0.5 - R / 2, 0.05, oz);
-            if (fn) put(box(1, 0.1, R), flat(0x6a4a2e, 0.95), ox, 0.05, oz - 0.5 + R / 2);
-            if (fs) put(box(1, 0.1, R), flat(0x6a4a2e, 0.95), ox, 0.05, oz + 0.5 - R / 2);
-            const h = hash2(gx, gy);
-            if (h < (p.kind === 'lake' ? 0.5 : 0.3) && (fw || fe || fn || fs)) {
-              const sx = fw ? -0.4 : fe ? 0.4 : (h - 0.15) * 2 - 0.3;
-              const sz = fn ? -0.4 : fs ? 0.4 : (h - 0.15) * 2 - 0.3;
-              put(sphere(0.11), flat(0x9a9a94, 0.9), ox + sx * (fw || fe ? 1 : 0.6), 0.1, oz + sz * (fn || fs ? 1 : 0.6), { sy: 0.6 });
+            const mask =
+              (dug.has(`${gx - 1},${gy}`) ? 0 : LAND.west) |
+              (dug.has(`${gx + 1},${gy}`) ? 0 : LAND.east) |
+              (dug.has(`${gx},${gy - 1}`) ? 0 : LAND.north) |
+              (dug.has(`${gx},${gy + 1}`) ? 0 : LAND.south);
+            put(dugTile, this.pal.textured(dugCanvas(mask), `dug${mask}`, 1, 0xffffff, 0.6, true), ox, 0.025, oz, { shadow: false });
+            if (!mask) continue;
+            const h = Math.floor(hash2(gx, gy) * 1000);
+            const sides = ([[LAND.west, -1, 0], [LAND.east, 1, 0], [LAND.north, 0, -1], [LAND.south, 0, 1]] as const).filter((q) => mask & q[0]);
+            const [, dx, dz] = sides[h % sides.length];
+            const along = ((h >> 2) % 10) / 20 - 0.25;
+            const at = (out: number): [number, number] => [ox + dx * out + (dz ? along : 0), oz + dz * out + (dx ? along : 0)];
+            const roll = h % 100;
+            if (roll < (p.kind === 'lake' ? 45 : 30)) {
+              const [x, z] = at(0.34);
+              put(reedShape, this.shoreMat(0x5c8a34), x, 0.02, z, { ry: h % 7, shadow: false });
+            } else if (roll < 65) {
+              const [x, z] = at(0.4);
+              put(pebbleShape, this.shoreMat(0x9a968a), x, 0.02, z, { ry: h % 7 });
+            } else if (roll < 80) {
+              const [x, z] = at(0.02);
+              put(lilyShape, this.shoreMat(0x4f8c3c), x, 0.02, z, { ry: h % 7, shadow: false });
             }
           }
         }
