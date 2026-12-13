@@ -57,3 +57,5 @@ Notes:
 | Own road surfaces `packages/runtime/src/ground/road_{cobble,planks,brick,flagstone}.webp` (drawn top-down with FLUX.2 klein through AssetFurnace, cut into seamless tiles) | made for this project (this repository) | own output of the model; its licence terms for outputs to be confirmed | to confirm | created 2026-12-12 |
 
 Repainted 2026-12-13: the models that carried normal and metallic-roughness maps had them removed, and their colour pictures were smoothed to a flat matte paint (alpha-cut plants keep their pictures). Hashes quoted above are of the earlier files; `assets/runtime/characters/manifest.json` has the current ones.
+
+`assets/runtime/characters/BoneKing.glb`: our own model (picture FLUX.2 klein, shape Pixal3D through AssetFurnace, 2026-12-13).
