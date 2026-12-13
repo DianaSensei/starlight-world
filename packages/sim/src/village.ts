@@ -231,6 +231,8 @@ export type VillageEvent =
   | { type: 'gathered'; node: string; item: string; qty: number }
   /** A gather job began: the work takes `durMs` and nothing is spent until it completes. */
   | { type: 'gatherStarted'; node: string; durMs: number }
+  /** A neighbour's help for a player with nothing left: seeds to start again. */
+  | { type: 'relief'; crop: string; seeds: number }
   | { type: 'jobDone'; station: string; recipe: string; output: string }
   | { type: 'ate'; key: string; stamina: number }
   | { type: 'rentPaid'; plot: string; amount: number }
@@ -858,18 +860,41 @@ function advanceWork(s: VillageState, ms: number, content: Content, events: Vill
   }
 }
 
+/** Seeds given when there is nothing left to start from. */
+export const RELIEF_SEEDS = 4;
+const SELLABLE = ['crop:', 'res:', 'mat:', 'food:', 'fish:', 'seed:'];
+
+/** A new morning with no seeds, nothing growing, nothing to sell and too little gold for a seed: Pell leaves a few. */
+function giveRelief(s: VillageState, content: Content, events: VillageEvent[]): void {
+  if (!usablePlots(s).length || Object.entries(s.items).some(([k, n]) => n > 0 && SELLABLE.some((p) => k.startsWith(p)))) return;
+  if (usablePlots(s).some((p) => p.tiles.some((t) => t.crop))) return;
+  if (Object.values(s.stations).some((st) => st.queue.length || Object.keys(st.output).length)) return;
+  const crop = content.crops.filter((c) => !c.rare && !c.yields && canPlantNow(s, c, content)).sort((a, b) => a.seedPrice - b.seedPrice)[0];
+  if (!crop || s.gold >= crop.seedPrice) return;
+  s.items[seedKey(crop.id)] = RELIEF_SEEDS;
+  events.push({ type: 'relief', crop: crop.id, seeds: RELIEF_SEEDS });
+}
+
 /**
  * Advances the world by `realMs` of real time: crops grow, stamina returns,
  * days roll over (watering resets, rain waters everything). Processes day by
  * day so watering only boosts the day it was done.
  */
-export function advance(state: VillageState, realMs: number, content: Content): { state: VillageState; events: VillageEvent[] } {
+export function advance(
+  state: VillageState,
+  realMs: number,
+  content: Content,
+  /** `away`: the player was not there. They rest at home: no weather drain, no incidents, and rent is asked for at most once. */
+  opts: { away?: boolean } = {},
+): { state: VillageState; events: VillageEvent[] } {
   if (realMs <= 0) return { state, events: [] };
   const s = cloneState(state);
   const events: VillageEvent[] = [];
   const { rules } = content;
   const perMs = gameMinutesPerRealMs(rules);
   let remaining = realMs;
+  /** Plots already charged while away: later seasons of the same absence are free. */
+  const charged = new Set<string>();
 
   while (remaining > 0) {
     // Real ms until the next midnight.
@@ -895,8 +920,13 @@ export function advance(state: VillageState, realMs: number, content: Content): 
     recoverShopPrices(s, keep);
     {
       const hours = (step * perMs) / 60;
-      const ex = exposure(s, content);
-      const net = rules.stamina.regenPerGameHour * hours - CLIMATE.drainPerDegreePerHour * (ex.deficit + ex.excess) * hours;
+      const regen = rules.stamina.regenPerGameHour * hours;
+      let net = regen;
+      if (!opts.away) {
+        const ex = exposure(s, content);
+        net = regen - CLIMATE.drainPerDegreePerHour * (ex.deficit + ex.excess) * hours;
+        if (ex.area === 'village') net = Math.max(net, regen * CLIMATE.homeRegenShare);
+      }
       s.stamina = Math.max(0, Math.min(rules.stamina.max, s.stamina + net));
     }
     advanceWork(s, step, content, events);
@@ -914,7 +944,7 @@ export function advance(state: VillageState, realMs: number, content: Content): 
       const dry = hazardOn(s.seed, t.day - 1, content)?.dry === true;
       const villageRain = !dry && rainAreas(s.seed, t.day - 1, weather.sky, weatherAreas(content), weather.severe).has('village');
       forEachTile(s, (tile, tx, ty) => (tile.watered = tile.soil === 'tilled' && (villageRain || (!dry && nearWell(wells, tx, ty)))));
-      applyHazard(s, t.day - 1, content, events);
+      if (!opts.away) applyHazard(s, t.day - 1, content, events);
       events.push({ type: 'newDay', day: t.day, season: t.season, weather, rainHere: rainAreas(s.seed, t.day - 1, weather.sky, weatherAreas(content), weather.severe).has('village') });
       // Pens: yesterday's fed animals give their products.
       dailyAnimals(s, t.day - 1, content);
@@ -924,17 +954,24 @@ export function advance(state: VillageState, realMs: number, content: Content): 
         const f = s.market[k]?.factor ?? demandFactor(s, k, content);
         s.market[k] = { factor: Math.max(rules.market.minFactor, f * (1 - rules.market.dropPerUnit) ** qty) };
       });
+      giveRelief(s, content, events);
       // New season: rent is due on every rented plot.
       const season = seasonIndexOf(s.gameMs, content);
       if (season !== seasonIndexOf(s.gameMs - step, content)) {
         for (const p of s.plots) {
           if (p.tenure !== 'rent' || p.paidThrough >= season || p.locked) continue;
           const rent = rentOf(p, content);
+          if (opts.away && charged.has(p.id)) {
+            p.paidThrough = season;
+            continue;
+          }
+          charged.add(p.id);
           if (s.gold >= rent) {
             s.gold -= rent;
             p.paidThrough = season;
             events.push({ type: 'rentPaid', plot: p.id, amount: rent });
-          } else {
+          } else if (!opts.away) {
+            // Never locked while away: the debt waits for the player to be there.
             p.locked = true;
             events.push({ type: 'rentUnpaid', plot: p.id, owed: rentOwed(s, p, content) });
           }
@@ -957,7 +994,7 @@ export function advance(state: VillageState, realMs: number, content: Content): 
 export function catchUp(state: VillageState, nowRealMs: number, content: Content): { state: VillageState; events: VillageEvent[]; awayMs: number } {
   const away = Math.max(0, nowRealMs - state.lastRealMs);
   const counted = Math.min(away, content.rules.time.offlineCapHours * 3_600_000);
-  const r = advance(state, counted, content);
+  const r = advance(state, counted, content, { away: true });
   return { state: { ...r.state, lastRealMs: nowRealMs }, events: r.events, awayMs: counted };
 }
 
@@ -1143,7 +1180,8 @@ function actInner(state: VillageState, action: Action, content: Content): ActRes
     return { ok: false, reason: `Đất bị khoá vì nợ ${rentOwed(state, plot, content)} vàng tiền thuê (vẫn thu hoạch được).` };
   }
   const cost = staminaCost(action.kind, content, state);
-  if (state.stamina < cost) return { ok: false, reason: 'Hết thể lực. Nghỉ một lát (thể lực hồi theo thời gian).' };
+  // Bringing in what already grew is never refused: it is how an exhausted, broke player gets back on their feet.
+  if (state.stamina < cost && action.kind !== 'harvest') return { ok: false, reason: 'Hết thể lực. Nghỉ một lát (thể lực hồi theo thời gian).' };
 
   const s = cloneState(state);
   const tile = tileAt(s, action.x, action.y)!;
@@ -1218,7 +1256,7 @@ function actInner(state: VillageState, action: Action, content: Content): ActRes
       break;
     }
   }
-  s.stamina -= cost;
+  s.stamina = Math.max(0, s.stamina - cost);
   s.actions += 1;
   return { ok: true, state: s, events };
 }

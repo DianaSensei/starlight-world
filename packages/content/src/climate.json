@@ -1,5 +1,5 @@
 {
-  "_comment": "Temperature (°C). base = season average (spring, summer, autumn, winter); area adds an offset per area (village or a region id); night subtracts at full night; rain subtracts where it rains; wobble is the daily ± change. Outside comfort [low, high] after protection (gear `warm` / `cool` effects, plus a hot or warming dish) stamina drains drainPerDegreePerHour per degree per game hour, on top of normal regeneration.",
+  "_comment": "Temperature (°C). base = season average (spring, summer, autumn, winter); area adds an offset per area (village or a region id); night subtracts at full night; rain subtracts where it rains; wobble is the daily ± change. Outside comfort [low, high] after protection (gear `warm` / `cool` effects, plus a hot or warming dish) stamina drains drainPerDegreePerHour per degree per game hour, on top of normal regeneration. In the village it never leaves less than homeRegenShare of that: at home the weather slows a rest down but does not stop it; out in the regions it can drain you.",
   "comfort": [
     10,
     28
@@ -14,6 +14,7 @@
   "rain": -3,
   "wobble": 2,
   "drainPerDegreePerHour": 1.2,
+  "homeRegenShare": 0.5,
   "area": {
     "village": 0,
     "wilds": -2,
