@@ -17,6 +17,8 @@ export interface ClimateRules {
   rain: number;
   wobble: number;
   drainPerDegreePerHour: number;
+  /** Share of normal stamina regeneration that survives any weather in the village. */
+  homeRegenShare: number;
   area: Record<string, number>;
 }
 export const CLIMATE = climateJson as unknown as ClimateRules;

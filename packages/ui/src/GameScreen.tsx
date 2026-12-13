@@ -347,6 +347,8 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         }
       }
     }
+    const help = events.find((e) => e.type === 'relief');
+    if (help && help.type === 'relief') flash(`Pell để lại cho bạn ${help.seeds} hạt ${C.cropById.get(help.crop)!.name.toLowerCase()} để làm lại.`);
     if (ready && !info.awayMs) flash(ready === 1 ? 'Một ô ruộng vừa chín' : `${ready} ô ruộng vừa chín`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
