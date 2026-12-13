@@ -197,7 +197,7 @@ export function buildVillage(): World {
   paint(17, 7, 18, 9, 'dirt');
   paint(6, 18, 10, 18, 'dirt');
   // The pond on the meadow, south-east of the crossroads.
-  const ponds = [{ id: 'pond-1', x0: 17, y0: 15, w: 4, h: 3 }];
+  const ponds = [{ id: 'pond-1', x0: 16, y0: 15, w: 6, h: 4 }];
   for (const p of ponds) for (let y = p.y0; y < p.y0 + p.h; y++) for (let x = p.x0; x < p.x0 + p.w; x++) if (!roundedOff(p, x, y)) ground[y][x] = 'water';
 
   const props: Prop[] = [
@@ -222,7 +222,7 @@ export function buildVillage(): World {
     { kind: 'rock', x: 24, y: 6, w: 1, h: 1, id: 'rock-3' },
     // A grove and a second quarry on the meadow south-east of the crossroads,
     // plus a few trees around the edges: more wood and stone to share.
-    { kind: 'tree', x: 16, y: 18, w: 1, h: 1, id: 'tree-7' },
+    { kind: 'tree', x: 16, y: 22, w: 1, h: 1, id: 'tree-7' },
     { kind: 'tree', x: 17, y: 22, w: 1, h: 1, id: 'tree-8' },
     { kind: 'tree', x: 24, y: 17, w: 1, h: 1, id: 'tree-9' },
     { kind: 'tree', x: 23, y: 21, w: 1, h: 1, id: 'tree-10' },
