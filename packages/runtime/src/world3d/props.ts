@@ -459,9 +459,8 @@ export class PropBuilder {
         put(box(w * 0.985, 0.08, d * 0.985), flat(tier >= 3 ? 0xd8d6d0 : 0xa8a59c, 0.95), 0, hgt + 0.02, 0);
         const h2 = hash2(p.x, p.y);
         for (let i = 0; i < Math.min(4, Math.floor((w * d) / 8) + 1); i++) {
-          const rk = this.kit.models.pick(kayKey('nature'), ['Rock_1_D_Color1', 'Rock_3_A_Color1', 'Rock_2_D_Color1'][(i + Math.floor(h2 * 3)) % 3]);
+          const rk = this.kit.models.fit(natureKey((['rock_a', 'rock_b', 'rock_d'] as const)[(i + Math.floor(h2 * 3)) % 3]), 0.7, 'width', (h2 + i) * 6.28);
           if (!rk) break;
-          rk.root.scaling.setAll(0.5);
           rk.root.position.set((((i * 0.37 + h2) % 1) - 0.5) * (w - 0.6), hgt + 0.04, (((i * 0.61 + h2 * 2) % 1) - 0.5) * (d - 0.6));
           rk.root.parent = root;
         }
