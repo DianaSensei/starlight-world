@@ -148,6 +148,9 @@ interface Props {
   onTalk(npc: Npc): void;
 }
 
+/** How tall each workshop's model stands (as built in world3d/props.ts), for pointing at it; others count as 1.6. */
+const BUILDING_HEIGHT: Partial<Record<string, number>> = { anvil: 0.7, workbench: 0.95, kiln: 1.2, sawmill: 1.3, stove: 1.35, forge: 1.7, mill: 2.2 };
+
 /**
  * The game view: owns the frame loop and the player's live position. React
  * state is only touched on discrete events (stopped moving, picked up loot,
@@ -976,14 +979,17 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         if (best) return { x: best.x, y: best.y };
         // Workshops: pointing at any part of the building (its footprint or its raised body) picks it.
         // The auto-farm machine stands among the crops: pointing at its body picks it, not the tile behind it.
-        const pickables = [...world.stations, ...world.structures.filter((q) => CONTENT.building.buildables[q.kind]?.inPlot).map((q) => ({ id: q.kind, x: q.x, y: q.y }))];
+        // Farm soil wins over a building beside it: its raised body would cover the tiles behind.
+        const under = renderer.screenToTile(mx, my);
+        const onSoil = world.parcels.some((q) => Math.round(under.x) >= q.x0 && Math.round(under.x) < q.x0 + q.w && Math.round(under.y) >= q.y0 && Math.round(under.y) < q.y0 + q.h);
+        const pickables = [...world.stations, ...world.structures.filter((q) => CONTENT.building.buildables[q.kind]?.inPlot).map((q) => ({ id: q.kind, x: q.x, y: q.y }))].filter((q) => !onSoil || world.structures.some((m) => m.x === q.x && m.y === q.y && CONTENT.building.buildables[m.kind]?.inPlot));
         for (const stn of pickables) {
           const body = [...world.props, ...world.structures].find((q) => q.x === stn.x && q.y === stn.y);
           if (!body || body.hidden) continue;
           const pts: Vec2[] = [];
           for (const [cx, cy] of [[body.x - 0.5, body.y - 0.5], [body.x + body.w - 0.5, body.y - 0.5], [body.x + body.w - 0.5, body.y + body.h - 0.5], [body.x - 0.5, body.y + body.h - 0.5]]) {
             const g = renderer.tileToView(cx, cy);
-            pts.push(g, { x: g.x, y: g.y - 1.6 * ELEV_PX * getZoom() });
+            pts.push(g, { x: g.x, y: g.y - (BUILDING_HEIGHT[body.kind] ?? 1.6) * ELEV_PX * getZoom() });
           }
           const hull = convexHull(pts);
           let inside = hull.length > 2;
