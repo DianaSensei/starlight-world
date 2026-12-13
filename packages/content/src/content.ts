@@ -342,6 +342,10 @@ export interface WorldRules {
   regions: RegionDef[];
   trails: [number, number, number, number][];
   ponds: [number, number, number, number][];
+  /** Streams: a polyline and its width in tiles. */
+  rivers?: { width: number; path: [number, number][] }[];
+  /** Rectangles [x0, y0, x1, y1] where water gets a plank bridge. */
+  crossings?: [number, number, number, number][];
   /** Stepped rock massifs: [x, y, w, h, tier]; stacked rectangles make terraces. Nobody can walk on them. */
   cliffs?: [number, number, number, number, number][];
   /** Smooth hills (and hollows if negative): [centre x, centre y, radius x, radius y, height in tiles]. */

@@ -148,7 +148,7 @@ export function generateRegions(ground: Ground[][], props: Prop[], rules: WorldR
   };
   for (const [x, y, w, h] of rules.ponds) hold(x - 1, y - 1, x + w, y + h);
   for (const g of rules.gates) hold(g.x0, g.y0, g.x1, g.y1);
-  hold(26, 0, 27, height - 1);
+  hold(26, 0, 29, height - 1);
   hold(0, 0, 29, 35);
   const far = distanceFrom(width, height, anchors);
   // Trails: dirt, one tile wide, meandering where nothing holds them. The push is one field over the whole
@@ -179,29 +179,75 @@ export function generateRegions(ground: Ground[][], props: Prop[], rules: WorldR
       if (!last) (last = [tx, ty], step(tx, ty));
     }
   }
-  // The river (x 26-27) runs the whole height and is not painted over by regions or trails;
+  // The main river (x 26-29) runs the whole height and is not painted over by regions or trails;
   // the southern bridge (rows 95-97, behind its own gate) is the one way across down there.
-  for (let y = 0; y < height; y++) for (const x of [26, 27]) if (ground[y][x] !== 'bridge') ground[y][x] = y >= 95 && y <= 97 ? 'bridge' : 'water';
-  // Its banks wander a tile or two (the east one into the wilds), away from both bridges.
+  for (let y = 0; y < height; y++) for (let x = 26; x <= 29; x++) if (ground[y][x] !== 'bridge') ground[y][x] = y >= 95 && y <= 97 ? 'bridge' : 'water';
+  /** Water other than the main bed: generated props keep a bank's width from it. */
+  const water = new Set<string>();
+  const flood = (x: number, y: number) => {
+    ground[y][x] = 'water';
+    water.add(`${x},${y}`);
+  };
+  // A pond's fishing spot is its top-left tile: a stream or the river's bank that runs past the pond leaves dry land up-left of it.
+  const landing = (x: number, y: number) => rules.ponds.some(([px, py]) => x >= px - 2 && x <= px && y >= py - 2 && y <= py);
+  // Its banks wander a few tiles (the east one into the wilds, the west one south of the village), away from both bridges.
   const bank = noise(SEED ^ 0x2468);
   for (let y = 0; y < height; y++) {
     if ((y >= 8 && y <= 16) || (y >= 93 && y <= 99)) continue;
-    const reach = bank(y / 5, 0.5);
-    for (let x = 28; x <= (reach > 0.72 ? 29 : reach > 0.48 ? 28 : 27); x++) {
-      if (crowds(x, y) || trail.has(`${x},${y}`)) break;
-      ground[y][x] = 'water';
+    const east = bank(y / 6, 0.5);
+    for (let x = 30; x <= (east > 0.68 ? 31 : east > 0.42 ? 30 : 29); x++) {
+      if (crowds(x, y) || landing(x, y) || trail.has(`${x},${y}`)) break;
+      flood(x, y);
     }
-    // South of the village the west bank wanders too.
-    if (y >= 36 && bank(y / 4, 9.5) > 0.55 && !crowds(25, y) && !trail.has(`25,${y}`)) ground[y][25] = 'water';
+    const west = bank(y / 5, 9.5);
+    if (y >= 40) for (let x = 25; x >= (west > 0.68 ? 23 : west > 0.45 ? 24 : west > 0.3 ? 25 : 26); x--) {
+      if (crowds(x, y) || landing(x, y) || trail.has(`${x},${y}`)) break;
+      flood(x, y);
+    }
+  }
+  // Streams: each follows its line, swaying and swelling, and fills what is not taken. Where a trail or the south road
+  // meets one there is a plank bridge, two tiles wide.
+  const sway = bender(SEED ^ 0x5151, 2.2, 7);
+  const swell = noise(SEED ^ 0x6262);
+  const road = (x: number, y: number) => x >= 11 && x <= 13 && y > 30;
+  const crossed = (x: number, y: number) =>
+    road(x, y) || trail.has(`${x},${y}`) || trail.has(`${x},${y - 1}`) || trail.has(`${x - 1},${y}`) || (rules.crossings ?? []).some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+  // A stream runs up to the black thorns and under them (nobody needs room to stand beside a thorn).
+  const thorn = (x: number, y: number) => x === 39 && y < 40;
+  const crowdsStream = (x: number, y: number) => {
+    if (kept.has(`${x},${y}`)) return true;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (kept.has(`${x + dx},${y + dy}`) && !thorn(x + dx, y + dy)) return true;
+    return false;
+  };
+  for (const r of rules.rivers ?? []) {
+    for (let k = 1; k < r.path.length; k++) {
+      const [ax, ay] = r.path[k - 1];
+      const [bx, by] = r.path[k];
+      const n = Math.ceil(Math.hypot(bx - ax, by - ay) * 3);
+      for (let i = 0; i <= n; i++) {
+        const lx = ax + ((bx - ax) * i) / n;
+        const ly = ay + ((by - ay) * i) / n;
+        const [dx, dy] = sway(lx, ly);
+        const cx = lx + dx;
+        const cy = ly + dy;
+        const half = r.width / 2 + (swell(lx / 4, ly / 4) - 0.5) * 1.6;
+        for (let y = Math.floor(cy - half); y <= Math.ceil(cy + half); y++) {
+          for (let x = Math.floor(cx - half); x <= Math.ceil(cx + half); x++) {
+            if (x < 0 || y < 0 || x >= width || y >= height || Math.hypot(x - cx, y - cy) > half) continue;
+            if ((x <= 25 && y <= 35) || ground[y][x] === 'bridge' || crowdsStream(x, y) || landing(x, y)) continue;
+            if (crossed(x, y)) ground[y][x] = 'bridge';
+            else flood(x, y);
+          }
+        }
+      }
+    }
   }
   // Ponds.
   const ponds: Generated['ponds'] = [];
-  const water = new Set<string>();
   const shore = noise(SEED ^ 0x1357);
   rules.ponds.forEach(([x, y, w, h], i) => {
     const pour = (tx: number, ty: number) => {
-      ground[ty][tx] = 'water';
-      water.add(`${tx},${ty}`);
+      if (ground[ty][tx] !== 'bridge') flood(tx, ty);
     };
     for (let ty = y; ty < y + h; ty++) for (let tx = x; tx < x + w; tx++) if (!roundedOff({ x0: x, y0: y, w, h }, tx, ty)) pour(tx, ty);
     // Bulges into the ring around it, so the shore is not a ruled line.
@@ -209,7 +255,7 @@ export function generateRegions(ground: Ground[][], props: Prop[], rules: WorldR
       const side = tx >= x && tx < x + w;
       const end = ty >= y && ty < y + h;
       if (side === end || tx < 0 || ty < 0 || tx >= width || ty >= height) continue; // inside, or a diagonal corner
-      if (shore(tx / 2.2, ty / 2.2) > 0.56 && !crowds(tx, ty) && !trail.has(`${tx},${ty}`)) pour(tx, ty);
+      if (shore(tx / 2.2, ty / 2.2) > 0.56 && !crowds(tx, ty) && !landing(tx, ty) && !trail.has(`${tx},${ty}`)) pour(tx, ty);
     }
     ponds.push({ id: `pond-${i + 2}`, x0: x, y0: y, w, h });
   });
@@ -271,36 +317,46 @@ export function generateRegions(ground: Ground[][], props: Prop[], rules: WorldR
   }
   // Nothing may be walled in: flood outwards from the trails over free tiles, and drop any
   // generated prop that has no reachable neighbour (a gatherable node nobody could stand next to).
-  const seen = new Set<string>();
-  const queue: [number, number][] = [];
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (ground[y][x] === 'dirt' && !dirtPatch.has(`${x},${y}`) && !occupied.has(`${x},${y}`)) (queue.push([x, y]), seen.add(`${x},${y}`));
-  while (queue.length) {
-    const [x, y] = queue.pop()!;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const ny = y + dy;
-      const k = `${nx},${ny}`;
-      if (nx < 0 || ny < 0 || nx >= width || ny >= height || seen.has(k) || occupied.has(k) || water.has(k) || ground[ny][nx] === 'water') continue; // the river is no way across
-      seen.add(k);
-      queue.push([nx, ny]);
-    }
-  }
-  for (let i = props.length - 1; i >= 0; i--) {
-    const p = props[i];
-    const generated = !!p.id && /-g\d+$/.test(p.id);
-    const decor = !p.id && (p.kind === 'tree' || p.kind === 'deadtree') && p.x >= 40;
-    if (!generated && !decor) continue;
-    let reach = false;
-    let pocket = false;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dy) continue;
-        const k = `${p.x + dx},${p.y + dy}`;
-        if (seen.has(k)) reach = true;
-        else if (!occupied.has(k) && !water.has(k) && p.x + dx >= 0 && p.x + dx < width && p.y + dy >= 0 && p.y + dy < height) pocket = true; // a free tile next to it that nobody can reach
+  /** Set dressing is solid too: it can close a pocket as well as any rock. */
+  const dressed = new Set(decorTiles().map((t) => `${t.x},${t.y}`));
+  // What is dropped frees its tile, which may itself be a pocket: look again until nothing changes.
+  for (let dropped = true; dropped; ) {
+    dropped = false;
+    const seen = new Set<string>();
+    const queue: [number, number][] = [];
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (ground[y][x] === 'dirt' && !dirtPatch.has(`${x},${y}`) && !occupied.has(`${x},${y}`)) (queue.push([x, y]), seen.add(`${x},${y}`));
+    while (queue.length) {
+      const [x, y] = queue.pop()!;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        const k = `${nx},${ny}`;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height || seen.has(k) || occupied.has(k) || dressed.has(k) || water.has(k) || ground[ny][nx] === 'water') continue; // the river is no way across
+        seen.add(k);
+        queue.push([nx, ny]);
       }
     }
-    if ((!reach || pocket) && !trail.has(`${p.x},${p.y}`)) props.splice(i, 1);
+    for (let i = props.length - 1; i >= 0; i--) {
+      const p = props[i];
+      const generated = !!p.id && /-g\d+$/.test(p.id);
+      const decor = !p.id && (p.kind === 'tree' || p.kind === 'deadtree') && p.x >= 40;
+      if (!generated && !decor) continue;
+      let reach = false;
+      let pocket = false;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const k = `${p.x + dx},${p.y + dy}`;
+          if (seen.has(k)) reach = true;
+          else if (!occupied.has(k) && !dressed.has(k) && !water.has(k) && p.x + dx >= 0 && p.x + dx < width && p.y + dy >= 0 && p.y + dy < height) pocket = true; // a free tile next to it that nobody can reach
+        }
+      }
+      if ((!reach || pocket) && !trail.has(`${p.x},${p.y}`)) {
+        props.splice(i, 1);
+        occupied.delete(`${p.x},${p.y}`);
+        dropped = true;
+      }
+    }
   }
   return { regionAt, ponds };
 }

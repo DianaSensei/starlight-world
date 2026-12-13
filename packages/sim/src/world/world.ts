@@ -170,7 +170,7 @@ export function clickableNear(world: World, x: number, y: number, except?: strin
 export const MARKET_COUNTER = { x: [21, 22, 23], y: 14 } as const;
 
 export function buildVillage(): World {
-  // The village is x 0–25; a river (26–27) with the stone bridge on the east
+  // The village is x 0–25; a river (26–29) with the stone bridge on the east
   // road; the wilds beyond (28–), with the deep woods behind black thorns.
   const width = CONTENT.world.width;
   const height = CONTENT.world.height;
@@ -185,8 +185,8 @@ export function buildVillage(): World {
   paint(0, 10, 25, 14, 'stone');
   // River and bridge; the wilds and their trail; the ember eater's ashen lair.
   paint(28, 0, width - 1, height - 1, 'wild'); // regions below repaint most of it
-  paint(26, 0, 27, height - 1, 'water'); // the river runs the whole height
-  paint(26, 10, 27, 14, 'bridge');
+  paint(26, 0, 29, height - 1, 'water'); // the river runs the whole height
+  paint(26, 10, 29, 14, 'bridge');
   paint(31, 4, 36, 4, 'dirt');
   paint(31, 5, 31, 11, 'dirt');
   paint(28, 12, 46, 12, 'dirt');
@@ -257,17 +257,17 @@ export function buildVillage(): World {
     // ── The wilds ──
     { kind: 'camp', x: 35, y: 5, w: 2, h: 1, id: 'camp' },
     { kind: 'lair', x: 45, y: 12, w: 1, h: 1 },
-    { kind: 'tree', x: 30, y: 3, w: 1, h: 1, id: 'tree-15' },
+    { kind: 'tree', x: 33, y: 2, w: 1, h: 1, id: 'tree-15' },
     { kind: 'tree', x: 33, y: 8, w: 1, h: 1, id: 'tree-16' },
-    { kind: 'tree', x: 29, y: 17, w: 1, h: 1, id: 'tree-17' },
+    { kind: 'tree', x: 32, y: 17, w: 1, h: 1, id: 'tree-17' },
     { kind: 'tree', x: 34, y: 21, w: 1, h: 1, id: 'tree-18' },
     { kind: 'tree', x: 36, y: 15, w: 1, h: 1, id: 'tree-19' },
     { kind: 'ore', x: 32, y: 18, w: 1, h: 1, id: 'ore-1' },
     { kind: 'ore', x: 37, y: 9, w: 1, h: 1, id: 'ore-2' },
-    { kind: 'ore', x: 30, y: 23, w: 1, h: 1, id: 'ore-3' },
+    { kind: 'ore', x: 33, y: 23, w: 1, h: 1, id: 'ore-3' },
     { kind: 'ore', x: 43, y: 4, w: 1, h: 1, id: 'ore-4' },
     { kind: 'ore', x: 44, y: 20, w: 1, h: 1, id: 'ore-5' },
-    { kind: 'bush', x: 29, y: 7, w: 1, h: 1, id: 'herb-3' },
+    { kind: 'bush', x: 33, y: 7, w: 1, h: 1, id: 'herb-3' },
     { kind: 'bush', x: 35, y: 18, w: 1, h: 1, id: 'herb-4' },
     { kind: 'bush', x: 33, y: 14, w: 1, h: 1, id: 'herb-5' },
     { kind: 'bush', x: 41, y: 17, w: 1, h: 1, id: 'herb-6' },
@@ -300,8 +300,8 @@ export function buildVillage(): World {
     { id: 'fisher', name: 'Pip', x: 20, y: 19, body: '#3d6fb5', hair: '#c9a64a' },
     { id: 'lira', name: 'Lira', x: 14, y: 28, body: '#9a6a3a', hair: '#5a3a22' },
     { id: 'zeph', name: 'Zeph', x: 11, y: 17, body: '#4a4a6a', hair: '#cfd2c4' },
-    { id: 'valdor', name: 'Valdor', x: 29, y: 6, body: '#6a2a2a', hair: '#2b1d14' },
-    { id: 'rook', name: 'Rook', x: 30, y: 8, body: '#4a5a4a', hair: '#2b1d14' },
+    { id: 'valdor', name: 'Valdor', x: 32, y: 6, body: '#6a2a2a', hair: '#2b1d14' },
+    { id: 'rook', name: 'Rook', x: 33, y: 9, body: '#4a5a4a', hair: '#2b1d14' },
     { id: 'veyra', name: 'Veyra', x: 55, y: 27, body: '#2f5a3a', hair: '#9fe0a0' },
     { id: 'neris', name: 'Neris', x: 50, y: 60, body: '#4a6a5a', hair: '#2a4a3a' },
     { id: 'naiya', name: 'Naiya', x: 46, y: 48, body: '#3a5a7a', hair: '#6a9a8a' },
@@ -337,7 +337,7 @@ export function buildVillage(): World {
   // Water is not walked on: ponds, and the river (except on the bridges).
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (ground[y][x] === 'water') blocked[y][x] = true;
   const gates: Gate[] = [
-    { x0: 26, y0: 10, x1: 27, y1: 14, stage: 1, label: 'Cầu đá · mở khi xong chương của Lira' },
+    { x0: 26, y0: 10, x1: 29, y1: 14, stage: 1, label: 'Cầu đá · mở khi xong chương của Lira' },
     { x0: 39, y0: 11, x1: 39, y1: 13, stage: 2, label: 'Bụi gai đen · tan khi qua đêm đầu tiên' },
     ...CONTENT.world.gates,
   ];
