@@ -1,6 +1,7 @@
 import { fmtMinutesShort } from '@starlight/sim/duration';
 import type { Hazard, Monster } from '@starlight/sim/world/monsters';
-import { ELEMENT, drawHazards, elementOf } from './bossFx';
+import { ELEMENT, drawPoolMotes, elementOf } from './bossFx';
+import { drawHazards, drawTelegraph } from './world3d/combatGround';
 import { realHeightOf } from './world3d/people';
 import { roundRectPath } from './roundRect';
 import type { Chest } from './chests';
@@ -267,6 +268,8 @@ export class Renderer {
   private otherMotion = new Map<string, OtherMotion>();
   private pickups: Tween<PickupFx>[] = [];
   private floats: Tween<FloatFx>[] = [];
+  /** The health each monster's bar is still draining down from. */
+  private readonly hpTrail = new WeakMap<Monster, number>();
   private clicks: Tween<Vec2>[] = [];
   private labels = new Map<string, Sprite>();
   private occ: { x: number; y: number; w: number; h: number; H: number }[] = [];
@@ -850,14 +853,14 @@ export class Renderer {
           const m = st.monsters![d.index];
           const sp = tileToScreen(m.x, m.y);
           ctx.globalAlpha = m.state === 'dead' ? Math.max(0, m.t / 0.6) : 1;
-          if (m.state === 'windup' && m.atk) this.drawTelegraph(ctx, m, X, Y, st.time);
+          if (m.state === 'windup' && m.atk && st.farm) drawTelegraph(sc3.ground, m, st.farm.content.combat.monsters[m.kind]);
           const mscale = st.farm?.content.combat.monsters[m.kind].scale ?? 1;
           {
             const mdef = st.farm?.content.combat.monsters[m.kind];
             const aiming = m.state === 'windup' || m.state === 'act';
             // A slime is a dome with a face on one side: turned away it looks like a broken model, so it keeps facing the camera's half.
             const eye = (mdef?.sprite ?? m.kind) === 'slime' ? unrotateDelta(1, 1) : null;
-            sc3.character(`mon:${m.id}`, `${m.kind}:${sc3.monsterSig(m.kind)}`, sc3.monster(m.kind, mdef?.sprite ?? m.kind, mscale), m.x, m.y, { time: st.time + m.id, moving: m.state === 'chase' || m.state === 'act' || m.state === 'recover' && m.kx !== 0, phase: m.phase / 4, speed: 1, state: m.state, atk: m.atk?.type, flash: m.hitT > 0 ? 'hit' : (m.state === 'windup' || (m.state === 'act' && m.atk?.type === 'charge')) && Math.floor(st.time * 4) % 2 === 0 ? 'wind' : 'none' }, { look: aiming ? { x: m.ax, y: m.ay } : m.state === 'dead' || m.state === 'idle' ? null : { x: st.player.x, y: st.player.y }, shadow: 0.45 * Math.max(1, mscale * 0.9), lift: m.state === 'act' && m.atk?.type === 'pounce' ? Math.sin((1 - Math.max(0, m.t) / 0.18) * Math.PI) * 0.8 : 0, scale: m.state === 'dead' ? Math.max(0.01, m.t / 0.6) : 1, face: eye ? { yaw: Math.atan2(eye.x, eye.y), spread: Math.PI / 4 } : undefined });
+            sc3.character(`mon:${m.id}`, `${m.kind}:${sc3.monsterSig(m.kind)}`, sc3.monster(m.kind, mdef?.sprite ?? m.kind, mscale), m.x, m.y, { time: st.time + m.id, moving: m.state === 'chase' || m.state === 'act' || m.state === 'recover' && m.kx !== 0, phase: m.phase / 4, speed: 1, state: m.state, atk: m.atk?.type, flash: m.hitT > 0.1 ? 'hit' : m.state === 'windup' || (m.state === 'act' && m.atk?.type === 'charge') ? 'wind' : 'none' }, { look: aiming ? { x: m.ax, y: m.ay } : m.state === 'dead' || m.state === 'idle' ? null : { x: st.player.x, y: st.player.y }, shadow: 0.45 * Math.max(1, mscale * 0.9), lift: m.state === 'act' && m.atk?.type === 'pounce' ? Math.sin((1 - Math.max(0, m.t) / 0.18) * Math.PI) * 0.8 : 0, scale: m.state === 'dead' ? Math.max(0.01, m.t / 0.6) : 1 + Math.max(0, m.hitT) * 0.55, face: eye ? { yaw: Math.atan2(eye.x, eye.y), spread: Math.PI / 4 } : undefined });
           }
           ctx.globalAlpha = 1;
           if (m.state === 'dead') break;
@@ -877,19 +880,39 @@ export class Renderer {
           const top = ((def?.boss ? 104 : m.kind === 'wraith' ? 52 : 36) * (def?.scale && !def.boss ? def.scale : def?.boss ? Math.max(1, (def.scale ?? 1) * 0.75) : 1) * getZoom() + TAG_GAP) * S;
           const focused = st.focusMonster === m;
           if (m.hp < m.maxHp || focused || def?.boss) {
-            const w = (def?.boss ? 60 : 28) * S;
+            const w = (def?.boss ? 72 : 38) * S;
+            const h = (def?.boss ? 6 : 4) * S;
             const bx = X(sp.x) - w / 2;
             const by = Y(sp.y) - top;
+            const now = Math.max(0, m.hp / m.maxHp);
+            const trail = Math.max(now, (this.hpTrail.get(m) ?? 1) - st.dt * 0.6);
+            this.hpTrail.set(m, trail);
             ctx.fillStyle = 'rgba(10,6,6,0.85)';
-            ctx.fillRect(bx - S, by - S, w + 2 * S, 5 * S);
+            ctx.fillRect(bx - S, by - S, w + 2 * S, h + 2 * S);
+            ctx.fillStyle = '#ffe2a8';
+            ctx.fillRect(bx, by, w * trail, h);
             ctx.fillStyle = m.enraged ? '#ff7a2a' : '#e04848';
-            ctx.fillRect(bx, by, w * Math.max(0, m.hp / m.maxHp), 3 * S);
+            ctx.fillRect(bx, by, w * now, h);
             if (m.bleedT > 0) {
               ctx.fillStyle = '#ff2d2d';
-              ctx.fillRect(bx, by + 4 * S, w * Math.min(1, m.bleedT / 4), S);
+              ctx.fillRect(bx, by + h + S, w * Math.min(1, m.bleedT / 4), S);
             }
           }
-          if (focused) this.strokeTile(ctx, X, Y, { x: Math.round(m.x), y: Math.round(m.y) }, 'rgba(255,110,90,0.9)');
+          if (focused) {
+            // The target: four turning brackets on the ground around its feet.
+            const r = 0.42 * Math.max(1, mscale * 0.9);
+            for (let i = 0; i < 4; i++) sc3.ground.ring(m.x, m.y, r, r + 0.1, [255, 214, 120], 0.95, st.time * 1.6 + (i * Math.PI) / 2, st.time * 1.6 + (i * Math.PI) / 2 + 0.85);
+          }
+          if (focused && !def?.boss && m.state !== 'windup' && m.state !== 'stagger') {
+            ctx.font = `bold ${11 * this.textScale}px ${GAME_MONO}`;
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = 'rgba(10,6,6,0.9)';
+            ctx.lineWidth = 3 * S;
+            ctx.fillStyle = '#ffd9a0';
+            const name = st.farm?.content.combat.monsters[m.kind].name ?? m.kind;
+            ctx.strokeText(name, X(sp.x), Y(sp.y) - top - 8 * S);
+            ctx.fillText(name, X(sp.x), Y(sp.y) - top - 8 * S);
+          }
           if (m.state === 'stagger') {
             ctx.font = `bold ${12 * this.textScale}px ${GAME_MONO}`;
             ctx.textAlign = 'center';
@@ -903,14 +926,15 @@ export class Renderer {
             ctx.fillStyle = `rgb(${elementOf(m.atk)?.rgb ?? style.rgb})`;
             ctx.strokeStyle = 'rgba(10,6,6,0.9)';
             ctx.lineWidth = 3 * S;
-            const label = `${style.icon} ${m.atk?.name ?? style.name}`;
+            const label = def?.boss ? `${style.icon} ${m.atk?.name ?? style.name}` : '!';
             ctx.strokeText(label, X(sp.x), Y(sp.y) - top - 8 * S);
             ctx.fillText(label, X(sp.x), Y(sp.y) - top - 8 * S);
           }
           break;
         }
         case 13: {
-          drawHazards(ctx, st.hazards!, X, Y, S, st.time);
+          drawHazards(sc3.ground, st.hazards!, st.time);
+          drawPoolMotes(ctx, st.hazards!, X, Y, S, st.time);
           break;
         }
         case 11: {
@@ -1016,6 +1040,7 @@ export class Renderer {
       sc3.setSeason(this.env.season);
       sc3.working = st.work ?? null;
       try {
+        this.cfx.drawGround(sc3.ground);
         sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, getViewAngle());
         this.render3dFails = 0;
       } catch (e) {
@@ -1174,174 +1199,7 @@ export class Renderer {
     const sc3 = this.scene3d!;
     const pl = st.player;
     const p = st.pose;
-    sc3.character('player', `player:${st.weapon ?? ''}:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: PLAYER, weapon: st.weapon }), pl.x, pl.y, { time: st.time, moving: stepping, phase: pl.phase, speed: pl.speed, pose: p, guard: (st.buffs?.guard ?? 0) > 0 || (st.buffs?.parry ?? 0) > 0, flash: p?.kind === 'hurt' && p.k < 0.4 ? 'hit' : 'none' }, { heading: pl.heading });
-  }
-
-  /** The danger area of the attack a monster is winding up; it fills as the blow nears. */
-  private drawTelegraph(ctx: CanvasRenderingContext2D, m: Monster, X: (n: number) => number, Y: (n: number) => number, time: number): void {
-    const a = m.atk!;
-    const S = this.scale;
-    const k = 1 - Math.max(0, m.t) / (m.wt || 1);
-    const at = (x: number, y: number) => {
-      const p = tileToScreen(x, y);
-      return [X(p.x), Y(p.y)] as const;
-    };
-    const rgb = elementOf(a)?.rgb ?? (ATTACK_STYLE[a.type] ?? ATTACK_STYLE.swing).rgb;
-    // light fill: the ring is drawn over the monster's 3D body, so a heavy fill hid the very thing you must watch
-    const fill = `rgba(${rgb},${0.05 + 0.12 * k})`;
-    const edge = `rgba(${rgb},0.95)`;
-    ctx.lineWidth = 1.5 * S;
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = edge;
-    const circle = (cx: number, cy: number, rad: number) => {
-      const rx = rad * (TILE_W / 2) * 1.414 * S * getZoom();
-      const ry = rad * (TILE_H / 2) * 1.414 * S * getZoom();
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx * k, ry * k, 0, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    const def = CONTENT.combat.monsters[m.kind];
-    const range = def?.range ?? 1;
-    switch (a.type) {
-      case 'swing':
-      case 'slam': {
-        const [cx, cy] = at(m.x, m.y);
-        circle(cx, cy, (a.radius ?? range) + 0.35);
-        break;
-      }
-      case 'pounce': {
-        const [x0, y0] = at(m.x, m.y);
-        const dx = m.ax - m.x;
-        const dy = m.ay - m.y;
-        const l = Math.hypot(dx, dy) || 1;
-        const go = Math.min(a.dist ?? 2, l);
-        const lx = m.x + (dx / l) * go;
-        const ly = m.y + (dy / l) * go;
-        const [x1, y1] = at(lx, ly);
-        ctx.setLineDash([5 * S, 4 * S]);
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        circle(x1, y1, (a.radius ?? range + 0.45) + 0.2);
-        break;
-      }
-      case 'charge': {
-        const dx = m.ax - m.x;
-        const dy = m.ay - m.y;
-        const l = Math.hypot(dx, dy) || 1;
-        const ux = dx / l;
-        const uy = dy / l;
-        const len = a.len ?? 4;
-        const hw = (a.width ?? 1) / 2;
-        const px = -uy * hw;
-        const py = ux * hw;
-        const pts = [at(m.x + px, m.y + py), at(m.x + ux * len + px, m.y + uy * len + py), at(m.x + ux * len - px, m.y + uy * len - py), at(m.x - px, m.y - py)];
-        const tracePoly = (f: number) => {
-          ctx.beginPath();
-          const ex = [at(m.x + ux * len * f + px, m.y + uy * len * f + py), at(m.x + ux * len * f - px, m.y + uy * len * f - py)];
-          ctx.moveTo(pts[0][0], pts[0][1]);
-          ctx.lineTo(ex[0][0], ex[0][1]);
-          ctx.lineTo(ex[1][0], ex[1][1]);
-          ctx.lineTo(pts[3][0], pts[3][1]);
-          ctx.closePath();
-        };
-        tracePoly(1);
-        ctx.fill();
-        ctx.stroke();
-        tracePoly(k);
-        ctx.fill();
-        break;
-      }
-      case 'bolt':
-      case 'volley': {
-        const [x0, y0] = at(m.x, m.y);
-        const base = Math.atan2(m.ay - m.y, m.ax - m.x);
-        const n = a.type === 'volley' ? Math.max(2, a.count ?? 3) : 1;
-        const spread = a.spread ?? 0.5;
-        ctx.strokeStyle = `rgba(190,150,255,${0.35 + 0.5 * k})`;
-        ctx.setLineDash([4 * S, 4 * S]);
-        for (let i = 0; i < n; i++) {
-          const ang = n === 1 ? base : base - spread / 2 + (spread * i) / (n - 1);
-          const [x1, y1] = at(m.x + Math.cos(ang) * 5, m.y + Math.sin(ang) * 5);
-          ctx.beginPath();
-          ctx.moveTo(x0, y0);
-          ctx.lineTo(x1, y1);
-          ctx.stroke();
-        }
-        ctx.setLineDash([]);
-        break;
-      }
-      case 'nova': {
-        // The whole reach is shown at once (faint) with the ring's start filling out to it: step out of the band or roll through it.
-        const [cx, cy] = at(m.x, m.y);
-        ctx.setLineDash([6 * S, 5 * S]);
-        circle(cx, cy, a.radius ?? 5);
-        ctx.setLineDash([]);
-        break;
-      }
-      case 'cone': {
-        const reach = (a.radius ?? 4) + 0.35;
-        const base = Math.atan2(m.ay - m.y, m.ax - m.x);
-        const arc = a.arc ?? 1;
-        const edgePts: (readonly [number, number])[] = [];
-        for (let i = 0; i <= 14; i++) edgePts.push(at(m.x + Math.cos(base - arc / 2 + (arc * i) / 14) * reach, m.y + Math.sin(base - arc / 2 + (arc * i) / 14) * reach));
-        const wedge = (f: number) => {
-          const o = at(m.x, m.y);
-          ctx.beginPath();
-          ctx.moveTo(o[0], o[1]);
-          for (const [px, py] of edgePts) ctx.lineTo(o[0] + (px - o[0]) * f, o[1] + (py - o[1]) * f);
-          ctx.closePath();
-        };
-        wedge(1);
-        ctx.fill();
-        ctx.stroke();
-        wedge(k);
-        ctx.fill();
-        break;
-      }
-      case 'rain': {
-        // Where the markers will fall: a loose ring around where you stand now, closing in as the cast ends.
-        const [cx, cy] = at(m.ax, m.ay);
-        ctx.setLineDash([4 * S, 5 * S]);
-        circle(cx, cy, (a.scatter ?? 3) + (a.radius ?? 1.4) * 0.6);
-        ctx.setLineDash([]);
-        break;
-      }
-      case 'line': {
-        const dx = m.ax - m.x;
-        const dy = m.ay - m.y;
-        const l = Math.hypot(dx, dy) || 1;
-        const ux = dx / l;
-        const uy = dy / l;
-        const len = (a.count ?? 5) * (a.dist ?? 1.6);
-        const hw = (a.radius ?? 1) * 0.9;
-        const px = -uy * hw;
-        const py = ux * hw;
-        const pts = [at(m.x + px, m.y + py), at(m.x + ux * len + px, m.y + uy * len + py), at(m.x + ux * len - px, m.y + uy * len - py), at(m.x - px, m.y - py)];
-        ctx.setLineDash([5 * S, 4 * S]);
-        ctx.beginPath();
-        ctx.moveTo(pts[0][0], pts[0][1]);
-        for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.setLineDash([]);
-        break;
-      }
-      case 'summon': {
-        const [cx, cy] = at(m.x, m.y);
-        ctx.fillStyle = `rgba(160,110,255,${0.1 + 0.2 * k})`;
-        ctx.strokeStyle = 'rgba(190,150,255,0.85)';
-        circle(cx, cy, 1.2 + k * 1.2 + Math.sin(time * 8) * 0.05);
-        break;
-      }
-    }
+    sc3.character('player', `player:${st.weapon ?? ''}:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: PLAYER, weapon: st.weapon }), pl.x, pl.y, { time: st.time, moving: stepping, phase: pl.phase, speed: pl.speed, pose: p, guard: (st.buffs?.guard ?? 0) > 0 || (st.buffs?.parry ?? 0) > 0, flash: p?.kind === 'hurt' && p.k < 0.4 ? 'wind' : 'none' }, { heading: pl.heading });
   }
 
   private drawStationBadge(ctx: CanvasRenderingContext2D, station: VillageState['stations'][string], x: number, y: number, st: FrameState): void {

@@ -29,6 +29,7 @@ import type { Prop, World } from '@starlight/sim/world/world';
 import { groundMaskOf, loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
 import { addGroundDetail } from './groundDetail';
 import { LightPools } from './pools';
+import { GroundFx } from './groundFx';
 import { budMesh, cattailMesh, flowerMesh, lilyMesh, pebbleMesh, reedMesh, tuftMesh } from './meadow';
 import { liteMode, scale3d } from '../quality';
 import { buildDecor, type Duck } from './decor';
@@ -125,6 +126,12 @@ const DUCK_ALONG = 3.5;
 const DUCK_ACROSS = 0.75;
 const HERO_COVER_ALPHA = 0.55;
 const NPC_COVER_ALPHA = 0.75;
+/** A monster must show through more than a neighbour: you have to read what it is about to do. */
+const FOE_COVER_ALPHA = 0.35;
+const FIGHT_RANGE = 6;
+const FIGHT_TREE_ALPHA = 0.1;
+/** A bare tree is all trunk and branch, and they stand close together: each has to be faint for anyone behind a few to show. */
+const BARE_COVER_ALPHA = 0.3;
 /** A wall is solid all over, so a house or barn must go much thinner than a tree or a stall for anyone behind it to show. */
 const WALL_COVER_ALPHA = 0.22;
 /** A tree is leaf cards with gaps already, so it fades no further than this: at the prop values only a wisp was left. */
@@ -143,6 +150,8 @@ const FADE_NEAR = 24;
 export interface Watched {
   x: number;
   z: number;
+  /** A monster: what covers it fades further. */
+  foe?: boolean;
   /** The figure, to give it a rim while a faded prop hides it. */
   live?: { c: Character3D };
 }
@@ -165,6 +174,8 @@ export class Scene3D {
   private structEntries: Entry[] = [];
   private lights: PointLight[] = [];
   private worldRoot: TransformNode;
+  /** Combat shapes on the ground, filled every frame between `begin` and `render`. */
+  readonly ground: GroundFx;
   private structRoot: TransformNode;
   private glows: { g: Glow; e: Entry }[] = [];
   private pools: LightPools | null = null;
@@ -244,6 +255,7 @@ export class Scene3D {
     };
     this.worldRoot = new TransformNode('world', stage.scene);
     this.structRoot = new TransformNode('structures', stage.scene);
+    this.ground = new GroundFx(stage.scene, this.worldRoot, groundHeight);
     this.trees = new TreeModels(kit, this.worldRoot);
     this.props = new PropBuilder(kit, this.trees);
     this.props.residents = world.npcs;
@@ -680,6 +692,7 @@ export class Scene3D {
 
   /** Starts a frame: billboards and figures not set again before `render` are hidden. */
   begin(): void {
+    this.ground.clear();
     for (const b of this.bills.values()) b.used = false;
     for (const l of this.live.values()) l.used = false;
   }
@@ -719,8 +732,8 @@ export class Scene3D {
     l.z = wy;
     const gh = groundHeight(wx, wy);
     l.c.root.position.set(wx, (o.lift ?? 0) + gh, wy);
-    const s = o.scale ?? 1;
-    if (s !== 1) l.c.root.scaling.setAll(s);
+    // Momentary scaling (a hit, dying) goes on the turning node: the root carries the figure's own size.
+    l.c.yaw.scaling.setAll(o.scale ?? 1);
     l.c.root.setEnabled(true);
     a.moving = a.moving || moved > 0.004;
     l.c.animate(a, l.c);
@@ -843,19 +856,22 @@ export class Scene3D {
     const uz = cz / len;
     // Whoever must stay readable: the hero (strong fade), and every resident, other player and monster on screen (light fade).
     const watched: Watched[] = [];
-    for (const l of this.live.values()) if (l.used && l.c.root.isEnabled(false)) watched.push({ x: l.x, z: l.z, live: l });
+    for (const [k, l] of this.live) if (l.used && l.c.root.isEnabled(false)) watched.push({ x: l.x, z: l.z, live: l, foe: k.startsWith('mon:') });
     const others = watched.filter((l) => (l.x - px) ** 2 + (l.z - pz) ** 2 < FADE_NEAR * FADE_NEAR && Math.hypot(l.x - px, l.z - pz) > 0.4);
     /** The opacity a prop at (x, z) should have: HERO_COVER_ALPHA over the hero, NPC_COVER_ALPHA over someone else, else 1. */
     /** Whoever a prop is currently faded for: they get a rim. */
     const covered = new Set<Watched>();
     const heroWatch: Watched = watched.find((w) => Math.hypot(w.x - px, w.z - pz) <= 0.4) ?? { x: px, z: pz };
+    // In a fight the hero has to be seen as clearly as what is attacking: what covers them thins as far as it does over a monster.
+    const fighting = others.some((o) => o.foe && Math.hypot(o.x - px, o.z - pz) < FIGHT_RANGE);
     const goalAt = (x: number, z: number, r = 0, back = 0, own = NPC_OWN_RADIUS + r): number => {
       let dx = x - px;
       let dz = z - pz;
       let along = dx * ux + dz * uz;
-      if (along > 0.1 - back && along < DUCK_ALONG && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) {
+      // A tall crown covers from farther off than its trunk suggests.
+      if (along > 0.1 - back && along < DUCK_ALONG + (fighting ? r * 2 : 0) && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) {
         covered.add(heroWatch);
-        return HERO_COVER_ALPHA;
+        return fighting ? FOE_COVER_ALPHA : HERO_COVER_ALPHA;
       }
       for (const t of others) {
         dx = x - t.x;
@@ -864,7 +880,7 @@ export class Scene3D {
         along = dx * ux + dz * uz;
         if (along > 0.1 - back && along < NPC_ALONG && Math.abs(dx * uz - dz * ux) < NPC_ACROSS + r) {
           covered.add(t);
-          return NPC_COVER_ALPHA;
+          return t.foe ? FOE_COVER_ALPHA : NPC_COVER_ALPHA;
         }
       }
       return 1;
@@ -880,15 +896,18 @@ export class Scene3D {
       const reach = wide ? Math.max(w, h) / 2 : Math.max(0, crown - DUCK_ACROSS);
       let goal = goalAt(e.built.root.position.x, e.built.root.position.z, reach, wide ? 0 : crown * 0.6, wide || crown ? 0 : undefined);
       if (wide && goal < 1) goal = WALL_COVER_ALPHA;
-      if (e.built.tree && goal < 1) goal = Math.max(goal, TREE_COVER_ALPHA);
+      // (A crown is many cards deep: to see through it in a fight each one has to go very thin.)
+      if (e.built.tree && goal < 1) goal = goal === FOE_COVER_ALPHA ? FIGHT_TREE_ALPHA : kind === 'deadtree' ? BARE_COVER_ALPHA : Math.max(goal, TREE_COVER_ALPHA);
       const at = e.built.root.position;
-      if (e.built.tree && this.working && Math.round(at.x) === this.working.x && Math.round(at.z) === this.working.y && (at.x - px) * ux + (at.z - pz) * uz > -0.3) goal = WORKED_TREE_ALPHA;
+      const worked = !!e.built.tree && !!this.working && Math.round(at.x) === this.working.x && Math.round(at.z) === this.working.y && (at.x - px) * ux + (at.z - pz) * uz > -0.3;
+      if (worked) goal = WORKED_TREE_ALPHA;
       const cur = e.built.fadeAlpha ?? 1;
       if (cur === goal) continue;
       const next = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
       e.built.fadeAlpha = next;
-      // Only the worked tree goes thinner than a covering one, and it keeps its trunk for the axe to bite.
-      for (const m of f) m.set(next, e.built.tree && next < TREE_COVER_ALPHA - 0.01 ? 'bark' : undefined);
+      // A living tree thinned right out keeps its trunk (the axe bites it; in a fight it still marks where not to walk).
+      const trunk = worked || (!!e.built.tree && kind !== 'deadtree' && next < TREE_COVER_ALPHA - 0.01);
+      for (const m of f) m.set(next, trunk ? 'bark' : undefined);
     }
     // Tall set dressing (the market stall, kegs, lanterns) fades the same way; nothing shrinks.
     for (const d of this.decorDucks) {
@@ -903,6 +922,7 @@ export class Scene3D {
   /** Draws the world for a camera centred on ground point (tx, ty) in tiles. */
   render(tx: number, ty: number, cssW: number, _cssH: number, night: number, rain: number, time: number, turn = 0): void {
     const { stage } = this;
+    this.ground.flush();
     // A pond was filled in: paint the ground over again (into the same texture).
     if (this.groundTex && (this.world.groundRev ?? 0) !== this.groundRev) {
       this.groundRev = this.world.groundRev ?? 0;

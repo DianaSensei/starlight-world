@@ -24,6 +24,21 @@ const run = (f: MonsterField, e: MonsterEnv, seconds: number, player = P) => {
 };
 
 describe('monster field', () => {
+  it('a pack takes turns: never more than two ordinary monsters mid-attack, and the others still get theirs', () => {
+    const f = field();
+    const pack = [0, 1, 2, 3, 4].map((i) => f.spawnAt('slime', open.x + (i % 3) * 0.6, open.y + (i % 2) * 0.6 - 0.3)!);
+    const attacked = new Set<number>();
+    let most = 0;
+    for (let t = 0; t < 30; t += 1 / 60) {
+      f.update(1 / 60, P, env());
+      const busy = pack.filter((m) => m.state === 'windup' || m.state === 'act');
+      for (const m of busy) attacked.add(m.id);
+      most = Math.max(most, busy.length);
+    }
+    expect(most).toBe(2);
+    expect(attacked.size).toBe(pack.length);
+  });
+
   it('a hit never pushes a monster back (no knockback)', () => {
     const f = field();
     const w = f.spawnAt('wolf', open.x, open.y)!;

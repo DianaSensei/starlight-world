@@ -6,7 +6,8 @@
  * its tile → screen mapping to `draw`.
  */
 import type { Vec2 } from '@starlight/sim/data/model';
-import { TILE_H, TILE_W, getZoom, rotateDelta, tileToScreen } from '@starlight/sim/world/iso';
+import { TILE_H, TILE_W, rotateDelta, tileToScreen } from '@starlight/sim/world/iso';
+import type { GroundShapes, Rgb } from './world3d/groundFx';
 
 interface Ring {
   x: number;
@@ -69,6 +70,12 @@ interface Star {
   color: string;
   size: number;
 }
+
+/** '#rrggbb' as channels. */
+const rgbOf = (hex: string): Rgb => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
 
 /** Screen angle (radians) of a tile-space direction. */
 export const screenAngle = (dx: number, dy: number) => {
@@ -161,57 +168,58 @@ export class CombatFx {
     return { x: Math.sin(t * 31) * this.shake, y: Math.cos(t * 27) * this.shake * 0.6 };
   }
 
-  /** Draws every effect. X / Y turn world px into canvas px; S is the render scale. */
-  draw(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, S: number): void {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    // Rings: an expanding ellipse lying on the ground.
+  /** The expanding rings, painted on the ground so figures stand on them rather than under them. */
+  drawGround(g: GroundShapes): void {
     for (const r of this.rings) {
       const k = r.t / r.dur;
       const e = 1 - (1 - k) * (1 - k);
       const rad = r.r0 + (r.r1 - r.r0) * e;
-      const sp = tileToScreen(r.x, r.y);
-      const rx = rad * (TILE_W / 2) * 1.414 * S * getZoom();
-      const ry = rad * (TILE_H / 2) * 1.414 * S * getZoom();
-      if (r.fill) {
-        ctx.globalAlpha = 0.3 * (1 - k);
-        ctx.fillStyle = r.color;
-        ctx.beginPath();
-        ctx.ellipse(X(sp.x), Y(sp.y), rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.strokeStyle = r.color;
-      for (const [w, al] of [[9, 0.28], [4.5, 0.95]] as const) {
-        // a wide soft band under a bright core, so the ring still reads on pale ground
-        ctx.globalAlpha = al * (1 - k * k);
-        ctx.lineWidth = (w - 3 * k) * S;
-        ctx.beginPath();
-        ctx.ellipse(X(sp.x), Y(sp.y), rx, ry, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      const c = rgbOf(r.color);
+      if (r.fill) g.disc(r.x, r.y, rad, c, 0.16 * (1 - k));
+      // A wide soft band under a bright core, so the ring still reads on pale ground.
+      const w = 1 - k * 0.6;
+      g.ring(r.x, r.y, rad - 0.26 * w, rad, c, 0.3 * (1 - k * k));
+      g.ring(r.x, r.y, rad - 0.09 * w, rad, c, 0.95 * (1 - k * k));
     }
-    // Slash arcs: a bright head sweeping across with a fading tail.
+  }
+
+  /** Draws every effect that is in the air. X / Y turn world px into canvas px; S is the render scale. */
+  draw(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, S: number): void {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // Slash arcs: a blade trail, thick at the head and thinning to nothing at the tail.
     for (const a of this.arcs) {
       const k = a.t / a.dur;
       const sp = tileToScreen(a.x, a.y);
-      const cx = X(sp.x);
-      const cy = Y(sp.y) - 14 * S;
-      const head = a.ang - a.span / 2 + a.span * Math.min(1, k * 1.25);
-      const tail = Math.max(a.ang - a.span / 2, head - a.span * 0.7);
-      ctx.strokeStyle = a.color;
-      ctx.lineCap = 'round';
-      for (const [w, al] of [[a.width * 2.4, 0.18], [a.width * 1.4, 0.45], [a.width * 0.6, 1]] as const) {
+      const head = a.ang - a.span / 2 + a.span * Math.min(1, k * 1.6);
+      const tail = Math.max(a.ang - a.span / 2, head - a.span * (0.85 - k * 0.5));
+      if (head - tail < 0.05) continue;
+      ctx.save();
+      // The trail is squashed vertically to lie in the isometric view.
+      ctx.translate(X(sp.x), Y(sp.y) - 14 * S);
+      ctx.scale(1, 0.62);
+      ctx.fillStyle = a.color;
+      for (const [w, al, color] of [[3.2, 0.35, a.color], [1.8, 0.8, a.color], [0.6, 0.9, '#ffffff']] as const) {
+        const outer = (a.r + a.width * 0.5) * S;
+        const thick = a.width * w * S;
         ctx.globalAlpha = al * (1 - k * k);
-        ctx.lineWidth = w * S;
+        ctx.fillStyle = color;
         ctx.beginPath();
-        // The arc is squashed vertically to lie in the isometric view.
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(1, 0.62);
-        ctx.arc(0, 0, a.r * S, tail, head);
-        ctx.restore();
-        ctx.stroke();
+        const n = 14;
+        for (let i = 0; i <= n; i++) {
+          const t = tail + ((head - tail) * i) / n;
+          if (i) ctx.lineTo(Math.cos(t) * outer, Math.sin(t) * outer);
+          else ctx.moveTo(Math.cos(t) * outer, Math.sin(t) * outer);
+        }
+        for (let i = n; i >= 0; i--) {
+          const t = tail + ((head - tail) * i) / n;
+          const r = outer - thick * Math.sin((Math.PI / 2) * (i / n));
+          ctx.lineTo(Math.cos(t) * r, Math.sin(t) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
       }
+      ctx.restore();
     }
     // Waves: a crescent flying along the line with a trail behind it.
     for (const w of this.waves) {
@@ -280,13 +288,19 @@ export class CombatFx {
       ctx.arc(cx, cy, (4 - 3 * k) * s.size * S, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Sparks.
+    // Sparks: short streaks along the way they fly.
+    ctx.lineCap = 'round';
     for (const p of this.sparks) {
       const k = p.t / p.dur;
-      ctx.globalAlpha = 1 - k;
-      ctx.fillStyle = p.color;
-      const sz = p.size * 1.5 * (1 - k * 0.5) * S;
-      ctx.fillRect(X(p.x) - sz / 2, Y(p.y) - p.z * S - sz / 2, sz, sz);
+      ctx.globalAlpha = 1 - k * k;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = p.size * 1.1 * (1 - k * 0.6) * S;
+      const x = X(p.x);
+      const y = Y(p.y) - p.z * S;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - p.vx * 0.045 * S, y - (p.vy - p.vz) * 0.045 * S);
+      ctx.stroke();
     }
     ctx.restore();
   }

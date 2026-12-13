@@ -38,6 +38,8 @@ function lift(m: Material | null): Material | null {
   return out;
 }
 
+const HIT_TINT = new Color3(1, 0.97, 0.92);
+const WIND_TINT = new Color3(1, 0.28, 0.16);
 const RIM = new Color3(1, 0.93, 0.7);
 /** How far the rim stands off the body, in the model's own units. */
 const RIM_WIDTH = 0.012;
@@ -59,7 +61,7 @@ export class Character3D {
     this.yaw.parent = this.root;
   }
 
-  /** Registers every mesh under the yaw node so flashes can swap materials. */
+  /** Registers every mesh under the yaw node, for flashes and the rim. */
   collect(brighten = true): void {
     this.meshes = this.yaw.getChildMeshes(false).map((mesh) => ({ mesh, mat: mesh.material }));
     for (const e of this.meshes) {
@@ -76,8 +78,13 @@ export class Character3D {
   setFlash(mode: 'none' | 'hit' | 'wind'): void {
     if (mode === this.flashMode) return;
     this.flashMode = mode;
-    const m = mode === 'hit' ? M({ baseColor: 0xffffff, emissive: { color: 0xffffff, strength: 1.4 } }) : mode === 'wind' ? M({ baseColor: 0xff7060, emissive: { color: 0xff3020, strength: 1.2 } }) : null;
-    for (const e of this.meshes) e.mesh.material = m ?? e.mat;
+    // A wash of colour over the figure's own shading: it stays readable instead of turning into a flat silhouette.
+    for (const { mesh } of this.meshes) {
+      mesh.renderOverlay = mode !== 'none';
+      if (mode === 'none') continue;
+      mesh.overlayColor = mode === 'hit' ? HIT_TINT : WIND_TINT;
+      mesh.overlayAlpha = mode === 'hit' ? 0.55 : 0.26;
+    }
   }
 
   private outlined = false;
