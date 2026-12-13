@@ -48,9 +48,12 @@ export interface Built {
 /** Size of a model in the village pack in metres (width along x, depth along z), from the pack's manifest. */
 const PACK_SIZE: Record<PackName, [number, number]> = {
   barn: [0.718, 0.629],
+  dairy: [0.757, 0.59],
   fence_section: [0.907, 0.11],
   house_large: [0.721, 0.697],
   house_small: [0.783, 0.632],
+  lightning_rod: [0.217, 0.22],
+  smokehouse: [0.921, 0.647],
   well: [0.67, 0.668],
 };
 
@@ -369,6 +372,7 @@ export class PropBuilder {
         this.bush(p, root);
         break;
       case 'lightning_rod':
+        if (this.packPut(root, 'lightning_rod', 0.48, 0.48, 0)) break;
         put(cyl(0.03, 0.05, 1.7, 6), flat(0x8a8f99, 0.4), 0, 0.85, 0);
         put(cone(0.05, 0.3, 6), flat(0xd8dde6, 0.3), 0, 1.85, 0);
         put(box(0.3, 0.05, 0.05), flat(0x8a8f99, 0.4), 0, 1.4, 0);
@@ -458,6 +462,9 @@ export class PropBuilder {
         // A building of any footprint: a timber or stone base, with the sign of its trade on top. Local (0, 0) is the footprint centre.
         const model = { sawmill: ['prop_sawmill', 1.3], kiln: ['prop_kiln', 1.2], mill: ['prop_mill', 2.2] }[p.kind as string] as [NatureName, number] | undefined;
         if (model && this.nature(root, model[0], model[1], 'height', -Math.PI / 2)) break;
+        // The smokehouse model is nearly square: its eaves may pass the one-tile depth a little so it is not lower than the hero.
+        if (p.kind === 'smokehouse' && this.packPut(root, 'smokehouse', p.w, p.h * 1.3, 0)) break;
+        if (p.kind === 'dairy' && this.packPut(root, 'dairy', p.w, p.h, 0)) break;
         const W = p.w;
         const D = p.h;
         const fx = (f: number) => f * (W / 2 - 0.25);
