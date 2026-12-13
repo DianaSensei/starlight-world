@@ -24,6 +24,8 @@ const h01 = (a: number, b: number, c: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
+const CLOUD_ALPHA = 0.2;
+
 interface Cloud {
   shadow: AbstractMesh;
   key: string;
@@ -34,6 +36,12 @@ export class Sky3D {
   private readonly pool: Cloud[] = [];
   private readonly live = new Map<string, Cloud>();
   private t = 0;
+  private readonly shadowMat: PBRMaterial;
+
+  /** Cloud shadows are a faint patch by day and all but gone under the moon. */
+  setNight(night: number): void {
+    this.shadowMat.alpha = CLOUD_ALPHA * (1 - night * 0.8);
+  }
 
   constructor(parent: TransformNode) {
     const kit = K();
@@ -45,11 +53,12 @@ export class Sky3D {
     shadowMat.albedoTexture = soft;
     shadowMat.useAlphaFromAlbedoTexture = true;
     shadowMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    shadowMat.alpha = 0.4;
+    shadowMat.alpha = CLOUD_ALPHA;
     shadowMat.roughness = 1;
     shadowMat.metallic = 0;
     shadowMat.backFaceCulling = false;
     shadowMat.unlit = true;
+    this.shadowMat = shadowMat;
     const card = CreatePlane('cloudcard', { size: 2, sideOrientation: Mesh.DOUBLESIDE }, kit.scene);
     card.isVisible = false;
     for (let i = 0; i < POOL; i++) {
