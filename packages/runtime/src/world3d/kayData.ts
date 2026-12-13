@@ -50,10 +50,10 @@ export const KAY_LOOKS: Record<string, KayLook> = {
 };
 
 /** What the game's weapon types hold in the hand. */
-export const WEAPON_HAND: Record<string, string> = { axe: 'axe_1handed', pickaxe: 'pickaxe', hoe: 'hoe', sword: 'sword_1handed', blade: 'sword_1handed', dagger: 'dagger', hammer: 'axe_2handed', spear: 'spear', staff: 'staff', bow: 'bow' };
+export const WEAPON_HAND: Record<string, string> = { axe: 'axe_1handed', pickaxe: 'pickaxe', hoe: 'hoe', sword: 'sword_1handed', blade: 'sword_1handed', dagger: 'dagger', hammer: 'warhammer', spear: 'spear', staff: 'staff', bow: 'bow' };
 
 /** Held with their long side up when the arm hangs (blades keep pointing forward). */
-export const UPRIGHT = new Set(['staff', 'spear', 'hammer', 'hoe', 'pickaxe', 'cane', 'axe_2handed', 'sword_2handed', 'mug_full', 'bow']);
+export const UPRIGHT = new Set(['staff', 'spear', 'hammer', 'hoe', 'pickaxe', 'cane', 'axe_2handed', 'sword_2handed', 'mug_full', 'bow', 'warhammer']);
 
 
 /** Heading of the clip's strike: where in the clip (0..1) the blow lands, and the span we play around it. */
