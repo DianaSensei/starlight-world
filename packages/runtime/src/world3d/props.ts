@@ -93,6 +93,8 @@ export class PropBuilder {
   private treePlane: Mesh | null = null;
   /** Where the residents stand (tiles); set by the scene. */
   residents: readonly { x: number; y: number }[] = [];
+  /** The world's ground by tile, to see where water lies; set by the scene. */
+  ground: readonly (readonly string[])[] = [];
 
   constructor(
     private readonly kit: Kit,
@@ -233,8 +235,10 @@ export class PropBuilder {
     const sp = p.id?.startsWith('scene-tree') ? 'fruit' : treeSpecies(p.x, p.y);
     const cx = p.x + (p.w - 1) / 2;
     const cz = p.y + (p.h - 1) / 2;
-    const near = this.residents.some((r) => Math.hypot(r.x - cx, r.y - cz) < RESIDENT_CLEAR);
-    // The willow hangs to the ground, so it is not planted beside anyone.
+    // The camera looks along -x -y: a tree hides what lies that way from it.
+    const hidesWater = [1, 2, 3, 4].some((k) => [-1, 0, 1].some((side) => this.ground[Math.round(cz) - k - side]?.[Math.round(cx) - k + side] === 'water'));
+    const near = hidesWater || this.residents.some((r) => Math.hypot(r.x - cx, r.y - cz) < RESIDENT_CLEAR);
+    // The willow hangs to the ground, so it is not planted beside anyone, nor in front of water.
     const oaks = near ? ['tree_real_oak', 'tree_real_birch'] : ['tree_real_oak', 'tree_real_birch', 'tree_real_willow'];
     const [name, full] = dead ? ['tree_real_dead', 2.6 * s] : sp === 'pine' ? [pick(['tree_real_pine', 'tree_real_fir']), 4.4 * s] : sp === 'oak' ? [pick(oaks), 3.8 * s] : ['tree_real_fruit', 3.0 * s];
     const ht = near ? full * LOW_TREE : full;

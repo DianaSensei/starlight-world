@@ -26,7 +26,7 @@ import { getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { elevationAt } from '@starlight/sim/world/terrain';
 import type { Prop, World } from '@starlight/sim/world/world';
 import { loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
-import { budMesh, flowerMesh, tuftMesh } from './meadow';
+import { budMesh, cattailMesh, flowerMesh, lilyMesh, pebbleMesh, reedMesh, tuftMesh } from './meadow';
 import { liteMode, scale3d } from '../quality';
 import { buildDecor, type Duck } from './decor';
 import { setKit } from './ctx';
@@ -159,6 +159,7 @@ export class Scene3D {
   private structSig = '';
   private groundTex: ReturnType<typeof canvasTexture> | null = null;
   private groundRev = 0;
+  private shores: { root: TransformNode; x: number; y: number }[] = [];
   /** Grass tufts in 16×16 chunks, shown only near the camera. */
   private tuftChunks: { root: TransformNode; x: number; y: number }[] = [];
   /** Where the camera looks (tiles), for hiding what is far away. */
@@ -225,6 +226,7 @@ export class Scene3D {
     this.trees = new TreeModels(kit, this.worldRoot);
     this.props = new PropBuilder(kit, this.trees);
     this.props.residents = world.npcs;
+    this.props.ground = world.ground;
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.24 });
@@ -283,6 +285,7 @@ export class Scene3D {
       await pause(true);
       await s.buildProps();
       await s.scatter();
+      s.dressShores();
       await pause(true);
       // One drawing pass now, while the loading cover is up: it compiles the shaders (lighting, shadows) that the first real frame would otherwise stall on.
       try {
@@ -509,6 +512,87 @@ export class Scene3D {
       c.dots.forEach((l, i) => make(petal, petals[i], l));
       make(bud, heart, c.buds);
     }
+  }
+
+  /** Reeds, stones and lily pads along the water's edge; laid again when the water changes. */
+  private dressShores(): void {
+    const w = this.world;
+    const scene = this.stage.scene;
+    for (const s of this.shores) {
+      this.tuftChunks.splice(this.tuftChunks.indexOf(s), 1);
+      s.root.dispose();
+    }
+    this.shores = [];
+    const paint = (c: number) => {
+      const mat = this.kit.palette.flat(c, 1).clone('shore') as PBRMaterial;
+      mat.backFaceCulling = false;
+      return mat;
+    };
+    const kinds = [
+      { src: reedMesh(scene), mat: paint(0x5c8a34) },
+      { src: cattailMesh(scene), mat: paint(0x7a4a24) },
+      { src: pebbleMesh(scene), mat: paint(0x9a968a) },
+      { src: lilyMesh(scene), mat: paint(0x4f8c3c) },
+      { src: flowerMesh(scene), mat: paint(0xf6b4cc) },
+    ];
+    const chunks = new Map<string, { x: number; y: number; lists: number[][] }>();
+    const water = (x: number, y: number): boolean => w.ground[y]?.[x] === 'water';
+    const add = (kind: number, x: number, z: number, size: number, yaw: number, lift = 0): void => {
+      const key = `${Math.floor(x / 16)},${Math.floor(z / 16)}`;
+      let c = chunks.get(key);
+      if (!c) chunks.set(key, (c = { x: (Math.floor(x / 16) + 0.5) * 16, y: (Math.floor(z / 16) + 0.5) * 16, lists: kinds.map(() => []) }));
+      const m = Matrix.Compose(new Vector3(size, size, size), Quaternion.RotationYawPitchRoll(yaw, 0, 0), new Vector3(x, groundHeight(Math.round(x), Math.round(z)) + lift, z));
+      c.lists[kind].push(...m.asArray());
+    };
+    for (let y = 1; y < w.height - 1; y++) {
+      for (let x = 1; x < w.width - 1; x++) {
+        if (!water(x, y)) continue;
+        const h = (((x * 73856093) ^ (y * 19349663)) >>> 0) % 100003;
+        const sides = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).filter(([dx, dy]) => w.ground[y + dy]?.[x + dx] !== 'water' && w.ground[y + dy]?.[x + dx] !== 'bridge');
+        if (!sides.length) continue;
+        const [dx, dy] = sides[h % sides.length];
+        // tiles run from x to x + 1; `along` slides the piece along its stretch of shore
+        const along = ((h >> 3) % 100) / 100 - 0.5;
+        const edge = (out: number): [number, number] => [x + 0.5 + dx * out + (dy ? along * 0.7 : 0), y + 0.5 + dy * out + (dx ? along * 0.7 : 0)];
+        const roll = (h >> 5) % 100;
+        const size = 0.8 + ((h >> 7) % 50) / 100;
+        if (roll < 26) {
+          const [px, pz] = edge(0.36);
+          add(0, px, pz, size, h % 7);
+          if (roll < 14) add(1, px, pz, size, 0);
+        } else if (roll < 52) {
+          const [px, pz] = edge(0.52);
+          add(2, px, pz, size, h % 7);
+          if (roll < 38) add(2, px + (dy ? 0.2 : 0.05), pz + (dx ? 0.2 : 0.05), size * 0.55, h % 5);
+        } else if (roll < 68) {
+          const [px, pz] = edge(-0.05);
+          add(3, px, pz, size, h % 7);
+          add(3, px - dx * 0.22 + (dy ? 0.26 : 0), pz - dy * 0.22 + (dx ? 0.26 : 0), size * 0.7, h % 5);
+          if (roll < 58) add(4, px, pz, 0.75, h % 3, -0.085);
+        }
+      }
+    }
+    for (const [key, c] of chunks) {
+      const root = new TransformNode(`shore${key}`, scene);
+      root.parent = this.worldRoot;
+      c.lists.forEach((list, i) => {
+        if (!list.length) return;
+        const mesh = kinds[i].src.clone('shore');
+        mesh.makeGeometryUnique();
+        mesh.material = kinds[i].mat;
+        mesh.isVisible = true;
+        mesh.position.y = 0;
+        mesh.thinInstanceSetBuffer('matrix', new Float32Array(list), 16, true);
+        mesh.thinInstanceRefreshBoundingInfo(true);
+        mesh.alwaysSelectAsActiveMesh = true;
+        mesh.isPickable = false;
+        mesh.parent = root;
+      });
+      const chunk = { root, x: c.x, y: c.y };
+      this.shores.push(chunk);
+      this.tuftChunks.push(chunk);
+    }
+    for (const k of kinds) k.src.dispose();
   }
 
   private async buildProps(): Promise<void> {
@@ -782,6 +866,7 @@ export class Scene3D {
       this.groundRev = this.world.groundRev ?? 0;
       this.groundTex.getContext().drawImage(paintGround(this.world), 0, 0);
       this.groundTex.update();
+      this.dressShores();
     }
     this.focus.x = tx;
     this.focus.y = ty;

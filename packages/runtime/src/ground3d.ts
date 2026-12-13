@@ -20,10 +20,19 @@ export const texPerTile = (): number => (liteMode() ? 24 : 32);
 
 type RGB = [number, number, number];
 
+/** Water by depth. */
+const SHALLOW: RGB = [108, 186, 170];
+const DEEP: RGB = [30, 102, 134];
+
 const h2 = (x: number, y: number): number => {
   let h = (x * 374761393 + y * 668265263) | 0;
   h = (h ^ (h >>> 13)) * 1274126177;
   return (((h ^ (h >>> 16)) >>> 0) % 100000) / 100000;
+};
+/** 0 below `a`, 1 above `b`, eased between. */
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 };
 /** Smooth value noise. */
 const vn = (x: number, y: number): number => {
@@ -371,8 +380,12 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
           else if (grain > 0.9) col = shade(col, 0.7);
           break;
         case 'water': {
-          const ripple = Math.sin(u * 9 + vn(u * 2, v * 2) * 6) * Math.sin(v * 7 + vn(u * 2 + 5, v * 2) * 6);
-          if (ripple > 0.78) col = mix(col, [220, 244, 255], 0.55);
+          // pale over the sand at the shore, darker toward the middle
+          const depth = smooth(0.5, 0.97, softAt(wu, wv));
+          col = mix(mix(SHALLOW, DEEP, depth), col, 0.18);
+          // short glints lying level on the screen (the map's +x -y)
+          const glint = vn((u - v) * 1.5 + 11, (u + v) * 5.5 + 3);
+          col = mix(col, [190, 232, 232], smooth(0.74, 0.86, glint) * 0.45);
           break;
         }
       }
@@ -398,16 +411,22 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       const kr = kindF(wu + e, wv);
       const kb = kindF(wu, wv + e);
       if (kind === 'water') {
-        // Foam: a bright line right at the shore and a broken, wavering band a little farther out (white foam edges as in Dofus).
-        const e2 = 0.22;
-        const near = kr !== kind || kb !== kind;
-        const far = kindF(wu - e2, wv) !== kind || kindF(wu, wv - e2) !== kind || kindF(wu + e2, wv) !== kind || kindF(wu, wv + e2) !== kind;
-        if (!near && far && vn(u * 11 + 3, v * 11 + 9) > 0.46) col = mix(col, [236, 250, 255], 0.62);
-      }
-      if (kr !== kind || kb !== kind) {
-        if (kind === 'water') col = mix(col, [244, 252, 255], 0.85);
-        else if (kr === 'water' || kb === 'water') col = shade(col, 0.7);
-        else col = shade(col, kind === 'grass' || kind === 'wild' ? 0.94 : 0.86);
+        // a soft lip of foam along the shore and one faint ripple ring farther out
+        const s = softAt(wu, wv);
+        col = mix(col, [226, 244, 236], (1 - smooth(0.515, 0.56, s)) * 0.6);
+        const ring = 1 - smooth(0.008, 0.028, Math.abs(s - 0.66));
+        col = mix(col, [200, 236, 232], ring * smooth(0.45, 0.62, vn(u * 1.7 + 3, v * 1.7 + 9)) * 0.5);
+      } else {
+        if (kind !== 'stone' && kind !== 'bridge') {
+          // the bank: a sandy rim, wet and dark where the water laps it
+          const s = softAt(wu, wv);
+          const bank = smooth(0.2, 0.34, s + (vn(u * 3.3 + 2, v * 3.3 + 8) - 0.5) * 0.12);
+          if (bank > 0) {
+            const sand = shade(mix([184, 156, 104], [210, 186, 130], mid), grain > 0.93 ? 0.82 : 1);
+            col = mix(col, mix(sand, [108, 88, 62], smooth(0.4, 0.5, s)), bank);
+          }
+        }
+        if ((kr !== kind || kb !== kind) && kr !== 'water' && kb !== 'water') col = shade(col, kind === 'grass' || kind === 'wild' ? 0.94 : 0.86);
       }
       const i = ((py % BAND) * W + px) * 4;
       d[i] = col[0];
@@ -426,7 +445,7 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
         const u = x + h2(x * 3 + n, y * 5 + 1);
         const v = y + h2(x * 7 + 2, y * 3 + n);
         const kind = kindF(u, v);
-        if (kind !== 'grass' && kind !== 'wild') continue;
+        if ((kind !== 'grass' && kind !== 'wild') || softAt(u, v) > 0.24) continue;
         const wild = kind === 'wild';
         const light = h2(x + n * 41, y + 13) > 0.45;
         g.strokeStyle = light ? (wild ? 'rgba(128,172,84,0.6)' : 'rgba(178,212,92,0.65)') : wild ? 'rgba(20,58,36,0.55)' : 'rgba(44,92,40,0.5)';
