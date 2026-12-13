@@ -30,6 +30,8 @@ export const TIME_SCALES = [1, 2, 5, 10, 30, 60];
 export const WAIT_SCALES = [1, 2, 5, 10, 30];
 /** Hours the test panel can jump ahead at once. */
 export const SKIP_HOURS = [1, 6, 24];
+/** A sped-up job never gets shorter than this: the server refuses gathers that come closer together. */
+const MIN_TUNED_GATHER_MS = 300;
 
 const originals = new WeakMap<Content, { crops: [number, number | undefined][]; recipes: number[]; regen: Record<string, number>; work: Record<string, number | undefined>; minMs: number }>();
 
@@ -59,7 +61,7 @@ export function applyWaitScales(content: Content, t: Pick<Tuning, 'grow' | 'craf
     n.regenMinutes = base.regen[k] / t.regen;
     if (base.work[k] !== undefined) n.workMs = base.work[k]! / t.gather;
   }
-  content.gatherWork.minMs = base.minMs / t.gather;
+  content.gatherWork.minMs = Math.max(MIN_TUNED_GATHER_MS, base.minMs / t.gather);
 }
 
 export function parseTuning(raw: unknown): Tuning {

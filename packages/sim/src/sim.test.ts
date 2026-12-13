@@ -649,7 +649,7 @@ describe('test tuning', () => {
     expect(content.recipes[0].minutes).toBeCloseTo(craft / 5);
     expect(content.nodeTypes.wood.regenMinutes).toBeCloseTo(regen / 2);
     expect(content.nodeTypes.wood.workMs).toBeCloseTo(work! / 5);
-    expect(content.gatherWork.minMs).toBeCloseTo(minMs / 5);
+    expect(content.gatherWork.minMs).toBeCloseTo(300); // 1200 / 5 is below the floor
     applyWaitScales(content, { grow: 1, craft: 1, regen: 1, gather: 1 });
     expect(content.crops[0].growMinutes).toBe(grow);
     expect(content.recipes[0].minutes).toBe(craft);
