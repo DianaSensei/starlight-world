@@ -31,7 +31,7 @@ import { timeOf } from '@starlight/sim/clock';
 import { KeyCap, sellable, SmallButton, STAR_COLOR } from './FarmHud';
 import { itemGlyph } from './icons';
 import { drawerPlace, Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList, useViewportWidth } from './ui';
-import { DialogShell } from './DialogShell';
+import { ActionButton, Browser, Detail, GameWindow, Need, Purse, Stepper } from './Window';
 import { openPuzzles } from '@starlight/sim/puzzle';
 import { useDraggable } from './useDraggable';
 import { decayMult, liraStarted, liraVein } from '@starlight/sim/lira';
@@ -50,18 +50,12 @@ export function needName(key: string): string {
 
 const whoName = (who: string) => (who === 'player' ? 'Bạn' : (C.residentById.get(who)?.name ?? who));
 
-function Dialog({ title, right, width = 400, later, children, onClose }: { title: ReactNode; right?: ReactNode; width?: number; later?: boolean; children: ReactNode; onClose(): void }) {
+/** A resident-side window: the shared frame, so every one of them looks and closes the same way. */
+function Dialog({ icon, title, subtitle, right, width = 400, later, children, onClose }: { icon?: ReactNode; title: ReactNode; subtitle?: ReactNode; right?: ReactNode; width?: number; later?: boolean; children: ReactNode; onClose(): void }) {
   return (
-    <DialogShell width={width} later={later} onClose={onClose} label={typeof title === 'string' ? title : undefined}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ color: '#ffd166', fontSize: 15, minWidth: 0 }}>{title}</span>
-        {right}
-      </div>
+    <GameWindow icon={icon} title={title} subtitle={subtitle} right={right} width={width} later={later} onClose={onClose}>
       {children}
-      <div style={{ textAlign: 'right', marginTop: 10 }}>
-        <SmallButton onClick={onClose}>Đóng</SmallButton>
-      </div>
-    </DialogShell>
+    </GameWindow>
   );
 }
 
@@ -374,33 +368,34 @@ export function NpcDialog({
         {cur === 'gift' && (
           <div style={{ display: 'grid', gap: 6 }}>
             <div style={muted}>{giftedToday ? '✓ Đã tặng hôm nay, mai tặng tiếp.' : 'Mỗi ngày tặng 1 món. ♥♥ rất thích, ♥ thích.'}</div>
-            {gifts.length === 0 ? (
-              <div style={muted}>Bạn chưa có gì để tặng.</div>
-            ) : (
-              <div style={{ display: 'grid', gap: 2, maxHeight: 190, overflowY: 'auto', opacity: giftedToday ? 0.55 : 1 }}>
-                {[...gifts]
-                  .map(([k, n]) => ({ k, n, tier: r.loves.includes(base(k)) ? 2 : r.likes.includes(base(k)) ? 1 : 0 }))
-                  .sort((a, b) => b.tier - a.tier)
-                  .map(({ k, n, tier }) => {
-                    const stars = k.startsWith('crop:') ? Number(k.split(':')[2]) : 0;
-                    const pts = tier === 2 ? C.social.giftPoints.loved : tier === 1 ? C.social.giftPoints.liked : C.social.giftPoints.other;
-                    return (
-                      <div key={k} style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto auto', gap: 8, alignItems: 'center', padding: '4px 6px', borderRadius: 6, background: tier ? '#2a2025' : 'transparent' }}>
-                        <ItemIcon k={k} size={22} tip />
-                        <span style={{ minWidth: 0, fontSize: 13 }}>
-                          {itemName(k, C)} {stars ? <span style={{ color: STAR_COLOR[stars - 1] }}>{'★'.repeat(stars)}</span> : null} <span style={muted}>×{n}</span>
-                        </span>
-                        <span style={{ fontSize: 12, color: tier ? '#ff8aa3' : '#b0a792', whiteSpace: 'nowrap' }}>
-                          {tier === 2 ? '♥♥ ' : tier === 1 ? '♥ ' : ''}+{pts}
-                        </span>
-                        <SmallButton primary={tier > 0} disabled={giftedToday} onClick={() => onGift(k)}>
-                          Tặng
-                        </SmallButton>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
+            <Browser
+              cols={4}
+              rows={3}
+              empty="Bạn chưa có gì để tặng."
+              entries={[...gifts]
+                .map(([k, n]) => ({ k, n, tier: r.loves.includes(base(k)) ? 2 : r.likes.includes(base(k)) ? 1 : 0 }))
+                .sort((a, b) => b.tier - a.tier)
+                .map(({ k, n, tier }) => ({ id: k, name: itemName(k, C), itemKey: k, count: n, corner: tier === 2 ? '♥♥' : tier === 1 ? '♥' : undefined, cornerColor: '#ff8aa3', dim: giftedToday }))}
+              detail={(k) => {
+                const tier = r.loves.includes(base(k)) ? 2 : r.likes.includes(base(k)) ? 1 : 0;
+                const pts = tier === 2 ? C.social.giftPoints.loved : tier === 1 ? C.social.giftPoints.liked : C.social.giftPoints.other;
+                return (
+                  <Detail
+                    v={v}
+                    itemKey={k}
+                    actions={
+                      <ActionButton disabled={giftedToday} onClick={() => onGift(k)}>
+                        {giftedToday ? 'Đã tặng hôm nay' : `Tặng · +${pts}`}
+                      </ActionButton>
+                    }
+                  >
+                    <div style={{ fontSize: 12, color: tier ? '#ff8aa3' : '#b0a792' }}>
+                      {tier === 2 ? `♥♥ ${r.name} rất thích món này` : tier === 1 ? `♥ ${r.name} thích món này` : `${r.name} thấy bình thường`}
+                    </div>
+                  </Detail>
+                );
+              }}
+            />
             <div style={{ ...muted, borderTop: '1px solid #2a2622', paddingTop: 6 }}>
               <div>♥♥ Rất thích: {r.loves.map((k) => itemName(k, C)).join(', ') || '—'}</div>
               <div>♥ Thích: {r.likes.map((k) => itemName(k, C)).join(', ') || '—'}</div>
@@ -474,123 +469,196 @@ function SkillTeacher({ v, onLearn }: { v: VillageState; onLearn(skill: string):
 
 /** A resident's shop: today's stock, price (rises as you buy), what a tool does. */
 export function BuyDialog({ v, shop: shopId, onBuy, onClose }: { v: VillageState; shop: string; onBuy(item: string, qty: number): void; onClose(): void }) {
+  const [qty, setQty] = useState(1);
   const shop = C.shopById.get(shopId);
   if (!shop) return null;
   const off = heartDiscount(v, shop, C);
   const owner = C.residentById.get(shop.npc);
+  const ownedTool = (item: string) => !!C.shopRules.tools[item] && (v.items[item] ?? 0) > 0;
   return (
-    <Dialog title={shop.name} right={<span style={{ color: '#ffd166', fontFamily: mono }}>● {v.gold}</span>} width={460} onClose={onClose}>
-      <div style={{ ...muted, marginBottom: 6 }}>
-        Hàng về mỗi sáng. Mua nhiều một món thì giá nhích lên, rồi hạ dần theo ngày.
-        {off > 0 ? ` ${owner?.name} bớt cho bạn ${Math.round(off * 100)}% vì quen thân.` : ` Thân với ${owner?.name} sẽ được bớt giá.`}
-      </div>
-      <div>
-      <PagedList items={shop.stock} text={(st) => itemName(st.item, C)} perPage={6} render={(st) => {
-        const left = stockLeft(v, shop, st.item, C);
-        const one = buyQuote(v, shop, st.item, 1, C);
-        const five = buyQuote(v, shop, st.item, Math.min(5, left), C);
-        const tool = C.shopRules.tools[st.item];
-        const fert = st.item === C.shopRules.fertilizer.item;
-        const owned = !!tool && (v.items[st.item] ?? 0) > 0;
-        const pct = Math.round((one.unit / st.price) * 100);
-        return (
-          <div key={st.item} style={{ ...row, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: '1fr 44px 40px 64px 76px', gap: 6 }}>
-            <span style={{ minWidth: 0 }}>
-              <ItemIcon k={st.item} size={14} tip /> {itemName(st.item, C)}
-              <span style={muted}> {owned ? '· đã có' : `· còn ${left}`}</span>
-              {(tool || fert) && <div style={muted}>{tool ? tool.text : C.shopRules.fertilizer.text}</div>}
-              {C.goods.get(st.item)?.gear && (
-                <div style={muted}>
-                  {SLOT_NAME[C.goods.get(st.item)!.gear!.slot].name}: {gearText(st.item)}
-                </div>
-              )}
-              {C.goods.get(st.item)?.hp && <div style={muted}>Hồi {C.goods.get(st.item)!.hp} máu</div>}
-              {!tool && !fert && (v.items[st.item] ?? 0) > 0 && <span style={muted}> · đang có {v.items[st.item]}</span>}
-            </span>
-            <span style={{ fontFamily: mono, fontSize: 12, color: '#ffd166' }} title="Giá một món lúc này">
-              {one.unit}
-            </span>
-            <span style={{ fontFamily: mono, fontSize: 11, width: 40, textAlign: 'right', color: pct > 105 ? '#ff8a7a' : pct < 100 ? '#9fe39a' : '#9a917f' }} title="So với giá gốc">
-              {pct}%
-            </span>
-            <SmallButton onClick={() => onBuy(st.item, 1)} disabled={owned || left < 1 || v.gold < one.unit}>
-              Mua{tool ? '' : ' 1'}
-            </SmallButton>
-            {!tool && !C.goods.get(st.item)?.gear ? (
-              <SmallButton onClick={() => onBuy(st.item, Math.min(5, left))} disabled={left < 2 || v.gold < five.total}>
-                {Math.min(5, left) || 5} · {five.total}
-              </SmallButton>
-            ) : (
-              <span />
-            )}
-          </div>
-        );
-      }} />
-      </div>
+    <Dialog
+      icon="🛍️"
+      title={shop.name}
+      subtitle={off > 0 ? `${owner?.name} bớt cho bạn ${Math.round(off * 100)}% vì quen thân.` : `Thân với ${owner?.name} sẽ được bớt giá.`}
+      right={<Purse value={v.gold} />}
+      width={600}
+      onClose={onClose}
+    >
+      <Browser
+        entries={shop.stock.map((st) => {
+          const left = stockLeft(v, shop, st.item, C);
+          return { id: st.item, name: itemName(st.item, C), itemKey: st.item, count: ownedTool(st.item) ? undefined : left, corner: ownedTool(st.item) ? '✓' : undefined, cornerColor: '#9fe39a', dim: ownedTool(st.item) || left < 1 };
+        })}
+        detail={(id) => {
+          const st = shop.stock.find((x) => x.item === id)!;
+          const left = stockLeft(v, shop, id, C);
+          const tool = C.shopRules.tools[id];
+          const gear = C.goods.get(id)?.gear;
+          const one = buyQuote(v, shop, id, 1, C);
+          // Tools and gear are bought one at a time; the rest as many as the stock and the purse allow.
+          let max = 0;
+          while (max < (tool || gear ? Math.min(1, left) : left) && buyQuote(v, shop, id, max + 1, C).total <= v.gold) max++;
+          const n = Math.min(qty, Math.max(1, max));
+          const total = buyQuote(v, shop, id, n, C).total;
+          const pct = Math.round((one.unit / st.price) * 100);
+          const owned = ownedTool(id);
+          return (
+            <Detail
+              v={v}
+              itemKey={id}
+              actions={
+                <>
+                  {!tool && !gear && <Stepper value={n} max={max} onChange={setQty} />}
+                  <ActionButton disabled={owned || max < 1} onClick={() => onBuy(id, n)}>
+                    {owned ? 'Đã có' : left < 1 ? 'Hết hàng hôm nay' : v.gold < one.unit ? `Chưa đủ vàng · ${one.unit}●` : `Mua ${n} · ${total}●`}
+                  </ActionButton>
+                </>
+              }
+            >
+              <div style={{ fontSize: 12 }}>
+                Giá một món <b style={{ color: '#ffd166' }}>{one.unit}●</b>{' '}
+                <span style={{ color: pct > 105 ? '#ff8a7a' : pct < 100 ? '#9fe39a' : '#9a917f' }} title="So với giá gốc">
+                  {pct}% giá gốc
+                </span>
+                {!owned && <div style={muted}>Còn {left} hôm nay · mua nhiều thì giá nhích lên</div>}
+              </div>
+            </Detail>
+          );
+        }}
+      />
     </Dialog>
   );
 }
 
-/** The notice board: every resident's request today, delivered from here. */
+const askRank = (v: VillageState, npc: string): number => {
+  const req = v.npcs[npc]?.request;
+  return !req ? 2 : holdingFor(v, req.item) >= req.qty ? 0 : 1;
+};
+
+/** The notice board: every resident's request today and the village's tasks, one list, the chosen job beside it. */
 export function BoardDialog({ v, onDeliver, onClaim, onTrade, onClose }: { v: VillageState; onDeliver(npc: string): void; onClaim?(id: string): void; onTrade?(): void; onClose(): void }) {
-  const taskRows = (title: string, list: { id: string; progress: number; claimed: boolean }[], hint: string) => (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ ...muted, margin: '4px 0 3px' }}>
-        <b style={{ color: '#e9c46a' }}>{title}</b> · {hint}
-      </div>
-      {list.map((t) => {
-        const d = taskDef(t.id);
-        if (!d) return null;
-        const done = t.progress >= d.count;
-        return (
-          <div key={t.id} style={{ ...row, opacity: t.claimed ? 0.5 : 1 }}>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              {d.text} <span style={muted}>({t.progress}/{d.count})</span>
-              <span style={{ display: 'block', height: 5, background: '#1a1714', border: '1px solid #000', marginTop: 2 }}>
-                <span style={{ display: 'block', height: '100%', width: `${(t.progress / d.count) * 100}%`, background: done ? '#7bd88f' : '#ffd166' }} />
-              </span>
-            </span>
-            <span style={{ fontFamily: mono, color: '#ffd166', whiteSpace: 'nowrap' }}>+{d.gold}{d.items ? ` +${Object.entries(d.items).map(([k, n]) => `${n} ${itemName(k, C)}`).join(', ')}` : ''}</span>
-            <SmallButton primary={done && !t.claimed} onClick={() => onClaim?.(t.id)} disabled={!done || t.claimed || !onClaim}>
-              {t.claimed ? 'Đã nhận' : 'Nhận'}
-            </SmallButton>
-          </div>
-        );
-      })}
-    </div>
+  const [tab, setTab] = useState<'ask' | 'task'>('ask');
+  const tasks = [...v.tasks.daily.map((t) => ({ ...t, weekly: false })), ...v.tasks.weekly.map((t) => ({ ...t, weekly: true }))].filter((t) => taskDef(t.id));
+  const ready = tasks.filter((t) => !t.claimed && t.progress >= taskDef(t.id)!.count).length;
+  const deliverable = C.residents.filter((r) => {
+    const req = v.npcs[r.id]?.request;
+    return !!req && holdingFor(v, req.item) >= req.qty;
+  }).length;
+  const tabBtn = (id: 'ask' | 'task', label: string, n: number) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => setTab(id)}
+      style={{ background: tab === id ? '#4a3d22' : '#211c16', border: 'none', borderRadius: 8, color: tab === id ? '#ffd166' : '#bfb6a3', padding: '6px 14px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}
+    >
+      {label}
+      {n > 0 && <b style={{ color: '#9fe39a' }}> · {n}</b>}
+    </button>
   );
+  const reward = (g: number, items?: Record<string, number>) => `+${g}●${items ? ` · ${Object.entries(items).map(([k, n]) => `${n} ${itemName(k, C)}`).join(', ')}` : ''}`;
   return (
-    <Dialog title="Bảng tin của làng" right={<span style={{ color: '#ffd166', fontFamily: mono }}>● {v.gold}</span>} onClose={onClose}>
-      {taskRows('Nhiệm vụ hằng ngày', v.tasks.daily, 'đổi mỗi ngày trong game')}
-      {taskRows('Nhiệm vụ hằng tuần', v.tasks.weekly, 'đổi mỗi 7 ngày, thưởng lớn hơn')}
-      <div style={{ ...muted, marginBottom: 6 }}>Mỗi ngày mỗi người nhờ một việc. Giao được thì có vàng và thêm tình cảm.</div>
-      {onTrade && (
-        <div style={{ marginBottom: 6 }}>
-          <SmallButton onClick={onTrade}>Chợ người chơi (T)</SmallButton>
-        </div>
+    <Dialog icon="📌" title="Bảng tin của làng" right={<Purse value={v.gold} />} width={600} onClose={onClose}>
+      <div role="tablist" style={{ display: 'flex', gap: 4, marginBottom: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        {tabBtn('ask', 'Việc nhờ', deliverable)}
+        {tabBtn('task', 'Nhiệm vụ làng', ready)}
+        {onTrade && (
+          <span style={{ marginLeft: 'auto' }}>
+            <SmallButton onClick={onTrade}>Chợ người chơi (T)</SmallButton>
+          </span>
+        )}
+      </div>
+      {tab === 'ask' ? (
+        <Browser
+          key="ask"
+          layout="list"
+          rows={6}
+          // What can be handed over now comes first, what is already done last.
+          entries={[...C.residents].sort((a, b) => askRank(v, a.id) - askRank(v, b.id)).map((r) => {
+            const req = v.npcs[r.id]?.request;
+            const ok = !!req && holdingFor(v, req.item) >= req.qty;
+            return {
+              id: r.id,
+              name: r.name,
+              itemKey: req?.item,
+              icon: req ? undefined : '✓',
+              note: req ? `${req.qty} ${itemName(req.item, C)}` : 'Đã giao hôm nay',
+              mark: ok ? <span style={{ color: '#9fe39a', fontSize: 11 }}>đủ</span> : undefined,
+              dim: !req,
+            };
+          })}
+          detail={(id) => {
+            const r = C.residentById.get(id)!;
+            const req = v.npcs[id]?.request;
+            if (!req) return <Detail v={v} icon="✓" title={r.name} kind={r.job}>
+              <div style={muted}>Đã giao hôm nay. Mai {r.name} sẽ nhờ việc mới.</div>
+            </Detail>;
+            const have = holdingFor(v, req.item);
+            return (
+              <Detail
+                v={v}
+                itemKey={req.item}
+                title={`${r.name} cần ${req.qty} ${itemName(req.item, C)}`}
+                kind={r.job}
+                actions={
+                  <ActionButton disabled={have < req.qty} onClick={() => onDeliver(id)}>
+                    {have < req.qty ? `Còn thiếu ${req.qty - have}` : 'Giao hàng'}
+                  </ActionButton>
+                }
+              >
+                <Need k={req.item} name={itemName(req.item, C)} have={have} need={req.qty} />
+                <div style={{ fontSize: 12 }}>
+                  Thưởng <b style={{ color: '#ffd166' }}>+{req.gold}●</b> và thêm tình cảm
+                </div>
+              </Detail>
+            );
+          }}
+        />
+      ) : (
+        <Browser
+          key="task"
+          layout="list"
+          rows={6}
+          empty="Chưa có nhiệm vụ nào."
+          entries={tasks.map((t) => {
+            const d = taskDef(t.id)!;
+            return {
+              id: t.id,
+              name: d.text,
+              icon: t.claimed ? '✓' : t.weekly ? '🗓️' : '☀️',
+              note: `${t.weekly ? 'Tuần' : 'Ngày'} · ${t.progress}/${d.count}`,
+              mark: !t.claimed && t.progress >= d.count ? <span style={{ color: '#9fe39a', fontSize: 11 }}>xong</span> : undefined,
+              dim: t.claimed,
+            };
+          })}
+          detail={(id) => {
+            const t = tasks.find((x) => x.id === id)!;
+            const d = taskDef(id)!;
+            const done = t.progress >= d.count;
+            return (
+              <Detail
+                v={v}
+                icon={t.weekly ? '🗓️' : '☀️'}
+                title={d.text}
+                kind={t.weekly ? 'Nhiệm vụ tuần · đổi mỗi 7 ngày game' : 'Nhiệm vụ ngày · đổi mỗi ngày game'}
+                actions={
+                  <ActionButton disabled={!done || t.claimed || !onClaim} onClick={() => onClaim?.(t.id)}>
+                    {t.claimed ? 'Đã nhận thưởng' : done ? 'Nhận thưởng' : 'Chưa xong'}
+                  </ActionButton>
+                }
+              >
+                <div style={{ fontSize: 12 }}>
+                  Tiến độ {Math.min(t.progress, d.count)}/{d.count}
+                  <Bar value={t.progress / d.count} color={done ? '#7bd88f' : '#ffd166'} />
+                </div>
+                <div style={{ fontSize: 12 }}>
+                  Thưởng <b style={{ color: '#ffd166' }}>{reward(d.gold, d.items)}</b>
+                </div>
+              </Detail>
+            );
+          }}
+        />
       )}
-      {C.residents.map((r) => {
-        const req = v.npcs[r.id]?.request;
-        const have = req ? holdingFor(v, req.item) : 0;
-        return (
-          <div key={r.id} style={row}>
-            <span style={{ width: 80, color: '#e9c46a' }}>{r.name}</span>
-            {req ? (
-              <>
-                <span style={{ flex: 1 }}>
-                  <ItemIcon k={req.item} size={14} tip /> {req.qty} {itemName(req.item, C)} <span style={muted}>(có {have})</span>
-                </span>
-                <span style={{ fontFamily: mono, color: '#ffd166' }}>+{req.gold}</span>
-                <SmallButton onClick={() => onDeliver(r.id)} disabled={have < req.qty}>
-                  Giao
-                </SmallButton>
-              </>
-            ) : (
-              <span style={{ flex: 1, ...muted }}>Đã giao hôm nay ✓</span>
-            )}
-          </div>
-        );
-      })}
     </Dialog>
   );
 }
@@ -599,7 +667,7 @@ export function BoardDialog({ v, onDeliver, onClaim, onTrade, onClose }: { v: Vi
 export function BeaconDialog({ v, onPuzzle, onClose }: { v: VillageState; onPuzzle?(id: string): void; onClose(): void }) {
   const puzzles = onPuzzle ? openPuzzles(v, C, 'ngọn đèn') : [];
   return (
-    <Dialog title="Ngọn đèn cổ" width={420} onClose={onClose}>
+    <Dialog icon="🏮" title="Ngọn đèn cổ" width={420} onClose={onClose}>
       <div style={{ fontSize: 13, lineHeight: 1.55, marginBottom: 8 }}>Ngọn lửa nhỏ cháy đều, không thêm không bớt. Dưới nền đá quanh đèn có những nét khắc rất cũ.</div>
       {puzzles.map((p) => (
         <div key={p.id} style={{ ...row, justifyContent: 'space-between' }}>
@@ -1072,9 +1140,10 @@ export function PondDialog({
     <Dialog
       title={
         <>
-          🎣 Ao cá <span style={muted}>· {C.world.regions.find((r) => r.id === pondRegion(C, pond))?.name ?? 'Làng Ngọn Đèn'} · Câu cá cấp {level}</span>
+          Ao cá <span style={muted}>· {C.world.regions.find((r) => r.id === pondRegion(C, pond))?.name ?? 'Làng Ngọn Đèn'} · Câu cá cấp {level}</span>
         </>
       }
+      icon="🎣"
       right={<span style={{ fontSize: 12, color: n && n.stock > 0 ? '#9fd3f0' : '#9a917f' }}>{n && n.stock > 0 ? `còn ${n.stock} con` : 'vắng cá'}</span>}
       width={460}
       onClose={onClose}
@@ -1241,11 +1310,12 @@ export function CharacterSheet({
     <Dialog
       title={
         <>
-          👤 {name} <span style={muted}>· Cấp {lvl}</span>
+          {name} <span style={muted}>· Cấp {lvl}</span>
         </>
       }
+      icon="👤"
       right={<KeyCap>C</KeyCap>}
-      width={500}
+      width={600}
       onClose={onClose}
     >
       <div style={{ maxHeight: 'calc(100vh - 150px)', overflowY: 'auto', paddingRight: 4 }}>
@@ -1367,36 +1437,33 @@ export function CharacterSheet({
         })}
       </div>
       {gearOwned.length > 0 && (
-        <div style={{ marginTop: 6 }}>
-          {gearOwned.map((k) => {
-            const back = Object.entries(dismantleYield(v, k, C)).map(([m, n]) => `${n} ${itemName(m, C)}`).join(', ');
-            return (
-              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, padding: '5px 0', borderTop: '1px solid #2a2622' }}>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <div>
-                    <ItemIcon k={k} size={14} tip /> <b>{itemName(k, C)}</b> ×{v.items[k]} <span style={muted}>· {SLOT_NAME[C.goods.get(k)!.gear!.slot].name} · {gearText(k, v.combat.upgrades[k] ?? 0)}</span>
+        <div style={{ marginTop: 8 }}>
+          <Browser
+            rows={3}
+            entries={gearOwned.map((k) => ({ id: k, name: itemName(k, C), itemKey: k, count: v.items[k] }))}
+            detail={(k) => {
+              const back = Object.entries(dismantleYield(v, k, C)).map(([m, n]) => `${n} ${itemName(m, C)}`).join(', ');
+              return (
+                <Detail
+                  v={v}
+                  itemKey={k}
+                  actions={
+                    <>
+                      <ActionButton onClick={() => onEquip(k)}>Mặc / cầm</ActionButton>
+                      <ActionButton secondary onClick={() => onSell(k, 1)}>Bán 1 · {itemValue(k, C)}●</ActionButton>
+                      <ActionButton secondary onClick={() => onDismantle(k)}>Tách</ActionButton>
+                    </>
+                  }
+                >
+                  <div style={{ fontSize: 12 }}>
+                    {SLOT_NAME[C.goods.get(k)!.gear!.slot].name}
+                    {(v.combat.upgrades[k] ?? 0) > 0 && ` · đã rèn +${v.combat.upgrades[k]}: ${gearText(k, v.combat.upgrades[k])}`}
                   </div>
-                  {effectTexts(k, C).map((t) => (
-                    <div key={t} style={{ fontSize: 10.5, color: '#9fd3f0' }}>
-                      ✦ {t}
-                    </div>
-                  ))}
-                  <div style={{ ...muted, fontSize: 10.5 }}>Tách → {back || 'không được gì'}</div>
-                </span>
-                <span style={{ display: 'flex', gap: 4, flex: 'none', whiteSpace: 'nowrap' }}>
-                  <SmallButton onClick={() => onDismantle(k)} title={`Tách: ${back}`}>
-                    Tách
-                  </SmallButton>
-                  <SmallButton onClick={() => onSell(k, 1)} title="Bán một món cho chợ (giá đổi theo cung cầu)">
-                    Bán {itemValue(k, C)}●
-                  </SmallButton>
-                  <SmallButton primary onClick={() => onEquip(k)}>
-                    Mặc / cầm
-                  </SmallButton>
-                </span>
-              </div>
-            );
-          })}
+                  <div style={muted}>Tách ra được: {back || 'không được gì'}</div>
+                </Detail>
+              );
+            }}
+          />
         </div>
       )}
       {gearOwned.length === 0 && !GEAR_SLOTS.some((sl) => v.combat.equip[sl]) && <div style={muted}>Chưa có. Kael ở đầu cầu đá, lò rèn của Borra, hoặc tự rèn ở Lò rèn.</div>}

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { CONTENT as C } from '@starlight/content/content';
 import { hintsUnlocked, puzzleTries } from '@starlight/sim/puzzle';
 import type { VillageState } from '@starlight/sim/village';
-import { DialogShell } from './DialogShell';
+import { GameWindow } from './Window';
 import { SmallButton } from './FarmHud';
 
 export function PuzzleDialog({ v, puzzle, onTry, onClose }: { v: VillageState; puzzle: string; /** Returns true when the answer was right. */ onTry(answer: number[]): boolean; onClose(): void }) {
@@ -21,8 +21,7 @@ export function PuzzleDialog({ v, puzzle, onTry, onClose }: { v: VillageState; p
     else setMsg(p.wrongMinutes ? `Chưa đúng. Bạn mất ${p.wrongMinutes} phút suy nghĩ lại từ đầu.` : 'Chưa đúng. Các ký hiệu không phản ứng.');
   };
   return (
-    <DialogShell width={460} onClose={onClose} label={p.title}>
-      <div style={{ color: '#ffd166', fontSize: 15, marginBottom: 6 }}>{p.title}</div>
+    <GameWindow icon="🗝️" title={p.title} width={460} onClose={onClose}>
       <div style={{ fontSize: 13, lineHeight: 1.55, color: '#e8e2d4', marginBottom: 10 }}>{p.text}</div>
       <div style={{ display: 'flex', gap: 10, justifyContent: 'center', margin: '10px 0' }}>
         {p.dials.map((d, i) => (
@@ -43,6 +42,6 @@ export function PuzzleDialog({ v, puzzle, onTry, onClose }: { v: VillageState; p
         <SmallButton onClick={onClose}>Để sau</SmallButton>
         <SmallButton onClick={attempt}>Thử</SmallButton>
       </div>
-    </DialogShell>
+    </GameWindow>
   );
 }

@@ -218,7 +218,7 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
           </div>
         )}
       </div>
-      <SeedBar v={v} selected={selectedSeed} onSelect={onSelectSeed} onEat={onEat} onEquip={onEquip} open={bagOpen} />
+      <SeedBar v={v} selected={selectedSeed} onSelect={onSelectSeed} onEat={onEat} onEquip={onEquip} open={bagOpen} onClose={onToggleBag} />
       {hint && text && <HoverHint hint={text} x={hint.x} y={hint.y} keyboard={!!hint.keyboard} />}
       {machine && <AutoFarmDialog v={v} id={machine} onAct={onMachine} onClose={onCloseMachine} />}
       {shopOpen && <ShopDialog v={v} onBuy={onBuy} onClose={onCloseShop} />}

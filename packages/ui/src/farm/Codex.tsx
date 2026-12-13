@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { GAME_MONO } from '../fonts';
 import { CONTENT, type MonsterDef, type MonsterStageDef } from '@starlight/content/content';
 import { itemName, seenKey, type VillageState } from '@starlight/sim/village';
-import { DialogShell } from './DialogShell';
-import { KeyCap, SmallButton } from './FarmHud';
+import { GameWindow } from './Window';
+import { KeyCap } from './FarmHud';
 import { itemInfo } from './itemInfo';
 import { ItemIcon, PagedList } from './ui';
 import { ACHIEVEMENTS, achievementEarned, achievementProgress } from '@starlight/sim/achievements';
@@ -74,7 +74,7 @@ export function CodexDialog({ v, onClose }: { v: VillageState; onClose(): void }
   const total = entries.length;
   const got = entries.filter(unlocked).length;
   return (
-    <DialogShell width={700} onClose={onClose} label="Sổ tay">
+    <GameWindow icon="📖" title="Sổ tay" subtitle={`Đã mở ${got}/${total} mục · món từng có hoặc quái từng hạ sẽ hiện chi tiết`} right={<KeyCap>N</KeyCap>} width={700} onClose={onClose}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '4px 12px', marginBottom: 6 }}>
         <span style={{ display: 'flex', gap: 4, flex: 'none' }}>
           {(['codex', 'ach'] as const).map((id) => (
@@ -82,9 +82,6 @@ export function CodexDialog({ v, onClose }: { v: VillageState; onClose(): void }
               {id === 'codex' ? '📖 Sổ tay' : `🏆 Thành tựu ${doneCount}/${ACHIEVEMENTS.length}`}
             </button>
           ))}
-        </span>
-        <span style={{ fontSize: 11, color: '#9a917f', flex: '1 1 240px', minWidth: 0, textAlign: 'right' }}>
-          {view === 'codex' ? `đã mở ${got}/${total} · món nào bạn từng có (hoặc quái từng hạ) sẽ hiện chi tiết` : 'tính từ tiến trình của bạn, không cần nhận'} · <KeyCap>N</KeyCap>
         </span>
       </div>
       {view === 'ach' ? (
@@ -131,10 +128,7 @@ export function CodexDialog({ v, onClose }: { v: VillageState; onClose(): void }
       </div>
         </>
       )}
-      <div style={{ textAlign: 'right', marginTop: 8 }}>
-        <SmallButton onClick={onClose}>Đóng</SmallButton>
-      </div>
-    </DialogShell>
+    </GameWindow>
   );
 }
 
