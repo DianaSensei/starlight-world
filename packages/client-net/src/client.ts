@@ -8,6 +8,7 @@
  * the same player back (a resume key). Not yet: client-side prediction of movement.
  */
 import { COMMAND_KINDS, encode, PROTOCOL_VERSION, RESET_CONFIRM_WORD, type ClientMessage, type Prefs, type ResetScope, type ServerMessage } from '@starlight/net-protocol';
+import { DEFAULT_TUNING, type Tuning } from '@starlight/sim/tuning';
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
 import { Interpolator } from './interpolate';
 
@@ -56,6 +57,8 @@ export interface ClientSnapshot {
   me: { x: number; y: number } | null;
   /** The server says this connection is the host's: it may reset the server. */
   host: boolean;
+  /** The room's playtest speeds (all 1 in a normal game). */
+  tuning: Tuning;
   /** A reset is coming: when (client clock, ms) and what it wipes. Null when none is pending. */
   reset: { at: number; scope: ResetScope; by: string } | null;
 }
@@ -102,7 +105,7 @@ export class GameClient {
   private wasOnline = false;
   /** Counts how many times the server put us somewhere else than we were (after a reconnect), so the game can move the hero. */
   teleports = 0;
-  private snap: ClientSnapshot = { status: 'idle', error: null, playerId: null, state: null, me: null, host: false, reset: null };
+  private snap: ClientSnapshot = { status: 'idle', error: null, playerId: null, state: null, me: null, host: false, reset: null, tuning: DEFAULT_TUNING };
   /** Events the server produced by itself while time passed (new day, crop ready). Events from your own commands come back in the command's result instead. */
   onEvents: ((events: VillageEvent[]) => void) | null = null;
 
@@ -169,7 +172,7 @@ export class GameClient {
       this.stopPing();
       this.failPending('Mất kết nối.');
       this.others.clear();
-      this.set({ reset: null, host: false });
+      this.set({ reset: null, host: false, tuning: DEFAULT_TUNING });
       if (this.wasOnline && this.canRetry()) return this.scheduleRetry();
       if (this.snap.status !== 'error') this.set({ status: 'closed' });
     };
@@ -209,6 +212,16 @@ export class GameClient {
   /** Host only: call a pending reset off. */
   cancelReset(): void {
     if (this.snap.status === 'online') this.raw({ t: 'admin', op: 'cancelReset' });
+  }
+
+  /** Host only: playtest speeds for the whole room. */
+  setTuning(tuning: Tuning): void {
+    if (this.snap.status === 'online') this.raw({ t: 'admin', op: 'tuning', tuning });
+  }
+
+  /** Host only: jump the room's clock ahead by game hours. */
+  skip(hours: number): void {
+    if (this.snap.status === 'online') this.raw({ t: 'admin', op: 'skip', hours });
   }
 
   private notice(text: string): void {
@@ -285,11 +298,14 @@ export class GameClient {
         if (moved) this.teleports++;
         this.wasOnline = true;
         this.attempts = 0;
-        this.set({ status: 'online', playerId: m.playerId, error: null, host: m.host === true, ...(typeof m.x === 'number' && typeof m.y === 'number' ? { me: { x: m.x, y: m.y } } : {}) });
+        this.set({ status: 'online', playerId: m.playerId, error: null, host: m.host === true, tuning: m.tuning ?? DEFAULT_TUNING, ...(typeof m.x === 'number' && typeof m.y === 'number' ? { me: { x: m.x, y: m.y } } : {}) });
         this.startPing();
         this.opts.onPrefs?.(m.prefs);
         break;
       }
+      case 'tuning':
+        this.set({ tuning: m.tuning });
+        break;
       case 'snapshot':
         this.set({ state: m.state });
         break;

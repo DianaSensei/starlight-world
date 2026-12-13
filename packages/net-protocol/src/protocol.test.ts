@@ -103,3 +103,13 @@ describe('admin reset', () => {
     expect(ok({ t: 'admin', op: 'drop' }).ok).toBe(false);
   });
 });
+
+describe('playtest admin messages', () => {
+  it('keeps only listed tuning values and jump lengths', () => {
+    const t = parseClientMessage({ t: 'admin', op: 'tuning', tuning: { timeScale: 10, grow: 999, gather: 5 } });
+    expect(t).toEqual({ ok: true, msg: { t: 'admin', op: 'tuning', tuning: { timeScale: 10, grow: 1, craft: 1, regen: 1, gather: 5 } } });
+    expect(parseClientMessage({ t: 'admin', op: 'tuning' }).ok).toBe(false);
+    expect(parseClientMessage({ t: 'admin', op: 'skip', hours: 6 }).ok).toBe(true);
+    expect(parseClientMessage({ t: 'admin', op: 'skip', hours: 1e9 }).ok).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@
  * trusts a client message; `parseClientMessage` is the single gate.
  */
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
+import { parseTuning, SKIP_HOURS, type Tuning } from '@starlight/sim/tuning';
 
 /** Bumped on any incompatible change. A server refuses a client with a different number. */
 export const PROTOCOL_VERSION = 2;
@@ -50,7 +51,11 @@ export type ClientMessage =
   | { t: 'chat'; text: string }
   /** Host only (the server checks where the connection comes from): reset the world, or call a pending reset off. `confirm` must be RESET_CONFIRM_WORD. */
   | { t: 'admin'; op: 'reset'; scope: ResetScope; confirm: string }
-  | { t: 'admin'; op: 'cancelReset' };
+  | { t: 'admin'; op: 'cancelReset' }
+  /** Host only, for playtesting: how fast the room runs, for everyone, until the server restarts. */
+  | { t: 'admin'; op: 'tuning'; tuning: Tuning }
+  /** Host only, for playtesting: jump the room's clock ahead by game hours (one of SKIP_HOURS). */
+  | { t: 'admin'; op: 'skip'; hours: number };
 
 /**
  * What a reset wipes. `world`: the shared world (resource nodes, market, beacon, built and removed set dressing, game clock);
@@ -85,7 +90,7 @@ export function parsePrefs(v: unknown): Prefs | null {
 
 export type ServerMessage =
   /** `x`,`y`: where the server has this player; `resumed`: the same player as before the connection dropped. */
-  | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean; prefs?: Prefs; /** This connection may reset the server (it comes from the host machine). */ host?: boolean }
+  | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean; prefs?: Prefs; /** Set when the host has sped the room up. */ tuning?: Tuning; /** This connection may reset the server (it comes from the host machine). */ host?: boolean }
   | { t: 'snapshot'; tick: number; state: VillageState }
   | { t: 'result'; seq: number; ok: true; events: VillageEvent[] }
   | { t: 'result'; seq: number; ok: false; reason: string }
@@ -95,6 +100,8 @@ export type ServerMessage =
   /** The server rejected a move: snap to this position. */
   | { t: 'correct'; seq: number; x: number; y: number }
   | { t: 'pong'; n: number }
+  /** The host changed the test speeds; sent to everyone. */
+  | { t: 'tuning'; tuning: Tuning }
   /** A line somebody said. `id` is the sender's player id, `name` the name they joined with. */
   | { t: 'chat'; id: string; name: string; text: string }
   /** A server reset: `countdown` (happens in `inMs`), `cancelled`, or `done` (`backup`: the folder the old data was copied to, when there was one). */
@@ -167,6 +174,9 @@ export function parseClientMessage(raw: unknown): Parsed {
     }
     case 'admin': {
       if (v.op === 'cancelReset') return { ok: true, msg: { t: 'admin', op: 'cancelReset' } };
+      // parseTuning keeps only the listed values; anything else counts as 1.
+      if (v.op === 'tuning') return isObj(v.tuning) ? { ok: true, msg: { t: 'admin', op: 'tuning', tuning: parseTuning(v.tuning) } } : { ok: false, message: 'admin.tuning is invalid' };
+      if (v.op === 'skip') return SKIP_HOURS.includes(v.hours as number) ? { ok: true, msg: { t: 'admin', op: 'skip', hours: v.hours as number } } : { ok: false, message: 'admin.hours is invalid' };
       if (v.op !== 'reset') return { ok: false, message: 'admin.op is invalid' };
       if (!(RESET_SCOPES as readonly unknown[]).includes(v.scope)) return { ok: false, message: 'admin.scope is invalid' };
       if (typeof v.confirm !== 'string' || v.confirm.length > 32) return { ok: false, message: 'admin.confirm is invalid' };
