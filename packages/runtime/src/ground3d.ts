@@ -20,6 +20,8 @@ export const texPerTile = (): number => (liteMode() ? 24 : 32);
 
 type RGB = [number, number, number];
 
+/** The blurred water map's value at the drawn shore: above 0.5, so the water stops short of its tiles' edges. */
+const SHORE = 0.56;
 /** Water by depth. */
 const SHALLOW: RGB = [108, 186, 170];
 const DEEP: RGB = [30, 102, 134];
@@ -291,15 +293,18 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
     const at = (xx: number, yy: number): number => soft[Math.max(0, Math.min(world.height - 1, yy)) * world.width + Math.max(0, Math.min(world.width - 1, xx))];
     return (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
   };
-  /** The kind of ground at a point in tiles, with the shore of the water drawn round. */
+  /**
+   * The kind of ground at a point in tiles, with the shore of the water drawn round. Water is only ever cut back from
+   * its tiles (SHORE is above one half), never spread past them: nobody can stand where water is painted.
+   */
   const kindF = (x: number, y: number): string => {
     const tx = Math.max(0, Math.min(world.width - 1, Math.floor(x)));
     const ty = Math.max(0, Math.min(world.height - 1, Math.floor(y)));
     const i = ty * world.width + tx;
     const k = world.ground[ty][tx];
     if (!nearWater[i] || k === 'bridge' || k === 'stone') return k;
-    if (softAt(x, y) > 0.5) return 'water';
-    return k === 'water' ? land[i] : k;
+    if (k !== 'water') return k;
+    return softAt(x, y) > SHORE ? 'water' : land[i];
   };
   for (let py = 0; py < H; py++) {
     for (let px = 0; px < W; px++) {
@@ -308,7 +313,9 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       // wandering borders
       const wu = u + (vn(u * 2.6, v * 2.6) - 0.5) * 0.5 + (vn(u * 6.1 + 5, v * 6.1 + 5) - 0.5) * 0.22;
       const wv = v + (vn(u * 2.6 + 40, v * 2.6 + 40) - 0.5) * 0.5 + (vn(u * 6.1 + 70, v * 6.1 + 70) - 0.5) * 0.22;
-      const kind = kindF(wu, wv);
+      let kind = kindF(wu, wv);
+      // the wandering border may reach into a water tile from the land, never the other way
+      if (kind === 'water' && world.ground[Math.floor(v)][Math.floor(u)] !== 'water') kind = land[Math.floor(v) * world.width + Math.floor(u)];
       const pal = PAL[kind] ?? PAL.grass;
       // broad colour drift plus fine grain
       const broad = vn(u * 0.7, v * 0.7);
@@ -381,7 +388,7 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
           break;
         case 'water': {
           // pale over the sand at the shore, darker toward the middle
-          const depth = smooth(0.5, 0.97, softAt(wu, wv));
+          const depth = smooth(SHORE, 0.97, softAt(wu, wv));
           col = mix(mix(SHALLOW, DEEP, depth), col, 0.18);
           // short glints lying level on the screen (the map's +x -y)
           const glint = vn((u - v) * 1.5 + 11, (u + v) * 5.5 + 3);
@@ -421,8 +428,8 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       if (kind === 'water') {
         // a soft lip of foam along the shore and one faint ripple ring farther out
         const s = softAt(wu, wv);
-        col = mix(col, [226, 244, 236], (1 - smooth(0.515, 0.56, s)) * 0.6);
-        const ring = 1 - smooth(0.008, 0.028, Math.abs(s - 0.66));
+        col = mix(col, [226, 244, 236], (1 - smooth(SHORE + 0.015, SHORE + 0.06, s)) * 0.6);
+        const ring = 1 - smooth(0.008, 0.028, Math.abs(s - SHORE - 0.14));
         col = mix(col, [200, 236, 232], ring * smooth(0.45, 0.62, vn(u * 1.7 + 3, v * 1.7 + 9)) * 0.5);
       } else {
         if (kind !== 'stone' && kind !== 'bridge') {
@@ -431,7 +438,7 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
           const bank = smooth(0.2, 0.34, s + (vn(u * 3.3 + 2, v * 3.3 + 8) - 0.5) * 0.12);
           if (bank > 0) {
             const sand = shade(mix([184, 156, 104], [210, 186, 130], mid), grain > 0.93 ? 0.82 : 1);
-            col = mix(col, mix(sand, [108, 88, 62], smooth(0.4, 0.5, s)), bank);
+            col = mix(col, mix(sand, [108, 88, 62], smooth(SHORE - 0.12, SHORE, s)), bank);
           }
         }
         if ((kr !== kind || kb !== kind) && kr !== 'water' && kb !== 'water') col = shade(col, kind === 'grass' || kind === 'wild' ? 0.94 : 0.86);
