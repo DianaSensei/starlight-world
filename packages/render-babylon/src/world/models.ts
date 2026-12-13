@@ -59,6 +59,8 @@ const boundsOf = (root: TransformNode): Size => {
 export class FadeHandle {
   private own: (Material | null)[] | null = null;
   private a = 1;
+  /** For walls: while faded only the outer faces are drawn, or the far side of the room still hides whoever is behind. */
+  oneSided = false;
   private readonly meshes: AbstractMesh[];
   private readonly shared: (Material | null)[];
   constructor(root: TransformNode) {
@@ -97,11 +99,14 @@ export class FadeHandle {
     }
     for (const c of new Set(this.own)) {
       if (!c || (solid && c.name.startsWith(solid))) {
-        if (c) c.alpha = 1;
+        if (c) (c.alpha = 1), (c.disableDepthWrite = false);
         if (c instanceof PBRMaterial) c.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
         continue;
       }
       c.alpha = alpha;
+      // A see-through thing must not fill the depth buffer, or whoever stands behind it is cut out all the same.
+      c.disableDepthWrite = true;
+      if (this.oneSided) c.backFaceCulling = true;
       if (c instanceof PBRMaterial) c.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     }
   }

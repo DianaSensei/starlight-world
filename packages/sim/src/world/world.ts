@@ -59,6 +59,10 @@ export interface Npc {
   goal?: string;
   moving?: boolean;
   phase?: number;
+  /** Walking speed right now (eases in), seconds spent waiting for the hero, and seconds of getting nowhere. */
+  pace?: number;
+  waited?: number;
+  stuck?: number;
   /** Not in the world yet: the story has not brought them (resident `appears`). Set by npcMotion. */
   hidden?: boolean;
   facing?: 1 | -1;
@@ -212,7 +216,7 @@ export function buildVillage(): World {
     { kind: 'crate', x: 9, y: 6, w: 1, h: 1 },
     { kind: 'well', x: 14, y: 9, w: 2, h: 2 }, // two tiles a side: its roof and stone ring are wider than one
     { kind: 'tree', x: 1, y: 8, w: 1, h: 1, id: 'tree-1' },
-    { kind: 'tree', x: 22, y: 2, w: 1, h: 1, id: 'tree-2' },
+    { kind: 'tree', x: 22, y: 1, w: 1, h: 1, id: 'tree-2' }, // two tiles from the baker's door
     { kind: 'tree', x: 23, y: 9, w: 1, h: 1, id: 'tree-3' },
     { kind: 'tree', x: 4, y: 22, w: 1, h: 1, id: 'tree-4' }, // clear of the workshops at y=19
     { kind: 'tree', x: 1, y: 23, w: 1, h: 1, id: 'tree-5' },
@@ -292,7 +296,7 @@ export function buildVillage(): World {
     { id: 'healer', name: 'Ilva', x: 15, y: 7, body: '#e8e4da', hair: '#e9c46a' },
     { id: 'merchant', name: 'Mira', x: 22, y: 15, body: '#7a3e6a', hair: '#2b1d14' },
     { id: 'farmer', name: 'Pell', x: 24, y: 37, body: '#b39b72', hair: '#d9c28a' },
-    { id: 'guard', name: 'Kael', x: 24, y: 9, body: '#5a6b7d', hair: '#3b2a1e' },
+    { id: 'guard', name: 'Kael', x: 24, y: 7, body: '#5a6b7d', hair: '#3b2a1e' },
     { id: 'herbalist', name: 'Thessa', x: 2, y: 13, body: '#5f8a4a', hair: '#1f1a17' },
     { id: 'hermit', name: 'Orrin', x: 55, y: 63, body: '#4f6a4a', hair: '#cfd2c4' },
     { id: 'miner', name: 'Tor', x: 73, y: 22, body: '#7a5a3a', hair: '#8a3a1a' },
@@ -372,6 +376,34 @@ export function walkable(world: World, x: number, y: number): boolean {
   if (!(x >= 0 && y >= 0 && x < world.width && y < world.height) || world.blocked[y][x]) return false;
   const g = gateAt(world, x, y);
   return !g || world.openStage >= g.stage;
+}
+
+/** How far a walker's body reaches from its middle, in tiles. */
+export const BODY_RADIUS = 0.28;
+
+/**
+ * Moves a walker's body out of the solid tiles it overlaps, so nobody stands half inside a trunk or a wall. Only the
+ * overlapping part is taken back, which lets a walker slide round a corner it clips. Returns whether it moved.
+ */
+export function pushOut(world: World, body: Vec2, r = BODY_RADIUS): boolean {
+  const cx = Math.round(body.x);
+  const cy = Math.round(body.y);
+  if (!walkable(world, cx, cy)) return false;
+  let moved = false;
+  // Sides first, then corners: a flat wall is left straight out, not knocked sideways by its next tile.
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const tx = cx + dx;
+    const ty = cy + dy;
+    if (walkable(world, tx, ty)) continue;
+    const ox = body.x - Math.min(Math.max(body.x, tx - 0.5), tx + 0.5);
+    const oy = body.y - Math.min(Math.max(body.y, ty - 0.5), ty + 0.5);
+    const d = Math.hypot(ox, oy);
+    if (d >= r || d < 1e-6) continue;
+    body.x += (ox / d) * (r - d);
+    body.y += (oy / d) * (r - d);
+    moved = true;
+  }
+  return moved;
 }
 
 /** `from` if it is on open ground, else the closest open tile: a save made before the map changed may stand in water. */

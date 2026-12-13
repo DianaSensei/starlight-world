@@ -151,7 +151,7 @@ export class PropBuilder {
   // ---- pack and nature models --------------------------------------------------------------------------------
 
   /** A model of the village pack fitted to a footprint; false when the pack is not loaded (the caller then builds its own). */
-  private packPut(root: TransformNode, name: PackName, w: number, d: number, turn = Math.PI): boolean {
+  private packPut(root: TransformNode, name: PackName, w: number, d: number, turn = Math.PI, fade?: Fader[]): boolean {
     const m = this.kit.models.instantiate(packKey(name));
     if (!m) return false;
     const [sw, sd] = PACK_SIZE[name];
@@ -164,6 +164,11 @@ export class PropBuilder {
     m.parent = holder;
     holder.parent = root;
     this.kit.models.cast(holder);
+    if (fade) {
+      const wall = new FadeHandle(holder);
+      wall.oneSided = true;
+      fade.push(wall);
+    }
     return true;
   }
 
@@ -384,7 +389,7 @@ export class PropBuilder {
     const tex = this.tex;
     switch (p.kind) {
       case 'house':
-        if (!this.packPut(root, p.w * p.h > 12 ? 'house_large' : 'house_small', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) this.house(p, root, glows);
+        if (!this.packPut(root, p.w * p.h > 12 ? 'house_large' : 'house_small', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'], fade)) this.house(p, root, glows);
         else glows.push(doorLight(p, 0xffb45a, 6, 5));
         break;
       case 'tree':
@@ -649,8 +654,8 @@ export class PropBuilder {
       case 'coop':
       case 'barn': {
         const big = p.kind === 'barn';
-        if (!big && this.nature(root, 'prop_coop', 1.3, 'height', -Math.PI / 2)) break;
-        if (big && this.packPut(root, 'barn', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) {
+        if (!big && this.nature(root, 'prop_coop', 1.3, 'height', -Math.PI / 2, fade)) break;
+        if (big && this.packPut(root, 'barn', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'], fade)) {
           glows.push(doorLight(p, 0xffa850, 4, 4));
           break;
         }
