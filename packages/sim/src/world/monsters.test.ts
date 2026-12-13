@@ -119,9 +119,10 @@ describe('monster field', () => {
 
   it('monsters do not pile onto one spot', () => {
     const f = field();
-    const ms = [0, 1, 2, 3].map(() => f.spawnAt('wolf', 40, 22)!);
+    // on whatever stretch of the map is open (rivers and groves move when the map is redrawn)
+    const ms = [0, 1, 2, 3].map(() => f.spawnAt('wolf', open.x, open.y)!);
     ms.forEach((m, i) => (m.x += i * 0.02));
-    run(f, env(), 1.5, { x: 50, y: 22 });
+    run(f, env(), 1.5, { x: open.x + 8, y: open.y });
     for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) expect(Math.hypot(ms[i].x - ms[j].x, ms[i].y - ms[j].y)).toBeGreaterThan(0.3);
   });});
 

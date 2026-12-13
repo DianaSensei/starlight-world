@@ -1,5 +1,5 @@
 {
-  "_comment": "The map. width × height tiles; the village (x 0–25, y 0–25) and the river (x 26–27) are hand-placed in game/world.ts, everything east and south is generated from this. regions: area [x0,y0,x1,y1] painted with `ground` and filled with trees / rocks / ore / herbs / dead trees at `density` (share of tiles, scaled by smooth noise so they form groves); `stage` = beacon stage that lights the region (monster zones and chests in combat.json follow it); `skip` = a hand-placed rectangle left alone. trails: dirt paths [x0,y0,x1,y1] (axis-aligned here; worldgen bends them, and also the region borders, the river banks and the pond shores, keeping clear of everything placed by hand). ponds: [x,y,w,h] of water you can fish from (each is a resource node). color: minimap. landmarks: hand-placed points of interest — a prop (kind), the spot the story's `visit` check uses (center, r tiles), and `clear` tiles around it kept free of generated props.",
+  "_comment": "The map. width × height tiles; the village (x 0–25, y 0–25) and the main river (x 26–29) are hand-placed in game/world.ts, everything east and south is generated from this. regions: area [x0,y0,x1,y1] painted with `ground` and filled with trees / rocks / ore / herbs / dead trees at `density` (share of tiles, scaled by smooth noise so they form groves); `stage` = beacon stage that lights the region (monster zones and chests in combat.json follow it); `skip` = a hand-placed rectangle left alone. trails: dirt paths [x0,y0,x1,y1] (axis-aligned here; worldgen bends them, and also the region borders, the river banks and the pond shores, keeping clear of everything placed by hand). rivers: streams that feed the main river, as a polyline and a width in tiles (worldgen lets them wander and bridges them where a trail or the south road meets them); crossings: [x0,y0,x1,y1] extra plank fords. ponds: [x,y,w,h] of water you can fish from (each is a resource node). color: minimap. landmarks: hand-placed points of interest — a prop (kind), the spot the story's `visit` check uses (center, r tiles), and `clear` tiles around it kept free of generated props.",
   "width": 96,
   "height": 216,
   "regions": [
@@ -507,6 +507,8 @@
       196
     ]
   ],
+  "rivers": [{"width":3.4,"path":[[57,0],[57,6],[56,11],[56,17],[52,23],[46,25],[43,27],[40,30],[35,31],[28,35]]},{"width":3.6,"path":[[28,64],[34,66],[37,66],[45,71],[52,80],[58,82],[66,90],[72,103],[77,105],[86,108],[95,113]]},{"width":3.6,"path":[[28,124],[40,126],[50,132],[62,130],[70,139],[78,151],[83,155],[84,168],[89,182],[86,196],[90,215]]},{"width":3.0,"path":[[0,128],[6,133],[9,141],[18,146],[27,152]]},{"width":3.0,"path":[[27,178],[24,188],[16,191],[6,196],[0,203]]},{"width":3.2,"path":[[28,204],[40,209],[52,205],[64,203],[74,200],[86,199]]}],
+  "crossings": [[37,29,40,33],[43,69,45,73],[88,107,90,111],[46,129,48,134],[82,170,87,172],[41,206,43,212]],
   "ponds": [
     [
       40,
@@ -647,7 +649,7 @@
     {
       "x0": 26,
       "y0": 95,
-      "x1": 27,
+      "x1": 29,
       "y1": 97,
       "stage": 1,
       "label": "Cầu phía nam · mở khi xong chương của Lira"

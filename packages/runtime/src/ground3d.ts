@@ -405,7 +405,9 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       const road = roads?.get(kind);
       if (road) {
         const wrap = (t: number): number => (((Math.floor(t * T) % road.n) + road.n) % road.n);
-        const k = (road.swap ? wrap(u) * road.n + wrap(v) : wrap(v) * road.n + wrap(u)) * 4;
+        // (a bridge with water east or west of it runs north-south, so its planks lie the other way)
+        const ew = road.swap && (world.ground[Math.floor(v)][Math.floor(u) - 1] === 'water' || world.ground[Math.floor(v)][Math.floor(u) + 1] === 'water');
+        const k = (road.swap !== ew ? wrap(u) * road.n + wrap(v) : wrap(v) * road.n + wrap(u)) * 4;
         const light = 0.9 + broad * 0.2;
         col = [road.px[k] * ROAD_WARM[0] * light, road.px[k + 1] * ROAD_WARM[1] * light, road.px[k + 2] * ROAD_WARM[2] * light];
         // the picture's inked joints are lifted toward the stones' own tone, so the road reads as stone, not as a drawing
