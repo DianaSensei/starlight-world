@@ -12,7 +12,7 @@
   {
    "name": "Ayla",
    "file": "Ayla.glb",
-   "bytes": 2211664,
+   "bytes": 2159304,
    "joints": 67,
    "clips": [
     "attack",
@@ -89,12 +89,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "4226c4a2f5b14281fc7ff67df9d4b4e4aa43cd57dc39fb9f0d45ad867ad758fb"
+   "sha256": "df9dfad63ee8abb7ab2deef9b34651d53c0bf731bf919e8cdda2094e52dae830"
   },
   {
    "name": "BogMatron",
    "file": "BogMatron.glb",
-   "bytes": 2346384,
+   "bytes": 2292076,
    "joints": 67,
    "clips": [
     "attack",
@@ -171,12 +171,12 @@
     "wave"
    ],
    "source": "Tripo multiview HD v3.5 (concept art front and back) + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "92b4495485f8c350c4d9f7f3ad035e03913a31c20a24e8ff3e264607ae30a14f"
+   "sha256": "4a8762d6ef45df5b7beaa028e25f0f0c039eca094ea9df1e99bfbebfcb61064c"
   },
   {
    "name": "Borra",
    "file": "Borra.glb",
-   "bytes": 2263428,
+   "bytes": 2170068,
    "joints": 67,
    "clips": [
     "attack",
@@ -253,12 +253,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "d694d190cada19259ec7ef434ed4be33ec6a50327e00516dbd41f892da7b5e8a"
+   "sha256": "05db2d2bc79c4f6708026adef187a95013de871dc5feeb83d989959830882566"
   },
   {
    "name": "Bram",
    "file": "Bram.glb",
-   "bytes": 2227728,
+   "bytes": 2157712,
    "joints": 67,
    "clips": [
     "attack",
@@ -335,12 +335,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "d268ef5a26baf9708c60fe2d5e8188c783688b9876f20f7e75142acfd2cded2e"
+   "sha256": "1391145e8c8cb1e794d3754a2b99800c1a5ed7ae03a785b199a0aea07e333c64"
   },
   {
    "name": "ChuVuon",
    "file": "ChuVuon.glb",
-   "bytes": 971880,
+   "bytes": 914076,
    "joints": 67,
    "clips": [
     "attack",
@@ -369,7 +369,7 @@
     "walk"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 24 Mixamo clips via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "b9418a9d39b68b0462903cbaa89f432788cf0be6f7250531adc8eeb5da174ff3"
+   "sha256": "4ad97d8059437dc02303562abc0a41ae7d85212843cdcecbca5341d09868b23d"
   },
   {
    "name": "CinderLord",
@@ -538,7 +538,7 @@
   {
    "name": "Elric",
    "file": "Elric.glb",
-   "bytes": 2303664,
+   "bytes": 2221564,
    "joints": 67,
    "clips": [
     "attack",
@@ -615,7 +615,7 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "c7612d6eaee4115d87f13586186d480325c47f398871470247f98e0bfb8521b1"
+   "sha256": "70e1ee4cf740e5dc0fc03b68dadd7e960793cee1f03abb6198d78e4d6ac04ad6"
   },
   {
    "name": "EmberDrake",
@@ -629,7 +629,7 @@
   {
    "name": "EmberEater",
    "file": "EmberEater.glb",
-   "bytes": 2216020,
+   "bytes": 2161376,
    "joints": 67,
    "clips": [
     "attack",
@@ -706,7 +706,7 @@
     "wave"
    ],
    "source": "Tripo multiview HD v3.5 (concept art front and back) + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "59fbf60b5cf1e816ea49e0d663a2de7feedb81c75fdfa69913b62239cd9c8087"
+   "sha256": "6e79bad736e40d59ab18b4f6061cf0aee8ca9adecb2ec2e7099924072434b89a"
   },
   {
    "name": "FrostQueen",
@@ -793,7 +793,7 @@
   {
    "name": "Haldren",
    "file": "Haldren.glb",
-   "bytes": 946464,
+   "bytes": 879420,
    "joints": 67,
    "clips": [
     "attack",
@@ -822,12 +822,12 @@
     "walk"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 24 Mixamo clips via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "5b78741483246dc04a0a10f21bee63cc37b87fe288d53a148c845f0fca4b9c07"
+   "sha256": "b8ac50ba1e7e6e9d15c0b7d39e9ba1dcb393fb271dcbd57ae9087c0d3bdd4576"
   },
   {
    "name": "Hero_f",
    "file": "Hero_f.glb",
-   "bytes": 934940,
+   "bytes": 864148,
    "joints": 67,
    "clips": [
     "attack",
@@ -856,12 +856,12 @@
     "walk"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 24 Mixamo clips via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "933ef3ef1feed782d61b774f0ced64f95e5b171e2990f1a735c2012f120bbb45"
+   "sha256": "f19431980492834208188880a99019bca18e1de35a3ab0a28a1e45c2f4b79d79"
   },
   {
    "name": "Hero_m",
    "file": "Hero_m.glb",
-   "bytes": 2190904,
+   "bytes": 2173128,
    "joints": 67,
    "clips": [
     "attack",
@@ -938,12 +938,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig, Mixamo clips retargeted, gltfpack -cc; v2 adds handslot.r and handslot.l (HANDOFF_hero-m); v3 has the 72-clip set (retarget_tripo.py 72 clips, slots.py hand bones, gltfpack -cc -kn -km)",
-   "sha256": "a0f9f6e406eaed5499dbfe61bc77694ee76b5ecffe328f7723f2155838f9f259"
+   "sha256": "308e6a4ffcaba56a415e2c50fb3fcd207ff720265ebf46a7e13410a3019c6e39"
   },
   {
    "name": "Ilva",
    "file": "Ilva.glb",
-   "bytes": 2242228,
+   "bytes": 2160452,
    "joints": 67,
    "clips": [
     "attack",
@@ -1020,12 +1020,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips (mixamo, mixamo_npc, mixamo_skills) via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06); replaces the earlier blockout-body model",
-   "sha256": "6254073b051efa239d542e056bd5faa9f0715cf7ad0cf7aae87967fdb412368e"
+   "sha256": "252e8ec0b678551a54994df8342bfb983bf1959654bf3d49dcd0c2cb5265812d"
   },
   {
    "name": "Isolde",
    "file": "Isolde.glb",
-   "bytes": 2237700,
+   "bytes": 2180684,
    "joints": 67,
    "clips": [
     "attack",
@@ -1102,12 +1102,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips (mixamo, mixamo_npc, mixamo_skills) via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06); replaces the earlier blockout-body model",
-   "sha256": "cbd9866cdf105ffdd568e025d15aef2036b6780391f63f23dbe200a3d4d27112"
+   "sha256": "74b3d16fe9b53feba794aa3e9c33bff989ddfd7d78ceace8c1174047a5aadde3"
   },
   {
    "name": "Kael",
    "file": "Kael.glb",
-   "bytes": 2273240,
+   "bytes": 2164472,
    "joints": 67,
    "clips": [
     "attack",
@@ -1184,12 +1184,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips (mixamo, mixamo_npc, mixamo_skills) via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06); replaces the earlier blockout-body model",
-   "sha256": "d1e9929b27117193393538d57534c9a35c438dc050369e8c551037dde5923b32"
+   "sha256": "f72b2f034c66daf8a5e72c07a3b3db8726eae0d46f52c36b50725d57b3d9da96"
   },
   {
    "name": "Kalrath",
    "file": "Kalrath.glb",
-   "bytes": 2228888,
+   "bytes": 2186712,
    "joints": 67,
    "clips": [
     "attack",
@@ -1266,12 +1266,12 @@
     "wave"
    ],
    "source": "Tripo multiview HD v3.5 (concept art front and back) + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "938e723672089f8f52601ba96c8768a5f198747c4eb6dae3894c060e4107d978"
+   "sha256": "68c116a2b4464515b7e0603ab763c6ccffa10ddb89ad64cfb1d4dc0362bd7227"
   },
   {
    "name": "Lira",
    "file": "Lira.glb",
-   "bytes": 2259632,
+   "bytes": 2193164,
    "joints": 67,
    "clips": [
     "attack",
@@ -1348,7 +1348,7 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips (mixamo, mixamo_npc, mixamo_skills) via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06); replaces the earlier blockout-body model",
-   "sha256": "a791b46f154e68e9bb4ddeac44574f2ec78c41eaa08381dd28f0cdd9893dc051"
+   "sha256": "f2e5ed77d48f0a32ee0dbdf3d740d31ed019500dc403fd75bfa0739027461b80"
   },
   {
    "name": "Lira_ghost",
@@ -1456,7 +1456,7 @@
   {
    "name": "Marta",
    "file": "Marta.glb",
-   "bytes": 2223736,
+   "bytes": 2173520,
    "joints": 67,
    "clips": [
     "attack",
@@ -1533,12 +1533,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "999e50748bd3878fccc5881238760022ff02fef4033026ca125f9c77be43d832"
+   "sha256": "2607d275ff2a02853eaff17a41a1735fc9f8a27460a1ad9225eb89998ecf8883"
   },
   {
    "name": "Mira",
    "file": "Mira.glb",
-   "bytes": 2316200,
+   "bytes": 2217972,
    "joints": 67,
    "clips": [
     "attack",
@@ -1615,21 +1615,21 @@
     "wave"
    ],
    "source": "Tripo multiview (front+back) + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "a4d5dd4f8439275e7ff5328dab9a023cd0b6609b900d32b1d9969d4a70d769aa"
+   "sha256": "292d7b76feabb2ce9bd6f0bc1d31738804ac44dfe106caf3e823086e08a962c4"
   },
   {
    "name": "Naiya",
    "file": "Naiya.glb",
-   "bytes": 594288,
+   "bytes": 516984,
    "joints": 0,
    "clips": [],
    "source": "Tripo multiview HD v3.5 (concept art front and back), no rig (animated in code), Blender decimate to 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "bc5451342fb2b8a95cebb382231873c00de72736fe399ff033bb9775d625ef0e"
+   "sha256": "0041898c87d139800c22c89f48e9e2c75d6dc7d4d46c8211efa840e6555ee983"
   },
   {
    "name": "Neris",
    "file": "Neris.glb",
-   "bytes": 2275216,
+   "bytes": 2166924,
    "joints": 67,
    "clips": [
     "attack",
@@ -1706,21 +1706,21 @@
     "wave"
    ],
    "source": "Tripo multiview (front+back) + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "ecb9f37789427cfe7631d636ed95e5ae65c3a82c355f8dd1f9ea39cc82c87602"
+   "sha256": "c048a2461c31182dadd1191ee5fd455be18b485881771f3814eec7265be382e0"
   },
   {
    "name": "Ordun",
    "file": "Ordun.glb",
-   "bytes": 590952,
+   "bytes": 530464,
    "joints": 0,
    "clips": [],
    "source": "Tripo multiview HD v3.5 (concept art front and back), no rig (animated in code), Blender decimate to 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "b6cf30b99f9a7c334ad7e6d943323b6cc799552ace4a69662b9bfcf02ad8b2ff"
+   "sha256": "82189285ab1b9db668584f77220d2a9f21ede025ee5a97f9b6634cea7621c9a8"
   },
   {
    "name": "Orrin",
    "file": "Orrin.glb",
-   "bytes": 2299420,
+   "bytes": 2225276,
    "joints": 67,
    "clips": [
     "attack",
@@ -1797,12 +1797,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "1774cd10eff6159eef3ce964d1ab51df5dc3f028e84d8fa8011da40db3b01255"
+   "sha256": "1750243d9bde08e3509cf1ab31602a8463b8d0abdb2b0b816ca8e3c7a248a539"
   },
   {
    "name": "Ovan",
    "file": "Ovan.glb",
-   "bytes": 1028256,
+   "bytes": 941904,
    "joints": 67,
    "clips": [
     "attack",
@@ -1831,12 +1831,12 @@
     "walk"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 24 Mixamo clips via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "d448ba81b7084ff921f1bbee68b9b77ac6ab03d6bd6c640c503ab4c21c543726"
+   "sha256": "022138d47622128a7ecd6621630514483a1c4befc7d359c49e3fe175b4b69675"
   },
   {
    "name": "Pell",
    "file": "Pell.glb",
-   "bytes": 2275004,
+   "bytes": 2197904,
    "joints": 67,
    "clips": [
     "attack",
@@ -1913,12 +1913,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "f85a1582dbb86c169c0af6d2da82c93b76604c85b58ce9b2b0c775cf8d5dc895"
+   "sha256": "f30eb8d1e695c6bf5558c0dbc6bbb154ba127ad831542a664fb237623157783d"
   },
   {
    "name": "Pip",
    "file": "Pip.glb",
-   "bytes": 2249344,
+   "bytes": 2190956,
    "joints": 67,
    "clips": [
     "attack",
@@ -1995,12 +1995,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "c1e3095cfbf86bb6cc6aa677149683b22c89dc496b685fa012a8f1d7f92641c0"
+   "sha256": "374aeff0ec109bdcde907d13b6575fd19168bfea7265811ac455d38b68e9eded"
   },
   {
    "name": "Rook",
    "file": "Rook.glb",
-   "bytes": 2252128,
+   "bytes": 2175372,
    "joints": 67,
    "clips": [
     "attack",
@@ -2077,12 +2077,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips (mixamo, mixamo_npc, mixamo_skills) via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06); replaces the earlier blockout-body model",
-   "sha256": "430dc1c8e6cf818c54b310e0283977f61dd1f36285c41d64429289ff45ff6006"
+   "sha256": "ee8d6137ae88d16c7f6b247996e751706759927c6ef7655692fbf38e6a79a4c8"
   },
   {
    "name": "Sera",
    "file": "Sera.glb",
-   "bytes": 2286764,
+   "bytes": 2201468,
    "joints": 67,
    "clips": [
     "attack",
@@ -2159,12 +2159,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "70e51c41e83ef4f4c0065233c76f5272cbb1323f656339936efdaaf13b51eaa2"
+   "sha256": "8d4d3d7811e415d89d823e64457ed916183f2109093a5c61dd54dece4c5bbae0"
   },
   {
    "name": "Skadira",
    "file": "Skadira.glb",
-   "bytes": 2246012,
+   "bytes": 2210292,
    "joints": 67,
    "clips": [
     "attack",
@@ -2241,7 +2241,7 @@
     "wave"
    ],
    "source": "Tripo multiview (front+back) + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "dcbac2975da0d6f2f107bd6de2059e9ba0b7ab66d45aed785d1ce315d9baa24c"
+   "sha256": "5fb659fe7f8f2e9ebffcb3158eca7e5a163dfbc84b0746941a6bbb15e69e4a0d"
   },
   {
    "name": "SlimeKing",
@@ -2346,7 +2346,7 @@
   {
    "name": "ThanhVe",
    "file": "ThanhVe.glb",
-   "bytes": 965120,
+   "bytes": 872480,
    "joints": 67,
    "clips": [
     "attack",
@@ -2375,12 +2375,12 @@
     "walk"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 24 Mixamo clips via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "54eecf69f25eaf702528b55bf51303c0a06a21d3c457189fbfe07ebb3e71df3c"
+   "sha256": "6e6b218c24ee222fe097927817d4a6e491a2f1599a0a3a313b035bdc9dcabbdf"
   },
   {
    "name": "Thessa",
    "file": "Thessa.glb",
-   "bytes": 2222008,
+   "bytes": 2156032,
    "joints": 67,
    "clips": [
     "attack",
@@ -2457,12 +2457,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "afb00d8bc4c5c07dc2ddb64794816c9929e1a9a1456abc5cd7c6fc9dbcda91bc"
+   "sha256": "31e6008753089924ab654e3381fdcae14da288eedb1ae296e3adfe4222dddbf5"
   },
   {
    "name": "TiNan",
    "file": "TiNan.glb",
-   "bytes": 987820,
+   "bytes": 900552,
    "joints": 67,
    "clips": [
     "attack",
@@ -2491,12 +2491,12 @@
     "walk"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 24 Mixamo clips via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "ae225adc5ce4080290546632242d9d545ce42c52f84edfd55637d0d35e7a65da"
+   "sha256": "4fea8e082ff827fcc52cf531aba3ecd12271f9f7ea65732b05d7522d3cf2166b"
   },
   {
    "name": "Tor",
    "file": "Tor.glb",
-   "bytes": 2232348,
+   "bytes": 2170112,
    "joints": 67,
    "clips": [
     "attack",
@@ -2573,12 +2573,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "85b09522c296dac59911a16432801563a33ca7b516b4773331b1f6d6fd8cc1a8"
+   "sha256": "59ef0fabf4341769faf7a4e6478fa8db1a201acf87316fdbc78da47220fa987d"
   },
   {
    "name": "Valdor",
    "file": "Valdor.glb",
-   "bytes": 2287756,
+   "bytes": 2200132,
    "joints": 67,
    "clips": [
     "attack",
@@ -2655,12 +2655,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips (mixamo, mixamo_npc, mixamo_skills) via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06); replaces the earlier blockout-body model",
-   "sha256": "1541a07219aa62801f797c1cdc356f9356eb1b539b6489859d2c65840710742b"
+   "sha256": "951b423f92924b18f622b2fb3b43f54b952ebc82db2200184d32f752dc0d1b47"
   },
   {
    "name": "ValdorYoung",
    "file": "ValdorYoung.glb",
-   "bytes": 931748,
+   "bytes": 859856,
    "joints": 67,
    "clips": [
     "attack",
@@ -2689,21 +2689,21 @@
     "walk"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 24 Mixamo clips via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "767e25672dcfbda6153433d2df7695ed739517b129a95da9ad2a3d95c7c6bfd0"
+   "sha256": "0b5aa0099b1f15f5a8d50300683993ac4d18d7d771c163d39145b68ba13158e5"
   },
   {
    "name": "Veyra",
    "file": "Veyra.glb",
-   "bytes": 545016,
+   "bytes": 490576,
    "joints": 0,
    "clips": [],
    "source": "Tripo multiview HD v3.5 (concept art front and back), no rig (animated in code), Blender decimate to 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "24062ed713c1d908c6b2e2e00125fc1fef8de0baa041ec1b378a066e5905c620"
+   "sha256": "ce1a7ccf0c143f6cd8df8875567932158bb146ab0379808a986b95b80d92b8cc"
   },
   {
    "name": "VuaGia",
    "file": "VuaGia.glb",
-   "bytes": 2312632,
+   "bytes": 2207544,
    "joints": 67,
    "clips": [
     "attack",
@@ -2780,12 +2780,12 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "cfdab90656e80f66698de18c9dfb1046fad4866667af3b56324d93d53c594114"
+   "sha256": "cfeddb75c2f8c41f384712192f475d360e4be5167d932ae8ee576d4f688bfd60"
   },
   {
    "name": "Zahir",
    "file": "Zahir.glb",
-   "bytes": 2260236,
+   "bytes": 2191508,
    "joints": 67,
    "clips": [
     "attack",
@@ -2862,7 +2862,7 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig (mixamo), 72 Mixamo clips via retarget_tripo.py, handslot.r/.l, 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "d8aedf8ec7bbbbfd13c83be9ba47a8e682a5d48067c9c86cd90e08cab7fa9938"
+   "sha256": "071cb36200eca6ad61ab7150c28d33f6e1558e6db33bb7dfc1134612d0a927bd"
   },
   {
    "name": "Zeph",
@@ -2883,11 +2883,11 @@
   {
    "name": "ZephSeed",
    "file": "ZephSeed.glb",
-   "bytes": 362500,
+   "bytes": 314836,
    "joints": 0,
    "clips": [],
    "source": "Tripo text-to-model HD v3.5 + PBR (no rig; the seed has no limbs, the game bobs it in code), 15k triangles, gltfpack -cc -kn -km (2026-12-06)",
-   "sha256": "53efe1de8a24d9dd02027163ebcd09b87d8a3ddc83765dc4d46a1618fbf9b696"
+   "sha256": "19895c4dab861e7e61523220590f2c369203dfbce2b2ad33dcc588c54263cca2"
   }
  ]
 }
