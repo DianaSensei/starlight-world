@@ -131,7 +131,7 @@ export function buildStatic(key: string, scale: number): Character3D | null {
  * A skeleton-less beast (the ember drake, the alpha wolf) that fights in code: it rocks as it walks, rears back in the
  * wind-up, lunges on the strike, recoils when hit and tips over when it dies. The feet are at the origin, the model faces +Z.
  */
-export function buildBeast(key: string, scale: number, still?: { by: 'height' | 'width'; turn: number }): Character3D | null {
+export function buildBeast(key: string, scale: number, still?: { by: 'height' | 'width'; turn: number; brighten?: boolean }): Character3D | null {
   const kit = K();
   const holder = group();
   if (still) {
@@ -171,6 +171,6 @@ export function buildBeast(key: string, scale: number, still?: { by: 'height' | 
     holder.position.set(0, sink + walk * Math.abs(Math.sin(t * 9)) * 0.035 * scale, lunge);
   });
   add(c.yaw, holder);
-  c.collect();
+  c.collect(still?.brighten);
   return c;
 }

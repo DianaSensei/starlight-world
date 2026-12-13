@@ -18,7 +18,7 @@ import { minutesLeft, nodeAt, nodeRegenLeftMs, rainAreasToday, weatherToday, typ
 import { areaAt } from '@starlight/sim/weather';
 import { parcelUnlockStage } from '@starlight/sim/social';
 import { TAG_GAP, headAnchorY } from './tagAnchor';
-import { ELEV_PX, TILE_H, TILE_W, getViewAngle, getZoom, groundHeight, screenToTile, sideOf, tileToScreen } from '@starlight/sim/world/iso';
+import { ELEV_PX, TILE_H, TILE_W, getViewAngle, getZoom, groundHeight, screenToTile, sideOf, tileToScreen, unrotateDelta } from '@starlight/sim/world/iso';
 import { ITEM_DEFS, RARITY_COLOR } from '@starlight/sim/world/items';
 import { ParticlePool, PType } from './particles';
 import { isStepping, otherLook, stepOtherMotion, type OtherMotion, type OtherPlayer } from './others';
@@ -855,7 +855,9 @@ export class Renderer {
           {
             const mdef = st.farm?.content.combat.monsters[m.kind];
             const aiming = m.state === 'windup' || m.state === 'act';
-            sc3.character(`mon:${m.id}`, `${m.kind}:${sc3.monsterSig(m.kind)}`, sc3.monster(m.kind, mdef?.sprite ?? m.kind, mscale), m.x, m.y, { time: st.time + m.id, moving: m.state === 'chase' || m.state === 'act' || m.state === 'recover' && m.kx !== 0, phase: m.phase / 4, speed: 1, state: m.state, atk: m.atk?.type, flash: m.hitT > 0 ? 'hit' : (m.state === 'windup' || (m.state === 'act' && m.atk?.type === 'charge')) && Math.floor(st.time * 4) % 2 === 0 ? 'wind' : 'none' }, { look: aiming ? { x: m.ax, y: m.ay } : m.state === 'dead' || m.state === 'idle' ? null : { x: st.player.x, y: st.player.y }, shadow: 0.45 * Math.max(1, mscale * 0.9), lift: m.state === 'act' && m.atk?.type === 'pounce' ? Math.sin((1 - Math.max(0, m.t) / 0.18) * Math.PI) * 0.8 : 0, scale: m.state === 'dead' ? Math.max(0.01, m.t / 0.6) : 1 });
+            // A slime is a dome with a face on one side: turned away it looks like a broken model, so it keeps facing the camera's half.
+            const eye = (mdef?.sprite ?? m.kind) === 'slime' ? unrotateDelta(1, 1) : null;
+            sc3.character(`mon:${m.id}`, `${m.kind}:${sc3.monsterSig(m.kind)}`, sc3.monster(m.kind, mdef?.sprite ?? m.kind, mscale), m.x, m.y, { time: st.time + m.id, moving: m.state === 'chase' || m.state === 'act' || m.state === 'recover' && m.kx !== 0, phase: m.phase / 4, speed: 1, state: m.state, atk: m.atk?.type, flash: m.hitT > 0 ? 'hit' : (m.state === 'windup' || (m.state === 'act' && m.atk?.type === 'charge')) && Math.floor(st.time * 4) % 2 === 0 ? 'wind' : 'none' }, { look: aiming ? { x: m.ax, y: m.ay } : m.state === 'dead' || m.state === 'idle' ? null : { x: st.player.x, y: st.player.y }, shadow: 0.45 * Math.max(1, mscale * 0.9), lift: m.state === 'act' && m.atk?.type === 'pounce' ? Math.sin((1 - Math.max(0, m.t) / 0.18) * Math.PI) * 0.8 : 0, scale: m.state === 'dead' ? Math.max(0.01, m.t / 0.6) : 1, face: eye ? { yaw: Math.atan2(eye.x, eye.y), spread: Math.PI / 4 } : undefined });
           }
           ctx.globalAlpha = 1;
           if (m.state === 'dead') break;
