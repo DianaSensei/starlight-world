@@ -390,6 +390,15 @@ describe('land', () => {
     expect(s.gold).toBe(500 - starterRent);
   });
 
+  it('the debt on a locked plot stops at one season, however long it is left', () => {
+    let s = advance(village(10), SEASON, C).state;
+    s = advance(s, SEASON * 6, C).state;
+    expect(rentOwed(s, s.plots[0], C)).toBe(starterRent);
+    s = must({ ...s, gold: 500 }, { kind: 'payRent', plot: 'home' });
+    expect(s.gold).toBe(500 - starterRent);
+    expect(rentOwed(s, s.plots[0], C)).toBe(0);
+  });
+
   it('free land must be rented or bought before farming; each purchase costs more', () => {
     let s = village(10_000);
     expect(act(s, { kind: 'till', x: 6, y: 22 }, C)).toMatchObject({ ok: false });

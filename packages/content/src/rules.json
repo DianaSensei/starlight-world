@@ -63,7 +63,7 @@
     "gold": 50
   },
   "land": {
-    "_comment": "Rent is charged automatically at the start of each season; unpaid rent locks the plot (crops pause) until paid. Buying is permanent; each purchase costs buyGrowth times the previous one. The starter plot rents for starterRentPerSeason so casual players can always keep it; extra plots pay rentPerSeason.",
+    "_comment": "Rent is charged automatically at the start of each season; unpaid rent locks the plot (crops pause) until paid, and the debt never grows past one season. Buying is permanent; each purchase costs buyGrowth times the previous one. The starter plot rents for starterRentPerSeason so casual players can always keep it; extra plots pay rentPerSeason.",
     "rentPerSeason": 100,
     "buyPrice": 2000,
     "buyGrowth": 1.5,
