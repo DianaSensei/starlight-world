@@ -423,6 +423,32 @@ export function nearestOpen(world: World, from: Vec2): Vec2 {
 }
 
 /**
+ * Where to put somebody who is inside something solid (built over them, a tree grown back under them, an old save):
+ * the closest open tile they can still walk home from, else the village spawn.
+ */
+export function escapeSpot(world: World, from: Vec2, reach = 8): Vec2 {
+  const home = world.spawn;
+  const seen = new Set([home.y * world.width + home.x]);
+  const open: Vec2[] = [home];
+  let best = home;
+  let bestD = reach;
+  for (let i = 0; i < open.length; i++) {
+    const { x, y } = open[i];
+    const d = Math.hypot(x - from.x, y - from.y);
+    if (d < bestD) (best = open[i]), (bestD = d);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      const k = ny * world.width + nx;
+      if (seen.has(k) || !walkable(world, nx, ny) || (dx && dy && (!walkable(world, x + dx, y) || !walkable(world, x, y + dy)))) continue;
+      seen.add(k);
+      open.push({ x: nx, y: ny });
+    }
+  }
+  return { x: best.x, y: best.y };
+}
+
+/**
  * A* over the tile grid with 8-way moves. Diagonals may not cut a blocked
  * corner. Returns the tiles to walk through, excluding `from`, or null.
  */

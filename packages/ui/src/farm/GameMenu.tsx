@@ -64,6 +64,7 @@ export const CONTROLS: { title: string; rows: [string, string][] }[] = [
   {
     title: 'Mẹo',
     rows: [
+      ['Bị kẹt', 'Menu (Esc) → Thoát kẹt: về giữa làng'],
       ['Câu cá', 'E ở ao, chờ dấu “!” rồi bấm E; hoặc giăng lưới'],
       ['Chuồng', 'Cho ăn mỗi ngày, sáng hôm sau có trứng, sữa'],
       ['Thời tiết', 'Ăn món nóng hoặc mát, mặc đồ hợp mùa'],
@@ -88,6 +89,8 @@ export function GameMenu(p: {
   onTab(tab: MenuTab): void;
   onClose(): void;
   onSave(): void;
+  /** Take the hero back to the middle of the village. */
+  onUnstuck(): void;
   onJournal(): void;
   onTrade(): void;
   onTest(): void;
@@ -129,6 +132,9 @@ export function GameMenu(p: {
               </Item>
               <Item onClick={() => (p.onSave(), setSaved(true))} hint="Ctrl + S">
                 {saved ? 'Đã lưu ✓' : 'Lưu ngay'}
+              </Item>
+              <Item onClick={p.onUnstuck} hint="về giữa làng">
+                Thoát kẹt
               </Item>
               <Item onClick={p.onUpdate} hint="U">
                 {p.latest ? `Cập nhật lên ${p.latest}` : 'Kiểm tra cập nhật'}

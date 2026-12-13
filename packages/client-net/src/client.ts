@@ -279,6 +279,11 @@ export class GameClient {
     this.set({ me: { x, y } });
   }
 
+  /** Ask to be put back at the village spawn. Send this before moving the hero there. */
+  unstuck(): void {
+    if (this.snap.status === 'online') this.raw({ t: 'unstuck' });
+  }
+
   private raw(m: ClientMessage): void {
     this.ws?.send(encode(m));
   }

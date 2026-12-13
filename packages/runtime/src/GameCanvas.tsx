@@ -24,7 +24,7 @@ import { SKILL_LOOK } from './skillLook';
 import { PIXEL_SCALE, nativeScale, liteByDefault, setLiteMode, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
-import { adjacentWalkable, findPath, nearestOpen, walkable, pushOut, type Npc, type World } from '@starlight/sim/world/world';
+import { adjacentWalkable, escapeSpot, findPath, nearestOpen, walkable, pushOut, type Npc, type World } from '@starlight/sim/world/world';
 import { pickFront, onTree } from './bodyPick';
 import { chooseNpc, neighbourTarget } from './focusRules';
 import { BODY_GAP, giveRoom, npcAtTile, stepNpcs } from './npcMotion';
@@ -713,6 +713,19 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     const vel = { x: 0, y: 0 };
     let hover: Vec2 | null = null;
     let target: Vec2 | null = null;
+    /** Puts the hero somewhere else at once (fainting, "Thoát kẹt", stepping out of something built over them). */
+    const jumpTo = (x: number, y: number) => {
+      player.x = x;
+      player.y = y;
+      player.path = [];
+      player.farmTarget = null;
+      player.talkTo = null;
+      attackTarget = null;
+      target = null;
+      vel.x = vel.y = imp.x = imp.y = 0;
+      field.calm();
+      live.current.onMoved({ x, y });
+    };
     /** Last direction walked on the grid; the keyboard target is the tile in front. */
     const dir = { x: 1, y: 1 };
     /** True after keyboard input, false after mouse input: shows the keyboard target. */
@@ -878,16 +891,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         useSkill,
         dodge,
         skillStatus: () => ({ inWilds: player.x >= world.wildsX - 1, cd: { ...cd }, guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste, targetHp: (() => { const t = focusMonster ?? field.nearest(player, 3.8); return t ? t.hp / t.maxHp : null; })(), x: player.x, y: player.y, dodgeCd, combo: combo.t > 0 ? combo.n : 0, comboLeft: combo.t, lastCast, fail, dir: { x: dir.x, y: dir.y }, mon: field.list.filter((m) => m.state !== 'dead' && !m.owner && Math.hypot(m.x - player.x, m.y - player.y) < 32).map((m) => ({ x: m.x, y: m.y, boss: !!CONTENT.combat.monsters[m.kind].boss })), chests: chests.list.map((c) => ({ x: c.x, y: c.y, tier: c.tier })) }),
-        teleport: (x, y) => {
-          player.x = x;
-          player.y = y;
-          player.path = [];
-          player.farmTarget = null;
-          player.talkTo = null;
-          attackTarget = null;
-          vel.x = vel.y = 0;
-          field.calm();
-        },
+        teleport: (x, y) => jumpTo(x, y),
         clearCursor: () => {
           const had = cursor !== null;
           cursor = null;
@@ -1640,6 +1644,11 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         // Resource nodes that vanished / came back: keep the map in step, and place the ones due back.
         if (applyWorldState(world, farm.village)) {
           renderer.refreshNodes();
+        }
+        // Something solid appeared where the hero stands (a building, a tree grown back, a save from an older map): step out of it.
+        if (!walkable(world, Math.round(player.x), Math.round(player.y))) {
+          const to = escapeSpot(world, player);
+          jumpTo(to.x, to.y);
         }
         for (const [id, n] of Object.entries(farm.village.nodes)) {
           if (!n.place) continue;

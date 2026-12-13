@@ -71,6 +71,9 @@ interface Props {
   network?: GameClient;
 }
 
+/** How long before "Thoát kẹt" works again. */
+const UNSTUCK_WAIT_MS = 30_000;
+
 export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props) {
   const sync = useSaveSync(repo, initial);
   const { save, update } = sync;
@@ -396,6 +399,17 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   }, [network]);
   const readPing = useCallback(() => network?.pingMs ?? null, [network]);
   const onPosition = useCallback((pos: Vec2) => network?.move(pos.x, pos.y), [network]);
+  /** "Thoát kẹt": home to the village square. A short wait between uses, so it is not a way out of every fight. */
+  const unstuckAt = useRef(0);
+  const unstuck = () => {
+    const wait = Math.ceil((unstuckAt.current + UNSTUCK_WAIT_MS - Date.now()) / 1000);
+    if (wait > 0) return flash(`Vừa thoát kẹt xong. Chờ ${wait} giây nữa.`);
+    if (network && netStatus !== 'online') return flash('Đang mất kết nối, chưa thoát kẹt được.');
+    unstuckAt.current = Date.now();
+    network?.unstuck(); // first, so the server expects the jump
+    fxRef.current?.teleport(world.spawn.x, world.spawn.y);
+    flash('Bạn đã về giữa làng.');
+  };
   const updates = useUpdates(sdk, async () => {
     // The app restarts after an update: make sure the latest state is stored.
     const v = village.get();
@@ -1176,6 +1190,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           onTab={setMenuTab}
           onClose={() => setMenuOpen(false)}
           onSave={() => sync.saveNow()}
+          onUnstuck={() => (setMenuOpen(false), unstuck())}
           onJournal={() => (setMenuOpen(false), setJournalOpen(true))}
           onTrade={() => (setMenuOpen(false), setTradeOpen(true))}
           onTest={() => (setMenuOpen(false), setTestOpen(true))}
