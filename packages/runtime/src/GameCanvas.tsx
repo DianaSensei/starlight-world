@@ -110,7 +110,8 @@ interface Props {
   /** Extra text for the diagnostics box (e.g. the server ping), read every frame. */
   statsExtra?: () => string;
   /** A plot tile, resource node or workshop was clicked and the player is now next to it. */
-  onFarmTile?(tile: Vec2): void;
+  /** A tile was clicked or reached; returns the move to play if something was really done to it. */
+  onFarmTile?(tile: Vec2): 'dig' | 'pick' | void;
   /**
    * A timed gather job on a node: `start` returns the job's length (ok false = refused, already explained);
    * the hero works for that long (progress bar, looping work pose) and then `finish` completes it.
@@ -1011,7 +1012,7 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
       else live.current.onGather?.finish(j.id);
     };
 
-    /** Works a tile: the body chops, mines, digs or picks as the tile asks, then the farm layer acts. */
+    /** Works a tile: a resource starts a gather job; otherwise the farm layer acts and the body follows what it did. */
     const touch = (t: Vec2): void => {
       const n = world.nodes.find((q) => q.x === t.x && q.y === t.y);
       const gather = live.current.onGather;
@@ -1029,13 +1030,12 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         job = { id: n.id, kind: workKind, tool: ({ chop: 'axe', mine: 'pickaxe', pick: '' } as Record<string, string>)[workKind], x: t.x, y: t.y, from: { x: player.x, y: player.y }, t0: performance.now(), dur: r.durMs };
         return;
       }
-      const kind = n ? ({ wood: 'chop', ash: 'chop', stone: 'mine', ore: 'mine', herb: 'pick', grain: 'pick' } as Record<string, PoseKind>)[n.type] : isFarmTile(t) ? 'dig' : undefined;
-      if (kind) {
+      const done = live.current.onFarmTile?.(t);
+      if (done) {
         face(t.x - player.x, t.y - player.y);
-        setPose(kind, 0.6, 0, 1);
-        pose.tool = ({ chop: 'axe', mine: 'pickaxe', dig: 'hoe', pick: '' } as Record<string, string>)[kind];
+        setPose(done, done === 'dig' ? 0.75 : 0.6, 0, 1);
+        pose.tool = done === 'dig' ? 'hoe' : '';
       }
-      live.current.onFarmTile?.(t);
     };
 
     /** Work a plot tile / node / workshop: right away if in reach, else walk over first. */

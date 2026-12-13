@@ -1,3 +1,4 @@
+import { farmPose } from './farm/farmPose';
 import { RENDER_QUALITIES, type RenderQuality } from '@starlight/runtime/quality';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { SaveData, Vec2 } from '@starlight/sim/data/model';
@@ -505,12 +506,14 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
 
   const onFarmTile = useCallback(
     (t: Vec2) => {
+      // What the hero is seen doing, returned only when something was really done to the tile.
       const cur = village.get();
       if (!cur) return;
       const well = wellIdAt(cur, t);
       if (well) {
-        if (perform({ kind: 'drawWater', well }).ok) flash('💧 Bình tưới đã đầy nước.');
-        return;
+        if (!perform({ kind: 'drawWater', well }).ok) return;
+        flash('💧 Bình tưới đã đầy nước.');
+        return farmPose('drawWater');
       }
       const mach = cur.structures.find((st) => st.kind === 'harvester' && st.x === t.x && st.y === t.y);
       if (mach) {
@@ -569,7 +572,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         flash(here?.crop ? 'Cây đang lớn, đã tưới hôm nay.' : selectedSeed === FERTILIZE && here?.fert ? 'Ô này đã bón phân. Chọn hạt để gieo (phím 1–9).' : 'Chọn hạt giống trước (phím Q).');
         return;
       }
-      perform(action);
+      return perform(action).ok ? farmPose(action.kind) : undefined;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [village, selectedSeed],
