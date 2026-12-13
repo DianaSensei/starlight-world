@@ -632,10 +632,13 @@ export function rentOf(p: ParcelSpot, content: Content): number {
   return p.starter ? content.rules.land.starterRentPerSeason : content.rules.land.rentPerSeason;
 }
 
-/** Rent owed on a plot right now (0 if paid up). */
+/**
+ * Rent owed on a plot right now (0 if paid up). The debt stops at one season: a
+ * locked plot earns nothing, so it is not charged for the seasons it sits locked.
+ */
 export function rentOwed(s: VillageState, p: Plot, content: Content): number {
   if (p.tenure !== 'rent') return 0;
-  return Math.max(0, seasonIndexOf(s.gameMs, content) - p.paidThrough) * rentOf(p, content);
+  return seasonIndexOf(s.gameMs, content) > p.paidThrough ? rentOf(p, content) : 0;
 }
 
 // ── Market ─────────────────────────────────────────────────────────────────
