@@ -6,6 +6,7 @@
  * of an online village: the client sends an action, the server runs the same
  * `act()` and rejects what the rules reject.
  */
+import { fmtMinutes } from './duration';
 import { CLIMATE, exposure } from './climate';
 import { applyHazard, hazardOn } from './hazards';
 import { claimTask, emptyTasks, ensureTasks, trackTasks, type TasksState } from './tasks';
@@ -1258,8 +1259,8 @@ export function gatherMs(s: VillageState, nodeType: string, content: Content): n
 /** Why a node cannot be gathered right now (null = it can). `late`: it was free when the job began. */
 function gatherBlock(s: VillageState, n: NodeState, def: NodeTypeDef, content: Content, late = false): string | null {
   const taken = late ? 'Người khác đã lấy trước rồi.' : null;
-  if (n.gone) return taken ?? `${def.name} đã hết, sẽ mọc lại ở chỗ khác sau khoảng ${Math.ceil((n.respawnMs ?? 0) / 60_000)} phút.`;
-  if (n.stock < 1) return taken ?? `${def.name} đã cạn, mọc lại sau khoảng ${Math.ceil(nodeRegenLeftMs(n, content) / 60_000)} phút.`;
+  if (n.gone) return taken ?? `${def.name} đã hết, sẽ mọc lại ở chỗ khác sau khoảng ${fmtMinutes((n.respawnMs ?? 0) / 60_000)}.`;
+  if (n.stock < 1) return taken ?? `${def.name} đã cạn, mọc lại sau khoảng ${fmtMinutes(nodeRegenLeftMs(n, content) / 60_000)}.`;
   const cost = toolStamina(s, `gather:${n.type}`, def.stamina, content);
   if (s.stamina < cost) return 'Hết thể lực. Ăn gì đó hoặc nghỉ một lát.';
   return null;
@@ -1273,7 +1274,7 @@ function work(state: VillageState, action: WorkAction | FishAction, content: Con
       const n = touchNode(s, action.pond, content);
       const def = n && content.nodeTypes[n.type];
       if (!n || !def || n.type !== 'pond') return { ok: false, reason: 'Không có ao ở đây.' };
-      if (n.stock < 1) return { ok: false, reason: `Ao đã vắng cá, cá về lại sau khoảng ${Math.ceil(nodeRegenLeftMs(n, content) / 60_000)} phút.` };
+      if (n.stock < 1) return { ok: false, reason: `Ao đã vắng cá, cá về lại sau khoảng ${fmtMinutes(nodeRegenLeftMs(n, content) / 60_000)}.` };
       const cost = toolStamina(s, 'gather:pond', def.stamina, content);
       if (s.stamina < cost) return { ok: false, reason: 'Hết thể lực. Ăn gì đó hoặc nghỉ một lát.' };
       const item = rollFish(s, content, skillLevel(s.skills.fishing, content), action.perfect ? 'perfect' : 'manual', undefined, action.pond);

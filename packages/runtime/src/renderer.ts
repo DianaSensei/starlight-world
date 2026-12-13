@@ -1,3 +1,4 @@
+import { fmtMinutesShort } from '@starlight/sim/duration';
 import type { Hazard, Monster } from '@starlight/sim/world/monsters';
 import { ELEMENT, drawHazards, elementOf } from './bossFx';
 import { realHeightOf } from './world3d/people';
@@ -1465,11 +1466,6 @@ export class Renderer {
   }
 
   /** "7'", "1h05" — compact minutes for countdown labels. */
-  private static mins(m: number): string {
-    const r = Math.max(1, Math.ceil(m));
-    return r < 60 ? `${r}'` : `${Math.floor(r / 60)}h${String(r % 60).padStart(2, '0')}`;
-  }
-
   /** A small pill with text, drawn once per (text, colour) and cached. */
   private label(text: string, color: string): Sprite {
     const key = `${text}|${color}|${this.textScale}`;
@@ -1511,7 +1507,7 @@ export class Renderer {
         const sp =
           t.crop.growth >= 1
             ? this.label('✓', '#7bd88f')
-            : this.label(Renderer.mins(minutesLeft(t.crop, t.watered, content) / (t.fert ? 1 + fz : 1)), t.watered ? '#e8e2d4' : '#ffb347');
+            : this.label(fmtMinutesShort(minutesLeft(t.crop, t.watered, content) / (t.fert ? 1 + fz : 1)), t.watered ? '#e8e2d4' : '#ffb347');
         this.blit(ctx, sp, X(s.x), Y(s.y - 30));
       });
     }
@@ -1519,9 +1515,9 @@ export class Renderer {
       if (!prop.id) continue;
       const station = v.stations[prop.id];
       const job = station?.queue[0];
-      if (job) this.blit(ctx, this.label(Renderer.mins(job.leftMs / 60_000), '#ffd166'), X(prop.wx), Y(prop.wy - 46));
+      if (job) this.blit(ctx, this.label(fmtMinutesShort(job.leftMs / 60_000), '#ffd166'), X(prop.wx), Y(prop.wy - 46));
       const node = v.nodes[prop.id];
-      if (node && node.stock < 1) this.blit(ctx, this.label(Renderer.mins(nodeRegenLeftMs(node, content) / 60_000), '#bfb6a3'), X(prop.wx), Y(prop.wy - 20));
+      if (node && node.stock < 1) this.blit(ctx, this.label(fmtMinutesShort(nodeRegenLeftMs(node, content) / 60_000), '#bfb6a3'), X(prop.wx), Y(prop.wy - 20));
     }
     for (const p of this.world.props) {
       if (p.kind !== 'coop' && p.kind !== 'barn') continue;
@@ -1540,7 +1536,7 @@ export class Renderer {
       if (!node) continue;
       const c = tileToScreen(p.x0 + (p.w - 1) / 2, p.y0 + (p.h - 1) / 2);
       const basket = v.autoFish?.pond === p.id ? Object.values(v.autoFish.basket).reduce((a, n) => a + n, 0) : -1;
-      const text = (node.stock < 1 ? `vắng cá · ${Renderer.mins(nodeRegenLeftMs(node, content) / 60_000)}` : `🐟 ${node.stock}`) + (basket >= 0 ? ` · giỏ ${basket}/${content.fishing.auto.basket}` : '');
+      const text = (node.stock < 1 ? `vắng cá · ${fmtMinutesShort(nodeRegenLeftMs(node, content) / 60_000)}` : `🐟 ${node.stock}`) + (basket >= 0 ? ` · giỏ ${basket}/${content.fishing.auto.basket}` : '');
       this.blit(ctx, this.label(text, node.stock < 1 ? '#bfb6a3' : '#9fd3f0'), X(c.x), Y(c.y - 8));
     }
   }

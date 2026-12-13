@@ -1,3 +1,4 @@
+import { fmtMinutes, fmtMinutesShort } from '@starlight/sim/duration';
 import { maxHp } from '@starlight/sim/combat';
 import { portraitUrl } from './portraitUrl';
 import { TREE_NAME, treeSpecies } from '@starlight/runtime/treeSpecies';
@@ -191,7 +192,7 @@ export function SeedBar({
         id: c.id,
         key: seedKey(c.id),
         count: v.items[seedKey(c.id)] ?? 0,
-        title: canPlantNow(v, c, C) ? `Hạt ${c.name} · ${c.growMinutes} phút · bán ${c.sellPrice}` : `Hạt ${c.name} · chỉ gieo vào mùa ${c.seasons.map((x) => C.rules.time.seasonNames[x]).join(', ')}`,
+        title: canPlantNow(v, c, C) ? `Hạt ${c.name} · ${fmtMinutes(c.growMinutes)} · bán ${c.sellPrice}` : `Hạt ${c.name} · chỉ gieo vào mùa ${c.seasons.map((x) => C.rules.time.seasonNames[x]).join(', ')}`,
         color: c,
       })),
     ...((v.items[fertKey] ?? 0) > 0 ? [{ id: FERTILIZE, key: fertKey, count: v.items[fertKey], title: C.shopRules.fertilizer.text }] : []),
@@ -333,7 +334,7 @@ export function hoverHint(v: VillageState, x: number, y: number, selected: strin
     const n = nodeAt(v.nodes, spot.id, C);
     const def = n && C.nodeTypes[n.type];
     if (!n || !def) return null;
-    if (n.stock < 1) return { info: `${def.name} đã cạn · mọc lại sau ${Math.ceil(nodeRegenLeftMs(n, C) / 60_000)} phút` };
+    if (n.stock < 1) return { info: `${def.name} đã cạn · mọc lại sau ${fmtMinutes(nodeRegenLeftMs(n, C) / 60_000)}` };
     return {
       act: ({ wood: `Chặt ${TREE_NAME[treeSpecies(x, y)]}`, ash: 'Thu tro (cây khô)', stone: 'Đập đá', ore: 'Đào quặng', herb: 'Hái thảo dược', grain: 'Gặt lúa dại' } as Record<string, string>)[n.type] ?? def.name,
       info: `còn ${n.stock}/${def.stock} · −${toolStamina(v, `gather:${n.type}`, def.stamina, C)} thể lực${n.exhausted ? ' · đang hồi chậm vì khai thác cạn' : ''}`,
@@ -345,7 +346,7 @@ export function hoverHint(v: VillageState, x: number, y: number, selected: strin
     const def = C.stations.get(station.id);
     if (!st || !def) return null;
     if (Object.keys(st.output).length) return { act: `Lấy thành phẩm · ${def.name}` };
-    if (st.queue.length) return { act: `Mở ${def.name}`, info: `đang làm ${st.queue.length}/${def.queue} việc · còn ${Math.ceil(st.queue[0].leftMs / 60_000)} phút` };
+    if (st.queue.length) return { act: `Mở ${def.name}`, info: `đang làm ${st.queue.length}/${def.queue} việc · còn ${fmtMinutes(st.queue[0].leftMs / 60_000)}` };
     return { act: `Mở ${def.name}`, info: 'đặt việc nấu / làm đồ' };
   }
   const plot = plotAt(v, x, y);
@@ -356,7 +357,7 @@ export function hoverHint(v: VillageState, x: number, y: number, selected: strin
   if (plot?.locked && a?.kind !== 'harvest') return { act: 'Trả nợ tiền thuê', info: `đất bị khoá: nợ ${rentOwed(v, plot, C)} vàng` };
   const cost = (k: Parameters<typeof staminaCost>[0]) => `−${staminaCost(k, C, v)} thể lực`;
   const fert = t.fert ? ' · đã bón phân' : '';
-  const left = (watered: boolean) => Math.ceil(minutesLeft(t.crop!, watered, C) / (t.fert ? 1 + C.shopRules.fertilizer.speedBonus : 1));
+  const left = (watered: boolean) => fmtMinutes(minutesLeft(t.crop!, watered, C) / (t.fert ? 1 + C.shopRules.fertilizer.speedBonus : 1));
   if (a?.kind === 'till') return { act: 'Cuốc đất', info: cost('till') };
   if (a?.kind === 'fertilize') return { act: 'Bón phân', info: `cây lớn nhanh ${Math.round(C.shopRules.fertilizer.speedBonus * 100)}%, dễ ra sao · ${cost('fertilize')}` };
   if (a?.kind === 'plant') {
@@ -366,11 +367,11 @@ export function hoverHint(v: VillageState, x: number, y: number, selected: strin
       const names = def.seasons.map((i) => C.rules.time.seasonNames[i]).join(', ');
       return { info: `${def.name} chỉ gieo được vào mùa ${names} — chọn hạt khác (phím 1–9)` };
     }
-    return have ? { act: `Gieo ${def.name}`, info: `${def.growMinutes} phút · ${cost('plant')}${fert}` } : { info: `Hết hạt ${def.name} — mua ở chỗ Pell, hoặc chọn hạt khác (1–9)` };
+    return have ? { act: `Gieo ${def.name}`, info: `${fmtMinutes(def.growMinutes)} · ${cost('plant')}${fert}` } : { info: `Hết hạt ${def.name} — mua ở chỗ Pell, hoặc chọn hạt khác (1–9)` };
   }
   if (a?.kind === 'harvest') return { act: `Thu hoạch ${C.cropById.get(t.crop!.id)!.name}`, info: cost('harvest') };
-  if (a?.kind === 'water') return { act: 'Tưới nước', info: `nhanh hơn ${Math.round(C.rules.farming.waterSpeedBonus * 100)}% hôm nay · còn ${left(false)} phút · ${cost('water')}` };
-  if (t.crop) return { info: `${C.cropById.get(t.crop.id)!.name} · còn ${left(t.watered)} phút${t.watered ? ' · đã tưới' : ''}${fert}` };
+  if (a?.kind === 'water') return { act: 'Tưới nước', info: `nhanh hơn ${Math.round(C.rules.farming.waterSpeedBonus * 100)}% hôm nay · còn ${left(false)} · ${cost('water')}` };
+  if (t.crop) return { info: `${C.cropById.get(t.crop.id)!.name} · còn ${left(t.watered)}${t.watered ? ' · đã tưới' : ''}${fert}` };
   if (selected === FERTILIZE && t.fert) return { info: 'Đã bón phân · chọn hạt để gieo (phím 1–9)' };
   return { info: 'Đất đã cuốc · chọn hạt giống để gieo (phím 1–9 hoặc Q)' };
 }
@@ -450,7 +451,7 @@ export function ShopDialog({ v, onBuy, onClose }: { v: VillageState; onBuy(crop:
             <span style={{ minWidth: 0 }}>
               <div style={{ whiteSpace: 'nowrap' }}>Hạt {c.name}</div>
               <div style={{ color: '#9a917f', fontSize: 11, whiteSpace: 'nowrap' }}>
-                {c.growMinutes} phút{c.regrowMinutes ? ' · ra quả nhiều lần' : ''} · bán {c.sellPrice}
+                {fmtMinutes(c.growMinutes)}{c.regrowMinutes ? ' · ra quả nhiều lần' : ''} · bán {c.sellPrice}
               </div>
             </span>
             <span style={{ fontFamily: mono, color: '#ffd166', textAlign: 'right' }}>{c.seedPrice}</span>
@@ -559,7 +560,7 @@ export function AutoFarmDialog({ v, id, onAct, onClose }: { v: VillageState; id:
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 12.5, opacity: ok ? 1 : 0.55 }}>
               <ItemIcon k={seedKey(c.id)} size={14} />
               <span style={{ flex: 1 }}>
-                {c.name} <span style={{ color: '#8a8272' }}>· {c.growMinutes} phút · túi {have}{ok ? '' : ' · trái mùa'}</span>
+                {c.name} <span style={{ color: '#8a8272' }}>· {fmtMinutes(c.growMinutes)} · túi {have}{ok ? '' : ' · trái mùa'}</span>
               </span>
               <SmallButton primary={st.seed === c.id} onClick={() => onAct({ kind: 'autoSeed', id, crop: c.id })}>
                 {st.seed === c.id ? '✓ Đang chọn' : 'Chọn'}
@@ -637,7 +638,7 @@ export function WorkshopDialog({
                   <span style={{ display: 'block', height: 6, borderRadius: 3, background: '#15120f', overflow: 'hidden' }}>
                     <span style={{ display: 'block', height: '100%', width: `${pct}%`, background: '#ffd166', transition: 'width 900ms linear' }} />
                   </span>
-                  <span style={{ fontFamily: mono, fontSize: 11, color: '#bfb6a3', textAlign: 'right' }}>{Math.ceil(job.leftMs / 60_000)} ph</span>
+                  <span style={{ fontFamily: mono, fontSize: 11, color: '#bfb6a3', textAlign: 'right' }}>{fmtMinutesShort(job.leftMs / 60_000)}</span>
                 </>
               ) : (
                 <span style={{ gridColumn: '2 / 5', color: '#5d564a', fontSize: 11.5 }}>trống</span>
@@ -707,7 +708,7 @@ export function WorkshopDialog({
                       );
                     })}
                     {' · '}
-                    {rc.minutes} phút{out?.stamina ? ` · +${out.stamina} thể lực` : ''}
+                    {fmtMinutes(rc.minutes)}{out?.stamina ? ` · +${out.stamina} thể lực` : ''}
                   </div>
                 </span>
                 <SmallButton onClick={() => onQueue(rc.id, 1)} disabled={canMake < 1}>
