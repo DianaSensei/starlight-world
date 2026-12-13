@@ -629,11 +629,11 @@
   {
    "name": "EmberDrake",
    "file": "EmberDrake.glb",
-   "bytes": 325536,
+   "bytes": 911972,
    "joints": 0,
    "clips": [],
-   "source": "Tripo multiview HD v3.5 (concept art front and back), no rig (the four-legged boss fights in code), Blender decimate to 30k triangles, gltfpack -cc -kn -km (2026-12-07)",
-   "sha256": "ea6101ee3a27e974191beb4fa6ea87050aa7071778a13c46de86e4844312f875"
+   "source": "AssetFurnace (picture FLUX.2 klein, shape Pixal3D), no rig (the four-legged boss fights in code), Blender remesh and bake at 30k triangles, gltf-transform meshopt (2026-12-13)",
+   "sha256": "99b25a8fcc7b865f47fc580a61f2742b3af393060312f2c4de71ff13649960b3"
   },
   {
    "name": "EmberEater",

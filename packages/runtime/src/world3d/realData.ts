@@ -50,8 +50,8 @@ export const REAL_MONSTERS: Record<string, { file: string; base: number; still?:
   frost_queen: { file: 'FrostQueen', base: 1.4 },
   slime_king: { file: 'SlimeKing', base: 1.0 },
   // The four-legged ones have no rig (a biped skeleton does not fit them): still models that fight in code (buildBeast).
-  // The drake is a boss at content scale 1.7 (about 3.2 high, twice the heroes and above the others), the alpha wolf at 1.7 is a big wolf (1.5 to the head).
-  ember_drake: { file: 'EmberDrake', base: 1.9, still: true },
+  // The drake is a boss at content scale 1.7 (its wings span about 4 tiles; its model is 1 unit across), the alpha wolf at 1.7 is a big wolf (1.5 to the head).
+  ember_drake: { file: 'EmberDrake', base: 2.4, still: true },
   alpha_wolf: { file: 'AlphaWolf', base: 0.9, still: true },
   // the skeleton king stands still-modelled too; content scale 1.9 puts him about 3 tiles high
   bone_king: { file: 'BoneKing', base: 1.6, still: true },
