@@ -204,6 +204,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     let HIT_RANGE = BASE_RANGE;
     /** A monster this close is chased down when you press attack with nothing in reach. */
     const SEEK_RANGE = 4.6;
+    /** A monster chasing you this close means you are in a fight. */
+    const ENGAGED_RANGE = 6;
+    const engaged = () => field.list.some((m) => m.state !== 'dead' && m.state !== 'idle' && Math.hypot(m.x - player.x, m.y - player.y) < ENGAGED_RANGE);
     // Combat state: skill cooldowns, buffs, the combo chain, the roll, hit-stop (a freeze of a few frames on impact).
     const cd: Record<string, number> = {};
     const buff = { guard: 0, guardReduce: 0, rally: 0, rallyMult: 1, invuln: 0, parry: 0, parryMult: 1.5, haste: 0, hasteMult: 1, slow: 0, burn: 0, burnKind: '', burnTick: 0 };
@@ -401,6 +404,12 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         }
       },
     };
+    let lastStruck: Monster | null = null;
+    /** With the mouse, the marked target: the one you are walking up to, the one under the pointer, else the last one you hit. */
+    const mouseTarget = (): Monster | null => {
+      const near = lastStruck && lastStruck.state !== 'dead' && Math.hypot(lastStruck.x - player.x, lastStruck.y - player.y) < 4 ? lastStruck : null;
+      return attackTarget ?? (hover ? field.at(hover) : null) ?? near;
+    };
     /** One blow lands: damage, impact effects, shake and a hit-stop scaled to how hard it was. */
     const strike = (m: Monster, mult: number, color = COLORS.white, opts: { force?: number; heavy?: boolean; bleed?: boolean } = {}) => {
       const v = farmRef?.current?.village;
@@ -417,6 +426,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       const dmg = Math.max(1, Math.round(damageDealt(v, m.kind, CONTENT) * mult * (buff.rally > 0 ? buff.rallyMult : 1) * (crit ? critMult : 1)));
       const bleedChance = effectSum(v, 'bleed', CONTENT);
       const bleeding = !!opts.bleed || (!!bleedChance && Math.random() < bleedChance);
+      lastStruck = m;
       const killed = field.hit(m, dmg, player, (opts.force ?? 4.5 + mult * 1.5) * (1 + effectSum(v, 'knock', CONTENT)), { bleed: bleeding ? Math.max(1, Math.round(dmg * 0.25)) : 0, env: monsterEnv });
       if (bleeding && !killed) renderer.floatText('Chảy máu', '#ff4d4d', m);
       const big = crit || opts.heavy || dmg >= 20;
@@ -470,7 +480,6 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       else if (wk === 'fist') renderer.cfx.pop({ x: m.x + (Math.random() - 0.5) * 0.3, y: m.y + (Math.random() - 0.5) * 0.3 }, last ? COLORS.orange : '#ffe9a3', last ? 1.1 : 0.7);
       else renderer.cfx.arc(player, ang + flip * 0.25, last ? 34 : 26, last ? COLORS.orange : COLORS.gold, last ? 0.26 : 0.2, last ? 3.1 : 2.3, last ? 7 : 5);
       strike(m, mult, last ? COLORS.orange : COLORS.white, { heavy: last, force: (last ? 8 : 4.5) * (buff.haste > 0 ? 1.4 : 1) });
-      if (last) renderer.floatText(`Liên hoàn ×${cfg.hits}!`, COLORS.orange, player, true);
     };
     /** Why a skill cannot be used now, or null. Chosen target is returned through `out`. */
     const useSkill = (id: string) => {
@@ -1255,6 +1264,8 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       } else {
         npc = chooseNpc(world.npcs, player, dir, isFarmTile(aim));
         if (npc) tile = { x: Math.round(npc.x), y: Math.round(npc.y) };
+        // With a monster after you, the action key is for fighting: no tree or rock takes it.
+        else if (engaged()) tile = null;
         else if (isFarmTile(aim)) tile = aim;
         else if (isPlot({ x: px, y: py })) tile = { x: px, y: py };
         else tile = neighbourTarget({ x: px, y: py }, dir, (t) => !!live.current.isInteractive?.(t));
@@ -1269,17 +1280,13 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     };
     /** Keyboard mode: the hover hint follows the target instead of the mouse. */
     const reportFocus = () => {
-      if (!focus) return live.current.onHoverTile?.(null, null);
+      // A monster names itself over its health bar: a hint box there would cover the thing you are fighting.
+      if (!focus || focusMonster) return live.current.onHoverTile?.(null, null);
       const p = renderer.tileToView(focus.x, focus.y);
       reported = { x: p.x, y: p.y, at: performance.now() };
-      const m = focusMonster;
       const ch = focusChest;
-      const mh = m
-        ? { id: m.kind, name: CONTENT.combat.monsters[m.kind].name, hp: Math.ceil(m.hp), maxHp: m.maxHp }
-        : ch
-          ? { id: ch.tier, kind: 'chest' as const, name: CONTENT.combat.chests.tiers[ch.tier]?.name ?? 'Rương', hp: 0, maxHp: 0 }
-          : undefined;
-      live.current.onHoverTile?.(focus, { x: p.x, y: p.y - (m && CONTENT.combat.monsters[m.kind].boss ? 120 : 50) }, true, mh);
+      const mh = ch ? { id: ch.tier, kind: 'chest' as const, name: CONTENT.combat.chests.tiers[ch.tier]?.name ?? 'Rương', hp: 0, maxHp: 0 } : undefined;
+      live.current.onHoverTile?.(focus, { x: p.x, y: p.y - 50 }, true, mh);
     };
     const interact = () => {
       if (tryPlace()) return;
@@ -1811,7 +1818,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         const f = what ? footprintOf(what, CONTENT, placement.rot) : null;
         if (!what || !t || !f || !farm2) return null;
         return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: canBuildAt(world, farm2.village, what, t.x, t.y, placement.rot).ok };
-      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, hazards: field.hazards, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur, skill: pose.skill }, focusMonster: kbMode ? focusMonster : null, world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target, focus: kbMode ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
+      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, hazards: field.hazards, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur, skill: pose.skill }, focusMonster: kbMode ? focusMonster : mouseTarget(), world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target: attackTarget ? null : target, focus: kbMode && !focusMonster ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor && !focusMonster && !engaged() ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
       const work = performance.now() - t0;
 
       // `canvas.dataset.forceScale` (settable from DevTools) pins the render

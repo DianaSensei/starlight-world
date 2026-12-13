@@ -1,7 +1,7 @@
 /**
  * What the boss attacks look like: one palette per element (fire, frost, rock, poison, void) and the drawing of the
  * ground they leave behind (bursting markers, spreading rings, lingering pools). The rules live in sim/world/monsters.ts;
- * this only draws them and picks colours for the effects the game raises on its events.
+ * this picks their colours and the small decorations drawn over them.
  */
 import type { AttackElement, MonsterAttackDef } from '@starlight/content/content';
 import type { Hazard } from '@starlight/sim/world/monsters';
@@ -38,60 +38,16 @@ const noise = (a: number, b: number): number => {
   return s - Math.floor(s);
 };
 
-/** Draws every hazard on the ground. `X`/`Y` map world screen coordinates to the canvas, as in the renderer. */
-export function drawHazards(ctx: CanvasRenderingContext2D, hazards: readonly Hazard[], X: (n: number) => number, Y: (n: number) => number, S: number, time: number): void {
+/** The small life inside a pool (bubbles, embers, shards). The ground shapes themselves are in world3d/combatGround.ts. */
+export function drawPoolMotes(ctx: CanvasRenderingContext2D, hazards: readonly Hazard[], X: (n: number) => number, Y: (n: number) => number, S: number, time: number): void {
   hazards.forEach((h, hi) => {
+    if (h.kind !== 'pool') return;
     const look = elementOf(h.atk) ?? ELEMENT.void;
     const p = tileToScreen(h.x, h.y);
     const cx = X(p.x);
     const cy = Y(p.y);
-    if (h.kind === 'blast') {
-      const k = Math.min(1, Math.max(0, 1 - h.t / (h.fuse || 1)));
-      const [rx, ry] = radii(h.r, S);
-      // The marker flashes faster as it nears the burst: the last beat is the cue to be out of it.
-      const flash = k > 0.7 && Math.floor(time * 14) % 2 === 0 ? 0.18 : 0;
-      ctx.lineWidth = 1.6 * S;
-      ctx.fillStyle = `rgba(${look.rgb},${0.06 + 0.14 * k + flash})`;
-      ctx.strokeStyle = `rgba(${look.rgb},${0.55 + 0.4 * k})`;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = `rgba(${look.rgb},${0.18 + 0.3 * k})`;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx * k, ry * k, 0, 0, Math.PI * 2);
-      ctx.fill();
-      return;
-    }
-    if (h.kind === 'ring') {
-      const fade = 1 - Math.min(1, h.r / (h.max || 1)) * 0.55;
-      const [rx, ry] = radii(h.r, S);
-      const w = h.thick * (TILE_W / 2) * 1.2 * S * getZoom();
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineWidth = w;
-      ctx.strokeStyle = `rgba(${look.rgb},${0.28 * fade})`;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.lineWidth = Math.max(2 * S, w * 0.35);
-      ctx.strokeStyle = `rgba(255,255,255,${0.55 * fade})`;
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-    // A pool: ground that keeps hurting. It fades out in its last second, and each element has its own small life in it.
-    const a = Math.min(1, h.t / 1);
+    const a = Math.min(1, h.t);
     const [rx, ry] = radii(h.r, S);
-    ctx.fillStyle = `rgba(${look.rgb},${0.2 * a})`;
-    ctx.strokeStyle = `rgba(${look.rgb},${0.75 * a})`;
-    ctx.lineWidth = 1.4 * S;
-    ctx.setLineDash([5 * S, 4 * S]);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 7; i++) {

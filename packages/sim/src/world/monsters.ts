@@ -6,8 +6,9 @@
  * Every monster has a list of attacks (content/combat.json `attacks`). It
  * picks one by distance and weight, telegraphs it for `windup` seconds (the
  * danger shape shows on the ground), then it lands if you are still inside —
- * stepping or rolling out dodges. Hits knock monsters back and build up
- * poise; enough of it staggers them (bosses are heavy and rarely budge).
+ * stepping or rolling out dodges. A pack takes turns (at most two ordinary
+ * monsters attack at once). Hits build up poise; enough of it staggers them
+ * (bosses are heavy and rarely budge).
  */
 import type { Vec2 } from '../data/model';
 import type { Rng } from '../rng';
@@ -143,6 +144,8 @@ const ACTIVE_RANGE = 45;
 const FORGET_RANGE = 70;
 /** Poise needed to stagger a monster of weight 1. */
 const POISE_BASE = 9;
+/** How many ordinary monsters may be in the middle of an attack at once; the rest circle and wait their turn. */
+const MAX_ATTACKERS = 2;
 
 export class MonsterField {
   list: Monster[] = [];
@@ -362,6 +365,14 @@ export class MonsterField {
       if (r <= 0) return a;
     }
     return ok[ok.length - 1];
+  }
+
+  /** A pack takes turns, so each blow can be read and dodged; a boss never waits. */
+  private mayAttack(m: Monster): boolean {
+    if (this.defs[m.kind].boss) return true;
+    let busy = 0;
+    for (const o of this.list) if (o !== m && (o.state === 'windup' || o.state === 'act') && !this.defs[o.kind].boss) busy++;
+    return busy < MAX_ATTACKERS;
   }
 
   private begin(m: Monster, a: MonsterAttackDef, player: Vec2): void {
@@ -608,7 +619,7 @@ export class MonsterField {
             break;
           }
           if (m.recoil > 0) break;
-          const a = this.pick(m, d);
+          const a = this.mayAttack(m) ? this.pick(m, d) : null;
           if (a) {
             this.begin(m, a, player);
             break;
