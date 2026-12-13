@@ -51,7 +51,7 @@ export function tuftMesh(scene: Scene): Mesh {
       const out = 0.03 + lean * t * t;
       return point(s, dx * out + sx * side * w * (1 - t), h * t, dz * out + sz * side * w * (1 - t), light);
     };
-    const [a0, b0, a1, b1, tip] = [at(0, -1, 0.62), at(0, 1, 0.62), at(0.55, -1, 0.95), at(0.55, 1, 0.95), at(1, 0, 1.22)];
+    const [a0, b0, a1, b1, tip] = [at(0, -1, 0.62), at(0, 1, 0.62), at(0.55, -1, 0.88), at(0.55, 1, 0.88), at(1, 0, 1.02)];
     s.indices.push(a0, b0, b1, a0, b1, a1, a1, b1, tip);
   }
   return mesh('tuft', scene, s);

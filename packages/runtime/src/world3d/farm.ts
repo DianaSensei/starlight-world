@@ -19,21 +19,40 @@ import { buildGlbAnimal } from './animals';
 
 const hex = (s: string) => Number.parseInt(s.replace('#', ''), 16);
 
+/** Three ridges to a tile, wavering, strewn with clods; every edge meets its neighbour's. */
 function soilTex(wet: boolean): HTMLCanvasElement {
+  const N = 128;
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
+  c.width = c.height = N;
   const g = c.getContext('2d')!;
-  g.fillStyle = wet ? '#3e2a1c' : '#6a4a30';
-  g.fillRect(0, 0, 64, 64);
-  for (let y = 0; y < 8; y++) {
-    g.fillStyle = wet ? 'rgba(20,12,8,0.55)' : 'rgba(50,32,18,0.5)';
-    g.fillRect(0, y * 8 + 5, 64, 3);
-    g.fillStyle = wet ? 'rgba(120,90,70,0.25)' : 'rgba(190,150,110,0.3)';
-    g.fillRect(0, y * 8, 64, 1);
+  let seed = 41;
+  const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = wet ? '#4a3020' : '#8a5e3a';
+  g.fillRect(0, 0, N, N);
+  g.lineCap = 'round';
+  const ridge = (at: number, width: number, style: string): void => {
+    g.strokeStyle = style;
+    g.lineWidth = width;
+    g.beginPath();
+    for (let x = -4; x <= N + 4; x += 4) g.lineTo(x, at + Math.sin((x / N) * Math.PI * 4 + at) * 2.2);
+    g.stroke();
+  };
+  for (let r = 0; r < 3; r++) {
+    const y = ((r + 0.5) * N) / 3;
+    ridge(y + 15, 13, wet ? 'rgba(20,10,6,0.55)' : 'rgba(66,40,22,0.6)');
+    ridge(y - 3, 14, wet ? 'rgba(110,76,52,0.45)' : 'rgba(176,126,82,0.55)');
+    ridge(y - 8, 4, wet ? 'rgba(160,140,130,0.25)' : 'rgba(222,178,126,0.45)');
   }
-  for (let i = 0; i < 120; i++) {
-    g.fillStyle = wet ? 'rgba(10,6,4,0.45)' : 'rgba(40,26,14,0.4)';
-    g.fillRect(Math.random() * 64, Math.random() * 64, 2, 1);
+  for (let i = 0; i < 90; i++) {
+    const [x, y, s] = [rnd() * N, rnd() * N, 1.5 + rnd() * 3.5];
+    g.fillStyle = wet ? 'rgba(16,8,4,0.5)' : 'rgba(58,34,18,0.5)';
+    g.beginPath();
+    g.ellipse(x, y + s * 0.45, s, s * 0.75, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = wet ? 'rgba(120,88,64,0.7)' : 'rgba(184,136,90,0.85)';
+    g.beginPath();
+    g.ellipse(x, y, s * 0.85, s * 0.65, 0, 0, Math.PI * 2);
+    g.fill();
   }
   return c;
 }
@@ -361,7 +380,7 @@ export class Farm3D {
   }
 
   private soilTile(tx: number, ty: number, wet: boolean, fert: boolean): AbstractMesh {
-    const mesh = put(this.root, box(0.96, 0.07, 0.96), soilMaterial(wet, fert), tx, 0.035, ty, { shadow: false });
+    const mesh = put(this.root, box(1, 0.06, 1), soilMaterial(wet, fert), tx, 0.03, ty, { shadow: false });
     return mesh;
   }
 
