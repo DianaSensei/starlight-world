@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickBody, pickFront } from './bodyPick';
+import { pickBody, pickFront, onTree } from './bodyPick';
 
 // A flat projection: a tile's foot is at (x * 64, y * 32).
 const project = (x: number, y: number) => ({ x: x * 64, y: y * 32 });
@@ -34,5 +34,15 @@ describe('picking a body under the pointer', () => {
     expect(hit?.item).toBe('front');
     expect(hit?.depth).toBe(5.7 * 32);
     expect(pickFront([body('a', 5, 5)], project, 0, 0, 1)).toBeNull();
+  });
+});
+
+describe('onTree', () => {
+  it('takes the crown and the trunk, not the empty corners beside or above them', () => {
+    expect(onTree(0, 60, 100, 40)).toBe(true); // crown
+    expect(onTree(5, 10, 100, 40)).toBe(true); // trunk
+    expect(onTree(30, 10, 100, 40)).toBe(false); // beside the trunk
+    expect(onTree(38, 98, 100, 40)).toBe(false); // corner above the crown
+    expect(onTree(0, 120, 100, 40)).toBe(false); // over the top
   });
 });
