@@ -26,6 +26,7 @@ import { getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { elevationAt } from '@starlight/sim/world/terrain';
 import type { Prop, World } from '@starlight/sim/world/world';
 import { loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
+import { LightPools } from './pools';
 import { budMesh, cattailMesh, flowerMesh, lilyMesh, pebbleMesh, reedMesh, tuftMesh } from './meadow';
 import { liteMode, scale3d } from '../quality';
 import { buildDecor, type Duck } from './decor';
@@ -156,6 +157,8 @@ export class Scene3D {
   private worldRoot: TransformNode;
   private structRoot: TransformNode;
   private glows: { g: Glow; e: Entry }[] = [];
+  private pools: LightPools | null = null;
+  private pooled = -1;
   private structSig = '';
   private groundTex: ReturnType<typeof canvasTexture> | null = null;
   private groundRev = 0;
@@ -954,6 +957,16 @@ export class Scene3D {
     this.fill.diffuse = rgb(night > 0.4 ? 0x5a74ff : 0x8a7cff);
     // Warm point lights: the nearest few, brighter after dark.
     const boost = 0.2 + night * 0.85; // barely lit by day; at night they warm their corner and the moon lights the rest
+    this.pools ??= new LightPools(this.stage.scene, this.worldRoot);
+    if (this.pooled !== this.glows.length) {
+      this.pooled = this.glows.length;
+      this.pools.set(this.glows.map((g) => {
+        const x = g.e.built.root.position.x + g.g.x;
+        const z = g.e.built.root.position.z + g.g.z;
+        return { x, y: groundHeight(Math.round(x), Math.round(z)) + 0.09, z, size: Math.min(6, g.g.range * 0.95) };
+      }));
+    }
+    this.pools.update(night, 1 + 0.05 * Math.sin(time * 7));
     const near = this.glows
       .map((g) => {
         const wx = g.e.built.root.position.x + g.g.x;

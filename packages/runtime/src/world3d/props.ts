@@ -66,6 +66,14 @@ const WELL_FILL = 0.85;
 /** Turn of a pack model for the side its door is on (the model's own door faces +z, south, at turn 0). */
 const DOOR_TURN = { s: 0, e: Math.PI / 2, w: -Math.PI / 2, n: Math.PI } as const;
 
+/** The lantern over a painted building's door: just outside it, where its light falls on the step. */
+function doorLight(p: Prop, color: number, intensity: number, range: number): Glow {
+  const door = doorOf(p) ?? 's';
+  const x = door === 'e' ? p.w / 2 + 0.5 : door === 'w' ? -p.w / 2 - 0.5 : 0;
+  const z = door === 's' ? p.h / 2 + 0.5 : door === 'n' ? -p.h / 2 - 0.5 : 0;
+  return { x, y: 1.3, z, color, intensity, range };
+}
+
 const BROAD = [
   ['#4f9a3e', '#5eae48', '#3f8a35', '#74bb54', '#468f3a'],
   ['#5a9e3a', '#6fb344', '#4a8a30', '#86c050', '#c4a838'],
@@ -365,6 +373,7 @@ export class PropBuilder {
     switch (p.kind) {
       case 'house':
         if (!this.packPut(root, p.w * p.h > 12 ? 'house_large' : 'house_small', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) this.house(p, root, glows);
+        else glows.push(doorLight(p, 0xffb45a, 6, 5));
         break;
       case 'tree':
         // Sharp quality: the scanned models, instanced. Lite keeps the lighter block-style set.
@@ -625,7 +634,10 @@ export class PropBuilder {
       case 'barn': {
         const big = p.kind === 'barn';
         if (!big && this.nature(root, 'prop_coop', 1.3, 'height', -Math.PI / 2)) break;
-        if (big && this.packPut(root, 'barn', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) break;
+        if (big && this.packPut(root, 'barn', p.w, p.h, DOOR_TURN[doorOf(p) ?? 's'])) {
+          glows.push(doorLight(p, 0xffa850, 4, 4));
+          break;
+        }
         const w = big ? 2.2 : 1.6;
         put(box(w, big ? 1.4 : 1.0, big ? 2 : 1.4), flat(big ? 0xa83a32 : 0xd9c28a), 0, big ? 0.7 : 0.5, 0);
         put(cone(w * 0.75, big ? 1.1 : 0.8, 4), this.pal.textured(this.T.planks, 'rf', 2, 0x6a5a48), 0, (big ? 1.4 : 1.0) + (big ? 0.55 : 0.4), 0, { ry: Math.PI / 4, sx: 1, sz: big ? 0.95 : 0.9 });

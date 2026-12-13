@@ -395,6 +395,14 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
         const k = (road.swap ? wrap(u) * road.n + wrap(v) : wrap(v) * road.n + wrap(u)) * 4;
         const light = 0.9 + broad * 0.2;
         col = [road.px[k] * ROAD_WARM[0] * light, road.px[k + 1] * ROAD_WARM[1] * light, road.px[k + 2] * ROAD_WARM[2] * light];
+        if (kind === 'stone') {
+          // the joints are the dark part of the photograph: moss grows in them, and drifts of pale earth lie over some stretches
+          const joint = 1 - smooth(92, 134, road.px[k] * 0.3 + road.px[k + 1] * 0.6 + road.px[k + 2] * 0.1);
+          const moss = smooth(0.42, 0.6, vn(u * 0.9 + 51, v * 0.9 + 17));
+          col = mix(col, [92, 122, 58], joint * moss * 0.85);
+          col = mix(col, [176, 146, 104], smooth(0.52, 0.78, vn(u * 0.45 + 13, v * 0.45 + 61)) * (0.25 + joint * 0.5));
+          col = shade(col, 0.95 + vn(u * 2.1 + 7, v * 2.1 + 29) * 0.16);
+        }
       }
       const dt = details?.get(kind);
       if (dt) {

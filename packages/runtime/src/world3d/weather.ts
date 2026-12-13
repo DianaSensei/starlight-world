@@ -152,9 +152,9 @@ export class GroundWeather {
     });
     const puddleTex = makeCanvas(256, (u, v) => {
       const n = fbm(u, v, 41);
-      const a = smooth(0.6, 0.67, n) * 0.62;
-      const rim = smooth(0.6, 0.63, n) * (1 - smooth(0.63, 0.68, n));
-      return [150 + 80 * rim, 185 + 60 * rim, 215 + 40 * rim, a];
+      const a = smooth(0.66, 0.69, n) * 0.4;
+      const rim = smooth(0.66, 0.675, n) * (1 - smooth(0.675, 0.7, n));
+      return [70 + 90 * rim, 98 + 90 * rim, 122 + 84 * rim, a];
     });
     const sunTexA = makeCanvas(256, (u, v) => [255, 214, 130, smooth(0.5, 0.72, fbm(u, v, 71)) * 0.34]);
     const sunTexB = makeCanvas(256, (u, v) => [255, 226, 150, smooth(0.5, 0.72, fbm(u, v, 91)) * 0.34]);
@@ -163,7 +163,7 @@ export class GroundWeather {
       snow: mk(snowTex, 0xf4f8ff, 0.9, [0, 0], 1, { color: 0xdfe9ff, strength: 0.12 }),
       // an even darkening of the whole ground, no texture
       wet: mk(null, 0x16222f, 1, [0, 0]),
-      puddle: mk(puddleTex, 0xdfeaf5, 0.08, [0.002, 0.001]),
+      puddle: mk(puddleTex, 0xdfeaf5, 0.08, [0, 0], 2),
       sunA: mk(sunTexA, 0xfff0c8, 1, [0.004, 0.0015], 0.8, { color: 0xffd27a, strength: 0.5 }),
       sunB: mk(sunTexB, 0xfff0c8, 1, [0.0025, 0.0035], 1.1, { color: 0xffd27a, strength: 0.5 }),
     };
