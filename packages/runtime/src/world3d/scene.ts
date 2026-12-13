@@ -690,7 +690,7 @@ export class Scene3D {
    * A 3D figure standing at a tile: built once per `sig`, then moved and posed each frame.
    * It turns toward `heading`, else where it is walking, else toward `look`.
    */
-  character(key: string, sig: string, make: () => Character3D, wx: number, wy: number, a: Anim, o: { heading?: number; look?: { x: number; y: number } | null; shadow?: number; lift?: number; scale?: number } = {}): void {
+  character(key: string, sig: string, make: () => Character3D, wx: number, wy: number, a: Anim, o: { heading?: number; look?: { x: number; y: number } | null; shadow?: number; lift?: number; scale?: number; face?: { yaw: number; spread: number } } = {}): void {
     let l = this.live.get(key);
     if (!l || l.sig !== sig) {
       if (l) this.dropLive(l);
@@ -708,6 +708,11 @@ export class Scene3D {
     if (o.heading !== undefined) want = o.heading;
     else if (moved > 0.004) want = Math.atan2(dx, dz);
     else if (o.look) want = Math.atan2(o.look.x - wx, o.look.y - wy);
+    // A figure with a face on one side only stays turned far enough toward `face.yaw` to show it.
+    if (o.face) {
+      const off = Math.atan2(Math.sin(want - o.face.yaw), Math.cos(want - o.face.yaw));
+      want = o.face.yaw + Math.min(o.face.spread, Math.max(-o.face.spread, off));
+    }
     let d = want - l.c.heading;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     l.c.heading += d * 0.3;

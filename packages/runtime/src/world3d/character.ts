@@ -60,10 +60,10 @@ export class Character3D {
   }
 
   /** Registers every mesh under the yaw node so flashes can swap materials. */
-  collect(): void {
+  collect(brighten = true): void {
     this.meshes = this.yaw.getChildMeshes(false).map((mesh) => ({ mesh, mat: mesh.material }));
     for (const e of this.meshes) {
-      const m = lift(e.mat);
+      const m = brighten ? lift(e.mat) : e.mat;
       if (m && m !== e.mat) {
         e.mat = m;
         e.mesh.material = m;

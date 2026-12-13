@@ -91,8 +91,9 @@ export const personSig = (who: string): string => (CREATURES[who] ? `animal:${an
 export const monsterSig = (id: string): string => monsterKey(K(), id);
 
 /** Plain monster models (no skeleton) by sprite: the file, how big it stands in tiles (its height or its length). */
-const STILL_MONSTERS: Record<string, { file: string; size: number; by: 'height' | 'width' }> = {
-  slime: { file: 'mon_slime', size: 0.9, by: 'width' },
+const STILL_MONSTERS: Record<string, { file: string; size: number; by: 'height' | 'width'; brighten?: boolean }> = {
+  // its own colour is loud already: brightened like a person it lost all shading and read as a flat blob
+  slime: { file: 'mon_slime', size: 0.9, by: 'width', brighten: false },
   wolf: { file: 'mon_wolf', size: 1.1, by: 'width' },
   bat: { file: 'mon_bat', size: 0.9, by: 'width' },
   golem: { file: 'mon_golem', size: 1.7, by: 'height' },
@@ -109,7 +110,7 @@ export function buildMonster(id: string, sprite: string, m: number): Character3D
   // the ordinary monsters that have a model of their own (the models face +X; the beast figure faces +Z)
   const still = STILL_MONSTERS[sprite];
   if (still) {
-    const c = buildBeast(natureKey(still.file), still.size * m, { by: still.by, turn: -Math.PI / 2 });
+    const c = buildBeast(natureKey(still.file), still.size * m, { by: still.by, turn: -Math.PI / 2, brighten: still.brighten });
     if (c) return c;
   }
   if (hasKayMonster(sprite)) {
