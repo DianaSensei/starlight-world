@@ -1,7 +1,10 @@
 /** The KayKit figures: who wears which model, what the game's weapon types hold, and how clips follow what a figure is doing (pure data, no renderer). */
 import type { Anim } from '../anim';
 
-export type KayChar = 'Knight' | 'Mage' | 'Barbarian' | 'Rogue' | 'Rogue_Hooded' | 'Ranger' | 'Skeleton_Mage' | 'Skeleton_Minion' | 'Skeleton_Rogue' | 'Skeleton_Warrior';
+export type KayChar = 'Knight' | 'Mage' | 'Barbarian' | 'Rogue' | 'Rogue_Hooded' | 'Ranger' | 'Skeleton_Mage' | 'Skeleton_Minion' | 'Skeleton_Rogue' | 'Skeleton_Warrior' | OwnFigure;
+
+/** Our own hand-painted figures, built on the same skeleton as the KayKit ones so they take the same clips. */
+export type OwnFigure = 'bone_archer' | 'bone_knight' | 'bone_king' | 'enforcer' | 'grey_guard' | 'sahrem';
 
 export interface KayLook {
   char: KayChar;
@@ -43,7 +46,7 @@ export const KAY_LOOKS: Record<string, KayLook> = {
   skadira: { char: 'Mage', tint: 0xcfe8ff, hand: 'staff', idle: 'Idle_B' },
   ordun: { char: 'Barbarian', tint: 0x9a9ea8, size: 1.7, hand: 'axe_2handed' },
   kalrath: { char: 'Barbarian', tint: 0xe8806a, size: 1.7, hand: 'axe_2handed' },
-  sahrem: { char: 'Barbarian', tint: 0xc07048, size: 1.9, hand: 'axe_2handed' },
+  sahrem: { char: 'sahrem', size: 1.9, hand: 'axe_2handed' },
   statue: { char: 'Barbarian', tint: 0x9a9ea8, size: 1.1 },
   isolde: { char: 'Mage', tint: 0xf0ecff, hand: 'wand', idle: 'Idle_B' },
   nomad: { char: 'Mage', tint: 0xe0c090, hand: 'cane', idle: 'Idle_B' },
@@ -103,6 +106,15 @@ export const SKELETONS: Record<string, { look: KayLook; bow?: boolean }> = {
   skeleton_nobow: { look: { char: 'Skeleton_Minion', hand: 'dagger', idle: 'Skeletons_Idle' } },
   knight: { look: { char: 'Skeleton_Warrior', hand: 'sword_1handed', off: 'shield_round_color', idle: 'Skeletons_Idle' } },
   wraith: { look: { char: 'Skeleton_Mage', tint: 0x9fc4ff, hand: 'staff', idle: 'Skeletons_Idle' } },
+};
+
+/** Monsters with a figure of their own, by monster id (before the sprite's skeleton). `living`: stands, walks and falls like a person. */
+export const OWN_MONSTERS: Record<string, { look: KayLook; bow?: boolean; living?: boolean }> = {
+  bone_archer: { look: { char: 'bone_archer', hand: 'dagger', off: 'bow', idle: 'Skeletons_Idle' }, bow: true },
+  bone_knight: { look: { char: 'bone_knight', hand: 'sword_1handed', off: 'shield_round_color', idle: 'Skeletons_Idle' } },
+  bone_king: { look: { char: 'bone_king', hand: 'sword_1handed', off: 'shield_round_color', idle: 'Skeletons_Idle' } },
+  enforcer: { look: { char: 'enforcer', hand: 'sword_1handed', off: 'shield_badge_color' }, living: true },
+  grey_guard: { look: { char: 'grey_guard', hand: 'sword_1handed', off: 'shield_round_color' }, living: true },
 };
 
 export const hasKayMonster = (sprite: string): boolean => sprite in SKELETONS;

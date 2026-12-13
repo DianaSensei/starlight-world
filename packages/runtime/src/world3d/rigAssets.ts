@@ -11,6 +11,12 @@ import mageUrl from '../kay/Mage.glb?inline';
 import rangerUrl from '../kay/Ranger.glb?inline';
 import rogueHoodedUrl from '../kay/Rogue_Hooded.glb?inline';
 import rogueUrl from '../kay/Rogue.glb?inline';
+import bonearcherUrl from '../figures/bone_archer.glb?inline';
+import boneknightUrl from '../figures/bone_knight.glb?inline';
+import bonekingUrl from '../figures/bone_king.glb?inline';
+import enforcerUrl from '../figures/enforcer.glb?inline';
+import greyguardUrl from '../figures/grey_guard.glb?inline';
+import sahremUrl from '../figures/sahrem.glb?inline';
 import chicken from '../animals/Chicken.glb?inline';
 import cow from '../animals/Cow.glb?inline';
 import pig from '../animals/Pig.glb?inline';
@@ -25,7 +31,7 @@ export const HERO_KEY = 'hero:m';
 export const animalKey = (k: string): string => `animal:${k}`;
 const realKey = (file: string): string => `real:${file}`;
 
-export const KAY_CHAR_URLS = { Skeleton_Mage: skMageUrl, Skeleton_Minion: skMinionUrl, Skeleton_Rogue: skRogueUrl, Skeleton_Warrior: skWarriorUrl, Knight: knightUrl, Mage: mageUrl, Barbarian: barbarianUrl, Rogue: rogueUrl, Rogue_Hooded: rogueHoodedUrl, Ranger: rangerUrl };
+export const KAY_CHAR_URLS = { Skeleton_Mage: skMageUrl, Skeleton_Minion: skMinionUrl, Skeleton_Rogue: skRogueUrl, Skeleton_Warrior: skWarriorUrl, Knight: knightUrl, Mage: mageUrl, Barbarian: barbarianUrl, Rogue: rogueUrl, Rogue_Hooded: rogueHoodedUrl, Ranger: rangerUrl, bone_archer: bonearcherUrl, bone_knight: boneknightUrl, bone_king: bonekingUrl, enforcer: enforcerUrl, grey_guard: greyguardUrl, sahrem: sahremUrl };
 export const ANIMAL_URLS = { chicken, cow, pig, sheep } as const;
 /** Body length in tiles (the larger of width and depth, so it holds whichever way the model faces). */
 export const ANIMAL_LENGTH: Record<keyof typeof ANIMAL_URLS, number> = { cow: 1.0, sheep: 0.66, pig: 0.55, chicken: 0.34 };

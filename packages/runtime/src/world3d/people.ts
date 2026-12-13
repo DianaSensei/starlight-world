@@ -113,7 +113,7 @@ export function buildMonster(id: string, sprite: string, m: number): Character3D
     if (c) return c;
   }
   if (hasKayMonster(sprite)) {
-    const c = buildKayMonster(sprite, m);
+    const c = buildKayMonster(id, sprite, m);
     if (c) return c;
   }
   return buildCodeMonster(id, sprite, m);

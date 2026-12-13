@@ -11,7 +11,7 @@ import type { Anim } from '../anim';
 import { add, group } from './build';
 import { Character3D } from './character';
 import { K } from './ctx';
-import { KAY_WINDOW, SKELETONS, UPRIGHT, WEAPON_HAND, clipFor, type KayLook } from './kayData';
+import { KAY_WINDOW, OWN_MONSTERS, SKELETONS, UPRIGHT, WEAPON_HAND, clipFor, type KayLook } from './kayData';
 import { boneOf, heldModel, place, skinnedMesh } from './held';
 import { KAY_ANIM, kayCharKey } from './rigAssets';
 
@@ -94,12 +94,12 @@ export function buildKayHuman(look: KayLook, weapon?: string, opts: RigOpts = {}
   return c;
 }
 
-export function buildKayMonster(sprite: string, m: number): Character3D | null {
-  const spec = SKELETONS[sprite];
+export function buildKayMonster(id: string, sprite: string, m: number): Character3D | null {
+  const spec: { look: KayLook; bow?: boolean; living?: boolean } | undefined = OWN_MONSTERS[id] ?? SKELETONS[sprite];
   if (!spec) return null;
   const choose = (a: Anim): ClipWant => {
     const s = a.state;
-    if (s === 'dead') return { name: 'Skeletons_Death', once: true, key: 'dead' };
+    if (s === 'dead') return { name: spec.living ? 'Death_A' : 'Skeletons_Death', once: true, key: 'dead' };
     if (s === 'stagger') return { name: 'Hit_A', once: true, key: 'stagger' };
     if (s === 'windup' || s === 'act' || s === 'recover') {
       const t = a.atk ?? 'swing';
@@ -109,7 +109,7 @@ export function buildKayMonster(sprite: string, m: number): Character3D | null {
       if (t === 'charge') return { name: 'Running_A', once: false, speed: 1.3 };
       return { name: 'Melee_1H_Attack_Slice_Horizontal', once: true, key: t };
     }
-    if (a.moving) return { name: 'Skeletons_Walking', once: false, speed: 1.15 };
+    if (a.moving) return { name: spec.living ? 'Walking_A' : 'Skeletons_Walking', once: false, speed: 1.15 };
     return { name: '', once: false };
   };
   return buildKayHuman(spec.look, undefined, { scale: SCALE * m, choose });
