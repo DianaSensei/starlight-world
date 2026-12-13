@@ -42,9 +42,11 @@ export function plainTool(name: string): TransformNode | null {
   return g;
 }
 
-/** A KayKit weapon or a plain tool by name; null when neither exists. */
+/** A held thing by name: our painted model (built in Blender, one node each), else the KayKit weapon or a plain tool; null when there is none. */
 export function heldModel(name: string): TransformNode | null {
   const kit = K();
+  const own = kit.models.pick(natureKey('own_held'), name);
+  if (own) return own.root;
   const w = kit.models.has(kayKey('weapons'), name) ? kit.models.pick(kayKey('weapons'), name) : null;
   if (w) return w.root;
   return plainTool(name);
