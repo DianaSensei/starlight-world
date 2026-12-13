@@ -1,8 +1,9 @@
 import { Icon } from './farm/uiIcons';
+import { GameMenu, type MenuTab } from './farm/GameMenu';
 import { PerfChip } from './farm/PerfChip';
 import { fmtMinutes } from '@starlight/sim/duration';
 import { farmPose } from './farm/farmPose';
-import { RENDER_QUALITIES, type RenderQuality } from '@starlight/runtime/quality';
+import { type RenderQuality } from '@starlight/runtime/quality';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { SaveData, Vec2 } from '@starlight/sim/data/model';
 import type { SaveRepository } from '@starlight/save/repository';
@@ -162,11 +163,11 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const [puzzle, setPuzzle] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [hostOpen, setHostOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const [menuTab, setMenuTab] = useState<MenuTab>('game');
   const [buyShop, setBuyShop] = useState<string | null>(null);
   const [tradeOpen, setTradeOpen] = useState(false);
   useInputModeTracking();
-  const anyDialog = shopOpen || !!workshop || marketOpen || !!landPlot || !!npcTalk || boardOpen || beaconOpen || journalOpen || menuOpen || hostOpen || helpOpen || !!buyShop || tradeOpen || testOpen || updateOpen || !!pondDialog || !!machine || !!confirmDemolish || sheetOpen || codexOpen || mapOpen || !!penDialog || !!scene || bookOpen || factionOpen || !!puzzle;
+  const anyDialog = shopOpen || !!workshop || marketOpen || !!landPlot || !!npcTalk || boardOpen || beaconOpen || journalOpen || menuOpen || hostOpen || !!buyShop || tradeOpen || testOpen || updateOpen || !!pondDialog || !!machine || !!confirmDemolish || sheetOpen || codexOpen || mapOpen || !!penDialog || !!scene || bookOpen || factionOpen || !!puzzle;
   // When the last dialog closes (Esc, a button that closes it), hand the
   // keyboard back to the game instead of leaving focus on the page.
   useEffect(() => {
@@ -188,7 +189,6 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     setFactionOpen(false);
     setPuzzle(null);
     setMenuOpen(false);
-    setHelpOpen(false);
     setMapOpen(false);
     setBuyShop(null);
     setTradeOpen(false);
@@ -776,9 +776,11 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       closeDialogs();
       setTestOpen(!open);
     } else if (k === 'h' || k === '?') {
-      const open = helpOpen;
+      // H opens the menu on the controls, and closes it again from there.
+      const open = menuOpen && menuTab === 'controls';
       closeDialogs();
-      setHelpOpen(!open);
+      setMenuTab('controls');
+      setMenuOpen(!open);
     } else if (k === 'escape') {
       // Esc closes what is open (the free cursor first); with nothing open it brings up the menu.
       if (fxRef.current?.clearCursor()) {
@@ -803,7 +805,10 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       }
       const open = anyDialog;
       closeDialogs();
-      if (!open) setMenuOpen(true);
+      if (!open) {
+        setMenuTab('game');
+        setMenuOpen(true);
+      }
     } else {
       return;
     }
@@ -846,7 +851,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
             <Icon name="up" size={18} color="#7bd88f" />
           </HudButton>
         )}
-        <HudButton onClick={() => (closeDialogs(), setMenuOpen(true))} title="Menu (Esc)">
+        <HudButton onClick={() => (closeDialogs(), setMenuTab('game'), setMenuOpen(true))} title="Menu (Esc)">
           <Icon name="menu" size={18} />
         </HudButton>
       </div>
@@ -1163,55 +1168,34 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       )}
 
       {menuOpen && (
-        <DialogShell center width={300} onClose={() => setMenuOpen(false)} label="Menu">
-          <div style={{ color: '#ffd166', fontSize: 15, marginBottom: 10 }}>Tạm dừng</div>
-          <div style={{ display: 'grid', gap: 6 }}>
-            <SmallButton primary onClick={() => setMenuOpen(false)}>
-              Tiếp tục (Esc)
-            </SmallButton>
-            <SmallButton
-              onClick={() => {
-                sync.saveNow();
-                flash('Đã lưu');
-              }}
-            >
-              Lưu ngay (Ctrl+S)
-            </SmallButton>
-            <SmallButton onClick={() => (setMenuOpen(false), setHelpOpen(true))}>Phím tắt (H)</SmallButton>
-            <SmallButton onClick={() => (setMenuOpen(false), setJournalOpen(true))}>Nhật ký (J)</SmallButton>
-            <SmallButton onClick={() => (setMenuOpen(false), setTradeOpen(true))}>Chợ người chơi (T)</SmallButton>
-            <SmallButton onClick={() => (setMenuOpen(false), setTestOpen(true))}>Thử nghiệm: tăng tốc thời gian (P)</SmallButton>
-            <SmallButton onClick={() => (setMenuOpen(false), setUpdateOpen(true), void updates.check())}>
-              {updates.available ? `Cập nhật lên ${updates.latest} (U)` : 'Kiểm tra cập nhật (U)'}
-            </SmallButton>
-            <SmallButton
-              onClick={() => {
-                const i = RENDER_QUALITIES.findIndex((q) => q.id === renderQuality);
-                setRenderQuality(RENDER_QUALITIES[(i + 1) % RENDER_QUALITIES.length].id);
-              }}
-            >
-              Đồ hoạ: {RENDER_QUALITIES.find((q) => q.id === renderQuality)?.name} ↻
-            </SmallButton>
-            <SmallButton onClick={() => (setMenuOpen(false), setShowPerf((v) => !v))}>{showPerf ? 'Ẩn' : 'Hiện'} FPS và ping (F3)</SmallButton>
-            <SmallButton
-              onClick={() => {
-                resetHudPlaces();
-                flash('Đã đặt lại vị trí các bảng');
-              }}
-            >
-              Đặt lại vị trí các bảng
-            </SmallButton>
-            {network?.snapshot.host && netStatus === 'online' && (
-              <SmallButton onClick={() => (setMenuOpen(false), setHostOpen(true))}>Chủ phòng: đặt lại máy chủ…</SmallButton>
-            )}
-            <SmallButton onClick={onExit}>Lưu và thoát</SmallButton>
-          </div>
-          <div style={{ fontSize: 11, color: '#9a917f', marginTop: 10 }}>
-            Village RPG {manifest.version} · {repo.label} · {statusText}
-          </div>
-        </DialogShell>
+        <GameMenu
+          tab={menuTab}
+          onTab={setMenuTab}
+          onClose={() => setMenuOpen(false)}
+          onSave={() => sync.saveNow()}
+          onJournal={() => (setMenuOpen(false), setJournalOpen(true))}
+          onTrade={() => (setMenuOpen(false), setTradeOpen(true))}
+          onTest={() => (setMenuOpen(false), setTestOpen(true))}
+          onUpdate={() => (setMenuOpen(false), setUpdateOpen(true), void updates.check())}
+          latest={updates.available ? (updates.latest ?? undefined) : undefined}
+          onHost={network?.snapshot.host && netStatus === 'online' ? () => (setMenuOpen(false), setHostOpen(true)) : undefined}
+          onExit={onExit}
+          quality={renderQuality}
+          onQuality={setRenderQuality}
+          toggles={[
+            { label: 'FPS và ping', keys: 'F3', on: showPerf, set: setShowPerf },
+            { label: 'Bản đồ nhỏ', keys: 'Shift + M', on: showMap, set: setShowMap },
+            { label: 'Mục tiêu', keys: 'G', on: showGoals, set: setShowGoals },
+            { label: 'Bảng tình hình', keys: 'I', on: showStatus, set: setShowStatus },
+            { label: 'Đếm giờ trên ruộng, xưởng', keys: 'V', on: showTimers, set: setShowTimers },
+          ]}
+          onResetLayout={() => {
+            resetHudPlaces();
+            flash('Đã đặt lại vị trí các bảng');
+          }}
+          footer={`Village RPG ${manifest.version} · ${repo.label} · ${statusText}`}
+        />
       )}
-      {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
       {updateOpen && <UpdateDialog updates={updates} onClose={() => setUpdateOpen(false)} />}
       {testOpen && (
         <TestDialog
@@ -1261,49 +1245,6 @@ function Modal({ children, onClose = () => {} }: { children: ReactNode; onClose?
     </DialogShell>
   );
 }
-
-const KEYS: [string, string][] = [
-  ['W A S D / mũi tên', 'Đi lại (hoặc click chuột lên đất). Hướng theo màn hình: W lên, S xuống, A trái, D phải; bấm hai phím để đi chéo.'],
-  ['E / Space / Enter', 'Làm việc với ô đang chọn (khung vàng, có gợi ý [E] ngay trên ô): cuốc, gieo, tưới, thu hoạch, chặt cây, đập đá, mở bếp, bàn mộc, đèn, bảng tin; nói chuyện với người ở gần.'],
-  ['Ô nào được chọn?', '1) người ở sát bạn hoặc phía trước bạn (người đứng sau lưng, hay đứng lệch sang bên khi trước mặt có việc để làm, thì không giành phím E); 2) ô ngay trước mặt theo hướng vừa đi, nếu ở đó có việc để làm; 3) ô ruộng bạn đang đứng; 4) bàn mộc, bếp, cây, đá hay ao ở ngay cạnh bạn, ưu tiên cái bạn đang hướng về. Khung trắng mờ là ô trước mặt; đường chấm vàng nối bạn với ô sẽ được làm.'],
-  ['/', 'Chơi online: mở khung trò chuyện với người chơi khác (gõ rồi Enter để gửi, Esc để đóng). Chơi một mình thì không có.'],
-  ['Cuộn chuột', 'Phóng to / thu nhỏ camera (cảnh 3D); cũng có nút ＋ －. Mức zoom được nhớ.'],
-  ['Shift + Q · Shift + E · [ · ]', 'Xoay camera 90° sang trái / phải (cảnh 3D); cũng có hai nút ↺ ↻ trên thanh bên trái. Q và E thường vẫn là đổi hạt giống và hành động.'],
-  ['Shift + hướng', 'Con trỏ tự do (khung xanh): chọn ô bất kỳ như dùng chuột; E để đi tới và làm. Esc hoặc đi bình thường để bỏ con trỏ.'],
-  ['Giữ E khi đi', 'Làm liền cả hàng ruộng (như kéo chuột qua các ô).'],
-  ['Câu cá (E ở ao)', 'Mở Ao cá: Câu tay (E lần nữa), chờ phao hiện “!” rồi nhấn E kịp lúc; kéo ngay lúc cá cắn là hoàn hảo, dễ ra cá hiếm. Hoặc Giăng lưới: lưới kéo 1–3 con mỗi lượt, cá tự vào giỏ trong lúc bạn chơi. Mỗi khu vực có ao và loài cá riêng. Cấp Câu cá mở thêm loài và tăng tỉ lệ cá hiếm.'],
-  ['1–9 / Q', 'Chọn hạt giống (hoặc phân bón) / đổi lần lượt. Ở vùng hoang (sau cầu đá), khi đã học kỹ năng: 1–8 là kỹ năng chiến đấu.'],
-  ['E (gần quái)', 'Đánh quái: giữ E để chém liên tục, 3 nhát liền nhau thành Liên hoàn (nhát cuối mạnh hơn, đẩy lùi). Bấm E khi quái ở xa trong ~4,5 ô: lao tới đánh. Quái loé đỏ + vòng đỏ dưới chân là sắp ra đòn: bước ra ngoài vòng hoặc lăn.'],
-  ['X', 'Lăn né: lướt ~3 ô theo hướng đang đi, không bị trúng đòn ~0,35s. Lăn đúng lúc quái ra đòn → né hoàn hảo, +30% công trong 2,5s. Tốn 3 thể lực, hồi 1,1s.'],
-  ['Kỹ năng (1–8)', 'Ở vùng hoang: phím số hoặc click vào ô kỹ năng. Rê chuột lên ô để xem sát thương ước tính, hồi chiêu, thể lực. Ô viền trắng sáng = vừa hồi xong. Hiệu ứng đang có hiện thành thanh trên hàng ô.'],
-  ['R', 'Uống thuốc / dùng món hồi máu tốt nhất.'],
-  ['G', 'Hiện/ẩn bảng mục tiêu (nhiệm vụ chương).'],
-  ['B', 'Mở/đóng túi đồ (hoặc nút 🎒 trên thanh bên trái).'],
-  ['Chuồng (E ở chuồng)', 'Chuồng gà, chuồng bò cạnh ao: xây bằng hàng rào, ván, (đá), vàng. Mua thú, cho ăn lúa mì mỗi ngày; sáng hôm sau có trứng/sữa. Vuốt ve mỗi ngày để thân hơn, dễ được thêm sản phẩm.'],
-  ['K', 'Xây dựng (bảng bên phải, như túi đồ): bấm một món rồi bấm đất, hoặc kéo thẳng ra bản đồ; giữ chuột kéo để đặt liền nhiều ô; R xoay công trình không vuông; 🧹 Dỡ nhanh rồi bấm công trình (có hỏi xác nhận, trả lại 50%).'],
-  ['Máy trồng gặt', 'Xây trong mảnh đất bạn thuê hoặc mua (K → Nông trại). Bấm vào máy: chọn hạt, nạp hạt giống và phân bón, rồi bật. Máy tự cuốc, gieo, chờ, gặt; hết hạt thì gặt nốt và tự tắt.'],
-  ['Ao & hồ', 'K → Nông trại: Ao đào, Hồ đào (xây cạnh nhau thành một mặt nước lớn), câu cá và giăng lưới như ao thường. Lấp ao: dỡ ao đào, hoặc bấm ao có sẵn → Lấp ao (80 vàng + 8 đá).'],
-  ['Thời tiết', 'Có giông bão (xuân đến thu) và bão tuyết (đông): hại cây và công trình gỗ. Cột thu lôi che công trình, bạt và rơm phủ ruộng, đồ chống lạnh cho bão tuyết. Bảng đồng hồ báo trước ngày mai.'],
-  ['Rèn trang bị bậc cao', 'Lò rèn: thỏi thép tinh (thỏi sắt + lõi lửa) và trang bị bậc cao cần nguyên liệu từ boss cùng trang bị bậc thấp làm thành phần (bị dùng hết). Boss rơi nguyên liệu: mảnh băng, mão xương, lõi nhầy, vảy rồng tro.'],
-  ['N', 'Sổ tay và Thành tựu: mọi vật phẩm, quái vật (mục mở ra khi bạn từng có món đó / từng hạ quái đó), cách dùng, nguồn gốc, tỉ lệ rơi; tab 🏆 liệt kê thành tựu và tiến độ.'],
-  ['C', 'Nhân vật: cấp, thể lực, kỹ năng, dụng cụ (hoặc bấm vào avatar góc trái trên). Tab Chiến đấu: kéo kỹ năng vào ô phím, rê chuột xem sát thương/phạm vi; kỹ năng lên cấp 1–10 khi dùng.'],
-  ['F', 'Ăn món hồi thể lực tốt nhất.'],
-  ['L · J · T', 'Đất nhà · Nhật ký · Chợ người chơi (online).'],
-  ['O', 'Sổ điều tra: các bí ẩn, manh mối đã tìm và gợi ý cho manh mối chưa thấy. Biên Niên Sử luôn hiện số mảnh đã gom.'],
-  ['Y', 'Phe phái: gia nhập một trong bốn phe, mua đồ phe, học kỹ năng phe, nhận việc phe giao. Rời phe thì mất đồ phe và 48 giờ game sau mới vào phe khác được.'],
-  ['Cảnh truyện', 'Cảnh toàn màn hình: phím 1–9 chọn câu trả lời, Space / Enter hiện hết chữ hoặc đi tiếp. Câu đố mở khi bạn tới đúng nơi (hoặc từ đèn giữa làng).'],
-  ['V', 'Hiện/ẩn thời gian còn lại trên ô ruộng, xưởng, cây đá đang mọc lại.'],
-  ['M', 'Bản đồ toàn cảnh: mọi vùng theo tên, địa danh, cổng chưa mở, rương, quái và boss đang có, vùng bạn đã khám phá (Esc đóng).'],
-  ['Shift + M', 'Bật/tắt bản đồ nhỏ góc dưới phải: mũi tên chỉ hướng bạn nhìn, chấm quái đỏ, boss nhấp nháy (mũi tên ở rìa chỉ hướng), rương, cổng khóa, ◆ xanh là nơi nhiệm vụ cần đến. + / − để phóng to / thu nhỏ.'],
-  ['I · G', 'Hiện/ẩn bảng Tình hình (dưới dòng mục tiêu) · dòng mục tiêu (góc trái trên). Hoặc nút 📊 🎯 ở thanh nút góc dưới phải.'],
-  ['P', 'Thử nghiệm: tăng tốc thời gian, rút ngắn thời gian chờ, tua nhanh.'],
-  ['U', 'Kiểm tra và cập nhật phiên bản game ngay khi đang chơi (game tự lưu trước).'],
-  ['H / ?', 'Bảng này.'],
-  ['Esc', 'Bỏ con trỏ / đóng hộp thoại / mở menu.'],
-  ['Ctrl+S · F3', 'Lưu ngay · ẩn/hiện FPS và ping.'],
-  ['Trong hộp thoại', 'Mũi tên / WASD chọn nút · Enter / Space / E bấm · Tab vòng nút · Alt + mũi tên dời hộp thoại · Esc đóng.'],
-  ['Chuột', 'Click để đi và làm việc · kéo qua nhiều ô ruộng để làm lần lượt · kéo hộp thoại để dời chỗ.'],
-];
 
 /** Per-device display preferences and test tuning (not part of the save). */
 function readPref<T>(key: string, fallback: T): T {
@@ -1425,30 +1366,6 @@ function TestDialog({ tuning, shared, locked, onChange, onSkip, onClose }: { tun
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12 }}>
         <SmallButton onClick={() => !locked && onChange(DEFAULT_TUNING)}>Về bình thường</SmallButton>
         <SmallButton onClick={onClose}>Đóng</SmallButton>
-      </div>
-    </DialogShell>
-  );
-}
-
-function HelpDialog({ onClose }: { onClose(): void }) {
-  return (
-    <DialogShell center width={560} onClose={onClose} label="Phím tắt">
-      <div style={{ color: '#ffd166', fontSize: 15, marginBottom: 8 }}>Phím tắt</div>
-      <div style={{ fontSize: 12, color: '#9a917f', marginBottom: 8 }}>Mọi thao tác đều làm được bằng bàn phím; chuột là tuỳ chọn.</div>
-      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <tbody>
-          {KEYS.map(([k, d]) => (
-            <tr key={k}>
-              <td style={{ padding: '4px 10px 4px 0', fontSize: 12, color: '#ffd166', whiteSpace: 'nowrap', verticalAlign: 'top' }}>{k}</td>
-              <td style={{ padding: '4px 0', fontSize: 12, lineHeight: 1.5 }}>{d}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div style={{ textAlign: 'right', marginTop: 10 }}>
-        <SmallButton primary onClick={onClose}>
-          Đóng
-        </SmallButton>
       </div>
     </DialogShell>
   );

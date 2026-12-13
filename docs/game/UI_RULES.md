@@ -12,7 +12,7 @@ clock, weather, stamina, gold, selected seed, goods, the first-day goals (until
 done) and the status summary (ruộng, xưởng, việc nhờ, ngọn đèn — toggle **I**).
 
 - **No paragraphs of instructions in the persistent HUD.** Key lists live in
-  the help panel (**H**). The HUD keeps one small way in: a `H` keycap.
+  the controls tab of the menu (**H**). The HUD keeps one small way in: a `H` keycap.
 - A first visit gets one toast pointing at **H**, once (`helpTipShown`).
 
 ## 2. Instructions appear where and when they apply
@@ -31,7 +31,7 @@ done) and the status summary (ruộng, xưởng, việc nhờ, ngọn đèn — 
 - Each feature is reachable from the keyboard, and its key is shown where the
   feature is offered: seed numbers on the seed bar, `(T)` on menu items,
   `Esc` on the Menu button tooltip, keycaps in prompts and panels.
-- New keys are added to the H panel (`KEYS` in `GameScreen.tsx`) in the same
+- New keys are added to the H panel (`CONTROLS` in `farm/GameMenu.tsx`) in the same
   change.
 
 ## 4. The keyboard target follows fixed, visible rules
@@ -77,3 +77,4 @@ Six zones, 12 px margin, the middle of the screen stays free for the world. Read
 - Bottom centre: the hotbar (lifted above the toolbar on windows under 1220 px).
 - Bottom right: the toolbar, icon + one word + key per button (bag B, build K, codex N, status I, faction Y, clues O, goals G).
 - The bag and build panels open above the toolbar; the status list (I) opens under the goal card. Both start closed.
+- The pause menu (Esc) has three tabs: the game, the settings (graphics, what is shown on screen) and the controls (H). A new setting goes there, not in a new button on the HUD.
