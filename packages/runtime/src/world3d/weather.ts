@@ -152,9 +152,9 @@ export class GroundWeather {
     });
     const puddleTex = makeCanvas(256, (u, v) => {
       const n = fbm(u, v, 41);
-      const a = smooth(0.66, 0.69, n) * 0.4;
+      const a = smooth(0.68, 0.74, n) * 0.2;
       const rim = smooth(0.66, 0.675, n) * (1 - smooth(0.675, 0.7, n));
-      return [70 + 90 * rim, 98 + 90 * rim, 122 + 84 * rim, a];
+      return [104 + 40 * rim, 122 + 44 * rim, 134 + 46 * rim, a];
     });
     const sunTexA = makeCanvas(256, (u, v) => [255, 214, 130, smooth(0.5, 0.72, fbm(u, v, 71)) * 0.34]);
     const sunTexB = makeCanvas(256, (u, v) => [255, 226, 150, smooth(0.5, 0.72, fbm(u, v, 91)) * 0.34]);

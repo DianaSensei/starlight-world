@@ -20,6 +20,12 @@ export const texPerTile = (): number => (liteMode() ? 24 : 32);
 
 type RGB = [number, number, number];
 
+/** Pixels a tile of the grain mask: red where grass grows, green on bare earth, blue on the paved road. */
+const MASK_T = 8;
+const MASK: Record<string, number> = { grass: 0, wild: 0, moss: 0, dirt: 1, mud: 1, field: 1, sand: 1, ash: 1, crag: 1, stone: 2 };
+/** The grain mask painted with each ground canvas. */
+export const groundMaskOf = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+
 /** The blurred water map's value at the drawn shore: above 0.5, so the water stops short of its tiles' edges. */
 const SHORE = 0.56;
 /** Water by depth. */
@@ -54,8 +60,8 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] 
 const shade = (c: RGB, f: number): RGB => [c[0] * f, c[1] * f, c[2] * f];
 
 const PAL: Record<string, [RGB, RGB]> = {
-  grass: [[84, 146, 54], [122, 172, 64]],
-  wild: [[46, 98, 50], [70, 124, 58]],
+  grass: [[96, 128, 64], [116, 144, 72]],
+  wild: [[62, 96, 56], [78, 110, 62]],
   dirt: [[132, 98, 64], [160, 122, 80]],
   field: [[104, 72, 48], [126, 90, 58]],
   stone: [[134, 122, 102], [176, 160, 132]],
@@ -306,6 +312,11 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
     if (k !== 'water') return k;
     return softAt(x, y) > SHORE ? 'water' : land[i];
   };
+  const MW = world.width * MASK_T;
+  const MH = world.height * MASK_T;
+  const maskData = g.createImageData(MW, MH);
+  for (let i = 3; i < maskData.data.length; i += 4) maskData.data[i] = 255;
+  const step = T / MASK_T;
   for (let py = 0; py < H; py++) {
     for (let px = 0; px < W; px++) {
       const u = px / T;
@@ -316,6 +327,10 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       let kind = kindF(wu, wv);
       // the wandering border may reach into a water tile from the land, never the other way
       if (kind === 'water' && world.ground[Math.floor(v)][Math.floor(u)] !== 'water') kind = land[Math.floor(v) * world.width + Math.floor(u)];
+      if (px % step === 0 && py % step === 0) {
+        const ch = MASK[kind];
+        if (ch !== undefined) maskData.data[((py / step) * MW + px / step) * 4 + ch] = 255;
+      }
       const pal = PAL[kind] ?? PAL.grass;
       // broad colour drift plus fine grain
       const broad = vn(u * 0.7, v * 0.7);
@@ -323,21 +338,12 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       const grain = h2(px, py);
       let col = mix(pal[0], pal[1], broad * 0.7 + mid * 0.3);
       if (kind === 'grass' || kind === 'wild') {
-        // Painted look: big warm (yellow) and cool (teal) patches, then short slanted brush strokes of light and shade.
-        const patch = vn(u * 0.2 + 3, v * 0.2 + 7);
-        col = mix(col, [168, 184, 62], Math.max(0, Math.min(0.55, (patch - 0.42) * 1.5)));
-        col = mix(col, [44, 118, 82], Math.max(0, Math.min(0.35, (0.36 - patch) * 1.4)));
-        const stroke = vn((u * 1.0 + v * 0.55) * 3.4 + 20, (v * 1.0 - u * 0.2) * 9 + 20);
-        col = shade(col, 0.9 + stroke * 0.2);
+        // only a faint drift toward dry straw and damp green, over many tiles
+        const patch = vn(u * 0.16 + 3, v * 0.16 + 7);
+        col = mix(col, [148, 146, 82], Math.max(0, Math.min(0.28, (patch - 0.5) * 0.9)));
+        col = mix(col, [72, 112, 72], Math.max(0, Math.min(0.22, (0.42 - patch) * 0.9)));
       }
       switch (kind) {
-        case 'grass':
-        case 'wild': {
-          // soft round dabs; the blades are painted over the finished map
-          const dab = vn(u * 2.3 + 31, v * 2.3 + 17);
-          col = shade(col, 1 + Math.max(0, dab - 0.62) * 0.45 - Math.max(0, 0.34 - dab) * 0.4);
-          break;
-        }
         case 'dirt':
         case 'mud':
           if (grain > 0.95) col = shade(col, 0.6);
@@ -402,13 +408,15 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
         const k = (road.swap ? wrap(u) * road.n + wrap(v) : wrap(v) * road.n + wrap(u)) * 4;
         const light = 0.9 + broad * 0.2;
         col = [road.px[k] * ROAD_WARM[0] * light, road.px[k + 1] * ROAD_WARM[1] * light, road.px[k + 2] * ROAD_WARM[2] * light];
+        // the picture's inked joints are lifted toward the stones' own tone, so the road reads as stone, not as a drawing
+        if (kind === 'stone') col = mix(col, [138, 124, 104], 0.24);
         if (kind === 'stone') {
           // the joints are the dark part of the photograph: moss grows in them, and drifts of pale earth lie over some stretches
           const joint = 1 - smooth(92, 134, road.px[k] * 0.3 + road.px[k + 1] * 0.6 + road.px[k + 2] * 0.1);
           const moss = smooth(0.42, 0.6, vn(u * 0.9 + 51, v * 0.9 + 17));
-          col = mix(col, [92, 122, 58], joint * moss * 0.85);
-          col = mix(col, [176, 146, 104], smooth(0.52, 0.78, vn(u * 0.45 + 13, v * 0.45 + 61)) * (0.25 + joint * 0.5));
-          col = shade(col, 0.95 + vn(u * 2.1 + 7, v * 2.1 + 29) * 0.16);
+          col = mix(col, [100, 116, 70], joint * moss * 0.6);
+          col = mix(col, [176, 146, 104], smooth(0.52, 0.78, vn(u * 0.45 + 13, v * 0.45 + 61)) * (0.12 + joint * 0.3));
+          col = shade(col, 0.98 + vn(u * 2.1 + 7, v * 2.1 + 29) * 0.06);
         }
       }
       const dt = details?.get(kind);
@@ -418,7 +426,7 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
         const za = dt.a[ix(v, dt.na) * dt.na + ix(u, dt.na)];
         const zb = dt.b[ix(v + 0.37, dt.nb) * dt.nb + ix(u + 0.61, dt.nb)];
         // on grass the photograph's grain reads as dirt: only a trace of it stays
-        const z = (za * 0.65 + zb * 0.35) * DETAIL_AMP * (kind === 'grass' || kind === 'wild' ? 0.3 : 1.35);
+        const z = (za * 0.65 + zb * 0.35) * DETAIL_AMP * (kind === 'grass' || kind === 'wild' ? 0 : 0.8);
         col = [col[0] * (1 + z * (1 + DETAIL_TINT)), col[1] * (1 + z), col[2] * (1 + z * (1 - DETAIL_TINT * 1.5))];
       }
       // a darker rim and a lighter fringe along borders between kinds
@@ -456,14 +464,14 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
   g.lineCap = 'round';
   for (let y = 0; y < world.height; y++) {
     for (let x = 0; x < world.width; x++) {
-      for (let n = 0; n < 3; n++) {
+      for (let n = 0; n < 1; n++) {
         const u = x + h2(x * 3 + n, y * 5 + 1);
         const v = y + h2(x * 7 + 2, y * 3 + n);
         const kind = kindF(u, v);
         if ((kind !== 'grass' && kind !== 'wild') || softAt(u, v) > 0.24) continue;
         const wild = kind === 'wild';
         const light = h2(x + n * 41, y + 13) > 0.45;
-        g.strokeStyle = light ? (wild ? 'rgba(128,172,84,0.6)' : 'rgba(178,212,92,0.65)') : wild ? 'rgba(20,58,36,0.55)' : 'rgba(44,92,40,0.5)';
+        g.strokeStyle = light ? (wild ? 'rgba(128,158,88,0.35)' : 'rgba(160,184,100,0.35)') : wild ? 'rgba(30,62,40,0.3)' : 'rgba(58,90,44,0.3)';
         for (let b = -1; b <= 1; b++) {
           const len = T * (0.13 + h2(x + b * 17 + n, y - b) * 0.12);
           const a = -Math.PI * 0.75 + b * 0.55 + (h2(x, y + n * 9 + b) - 0.5) * 0.4;
@@ -477,6 +485,11 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
     }
     yield;
   }
+  const mask = document.createElement('canvas');
+  mask.width = MW;
+  mask.height = MH;
+  mask.getContext('2d')!.putImageData(maskData, 0, 0);
+  groundMaskOf.set(c, mask);
   return c;
 }
 
