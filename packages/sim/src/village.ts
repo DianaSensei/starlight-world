@@ -397,6 +397,14 @@ const isDefault = (n: NodeState, def: { stock: number }) => !n.gone && !n.place 
  * Adds state for world nodes and content stations the save does not know yet
  * (new map features, new workshops), and drops ones that no longer exist.
  */
+/** Saved plots stand where the map has them now (a plot that was moved keeps its crops; the tiles are row-major, so only the same size moves). */
+export function placePlots(plots: Plot[], spots: ParcelSpot[]): Plot[] {
+  return plots.map((p) => {
+    const at = spots.find((s) => s.id === p.id);
+    return at && at.w === p.w && at.h === p.h && (at.x0 !== p.x0 || at.y0 !== p.y0) ? { ...p, x0: at.x0, y0: at.y0 } : p;
+  });
+}
+
 export function ensureWorld(s: VillageState, spots: NodeSpot[], content: Content, parcels: ParcelSpot[] = []): VillageState {
   // Only nodes that differ from the default are kept (spots are the map's, for the pond-only check below).
   void spots;
@@ -409,7 +417,7 @@ export function ensureWorld(s: VillageState, spots: NodeSpot[], content: Content
   const stations: Record<string, StationState> = {};
   for (const id of content.stations.keys()) stations[id] = s.stations[id] ?? { queue: [], output: {} };
   // New parcels on the map appear as free land; existing plots keep their state.
-  const plots = [...s.plots];
+  const plots = placePlots(s.plots, parcels);
   for (const sp of parcels) if (!plots.some((p) => p.id === sp.id)) plots.push({ ...plotFrom(sp), tenure: 'none' });
   // New residents start as strangers; each gets today's request.
   const npcs = { ...s.npcs };

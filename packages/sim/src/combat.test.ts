@@ -222,7 +222,7 @@ describe('building', () => {
     s = must(s, { kind: 'build', what: 'flowers', x: 20, y: 5 });
     expect(s.gold).toBe(475);
     expect(s.structures).toHaveLength(1);
-    expect(canBuildAt(w, s, 'fence', 7, 15).ok).toBe(false); // the home plot
+    expect(canBuildAt(w, s, 'fence', 3, 27).ok).toBe(false); // the home plot
     expect(canBuildAt(w, s, 'fence', 12, 5).ok).toBe(false); // the road
     expect(act(s, { kind: 'build', what: 'lamp', x: 21, y: 5 }, C)).toMatchObject({ ok: false }); // no materials
     const id = s.structures[0].id;
