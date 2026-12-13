@@ -93,8 +93,6 @@ interface Props {
   initialPos: Vec2;
   /** Keys currently held (WASD / arrows), owned by the parent so it controls focus. */
   keysRef: MutableRefObject<Set<string>>;
-  /** Draw the FPS / frame-time / render-scale readout (F3). */
-  showStats?: boolean;
   /** Countdown labels over crops, workshops and bare nodes. */
   showTimers?: boolean;
   /** Render resolution policy (see quality.ts). */
@@ -107,8 +105,6 @@ interface Props {
   othersRef?: MutableRefObject<FrameState['others'] | null>;
   /** Your own name, shown over the hero. */
   playerName?: string;
-  /** Extra text for the diagnostics box (e.g. the server ping), read every frame. */
-  statsExtra?: () => string;
   /** A plot tile, resource node or workshop was clicked and the player is now next to it. */
   /** A tile was clicked or reached; returns the move to play if something was really done to it. */
   onFarmTile?(tile: Vec2): 'dig' | 'pick' | void;
@@ -156,15 +152,15 @@ const BUILDING_HEIGHT: Partial<Record<string, number>> = { anvil: 0.7, workbench
  * state is only touched on discrete events (stopped moving, picked up loot,
  * talked to someone) so a 60 fps loop never re-renders the React tree.
  */
-export function GameCanvas({ world, initialPos, keysRef, showStats = false, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, statsExtra, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, onGather }: Props) {
+export function GameCanvas({ world, initialPos, keysRef, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, onGather }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
   /** null: the 3D world is up. '': loading. Anything else: why it is not running. */
   const [cover, setCover] = useState<string | null>('');
   const retryRef = useRef<() => void>(() => {});
   // Latest props for the loop without restarting it.
-  const live = useRef({ onGather, statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
-  live.current = { onGather, statsExtra, onPosition, onMoved, onTalk, showStats, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
+  const live = useRef({ onGather, onPosition, onMoved, onTalk, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
+  live.current = { onGather, onPosition, onMoved, onTalk, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -1852,26 +1848,6 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
         stats.frames = 0;
         stats.acc = 0;
         stats.work = 0;
-      }
-      if (live.current.showStats) {
-        const S = renderer.scale;
-        ctx.setTransform(S, 0, 0, S, 0, 0);
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        // Bottom left: the one corner the HUD leaves free. A small two-line diagnostic.
-        const fx0 = 12;
-        const fy0 = Math.round(size.h - 12 - 34);
-        ctx.beginPath();
-        const extra = live.current.statsExtra?.() ?? '';
-        roundRectPath(ctx, fx0, fy0, 380, 34, 6);
-        ctx.fill();
-        ctx.font = `10px ${GAME_MONO}`;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = stats.fps >= 55 || stats.fps === 0 ? '#7bd88f' : stats.fps >= 40 ? '#e9c46a' : '#ff8a7a';
-        ctx.fillText(`${stats.fps.toFixed(0)} fps  ${(Number((canvas.dataset as DOMStringMap).work) || 0).toFixed(1)} ms/frame${extra ? `  ·  ${extra}` : ''}`, fx0 + 8, fy0 + 14);
-        ctx.fillStyle = '#d6d3cb';
-        const state3d = renderer.scene3d ? '3D bật' : creating3d ? '3D đang khởi động' : '3D chưa chạy';
-        ctx.fillText(`${renderer.scale}x ${mode} · particles ${renderer.particles.count} · ${state3d}${renderer.scene3d ? ` ${renderer.scene3d.frameMs.toFixed(1)}ms` : ''}`, fx0 + 8, fy0 + 27);
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
     };
     raf = requestAnimationFrame(frame);

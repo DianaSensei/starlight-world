@@ -1,3 +1,5 @@
+import { Icon } from './uiIcons';
+import { PLAYER_CARD_W } from './FarmHud';
 import { fmtMinutes } from '@starlight/sim/duration';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { GAME_MONO } from '../fonts';
@@ -667,7 +669,7 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
     <div
       ref={drag.ref}
       {...drag.handle}
-      style={{ ...chip, ...drag.style, width: 220, flexShrink: 0, padding: '4px 8px', display: 'flex', gap: 6, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.4, color: '#fff3c4', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'none' }}
+      style={{ ...chip, ...drag.style, width: PLAYER_CARD_W, boxSizing: 'border-box', flexShrink: 0, padding: '7px 10px', display: 'flex', gap: 6, alignItems: 'flex-start', fontSize: 13, lineHeight: 1.45, color: '#fff3c4', pointerEvents: 'auto', cursor: 'pointer', touchAction: 'none' }}
       data-hud="goals"
       role="button"
       aria-expanded={open}
@@ -675,9 +677,12 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
       onClick={() => !open && setOpen(true)}
     >
       <div style={{ flex: 1, minWidth: 0, ...(open ? { maxHeight: '60vh', overflowY: 'auto' } : null) }}>
-        {open && <div style={{ fontSize: 10, color: '#bfb6a3', marginBottom: 2 }}>{chapter}</div>}
-        <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>▸ {text}</div>
-        {way && <div style={{ fontSize: 10.5, color: '#7be0ff', marginTop: 1 }}>◆ {brief?.who ?? brief?.where ? `${brief.who ?? brief.where} · ` : ''}{way}</div>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.5, letterSpacing: 0.6, textTransform: 'uppercase', color: '#e9c46a', marginBottom: 3 }}>
+          <Icon name="target" size={12} />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{chapter}</span>
+        </div>
+        <div style={open ? { whiteSpace: 'normal' } : { overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }} title={`${chapter ? `${chapter}: ` : ''}${text}`}>{text}</div>
+        {way && <div style={{ fontSize: 12, color: '#7be0ff', marginTop: 3 }}>◆ {brief?.who ?? brief?.where ? `${brief.who ?? brief.where} · ` : ''}{way}</div>}
         {open && brief && (
           <div style={{ fontSize: 11, marginTop: 5, display: 'grid', gap: 2, color: '#e8e2d4' }} data-goal-brief>
             <div>
@@ -1562,7 +1567,7 @@ export function SkillBar({
 }) {
   const [hover, setHover] = useState<string | null>(null);
   // On a narrow screen the bar would sit under the toolbar in the bottom-right corner: lift it above.
-  const lift = useViewportWidth() < 860;
+  const lift = useViewportWidth() < 1220;
   if (!status || (!status.inWilds && !v.combat.learned.length)) return null;
   const now = performance.now();
   const atk = attackPower(v, C);
@@ -1656,7 +1661,7 @@ export function SkillBar({
   ].filter(Boolean);
   const hovered = hover === 'dodge' ? 'dodge' : hover && C.combat.skills[hover] ? hover : null;
   return (
-    <div style={{ position: 'absolute', left: '50%', bottom: lift ? 58 : 12, transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, zIndex: 3, pointerEvents: 'none' }} data-hud="hotbar">
+    <div style={{ position: 'absolute', left: '50%', bottom: lift ? 74 : 12, transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, zIndex: 3, pointerEvents: 'none' }} data-hud="hotbar">
       <style>{'@keyframes vrpgShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}'}</style>
       {hovered && <div style={{ ...panel, padding: '6px 10px', width: 270, marginBottom: 2 }}>{card(hovered)}</div>}
       {chips.length > 0 && <div style={{ display: 'flex', gap: 5 }}>{chips}</div>}
@@ -1722,7 +1727,7 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish }:
   const pickedMine = cat === 'mine' ? mine.find((m) => m.key === pick) : null;
   const btn = (off: boolean): CSSProperties => ({ width: 24, height: 24, padding: 0, border: 'none', borderRadius: 6, background: '#2a241c', color: off ? '#4a4237' : '#e8e2d4', fontSize: 14, cursor: off ? 'default' : 'pointer', fontFamily: 'inherit' });
   return (
-    <div style={{ ...panel, position: 'absolute', right: 12, bottom: 48, width: 296, padding: 8, zIndex: 8 }} data-hud="build">
+    <div style={{ ...panel, position: 'absolute', right: 12, bottom: 72, width: 296, padding: 8, zIndex: 8 }} data-hud="build">
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
         <span style={{ fontSize: 12, color: '#ffd166' }}>🔨 Xây dựng</span>
         <input aria-label="Tìm theo tên" placeholder="🔍 Tìm theo tên…" value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} onKeyDown={(e) => e.stopPropagation()} style={{ flex: 1, minWidth: 0, background: '#16130f', border: 'none', borderRadius: 6, color: '#e8e2d4', fontFamily: 'inherit', fontSize: 11.5, padding: '3px 8px', outline: 'none' }} />

@@ -1,3 +1,5 @@
+import { Icon } from './farm/uiIcons';
+import { PerfChip } from './farm/PerfChip';
 import { fmtMinutes } from '@starlight/sim/duration';
 import { farmPose } from './farm/farmPose';
 import { RENDER_QUALITIES, type RenderQuality } from '@starlight/runtime/quality';
@@ -75,7 +77,9 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => rootRef.current?.focus(), []);
   const [toast, setToast] = useState<string | null>(null);
-  const [showStats, setShowStats] = useState(false);
+  // FPS and ping are on unless this device turned them off (F3 or the menu).
+  const [showPerf, setShowPerf] = useState(() => readPref('perf', true));
+  useEffect(() => writePref('perf', showPerf), [showPerf]);
   const [renderQuality, setRenderQuality] = useState<RenderQuality>(() => readPref<RenderQuality>('style', 'pixel'));
   useEffect(() => writePref('style', renderQuality), [renderQuality]);
   // The player's portrait is photographed from the hero's model once the game is up.
@@ -390,10 +394,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     }, enumerable: true });
     return ref;
   }, [network]);
-  const statsExtra = useCallback(() => {
-    const ms = network?.pingMs;
-    return ms == null ? 'ping …' : `ping ${Math.round(ms)} ms`;
-  }, [network]);
+  const readPing = useCallback(() => network?.pingMs ?? null, [network]);
   const onPosition = useCallback((pos: Vec2) => network?.move(pos.x, pos.y), [network]);
   const updates = useUpdates(sdk, async () => {
     // The app restarts after an update: make sure the latest state is stored.
@@ -706,7 +707,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       // Mouse-opened dialog: Tab hands it the keyboard.
       focusFirst(rootRef.current?.querySelector<HTMLElement>('[data-dialog]') ?? null);
     } else if (k === 'f3') {
-      setShowStats((v) => !v);
+      setShowPerf((v) => !v);
     } else if (k === 'q') {
       cycleSeed();
     } else if (k === 'f') {
@@ -823,22 +824,34 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
 
   /** Save, menu and sync dot: sits under the minimap (or alone top right when the minimap is hidden). */
   const systemCluster = (
-    <span style={{ display: 'flex', gap: 4, alignItems: 'center', fontSize: 11 }}>
-      <span style={{ color: statusColor, marginRight: 3 }} title={`${repo.mode === 'online' ? 'ONLINE' : 'OFFLINE'} · ${sync.error ?? statusText}`}>
-        ●
-      </span>
-      <HudButton onClick={() => fxRef.current?.rotateView(-1)} title="Xoay camera sang trái (Shift+Q hoặc [)">↺</HudButton>
-      <HudButton onClick={() => fxRef.current?.rotateView(1)} title="Xoay camera sang phải (Shift+E hoặc ])">↻</HudButton>
-      <HudButton onClick={() => fxRef.current?.zoomBy(1)} title="Phóng to (cuộn chuột lên)">＋</HudButton>
-      <HudButton onClick={() => fxRef.current?.zoomBy(-1)} title="Thu nhỏ (cuộn chuột xuống)">－</HudButton>
-      <HudButton onClick={sync.saveNow} title="Lưu (Ctrl+S)">💾</HudButton>
-      {updates.available && updates.latest && (
-        <HudButton onClick={() => (closeDialogs(), setUpdateOpen(true))} title={`Có bản mới ${updates.latest} (U)`}>
-          <span style={{ color: '#7bd88f' }}>⬆</span>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <span style={{ color: statusColor, marginRight: 3, fontSize: 11 }} title={`${repo.mode === 'online' ? 'ONLINE' : 'OFFLINE'} · ${sync.error ?? statusText}`}>
+          ●
+        </span>
+        <HudButton onClick={() => fxRef.current?.rotateView(-1)} title="Xoay camera sang trái (Shift+Q hoặc [)">
+          <Icon name="rotateLeft" size={18} />
         </HudButton>
-      )}
-      <HudButton onClick={() => (closeDialogs(), setMenuOpen(true))} title="Menu (Esc)">☰</HudButton>
-    </span>
+        <HudButton onClick={() => fxRef.current?.rotateView(1)} title="Xoay camera sang phải (Shift+E hoặc ])">
+          <Icon name="rotateRight" size={18} />
+        </HudButton>
+        <HudButton onClick={() => fxRef.current?.zoomBy(1)} title="Phóng to (cuộn chuột lên)">
+          <Icon name="plus" size={18} />
+        </HudButton>
+        <HudButton onClick={() => fxRef.current?.zoomBy(-1)} title="Thu nhỏ (cuộn chuột xuống)">
+          <Icon name="minus" size={18} />
+        </HudButton>
+        {updates.available && updates.latest && (
+          <HudButton onClick={() => (closeDialogs(), setUpdateOpen(true))} title={`Có bản mới ${updates.latest} (U)`}>
+            <Icon name="up" size={18} color="#7bd88f" />
+          </HudButton>
+        )}
+        <HudButton onClick={() => (closeDialogs(), setMenuOpen(true))} title="Menu (Esc)">
+          <Icon name="menu" size={18} />
+        </HudButton>
+      </div>
+      {showPerf && <PerfChip root={rootRef} ping={network ? readPing : undefined} />}
+    </div>
   );
 
   return (
@@ -872,12 +885,10 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         initialPos={network?.snapshot.me ?? save.player.pos}
         keysRef={keysRef}
         fxRef={fxRef}
-        showStats={showStats}
         showTimers={showTimers}
         quality={renderQuality}
         onMoved={onMoved}
         playerName={save.player.name}
-        statsExtra={network ? statsExtra : undefined}
         onPosition={network ? onPosition : undefined}
         othersRef={network ? othersRef : undefined}
         onTalk={onTalk}
@@ -1181,7 +1192,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
             >
               Đồ hoạ: {RENDER_QUALITIES.find((q) => q.id === renderQuality)?.name} ↻
             </SmallButton>
-            <SmallButton onClick={() => (setMenuOpen(false), setShowStats((v) => !v))}>Hiện/ẩn FPS (F3)</SmallButton>
+            <SmallButton onClick={() => (setMenuOpen(false), setShowPerf((v) => !v))}>{showPerf ? 'Ẩn' : 'Hiện'} FPS và ping (F3)</SmallButton>
             <SmallButton
               onClick={() => {
                 resetHudPlaces();
@@ -1235,7 +1246,8 @@ function HudButton({ children, onClick, title }: { children: ReactNode; onClick(
       type="button"
       title={title}
       onClick={onClick}
-      style={{ ...chip, width: 28, height: 28, padding: 0, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}
+      aria-label={title}
+      style={{ ...chip, width: 34, height: 34, padding: 0, display: 'grid', placeItems: 'center', cursor: 'pointer', fontFamily: 'inherit' }}
     >
       {children}
     </button>
@@ -1288,7 +1300,7 @@ const KEYS: [string, string][] = [
   ['U', 'Kiểm tra và cập nhật phiên bản game ngay khi đang chơi (game tự lưu trước).'],
   ['H / ?', 'Bảng này.'],
   ['Esc', 'Bỏ con trỏ / đóng hộp thoại / mở menu.'],
-  ['Ctrl+S · F3', 'Lưu ngay · FPS.'],
+  ['Ctrl+S · F3', 'Lưu ngay · ẩn/hiện FPS và ping.'],
   ['Trong hộp thoại', 'Mũi tên / WASD chọn nút · Enter / Space / E bấm · Tab vòng nút · Alt + mũi tên dời hộp thoại · Esc đóng.'],
   ['Chuột', 'Click để đi và làm việc · kéo qua nhiều ô ruộng để làm lần lượt · kéo hộp thoại để dời chỗ.'],
 ];

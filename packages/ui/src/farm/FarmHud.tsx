@@ -1,3 +1,4 @@
+import { Icon, type IconName } from './uiIcons';
 import { fmtMinutes, fmtMinutesShort } from '@starlight/sim/duration';
 import { maxHp } from '@starlight/sim/combat';
 import { portraitUrl } from './portraitUrl';
@@ -73,12 +74,12 @@ export function ClockBar({ v, tuned, compact }: { v: VillageState; tuned?: strin
       ref={drag.ref}
       {...drag.handle}
       title="Kéo để dời · nhấp đúp để đặt lại"
-      style={{ ...chip, ...drag.style, position: 'absolute', left: narrow ? 12 : '50%', top: narrow ? 70 : 12, transform: `${narrow ? '' : 'translateX(-50%)'}${drag.style.transform ? ` ${drag.style.transform}` : ''}`, padding: '0 10px', height: 22, display: 'flex', gap: compact ? 7 : 11, alignItems: 'center', fontSize: 10.5, whiteSpace: 'nowrap', pointerEvents: 'auto', ...drag.handle.style }}
+      style={{ ...chip, ...drag.style, position: 'absolute', left: narrow ? 12 : '50%', top: narrow ? 70 : 12, transform: `${narrow ? '' : 'translateX(-50%)'}${drag.style.transform ? ` ${drag.style.transform}` : ''}`, padding: '0 14px', height: 34, display: 'flex', gap: compact ? 9 : 14, alignItems: 'center', fontSize: 13, whiteSpace: 'nowrap', pointerEvents: 'auto', ...drag.handle.style }}
       data-hud="clock"
     >
       <span title={`Ngày ${t.day}`}>📅 <b style={{ color: '#ffd166' }}>{t.day}</b></span>
       <span title={`${C.rules.time.seasonNames[t.season]}, ngày ${t.dayOfSeason}/${C.rules.time.daysPerSeason}`}>🌸 {compact ? C.rules.time.seasonNames[t.season] : `${C.rules.time.seasonNames[t.season]} ${t.dayOfSeason}/${C.rules.time.daysPerSeason}`}</span>
-      <span style={{ fontFamily: mono, fontSize: 11.5, color: t.night > 0.5 ? '#a9b8ff' : '#fff3c4' }}>
+      <span style={{ fontFamily: mono, fontSize: 16, fontWeight: 700, color: t.night > 0.5 ? '#a9b8ff' : '#fff3c4' }}>
         {pad2(t.hour)}:{pad2(t.minute)}
       </span>
       <span title={skyLabel}>{icon}</span>
@@ -99,23 +100,30 @@ export function ClockBar({ v, tuned, compact }: { v: VillageState; tuned?: strin
   );
 }
 
-/** One chunky bar with its numbers inside: dark frame, a lit top edge and segment ticks. */
-function VitalBar({ value, max, color, warn, title }: { value: number; max: number; color: string; warn?: string; title: string }) {
+/** One stat bar: its icon, then the bar with the numbers inside. */
+function VitalBar({ icon, value, max, color, warn, title }: { icon: IconName; value: number; max: number; color: string; warn?: string; title: string }) {
   const frac = Math.max(0, Math.min(1, value / max));
   const fill = frac < 0.3 && warn ? warn : color;
   return (
-    <span title={title} style={{ position: 'relative', height: 13, background: '#0d0b09', border: '1px solid #050403', boxShadow: '0 0 0 1px #5a4a2e', display: 'block' }}>
-      <span style={{ display: 'block', height: '100%', width: `${frac * 100}%`, background: fill, transition: 'width 250ms ease-out' }} />
-      <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: mono, fontSize: 9.5, fontWeight: 700, color: '#fff', textShadow: '0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000' }}>
-        {Math.floor(value)}/{max}
+    <span title={title} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+      <Icon name={icon} size={14} color={fill} />
+      <span style={{ position: 'relative', flex: 1, height: 16, background: '#0d0b09', borderRadius: 4, overflow: 'hidden' }}>
+        <span style={{ display: 'block', height: '100%', width: `${frac * 100}%`, background: fill, transition: 'width 250ms ease-out' }} />
+        <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: mono, fontSize: 11, fontWeight: 700, color: '#fff', textShadow: '0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000' }}>
+          {Math.floor(value)}/{max}
+        </span>
       </span>
     </span>
   );
 }
 
+/** Width of the player card; the goal card under it matches. */
+export const PLAYER_CARD_W = 264;
+
 /**
- * Top left, 164 wide: a small avatar (click: character sheet) with the level and any hard status
- * as icons under it, and beside it the name, gold and two thin bars. Details live in tooltips.
+ * Top left: the player card. Portrait with the level on it (click: character
+ * sheet), name and gold, then health, stamina and water. Hard statuses show
+ * under the portrait.
  */
 export function VitalsPanel({ v, name, onOpen }: { v: VillageState; name: string; compact?: boolean; onOpen?(): void }) {
   const drag = useDraggable('vitals');
@@ -125,38 +133,43 @@ export function VitalsPanel({ v, name, onOpen }: { v: VillageState; name: string
   const ex = exposure(v, C);
   const hz = hazardToday(v, C);
   const status: { icon: string; tip: string }[] = [];
-  if (ex.deficit > 0) status.push({ icon: '❄', tip: `Quá lạnh: thiếu ấm ${ex.deficit.toFixed(0)}°, hao thể lực` });
-  if (ex.excess > 0) status.push({ icon: '🔥', tip: `Quá nóng: ${ex.excess.toFixed(0)}° vượt mức, hao thể lực` });
+  if (ex.deficit > 0) status.push({ icon: '❄', tip: `Quá lạnh: thiếu ấm ${ex.deficit.toFixed(0)}°, thể lực hồi chậm` });
+  if (ex.excess > 0) status.push({ icon: '🔥', tip: `Quá nóng: ${ex.excess.toFixed(0)}° vượt mức, thể lực hồi chậm` });
   if (hz) status.push({ icon: hz.icon, tip: `${hz.name}: ${hz.text}` });
   if (v.combat.hp < hpMax * 0.3) status.push({ icon: '🩸', tip: 'Máu thấp: R uống thuốc' });
   return (
-    <div ref={drag.ref} {...drag.handle} title="Kéo để dời · nhấp đúp để đặt lại" style={{ ...drag.style, position: 'absolute', left: 12, top: 12, width: 164, display: 'grid', gridTemplateColumns: '38px 1fr', gap: 6, alignItems: 'start', pointerEvents: 'auto', ...drag.handle.style }} data-hud="vitals">
-      <div style={{ display: 'grid', gap: 2, justifyItems: 'center' }}>
+    <div ref={drag.ref} {...drag.handle} title="Kéo để dời · nhấp đúp để đặt lại" style={{ ...chip, ...drag.style, position: 'absolute', left: 12, top: 12, width: PLAYER_CARD_W, padding: 8, boxSizing: 'border-box', display: 'grid', gridTemplateColumns: '60px 1fr', gap: 8, alignItems: 'start', pointerEvents: 'auto', ...drag.handle.style }} data-hud="vitals">
+      <div style={{ display: 'grid', gap: 3, justifyItems: 'center' }}>
         <button
           type="button"
           onClick={onOpen}
           title="Nhân vật, kỹ năng (C)"
-          style={{ ...chip, width: 38, height: 38, padding: 0, cursor: 'pointer', overflow: 'hidden', pointerEvents: 'auto', background: '#27323f' }}
+          style={{ ...chip, position: 'relative', width: 60, height: 60, padding: 0, cursor: 'pointer', overflow: 'hidden', pointerEvents: 'auto', background: '#27323f' }}
         >
-          {face && <img src={face} alt="" draggable={false} style={{ width: 34, height: 34, ...(photo ? null : { imageRendering: 'pixelated' as const }), display: 'block', margin: '0 auto' }} />}
+          {face && <img src={face} alt="" draggable={false} style={{ width: 56, height: 56, ...(photo ? null : { imageRendering: 'pixelated' as const }), display: 'block', margin: '0 auto' }} />}
+          <span title="Cấp nhân vật" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(13,11,9,0.82)', fontFamily: mono, fontSize: 10.5, fontWeight: 700, color: '#ffd166', lineHeight: '14px' }}>
+            Lv {characterLevel(v, C)}
+          </span>
         </button>
-        <span title="Cấp nhân vật" style={{ fontFamily: mono, fontSize: 9.5, color: '#ffd166', lineHeight: 1 }}>Lv {characterLevel(v, C)}</span>
-        <span style={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'center', pointerEvents: 'auto' }}>
+        <span style={{ display: 'flex', gap: 3, flexWrap: 'wrap', justifyContent: 'center', pointerEvents: 'auto' }}>
           {status.map((s, i) => (
-            <span key={i} title={s.tip} style={{ fontSize: 11, lineHeight: 1 }}>
+            <span key={i} title={s.tip} style={{ fontSize: 14, lineHeight: 1 }}>
               {s.icon}
             </span>
           ))}
         </span>
       </div>
-      <div style={{ ...chip, padding: '3px 6px 5px', display: 'grid', gap: 3, minWidth: 0 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 10.5, whiteSpace: 'nowrap', gap: 4 }}>
-          <b style={{ color: '#ffd166', overflow: 'hidden', textOverflow: 'ellipsis', textTransform: 'uppercase', letterSpacing: 0.4 }}>{name}</b>
-          <span title="Vàng" style={{ color: '#ffd166', fontFamily: mono }}>● {v.gold}</span>
+      <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, whiteSpace: 'nowrap', gap: 6 }}>
+          <b style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</b>
+          <span title="Vàng" style={{ color: '#ffd166', fontFamily: mono, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 3 }}>
+            <Icon name="coin" size={14} />
+            {v.gold}
+          </span>
         </div>
-        <VitalBar value={v.combat.hp} max={hpMax} color="#d9453f" warn="#ff3b3b" title="Máu: hồi dần; R uống thuốc" />
-        <VitalBar value={v.stamina} max={C.rules.stamina.max} color="#3fae5f" title="Thể lực: hồi dần; ăn để hồi nhanh (F)" />
-        {canCapacity(C) > 0 && <VitalBar value={canLeft(v, C)} max={canCapacity(C)} color="#4aa3e0" warn="#7a8794" title="Bình tưới: mỗi ô tưới tốn một lần; ra giếng kéo nước để đầy lại" />}
+        <VitalBar icon="heart" value={v.combat.hp} max={hpMax} color="#d9453f" warn="#ff3b3b" title="Máu: hồi dần; R uống thuốc" />
+        <VitalBar icon="bolt" value={v.stamina} max={C.rules.stamina.max} color="#3fae5f" title="Thể lực: hồi dần; ăn để hồi nhanh (F)" />
+        {canCapacity(C) > 0 && <VitalBar icon="drop" value={canLeft(v, C)} max={canCapacity(C)} color="#4aa3e0" warn="#7a8794" title="Bình tưới: mỗi ô tưới tốn một lần; ra giếng kéo nước để đầy lại" />}
       </div>
     </div>
   );
@@ -258,12 +271,12 @@ export function SeedBar({
   return (
     <>
       {!open && sel && (
-        <div style={{ ...panel, position: 'absolute', right: 12, bottom: 48, padding: '3px 8px', fontSize: 11, display: 'flex', gap: 6, alignItems: 'center', pointerEvents: 'none' }}>
+        <div style={{ ...panel, position: 'absolute', right: 12, bottom: 72, padding: '3px 8px', fontSize: 11, display: 'flex', gap: 6, alignItems: 'center', pointerEvents: 'none' }}>
           {sel.color ? <Dot c={sel.color} /> : '🌿'} {sel.color ? sel.color.name : 'Phân bón'} <span style={{ fontFamily: mono, color: '#bfb6a3' }}>×{sel.count}</span>
         </div>
       )}
       {open && (
-        <div style={{ ...panel, position: 'absolute', right: 12, bottom: 48, padding: 8, width: 296, zIndex: 8 }} data-hud="bag">
+        <div style={{ ...panel, position: 'absolute', right: 12, bottom: 72, padding: 8, width: 296, zIndex: 8 }} data-hud="bag">
           {/* A fixed 6 × 5 page, whatever is inside: the extra items go to the next page. */}
           <div style={{ position: 'relative' }}>
             <div style={{ ...BAG_GRID, gridTemplateRows: `repeat(${BAG_ROWS}, 36px)`, alignContent: 'start' }}>{pageCells}</div>

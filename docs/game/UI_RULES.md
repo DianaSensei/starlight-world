@@ -67,13 +67,13 @@ menu. Text fields keep their own keys.
 - Items carry a rarity (`goods.json`): the name, the card's frame glow and the slot edge take its colour (`farm/rarity.ts`). Item cards group lines under ĐẶC TÍNH / THÔNG TIN / NGUỒN GỐC / SỬ DỤNG; add new labels to the group map in `farm/ui.tsx`.
 - The game view defaults to the Pixel style (drawn at one pixel per CSS pixel and enlarged without smoothing, every sprite outlined). In-canvas text is baked at a larger size so it stays readable; keep text out of sprites.
 
-## Layout (1.4)
+## Layout (2.0)
 
-Six zones, 12 px margin, the middle of the screen stays free for the world.
+Six zones, 12 px margin, the middle of the screen stays free for the world. Readable at a glance: HUD text is 12 px or more, buttons 34 px or more, and icons are the game's own line icons (`farm/uiIcons.tsx`), not emoji.
 
-- Top left: avatar (38 px, click opens the character sheet) with the level and hard-status icons under it, and beside it the name, gold and two thin bars. Under that, one goal line (10 px, key G).
-- Top centre: the clock (22 px, icons and numbers, text in tooltips). What waits for the player (ripe crops, thirsty plots, finished workshops) is only in the status list (I); there is no second always-on strip repeating it.
-- Top right: a slim cluster (status dot, save, update when there is one, menu) and under it the minimap (150 px by default, resizable from its bottom-left corner) with the area name and the camera rotation buttons beneath it.
-- Bottom centre: the hotbar. Bottom right: five 28 px buttons (bag B, build K, codex N, status I, goals G), each showing its key.
-- The bag opens above the toolbar and may stay open with any panel except the menu. The status list (I) opens under the goal line. Both start closed.
-- Text is for tooltips; the screen carries icons and numbers.
+- Top left: the player card (264 px: portrait with level, name, gold, health / stamina / water bars with their icons) and under it the goal card, same width (G).
+- Top centre: the clock (34 px: day, season, time, sky, temperature). Details in tooltips.
+- Top right: the minimap; under it camera rotate, zoom and menu; under that FPS and ping (`farm/PerfChip.tsx`), on by default (F3).
+- Bottom centre: the hotbar (lifted above the toolbar on windows under 1220 px).
+- Bottom right: the toolbar, icon + one word + key per button (bag B, build K, codex N, status I, faction Y, clues O, goals G).
+- The bag and build panels open above the toolbar; the status list (I) opens under the goal card. Both start closed.
