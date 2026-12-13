@@ -23,7 +23,7 @@ import { type PackName } from './assets';
 import { LAND, dugCanvas, dugTile, lilyShape, pebbleShape, reedShape } from './dugWater';
 import { leafCanvas, noticeCanvas, propTextures } from './canvases';
 import { kayKey, natureKey, packKey, type Kit } from './kit';
-import type { Fader, TreeModels } from './treeModels';
+import type { Fader, TreeModels, TreeShape } from './treeModels';
 import type { NatureName } from './assets';
 
 /** A warm point light is added by the scene for the props that glow at night; this lists them. */
@@ -42,7 +42,7 @@ export interface Built {
   /** Handles of a tall prop that fades while it hides the player. */
   fade?: Fader[];
   /** A tree drawn in a batch: it has no meshes of its own, so size and visibility go through here. */
-  tree?: { setScale(s: number): void; setVisible(v: boolean): void };
+  tree?: { setScale(s: number): void; setVisible(v: boolean): void; shape(): TreeShape };
   fadeAlpha?: number;
 }
 
@@ -265,7 +265,7 @@ export class PropBuilder {
     const t = this.trees.add(name, cx, groundHeight(cx, cz), cz, ht, h * 6.28);
     if (!t) return null;
     fade.push(t.fader);
-    return { setScale: t.setScale, setVisible: t.setVisible };
+    return { setScale: t.setScale, setVisible: t.setVisible, shape: t.shape };
   }
 
   private tree(p: Prop, root: TransformNode, dead = false): void {

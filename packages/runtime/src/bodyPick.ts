@@ -20,3 +20,12 @@ export function pickFront<T>(bodies: readonly Pickable<T>[], project: (x: number
 }
 
 export const pickBody = <T>(bodies: readonly Pickable<T>[], project: (x: number, y: number) => { x: number; y: number }, mx: number, my: number, zoom: number): T | null => pickFront(bodies, project, mx, my, zoom)?.item ?? null;
+
+/**
+ * Whether a point is on a tree as drawn: its trunk, or the oval of its crown. `dx` and `up` are the pointer's offset from
+ * the tree's foot, `h` and `r` the tree's height and half-width, all in the same screen units.
+ */
+export function onTree(dx: number, up: number, h: number, r: number): boolean {
+  if (up >= -0.05 * h && up <= 0.4 * h && Math.abs(dx) <= 0.25 * r) return true;
+  return (dx / (0.85 * r)) ** 2 + ((up - 0.6 * h) / (0.4 * h)) ** 2 <= 1;
+}

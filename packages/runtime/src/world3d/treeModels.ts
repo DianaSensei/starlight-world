@@ -21,6 +21,12 @@ export interface Fader {
   set(alpha: number, solid?: string): void;
 }
 
+/** A standing tree's size in tiles: its height and half its crown's width. */
+export interface TreeShape {
+  h: number;
+  r: number;
+}
+
 /** How much brighter than their own textures the trees are drawn, to sit in the village's daylight. */
 const LIFT = 1.2;
 /** A leaf card shows where its texture is at least this opaque (lower than the file's 0.4: the texture thins out as it shrinks). */
@@ -32,6 +38,8 @@ interface Proto {
   parts: { master: Mesh; local: Matrix }[];
   /** Model height in its own units, and the offset that puts the middle of its foot at the origin. */
   height: number;
+  /** Half the crown's width, in the model's own units. */
+  radius: number;
   foot: Vector3;
 }
 
@@ -108,14 +116,14 @@ export class TreeModels {
       for (const { master } of parts) master.parent = holder;
       this.kit.models.cast(holder);
       model.dispose(false, false);
-      p = { key, parts, height: size.y, foot: new Vector3((size.min.x + size.max.x) / 2, size.min.y, (size.min.z + size.max.z) / 2) };
+      p = { key, parts, height: size.y, radius: Math.max(size.x, size.z) / 2, foot: new Vector3((size.min.x + size.max.x) / 2, size.min.y, (size.min.z + size.max.z) / 2) };
     }
     this.protos.set(key, p);
     return p;
   }
 
   /** Plants a tree of the model `name`, `h` tall, standing at (x, y, z) turned `ry`. Null when the model is not loaded. */
-  add(name: string, x: number, y: number, z: number, h: number, ry: number): { fader: Fader; setScale(s: number): void; setVisible(v: boolean): void } | null {
+  add(name: string, x: number, y: number, z: number, h: number, ry: number): { fader: Fader; setScale(s: number): void; setVisible(v: boolean): void; shape(): TreeShape } | null {
     const proto = this.proto(name);
     if (!proto) return null;
     const holder = new TransformNode('tree', this.kit.scene);
@@ -137,6 +145,7 @@ export class TreeModels {
     }
     this.place(t);
     return {
+      shape: () => ({ h: t.h * t.scale, r: (proto.radius * t.h * t.scale) / Math.max(1e-6, proto.height) }),
       fader: { set: (alpha, solid) => this.fade(t, alpha, solid) },
       setScale: (s) => {
         if (s === t.scale) return;

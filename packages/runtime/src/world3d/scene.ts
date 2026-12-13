@@ -200,6 +200,11 @@ export class Scene3D {
   setSeason(season: number): void {
     this.post?.mood(season);
   }
+  /** How big the tree standing for `prop` is drawn; null when it is not one of the tree models. */
+  treeShape(prop: Prop): { h: number; r: number } | null {
+    return this.entries.find((e) => e.prop === prop)?.built.tree?.shape() ?? null;
+  }
+
   /** The tile of the node the hero is working, or null. */
   working: { x: number; y: number } | null = null;
   /** What the ground should look like in this weather (the layers ease towards it). */

@@ -25,7 +25,7 @@ import { PIXEL_SCALE, nativeScale, liteByDefault, setLiteMode, type RenderQualit
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, findPath, nearestOpen, walkable, type Npc, type World } from '@starlight/sim/world/world';
-import { pickFront } from './bodyPick';
+import { pickFront, onTree } from './bodyPick';
 import { chooseNpc, neighbourTarget } from './focusRules';
 import { BODY_GAP, giveRoom, npcAtTile, stepNpcs } from './npcMotion';
 
@@ -965,9 +965,10 @@ export function GameCanvas({ world, initialPos, keysRef, showStats = false, show
           const v = renderer.tileToView(n.x, n.y);
           const zz = getZoom();
           const [halfW0, up0] = n.type === 'wood' || n.type === 'ash' ? [46, 125] : n.type === 'herb' || n.type === 'grain' ? [24, 36] : [34, 52];
-          const halfW = halfW0 * zz;
-          const up = up0 * zz;
-          if (Math.abs(mx - v.x) > halfW || my < v.y - up || my > v.y + 10 * zz) continue;
+          // A tree model is hit where it is drawn (their sizes differ a lot); other nodes by a box.
+          const shape = n.type === 'wood' || n.type === 'ash' ? renderer.scene3d.treeShape(prop) : null;
+          const unit = ELEV_PX * zz;
+          if (shape ? !onTree(mx - v.x, v.y - my, shape.h * unit, shape.r * unit) : Math.abs(mx - v.x) > halfW0 * zz || my < v.y - up0 * zz || my > v.y + 10 * zz) continue;
           if (!best || v.y > best.depth) best = { x: n.x, y: n.y, depth: v.y };
         }
         // A tree or rock nearer the camera than the resident or monster under the pointer hides it, so it is the one picked;
