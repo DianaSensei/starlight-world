@@ -211,7 +211,12 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
       {/* The goal chip and the status panel stack, so a chip that opens pushes the panel down instead of covering it. Each can be dragged. */}
       <div style={{ position: 'absolute', left: 12, top: vw < 720 ? 142 : 112, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
         {showGoals && <PlayerPanel v={v} world={world} poll={skillsRef as never} />}
-        {showStatus && <StatusPanel v={v} compact={compact} />}
+        {/* Scrolls rather than reach down into the skill bar. */}
+        {showStatus && (
+          <div style={{ maxHeight: 'max(120px, calc(100vh - 340px))', overflowY: 'auto', pointerEvents: 'auto' }}>
+            <StatusPanel v={v} compact={compact} />
+          </div>
+        )}
       </div>
       <SeedBar v={v} selected={selectedSeed} onSelect={onSelectSeed} onEat={onEat} onEquip={onEquip} open={bagOpen} />
       {hint && text && <HoverHint hint={text} x={hint.x} y={hint.y} keyboard={!!hint.keyboard} />}
@@ -345,7 +350,7 @@ function dropText(id: string | undefined): string {
 function PlacingBanner({ what, reason }: { what: string; reason: { ok: boolean; reason: string } | null }) {
   if (what === '__demolish') {
     return (
-      <div style={{ position: 'absolute', left: '50%', top: 62, transform: 'translateX(-50%)', ...panel, padding: '5px 12px', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none', zIndex: 5 }}>
+      <div style={{ position: 'absolute', left: '50%', top: 92, transform: 'translateX(-50%)', ...panel, padding: '5px 12px', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none', zIndex: 5 }}>
         🧹 <b style={{ color: '#ff8a7a' }}>Dỡ nhanh</b> · bấm vào công trình (đỏ) để dỡ, trả lại 50% · <KeyCap>Esc</KeyCap> thôi
       </div>
     );
@@ -354,7 +359,7 @@ function PlacingBanner({ what, reason }: { what: string; reason: { ok: boolean; 
   const b = CONTENT.building.buildables[what];
   const turnable = !!b && b.w !== b.h;
   return (
-    <div style={{ position: 'absolute', left: '50%', top: 62, transform: 'translateX(-50%)', ...panel, padding: '5px 12px', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none', zIndex: 5 }}>
+    <div style={{ position: 'absolute', left: '50%', top: 92, transform: 'translateX(-50%)', ...panel, padding: '5px 12px', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none', zIndex: 5 }}>
       🔨 Đặt <b style={{ color: '#ffd166' }}>{name}</b> · {reason ? (reason.ok ? <span style={{ color: '#7bd88f' }}>đặt được</span> : <span style={{ color: '#ff8a7a' }}>{reason.reason}</span>) : 'rê chuột lên đất'} · <KeyCap>E</KeyCap> / click đặt, giữ chuột kéo để đặt liền{turnable ? <> · <KeyCap>R</KeyCap> xoay</> : null} · <KeyCap>Esc</KeyCap> thôi
     </div>
   );

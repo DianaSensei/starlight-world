@@ -748,6 +748,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       const open = buildOpen;
       closeDialogs();
       setPlacing(null);
+      setBagOpen(false);
       setBuildOpen(!open);
     } else if (k === 'n') {
       const open = codexOpen;
@@ -758,6 +759,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       closeDialogs();
       setSheetOpen(!open);
     } else if (k === 'b') {
+      setBuildOpen(false);
       setBagOpen((x) => !x);
     } else if (k === 'v') {
       setShowTimers((x) => !x);
@@ -948,12 +950,12 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       />
 
       {network && netStatus === 'online' && lagMs !== null && (
-        <div role="status" data-hud="net-lag" style={{ ...panel, position: 'absolute', left: '50%', top: 56, transform: 'translateX(-50%)', padding: '3px 10px', fontSize: 12, zIndex: 4, opacity: 0.9 }}>
+        <div role="status" data-hud="net-lag" style={{ ...panel, position: 'absolute', left: '50%', top: 56, transform: 'translateX(-50%)', padding: '3px 10px', fontSize: 12, zIndex: 31, opacity: 0.9 }}>
           📶 Mạng chậm · {lagMs} ms
         </div>
       )}
       {network && netStatus !== 'online' && (
-        <div role="alert" data-hud="net-status" style={{ ...panel, position: 'absolute', left: '50%', top: 56, transform: 'translateX(-50%)', padding: '8px 14px', fontSize: 13, display: 'flex', gap: 10, alignItems: 'center', zIndex: 5 }}>
+        <div role="alert" data-hud="net-status" style={{ ...panel, position: 'absolute', left: '50%', top: 56, transform: 'translateX(-50%)', padding: '8px 14px', fontSize: 13, display: 'flex', gap: 10, alignItems: 'center', zIndex: 31 }}>
           {netStatus === 'reconnecting' || netStatus === 'connecting' ? (
             <span>⚠ Mất kết nối với máy chủ, đang kết nối lại…</span>
           ) : (
@@ -965,7 +967,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         </div>
       )}
       {toast && (
-        <Enter kind="rise" animKey={toast} base="translateX(-50%)" style={{ ...panel, position: 'absolute', left: '50%', bottom: 110, transform: 'translateX(-50%)', padding: '6px 12px', fontSize: 13, maxWidth: 'calc(100% - 32px)' }}>
+        <Enter kind="rise" animKey={toast} base="translateX(-50%)" style={{ ...panel, position: 'absolute', left: '50%', bottom: 130, zIndex: 31, transform: 'translateX(-50%)', padding: '6px 12px', fontSize: 13, maxWidth: 'calc(100% - 32px)' }}>
           {toast}
         </Enter>
       )}
@@ -1027,6 +1029,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           const open = buildOpen;
           closeDialogs();
           setPlacing(null);
+          setBagOpen(false);
           setBuildOpen(!open);
         }}
         onStartPlacing={(what) => setPlacing(what)}
@@ -1050,7 +1053,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           setSheetOpen(!open);
         }}
         bagOpen={bagOpen}
-        onToggleBag={() => setBagOpen((x) => !x)}
+        onToggleBag={() => (setBuildOpen(false), setBagOpen((x) => !x))}
         fishPhase={fishPhase}
         tuned={isTuned(tuning) ? (tuning.timeScale > 1 ? `x${tuning.timeScale}` : 'chờ ngắn') : undefined}
         social={{

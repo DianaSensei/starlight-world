@@ -45,7 +45,7 @@ import {
 import { toolStamina, whenOk } from '@starlight/sim/shops';
 import { canCapacity, canLeft } from '@starlight/sim/watercan';
 import { emptyAutoFarm, machinePlot, plotCounts, STEP_MS, type AutoFarmAction } from '@starlight/sim/autofarm';
-import { ItemIcon, ItemSlot, PagedList, SLOT_GRID, useViewportWidth } from './ui';
+import { drawerPlace, ItemIcon, ItemSlot, PagedList, SLOT_GRID, useViewportWidth } from './ui';
 
 const C = CONTENT;
 const mono = GAME_MONO;
@@ -276,7 +276,7 @@ export function SeedBar({
         </div>
       )}
       {open && (
-        <div style={{ ...panel, position: 'absolute', right: 12, bottom: 72, padding: 8, width: 296, zIndex: 8 }} data-hud="bag">
+        <div style={{ ...panel, position: 'absolute', ...drawerPlace(), padding: 8, width: 296, zIndex: 8 }} data-hud="bag">
           {/* A fixed 6 × 5 page, whatever is inside: the extra items go to the next page. */}
           <div style={{ position: 'relative' }}>
             <div style={{ ...BAG_GRID, gridTemplateRows: `repeat(${BAG_ROWS}, 36px)`, alignContent: 'start' }}>{pageCells}</div>

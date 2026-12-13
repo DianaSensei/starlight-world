@@ -30,7 +30,7 @@ import { autoInterval } from '@starlight/sim/fishing';
 import { timeOf } from '@starlight/sim/clock';
 import { KeyCap, sellable, SmallButton, STAR_COLOR } from './FarmHud';
 import { itemGlyph } from './icons';
-import { Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList, useViewportWidth } from './ui';
+import { drawerPlace, Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList, useViewportWidth } from './ui';
 import { DialogShell } from './DialogShell';
 import { openPuzzles } from '@starlight/sim/puzzle';
 import { useDraggable } from './useDraggable';
@@ -50,9 +50,9 @@ export function needName(key: string): string {
 
 const whoName = (who: string) => (who === 'player' ? 'Bạn' : (C.residentById.get(who)?.name ?? who));
 
-function Dialog({ title, right, width = 400, children, onClose }: { title: ReactNode; right?: ReactNode; width?: number; children: ReactNode; onClose(): void }) {
+function Dialog({ title, right, width = 400, later, children, onClose }: { title: ReactNode; right?: ReactNode; width?: number; later?: boolean; children: ReactNode; onClose(): void }) {
   return (
-    <DialogShell width={width} onClose={onClose} label={typeof title === 'string' ? title : undefined}>
+    <DialogShell width={width} later={later} onClose={onClose} label={typeof title === 'string' ? title : undefined}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
         <span style={{ color: '#ffd166', fontSize: 15, minWidth: 0 }}>{title}</span>
         {right}
@@ -756,7 +756,7 @@ export function ChapterDialog({ v, onClose }: { v: VillageState; onClose(): void
   const next = C.chapters[v.story.chapter];
   const r = ch.reward;
   return (
-    <Dialog title={`✦ Hoàn thành · ${chapterLabel(idx)}`} width={480} onClose={onClose}>
+    <Dialog title={`✦ Hoàn thành · ${chapterLabel(idx)}`} width={480} later onClose={onClose}>
       <div style={{ fontSize: 13, lineHeight: 1.65, color: '#e8e2d4', fontStyle: 'italic' }}>{ch.outro}</div>
       {r && (
         <Section icon="🎁" title="Phần thưởng">
@@ -1727,7 +1727,7 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish }:
   const pickedMine = cat === 'mine' ? mine.find((m) => m.key === pick) : null;
   const btn = (off: boolean): CSSProperties => ({ width: 24, height: 24, padding: 0, border: 'none', borderRadius: 6, background: '#2a241c', color: off ? '#4a4237' : '#e8e2d4', fontSize: 14, cursor: off ? 'default' : 'pointer', fontFamily: 'inherit' });
   return (
-    <div style={{ ...panel, position: 'absolute', right: 12, bottom: 72, width: 296, padding: 8, zIndex: 8 }} data-hud="build">
+    <div style={{ ...panel, position: 'absolute', ...drawerPlace(), width: 296, padding: 8, zIndex: 8 }} data-hud="build">
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
         <span style={{ fontSize: 12, color: '#ffd166' }}>🔨 Xây dựng</span>
         <input aria-label="Tìm theo tên" placeholder="🔍 Tìm theo tên…" value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} onKeyDown={(e) => e.stopPropagation()} style={{ flex: 1, minWidth: 0, background: '#16130f', border: 'none', borderRadius: 6, color: '#e8e2d4', fontFamily: 'inherit', fontSize: 11.5, padding: '3px 8px', outline: 'none' }} />
