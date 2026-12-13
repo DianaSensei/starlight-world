@@ -51,15 +51,16 @@ const OWN: Record<string, string> = {
   'resources:Wood_Log_Stack': 'decor_log_stack',
   'resources:Wood_Planks_Stack_Small': 'decor_planks_stack',
   'resources:Wood_Planks_Stack_Medium': 'decor_planks_stack',
+  'halloween:fence_broken': 'own_fence_broken',
+  'weapons:bow': 'own_bow',
+  'halloween:ribcage': 'own_ribcage',
+  'halloween:bone_A': 'own_bone',
 };
 
 /** KayKit pieces that have a model built in Blender in the `own` pack (one file, one model per node), by the pack and name of the piece they replace. */
 const OWN_NODE: Record<string, string> = {
   'halloween:coffin': 'own_coffin',
-  'halloween:bone_A': 'own_bone',
-  'halloween:ribcage': 'own_ribcage',
   'halloween:skull': 'own_skull',
-  'halloween:fence_broken': 'own_fence_broken',
   'halloween:pumpkin_orange_jackolantern': 'own_jackolantern',
   'resources:Iron_Bars_Stack_Small': 'own_iron_bars',
   'resources:Copper_Bars_Stack_Small': 'own_copper_bars',
@@ -73,7 +74,6 @@ const OWN_NODE: Record<string, string> = {
   'dungeon:coin_stack_medium': 'own_coins',
   'dungeon:shelf_small_candles': 'own_shelf',
   'dungeon:sword_shield': 'own_sword_shield',
-  'weapons:bow': 'own_bow',
   'weapons:quiver': 'own_quiver',
 };
 
