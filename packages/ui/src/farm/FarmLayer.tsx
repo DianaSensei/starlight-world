@@ -1,3 +1,4 @@
+import { Icon, type IconName } from './uiIcons';
 import type { GearSlot } from '@starlight/content/content';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameFx, SkillStatus } from '@starlight/runtime/GameCanvas';
@@ -208,7 +209,7 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
       <ItemCardLayer v={v} />
       <SkillBarLive v={v} skillsRef={skillsRef} />
       {/* The goal chip and the status panel stack, so a chip that opens pushes the panel down instead of covering it. Each can be dragged. */}
-      <div style={{ position: 'absolute', left: 12, top: vw < 720 ? 102 : 80, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', left: 12, top: vw < 720 ? 142 : 112, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
         {showGoals && <PlayerPanel v={v} world={world} poll={skillsRef as never} />}
         {showStatus && <StatusPanel v={v} compact={compact} />}
       </div>
@@ -261,13 +262,13 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
       {social.boardOpen && <BoardDialog v={v} onDeliver={social.onDeliver} onClaim={social.onClaimTask} onTrade={social.onOpenTrade} onClose={social.onCloseBoard} />}
       {/* Toolbar, bottom right: five 28 px buttons, each with its key. The character sheet opens from the avatar (C). */}
       <div style={{ position: 'absolute', right: 12, bottom: 12, display: 'flex', gap: 4, zIndex: 8 }} data-hud="toolbar">
-        <ToolButton icon="🎒" k="B" on={bagOpen} onClick={onToggleBag} title={bagOpen ? 'Đóng túi đồ (B)' : 'Mở túi đồ (B)'} />
-        <ToolButton icon="🔨" k="K" on={buildOpen || !!placing} onClick={onToggleBuild} title={buildOpen ? 'Đóng Xây dựng (K)' : 'Xây dựng (K)'} />
-        <ToolButton icon="📖" k="N" on={codexOpen} onClick={onToggleCodex} title={codexOpen ? 'Đóng Sổ tay (N)' : 'Sổ tay vật phẩm, quái vật (N)'} />
-        <ToolButton icon="📊" k="I" dot={!showStatus && hasStatusAlerts(v)} on={showStatus} onClick={onToggleStatus} title={showStatus ? 'Ẩn bảng Tình hình (I)' : 'Hiện bảng Tình hình (I)'} />
-        <ToolButton icon="⚑" k="Y" on={social.factionOpen} onClick={social.onToggleFaction} title="Phe phái (Y)" />
-        <ToolButton icon="🔍" k="O" on={social.bookOpen} onClick={social.onToggleBook} title="Sổ điều tra (O)" />
-        <ToolButton icon="🎯" k="G" on={showGoals} onClick={onToggleGoals} title={showGoals ? 'Ẩn mục tiêu (G)' : 'Hiện mục tiêu (G)'} />
+        <ToolButton icon="bag" label="Túi" k="B" on={bagOpen} onClick={onToggleBag} title={bagOpen ? 'Đóng túi đồ (B)' : 'Mở túi đồ (B)'} />
+        <ToolButton icon="hammer" label="Xây" k="K" on={buildOpen || !!placing} onClick={onToggleBuild} title={buildOpen ? 'Đóng Xây dựng (K)' : 'Xây dựng (K)'} />
+        <ToolButton icon="book" label="Sổ tay" k="N" on={codexOpen} onClick={onToggleCodex} title={codexOpen ? 'Đóng Sổ tay (N)' : 'Sổ tay vật phẩm, quái vật (N)'} />
+        <ToolButton icon="chart" label="Tình hình" k="I" dot={!showStatus && hasStatusAlerts(v)} on={showStatus} onClick={onToggleStatus} title={showStatus ? 'Ẩn bảng Tình hình (I)' : 'Hiện bảng Tình hình (I)'} />
+        <ToolButton icon="flag" label="Phe" k="Y" on={social.factionOpen} onClick={social.onToggleFaction} title="Phe phái (Y)" />
+        <ToolButton icon="search" label="Điều tra" k="O" on={social.bookOpen} onClick={social.onToggleBook} title="Sổ điều tra (O)" />
+        <ToolButton icon="target" label="Mục tiêu" k="G" on={showGoals} onClick={onToggleGoals} title={showGoals ? 'Ẩn mục tiêu (G)' : 'Hiện mục tiêu (G)'} />
       </div>
       {buildOpen && <BuildDrawer v={v} starting={world.props.filter((p) => CONTENT.building.defaults?.[p.kind] && !(v.removedProps ?? []).includes(`${p.kind}@${p.x},${p.y}`)).map((p) => ({ id: `prop:${p.kind}@${p.x},${p.y}`, what: p.kind, label: CONTENT.building.defaults![p.kind].name, extra: `(${p.x}, ${p.y})` }))} placing={placing} onSelect={onStartPlacing} onDemolish={onDemolish} />}
       {placing && <PlacingBanner what={placing} reason={placing !== '__demolish' && hint ? canBuildAt(world, v, placing, hint.tile.x, hint.tile.y, placement.rot) : null} />}
@@ -289,18 +290,21 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
   );
 }
 
-function ToolButton({ icon, k, on, onClick, title, dot }: { icon: string; k: string; on: boolean; onClick(): void; title: string; dot?: boolean }) {
+function ToolButton({ icon, label, k, on, onClick, title, dot }: { icon: IconName; label: string; k: string; on: boolean; onClick(): void; title: string; dot?: boolean }) {
+  // A narrow window keeps the icon and the key, and drops the word under it.
+  const narrow = useViewportWidth() < 720;
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
       aria-pressed={on}
-      style={{ ...chip, position: 'relative', width: 28, height: 28, fontSize: 14, cursor: 'pointer', padding: 0, background: on ? ON_FILL : chip.background }}
+      style={{ ...chip, position: 'relative', width: narrow ? 40 : 56, height: narrow ? 42 : 52, display: 'grid', placeItems: 'center', alignContent: 'center', gap: 3, fontFamily: 'inherit', cursor: 'pointer', padding: 0, background: on ? ON_FILL : chip.background }}
     >
-      {icon}
-      {dot && <span title="Có việc đang chờ" style={{ position: 'absolute', right: 2, top: 2, width: 7, height: 7, borderRadius: 4, background: '#ff5249' }} />}
-      <span style={{ position: 'absolute', right: 1, bottom: 0, fontFamily: 'monospace', fontSize: 7.5, lineHeight: 1, color: '#bfb6a3' }}>{k}</span>
+      <Icon name={icon} size={22} color={on ? '#ffd166' : '#e8e2d4'} />
+      {!narrow && <span style={{ fontSize: 9.5, lineHeight: 1, color: on ? '#ffd166' : '#bfb6a3', whiteSpace: 'nowrap' }}>{label}</span>}
+      {dot && <span title="Có việc đang chờ" style={{ position: 'absolute', right: 3, top: 3, width: 8, height: 8, borderRadius: 4, background: '#ff5249' }} />}
+      <span style={{ position: 'absolute', left: 3, top: 2, fontFamily: 'monospace', fontSize: 9, lineHeight: 1, color: '#8f8676' }}>{k}</span>
     </button>
   );
 }
