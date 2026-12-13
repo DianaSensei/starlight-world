@@ -125,6 +125,8 @@ const DUCK_ALONG = 3.5;
 const DUCK_ACROSS = 0.75;
 const HERO_COVER_ALPHA = 0.55;
 const NPC_COVER_ALPHA = 0.75;
+/** A wall is solid all over, so a house or barn must go much thinner than a tree or a stall for anyone behind it to show. */
+const WALL_COVER_ALPHA = 0.22;
 /** A tree is leaf cards with gaps already, so it fades no further than this: at the prop values only a wisp was left. */
 const TREE_COVER_ALPHA = 0.75;
 /** The tree being chopped, when it stands in front of the hero. Its leaf cards stack, so each must be very thin for the axe to show. */
@@ -844,7 +846,7 @@ export class Scene3D {
     /** Whoever a prop is currently faded for: they get a rim. */
     const covered = new Set<Watched>();
     const heroWatch: Watched = watched.find((w) => Math.hypot(w.x - px, w.z - pz) <= 0.4) ?? { x: px, z: pz };
-    const goalAt = (x: number, z: number, r = 0, back = 0): number => {
+    const goalAt = (x: number, z: number, r = 0, back = 0, own = NPC_OWN_RADIUS + r): number => {
       let dx = x - px;
       let dz = z - pz;
       let along = dx * ux + dz * uz;
@@ -855,7 +857,7 @@ export class Scene3D {
       for (const t of others) {
         dx = x - t.x;
         dz = z - t.z;
-        if (Math.hypot(dx, dz) < NPC_OWN_RADIUS + r) continue; // their own workplace stays solid
+        if (Math.hypot(dx, dz) < own) continue; // their own workplace stays solid
         along = dx * ux + dz * uz;
         if (along > 0.1 - back && along < NPC_ALONG && Math.abs(dx * uz - dz * ux) < NPC_ACROSS + r) {
           covered.add(t);
@@ -867,7 +869,14 @@ export class Scene3D {
     for (const e of this.entries) {
       const f = e.built.fade;
       if (!f) continue;
-      let goal = goalAt(e.built.root.position.x, e.built.root.position.z);
+      // A house or a barn is wider than a tree and hides whoever stands beside its middle too.
+      const { kind, w, h } = e.prop;
+      const wide = kind === 'house' || kind === 'barn' || kind === 'coop';
+      // A crown spreads far past its trunk: it covers someone beside it, not only someone straight behind.
+      const crown = e.built.tree?.shape().r ?? 0;
+      const reach = wide ? Math.max(w, h) / 2 : Math.max(0, crown - DUCK_ACROSS);
+      let goal = goalAt(e.built.root.position.x, e.built.root.position.z, reach, wide ? 0 : crown * 0.6, wide || crown ? 0 : undefined);
+      if (wide && goal < 1) goal = WALL_COVER_ALPHA;
       if (e.built.tree && goal < 1) goal = Math.max(goal, TREE_COVER_ALPHA);
       const at = e.built.root.position;
       if (e.built.tree && this.working && Math.round(at.x) === this.working.x && Math.round(at.z) === this.working.y && (at.x - px) * ux + (at.z - pz) * uz > -0.3) goal = WORKED_TREE_ALPHA;

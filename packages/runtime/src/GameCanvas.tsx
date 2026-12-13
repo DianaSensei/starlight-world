@@ -24,7 +24,7 @@ import { SKILL_LOOK } from './skillLook';
 import { PIXEL_SCALE, nativeScale, liteByDefault, setLiteMode, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
-import { adjacentWalkable, findPath, nearestOpen, walkable, type Npc, type World } from '@starlight/sim/world/world';
+import { adjacentWalkable, findPath, nearestOpen, walkable, pushOut, type Npc, type World } from '@starlight/sim/world/world';
 import { pickFront, onTree } from './bodyPick';
 import { chooseNpc, neighbourTarget } from './focusRules';
 import { BODY_GAP, giveRoom, npcAtTile, stepNpcs } from './npcMotion';
@@ -1179,11 +1179,13 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       if (isFarmTile(t)) return goFarm(t);
       player.farmTarget = null;
       player.talkTo = null;
-      const path = findPath(world, player, t);
+      // A click on something solid walks to the open ground beside it, instead of doing nothing.
+      const dest = walkable(world, t.x, t.y) ? t : nearestOpen(world, t);
+      const path = findPath(world, player, dest);
       if (!path) return;
       player.path = path;
-      target = t;
-      renderer.clickAt(t);
+      target = dest;
+      renderer.clickAt(dest);
     };
     // Dragging a building from the build panel onto the map: the ghost follows, dropping places it.
     const onDragOver = (e: DragEvent) => {
@@ -1609,6 +1611,8 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         while (player.path.length && around.some((o) => Math.hypot(o.x - player.path[0].x, o.y - player.path[0].y) < BODY_GAP)) player.path.shift();
         giveRoom(world, player, around);
       }
+      // The body has width: it keeps off trunks and walls, and slides round the corners it clips.
+      if (pushOut(world, player) && player.speed) player.speed = Math.min(player.speed, Math.hypot(player.x - startX, player.y - startY) / Math.max(dt, 1e-3));
 
       // Walk cycle follows distance travelled; on stopping, finish the step.
       const moved = Math.hypot(player.x - startX, player.y - startY);
@@ -1624,6 +1628,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         else if (ok(nx, player.y)) (player.x = nx), (imp.y = 0);
         else if (ok(player.x, ny)) (player.y = ny), (imp.x = 0);
         else imp.x = imp.y = 0;
+        pushOut(world, player);
         const k = Math.exp(-dt * 10);
         imp.x *= k;
         imp.y *= k;

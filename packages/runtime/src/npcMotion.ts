@@ -4,7 +4,7 @@ import { timeOf } from '@starlight/sim/clock';
 import { storyReached } from '@starlight/sim/story';
 import { residentGone } from '@starlight/sim/social';
 import type { VillageState } from '@starlight/sim/village';
-import { findPath, walkable, type Npc, type World } from '@starlight/sim/world/world';
+import { findPath, pushOut, walkable, type Npc, type World } from '@starlight/sim/world/world';
 import { advancePhase, settlePhase } from './anim/motion';
 import { sideOf } from '@starlight/sim/world/iso';
 
@@ -12,6 +12,10 @@ import { sideOf } from '@starlight/sim/world/iso';
 const NPC_SPEED = 1.7;
 /** A resident waits while the player stands this close, so they can be caught for a chat. */
 const PAUSE_RANGE = 1.8;
+/** They do not wait for ever: after this many seconds they go on with their day. */
+const WAIT_MAX = 4;
+/** How fast a resident gets up to speed, tiles/s². */
+const NPC_ACCEL = 6;
 
 /** Place name for a game hour from a resident's schedule; ranges may wrap midnight. */
 export function placeAt(r: ResidentDef, hour: number): keyof ResidentDef["places"] {
@@ -50,8 +54,12 @@ export function stepNpcs(world: World, content: Content, gameMs: number, player:
     }
     const startX = n.x;
     const startY = n.y;
-    const wait = Math.hypot(player.x - n.x, player.y - n.y) < PAUSE_RANGE;
-    let move = wait ? 0 : NPC_SPEED * dt;
+    const near = Math.hypot(player.x - n.x, player.y - n.y) < PAUSE_RANGE;
+    n.waited = near ? (n.waited ?? 0) + dt : 0;
+    const wait = near && n.waited < WAIT_MAX;
+    n.pace = wait || !n.path?.length ? 0 : Math.min(NPC_SPEED, (n.pace ?? 0) + NPC_ACCEL * dt);
+    let move = n.pace * dt;
+    const wanted = move;
     while (move > 0 && n.path?.length) {
       const next = n.path[0];
       const dx = next.x - n.x;
@@ -72,7 +80,14 @@ export function stepNpcs(world: World, content: Content, gameMs: number, player:
     }
     // Residents give each other room instead of walking through one another.
     if (n.moving !== false) giveRoom(world, n, world.npcs.filter((o) => o !== n && !o.hidden));
+    pushOut(world, n);
     const moved = Math.hypot(n.x - startX, n.y - startY);
+    // Pushed off the line and now walking into something: find the way again from here.
+    n.stuck = wanted > 0 && moved < wanted * 0.25 ? (n.stuck ?? 0) + dt : 0;
+    if (n.stuck > 0.6) {
+      n.stuck = 0;
+      n.path = findPath(world, { x: Math.round(n.x), y: Math.round(n.y) }, { x: gx, y: gy }) ?? n.path;
+    }
     n.phase = moved > 0 ? advancePhase(n.phase ?? 0, moved) : settlePhase(n.phase ?? 0, dt);
     n.moving = moved > 0;
   }

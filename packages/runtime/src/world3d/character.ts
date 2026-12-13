@@ -2,8 +2,7 @@
  * A figure in the world: a root the scene moves, a yaw node that turns to its heading, and an `animate` the game calls
  * every frame with what the figure is doing. Figures are built from primitives (people, monsters) or from rigged models.
  */
-import { HighlightLayer } from '@babylonjs/core/Layers/highlightLayer.js';
-import '@babylonjs/core/Layers/effectLayerSceneComponent.js';
+import '@babylonjs/core/Rendering/outlineRenderer.js';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { Material } from '@babylonjs/core/Materials/material.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
@@ -40,18 +39,8 @@ function lift(m: Material | null): Material | null {
 }
 
 const RIM = new Color3(1, 0.93, 0.7);
-const layers = new WeakMap<object, HighlightLayer>();
-/** One highlight layer for the scene: a thin stroke, just enough to notice, at half resolution (a blur size of 0.5 drew a halo about four times as wide). */
-function rimLayer(): HighlightLayer {
-  const scene = K().scene;
-  let l = layers.get(scene);
-  if (!l) {
-    l = new HighlightLayer('rim', scene, { blurHorizontalSize: 0.15, blurVerticalSize: 0.15, mainTextureRatio: 0.5, isStroke: true });
-    l.innerGlow = false;
-    layers.set(scene, l);
-  }
-  return l;
-}
+/** How far the rim stands off the body, in the model's own units. */
+const RIM_WIDTH = 0.012;
 
 export class Character3D {
   readonly root: TransformNode;
@@ -96,11 +85,11 @@ export class Character3D {
   setOutline(on: boolean): void {
     if (on === this.outlined) return;
     this.outlined = on;
-    const hl = rimLayer();
-    for (const e of this.meshes) {
-      if (on) {
-        if (e.mesh.getClassName() === 'Mesh') hl.addMesh(e.mesh as Mesh, RIM, true);
-      } else hl.removeMesh(e.mesh as Mesh);
+    // An outline drawn round the mesh itself: a glow layer washed over the whole figure and blurred it.
+    for (const { mesh } of this.meshes) {
+      mesh.outlineColor = RIM;
+      mesh.outlineWidth = RIM_WIDTH;
+      mesh.renderOutline = on;
     }
   }
 

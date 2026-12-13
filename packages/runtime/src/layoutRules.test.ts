@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CONTENT as C } from '@starlight/content/content';
-import { buildVillage, doorOf, doorsteps, walkable } from '@starlight/sim/world/world';
+import { buildVillage, doorOf, doorsteps, PARCELS, walkable } from '@starlight/sim/world/world';
 import { DECOR, NATURE_DECOR } from './decorData';
 
 const W = buildVillage();
@@ -88,6 +88,25 @@ describe('world layout rules: the roads stay clear', () => {
           if (along > 0.1 && along < 2.5 && across < 0.8) bad.push(`${r.id}.${k} at (${x},${y}) is hidden by ${t.what} at (${t.x},${t.z})`);
         }
       }
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('world layout rules: residents do not crowd the trunks', () => {
+  it('no village resident spot is within 1.4 tiles of a tree', () => {
+    const trees = W.props.filter((p) => p.kind === 'tree' || p.kind === 'deadtree');
+    const bad: string[] = [];
+    for (const r of C.residents)
+      for (const [k, [x, y]] of Object.entries(r.places))
+        if (x < VILLAGE_X) for (const t of trees) if (Math.hypot(t.x - x, t.y - y) < 1.4) bad.push(`${r.id}.${k} at (${x},${y}) crowds the tree at (${t.x},${t.y})`);
+    expect(bad).toEqual([]);
+  });
+
+  it('no resident spot is on a farm plot', () => {
+    const bad: string[] = [];
+    for (const r of C.residents)
+      for (const [k, [x, y]] of Object.entries(r.places))
+        for (const p of PARCELS) if (x >= p.x0 && x < p.x0 + p.w && y >= p.y0 && y < p.y0 + p.h) bad.push(`${r.id}.${k} at (${x},${y}) is on the ${p.id} plot`);
     expect(bad).toEqual([]);
   });
 });
