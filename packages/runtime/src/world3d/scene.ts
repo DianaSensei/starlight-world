@@ -223,7 +223,7 @@ export class Scene3D {
     this.props = new PropBuilder(kit, this.trees);
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
-    this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.32 });
+    this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.24 });
     this.cardGeo = CreatePlane('card', { size: 1, sideOrientation: Mesh.DOUBLESIDE }, stage.scene);
     this.cardGeo.isVisible = false;
     stage.sun.direction.set(-0.368, -0.84, -0.395);
@@ -839,17 +839,17 @@ export class Scene3D {
   /** Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over. */
   private lighting(tx: number, ty: number, night: number, rain: number, time: number): void {
     const { stage } = this;
-    const dim = 1 - night * 0.74; // moonlight: nights stay dim and blue but the paths and bodies can still be seen
+    const dim = 1 - night * 0.68; // moonlight: nights are blue and calmer than day, never black
     const gray = rain > 0 ? 0.78 : 1;
-    stage.sun.intensity = 2.4 * dim * gray;
-    stage.sun.diffuse = rgb(night > 0.4 ? 0x9fb4ff : 0xffe6c0);
-    stage.sky.intensity = (0.95 - night * 0.42) * (rain > 0 ? 0.92 : 1) * 0.55;
-    stage.sky.diffuse = rgb(night > 0.4 ? 0x6e80b4 : 0xcfdcff);
-    stage.sky.groundColor = rgb(0x6a5a40).scale(0.6);
-    this.fill.intensity = (0.35 + night * 0.12) * gray;
+    stage.sun.intensity = 2.1 * dim * gray;
+    stage.sun.diffuse = rgb(night > 0.4 ? 0x86a2ff : 0xffe6c0);
+    stage.sky.intensity = (0.95 - night * 0.42) * (rain > 0 ? 0.92 : 1) * 0.85;
+    stage.sky.diffuse = rgb(night > 0.4 ? 0x5f78c4 : 0xcfdcff);
+    stage.sky.groundColor = rgb(night > 0.4 ? 0x46527a : 0x8a7a5c); // bounce off the ground, so shaded sides keep their colour
+    this.fill.intensity = (0.35 + night * 0.2) * gray;
     this.fill.diffuse = rgb(night > 0.4 ? 0x7088ff : 0x8a7cff);
     // Warm point lights: the nearest few, brighter after dark.
-    const boost = 0.45 + night * 1.2;
+    const boost = 0.45 + night * 0.75; // lamps warm their corner; the moon lights the rest
     const near = this.glows
       .map((g) => {
         const wx = g.e.built.root.position.x + g.g.x;

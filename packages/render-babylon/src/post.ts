@@ -185,7 +185,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
           // half-size passes: contact shading is soft anyway
           ssao = new SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera]);
           ssao.radius = 1.2;
-          ssao.totalStrength = 1.1;
+          ssao.totalStrength = 0.65;
           ssao.samples = 8;
           ssao.expensiveBlur = false;
           ssao.maxZ = 250;
