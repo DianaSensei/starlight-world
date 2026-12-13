@@ -13,7 +13,7 @@ import type { Chest } from '../chests';
 import { hash2 } from '../sprites';
 import { M, add, box, cone, cyl, flat, glow, group, put, quad, sph as sphere } from './build';
 import { K } from './ctx';
-import { kayKey, natureKey } from './kit';
+import { kayKey, natureKey, packKey } from './kit';
 import { propTextures } from './canvases';
 import { buildGlbAnimal } from './animals';
 
@@ -253,6 +253,14 @@ function buildChest(tier: string): TransformNode {
 /** A wooden barrier across one tile of the way, running along y: two posts and two painted rails. */
 function barrier(x: number, y: number): TransformNode {
   const root = group();
+  const model = K().models.fit(packKey('barrier'), 1.04, 'width', Math.PI / 2);
+  if (model) {
+    model.root.parent = root;
+    // Drawn low and wide: stretched up to waist height, so it reads as closed.
+    root.scaling.y = 1.35;
+    root.position.set(x, groundHeight(x, y), y);
+    return root;
+  }
   for (const z of [-0.46, 0.46]) put(root, box(0.1, 0.72, 0.1), flat(0x5a3f28, 0.8), 0, 0.36, z);
   for (const h of [0.32, 0.6]) {
     put(root, box(0.07, 0.13, 1.0), flat(0xc8a24a, 0.7), 0, h, 0);
@@ -265,6 +273,12 @@ function barrier(x: number, y: number): TransformNode {
 /** A tangle of dark, pointed canes filling one tile. */
 function thorns(x: number, y: number): TransformNode {
   const root = group();
+  const model = K().models.fit(packKey('thorns'), 1.15, 'width', hash2(x, y) * Math.PI * 2);
+  if (model) {
+    model.root.parent = root;
+    root.position.set(x, groundHeight(x, y), y);
+    return root;
+  }
   for (let i = 0; i < 11; i++) {
     const a = hash2(x * 31 + i, y * 17 + i);
     const b = hash2(x * 13 + i * 7, y * 41 + i);

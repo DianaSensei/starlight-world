@@ -47,14 +47,17 @@ export interface Built {
 
 /** Size of a model in the village pack in metres (width along x, depth along z), from the pack's manifest. */
 const PACK_SIZE: Record<PackName, [number, number]> = {
-  barn: [0.718, 0.629],
-  dairy: [0.757, 0.59],
-  fence_section: [0.907, 0.11],
-  house_large: [0.721, 0.697],
-  house_small: [0.783, 0.632],
+  barn: [0.716, 0.633],
+  barrier: [0.908, 0.139],
+  bridge: [1.044, 0.988],
+  dairy: [0.757, 0.588],
+  fence_section: [0.894, 0.11],
+  house_large: [0.722, 0.7],
+  house_small: [0.776, 0.631],
   lightning_rod: [0.217, 0.22],
   smokehouse: [0.921, 0.647],
-  well: [0.67, 0.668],
+  thorns: [0.875, 0.846],
+  well: [0.667, 0.672],
 };
 
 /** The share of its footprint the well's model fills, so it stands taller than the 1.55-tile hero and still inside the tiles it blocks. */
@@ -516,6 +519,7 @@ export class PropBuilder {
         put(box(0.98, 0.05, 0.98), this.pal.picture(roadPlanksUrl, 'planks', 0.5), 0, 0.03, 0, { shadow: false });
         break;
       case 'bridge':
+        if (this.packPut(root, 'bridge', 1.04, 1.04, 0)) break;
         // Planks over the water, with a low rail on each side.
         for (let i = 0; i < 5; i++) put(box(1.04, 0.09, 0.19), flat(i % 2 ? 0xa87440 : 0x946636, 0.9), 0, 0.02, -0.4 + i * 0.2, { shadow: false });
         for (const s of [-0.5, 0.5]) {

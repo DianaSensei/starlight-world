@@ -1,11 +1,14 @@
 /** Every GLB the 3D world uses, inlined as data URLs (the plugin is one file). Loaded into the model library by `loadWorldModels`. */
 import barn from '../pack/barn.glb?inline';
+import barrier from '../pack/barrier.glb?inline';
+import bridge from '../pack/bridge.glb?inline';
 import dairy from '../pack/dairy.glb?inline';
 import fenceSection from '../pack/fence_section.glb?inline';
 import houseLarge from '../pack/house_large.glb?inline';
 import houseSmall from '../pack/house_small.glb?inline';
 import lightningRod from '../pack/lightning_rod.glb?inline';
 import smokehouse from '../pack/smokehouse.glb?inline';
+import thorns from '../pack/thorns.glb?inline';
 import well from '../pack/well.glb?inline';
 import bench from '../nature/painted_wooden_bench.glb?inline';
 import hayBale from '../nature/hay_bale.glb?inline';
@@ -111,7 +114,7 @@ import rogueUrl from '../kay/Rogue.glb?inline';
 import weaponsUrl from '../kay/weapons.glb?inline';
 
 /** Village pack: the file name (minus extension) is the model's name. */
-export const PACK_URLS = { barn, dairy, fence_section: fenceSection, house_large: houseLarge, house_small: houseSmall, lightning_rod: lightningRod, smokehouse, well } as const;
+export const PACK_URLS = { barn, barrier, bridge, dairy, fence_section: fenceSection, house_large: houseLarge, house_small: houseSmall, lightning_rod: lightningRod, smokehouse, thorns, well } as const;
 export type PackName = keyof typeof PACK_URLS;
 
 /** The owner's nature set, one model per file. */
