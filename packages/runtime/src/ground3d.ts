@@ -317,10 +317,9 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       switch (kind) {
         case 'grass':
         case 'wild': {
-          // blades: short dark and light strokes
-          if (grain > 0.93) col = shade(col, 0.72);
-          else if (grain < 0.05) col = mix(col, [190, 224, 120], 0.35);
-          if (kind === 'grass' && h2(px >> 2, py >> 2) > 0.985) col = ([[235, 120, 150], [246, 214, 96], [255, 255, 255], [180, 150, 255]] as RGB[])[Math.floor(h2(px >> 3, py >> 3) * 4) % 4];
+          // soft round dabs; the blades are painted over the finished map
+          const dab = vn(u * 2.3 + 31, v * 2.3 + 17);
+          col = shade(col, 1 + Math.max(0, dab - 0.62) * 0.45 - Math.max(0, 0.34 - dab) * 0.4);
           break;
         }
         case 'dirt':
@@ -390,7 +389,8 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
         const ix = (t: number, m: number): number => (((Math.floor(t * T) % m) + m) % m);
         const za = dt.a[ix(v, dt.na) * dt.na + ix(u, dt.na)];
         const zb = dt.b[ix(v + 0.37, dt.nb) * dt.nb + ix(u + 0.61, dt.nb)];
-        const z = (za * 0.65 + zb * 0.35) * DETAIL_AMP * 1.35;
+        // on grass the photograph's grain reads as dirt: only a trace of it stays
+        const z = (za * 0.65 + zb * 0.35) * DETAIL_AMP * (kind === 'grass' || kind === 'wild' ? 0.3 : 1.35);
         col = [col[0] * (1 + z * (1 + DETAIL_TINT)), col[1] * (1 + z), col[2] * (1 + z * (1 - DETAIL_TINT * 1.5))];
       }
       // a darker rim and a lighter fringe along borders between kinds
@@ -416,6 +416,31 @@ export function* paintGroundSteps(world: World): Generator<void, HTMLCanvasEleme
       d[i + 3] = 255;
     }
     if (py % BAND === BAND - 1 || py === H - 1) g.putImageData(img, 0, py - (py % BAND));
+    yield;
+  }
+  // Brush tufts: a few curved strokes from one foot, pointing to the top of the screen (the map's -x -y).
+  g.lineCap = 'round';
+  for (let y = 0; y < world.height; y++) {
+    for (let x = 0; x < world.width; x++) {
+      for (let n = 0; n < 3; n++) {
+        const u = x + h2(x * 3 + n, y * 5 + 1);
+        const v = y + h2(x * 7 + 2, y * 3 + n);
+        const kind = kindF(u, v);
+        if (kind !== 'grass' && kind !== 'wild') continue;
+        const wild = kind === 'wild';
+        const light = h2(x + n * 41, y + 13) > 0.45;
+        g.strokeStyle = light ? (wild ? 'rgba(128,172,84,0.6)' : 'rgba(178,212,92,0.65)') : wild ? 'rgba(20,58,36,0.55)' : 'rgba(44,92,40,0.5)';
+        for (let b = -1; b <= 1; b++) {
+          const len = T * (0.13 + h2(x + b * 17 + n, y - b) * 0.12);
+          const a = -Math.PI * 0.75 + b * 0.55 + (h2(x, y + n * 9 + b) - 0.5) * 0.4;
+          g.lineWidth = T * (b === 0 ? 0.07 : 0.05);
+          g.beginPath();
+          g.moveTo(u * T + b, v * T);
+          g.quadraticCurveTo(u * T + Math.cos(a) * len * 0.3, v * T + Math.sin(a) * len * 0.8, u * T + Math.cos(a) * len, v * T + Math.sin(a) * len);
+          g.stroke();
+        }
+      }
+    }
     yield;
   }
   return c;
