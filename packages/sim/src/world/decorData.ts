@@ -57,7 +57,7 @@ export const DECOR: D[] = [
   ['dungeon', 'crates_stacked', 7.4, 26.2, 0.2, 0.8],
   // Sera, the hunter: quiver, a spare bow and a camp stool by the trail
   ['weapons', 'quiver', 24.2, 25.6, 0.4, 1],
-  ['weapons', 'bow', 26.4, 25.2, 1.1, 1],
+  ['weapons', 'bow', 25, 26.1, 1.1, 1],
   ['dungeon', 'stool', 26.1, 23.8, 0.2, 0.8],
   // Rook, the thief: crates and a keg tucked off the road
   ['dungeon', 'box_large', 32.4, 9.4, 0.4, 0.7],
