@@ -7,7 +7,7 @@ const anim = (o: Partial<Anim>): Anim => ({ time: 1, moving: false, phase: 0, sp
 
 describe('boss models', () => {
   it('only the bosses with a model get one', () => {
-    expect(Object.keys(REAL_MONSTERS)).toEqual(['ember_eater', 'bog_matron', 'crag_titan', 'cinder_lord', 'frost_queen', 'slime_king', 'ember_drake', 'alpha_wolf']);
+    expect(Object.keys(REAL_MONSTERS)).toEqual(['ember_eater', 'bog_matron', 'crag_titan', 'cinder_lord', 'frost_queen', 'slime_king', 'ember_drake', 'alpha_wolf', 'bone_king']);
   });
   it('picks a clip for each thing a monster does', () => {
     expect(monsterClip(anim({ state: 'dead' }), all)).toMatchObject({ name: 'death', once: true });

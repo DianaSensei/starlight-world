@@ -372,6 +372,15 @@
    "sha256": "4ad97d8059437dc02303562abc0a41ae7d85212843cdcecbca5341d09868b23d"
   },
   {
+   "name": "BoneKing",
+   "file": "BoneKing.glb",
+   "bytes": 931220,
+   "joints": 0,
+   "clips": [],
+   "source": "AssetFurnace (picture FLUX.2 klein, shape Pixal3D), no rig (fights in code), Blender decimate to 30k triangles, gltf-transform meshopt (2026-12-13)",
+   "sha256": "024d126f04c55af79b8b1a4354062c88de42bae63e9c9fc4b5adb4970abf7622"
+  },
+  {
    "name": "CinderLord",
    "file": "CinderLord.glb",
    "bytes": 2135700,

@@ -53,6 +53,8 @@ export const REAL_MONSTERS: Record<string, { file: string; base: number; still?:
   // The drake is a boss at content scale 1.7 (about 3.2 high, twice the heroes and above the others), the alpha wolf at 1.7 is a big wolf (1.5 to the head).
   ember_drake: { file: 'EmberDrake', base: 1.9, still: true },
   alpha_wolf: { file: 'AlphaWolf', base: 0.9, still: true },
+  // the skeleton king stands still-modelled too; content scale 1.9 puts him about 3 tiles high
+  bone_king: { file: 'BoneKing', base: 1.6, still: true },
 };
 
 /** The clips for each attack the game has (combat.json `type`), with the seconds the whole move takes (wind-up and strike). */
