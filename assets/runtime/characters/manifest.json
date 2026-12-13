@@ -836,12 +836,13 @@
   {
    "name": "Hero_f",
    "file": "Hero_f.glb",
-   "bytes": 905380,
+   "bytes": 994264,
    "joints": 67,
    "clips": [
     "attack",
     "block",
     "blockHit",
+    "chop",
     "combatIdle",
     "death",
     "dig",
@@ -852,6 +853,7 @@
     "idle",
     "jump",
     "kick",
+    "mine",
     "nodYes",
     "point",
     "prayer",
@@ -865,13 +867,13 @@
     "swordSlash",
     "walk"
    ],
-   "source": "Tripo multiview + Tripo rig (mixamo), 24 Mixamo clips via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06); dig is a standing two-handed hoe stroke keyed in code (IK)",
-   "sha256": "0e340ef09e84de239fc6c2032811cb111c900324b4db4a094f91251be2a1484f"
+   "source": "Tripo multiview + Tripo rig (mixamo), 24 Mixamo clips via retarget_tripo.py, handslot.r/.l, gltfpack -cc -kn -km (2026-12-06); dig, mine and chop are standing two-handed strokes keyed in code (IK)",
+   "sha256": "ab1049c04a56300c21fe0424e8d9da5638c4167c070058f37bb828cf7912fcd2"
   },
   {
    "name": "Hero_m",
    "file": "Hero_m.glb",
-   "bytes": 2209864,
+   "bytes": 2298884,
    "joints": 67,
    "clips": [
     "attack",
@@ -884,6 +886,7 @@
     "castBuff",
     "castChannel",
     "castHeal",
+    "chop",
     "clap",
     "combatIdle",
     "death",
@@ -898,6 +901,7 @@
     "jump",
     "kick",
     "lookAround",
+    "mine",
     "nodYes",
     "npcArgue",
     "npcBow",
@@ -947,8 +951,8 @@
     "walk",
     "wave"
    ],
-   "source": "Tripo multiview + Tripo rig, Mixamo clips retargeted, gltfpack -cc; v2 adds handslot.r and handslot.l (HANDOFF_hero-m); v3 has the 72-clip set (retarget_tripo.py 72 clips, slots.py hand bones, gltfpack -cc -kn -km); dig is a standing two-handed hoe stroke keyed in code (IK)",
-   "sha256": "7193b6d1a8792228b41df38e8e7afde91a80989e69e4d4ad508dcdec6c3cbd8d"
+   "source": "Tripo multiview + Tripo rig, Mixamo clips retargeted, gltfpack -cc; v2 adds handslot.r and handslot.l (HANDOFF_hero-m); v3 has the 72-clip set (retarget_tripo.py 72 clips, slots.py hand bones, gltfpack -cc -kn -km); dig, mine and chop are standing two-handed strokes keyed in code (IK)",
+   "sha256": "0ad1c4922915fd7a224c2da460c84f7f1c7130b9bd40a6a0afe2b4189939ad9e"
   },
   {
    "name": "Ilva",
