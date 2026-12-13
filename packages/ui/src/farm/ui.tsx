@@ -318,6 +318,15 @@ export function Chip({ children, color = '#9a917f' }: { children: ReactNode; col
 }
 
 /** Window width, so the HUD can switch to a compact layout on narrow windows. */
+/**
+ * Where the bag and the build drawer sit (bottom right): clear of the skill bar when it is lifted into their way, and
+ * beside the minimap, not over it, on a short window.
+ */
+export function drawerPlace(width = window.innerWidth, height = window.innerHeight): { right: number; bottom: number; maxHeight: string; overflowY: 'auto' } {
+  const bottom = width < 1070 ? 124 : 72;
+  return { right: height < 650 ? 214 : 12, bottom, maxHeight: `calc(100% - ${bottom + 12}px)`, overflowY: 'auto' };
+}
+
 export function useViewportWidth(): number {
   const [w, setW] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1280));
   useEffect(() => {

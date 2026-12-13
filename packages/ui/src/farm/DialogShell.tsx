@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { panel } from '../ItemTooltip';
 
 /**
@@ -71,6 +71,29 @@ export function moveFocus(root: HTMLElement, dir: Dir): void {
 const NAV: Record<string, Dir> = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 
 /**
+ * The open dialogs, the one on screen last. Only that one is drawn: two windows at once were read through each other.
+ * The rest stay mounted underneath and come back when it closes.
+ */
+const stack: symbol[] = [];
+const watchers = new Set<() => void>();
+const watch = (f: () => void) => {
+  watchers.add(f);
+  return () => void watchers.delete(f);
+};
+
+/** Puts a dialog on the stack; `later` ones wait at the bottom until nothing else is open. Returns its removal. */
+export function stackDialog(id: symbol, later: boolean): () => void {
+  if (later) stack.unshift(id);
+  else stack.push(id);
+  watchers.forEach((f) => f());
+  return () => {
+    stack.splice(stack.indexOf(id), 1);
+    watchers.forEach((f) => f());
+  };
+}
+export const isTopDialog = (id: symbol): boolean => stack[stack.length - 1] === id;
+
+/**
  * Frame for every in-game dialog. Keyboard: arrows / WASD move between
  * buttons, Tab cycles (kept inside), Enter / Space / E press, Esc closes,
  * Alt + arrows move the dialog. Mouse: drag it anywhere that is not a button.
@@ -80,6 +103,7 @@ export function DialogShell({
   onClose,
   children,
   center = false,
+  later = false,
   label,
   style,
 }: {
@@ -88,6 +112,8 @@ export function DialogShell({
   children: ReactNode;
   /** Centered over a dark backdrop (modal) instead of near the top. */
   center?: boolean;
+  /** News that can wait (a chapter ending): shown only once no other dialog is open. */
+  later?: boolean;
   label?: string;
   style?: CSSProperties;
 }) {
@@ -96,12 +122,16 @@ export function DialogShell({
   const dragFrom = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null);
   const owned = useRef(false);
 
+  const [id] = useState(() => Symbol('dialog'));
+  useLayoutEffect(() => stackDialog(id, later), [id, later]);
+  const shown = useSyncExternalStore(watch, () => isTopDialog(id), () => true);
+
   useLayoutEffect(() => {
-    if (center || inputMode.kind === 'keyboard') {
+    if (shown && (center || inputMode.kind === 'keyboard')) {
       focusFirst(ref.current);
       owned.current = true;
     }
-  }, [center]);
+  }, [center, shown]);
   // A pressed button can disappear or turn disabled (sold out, queue full),
   // dropping focus to the page; hand it to another button so keys keep working.
   useEffect(() => {
@@ -177,13 +207,17 @@ export function DialogShell({
         padding: 14,
         width,
         maxWidth: 'calc(100% - 32px)',
-        maxHeight: center ? 'calc(100% - 48px)' : 'calc(100% - 84px)',
+        // On a wide window a dialog stops above the skill bar and the toolbar.
+        maxHeight: center ? 'calc(100% - 48px)' : window.innerWidth < 1220 ? 'calc(100% - 84px)' : 'calc(100% - 170px)',
         overflowY: 'auto',
         overflowX: 'hidden',
         overflowWrap: 'anywhere',
-        zIndex: 6,
+        // Above every HUD panel, with the rest dimmed, so it reads as one layer. The shadow takes no clicks.
+        zIndex: 30,
+        boxShadow: center ? undefined : '0 0 0 200vmax rgba(0,0,0,0.45)',
         cursor: dragFrom.current ? 'grabbing' : 'grab',
         ...style,
+        ...(shown ? null : { display: 'none' }),
       }}
     >
       {children}
@@ -191,6 +225,6 @@ export function DialogShell({
   );
   if (!center) return box;
   return (
-    <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 20 }}>{box}</div>
+    <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', display: shown ? 'flex' : 'none', alignItems: 'center', justifyContent: 'center', zIndex: 30 }}>{box}</div>
   );
 }
