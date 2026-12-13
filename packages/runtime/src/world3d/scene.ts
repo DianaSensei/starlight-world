@@ -127,6 +127,8 @@ const HERO_COVER_ALPHA = 0.55;
 const NPC_COVER_ALPHA = 0.75;
 /** A tree is leaf cards with gaps already, so it fades no further than this: at the prop values only a wisp was left. */
 const TREE_COVER_ALPHA = 0.75;
+/** The tree being chopped, when it stands in front of the hero. Its leaf cards stack, so each must be very thin for the axe to show. */
+const WORKED_TREE_ALPHA = 0.08;
 /** The strongest a lamp may light the ground: the beacon's own figure would outshine the sun across the village. */
 const GLOW_MAX = 12;
 const NPC_ALONG = 3.2;
@@ -198,6 +200,8 @@ export class Scene3D {
   setSeason(season: number): void {
     this.post?.mood(season);
   }
+  /** The tile of the node the hero is working, or null. */
+  working: { x: number; y: number } | null = null;
   /** What the ground should look like in this weather (the layers ease towards it). */
   setGroundWeather(want: GroundWeatherTarget): void {
     this.weatherWant = want;
@@ -860,11 +864,14 @@ export class Scene3D {
       if (!f) continue;
       let goal = goalAt(e.built.root.position.x, e.built.root.position.z);
       if (e.built.tree && goal < 1) goal = Math.max(goal, TREE_COVER_ALPHA);
+      const at = e.built.root.position;
+      if (e.built.tree && this.working && Math.round(at.x) === this.working.x && Math.round(at.z) === this.working.y && (at.x - px) * ux + (at.z - pz) * uz > -0.3) goal = WORKED_TREE_ALPHA;
       const cur = e.built.fadeAlpha ?? 1;
       if (cur === goal) continue;
       const next = Math.abs(goal - cur) < 0.02 ? goal : cur + (goal - cur) * 0.18;
       e.built.fadeAlpha = next;
-      for (const m of f) m.set(next);
+      // Only the worked tree goes thinner than a covering one, and it keeps its trunk for the axe to bite.
+      for (const m of f) m.set(next, e.built.tree && next < TREE_COVER_ALPHA - 0.01 ? 'bark' : undefined);
     }
     // Tall set dressing (the market stall, kegs, lanterns) fades the same way; nothing shrinks.
     for (const d of this.decorDucks) {

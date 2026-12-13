@@ -17,7 +17,8 @@ import { natureKey } from './kit';
 
 /** Something a prop can be faded through (a tree or a model's material set). */
 export interface Fader {
-  set(alpha: number): void;
+  /** `solid`: a material (by the start of its name) that stays opaque. */
+  set(alpha: number, solid?: string): void;
 }
 
 /** How much brighter than their own textures the trees are drawn, to sit in the village's daylight. */
@@ -136,7 +137,7 @@ export class TreeModels {
     }
     this.place(t);
     return {
-      fader: { set: (alpha) => this.fade(t, alpha) },
+      fader: { set: (alpha, solid) => this.fade(t, alpha, solid) },
       setScale: (s) => {
         if (s === t.scale) return;
         t.scale = s;
@@ -167,7 +168,7 @@ export class TreeModels {
     t.ghost?.root.setEnabled(t.visible);
   }
 
-  private fade(t: Tree, alpha: number): void {
+  private fade(t: Tree, alpha: number, solid?: string): void {
     if (alpha >= 0.999) {
       if (t.ghost) {
         this.kit.models.release(t.ghost.root);
@@ -184,6 +185,6 @@ export class TreeModels {
       this.place(t);
       this.show(t);
     }
-    t.ghost.fade.set(alpha);
+    t.ghost.fade.set(alpha, solid);
   }
 }

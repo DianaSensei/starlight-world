@@ -75,8 +75,8 @@ export class FadeHandle {
   get isOwn(): boolean {
     return this.own !== null;
   }
-  /** Sets the opacity; fully opaque puts the shared materials back. */
-  set(alpha: number): void {
+  /** Sets the opacity; fully opaque puts the shared materials back. Materials whose name starts with `solid` stay opaque. */
+  set(alpha: number, solid?: string): void {
     this.a = alpha;
     if (alpha >= 0.999) {
       if (this.own) {
@@ -96,7 +96,11 @@ export class FadeHandle {
       this.meshes.forEach((m, i) => (m.material = this.own![i]));
     }
     for (const c of new Set(this.own)) {
-      if (!c) continue;
+      if (!c || (solid && c.name.startsWith(solid))) {
+        if (c) c.alpha = 1;
+        if (c instanceof PBRMaterial) c.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
+        continue;
+      }
       c.alpha = alpha;
       if (c instanceof PBRMaterial) c.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     }
