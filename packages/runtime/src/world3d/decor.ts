@@ -51,6 +51,7 @@ const OWN: Record<string, string> = {
   'resources:Wood_Log_Stack': 'decor_log_stack',
   'resources:Wood_Planks_Stack_Small': 'decor_planks_stack',
   'resources:Wood_Planks_Stack_Medium': 'decor_planks_stack',
+  'halloween:skull': 'own_skull',
   'halloween:pumpkin_orange_jackolantern': 'own_jackolantern',
   'halloween:coffin': 'own_coffin',
   'weapons:quiver': 'own_quiver',
@@ -74,7 +75,6 @@ const OWN: Record<string, string> = {
 
 /** KayKit pieces that have a model built in Blender in the `own` pack (one file, one model per node), by the pack and name of the piece they replace. */
 const OWN_NODE: Record<string, string> = {
-  'halloween:skull': 'own_skull',
 };
 
 /**
