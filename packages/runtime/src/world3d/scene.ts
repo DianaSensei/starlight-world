@@ -10,6 +10,7 @@ import { createEngine, createStage, isoPose, wishFromQuery, type Backend, type S
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import { Light } from '@babylonjs/core/Lights/light.js';
 import { PointLight } from '@babylonjs/core/Lights/pointLight.js';
+import type { Material } from '@babylonjs/core/Materials/material.js';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
@@ -75,6 +76,10 @@ async function pause(force = false): Promise<void> {
 
 /** Warm point lights alive at once. Every lit material pays for each of them, so the nearest few are enough. */
 let MAX_LIGHTS = 4;
+/** How much of each light bounces off a surface as shine (1 is the engine's own, which looked like wet plastic). */
+const SHEEN = 0.12;
+/** How deep the models' surface relief is drawn: at full depth every bevel catches the light like glazed clay. */
+const RELIEF = 0.35;
 /** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
 const CULL = 52;
 /** A shadow caster narrower than this many tiles is dropped from the sun's shadow pass. */
@@ -241,11 +246,15 @@ export class Scene3D {
     this.fill = new DirectionalLight('fill', new Vector3(0.204, -0.644, 0.737), stage.scene);
     this.fill.diffuse = rgb(0x8a7cff);
     this.fill.specular = Color3.Black();
+    // a matte, painted look: the lights give colour and shade but hardly any shine
+    stage.sun.specular = new Color3(SHEEN, SHEEN, SHEEN);
+    stage.sky.specular = new Color3(SHEEN, SHEEN, SHEEN);
     for (let i = 0; i < MAX_LIGHTS; i++) {
       const l = new PointLight(`glow${i}`, new Vector3(0, -100, 0), stage.scene);
       l.falloffType = Light.FALLOFF_STANDARD;
       l.intensity = 0;
       l.range = 6;
+      l.specular = Color3.Black();
       this.lights.push(l);
     }
   }
@@ -948,16 +957,31 @@ export class Scene3D {
     this.post?.setExtras(level);
   }
 
+  private mattedCount = 0;
+  private readonly matted = new WeakSet<Material>();
+  /** Models keep arriving while the game runs: soften the relief of each material once. */
+  private matte(): void {
+    const all = this.stage.scene.materials;
+    if (all.length === this.mattedCount) return;
+    this.mattedCount = all.length;
+    for (const m of all) {
+      if (this.matted.has(m) || !(m instanceof PBRMaterial) || !m.bumpTexture) continue;
+      this.matted.add(m);
+      m.bumpTexture.level *= RELIEF;
+    }
+  }
+
   /** Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over. */
   private lighting(tx: number, ty: number, night: number, rain: number, time: number): void {
     const { stage } = this;
+    this.matte();
     const dim = 1 - night * 0.55; // moonlight: nights are blue and calmer than day, never black
     const gray = rain > 0 ? 0.78 : 1;
     this.sky.setNight(night);
     this.post?.setNight(night);
-    stage.sun.intensity = 2.1 * dim * gray;
+    stage.sun.intensity = 1.7 * dim * gray;
     stage.sun.diffuse = rgb(night > 0.4 ? 0x6d8dff : 0xffe6c0);
-    stage.sky.intensity = (0.95 - night * 0.3) * (rain > 0 ? 0.92 : 1) * 0.85;
+    stage.sky.intensity = (1.2 - night * 0.35) * (rain > 0 ? 0.92 : 1) * 0.85;
     stage.sky.diffuse = rgb(night > 0.4 ? 0x4a68d0 : 0xcfdcff);
     stage.sky.groundColor = rgb(night > 0.4 ? 0x2e3c70 : 0x8a7a5c); // bounce off the ground, so shaded sides keep their colour
     this.fill.intensity = (0.35 + night * 0.2) * gray;
