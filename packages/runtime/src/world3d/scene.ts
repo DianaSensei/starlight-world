@@ -533,7 +533,6 @@ export class Scene3D {
         mesh.position.y = 0;
         mesh.thinInstanceSetBuffer('matrix', new Float32Array(list), 16, true);
         mesh.thinInstanceRefreshBoundingInfo(true);
-        mesh.alwaysSelectAsActiveMesh = true;
         mesh.isPickable = false;
         mesh.parent = c.root;
       };
@@ -613,7 +612,6 @@ export class Scene3D {
         mesh.position.y = 0;
         mesh.thinInstanceSetBuffer('matrix', new Float32Array(list), 16, true);
         mesh.thinInstanceRefreshBoundingInfo(true);
-        mesh.alwaysSelectAsActiveMesh = true;
         mesh.isPickable = false;
         mesh.parent = root;
       });

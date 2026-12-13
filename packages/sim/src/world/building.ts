@@ -6,7 +6,7 @@ import { buildProblem, dugPondId, footprint, penSpot } from '../building';
 import { CONTENT } from '@starlight/content/content';
 import { plotAt, type VillageState } from '../village';
 import { applyNodeStates } from './nodeSpots';
-import { clickableNear, type Prop, type PropKind, type World } from './world';
+import { buildVillage, clickableNear, walkable, type Prop, type PropKind, type World } from './world';
 
 const penProps = (world: World) => world.props.filter((p) => (p.kind === 'coop' || p.kind === 'barn') && p.id);
 
@@ -89,6 +89,19 @@ export function applyWorldState(world: World, v: VillageState): boolean {
     changed = true;
   }
   return changed;
+}
+
+/**
+ * A map of one's own kept in step with a player's village: what a server asks before accepting a step, so that it
+ * agrees with the client about opened gates, bridges, built or missing pens, felled trees and filled ponds.
+ */
+export function walkMap(): (v: VillageState) => (tx: number, ty: number) => boolean {
+  const world = buildVillage();
+  return (v) => {
+    applyWorldState(world, v);
+    world.openStage = v.beacon.stage;
+    return (x, y) => walkable(world, x, y);
+  };
 }
 
 /** Whether `what` may go with its top-left corner at (x, y): free grass or dirt in the village, clear of everything. */

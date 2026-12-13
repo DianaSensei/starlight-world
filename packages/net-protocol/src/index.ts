@@ -51,6 +51,8 @@ export type ClientMessage =
   | { t: 'cmd'; seq: number; action: Action }
   /** Where the client says it is now. The server checks speed and terrain and may answer with `correct`. */
   | { t: 'move'; seq: number; x: number; y: number }
+  /** "I am stuck": the server puts the player back at the village spawn, however far that is. */
+  | { t: 'unstuck' }
   | { t: 'ping'; n: number }
   /** The player's own settings (HUD places, zoom, ...), kept by the server with the character. Replaces the whole set. */
   | { t: 'prefs'; prefs: Prefs }
@@ -189,6 +191,8 @@ export function parseClientMessage(raw: unknown): Parsed {
       if (typeof v.confirm !== 'string' || v.confirm.length > 32) return { ok: false, message: 'admin.confirm is invalid' };
       return { ok: true, msg: { t: 'admin', op: 'reset', scope: v.scope as ResetScope, confirm: v.confirm } };
     }
+    case 'unstuck':
+      return { ok: true, msg: { t: 'unstuck' } };
     case 'move': {
       if (!Number.isSafeInteger(v.seq) || (v.seq as number) < 0) return { ok: false, message: 'move.seq must be a non-negative integer' };
       const { x, y } = v;
