@@ -482,6 +482,8 @@ export class Scene3D {
       for (let x = 1; x < w.width - 1; x++) {
         const k = w.ground[y][x];
         if ((k !== 'grass' && k !== 'wild') || w.blocked[y][x]) continue;
+        // farm plots are soil laid over the grass: nothing grows there but what the player plants
+        if (w.parcels.some((p) => x >= p.x0 && x < p.x0 + p.w && y >= p.y0 && y < p.y0 + p.h)) continue;
         const h1 = ((x * 73856093) ^ (y * 19349663)) >>> 0;
         const r = (h1 % 1000) / 1000;
         if (r > 0.55) continue;
