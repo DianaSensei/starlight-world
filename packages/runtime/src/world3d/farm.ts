@@ -105,7 +105,6 @@ const CROP_MODELS: Record<string, [string, number]> = {
 function buildCrop(def: { id: string; color: string; leaf: string; shape?: string }, stage: number, seed: number): TransformNode {
   const root = group();
   const col = hex(def.color);
-  put(root, sphere(0.2), soilMaterial(false, false), 0, 0.05, 0, { sy: 0.3, shadow: false });
   const own = stage === 3 ? CROP_MODELS[def.id] : undefined;
   if (own) {
     const m = K().models.fit(natureKey(own[0]), own[1], 'height', seed * 6);
@@ -114,18 +113,27 @@ function buildCrop(def: { id: string; color: string; leaf: string; shape?: strin
       return root;
     }
   }
+  if (def.id === 'wheat' && stage === 3) {
+    const m = K().models.fit(natureKey('prop_wheat'), 0.8, 'height', seed * 6);
+    if (m) {
+      m.root.parent = root;
+      return root;
+    }
+  }
+  // Every crop's own painted model (built in Blender, three nodes a crop): a seedling, smaller then bigger, the growing plant, the ripe one.
+  const painted = K().models.pick(natureKey('own_crops'), `${def.id}_${[0, 0, 1, 2][stage]}`);
+  if (painted) {
+    painted.root.scaling.setAll([0.8, 1.25, 1, 1][stage]);
+    painted.root.rotation.y = seed * 6;
+    painted.root.parent = root;
+    return root;
+  }
+  // without the models: a mound, leaves and simple shapes
+  put(root, sphere(0.2), soilMaterial(false, false), 0, 0.05, 0, { sy: 0.3, shadow: false });
   const leaves = [2, 3, 4, 5][stage];
   const size = [0.34, 0.5, 0.74, 0.86][stage];
   const mt = cropLeaf(def.leaf);
   if (def.id === 'wheat') {
-    // ripe wheat is the model; the young stages stay green stalks
-    if (stage === 3) {
-      const m = K().models.fit(natureKey('prop_wheat'), 0.8, 'height', seed * 6);
-      if (m) {
-        m.root.parent = root;
-        return root;
-      }
-    }
     // stalks, green then gold, heavy with ears when ripe
     const n = [3, 5, 8, 10][stage];
     const stalk = stage === 3 ? flat(col, 0.9) : flat(hex(def.leaf), 0.9);
