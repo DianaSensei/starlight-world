@@ -26,6 +26,7 @@ import { getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { elevationAt } from '@starlight/sim/world/terrain';
 import type { Prop, World } from '@starlight/sim/world/world';
 import { loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
+import { budMesh, flowerMesh, tuftMesh } from './meadow';
 import { liteMode, scale3d } from '../quality';
 import { buildDecor, type Duck } from './decor';
 import { setKit } from './ctx';
@@ -419,19 +420,23 @@ export class Scene3D {
   private async scatter(): Promise<void> {
     const w = this.world;
     const scene = this.stage.scene;
-    const blade = CreateCylinder('blade', { diameterTop: 0, diameterBottom: 0.1, height: 0.34, tessellation: 4 }, scene);
-    const dot = CreateSphere('dot', { diameter: 0.1, segments: 5 }, scene);
-    for (const m of [blade, dot]) {
-      m.isVisible = false;
-      m.position.y = -1000;
-      m.isPickable = false;
-    }
-    const greens = [0x5aa04a, 0x6bb356, 0x4a8a40, 0x7cc060].map((c) => this.kit.palette.flat(c, 1));
-    const petals = [0xe86a8a, 0xf4d35e, 0xffffff, 0xb992ff].map((c) => this.kit.palette.flat(c, 0.8));
+    const blade = tuftMesh(scene);
+    const petal = flowerMesh(scene);
+    const bud = budMesh(scene);
+    // seen from both sides, as a blade is
+    const leafy = (c: number) => {
+      const mat = this.kit.palette.flat(c, 1).clone('meadow') as PBRMaterial;
+      mat.backFaceCulling = false;
+      return mat;
+    };
+    const greens = [0x437a2a, 0x528729, 0x366628, 0x628c2f].map(leafy);
+    const petals = [0xf07a98, 0xf8d860, 0xfdfaf0, 0xc0a0ff].map(leafy);
+    const heart = leafy(0xe8a838);
     interface Chunk {
       root: TransformNode;
       blades: number[][];
       dots: number[][];
+      buds: number[];
     }
     const chunks = new Map<string, Chunk>();
     const chunkOf = (x: number, y: number): Chunk => {
@@ -440,7 +445,7 @@ export class Scene3D {
       if (!c) {
         const root = new TransformNode(`tufts${key}`, scene);
         root.parent = this.worldRoot;
-        c = { root, blades: [[], [], [], []], dots: [[], [], [], []] };
+        c = { root, blades: [[], [], [], []], dots: [[], [], [], []], buds: [] };
         chunks.set(key, c);
         this.tuftChunks.push({ root, x: (Math.floor(x / 16) + 0.5) * 16, y: (Math.floor(y / 16) + 0.5) * 16 });
       }
@@ -460,15 +465,22 @@ export class Scene3D {
         if ((k !== 'grass' && k !== 'wild') || w.blocked[y][x]) continue;
         const h1 = ((x * 73856093) ^ (y * 19349663)) >>> 0;
         const r = (h1 % 1000) / 1000;
-        if (r > 0.3) continue;
+        if (r > 0.55) continue;
         const ox = (((h1 >> 3) % 100) / 100 - 0.5) * 0.8;
         const oy = (((h1 >> 9) % 100) / 100 - 0.5) * 0.8;
         const c = chunkOf(x, y);
-        for (let i = 0; i < 3; i++) {
-          Quaternion.RotationYawPitchRollToRef(h1 % 7, (i - 1) * 0.25, (i - 1) * 0.2, q);
-          push(c.blades[(h1 >>> (i + 2)) % 4], v.set(x + ox + (i - 1) * 0.07, 0.15 + groundHeight(x, y), y + oy + (i % 2) * 0.05), q);
+        const at = (dx: number, dz: number) => v.set(x + dx, groundHeight(x, y), y + dz);
+        for (let i = 0; i < (r < 0.3 ? 2 : 1); i++) {
+          Quaternion.RotationYawPitchRollToRef((h1 >> (i + 4)) % 7, 0, 0, q);
+          push(c.blades[(h1 >>> (i + 2)) % 4], i ? at(-oy, ox) : at(ox, oy), q);
         }
-        if (r < 0.03 && k === 'grass') push(c.dots[h1 % 4], v.set(x + oy, 0.2 + groundHeight(x, y), y + ox), Quaternion.Identity());
+        if (r < 0.07 && k === 'grass')
+          // a little patch of one colour
+          for (const [dx, dz] of [[0, 0], [0.19, 0.07], [0.05, -0.17]]) {
+            Quaternion.RotationYawPitchRollToRef((h1 % 13) + dx * 9, 0, 0, q);
+            push(c.dots[h1 % 4], at(oy + dx, ox + dz), q);
+            push(c.buds, at(oy + dx, ox + dz), q);
+          }
         else if (r < 0.034 && k === 'wild') {
           const mush = this.kit.models.fit(natureKey('mushrooms'), 0.22 + ((h1 >> 4) % 10) / 80, 'height', (h1 % 628) / 100);
           if (mush) {
@@ -483,6 +495,7 @@ export class Scene3D {
       const make = (src: Mesh, mat: PBRMaterial, list: number[]): void => {
         if (!list.length) return;
         const mesh = src.clone('tufts');
+        mesh.makeGeometryUnique(); // thin instance buffers live on the geometry: shared, one chunk would draw another's count
         mesh.material = mat;
         mesh.isVisible = true;
         mesh.position.y = 0;
@@ -493,7 +506,8 @@ export class Scene3D {
         mesh.parent = c.root;
       };
       c.blades.forEach((l, i) => make(blade, greens[i], l));
-      c.dots.forEach((l, i) => make(dot, petals[i], l));
+      c.dots.forEach((l, i) => make(petal, petals[i], l));
+      make(bud, heart, c.buds);
     }
   }
 
