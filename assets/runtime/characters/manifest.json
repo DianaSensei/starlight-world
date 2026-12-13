@@ -861,7 +861,7 @@
   {
    "name": "Hero_m",
    "file": "Hero_m.glb",
-   "bytes": 2234568,
+   "bytes": 2190904,
    "joints": 67,
    "clips": [
     "attack",
@@ -938,7 +938,7 @@
     "wave"
    ],
    "source": "Tripo multiview + Tripo rig, Mixamo clips retargeted, gltfpack -cc; v2 adds handslot.r and handslot.l (HANDOFF_hero-m); v3 has the 72-clip set (retarget_tripo.py 72 clips, slots.py hand bones, gltfpack -cc -kn -km)",
-   "sha256": "873f70967bf3a59075dde6358ca7855524ca6d9b31ea7a2d4d088b7b05fafab9"
+   "sha256": "a0f9f6e406eaed5499dbfe61bc77694ee76b5ecffe328f7723f2155838f9f259"
   },
   {
    "name": "Ilva",
