@@ -58,6 +58,16 @@ export function humanFactory(spec: HumanSpec): () => Character3D {
   }
   return () => {
     const kit = K();
+    if (spec.who === 'statue') {
+      // stone does not turn to greet anyone
+      const own = kit.models.fit(natureKey('own_statue'), 2.0, 'height');
+      if (own) {
+        const c = new Character3D((_, self) => (self.yaw.rotation.y = 0));
+        add(c.yaw, own.root);
+        c.collect();
+        return c;
+      }
+    }
     if (spec.who === 'player' && kit.models.has(HERO_KEY)) {
       const h = buildRig(HERO_KEY, { scale: HERO_HEIGHT, hand: 'handslot.r', weapon: spec.weapon });
       if (h) return h;
