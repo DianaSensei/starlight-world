@@ -51,6 +51,17 @@ const OWN: Record<string, string> = {
   'resources:Wood_Log_Stack': 'decor_log_stack',
   'resources:Wood_Planks_Stack_Small': 'decor_planks_stack',
   'resources:Wood_Planks_Stack_Medium': 'decor_planks_stack',
+  'halloween:pumpkin_orange_jackolantern': 'own_jackolantern',
+  'halloween:coffin': 'own_coffin',
+  'weapons:quiver': 'own_quiver',
+  'dungeon:sword_shield': 'own_sword_shield',
+  'dungeon:shelf_small_candles': 'own_shelf',
+  'dungeon:coin_stack_medium': 'own_coins',
+  'dungeon:candle_lit': 'own_candle',
+  'dungeon:bottle_A_green': 'own_bottle',
+  'resources:Iron_Nuggets': 'own_nuggets',
+  'resources:Textiles_Stack_Small': 'own_textiles',
+  'resources:Fuel_A_Barrel': 'own_fuel_barrel',
   'resources:Stone_Chunks_Large': 'own_stone_chunks',
   'resources:Stone_Bricks_Stack_Small': 'own_stone_bricks',
   'resources:Copper_Bars_Stack_Small': 'own_copper_bars',
@@ -63,18 +74,7 @@ const OWN: Record<string, string> = {
 
 /** KayKit pieces that have a model built in Blender in the `own` pack (one file, one model per node), by the pack and name of the piece they replace. */
 const OWN_NODE: Record<string, string> = {
-  'halloween:coffin': 'own_coffin',
   'halloween:skull': 'own_skull',
-  'halloween:pumpkin_orange_jackolantern': 'own_jackolantern',
-  'resources:Textiles_Stack_Small': 'own_textiles',
-  'resources:Iron_Nuggets': 'own_nuggets',
-  'resources:Fuel_A_Barrel': 'own_fuel_barrel',
-  'dungeon:bottle_A_green': 'own_bottle',
-  'dungeon:candle_lit': 'own_candle',
-  'dungeon:coin_stack_medium': 'own_coins',
-  'dungeon:shelf_small_candles': 'own_shelf',
-  'dungeon:sword_shield': 'own_sword_shield',
-  'weapons:quiver': 'own_quiver',
 };
 
 /**
