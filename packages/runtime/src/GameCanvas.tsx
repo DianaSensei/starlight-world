@@ -25,7 +25,7 @@ import { PIXEL_SCALE, nativeScale, liteByDefault, setLiteMode, type RenderQualit
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, escapeSpot, findPath, nearestOpen, walkable, pushOut, type Npc, type World } from '@starlight/sim/world/world';
-import { pickFront, onTree } from './bodyPick';
+import { pickFront, pickHull, onTree, type Hull } from './bodyPick';
 import { chooseNpc, neighbourTarget } from './focusRules';
 import { BODY_GAP, giveRoom, npcAtTile, stepNpcs } from './npcMotion';
 
@@ -145,7 +145,9 @@ interface Props {
 }
 
 /** How tall each workshop's model stands (as built in world3d/props.ts), for pointing at it; others count as 1.6. */
-const BUILDING_HEIGHT: Partial<Record<string, number>> = { anvil: 0.7, workbench: 0.95, kiln: 1.2, sawmill: 1.3, stove: 1.35, forge: 1.7, mill: 2.2 };
+const BUILDING_HEIGHT: Partial<Record<string, number>> = { anvil: 0.7, workbench: 0.95, kiln: 1.2, sawmill: 1.3, stove: 1.35, forge: 1.7, mill: 2.2, board: 1.5, beacon: 2.75, well: 1.9, coop: 1.3, barn: 1.9 };
+/** How much of its footprint a model really fills, where that is well under all of it (so it does not take clicks from a neighbour). */
+const BUILDING_FILL: Partial<Record<string, number>> = { well: 0.65 };
 
 /**
  * The game view: owns the frame loop and the player's live position. React
@@ -987,29 +989,42 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         const body = bodyTile();
         if (body) return body;
         if (best) return { x: best.x, y: best.y };
-        // Workshops: pointing at any part of the building (its footprint or its raised body) picks it.
+        // Buildings and fixtures: pointing at any part of one (its footprint or its raised body) picks it.
         // The auto-farm machine stands among the crops: pointing at its body picks it, not the tile behind it.
         // Farm soil wins over a building beside it: its raised body would cover the tiles behind.
         const under = renderer.screenToTile(mx, my);
         const onSoil = world.parcels.some((q) => Math.round(under.x) >= q.x0 && Math.round(under.x) < q.x0 + q.w && Math.round(under.y) >= q.y0 && Math.round(under.y) < q.y0 + q.h);
-        const pickables = [...world.stations, ...world.structures.filter((q) => CONTENT.building.buildables[q.kind]?.inPlot).map((q) => ({ id: q.kind, x: q.x, y: q.y }))].filter((q) => !onSoil || world.structures.some((m) => m.x === q.x && m.y === q.y && CONTENT.building.buildables[m.kind]?.inPlot));
-        for (const stn of pickables) {
-          const body = [...world.props, ...world.structures].find((q) => q.x === stn.x && q.y === stn.y);
-          if (!body || body.hidden) continue;
+        const inPlot = (q: { x: number; y: number }) => world.structures.some((m) => m.x === q.x && m.y === q.y && CONTENT.building.buildables[m.kind]?.inPlot);
+        const bodies = [
+          ...world.stations.map((q) => [...world.props, ...world.structures].find((b) => b.x === q.x && b.y === q.y)),
+          // A pen not yet built is only a faint outline on the ground: it is not raised.
+          ...world.props.filter((q) => q.kind === 'board' || q.kind === 'beacon' || q.kind === 'well' || ((q.kind === 'coop' || q.kind === 'barn') && !!q.id && !!vil?.pens[q.id]?.built)),
+          ...world.structures.filter((q) => { const b = CONTENT.building.buildables[q.kind]; return b?.inPlot || b?.waterRadius; }),
+        ];
+        const hulls: Hull<Vec2>[] = [];
+        for (const body of bodies) {
+          if (!body || body.hidden || (onSoil && !inPlot(body))) continue;
+          if (Math.abs(body.x - under.x) > 9 || Math.abs(body.y - under.y) > 9) continue;
+          const lift = (BUILDING_HEIGHT[body.kind] ?? 1.6) * ELEV_PX * getZoom();
           const pts: Vec2[] = [];
-          for (const [cx, cy] of [[body.x - 0.5, body.y - 0.5], [body.x + body.w - 0.5, body.y - 0.5], [body.x + body.w - 0.5, body.y + body.h - 0.5], [body.x - 0.5, body.y + body.h - 0.5]]) {
-            const g = renderer.tileToView(cx, cy);
-            pts.push(g, { x: g.x, y: g.y - (BUILDING_HEIGHT[body.kind] ?? 1.6) * ELEV_PX * getZoom() });
+          let depth = -Infinity;
+          const fill = BUILDING_FILL[body.kind] ?? 1;
+          const mid = { x: body.x + (body.w - 1) / 2, y: body.y + (body.h - 1) / 2 };
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            const g = renderer.tileToView(mid.x + (sx * body.w * fill) / 2, mid.y + (sy * body.h * fill) / 2);
+            pts.push(g, { x: g.x, y: g.y - lift });
+            depth = Math.max(depth, g.y);
           }
-          const hull = convexHull(pts);
-          let inside = hull.length > 2;
-          for (let i = 0; inside && i < hull.length; i++) {
-            const a = hull[i];
-            const b = hull[(i + 1) % hull.length];
-            if ((b.x - a.x) * (my - a.y) - (b.y - a.y) * (mx - a.x) < 0) inside = false;
+          const hull: Hull<Vec2> = { item: { x: body.x, y: body.y }, pts: convexHull(pts), depth };
+          // A pen turns see-through while the hero is behind it: then only its ground takes the pointer.
+          if (body.kind === 'coop' || body.kind === 'barn') {
+            const me = renderer.tileToView(player.x, player.y);
+            if (me.y < depth && pickHull([hull], me.x, me.y - 20 * getZoom())) continue;
           }
-          if (inside) return { x: stn.x, y: stn.y };
+          hulls.push(hull);
         }
+        const hit = pickHull(hulls, mx, my);
+        if (hit) return hit;
       }
       const bodyOnly = bodyTile();
       if (bodyOnly) return bodyOnly;

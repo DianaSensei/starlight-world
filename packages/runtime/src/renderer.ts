@@ -38,7 +38,7 @@ import {
   type Palette,
   type Sprite,
 } from './sprites';
-import type { World } from '@starlight/sim/world/world';
+import { CLICKABLE, type World } from '@starlight/sim/world/world';
 
 /**
  * Everything drawn flat over the 3D world (names, bubbles, marks on tiles, loot
@@ -708,9 +708,12 @@ export class Renderer {
 
     // 2. Ground-level overlays: hover tile, move target, dust.
     if (st.hover) {
-      // A workshop is a whole building: show all of its footprint as the thing that will open, not one tile of it.
-      const stn = st.world.stations.find((q) => q.x === st.hover!.x && q.y === st.hover!.y);
-      const body = stn && [...st.world.props, ...st.world.structures].find((q) => q.x === stn.x && q.y === stn.y);
+      // A building or fixture is a whole thing: show all of its footprint as what will open, not one tile of it.
+      const { x, y } = st.hover;
+      const stn = st.world.stations.find((q) => q.x === x && q.y === y);
+      const body = stn
+        ? [...st.world.props, ...st.world.structures].find((q) => q.x === stn.x && q.y === stn.y)
+        : st.world.props.find((q) => !q.hidden && CLICKABLE.includes(q.kind) && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
       if (body) this.fillFootprint(ctx, X, Y, body, 'rgba(255,209,102,0.22)', '#ffd166');
       else this.strokeTile(ctx, X, Y, st.hover, st.world.blocked[st.hover.y]?.[st.hover.x] ? 'rgba(255,120,120,0.7)' : 'rgba(255,255,255,0.6)');
     }

@@ -178,6 +178,8 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
     const waiting = pen.animals.reduce((a, x) => a + x.waiting, 0);
     return { act: `Mở ${def.name}`, info: `${pen.animals.length}/${def.capacity} con${hungry ? ` · ${hungry} đói` : ''}${waiting ? ` · ${waiting} sản phẩm` : ''}` };
   };
+  const onWell = !!hint && (v.structures.some((s) => s.x === hint.tile.x && s.y === hint.tile.y && !!CONTENT.building.buildables[s.kind]?.waterRadius)
+    || world.props.some((p) => p.kind === 'well' && !p.hidden && hint.tile.x >= p.x && hint.tile.x < p.x + p.w && hint.tile.y >= p.y && hint.tile.y < p.y + p.h));
   const gate = hint && !hint.monster ? gateAt(world, hint.tile.x, hint.tile.y) : undefined;
   const text: Hint | null = !hint
     ? null
@@ -197,6 +199,8 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
       ? pondHint()
       : res
       ? { act: `Nói chuyện với ${res.name}`, info: res.job }
+      : onWell
+      ? { act: 'Múc nước ở giếng', info: 'đổ đầy bình tưới' }
       : at(world.beacon)
         ? { act: 'Xem ngọn đèn cổ', info: 'nét khắc dưới nền đá' }
         : at(world.board)

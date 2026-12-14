@@ -29,3 +29,23 @@ export function onTree(dx: number, up: number, h: number, r: number): boolean {
   if (up >= -0.05 * h && up <= 0.4 * h && Math.abs(dx) <= 0.25 * r) return true;
   return (dx / (0.85 * r)) ** 2 + ((up - 0.6 * h) / (0.4 * h)) ** 2 <= 1;
 }
+
+/** A standing thing's outline on screen (convex, corners in turning order) and the screen y of its nearest ground corner. */
+export interface Hull<T> {
+  item: T;
+  pts: readonly { x: number; y: number }[];
+  depth: number;
+}
+
+/** The thing whose outline holds the pointer; where they overlap, the one nearest the camera. */
+export function pickHull<T>(hulls: readonly Hull<T>[], mx: number, my: number): T | null {
+  let best: Hull<T> | null = null;
+  for (const h of hulls) {
+    const inside = h.pts.length > 2 && h.pts.every((a, i) => {
+      const b = h.pts[(i + 1) % h.pts.length];
+      return (b.x - a.x) * (my - a.y) - (b.y - a.y) * (mx - a.x) >= 0;
+    });
+    if (inside && (!best || h.depth > best.depth)) best = h;
+  }
+  return best?.item ?? null;
+}
