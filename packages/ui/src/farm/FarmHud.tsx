@@ -653,27 +653,31 @@ export function WorkshopDialog({
       width={WIDTH.large}
       onClose={onClose}
     >
-      {/* Slots: one slim row each, always shown (empty or working), same columns top to bottom. */}
-      <div style={{ display: 'grid', gap: 3 }}>
+      {/* Slots side by side: a number, what it is making and how long is left. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6 }}>
         {Array.from({ length: slots }, (_, i) => {
           const job = st.queue[i];
           const rc = job ? C.recipeById.get(job.recipe) : undefined;
           const pct = job && rc ? (1 - job.leftMs / (rc.minutes * 60_000)) * 100 : 0;
           return (
-            <div key={i} style={{ display: 'grid', gridTemplateColumns: '18px 140px 1fr 52px', gap: 8, alignItems: 'center', height: 28, padding: '0 8px', borderRadius: 7, background: job ? '#2c2618' : '#221e19', fontSize: 12.5 }}>
-              <span style={{ color: '#8a8272', fontFamily: mono, fontSize: 11 }}>{i + 1}</span>
-              {job && rc ? (
-                <>
-                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    <ItemIcon k={rc.output} size={14} /> {itemName(rc.output, C)}
-                  </span>
-                  <span style={{ display: 'block', height: 6, borderRadius: 3, background: '#15120f', overflow: 'hidden' }}>
-                    <span style={{ display: 'block', height: '100%', width: `${pct}%`, background: '#ffd166', transition: 'width 900ms linear' }} />
-                  </span>
-                  <span style={{ fontFamily: mono, fontSize: 11, color: '#bfb6a3', textAlign: 'right' }}>{fmtMinutesShort(job.leftMs / 60_000)}</span>
-                </>
-              ) : (
-                <span style={{ gridColumn: '2 / 5', color: '#5d564a', fontSize: 11.5 }}>trống</span>
+            <div key={i} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, minWidth: 0, height: 36, padding: '0 8px', borderRadius: 8, background: job ? '#2c2618' : '#221e19', fontSize: 12.5 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <span style={{ color: '#8a8272', fontFamily: mono, fontSize: 11 }}>{i + 1}</span>
+                {job && rc ? (
+                  <>
+                    <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <ItemIcon k={rc.output} size={14} /> {itemName(rc.output, C)}
+                    </span>
+                    <span style={{ fontFamily: mono, fontSize: 11, color: '#bfb6a3' }}>{fmtMinutesShort(job.leftMs / 60_000)}</span>
+                  </>
+                ) : (
+                  <span style={{ color: '#5d564a', fontSize: 11.5 }}>trống</span>
+                )}
+              </span>
+              {job && rc && (
+                <span style={{ display: 'block', height: 4, borderRadius: 2, background: '#15120f', overflow: 'hidden' }}>
+                  <span style={{ display: 'block', height: '100%', width: `${pct}%`, background: '#ffd166', transition: 'width 900ms linear' }} />
+                </span>
               )}
             </div>
           );
@@ -722,7 +726,7 @@ export function WorkshopDialog({
       <div style={{ marginTop: 10 }}>
         <Browser
           layout="cards"
-          rows={2}
+          rows={5}
           entries={C.recipes
             .filter((rc) => rc.station === station && whenOk(v, rc.when, C))
             .map((rc) => {
