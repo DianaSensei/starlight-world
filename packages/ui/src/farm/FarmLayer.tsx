@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameFx, SkillStatus } from '@starlight/runtime/GameCanvas';
 import { nodeAt, type VillageState } from '@starlight/sim/village';
 import { gateAt, pondAt } from '@starlight/sim/world/world';
-import { canBuildAt, placement } from '@starlight/sim/world/building';
+import { placement } from '@starlight/sim/world/building';
 import type { Vec2 } from '@starlight/sim/data/model';
 import { chip, ON_FILL, panel } from '../ItemTooltip';
 import { AutoFarmDialog, VitalsPanel, ClockBar, hoverHint, HoverHint, KeyCap, type Hint, LandDialog, SeedBar, WorkshopDialog } from './FarmHud';
@@ -114,6 +114,8 @@ interface Props {
   onToggleFullMap(): void;
   buildOpen: boolean;
   placing: string | null;
+  /** Whether it fits where its ghost is drawn (from the canvas; null = no ghost yet). */
+  placeCheck: { ok: boolean; reason: string } | null;
   onToggleBuild(): void;
   onStartPlacing(what: string | null): void;
   /** `confirmed`: the caller already asked (the workshop dialog has its own confirm). */
@@ -141,7 +143,7 @@ interface Props {
  * the village store itself, so the per-second tick re-renders only this layer,
  * not the whole game screen.
  */
-export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell, landPlot, onLand, onCloseLand, world, workshop, onQueue, onCollect, onUpgradeStation, onUpgradeTool, onCancelJob, onCloseWorkshop, onEat, social, onEquip, onUnequip, onStorySeen, onEnhance, onDismantle, onLearnSkill, onSetHotbar, skillsRef, showStatus, onToggleStatus, showGoals, showMap, onToggleGoals, bagOpen, onToggleBag, sheetOpen, onToggleSheet, codexOpen, onToggleCodex, mapOpen, onToggleFullMap, buildOpen, placing, onToggleBuild, onStartPlacing, onDemolish, fishPhase, tuned, topRight, machine, onMachine, onCloseMachine }: Props) {
+export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell, landPlot, onLand, onCloseLand, world, workshop, onQueue, onCollect, onUpgradeStation, onUpgradeTool, onCancelJob, onCloseWorkshop, onEat, social, onEquip, onUnequip, onStorySeen, onEnhance, onDismantle, onLearnSkill, onSetHotbar, skillsRef, showStatus, onToggleStatus, showGoals, showMap, onToggleGoals, bagOpen, onToggleBag, sheetOpen, onToggleSheet, codexOpen, onToggleCodex, mapOpen, onToggleFullMap, buildOpen, placing, placeCheck, onToggleBuild, onStartPlacing, onDemolish, fishPhase, tuned, topRight, machine, onMachine, onCloseMachine }: Props) {
   const v = useVillageState(api);
   const vw = useViewportWidth();
   const compact = vw < 1240;
@@ -213,7 +215,8 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell
         )}
       </div>
       <SeedBar v={v} selected={selectedSeed} onSelect={onSelectSeed} onEat={onEat} onEquip={onEquip} open={bagOpen} onClose={onToggleBag} />
-      {hint && text && <HoverHint hint={text} x={hint.x} y={hint.y} keyboard={!!hint.keyboard} />}
+      {/* While placing, E puts the thing down: an action prompt here would say otherwise. */}
+      {hint && text && !placing && <HoverHint hint={text} x={hint.x} y={hint.y} keyboard={!!hint.keyboard} />}
       {machine && <AutoFarmDialog v={v} id={machine} onAct={onMachine} onClose={onCloseMachine} />}
       {landPlot && <LandDialog v={v} plotId={landPlot} onAction={onLand} onClose={onCloseLand} />}
       {workshop && (
@@ -267,7 +270,7 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell
         <ToolButton icon="target" label="Mục tiêu" k="G" on={showGoals} onClick={onToggleGoals} title={showGoals ? 'Ẩn mục tiêu (G)' : 'Hiện mục tiêu (G)'} />
       </div>
       {buildOpen && <BuildDrawer v={v} starting={world.props.filter((p) => CONTENT.building.defaults?.[p.kind] && !(v.removedProps ?? []).includes(`${p.kind}@${p.x},${p.y}`)).map((p) => ({ id: `prop:${p.kind}@${p.x},${p.y}`, what: p.kind, label: CONTENT.building.defaults![p.kind].name, extra: `(${p.x}, ${p.y})` }))} placing={placing} onSelect={onStartPlacing} onDemolish={onDemolish} onClose={onToggleBuild} />}
-      {placing && <PlacingBanner what={placing} reason={placing !== '__demolish' && hint ? canBuildAt(world, v, placing, hint.tile.x, hint.tile.y, placement.rot) : null} />}
+      {placing && <PlacingBanner what={placing} reason={placeCheck} />}
       {showMap && <MiniMap v={v} world={world} poll={skillsRef as never}>{topRight}</MiniMap>}
       {mapOpen && <FullMap v={v} world={world} poll={skillsRef as never} onClose={onToggleFullMap} />}
       {codexOpen && <CodexDialog v={v} onClose={onToggleCodex} />}
