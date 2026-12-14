@@ -30,8 +30,8 @@ import { autoInterval } from '@starlight/sim/fishing';
 import { timeOf } from '@starlight/sim/clock';
 import { KeyCap, sellable, SmallButton } from './FarmHud';
 import { itemGlyph } from './icons';
-import { drawerPlace, Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList, useViewportWidth } from './ui';
-import { Card, ActionButton, Browser, Coin, Detail, GameWindow, Heading, Hint, Line, Need, Purse, Tabs, WIDTH } from './Window';
+import { Chip, ItemIcon, Section, PagedList, useViewportWidth } from './ui';
+import { Drawer, Card, ActionButton, Browser, Coin, Detail, GameWindow, Heading, Hint, Line, Need, Purse, Tabs, WIDTH } from './Window';
 import { BarterPane, BuyPane, SellPane } from './TradePanes';
 import { openPuzzles } from '@starlight/sim/puzzle';
 import { useDraggable } from './useDraggable';
@@ -1606,13 +1606,7 @@ export function SkillBar({
  * it straight onto the map. It stays open beside the game, so you can keep building.
  */
 export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish, onClose }: { v: VillageState; /** Buildings that stood from the start and can be pulled down. */ starting?: { id: string; what: string; label: string; extra: string }[]; placing: string | null; onSelect(what: string | null): void; onDemolish(what: string, id?: string): void; onClose?(): void }) {
-  // A short window gets fewer rows and no search box, so the whole panel still fits without scrolling.
-  const short = window.innerHeight < 700;
-  const COLS = 2;
-  const ROWS = short ? 2 : 4;
-  const [cat, setCat] = useState('all');
-  const [page, setPage] = useState(0);
-  const [q, setQ] = useState('');
+  const [cat, setCat] = useState<'all' | 'farm' | 'work' | 'road' | 'deco' | 'mine'>('all');
   const [hover, setHover] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const have = (k: string) => (k === 'gold' ? v.gold : (v.items[k] ?? 0));
@@ -1636,64 +1630,63 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish, o
     { id: 'deco', icon: '🪑', label: 'Trang trí', has: (w) => ['fence', 'lamp', 'bench', 'flowers'].includes(w) },
     { id: 'mine', icon: '🏗️', label: 'Của bạn', has: () => false },
   ];
-  const needle = q.trim().toLowerCase();
   const can = (r: Row) => !r.built && Object.entries(r.cost).every(([k, n]) => have(k) >= n);
-  const list: (Row | (typeof mine)[number])[] = cat === 'mine' ? mine.filter((m) => !needle || m.label.toLowerCase().includes(needle)) : rows.filter((r) => (CATS.find((c) => c.id === cat) ?? CATS[0]).has(r.what) && (!needle || r.name.toLowerCase().includes(needle))).sort((a, b) => Number(can(b)) - Number(can(a)));
-  const per = COLS * ROWS;
-  const pages = Math.max(1, Math.ceil(list.length / per));
-  const at = Math.min(page, pages - 1);
-  const shown = list.slice(at * per, (at + 1) * per);
   const info = cat === 'mine' ? null : rows.find((r) => r.what === (hover ?? placing));
   const pickedMine = cat === 'mine' ? mine.find((m) => m.key === pick) : null;
-  const btn = (off: boolean): CSSProperties => ({ width: 28, height: 28, padding: 0, border: 'none', borderRadius: 6, background: '#2a241c', color: off ? '#4a4237' : '#e8e2d4', fontSize: 14, cursor: off ? 'default' : 'pointer', fontFamily: 'inherit' });
+  const cards = (needle: string) => {
+    if (cat === 'mine')
+      return mine.filter((m) => !needle || plainName(m.label).includes(needle)).map((m) => <Card key={m.key} e={{ name: m.label, icon: m.icon, price: m.extra, priceColor: '#9a917f' }} selected={pick === m.key} onClick={() => setPick(pick === m.key ? null : m.key)} />);
+    const has = (CATS.find((c) => c.id === cat) ?? CATS[0]).has;
+    return rows
+      .filter((r) => has(r.what) && (!needle || plainName(r.name).includes(needle)))
+      .sort((a, b) => Number(can(b)) - Number(can(a)))
+      .map((it) => {
+        const ok = can(it);
+        return (
+          <Card
+            key={it.what}
+            e={{ name: it.name, icon: it.icon, dim: !ok, price: it.built ? '✓ đã có' : ok ? 'đủ liệu' : 'thiếu liệu', priceColor: it.built || ok ? '#9fe39a' : '#8a8272' }}
+            selected={placing === it.what}
+            draggable
+            onMouseEnter={() => setHover(it.what)}
+            onMouseLeave={() => setHover(null)}
+            onFocus={() => setHover(it.what)}
+            onDragStart={(e) => {
+              e.dataTransfer.setData('text/x-build', it.what);
+              e.dataTransfer.effectAllowed = 'copy';
+              onSelect(it.what); // the ghost follows the pointer over the map
+            }}
+            onClick={() => onSelect(placing === it.what ? null : it.what)}
+          />
+        );
+      });
+  };
   return (
-    <div style={{ ...panel, position: 'absolute', ...drawerPlace(), width: 364, padding: 10, boxSizing: 'border-box', zIndex: 8, display: 'flex', flexDirection: 'column', gap: 8 }} data-hud="build">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
-        <b style={{ fontSize: 14, color: '#ffd166', marginRight: 'auto' }}>🔨 Xây dựng</b>
-        <KeyCap>K</KeyCap>
-        {onClose && (
-          <button type="button" aria-label="Đóng" title="Đóng (K)" onClick={onClose} style={{ ...btn(false), background: '#4a2f28' }}>
-            ✕
-          </button>
-        )}
-      </div>
-      <div style={{ flex: 'none', marginBottom: -12 }}>
-        <Tabs<Cat> stack tabs={CATS} value={cat as Cat} onChange={(id) => (setCat(id), setPage(0), setPick(null))} />
-      </div>
-      {!short && <input aria-label="Tìm theo tên" placeholder="🔍 Tìm theo tên…" value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} onKeyDown={(e) => e.stopPropagation()} style={{ flex: 'none', background: '#100e0b', border: 'none', borderRadius: 7, color: '#e8e2d4', fontFamily: 'inherit', fontSize: 12, padding: '5px 9px', outline: 'none', minWidth: 0 }} />}
-      <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${ROWS}, 54px)`, gap: 6 }}>
-        {shown.length === 0 && <span style={{ ...muted, fontSize: 12, gridColumn: '1 / -1' }}>{needle ? 'Không thấy món nào tên như vậy.' : 'Chưa có công trình nào.'}</span>}
-        {shown.map((it) => {
-          if ('key' in it) return <Card key={it.key} e={{ name: it.label, icon: it.icon, price: it.extra, priceColor: '#9a917f' }} selected={pick === it.key} onClick={() => setPick(pick === it.key ? null : it.key)} />;
-          const ok = can(it);
-          return (
-            <Card
-              key={it.what}
-              e={{ name: it.name, icon: it.icon, dim: !ok, price: it.built ? '✓ đã có' : ok ? 'đủ liệu' : 'thiếu liệu', priceColor: it.built || ok ? '#9fe39a' : '#8a8272' }}
-              selected={placing === it.what}
-              draggable
-              onMouseEnter={() => setHover(it.what)}
-              onMouseLeave={() => setHover(null)}
-              onFocus={() => setHover(it.what)}
-              onDragStart={(e) => {
-                e.dataTransfer.setData('text/x-build', it.what);
-                e.dataTransfer.effectAllowed = 'copy';
-                onSelect(it.what); // the ghost follows the pointer over the map
-              }}
-              onClick={() => onSelect(placing === it.what ? null : it.what)}
-            />
-          );
-        })}
-      </div>
-      {/* What the pointer is on: its size, what it does and what it costs (red = missing). Always this tall. */}
-      <div data-build-info="" style={{ flex: 'none', height: short ? 100 : 124, overflowY: 'auto', boxSizing: 'border-box', background: '#14110d', borderRadius: 10, padding: '8px 10px', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {info ? (
+    <Drawer
+      hud="build"
+      icon="🔨"
+      title="Xây dựng"
+      right={<KeyCap>K</KeyCap>}
+      closeKey="K"
+      onClose={onClose}
+      tabs={CATS}
+      tab={cat}
+      onTab={(id) => (setCat(id), setPick(null))}
+      cards={cards}
+      empty="Chưa có công trình nào."
+      footer={
+        <button type="button" aria-pressed={placing === '__demolish'} title={`Dỡ nhanh: bấm công trình trên bản đồ để dỡ (trả ${pct}%)`} onClick={() => onSelect(placing === '__demolish' ? null : '__demolish')} style={{ height: 28, padding: '0 10px', border: 'none', borderRadius: 6, color: '#e8e2d4', fontFamily: 'inherit', fontSize: 12, cursor: 'pointer', background: placing === '__demolish' ? '#6a3a2a' : '#2a241c' }}>
+          🧹 Dỡ nhanh
+        </button>
+      }
+      info={
+        info ? (
           <>
             <div>
               <b style={{ color: '#ffd166' }}>{info.name}</b> <span style={{ color: '#8a8272' }}>{info.w}×{info.h} ô</span>
             </div>
-            <div style={{ color: '#bfb6a3', lineHeight: 1.4 }}>{info.text}</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', marginTop: 'auto' }}>
+            <div style={{ color: '#bfb6a3', lineHeight: 1.4, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>{info.text}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', marginTop: 'auto', flex: 'none' }}>
               {Object.entries(info.cost).map(([k, n]) => (
                 <span key={k} style={{ color: have(k) >= n ? '#9fe39a' : '#ff8a7a', whiteSpace: 'nowrap' }}>
                   {k === 'gold' ? <Coin n={n} /> : <><ItemIcon k={k} size={12} /> {n} {itemName(k, C)}</>} <span style={{ opacity: 0.7 }}>({have(k)})</span>
@@ -1713,19 +1706,14 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish, o
           </>
         ) : (
           <span style={{ color: '#8a8272', lineHeight: 1.45 }}>{cat === 'mine' ? 'Bấm một công trình của bạn để dỡ.' : 'Bấm một món rồi bấm đất, hoặc kéo thẳng ra bản đồ. Giữ chuột kéo để đặt liền.'}</span>
-        )}
-      </div>
-      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, fontFamily: mono, fontSize: 11, color: '#bfb6a3' }}>
-        <button type="button" aria-pressed={placing === '__demolish'} title={`Dỡ nhanh: bấm công trình trên bản đồ để dỡ (trả ${pct}%)`} onClick={() => onSelect(placing === '__demolish' ? null : '__demolish')} style={{ ...btn(false), width: 'auto', padding: '0 10px', marginRight: 'auto', fontSize: 12, background: placing === '__demolish' ? '#6a3a2a' : '#2a241c' }}>
-          🧹 Dỡ nhanh
-        </button>
-        <button type="button" aria-label="Trang trước" title="Trang trước" disabled={at === 0} onClick={() => setPage(at - 1)} style={btn(at === 0)}>‹</button>
-        {at + 1}/{pages}
-        <button type="button" aria-label="Trang sau" title="Trang sau" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} style={btn(at >= pages - 1)}>›</button>
-      </div>
-    </div>
+        )
+      }
+    />
   );
 }
+
+/** Lower case without accents, to match what is typed. */
+const plainName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 /**
  * The combat tab: the hotbar slots on top, the learned skills below as icons with their level.

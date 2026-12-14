@@ -3,49 +3,67 @@
  * with its unfound slots blank; the others list the clues found and a hint for the next one.
  * Below sit the three things your choices have added up to: what Lira was taught, what you left behind, who trusts you.
  */
-import { useState } from 'react';
+import { KeyCap } from './FarmHud';
 import { CONTENT as C } from '@starlight/content/content';
 import type { VillageState } from '@starlight/sim/village';
-import { GameWindow } from './Window';
+import { Browser, GameWindow, WIDTH } from './Window';
 
 export const foundCount = (v: VillageState, mystery: string): number => (C.investigation.mysteries.find((m) => m.id === mystery)?.clues ?? []).filter((c) => v.clues?.[c.id] !== undefined).length;
 
 export function InvestigationBook({ v, onClose }: { v: VillageState; onClose(): void }) {
-  const [tab, setTab] = useState(C.investigation.mysteries[0]?.id ?? '');
-  const m = C.investigation.mysteries.find((x) => x.id === tab);
-  if (!m) return null;
-  const found = foundCount(v, m.id);
-  const total = m.total ?? m.clues.length;
-  return (
-    <GameWindow icon="🔎" title="Sổ điều tra" subtitle={`Đã tìm ${found}/${total} mảnh`} width={520} onClose={onClose}>
-      <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
-        {C.investigation.mysteries.map((x) => (
-          <button key={x.id} role="tab" aria-selected={x.id === tab} type="button" onClick={() => setTab(x.id)} style={{ background: x.id === tab ? '#4a3a1c' : '#2a2418', color: x.id === tab ? '#fff3c4' : '#c8bfa8', border: 'none', borderRadius: 8, padding: '5px 10px', fontFamily: 'inherit', fontSize: 12, cursor: 'pointer' }}>
-            {x.title} {foundCount(v, x.id)}/{x.total ?? x.clues.length}
-          </button>
-        ))}
-      </div>
-      <div style={{ fontSize: 12, color: '#9a917f', marginBottom: 8, lineHeight: 1.5 }}>{m.intro}</div>
-      <div style={{ display: 'grid', gap: 5 }}>
-        {m.clues.map((c) => {
-          const has = v.clues?.[c.id] !== undefined;
-          return (
-            <div key={c.id} style={{ background: '#2a2418', borderRadius: 8, padding: '6px 10px', fontSize: 13, lineHeight: 1.5, color: has ? '#f1e6c8' : '#7a7264' }}>
-              {has ? c.text : `? ${c.hint ?? 'Chưa tìm thấy.'}`}
+  const all = C.investigation.mysteries;
+  if (!all.length) return null;
+  const totalOf = (m: (typeof all)[number]) => m.total ?? m.clues.length;
+  const found = all.reduce((a, m) => a + foundCount(v, m.id), 0);
+  /** One mystery: what it asks, then a line per clue, found or still hidden. */
+  const detail = (id: string) => {
+    const m = all.find((x) => x.id === id)!;
+    const line = { background: '#211c16', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, lineHeight: 1.5 };
+    return (
+      <>
+        <b style={{ color: '#ffd166', fontSize: 14 }}>{m.title}</b>
+        <div style={{ fontSize: 12, color: '#9a917f', lineHeight: 1.5 }}>{m.intro}</div>
+        <div style={{ display: 'grid', gap: 4 }}>
+          {m.clues.map((c) => {
+            const has = v.clues?.[c.id] !== undefined;
+            return (
+              <div key={c.id} style={{ ...line, color: has ? '#f1e6c8' : '#7a7264' }}>
+                {has ? c.text : `? ${c.hint ?? 'Chưa tìm thấy.'}`}
+              </div>
+            );
+          })}
+          {Array.from({ length: Math.max(0, totalOf(m) - m.clues.length) }, (_, i) => (
+            <div key={`blank${i}`} style={{ ...line, color: '#5a5444' }}>
+              ▢ Chưa tìm thấy mảnh nào ở đây
             </div>
-          );
+          ))}
+        </div>
+      </>
+    );
+  };
+  const extra = [
+    v.story.values && Object.keys(v.story.values).length > 0 && `Điều bạn dạy Lira: ${Object.entries(v.story.values).map(([k, n]) => `${k} ${n}`).join(' · ')}`,
+    v.story.flags?.rook_met === 'help' && 'Đồng hành: Rook (+15% vàng khi hạ quái, ném dao vào quái gần bạn mỗi 5 giây)',
+    v.story.rep && Object.keys(v.story.rep).length > 0 && `Danh tiếng: ${Object.entries(v.story.rep).map(([k, n]) => `${k} ${n}`).join(' · ')}`,
+  ].filter(Boolean) as string[];
+  return (
+    <GameWindow icon="🔎" title="Sổ điều tra" subtitle={`Đã tìm ${found}/${all.reduce((a, m) => a + totalOf(m), 0)} mảnh`} right={<KeyCap>O</KeyCap>} width={WIDTH.large} onClose={onClose}>
+      <Browser
+        layout="list"
+        rows={8}
+        entries={all.map((m) => {
+          const got = foundCount(v, m.id);
+          return { id: m.id, name: m.title, icon: got >= totalOf(m) ? '✓' : got ? '🔎' : '▢', dim: !got, mark: <span style={{ fontSize: 11, color: got ? '#9fe39a' : '#8a8272' }}>{got}/{totalOf(m)}</span> };
         })}
-        {Array.from({ length: Math.max(0, total - m.clues.length) }, (_, i) => (
-          <div key={`blank${i}`} style={{ background: '#211c12', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: '#5a5444' }}>
-            ▢ Chưa tìm thấy mảnh nào ở đây
-          </div>
-        ))}
-      </div>
-      <div style={{ marginTop: 10, display: 'grid', gap: 3, fontSize: 12, color: '#c8bfa8' }}>
-        {v.story.values && Object.keys(v.story.values).length > 0 && <div>Điều bạn dạy Lira: {Object.entries(v.story.values).map(([k, n]) => `${k} ${n}`).join(' · ')}</div>}
-        {v.story.flags?.rook_met === 'help' && <div>Đồng hành: Rook (+15% vàng khi hạ quái, ném dao vào quái gần bạn mỗi 5 giây)</div>}
-        {v.story.rep && Object.keys(v.story.rep).length > 0 && <div>Danh tiếng: {Object.entries(v.story.rep).map(([k, n]) => `${k} ${n}`).join(' · ')}</div>}
-      </div>
+        detail={detail}
+      />
+      {extra.length > 0 && (
+        <div style={{ marginTop: 10, display: 'grid', gap: 3, fontSize: 12, color: '#c8bfa8' }}>
+          {extra.map((t) => (
+            <div key={t}>{t}</div>
+          ))}
+        </div>
+      )}
     </GameWindow>
   );
 }

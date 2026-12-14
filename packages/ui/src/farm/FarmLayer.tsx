@@ -4,10 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameFx, SkillStatus } from '@starlight/runtime/GameCanvas';
 import { nodeAt, type VillageState } from '@starlight/sim/village';
 import { gateAt, pondAt } from '@starlight/sim/world/world';
-import { placement } from '@starlight/sim/world/building';
 import type { Vec2 } from '@starlight/sim/data/model';
 import { chip, ON_FILL, panel } from '../ItemTooltip';
-import { AutoFarmDialog, VitalsPanel, ClockBar, hoverHint, HoverHint, KeyCap, type Hint, LandDialog, SeedBar, WorkshopDialog } from './FarmHud';
+import { PLAYER_CARD_W, AutoFarmDialog, VitalsPanel, ClockBar, hoverHint, HoverHint, KeyCap, type Hint, LandDialog, SeedBar, WorkshopDialog } from './FarmHud';
 import type { World } from '@starlight/sim/world/world';
 import { CONTENT } from '@starlight/content/content';
 import { dayIndexOf } from '@starlight/sim/clock';
@@ -206,10 +205,15 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell
       <SkillBarLive v={v} skillsRef={skillsRef} />
       {/* The goal chip and the status panel stack, so a chip that opens pushes the panel down instead of covering it. Each can be dragged. */}
       <div style={{ position: 'absolute', left: 12, top: vw < 720 ? 154 : 112, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
+        {/* Switches for the two panels below, right where they appear. */}
+        <div style={{ display: 'flex', gap: 6, width: PLAYER_CARD_W, pointerEvents: 'auto' }} data-hud="panels">
+          <PanelToggle icon="target" label="Mục tiêu" k="G" on={showGoals} onClick={onToggleGoals} title={showGoals ? 'Ẩn mục tiêu (G)' : 'Hiện mục tiêu (G)'} />
+          <PanelToggle icon="chart" label="Tình hình" k="I" on={showStatus} dot={!showStatus && hasStatusAlerts(v)} onClick={onToggleStatus} title={showStatus ? 'Ẩn bảng Tình hình (I)' : 'Hiện bảng Tình hình (I)'} />
+        </div>
         {showGoals && <PlayerPanel v={v} world={world} poll={skillsRef as never} />}
         {/* Scrolls rather than reach down into the skill bar. */}
         {showStatus && (
-          <div style={{ maxHeight: 'max(120px, calc(100vh - 340px))', overflowY: 'auto', pointerEvents: 'auto' }}>
+          <div style={{ maxHeight: 'max(120px, calc(100vh - 380px))', overflowY: 'auto', pointerEvents: 'auto' }}>
             <StatusPanel v={v} compact={compact} />
           </div>
         )}
@@ -259,15 +263,14 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell
         />
       )}
       {social.boardOpen && <BoardDialog v={v} onDeliver={social.onDeliver} onClaim={social.onClaimTask} onTrade={social.onOpenTrade} onClose={social.onCloseBoard} />}
-      {/* Toolbar, bottom right: five 28 px buttons, each with its key. The character sheet opens from the avatar (C). */}
+      {/* Bottom right: only the things that open a window, one at a time. The two beside the game come first. */}
       <div style={{ position: 'absolute', right: 12, bottom: 12, display: 'flex', gap: 4, zIndex: 8 }} data-hud="toolbar">
         <ToolButton icon="bag" label="Túi" k="B" on={bagOpen} onClick={onToggleBag} title={bagOpen ? 'Đóng túi đồ (B)' : 'Mở túi đồ (B)'} />
         <ToolButton icon="hammer" label="Xây" k="K" on={buildOpen || !!placing} onClick={onToggleBuild} title={buildOpen ? 'Đóng Xây dựng (K)' : 'Xây dựng (K)'} />
+        <span aria-hidden style={{ width: 2, margin: '8px 3px', borderRadius: 1, background: '#8f867655' }} />
         <ToolButton icon="book" label="Sổ tay" k="N" on={codexOpen} onClick={onToggleCodex} title={codexOpen ? 'Đóng Sổ tay (N)' : 'Sổ tay vật phẩm, quái vật (N)'} />
-        <ToolButton icon="chart" label="Tình hình" k="I" dot={!showStatus && hasStatusAlerts(v)} on={showStatus} onClick={onToggleStatus} title={showStatus ? 'Ẩn bảng Tình hình (I)' : 'Hiện bảng Tình hình (I)'} />
         <ToolButton icon="flag" label="Phe" k="Y" on={social.factionOpen} onClick={social.onToggleFaction} title="Phe phái (Y)" />
         <ToolButton icon="search" label="Điều tra" k="O" on={social.bookOpen} onClick={social.onToggleBook} title="Sổ điều tra (O)" />
-        <ToolButton icon="target" label="Mục tiêu" k="G" on={showGoals} onClick={onToggleGoals} title={showGoals ? 'Ẩn mục tiêu (G)' : 'Hiện mục tiêu (G)'} />
       </div>
       {buildOpen && <BuildDrawer v={v} starting={world.props.filter((p) => CONTENT.building.defaults?.[p.kind] && !(v.removedProps ?? []).includes(`${p.kind}@${p.x},${p.y}`)).map((p) => ({ id: `prop:${p.kind}@${p.x},${p.y}`, what: p.kind, label: CONTENT.building.defaults![p.kind].name, extra: `(${p.x}, ${p.y})` }))} placing={placing} onSelect={onStartPlacing} onDemolish={onDemolish} onClose={onToggleBuild} />}
       {placing && <PlacingBanner what={placing} reason={placeCheck} />}
@@ -286,6 +289,18 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell
       {social.scene && <StoryScene key={social.scene} v={v} dialogue={social.scene} onChoose={social.onChoose} onClose={social.onCloseScene} />}
       {social.journalOpen && <JournalDialog v={v} onClose={social.onCloseJournal} />}
     </>
+  );
+}
+
+/** Shows or hides a panel of the HUD: a slim chip with its key, lit while the panel is up. */
+function PanelToggle({ icon, label, k, on, onClick, title, dot }: { icon: IconName; label: string; k: string; on: boolean; onClick(): void; title: string; dot?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} title={title} aria-pressed={on} style={{ ...chip, flex: 1, minWidth: 0, height: 30, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', fontFamily: 'inherit', fontSize: 12, cursor: 'pointer', color: on ? '#ffd166' : '#bfb6a3', background: on ? ON_FILL : chip.background }}>
+      <Icon name={icon} size={15} color={on ? '#ffd166' : '#e8e2d4'} />
+      <span style={{ marginRight: 'auto', whiteSpace: 'nowrap' }}>{label}</span>
+      {dot && <span title="Có việc đang chờ" style={{ width: 8, height: 8, borderRadius: 4, background: '#ff5249' }} />}
+      <span aria-hidden style={{ fontFamily: 'monospace', fontSize: 10, color: '#8f8676' }}>{k}</span>
+    </button>
   );
 }
 

@@ -1,10 +1,11 @@
 import { type ButtonHTMLAttributes, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { VillageState } from '@starlight/sim/village';
 import { GAME_MONO } from '../fonts';
+import { panel } from '../ItemTooltip';
 import { DialogShell } from './DialogShell';
 import { itemInfo } from './itemInfo';
 import { RARITY_COLOR, RARITY_NAME } from './rarity';
-import { ItemIcon, ItemSlot } from './ui';
+import { drawerPlace, ItemIcon, ItemSlot } from './ui';
 
 /**
  * The one frame every in-game window uses: a title bar (icon, name, gold, ✕) over the body. Windows that are about
@@ -54,6 +55,73 @@ export function Tabs<T extends string>({ tabs, value, onChange, end, stack }: { 
         })}
       </div>
       {end && <span style={{ marginLeft: 'auto', paddingBottom: 4 }}>{end}</span>}
+    </div>
+  );
+}
+
+/** How tall a drawer can be: rows of cards that fit the window, and the height of the box under them. */
+function drawerSize(height = window.innerHeight) {
+  const rows = height >= 780 ? 4 : height >= 700 ? 3 : 2;
+  return { rows, info: rows === 2 ? 104 : 132, search: rows > 2 };
+}
+
+/**
+ * The panel that stays beside the game (bag, build): header, tabs, search, a page of cards, the chosen or pointed-at
+ * thing underneath, then actions and the pager. Every part has a fixed height, so nothing moves under the pointer.
+ */
+export function Drawer<T extends string>({ hud, icon, title, right, closeKey, onClose, tabs, tab, onTab, cards, empty, info, footer }: {
+  hud: string;
+  icon: ReactNode;
+  title: string;
+  right?: ReactNode;
+  closeKey: string;
+  onClose?(): void;
+  tabs: { id: T; icon: ReactNode; label: string }[];
+  tab: T;
+  onTab(id: T): void;
+  /** The cards to show for what is typed in the search box (already filtered by the tab). */
+  cards(needle: string): ReactNode[];
+  empty: ReactNode;
+  info: ReactNode;
+  footer?: ReactNode;
+}) {
+  const [page, setPage] = useState(0);
+  const [q, setQ] = useState('');
+  const size = drawerSize();
+  const all = cards(size.search ? plain(q.trim()) : '');
+  const per = 2 * size.rows;
+  const pages = Math.max(1, Math.ceil(all.length / per));
+  const at = Math.min(page, pages - 1);
+  return (
+    <div data-hud={hud} style={{ ...panel, position: 'absolute', ...drawerPlace(), width: 364, maxWidth: 'calc(100% - 24px)', padding: 10, boxSizing: 'border-box', zIndex: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
+        <b style={{ fontSize: 14, color: gold, marginRight: 'auto' }}>
+          <span aria-hidden>{icon}</span> {title}
+        </b>
+        {right}
+        {onClose && (
+          <button type="button" aria-label="Đóng" title={`Đóng (${closeKey})`} onClick={onClose} style={{ ...pageBtn(false), width: 28, height: 28, background: '#4a2f28' }}>
+            ✕
+          </button>
+        )}
+      </div>
+      <div style={{ flex: 'none', marginBottom: -12 }}>
+        <Tabs<T> stack tabs={tabs} value={tab} onChange={(id) => (onTab(id), setPage(0))} />
+      </div>
+      {size.search && <input aria-label="Tìm theo tên" placeholder="🔍 Tìm theo tên…" value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} onKeyDown={(e) => e.stopPropagation()} style={{ flex: 'none', background: '#100e0b', border: 'none', borderRadius: 7, color: '#e8e2d4', fontFamily: 'inherit', fontSize: 12, padding: '5px 9px', outline: 'none', minWidth: 0 }} />}
+      <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateRows: `repeat(${size.rows}, 54px)`, gap: 6 }}>
+        {all.length === 0 && <span style={{ color: muted, fontSize: 12, gridColumn: '1 / -1' }}>{q.trim() ? 'Không thấy món nào tên như vậy.' : empty}</span>}
+        {all.slice(at * per, (at + 1) * per)}
+      </div>
+      <div data-drawer-info="" style={{ flex: 'none', height: size.info, overflow: 'hidden', boxSizing: 'border-box', background: '#14110d', borderRadius: 10, padding: '8px 10px', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {info}
+      </div>
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, fontFamily: GAME_MONO, fontSize: 11, color: '#bfb6a3', minHeight: 28 }}>
+        <span style={{ marginRight: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>{footer}</span>
+        <button type="button" aria-label="Trang trước" title="Trang trước" disabled={at === 0} onClick={() => setPage(at - 1)} style={{ ...pageBtn(at === 0), width: 28, height: 28 }}>‹</button>
+        {at + 1}/{pages}
+        <button type="button" aria-label="Trang sau" title="Trang sau" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} style={{ ...pageBtn(at >= pages - 1), width: 28, height: 28 }}>›</button>
+      </div>
     </div>
   );
 }
@@ -175,7 +243,7 @@ export function Card({ e, selected, ...rest }: { e: Omit<Entry, 'id'>; selected:
         {!!e.count && <span style={{ position: 'absolute', right: -3, bottom: -3, fontSize: 10, lineHeight: 1.3, padding: '0 3px', borderRadius: 5, background: '#0d0b09', fontFamily: GAME_MONO }}>×{e.count}</span>}
       </span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <span style={{ fontSize: 12.5, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: e.price !== undefined ? 1 : 2, WebkitBoxOrient: 'vertical', color: e.dim ? '#8a8272' : undefined }}>{e.name}</span>
+        <span style={{ fontSize: 12.5, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', color: e.dim ? '#8a8272' : undefined }}>{e.name}</span>
         {e.price !== undefined && <span style={{ fontSize: 12, fontFamily: GAME_MONO, color: e.priceColor ?? gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.price}</span>}
       </span>
     </button>
