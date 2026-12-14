@@ -169,17 +169,17 @@ export function NpcDialog({
       <style>{`
         .vrpg-npc { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 16px; align-items: start; }
         .vrpg-npc-face { display: flex; justify-content: center; padding: 6px; border-radius: 12px; background: radial-gradient(circle at 50% 30%, #3a2f1c, #17130e); border: 1px solid #3a342c; }
-        .vrpg-tabpane { height: min(460px, 60vh); overflow-y: auto; overflow-x: hidden; }
+        .vrpg-tabpane { min-height: min(260px, 50vh); max-height: min(460px, 60vh); overflow-y: auto; overflow-x: hidden; }
         @media (max-width: 640px), (max-height: 600px) {
           .vrpg-npc { grid-template-columns: 1fr; gap: 8px; }
           .vrpg-npc-face { display: none; }
-          .vrpg-tabpane { height: 46vh; }
+          .vrpg-tabpane { min-height: 0; max-height: 46vh; }
         }
         /* A short window: the hint goes, and the chosen item with its button stays in view while the cards scroll. */
         @media (max-height: 600px) {
-          .vrpg-tabpane { height: calc(100vh - 212px); }
+          .vrpg-tabpane { max-height: calc(100vh - 212px); }
           .vrpg-tabpane [data-hint] { display: none; }
-          .vrpg-tabpane [data-detail] { position: sticky; top: 0; align-self: flex-start; box-sizing: border-box; height: calc(100vh - 212px); min-height: 0 !important; overflow-y: auto; }
+          .vrpg-tabpane [data-detail] { position: sticky; top: 0; align-self: flex-start; box-sizing: border-box; max-height: calc(100vh - 212px); overflow-y: auto; }
           .vrpg-tabpane [data-actions] { position: sticky; bottom: -12px; background: #14110d; padding: 6px 0 12px; margin-bottom: -12px; }
         }
       `}</style>
@@ -1183,7 +1183,7 @@ export function CharacterSheet({
           onChange={setTab}
         />
       </div>
-      <div style={{ minHeight: 'min(330px, 46vh)' }}>
+      <div style={{ minHeight: 'min(260px, 40vh)' }}>
       {tab === 'me' && (
         <>
       {/* Core numbers only; what each one means is in its tooltip. */}
@@ -1250,34 +1250,33 @@ export function CharacterSheet({
         {GEAR_SLOTS.map((slot) => {
           const k = v.combat.equip[slot];
           return (
-            <div key={slot} style={{ border: '1px solid #3a342c', borderRadius: 10, padding: '8px 10px', fontSize: 12, minHeight: 52, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <div style={{ color: '#8a8272', fontSize: 10.5 }}>
-                {SLOT_NAME[slot].icon} {SLOT_NAME[slot].name}
-              </div>
-              {k ? (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                    <ItemIcon k={k} size={22} tip />
-                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            // Same unit as the cards below: the picture, what it is and does, the button at the end.
+            <div key={slot} style={{ border: '1px solid #3a342c', borderRadius: 10, padding: 4, fontSize: 12, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ flex: 'none', width: 42, height: 42, borderRadius: 8, background: '#17130e', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>
+                {k ? <ItemIcon k={k} size={30} tip /> : <span style={{ opacity: 0.35 }}>{SLOT_NAME[slot].icon}</span>}
+              </span>
+              <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                {k ? (
+                  <>
+                    <span style={{ lineHeight: 1.25 }}>
                       {itemName(k, C)}
                       {(v.combat.upgrades[k] ?? 0) > 0 && <b style={{ color: '#ffd166' }}> +{v.combat.upgrades[k]}</b>}
                     </span>
-                  </div>
-                  <div style={{ ...muted, fontSize: 10.5 }}>{gearText(k, v.combat.upgrades[k] ?? 0)}</div>
-                  {effectTexts(k, C).map((t) => (
-                    <div key={t} style={{ fontSize: 10.5, color: '#9fd3f0', lineHeight: 1.35, paddingLeft: 12, textIndent: -12 }}>
-                      ✦ {t}
-                    </div>
-                  ))}
-                  <div style={{ display: 'flex', gap: 4, marginTop: 'auto', paddingTop: 4, flexWrap: 'wrap' }}>
-                    <SmallButton onClick={() => onUnequip(slot)}>Tháo</SmallButton>
-                    {!enhanceCost(v, k, C) && <Chip color="#ffd166">tối đa</Chip>}
-                  </div>
-                  {enhanceCost(v, k, C) && <div style={{ ...muted, fontSize: 10 }}>⚒ Nâng cấp ở thợ rèn Borra</div>}
-                </>
-              ) : (
-                <div style={muted}>trống</div>
-              )}
+                    <span style={{ ...muted, fontSize: 10.5 }} title={enhanceCost(v, k, C) ? 'Nâng cấp ở thợ rèn Borra' : 'Đã nâng tối đa'}>
+                      {gearText(k, v.combat.upgrades[k] ?? 0)}
+                    </span>
+                    {effectTexts(k, C).map((t) => (
+                      <span key={t} style={{ fontSize: 10.5, color: '#9fd3f0', lineHeight: 1.35 }}>✦ {t}</span>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <span style={{ color: '#bfb6a3' }}>{SLOT_NAME[slot].name}</span>
+                    <span style={{ ...muted, fontSize: 10.5 }}>trống</span>
+                  </>
+                )}
+              </span>
+              {k && <SmallButton onClick={() => onUnequip(slot)}>Tháo</SmallButton>}
             </div>
           );
         })}
@@ -1289,7 +1288,7 @@ export function CharacterSheet({
           </div>
           <Browser
             layout="cards"
-            rows={2}
+            rows={3}
             entries={gearOwned.map((k) => ({ id: k, name: itemName(k, C), itemKey: k, count: v.items[k] }))}
             detail={(k) => {
               const back = Object.entries(dismantleYield(v, k, C)).map(([m, n]) => `${n} ${itemName(m, C)}`).join(', ');
