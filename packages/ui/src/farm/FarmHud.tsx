@@ -10,7 +10,8 @@ import { GAME_MONO } from '../fonts';
 import { CLIMATE, exposure } from '@starlight/sim/climate';
 import { hazardToday, hazardTomorrow } from '@starlight/sim/hazards';
 import { chip, panel } from '../ItemTooltip';
-import { ActionButton, Browser, Coin, Detail, GameWindow, Line, Need, Purse, Stepper, WIDTH } from './Window';
+import { itemInfo } from './itemInfo';
+import { Drawer, Card, ActionButton, Browser, Coin, Detail, GameWindow, Line, Need, Purse, Stepper, WIDTH } from './Window';
 import { pad2, timeOf } from '@starlight/sim/clock';
 import { CONTENT, type CropDef } from '@starlight/content/content';
 import type { NodeSpot } from '@starlight/sim/village';
@@ -43,7 +44,7 @@ import {
 import { toolStamina, whenOk } from '@starlight/sim/shops';
 import { canCapacity, canLeft } from '@starlight/sim/watercan';
 import { emptyAutoFarm, machinePlot, plotCounts, STEP_MS, type AutoFarmAction } from '@starlight/sim/autofarm';
-import { drawerPlace, ItemIcon, ItemSlot, PagedList, SLOT_GRID, useViewportWidth } from './ui';
+import { ItemIcon, PagedList, useViewportWidth } from './ui';
 
 const C = CONTENT;
 const mono = GAME_MONO;
@@ -224,64 +225,52 @@ export function SeedBar({
   const sel = plantables.find((p) => p.id === selected);
   const offSeason = C.crops.filter((c) => (v.items[seedKey(c.id)] ?? 0) > 0 && !canPlantNow(v, c, C));
   const [tab, setTab] = useState<string>('all');
-  const [page, setPage] = useState(0);
   const [picked, setPicked] = useState<string>();
-  /** One item of the bag: a click shows it beside the grid, a double click eats food or puts gear on. */
-  const slot = (k: string, n: number) => {
-    const g = C.goods.get(k);
-    const food = g?.stamina;
-    const stars = k.startsWith('crop:') ? Number(k.split(':')[2]) : 0;
+  // Below the cards: what was clicked, else the seed in hand, else the first thing carried.
+  const held = picked && ((v.items[picked] ?? 0) > 0 || plantables.some((p) => p.key === picked)) ? picked : (sel?.key ?? goods[0]?.[0] ?? plantables[0]?.key);
+  const heldPlant = plantables.find((p) => p.key === held);
+  const heldGood = held ? C.goods.get(held) : undefined;
+  const info = held ? itemInfo(v, held) : undefined;
+  const usablePlant = (id: string) => id === FERTILIZE || inSeason.some((c) => c.id === id);
+  const plantCard = (p: (typeof plantables)[number]) => {
+    const usable = usablePlant(p.id);
+    const key = hotkey(p.id);
+    const state = !usable ? '🔒 trái mùa' : !p.count ? 'hết hạt' : selected === p.id ? '✓ đang cầm' : key ? `phím ${key}` : '';
     return (
-      <ItemSlot
-        height={36}
-        key={k}
-        rarityKey={k}
-        title={`${itemName(k, C)}${stars ? ` ${'★'.repeat(stars)}` : ''}${food ? ' · bấm đúp để ăn' : ''}${g?.gear ? ' · bấm đúp để mặc / cầm' : ''}`}
-        selected={picked === k}
-        count={n}
-        corner={stars ? '★'.repeat(stars) : ''}
-        cornerColor={stars ? STAR_COLOR[stars - 1] : undefined}
-        tint={food ? '#5c7a3a' : g?.gear ? '#6a5a8a' : undefined}
-        onClick={() => setPicked(k)}
-        onDoubleClick={food ? () => onEat(k) : g?.gear ? () => onEquip(k) : undefined}
-      >
-        <ItemIcon k={k} size={18} />
-      </ItemSlot>
-    );
-  };
-
-  const plantSlot = (p: (typeof plantables)[number]) => {
-    const usable = p.id === FERTILIZE || inSeason.some((c) => c.id === p.id);
-    return (
-      <ItemSlot
-        height={36}
-        key={p.id}
-        rarityKey={p.key}
+      <Card
+        key={p.key}
+        e={{ name: itemName(p.key, C), itemKey: p.key, count: p.count, dim: !usable || !p.count, price: state || undefined, priceColor: selected === p.id && usable ? '#9fe39a' : '#9a917f' }}
+        selected={held === p.key}
         title={p.title}
-        selected={picked ? picked === p.key : selected === p.id}
-        dim={!usable}
-        corner={usable ? hotkey(p.id) : '🔒'}
-        count={p.count}
         onClick={() => {
           setPicked(p.key);
           if (usable) onSelect(p.id);
         }}
-      >
-        <ItemIcon k={p.key} size={18} />
-      </ItemSlot>
+      />
     );
   };
-  const group = GROUPS.find((g) => g.id === tab);
-  const cells: ReactNode[] =
-    tab === 'all' ? [...plantables.map(plantSlot), ...goods.map(([k, n]) => slot(k, n))] : tab === 'seed' ? plantables.map(plantSlot) : group ? goods.filter(([k]) => group.match(k)).map(([k, n]) => slot(k, n)) : [];
-  const perPage = BAG_COLS * BAG_ROWS;
-  const pages = Math.max(1, Math.ceil(cells.length / perPage));
-  const pageNo = Math.min(page, pages - 1);
-  const pageCells = cells.slice(pageNo * perPage, (pageNo + 1) * perPage);
-  // Beside the grid: what was clicked, else the seed in hand, else the first thing carried.
-  const held = picked && (v.items[picked] ?? 0) > 0 ? picked : picked && plantables.some((p) => p.key === picked) ? picked : (sel?.key ?? goods[0]?.[0] ?? plantables[0]?.key);
-  const heldPlant = plantables.find((p) => p.key === held);
-  const heldGood = held ? C.goods.get(held) : undefined;
+  /** A click shows the thing below; a double click eats food or puts gear on. */
+  const goodCard = ([k, n]: [string, number]) => {
+    const g = C.goods.get(k);
+    const stars = k.startsWith('crop:') ? Number(k.split(':')[2]) : 0;
+    const line = g?.stamina ? `+${g.stamina} thể lực` : sellable(k) ? <Coin n={itemValue(k, C)} /> : g?.gear ? 'mặc được' : undefined;
+    return (
+      <Card
+        key={k}
+        e={{ name: itemName(k, C), itemKey: k, count: n, corner: stars ? '★'.repeat(stars) : '', cornerColor: stars ? STAR_COLOR[stars - 1] : undefined, price: line, priceColor: g?.stamina ? '#9fe39a' : '#bfb6a3' }}
+        selected={held === k}
+        onClick={() => setPicked(k)}
+        onDoubleClick={g?.stamina ? () => onEat(k) : g?.gear ? () => onEquip(k) : undefined}
+      />
+    );
+  };
+  const cards = (needle: string) => {
+    const group = GROUPS.find((g) => g.id === tab);
+    const match = (k: string) => !needle || plainName(itemName(k, C)).includes(needle);
+    const seeds = tab === 'all' || tab === 'seed' ? plantables.filter((p) => match(p.key) && (tab === 'seed' || p.count > 0)).map(plantCard) : [];
+    const rest = tab === 'seed' ? [] : goods.filter(([k]) => (tab === 'all' || group!.match(k)) && match(k)).map(goodCard);
+    return [...seeds, ...rest];
+  };
   return (
     <>
       {!open && sel && (
@@ -290,93 +279,68 @@ export function SeedBar({
         </div>
       )}
       {open && (
-        <div style={{ ...panel, position: 'absolute', ...drawerPlace(), padding: 0, width: 520, maxWidth: 'calc(100% - 24px)', zIndex: 8 }} data-hud="bag">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', background: '#2a241c', borderBottom: '2px solid #5a4a28' }}>
-            <span aria-hidden>🎒</span>
-            <b style={{ flex: 1, color: '#ffd166', fontSize: 14 }}>Túi đồ</b>
-            <Purse value={v.gold} />
-            <button type="button" aria-label="Đóng" title="Đóng (B)" onClick={onClose} style={{ ...pagerBtn(false), background: '#4a3228' }}>✕</button>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, padding: 8, alignItems: 'stretch' }}>
-            <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-          {/* A fixed 6 × 5 page, whatever is inside: the extra items go to the next page. */}
-          <div style={{ position: 'relative' }}>
-            <div style={{ ...BAG_GRID, gridTemplateRows: `repeat(${BAG_ROWS}, 36px)`, alignContent: 'start' }}>{pageCells}</div>
-            {cells.length === 0 && <div style={{ position: 'absolute', left: 4, top: 6, right: 4, fontSize: 11, color: '#8a8272' }}>{tab === 'all' ? 'Chưa có gì. Thu hoạch, chặt cây, đập đá, câu cá để có đồ.' : 'Chưa có món nào.'}</div>}
-          </div>
-          {tab === 'seed' && (
-            <div style={{ fontSize: 10.5, color: '#8a8272', marginTop: 4 }}>
-              <KeyCap>1–9</KeyCap> chọn · <KeyCap>Q</KeyCap> đổi
-              {offSeason.length > 0 && ` · 🔒 trái mùa: ${offSeason.map((c) => c.name).join(', ')}`}
-            </div>
-          )}
-          {/* Tabs and pager sit at the bottom, next to the toolbar that opened the bag. */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginTop: 8, paddingTop: 6, borderTop: '1px solid #2a2622' }}>
-            <div role="tablist" style={{ display: 'flex', gap: 2 }}>
-              {TABS.map((tb) => (
-                <button
-                  key={tb.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === tb.id}
-                  title={tb.title}
-                  onClick={() => (setTab(tb.id), setPage(0))}
-                  style={{ background: tab === tb.id ? '#5a4a28' : '#2a241c', border: 'none', borderRadius: 7, color: tab === tb.id ? '#ffd166' : '#bfb6a3', width: 28, height: 28, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}
-                >
-                  {tb.icon}
-                </button>
-              ))}
-            </div>
-            <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: mono, fontSize: 11, color: '#bfb6a3' }}>
-              <button type="button" title="Trang trước" disabled={pageNo === 0} onClick={() => setPage(pageNo - 1)} style={pagerBtn(pageNo === 0)}>‹</button>
-              {pageNo + 1}/{pages}
-              <button type="button" title="Trang sau" disabled={pageNo >= pages - 1} onClick={() => setPage(pageNo + 1)} style={pagerBtn(pageNo >= pages - 1)}>›</button>
-            </span>
-          </div>
-            </div>
-            {held && (
-              <div data-detail="" style={{ flex: '1 1 200px', minWidth: 0, background: '#14110d', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                <Detail
-                  v={v}
-                  itemKey={held}
-                  actions={
-                    heldGood?.stamina ? (
-                      <ActionButton disabled={!v.items[held]} onClick={() => onEat(held)}>Ăn · +{heldGood.stamina} thể lực</ActionButton>
-                    ) : heldGood?.gear ? (
-                      <ActionButton onClick={() => onEquip(held)}>Mặc / cầm</ActionButton>
-                    ) : heldPlant ? (
-                      <ActionButton disabled={selected === heldPlant.id || !(heldPlant.id === FERTILIZE || inSeason.some((c) => c.id === heldPlant.id))} onClick={() => onSelect(heldPlant.id)}>
-                        {heldPlant.id !== FERTILIZE && !inSeason.some((c) => c.id === heldPlant.id) ? '🔒 Trái mùa' : selected === heldPlant.id ? '✓ Đang cầm' : heldPlant.id === FERTILIZE ? 'Cầm phân bón' : 'Cầm để gieo'}
-                      </ActionButton>
-                    ) : undefined
-                  }
-                >
-                  <div style={{ fontSize: 11.5, color: '#bfb6a3', lineHeight: 1.5 }}>
-                    {heldPlant && <div>{heldPlant.title}</div>}
-                    {sellable(held) && <div>Bán ở chợ: ~<Coin n={itemValue(held, C)} /></div>}
-                  </div>
-                </Detail>
-              </div>
-            )}
-          </div>
-        </div>
+        <Drawer
+          hud="bag"
+          icon="🎒"
+          title="Túi đồ"
+          right={<Purse value={v.gold} />}
+          closeKey="B"
+          onClose={onClose}
+          tabs={TABS}
+          tab={tab}
+          onTab={setTab}
+          cards={cards}
+          empty={tab === 'all' ? 'Chưa có gì. Thu hoạch, chặt cây, đập đá, câu cá để có đồ.' : 'Chưa có món nào.'}
+          footer={
+            tab === 'seed' ? (
+              <span title={offSeason.length ? `Trái mùa: ${offSeason.map((c) => c.name).join(', ')}` : undefined}>
+                <KeyCap>1–9</KeyCap> chọn · <KeyCap>Q</KeyCap> đổi
+              </span>
+            ) : undefined
+          }
+          info={
+            held && info ? (
+              <>
+                <div>
+                  <b style={{ color: '#ffd166' }}>{info.name}</b> <span style={{ color: '#8a8272' }}>{info.kind} · có {v.items[held] ?? 0}</span>
+                </div>
+                <div style={{ color: '#bfb6a3', lineHeight: 1.4, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
+                  {heldPlant ? heldPlant.title : info.lines.filter((l) => ['Chỉ số', 'Hiệu ứng', 'Ăn', 'Hồi máu', 'Tác dụng', 'Cách dùng', 'Nấu / làm', 'Thức ăn'].includes(l.label)).map((l) => `${l.label}: ${l.text}`).join(' · ')}
+                </div>
+                <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
+                  <span style={{ marginRight: 'auto', color: '#bfb6a3' }}>{sellable(held) && <>Bán ở chợ ~<Coin n={itemValue(held, C)} /></>}</span>
+                  {heldGood?.stamina ? (
+                    <SmallButton primary disabled={!v.items[held]} onClick={() => onEat(held)}>Ăn</SmallButton>
+                  ) : heldGood?.gear ? (
+                    <SmallButton primary onClick={() => onEquip(held)}>Mặc / cầm</SmallButton>
+                  ) : heldPlant ? (
+                    <SmallButton primary disabled={selected === heldPlant.id || !usablePlant(heldPlant.id)} onClick={() => onSelect(heldPlant.id)}>
+                      {!usablePlant(heldPlant.id) ? '🔒 Trái mùa' : selected === heldPlant.id ? '✓ Đang cầm' : heldPlant.id === FERTILIZE ? 'Cầm phân bón' : 'Cầm để gieo'}
+                    </SmallButton>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <span style={{ color: '#8a8272' }}>Túi đang trống.</span>
+            )
+          }
+        />
       )}
     </>
   );
 }
 
+/** Lower case without accents, to match what is typed. */
+const plainName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+
 /** Bag groups, in order; the first whose `match` fits an item takes it. */
-const GROUPS: { id: string; icon: string; title: string; match(k: string): boolean }[] = [
-  { id: 'prod', icon: '🧺', title: 'Sản vật: nông sản, cá, trứng sữa', match: (k) => k.startsWith('crop:') || k.startsWith('fish:') || k.startsWith('animal:') },
-  { id: 'food', icon: '🍲', title: 'Món ăn: bấm để ăn (F)', match: (k) => k.startsWith('food:') },
-  { id: 'mat', icon: '🪵', title: 'Vật liệu & dụng cụ', match: (k) => k.startsWith('res:') || k.startsWith('mat:') || k.startsWith('farm:') || k.startsWith('tool:') },
-  { id: 'gear', icon: '⚔️', title: 'Trang bị: bấm để mặc / cầm', match: (k) => k.startsWith('gear:') },
+const GROUPS: { id: string; icon: string; label: string; match(k: string): boolean }[] = [
+  { id: 'prod', icon: '🧺', label: 'Sản vật', match: (k) => k.startsWith('crop:') || k.startsWith('fish:') || k.startsWith('animal:') },
+  { id: 'food', icon: '🍲', label: 'Món ăn', match: (k) => k.startsWith('food:') },
+  { id: 'mat', icon: '🪵', label: 'Vật liệu', match: (k) => k.startsWith('res:') || k.startsWith('mat:') || k.startsWith('farm:') || k.startsWith('tool:') },
+  { id: 'gear', icon: '⚔️', label: 'Trang bị', match: (k) => k.startsWith('gear:') },
 ];
-const TABS = [{ id: 'all', icon: '🎒', title: 'Tất cả' }, { id: 'seed', icon: '🌱', title: 'Hạt giống & phân bón' }, ...GROUPS.map((g) => ({ id: g.id, icon: g.icon, title: g.title }))];
-const BAG_COLS = 6;
-const BAG_ROWS = 5;
-const BAG_GRID: CSSProperties = { ...SLOT_GRID, gridTemplateColumns: `repeat(${BAG_COLS}, 1fr)`, gap: 3 };
-const pagerBtn = (off: boolean): CSSProperties => ({ width: 24, height: 24, padding: 0, border: 'none', borderRadius: 6, background: '#2a241c', color: off ? '#4a4237' : '#e8e2d4', fontSize: 14, cursor: off ? 'default' : 'pointer', fontFamily: 'inherit' });
+const TABS = [{ id: 'all', icon: '🎒', label: 'Tất cả' }, { id: 'seed', icon: '🌱', label: 'Hạt' }, ...GROUPS.map((g) => ({ id: g.id, icon: g.icon, label: g.label }))];
 
 function Dot({ c, size = 10 }: { c: CropDef; size?: number }) {
   return <span style={{ width: size, height: size, borderRadius: size / 2, background: c.color, boxShadow: `0 0 0 2px ${c.leaf}`, display: 'inline-block' }} />;

@@ -198,6 +198,17 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     setCodexOpen(false);
     setPenDialog(null);
   };
+  /** The five toolbar windows: one at a time; asking for the open one closes it. */
+  const toggleWindow = (which: 'bag' | 'build' | 'codex' | 'faction' | 'book') => {
+    const open = { bag: bagOpen, build: buildOpen, codex: codexOpen, faction: factionOpen, book: bookOpen }[which];
+    closeDialogs();
+    setPlacing(null);
+    setBagOpen(which === 'bag' && !open);
+    setBuildOpen(which === 'build' && !open);
+    if (which === 'codex') setCodexOpen(!open);
+    if (which === 'faction') setFactionOpen(!open);
+    if (which === 'book') setBookOpen(!open);
+  };
   const [placeCheck, setPlaceCheck] = useState<{ ok: boolean; reason: string } | null>(null);
   const [hint, setHint] = useState<{ tile: Vec2; x: number; y: number; keyboard?: boolean; monster?: MonsterHint } | null>(null);
 
@@ -733,13 +744,9 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       closeDialogs();
       setLandPlot('home');
     } else if (k === 'y') {
-      const open = factionOpen;
-      closeDialogs();
-      setFactionOpen(!open);
+      toggleWindow('faction');
     } else if (k === 'o') {
-      const open = bookOpen;
-      closeDialogs();
-      setBookOpen(!open);
+      toggleWindow('book');
     } else if (k === 'j') {
       const open = journalOpen;
       closeDialogs();
@@ -754,22 +761,15 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       setUpdateOpen(!open);
       if (!open && !updates.checking) void updates.check();
     } else if (k === 'k') {
-      const open = buildOpen;
-      closeDialogs();
-      setPlacing(null);
-      setBagOpen(false);
-      setBuildOpen(!open);
+      toggleWindow('build');
     } else if (k === 'n') {
-      const open = codexOpen;
-      closeDialogs();
-      setCodexOpen(!open);
+      toggleWindow('codex');
     } else if (k === 'c') {
       const open = sheetOpen;
       closeDialogs();
       setSheetOpen(!open);
     } else if (k === 'b') {
-      setBuildOpen(false);
-      setBagOpen((x) => !x);
+      toggleWindow('bag');
     } else if (k === 'v') {
       setShowTimers((x) => !x);
     } else if (k === 'i') {
@@ -1032,13 +1032,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         buildOpen={buildOpen}
         placing={placing}
         placeCheck={placeCheck}
-        onToggleBuild={() => {
-          const open = buildOpen;
-          closeDialogs();
-          setPlacing(null);
-          setBagOpen(false);
-          setBuildOpen(!open);
-        }}
+        onToggleBuild={() => toggleWindow('build')}
         onStartPlacing={(what) => setPlacing(what)}
         onDemolish={(what, id, confirmed) => askDemolish(what, id, confirmed)}
         mapOpen={mapOpen}
@@ -1048,11 +1042,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           setMapOpen(!open);
         }}
         codexOpen={codexOpen}
-        onToggleCodex={() => {
-          const open = codexOpen;
-          closeDialogs();
-          setCodexOpen(!open);
-        }}
+        onToggleCodex={() => toggleWindow('codex')}
         onRotate={(d) => fxRef.current?.rotateView(d)}
         onToggleSheet={() => {
           const open = sheetOpen;
@@ -1060,7 +1050,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           setSheetOpen(!open);
         }}
         bagOpen={bagOpen}
-        onToggleBag={() => (setBuildOpen(false), setBagOpen((x) => !x))}
+        onToggleBag={() => toggleWindow('bag')}
         fishPhase={fishPhase}
         tuned={isTuned(tuning) ? (tuning.timeScale > 1 ? `x${tuning.timeScale}` : 'chờ ngắn') : undefined}
         social={{
@@ -1112,11 +1102,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           bookOpen,
           onCloseBook: () => setBookOpen(false),
           factionOpen,
-          onToggleFaction: () => {
-            const open = factionOpen;
-            closeDialogs();
-            setFactionOpen(!open);
-          },
+          onToggleFaction: () => toggleWindow('faction'),
           onFaction: {
             join: (id: string) => void perform({ kind: 'faction', op: 'join', id }),
             leave: () => void perform({ kind: 'faction', op: 'leave' }),
@@ -1125,11 +1111,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
             learn: (skill: string) => void perform({ kind: 'learnSkill', skill }),
           },
           onFeedLira: (item: string) => void perform({ kind: 'feedLira', item }),
-          onToggleBook: () => {
-            const open = bookOpen;
-            closeDialogs();
-            setBookOpen(!open);
-          },
+          onToggleBook: () => toggleWindow('book'),
           puzzle,
           onOpenPuzzle: (id: string) => {
             closeDialogs();

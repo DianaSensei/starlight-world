@@ -125,11 +125,11 @@ describe('the investigation book', () => {
   it('always shows the chronicle as n/36 with blank slots, and reveals clues as they are found', () => {
     const v = at('lamp_lira', 'glyphs');
     const { rerender } = render(createElement(InvestigationBook, { v, onClose: () => {} }));
-    expect(screen.getByRole('tab', { name: /Biên Niên Sử Gãy 0\/36/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Biên Niên Sử Gãy\s*0\/36/ })).toBeTruthy();
     expect(screen.getAllByText(/Chưa tìm thấy mảnh nào/).length).toBeGreaterThan(0);
     const f = { ...v, clues: { f01: 1 } };
     rerender(createElement(InvestigationBook, { v: f, onClose: () => {} }));
-    expect(screen.getByRole('tab', { name: /Biên Niên Sử Gãy 1\/36/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Biên Niên Sử Gãy\s*1\/36/ })).toBeTruthy();
   });
 });
 

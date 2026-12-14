@@ -2,14 +2,14 @@
  * The factions panel (key Y). Without a faction: the four of them, what each offers and whether you can join.
  * In one: your rank and standing, what the faction sells, its errands, and leaving (which asks twice).
  */
-import { Coin } from './Window';
+import { WIDTH, Coin } from './Window';
 import { useState } from 'react';
 import { CONTENT as C, type FactionDef } from '@starlight/content/content';
 import { skillConditions } from '@starlight/sim/combat';
 import { cooldownLeft, factionOf, gameSpan, joinBlock, LEAVE_PENALTY, questClaimed, rankIn, REJOIN_HOURS } from '@starlight/sim/faction';
 import { itemName, type VillageState } from '@starlight/sim/village';
 import { GameWindow } from './Window';
-import { SmallButton } from './FarmHud';
+import { KeyCap, SmallButton } from './FarmHud';
 import { ItemIcon } from './ui';
 
 const muted = { color: '#b0a792', fontSize: 12, lineHeight: 1.45 } as const;
@@ -183,7 +183,7 @@ export function FactionDialog({ v, actions, onClose }: { v: VillageState; action
   const mine = factionOf(v);
   const f = mine ? C.factionById.get(mine) : undefined;
   return (
-    <GameWindow icon="⚑" title="Phe phái" width={520} onClose={onClose}>
+    <GameWindow icon="⚑" title="Phe phái" right={<KeyCap>Y</KeyCap>} width={WIDTH.large} onClose={onClose}>
       {f ? <Member v={v} f={f} actions={actions} /> : <Overview v={v} actions={actions} />}
     </GameWindow>
   );

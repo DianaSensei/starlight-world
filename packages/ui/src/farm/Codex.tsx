@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { GAME_MONO } from '../fonts';
 import { CONTENT, type MonsterDef, type MonsterStageDef } from '@starlight/content/content';
 import { itemName, seenKey, type VillageState } from '@starlight/sim/village';
-import { GameWindow } from './Window';
+import { WIDTH, Tabs, GameWindow } from './Window';
 import { KeyCap } from './FarmHud';
 import { itemInfo } from './itemInfo';
 import { ItemIcon, PagedList } from './ui';
@@ -74,38 +74,20 @@ export function CodexDialog({ v, onClose }: { v: VillageState; onClose(): void }
   const total = entries.length;
   const got = entries.filter(unlocked).length;
   return (
-    <GameWindow icon="📖" title="Sổ tay" subtitle={`Đã mở ${got}/${total} mục · món từng có hoặc quái từng hạ sẽ hiện chi tiết`} right={<KeyCap>N</KeyCap>} width={700} onClose={onClose}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '4px 12px', marginBottom: 6 }}>
-        <span style={{ display: 'flex', gap: 4, flex: 'none' }}>
-          {(['codex', 'ach'] as const).map((id) => (
-            <button key={id} type="button" onClick={() => setView(id)} style={{ border: 'none', borderRadius: 8, padding: '3px 12px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap', background: view === id ? '#5a4a28' : '#2a241c', color: view === id ? '#ffd166' : '#bfb6a3' }}>
-              {id === 'codex' ? '📖 Sổ tay' : `🏆 Thành tựu ${doneCount}/${ACHIEVEMENTS.length}`}
-            </button>
-          ))}
-        </span>
-      </div>
+    <GameWindow icon="📖" title="Sổ tay" subtitle={`Đã mở ${got}/${total} mục · món từng có hoặc quái từng hạ sẽ hiện chi tiết`} right={<KeyCap>N</KeyCap>} width={WIDTH.large} onClose={onClose}>
+      <Tabs<'codex' | 'ach'> tabs={[{ id: 'codex', icon: '📖', label: 'Sổ tay' }, { id: 'ach', icon: '🏆', label: `Thành tựu ${doneCount}/${ACHIEVEMENTS.length}` }]} value={view} onChange={setView} />
       {view === 'ach' ? (
         <AchievementsPane v={v} />
       ) : (
         <>
-      <div role="tablist" style={{ display: 'flex', gap: 2, flexWrap: 'wrap', borderBottom: '1px solid #3a342c', marginBottom: 6 }}>
-        {GROUPS.map((g) => {
-          const n = entries.filter((e) => (g.id === 'all' || e.group === g.id) && unlocked(e)).length;
-          const t = entries.filter((e) => g.id === 'all' || e.group === g.id).length;
-          return (
-            <button
-              key={g.id}
-              type="button"
-              role="tab"
-              aria-selected={group === g.id}
-              onClick={() => setGroup(g.id)}
-              style={{ background: group === g.id ? '#2a2418' : 'transparent', border: 'none', borderBottom: `2px solid ${group === g.id ? '#ffd166' : 'transparent'}`, color: group === g.id ? '#ffd166' : '#bfb6a3', padding: '3px 8px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
-            >
-              {g.icon} {g.name} <span style={{ fontFamily: mono, fontSize: 10, color: '#8a8272' }}>{n}/{t}</span>
-            </button>
-          );
+      <Tabs
+        tabs={GROUPS.map((g) => {
+          const of = entries.filter((e) => g.id === 'all' || e.group === g.id);
+          return { id: g.id, icon: g.icon, label: `${g.name} ${of.filter(unlocked).length}/${of.length}` };
         })}
-      </div>
+        value={group}
+        onChange={setGroup}
+      />
       <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 10, alignItems: 'start' }}>
         <div>
           <PagedList items={list} text={(e) => (unlocked(e) ? nameOf(e) : '')} perPage={10} render={(e) => {
