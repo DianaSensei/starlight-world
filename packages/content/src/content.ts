@@ -238,6 +238,8 @@ export interface CombatSkillDef {
   weapon: WeaponKind | 'any';
   /** Known from the start (the bare-handed basics): it needs no teacher and is never lost. */
   innate?: boolean;
+  /** Comes with its weapon: usable by anyone holding that weapon type, nothing to learn. */
+  grip?: boolean;
   /** Reach (tiles) of a skill that needs a target (default SKILL_TARGET_RANGE); bows and staves shoot further. */
   range?: number;
   /** strike: leaves a burn of this many damage per second for 4 s. */
@@ -1156,6 +1158,7 @@ export function buildContent(
     num(sk.stamina, `${where}.stamina`);
     for (const k of ['mult', 'radius', 'tiles', 'seconds', 'reduce', 'hp', 'below', 'range', 'burn'] as const) if (sk[k] !== undefined) num(sk[k], `${where}.${k}`);
     if (sk.weapon !== 'any' && !WEAPON_KINDS.includes(sk.weapon)) throw new ContentError(`${where}: weapon must be a weapon type or 'any'`);
+    if (sk.grip && (sk.weapon === 'any' || sk.faction || Object.keys(sk.needs ?? {}).length)) throw new ContentError(`${where}: a weapon's own skill names its weapon and needs nothing`);
     if (sk.innate && (sk.weapon !== 'any' || sk.faction || Object.keys(sk.needs ?? {}).length)) throw new ContentError(`${where}: an innate skill is usable with any weapon and needs nothing`);
     for (const k of Object.keys(sk.needs?.items ?? {})) if (!knownItem(k)) throw new ContentError(`${where}: unknown item ${k}`);
     for (const k of Object.keys(sk.needs?.kills ?? {})) if (!cj.monsters[k]) throw new ContentError(`${where}: unknown monster ${k}`);

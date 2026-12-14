@@ -4,7 +4,9 @@
  * a hand joint. Used for the hero, the realistic set of the story characters and the bosses with a model of their own.
  * Also the still figures (no skeleton) that move in code: Zeph the seed, the guardians, the four-legged bosses.
  */
-import { ClipPlayer, type ClipWant } from '@starlight/render-babylon/clips';
+import { ClipPlayer, type ClipWant, type ClipWindows } from '@starlight/render-babylon/clips';
+import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup.js';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { Quaternion as Q } from '@babylonjs/core/Maths/math.vector.js';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
@@ -21,6 +23,10 @@ export interface RigOptions {
   scale: number;
   /** The joint a held thing follows, or none for a character that holds nothing. */
   hand?: string;
+  /** The part of each clip that is played (the hero's strikes are cut to the blow itself). */
+  windows?: ClipWindows;
+  /** The joint of the other hand, where a bow is held. */
+  offHand?: string;
   /** The game's weapon type, to pick what is held and how it strikes. */
   weapon?: string;
   /** A resident: talks when the player is near. */
@@ -32,18 +38,44 @@ export interface RigOptions {
 /** What the held thing is turned by in the hand slot (X along the fingers, Y towards the thumb, Z out of the palm). */
 const HAND_ROT: [number, number, number] = [0, Math.PI / 2, 0];
 /** Carried-upright turn (radians, x y z) of a held weapon in the skinned mesh's space, for weapons whose long axis must not follow the wrist. */
-const CARRY: Record<string, [number, number, number]> = { spear: [-Math.PI / 2, 0, 0], staff: [-Math.PI / 2, 0, 0], hammer: [-Math.PI / 2, 0, 0] };
+const CARRY: Record<string, [number, number, number]> = { spear: [-Math.PI / 2, 0, -0.3], staff: [-Math.PI / 2, 0, -0.3], hammer: [Math.PI / 2, 0, 0], bow: [0, 0, Math.PI / 2] };
+/** A shaft laid level, pointing the way the hero faces. */
+const AIM: [number, number, number] = [0, 0, 0];
+/**
+ * Size of each held thing next to the hero, on top of the KayKit scale: those weapons are drawn for stocky figures with big
+ * heads, so on the hero a sword was as long as they are tall and a hammer head covered the face.
+ */
+const HELD_FIT: Record<string, number> = { sword_1handed: 0.6, dagger: 0.5, warhammer: 0.7, spear: 0.95, staff: 0.85, bow: 0.65, axe_1handed: 0.7, pickaxe: 0.75, hoe: 0.8 };
 /** KayKit weapons are made for figures 2.3 tall, which the game shows at this scale. */
 const KAY_HEIGHT = 0.7;
+
+/** Clips whose travel is the point (falling, sitting down, getting up) and the residents' idle business keep their own path. */
+const TRAVELS = /^(npc|death|sit|standUp|getUp)/;
+/**
+ * The mocap clips walk the hips away from where the figure stands (the punch ran two tiles off and snapped back). The game
+ * moves characters itself, so the hips stay over the feet's spot and only rise and fall.
+ */
+function inPlace(groups: Map<string, AnimationGroup>): void {
+  for (const [name, g] of groups) {
+    if (TRAVELS.test(name)) continue;
+    for (const t of g.targetedAnimations) {
+      if (t.animation.targetProperty !== 'position' || !String((t.target as { name?: string }).name).startsWith('Hips')) continue;
+      const keys = t.animation.getKeys();
+      const home = keys[0].value as Vector3;
+      for (const k of keys) (k.value as Vector3).set(home.x, (k.value as Vector3).y, home.z);
+    }
+  }
+}
 
 export function buildRig(key: string, o: RigOptions): Character3D | null {
   const kit = K();
   const rig = kit.models.rig(key);
   if (!rig) return null;
+  inPlace(rig.groups);
   const weapon = o.weapon;
   const HEIGHT = o.scale;
   const HELD_SCALE = KAY_HEIGHT / HEIGHT;
-  const player = new ClipPlayer(rig.groups, CLIP_WINDOW, 0.5);
+  const player = new ClipPlayer(rig.groups, o.windows ?? CLIP_WINDOW, 0.5);
   const c = new Character3D((a) => animate(a));
   rig.root.scaling.scaleInPlace(HEIGHT);
   const holder = group();
@@ -52,7 +84,9 @@ export function buildRig(key: string, o: RigOptions): Character3D | null {
   kit.models.cast(rig.root);
 
   const skin = skinnedMesh(rig.root);
-  const handBone = o.hand && skin ? boneOf(skin, o.hand) : null;
+  // a bow is held out in the off hand while the other draws the string
+  const joint = weapon === 'bow' ? o.offHand ?? o.hand : o.hand;
+  const handBone = joint && skin ? boneOf(skin, joint) : null;
   const make = (name: string | undefined): TransformNode | null => {
     if (!name || !skin) return null;
     const n = heldModel(name);
@@ -60,7 +94,7 @@ export function buildRig(key: string, o: RigOptions): Character3D | null {
     if (UPRIGHT.has(name)) n.rotation.z = Math.PI / 2;
     const turn = group();
     turn.rotation.set(...HAND_ROT);
-    turn.scaling.setAll(HELD_SCALE);
+    turn.scaling.setAll(HELD_SCALE * (HELD_FIT[name] ?? 0.8));
     add(turn, n);
     const wrap = group();
     add(wrap, turn);
@@ -92,9 +126,10 @@ export function buildRig(key: string, o: RigOptions): Character3D | null {
     if (w && handBone) {
       skin.skeleton?.prepare(true);
       place(w, handBone);
-      // Long weapons are carried upright when the hero is not striking (the idle and run clips turn the hand every which way).
-      const carry = CARRY[weapon ?? ''];
-      if (carry && !a.pose && !a.guard) (w.rotationQuaternion as Q).copyFrom(new Quaternion(Math.sin(carry[0] / 2), 0, 0, Math.cos(carry[0] / 2)));
+      // Long weapons are carried upright when the hero is not striking (the idle and run clips turn the hand every which way),
+      // a bow and a staff stay upright while they shoot, and a spear points where it is thrust.
+      const carry = !a.pose && !a.guard ? CARRY[weapon ?? ''] : weapon === 'bow' || weapon === 'staff' ? CARRY[weapon] : weapon === 'spear' && p?.kind === 'thrust' ? AIM : undefined;
+      if (carry && !work) (w.rotationQuaternion as Q).copyFrom(Quaternion.FromEulerAngles(...carry));
     }
   }
   c.onDispose = () => {

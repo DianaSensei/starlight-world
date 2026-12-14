@@ -356,20 +356,18 @@ describe('dismantling gear', () => {
 describe('combat skills', () => {
   it('need all their conditions, cost gold and items, and fill the hotbar (max 8 slots)', () => {
     let s = fresh();
-    expect(act(s, { kind: 'learnSkill', skill: 'power_strike' }, C)).toMatchObject({ ok: false });
+    expect(act(s, { kind: 'learnSkill', skill: 'whirl' }, C)).toMatchObject({ ok: false });
     s.skills.combat = 400;
     s.gold = 5000;
-    s = must(s, { kind: 'learnSkill', skill: 'power_strike' });
-    expect(s.gold).toBe(4900);
-    // It needs a sword, so it waits on the sword's bar while you hold nothing.
-    expect(s.combat.hotbar).not.toContain('power_strike');
-    expect(s.combat.hotbars.sword).toContain('power_strike');
-    expect(act(s, { kind: 'learnSkill', skill: 'power_strike' }, C)).toMatchObject({ ok: false });
     // Kill-gated skill refuses until the kills are in.
     expect(act(s, { kind: 'learnSkill', skill: 'whirl' }, C)).toMatchObject({ ok: false });
     s.combat.kills.slime = 10;
-    s.npcs.guard = { ...(s.npcs.guard ?? { talkedDay: -1, giftedDay: -1, request: null }), points: 60 };
     s = must(s, { kind: 'learnSkill', skill: 'whirl' });
+    expect(s.gold).toBe(4750);
+    // It needs a sword, so it waits on the sword's bar while you hold nothing.
+    expect(s.combat.hotbar).not.toContain('whirl');
+    expect(s.combat.hotbars.sword).toContain('whirl');
+    expect(act(s, { kind: 'learnSkill', skill: 'whirl' }, C)).toMatchObject({ ok: false });
     // Items are consumed.
     s.items['res:herb'] = 3;
     s = must(s, { kind: 'learnSkill', skill: 'mend' });
@@ -387,7 +385,6 @@ describe('combat skills', () => {
     s.gold = 5000;
     s.items['gear:iron_sword'] = 1;
     s = must(s, { kind: 'equip', item: 'gear:iron_sword' });
-    s = must(s, { kind: 'learnSkill', skill: 'power_strike' });
     const slot = s.combat.hotbar.indexOf('power_strike');
     expect(slot).toBeGreaterThanOrEqual(0);
     s = must(s, { kind: 'setHotbar', slot: 7, skill: 'power_strike' });
@@ -396,7 +393,7 @@ describe('combat skills', () => {
     const before = s.stamina;
     s = must(s, { kind: 'useSkill', skill: 'power_strike' });
     expect(s.stamina).toBe(before - C.combat.skills.power_strike.stamina);
-    expect(act(s, { kind: 'useSkill', skill: 'dash' }, C)).toMatchObject({ ok: false });
+    expect(act(s, { kind: 'useSkill', skill: 'whirl' }, C)).toMatchObject({ ok: false });
     expect(act(s, { kind: 'setHotbar', slot: 8, skill: null }, C)).toMatchObject({ ok: false });
   });
 

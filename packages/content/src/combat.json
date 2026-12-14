@@ -2972,10 +2972,7 @@
       "mult": 2.5,
       "cooldown": 6,
       "stamina": 6,
-      "needs": {
-        "level": 2,
-        "gold": 100
-      },
+      "grip": true, "needs": {},
       "weapon": "sword"
     },
     "dash": {
@@ -2986,10 +2983,7 @@
       "tiles": 3,
       "cooldown": 5,
       "stamina": 4,
-      "needs": {
-        "level": 2,
-        "gold": 120
-      },
+      "grip": true, "needs": {},
       "weapon": "dagger"
     },
     "stun": {
@@ -3001,10 +2995,7 @@
       "mult": 1,
       "cooldown": 8,
       "stamina": 5,
-      "needs": {
-        "level": 3,
-        "gold": 180
-      },
+      "grip": true, "needs": {},
       "weapon": "hammer"
     },
     "whirl": {
@@ -3116,19 +3107,13 @@
       "tiles": 4,
       "cooldown": 8,
       "stamina": 8,
-      "needs": {
-        "level": 5,
-        "gold": 500,
-        "kills": {
-          "bat": 6
-        }
-      },
+      "grip": true, "needs": {},
       "weapon": "spear"
     },
     "quake": {
       "name": "Địa chấn",
       "icon": "🌋",
-      "text": "Đập đất: ×1.3 sát thương, hất tung và choáng 1,2 giây mọi quái trong 2,6 ô.",
+      "text": "Đập đất: ×1.3 sát thương, làm choáng 1,2 giây mọi quái trong 2,6 ô.",
       "effect": "quake",
       "mult": 1.3,
       "radius": 2.6,
@@ -3152,13 +3137,7 @@
       "mult": 1.5,
       "cooldown": 9,
       "stamina": 7,
-      "needs": {
-        "level": 5,
-        "gold": 550,
-        "kills": {
-          "wolf": 15
-        }
-      },
+      "grip": true, "needs": {},
       "weapon": "blade"
     },
     "execute": {
@@ -3201,7 +3180,7 @@
     "frenzy": {
       "name": "Cuồng phong",
       "icon": "🌪️",
-      "text": "Trong 6 giây đánh nhanh hơn 60% và đòn đánh thường đẩy lùi mạnh hơn.",
+      "text": "Trong 6 giây đánh nhanh hơn 60%.",
       "effect": "frenzy",
       "mult": 1.6,
       "seconds": 6,
@@ -3319,7 +3298,7 @@
     "forge_slam": {
       "name": "Búa nện",
       "icon": "🔨",
-      "text": "Đập đất: ×1.5 sát thương, hất tung và choáng 1,4 giây mọi quái trong 2,8 ô.",
+      "text": "Đập đất: ×1.5 sát thương, làm choáng 1,4 giây mọi quái trong 2,8 ô.",
       "effect": "quake",
       "mult": 1.5,
       "radius": 2.8,
@@ -3416,10 +3395,7 @@
       "cooldown": 3,
       "stamina": 4,
       "weapon": "bow",
-      "needs": {
-        "level": 2,
-        "gold": 150
-      }
+      "grip": true, "needs": {}
     },
     "arrow_rain": {
       "name": "Mưa tên",
@@ -3485,10 +3461,7 @@
       "cooldown": 4,
       "stamina": 5,
       "weapon": "staff",
-      "needs": {
-        "level": 2,
-        "gold": 180
-      }
+      "grip": true, "needs": {}
     },
     "frost_nova": {
       "name": "Vòng băng",

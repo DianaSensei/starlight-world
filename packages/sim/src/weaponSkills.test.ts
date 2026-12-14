@@ -59,14 +59,14 @@ describe('weapon skills (rules)', () => {
     let s = fresh();
     s.skills.combat = 400;
     s.gold = 5000;
-    s = must(s, { kind: 'learnSkill', skill: 'quick_shot' });
+    s = must(s, { kind: 'learnSkill', skill: 'pin_shot' });
     s.stamina = 100;
-    const wrong = act(s, { kind: 'useSkill', skill: 'quick_shot' }, C);
+    const wrong = act(s, { kind: 'useSkill', skill: 'pin_shot' }, C);
     expect(wrong).toMatchObject({ ok: false, reason: expect.stringContaining('cung') });
-    expect(act(s, { kind: 'setHotbar', slot: 5, skill: 'quick_shot' }, C).ok).toBe(false);
+    expect(act(s, { kind: 'setHotbar', slot: 5, skill: 'pin_shot' }, C).ok).toBe(false);
     s = must(give(s, 'gear:short_bow'), { kind: 'equip', item: 'gear:short_bow' });
     expect(weaponKind(s, C)).toBe('bow');
-    expect(act({ ...s, stamina: 100 }, { kind: 'useSkill', skill: 'quick_shot' }, C).ok).toBe(true);
+    expect(act({ ...s, stamina: 100 }, { kind: 'useSkill', skill: 'pin_shot' }, C).ok).toBe(true);
   });
 
   it('changing weapon changes the bar, and changing back brings your arrangement back', () => {
@@ -74,7 +74,6 @@ describe('weapon skills (rules)', () => {
     s.skills.combat = 400;
     s.gold = 9000;
     s = must(give(s, 'gear:iron_sword'), { kind: 'equip', item: 'gear:iron_sword' });
-    s = must(s, { kind: 'learnSkill', skill: 'power_strike' });
     s = must(s, { kind: 'setHotbar', slot: 6, skill: 'power_strike' });
     const swordBar = [...s.combat.hotbar];
     s = must(give(s, 'gear:short_bow'), { kind: 'equip', item: 'gear:short_bow' });
@@ -90,10 +89,20 @@ describe('weapon skills (rules)', () => {
     let s = fresh();
     s.skills.combat = 400;
     s.gold = 5000;
-    s = must(s, { kind: 'learnSkill', skill: 'power_strike' });
-    expect(s.combat.hotbar).not.toContain('power_strike');
+    s.combat.kills.slime = 10;
+    s = must(s, { kind: 'learnSkill', skill: 'whirl' });
+    expect(s.combat.hotbar).not.toContain('whirl');
     s = must(give(s, 'gear:iron_sword'), { kind: 'equip', item: 'gear:iron_sword' });
-    expect(s.combat.hotbar).toContain('power_strike');
+    expect(s.combat.hotbar).toContain('whirl');
+  });
+
+  it('every weapon brings a skill of its own, on the first key, even to a bar saved without it', () => {
+    for (const k of WEAPON_KINDS.filter((x) => x !== 'fist')) expect(SKILLS.filter(([, sk]) => sk.grip && sk.weapon === k), k).toHaveLength(1);
+    const sword = fresh();
+    const held = must(give(sword, 'gear:iron_sword'), { kind: 'equip', item: 'gear:iron_sword' });
+    expect(held.combat.hotbar[0]).toBe('power_strike');
+    const stale = { ...held, combat: { ...held.combat, hotbar: ['guard', null, null, null, null, null, null, null] } };
+    expect(parseVillage(JSON.parse(JSON.stringify(stale)), C).combat.hotbar.slice(0, 2)).toEqual(['power_strike', 'guard']);
   });
 
   it('an old save with one mixed bar is split by weapon, loses nothing and loads the same twice', () => {

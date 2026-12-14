@@ -3,6 +3,7 @@
  * realistic model, the KayKit figure, or the one built from primitives), and the clips a boss uses for each attack.
  */
 import type { Anim } from '../anim';
+import { HERO_WINDOW } from '../riggedClip';
 import { add } from './build';
 import { Character3D } from './character';
 import { K } from './ctx';
@@ -69,7 +70,7 @@ export function humanFactory(spec: HumanSpec): () => Character3D {
       }
     }
     if (spec.who === 'player' && kit.models.has(HERO_KEY)) {
-      const h = buildRig(HERO_KEY, { scale: HERO_HEIGHT, hand: 'handslot.r', weapon: spec.weapon });
+      const h = buildRig(HERO_KEY, { scale: HERO_HEIGHT, hand: 'handslot.r', offHand: 'handslot.l', windows: HERO_WINDOW, weapon: spec.weapon });
       if (h) return h;
     }
     if (spec.who && realReady(kit, spec.who)) {
