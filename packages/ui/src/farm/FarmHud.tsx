@@ -24,10 +24,8 @@ import {
   stationQueueCap,
   landPrice,
   plotAt,
-  priceFactor,
   rentOf,
   rentOwed,
-  sellQuote,
   itemName,
   itemValue,
   nodeRegenLeftMs,
@@ -495,46 +493,6 @@ export function KeyCap({ children }: { children: ReactNode }) {
 /** What Mira buys at the market: everything with a price (produce, food, materials). */
 export const sellable = (key: string) => /^(crop|food|res|mat|fish|animal|gear):/.test(key);
 
-export function ShopDialog({ v, onBuy, onClose }: { v: VillageState; onBuy(crop: string, qty: number): void; onClose(): void }) {
-  const [qty, setQty] = useState(1);
-  const crops = C.crops.filter((c) => !c.rare && canPlantNow(v, c, C));
-  return (
-    <GameWindow icon="🌱" title="Quầy hạt giống của Pell" label="Quầy hạt giống" subtitle="Muốn bán đồ? Tìm Mira ở quầy chợ cạnh ngã tư." right={<Purse value={v.gold} />} width={580} onClose={onClose}>
-      <Browser
-        cols={4}
-        empty="Mùa này chưa có hạt nào để bán."
-        entries={crops.map((c) => ({ id: c.id, name: `Hạt ${c.name}`, itemKey: `seed:${c.id}`, count: c.seedPrice, dim: v.gold < c.seedPrice }))}
-        detail={(id) => {
-          const c = C.cropById.get(id)!;
-          const max = Math.min(999, Math.floor(v.gold / c.seedPrice));
-          const n = Math.min(qty, Math.max(1, max));
-          return (
-            <Detail
-              v={v}
-              itemKey={`seed:${c.id}`}
-              actions={
-                <>
-                  <Stepper value={n} max={max} onChange={setQty} />
-                  <ActionButton disabled={max < 1} onClick={() => onBuy(c.id, n)}>
-                    Mua {n} · {c.seedPrice * n}●
-                  </ActionButton>
-                </>
-              }
-            >
-              <div style={{ fontSize: 12, lineHeight: 1.6 }}>
-                <div>⏳ Lớn trong {fmtMinutes(c.growMinutes)}{c.regrowMinutes ? ' · ra quả nhiều lần' : ''}</div>
-                <div>
-                  💰 Giá mua <b style={{ color: '#ffd166' }}>{c.seedPrice}</b> · bán nông sản <b style={{ color: '#9fe39a' }}>{c.sellPrice}</b>
-                </div>
-              </div>
-            </Detail>
-          );
-        }}
-      />
-    </GameWindow>
-  );
-}
-
 export function SmallButton({ children, onClick, disabled, primary, title }: { children: ReactNode; onClick(): void; disabled?: boolean; primary?: boolean; title?: string }) {
   const [focused, setFocused] = useState(false);
   return (
@@ -812,51 +770,6 @@ export function WorkshopDialog({
           )}
         </div>
       )}
-    </GameWindow>
-  );
-}
-
-/** Mira's market: today's prices vs base, and what a sale would pay before you sell. */
-export function MarketDialog({ v, onSell, onClose }: { v: VillageState; onSell(key: string, qty: number): void; onClose(): void }) {
-  const [qty, setQty] = useState(1);
-  const goods = Object.entries(v.items).filter(([k, n]) => sellable(k) && n > 0);
-  return (
-    <GameWindow icon="💰" title="Chợ của Mira" label="Chợ" subtitle="Bán dồn một món thì giá giảm, rồi hồi dần theo ngày." right={<Purse value={v.gold} />} width={600} onClose={onClose}>
-      <Browser
-        empty="Bạn chưa có gì để bán."
-        entries={goods.map(([k, n]) => {
-          const stars = k.startsWith('crop:') ? Number(k.split(':')[2]) : 0;
-          return { id: k, name: itemName(k, C), itemKey: k, count: n, corner: stars ? '★'.repeat(stars) : undefined, cornerColor: stars ? STAR_COLOR[stars - 1] : undefined };
-        })}
-        detail={(k) => {
-          const have = v.items[k] ?? 0;
-          const n = Math.min(qty, 999, Math.max(1, have));
-          const quote = sellQuote(v, k, n, C);
-          const pct = Math.round(priceFactor(v, k, C) * 100);
-          return (
-            <Detail
-              v={v}
-              itemKey={k}
-              actions={
-                <>
-                  <Stepper value={n} max={Math.min(999, have)} onChange={setQty} />
-                  <ActionButton onClick={() => onSell(k, n)}>
-                    Bán {n} · +{quote.total}●
-                  </ActionButton>
-                </>
-              }
-            >
-              <div style={{ fontSize: 12 }}>
-                Giá mỗi món <b style={{ color: '#ffd166' }}>{quote.unit}●</b>{' '}
-                <span style={{ color: pct >= 100 ? '#9fe39a' : pct >= 80 ? '#e9c46a' : '#ff8a7a' }} title="So với giá gốc">
-                  {pct >= 100 ? '▲' : '▼'}
-                  {pct}% giá gốc
-                </span>
-              </div>
-            </Detail>
-          );
-        }}
-      />
     </GameWindow>
   );
 }

@@ -152,9 +152,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const fxRef = useRef<GameFx | null>(null);
   const areaRef = useRef('village');
   const [selectedSeed, setSelectedSeed] = useState<string | null>('turnip');
-  const [shopOpen, setShopOpen] = useState(false);
   const [workshop, setWorkshop] = useState<string | null>(null);
-  const [marketOpen, setMarketOpen] = useState(false);
   const [landPlot, setLandPlot] = useState<string | null>(null);
   const [npcTalk, setNpcTalk] = useState<{ id: string; line: string } | null>(null);
   const [boardOpen, setBoardOpen] = useState(false);
@@ -167,10 +165,9 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const [menuOpen, setMenuOpen] = useState(false);
   const [hostOpen, setHostOpen] = useState(false);
   const [menuTab, setMenuTab] = useState<MenuTab>('game');
-  const [buyShop, setBuyShop] = useState<string | null>(null);
   const [tradeOpen, setTradeOpen] = useState(false);
   useInputModeTracking();
-  const anyDialog = shopOpen || !!workshop || marketOpen || !!landPlot || !!npcTalk || boardOpen || beaconOpen || journalOpen || menuOpen || hostOpen || !!buyShop || tradeOpen || testOpen || updateOpen || !!pondDialog || !!machine || !!confirmDemolish || sheetOpen || codexOpen || mapOpen || !!penDialog || !!scene || bookOpen || factionOpen || !!puzzle;
+  const anyDialog = !!workshop || !!landPlot || !!npcTalk || boardOpen || beaconOpen || journalOpen || menuOpen || hostOpen || tradeOpen || testOpen || updateOpen || !!pondDialog || !!machine || !!confirmDemolish || sheetOpen || codexOpen || mapOpen || !!penDialog || !!scene || bookOpen || factionOpen || !!puzzle;
   // When the last dialog closes (Esc, a button that closes it), hand the
   // keyboard back to the game instead of leaving focus on the page.
   useEffect(() => {
@@ -180,9 +177,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   }, [anyDialog]);
   /** At most one dialog at a time. */
   const closeDialogs = () => {
-    setShopOpen(false);
     setWorkshop(null);
-    setMarketOpen(false);
     setLandPlot(null);
     setNpcTalk(null);
     setBoardOpen(false);
@@ -193,7 +188,6 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     setPuzzle(null);
     setMenuOpen(false);
     setMapOpen(false);
-    setBuyShop(null);
     setTradeOpen(false);
     setTestOpen(false);
     setUpdateOpen(false);
@@ -1009,14 +1003,10 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         onLearnSkill={(skill) => perform({ kind: 'learnSkill', skill })}
         onSetHotbar={(slot, skill) => perform({ kind: 'setHotbar', slot, skill })}
         skillsRef={fxRef}
-        shopOpen={shopOpen}
         onBuy={(crop, qty) => {
           if (perform({ kind: 'buy', crop, qty }).ok) setSelectedSeed(crop);
         }}
-        onCloseShop={() => setShopOpen(false)}
-        marketOpen={marketOpen}
         onSell={sell}
-        onCloseMarket={() => setMarketOpen(false)}
         landPlot={landPlot}
         onLand={(kind) => {
           if (perform({ kind, plot: landPlot! }).ok && kind === 'buyLand') fxRef.current?.floatText('Đất của bạn!', '#ffd166');
@@ -1079,21 +1069,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           onDeliver: (npc) => perform({ kind: 'deliver', npc }),
           onClaimTask: (id) => perform({ kind: 'claimTask', id }),
           onCloseNpc: () => setNpcTalk(null),
-          onOpenShop: () => {
-            closeDialogs();
-            setShopOpen(true);
-          },
-          onOpenMarket: () => {
-            closeDialogs();
-            setMarketOpen(true);
-          },
-          buyShop,
-          onOpenBuy: (shop) => {
-            closeDialogs();
-            setBuyShop(shop);
-          },
-          onBuyItem: (item, qty) => perform({ kind: 'shopBuy', shop: buyShop!, item, qty }),
-          onCloseBuy: () => setBuyShop(null),
+          onBuyItem: (shop, item, qty) => perform({ kind: 'shopBuy', shop, item, qty }),
           onBarter: (offer) => perform({ kind: 'barter', offer }),
           tradeOpen,
           trading,

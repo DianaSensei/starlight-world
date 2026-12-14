@@ -87,6 +87,9 @@ export interface Entry {
   /** Second line and right-hand mark of a list row. */
   note?: ReactNode;
   mark?: ReactNode;
+  /** Third line of a card: what it costs or fetches. */
+  price?: ReactNode;
+  priceColor?: string;
 }
 
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
@@ -94,30 +97,33 @@ const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(
 const pageBtn = (off: boolean): CSSProperties => ({ width: 26, height: 24, padding: 0, border: 'none', borderRadius: 6, background: '#2a241c', color: off ? '#4a4237' : '#e8e2d4', fontSize: 14, cursor: off ? 'default' : 'pointer', fontFamily: 'inherit' });
 
 /**
- * Tiles (or rows) on the left, a page at a time with a search box when they do not fit; the chosen one on the right.
+ * Tiles (cards with name and price, or rows) on the left, a page at a time with a search box when they do not fit; the chosen one on the right.
  * Choosing from the keyboard moves focus to the panel's main button, so Enter twice does the usual thing.
  */
 export function Browser({
   entries,
   detail,
   layout = 'grid',
-  cols = 5,
+  cols = layout === 'cards' ? 3 : 5,
   rows = 4,
   empty = 'Không có gì.',
+  onQuick,
 }: {
   entries: Entry[];
   detail(id: string): ReactNode;
-  layout?: 'grid' | 'list';
+  layout?: 'grid' | 'list' | 'cards';
   cols?: number;
   rows?: number;
   empty?: ReactNode;
+  /** Double click on a card: the usual thing, one of it. */
+  onQuick?(id: string): void;
 }) {
   const [picked, setPicked] = useState<string>();
   const [page, setPage] = useState(0);
   const [q, setQ] = useState('');
   const needle = plain(q.trim());
   const shown = needle ? entries.filter((e) => plain(e.name).includes(needle)) : entries;
-  const perPage = layout === 'grid' ? cols * rows : rows;
+  const perPage = layout === 'list' ? rows : cols * rows;
   const pages = Math.max(1, Math.ceil(shown.length / perPage));
   const at = Math.min(page, pages - 1);
   const onPage = shown.slice(at * perPage, (at + 1) * perPage);
@@ -134,7 +140,7 @@ export function Browser({
   if (!entries.length) return <div style={{ fontSize: 13, color: muted, padding: '14px 4px' }}>{empty}</div>;
   return (
     <div data-browser="" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'stretch' }}>
-      <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ flex: layout === 'cards' ? '2 1 330px' : '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {entries.length > perPage && (
           <input
             aria-label="Tìm theo tên"
@@ -144,7 +150,28 @@ export function Browser({
             style={{ background: '#100e0b', border: 'none', borderRadius: 7, color: '#e8e2d4', fontFamily: 'inherit', fontSize: 12, padding: '5px 9px', outline: 'none', minWidth: 0 }}
           />
         )}
-        {layout === 'grid' ? (
+        {layout === 'cards' ? (
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 6, alignContent: 'start' }}>
+            {onPage.map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                aria-label={e.name}
+                title={e.name}
+                aria-pressed={e.id === current}
+                onClick={(ev) => pick(e.id, ev)}
+                onDoubleClick={onQuick && (() => onQuick(e.id))}
+                style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, minWidth: 0, border: `2px solid ${e.id === current ? gold : 'transparent'}`, borderRadius: 10, background: e.id === current ? '#3d321c' : '#231e17', color: '#e8e2d4', padding: '16px 5px 6px', fontFamily: 'inherit', cursor: 'pointer' }}
+              >
+                {e.corner && <span style={{ position: 'absolute', left: 6, top: 3, fontSize: 9.5, fontFamily: GAME_MONO, color: e.cornerColor ?? '#9a917f' }}>{e.corner}</span>}
+                {e.count !== undefined && <span style={{ position: 'absolute', right: 6, top: 3, fontSize: 10.5, fontFamily: GAME_MONO, color: '#e8e2d4' }}>×{e.count}</span>}
+                <span aria-hidden style={{ height: 32, display: 'flex', alignItems: 'center', fontSize: 26, opacity: e.dim ? 0.45 : 1 }}>{e.icon ?? <ItemIcon k={e.itemKey!} size={30} />}</span>
+                <span style={{ fontSize: 11.5, lineHeight: 1.25, height: 29, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', color: e.dim ? '#8a8272' : undefined }}>{e.name}</span>
+                {e.price !== undefined && <span style={{ fontSize: 11.5, fontFamily: GAME_MONO, color: e.priceColor ?? gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{e.price}</span>}
+              </button>
+            ))}
+          </div>
+        ) : layout === 'grid' ? (
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 4, alignContent: 'start' }}>
             {onPage.map((e) => (
               <ItemSlot

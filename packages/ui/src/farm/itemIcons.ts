@@ -4,6 +4,8 @@
  * sword like an iron sword). Templates take a few colours; the cache keeps
  * each as a data URL, drawn once.
  */
+import { CONTENT } from '@starlight/content/content';
+
 type Ctx = CanvasRenderingContext2D;
 const OUT = 'rgba(20,14,10,0.85)';
 
@@ -102,7 +104,42 @@ function fish(ctx: Ctx, body: string, belly: string, fin: string) {
   ctx.fillRect(7, 14, 1.4, 1.4);
 }
 
+/** A paper packet with its top folded, a leaf band and the crop it grows. */
+function packet(c: Ctx, color: string, leaf: string) {
+  path(c, [[7, 6], [25, 6], [26, 28], [6, 28]], '#e6d3a8');
+  path(c, [[7, 3], [25, 3], [25, 8], [7, 8]], '#c9ab72');
+  path(c, [[6.4, 22], [25.6, 22], [25.8, 26], [6.2, 26]], leaf, leaf, 0.5);
+  ell(c, 16, 16, 5.2, 5.2, color);
+  path(c, [[16, 11], [19, 7.5], [20, 11.5]], leaf, OUT, 0.8);
+  shine(c, 14, 14.5, 1.6, 1);
+}
+
 const TEMPLATES: Record<string, (c: Ctx) => void> = {
+  'mat:brick': (c) => {
+    for (const [x, y] of [[3, 19], [16, 19], [9.5, 11]]) {
+      path(c, [[x, y], [x + 12.5, y], [x + 12.5, y + 7.5], [x, y + 7.5]], '#b4573a');
+      path(c, [[x + 1.5, y + 1.5], [x + 11, y + 1.5], [x + 11, y + 3], [x + 1.5, y + 3]], '#cf7452', '#cf7452', 0.3);
+    }
+  },
+  'farm:tarp': (c) => {
+    path(c, [[3, 14], [16, 6], [29, 14], [26, 17], [16, 11], [6, 17]], '#4f7fb8');
+    path(c, [[16, 6], [29, 14], [26, 17], [16, 11]], '#3d6796');
+    path(c, [[5, 16], [7, 16], [7, 28], [5, 28]], '#8a5a30');
+    path(c, [[25, 16], [27, 16], [27, 28], [25, 28]], '#8a5a30');
+  },
+  'farm:mulch': (c) => {
+    ell(c, 16, 21, 12, 7, '#c99a3c');
+    c.strokeStyle = '#f0d27a'; c.lineWidth = 1.3;
+    for (const [x, y, dx, dy] of [[7, 20, 9, -5], [13, 25, 10, -6], [10, 16, 11, 3], [17, 19, 8, 5], [8, 23, 7, 2]]) {
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + dx, y + dy); c.stroke();
+    }
+  },
+  'farm:pesticide': (c) => {
+    path(c, [[9, 13], [21, 13], [22, 28], [8, 28]], '#6f9a58');
+    path(c, [[11, 9], [19, 9], [19, 13], [11, 13]], '#d9d2c0');
+    path(c, [[13, 5], [24, 5], [24, 8], [17, 9], [13, 9]], '#c0503a');
+    path(c, [[11, 18], [19, 18], [19, 24], [11, 24]], '#e8e0c0', OUT, 0.8);
+  },
   'res:log': (c) => {
     path(c, [[3, 11], [26, 11], [26, 24], [3, 24]], '#8a5a30');
     ell(c, 26, 17.5, 4.5, 6.5, '#d7b07a');
@@ -325,7 +362,8 @@ const cache = new Map<string, string | null>();
 export function itemIconUrl(key: string): string | null {
   if (cache.has(key)) return cache.get(key)!;
   let url: string | null = null;
-  const draw = TEMPLATES[key] ?? (FISH[key] ? (c: Ctx) => fish(c, ...FISH[key]) : undefined);
+  const crop = key.startsWith('seed:') ? CONTENT.cropById.get(key.slice(5)) : undefined;
+  const draw = crop ? (c: Ctx) => packet(c, crop.color, crop.leaf) : TEMPLATES[key] ?? (FISH[key] ? (c: Ctx) => fish(c, ...FISH[key]) : undefined);
   if (draw && typeof document !== 'undefined') {
     const S = 2;
     const cv = document.createElement('canvas');
