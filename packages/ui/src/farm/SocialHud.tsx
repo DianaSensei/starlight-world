@@ -31,7 +31,7 @@ import { timeOf } from '@starlight/sim/clock';
 import { KeyCap, sellable, SmallButton } from './FarmHud';
 import { itemGlyph } from './icons';
 import { drawerPlace, Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList, useViewportWidth } from './ui';
-import { ActionButton, Browser, Coin, Detail, GameWindow, Heading, Hint, Line, Need, Purse, Tabs, WIDTH } from './Window';
+import { Card, ActionButton, Browser, Coin, Detail, GameWindow, Heading, Hint, Line, Need, Purse, Tabs, WIDTH } from './Window';
 import { BarterPane, BuyPane, SellPane } from './TradePanes';
 import { openPuzzles } from '@starlight/sim/puzzle';
 import { useDraggable } from './useDraggable';
@@ -1601,13 +1601,15 @@ export function SkillBar({
 }
 
 /**
- * The build panel (K), laid out like the bag: a fixed page of icon slots, categories and the pager along the bottom,
- * what you hover (or pick) described under the grid. Click a slot to start placing it, or drag it straight onto the map.
- * It stays open beside the game, so you can keep building.
+ * The build panel (K): categories on top, a page of cards, what you point at (or are placing) described underneath.
+ * Every part has a fixed height, so the panel never moves under the pointer. Click a card to start placing it, or drag
+ * it straight onto the map. It stays open beside the game, so you can keep building.
  */
-export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish }: { v: VillageState; /** Buildings that stood from the start and can be pulled down. */ starting?: { id: string; what: string; label: string; extra: string }[]; placing: string | null; onSelect(what: string | null): void; onDemolish(what: string, id?: string): void }) {
-  const COLS = 6;
-  const ROWS = 3;
+export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish, onClose }: { v: VillageState; /** Buildings that stood from the start and can be pulled down. */ starting?: { id: string; what: string; label: string; extra: string }[]; placing: string | null; onSelect(what: string | null): void; onDemolish(what: string, id?: string): void; onClose?(): void }) {
+  // A short window gets fewer rows and no search box, so the whole panel still fits without scrolling.
+  const short = window.innerHeight < 700;
+  const COLS = 2;
+  const ROWS = short ? 2 : 4;
   const [cat, setCat] = useState('all');
   const [page, setPage] = useState(0);
   const [q, setQ] = useState('');
@@ -1625,13 +1627,14 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish }:
     ...v.structures.map((st) => ({ key: `s:${st.id}`, what: st.kind, id: st.id as string | undefined, label: C.building.buildables[st.kind]?.name ?? st.kind, extra: `(${st.x}, ${st.y})`, icon: C.building.buildables[st.kind]?.icon ?? '🏠' })),
     ...starting.map((p) => ({ key: `p:${p.id}`, what: p.what, id: p.id as string | undefined, label: p.label, extra: p.extra, icon: C.building.buildables[p.what]?.icon ?? '🏠' })),
   ];
-  const CATS: { id: string; icon: string; name: string; has(what: string): boolean }[] = [
-    { id: 'all', icon: '🔨', name: 'Tất cả', has: () => true },
-    { id: 'farm', icon: '🌾', name: 'Nông trại, ao, chuồng', has: (w) => !!C.penById.get(w) || ['pond', 'lake', 'well', 'harvester', 'lightning_rod'].includes(w) },
-    { id: 'work', icon: '🏭', name: 'Xưởng', has: (w) => !!C.building.buildables[w]?.station },
-    { id: 'road', icon: '🛣️', name: 'Đường & cầu', has: (w) => w.startsWith('path_') || w === 'bridge' },
-    { id: 'deco', icon: '🪑', name: 'Trang trí', has: (w) => ['fence', 'lamp', 'bench', 'flowers'].includes(w) },
-    { id: 'mine', icon: '🏗️', name: `Công trình của bạn (${mine.length})`, has: () => false },
+  type Cat = 'all' | 'farm' | 'work' | 'road' | 'deco' | 'mine';
+  const CATS: { id: Cat; icon: string; label: string; has(what: string): boolean }[] = [
+    { id: 'all', icon: '🔨', label: 'Tất cả', has: () => true },
+    { id: 'farm', icon: '🌾', label: 'Trại', has: (w) => !!C.penById.get(w) || ['pond', 'lake', 'well', 'harvester', 'lightning_rod'].includes(w) },
+    { id: 'work', icon: '🏭', label: 'Xưởng', has: (w) => !!C.building.buildables[w]?.station },
+    { id: 'road', icon: '🛣️', label: 'Đường', has: (w) => w.startsWith('path_') || w === 'bridge' },
+    { id: 'deco', icon: '🪑', label: 'Trang trí', has: (w) => ['fence', 'lamp', 'bench', 'flowers'].includes(w) },
+    { id: 'mine', icon: '🏗️', label: 'Của bạn', has: () => false },
   ];
   const needle = q.trim().toLowerCase();
   const can = (r: Row) => !r.built && Object.entries(r.cost).every(([k, n]) => have(k) >= n);
@@ -1642,55 +1645,58 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish }:
   const shown = list.slice(at * per, (at + 1) * per);
   const info = cat === 'mine' ? null : rows.find((r) => r.what === (hover ?? placing));
   const pickedMine = cat === 'mine' ? mine.find((m) => m.key === pick) : null;
-  const btn = (off: boolean): CSSProperties => ({ width: 24, height: 24, padding: 0, border: 'none', borderRadius: 6, background: '#2a241c', color: off ? '#4a4237' : '#e8e2d4', fontSize: 14, cursor: off ? 'default' : 'pointer', fontFamily: 'inherit' });
+  const btn = (off: boolean): CSSProperties => ({ width: 28, height: 28, padding: 0, border: 'none', borderRadius: 6, background: '#2a241c', color: off ? '#4a4237' : '#e8e2d4', fontSize: 14, cursor: off ? 'default' : 'pointer', fontFamily: 'inherit' });
   return (
-    <div style={{ ...panel, position: 'absolute', ...drawerPlace(), width: 296, padding: 8, zIndex: 8 }} data-hud="build">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-        <span style={{ fontSize: 12, color: '#ffd166' }}>🔨 Xây dựng</span>
-        <input aria-label="Tìm theo tên" placeholder="🔍 Tìm theo tên…" value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} onKeyDown={(e) => e.stopPropagation()} style={{ flex: 1, minWidth: 0, background: '#16130f', border: 'none', borderRadius: 6, color: '#e8e2d4', fontFamily: 'inherit', fontSize: 11.5, padding: '3px 8px', outline: 'none' }} />
+    <div style={{ ...panel, position: 'absolute', ...drawerPlace(), width: 364, padding: 10, boxSizing: 'border-box', zIndex: 8, display: 'flex', flexDirection: 'column', gap: 8 }} data-hud="build">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
+        <b style={{ fontSize: 14, color: '#ffd166', marginRight: 'auto' }}>🔨 Xây dựng</b>
         <KeyCap>K</KeyCap>
+        {onClose && (
+          <button type="button" aria-label="Đóng" title="Đóng (K)" onClick={onClose} style={{ ...btn(false), background: '#4a2f28' }}>
+            ✕
+          </button>
+        )}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${COLS}, 1fr)`, gridTemplateRows: `repeat(${ROWS}, 40px)`, gap: 3 }}>
+      <div style={{ flex: 'none', marginBottom: -12 }}>
+        <Tabs<Cat> stack tabs={CATS} value={cat as Cat} onChange={(id) => (setCat(id), setPage(0), setPick(null))} />
+      </div>
+      {!short && <input aria-label="Tìm theo tên" placeholder="🔍 Tìm theo tên…" value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} onKeyDown={(e) => e.stopPropagation()} style={{ flex: 'none', background: '#100e0b', border: 'none', borderRadius: 7, color: '#e8e2d4', fontFamily: 'inherit', fontSize: 12, padding: '5px 9px', outline: 'none', minWidth: 0 }} />}
+      <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${ROWS}, 54px)`, gap: 6 }}>
+        {shown.length === 0 && <span style={{ ...muted, fontSize: 12, gridColumn: '1 / -1' }}>{needle ? 'Không thấy món nào tên như vậy.' : 'Chưa có công trình nào.'}</span>}
         {shown.map((it) => {
-          const isMine = 'key' in it;
-          const what = it.what;
-          const r = isMine ? null : (it as Row);
-          const on = isMine ? pick === (it as (typeof mine)[number]).key : placing === what;
-          const ok = r ? can(r) : true;
+          if ('key' in it) return <Card key={it.key} e={{ name: it.label, icon: it.icon, price: it.extra, priceColor: '#9a917f' }} selected={pick === it.key} onClick={() => setPick(pick === it.key ? null : it.key)} />;
+          const ok = can(it);
           return (
-            <button
-              key={isMine ? (it as (typeof mine)[number]).key : what}
-              type="button"
-              draggable={!isMine}
-              title={isMine ? `${(it as (typeof mine)[number]).label} ${(it as (typeof mine)[number]).extra}` : r!.name}
-              onMouseEnter={() => !isMine && setHover(what)}
+            <Card
+              key={it.what}
+              e={{ name: it.name, icon: it.icon, dim: !ok, price: it.built ? '✓ đã có' : ok ? 'đủ liệu' : 'thiếu liệu', priceColor: it.built || ok ? '#9fe39a' : '#8a8272' }}
+              selected={placing === it.what}
+              draggable
+              onMouseEnter={() => setHover(it.what)}
               onMouseLeave={() => setHover(null)}
+              onFocus={() => setHover(it.what)}
               onDragStart={(e) => {
-                e.dataTransfer.setData('text/x-build', what);
+                e.dataTransfer.setData('text/x-build', it.what);
                 e.dataTransfer.effectAllowed = 'copy';
-                onSelect(what); // the ghost follows the pointer over the map
+                onSelect(it.what); // the ghost follows the pointer over the map
               }}
-              onClick={() => (isMine ? setPick(on ? null : (it as (typeof mine)[number]).key) : onSelect(placing === what ? null : what))}
-              style={{ position: 'relative', border: 'none', borderRadius: 7, background: on ? '#5a4a28' : '#2a241c', color: '#e8e2d4', fontSize: 20, cursor: isMine ? 'pointer' : 'grab', opacity: ok ? 1 : 0.45, padding: 0, fontFamily: 'inherit' }}
-            >
-              {isMine ? (it as (typeof mine)[number]).icon : r!.icon}
-              {r?.built && <span style={{ position: 'absolute', right: 3, top: 1, fontSize: 9, color: '#9fe39a' }}>✓</span>}
-            </button>
+              onClick={() => onSelect(placing === it.what ? null : it.what)}
+            />
           );
         })}
       </div>
-      {/* What the pointer is on: its size, what it does and what it costs (red = missing). */}
-      <div style={{ ...chip, marginTop: 6, padding: '5px 8px', minHeight: 74, fontSize: 11.5 }}>
+      {/* What the pointer is on: its size, what it does and what it costs (red = missing). Always this tall. */}
+      <div data-build-info="" style={{ flex: 'none', height: short ? 100 : 124, overflowY: 'auto', boxSizing: 'border-box', background: '#14110d', borderRadius: 10, padding: '8px 10px', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
         {info ? (
           <>
             <div>
               <b style={{ color: '#ffd166' }}>{info.name}</b> <span style={{ color: '#8a8272' }}>{info.w}×{info.h} ô</span>
             </div>
-            <div style={{ color: '#bfb6a3', fontSize: 11, lineHeight: 1.35, margin: '1px 0 3px' }}>{info.text}</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 8px' }}>
+            <div style={{ color: '#bfb6a3', lineHeight: 1.4 }}>{info.text}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', marginTop: 'auto' }}>
               {Object.entries(info.cost).map(([k, n]) => (
                 <span key={k} style={{ color: have(k) >= n ? '#9fe39a' : '#ff8a7a', whiteSpace: 'nowrap' }}>
-                  {k === 'gold' ? '💰' : <ItemIcon k={k} size={11} />} {n} {k === 'gold' ? 'vàng' : itemName(k, C)} <span style={{ opacity: 0.7 }}>({have(k)})</span>
+                  {k === 'gold' ? <Coin n={n} /> : <><ItemIcon k={k} size={12} /> {n} {itemName(k, C)}</>} <span style={{ opacity: 0.7 }}>({have(k)})</span>
                 </span>
               ))}
             </div>
@@ -1700,27 +1706,22 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish }:
             <div>
               <b style={{ color: '#ffd166' }}>{pickedMine.label}</b> <span style={{ color: '#8a8272' }}>{pickedMine.extra}</span>
             </div>
-            <div style={{ color: '#bfb6a3', fontSize: 11, margin: '2px 0 5px' }}>Dỡ để lấy lại {pct}% vật liệu.</div>
-            <SmallButton primary onClick={() => (onDemolish(pickedMine.what, pickedMine.id), setPick(null))}>🧹 Dỡ</SmallButton>
+            <div style={{ color: '#bfb6a3' }}>Dỡ để lấy lại {pct}% vật liệu.</div>
+            <div style={{ marginTop: 'auto' }}>
+              <SmallButton primary onClick={() => (onDemolish(pickedMine.what, pickedMine.id), setPick(null))}>🧹 Dỡ</SmallButton>
+            </div>
           </>
         ) : (
-          <span style={{ color: '#8a8272' }}>{cat === 'mine' ? 'Bấm một công trình của bạn để dỡ.' : 'Bấm một món rồi bấm đất, hoặc kéo thẳng ra bản đồ. Giữ chuột kéo để đặt liền.'}</span>
+          <span style={{ color: '#8a8272', lineHeight: 1.45 }}>{cat === 'mine' ? 'Bấm một công trình của bạn để dỡ.' : 'Bấm một món rồi bấm đất, hoặc kéo thẳng ra bản đồ. Giữ chuột kéo để đặt liền.'}</span>
         )}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginTop: 6, paddingTop: 6, borderTop: '1px solid #2a2622' }}>
-        {CATS.map((c) => (
-          <button key={c.id} type="button" title={c.name} aria-selected={cat === c.id} onClick={() => (setCat(c.id), setPage(0), setPick(null))} style={{ background: cat === c.id ? '#5a4a28' : '#2a241c', border: 'none', borderRadius: 7, width: 28, height: 28, fontSize: 14, cursor: 'pointer', padding: 0 }}>
-            {c.icon}
-          </button>
-        ))}
-        <button type="button" title={`Dỡ nhanh: bấm công trình trên bản đồ để dỡ (trả ${pct}%)`} onClick={() => onSelect(placing === '__demolish' ? null : '__demolish')} style={{ background: placing === '__demolish' ? '#6a3a2a' : '#2a241c', border: 'none', borderRadius: 7, width: 28, height: 28, fontSize: 14, cursor: 'pointer', padding: 0, marginLeft: 4 }}>
-          🧹
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, fontFamily: mono, fontSize: 11, color: '#bfb6a3' }}>
+        <button type="button" aria-pressed={placing === '__demolish'} title={`Dỡ nhanh: bấm công trình trên bản đồ để dỡ (trả ${pct}%)`} onClick={() => onSelect(placing === '__demolish' ? null : '__demolish')} style={{ ...btn(false), width: 'auto', padding: '0 10px', marginRight: 'auto', fontSize: 12, background: placing === '__demolish' ? '#6a3a2a' : '#2a241c' }}>
+          🧹 Dỡ nhanh
         </button>
-        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: mono, fontSize: 11, color: '#bfb6a3' }}>
-          <button type="button" title="Trang trước" disabled={at === 0} onClick={() => setPage(at - 1)} style={btn(at === 0)}>‹</button>
-          {at + 1}/{pages}
-          <button type="button" title="Trang sau" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} style={btn(at >= pages - 1)}>›</button>
-        </span>
+        <button type="button" aria-label="Trang trước" title="Trang trước" disabled={at === 0} onClick={() => setPage(at - 1)} style={btn(at === 0)}>‹</button>
+        {at + 1}/{pages}
+        <button type="button" aria-label="Trang sau" title="Trang sau" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} style={btn(at >= pages - 1)}>›</button>
       </div>
     </div>
   );
