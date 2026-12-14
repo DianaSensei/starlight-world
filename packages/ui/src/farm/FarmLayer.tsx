@@ -117,6 +117,8 @@ interface Props {
   placeCheck: { ok: boolean; reason: string } | null;
   onToggleBuild(): void;
   onStartPlacing(what: string | null): void;
+  /** Turns what is being placed a quarter (R). */
+  onTurnPlacing(): void;
   /** `confirmed`: the caller already asked (the workshop dialog has its own confirm). */
   onDemolish(what: string, id?: string, confirmed?: boolean): void;
   onToggleCodex(): void;
@@ -142,7 +144,7 @@ interface Props {
  * the village store itself, so the per-second tick re-renders only this layer,
  * not the whole game screen.
  */
-export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell, landPlot, onLand, onCloseLand, world, workshop, onQueue, onCollect, onUpgradeStation, onUpgradeTool, onCancelJob, onCloseWorkshop, onEat, social, onEquip, onUnequip, onStorySeen, onEnhance, onDismantle, onLearnSkill, onSetHotbar, skillsRef, showStatus, onToggleStatus, showGoals, showMap, onToggleGoals, bagOpen, onToggleBag, sheetOpen, onToggleSheet, codexOpen, onToggleCodex, mapOpen, onToggleFullMap, buildOpen, placing, placeCheck, onToggleBuild, onStartPlacing, onDemolish, fishPhase, tuned, topRight, machine, onMachine, onCloseMachine }: Props) {
+export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell, landPlot, onLand, onCloseLand, world, workshop, onQueue, onCollect, onUpgradeStation, onUpgradeTool, onCancelJob, onCloseWorkshop, onEat, social, onEquip, onUnequip, onStorySeen, onEnhance, onDismantle, onLearnSkill, onSetHotbar, skillsRef, showStatus, onToggleStatus, showGoals, showMap, onToggleGoals, bagOpen, onToggleBag, sheetOpen, onToggleSheet, codexOpen, onToggleCodex, mapOpen, onToggleFullMap, buildOpen, placing, placeCheck, onToggleBuild, onStartPlacing, onTurnPlacing, onDemolish, fishPhase, tuned, topRight, machine, onMachine, onCloseMachine }: Props) {
   const v = useVillageState(api);
   const vw = useViewportWidth();
   const compact = vw < 1240;
@@ -272,7 +274,7 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell
         <ToolButton icon="flag" label="Phe" k="Y" on={social.factionOpen} onClick={social.onToggleFaction} title="Phe phái (Y)" />
         <ToolButton icon="search" label="Điều tra" k="O" on={social.bookOpen} onClick={social.onToggleBook} title="Sổ điều tra (O)" />
       </div>
-      {buildOpen && <BuildDrawer v={v} starting={world.props.filter((p) => CONTENT.building.defaults?.[p.kind] && !(v.removedProps ?? []).includes(`${p.kind}@${p.x},${p.y}`)).map((p) => ({ id: `prop:${p.kind}@${p.x},${p.y}`, what: p.kind, label: CONTENT.building.defaults![p.kind].name, extra: `(${p.x}, ${p.y})` }))} placing={placing} onSelect={onStartPlacing} onDemolish={onDemolish} onClose={onToggleBuild} />}
+      {buildOpen && <BuildDrawer v={v} starting={world.props.filter((p) => CONTENT.building.defaults?.[p.kind] && !(v.removedProps ?? []).includes(`${p.kind}@${p.x},${p.y}`)).map((p) => ({ id: `prop:${p.kind}@${p.x},${p.y}`, what: p.kind, label: CONTENT.building.defaults![p.kind].name, extra: `(${p.x}, ${p.y})` }))} placing={placing} onSelect={onStartPlacing} onDemolish={onDemolish} onTurn={onTurnPlacing} onClose={onToggleBuild} />}
       {placing && <PlacingBanner what={placing} reason={placeCheck} />}
       {showMap && <MiniMap v={v} world={world} poll={skillsRef as never}>{topRight}</MiniMap>}
       {mapOpen && <FullMap v={v} world={world} poll={skillsRef as never} onClose={onToggleFullMap} />}
@@ -359,17 +361,15 @@ function dropText(id: string | undefined): string {
 function PlacingBanner({ what, reason }: { what: string; reason: { ok: boolean; reason: string } | null }) {
   if (what === '__demolish') {
     return (
-      <div style={{ position: 'absolute', left: '50%', top: 92, transform: 'translateX(-50%)', ...panel, padding: '5px 12px', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none', zIndex: 5 }}>
+      <div style={{ position: 'absolute', left: '50%', top: 92, transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)', flexWrap: 'wrap', justifyContent: 'center', ...panel, padding: '5px 12px', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none', zIndex: 5 }}>
         🧹 <b style={{ color: '#ff8a7a' }}>Dỡ nhanh</b> · bấm vào công trình (đỏ) để dỡ, trả lại 50% · <KeyCap>Esc</KeyCap> thôi
       </div>
     );
   }
   const name = CONTENT.penById.get(what)?.name ?? CONTENT.building.buildables[what]?.name ?? what;
-  const b = CONTENT.building.buildables[what];
-  const turnable = !!b && b.w !== b.h;
   return (
-    <div style={{ position: 'absolute', left: '50%', top: 92, transform: 'translateX(-50%)', ...panel, padding: '5px 12px', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none', zIndex: 5 }}>
-      🔨 Đặt <b style={{ color: '#ffd166' }}>{name}</b> · {reason ? (reason.ok ? <span style={{ color: '#7bd88f' }}>đặt được</span> : <span style={{ color: '#ff8a7a' }}>{reason.reason}</span>) : 'rê chuột lên đất'} · <KeyCap>E</KeyCap> / click đặt, giữ chuột kéo để đặt liền{turnable ? <> · <KeyCap>R</KeyCap> xoay</> : null} · <KeyCap>Esc</KeyCap> thôi
+    <div style={{ position: 'absolute', left: '50%', top: 92, transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)', flexWrap: 'wrap', justifyContent: 'center', ...panel, padding: '5px 12px', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none', zIndex: 5 }}>
+      🔨 Đặt <b style={{ color: '#ffd166' }}>{name}</b> · {reason ? (reason.ok ? <span style={{ color: '#7bd88f' }}>đặt được</span> : <span style={{ color: '#ff8a7a' }}>{reason.reason}</span>) : 'rê chuột lên đất'} · <KeyCap>E</KeyCap> / click đặt, giữ chuột kéo để đặt liền · <KeyCap>R</KeyCap> xoay · <KeyCap>Esc</KeyCap> thôi
     </div>
   );
 }

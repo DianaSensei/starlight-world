@@ -15,6 +15,8 @@ export type Ground = 'grass' | 'stone' | 'dirt' | 'field' | 'water' | 'wild' | '
 export type PropKind = 'house' | 'fence' | 'tree' | 'barrel' | 'anvil' | 'forge' | 'well' | 'crate' | 'rock' | 'stove' | 'workbench' | 'beacon' | 'board' | 'coop' | 'barn' | 'deadtree' | 'camp' | 'bush' | 'ore' | 'lair' | 'lamp' | 'bench' | 'flowers' | 'path_wood' | 'path_stone' | 'bridge' | 'harvester' | 'path_brick' | 'sawmill' | 'kiln' | 'mill' | 'smokehouse' | 'dairy' | 'cliff' | 'grain' | 'pond' | 'lake' | 'lightning_rod';
 
 export interface Prop {
+  /** Built things: quarter turns, 0–3 (`w` and `h` are already the turned size). */
+  turn?: number;
   /** Cliffs: how many terraces high (each about 0.9 tile). */
   tier?: number;
   /** Houses: wooden (honey planks) or brick (blue-grey blocks). */

@@ -124,9 +124,10 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const [buildOpen, setBuildOpen] = useState(false);
   /** Building: the pen / buildable being placed. */
   const [placing, setPlacing] = useState<string | null>(null);
-  const [placeRot, setPlaceRot] = useState(false);
-  placement.rot = placeRot && !!placing;
-  useEffect(() => setPlaceRot(false), [placing]);
+  const [placeRot, setPlaceRot] = useState(0);
+  placement.rot = placing ? placeRot : 0;
+  useEffect(() => setPlaceRot(0), [placing]);
+  const turnPlacing = () => setPlaceRot((x) => (x + 1) % 4);
   const [penDialog, setPenDialog] = useState<string | null>(null);
   const [localTuning, setLocalTuning] = useState<Tuning>(() => parseTuning(readPref('tuning', DEFAULT_TUNING)));
   // On a server the room's speeds are the server's: this device's saved test values do not apply there.
@@ -733,9 +734,8 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     } else if (k === 'f') {
       eatBest();
     } else if (k === 'r') {
-      // While placing a non-square building, R turns it; otherwise R drinks the best potion.
-      const b = placing ? CONTENT.building.buildables[placing] : undefined;
-      if (b && b.w !== b.h) setPlaceRot((x) => !x);
+      // While placing, R turns the thing a quarter; otherwise it drinks the best potion.
+      if (placing && placing !== '__demolish') turnPlacing();
       else perform({ kind: 'heal' });
     } else if (k === 'x') {
       // The roll: the canvas polls this marker (like the E tap) so it works while walking.
@@ -1034,6 +1034,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         placeCheck={placeCheck}
         onToggleBuild={() => toggleWindow('build')}
         onStartPlacing={(what) => setPlacing(what)}
+        onTurnPlacing={turnPlacing}
         onDemolish={(what, id, confirmed) => askDemolish(what, id, confirmed)}
         mapOpen={mapOpen}
         onToggleFullMap={() => {

@@ -1836,14 +1836,14 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         if (what === '__demolish') {
           // Demolish mode: the building under the pointer shows red.
           const b = t && [...world.props, ...world.structures].find((p) => !p.hidden && p.kind !== 'tree' && (CONTENT.building.defaults?.[p.kind] || p.id?.startsWith('struct:') || p.kind === 'coop' || p.kind === 'barn') && t.x >= p.x && t.x < p.x + p.w && t.y >= p.y && t.y < p.y + p.h);
-          return b ? { what: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, ok: false } : null;
+          return b ? { what: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, ok: false, mark: true } : null;
         }
         const f = what ? footprintOf(what, CONTENT, placement.rot) : null;
         if (!what || !t || !f || !farm2) return reportCheck(null), null;
         // The banner shows this same verdict, so it can never disagree with the ghost's colour.
         const check = canBuildAt(world, farm2.village, what, t.x, t.y, placement.rot);
         reportCheck(check);
-        return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: check.ok };
+        return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: check.ok, turn: placement.rot };
       })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, hazards: field.hazards, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur, skill: pose.skill }, focusMonster: kbMode ? focusMonster : mouseTarget(), world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target: attackTarget ? null : target, focus: kbMode && !focusMonster ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor && !focusMonster && !engaged() ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
       const work = performance.now() - t0;
 
