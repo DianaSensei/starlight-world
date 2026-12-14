@@ -216,7 +216,8 @@ export function ItemIcon({ k, size = 16, tip: withTip = false }: { k: string; si
   const crop = m ? CONTENT.cropById.get(m[1]) : undefined;
   const handlers = withTip ? itemTipHandlers(k) : {};
   useTipCleanup(withTip ? k : undefined);
-  if (crop) {
+  // Produce is its colour; a seed is a drawn packet (the dot again where nothing can be drawn).
+  if (crop && !(k.startsWith('seed:') && itemIconUrl(k))) {
     const d = Math.round(size * 0.8);
     return <span {...handlers} style={{ width: d, height: d, borderRadius: d / 2, background: crop.color, boxShadow: `0 0 0 2px ${crop.leaf}`, display: 'inline-block', flex: 'none', cursor: withTip ? 'help' : undefined }} />;
   }

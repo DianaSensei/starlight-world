@@ -7,13 +7,13 @@ import { gateAt, pondAt } from '@starlight/sim/world/world';
 import { canBuildAt, placement } from '@starlight/sim/world/building';
 import type { Vec2 } from '@starlight/sim/data/model';
 import { chip, ON_FILL, panel } from '../ItemTooltip';
-import { AutoFarmDialog, VitalsPanel, ClockBar, hoverHint, HoverHint, KeyCap, type Hint, LandDialog, MarketDialog, SeedBar, ShopDialog, WorkshopDialog } from './FarmHud';
+import { AutoFarmDialog, VitalsPanel, ClockBar, hoverHint, HoverHint, KeyCap, type Hint, LandDialog, SeedBar, WorkshopDialog } from './FarmHud';
 import type { World } from '@starlight/sim/world/world';
 import { CONTENT } from '@starlight/content/content';
 import { dayIndexOf } from '@starlight/sim/clock';
 import { useVillageState, type VillageApi } from './useVillage';
 import { hasStatusAlerts } from './SocialHud';
-import { BeaconDialog, BoardDialog, BuyDialog, BuildDrawer, ChapterDialog, CharacterSheet, SkillBar, JournalDialog, NpcDialog, PenDialog, PlayerPanel, PondDialog, StatusPanel, TradeDialog } from './SocialHud';
+import { BeaconDialog, BoardDialog, BuildDrawer, ChapterDialog, CharacterSheet, SkillBar, JournalDialog, NpcDialog, PenDialog, PlayerPanel, PondDialog, StatusPanel, TradeDialog } from './SocialHud';
 import type { Trading } from './useTrading';
 import { CodexDialog } from './Codex';
 import { StoryScene } from './StoryScene';
@@ -35,13 +35,7 @@ export interface SocialProps {
   onTurnIn(npc: string): void;
   onClaimTask?(id: string): void;
   onCloseNpc(): void;
-  onOpenShop(): void;
-  onOpenMarket(): void;
-  /** Resident shop currently open (shops.json id), or null. */
-  buyShop: string | null;
-  onOpenBuy(shop: string): void;
-  onBuyItem(item: string, qty: number): void;
-  onCloseBuy(): void;
+  onBuyItem(shop: string, item: string, qty: number): void;
   onBarter(offer: string): void;
   tradeOpen: boolean;
   trading: Trading;
@@ -92,12 +86,8 @@ interface Props {
   onLearnSkill(skill: string): void;
   onSetHotbar(slot: number, skill: string | null): void;
   skillsRef: { current: Pick<GameFx, 'skillStatus' | 'useSkill' | 'dodge'> | null };
-  shopOpen: boolean;
   onBuy(crop: string, qty: number): void;
-  onCloseShop(): void;
-  marketOpen: boolean;
   onSell(key: string, qty: number): void;
-  onCloseMarket(): void;
   landPlot: string | null;
   onLand(kind: 'rent' | 'buyLand' | 'payRent'): void;
   onCloseLand(): void;
@@ -151,7 +141,7 @@ interface Props {
  * the village store itself, so the per-second tick re-renders only this layer,
  * not the whole game screen.
  */
-export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onBuy, onCloseShop, marketOpen, onSell, onCloseMarket, landPlot, onLand, onCloseLand, world, workshop, onQueue, onCollect, onUpgradeStation, onUpgradeTool, onCancelJob, onCloseWorkshop, onEat, social, onEquip, onUnequip, onStorySeen, onEnhance, onDismantle, onLearnSkill, onSetHotbar, skillsRef, showStatus, onToggleStatus, showGoals, showMap, onToggleGoals, bagOpen, onToggleBag, sheetOpen, onToggleSheet, codexOpen, onToggleCodex, mapOpen, onToggleFullMap, buildOpen, placing, onToggleBuild, onStartPlacing, onDemolish, fishPhase, tuned, topRight, machine, onMachine, onCloseMachine }: Props) {
+export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell, landPlot, onLand, onCloseLand, world, workshop, onQueue, onCollect, onUpgradeStation, onUpgradeTool, onCancelJob, onCloseWorkshop, onEat, social, onEquip, onUnequip, onStorySeen, onEnhance, onDismantle, onLearnSkill, onSetHotbar, skillsRef, showStatus, onToggleStatus, showGoals, showMap, onToggleGoals, bagOpen, onToggleBag, sheetOpen, onToggleSheet, codexOpen, onToggleCodex, mapOpen, onToggleFullMap, buildOpen, placing, onToggleBuild, onStartPlacing, onDemolish, fishPhase, tuned, topRight, machine, onMachine, onCloseMachine }: Props) {
   const v = useVillageState(api);
   const vw = useViewportWidth();
   const compact = vw < 1240;
@@ -225,8 +215,6 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
       <SeedBar v={v} selected={selectedSeed} onSelect={onSelectSeed} onEat={onEat} onEquip={onEquip} open={bagOpen} onClose={onToggleBag} />
       {hint && text && <HoverHint hint={text} x={hint.x} y={hint.y} keyboard={!!hint.keyboard} />}
       {machine && <AutoFarmDialog v={v} id={machine} onAct={onMachine} onClose={onCloseMachine} />}
-      {shopOpen && <ShopDialog v={v} onBuy={onBuy} onClose={onCloseShop} />}
-      {marketOpen && <MarketDialog v={v} onSell={onSell} onClose={onCloseMarket} />}
       {landPlot && <LandDialog v={v} plotId={landPlot} onAction={onLand} onClose={onCloseLand} />}
       {workshop && (
         <WorkshopDialog
@@ -256,9 +244,9 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
           onDeliver={() => social.onDeliver(social.npc!.id)}
           onChoose={social.onChoose}
           onTurnIn={() => social.onTurnIn(social.npc!.id)}
-          onShop={social.npc.id === 'farmer' ? social.onOpenShop : undefined}
-          onMarket={social.npc.id === 'merchant' ? social.onOpenMarket : undefined}
-          onBuy={social.onOpenBuy}
+          onBuy={social.onBuyItem}
+          onBuySeed={onBuy}
+          onSell={onSell}
           onBarter={social.onBarter}
           onLearnSkill={(skill) => onLearnSkill(skill)}
           onEnhance={onEnhance}
@@ -267,7 +255,6 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, shopOpen, onB
           onClose={social.onCloseNpc}
         />
       )}
-      {social.buyShop && <BuyDialog v={v} shop={social.buyShop} onBuy={social.onBuyItem} onClose={social.onCloseBuy} />}
       {social.boardOpen && <BoardDialog v={v} onDeliver={social.onDeliver} onClaim={social.onClaimTask} onTrade={social.onOpenTrade} onClose={social.onCloseBoard} />}
       {/* Toolbar, bottom right: five 28 px buttons, each with its key. The character sheet opens from the avatar (C). */}
       <div style={{ position: 'absolute', right: 12, bottom: 12, display: 'flex', gap: 4, zIndex: 8 }} data-hud="toolbar">

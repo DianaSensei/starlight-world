@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { CONTENT as C } from '@starlight/content/content';
 import { newVillage, type VillageState } from '@starlight/sim/village';
 import { buildVillage } from '@starlight/sim/world/world';
-import { BoardDialog, BuyDialog } from './SocialHud';
-import { MarketDialog, ShopDialog, WorkshopDialog } from './FarmHud';
+import { BoardDialog, NpcDialog } from './SocialHud';
+import { BuyPane, SellPane } from './TradePanes';
+import { WorkshopDialog } from './FarmHud';
 
 afterEach(cleanup);
 
@@ -17,13 +18,18 @@ const village = (items: Record<string, number> = {}): VillageState => {
   Object.assign(v.items, items);
   return v;
 };
+// The portrait is drawn on a canvas, which jsdom does not have.
+vi.mock('./Portrait', () => ({ Portrait: () => null }));
+const stall = (v: VillageState, onBuySeed: (c: string, q: number) => void) => createElement(BuyPane, { v, seeds: true, onBuy: () => {}, onBuySeed });
+const resident = (v: VillageState, npc: string, onClose = () => {}) =>
+  createElement(NpcDialog, { v, npc, line: '', onGift: () => {}, onDeliver: () => {}, onChoose: () => true, onTurnIn: () => {}, onBuy: () => {}, onBuySeed: () => {}, onSell: () => {}, onBarter: () => {}, onLearnSkill: () => {}, onClose });
 const main = () => document.querySelector<HTMLButtonElement>('[data-detail] button[data-primary]')!;
 const amount = () => screen.getByLabelText('Số lượng').textContent;
 
-describe('shop windows: tiles on the left, the chosen one and its buttons on the right', () => {
+describe('buying and selling: cards on the left, the chosen one and its buttons on the right', () => {
   it('the seed stall buys as many of the chosen seed as the stepper says', () => {
     const bought: [string, number][] = [];
-    render(createElement(ShopDialog, { v: village(), onBuy: (c, q) => bought.push([c, q]), onClose: () => {} }));
+    render(stall(village(), (c, q) => bought.push([c, q])));
     fireEvent.click(screen.getByLabelText('Thêm một'));
     fireEvent.click(screen.getByLabelText('Thêm một'));
     expect(amount()).toBe('3');
@@ -36,13 +42,13 @@ describe('shop windows: tiles on the left, the chosen one and its buttons on the
   it('a villager shop never offers more than the purse pays for', () => {
     const v = village();
     v.gold = 0;
-    render(createElement(BuyDialog, { v, shop: C.shops[0].id, onBuy: () => {}, onClose: () => {} }));
+    render(createElement(BuyPane, { v, shop: C.shops[0], onBuy: () => {}, onBuySeed: () => {} }));
     expect(main().disabled).toBe(true);
   });
 
   it('the market sells the whole stack with "Tối đa"', () => {
     const sold: [string, number][] = [];
-    render(createElement(MarketDialog, { v: village({ 'res:log': 12 }), onSell: (k, q) => sold.push([k, q]), onClose: () => {} }));
+    render(createElement(SellPane, { v: village({ 'res:log': 12 }), onSell: (k, q) => sold.push([k, q]) }));
     fireEvent.click(screen.getByText('Tối đa'));
     fireEvent.click(main());
     expect(sold).toEqual([['res:log', 12]]);
@@ -60,6 +66,16 @@ describe('shop windows: tiles on the left, the chosen one and its buttons on the
     fireEvent.click(screen.getByText('Tối đa'));
     fireEvent.click(main());
     expect(queued).toEqual([[rc.id, 2]]);
+  });
+});
+
+describe('the resident window', () => {
+  it('buys and sells inside itself, a tab each, with no second window', () => {
+    render(resident(village({ 'res:log': 3 }), 'merchant'));
+    expect(screen.getByRole('tab', { name: /Mua/ }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: /Bán/ }));
+    expect(main().textContent).toContain('Bán 1');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 });
 
@@ -81,7 +97,7 @@ describe('the notice board', () => {
 describe('the window frame', () => {
   it('closes from the ✕ and from Esc', () => {
     let closed = 0;
-    render(createElement(ShopDialog, { v: village(), onBuy: () => {}, onClose: () => closed++ }));
+    render(resident(village(), 'farmer', () => closed++));
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(closed).toBe(2);

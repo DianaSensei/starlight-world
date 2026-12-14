@@ -1,5 +1,14 @@
 /** One glyph per item, for the bag grid and lists. Crops and seeds use their crop colour instead (see ItemIcon). */
 const ICONS: Record<string, string> = {
+  'res:ash': '🌫️',
+  'res:hay': '🌾',
+  'res:charcoal': '⬛',
+  'farm:flour': '🥡',
+  'farm:cornmeal': '🌽',
+  'animal:wool': '🧶',
+  'animal:truffle': '🍄',
+  'animal:rabbit_fur': '🐇',
+  'res:ancient_coin': '🪙',
   'res:log': '🪵',
   'res:stone': '🪨',
   'mat:plank': '🟫',
@@ -53,5 +62,9 @@ export function itemGlyph(key: string): string | null {
   if (key.startsWith('food:')) return '🍽️';
   if (key.startsWith('tool:')) return '🔧';
   if (key.startsWith('gear:')) return '⚔️';
+  if (key.startsWith('res:')) return '💎';
+  if (key.startsWith('mat:')) return '🧱';
+  if (key.startsWith('animal:')) return '🧺';
+  if (key.startsWith('farm:')) return '🌾';
   return null;
 }

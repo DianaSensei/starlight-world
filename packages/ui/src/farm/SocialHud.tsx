@@ -19,7 +19,7 @@ import type { World } from '@starlight/sim/world/world';
 import type { Mood } from '@starlight/runtime/portrait';
 import { dialogueFor } from '@starlight/sim/dialogue';
 import { hearts, holdingFor } from '@starlight/sim/social';
-import { barterLeft, barterUnlocked, buyQuote, heartDiscount, stockLeft, tradable } from '@starlight/sim/shops';
+import { barterLeft, barterUnlocked, tradable } from '@starlight/sim/shops';
 import type { Trading } from './useTrading';
 import { taskDef } from '@starlight/sim/tasks';
 import { fencesAround, isPasture } from '@starlight/sim/animals';
@@ -28,10 +28,11 @@ import { FILL_COST } from '@starlight/sim/building';
 import { characterLevel, itemName, itemValue, minutesLeft, nodeAt, skillLevel, type VillageState } from '@starlight/sim/village';
 import { autoInterval } from '@starlight/sim/fishing';
 import { timeOf } from '@starlight/sim/clock';
-import { KeyCap, sellable, SmallButton, STAR_COLOR } from './FarmHud';
+import { KeyCap, sellable, SmallButton } from './FarmHud';
 import { itemGlyph } from './icons';
 import { drawerPlace, Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList, useViewportWidth } from './ui';
-import { ActionButton, Browser, Detail, GameWindow, Need, Purse, Stepper } from './Window';
+import { ActionButton, Browser, Detail, GameWindow, Need, Purse } from './Window';
+import { BarterPane, BuyPane, SellPane } from './TradePanes';
 import { openPuzzles } from '@starlight/sim/puzzle';
 import { useDraggable } from './useDraggable';
 import { decayMult, liraStarted, liraVein } from '@starlight/sim/lira';
@@ -73,7 +74,7 @@ export function Hearts({ points }: { points: number }) {
   );
 }
 
-/** Talking to a resident: today's line, then one box per thing you can do with them. */
+/** Talking to a resident: one window, a row of tabs, and everything they can do for you inside it. */
 export function NpcDialog({
   v,
   npc,
@@ -82,9 +83,9 @@ export function NpcDialog({
   onDeliver,
   onChoose,
   onTurnIn,
-  onShop,
-  onMarket,
   onBuy,
+  onBuySeed,
+  onSell,
   onBarter,
   onLearnSkill,
   onEnhance,
@@ -101,10 +102,12 @@ export function NpcDialog({
   onChoose(dialogue: string, node: string, choice: number): boolean;
   /** Hands over what the current quest asks for, to this resident. */
   onTurnIn(): void;
-  onShop?(): void;
-  onMarket?(): void;
-  /** Opens this resident's shop (if they have one). */
-  onBuy?(shop: string): void;
+  /** Buys from this resident's shop. */
+  onBuy?(shop: string, item: string, qty: number): void;
+  /** Buys seeds (Pell). */
+  onBuySeed?(crop: string, qty: number): void;
+  /** Sells to Mira. */
+  onSell?(key: string, qty: number): void;
   onBarter(offer: string): void;
   onLearnSkill(skill: string): void;
   /** The smith upgrades worn and carried gear (only here, not in the character sheet). */
@@ -120,50 +123,43 @@ export function NpcDialog({
   if (!r || !st) return null;
   const day = dayIndexOf(v.gameMs, C.rules);
   const giftedToday = st.giftedDay === day;
-  const gifts = Object.entries(v.items).filter(([k, n]) => sellable(k) && n > 0);
-  const base = (k: string) => (k.startsWith('crop:') ? k.split(':').slice(0, 2).join(':') : k);
   const req = st.request;
   const shop = C.shops.find((sh) => sh.npc === npc);
   const offers = C.barters.filter((b) => b.npc === npc);
   const h = hearts(st.points, C);
-  const goodsRow = (m: Record<string, number>) => (
-    <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-      {Object.entries(m).map(([k, n]) => (
-        <span key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
-          <ItemIcon k={k} size={14} tip />
-          {n} {itemName(k, C)}
-        </span>
-      ))}
-    </span>
-  );
   const teaches = C.combat.teacher === npc;
   const story = dialogueFor(v, npc, C);
+  const sells = !!((shop && onBuy) || (npc === 'farmer' && onBuySeed));
   const tabs: { id: string; icon: string; label: string; badge?: string; show: boolean }[] = [
     { id: 'talk', icon: '💬', label: 'Trò chuyện', badge: story ? '❗' : undefined, show: true },
     { id: 'quests', icon: '📋', label: 'Nhiệm vụ', badge: req || questsFor(v, npc, C).entries.some((e) => e.state === 'active') ? '!' : undefined, show: true },
-    { id: 'shop', icon: '🛒', label: 'Mua bán', show: !!(onShop || onMarket || (shop && onBuy)) },
+    { id: 'buy', icon: '🛒', label: 'Mua', show: sells },
+    { id: 'sell', icon: '💰', label: 'Bán', show: npc === 'merchant' && !!onSell },
     { id: 'barter', icon: '🔁', label: 'Đổi đồ', badge: offers.some((b) => barterUnlocked(v, b.id, C) && barterLeft(v, b.id, C) > 0) ? '•' : undefined, show: offers.length > 0 },
-    { id: 'skills', icon: '⚔️', label: 'Dạy kỹ năng', badge: teaches && Object.keys(C.combat.skills).some((id) => !v.combat.learned.includes(id) && skillConditions(v, id, C).every((c) => c.ok)) ? '!' : undefined, show: teaches },
+    { id: 'skills', icon: '⚔️', label: 'Kỹ năng', badge: teaches && Object.keys(C.combat.skills).some((id) => !v.combat.learned.includes(id) && skillConditions(v, id, C).every((c) => c.ok)) ? '!' : undefined, show: teaches },
     { id: 'upgrade', icon: '⚒', label: 'Nâng cấp', show: npc === 'smith' && !!onEnhance },
     { id: 'feed', icon: '🍲', label: 'Nuôi Lira', badge: npc === 'lira' && (liraVein(v, C) ?? 100) < C.lira.warnBelow ? '!' : undefined, show: npc === 'lira' && liraStarted(v) && !!onFeedLira },
-    { id: 'gift', icon: '🎁', label: 'Tặng quà', show: true },
+    { id: 'gift', icon: '🎁', label: 'Tặng quà', badge: giftedToday ? undefined : '•', show: true },
   ].filter((t) => t.show);
-  const [tab, setTab] = useState(() => (story ? 'talk' : req ? 'quests' : tabs.find((t) => t.id === 'shop') ? 'shop' : teaches ? 'skills' : 'gift'));
+  // Straight to what you most likely came for: a story, a job you can hand in, the shop.
+  const [tab, setTab] = useState(() => (story ? 'talk' : req && holdingFor(v, req.item) >= req.qty ? 'quests' : sells ? 'buy' : teaches ? 'skills' : req ? 'quests' : 'talk'));
   const cur = tabs.some((t) => t.id === tab) ? tab : tabs[0].id;
   const [face, setFace] = useState<{ mood: Mood; speaking: boolean }>({ mood: 'normal', speaking: false });
+  const withFace = cur === 'talk' || cur === 'quests';
   return (
     <Dialog
-      title={
-        <>
-          {r.name} <span style={muted}>· {r.job}</span>
-        </>
-      }
+      icon={<Portrait id={npc} scale={0.38} />}
+      title={r.name}
+      subtitle={r.job}
       right={
-        <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <Hearts points={st.points} />
-          <span style={{ ...muted, fontFamily: mono }}>
-            {h}/{C.social.maxHearts}
+        <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+            <Hearts points={st.points} />
+            <span style={{ ...muted, fontFamily: mono }}>
+              {h}/{C.social.maxHearts}
+            </span>
           </span>
+          <Purse value={v.gold} />
         </span>
       }
       width={740}
@@ -172,361 +168,228 @@ export function NpcDialog({
       <TalkStyles />
       <style>{`
         .vrpg-npc { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 16px; align-items: start; }
-        .vrpg-npc-side { display: grid; gap: 10px; justify-items: stretch; }
         .vrpg-npc-face { display: flex; justify-content: center; padding: 6px; border-radius: 12px; background: radial-gradient(circle at 50% 30%, #3a2f1c, #17130e); border: 1px solid #3a342c; }
-        .vrpg-npc-chips { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
-        .vrpg-tabs { display: grid; gap: 3px; }
-        .vrpg-tabs button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
-        .vrpg-tabpane { min-height: 300px; max-height: min(64vh, 560px); overflow-y: auto; padding: 2px 4px 2px 2px; }
+        .vrpg-tabpane { min-height: 320px; }
         @media (max-width: 640px), (max-height: 600px) {
           .vrpg-npc { grid-template-columns: 1fr; gap: 8px; }
-          .vrpg-npc-side { grid-template-columns: auto 1fr; align-items: start; }
-          .vrpg-npc-face { grid-row: span 2; }
-          .vrpg-npc-face canvas, .vrpg-npc-face img { width: 84px !important; height: 98px !important; }
-          .vrpg-tabs { display: flex; flex-wrap: wrap; grid-column: 1 / -1; }
-          .vrpg-tabs button { width: auto; padding: 6px 8px !important; }
-          .vrpg-tabs button[aria-selected="false"] .vrpg-tab-label { display: none; }
-          .vrpg-tabpane { min-height: 0; max-height: 46vh; }
+          .vrpg-npc-face { display: none; }
+          .vrpg-tabpane { min-height: 0; }
         }
       `}</style>
-      <div className="vrpg-npc">
-        <aside className="vrpg-npc-side">
+      <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 10, borderBottom: '2px solid #3a342c' }}>
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={cur === t.id}
+            onClick={() => setTab(t.id)}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, border: 'none', borderRadius: '8px 8px 0 0', borderBottom: `3px solid ${cur === t.id ? '#ffd166' : 'transparent'}`, marginBottom: -2, background: cur === t.id ? '#3d321c' : 'transparent', color: cur === t.id ? '#ffd166' : '#cfc6b2', padding: '7px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: cur === t.id ? 700 : 400, cursor: 'pointer', whiteSpace: 'nowrap' }}
+          >
+            <span aria-hidden>{t.icon}</span>
+            {t.label}
+            {t.badge && <span style={{ color: '#ff9f6a', fontWeight: 700 }}>{t.badge}</span>}
+          </button>
+        ))}
+      </div>
+      <div className={withFace ? 'vrpg-npc' : undefined}>
+        {withFace && (
           <div className="vrpg-npc-face vrpg-anim" style={face.speaking && animationsOn() ? talking : undefined}>
             <Portrait id={npc} scale={2.4} mood={cur === 'talk' && face.mood !== 'normal' ? face.mood : giftedToday || h >= C.social.maxHearts - 1 ? 'smile' : 'normal'} />
           </div>
-          <div className="vrpg-npc-chips">
-            <Chip color={giftedToday ? '#9fe39a' : '#ffd166'}>{giftedToday ? '🎁 Đã tặng hôm nay' : '🎁 Chưa tặng hôm nay'}</Chip>
-            <Chip color={req ? '#ffd166' : '#9fe39a'}>{req ? '📋 Có việc nhờ' : '✓ Không có việc nhờ'}</Chip>
-          </div>
-          <div role="tablist" className="vrpg-tabs" aria-orientation="vertical">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                title={t.label}
-                aria-selected={cur === t.id}
-                onClick={() => setTab(t.id)}
-                style={{
-                  background: cur === t.id ? '#2e2616' : '#1d1913',
-                  color: cur === t.id ? '#ffd166' : '#cfc6b2',
-                  border: `1px solid ${cur === t.id ? '#8a6d2a' : '#2f2a22'}`,
-                  borderLeft: `3px solid ${cur === t.id ? '#ffd166' : 'transparent'}`,
-                  padding: '7px 10px',
-                  fontFamily: 'inherit',
-                  fontSize: 13,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  borderRadius: 7,
-                }}
-              >
-                <span aria-hidden>{t.icon}</span>
-                <span className="vrpg-tab-label" style={{ flex: 1 }}>{t.label}</span>
-                {t.badge && <span style={{ color: '#ff9f6a', fontWeight: 700 }}>{t.badge}</span>}
-              </button>
-            ))}
-          </div>
-        </aside>
-
-      <section className="vrpg-tabpane">
-        {cur === 'talk' && <ConversationPane v={v} npc={npc} greeting={line} onChoose={onChoose} onFace={(mood, speaking) => setFace({ mood, speaking })} />}
-        {cur === 'quests' && <QuestPane v={v} npc={npc} onDeliver={onDeliver} onTurnIn={onTurnIn} />}
-
-        {cur === 'upgrade' && onEnhance && (
-          <div style={{ display: 'grid', gap: 5 }}>
-            <div style={muted}>Tôi luyện bằng thỏi sắt và vàng. Chỉ thợ rèn mới làm được: công cụ làm việc nhẹ hơn và thêm sản lượng, trang bị tăng chỉ số chính.</div>
-            <div style={{ ...craftGrid, color: '#8a8272', fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.8, borderBottom: '1px solid #3a342c', paddingBottom: 2 }}>
-              <span />
-              <span>Công cụ · hiệu quả sau nâng</span>
-              <span>Chi phí</span>
-              <span />
-            </div>
-            {onUpgradeTool && Object.entries(C.shopRules.tools).filter(([k, t]) => (v.items[k] ?? 0) > 0 && t.upgrades?.length).map(([k, t]) => {
-              const lvl = v.toolLevels?.[k] ?? 0;
-              const next = t.upgrades![lvl];
-              const ok = !!next && v.gold >= next.gold && Object.entries(next.items ?? {}).every(([ik, n]) => (v.items[ik] ?? 0) >= n);
-              return (
-                <div key={k} style={craftGrid}>
-                  <ItemIcon k={k} size={22} tip />
-                  <span style={{ minWidth: 0 }}>
-                    {itemName(k, C)} <b style={{ color: '#ffd166' }}>cấp {lvl + 1}/{t.upgrades!.length + 1}</b>
-                    <div style={craftSub}>{next ? `${Object.entries(next.stamina).map(([j, n]) => `${GATHER_LABEL[j.replace('gather:', '')] ?? j.replace('gather:', '')} ${n} thể lực`).join(' · ')}${next.bonus ? ` · +${Math.round(next.bonus * 100)}% sản lượng` : ''}` : 'Đã tối đa'}</div>
-                  </span>
-                  {next ? (
-                    <>
-                      <span style={craftCost}>
-                        <span style={{ color: v.gold >= next.gold ? '#e8e2d4' : '#ff8a7a' }}>{next.gold} ●</span>
-                        {Object.entries(next.items ?? {}).map(([ik, n]) => (
-                          <span key={ik} style={{ color: (v.items[ik] ?? 0) >= n ? '#e8e2d4' : '#ff8a7a' }}>{n} {itemName(ik, C)}</span>
-                        ))}
-                      </span>
-                      <SmallButton primary={ok} disabled={!ok} onClick={() => onUpgradeTool(k)}>⚒ Nâng</SmallButton>
-                    </>
-                  ) : (
-                    <>
-                      <span />
-                      <Chip color="#ffd166">tối đa</Chip>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-            <div style={{ ...craftGrid, color: '#8a8272', fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.8, borderBottom: '1px solid #3a342c', paddingBottom: 2, marginTop: 6 }}>
-              <span />
-              <span>Trang bị · chỉ số hiện tại</span>
-              <span>Chi phí</span>
-              <span />
-            </div>
-            {[...new Set([...GEAR_SLOTS.map((sl) => v.combat.equip[sl]).filter((k): k is string => !!k), ...Object.keys(v.items).filter((k) => C.goods.get(k)?.gear && v.items[k] > 0)])].map((k) => {
-              const cost = enhanceCost(v, k, C);
-              const lvl = v.combat.upgrades[k] ?? 0;
-              const have = v.items['mat:iron_bar'] ?? 0;
-              const ok = !!cost && have >= cost.bars && v.gold >= cost.gold;
-              return (
-                <div key={k} style={craftGrid}>
-                  <ItemIcon k={k} size={22} tip />
-                  <span style={{ minWidth: 0 }}>
-                    {itemName(k, C)} {lvl > 0 && <b style={{ color: '#ffd166' }}>+{lvl}</b>}
-                    <div style={craftSub}>{gearText(k, lvl)}</div>
-                  </span>
-                  {cost ? (
-                    <>
-                      <span style={craftCost}>
-                        <span style={{ color: v.gold >= cost.gold ? '#e8e2d4' : '#ff8a7a' }}>{cost.gold} ●</span>
-                        <span style={{ color: have >= cost.bars ? '#e8e2d4' : '#ff8a7a' }}>{cost.bars} thỏi sắt ({have})</span>
-                      </span>
-                      <SmallButton primary={ok} disabled={!ok} onClick={() => onEnhance(k)}>
-                        ⚒ +{cost.level}
-                      </SmallButton>
-                    </>
-                  ) : (
-                    <>
-                      <span />
-                      <Chip color="#ffd166">tối đa</Chip>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
         )}
-
-        {cur === 'shop' && (
-          <div style={{ display: 'grid', gap: 8 }}>
-            {onShop && <ServiceCard icon="🌱" title="Mua hạt giống" note="Hạt giống cho ruộng" onClick={onShop} />}
-            {shop && onBuy && <ServiceCard icon="🛍️" title={shop.name} note="Hàng hôm nay, giá tăng khi mua nhiều" onClick={() => onBuy(shop.id)} />}
-            {onMarket && <ServiceCard icon="💰" title="Bán đồ" note="Nông sản, cá, đồ nhặt được" onClick={onMarket} />}
-            {shop && <div style={muted}>Mỗi tim thân thiết giảm {Math.round(C.shopRules.heartDiscount * 100)}% giá (hiện giảm {Math.round(heartDiscount(v, shop, C) * 100)}%).</div>}
-          </div>
-        )}
-
-        {cur === 'barter' && (
-          <div>
-            {offers.map((b) => {
-              const open = barterUnlocked(v, b.id, C);
-              const left = barterLeft(v, b.id, C);
-              const enough = Object.entries(b.give).every(([k, n]) => holdingFor(v, k) >= n);
-              return (
-                <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '6px 0', borderTop: '1px solid #2a2622', flexWrap: 'wrap', color: open ? undefined : '#8a8272' }}>
-                  <span style={{ flex: '1 1 220px', minWidth: 0, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                    {goodsRow(b.give)} <span style={{ color: '#8a8272' }}>→</span> {goodsRow(b.get)}
-                  </span>
-                  {open ? <Chip color={left ? '#9fe39a' : '#9a917f'}>còn {left}</Chip> : <Chip>🔒 {b.minHearts} tim</Chip>}
-                  <SmallButton onClick={() => onBarter(b.id)} disabled={!open || !left || !enough}>
-                    Đổi
-                  </SmallButton>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {cur === 'skills' && <SkillTeacher v={v} onLearn={onLearnSkill} />}
-
-        {cur === 'feed' && (
-          <div>
-            <div style={{ ...muted, marginBottom: 4 }}>
-              Mạch của Lira: {Math.round(liraVein(v, C) ?? 0)}/{C.lira.max}. Mỗi ngày game cô mất khoảng {Math.round(C.lira.decayPerDay * decayMult(v, C) * 10) / 10} điểm. Cho cô ăn một trong những món dưới đây.
-            </div>
-            <div style={{ display: 'grid', gap: 4 }}>
-              {Object.entries(C.lira.feed).map(([k, pts]) => (
-                <div key={k} style={{ ...row, justifyContent: 'space-between' }}>
-                  <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <ItemIcon k={k} size={16} tip /> {itemName(k, C)} <span style={muted}>+{pts}</span>
-                  </span>
-                  <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <span style={muted}>có {v.items[k] ?? 0}</span>
-                    <SmallButton onClick={() => onFeedLira?.(k)} disabled={(v.items[k] ?? 0) < 1}>
-                      Cho ăn
-                    </SmallButton>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {cur === 'gift' && (
-          <div style={{ display: 'grid', gap: 6 }}>
-            <div style={muted}>{giftedToday ? '✓ Đã tặng hôm nay, mai tặng tiếp.' : 'Mỗi ngày tặng 1 món. ♥♥ rất thích, ♥ thích.'}</div>
-            <Browser
-              cols={4}
-              rows={3}
-              empty="Bạn chưa có gì để tặng."
-              entries={[...gifts]
-                .map(([k, n]) => ({ k, n, tier: r.loves.includes(base(k)) ? 2 : r.likes.includes(base(k)) ? 1 : 0 }))
-                .sort((a, b) => b.tier - a.tier)
-                .map(({ k, n, tier }) => ({ id: k, name: itemName(k, C), itemKey: k, count: n, corner: tier === 2 ? '♥♥' : tier === 1 ? '♥' : undefined, cornerColor: '#ff8aa3', dim: giftedToday }))}
-              detail={(k) => {
-                const tier = r.loves.includes(base(k)) ? 2 : r.likes.includes(base(k)) ? 1 : 0;
-                const pts = tier === 2 ? C.social.giftPoints.loved : tier === 1 ? C.social.giftPoints.liked : C.social.giftPoints.other;
-                return (
-                  <Detail
-                    v={v}
-                    itemKey={k}
-                    actions={
-                      <ActionButton disabled={giftedToday} onClick={() => onGift(k)}>
-                        {giftedToday ? 'Đã tặng hôm nay' : `Tặng · +${pts}`}
-                      </ActionButton>
-                    }
-                  >
-                    <div style={{ fontSize: 12, color: tier ? '#ff8aa3' : '#b0a792' }}>
-                      {tier === 2 ? `♥♥ ${r.name} rất thích món này` : tier === 1 ? `♥ ${r.name} thích món này` : `${r.name} thấy bình thường`}
-                    </div>
-                  </Detail>
-                );
-              }}
-            />
-            <div style={{ ...muted, borderTop: '1px solid #2a2622', paddingTop: 6 }}>
-              <div>♥♥ Rất thích: {r.loves.map((k) => itemName(k, C)).join(', ') || '—'}</div>
-              <div>♥ Thích: {r.likes.map((k) => itemName(k, C)).join(', ') || '—'}</div>
-            </div>
-          </div>
-        )}
-      </section>
+        <section className="vrpg-tabpane" role="tabpanel">
+          {cur === 'talk' && <ConversationPane v={v} npc={npc} greeting={line} onChoose={onChoose} onFace={(mood, speaking) => setFace({ mood, speaking })} />}
+          {cur === 'quests' && <QuestPane v={v} npc={npc} onDeliver={onDeliver} onTurnIn={onTurnIn} />}
+          {cur === 'buy' && <BuyPane v={v} shop={shop && onBuy ? shop : undefined} seeds={npc === 'farmer' && !!onBuySeed} onBuy={(item, qty) => onBuy!(shop!.id, item, qty)} onBuySeed={(crop, qty) => onBuySeed!(crop, qty)} />}
+          {cur === 'sell' && <SellPane v={v} onSell={onSell!} />}
+          {cur === 'barter' && <BarterPane v={v} npc={npc} onBarter={onBarter} />}
+          {cur === 'skills' && <SkillTeacher v={v} onLearn={onLearnSkill} />}
+          {cur === 'upgrade' && <UpgradePane v={v} onEnhance={onEnhance!} onUpgradeTool={onUpgradeTool} />}
+          {cur === 'feed' && <FeedPane v={v} onFeed={onFeedLira!} />}
+          {cur === 'gift' && <GiftPane v={v} npc={npc} giftedToday={giftedToday} onGift={onGift} />}
+        </section>
       </div>
     </Dialog>
   );
 }
 
-/** A service of a resident (buy, sell…) as a full-width card that says what it is. */
-function ServiceCard({ icon, title, note, onClick }: { icon: string; title: string; note: string; onClick(): void }) {
+/** A present a day: what they love comes first, marked with hearts. */
+function GiftPane({ v, npc, giftedToday, onGift }: { v: VillageState; npc: string; giftedToday: boolean; onGift(key: string): void }) {
+  const r = C.residentById.get(npc)!;
+  const base = (k: string) => (k.startsWith('crop:') ? k.split(':').slice(0, 2).join(':') : k);
+  const tierOf = (k: string) => (r.loves.includes(base(k)) ? 2 : r.likes.includes(base(k)) ? 1 : 0);
+  const pointsOf = (k: string) => [C.social.giftPoints.other, C.social.giftPoints.liked, C.social.giftPoints.loved][tierOf(k)];
+  const gifts = Object.entries(v.items).filter(([k, n]) => sellable(k) && n > 0).sort((a, b) => tierOf(b[0]) - tierOf(a[0]));
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr)', gap: 10, alignItems: 'center', textAlign: 'left', width: '100%', background: '#2a2418', border: 'none', borderRadius: 8, padding: '10px 12px', color: '#e8e2d4', fontFamily: 'inherit', cursor: 'pointer' }}
-    >
-      <span style={{ fontSize: 20, textAlign: 'center' }}>{icon}</span>
-      <span style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 14, color: '#ffd166' }}>{title}</div>
-        <div style={muted}>{note}</div>
-      </span>
-    </button>
+    <>
+      <div style={{ ...muted, marginBottom: 7 }}>
+        {giftedToday ? '✓ Đã tặng hôm nay, mai tặng tiếp.' : 'Mỗi ngày tặng 1 món.'} ♥♥ Rất thích: {r.loves.map((k) => itemName(k, C)).join(', ') || '—'} · ♥ Thích: {r.likes.map((k) => itemName(k, C)).join(', ') || '—'}
+      </div>
+      <Browser
+        layout="cards"
+        empty="Bạn chưa có gì để tặng."
+        entries={gifts.map(([k, n]) => ({ id: k, name: itemName(k, C), itemKey: k, count: n, price: `+${pointsOf(k)}`, priceColor: tierOf(k) ? '#ff8aa3' : '#9a917f', corner: tierOf(k) === 2 ? '♥♥' : tierOf(k) === 1 ? '♥' : undefined, cornerColor: '#ff8aa3', dim: giftedToday }))}
+        detail={(k) => (
+          <Detail
+            v={v}
+            itemKey={k}
+            actions={
+              <ActionButton disabled={giftedToday} onClick={() => onGift(k)}>
+                {giftedToday ? 'Đã tặng hôm nay' : `Tặng · +${pointsOf(k)}`}
+              </ActionButton>
+            }
+          >
+            <div style={{ fontSize: 12, color: tierOf(k) ? '#ff8aa3' : '#b0a792' }}>
+              {tierOf(k) === 2 ? `♥♥ ${r.name} rất thích món này` : tierOf(k) === 1 ? `♥ ${r.name} thích món này` : `${r.name} thấy bình thường`}
+            </div>
+          </Detail>
+        )}
+      />
+    </>
+  );
+}
+
+/** The smith's work: tools you own and gear you wear or carry, each with its next step and price. */
+function UpgradePane({ v, onEnhance, onUpgradeTool }: { v: VillageState; onEnhance(item: string): void; onUpgradeTool?(tool: string): void }) {
+  const tools = onUpgradeTool ? Object.entries(C.shopRules.tools).filter(([k, t]) => (v.items[k] ?? 0) > 0 && t.upgrades?.length).map(([k]) => k) : [];
+  const gear = [...new Set([...GEAR_SLOTS.map((sl) => v.combat.equip[sl]).filter((k): k is string => !!k), ...Object.keys(v.items).filter((k) => C.goods.get(k)?.gear && v.items[k] > 0)])];
+  const work = (k: string) => {
+    const tool = tools.includes(k) ? C.shopRules.tools[k] : undefined;
+    if (tool) {
+      const lvl = v.toolLevels?.[k] ?? 0;
+      const next = tool.upgrades![lvl];
+      const needs: [string, number][] = next ? Object.entries(next.items ?? {}) : [];
+      return {
+        level: `cấp ${lvl + 1}/${tool.upgrades!.length + 1}`,
+        gold: next?.gold,
+        needs,
+        effect: next ? `Sau nâng: ${Object.entries(next.stamina).map(([j, n]) => `${GATHER_LABEL[j.replace('gather:', '')] ?? j.replace('gather:', '')} ${n} thể lực`).join(' · ')}${next.bonus ? ` · +${Math.round(next.bonus * 100)}% sản lượng` : ''}` : 'Đã tối đa',
+        act: () => onUpgradeTool!(k),
+      };
+    }
+    const cost = enhanceCost(v, k, C);
+    const lvl = v.combat.upgrades[k] ?? 0;
+    const needs: [string, number][] = cost ? [['mat:iron_bar', cost.bars]] : [];
+    return { level: `+${lvl}`, gold: cost?.gold, needs, effect: `Hiện tại: ${gearText(k, lvl)}`, act: () => onEnhance(k) };
+  };
+  const ready = (w: ReturnType<typeof work>) => w.gold !== undefined && v.gold >= w.gold && w.needs.every(([k, n]) => (v.items[k] ?? 0) >= n);
+  return (
+    <>
+      <div style={{ ...muted, marginBottom: 7 }}>Công cụ nâng cấp thì làm nhẹ hơn và được nhiều hơn; trang bị thì tăng chỉ số chính.</div>
+      <Browser
+        layout="cards"
+        empty="Bạn chưa có công cụ hay trang bị nào."
+        entries={[...tools, ...gear].map((k) => {
+          const w = work(k);
+          return { id: k, name: itemName(k, C), itemKey: k, corner: w.level, price: w.gold === undefined ? 'tối đa' : `${w.gold}●`, priceColor: ready(w) ? '#9fe39a' : '#ff8a7a', dim: w.gold === undefined };
+        })}
+        detail={(k) => {
+          const w = work(k);
+          return (
+            <Detail
+              v={v}
+              itemKey={k}
+              actions={
+                <ActionButton disabled={!ready(w)} onClick={w.act}>
+                  {w.gold === undefined ? 'Đã tối đa' : ready(w) ? `⚒ Nâng · ${w.gold}●` : 'Chưa đủ vàng hoặc vật liệu'}
+                </ActionButton>
+              }
+            >
+              <div style={{ fontSize: 12 }}>{w.effect}</div>
+              {w.gold !== undefined && (
+                <div style={{ display: 'grid', gap: 3 }}>
+                  <Need name="Vàng" have={v.gold} need={w.gold} />
+                  {w.needs.map(([ik, n]) => (
+                    <Need key={ik} k={ik} name={itemName(ik, C)} have={v.items[ik] ?? 0} need={n} />
+                  ))}
+                </div>
+              )}
+            </Detail>
+          );
+        }}
+      />
+    </>
+  );
+}
+
+/** Feeding Lira: her Mạch, and what restores it. */
+function FeedPane({ v, onFeed }: { v: VillageState; onFeed(item: string): void }) {
+  const have = (k: string) => v.items[k] ?? 0;
+  return (
+    <>
+      <div style={{ ...muted, marginBottom: 7 }}>
+        Mạch của Lira: {Math.round(liraVein(v, C) ?? 0)}/{C.lira.max}. Mỗi ngày game cô mất khoảng {Math.round(C.lira.decayPerDay * decayMult(v, C) * 10) / 10} điểm.
+      </div>
+      <Browser
+        layout="cards"
+        entries={Object.entries(C.lira.feed).map(([k, pts]) => ({ id: k, name: itemName(k, C), itemKey: k, count: have(k), price: `+${pts} Mạch`, dim: have(k) < 1 }))}
+        onQuick={(k) => have(k) > 0 && onFeed(k)}
+        detail={(k) => (
+          <Detail
+            v={v}
+            itemKey={k}
+            actions={
+              <ActionButton disabled={have(k) < 1} onClick={() => onFeed(k)}>
+                {have(k) < 1 ? 'Không có sẵn' : `Cho ăn · +${C.lira.feed[k]}`}
+              </ActionButton>
+            }
+          />
+        )}
+      />
+    </>
   );
 }
 
 /** The combat teacher's list: every skill, its conditions (met or not), and learn. */
 function SkillTeacher({ v, onLearn }: { v: VillageState; onLearn(skill: string): void }) {
   const ids = Object.keys(C.combat.skills).filter((id) => !C.combat.skills[id].faction); // faction skills are learned in the factions panel
+  const state = (id: string) => {
+    const known = v.combat.learned.includes(id);
+    const conds = skillConditions(v, id, C);
+    return { known, conds, can: !known && conds.every((c) => c.ok) };
+  };
   return (
-    <div>
-      <div style={{ ...muted, marginBottom: 4 }}>
+    <>
+      <div style={{ ...muted, marginBottom: 7 }}>
         Học bao nhiêu tuỳ ý, nhưng thanh phím tắt chỉ có {C.combat.hotbarSize} ô (phím 1–{C.combat.hotbarSize} khi ở vùng hoang). Xếp phím ở bảng Nhân vật (C).
       </div>
-      <PagedList items={ids} text={(id) => C.combat.skills[id].name} perPage={5} render={(id) => {
-        const sk = C.combat.skills[id];
-        const known = v.combat.learned.includes(id);
-        const conds = skillConditions(v, id, C);
-        const can = !known && conds.every((c) => c.ok);
-        return (
-          <div key={id} style={{ borderTop: '1px solid #2a2622', padding: '5px 0', opacity: known ? 0.6 : 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
-              <span style={{ fontSize: 16 }}>{sk.icon}</span>
-              <b style={{ color: '#ffd166' }}>{sk.name}</b>
-              <span style={muted}>
-                hồi {sk.cooldown}s · {sk.stamina} thể lực
-              </span>
-              <span style={{ marginLeft: 'auto' }}>
-                {known ? <Chip color="#9fe39a">✓ đã học</Chip> : <SmallButton primary={can} disabled={!can} onClick={() => onLearn(id)}>Học</SmallButton>}
-              </span>
-            </div>
-            <div style={{ fontSize: 11.5, color: '#cfc7b4' }}>{sk.text}</div>
-            {!known && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 11, marginTop: 2 }}>
-                {conds.map((c) => (
-                  <span key={c.text} style={{ color: c.ok ? '#9fe39a' : '#ff8a7a' }}>
-                    {c.ok ? '✓' : '✗'} {c.text}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      }} />
-    </div>
-  );
-}
-
-/** A resident's shop: today's stock, price (rises as you buy), what a tool does. */
-export function BuyDialog({ v, shop: shopId, onBuy, onClose }: { v: VillageState; shop: string; onBuy(item: string, qty: number): void; onClose(): void }) {
-  const [qty, setQty] = useState(1);
-  const shop = C.shopById.get(shopId);
-  if (!shop) return null;
-  const off = heartDiscount(v, shop, C);
-  const owner = C.residentById.get(shop.npc);
-  const ownedTool = (item: string) => !!C.shopRules.tools[item] && (v.items[item] ?? 0) > 0;
-  return (
-    <Dialog
-      icon="🛍️"
-      title={shop.name}
-      subtitle={off > 0 ? `${owner?.name} bớt cho bạn ${Math.round(off * 100)}% vì quen thân.` : `Thân với ${owner?.name} sẽ được bớt giá.`}
-      right={<Purse value={v.gold} />}
-      width={600}
-      onClose={onClose}
-    >
       <Browser
-        entries={shop.stock.map((st) => {
-          const left = stockLeft(v, shop, st.item, C);
-          return { id: st.item, name: itemName(st.item, C), itemKey: st.item, count: ownedTool(st.item) ? undefined : left, corner: ownedTool(st.item) ? '✓' : undefined, cornerColor: '#9fe39a', dim: ownedTool(st.item) || left < 1 };
+        layout="cards"
+        entries={ids.map((id) => {
+          const { known, can } = state(id);
+          return { id, name: C.combat.skills[id].name, icon: C.combat.skills[id].icon, price: known ? '✓ đã học' : can ? 'học được' : '🔒 chưa đủ', priceColor: known ? '#9fe39a' : can ? '#ffd166' : '#8a8272', dim: !known && !can };
         })}
         detail={(id) => {
-          const st = shop.stock.find((x) => x.item === id)!;
-          const left = stockLeft(v, shop, id, C);
-          const tool = C.shopRules.tools[id];
-          const gear = C.goods.get(id)?.gear;
-          const one = buyQuote(v, shop, id, 1, C);
-          // Tools and gear are bought one at a time; the rest as many as the stock and the purse allow.
-          let max = 0;
-          while (max < (tool || gear ? Math.min(1, left) : left) && buyQuote(v, shop, id, max + 1, C).total <= v.gold) max++;
-          const n = Math.min(qty, Math.max(1, max));
-          const total = buyQuote(v, shop, id, n, C).total;
-          const pct = Math.round((one.unit / st.price) * 100);
-          const owned = ownedTool(id);
+          const sk = C.combat.skills[id];
+          const { known, conds, can } = state(id);
           return (
             <Detail
               v={v}
-              itemKey={id}
+              icon={sk.icon}
+              title={sk.name}
+              kind={`hồi ${sk.cooldown}s · ${sk.stamina} thể lực`}
               actions={
-                <>
-                  {!tool && !gear && <Stepper value={n} max={max} onChange={setQty} />}
-                  <ActionButton disabled={owned || max < 1} onClick={() => onBuy(id, n)}>
-                    {owned ? 'Đã có' : left < 1 ? 'Hết hàng hôm nay' : v.gold < one.unit ? `Chưa đủ vàng · ${one.unit}●` : `Mua ${n} · ${total}●`}
-                  </ActionButton>
-                </>
+                <ActionButton disabled={!can} onClick={() => onLearn(id)}>
+                  {known ? '✓ Đã học' : can ? 'Học' : 'Chưa đủ điều kiện'}
+                </ActionButton>
               }
             >
-              <div style={{ fontSize: 12 }}>
-                Giá một món <b style={{ color: '#ffd166' }}>{one.unit}●</b>{' '}
-                <span style={{ color: pct > 105 ? '#ff8a7a' : pct < 100 ? '#9fe39a' : '#9a917f' }} title="So với giá gốc">
-                  {pct}% giá gốc
-                </span>
-                {!owned && <div style={muted}>Còn {left} hôm nay · mua nhiều thì giá nhích lên</div>}
-              </div>
+              <div style={{ fontSize: 12, color: '#cfc7b4' }}>{sk.text}</div>
+              {!known && (
+                <div style={{ display: 'grid', gap: 2, fontSize: 11.5 }}>
+                  {conds.map((c) => (
+                    <span key={c.text} style={{ color: c.ok ? '#9fe39a' : '#ff8a7a' }}>
+                      {c.ok ? '✓' : '✗'} {c.text}
+                    </span>
+                  ))}
+                </div>
+              )}
             </Detail>
           );
         }}
       />
-    </Dialog>
+    </>
   );
 }
 
@@ -894,10 +757,6 @@ function wantKeys(): string[] {
   return keys;
 }
 
-/** Craft/upgrade lists: icon | name and effect | cost | button, the same four columns in every row. */
-const craftGrid: CSSProperties = { display: 'grid', gridTemplateColumns: '26px minmax(0, 1fr) 138px 66px', gap: 8, alignItems: 'center', fontSize: 12.5, padding: '4px 4px', borderRadius: 6 };
-const craftSub: CSSProperties = { color: '#9a917f', fontSize: 10.5, lineHeight: 1.3 };
-const craftCost: CSSProperties = { display: 'flex', flexDirection: 'column', fontFamily: mono, fontSize: 11, lineHeight: 1.35, textAlign: 'right' };
 const GATHER_LABEL: Record<string, string> = { till: 'Cuốc đất', water: 'Tưới', pond: 'Câu cá', wood: 'Chặt gỗ', ash: 'Thu tro', stone: 'Đập đá', ore: 'Đào quặng', grain: 'Gặt lúa' };
 const field: CSSProperties = { background: '#1a1714', border: '1px solid #4a4237', color: '#e8e2d4', fontFamily: 'inherit', fontSize: 12, padding: '2px 4px' };
 
