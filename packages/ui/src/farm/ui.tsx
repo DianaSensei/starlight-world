@@ -67,7 +67,7 @@ export function PagedList<T>({ items, text, render, perPage = 6, empty = 'Không
 
 export function Section({ icon, title, right, children, dim }: { icon: string; title: string; right?: ReactNode; children: ReactNode; dim?: boolean }) {
   return (
-    <div style={{ border: '1px solid #3a342c', background: 'rgba(255,255,255,0.025)', borderRadius: 4, padding: '6px 8px', marginTop: 8, opacity: dim ? 0.6 : 1 }}>
+    <div style={{ border: '1px solid #3a342c', background: 'rgba(255,255,255,0.025)', borderRadius: 10, padding: '8px 10px', marginTop: 8, opacity: dim ? 0.6 : 1 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5, fontSize: 12 }}>
         <span style={{ fontSize: 14 }}>{icon}</span>
         <span style={{ color: '#e9c46a', fontWeight: 600 }}>{title}</span>

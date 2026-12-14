@@ -10,7 +10,7 @@ import { GAME_MONO } from '../fonts';
 import { CLIMATE, exposure } from '@starlight/sim/climate';
 import { hazardToday, hazardTomorrow } from '@starlight/sim/hazards';
 import { chip, panel } from '../ItemTooltip';
-import { ActionButton, Browser, Detail, GameWindow, Need, Purse, Stepper } from './Window';
+import { ActionButton, Browser, Coin, Detail, GameWindow, Line, Need, Purse, Stepper, WIDTH } from './Window';
 import { pad2, timeOf } from '@starlight/sim/clock';
 import { CONTENT, type CropDef } from '@starlight/content/content';
 import type { NodeSpot } from '@starlight/sim/village';
@@ -56,7 +56,10 @@ export const STAR_COLOR = ['#d6d3cb', '#7cc4ff', '#ffd166'];
 export function ClockBar({ v, tuned, compact }: { v: VillageState; tuned?: string; compact?: boolean }) {
   const drag = useDraggable('clock');
   // A narrow window has no room for the player panel, the clock and the minimap on one row: the clock drops under the player panel.
-  const narrow = useViewportWidth() < 720;
+  const width = useViewportWidth();
+  const narrow = width < 720;
+  // Centred only when that clears the player card; otherwise it starts just after the card.
+  const beside = !narrow && width < 920;
   const t = timeOf(v.gameMs, C.rules);
   const w = weatherToday(v, C);
   const rainElsewhere = w.sky === 'rain' && !rainAreasToday(v, C).has('village');
@@ -73,7 +76,7 @@ export function ClockBar({ v, tuned, compact }: { v: VillageState; tuned?: strin
       ref={drag.ref}
       {...drag.handle}
       title="Kéo để dời · nhấp đúp để đặt lại"
-      style={{ ...chip, ...drag.style, position: 'absolute', left: narrow ? 12 : '50%', top: narrow ? 70 : 12, transform: `${narrow ? '' : 'translateX(-50%)'}${drag.style.transform ? ` ${drag.style.transform}` : ''}`, padding: '0 14px', height: 34, display: 'flex', gap: compact ? 9 : 14, alignItems: 'center', fontSize: 13, whiteSpace: 'nowrap', pointerEvents: 'auto', ...drag.handle.style }}
+      style={{ ...chip, ...drag.style, position: 'absolute', left: narrow ? 12 : beside ? PLAYER_CARD_W + 20 : '50%', top: narrow ? 112 : 12, transform: `${narrow || beside ? '' : 'translateX(-50%)'}${drag.style.transform ? ` ${drag.style.transform}` : ''}`, padding: '0 14px', height: 34, display: 'flex', gap: compact ? 9 : 14, alignItems: 'center', fontSize: 13, whiteSpace: 'nowrap', pointerEvents: 'auto', ...drag.handle.style }}
       data-hud="clock"
     >
       <span title={`Ngày ${t.day}`}>📅 <b style={{ color: '#ffd166' }}>{t.day}</b></span>
@@ -350,7 +353,7 @@ export function SeedBar({
                 >
                   <div style={{ fontSize: 11.5, color: '#bfb6a3', lineHeight: 1.5 }}>
                     {heldPlant && <div>{heldPlant.title}</div>}
-                    {sellable(held) && <div>Bán ở chợ: ~{itemValue(held, C)}●</div>}
+                    {sellable(held) && <div>Bán ở chợ: ~<Coin n={itemValue(held, C)} /></div>}
                   </div>
                 </Detail>
               </div>
@@ -647,7 +650,7 @@ export function WorkshopDialog({
       label="Xưởng"
       subtitle={`${C.skills.names[def.skill]} cấp ${skillLevel(v.skills[def.skill], C)} · ${st.queue.length}/${cap} việc · ${slots} ô làm cùng lúc`}
       right={<Purse value={v.gold} />}
-      width={600}
+      width={WIDTH.large}
       onClose={onClose}
     >
       {/* Slots: one slim row each, always shown (empty or working), same columns top to bottom. */}
@@ -702,7 +705,7 @@ export function WorkshopDialog({
               <>
                 Nâng cấp xưởng: <b>+1 ô làm song song</b>, +4 chỗ chờ{' '}
                 <span style={{ color: '#9a917f' }}>
-                  · {nextUp.gold}● {Object.entries(nextUp.items ?? {}).map(([k, n]) => `${itemName(k, C)} ${countInput(v.items, k)}/${n}`).join(' · ')}
+                  · <Coin n={nextUp.gold} /> · {Object.entries(nextUp.items ?? {}).map(([k, n]) => `${itemName(k, C)} ${countInput(v.items, k)}/${n}`).join(' · ')}
                 </span>
               </>
             ) : (
@@ -718,10 +721,14 @@ export function WorkshopDialog({
       )}
       <div style={{ marginTop: 10 }}>
         <Browser
-          cols={4}
+          layout="cards"
+          rows={2}
           entries={C.recipes
             .filter((rc) => rc.station === station && whenOk(v, rc.when, C))
-            .map((rc) => ({ id: rc.id, name: C.goods.get(rc.output)?.name ?? '', itemKey: rc.output, count: v.items[rc.output] ?? 0, dim: makeable(rc) < 1 }))}
+            .map((rc) => {
+              const can = makeable(rc);
+              return { id: rc.id, name: C.goods.get(rc.output)?.name ?? '', itemKey: rc.output, count: v.items[rc.output] ?? 0, dim: can < 1, price: can < 1 ? 'thiếu liệu' : `làm được ${can}`, priceColor: can < 1 ? '#8a8272' : '#9fe39a' };
+            })}
           detail={(id) => {
             const rc = C.recipeById.get(id)!;
             const out = C.goods.get(rc.output);
@@ -746,9 +753,8 @@ export function WorkshopDialog({
                     <Need key={k} k={k} name={itemName(k, C)} have={countInput(v.items, k)} need={need * n} />
                   ))}
                 </div>
-                <div style={{ fontSize: 11.5, color: '#bfb6a3' }}>
-                  ⏳ {fmtMinutes(rc.minutes)} mỗi mẻ{out?.stamina ? ` · +${out.stamina} thể lực` : ''}
-                </div>
+                <Line label="Mỗi mẻ mất">{fmtMinutes(rc.minutes)}</Line>
+                {out?.stamina ? <Line label="Hồi thể lực">+{out.stamina}</Line> : null}
               </Detail>
             );
           }}

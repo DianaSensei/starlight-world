@@ -3,6 +3,7 @@
  * The tint and speaker come from dialogues.json; the answers are the same ones the resident's window shows,
  * and they change the story the same way. Keys 1–9 answer, Space or Enter finishes the typing.
  */
+import { Coin } from './Window';
 import { useEffect, useRef, useState } from 'react';
 import type { Mood } from '@starlight/runtime/portrait';
 import { Portrait } from './Portrait';
@@ -97,7 +98,10 @@ export function StoryScene({ v, dialogue, onChoose, onClose }: { v: VillageState
               <button key={`${node}:${i}`} type="button" disabled={!!block} title={block ?? undefined} onClick={() => choose(i)} style={{ background: 'rgba(42,36,24,.92)', color: block ? '#7a7264' : c.end ? '#ffd166' : '#e8e2d4', border: 'none', borderRadius: 10, padding: '10px 14px', fontFamily: 'inherit', fontSize: 14, textAlign: 'left', cursor: block ? 'default' : 'pointer' }}>
                 {c.end ? '▸ ' : `${pos + 1}. `}
                 {c.text}
-                {c.cost ? <span style={{ marginLeft: 8, fontSize: 12 }}>({[c.cost.gold ? `${c.cost.gold} ●` : '', ...Object.entries(c.cost.items ?? {}).map(([k, q]) => `${q} ${itemName(k, C)}`)].filter(Boolean).join(', ')})</span> : null}
+                {c.cost ? <span style={{ marginLeft: 8, fontSize: 12 }}>(
+                  {c.cost.gold ? <Coin n={c.cost.gold} /> : null}
+                  {c.cost.gold && Object.keys(c.cost.items ?? {}).length ? ', ' : ''}
+                  {Object.entries(c.cost.items ?? {}).map(([k, q]) => `${q} ${itemName(k, C)}`).join(', ')})</span> : null}
                 {block ? <span style={{ marginLeft: 8, fontSize: 12 }}>({block})</span> : null}
               </button>
             );

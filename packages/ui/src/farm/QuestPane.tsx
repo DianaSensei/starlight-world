@@ -9,6 +9,7 @@ import { holdingFor } from '@starlight/sim/social';
 import { itemName, type VillageState } from '@starlight/sim/village';
 import { SmallButton } from './FarmHud';
 import { ItemIcon } from './ui';
+import { Coin, Heading } from './Window';
 
 const muted = { color: '#b0a792', fontSize: 12, lineHeight: 1.45 } as const;
 const card = (state: QuestEntry['state']) => ({
@@ -26,7 +27,7 @@ const rewardRow = (r: QuestReward | undefined) =>
   r && (r.gold || r.items || r.page) ? (
     <span style={{ ...muted, display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
       🎁
-      {r.gold ? <span>{r.gold} ●</span> : null}
+      {r.gold ? <Coin n={r.gold} /> : null}
       {Object.entries(r.items ?? {}).map(([k, n]) => (
         <span key={k} style={{ display: 'inline-flex', gap: 3, alignItems: 'center' }}>
           <ItemIcon k={k} size={12} tip />
@@ -50,18 +51,11 @@ const COMPACT_CSS = `
 export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; npc: string; onDeliver(): void; onTurnIn(): void }) {
   const { entries, doneBefore } = questsFor(v, npc, C);
   const req = v.npcs[npc]?.request;
-  const goods = (m: Record<string, number>) =>
-    Object.entries(m).map(([k, n]) => (
-      <span key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', marginRight: 6 }}>
-        <ItemIcon k={k} size={14} tip />
-        {n} {itemName(k, C)}
-      </span>
-    ));
   return (
-    <div style={{ display: 'grid', gap: 8 }}>
+    <div style={{ display: 'grid', gap: 16 }}>
       <style>{COMPACT_CSS}</style>
-      <div style={{ display: 'grid', gap: 4 }}>
-        <div style={{ ...muted, textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 }}>Nhiệm vụ cốt truyện</div>
+      <div style={{ display: 'grid', gap: 6 }}>
+        <Heading>Nhiệm vụ cốt truyện</Heading>
         {entries.length === 0 && <div style={muted}>Không có nhiệm vụ nào lúc này.</div>}
         {entries.map((e) => {
           const where = e.state === 'active' ? placeWord(e.target, C) : null;
@@ -83,7 +77,7 @@ export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; np
               <span className="vrpg-q-act">
                 {e.state === 'active' && e.give ? (
                   <SmallButton primary={e.give.enough} disabled={!e.give.enough} onClick={onTurnIn}>
-                    Nộp {e.give.key === 'gold' ? `${e.give.qty} ●` : `${e.give.qty} ${itemName(e.give.key, C)}`}
+                    Nộp {e.give.key === 'gold' ? <Coin n={e.give.qty} /> : `${e.give.qty} ${itemName(e.give.key, C)}`}
                   </SmallButton>
                 ) : null}
               </span>
@@ -93,17 +87,27 @@ export function QuestPane({ v, npc, onDeliver, onTurnIn }: { v: VillageState; np
         {doneBefore > 0 && <div style={muted}>✓ Đã hoàn thành {doneBefore} nhiệm vụ của người này trong các chương trước.</div>}
       </div>
 
-      <div style={{ display: 'grid', gap: 4 }}>
-        <div style={{ ...muted, textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 }}>Việc nhờ hôm nay</div>
+      <div style={{ display: 'grid', gap: 6 }}>
+        <Heading>Việc nhờ hôm nay</Heading>
         {req ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-            <span style={{ flex: 1 }}>
-              {goods({ [req.item]: req.qty })} <span style={muted}>(có {holdingFor(v, req.item)})</span>
+          // The same three columns as a story quest above: picture, what and how much, reward and button.
+          <div className="vrpg-q" style={card('active')}>
+            <span style={{ display: 'flex', justifyContent: 'center' }}>
+              <ItemIcon k={req.item} size={18} tip />
             </span>
-            <span style={{ color: '#ffd166' }}>+{req.gold} ●</span>
-            <SmallButton primary={holdingFor(v, req.item) >= req.qty} onClick={onDeliver} disabled={holdingFor(v, req.item) < req.qty}>
-              Giao
-            </SmallButton>
+            <span style={{ minWidth: 0, fontSize: 13, lineHeight: 1.45 }}>
+              <span style={{ color: '#ffd166' }}>
+                {req.qty} {itemName(req.item, C)}
+              </span>
+              <div style={muted}>
+                Đang có {holdingFor(v, req.item)}/{req.qty} · thưởng <Coin sign="+" n={req.gold} />
+              </div>
+            </span>
+            <span className="vrpg-q-act">
+              <SmallButton primary={holdingFor(v, req.item) >= req.qty} onClick={onDeliver} disabled={holdingFor(v, req.item) < req.qty}>
+                Giao
+              </SmallButton>
+            </span>
           </div>
         ) : (
           <div style={muted}>✓ Đã giao hôm nay. Mai có việc mới.</div>

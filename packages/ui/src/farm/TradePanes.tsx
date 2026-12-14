@@ -5,10 +5,9 @@ import { holdingFor } from '@starlight/sim/social';
 import { canPlantNow, itemName, priceFactor, sellQuote, type VillageState } from '@starlight/sim/village';
 import { fmtMinutes } from '@starlight/sim/duration';
 import { sellable, STAR_COLOR } from './FarmHud';
-import { ActionButton, Browser, Detail, gold, Need, Stepper, type Entry } from './Window';
+import { ActionButton, Browser, Coin, Detail, gold, Heading, Hint, Line, Need, Stepper, type Entry } from './Window';
 
 const C = CONTENT;
-const hint = { fontSize: 11.5, color: '#9a917f', marginBottom: 7 };
 const good = '#9fe39a';
 const bad = '#ff8a7a';
 
@@ -41,7 +40,7 @@ export function BuyPane({ v, shop, seeds, onBuy, onBuySeed }: { v: VillageState;
       id,
       name,
       itemKey: id,
-      price: o.owned ? '✓ đã có' : o.left !== undefined && o.left < 1 ? 'hết hàng' : `${o.unit}●`,
+      price: o.owned ? '✓ đã có' : o.left !== undefined && o.left < 1 ? 'hết hàng' : <Coin n={o.unit} />,
       priceColor: o.owned ? good : v.gold < o.unit ? bad : gold,
       corner: !o.owned && o.left ? `còn ${o.left}` : undefined,
       dim: o.max < 1,
@@ -49,9 +48,9 @@ export function BuyPane({ v, shop, seeds, onBuy, onBuySeed }: { v: VillageState;
   };
   return (
     <>
-      <div style={hint}>
-        Bấm đúp để mua nhanh 1 món.{shop ? (off > 0 ? ` Bớt ${Math.round(off * 100)}% vì quen thân.` : ' Càng thân càng được bớt giá.') : ''}
-      </div>
+      <Hint>
+        Bấm đúp vào thẻ để mua nhanh 1 món.{shop ? (off > 0 ? ` Đang được bớt ${Math.round(off * 100)}% vì quen thân; mua nhiều thì giá nhích lên.` : ' Càng thân càng được bớt giá; mua nhiều thì giá nhích lên.') : ''}
+      </Hint>
       <Browser
         layout="cards"
         empty="Hôm nay không có gì để bán."
@@ -70,26 +69,30 @@ export function BuyPane({ v, shop, seeds, onBuy, onBuySeed }: { v: VillageState;
                 <>
                   {!o.single && <Stepper value={n} max={o.max} onChange={setQty} />}
                   <ActionButton disabled={o.max < 1} onClick={() => buy(id, n)}>
-                    {o.owned ? 'Đã có' : o.left !== undefined && o.left < 1 ? 'Hết hàng hôm nay' : o.max < 1 ? `Chưa đủ vàng · ${o.unit}●` : `Mua ${n} · ${o.total(n)}●`}
+                    {o.owned ? 'Đã có' : o.left !== undefined && o.left < 1 ? 'Hết hàng hôm nay' : o.max < 1 ? <>Chưa đủ vàng · <Coin n={o.unit} /></> : <>Mua {n} · <Coin n={o.total(n)} /></>}
                   </ActionButton>
                 </>
               }
             >
+              <Line label="Giá một món">
+                <b style={{ color: gold }}>
+                  <Coin n={o.unit} />
+                </b>
+              </Line>
               {o.crop ? (
-                <div style={{ fontSize: 12, lineHeight: 1.6 }}>
-                  <div>⏳ Lớn trong {fmtMinutes(o.crop.growMinutes)}{o.crop.regrowMinutes ? ' · ra quả nhiều lần' : ''}</div>
-                  <div>
-                    💰 Bán nông sản được <b style={{ color: good }}>{o.crop.sellPrice}●</b>
-                  </div>
-                </div>
+                <>
+                  <Line label="Lớn trong">{fmtMinutes(o.crop.growMinutes)}</Line>
+                  {o.crop.regrowMinutes ? <Line label="Thu hoạch">ra quả nhiều lần</Line> : null}
+                  <Line label="Bán nông sản được">
+                    <b style={{ color: good }}>
+                      <Coin n={o.crop.sellPrice} />
+                    </b>
+                  </Line>
+                </>
               ) : (
-                <div style={{ fontSize: 12 }}>
-                  Giá một món <b style={{ color: gold }}>{o.unit}●</b>{' '}
-                  <span style={{ color: pct > 105 ? bad : pct < 100 ? good : '#9a917f' }} title="So với giá gốc">
-                    {pct}% giá gốc
-                  </span>
-                  {!o.owned && <div style={{ color: '#b0a792' }}>Mua nhiều thì giá nhích lên</div>}
-                </div>
+                <Line label="So với giá gốc">
+                  <span style={{ color: pct > 105 ? bad : pct < 100 ? good : undefined }}>{pct}%</span>
+                </Line>
               )}
             </Detail>
           );
@@ -109,13 +112,13 @@ export function SellPane({ v, onSell }: { v: VillageState; onSell(key: string, q
   };
   return (
     <>
-      <div style={hint}>Bán dồn một món thì giá giảm, rồi hồi dần theo ngày.</div>
+      <Hint>Bán dồn một món thì giá giảm, rồi hồi dần theo ngày.</Hint>
       <Browser
         layout="cards"
         empty="Bạn chưa có gì để bán."
         entries={goods.map(([k, n]) => {
           const stars = k.startsWith('crop:') ? Number(k.split(':')[2]) : 0;
-          return { id: k, name: itemName(k, C), itemKey: k, count: n, corner: stars ? '★'.repeat(stars) : undefined, cornerColor: stars ? STAR_COLOR[stars - 1] : undefined, price: `+${sellQuote(v, k, 1, C).total}●`, priceColor: trend(k).color };
+          return { id: k, name: itemName(k, C), itemKey: k, count: n, corner: stars ? '★'.repeat(stars) : undefined, cornerColor: stars ? STAR_COLOR[stars - 1] : undefined, price: <Coin sign="+" n={sellQuote(v, k, 1, C).total} />, priceColor: trend(k).color };
         })}
         detail={(k) => {
           const have = v.items[k] ?? 0;
@@ -130,18 +133,21 @@ export function SellPane({ v, onSell }: { v: VillageState; onSell(key: string, q
                 <>
                   <Stepper value={n} max={Math.min(999, have)} onChange={setQty} />
                   <ActionButton onClick={() => onSell(k, n)}>
-                    Bán {n} · +{quote.total}●
+                    Bán {n} · <Coin sign="+" n={quote.total} />
                   </ActionButton>
                 </>
               }
             >
-              <div style={{ fontSize: 12 }}>
-                Giá mỗi món <b style={{ color: gold }}>{quote.unit}●</b>{' '}
-                <span style={{ color: t.color }} title="So với giá gốc">
-                  {t.pct >= 100 ? '▲' : '▼'}
-                  {t.pct}% giá gốc
+              <Line label="Giá mỗi món">
+                <b style={{ color: gold }}>
+                  <Coin n={quote.unit} />
+                </b>
+              </Line>
+              <Line label="So với giá gốc">
+                <span style={{ color: t.color }}>
+                  {t.pct >= 100 ? '▲' : '▼'} {t.pct}%
                 </span>
-              </div>
+              </Line>
             </Detail>
           );
         }}
@@ -164,7 +170,7 @@ export function BarterPane({ v, npc, onBarter }: { v: VillageState; npc: string;
   };
   return (
     <>
-      <div style={hint}>Đổi hàng lấy hàng, không tốn vàng. Mỗi món có số lượt trong ngày.</div>
+      <Hint>Đổi hàng lấy hàng, không tốn vàng. Mỗi món có số lượt trong ngày; bấm đúp vào thẻ để đổi nhanh.</Hint>
       <Browser
         layout="cards"
         empty="Chưa có gì để đổi."
@@ -187,7 +193,7 @@ export function BarterPane({ v, npc, onBarter }: { v: VillageState; npc: string;
               }
             >
               <div style={{ display: 'grid', gap: 3 }}>
-                <div style={{ fontSize: 11, color: '#8a8272' }}>BẠN ĐƯA</div>
+                <Heading>Bạn đưa</Heading>
                 {Object.entries(b.give).map(([k, n]) => (
                   <Need key={k} k={k} name={itemName(k, C)} have={holdingFor(v, k)} need={n} />
                 ))}
