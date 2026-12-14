@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { type ButtonHTMLAttributes, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { VillageState } from '@starlight/sim/village';
 import { GAME_MONO } from '../fonts';
 import { DialogShell } from './DialogShell';
@@ -31,10 +31,10 @@ export function Coin({ n, sign }: { n: number | string; sign?: '+' | '-' }) {
 }
 
 /** The one tab bar: underlined, the same in every window that has sections. */
-export function Tabs<T extends string>({ tabs, value, onChange, end }: { tabs: { id: T; icon?: ReactNode; label: string; badge?: ReactNode }[]; value: T; onChange(id: T): void; end?: ReactNode }) {
+export function Tabs<T extends string>({ tabs, value, onChange, end, stack }: { tabs: { id: T; icon?: ReactNode; label: string; badge?: ReactNode }[]; value: T; onChange(id: T): void; end?: ReactNode; /** Icon over a short label, sharing the width. */ stack?: boolean }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, margin: '0 0 12px', borderBottom: '2px solid #3a342c' }}>
-      <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      <div role="tablist" style={{ display: 'flex', flexWrap: stack ? 'nowrap' : 'wrap', gap: stack ? 2 : 4, flex: stack ? 1 : undefined }}>
         {tabs.map((t) => {
           const on = value === t.id;
           return (
@@ -44,7 +44,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, end }: { tabs: {
               role="tab"
               aria-selected={on}
               onClick={() => onChange(t.id)}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, border: 'none', borderRadius: '8px 8px 0 0', borderBottom: `3px solid ${on ? gold : 'transparent'}`, marginBottom: -2, background: on ? '#3d321c' : 'transparent', color: on ? gold : '#cfc6b2', padding: '7px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: on ? 700 : 400, cursor: 'pointer', whiteSpace: 'nowrap' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, border: 'none', borderRadius: '8px 8px 0 0', borderBottom: `3px solid ${on ? gold : 'transparent'}`, marginBottom: -2, background: on ? '#3d321c' : 'transparent', color: on ? gold : '#cfc6b2', padding: '7px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: on ? 700 : 400, cursor: 'pointer', whiteSpace: 'nowrap', ...(stack ? { flex: 1, flexDirection: 'column', gap: 2, padding: '5px 0', fontSize: 10.5 } : null) }}
             >
               {t.icon !== undefined && <span aria-hidden>{t.icon}</span>}
               {t.label}
@@ -158,6 +158,30 @@ export interface Entry {
   priceColor?: string;
 }
 
+/** One thing to choose: the picture with its count, then the name with its price right under it. */
+export function Card({ e, selected, ...rest }: { e: Omit<Entry, 'id'>; selected: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      aria-label={e.name}
+      title={e.name}
+      aria-pressed={selected}
+      {...rest}
+      style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, height: 54, boxSizing: 'border-box', textAlign: 'left', border: `2px solid ${selected ? gold : 'transparent'}`, borderRadius: 10, background: selected ? '#3d321c' : '#231e17', color: '#e8e2d4', padding: 4, fontFamily: 'inherit', cursor: 'pointer' }}
+    >
+      <span style={{ position: 'relative', flex: 'none', width: 42, height: 42, borderRadius: 8, background: '#17130e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <span aria-hidden style={{ display: 'flex', fontSize: 24, opacity: e.dim ? 0.45 : 1 }}>{e.icon ?? <ItemIcon k={e.itemKey!} size={30} />}</span>
+        {e.corner && <span style={{ position: 'absolute', left: 2, top: 0, fontSize: 9, fontFamily: GAME_MONO, color: e.cornerColor ?? '#9a917f', textShadow: '0 1px 2px #000' }}>{e.corner}</span>}
+        {!!e.count && <span style={{ position: 'absolute', right: -3, bottom: -3, fontSize: 10, lineHeight: 1.3, padding: '0 3px', borderRadius: 5, background: '#0d0b09', fontFamily: GAME_MONO }}>×{e.count}</span>}
+      </span>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ fontSize: 12.5, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: e.price !== undefined ? 1 : 2, WebkitBoxOrient: 'vertical', color: e.dim ? '#8a8272' : undefined }}>{e.name}</span>
+        {e.price !== undefined && <span style={{ fontSize: 12, fontFamily: GAME_MONO, color: e.priceColor ?? gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.price}</span>}
+      </span>
+    </button>
+  );
+}
+
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 const pageBtn = (off: boolean): CSSProperties => ({ width: 26, height: 24, padding: 0, border: 'none', borderRadius: 6, background: '#2a241c', color: off ? '#4a4237' : '#e8e2d4', fontSize: 14, cursor: off ? 'default' : 'pointer', fontFamily: 'inherit' });
@@ -219,27 +243,7 @@ export function Browser({
         {layout === 'cards' ? (
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 6, alignContent: 'start' }}>
             {onPage.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                aria-label={e.name}
-                title={e.name}
-                aria-pressed={e.id === current}
-                onClick={(ev) => pick(e.id, ev)}
-                onDoubleClick={onQuick && (() => onQuick(e.id))}
-                // One unit: the picture with its count, then the name with its price right under it.
-                style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, textAlign: 'left', border: `2px solid ${e.id === current ? gold : 'transparent'}`, borderRadius: 10, background: e.id === current ? '#3d321c' : '#231e17', color: '#e8e2d4', padding: 4, fontFamily: 'inherit', cursor: 'pointer' }}
-              >
-                <span style={{ position: 'relative', flex: 'none', width: 42, height: 42, borderRadius: 8, background: '#17130e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <span aria-hidden style={{ display: 'flex', fontSize: 24, opacity: e.dim ? 0.45 : 1 }}>{e.icon ?? <ItemIcon k={e.itemKey!} size={30} />}</span>
-                  {e.corner && <span style={{ position: 'absolute', left: 2, top: 0, fontSize: 9, fontFamily: GAME_MONO, color: e.cornerColor ?? '#9a917f', textShadow: '0 1px 2px #000' }}>{e.corner}</span>}
-                  {!!e.count && <span style={{ position: 'absolute', right: -3, bottom: -3, fontSize: 10, lineHeight: 1.3, padding: '0 3px', borderRadius: 5, background: '#0d0b09', fontFamily: GAME_MONO }}>×{e.count}</span>}
-                </span>
-                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span style={{ fontSize: 12.5, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', color: e.dim ? '#8a8272' : undefined }}>{e.name}</span>
-                  {e.price !== undefined && <span style={{ fontSize: 12, fontFamily: GAME_MONO, color: e.priceColor ?? gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.price}</span>}
-                </span>
-              </button>
+              <Card key={e.id} e={e} selected={e.id === current} onClick={(ev) => pick(e.id, ev)} onDoubleClick={onQuick && (() => onQuick(e.id))} />
             ))}
           </div>
         ) : layout === 'grid' ? (
