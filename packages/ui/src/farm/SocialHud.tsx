@@ -1605,7 +1605,7 @@ export function SkillBar({
  * Every part has a fixed height, so the panel never moves under the pointer. Click a card to start placing it, or drag
  * it straight onto the map. It stays open beside the game, so you can keep building.
  */
-export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish, onClose }: { v: VillageState; /** Buildings that stood from the start and can be pulled down. */ starting?: { id: string; what: string; label: string; extra: string }[]; placing: string | null; onSelect(what: string | null): void; onDemolish(what: string, id?: string): void; onClose?(): void }) {
+export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish, onTurn, onClose }: { v: VillageState; /** Buildings that stood from the start and can be pulled down. */ starting?: { id: string; what: string; label: string; extra: string }[]; placing: string | null; onSelect(what: string | null): void; onDemolish(what: string, id?: string): void; onTurn?(): void; onClose?(): void }) {
   const [cat, setCat] = useState<'all' | 'farm' | 'work' | 'road' | 'deco' | 'mine'>('all');
   const [hover, setHover] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
@@ -1675,9 +1675,16 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish, o
       cards={cards}
       empty="Chưa có công trình nào."
       footer={
+        <>
         <button type="button" aria-pressed={placing === '__demolish'} title={`Dỡ nhanh: bấm công trình trên bản đồ để dỡ (trả ${pct}%)`} onClick={() => onSelect(placing === '__demolish' ? null : '__demolish')} style={{ height: 28, padding: '0 10px', border: 'none', borderRadius: 6, color: '#e8e2d4', fontFamily: 'inherit', fontSize: 12, cursor: 'pointer', background: placing === '__demolish' ? '#6a3a2a' : '#2a241c' }}>
           🧹 Dỡ nhanh
         </button>
+        {onTurn && placing && placing !== '__demolish' && (
+          <button type="button" title="Xoay một góc vuông (R)" onClick={onTurn} style={{ height: 28, padding: '0 10px', border: 'none', borderRadius: 6, color: '#e8e2d4', background: '#2a241c', fontFamily: 'inherit', fontSize: 12, cursor: 'pointer' }}>
+            ⟳ Xoay (R)
+          </button>
+        )}
+        </>
       }
       info={
         info ? (

@@ -2,7 +2,7 @@
  * The built world: keeps the map (pens, player-built structures, blocked
  * tiles) in step with the village state, and says where building is allowed.
  */
-import { buildProblem, dugPondId, footprint, penSpot } from '../building';
+import { buildProblem, dugPondId, footprint, penSpot, quarter } from '../building';
 import { CONTENT } from '@starlight/content/content';
 import { plotAt, type VillageState } from '../village';
 import { applyNodeStates } from './nodeSpots';
@@ -16,11 +16,12 @@ const setBlocked = (world: World, x: number, y: number, w: number, h: number, v:
 
 /** Applies resource nodes, pens and structures from `v` to the map. Returns true when anything changed. */
 /** Whether the building being placed is turned (R while placing). */
-export const placement = { rot: false };
+export const placement = { rot: 0 };
 
 export function applyWorldState(world: World, v: VillageState): boolean {
   let changed = applyNodeStates(world, v.nodes);
   for (const prop of penProps(world)) {
+    prop.turn = quarter(v.pens[prop.id!]?.r);
     const at = penSpot(v, prop.id!, CONTENT);
     const x = at ? at.x : -10;
     const y = at ? at.y : -10;
@@ -63,14 +64,14 @@ export function applyWorldState(world: World, v: VillageState): boolean {
     world.groundRev = (world.groundRev ?? 0) + 1;
     changed = true;
   }
-  const sig = v.structures.map((s) => `${s.id}@${s.x},${s.y}${s.r ? 'r' : ''}`).join('|');
+  const sig = v.structures.map((s) => `${s.id}@${s.x},${s.y}${s.r ? `r${quarter(s.r)}` : ''}`).join('|');
   if (sig !== world.structSig) {
     // Taking old structures away: a bridge gives its water tile back (blocked again); anything else frees its tile.
     for (const p of world.structures) setBlocked(world, p.x, p.y, p.w, p.h, world.ground[p.y]?.[p.x] === 'water');
     world.structures = v.structures.map((s): Prop => {
       const f = footprint(s.kind, CONTENT, s.r) ?? { w: 1, h: 1 };
       // Fences and benches are walkable-around; lamps, benches and fences block their tile, flowers do not.
-      return { kind: (s.kind === 'fence' ? 'fence' : s.kind) as PropKind, x: s.x, y: s.y, w: f.w, h: f.h, id: `struct:${s.id}` };
+      return { kind: s.kind as PropKind, x: s.x, y: s.y, w: f.w, h: f.h, id: `struct:${s.id}`, turn: quarter(s.r) };
     });
     for (const p of world.structures) setBlocked(world, p.x, p.y, p.w, p.h, !(p.kind === 'flowers' || CONTENT.building.buildables[p.kind]?.walk));
     // Dug ponds that touch are drawn as one body of water: each knows every dug tile.
@@ -105,7 +106,7 @@ export function walkMap(): (v: VillageState) => (tx: number, ty: number) => bool
 }
 
 /** Whether `what` may go with its top-left corner at (x, y): free grass or dirt in the village, clear of everything. */
-export function canBuildAt(world: World, v: VillageState, what: string, x: number, y: number, rot = false): { ok: boolean; reason: string } {
+export function canBuildAt(world: World, v: VillageState, what: string, x: number, y: number, rot: number | boolean = 0): { ok: boolean; reason: string } {
   const f = footprint(what, CONTENT, rot);
   if (!f) return { ok: false, reason: 'Không xây được thứ này.' };
   const onWater = !!CONTENT.building.buildables[what]?.water;

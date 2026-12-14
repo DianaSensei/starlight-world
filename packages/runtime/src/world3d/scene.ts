@@ -20,6 +20,7 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { Node } from '@babylonjs/core/node.js';
 import { SmartArray } from '@babylonjs/core/Misc/smartArray.js';
+import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -108,6 +109,7 @@ interface Bill {
 }
 
 interface Entry {
+  turn?: number;
   prop: Prop;
   built: Built;
   x: number;
@@ -448,14 +450,45 @@ export class Scene3D {
   }
 
   private place(root: TransformNode, p: Prop, list: Entry[]): void {
-    const built = this.props.buildProp(p);
+    const built = this.buildTurned(p);
     if (!built) return;
     built.root.position.set(p.x + (p.w - 1) / 2, groundHeight(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2), p.y + (p.h - 1) / 2);
     built.root.parent = root;
     this.surfaces.track(built.root);
-    const e: Entry = { prop: p, built, x: p.x, y: p.y, scale: 1 };
+    const e: Entry = { prop: p, built, x: p.x, y: p.y, scale: 1, turn: p.turn ?? 0 };
     list.push(e);
     for (const g of built.glows) this.glows.push({ g, e });
+  }
+
+  /** A prop's model, turned as it was placed: built at its own shape, then swung round its middle. */
+  private buildTurned(p: Prop): Built | null {
+    const turn = p.turn ?? 0;
+    const built = this.props.buildProp(turn % 2 ? { ...p, w: p.h, h: p.w } : p);
+    if (built) built.root.rotation.y = (turn * Math.PI) / 2;
+    return built;
+  }
+
+  private ghostModel: { key: string; built: Built } | null = null;
+
+  /** The thing about to be placed, see-through, exactly as it will stand. Null takes it away. */
+  ghost(g: { what: string; x: number; y: number; w: number; h: number; turn?: number } | null): void {
+    const key = g ? `${g.what}:${g.turn ?? 0}` : '';
+    if (key !== (this.ghostModel?.key ?? '')) {
+      if (this.ghostModel) this.kit.models.release(this.ghostModel.built.root);
+      this.ghostModel = null;
+      const built = g && this.buildTurned({ kind: g.what as Prop['kind'], x: g.x, y: g.y, w: g.w, h: g.h, turn: g.turn });
+      if (built) {
+        // Instances of shared shapes cannot fade on their own: they stay solid.
+        for (const m of built.root.getChildMeshes()) if (!(m instanceof InstancedMesh)) m.visibility = 0.6;
+        built.root.parent = this.structRoot;
+        this.ghostModel = { key, built };
+      }
+    }
+    if (g && this.ghostModel) {
+      const x = g.x + (g.w - 1) / 2;
+      const z = g.y + (g.h - 1) / 2;
+      this.ghostModel.built.root.position.set(x, groundHeight(x, z), z);
+    }
   }
 
   /** Grass tufts and wildflowers scattered over open grass, so the ground is not a flat sheet. */
@@ -670,6 +703,10 @@ export class Scene3D {
         r.position.set(p.x + (p.w - 1) / 2, groundHeight(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2), p.y + (p.h - 1) / 2);
       }
       let visible = !p.hidden && (r.position.x - this.focus.x) ** 2 + (r.position.z - this.focus.y) ** 2 < (CULL / Math.min(1, getZoom())) ** 2;
+      if (e.turn !== (p.turn ?? 0)) {
+        e.turn = p.turn ?? 0;
+        r.rotation.y = (e.turn * Math.PI) / 2;
+      }
       let sc = 1;
       if (p.id && village) {
         const node = village.nodes[p.id];

@@ -27,6 +27,8 @@ export interface PenState {
   /** Top-left tile it stands on (absent: the pen's `home` in animals.json). */
   x?: number;
   y?: number;
+  /** Quarter turns, 0–3. */
+  r?: number;
 }
 
 export type AnimalAction =

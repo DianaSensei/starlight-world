@@ -90,7 +90,8 @@ export interface FrameState {
   /** Monsters in the wilds (game/monsters.ts). */
   monsters?: readonly Monster[];
   /** Building placement preview: the thing's footprint at a tile, green if it fits. */
-  ghost?: { what: string; x: number; y: number; w: number; h: number; ok: boolean } | null;
+  /** `mark`: only colour the footprint (demolishing), no model. */
+  ghost?: { what: string; x: number; y: number; w: number; h: number; ok: boolean; turn?: number; mark?: boolean } | null;
   /** Treasure chests in the wilds (game/chests.ts). */
   chests?: readonly Chest[];
   /** Bolts in flight (monsters' ranged attacks). */
@@ -254,7 +255,6 @@ export class Renderer {
   private lastZoom = 1;
 
   private props: StaticProp[] = [];
-  private ghostArt = new Map<string, ReturnType<typeof propArt>>();
   private chimneys: Vec2[] = [];
   private forges: Vec2[] = [];
   /** World px of the beacon's brazier (null if the map has no beacon). */
@@ -702,6 +702,7 @@ export class Renderer {
     if (!sc3) return;
     sc3.begin();
     sc3.update(st.farm?.village, st.farm?.content);
+    sc3.ghost(st.ghost && !st.ghost.mark ? st.ghost : null);
 
     // 2a. The player's plot: boundary, tilled soil (dry or wet).
     if (st.farm) this.drawPlot(ctx, X, Y, st.farm.village, st.farm.content);
@@ -1466,6 +1467,7 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  /** The tiles the thing will take, green or red; the model itself is drawn in 3D. */
   private drawGhost(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, g: NonNullable<FrameState['ghost']>): void {
     const S = this.scale;
     ctx.fillStyle = g.ok ? 'rgba(90,220,120,0.35)' : 'rgba(240,80,70,0.35)';
@@ -1482,17 +1484,6 @@ export class Renderer {
         ctx.fill();
       }
     }
-    // The thing itself, see-through.
-    let art = this.ghostArt.get(g.what);
-    if (!art) {
-      const kind = (g.what === 'coop' || g.what === 'barn' ? g.what : g.what) as Parameters<typeof propArt>[1]['kind'];
-      art = propArt(this.scale, { kind, x: 0, y: 0, w: g.w, h: g.h } as Parameters<typeof propArt>[1], { x: true, y: false });
-      this.ghostArt.set(g.what, art);
-    }
-    const base = tileToScreen(g.x + (g.w - 1) / 2, g.y + (g.h - 1) / 2);
-    ctx.globalAlpha = 0.6;
-    this.blit(ctx, art.sprite, X(base.x), Y(base.y));
-    ctx.globalAlpha = 1;
   }
 
   private fillFootprint(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, p: { x: number; y: number; w: number; h: number }, fill: string, stroke: string): void {
