@@ -20,6 +20,10 @@ describe('anchors', () => {
     expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), pell[0], pell[1])).toBe(true);
     expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), 70, 148)).toBe(false);
   });
+  it('spare gear sells from anywhere, as the character sheet offers it', () => {
+    const gear = [...CONTENT.goods.entries()].find(([, g]) => g.gear)![0];
+    expect(anchorFor({ kind: 'sell', key: gear, qty: 1 }, CONTENT)).toBeNull();
+  });
   it('anchors the shop to the merchant', () => {
     expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), 21, 13)).toBe(true);
     expect(isInReach(anchorFor({ kind: 'sell', key: 'wheat', qty: 1 }, CONTENT), 70, 148)).toBe(false);
