@@ -203,7 +203,7 @@ export function FarmLayer({ api, selectedSeed, onSelectSeed, hint, onBuy, onSell
       <ItemCardLayer v={v} />
       <SkillBarLive v={v} skillsRef={skillsRef} />
       {/* The goal chip and the status panel stack, so a chip that opens pushes the panel down instead of covering it. Each can be dragged. */}
-      <div style={{ position: 'absolute', left: 12, top: vw < 720 ? 142 : 112, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', left: 12, top: vw < 720 ? 154 : 112, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', pointerEvents: 'none' }}>
         {showGoals && <PlayerPanel v={v} world={world} poll={skillsRef as never} />}
         {/* Scrolls rather than reach down into the skill bar. */}
         {showStatus && (

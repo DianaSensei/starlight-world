@@ -36,7 +36,9 @@ describe('buying and selling: cards on the left, the chosen one and its buttons 
     fireEvent.click(main());
     expect(bought).toHaveLength(1);
     expect(bought[0][1]).toBe(3);
-    expect(main().textContent).toContain(`Mua 3 · ${C.cropById.get(bought[0][0])!.seedPrice * 3}●`);
+    expect(main().textContent).toContain(`Mua 3 · ${C.cropById.get(bought[0][0])!.seedPrice * 3}`);
+    // the price is followed by the drawn coin, not a character stuck to the number
+    expect(main().querySelector('[role=img][aria-label="vàng"]')).toBeTruthy();
   });
 
   it('a villager shop never offers more than the purse pays for', () => {

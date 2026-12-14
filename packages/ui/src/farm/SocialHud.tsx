@@ -31,7 +31,7 @@ import { timeOf } from '@starlight/sim/clock';
 import { KeyCap, sellable, SmallButton } from './FarmHud';
 import { itemGlyph } from './icons';
 import { drawerPlace, Chip, ItemIcon, ItemSlot, Section, SLOT_GRID, PagedList, useViewportWidth } from './ui';
-import { ActionButton, Browser, Detail, GameWindow, Need, Purse } from './Window';
+import { ActionButton, Browser, Coin, Detail, GameWindow, Heading, Hint, Line, Need, Purse, Tabs, WIDTH } from './Window';
 import { BarterPane, BuyPane, SellPane } from './TradePanes';
 import { openPuzzles } from '@starlight/sim/puzzle';
 import { useDraggable } from './useDraggable';
@@ -162,36 +162,28 @@ export function NpcDialog({
           <Purse value={v.gold} />
         </span>
       }
-      width={740}
+      width={WIDTH.large}
       onClose={onClose}
     >
       <TalkStyles />
       <style>{`
         .vrpg-npc { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 16px; align-items: start; }
         .vrpg-npc-face { display: flex; justify-content: center; padding: 6px; border-radius: 12px; background: radial-gradient(circle at 50% 30%, #3a2f1c, #17130e); border: 1px solid #3a342c; }
-        .vrpg-tabpane { min-height: 320px; }
+        .vrpg-tabpane { height: min(460px, 60vh); overflow-y: auto; overflow-x: hidden; }
         @media (max-width: 640px), (max-height: 600px) {
           .vrpg-npc { grid-template-columns: 1fr; gap: 8px; }
           .vrpg-npc-face { display: none; }
-          .vrpg-tabpane { min-height: 0; }
+          .vrpg-tabpane { height: 46vh; }
+        }
+        /* A short window: the hint goes, and the chosen item with its button stays in view while the cards scroll. */
+        @media (max-height: 600px) {
+          .vrpg-tabpane { height: calc(100vh - 212px); }
+          .vrpg-tabpane [data-hint] { display: none; }
+          .vrpg-tabpane [data-detail] { position: sticky; top: 0; align-self: flex-start; box-sizing: border-box; height: calc(100vh - 212px); min-height: 0 !important; overflow-y: auto; }
+          .vrpg-tabpane [data-actions] { position: sticky; bottom: -12px; background: #14110d; padding: 6px 0 12px; margin-bottom: -12px; }
         }
       `}</style>
-      <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 10, borderBottom: '2px solid #3a342c' }}>
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={cur === t.id}
-            onClick={() => setTab(t.id)}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, border: 'none', borderRadius: '8px 8px 0 0', borderBottom: `3px solid ${cur === t.id ? '#ffd166' : 'transparent'}`, marginBottom: -2, background: cur === t.id ? '#3d321c' : 'transparent', color: cur === t.id ? '#ffd166' : '#cfc6b2', padding: '7px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: cur === t.id ? 700 : 400, cursor: 'pointer', whiteSpace: 'nowrap' }}
-          >
-            <span aria-hidden>{t.icon}</span>
-            {t.label}
-            {t.badge && <span style={{ color: '#ff9f6a', fontWeight: 700 }}>{t.badge}</span>}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={tabs} value={cur} onChange={setTab} />
       <div className={withFace ? 'vrpg-npc' : undefined}>
         {withFace && (
           <div className="vrpg-npc-face vrpg-anim" style={face.speaking && animationsOn() ? talking : undefined}>
@@ -223,9 +215,11 @@ function GiftPane({ v, npc, giftedToday, onGift }: { v: VillageState; npc: strin
   const gifts = Object.entries(v.items).filter(([k, n]) => sellable(k) && n > 0).sort((a, b) => tierOf(b[0]) - tierOf(a[0]));
   return (
     <>
-      <div style={{ ...muted, marginBottom: 7 }}>
-        {giftedToday ? '✓ Đã tặng hôm nay, mai tặng tiếp.' : 'Mỗi ngày tặng 1 món.'} ♥♥ Rất thích: {r.loves.map((k) => itemName(k, C)).join(', ') || '—'} · ♥ Thích: {r.likes.map((k) => itemName(k, C)).join(', ') || '—'}
-      </div>
+      <Hint>
+        {giftedToday ? '✓ Đã tặng hôm nay, mai tặng tiếp.' : 'Mỗi ngày tặng 1 món.'}
+        <br />
+        <span style={{ color: '#ff8aa3' }}>♥♥</span> {r.loves.map((k) => itemName(k, C)).join(', ') || '—'} &nbsp;·&nbsp; <span style={{ color: '#ff8aa3' }}>♥</span> {r.likes.map((k) => itemName(k, C)).join(', ') || '—'}
+      </Hint>
       <Browser
         layout="cards"
         empty="Bạn chưa có gì để tặng."
@@ -276,13 +270,13 @@ function UpgradePane({ v, onEnhance, onUpgradeTool }: { v: VillageState; onEnhan
   const ready = (w: ReturnType<typeof work>) => w.gold !== undefined && v.gold >= w.gold && w.needs.every(([k, n]) => (v.items[k] ?? 0) >= n);
   return (
     <>
-      <div style={{ ...muted, marginBottom: 7 }}>Công cụ nâng cấp thì làm nhẹ hơn và được nhiều hơn; trang bị thì tăng chỉ số chính.</div>
+      <Hint>Công cụ nâng cấp thì làm nhẹ hơn và được nhiều hơn; trang bị thì tăng chỉ số chính.</Hint>
       <Browser
         layout="cards"
         empty="Bạn chưa có công cụ hay trang bị nào."
         entries={[...tools, ...gear].map((k) => {
           const w = work(k);
-          return { id: k, name: itemName(k, C), itemKey: k, corner: w.level, price: w.gold === undefined ? 'tối đa' : `${w.gold}●`, priceColor: ready(w) ? '#9fe39a' : '#ff8a7a', dim: w.gold === undefined };
+          return { id: k, name: itemName(k, C), itemKey: k, corner: w.level, price: w.gold === undefined ? 'tối đa' : <Coin n={w.gold} />, priceColor: ready(w) ? '#9fe39a' : '#ff8a7a', dim: w.gold === undefined };
         })}
         detail={(k) => {
           const w = work(k);
@@ -292,7 +286,7 @@ function UpgradePane({ v, onEnhance, onUpgradeTool }: { v: VillageState; onEnhan
               itemKey={k}
               actions={
                 <ActionButton disabled={!ready(w)} onClick={w.act}>
-                  {w.gold === undefined ? 'Đã tối đa' : ready(w) ? `⚒ Nâng · ${w.gold}●` : 'Chưa đủ vàng hoặc vật liệu'}
+                  {w.gold === undefined ? 'Đã tối đa' : ready(w) ? <>⚒ Nâng · <Coin n={w.gold} /></> : 'Chưa đủ vàng hoặc vật liệu'}
                 </ActionButton>
               }
             >
@@ -318,9 +312,9 @@ function FeedPane({ v, onFeed }: { v: VillageState; onFeed(item: string): void }
   const have = (k: string) => v.items[k] ?? 0;
   return (
     <>
-      <div style={{ ...muted, marginBottom: 7 }}>
+      <Hint>
         Mạch của Lira: {Math.round(liraVein(v, C) ?? 0)}/{C.lira.max}. Mỗi ngày game cô mất khoảng {Math.round(C.lira.decayPerDay * decayMult(v, C) * 10) / 10} điểm.
-      </div>
+      </Hint>
       <Browser
         layout="cards"
         entries={Object.entries(C.lira.feed).map(([k, pts]) => ({ id: k, name: itemName(k, C), itemKey: k, count: have(k), price: `+${pts} Mạch`, dim: have(k) < 1 }))}
@@ -351,9 +345,9 @@ function SkillTeacher({ v, onLearn }: { v: VillageState; onLearn(skill: string):
   };
   return (
     <>
-      <div style={{ ...muted, marginBottom: 7 }}>
+      <Hint>
         Học bao nhiêu tuỳ ý, nhưng thanh phím tắt chỉ có {C.combat.hotbarSize} ô (phím 1–{C.combat.hotbarSize} khi ở vùng hoang). Xếp phím ở bảng Nhân vật (C).
-      </div>
+      </Hint>
       <Browser
         layout="cards"
         entries={ids.map((id) => {
@@ -407,30 +401,23 @@ export function BoardDialog({ v, onDeliver, onClaim, onTrade, onClose }: { v: Vi
     const req = v.npcs[r.id]?.request;
     return !!req && holdingFor(v, req.item) >= req.qty;
   }).length;
-  const tabBtn = (id: 'ask' | 'task', label: string, n: number) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={tab === id}
-      onClick={() => setTab(id)}
-      style={{ background: tab === id ? '#4a3d22' : '#211c16', border: 'none', borderRadius: 8, color: tab === id ? '#ffd166' : '#bfb6a3', padding: '6px 14px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}
-    >
-      {label}
-      {n > 0 && <b style={{ color: '#9fe39a' }}> · {n}</b>}
-    </button>
+  const reward = (g: number, items?: Record<string, number>) => (
+    <>
+      <Coin sign="+" n={g} />
+      {items ? ` · ${Object.entries(items).map(([k, n]) => `${n} ${itemName(k, C)}`).join(', ')}` : ''}
+    </>
   );
-  const reward = (g: number, items?: Record<string, number>) => `+${g}●${items ? ` · ${Object.entries(items).map(([k, n]) => `${n} ${itemName(k, C)}`).join(', ')}` : ''}`;
   return (
-    <Dialog icon="📌" title="Bảng tin của làng" right={<Purse value={v.gold} />} width={600} onClose={onClose}>
-      <div role="tablist" style={{ display: 'flex', gap: 4, marginBottom: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        {tabBtn('ask', 'Việc nhờ', deliverable)}
-        {tabBtn('task', 'Nhiệm vụ làng', ready)}
-        {onTrade && (
-          <span style={{ marginLeft: 'auto' }}>
-            <SmallButton onClick={onTrade}>Chợ người chơi (T)</SmallButton>
-          </span>
-        )}
-      </div>
+    <Dialog icon="📌" title="Bảng tin của làng" right={<Purse value={v.gold} />} width={WIDTH.large} onClose={onClose}>
+      <Tabs<'ask' | 'task'>
+        tabs={[
+          { id: 'ask', label: 'Việc nhờ', badge: deliverable || undefined },
+          { id: 'task', label: 'Nhiệm vụ làng', badge: ready || undefined },
+        ]}
+        value={tab}
+        onChange={setTab}
+        end={onTrade && <SmallButton onClick={onTrade}>Chợ người chơi (T)</SmallButton>}
+      />
       {tab === 'ask' ? (
         <Browser
           key="ask"
@@ -470,9 +457,12 @@ export function BoardDialog({ v, onDeliver, onClaim, onTrade, onClose }: { v: Vi
                 }
               >
                 <Need k={req.item} name={itemName(req.item, C)} have={have} need={req.qty} />
-                <div style={{ fontSize: 12 }}>
-                  Thưởng <b style={{ color: '#ffd166' }}>+{req.gold}●</b> và thêm tình cảm
-                </div>
+                <Line label="Thưởng">
+                  <b style={{ color: '#ffd166' }}>
+                    <Coin sign="+" n={req.gold} />
+                  </b>{' '}
+                  · thêm tình cảm
+                </Line>
               </Detail>
             );
           }}
@@ -514,9 +504,9 @@ export function BoardDialog({ v, onDeliver, onClaim, onTrade, onClose }: { v: Vi
                   Tiến độ {Math.min(t.progress, d.count)}/{d.count}
                   <Bar value={t.progress / d.count} color={done ? '#7bd88f' : '#ffd166'} />
                 </div>
-                <div style={{ fontSize: 12 }}>
-                  Thưởng <b style={{ color: '#ffd166' }}>{reward(d.gold, d.items)}</b>
-                </div>
+                <Line label="Thưởng">
+                  <b style={{ color: '#ffd166' }}>{reward(d.gold, d.items)}</b>
+                </Line>
               </Detail>
             );
           }}
@@ -630,7 +620,7 @@ export function PlayerPanel({ v, world, poll }: { v: VillageState; name?: string
             {brief.reward && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', color: '#ffd166' }}>
                 🎁 Thưởng:
-                {brief.reward.gold ? <span>{brief.reward.gold} ●</span> : null}
+                {brief.reward.gold ? <Coin n={brief.reward.gold} /> : null}
                 {Object.entries(brief.reward.items ?? {}).map(([k, n]) => (
                   <span key={k} style={{ display: 'inline-flex', gap: 3, alignItems: 'center' }}>
                     <ItemIcon k={k} size={12} tip />
@@ -692,7 +682,7 @@ export function ChapterDialog({ v, onClose }: { v: VillageState; onClose(): void
       {r && (
         <Section icon="🎁" title="Phần thưởng">
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
-            {r.gold ? <span>● {r.gold} vàng</span> : null}
+            {r.gold ? <Coin n={r.gold} /> : null}
             {Object.entries(r.items ?? {}).map(([k, n]) => (
               <span key={k}>
                 <ItemIcon k={k} size={14} tip /> {n} {itemName(k, C)}
@@ -775,7 +765,7 @@ export function TradeDialog({ v, trading, onClose }: { v: VillageState; trading:
 
   if (!trading.available) {
     return (
-      <Dialog title="Chợ người chơi" onClose={onClose}>
+      <Dialog icon="🤝" title="Chợ người chơi" width={WIDTH.small} onClose={onClose}>
         <div style={{ fontSize: 13, lineHeight: 1.6 }}>
           Trao đổi với người chơi khác cần chơi <b>online</b> (máy chủ giữ bảng tin rao và hộp thư). Thoát ra menu và chọn Online để dùng.
         </div>
@@ -787,6 +777,7 @@ export function TradeDialog({ v, trading, onClose }: { v: VillageState; trading:
   const wantOk = !!wantKey && wantQty >= 1 && wantQty <= 9999 && wantKey !== giveKey;
   return (
     <Dialog
+      icon="🤝"
       title="Chợ người chơi"
       right={
         <SmallButton onClick={() => void trading.refresh()} disabled={trading.loading}>
@@ -997,11 +988,8 @@ export function PondDialog({
   const fishCols: CSSProperties = { display: 'grid', gridTemplateColumns: '20px minmax(0, 1fr) 150px 40px', gap: 8, alignItems: 'center' };
   return (
     <Dialog
-      title={
-        <>
-          Ao cá <span style={muted}>· {C.world.regions.find((r) => r.id === pondRegion(C, pond))?.name ?? 'Làng Ngọn Đèn'} · Câu cá cấp {level}</span>
-        </>
-      }
+      title="Ao cá"
+      subtitle={`${C.world.regions.find((r) => r.id === pondRegion(C, pond))?.name ?? 'Làng Ngọn Đèn'} · Câu cá cấp ${level}`}
       icon="🎣"
       right={<span style={{ fontSize: 12, color: n && n.stock > 0 ? '#9fd3f0' : '#9a917f' }}>{n && n.stock > 0 ? `còn ${n.stock} con` : 'vắng cá'}</span>}
       width={460}
@@ -1164,17 +1152,14 @@ export function CharacterSheet({
   const owned = v.plots.filter((p) => p.tenure === 'own').length;
   const rented = v.plots.filter((p) => p.tenure === 'rent').length;
   const tools = Object.keys(C.shopRules.tools).filter((k) => (v.items[k] ?? 0) > 0);
-  const section: CSSProperties = { fontSize: 12, color: '#bfb6a3', margin: '10px 0 4px' };
+  const section: CSSProperties = { margin: '14px 0 6px' };
   return (
     <Dialog
-      title={
-        <>
-          {name} <span style={muted}>· Cấp {lvl}</span>
-        </>
-      }
+      title={name}
+      subtitle={`Cấp ${lvl}`}
       icon="👤"
       right={<KeyCap>C</KeyCap>}
-      width={600}
+      width={WIDTH.large}
       onClose={onClose}
     >
       <div style={{ maxHeight: 'calc(100vh - 150px)', overflowY: 'auto', paddingRight: 4 }}>
@@ -1186,42 +1171,41 @@ export function CharacterSheet({
       </div>
       <Bar value={(total - from) / (to - from)} />
 
-      <div role="tablist" style={{ display: 'flex', gap: 2, margin: '8px 0 2px', borderBottom: '1px solid #3a342c' }}>
-        {([['me', '👤', 'Tổng quan'], ['gear', '🛡️', 'Trang bị'], ['combat', '⚔️', 'Chiến đấu'], ['bond', '♥', 'Quan hệ']] as const).map(([id, icon, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            style={{ background: tab === id ? '#2a2418' : 'transparent', border: 'none', borderBottom: `2px solid ${tab === id ? '#ffd166' : 'transparent'}`, color: tab === id ? '#ffd166' : '#bfb6a3', padding: '4px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
-          >
-            {icon} {label}
-          </button>
-        ))}
+      <div style={{ marginTop: 10 }}>
+        <Tabs<'me' | 'gear' | 'combat' | 'bond'>
+          tabs={[
+            { id: 'me', icon: '👤', label: 'Tổng quan' },
+            { id: 'gear', icon: '🛡️', label: 'Trang bị' },
+            { id: 'combat', icon: '⚔️', label: 'Chiến đấu' },
+            { id: 'bond', icon: '♥', label: 'Quan hệ' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
       </div>
+      <div style={{ minHeight: 'min(330px, 46vh)' }}>
       {tab === 'me' && (
         <>
       {/* Core numbers only; what each one means is in its tooltip. */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 14px', fontSize: 12, marginTop: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 16px', fontSize: 12, marginTop: 6, alignItems: 'center' }}>
         <span title={`Thể lực: hồi ${C.rules.stamina.regenPerGameHour}/giờ trong game · ăn để hồi nhanh (F)`}>
-          ⚡ <b style={{ fontFamily: mono }}>{Math.floor(v.stamina)}/{C.rules.stamina.max}</b>
+          ⚡ Thể lực <b style={{ fontFamily: mono }}>{Math.floor(v.stamina)}/{C.rules.stamina.max}</b>
           <Bar value={v.stamina / C.rules.stamina.max} color="#7bd88f" />
         </span>
         <span title={`Máu: hồi ${C.combat.regenPerMinute}/phút · thuốc, món ăn (R: uống thuốc tốt nhất)`}>
-          ❤️ <b style={{ fontFamily: mono }}>{Math.floor(v.combat.hp)}/{hpMax}</b>
+          ❤️ Máu <b style={{ fontFamily: mono }}>{Math.floor(v.combat.hp)}/{hpMax}</b>
           <Bar value={v.combat.hp / hpMax} color="#e85d5d" />
         </span>
         <span title="Vàng">
-          ● <b style={{ fontFamily: mono, color: '#ffd166' }}>{v.gold}</b>
+          Vàng <b style={{ fontFamily: mono, color: '#ffd166' }}><Coin n={v.gold} /></b>
         </span>
         <span title={`Đất: ${owned} của bạn · ${rented} đang thuê`}>
-          🏡 <b style={{ fontFamily: mono }}>{owned}</b>
-          <span style={muted}> + {rented} thuê</span>
+          🏡 Đất <b style={{ fontFamily: mono }}>{owned}</b> sở hữu
+          <span style={muted}> · {rented} thuê</span>
         </span>
       </div>
 
-      <div style={{ ...section, marginTop: 10 }}>Kỹ năng</div>
+      <div style={section}><Heading>Kỹ năng</Heading></div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 14px' }}>
         {SKILLS.map((k) => {
           const level = skillLevel(v.skills[k], C);
@@ -1239,7 +1223,7 @@ export function CharacterSheet({
         })}
       </div>
 
-      <div style={{ ...section, marginTop: 10 }}>Dụng cụ</div>
+      <div style={section}><Heading>Dụng cụ</Heading></div>
       {tools.length === 0 ? (
         <div style={muted}>Chưa có. Borra bán dụng cụ giúp tốn ít thể lực hơn.</div>
       ) : (
@@ -1256,14 +1240,17 @@ export function CharacterSheet({
       )}
       {tab === 'gear' && (
         <>
-      <div style={section}>
-        Trang bị <span style={muted}>· ⚔️ công {attackPower(v, C)} · 🛡️ thủ {defense(v, C)}</span>
+      <div style={{ ...section, marginTop: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Heading>Đang mặc</Heading>
+        <span style={{ fontSize: 12 }}>
+          ⚔️ Công <b>{attackPower(v, C)}</b> &nbsp; 🛡️ Thủ <b>{defense(v, C)}</b>
+        </span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
         {GEAR_SLOTS.map((slot) => {
           const k = v.combat.equip[slot];
           return (
-            <div key={slot} style={{ border: '1px solid #3a342c', borderRadius: 4, padding: '5px 7px', fontSize: 12, minHeight: 52, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div key={slot} style={{ border: '1px solid #3a342c', borderRadius: 10, padding: '8px 10px', fontSize: 12, minHeight: 52, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
               <div style={{ color: '#8a8272', fontSize: 10.5 }}>
                 {SLOT_NAME[slot].icon} {SLOT_NAME[slot].name}
               </div>
@@ -1296,9 +1283,13 @@ export function CharacterSheet({
         })}
       </div>
       {gearOwned.length > 0 && (
-        <div style={{ marginTop: 8 }}>
+        <div>
+          <div style={section}>
+            <Heading>Trong túi</Heading>
+          </div>
           <Browser
-            rows={3}
+            layout="cards"
+            rows={2}
             entries={gearOwned.map((k) => ({ id: k, name: itemName(k, C), itemKey: k, count: v.items[k] }))}
             detail={(k) => {
               const back = Object.entries(dismantleYield(v, k, C)).map(([m, n]) => `${n} ${itemName(m, C)}`).join(', ');
@@ -1309,16 +1300,16 @@ export function CharacterSheet({
                   actions={
                     <>
                       <ActionButton onClick={() => onEquip(k)}>Mặc / cầm</ActionButton>
-                      <ActionButton secondary onClick={() => onSell(k, 1)}>Bán 1 · {itemValue(k, C)}●</ActionButton>
+                      <ActionButton secondary onClick={() => onSell(k, 1)}>
+                        Bán 1 · <Coin sign="+" n={itemValue(k, C)} />
+                      </ActionButton>
                       <ActionButton secondary onClick={() => onDismantle(k)}>Tách</ActionButton>
                     </>
                   }
                 >
-                  <div style={{ fontSize: 12 }}>
-                    {SLOT_NAME[C.goods.get(k)!.gear!.slot].name}
-                    {(v.combat.upgrades[k] ?? 0) > 0 && ` · đã rèn +${v.combat.upgrades[k]}: ${gearText(k, v.combat.upgrades[k])}`}
-                  </div>
-                  <div style={muted}>Tách ra được: {back || 'không được gì'}</div>
+                  <Line label="Loại">{SLOT_NAME[C.goods.get(k)!.gear!.slot].name}</Line>
+                  {(v.combat.upgrades[k] ?? 0) > 0 && <Line label={`Đã rèn +${v.combat.upgrades[k]}`}>{gearText(k, v.combat.upgrades[k])}</Line>}
+                  <Line label="Tách ra được">{back || 'không được gì'}</Line>
                 </Detail>
               );
             }}
@@ -1336,7 +1327,7 @@ export function CharacterSheet({
       )}
       {tab === 'bond' && (
         <>
-      <div style={section}>Quan hệ</div>
+      <div style={section}><Heading>Quan hệ</Heading></div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px 16px' }}>
         {C.residents.map((r) => (
           <div key={r.id} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 6 }}>
@@ -1347,6 +1338,7 @@ export function CharacterSheet({
       </div>
         </>
       )}
+      </div>
       </div>
     </Dialog>
   );
@@ -1382,11 +1374,9 @@ export function PenDialog({
   const canBuild = Object.entries(def.build).every(([k, n]) => have(k) >= n);
   return (
     <Dialog
-      title={
-        <>
-          {icon} {def.name} <span style={muted}>· {kind.name} cho {productName.toLowerCase()} mỗi sáng</span>
-        </>
-      }
+      icon={icon}
+      title={def.name}
+      subtitle={`${kind.name} cho ${productName.toLowerCase()} mỗi sáng`}
       right={pen.built ? <span style={muted}>{pen.animals.length}/{def.capacity} con</span> : <Chip color="#ffb347">chưa xây</Chip>}
       width={460}
       onClose={onClose}
@@ -1404,7 +1394,7 @@ export function PenDialog({
         <Section icon="🔨" title="Xây chuồng" right="xây một lần, dùng mãi">
           {Object.entries(def.build).map(([k, n]) => (
             <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '2px 0' }}>
-              {k === 'gold' ? <span style={{ fontSize: 14 }}>●</span> : <ItemIcon k={k} size={14} tip />}
+              {k === 'gold' ? <span aria-hidden>💰</span> : <ItemIcon k={k} size={14} tip />}
               <span style={{ flex: 1 }}>{k === 'gold' ? 'Vàng' : itemName(k, C)}</span>
               <span style={{ fontFamily: mono, color: have(k) >= n ? '#9fe39a' : '#ff8a7a' }}>
                 {have(k)}/{n}
@@ -1465,7 +1455,9 @@ export function PenDialog({
               <span style={{ flex: 1 }}>
                 {icon} {kind.name} <span style={muted}>· Pell mang tới</span>
               </span>
-              <span style={{ fontFamily: mono, color: '#ffd166' }}>{kind.price} ●</span>
+              <span style={{ fontFamily: mono, color: '#ffd166' }}>
+                <Coin n={kind.price} />
+              </span>
               <SmallButton onClick={() => onAction({ kind: 'buyAnimal', pen: penId })} disabled={pen.animals.length >= def.capacity || v.gold < kind.price}>
                 Mua
               </SmallButton>
@@ -1699,7 +1691,7 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish }:
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 8px' }}>
               {Object.entries(info.cost).map(([k, n]) => (
                 <span key={k} style={{ color: have(k) >= n ? '#9fe39a' : '#ff8a7a', whiteSpace: 'nowrap' }}>
-                  {k === 'gold' ? '●' : <ItemIcon k={k} size={11} />} {n} {k === 'gold' ? 'vàng' : itemName(k, C)} <span style={{ opacity: 0.7 }}>({have(k)})</span>
+                  {k === 'gold' ? '💰' : <ItemIcon k={k} size={11} />} {n} {k === 'gold' ? 'vàng' : itemName(k, C)} <span style={{ opacity: 0.7 }}>({have(k)})</span>
                 </span>
               ))}
             </div>

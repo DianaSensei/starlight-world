@@ -4,6 +4,7 @@
  * can change the story. Without one, you chat about the topics in npcs.json (deeper ones need more hearts).
  * What the resident says is worked out when drawn, so lines that depend on earlier choices stay right.
  */
+import { Coin } from './Window';
 import { useEffect, useRef, useState } from 'react';
 import type { Mood } from '@starlight/runtime/portrait';
 import { TalkStyles, Typed, animationsOn, fadeIn, popIn } from './talkAnim';
@@ -135,7 +136,10 @@ export function ConversationPane({ v, npc, greeting, onChoose, onFace }: { v: Vi
               <button key={`${node}:${i}`} type="button" className="vrpg-anim vrpg-opt" disabled={!!block} title={block ?? undefined} onClick={() => choose(i)} style={{ ...answer(!!block, !!c.end), ...(anim ? fadeIn(i) : null) }}>
                 {c.end ? '▸ ' : `${pos + 1}. `}
                 {c.text}
-                {c.cost ? <span style={{ marginLeft: 6, fontSize: 11, color: block ? '#ff8a7a' : '#ffd166' }}>({[c.cost.gold ? `${c.cost.gold} ●` : '', ...Object.entries(c.cost.items ?? {}).map(([k, n]) => `${n} ${itemName(k, C)}`)].filter(Boolean).join(', ')})</span> : null}
+                {c.cost ? <span style={{ marginLeft: 6, fontSize: 11, color: block ? '#ff8a7a' : '#ffd166' }}>(
+                  {c.cost.gold ? <Coin n={c.cost.gold} /> : null}
+                  {c.cost.gold && Object.keys(c.cost.items ?? {}).length ? ', ' : ''}
+                  {Object.entries(c.cost.items ?? {}).map(([k, n]) => `${n} ${itemName(k, C)}`).join(', ')})</span> : null}
                 {block ? <span style={{ marginLeft: 6, fontSize: 11 }}>({block})</span> : null}
               </button>
             );

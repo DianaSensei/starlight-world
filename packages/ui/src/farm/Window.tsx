@@ -14,10 +14,76 @@ import { ItemIcon, ItemSlot } from './ui';
 export const gold = '#ffd166';
 const muted = '#b0a792';
 
+/** The two window widths: a short list of actions, or cards beside a detail panel. */
+export const WIDTH = { small: 460, large: 740 } as const;
+
+/** An amount of gold: the number, a gap, the coin. Every price in the game is written with this. */
+export function Coin({ n, sign }: { n: number | string; sign?: '+' | '-' }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32em', whiteSpace: 'nowrap', verticalAlign: 'baseline' }}>
+      <span>
+        {sign}
+        {n}
+      </span>
+      <span role="img" aria-label="vàng" style={{ width: '0.8em', height: '0.8em', flex: 'none', borderRadius: '50%', background: 'radial-gradient(circle at 35% 35%, #fff0b8, #f0bd3c 55%, #b9831f)', boxShadow: 'inset 0 0 0 1px rgba(80,50,0,0.45)' }} />
+    </span>
+  );
+}
+
+/** The one tab bar: underlined, the same in every window that has sections. */
+export function Tabs<T extends string>({ tabs, value, onChange, end }: { tabs: { id: T; icon?: ReactNode; label: string; badge?: ReactNode }[]; value: T; onChange(id: T): void; end?: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, margin: '0 0 12px', borderBottom: '2px solid #3a342c' }}>
+      <div role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+        {tabs.map((t) => {
+          const on = value === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => onChange(t.id)}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, border: 'none', borderRadius: '8px 8px 0 0', borderBottom: `3px solid ${on ? gold : 'transparent'}`, marginBottom: -2, background: on ? '#3d321c' : 'transparent', color: on ? gold : '#cfc6b2', padding: '7px 12px', fontFamily: 'inherit', fontSize: 13, fontWeight: on ? 700 : 400, cursor: 'pointer', whiteSpace: 'nowrap' }}
+            >
+              {t.icon !== undefined && <span aria-hidden>{t.icon}</span>}
+              {t.label}
+              {t.badge && <span style={{ color: '#ff9f6a', fontWeight: 700 }}>{t.badge}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {end && <span style={{ marginLeft: 'auto', paddingBottom: 4 }}>{end}</span>}
+    </div>
+  );
+}
+
+/** The sentence at the top of a section that says how it works. */
+export function Hint({ children }: { children: ReactNode }) {
+  return <div data-hint="" style={{ fontSize: 12, lineHeight: 1.5, color: muted, marginBottom: 10 }}>{children}</div>;
+}
+
+/** A small heading above a group of rows. */
+export function Heading({ children }: { children: ReactNode }) {
+  return <div style={{ fontSize: 11, color: '#8a8272', textTransform: 'uppercase', letterSpacing: 0.8 }}>{children}</div>;
+}
+
+/** Label on the left, value on the right: every fact in a detail panel lines up like this. */
+export function Line({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, fontSize: 12, lineHeight: 1.5 }}>
+      <span style={{ color: muted, flex: 'none' }}>{label}</span>
+      <span style={{ textAlign: 'right', minWidth: 0 }}>{children}</span>
+    </div>
+  );
+}
+
 /** Gold in a window's title bar. */
 export function Purse({ value }: { value: number }) {
   return (
-    <span style={{ color: gold, fontFamily: GAME_MONO, fontSize: 13, background: '#100e0b', borderRadius: 12, padding: '2px 10px', whiteSpace: 'nowrap' }}>● {value}</span>
+    <span style={{ color: gold, fontFamily: GAME_MONO, fontSize: 13, background: '#100e0b', borderRadius: 12, padding: '2px 10px', whiteSpace: 'nowrap' }}>
+      <Coin n={value} />
+    </span>
   );
 }
 
@@ -105,7 +171,7 @@ export function Browser({
   detail,
   layout = 'grid',
   cols = layout === 'cards' ? 3 : 5,
-  rows = 4,
+  rows = layout === 'cards' ? 3 : 4,
   empty = 'Không có gì.',
   onQuick,
 }: {
@@ -164,7 +230,7 @@ export function Browser({
                 style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, minWidth: 0, border: `2px solid ${e.id === current ? gold : 'transparent'}`, borderRadius: 10, background: e.id === current ? '#3d321c' : '#231e17', color: '#e8e2d4', padding: '16px 5px 6px', fontFamily: 'inherit', cursor: 'pointer' }}
               >
                 {e.corner && <span style={{ position: 'absolute', left: 6, top: 3, fontSize: 9.5, fontFamily: GAME_MONO, color: e.cornerColor ?? '#9a917f' }}>{e.corner}</span>}
-                {e.count !== undefined && <span style={{ position: 'absolute', right: 6, top: 3, fontSize: 10.5, fontFamily: GAME_MONO, color: '#e8e2d4' }}>×{e.count}</span>}
+                {!!e.count && <span style={{ position: 'absolute', right: 6, top: 3, fontSize: 10.5, fontFamily: GAME_MONO, color: '#e8e2d4' }}>×{e.count}</span>}
                 <span aria-hidden style={{ height: 32, display: 'flex', alignItems: 'center', fontSize: 26, opacity: e.dim ? 0.45 : 1 }}>{e.icon ?? <ItemIcon k={e.itemKey!} size={30} />}</span>
                 <span style={{ fontSize: 11.5, lineHeight: 1.25, height: 29, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', color: e.dim ? '#8a8272' : undefined }}>{e.name}</span>
                 {e.price !== undefined && <span style={{ fontSize: 11.5, fontFamily: GAME_MONO, color: e.priceColor ?? gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{e.price}</span>}
@@ -221,7 +287,7 @@ export function Browser({
           </div>
         )}
       </div>
-      <div data-detail="" style={{ flex: '1 1 220px', minWidth: 0, minHeight: 250, background: '#14110d', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 7 }}>
+      <div data-detail="" style={{ flex: '1 1 220px', minWidth: 0, minHeight: 250, background: '#14110d', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {current !== undefined && detail(current)}
       </div>
     </div>
@@ -261,9 +327,11 @@ export function Detail({
             {title ?? info?.name}
             {!!info?.stars && <span style={{ color: ['#d6d3cb', '#7cc4ff', '#ffd166'][info.stars - 1] }}> {'★'.repeat(info.stars)}</span>}
           </span>
-          {(kind || info) && <span style={{ display: 'block', color: muted, fontSize: 11 }}>{kind ?? `${RARITY_NAME[info!.rarity]} · ${info!.kind} · đang có ${info!.have}`}</span>}
+          {(kind || info) && <span style={{ display: 'block', color: muted, fontSize: 11, marginTop: 2 }}>{kind ?? `${RARITY_NAME[info!.rarity]} · ${info!.kind}`}</span>}
         </span>
       </div>
+      <div style={{ borderTop: '1px solid #2a2622' }} />
+      {!kind && info && <Line label="Đang có">{info.have}</Line>}
       {lines.length > 0 && (
         <div style={{ fontSize: 12, lineHeight: 1.45 }}>
           {lines.map((l, i) => (
@@ -276,7 +344,7 @@ export function Detail({
         </div>
       )}
       {children}
-      {actions && <div style={{ marginTop: 'auto', display: 'grid', gap: 6 }}>{actions}</div>}
+      {actions && <div data-actions="" style={{ marginTop: 'auto', display: 'grid', gap: 6 }}>{actions}</div>}
     </>
   );
 }
@@ -314,8 +382,8 @@ export function ActionButton({ children, onClick, disabled, secondary }: { child
 export function Need({ k, name, have, need }: { k?: string; name: string; have: number; need: number }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: have >= need ? '#9fe39a' : '#ff8a7a' }}>
-      {k ? <ItemIcon k={k} size={14} tip /> : <span style={{ color: gold }}>●</span>}
-      <span style={{ flex: 1, color: '#e8e2d4' }}>{name}</span>
+      {k && <ItemIcon k={k} size={14} tip />}
+      <span style={{ flex: 1, color: muted }}>{name}</span>
       <span style={{ fontFamily: GAME_MONO }}>
         {have}/{need}
       </span>

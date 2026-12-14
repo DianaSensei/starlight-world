@@ -221,6 +221,8 @@ export function DialogShell({
         ...(shown ? null : { display: 'none' }),
       }}
     >
+      {/* One focus ring for every dialog, instead of the browser's blue one. */}
+      <style>{'[data-dialog] button:focus-visible{outline:2px solid #ffd166;outline-offset:1px}[data-dialog] button:focus:not(:focus-visible){outline:none}[data-dialog] [role=tab]:focus-visible{outline:1px dashed #ffd16699;outline-offset:-4px}'}</style>
       {children}
     </div>
   );

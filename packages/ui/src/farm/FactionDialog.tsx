@@ -2,6 +2,7 @@
  * The factions panel (key Y). Without a faction: the four of them, what each offers and whether you can join.
  * In one: your rank and standing, what the faction sells, its errands, and leaving (which asks twice).
  */
+import { Coin } from './Window';
 import { useState } from 'react';
 import { CONTENT as C, type FactionDef } from '@starlight/content/content';
 import { skillConditions } from '@starlight/sim/combat';
@@ -89,7 +90,9 @@ function Member({ v, f, actions }: { v: VillageState; f: FactionDef; actions: Fa
                   {itemName(st.item, C)}
                   {locked && <span style={{ ...muted, marginLeft: 6 }}>(bậc {f.ranks[st.rank - 1].name})</span>}
                 </span>
-                <span style={{ fontSize: 12 }}>{st.price} ●</span>
+                <span style={{ fontSize: 12 }}>
+                  <Coin n={st.price} />
+                </span>
                 <SmallButton onClick={() => actions.buy(st.item)} disabled={locked || owned || v.gold < st.price}>
                   {owned ? 'Đã có' : 'Mua'}
                 </SmallButton>
@@ -130,7 +133,14 @@ function Member({ v, f, actions }: { v: VillageState; f: FactionDef; actions: Fa
           {f.quests.map((q) => {
             const done = questClaimed(v, f.id, q.id);
             const locked = rank < q.rank;
-            const give = [q.give.gold ? `${q.give.gold} ●` : '', ...Object.entries(q.give.items ?? {}).map(([k, n]) => `${n} ${itemName(k, C)}`)].filter(Boolean).join(', ');
+            const items = Object.entries(q.give.items ?? {}).map(([k, n]) => `${n} ${itemName(k, C)}`).join(', ');
+            const give = (
+              <>
+                {q.give.gold ? <Coin n={q.give.gold} /> : null}
+                {q.give.gold && items ? ', ' : ''}
+                {items}
+              </>
+            );
             const rep = Object.entries(q.rep ?? {}).map(([k, n]) => `${C.factionById.get(k)?.name ?? k} ${n > 0 ? '+' : ''}${n}`).join(', ');
             const have = (q.give.gold ?? 0) <= v.gold && Object.entries(q.give.items ?? {}).every(([k, n]) => (v.items[k] ?? 0) >= n);
             return (
