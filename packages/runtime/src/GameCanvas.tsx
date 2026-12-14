@@ -124,6 +124,8 @@ interface Props {
   onSkill?(skill: string): boolean;
   /** Building: what is being placed (a pen id or buildable id), or null. */
   placing?: string | null;
+  /** Whether the thing being placed fits where its ghost is drawn (null = no ghost). Sent when it changes. */
+  onPlaceCheck?(check: { ok: boolean; reason: string } | null): void;
   /** E / click while placing: put it with its top-left corner at (x, y). */
   onPlace?(what: string, x: number, y: number): void;
   /** The player saw new map cells (fog of war). */
@@ -154,15 +156,15 @@ const BUILDING_FILL: Partial<Record<string, number>> = { well: 0.65 };
  * state is only touched on discrete events (stopped moving, picked up loot,
  * talked to someone) so a 60 fps loop never re-renders the React tree.
  */
-export function GameCanvas({ world, initialPos, keysRef, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge, onGather }: Props) {
+export function GameCanvas({ world, initialPos, keysRef, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge, onGather }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
   /** null: the 3D world is up. '': loading. Anything else: why it is not running. */
   const [cover, setCover] = useState<string | null>('');
   const retryRef = useRef<() => void>(() => {});
   // Latest props for the loop without restarting it.
-  const live = useRef({ onGather, onPosition, onMoved, onTalk, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge });
-  live.current = { onGather, onPosition, onMoved, onTalk, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onExplore, onDodge };
+  const live = useRef({ onGather, onPosition, onMoved, onTalk, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge });
+  live.current = { onGather, onPosition, onMoved, onTalk, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -184,6 +186,12 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       if (what && farmRef?.current) live.current.onPlace?.(what, t.x, t.y);
     };
     let painting: { last: Vec2; moved: boolean } | null = null;
+    /** The verdict last sent with onPlaceCheck, as 'ok|reason'. */
+    let shownCheck = '';
+    const reportCheck = (check: { ok: boolean; reason: string } | null): void => {
+      const key = check ? `${check.ok}|${check.reason}` : '';
+      if (key !== shownCheck) (shownCheck = key), live.current.onPlaceCheck?.(check);
+    };
     const tryPlace = (): boolean => {
       const what = live.current.placing;
       const farm = farmRef?.current;
@@ -1831,8 +1839,11 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
           return b ? { what: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, ok: false } : null;
         }
         const f = what ? footprintOf(what, CONTENT, placement.rot) : null;
-        if (!what || !t || !f || !farm2) return null;
-        return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: canBuildAt(world, farm2.village, what, t.x, t.y, placement.rot).ok };
+        if (!what || !t || !f || !farm2) return reportCheck(null), null;
+        // The banner shows this same verdict, so it can never disagree with the ghost's colour.
+        const check = canBuildAt(world, farm2.village, what, t.x, t.y, placement.rot);
+        reportCheck(check);
+        return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: check.ok };
       })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, hazards: field.hazards, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur, skill: pose.skill }, focusMonster: kbMode ? focusMonster : mouseTarget(), world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target: attackTarget ? null : target, focus: kbMode && !focusMonster ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor && !focusMonster && !engaged() ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
       const work = performance.now() - t0;
 

@@ -198,6 +198,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     setCodexOpen(false);
     setPenDialog(null);
   };
+  const [placeCheck, setPlaceCheck] = useState<{ ok: boolean; reason: string } | null>(null);
   const [hint, setHint] = useState<{ tile: Vec2; x: number; y: number; keyboard?: boolean; monster?: MonsterHint } | null>(null);
 
   const flash = (msg: string) => {
@@ -917,6 +918,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         onChest={(tier) => perform({ kind: 'openChest', tier })}
         onDodge={() => perform({ kind: 'dodge' }).ok}
         placing={placing}
+        onPlaceCheck={setPlaceCheck}
         onPlace={(what, x, y) => {
           if (what === '__demolish') {
             // Quick demolish: whatever of yours stands on the tile (a structure, a starting building or a pen).
@@ -1029,6 +1031,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         sheetOpen={sheetOpen}
         buildOpen={buildOpen}
         placing={placing}
+        placeCheck={placeCheck}
         onToggleBuild={() => {
           const open = buildOpen;
           closeDialogs();
