@@ -20,7 +20,7 @@ import { ROOK_EVERY, ROOK_RANGE, ROOK_SHARE, SKILL_TARGET_RANGE, bossAvailable, 
 import { ELEMENT, elementOf } from './bossFx';
 import { FxQueue, NO_FX, playSkillFx } from './skillFx';
 import { WEAPON_HIT, hitFx, monsterHitStyle } from './hitFx';
-import { SKILL_LOOK } from './skillLook';
+import { BASIC_ATTACK, SKILL_LOOK } from './skillLook';
 import { PIXEL_SCALE, nativeScale, liteByDefault, setLiteMode, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
@@ -207,7 +207,12 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     };
     let attackCd = 0;
     let rookCd = 4;
+    /** The monster being fought: clicked or struck, it stays the target (walked up to and swung at) until it dies or you do something else. */
     let attackTarget: Monster | null = null;
+    /** Seconds until the path to a moving target is worked out again. */
+    let chaseT = 0;
+    /** A target that gets this far is let go. */
+    const LOCK_RANGE = 10;
     const visited = new Set<string>();
     /** Close enough to hit a monster. */
     const BASE_RANGE = 2.1;
@@ -388,19 +393,22 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         else if (thorns) renderer.floatText(`Phản ${thorns}`, '#ffb347', m);
         const g = buff.guard > 0 ? buff.guardReduce : 0;
         const dmg = Math.max(1, Math.round(damageTaken(v, m.kind, CONTENT) * mult * (1 - g)));
-        // Feedback: a heavier flash, shake and a shove for a harder blow; the shield shows what it absorbed.
+        // Feedback: a heavier flash and shake for a harder blow (the hero is never shoved); the shield shows what it absorbed.
         const boss = CONTENT.combat.monsters[m.kind].boss;
         renderer.floatText(g > 0 ? `Chặn −${dmg}` : `-${dmg}`, g > 0 ? '#9fd3f0' : '#ff6b5b', player, true);
         fx.hurt = Math.max(fx.hurt, g > 0 ? 0.35 : 1);
-        fx.kick((g > 0 ? 3 : boss ? 9 : 6) * Math.min(1.6, mult));
+        fx.kick((g > 0 ? 1.5 : boss ? 5 : 2.5) * Math.min(1.6, mult));
         fx.burst(player, g > 0 ? '#bfe6ff' : '#ff6b5b', 10, 90, 50);
         hitStop = Math.max(hitStop, boss ? 0.09 : 0.06);
-        setPose('hurt', 0.3, screenAngle(m.x - player.x, m.y - player.y));
-        pose.skill = g > 0 ? '_block' : mult >= 1.5 || boss ? '_heavy' : undefined; // picks the hit clip: block, stagger or flinch
-        // The blow shows on the hero: the attacker's claws, slam or element, a ring on the ground, a shove back.
+        // A blow mid-swing does not cut the swing off (in a melee the attack would never be seen); only a crushing one does.
+        const acting = pose.kind !== 'none' && pose.kind !== 'hurt';
+        if (!acting || (!g && mult >= 1.5)) {
+          setPose('hurt', 0.3, screenAngle(m.x - player.x, m.y - player.y));
+          pose.skill = g > 0 ? '_block' : mult >= 1.5 || boss ? '_heavy' : undefined; // picks the hit clip: block, stagger or flinch
+        }
+        // The blow shows on the hero: the attacker's claws, slam or element, a ring on the ground.
         hitFx(fx, player, m, { style: monsterHitStyle(atk?.type ?? m.atk?.type), color: g > 0 ? '#bfe6ff' : elementOf(atk)?.hex ?? '#ff6b5b', big: boss || mult >= 1.5 });
         fx.ring(player, g > 0 ? 1.1 : 1.4, g > 0 ? '#9fd3f0' : '#ff4d3b', 0.3, 0.2, false);
-        if (!g && !buff.invuln) impulse(player.x - m.x, player.y - m.y, boss ? 5 : 3);
         live.current.onHurt?.(m.kind, g, mult);
         // What the attack leaves on you: a burn that keeps biting, or a chill that slows your steps.
         if (atk?.status === 'burn') {
@@ -425,7 +433,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       const v = farmRef?.current?.village;
       if (!v || m.state === 'dead') return;
       const mdef = CONTENT.combat.monsters[m.kind];
-      // Accuracy offsets the monster's evade; a miss still gives a little shove.
+      // Accuracy offsets the monster's evade.
       if (Math.random() < Math.max(0, (mdef.evade ?? 0) - effectSum(v, 'accuracy', CONTENT))) {
         renderer.floatText('Trượt!', '#c9d3dd', m);
         renderer.cfx.pop(m, '#c9d3dd', 0.6);
@@ -446,9 +454,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       fx.pop(m, crit ? COLORS.orange : COLORS.gold, crit || opts.heavy ? 1.3 : 0.9);
       // The mark of the weapon in hand where the blow lands (a boss shrugs off the shove but flashes bigger).
       hitFx(fx, m, player, { style: WEAPON_HIT[weaponType()] ?? 'slash', color: crit ? COLORS.orange : color, big: crit || opts.heavy || !!mdef.boss });
-      fx.kick(1.6 + (crit ? 2 : 0) + (opts.heavy ? 2.5 : 0) + (killed ? 2.5 : 0));
+      fx.kick(0.8 + (crit ? 1 : 0) + (opts.heavy ? 1 : 0) + (killed ? 1.5 : 0));
       hitStop = Math.max(hitStop, 0.035 + (crit ? 0.03 : 0) + (opts.heavy ? 0.03 : 0) + (killed ? 0.05 : 0));
-      if (opts.heavy || (killed && CONTENT.combat.monsters[m.kind].boss)) fx.white = 1;
+      if (killed && CONTENT.combat.monsters[m.kind].boss) fx.white = 0.6;
       const burn = effectSum(v, 'burn', CONTENT);
       if (burn && !killed) (m.burn = burn), (m.burnT = 4);
       if (killed) {
@@ -482,7 +490,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       // Each swing of the chain comes from the other side.
       const flip = combo.n % 2 ? 1 : -1;
       const wk = weaponType();
-      setPose(wk === 'spear' || wk === 'dagger' ? 'thrust' : wk === 'hammer' ? 'smash' : 'swing', Math.min(0.3, CONTENT.combat.attackCooldown * 0.9), ang, flip as 1 | -1);
+      setPose(wk === 'spear' || wk === 'dagger' ? 'thrust' : wk === 'hammer' ? 'smash' : 'swing', BASIC_ATTACK[wk]?.dur ?? 0.34, ang, flip as 1 | -1);
       // Each weapon leaves its own mark: a bow and a staff shoot, a spear and a dagger stab, hands strike, blades and hammers sweep.
       if (wk === 'bow') renderer.cfx.streak(player, m, last ? '#f4ffd6' : '#d9f0b0', 0.14);
       else if (wk === 'staff') (renderer.cfx.streak(player, m, last ? '#ffd18a' : '#ff9f43', 0.18), renderer.cfx.pop(m, '#fff0cf', 0.7));
@@ -502,7 +510,8 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       const need = skillWeaponNeed(base, weaponKind(v, CONTENT), CONTENT);
       if (need) return failWith(id, need);
       const reach = sk.range ?? SKILL_TARGET_RANGE;
-      const target = focusMonster && Math.hypot(focusMonster.x - player.x, focusMonster.y - player.y) <= reach + 0.5 ? focusMonster : field.nearest(player, reach);
+      const locked = attackTarget && attackTarget.state !== 'dead' && Math.hypot(attackTarget.x - player.x, attackTarget.y - player.y) <= reach + 0.5 ? attackTarget : null;
+      const target = locked ? locked : focusMonster && Math.hypot(focusMonster.x - player.x, focusMonster.y - player.y) <= reach + 0.5 ? focusMonster : field.nearest(player, reach);
       const needsTarget = sk.effect === 'strike' || sk.effect === 'stun' || sk.effect === 'rend' || sk.effect === 'execute' || sk.effect === 'rain';
       if (needsTarget && !target) return failWith(id, sk.range ? `Không có mục tiêu trong ${sk.range} ô` : 'Không có mục tiêu gần');
       if ((sk.effect === 'sweep' || sk.effect === 'quake') && !near(sk.radius ?? 2).length) return failWith(id, 'Không có quái trong tầm');
@@ -580,7 +589,6 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
           face(lx, ly);
           fx.arc(player, screenAngle(lx, ly), 44, '#ffd1d1', 0.34, 3.6, 10);
           fx.ring(target!, 1.8, '#ff3b3b', 0.5);
-          fx.white = 0.5;
           strike(target!, mult, '#ff9b9b', { heavy: true, force: 9 });
           break;
         }
@@ -1177,13 +1185,18 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         return;
       }
       const t = tileAt(e);
-      // A monster under the click: hit it if close, else walk up to it.
-      const mon = pickedMon ?? field.at(t);
+      // A monster under the click: it becomes the target. In a fight a click that just misses one still means it, not the
+      // ground, the crop or the neighbour beside it.
+      const fighting = engaged() || !!attackTarget;
+      const mon = pickedMon ?? field.at(t) ?? (fighting ? field.nearest(t, 1.2) : null);
+      attackTarget = null;
       if (mon) {
         player.farmTarget = null;
         player.talkTo = null;
         if (Math.hypot(mon.x - player.x, mon.y - player.y) <= HIT_RANGE) {
           player.path = [];
+          target = null;
+          attackTarget = mon;
           attack(mon);
           return;
         }
@@ -1193,7 +1206,8 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         return;
       }
       // Residents walk around: a click near one talks to them, before anything else.
-      const npc = pickedMon ? null : pickedNpc ?? npcAtTile(world, t);
+      // In a fight only a click right on somebody talks to them.
+      const npc = pickedNpc ?? (fighting ? null : npcAtTile(world, t));
       if (npc) {
         player.farmTarget = null;
         const at = { x: Math.round(npc.x), y: Math.round(npc.y) };
@@ -1212,7 +1226,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         renderer.clickAt(dest);
         return;
       }
-      if (isFarmTile(t)) return goFarm(t);
+      if (!fighting && isFarmTile(t)) return goFarm(t);
       player.farmTarget = null;
       player.talkTo = null;
       // A click on something solid walks to the open ground beside it, instead of doing nothing.
@@ -1275,8 +1289,11 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       let npc: Npc | null = null;
       let tile: Vec2 | null = null;
       // A monster within reach comes first: it is the one thing that will not wait.
-      focusMonster = cursor ? field.at(cursor) : field.nearest(player, HIT_RANGE + 0.3);
-      focusChest = focusMonster ? null : cursor ? chests.nearest(cursor, 0.8) : chests.nearest(player, 1.8);
+      const marked = attackTarget && attackTarget.state !== 'dead' && Math.hypot(attackTarget.x - player.x, attackTarget.y - player.y) <= HIT_RANGE + 0.3 ? attackTarget : null;
+      focusMonster = cursor ? field.at(cursor) : marked ?? field.nearest(player, HIT_RANGE + 0.3);
+      // In a fight the action key is for fighting: no neighbour, chest, tree or rock takes it.
+      const fighting = !cursor && !focusMonster && (engaged() || !!attackTarget);
+      focusChest = focusMonster || fighting ? null : cursor ? chests.nearest(cursor, 0.8) : chests.nearest(player, 1.8);
       if (focusMonster) {
         tile = { x: Math.round(focusMonster.x), y: Math.round(focusMonster.y) };
       } else if (focusChest) {
@@ -1284,11 +1301,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       } else if (cursor) {
         npc = npcAtTile(world, cursor);
         tile = cursor;
-      } else {
+      } else if (!fighting) {
         npc = chooseNpc(world.npcs, player, dir, isFarmTile(aim));
         if (npc) tile = { x: Math.round(npc.x), y: Math.round(npc.y) };
-        // With a monster after you, the action key is for fighting: no tree or rock takes it.
-        else if (engaged()) tile = null;
         else if (isFarmTile(aim)) tile = aim;
         else if (isPlot({ x: px, y: py })) tile = { x: px, y: py };
         else tile = neighbourTarget({ x: px, y: py }, dir, (t) => !!live.current.isInteractive?.(t));
@@ -1320,6 +1335,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       player.talkTo = null;
       target = null;
       if (focusMonster) {
+        attackTarget = focusMonster;
         attack(focusMonster);
       } else if (focusChest && Math.hypot(focusChest.x - player.x, focusChest.y - player.y) <= 2.2) {
         openChest(focusChest);
@@ -1743,13 +1759,22 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       }
       if (attackTarget) {
         const m = attackTarget;
-        if (m.state === 'dead') attackTarget = null;
-        else if (Math.hypot(m.x - player.x, m.y - player.y) <= HIT_RANGE) {
-          player.path = [];
-          target = null;
-          attackTarget = null;
-          attack(m);
-        } else if (!player.path.length && !imp.x && !imp.y) attackTarget = null;
+        const d = Math.hypot(m.x - player.x, m.y - player.y);
+        const steering = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some((k) => keys.has(k));
+        chaseT -= dt;
+        if (m.state === 'dead' || d > LOCK_RANGE || steering || live.current.placing) attackTarget = null;
+        else if (d <= HIT_RANGE) {
+          if (player.path.length) (player.path = []), (target = null);
+          face(m.x - player.x, m.y - player.y);
+          if (attackCd <= 0) attack(m);
+        } else if (!imp.x && !imp.y && (chaseT <= 0 || !player.path.length)) {
+          // It moved off: follow it.
+          chaseT = 0.3;
+          const dest = adjacentWalkable(world, { x: Math.round(m.x), y: Math.round(m.y) }, player);
+          const path = dest && findPath(world, player, dest);
+          if (path) (player.path = path), (target = dest);
+          else attackTarget = null;
+        }
       }
       updateFocus();
       // E / Space / Enter: act on the target. Held while walking along a row,
@@ -1764,8 +1789,8 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         else if (!cursor && !focusNpc && focus && focusKey !== lastActedKey && isPlot(focus)) interact();
       }
       // Attack with nothing in reach: in the wilds the player walks up to the nearest monster.
-      if (down && !focus && !focusNpc && !live.current.placing && player.x >= world.wildsX - 1 && attackCd === 0) {
-        const m = field.nearest(player, SEEK_RANGE);
+      if (down && !focus && !focusNpc && !live.current.placing && (player.x >= world.wildsX - 1 || engaged()) && attackCd <= 0) {
+        const m = attackTarget ?? field.nearest(player, SEEK_RANGE);
         if (m) {
           face(m.x - player.x, m.y - player.y);
           // Walk up to it like a click would (no lunge, no jump), then strike.

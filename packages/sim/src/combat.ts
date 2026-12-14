@@ -50,7 +50,7 @@ export type CombatAction =
   | { kind: 'dodge' };
 
 /** The skills everyone knows from the start (the bare-handed basics). */
-export const innateSkills = (content: Content): string[] => Object.entries(content.combat.skills).filter(([, sk]) => sk.innate).map(([k]) => k);
+export const innateSkills = (content: Content): string[] => Object.entries(content.combat.skills).filter(([, sk]) => sk.innate || sk.grip).map(([k]) => k);
 
 /** The type of the weapon in hand ('fist' when there is none). */
 export function weaponKind(s: VillageState, content: Content): WeaponKind {
@@ -64,6 +64,17 @@ export const skillFits = (sk: CombatSkillDef, kind: WeaponKind): boolean => sk.w
 /** Why this skill cannot be used with this weapon, or null. */
 export function skillWeaponNeed(sk: CombatSkillDef, kind: WeaponKind, content: Content): string | null {
   return skillFits(sk, kind) ? null : `${sk.name} cần cầm ${content.combat.weaponNames[sk.weapon as WeaponKind]}.`;
+}
+
+/** A bar with none of its weapon's skills gets the one that comes with the weapon, on the first key. */
+function withGrip(bar: (string | null)[], kind: WeaponKind, content: Content): (string | null)[] {
+  if (bar.some((id) => id && content.combat.skills[id].weapon === kind)) return bar;
+  const grip = Object.entries(content.combat.skills).find(([, sk]) => sk.grip && sk.weapon === kind)?.[0];
+  if (!grip) return bar;
+  const out = [...bar];
+  const gap = out.indexOf(null);
+  out.splice(gap < 0 ? out.length - 1 : gap, 1);
+  return [grip, ...out];
 }
 
 /** A fresh bar for a weapon type: its own skills (in the order of the catalogue), then the ones that go with anything. */
@@ -80,7 +91,7 @@ function defaultBar(learned: string[], kind: WeaponKind, content: Content): (str
 export function switchBar(c: CombatState, from: WeaponKind, to: WeaponKind, content: Content): CombatState {
   const hotbars = { ...c.hotbars, [from]: c.hotbar };
   const clean = (bar: (string | null)[]) => bar.map((id) => (id && c.learned.includes(id) && skillFits(content.combat.skills[id], to) ? id : null));
-  const next = hotbars[to] ? clean(hotbars[to]) : defaultBar(c.learned, to, content);
+  const next = hotbars[to] ? withGrip(clean(hotbars[to]), to, content) : defaultBar(c.learned, to, content);
   return { ...c, hotbars, hotbar: next };
 }
 
@@ -110,6 +121,7 @@ export function normalizeBars(c: CombatState, kind: WeaponKind, content: Content
     }
   }
   if (!hotbar.some(Boolean)) hotbar = defaultBar(learned, kind, content);
+  else hotbar = withGrip(hotbar, kind, content);
   return { ...c, learned, hotbar, hotbars };
 }
 
@@ -546,16 +558,17 @@ export function combatAct(s: VillageState, action: CombatAction, content: Conten
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** Short Vietnamese text for each special effect of a piece of gear. */
 export function effectTexts(key: string, content: Content): string[] {
-  const e = content.goods.get(key)?.gear?.effects;
-  if (!e) return [];
-  const out: string[] = [];
+  const gear = content.goods.get(key)?.gear;
+  const own = gear?.slot === 'weapon' ? Object.values(content.combat.skills).find((sk) => sk.grip && sk.weapon === gear.type) : undefined;
+  const e = gear?.effects ?? {};
+  const out: string[] = own ? [`Kỹ năng đi kèm: ${own.icon} ${own.name}`] : [];
   if (e.crit) out.push(`${pct(e.crit)} chí mạng (×2)`);
   if (e.critDmg) out.push(`chí mạng gây thêm ${pct(e.critDmg)} sát thương`);
   if (e.speed) out.push(`${e.speed > 0 ? '+' : '−'}${pct(Math.abs(e.speed))} tốc độ đánh`);
   if (e.range) out.push(`${e.range > 0 ? '+' : '−'}${Math.abs(e.range)} ô tầm đánh`);
   if (e.accuracy) out.push(`+${pct(e.accuracy)} chính xác`);
   if (e.bleed) out.push(`${pct(e.bleed)} gây chảy máu`);
-  if (e.knock) out.push(`+${pct(e.knock)} đẩy lùi`);
+  if (e.knock) out.push(`+${pct(e.knock)} phá thế (dễ làm quái choáng)`);
   if (e.burn) out.push(`thiêu ${e.burn}/giây trong 4 giây`);
   if (e.dodge) out.push(`${pct(e.dodge)} né đòn`);
   if (e.thorns) out.push(`phản ${e.thorns} sát thương`);

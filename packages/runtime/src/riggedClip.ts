@@ -31,7 +31,7 @@ export function riggedClip(a: Anim, weapon: string, npc: boolean, has?: (clip: s
     const look = p.skill && !p.skill.startsWith('_') ? SKILL_LOOK[p.skill] : undefined;
     if (look) return { name: pickClip(look.clips, has), once: true, key: `skill:${p.skill}`, dur: look.dur };
     const basic = !npc && ['swing', 'thrust', 'smash'].includes(p.kind) ? BASIC_ATTACK[weapon] : undefined;
-    if (basic) return { name: pickClip(basic.clips[(p.flip === 1 ? 0 : 1) % basic.clips.length], has), once: true, dur: basic.dur };
+    if (basic) return { name: pickClip(basic.clips[(p.flip === 1 ? 0 : 1) % basic.clips.length], has), once: true, key: `hit:${p.flip}`, dur: basic.dur };
     if (p.kind === 'thrust') return { name: 'attack', once: true };
     if (p.kind === 'smash' || p.kind === 'spin') return { name: 'heavyAttack', once: true };
     // A blow on the hero: guarding shows the shield taking it, a boss-sized one staggers, the rest flinch.
@@ -46,6 +46,35 @@ export function riggedClip(a: Anim, weapon: string, npc: boolean, has?: (clip: s
   if (a.moving) return { name: a.speed > 3.2 ? 'run' : 'walk', once: false };
   return { name: 'idle', once: false };
 }
+
+/**
+ * The hero's combat clips are mocap takes of one to eight seconds, each with a long lead in and settle. A blow lands in a
+ * third of a second, so only the wind-up, the strike and the follow-through are played: squeezed whole, they read as a twitch.
+ */
+export const HERO_WINDOW: Record<string, readonly [number, number]> = {
+  pickUp: [0.09, 0.3],
+  attack: [0.38, 0.68],
+  kick: [0.3, 0.75],
+  swordSlash: [0.18, 0.52],
+  axeAttack: [0.18, 0.55],
+  heavyAttack: [0.2, 0.68],
+  spearThrust: [0.25, 0.55],
+  staffCast: [0.2, 0.62],
+  skillStorm: [0.1, 0.75],
+  skillWave: [0.15, 0.55],
+  skillQuake: [0.1, 0.55],
+  skillThunderClap: [0.05, 0.4],
+  skillPowerUp: [0.05, 0.45],
+  skillBlast: [0.15, 0.45],
+  skillProjectile: [0.58, 0.78],
+  castBuff: [0.1, 0.5],
+  castHeal: [0.1, 0.55],
+  prayer: [0.2, 0.7],
+  dodgeBack: [0.15, 0.65],
+  stoneThrow: [0.2, 0.6],
+  jump: [0.3, 0.7],
+  stunned: [0, 0.35],
+};
 
 /**
  * The part of a work clip that is played, as fractions of its length: the mocap clips are long (picking something up and standing with it), and the game plays a work pose in well under a second, so only the
