@@ -1,6 +1,6 @@
 import type { Vec2 } from '@starlight/sim/data/model';
 import type { Content, ResidentDef } from '@starlight/content/content';
-import { timeOf } from '@starlight/sim/clock';
+import { dayMs, timeOf } from '@starlight/sim/clock';
 import { storyReached } from '@starlight/sim/story';
 import { residentGone } from '@starlight/sim/social';
 import type { VillageState } from '@starlight/sim/village';
@@ -16,6 +16,10 @@ export const PAUSE_RANGE = 2.4;
 const WAIT_MAX = 4;
 /** How fast a resident gets up to speed, tiles/s². */
 const NPC_ACCEL = 6;
+/** A clock jump larger than this many game hours puts residents straight at their place: a skip, a night's sleep or a tab left in the background is not walked out across the map. */
+const JUMP_GAME_HOURS = 1;
+/** The clock each world was last stepped at, to notice a jump. */
+const lastClock = new WeakMap<World, number>();
 
 /** Place name for a game hour from a resident's schedule; ranges may wrap midnight. */
 export function placeAt(r: ResidentDef, hour: number): keyof ResidentDef["places"] {
@@ -33,6 +37,9 @@ export function placeAt(r: ResidentDef, hour: number): keyof ResidentDef["places
  */
 export function stepNpcs(world: World, content: Content, gameMs: number, player: Vec2, dt: number, story?: VillageState, talkingTo?: string | null, view: ViewProjection = isoProjection): void {
   const hour = timeOf(gameMs, content.rules).hour;
+  const before = lastClock.get(world);
+  lastClock.set(world, gameMs);
+  const jumped = before !== undefined && (gameMs < before || gameMs - before > (dayMs(content.rules) / 24) * JUMP_GAME_HOURS);
   for (const n of world.npcs) {
     const r = content.residentById.get(n.id);
     if (!r) continue;
@@ -40,8 +47,8 @@ export function stepNpcs(world: World, content: Content, gameMs: number, player:
     if (n.hidden) continue;
     const place = placeAt(r, hour);
     const [gx, gy] = r.places[place];
-    if (n.goal === undefined) {
-      // First frame: stand where the schedule says.
+    if (n.goal === undefined || (jumped && n.goal !== place)) {
+      // First frame, or the clock jumped past a change of place: stand where the schedule says.
       n.goal = place;
       n.x = gx;
       n.y = gy;
