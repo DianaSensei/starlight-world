@@ -194,6 +194,48 @@ describe('GameClient', () => {
     expect(seen).toContain('online');
   });
 
+  it('announces that it takes deltas, applies them on top of the numbered snapshot and asks again when one does not fit', () => {
+    const { client, sock } = online();
+    expect(sock.sent[0]).toMatchObject({ t: 'hello', caps: ['delta'] });
+    sock.push({ t: 'snapshot', tick: 0, n: 1, state: state() });
+    const before = client.snapshot.state!;
+    sock.push({ t: 'stateDelta', n: 2, base: 1, tick: 1, set: [[['gameMs'], 123], [['gold'], 77]] });
+    expect(client.snapshot.state).toMatchObject({ gameMs: 123, gold: 77, seed: 1 });
+    expect(client.snapshot.state!.items).toBe(before.items);
+    // A delta that skips one cannot be trusted: drop it, ask for the whole state once, and drop deltas until it comes.
+    const sent = sock.sent.length;
+    sock.push({ t: 'stateDelta', n: 4, base: 3, tick: 2, set: [[['gold'], 1]] });
+    sock.push({ t: 'stateDelta', n: 5, base: 4, tick: 2, set: [[['gold'], 2]] });
+    expect(client.snapshot.state!.gold).toBe(77);
+    expect(sock.sent.slice(sent)).toEqual([{ t: 'resync' }]);
+    sock.push({ t: 'snapshot', tick: 2, n: 6, state: { ...state(), gold: 9 } });
+    sock.push({ t: 'stateDelta', n: 7, base: 6, tick: 3, set: [[['gold'], 10]] });
+    expect(client.snapshot.state!.gold).toBe(10);
+  });
+
+  it('still takes whole snapshots and presence lists from a server without deltas', () => {
+    const { client, sock } = online();
+    sock.push({ t: 'snapshot', tick: 0, state: state() });
+    sock.push({ t: 'stateDelta', n: 1, base: 0, tick: 1, set: [[['gold'], 3]] });
+    expect(sock.sent.at(-1)).toEqual({ t: 'resync' });
+    sock.push({ t: 'snapshot', tick: 1, state: { ...state(), gold: 4 } });
+    expect(client.snapshot.state!.gold).toBe(4);
+    sock.push({ t: 'presence', tick: 1, others: [{ id: 'b', name: 'Bình', x: 1, y: 1 }] });
+    expect(client.others.sample(0).map((o) => o.id)).toEqual(['b']);
+  });
+
+  it('builds the players in view from presence deltas', () => {
+    const { client, sock, clock } = online();
+    sock.push({ t: 'presenceDelta', tick: 1, upsert: [['b', 1, 1, 'Bình'], ['c', 5, 5, 'Chi']] });
+    clock.t = 100;
+    sock.push({ t: 'presenceDelta', tick: 2, upsert: [['b', 2, 1]], gone: ['c'] });
+    clock.t = 10_000;
+    expect(client.others.sample(clock.t)).toEqual([{ id: 'b', name: 'Bình', x: 2, y: 1 }]);
+    // A new connection starts over: nobody from the old one stays.
+    sock.close();
+    expect(client.others.sample(clock.t)).toEqual([]);
+  });
+
   it('does not send commands the server does not take (placeNode is the server\'s own job)', async () => {
     const { sock, client } = online();
     const before = sock.sent.length;

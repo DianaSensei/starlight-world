@@ -77,6 +77,19 @@ describe('parseClientMessage', () => {
     expect(hello({ resume: 'has spaces and !!' }).ok).toBe(false);
     expect(hello({ resume: 5 }).ok).toBe(false);
   });
+
+  it('keeps the capabilities it knows from hello, ignores newer ones and refuses a malformed list', () => {
+    const hello = (extra: object) => parseClientMessage({ t: 'hello', v: 2, name: 'Mai', ...extra });
+    const d = hello({ caps: ['delta', 'later-thing'] });
+    expect(d.ok && d.msg.t === 'hello' && d.msg.caps).toEqual(['delta']);
+    const none = hello({ caps: ['later-thing'] });
+    expect(none.ok && none.msg.t === 'hello' && 'caps' in none.msg).toBe(false);
+    expect(hello({ caps: 'delta' }).ok).toBe(false);
+  });
+
+  it('accepts a resync request', () => {
+    expect(parseClientMessage({ t: 'resync' })).toEqual({ ok: true, msg: { t: 'resync' } });
+  });
 });
 
 describe('chat', () => {
