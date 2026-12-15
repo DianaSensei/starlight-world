@@ -1,4 +1,5 @@
 /** Portraits (data URLs) as the UI reads them; kept apart from faceShot so the UI does not pull in the models. */
+export type Mood = 'normal' | 'smile' | 'angry' | 'sad';
 let url: string | null = null;
 const npcFaces = new Map<string, string>();
 const listeners = new Set<() => void>();

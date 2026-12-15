@@ -16,7 +16,7 @@ import { TalkStyles, animationsOn, talking } from './talkAnim';
 import { KIND_ICON, KIND_LABEL, goalTarget, questsFor, screenWord, stepBrief } from '@starlight/sim/quests';
 import { rotateDelta } from '@starlight/sim/world/iso';
 import type { World } from '@starlight/sim/world/world';
-import type { Mood } from '@starlight/runtime/portrait';
+import type { Mood } from '@starlight/runtime/faceStore';
 import { dialogueFor } from '@starlight/sim/dialogue';
 import { hearts, holdingFor } from '@starlight/sim/social';
 import { barterLeft, barterUnlocked, tradable } from '@starlight/sim/shops';

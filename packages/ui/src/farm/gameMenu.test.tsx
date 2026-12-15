@@ -7,7 +7,7 @@ import { GameMenu } from './GameMenu';
 afterEach(cleanup);
 
 const nothing = () => {};
-const props = { onClose: nothing, onSave: nothing, onJournal: nothing, onTrade: nothing, onTest: nothing, onExit: nothing, quality: 'pixel' as const, onQuality: nothing, onResetLayout: nothing, footer: '', toggles: [], onTab: nothing };
+const props = { onClose: nothing, onSave: nothing, onJournal: nothing, onTrade: nothing, onTest: nothing, onExit: nothing, quality: 'sharp' as const, onQuality: nothing, onResetLayout: nothing, footer: '', toggles: [], onTab: nothing };
 
 describe('the pause menu', () => {
   it('turns a screen element off from the settings tab', () => {
