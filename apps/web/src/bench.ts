@@ -264,6 +264,7 @@ async function main(): Promise<void> {
     sceneMs: round(sceneMs, 1),
     preloadMs: round(preloadMs, 1),
     buildMs: round(worldMs + sceneMs, 1),
+    buildStages: Scene3D.lastBuild,
     scenes: results,
   };
   (window as unknown as { __benchResult?: unknown }).__benchResult = result;

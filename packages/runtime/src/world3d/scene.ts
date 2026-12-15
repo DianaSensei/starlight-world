@@ -33,7 +33,7 @@ import { CAM3D, PerspectiveProjection } from '../perspective';
 import { isoProjection, type ViewProjection } from '../view';
 import { elevationAt } from '@starlight/sim/world/terrain';
 import type { Prop, World } from '@starlight/sim/world/world';
-import { groundMaskOf, loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
+import { groundMaskOf, loadGroundDetail, paintGround, paintGroundFast } from '../ground3d';
 import { addGroundDetail } from './groundDetail';
 import { LightPools } from './pools';
 import { GroundFx } from './groundFx';
@@ -311,7 +311,14 @@ export class Scene3D {
     }
   }
 
+  /** Milliseconds at each build stage of the last create() (dev/bench diagnostics). */
+  static lastBuild: Record<string, number> = {};
   static async create(host: HTMLElement, world: World): Promise<Scene3D> {
+    const tBuild = performance.now();
+    const timings: Record<string, number> = {};
+    const mark = (k: string): void => {
+      timings[k] = Math.round(performance.now() - tBuild);
+    };
     const canvas = document.createElement('canvas');
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
     host.appendChild(canvas);
@@ -341,11 +348,13 @@ export class Scene3D {
       if (profile.shadowHighQuality) stage.shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
       // The models must never hold the 3D world back: wait for them a while, then go on without.
       await Promise.race([Promise.all([loadWorldModels(kit), loadFigures(kit)]), new Promise((r) => setTimeout(r, 12_000))]);
+      mark('models');
       // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
       await new Promise<void>((r) => setTimeout(r, 50));
       CLUSTERED = profile.clusterLights > 0 && ask.get('lanterns') !== 'near';
       CLUSTER_COUNT = profile.clusterLights;
       const s = new Scene3D(canvas, stage, kit, backend, world);
+      mark('ctor');
       // the high tier ages the props' surfaces (?wear=0 to compare); the shader is written for WebGL only
       if (profile.wear && backend !== 'webgpu' && ask.get('wear') !== '0') {
         WEAR.amount = Number(ask.get('wear') ?? 1) || 1;
@@ -369,10 +378,13 @@ export class Scene3D {
       sliceStart = performance.now();
       await pause(true);
       await s.buildGround();
+      mark('ground');
       await pause(true);
       await s.buildProps();
+      mark('props');
       await s.scatter();
       s.dressShores();
+      mark('scatter');
       await pause(true);
       // One drawing pass now, while the loading cover is up: it compiles the shaders (lighting, shadows) that the first real frame would otherwise stall on.
       try {
@@ -388,9 +400,12 @@ export class Scene3D {
       } catch (e) {
         console.warn('[starlight-world] 3D warm-up skipped', e);
       }
+      mark('warmup');
       s.persp?.resetFollow();
       s.weather?.prime(false);
       await pause(true);
+      mark('done');
+      Scene3D.lastBuild = timings;
       if (lost) {
         throw new Error('the GPU dropped its context while the world was loading');
       }
@@ -460,17 +475,8 @@ export class Scene3D {
     const w = this.world;
     const scene = this.stage.scene;
     await loadGroundDetail();
-    // The painted map is the heaviest single job (every pixel is computed): paint it a row at a time.
-    const paint = paintGroundSteps(w);
-    let painted: HTMLCanvasElement;
-    for (;;) {
-      const r = paint.next();
-      if (r.done) {
-        painted = r.value;
-        break;
-      }
-      await pause();
-    }
+    // The painted map is the heaviest single job (every pixel is computed): paint row bands in parallel workers.
+    const painted = await paintGroundFast(w);
     const tex = canvasTexture(scene, painted);
     // the ground is seen at a slant: anisotropic sampling keeps it sharp toward the top of the screen
     tex.anisotropicFilteringLevel = qualityProfile().anisotropic;
