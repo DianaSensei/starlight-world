@@ -104,7 +104,8 @@ describe('monster field', () => {
     run(f, env(), 0.2, { x: open.x + 3, y: open.y + 3 });
     const minions = f.list.filter((x) => x.owner === m.id);
     expect(minions.length).toBeGreaterThan(0);
-    f.hit(m, 99999, P, 1);
+    // A boss goes down one stage per blow, so it takes a few huge ones.
+    for (let i = 0; i < 5 && !f.hit(m, 99999, P, 1); i++) run(f, env(), 0.05, { x: open.x + 3, y: open.y + 3 });
     run(f, env(), 0.2, { x: open.x + 3, y: open.y + 3 });
     expect(f.list.filter((x) => x.owner === m.id && x.state !== 'dead')).toHaveLength(0);
   });
@@ -130,6 +131,37 @@ describe('monster field', () => {
     m.ay = 22;
     run(f, env(log), 1, { x: 42, y: 22 });
     expect(log.some((l) => l.startsWith('hit:frost_wolf'))).toBe(true);
+  });
+
+  it('an idle monster gives up a wander goal it cannot reach and rests instead', () => {
+    const f = field();
+    const m = f.spawnAt('wolf', open.x, open.y)!;
+    m.state = 'idle';
+    // Inside the village: monsters never cross into it, so this goal can never be reached.
+    m.goal = { x: 5, y: open.y };
+    m.t = 3;
+    run(f, env(), 4, world.spawn);
+    expect(m.goal).toBeNull();
+    expect(m.x).toBeGreaterThanOrEqual(world.wildsX - 0.5);
+  });
+
+  it('a monster already fighting keeps after a player on the bridge, but one at rest is not woken from there', () => {
+    // The river runs just inside the wilds edge, so the open bank on the far side starts a couple of tiles in.
+    const y = Array.from({ length: 60 }, (_, i) => i + 2).find((t) => [2, 3, 4, 5, 6].every((dx) => walkable(world, world.wildsX + dx, t)))!;
+    expect(y).toBeDefined();
+    const bank = { x: world.wildsX - 2, y };
+    const f = field();
+    const fighting = f.spawnAt('wolf', world.wildsX + 3, y)!;
+    const resting = f.spawnAt('wolf', world.wildsX + 4, y)!;
+    resting.state = 'idle';
+    run(f, env(), 0.5, bank);
+    expect(fighting.state).not.toBe('idle');
+    expect(resting.state).toBe('idle');
+    run(f, env(), 3, bank);
+    expect(fighting.x).toBeGreaterThanOrEqual(world.wildsX - 0.5);
+    // Far from the edge the leash still lets go.
+    run(f, env(), 3, world.spawn);
+    expect(fighting.state).toBe('idle');
   });
 
   it('monsters do not pile onto one spot', () => {
@@ -250,6 +282,35 @@ describe('boss moves', () => {
     f.hit(b, b.maxHp * 0.25, P, 1, { env: env(log) });
     expect(b.stage).toBe(2);
     expect(log.filter((l) => l === 'enrage')).toHaveLength(2);
+  });
+
+  it('a single huge blow enters one stage at a time and cannot kill a boss before its last stage', () => {
+    const f = field();
+    const b = f.spawnAt('ember_eater', open.x, open.y)!;
+    expect(f.hit(b, b.maxHp * 10, P, 1)).toBe(false);
+    expect(b.stage).toBe(1);
+    expect(f.hit(b, b.maxHp * 10, P, 1)).toBe(false);
+    expect(b.stage).toBe(2);
+    expect(f.hit(b, b.maxHp * 10, P, 1)).toBe(true);
+  });
+
+  it('a burst lands as a ranged hit (no strike back along it), a charge as a body blow', () => {
+    const at = { x: open.x + 4, y: open.y };
+    const burst = cast('ember_eater', 'meteors', at, 0.1);
+    const fromBurst: boolean[] = [];
+    for (let t = 0; t < 1.2; t += 1 / 60) burst.f.update(1 / 60, at, { ...env(), onHit: (who, _mult, _atk, _tick, ranged) => who === burst.m && fromBurst.push(!!ranged) });
+    expect(fromBurst.length).toBeGreaterThan(0);
+    expect(fromBurst.every(Boolean)).toBe(true);
+    const f = field();
+    const wolf = f.spawnAt('frost_wolf', 40, 22)!;
+    wolf.state = 'windup';
+    wolf.atk = CONTENT.combat.monsters.frost_wolf.attacks.find((x) => x.type === 'charge')!;
+    wolf.wt = wolf.t = 0.05;
+    wolf.ax = 44;
+    wolf.ay = 22;
+    const fromCharge: boolean[] = [];
+    for (let t = 0; t < 1; t += 1 / 60) f.update(1 / 60, { x: 42, y: 22 }, { ...env(), onHit: (who, _mult, _atk, _tick, ranged) => who === wolf && fromCharge.push(!!ranged) });
+    expect(fromCharge).toContain(false);
   });
 
   it('every boss with stages has a lower share for each next stage and attacks that exist', () => {

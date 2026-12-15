@@ -239,6 +239,26 @@ describe('GameClient', () => {
     expect(client.snapshot.me).toEqual({ x: 13, y: 14 });
     sock.push({ t: 'correct', seq: 1, x: 12, y: 14 });
     expect(client.snapshot.me).toEqual({ x: 12, y: 14 });
+    expect(client.corrections).toBe(1);
+  });
+
+  it('skips refusals of moves sent before the last correction, but always takes the server\'s own jump', () => {
+    const { client, sock } = online();
+    client.move(13, 14);
+    const first = (sock.sent.at(-1) as { seq: number }).seq;
+    client.move(14, 14);
+    const second = (sock.sent.at(-1) as { seq: number }).seq;
+    sock.push({ t: 'correct', seq: first, x: 12, y: 14 });
+    expect(client.corrections).toBe(1);
+    // The second move left from the spot the server refused; its refusal says nothing new.
+    sock.push({ t: 'correct', seq: second, x: 12, y: 14 });
+    expect(client.corrections).toBe(1);
+    client.move(12.5, 14);
+    sock.push({ t: 'correct', seq: (sock.sent.at(-1) as { seq: number }).seq, x: 12, y: 14 });
+    expect(client.corrections).toBe(2);
+    sock.push({ t: 'correct', seq: 0, x: 3, y: 4 });
+    expect(client.corrections).toBe(3);
+    expect(client.snapshot.me).toEqual({ x: 3, y: 4 });
   });
 
   it('room full and version errors end in the error state; ignores junk frames', () => {

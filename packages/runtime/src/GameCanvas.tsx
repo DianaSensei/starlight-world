@@ -14,6 +14,7 @@ import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/bui
 import { footprint as footprintOf } from '@starlight/sim/building';
 import { ambientRng } from '@starlight/sim/rng';
 import { pickNodeSpot } from '@starlight/sim/world/nodeSpots';
+import { sweep } from '@starlight/sim/world/sweep';
 import { ChestField, type Chest } from './chests';
 import { CONTENT } from '@starlight/content/content';
 import { ROOK_EVERY, ROOK_RANGE, ROOK_SHARE, SKILL_TARGET_RANGE, bossAvailable, skillWeaponNeed, weaponKind, damageDealt, damageTaken, effectSum, scaleSkill, skillLevelOf } from '@starlight/sim/combat';
@@ -76,6 +77,8 @@ export interface GameFx {
   zoomBy(step: number): void;
   /** Puts the player at a tile (fainting carries you home); monsters calm down. */
   teleport(x: number, y: number): void;
+  /** Puts the hero back where the server says it is, after a refused move: no calm, no new route, the fight goes on. */
+  correct(x: number, y: number): void;
 }
 
 /** What the keyboard target is when it is a monster (for the prompt). */
@@ -348,7 +351,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
           renderer.floatText('Choáng!', '#ffe9a3', m);
         }
       },
-      onHit: (m, mult, atk, tick) => {
+      onHit: (m, mult, atk, tick, ranged) => {
         const v = farmRef?.current?.village;
         if (!v) return;
         const fx = renderer.cfx;
@@ -364,14 +367,14 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
           live.current.onHurt?.(m.kind, g, mult);
           return;
         }
-        // A parry turns the blow back on whoever threw it.
+        // A parry turns a blow back on whoever threw it; a bolt or a burst is only blocked, since its thrower may be far away.
         if (buff.parry > 0) {
           buff.parry = 0;
-          renderer.floatText('Phản đòn!', '#ffe9a3', player, true);
+          renderer.floatText(ranged ? 'Đỡ được!' : 'Phản đòn!', '#ffe9a3', player, true);
           fx.ring(player, 1.6, '#ffe9a3', 0.45);
           fx.kick(5);
           hitStop = Math.max(hitStop, 0.09);
-          if (m.state !== 'dead') {
+          if (!ranged && m.state !== 'dead') {
             m.stun = Math.max(m.stun, 1.5);
             m.state = 'chase';
             m.atk = null;
@@ -389,8 +392,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         }
         if (Math.random() < effectSum(v, 'dodge', CONTENT)) return renderer.floatText('Né!', '#9fd3f0', player);
         const thorns = effectSum(v, 'thorns', CONTENT);
-        if (thorns && m.state !== 'dead' && field.hit(m, thorns, player, 3, { env: monsterEnv })) defeated(m);
-        else if (thorns) renderer.floatText(`Phản ${thorns}`, '#ffb347', m);
+        // Thorns prick only a body that touched you, not the caster of a bolt or a burst.
+        if (thorns && !ranged && m.state !== 'dead' && field.hit(m, thorns, player, 3, { env: monsterEnv })) defeated(m);
+        else if (thorns && !ranged) renderer.floatText(`Phản ${thorns}`, '#ffb347', m);
         const g = buff.guard > 0 ? buff.guardReduce : 0;
         const dmg = Math.max(1, Math.round(damageTaken(v, m.kind, CONTENT) * mult * (1 - g)));
         // Feedback: a heavier flash and shake for a harder blow (the hero is never shoved); the shield shows what it absorbed.
@@ -925,6 +929,12 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         dodge,
         skillStatus: () => ({ inWilds: player.x >= world.wildsX - 1, cd: { ...cd }, guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste, targetHp: (() => { const t = focusMonster ?? field.nearest(player, 3.8); return t ? t.hp / t.maxHp : null; })(), x: player.x, y: player.y, dodgeCd, combo: combo.t > 0 ? combo.n : 0, comboLeft: combo.t, lastCast, fail, dir: { x: dir.x, y: dir.y }, mon: field.list.filter((m) => m.state !== 'dead' && !m.owner && Math.hypot(m.x - player.x, m.y - player.y) < 32).map((m) => ({ x: m.x, y: m.y, boss: !!CONTENT.combat.monsters[m.kind].boss })), chests: chests.list.map((c) => ({ x: c.x, y: c.y, tier: c.tier })) }),
         teleport: (x, y) => jumpTo(x, y),
+        correct: (x, y) => {
+          player.x = x;
+          player.y = y;
+          player.path = [];
+          vel.x = vel.y = imp.x = imp.y = 0;
+        },
         clearCursor: () => {
           const had = cursor !== null;
           cursor = null;
@@ -1678,12 +1688,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
 
       // Impulses (lunge, roll, dash, knockback): slide along, stopping at walls, fading fast.
       if (imp.x || imp.y) {
-        const nx = player.x + imp.x * dt;
-        const ny = player.y + imp.y * dt;
-        if (ok(nx, ny)) (player.x = nx), (player.y = ny);
-        else if (ok(nx, player.y)) (player.x = nx), (imp.y = 0);
-        else if (ok(player.x, ny)) (player.y = ny), (imp.x = 0);
-        else imp.x = imp.y = 0;
+        sweep(player, imp, dt, ok);
         pushOut(world, player);
         const k = Math.exp(-dt * 10);
         imp.x *= k;

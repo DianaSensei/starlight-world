@@ -105,6 +105,10 @@ export class GameClient {
   private wasOnline = false;
   /** Counts how many times the server put us somewhere else than we were (after a reconnect), so the game can move the hero. */
   teleports = 0;
+  /** Counts the server's corrections of our position (a refused move, or its own jump such as a reset), so the game can put the hero back. */
+  corrections = 0;
+  /** Moves up to this seq were sent before the last correction we applied, from a spot the server never accepted. */
+  private correctedSeq = 0;
   private snap: ClientSnapshot = { status: 'idle', error: null, playerId: null, state: null, me: null, host: false, reset: null, tuning: DEFAULT_TUNING };
   /** Events the server produced by itself while time passed (new day, crop ready). Events from your own commands come back in the command's result instead. */
   onEvents: ((events: VillageEvent[]) => void) | null = null;
@@ -338,6 +342,11 @@ export class GameClient {
         break;
       }
       case 'correct':
+        // A refusal of a move sent before the last correction only repeats it (the server stayed put), so it is skipped.
+        // Seq 0 is the server's own jump (a reset) and always counts.
+        if (m.seq !== 0 && m.seq <= this.correctedSeq) break;
+        this.correctedSeq = this.seq;
+        this.corrections++;
         this.set({ me: { x: m.x, y: m.y } });
         break;
       case 'events':
