@@ -60,7 +60,7 @@ import { TreeModels } from './treeModels';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
-import { MAX_LIGHTS_PER_MATERIAL, canvasTexture, rgb, setMaxLights } from '@starlight/render-babylon/world/index';
+import { MAX_LIGHTS_PER_MATERIAL, canvasTexture, rgb, setMaxLights, setRgb } from '@starlight/render-babylon/world/index';
 
 /** Work longer than this (ms) without handing the thread back is cut into slices while the world is built. */
 const SLICE_MS = 12;
@@ -200,6 +200,9 @@ export class Scene3D {
   readonly ground: GroundFx;
   private structRoot: TransformNode;
   private glows: { g: Glow; e: Entry }[] = [];
+  /** Reused every frame to pick the nearest glows (one record per glow), so lighting allocates nothing. */
+  private glowSpots: { g: { g: Glow; e: Entry }; wx: number; wz: number; d: number }[] = [];
+  private nearGlows: { g: { g: Glow; e: Entry }; wx: number; wz: number; d: number }[] = [];
   private pools: LightPools | null = null;
   private pooled = -1;
   private structSig = '';
@@ -1131,16 +1134,16 @@ export class Scene3D {
     this.sky.setNight(night);
     this.post?.setNight(night);
     stage.sun.intensity = 1.7 * dim * gray;
-    stage.sun.diffuse = rgb(night > 0.4 ? 0x6d8dff : 0xffe6c0);
+    setRgb(stage.sun.diffuse, night > 0.4 ? 0x6d8dff : 0xffe6c0);
     // the image-based sky takes over the hemispheric light's share: same strength, but it knows where the sun and the horizon are
     const ibl = this.skyLight?.level ?? 0;
     this.skyLight?.update({ night, rain, snow: this.weatherWant.snow });
     stage.sky.intensity = (1.2 - night * 0.35) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl);
     if (stage.sky.isEnabled() !== ibl < 1) stage.sky.setEnabled(ibl < 1); // a light at 0 still costs every pixel
-    stage.sky.diffuse = rgb(night > 0.4 ? 0x4a68d0 : 0xcfdcff);
-    stage.sky.groundColor = rgb(night > 0.4 ? 0x2e3c70 : 0x8a7a5c); // bounce off the ground, so shaded sides keep their colour
+    setRgb(stage.sky.diffuse, night > 0.4 ? 0x4a68d0 : 0xcfdcff);
+    setRgb(stage.sky.groundColor, night > 0.4 ? 0x2e3c70 : 0x8a7a5c); // bounce off the ground, so shaded sides keep their colour
     this.fill.intensity = (0.35 + night * 0.2) * gray;
-    this.fill.diffuse = rgb(night > 0.4 ? 0x5a74ff : 0x8a7cff);
+    setRgb(this.fill.diffuse, night > 0.4 ? 0x5a74ff : 0x8a7cff);
     // Warm point lights: the nearest few, brighter after dark.
     const boost = 0.2 + night * 0.85; // barely lit by day; at night they warm their corner and the moon lights the rest
     this.pools ??= new LightPools(this.stage.scene, this.worldRoot);
@@ -1153,15 +1156,23 @@ export class Scene3D {
       }));
     }
     this.pools.update(night, 1 + 0.05 * Math.sin(time * 7));
-    const near = this.glows
-      .map((g) => {
-        const wx = g.e.built.root.position.x + g.g.x;
-        const wz = g.e.built.root.position.z + g.g.z;
-        return { g, wx, wz, d: (wx - tx) ** 2 + (wz - ty) ** 2 };
-      })
-      .filter((n) => n.g.e.built.root.isEnabled(false) && n.d < 20 * 20)
-      .sort((a, b) => a.d - b.d)
-      .slice(0, MAX_LIGHTS);
+    const near = this.nearGlows;
+    near.length = 0;
+    for (let i = 0; i < this.glows.length; i++) {
+      const g = this.glows[i];
+      if (!g.e.built.root.isEnabled(false)) continue;
+      const wx = g.e.built.root.position.x + g.g.x;
+      const wz = g.e.built.root.position.z + g.g.z;
+      const d = (wx - tx) ** 2 + (wz - ty) ** 2;
+      if (d >= 20 * 20) continue;
+      const spot = (this.glowSpots[i] ??= { g, wx, wz, d });
+      spot.g = g;
+      spot.wx = wx;
+      spot.wz = wz;
+      spot.d = d;
+      near.push(spot);
+    }
+    near.sort((a, b) => a.d - b.d); // only the first MAX_LIGHTS (one per light) are used below
     for (let i = 0; i < this.lights.length; i++) {
       const l = this.lights[i];
       const n = near[i];
@@ -1169,7 +1180,7 @@ export class Scene3D {
         l.intensity = 0;
         continue;
       }
-      l.diffuse = rgb(n.g.g.color);
+      setRgb(l.diffuse, n.g.g.color);
       l.range = n.g.g.range * 1.2;
       l.intensity = Math.min(n.g.g.intensity, GLOW_MAX) * 0.3 * boost * (1 + 0.06 * Math.sin(time * 9 + i)) * (this.cluster ? CLUSTER_GAIN : 1);
       l.position.set(n.wx, n.g.g.y + n.g.e.built.root.position.y, n.wz);
