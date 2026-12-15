@@ -49,7 +49,6 @@ import type { Anim } from '../anim';
 import { humanFactory, buildMonster, monsterSig, personSig } from './people';
 import type { HumanSpec } from './human';
 import { loadFigures } from './rigAssets';
-import type { Sprite } from '../sprites';
 import { nodeGrowth, type NodeState, type VillageState } from '@starlight/sim/village';
 import type { Chest } from '../chests';
 import type { Content } from '@starlight/content/content';
@@ -58,9 +57,7 @@ import { createKit, loadWorldModels, natureKey, type Kit } from './kit';
 import { PropBuilder, type Built, type Glow } from './props';
 import { TreeModels } from './treeModels';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
-import type { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
-import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
-import { MAX_LIGHTS_PER_MATERIAL, canvasTexture, rgb, setMaxLights, setRgb } from '@starlight/render-babylon/world/index';
+import { canvasTexture, rgb, setMaxLights, setRgb } from '@starlight/render-babylon/world/index';
 
 /** Work longer than this (ms) without handing the thread back is cut into slices while the world is built. */
 const SLICE_MS = 12;
@@ -105,11 +102,6 @@ const CULL = 52;
 /** A shadow caster narrower than this many tiles is dropped from the sun's shadow pass. */
 const TINY_CASTER = Number(new URLSearchParams(location.search).get('tiny') ?? 0.12); // ?tiny=0 keeps every caster (to compare)
 
-/** Screen px per world unit along the camera's right axis (a tile step along x is 32 px: 32·√2). */
-const PX = 32 * Math.SQRT2;
-/** Screen px per world unit of height at a 30° elevation. */
-const PXV = PX * Math.cos(Math.PI / 6);
-
 interface Live {
   c: Character3D;
   sig: string;
@@ -118,14 +110,6 @@ interface Live {
   z: number;
   shadow: AbstractMesh;
 }
-interface Bill {
-  mesh: Mesh;
-  mat: PBRMaterial;
-  shadow: AbstractMesh;
-  tex: DynamicTexture | null;
-  used: boolean;
-}
-
 interface Entry {
   turn?: number;
   prop: Prop;
@@ -220,8 +204,6 @@ export class Scene3D {
   /** Dofus-style shadows: the side the sun misses is lit by a cool violet fill from the opposite quarter, so shadows are colour, not grey. */
   private fill: DirectionalLight;
   private live = new Map<string, Live>();
-  private bills = new Map<string, Bill>();
-  private texOf = new WeakMap<HTMLCanvasElement, DynamicTexture>();
   private farm: Farm3D;
   private sky: Sky3D;
   weather: GroundWeather | null = null;
@@ -256,7 +238,6 @@ export class Scene3D {
     this.skyState = { cover, storm };
   }
   private shadowMat: PBRMaterial;
-  private cardGeo: Mesh;
 
   protected constructor(
     readonly canvas: HTMLCanvasElement,
@@ -290,8 +271,6 @@ export class Scene3D {
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.24 });
-    this.cardGeo = CreatePlane('card', { size: 1, sideOrientation: Mesh.DOUBLESIDE }, stage.scene);
-    this.cardGeo.isVisible = false;
     stage.sun.direction.set(-0.368, -0.84, -0.395);
     this.fill = new DirectionalLight('fill', new Vector3(0.204, -0.644, 0.737), stage.scene);
     this.fill.diffuse = rgb(0x8a7cff);
@@ -784,10 +763,9 @@ export class Scene3D {
     }
   }
 
-  /** Starts a frame: billboards and figures not set again before `render` are hidden. */
+  /** Starts a frame: figures not set again before `render` are hidden. */
   begin(): void {
     this.ground.clear();
-    for (const b of this.bills.values()) b.used = false;
     for (const l of this.live.values()) l.used = false;
   }
 
@@ -861,79 +839,13 @@ export class Scene3D {
     return () => buildMonster(id, sprite, m);
   }
 
-  /** Hides the billboards and figures that were not set this frame. */
+  /** Hides the figures that were not set this frame. */
   end(): void {
     for (const [k, l] of this.live) {
       if (l.used) continue;
       this.dropLive(l);
       this.live.delete(k);
     }
-    for (const b of this.bills.values()) {
-      b.mesh.setEnabled(b.used);
-      b.shadow.setEnabled(b.used && b.shadow.isEnabled(false));
-    }
-  }
-
-  private texture(sp: Sprite): DynamicTexture {
-    let t = this.texOf.get(sp.canvas);
-    if (!t) {
-      t = canvasTexture(this.stage.scene, sp.canvas, { nearest: true });
-      t.wrapU = t.wrapV = 0; // clamp
-      t.hasAlpha = true;
-      this.texOf.set(sp.canvas, t);
-    }
-    return t;
-  }
-
-  /**
-   * An upright sprite standing at a tile. `scale` is the renderer's device scale (sprites are baked at it);
-   * `offX/offY` are screen-px nudges (a hop, a lunge).
-   */
-  billboard(key: string, sp: Sprite, wx: number, wy: number, scale: number, offX = 0, offY = 0, opts: { shadow?: number; tint?: number; alpha?: number } = {}): void {
-    const tex = this.texture(sp);
-    const hUnits = sp.canvas.height / scale / PXV;
-    const wUnits = sp.canvas.width / scale / PX;
-    let b = this.bills.get(key);
-    if (!b) {
-      const mesh = this.cardGeo.clone(`bill:${key}`);
-      mesh.isVisible = true;
-      mesh.billboardMode = Mesh.BILLBOARDMODE_Y;
-      mesh.isPickable = false;
-      const mat = new PBRMaterial(`bill:${key}`, this.stage.scene);
-      mat.maxSimultaneousLights = MAX_LIGHTS_PER_MATERIAL;
-      mat.roughness = 1;
-      mat.metallic = 0;
-      mat.backFaceCulling = false;
-      mat.twoSidedLighting = true;
-      mat.useAlphaFromAlbedoTexture = true;
-      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-      mat.alphaCutOff = 0.5;
-      mesh.material = mat;
-      mesh.parent = this.worldRoot;
-      const shadow = this.kit.shapes.put(this.worldRoot, cyl(0.5, 0.5, 0.01, 20), this.shadowMat, wx, 0.02, wy, { shadow: false });
-      b = { mesh, mat, shadow, tex: null, used: true };
-      this.bills.set(key, b);
-    }
-    if (b.tex !== tex) {
-      b.mat.albedoTexture = tex;
-      b.tex = tex;
-    }
-    b.used = true;
-    b.mesh.setEnabled(true);
-    b.mesh.scaling.set(wUnits, hUnits, 1);
-    // anchor inside the canvas (y down) as a point of the unit card; the card turns and scales about it
-    b.mesh.setPivotPoint(new Vector3(sp.ax / sp.canvas.width - 0.5, 0.5 - sp.ay / sp.canvas.height, 0));
-    // screen-px offsets to world: right along (1,0,-1)/√2, up along y
-    const r = offX / PX / Math.SQRT2;
-    b.mesh.position.set(wx + r, -offY / PXV, wy - r);
-    b.mat.albedoColor = rgb(opts.tint ?? 0xffffff);
-    const alpha = opts.alpha ?? 1;
-    b.mat.alpha = alpha;
-    b.mat.transparencyMode = alpha < 0.999 ? PBRMaterial.PBRMATERIAL_ALPHABLEND : PBRMaterial.PBRMATERIAL_ALPHATEST;
-    const sh = opts.shadow ?? 0.5;
-    b.shadow.setEnabled(sh > 0);
-    b.shadow.position.set(wx, 0.02, wy);
-    b.shadow.scaling.set(sh * 1.6, 1, sh * 1.6);
   }
 
   /** Soil, crops and animals from the village state, chests from the wilds. */
