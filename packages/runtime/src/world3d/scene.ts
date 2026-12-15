@@ -368,7 +368,7 @@ export class Scene3D {
         s.post = createPost(scene, stage.camera, {
           exposure: 0.96,
           lite: profile.id === 'lite',
-          fxaa: dpr < 1.5,
+          fxaa: profile.msaa <= 1 || dpr < 1.5,
           msaa: profile.msaa,
           sharpen: profile.sharpen,
           shafts: profile.shafts && ask.get('shafts') !== 'off' ? { shadows: stage.shadows, sun: stage.sun } : null,
