@@ -18,8 +18,7 @@ import { CONTENT, type AttackElement, type Content } from '@starlight/content/co
 import { minutesLeft, nodeAt, nodeRegenLeftMs, rainAreasToday, weatherToday, type VillageState } from '@starlight/sim/village';
 import { areaAt } from '@starlight/sim/weather';
 import { parcelUnlockStage } from '@starlight/sim/social';
-import { TAG_GAP, headAnchorY } from './tagAnchor';
-import { ELEV_PX, TILE_H, TILE_W } from '@starlight/sim/world/iso';
+import { HEAD_WORLD, PX_PER_UNIT, TAG_GAP, headAnchorY } from './tagAnchor';
 import { isoProjection, type ViewProjection } from './view';
 import { ITEM_DEFS, RARITY_COLOR } from '@starlight/sim/world/items';
 import { ParticlePool, PType } from './particles';
@@ -311,6 +310,10 @@ export class Renderer {
   setViewProjection(view: ViewProjection): void {
     this.view = view;
     this.cfx.setViewProjection(view);
+    this.camReady = false;
+    this.lastView = view.viewAngle();
+    this.lastZoom = view.zoom();
+    if (view.screenSpace) this.cam = { x: 0, y: 0 };
   }
 
   /** (Re)builds every cache at `scale` device px per CSS px. */
@@ -436,13 +439,17 @@ export class Renderer {
 
   /** CSS-pixel point on the canvas → fractional tile, using the current camera. */
   screenToTile(cx: number, cy: number): Vec2 {
-    return this.view.screenToTile(cx - this.viewW / 2 + this.cam.x, cy - this.viewH / 2 + this.cam.y);
+    const ox = this.view.screenSpace ? 0 : this.cam.x;
+    const oy = this.view.screenSpace ? 0 : this.cam.y;
+    return this.view.screenToTile(cx - this.viewW / 2 + ox, cy - this.viewH / 2 + oy);
   }
 
   /** Tile → CSS-pixel point on the canvas, using the current camera (inverse of screenToTile). */
   tileToView(x: number, y: number): Vec2 {
     const s = this.view.tileToScreen(x, y);
-    return { x: s.x - this.cam.x + this.viewW / 2, y: s.y - this.cam.y + this.viewH / 2 };
+    const ox = this.view.screenSpace ? 0 : this.cam.x;
+    const oy = this.view.screenSpace ? 0 : this.cam.y;
+    return { x: s.x - ox + this.viewW / 2, y: s.y - oy + this.viewH / 2 };
   }
 
   /** Loot picked up at `tile`: the gem hops up, then flies into the player. */
@@ -674,18 +681,26 @@ export class Renderer {
     this.viewH = cssH;
     const S = this.scale;
 
-    // Smoothed camera, pixel-snapped in device space.
-    const target = this.view.tileToScreen(st.player.x, st.player.y);
-    target.y -= 20;
-    if (!this.camReady) {
-      this.cam = { ...target };
+    // Smoothed camera, pixel-snapped in device space. The 3D camera follows the hero inside its own projection
+    // and returns centre-relative offsets, so the overlay camera stays at 0 and only the shake moves it.
+    if (this.view.screenSpace) {
+      this.view.follow(st.player.x, st.player.y, st.dt);
+      this.cam.x = 0;
+      this.cam.y = 0;
       this.camReady = true;
     } else {
-      // While the view turns, the camera sticks to the player so the world swings around them.
-      const turning = this.view.viewAngle() !== this.lastView || this.view.zoom() !== this.lastZoom;
-      const k = turning ? 1 : 1 - Math.exp(-st.dt * 8);
-      this.cam.x += (target.x - this.cam.x) * k;
-      this.cam.y += (target.y - this.cam.y) * k;
+      const target = this.view.tileToScreen(st.player.x, st.player.y);
+      target.y -= 20;
+      if (!this.camReady) {
+        this.cam = { ...target };
+        this.camReady = true;
+      } else {
+        // While the view turns, the camera sticks to the player so the world swings around them.
+        const turning = this.view.viewAngle() !== this.lastView || this.view.zoom() !== this.lastZoom;
+        const k = turning ? 1 : 1 - Math.exp(-st.dt * 8);
+        this.cam.x += (target.x - this.cam.x) * k;
+        this.cam.y += (target.y - this.cam.y) * k;
+      }
     }
     this.lastView = this.view.viewAngle();
     this.lastZoom = this.view.zoom();
@@ -695,6 +710,11 @@ export class Renderer {
     const oy = Math.round((cssH / 2 - this.cam.y + sh.y) * S);
     const X = (wx: number) => Math.round(wx * S) + ox;
     const Y = (wy: number) => Math.round(wy * S) + oy;
+    /** Screen y of a point `lift` CSS px above a figure's head: matches the 3D model in both cameras. */
+    const headYAt = (tx: number, ty: number, groundY: number, lift = 0, head = HEAD_WORLD): number =>
+      this.view.screenSpace
+        ? Math.round(this.view.tileToScreenH(tx, ty, head).y * S) + oy - Math.round((TAG_GAP + lift) * S)
+        : this.headY(groundY, lift, head);
     const view = {
       minX: this.cam.x - cssW / 2 - 8,
       maxX: this.cam.x + cssW / 2 + 8,
@@ -832,11 +852,11 @@ export class Renderer {
           const wanted = questWho !== null && questWho === n.id;
           const k = (0.55 + 0.45 * easeOutBack(b.shown)) * (wanted ? 1.3 : 1);
           const head = realHeightOf(n.id);
-          const my = this.headY(by, (wanted ? 22 : 16) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4, head);
+          const my = headYAt(n.x, n.y, by, (wanted ? 22 : 16) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4, head);
           ctx.globalAlpha = wanted ? 1 : 0.55 + 0.45 * b.shown;
           this.blitScaled(ctx, wanted ? this.fx.talkQuest : this.fx.talk, bx, my, k);
           ctx.globalAlpha = 1;
-          this.nameTag(ctx, n.name, bx, this.headY(by, 0, head), '#ffe3a3');
+          this.nameTag(ctx, n.name, bx, headYAt(n.x, n.y, by, 0, head), '#ffe3a3');
           break;
         }
         case 3: {
@@ -899,7 +919,8 @@ export class Renderer {
           if (m.burnT > 0 && Math.random() < 0.35) this.cfx.burst({ x: m.x, y: m.y }, '#ff9a3c', 1, 25, 70, 0.4, 2);
           const def = st.farm?.content.combat.monsters[m.kind];
           // Fixed rest-pose height (never the animated bounds), grown with the zoom like the model, plus a constant gap.
-          const top = ((def?.boss ? 104 : m.kind === 'wraith' ? 52 : 36) * (def?.scale && !def.boss ? def.scale : def?.boss ? Math.max(1, (def.scale ?? 1) * 0.75) : 1) * this.view.zoom() + TAG_GAP) * S;
+          const unitScale = this.view.screenSpace ? this.view.heightPx(m.x, m.y) / PX_PER_UNIT : this.view.zoom();
+          const top = ((def?.boss ? 104 : m.kind === 'wraith' ? 52 : 36) * (def?.scale && !def.boss ? def.scale : def?.boss ? Math.max(1, (def.scale ?? 1) * 0.75) : 1) * unitScale + TAG_GAP) * S;
           const focused = st.focusMonster === m;
           if (m.hp < m.maxHp || focused || def?.boss) {
             const w = (def?.boss ? 72 : 38) * S;
@@ -1001,8 +1022,8 @@ export class Renderer {
           ctx.ellipse(bx, by, 18 * S, 8 * S, 0, 0, Math.PI * 2);
           ctx.stroke();
           ctx.globalAlpha = 1;
-          this.nameTag(ctx, o.name, bx, this.headY(by, 0), '#f4ecd8');
-          if (o.say) this.speechBubble(ctx, o.say, bx, this.headY(by, 14));
+          this.nameTag(ctx, o.name, bx, headYAt(o.x, o.y, by), '#f4ecd8');
+          if (o.say) this.speechBubble(ctx, o.say, bx, headYAt(o.x, o.y, by, 14));
           ctx.restore();
           break;
         }
@@ -1045,8 +1066,8 @@ export class Renderer {
             ctx.globalAlpha = 1;
             if (Math.random() < 0.3) this.cfx.burst({ x: pl.x, y: pl.y }, '#ffb347', 1, 18, 60, 0.6, 2.2);
           }
-          if (st.playerName) this.nameTag(ctx, st.playerName, bx, this.headY(by, 0), '#9fe3c0');
-          if (st.work) this.workBar(ctx, bx, this.headY(by, 16), st.work.p);
+          if (st.playerName) this.nameTag(ctx, st.playerName, bx, headYAt(pl.x, pl.y, by), '#9fe3c0');
+          if (st.work) this.workBar(ctx, bx, headYAt(pl.x, pl.y, by, 16), st.work.p);
           break;
         }
       }
@@ -1156,7 +1177,8 @@ export class Renderer {
       const pts: Vec2[] = [];
       for (const [cx, cy] of [[o.x - 0.5, o.y - 0.5], [o.x + o.w - 0.5, o.y - 0.5], [o.x + o.w - 0.5, o.y + o.h - 0.5], [o.x - 0.5, o.y + o.h - 0.5]]) {
         const g = this.view.tileToScreen(cx, cy);
-        pts.push({ x: g.x, y: g.y }, { x: g.x, y: g.y - o.H * ELEV_PX });
+        const top = this.view.tileToScreenH(cx, cy, o.H);
+        pts.push({ x: g.x, y: g.y }, { x: g.x, y: top.y });
       }
       polys.push(convexHull(pts));
     }
@@ -1491,13 +1513,9 @@ export class Renderer {
     ctx.fillStyle = g.ok ? 'rgba(90,220,120,0.35)' : 'rgba(240,80,70,0.35)';
     for (let ty = g.y; ty < g.y + g.h; ty++) {
       for (let tx = g.x; tx < g.x + g.w; tx++) {
-        const sp = this.view.tileToScreen(tx, ty);
+        const p = this.footprint(tx, ty, 1);
         ctx.beginPath();
-        const zz = this.view.zoom();
-        ctx.moveTo(X(sp.x), Y(sp.y) - (TILE_H / 2) * S * zz);
-        ctx.lineTo(X(sp.x) + (TILE_W / 2) * S * zz, Y(sp.y));
-        ctx.lineTo(X(sp.x), Y(sp.y) + (TILE_H / 2) * S * zz);
-        ctx.lineTo(X(sp.x) - (TILE_W / 2) * S * zz, Y(sp.y));
+        p.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
         ctx.closePath();
         ctx.fill();
       }
@@ -1516,19 +1534,23 @@ export class Renderer {
     ctx.stroke();
   }
 
+  /** The four projected corners of a tile-centred footprint of side `size`, in world px / screen offsets. */
+  private footprint(tx: number, ty: number, size: number): Vec2[] {
+    const h = size * 0.5;
+    return [
+      this.view.tileToScreen(tx + h, ty - h),
+      this.view.tileToScreen(tx + h, ty + h),
+      this.view.tileToScreen(tx - h, ty + h),
+      this.view.tileToScreen(tx - h, ty - h),
+    ];
+  }
+
   private strokeTile(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, t: Vec2, color: string, size = 1): void {
-    const s = this.view.tileToScreen(t.x, t.y);
-    const cx = X(s.x);
-    const cy = Y(s.y);
-    const hw = (TILE_W / 2) * size * this.scale * this.view.zoom();
-    const hh = (TILE_H / 2) * size * this.scale * this.view.zoom();
+    const pts = this.footprint(t.x, t.y, size);
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.5 * this.scale;
     ctx.beginPath();
-    ctx.moveTo(cx, cy - hh);
-    ctx.lineTo(cx + hw, cy);
-    ctx.lineTo(cx, cy + hh);
-    ctx.lineTo(cx - hw, cy);
+    pts.forEach((q, i) => (i ? ctx.lineTo(X(q.x), Y(q.y)) : ctx.moveTo(X(q.x), Y(q.y))));
     ctx.closePath();
     ctx.stroke();
   }

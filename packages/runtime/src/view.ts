@@ -22,8 +22,18 @@ export interface ViewProjection {
   readonly tileWidth: number;
   readonly tileHeight: number;
   readonly elevPx: number;
-  /** Fractional tile → world px in the camera-free 2:1 isometric space. */
+  /**
+   * True when `tileToScreen` already returns CSS pixel offsets from the viewport centre for a live 3D camera
+   * (the renderer then draws at centre + offset instead of subtracting its own world-pixel camera).
+   * False for the camera-free 2.5D isometric space.
+   */
+  readonly screenSpace: boolean;
+  /** Fractional tile → world px / screen offset (ground level). */
   tileToScreen(x: number, y: number): Vec2;
+  /** The same point `h` world units above the ground (heads, roofs, bubbles). */
+  tileToScreenH(x: number, y: number, h: number): Vec2;
+  /** CSS pixels per world unit of height at tile (x, y). */
+  heightPx(x: number, y: number): number;
   /** World px → fractional tile. */
   screenToTile(sx: number, sy: number): Vec2;
   rotateDelta(dx: number, dy: number): Vec2;
@@ -32,6 +42,8 @@ export interface ViewProjection {
   viewAngle(): number;
   zoom(): number;
   groundHeight(x: number, y: number): number;
+  /** Advance the camera's follow smoothing toward the hero's tile (no-op for the iso projection). */
+  follow(x: number, y: number, dt: number): void;
 }
 
 /** The 2.5D isometric projection (its state is still driven by the iso module from GameCanvas). */
@@ -39,7 +51,13 @@ export const isoProjection: ViewProjection = {
   tileWidth: TILE_W,
   tileHeight: TILE_H,
   elevPx: ELEV_PX,
+  screenSpace: false,
   tileToScreen,
+  tileToScreenH: (x, y, h) => {
+    const s = tileToScreen(x, y);
+    return { x: s.x, y: s.y - h * ELEV_PX * getZoom() };
+  },
+  heightPx: () => ELEV_PX * getZoom(),
   screenToTile,
   rotateDelta,
   unrotateDelta,
@@ -47,4 +65,5 @@ export const isoProjection: ViewProjection = {
   viewAngle: getViewAngle,
   zoom: getZoom,
   groundHeight,
+  follow: () => {},
 };
