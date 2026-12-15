@@ -18,6 +18,7 @@ import { CONTENT, type AttackElement, type Content } from '@starlight/content/co
 import { minutesLeft, nodeAt, nodeRegenLeftMs, rainAreasToday, weatherToday, type VillageState } from '@starlight/sim/village';
 import { areaAt } from '@starlight/sim/weather';
 import { parcelUnlockStage } from '@starlight/sim/social';
+import { heroRing, hexRgb, playerRing, rallyRing } from './feetRings';
 import { HEAD_WORLD, PX_PER_UNIT, TAG_GAP, headAnchorY } from './tagAnchor';
 import { isoProjection, type ViewProjection } from './view';
 import { ITEM_DEFS, RARITY_COLOR } from '@starlight/sim/world/items';
@@ -290,7 +291,6 @@ export class Renderer {
     sparkle: Sprite[];
     beams: Record<string, Sprite>;
     gems: Record<string, Sprite>;
-    ring: Sprite;
     talk: Sprite;
     talkQuest: Sprite;
     sign: Sprite;
@@ -405,17 +405,6 @@ export class Renderer {
       beams[rarity] = beamSprite(s, color, rarity === 'mythic' ? 150 : rarity === 'epic' ? 110 : rarity === 'rare' ? 80 : 50);
       gems[rarity] = gemSprite(s, color);
     }
-    const ringCanvas = makeCanvas(40 * s, 22 * s);
-    const rc = ringCanvas.getContext('2d')!;
-    rc.scale(s, s);
-    rc.strokeStyle = '#8df58d';
-    rc.lineWidth = 2;
-    rc.beginPath();
-    rc.ellipse(20, 11, 17, 8.5, 0, 0, Math.PI * 2);
-    rc.stroke();
-    rc.strokeStyle = 'rgba(141,245,141,0.35)';
-    rc.lineWidth = 4;
-    rc.stroke();
     this.fx = {
       shadowSmall: shadowSprite(s, 10, 5),
       spark: glowSprite(s, 4, '#ffd27a', 0.3),
@@ -426,7 +415,6 @@ export class Renderer {
       sparkle: Object.values(RARITY_COLOR).map((c) => glowSprite(s, 5, c, 0.3)),
       beams,
       gems,
-      ring: { canvas: ringCanvas, ax: Math.round(20 * s), ay: Math.round(11 * s) },
       talk: talkSprite(s),
       talkQuest: talkSprite(s, true),
       sign: signSprite(s),
@@ -1014,14 +1002,8 @@ export class Renderer {
           const stepping = isStepping(m);
           sc3.character(`other:${o.id}`, `other:${sc3.styleKey('player')}`, sc3.human({ who: 'player', pal: { ...PLAYER, cape: look.tunic, scarf: look.tunic } }), o.x, o.y, { time: st.time, moving: stepping, phase: m.phase, speed: m.speed }, { heading: m.heading });
           // A coloured ring under the feet tells players apart, and the name floats above.
+          playerRing(sc3.ground, o.x, o.y, hexRgb(look.ring));
           ctx.save();
-          ctx.globalAlpha = 0.8;
-          ctx.strokeStyle = look.ring;
-          ctx.lineWidth = 2 * S;
-          ctx.beginPath();
-          ctx.ellipse(bx, by, 18 * S, 8 * S, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
           this.nameTag(ctx, o.name, bx, headYAt(o.x, o.y, by), '#f4ecd8');
           if (o.say) this.speechBubble(ctx, o.say, bx, headYAt(o.x, o.y, by, 14));
           ctx.restore();
@@ -1032,7 +1014,7 @@ export class Renderer {
           const s = this.view.tileToScreen(pl.x, pl.y);
           const bx = X(s.x);
           const by = Y(s.y);
-          this.blit(ctx, this.fx.ring, bx, by);
+          heroRing(sc3.ground, pl.x, pl.y);
           const stepping = pl.speed > IDLE_SPEED || (pl.phase !== 0 && pl.phase !== 0.5);
           this.poseBody(st, stepping);
           const guard = st.buffs?.guard ?? 0;
@@ -1055,15 +1037,7 @@ export class Renderer {
           }
           if (rally > 0) {
             // A warm aura at the feet and embers rising off the wanderer.
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = 0.35 + 0.15 * Math.sin(st.time * 7);
-            ctx.strokeStyle = '#ffb347';
-            ctx.lineWidth = 2.2 * S;
-            ctx.beginPath();
-            ctx.ellipse(bx, by, 20 * S, 9 * S, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.globalCompositeOperation = 'source-over';
-            ctx.globalAlpha = 1;
+            rallyRing(sc3.ground, pl.x, pl.y, st.time);
             if (Math.random() < 0.3) this.cfx.burst({ x: pl.x, y: pl.y }, '#ffb347', 1, 18, 60, 0.6, 2.2);
           }
           if (st.playerName) this.nameTag(ctx, st.playerName, bx, headYAt(pl.x, pl.y, by), '#9fe3c0');
