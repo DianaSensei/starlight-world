@@ -150,3 +150,31 @@ export function liteByDefault(ua: string, override: string | null): boolean {
   if (override === 'lite') return true;
   return isSafari(ua);
 }
+
+/**
+ * Graphics tier. 'standard' is the look the game has always had and the only one a phone or a memory-tight browser gets.
+ * 'high' adds what costs GPU time and video memory on a desktop: a finer, softer-edged sun shadow, multisampled edges and
+ * a light sharpen instead of FXAA, sunbeams through the air, all the lanterns lit at night, and worn, detailed surfaces.
+ */
+export type GfxTier = 'standard' | 'high';
+export const GFX_TIER_KEY = 'starlight-world:gfx';
+
+let tier: GfxTier = 'standard';
+
+/** The tier the 3D world is built with. Lite mode always builds 'standard'. */
+export function gfxTier(): GfxTier {
+  return lite ? 'standard' : tier;
+}
+
+export function setGfxTier(t: GfxTier): void {
+  tier = t;
+}
+
+/** `?gfx=high|standard` in the address wins over the stored choice (the settings menu); with neither it is 'standard'. */
+export function gfxTierFrom(search: string, stored: string | null): GfxTier {
+  const q = new URLSearchParams(search).get('gfx');
+  if (q === 'high' || q === 'standard') return q;
+  if (stored === 'high' || stored === 'standard') return stored;
+  return 'standard';
+}
+

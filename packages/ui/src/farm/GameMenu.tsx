@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { RENDER_QUALITIES, type RenderQuality } from '@starlight/runtime/quality';
+import { GFX_TIER_KEY, RENDER_QUALITIES, type RenderQuality } from '@starlight/runtime/quality';
 import { chip, ON_FILL } from '../ItemTooltip';
 import { DialogShell } from './DialogShell';
 import { SmallButton } from './FarmHud';
@@ -106,6 +106,25 @@ export function GameMenu(p: {
   footer: string;
 }) {
   const [saved, setSaved] = useState(false);
+  // The high graphics tier is read when the 3D world is built, so the switch is kept for the next load
+  const [high, setHigh] = useState(() => {
+    try {
+      return localStorage.getItem(GFX_TIER_KEY) === 'high';
+    } catch {
+      return false;
+    }
+  });
+  const [highChanged, setHighChanged] = useState(false);
+  const toggleHigh = (): void => {
+    const on = !high;
+    try {
+      localStorage.setItem(GFX_TIER_KEY, on ? 'high' : 'standard');
+    } catch {
+      // storage blocked: the switch only lasts as long as the menu
+    }
+    setHigh(on);
+    setHighChanged(true);
+  };
   return (
     <DialogShell center width={660} onClose={p.onClose} label="Menu">
       <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 14, height: 'min(440px, 70vh)' }}>
@@ -157,6 +176,13 @@ export function GameMenu(p: {
                   </SmallButton>
                 ))}
               </div>
+              <button type="button" role="switch" aria-checked={high} onClick={toggleHigh} style={{ ...chip, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '7px 12px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', width: '100%', marginBottom: highChanged ? 4 : 14 }}>
+                <span>
+                  Đồ hoạ cao <span style={{ fontSize: 11, color: '#8f8676' }}>· tia nắng, bóng nét, nhiều đèn · cho máy mạnh</span>
+                </span>
+                <span style={{ minWidth: 34, textAlign: 'center', borderRadius: 9, padding: '1px 8px', fontSize: 11.5, fontWeight: 700, background: high ? '#3f7a4c' : '#4a4237', color: high ? '#eaffea' : '#bfb6a3' }}>{high ? 'Bật' : 'Tắt'}</span>
+              </button>
+              {highChanged && <div style={{ fontSize: 11.5, color: '#8f8676', marginBottom: 14 }}>Tải lại trang để áp dụng.</div>}
               <div style={heading}>Hiện trên màn hình</div>
               <div style={{ display: 'grid', gap: 4, marginBottom: 14 }}>
                 {p.toggles.map((t) => (

@@ -1,6 +1,6 @@
 /**
  * Dev page for the Babylon world: the real village, free camera. WASD move, Q/E turn the view, wheel zoom,
- * N night, R rain. Query: ?renderer=webgl|webgpu, ?x=&y= start tile.
+ * N night, R rain. Query: ?renderer=webgl|webgpu, ?gfx=high, ?x=&y= start tile.
  */
 import { setElevation, setZoom } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
@@ -8,6 +8,8 @@ import { buildVillage } from '@starlight/sim/world/world';
 import { Scene3D } from '@starlight/runtime/world3d/scene';
 import type { Anim } from '@starlight/runtime/anim';
 import type { Palette } from '@starlight/runtime/sprites';
+import { gfxTierFrom, setGfxTier } from '@starlight/runtime/quality';
+import { AIR } from '@starlight/render-babylon/shafts';
 
 const host = document.getElementById('host') as HTMLDivElement;
 const hud = document.getElementById('hud') as HTMLDivElement;
@@ -16,6 +18,12 @@ const q = new URLSearchParams(location.search);
 async function main(): Promise<void> {
   setElevation(hasHills ? elevationAt : null); // the game does this before it builds the 3D world
   const world = buildVillage();
+  setGfxTier(gfxTierFrom(location.search, null)); // ?gfx=high
+  // ?air=height,density,extinction,glow,haze tunes the sunbeams' air (high tier)
+  const air = (q.get('air') ?? '').split(',');
+  (['height', 'density', 'extinction', 'glow', 'haze'] as const).forEach((k, i) => {
+    if (air[i]) AIR[k] = Number(air[i]);
+  });
   const t0 = performance.now();
   const sc = await Scene3D.create(host, world);
   const built = performance.now() - t0;

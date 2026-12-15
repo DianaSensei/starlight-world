@@ -8,8 +8,11 @@
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
 import { createEngine, createStage, isoPose, wishFromQuery, type Backend, type Stage } from '@starlight/render-babylon/index';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
 import { Light } from '@babylonjs/core/Lights/light.js';
 import { PointLight } from '@babylonjs/core/Lights/pointLight.js';
+import { ClusteredLightContainer } from '@babylonjs/core/Lights/Clustered/index.js';
+import { WEAR, setWearGround } from './wearPlugin';
 import type { Material } from '@babylonjs/core/Materials/material.js';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
@@ -32,7 +35,7 @@ import { addGroundDetail } from './groundDetail';
 import { LightPools } from './pools';
 import { GroundFx } from './groundFx';
 import { budMesh, cattailMesh, flowerMesh, lilyMesh, pebbleMesh, reedMesh, tuftMesh } from './meadow';
-import { liteMode, scale3d } from '../quality';
+import { gfxTier, liteMode, scale3d } from '../quality';
 import { buildDecor, type Duck } from './decor';
 import { setKit } from './ctx';
 import { Farm3D } from './farm';
@@ -79,6 +82,15 @@ async function pause(force = false): Promise<void> {
 
 /** Warm point lights alive at once. Every lit material pays for each of them, so the nearest few are enough. */
 let MAX_LIGHTS = 4;
+/**
+ * The high tier hands the warm lights to a clustered light container instead: the screen is cut into tiles and each pixel
+ * only pays for the lights that reach its tile, so every lantern, window and forge in view can be lit, not the nearest
+ * four. It needs the physical (inverse-square) falloff, which is brighter close to a light and darker away from it than
+ * the old one, hence the gain.
+ */
+let CLUSTERED = false;
+const CLUSTER_LIGHTS = 32;
+const CLUSTER_GAIN = 2.2;
 /** How much of each light bounces off a surface as shine (1 is the engine's own, which looked like wet plastic). */
 const SHEEN = 0.12;
 /** How deep the models' surface relief is drawn: at full depth every bevel catches the light like glazed clay. */
@@ -181,6 +193,8 @@ export class Scene3D {
   private entries: Entry[] = [];
   private structEntries: Entry[] = [];
   private lights: PointLight[] = [];
+  /** The high tier's container for the warm lights (null: they are ordinary lights, the nearest few). */
+  private cluster: ClusteredLightContainer | null = null;
   private worldRoot: TransformNode;
   /** Combat shapes on the ground, filled every frame between `begin` and `render`. */
   readonly ground: GroundFx;
@@ -208,7 +222,7 @@ export class Scene3D {
   private farm: Farm3D;
   private sky: Sky3D;
   weather: GroundWeather | null = null;
-  private surfaces = new SurfaceWeather();
+  readonly surfaces = new SurfaceWeather();
   private weatherWant: GroundWeatherTarget = { wet: 0, snow: 0, sun: 0 };
   private skyState = { cover: 0.25, storm: (_x: number, _z: number): number => 0 };
   private lastRender = 0;
@@ -282,12 +296,20 @@ export class Scene3D {
     // a matte, painted look: the lights give colour and shade but hardly any shine
     stage.sun.specular = new Color3(SHEEN, SHEEN, SHEEN);
     stage.sky.specular = new Color3(SHEEN, SHEEN, SHEEN);
+    if (CLUSTERED) {
+      const c = new ClusteredLightContainer('lanterns', [], stage.scene);
+      if (c.isSupported) {
+        this.cluster = c;
+        MAX_LIGHTS = CLUSTER_LIGHTS;
+      } else c.dispose();
+    }
     for (let i = 0; i < MAX_LIGHTS; i++) {
       const l = new PointLight(`glow${i}`, new Vector3(0, -100, 0), stage.scene);
-      l.falloffType = Light.FALLOFF_STANDARD;
+      l.falloffType = this.cluster ? Light.FALLOFF_DEFAULT : Light.FALLOFF_STANDARD;
       l.intensity = 0;
       l.range = 6;
       l.specular = Color3.Black();
+      this.cluster?.addLight(l);
       this.lights.push(l);
     }
   }
@@ -317,16 +339,37 @@ export class Scene3D {
       const kit = createKit(scene, stage.shadows);
       setKit(kit);
       const lite = liteMode();
-      stage.shadows.mapSize = lite ? 1024 : 2048;
+      const high = gfxTier() === 'high';
+      const ask = new URLSearchParams(location.search);
+      // the high tier: four times the shadow texels, so a fence or a branch keeps its shape, filtered more softly
+      stage.shadows.mapSize = lite ? 1024 : high ? 4096 : 2048;
+      if (high) stage.shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
       // The models must never hold the 3D world back: wait for them a while, then go on without.
       await Promise.race([Promise.all([loadWorldModels(kit), loadFigures(kit)]), new Promise((r) => setTimeout(r, 12_000))]);
       // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
       await new Promise<void>((r) => setTimeout(r, 50));
+      CLUSTERED = high && ask.get('lanterns') !== 'near';
       const s = new Scene3D(canvas, stage, kit, backend, world);
+      // the high tier ages the props' surfaces (?wear=0 to compare); the shader is written for WebGL only
+      if (high && backend !== 'webgpu' && ask.get('wear') !== '0') {
+        WEAR.amount = Number(ask.get('wear') ?? 1) || 1;
+        setWearGround(scene, world.width, world.height, elevationAt);
+        s.surfaces.wear = true;
+      }
       // before the warm-up below, so the materials compile once with the sky light in them
       s.setSkyLight(IBL);
       // ?post=off in the address skips the post-processing chain (to tell a post-processing fault from a scene fault)
-      if (new URLSearchParams(location.search).get('post') !== 'off') s.post = createPost(scene, stage.camera, { exposure: 0.96, lite, fxaa: dpr < 1.5 });
+      if (ask.get('post') !== 'off') {
+        s.post = createPost(scene, stage.camera, {
+          exposure: 0.96,
+          lite,
+          fxaa: dpr < 1.5,
+          // the high tier: multisampled edges and a light sharpen in place of FXAA's blur, and sunbeams (?shafts=off to compare)
+          msaa: high ? 4 : 1,
+          sharpen: high ? 0.32 : 0,
+          shafts: high && ask.get('shafts') !== 'off' ? { shadows: stage.shadows, sun: stage.sun } : null,
+        });
+      }
       s.post?.setExtras(s.extras);
       sliceStart = performance.now();
       await pause(true);
@@ -434,7 +477,7 @@ export class Scene3D {
     }
     const tex = canvasTexture(scene, painted);
     // the ground is seen at a slant: anisotropic sampling keeps it sharp toward the top of the screen
-    tex.anisotropicFilteringLevel = 4;
+    tex.anisotropicFilteringLevel = gfxTier() === 'high' ? 16 : 4;
     this.groundTex = tex;
     this.groundRev = w.groundRev ?? 0;
     const mat = this.kit.palette.flat(0xffffff, 1);
@@ -1007,6 +1050,7 @@ export class Scene3D {
     const eye = isoPose(tx, ty, eh, turn).position;
     this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
     this.lighting(tx, ty, night, rain, time);
+    this.post?.shafts?.update({ night, rain, time, ground: eh });
     this.pruneTinyCasters();
     this.end();
     // the game drives the frames, not the engine's own loop: WebGPU only submits work between these two calls
@@ -1127,7 +1171,7 @@ export class Scene3D {
       }
       l.diffuse = rgb(n.g.g.color);
       l.range = n.g.g.range * 1.2;
-      l.intensity = Math.min(n.g.g.intensity, GLOW_MAX) * 0.3 * boost * (1 + 0.06 * Math.sin(time * 9 + i));
+      l.intensity = Math.min(n.g.g.intensity, GLOW_MAX) * 0.3 * boost * (1 + 0.06 * Math.sin(time * 9 + i)) * (this.cluster ? CLUSTER_GAIN : 1);
       l.position.set(n.wx, n.g.g.y + n.g.e.built.root.position.y, n.wz);
     }
   }
