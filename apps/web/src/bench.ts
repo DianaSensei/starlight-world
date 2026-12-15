@@ -16,7 +16,7 @@ import { Scene3D } from '@starlight/runtime/world3d/scene';
 import { MODELS, REAL_MONSTERS } from '@starlight/runtime/world3d/realData';
 import type { Anim } from '@starlight/runtime/anim';
 import type { Palette } from '@starlight/runtime/sprites';
-import { setGfxTier, setLiteMode, type GfxTier } from '@starlight/runtime/quality';
+import { isQualityTier, setLiteMode, setQualityTier, type QualityTier } from '@starlight/runtime/quality';
 
 const host = document.getElementById('host') as HTMLDivElement;
 const out = document.getElementById('out') as HTMLPreElement;
@@ -92,8 +92,8 @@ function gpuName(): string {
 
 async function main(): Promise<void> {
   const tierParam = q.get('tier') ?? 'standard';
-  const lite = tierParam === 'lite';
-  const tier = lite ? 'lite' : tierParam === 'high' ? 'high' : 'standard';
+  const tier: QualityTier = isQualityTier(tierParam) ? tierParam : 'standard';
+  const lite = tier === 'lite';
   const sceneNames = (q.get('scenes') ?? 'day,night,rain,snow,wide,crowd').split(',').map((s) => s.trim()).filter(Boolean);
   const unknown = sceneNames.filter((n) => !SCENES[n]);
   if (unknown.length) throw new Error(`unknown scene(s): ${unknown.join(', ')}; known: ${Object.keys(SCENES).join(', ')}`);
@@ -102,8 +102,8 @@ async function main(): Promise<void> {
   const extras = Math.max(0, Math.min(2, Number(q.get('extras') ?? 2))) as 0 | 1 | 2;
 
   setElevation(hasHills ? elevationAt : null);
-  setLiteMode(lite);
-  setGfxTier((tier === 'high' ? 'high' : 'standard') as GfxTier);
+  setLiteMode(false);
+  setQualityTier(tier);
 
   const worldT0 = performance.now();
   const world = buildVillage();

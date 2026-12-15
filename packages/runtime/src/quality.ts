@@ -41,20 +41,6 @@ const UP_AFTER = 6; // seconds well under budget before stepping up
 const RETRY_AFTER = 30; // seconds before retrying a level that was too slow
 const PROBE_SECONDS = 2; // how long to watch a frame-drop downgrade before judging it
 
-/**
- * Player setting. 'sharp' (default): always the screen's own pixel ratio, never
- * lowered. 'auto': steps down only when our own drawing work is too slow (frame
- * intervals are not trusted: webviews and busy hosts drop vsyncs for reasons a
- * lower resolution does not fix, which made the game blur at 0.2 ms/frame).
- * 'fast': 1x, for weak machines.
- */
-export type RenderQuality = 'sharp' | 'auto' | 'fast';
-export const RENDER_QUALITIES: { id: RenderQuality; name: string }[] = [
-  { id: 'sharp', name: 'Sắc nét' },
-  { id: 'auto', name: 'Tự động' },
-  { id: 'fast', name: 'Nhẹ máy' },
-];
-
 /** The native scale (screen pixel ratio, 1–2). */
 export const nativeScale = (dpr: number) => Math.min(2, Math.max(1, dpr));
 
@@ -112,25 +98,143 @@ export function stepQuality(q: QualityState, workMs: number, intervalMs: number,
   return { level, avgMs, avgInterval, overFor, underFor, ceiling, probe, intervalUseless };
 }
 
-/** The most pixels the 3D canvas is drawn with. Every post-effect (shadows, glow, contact shading, edge smoothing) keeps its own full-size copy, so on a big Retina window the video memory, not the CPU, ran out and the browser reloaded the page. */
-export const MAX_3D_PIXELS = 3_200_000;
 
-/** The device scale for a 3D canvas of this CSS size: the screen's own ratio (1–2), lowered only when the canvas would pass the pixel budget. */
-export function scale3d(cssW: number, cssH: number, dpr: number, lite = liteMode()): number {
-  if (lite) return 1;
-  const native = Math.min(2, Math.max(1, dpr));
-  const area = Math.max(1, cssW * cssH);
-  const fit = Math.sqrt(MAX_3D_PIXELS / area);
-  return Math.max(1, Math.min(native, Math.round(fit * 100) / 100));
+/** The graphics tiers, cheapest to best. */
+export type QualityTier = 'lite' | 'standard' | 'high' | 'ultra';
+export const QUALITY_TIERS: readonly QualityTier[] = ['lite', 'standard', 'high', 'ultra'];
+
+/** One tier's settings. Everything the 3D world, post chain and overlay read about picture quality lives here. */
+export interface QualityProfile {
+  readonly id: QualityTier;
+  readonly name: string;
+  readonly description: string;
+  /** Most pixels the 3D canvas may draw (see scale3d). */
+  readonly maxPixels: number;
+  /** Highest device pixel ratio used by the 3D canvas and the overlay. */
+  readonly maxDpr: number;
+  /** MSAA samples on the scene edges (1 = off; FXAA covers low scales). */
+  readonly msaa: number;
+  /** Unsharp mask after the tone curve, 0 = off. */
+  readonly sharpen: number;
+  /** Volumetric sunbeams (WebGL2 only). */
+  readonly shafts: boolean;
+  /** Sun shadow map resolution in texels. */
+  readonly shadowMapSize: number;
+  /** Soft shadow filtering (PCF high quality). */
+  readonly shadowHighQuality: boolean;
+  /** Anisotropic filtering level for the painted ground texture. */
+  readonly anisotropic: number;
+  /** Clustered warm lights in view (0: the nearest pointLights only). */
+  readonly clusterLights: number;
+  /** Nearest warm point lights when clustering is off. */
+  readonly pointLights: number;
+  /** Procedural wear on the props (WebGL). */
+  readonly wear: boolean;
+  /** Costly post extras at start: 0 none, 1 bloom, 2 bloom and contact shading (SSAO). */
+  readonly extras: 0 | 1 | 2;
 }
 
+export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
+  lite: {
+    id: 'lite',
+    name: 'Tiết kiệm',
+    description: 'Dành cho máy yếu hoặc Safari: ít hiệu ứng, bóng đơn giản, ổn định và tiết kiệm bộ nhớ hơn.',
+    maxPixels: 3_200_000,
+    maxDpr: 1,
+    msaa: 1,
+    sharpen: 0,
+    shafts: false,
+    shadowMapSize: 1024,
+    shadowHighQuality: false,
+    anisotropic: 4,
+    clusterLights: 0,
+    pointLights: 4,
+    wear: false,
+    extras: 0,
+  },
+  standard: {
+    id: 'standard',
+    name: 'Tiêu chuẩn',
+    description: 'Mức cân bằng mặc định: bóng 2K, bloom và bóng tiếp xúc nhẹ (SSAO), 4 đèn gần nhất.',
+    maxPixels: 3_200_000,
+    maxDpr: 2,
+    msaa: 1,
+    sharpen: 0,
+    shafts: false,
+    shadowMapSize: 2048,
+    shadowHighQuality: false,
+    anisotropic: 4,
+    clusterLights: 0,
+    pointLights: 4,
+    wear: false,
+    extras: 2,
+  },
+  high: {
+    id: 'high',
+    name: 'Cao',
+    description: 'Bóng 4K lọc mềm, MSAA 4x + làm nét nhẹ, sunbeam, mọi đèn lồng trong khung hình, bề mặt prop mòn.',
+    maxPixels: 3_200_000,
+    maxDpr: 2,
+    msaa: 4,
+    sharpen: 0.32,
+    shafts: true,
+    shadowMapSize: 4096,
+    shadowHighQuality: true,
+    anisotropic: 16,
+    clusterLights: 32,
+    pointLights: 4,
+    wear: true,
+    extras: 2,
+  },
+  ultra: {
+    id: 'ultra',
+    name: 'Cực cao',
+    description: 'Như Cao, thêm 48 đèn clustered và ngân sách điểm ảnh lớn hơn cho màn hình độ phân giải cao.',
+    maxPixels: 5_000_000,
+    maxDpr: 2,
+    msaa: 4,
+    sharpen: 0.32,
+    shafts: true,
+    shadowMapSize: 4096,
+    shadowHighQuality: true,
+    anisotropic: 16,
+    clusterLights: 48,
+    pointLights: 4,
+    wear: true,
+    extras: 2,
+  },
+};
+
+/** Saved tier. The old `starlight-world:gfx` key (standard/high) is still read so returning players keep their choice. */
+export const QUALITY_TIER_KEY = 'starlight-world:quality-tier';
+export const LEGACY_GFX_KEY = 'starlight-world:gfx';
+
+let tier: QualityTier = 'standard';
 let lite = false;
 
-/** Memory-saving 3D: no deeper than the screen's own pixels, no glow or contact shading, no edge multisampling, cheaper shadows. Switched on for a start that follows a page the browser killed for memory (see crashGuard.ts). */
-export function liteMode(): boolean {
-  return lite;
+export function isQualityTier(v: unknown): v is QualityTier {
+  return v === 'lite' || v === 'standard' || v === 'high' || v === 'ultra';
 }
 
+/** The tier in effect: the saved choice, or lite when memory-saving 3D was forced (crash guard / Safari). */
+export function qualityTier(): QualityTier {
+  return lite ? 'lite' : tier;
+}
+
+export function setQualityTier(t: QualityTier): void {
+  tier = t;
+}
+
+export function qualityProfile(): QualityProfile {
+  return QUALITY_PROFILES[qualityTier()];
+}
+
+/** Memory-saving 3D profile is active (see crashGuard.ts and Safari default). */
+export function liteMode(): boolean {
+  return qualityTier() === 'lite';
+}
+
+/** Forces the lite profile regardless of the saved tier (or releases the force). */
 export function setLiteMode(on: boolean): void {
   lite = on;
 }
@@ -148,29 +252,25 @@ export function liteByDefault(ua: string, override: string | null): boolean {
 }
 
 /**
- * Graphics tier. 'standard' is the look the game has always had and the only one a phone or a memory-tight browser gets.
- * 'high' adds what costs GPU time and video memory on a desktop: a finer, softer-edged sun shadow, multisampled edges and
- * a light sharpen instead of FXAA, sunbeams through the air, all the lanterns lit at night, and worn, detailed surfaces.
+ * The tier for this page: `?quality=lite|standard|high|ultra` (or legacy `?gfx=high|standard`) wins,
+ * then the stored tier, then the legacy gfx choice; default standard.
  */
-export type GfxTier = 'standard' | 'high';
-export const GFX_TIER_KEY = 'starlight-world:gfx';
-
-let tier: GfxTier = 'standard';
-
-/** The tier the 3D world is built with. Lite mode always builds 'standard'. */
-export function gfxTier(): GfxTier {
-  return lite ? 'standard' : tier;
-}
-
-export function setGfxTier(t: GfxTier): void {
-  tier = t;
-}
-
-/** `?gfx=high|standard` in the address wins over the stored choice (the settings menu); with neither it is 'standard'. */
-export function gfxTierFrom(search: string, stored: string | null): GfxTier {
-  const q = new URLSearchParams(search).get('gfx');
-  if (q === 'high' || q === 'standard') return q;
-  if (stored === 'high' || stored === 'standard') return stored;
+export function qualityTierFrom(search: string, stored: string | null, legacyGfx: string | null = null): QualityTier {
+  const q = new URLSearchParams(search);
+  const fromQuery = q.get('quality');
+  if (isQualityTier(fromQuery)) return fromQuery;
+  const gfx = q.get('gfx');
+  if (gfx === 'high' || gfx === 'standard') return gfx;
+  if (isQualityTier(stored)) return stored;
+  if (legacyGfx === 'high' || legacyGfx === 'standard') return legacyGfx;
   return 'standard';
 }
 
+/** The device scale for a 3D canvas of this CSS size: the screen's own ratio (1–2 for full tiers), lowered when the canvas would pass the tier's pixel budget. */
+export function scale3d(cssW: number, cssH: number, dpr: number, profile: QualityProfile = qualityProfile()): number {
+  if (profile.maxDpr <= 1) return 1;
+  const native = Math.min(profile.maxDpr, Math.max(1, dpr));
+  const area = Math.max(1, cssW * cssH);
+  const fit = Math.sqrt(profile.maxPixels / area);
+  return Math.max(1, Math.min(native, Math.round(fit * 100) / 100));
+}

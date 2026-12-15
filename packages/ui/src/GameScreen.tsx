@@ -3,7 +3,6 @@ import { GameMenu, type MenuTab } from './farm/GameMenu';
 import { PerfChip } from './farm/PerfChip';
 import { fmtMinutes } from '@starlight/sim/duration';
 import { farmPose } from './farm/farmPose';
-import { type RenderQuality } from '@starlight/runtime/quality';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { SaveData, Vec2 } from '@starlight/sim/data/model';
 import type { SaveRepository } from '@starlight/save/repository';
@@ -83,11 +82,6 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   // FPS and ping are on unless this device turned them off (F3 or the menu).
   const [showPerf, setShowPerf] = useState(() => readPref('perf', true));
   useEffect(() => writePref('perf', showPerf), [showPerf]);
-  const [renderQuality, setRenderQuality] = useState<RenderQuality>(() => {
-    const saved = readPref<string>('style', 'sharp');
-    return saved === 'sharp' || saved === 'auto' || saved === 'fast' ? saved : 'sharp';
-  });
-  useEffect(() => writePref('style', renderQuality), [renderQuality]);
   // The player's portrait is photographed from the hero's model once the game is up.
   useEffect(() => {
     void requestFace('real');
@@ -883,7 +877,6 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         keysRef={keysRef}
         fxRef={fxRef}
         showTimers={showTimers}
-        quality={renderQuality}
         onMoved={onMoved}
         playerName={save.player.name}
         onPosition={network ? onPosition : undefined}
@@ -1140,8 +1133,6 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           onTest={() => (setMenuOpen(false), setTestOpen(true))}
           onHost={network?.snapshot.host && netStatus === 'online' ? () => (setMenuOpen(false), setHostOpen(true)) : undefined}
           onExit={onExit}
-          quality={renderQuality}
-          onQuality={setRenderQuality}
           toggles={[
             { label: 'FPS và ping', keys: 'F3', on: showPerf, set: setShowPerf },
             { label: 'Bản đồ nhỏ', keys: 'Shift + M', on: showMap, set: setShowMap },

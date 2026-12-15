@@ -23,7 +23,7 @@ import { ELEMENT, elementOf } from './bossFx';
 import { FxQueue, NO_FX, playSkillFx } from './skillFx';
 import { WEAPON_HIT, hitFx, monsterHitStyle } from './hitFx';
 import { BASIC_ATTACK, SKILL_LOOK } from './skillLook';
-import { GFX_TIER_KEY, gfxTierFrom, nativeScale, liteByDefault, setGfxTier, setLiteMode, type RenderQuality } from './quality';
+import { LEGACY_GFX_KEY, QUALITY_TIER_KEY, nativeScale, liteByDefault, qualityProfile, qualityTierFrom, setLiteMode, setQualityTier } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, escapeSpot, findPath, nearestOpen, walkable, pushOut, type Npc, type World } from '@starlight/sim/world/world';
@@ -99,8 +99,6 @@ interface Props {
   keysRef: MutableRefObject<Set<string>>;
   /** Countdown labels over crops, workshops and bare nodes. */
   showTimers?: boolean;
-  /** Render resolution policy (see quality.ts). */
-  quality?: RenderQuality;
   /** Filled in by the canvas while mounted. */
   fxRef?: MutableRefObject<GameFx | null>;
   /** Farm + clock to draw; read every frame, so updates need no re-render. */
@@ -162,15 +160,15 @@ const BUILDING_FILL: Partial<Record<string, number>> = { well: 0.65 };
  * state is only touched on discrete events (stopped moving, picked up loot,
  * talked to someone) so a 60 fps loop never re-renders the React tree.
  */
-export function GameCanvas({ world, initialPos, keysRef, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, talkingTo, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge, onGather }: Props) {
+export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRef, farmRef, othersRef, playerName, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, talkingTo, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge, onGather }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
   /** null: the 3D world is up. '': loading. Anything else: why it is not running. */
   const [cover, setCover] = useState<string | null>('');
   const retryRef = useRef<() => void>(() => {});
   // Latest props for the loop without restarting it.
-  const live = useRef({ onGather, onPosition, onMoved, onTalk, talkingTo, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge });
-  live.current = { onGather, onPosition, onMoved, onTalk, talkingTo, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge };
+  const live = useRef({ onGather, onPosition, onMoved, onTalk, talkingTo, showTimers, onFarmTile, onHoverTile, isInteractive, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge });
+  live.current = { onGather, onPosition, onMoved, onTalk, talkingTo, showTimers, onFarmTile, onHoverTile, isInteractive, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -788,12 +786,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     let posTimer = 0;
     const NO_LOOT: ReadonlySet<string> = new Set();
 
-    let mode = live.current.qualityMode;
-    const fixedScale = (m: RenderQuality) => (m === 'fast' ? 1 : nativeScale(window.devicePixelRatio || 1));
-    /** The costly extras by graphics mode: the light mode drops the contact shading (SSAO), which cost 9–13 ms of GPU a frame in the village. */
-    const extrasFor = (m: RenderQuality): 1 | 2 => (m === 'fast' ? 1 : 2);
+    const overlayScale = () => Math.min(qualityProfile().maxDpr, nativeScale(window.devicePixelRatio || 1));
     const renderer = new Renderer(world);
-    renderer.build(fixedScale(mode));
+    renderer.build(overlayScale());
     // Real sprite sheets (if any are registered) replace placeholder art once decoded.
     let disposed = false;
     // The game is drawn in 3D only. Until the world is up, or if it cannot be, a cover says so: there is no flat fallback.
@@ -812,7 +807,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     })();
     // the high graphics tier: ?gfx=high|standard in the address, else the settings switch (off unless turned on)
     try {
-      setGfxTier(gfxTierFrom(location.search, guardStore?.getItem(GFX_TIER_KEY) ?? null));
+      setQualityTier(qualityTierFrom(location.search, guardStore?.getItem(QUALITY_TIER_KEY) ?? null, guardStore?.getItem(LEGACY_GFX_KEY) ?? null));
     } catch {
       // no location or storage: the standard tier
     }
@@ -851,7 +846,6 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
           if (disposed) return sc.destroy();
           scene3d = sc;
           renderer.scene3d = sc;
-          sc.forceExtras(extrasFor(mode));
           const canvas3d = sc.canvas;
           canvas3d.addEventListener('webglcontextlost', (e) => {
             e.preventDefault(); // ask the browser to give the context back
@@ -1883,17 +1877,6 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       // `canvas.dataset.forceScale` (settable from DevTools) pins the render
       // scale for profiling; otherwise adapt. A long gap (tab switch,
       // breakpoint) says nothing about render cost, so it is ignored.
-      if (live.current.qualityMode !== mode) {
-        // Setting changed: start the new policy from its best scale.
-        mode = live.current.qualityMode;
-        const next = fixedScale(mode);
-        renderer.scene3d?.forceExtras(extrasFor(mode));
-        // The 3D world sets its own resolution: a mode that lands on the scale already built costs nothing, and rebuilding anyway on every click is what drained the GPU
-        if (next === renderer.scale) return;
-        renderer.build(next);
-        resize();
-        return;
-      }
       // `canvas.dataset.spawn = "wolf"` (DevTools / tests) drops a monster 3 tiles ahead of the player.
       if (canvas.dataset.spawn) {
         const h = heading();
@@ -1908,7 +1891,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         canvas.dataset.chest.split(',').forEach((tier, i) => chests.list.push({ id: 9000 + chests.list.length + i, tier, x: player.x + (h.x / l) * 3 + i * 1.3, y: player.y + (h.y / l) * 3 - i * 1.3, life: 60, age: 1 }));
         delete canvas.dataset.chest;
       }
-      const forced = Number(canvas.dataset.forceScale) || fixedScale(mode);
+      const forced = Number(canvas.dataset.forceScale) || overlayScale();
       if (renderer.scale !== forced) {
         renderer.build(forced);
         resize();
