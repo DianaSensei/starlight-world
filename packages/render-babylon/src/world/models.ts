@@ -1,6 +1,6 @@
 /**
  * GLB models of the world (the KayKit packs, the village pack, the nature set), loaded once and placed many times.
- * Models arrive as data URLs inlined in the bundle (the plugin is one file) or as plain URLs.
+ * Models arrive as plain URLs emitted by the bundler (and, for the realistic characters, served from the characters/ folder).
  *
  * Two kinds of file: a single model (`fit`, `instantiate`), and a pack with one model per glTF scene (`pick`, by scene
  * name). Babylon loads only the default scene of a file, so a pack is rewritten on load to one scene holding every

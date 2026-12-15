@@ -9,10 +9,10 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import dryGroundUrl from '../ground/dry_ground_01.webp?inline';
-import leafyGrassUrl from '../ground/leafy_grass.webp?inline';
-import rockUrl from '../ground/rock_wall_08.webp?inline';
-import roadCobbleUrl from '../ground/road_cobble.webp?inline';
+import dryGroundUrl from '../ground/dry_ground_01.webp';
+import leafyGrassUrl from '../ground/leafy_grass.webp';
+import rockUrl from '../ground/rock_wall_08.webp';
+import roadCobbleUrl from '../ground/road_cobble.webp';
 
 class GroundDetailPlugin extends MaterialPluginBase {
   private readonly grass: Texture;
