@@ -219,7 +219,8 @@ function shapeOk(a: Record<string, unknown>): boolean {
     if (k === '__proto__' || k === 'constructor' || k === 'prototype') return false;
     const x = a[k];
     if (typeof x === 'string') {
-      if (x.length > 64) return false;
+      // The rules look ids up in plain objects (items, monsters, chest tiers, Lira's food): "constructor" or "toString" would find a built-in there.
+      if (x.length > 64 || x in Object.prototype) return false;
     } else if (typeof x === 'number') {
       if (!Number.isFinite(x)) return false;
     } else if (typeof x === 'boolean' || (x === null && (k === 'skill' || k === 'crop'))) {
