@@ -5,7 +5,8 @@
  */
 import type { AttackElement, MonsterAttackDef } from '@starlight/content/content';
 import type { Hazard } from '@starlight/sim/world/monsters';
-import { TILE_H, TILE_W, getZoom, tileToScreen } from '@starlight/sim/world/iso';
+import { TILE_H, TILE_W } from '@starlight/sim/world/iso';
+import { isoProjection, type ViewProjection } from './view';
 
 export interface ElementLook {
   /** "r,g,b" for translucent fills. */
@@ -30,7 +31,7 @@ export const ELEMENT: Record<AttackElement, ElementLook> = {
 export const elementOf = (a: MonsterAttackDef | null | undefined): ElementLook | undefined => (a?.fx ? ELEMENT[a.fx] : undefined);
 
 /** Screen radii (x, y) of a circle `r` tiles wide on the ground. */
-const radii = (r: number, S: number): [number, number] => [r * (TILE_W / 2) * 1.414 * S * getZoom(), r * (TILE_H / 2) * 1.414 * S * getZoom()];
+const radii = (r: number, S: number, view: ViewProjection): [number, number] => [r * (TILE_W / 2) * 1.414 * S * view.zoom(), r * (TILE_H / 2) * 1.414 * S * view.zoom()];
 
 /** A small deterministic number 0..1 from two integers, so the little decorations of a pool do not flicker between frames. */
 const noise = (a: number, b: number): number => {
@@ -39,15 +40,15 @@ const noise = (a: number, b: number): number => {
 };
 
 /** The small life inside a pool (bubbles, embers, shards). The ground shapes themselves are in world3d/combatGround.ts. */
-export function drawPoolMotes(ctx: CanvasRenderingContext2D, hazards: readonly Hazard[], X: (n: number) => number, Y: (n: number) => number, S: number, time: number): void {
+export function drawPoolMotes(ctx: CanvasRenderingContext2D, hazards: readonly Hazard[], X: (n: number) => number, Y: (n: number) => number, S: number, time: number, view: ViewProjection = isoProjection): void {
   hazards.forEach((h, hi) => {
     if (h.kind !== 'pool') return;
     const look = elementOf(h.atk) ?? ELEMENT.void;
-    const p = tileToScreen(h.x, h.y);
+    const p = view.tileToScreen(h.x, h.y);
     const cx = X(p.x);
     const cy = Y(p.y);
     const a = Math.min(1, h.t);
-    const [rx, ry] = radii(h.r, S);
+    const [rx, ry] = radii(h.r, S, view);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 7; i++) {

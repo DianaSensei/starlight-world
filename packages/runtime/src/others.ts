@@ -3,7 +3,7 @@
  * so they can be tested without a canvas: a stable look per player and the
  * walk-cycle state derived from how far their drawn position moved.
  */
-import { sideOf } from '@starlight/sim/world/iso';
+import { isoProjection, type ViewProjection } from './view';
 import { advancePhase, IDLE_SPEED, settlePhase } from './anim/motion';
 
 export interface OtherPlayer {
@@ -43,7 +43,7 @@ export interface OtherMotion {
 }
 
 /** Moves a player's motion state to a new drawn position over `dt` seconds. */
-export function stepOtherMotion(m: OtherMotion | undefined, x: number, y: number, dt: number): OtherMotion {
+export function stepOtherMotion(m: OtherMotion | undefined, x: number, y: number, dt: number, view: ViewProjection = isoProjection): OtherMotion {
   if (!m) return { x, y, phase: 0, facing: 1, speed: 0, heading: 0 };
   const dx = x - m.x;
   const dy = y - m.y;
@@ -55,7 +55,7 @@ export function stepOtherMotion(m: OtherMotion | undefined, x: number, y: number
   if (speed > IDLE_SPEED) {
     phase = advancePhase(phase, dist);
     heading = Math.atan2(dx, dy);
-    const side = sideOf(dx, dy);
+    const side = view.sideOf(dx, dy);
     if (side !== 0) facing = side > 0 ? 1 : -1;
   } else {
     phase = settlePhase(phase, dt);

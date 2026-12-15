@@ -8,7 +8,8 @@ import { screenAngle } from './combatFx';
 import type { PoseKind } from './renderer';
 import { markClean, markLive, resetGuard, startGuard } from './crashGuard';
 import { Scene3D } from './world3d/scene';
-import { ELEV_PX, getZoom, setElevation, setViewAngle, setZoom, setViewPivot, sideOf, unrotateDelta } from '@starlight/sim/world/iso';
+import { ELEV_PX, setElevation, setViewAngle, setZoom, setViewPivot } from '@starlight/sim/world/iso';
+import { isoProjection } from './view';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
 import { footprint as footprintOf } from '@starlight/sim/building';
@@ -277,7 +278,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       if (keys.has('s') || keys.has('arrowdown')) (kx += 1), (ky += 1);
       if (keys.has('a') || keys.has('arrowleft')) (kx -= 1), (ky += 1);
       if (keys.has('d') || keys.has('arrowright')) (kx += 1), (ky -= 1);
-      ({ x: kx, y: ky } = unrotateDelta(kx, ky));
+      ({ x: kx, y: ky } = isoProjection.unrotateDelta(kx, ky));
       if (kx || ky) return { x: kx, y: ky };
       return { x: dir.x || 1, y: dir.y || 1 };
     };
@@ -916,7 +917,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         },
         moveCursor: (dxIn, dyIn) => {
           // The arrow keys are screen-aligned: turn them into tile steps for the current view.
-          const r = unrotateDelta(dxIn, dyIn);
+          const r = isoProjection.unrotateDelta(dxIn, dyIn);
           const dx = Math.round(r.x);
           const dy = Math.round(r.y);
           kbMode = true;
@@ -974,7 +975,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     let pickedDepth = -Infinity;
     /** Bodies are tall: point at a resident's or monster's head, chest or feet and you get them, not the ground behind. The nearest to the camera wins. */
     const pickBodies = (mx: number, my: number): void => {
-      const zz = getZoom();
+      const zz = isoProjection.zoom();
       const proj = (x: number, y: number) => renderer.tileToView(x, y);
       const front = pickFront<{ npc?: Npc; mon?: Monster }>(
         [
@@ -1008,7 +1009,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
           const prop = propById.get(n.id);
           if (!prop || prop.hidden || (vil && (vil.nodes[n.id]?.stock ?? 1) < 1)) continue;
           const v = renderer.tileToView(n.x, n.y);
-          const zz = getZoom();
+          const zz = isoProjection.zoom();
           const [halfW0, up0] = n.type === 'wood' || n.type === 'ash' ? [46, 125] : n.type === 'herb' || n.type === 'grain' ? [24, 36] : [34, 52];
           // A tree model is hit where it is drawn (their sizes differ a lot); other nodes by a box.
           const shape = n.type === 'wood' || n.type === 'ash' ? renderer.scene3d.treeShape(prop) : null;
@@ -1039,7 +1040,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         for (const body of bodies) {
           if (!body || body.hidden || (onSoil && !inPlot(body))) continue;
           if (Math.abs(body.x - under.x) > 9 || Math.abs(body.y - under.y) > 9) continue;
-          const lift = (BUILDING_HEIGHT[body.kind] ?? 1.6) * ELEV_PX * getZoom();
+          const lift = (BUILDING_HEIGHT[body.kind] ?? 1.6) * ELEV_PX * isoProjection.zoom();
           const pts: Vec2[] = [];
           let depth = -Infinity;
           const fill = BUILDING_FILL[body.kind] ?? 1;
@@ -1053,7 +1054,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
           // A pen turns see-through while the hero is behind it: then only its ground takes the pointer.
           if (body.kind === 'coop' || body.kind === 'barn') {
             const me = renderer.tileToView(player.x, player.y);
-            if (me.y < depth && pickHull([hull], me.x, me.y - 20 * getZoom())) continue;
+            if (me.y < depth && pickHull([hull], me.x, me.y - 20 * isoProjection.zoom())) continue;
           }
           hulls.push(hull);
         }
@@ -1380,7 +1381,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     };
     /** Turn only on a clear sideways component, so straight up/down moves do not flicker. */
     const face = (dx: number, dy: number) => {
-      const side = sideOf(dx, dy);
+      const side = isoProjection.sideOf(dx, dy);
       if (Math.abs(side) > 0.15 * Math.hypot(dx, dy)) player.facing = side > 0 ? 1 : -1;
       if (dx || dy) player.heading = Math.atan2(dx, dy);
     };
@@ -1408,10 +1409,10 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     let turnT = 1;
     const updateView = (dt: number) => {
       if (renderer.scene3d) {
-        const cur = getZoom();
+        const cur = isoProjection.zoom();
         if (Math.abs(cur - zoomGoal) > 0.001) setZoom(cur + (zoomGoal - cur) * Math.min(1, dt * 10));
         else if (cur !== zoomGoal) setZoom(zoomGoal);
-      } else if (getZoom() !== 1) setZoom(1);
+      } else if (isoProjection.zoom() !== 1) setZoom(1);
       if (!renderer.scene3d && viewTarget !== 0) viewTarget = 0; // nothing to turn yet
       const goal = (viewTarget * Math.PI) / 2;
       if (goal !== turnGoal) {
@@ -1566,7 +1567,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
       if (keys.has('s') || keys.has('arrowdown')) (kx += 1), (ky += 1);
       if (keys.has('a') || keys.has('arrowleft')) (kx -= 1), (ky += 1);
       if (keys.has('d') || keys.has('arrowright')) (kx += 1), (ky -= 1);
-      ({ x: kx, y: ky } = unrotateDelta(kx, ky));
+      ({ x: kx, y: ky } = isoProjection.unrotateDelta(kx, ky));
 
       if (kx || ky || (!player.path.length && (vel.x || vel.y))) {
         if (kx || ky) {
