@@ -110,7 +110,8 @@ export function anchorFor(action: Action, content: Content, walk?: (tx: number, 
       return { spots: [], range: FIGHT_MARGIN, rects: zones.map((z) => z.area) };
     }
     case 'openChest':
-      return { spots: [], range: FIGHT_MARGIN, rects: content.combat.chests.areas.map((a) => a.area) };
+      // Only areas that can hold this tier: a gold chest is never found in the meadow.
+      return { spots: [], range: FIGHT_MARGIN, rects: content.combat.chests.areas.filter((a) => (a.weights[action.tier] ?? 0) > 0).map((a) => a.area) };
     default:
       return null;
   }

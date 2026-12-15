@@ -135,6 +135,9 @@ describe('drops, zones and chests', () => {
   it('opening a chest pays gold within the tier range and may give items; opened chests are counted', () => {
     const t = C.combat.chests.tiers.gold;
     let s = fresh();
+    // Gold chests are found only once the beacon has opened the deeper wilds.
+    expect(act(s, { kind: 'openChest', tier: 'gold' }, C)).toMatchObject({ ok: false });
+    s = { ...s, beacon: { ...s.beacon, stage: t.stage } };
     const gold = s.gold;
     s = must(s, { kind: 'openChest', tier: 'gold' });
     expect(s.gold - gold).toBeGreaterThanOrEqual(t.gold[0]);
