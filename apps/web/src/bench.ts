@@ -95,6 +95,7 @@ async function main(): Promise<void> {
   const tier: QualityTier = isQualityTier(tierParam) ? tierParam : 'standard';
   const lite = tier === 'lite';
   const sceneNames = (q.get('scenes') ?? 'day,night,rain,snow,wide,crowd').split(',').map((s) => s.trim()).filter(Boolean);
+  if (q.get('shot')) out.style.display = 'none';
   const unknown = sceneNames.filter((n) => !SCENES[n]);
   if (unknown.length) throw new Error(`unknown scene(s): ${unknown.join(', ')}; known: ${Object.keys(SCENES).join(', ')}`);
   const secs = Math.max(1, Number(q.get('secs') ?? 4));
