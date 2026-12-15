@@ -28,16 +28,20 @@ Blender chạy dạng `Blender -b -P script.py -- <tham số>`; dòng đầu m�
 
 ## characters/ (F4 asset pass: PBR + clip trim + LOD0)
 - `batch.py`: orchestrator for `assets/runtime/characters`. Imports a raw GLB (with baseColor, metallicRoughness and normal
-  maps) or the current runtime GLB, keeps only the clips the game requests, scales textures to 512 px, decimates the skinned
-  mesh to LOD0 ≤ 21 600 triangles, exports JPEG textures and packs with `gltfpack -cc -kn -km -af 30`; overwrites the runtime
-  GLB and updates `manifest.json` (bytes, sha256, clips). Raw sources are never modified.
+  maps) or the current runtime GLB, keeps only the clips the game requests (40 for heroes, 18 for NPCs/bosses), scales
+  textures to 512 px (heroes) or 384 px (NPCs), decimates the skinned mesh to LOD0 ≤ 21 600 triangles, duplicates it into a
+  LOD1 (~50%) and LOD2 (~20%) mesh sharing the same skeleton/clips, exports JPEG textures and packs with
+  `gltfpack -cc -kn -km -ke -af 30`; overwrites the runtime GLB and updates `manifest.json` (bytes, sha256, clips). All
+  characters are validated and staged before any runtime file or the manifest is replaced. Raw sources are never modified.
 - `optimize.py`: the Blender side (run by `batch.py`). `--inject=<raw.glb>` adds the raw PBR maps onto a runtime model that
-  has newer clips than the raw file (Hero_m / Hero_f).
+  has newer clips than the raw file (Hero_m / Hero_f). The LOD level travels in the node's glTF extras (`lod: 0/1/2`) and
+  gltfpack keeps it on the wrapper node; `--lod=0` exports a single mesh (Lira_ghost).
 - `sources.json`: character name → raw source under `../game_assets` and mode (`raw` uses the raw mesh and maps,
   `inject` keeps the runtime mesh and adds the raw maps, `runtime` only trims clips).
 - Run: `python3 tools/asset-work/characters/batch.py [--only=Name,...] [--dry-run] [--force]`; override paths with
   `GAME_ASSETS`, `BLENDER_PATH`, `GLTFPACK`. Already processed characters carry `F4 pass` in their manifest `source` and
   are skipped unless `--force` is given.
-- State after the first pass (2026-12-16): 38 of 49 characters processed (33 with restored PBR maps, 5 bosses/ghost with
-  trimmed clips only); characters folder 79 MB → 37 MB; Lira_ghost 5.66 MB → 0.77 MB. Static characters (statues, Zeph,
-  BoneKing, the small static NPCs) are untouched.
+- State after the LOD pass (2026-12-16): 38 of 49 characters processed (33 with restored PBR maps, 37 with LOD0/LOD1/LOD2,
+  5 bosses/ghost with trimmed clips only, Lira_ghost single mesh); characters folder 79 MB → 36 MB (−55%), manifest
+  79.1 → 35.6 MB; Lira_ghost 5.66 MB → 0.53 MB. Static characters (statues, Zeph, BoneKing, the small static NPCs) are
+  untouched. Runtime picks the LOD from on-screen height (bias in `QualityProfile.lodBias`).

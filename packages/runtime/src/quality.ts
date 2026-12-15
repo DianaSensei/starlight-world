@@ -132,6 +132,8 @@ export interface QualityProfile {
   readonly wear: boolean;
   /** Costly post extras at start: 0 none, 1 bloom, 2 bloom and contact shading (SSAO). */
   readonly extras: 0 | 1 | 2;
+  /** Character LOD bias: > 1 keeps the detailed mesh on screen longer, < 1 switches to lower LODs sooner. */
+  readonly lodBias: number;
 }
 
 export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
@@ -151,6 +153,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     pointLights: 4,
     wear: false,
     extras: 0,
+    lodBias: 0.75,
   },
   standard: {
     id: 'standard',
@@ -168,6 +171,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     pointLights: 4,
     wear: false,
     extras: 2,
+    lodBias: 1,
   },
   high: {
     id: 'high',
@@ -185,6 +189,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     pointLights: 4,
     wear: true,
     extras: 2,
+    lodBias: 1.15,
   },
   ultra: {
     id: 'ultra',
@@ -202,6 +207,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     pointLights: 4,
     wear: true,
     extras: 2,
+    lodBias: 1.2,
   },
 };
 

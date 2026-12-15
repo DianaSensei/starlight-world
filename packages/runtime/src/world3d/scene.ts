@@ -27,7 +27,7 @@ import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
-import { getZoom, groundHeight } from '@starlight/sim/world/iso';
+import { ELEV_PX, getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { cameraMode } from '../camera';
 import { CAM3D, PerspectiveProjection } from '../perspective';
 import { isoProjection, type ViewProjection } from '../view';
@@ -821,6 +821,11 @@ export class Scene3D {
     // Momentary scaling (a hit, dying) goes on the turning node: the root carries the figure's own size.
     l.c.yaw.scaling.setAll(o.scale ?? 1);
     l.c.root.setEnabled(true);
+    // LOD by on-screen height (never by a fixed distance): detailed up close, half the triangles at mid zoom, far mesh when tiny.
+    const pxPerUnit = this.persp ? this.persp.heightPx(wx, wy) : ELEV_PX * this.camZoom();
+    const hpx = pxPerUnit * 1.7 * (o.scale ?? 1);
+    const bias = qualityProfile().lodBias;
+    l.c.setLod(hpx >= 42 * bias ? 0 : hpx >= 20 * bias ? 1 : 2);
     a.moving = a.moving || moved > 0.004;
     l.c.animate(a, l.c);
     l.c.setFlash(a.flash ?? 'none');
