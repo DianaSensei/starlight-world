@@ -83,7 +83,10 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   // FPS and ping are on unless this device turned them off (F3 or the menu).
   const [showPerf, setShowPerf] = useState(() => readPref('perf', true));
   useEffect(() => writePref('perf', showPerf), [showPerf]);
-  const [renderQuality, setRenderQuality] = useState<RenderQuality>(() => readPref<RenderQuality>('style', 'pixel'));
+  const [renderQuality, setRenderQuality] = useState<RenderQuality>(() => {
+    const saved = readPref<string>('style', 'sharp');
+    return saved === 'sharp' || saved === 'auto' || saved === 'fast' ? saved : 'sharp';
+  });
   useEffect(() => writePref('style', renderQuality), [renderQuality]);
   // The player's portrait is photographed from the hero's model once the game is up.
   useEffect(() => {

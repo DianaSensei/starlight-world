@@ -2,7 +2,7 @@
  * Faces for the HUD: the character's own model, photographed once. A small separate 3D view (a throwaway canvas, one
  * light, the camera on the head) draws the hero (realistic style), the KayKit Rogue (chibi style) or a resident, and the
  * picture is kept as a data URL, so the avatar always matches the figure in the world and nothing runs per frame. If
- * anything fails the HUD keeps its drawn portrait.
+ * anything fails the HUD keeps a neutral placeholder.
  *
  * The view has its own engine and its own copy of each model it photographs, so it never touches what the world draws.
  */
@@ -155,7 +155,7 @@ export function requestNpcFace(id: string): void {
       if (url) setNpcFace(id, url);
       else retry(id);
     } catch (e) {
-      console.warn('[starlight-world] portrait unavailable, keeping the drawn one', id, e);
+      console.warn('[starlight-world] portrait unavailable, keeping the placeholder', id, e);
       retry(id);
     }
   });

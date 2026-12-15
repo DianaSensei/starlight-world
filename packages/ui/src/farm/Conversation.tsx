@@ -6,7 +6,7 @@
  */
 import { Coin } from './Window';
 import { useEffect, useRef, useState } from 'react';
-import type { Mood } from '@starlight/runtime/portrait';
+import type { Mood } from '@starlight/runtime/faceStore';
 import { TalkStyles, Typed, animationsOn, fadeIn, popIn } from './talkAnim';
 import { CONTENT as C } from '@starlight/content/content';
 import { choiceBlock, dialogueFor, nodeText, visibleChoices } from '@starlight/sim/dialogue';

@@ -23,7 +23,7 @@ import { ELEMENT, elementOf } from './bossFx';
 import { FxQueue, NO_FX, playSkillFx } from './skillFx';
 import { WEAPON_HIT, hitFx, monsterHitStyle } from './hitFx';
 import { BASIC_ATTACK, SKILL_LOOK } from './skillLook';
-import { GFX_TIER_KEY, PIXEL_SCALE, gfxTierFrom, nativeScale, liteByDefault, setGfxTier, setLiteMode, type RenderQuality } from './quality';
+import { GFX_TIER_KEY, gfxTierFrom, nativeScale, liteByDefault, setGfxTier, setLiteMode, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, escapeSpot, findPath, nearestOpen, walkable, pushOut, type Npc, type World } from '@starlight/sim/world/world';
@@ -789,17 +789,11 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
     const NO_LOOT: ReadonlySet<string> = new Set();
 
     let mode = live.current.qualityMode;
-    const fixedScale = (m: RenderQuality) => (m === 'pixel' ? PIXEL_SCALE : m === 'fast' ? 1 : nativeScale(window.devicePixelRatio || 1));
+    const fixedScale = (m: RenderQuality) => (m === 'fast' ? 1 : nativeScale(window.devicePixelRatio || 1));
     /** The costly extras by graphics mode: the light mode drops the contact shading (SSAO), which cost 9–13 ms of GPU a frame in the village. */
     const extrasFor = (m: RenderQuality): 1 | 2 => (m === 'fast' ? 1 : 2);
-    /** Pixel style: drawn at half size and enlarged without smoothing, so every art pixel is a chunky square. */
-    const applyStyle = () => {
-      canvas.style.imageRendering = mode === 'pixel' ? 'pixelated' : 'auto';
-      canvas.style.filter = mode === 'pixel' ? 'saturate(1.14) contrast(1.05)' : '';
-    };
     const renderer = new Renderer(world);
     renderer.build(fixedScale(mode));
-    applyStyle();
     // Real sprite sheets (if any are registered) replace placeholder art once decoded.
     let disposed = false;
     // The game is drawn in 3D only. Until the world is up, or if it cannot be, a cover says so: there is no flat fallback.
@@ -1893,7 +1887,6 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         // Setting changed: start the new policy from its best scale.
         mode = live.current.qualityMode;
         const next = fixedScale(mode);
-        applyStyle();
         renderer.scene3d?.forceExtras(extrasFor(mode));
         // The 3D world sets its own resolution: a mode that lands on the scale already built costs nothing, and rebuilding anyway on every click is what drained the GPU
         if (next === renderer.scale) return;

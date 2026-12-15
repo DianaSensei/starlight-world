@@ -10,7 +10,6 @@
  */
 
 import { TILE_H, TILE_W } from '@starlight/sim/world/iso';
-import { pixelCharacter } from './pixelChar';
 import type { Prop } from '@starlight/sim/world/world';
 
 export interface Sprite {
@@ -1084,9 +1083,6 @@ export interface Palette {
   trim?: string;
 }
 
-export const WALK_FRAMES = 8;
-
-/** One animation frame of a character, facing right (mirror for left). */
 /** An action pose: arm angles (radians; 0 = hanging, negative = forward and up, positive = back), a lean and a crouch. */
 export interface CharPose {
   armF: number;
@@ -1095,21 +1091,6 @@ export interface CharPose {
   crouch?: number;
   /** Feet apart (a braced stance). */
   stance?: number;
-}
-
-export function characterSprite(scale: number, pal: Palette, frame: number, walking: boolean, pose?: CharPose): Sprite {
-  return pixelCharacter(scale, pal, frame, walking, pose);
-}
-
-
-/** Mirror a sprite horizontally (for left-facing characters). */
-export function mirror(s: Sprite): Sprite {
-  const c = makeCanvas(s.canvas.width, s.canvas.height);
-  const ctx = c.getContext('2d')!;
-  ctx.translate(c.width, 0);
-  ctx.scale(-1, 1);
-  ctx.drawImage(s.canvas, 0, 0);
-  return { canvas: c, ax: c.width - s.ax, ay: s.ay };
 }
 
 // ── Effects ────────────────────────────────────────────────────────────────

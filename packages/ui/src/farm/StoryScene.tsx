@@ -5,7 +5,7 @@
  */
 import { Coin } from './Window';
 import { useEffect, useRef, useState } from 'react';
-import type { Mood } from '@starlight/runtime/portrait';
+import type { Mood } from '@starlight/runtime/faceStore';
 import { Portrait } from './Portrait';
 import { TalkStyles, Typed, animationsOn } from './talkAnim';
 import { CONTENT as C } from '@starlight/content/content';
