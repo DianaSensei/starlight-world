@@ -194,6 +194,18 @@ Hiện trạng: cả thế giới dựng một lần (đo 10/12: 4,3–5,5 s), 1
 
 Thứ tự có thể đổi khi tình huống đòi hỏi, nhưng F0 và F1 nên xong trước để tránh làm lại.
 
+### Trạng thái thực hiện (cập nhật 2026-12-16)
+
+| GĐ | Trạng thái | PR tiêu biểu | Ghi chú |
+| --- | --- | --- | --- |
+| **F0** | ✅ xong | #333, #334 | Tài liệu kiến trúc + trang bench/runner + baseline. |
+| **F1** | ✅ xong | #335–#339, #336 | Bỏ DevTool plugin, tách GLB tĩnh khỏi JS (55,8 MB → 4,15 MB JS), `ViewProjection` + test vàng, gỡ Pixel/2D, 4 tier dữ liệu (`Lite/Standard/High/Ultra`). |
+| **F2** | ✅ xong (đợt đầu) | #340 | Khronos PBR Neutral, grade tự nhiên, bỏ Sobel ink, ánh sáng bớt tím, bloom mềm; người chơi chưa có ảnh tham chiếu semi-realistic nên đây là đợt đầu, tinh chỉnh tiếp theo ảnh thực tế. |
+| **F3** | ✅ xong | #342 | `PerspectiveProjection` + camera quỹ đạo (chuột phải kéo xoay/nghiêng, cuộn zoom, Shift+Q/E), chuyển chế độ trong Cài đặt hoặc `?camera=3d`, fog/horizon/sea, picking/nhãn/telegraph dùng chung `ViewProjection`; 2.5D mặc định giữ nguyên; 693 test. |
+| **F4** | ✅ xong (đợt 1–2) | #341, #343 | Blender + gltfpack: 33 nhân vật khôi phục PBR maps, 37 nhân vật có LOD0/1/2 trong cùng GLB, clip 40/18, texture 512/384, tổng nhân vật 79,1 → 35,6 MB (−55%), `manifest.json`/test xanh, tài liệu pipeline trong `tools/asset-work/README.md`. KTX2 và nhóm tĩnh/quái còn để sau. |
+| **F5** | ◐ một phần | #344 | Sơn nền song song bằng worker (ground stage 5,9 s → 1,85 s, `sceneMs` 9,5 s → 5,55 s); `Scene3D.lastBuild`/bench `buildStages`; texture VRAM Standard 498 MB/High 627 MB trong ngân sách. Chưa làm: chunk streaming đầy đủ/giải phóng theo vùng, lazy-load model cảnh (models 1,9 s), bench lặp nhiều lần. |
+| **F6** | ◐ một phần | #345 + tài liệu này | High đạt 60 fps ngày/đêm/tuyết (đưa MSAA 4x + sunbeam sang Ultra, High dùng FXAA + sharpen, giữ bóng 4K/cluster/wear); camera mode trong menu; tài liệu ART_RULES/PERF_BASELINE/HANDOFF cập nhật. Còn lại: p95 rain/wide/crowd (High) và wide/crowd (Standard), draw call wide, KTX2/2K cho Ultra, full chunk streaming, VFX lab shockwave chưa nối. |
+
 ## 11. Rủi ro chính và cách giảm
 
 | Rủi ro | Giảm thiểu |
