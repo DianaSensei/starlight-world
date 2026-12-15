@@ -7,7 +7,7 @@
  * Reconnects with backoff after a dropped connection and asks the server for
  * the same player back (a resume key). Not yet: client-side prediction of movement.
  */
-import { COMMAND_KINDS, encode, PROTOCOL_VERSION, RESET_CONFIRM_WORD, type ClientMessage, type Prefs, type ResetScope, type ServerMessage } from '@starlight/net-protocol';
+import { applyPresenceDelta, applyStateDelta, COMMAND_KINDS, encode, PROTOCOL_VERSION, RESET_CONFIRM_WORD, type ClientMessage, type PlayerView, type Prefs, type ResetScope, type ServerMessage } from '@starlight/net-protocol';
 import { DEFAULT_TUNING, type Tuning } from '@starlight/sim/tuning';
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
 import { Interpolator } from './interpolate';
@@ -109,6 +109,12 @@ export class GameClient {
   corrections = 0;
   /** Moves up to this seq were sent before the last correction we applied, from a spot the server never accepted. */
   private correctedSeq = 0;
+  /** Number of the last state message applied (snapshot or stateDelta), or null before the first numbered one. */
+  private stateN: number | null = null;
+  /** A resync is on its way: deltas are dropped until the whole state arrives. */
+  private resyncAsked = false;
+  /** Other players in view as the server last described them, for applying presence deltas. */
+  private presenceSeen = new Map<string, PlayerView>();
   private snap: ClientSnapshot = { status: 'idle', error: null, playerId: null, state: null, me: null, host: false, reset: null, tuning: DEFAULT_TUNING };
   /** Events the server produced by itself while time passed (new day, crop ready). Events from your own commands come back in the command's result instead. */
   onEvents: ((events: VillageEvent[]) => void) | null = null;
@@ -165,7 +171,7 @@ export class GameClient {
       return;
     }
     this.ws = ws;
-    ws.onopen = () => this.raw({ t: 'hello', v: PROTOCOL_VERSION, name: this.opts.name, resume: this.resumeKey });
+    ws.onopen = () => this.raw({ t: 'hello', v: PROTOCOL_VERSION, name: this.opts.name, resume: this.resumeKey, caps: ['delta'] });
     ws.onmessage = (ev) => this.receive(ev.data);
     ws.onerror = () => {
       // While reconnecting the close that follows decides what happens next.
@@ -176,6 +182,7 @@ export class GameClient {
       this.stopPing();
       this.failPending('Mất kết nối.');
       this.others.clear();
+      this.forgetStream();
       this.set({ reset: null, host: false, tuning: DEFAULT_TUNING });
       if (this.wasOnline && this.canRetry()) return this.scheduleRetry();
       if (this.snap.status !== 'error') this.set({ status: 'closed' });
@@ -305,6 +312,7 @@ export class GameClient {
         const here = this.snap.me;
         const moved = here && typeof m.x === 'number' && typeof m.y === 'number' && Math.hypot(m.x - here.x, m.y - here.y) > 1.5;
         if (moved) this.teleports++;
+        this.forgetStream();
         this.wasOnline = true;
         this.attempts = 0;
         this.set({ status: 'online', playerId: m.playerId, error: null, host: m.host === true, tuning: m.tuning ?? DEFAULT_TUNING, ...(typeof m.x === 'number' && typeof m.y === 'number' ? { me: { x: m.x, y: m.y } } : {}) });
@@ -316,10 +324,32 @@ export class GameClient {
         this.set({ tuning: m.tuning });
         break;
       case 'snapshot':
+        this.stateN = typeof m.n === 'number' ? m.n : null;
+        this.resyncAsked = false;
         this.set({ state: m.state });
         break;
+      case 'stateDelta': {
+        if (this.resyncAsked) break;
+        const base = this.snap.state;
+        const next = base && this.stateN === m.base ? applyStateDelta(base, m.set, m.del) : null;
+        if (!next) {
+          // A delta that does not follow the state we hold cannot be applied: ask for the whole state once.
+          this.resyncAsked = true;
+          this.raw({ t: 'resync' });
+          break;
+        }
+        this.stateN = m.n;
+        this.set({ state: next });
+        break;
+      }
       case 'presence':
+        this.presenceSeen.clear();
+        for (const o of m.others) this.presenceSeen.set(o.id, o);
         this.others.update(m.others, this.now());
+        this.emit();
+        break;
+      case 'presenceDelta':
+        this.others.update(applyPresenceDelta(this.presenceSeen, m.upsert, m.gone), this.now());
         this.emit();
         break;
       case 'chat': {
@@ -370,6 +400,13 @@ export class GameClient {
         break;
       }
     }
+  }
+
+  /** A new connection starts a new run of state and presence messages. */
+  private forgetStream(): void {
+    this.stateN = null;
+    this.resyncAsked = false;
+    this.presenceSeen.clear();
   }
 
   private failPending(reason: string): void {

@@ -5,6 +5,9 @@
  */
 import type { Action, VillageEvent, VillageState } from '@starlight/sim/village';
 import { parseTuning, SKIP_HOURS, type Tuning } from '@starlight/sim/tuning';
+import { parseCaps, type ClientCap, type PresenceEntry, type StatePath, type StateSet } from './delta';
+
+export * from './delta';
 
 /** Bumped on any incompatible change. A server refuses a client with a different number. */
 export const PROTOCOL_VERSION = 2;
@@ -46,8 +49,13 @@ const _everyAction: [Unlisted] extends [never] ? true : { unlisted: Unlisted } =
 void _everyAction;
 
 export type ClientMessage =
-  /** `resume`: a secret the client keeps for this play session; after a dropped connection the server gives the same player back for it. */
-  | { t: 'hello'; v: number; name: string; resume?: string }
+  /**
+   * `resume`: a secret the client keeps for this play session; after a dropped connection the server gives the same player back for it.
+   * `caps`: what this client understands beyond protocol 2 (`delta`: stateDelta and presenceDelta). A server that does not know one ignores it.
+   */
+  | { t: 'hello'; v: number; name: string; resume?: string; caps?: ClientCap[] }
+  /** The client could not apply a stateDelta (it missed the one before): send the whole state again. */
+  | { t: 'resync' }
   | { t: 'cmd'; seq: number; action: Action }
   /** Where the client says it is now. The server checks speed and terrain and may answer with `correct`. */
   | { t: 'move'; seq: number; x: number; y: number }
@@ -100,12 +108,17 @@ export function parsePrefs(v: unknown): Prefs | null {
 export type ServerMessage =
   /** `x`,`y`: where the server has this player; `resumed`: the same player as before the connection dropped. */
   | { t: 'welcome'; v: number; playerId: string; tickMs: number; x?: number; y?: number; resumed?: boolean; prefs?: Prefs; /** Set when the host has sped the room up. */ tuning?: Tuning; /** This connection may reset the server (it comes from the host machine). */ host?: boolean }
-  | { t: 'snapshot'; tick: number; state: VillageState }
+  /** The whole state. `n`: its number in this connection's run of state messages, sent to delta clients so the next stateDelta can name it as `base`. */
+  | { t: 'snapshot'; tick: number; state: VillageState; n?: number }
+  /** What changed since state message `base`: set each path to its value, delete each path in `del`. This message is number `n`. Delta clients only. */
+  | { t: 'stateDelta'; n: number; base: number; tick: number; set: StateSet[]; del?: StatePath[] }
   | { t: 'result'; seq: number; ok: true; events: VillageEvent[] }
   | { t: 'result'; seq: number; ok: false; reason: string }
   | { t: 'events'; tick: number; events: VillageEvent[] }
   /** Other players near this one. Sent when it changes. */
   | { t: 'presence'; tick: number; others: PlayerView[] }
+  /** Delta clients: players near this one who came into view or moved (`upsert`), and those who left the view (`gone`). The first one after welcome lists everyone in view. */
+  | { t: 'presenceDelta'; tick: number; upsert: PresenceEntry[]; gone?: string[] }
   /** The server rejected a move: snap to this position. */
   | { t: 'correct'; seq: number; x: number; y: number }
   | { t: 'pong'; n: number }
@@ -166,7 +179,9 @@ export function parseClientMessage(raw: unknown): Parsed {
       if (!Number.isInteger(v.v)) return { ok: false, message: 'hello.v must be an integer' };
       if (typeof v.name !== 'string' || !NAME.test(v.name)) return { ok: false, message: 'hello.name is invalid' };
       if (v.resume !== undefined && (typeof v.resume !== 'string' || !RESUME.test(v.resume))) return { ok: false, message: 'hello.resume is invalid' };
-      return { ok: true, msg: { t: 'hello', v: v.v as number, name: v.name, ...(v.resume !== undefined ? { resume: v.resume as string } : {}) } };
+      const caps = v.caps === undefined ? [] : parseCaps(v.caps);
+      if (!caps) return { ok: false, message: 'hello.caps is invalid' };
+      return { ok: true, msg: { t: 'hello', v: v.v as number, name: v.name, ...(v.resume !== undefined ? { resume: v.resume as string } : {}), ...(caps.length ? { caps } : {}) } };
     case 'ping':
       if (!Number.isSafeInteger(v.n)) return { ok: false, message: 'ping.n must be an integer' };
       return { ok: true, msg: { t: 'ping', n: v.n as number } };
@@ -193,6 +208,8 @@ export function parseClientMessage(raw: unknown): Parsed {
     }
     case 'unstuck':
       return { ok: true, msg: { t: 'unstuck' } };
+    case 'resync':
+      return { ok: true, msg: { t: 'resync' } };
     case 'move': {
       if (!Number.isSafeInteger(v.seq) || (v.seq as number) < 0) return { ok: false, message: 'move.seq must be a non-negative integer' };
       const { x, y } = v;
