@@ -3,7 +3,7 @@ import path from 'node:path';
 
 /**
  * Serves `assets/runtime/characters/*.glb` at `<base>characters/` in dev and copies them into the build, so the
- * realistic set of characters (about 6 MB each) is fetched only when it is used instead of being inlined in the bundle.
+ * realistic set of characters is fetched only when it is used instead of being bundled into the JS.
  */
 export function charactersStatic(root) {
   const dir = path.join(root, 'assets/runtime/characters');

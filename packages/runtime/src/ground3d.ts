@@ -6,14 +6,14 @@
  */
 import { liteMode } from './quality';
 import type { World } from '@starlight/sim/world/world';
-import coastSandUrl from './ground/coast_sand_01.webp?inline';
-import dryGroundUrl from './ground/dry_ground_01.webp?inline';
-import farmSoilUrl from './ground/farm_soil.webp?inline';
-import leafyGrassUrl from './ground/leafy_grass.webp?inline';
-import rockWallUrl from './ground/rock_wall_08.webp?inline';
-import roadCobbleUrl from './ground/road_cobble.webp?inline';
-import roadPlanksUrl from './ground/road_planks.webp?inline';
-import witheredGrassUrl from './ground/withered_grass.webp?inline';
+import coastSandUrl from './ground/coast_sand_01.webp';
+import dryGroundUrl from './ground/dry_ground_01.webp';
+import farmSoilUrl from './ground/farm_soil.webp';
+import leafyGrassUrl from './ground/leafy_grass.webp';
+import rockWallUrl from './ground/rock_wall_08.webp';
+import roadCobbleUrl from './ground/road_cobble.webp';
+import roadPlanksUrl from './ground/road_planks.webp';
+import witheredGrassUrl from './ground/withered_grass.webp';
 
 /** Texture pixels per tile: 32 (a tile is about 100 screen pixels on a Retina display; 24 showed as brush-stroke blotches), 24 in the memory-saving mode. */
 export const texPerTile = (): number => (liteMode() ? 24 : 32);

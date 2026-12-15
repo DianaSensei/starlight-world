@@ -20,7 +20,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Models } from '@starlight/render-babylon/world/index';
 import { rgb } from '@starlight/render-babylon/world/index';
-import heroUrl from '../../../../assets/runtime/characters/Hero_m.glb?inline';
+import heroUrl from '../../../../assets/runtime/characters/Hero_m.glb';
 import { setFace, setNpcFace } from '../faceStore';
 import { KAY_LOOKS } from './kayData';
 import { portraitOf } from './realData';

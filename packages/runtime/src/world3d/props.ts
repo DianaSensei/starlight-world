@@ -3,9 +3,9 @@
  * trees, rocks and shrubs the nature set's; everything else is built from primitives with flat colours and a few
  * procedural textures, so the look stays hand-made and consistent: hard-edged, warm light, soft shadows.
  */
-import roadBrickUrl from '../ground/road_brick.webp?inline';
-import roadFlagstoneUrl from '../ground/road_flagstone.webp?inline';
-import roadPlanksUrl from '../ground/road_planks.webp?inline';
+import roadBrickUrl from '../ground/road_brick.webp';
+import roadFlagstoneUrl from '../ground/road_flagstone.webp';
+import roadPlanksUrl from '../ground/road_planks.webp';
 import { box, cone, cyl, ico, quad, sphere, FadeHandle, type Shape } from '@starlight/render-babylon/world/index';
 import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';

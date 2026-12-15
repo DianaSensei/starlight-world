@@ -1,27 +1,27 @@
-/** The rigged models and how they are loaded: the hero, the KayKit figures and their shared clips, farm animals (inlined), and the realistic set of residents and bosses (fetched when needed). */
+/** The rigged models and how they are loaded: the hero, the KayKit figures and their shared clips, farm animals (static assets), and the realistic set of residents and bosses (fetched when needed). */
 import { MODELS, REAL_MONSTERS } from './realData';
-import animUrl from '../kay/anim.glb?inline';
-import barbarianUrl from '../kay/Barbarian.glb?inline';
-import skMageUrl from '../kay/Skeleton_Mage.glb?inline';
-import skMinionUrl from '../kay/Skeleton_Minion.glb?inline';
-import skRogueUrl from '../kay/Skeleton_Rogue.glb?inline';
-import skWarriorUrl from '../kay/Skeleton_Warrior.glb?inline';
-import knightUrl from '../kay/Knight.glb?inline';
-import mageUrl from '../kay/Mage.glb?inline';
-import rangerUrl from '../kay/Ranger.glb?inline';
-import rogueHoodedUrl from '../kay/Rogue_Hooded.glb?inline';
-import rogueUrl from '../kay/Rogue.glb?inline';
-import bonearcherUrl from '../figures/bone_archer.glb?inline';
-import boneknightUrl from '../figures/bone_knight.glb?inline';
-import bonekingUrl from '../figures/bone_king.glb?inline';
-import enforcerUrl from '../figures/enforcer.glb?inline';
-import greyguardUrl from '../figures/grey_guard.glb?inline';
-import sahremUrl from '../figures/sahrem.glb?inline';
-import chicken from '../animals/Chicken.glb?inline';
-import cow from '../animals/Cow.glb?inline';
-import pig from '../animals/Pig.glb?inline';
-import sheep from '../animals/Sheep.glb?inline';
-import heroUrl from '../../../../assets/runtime/characters/Hero_m.glb?inline';
+import animUrl from '../kay/anim.glb';
+import barbarianUrl from '../kay/Barbarian.glb';
+import skMageUrl from '../kay/Skeleton_Mage.glb';
+import skMinionUrl from '../kay/Skeleton_Minion.glb';
+import skRogueUrl from '../kay/Skeleton_Rogue.glb';
+import skWarriorUrl from '../kay/Skeleton_Warrior.glb';
+import knightUrl from '../kay/Knight.glb';
+import mageUrl from '../kay/Mage.glb';
+import rangerUrl from '../kay/Ranger.glb';
+import rogueHoodedUrl from '../kay/Rogue_Hooded.glb';
+import rogueUrl from '../kay/Rogue.glb';
+import bonearcherUrl from '../figures/bone_archer.glb';
+import boneknightUrl from '../figures/bone_knight.glb';
+import bonekingUrl from '../figures/bone_king.glb';
+import enforcerUrl from '../figures/enforcer.glb';
+import greyguardUrl from '../figures/grey_guard.glb';
+import sahremUrl from '../figures/sahrem.glb';
+import chicken from '../animals/Chicken.glb';
+import cow from '../animals/Cow.glb';
+import pig from '../animals/Pig.glb';
+import sheep from '../animals/Sheep.glb';
+import heroUrl from '../../../../assets/runtime/characters/Hero_m.glb';
 import type { Kit } from './kit';
 
 /** Model keys in the library. */
@@ -36,7 +36,7 @@ export const ANIMAL_URLS = { chicken, cow, pig, sheep } as const;
 /** Body length in tiles (the larger of width and depth, so it holds whichever way the model faces). */
 export const ANIMAL_LENGTH: Record<keyof typeof ANIMAL_URLS, number> = { cow: 1.0, sheep: 0.66, pig: 0.55, chicken: 0.34 };
 
-/** Loads what is inlined in the bundle: the hero, the KayKit figures and clips, the farm animals. Each file on its own: one that fails does not take the others with it. */
+/** Loads what the world needs at startup: the hero, the KayKit figures and clips, the farm animals. Each file on its own: one that fails does not take the others with it. */
 export async function loadFigures(kit: Kit): Promise<void> {
   const jobs: Promise<boolean>[] = [kit.models.load(HERO_KEY, heroUrl), kit.models.load(KAY_ANIM, animUrl)];
   for (const [k, u] of Object.entries(KAY_CHAR_URLS)) jobs.push(kit.models.load(kayCharKey(k), u));
