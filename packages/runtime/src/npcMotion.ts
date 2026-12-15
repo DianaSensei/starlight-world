@@ -6,7 +6,7 @@ import { residentGone } from '@starlight/sim/social';
 import type { VillageState } from '@starlight/sim/village';
 import { findPath, pushOut, walkable, type Npc, type World } from '@starlight/sim/world/world';
 import { advancePhase, settlePhase } from './anim/motion';
-import { sideOf } from '@starlight/sim/world/iso';
+import { isoProjection, type ViewProjection } from './view';
 
 /** Residents stroll, slower than the player. */
 const NPC_SPEED = 1.7;
@@ -31,7 +31,7 @@ export function placeAt(r: ResidentDef, hour: number): keyof ResidentDef["places
  * place instead of walking across the map. `talkingTo` is the resident the
  * player is in a conversation with: they stay put, facing the player, until it ends.
  */
-export function stepNpcs(world: World, content: Content, gameMs: number, player: Vec2, dt: number, story?: VillageState, talkingTo?: string | null): void {
+export function stepNpcs(world: World, content: Content, gameMs: number, player: Vec2, dt: number, story?: VillageState, talkingTo?: string | null, view: ViewProjection = isoProjection): void {
   const hour = timeOf(gameMs, content.rules).hour;
   for (const n of world.npcs) {
     const r = content.residentById.get(n.id);
@@ -61,7 +61,7 @@ export function stepNpcs(world: World, content: Content, gameMs: number, player:
     const talking = n.id === talkingTo;
     const wait = talking || (near && n.waited < WAIT_MAX);
     if (talking) {
-      const side = sideOf(player.x - n.x, player.y - n.y);
+      const side = view.sideOf(player.x - n.x, player.y - n.y);
       if (Math.abs(side) > 0.05) n.facing = side > 0 ? 1 : -1;
     }
     n.pace = wait || !n.path?.length ? 0 : Math.min(NPC_SPEED, (n.pace ?? 0) + NPC_ACCEL * dt);
@@ -72,7 +72,7 @@ export function stepNpcs(world: World, content: Content, gameMs: number, player:
       const dx = next.x - n.x;
       const dy = next.y - n.y;
       const dist = Math.hypot(dx, dy);
-      const side = sideOf(dx, dy);
+      const side = view.sideOf(dx, dy);
       if (Math.abs(side) > 0.15 * dist) n.facing = side > 0 ? 1 : -1;
       if (dist <= move) {
         n.x = next.x;

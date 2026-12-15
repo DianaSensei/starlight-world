@@ -6,7 +6,8 @@
  * its tile → screen mapping to `draw`.
  */
 import type { Vec2 } from '@starlight/sim/data/model';
-import { TILE_H, TILE_W, rotateDelta, tileToScreen } from '@starlight/sim/world/iso';
+import { TILE_H, TILE_W } from '@starlight/sim/world/iso';
+import { isoProjection, type ViewProjection } from './view';
 import type { GroundShapes, Rgb } from './world3d/groundFx';
 
 interface Ring {
@@ -78,12 +79,19 @@ const rgbOf = (hex: string): Rgb => {
 };
 
 /** Screen angle (radians) of a tile-space direction. */
-export const screenAngle = (dx: number, dy: number) => {
-  const r = rotateDelta(dx, dy);
+export const screenAngle = (dx: number, dy: number, view: ViewProjection = isoProjection) => {
+  const r = view.rotateDelta(dx, dy);
   return Math.atan2((r.x + r.y) * (TILE_H / 2), (r.x - r.y) * (TILE_W / 2));
 };
 
 export class CombatFx {
+  private view: ViewProjection = isoProjection;
+
+  /** Replaces the projection used to place effects (a 3D camera supplies its own). */
+  setViewProjection(view: ViewProjection): void {
+    this.view = view;
+  }
+
   private rings: Ring[] = [];
   private arcs: Arc[] = [];
   private waves: Wave[] = [];
@@ -118,7 +126,7 @@ export class CombatFx {
 
   /** Sparks flying out of `at` (`up` > 0 makes them rise, as for healing). */
   burst(at: Vec2, color: string, n = 8, speed = 90, up = 40, dur = 0.45, size = 2.2): void {
-    const s = tileToScreen(at.x, at.y);
+    const s = this.view.tileToScreen(at.x, at.y);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = speed * (0.4 + Math.random() * 0.6);
@@ -190,7 +198,7 @@ export class CombatFx {
     // Slash arcs: a blade trail, thick at the head and thinning to nothing at the tail.
     for (const a of this.arcs) {
       const k = a.t / a.dur;
-      const sp = tileToScreen(a.x, a.y);
+      const sp = this.view.tileToScreen(a.x, a.y);
       const head = a.ang - a.span / 2 + a.span * Math.min(1, k * 1.6);
       const tail = Math.max(a.ang - a.span / 2, head - a.span * (0.85 - k * 0.5));
       if (head - tail < 0.05) continue;
@@ -225,9 +233,9 @@ export class CombatFx {
     for (const w of this.waves) {
       const k = w.t / w.dur;
       const dist = w.len * (1 - (1 - k) * (1 - k));
-      const sp = tileToScreen(w.x + w.dx * dist, w.y + w.dy * dist);
-      const back = tileToScreen(w.x + w.dx * Math.max(0, dist - w.len * 0.45), w.y + w.dy * Math.max(0, dist - w.len * 0.45));
-      const ang = screenAngle(w.dx, w.dy);
+      const sp = this.view.tileToScreen(w.x + w.dx * dist, w.y + w.dy * dist);
+      const back = this.view.tileToScreen(w.x + w.dx * Math.max(0, dist - w.len * 0.45), w.y + w.dy * Math.max(0, dist - w.len * 0.45));
+      const ang = screenAngle(w.dx, w.dy, this.view);
       const x = X(sp.x);
       const y = Y(sp.y) - 12 * S;
       ctx.globalAlpha = 0.5 * (1 - k);
@@ -252,8 +260,8 @@ export class CombatFx {
     // Streaks: speed lines left by a dash or a roll.
     for (const s of this.streaks) {
       const k = s.t / s.dur;
-      const a = tileToScreen(s.x0, s.y0);
-      const b = tileToScreen(s.x1, s.y1);
+      const a = this.view.tileToScreen(s.x0, s.y0);
+      const b = this.view.tileToScreen(s.x1, s.y1);
       ctx.strokeStyle = s.color;
       ctx.lineCap = 'round';
       for (const off of [-6, 0, 6]) {
@@ -268,7 +276,7 @@ export class CombatFx {
     // Starbursts on impact.
     for (const s of this.stars) {
       const k = s.t / s.dur;
-      const sp = tileToScreen(s.x, s.y);
+      const sp = this.view.tileToScreen(s.x, s.y);
       const cx = X(sp.x);
       const cy = Y(sp.y) - 14 * S;
       ctx.strokeStyle = s.color;

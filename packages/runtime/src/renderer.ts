@@ -19,7 +19,8 @@ import { minutesLeft, nodeAt, nodeRegenLeftMs, rainAreasToday, weatherToday, typ
 import { areaAt } from '@starlight/sim/weather';
 import { parcelUnlockStage } from '@starlight/sim/social';
 import { TAG_GAP, headAnchorY } from './tagAnchor';
-import { ELEV_PX, TILE_H, TILE_W, getViewAngle, getZoom, groundHeight, screenToTile, sideOf, tileToScreen, unrotateDelta } from '@starlight/sim/world/iso';
+import { ELEV_PX, TILE_H, TILE_W } from '@starlight/sim/world/iso';
+import { isoProjection, type ViewProjection } from './view';
 import { ITEM_DEFS, RARITY_COLOR } from '@starlight/sim/world/items';
 import { ParticlePool, PType } from './particles';
 import { isStepping, otherLook, stepOtherMotion, type OtherMotion, type OtherPlayer } from './others';
@@ -45,7 +46,7 @@ import { CLICKABLE, type World } from '@starlight/sim/world/world';
  * beams, effects, floating text) and the per-frame hand-over of people and
  * monsters to the 3D scene. The world itself is never drawn here.
  *
- * Coordinates: "world px" = tileToScreen() output (CSS pixels, camera-free).
+ * Coordinates: "world px" = this.view.tileToScreen() output (CSS pixels, camera-free).
  */
 
 export type PoseKind = 'none' | 'swing' | 'thrust' | 'spin' | 'smash' | 'roll' | 'hurt' | 'cast' | 'chop' | 'mine' | 'dig' | 'pick';
@@ -302,7 +303,15 @@ export class Renderer {
   private viewW = 0;
   private viewH = 0;
 
+  private view: ViewProjection = isoProjection;
+
   constructor(private readonly world: World) {}
+
+  /** Replaces the projection used for the overlay and effects (a 3D camera supplies its own). */
+  setViewProjection(view: ViewProjection): void {
+    this.view = view;
+    this.cfx.setViewProjection(view);
+  }
 
   /** (Re)builds every cache at `scale` device px per CSS px. */
   build(scale: number): void {
@@ -320,7 +329,7 @@ export class Renderer {
       const p = this.props[i];
       if (!p || !wp.id || !p.liveShadow) return;
       p.hidden = !!wp.hidden;
-      const base = tileToScreen(wp.x, wp.y);
+      const base = this.view.tileToScreen(wp.x, wp.y);
       const dx = base.x - p.wx;
       const dy = base.y - p.wy;
       if (!dx && !dy) return;
@@ -365,7 +374,7 @@ export class Renderer {
         art = propArt(scale, p, dirs);
         cache.set(key, art);
       }
-      const base = tileToScreen(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2);
+      const base = this.view.tileToScreen(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2);
       const s = art.sprite;
       this.props.push({
         sprite: s,
@@ -427,18 +436,18 @@ export class Renderer {
 
   /** CSS-pixel point on the canvas → fractional tile, using the current camera. */
   screenToTile(cx: number, cy: number): Vec2 {
-    return screenToTile(cx - this.viewW / 2 + this.cam.x, cy - this.viewH / 2 + this.cam.y);
+    return this.view.screenToTile(cx - this.viewW / 2 + this.cam.x, cy - this.viewH / 2 + this.cam.y);
   }
 
   /** Tile → CSS-pixel point on the canvas, using the current camera (inverse of screenToTile). */
   tileToView(x: number, y: number): Vec2 {
-    const s = tileToScreen(x, y);
+    const s = this.view.tileToScreen(x, y);
     return { x: s.x - this.cam.x + this.viewW / 2, y: s.y - this.cam.y + this.viewH / 2 };
   }
 
   /** Loot picked up at `tile`: the gem hops up, then flies into the player. */
   pickup(tile: Vec2, defId: string): void {
-    const s = tileToScreen(tile.x, tile.y);
+    const s = this.view.tileToScreen(tile.x, tile.y);
     const rarity = ITEM_DEFS[defId]?.rarity ?? 'common';
     this.pickups.push({ t: 0, duration: 0.6, data: { wx: s.x, wy: s.y, rarity, rarityIndex: rarityIndex(defId) } });
   }
@@ -512,7 +521,7 @@ export class Renderer {
       if (this.floatCache.size > 160) this.floatCache.clear();
       this.floatCache.set(ck, sprite);
     }
-    const s = tileToScreen(at.x, at.y);
+    const s = this.view.tileToScreen(at.x, at.y);
     // Stack texts that arrive together instead of overlapping.
     const stack = this.floats.filter((f) => f.t < 0.25).length;
     this.floats.push({ t: -stack * 0.18, duration: 1.3, data: { sprite, wx: s.x, wy: s.y - 74 } });
@@ -525,7 +534,7 @@ export class Renderer {
 
   /** Burst of sparkles where loot was picked up. */
   burst(tile: Vec2, rarityIndex: number): void {
-    const s = tileToScreen(tile.x, tile.y);
+    const s = this.view.tileToScreen(tile.x, tile.y);
     this.burstAt(s.x, s.y, 10, rarityIndex);
   }
 
@@ -620,7 +629,7 @@ export class Renderer {
     // Glints on pond water.
     for (const pd of st.world.ponds) {
       if (Math.random() < dt * 1.5 * pd.w * pd.h * 0.25) {
-        const s = tileToScreen(pd.x0 + Math.random() * pd.w - 0.5, pd.y0 + Math.random() * pd.h - 0.5);
+        const s = this.view.tileToScreen(pd.x0 + Math.random() * pd.w - 0.5, pd.y0 + Math.random() * pd.h - 0.5);
         p.spawn(PType.Sparkle, s.x, s.y, 1, 0, 0, 2, 0.8, 0.45, 0);
       }
     }
@@ -643,7 +652,7 @@ export class Renderer {
       e.dust += dt;
       while (e.dust > 0.09) {
         e.dust -= 0.09;
-        const s = tileToScreen(st.player.x, st.player.y);
+        const s = this.view.tileToScreen(st.player.x, st.player.y);
         p.spawn(PType.Dust, s.x + (Math.random() - 0.5) * 8, s.y + 2, 0, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 8, 4, 0.5, 0.5);
       }
     }
@@ -653,7 +662,7 @@ export class Renderer {
       e.sparkle -= 0.25;
       for (const l of st.world.loot) {
         if (st.lootTaken.has(l.id)) continue;
-        const s = tileToScreen(l.x, l.y);
+        const s = this.view.tileToScreen(l.x, l.y);
         const ri = rarityIndex(l.defId);
         p.spawn(PType.Sparkle, s.x + (Math.random() - 0.5) * 10, s.y, 4, 0, 0, 30 + Math.random() * 20, 1.2, 0.8, ri);
       }
@@ -666,20 +675,20 @@ export class Renderer {
     const S = this.scale;
 
     // Smoothed camera, pixel-snapped in device space.
-    const target = tileToScreen(st.player.x, st.player.y);
+    const target = this.view.tileToScreen(st.player.x, st.player.y);
     target.y -= 20;
     if (!this.camReady) {
       this.cam = { ...target };
       this.camReady = true;
     } else {
       // While the view turns, the camera sticks to the player so the world swings around them.
-      const turning = getViewAngle() !== this.lastView || getZoom() !== this.lastZoom;
+      const turning = this.view.viewAngle() !== this.lastView || this.view.zoom() !== this.lastZoom;
       const k = turning ? 1 : 1 - Math.exp(-st.dt * 8);
       this.cam.x += (target.x - this.cam.x) * k;
       this.cam.y += (target.y - this.cam.y) * k;
     }
-    this.lastView = getViewAngle();
-    this.lastZoom = getZoom();
+    this.lastView = this.view.viewAngle();
+    this.lastZoom = this.view.zoom();
     this.cfx.update(st.dt);
     const sh = this.cfx.shakeOffset();
     const ox = Math.round((cssW / 2 - this.cam.x + sh.x) * S);
@@ -734,8 +743,8 @@ export class Renderer {
     }
     if (st.focus && !st.cursor) {
       // A dotted line from the player's feet to the target: which tile E acts on.
-      const a = tileToScreen(st.player.x, st.player.y);
-      const b = tileToScreen(st.focus.x, st.focus.y);
+      const a = this.view.tileToScreen(st.player.x, st.player.y);
+      const b = this.view.tileToScreen(st.focus.x, st.focus.y);
       ctx.save();
       ctx.setLineDash([2 * this.scale, 4 * this.scale]);
       ctx.strokeStyle = 'rgba(255,209,102,0.6)';
@@ -806,11 +815,11 @@ export class Renderer {
         }
         case 2: {
           const n = st.world.npcs[d.index];
-          const s = tileToScreen(n.x, n.y);
+          const s = this.view.tileToScreen(n.x, n.y);
           const b = this.bubbles.get(n.id) ?? { shown: 0, facing: -1 as const };
           // Notice the player: turn toward them and pop the talk bubble in.
           const near = Math.hypot(st.player.x - n.x, st.player.y - n.y) < NOTICE_RANGE;
-          if (near) b.facing = sideOf(st.player.x - n.x, st.player.y - n.y) >= 0 ? 1 : -1;
+          if (near) b.facing = this.view.sideOf(st.player.x - n.x, st.player.y - n.y) >= 0 ? 1 : -1;
           b.shown = Math.max(0, Math.min(1, b.shown + (near ? 1 : -1) * st.dt * 3.5));
           this.bubbles.set(n.id, b);
           const bx = X(s.x);
@@ -832,7 +841,7 @@ export class Renderer {
         }
         case 3: {
           const l = st.world.loot[d.index];
-          const s = tileToScreen(l.x, l.y);
+          const s = this.view.tileToScreen(l.x, l.y);
           const rarity = ITEM_DEFS[l.defId]?.rarity ?? 'common';
           const bx = X(s.x);
           const by = Y(s.y);
@@ -854,7 +863,7 @@ export class Renderer {
           if (!def) break;
           const x = plot.x0 + (ti % plot.w);
           const y = plot.y0 + Math.floor(ti / plot.w);
-          const s = tileToScreen(x, y);
+          const s = this.view.tileToScreen(x, y);
           const g = t.crop!.growth;
           const stage = g >= 1 ? 3 : Math.min(2, Math.floor(g * 3));
           if (stage === 3 && Math.sin(st.time * 1.3 + x * 2.1 + y * 1.3) > 0.97) {
@@ -864,7 +873,7 @@ export class Renderer {
         }
         case 7: {
           const m = st.monsters![d.index];
-          const sp = tileToScreen(m.x, m.y);
+          const sp = this.view.tileToScreen(m.x, m.y);
           ctx.globalAlpha = m.state === 'dead' ? Math.max(0, m.t / 0.6) : 1;
           if (m.state === 'windup' && m.atk && st.farm) drawTelegraph(sc3.ground, m, st.farm.content.combat.monsters[m.kind]);
           const mscale = st.farm?.content.combat.monsters[m.kind].scale ?? 1;
@@ -872,7 +881,7 @@ export class Renderer {
             const mdef = st.farm?.content.combat.monsters[m.kind];
             const aiming = m.state === 'windup' || m.state === 'act';
             // A slime is a dome with a face on one side: turned away it looks like a broken model, so it keeps facing the camera's half.
-            const eye = (mdef?.sprite ?? m.kind) === 'slime' ? unrotateDelta(1, 1) : null;
+            const eye = (mdef?.sprite ?? m.kind) === 'slime' ? this.view.unrotateDelta(1, 1) : null;
             sc3.character(`mon:${m.id}`, `${m.kind}:${sc3.monsterSig(m.kind)}`, sc3.monster(m.kind, mdef?.sprite ?? m.kind, mscale), m.x, m.y, { time: st.time + m.id, moving: m.state === 'chase' || m.state === 'act' || m.state === 'recover' && m.kx !== 0, phase: m.phase / 4, speed: 1, state: m.state, atk: m.atk?.type, flash: m.hitT > 0.1 ? 'hit' : m.state === 'windup' || (m.state === 'act' && m.atk?.type === 'charge') ? 'wind' : 'none' }, { look: aiming ? { x: m.ax, y: m.ay } : m.state === 'dead' || m.state === 'idle' ? null : { x: st.player.x, y: st.player.y }, shadow: 0.45 * Math.max(1, mscale * 0.9), lift: m.state === 'act' && m.atk?.type === 'pounce' ? Math.sin((1 - Math.max(0, m.t) / 0.18) * Math.PI) * 0.8 : 0, scale: m.state === 'dead' ? Math.max(0.01, m.t / 0.6) : 1 + Math.max(0, m.hitT) * 0.14, face: eye ? { yaw: Math.atan2(eye.x, eye.y), spread: Math.PI / 4 } : undefined });
           }
           ctx.globalAlpha = 1;
@@ -890,7 +899,7 @@ export class Renderer {
           if (m.burnT > 0 && Math.random() < 0.35) this.cfx.burst({ x: m.x, y: m.y }, '#ff9a3c', 1, 25, 70, 0.4, 2);
           const def = st.farm?.content.combat.monsters[m.kind];
           // Fixed rest-pose height (never the animated bounds), grown with the zoom like the model, plus a constant gap.
-          const top = ((def?.boss ? 104 : m.kind === 'wraith' ? 52 : 36) * (def?.scale && !def.boss ? def.scale : def?.boss ? Math.max(1, (def.scale ?? 1) * 0.75) : 1) * getZoom() + TAG_GAP) * S;
+          const top = ((def?.boss ? 104 : m.kind === 'wraith' ? 52 : 36) * (def?.scale && !def.boss ? def.scale : def?.boss ? Math.max(1, (def.scale ?? 1) * 0.75) : 1) * this.view.zoom() + TAG_GAP) * S;
           const focused = st.focusMonster === m;
           if (m.hp < m.maxHp || focused || def?.boss) {
             const w = (def?.boss ? 72 : 38) * S;
@@ -947,13 +956,13 @@ export class Renderer {
         }
         case 13: {
           drawHazards(sc3.ground, st.hazards!, st.time);
-          drawPoolMotes(ctx, st.hazards!, X, Y, S, st.time);
+          drawPoolMotes(ctx, st.hazards!, X, Y, S, st.time, this.view);
           break;
         }
         case 11: {
           const b = st.projectiles![d.index];
           const el = b.atk?.fx ? ELEMENT[b.atk.fx as AttackElement] : undefined;
-          const sp = tileToScreen(b.x, b.y);
+          const sp = this.view.tileToScreen(b.x, b.y);
           const x = X(sp.x);
           const y = Y(sp.y) - 18 * S;
           ctx.globalCompositeOperation = 'lighter';
@@ -975,10 +984,10 @@ export class Renderer {
         }
         case 12: {
           const o = st.others![d.index];
-          const s = tileToScreen(o.x, o.y);
+          const s = this.view.tileToScreen(o.x, o.y);
           const bx = X(s.x);
           const by = Y(s.y);
-          const m = stepOtherMotion(this.otherMotion.get(o.id), o.x, o.y, st.dt);
+          const m = stepOtherMotion(this.otherMotion.get(o.id), o.x, o.y, st.dt, this.view);
           this.otherMotion.set(o.id, m);
           const look = otherLook(o.id);
           const stepping = isStepping(m);
@@ -999,7 +1008,7 @@ export class Renderer {
         }
         case 4: {
           const pl = st.player;
-          const s = tileToScreen(pl.x, pl.y);
+          const s = this.view.tileToScreen(pl.x, pl.y);
           const bx = X(s.x);
           const by = Y(s.y);
           this.blit(ctx, this.fx.ring, bx, by);
@@ -1045,7 +1054,7 @@ export class Renderer {
 
     {
       sc3.syncFarm(st.farm?.village, st.farm?.content, st.chests, st.time);
-      const g = screenToTile(this.cam.x, this.cam.y);
+      const g = this.view.screenToTile(this.cam.x, this.cam.y);
       const world3 = st.world;
       sc3.setSky(this.sky === 'rain' ? (this.env.storm ? 0.95 : 0.75) : this.sky === 'cloudy' ? 0.5 : 0.1, (x, z) => (this.sky === 'rain' && this.rainAreas.has(areaAt(world3.regionAt, world3.width, x, z)) ? 1 : 0));
       // The ground shows the weather: wet and puddles in rain, snow in a blizzard (a dusting all winter), light pools in clear daytime.
@@ -1054,7 +1063,7 @@ export class Renderer {
       sc3.working = st.work ?? null;
       try {
         this.cfx.drawGround(sc3.ground);
-        sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, getViewAngle());
+        sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, this.view.viewAngle());
         this.render3dFails = 0;
       } catch (e) {
         // A 3D frame that keeps failing leaves an empty world under the HUD: after a few in a row, give the scene up and say so.
@@ -1120,13 +1129,13 @@ export class Renderer {
 
   /** Whether a point (a tile, `lift` tiles up) is hidden from the camera behind a building or cliff. */
   private hiddenBehind(tx: number, ty: number, lift = 0): boolean {
-    const a = getViewAngle();
+    const a = this.view.viewAngle();
     const ux = (Math.cos(a) + Math.sin(a)) / Math.SQRT2;
     const uy = (Math.cos(a) - Math.sin(a)) / Math.SQRT2;
-    const base = groundHeight(tx, ty) + lift;
+    const base = this.view.groundHeight(tx, ty) + lift;
     for (const o of this.occluderList()) {
       if (tx < o.x - 8 || tx > o.x + o.w + 8 || ty < o.y - 8 || ty > o.y + o.h + 8) continue;
-      const top = o.H + groundHeight(o.x + (o.w - 1) / 2, o.y + (o.h - 1) / 2);
+      const top = o.H + this.view.groundHeight(o.x + (o.w - 1) / 2, o.y + (o.h - 1) / 2);
       for (let t = 0.3; t <= 7; t += 0.3) {
         const px = tx + ux * t;
         const py = ty + uy * t;
@@ -1139,14 +1148,14 @@ export class Renderer {
   /** Clips later drawing so it does not show through the silhouettes of buildings that stand in front of (tx, ty). Pair with ctx.restore(). */
   private clipBehindBuildings(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, tx: number, ty: number): void {
     ctx.save();
-    const here = tileToScreen(tx, ty).y;
+    const here = this.view.tileToScreen(tx, ty).y;
     const polys: Vec2[][] = [];
     for (const o of this.occluderList()) {
-      const c = tileToScreen(o.x + (o.w - 1) / 2, o.y + (o.h - 1) / 2);
+      const c = this.view.tileToScreen(o.x + (o.w - 1) / 2, o.y + (o.h - 1) / 2);
       if (c.y <= here || Math.abs(o.x - tx) > 14 || Math.abs(o.y - ty) > 14) continue;
       const pts: Vec2[] = [];
       for (const [cx, cy] of [[o.x - 0.5, o.y - 0.5], [o.x + o.w - 0.5, o.y - 0.5], [o.x + o.w - 0.5, o.y + o.h - 0.5], [o.x - 0.5, o.y + o.h - 0.5]]) {
-        const g = tileToScreen(cx, cy);
+        const g = this.view.tileToScreen(cx, cy);
         pts.push({ x: g.x, y: g.y }, { x: g.x, y: g.y - o.H * ELEV_PX });
       }
       polys.push(convexHull(pts));
@@ -1176,10 +1185,10 @@ export class Renderer {
   private drawOnePlot(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, p: VillageState['plots'][number], sealed = false): void {
     const S = this.scale;
     const { x0, y0, w, h } = p;
-    const a = tileToScreen(x0 - 0.5, y0 - 0.5);
-    const b = tileToScreen(x0 + w - 0.5, y0 - 0.5);
-    const c = tileToScreen(x0 + w - 0.5, y0 + h - 0.5);
-    const d = tileToScreen(x0 - 0.5, y0 + h - 0.5);
+    const a = this.view.tileToScreen(x0 - 0.5, y0 - 0.5);
+    const b = this.view.tileToScreen(x0 + w - 0.5, y0 - 0.5);
+    const c = this.view.tileToScreen(x0 + w - 0.5, y0 + h - 0.5);
+    const d = this.view.tileToScreen(x0 - 0.5, y0 + h - 0.5);
     ctx.save();
     if (p.tenure !== 'own') ctx.setLineDash(p.tenure === 'none' ? [3 * S, 6 * S] : [6 * S, 5 * S]);
     // Sealed: wild land beyond the beacon's light, opens when a beacon stage is lit.
@@ -1203,7 +1212,7 @@ export class Renderer {
     ctx.restore();
     if (p.tenure === 'none' && !sealed) {
       // Sign at the front corner of free land.
-      const sc = tileToScreen(x0 + w - 1, y0 + h - 1);
+      const sc = this.view.tileToScreen(x0 + w - 1, y0 + h - 1);
       this.blit(ctx, this.fx.sign, X(sc.x), Y(sc.y));
     }
   }
@@ -1242,7 +1251,7 @@ export class Renderer {
   /** The fishing float: bobbing with rings; on a bite it dips, splashes and shows "!". */
   private drawBobber(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, st: FrameState, b: { x: number; y: number; bite: boolean }): void {
     const S = this.scale;
-    const s = tileToScreen(b.x, b.y);
+    const s = this.view.tileToScreen(b.x, b.y);
     const bx = X(s.x);
     const by = Y(s.y);
     const t = st.time;
@@ -1309,7 +1318,7 @@ export class Renderer {
    * name tags, bubbles and quest marks keep the same distance from the head at every zoom and clip.
    */
   private headY(groundY: number, lift: number, head?: number): number {
-    return headAnchorY(groundY, getZoom(), this.scale, lift, head);
+    return headAnchorY(groundY, this.view.zoom(), this.scale, lift, head);
   }
 
   /** A small progress bar for a timed job (chop, mine, pick), centred on x. */
@@ -1376,7 +1385,7 @@ export class Renderer {
       p.tiles.forEach((t, i) => {
         if (!t.crop) return;
         if (this.hiddenBehind(p.x0 + (i % p.w), p.y0 + Math.floor(i / p.w), 0.7)) return;
-        const s = tileToScreen(p.x0 + (i % p.w), p.y0 + Math.floor(i / p.w));
+        const s = this.view.tileToScreen(p.x0 + (i % p.w), p.y0 + Math.floor(i / p.w));
         const sp =
           t.crop.growth >= 1
             ? this.label('✓', '#7bd88f')
@@ -1396,7 +1405,7 @@ export class Renderer {
       if (p.kind !== 'coop' && p.kind !== 'barn') continue;
       const pen = v.pens?.[p.id!];
       if (!pen) continue;
-      const c = tileToScreen(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2);
+      const c = this.view.tileToScreen(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2);
       const day = dayIndexOf(v.gameMs, content.rules);
       const waiting = pen.animals.reduce((a, x) => a + x.waiting, 0);
       const hungry = pen.animals.filter((x) => x.fedDay !== day).length;
@@ -1407,7 +1416,7 @@ export class Renderer {
     for (const p of st.world.ponds) {
       const node = nodeAt(v.nodes, p.id, content);
       if (!node) continue;
-      const c = tileToScreen(p.x0 + (p.w - 1) / 2, p.y0 + (p.h - 1) / 2);
+      const c = this.view.tileToScreen(p.x0 + (p.w - 1) / 2, p.y0 + (p.h - 1) / 2);
       const basket = v.autoFish?.pond === p.id ? Object.values(v.autoFish.basket).reduce((a, n) => a + n, 0) : -1;
       const text = (node.stock < 1 ? `vắng cá · ${fmtMinutesShort(nodeRegenLeftMs(node, content) / 60_000)}` : `🐟 ${node.stock}`) + (basket >= 0 ? ` · giỏ ${basket}/${content.fishing.auto.basket}` : '');
       this.blit(ctx, this.label(text, node.stock < 1 ? '#bfb6a3' : '#9fd3f0'), X(c.x), Y(c.y - 8));
@@ -1426,7 +1435,7 @@ export class Renderer {
 
   private drawPickups(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, st: FrameState): void {
     const S = this.scale;
-    const head = tileToScreen(st.player.x, st.player.y);
+    const head = this.view.tileToScreen(st.player.x, st.player.y);
     head.y -= 40;
     // Iterate a copy: finished pickups end in a burst at the player.
     for (const p of this.pickups) {
@@ -1482,9 +1491,9 @@ export class Renderer {
     ctx.fillStyle = g.ok ? 'rgba(90,220,120,0.35)' : 'rgba(240,80,70,0.35)';
     for (let ty = g.y; ty < g.y + g.h; ty++) {
       for (let tx = g.x; tx < g.x + g.w; tx++) {
-        const sp = tileToScreen(tx, ty);
+        const sp = this.view.tileToScreen(tx, ty);
         ctx.beginPath();
-        const zz = getZoom();
+        const zz = this.view.zoom();
         ctx.moveTo(X(sp.x), Y(sp.y) - (TILE_H / 2) * S * zz);
         ctx.lineTo(X(sp.x) + (TILE_W / 2) * S * zz, Y(sp.y));
         ctx.lineTo(X(sp.x), Y(sp.y) + (TILE_H / 2) * S * zz);
@@ -1496,7 +1505,7 @@ export class Renderer {
   }
 
   private fillFootprint(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, p: { x: number; y: number; w: number; h: number }, fill: string, stroke: string): void {
-    const pts = [tileToScreen(p.x - 0.5, p.y - 0.5), tileToScreen(p.x + p.w - 0.5, p.y - 0.5), tileToScreen(p.x + p.w - 0.5, p.y + p.h - 0.5), tileToScreen(p.x - 0.5, p.y + p.h - 0.5)];
+    const pts = [this.view.tileToScreen(p.x - 0.5, p.y - 0.5), this.view.tileToScreen(p.x + p.w - 0.5, p.y - 0.5), this.view.tileToScreen(p.x + p.w - 0.5, p.y + p.h - 0.5), this.view.tileToScreen(p.x - 0.5, p.y + p.h - 0.5)];
     ctx.beginPath();
     pts.forEach((q, i) => (i ? ctx.lineTo(X(q.x), Y(q.y)) : ctx.moveTo(X(q.x), Y(q.y))));
     ctx.closePath();
@@ -1508,11 +1517,11 @@ export class Renderer {
   }
 
   private strokeTile(ctx: CanvasRenderingContext2D, X: (n: number) => number, Y: (n: number) => number, t: Vec2, color: string, size = 1): void {
-    const s = tileToScreen(t.x, t.y);
+    const s = this.view.tileToScreen(t.x, t.y);
     const cx = X(s.x);
     const cy = Y(s.y);
-    const hw = (TILE_W / 2) * size * this.scale * getZoom();
-    const hh = (TILE_H / 2) * size * this.scale * getZoom();
+    const hw = (TILE_W / 2) * size * this.scale * this.view.zoom();
+    const hh = (TILE_H / 2) * size * this.scale * this.view.zoom();
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.5 * this.scale;
     ctx.beginPath();
