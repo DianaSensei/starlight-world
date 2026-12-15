@@ -32,6 +32,15 @@ describe('parseClientMessage', () => {
     expect(ok({ t: 'cmd', seq: -1, action: { kind: 'till', x: 1, y: 1 } }).ok).toBe(false);
   });
 
+  it('refuses ids that name a built-in object property', () => {
+    const cmd = (action: unknown) => ok({ t: 'cmd', seq: 0, action });
+    // Each of these once got past a lookup: a free gift, a vein of NaN, a crash in the chest roll.
+    expect(cmd({ kind: 'gift', npc: 'farmer', key: 'constructor' }).ok).toBe(false);
+    expect(cmd({ kind: 'feedLira', item: 'toString' }).ok).toBe(false);
+    expect(cmd({ kind: 'openChest', tier: '__proto__' }).ok).toBe(false);
+    expect(cmd({ kind: 'gift', npc: 'farmer', key: 'crop:wheat:1' }).ok).toBe(true);
+  });
+
   it('every allowed command kind passes the kind check', () => {
     for (const kind of COMMAND_KINDS) expect(ok({ t: 'cmd', seq: 0, action: { kind } }).ok, kind).toBe(true);
   });
