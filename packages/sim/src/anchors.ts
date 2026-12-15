@@ -31,16 +31,10 @@ const SMITH = 'smith';
 let village: World | undefined;
 const spotsCache = new WeakMap<Content, Map<string, [number, number][]>>();
 
-/** A resident's places and the walked ways between them, a spot about every tile. Worked out once per resident. */
-const npcSpots = (content: Content, id: string): [number, number][] => {
-  let cache = spotsCache.get(content);
-  if (!cache) spotsCache.set(content, (cache = new Map()));
-  const known = cache.get(id);
-  if (known) return known;
+/** A resident's places and the walked ways between them on `world`, a spot about every tile. */
+const routeSpots = (world: World, content: Content, id: string): [number, number][] => {
   const r = content.residents.find((x) => x.id === id);
   if (!r) return [];
-  // Every gate open: where a resident walks does not depend on how far this player's story is.
-  village ??= { ...buildVillage(), openStage: Infinity };
   const places = [r.places.home, r.places.work, r.places.market];
   const spots: [number, number][] = [...places];
   for (const [ax, ay] of places) {
@@ -48,7 +42,7 @@ const npcSpots = (content: Content, id: string): [number, number][] => {
       if (ax === bx && ay === by) continue;
       let x = ax;
       let y = ay;
-      for (const next of findPath(village, { x: ax, y: ay }, { x: bx, y: by }) ?? []) {
+      for (const next of findPath(world, { x: ax, y: ay }, { x: bx, y: by }) ?? []) {
         const steps = Math.ceil(Math.hypot(next.x - x, next.y - y));
         for (let i = 1; i <= steps; i++) spots.push([x + ((next.x - x) * i) / steps, y + ((next.y - y) * i) / steps]);
         x = next.x;
@@ -56,12 +50,40 @@ const npcSpots = (content: Content, id: string): [number, number][] => {
       }
     }
   }
+  return spots;
+};
+
+/** The village with every gate open, worked out once: where a resident walks does not depend on how far this player's story is. */
+const openVillage = (): World => (village ??= { ...buildVillage(), openStage: Infinity });
+
+/** A resident's spots on the shared map. Worked out once per resident. */
+const npcSpots = (content: Content, id: string): [number, number][] => {
+  let cache = spotsCache.get(content);
+  if (!cache) spotsCache.set(content, (cache = new Map()));
+  const known = cache.get(id);
+  if (known) return known;
+  const spots = routeSpots(openVillage(), content, id);
   cache.set(id, spots);
   return spots;
 };
 
-export function anchorFor(action: Action, content: Content): Anchor | null {
-  const at = (npc: string): Anchor => ({ spots: npcSpots(content, npc), range: NPC_RANGE });
+/** The village as one player's terrain check sees it (their buildings, pens, bridges and gates), for routing residents the way their game does. */
+const villageOn = (walk: (tx: number, ty: number) => boolean): World => {
+  const base = openVillage();
+  const blocked = base.blocked.map((row, y) => row.map((_, x) => !walk(x, y)));
+  return { ...base, blocked, gates: [], openStage: Infinity };
+};
+
+/**
+ * Where a player must stand for `action`. With `walk`, this player's own terrain check, a resident also counts as
+ * present on the ways they walk round what this player built: their game routes residents on that map, so a house
+ * across a road sends the resident several tiles off the shared route. It costs a few path searches, so a server
+ * asks for it only after the shared-map anchor said no.
+ */
+export function anchorFor(action: Action, content: Content, walk?: (tx: number, ty: number) => boolean): Anchor | null {
+  let own: World | undefined;
+  const spotsOf = (npc: string): [number, number][] => (walk ? [...npcSpots(content, npc), ...routeSpots((own ??= villageOn(walk)), content, npc)] : npcSpots(content, npc));
+  const at = (npc: string): Anchor => ({ spots: spotsOf(npc), range: NPC_RANGE });
   switch (action.kind) {
     case 'talk':
     case 'gift':
@@ -70,7 +92,7 @@ export function anchorFor(action: Action, content: Content): Anchor | null {
       return at(action.npc);
     case 'buy':
       // The seed stall is Pell's; Mira's market counts too (the old rule), so nobody who could buy before is turned away.
-      return { spots: [...npcSpots(content, SEED_SELLER), ...npcSpots(content, SHOPKEEPER)], range: NPC_RANGE };
+      return { spots: [...spotsOf(SEED_SELLER), ...spotsOf(SHOPKEEPER)], range: NPC_RANGE };
     case 'sell':
       // Spare gear is sold from the character sheet, wherever you are; the harvest goes to Mira.
       return content.goods.get(action.key)?.gear ? null : at(SHOPKEEPER);

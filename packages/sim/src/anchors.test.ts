@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '@starlight/content/content';
-import { anchorFor, isInReach } from './anchors';
+import { anchorFor, isInReach, NPC_RANGE } from './anchors';
+import { buildVillage, findPath, walkable } from './world/world';
 
 describe('anchors', () => {
   it('needs no place for self actions', () => {
@@ -38,5 +39,28 @@ describe('anchors', () => {
     const c = CONTENT.combat.chests.areas[0].area;
     expect(isInReach(anchorFor({ kind: 'openChest', tier: 'wood' }, CONTENT), c[0], c[1])).toBe(true);
     expect(isInReach(anchorFor({ kind: 'openChest', tier: 'wood' }, CONTENT), c[2] + 200, c[3] + 200)).toBe(false);
+  });
+  it("counts a resident on their way round what this player built", () => {
+    // A long wall across the middle of Pell's walk to work, as a player's fences or houses could make it.
+    const open = { ...buildVillage(), openStage: Infinity };
+    const pell = CONTENT.residents.find((r) => r.id === 'farmer')!;
+    const [home, work] = [pell.places.home, pell.places.work];
+    const route = findPath(open, { x: home[0], y: home[1] }, { x: work[0], y: work[1] })!;
+    const mid = route[Math.floor(route.length / 2)];
+    const [mx, my] = [Math.round(mid.x), Math.round(mid.y)];
+    const walk = (x: number, y: number) => walkable(open, x, y) && !(y === my && Math.abs(x - mx) <= 6);
+    const blocked = open.blocked.map((row, y) => row.map((_, x) => !walk(x, y)));
+    const detour = findPath({ ...open, blocked, gates: [], openStage: Infinity }, { x: home[0], y: home[1] }, { x: work[0], y: work[1] })!;
+    const shared = anchorFor({ kind: 'talk', npc: 'farmer' }, CONTENT)!;
+    const off = (x: number, y: number) => Math.min(...shared.spots.map(([sx, sy]) => Math.hypot(sx - x, sy - y)));
+    const far = detour.reduce((a, b) => (off(b.x, b.y) > off(a.x, a.y) ? b : a));
+    // The way round takes Pell past where the shared map would let a player talk to them.
+    expect(off(far.x, far.y)).toBeGreaterThan(NPC_RANGE);
+    expect(isInReach(shared, far.x, far.y)).toBe(false);
+    const own = anchorFor({ kind: 'talk', npc: 'farmer' }, CONTENT, walk);
+    expect(isInReach(own, far.x, far.y)).toBe(true);
+    expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT, walk), far.x, far.y)).toBe(true);
+    // Somewhere nobody walks is still too far.
+    expect(isInReach(own, 70, 148)).toBe(false);
   });
 });
