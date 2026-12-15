@@ -86,3 +86,55 @@ Ghi chú: ngân sách JS/asset và thời gian vào chơi sẽ chốt cứng sau
 - F1: `ViewProjection` + test vàng; gỡ DevTool plugin + web phát asset tĩnh (JS giảm mạnh); `QualityProfile`; gỡ 2D/Pixel.
 - Profile High tier để biết chi phí từng hiệu ứng trước khi đổi look semi-realistic (F2).
 - Dùng `npm run bench:render` sau mỗi PR đồ họa để điền lại bảng trên.
+
+## 7. Cập nhật sau F1–F6 (2026-12-16)
+
+Đo lại sau khi gỡ DevTool plugin/tách asset tĩnh (F1), đổi look + camera 3D (F2/F3), tối ưu nhân vật/LOD (F4), sơn nền song song (F5)
+và chỉnh tier High (F6). Cùng máy M1 Pro, bench dev/headless 1440×813 DPR 1 nếu không ghi khác.
+
+### 7.1 Tĩnh
+
+| Hạng mục | Baseline F0 | Hiện tại (F6) |
+| --- | ---: | ---: |
+| JS chính | 55,8 MB / 33,2 MB gzip | **4,15 MB / 1,09 MB gzip** (asset GLB tách tĩnh) |
+| `apps/web/dist` | 135 MB, 314 file | **79 MB**, 191 GLB (72,2 MB) + worker nền 4,88 kB |
+| `assets/runtime/characters` | 49 GLB, 79,1 MB | **49 GLB, 35,6 MB (−55%)**; 33 nhân vật có PBR (base/metalRough/normal), 37 có LOD0/1/2, clip 40 (hero)/18 (NPC), texture 512/384 px; `Lira_ghost` 5,66 → 0,53 MB |
+| `assets/runtime/monsters` | 39 GLB, 12,5 MB | chưa đổi (12,5 MB) |
+| GLB cảnh/prop/cây (`packages/runtime/src/{pack,nature,kay,figures,animals}`) | 148 GLB, 38,8 MB inline | **147 GLB, 36,6 MB tĩnh** (129 file đã meshopt + WebP, phần lớn có sẵn từ trước) |
+| Nhân vật mẫu | 30k tam giác, 1 JPEG 160 KB, 72–84 clip | LOD0 21,6k / LOD1 10,8k / LOD2 4,3k, 3 map JPEG, 18–40 clip |
+
+### 7.2 Build / tải (dev/headless)
+
+| Chỉ số | F0 | F6 |
+| --- | ---: | ---: |
+| `worldMs` | ~100 ms | ~100 ms |
+| `sceneMs` | 9,1–9,5 s | **5,55 s** (standard day), 6,04 s (high day) |
+| `preloadMs` (bench chờ model thật + shader) | 4,2–4,8 s | 3,75–4,3 s |
+| Chia `sceneMs` (standard day) | — | models 1,88 s · ground 1,85 s (trước 5,9 s) · props 0,83 s · scatter 0,29 s · warm-up 0,55 s |
+
+`buildStages` có trong JSON của bench từ F5. Nền được sơn song song bằng worker pool (tối đa 8 worker); fallback main-thread nếu trình duyệt không có Worker.
+
+### 7.3 Runtime (M1 Pro, 1440×813, DPR 1, WebGL2, dev)
+
+| Tier / cảnh | fps | p50 ms | p95 ms | Draw call | Texture MB | Ghi chú |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Standard day | 80,5 | 12,3 | 14,2 | 789 | 498 | đạt p95 ≤ 16,7 |
+| High day | 69,9 | 14,2 | 15,6 | 624 | 627 | đạt p95 ≤ 16,7; MSAA 4x + sunbeam đã chuyển sang Ultra |
+| High night | 69,8 | 14,2 | 15,7 | 627 | 627 | đạt |
+| High snow | 66,7 | 14,8 | 16,8 | 635 | 627 | sát ngưỡng |
+| High rain | 59,2 | 11,7 | 33,8 | 644 | 627 | p95 vượt (đỉnh rải rác) |
+| High wide | 57,9 | 16,5 | 34,0 | 1012 | 627 | p95 vượt; draw call > 1000 |
+| High crowd | 47,3 | 19,8 | 36,2 | 871 | 627 | p95 vượt |
+| High 3D day (`--camera=3d`) | 66,8 | 14,9 | 15,9 | 991 | 627 | đạt p95 ≤ 16,7 |
+
+Lưu ý:
+- Số giữa các lần chạy headless lệch nhau khoảng 10–30% (đo một lần, chưa lặp/median). Dùng p50/p95 và xu hướng, không so tuyệt đối từng fps.
+- Standard rain/wide/crowd trước đây cũng có p95 vượt (rain 29 ms, crowd 23,7 ms); các đỉnh này là mục tiêu F6 tiếp theo.
+- Ultra giữ MSAA 4x + sunbeam + 48 đèn clustered + ngân sách điểm ảnh 5M; profile cũ tương đương tốn ~27–34 ms/khung trên M1 Pro nên Ultra hướng tới GPU mạnh hơn (ngân sách p95 ≤ 16,7 ms trên máy mạnh hơn).
+- Texture VRAM trong ngân sách đề xuất (Standard ≤ 512 MB, High ≤ 1 GB); JS ban đầu 1,09 MB gzip ≤ 1,5 MB; draw call standard day 789 ≤ 1000 nhưng wide ~1352 vượt ngân sách 1000.
+
+### 7.4 Việc còn lại
+
+- Profile p95 của rain/wide/crowd (High) và wide/crowd (Standard) — nghi do pass bóng/weather/fog hoặc CPU overlay; đo từng pass trước khi cắt.
+- Streaming chunk đầy đủ: model cảnh hiện vẫn nạp song song toàn bộ upfront (~1,9 s) và mọi prop được dựng lúc vào làng (0,83 s); chưa có unload theo vùng.
+- KTX2 cho texture nhân vật (hiện JPEG/WebP), 2K cho hero ở High/Ultra; xử lý 39 file quái + nhân vật tĩnh còn lại; bench lặp nhiều lần + đo bản production.

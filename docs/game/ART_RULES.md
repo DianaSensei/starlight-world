@@ -1,130 +1,55 @@
-> **Superseded (2026-12-16):** the game is now 3D with a **semi-realistic** look and no 2D/pixel-art mode. See `GRAPHICS_ARCHITECTURE.md` for the current art and rendering direction. This pixel-art proposal is kept for history only.
+# Art rules — Starlight World (semi-realistic, 2026-12-16)
 
-# Art rules — how every sprite in Village RPG is drawn
+> Thay thế bản pixel-art cũ (lưu lịch sử ở `docs/game/archive/ART_RULES_pixel_art.md`). Định hướng tổng thể và kiến trúc
+> render nằm ở `docs/game/GRAPHICS_ARCHITECTURE.md`; số đo hiệu năng ở `docs/game/PERF_BASELINE.md`.
 
-Status: **direction A chosen** (pixel art). Characters, residents' portraits and monsters follow R1–R4 since 0.9 (`game/pixel.ts`, `game/pixelChar.ts`, `game/pixelMonster.ts`, `game/portrait.ts`); one art pixel is **1 screen pixel** (not 2) so figures keep ~58 px height with more detail. Props, ground and trees are still vector. Original status: **proposal for review** (drafted with samples; nothing in the game
-follows rules R2–R4 yet). Sections 1–2 are the evidence, 3 is the rule set,
-4 is the checklist, 5 the migration plan.
+## 1. Định hướng
 
-## 1. What we looked at
+- **3D semi-realistic**: ánh sáng tự nhiên, vật liệu PBR (albedo + normal + ORM), màu hơi ấm, bóng mềm có chiều sâu.
+  Không viền mực/Sobel outline kiểu hoạt hình, không pixel art, không phong cách Dofus.
+- **Desktop browser**; mặc định camera **2.5D isometric**, người chơi có thể đổi sang **3D góc tự do** (Cài đặt → Camera hoặc
+  `?camera=3d`). Giao diện, picking và hiệu ứng phải khớp ở cả hai camera qua `ViewProjection`.
+- **Chất lượng là dữ liệu**: mọi thay đổi về bóng, hậu kỳ, LOD, texture, đèn đọc từ `QualityProfile` (Lite / Standard / High / Ultra).
+  Không tự hạ hiệu ứng theo FPS; người chơi chọn tier.
 
-Guidance found by web search (general, not a breakdown of any one game):
+## 2. Render, màu và ánh sáng
 
-- Tile size sets sprite size; a character fills **1.5–2× the tile height**.
-  Top-down/iso RPGs sit at 16 or 32 px grids; pick one base grid and keep it
-  for every asset.
-- A shared palette across the whole game keeps it coherent; more than ~16
-  colours on one sprite is usually too many.
-- Pick one outline approach and keep it. Pixel artists use the **2:1 line**
-  (not true 30°) for isometric edges because it gives clean diagonals.
-- Telegraphs: attacks should never come without warning; **colour and shape
-  mean one thing for the whole game**, and escalation (enraged phase) changes
-  pulse rate or saturation, not the meaning of the colour. Players complain
-  when the radius of an attack cannot be read from the animation.
+- Tone mapping **Khronos PBR Neutral**. Grade tự nhiên: `saturation 1.02`, `contrast 1.05`, `split-tone 0.02`, `vignette 0.05`;
+  mùa thay đổi rất nhẹ (`MOODS` trong `packages/render-babylon/src/post.ts`). Không dùng Sobel ink.
+- Hậu kỳ: bloom mềm (`glowLayer.intensity 0.45`); unsharp mask `0.32` ở High/Ultra; SSAO + bloom bật từ Standard;
+  **sunbeam (god rays)** chỉ ở Ultra; **MSAA 4x** chỉ ở Ultra, High dùng FXAA + sharpen để giữ 60 fps trên M1 Pro.
+- Ánh sáng: nắng ấm (~`2.0`), fill light màu trời dịu (không tím), sky IBL theo giờ, bounce đất tự nhiên, shadow darkness `0.5`.
+  Bóng đổ 2048/PCF thường ở Standard, 4096 PCF mềm ở High/Ultra; tắt đèn quá xa bằng culling/cluster.
+- Không dùng palette pixel-art cố định; chọn màu theo ánh sáng thực tế, giữ độ tương phản đủ đọc trên nền cỏ/đá.
 
-Sources: [tile-size guide](https://freegamesprites.com/news/tile-size-2d-game-pixel-art-guide) ·
-[LPC style guide](https://lpc.opengameart.org/static/LPC-Style-Guide/build/styleguide.html) ·
-[iso pixel art fundamentals](https://pixelparmesan.com/fundamentals-of-isometric-pixel-art/) ·
-[Slynyrd pixelblog (iso)](https://www.slynyrd.com/blog/2022/11/28/pixelblog-41-isometric-pixel-art) ·
-[enemy attacks and telegraphing](https://gamedeveloper.com/design/enemy-attacks-and-telegraphing) ·
-[telegraph shape language](https://gamineai.com/blog/enemy-telegraph-shape-language-top-down-boss-fights-fast-visual-consistency-audit-2026) ·
-[readability in ARPGs](https://www.gamedeveloper.com/game-platforms/designing-for-difficulty-readability-in-arpgs).
+## 3. Asset (Blender-first)
 
-From general knowledge of the genre (not from those searches, treat as
-opinion): Stardew-style farm sims keep characters ~16×32 on a 16 px grid with
-flat colour blocks and a dark selective outline; Moonlighter and Eastward use
-more colours but still hard pixel edges and strong silhouettes; Hades-style
-action games colour every telegraph and keep enemy silhouettes distinct from
-the floor.
+- **Blender-first** (`tools/asset-work/...`); Tripo/AssetFurnace chỉ là fallback và mọi chi phí/credit phải được duyệt trước.
+  Không sửa trực tiếp thư mục `game_assets/` (chỉ đọc).
+- **Nhân vật có rig:**
+  - PBR: baseColor (màu gốc có shading, không phải bản repaint phẳng), metallicRoughness/ORM, normal map tangent-space.
+  - Texture 512 px cho hero, 384 px cho NPC/boss (mục tiêu tương lai: KTX2/2K theo tier nếu cần).
+  - LOD chain trong **cùng một GLB**, dùng chung skeleton/clip: LOD0 ≤ 21 600 tam giác, LOD1 ≈ 50%, LOD2 ≈ 20%
+    (đánh dấu `lod: 0/1/2` trong glTF extras). Runtime chọn LOD theo chiều cao trên màn hình × `QualityProfile.lodBias`.
+  - Clip: hero giữ bộ 40 clip game dùng; NPC/boss giữ 18 clip cần thiết (idle/walk/run/talk/work/combat cơ bản + fallback skill).
+  - Mỗi nhân vật cập nhật `assets/runtime/characters/manifest.json` (`bytes`, `sha256`, `clips`, ghi chú nguồn) và phải qua
+    `runtime-assets.test.ts`.
+- **Tĩnh/quái/cảnh:** giữ file gọn (meshopt/WebP khi có thể), không thêm texture thừa; asset mới phải có ghi chú nguồn và
+  kiểm tra kích thước/tam giác. Chân dung dùng ảnh 3D `faceShot` hoặc chữ cái, không dùng pixel portrait.
+- **QA trước khi merge:** `tools/asset-work/characters/batch.py` tự kiểm tra clip/PBR/LOD/tam giác/kích thước và chỉ ghi
+  file sau khi mọi nhân vật trong đợt hợp lệ; soát ảnh trong game (2.5D + 3D) và chạy bench.
 
-## 2. Review of our current assets
+## 4. VFX / thời tiết / UI
 
-Measured on the 1× renders (`characterSprite`, `monsterSprite`).
+- Hiệu ứng đọc theo `ViewProjection` để không lệch khi xoay/zoom/đổi camera; telegraph và vòng chọn giữ quy ước màu hiện có.
+- Thời tiết mưa/tuyết/đêm phải giữ p95 trong ngân sách tier tương ứng; nếu vượt, tối ưu pass tốn kém thay vì tự tắt.
+- HUD là overlay 2D vẽ trên canvas; nhãn tên, thanh máu, bong bóng thoại dùng chiều cao chiếu (`tileToScreenH`/`heightPx`)
+  để khớp mô hình 3D ở cả hai camera.
 
-| Area | Now | Verdict |
-| --- | --- | --- |
-| Grid | Tile 64×32 (2:1). Hero 30×57 px (1.8× tile height). | Good. Matches the 1.5–2× guidance. |
-| Pixel edges | Drawn with vector paths and gradients; edges are anti-aliased, then an outline is stamped. At `PIXEL_SCALE=1` it looks soft up close. | Weak. Not pixel art; curves and gradients blur at small size. |
-| Palette | Free hex per sprite, gradients on slimes, wraiths, golem glows. No shared palette. | Weak. Hard to keep new assets consistent. |
-| Outline | One 1 px dark brown for all (`#1a110c`). | Mixed. Consistent but pure dark; selective, tinted outlines read richer. |
-| Shading | Mostly flat plus a gradient; no fixed light direction. | Weak. Shading differs sprite to sprite. |
-| Silhouettes | NPCs now differ (build, hat, prop). Slime, wolf, frost wolf, ember wolf share silhouettes (tints only). Bone archer and knight share a body. | OK for NPCs, weak for monster families. |
-| Characters | Player + 8 residents with distinct props (0.9). Player has drawn action poses. | Good. Detail at 1× is limited (faces are 2 px eyes). |
-| Telegraphs | Colour by attack type with a sign and name (0.9). | Good. Needs written rules (R7) so new attacks stay consistent. |
-| Animation | Walk 8 frames, idle 1 frame + bob; monsters 4 frames; actions by pose sprites. | Fine. Idle is stiff; monsters have no hurt or attack frames. |
+## 5. Checklist trước khi thêm/sửa asset hoặc hiệu ứng
 
-Automatic snapping does not fix this: downscaling the current sprites to half
-size and quantising to 20 colours (sheet "snapped" in the review canvas)
-loses faces and props. The look has to be **drawn on the grid**, like the
-hand-built samples.
-
-## 3. Rules
-
-**R1 Grid and size.** One art pixel = 2 screen px (today `PIXEL_SCALE` is 1 and sprites are
-drawn at screen resolution; the proposal draws at half resolution and scales 2×). Tile = 32×16 art px (2:1). Native sizes: humans 16×28; small
-monsters 12–18 wide; medium 20–26; large 30–40; bosses 40+. Characters stand
-1.5–2× tile height. Never scale a sprite by a non-integer factor.
-
-**R2 Palette.** One shared palette of at most 48 colours (`docs/palette.md`
-when adopted). A sprite uses at most 16. No gradients, no anti-aliasing, no
-alpha except for glows and shadows.
-
-**R3 Ramps.** Every material is a 3-tone ramp: light, mid, shadow. Light tones
-shift warm (toward yellow), shadows shift cool (toward purple). No pure black
-or pure white; the darkest is a purple-black, the lightest a warm cream.
-
-**R4 Outline and light.** One 1 px outline outside the silhouette, in a darker,
-cooler tint of the neighbouring colour (selective outline), never inside
-except to separate limbs. Light comes from the **top-left**: highlights top
-and left, shadows bottom and right. Every sprite has a 1-tone ground shadow.
-
-**R5 Silhouette.** Each monster family and each resident reads in a flat
-black fill at 1×: different height, width, head shape, or a prop that breaks
-the outline. Tints are for variants of the same family only (frost wolf), not
-for a different threat.
-
-**R6 Animation.** Idle: 2 frames, 0.5 s each. Walk: 4–8 frames driven by
-distance. Attack: anticipation 2–3 frames (≥0.45 s for normal attacks,
-≥0.8 s for heavy ones), strike 1–2 frames, recovery 2 frames. Hit: 2 white
-frames and a 1-px recoil. Death: 3 frames then fade. Keep eyes readable on
-every frame.
-
-**R7 Telegraph language.** Fixed meaning for the whole game:
-red circle = swing; orange circle with crack = slam; yellow line + landing
-circle = leap; pink rectangle = charge; purple line or fan = projectiles;
-violet ring = summon. A telegraph fills toward the moment of impact and
-matches the real hit area. A new attack type needs a new colour **and** shape,
-never a reused one. Enrage raises pulse rate and saturation, never changes the
-colour. No enemy hits without a telegraph.
-
-**R8 Identity of characters.** A resident is recognised by three things:
-silhouette (build, hat, robe), a dominant colour block, and a prop. Two
-residents must not share two of the three. The player is the only one with
-orange hair and a green cape.
-
-**R9 Icons.** 16×16 art px for items and skills, same outline and light rules;
-rarity is shown by the border colour, not by recolouring the icon.
-
-**R10 Files.** Sprites stay in code (`game/sprites.ts`) until a sheet exists;
-real art arrives as Aseprite sheets with tags `idle`, `walk`, `attack`, `hurt`,
-`death` (see `game/anim/aseprite.ts`), 1× PNG with no scaling.
-
-## 4. Review checklist
-
-1. Black-fill test: can you tell it from every other sprite at 1×?
-2. Colour count ≤ 16, all from the shared palette?
-3. Light from top-left, outline selective, ground shadow present?
-4. Integer scale only; no soft edges?
-5. Telegraph colour and shape match R7 and the real hit area?
-6. Eyes and weapon readable in every frame?
-7. Side by side with the hero, is the size class right (R1)?
-
-## 5. Migration plan (if the rules are accepted)
-
-1. Build the shared palette and a sprite helper (shaded ellipse, shaded box,
-   selective outline) in code, as in the review samples.
-2. Redraw in this order: hero, slime, wolf, bat, skeleton (one by one, same
-   helper), then NPCs, then bosses.
-3. Add idle and hurt frames for monsters.
-4. Keep the current art as a quality option (`village-rpg:pref:style`) until
-   the new set is complete.
+1. Có nguồn rõ ràng (Blender-first; ghi chú trong manifest/README) và không đụng `game_assets/`.
+2. Đúng ngân sách tam giác/texture/clip; cập nhật manifest + test asset.
+3. Soát ảnh trước–sau (2.5D mặc định và 3D nếu có liên quan); không hồi quy 2.5D.
+4. `npx tsc --noEmit -p tsconfig.json`, `npx vitest run`, `npm run build:web`.
+5. `npm run bench:render` cho tier bị ảnh hưởng; ghi số vào `PERF_BASELINE.md` nếu là mốc mới.
