@@ -8,7 +8,7 @@ import { buildVillage } from '@starlight/sim/world/world';
 import { Scene3D } from '@starlight/runtime/world3d/scene';
 import type { Anim } from '@starlight/runtime/anim';
 import type { Palette } from '@starlight/runtime/sprites';
-import { gfxTierFrom, setGfxTier } from '@starlight/runtime/quality';
+import { qualityTierFrom, setQualityTier } from '@starlight/runtime/quality';
 import { AIR } from '@starlight/render-babylon/shafts';
 
 const host = document.getElementById('host') as HTMLDivElement;
@@ -18,7 +18,7 @@ const q = new URLSearchParams(location.search);
 async function main(): Promise<void> {
   setElevation(hasHills ? elevationAt : null); // the game does this before it builds the 3D world
   const world = buildVillage();
-  setGfxTier(gfxTierFrom(location.search, null)); // ?gfx=high
+  setQualityTier(qualityTierFrom(location.search, null)); // ?quality=high or legacy ?gfx=high
   // ?air=height,density,extinction,glow,haze tunes the sunbeams' air (high tier)
   const air = (q.get('air') ?? '').split(',');
   (['height', 'density', 'extinction', 'glow', 'haze'] as const).forEach((k, i) => {

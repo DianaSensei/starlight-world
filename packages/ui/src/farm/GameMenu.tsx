@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { GFX_TIER_KEY, RENDER_QUALITIES, type RenderQuality } from '@starlight/runtime/quality';
+import { LEGACY_GFX_KEY, QUALITY_PROFILES, QUALITY_TIERS, QUALITY_TIER_KEY, qualityTierFrom, type QualityTier } from '@starlight/runtime/quality';
 import { chip, ON_FILL } from '../ItemTooltip';
 import { DialogShell } from './DialogShell';
 import { SmallButton } from './FarmHud';
@@ -96,31 +96,30 @@ export function GameMenu(p: {
   onTest(): void;
   onHost?(): void;
   onExit(): void;
-  quality: RenderQuality;
-  onQuality(q: RenderQuality): void;
   toggles: ScreenToggle[];
   onResetLayout(): void;
   footer: string;
 }) {
   const [saved, setSaved] = useState(false);
-  // The high graphics tier is read when the 3D world is built, so the switch is kept for the next load
-  const [high, setHigh] = useState(() => {
+  // The tier is read when the 3D world is built, so a change is saved for the next page load
+  const [tier, setTier] = useState<QualityTier>(() => {
     try {
-      return localStorage.getItem(GFX_TIER_KEY) === 'high';
+      return qualityTierFrom('', localStorage.getItem(QUALITY_TIER_KEY), localStorage.getItem(LEGACY_GFX_KEY));
     } catch {
-      return false;
+      return 'standard';
     }
   });
-  const [highChanged, setHighChanged] = useState(false);
-  const toggleHigh = (): void => {
-    const on = !high;
+  const [tierChanged, setTierChanged] = useState(false);
+  const pickTier = (t: QualityTier): void => {
+    if (t === tier) return;
     try {
-      localStorage.setItem(GFX_TIER_KEY, on ? 'high' : 'standard');
+      localStorage.setItem(QUALITY_TIER_KEY, t);
+      localStorage.removeItem(LEGACY_GFX_KEY);
     } catch {
-      // storage blocked: the switch only lasts as long as the menu
+      // storage blocked: the choice only lasts as long as the menu
     }
-    setHigh(on);
-    setHighChanged(true);
+    setTier(t);
+    setTierChanged(true);
   };
   return (
     <DialogShell center width={660} onClose={p.onClose} label="Menu">
@@ -163,20 +162,16 @@ export function GameMenu(p: {
           {p.tab === 'settings' && (
             <div>
               <div style={heading}>Đồ hoạ</div>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 14 }}>
-                {RENDER_QUALITIES.map((q) => (
-                  <SmallButton key={q.id} primary={p.quality === q.id} onClick={() => p.onQuality(q.id)}>
-                    {p.quality === q.id ? `▸ ${q.name}` : q.name}
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
+                {QUALITY_TIERS.map((id) => (
+                  <SmallButton key={id} primary={tier === id} onClick={() => pickTier(id)}>
+                    {tier === id ? `▸ ${QUALITY_PROFILES[id].name}` : QUALITY_PROFILES[id].name}
                   </SmallButton>
                 ))}
               </div>
-              <button type="button" role="switch" aria-checked={high} onClick={toggleHigh} style={{ ...chip, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '7px 12px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', width: '100%', marginBottom: highChanged ? 4 : 14 }}>
-                <span>
-                  Đồ hoạ cao <span style={{ fontSize: 11, color: '#8f8676' }}>· tia nắng, bóng nét, nhiều đèn · cho máy mạnh</span>
-                </span>
-                <span style={{ minWidth: 34, textAlign: 'center', borderRadius: 9, padding: '1px 8px', fontSize: 11.5, fontWeight: 700, background: high ? '#3f7a4c' : '#4a4237', color: high ? '#eaffea' : '#bfb6a3' }}>{high ? 'Bật' : 'Tắt'}</span>
-              </button>
-              {highChanged && <div style={{ fontSize: 11.5, color: '#8f8676', marginBottom: 14 }}>Tải lại trang để áp dụng.</div>}
+              <div style={{ fontSize: 11.5, color: '#8f8676', marginBottom: 14, lineHeight: 1.5 }}>
+                {tierChanged ? 'Đã lưu lựa chọn. Tải lại trang để áp dụng đồ hoạ mới.' : QUALITY_PROFILES[tier].description}
+              </div>
               <div style={heading}>Hiện trên màn hình</div>
               <div style={{ display: 'grid', gap: 4, marginBottom: 14 }}>
                 {p.toggles.map((t) => (

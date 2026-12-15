@@ -35,7 +35,7 @@ import { addGroundDetail } from './groundDetail';
 import { LightPools } from './pools';
 import { GroundFx } from './groundFx';
 import { budMesh, cattailMesh, flowerMesh, lilyMesh, pebbleMesh, reedMesh, tuftMesh } from './meadow';
-import { gfxTier, liteMode, scale3d } from '../quality';
+import { qualityProfile, scale3d } from '../quality';
 import { buildDecor, type Duck } from './decor';
 import { setKit } from './ctx';
 import { Farm3D } from './farm';
@@ -86,7 +86,7 @@ let MAX_LIGHTS = 4;
  * the old one, hence the gain.
  */
 let CLUSTERED = false;
-const CLUSTER_LIGHTS = 32;
+let CLUSTER_COUNT = 0;
 const CLUSTER_GAIN = 2.2;
 /** How much of each light bounces off a surface as shine (1 is the engine's own, which looked like wet plastic). */
 const SHEEN = 0.12;
@@ -282,7 +282,7 @@ export class Scene3D {
       const c = new ClusteredLightContainer('lanterns', [], stage.scene);
       if (c.isSupported) {
         this.cluster = c;
-        MAX_LIGHTS = CLUSTER_LIGHTS;
+        MAX_LIGHTS = CLUSTER_COUNT;
       } else c.dispose();
     }
     for (let i = 0; i < MAX_LIGHTS; i++) {
@@ -301,7 +301,8 @@ export class Scene3D {
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
     host.appendChild(canvas);
     const { engine, backend } = await createEngine(canvas, wishFromQuery(location.search));
-    const dpr = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1);
+    const profile = qualityProfile();
+    const dpr = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1, profile);
     engine.setHardwareScalingLevel(1 / dpr);
     let lost = false;
     canvas.addEventListener('webglcontextlost', () => (lost = true));
@@ -317,23 +318,21 @@ export class Scene3D {
       ip.exposure = 0.96;
       // the sun, the fill and the sky take three of the lights a material can use
       setMaxLights(backend === 'webgpu' ? 8 : 7);
-      MAX_LIGHTS = (backend === 'webgpu' ? 8 : 7) - 3;
+      MAX_LIGHTS = Math.min(profile.pointLights, (backend === 'webgpu' ? 8 : 7) - 3);
       const kit = createKit(scene, stage.shadows);
       setKit(kit);
-      const lite = liteMode();
-      const high = gfxTier() === 'high';
       const ask = new URLSearchParams(location.search);
-      // the high tier: four times the shadow texels, so a fence or a branch keeps its shape, filtered more softly
-      stage.shadows.mapSize = lite ? 1024 : high ? 4096 : 2048;
-      if (high) stage.shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
+      stage.shadows.mapSize = profile.shadowMapSize;
+      if (profile.shadowHighQuality) stage.shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
       // The models must never hold the 3D world back: wait for them a while, then go on without.
       await Promise.race([Promise.all([loadWorldModels(kit), loadFigures(kit)]), new Promise((r) => setTimeout(r, 12_000))]);
       // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
       await new Promise<void>((r) => setTimeout(r, 50));
-      CLUSTERED = high && ask.get('lanterns') !== 'near';
+      CLUSTERED = profile.clusterLights > 0 && ask.get('lanterns') !== 'near';
+      CLUSTER_COUNT = profile.clusterLights;
       const s = new Scene3D(canvas, stage, kit, backend, world);
       // the high tier ages the props' surfaces (?wear=0 to compare); the shader is written for WebGL only
-      if (high && backend !== 'webgpu' && ask.get('wear') !== '0') {
+      if (profile.wear && backend !== 'webgpu' && ask.get('wear') !== '0') {
         WEAR.amount = Number(ask.get('wear') ?? 1) || 1;
         setWearGround(scene, world.width, world.height, elevationAt);
         s.surfaces.wear = true;
@@ -344,15 +343,14 @@ export class Scene3D {
       if (ask.get('post') !== 'off') {
         s.post = createPost(scene, stage.camera, {
           exposure: 0.96,
-          lite,
+          lite: profile.id === 'lite',
           fxaa: dpr < 1.5,
-          // the high tier: multisampled edges and a light sharpen in place of FXAA's blur, and sunbeams (?shafts=off to compare)
-          msaa: high ? 4 : 1,
-          sharpen: high ? 0.32 : 0,
-          shafts: high && ask.get('shafts') !== 'off' ? { shadows: stage.shadows, sun: stage.sun } : null,
+          msaa: profile.msaa,
+          sharpen: profile.sharpen,
+          shafts: profile.shafts && ask.get('shafts') !== 'off' ? { shadows: stage.shadows, sun: stage.sun } : null,
         });
       }
-      s.post?.setExtras(s.extras);
+      s.forceExtras(profile.extras);
       sliceStart = performance.now();
       await pause(true);
       await s.buildGround();
@@ -459,7 +457,7 @@ export class Scene3D {
     }
     const tex = canvasTexture(scene, painted);
     // the ground is seen at a slant: anisotropic sampling keeps it sharp toward the top of the screen
-    tex.anisotropicFilteringLevel = gfxTier() === 'high' ? 16 : 4;
+    tex.anisotropicFilteringLevel = qualityProfile().anisotropic;
     this.groundTex = tex;
     this.groundRev = w.groundRev ?? 0;
     const mat = this.kit.palette.flat(0xffffff, 1);
@@ -1103,7 +1101,7 @@ export class Scene3D {
   resize(): void {
     const host = this.canvas.parentElement;
     if (host) {
-      const r = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1);
+      const r = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1, qualityProfile());
       this.stage.engine.setHardwareScalingLevel(1 / r);
     }
     this.stage.engine.resize();

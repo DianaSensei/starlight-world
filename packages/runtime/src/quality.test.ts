@@ -1,31 +1,78 @@
-import { describe, expect, it } from 'vitest';
-import { gfxTier, gfxTierFrom, isSafari, liteByDefault, liteMode, scale3d, setGfxTier, setLiteMode } from './quality';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  QUALITY_PROFILES,
+  QUALITY_TIERS,
+  isQualityTier,
+  isSafari,
+  liteByDefault,
+  liteMode,
+  qualityProfile,
+  qualityTier,
+  qualityTierFrom,
+  scale3d,
+  setLiteMode,
+  setQualityTier,
+} from './quality';
+
+afterEach(() => {
+  setLiteMode(false);
+  setQualityTier('standard');
+});
+
+describe('profiles', () => {
+  it('lists four tiers cheapest to best with complete profiles', () => {
+    expect([...QUALITY_TIERS]).toEqual(['lite', 'standard', 'high', 'ultra']);
+    for (const tier of QUALITY_TIERS) {
+      expect(QUALITY_PROFILES[tier].id).toBe(tier);
+      expect(QUALITY_PROFILES[tier].name.length).toBeGreaterThan(0);
+    }
+    expect(QUALITY_PROFILES.high.msaa).toBe(4);
+    expect(QUALITY_PROFILES.high.shadowMapSize).toBe(4096);
+    expect(QUALITY_PROFILES.high.clusterLights).toBe(32);
+    expect(QUALITY_PROFILES.ultra.clusterLights).toBeGreaterThan(QUALITY_PROFILES.high.clusterLights);
+    expect(QUALITY_PROFILES.standard.extras).toBe(2);
+    expect(QUALITY_PROFILES.standard.shafts).toBe(false);
+    expect(QUALITY_PROFILES.lite.extras).toBe(0);
+  });
+});
 
 describe('scale3d', () => {
   it('keeps the screen ratio for a normal window and lowers it for a huge Retina one', () => {
-    expect(scale3d(1100, 700, 2)).toBe(2);
-    expect(scale3d(1100, 700, 1)).toBe(1);
-    const big = scale3d(2000, 1154, 2);
+    const standard = QUALITY_PROFILES.standard;
+    expect(scale3d(1100, 700, 2, standard)).toBe(2);
+    expect(scale3d(1100, 700, 1, standard)).toBe(1);
+    const big = scale3d(2000, 1154, 2, standard);
     expect(big).toBeGreaterThan(1.1);
     expect(big).toBeLessThan(1.3);
-    expect(2000 * 1154 * big * big).toBeLessThanOrEqual(3_200_000 * 1.01);
+    expect(2000 * 1154 * big * big).toBeLessThanOrEqual(standard.maxPixels * 1.01);
   });
   it('never goes below 1', () => {
-    expect(scale3d(6000, 4000, 2)).toBe(1);
+    expect(scale3d(6000, 4000, 2, QUALITY_PROFILES.standard)).toBe(1);
+  });
+  it('gives ultra a larger pixel budget than high', () => {
+    expect(QUALITY_PROFILES.ultra.maxPixels).toBeGreaterThan(QUALITY_PROFILES.high.maxPixels);
   });
 });
 
 describe('lite mode', () => {
-  it('is off by default and the lite scale is 1', () => {
+  it('is the lite profile and its scale is 1', () => {
+    setQualityTier('standard');
     setLiteMode(false);
     expect(liteMode()).toBe(false);
-    expect(scale3d(1100, 700, 2, true)).toBe(1);
+    expect(qualityTier()).toBe('standard');
+    expect(scale3d(1100, 700, 2, QUALITY_PROFILES.lite)).toBe(1);
     expect(scale3d(1100, 700, 2)).toBe(2);
   });
-  it('lowers the scale to 1 when switched on', () => {
+  it('forces the lite profile while keeping the saved tier for when it is released', () => {
+    setQualityTier('high');
     setLiteMode(true);
+    expect(liteMode()).toBe(true);
+    expect(qualityTier()).toBe('lite');
+    expect(qualityProfile().id).toBe('lite');
     expect(scale3d(1100, 700, 2)).toBe(1);
     setLiteMode(false);
+    expect(qualityTier()).toBe('high');
+    expect(liteMode()).toBe(false);
   });
 });
 
@@ -50,22 +97,23 @@ describe('Safari detection', () => {
   });
 });
 
-describe('graphics tier', () => {
-  it('takes the address first, then the saved switch, and is standard otherwise', () => {
-    expect(gfxTierFrom('?gfx=high', null)).toBe('high');
-    expect(gfxTierFrom('?gfx=standard', 'high')).toBe('standard');
-    expect(gfxTierFrom('', 'high')).toBe('high');
-    expect(gfxTierFrom('?gfx=ultra', null)).toBe('standard');
-    expect(gfxTierFrom('', 'junk')).toBe('standard');
+describe('quality tier resolution', () => {
+  it('takes the address first, then the stored tier, then the old gfx key, and is standard otherwise', () => {
+    expect(qualityTierFrom('?quality=ultra', null)).toBe('ultra');
+    expect(qualityTierFrom('?quality=lite', 'high')).toBe('lite');
+    expect(qualityTierFrom('?gfx=high', null)).toBe('high');
+    expect(qualityTierFrom('?quality=high&gfx=standard', null)).toBe('high');
+    expect(qualityTierFrom('', 'high')).toBe('high');
+    expect(qualityTierFrom('', null, 'high')).toBe('high');
+    expect(qualityTierFrom('', 'lite', 'high')).toBe('lite');
+    expect(qualityTierFrom('?quality=ultra', 'high', 'standard')).toBe('ultra');
+    expect(qualityTierFrom('?quality=junk', null)).toBe('standard');
+    expect(qualityTierFrom('', 'junk')).toBe('standard');
   });
-  it('never runs the high tier on a phone in lite mode', () => {
-    const was = liteMode();
-    setGfxTier('high');
-    setLiteMode(false);
-    expect(gfxTier()).toBe('high');
-    setLiteMode(true);
-    expect(gfxTier()).toBe('standard');
-    setLiteMode(was);
-    setGfxTier('standard');
+  it('recognises only the four tier names', () => {
+    expect(isQualityTier('lite')).toBe(true);
+    expect(isQualityTier('ultra')).toBe(true);
+    expect(isQualityTier('pixel')).toBe(false);
+    expect(isQualityTier(null)).toBe(false);
   });
 });

@@ -7,7 +7,7 @@ import { GameMenu } from './GameMenu';
 afterEach(cleanup);
 
 const nothing = () => {};
-const props = { onClose: nothing, onSave: nothing, onJournal: nothing, onTrade: nothing, onTest: nothing, onExit: nothing, quality: 'sharp' as const, onQuality: nothing, onResetLayout: nothing, footer: '', toggles: [], onTab: nothing };
+const props = { onClose: nothing, onSave: nothing, onJournal: nothing, onTrade: nothing, onTest: nothing, onExit: nothing, onResetLayout: nothing, footer: '', toggles: [], onTab: nothing };
 
 describe('the pause menu', () => {
   it('turns a screen element off from the settings tab', () => {
@@ -16,16 +16,14 @@ describe('the pause menu', () => {
     fireEvent.click(ui.getByRole('switch', { name: /FPS/ }));
     expect(set).toHaveBeenCalledWith(false);
   });
-  it('keeps the high graphics switch for the next load', () => {
+  it('keeps the chosen graphics tier for the next load', () => {
+    localStorage.removeItem('starlight-world:quality-tier');
     localStorage.removeItem('starlight-world:gfx');
     const ui = render(createElement(GameMenu, { ...props, tab: 'settings' }));
-    const sw = ui.getByRole('switch', { name: /Đồ hoạ cao/ });
-    expect(sw.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(sw);
-    expect(localStorage.getItem('starlight-world:gfx')).toBe('high');
-    expect(sw.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(ui.getByRole('button', { name: 'Cao' }));
+    expect(localStorage.getItem('starlight-world:quality-tier')).toBe('high');
     expect(ui.queryByText(/Tải lại trang/)).not.toBeNull();
-    localStorage.removeItem('starlight-world:gfx');
+    localStorage.removeItem('starlight-world:quality-tier');
   });
   it('offers the host tools only to the host', () => {
     expect(render(createElement(GameMenu, { ...props, tab: 'game' })).queryByText(/Chủ phòng/)).toBeNull();
