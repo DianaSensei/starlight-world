@@ -10,8 +10,8 @@ import { sideOf } from '@starlight/sim/world/iso';
 
 /** Residents stroll, slower than the player. */
 const NPC_SPEED = 1.7;
-/** A resident waits while the player stands this close, so they can be caught for a chat. */
-const PAUSE_RANGE = 1.8;
+/** A resident waits while the player stands this close, so they can be caught for a chat. A little past the talking distance (2.2 in GameCanvas), so whoever is in reach to talk has them wait. */
+export const PAUSE_RANGE = 2.4;
 /** They do not wait for ever: after this many seconds they go on with their day. */
 const WAIT_MAX = 4;
 /** How fast a resident gets up to speed, tiles/s². */
@@ -28,9 +28,10 @@ export function placeAt(r: ResidentDef, hour: number): keyof ResidentDef["places
 /**
  * Moves NPCs along their daily schedule. Called every frame; on the first
  * call (and after a long jump of the clock) residents appear at their current
- * place instead of walking across the map.
+ * place instead of walking across the map. `talkingTo` is the resident the
+ * player is in a conversation with: they stay put, facing the player, until it ends.
  */
-export function stepNpcs(world: World, content: Content, gameMs: number, player: Vec2, dt: number, story?: VillageState): void {
+export function stepNpcs(world: World, content: Content, gameMs: number, player: Vec2, dt: number, story?: VillageState, talkingTo?: string | null): void {
   const hour = timeOf(gameMs, content.rules).hour;
   for (const n of world.npcs) {
     const r = content.residentById.get(n.id);
@@ -56,7 +57,13 @@ export function stepNpcs(world: World, content: Content, gameMs: number, player:
     const startY = n.y;
     const near = Math.hypot(player.x - n.x, player.y - n.y) < PAUSE_RANGE;
     n.waited = near ? (n.waited ?? 0) + dt : 0;
-    const wait = near && n.waited < WAIT_MAX;
+    // Nobody walks off in the middle of a conversation; WAIT_MAX only lets them go on when the player merely stands by.
+    const talking = n.id === talkingTo;
+    const wait = talking || (near && n.waited < WAIT_MAX);
+    if (talking) {
+      const side = sideOf(player.x - n.x, player.y - n.y);
+      if (Math.abs(side) > 0.05) n.facing = side > 0 ? 1 : -1;
+    }
     n.pace = wait || !n.path?.length ? 0 : Math.min(NPC_SPEED, (n.pace ?? 0) + NPC_ACCEL * dt);
     let move = n.pace * dt;
     const wanted = move;

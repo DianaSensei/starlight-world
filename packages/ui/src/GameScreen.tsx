@@ -662,6 +662,8 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     [gen, update, village],
   );
 
+  /** The resident whose story scene is open, so they wait while it plays (see GameCanvas `talkingTo`). */
+  const sceneNpc = useRef<string | null>(null);
   const onTalk = useCallback(
     (npc: Npc) => {
       if (genRef.current !== gen) return;
@@ -671,6 +673,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       closeDialogs();
       const v = village.get();
       const sc = v && sceneFor(v, npc.id, CONTENT);
+      sceneNpc.current = sc ? npc.id : null;
       if (sc) return setScene(sc.id);
       setNpcTalk({ id: npc.id, line: said && said.type === 'talked' ? said.line : '' });
     },
@@ -914,6 +917,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         onPosition={network ? onPosition : undefined}
         othersRef={network ? othersRef : undefined}
         onTalk={onTalk}
+        talkingTo={npcTalk?.id ?? (scene ? sceneNpc.current : null)}
         farmRef={village.farmRef}
         onFarmTile={onFarmTile}
         onGather={onGather}

@@ -147,6 +147,8 @@ interface Props {
   onPosition?(pos: Vec2): void;
   onMoved(pos: Vec2): void;
   onTalk(npc: Npc): void;
+  /** The resident the player is talking to now (their dialog or story scene is open): they wait instead of walking on. */
+  talkingTo?: string | null;
 }
 
 /** How tall each workshop's model stands (as built in world3d/props.ts), for pointing at it; others count as 1.6. */
@@ -159,15 +161,15 @@ const BUILDING_FILL: Partial<Record<string, number>> = { well: 0.65 };
  * state is only touched on discrete events (stopped moving, picked up loot,
  * talked to someone) so a 60 fps loop never re-renders the React tree.
  */
-export function GameCanvas({ world, initialPos, keysRef, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge, onGather }: Props) {
+export function GameCanvas({ world, initialPos, keysRef, showTimers = true, quality: qualityMode = 'sharp', fxRef, farmRef, othersRef, playerName, onPosition, onFarmTile, isInteractive, onHoverTile, onMoved, onTalk, talkingTo, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge, onGather }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const host3dRef = useRef<HTMLDivElement>(null);
   /** null: the 3D world is up. '': loading. Anything else: why it is not running. */
   const [cover, setCover] = useState<string | null>('');
   const retryRef = useRef<() => void>(() => {});
   // Latest props for the loop without restarting it.
-  const live = useRef({ onGather, onPosition, onMoved, onTalk, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge });
-  live.current = { onGather, onPosition, onMoved, onTalk, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge };
+  const live = useRef({ onGather, onPosition, onMoved, onTalk, talkingTo, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge });
+  live.current = { onGather, onPosition, onMoved, onTalk, talkingTo, showTimers, onFarmTile, onHoverTile, isInteractive, qualityMode, onHurt, onDefeat, onVisit, onSkill, onChest, onPlaceNode, placing, onPlace, onPlaceCheck, onExplore, onDodge };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -1737,7 +1739,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
           }
         }
       }
-      if (farm) stepNpcs(world, farm.content, farm.village.gameMs, player, dt, farm.village);
+      if (farm) stepNpcs(world, farm.content, farm.village.gameMs, player, dt, farm.village, live.current.talkingTo);
       if (farm) {
         chests.update(dt, player);
         field.update(dt, player, monsterEnv);
