@@ -1,8 +1,8 @@
 # Starlight World
 
-Village RPG: a 2.5D/3D village life-sim with a long story ("Khế ước mười hai cổng"). It runs in any browser and also ships as a plugin (`village-rpg`) for the DevTool app.
+Village RPG: a 2.5D/3D village life-sim with a long story ("Khế ước mười hai cổng") that runs in desktop browsers.
 
-Status: repository scaffold. Game code, content and docs are being moved in from `DianaSensei/developer-desktop-miniapp` (`plugins/village-rpg`), history preserved. See `docs/MIGRATION_PLAN.md`.
+The game moved here from `DianaSensei/developer-desktop-miniapp` (`plugins/village-rpg`), history preserved. The DevTool plugin build was removed on 2026-12-16; only the browser build remains. See `docs/MIGRATION_PLAN.md` for the move.
 
 ## Layout
 
@@ -10,17 +10,16 @@ Status: repository scaffold. Game code, content and docs are being moved in from
 | --- | --- |
 | `packages/sim` | Rules engine, pure TypeScript, no DOM |
 | `packages/content` | Story and game data (JSON), schema and validator |
-| `packages/runtime` | Canvas 2D renderer, Babylon.js 3D world (`world3d/`), loaders |
+| `packages/runtime` | Babylon.js 3D world (`world3d/`), 2D overlay/HUD effects, loaders |
 | `packages/ui` | React HUD and panels |
-| `packages/platform` | Storage/HTTP interface and adapters (browser, DevTool plugin) |
+| `packages/platform` | Storage/HTTP browser adapter |
 | `apps/web` | Standalone browser/desktop build |
-| `apps/devtool-plugin` | DevTool plugin shell (id `starlight-world`) |
 | `apps/server` | Reference online server (runs `sim`) |
 | `assets/runtime` | Optimized GLB the game loads (Git LFS) |
 | `assets/pipeline` | Model pipeline scripts, briefs, `SOURCES.md` |
 | `docs` | Story bible, art/UI rules, plans |
 
-Boundaries: `sim` and `content` never import `runtime`/`ui`/DOM; `runtime` and `ui` reach the host only through `platform`.
+Boundaries: `sim` and `content` never import `runtime`/`ui`/DOM; `runtime` and `ui` reach storage/HTTP through `platform`.
 
 ## Licenses
 

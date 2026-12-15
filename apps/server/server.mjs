@@ -124,8 +124,8 @@ export function createServer({ dataFile = null, now = () => Date.now() } = {}) {
   const send = (res, status, body) => {
     res.writeHead(status, {
       'Content-Type': 'application/json',
-      // The desktop app goes through tauri-plugin-http (no CORS); these headers
-      // only matter when the plugin runs in DevTool's web build (`npm run dev`).
+      // The browser build calls this reference server from another origin, so
+      // online play in `apps/web` needs these headers.
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',

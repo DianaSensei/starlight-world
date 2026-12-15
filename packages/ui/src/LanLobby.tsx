@@ -13,7 +13,7 @@ const DEFAULT_URL = `ws://${typeof location !== 'undefined' && location.hostname
 const SPAWN = { x: 12, y: 14 };
 
 const browserSocket: SocketFactory = (url) => {
-  if (typeof WebSocket === 'undefined') throw new Error('This environment cannot open WebSockets (the DevTool plugin cannot yet; use the web version).');
+  if (typeof WebSocket === 'undefined') throw new Error('This environment cannot open WebSockets.');
   return new WebSocket(url) as never;
 };
 

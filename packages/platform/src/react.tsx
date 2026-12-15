@@ -9,14 +9,14 @@ export function PlatformProvider({ sdk, children }: { sdk: PlatformSdk; children
   return createElement(Ctx.Provider, { value: sdk }, children);
 }
 
-/** Same name as the DevTool hook so game code keeps `import { usePluginSdk } from '@/platform'`. */
+/** Reads the browser SDK provided at the root of the app. */
 export function usePluginSdk(): PlatformSdk {
   const sdk = useContext(Ctx);
   if (!sdk) throw new Error('usePluginSdk: wrap the game in <PlatformProvider sdk={...}>');
   return sdk;
 }
 
-/** Persisted state (JSON in sdk.storage). Same call shape as DevTool's usePluginState. */
+/** Persisted state (JSON in sdk.storage). */
 export function usePluginState<T>(
   sdk: PlatformSdk,
   key: string,

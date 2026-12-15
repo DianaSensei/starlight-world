@@ -131,8 +131,8 @@ export function VillageRpg() {
       const base = normalizeServerUrl(url);
       if (!hostAllowed([...manifest.hosts], base)) {
         throw new Error(
-          `"${new URL(base).hostname}" is not in this plugin's allowed hosts (${[...manifest.hosts].join(', ')}). ` +
-            'Add it to "hosts" in manifest.plugin.json and release a new version.',
+          `"${new URL(base).hostname}" is not in the allowed hosts (${[...manifest.hosts].join(', ')}). ` +
+            'Add it to "hosts" in packages/ui/src/gameInfo.ts and rebuild.',
         );
       }
       setServerUrl(base);

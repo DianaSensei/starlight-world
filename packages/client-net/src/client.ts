@@ -2,7 +2,7 @@
  * Client side of the Starlight protocol: connects, keeps the latest server
  * state, queues commands until the server answers, and smooths other
  * players. Transport-agnostic (a socket factory is injected) so it is tested
- * without a network and can run in a browser, the DevTool plugin or Node.
+ * without a network and can run in a browser or Node.
  *
  * Reconnects with backoff after a dropped connection and asks the server for
  * the same player back (a resume key). Not yet: client-side prediction of movement.
