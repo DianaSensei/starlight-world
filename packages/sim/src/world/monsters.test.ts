@@ -146,11 +146,13 @@ describe('monster field', () => {
   });
 
   it('a monster already fighting keeps after a player on the bridge, but one at rest is not woken from there', () => {
-    const y = Array.from({ length: 60 }, (_, i) => i + 2).find((t) => [1, 2, 3, 4].every((dx) => walkable(world, world.wildsX + dx, t)))!;
+    // The river runs just inside the wilds edge, so the open bank on the far side starts a couple of tiles in.
+    const y = Array.from({ length: 60 }, (_, i) => i + 2).find((t) => [2, 3, 4, 5, 6].every((dx) => walkable(world, world.wildsX + dx, t)))!;
+    expect(y).toBeDefined();
     const bank = { x: world.wildsX - 2, y };
     const f = field();
-    const fighting = f.spawnAt('wolf', world.wildsX + 2, y)!;
-    const resting = f.spawnAt('wolf', world.wildsX + 3, y)!;
+    const fighting = f.spawnAt('wolf', world.wildsX + 3, y)!;
+    const resting = f.spawnAt('wolf', world.wildsX + 4, y)!;
     resting.state = 'idle';
     run(f, env(), 0.5, bank);
     expect(fighting.state).not.toBe('idle');
