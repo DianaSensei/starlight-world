@@ -1,0 +1,156 @@
+{
+ "characters": {
+  "Ayla": {
+   "mode": "raw",
+   "source": "character-design/10-ayla/3d/Ayla_full.glb"
+  },
+  "BogMatron": {
+   "mode": "raw",
+   "source": "character-design/creatures/b02-bog-matron/3d/BogMatron_full.glb"
+  },
+  "Borra": {
+   "mode": "raw",
+   "source": "character-design/24-borra/3d/Borra_full.glb"
+  },
+  "Bram": {
+   "mode": "raw",
+   "source": "character-design/26-bram/3d/Bram_full.glb"
+  },
+  "ChuVuon": {
+   "mode": "raw",
+   "source": "character-design/31-chu-vuon/3d/ChuVuon.glb"
+  },
+  "Elric": {
+   "mode": "raw",
+   "source": "character-design/11-elric/3d/Elric_full.glb"
+  },
+  "EmberEater": {
+   "mode": "raw",
+   "source": "character-design/creatures/b01-ember-eater/3d/EmberEater_full.glb"
+  },
+  "Haldren": {
+   "mode": "raw",
+   "source": "character-design/09-haldren/3d/Haldren.glb"
+  },
+  "Hero_f": {
+   "mode": "inject",
+   "source": "character-design/02a-hero-f/3d/Hero_f.glb"
+  },
+  "Hero_m": {
+   "mode": "inject",
+   "source": "character-design/02b-hero-m/3d/Hero_m.glb"
+  },
+  "Ilva": {
+   "mode": "raw",
+   "source": "character-design/08-ilva/3d/Ilva_full.glb"
+  },
+  "Isolde": {
+   "mode": "raw",
+   "source": "character-design/04-isolde/3d/Isolde_full.glb"
+  },
+  "Kael": {
+   "mode": "raw",
+   "source": "character-design/06a-kael/3d/Kael_full.glb"
+  },
+  "Kalrath": {
+   "mode": "raw",
+   "source": "character-design/creatures/g04-kalrath/3d/Kalrath2_full.glb"
+  },
+  "Lira": {
+   "mode": "raw",
+   "source": "character-design/01-lira/3d/Lira_full.glb"
+  },
+  "Marta": {
+   "mode": "raw",
+   "source": "character-design/29-marta/3d/Marta_full.glb"
+  },
+  "Mira": {
+   "mode": "raw",
+   "source": "character-design/20-mira/3d/Mira_full.glb"
+  },
+  "Neris": {
+   "mode": "raw",
+   "source": "character-design/12-neris/3d/Neris_full.glb"
+  },
+  "Orrin": {
+   "mode": "raw",
+   "source": "character-design/21-orrin/3d/Orrin_full.glb"
+  },
+  "Ovan": {
+   "mode": "raw",
+   "source": "character-design/15-ovan/3d/Ovan.glb"
+  },
+  "Pell": {
+   "mode": "raw",
+   "source": "character-design/23-pell/3d/Pell_full.glb"
+  },
+  "Pip": {
+   "mode": "raw",
+   "source": "character-design/28-pip/3d/Pip_full.glb"
+  },
+  "Rook": {
+   "mode": "raw",
+   "source": "character-design/03-rook/3d/Rook_full.glb"
+  },
+  "Sera": {
+   "mode": "raw",
+   "source": "character-design/27-sera/3d/Sera_full.glb"
+  },
+  "Skadira": {
+   "mode": "raw",
+   "source": "character-design/13-skadira/3d/Skadira_full.glb"
+  },
+  "ThanhVe": {
+   "mode": "raw",
+   "source": "character-design/40-thanh-ve/3d/ThanhVe.glb"
+  },
+  "Thessa": {
+   "mode": "raw",
+   "source": "character-design/25-thessa/3d/Thessa_full.glb"
+  },
+  "TiNan": {
+   "mode": "raw",
+   "source": "character-design/43-ti-nan/3d/TiNan.glb"
+  },
+  "Tor": {
+   "mode": "raw",
+   "source": "character-design/22-tor/3d/Tor_full.glb"
+  },
+  "Valdor": {
+   "mode": "raw",
+   "source": "character-design/05a-valdor/3d/Valdor_full.glb"
+  },
+  "ValdorYoung": {
+   "mode": "raw",
+   "source": "character-design/05b-valdor-young/3d/ValdorYoung.glb"
+  },
+  "VuaGia": {
+   "mode": "raw",
+   "source": "character-design/33-vua-gia/3d/VuaGia_full.glb"
+  },
+  "Zahir": {
+   "mode": "raw",
+   "source": "character-design/30-zahir/3d/Zahir_full.glb"
+  },
+  "CinderLord": {
+   "mode": "runtime",
+   "source": ""
+  },
+  "CragTitan": {
+   "mode": "runtime",
+   "source": ""
+  },
+  "FrostQueen": {
+   "mode": "runtime",
+   "source": ""
+  },
+  "SlimeKing": {
+   "mode": "runtime",
+   "source": ""
+  },
+  "Lira_ghost": {
+   "mode": "runtime",
+   "source": ""
+  }
+ }
+}
