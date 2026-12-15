@@ -36,6 +36,30 @@ export function isoPose(tx: number, ty: number, eh: number, turn: number): IsoPo
   };
 }
 
+/** Near and far planes of the 3D orbit camera, world units. */
+export const ORBIT_NEAR = 0.25;
+export const ORBIT_FAR = 500;
+
+/** The 3D camera's orbit around its target: angles in radians, distance in world units, vertical field of view. */
+export interface CameraOrbit {
+  yaw: number;
+  pitch: number;
+  distance: number;
+  fov: number;
+}
+
+/**
+ * Where the 3D orbit camera stands and what it looks at, for a target on the ground at tile (tx, ty) with ground height
+ * `eh`. The stage aims the Babylon camera with it and the overlays project with the same pose, so they cannot drift apart.
+ */
+export function orbitPose(tx: number, ty: number, eh: number, o: Omit<CameraOrbit, 'fov'>): IsoPose {
+  const cp = Math.cos(o.pitch);
+  return {
+    position: { x: tx + cp * Math.cos(o.yaw) * o.distance, y: eh + Math.sin(o.pitch) * o.distance, z: ty + cp * Math.sin(o.yaw) * o.distance },
+    target: { x: tx, y: eh, z: ty },
+  };
+}
+
 /** Half the visible width in world units (the Pixi camera's `orthographicSize`). */
 export function isoHalfWidth(cssWidth: number, zoom: number): number {
   return cssWidth / 2 / PX / zoom;

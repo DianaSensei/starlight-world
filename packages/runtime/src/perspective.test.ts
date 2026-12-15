@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { createStage } from '@starlight/render-babylon/stage';
+import { groundHeight } from '@starlight/sim/world/iso';
 import { CAM3D, PerspectiveProjection } from './perspective';
 
 function make(): PerspectiveProjection {
@@ -12,8 +16,32 @@ describe('PerspectiveProjection', () => {
   it('projects the followed tile to the centre of the screen', () => {
     const p = make();
     const s = p.tileToScreen(10, 20);
-    expect(Math.abs(s.x)).toBeLessThan(1e-6);
-    expect(Math.abs(s.y)).toBeLessThan(1e-6);
+    // Babylon's matrices are 32-bit floats: a thousandth of a pixel is far below anything drawn.
+    expect(Math.abs(s.x)).toBeLessThan(1e-3);
+    expect(Math.abs(s.y)).toBeLessThan(1e-3);
+  });
+  it('puts labels exactly where the Babylon camera aimed by the stage draws the world', () => {
+    const engine = new NullEngine({ renderWidth: 1200, renderHeight: 700, textureSize: 256, deterministicLockstep: false, lockstepMaxSteps: 1 });
+    const stage = createStage(engine);
+    const p = new PerspectiveProjection();
+    p.setViewport(1200, 700);
+    p.snap(12.5, 30.25);
+    p.yaw = 2.1;
+    p.pitch = 0.8;
+    p.distance = 22;
+    stage.setView(p.targetX, p.targetY, { groundHeight: groundHeight(p.targetX, p.targetY), orbit: { yaw: p.yaw, pitch: p.pitch, distance: p.distance, fov: CAM3D.fov } });
+    stage.scene.onBeforeRenderObservable.notifyObservers(stage.scene);
+    const cam = stage.camera;
+    const transform = cam.getViewMatrix(true).multiply(cam.getProjectionMatrix(true));
+    const viewport = cam.viewport.toGlobal(1200, 700);
+    for (const [x, y, h] of [[12.5, 30.25, 0], [15, 28, 1.7], [8, 33, 0]] as const) {
+      const real = Vector3.Project(new Vector3(x, groundHeight(x, y) + h, y), Matrix.Identity(), transform, viewport);
+      const ours = p.tileToScreenH(x, y, h);
+      expect(ours.x).toBeCloseTo(real.x - 600, 2);
+      expect(ours.y).toBeCloseTo(real.y - 350, 2);
+    }
+    stage.dispose();
+    engine.dispose();
   });
   it('round-trips a tile through screen and back (flat ground)', () => {
     const p = make();
