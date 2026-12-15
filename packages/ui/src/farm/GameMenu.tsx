@@ -94,9 +94,6 @@ export function GameMenu(p: {
   onJournal(): void;
   onTrade(): void;
   onTest(): void;
-  onUpdate(): void;
-  /** A newer version than the one running, when known. */
-  latest?: string;
   onHost?(): void;
   onExit(): void;
   quality: RenderQuality;
@@ -154,9 +151,6 @@ export function GameMenu(p: {
               </Item>
               <Item onClick={p.onUnstuck} hint="về giữa làng">
                 Thoát kẹt
-              </Item>
-              <Item onClick={p.onUpdate} hint="U">
-                {p.latest ? `Cập nhật lên ${p.latest}` : 'Kiểm tra cập nhật'}
               </Item>
               <Item onClick={p.onTest} hint="P">
                 Thử nghiệm: tăng tốc thời gian
