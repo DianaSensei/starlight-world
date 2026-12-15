@@ -41,11 +41,12 @@ describe('a resident on the move', () => {
     const lira = world.npcs.find((n) => n.id === 'lira')!;
     const at = (hour: number) => (hour - 6) * 60_000; // one game hour a real minute
     const far = { x: 60, y: 60 };
-    stepNpcs(world, C, at(8), far, 0.1);
+    stepNpcs(world, C, at(11.5), far, 0.1);
     const spot = { x: lira.x, y: lira.y };
-    stepNpcs(world, C, at(13), { ...spot }, 0.1);
+    // Market time comes less than an hour later: she sets off on foot.
+    stepNpcs(world, C, at(12.2), { ...spot }, 0.1);
     expect(Math.hypot(lira.x - spot.x, lira.y - spot.y)).toBeLessThan(0.05);
-    for (let i = 0; i < 80; i++) stepNpcs(world, C, at(13), { ...spot }, 0.1);
+    for (let i = 0; i < 80; i++) stepNpcs(world, C, at(12.2), { ...spot }, 0.1);
     expect(Math.hypot(lira.x - spot.x, lira.y - spot.y)).toBeGreaterThan(1);
   });
 });
