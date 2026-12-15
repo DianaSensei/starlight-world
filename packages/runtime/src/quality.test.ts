@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafari, liteByDefault, liteMode, scale3d, setLiteMode } from './quality';
+import { gfxTier, gfxTierFrom, isSafari, liteByDefault, liteMode, scale3d, setGfxTier, setLiteMode } from './quality';
 
 describe('scale3d', () => {
   it('keeps the screen ratio for a normal window and lowers it for a huge Retina one', () => {
@@ -47,5 +47,25 @@ describe('Safari detection', () => {
     expect(liteByDefault(safari, 'full')).toBe(false);
     expect(liteByDefault(chrome, null)).toBe(false);
     expect(liteByDefault(chrome, 'lite')).toBe(true);
+  });
+});
+
+describe('graphics tier', () => {
+  it('takes the address first, then the saved switch, and is standard otherwise', () => {
+    expect(gfxTierFrom('?gfx=high', null)).toBe('high');
+    expect(gfxTierFrom('?gfx=standard', 'high')).toBe('standard');
+    expect(gfxTierFrom('', 'high')).toBe('high');
+    expect(gfxTierFrom('?gfx=ultra', null)).toBe('standard');
+    expect(gfxTierFrom('', 'junk')).toBe('standard');
+  });
+  it('never runs the high tier on a phone in lite mode', () => {
+    const was = liteMode();
+    setGfxTier('high');
+    setLiteMode(false);
+    expect(gfxTier()).toBe('high');
+    setLiteMode(true);
+    expect(gfxTier()).toBe('standard');
+    setLiteMode(was);
+    setGfxTier('standard');
   });
 });

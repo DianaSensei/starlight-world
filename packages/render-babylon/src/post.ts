@@ -21,6 +21,7 @@ import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipe
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { Scene } from '@babylonjs/core/scene.js';
+import { createShafts, type Shafts, type ShaftsSource } from './shafts.js';
 
 /** Ink lines: a Sobel on brightness after grading; only strong edges (a figure against the ground) are darkened. */
 export const INK = { strength: 0.18, threshold: 0.42 };
@@ -44,17 +45,23 @@ uniform vec4 uInk;
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(void) {
   vec4 c = texture2D(textureSampler, vUV);
+  vec2 px = uInk.xy;
+  vec3 ta = texture2D(textureSampler, vUV + vec2(-px.x, -px.y)).rgb;
+  vec3 tb = texture2D(textureSampler, vUV + vec2(px.x, -px.y)).rgb;
+  vec3 tc = texture2D(textureSampler, vUV + vec2(-px.x, px.y)).rgb;
+  vec3 td = texture2D(textureSampler, vUV + vec2(px.x, px.y)).rgb;
+  // unsharp mask (the high tier): the centre pushed away from the average of its four corners
+  c.rgb = max(c.rgb + uHue.z * (c.rgb - (ta + tb + tc + td) * 0.25), vec3(0.0));
   c = vec4(c.r + uHue.x * max(c.g - c.r, 0.0), c.g, max(c.b - uHue.x * 0.5 * max(c.g - c.r, 0.0), 0.0), c.a);
   float l = luma(c.rgb);
   vec3 rgb = mix(vec3(l), c.rgb, uGrade.x);
   rgb = (rgb - 0.5) * uGrade.y + 0.5;
   rgb += uGrade.z * vec3(0.9, 0.3, -0.7) * (l - 0.45);
   rgb *= mix(vec3(1.0), vec3(0.82, 0.93, 1.18), uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
-  vec2 px = uInk.xy;
-  float la = luma(texture2D(textureSampler, vUV + vec2(-px.x, -px.y)).rgb);
-  float lb = luma(texture2D(textureSampler, vUV + vec2(px.x, -px.y)).rgb);
-  float lc = luma(texture2D(textureSampler, vUV + vec2(-px.x, px.y)).rgb);
-  float ld = luma(texture2D(textureSampler, vUV + vec2(px.x, px.y)).rgb);
+  float la = luma(ta);
+  float lb = luma(tb);
+  float lc = luma(tc);
+  float ld = luma(td);
   float edge = abs(la - ld) + abs(lb - lc);
   rgb *= 1.0 - uInk.z * smoothstep(uInk.w, uInk.w + 0.25, edge);
   float d = distance(vUV, vec2(0.5, 0.52));
@@ -76,17 +83,22 @@ fn look(uv: vec2f) -> vec4f { return textureSampleLevel(textureSampler, textureS
 fn main(input: FragmentInputs) -> FragmentOutputs {
   let uv = input.vUV;
   var c = look(uv);
+  let px = uniforms.uInk.xy;
+  let ta = look(uv + vec2f(-px.x, -px.y)).rgb;
+  let tb = look(uv + vec2f(px.x, -px.y)).rgb;
+  let tc = look(uv + vec2f(-px.x, px.y)).rgb;
+  let td = look(uv + vec2f(px.x, px.y)).rgb;
+  c = vec4f(max(c.rgb + uniforms.uHue.z * (c.rgb - (ta + tb + tc + td) * 0.25), vec3f(0.0)), c.a);
   c = vec4f(c.r + uniforms.uHue.x * max(c.g - c.r, 0.0), c.g, max(c.b - uniforms.uHue.x * 0.5 * max(c.g - c.r, 0.0), 0.0), c.a);
   let l = luma(c.rgb);
   var rgb = mix(vec3f(l), c.rgb, uniforms.uGrade.x);
   rgb = (rgb - 0.5) * uniforms.uGrade.y + 0.5;
   rgb = rgb + uniforms.uGrade.z * vec3f(0.9, 0.3, -0.7) * (l - 0.45);
   rgb = rgb * mix(vec3f(1.0), vec3f(0.82, 0.93, 1.18), uniforms.uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
-  let px = uniforms.uInk.xy;
-  let la = luma(look(uv + vec2f(-px.x, -px.y)).rgb);
-  let lb = luma(look(uv + vec2f(px.x, -px.y)).rgb);
-  let lc = luma(look(uv + vec2f(-px.x, px.y)).rgb);
-  let ld = luma(look(uv + vec2f(px.x, px.y)).rgb);
+  let la = luma(ta);
+  let lb = luma(tb);
+  let lc = luma(tc);
+  let ld = luma(td);
   let edge = abs(la - ld) + abs(lb - lc);
   rgb = rgb * (1.0 - uniforms.uInk.z * smoothstep(uniforms.uInk.w, uniforms.uInk.w + 0.25, edge));
   let d = distance(uv, vec2f(0.5, 0.52));
@@ -105,6 +117,8 @@ export interface Post {
   mood(season: number, k?: number): void;
   /** 0 by day to 1 at night: the picture takes a blue moonlight wash and loses a little colour. */
   setNight(night: number): void;
+  /** The sunbeams, when they were asked for and this engine can draw them. */
+  readonly shafts: Shafts | null;
   dispose(): void;
 }
 
@@ -115,6 +129,12 @@ export interface PostOptions {
   lite: boolean;
   /** Smooth edges with FXAA; a screen drawn at 1.5x or more is sharp enough without the extra full-screen pass. */
   fxaa?: boolean;
+  /** Multisample the scene's edges (the high tier: 4). Replaces FXAA, which blurs the textures along with the edges. */
+  msaa?: number;
+  /** Unsharp mask after the tone curve, 0 none (the high tier: about 0.3). */
+  sharpen?: number;
+  /** Sunbeams in the air (the high tier, WebGL2 only): the sun and its shadows. */
+  shafts?: ShaftsSource | null;
 }
 
 /** Only things that really glow (lanterns, windows, forge mouths, eyes) are drawn into the glow layer: left alone it redraws every mesh in view (about 300 extra draw calls) to light a few dozen. */
@@ -138,12 +158,16 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   const lang = wgsl ? ShaderLanguage.WGSL : ShaderLanguage.GLSL;
   const store = wgsl ? ShaderStore.ShadersStoreWGSL : ShaderStore.ShadersStore;
   store['gradePixelShader'] = wgsl ? WGSL : GLSL;
+  const samples = Math.max(1, o.msaa ?? 1);
+  // the beams come first: their first pass is where the scene is drawn
+  const shafts = o.shafts && !wgsl && !o.lite ? createShafts(scene, camera, o.shafts, samples) : null;
 
   const ip = scene.imageProcessingConfiguration;
   ip.toneMappingEnabled = true;
   ip.toneMappingType = 2; // Khronos PBR neutral
   ip.exposure = o.exposure;
   const tone = new ImageProcessingPostProcess('tone', 1, camera, undefined, engine, false, Constants.TEXTURETYPE_HALF_FLOAT, ip);
+  if (!shafts && samples > 1) tone.samples = samples;
   // Lanterns, windows and forge mouths bleed light into their surroundings (Pixi's bloom, threshold 1.15).
   const glowLayer = o.lite ? null : new GlowLayer('glow', scene, { mainTextureSamples: 1, blurKernelSize: 24, mainTextureFixedSize: 512 });
   if (glowLayer) {
@@ -160,6 +184,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   const lanes = new Float32Array([GRADE.saturation, GRADE.contrast, GRADE.warm, GRADE.vignette]);
   const hue = new Float32Array([0, 0, 0, 0]);
   const ink = new Float32Array([1 / 1280, 1 / 720, INK.strength, INK.threshold]);
+  const sharpen = o.sharpen ?? 0;
   if (!o.lite) {
     grade = new PostProcess('grade', 'grade', {
       uniforms: ['uGrade', 'uHue', 'uInk'],
@@ -173,13 +198,14 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       ink[0] = 1 / Math.max(1, grade!.width);
       ink[1] = 1 / Math.max(1, grade!.height);
       effect.setFloat4('uGrade', lanes[0], lanes[1], lanes[2], lanes[3]);
-      effect.setFloat4('uHue', hue[0], night, 0, 0);
+      effect.setFloat4('uHue', hue[0], night, sharpen, 0);
       effect.setFloat4('uInk', ink[0], ink[1], ink[2], ink[3]);
     });
     post.push(grade);
   }
-  if (o.fxaa !== false) post.push(new FxaaPostProcess('fxaa', 1, camera, undefined, engine));
+  if (o.fxaa !== false && samples <= 1) post.push(new FxaaPostProcess('fxaa', 1, camera, undefined, engine));
   return {
+    shafts,
     setExtras(level) {
       if (glowLayer) glowLayer.isEnabled = level >= 1;
       const want = !o.lite && level >= 2;
@@ -195,6 +221,8 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
           ssao.expensiveBlur = false;
           ssao.maxZ = 250;
         } else scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('ssao', camera);
+        // contact shading draws the scene through the pre-pass: the edges are multisampled there, not in the first post-process
+        if (samples > 1 && scene.prePassRenderer) scene.prePassRenderer.samples = samples;
       } else if (ssao) scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('ssao', camera);
     },
     setNight(n) {
@@ -209,6 +237,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       hue[0] = cur[4];
     },
     dispose() {
+      shafts?.dispose();
       ssao?.dispose();
       glowLayer?.dispose();
       for (const p of post) p.dispose(camera);

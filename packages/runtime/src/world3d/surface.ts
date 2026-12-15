@@ -9,6 +9,7 @@ import type { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { rgb } from '@starlight/render-babylon/world/index';
 import { setSnowLevel, snowy } from './snowPlugin';
+import { worn } from './wearPlugin';
 import type { GroundWeatherTarget } from './weather';
 
 interface Tracked {
@@ -27,6 +28,8 @@ export class SurfaceWeather {
   private readonly seen = new Set<PBRMaterial>();
   private readonly list: Tracked[] = [];
   private applied = { wet: 0, snow: 0 };
+  /** Age the surfaces too (the high graphics tier; see wearPlugin). Cut-out leaves and things that glow are left alone. */
+  wear = false;
 
   /** Start following every material under `root` (call once for each prop that is built). */
   track(root: TransformNode): void {
@@ -35,6 +38,7 @@ export class SurfaceWeather {
       if (!(mat instanceof PBRMaterial) || this.seen.has(mat) || mat.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHABLEND) continue;
       this.seen.add(mat);
       snowy(mat);
+      if (this.wear && mat.transparencyMode !== PBRMaterial.PBRMATERIAL_ALPHATEST && !mat.emissiveTexture && mat.emissiveIntensity * (mat.emissiveColor.r + mat.emissiveColor.g + mat.emissiveColor.b) === 0) worn(mat);
       const glows = !!(mat.metadata as { palette?: boolean } | null)?.palette && !mat.emissiveTexture && mat.emissiveIntensity * (mat.emissiveColor.r + mat.emissiveColor.g + mat.emissiveColor.b) === 0;
       this.list.push({ mat, color: mat.albedoColor.clone(), rough: mat.roughness ?? 1, glows });
       if (glows) {

@@ -21,7 +21,7 @@ import { ELEMENT, elementOf } from './bossFx';
 import { FxQueue, NO_FX, playSkillFx } from './skillFx';
 import { WEAPON_HIT, hitFx, monsterHitStyle } from './hitFx';
 import { BASIC_ATTACK, SKILL_LOOK } from './skillLook';
-import { PIXEL_SCALE, nativeScale, liteByDefault, setLiteMode, type RenderQuality } from './quality';
+import { GFX_TIER_KEY, PIXEL_SCALE, gfxTierFrom, nativeScale, liteByDefault, setGfxTier, setLiteMode, type RenderQuality } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
 import { adjacentWalkable, escapeSpot, findPath, nearestOpen, walkable, pushOut, type Npc, type World } from '@starlight/sim/world/world';
@@ -809,6 +809,12 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, qual
         return null;
       }
     })();
+    // the high graphics tier: ?gfx=high|standard in the address, else the settings switch (off unless turned on)
+    try {
+      setGfxTier(gfxTierFrom(location.search, guardStore?.getItem(GFX_TIER_KEY) ?? null));
+    } catch {
+      // no location or storage: the standard tier
+    }
     // ?3d=force in the address: forget past page deaths and build 3D now.
     try {
       if (guardStore && new URLSearchParams(location.search).get('3d') === 'force') resetGuard(guardStore);
