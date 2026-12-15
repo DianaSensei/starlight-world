@@ -538,13 +538,20 @@ export class Renderer {
     }
   }
 
+  /** Today's weather and rain areas, worked out once per game day (they depend only on the seed and the day). */
+  private weatherMemo: { seed: number; day: number; content: Content; w: ReturnType<typeof weatherToday>; areas: Set<string> } | null = null;
+
   private updateEnv(st: FrameState): void {
     if (!st.farm) return;
     const { village, content } = st.farm;
     const t = timeOf(village.gameMs, content.rules);
-    const w = weatherToday(village, content);
+    let memo = this.weatherMemo;
+    if (!memo || memo.seed !== village.seed || memo.day !== t.day || memo.content !== content) {
+      memo = this.weatherMemo = { seed: village.seed, day: t.day, content, w: weatherToday(village, content), areas: rainAreasToday(village, content) };
+    }
+    const w = memo.w;
     // Rain falls on some areas only: it rains here when the area under the player is one of them.
-    const areas = rainAreasToday(village, content);
+    const areas = memo.areas;
     const here = areaAt(st.world.regionAt, st.world.width, st.player.x, st.player.y);
     const wet = w.sky === 'rain' && areas.has(here);
     this.env = { night: t.night, rain: wet && w.severe !== 'blizzard', cloudy: w.sky !== 'sun', fog: w.fogNight && t.night > 0.2, snow: wet && w.severe === 'blizzard', storm: wet && w.severe === 'storm', season: t.season };
@@ -713,7 +720,7 @@ export class Renderer {
       const { x, y } = st.hover;
       const stn = st.world.stations.find((q) => q.x === x && q.y === y);
       const body = stn
-        ? [...st.world.props, ...st.world.structures].find((q) => q.x === stn.x && q.y === stn.y)
+        ? (st.world.props.find((q) => q.x === stn.x && q.y === stn.y) ?? st.world.structures.find((q) => q.x === stn.x && q.y === stn.y))
         : st.world.props.find((q) => !q.hidden && CLICKABLE.includes(q.kind) && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
       if (body) this.fillFootprint(ctx, X, Y, body, 'rgba(255,209,102,0.22)', '#ffd166');
       else this.strokeTile(ctx, X, Y, st.hover, st.world.blocked[st.hover.y]?.[st.hover.x] ? 'rgba(255,120,120,0.7)' : 'rgba(255,255,255,0.6)');
@@ -786,6 +793,8 @@ export class Renderer {
     st.chests?.forEach((c, i) => list.push({ depth: c.x + c.y + 0.02, kind: 9, index: i }));
     list.push({ depth: st.player.x + st.player.y + 0.02, kind: 4, index: 0 });
     list.sort((a, b) => a.depth - b.depth);
+    // The resident the current goal is about (gold "!"): the same for every resident, so it is looked up once a frame.
+    const questWho = st.farm ? questNpc(st.farm.village, st.farm.content) : null;
 
     for (const d of list) {
       switch (d.kind) {
@@ -811,7 +820,7 @@ export class Renderer {
           sc3.character(`npc:${n.id}`, `${n.id}:${sc3.styleKey(n.id)}`, sc3.human({ who: n.id, pal: NPC_PALETTES[n.id] ?? { skin: '#f1c9a5', hair: n.hair, tunic: n.body, pants: '#3b2c22', boots: '#2a1a10' } }), n.x, n.y, { time: st.time + n.id.length, moving: stepping, phase: n.phase ?? 0, speed: stepping ? 1.7 : 0, extra: near ? 1 : 0 }, { look: near ? { x: st.player.x, y: st.player.y } : null });
           // Speech bubble: small and faint at a distance, pops to full size up close.
           // The resident the current goal is about gets a bigger gold "!" that stays bright from afar.
-          const wanted = st.farm ? questNpc(st.farm.village, st.farm.content) === n.id : false;
+          const wanted = questWho !== null && questWho === n.id;
           const k = (0.55 + 0.45 * easeOutBack(b.shown)) * (wanted ? 1.3 : 1);
           const head = realHeightOf(n.id);
           const my = this.headY(by, (wanted ? 22 : 16) + Math.sin(st.time * (wanted ? 4.5 : 3) + n.y) * (wanted ? 5 : 3) + b.shown * 4, head);
