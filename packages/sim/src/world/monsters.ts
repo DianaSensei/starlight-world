@@ -132,8 +132,11 @@ export interface MonsterEnv {
   night: boolean;
   /** Whether this boss is around today. */
   bossAvailable(kind: string): boolean;
-  /** An attack landed on the player (`mult`: its damage multiplier; `tick`: one beat of damage from standing in a pool). */
-  onHit(m: Monster, mult: number, atk?: MonsterAttackDef, tick?: boolean): void;
+  /**
+   * An attack landed on the player (`mult`: its damage multiplier; `tick`: one beat of damage from standing in a pool;
+   * `ranged`: it came from a bolt or a ground marker, not the monster's own body, so nothing can strike back along it).
+   */
+  onHit(m: Monster, mult: number, atk?: MonsterAttackDef, tick?: boolean, ranged?: boolean): void;
   /** A monster died of burns or bleeding. */
   onBurnKill(m: Monster): void;
   /** Something visible happened (for effects and sound). */
@@ -142,6 +145,12 @@ export interface MonsterEnv {
 
 const ACTIVE_RANGE = 45;
 const FORGET_RANGE = 70;
+/**
+ * Tiles past the wilds edge (toward the village) that a monster already fighting keeps after the player.
+ * It cannot cross the edge itself, but it still swings or shoots at a player on the bridge or the bank,
+ * so the river is not a free spot to hit from. About the bridge's length plus a long reach.
+ */
+const LEASH_EDGE = 5.5;
 /** Poise needed to stagger a monster of weight 1. */
 const POISE_BASE = 9;
 /** How many ordinary monsters may be in the middle of an attack at once; the rest circle and wait their turn. */
@@ -325,6 +334,25 @@ export class MonsterField {
     m.t = 0.6;
     m.atk = null;
     if (!m.owner) this.cooldown[m.zone] = Math.max(this.cooldown[m.zone], this.zones[m.zone].every * (this.defs[m.kind].boss ? 30 : 1.5));
+  }
+
+  /**
+   * The lowest health one blow (or a tick of burning) may leave a boss at: just above the stage after the
+   * next one, or 1 before its last stage. So a big hit enters one stage at a time and never kills
+   * before the final stage. Ordinary monsters have no floor.
+   */
+  private stageFloor(m: Monster): number {
+    const st = this.stages(m);
+    if (!this.defs[m.kind].boss || !st[m.stage]) return -Infinity;
+    return (st[m.stage + 1]?.at ?? 0) * m.maxHp + 1;
+  }
+
+  /** Takes `dmg` from a monster's health, stopping at its stage floor. */
+  private wound(m: Monster, dmg: number): void {
+    const before = m.hp;
+    m.hp -= dmg;
+    const floor = this.stageFloor(m);
+    if (m.hp < floor) m.hp = Math.min(before, floor);
   }
 
   private checkEnrage(m: Monster, env?: MonsterEnv): void {
@@ -537,6 +565,7 @@ export class MonsterField {
       }
     });
     const inWilds = player.x >= this.world.wildsX - 0.5;
+    const leashed = player.x >= this.world.wildsX - 0.5 - LEASH_EDGE;
     for (const m of this.list) {
       const def = this.defs[m.kind];
       m.hitT = Math.max(0, m.hitT - dt);
@@ -562,7 +591,7 @@ export class MonsterField {
         if (m.burnT > 0) (m.burnT -= dt), (dot += m.burn);
         if (m.bleedT > 0) (m.bleedT -= dt), (dot += m.bleed);
         if (dot) {
-          m.hp -= dot * dt;
+          this.wound(m, dot * dt);
           if (m.hp <= 0) {
             this.die(m);
             env.onBurnKill(m);
@@ -602,20 +631,23 @@ export class MonsterField {
           }
           m.t -= dt;
           if (m.goal) {
-            if (this.moveToward(m, m.goal.x, m.goal.y, spd * 0.35, dt) < 0.1) m.goal = null;
+            // While walking, `t` is the deadline: a goal it cannot reach is given up instead of walked at forever.
+            if (this.moveToward(m, m.goal.x, m.goal.y, spd * 0.35, dt) < 0.1 || m.t <= 0) (m.goal = null), (m.t = 2 + this.seed() * 3);
           } else if (m.t <= 0) {
             const [ax0, ay0, ax1, ay1] = this.zones[m.zone].area;
             const gx = Math.max(ax0, Math.min(ax1, m.x + (this.seed() - 0.5) * 4));
             const gy = Math.max(ay0, Math.min(ay1, m.y + (this.seed() - 0.5) * 4));
-            m.goal = { x: gx, y: gy };
-            m.t = 2 + this.seed() * 3;
+            if (this.freeR(gx, gy, this.radius(m))) {
+              m.goal = { x: gx, y: gy };
+              // Twice the time a straight walk would take, so a detour round a rock still arrives.
+              m.t = 1 + (2 * Math.hypot(gx - m.x, gy - m.y)) / Math.max(0.1, spd * 0.35);
+            } else m.t = 0.5 + this.seed();
           }
           break;
         }
         case 'chase': {
-          if (!inWilds || d > def.aggro * 2.2) {
-            if (!m.owner) (m.state = 'idle'), (m.goal = null);
-            else if (!inWilds) (m.state = 'idle'), (m.goal = null);
+          if (!leashed || d > def.aggro * 2.2) {
+            if (!m.owner || !leashed) (m.state = 'idle'), (m.goal = null);
             break;
           }
           if (m.recoil > 0) break;
@@ -717,7 +749,7 @@ export class MonsterField {
         h.t -= dt;
         if (h.t <= 0) {
           env.onEvent?.('blast', h.from, h.atk, { x: h.x, y: h.y });
-          if (dp <= h.r + 0.3) env.onHit(h.from, h.mult, h.atk);
+          if (dp <= h.r + 0.3) env.onHit(h.from, h.mult, h.atk, false, true);
           if (h.atk.linger) (h.kind = 'pool'), (h.t = h.atk.linger), (h.tick = 0.5);
           else h.max = -1;
         }
@@ -725,7 +757,7 @@ export class MonsterField {
         h.r += h.speed * dt;
         if (!h.hit && Math.abs(dp - h.r) <= h.thick / 2 + 0.3) {
           h.hit = true;
-          env.onHit(h.from, h.mult, h.atk);
+          env.onHit(h.from, h.mult, h.atk, false, true);
         }
         if (h.r >= h.max) h.max = -1;
       } else {
@@ -733,7 +765,7 @@ export class MonsterField {
         h.tick -= dt;
         if (h.tick <= 0) {
           h.tick = 0.5;
-          if (dp <= h.r + 0.1) env.onHit(h.from, h.atk.dot ?? 0.4, h.atk, true);
+          if (dp <= h.r + 0.1) env.onHit(h.from, h.atk.dot ?? 0.4, h.atk, true, true);
         }
         if (h.t <= 0) h.max = -1;
       }
@@ -746,7 +778,7 @@ export class MonsterField {
       b.life -= dt;
       if (!walkable(this.world, Math.round(b.x), Math.round(b.y))) b.life = 0;
       else if (Math.hypot(b.x - player.x, b.y - player.y) < 0.6) {
-        env.onHit(b.from, b.mult, b.atk);
+        env.onHit(b.from, b.mult, b.atk, false, true);
         b.life = 0;
       }
     }
@@ -813,7 +845,7 @@ export class MonsterField {
   hit(m: Monster, dmg: number, from: Vec2, force = 4.5, opts: { bleed?: number; env?: MonsterEnv } = {}): boolean {
     const def = this.defs[m.kind];
     const w = def.weight ?? 1;
-    m.hp -= dmg;
+    this.wound(m, dmg);
     m.hitT = 0.22;
     const d = Math.hypot(m.x - from.x, m.y - from.y) || 1;
     const dist = (force * 0.28) / Math.pow(w, 0.8);

@@ -373,12 +373,18 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   // Connection state of a server game: a banner while it is away, and a remount when the server puts the hero somewhere else.
   const [netStatus, setNetStatus] = useState(network?.snapshot.status ?? 'online');
   const [netTele, setNetTele] = useState(0);
+  // A move the server refused (too far, or through a wall) puts the hero back where the server has it.
+  const seenFix = useRef(network?.corrections ?? 0);
   useEffect(() => {
     if (!network) return;
     setNetStatus(network.snapshot.status);
     return network.subscribe((s) => {
       setNetStatus(s.status);
       setNetTele(network.teleports);
+      if (network.corrections !== seenFix.current) {
+        seenFix.current = network.corrections;
+        if (s.me) fxRef.current?.correct(s.me.x, s.me.y);
+      }
     });
   }, [network]);
   // A slow link is told apart from a lost one: a small badge, never a blocking banner.
