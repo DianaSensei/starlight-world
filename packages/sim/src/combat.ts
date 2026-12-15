@@ -456,6 +456,8 @@ export function combatAct(s: VillageState, action: CombatAction, content: Conten
     case 'openChest': {
       const t = content.combat.chests.tiers[action.tier];
       if (!t) return 'Không có loại rương này.';
+      // The wilds hold this tier only once the beacon has opened that far (as the chest field spawns them).
+      if (t.stage > s.beacon.stage) return 'Rương này chưa xuất hiện ở chỗ bạn.';
       const roll = (salt: number) => hash01(s.seed, s.actions, salt, 37);
       const gold = Math.round((t.gold[0] + (t.gold[1] - t.gold[0]) * roll(1)) * (1 + effectSum(s, 'loot', content)));
       const items: Record<string, number> = {};

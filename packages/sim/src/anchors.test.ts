@@ -39,6 +39,11 @@ describe('anchors', () => {
     const c = CONTENT.combat.chests.areas[0].area;
     expect(isInReach(anchorFor({ kind: 'openChest', tier: 'wood' }, CONTENT), c[0], c[1])).toBe(true);
     expect(isInReach(anchorFor({ kind: 'openChest', tier: 'wood' }, CONTENT), c[2] + 200, c[3] + 200)).toBe(false);
+    // Gold chests come up only in the far areas: the southern clearing, well away from them, does not count for one.
+    const [sx, sy] = [30, 60];
+    expect(CONTENT.combat.chests.areas.some((a) => !a.weights.gold && sx >= a.area[0] && sx <= a.area[2] && sy >= a.area[1] && sy <= a.area[3])).toBe(true);
+    expect(isInReach(anchorFor({ kind: 'openChest', tier: 'gold' }, CONTENT), sx, sy)).toBe(false);
+    expect(isInReach(anchorFor({ kind: 'openChest', tier: 'wood' }, CONTENT), sx, sy)).toBe(true);
   });
   it("counts a resident on their way round what this player built", () => {
     // A long wall across the middle of Pell's walk to work, as a player's fences or houses could make it.
