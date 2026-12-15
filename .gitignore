@@ -11,3 +11,4 @@ assets/source/
 assets/raw/
 *.zip
 *.fbx
+*.tsbuildinfo

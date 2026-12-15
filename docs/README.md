@@ -2,6 +2,7 @@
 
 | File | What |
 | --- | --- |
+| `../CONVENTIONS.md` | Coding conventions shared with starlight-game-server (Vietnamese); parts are checked by `tools/conventions.test.ts` |
 | `CONTEXT.md` | Full project context (Vietnamese): game, code structure, story, progress, 3D models |
 | `MIGRATION_PLAN.md` | How the game moved here from developer-desktop-miniapp, decisions and steps |
 | `PLATFORM.md` | The host seam (`@starlight/platform`) |
