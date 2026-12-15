@@ -40,6 +40,7 @@ import { GroundWeather, type GroundWeatherTarget } from './weather';
 import { SurfaceWeather } from './surface';
 import { Sky3D } from './sky';
 import { createPost, type ExtrasLevel, type Post } from '@starlight/render-babylon/post';
+import { SkyLight, iblFromQuery } from '@starlight/render-babylon/skyLight';
 import { Character3D } from './character';
 import type { Anim } from '../anim';
 import { humanFactory, buildMonster, monsterSig, personSig } from './people';
@@ -82,6 +83,11 @@ let MAX_LIGHTS = 4;
 const SHEEN = 0.12;
 /** How deep the models' surface relief is drawn: at full depth every bevel catches the light like glazed clay. */
 const RELIEF = 0.35;
+/**
+ * How much of the sky's fill light comes from the image-based sky (see skyLight.ts) instead of the flat hemispheric light:
+ * 1 all of it, 0 none (no environment texture at all). `?ibl=off` or `?ibl=0.5` in the address overrides it, to compare.
+ */
+const IBL = iblFromQuery(location.search);
 /** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
 const CULL = 52;
 /** A shadow caster narrower than this many tiles is dropped from the sun's shadow pass. */
@@ -207,6 +213,8 @@ export class Scene3D {
   private skyState = { cover: 0.25, storm: (_x: number, _z: number): number => 0 };
   private lastRender = 0;
   private post: Post | null = null;
+  /** Light from the whole sky, following the time of day (null while switched off). */
+  private skyLight: SkyLight | null = null;
   /** The costly extras in use (0 none, 1 bloom, 2 bloom and contact shading). Nothing lowers them by itself: the picture quality is the player's, not the frame rate's. */
   private extras: ExtrasLevel = 2;
   /** Smoothed time between frames, ms (shown in the stats line). */
@@ -315,6 +323,8 @@ export class Scene3D {
       // Building the world blocks the main thread for a couple of seconds: let the loading cover paint first.
       await new Promise<void>((r) => setTimeout(r, 50));
       const s = new Scene3D(canvas, stage, kit, backend, world);
+      // before the warm-up below, so the materials compile once with the sky light in them
+      s.setSkyLight(IBL);
       // ?post=off in the address skips the post-processing chain (to tell a post-processing fault from a scene fault)
       if (new URLSearchParams(location.search).get('post') !== 'off') s.post = createPost(scene, stage.camera, { exposure: 0.96, lite, fxaa: dpr < 1.5 });
       s.post?.setExtras(s.extras);
@@ -336,6 +346,7 @@ export class Scene3D {
         s.render(12, 14, w, h, 1, 1, 0);
         await pause(true);
         s.render(12, 14, w, h, 0, 0, 0);
+        s.skyLight?.reset(); // the first real frame takes the sky of the game's own hour, not an ease from the warm-up's
       } catch (e) {
         console.warn('[starlight-world] 3D warm-up skipped', e);
       }
@@ -1034,6 +1045,19 @@ export class Scene3D {
     this.sweepAt = end - drop.length;
   }
 
+  /**
+   * How much of the sky's fill light comes from the image-based sky: 0 the flat hemispheric light only, 1 all from the
+   * sky. The first switch on compiles the materials' shaders again (a short hitch); later changes are free.
+   */
+  setSkyLight(level: number): void {
+    const k = Math.min(1, Math.max(0, level));
+    if (k > 0 && !this.skyLight) {
+      const sun = this.stage.sun;
+      this.skyLight = new SkyLight(this.stage.scene, () => sun.direction.normalizeToNew().scale(-1));
+    }
+    this.skyLight?.setStrength(k);
+  }
+
   /** Sets the extras level (a test or a settings choice). */
   forceExtras(level: ExtrasLevel): void {
     this.extras = level;
@@ -1064,7 +1088,11 @@ export class Scene3D {
     this.post?.setNight(night);
     stage.sun.intensity = 1.7 * dim * gray;
     stage.sun.diffuse = rgb(night > 0.4 ? 0x6d8dff : 0xffe6c0);
-    stage.sky.intensity = (1.2 - night * 0.35) * (rain > 0 ? 0.92 : 1) * 0.85;
+    // the image-based sky takes over the hemispheric light's share: same strength, but it knows where the sun and the horizon are
+    const ibl = this.skyLight?.level ?? 0;
+    this.skyLight?.update({ night, rain, snow: this.weatherWant.snow });
+    stage.sky.intensity = (1.2 - night * 0.35) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl);
+    if (stage.sky.isEnabled() !== ibl < 1) stage.sky.setEnabled(ibl < 1); // a light at 0 still costs every pixel
     stage.sky.diffuse = rgb(night > 0.4 ? 0x4a68d0 : 0xcfdcff);
     stage.sky.groundColor = rgb(night > 0.4 ? 0x2e3c70 : 0x8a7a5c); // bounce off the ground, so shaded sides keep their colour
     this.fill.intensity = (0.35 + night * 0.2) * gray;
