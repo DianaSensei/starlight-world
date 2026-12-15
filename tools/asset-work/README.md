@@ -25,3 +25,19 @@ Blender chạy dạng `Blender -b -P script.py -- <tham số>`; dòng đầu m�
 ## check/
 - `clips.cjs <repo> <clip,...>`, `drift.cjs <repo>`: phân tích clip trong GLB (độ dài, độ trôi).
 - `glb_bounds.py`: in kích thước model. `mksheet.py`: ghép ảnh khung hình bằng ffmpeg.
+
+## characters/ (F4 asset pass: PBR + clip trim + LOD0)
+- `batch.py`: orchestrator for `assets/runtime/characters`. Imports a raw GLB (with baseColor, metallicRoughness and normal
+  maps) or the current runtime GLB, keeps only the clips the game requests, scales textures to 512 px, decimates the skinned
+  mesh to LOD0 ≤ 21 600 triangles, exports JPEG textures and packs with `gltfpack -cc -kn -km -af 30`; overwrites the runtime
+  GLB and updates `manifest.json` (bytes, sha256, clips). Raw sources are never modified.
+- `optimize.py`: the Blender side (run by `batch.py`). `--inject=<raw.glb>` adds the raw PBR maps onto a runtime model that
+  has newer clips than the raw file (Hero_m / Hero_f).
+- `sources.json`: character name → raw source under `../game_assets` and mode (`raw` uses the raw mesh and maps,
+  `inject` keeps the runtime mesh and adds the raw maps, `runtime` only trims clips).
+- Run: `python3 tools/asset-work/characters/batch.py [--only=Name,...] [--dry-run] [--force]`; override paths with
+  `GAME_ASSETS`, `BLENDER_PATH`, `GLTFPACK`. Already processed characters carry `F4 pass` in their manifest `source` and
+  are skipped unless `--force` is given.
+- State after the first pass (2026-12-16): 38 of 49 characters processed (33 with restored PBR maps, 5 bosses/ghost with
+  trimmed clips only); characters folder 79 MB → 37 MB; Lira_ghost 5.66 MB → 0.77 MB. Static characters (statues, Zeph,
+  BoneKing, the small static NPCs) are untouched.
