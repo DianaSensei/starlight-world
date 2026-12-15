@@ -12,6 +12,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Anim } from '../anim';
 import { M } from './build';
 import { K } from './ctx';
+import { lodLevelOf } from './characterLod';
 
 /**
  * Tripo textures are painted flat and pale, and the ACES curve flattens them further. Each opaque textured material
@@ -49,6 +50,9 @@ export class Character3D {
   /** Everything that turns to face a heading. */
   readonly yaw: TransformNode;
   meshes: { mesh: AbstractMesh; mat: Material | null }[] = [];
+  /** Meshes grouped by LOD level (0 detailed, 1 half, 2 far); empty when the model has only one mesh. */
+  private lods: { mesh: AbstractMesh; mat: Material | null }[][] = [];
+  private lod = 0;
   heading = 0;
   private flashMode: 'none' | 'hit' | 'wind' = 'none';
   /** Called by the owner when the figure is taken out of the world. */
@@ -61,7 +65,7 @@ export class Character3D {
     this.yaw.parent = this.root;
   }
 
-  /** Registers every mesh under the yaw node, for flashes and the rim. */
+  /** Registers every mesh under the yaw node, for flashes, the rim and LOD switching. */
   collect(brighten = true): void {
     this.meshes = this.yaw.getChildMeshes(false).map((mesh) => ({ mesh, mat: mesh.material }));
     for (const e of this.meshes) {
@@ -73,18 +77,64 @@ export class Character3D {
       e.mesh.isPickable = false;
       e.mesh.receiveShadows = true;
     }
+    // Models exported with a LOD chain carry LOD0/LOD1/LOD2 meshes sharing the same skeleton: show one at a time.
+    const groups: { mesh: AbstractMesh; mat: Material | null }[][] = [];
+    const extrasLod = (node: { metadata?: unknown } | null): unknown =>
+      (node?.metadata as { gltf?: { extras?: { lod?: unknown } } } | undefined)?.gltf?.extras?.lod;
+    for (const e of this.meshes) {
+      // gltfpack keeps the LOD name/extras on a wrapper node above the mesh; older exports put it on the mesh node.
+      const level = lodLevelOf(e.mesh.name, extrasLod(e.mesh), e.mesh.parent?.name, extrasLod(e.mesh.parent));
+      while (groups.length <= level) groups.push([]);
+      groups[level].push(e);
+    }
+    this.lods = groups.length > 1 ? groups : [];
+    this.lod = 0;
+    if (this.lods.length > 1) this.applyLod();
+  }
+
+  /** Whether the model has a LOD chain. */
+  get hasLods(): boolean {
+    return this.lods.length > 1;
+  }
+
+  /** Choose the LOD level (0 fine … 2 far); the scene picks it from the figure's screen height. */
+  setLod(level: number): void {
+    if (this.lods.length <= 1) return;
+    const lv = Math.max(0, Math.min(this.lods.length - 1, level));
+    if (lv === this.lod) return;
+    this.lod = lv;
+    this.applyLod();
+  }
+
+  /** The meshes of the active LOD (or every mesh for single-LOD models). */
+  private active(): { mesh: AbstractMesh; mat: Material | null }[] {
+    return this.lods.length > 1 ? (this.lods[this.lod] ?? []) : this.meshes;
+  }
+
+  private applyLod(): void {
+    for (let i = 0; i < this.lods.length; i++) for (const e of this.lods[i]) e.mesh.setEnabled(i === this.lod);
+    this.applyEffects();
+  }
+
+  /** Flash colour and rim belong to the visible meshes only; called again when the LOD changes. */
+  private applyEffects(): void {
+    for (const { mesh } of this.active()) {
+      mesh.renderOverlay = this.flashMode !== 'none';
+      if (this.flashMode !== 'none') {
+        mesh.overlayColor = this.flashMode === 'hit' ? HIT_TINT : WIND_TINT;
+        mesh.overlayAlpha = this.flashMode === 'hit' ? 0.55 : 0.26;
+      }
+      mesh.outlineColor = RIM;
+      mesh.outlineWidth = RIM_WIDTH;
+      mesh.renderOutline = this.outlined;
+    }
   }
 
   setFlash(mode: 'none' | 'hit' | 'wind'): void {
     if (mode === this.flashMode) return;
     this.flashMode = mode;
     // A wash of colour over the figure's own shading: it stays readable instead of turning into a flat silhouette.
-    for (const { mesh } of this.meshes) {
-      mesh.renderOverlay = mode !== 'none';
-      if (mode === 'none') continue;
-      mesh.overlayColor = mode === 'hit' ? HIT_TINT : WIND_TINT;
-      mesh.overlayAlpha = mode === 'hit' ? 0.55 : 0.26;
-    }
+    this.applyEffects();
   }
 
   private outlined = false;
@@ -93,11 +143,7 @@ export class Character3D {
     if (on === this.outlined) return;
     this.outlined = on;
     // An outline drawn round the mesh itself: a glow layer washed over the whole figure and blurred it.
-    for (const { mesh } of this.meshes) {
-      mesh.outlineColor = RIM;
-      mesh.outlineWidth = RIM_WIDTH;
-      mesh.renderOutline = on;
-    }
+    this.applyEffects();
   }
 
   dispose(): void {

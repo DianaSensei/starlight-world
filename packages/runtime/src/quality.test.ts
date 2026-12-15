@@ -33,6 +33,8 @@ describe('profiles', () => {
     expect(QUALITY_PROFILES.standard.extras).toBe(2);
     expect(QUALITY_PROFILES.standard.shafts).toBe(false);
     expect(QUALITY_PROFILES.lite.extras).toBe(0);
+    expect(QUALITY_PROFILES.lite.lodBias).toBeLessThan(QUALITY_PROFILES.high.lodBias);
+    expect(QUALITY_PROFILES.ultra.lodBias).toBeGreaterThanOrEqual(QUALITY_PROFILES.high.lodBias);
   });
 });
 
