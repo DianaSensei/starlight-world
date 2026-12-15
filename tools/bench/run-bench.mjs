@@ -167,7 +167,7 @@ async function main() {
   if (shotsDir) mkdirSync(shotsDir, { recursive: true });
   const runs = [];
   for (const tier of tiers) {
-    const url = `${base}/bench.html?tier=${encodeURIComponent(tier)}&scenes=${encodeURIComponent(scenes)}&secs=${encodeURIComponent(secs)}`;
+    const url = `${base}/bench.html?tier=${encodeURIComponent(tier)}&scenes=${encodeURIComponent(scenes)}&secs=${encodeURIComponent(secs)}${shotsDir ? '&shot=1' : ''}`;
     console.log(`[bench] ${tier}: ${url}`);
     const { target, ws, send, pageLog } = await cdpPage(url);
     try {

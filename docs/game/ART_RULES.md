@@ -1,3 +1,5 @@
+> **Superseded (2026-12-16):** the game is now 3D with a **semi-realistic** look and no 2D/pixel-art mode. See `GRAPHICS_ARCHITECTURE.md` for the current art and rendering direction. This pixel-art proposal is kept for history only.
+
 # Art rules — how every sprite in Village RPG is drawn
 
 Status: **direction A chosen** (pixel art). Characters, residents' portraits and monsters follow R1–R4 since 0.9 (`game/pixel.ts`, `game/pixelChar.ts`, `game/pixelMonster.ts`, `game/portrait.ts`); one art pixel is **1 screen pixel** (not 2) so figures keep ~58 px height with more detail. Props, ground and trees are still vector. Original status: **proposal for review** (drafted with samples; nothing in the game

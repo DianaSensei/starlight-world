@@ -89,9 +89,9 @@ let CLUSTERED = false;
 let CLUSTER_COUNT = 0;
 const CLUSTER_GAIN = 2.2;
 /** How much of each light bounces off a surface as shine (1 is the engine's own, which looked like wet plastic). */
-const SHEEN = 0.12;
+const SHEEN = 0.2;
 /** How deep the models' surface relief is drawn: at full depth every bevel catches the light like glazed clay. */
-const RELIEF = 0.35;
+const RELIEF = 0.45;
 /**
  * How much of the sky's fill light comes from the image-based sky (see skyLight.ts) instead of the flat hemispheric light:
  * 1 all of it, 0 none (no environment texture at all). `?ibl=off` or `?ibl=0.5` in the address overrides it, to compare.
@@ -201,7 +201,7 @@ export class Scene3D {
   private decorDucks: Duck[] = [];
   private props: PropBuilder;
   private trees: TreeModels;
-  /** Dofus-style shadows: the side the sun misses is lit by a cool violet fill from the opposite quarter, so shadows are colour, not grey. */
+  /** The side the sun misses is filled by a cool sky-coloured light from the opposite quarter, so shadows keep their colour without a violet cast. */
   private fill: DirectionalLight;
   private live = new Map<string, Live>();
   private farm: Farm3D;
@@ -273,7 +273,7 @@ export class Scene3D {
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.24 });
     stage.sun.direction.set(-0.368, -0.84, -0.395);
     this.fill = new DirectionalLight('fill', new Vector3(0.204, -0.644, 0.737), stage.scene);
-    this.fill.diffuse = rgb(0x8a7cff);
+    this.fill.diffuse = rgb(0x9fb6e8);
     this.fill.specular = Color3.Black();
     // a matte, painted look: the lights give colour and shade but hardly any shine
     stage.sun.specular = new Color3(SHEEN, SHEEN, SHEEN);
@@ -1043,17 +1043,17 @@ export class Scene3D {
     const gray = rain > 0 ? 0.78 : 1;
     this.sky.setNight(night);
     this.post?.setNight(night);
-    stage.sun.intensity = 1.7 * dim * gray;
-    setRgb(stage.sun.diffuse, night > 0.4 ? 0x6d8dff : 0xffe6c0);
+    stage.sun.intensity = 2.0 * dim * gray;
+    setRgb(stage.sun.diffuse, night > 0.4 ? 0x8fa6e8 : 0xfff0d8);
     // the image-based sky takes over the hemispheric light's share: same strength, but it knows where the sun and the horizon are
     const ibl = this.skyLight?.level ?? 0;
     this.skyLight?.update({ night, rain, snow: this.weatherWant.snow });
     stage.sky.intensity = (1.2 - night * 0.35) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl);
     if (stage.sky.isEnabled() !== ibl < 1) stage.sky.setEnabled(ibl < 1); // a light at 0 still costs every pixel
-    setRgb(stage.sky.diffuse, night > 0.4 ? 0x4a68d0 : 0xcfdcff);
-    setRgb(stage.sky.groundColor, night > 0.4 ? 0x2e3c70 : 0x8a7a5c); // bounce off the ground, so shaded sides keep their colour
-    this.fill.intensity = (0.35 + night * 0.2) * gray;
-    setRgb(this.fill.diffuse, night > 0.4 ? 0x5a74ff : 0x8a7cff);
+    setRgb(stage.sky.diffuse, night > 0.4 ? 0x5e7cc8 : 0xd4e2ff);
+    setRgb(stage.sky.groundColor, night > 0.4 ? 0x3a486c : 0x9c8c6e); // bounce off the ground, so shaded sides keep their colour
+    this.fill.intensity = (0.2 + night * 0.16) * gray;
+    setRgb(this.fill.diffuse, night > 0.4 ? 0x6e84c8 : 0x9fb6e8);
     // Warm point lights: the nearest few, brighter after dark.
     const boost = 0.2 + night * 0.85; // barely lit by day; at night they warm their corner and the moon lights the rest
     this.pools ??= new LightPools(this.stage.scene, this.worldRoot);
