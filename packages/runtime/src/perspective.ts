@@ -9,6 +9,12 @@
 import { ELEV_PX, TILE_H, TILE_W, groundHeight } from '@starlight/sim/world/iso';
 import type { Vec2 } from '@starlight/sim/data/model';
 import type { ViewProjection } from './view';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Viewport } from '@babylonjs/core/Maths/math.viewport.js';
+import { ORBIT_FAR, ORBIT_NEAR, orbitPose } from '@starlight/render-babylon/isoCamera';
+
+/** Scratch vector for projections (never held across calls). */
+const PROBE = new Vector3();
 
 export const CAM3D = {
   fov: Math.PI / 4,
@@ -105,55 +111,50 @@ export class PerspectiveProjection implements ViewProjection {
   }
 
   pose(): CameraPose {
-    const ty = this.groundHeight(this.targetX, this.targetY);
-    const cp = Math.cos(this.pitch);
-    const sp = Math.sin(this.pitch);
-    const cy = Math.cos(this.yaw);
-    const sy = Math.sin(this.yaw);
-    return {
-      eye: { x: this.targetX + cp * cy * this.distance, y: ty + sp * this.distance, z: this.targetY + cp * sy * this.distance },
-      target: { x: this.targetX, y: ty, z: this.targetY },
-      fov: CAM3D.fov,
-    };
+    const p = orbitPose(this.targetX, this.targetY, this.groundHeight(this.targetX, this.targetY), this);
+    return { eye: p.position, target: p.target, fov: CAM3D.fov };
+  }
+
+  /** The camera's view and projection matrices, built with Babylon's own helpers the way its FreeCamera builds them. */
+  private readonly viewM = new Matrix();
+  private readonly projM = new Matrix();
+  private readonly transformM = new Matrix();
+  private readonly viewport = new Viewport(0, 0, 1, 1);
+  private readonly eye = new Vector3();
+  private readonly at = new Vector3();
+  private readonly tmp = new Vector3();
+  /** The camera state the matrices were built for; they are rebuilt only when it changes. */
+  private built = [NaN, NaN, NaN, NaN, NaN, NaN, NaN];
+
+  private matrices(): void {
+    const b = this.built;
+    if (b[0] === this.targetX && b[1] === this.targetY && b[2] === this.yaw && b[3] === this.pitch && b[4] === this.distance && b[5] === this.width && b[6] === this.height) return;
+    b[0] = this.targetX;
+    b[1] = this.targetY;
+    b[2] = this.yaw;
+    b[3] = this.pitch;
+    b[4] = this.distance;
+    b[5] = this.width;
+    b[6] = this.height;
+    const { eye, target } = this.pose();
+    this.eye.set(eye.x, eye.y, eye.z);
+    this.at.set(target.x, target.y, target.z);
+    // The scene is right-handed (see render-babylon/stage.ts), and the camera keeps its vertical field of view fixed.
+    Matrix.LookAtRHToRef(this.eye, this.at, Vector3.UpReadOnly, this.viewM);
+    Matrix.PerspectiveFovRHToRef(CAM3D.fov, this.width / this.height, ORBIT_NEAR, ORBIT_FAR, this.projM, true, false);
+    this.viewM.multiplyToRef(this.projM, this.transformM);
+    this.viewport.width = this.width;
+    this.viewport.height = this.height;
   }
 
   /** Project a world point (tile x, height above ground, tile y) to CSS px offsets from the viewport centre. */
   projectPoint(x: number, y: number, h: number): Vec2 {
-    const { eye, target, fov } = this.pose();
-    const wx = x;
-    const wy = this.groundHeight(x, y) + h;
-    const wz = y;
-    // Camera basis: forward, right, up (right-handed world, +Y up).
-    let fx = target.x - eye.x;
-    let fy = target.y - eye.y;
-    let fz = target.z - eye.z;
-    const fl = Math.hypot(fx, fy, fz) || 1;
-    fx /= fl;
-    fy /= fl;
-    fz /= fl;
-    // right = normalize(cross(forward, worldUp))
-    let rx = -fz;
-    let rz = fx;
-    const rl = Math.hypot(rx, rz) || 1;
-    rx /= rl;
-    rz /= rl;
-    // up = cross(right, forward)
-    const ux = -rz * fy;
-    const uy = rz * fx - rx * fz;
-    const uz = rx * fy;
-    const dx = wx - eye.x;
-    const dy = wy - eye.y;
-    const dz = wz - eye.z;
-    const zc = dx * fx + dy * fy + dz * fz;
-    if (zc < 0.05) return { x: 0, y: -1e4 }; // behind the camera: far above the screen
-    const xc = dx * rx + dz * rz;
-    const yc = dx * ux + dy * uy + dz * uz;
-    const tan = Math.tan(fov / 2);
-    const aspect = this.width / this.height;
-    return {
-      x: (xc / (zc * tan * aspect)) * (this.width / 2),
-      y: -(yc / (zc * tan)) * (this.height / 2),
-    };
+    this.matrices();
+    const p = this.tmp.set(x, this.groundHeight(x, y) + h, y);
+    // A right-handed camera looks down its own -Z: a point must be in front of it to land on the screen.
+    if (-Vector3.TransformCoordinatesToRef(p, this.viewM, PROBE).z < 0.05) return { x: 0, y: -1e4 }; // behind the camera: far above the screen
+    Vector3.ProjectToRef(p, Matrix.IdentityReadOnly, this.transformM, this.viewport, PROBE);
+    return { x: PROBE.x - this.width / 2, y: PROBE.y - this.height / 2 };
   }
 
   tileToScreen(x: number, y: number): Vec2 {
@@ -172,43 +173,21 @@ export class PerspectiveProjection implements ViewProjection {
 
   /** Cast a ray through a CSS-pixel offset from the centre and find the terrain tile under it. */
   screenToTile(sx: number, sy: number): Vec2 {
-    const { eye, target, fov } = this.pose();
-    let fx = target.x - eye.x;
-    let fy = target.y - eye.y;
-    let fz = target.z - eye.z;
-    const fl = Math.hypot(fx, fy, fz) || 1;
-    fx /= fl;
-    fy /= fl;
-    fz /= fl;
-    let rx = -fz;
-    let rz = fx;
-    const rl = Math.hypot(rx, rz) || 1;
-    rx /= rl;
-    rz /= rl;
-    const ux = -rz * fy;
-    const uy = rz * fx - rx * fz;
-    const uz = rx * fy;
-    const tan = Math.tan(fov / 2);
-    const aspect = this.width / this.height;
-    const ndcX = sx / (this.width / 2);
-    const ndcY = -sy / (this.height / 2);
-    let dx = fx + rx * (ndcX * tan * aspect) + ux * (ndcY * tan);
-    let dy = fy + uy * (ndcY * tan);
-    let dz = fz + rz * (ndcX * tan * aspect) + uz * (ndcY * tan);
-    const dl = Math.hypot(dx, dy, dz) || 1;
-    dx /= dl;
-    dy /= dl;
-    dz /= dl;
-    if (dy >= -1e-4) return { x: this.targetX, y: this.targetY };
+    this.matrices();
+    // The point on the far plane under the pointer, unprojected with the same matrices; the ray runs from the eye to it.
+    Vector3.UnprojectFloatsToRef(sx + this.width / 2, sy + this.height / 2, 1, this.width, this.height, Matrix.IdentityReadOnly, this.viewM, this.projM, PROBE, false);
+    const eye = this.eye;
+    const dir = PROBE.subtractInPlace(eye).normalize();
+    if (dir.y >= -1e-4) return { x: this.targetX, y: this.targetY };
     // Fixed-point refinement onto the terrain (flat ground converges in one step).
-    let t = Math.max(0.5, -eye.y / dy);
-    let x = eye.x + dx * t;
-    let z = eye.z + dz * t;
+    let t = Math.max(0.5, -eye.y / dir.y);
+    let x = eye.x + dir.x * t;
+    let z = eye.z + dir.z * t;
     for (let i = 0; i < 8; i++) {
       const h = groundHeight(x, z);
-      const nt = Math.max(0.5, (h - eye.y) / dy);
-      x = eye.x + dx * nt;
-      z = eye.z + dz * nt;
+      const nt = Math.max(0.5, (h - eye.y) / dir.y);
+      x = eye.x + dir.x * nt;
+      z = eye.z + dir.z * nt;
       if (Math.abs(nt - t) < 1e-4) break;
       t = nt;
     }

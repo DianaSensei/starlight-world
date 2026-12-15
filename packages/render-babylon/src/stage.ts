@@ -16,14 +16,9 @@ import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.
 import { Scene } from '@babylonjs/core/scene.js';
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
-import { isoFrustum, isoHalfWidth, isoPose } from './isoCamera.js';
+import { ORBIT_FAR, ORBIT_NEAR, isoFrustum, isoHalfWidth, isoPose, orbitPose, type CameraOrbit, type IsoPose } from './isoCamera.js';
 
-export interface CameraOrbit {
-  yaw: number;
-  pitch: number;
-  distance: number;
-  fov: number;
-}
+export type { CameraOrbit } from './isoCamera.js';
 
 export interface Stage {
   engine: AbstractEngine;
@@ -74,21 +69,23 @@ export function createStage(engine: AbstractEngine): Stage {
   const fogColor = new Color3(0.55, 0.62, 0.7);
   let lastView: { tx: number; ty: number; turn: number; zoom: number; gh: number; w: number; orbit: CameraOrbit | null } = { tx: 0, ty: 0, turn: 0, zoom: 1, gh: 0, w: 0, orbit: null };
 
+  /** Reused every frame: aiming the camera allocates nothing. */
+  const aim = new Vector3();
+  const place = (p: IsoPose) => {
+    camera.position.set(p.position.x, p.position.y, p.position.z);
+    camera.setTarget(aim.set(p.target.x, p.target.y, p.target.z));
+  };
+
   const apply = () => {
     const v = lastView;
     if (v.orbit) {
       // 3D perspective orbit around the ground point between the terrain and the camera.
       const o = v.orbit;
-      const cp = Math.cos(o.pitch);
-      const sp = Math.sin(o.pitch);
-      const cy = Math.cos(o.yaw);
-      const sy = Math.sin(o.yaw);
       camera.mode = Camera.PERSPECTIVE_CAMERA;
       camera.fov = o.fov;
-      camera.minZ = 0.25;
-      camera.maxZ = 500;
-      camera.position.set(v.tx + cp * cy * o.distance, v.gh + sp * o.distance, v.ty + cp * sy * o.distance);
-      camera.setTarget(new Vector3(v.tx, v.gh, v.ty));
+      camera.minZ = ORBIT_NEAR;
+      camera.maxZ = ORBIT_FAR;
+      place(orbitPose(v.tx, v.ty, v.gh, o));
       // Distance haze hides the edge of the built village and softens the far trees and hills.
       scene.fogMode = Scene.FOGMODE_LINEAR;
       scene.fogColor = fogColor;
@@ -97,9 +94,7 @@ export function createStage(engine: AbstractEngine): Stage {
       return;
     }
     camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
-    const p = isoPose(v.tx, v.ty, v.gh, v.turn);
-    camera.position.set(p.position.x, p.position.y, p.position.z);
-    camera.setTarget(new Vector3(p.target.x, p.target.y, p.target.z));
+    place(isoPose(v.tx, v.ty, v.gh, v.turn));
     scene.fogMode = Scene.FOGMODE_NONE;
     const cssW = v.w || engine.getRenderWidth() / (engine.getHardwareScalingLevel() ? 1 / engine.getHardwareScalingLevel() : 1);
     const half = isoHalfWidth(cssW, v.zoom);
