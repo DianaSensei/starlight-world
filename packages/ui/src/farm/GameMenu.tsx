@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { LEGACY_GFX_KEY, QUALITY_PROFILES, QUALITY_TIERS, QUALITY_TIER_KEY, qualityTierFrom, type QualityTier } from '@starlight/runtime/quality';
+import { CAMERA_MODE_KEY, cameraModeFrom, type CameraMode } from '@starlight/runtime/camera';
 import { chip, ON_FILL } from '../ItemTooltip';
 import { DialogShell } from './DialogShell';
 import { SmallButton } from './FarmHud';
@@ -46,6 +47,7 @@ export const CONTROLS: { title: string; rows: [string, string][] }[] = [
     rows: [
       ['Cuộn chuột', 'Phóng to, thu nhỏ'],
       ['Shift + Q / E · [ ]', 'Xoay camera'],
+      ['Chuột phải + kéo', 'Xoay và nghiêng camera ở chế độ 3D'],
       ['M · Shift + M', 'Bản đồ toàn cảnh · bản đồ nhỏ'],
     ],
   },
@@ -121,6 +123,24 @@ export function GameMenu(p: {
     setTier(t);
     setTierChanged(true);
   };
+  const [camera, setCamera] = useState<CameraMode>(() => {
+    try {
+      return cameraModeFrom('', localStorage.getItem(CAMERA_MODE_KEY));
+    } catch {
+      return '2.5d';
+    }
+  });
+  const [cameraChanged, setCameraChanged] = useState(false);
+  const pickCamera = (m: CameraMode): void => {
+    if (m === camera) return;
+    try {
+      localStorage.setItem(CAMERA_MODE_KEY, m);
+    } catch {
+      // storage blocked: the choice only lasts as long as the menu
+    }
+    setCamera(m);
+    setCameraChanged(true);
+  };
   return (
     <DialogShell center width={660} onClose={p.onClose} label="Menu">
       <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 14, height: 'min(440px, 70vh)' }}>
@@ -171,6 +191,22 @@ export function GameMenu(p: {
               </div>
               <div style={{ fontSize: 11.5, color: '#8f8676', marginBottom: 14, lineHeight: 1.5 }}>
                 {tierChanged ? 'Đã lưu lựa chọn. Tải lại trang để áp dụng đồ hoạ mới.' : QUALITY_PROFILES[tier].description}
+              </div>
+              <div style={heading}>Camera</div>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
+                <SmallButton primary={camera === '2.5d'} onClick={() => pickCamera('2.5d')}>
+                  {camera === '2.5d' ? '▸ 2.5D isometric' : '2.5D isometric'}
+                </SmallButton>
+                <SmallButton primary={camera === '3d'} onClick={() => pickCamera('3d')}>
+                  {camera === '3d' ? '▸ 3D góc tự do' : '3D góc tự do'}
+                </SmallButton>
+              </div>
+              <div style={{ fontSize: 11.5, color: '#8f8676', marginBottom: 14, lineHeight: 1.5 }}>
+                {cameraChanged
+                  ? 'Đã lưu lựa chọn. Tải lại trang để áp dụng camera mới.'
+                  : camera === '3d'
+                    ? 'Góc nhìn phối cảnh 3D: chuột phải kéo để xoay/nghiêng, cuộn chuột để lại gần hay ra xa. Dùng chung lối chơi và giao diện với 2.5D.'
+                    : 'Góc nhìn isometric mặc định (2.5D), nhẹ và dễ nhìn. Có thể đổi sang góc nhìn 3D tự do.'}
               </div>
               <div style={heading}>Hiện trên màn hình</div>
               <div style={{ display: 'grid', gap: 4, marginBottom: 14 }}>

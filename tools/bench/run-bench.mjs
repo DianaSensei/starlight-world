@@ -30,6 +30,7 @@ const scenes = args.scenes ?? 'day,night,rain,snow,wide,crowd';
 const secs = args.secs ?? '4';
 const outFile = args.out ?? '/tmp/starlight-bench.json';
 const shotsDir = args.shots ?? '';
+const camera = args.camera ?? '';
 const chromePath = args.chrome ?? process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const headed = args.headed === '1';
 const timeoutMs = Number(args.timeout ?? 240) * 1000;
@@ -167,7 +168,7 @@ async function main() {
   if (shotsDir) mkdirSync(shotsDir, { recursive: true });
   const runs = [];
   for (const tier of tiers) {
-    const url = `${base}/bench.html?tier=${encodeURIComponent(tier)}&scenes=${encodeURIComponent(scenes)}&secs=${encodeURIComponent(secs)}${shotsDir ? '&shot=1' : ''}`;
+    const url = `${base}/bench.html?tier=${encodeURIComponent(tier)}&scenes=${encodeURIComponent(scenes)}&secs=${encodeURIComponent(secs)}${shotsDir ? '&shot=1' : ''}${camera ? `&camera=${encodeURIComponent(camera)}` : ''}`;
     console.log(`[bench] ${tier}: ${url}`);
     const { target, ws, send, pageLog } = await cdpPage(url);
     try {

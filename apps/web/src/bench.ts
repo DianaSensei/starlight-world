@@ -13,6 +13,7 @@ import { setElevation, setZoom } from '@starlight/sim/world/iso';
 import { elevationAt, hasHills } from '@starlight/sim/world/terrain';
 import { buildVillage } from '@starlight/sim/world/world';
 import { Scene3D } from '@starlight/runtime/world3d/scene';
+import { cameraMode, cameraModeFrom, setCameraMode } from '@starlight/runtime/camera';
 import { MODELS, REAL_MONSTERS } from '@starlight/runtime/world3d/realData';
 import type { Anim } from '@starlight/runtime/anim';
 import type { Palette } from '@starlight/runtime/sprites';
@@ -105,6 +106,7 @@ async function main(): Promise<void> {
   setElevation(hasHills ? elevationAt : null);
   setLiteMode(false);
   setQualityTier(tier);
+  setCameraMode(cameraModeFrom(location.search, null));
 
   const worldT0 = performance.now();
   const world = buildVillage();
@@ -144,6 +146,8 @@ async function main(): Promise<void> {
       const ca: Anim = { time: t + i, moving, phase: (t * 0.9 + i * 0.13) % 1, speed: moving ? 2 : 0 };
       sc.character(`crowd:${i}`, `${sc.styleKey(look)}`, sc.human({ pal: PALETTE, who: look, weapon: 'sword' }), baseTx + Math.cos(ang) * r, baseTy + 1.5 + Math.sin(ang) * r, ca, { heading: ang });
     }
+    const proj = sc.projection();
+    if (proj.screenSpace) proj.follow(baseTx, baseTy, 1 / 60);
     sc.render(baseTx, baseTy, cssW, cssH, spec.night, spec.rain, t, baseTurn + spec.turn);
     return performance.now() - t0;
   };
@@ -151,7 +155,7 @@ async function main(): Promise<void> {
   // Real character/monster models are fetched the first time their signature is asked for. Wait for them
   // (and their shaders) before measuring, or the hitches of loading would be counted as frame time.
   const preloadT0 = performance.now();
-  out.textContent = `tier=${tier} preloading models`;
+  out.textContent = `tier=${tier} camera=${cameraMode()} preloading models`;
   await new Promise<void>((resolve) => {
     const pump = (now: number): void => {
       drawFrame(SCENES.day, now / 1000, 0);

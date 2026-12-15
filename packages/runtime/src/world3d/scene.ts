@@ -28,6 +28,9 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { getZoom, groundHeight } from '@starlight/sim/world/iso';
+import { cameraMode } from '../camera';
+import { CAM3D, PerspectiveProjection } from '../perspective';
+import { isoProjection, type ViewProjection } from '../view';
 import { elevationAt } from '@starlight/sim/world/terrain';
 import type { Prop, World } from '@starlight/sim/world/world';
 import { groundMaskOf, loadGroundDetail, paintGround, paintGroundSteps } from '../ground3d';
@@ -198,6 +201,8 @@ export class Scene3D {
   private tuftChunks: { root: TransformNode; x: number; y: number }[] = [];
   /** Where the camera looks (tiles), for hiding what is far away. */
   private focus = { x: 0, y: 0 };
+  /** The 3D orbit camera when the player chose the 3D view; null keeps the 2.5D isometric camera. */
+  private persp: PerspectiveProjection | null = null;
   private decorDucks: Duck[] = [];
   private props: PropBuilder;
   private trees: TreeModels;
@@ -271,6 +276,16 @@ export class Scene3D {
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.24 });
+    if (cameraMode() === '3d') {
+      this.persp = new PerspectiveProjection();
+      // A calm sea plane under the island so the perspective view never looks down into the void.
+      const sea = CreateGround('sea', { width: 900, height: 900, subdivisions: 1 }, stage.scene);
+      sea.position.y = -1.4;
+      sea.isPickable = false;
+      sea.receiveShadows = false;
+      sea.material = kit.palette.custom({ baseColor: 0x2a4c57, roughness: 1 });
+      sea.parent = this.worldRoot;
+    }
     stage.sun.direction.set(-0.368, -0.84, -0.395);
     this.fill = new DirectionalLight('fill', new Vector3(0.204, -0.644, 0.737), stage.scene);
     this.fill.diffuse = rgb(0x9fb6e8);
@@ -373,6 +388,7 @@ export class Scene3D {
       } catch (e) {
         console.warn('[starlight-world] 3D warm-up skipped', e);
       }
+      s.persp?.resetFollow();
       s.weather?.prime(false);
       await pause(true);
       if (lost) {
@@ -736,7 +752,7 @@ export class Scene3D {
         e.y = p.y;
         r.position.set(p.x + (p.w - 1) / 2, groundHeight(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2), p.y + (p.h - 1) / 2);
       }
-      let visible = !p.hidden && (r.position.x - this.focus.x) ** 2 + (r.position.z - this.focus.y) ** 2 < (CULL / Math.min(1, getZoom())) ** 2;
+      let visible = !p.hidden && (r.position.x - this.focus.x) ** 2 + (r.position.z - this.focus.y) ** 2 < (CULL / Math.min(1, this.camZoom())) ** 2;
       if (e.turn !== (p.turn ?? 0)) {
         e.turn = p.turn ?? 0;
         r.rotation.y = (e.turn * Math.PI) / 2;
@@ -923,8 +939,27 @@ export class Scene3D {
     for (const w of watched) w.live?.c.setOutline(covered.has(w));
   }
 
+  /** The overlay/picking projection matching the current camera (2.5D iso or the 3D orbit). */
+  projection(): ViewProjection {
+    return this.persp ?? isoProjection;
+  }
+  /** The 3D camera's orbit controls (no-ops while the 2.5D camera is active). */
+  rotateCamera(delta: number): void {
+    this.persp?.rotateYaw(delta);
+  }
+  tiltCamera(delta: number): void {
+    this.persp?.tilt(delta);
+  }
+  setCameraZoom(zoom: number): void {
+    this.persp?.setZoom(zoom);
+  }
+  /** Zoom factor used for culling and shadow extents: 3D maps its orbit distance onto the same range. */
+  private camZoom(): number {
+    return this.persp ? Math.max(0.2, this.persp.zoomValue()) : getZoom();
+  }
+
   /** Draws the world for a camera centred on ground point (tx, ty) in tiles. */
-  render(tx: number, ty: number, cssW: number, _cssH: number, night: number, rain: number, time: number, turn = 0): void {
+  render(txIn: number, tyIn: number, cssW: number, cssH: number, night: number, rain: number, time: number, turn = 0): void {
     const { stage } = this;
     this.ground.flush();
     // A pond was filled in: paint the ground over again (into the same texture).
@@ -937,31 +972,48 @@ export class Scene3D {
       this.maskTex?.update();
       this.dressShores();
     }
-    this.focus.x = tx;
-    this.focus.y = ty;
     const now = performance.now();
     const dtW = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0;
     this.lastRender = now;
+    let tx = txIn;
+    let ty = tyIn;
+    if (this.persp) {
+      this.persp.setViewport(cssW, Math.max(1, cssH));
+      this.persp.follow(tx, ty, dtW);
+      tx = this.persp.targetX;
+      ty = this.persp.targetY;
+    }
+    this.focus.x = tx;
+    this.focus.y = ty;
     if (dtW > 0 && dtW < 0.25) this.frameMs = this.frameMs ? this.frameMs + (dtW * 1000 - this.frameMs) * 0.05 : dtW * 1000;
     this.sky.update(dtW, this.skyState.cover, this.skyState.storm, tx, ty);
     this.weather?.update(dtW, this.weatherWant);
     if (this.weather) this.surfaces.update(this.weather.level);
-    for (const c of this.tuftChunks) c.root.setEnabled((c.x - tx) ** 2 + (c.y - ty) ** 2 < (CULL / Math.min(1, getZoom()) + 12) ** 2);
+    const vz = this.camZoom();
+    for (const c of this.tuftChunks) c.root.setEnabled((c.x - tx) ** 2 + (c.y - ty) ** 2 < (CULL / Math.min(1, vz) + 12) ** 2);
     const eh = groundHeight(tx, ty);
-    stage.setView(tx, ty, { turn, zoom: getZoom(), groundHeight: eh, cssWidth: cssW });
+    if (this.persp) {
+      stage.setView(tx, ty, { turn, zoom: getZoom(), groundHeight: eh, cssWidth: cssW, orbit: { yaw: this.persp.yaw, pitch: this.persp.pitch, distance: this.persp.distance, fov: CAM3D.fov } });
+    } else {
+      stage.setView(tx, ty, { turn, zoom: getZoom(), groundHeight: eh, cssWidth: cssW });
+    }
     // the sun's shadow box follows the camera target
     const sun = stage.sun;
     sun.position.set(tx - sun.direction.x * 90, eh - sun.direction.y * 90, ty - sun.direction.z * 90);
     sun.autoUpdateExtends = false;
-    const ext = 28 / Math.min(1, getZoom());
+    const ext = 28 / Math.min(1, vz);
     sun.orthoLeft = -ext;
     sun.orthoRight = ext;
     sun.orthoTop = ext;
     sun.orthoBottom = -ext;
     sun.shadowMinZ = 1;
     sun.shadowMaxZ = 200;
-    const eye = isoPose(tx, ty, eh, turn).position;
-    this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
+    if (this.persp) {
+      this.fadeCover(tx, ty, Math.cos(this.persp.yaw), Math.sin(this.persp.yaw));
+    } else {
+      const eye = isoPose(tx, ty, eh, turn).position;
+      this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
+    }
     this.lighting(tx, ty, night, rain, time);
     this.post?.shafts?.update({ night, rain, time, ground: eh });
     this.pruneTinyCasters();

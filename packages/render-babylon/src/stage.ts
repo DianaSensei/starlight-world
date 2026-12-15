@@ -18,6 +18,13 @@ import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstr
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
 import { isoFrustum, isoHalfWidth, isoPose } from './isoCamera.js';
 
+export interface CameraOrbit {
+  yaw: number;
+  pitch: number;
+  distance: number;
+  fov: number;
+}
+
 export interface Stage {
   engine: AbstractEngine;
   scene: Scene;
@@ -25,8 +32,11 @@ export interface Stage {
   sun: DirectionalLight;
   sky: HemisphericLight;
   shadows: ShadowGenerator;
-  /** Aims the camera at ground point (tx, ty) in tiles; `cssWidth` is the canvas width in CSS px. */
-  setView(tx: number, ty: number, o?: { turn?: number; zoom?: number; groundHeight?: number; cssWidth?: number }): void;
+  /**
+   * Aims the camera at ground point (tx, ty) in tiles; `cssWidth` is the canvas width in CSS px.
+   * `orbit` switches to the 3D perspective camera around that point; null/omitted keeps the 2.5D orthographic view.
+   */
+  setView(tx: number, ty: number, o?: { turn?: number; zoom?: number; groundHeight?: number; cssWidth?: number; orbit?: CameraOrbit | null }): void;
   /** Draw calls and frame time of the last frame. */
   stats(): { fps: number; drawCalls: number; activeMeshes: number; frameMs: number };
   dispose(): void;
@@ -61,13 +71,36 @@ export function createStage(engine: AbstractEngine): Stage {
 
   const instr = new SceneInstrumentation(scene);
   instr.captureFrameTime = true;
-  let lastView = { tx: 0, ty: 0, turn: 0, zoom: 1, gh: 0, w: 0 };
+  const fogColor = new Color3(0.55, 0.62, 0.7);
+  let lastView: { tx: number; ty: number; turn: number; zoom: number; gh: number; w: number; orbit: CameraOrbit | null } = { tx: 0, ty: 0, turn: 0, zoom: 1, gh: 0, w: 0, orbit: null };
 
   const apply = () => {
     const v = lastView;
+    if (v.orbit) {
+      // 3D perspective orbit around the ground point between the terrain and the camera.
+      const o = v.orbit;
+      const cp = Math.cos(o.pitch);
+      const sp = Math.sin(o.pitch);
+      const cy = Math.cos(o.yaw);
+      const sy = Math.sin(o.yaw);
+      camera.mode = Camera.PERSPECTIVE_CAMERA;
+      camera.fov = o.fov;
+      camera.minZ = 0.25;
+      camera.maxZ = 500;
+      camera.position.set(v.tx + cp * cy * o.distance, v.gh + sp * o.distance, v.ty + cp * sy * o.distance);
+      camera.setTarget(new Vector3(v.tx, v.gh, v.ty));
+      // Distance haze hides the edge of the built village and softens the far trees and hills.
+      scene.fogMode = Scene.FOGMODE_LINEAR;
+      scene.fogColor = fogColor;
+      scene.fogStart = o.distance * 0.85;
+      scene.fogEnd = o.distance * 2.7 + 20;
+      return;
+    }
+    camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
     const p = isoPose(v.tx, v.ty, v.gh, v.turn);
     camera.position.set(p.position.x, p.position.y, p.position.z);
     camera.setTarget(new Vector3(p.target.x, p.target.y, p.target.z));
+    scene.fogMode = Scene.FOGMODE_NONE;
     const cssW = v.w || engine.getRenderWidth() / (engine.getHardwareScalingLevel() ? 1 / engine.getHardwareScalingLevel() : 1);
     const half = isoHalfWidth(cssW, v.zoom);
     const f = isoFrustum(half, engine.getRenderWidth() / engine.getRenderHeight());
@@ -87,7 +120,15 @@ export function createStage(engine: AbstractEngine): Stage {
     sky,
     shadows,
     setView(tx, ty, o = {}) {
-      lastView = { tx, ty, turn: o.turn ?? lastView.turn, zoom: o.zoom ?? lastView.zoom, gh: o.groundHeight ?? 0, w: o.cssWidth ?? lastView.w };
+      lastView = {
+        tx,
+        ty,
+        turn: o.turn ?? lastView.turn,
+        zoom: o.zoom ?? lastView.zoom,
+        gh: o.groundHeight ?? 0,
+        w: o.cssWidth ?? lastView.w,
+        orbit: o.orbit ?? null,
+      };
     },
     stats: () => ({ fps: engine.getFps(), drawCalls: instr.drawCallsCounter.current, activeMeshes: scene.getActiveMeshes().length, frameMs: instr.frameTimeCounter.current * 1e-6 }),
     dispose() {

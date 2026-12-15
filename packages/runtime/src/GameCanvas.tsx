@@ -10,6 +10,7 @@ import { markClean, markLive, resetGuard, startGuard } from './crashGuard';
 import { Scene3D } from './world3d/scene';
 import { ELEV_PX, setElevation, setViewAngle, setZoom, setViewPivot } from '@starlight/sim/world/iso';
 import { isoProjection } from './view';
+import { CAMERA_MODE_KEY, cameraMode, cameraModeFrom, setCameraMode } from './camera';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
 import { footprint as footprintOf } from '@starlight/sim/building';
@@ -808,8 +809,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
     // the high graphics tier: ?gfx=high|standard in the address, else the settings switch (off unless turned on)
     try {
       setQualityTier(qualityTierFrom(location.search, guardStore?.getItem(QUALITY_TIER_KEY) ?? null, guardStore?.getItem(LEGACY_GFX_KEY) ?? null));
+      setCameraMode(cameraModeFrom(location.search, guardStore?.getItem(CAMERA_MODE_KEY) ?? null));
     } catch {
-      // no location or storage: the standard tier
+      // no location or storage: the standard tier and the 2.5D camera
     }
     // ?3d=force in the address: forget past page deaths and build 3D now.
     try {
@@ -846,12 +848,14 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
           if (disposed) return sc.destroy();
           scene3d = sc;
           renderer.scene3d = sc;
+          renderer.setViewProjection(sc.projection());
           const canvas3d = sc.canvas;
           canvas3d.addEventListener('webglcontextlost', (e) => {
             e.preventDefault(); // ask the browser to give the context back
             if (scene3d !== sc) return;
             renderer.scene3d = null;
             scene3d = null;
+            renderer.setViewProjection(isoProjection);
             renderer.lost3d = 'card đồ hoạ vừa ngắt 3D';
           });
           canvas3d.addEventListener('webglcontextrestored', () => {
@@ -882,6 +886,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       }
       scene3d = null;
       renderer.scene3d = null;
+      renderer.setViewProjection(isoProjection);
       failed3d = 0;
       start3d();
     };
@@ -891,8 +896,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       fxRef.current = {
         floatText: (text, color, big) => renderer.floatText(text, color, player, big),
         rotateView: (d) => {
-          if (renderer.scene3d) viewTarget += d;
-          else renderer.floatText('Cảnh 3D đang khởi động, thử lại sau vài giây', '#ffd166', player);
+          if (!renderer.scene3d) return renderer.floatText('Cảnh 3D đang khởi động, thử lại sau vài giây', '#ffd166', player);
+          if (cameraMode() === '3d') renderer.scene3d.rotateCamera((d * Math.PI) / 2);
+          else viewTarget += d;
         },
         zoomBy: (s) => {
           if (!renderer.scene3d) return;
@@ -1126,7 +1132,20 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       }
       return false;
     };
+    let orbitDrag: { x: number; y: number } | null = null;
+    const onContextMenu = (e: MouseEvent): void => {
+      if (cameraMode() === '3d') e.preventDefault(); // right-drag orbits the 3D camera instead of opening the menu
+    };
     const onMove = (e: MouseEvent) => {
+      if (orbitDrag && renderer.scene3d) {
+        const dx = e.clientX - orbitDrag.x;
+        const dy = e.clientY - orbitDrag.y;
+        orbitDrag = { x: e.clientX, y: e.clientY };
+        renderer.scene3d.rotateCamera(-dx * 0.006);
+        renderer.scene3d.tiltCamera(dy * 0.004);
+        suppressClick = true;
+        return;
+      }
       if (overHud(e)) {
         if (hover) (hover = null), live.current.onHoverTile?.(null, null);
         return;
@@ -1154,13 +1173,19 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       }
     };
     const onDown = (e: MouseEvent) => {
+      if (e.button === 2 && cameraMode() === '3d' && renderer.scene3d) {
+        e.preventDefault();
+        orbitDrag = { x: e.clientX, y: e.clientY };
+        return;
+      }
       if (e.button !== 0 || overHud(e)) return;
       kbMode = false;
       const t = tileAt(e);
       painting = live.current.placing ? { last: t, moved: false } : null;
       drag = !live.current.placing && isPlot(t) && !npcAtTile(world, t) ? { tiles: [t], moved: false } : null;
     };
-    const onUp = () => {
+    const onUp = (e: MouseEvent) => {
+      if (e.button === 2) orbitDrag = null;
       painting = null;
       if (drag?.moved) {
         // A sweep, not a click: work every tile in the order swept.
@@ -1276,6 +1301,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
     canvas.addEventListener('mouseleave', onLeave);
     canvas.addEventListener('click', onClick);
     canvas.addEventListener('mousedown', onDown);
+    canvas.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('mouseup', onUp);
 
     const ok = (x: number, y: number) => walkable(world, Math.round(x), Math.round(y));
@@ -1397,9 +1423,13 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
     let turnT = 1;
     const updateView = (dt: number) => {
       if (renderer.scene3d) {
-        const cur = isoProjection.zoom();
-        if (Math.abs(cur - zoomGoal) > 0.001) setZoom(cur + (zoomGoal - cur) * Math.min(1, dt * 10));
-        else if (cur !== zoomGoal) setZoom(zoomGoal);
+        if (cameraMode() === '3d') {
+          renderer.scene3d.setCameraZoom(zoomGoal);
+        } else {
+          const cur = isoProjection.zoom();
+          if (Math.abs(cur - zoomGoal) > 0.001) setZoom(cur + (zoomGoal - cur) * Math.min(1, dt * 10));
+          else if (cur !== zoomGoal) setZoom(zoomGoal);
+        }
       } else if (isoProjection.zoom() !== 1) setZoom(1);
       if (!renderer.scene3d && viewTarget !== 0) viewTarget = 0; // nothing to turn yet
       const goal = (viewTarget * Math.PI) / 2;
@@ -1919,6 +1949,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       window.removeEventListener('pagehide', onPageHide);
       onPageHide();
       renderer.scene3d = null;
+      renderer.setViewProjection(isoProjection);
       scene3d?.destroy();
       setViewAngle(0);
       setZoom(1);
@@ -1934,6 +1965,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       canvas.removeEventListener('click', onClick);
       setElevation(null);
       canvas.removeEventListener('mousedown', onDown);
+      canvas.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('mouseup', onUp);
       canvas.removeEventListener('dragover', onDragOver);
       canvas.removeEventListener('drop', onDrop);
