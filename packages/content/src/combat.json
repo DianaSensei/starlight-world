@@ -2971,7 +2971,7 @@
       "effect": "strike",
       "mult": 2.5,
       "cooldown": 6,
-      "stamina": 6,
+      "stamina": 14,
       "grip": true, "needs": {},
       "weapon": "sword"
     },
@@ -2982,7 +2982,7 @@
       "effect": "dash",
       "tiles": 3,
       "cooldown": 5,
-      "stamina": 4,
+      "stamina": 10,
       "grip": true, "needs": {},
       "weapon": "dagger"
     },
@@ -2994,7 +2994,7 @@
       "seconds": 2,
       "mult": 1,
       "cooldown": 8,
-      "stamina": 5,
+      "stamina": 14,
       "grip": true, "needs": {},
       "weapon": "hammer"
     },
@@ -3106,7 +3106,7 @@
       "mult": 1.6,
       "tiles": 4,
       "cooldown": 8,
-      "stamina": 8,
+      "stamina": 16,
       "grip": true, "needs": {},
       "weapon": "spear"
     },
@@ -3136,7 +3136,7 @@
       "effect": "rend",
       "mult": 1.5,
       "cooldown": 9,
-      "stamina": 7,
+      "stamina": 15,
       "grip": true, "needs": {},
       "weapon": "blade"
     },
@@ -3393,7 +3393,7 @@
       "mult": 1.8,
       "range": 7,
       "cooldown": 3,
-      "stamina": 4,
+      "stamina": 8,
       "weapon": "bow",
       "grip": true, "needs": {}
     },
@@ -3459,7 +3459,7 @@
       "range": 7,
       "burn": 3,
       "cooldown": 4,
-      "stamina": 5,
+      "stamina": 10,
       "weapon": "staff",
       "grip": true, "needs": {}
     },

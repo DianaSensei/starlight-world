@@ -65,6 +65,10 @@ describe('monster field', () => {
     w.atk = CONTENT.combat.monsters.wolf.attacks[0];
     w.wt = w.t = 1;
     f.hit(w, 1, P, 10);
+    expect(w.state).not.toBe('stagger'); // one blow no longer staggers
+    w.state = 'windup';
+    w.atk = CONTENT.combat.monsters.wolf.attacks[0];
+    f.hit(w, 1, P, 10);
     expect(w.state).toBe('stagger');
     expect(w.atk).toBeNull();
   });
