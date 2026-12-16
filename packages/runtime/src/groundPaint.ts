@@ -20,8 +20,8 @@ export interface Road {
 export const MASK_T = 8;
 export const MASK: Record<string, number> = { grass: 0, wild: 0, moss: 0, dirt: 1, mud: 1, field: 1, sand: 1, ash: 1, crag: 1, stone: 2 };
 export const SHORE = 0.56;
-const SHALLOW: RGB = [108, 186, 170];
-const DEEP: RGB = [30, 102, 134];
+const SHALLOW: RGB = [96, 160, 150];
+const DEEP: RGB = [22, 84, 108];
 export const DETAIL_TILES = 3;
 export const DETAIL_TILES_FAR = 7.3;
 export const DETAIL_AMP = 0.1;
@@ -31,7 +31,7 @@ const ROAD_WARM: RGB = [1.05, 1, 0.92];
 
 const PAL: Record<string, [RGB, RGB]> = {
   grass: [[96, 128, 64], [116, 144, 72]],
-  wild: [[62, 96, 56], [78, 110, 62]],
+  wild: [[82, 108, 58], [98, 122, 64]],
   dirt: [[132, 98, 64], [160, 122, 80]],
   field: [[104, 72, 48], [126, 90, 58]],
   stone: [[134, 122, 102], [176, 160, 132]],
@@ -40,7 +40,7 @@ const PAL: Record<string, [RGB, RGB]> = {
   mud: [[84, 80, 44], [112, 104, 56]],
   crag: [[112, 108, 108], [150, 146, 142]],
   sand: [[206, 178, 118], [232, 206, 146]],
-  moss: [[52, 96, 58], [74, 128, 70]],
+  moss: [[70, 100, 54], [90, 120, 62]],
   snow: [[222, 230, 238], [246, 250, 252]],
   water: [[26, 120, 146], [70, 182, 190]],
 };
@@ -191,6 +191,8 @@ export function paintBand(spec: GroundSpec, y0: number, y1: number): PaintedBand
       if (px % step === 0 && py % step === 0) {
         const ch = MASK[kind];
         if (ch !== undefined) maskRgba[((py / step - my0) * MW + px / step) * 4 + ch] = 255;
+        // the alpha channel is the water's share (0 = water): the ground shader gives it moving waves and a mirror-like sheen
+        else if (kind === 'water') maskRgba[((py / step - my0) * MW + px / step) * 4 + 3] = 0;
       }
       const pal = PAL[kind] ?? PAL.grass;
       const broad = vn(u * 0.7, v * 0.7);
@@ -254,7 +256,7 @@ export function paintBand(spec: GroundSpec, y0: number, y1: number): PaintedBand
           const depth = smooth(SHORE, 0.97, softAt(wu, wv));
           col = mix(mix(SHALLOW, DEEP, depth), col, 0.18);
           const glint = vn((u - v) * 1.5 + 11, (u + v) * 5.5 + 3);
-          col = mix(col, [190, 232, 232], smooth(0.74, 0.86, glint) * 0.45);
+          col = mix(col, [190, 232, 232], smooth(0.74, 0.86, glint) * 0.1); // the moving waves in the shader carry the shimmer
           break;
         }
       }
@@ -288,7 +290,7 @@ export function paintBand(spec: GroundSpec, y0: number, y1: number): PaintedBand
         const s = softAt(wu, wv);
         col = mix(col, [226, 244, 236], (1 - smooth(SHORE + 0.015, SHORE + 0.06, s)) * 0.6);
         const ring = 1 - smooth(0.008, 0.028, Math.abs(s - SHORE - 0.14));
-        col = mix(col, [200, 236, 232], ring * smooth(0.45, 0.62, vn(u * 1.7 + 3, v * 1.7 + 9)) * 0.5);
+        col = mix(col, [200, 236, 232], ring * smooth(0.45, 0.62, vn(u * 1.7 + 3, v * 1.7 + 9)) * 0.25);
       } else {
         if (kind !== 'stone' && kind !== 'bridge') {
           const s = softAt(wu, wv);

@@ -155,3 +155,16 @@ Lưu ý:
 - Standard day 90,9 fps, Lite day 96,3 fps.
 - rain và wide vẫn dưới 60 fps. Mưa chậm do **lần chuyển sang mưa đầu tiên** (lần 2-3 chạy 70,5-71,5 fps, p95 16,4 ms); wide là chi phí thật (~1.300 draw call, 5,6 triệu tam giác).
 - bench.ts có thêm tham số `?probe=box` (khối thử bóng) và báo trạng thái shadow (`shadow` trong JSON).
+
+### Giai đoạn đồ họa 2: nước và địa hình (2026-12-16, mức High)
+
+| Cảnh | Sau GĐ1 | Sau GĐ2 |
+| --- | ---: | ---: |
+| day | 81,0 | 82,0 |
+| night | 81,6 | 81,9 |
+| rain | 59,6 (có gai 35 ms mỗi 4 khung) | 76,4 |
+| wide | 55,6 | 56,8 (ổn định 17,5 ms; vẫn > 16,7) |
+
+- Gai khi mưa bắt đầu là do `SurfaceWeather` ghi lại `roughness` lên hàng trăm vật liệu mỗi khi độ ướt đổi 0,01: mỗi lần ghi buộc kiểm tra lại shader ở lần vẽ kế tiếp. Nay màu theo độ ướt ngay (chỉ là uniform), còn độ nhám đổi theo bậc 0,25, mỗi khung một vật liệu.
+- wide: chi phí ổn định của pass chính (~1.300 draw call, 5,6 triệu tam giác); thu hẹp vùng đổ bóng, tắt wear/lọc bóng không giúp. Cần gộp draw call (instancing) hoặc LOD xa.
+- bench.ts có thêm `slow` (các khung > 30 ms) trong JSON để phân biệt gai và chi phí đều.
