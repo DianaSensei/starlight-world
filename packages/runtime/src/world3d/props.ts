@@ -1,7 +1,7 @@
 /**
  * Props as small 3D models (units are tiles; y is up). Houses, fences, wells and barns are the village pack's models,
  * trees, rocks and shrubs the nature set's; everything else is built from primitives with flat colours and a few
- * procedural textures, so the look stays hand-made and consistent: hard-edged, warm light, soft shadows.
+ * procedural textures, so the fallback look stays consistent with the semi-realistic scene: natural colour, warm light, soft shadows.
  */
 import roadBrickUrl from '../ground/road_brick.webp';
 import roadFlagstoneUrl from '../ground/road_flagstone.webp';
@@ -80,7 +80,7 @@ const BROAD = [
   ['#5a9e3a', '#6fb344', '#4a8a30', '#86c050', '#c4a838'],
   ['#3e8a46', '#4d9c50', '#337a3c', '#62ad5a', '#2f7440'],
 ];
-// Warm crowns for a share of the broadleaf trees all year round (Dofus' Amakna mixes gold and rust trees among the green ones).
+// Warm crowns for a few broadleaf trees (a natural stray here and there, not a gold-and-rust mix).
 const WARM = [
   ['#d9822b', '#e8a33a', '#c4521f', '#f0c04a', '#b8431f'],
   ['#8fae3a', '#d9b53a', '#e08a2e', '#6f9a34', '#c4521f'],
@@ -304,7 +304,7 @@ export class PropBuilder {
       }
       put(cone(0.16 * s, 0.5 * s, 6), this.flat(0x2f6b3a, 1), 0, 3.2 * s * 0.78, 0);
     } else {
-      const warm = Math.floor(h * 977) % 10 < 3;
+      const warm = Math.floor(h * 977) % 20 < 1;
       put(ico(0.5 * s, 1), this.flat(warm ? 0x6a3a1c : 0x23552a, 1), 0, 1.5 * s, 0); // shadowed heart of the crown, hidden behind the leaves
       const mt = warm ? this.leafMat('warm', variant) : this.leafMat('broad', variant);
       for (let i = 0; i < 15; i++) {

@@ -15,11 +15,11 @@ import { K } from './ctx';
 import { lodLevelOf } from './characterLod';
 
 /**
- * Tripo textures are painted flat and pale, and the ACES curve flattens them further. Each opaque textured material
- * gets a small glow of its own colour (its base texture used as the emissive map): shadowed sides keep their hue
+ * Some figure textures are flat and pale. Each opaque textured material gets a small glow (kept low so the PBR shading still
+ * models the form; it was 0.32 when the look was hand-painted) of its own colour (its base texture used as the emissive map): shadowed sides keep their hue
  * instead of going grey, and the figure reads against the pale cobbles. Materials that already glow are left alone.
  */
-export const LIFT = { strength: 0.32, roughnessMin: 0.5 };
+export const LIFT = { strength: 0.14, roughnessMin: 0.4 };
 const lifted = new WeakMap<Material, Material>();
 function lift(m: Material | null): Material | null {
   if (!m) return m;
