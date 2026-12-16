@@ -100,6 +100,31 @@ const RELIEF = 0.45;
  * 1 all of it, 0 none (no environment texture at all). `?ibl=off` or `?ibl=0.5` in the address overrides it, to compare.
  */
 const IBL = iblFromQuery(location.search);
+
+/**
+ * How the day's light is shared between the sun and the sky. Babylon's directional light is divided by pi in the PBR
+ * shader, the sky light is not, so a sun of 2.0 against a sky of 1.0 lit the ground with about half what the sky did:
+ * shadows and shaded sides barely read and the picture looked flat. The sun now carries about 1.0 of the ground's
+ * brightness to the sky's 0.9 (lit : shaded of about 2 : 1), which keeps the mean brightness near what it was.
+ * `?sun=` and `?amb=` in the address try other values.
+ */
+const lightQuery = new URLSearchParams(location.search);
+const num = (k: string, d: number): number => {
+  const v = Number(lightQuery.get(k));
+  return lightQuery.get(k) !== null && Number.isFinite(v) ? v : d;
+};
+const SUN_DAY = num('sun', 3.6);
+const SUN_NIGHT = num('moon', 1.2);
+const AMBIENT = num('amb', 0.9);
+/**
+ * Where the sun travels (towards +x is right on the screen, towards +z is towards the camera). It used to run away from
+ * the camera, so every shadow fell behind its object and the lit side faced the viewer: a flat, front-lit picture. Now
+ * it comes from the upper left and slightly behind: shadows fall to the right and a little towards the viewer, so
+ * trees, props and figures are modelled by light and shade.
+ */
+const SUN_X = num('sunx', 0.55);
+const SUN_Y = num('suny', 0.72);
+const SUN_Z = num('sunz', 0.4);
 /** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
 const CULL = 52;
 /** A shadow caster narrower than this many tiles is dropped from the sun's shadow pass. */
@@ -286,7 +311,7 @@ export class Scene3D {
       sea.material = kit.palette.custom({ baseColor: 0x2a4c57, roughness: 1 });
       sea.parent = this.worldRoot;
     }
-    stage.sun.direction.set(-0.368, -0.84, -0.395);
+    stage.sun.direction.set(SUN_X, -SUN_Y, SUN_Z).normalize();
     this.fill = new DirectionalLight('fill', new Vector3(0.204, -0.644, 0.737), stage.scene);
     this.fill.diffuse = rgb(0x9fb6e8);
     this.fill.specular = Color3.Black();
@@ -345,6 +370,17 @@ export class Scene3D {
       setKit(kit);
       const ask = new URLSearchParams(location.search);
       stage.shadows.mapSize = profile.shadowMapSize;
+      // ?shadow=0.2 in the address: how much of the sun a shadow keeps (0 solid dark), to compare looks
+      const sd = ask.get('shadow');
+      if (sd !== null && Number.isFinite(Number(sd))) stage.shadows.darkness = Math.min(1, Math.max(0, Number(sd)));
+      const sf = ask.get('shadowfilter');
+      if (sf === 'poisson') {
+        stage.shadows.usePercentageCloserFiltering = false;
+        stage.shadows.usePoissonSampling = true;
+      } else if (sf === 'esm') {
+        stage.shadows.usePercentageCloserFiltering = false;
+        stage.shadows.useBlurExponentialShadowMap = true;
+      } else if (sf === 'none') stage.shadows.usePercentageCloserFiltering = false;
       if (profile.shadowHighQuality) stage.shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
       // The models must never hold the 3D world back: wait for them a while, then go on without.
       await Promise.race([Promise.all([loadWorldModels(kit), loadFigures(kit)]), new Promise((r) => setTimeout(r, 12_000))]);
@@ -1102,16 +1138,16 @@ export class Scene3D {
   private lighting(tx: number, ty: number, night: number, rain: number, time: number): void {
     const { stage } = this;
     this.matte();
-    const dim = 1 - night * 0.55; // moonlight: nights are blue and calmer than day, never black
     const gray = rain > 0 ? 0.78 : 1;
     this.sky.setNight(night);
     this.post?.setNight(night);
-    stage.sun.intensity = 2.0 * dim * gray;
+    stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night) * gray;
     setRgb(stage.sun.diffuse, night > 0.4 ? 0x8fa6e8 : 0xfff0d8);
     // the image-based sky takes over the hemispheric light's share: same strength, but it knows where the sun and the horizon are
     const ibl = this.skyLight?.level ?? 0;
     this.skyLight?.update({ night, rain, snow: this.weatherWant.snow });
-    stage.sky.intensity = (1.2 - night * 0.35) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl);
+    stage.sky.intensity = (1.2 - night * 0.35) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl) * AMBIENT;
+    if (ibl > 0) stage.scene.environmentIntensity = ibl * AMBIENT;
     if (stage.sky.isEnabled() !== ibl < 1) stage.sky.setEnabled(ibl < 1); // a light at 0 still costs every pixel
     setRgb(stage.sky.diffuse, night > 0.4 ? 0x5e7cc8 : 0xd4e2ff);
     setRgb(stage.sky.groundColor, night > 0.4 ? 0x3a486c : 0x9c8c6e); // bounce off the ground, so shaded sides keep their colour

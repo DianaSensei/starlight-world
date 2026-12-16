@@ -71,6 +71,8 @@ npm run bench:render -- --tiers=standard,high --scenes=day,night,rain,snow,wide,
 
 ## 5. Ngân sách đề xuất (chốt sau F2/F5, dùng làm đích tạm)
 
+> Cập nhật 2026-12-16: tier **Ultra đã bỏ** (còn Lite / Standard / High). Cột Ultra dưới đây là lịch sử.
+
 | Chỉ số | Lite | Standard | High | Ultra |
 | --- | ---: | ---: | ---: | ---: |
 | p95 frame time (khung 60 fps = 16,7 ms) | ≤ 33 ms (30 fps) | ≤ 16,7 ms | ≤ 16,7 ms (M1 Pro; cần tối ưu từ 33 ms) | ≤ 16,7 ms trên máy mạnh hơn |
@@ -138,3 +140,18 @@ Lưu ý:
 - Profile p95 của rain/wide/crowd (High) và wide/crowd (Standard) — nghi do pass bóng/weather/fog hoặc CPU overlay; đo từng pass trước khi cắt.
 - Streaming chunk đầy đủ: model cảnh hiện vẫn nạp song song toàn bộ upfront (~1,9 s) và mọi prop được dựng lúc vào làng (0,83 s); chưa có unload theo vùng.
 - KTX2 cho texture nhân vật (hiện JPEG/WebP), 2K cho hero ở High/Ultra; xử lý 39 file quái + nhân vật tĩnh còn lại; bench lặp nhiều lần + đo bản production.
+
+## 8. Giai đoạn đồ họa 1: ánh sáng (2026-12-16, M1 Pro, High, headless không vsync)
+
+Đo bằng `npm run bench:render -- --tiers=high --scenes=day,night,rain,wide --secs=4`. Thêm `--extra=sun=2&amb=1&sunx=-0.368&suny=0.84&sunz=-0.395&shadow=0.5&bump=0` để dựng lại ánh sáng cũ (so A/B cùng khung hình).
+
+| Cảnh | Trước (fps) | Sau (fps) |
+| --- | ---: | ---: |
+| day | 71,2 | 81,0 |
+| night | 71,2 | 81,6 |
+| rain | 54,6 (p95 48,5 ms) | 59,6 |
+| wide | 52,2 | 55,6 |
+
+- Standard day 90,9 fps, Lite day 96,3 fps.
+- rain và wide vẫn dưới 60 fps. Mưa chậm do **lần chuyển sang mưa đầu tiên** (lần 2-3 chạy 70,5-71,5 fps, p95 16,4 ms); wide là chi phí thật (~1.300 draw call, 5,6 triệu tam giác).
+- bench.ts có thêm tham số `?probe=box` (khối thử bóng) và báo trạng thái shadow (`shadow` trong JSON).

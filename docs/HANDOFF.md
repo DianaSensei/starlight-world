@@ -31,7 +31,7 @@ Gameplay (từ bàn giao 2026-12-14/15):
 
 Đồ hoạ:
 - p95 rain/wide/crowd (High) và wide/crowd (Standard); giảm draw call cảnh rộng; đo bản production và bench lặp lấy median.
-- F5: streaming chunk đầy đủ, lazy-load model cảnh, giảm preload 3,7–4,3 s. F4/F6: KTX2, 2K hero ở Ultra, 39 file quái + nhân vật tĩnh chưa đụng.
+- F5: streaming chunk đầy đủ, lazy-load model cảnh, giảm preload 3,7–4,3 s. F4/F6: KTX2, 2K hero ở High, 39 file quái + nhân vật tĩnh chưa đụng.
 
 Truyện và trực tuyến: Mùa 5 chương 5.4, bão cát, thuê lạc đà (`STORY_STATUS.md`); tài khoản/xác thực, kiểm kết quả chiến đấu phía server (M4), Global (`docs/online/`). Giấy phép Mixamo vẫn là vùng xám (`assets/LICENSES.md`).
 

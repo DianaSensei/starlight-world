@@ -20,24 +20,20 @@ afterEach(() => {
 });
 
 describe('profiles', () => {
-  it('lists four tiers cheapest to best with complete profiles', () => {
-    expect([...QUALITY_TIERS]).toEqual(['lite', 'standard', 'high', 'ultra']);
+  it('lists three tiers cheapest to best with complete profiles', () => {
+    expect([...QUALITY_TIERS]).toEqual(['lite', 'standard', 'high']);
     for (const tier of QUALITY_TIERS) {
       expect(QUALITY_PROFILES[tier].id).toBe(tier);
       expect(QUALITY_PROFILES[tier].name.length).toBeGreaterThan(0);
     }
     expect(QUALITY_PROFILES.high.msaa).toBe(1);
     expect(QUALITY_PROFILES.high.shafts).toBe(false);
-    expect(QUALITY_PROFILES.ultra.msaa).toBe(4);
-    expect(QUALITY_PROFILES.ultra.shafts).toBe(true);
     expect(QUALITY_PROFILES.high.shadowMapSize).toBe(4096);
     expect(QUALITY_PROFILES.high.clusterLights).toBe(32);
-    expect(QUALITY_PROFILES.ultra.clusterLights).toBeGreaterThan(QUALITY_PROFILES.high.clusterLights);
     expect(QUALITY_PROFILES.standard.extras).toBe(2);
     expect(QUALITY_PROFILES.standard.shafts).toBe(false);
     expect(QUALITY_PROFILES.lite.extras).toBe(0);
     expect(QUALITY_PROFILES.lite.lodBias).toBeLessThan(QUALITY_PROFILES.high.lodBias);
-    expect(QUALITY_PROFILES.ultra.lodBias).toBeGreaterThanOrEqual(QUALITY_PROFILES.high.lodBias);
   });
 });
 
@@ -53,9 +49,6 @@ describe('scale3d', () => {
   });
   it('never goes below 1', () => {
     expect(scale3d(6000, 4000, 2, QUALITY_PROFILES.standard)).toBe(1);
-  });
-  it('gives ultra a larger pixel budget than high', () => {
-    expect(QUALITY_PROFILES.ultra.maxPixels).toBeGreaterThan(QUALITY_PROFILES.high.maxPixels);
   });
 });
 
@@ -104,20 +97,20 @@ describe('Safari detection', () => {
 
 describe('quality tier resolution', () => {
   it('takes the address first, then the stored tier, then the old gfx key, and is standard otherwise', () => {
-    expect(qualityTierFrom('?quality=ultra', null)).toBe('ultra');
+    expect(qualityTierFrom('?quality=ultra', null)).toBe('high'); // the old four-tier name
     expect(qualityTierFrom('?quality=lite', 'high')).toBe('lite');
     expect(qualityTierFrom('?gfx=high', null)).toBe('high');
     expect(qualityTierFrom('?quality=high&gfx=standard', null)).toBe('high');
     expect(qualityTierFrom('', 'high')).toBe('high');
     expect(qualityTierFrom('', null, 'high')).toBe('high');
     expect(qualityTierFrom('', 'lite', 'high')).toBe('lite');
-    expect(qualityTierFrom('?quality=ultra', 'high', 'standard')).toBe('ultra');
+    expect(qualityTierFrom('', 'ultra')).toBe('high');
     expect(qualityTierFrom('?quality=junk', null)).toBe('standard');
     expect(qualityTierFrom('', 'junk')).toBe('standard');
   });
-  it('recognises only the four tier names', () => {
+  it('recognises only the three tier names', () => {
     expect(isQualityTier('lite')).toBe(true);
-    expect(isQualityTier('ultra')).toBe(true);
+    expect(isQualityTier('ultra')).toBe(false);
     expect(isQualityTier('pixel')).toBe(false);
     expect(isQualityTier(null)).toBe(false);
   });

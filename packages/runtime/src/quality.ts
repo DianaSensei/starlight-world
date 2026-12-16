@@ -100,8 +100,8 @@ export function stepQuality(q: QualityState, workMs: number, intervalMs: number,
 
 
 /** The graphics tiers, cheapest to best. */
-export type QualityTier = 'lite' | 'standard' | 'high' | 'ultra';
-export const QUALITY_TIERS: readonly QualityTier[] = ['lite', 'standard', 'high', 'ultra'];
+export type QualityTier = 'lite' | 'standard' | 'high';
+export const QUALITY_TIERS: readonly QualityTier[] = ['lite', 'standard', 'high'];
 
 /** One tier's settings. Everything the 3D world, post chain and overlay read about picture quality lives here. */
 export interface QualityProfile {
@@ -191,24 +191,6 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     extras: 2,
     lodBias: 1.15,
   },
-  ultra: {
-    id: 'ultra',
-    name: 'Cực cao',
-    description: 'Như Cao, thêm MSAA 4x, sunbeam, 48 đèn clustered và ngân sách điểm ảnh lớn hơn cho GPU mạnh, màn hình độ phân giải cao.',
-    maxPixels: 5_000_000,
-    maxDpr: 2,
-    msaa: 4,
-    sharpen: 0.32,
-    shafts: true,
-    shadowMapSize: 4096,
-    shadowHighQuality: true,
-    anisotropic: 16,
-    clusterLights: 48,
-    pointLights: 4,
-    wear: true,
-    extras: 2,
-    lodBias: 1.2,
-  },
 };
 
 /** Saved tier. The old `starlight-world:gfx` key (standard/high) is still read so returning players keep their choice. */
@@ -219,7 +201,7 @@ let tier: QualityTier = 'standard';
 let lite = false;
 
 export function isQualityTier(v: unknown): v is QualityTier {
-  return v === 'lite' || v === 'standard' || v === 'high' || v === 'ultra';
+  return v === 'lite' || v === 'standard' || v === 'high';
 }
 
 /** The tier in effect: the saved choice, or lite when memory-saving 3D was forced (crash guard / Safari). */
@@ -258,16 +240,17 @@ export function liteByDefault(ua: string, override: string | null): boolean {
 }
 
 /**
- * The tier for this page: `?quality=lite|standard|high|ultra` (or legacy `?gfx=high|standard`) wins,
+ * The tier for this page: `?quality=lite|standard|high` (a saved or typed `ultra` from the old four-tier build counts as high) (or legacy `?gfx=high|standard`) wins,
  * then the stored tier, then the legacy gfx choice; default standard.
  */
 export function qualityTierFrom(search: string, stored: string | null, legacyGfx: string | null = null): QualityTier {
   const q = new URLSearchParams(search);
-  const fromQuery = q.get('quality');
+  const fromQuery = q.get('quality') === 'ultra' ? 'high' : q.get('quality');
   if (isQualityTier(fromQuery)) return fromQuery;
   const gfx = q.get('gfx');
   if (gfx === 'high' || gfx === 'standard') return gfx;
   if (isQualityTier(stored)) return stored;
+  if (stored === 'ultra') return 'high';
   if (legacyGfx === 'high' || legacyGfx === 'standard') return legacyGfx;
   return 'standard';
 }
