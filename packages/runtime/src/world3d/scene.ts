@@ -113,6 +113,15 @@ const num = (k: string, d: number): number => {
   const v = Number(lightQuery.get(k));
   return lightQuery.get(k) !== null && Number.isFinite(v) ? v : d;
 };
+/** Blend of two 0xRRGGBB colours, t 0..1. */
+const mixHex = (a: number, b: number, t: number): number => {
+  const k = Math.min(1, Math.max(0, t));
+  const ch = (sh: number): number => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+};
+/** What lies beyond the map's edge (the clear colour): the horizon of the hour, so the world ends in a sky and not a flat patch. */
+const HORIZON = { day: 0x8c9eb3, dusk: 0xee9e7a, night: 0x1a2142 };
+const horizonAt = (n: number): number => (n < 0.5 ? mixHex(HORIZON.day, HORIZON.dusk, n * 2) : mixHex(HORIZON.dusk, HORIZON.night, (n - 0.5) * 2));
 const SUN_DAY = num('sun', 3.6);
 const SUN_NIGHT = num('moon', 0.9);
 const AMBIENT = num('amb', 0.9);
@@ -217,6 +226,8 @@ export class Scene3D {
   private nearGlows: { g: { g: Glow; e: Entry }; wx: number; wz: number; d: number }[] = [];
   private pools: LightPools | null = null;
   private pooled = -1;
+  /** The shadow darkness the stage started with (dusk deepens it, then it returns to this). */
+  private shadowBase = -1;
   private structSig = '';
   private groundTex: ReturnType<typeof canvasTexture> | null = null;
   private maskTex: ReturnType<typeof canvasTexture> | null = null;
@@ -1144,19 +1155,25 @@ export class Scene3D {
     const { stage } = this;
     this.matte();
     const gray = rain > 0 ? 0.78 : 1;
+    const turn = 4 * night * (1 - night); // 1 in the middle of dusk or dawn: the golden hour
     this.sky.setNight(night);
+    if (this.shadowBase < 0) this.shadowBase = stage.shadows.darkness;
+    stage.shadows.darkness = this.shadowBase * (1 - 0.5 * turn); // deeper shadows against the low sun
+    const clear = horizonAt(night);
+    stage.scene.clearColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
+    stage.sun.direction.set(SUN_X, -SUN_Y * (1 - 0.65 * turn), SUN_Z).normalize(); // a low sun: long shadows
     setWaterSun(stage.sun.direction.x, stage.sun.direction.y, stage.sun.direction.z, (1 - night * 0.8) * (rain > 0 ? 0.3 : 1));
     this.post?.setNight(night);
-    stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night) * gray;
-    setRgb(stage.sun.diffuse, night > 0.4 ? 0x8fa6e8 : 0xfff0d8);
+    stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night + SUN_DAY * 0.3 * turn) * gray; // the low sun still lights the land
+    setRgb(stage.sun.diffuse, night > 0.4 ? mixHex(0xff8f45, 0x8fa6e8, (night - 0.55) / 0.35) : mixHex(0xfff0d8, 0xff8f45, night / 0.45));
     // the image-based sky takes over the hemispheric light's share: same strength, but it knows where the sun and the horizon are
     const ibl = this.skyLight?.level ?? 0;
     this.skyLight?.update({ night, rain, snow: this.weatherWant.snow });
     stage.sky.intensity = (1.2 - night * 0.5) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl) * AMBIENT;
     if (ibl > 0) stage.scene.environmentIntensity = ibl * AMBIENT;
     if (stage.sky.isEnabled() !== ibl < 1) stage.sky.setEnabled(ibl < 1); // a light at 0 still costs every pixel
-    setRgb(stage.sky.diffuse, night > 0.4 ? 0x5e7cc8 : 0xd4e2ff);
-    setRgb(stage.sky.groundColor, night > 0.4 ? 0x3a486c : 0x9c8c6e); // bounce off the ground, so shaded sides keep their colour
+    setRgb(stage.sky.diffuse, mixHex(night > 0.4 ? 0x5e7cc8 : 0xd4e2ff, 0x9a84d0, turn * 0.75)); // shaded sides take the sky's violet at dusk
+    setRgb(stage.sky.groundColor, mixHex(night > 0.4 ? 0x3a486c : 0x9c8c6e, 0xb07858, turn * 0.6)); // bounce off the ground, so shaded sides keep their colour
     this.fill.intensity = (0.2 + night * 0.1) * gray;
     setRgb(this.fill.diffuse, night > 0.4 ? 0x6e84c8 : 0x9fb6e8);
     // Warm point lights: the nearest few, brighter after dark.

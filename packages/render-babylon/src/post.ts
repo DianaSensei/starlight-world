@@ -62,6 +62,11 @@ void main(void) {
   rgb = (rgb - 0.5) * uGrade.y + 0.5;
   rgb += uGrade.z * vec3(0.9, 0.3, -0.7) * (l - 0.45);
   rgb *= mix(vec3(1.0), vec3(0.82, 0.93, 1.18), uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
+  // golden hour: the low sun's glow comes in from the upper left (where the sun stands), and far air takes a warm haze
+  float gd = distance(vUV * vec2(1.6, 1.0), vec2(0.2, -0.1));
+  float glow = pow(clamp(1.0 - gd / 1.4, 0.0, 1.0), 2.0);
+  rgb += uHue.w * glow * vec3(0.5, 0.25, 0.09);
+  rgb = mix(rgb, vec3(1.0, 0.70, 0.52) * (0.3 + l), uHue.w * 0.18 * (1.0 - vUV.y));
   rgb *= 1.0 - NIGHT_DIM * uHue.y;
   rgb = mix(rgb, vec3(l) * vec3(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uHue.y * (1.0 - smoothstep(0.1, 0.5, l))); // shadows take the moon's blue, lit parts keep their colour
   float d = distance(vUV, vec2(0.5, 0.52));
@@ -97,6 +102,10 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   rgb = (rgb - 0.5) * uniforms.uGrade.y + 0.5;
   rgb = rgb + uniforms.uGrade.z * vec3f(0.9, 0.3, -0.7) * (l - 0.45);
   rgb = rgb * mix(vec3f(1.0), vec3f(0.82, 0.93, 1.18), uniforms.uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
+  let gd = distance(uv * vec2f(1.6, 1.0), vec2f(0.2, -0.1));
+  let glow = pow(clamp(1.0 - gd / 1.4, 0.0, 1.0), 2.0);
+  rgb = rgb + uniforms.uHue.w * glow * vec3f(0.5, 0.25, 0.09);
+  rgb = mix(rgb, vec3f(1.0, 0.70, 0.52) * (0.3 + l), uniforms.uHue.w * 0.18 * (1.0 - uv.y));
   rgb = rgb * (1.0 - NIGHT_DIM * uniforms.uHue.y);
   rgb = mix(rgb, vec3f(l) * vec3f(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uniforms.uHue.y * (1.0 - smoothstep(0.1, 0.5, l)));
   let d = distance(uv, vec2f(0.5, 0.52));
@@ -196,7 +205,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       px[0] = 1 / Math.max(1, grade!.width);
       px[1] = 1 / Math.max(1, grade!.height);
       effect.setFloat4('uGrade', lanes[0], lanes[1], lanes[2], lanes[3]);
-      effect.setFloat4('uHue', hue[0], night, sharpen, 0);
+      effect.setFloat4('uHue', hue[0], night, sharpen, 4 * night * (1 - night)); // w: 1 at the middle of dusk or dawn
       effect.setFloat2('uPx', px[0], px[1]);
     });
     post.push(grade);
@@ -234,6 +243,11 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       lanes[1] *= 1 + 0.08 * night; // a little more contrast: the dark parts go deeper
       lanes[3] *= 1 + 2.5 * night; // and the edges close in, so the eye stays on the lit part
       lanes[2] *= 1 - night; // the season's warmth belongs to the daylight
+      const turn = 4 * night * (1 - night); // the golden hour warms the light, lifts the colour and closes the edges
+      lanes[0] *= 1 + 0.16 * turn;
+      lanes[1] *= 1 + 0.06 * turn;
+      lanes[2] += 0.16 * turn;
+      lanes[3] += 0.06 * turn;
       hue[0] = cur[4];
     },
     dispose() {
