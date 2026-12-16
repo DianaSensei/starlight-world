@@ -1,5 +1,7 @@
 # Danh sách quái và boss: việc giao cho agent làm mô hình
 
+> **LỊCH SỬ — brief viết cho hướng KayKit/chibi, cả hai đã bỏ. Danh sách 24 quái vẫn tham khảo được; phong cách theo `docs/game/ART_RULES.md` (semi-realistic).**
+
 Sinh từ `ui/content/combat.json` và `docs/STORY_SEASONS.md`. Mục đích: một agent khác làm mô hình 3D cho toàn bộ quái, boss và Thủ Hộ.
 
 ## 1. Quái và boss đã có trong game (24 loại)

@@ -1,5 +1,7 @@
 # Village RPG: toàn bộ context (cập nhật 2026-12-03)
 
+> **LỊCH SỬ — tổng quan 2026-12-03 của repo cũ (Pixi, KayKit, chibi, plugin). Không còn đúng. Đọc `docs/HANDOFF.md`, `docs/game/ART_RULES.md`, `docs/game/GRAPHICS_ARCHITECTURE.md`; phần cốt truyện vẫn tra được ở `docs/game/STORY_*.md`.**
+
 Nguồn đã đọc: phiên "Plugin game 2.5D" (các lượt cuối, 2026-12-02), repo `DianaSensei/developer-desktop-miniapp` nhánh `claude/keen-cori-x9mkgf` (commit 5cd949d, 2026-12-02 17:40 UTC), thư mục `~/Documents/game_assets` trên Mac Thongs-Macbook-Pro. Chỉ đọc, chưa sửa gì.
 
 ## 1. Game là gì

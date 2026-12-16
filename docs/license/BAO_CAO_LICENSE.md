@@ -1,5 +1,7 @@
 # Rà soát license: cốt truyện, asset, nguồn bên thứ ba (2026-12-03)
 
+> **LỊCH SỬ — rà soát 2026-12-03, trước khi bỏ Pixi/KayKit/chibi và trước đợt Review 2026-12-10. Bản hiện hành là `assets/LICENSES.md`.**
+
 Phạm vi: repo `developer-desktop-miniapp` (plugins/village-rpg, nhánh story), `/mnt/project-files` (game-assets, pipeline, world-texture, notes), kế hoạch chuyển repo mục 9. Không sửa repo, không commit.
 Điều khoản tra trực tiếp từ trang gốc ngày 2026-12-03 (link ở cột nguồn). Đây là phân tích kỹ thuật, không phải tư vấn pháp lý.
 

@@ -12,9 +12,13 @@ The game moved here from `DianaSensei/developer-desktop-miniapp` (`plugins/villa
 | `packages/content` | Story and game data (JSON), schema and validator |
 | `packages/runtime` | Babylon.js 3D world (`world3d/`), 2D overlay/HUD effects, loaders |
 | `packages/ui` | React HUD and panels |
+| `packages/render-babylon` | Babylon engine/stage, sky light, 2.5D and 3D camera projections |
+| `packages/net-protocol` | Wire protocol (types and parsing only), shared with the server |
+| `packages/client-net` | WebSocket game client, interpolation, prefs sync |
+| `packages/save` | Save format, migration and validation |
 | `packages/platform` | Storage/HTTP browser adapter |
 | `apps/web` | Standalone browser/desktop build |
-| `apps/server` | Reference online server (runs `sim`) |
+| `apps/server` | Dependency-free reference server (one JSON file, accounts); the real game server is the `starlight-game-server` repo |
 | `assets/runtime` | Optimized GLB the game loads (Git LFS) |
 | `assets/pipeline` | Model pipeline scripts, briefs, `SOURCES.md` |
 | `docs` | Story bible, art/UI rules, plans |

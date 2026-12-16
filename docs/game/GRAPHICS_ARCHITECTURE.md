@@ -1,6 +1,6 @@
 # Kiến trúc đồ họa Starlight World
 
-**Trạng thái:** đề xuất để chủ dự án duyệt (2026-12-16). Chưa implement.
+**Trạng thái:** đã duyệt và đã làm F0–F6 (đợt đầu; bảng trạng thái ở mục "Trạng thái thực hiện" bên dưới). Mục 1 là quyết định chốt 2026-12-16.
 **Mục đích:** cố định hướng, kiến trúc, quy tắc nền tảng, ngân sách và cách đánh giá trước khi đi vào chi tiết.
 Chi tiết triển khai và hướng đi sâu sẽ quyết định theo từng tình huống, trong khuôn khổ tài liệu này.
 
