@@ -152,7 +152,7 @@ const FORGET_RANGE = 70;
  */
 const LEASH_EDGE = 5.5;
 /** Poise needed to stagger a monster of weight 1. */
-const POISE_BASE = 9;
+const POISE_BASE = 18;
 /** How many ordinary monsters may be in the middle of an attack at once; the rest circle and wait their turn. */
 const MAX_ATTACKERS = 2;
 
@@ -570,7 +570,7 @@ export class MonsterField {
       const def = this.defs[m.kind];
       m.hitT = Math.max(0, m.hitT - dt);
       m.recoil = Math.max(0, m.recoil - dt);
-      m.poise = Math.max(0, m.poise - dt * 5);
+      m.poise = Math.max(0, m.poise - dt * 8);
       m.clock += dt;
       for (const k in m.cds) if (m.cds[k] > 0) m.cds[k] -= dt;
       if (m.kx || m.ky) {
@@ -863,7 +863,7 @@ export class MonsterField {
       m.poise = 0;
       if (m.state === 'windup' || m.state === 'act' || m.state === 'chase' || m.state === 'recover') {
         m.state = 'stagger';
-        m.t = def.boss ? 0.45 : 0.6;
+        m.t = def.boss ? 0.35 : 0.4;
         m.atk = null;
         opts.env?.onEvent?.('stagger', m);
       }

@@ -25,8 +25,6 @@ Bản cũ 2026-12-10 nằm ở `docs/game/archive/HANDOFF_2026-12-10.md` (còn m
 
 ## Việc còn treo (đề xuất, chưa được đồng ý)
 Gameplay (từ bàn giao 2026-12-14/15):
-- 7 kỹ năng vũ khí hiện gần như miễn phí: cho chúng tốn thể lực/hồi chiêu trở lại.
-- Quái bị "Choáng!" quá nhiều: giảm stagger.
 - Sửa các điểm của audit cốt truyện; các pha còn lại của audit tương tác.
 - Màu biến thể quái, dơi sáng hơn; cân lại kinh tế.
 - Bỏ mua nhanh bằng nhấp đúp; nối FX `shockwave` (nhánh `wip/fx-lab-shockwave`).

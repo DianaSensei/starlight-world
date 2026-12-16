@@ -12,6 +12,10 @@ Mô tả hiện trạng sau đợt làm lại (#319, #321, #352). Số trong ngo
 - Hoạt ảnh đánh cơ bản theo vũ khí (`BASIC_ATTACK` trong `packages/runtime/src/skillLook.ts`), đứng tại chỗ, có cửa sổ ra đòn.
 - 7 kỹ năng vũ khí ngồi ở phím 1 qua cờ `grip` (`packages/content/src/combat.json`: `power_strike` kiếm, `dash` dao găm, `stun` búa, `pierce` giáo, `rend` đao, `quick_shot` cung, `fire_bolt` gậy; `withGrip` trong `packages/sim/src/combat.ts`). Cách cầm từng vũ khí là `HELD_FIT` trong `packages/runtime/src/world3d/rigged.ts`.
 
+## Choáng và thể lực kỹ năng
+- Quái choáng khi dồn đủ poise `POISE_BASE * weight` (18, trước là 9); poise tự giảm 8/s; choáng kéo dài 0,4 s (boss 0,35 s). Đòn thường cần khoảng 4 lần liên tiếp, đòn nặng 2 lần.
+- Kỹ năng vũ khí tốn thể lực (tối đa 100, hồi 10 mỗi giờ game): kiếm 14, dao găm 10, búa 14, giáo 16, đao 15, cung 8, gậy 10.
+
 ## Luật tầm với của server
 - `packages/sim/src/anchors.ts`: `anchorFor`/`isInReach` kiểm talk, gift, turnin, buy, sell, shopBuy, barter, upgradeTool, defeat, hurt, openChest.
 - Cư dân tính theo cả tuyến đường họ đi (ba chỗ ở cộng đường đi giữa chúng, lấy mẫu mỗi ô); `packages/runtime/src/npcReach.test.ts` chạy 48 giờ game để kiểm.
