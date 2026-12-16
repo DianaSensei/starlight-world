@@ -226,6 +226,8 @@ export class Scene3D {
   private nearGlows: { g: { g: Glow; e: Entry }; wx: number; wz: number; d: number }[] = [];
   private pools: LightPools | null = null;
   private pooled = -1;
+  /** The grass plane around the map: at dusk it takes the colour of the haze instead of staying a flat dark green. */
+  private apronMat: PBRMaterial | null = null;
   /** The shadow darkness the stage started with (dusk deepens it, then it returns to this). */
   private shadowBase = -1;
   private structSig = '';
@@ -547,6 +549,7 @@ export class Scene3D {
     apron.position.set((w.width - 1) / 2, -0.02, (w.height - 1) / 2);
     const am = this.kit.palette.flat(0x23401f, 1).clone('apron') as PBRMaterial;
     am.backFaceCulling = false;
+    this.apronMat = am;
     apron.material = am;
     apron.isPickable = false;
     apron.parent = this.worldRoot;
@@ -1162,10 +1165,11 @@ export class Scene3D {
     const clear = horizonAt(night);
     stage.scene.clearColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
     stage.sun.direction.set(SUN_X, -SUN_Y * (1 - 0.65 * turn), SUN_Z).normalize(); // a low sun: long shadows
+    if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0x8a6a62, turn * 0.85));
     setWaterSun(stage.sun.direction.x, stage.sun.direction.y, stage.sun.direction.z, (1 - night * 0.8) * (rain > 0 ? 0.3 : 1));
     this.post?.setNight(night);
     stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night + SUN_DAY * 0.3 * turn) * gray; // the low sun still lights the land
-    setRgb(stage.sun.diffuse, night > 0.4 ? mixHex(0xff8f45, 0x8fa6e8, (night - 0.55) / 0.35) : mixHex(0xfff0d8, 0xff8f45, night / 0.45));
+    setRgb(stage.sun.diffuse, night > 0.4 ? mixHex(0xffa055, 0x8fa6e8, (night - 0.55) / 0.35) : mixHex(0xfff0d8, 0xffa055, night / 0.45));
     // the image-based sky takes over the hemispheric light's share: same strength, but it knows where the sun and the horizon are
     const ibl = this.skyLight?.level ?? 0;
     this.skyLight?.update({ night, rain, snow: this.weatherWant.snow });

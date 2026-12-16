@@ -46,6 +46,7 @@ uniform sampler2D textureSampler;
 uniform vec4 uGrade;
 uniform vec4 uHue;
 uniform vec2 uPx;
+uniform vec2 uMote;
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(void) {
   vec4 c = texture2D(textureSampler, vUV);
@@ -69,6 +70,25 @@ void main(void) {
   rgb = mix(rgb, vec3(1.0, 0.70, 0.52) * (0.3 + l), uHue.w * 0.18 * (1.0 - vUV.y));
   rgb *= 1.0 - NIGHT_DIM * uHue.y;
   rgb = mix(rgb, vec3(l) * vec3(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uHue.y * (1.0 - smoothstep(0.1, 0.5, l))); // shadows take the moon's blue, lit parts keep their colour
+  // dust and pollen turning gold in the low sun: two layers of slowly rising specks (only around dusk)
+  if (uMote.y > 0.01) {
+    float asp = uPx.y / uPx.x;
+    float m = 0.0;
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      vec2 g = vec2(vUV.x * asp, vUV.y) * (22.0 - 8.0 * fi);
+      g.y += uMote.x * (0.25 + 0.15 * fi);
+      g.x += sin(uMote.x * 0.5 + fi * 2.0) * 0.6;
+      vec2 id = floor(g);
+      vec2 f = fract(g) - 0.5;
+      float r1 = fract(sin(dot(id, vec2(12.9898, 78.233)) + fi * 17.0) * 43758.5453);
+      float r2 = fract(sin(dot(id, vec2(39.346, 11.135)) + fi * 5.0) * 24634.6345);
+      float dd = length(f - (vec2(r1, r2) - 0.5) * 0.6);
+      float tw = 0.5 + 0.5 * sin(uMote.x * (1.5 + r1 * 2.0) + r2 * 6.28);
+      m += step(0.82, r1) * smoothstep(0.09, 0.0, dd) * tw;
+    }
+    rgb += uMote.y * m * vec3(1.0, 0.78, 0.42) * 0.9;
+  }
   float d = distance(vUV, vec2(0.5, 0.52));
   rgb *= 1.0 - uGrade.w * smoothstep(0.35, 0.85, d);
   gl_FragColor = vec4(max(rgb, vec3(0.0)), c.a);
@@ -84,6 +104,7 @@ var textureSampler: texture_2d<f32>;
 uniform uGrade: vec4f;
 uniform uHue: vec4f;
 uniform uPx: vec2f;
+uniform uMote: vec2f;
 fn luma(c: vec3f) -> f32 { return dot(c, vec3f(0.299, 0.587, 0.114)); }
 fn look(uv: vec2f) -> vec4f { return textureSampleLevel(textureSampler, textureSamplerSampler, uv, 0.0); }
 @fragment
@@ -108,6 +129,24 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   rgb = mix(rgb, vec3f(1.0, 0.70, 0.52) * (0.3 + l), uniforms.uHue.w * 0.18 * (1.0 - uv.y));
   rgb = rgb * (1.0 - NIGHT_DIM * uniforms.uHue.y);
   rgb = mix(rgb, vec3f(l) * vec3f(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uniforms.uHue.y * (1.0 - smoothstep(0.1, 0.5, l)));
+  if (uniforms.uMote.y > 0.01) {
+    let asp = uniforms.uPx.y / uniforms.uPx.x;
+    var m = 0.0;
+    for (var i = 0; i < 2; i++) {
+      let fi = f32(i);
+      var g = vec2f(uv.x * asp, uv.y) * (22.0 - 8.0 * fi);
+      g.y = g.y + uniforms.uMote.x * (0.25 + 0.15 * fi);
+      g.x = g.x + sin(uniforms.uMote.x * 0.5 + fi * 2.0) * 0.6;
+      let id = floor(g);
+      let f = fract(g) - 0.5;
+      let r1 = fract(sin(dot(id, vec2f(12.9898, 78.233)) + fi * 17.0) * 43758.5453);
+      let r2 = fract(sin(dot(id, vec2f(39.346, 11.135)) + fi * 5.0) * 24634.6345);
+      let dd = length(f - (vec2f(r1, r2) - 0.5) * 0.6);
+      let tw = 0.5 + 0.5 * sin(uniforms.uMote.x * (1.5 + r1 * 2.0) + r2 * 6.28);
+      m = m + step(0.82, r1) * smoothstep(0.09, 0.0, dd) * tw;
+    }
+    rgb = rgb + uniforms.uMote.y * m * vec3f(1.0, 0.78, 0.42) * 0.9;
+  }
   let d = distance(uv, vec2f(0.5, 0.52));
   rgb = rgb * (1.0 - uniforms.uGrade.w * smoothstep(0.35, 0.85, d));
   fragmentOutputs.color = vec4f(max(rgb, vec3f(0.0)), c.a);
@@ -194,7 +233,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   const sharpen = o.sharpen ?? 0;
   if (!o.lite) {
     grade = new PostProcess('grade', 'grade', {
-      uniforms: ['uGrade', 'uHue', 'uPx'],
+      uniforms: ['uGrade', 'uHue', 'uPx', 'uMote'],
       camera,
       engine,
       size: 1,
@@ -207,6 +246,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       effect.setFloat4('uGrade', lanes[0], lanes[1], lanes[2], lanes[3]);
       effect.setFloat4('uHue', hue[0], night, sharpen, 4 * night * (1 - night)); // w: 1 at the middle of dusk or dawn
       effect.setFloat2('uPx', px[0], px[1]);
+      effect.setFloat2('uMote', (performance.now() / 1000) % 600, 4 * night * (1 - night));
     });
     post.push(grade);
   }
@@ -244,9 +284,9 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       lanes[3] *= 1 + 2.5 * night; // and the edges close in, so the eye stays on the lit part
       lanes[2] *= 1 - night; // the season's warmth belongs to the daylight
       const turn = 4 * night * (1 - night); // the golden hour warms the light, lifts the colour and closes the edges
-      lanes[0] *= 1 + 0.16 * turn;
+      lanes[0] *= 1 + 0.1 * turn;
       lanes[1] *= 1 + 0.06 * turn;
-      lanes[2] += 0.16 * turn;
+      lanes[2] += 0.12 * turn;
       lanes[3] += 0.06 * turn;
       hue[0] = cur[4];
     },
