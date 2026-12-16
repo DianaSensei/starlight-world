@@ -122,18 +122,19 @@ const mixHex = (a: number, b: number, t: number): number => {
 /** What lies beyond the map's edge (the clear colour): the horizon of the hour, so the world ends in a sky and not a flat patch. */
 const HORIZON = { day: 0x8c9eb3, dusk: 0xee9e7a, night: 0x1a2142 };
 const horizonAt = (n: number): number => (n < 0.5 ? mixHex(HORIZON.day, HORIZON.dusk, n * 2) : mixHex(HORIZON.dusk, HORIZON.night, (n - 0.5) * 2));
-const SUN_DAY = num('sun', 3.6);
+const SUN_DAY = num('sun', 4.4); // a lower sun lights the ground less per unit, so it is stronger
 const SUN_NIGHT = num('moon', 0.9);
-const AMBIENT = num('amb', 0.9);
+const AMBIENT = num('amb', 0.55); // sky fill: enough that shade keeps its colour, little enough that a shadow reads
 /**
  * Where the sun travels (towards +x is right on the screen, towards +z is towards the camera). It used to run away from
  * the camera, so every shadow fell behind its object and the lit side faced the viewer: a flat, front-lit picture. Now
  * it comes from the upper left and slightly behind: shadows fall to the right and a little towards the viewer, so
  * trees, props and figures are modelled by light and shade.
  */
-const SUN_X = num('sunx', 0.55);
-const SUN_Y = num('suny', 0.72);
-const SUN_Z = num('sunz', 0.4);
+// The sun rakes in from the upper left of the screen at about 22 degrees: side light gives form, and shadows fall to the right and a little towards the viewer, where nothing hides them.
+const SUN_X = num('sunx', 0.88);
+const SUN_Y = num('suny', 0.4);
+const SUN_Z = num('sunz', 0.3);
 /** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
 const CULL = 52;
 /** A shadow caster narrower than this many tiles is dropped from the sun's shadow pass. */
