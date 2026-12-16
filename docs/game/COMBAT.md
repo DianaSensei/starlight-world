@@ -21,7 +21,7 @@ Mô tả hiện trạng sau đợt làm lại (#319, #321, #352). Số trong ngo
 - Cư dân tính theo cả tuyến đường họ đi (ba chỗ ở cộng đường đi giữa chúng, lấy mẫu mỗi ô); `packages/runtime/src/npcReach.test.ts` chạy 48 giờ game để kiểm.
 - Việc nông, câu cá và xưởng cũng cần đứng gần (`WORK_RANGE = 4`): cuốc/gieo/tưới/bón/thu hoạch quanh ô đất, `fish`/`autoFishStart` quanh ao, `queue`/`collect`/`upgradeStation` quanh xưởng. Ao do người chơi tự đào và xưởng tự xây không nằm trên bản đồ chung nên không bị kiểm. Khai thác node vẫn kiểm riêng ở `Room` (`GATHER_RANGE`).
 - Giao bảng nhiệm vụ (`deliver`) và bán đồ trang bị (`sell` với `gear`) không cần đứng gần ai.
-- `move()` kiểm tốc độ (5,4 ô/s, dư 1,5, cửa sổ ≤3 s) và địa hình. Client không áp dụng `correct` nên vị trí có thể lệch (chưa sửa).
+- `move()` kiểm tốc độ (5,4 ô/s, dư 1,5, cửa sổ ≤3 s) và địa hình. Client gửi vị trí mỗi 0,1 s (`GameCanvas` → `network.move`) và khi server trả `correct` thì đặt hero lại đúng chỗ (`GameScreen` đếm `network.corrections` rồi gọi `fxRef.correct`; test ở `client-net/client.test.ts`). `correct` cũ hơn lần sửa trước bị bỏ qua, riêng `seq: 0` (reset, thoát kẹt) luôn có hiệu lực.
 
 ## Ô đặc do trang trí
 - `sealPockets` (`world.ts`): ô trống không đi tới được từ spawn (kể cả khi mọi cổng mở) bị đặt thành đặc lúc dựng bản đồ; `worldSanity.test.ts` giữ cho không còn ô nào như vậy.

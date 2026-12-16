@@ -27,7 +27,7 @@ Bản cũ 2026-12-10 nằm ở `docs/game/archive/HANDOFF_2026-12-10.md` (còn m
 Gameplay (từ bàn giao 2026-12-14/15):
 - Sửa các điểm của audit cốt truyện; các pha còn lại của audit tương tác.
 - Màu biến thể quái, dơi sáng hơn; cân lại kinh tế.
-- Client chưa áp dụng `correct` của server cho vị trí, nên vị trí có thể lệch. Nếu bán/giao đồ vẫn báo "Đứng gần hơn", xem đây trước.
+- (Đã kiểm 2026-12-16: client ĐÃ áp dụng `correct`, xem `COMBAT.md`.) Nếu việc khai thác/mua bán/cuốc đất vẫn báo "Đứng gần … hơn" dù đứng sát, lỗi nằm ở chỗ khác: so vị trí server (`Room.positionOf`) với vị trí hero.
 
 Đồ hoạ:
 - p95 rain/wide/crowd (High) và wide/crowd (Standard); giảm draw call cảnh rộng; đo bản production và bench lặp lấy median.
