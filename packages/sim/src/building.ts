@@ -6,7 +6,7 @@
  * before it asks.
  */
 import type { Content } from '@starlight/content/content';
-import { plotAt, type VillageEvent, type VillageState } from './village';
+import { plotAt, type Plot, type VillageEvent, type VillageState } from './village';
 
 export interface Structure {
   id: string;
@@ -42,6 +42,11 @@ export function penSpot(s: VillageState, penId: string, content: Content): { x: 
   if (!pen?.built || !def) return null;
   return { x: pen.x ?? def.home[0], y: pen.y ?? def.home[1] };
 }
+
+/** Id prefix of the plots made by building a bed. */
+export const BED_PREFIX = 'bed-';
+/** A bed (a 1x1 plot of yours made by building soil), not one of the map's parcels. */
+export const isBed = (p: Pick<Plot, 'id'>): boolean => p.id.startsWith(BED_PREFIX);
 
 /** Rectangles of everything the player has built. */
 export function builtRects(s: VillageState, content: Content): { id: string; x: number; y: number; w: number; h: number }[] {
@@ -134,11 +139,17 @@ export function buildAct(s: VillageState, action: BuildAction, content: Content,
     if (problem) return problem;
     const cost = pen ? pen.build : deco.cost;
     if (pen && s.pens[pen.id]?.built) return `${pen.name} đã xây rồi (dỡ cái cũ để xây lại chỗ khác).`;
-    if (deco && s.structures.length >= content.building.maxStructures) return `Đã đủ ${content.building.maxStructures} công trình nhỏ.`;
+    if (deco?.soil) {
+      const max = content.building.maxBeds ?? 24;
+      if (s.plots.filter(isBed).length >= max) return `Đã đủ ${max} luống đất.`;
+    } else if (deco && s.structures.length >= content.building.maxStructures) return `Đã đủ ${content.building.maxStructures} công trình nhỏ.`;
     for (const [k, n] of Object.entries(cost)) if (held(s, k) < n) return `Thiếu ${name(k, content)} (có ${held(s, k)}, cần ${n}).`;
     for (const [k, n] of Object.entries(cost)) take(s, k, n);
     if (pen) s.pens = { ...s.pens, [pen.id]: { built: true, animals: [], x: action.x, y: action.y, ...(rot ? { r: rot } : {}) } };
-    else s.structures = [...s.structures, { id: `${action.what}-${s.actions}`, kind: action.what, x: action.x, y: action.y, ...(rot ? { r: rot } : {}) }];
+    else if (deco.soil) {
+      // A bed is a farm plot: already tilled, wet if it rained or a well is near (the engine wets it at the next tick otherwise).
+      s.plots = [...s.plots, { id: `${BED_PREFIX}${action.x}-${action.y}`, x0: action.x, y0: action.y, w: 1, h: 1, tenure: 'own', paidThrough: 0, locked: false, tiles: [{ soil: 'tilled', watered: false, crop: null }] }];
+    } else s.structures = [...s.structures, { id: `${action.what}-${s.actions}`, kind: action.what, x: action.x, y: action.y, ...(rot ? { r: rot } : {}) }];
     events.push({ type: 'built', what: action.what, x: action.x, y: action.y });
     return null;
   }
@@ -165,6 +176,16 @@ export function buildAct(s: VillageState, action: BuildAction, content: Content,
     for (const [k, n] of Object.entries(def.refund)) give(s, k, n);
     s.removedProps = [...(s.removedProps ?? []), key];
     events.push({ type: 'demolished', what: m[1], refund: { ...def.refund } });
+    return null;
+  }
+  if (action.what === 'soil') {
+    const bed = s.plots.find((p) => isBed(p) && p.id === action.id);
+    if (!bed) return 'Không có luống đất này.';
+    if (bed.tiles.some((t) => t.crop)) return 'Luống còn cây: thu hoạch xong hãy dỡ.';
+    const back = refundOf(content.building.buildables.soil?.cost ?? {}, content);
+    for (const [k, n] of Object.entries(back)) give(s, k, n);
+    s.plots = s.plots.filter((p) => p !== bed);
+    events.push({ type: 'demolished', what: 'soil', refund: back });
     return null;
   }
   const st = s.structures.find((x) => x.id === action.id);

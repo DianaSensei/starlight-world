@@ -87,9 +87,11 @@ export function anchorFor(action: Action, content: Content, walk?: (tx: number, 
   switch (action.kind) {
     case 'talk':
     case 'gift':
-    case 'deliver':
     case 'turnin':
       return at(action.npc);
+    case 'deliver':
+      // Handed in from the village notice board, wherever you are.
+      return null;
     case 'buy':
       // The seed stall is Pell's; Mira's market counts too (the old rule), so nobody who could buy before is turned away.
       return { spots: [...spotsOf(SEED_SELLER), ...spotsOf(SHOPKEEPER)], range: NPC_RANGE };

@@ -24,7 +24,7 @@ import type { Trading } from './useTrading';
 import { taskDef } from '@starlight/sim/tasks';
 import { fencesAround, isPasture } from '@starlight/sim/animals';
 import { biteTable, pondRegion } from '@starlight/sim/fishing';
-import { FILL_COST } from '@starlight/sim/building';
+import { FILL_COST, isBed } from '@starlight/sim/building';
 import { characterLevel, itemName, itemValue, minutesLeft, nodeAt, skillLevel, type VillageState } from '@starlight/sim/village';
 import { autoInterval } from '@starlight/sim/fishing';
 import { timeOf } from '@starlight/sim/clock';
@@ -1149,7 +1149,7 @@ export function CharacterSheet({
   const total = SKILLS.reduce((a, k) => a + v.skills[k], 0);
   const from = C.skills.characterBase * (lvl - 1) ** 2;
   const to = C.skills.characterBase * lvl ** 2;
-  const owned = v.plots.filter((p) => p.tenure === 'own').length;
+  const owned = v.plots.filter((p) => p.tenure === 'own' && !isBed(p)).length;
   const rented = v.plots.filter((p) => p.tenure === 'rent').length;
   const tools = Object.keys(C.shopRules.tools).filter((k) => (v.items[k] ?? 0) > 0);
   const section: CSSProperties = { margin: '14px 0 6px' };
@@ -1618,13 +1618,14 @@ export function BuildDrawer({ v, starting = [], placing, onSelect, onDemolish, o
   ];
   const mine = [
     ...C.animals.pens.filter((p) => v.pens[p.id]?.built).map((p) => ({ key: `pen:${p.id}`, what: p.id, id: undefined as string | undefined, label: p.name, extra: `${v.pens[p.id].animals.length} con`, icon: ANIMAL_ICON[p.animal] ?? '🐾' })),
+    ...v.plots.filter(isBed).map((p) => ({ key: `b:${p.id}`, what: 'soil', id: p.id as string | undefined, label: C.building.buildables.soil?.name ?? 'Luống đất', extra: `(${p.x0}, ${p.y0})`, icon: C.building.buildables.soil?.icon ?? '🟤' })),
     ...v.structures.map((st) => ({ key: `s:${st.id}`, what: st.kind, id: st.id as string | undefined, label: C.building.buildables[st.kind]?.name ?? st.kind, extra: `(${st.x}, ${st.y})`, icon: C.building.buildables[st.kind]?.icon ?? '🏠' })),
     ...starting.map((p) => ({ key: `p:${p.id}`, what: p.what, id: p.id as string | undefined, label: p.label, extra: p.extra, icon: C.building.buildables[p.what]?.icon ?? '🏠' })),
   ];
   type Cat = 'all' | 'farm' | 'work' | 'road' | 'deco' | 'mine';
   const CATS: { id: Cat; icon: string; label: string; has(what: string): boolean }[] = [
     { id: 'all', icon: '🔨', label: 'Tất cả', has: () => true },
-    { id: 'farm', icon: '🌾', label: 'Trại', has: (w) => !!C.penById.get(w) || ['pond', 'lake', 'well', 'harvester', 'lightning_rod'].includes(w) },
+    { id: 'farm', icon: '🌾', label: 'Trại', has: (w) => !!C.penById.get(w) || ['soil', 'pond', 'lake', 'well', 'harvester', 'lightning_rod'].includes(w) },
     { id: 'work', icon: '🏭', label: 'Xưởng', has: (w) => !!C.building.buildables[w]?.station },
     { id: 'road', icon: '🛣️', label: 'Đường', has: (w) => w.startsWith('path_') || w === 'bridge' },
     { id: 'deco', icon: '🪑', label: 'Trang trí', has: (w) => ['fence', 'lamp', 'bench', 'flowers'].includes(w) },

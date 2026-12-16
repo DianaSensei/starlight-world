@@ -642,6 +642,8 @@ export interface BuildableDef {
   speed?: number;
   /** Goes on water instead of land (a bridge). */
   water?: boolean;
+  /** A bed: becomes a 1x1 farm plot of yours, already tilled, instead of a structure. */
+  soil?: boolean;
   /** Stands on a plot you rent or own (the auto-farm machine), not on bare land. */
   inPlot?: boolean;
   /** A pond the player digs: a water spot to fish at (fill it by demolishing). */
@@ -658,6 +660,8 @@ export interface BuildingRules {
   defaults?: Record<string, { name: string; icon: string; refund: Record<string, number> }>;
   refund: number;
   maxStructures: number;
+  /** Most beds (buildables with `soil`) a player may have. */
+  maxBeds?: number;
   buildables: Record<string, BuildableDef>;
 }
 
