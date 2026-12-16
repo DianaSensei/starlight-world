@@ -7,6 +7,7 @@
 import type { Prop, PropKind } from './world';
 import { mulberry32 } from '../rng';
 import type { Ground } from './world';
+import { CONTENT } from '@starlight/content/content';
 import type { RegionDef, WorldRules } from '@starlight/content/content';
 import { decorTiles } from './decorData';
 import { SCENES } from './scenes';
@@ -262,6 +263,12 @@ export function generateRegions(ground: Ground[][], props: Prop[], rules: WorldR
   // Keep trails and their shoulders, water and its bank, and existing props clear.
   const occupied = new Set<string>();
   for (const p of props) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) occupied.add(`${x},${y}`);
+  // Where a resident stands (home, work, market) and the tiles around it stay clear: a generated tree or rock there would wall them in.
+  for (const r of CONTENT.residents) {
+    for (const [px, py] of [r.places.home, r.places.work, r.places.market]) {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) occupied.add(`${Math.round(px) + dx},${Math.round(py) + dy}`);
+    }
+  }
   const nearTrail = (x: number, y: number) => {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (trail.has(`${x + dx},${y + dy}`)) return true;
     return false;
