@@ -5,7 +5,7 @@ Bản cũ 2026-12-10 nằm ở `docs/game/archive/HANDOFF_2026-12-10.md` (còn m
 ## Trạng thái
 - `starlight-world`: toàn bộ đợt nâng cấp đồ hoạ ở `main` (F0–F6, bảng trạng thái trong `GRAPHICS_ARCHITECTURE.md`): bỏ DevTool plugin, tách GLB tĩnh khỏi JS, 4 tier chất lượng (`Lite/Standard/High/Ultra`), look semi-realistic đợt đầu, camera 2.5D + 3D tự do, nhân vật PBR + LOD0/1/2. Sau đó: làm lại chiến đấu (`docs/game/COMBAT.md`), sửa luật tầm với của server, ô đặc do trang trí, Luống đất. 722 test qua.
 - `starlight-game-server`: submodule `vendor/starlight-world` ghim theo `main` của world (đã bump tới #352 qua server #68). Sau mỗi PR world nên bump lại, typecheck + test, rồi restart host.
-- Nhánh `wip/fx-lab-shockwave`: trang thử FX + sóng xung kích, chưa nối vào game, chưa review.
+- FX `shockwave` (`packages/render-babylon/src/fx/`) đã nối vào kỹ năng búa `quake` và đòn `slam` của quái (`CombatFx.shock`); trang thử ở `apps/web/fx-lab.html`. Nhánh `wip/fx-lab-shockwave` cũ chỉ còn để tham chiếu.
 
 ## Chạy local
 - Web dev: `npx vite --config apps/web/vite.config.ts`.
@@ -27,7 +27,6 @@ Bản cũ 2026-12-10 nằm ở `docs/game/archive/HANDOFF_2026-12-10.md` (còn m
 Gameplay (từ bàn giao 2026-12-14/15):
 - Sửa các điểm của audit cốt truyện; các pha còn lại của audit tương tác.
 - Màu biến thể quái, dơi sáng hơn; cân lại kinh tế.
-- Bỏ mua nhanh bằng nhấp đúp; nối FX `shockwave` (nhánh `wip/fx-lab-shockwave`).
 - Client chưa áp dụng `correct` của server cho vị trí, nên vị trí có thể lệch. Nếu bán/giao đồ vẫn báo "Đứng gần hơn", xem đây trước.
 
 Đồ hoạ:

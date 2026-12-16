@@ -49,13 +49,12 @@ export function BuyPane({ v, shop, seeds, onBuy, onBuySeed }: { v: VillageState;
   return (
     <>
       <Hint>
-        Bấm đúp vào thẻ để mua nhanh 1 món.{shop ? (off > 0 ? ` Đang được bớt ${Math.round(off * 100)}% vì quen thân; mua nhiều thì giá nhích lên.` : ' Càng thân càng được bớt giá; mua nhiều thì giá nhích lên.') : ''}
+        Chọn thẻ rồi bấm Mua.{shop ? (off > 0 ? ` Đang được bớt ${Math.round(off * 100)}% vì quen thân; mua nhiều thì giá nhích lên.` : ' Càng thân càng được bớt giá; mua nhiều thì giá nhích lên.') : ''}
       </Hint>
       <Browser
         layout="cards"
         empty="Hôm nay không có gì để bán."
         entries={[...crops.map((c) => entry(`seed:${c.id}`, `Hạt ${c.name}`)), ...stock.map((s) => entry(s.item, itemName(s.item, C)))]}
-        onQuick={(id) => offer(id).max > 0 && buy(id, 1)}
         detail={(id) => {
           const o = offer(id);
           const n = Math.min(qty, Math.max(1, o.max));
@@ -170,7 +169,7 @@ export function BarterPane({ v, npc, onBarter }: { v: VillageState; npc: string;
   };
   return (
     <>
-      <Hint>Đổi hàng lấy hàng, không tốn vàng. Mỗi món có số lượt trong ngày; bấm đúp vào thẻ để đổi nhanh.</Hint>
+      <Hint>Đổi hàng lấy hàng, không tốn vàng. Mỗi món có số lượt trong ngày; chọn thẻ rồi bấm Đổi.</Hint>
       <Browser
         layout="cards"
         empty="Chưa có gì để đổi."
@@ -178,7 +177,6 @@ export function BarterPane({ v, npc, onBarter }: { v: VillageState; npc: string;
           const { b, open, left, enough, can } = state(id);
           return { id, name: goodsText(b.get), itemKey: Object.keys(b.get)[0], price: `đổi ${goodsText(b.give)}`, priceColor: enough ? good : bad, corner: open ? `còn ${left}` : `🔒 ${b.minHearts}♥`, dim: !can };
         })}
-        onQuick={(id) => state(id).can && onBarter(id)}
         detail={(id) => {
           const { b, open, left, enough, can } = state(id);
           return (
