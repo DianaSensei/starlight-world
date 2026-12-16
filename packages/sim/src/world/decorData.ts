@@ -201,6 +201,9 @@ export const DECOR_FOOTPRINT: Record<string, number> = {
   flower_dandelion: 0,
 };
 
+/** How far (tiles) a decor piece must reach into a tile it does not stand on to close it. */
+const SOLID_DEPTH = 0.3;
+
 /** The tiles a decor piece makes solid: every tile its circle touches (the tile under its centre always). */
 export function decorTiles(): { name: string; x: number; y: number }[] {
   const out: { name: string; x: number; y: number }[] = [];
@@ -212,7 +215,8 @@ export function decorTiles(): { name: string; x: number; y: number }[] {
       for (let x = Math.floor(cx - r); x <= Math.floor(cx + r); x++) {
         const nx = Math.min(Math.max(cx, x), x + 1);
         const nz = Math.min(Math.max(cz, y), y + 1);
-        if (Math.hypot(nx - cx, nz - cz) < r) out.push({ name, x, y });
+        // A sliver of a barrel in the next tile does not close it: it must reach SOLID_DEPTH in, or the tile looks empty and cannot be crossed.
+        if (Math.hypot(nx - cx, nz - cz) < r - SOLID_DEPTH) out.push({ name, x, y });
       }
   };
   for (const [, name, x, z] of DECOR) add(name, x, z);

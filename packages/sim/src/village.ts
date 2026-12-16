@@ -559,7 +559,7 @@ export function parseVillage(input: unknown, content: Content): VillageState {
     if (!isNum(raw[k]) || (raw[k] as number) < 0) throw new InvalidVillageError(`bad ${k}`);
   }
   if (!isObj(raw.items) || !Object.values(raw.items).every((n) => isNum(n) && n >= 0)) throw new InvalidVillageError('bad items');
-  if (!Array.isArray(raw.plots) || raw.plots.length > 20) throw new InvalidVillageError('bad plots');
+  if (!Array.isArray(raw.plots) || raw.plots.length > 80) throw new InvalidVillageError('bad plots');
   for (const p of raw.plots) {
     if (!isObj(p) || typeof p.id !== 'string' || ![p.x0, p.y0, p.w, p.h, p.paidThrough].every((n) => isNum(n) && n >= 0) || (p.w as number) * (p.h as number) > 400) {
       throw new InvalidVillageError('bad plot');

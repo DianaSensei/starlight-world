@@ -10,7 +10,7 @@ import { useSaveSync, type SyncStatus } from '@starlight/save/useSaveSync';
 import { GameCanvas, type GameFx, type MonsterHint } from '@starlight/runtime/GameCanvas';
 import { penAt, pondAt, type Npc, type World } from '@starlight/sim/world/world';
 import { placement } from '@starlight/sim/world/building';
-import { FILL_COST } from '@starlight/sim/building';
+import { FILL_COST, isBed } from '@starlight/sim/building';
 import { chip, panel } from './ItemTooltip';
 import { useEnter, type EnterKind } from './useEnter';
 import { STAR_COLOR } from './farm/FarmHud';
@@ -897,6 +897,8 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
         onPlace={(what, x, y) => {
           if (what === '__demolish') {
             // Quick demolish: whatever of yours stands on the tile (a structure, a starting building or a pen).
+            const bed = village.get()?.plots.find((p) => isBed(p) && p.x0 === x && p.y0 === y);
+            if (bed) return askDemolish('soil', bed.id);
             const b = [...world.structures, ...world.props].find((p) => !p.hidden && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h && (p.id?.startsWith('struct:') || CONTENT.building.defaults?.[p.kind] || p.kind === 'coop' || p.kind === 'barn'));
             if (!b) return flash('Không có công trình của bạn ở ô này.');
             if (b.id?.startsWith('struct:')) askDemolish(b.kind, b.id.slice(7));

@@ -219,6 +219,18 @@
         "mat:plank": 2
       },
       "text": "Hút sét trong ngày giông: công trình gỗ trong 8 ô quanh cột không bị sét đánh hỏng."
+    },
+    "soil": {
+      "name": "Luống đất",
+      "icon": "🟤",
+      "w": 1,
+      "h": 1,
+      "cost": {
+        "gold": 30
+      },
+      "text": "Biến một ô cỏ trong làng thành đất trồng đã cuốc sẵn: gieo, tưới, gặt như ruộng. Tối đa 24 luống. Dỡ khi chưa có cây.",
+      "walk": true,
+      "soil": true
     }
   },
   "defaults": {
@@ -252,5 +264,6 @@
         "res:stone": 4
       }
     }
-  }
+  },
+  "maxBeds": 24
 }

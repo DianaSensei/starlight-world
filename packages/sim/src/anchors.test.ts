@@ -25,6 +25,9 @@ describe('anchors', () => {
     const gear = [...CONTENT.goods.entries()].find(([, g]) => g.gear)![0];
     expect(anchorFor({ kind: 'sell', key: gear, qty: 1 }, CONTENT)).toBeNull();
   });
+  it('a delivery from the notice board needs no place', () => {
+    expect(anchorFor({ kind: 'deliver', npc: 'hermit' }, CONTENT)).toBeNull();
+  });
   it('anchors the shop to the merchant', () => {
     expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT), 21, 13)).toBe(true);
     expect(isInReach(anchorFor({ kind: 'sell', key: 'wheat', qty: 1 }, CONTENT), 70, 148)).toBe(false);
