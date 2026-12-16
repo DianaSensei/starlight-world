@@ -21,6 +21,8 @@ export interface Anchor {
 }
 
 export const NPC_RANGE = 6;
+/** How close to a plot tile, a pond or a workshop a player must be: the client works things from ~1.5 tiles; the rest is the lag between the hero and the last position the server accepted. */
+export const WORK_RANGE = 4;
 /** How far outside a monster zone or chest area a fight may drift (monsters chase, the hero dodges). */
 export const FIGHT_MARGIN = 14;
 /** Who runs the market (Mira, buys the harvest), the seed stall (Pell) and the forge: the actions that need them anchor to their places. */
@@ -104,6 +106,23 @@ export function anchorFor(action: Action, content: Content, walk?: (tx: number, 
       return at(content.barterById.get(action.offer)?.npc ?? '');
     case 'upgradeTool':
       return at(SMITH);
+    case 'till':
+    case 'plant':
+    case 'fertilize':
+    case 'water':
+    case 'harvest':
+      return { spots: [[action.x, action.y]], range: WORK_RANGE };
+    case 'fish':
+    case 'autoFishStart': {
+      const pond = openVillage().ponds.find((p) => p.id === action.pond);
+      return pond ? { spots: [], range: WORK_RANGE, rects: [[pond.x0, pond.y0, pond.x0 + pond.w - 1, pond.y0 + pond.h - 1]] } : null; // a pond the player dug is not on the shared map
+    }
+    case 'queue':
+    case 'collect':
+    case 'upgradeStation': {
+      const st = openVillage().stations.find((x) => x.id === action.station);
+      return st ? { spots: [[st.x, st.y]], range: WORK_RANGE } : null; // a workshop the player built stands on their own plot
+    }
     case 'defeat':
     case 'hurt': {
       // Summoned minions have no zone of their own: any zone counts for them.

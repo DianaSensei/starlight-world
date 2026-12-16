@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '@starlight/content/content';
-import { anchorFor, isInReach, NPC_RANGE } from './anchors';
+import { anchorFor, isInReach, NPC_RANGE, WORK_RANGE } from './anchors';
 import { buildVillage, findPath, walkable } from './world/world';
 
 describe('anchors', () => {
@@ -70,5 +70,23 @@ describe('anchors', () => {
     expect(isInReach(anchorFor({ kind: 'buy', crop: 'wheat', qty: 1 }, CONTENT, walk), far.x, far.y)).toBe(true);
     // Somewhere nobody walks is still too far.
     expect(isInReach(own, 70, 148)).toBe(false);
+  });
+});
+
+describe('work anchors', () => {
+  it('a plot tile, a pond and a workshop need the player close by', () => {
+    const tile = anchorFor({ kind: 'till', x: 3, y: 27 }, CONTENT);
+    expect(isInReach(tile, 3, 27)).toBe(true);
+    expect(isInReach(tile, 3 + WORK_RANGE + 1, 27)).toBe(false);
+    const pond = anchorFor({ kind: 'fish', pond: 'pond-1', perfect: false }, CONTENT);
+    expect(isInReach(pond, 15, 17)).toBe(true);
+    expect(isInReach(pond, 5, 5)).toBe(false);
+    const forge = anchorFor({ kind: 'queue', station: 'forge', recipe: 'x' }, CONTENT);
+    expect(isInReach(forge, 7, 6)).toBe(true);
+    expect(isInReach(forge, 20, 20)).toBe(false);
+  });
+  it('a workshop or pond that is not on the shared map is not checked', () => {
+    expect(anchorFor({ kind: 'collect', station: 'sawmill' }, CONTENT)).toBeNull();
+    expect(anchorFor({ kind: 'fish', pond: 'dug-3-4', perfect: false }, CONTENT)).toBeNull();
   });
 });
