@@ -92,7 +92,7 @@ let CLUSTERED = false;
 let CLUSTER_COUNT = 0;
 const CLUSTER_GAIN = 2.2;
 /** How much of each light bounces off a surface as shine (1 is the engine's own, which looked like wet plastic). */
-const SHEEN = 0.2;
+const SHEEN = 0.35;
 /** How deep the models' surface relief is drawn: at full depth every bevel catches the light like glazed clay. */
 const RELIEF = 0.45;
 /**
@@ -290,7 +290,7 @@ export class Scene3D {
     this.fill = new DirectionalLight('fill', new Vector3(0.204, -0.644, 0.737), stage.scene);
     this.fill.diffuse = rgb(0x9fb6e8);
     this.fill.specular = Color3.Black();
-    // a matte, painted look: the lights give colour and shade but hardly any shine
+    // semi-realistic: a restrained specular, so rough PBR surfaces still catch a little of the sun and sky
     stage.sun.specular = new Color3(SHEEN, SHEEN, SHEEN);
     stage.sky.specular = new Color3(SHEEN, SHEEN, SHEEN);
     if (CLUSTERED) {
