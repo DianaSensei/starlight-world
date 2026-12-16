@@ -1,6 +1,6 @@
 # Kế hoạch chuyển Village RPG sang `DianaSensei/starlight-world`
 
-Trạng thái: CHỈ LÀ KẾ HOẠCH, chưa di chuyển, chưa commit hay PR nào. Cập nhật 2026-12-03.
+Trạng thái: **đã thực hiện** (game chuyển sang repo này từ 2026-12-04, lịch sử giữ nguyên). Phần dưới là kế hoạch gốc viết 2026-12-03, giữ để tra cứu quyết định; số liệu và tên nhánh có thể đã đổi.
 
 ## 1. Hiện trạng (đã khảo sát)
 

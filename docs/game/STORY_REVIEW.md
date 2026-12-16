@@ -1,5 +1,7 @@
 # Review tính nhất quán cốt truyện (2026-12-03)
 
+> **LỊCH SỬ — review 2026-12-03 đối chiếu bộ model chibi cũ. Các điểm về cốt truyện vẫn đáng đọc, phần về model đã lỗi thời; trạng thái hiện tại ở `docs/game/STORY_STATUS.md`.**
+
 Đối chiếu bốn nguồn: `STORY_BIBLE.md`, `STORY_SEASONS.md`, dữ liệu game Mùa 0–4 (`ui/content/*.json`) và bộ model chibi đã dựng (`fantasy-character-pipeline/assets/output-game`, builder trong `blender/build_bosses.py`). Phần viết tiếp Mùa 5–12 nằm ở `STORY_S5_S12.md` và đã theo các cách sửa dưới đây.
 
 Mức: **Lớn** là lỗ hổng làm hỏng một cơ chế hoặc một twist. **Vừa** là hai chỗ nói khác nhau. **Nhỏ** là tên gọi, chữ.

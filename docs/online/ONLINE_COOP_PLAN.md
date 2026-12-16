@@ -1,6 +1,6 @@
 # Kế hoạch online, coop LAN và server chung
 
-Trạng thái: **đánh giá và kế hoạch, chưa có code tính năng.** Cần người chơi duyệt trước khi làm.
+Trạng thái (cập nhật 2026-12-16): kế hoạch gốc 2026-12-04. **Đã có code:** giao thức và `server-core` (`starlight-game-server`), lobby LAN, `npm run host`, lưu bền/backup/reset, kiểm tốc độ và địa hình khi di chuyển. **Chưa:** tài khoản/xác thực, kiểm kết quả chiến đấu phía server (M4), Global. Số mốc và phụ lục bên dưới là kế hoạch, đối chiếu mã trước khi tin.
 
 ## 0. Quyết định đã chốt (2026-12-04)
 
