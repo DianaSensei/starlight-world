@@ -1134,6 +1134,11 @@ export class Scene3D {
     }
   }
 
+  /** The next frame takes the sky of its own hour at once instead of easing toward it (benchmarks and screenshots run too slowly to ease). */
+  snapSky(): void {
+    this.skyLight?.reset();
+  }
+
   /** Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over. */
   private lighting(tx: number, ty: number, night: number, rain: number, time: number): void {
     const { stage } = this;

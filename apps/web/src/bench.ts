@@ -146,6 +146,7 @@ async function main(): Promise<void> {
     const t0 = performance.now();
     setZoom(spec.zoom);
     sc.update(undefined);
+    if (q.get('shot') && spec.name !== 'day') sc.snapSky(); // screenshots are slow: show the scene's own sky, not an ease toward it
     sc.setGroundWeather({ wet: spec.rain, snow: spec.snow, sun: 0 });
     sc.setSky(spec.rain ? 0.8 : spec.snow ? 0.65 : 0.3, () => spec.rain * 0.8);
     sc.setSeason(spec.season);
