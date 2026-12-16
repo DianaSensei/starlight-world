@@ -74,6 +74,8 @@ interface SceneResult {
   textures: number;
   textureMB: number;
   heapMB: number | null;
+  /** Frames over 30 ms as [index, ms]: whether a hitch is one stall or a steady cost. */
+  slow: [number, number][];
   /** The sun's shadow pass: meshes it draws, how much of the sun a shadow keeps, map size, and whether the sun casts. */
   shadow: { casters: number; darkness: number; mapSize: number; enabled: boolean; receivers: number };
 }
@@ -122,6 +124,11 @@ async function main(): Promise<void> {
   const sc = await Scene3D.create(host, world);
   const sceneMs = performance.now() - sceneT0;
   sc.forceExtras(extras);
+  const hide = q.get('hide');
+  if (hide) {
+    const layers = (sc.weather as unknown as { layers: Record<string, { mesh: { isVisible: boolean } }> } | null)?.layers ?? {};
+    for (const [k, l] of Object.entries(layers)) if (hide === 'all' || hide === k) l.mesh.isVisible = false;
+  }
   if (q.get('probe') === 'box') {
     // a box floating over open ground (&shadow=0 makes the shadow solid): shows at once whether the sun's shadows land
     const { CreateBox } = await import('@babylonjs/core/Meshes/Builders/boxBuilder.js');
@@ -219,6 +226,7 @@ async function main(): Promise<void> {
           textures: textures.length,
           textureMB: round(textureBytes / 1048576, 1),
           heapMB: mem ? round(mem.usedJSHeapSize / 1048576, 1) : null,
+          slow: gaps.flatMap((g, i): [number, number][] => (g > 30 ? [[i, round(g)]] : [])).slice(0, 40),
           shadow: {
             casters: sc.stage.shadows.getShadowMap()?.renderList?.length ?? -1,
             darkness: sc.stage.shadows.darkness,

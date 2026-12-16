@@ -34,7 +34,7 @@ import { isoProjection, type ViewProjection } from '../view';
 import { elevationAt } from '@starlight/sim/world/terrain';
 import type { Prop, World } from '@starlight/sim/world/world';
 import { groundMaskOf, loadGroundDetail, paintGround, paintGroundFast } from '../ground3d';
-import { addGroundDetail } from './groundDetail';
+import { addGroundDetail, setWaterSun } from './groundDetail';
 import { LightPools } from './pools';
 import { GroundFx } from './groundFx';
 import { budMesh, cattailMesh, flowerMesh, lilyMesh, pebbleMesh, reedMesh, tuftMesh } from './meadow';
@@ -1140,6 +1140,7 @@ export class Scene3D {
     this.matte();
     const gray = rain > 0 ? 0.78 : 1;
     this.sky.setNight(night);
+    setWaterSun(stage.sun.direction.x, stage.sun.direction.y, stage.sun.direction.z, (1 - night * 0.8) * (rain > 0 ? 0.3 : 1));
     this.post?.setNight(night);
     stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night) * gray;
     setRgb(stage.sun.diffuse, night > 0.4 ? 0x8fa6e8 : 0xfff0d8);

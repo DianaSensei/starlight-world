@@ -25,6 +25,12 @@
   người chơi. Trước đây nắng đi ra xa camera: mọi bóng nằm sau vật thể và bị tán cây che, mặt sáng quay hết về người xem.
   Shadow darkness `0.3` (`?shadow=`). Fill light màu trời dịu (không tím), bounce đất tự nhiên.
   Bóng đổ 2048/PCF thường ở Standard, 4096 PCF mềm ở High; tắt đèn quá xa bằng culling/cluster.
+- Nước (2026-12-16): mặt đất vẫn là một mesh, nhưng kênh alpha của mặt nạ cỏ/đất/đá là mặt nạ nước (0 = nước). Shader trong
+  `groundDetail.ts` cho vùng nước: sóng pháp tuyến chuyển động (5 sóng sin), độ nhám 0,12 để phản chiếu bầu trời, ánh
+  mặt trời lấp lánh tự tính từ hướng nắng (`setWaterSun`), màu hơi trong và lạnh hơn. `?water=0` tắt để so sánh. Ao tự đào
+  (`dugWater.ts`) vẫn là ảnh vẽ, chưa có shader này.
+- Địa hình (2026-12-16): cỏ có mảng tươi/khô quy mô lớn (ảnh cỏ ở độ lặp 38 ô); bảng màu `moss`/`wild` chuyển từ xanh ngọc sang
+  olive; mặt nước vẽ bớt sọc tĩnh vì sóng trong shader đảm nhiệm.
 - Mặt đất có bump theo đạo hàm màn hình từ độ sáng của ảnh cỏ/đất/đá (`groundDetail.ts`, `?bump=` đổi độ mạnh, `0` tắt).
 - Không dùng palette pixel-art cố định; chọn màu theo ánh sáng thực tế, giữ độ tương phản đủ đọc trên nền cỏ/đá.
 

@@ -19,6 +19,18 @@ const BUMP_DEFAULT = 0.08;
 /** `?bump=0` (or another strength) in the address, to compare the ground with and without relief. */
 const BUMP = typeof location === 'undefined' ? BUMP_DEFAULT : Number(new URLSearchParams(location.search).get('bump') ?? BUMP_DEFAULT) || 0;
 
+/** `?water=0` in the address turns the moving water off (the painted pond alone), to compare. */
+const WATER = typeof location === 'undefined' ? 1 : new URLSearchParams(location.search).get('water') === '0' ? 0 : 1;
+
+/** The sun the water mirrors: the direction it travels and how bright it is now (0 at night, the moon glints dimly). */
+const sun = { x: 0, y: -1, z: 0, power: 1 };
+export function setWaterSun(x: number, y: number, z: number, power: number): void {
+  sun.x = x;
+  sun.y = y;
+  sun.z = z;
+  sun.power = power;
+}
+
 class GroundDetailPlugin extends MaterialPluginBase {
   private readonly grass: Texture;
   private readonly earth: Texture;
@@ -47,11 +59,17 @@ class GroundDetailPlugin extends MaterialPluginBase {
     return [this.grass, this.earth, this.road, this.rock, this.mask].every((t) => t.isReady());
   }
 
+  override getUniforms(): { ubo: { name: string; size: number; type: string }[]; fragment: string } {
+    return { ubo: [{ name: 'gdTime', size: 1, type: 'float' }, { name: 'gdSun', size: 4, type: 'vec4' }], fragment: 'uniform float gdTime;\nuniform vec4 gdSun;' };
+  }
+
   override getSamplers(samplers: string[]): void {
     samplers.push('gdMask', 'gdGrass', 'gdEarth', 'gdRoad', 'gdRock');
   }
 
   override bindForSubMesh(uniforms: UniformBuffer): void {
+    uniforms.updateFloat('gdTime', (performance.now() / 1000) % 3600);
+    uniforms.updateFloat4('gdSun', sun.x, sun.y, sun.z, sun.power);
     uniforms.setTexture('gdMask', this.mask);
     uniforms.setTexture('gdGrass', this.grass);
     uniforms.setTexture('gdEarth', this.earth);
@@ -70,6 +88,18 @@ class GroundDetailPlugin extends MaterialPluginBase {
         uniform sampler2D gdRock;
         // the surface's relief, read back from the grain's light and shade: the lights then rake across blades, clods and stones
         float gdH = 1.0;
+        // how much of this pixel is water (0 land .. 1 water), from the mask's alpha
+        float gdWater = 0.0;
+        // slope of the water surface: a few travelling sines of different length, direction and speed
+        vec2 gdWaves(vec2 p, float t) {
+          vec2 g = vec2(0.0);
+          g += vec2(0.92, 0.38) * cos(dot(p, vec2(0.92, 0.38)) * 3.3 + t * 0.60) * 0.099;
+          g += vec2(-0.35, 0.94) * cos(dot(p, vec2(-0.35, 0.94)) * 4.7 + t * 0.70) * 0.103;
+          g += vec2(0.60, -0.80) * cos(dot(p, vec2(0.60, -0.80)) * 7.1 + t * 0.90) * 0.099;
+          g += vec2(-0.97, -0.25) * cos(dot(p, vec2(-0.97, -0.25)) * 10.5 + t * 1.10) * 0.095;
+          g += vec2(0.15, 0.99) * cos(dot(p, vec2(0.15, 0.99)) * 15.0 + t * 1.40) * 0.075;
+          return g * ${(0.65).toFixed(2)};
+        }
         // how much lighter or darker a photograph is here than on average, at two sizes so the repeat does not show
         vec3 gdGrain(sampler2D t, vec2 p, float tiles) {
           vec3 mean = max(textureLod(t, vec2(0.5), 16.0).rgb, vec3(0.02));
@@ -80,7 +110,9 @@ class GroundDetailPlugin extends MaterialPluginBase {
       `,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
         {
-          vec3 gdW = texture2D(gdMask, vAlbedoUV).rgb;
+          vec4 gdM = texture2D(gdMask, vAlbedoUV);
+          vec3 gdW = gdM.rgb;
+          gdWater = ${WATER}.0 * smoothstep(0.3, 0.7, 1.0 - gdM.a);
           // the map's own tile coordinates (tile 0 is centred on 0)
           vec2 gdP = vPositionW.xz + 0.5;
           vec3 gdF = vec3(1.0);
@@ -88,6 +120,10 @@ class GroundDetailPlugin extends MaterialPluginBase {
           // (a grass photograph is very even, so its light and shade are stretched; its straw and green are kept)
           float gl = dot(g, vec3(0.333));
           gdF = mix(gdF, pow(gl, 2.8) * mix(vec3(1.0), g / gl, 0.8), gdW.r);
+          // broad patches of lusher and drier grass, so a meadow is never one flat colour (the photograph at a huge repeat)
+          vec3 gm = gdGrain(gdGrass, gdP + 11.0, 38.0);
+          float gml = dot(gm, vec3(0.333));
+          gdF *= mix(vec3(1.0), pow(gml, 2.6) * mix(vec3(1.0), gm / gml, 0.6), gdW.r * 0.9);
           vec3 e = gdGrain(gdEarth, gdP, 2.2);
           gdF = mix(gdF, vec3(pow(dot(e, vec3(0.333)), 1.6)), gdW.g);
           // the road: put back the sharpness the painted map lost, from the same picture at the same place
@@ -99,8 +135,24 @@ class GroundDetailPlugin extends MaterialPluginBase {
           gdF = mix(gdF, vec3(pow(sharp, 1.1) * pow(dot(k, vec3(0.333)), 1.3)), gdW.b);
           gdF = clamp(gdF, 0.45, 1.6);
           gdH = dot(gdF, vec3(0.3333));
-          surfaceAlbedo *= gdF;
+          surfaceAlbedo *= mix(gdF, vec3(1.0), gdWater);
+          // water: a little clearer and cooler than the painted colour
+          surfaceAlbedo = mix(surfaceAlbedo, surfaceAlbedo * vec3(0.82, 0.92, 1.0), gdWater);
         }
+      `,
+      CUSTOM_FRAGMENT_BEFORE_FOG: `
+        {
+          // the sun's glitter on the waves: a tight highlight plus a soft glow around it
+          vec3 gdL = normalize(-gdSun.xyz);
+          vec3 gdHv = normalize(gdL + viewDirectionW);
+          float gdNH = max(dot(normalW, gdHv), 0.0);
+          float gdSp = pow(gdNH, 700.0) * 1.8 + pow(gdNH, 140.0) * 0.07;
+          finalColor.rgb += gdWater * gdSp * gdSun.w * vec3(1.0, 0.93, 0.78);
+        }
+      `,
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
+        // smooth like water: the sky and the sun are mirrored in the waves
+        metallicRoughness.g = mix(metallicRoughness.g, 0.12, gdWater);
       `,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
         {
@@ -113,8 +165,11 @@ class GroundDetailPlugin extends MaterialPluginBase {
           vec3 gdGrad = sign(gdDet) * (dFdx(gdH) * gdR1 + dFdy(gdH) * gdR2);
           // one pixel of ground is the finest detail the grain can show: past that it would only shimmer
           float gdPx = length(gdDx) + length(gdDy);
-          float gdFade = 1.0 - smoothstep(0.035, 0.09, gdPx);
+          float gdFade = (1.0 - smoothstep(0.035, 0.09, gdPx)) * (1.0 - gdWater);
           normalW = normalize(abs(gdDet) * normalW - ${BUMP.toFixed(2)} * gdFade * gdGrad);
+          // the waves tilt the water's normal (fading out when a pixel is wider than a ripple)
+          vec2 gdWg = gdWaves(vPositionW.xz, gdTime) * gdWater * (1.0 - smoothstep(0.06, 0.14, gdPx));
+          normalW = normalize(normalW + vec3(-gdWg.x, 0.0, -gdWg.y));
         }
       `,
     };
