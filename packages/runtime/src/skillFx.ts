@@ -150,6 +150,7 @@ export const SKILL_FX: Record<string, Play> = {
 
   // ── hammer
   quake: (c) => {
+    c.fx.shock(c.p, c.r + 0.8, '#ffb347', 0.75);
     c.fx.ring(c.p, c.r + 0.4, '#ffd99a', 0.5, 0.3);
     c.q.at(0.12, () => c.fx.ring(c.p, c.r * 0.6, '#f0d9b0', 0.4, 0.3, false));
     c.fx.burst(c.p, '#e8cf9c', 16, 130, 60, 0.6, 3);

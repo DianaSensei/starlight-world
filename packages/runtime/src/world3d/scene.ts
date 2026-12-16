@@ -6,7 +6,7 @@
  * keep working in the same screen coordinates on a canvas above.
  */
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
-import { createEngine, createStage, isoPose, wishFromQuery, type Backend, type Stage } from '@starlight/render-babylon/index';
+import { createEngine, createStage, isoPose, spawnShockwave, wishFromQuery, type Backend, type Stage } from '@starlight/render-babylon/index';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
 import { Light } from '@babylonjs/core/Lights/light.js';
@@ -1158,6 +1158,12 @@ export class Scene3D {
       l.intensity = Math.min(n.g.g.intensity, GLOW_MAX) * 0.3 * boost * (1 + 0.06 * Math.sin(time * 9 + i)) * (this.cluster ? CLUSTER_GAIN : 1);
       l.position.set(n.wx, n.g.g.y + n.g.e.built.root.position.y, n.wz);
     }
+  }
+
+  /** A shockwave ring bursting outward over the ground at a tile (radius in tiles, colour as #rrggbb). */
+  shockwave(x: number, y: number, radius: number, color: string, duration: number): void {
+    const c = Color3.FromHexString(/^#[0-9a-f]{6}$/i.test(color) ? color : '#ffb347');
+    spawnShockwave(this.stage.scene, { position: new Vector3(x, elevationAt(x, y) + 0.06, y), radius, duration, color: c });
   }
 
   /** The renderer's own device scale changed with the canvas size: the camera works in CSS px. */

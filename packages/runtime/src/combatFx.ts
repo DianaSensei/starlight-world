@@ -93,6 +93,7 @@ export class CombatFx {
   }
 
   private rings: Ring[] = [];
+  private shocks: { x: number; y: number; r: number; color: string; dur: number }[] = [];
   private arcs: Arc[] = [];
   private waves: Wave[] = [];
   private streaks: Streak[] = [];
@@ -107,6 +108,18 @@ export class CombatFx {
 
   ring(at: Vec2, r1: number, color: string, dur = 0.4, r0 = 0.3, fill = true): void {
     this.rings.push({ x: at.x, y: at.y, r0, r1, t: 0, dur, color, fill });
+  }
+
+  /** A shockwave over the ground (drawn by the 3D scene): a heavy slam or quake. */
+  shock(at: Vec2, r: number, color: string, dur = 0.7): void {
+    this.shocks.push({ x: at.x, y: at.y, r, color, dur });
+  }
+
+  /** The shockwaves asked for since the last call (the 3D scene plays them). */
+  takeShocks(): { x: number; y: number; r: number; color: string; dur: number }[] {
+    const s = this.shocks;
+    this.shocks = [];
+    return s;
   }
 
   /** A sweeping slash around `at`, centred on screen angle `ang`. */

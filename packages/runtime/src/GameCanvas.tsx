@@ -305,6 +305,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
         else if (kind === 'slam') {
           const r = (atk?.radius ?? 1.5) + 0.2;
           fx.ring(m, r, col, 0.45);
+          fx.shock(m, r + 0.8, col, big ? 0.85 : 0.65);
           fx.burst(m, el?.glow ?? '#c9b18a', big ? 14 : 8, 110, 40, 0.5, 2.4);
           fx.kick(big ? 6 : 3);
         } else if (kind === 'swing') fx.pop(m, el?.glow ?? '#ffd0c0', 0.7);
