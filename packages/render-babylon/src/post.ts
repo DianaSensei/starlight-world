@@ -27,8 +27,8 @@ export const GRADE = { saturation: 1.02, contrast: 1.05, warm: 0.02, vignette: 0
 
 /** Per season (spring, summer, autumn, winter): saturation, contrast, warm(+)/cool(-) split tone, vignette, hue shift. Kept subtle and natural. */
 export const MOODS: readonly (readonly [number, number, number, number, number])[] = [
-  [1.02, 1.05, 0.01, 0.05, 0],
-  [1.04, 1.06, 0.03, 0.05, 0.03],
+  [1.1, 1.08, 0.05, 0.08, 0],
+  [1.12, 1.09, 0.06, 0.08, 0.03],
   [1.04, 1.06, 0.08, 0.06, 0.4],
   [0.98, 1.04, -0.06, 0.05, -0.04],
 ];
@@ -67,6 +67,9 @@ void main(void) {
   float gd = distance(vUV * vec2(1.6, 1.0), vec2(0.2, -0.1));
   float glow = pow(clamp(1.0 - gd / 1.4, 0.0, 1.0), 2.0);
   rgb += uHue.w * glow * vec3(0.5, 0.25, 0.09);
+  float dayw = clamp(1.0 - 2.0 * uHue.y, 0.0, 1.0); // full by day, none from dusk on
+  rgb += dayw * glow * vec3(0.10, 0.075, 0.03); // morning sun on the upper left
+  rgb = mix(rgb, vec3(0.80, 0.88, 0.97) * (0.5 + l), dayw * 0.12 * (1.0 - vUV.y)); // cool air hazes the far (upper) part
   rgb = mix(rgb, vec3(1.0, 0.70, 0.52) * (0.3 + l), uHue.w * 0.18 * (1.0 - vUV.y));
   rgb *= 1.0 - NIGHT_DIM * uHue.y;
   rgb = mix(rgb, vec3(l) * vec3(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uHue.y * (1.0 - smoothstep(0.1, 0.5, l))); // shadows take the moon's blue, lit parts keep their colour
@@ -126,6 +129,9 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   let gd = distance(uv * vec2f(1.6, 1.0), vec2f(0.2, -0.1));
   let glow = pow(clamp(1.0 - gd / 1.4, 0.0, 1.0), 2.0);
   rgb = rgb + uniforms.uHue.w * glow * vec3f(0.5, 0.25, 0.09);
+  let dayw = clamp(1.0 - 2.0 * uniforms.uHue.y, 0.0, 1.0);
+  rgb = rgb + dayw * glow * vec3f(0.10, 0.075, 0.03);
+  rgb = mix(rgb, vec3f(0.80, 0.88, 0.97) * (0.5 + l), dayw * 0.12 * (1.0 - uv.y));
   rgb = mix(rgb, vec3f(1.0, 0.70, 0.52) * (0.3 + l), uniforms.uHue.w * 0.18 * (1.0 - uv.y));
   rgb = rgb * (1.0 - NIGHT_DIM * uniforms.uHue.y);
   rgb = mix(rgb, vec3f(l) * vec3f(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uniforms.uHue.y * (1.0 - smoothstep(0.1, 0.5, l)));

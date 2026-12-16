@@ -1161,7 +1161,7 @@ export class Scene3D {
     const turn = 4 * night * (1 - night); // 1 in the middle of dusk or dawn: the golden hour
     this.sky.setNight(night);
     if (this.shadowBase < 0) this.shadowBase = stage.shadows.darkness;
-    stage.shadows.darkness = this.shadowBase * (1 - 0.5 * turn); // deeper shadows against the low sun
+    stage.shadows.darkness = this.shadowBase * (1 - 0.5 * turn) * (1 - 0.3 * Math.max(0, 1 - 2 * night)); // deeper shadows against the low sun, and a little deeper by day so light and shade separate
     const clear = horizonAt(night);
     stage.scene.clearColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
     stage.sun.direction.set(SUN_X, -SUN_Y * (1 - 0.8 * turn), SUN_Z).normalize(); // a low sun: long shadows
@@ -1179,7 +1179,7 @@ export class Scene3D {
     setRgb(stage.sky.diffuse, mixHex(night > 0.4 ? 0x5e7cc8 : 0xd4e2ff, 0x9a84d0, turn * 0.75)); // shaded sides take the sky's violet at dusk
     setRgb(stage.sky.groundColor, mixHex(night > 0.4 ? 0x3a486c : 0x9c8c6e, 0xb07858, turn * 0.6)); // bounce off the ground, so shaded sides keep their colour
     this.fill.intensity = (0.2 + night * 0.1) * gray;
-    setRgb(this.fill.diffuse, night > 0.4 ? 0x6e84c8 : 0x9fb6e8);
+    setRgb(this.fill.diffuse, night > 0.4 ? 0x6e84c8 : 0x86b4dc); // by day the shade takes a cool teal-blue against the warm sun
     // Warm point lights: the nearest few, brighter after dark.
     const boost = 0.2 + night * 1.2; // barely lit by day; at night they warm their corner and the moon lights the rest
     this.pools ??= new LightPools(this.stage.scene, this.worldRoot);
