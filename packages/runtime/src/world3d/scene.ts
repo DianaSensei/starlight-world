@@ -114,7 +114,7 @@ const num = (k: string, d: number): number => {
   return lightQuery.get(k) !== null && Number.isFinite(v) ? v : d;
 };
 const SUN_DAY = num('sun', 3.6);
-const SUN_NIGHT = num('moon', 1.2);
+const SUN_NIGHT = num('moon', 0.9);
 const AMBIENT = num('amb', 0.9);
 /**
  * Where the sun travels (towards +x is right on the screen, towards +z is towards the camera). It used to run away from
@@ -1152,15 +1152,15 @@ export class Scene3D {
     // the image-based sky takes over the hemispheric light's share: same strength, but it knows where the sun and the horizon are
     const ibl = this.skyLight?.level ?? 0;
     this.skyLight?.update({ night, rain, snow: this.weatherWant.snow });
-    stage.sky.intensity = (1.2 - night * 0.35) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl) * AMBIENT;
+    stage.sky.intensity = (1.2 - night * 0.5) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl) * AMBIENT;
     if (ibl > 0) stage.scene.environmentIntensity = ibl * AMBIENT;
     if (stage.sky.isEnabled() !== ibl < 1) stage.sky.setEnabled(ibl < 1); // a light at 0 still costs every pixel
     setRgb(stage.sky.diffuse, night > 0.4 ? 0x5e7cc8 : 0xd4e2ff);
     setRgb(stage.sky.groundColor, night > 0.4 ? 0x3a486c : 0x9c8c6e); // bounce off the ground, so shaded sides keep their colour
-    this.fill.intensity = (0.2 + night * 0.16) * gray;
+    this.fill.intensity = (0.2 + night * 0.1) * gray;
     setRgb(this.fill.diffuse, night > 0.4 ? 0x6e84c8 : 0x9fb6e8);
     // Warm point lights: the nearest few, brighter after dark.
-    const boost = 0.2 + night * 0.85; // barely lit by day; at night they warm their corner and the moon lights the rest
+    const boost = 0.2 + night * 1.2; // barely lit by day; at night they warm their corner and the moon lights the rest
     this.pools ??= new LightPools(this.stage.scene, this.worldRoot);
     if (this.pooled !== this.glows.length) {
       this.pooled = this.glows.length;

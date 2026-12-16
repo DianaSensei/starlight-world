@@ -33,8 +33,14 @@ export const MOODS: readonly (readonly [number, number, number, number, number])
   [0.98, 1.04, -0.06, 0.05, -0.04],
 ];
 
+/** Night grade: how much darker the picture gets at full night, and how far the shadows lean toward the moon's blue. Kept mild: warm lights do the work. */
+export const NIGHT_DIM = 0.12;
+export const NIGHT_TINT = 0.25;
+
 const GLSL = `
 precision highp float;
+const float NIGHT_DIM = ${NIGHT_DIM.toFixed(2)};
+const float NIGHT_TINT = ${NIGHT_TINT.toFixed(2)};
 varying vec2 vUV;
 uniform sampler2D textureSampler;
 uniform vec4 uGrade;
@@ -56,6 +62,8 @@ void main(void) {
   rgb = (rgb - 0.5) * uGrade.y + 0.5;
   rgb += uGrade.z * vec3(0.9, 0.3, -0.7) * (l - 0.45);
   rgb *= mix(vec3(1.0), vec3(0.82, 0.93, 1.18), uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
+  rgb *= 1.0 - NIGHT_DIM * uHue.y;
+  rgb = mix(rgb, vec3(l) * vec3(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uHue.y * (1.0 - smoothstep(0.1, 0.5, l))); // shadows take the moon's blue, lit parts keep their colour
   float d = distance(vUV, vec2(0.5, 0.52));
   rgb *= 1.0 - uGrade.w * smoothstep(0.35, 0.85, d);
   gl_FragColor = vec4(max(rgb, vec3(0.0)), c.a);
@@ -63,6 +71,8 @@ void main(void) {
 `;
 
 const WGSL = `
+const NIGHT_DIM: f32 = ${NIGHT_DIM.toFixed(2)};
+const NIGHT_TINT: f32 = ${NIGHT_TINT.toFixed(2)};
 varying vUV: vec2f;
 var textureSamplerSampler: sampler;
 var textureSampler: texture_2d<f32>;
@@ -87,6 +97,8 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   rgb = (rgb - 0.5) * uniforms.uGrade.y + 0.5;
   rgb = rgb + uniforms.uGrade.z * vec3f(0.9, 0.3, -0.7) * (l - 0.45);
   rgb = rgb * mix(vec3f(1.0), vec3f(0.82, 0.93, 1.18), uniforms.uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
+  rgb = rgb * (1.0 - NIGHT_DIM * uniforms.uHue.y);
+  rgb = mix(rgb, vec3f(l) * vec3f(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uniforms.uHue.y * (1.0 - smoothstep(0.1, 0.5, l)));
   let d = distance(uv, vec2f(0.5, 0.52));
   rgb = rgb * (1.0 - uniforms.uGrade.w * smoothstep(0.35, 0.85, d));
   fragmentOutputs.color = vec4f(max(rgb, vec3f(0.0)), c.a);
@@ -219,6 +231,8 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       for (let i = 0; i < 5; i++) cur[i] += (t[i] - cur[i]) * k;
       for (let i = 0; i < 4; i++) lanes[i] = cur[i];
       lanes[0] *= 1 - 0.22 * night;
+      lanes[1] *= 1 + 0.08 * night; // a little more contrast: the dark parts go deeper
+      lanes[3] *= 1 + 2.5 * night; // and the edges close in, so the eye stays on the lit part
       lanes[2] *= 1 - night; // the season's warmth belongs to the daylight
       hue[0] = cur[4];
     },
