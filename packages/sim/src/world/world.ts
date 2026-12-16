@@ -349,7 +349,30 @@ export function buildVillage(): World {
     ...CONTENT.world.gates,
   ];
 
-  return { width, height, ground, props, npcs, loot, spawn: { x: 12, y: 14 }, blocked, nodes, stations, parcels: PARCELS, beacon: { x: 12, y: 9 }, board: { x: 11, y: 15 }, ponds, gates, openStage: 0, places: [{ id: 'camp', x: 35.5, y: 6, r: 2.2 }, ...CONTENT.world.landmarks.map((l) => ({ id: l.id, x: l.center[0], y: l.center[1], r: l.r }))], wildsX: 28, structures: [], structSig: '', regionAt: gen.regionAt, regions: CONTENT.world.regions.map((r) => ({ id: r.id, name: r.name, area: r.area, stage: r.stage })) };
+  const world: World = { width, height, ground, props, npcs, loot, spawn: { x: 12, y: 14 }, blocked, nodes, stations, parcels: PARCELS, beacon: { x: 12, y: 9 }, board: { x: 11, y: 15 }, ponds, gates, openStage: 0, places: [{ id: 'camp', x: 35.5, y: 6, r: 2.2 }, ...CONTENT.world.landmarks.map((l) => ({ id: l.id, x: l.center[0], y: l.center[1], r: l.r }))], wildsX: 28, structures: [], structSig: '', regionAt: gen.regionAt, regions: CONTENT.world.regions.map((r) => ({ id: r.id, name: r.name, area: r.area, stage: r.stage })) };
+  sealPockets(world);
+  return world;
+}
+
+/**
+ * Closes the walkable tiles nobody can reach from the spawn even with every gate open (a lone tile ringed by trunks, water
+ * or decor): they look like free ground the hero cannot step onto, so they are made solid instead of left as a trap for the eye.
+ */
+function sealPockets(world: World): void {
+  const { width: W, height: H, blocked } = world;
+  const open = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && !blocked[y][x];
+  const seen = Array.from({ length: H }, () => Array<boolean>(W).fill(false));
+  const stack: [number, number][] = [[world.spawn.x, world.spawn.y]];
+  seen[world.spawn.y][world.spawn.x] = true;
+  while (stack.length) {
+    const [x, y] = stack.pop()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (open(nx, ny) && !seen[ny][nx]) (seen[ny][nx] = true), stack.push([nx, ny]);
+    }
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!blocked[y][x] && !seen[y][x]) blocked[y][x] = true;
 }
 
 /** The side a building's door is on: set on houses; barns and pens face the south road (x 11-13) from either side. */

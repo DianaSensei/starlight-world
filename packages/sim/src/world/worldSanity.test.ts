@@ -26,6 +26,12 @@ describe('world sanity', () => {
     return false;
   };
 
+  it('no free-looking tile is cut off from the spawn', () => {
+    const lone: string[] = [];
+    for (let y = 0; y < w.height; y++) for (let x = 0; x < w.width; x++) if (walkable(w, x, y) && !seen[y][x]) lone.push(`${x},${y}`);
+    expect(lone).toEqual([]);
+  });
+
   it('no prop or node stands in water', () => {
     const bad = w.props.filter((p) => p.kind !== 'bridge' && w.ground[p.y][p.x] === 'water').map((p) => `${p.kind}:${p.id ?? ''}@${p.x},${p.y}`);
     expect(bad).toEqual([]);
