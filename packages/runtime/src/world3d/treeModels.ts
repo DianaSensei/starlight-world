@@ -14,6 +14,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Placed } from '@starlight/render-babylon/world/index';
 import type { Kit } from './kit';
 import { natureKey } from './kit';
+import { CLEAN } from './look';
+import { CLEAN_RADIUS, cleanKindOf, cleanTreeMesh } from './cleanTrees';
+import { FadeHandle } from '@starlight/render-babylon/world/index';
 
 /** Something a prop can be faded through (a tree or a model's material set). */
 export interface Fader {
@@ -41,6 +44,8 @@ interface Proto {
   /** Half the crown's width, in the model's own units. */
   radius: number;
   foot: Vector3;
+  /** A tree built in code for the clean look: it fades through a copy of its own mesh, not a loaded model. */
+  clean?: boolean;
 }
 
 interface Tree {
@@ -74,6 +79,7 @@ export class TreeModels {
 
   /** Whether a model is loaded (the caller falls back to something else when it is not). */
   has(name: string): boolean {
+    if (CLEAN && cleanKindOf(name)) return true;
     return this.kit.models.has(natureKey(name));
   }
 
@@ -82,6 +88,19 @@ export class TreeModels {
     let p = this.protos.get(key);
     if (p !== undefined) return p;
     p = null;
+    const cleanKind = CLEAN ? cleanKindOf(name) : null;
+    if (cleanKind) {
+      const master = cleanTreeMesh(this.kit.scene, cleanKind);
+      master.material = this.kit.palette.flat(0xffffff, 0.92);
+      const holder = new TransformNode('treeModels.casters', this.kit.scene);
+      holder.parent = this.home;
+      master.parent = holder;
+      master.position.setAll(0);
+      this.kit.models.cast(holder);
+      p = { key, parts: [{ master, local: Matrix.Identity() }], height: 1, radius: CLEAN_RADIUS[cleanKind], foot: new Vector3(0, 0, 0), clean: true };
+      this.protos.set(key, p);
+      return p;
+    }
     const model = this.kit.models.instantiate(key);
     const size = this.kit.models.sizeOf(key);
     if (model && size) {
@@ -177,6 +196,21 @@ export class TreeModels {
     t.ghost?.root.setEnabled(t.visible);
   }
 
+  /** A see-through copy of a clean tree: one cloned mesh in its own holder, sized like the instances. */
+  private cleanGhost(t: Tree): Placed | null {
+    const part = t.proto.parts[0];
+    if (!part) return null;
+    const root = new TransformNode('tree.ghost', this.kit.scene);
+    const copy = part.master.clone('tg');
+    copy.parent = root;
+    copy.position.setAll(0);
+    copy.rotation.set(0, t.ry, 0);
+    copy.scaling.setAll(t.h);
+    copy.isPickable = false;
+    this.kit.models.cast(root);
+    return { root, fade: new FadeHandle(root) };
+  }
+
   private fade(t: Tree, alpha: number, solid?: string): void {
     if (alpha >= 0.999) {
       if (t.ghost) {
@@ -187,7 +221,7 @@ export class TreeModels {
       return;
     }
     if (!t.ghost) {
-      const g = this.kit.models.fit(t.proto.key, t.h, 'height', t.ry);
+      const g = t.proto.clean ? this.cleanGhost(t) : this.kit.models.fit(t.proto.key, t.h, 'height', t.ry);
       if (!g) return;
       g.root.parent = this.parent;
       t.ghost = g;

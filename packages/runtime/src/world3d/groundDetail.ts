@@ -9,6 +9,7 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture.js';
 import type { Scene } from '@babylonjs/core/scene.js';
+import { CLEAN } from './look';
 import dryGroundUrl from '../ground/dry_ground_01.webp';
 import leafyGrassUrl from '../ground/leafy_grass.webp';
 import rockUrl from '../ground/rock_wall_08.webp';
@@ -17,9 +18,11 @@ import roadCobbleUrl from '../ground/road_cobble.webp';
 /** How strongly the grain's light and shade tilts the ground's normal (0 flat). */
 const BUMP_DEFAULT = 0.08;
 /** `?bump=0` (or another strength) in the address, to compare the ground with and without relief. */
-const BUMP = typeof location === 'undefined' ? BUMP_DEFAULT : Number(new URLSearchParams(location.search).get('bump') ?? BUMP_DEFAULT) || 0;
+const BUMP = CLEAN ? 0 : typeof location === 'undefined' ? BUMP_DEFAULT : Number(new URLSearchParams(location.search).get('bump') ?? BUMP_DEFAULT) || 0;
 
 /** `?water=0` in the address turns the moving water off (the painted pond alone), to compare. */
+/** The clean look keeps the broad colour patches of the meadow but drops the photograph's fine grain (1 keeps it all). */
+const FINE = CLEAN ? 0.2 : 1;
 const WATER = typeof location === 'undefined' ? 1 : new URLSearchParams(location.search).get('water') === '0' ? 0 : 1;
 
 /** The sun the water mirrors: the direction it travels and how bright it is now (0 at night, the moon glints dimly). */
@@ -120,6 +123,7 @@ class GroundDetailPlugin extends MaterialPluginBase {
           // (a grass photograph is very even, so its light and shade are stretched; its straw and green are kept)
           float gl = dot(g, vec3(0.333));
           gdF = mix(gdF, pow(gl, 2.8) * mix(vec3(1.0), g / gl, 0.8), gdW.r);
+          gdF = mix(vec3(1.0), gdF, ${FINE.toFixed(2)});
           // broad patches of lusher and drier grass, so a meadow is never one flat colour (the photograph at a huge repeat)
           vec3 gm = gdGrain(gdGrass, gdP + 11.0, 38.0);
           float gml = dot(gm, vec3(0.333));

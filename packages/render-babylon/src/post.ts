@@ -22,6 +22,9 @@ import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { createShafts, type Shafts, type ShaftsSource } from './shafts.js';
 
+/** `?look=clean`: the stylized look, with livelier colour (see runtime/world3d/look.ts). */
+const CLEAN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('look') === 'clean';
+
 /** Natural grade: saturation, contrast, warm(+)/cool(-) split tone, vignette. */
 export const GRADE = { saturation: 1.02, contrast: 1.05, warm: 0.02, vignette: 0.05 };
 
@@ -286,6 +289,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       for (let i = 0; i < 5; i++) cur[i] += (t[i] - cur[i]) * k;
       for (let i = 0; i < 4; i++) lanes[i] = cur[i];
       lanes[0] *= 1 - 0.22 * night;
+      if (CLEAN) lanes[0] *= 1.12;
       lanes[1] *= 1 + 0.08 * night; // a little more contrast: the dark parts go deeper
       lanes[3] *= 1 + 2.5 * night; // and the edges close in, so the eye stays on the lit part
       lanes[2] *= 1 - night; // the season's warmth belongs to the daylight
