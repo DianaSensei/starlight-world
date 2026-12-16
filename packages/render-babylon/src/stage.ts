@@ -62,7 +62,7 @@ export function createStage(engine: AbstractEngine): Stage {
   shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
   shadows.bias = 0.0008;
   shadows.normalBias = 0.02;
-  shadows.darkness = 0.5; // 0 is solid black: a shadow keeps part of the sun so it reads soft
+  shadows.darkness = 0.3; // 0 is solid black: a shadow keeps a little of the sun so it stays soft and the shaded side keeps its colour
 
   const instr = new SceneInstrumentation(scene);
   instr.captureFrameTime = true;

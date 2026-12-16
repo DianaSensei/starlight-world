@@ -74,6 +74,8 @@ interface SceneResult {
   textures: number;
   textureMB: number;
   heapMB: number | null;
+  /** The sun's shadow pass: meshes it draws, how much of the sun a shadow keeps, map size, and whether the sun casts. */
+  shadow: { casters: number; darkness: number; mapSize: number; enabled: boolean; receivers: number };
 }
 
 const avg = (a: number[]): number => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
@@ -120,6 +122,16 @@ async function main(): Promise<void> {
   const sc = await Scene3D.create(host, world);
   const sceneMs = performance.now() - sceneT0;
   sc.forceExtras(extras);
+  if (q.get('probe') === 'box') {
+    // a box floating over open ground (&shadow=0 makes the shadow solid): shows at once whether the sun's shadows land
+    const { CreateBox } = await import('@babylonjs/core/Meshes/Builders/boxBuilder.js');
+    const { StandardMaterial } = await import('@babylonjs/core/Materials/standardMaterial.js');
+    const box = CreateBox('probeBox', { size: 1.6 }, sc.stage.scene);
+    box.position.set(baseTx - 4, elevationAt(baseTx - 4, baseTy + 4) + 1.4, baseTy + 4);
+    box.material = new StandardMaterial('probeMat', sc.stage.scene);
+    sc.stage.shadows.addShadowCaster(box);
+    box.receiveShadows = true;
+  }
 
   const cssW = host.clientWidth || window.innerWidth;
   const cssH = host.clientHeight || window.innerHeight;
@@ -207,6 +219,13 @@ async function main(): Promise<void> {
           textures: textures.length,
           textureMB: round(textureBytes / 1048576, 1),
           heapMB: mem ? round(mem.usedJSHeapSize / 1048576, 1) : null,
+          shadow: {
+            casters: sc.stage.shadows.getShadowMap()?.renderList?.length ?? -1,
+            darkness: sc.stage.shadows.darkness,
+            mapSize: sc.stage.shadows.getShadowMap()?.getSize().width ?? 0,
+            enabled: sc.stage.sun.shadowEnabled,
+            receivers: scene.meshes.filter((m) => m.receiveShadows && m.isEnabled()).length,
+          },
         });
       };
 

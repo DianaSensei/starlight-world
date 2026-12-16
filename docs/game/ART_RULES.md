@@ -9,17 +9,23 @@
   Không viền mực/Sobel outline kiểu hoạt hình, không pixel art, không phong cách Dofus.
 - **Desktop browser**; mặc định camera **2.5D isometric**, người chơi có thể đổi sang **3D góc tự do** (Cài đặt → Camera hoặc
   `?camera=3d`). Giao diện, picking và hiệu ứng phải khớp ở cả hai camera qua `ViewProjection`.
-- **Chất lượng là dữ liệu**: mọi thay đổi về bóng, hậu kỳ, LOD, texture, đèn đọc từ `QualityProfile` (Lite / Standard / High / Ultra).
+- **Chất lượng là dữ liệu**: mọi thay đổi về bóng, hậu kỳ, LOD, texture, đèn đọc từ `QualityProfile` (Lite / Standard / High; bản Ultra đã bỏ ngày 2026-12-16, `?quality=ultra` cũ được hiểu là High).
   Không tự hạ hiệu ứng theo FPS; người chơi chọn tier.
 
 ## 2. Render, màu và ánh sáng
 
 - Tone mapping **Khronos PBR Neutral**. Grade tự nhiên: `saturation 1.02`, `contrast 1.05`, `split-tone 0.02`, `vignette 0.05`;
   mùa thay đổi rất nhẹ (`MOODS` trong `packages/render-babylon/src/post.ts`). Không dùng Sobel ink.
-- Hậu kỳ: bloom mềm (`glowLayer.intensity 0.45`); unsharp mask `0.32` ở High/Ultra; SSAO + bloom bật từ Standard;
-  **sunbeam (god rays)** chỉ ở Ultra; **MSAA 4x** chỉ ở Ultra, High dùng FXAA + sharpen để giữ 60 fps trên M1 Pro.
-- Ánh sáng: nắng ấm (~`2.0`), fill light màu trời dịu (không tím), sky IBL theo giờ, bounce đất tự nhiên, shadow darkness `0.5`.
-  Bóng đổ 2048/PCF thường ở Standard, 4096 PCF mềm ở High/Ultra; tắt đèn quá xa bằng culling/cluster.
+- Hậu kỳ: bloom mềm (`glowLayer.intensity 0.45`); unsharp mask `0.32` ở High; SSAO + bloom bật từ Standard;
+  High dùng FXAA + sharpen để giữ 60 fps trên M1 Pro; sunbeam (god rays) và MSAA 4x vẫn có trong mã nhưng không tier nào bật mặc định.
+- Ánh sáng (đổi 2026-12-16): đèn hướng của Babylon PBR bị chia cho π còn sky IBL thì không, nên nắng `2.0` chỉ bằng nửa
+  ánh sáng nền và ảnh bị phẳng. Nay nắng ban ngày `3.6` (`?sun=`), đêm `1.2` (`?moon=`), nền sky nhân `0.9` (`?amb=`):
+  vùng sáng : vùng tối ≈ 2 : 1, độ sáng trung bình giữ nguyên. Hướng nắng đi từ trên-trái xuống (`?sunx/suny/sunz=`,
+  mặc định `0.55 / 0.72 / 0.40`; +x là sang phải màn hình, +z là về phía camera) nên bóng đổ sang phải và hơi về phía
+  người chơi. Trước đây nắng đi ra xa camera: mọi bóng nằm sau vật thể và bị tán cây che, mặt sáng quay hết về người xem.
+  Shadow darkness `0.3` (`?shadow=`). Fill light màu trời dịu (không tím), bounce đất tự nhiên.
+  Bóng đổ 2048/PCF thường ở Standard, 4096 PCF mềm ở High; tắt đèn quá xa bằng culling/cluster.
+- Mặt đất có bump theo đạo hàm màn hình từ độ sáng của ảnh cỏ/đất/đá (`groundDetail.ts`, `?bump=` đổi độ mạnh, `0` tắt).
 - Không dùng palette pixel-art cố định; chọn màu theo ánh sáng thực tế, giữ độ tương phản đủ đọc trên nền cỏ/đá.
 
 ## 3. Asset (Blender-first)

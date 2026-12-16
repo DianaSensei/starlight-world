@@ -128,6 +128,7 @@ export class GroundWeather {
         mat.albedoTexture = tex;
         mat.useAlphaFromAlbedoTexture = true;
       }
+      mat.metallicF0Factor = 0.3; // these sheets only tint the ground: no mirror-like sun glint
       if (glow) {
         mat.emissiveColor = rgb(glow.color);
         mat.emissiveIntensity = glow.strength;
@@ -163,7 +164,8 @@ export class GroundWeather {
       snow: mk(snowTex, 0xf4f8ff, 0.9, [0, 0], 1, { color: 0xdfe9ff, strength: 0.12 }),
       // an even darkening of the whole ground, no texture
       wet: mk(null, 0x16222f, 1, [0, 0]),
-      puddle: mk(puddleTex, 0xdfeaf5, 0.08, [0, 0], 2),
+      // a puddle is dark water that mirrors the sky; the sun's glint on a flat, glossy sheet would burn out to a white blot, so it is kept rough and with little reflectance
+      puddle: mk(puddleTex, 0x5f6e7b, 0.4, [0, 0], 2),
       sunA: mk(sunTexA, 0xfff0c8, 1, [0.004, 0.0015], 0.8, { color: 0xffd27a, strength: 0.5 }),
       sunB: mk(sunTexB, 0xfff0c8, 1, [0.0025, 0.0035], 1.1, { color: 0xffd27a, strength: 0.5 }),
     };

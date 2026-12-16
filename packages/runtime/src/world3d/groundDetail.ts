@@ -14,6 +14,11 @@ import leafyGrassUrl from '../ground/leafy_grass.webp';
 import rockUrl from '../ground/rock_wall_08.webp';
 import roadCobbleUrl from '../ground/road_cobble.webp';
 
+/** How strongly the grain's light and shade tilts the ground's normal (0 flat). */
+const BUMP_DEFAULT = 0.08;
+/** `?bump=0` (or another strength) in the address, to compare the ground with and without relief. */
+const BUMP = typeof location === 'undefined' ? BUMP_DEFAULT : Number(new URLSearchParams(location.search).get('bump') ?? BUMP_DEFAULT) || 0;
+
 class GroundDetailPlugin extends MaterialPluginBase {
   private readonly grass: Texture;
   private readonly earth: Texture;
@@ -63,6 +68,8 @@ class GroundDetailPlugin extends MaterialPluginBase {
         uniform sampler2D gdEarth;
         uniform sampler2D gdRoad;
         uniform sampler2D gdRock;
+        // the surface's relief, read back from the grain's light and shade: the lights then rake across blades, clods and stones
+        float gdH = 1.0;
         // how much lighter or darker a photograph is here than on average, at two sizes so the repeat does not show
         vec3 gdGrain(sampler2D t, vec2 p, float tiles) {
           vec3 mean = max(textureLod(t, vec2(0.5), 16.0).rgb, vec3(0.02));
@@ -90,7 +97,24 @@ class GroundDetailPlugin extends MaterialPluginBase {
           float sharp = dot(fine + 0.04, vec3(0.333)) / dot(soft + 0.04, vec3(0.333));
           vec3 k = gdGrain(gdRock, gdP, 1.7);
           gdF = mix(gdF, vec3(pow(sharp, 1.1) * pow(dot(k, vec3(0.333)), 1.3)), gdW.b);
-          surfaceAlbedo *= clamp(gdF, 0.45, 1.6);
+          gdF = clamp(gdF, 0.45, 1.6);
+          gdH = dot(gdF, vec3(0.3333));
+          surfaceAlbedo *= gdF;
+        }
+      `,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
+        {
+          // screen-space bump: tilt the normal by the height's slope along the surface (no tangents or extra textures)
+          vec3 gdDx = dFdx(vPositionW);
+          vec3 gdDy = dFdy(vPositionW);
+          vec3 gdR1 = cross(gdDy, normalW);
+          vec3 gdR2 = cross(normalW, gdDx);
+          float gdDet = dot(gdDx, gdR1);
+          vec3 gdGrad = sign(gdDet) * (dFdx(gdH) * gdR1 + dFdy(gdH) * gdR2);
+          // one pixel of ground is the finest detail the grain can show: past that it would only shimmer
+          float gdPx = length(gdDx) + length(gdDy);
+          float gdFade = 1.0 - smoothstep(0.035, 0.09, gdPx);
+          normalW = normalize(abs(gdDet) * normalW - ${BUMP.toFixed(2)} * gdFade * gdGrad);
         }
       `,
     };
