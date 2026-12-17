@@ -74,7 +74,16 @@ export function edgeHeight(x: number, z: number, width: number, height: number):
  * ground is see-through, so nothing that glows shows through the map. Vertex colours multiply `apron`, so the meadow near
  * the map is brighter and the far land cooler and hazier.
  */
-export function buildEdge(scene: Scene, parent: TransformNode, under: PBRMaterial, apron: PBRMaterial, treeMat: PBRMaterial, width: number, height: number): Edge {
+export function buildEdge(
+  scene: Scene,
+  parent: TransformNode,
+  under: PBRMaterial,
+  apron: PBRMaterial,
+  treeMat: PBRMaterial,
+  width: number,
+  height: number,
+  real?: { has(name: string): boolean; forest(name: string, trees: { x: number; y: number; z: number; h: number; ry: number }[]): boolean },
+): Edge {
   const outside = (x: number, z: number): number => outsideMap(x, z, width, height);
   const heightAt = (x: number, z: number): number => edgeHeight(x, z, width, height);
 
@@ -161,6 +170,11 @@ export function buildEdge(scene: Scene, parent: TransformNode, under: PBRMateria
   const q = new Quaternion();
   const sc = new Vector3();
   const p = new Vector3();
+  // Within REAL_REACH of the map the forest is the village's own scanned trees, so the edge does not change style
+  // where the eye is; beyond it the cheap low-poly belt stands in for the far treeline.
+  const REAL_REACH = 26;
+  const realKinds = [['tree_real_oak', 'tree_real_birch'], ['tree_real_pine', 'tree_real_fir']];
+  const realLists = new Map<string, { x: number; y: number; z: number; h: number; ry: number }[]>();
   for (let gz = Math.floor(z0 / CELL); gz * CELL < height + REACH * 0.6; gz++) {
     for (let gx = Math.floor(x0 / CELL); gx * CELL < width + REACH * 0.6; gx++) {
       const x = (gx + hash2(gx * 3 + 1, gz * 5 + 2)) * CELL;
@@ -173,6 +187,17 @@ export function buildEdge(scene: Scene, parent: TransformNode, under: PBRMateria
       const r = hash2(gx * 13 + 7, gz * 17 + 9);
       const k = dens > 0.58 ? (r < 0.65 ? 1 : 0) : r < 0.35 ? 1 : 0;
       const h = (1.5 + 1.4 * hash2(gx * 19 + 5, gz * 23 + 1)) * (0.8 + 0.4 * dens);
+      if (real && d < REAL_REACH) {
+        const names = realKinds[k];
+        const name = names[Math.floor(hash2(gx * 37 + 9, gz * 41 + 3) * 997) % names.length];
+        if (real.has(name)) {
+          const full = (k === 1 ? 4.6 : 3.8) * (0.7 + 0.7 * hash2(gx * 43 + 1, gz * 47 + 8)) * (0.85 + 0.3 * dens);
+          const list = realLists.get(name) ?? [];
+          list.push({ x, y: heightAt(x, z) - 0.05, z, h: full, ry: hash2(gx + 40, gz + 41) * 6.28 });
+          realLists.set(name, list);
+          continue;
+        }
+      }
       sc.set(h, h, h);
       Quaternion.RotationYawPitchRollToRef(hash2(gx + 40, gz + 41) * 6.28, 0, 0, q);
       p.set(x, heightAt(x, z) - 0.05, z);
@@ -184,6 +209,7 @@ export function buildEdge(scene: Scene, parent: TransformNode, under: PBRMateria
       colors[k].push(2.3 * shade * (1 - 0.3 * t), 2.4 * shade * (1 - 0.08 * t), 2.3 * shade * (1 + 0.15 * t), 1);
     }
   }
+  for (const [name, list] of realLists) real?.forest(name, list);
   kinds.forEach((kind, k) => {
     if (!lists[k].length) return;
     const tree = cleanTreeMesh(scene, kind);

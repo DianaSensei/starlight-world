@@ -564,7 +564,7 @@ export class Scene3D {
     const out = am.clone('apronOut') as PBRMaterial; // the land past the map: it may glow, the sheet under the map may not
     out.backFaceCulling = false;
     this.apronOut = out;
-    buildEdge(scene, this.worldRoot, am, out, beltMat, w.width, w.height);
+    buildEdge(scene, this.worldRoot, am, out, beltMat, w.width, w.height, this.trees);
   }
 
   private place(root: TransformNode, p: Prop, list: Entry[]): void {

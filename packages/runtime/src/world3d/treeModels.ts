@@ -141,6 +141,36 @@ export class TreeModels {
     return p;
   }
 
+  /**
+   * A forest of the model `name` drawn with thin instances (one draw call per part, no shadows, no fading): for the land
+   * beyond the map, where nobody stands under the trees. Each tree is `h` tall, at (x, y, z), turned `ry`.
+   * Returns false when the model is not loaded or is a clean-look tree (the caller keeps its own trees then).
+   */
+  forest(name: string, trees: { x: number; y: number; z: number; h: number; ry: number }[]): boolean {
+    const proto = this.proto(name);
+    if (!proto || proto.clean || !trees.length) return false;
+    const offset = Matrix.Translation(-proto.foot.x, -proto.foot.y, -proto.foot.z);
+    for (const part of proto.parts) {
+      const base = part.local.multiply(offset);
+      const buf = new Float32Array(trees.length * 16);
+      trees.forEach((t, i) => {
+        const k = t.h / Math.max(1e-6, proto.height);
+        base.multiply(Matrix.Scaling(k, k, k)).multiply(Matrix.RotationY(t.ry)).multiply(Matrix.Translation(t.x, t.y, t.z)).copyToArray(buf, i * 16);
+      });
+      const m = part.master.clone('forest', this.parent);
+      if (!m) continue;
+      m.position.setAll(0);
+      m.rotationQuaternion = null;
+      m.rotation.setAll(0);
+      m.scaling.setAll(1);
+      m.isPickable = false;
+      m.receiveShadows = false;
+      m.alwaysSelectAsActiveMesh = true;
+      m.thinInstanceSetBuffer('matrix', buf, 16, true);
+    }
+    return true;
+  }
+
   /** Plants a tree of the model `name`, `h` tall, standing at (x, y, z) turned `ry`. Null when the model is not loaded. */
   add(name: string, x: number, y: number, z: number, h: number, ry: number): { fader: Fader; setScale(s: number): void; setVisible(v: boolean): void; shape(): TreeShape } | null {
     const proto = this.proto(name);
