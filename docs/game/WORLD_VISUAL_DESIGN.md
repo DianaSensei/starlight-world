@@ -1,6 +1,6 @@
 # Thiết kế đồ họa thế giới (đề xuất, chờ duyệt)
 
-**Trạng thái:** đề xuất ngày 2026-12-17, **chưa duyệt**. Mục 4 có thể mâu thuẫn với quyết định 1 và 8 trong `GRAPHICS_ARCHITECTURE.md` (semi-realistic, không phong cách vẽ); chỉ đổi hai quyết định đó nếu chủ dự án chọn hướng B ở mục 3.
+**Trạng thái:** đề xuất ngày 2026-12-17. Chủ dự án đã chọn hướng A (semi-realistic thống nhất) và camera 3D góc nhìn thứ 3 mặc định; xem mục 9 cho phần đã làm. Mục 4 có thể mâu thuẫn với quyết định 1 và 8 trong `GRAPHICS_ARCHITECTURE.md` (semi-realistic, không phong cách vẽ); chỉ đổi hai quyết định đó nếu chủ dự án chọn hướng B ở mục 3.
 **Vì sao có tài liệu này:** các vòng chỉnh thông số gần đây (nắng xiên, bóng, AO, vành đai rừng, màu hoàng hôn) chỉ nâng điểm chấm mù từ khoảng 6 lên khoảng 7 trên thang 10, và chủ dự án thấy chưa đạt kỳ vọng. Cần một thiết kế có cấu trúc thay vì tiếp tục chỉnh từng núm.
 
 ## 1. Chẩn đoán: vì sao các thay đổi chưa đủ
@@ -127,3 +127,21 @@ Mỗi thay đổi lớn ghi lại draw call, tam giác và thời gian khung hì
 2. Có chấp nhận thay hoặc làm lại cây sồi/liễu và texture đất không?
 3. Máy thật nào dùng để đo hiệu năng (GPU, trình duyệt)?
 4. Có dùng ý tưởng từ Swingverse (cấu trúc, không chép mã) không? Nếu lấy mã thì phải giữ thông báo MIT.
+
+## 9. Đã làm (cập nhật 2026-12-17, điểm là điểm thấp nhất của hai giám khảo mù, bản mới so với bản trước)
+
+Mỗi dòng là một commit trên nhánh `claude/beautiful-allen-xzm2pd`. Điểm không so trực tiếp được giữa các dòng, vì mỗi lần chấm là một bộ ảnh riêng. Chưa có số đo trên GPU thật.
+
+| Việc | Kết quả chấm mù |
+| --- | --- |
+| Camera 3D góc nhìn thứ 3 làm mặc định (iso vẫn bật được bằng `?camera=2.5d`) | không chấm |
+| Vòm trời, sương theo giờ, SSAO bỏ qua vật xa hơn 45 đơn vị | ngày 6.5 vs 4, hoàng hôn 7 vs 4.5 |
+| Ba dãy đồi sau mép bản đồ | ngày 6.5 vs 5.5, hoàng hôn 6.5 vs 5.5 |
+| Làm mờ vật giữa camera và nhân vật (cây sát ống kính) | không chấm |
+| Rừng sát mép dùng cây model của làng | ngày 7 vs 6, hoàng hôn 6.5 vs 6 |
+| Làm mềm ranh giới bản đồ (hạt cỏ, tông màu, tấm nền) | ngày 3D 6 vs 4, ngày iso 6 vs 4 |
+| Albedo đất ngoài rìa lúc hoàng hôn không còn hồng | cạnh tây 6.5 vs 5.5, giữa làng hòa |
+| Nắng ấm hơn, rừng xa xanh hơn, phản chiếu đất hoàng hôn ấm hơn | ngày 6.5 vs 6, hoàng hôn 6.5 vs 6 |
+| Trăng sáng hơn (đêm) | thua 6 vs 6.5, đã hoàn lại |
+
+**Còn lại:** mọi cảnh vẫn dưới 9. Mức tăng của các vòng gần đây chỉ khoảng 0.5 điểm, nên theo quy tắc dừng cần đổi cách tiếp cận. Việc chưa làm: đo FPS trên GPU thật (container này không có GPU), asset lệch phong cách (nhân vật và quái trong ảnh chụp bench; cần Blender hoặc duyệt tay, container này không có Blender), hạt cỏ ngoài rìa còn lấp lánh ở xa, đường WebGPU chưa chạy (plugin hạt mặt đất chỉ có shader WebGL).
