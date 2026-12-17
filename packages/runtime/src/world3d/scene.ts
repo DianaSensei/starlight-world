@@ -230,6 +230,7 @@ export class Scene3D {
   private pooled = -1;
   /** The grass plane around the map: at dusk it takes the colour of the haze instead of staying a flat dark green. */
   private apronMat: PBRMaterial | null = null;
+  private beltMat: PBRMaterial | null = null;
   /** The shadow darkness the stage started with (dusk deepens it, then it returns to this). */
   private shadowBase = -1;
   private structSig = '';
@@ -553,6 +554,7 @@ export class Scene3D {
     // the belt of trees past the edge stands in the shade of the hills: a little glow keeps its crowns from going black
     const beltMat = this.kit.palette.flat(0xffffff, 0.95).clone('edgeTrees') as PBRMaterial;
     beltMat.emissiveColor.set(0.07, 0.12, 0.06);
+    this.beltMat = beltMat;
     buildEdge(scene, this.worldRoot, am, beltMat, w.width, w.height);
   }
 
@@ -1166,7 +1168,9 @@ export class Scene3D {
     const clear = horizonAt(night);
     stage.scene.clearColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
     stage.sun.direction.set(SUN_X, -SUN_Y * (1 - 0.8 * turn), SUN_Z).normalize(); // a low sun: long shadows
-    if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0x8a6a62, turn * 0.85));
+    if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.9)); // the far land takes the haze's pink at dusk: its hills turn their backs to the low sun
+    if (this.beltMat) setRgb(this.beltMat.albedoColor, mixHex(0xffffff, 0xd8a8a8, turn * 0.75));
+    this.beltMat?.emissiveColor.set(0.07 * (1 - night), 0.12 * (1 - night), 0.06 * (1 - night)); // the lift is for daylight: at night the far trees go dark with the land
     setWaterSun(stage.sun.direction.x, stage.sun.direction.y, stage.sun.direction.z, (1 - night * 0.8) * (rain > 0 ? 0.3 : 1));
     this.post?.setNight(night);
     stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night + SUN_DAY * 0.75 * turn) * gray; // the low sun still lights the land: a lower sun gives the ground less light per unit, so it is made up here

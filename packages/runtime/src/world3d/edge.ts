@@ -95,7 +95,7 @@ export function buildEdge(scene: Scene, parent: TransformNode, apron: PBRMateria
       const gx = (edgeHeight(x + e, z, width, height) - edgeHeight(x - e, z, width, height)) / (2 * e);
       const gz = (edgeHeight(x, z + e, width, height) - edgeHeight(x, z - e, width, height)) / (2 * e);
       const nl = (-gx * SUN_TO[0] + SUN_TO[1] - gz * SUN_TO[2]) / Math.hypot(gx, 1, gz) / SUN_TO[1]; // 1 on level ground
-      const shade = 0.45 + 0.55 * Math.max(0, Math.min(1.6, nl));
+      const shade = 0.58 + 0.42 * Math.max(0, Math.min(1.6, nl));
       const lift = 0.85 + 0.3 * hill; // crests catch more light, hollows stay dim
       const k = shade * lift;
       col[v * 4] = (1.25 - 0.4 * t) * patch * k;
@@ -147,7 +147,7 @@ export function buildEdge(scene: Scene, parent: TransformNode, apron: PBRMateria
       if (dens < 0.36 + 0.3 * smooth((d - 24) / 22)) continue;
       const r = hash2(gx * 13 + 7, gz * 17 + 9);
       const k = dens > 0.58 ? (r < 0.65 ? 1 : 0) : r < 0.35 ? 1 : 0;
-      const h = (2 + 1.8 * hash2(gx * 19 + 5, gz * 23 + 1)) * (0.8 + 0.4 * dens);
+      const h = (1.5 + 1.4 * hash2(gx * 19 + 5, gz * 23 + 1)) * (0.8 + 0.4 * dens);
       sc.set(h, h, h);
       Quaternion.RotationYawPitchRollToRef(hash2(gx + 40, gz + 41) * 6.28, 0, 0, q);
       p.set(x, heightAt(x, z) - 0.05, z);
@@ -155,7 +155,8 @@ export function buildEdge(scene: Scene, parent: TransformNode, apron: PBRMateria
       lists[k].push(...m.toArray());
       const t = smooth(d / 52);
       const shade = 0.78 + 0.35 * hash2(gx * 29 + 2, gz * 31 + 6);
-      colors[k].push(1.9 * shade * (1 - 0.25 * t), 1.9 * shade * (1 - 0.1 * t), 1.9 * shade * (1 + 0.1 * t), 1);
+      // lighter and softer than the village's own trees, and bluer with distance: they read as a far treeline, not as props
+      colors[k].push(2.3 * shade * (1 - 0.3 * t), 2.4 * shade * (1 - 0.08 * t), 2.3 * shade * (1 + 0.15 * t), 1);
     }
   }
   kinds.forEach((kind, k) => {
