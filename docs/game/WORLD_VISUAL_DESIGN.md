@@ -25,7 +25,7 @@ Nguồn: `earthtojake/swingverse` (MIT; đọc README, `wash.frag`, `finish.frag
 | Cây, nhà là **mesh gộp theo lô** (một draw call cho cả họ cây); màu từng cây lấy từ một bảng màu theo khu vực ("district"), biến thiên được gieo hạt theo vị trí. | Rừng thành khối, màu theo vùng sinh thái; ngẫu nhiên tái lập được. |
 | Chi tiết xa được vẽ bằng cách **cắt cuối index buffer** (phần chi tiết nhất xếp sau cùng). | LOD rẻ, không cần mesh LOD riêng. |
 | Bầu trời là một vòm có bảng màu riêng, mặt trời, trăng, sao phụ thuộc biến `night`. | Thay vì màu clear + mặt phẳng cỏ, cần **vòm trời** và các **lớp chân trời**. |
-| Bài mht-tech: cùng model, đổi 5 yếu tố môi trường đã đổi cảnh; ước tính model chỉ chiếm 30% công; **FPS giảm từ khoảng 120 xuống khoảng 34** khi thêm cây, mây, bóng, AO. | Mỗi lớp môi trường phải có **ngân sách** và phải đo. |
+| Bài mht-tech: giữ nguyên model, chỉ đổi môi trường (cây, trời, khí quyển, ánh sáng, bóng, AO) đã đổi hẳn cảnh; bài cũng nhắc các lớp này tốn hiệu năng (không ghi số cụ thể ở đây vì chưa kiểm lại). | Mỗi lớp môi trường phải có **ngân sách** và phải đo. |
 
 **Không rút ra được từ các nguồn:** cách Swingverse làm địa hình, cây ngoài rìa, hay chân trời (không có thư mục địa hình; thành phố tự dựng). Phần chân trời của Starlight phải tự thiết kế.
 
