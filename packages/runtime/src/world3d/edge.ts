@@ -61,10 +61,12 @@ export function edgeHeight(x: number, z: number, width: number, height: number):
 }
 
 /**
- * Builds the apron and the tree belt under `parent`. `apron` is the ground material (its colour is tinted by the hour);
- * vertex colours multiply it, so the meadow near the map is brighter and the far land cooler and hazier.
+ * Builds the apron and the tree belt under `parent`. `apron` is the ground material of the land past the map (its colour is
+ * tinted by the hour and it may glow); `under` is a plain sheet below the map itself, for the places where the painted
+ * ground is see-through, so nothing that glows shows through the map. Vertex colours multiply `apron`, so the meadow near
+ * the map is brighter and the far land cooler and hazier.
  */
-export function buildEdge(scene: Scene, parent: TransformNode, apron: PBRMaterial, treeMat: PBRMaterial, width: number, height: number): Edge {
+export function buildEdge(scene: Scene, parent: TransformNode, under: PBRMaterial, apron: PBRMaterial, treeMat: PBRMaterial, width: number, height: number): Edge {
   const outside = (x: number, z: number): number => outsideMap(x, z, width, height);
   const heightAt = (x: number, z: number): number => edgeHeight(x, z, width, height);
 
@@ -106,6 +108,10 @@ export function buildEdge(scene: Scene, parent: TransformNode, apron: PBRMateria
   }
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
+      // a cell wholly under the map is left to the plain sheet below
+      const cx0 = x0 + i * STEP;
+      const cz0 = z0 + j * STEP;
+      if (cx0 >= 0 && cx0 + STEP <= width - 1 && cz0 >= 0 && cz0 + STEP <= height - 1) continue;
       const a = j * (nx + 1) + i;
       const b = a + 1;
       const c = a + nx + 1;
@@ -126,6 +132,17 @@ export function buildEdge(scene: Scene, parent: TransformNode, apron: PBRMateria
   ground.receiveShadows = false;
   ground.isPickable = false;
   ground.parent = parent;
+
+  const sheet = new Mesh('apron.under', scene);
+  const sv = new VertexData();
+  sv.positions = [-1, -0.02, -1, width, -0.02, -1, width, -0.02, height, -1, -0.02, height];
+  sv.indices = [0, 1, 2, 0, 2, 3];
+  sv.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+  sv.applyToMesh(sheet);
+  sheet.material = under;
+  sheet.receiveShadows = false;
+  sheet.isPickable = false;
+  sheet.parent = parent;
 
   // ---- the tree belt ----
   const kinds: CleanKind[] = ['oak', 'pine'];

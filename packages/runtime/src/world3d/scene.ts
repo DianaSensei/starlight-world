@@ -123,6 +123,8 @@ const mixHex = (a: number, b: number, t: number): number => {
 /** What lies beyond the map's edge (the clear colour): the horizon of the hour, so the world ends in a sky and not a flat patch. */
 const HORIZON = { day: 0x8c9eb3, dusk: 0xee9e7a, night: 0x1a2142 };
 const horizonAt = (n: number): number => (n < 0.5 ? mixHex(HORIZON.day, HORIZON.dusk, n * 2) : mixHex(HORIZON.dusk, HORIZON.night, (n - 0.5) * 2));
+/** Linear colour of the haze's glow on the land past the map at the middle of dusk. */
+const DUSK_GLOW = [num('dglr', 0.115), num('dglg', 0.065), num('dglb', 0.07)];
 const SUN_DAY = num('sun', 4.4); // a lower sun lights the ground less per unit, so it is stronger
 const SUN_NIGHT = num('moon', 0.9);
 const AMBIENT = num('amb', 0.55); // sky fill: enough that shade keeps its colour, little enough that a shadow reads
@@ -230,6 +232,7 @@ export class Scene3D {
   private pooled = -1;
   /** The grass plane around the map: at dusk it takes the colour of the haze instead of staying a flat dark green. */
   private apronMat: PBRMaterial | null = null;
+  private apronOut: PBRMaterial | null = null;
   private beltMat: PBRMaterial | null = null;
   /** The shadow darkness the stage started with (dusk deepens it, then it returns to this). */
   private shadowBase = -1;
@@ -555,7 +558,10 @@ export class Scene3D {
     const beltMat = this.kit.palette.flat(0xffffff, 0.95).clone('edgeTrees') as PBRMaterial;
     beltMat.emissiveColor.set(0.07, 0.12, 0.06);
     this.beltMat = beltMat;
-    buildEdge(scene, this.worldRoot, am, beltMat, w.width, w.height);
+    const out = am.clone('apronOut') as PBRMaterial; // the land past the map: it may glow, the sheet under the map may not
+    out.backFaceCulling = false;
+    this.apronOut = out;
+    buildEdge(scene, this.worldRoot, am, out, beltMat, w.width, w.height);
   }
 
   private place(root: TransformNode, p: Prop, list: Entry[]): void {
@@ -1169,8 +1175,14 @@ export class Scene3D {
     stage.scene.clearColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
     stage.sun.direction.set(SUN_X, -SUN_Y * (1 - 0.8 * turn), SUN_Z).normalize(); // a low sun: long shadows
     if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.9)); // the far land takes the haze's pink at dusk: its hills turn their backs to the low sun
+    if (this.apronOut) {
+      setRgb(this.apronOut.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.9));
+      // the haze lights what the low sun does not reach: a mauve glow that fills the backlit slopes
+      this.apronOut.emissiveColor.set(DUSK_GLOW[0] * turn, DUSK_GLOW[1] * turn, DUSK_GLOW[2] * turn);
+    }
     if (this.beltMat) setRgb(this.beltMat.albedoColor, mixHex(0xffffff, 0xd8a8a8, turn * 0.75));
-    this.beltMat?.emissiveColor.set(0.07 * (1 - night), 0.12 * (1 - night), 0.06 * (1 - night)); // the lift is for daylight: at night the far trees go dark with the land
+    // the lift is for daylight: at night the far trees go dark with the land; at dusk the haze veils them like the hills
+    this.beltMat?.emissiveColor.set(0.07 * (1 - night) * (1 - turn) + DUSK_GLOW[0] * turn * 0.9, 0.12 * (1 - night) * (1 - turn) + DUSK_GLOW[1] * turn * 0.9, 0.06 * (1 - night) * (1 - turn) + DUSK_GLOW[2] * turn * 0.9);
     setWaterSun(stage.sun.direction.x, stage.sun.direction.y, stage.sun.direction.z, (1 - night * 0.8) * (rain > 0 ? 0.3 : 1));
     this.post?.setNight(night);
     stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night + SUN_DAY * 0.75 * turn) * gray; // the low sun still lights the land: a lower sun gives the ground less light per unit, so it is made up here
