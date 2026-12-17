@@ -275,7 +275,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
           ssao.totalStrength = 1.6;
           ssao.samples = 12;
           ssao.expensiveBlur = false;
-          ssao.maxZ = 250;
+          ssao.maxZ = 45; // far hills and trees are fogged anyway; occlusion there only draws dark halos around them
         } else scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('ssao', camera);
         // contact shading draws the scene through the pre-pass: the edges are multisampled there, not in the first post-process
         if (samples > 1 && scene.prePassRenderer) scene.prePassRenderer.samples = samples;

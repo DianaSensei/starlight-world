@@ -29,6 +29,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ELEV_PX, getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { cameraMode } from '../camera';
+import { SkyDome } from './skyDome';
 import { CAM3D, PerspectiveProjection } from '../perspective';
 import { isoProjection, type ViewProjection } from '../view';
 import { elevationAt } from '@starlight/sim/world/terrain';
@@ -121,7 +122,7 @@ const mixHex = (a: number, b: number, t: number): number => {
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 };
 /** What lies beyond the map's edge (the clear colour): the horizon of the hour, so the world ends in a sky and not a flat patch. */
-const HORIZON = { day: 0x8c9eb3, dusk: 0xee9e7a, night: 0x1a2142 };
+const HORIZON = { day: 0xa9bfd8, dusk: 0xee9e7a, night: 0x1a2142 };
 const horizonAt = (n: number): number => (n < 0.5 ? mixHex(HORIZON.day, HORIZON.dusk, n * 2) : mixHex(HORIZON.dusk, HORIZON.night, (n - 0.5) * 2));
 /** Linear colour of the haze's glow on the land past the map at the middle of dusk. */
 const DUSK_GLOW = [num('dglr', 0.115), num('dglg', 0.065), num('dglb', 0.07)];
@@ -255,6 +256,7 @@ export class Scene3D {
   private live = new Map<string, Live>();
   private farm: Farm3D;
   private sky: Sky3D;
+  private dome: SkyDome;
   weather: GroundWeather | null = null;
   readonly surfaces = new SurfaceWeather();
   private weatherWant: GroundWeatherTarget = { wet: 0, snow: 0, sun: 0 };
@@ -319,6 +321,7 @@ export class Scene3D {
     this.props.ground = world.ground;
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
+    this.dome = new SkyDome(stage.scene);
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.24 });
     if (cameraMode() === '3d') {
       this.persp = new PerspectiveProjection();
@@ -1173,6 +1176,8 @@ export class Scene3D {
     stage.shadows.darkness = this.shadowBase * (1 - 0.5 * turn) * (1 - 0.3 * Math.max(0, 1 - 2 * night)); // deeper shadows against the low sun, and a little deeper by day so light and shade separate
     const clear = horizonAt(night);
     stage.scene.clearColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
+    stage.fogColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255);
+    this.dome.update(this.persp !== null, night, clear);
     stage.sun.direction.set(SUN_X, -SUN_Y * (1 - 0.8 * turn), SUN_Z).normalize(); // a low sun: long shadows
     if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.9)); // the far land takes the haze's pink at dusk: its hills turn their backs to the low sun
     if (this.apronOut) {
