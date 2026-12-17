@@ -56,8 +56,16 @@ export const outsideMap = (x: number, z: number, width: number, height: number):
  */
 export function edgeHeight(x: number, z: number, width: number, height: number): number {
   const far = Math.max(smooth((-x - 1) / 7), smooth((-z - 1) / 7));
-  const f = far * smooth((outsideMap(x, z, width, height) - 1) / 7);
-  return f * (2 + 9 * fbm(x, z) ** 1.3);
+  const d = outsideMap(x, z, width, height);
+  const f = far * smooth((d - 1) / 7);
+  // Three ridges one behind the other, each taller than the one in front, with a hollow between them: from the village
+  // they read as layers that the haze then pales one by one. The ridge lines wander with noise so none is a straight wall.
+  const wob = 5 * (noise(x / 23 + 3, z / 23 + 8) - 0.5);
+  const dd = d + wob;
+  const ridge = (at: number, w: number, h: number): number => h * Math.exp(-(((dd - at) / w) ** 2));
+  const base = 0.8 + 1.6 * fbm(x, z) ** 1.3;
+  const prof = base + ridge(13, 6, 3.2) + ridge(34, 8, 8.5) + ridge(60, 12, 14);
+  return f * prof * (0.75 + 0.5 * fbm(x * 1.7 + 11, z * 1.7 + 4));
 }
 
 /**
