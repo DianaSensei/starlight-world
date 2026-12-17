@@ -1181,6 +1181,7 @@ export class Scene3D {
     const gray = rain > 0 ? 0.78 : 1;
     const turn = 4 * night * (1 - night); // 1 in the middle of dusk or dawn: the golden hour
     this.sky.setNight(night);
+    this.trees.setForestNight(night * (1 - 0.0) + 0.7 * turn);
     if (this.shadowBase < 0) this.shadowBase = stage.shadows.darkness;
     stage.shadows.darkness = this.shadowBase * (1 - 0.5 * turn) * (1 - 0.3 * Math.max(0, 1 - 2 * night)); // deeper shadows against the low sun, and a little deeper by day so light and shade separate
     const clear = horizonAt(night);
@@ -1200,7 +1201,7 @@ export class Scene3D {
     setWaterSun(stage.sun.direction.x, stage.sun.direction.y, stage.sun.direction.z, (1 - night * 0.8) * (rain > 0 ? 0.3 : 1));
     this.post?.setNight(night);
     stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night + SUN_DAY * 0.75 * turn) * gray; // the low sun still lights the land: a lower sun gives the ground less light per unit, so it is made up here
-    setRgb(stage.sun.diffuse, night > 0.4 ? mixHex(0xffa055, 0x8fa6e8, (night - 0.55) / 0.35) : mixHex(0xfff0d8, 0xffa055, night / 0.45));
+    setRgb(stage.sun.diffuse, night > 0.4 ? mixHex(0xffa055, 0x8fa6e8, (night - 0.55) / 0.35) : mixHex(0xffe9c8, 0xffa055, night / 0.45));
     // the image-based sky takes over the hemispheric light's share: same strength, but it knows where the sun and the horizon are
     const ibl = this.skyLight?.level ?? 0;
     this.skyLight?.update({ night, rain, snow: this.weatherWant.snow });
@@ -1208,7 +1209,7 @@ export class Scene3D {
     if (ibl > 0) stage.scene.environmentIntensity = ibl * AMBIENT;
     if (stage.sky.isEnabled() !== ibl < 1) stage.sky.setEnabled(ibl < 1); // a light at 0 still costs every pixel
     setRgb(stage.sky.diffuse, mixHex(night > 0.4 ? 0x5e7cc8 : 0xd4e2ff, 0x9a84d0, turn * 0.75)); // shaded sides take the sky's violet at dusk
-    setRgb(stage.sky.groundColor, mixHex(night > 0.4 ? 0x3a486c : 0x9c8c6e, 0xb07858, turn * 0.6)); // bounce off the ground, so shaded sides keep their colour
+    setRgb(stage.sky.groundColor, mixHex(night > 0.4 ? 0x3a486c : 0x9c8c6e, 0xc88458, turn * 0.7)); // bounce off the ground, so shaded sides keep their colour
     this.fill.intensity = (0.2 + night * 0.1) * gray;
     setRgb(this.fill.diffuse, night > 0.4 ? 0x6e84c8 : 0x86b4dc); // by day the shade takes a cool teal-blue against the warm sun
     // Warm point lights: the nearest few, brighter after dark.

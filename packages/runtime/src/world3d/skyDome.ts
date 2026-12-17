@@ -11,7 +11,7 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
-const ZENITH = { day: 0x4f7fc4, dusk: 0x3a3f8f, night: 0x0b1030 };
+const ZENITH = { day: 0x3f78d4, dusk: 0x3a3f8f, night: 0x0b1030 };
 const hex3 = (h: number): [number, number, number] => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const smooth = (t: number): number => t * t * (3 - 2 * t);

@@ -167,8 +167,24 @@ export class TreeModels {
       m.receiveShadows = false;
       m.alwaysSelectAsActiveMesh = true;
       m.thinInstanceSetBuffer('matrix', buf, 16, true);
+      // The far forest stands against the sun, in its own shade: its own copy of the material takes a little glow by day
+      // so the crowns keep their green instead of going to grey under the haze.
+      const src = m.material;
+      if (src instanceof PBRMaterial) {
+        const own = this.forestMats.get(src) ?? (src.clone(`${src.name}.forest`) as PBRMaterial);
+        this.forestMats.set(src, own);
+        m.material = own;
+      }
     }
     return true;
+  }
+
+  private readonly forestMats = new Map<PBRMaterial, PBRMaterial>();
+
+  /** Day lift of the far forest: full by day, none at night (night 0..1). */
+  setForestNight(night: number): void {
+    const k = 1 - night;
+    for (const m of this.forestMats.values()) m.emissiveColor.set(0.05 * k, 0.085 * k, 0.04 * k);
   }
 
   /** Plants a tree of the model `name`, `h` tall, standing at (x, y, z) turned `ry`. Null when the model is not loaded. */
