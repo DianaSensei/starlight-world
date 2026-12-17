@@ -59,6 +59,7 @@ import { cyl } from '@starlight/render-babylon/world/index';
 import { createKit, loadWorldModels, natureKey, type Kit } from './kit';
 import { PropBuilder, type Built, type Glow } from './props';
 import { TreeModels } from './treeModels';
+import { buildEdge } from './edge';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { canvasTexture, rgb, setMaxLights, setRgb } from '@starlight/render-babylon/world/index';
 
@@ -546,14 +547,13 @@ export class Scene3D {
     plane.parent = this.worldRoot;
     this.weather = new GroundWeather(this.worldRoot, plane as Mesh, Math.max(w.width, w.height));
     // Grass apron around the map so the edge is never a hard cut.
-    const apron = CreateGround('apron', { width: w.width + 120, height: w.height + 120, subdivisions: 1 }, scene);
-    apron.position.set((w.width - 1) / 2, -0.02, (w.height - 1) / 2);
     const am = this.kit.palette.flat(0x23401f, 1).clone('apron') as PBRMaterial;
     am.backFaceCulling = false;
     this.apronMat = am;
-    apron.material = am;
-    apron.isPickable = false;
-    apron.parent = this.worldRoot;
+    // the belt of trees past the edge stands in the shade of the hills: a little glow keeps its crowns from going black
+    const beltMat = this.kit.palette.flat(0xffffff, 0.95).clone('edgeTrees') as PBRMaterial;
+    beltMat.emissiveColor.set(0.07, 0.12, 0.06);
+    buildEdge(scene, this.worldRoot, am, beltMat, w.width, w.height);
   }
 
   private place(root: TransformNode, p: Prop, list: Entry[]): void {
