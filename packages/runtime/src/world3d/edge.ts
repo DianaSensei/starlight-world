@@ -57,7 +57,7 @@ export const outsideMap = (x: number, z: number, width: number, height: number):
 export function edgeHeight(x: number, z: number, width: number, height: number): number {
   const far = Math.max(smooth((-x - 1) / 7), smooth((-z - 1) / 7));
   const d = outsideMap(x, z, width, height);
-  const f = far * smooth((d - 1) / 7);
+  const f = far * smooth((d - 3) / 16); // a long, gentle rise: no wall at the seam with the map
   // Three ridges one behind the other, each taller than the one in front, with a hollow between them: from the village
   // they read as layers that the haze then pales one by one. The ridge lines wander with noise so none is a straight wall.
   const wob = 5 * (noise(x / 23 + 3, z / 23 + 8) - 0.5);
@@ -107,19 +107,19 @@ export function buildEdge(
       pos[v * 3 + 2] = z;
       // near the map: the map's own meadow; far away: cooler, paler, a little darker (haze), with patches of tone
       const t = smooth(d / 55);
-      const patch = 0.85 + 0.3 * noise(x / 9 + 5, z / 9 + 9);
+      const patch = (0.85 + 0.3 * noise(x / 9 + 5, z / 9 + 9)) * (0.92 + 0.16 * noise(x / 2.6 + 17, z / 2.6 + 3)); // broad patches and a finer grain, like the meadow it joins
       const hill = clamp01(y / 6);
       // the sun's light baked in, exaggerated: the sun runs nearly along the northern slopes, so the plain lighting leaves them flat
       const e = 1;
       const gx = (edgeHeight(x + e, z, width, height) - edgeHeight(x - e, z, width, height)) / (2 * e);
       const gz = (edgeHeight(x, z + e, width, height) - edgeHeight(x, z - e, width, height)) / (2 * e);
       const nl = (-gx * SUN_TO[0] + SUN_TO[1] - gz * SUN_TO[2]) / Math.hypot(gx, 1, gz) / SUN_TO[1]; // 1 on level ground
-      const shade = 0.58 + 0.42 * Math.max(0, Math.min(1.6, nl));
+      const shade = 1 + (0.58 + 0.42 * Math.max(0, Math.min(1.6, nl)) - 1) * smooth((d - 2) / 12); // level with the map at the seam, shaded further out
       const lift = 0.85 + 0.3 * hill; // crests catch more light, hollows stay dim
       const k = shade * lift;
       col[v * 4] = (1.25 - 0.4 * t) * patch * k;
       col[v * 4 + 1] = (1.4 - 0.4 * t) * patch * k;
-      col[v * 4 + 2] = (0.95 + 0.2 * t) * patch * (0.7 + 0.3 * k);
+      col[v * 4 + 2] = (0.72 + 0.43 * t) * patch * (0.7 + 0.3 * k); // the map's meadow is yellow-green: less blue at the seam, cooler with distance
       col[v * 4 + 3] = 1;
     }
   }
@@ -155,6 +155,8 @@ export function buildEdge(
   sv.positions = [-1, -0.02, -1, width, -0.02, -1, width, -0.02, height, -1, -0.02, height];
   sv.indices = [0, 1, 2, 0, 2, 3];
   sv.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+  // the same tone as the apron at the seam: the map's outer ring is part see-through and shows this sheet
+  sv.colors = [1.25, 1.4, 0.72, 1, 1.25, 1.4, 0.72, 1, 1.25, 1.4, 0.72, 1, 1.25, 1.4, 0.72, 1];
   sv.applyToMesh(sheet);
   sheet.material = under;
   sheet.receiveShadows = false;

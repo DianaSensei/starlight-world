@@ -62,6 +62,7 @@ import { PropBuilder, type Built, type Glow } from './props';
 import { TreeModels } from './treeModels';
 import { buildEdge } from './edge';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { canvasTexture, rgb, setMaxLights, setRgb } from '@starlight/render-babylon/world/index';
 
 /** Work longer than this (ms) without handing the thread back is cut into slices while the world is built. */
@@ -536,6 +537,8 @@ export class Scene3D {
     // The painted map is the heaviest single job (every pixel is computed): paint row bands in parallel workers.
     const painted = await paintGroundFast(w);
     const tex = canvasTexture(scene, painted);
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE; // wrapping would blend the map's far edge into its near edge: a stripe of the wrong colour at the seam
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
     // the ground is seen at a slant: anisotropic sampling keeps it sharp toward the top of the screen
     tex.anisotropicFilteringLevel = qualityProfile().anisotropic;
     this.groundTex = tex;
@@ -564,6 +567,9 @@ export class Scene3D {
     const out = am.clone('apronOut') as PBRMaterial; // the land past the map: it may glow, the sheet under the map may not
     out.backFaceCulling = false;
     this.apronOut = out;
+    // the land past the map gets the meadow's own grass grain, so the seam is not a change of surface
+    addGroundDetail(am, scene, this.maskTex, true);
+    addGroundDetail(out, scene, this.maskTex, true);
     buildEdge(scene, this.worldRoot, am, out, beltMat, w.width, w.height, this.trees);
   }
 
@@ -1182,11 +1188,11 @@ export class Scene3D {
     stage.fogColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255);
     this.dome.update(this.persp !== null, night, clear);
     stage.sun.direction.set(SUN_X, -SUN_Y * (1 - 0.8 * turn), SUN_Z).normalize(); // a low sun: long shadows
-    if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.9)); // the far land takes the haze's pink at dusk: its hills turn their backs to the low sun
+    if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.3)); // the haze (fog) now pinks the far land; only a little of it is in the albedo so the meadow at the seam stays green
     if (this.apronOut) {
-      setRgb(this.apronOut.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.9));
+      setRgb(this.apronOut.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.3));
       // the haze lights what the low sun does not reach: a mauve glow that fills the backlit slopes
-      this.apronOut.emissiveColor.set(DUSK_GLOW[0] * turn, DUSK_GLOW[1] * turn, DUSK_GLOW[2] * turn);
+      this.apronOut.emissiveColor.set(DUSK_GLOW[0] * turn * 0.25, DUSK_GLOW[1] * turn * 0.25, DUSK_GLOW[2] * turn * 0.25); // a little: the haze (fog) does the rest with distance, so the meadow at the seam stays green
     }
     if (this.beltMat) setRgb(this.beltMat.albedoColor, mixHex(0xffffff, 0xd8a8a8, turn * 0.75));
     // the lift is for daylight: at night the far trees go dark with the land; at dusk the haze veils them like the hills

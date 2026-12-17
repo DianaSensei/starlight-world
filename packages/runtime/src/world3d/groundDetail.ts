@@ -40,7 +40,7 @@ class GroundDetailPlugin extends MaterialPluginBase {
   private readonly road: Texture;
   private readonly rock: Texture;
 
-  constructor(material: PBRMaterial, scene: Scene, private mask: BaseTexture) {
+  constructor(material: PBRMaterial, scene: Scene, private mask: BaseTexture, private grassOnly = false) {
     super(material, 'groundDetail', 200);
     const load = (url: string): Texture => {
       const t = new Texture(url, scene, false, false);
@@ -113,7 +113,7 @@ class GroundDetailPlugin extends MaterialPluginBase {
       `,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
         {
-          vec4 gdM = texture2D(gdMask, vAlbedoUV);
+          vec4 gdM = ${this.grassOnly ? 'vec4(1.0, 0.0, 0.0, 1.0)' : 'texture2D(gdMask, vAlbedoUV)'};
           vec3 gdW = gdM.rgb;
           gdWater = ${WATER}.0 * smoothstep(0.3, 0.7, 1.0 - gdM.a);
           // the map's own tile coordinates (tile 0 is centred on 0)
@@ -180,8 +180,8 @@ class GroundDetailPlugin extends MaterialPluginBase {
   }
 }
 
-/** Adds the grain to the ground's material. The WebGPU path has no shader for it and keeps the painted map alone. */
-export function addGroundDetail(material: PBRMaterial, scene: Scene, mask: BaseTexture): void {
+/** Adds the grain to the ground's material (`grassOnly`: the land past the map, which is all meadow and has no mask to read). The WebGPU path has no shader for it and keeps the painted map alone. */
+export function addGroundDetail(material: PBRMaterial, scene: Scene, mask: BaseTexture, grassOnly = false): void {
   if (scene.getEngine().isWebGPU) return;
-  new GroundDetailPlugin(material, scene, mask);
+  new GroundDetailPlugin(material, scene, mask, grassOnly);
 }
