@@ -17,14 +17,14 @@ import { ORBIT_FAR, ORBIT_NEAR, orbitPose } from '@starlight/render-babylon/isoC
 const PROBE = new Vector3();
 
 export const CAM3D = {
-  fov: Math.PI / 4,
+  fov: 1.0,
   yaw: Math.PI / 4,
-  pitch: 0.6,
-  distance: 30,
-  pitchMin: 0.42,
-  pitchMax: 1.25,
-  distanceMin: 7,
-  distanceMax: 75,
+  pitch: 0.34,
+  distance: 12,
+  pitchMin: 0.08,
+  pitchMax: 1.2,
+  distanceMin: 3,
+  distanceMax: 40,
 } as const;
 
 export interface CameraPose {
@@ -93,6 +93,11 @@ export class PerspectiveProjection implements ViewProjection {
   /** Orbit around the target by a yaw step (radians; positive turns the camera counter-clockwise around the hero). */
   rotateYaw(delta: number): void {
     this.yawGoal += delta;
+  }
+
+  /** The ground direction the camera looks along, as a unit tile vector (x = tile column, y = tile row). */
+  forward(): { x: number; y: number } {
+    return { x: -Math.cos(this.yawGoal), y: -Math.sin(this.yawGoal) };
   }
 
   /** Tilt the camera up/down within the playable pitch limits. */

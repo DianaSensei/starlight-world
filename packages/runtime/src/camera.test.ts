@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CAMERA_MODE_KEY, cameraModeFrom, isCameraMode } from './camera';
 
 describe('camera mode preference', () => {
-  it('defaults to the 2.5D isometric view', () => {
-    expect(cameraModeFrom('', null)).toBe('2.5d');
-    expect(cameraModeFrom('', 'nonsense')).toBe('2.5d');
+  it('defaults to the 3D third-person view', () => {
+    expect(cameraModeFrom('', null)).toBe('3d');
+    expect(cameraModeFrom('', 'nonsense')).toBe('3d');
   });
   it('restores a stored 3D choice', () => {
     expect(cameraModeFrom('', '3d')).toBe('3d');
