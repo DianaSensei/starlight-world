@@ -1188,9 +1188,9 @@ export class Scene3D {
     stage.fogColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255);
     this.dome.update(this.persp !== null, night, clear);
     stage.sun.direction.set(SUN_X, -SUN_Y * (1 - 0.8 * turn), SUN_Z).normalize(); // a low sun: long shadows
-    if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.3)); // the haze (fog) now pinks the far land; only a little of it is in the albedo so the meadow at the seam stays green
+    if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.04)); // the haze (fog) now pinks the far land; only a little of it is in the albedo so the meadow at the seam stays green
     if (this.apronOut) {
-      setRgb(this.apronOut.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.3));
+      setRgb(this.apronOut.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.04));
       // the haze lights what the low sun does not reach: a mauve glow that fills the backlit slopes
       this.apronOut.emissiveColor.set(DUSK_GLOW[0] * turn * 0.25, DUSK_GLOW[1] * turn * 0.25, DUSK_GLOW[2] * turn * 0.25); // a little: the haze (fog) does the rest with distance, so the meadow at the seam stays green
     }
