@@ -11,6 +11,7 @@
 | `game/ART_RULES.md`, `UI_RULES.md`, `MONSTER_BRIEF.md` | Art, UI and monster-model briefs (`MONSTER_BRIEF.md` is historical: KayKit/chibi were dropped; the style is semi-realistic per `ART_RULES.md`) |
 | `game/GRAPHICS_ARCHITECTURE.md` | Kiến trúc đồ họa mục tiêu: semi-realistic, camera 2.5D mặc định + 3D, pipeline asset Blender-first, tier chất lượng, benchmark và lộ trình (đã duyệt, F0–F6 xong 2026-12-16) |
 | `game/DREAM_LOOP.md` | Vòng lặp ảnh đích → sửa game → chấm mù trước/sau (công cụ `tools/dreamloop`), chia việc cho nhiều agent |
+| `game/WORLD_VISUAL_DESIGN.md` | Đề xuất thiết kế đồ họa thế giới: chẩn đoán vì sao chỉnh núm chưa đủ, bài học từ tham chiếu, hai hướng nghệ thuật, kịch bản màu, chân trời, ngân sách, lộ trình (chờ duyệt) |
 | `game/COMBAT.md` | Combat: target lock, no knockback, weapon skills on key 1, server reach rules, decor solid depth, soil beds |
 | `game/archive/` | Superseded docs (pixel-art rules, 2026-12-10 handoff) |
 | `game/PERF_BASELINE.md` | Số đo baseline F0 (bundle, asset, FPS/frame time/draw call/VRAM theo tier) và ngân sách tạm |
