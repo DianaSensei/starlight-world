@@ -943,7 +943,7 @@ export class Scene3D {
   }
 
   /** Props over the hero fade to HERO_COVER_ALPHA and lightly over anyone else (NPC_COVER_ALPHA), blended only while faded. */
-  private fadeCover(px: number, pz: number, cx: number, cz: number): void {
+  private fadeCover(px: number, pz: number, cx: number, cz: number, camDist = 0): void {
     const len = Math.hypot(cx, cz) || 1;
     const ux = cx / len;
     const uz = cz / len;
@@ -962,7 +962,10 @@ export class Scene3D {
       let dz = z - pz;
       let along = dx * ux + dz * uz;
       // A tall crown covers from farther off than its trunk suggests.
-      if (along > 0.1 - back && along < DUCK_ALONG + (fighting ? r * 2 : 0) && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) {
+      // The third-person camera stands well back: everything between it and the hero, in a cone that widens toward the lens, is thinned.
+      const reachAlong = camDist > 0 ? camDist + 1.5 : DUCK_ALONG;
+      const across = DUCK_ACROSS + r + (camDist > 0 ? Math.max(0, along) * 0.22 : 0);
+      if (along > 0.1 - back && along < reachAlong + (fighting ? r * 2 : 0) && Math.abs(dx * uz - dz * ux) < across) {
         covered.add(heroWatch);
         return fighting ? FOE_COVER_ALPHA : HERO_COVER_ALPHA;
       }
@@ -1082,7 +1085,7 @@ export class Scene3D {
     sun.shadowMinZ = 1;
     sun.shadowMaxZ = 200;
     if (this.persp) {
-      this.fadeCover(tx, ty, Math.cos(this.persp.yaw), Math.sin(this.persp.yaw));
+      this.fadeCover(tx, ty, Math.cos(this.persp.yaw), Math.sin(this.persp.yaw), this.persp.distance * Math.cos(this.persp.pitch));
     } else {
       const eye = isoPose(tx, ty, eh, turn).position;
       this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
