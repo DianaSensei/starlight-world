@@ -45,3 +45,13 @@ Blender chạy dạng `Blender -b -P script.py -- <tham số>`; dòng đầu m�
   5 bosses/ghost with trimmed clips only, Lira_ghost single mesh); characters folder 79 MB → 36 MB (−55%), manifest
   79.1 → 35.6 MB; Lira_ghost 5.66 MB → 0.53 MB. Static characters (statues, Zeph, BoneKing, the small static NPCs) are
   untouched. Runtime picks the LOD from on-screen height (bias in `QualityProfile.lodBias`).
+
+## trees/ (Poly Haven scans reduced for the game)
+- `make_tree.py`: `Blender -b --factory-startup -P tools/asset-work/trees/make_tree.py -- --species fruit|oak|birch|willow|fir|pine [--out DIR] [--polyhaven DIR]`.
+  Builds `tree_real_<species>.glb` from the Poly Haven (CC0) model named in the `SPECIES` table: woody parts decimated, leaf and needle
+  islands replaced by quads that keep the scan's leaf picture (alpha from brightness, or from local contrast for conifers), then
+  exported as WebP with the leaf material set to alpha MASK. Copy the result into `packages/runtime/src/nature/`.
+  Needs the source assets downloaded first (Blender MCP `assets` tool, 1k models); they are not in the repository. Tuning per species
+  (`keep`, `fill`, `gain`, `maxscale`) is in the table. Check each result with `blender-asset-qa` and in the game (`npm run bench:render -- --shots=...`).
+- Known limits: conifer needle alpha is a contrast guess (edges are not clean); cards that hang free are expected (QA reports them as floating);
+  the dead tree is the oak scan without leaves.
