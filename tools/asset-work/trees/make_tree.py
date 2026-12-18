@@ -27,10 +27,12 @@ SPECIES = {
                   trunk=4500, gain=(1.55, 1.6, 1.0), bark_white=True, disc=True, drop="_branches"),
     "willow": dict(src="tree_small_02", obj="tree_small_02_LOD0", out="tree_real_willow.glb", keep=4600, fill=1.2,
                    trunk=4500, gain=(1.35, 1.6, 0.9), droop=2.6, disc=True, drop="_branches"),
+    "dead": dict(src="island_tree_02", obj="island_tree_02_LOD0", out="tree_real_dead.glb", keep=0, fill=1.0,
+                 trunk=9000, gain=(1, 1, 1), disc=True, drop="_branches", bare=True),
     "fir": dict(src="fir_tree_01", obj="fir_tree_01_c_LOD0", out="tree_real_fir.glb", keep=6500, fill=1.35,
-                trunk=7000, gain=(2.1, 2.2, 1.7), disc=False, alpha="contrast", maxuv=0.3, maxscale=3.0),
+                trunk=7000, gain=(2.1, 2.2, 1.7), disc=False, alpha="contrast", maxuv=0.3, maxscale=4.6),
     "pine": dict(src="pine_tree_01", obj="pine_tree_01_b_LOD0", out="tree_real_pine.glb", keep=6500, fill=1.35,
-                 trunk=7000, gain=(2.0, 2.1, 1.7), disc=False, alpha="contrast", maxuv=0.3, maxscale=3.0),
+                 trunk=7000, gain=(2.0, 2.1, 1.7), disc=False, alpha="contrast", maxuv=0.3, maxscale=4.6),
 }
 FOLIAGE_WORDS = ("leaves", "twig")
 
@@ -95,7 +97,7 @@ def leaf_image(mat, gain, mode="black"):
         r = 12
         cs = np.cumsum(np.cumsum(np.pad(lum, ((r + 1, r), (r + 1, r)), mode="edge"), 0), 1)
         box = (cs[2 * r + 1:, 2 * r + 1:] - cs[:-2 * r - 1, 2 * r + 1:] - cs[2 * r + 1:, :-2 * r - 1] + cs[:-2 * r - 1, :-2 * r - 1]) / ((2 * r + 1) ** 2)
-        alpha = (lum < box * 0.86).astype(np.float32)
+        alpha = (lum < box * 0.95).astype(np.float32)
         blur = (alpha + np.roll(alpha, 1, 0) + np.roll(alpha, -1, 0) + np.roll(alpha, 1, 1) + np.roll(alpha, -1, 1)) / 5
         alpha = (blur > 0.4).astype(np.float32)
     elif alpha.min() > 0.99:  # JPEG, no alpha: black background
@@ -139,6 +141,24 @@ def white_bark(mat):
     im.pixels.foreach_set(out.reshape(-1))
     im.pack()
     tex.image = im
+
+
+def grey_bark(mat):
+    nt = mat.node_tree
+    tex = [n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image and "diff" in n.image.name]
+    if not tex:
+        return
+    src = tex[0].image
+    w, h = src.size
+    px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    lum = px[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
+    lum = np.clip(np.power(lum, 0.9) * 1.35 + 0.04, 0, 1)
+    out = np.dstack([lum * 1.0, lum * 0.95, lum * 0.88, np.ones_like(lum)]).astype(np.float32)
+    im = bpy.data.images.new(mat.name + "_grey", w, h, alpha=False)
+    im.colorspace_settings.name = "sRGB"
+    im.pixels.foreach_set(out.reshape(-1))
+    im.pack()
+    tex[0].image = im
 
 
 def make_cards(src, foliage_slots, cfg):
@@ -302,19 +322,27 @@ def main():
     foliage = [i for i, n in enumerate(names) if any(w in n for w in FOLIAGE_WORDS)]
     drop = cfg.get("drop")
     woody = [i for i in range(len(names)) if i not in foliage and not (drop and names[i].endswith(drop))]
-    cards, centres, total, keep, scale = make_cards(src, foliage, cfg)
-    leaf_mat = src.material_slots[foliage[0]].material
-    leaf_image(leaf_mat, cfg["gain"], cfg.get("alpha", "black"))
-    cards.materials.append(leaf_mat)
-    leaf = bpy.data.objects.new("leaf", cards)
-    bpy.context.scene.collection.objects.link(leaf)
+    bare = cfg.get("bare")
+    if bare:  # a dead tree: no foliage at all, the limbs are in the trunk mesh
+        centres, total, keep, scale = np.zeros((0, 3)), 0, 0, 0
+    else:
+        cards, centres, total, keep, scale = make_cards(src, foliage, cfg)
+        leaf_mat = src.material_slots[foliage[0]].material
+        leaf_image(leaf_mat, cfg["gain"], cfg.get("alpha", "black"))
+        cards.materials.append(leaf_mat)
+        leaf = bpy.data.objects.new("leaf", cards)
+        bpy.context.scene.collection.objects.link(leaf)
     bark, nwood = woody_mesh(src, woody, cfg["trunk"])
+    if bare:  # grey, weathered wood
+        for s_ in src.material_slots:
+            if "branches" not in s_.material.name:
+                grey_bark(s_.material)
     if cfg.get("bark_white"):
         for s in src.material_slots:
             if "trunk" in s.material.name:
                 white_bark(s.material)
     removed = remove_disc(bark) if cfg.get("disc") else 0
-    objs = [bark, leaf]
+    objs = [bark] if bare else [bark, leaf]
     if cfg.get("fruit"):
         objs.append(add_fruit(centres, cfg["fruit"], bark))
     # stand on z=0, centred on the trunk

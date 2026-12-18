@@ -54,4 +54,4 @@ Blender chạy dạng `Blender -b -P script.py -- <tham số>`; dòng đầu m�
   Needs the source assets downloaded first (Blender MCP `assets` tool, 1k models); they are not in the repository. Tuning per species
   (`keep`, `fill`, `gain`, `maxscale`) is in the table. Check each result with `blender-asset-qa` and in the game (`npm run bench:render -- --shots=...`).
 - Known limits: conifer needle alpha is a contrast guess (edges are not clean); cards that hang free are expected (QA reports them as floating);
-  `tree_real_dead.glb` is still the older model.
+  the dead tree is the oak scan without leaves.
