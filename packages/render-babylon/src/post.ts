@@ -30,10 +30,10 @@ export const GRADE = { saturation: 1.02, contrast: 1.05, warm: 0.02, vignette: 0
 
 /** Per season (spring, summer, autumn, winter): saturation, contrast, warm(+)/cool(-) split tone, vignette, hue shift. Kept subtle and natural. */
 export const MOODS: readonly (readonly [number, number, number, number, number])[] = [
-  [1.1, 1.08, 0.05, 0.08, 0],
-  [1.12, 1.09, 0.06, 0.08, 0.03],
-  [1.04, 1.06, 0.08, 0.06, 0.4],
-  [0.98, 1.04, -0.06, 0.05, -0.04],
+  [1.3, 1.12, 0.05, 0.08, 0],
+  [1.32, 1.12, 0.06, 0.08, 0.03],
+  [1.16, 1.08, 0.08, 0.06, 0.4],
+  [1.04, 1.05, -0.06, 0.05, -0.04],
 ];
 
 /** Night grade: how much darker the picture gets at full night, and how far the shadows lean toward the moon's blue. Kept mild: warm lights do the work. */

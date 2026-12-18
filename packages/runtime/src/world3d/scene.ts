@@ -123,7 +123,7 @@ const mixHex = (a: number, b: number, t: number): number => {
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 };
 /** What lies beyond the map's edge (the clear colour): the horizon of the hour, so the world ends in a sky and not a flat patch. */
-const HORIZON = { day: 0xa9bfd8, dusk: 0xee9e7a, night: 0x1a2142 };
+const HORIZON = { day: 0x9cbfee, dusk: 0xee9e7a, night: 0x1a2142 };
 const horizonAt = (n: number): number => (n < 0.5 ? mixHex(HORIZON.day, HORIZON.dusk, n * 2) : mixHex(HORIZON.dusk, HORIZON.night, (n - 0.5) * 2));
 /** Linear colour of the haze's glow on the land past the map at the middle of dusk. */
 const DUSK_GLOW = [num('dglr', 0.115), num('dglg', 0.065), num('dglb', 0.07)];
