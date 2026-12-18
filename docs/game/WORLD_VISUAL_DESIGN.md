@@ -128,7 +128,7 @@ Mỗi thay đổi lớn ghi lại draw call, tam giác và thời gian khung hì
 3. Máy thật nào dùng để đo hiệu năng (GPU, trình duyệt)?
 4. Có dùng ý tưởng từ Swingverse (cấu trúc, không chép mã) không? Nếu lấy mã thì phải giữ thông báo MIT.
 
-## 9. Đã làm (cập nhật 2026-12-17, điểm là điểm thấp nhất của hai giám khảo mù, bản mới so với bản trước)
+## 9. Đã làm (cập nhật 2026-12-18, điểm là điểm thấp nhất của hai giám khảo mù, bản mới so với bản trước)
 
 Mỗi dòng là một commit trên nhánh `claude/beautiful-allen-xzm2pd`. Điểm không so trực tiếp được giữa các dòng, vì mỗi lần chấm là một bộ ảnh riêng. Chưa có số đo trên GPU thật.
 
@@ -144,4 +144,28 @@ Mỗi dòng là một commit trên nhánh `claude/beautiful-allen-xzm2pd`. Đi�
 | Nắng ấm hơn, rừng xa xanh hơn, phản chiếu đất hoàng hôn ấm hơn | ngày 6.5 vs 6, hoàng hôn 6.5 vs 6 |
 | Trăng sáng hơn (đêm) | thua 6 vs 6.5, đã hoàn lại |
 
-**Còn lại:** mọi cảnh vẫn dưới 9. Mức tăng của các vòng gần đây chỉ khoảng 0.5 điểm, nên theo quy tắc dừng cần đổi cách tiếp cận. Việc chưa làm: đo FPS trên GPU thật (container này không có GPU), asset lệch phong cách (nhân vật và quái trong ảnh chụp bench; cần Blender hoặc duyệt tay, container này không có Blender), hạt cỏ ngoài rìa còn lấp lánh ở xa, đường WebGPU chưa chạy (plugin hạt mặt đất chỉ có shader WebGL).
+| Hạt cỏ ngoài rìa mờ dần theo khoảng cách (công thức chung cho bản đồ và vùng ngoài) | cạnh tây ngày 6.5 vs 6, hoàng hôn 6 vs 5.5, giữa làng hòa |
+| Bước 1: bảng màu rõ hơn (bão hòa và tương phản theo mùa, chân trời ban ngày xanh hơn) | ngày 6.5 vs 5.5, hoàng hôn 6.5 vs 6, đêm 6 vs 5.5 |
+| Bước 2: khói ống khói theo từng nhà, bướm ban ngày, chim bay qua (`world3d/life.ts`) | ngày 7.5 vs 6.5, hoàng hôn 7.5 vs 7, đêm 7.5 vs 6.5 |
+| Cây đung đưa theo gió bằng vertex shader (`world3d/windSway.ts`, tắt bằng `?sway=0`; chỉ WebGL) | không chấm (ảnh tĩnh không thấy chuyển động); chênh lệch pixel vùng cây nhỏ |
+
+### Đã thử và bị loại (đã hoàn tác, không nằm trong nhánh)
+
+Quy tắc: một giám khảo chấm bản cũ tốt hơn trong bất kỳ cảnh nào thì loại. Điểm là điểm thấp nhất của hai giám khảo, bản mới so với bản cũ.
+
+| Thử nghiệm | Kết quả | Lý do |
+| --- | --- | --- |
+| Tháp canh trên đồi xa làm điểm nhấn hậu cảnh | không chấm | Camera 3D hiện chỉ cho thấy khoảng 15% khung hình là chân trời: đặt gần thì bị cắt thành cột xám, đặt xa thì chìm trong sương |
+| Tăng vignette để tạo khung | ngày 6.5 vs 5.5, hoàng hôn 7 vs 6, đêm hòa 6.5 | Đêm hòa, nhận xét của giám khảo chủ yếu về nhiễu nền đất chứ không phải vignette |
+| Sương sát đất (mặt phẳng mờ, đọng ở thung lũng) và hạt bụi/phấn hoa | lần 1: ngày 7 vs 6.5, hoàng hôn 7 vs 6.5 (một giám khảo chọn bản cũ ở hoàng hôn), đêm hòa; lần 2 (nhẹ hơn): ngày 6.5 hòa, hoàng hôn 6.5 vs 7, đêm hòa | Hiệu ứng nhỏ, không thắng ổn định |
+| Chỉnh màu theo lớp (gần đậm hơn, xa nhạt và lạnh hơn, theo độ cao trên màn hình) | ngày 6.5 hòa, hoàng hôn 6.5 vs 7, đêm 6.5 vs 6.8 | Làm nhạt phần xa phá màu cam ấm trên rừng và đồi xa; sương đã làm việc tách lớp này. Độ cao trên màn hình là thước đo độ xa quá thô |
+| Light shafts cho camera phối cảnh (sửa shader dựng lại vị trí điểm ảnh từ độ sâu và tia nhìn) | ba lần chỉnh, đều thua; lần cuối: ngày hòa 6.5, hoàng hôn 5.5 vs 7, đêm 6.5 vs 7 | Shader chạy đúng, nhưng ánh sáng cộng dồn trên tia dài làm rừng xa ngập sương cam, mất đồi và mất lớp cây. Hiện shafts vẫn tắt ở mọi mức đồ họa vì code cũ viết cho camera trực giao |
+| Viền đường: cụm hoa và sỏi nơi cỏ giáp đường | ngày 6.5 vs 6.8, hoàng hôn 7.3 vs 7, đêm 7 vs 7.2 | Chênh lệch nhỏ, nhận xét của giám khảo và kết quả công cụ không khớp nhau, nhiều khả năng khác biệt đến từ nhiễu hạt nền |
+
+**Bài học:**
+- Sương và màu chân trời đã tách lớp phía xa khá tốt; thêm một tầng xử lý nữa (chỉnh màu theo lớp, light shafts) làm hại.
+- Hiệu ứng toàn màn hình đang chạm trần quanh 7/10. Điểm cao hơn cần vật thể và chi tiết thật, không phải thêm hậu kỳ.
+- Phép chấm mù không đủ nhạy với thay đổi nhỏ (ảnh chụp có nhiễu hạt khác nhau giữa các lần chụp). Với thay đổi nhỏ, nên chụp nhiều khung và chấm cả cảnh có chuyển động, hoặc đo trên bộ ảnh lớn hơn.
+- Chưa thử: mờ theo độ sâu (depth of field) và chỉnh màu theo độ sâu thật của từng điểm ảnh (cần đọc bản đồ độ sâu trong bước hậu kỳ).
+
+**Còn lại:** mọi cảnh vẫn dưới 9. Từ bước 1 trở đi mức tăng mỗi vòng khoảng 0.5 đến 1 điểm, và bảy thử nghiệm liền sau bước 2 đều bị loại, nên theo quy tắc dừng cần đổi cách tiếp cận (xem mục Bài học). Việc chưa làm: đo FPS trên GPU thật (container này không có GPU), asset lệch phong cách (nhân vật và quái trong ảnh chụp bench; cần Blender hoặc duyệt tay, container này không có Blender), hạt cỏ ngoài rìa còn lấp lánh ở xa, đường WebGPU chưa chạy (plugin hạt mặt đất chỉ có shader WebGL).
