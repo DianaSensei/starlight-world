@@ -6,6 +6,7 @@
  * must fade (it hides the hero) swaps its instances for a full copy of its own with a see-through material, and goes
  * back to the instances once it is solid again.
  */
+import { addWindSway } from './windSway';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
@@ -128,6 +129,7 @@ export class TreeModels {
           m.metallic = 0;
           m.specularIntensity = 0.15;
           m.roughness = Math.max(m.roughness ?? 1, 0.8);
+          addWindSway(m, this.kit.scene);
         }
       }
       const holder = new TransformNode('treeModels.casters', this.kit.scene);
