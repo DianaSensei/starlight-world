@@ -138,6 +138,9 @@ class GroundDetailPlugin extends MaterialPluginBase {
           vec3 k = gdGrain(gdRock, gdP, 1.7);
           gdF = mix(gdF, vec3(pow(sharp, 1.1) * pow(dot(k, vec3(0.333)), 1.3)), gdW.b);
           gdF = clamp(gdF, 0.45, 1.6);
+          // far off, where a pixel covers many blades, the grain only shimmers: it fades to the mean, the same on the map and on the land beyond it
+          float gdAf = 1.0 - smoothstep(0.03, 0.16, length(dFdx(vPositionW)) + length(dFdy(vPositionW)));
+          gdF = mix(vec3(1.0), gdF, gdAf);
           gdH = dot(gdF, vec3(0.3333));
           surfaceAlbedo *= mix(gdF, vec3(1.0), gdWater);
           // water: a little clearer and cooler than the painted colour
