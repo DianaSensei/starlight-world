@@ -33,7 +33,7 @@ import { SkyDome } from './skyDome';
 import { CAM3D, PerspectiveProjection } from '../perspective';
 import { isoProjection, type ViewProjection } from '../view';
 import { elevationAt } from '@starlight/sim/world/terrain';
-import type { Prop, World } from '@starlight/sim/world/world';
+import { doorOf, type Prop, type World } from '@starlight/sim/world/world';
 import { groundMaskOf, loadGroundDetail, paintGround, paintGroundFast } from '../ground3d';
 import { addGroundDetail, setWaterSun } from './groundDetail';
 import { LightPools } from './pools';
@@ -58,6 +58,7 @@ import type { Chest } from '../chests';
 import type { Content } from '@starlight/content/content';
 import { cyl } from '@starlight/render-babylon/world/index';
 import { createKit, loadWorldModels, natureKey, type Kit } from './kit';
+import { Life3D, type Chimney } from './life';
 import { PropBuilder, type Built, type Glow } from './props';
 import { TreeModels } from './treeModels';
 import { buildEdge } from './edge';
@@ -257,6 +258,7 @@ export class Scene3D {
   private live = new Map<string, Live>();
   private farm: Farm3D;
   private sky: Sky3D;
+  private life: Life3D;
   private dome: SkyDome;
   weather: GroundWeather | null = null;
   readonly surfaces = new SurfaceWeather();
@@ -322,6 +324,7 @@ export class Scene3D {
     this.props.ground = world.ground;
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
+    this.life = new Life3D(this.worldRoot);
     this.dome = new SkyDome(stage.scene);
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.24 });
     if (cameraMode() === '3d') {
@@ -801,6 +804,27 @@ export class Scene3D {
       await pause();
     }
     this.syncStructures();
+    this.syncChimneys();
+  }
+
+  /** Smoke goes up from every house standing, the map's own and the ones built. */
+  private syncChimneys(): void {
+    const list: Chimney[] = [];
+    for (const e of [...this.entries, ...this.structEntries]) {
+      const p = e.prop;
+      if (p.kind !== 'house' || p.hidden) continue;
+      // The chimney in the model's own frame (door to the south), turned the way the door faces; the node then carries the prop's own turn.
+      const odd = (p.turn ?? 0) % 2 !== 0;
+      const w = odd ? p.h : p.w;
+      const d = odd ? p.w : p.h;
+      const door = { s: 0, e: Math.PI / 2, w: -Math.PI / 2, n: Math.PI }[doorOf(p) ?? 's'];
+      const quarter = Math.abs(Math.sin(door)) > 0.5;
+      const big = w * d > 12;
+      const lx = (big ? num('blx', -0.175) : num('slx', 0.05)) * (quarter ? d : w);
+      const lz = (big ? num('blz', 0.225) : num('slz', -0.47)) * (quarter ? w : d);
+      list.push({ node: e.built.root, x: lx * Math.cos(door) + lz * Math.sin(door), y: big ? num('bly', 3.9) : num('sly', 2.7), z: -lx * Math.sin(door) + lz * Math.cos(door) });
+    }
+    this.life.setChimneys(list);
   }
 
   /** Rebuilds what the player built (fences, lamps, benches…) when the world's list changes. */
@@ -813,6 +837,7 @@ export class Scene3D {
     }
     this.structEntries = [];
     for (const p of this.world.structures) this.place(this.structRoot, p, this.structEntries);
+    this.syncChimneys();
   }
 
   /** Per-frame state: resource nodes shrink to saplings until they regrow; pens show once built. */
@@ -1070,6 +1095,8 @@ export class Scene3D {
     if (dtW > 0 && dtW < 0.25) this.frameMs = this.frameMs ? this.frameMs + (dtW * 1000 - this.frameMs) * 0.05 : dtW * 1000;
     this.sky.update(dtW, this.skyState.cover, this.skyState.storm, tx, ty);
     this.weather?.update(dtW, this.weatherWant);
+    this.life.setLight(night, rain);
+    this.life.update(dtW, tx, ty);
     if (this.weather) this.surfaces.update(this.weather.level);
     const vz = this.camZoom();
     for (const c of this.tuftChunks) c.root.setEnabled((c.x - tx) ** 2 + (c.y - ty) ** 2 < (CULL / Math.min(1, vz) + 12) ** 2);
