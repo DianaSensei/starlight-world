@@ -27,6 +27,8 @@ export interface Stage {
   sun: DirectionalLight;
   sky: HemisphericLight;
   shadows: ShadowGenerator;
+  /** Colour of the distance haze in the 3D view; the world sets it to the horizon colour of the hour so hills melt into the sky. */
+  fogColor: Color3;
   /**
    * Aims the camera at ground point (tx, ty) in tiles; `cssWidth` is the canvas width in CSS px.
    * `orbit` switches to the 3D perspective camera around that point; null/omitted keeps the 2.5D orthographic view.
@@ -62,7 +64,7 @@ export function createStage(engine: AbstractEngine): Stage {
   shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
   shadows.bias = 0.0008;
   shadows.normalBias = 0.02;
-  shadows.darkness = 0.3; // 0 is solid black: a shadow keeps a little of the sun so it stays soft and the shaded side keeps its colour
+  shadows.darkness = 0.12; // 0 is solid black: a shadow keeps a little of the sun so it stays soft and the shaded side keeps its colour
 
   const instr = new SceneInstrumentation(scene);
   instr.captureFrameTime = true;
@@ -89,8 +91,10 @@ export function createStage(engine: AbstractEngine): Stage {
       // Distance haze hides the edge of the built village and softens the far trees and hills.
       scene.fogMode = Scene.FOGMODE_LINEAR;
       scene.fogColor = fogColor;
-      scene.fogStart = o.distance * 0.85;
-      scene.fogEnd = o.distance * 2.7 + 20;
+      // Third person sees far: the haze starts a little past the village and is complete beyond the edge of the land,
+      // so hills read as receding layers rather than one wall of fog.
+      scene.fogStart = 14 + o.distance * 0.8;
+      scene.fogEnd = 85 + o.distance;
       return;
     }
     camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
@@ -114,6 +118,7 @@ export function createStage(engine: AbstractEngine): Stage {
     sun,
     sky,
     shadows,
+    fogColor,
     setView(tx, ty, o = {}) {
       lastView = {
         tx,

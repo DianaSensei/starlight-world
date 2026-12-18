@@ -22,24 +22,34 @@ import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { createShafts, type Shafts, type ShaftsSource } from './shafts.js';
 
+/** `?look=clean`: the stylized look, with livelier colour (see runtime/world3d/look.ts). */
+const CLEAN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('look') === 'clean';
+
 /** Natural grade: saturation, contrast, warm(+)/cool(-) split tone, vignette. */
 export const GRADE = { saturation: 1.02, contrast: 1.05, warm: 0.02, vignette: 0.05 };
 
 /** Per season (spring, summer, autumn, winter): saturation, contrast, warm(+)/cool(-) split tone, vignette, hue shift. Kept subtle and natural. */
 export const MOODS: readonly (readonly [number, number, number, number, number])[] = [
-  [1.02, 1.05, 0.01, 0.05, 0],
-  [1.04, 1.06, 0.03, 0.05, 0.03],
-  [1.04, 1.06, 0.08, 0.06, 0.4],
-  [0.98, 1.04, -0.06, 0.05, -0.04],
+  [1.3, 1.12, 0.05, 0.08, 0],
+  [1.32, 1.12, 0.06, 0.08, 0.03],
+  [1.16, 1.08, 0.08, 0.06, 0.4],
+  [1.04, 1.05, -0.06, 0.05, -0.04],
 ];
+
+/** Night grade: how much darker the picture gets at full night, and how far the shadows lean toward the moon's blue. Kept mild: warm lights do the work. */
+export const NIGHT_DIM = 0.12;
+export const NIGHT_TINT = 0.25;
 
 const GLSL = `
 precision highp float;
+const float NIGHT_DIM = ${NIGHT_DIM.toFixed(2)};
+const float NIGHT_TINT = ${NIGHT_TINT.toFixed(2)};
 varying vec2 vUV;
 uniform sampler2D textureSampler;
 uniform vec4 uGrade;
 uniform vec4 uHue;
 uniform vec2 uPx;
+uniform vec2 uMote;
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(void) {
   vec4 c = texture2D(textureSampler, vUV);
@@ -56,6 +66,35 @@ void main(void) {
   rgb = (rgb - 0.5) * uGrade.y + 0.5;
   rgb += uGrade.z * vec3(0.9, 0.3, -0.7) * (l - 0.45);
   rgb *= mix(vec3(1.0), vec3(0.82, 0.93, 1.18), uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
+  // golden hour: the low sun's glow comes in from the upper left (where the sun stands), and far air takes a warm haze
+  float gd = distance(vUV * vec2(1.6, 1.0), vec2(0.2, -0.1));
+  float glow = pow(clamp(1.0 - gd / 1.4, 0.0, 1.0), 2.0);
+  rgb += uHue.w * glow * vec3(0.5, 0.25, 0.09);
+  float dayw = clamp(1.0 - 2.0 * uHue.y, 0.0, 1.0); // full by day, none from dusk on
+  rgb += dayw * glow * vec3(0.10, 0.075, 0.03); // morning sun on the upper left
+  rgb = mix(rgb, vec3(0.80, 0.88, 0.97) * (0.5 + l), dayw * 0.12 * (1.0 - vUV.y)); // cool air hazes the far (upper) part
+  rgb = mix(rgb, vec3(1.0, 0.70, 0.52) * (0.3 + l), uHue.w * 0.18 * (1.0 - vUV.y));
+  rgb *= 1.0 - NIGHT_DIM * uHue.y;
+  rgb = mix(rgb, vec3(l) * vec3(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uHue.y * (1.0 - smoothstep(0.1, 0.5, l))); // shadows take the moon's blue, lit parts keep their colour
+  // dust and pollen turning gold in the low sun: two layers of slowly rising specks (only around dusk)
+  if (uMote.y > 0.01) {
+    float asp = uPx.y / uPx.x;
+    float m = 0.0;
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      vec2 g = vec2(vUV.x * asp, vUV.y) * (22.0 - 8.0 * fi);
+      g.y += uMote.x * (0.25 + 0.15 * fi);
+      g.x += sin(uMote.x * 0.5 + fi * 2.0) * 0.6;
+      vec2 id = floor(g);
+      vec2 f = fract(g) - 0.5;
+      float r1 = fract(sin(dot(id, vec2(12.9898, 78.233)) + fi * 17.0) * 43758.5453);
+      float r2 = fract(sin(dot(id, vec2(39.346, 11.135)) + fi * 5.0) * 24634.6345);
+      float dd = length(f - (vec2(r1, r2) - 0.5) * 0.6);
+      float tw = 0.5 + 0.5 * sin(uMote.x * (1.5 + r1 * 2.0) + r2 * 6.28);
+      m += step(0.82, r1) * smoothstep(0.09, 0.0, dd) * tw;
+    }
+    rgb += uMote.y * m * vec3(1.0, 0.78, 0.42) * 0.9;
+  }
   float d = distance(vUV, vec2(0.5, 0.52));
   rgb *= 1.0 - uGrade.w * smoothstep(0.35, 0.85, d);
   gl_FragColor = vec4(max(rgb, vec3(0.0)), c.a);
@@ -63,12 +102,15 @@ void main(void) {
 `;
 
 const WGSL = `
+const NIGHT_DIM: f32 = ${NIGHT_DIM.toFixed(2)};
+const NIGHT_TINT: f32 = ${NIGHT_TINT.toFixed(2)};
 varying vUV: vec2f;
 var textureSamplerSampler: sampler;
 var textureSampler: texture_2d<f32>;
 uniform uGrade: vec4f;
 uniform uHue: vec4f;
 uniform uPx: vec2f;
+uniform uMote: vec2f;
 fn luma(c: vec3f) -> f32 { return dot(c, vec3f(0.299, 0.587, 0.114)); }
 fn look(uv: vec2f) -> vec4f { return textureSampleLevel(textureSampler, textureSamplerSampler, uv, 0.0); }
 @fragment
@@ -87,6 +129,33 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   rgb = (rgb - 0.5) * uniforms.uGrade.y + 0.5;
   rgb = rgb + uniforms.uGrade.z * vec3f(0.9, 0.3, -0.7) * (l - 0.45);
   rgb = rgb * mix(vec3f(1.0), vec3f(0.82, 0.93, 1.18), uniforms.uHue.y * (1.0 - smoothstep(0.55, 0.9, l)));
+  let gd = distance(uv * vec2f(1.6, 1.0), vec2f(0.2, -0.1));
+  let glow = pow(clamp(1.0 - gd / 1.4, 0.0, 1.0), 2.0);
+  rgb = rgb + uniforms.uHue.w * glow * vec3f(0.5, 0.25, 0.09);
+  let dayw = clamp(1.0 - 2.0 * uniforms.uHue.y, 0.0, 1.0);
+  rgb = rgb + dayw * glow * vec3f(0.10, 0.075, 0.03);
+  rgb = mix(rgb, vec3f(0.80, 0.88, 0.97) * (0.5 + l), dayw * 0.12 * (1.0 - uv.y));
+  rgb = mix(rgb, vec3f(1.0, 0.70, 0.52) * (0.3 + l), uniforms.uHue.w * 0.18 * (1.0 - uv.y));
+  rgb = rgb * (1.0 - NIGHT_DIM * uniforms.uHue.y);
+  rgb = mix(rgb, vec3f(l) * vec3f(0.55, 0.72, 1.25) + rgb * 0.35, NIGHT_TINT * uniforms.uHue.y * (1.0 - smoothstep(0.1, 0.5, l)));
+  if (uniforms.uMote.y > 0.01) {
+    let asp = uniforms.uPx.y / uniforms.uPx.x;
+    var m = 0.0;
+    for (var i = 0; i < 2; i++) {
+      let fi = f32(i);
+      var g = vec2f(uv.x * asp, uv.y) * (22.0 - 8.0 * fi);
+      g.y = g.y + uniforms.uMote.x * (0.25 + 0.15 * fi);
+      g.x = g.x + sin(uniforms.uMote.x * 0.5 + fi * 2.0) * 0.6;
+      let id = floor(g);
+      let f = fract(g) - 0.5;
+      let r1 = fract(sin(dot(id, vec2f(12.9898, 78.233)) + fi * 17.0) * 43758.5453);
+      let r2 = fract(sin(dot(id, vec2f(39.346, 11.135)) + fi * 5.0) * 24634.6345);
+      let dd = length(f - (vec2f(r1, r2) - 0.5) * 0.6);
+      let tw = 0.5 + 0.5 * sin(uniforms.uMote.x * (1.5 + r1 * 2.0) + r2 * 6.28);
+      m = m + step(0.82, r1) * smoothstep(0.09, 0.0, dd) * tw;
+    }
+    rgb = rgb + uniforms.uMote.y * m * vec3f(1.0, 0.78, 0.42) * 0.9;
+  }
   let d = distance(uv, vec2f(0.5, 0.52));
   rgb = rgb * (1.0 - uniforms.uGrade.w * smoothstep(0.35, 0.85, d));
   fragmentOutputs.color = vec4f(max(rgb, vec3f(0.0)), c.a);
@@ -173,7 +242,7 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   const sharpen = o.sharpen ?? 0;
   if (!o.lite) {
     grade = new PostProcess('grade', 'grade', {
-      uniforms: ['uGrade', 'uHue', 'uPx'],
+      uniforms: ['uGrade', 'uHue', 'uPx', 'uMote'],
       camera,
       engine,
       size: 1,
@@ -184,8 +253,9 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       px[0] = 1 / Math.max(1, grade!.width);
       px[1] = 1 / Math.max(1, grade!.height);
       effect.setFloat4('uGrade', lanes[0], lanes[1], lanes[2], lanes[3]);
-      effect.setFloat4('uHue', hue[0], night, sharpen, 0);
+      effect.setFloat4('uHue', hue[0], night, sharpen, 4 * night * (1 - night)); // w: 1 at the middle of dusk or dawn
       effect.setFloat2('uPx', px[0], px[1]);
+      effect.setFloat2('uMote', (performance.now() / 1000) % 600, 4 * night * (1 - night));
     });
     post.push(grade);
   }
@@ -201,11 +271,11 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
         if (!ssao) {
           // half-size passes: contact shading is soft anyway
           ssao = new SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera]);
-          ssao.radius = 1.2;
-          ssao.totalStrength = 0.65;
-          ssao.samples = 8;
+          ssao.radius = 0.9;
+          ssao.totalStrength = 1.6;
+          ssao.samples = 12;
           ssao.expensiveBlur = false;
-          ssao.maxZ = 250;
+          ssao.maxZ = 45; // far hills and trees are fogged anyway; occlusion there only draws dark halos around them
         } else scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('ssao', camera);
         // contact shading draws the scene through the pre-pass: the edges are multisampled there, not in the first post-process
         if (samples > 1 && scene.prePassRenderer) scene.prePassRenderer.samples = samples;
@@ -219,7 +289,15 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       for (let i = 0; i < 5; i++) cur[i] += (t[i] - cur[i]) * k;
       for (let i = 0; i < 4; i++) lanes[i] = cur[i];
       lanes[0] *= 1 - 0.22 * night;
+      if (CLEAN) lanes[0] *= 1.12;
+      lanes[1] *= 1 + 0.08 * night; // a little more contrast: the dark parts go deeper
+      lanes[3] *= 1 + 2.5 * night; // and the edges close in, so the eye stays on the lit part
       lanes[2] *= 1 - night; // the season's warmth belongs to the daylight
+      const turn = 4 * night * (1 - night); // the golden hour warms the light, lifts the colour and closes the edges
+      lanes[0] *= 1 + 0.1 * turn;
+      lanes[1] *= 1 + 0.06 * turn;
+      lanes[2] += 0.12 * turn;
+      lanes[3] += 0.06 * turn;
       hue[0] = cur[4];
     },
     dispose() {

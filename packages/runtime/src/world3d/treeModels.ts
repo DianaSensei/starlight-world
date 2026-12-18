@@ -6,6 +6,7 @@
  * must fade (it hides the hero) swaps its instances for a full copy of its own with a see-through material, and goes
  * back to the instances once it is solid again.
  */
+import { addWindSway } from './windSway';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
@@ -14,6 +15,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Placed } from '@starlight/render-babylon/world/index';
 import type { Kit } from './kit';
 import { natureKey } from './kit';
+import { CLEAN } from './look';
+import { CLEAN_RADIUS, cleanKindOf, cleanTreeMesh } from './cleanTrees';
+import { FadeHandle } from '@starlight/render-babylon/world/index';
 
 /** Something a prop can be faded through (a tree or a model's material set). */
 export interface Fader {
@@ -41,6 +45,8 @@ interface Proto {
   /** Half the crown's width, in the model's own units. */
   radius: number;
   foot: Vector3;
+  /** A tree built in code for the clean look: it fades through a copy of its own mesh, not a loaded model. */
+  clean?: boolean;
 }
 
 interface Tree {
@@ -74,6 +80,7 @@ export class TreeModels {
 
   /** Whether a model is loaded (the caller falls back to something else when it is not). */
   has(name: string): boolean {
+    if (CLEAN && cleanKindOf(name)) return true;
     return this.kit.models.has(natureKey(name));
   }
 
@@ -82,6 +89,19 @@ export class TreeModels {
     let p = this.protos.get(key);
     if (p !== undefined) return p;
     p = null;
+    const cleanKind = CLEAN ? cleanKindOf(name) : null;
+    if (cleanKind) {
+      const master = cleanTreeMesh(this.kit.scene, cleanKind);
+      master.material = this.kit.palette.flat(0xffffff, 0.92);
+      const holder = new TransformNode('treeModels.casters', this.kit.scene);
+      holder.parent = this.home;
+      master.parent = holder;
+      master.position.setAll(0);
+      this.kit.models.cast(holder);
+      p = { key, parts: [{ master, local: Matrix.Identity() }], height: 1, radius: CLEAN_RADIUS[cleanKind], foot: new Vector3(0, 0, 0), clean: true };
+      this.protos.set(key, p);
+      return p;
+    }
     const model = this.kit.models.instantiate(key);
     const size = this.kit.models.sizeOf(key);
     if (model && size) {
@@ -109,6 +129,7 @@ export class TreeModels {
           m.metallic = 0;
           m.specularIntensity = 0.15;
           m.roughness = Math.max(m.roughness ?? 1, 0.8);
+          addWindSway(m, this.kit.scene);
         }
       }
       const holder = new TransformNode('treeModels.casters', this.kit.scene);
@@ -120,6 +141,52 @@ export class TreeModels {
     }
     this.protos.set(key, p);
     return p;
+  }
+
+  /**
+   * A forest of the model `name` drawn with thin instances (one draw call per part, no shadows, no fading): for the land
+   * beyond the map, where nobody stands under the trees. Each tree is `h` tall, at (x, y, z), turned `ry`.
+   * Returns false when the model is not loaded or is a clean-look tree (the caller keeps its own trees then).
+   */
+  forest(name: string, trees: { x: number; y: number; z: number; h: number; ry: number }[]): boolean {
+    const proto = this.proto(name);
+    if (!proto || proto.clean || !trees.length) return false;
+    const offset = Matrix.Translation(-proto.foot.x, -proto.foot.y, -proto.foot.z);
+    for (const part of proto.parts) {
+      const base = part.local.multiply(offset);
+      const buf = new Float32Array(trees.length * 16);
+      trees.forEach((t, i) => {
+        const k = t.h / Math.max(1e-6, proto.height);
+        base.multiply(Matrix.Scaling(k, k, k)).multiply(Matrix.RotationY(t.ry)).multiply(Matrix.Translation(t.x, t.y, t.z)).copyToArray(buf, i * 16);
+      });
+      const m = part.master.clone('forest', this.parent);
+      if (!m) continue;
+      m.position.setAll(0);
+      m.rotationQuaternion = null;
+      m.rotation.setAll(0);
+      m.scaling.setAll(1);
+      m.isPickable = false;
+      m.receiveShadows = false;
+      m.alwaysSelectAsActiveMesh = true;
+      m.thinInstanceSetBuffer('matrix', buf, 16, true);
+      // The far forest stands against the sun, in its own shade: its own copy of the material takes a little glow by day
+      // so the crowns keep their green instead of going to grey under the haze.
+      const src = m.material;
+      if (src instanceof PBRMaterial) {
+        const own = this.forestMats.get(src) ?? (src.clone(`${src.name}.forest`) as PBRMaterial);
+        this.forestMats.set(src, own);
+        m.material = own;
+      }
+    }
+    return true;
+  }
+
+  private readonly forestMats = new Map<PBRMaterial, PBRMaterial>();
+
+  /** Day lift of the far forest: full by day, none at night (night 0..1). */
+  setForestNight(night: number): void {
+    const k = 1 - night;
+    for (const m of this.forestMats.values()) m.emissiveColor.set(0.05 * k, 0.085 * k, 0.04 * k);
   }
 
   /** Plants a tree of the model `name`, `h` tall, standing at (x, y, z) turned `ry`. Null when the model is not loaded. */
@@ -177,6 +244,21 @@ export class TreeModels {
     t.ghost?.root.setEnabled(t.visible);
   }
 
+  /** A see-through copy of a clean tree: one cloned mesh in its own holder, sized like the instances. */
+  private cleanGhost(t: Tree): Placed | null {
+    const part = t.proto.parts[0];
+    if (!part) return null;
+    const root = new TransformNode('tree.ghost', this.kit.scene);
+    const copy = part.master.clone('tg');
+    copy.parent = root;
+    copy.position.setAll(0);
+    copy.rotation.set(0, t.ry, 0);
+    copy.scaling.setAll(t.h);
+    copy.isPickable = false;
+    this.kit.models.cast(root);
+    return { root, fade: new FadeHandle(root) };
+  }
+
   private fade(t: Tree, alpha: number, solid?: string): void {
     if (alpha >= 0.999) {
       if (t.ghost) {
@@ -187,7 +269,7 @@ export class TreeModels {
       return;
     }
     if (!t.ghost) {
-      const g = this.kit.models.fit(t.proto.key, t.h, 'height', t.ry);
+      const g = t.proto.clean ? this.cleanGhost(t) : this.kit.models.fit(t.proto.key, t.h, 'height', t.ry);
       if (!g) return;
       g.root.parent = this.parent;
       t.ghost = g;

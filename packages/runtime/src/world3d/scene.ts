@@ -29,10 +29,11 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ELEV_PX, getZoom, groundHeight } from '@starlight/sim/world/iso';
 import { cameraMode } from '../camera';
+import { SkyDome } from './skyDome';
 import { CAM3D, PerspectiveProjection } from '../perspective';
 import { isoProjection, type ViewProjection } from '../view';
 import { elevationAt } from '@starlight/sim/world/terrain';
-import type { Prop, World } from '@starlight/sim/world/world';
+import { doorOf, type Prop, type World } from '@starlight/sim/world/world';
 import { groundMaskOf, loadGroundDetail, paintGround, paintGroundFast } from '../ground3d';
 import { addGroundDetail, setWaterSun } from './groundDetail';
 import { LightPools } from './pools';
@@ -57,9 +58,12 @@ import type { Chest } from '../chests';
 import type { Content } from '@starlight/content/content';
 import { cyl } from '@starlight/render-babylon/world/index';
 import { createKit, loadWorldModels, natureKey, type Kit } from './kit';
+import { Life3D, type Chimney } from './life';
 import { PropBuilder, type Built, type Glow } from './props';
 import { TreeModels } from './treeModels';
+import { buildEdge } from './edge';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { canvasTexture, rgb, setMaxLights, setRgb } from '@starlight/render-babylon/world/index';
 
 /** Work longer than this (ms) without handing the thread back is cut into slices while the world is built. */
@@ -113,18 +117,30 @@ const num = (k: string, d: number): number => {
   const v = Number(lightQuery.get(k));
   return lightQuery.get(k) !== null && Number.isFinite(v) ? v : d;
 };
-const SUN_DAY = num('sun', 3.6);
-const SUN_NIGHT = num('moon', 1.2);
-const AMBIENT = num('amb', 0.9);
+/** Blend of two 0xRRGGBB colours, t 0..1. */
+const mixHex = (a: number, b: number, t: number): number => {
+  const k = Math.min(1, Math.max(0, t));
+  const ch = (sh: number): number => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+};
+/** What lies beyond the map's edge (the clear colour): the horizon of the hour, so the world ends in a sky and not a flat patch. */
+const HORIZON = { day: 0x9cbfee, dusk: 0xee9e7a, night: 0x1a2142 };
+const horizonAt = (n: number): number => (n < 0.5 ? mixHex(HORIZON.day, HORIZON.dusk, n * 2) : mixHex(HORIZON.dusk, HORIZON.night, (n - 0.5) * 2));
+/** Linear colour of the haze's glow on the land past the map at the middle of dusk. */
+const DUSK_GLOW = [num('dglr', 0.115), num('dglg', 0.065), num('dglb', 0.07)];
+const SUN_DAY = num('sun', 4.4); // a lower sun lights the ground less per unit, so it is stronger
+const SUN_NIGHT = num('moon', 0.9);
+const AMBIENT = num('amb', 0.55); // sky fill: enough that shade keeps its colour, little enough that a shadow reads
 /**
  * Where the sun travels (towards +x is right on the screen, towards +z is towards the camera). It used to run away from
  * the camera, so every shadow fell behind its object and the lit side faced the viewer: a flat, front-lit picture. Now
  * it comes from the upper left and slightly behind: shadows fall to the right and a little towards the viewer, so
  * trees, props and figures are modelled by light and shade.
  */
-const SUN_X = num('sunx', 0.55);
-const SUN_Y = num('suny', 0.72);
-const SUN_Z = num('sunz', 0.4);
+// The sun rakes in from the upper left of the screen at about 22 degrees: side light gives form, and shadows fall to the right and a little towards the viewer, where nothing hides them.
+const SUN_X = num('sunx', 0.88);
+const SUN_Y = num('suny', 0.4);
+const SUN_Z = num('sunz', 0.3);
 /** Props, tufts and workshops farther than this many tiles from the camera are not drawn. */
 const CULL = 52;
 /** A shadow caster narrower than this many tiles is dropped from the sun's shadow pass. */
@@ -217,6 +233,12 @@ export class Scene3D {
   private nearGlows: { g: { g: Glow; e: Entry }; wx: number; wz: number; d: number }[] = [];
   private pools: LightPools | null = null;
   private pooled = -1;
+  /** The grass plane around the map: at dusk it takes the colour of the haze instead of staying a flat dark green. */
+  private apronMat: PBRMaterial | null = null;
+  private apronOut: PBRMaterial | null = null;
+  private beltMat: PBRMaterial | null = null;
+  /** The shadow darkness the stage started with (dusk deepens it, then it returns to this). */
+  private shadowBase = -1;
   private structSig = '';
   private groundTex: ReturnType<typeof canvasTexture> | null = null;
   private maskTex: ReturnType<typeof canvasTexture> | null = null;
@@ -236,6 +258,8 @@ export class Scene3D {
   private live = new Map<string, Live>();
   private farm: Farm3D;
   private sky: Sky3D;
+  private life: Life3D;
+  private dome: SkyDome;
   weather: GroundWeather | null = null;
   readonly surfaces = new SurfaceWeather();
   private weatherWant: GroundWeatherTarget = { wet: 0, snow: 0, sun: 0 };
@@ -300,6 +324,8 @@ export class Scene3D {
     this.props.ground = world.ground;
     this.farm = new Farm3D(this.worldRoot);
     this.sky = new Sky3D(this.worldRoot);
+    this.life = new Life3D(this.worldRoot);
+    this.dome = new SkyDome(stage.scene);
     this.shadowMat = kit.palette.custom({ baseColor: 0x000000, roughness: 1, alpha: 0.24 });
     if (cameraMode() === '3d') {
       this.persp = new PerspectiveProjection();
@@ -514,6 +540,8 @@ export class Scene3D {
     // The painted map is the heaviest single job (every pixel is computed): paint row bands in parallel workers.
     const painted = await paintGroundFast(w);
     const tex = canvasTexture(scene, painted);
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE; // wrapping would blend the map's far edge into its near edge: a stripe of the wrong colour at the seam
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
     // the ground is seen at a slant: anisotropic sampling keeps it sharp toward the top of the screen
     tex.anisotropicFilteringLevel = qualityProfile().anisotropic;
     this.groundTex = tex;
@@ -532,13 +560,20 @@ export class Scene3D {
     plane.parent = this.worldRoot;
     this.weather = new GroundWeather(this.worldRoot, plane as Mesh, Math.max(w.width, w.height));
     // Grass apron around the map so the edge is never a hard cut.
-    const apron = CreateGround('apron', { width: w.width + 120, height: w.height + 120, subdivisions: 1 }, scene);
-    apron.position.set((w.width - 1) / 2, -0.02, (w.height - 1) / 2);
     const am = this.kit.palette.flat(0x23401f, 1).clone('apron') as PBRMaterial;
     am.backFaceCulling = false;
-    apron.material = am;
-    apron.isPickable = false;
-    apron.parent = this.worldRoot;
+    this.apronMat = am;
+    // the belt of trees past the edge stands in the shade of the hills: a little glow keeps its crowns from going black
+    const beltMat = this.kit.palette.flat(0xffffff, 0.95).clone('edgeTrees') as PBRMaterial;
+    beltMat.emissiveColor.set(0.07, 0.12, 0.06);
+    this.beltMat = beltMat;
+    const out = am.clone('apronOut') as PBRMaterial; // the land past the map: it may glow, the sheet under the map may not
+    out.backFaceCulling = false;
+    this.apronOut = out;
+    // the land past the map gets the meadow's own grass grain, so the seam is not a change of surface
+    addGroundDetail(am, scene, this.maskTex, true);
+    addGroundDetail(out, scene, this.maskTex, true);
+    buildEdge(scene, this.worldRoot, am, out, beltMat, w.width, w.height, this.trees);
   }
 
   private place(root: TransformNode, p: Prop, list: Entry[]): void {
@@ -769,6 +804,27 @@ export class Scene3D {
       await pause();
     }
     this.syncStructures();
+    this.syncChimneys();
+  }
+
+  /** Smoke goes up from every house standing, the map's own and the ones built. */
+  private syncChimneys(): void {
+    const list: Chimney[] = [];
+    for (const e of [...this.entries, ...this.structEntries]) {
+      const p = e.prop;
+      if (p.kind !== 'house' || p.hidden) continue;
+      // The chimney in the model's own frame (door to the south), turned the way the door faces; the node then carries the prop's own turn.
+      const odd = (p.turn ?? 0) % 2 !== 0;
+      const w = odd ? p.h : p.w;
+      const d = odd ? p.w : p.h;
+      const door = { s: 0, e: Math.PI / 2, w: -Math.PI / 2, n: Math.PI }[doorOf(p) ?? 's'];
+      const quarter = Math.abs(Math.sin(door)) > 0.5;
+      const big = w * d > 12;
+      const lx = (big ? num('blx', -0.175) : num('slx', 0.05)) * (quarter ? d : w);
+      const lz = (big ? num('blz', 0.225) : num('slz', -0.47)) * (quarter ? w : d);
+      list.push({ node: e.built.root, x: lx * Math.cos(door) + lz * Math.sin(door), y: big ? num('bly', 3.9) : num('sly', 2.7), z: -lx * Math.sin(door) + lz * Math.cos(door) });
+    }
+    this.life.setChimneys(list);
   }
 
   /** Rebuilds what the player built (fences, lamps, benches…) when the world's list changes. */
@@ -781,6 +837,7 @@ export class Scene3D {
     }
     this.structEntries = [];
     for (const p of this.world.structures) this.place(this.structRoot, p, this.structEntries);
+    this.syncChimneys();
   }
 
   /** Per-frame state: resource nodes shrink to saplings until they regrow; pens show once built. */
@@ -917,7 +974,7 @@ export class Scene3D {
   }
 
   /** Props over the hero fade to HERO_COVER_ALPHA and lightly over anyone else (NPC_COVER_ALPHA), blended only while faded. */
-  private fadeCover(px: number, pz: number, cx: number, cz: number): void {
+  private fadeCover(px: number, pz: number, cx: number, cz: number, camDist = 0): void {
     const len = Math.hypot(cx, cz) || 1;
     const ux = cx / len;
     const uz = cz / len;
@@ -936,7 +993,10 @@ export class Scene3D {
       let dz = z - pz;
       let along = dx * ux + dz * uz;
       // A tall crown covers from farther off than its trunk suggests.
-      if (along > 0.1 - back && along < DUCK_ALONG + (fighting ? r * 2 : 0) && Math.abs(dx * uz - dz * ux) < DUCK_ACROSS + r) {
+      // The third-person camera stands well back: everything between it and the hero, in a cone that widens toward the lens, is thinned.
+      const reachAlong = camDist > 0 ? camDist + 1.5 : DUCK_ALONG;
+      const across = DUCK_ACROSS + r + (camDist > 0 ? Math.max(0, along) * 0.22 : 0);
+      if (along > 0.1 - back && along < reachAlong + (fighting ? r * 2 : 0) && Math.abs(dx * uz - dz * ux) < across) {
         covered.add(heroWatch);
         return fighting ? FOE_COVER_ALPHA : HERO_COVER_ALPHA;
       }
@@ -1035,6 +1095,8 @@ export class Scene3D {
     if (dtW > 0 && dtW < 0.25) this.frameMs = this.frameMs ? this.frameMs + (dtW * 1000 - this.frameMs) * 0.05 : dtW * 1000;
     this.sky.update(dtW, this.skyState.cover, this.skyState.storm, tx, ty);
     this.weather?.update(dtW, this.weatherWant);
+    this.life.setLight(night, rain);
+    this.life.update(dtW, tx, ty);
     if (this.weather) this.surfaces.update(this.weather.level);
     const vz = this.camZoom();
     for (const c of this.tuftChunks) c.root.setEnabled((c.x - tx) ** 2 + (c.y - ty) ** 2 < (CULL / Math.min(1, vz) + 12) ** 2);
@@ -1056,7 +1118,7 @@ export class Scene3D {
     sun.shadowMinZ = 1;
     sun.shadowMaxZ = 200;
     if (this.persp) {
-      this.fadeCover(tx, ty, Math.cos(this.persp.yaw), Math.sin(this.persp.yaw));
+      this.fadeCover(tx, ty, Math.cos(this.persp.yaw), Math.sin(this.persp.yaw), this.persp.distance * Math.cos(this.persp.pitch));
     } else {
       const eye = isoPose(tx, ty, eh, turn).position;
       this.fadeCover(tx, ty, eye.x - tx, eye.z - ty);
@@ -1134,28 +1196,51 @@ export class Scene3D {
     }
   }
 
+  /** The next frame takes the sky of its own hour at once instead of easing toward it (benchmarks and screenshots run too slowly to ease). */
+  snapSky(): void {
+    this.skyLight?.reset();
+  }
+
   /** Day and night: the sun dims and cools, the sky and ground fill follow, warm lights take over. */
   private lighting(tx: number, ty: number, night: number, rain: number, time: number): void {
     const { stage } = this;
     this.matte();
     const gray = rain > 0 ? 0.78 : 1;
+    const turn = 4 * night * (1 - night); // 1 in the middle of dusk or dawn: the golden hour
     this.sky.setNight(night);
+    this.trees.setForestNight(night * (1 - 0.0) + 0.7 * turn);
+    if (this.shadowBase < 0) this.shadowBase = stage.shadows.darkness;
+    stage.shadows.darkness = this.shadowBase * (1 - 0.5 * turn) * (1 - 0.3 * Math.max(0, 1 - 2 * night)); // deeper shadows against the low sun, and a little deeper by day so light and shade separate
+    const clear = horizonAt(night);
+    stage.scene.clearColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255, 1);
+    stage.fogColor.set(((clear >> 16) & 255) / 255, ((clear >> 8) & 255) / 255, (clear & 255) / 255);
+    this.dome.update(this.persp !== null, night, clear);
+    stage.sun.direction.set(SUN_X, -SUN_Y * (1 - 0.8 * turn), SUN_Z).normalize(); // a low sun: long shadows
+    if (this.apronMat) setRgb(this.apronMat.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.04)); // the haze (fog) now pinks the far land; only a little of it is in the albedo so the meadow at the seam stays green
+    if (this.apronOut) {
+      setRgb(this.apronOut.albedoColor, mixHex(0x23401f, 0xa88078, turn * 0.04));
+      // the haze lights what the low sun does not reach: a mauve glow that fills the backlit slopes
+      this.apronOut.emissiveColor.set(DUSK_GLOW[0] * turn * 0.25, DUSK_GLOW[1] * turn * 0.25, DUSK_GLOW[2] * turn * 0.25); // a little: the haze (fog) does the rest with distance, so the meadow at the seam stays green
+    }
+    if (this.beltMat) setRgb(this.beltMat.albedoColor, mixHex(0xffffff, 0xd8a8a8, turn * 0.75));
+    // the lift is for daylight: at night the far trees go dark with the land; at dusk the haze veils them like the hills
+    this.beltMat?.emissiveColor.set(0.07 * (1 - night) * (1 - turn) + DUSK_GLOW[0] * turn * 0.9, 0.12 * (1 - night) * (1 - turn) + DUSK_GLOW[1] * turn * 0.9, 0.06 * (1 - night) * (1 - turn) + DUSK_GLOW[2] * turn * 0.9);
     setWaterSun(stage.sun.direction.x, stage.sun.direction.y, stage.sun.direction.z, (1 - night * 0.8) * (rain > 0 ? 0.3 : 1));
     this.post?.setNight(night);
-    stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night) * gray;
-    setRgb(stage.sun.diffuse, night > 0.4 ? 0x8fa6e8 : 0xfff0d8);
+    stage.sun.intensity = (SUN_DAY * (1 - night) + SUN_NIGHT * night + SUN_DAY * 0.75 * turn) * gray; // the low sun still lights the land: a lower sun gives the ground less light per unit, so it is made up here
+    setRgb(stage.sun.diffuse, night > 0.4 ? mixHex(0xffa055, 0x8fa6e8, (night - 0.55) / 0.35) : mixHex(0xffe9c8, 0xffa055, night / 0.45));
     // the image-based sky takes over the hemispheric light's share: same strength, but it knows where the sun and the horizon are
     const ibl = this.skyLight?.level ?? 0;
     this.skyLight?.update({ night, rain, snow: this.weatherWant.snow });
-    stage.sky.intensity = (1.2 - night * 0.35) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl) * AMBIENT;
+    stage.sky.intensity = (1.2 - night * 0.5) * (rain > 0 ? 0.92 : 1) * 0.85 * (1 - ibl) * AMBIENT;
     if (ibl > 0) stage.scene.environmentIntensity = ibl * AMBIENT;
     if (stage.sky.isEnabled() !== ibl < 1) stage.sky.setEnabled(ibl < 1); // a light at 0 still costs every pixel
-    setRgb(stage.sky.diffuse, night > 0.4 ? 0x5e7cc8 : 0xd4e2ff);
-    setRgb(stage.sky.groundColor, night > 0.4 ? 0x3a486c : 0x9c8c6e); // bounce off the ground, so shaded sides keep their colour
-    this.fill.intensity = (0.2 + night * 0.16) * gray;
-    setRgb(this.fill.diffuse, night > 0.4 ? 0x6e84c8 : 0x9fb6e8);
+    setRgb(stage.sky.diffuse, mixHex(night > 0.4 ? 0x5e7cc8 : 0xd4e2ff, 0x9a84d0, turn * 0.75)); // shaded sides take the sky's violet at dusk
+    setRgb(stage.sky.groundColor, mixHex(night > 0.4 ? 0x3a486c : 0x9c8c6e, 0xc88458, turn * 0.7)); // bounce off the ground, so shaded sides keep their colour
+    this.fill.intensity = (0.2 + night * 0.1) * gray;
+    setRgb(this.fill.diffuse, night > 0.4 ? 0x6e84c8 : 0x86b4dc); // by day the shade takes a cool teal-blue against the warm sun
     // Warm point lights: the nearest few, brighter after dark.
-    const boost = 0.2 + night * 0.85; // barely lit by day; at night they warm their corner and the moon lights the rest
+    const boost = 0.2 + night * 1.2; // barely lit by day; at night they warm their corner and the moon lights the rest
     this.pools ??= new LightPools(this.stage.scene, this.worldRoot);
     if (this.pooled !== this.glows.length) {
       this.pooled = this.glows.length;

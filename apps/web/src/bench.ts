@@ -2,7 +2,7 @@
  * Graphics benchmark (dev page): builds the real village with the real Scene3D and
  * measures one graphics tier over a set of scenes.
  *
- * Query: tier=standard|high|lite  scenes=day,night,rain,snow,wide,crowd
+ * Query: tier=standard|high|lite  scenes=day,dusk,night,rain,snow,wide,crowd
  *        secs=4  warmup=2000  x=48  y=44  turn=0  extras=2
  * Result: window.__benchResult and <pre id="out"> as JSON.
  *
@@ -36,6 +36,7 @@ interface SceneSpec {
 
 const SCENES: Record<string, SceneSpec> = {
   day: { name: 'day', night: 0, rain: 0, snow: 0, season: 0, zoom: 1, turn: 0, crowd: 0 },
+  dusk: { name: 'dusk', night: 0.5, rain: 0, snow: 0, season: 0, zoom: 1, turn: 0, crowd: 0 },
   night: { name: 'night', night: 1, rain: 0, snow: 0, season: 0, zoom: 1, turn: 0, crowd: 0 },
   rain: { name: 'rain', night: 0, rain: 1, snow: 0, season: 1, zoom: 1, turn: 0, crowd: 0 },
   snow: { name: 'snow', night: 0, rain: 0, snow: 1, season: 3, zoom: 1, turn: 0, crowd: 0 },
@@ -146,6 +147,7 @@ async function main(): Promise<void> {
     const t0 = performance.now();
     setZoom(spec.zoom);
     sc.update(undefined);
+    if (q.get('shot') && spec.name !== 'day') sc.snapSky(); // screenshots are slow: show the scene's own sky, not an ease toward it
     sc.setGroundWeather({ wet: spec.rain, snow: spec.snow, sun: 0 });
     sc.setSky(spec.rain ? 0.8 : spec.snow ? 0.65 : 0.3, () => spec.rain * 0.8);
     sc.setSeason(spec.season);
