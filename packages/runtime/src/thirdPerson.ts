@@ -54,3 +54,15 @@ export function nextLockTarget<T extends Lockable>(me: Lockable, forward: { x: n
   const at = current ? scored.findIndex((s) => s.m === current) : -1;
   return scored[(at + 1) % scored.length].m;
 }
+
+/**
+ * Screen-aligned key steps (W is (-1,-1), D is (+1,-1), S (+1,+1), A (-1,+1)) as a tile direction for a camera that looks along
+ * `forward`: W goes the way the camera looks, S back, A and D to its left and right.
+ */
+export function keysToTile(forward: { x: number; y: number }, a: number, b: number): { x: number; y: number } {
+  const fw = -(a + b) / 2;
+  const rt = (a - b) / 2;
+  const x = forward.x * fw - forward.y * rt;
+  const y = forward.y * fw + forward.x * rt;
+  return { x: Math.abs(x) < 1e-9 ? 0 : x, y: Math.abs(y) < 1e-9 ? 0 : y };
+}
