@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { LEGACY_GFX_KEY, QUALITY_PROFILES, QUALITY_TIERS, QUALITY_TIER_KEY, qualityTierFrom, type QualityTier } from '@starlight/runtime/quality';
-import { CAMERA_MODE_KEY, cameraModeFrom, type CameraMode } from '@starlight/runtime/camera';
+import { CAMERA_MODE_KEY, MOUSE_SENS_MAX, MOUSE_SENS_MIN, cameraModeFrom, mouseSens, setMouseSens, type CameraMode } from '@starlight/runtime/camera';
 import { chip, ON_FILL } from '../ItemTooltip';
 import { DialogShell } from './DialogShell';
 import { SmallButton } from './FarmHud';
@@ -131,6 +131,7 @@ export function GameMenu(p: {
     }
   });
   const [cameraChanged, setCameraChanged] = useState(false);
+  const [sens, setSens] = useState(() => mouseSens());
   const pickCamera = (m: CameraMode): void => {
     if (m === camera) return;
     try {
@@ -208,6 +209,12 @@ export function GameMenu(p: {
                     ? 'Góc nhìn phối cảnh 3D: chuột phải kéo để xoay/nghiêng, cuộn chuột để lại gần hay ra xa. Dùng chung lối chơi và giao diện với 2.5D.'
                     : 'Góc nhìn isometric mặc định (2.5D), nhẹ và dễ nhìn. Có thể đổi sang góc nhìn 3D tự do.'}
               </div>
+              <div style={heading}>Độ nhạy chuột (3D)</div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, fontSize: 12.5 }}>
+                <input type="range" min={MOUSE_SENS_MIN} max={MOUSE_SENS_MAX} step={0.05} value={sens} aria-label="Độ nhạy chuột" onChange={(e) => (setMouseSens(Number(e.target.value)), setSens(mouseSens()))} style={{ flex: 1 }} />
+                <span style={{ minWidth: 38, textAlign: 'right' }}>×{sens.toFixed(2)}</span>
+                <SmallButton onClick={() => (setMouseSens(1), setSens(1))}>Mặc định</SmallButton>
+              </label>
               <div style={heading}>Hiện trên màn hình</div>
               <div style={{ display: 'grid', gap: 4, marginBottom: 14 }}>
                 {p.toggles.map((t) => (

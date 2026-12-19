@@ -10,7 +10,7 @@ import { markClean, markLive, resetGuard, startGuard } from './crashGuard';
 import { Scene3D } from './world3d/scene';
 import { ELEV_PX, setElevation, setViewAngle, setZoom, setViewPivot } from '@starlight/sim/world/iso';
 import { isoProjection } from './view';
-import { CAMERA_MODE_KEY, cameraMode, cameraModeFrom, setCameraMode } from './camera';
+import { CAMERA_MODE_KEY, cameraMode, cameraModeFrom, mouseSens, setCameraMode } from './camera';
 import { headingDir, nextLockTarget, yawLooking } from './thirdPerson';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
@@ -1190,8 +1190,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
     };
     const onMove = (e: MouseEvent) => {
       if (looking && renderer.scene3d) {
-        renderer.scene3d.rotateCamera(-e.movementX * 0.0035);
-        renderer.scene3d.tiltCamera(e.movementY * 0.0028);
+        const k = mouseSens();
+        renderer.scene3d.rotateCamera(-e.movementX * 0.0035 * k);
+        renderer.scene3d.tiltCamera(e.movementY * 0.0028 * k);
         lastLookAt = performance.now();
         return;
       }
