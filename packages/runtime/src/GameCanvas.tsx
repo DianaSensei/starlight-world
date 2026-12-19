@@ -81,7 +81,8 @@ export interface GameFx {
   /** Tab in the 3D view: locks onto the monster the camera looks at; pressed again, the next one; with none in range, lets go. */
   lockOn(): void;
   /** Gives the mouse back (a window opened): the pointer is freed, the mouse-look stays switched on for later. */
-  releaseLook(): void;
+  /** A window is open (true) or closed (false): while open the mouse is a plain cursor. */
+  setUiOpen(open: boolean): void;
   /** Puts the player at a tile (fainting carries you home); monsters calm down. */
   teleport(x: number, y: number): void;
   /** Puts the hero back where the server says it is, after a refused move: no calm, no new route, the fight goes on. */
@@ -914,7 +915,10 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
           if (next) renderer.floatText('Khóa mục tiêu', '#ffd166', next);
           else renderer.floatText('Không có quái trong tầm', '#bfb6a3', player);
         },
-        releaseLook: () => releaseLook(),
+        setUiOpen: (open) => {
+          uiOpen = open;
+          if (open) releaseLook();
+        },
         zoomBy: (s) => {
           if (!renderer.scene3d) return;
           zoomGoal = s === 0 ? 1 : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoomGoal * 1.2 ** s * 100) / 100));
@@ -1151,10 +1155,11 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
     // Third-person controls (3D camera): the mouse looks round once the pointer is captured, the left button acts (like E),
     // Tab locks onto a monster, and the camera swings behind the hero on a walk by click.
     let lookEnabled = true; // Alt switches the mouse-look off (a free cursor, clicks as before) and on again
+    let uiOpen = false; // a window is open: leave the cursor alone
     let looking = false; // the pointer is captured by the canvas
     let lastLookAt = -1e9;
     let lockTarget: Monster | null = null;
-    const canLook = (): boolean => cameraMode() === '3d' && !!renderer.scene3d && !live.current.placing;
+    const canLook = (): boolean => cameraMode() === '3d' && !!renderer.scene3d && !live.current.placing && !uiOpen;
     const engageLook = (): void => {
       try {
         const r = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
@@ -1175,16 +1180,25 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       }
     };
     document.addEventListener('pointerlockchange', onLockChange);
-    const onAlt = (e: KeyboardEvent): void => {
+    // Hold Alt (Option on a Mac) to get the cursor back for menus and clicks; let go and the mouse looks round again.
+    const altDown = (e: KeyboardEvent): void => {
       if (e.key !== 'Alt' || e.repeat || !canLook()) return;
       const t = e.target;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
       e.preventDefault();
-      lookEnabled = !lookEnabled;
-      if (!lookEnabled) releaseLook();
-      renderer.floatText(lookEnabled ? 'Chuột nhìn quanh: bật (bấm vào màn hình để bắt chuột)' : 'Chuột tự do (Alt để bật lại chuột nhìn quanh)', '#ffd166', player);
+      lookEnabled = false;
+      releaseLook();
     };
+    const altUp = (): void => {
+      if (lookEnabled) return;
+      lookEnabled = true;
+      // Chrome lets a page take the pointer back right after it gave it up itself; if it refuses, the next click does it.
+      if (canLook()) engageLook();
+    };
+    const onAlt = altDown;
     window.addEventListener('keydown', onAlt);
+    window.addEventListener('keyup', (e) => e.key === 'Alt' && altUp());
+    window.addEventListener('blur', altUp);
     const onContextMenu = (e: MouseEvent): void => {
       if (cameraMode() === '3d') e.preventDefault(); // right-drag orbits the 3D camera instead of opening the menu
     };

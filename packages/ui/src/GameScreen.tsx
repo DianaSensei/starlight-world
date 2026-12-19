@@ -168,7 +168,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   // keyboard back to the game instead of leaving focus on the page.
   useEffect(() => {
     // A window opened: give the mouse back (the 3D mouse-look had captured the pointer) so its buttons can be clicked.
-    if (anyDialog) fxRef.current?.releaseLook();
+    fxRef.current?.setUiOpen(anyDialog);
     if (anyDialog) return;
     const a = document.activeElement;
     if (!a || a === document.body || !rootRef.current?.contains(a)) rootRef.current?.focus({ preventScroll: true });
