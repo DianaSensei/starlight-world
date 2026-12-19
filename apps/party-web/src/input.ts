@@ -1,0 +1,53 @@
+import type { Input } from '@starlight/party-sim';
+
+/** Move keys to a move vector. The camera looks along +z, so W is +z (up the screen) and D is +x (right). */
+export function moveFromKeys(down: ReadonlySet<string>): { mx: number; mz: number } {
+  const has = (...codes: string[]) => codes.some((c) => down.has(c));
+  const mx = (has('KeyD', 'ArrowRight') ? 1 : 0) - (has('KeyA', 'ArrowLeft') ? 1 : 0);
+  const mz = (has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0);
+  const len = Math.hypot(mx, mz);
+  return len > 1 ? { mx: mx / len, mz: mz / len } : { mx, mz };
+}
+
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
+
+/** Keyboard state. A tap of Space is remembered until a tick uses it, so a quick press between two ticks is not lost. */
+export class Keyboard {
+  readonly down = new Set<string>();
+  private shovePending = false;
+  /** Called when R is pressed. */
+  onRestart: () => void = () => {};
+
+  attach(target: Window): () => void {
+    const kd = (e: KeyboardEvent) => {
+      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      if (e.repeat) return;
+      this.down.add(e.code);
+      if (e.code === 'Space') this.shovePending = true;
+      if (e.code === 'KeyR') this.onRestart();
+    };
+    const ku = (e: KeyboardEvent) => {
+      this.down.delete(e.code);
+    };
+    const blur = () => {
+      this.down.clear();
+      this.shovePending = false;
+    };
+    target.addEventListener('keydown', kd);
+    target.addEventListener('keyup', ku);
+    target.addEventListener('blur', blur);
+    return () => {
+      target.removeEventListener('keydown', kd);
+      target.removeEventListener('keyup', ku);
+      target.removeEventListener('blur', blur);
+    };
+  }
+
+  /** What to give the simulation for the next tick. Uses up a remembered Space tap. */
+  take(): Input {
+    const { mx, mz } = moveFromKeys(this.down);
+    const shove = this.shovePending || this.down.has('Space');
+    this.shovePending = false;
+    return { mx, mz, shove };
+  }
+}
