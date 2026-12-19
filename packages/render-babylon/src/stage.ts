@@ -68,6 +68,9 @@ export function createStage(engine: AbstractEngine): Stage {
 
   const instr = new SceneInstrumentation(scene);
   instr.captureFrameTime = true;
+  instr.captureActiveMeshesEvaluationTime = true;
+  instr.captureRenderTargetsRenderTime = true;
+  instr.captureRenderTime = true;
   const fogColor = new Color3(0.55, 0.62, 0.7);
   let lastView: { tx: number; ty: number; turn: number; zoom: number; gh: number; w: number; orbit: CameraOrbit | null } = { tx: 0, ty: 0, turn: 0, zoom: 1, gh: 0, w: 0, orbit: null };
 
@@ -130,7 +133,7 @@ export function createStage(engine: AbstractEngine): Stage {
         orbit: o.orbit ?? null,
       };
     },
-    stats: () => ({ fps: engine.getFps(), drawCalls: instr.drawCallsCounter.current, activeMeshes: scene.getActiveMeshes().length, frameMs: instr.frameTimeCounter.current * 1e-6 }),
+    stats: () => ({ fps: engine.getFps(), drawCalls: instr.drawCallsCounter.current, activeMeshes: scene.getActiveMeshes().length, frameMs: instr.frameTimeCounter.current * 1e-6, activeEvalMs: instr.activeMeshesEvaluationTimeCounter.current * 1e-6, shadowAndTargetsMs: instr.renderTargetsRenderTimeCounter.current * 1e-6, renderMs: instr.renderTimeCounter.current * 1e-6, meshes: scene.meshes.length, enabled: scene.meshes.filter((m) => m.isEnabled()).length, frozen: scene.meshes.filter((m) => m.isWorldMatrixFrozen).length, materials: scene.materials.length, skeletons: scene.skeletons.length, animGroups: scene.animationGroups.length, lights: scene.lights.length, animatables: scene.animatables.length, particles: scene.particleSystems.length, transformNodes: scene.transformNodes.length, beforeRenderObs: scene.onBeforeRenderObservable.observers.length, beforeAnimObs: scene.onBeforeAnimationsObservable.observers.length, cullable: scene.meshes.filter((m) => m.isEnabled() && m.isVisible && !m.isWorldMatrixFrozen).length }),
     dispose() {
       instr.dispose();
       scene.dispose();

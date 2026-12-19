@@ -11,6 +11,7 @@ import { Scene3D } from './world3d/scene';
 import { ELEV_PX, setElevation, setViewAngle, setZoom, setViewPivot } from '@starlight/sim/world/iso';
 import { isoProjection } from './view';
 import { CAMERA_MODE_KEY, cameraMode, cameraModeFrom, mouseSens, setCameraMode } from './camera';
+import { phase } from './phaseTimes';
 import { easeAngle, headingDir, keysToTile, nextLockTarget, yawLooking } from './thirdPerson';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
@@ -2035,7 +2036,8 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       // What the cover over the game says: loading, the reason 3D is not running, or nothing.
       const cover = renderer.scene3d ? null : creating3d ? '' : renderer.lost3d || err3d || 'không rõ lý do';
       if (cover !== shownCover) setCover((shownCover = cover));
-      renderer.render(ctx, { weapon: weaponType(), ghost: (() => {
+      phase('renderer', () =>
+        renderer.render(ctx, { weapon: weaponType(), ghost: (() => {
         const what = live.current.placing;
         const t = ghostTile();
         const farm2 = farmRef?.current;
@@ -2050,7 +2052,8 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
         const check = canBuildAt(world, farm2.village, what, t.x, t.y, placement.rot);
         reportCheck(check);
         return { what, x: t.x, y: t.y, w: f.w, h: f.h, ok: check.ok, turn: placement.rot };
-      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, hazards: field.hazards, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur, skill: pose.skill }, focusMonster: kbMode ? focusMonster : mouseTarget(), world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target: attackTarget ? null : target, focus: kbMode && !focusMonster ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor && !focusMonster && !engaged() ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h);
+      })(), chests: chests.list, focusChest: kbMode ? focusChest : null, monsters: field.list, projectiles: field.bolts, hazards: field.hazards, buffs: { guard: buff.guard, rally: buff.rally, invuln: buff.invuln, parry: buff.parry, haste: buff.haste }, work: job ? { x: job.x, y: job.y, p: Math.min(1, (performance.now() - job.t0) / job.dur) } : undefined, pose: pose.kind === 'none' ? undefined : { kind: pose.kind, k: Math.min(1, pose.t / pose.dur), ang: pose.ang, flip: pose.flip, weapon: pose.tool ?? weaponType(), dur: pose.dur, skill: pose.skill }, focusMonster: kbMode ? focusMonster : mouseTarget(), world, player, lootTaken: NO_LOOT, hover: kbMode ? null : hover, target: attackTarget ? null : target, focus: kbMode && !focusMonster ? focus : null, cursor: kbMode ? cursor : null, aim: kbMode && !cursor && !focusMonster && !engaged() ? aim : null, timers: live.current.showTimers, bobber, queue: drag?.moved ? drag.tiles : queue, time, dt, farm: farmRef?.current ?? undefined, others: othersRef?.current ?? undefined, playerName }, size.w, size.h)
+      );
       const work = performance.now() - t0;
 
       // `canvas.dataset.forceScale` (settable from DevTools) pins the render

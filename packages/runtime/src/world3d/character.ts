@@ -57,6 +57,20 @@ export class Character3D {
   private flashMode: 'none' | 'hit' | 'wind' = 'none';
   /** Called by the owner when the figure is taken out of the world. */
   onDispose: (() => void) | null = null;
+  /** Set by the builder: freezes or resumes the figure's animation clips. */
+  onSleep: ((on: boolean) => void) | null = null;
+  private asleep = false;
+
+  /** A figure far outside the view is hidden and its clips frozen, so it costs the scene nothing. */
+  get sleeping(): boolean {
+    return this.asleep;
+  }
+
+  setSleeping(on: boolean): void {
+    if (on === this.asleep) return;
+    this.asleep = on;
+    this.onSleep?.(on);
+  }
 
   constructor(public animate: (a: Anim, c: Character3D) => void) {
     const scene = K().scene;

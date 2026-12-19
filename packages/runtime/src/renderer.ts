@@ -1,3 +1,4 @@
+import { phase } from './phaseTimes';
 import { fmtMinutesShort } from '@starlight/sim/duration';
 import type { Hazard, Monster } from '@starlight/sim/world/monsters';
 import { ELEMENT, drawPoolMotes, elementOf } from './bossFx';
@@ -1062,7 +1063,7 @@ export class Renderer {
       try {
         this.cfx.drawGround(sc3.ground);
         for (const s of this.cfx.takeShocks()) sc3.shockwave(s.x, s.y, s.r, s.color, s.dur);
-        sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, this.view.viewAngle());
+        phase('scene3d', () => sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, this.view.viewAngle()));
         this.render3dFails = 0;
       } catch (e) {
         // A 3D frame that keeps failing leaves an empty world under the HUD: after a few in a row, give the scene up and say so.

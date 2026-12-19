@@ -170,6 +170,12 @@ export class PerspectiveProjection implements ViewProjection {
     return { x: PROBE.x - this.width / 2, y: PROBE.y - this.height / 2 };
   }
 
+  /** Whether a figure standing at a tile could be seen: in front of the camera and within `margin` CSS px of the screen. */
+  inView(x: number, y: number, margin: number): boolean {
+    const p = this.projectPoint(x, y, 0.9);
+    return Math.abs(p.x) < this.width / 2 + margin && Math.abs(p.y) < this.height / 2 + margin;
+  }
+
   tileToScreen(x: number, y: number): Vec2 {
     return this.projectPoint(x, y, 0);
   }

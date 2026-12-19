@@ -86,6 +86,7 @@ export function buildKayHuman(look: KayLook, weapon?: string, opts: RigOpts = {}
       if (off && boneL) place(off, boneL);
     }
   }
+  c.onSleep = (on) => player.sleep(on);
   c.onDispose = () => {
     player.dispose();
     for (const s of rig.skeletons) s.dispose();

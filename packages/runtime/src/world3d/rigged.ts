@@ -132,6 +132,7 @@ export function buildRig(key: string, o: RigOptions): Character3D | null {
       if (carry && !work) (w.rotationQuaternion as Q).copyFrom(Quaternion.FromEulerAngles(...carry));
     }
   }
+  c.onSleep = (on) => player.sleep(on);
   c.onDispose = () => {
     player.dispose();
     for (const s of rig.skeletons) s.dispose();
