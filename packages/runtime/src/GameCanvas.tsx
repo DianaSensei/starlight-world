@@ -1736,7 +1736,10 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
         else vel.x = vel.y = 0;
         player.speed = Math.hypot(vel.x, vel.y);
         if (player.speed < 0.05) vel.x = vel.y = player.speed = 0;
-        if (kx || ky) face(kx, ky);
+        // Third person: the hero always faces where the camera looks (A and D strafe, S backs away); 2.5D faces the way it walks.
+        const look3 = cameraMode() === '3d' ? renderer.scene3d?.cameraForward() : null;
+        if (look3) face(look3.x, look3.y);
+        else if (kx || ky) face(kx, ky);
       } else if (player.path.length) {
         // Follow the path: accelerate out, cap speed by the distance left so
         // the arrival eases out, carry leftover movement across tiles.
@@ -1813,6 +1816,11 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
         } else if (player.path.length && player.speed > IDLE_SPEED && performance.now() - lastLookAt > 1500) {
           const h = headingDir(player.heading ?? 0);
           renderer.scene3d.steerCamera(yawLooking(h.x, h.y), dt, 1.8);
+        }
+        // Standing still, the hero turns with the camera too, so the view is always straight along the hero's face.
+        if (!player.path.length && !attackTarget && !job && !kx && !ky) {
+          const f = renderer.scene3d.cameraForward();
+          if (f) face(f.x, f.y);
         }
       } else lockTarget = null;
 

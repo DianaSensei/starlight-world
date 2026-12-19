@@ -59,7 +59,8 @@ void main(void) {
   vec2 cd = vUV - vec2(0.5);
   // lens: the red and blue images drift apart toward the corners
   vec2 fr = cd * dot(cd, cd) * uFilm.y;
-  vec4 c = vec4(texture2D(textureSampler, vUV + fr).r, texture2D(textureSampler, vUV).g, texture2D(textureSampler, vUV - fr).b, texture2D(textureSampler, vUV).a);
+  vec4 c0 = texture2D(textureSampler, vUV);
+  vec4 c = vec4(texture2D(textureSampler, vUV + fr).r, c0.g, texture2D(textureSampler, vUV - fr).b, c0.a);
   // shallow focus: sharp around the hero's line, the far air and the near foreground go soft (a disc of taps)
   float far = smoothstep(0.10, 0.62, uCine.z - vUV.y);
   float nea = smoothstep(0.22, 0.42, vUV.y - uCine.z) * 0.6;
@@ -67,30 +68,22 @@ void main(void) {
   if (soft > 0.02) {
     vec3 acc = c.rgb;
     float wsum = 1.0;
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 5; i++) {
       float fi = float(i) + 0.5;
       float a = fi * 2.39996;
-      vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / 8.0) * soft * 9.0;
+      vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / 5.0) * soft * 11.0;
       acc += texture2D(textureSampler, vUV + o * px).rgb;
       wsum += 1.0;
     }
     c.rgb = mix(c.rgb, acc / wsum, clamp(soft * 1.6, 0.0, 1.0));
-  }
-  // halation: bright edges bleed a warm glow, as film does
-  if (uCine.y > 0.001) {
-    vec3 hal = vec3(0.0);
-    for (int i = 0; i < 6; i++) {
-      float a = float(i) * 1.0472;
-      hal += max(texture2D(textureSampler, vUV + vec2(cos(a), sin(a)) * px * 14.0).rgb - vec3(0.72), vec3(0.0));
-    }
-    c.rgb += uCine.y * (hal / 6.0) * vec3(1.0, 0.62, 0.38) * 1.6;
   }
   vec3 ta = texture2D(textureSampler, vUV + vec2(-px.x, -px.y)).rgb;
   vec3 tb = texture2D(textureSampler, vUV + vec2(px.x, -px.y)).rgb;
   vec3 tc = texture2D(textureSampler, vUV + vec2(-px.x, px.y)).rgb;
   vec3 td = texture2D(textureSampler, vUV + vec2(px.x, px.y)).rgb;
   // unsharp mask (the high tier): the centre pushed away from the average of its four corners
-  c.rgb = max(c.rgb + uHue.z * (c.rgb - (ta + tb + tc + td) * 0.25), vec3(0.0));
+  vec3 avg4 = (ta + tb + tc + td) * 0.25;
+  c.rgb = max(c.rgb + uHue.z * (c.rgb - avg4) + uCine.y * max(avg4 - vec3(0.7), vec3(0.0)) * vec3(1.0, 0.62, 0.38) * 2.0, vec3(0.0)); // sharpen (high tier) and a trace of warm bleed from the bright neighbours
   c = vec4(c.r + uHue.x * max(c.g - c.r, 0.0), c.g, max(c.b - uHue.x * 0.5 * max(c.g - c.r, 0.0), 0.0), c.a);
   float l = luma(c.rgb);
   vec3 rgb = mix(vec3(l), c.rgb, uGrade.x);
@@ -164,35 +157,29 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   let px = uniforms.uPx;
   let cd = uv - vec2f(0.5);
   let fr = cd * dot(cd, cd) * uniforms.uFilm.y;
-  var c = vec4f(look(uv + fr).r, look(uv).g, look(uv - fr).b, look(uv).a);
+  let c0 = look(uv);
+  var c = vec4f(look(uv + fr).r, c0.g, look(uv - fr).b, c0.a);
   let far = smoothstep(0.10, 0.62, uniforms.uCine.z - uv.y);
   let nea = smoothstep(0.22, 0.42, uv.y - uniforms.uCine.z) * 0.6;
   let soft = uniforms.uFilm.z * max(far, nea);
   if (soft > 0.02) {
     var acc = c.rgb;
     var wsum = 1.0;
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < 5; i++) {
       let fi = f32(i) + 0.5;
       let a = fi * 2.39996;
-      let o = vec2f(cos(a), sin(a)) * sqrt(fi / 8.0) * soft * 9.0;
+      let o = vec2f(cos(a), sin(a)) * sqrt(fi / 5.0) * soft * 11.0;
       acc = acc + look(uv + o * px).rgb;
       wsum = wsum + 1.0;
     }
     c = vec4f(mix(c.rgb, acc / wsum, clamp(soft * 1.6, 0.0, 1.0)), c.a);
   }
-  if (uniforms.uCine.y > 0.001) {
-    var hal = vec3f(0.0);
-    for (var i = 0; i < 6; i++) {
-      let a = f32(i) * 1.0472;
-      hal = hal + max(look(uv + vec2f(cos(a), sin(a)) * px * 14.0).rgb - vec3f(0.72), vec3f(0.0));
-    }
-    c = vec4f(c.rgb + uniforms.uCine.y * (hal / 6.0) * vec3f(1.0, 0.62, 0.38) * 1.6, c.a);
-  }
   let ta = look(uv + vec2f(-px.x, -px.y)).rgb;
   let tb = look(uv + vec2f(px.x, -px.y)).rgb;
   let tc = look(uv + vec2f(-px.x, px.y)).rgb;
   let td = look(uv + vec2f(px.x, px.y)).rgb;
-  c = vec4f(max(c.rgb + uniforms.uHue.z * (c.rgb - (ta + tb + tc + td) * 0.25), vec3f(0.0)), c.a);
+  let avg4 = (ta + tb + tc + td) * 0.25;
+  c = vec4f(max(c.rgb + uniforms.uHue.z * (c.rgb - avg4) + uniforms.uCine.y * max(avg4 - vec3f(0.7), vec3f(0.0)) * vec3f(1.0, 0.62, 0.38) * 2.0, vec3f(0.0)), c.a);
   c = vec4f(c.r + uniforms.uHue.x * max(c.g - c.r, 0.0), c.g, max(c.b - uniforms.uHue.x * 0.5 * max(c.g - c.r, 0.0), 0.0), c.a);
   let l = luma(c.rgb);
   var rgb = mix(vec3f(l), c.rgb, uniforms.uGrade.x);
