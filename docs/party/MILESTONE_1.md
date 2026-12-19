@@ -1,0 +1,142 @@
+# Party game: thiết kế Mốc 1 (2026-12-19)
+
+Trạng thái: **bản đề xuất chờ duyệt**. Mọi con số trong tài liệu là giá trị khởi đầu để thử, chỉnh sau khi chơi thật. Nhánh làm việc: `party-game`. Bản MMO cũ nằm ở nhánh `archive/mmo-rpg` của cả hai repo.
+
+## 1. Mục tiêu và câu hỏi kiểm tra
+
+Một game chạy trên trình duyệt: 2–8 người vào chung một phòng bằng mã phòng, đẩy nhau trên một sàn đang sụp dần. Người đứng cuối cùng thắng ván.
+
+**Mốc 1 chỉ trả lời một câu: đẩy nhau trên sàn sụp với bạn bè có vui không?**
+
+Mốc 1 xong khi: ít nhất 4 người thật (hoặc 2 người thật cộng bot) chơi liền 10 ván mà không bị lỗi mạng nào làm hỏng ván, và có người tự muốn chơi tiếp.
+
+### Ngoài phạm vi Mốc 1 (không làm)
+- Nhiều mini-game, điểm cộng dồn nhiều ván, tùy biến nhân vật, bảng xếp hạng, tài khoản, lưu tiến trình.
+- Mạng ngoài LAN (đặt máy chủ công khai, NAT, TLS). Mốc 1 chạy máy chủ trên một máy trong mạng nội bộ.
+- Âm thanh phong phú, hiệu ứng điện ảnh, chất lượng đồ họa cao.
+- Di động và cảm ứng. Mốc 1 chỉ bàn phím (WASD, Space).
+
+## 2. Luật chơi: "Sàn sụp"
+
+- Đấu trường: lưới ô vuông, mỗi ô 2×2 m, khoảng 9×9 ô (cắt góc cho gần hình tròn, khoảng 60 ô), nổi trên khoảng trống.
+- Người chơi xuất hiện đều quanh rìa, quay vào trong.
+- **Sụp ô:** một ô bắt đầu rung 0,7 s sau khi có người đứng lên (đủ chạm chân), rồi rơi. Ô rơi không quay lại.
+- **Sụp ép buộc:** từ giây 40, mỗi 1,5 s thêm một ô ngẫu nhiên (ưu tiên ô ở rìa) rung và rơi, để ván không kéo dài vô tận.
+- **Đẩy (Space):** đẩy mạnh những người trong vòng 1,3 m phía trước mặt. Hồi 1,0 s. Đòn đẩy không gây sát thương, chỉ tạo xung lực.
+- **Loại:** rơi xuống dưới độ cao -4 m là bị loại, không hồi sinh trong ván.
+- **Thắng:** người cuối cùng còn trụ. Nếu hết 120 s mà còn nhiều người, ai đứng lâu hơn xếp trên, tính theo ai rơi sau. Hòa chỉ khi rơi cùng một tick.
+- Sau ván: bảng kết quả 5 s rồi tự sang ván mới trong cùng phòng. Người mới vào giữa ván làm khán giả cho tới ván sau.
+
+## 3. Điều khiển và chuyển động
+
+Phần quyết định cảm giác, nên tách thành hàm thuần `stepBody` dùng chung cho máy khách và máy chủ.
+
+| Thông số | Giá trị khởi đầu |
+|---|---|
+| Bán kính thân | 0,45 m |
+| Tốc độ tối đa | 5,5 m/s |
+| Tăng tốc | 28 m/s² |
+| Ma sát khi thả phím | 22 m/s² |
+| Xung lực đòn đẩy | 9 m/s cộng vào vận tốc người bị đẩy |
+| Va chạm thân thân | đàn hồi mềm, đẩy hai thân ra khỏi nhau, không cộng sát thương |
+| Trọng lực khi rơi | 22 m/s² |
+
+- Xoay thân về hướng chạy, tốc độ xoay giới hạn để thấy được quán tính.
+- Trên ô đang rung, người vẫn đi được cho tới khi ô rơi.
+- Không có nhảy ở Mốc 1.
+
+## 4. Camera và đồ họa
+
+- Camera cố định, nhìn chéo từ trên xuống (pitch khoảng 55°, fov khoảng 38°), khung hình lấy trọn đấu trường. Không xoay chuột, không khóa chuột, không va chạm camera. Mục đích: loại bỏ cả một nhóm lỗi camera, rung và chặn lạ đã gặp ở bản MMO.
+- Phong cách hoạt hình nhiều màu, mặt phẳng tô màu sáng, bóng đổ mềm đơn giản. Không film grain, không tia sáng, không SSAO, không độ phân giải thích ứng. Độ phân giải cố định theo cửa sổ.
+- Nhân vật: thân "đậu" (viên nang tròn) có mắt, dựng từ khối hình cơ bản trong Blender, một mesh dùng chung, nhuộm 8 màu khác nhau. **Không có bộ xương**: chuyển động bằng co giãn và nghiêng trong code (chạy thì nghiêng và nhún, bị đẩy thì méo, rơi thì xoay). Không tốn credit dịch vụ ngoài.
+- Ô sàn: khối hộp bo góc, ba màu xen kẽ, đổi màu và rung khi sắp sụp.
+
+## 5. Kiến trúc
+
+Làm package mới, không sửa chồng lên code RPG. Code RPG nằm yên cho tới khi bản mới chạy được, rồi dọn trên `party-game`.
+
+### starlight-world (monorepo)
+| Thư mục | Vai trò |
+|---|---|
+| `packages/party-sim` | Luật game thuần TypeScript: `stepBody`, va chạm, đòn đẩy, sụp ô, thắng thua, bộ sinh ngẫu nhiên có hạt giống. Không DOM, không socket, không `Date`, không `Math.random`. Dùng chung cho cả máy khách và máy chủ. |
+| `packages/party-net` | Giao thức và hàm phân tích tin nhắn, kiểu như `net-protocol` hiện có nhưng cho thời gian thực. Cổng duy nhất để nhận tin từ máy khách (`parseClientMessage`). |
+| `apps/party-web` | Máy khách: Babylon dựng cảnh, nhập phím, dự đoán, nội suy, HUD, sảnh chờ. Dùng lại `render-babylon` (engine, stage, clips nếu cần). |
+
+### starlight-game-server
+| Thư mục | Vai trò |
+|---|---|
+| `packages/party-server` | `PartyRoom`: vòng tick, nhận input, chạy `party-sim`, phát snapshot. Dùng lại vỏ WebSocket, mã phòng, reconnect và bot của `server-core` và `apps/server` nếu phù hợp. |
+
+Máy chủ lấy `party-sim` và `party-net` qua submodule `vendor/starlight-world` như hiện nay, nên mỗi lần đổi luật trong world phải đẩy PR world, bump submodule, rồi mới chạy máy chủ. Quy trình này giữ nguyên.
+
+## 6. Mạng thời gian thực
+
+Máy chủ có thẩm quyền. Máy khách không bao giờ quyết định vị trí hay ai bị loại.
+
+- **Tick mô phỏng cố định 30 Hz** (33,3 ms) trên máy chủ. Mô phỏng chỉ phụ thuộc số tick, không phụ thuộc đồng hồ máy.
+- **Input:** máy khách gửi `{seq, tick đoán, moveX, moveZ, shove}` mỗi khung hình, giới hạn 30 tin/giây. Máy chủ giữ input mới nhất của từng người cho mỗi tick. Thiếu input thì dùng lại input trước tối đa 5 tick, quá thì coi như thả phím.
+- **Snapshot:** máy chủ gửi 15 Hz (cứ 2 tick một lần), gồm số tick, vị trí, vận tốc, hướng của từng thân, trạng thái ô thay đổi, người còn sống, và `ackSeq` cuối cùng của từng người nhận.
+- **Dự đoán phía máy khách cho thân của chính mình:** chạy `stepBody` ngay khi bấm phím. Khi snapshot về, đặt lại theo máy chủ rồi chạy lại các input chưa được xác nhận (`seq > ackSeq`). Sai lệch nhỏ (dưới 0,15 m) được làm mượt trong 100 ms để không giật, sai lệch lớn thì nhảy thẳng.
+- **Người khác:** hiển thị chậm hơn thời gian thật khoảng 100 ms và nội suy giữa hai snapshot. Không dự đoán người khác ở Mốc 1.
+- **Đòn đẩy:** máy chủ quyết định. Máy khách chiếu hiệu ứng ngay (nhún, âm thanh) nhưng chuyển động của người bị đẩy chỉ đến từ snapshot.
+- **Kết nối:** vào phòng bằng mã 4 ký tự. Giữ cơ chế `resume` đã có để rớt mạng ngắn quay lại được cùng thân. Mất kết nối quá 5 s coi như rời phòng.
+- **Chống gian lận mức tối thiểu:** mọi tin nhắn qua `parseClientMessage`, giới hạn độ lớn và tần suất, giá trị di chuyển được kẹp về độ dài 1. LAN nên chưa cần hơn.
+
+### Tin nhắn dự kiến
+Máy khách gửi: `hello{v,name,resume?}`, `ready{on}`, `input{seq,mx,mz,shove}`, `ping{t}`.
+Máy chủ gửi: `welcome{playerId,tickHz,...}`, `lobby{players,ready}`, `roundStart{seed,arena,spawns,startTick}`, `snap{tick,ackSeq,bodies,tiles}`, `elim{id,tick}`, `roundEnd{order}`, `pong{t}`.
+
+## 7. Bot
+
+Bot chạy phía máy chủ, dùng cùng `party-sim`, để thử một mình với 8 thân:
+- Bot cơ bản: đi vào ô an toàn gần nhất khỏi rìa, tránh ô đang rung, đẩy người trong tầm nếu nó đang đứng gần rìa và không đang lùi.
+- Bot có độ trễ phản ứng ngẫu nhiên 150–400 ms để không quá hoàn hảo.
+- Dùng cho thử tải: 8 bot cộng 1 người trong 30 phút không lệch mô phỏng, không rò bộ nhớ.
+
+## 8. Kiểm thử
+
+Tự động (vitest, chạy trong CI):
+- `party-sim` **tái lập được**: cùng hạt giống và cùng chuỗi input cho cùng kết quả sau 3.600 tick, trên máy khách và máy chủ.
+- `stepBody`: tốc độ không vượt tối đa, ma sát dừng đúng, va chạm không xuyên nhau ở tốc độ cao nhất, đòn đẩy đúng hướng và đúng xung lực.
+- Sụp ô: ô rơi đúng 0,7 s sau lần chạm đầu, không rơi nếu không ai đứng.
+- Thắng thua: một người sống sót, hòa cùng tick, hết giờ.
+- Dự đoán và đối soát: với độ trễ giả lập 60 ms ± 30 ms và mất gói 2%, thân của mình không sai lệch quá 0,3 m so với máy chủ sau khi đối soát.
+- `parseClientMessage`: từ chối tin sai kiểu, quá lớn, quá nhanh.
+
+Thủ công (cần bạn):
+- Ít nhất 3 buổi chơi với 3–4 người thật, ghi lại những lúc "thấy sai" (bị đẩy mà không hiểu vì sao, ô sụp không đúng lúc, giật).
+
+## 9. Tiêu chí chấp nhận Mốc 1
+
+1. Mở trang, nhập tên, tạo phòng và nhận mã; người khác nhập mã vào được.
+2. Mọi người bấm sẵn sàng, sau đếm ngược 3 s ván bắt đầu.
+3. Chạy, đẩy, ô sụp, bị loại, thắng thua hoạt động đúng luật mục 2, trong ván 2–8 thân (người và bot).
+4. Dưới độ trễ 100 ms, thân của mình phản hồi phím trong dưới 1 khung hình (dự đoán), và không giật rõ.
+5. 10 ván liên tiếp không lỗi, kết thúc đúng, không treo phòng.
+6. Máy trung bình đạt 60 fps ổn định với 8 thân (độ phân giải cố định, không điều chỉnh tự động).
+7. Toàn bộ test tự động ở mục 8 qua, typecheck sạch.
+
+## 10. Thứ tự làm việc
+
+1. Khung `party-sim`: kiểu dữ liệu, `stepBody`, ô sàn, hạt giống. Test tái lập.
+2. Đồ họa tối thiểu cục bộ: đấu trường, thân đậu, camera cố định, chạy một mình trên máy (không mạng). **Điểm dừng 1: bạn chơi thử cảm giác chạy.**
+3. Đòn đẩy, va chạm, ô sụp, luật thắng thua, bot cơ bản, chơi cục bộ với bot. **Điểm dừng 2: bạn chơi thử đẩy nhau với bot.**
+4. `party-net` và `PartyRoom`: sảnh, tick, input, snapshot. Máy khách nối mạng với nội suy.
+5. Dự đoán và đối soát, thử với độ trễ giả lập.
+6. Thử với người thật, ghi các điểm lỗi, chỉnh thông số. **Điểm dừng 3: câu hỏi chính của Mốc 1.**
+
+Mỗi bước là một PR nhỏ vào `party-game`, kèm test. Các điểm dừng là chỗ chỉ bạn chơi mới trả lời được, và có thể làm đổi thông số hoặc luật.
+
+## 11. Rủi ro
+
+- **Cảm giác điều khiển:** nếu chạy và đẩy không vui, kéo dài chỉnh thông số. Vì vậy điểm dừng 1 và 2 nằm trước khi làm mạng.
+- **Mạng ngoài LAN:** chưa giải quyết. Chơi từ xa cần máy chủ công khai và đặt ở nơi mọi người truy cập được. Là việc của một mốc sau.
+- **Tab bị ẩn:** trình duyệt hạn chế tần suất chạy khi tab bị ẩn. Cần xử lý: tab ẩn quá 5 s thì máy chủ coi như mất kết nối.
+- **Dung lượng code cũ:** hai bản code cùng nằm trong một repo cho tới khi dọn, dễ nhầm. Quy ước: mọi thứ mới nằm dưới tiền tố `party-`.
+
+## 12. Cần bạn xác nhận
+
+1. Chế độ chơi: chỉ ván tự do cho phòng 2–8 người, hay có chế độ "đấu 1 mình với bot" làm sảnh khởi đầu?
+2. Tên game (tạm gọi là "Sàn sụp" cho đến khi có tên khác).
+3. Đòn đẩy dùng Space (có thể đổi sang chuột trái).
