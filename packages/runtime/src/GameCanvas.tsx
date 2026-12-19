@@ -11,7 +11,7 @@ import { Scene3D } from './world3d/scene';
 import { ELEV_PX, setElevation, setViewAngle, setZoom, setViewPivot } from '@starlight/sim/world/iso';
 import { isoProjection } from './view';
 import { CAMERA_MODE_KEY, cameraMode, cameraModeFrom, mouseSens, setCameraMode } from './camera';
-import { easeAngle, headingDir, nextLockTarget, yawLooking } from './thirdPerson';
+import { easeAngle, headingDir, keysToTile, nextLockTarget, yawLooking } from './thirdPerson';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
 import { footprint as footprintOf } from '@starlight/sim/building';
@@ -278,6 +278,15 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       if (reason !== fail.reason || now - fail.at > 900) renderer.floatText(reason, '#ff9f8a', player);
       fail = { id, reason, at: now };
     };
+    /**
+     * Screen-aligned key steps (up is (-1,-1), right is (+1,-1)) turned into a tile direction for the view in use. The iso view turns by
+     * its own angle; the 3D camera by its yaw, so W walks the way the camera looks, S the way it came from, A and D to its sides.
+     */
+    const unrotateKeys = (a: number, b: number): Vec2 => {
+      const f = cameraMode() === '3d' ? renderer.scene3d?.cameraForward() : null;
+      if (!f) return isoProjection.unrotateDelta(a, b);
+      return keysToTile(f, a, b);
+    };
     /** The direction the player is heading or facing, as a tile vector. */
     const heading = (): Vec2 => {
       const keys = keysRef.current;
@@ -287,7 +296,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       if (keys.has('s') || keys.has('arrowdown')) (kx += 1), (ky += 1);
       if (keys.has('a') || keys.has('arrowleft')) (kx -= 1), (ky += 1);
       if (keys.has('d') || keys.has('arrowright')) (kx += 1), (ky -= 1);
-      ({ x: kx, y: ky } = isoProjection.unrotateDelta(kx, ky));
+      ({ x: kx, y: ky } = unrotateKeys(kx, ky));
       if (kx || ky) return { x: kx, y: ky };
       return { x: dir.x || 1, y: dir.y || 1 };
     };
@@ -938,7 +947,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
         },
         moveCursor: (dxIn, dyIn) => {
           // The arrow keys are screen-aligned: turn them into tile steps for the current view.
-          const r = isoProjection.unrotateDelta(dxIn, dyIn);
+          const r = unrotateKeys(dxIn, dyIn);
           const dx = Math.round(r.x);
           const dy = Math.round(r.y);
           kbMode = true;
@@ -1698,7 +1707,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       if (keys.has('s') || keys.has('arrowdown')) (kx += 1), (ky += 1);
       if (keys.has('a') || keys.has('arrowleft')) (kx -= 1), (ky += 1);
       if (keys.has('d') || keys.has('arrowright')) (kx += 1), (ky -= 1);
-      ({ x: kx, y: ky } = isoProjection.unrotateDelta(kx, ky));
+      ({ x: kx, y: ky } = unrotateKeys(kx, ky));
 
       if (kx || ky || (!player.path.length && (vel.x || vel.y))) {
         if (kx || ky) {

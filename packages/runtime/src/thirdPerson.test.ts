@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAM3D, PerspectiveProjection } from './perspective';
-import { easeAngle, headingDir, nextLockTarget, shortestTurn, yawLooking } from './thirdPerson';
+import { easeAngle, headingDir, keysToTile, nextLockTarget, shortestTurn, yawLooking } from './thirdPerson';
 
 describe('yawLooking', () => {
   it('points the camera along the given tile direction', () => {
@@ -69,5 +69,30 @@ describe('nextLockTarget', () => {
   });
   it('starts again when the locked one is no longer a candidate', () => {
     expect(nextLockTarget(me, fwd, [front], 10, far)).toBe(front);
+  });
+});
+
+describe('keysToTile', () => {
+  it('walks the way the camera looks at any yaw, and matches the 2.5D mapping at the default view', () => {
+    const p = new PerspectiveProjection();
+    for (const yaw of [CAM3D.yaw, 0.3, 2.1, -1.7, 4]) {
+      p.rotateYaw(yaw - CAM3D.yaw);
+      const f = p.forward();
+      const w = keysToTile(f, -1, -1);
+      expect(w.x).toBeCloseTo(f.x, 6);
+      expect(w.y).toBeCloseTo(f.y, 6);
+      const s = keysToTile(f, 1, 1);
+      expect(s.x).toBeCloseTo(-f.x, 6);
+      expect(s.y).toBeCloseTo(-f.y, 6);
+      // D is the camera's right: facing (fx, fy) on a y-down map, right is (-fy, fx)... checked against the default view below
+      const d = keysToTile(f, 1, -1);
+      expect(Math.hypot(d.x, d.y)).toBeCloseTo(1, 6);
+      expect(d.x * f.x + d.y * f.y).toBeCloseTo(0, 6);
+      p.rotateYaw(CAM3D.yaw - yaw);
+    }
+    const f0 = p.forward();
+    const d0 = keysToTile(f0, 1, -1);
+    expect(d0.x).toBeCloseTo(Math.SQRT1_2, 6);
+    expect(d0.y).toBeCloseTo(-Math.SQRT1_2, 6);
   });
 });
