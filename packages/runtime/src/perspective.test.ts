@@ -112,4 +112,24 @@ describe('PerspectiveProjection', () => {
     for (let i = 0; i < 400; i++) p.follow(10, 20, 0.05);
     expect(p.distance).toBeCloseTo(open, 1);
   });
+  it('never pumps: walking past a wall edge changes the distance gently, every frame', () => {
+    const p = make();
+    p.solid = (x, z) => z > 22 && x > 12 && x < 16; // a wall block the camera's ray clips as the hero passes
+    p.follow(10, 20, 1);
+    let prev = p.distance;
+    let worst = 0;
+    let flips = 0;
+    let dir = 0;
+    for (let i = 0; i < 600; i++) {
+      p.follow(8 + i * 0.02, 20, 1 / 60);
+      const d = p.distance - prev;
+      worst = Math.max(worst, Math.abs(d));
+      const s = Math.abs(d) > 1e-4 ? Math.sign(d) : 0;
+      if (s && dir && s !== dir) flips++;
+      if (s) dir = s;
+      prev = p.distance;
+    }
+    expect(worst).toBeLessThan(0.12);
+    expect(flips).toBeLessThanOrEqual(4);
+  });
 });
