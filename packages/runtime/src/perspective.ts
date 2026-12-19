@@ -84,7 +84,7 @@ export class PerspectiveProjection implements ViewProjection {
       this.snap(x, y);
       return;
     }
-    const k = smooth(dt, 7);
+    const k = smooth(dt, 18); // tight: a loose follow made the hero drift up and back down the screen at every start and stop, which feels like zooming
     this.targetX += (x - this.targetX) * k;
     this.targetY += (y - this.targetY) * k;
     const a = smooth(dt, 10);
