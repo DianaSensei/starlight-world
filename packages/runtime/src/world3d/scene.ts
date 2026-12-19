@@ -265,6 +265,15 @@ export class Scene3D {
   private weatherWant: GroundWeatherTarget = { wet: 0, snow: 0, sun: 0 };
   private skyState = { cover: 0.25, storm: (_x: number, _z: number): number => 0 };
   private lastRender = 0;
+  /** Adaptive resolution: the draw size shrinks a step when frames stay slow (the GPU is the limit) and grows back when there is room. */
+  private readonly scaleSteps = [1, 0.82, 0.67, 0.55];
+  private scaleStep = 0;
+  private frameEma = 0;
+  private slowFor = 0;
+  private fastFor = 0;
+  private probe: { before: number; at: number } | null = null;
+  private noGainUntil = 0;
+  private noUpUntil = 0;
   private post: Post | null = null;
   /** Light from the whole sky, following the time of day (null while switched off). */
   private skyLight: SkyLight | null = null;
@@ -1093,6 +1102,7 @@ export class Scene3D {
     const now = performance.now();
     const dtW = this.lastRender ? Math.min(0.1, (now - this.lastRender) / 1000) : 0;
     this.lastRender = now;
+    this.adaptScale(dtW);
     let tx = txIn;
     let ty = tyIn;
     if (this.persp) {
@@ -1303,10 +1313,42 @@ export class Scene3D {
   resize(): void {
     const host = this.canvas.parentElement;
     if (host) {
-      const r = scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1, qualityProfile());
+      const r = Math.max(0.75, scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1, qualityProfile()) * this.scaleSteps[this.scaleStep]);
       this.stage.engine.setHardwareScalingLevel(1 / r);
     }
     this.stage.engine.resize();
+  }
+
+  /** Watches the frame interval and moves the draw size one step down or up (call once a frame with the seconds since the last one). */
+  private adaptScale(dt: number): void {
+    if (dt <= 0 || dt > 0.25 || document.hidden) return;
+    const now = performance.now();
+    this.frameEma = this.frameEma ? this.frameEma + (dt - this.frameEma) * Math.min(1, dt * 3) : dt;
+    if (this.probe && now - this.probe.at > 2500) {
+      // a step down that did not make frames arrive faster is not the GPU's doing: undo it and do not try again for a minute
+      if (this.frameEma > this.probe.before * 0.92 && this.scaleStep > 0) {
+        this.scaleStep--;
+        this.noGainUntil = now + 60_000;
+        this.resize();
+      }
+      this.probe = null;
+      this.slowFor = this.fastFor = 0;
+      return;
+    }
+    if (this.probe) return;
+    this.slowFor = this.frameEma > 0.0178 ? this.slowFor + dt : 0;
+    this.fastFor = this.frameEma < 0.0168 ? this.fastFor + dt : 0; // locked at 60 Hz it never reads lower, so only a long steady run earns a step back up
+    if (this.slowFor > 1.2 && this.scaleStep < this.scaleSteps.length - 1 && now > this.noGainUntil) {
+      this.probe = { before: this.frameEma, at: now };
+      this.scaleStep++;
+      this.noUpUntil = now + 90_000; // having been too slow, stay down a while
+      this.slowFor = 0;
+      this.resize();
+    } else if (this.fastFor > 12 && this.scaleStep > 0 && now > this.noUpUntil) {
+      this.scaleStep--;
+      this.fastFor = 0;
+      this.resize();
+    }
   }
 
   destroy(): void {
