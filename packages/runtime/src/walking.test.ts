@@ -8,15 +8,14 @@ const tree = W.props.find((p) => p.id === 'tree-4')!;
 
 describe('a walker has width', () => {
   it('is kept a body radius off a thin trunk, not off its whole square', () => {
-    expect(W.trunks?.has(tree.y * W.width + tree.x)).toBe(true);
+    expect(W.posts?.has(tree.y * W.width + tree.x)).toBe(true);
     const p = { x: tree.x + 0.4, y: tree.y };
     expect(pushOut(W, p)).toBe(true);
     expect(p.x).toBeCloseTo(tree.x + 0.3 + BODY_RADIUS);
     expect(p.y).toBe(tree.y);
     // a spot inside the trunk's square but clear of the post is left alone
-    const q = { x: tree.x + 0.6, y: tree.y + 0.6 };
-    expect(movable(W, Math.round(q.x), Math.round(q.y))).toBe(true);
-    expect(pushOut(W, q)).toBe(false);
+    const spots = [[0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]].map(([a, b]) => ({ x: tree.x + a, y: tree.y + b }));
+    expect(spots.some((q) => movable(W, Math.round(q.x), Math.round(q.y)) && !pushOut(W, q))).toBe(true);
   });
   it('leaves open ground alone, and still keeps off square walls', () => {
     const q = { x: tree.x + 3, y: tree.y };

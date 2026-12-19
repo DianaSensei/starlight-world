@@ -87,8 +87,8 @@ export interface World {
   spawn: Vec2;
   /** blocked[y][x] — props. NPCs walk around and do not block. */
   blocked: boolean[][];
-  /** Tiles whose solid part is a small round trunk, not the whole square (index y * width + x → radius in tiles). */
-  trunks?: Map<number, number>;
+  /** Solid tiles whose obstacle is only small round posts (trunks, rocks, decor), not the whole square: index y * width + x → posts touching it. */
+  posts?: Map<number, Post[]>;
   /** Shared resource nodes (trees, rocks); their stock lives in the village state. */
   nodes: NodeSpot[];
   stations: StationSpot[];
@@ -354,7 +354,7 @@ export function buildVillage(): World {
   const world: World = { width, height, ground, props, npcs, loot, spawn: { x: 12, y: 14 }, blocked, nodes, stations, parcels: PARCELS, beacon: { x: 12, y: 9 }, board: { x: 11, y: 15 }, ponds, gates, openStage: 0, places: [{ id: 'camp', x: 35.5, y: 6, r: 2.2 }, ...CONTENT.world.landmarks.map((l) => ({ id: l.id, x: l.center[0], y: l.center[1], r: l.r }))], wildsX: 28, structures: [], structSig: '', regionAt: gen.regionAt, regions: CONTENT.world.regions.map((r) => ({ id: r.id, name: r.name, area: r.area, stage: r.stage })) };
   wadeShallows(world);
   sealPockets(world);
-  world.trunks = roundTrunks(world);
+  world.posts = buildPosts(world);
   return world;
 }
 
@@ -425,32 +425,69 @@ export function doorsteps(p: Prop): Vec2[] {
   return out;
 }
 
-/** Radius (tiles) of the solid part of a one-tile prop: a trunk is a thin post, not a square wall. */
-const TRUNK_RADIUS: Partial<Record<PropKind, number>> = { tree: 0.3, deadtree: 0.26, bush: 0.34 };
-
-/** Which solid tiles are only a round trunk (a lone tree, dead tree or bush: nothing else on the tile). */
-function roundTrunks(world: World): Map<number, number> {
-  const out = new Map<number, number>();
-  const decor = new Set(decorTiles().map((t) => t.y * world.width + t.x));
-  const count = new Map<number, number>();
-  for (const p of world.props) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) count.set(y * world.width + x, (count.get(y * world.width + x) ?? 0) + 1);
-  for (const p of world.props) {
-    const r = TRUNK_RADIUS[p.kind];
-    if (!r || p.w !== 1 || p.h !== 1 || p.hidden) continue;
-    const k = p.y * world.width + p.x;
-    if (count.get(k) !== 1 || decor.has(k) || world.ground[p.y]?.[p.x] === 'water' || !world.blocked[p.y]?.[p.x]) continue;
-    if (MARKET_COUNTER.y === p.y && (MARKET_COUNTER.x as readonly number[]).includes(p.x)) continue;
-    out.set(k, r);
-  }
-  return out;
+/** A solid round post in world coordinates (tile k is centred on k). */
+export interface Post {
+  x: number;
+  y: number;
+  r: number;
 }
 
-/** Whether a walking body may be on this tile: open ground, or a tile whose only obstacle is a thin trunk (pushOut keeps the body off it). */
+/** Radius (tiles) of the solid part of a one-tile prop: a trunk or a stone is a post, not a square wall. */
+const POST_RADIUS: Partial<Record<PropKind, number>> = { tree: 0.3, deadtree: 0.26, bush: 0.34, rock: 0.42, ore: 0.38, grain: 0.3 };
+
+/**
+ * The solid tiles whose only obstacles are round posts (a lone tree, rock, bush or set-dressing piece): the body keeps its
+ * radius off each post instead of off the whole square, so it can pass between and close to them. Tiles with a wall, a
+ * building, water or the stall counter on them stay square.
+ */
+function buildPosts(world: World): Map<number, Post[]> {
+  const { width: W, height: H } = world;
+  const posts = new Map<number, Post[]>();
+  const square = new Set<number>();
+  const add = (x: number, y: number, post: Post): void => {
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const k = y * W + x;
+    const list = posts.get(k);
+    if (list) list.push(post);
+    else posts.set(k, [post]);
+  };
+  for (const p of world.props) {
+    if (p.hidden) continue;
+    const r = POST_RADIUS[p.kind];
+    if (r && p.w === 1 && p.h === 1) add(p.x, p.y, { x: p.x, y: p.y, r });
+    else for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) square.add(y * W + x);
+  }
+  for (const d of decorTiles()) add(d.x, d.y, { x: d.cx - 0.5, y: d.cz - 0.5, r: d.r });
+  for (const x of MARKET_COUNTER.x) square.add(MARKET_COUNTER.y * W + x);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (world.ground[y][x] === 'water') square.add(y * W + x);
+  for (const k of square) posts.delete(k);
+  for (const k of [...posts.keys()]) if (!world.blocked[Math.floor(k / W)][k % W]) posts.delete(k);
+  return posts;
+}
+
+/** Whether a walking body may be on this tile: open ground, or a tile whose only obstacles are posts (pushOut keeps the body off them). */
 export function movable(world: World, x: number, y: number): boolean {
   if (walkable(world, x, y)) return true;
-  if (!(x >= 0 && y >= 0 && x < world.width && y < world.height) || !world.trunks?.has(y * world.width + x)) return false;
+  if (!(x >= 0 && y >= 0 && x < world.width && y < world.height) || !world.posts?.has(y * world.width + x)) return false;
   const g = gateAt(world, x, y);
   return !g || world.openStage >= g.stage;
+}
+
+/** Whether a body of radius `pad` standing at (x, y) clears every post and wall. */
+function clearAt(world: World, x: number, y: number, pad: number): boolean {
+  if (!movable(world, Math.round(x), Math.round(y))) return false;
+  const posts = world.posts;
+  if (!posts) return true;
+  const cx = Math.round(x);
+  const cy = Math.round(y);
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const tx = cx + dx;
+    const ty = cy + dy;
+    const list = posts.get(ty * world.width + tx);
+    if (!list || !world.blocked[ty]?.[tx]) continue;
+    for (const q of list) if (Math.hypot(x - q.x, y - q.y) < q.r + pad) return false;
+  }
+  return true;
 }
 
 export function walkable(world: World, x: number, y: number): boolean {
@@ -472,24 +509,10 @@ export function pushOut(world: World, body: Vec2, r = BODY_RADIUS): boolean {
   if (!movable(world, cx, cy)) return false;
   let moved = false;
   // Sides first, then corners: a flat wall is left straight out, not knocked sideways by its next tile.
-  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const tx = cx + dx;
     const ty = cy + dy;
     if (walkable(world, tx, ty)) continue;
-    const trunk = world.trunks?.get(ty * world.width + tx);
-    if (trunk !== undefined && world.blocked[ty]?.[tx]) {
-      // A thin trunk: the body keeps its radius off the post, and slides round it.
-      const ox = body.x - tx;
-      const oy = body.y - ty;
-      const d = Math.hypot(ox, oy);
-      const reach = r + trunk;
-      if (d >= reach) continue;
-      const [ux, uy] = d < 1e-6 ? [1, 0] : [ox / d, oy / d];
-      body.x = tx + ux * reach;
-      body.y = ty + uy * reach;
-      moved = true;
-      continue;
-    }
     if (!dx && !dy) continue;
     const ox = body.x - Math.min(Math.max(body.x, tx - 0.5), tx + 0.5);
     const oy = body.y - Math.min(Math.max(body.y, ty - 0.5), ty + 0.5);
@@ -498,6 +521,27 @@ export function pushOut(world: World, body: Vec2, r = BODY_RADIUS): boolean {
     body.x += (ox / d) * (r - d);
     body.y += (oy / d) * (r - d);
     moved = true;
+  }
+  // Round posts: keep the body's radius off each, and slide round it.
+  const posts = world.posts;
+  if (posts) {
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const tx = cx + dx;
+      const ty = cy + dy;
+      const list = posts.get(ty * world.width + tx);
+      if (!list || !world.blocked[ty]?.[tx]) continue;
+      for (const q of list) {
+        const ox = body.x - q.x;
+        const oy = body.y - q.y;
+        const d = Math.hypot(ox, oy);
+        const reach = r + q.r;
+        if (d >= reach) continue;
+        const [ux, uy] = d < 1e-6 ? [1, 0] : [ox / d, oy / d];
+        body.x = q.x + ux * reach;
+        body.y = q.y + uy * reach;
+        moved = true;
+      }
+    }
   }
   return moved;
 }
@@ -568,7 +612,8 @@ export function lineClear(world: World, x0: number, y0: number, x1: number, y1: 
   for (let i = 0; i <= n; i++) {
     const x = x0 + (dx * i) / n;
     const y = y0 + (dy * i) / n;
-    if (!walkable(world, Math.round(x), Math.round(y)) || !walkable(world, Math.round(x + nx), Math.round(y + ny)) || !walkable(world, Math.round(x - nx), Math.round(y - ny))) return false;
+    // The line itself keeps off posts; its flanks only have to stay on open or post-only tiles (the body slides the last bit).
+    if (!clearAt(world, x, y, 0.1) || !movable(world, Math.round(x + nx), Math.round(y + ny)) || !movable(world, Math.round(x - nx), Math.round(y - ny))) return false;
   }
   return true;
 }
