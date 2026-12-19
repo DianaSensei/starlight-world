@@ -247,6 +247,8 @@ function shadowOf(p: { kind: string; id?: string }): { rx: number; ry: number; d
   return undefined;
 }
 
+const SHOW_BLOCKED = typeof location !== 'undefined' && new URLSearchParams(location.search).get('debug') === 'blocked';
+
 export class Renderer {
   scale = 1;
   readonly particles = new ParticlePool(700);
@@ -733,6 +735,20 @@ export class Renderer {
     if (st.farm) this.drawPlot(ctx, X, Y, st.farm.village, st.farm.content);
 
     // 2. Ground-level overlays: hover tile, move target, dust.
+    if (SHOW_BLOCKED) {
+      // ?debug=blocked: every solid tile near the hero, so what you cannot walk onto can be compared with what you see.
+      const px = Math.round(st.player.x);
+      const py = Math.round(st.player.y);
+      ctx.fillStyle = 'rgba(255,60,60,0.28)';
+      for (let y = py - 14; y <= py + 14; y++) for (let x = px - 14; x <= px + 14; x++) {
+        if (!st.world.blocked[y]?.[x]) continue;
+        const pts = this.footprint(x, y, 1);
+        ctx.beginPath();
+        pts.forEach((q, i) => (i ? ctx.lineTo(X(q.x), Y(q.y)) : ctx.moveTo(X(q.x), Y(q.y))));
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
     if (st.hover) {
       // A building or fixture is a whole thing: show all of its footprint as what will open, not one tile of it.
       const { x, y } = st.hover;
