@@ -87,6 +87,47 @@ Máy chủ có thẩm quyền. Máy khách không bao giờ quyết định vị
 Máy khách gửi: `hello{v,name,resume?}`, `ready{on}`, `input{seq,mx,mz,shove}`, `ping{t}`.
 Máy chủ gửi: `welcome{playerId,tickHz,...}`, `lobby{players,ready}`, `roundStart{seed,arena,spawns,startTick}`, `snap{tick,ackSeq,bodies,tiles}`, `elim{id,tick}`, `roundEnd{order}`, `pong{t}`.
 
+## 6b. Độ bền và công bằng của mạng (yêu cầu cứng của Mốc 1)
+
+WebSocket chạy trên TCP: mất gói không "mất" dữ liệu mà làm **đứng hình rồi dồn một loạt tin cùng lúc**. Thiết kế phải chịu được kiểu hỏng đó, không chỉ đường mạng đẹp.
+
+### Nguyên tắc
+1. **Máy chủ là đồng hồ.** Mọi thứ tính theo số tick của máy chủ, không theo giờ máy khách.
+2. **Snapshot đầy đủ, không có delta.** Mỗi snapshot (khoảng 300 byte với 8 thân và 60 ô) mô tả toàn bộ trạng thái, nên mất hay trễ một cái không làm hỏng cái sau, và không cần cơ chế "xin gửi lại".
+3. **Input gắn số tick và số thứ tự, gửi kèm vài input gần nhất.** Máy chủ giữ bộ đệm 2–3 tick để jitter nhỏ không đổi kết quả. Input đến muộn quá thì bỏ, input thiếu thì dùng lại cái trước (tối đa 5 tick, sau đó coi như thả phím).
+4. **Công bằng ping khi đẩy:** máy chủ kiểm tra đòn đẩy theo vị trí các thân ở thời điểm người đẩy đang thấy (tua lại tối đa 200 ms bằng bộ nhớ lịch sử vị trí), chỉ tua phần xét trúng, không tua vật lý. Người ping cao vẫn đẩy trúng cái mình thấy, nhưng không quá 200 ms ưu đãi.
+5. **Độ trễ hiển thị tự thích nghi:** máy khách vẽ chậm hơn máy chủ 2 chu kỳ snapshot cộng biên jitter đo được; khi mạng đứng hình, thân người khác ngoại suy tối đa 200 ms rồi đứng yên, không phóng đi lung tung.
+6. **Mọi tin từ máy khách đi qua `parseClientMessage`**: kiểm kiểu, độ lớn, tần suất, kẹp giá trị.
+
+### Tình huống phải xử lý và cách kiểm
+| Tình huống | Hành vi đúng | Kiểm bằng |
+|---|---|---|
+| Trễ cao (200 ms) hoặc jitter lớn | Ván vẫn công bằng, thân của mình vẫn phản hồi ngay (dự đoán) | Mô phỏng mạng trong test |
+| Mất gói / đứng hình 1–2 s rồi dồn tin | Không giật ngược quá 0,3 m, không phá luật | Mô phỏng mạng |
+| Tin đến sai thứ tự hoặc lặp | Bỏ tin cũ, không áp dụng hai lần | Mô phỏng mạng |
+| Rớt kết nối ngắn (dưới 5 s) | Quay lại đúng thân bằng mã `resume`, nhận snapshot đầy đủ | Test phòng |
+| Rớt kết nối lâu | Thân bị coi như rời phòng, ván tiếp tục, người kia thấy rõ | Test phòng |
+| Tab bị ẩn / máy ngủ | Gửi tín hiệu "vắng mặt"; quá 5 s thì như rời phòng | Test + thử tay |
+| Vào phòng giữa ván | Làm khán giả, vào chơi từ ván sau | Test phòng |
+| Chủ phòng/máy chủ sập | Máy khách báo "mất kết nối" và tự thử lại, không treo | Thử tay |
+| Hai người cùng đẩy, cùng rơi một tick | Kết quả như luật (cùng hạng), giống nhau ở mọi máy | Test mô phỏng |
+| Đồng hồ máy lệch | Không ảnh hưởng, vì dùng tick của máy chủ | Test |
+| Máy khách gửi tin dị dạng hoặc dồn dập | Bị chặn hoặc ngắt, máy chủ không đổ | Test `parseClientMessage` |
+
+### Công cụ kiểm thử cần làm trước khi làm tính năng
+Một **bộ mô phỏng mạng** nằm giữa máy khách và máy chủ trong test, điều chỉnh được: độ trễ, jitter, tỷ lệ mất (mất gói TCP biểu hiện thành đứng hình rồi dồn), đảo thứ tự, lặp, ngắt kết nối. Mọi tình huống trên chạy tự động, lặp lại được với hạt giống, trong CI.
+
+**Bất biến phải đúng trong mọi kịch bản:**
+- Sau khi mạng ổn lại, trạng thái hiển thị của máy khách hội tụ về máy chủ (lệch không quá 0,15 m sau 1 s).
+- Cùng input đến máy chủ thì cùng kết quả ván, bất kể thời điểm đến trong cửa sổ cho phép.
+- Không có ván nào kẹt vĩnh viễn, không có thân "ma", không có người bị loại khác nhau giữa các máy.
+- Tỷ lệ thắng theo vị trí xuất phát nằm trong sai số (đã có phép đo bằng bot: 400 ván mỗi cỡ, chưa thấy lệch).
+
+### Cân bằng
+- Phép đo vị trí xuất phát bằng bot làm thành test hồi quy (cho phép sai số theo số ván).
+- Khi đổi thông số (đẩy, ma sát, thời gian ô), chạy lại bot đo độ dài ván và tỷ lệ thắng theo vị trí.
+- Cân bằng giữa người ping khác nhau đo bằng bộ mô phỏng mạng: hai bot cùng trình độ, một bên ping 20 ms và một bên 200 ms, tỷ lệ thắng không được lệch quá mức đã chọn (đề xuất: không dưới 40% cho bên ping cao).
+
 ## 7. Bot
 
 Bot chạy phía máy chủ, dùng cùng `party-sim`, để thử một mình với 8 thân:
