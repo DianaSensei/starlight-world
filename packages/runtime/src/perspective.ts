@@ -18,10 +18,10 @@ import { easeAngle } from './thirdPerson';
 const PROBE = new Vector3();
 
 export const CAM3D = {
-  fov: 1.0,
+  fov: 0.85,
   yaw: Math.PI / 4,
   pitch: 0.42,
-  distance: 8.5,
+  distance: 10,
   /** The camera aims this far above the ground under the hero (about shoulder height), so the hero stands in the lower third. */
   lift: 1.2,
   pitchMin: 0.08,

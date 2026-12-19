@@ -46,7 +46,7 @@ import { Farm3D } from './farm';
 import { GroundWeather, type GroundWeatherTarget } from './weather';
 import { SurfaceWeather } from './surface';
 import { Sky3D } from './sky';
-import { createPost, type ExtrasLevel, type Post } from '@starlight/render-babylon/post';
+import { createPost, FILM, type ExtrasLevel, type Post } from '@starlight/render-babylon/post';
 import { SkyLight, iblFromQuery } from '@starlight/render-babylon/skyLight';
 import { Character3D } from './character';
 import type { Anim } from '../anim';
@@ -436,6 +436,8 @@ export class Scene3D {
           shafts: profile.shafts && ask.get('shafts') !== 'off' ? { shadows: stage.shadows, sun: stage.sun } : null,
         });
       }
+      // the film look belongs to the 3D view (the 2.5D picture is an isometric diorama): ?film=off compares without it
+      if (cameraMode() === '3d' && ask.get('film') !== 'off') s.post?.setFilm(FILM);
       s.forceExtras(profile.extras);
       sliceStart = performance.now();
       await pause(true);
