@@ -128,8 +128,8 @@ void main(void) {
   }
   float d = distance(vUV, vec2(0.5, 0.52));
   rgb *= 1.0 - uGrade.w * smoothstep(0.35, 0.85, d);
-  // grain: finer in the lights than in the shadows, moving every frame
-  rgb += (hash12(vUV / px + fract(uMote.x * 7.13) * 91.7) - 0.5) * uFilm.x * (1.0 - 0.5 * luma(rgb));
+  // grain: finer in the lights than in the shadows, re-drawn only eight times a second (every frame it reads as flicker)
+  rgb += (hash12(vUV / px + fract(floor(uMote.x * 8.0) * 0.713) * 91.7) - 0.5) * uFilm.x * (1.0 - 0.5 * luma(rgb));
   float edge = min(vUV.y, 1.0 - vUV.y);
   rgb *= step(uCine.x, edge);
   gl_FragColor = vec4(max(rgb, vec3(0.0)), c.a);
@@ -221,7 +221,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   }
   let d = distance(uv, vec2f(0.5, 0.52));
   rgb = rgb * (1.0 - uniforms.uGrade.w * smoothstep(0.35, 0.85, d));
-  rgb = rgb + (hash12(uv / px + fract(uniforms.uMote.x * 7.13) * 91.7) - 0.5) * uniforms.uFilm.x * (1.0 - 0.5 * luma(rgb));
+  rgb = rgb + (hash12(uv / px + fract(floor(uniforms.uMote.x * 8.0) * 0.713) * 91.7) - 0.5) * uniforms.uFilm.x * (1.0 - 0.5 * luma(rgb));
   let edge = min(uv.y, 1.0 - uv.y);
   rgb = rgb * step(uniforms.uCine.x, edge);
   fragmentOutputs.color = vec4f(max(rgb, vec3f(0.0)), c.a);
@@ -249,7 +249,7 @@ export interface FilmLook {
   focusLine: number;
 }
 
-export const FILM: FilmLook = { grain: 0.03, fringe: 0.007, focus: 0.4, tone: 0.022, halation: 0.35, bars: 0, focusLine: 0.62 };
+export const FILM: FilmLook = { grain: 0.012, fringe: 0.007, focus: 0.4, tone: 0.022, halation: 0.35, bars: 0, focusLine: 0.62 };
 
 export interface Post {
   /** Switches the costly extras on or off by level. */
