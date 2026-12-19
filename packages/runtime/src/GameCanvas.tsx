@@ -83,6 +83,10 @@ export interface GameFx {
   /** Gives the mouse back (a window opened): the pointer is freed, the mouse-look stays switched on for later. */
   /** A window is open (true) or closed (false): while open the mouse is a plain cursor. */
   setUiOpen(open: boolean): void;
+  /** The 3D view is loaded and the mouse can be taken. */
+  lookReady(): boolean;
+  /** Take the mouse for looking round; call it from a click or key press (the browser demands a gesture). */
+  engageLook(): void;
   /** Puts the player at a tile (fainting carries you home); monsters calm down. */
   teleport(x: number, y: number): void;
   /** Puts the hero back where the server says it is, after a refused move: no calm, no new route, the fight goes on. */
@@ -914,6 +918,10 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
           lockTarget = next;
           if (next) renderer.floatText('Khóa mục tiêu', '#ffd166', next);
           else renderer.floatText('Không có quái trong tầm', '#bfb6a3', player);
+        },
+        lookReady: () => canLook(),
+        engageLook: () => {
+          if (canLook()) engageLook();
         },
         setUiOpen: (open) => {
           uiOpen = open;
