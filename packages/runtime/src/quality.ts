@@ -181,7 +181,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     maxDpr: 2,
     msaa: 1,
     sharpen: 0.32,
-    shafts: true,
+    shafts: false,
     shadowMapSize: 4096,
     shadowHighQuality: true,
     anisotropic: 16,

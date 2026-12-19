@@ -433,7 +433,8 @@ export class Scene3D {
           fxaa: profile.msaa <= 1 || dpr < 1.5,
           msaa: profile.msaa,
           sharpen: profile.sharpen,
-          shafts: profile.shafts && ask.get('shafts') !== 'off' ? { shadows: stage.shadows, sun: stage.sun } : null,
+          // the sunbeams draw the whole scene a second time (about +460 draw calls, -20% fps): off unless the tier asks or ?shafts=on
+          shafts: (profile.shafts || ask.get('shafts') === 'on') && ask.get('shafts') !== 'off' ? { shadows: stage.shadows, sun: stage.sun } : null,
         });
       }
       // the film look belongs to the 3D view (the 2.5D picture is an isometric diorama): ?film=off compares without it

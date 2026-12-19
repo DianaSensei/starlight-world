@@ -27,7 +27,7 @@ describe('profiles', () => {
       expect(QUALITY_PROFILES[tier].name.length).toBeGreaterThan(0);
     }
     expect(QUALITY_PROFILES.high.msaa).toBe(1);
-    expect(QUALITY_PROFILES.high.shafts).toBe(true);
+    expect(QUALITY_PROFILES.high.shafts).toBe(false);
     expect(QUALITY_PROFILES.high.shadowMapSize).toBe(4096);
     expect(QUALITY_PROFILES.high.clusterLights).toBe(32);
     expect(QUALITY_PROFILES.standard.extras).toBe(2);
