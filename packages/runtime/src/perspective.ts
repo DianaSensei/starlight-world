@@ -91,9 +91,14 @@ export class PerspectiveProjection implements ViewProjection {
     this.yaw += (this.yawGoal - this.yaw) * a;
     this.pitch += (this.pitchGoal - this.pitch) * a;
     // Never inside the ground or a building: comes in fast when something is in the way, goes back out slowly.
-    const want = Math.min(this.distanceGoal, this.clearDistance());
-    this.distance += (want - this.distance) * (want < this.distance ? smooth(dt, 22) : smooth(dt, 2.5));
+    // The clear distance is itself low-passed (in quickly, out slowly), so a bump in the ground or a wall edge sliding past never makes the camera pump.
+    const clear = Math.min(this.distanceGoal, this.clearDistance());
+    this.reach = Math.min(this.distanceGoal, this.reach + (clear - this.reach) * smooth(dt, clear < this.reach ? 9 : 1.2));
+    this.distance += (Math.min(this.distanceGoal, this.reach) - this.distance) * a;
   }
+
+  /** The smoothed room behind the hero (never above the zoom goal). */
+  private reach: number = CAM3D.distance;
 
   /** Whether a world point (tile x, tile y, height) is inside something solid: set by the scene (buildings, cliffs). */
   solid: ((x: number, y: number, h: number) => boolean) | null = null;
@@ -105,11 +110,11 @@ export class PerspectiveProjection implements ViewProjection {
     const dh = Math.sin(this.pitchGoal);
     const dz = cp * Math.sin(this.yawGoal);
     const eh = this.groundHeight(this.targetX, this.targetY) + CAM3D.lift;
-    for (let t = 1.2; t <= this.distanceGoal; t += 0.4) {
+    for (let t = 1.2; t <= this.distanceGoal; t += 0.2) {
       const x = this.targetX + dx * t;
       const z = this.targetY + dz * t;
       const h = eh + dh * t;
-      if (h < this.groundHeight(x, z) + 0.5 || this.solid?.(x, z, h)) return Math.max(1.6, t - 0.8);
+      if (h < this.groundHeight(x, z) + 0.35 || this.solid?.(x, z, h)) return Math.max(1.6, t - 0.5);
     }
     return Infinity;
   }
