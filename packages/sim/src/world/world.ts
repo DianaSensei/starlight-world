@@ -350,8 +350,33 @@ export function buildVillage(): World {
   ];
 
   const world: World = { width, height, ground, props, npcs, loot, spawn: { x: 12, y: 14 }, blocked, nodes, stations, parcels: PARCELS, beacon: { x: 12, y: 9 }, board: { x: 11, y: 15 }, ponds, gates, openStage: 0, places: [{ id: 'camp', x: 35.5, y: 6, r: 2.2 }, ...CONTENT.world.landmarks.map((l) => ({ id: l.id, x: l.center[0], y: l.center[1], r: l.r }))], wildsX: 28, structures: [], structSig: '', regionAt: gen.regionAt, regions: CONTENT.world.regions.map((r) => ({ id: r.id, name: r.name, area: r.area, stage: r.stage })) };
+  wadeShallows(world);
   sealPockets(world);
   return world;
+}
+
+/**
+ * The ground painter (runtime groundPaint.ts) draws the shore along a blurred water mask, so a water tile that is mostly
+ * land around it (a corner, a spit, a one-tile puddle) is painted as bank. It must not stay solid: the hero would be stopped
+ * by what looks like dry ground. Same blur and threshold as the painter (groundPaint.test.ts keeps them in step).
+ */
+export const SHORE_LEVEL = 0.56;
+export function wadeShallows(world: World): void {
+  const { width: W, height: H, ground, blocked } = world;
+  const water = (x: number, y: number): number => (x < 0 || y < 0 || x >= W || y >= H ? 0 : ground[y][x] === 'water' ? 1 : 0);
+  const SIG = 0.9;
+  const decor = new Set(decorTiles().map((t) => t.y * W + t.x));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (ground[y][x] !== 'water' || decor.has(y * W + x)) continue;
+    let sum = 0;
+    let norm = 0;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const w = Math.exp(-(dx * dx + dy * dy) / (2 * SIG * SIG));
+      norm += w;
+      sum += w * water(x + dx, y + dy);
+    }
+    if (sum / norm <= SHORE_LEVEL && !world.props.some((p) => !p.hidden && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h)) blocked[y][x] = false;
+  }
 }
 
 /**
