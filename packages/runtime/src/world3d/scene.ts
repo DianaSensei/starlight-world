@@ -394,6 +394,8 @@ export class Scene3D {
       const scene = stage.scene;
       scene.autoClear = true;
       scene.skipPointerMovePicking = true;
+      // ?prof=1: window.__stats() reads the engine's own frame timings (for measuring in a real browser)
+      if (new URLSearchParams(location.search).get('prof') === '1') (window as unknown as { __stats: () => unknown }).__stats = () => stage.stats();
       const ip = scene.imageProcessingConfiguration;
       ip.toneMappingEnabled = true;
       ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL; // keeps the painted colours, no crushed darks
@@ -931,7 +933,14 @@ export class Scene3D {
     l.c.root.position.set(wx, (o.lift ?? 0) + gh, wy);
     // Momentary scaling (a hit, dying) goes on the turning node: the root carries the figure's own size.
     l.c.yaw.scaling.setAll(o.scale ?? 1);
-    l.c.root.setEnabled(true);
+    // A figure well outside the picture sleeps: hidden, clips frozen, nothing animated (it wakes before it walks into view).
+    const away = !!this.persp && !this.persp.inView(wx, wy, 480);
+    l.c.setSleeping(away);
+    l.c.root.setEnabled(!away);
+    if (away) {
+      l.shadow.setEnabled(false);
+      return;
+    }
     // LOD by on-screen height (never by a fixed distance): detailed up close, half the triangles at mid zoom, far mesh when tiny.
     const pxPerUnit = this.persp ? this.persp.heightPx(wx, wy) : ELEV_PX * this.camZoom();
     const hpx = pxPerUnit * 1.7 * (o.scale ?? 1);

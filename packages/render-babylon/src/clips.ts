@@ -110,6 +110,14 @@ export class ClipPlayer {
     }
   }
 
+  /** Freezes every running clip (a figure far off screen) or lets them go on from where they stopped. */
+  sleep(on: boolean): void {
+    for (const e of this.live.values()) {
+      if (on) e.g.pause();
+      else e.g.restart();
+    }
+  }
+
   dispose(): void {
     for (const e of this.live.values()) e.g.dispose();
     if (this.groups instanceof Map) for (const g of this.groups.values()) g.dispose();
