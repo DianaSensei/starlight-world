@@ -1110,7 +1110,7 @@ export class Scene3D {
     for (const c of this.tuftChunks) c.root.setEnabled((c.x - tx) ** 2 + (c.y - ty) ** 2 < (CULL / Math.min(1, vz) + 12) ** 2);
     const eh = groundHeight(tx, ty);
     if (this.persp) {
-      stage.setView(tx, ty, { turn, zoom: getZoom(), groundHeight: eh, cssWidth: cssW, orbit: { yaw: this.persp.yaw, pitch: this.persp.pitch, distance: this.persp.distance, fov: CAM3D.fov } });
+      stage.setView(tx, ty, { turn, zoom: getZoom(), groundHeight: eh + CAM3D.lift, cssWidth: cssW, orbit: { yaw: this.persp.yaw, pitch: this.persp.pitch, distance: this.persp.distance, fov: CAM3D.fov } });
     } else {
       stage.setView(tx, ty, { turn, zoom: getZoom(), groundHeight: eh, cssWidth: cssW });
     }

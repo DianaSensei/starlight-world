@@ -13,9 +13,10 @@ function make(): PerspectiveProjection {
 }
 
 describe('PerspectiveProjection', () => {
-  it('projects the followed tile to the centre of the screen', () => {
+  it('aims at shoulder height above the followed tile, so the hero stands below the centre', () => {
     const p = make();
-    const s = p.tileToScreen(10, 20);
+    const s = p.tileToScreenH(10, 20, CAM3D.lift);
+    expect(p.tileToScreen(10, 20).y).toBeGreaterThan(20);
     // Babylon's matrices are 32-bit floats: a thousandth of a pixel is far below anything drawn.
     expect(Math.abs(s.x)).toBeLessThan(1e-3);
     expect(Math.abs(s.y)).toBeLessThan(1e-3);
@@ -29,7 +30,7 @@ describe('PerspectiveProjection', () => {
     p.yaw = 2.1;
     p.pitch = 0.8;
     p.distance = 22;
-    stage.setView(p.targetX, p.targetY, { groundHeight: groundHeight(p.targetX, p.targetY), orbit: { yaw: p.yaw, pitch: p.pitch, distance: p.distance, fov: CAM3D.fov } });
+    stage.setView(p.targetX, p.targetY, { groundHeight: groundHeight(p.targetX, p.targetY) + CAM3D.lift, orbit: { yaw: p.yaw, pitch: p.pitch, distance: p.distance, fov: CAM3D.fov } });
     stage.scene.onBeforeRenderObservable.notifyObservers(stage.scene);
     const cam = stage.camera;
     const transform = cam.getViewMatrix(true).multiply(cam.getProjectionMatrix(true));
@@ -55,11 +56,12 @@ describe('PerspectiveProjection', () => {
   it('puts a point farther from the camera higher on screen', () => {
     const p = make();
     // camera sits toward +X/+Z (yaw 45°); a tile beyond the target is farther away and projects upward.
+    const mid = p.tileToScreen(10, 20).y;
     const far = p.tileToScreen(8, 18);
-    expect(far.y).toBeLessThan(-10);
+    expect(far.y).toBeLessThan(mid - 10);
     // a point closer to the camera projects below the centre
     const near = p.tileToScreen(12, 22);
-    expect(near.y).toBeGreaterThan(10);
+    expect(near.y).toBeGreaterThan(mid + 10);
   });
   it('height projects upward and reports a positive pixel-per-unit scale', () => {
     const p = make();
@@ -86,9 +88,9 @@ describe('PerspectiveProjection', () => {
     p.tilt(-100);
     p.follow(10, 20, 1);
     expect(p.pitch).toBeGreaterThanOrEqual(CAM3D.pitchMin - 1e-6);
-    p.setZoom(4);
+    p.setZoom(2);
     p.follow(10, 20, 1);
-    expect(p.distance).toBeCloseTo(CAM3D.distance / 4, 1);
+    expect(p.distance).toBeCloseTo(CAM3D.distance / 2, 1);
     expect(p.zoomValue()).toBeGreaterThan(1);
   });
   it('turns the view angle opposite the camera yaw', () => {
