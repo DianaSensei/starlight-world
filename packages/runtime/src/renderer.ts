@@ -742,15 +742,16 @@ export class Renderer {
       ctx.fillStyle = 'rgba(255,60,60,0.28)';
       for (let y = py - 14; y <= py + 14; y++) for (let x = px - 14; x <= px + 14; x++) {
         if (!st.world.blocked[y]?.[x]) continue;
-        const trunk = st.world.trunks?.get(y * st.world.width + x);
-        if (trunk !== undefined) {
-          // A thin trunk: the solid part is a small circle (the body radius is added on top of it).
-          const ring = this.view.tileToScreen(x, y);
-          const edge = this.view.tileToScreen(x + trunk, y);
-          const rr = Math.hypot(X(edge.x) - X(ring.x), Y(edge.y) - Y(ring.y));
-          ctx.beginPath();
-          ctx.arc(X(ring.x), Y(ring.y), rr, 0, Math.PI * 2);
-          ctx.fill();
+        if (st.world.posts?.has(y * st.world.width + x)) {
+          // Only round posts stand here: draw each as a small circle (the body radius is added on top of it).
+          for (const q of st.world.posts.get(y * st.world.width + x)!) {
+            if (Math.round(q.x) !== x || Math.round(q.y) !== y) continue;
+            const mid = this.view.tileToScreen(q.x, q.y);
+            const edge = this.view.tileToScreen(q.x + q.r, q.y);
+            ctx.beginPath();
+            ctx.arc(X(mid.x), Y(mid.y), Math.hypot(X(edge.x) - X(mid.x), Y(edge.y) - Y(mid.y)), 0, Math.PI * 2);
+            ctx.fill();
+          }
           continue;
         }
         const pts = this.footprint(x, y, 1);
