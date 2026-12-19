@@ -70,15 +70,14 @@ describe('PerspectiveProjection', () => {
     expect(head.y).toBeLessThan(ground.y - 20);
     expect(p.heightPx(10, 20)).toBeGreaterThan(20);
   });
-  it('follows the hero smoothly and snaps on the first frame', () => {
+  it('follows the hero rigidly and snaps on the first frame', () => {
     const p = new PerspectiveProjection();
     p.setViewport(1440, 813);
     p.follow(5, 6, 1 / 60);
     expect(p.targetX).toBe(5);
     expect(p.targetY).toBe(6);
     p.follow(15, 16, 1 / 60);
-    expect(p.targetX).toBeGreaterThan(5);
-    expect(p.targetX).toBeLessThan(15);
+    expect(p.targetX).toBe(15);
   });
   it('clamps tilt and maps zoom to orbit distance', () => {
     const p = make();
