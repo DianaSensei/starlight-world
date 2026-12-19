@@ -23,17 +23,37 @@ async function main(): Promise<void> {
 
   const view = createView(engine);
   const hud = new Hud(hudRoot);
-  if (query.get('debug') === '1') (window as unknown as { __party: unknown }).__party = { game, keys };
+  if (query.get('debug') === '1') (window as unknown as { __party: unknown }).__party = { game, keys, engine, view };
 
+  // ?prof=1 records, per frame, the time between frames and the CPU time of each step (window.__prof).
+  const prof = query.get('prof') === '1' ? { gap: [] as number[], update: [] as number[], view: [] as number[], hud: [] as number[], render: [] as number[] } : null;
+  if (prof) (window as unknown as { __prof: unknown }).__prof = prof;
   let last = performance.now();
   engine.runRenderLoop(() => {
     const now = performance.now();
     const frameSec = (now - last) / 1000;
     last = now;
+    if (!prof) {
+      game.update(frameSec, () => keys.take());
+      view.render(game, frameSec);
+      hud.update(game, engine.getFps());
+      view.scene.render();
+      return;
+    }
+    const t0 = performance.now();
     game.update(frameSec, () => keys.take());
+    const t1 = performance.now();
     view.render(game, frameSec);
+    const t2 = performance.now();
     hud.update(game, engine.getFps());
+    const t3 = performance.now();
     view.scene.render();
+    const t4 = performance.now();
+    prof.gap.push(frameSec * 1000);
+    prof.update.push(t1 - t0);
+    prof.view.push(t2 - t1);
+    prof.hud.push(t3 - t2);
+    prof.render.push(t4 - t3);
   });
   window.addEventListener('resize', () => engine.resize());
 }
