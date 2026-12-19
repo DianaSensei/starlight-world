@@ -16,7 +16,7 @@ Bản cũ 2026-12-10 nằm ở `docs/game/archive/HANDOFF_2026-12-10.md` (còn m
 
 ## Camera và điều khiển
 - Mặc định 3D góc nhìn thứ ba (`cameraModeFrom`; lựa chọn đã lưu hoặc `?camera=` thắng mặc định). 2.5D ở Esc → Cài đặt → Camera.
-- 3D: bấm vào màn chơi để khoá chuột, chuột xoay/nghiêng camera; WASD đi theo hướng camera, nhân vật quay theo hướng đi; Alt bật/tắt khoá chuột (mở bảng thì tự nhả). Chuột trái = đánh thường. Tab khoá quái gần hướng nhìn nhất (Tab lần nữa: quái kế), camera tự nhìn quái đó. Đi bằng click-to-move thì camera tự xoay ra sau lưng. Logic thuần ở `packages/runtime/src/thirdPerson.ts`. Chưa kiểm bằng chơi thật (pointer lock không chạy được ở bench headless).
+- 3D: bấm vào màn chơi để khoá chuột, chuột xoay/nghiêng camera; WASD đi theo hướng camera, nhân vật quay theo hướng đi; giữ Alt (Option trên Mac) để lấy chuột ra bấm menu/UI, thả Alt là chuột xoay camera lại (nếu trình duyệt từ chối khoá lại thì bấm vào màn chơi; mở bảng thì tự nhả). Chuột trái = đánh thường. Tab khoá quái gần hướng nhìn nhất (Tab lần nữa: quái kế), camera tự nhìn quái đó. Đi bằng click-to-move thì camera tự xoay ra sau lưng. Logic thuần ở `packages/runtime/src/thirdPerson.ts`. Chưa kiểm bằng chơi thật (pointer lock không chạy được ở bench headless).
 - Chiến đấu: nhấn một quái để khoá mục tiêu (`LOCK_RANGE = 10`), phím 1 là kỹ năng của vũ khí đang cầm. Chi tiết ở `COMBAT.md`.
 
 ## Asset pipeline
