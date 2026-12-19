@@ -11,7 +11,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** Folders whose source is checked. */
 const SOURCE_DIRS: string[] = ['packages', 'apps'];
 /** Rules code that the server runs too: no Math.random() or Date.now() (randomness and time are passed in). */
-const PURE_DIRS: string[] = ['packages/sim/src', 'packages/content/src', 'packages/net-protocol/src', 'packages/party-sim/src'];
+const PURE_DIRS: string[] = ['packages/sim/src', 'packages/content/src', 'packages/net-protocol/src', 'packages/party-sim/src', 'packages/party-net/src'];
 /** Files in PURE_DIRS allowed to call Math.random(): the one place that wraps it for offline-only use. */
 const RANDOM_ALLOWED: string[] = ['packages/sim/src/rng.ts'];
 /** Command-line programs that print to the terminal. */

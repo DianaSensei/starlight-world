@@ -9,7 +9,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@starlight\/platform$/, replacement: path.join(pkg('platform'), 'index.ts') },
-      { find: /^@starlight\/(net-protocol|client-net|party-sim)$/, replacement: (_m: string, p: string) => path.join(pkg(p), 'index.ts') },
+      { find: /^@starlight\/(net-protocol|client-net|party-sim|party-net)$/, replacement: (_m: string, p: string) => path.join(pkg(p), 'index.ts') },
       { find: /^@starlight\/(content|sim|save|runtime|ui|render-babylon)\//, replacement: (_m: string, p: string) => pkg(p) + '/' },
     ],
   },

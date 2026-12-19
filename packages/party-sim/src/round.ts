@@ -20,7 +20,12 @@ import {
   TILE_SHAKE_TICKS,
 } from './constants';
 import { nextRandom } from './rng';
-import { NO_INPUT, type Body, type Input, type Placement, type Round, type RoundEvent } from './types';
+import { NO_INPUT, type Body, type Input, type Placement, type Round, type RoundEvent, type Tile } from './types';
+
+export interface StepOptions {
+  /** Where `shooter` saw `target` when it shoved (lag compensation). Undefined: use where the target is. */
+  targetPose?: (shooter: string, target: string) => { x: number; z: number } | undefined;
+}
 
 /** A new round: bodies on a ring, facing the middle, in the order of `ids`. `seed` is the only randomness. */
 export function createRound(seed: number, ids: readonly string[]): Round {
@@ -91,7 +96,7 @@ function forceCollapse(r: Round, events: RoundEvent[]): void {
 }
 
 /** Shoves: who each shover hits is decided from where everyone stands at the start of the tick. */
-function resolveShoves(r: Round, inputs: Input[], events: RoundEvent[]): void {
+function resolveShoves(r: Round, inputs: Input[], events: RoundEvent[], opts: StepOptions): void {
   const pushes: { k: number; ix: number; iz: number }[] = [];
   r.bodies.forEach((s, si) => {
     const inp = inputs[si];
@@ -102,8 +107,10 @@ function resolveShoves(r: Round, inputs: Input[], events: RoundEvent[]): void {
     const hit: string[] = [];
     r.bodies.forEach((t, ti) => {
       if (ti === si || !t.alive || !t.grounded) return;
-      const dx = t.x - s.x;
-      const dz = t.z - s.z;
+      // Lag compensation: the hit is judged where the shover saw the target, the push lands on where it is now.
+      const seen = opts.targetPose?.(s.id, t.id);
+      const dx = (seen?.x ?? t.x) - s.x;
+      const dz = (seen?.z ?? t.z) - s.z;
       const d = Math.hypot(dx, dz);
       if (d > SHOVE_RANGE) return;
       if (d > 1e-6 && Math.abs(wrapAngle(Math.atan2(dx, dz) - aim)) > SHOVE_HALF_ANGLE) return;
@@ -151,10 +158,26 @@ function collideBodies(r: Round): void {
   }
 }
 
-function standingOn(r: Round, b: Body): number {
+/** Index of the tile a body stands on, or -1 (off the arena, over a fallen tile, or already below the floor). */
+export function standingOn(tiles: readonly Tile[], b: Pick<Body, 'x' | 'y' | 'z'>): number {
   if (b.y < 0) return -1;
   const k = tileIndexAt(b.x, b.z);
-  return k >= 0 && r.tiles[k].state !== 'gone' ? k : -1;
+  return k >= 0 && tiles[k].state !== 'gone' ? k : -1;
+}
+
+/**
+ * One tick of a body's own motion: steering on the floor, gravity off it, then the move. `b.grounded` must already say
+ * whether it stands on a tile. Shoves and collisions with other bodies are the round's job; a client uses this alone to
+ * predict its own body.
+ */
+export function moveBody(b: Body, input: Input): void {
+  if (b.grounded) steerBody(b, input);
+  else {
+    b.vy -= GRAVITY * DT;
+    b.y += b.vy * DT;
+  }
+  b.x += b.vx * DT;
+  b.z += b.vz * DT;
 }
 
 function finish(r: Round, events: RoundEvent[]): void {
@@ -170,27 +193,20 @@ function finish(r: Round, events: RoundEvent[]): void {
  * Changes `r` in place and returns what happened, for sound and effects. Does nothing once the round is over.
  * Same seed, same ids and same inputs give the same round, tick for tick.
  */
-export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Input> | undefined>>): RoundEvent[] {
+export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Input> | undefined>>, opts: StepOptions = {}): RoundEvent[] {
   const events: RoundEvent[] = [];
   if (r.phase === 'over') return events;
 
   const ins = r.bodies.map((b) => (b.alive ? sanitizeInput(inputs[b.id]) : { ...NO_INPUT }));
 
   // Which tile each body stands on, as the tick starts.
-  for (const b of r.bodies) if (b.alive) b.grounded = standingOn(r, b) >= 0;
+  for (const b of r.bodies) if (b.alive) b.grounded = standingOn(r.tiles, b) >= 0;
 
   for (const b of r.bodies) if (b.shoveCooldown > 0) b.shoveCooldown--;
-  resolveShoves(r, ins, events);
+  resolveShoves(r, ins, events, opts);
 
   r.bodies.forEach((b, k) => {
-    if (!b.alive) return;
-    if (b.grounded) steerBody(b, ins[k]);
-    else {
-      b.vy -= GRAVITY * DT;
-      b.y += b.vy * DT;
-    }
-    b.x += b.vx * DT;
-    b.z += b.vz * DT;
+    if (b.alive) moveBody(b, ins[k]);
   });
   collideBodies(r);
 

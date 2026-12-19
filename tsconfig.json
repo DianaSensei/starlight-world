@@ -31,6 +31,9 @@
       "@starlight/client-net": [
         "./packages/client-net/src/index.ts"
       ],
+      "@starlight/party-net": [
+        "./packages/party-net/src/index.ts"
+      ],
       "@starlight/party-sim": [
         "./packages/party-sim/src/index.ts"
       ],

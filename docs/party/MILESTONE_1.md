@@ -182,3 +182,11 @@ Mỗi bước là một PR nhỏ vào `party-game`, kèm test. Các điểm dừ
 1. Chế độ chơi: chỉ ván tự do cho phòng 2–8 người, hay có chế độ "đấu 1 mình với bot" làm sảnh khởi đầu?
 2. Tên game (tạm gọi là "Sàn sụp" cho đến khi có tên khác).
 3. Đòn đẩy dùng Space (có thể đổi sang chuột trái).
+
+## Cập nhật: party-net và bộ mô phỏng mạng (đã làm)
+
+- Lõi phòng (`PartyRoom`), lõi client (`PartyClient`) và bộ mô phỏng mạng nằm ở `packages/party-net` (thuần, chạy được trong test), không nằm ở repo server như dự định ban đầu. Repo server sau này chỉ bọc socket.
+- Kích thước snapshot thực tế khoảng 1,5 KB (danh sách người chơi gửi kèm mỗi lần), không phải ~300 B; tối ưu để sau.
+- `scenarios.test.ts`: 19 tình huống (độ trễ 100/200/400 ms, giật, đứng hình 1,5 s, link kiểu datagram, nối lại, rớt, người vào muộn, tab ẩn, spam, sai phiên bản, lặp lại kết quả...).
+- Bộ mô phỏng tìm ra 2 lỗi thật: (1) server treo vô hạn khi nhận một loạt input có đòn đẩy; (2) client phát lại input gửi từ sảnh khi vòng mới bắt đầu nên thân dự đoán văng 5–15 m. Cả hai đã sửa và có test.
+- Chưa làm: kiểm thử công bằng ping (lag compensation so với không), test cân bằng theo ô xuất phát, nối vào party-web, bọc socket ở repo server.
