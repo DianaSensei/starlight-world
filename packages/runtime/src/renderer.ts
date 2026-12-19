@@ -1091,6 +1091,12 @@ export class Renderer {
       try {
         this.cfx.drawGround(sc3.ground);
         for (const s of this.cfx.takeShocks()) sc3.shockwave(s.x, s.y, s.r, s.color, s.dur);
+        sc3.setCameraSolid((x, z, h) => {
+          for (const o of this.occluderList()) {
+            if (x >= o.x - 0.5 && x < o.x + o.w - 0.5 && z >= o.y - 0.5 && z < o.y + o.h - 0.5 && h < o.H + this.view.groundHeight(o.x + (o.w - 1) / 2, o.y + (o.h - 1) / 2)) return true;
+          }
+          return false;
+        });
         phase('scene3d', () => sc3.render(g.x, g.y, cssW, cssH, this.env.night, this.env.rain ? 1 : 0, st.time, this.view.viewAngle()));
         this.render3dFails = 0;
       } catch (e) {

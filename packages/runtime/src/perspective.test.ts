@@ -99,4 +99,17 @@ describe('PerspectiveProjection', () => {
     p.follow(10, 20, 1);
     expect(p.viewAngle()).toBeCloseTo(a0 - Math.PI / 2, 3);
   });
+  it('comes in when a solid body stands behind the hero, and goes back out when it clears', () => {
+    const p = make();
+    p.follow(10, 20, 1);
+    const open = p.distance;
+    // a wall right behind the hero, on the camera's side
+    p.solid = (x, z) => x > 10 + Math.cos(CAM3D.yaw) * 3 && z > 20 + Math.sin(CAM3D.yaw) * 3 - 0.2;
+    for (let i = 0; i < 40; i++) p.follow(10, 20, 0.05);
+    expect(p.distance).toBeLessThan(open - 3);
+    expect(p.distance).toBeGreaterThanOrEqual(1.6);
+    p.solid = null;
+    for (let i = 0; i < 400; i++) p.follow(10, 20, 0.05);
+    expect(p.distance).toBeCloseTo(open, 1);
+  });
 });

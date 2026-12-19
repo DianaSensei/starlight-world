@@ -1577,6 +1577,8 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
     };
 
     /** Speed factor from what the hero stands on: paved paths and bridges are faster than bare ground; the village's cobbled road a little. */
+    /** Z toggles a slow walk (half speed), for picking a way through crowded spots. */
+    let walkMode = false;
     const footing = (): number => {
       const tx = Math.round(player.x);
       const ty = Math.round(player.y);
@@ -1585,7 +1587,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       // Uphill is slower, downhill a little faster.
       const slope = hasHills ? Math.max(0.65, Math.min(1.25, 1 - 0.55 * slopeAlong(player.x, player.y, dir.x, dir.y))) : 1;
       // Chilled or stuck in a pool (a boss's slow): slower on foot.
-      const chill = buff.slow > 0 ? 0.6 : 1;
+      const chill = (buff.slow > 0 ? 0.6 : 1) * (walkMode ? 0.5 : 1);
       if (def?.speed) return def.speed * slope * chill;
       return (world.ground[ty]?.[tx] === 'stone' ? 1.1 : 1) * slope * chill;
     };
@@ -1843,7 +1845,21 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
         giveRoom(world, player, around);
       }
       // The body has width: it keeps off trunks and walls, and slides round the corners it clips.
-      if (pushOut(world, player) && player.speed) player.speed = Math.min(player.speed, Math.hypot(player.x - startX, player.y - startY) / Math.max(dt, 1e-3));
+      {
+        const bx = player.x;
+        const by = player.y;
+        if (pushOut(world, player) && player.speed) {
+          const px = player.x - bx;
+          const py = player.y - by;
+          const pl = Math.hypot(px, py);
+          if (!player.path.length && (vel.x || vel.y) && pl > 1e-6) {
+            // Walking with the keys: lose only the part of the velocity that runs into the obstacle, so the hero slides along it.
+            const into = (vel.x * px + vel.y * py) / pl;
+            if (into < 0) (vel.x -= (into * px) / pl), (vel.y -= (into * py) / pl);
+            player.speed = Math.hypot(vel.x, vel.y);
+          } else player.speed = Math.min(player.speed, Math.hypot(player.x - startX, player.y - startY) / Math.max(dt, 1e-3));
+        }
+      }
 
       // Walk cycle follows distance travelled; on stopping, finish the step.
       const moved = Math.hypot(player.x - startX, player.y - startY);
@@ -1956,6 +1972,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       // E / Space / Enter: act on the target. Held while walking along a row,
       // it works each new plot tile stepped in front of (like a mouse sweep).
       if (keys.delete('x')) dodge();
+      if (keys.delete('z')) walkMode = !walkMode;
       const tap = keys.delete('tap');
       const down = tap || keys.has('e') || keys.has(' ') || keys.has('enter');
       if (down) kbMode = true;

@@ -1071,6 +1071,10 @@ export class Scene3D {
   projection(): ViewProjection {
     return this.persp ?? isoProjection;
   }
+  /** Tells the 3D camera what is solid (buildings, cliffs) so it never stands inside it. */
+  setCameraSolid(fn: ((x: number, y: number, h: number) => boolean) | null): void {
+    if (this.persp) this.persp.solid = fn;
+  }
   /** The 3D camera's orbit controls (no-ops while the 2.5D camera is active). */
   rotateCamera(delta: number): void {
     this.persp?.rotateYaw(delta);
