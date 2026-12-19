@@ -23,14 +23,14 @@ import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
 import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
 import { PassPostProcess } from '@babylonjs/core/PostProcesses/passPostProcess.js';
 import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess.js';
-import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
 import type { DepthRenderer } from '@babylonjs/core/Rendering/depthRenderer.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
 /** The air layer: how tall it is (world units above the ground), how thick, and how many steps a ray takes through it. */
-export const AIR = { height: 7, density: 0.03, steps: 20, extinction: 0.25, glow: 2.4, haze: 0.04 };
+export const AIR = { reach: 42, height: 7, density: 0.022, steps: 20, extinction: 0.25, glow: 2.4, haze: 0.04 };
 
 /**
  * How strongly the beams show (0..~1.3) at a time of day and weather. Low sun (the turn from day to night and back) makes
@@ -58,6 +58,7 @@ uniform highp sampler2DShadow shadowSampler;
 uniform mat4 invView;
 uniform mat4 lightMatrix;
 uniform vec4 ortho;
+uniform vec4 persp; // x tan(fov/2), y aspect, z 1 for a perspective camera
 uniform vec4 air;
 uniform float time;
 const int STEPS = ${AIR.steps};
@@ -69,12 +70,23 @@ float swirl(vec3 p) {
 }
 void main(void) {
   float z = texture2D(depthSampler, vUV).r;
-  vec3 eye = (invView * vec4(mix(ortho.x, ortho.y, vUV.x), mix(ortho.z, ortho.w, vUV.y), 0.0, 1.0)).xyz;
-  vec3 surf = (invView * vec4(mix(ortho.x, ortho.y, vUV.x), mix(ortho.z, ortho.w, vUV.y), z, 1.0)).xyz;
+  vec3 eye;
+  vec3 surf;
+  if (persp.z > 0.5) {
+    // third person: every view ray starts at the eye and fans out; z is the camera-space depth along the view axis
+    vec2 ndc = vUV * 2.0 - 1.0;
+    float zd = -abs(z);
+    eye = (invView * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    surf = (invView * vec4(ndc.x * persp.x * persp.y * -zd, ndc.y * persp.x * -zd, zd, 1.0)).xyz;
+  } else {
+    eye = (invView * vec4(mix(ortho.x, ortho.y, vUV.x), mix(ortho.z, ortho.w, vUV.y), 0.0, 1.0)).xyz;
+    surf = (invView * vec4(mix(ortho.x, ortho.y, vUV.x), mix(ortho.z, ortho.w, vUV.y), z, 1.0)).xyz;
+  }
   vec3 d = surf - eye;
   float len = length(d);
   if (len < 1e-3) { gl_FragColor = vec4(0.0); return; }
   d /= len;
+  len = min(len, persp.w); // far ground lies outside the sun's shadow map: only the near air is walked
   float top = air.x + air.y;
   // the ray only counts from where it comes down into the layer of air
   float tIn = d.y < -1e-4 ? clamp((top - eye.y) / d.y, 0.0, len) : 0.0;
@@ -144,7 +156,7 @@ export function createShafts(scene: Scene, camera: Camera, src: ShaftsSource, sa
   const keep = new PassPostProcess('shaftsScene', 1, camera, Constants.TEXTURE_BILINEAR_SAMPLINGMODE, engine, false, Constants.TEXTURETYPE_HALF_FLOAT);
   keep.samples = samples;
   const march = new PostProcess('shaftsMarch', 'shaftsMarch', {
-    uniforms: ['invView', 'lightMatrix', 'ortho', 'air', 'time'],
+    uniforms: ['invView', 'lightMatrix', 'ortho', 'persp', 'air', 'time'],
     samplers: ['depthSampler', 'shadowSampler'],
     size: 0.5,
     camera,
@@ -171,6 +183,8 @@ export function createShafts(scene: Scene, camera: Camera, src: ShaftsSource, sa
     effect.setMatrix('invView', invView);
     effect.setMatrix('lightMatrix', src.shadows.getTransformMatrix());
     effect.setFloat4('ortho', camera.orthoLeft ?? -1, camera.orthoRight ?? 1, camera.orthoBottom ?? -1, camera.orthoTop ?? 1);
+    const persp = camera.mode === Camera.PERSPECTIVE_CAMERA;
+    effect.setFloat4('persp', Math.tan(camera.fov / 2), engine.getRenderWidth() / Math.max(1, engine.getRenderHeight()), persp ? 1 : 0, persp ? AIR.reach : 1e6);
     effect.setFloat4('air', state.ground - 0.5, AIR.height * (1 + 0.35 * state.rain), AIR.density * (1 + 0.8 * state.rain), 0);
     effect.setFloat('time', state.time);
   });

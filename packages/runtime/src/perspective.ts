@@ -18,10 +18,10 @@ import { easeAngle } from './thirdPerson';
 const PROBE = new Vector3();
 
 export const CAM3D = {
-  fov: 1.0,
+  fov: 0.85,
   yaw: Math.PI / 4,
   pitch: 0.42,
-  distance: 8.5,
+  distance: 10,
   /** The camera aims this far above the ground under the hero (about shoulder height), so the hero stands in the lower third. */
   lift: 1.2,
   pitchMin: 0.08,
@@ -84,7 +84,7 @@ export class PerspectiveProjection implements ViewProjection {
       this.snap(x, y);
       return;
     }
-    const k = smooth(dt, 7);
+    const k = smooth(dt, 18); // tight: a loose follow made the hero drift up and back down the screen at every start and stop, which feels like zooming
     this.targetX += (x - this.targetX) * k;
     this.targetY += (y - this.targetY) * k;
     const a = smooth(dt, 10);

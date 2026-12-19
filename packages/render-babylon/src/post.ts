@@ -50,10 +50,41 @@ uniform vec4 uGrade;
 uniform vec4 uHue;
 uniform vec2 uPx;
 uniform vec2 uMote;
+uniform vec4 uFilm; // x grain, y lens fringe, z shallow focus, w film tone
+uniform vec4 uCine; // x letterbox bar (share of the height), y halation, z focus line (0 top .. 1 bottom)
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main(void) {
-  vec4 c = texture2D(textureSampler, vUV);
   vec2 px = uPx;
+  vec2 cd = vUV - vec2(0.5);
+  // lens: the red and blue images drift apart toward the corners
+  vec2 fr = cd * dot(cd, cd) * uFilm.y;
+  vec4 c = vec4(texture2D(textureSampler, vUV + fr).r, texture2D(textureSampler, vUV).g, texture2D(textureSampler, vUV - fr).b, texture2D(textureSampler, vUV).a);
+  // shallow focus: sharp around the hero's line, the far air and the near foreground go soft (a disc of taps)
+  float far = smoothstep(0.10, 0.62, uCine.z - vUV.y);
+  float nea = smoothstep(0.22, 0.42, vUV.y - uCine.z) * 0.6;
+  float soft = uFilm.z * max(far, nea);
+  if (soft > 0.02) {
+    vec3 acc = c.rgb;
+    float wsum = 1.0;
+    for (int i = 0; i < 8; i++) {
+      float fi = float(i) + 0.5;
+      float a = fi * 2.39996;
+      vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / 8.0) * soft * 9.0;
+      acc += texture2D(textureSampler, vUV + o * px).rgb;
+      wsum += 1.0;
+    }
+    c.rgb = mix(c.rgb, acc / wsum, clamp(soft * 1.6, 0.0, 1.0));
+  }
+  // halation: bright edges bleed a warm glow, as film does
+  if (uCine.y > 0.001) {
+    vec3 hal = vec3(0.0);
+    for (int i = 0; i < 6; i++) {
+      float a = float(i) * 1.0472;
+      hal += max(texture2D(textureSampler, vUV + vec2(cos(a), sin(a)) * px * 14.0).rgb - vec3(0.72), vec3(0.0));
+    }
+    c.rgb += uCine.y * (hal / 6.0) * vec3(1.0, 0.62, 0.38) * 1.6;
+  }
   vec3 ta = texture2D(textureSampler, vUV + vec2(-px.x, -px.y)).rgb;
   vec3 tb = texture2D(textureSampler, vUV + vec2(px.x, -px.y)).rgb;
   vec3 tc = texture2D(textureSampler, vUV + vec2(-px.x, px.y)).rgb;
@@ -95,8 +126,19 @@ void main(void) {
     }
     rgb += uMote.y * m * vec3(1.0, 0.78, 0.42) * 0.9;
   }
+  // the cinema grade: teal in the shadows, amber in the lights, a lifted black and a soft shoulder
+  if (uFilm.w > 0.001) {
+    float lf = luma(rgb);
+    rgb += uFilm.w * (vec3(-0.018, 0.012, 0.04) * (1.0 - smoothstep(0.0, 0.45, lf)) + vec3(0.04, 0.02, -0.03) * smoothstep(0.35, 1.0, lf));
+    rgb = mix(rgb, rgb * rgb * (3.0 - 2.0 * rgb), 0.35 * uFilm.w * 4.0);
+    rgb = rgb * (1.0 - 0.02 * uFilm.w * 4.0) + vec3(0.012, 0.014, 0.02) * uFilm.w * 4.0;
+  }
   float d = distance(vUV, vec2(0.5, 0.52));
   rgb *= 1.0 - uGrade.w * smoothstep(0.35, 0.85, d);
+  // grain: finer in the lights than in the shadows, moving every frame
+  rgb += (hash12(vUV / px + fract(uMote.x * 7.13) * 91.7) - 0.5) * uFilm.x * (1.0 - 0.5 * luma(rgb));
+  float edge = min(vUV.y, 1.0 - vUV.y);
+  rgb *= step(uCine.x, edge);
   gl_FragColor = vec4(max(rgb, vec3(0.0)), c.a);
 }
 `;
@@ -111,13 +153,41 @@ uniform uGrade: vec4f;
 uniform uHue: vec4f;
 uniform uPx: vec2f;
 uniform uMote: vec2f;
+uniform uFilm: vec4f;
+uniform uCine: vec4f;
 fn luma(c: vec3f) -> f32 { return dot(c, vec3f(0.299, 0.587, 0.114)); }
+fn hash12(p: vec2f) -> f32 { var p3 = fract(vec3f(p.xyx) * 0.1031); p3 = p3 + dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 fn look(uv: vec2f) -> vec4f { return textureSampleLevel(textureSampler, textureSamplerSampler, uv, 0.0); }
 @fragment
 fn main(input: FragmentInputs) -> FragmentOutputs {
   let uv = input.vUV;
-  var c = look(uv);
   let px = uniforms.uPx;
+  let cd = uv - vec2f(0.5);
+  let fr = cd * dot(cd, cd) * uniforms.uFilm.y;
+  var c = vec4f(look(uv + fr).r, look(uv).g, look(uv - fr).b, look(uv).a);
+  let far = smoothstep(0.10, 0.62, uniforms.uCine.z - uv.y);
+  let nea = smoothstep(0.22, 0.42, uv.y - uniforms.uCine.z) * 0.6;
+  let soft = uniforms.uFilm.z * max(far, nea);
+  if (soft > 0.02) {
+    var acc = c.rgb;
+    var wsum = 1.0;
+    for (var i = 0; i < 8; i++) {
+      let fi = f32(i) + 0.5;
+      let a = fi * 2.39996;
+      let o = vec2f(cos(a), sin(a)) * sqrt(fi / 8.0) * soft * 9.0;
+      acc = acc + look(uv + o * px).rgb;
+      wsum = wsum + 1.0;
+    }
+    c = vec4f(mix(c.rgb, acc / wsum, clamp(soft * 1.6, 0.0, 1.0)), c.a);
+  }
+  if (uniforms.uCine.y > 0.001) {
+    var hal = vec3f(0.0);
+    for (var i = 0; i < 6; i++) {
+      let a = f32(i) * 1.0472;
+      hal = hal + max(look(uv + vec2f(cos(a), sin(a)) * px * 14.0).rgb - vec3f(0.72), vec3f(0.0));
+    }
+    c = vec4f(c.rgb + uniforms.uCine.y * (hal / 6.0) * vec3f(1.0, 0.62, 0.38) * 1.6, c.a);
+  }
   let ta = look(uv + vec2f(-px.x, -px.y)).rgb;
   let tb = look(uv + vec2f(px.x, -px.y)).rgb;
   let tc = look(uv + vec2f(-px.x, px.y)).rgb;
@@ -156,14 +226,43 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
     }
     rgb = rgb + uniforms.uMote.y * m * vec3f(1.0, 0.78, 0.42) * 0.9;
   }
+  if (uniforms.uFilm.w > 0.001) {
+    let lf = luma(rgb);
+    rgb = rgb + uniforms.uFilm.w * (vec3f(-0.018, 0.012, 0.04) * (1.0 - smoothstep(0.0, 0.45, lf)) + vec3f(0.04, 0.02, -0.03) * smoothstep(0.35, 1.0, lf));
+    rgb = mix(rgb, rgb * rgb * (3.0 - 2.0 * rgb), 0.35 * uniforms.uFilm.w * 4.0);
+    rgb = rgb * (1.0 - 0.02 * uniforms.uFilm.w * 4.0) + vec3f(0.012, 0.014, 0.02) * uniforms.uFilm.w * 4.0;
+  }
   let d = distance(uv, vec2f(0.5, 0.52));
   rgb = rgb * (1.0 - uniforms.uGrade.w * smoothstep(0.35, 0.85, d));
+  rgb = rgb + (hash12(uv / px + fract(uniforms.uMote.x * 7.13) * 91.7) - 0.5) * uniforms.uFilm.x * (1.0 - 0.5 * luma(rgb));
+  let edge = min(uv.y, 1.0 - uv.y);
+  rgb = rgb * step(uniforms.uCine.x, edge);
   fragmentOutputs.color = vec4f(max(rgb, vec3f(0.0)), c.a);
 }
 `;
 
 /** What the extras cost: 0 none, 1 bloom, 2 bloom and contact shading. The scene steps this up while the frame rate has room and down when it does not. */
 export type ExtrasLevel = 0 | 1 | 2;
+
+/** The film look: how much of each effect goes into the picture (0 is none). */
+export interface FilmLook {
+  /** Grain, about 0.03. */
+  grain: number;
+  /** Colour fringing toward the corners, about 0.01. */
+  fringe: number;
+  /** Shallow focus on the far air and the near foreground, 0..1. */
+  focus: number;
+  /** Cinema grade (teal shadows, amber lights), about 0.02. */
+  tone: number;
+  /** Warm bleed around bright edges, about 0.35. */
+  halation: number;
+  /** Letterbox bars, share of the height each (0.12 is about 2.39:1 on 16:9). */
+  bars: number;
+  /** Screen height (0 top .. 1 bottom) of the line that stays sharp: where the hero stands. */
+  focusLine: number;
+}
+
+export const FILM: FilmLook = { grain: 0.03, fringe: 0.007, focus: 0.4, tone: 0.022, halation: 0.35, bars: 0, focusLine: 0.62 };
 
 export interface Post {
   /** Switches the costly extras on or off by level. */
@@ -172,6 +271,8 @@ export interface Post {
   mood(season: number, k?: number): void;
   /** 0 by day to 1 at night: the picture takes a blue moonlight wash and loses a little colour. */
   setNight(night: number): void;
+  /** The film look (3D view): see {@link FilmLook}. Pass `null` to switch it off. */
+  setFilm(look: Partial<FilmLook> | null): void;
   /** The sunbeams, when they were asked for and this engine can draw them. */
   readonly shafts: Shafts | null;
   dispose(): void;
@@ -238,11 +339,13 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   let night = 0;
   const lanes = new Float32Array([GRADE.saturation, GRADE.contrast, GRADE.warm, GRADE.vignette]);
   const hue = new Float32Array([0, 0, 0, 0]);
+  const film = new Float32Array([0, 0, 0, 0]);
+  const cine = new Float32Array([0, 0, 0.62, 0]);
   const px = new Float32Array([1 / 1280, 1 / 720]);
   const sharpen = o.sharpen ?? 0;
   if (!o.lite) {
     grade = new PostProcess('grade', 'grade', {
-      uniforms: ['uGrade', 'uHue', 'uPx', 'uMote'],
+      uniforms: ['uGrade', 'uHue', 'uPx', 'uMote', 'uFilm', 'uCine'],
       camera,
       engine,
       size: 1,
@@ -255,6 +358,8 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
       effect.setFloat4('uGrade', lanes[0], lanes[1], lanes[2], lanes[3]);
       effect.setFloat4('uHue', hue[0], night, sharpen, 4 * night * (1 - night)); // w: 1 at the middle of dusk or dawn
       effect.setFloat2('uPx', px[0], px[1]);
+      effect.setFloat4('uFilm', film[0], film[1], film[2], film[3]);
+      effect.setFloat4('uCine', cine[0], cine[1], cine[2], cine[3]);
       effect.setFloat2('uMote', (performance.now() / 1000) % 600, 4 * night * (1 - night));
     });
     post.push(grade);
@@ -262,6 +367,16 @@ export function createPost(scene: Scene, camera: Camera, o: PostOptions): Post {
   if (o.fxaa !== false && samples <= 1) post.push(new FxaaPostProcess('fxaa', 1, camera, undefined, engine));
   return {
     shafts,
+    setFilm(look) {
+      const f = look ? { ...FILM, ...look } : null;
+      film[0] = f?.grain ?? 0;
+      film[1] = f?.fringe ?? 0;
+      film[2] = f?.focus ?? 0;
+      film[3] = f?.tone ?? 0;
+      cine[0] = f?.bars ?? 0;
+      cine[1] = f?.halation ?? 0;
+      cine[2] = f?.focusLine ?? 0.62;
+    },
     setExtras(level) {
       if (glowLayer) glowLayer.isEnabled = level >= 1;
       const want = !o.lite && level >= 2;
