@@ -16,6 +16,7 @@ import {
   SHOVE_IMPULSE,
   SHOVE_RANGE,
   SPAWN_RADIUS,
+  TILE_DWELL_TICKS,
   TILE_SHAKE_TICKS,
 } from './constants';
 import { nextRandom } from './rng';
@@ -202,11 +203,19 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
       events.push({ t: 'tileFall', i: t.i, j: t.j });
     }
   }
+  const occupied = new Set<number>();
   for (const b of r.bodies) {
     if (!b.alive || !b.grounded) continue;
     const k = tileIndexAt(b.x, b.z);
-    if (k >= 0 && r.tiles[k].state === 'solid') startShake(r, k, events);
+    if (k >= 0) occupied.add(k);
   }
+  r.tiles.forEach((t, k) => {
+    if (t.state !== 'solid') return;
+    if (occupied.has(k)) {
+      t.dwell++;
+      if (t.dwell >= TILE_DWELL_TICKS) startShake(r, k, events);
+    } else if (t.dwell > 0) t.dwell--;
+  });
   if (r.tick >= FORCE_START_TICKS && (r.tick - FORCE_START_TICKS) % FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
 
   for (const b of r.bodies) {

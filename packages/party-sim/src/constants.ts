@@ -48,7 +48,9 @@ export const ARENA_TILES = 9;
 export const ARENA_RADIUS_TILES = 4.3;
 /** Spawns sit on a ring of this radius, m. */
 export const SPAWN_RADIUS = 5.5;
-/** Seconds a touched tile shakes before it falls. */
+/** Ticks someone must stay on a tile before it starts to shake (running across does not; lingering does). 0 or 1: at once. */
+export const TILE_DWELL_TICKS = secondsToTicks(0.8);
+/** Seconds a tile shakes before it falls. */
 export const TILE_SHAKE_TICKS = secondsToTicks(0.7);
 /** The round forces floor to collapse after this many ticks... */
 export const FORCE_START_TICKS = secondsToTicks(40);

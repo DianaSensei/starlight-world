@@ -7,6 +7,7 @@ import {
   ROUND_LIMIT_TICKS,
   SHOVE_COOLDOWN_TICKS,
   SHOVE_IMPULSE,
+  TILE_DWELL_TICKS,
   TILE_SHAKE_TICKS,
 } from './constants';
 import { aliveCount, bodyById, cloneRound, createRound, stepRound } from './round';
@@ -69,19 +70,40 @@ describe('createRound', () => {
 });
 
 describe('tiles', () => {
-  it('shakes the tile someone stands on and drops it exactly TILE_SHAKE_TICKS later', () => {
+  it('shakes the tile someone lingers on and drops it exactly TILE_SHAKE_TICKS later', () => {
     const r = createRound(1, ['a', 'b']);
+    expect(run(r, TILE_DWELL_TICKS - 1).filter((e) => e.t === 'tileShake').length).toBe(0);
     const ev = run(r, 1);
-    const shakes = ev.filter((e) => e.t === 'tileShake');
-    expect(shakes.length).toBe(2);
+    expect(ev.filter((e) => e.t === 'tileShake').length).toBe(2);
     const start = r.tick;
     let fallAt = -1;
     for (let t = 0; t < TILE_SHAKE_TICKS + 3 && fallAt < 0; t++) if (stepRound(r, NONE).some((e) => e.t === 'tileFall')) fallAt = r.tick;
     expect(fallAt - start).toBe(TILE_SHAKE_TICKS);
   });
+  it('does not shake a tile that is only run across', () => {
+    const r = createRound(1, ['a']);
+    r.bodies[0].x = -6;
+    r.bodies[0].z = 0;
+    const ev: RoundEvent[] = [];
+    for (let t = 0; t < 40; t++) ev.push(...stepRound(r, { a: { mx: 1, mz: 0 } }));
+    expect(ev.filter((e) => e.t === 'tileShake').length).toBe(0);
+    expect(r.bodies[0].x).toBeGreaterThan(0.5); // it really crossed several tiles
+  });
+  it('forgets a short stay: stepping off lets the count wear away', () => {
+    const r = createRound(1, ['a']);
+    const b = r.bodies[0];
+    b.x = 0.2; b.z = 0;
+    run(r, TILE_DWELL_TICKS - 5);
+    const mid = r.tiles.find((x) => x.i === 4 && x.j === 4)!;
+    expect(mid.dwell).toBe(TILE_DWELL_TICKS - 5);
+    expect(mid.state).toBe('solid');
+    b.x = 2.5; // next tile
+    run(r, 4);
+    expect(mid.dwell).toBe(TILE_DWELL_TICKS - 9);
+  });
   it('leaves tiles nobody touches alone', () => {
     const r = createRound(1, ['a', 'b']);
-    run(r, 30);
+    run(r, TILE_DWELL_TICKS + 5);
     expect(stats(r).shaking + stats(r).gone).toBe(2);
   });
   it('forces collapse after FORCE_START_TICKS, on an edge tile', () => {
@@ -129,7 +151,7 @@ describe('falling and winning', () => {
   });
   it('loses a player who just stands still: their tile falls from under them', () => {
     const r = createRound(1, ['a', 'b']);
-    run(r, 60);
+    run(r, 150);
     expect(r.phase).toBe('over');
     expect(aliveCount(r)).toBe(0);
     expect(r.placements.map((p) => p.place)).toEqual([1, 1]);

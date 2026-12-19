@@ -38,6 +38,8 @@ export interface Tile {
   state: TileState;
   /** Ticks left before a shaking tile falls. */
   timer: number;
+  /** Ticks someone has been standing on a solid tile (wears off while empty). */
+  dwell: number;
 }
 
 export type Phase = 'running' | 'over';

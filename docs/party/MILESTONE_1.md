@@ -20,7 +20,7 @@ Mốc 1 xong khi: ít nhất 4 người thật (hoặc 2 người thật cộng 
 
 - Đấu trường: lưới ô vuông, mỗi ô 2×2 m, khoảng 9×9 ô (cắt góc cho gần hình tròn, khoảng 60 ô), nổi trên khoảng trống.
 - Người chơi xuất hiện đều quanh rìa, quay vào trong.
-- **Sụp ô:** ô nào có người đứng lên (tâm thân nằm trong ô) thì bắt đầu rung, và rơi đúng 0,7 s sau lần chạm đầu. Đứng yên nghĩa là rơi, nên phải luôn di chuyển. Ô rơi không quay lại.
+- **Sụp ô:** ô nào có người (tâm thân nằm trong ô) đứng lên liên tục 0,8 s thì bắt đầu rung, và rơi đúng 0,7 s sau khi bắt đầu rung. Chạy ngang qua thì ô không sập, nhưng đứng lâu thì sập, nên phải luôn di chuyển. Ô rơi không quay lại. (Bản đầu cho ô rơi ngay sau lần chạm đầu: đo với bot cho thấy ván chỉ kéo dài 2–5 giây vì 60 ô cạn rất nhanh, nên đã đổi sang luật đứng lâu.)
 - **Sụp ép buộc:** từ giây 40, mỗi 1,5 s thêm một ô ngẫu nhiên (ưu tiên ô ở rìa) rung và rơi, để ván không kéo dài vô tận.
 - **Đẩy (Space):** đẩy mạnh những người trong vòng 1,3 m phía trước mặt. Hồi 1,0 s. Đòn đẩy không gây sát thương, chỉ tạo xung lực.
 - **Loại:** rơi xuống dưới độ cao -4 m là bị loại, không hồi sinh trong ván.
@@ -90,8 +90,9 @@ Máy chủ gửi: `welcome{playerId,tickHz,...}`, `lobby{players,ready}`, `round
 ## 7. Bot
 
 Bot chạy phía máy chủ, dùng cùng `party-sim`, để thử một mình với 8 thân:
-- Bot cơ bản: đi vào ô an toàn gần nhất khỏi rìa, tránh ô đang rung, đẩy người trong tầm nếu nó đang đứng gần rìa và không đang lùi.
-- Bot có độ trễ phản ứng ngẫu nhiên 150–400 ms để không quá hoàn hảo.
+- Bot cơ bản (`packages/party-sim/src/bot.ts`, đã làm): chọn một ô còn nguyên ở khu sàn còn nhiều ô, chạy tới đó theo đường chỉ qua ô còn đứng được kịp, giữ mục tiêu tới khi tới nơi; đẩy người trong tầm, ưu tiên đẩy về phía rìa.
+- Bot quyết định mỗi 5–12 tick (170–400 ms) nên phản ứng trễ như người; mọi lựa chọn ngẫu nhiên dùng hạt giống nên ván có bot vẫn tái lập được.
+- Đo trên 30 ván mỗi cỡ: với 8 bot ván kéo dài trung vị khoảng 46 s, 4 bot khoảng 56 s, 2 bot khoảng 70 s, một bot một mình khoảng 107 s.
 - Dùng cho thử tải: 8 bot cộng 1 người trong 30 phút không lệch mô phỏng, không rò bộ nhớ.
 
 ## 8. Kiểm thử
@@ -99,7 +100,7 @@ Bot chạy phía máy chủ, dùng cùng `party-sim`, để thử một mình v�
 Tự động (vitest, chạy trong CI):
 - `party-sim` **tái lập được**: cùng hạt giống và cùng chuỗi input cho cùng kết quả sau 3.600 tick, trên máy khách và máy chủ.
 - `stepBody`: tốc độ không vượt tối đa, ma sát dừng đúng, va chạm không xuyên nhau ở tốc độ cao nhất, đòn đẩy đúng hướng và đúng xung lực.
-- Sụp ô: ô rơi đúng 0,7 s sau lần chạm đầu, không rơi nếu không ai đứng.
+- Sụp ô: ô rơi đúng 0,7 s sau khi bắt đầu rung, chỉ rung sau khi có người đứng đủ 0,8 s, không rơi nếu không ai đứng; chạy ngang qua không làm sập.
 - Thắng thua: một người sống sót, hòa cùng tick, hết giờ.
 - Dự đoán và đối soát: với độ trễ giả lập 60 ms ± 30 ms và mất gói 2%, thân của mình không sai lệch quá 0,3 m so với máy chủ sau khi đối soát.
 - `parseClientMessage`: từ chối tin sai kiểu, quá lớn, quá nhanh.

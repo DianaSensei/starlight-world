@@ -94,7 +94,7 @@ describe('LocalGame', () => {
   it('reports events once', () => {
     const g = new LocalGame(() => 3);
     g.update(COUNTDOWN_SECONDS + 0.01, idle);
-    g.update(0.1, idle);
+    for (let f = 0; f < 70; f++) g.update(1 / 60, idle);
     expect(g.takeEvents().some((e) => e.t === 'tileShake')).toBe(true);
     expect(g.takeEvents()).toEqual([]);
   });
@@ -109,5 +109,16 @@ describe('LocalGame', () => {
     }
     const b = g.round.bodies[0];
     expect(g.prev[0].z).toBeLessThanOrEqual(b.z);
+  });
+  it('adds the asked number of bots, capped at seven, and they play by themselves', () => {
+    expect(new LocalGame(() => 1, 3).ids).toEqual(['you', 'bot1', 'bot2', 'bot3']);
+    expect(new LocalGame(() => 1, 50).ids.length).toBe(8);
+    expect(new LocalGame(() => 1, -2).ids).toEqual(['you']);
+    const g = new LocalGame(() => 7, 3);
+    g.update(COUNTDOWN_SECONDS + 0.01, idle);
+    for (let f = 0; f < 60 * 200 && g.phase === 'playing'; f++) g.update(1 / 60, idle);
+    expect(g.phase).toBe('over'); // you stand still and fall; the bots then settle it
+    expect(g.round.placements.length).toBe(4);
+    expect(g.round.bodies.filter((b) => b.id !== 'you').some((b) => b.outTick > 60)).toBe(true);
   });
 });

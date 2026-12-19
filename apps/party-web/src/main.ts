@@ -14,7 +14,8 @@ async function main(): Promise<void> {
   const { engine } = await createEngine(canvas, 'webgl');
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.5));
 
-  const game = new LocalGame(freshSeed);
+  const query = new URLSearchParams(location.search);
+  const game = new LocalGame(freshSeed, Number(query.get('bots') ?? 0));
   const keys = new Keyboard();
   keys.onRestart = () => game.restart();
   keys.attach(window);
@@ -22,7 +23,7 @@ async function main(): Promise<void> {
 
   const view = createView(engine);
   const hud = new Hud(hudRoot);
-  if (new URLSearchParams(location.search).get('debug') === '1') (window as unknown as { __party: unknown }).__party = { game, keys };
+  if (query.get('debug') === '1') (window as unknown as { __party: unknown }).__party = { game, keys };
 
   let last = performance.now();
   engine.runRenderLoop(() => {

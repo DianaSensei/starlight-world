@@ -1,4 +1,4 @@
-import { createRound, DT, stepRound, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
+import { createBot, createRound, DT, MAX_PLAYERS, stepRound, type Bot, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
 import { FixedStep } from './fixedStep';
 
 export type GamePhase = 'countdown' | 'playing' | 'over';
@@ -29,13 +29,25 @@ export class LocalGame {
   private events: RoundEvent[] = [];
   private readonly clock = new FixedStep(DT);
 
-  constructor(private readonly newSeed: () => number, readonly ids: readonly string[] = ['you']) {
+  readonly ids: readonly string[];
+  private bots = new Map<string, Bot>();
+
+  /** `botCount` computer players join the local one (at most MAX_PLAYERS - 1). */
+  constructor(private readonly newSeed: () => number, botCount = 0) {
+    const n = Math.max(0, Math.min(MAX_PLAYERS - 1, Math.floor(botCount) || 0));
+    this.ids = ['you', ...Array.from({ length: n }, (_, k) => `bot${k + 1}`)];
     this.round = createRound(this.newSeed(), this.ids);
     this.prev = posesOf(this.round);
+    this.makeBots();
+  }
+
+  private makeBots(): void {
+    this.bots = new Map(this.ids.filter((id) => id !== this.you).map((id, k) => [id, createBot(id, this.round.seed * 31 + k)]));
   }
 
   restart(): void {
     this.round = createRound(this.newSeed(), this.ids);
+    this.makeBots();
     this.prev = posesOf(this.round);
     this.phase = 'countdown';
     this.countdown = COUNTDOWN_SECONDS;
@@ -58,7 +70,9 @@ export class LocalGame {
     const ticks = this.clock.advance(frameSec);
     for (let t = 0; t < ticks; t++) {
       this.prev = posesOf(this.round);
-      this.events.push(...stepRound(this.round, { [this.you]: read() }));
+      const inputs: Record<string, Partial<Input>> = { [this.you]: read() };
+      for (const [id, bot] of this.bots) inputs[id] = bot.think(this.round);
+      this.events.push(...stepRound(this.round, inputs));
       if (this.round.phase === 'over') {
         this.phase = 'over';
         break;

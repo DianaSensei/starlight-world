@@ -9,13 +9,14 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
-import { BODY_RADIUS, GRAVITY, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
+import { BODY_RADIUS, GRAVITY, TILE_DWELL_TICKS, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
 import type { LocalGame } from './game';
 
 /** Half the width of the ground the camera frames at the middle of the arena, m. */
@@ -93,6 +94,7 @@ export function createView(engine: AbstractEngine): View {
   let tiles: TileView[] = [];
   let beans: BeanView[] = [];
   let built = -1;
+  let marks: Mesh[] = [];
 
   const clear = () => {
     for (const t of tiles) {
@@ -103,6 +105,8 @@ export function createView(engine: AbstractEngine): View {
       b.root.dispose(false, true);
       b.mat.dispose();
     }
+    for (const m of marks) m.dispose();
+    marks = [];
     tiles = [];
     beans = [];
   };
@@ -141,6 +145,14 @@ export function createView(engine: AbstractEngine): View {
         pupil.parent = body;
         pupil.position.set(side * 0.16, 0.22, 0.44);
       }
+      if (b.id === 'you') {
+        // A small cone above the head, point down, so you can find yourself in a crowd.
+        const mark = CreateCylinder('you', { height: 0.45, diameterTop: 0.5, diameterBottom: 0, tessellation: 4 }, scene);
+        mark.material = eyeWhite;
+        mark.parent = root;
+        mark.position.y = 1.95;
+        marks.push(mark);
+      }
       return { root, body, mat, phase: 0, shove: 0, facing: b.facing, spin: 0 };
     });
     built = game.generation;
@@ -169,7 +181,8 @@ export function createView(engine: AbstractEngine): View {
     game.round.tiles.forEach((t, k) => {
       const v = tiles[k];
       if (t.state === 'solid') {
-        v.mat.diffuseColor.copyFrom(v.base);
+        // Lingering warms the tile a little, before it starts to shake.
+        Color3.LerpToRef(v.base, TILE_WARN, Math.min(1, t.dwell / TILE_DWELL_TICKS) * 0.35, v.mat.diffuseColor);
         v.mesh.position.set(tileCenterX(t.i), -TILE_THICK / 2, tileCenterZ(t.j));
       } else if (t.state === 'shaking') {
         const p = 1 - t.timer / TILE_SHAKE_TICKS;
@@ -216,6 +229,11 @@ export function createView(engine: AbstractEngine): View {
         v.body.rotation.z = 0;
       }
       v.root.setEnabled(b.y > -14);
+      if (b.id === 'you' && marks[0]) {
+        marks[0].position.y = 1.95 + Math.sin(now * 5) * 0.08;
+        marks[0].rotation.y = now * 2;
+        marks[0].setEnabled(b.alive);
+      }
     });
   };
 

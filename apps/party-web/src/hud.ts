@@ -36,13 +36,14 @@ export class Hud {
     const r = game.round;
     const me = r.bodies.find((b) => b.id === game.you);
     const alive = aliveCount(r);
-    this.top.textContent = game.phase === 'countdown' ? '' : `Còn lại: ${alive}/${r.startCount}   ·   ${seconds(r.tick)} s`;
+    const out = game.phase === 'playing' && me && !me.alive ? 'Bạn đã rơi, nhấn R để chơi lại   ·   ' : '';
+    this.top.textContent = game.phase === 'countdown' ? '' : `${out}Còn lại: ${alive}/${r.startCount}   ·   ${seconds(r.tick)} s`;
 
     let big = '';
     let small = '';
     if (game.phase === 'countdown') {
       big = String(Math.max(1, Math.ceil(game.countdown)));
-      small = 'Chạy liên tục: đứng yên là ô dưới chân sẽ sụp';
+      small = 'Đứng lâu trên một ô là ô đó sụp: hãy di chuyển';
     } else if (game.phase === 'over') {
       const mine = r.placements.find((p) => p.id === game.you);
       if (r.startCount === 1) {
@@ -52,8 +53,6 @@ export class Hud {
         big = mine?.place === 1 ? 'Bạn thắng!' : `Hạng ${mine?.place ?? '?'}/${r.startCount}`;
         small = 'Nhấn R để chơi lại';
       }
-    } else if (me && !me.alive) {
-      big = 'Bạn đã rơi';
     }
     const key = `${big}|${small}`;
     if (key !== this.last) {

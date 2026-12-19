@@ -8,7 +8,7 @@ export function buildTiles(): Tile[] {
   const out: Tile[] = [];
   for (let j = 0; j < ARENA_TILES; j++) {
     for (let i = 0; i < ARENA_TILES; i++) {
-      if (Math.hypot(i - MID, j - MID) <= ARENA_RADIUS_TILES) out.push({ i, j, state: 'solid', timer: 0 });
+      if (Math.hypot(i - MID, j - MID) <= ARENA_RADIUS_TILES) out.push({ i, j, state: 'solid', timer: 0, dwell: 0 });
     }
   }
   return out;
