@@ -218,7 +218,7 @@ function countEnabledChanges(): void {
 }
 
 /** `?adapt=off`: keep the render resolution fixed (to tell a resolution step from other flicker). */
-const ADAPT_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('adapt') === 'off';
+const ADAPT_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('adapt') === 'on'; // off unless asked: the draw size never drops by itself
 
 /** `?prof=cam`: window.__cam collects [time, targetX, targetY, distance, yaw] every frame, to measure camera judder. */
 const PROF_CAM = typeof location !== 'undefined' && new URLSearchParams(location.search).get('prof') === 'cam';
@@ -1362,7 +1362,7 @@ export class Scene3D {
 
   /** Watches the frame interval and moves the draw size one step down or up (call once a frame with the seconds since the last one). */
   private adaptScale(dt: number): void {
-    if (dt <= 0 || dt > 0.25 || document.hidden || ADAPT_OFF) return;
+    if (dt <= 0 || dt > 0.25 || document.hidden || !ADAPT_ON) return;
     const now = performance.now();
     this.frameEma = this.frameEma ? this.frameEma + (dt - this.frameEma) * Math.min(1, dt * 3) : dt;
     if (this.probe && now - this.probe.at > 2500) {
