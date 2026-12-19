@@ -78,7 +78,7 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const { save, update } = sync;
   const keysRef = useRef(new Set<string>());
   // ?debug=keys: lets a test script hold keys (window.__keys.add('w')), for measuring movement in a real browser
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('debug') === 'keys') (window as unknown as { __keys: Set<string> }).__keys = keysRef.current;
+  if (typeof location !== 'undefined' && (new URLSearchParams(location.search).get('debug') ?? '').split(',').includes('keys')) (window as unknown as { __keys: Set<string> }).__keys = keysRef.current;
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => rootRef.current?.focus(), []);
   const [toast, setToast] = useState<string | null>(null);

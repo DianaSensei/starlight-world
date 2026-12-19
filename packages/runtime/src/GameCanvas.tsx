@@ -29,7 +29,7 @@ import { BASIC_ATTACK, SKILL_LOOK } from './skillLook';
 import { LEGACY_GFX_KEY, QUALITY_TIER_KEY, nativeScale, liteByDefault, qualityProfile, qualityTierFrom, setLiteMode, setQualityTier } from './quality';
 import { convexHull, Renderer, type FrameState, type PlayerView } from './renderer';
 import { plotAt } from '@starlight/sim/village';
-import { adjacentWalkable, escapeSpot, findPath, nearestOpen, walkable, pushOut, type Npc, type World } from '@starlight/sim/world/world';
+import { adjacentWalkable, escapeSpot, findPath, movable, nearestOpen, walkable, pushOut, type Npc, type World } from '@starlight/sim/world/world';
 import { pickFront, pickHull, onTree, type Hull } from './bodyPick';
 import { chooseNpc, neighbourTarget } from './focusRules';
 import { BODY_GAP, giveRoom, npcAtTile, stepNpcs } from './npcMotion';
@@ -1427,7 +1427,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
     canvas.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('mouseup', onUp);
 
-    const ok = (x: number, y: number) => walkable(world, Math.round(x), Math.round(y));
+    const ok = (x: number, y: number) => movable(world, Math.round(x), Math.round(y));
 
     /**
      * Keyboard target, by fixed rules (also listed in the H help):
@@ -1868,7 +1868,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
           renderer.refreshNodes();
         }
         // Something solid appeared where the hero stands (a building, a tree grown back, a save from an older map): step out of it.
-        if (!walkable(world, Math.round(player.x), Math.round(player.y))) {
+        if (!movable(world, Math.round(player.x), Math.round(player.y))) {
           const to = escapeSpot(world, player);
           jumpTo(to.x, to.y);
         }

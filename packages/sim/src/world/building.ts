@@ -6,7 +6,7 @@ import { buildProblem, dugPondId, footprint, penSpot, quarter } from '../buildin
 import { CONTENT } from '@starlight/content/content';
 import { plotAt, type VillageState } from '../village';
 import { applyNodeStates } from './nodeSpots';
-import { buildVillage, clickableNear, walkable, type Prop, type PropKind, type World } from './world';
+import { buildVillage, clickableNear, movable, walkable, type Prop, type PropKind, type World } from './world';
 
 const penProps = (world: World) => world.props.filter((p) => (p.kind === 'coop' || p.kind === 'barn') && p.id);
 
@@ -101,7 +101,7 @@ export function walkMap(): (v: VillageState) => (tx: number, ty: number) => bool
   return (v) => {
     applyWorldState(world, v);
     world.openStage = v.beacon.stage;
-    return (x, y) => walkable(world, x, y);
+    return (x, y) => movable(world, x, y);
   };
 }
 
