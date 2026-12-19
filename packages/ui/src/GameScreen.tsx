@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { SaveData, Vec2 } from '@starlight/sim/data/model';
 import type { SaveRepository } from '@starlight/save/repository';
 import { useSaveSync, type SyncStatus } from '@starlight/save/useSaveSync';
+import { cameraMode } from '@starlight/runtime/camera';
 import { GameCanvas, type GameFx, type MonsterHint } from '@starlight/runtime/GameCanvas';
 import { penAt, pondAt, type Npc, type World } from '@starlight/sim/world/world';
 import { placement } from '@starlight/sim/world/building';
@@ -119,6 +120,20 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   const [buildOpen, setBuildOpen] = useState(false);
   /** Building: the pen / buildable being placed. */
   const [placing, setPlacing] = useState<string | null>(null);
+  // 3D view: a start screen. The click that dismisses it is the gesture the browser needs to hand the mouse to the game.
+  const [started, setStarted] = useState(false);
+  const [lookReady, setLookReady] = useState(false);
+  const needStart = !started && cameraMode() === '3d';
+  useEffect(() => {
+    if (!needStart) return;
+    const id = window.setInterval(() => setLookReady(!!fxRef.current?.lookReady()), 250);
+    return () => window.clearInterval(id);
+  }, [needStart]);
+  const begin = (): void => {
+    if (!lookReady) return;
+    fxRef.current?.engageLook();
+    setStarted(true);
+  };
   const [placeRot, setPlaceRot] = useState(0);
   placement.rot = placing ? placeRot : 0;
   useEffect(() => setPlaceRot(0), [placing]);
@@ -929,6 +944,33 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
           } else if (here?.closed) flash(here.closed);
         }}
       />
+      {needStart && (
+        <div
+          role="button"
+          tabIndex={0}
+          data-hud="start"
+          aria-label="Bắt đầu"
+          autoFocus
+          onClick={begin}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              begin();
+            }
+          }}
+          style={{ position: 'absolute', inset: 0, zIndex: 60, display: 'grid', placeItems: 'center', background: 'rgba(12,10,8,0.55)', backdropFilter: 'blur(3px)', cursor: lookReady ? 'pointer' : 'progress', color: '#f3ead7', textAlign: 'center' }}
+        >
+          <div style={{ ...panel, padding: '22px 34px', maxWidth: 420 }}>
+            <div style={{ color: '#ffd166', fontSize: 20, fontWeight: 700, marginBottom: 8 }}>{lookReady ? 'Bấm để bắt đầu' : 'Đang tải thế giới…'}</div>
+            <div style={{ fontSize: 12.5, lineHeight: 1.6, color: '#cfc6b2' }}>
+              Chuột xoay camera, WASD để đi, chuột trái đánh, Tab khoá mục tiêu.
+              <br />
+              Giữ Alt (Option) để lấy chuột ra bấm menu.
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Vignette + warm grade. A CSS layer is composited by the GPU, so it
           costs the canvas nothing per frame. */}
