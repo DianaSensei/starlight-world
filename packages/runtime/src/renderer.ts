@@ -1049,7 +1049,10 @@ export class Renderer {
 
     {
       sc3.syncFarm(st.farm?.village, st.farm?.content, st.chests, st.time);
-      const g = this.view.screenToTile(this.cam.x, this.cam.y);
+      // The 3D camera aims above the hero's head, so the ground under the middle of the screen is not the hero's tile: handing it back
+      // as the follow target made the camera chase its own aim point and fight the follow above (a constant shake). It already follows the hero.
+      const persp = this.view as { screenSpace?: boolean; targetX?: number; targetY?: number };
+      const g = persp.screenSpace && persp.targetX !== undefined && persp.targetY !== undefined ? { x: persp.targetX, y: persp.targetY } : this.view.screenToTile(this.cam.x, this.cam.y);
       const world3 = st.world;
       sc3.setSky(this.sky === 'rain' ? (this.env.storm ? 0.95 : 0.75) : this.sky === 'cloudy' ? 0.5 : 0.1, (x, z) => (this.sky === 'rain' && this.rainAreas.has(areaAt(world3.regionAt, world3.width, x, z)) ? 1 : 0));
       // The ground shows the weather: wet and puddles in rain, snow in a blizzard (a dusting all winter), light pools in clear daytime.
