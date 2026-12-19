@@ -20,8 +20,10 @@ const PROBE = new Vector3();
 export const CAM3D = {
   fov: 1.0,
   yaw: Math.PI / 4,
-  pitch: 0.34,
-  distance: 12,
+  pitch: 0.42,
+  distance: 8.5,
+  /** The camera aims this far above the ground under the hero (about shoulder height), so the hero stands in the lower third. */
+  lift: 1.2,
   pitchMin: 0.08,
   pitchMax: 1.2,
   distanceMin: 3,
@@ -122,7 +124,7 @@ export class PerspectiveProjection implements ViewProjection {
   }
 
   pose(): CameraPose {
-    const p = orbitPose(this.targetX, this.targetY, this.groundHeight(this.targetX, this.targetY), this);
+    const p = orbitPose(this.targetX, this.targetY, this.groundHeight(this.targetX, this.targetY) + CAM3D.lift, this);
     return { eye: p.position, target: p.target, fov: CAM3D.fov };
   }
 
