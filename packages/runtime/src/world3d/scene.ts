@@ -220,6 +220,9 @@ function countEnabledChanges(): void {
 /** `?adapt=off`: keep the render resolution fixed (to tell a resolution step from other flicker). */
 const ADAPT_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('adapt') === 'off';
 
+/** `?prof=cam`: window.__cam collects [time, targetX, targetY, distance, yaw] every frame, to measure camera judder. */
+const PROF_CAM = typeof location !== 'undefined' && new URLSearchParams(location.search).get('prof') === 'cam';
+
 export class Scene3D {
   private entries: Entry[] = [];
   private structEntries: Entry[] = [];
@@ -1129,6 +1132,7 @@ export class Scene3D {
     }
     this.focus.x = tx;
     this.focus.y = ty;
+    if (PROF_CAM) (((window as unknown as { __cam?: number[][] }).__cam ??= []) as number[][]).push([performance.now(), tx, ty, this.persp?.distance ?? 0, this.persp?.yaw ?? 0]);
     if (dtW > 0 && dtW < 0.25) this.frameMs = this.frameMs ? this.frameMs + (dtW * 1000 - this.frameMs) * 0.05 : dtW * 1000;
     this.sky.update(dtW, this.skyState.cover, this.skyState.storm, tx, ty);
     this.weather?.update(dtW, this.weatherWant);
@@ -1350,7 +1354,7 @@ export class Scene3D {
   resize(): void {
     const host = this.canvas.parentElement;
     if (host) {
-      const r = Math.max(0.75, scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1, qualityProfile()) * this.scaleSteps[this.scaleStep]);
+      const r = Math.max(0.6, scale3d(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1, qualityProfile()) * this.scaleSteps[this.scaleStep]);
       this.stage.engine.setHardwareScalingLevel(1 / r);
     }
     this.stage.engine.resize();
