@@ -20,11 +20,11 @@ Mốc 1 xong khi: ít nhất 4 người thật (hoặc 2 người thật cộng 
 
 - Đấu trường: lưới ô vuông, mỗi ô 2×2 m, khoảng 9×9 ô (cắt góc cho gần hình tròn, khoảng 60 ô), nổi trên khoảng trống.
 - Người chơi xuất hiện đều quanh rìa, quay vào trong.
-- **Sụp ô:** một ô bắt đầu rung 0,7 s sau khi có người đứng lên (đủ chạm chân), rồi rơi. Ô rơi không quay lại.
+- **Sụp ô:** ô nào có người đứng lên (tâm thân nằm trong ô) thì bắt đầu rung, và rơi đúng 0,7 s sau lần chạm đầu. Đứng yên nghĩa là rơi, nên phải luôn di chuyển. Ô rơi không quay lại.
 - **Sụp ép buộc:** từ giây 40, mỗi 1,5 s thêm một ô ngẫu nhiên (ưu tiên ô ở rìa) rung và rơi, để ván không kéo dài vô tận.
 - **Đẩy (Space):** đẩy mạnh những người trong vòng 1,3 m phía trước mặt. Hồi 1,0 s. Đòn đẩy không gây sát thương, chỉ tạo xung lực.
 - **Loại:** rơi xuống dưới độ cao -4 m là bị loại, không hồi sinh trong ván.
-- **Thắng:** người cuối cùng còn trụ. Nếu hết 120 s mà còn nhiều người, ai đứng lâu hơn xếp trên, tính theo ai rơi sau. Hòa chỉ khi rơi cùng một tick.
+- **Thắng:** người cuối cùng còn trụ. Nếu hết 120 s mà còn nhiều người thì tất cả người còn lại cùng hạng nhất. Hai người rơi cùng một tick thì cùng hạng.
 - Sau ván: bảng kết quả 5 s rồi tự sang ván mới trong cùng phòng. Người mới vào giữa ván làm khán giả cho tới ván sau.
 
 ## 3. Điều khiển và chuyển động
