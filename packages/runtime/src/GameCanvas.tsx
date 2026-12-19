@@ -1197,6 +1197,14 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
     };
     const onAlt = altDown;
     window.addEventListener('keydown', onAlt);
+    // A key press counts as a gesture to the browser: take the mouse on the first key (WASD) too, so no click is needed.
+    const onAnyKey = (e: KeyboardEvent): void => {
+      if (looking || !lookEnabled || e.key === 'Alt' || e.key === 'Escape' || e.ctrlKey || e.metaKey || !canLook()) return;
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+      engageLook();
+    };
+    window.addEventListener('keydown', onAnyKey);
     window.addEventListener('keyup', (e) => e.key === 'Alt' && altUp());
     window.addEventListener('blur', altUp);
     const onContextMenu = (e: MouseEvent): void => {
@@ -1254,6 +1262,12 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
         return;
       }
       if (e.button === 0 && lookEnabled && !looking && canLook() && !overHud(e)) {
+        e.preventDefault();
+        suppressClick = true;
+        engageLook();
+        return;
+      }
+      if (e.button === 2 && lookEnabled && !looking && canLook() && !overHud(e)) {
         e.preventDefault();
         suppressClick = true;
         engageLook();
@@ -2064,6 +2078,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       canvas.removeEventListener('wheel', onWheel);
       document.removeEventListener('pointerlockchange', onLockChange);
       window.removeEventListener('keydown', onAlt);
+      window.removeEventListener('keydown', onAnyKey);
       releaseLook();
       if (fxRef) fxRef.current = null;
       errBox?.remove();
