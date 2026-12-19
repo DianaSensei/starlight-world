@@ -90,7 +90,28 @@ export class PerspectiveProjection implements ViewProjection {
     const a = smooth(dt, 10);
     this.yaw += (this.yawGoal - this.yaw) * a;
     this.pitch += (this.pitchGoal - this.pitch) * a;
-    this.distance += (this.distanceGoal - this.distance) * a;
+    // Never inside the ground or a building: comes in fast when something is in the way, goes back out slowly.
+    const want = Math.min(this.distanceGoal, this.clearDistance());
+    this.distance += (want - this.distance) * (want < this.distance ? smooth(dt, 22) : smooth(dt, 2.5));
+  }
+
+  /** Whether a world point (tile x, tile y, height) is inside something solid: set by the scene (buildings, cliffs). */
+  solid: ((x: number, y: number, h: number) => boolean) | null = null;
+
+  /** How far the camera can stand back along its goal direction before the ground or a solid body gets between it and the hero. */
+  private clearDistance(): number {
+    const cp = Math.cos(this.pitchGoal);
+    const dx = cp * Math.cos(this.yawGoal);
+    const dh = Math.sin(this.pitchGoal);
+    const dz = cp * Math.sin(this.yawGoal);
+    const eh = this.groundHeight(this.targetX, this.targetY) + CAM3D.lift;
+    for (let t = 1.2; t <= this.distanceGoal; t += 0.4) {
+      const x = this.targetX + dx * t;
+      const z = this.targetY + dz * t;
+      const h = eh + dh * t;
+      if (h < this.groundHeight(x, z) + 0.5 || this.solid?.(x, z, h)) return Math.max(1.6, t - 0.8);
+    }
+    return Infinity;
   }
 
   /** Orbit around the target by a yaw step (radians; positive turns the camera counter-clockwise around the hero). */

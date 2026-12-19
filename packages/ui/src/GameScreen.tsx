@@ -745,6 +745,9 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
       // While placing, R turns the thing a quarter; otherwise it drinks the best potion.
       if (placing && placing !== '__demolish') turnPlacing();
       else perform({ kind: 'heal' });
+    } else if (k === 'z') {
+      // Walk / run toggle: the canvas polls this marker.
+      if (!e.repeat) keysRef.current.add('z');
     } else if (k === 'x') {
       // The roll: the canvas polls this marker (like the E tap) so it works while walking.
       if (!e.repeat) keysRef.current.add('x');
