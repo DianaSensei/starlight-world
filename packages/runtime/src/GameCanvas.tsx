@@ -1400,7 +1400,10 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
     const onWheel = (e: WheelEvent): void => {
       if (!renderer.scene3d) return;
       e.preventDefault();
-      fxRef?.current?.zoomBy(e.deltaY < 0 ? 1 : -1);
+      // A mouse notch is about 100 px; a trackpad swipe sends dozens of small events (and a resting finger sends stray ones). One step per event made the zoom lurch to its limit and back, so the step follows the distance scrolled.
+      const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      if (Math.abs(px) < 2) return;
+      fxRef?.current?.zoomBy(Math.max(-1, Math.min(1, -px / 100)));
     };
     const onEsc = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') endJob(true);
