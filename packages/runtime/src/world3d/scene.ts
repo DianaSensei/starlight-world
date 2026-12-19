@@ -1057,6 +1057,14 @@ export class Scene3D {
   tiltCamera(delta: number): void {
     this.persp?.tilt(delta);
   }
+  /** Eases the 3D camera round to look along a tile direction (behind the hero, or at a locked target). */
+  steerCamera(yaw: number, dt: number, rate: number): void {
+    this.persp?.steerYaw(yaw, dt, rate);
+  }
+  /** The tile direction the 3D camera looks along (null with the 2.5D camera). */
+  cameraForward(): { x: number; y: number } | null {
+    return this.persp?.forward() ?? null;
+  }
   setCameraZoom(zoom: number): void {
     this.persp?.setZoom(zoom);
   }
