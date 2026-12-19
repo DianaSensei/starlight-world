@@ -11,6 +11,7 @@ import { Scene3D } from './world3d/scene';
 import { ELEV_PX, setElevation, setViewAngle, setZoom, setViewPivot } from '@starlight/sim/world/iso';
 import { isoProjection } from './view';
 import { CAMERA_MODE_KEY, cameraMode, cameraModeFrom, setCameraMode } from './camera';
+import { headingDir, nextLockTarget, yawLooking } from './thirdPerson';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
 import { footprint as footprintOf } from '@starlight/sim/building';
@@ -77,6 +78,10 @@ export interface GameFx {
   rotateView(dir: 1 | -1): void;
   /** Zoom the camera by a step (positive = closer); 0 resets. 3D only. */
   zoomBy(step: number): void;
+  /** Tab in the 3D view: locks onto the monster the camera looks at; pressed again, the next one; with none in range, lets go. */
+  lockOn(): void;
+  /** Gives the mouse back (a window opened): the pointer is freed, the mouse-look stays switched on for later. */
+  releaseLook(): void;
   /** Puts the player at a tile (fainting carries you home); monsters calm down. */
   teleport(x: number, y: number): void;
   /** Puts the hero back where the server says it is, after a refused move: no calm, no new route, the fight goes on. */
@@ -901,6 +906,15 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
           if (cameraMode() === '3d') renderer.scene3d.rotateCamera((d * Math.PI) / 2);
           else viewTarget += d;
         },
+        lockOn: () => {
+          const fwd = cameraMode() === '3d' ? renderer.scene3d?.cameraForward() : null;
+          if (!fwd) return;
+          const next = nextLockTarget(player, fwd, field.list.filter((m) => m.state !== 'dead' && !m.owner), LOCK_RANGE, lockTarget);
+          lockTarget = next;
+          if (next) renderer.floatText('Khóa mục tiêu', '#ffd166', next);
+          else renderer.floatText('Không có quái trong tầm', '#bfb6a3', player);
+        },
+        releaseLook: () => releaseLook(),
         zoomBy: (s) => {
           if (!renderer.scene3d) return;
           zoomGoal = s === 0 ? 1 : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoomGoal * 1.2 ** s * 100) / 100));
@@ -1134,10 +1148,53 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       return false;
     };
     let orbitDrag: { x: number; y: number } | null = null;
+    // Third-person controls (3D camera): the mouse looks round once the pointer is captured, the left button acts (like E),
+    // Tab locks onto a monster, and the camera swings behind the hero on a walk by click.
+    let lookEnabled = true; // Alt switches the mouse-look off (a free cursor, clicks as before) and on again
+    let looking = false; // the pointer is captured by the canvas
+    let lastLookAt = -1e9;
+    let lockTarget: Monster | null = null;
+    const canLook = (): boolean => cameraMode() === '3d' && !!renderer.scene3d && !live.current.placing;
+    const engageLook = (): void => {
+      try {
+        const r = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
+        r?.catch?.(() => undefined);
+      } catch {
+        /* the browser refused (no gesture, or an iframe): the mouse stays free */
+      }
+    };
+    const releaseLook = (): void => {
+      if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+    };
+    const onLockChange = (): void => {
+      looking = document.pointerLockElement === canvas;
+      if (looking) {
+        hover = null;
+        live.current.onHoverTile?.(null, null);
+        keysRef.current.delete('e');
+      }
+    };
+    document.addEventListener('pointerlockchange', onLockChange);
+    const onAlt = (e: KeyboardEvent): void => {
+      if (e.key !== 'Alt' || e.repeat || !canLook()) return;
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+      e.preventDefault();
+      lookEnabled = !lookEnabled;
+      if (!lookEnabled) releaseLook();
+      renderer.floatText(lookEnabled ? 'Chuột nhìn quanh: bật (bấm vào màn hình để bắt chuột)' : 'Chuột tự do (Alt để bật lại chuột nhìn quanh)', '#ffd166', player);
+    };
+    window.addEventListener('keydown', onAlt);
     const onContextMenu = (e: MouseEvent): void => {
       if (cameraMode() === '3d') e.preventDefault(); // right-drag orbits the 3D camera instead of opening the menu
     };
     const onMove = (e: MouseEvent) => {
+      if (looking && renderer.scene3d) {
+        renderer.scene3d.rotateCamera(-e.movementX * 0.0035);
+        renderer.scene3d.tiltCamera(e.movementY * 0.0028);
+        lastLookAt = performance.now();
+        return;
+      }
       if (orbitDrag && renderer.scene3d) {
         const dx = e.clientX - orbitDrag.x;
         const dy = e.clientY - orbitDrag.y;
@@ -1174,6 +1231,19 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       }
     };
     const onDown = (e: MouseEvent) => {
+      if (looking && e.button === 0) {
+        // Captured pointer: the left button acts like E (hits what is in front or locked, talks, works the tile), held it keeps going.
+        e.preventDefault();
+        keysRef.current.add('tap');
+        keysRef.current.add('e');
+        return;
+      }
+      if (e.button === 0 && lookEnabled && !looking && canLook() && !overHud(e)) {
+        e.preventDefault();
+        suppressClick = true;
+        engageLook();
+        return;
+      }
       if (e.button === 2 && cameraMode() === '3d' && renderer.scene3d) {
         e.preventDefault();
         orbitDrag = { x: e.clientX, y: e.clientY };
@@ -1186,6 +1256,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       drag = !live.current.placing && isPlot(t) && !npcAtTile(world, t) ? { tiles: [t], moved: false } : null;
     };
     const onUp = (e: MouseEvent) => {
+      if (e.button === 0) keysRef.current.delete('e');
       if (e.button === 2) orbitDrag = null;
       painting = null;
       if (drag?.moved) {
@@ -1204,6 +1275,7 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       if (!kbMode) live.current.onHoverTile?.(null, null);
     };
     const onClick = (e: MouseEvent) => {
+      if (looking) return;
       if (overHud(e)) return;
       if (suppressClick) {
         suppressClick = false;
@@ -1692,6 +1764,18 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
         player.speed = 0;
       }
 
+      // Third-person camera: a locked monster draws the camera round to face it; on a walk by click the camera swings behind
+      // the hero once the mouse has been still a moment (WASD steps leave the view where the player put it).
+      if (cameraMode() === '3d' && renderer.scene3d) {
+        if (lockTarget && (lockTarget.state === 'dead' || Math.hypot(lockTarget.x - player.x, lockTarget.y - player.y) > LOCK_RANGE * 1.4)) lockTarget = null;
+        if (lockTarget) {
+          renderer.scene3d.steerCamera(yawLooking(lockTarget.x - player.x, lockTarget.y - player.y), dt, 4.5);
+        } else if (player.path.length && player.speed > IDLE_SPEED && performance.now() - lastLookAt > 1500) {
+          const h = headingDir(player.heading ?? 0);
+          renderer.scene3d.steerCamera(yawLooking(h.x, h.y), dt, 1.8);
+        }
+      } else lockTarget = null;
+
       // Nobody is drawn through anybody: the hero keeps a body's width from residents and other players.
       {
         const around = [...world.npcs.filter((n) => !n.hidden), ...(othersRef?.current ?? [])];
@@ -1816,6 +1900,12 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       const tap = keys.delete('tap');
       const down = tap || keys.has('e') || keys.has(' ') || keys.has('enter');
       if (down) kbMode = true;
+      // With a monster locked (Tab) the action is a blow at it: walk up and swing, like a click on it.
+      if (down && lockTarget && !live.current.placing && !attackTarget) {
+        attackTarget = lockTarget;
+        player.path = [];
+        target = null;
+      }
       if (down && (focus || focusNpc)) {
         if (!interactHeld || tap) interact();
         else if (focusMonster) attack(focusMonster); // held: keep swinging
@@ -1957,6 +2047,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
       window.removeEventListener('keydown', onEsc);
       endJob(true);
       canvas.removeEventListener('wheel', onWheel);
+      document.removeEventListener('pointerlockchange', onLockChange);
+      window.removeEventListener('keydown', onAlt);
+      releaseLook();
       if (fxRef) fxRef.current = null;
       errBox?.remove();
       cancelAnimationFrame(raf);

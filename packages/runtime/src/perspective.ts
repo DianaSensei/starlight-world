@@ -12,6 +12,7 @@ import type { ViewProjection } from './view';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport.js';
 import { ORBIT_FAR, ORBIT_NEAR, orbitPose } from '@starlight/render-babylon/isoCamera';
+import { easeAngle } from './thirdPerson';
 
 /** Scratch vector for projections (never held across calls). */
 const PROBE = new Vector3();
@@ -93,6 +94,11 @@ export class PerspectiveProjection implements ViewProjection {
   /** Orbit around the target by a yaw step (radians; positive turns the camera counter-clockwise around the hero). */
   rotateYaw(delta: number): void {
     this.yawGoal += delta;
+  }
+
+  /** Ease the camera's yaw goal toward `yaw` the short way (`rate` per second): used to swing it behind the hero or onto a target. */
+  steerYaw(yaw: number, dt: number, rate: number): void {
+    this.yawGoal = easeAngle(this.yawGoal, yaw, dt, rate);
   }
 
   /** The ground direction the camera looks along, as a unit tile vector (x = tile column, y = tile row). */

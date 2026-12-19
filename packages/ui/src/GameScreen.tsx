@@ -167,6 +167,8 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
   // When the last dialog closes (Esc, a button that closes it), hand the
   // keyboard back to the game instead of leaving focus on the page.
   useEffect(() => {
+    // A window opened: give the mouse back (the 3D mouse-look had captured the pointer) so its buttons can be clicked.
+    if (anyDialog) fxRef.current?.releaseLook();
     if (anyDialog) return;
     const a = document.activeElement;
     if (!a || a === document.body || !rootRef.current?.contains(a)) rootRef.current?.focus({ preventScroll: true });
@@ -709,6 +711,10 @@ export function GameScreen({ world, repo, initial, onExit, sdk, network }: Props
     } else if (/^[1-9]$/.test(k)) {
       const id = seedOptions()[Number(k) - 1];
       if (id) setSelectedSeed(id);
+    } else if (k === 'tab' && !anyDialog && !onButton) {
+      // 3D view: Tab locks onto the monster the camera looks at (again: the next one).
+      e.preventDefault();
+      fxRef.current?.lockOn();
     } else if (k === 'tab' && anyDialog && !onButton) {
       // Mouse-opened dialog: Tab hands it the keyboard.
       focusFirst(rootRef.current?.querySelector<HTMLElement>('[data-dialog]') ?? null);
