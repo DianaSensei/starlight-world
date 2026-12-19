@@ -87,6 +87,8 @@ export interface World {
   spawn: Vec2;
   /** blocked[y][x] — props. NPCs walk around and do not block. */
   blocked: boolean[][];
+  /** Tiles whose solid part is a small round trunk, not the whole square (index y * width + x → radius in tiles). */
+  trunks?: Map<number, number>;
   /** Shared resource nodes (trees, rocks); their stock lives in the village state. */
   nodes: NodeSpot[];
   stations: StationSpot[];
@@ -352,6 +354,7 @@ export function buildVillage(): World {
   const world: World = { width, height, ground, props, npcs, loot, spawn: { x: 12, y: 14 }, blocked, nodes, stations, parcels: PARCELS, beacon: { x: 12, y: 9 }, board: { x: 11, y: 15 }, ponds, gates, openStage: 0, places: [{ id: 'camp', x: 35.5, y: 6, r: 2.2 }, ...CONTENT.world.landmarks.map((l) => ({ id: l.id, x: l.center[0], y: l.center[1], r: l.r }))], wildsX: 28, structures: [], structSig: '', regionAt: gen.regionAt, regions: CONTENT.world.regions.map((r) => ({ id: r.id, name: r.name, area: r.area, stage: r.stage })) };
   wadeShallows(world);
   sealPockets(world);
+  world.trunks = roundTrunks(world);
   return world;
 }
 
@@ -422,6 +425,34 @@ export function doorsteps(p: Prop): Vec2[] {
   return out;
 }
 
+/** Radius (tiles) of the solid part of a one-tile prop: a trunk is a thin post, not a square wall. */
+const TRUNK_RADIUS: Partial<Record<PropKind, number>> = { tree: 0.3, deadtree: 0.26, bush: 0.34 };
+
+/** Which solid tiles are only a round trunk (a lone tree, dead tree or bush: nothing else on the tile). */
+function roundTrunks(world: World): Map<number, number> {
+  const out = new Map<number, number>();
+  const decor = new Set(decorTiles().map((t) => t.y * world.width + t.x));
+  const count = new Map<number, number>();
+  for (const p of world.props) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) count.set(y * world.width + x, (count.get(y * world.width + x) ?? 0) + 1);
+  for (const p of world.props) {
+    const r = TRUNK_RADIUS[p.kind];
+    if (!r || p.w !== 1 || p.h !== 1 || p.hidden) continue;
+    const k = p.y * world.width + p.x;
+    if (count.get(k) !== 1 || decor.has(k) || world.ground[p.y]?.[p.x] === 'water' || !world.blocked[p.y]?.[p.x]) continue;
+    if (MARKET_COUNTER.y === p.y && (MARKET_COUNTER.x as readonly number[]).includes(p.x)) continue;
+    out.set(k, r);
+  }
+  return out;
+}
+
+/** Whether a walking body may be on this tile: open ground, or a tile whose only obstacle is a thin trunk (pushOut keeps the body off it). */
+export function movable(world: World, x: number, y: number): boolean {
+  if (walkable(world, x, y)) return true;
+  if (!(x >= 0 && y >= 0 && x < world.width && y < world.height) || !world.trunks?.has(y * world.width + x)) return false;
+  const g = gateAt(world, x, y);
+  return !g || world.openStage >= g.stage;
+}
+
 export function walkable(world: World, x: number, y: number): boolean {
   if (!(x >= 0 && y >= 0 && x < world.width && y < world.height) || world.blocked[y][x]) return false;
   const g = gateAt(world, x, y);
@@ -438,13 +469,28 @@ export const BODY_RADIUS = 0.28;
 export function pushOut(world: World, body: Vec2, r = BODY_RADIUS): boolean {
   const cx = Math.round(body.x);
   const cy = Math.round(body.y);
-  if (!walkable(world, cx, cy)) return false;
+  if (!movable(world, cx, cy)) return false;
   let moved = false;
   // Sides first, then corners: a flat wall is left straight out, not knocked sideways by its next tile.
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const tx = cx + dx;
     const ty = cy + dy;
     if (walkable(world, tx, ty)) continue;
+    const trunk = world.trunks?.get(ty * world.width + tx);
+    if (trunk !== undefined && world.blocked[ty]?.[tx]) {
+      // A thin trunk: the body keeps its radius off the post, and slides round it.
+      const ox = body.x - tx;
+      const oy = body.y - ty;
+      const d = Math.hypot(ox, oy);
+      const reach = r + trunk;
+      if (d >= reach) continue;
+      const [ux, uy] = d < 1e-6 ? [1, 0] : [ox / d, oy / d];
+      body.x = tx + ux * reach;
+      body.y = ty + uy * reach;
+      moved = true;
+      continue;
+    }
+    if (!dx && !dy) continue;
     const ox = body.x - Math.min(Math.max(body.x, tx - 0.5), tx + 0.5);
     const oy = body.y - Math.min(Math.max(body.y, ty - 0.5), ty + 0.5);
     const d = Math.hypot(ox, oy);

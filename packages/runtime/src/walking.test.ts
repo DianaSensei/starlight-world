@@ -1,24 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT as C } from '@starlight/content/content';
-import { BODY_RADIUS, buildVillage, findPath, pushOut, walkable } from '@starlight/sim/world/world';
+import { BODY_RADIUS, buildVillage, findPath, movable, pushOut, walkable } from '@starlight/sim/world/world';
 import { stepNpcs } from './npcMotion';
 
 const W = buildVillage();
 const tree = W.props.find((p) => p.id === 'tree-4')!;
 
 describe('a walker has width', () => {
-  it('is kept a body radius off a trunk', () => {
-    const p = { x: tree.x + 0.55, y: tree.y };
+  it('is kept a body radius off a thin trunk, not off its whole square', () => {
+    expect(W.trunks?.has(tree.y * W.width + tree.x)).toBe(true);
+    const p = { x: tree.x + 0.4, y: tree.y };
     expect(pushOut(W, p)).toBe(true);
-    expect(p.x).toBeCloseTo(tree.x + 0.5 + BODY_RADIUS);
+    expect(p.x).toBeCloseTo(tree.x + 0.3 + BODY_RADIUS);
     expect(p.y).toBe(tree.y);
+    // a spot inside the trunk's square but clear of the post is left alone
+    const q = { x: tree.x + 0.6, y: tree.y + 0.6 };
+    expect(movable(W, Math.round(q.x), Math.round(q.y))).toBe(true);
+    expect(pushOut(W, q)).toBe(false);
   });
-  it('slides round a corner it clips, and leaves open ground alone', () => {
-    const p = { x: tree.x + 0.6, y: tree.y + 0.6 };
-    pushOut(W, p);
-    expect(Math.hypot(p.x - tree.x - 0.5, p.y - tree.y - 0.5)).toBeCloseTo(BODY_RADIUS);
+  it('leaves open ground alone, and still keeps off square walls', () => {
     const q = { x: tree.x + 3, y: tree.y };
     expect(walkable(W, q.x, q.y) && !pushOut(W, q)).toBe(true);
+    const house = W.props.find((p) => p.kind === 'house')!;
+    const h = { x: house.x - 0.5 - 0.1, y: house.y + 1 };
+    if (walkable(W, Math.round(h.x), Math.round(h.y))) {
+      pushOut(W, h);
+      expect(h.x).toBeLessThanOrEqual(house.x - 0.5 - BODY_RADIUS + 1e-6);
+    }
   });
   it('can still follow a path past solid things', () => {
     const path = findPath(W, { x: 7, y: 22 }, { x: 3, y: 22 })!;
