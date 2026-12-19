@@ -11,7 +11,7 @@ import { Scene3D } from './world3d/scene';
 import { ELEV_PX, setElevation, setViewAngle, setZoom, setViewPivot } from '@starlight/sim/world/iso';
 import { isoProjection } from './view';
 import { CAMERA_MODE_KEY, cameraMode, cameraModeFrom, mouseSens, setCameraMode } from './camera';
-import { headingDir, nextLockTarget, yawLooking } from './thirdPerson';
+import { easeAngle, headingDir, nextLockTarget, yawLooking } from './thirdPerson';
 import { elevationAt, hasHills, slopeAlong } from '@starlight/sim/world/terrain';
 import { applyWorldState, canBuildAt, placement } from '@starlight/sim/world/building';
 import { footprint as footprintOf } from '@starlight/sim/building';
@@ -1736,10 +1736,11 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
         else vel.x = vel.y = 0;
         player.speed = Math.hypot(vel.x, vel.y);
         if (player.speed < 0.05) vel.x = vel.y = player.speed = 0;
-        // Third person: the hero always faces where the camera looks (A and D strafe, S backs away); 2.5D faces the way it walks.
-        const look3 = cameraMode() === '3d' ? renderer.scene3d?.cameraForward() : null;
-        if (look3) face(look3.x, look3.y);
-        else if (kx || ky) face(kx, ky);
+        // Third person: the hero turns smoothly to the way it walks (W is where the camera looks); 2.5D faces it at once.
+        if (cameraMode() === '3d' && renderer.scene3d && (kx || ky)) {
+          const goal = Math.atan2(kx, ky);
+          player.heading = easeAngle(player.heading ?? goal, goal, dt, 16);
+        } else if (kx || ky) face(kx, ky);
       } else if (player.path.length) {
         // Follow the path: accelerate out, cap speed by the distance left so
         // the arrival eases out, carry leftover movement across tiles.
@@ -1818,9 +1819,9 @@ export function GameCanvas({ world, initialPos, keysRef, showTimers = true, fxRe
           renderer.scene3d.steerCamera(yawLooking(h.x, h.y), dt, 1.8);
         }
         // Standing still, the hero turns with the camera too, so the view is always straight along the hero's face.
-        if (!player.path.length && !attackTarget && !job && !kx && !ky) {
+        if (!player.path.length && !attackTarget && !job && !kx && !ky && !player.speed) {
           const f = renderer.scene3d.cameraForward();
-          if (f) face(f.x, f.y);
+          if (f) player.heading = easeAngle(player.heading ?? Math.atan2(f.x, f.y), Math.atan2(f.x, f.y), dt, 8);
         }
       } else lockTarget = null;
 
