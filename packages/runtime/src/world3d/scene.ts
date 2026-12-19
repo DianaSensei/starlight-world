@@ -1149,6 +1149,27 @@ export class Scene3D {
     sun.orthoRight = ext;
     sun.orthoTop = ext;
     sun.orthoBottom = -ext;
+    // Move the shadow box only in whole shadow-map texels (in the light's own plane), or every shadow edge crawls and the thin leaves flicker while the hero walks.
+    {
+      const d = sun.direction;
+      const rx = d.z;
+      const rz = -d.x;
+      const rl = Math.hypot(rx, rz) || 1;
+      const ux = rx / rl;
+      const uz = rz / rl;
+      // up in the light's plane: d × right
+      const vx = d.y * uz;
+      const vy = d.z * ux - d.x * uz;
+      const vz2 = -d.y * ux;
+      const vl = Math.hypot(vx, vy, vz2) || 1;
+      const texel = (2 * ext) / Math.max(256, stage.shadows.mapSize);
+      const p = sun.position;
+      const pr = p.x * ux + p.z * uz;
+      const pu = (p.x * vx + p.y * vy + p.z * vz2) / vl;
+      const dr = Math.round(pr / texel) * texel - pr;
+      const du = Math.round(pu / texel) * texel - pu;
+      sun.position.set(p.x + ux * dr + (vx / vl) * du, p.y + (vy / vl) * du, p.z + uz * dr + (vz2 / vl) * du);
+    }
     sun.shadowMinZ = 1;
     sun.shadowMaxZ = 200;
     if (this.persp) {
