@@ -1,9 +1,9 @@
-import { aliveCount, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
+import { createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
 import { FixedStep } from './fixedStep';
-import { gameInfo } from './games';
-import type { DrawBody, HudState, Playable } from './playable';
+import { gameInfo, resultRows, resultTitle, type PlayerView, type RoundView } from './games';
+import type { DrawBody, HubState, HudState, Playable, PlayerRow, ResultsState, Screen } from './playable';
 
-export type GamePhase = 'countdown' | 'playing' | 'over';
+export type GamePhase = 'lobby' | 'countdown' | 'playing' | 'over';
 
 /** Seconds of "3, 2, 1" before a round starts. */
 export const COUNTDOWN_SECONDS = 3;
@@ -22,7 +22,7 @@ const posesOf = (r: Round): Pose[] => r.bodies.map((b) => ({ x: b.x, y: b.y, z: 
 export class LocalGame implements Playable {
   readonly you = 'you';
   round: Round;
-  phase: GamePhase = 'countdown';
+  phase: GamePhase;
   countdown = COUNTDOWN_SECONDS;
   /** Grows with every new round, so the view knows to rebuild. */
   generation = 0;
@@ -35,7 +35,15 @@ export class LocalGame implements Playable {
   private bots = new Map<string, Bot>();
 
   /** `botCount` computer players join the local one (at most MAX_PLAYERS - 1). */
-  constructor(private readonly newSeed: () => number, botCount = 0, public game: GameId = 'collapse') {
+  /** `lobby`: start in the hub and wait for the player to press start (otherwise the countdown starts at once). */
+  constructor(
+    private readonly newSeed: () => number,
+    botCount = 0,
+    public game: GameId = 'collapse',
+    lobby = false,
+    private readonly onLeave: () => void = () => {},
+  ) {
+    this.phase = lobby ? 'lobby' : 'countdown';
     const n = Math.max(0, Math.min(MAX_PLAYERS - 1, Math.floor(botCount) || 0));
     this.ids = ['you', ...Array.from({ length: n }, (_, k) => `bot${k + 1}`)];
     this.round = createRound(this.newSeed(), this.ids, this.game);
@@ -88,6 +96,7 @@ export class LocalGame implements Playable {
 
   /** Bodies blended between the last two ticks, for drawing. */
   get bodies(): DrawBody[] {
+    if (this.phase === 'lobby') return [];
     const a = this.alpha;
     return this.round.bodies.map((b, k) => {
       const p = this.prev[k];
@@ -109,15 +118,6 @@ export class LocalGame implements Playable {
     });
   }
 
-  primary(): void {
-    this.restart();
-  }
-
-  pick(game: GameId): void {
-    this.game = game;
-    this.restart();
-  }
-
   get stars(): Round['stars'] {
     return this.round.stars;
   }
@@ -126,28 +126,110 @@ export class LocalGame implements Playable {
     return this.round.tick + (this.phase === 'playing' ? this.alpha : 0);
   }
 
-  hud(): HudState {
+  get screen(): Screen {
+    return this.phase === 'lobby' ? 'hub' : this.phase === 'over' ? 'results' : this.phase;
+  }
+
+  // ---- actions ---------------------------------------------------------------------------------------------
+
+  pick(game: GameId): void {
+    if (this.phase === 'lobby') this.game = game;
+  }
+
+  /** The main button of the hub: start. */
+  ready(): void {
+    if (this.phase === 'lobby') this.restart();
+  }
+
+  again(): void {
+    if (this.phase === 'over') this.restart();
+  }
+
+  toHub(): void {
+    if (this.phase !== 'over') return;
+    this.phase = 'lobby';
+    this.events = [];
+    this.generation++;
+  }
+
+  leave(): void {
+    this.onLeave();
+  }
+
+  takeNotices(): string[] {
+    return [];
+  }
+
+  // ---- what the screens show ---------------------------------------------------------------------------------
+
+  private roundView(): RoundView {
     const r = this.round;
-    const me = r.bodies.find((b) => b.id === this.you);
-    const mine = r.placements.find((p) => p.id === this.you);
-    const stars = this.game === 'stars';
+    const players: PlayerView[] = r.bodies.map((b) => ({ id: b.id, name: b.id === this.you ? 'Bạn' : b.id.replace('bot', 'Bot '), alive: b.alive, score: b.score, mine: b.id === this.you }));
+    return {
+      phase: this.phase === 'lobby' ? 'countdown' : this.phase === 'over' ? 'over' : this.phase,
+      players,
+      roundSec: r.tick * DT,
+      timeLeftSec: this.game === 'stars' ? Math.max(0, (STARS_ROUND_TICKS - r.tick) * DT) : null,
+      placements: r.placements,
+      spectator: false,
+    };
+  }
+
+  hub(): HubState {
+    const players: PlayerRow[] = this.ids.map((id, k) => ({
+      id,
+      name: id === this.you ? 'Bạn' : id.replace('bot', 'Bot '),
+      ready: id !== this.you || this.phase !== 'lobby' ? true : false,
+      host: id === this.you,
+      spectator: false,
+      away: false,
+      mine: id === this.you,
+      bot: id !== this.you,
+      colorIndex: k,
+    }));
+    return {
+      mode: 'local',
+      roomCode: null,
+      inviteLink: null,
+      status: 'online',
+      pingMs: null,
+      players,
+      maxPlayers: MAX_PLAYERS,
+      selected: this.game,
+      canPick: true,
+      meReady: false,
+      canReady: true,
+      readyCount: this.ids.length - 1,
+      needCount: this.ids.length,
+      readyLabel: 'Bắt đầu',
+    };
+  }
+
+  hud(): HudState {
+    const def = gameInfo(this.game);
+    const v = this.roundView();
+    const me = this.round.bodies.find((b) => b.id === this.you);
     return {
       game: this.game,
-      timeLeftSec: stars ? Math.max(0, (STARS_ROUND_TICKS - r.tick) * DT) : null,
-      board: stars ? this.bodies.map((b) => ({ name: b.name, score: b.score, mine: b.mine })).sort((a, c) => c.score - a.score) : [],
-      lobby: this.phase === 'over' ? { selected: this.game, canPick: true } : null,
-      phase: this.phase === 'over' ? 'over' : this.phase,
+      phase: this.phase === 'countdown' ? 'countdown' : 'playing',
       countdown: this.countdown,
-      alive: aliveCount(r),
-      startCount: r.startCount,
-      roundSec: r.tick * DT,
-      meOut: !stars && !!me && !me.alive,
-      meLastedSec: me && me.outTick >= 0 ? me.outTick * DT : r.tick * DT,
-      place: mine?.place ?? null,
+      title: def.top(v),
+      boardTitle: def.boardTitle,
+      board: def.board(v),
+      banner: def.banner(v),
       shoveReady: me ? 1 - me.shoveCooldown / SHOVE_COOLDOWN_TICKS : 1,
-      notes: [],
-      hint: `WASD hoặc mũi tên: chạy   ·   Space: đẩy   ·   R: chơi lại   ·   ${gameInfo(this.game).hint}`,
+      hint: def.hint,
+      status: 'online',
+      pingMs: null,
+      spectating: false,
     };
+  }
+
+  results(): ResultsState {
+    const def = gameInfo(this.game);
+    const v = this.roundView();
+    const t = resultTitle(v);
+    return { game: this.game, title: t.title, subtitle: t.subtitle, rows: resultRows(def, v), backInSec: null, canAgain: true };
   }
 
   /** How far toward the next tick the clock is, for blending `prev` with the current state. */

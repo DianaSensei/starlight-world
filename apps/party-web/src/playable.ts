@@ -1,4 +1,5 @@
 import type { GameId, Input, RoundEvent, Star, Tile } from '@starlight/party-sim';
+import type { BoardRow, ResultRow } from './games';
 
 /** A body ready to draw: positions already blended for this frame. */
 export interface DrawBody {
@@ -20,37 +21,81 @@ export interface DrawBody {
   score: number;
 }
 
-/** What the HUD shows. Both the local game and the online one fill this in. */
-export interface HudState {
-  game: GameId;
-  /** Seconds left in the round, when it has a clock. */
-  timeLeftSec: number | null;
-  /** The star game's table, most stars first. */
-  board: { name: string; score: number; mine: boolean }[];
-  /** In the lobby: who may choose the game, and what is chosen. Null elsewhere. */
-  lobby: { selected: GameId; canPick: boolean } | null;
-  phase: 'lobby' | 'countdown' | 'playing' | 'over';
-  /** Seconds left in the countdown. */
-  countdown: number;
-  alive: number;
-  startCount: number;
-  /** Seconds into the round, or null when unknown. */
-  roundSec: number | null;
-  /** The local player is out. */
-  meOut: boolean;
-  /** Seconds the local player lasted, solo only. */
-  meLastedSec: number | null;
-  /** The local player's place once the round is over. */
-  place: number | null;
-  /** 0..1, how recharged the shove is. */
-  shoveReady: number;
-  /** Extra lines, e.g. connection state and who is in the lobby. */
-  notes: string[];
-  /** Bottom hint. */
-  hint: string;
+/** Which screen to show. The 3D arena is always behind it. */
+export type Screen = 'hub' | 'countdown' | 'playing' | 'results';
+
+export type LinkStatus = 'online' | 'connecting' | 'reconnecting' | 'closed';
+
+export interface PlayerRow {
+  id: string;
+  name: string;
+  ready: boolean;
+  host: boolean;
+  /** Watching until the next round. */
+  spectator: boolean;
+  /** Disconnected or tab hidden: the room is waiting for them. */
+  away: boolean;
+  mine: boolean;
+  bot: boolean;
+  /** Position among those playing, for the colour of their bean. */
+  colorIndex: number;
 }
 
-/** What `main` drives and the view and HUD read: a game on this machine or one on a server. */
+/** The hub (lobby) screen. */
+export interface HubState {
+  mode: 'online' | 'local';
+  roomCode: string | null;
+  inviteLink: string | null;
+  status: LinkStatus;
+  pingMs: number | null;
+  players: PlayerRow[];
+  maxPlayers: number;
+  selected: GameId;
+  /** This player may choose the game (the host online, anyone locally). */
+  canPick: boolean;
+  meReady: boolean;
+  /** This player may press the ready (or start) button. */
+  canReady: boolean;
+  readyCount: number;
+  needCount: number;
+  /** The text of the main button. */
+  readyLabel: string;
+}
+
+/** The in-game screen: top bar, scoreboard, hints. */
+export interface HudState {
+  game: GameId;
+  phase: 'countdown' | 'playing';
+  /** Seconds left in the countdown. */
+  countdown: number;
+  /** Top bar text for the running round. */
+  title: string;
+  boardTitle: string;
+  board: BoardRow[];
+  /** A line over the screen for this player, or ''. */
+  banner: string;
+  /** 0..1, how recharged the shove is. */
+  shoveReady: number;
+  hint: string;
+  status: LinkStatus;
+  pingMs: number | null;
+  /** This player has no body in the round. */
+  spectating: boolean;
+}
+
+/** The results screen. */
+export interface ResultsState {
+  game: GameId;
+  title: string;
+  subtitle: string;
+  rows: ResultRow[];
+  /** Seconds until the room goes back to the hub by itself (online), or null. */
+  backInSec: number | null;
+  /** Local game: play the same game again. */
+  canAgain: boolean;
+}
+
+/** What `main` drives, and the 3D view and the screens read: a game on this machine or one on a server. */
 export interface Playable {
   /** Grows when the set of things to draw is rebuilt (a new round). */
   readonly generation: number;
@@ -58,14 +103,25 @@ export interface Playable {
   readonly stars: readonly Star[];
   /** Round tick for drawing the sweeper bars (fractional). */
   readonly roundTick: number;
+  readonly screen: Screen;
   readonly tiles: readonly Tile[];
   readonly bodies: readonly DrawBody[];
   /** Advances by a frame. `read` gives the local player's keys for each tick that runs. */
   update(frameSec: number, read: () => Input): void;
   takeEvents(): RoundEvent[];
+  hub(): HubState;
   hud(): HudState;
-  /** R or Enter: restart (local) or toggle ready (online). */
-  primary(): void;
-  /** Choose the game (the host, in an online lobby; anyone, locally). */
+  results(): ResultsState;
+  /** Short messages for toasts since the last call (someone joined, the game changed...). */
+  takeNotices(): string[];
+  /** Choose the game (the host online, anyone locally). Only in the hub. */
   pick(game: GameId): void;
+  /** The main button: ready / not ready online, start locally. */
+  ready(): void;
+  /** Local results: play the same game again. */
+  again(): void;
+  /** Local results: back to the hub. */
+  toHub(): void;
+  /** Leave the room (or the local game) for the first screen. */
+  leave(): void;
 }

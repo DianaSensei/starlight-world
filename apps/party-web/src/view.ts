@@ -18,6 +18,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
 import { BODY_RADIUS, GRAVITY, SWEEP_HALF_WIDTH, SWEEP_HUB, SWEEP_REACH, sweepBars, TILE_DWELL_TICKS, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
+import { BEAN_HEX } from './palette';
 import type { Playable } from './playable';
 
 /** Half the width of the ground the camera frames at the middle of the arena, m. */
@@ -26,7 +27,7 @@ const CAMERA_FOV = 0.66;
 const CAMERA_PITCH = (55 * Math.PI) / 180;
 
 /** One colour per player (the first is the local player). */
-const BEAN_COLORS = ['#ff5a5f', '#3da5ff', '#ffc233', '#4cd964', '#b06bff', '#ff8a3d', '#2fd4c8', '#ff6fb5'].map((h) => Color3.FromHexString(h));
+const BEAN_COLORS = BEAN_HEX.map((h) => Color3.FromHexString(h));
 /** Floor tiles take three colours in a repeating pattern. */
 const TILE_COLORS = ['#7fd6c2', '#5fbfae', '#98e0cf'].map((h) => Color3.FromHexString(h));
 const TILE_WARN = new Color3(1, 0.42, 0.22);

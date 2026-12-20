@@ -19,6 +19,8 @@ export class Keyboard {
   onRestart: () => void = () => {};
   /** Called when 1, 2 or 3 is pressed (index 0..2): choosing a game. */
   onDigit: (index: number) => void = () => {};
+  /** Called when Esc is pressed. */
+  onEscape: () => void = () => {};
 
   attach(target: Window): () => void {
     const kd = (e: KeyboardEvent) => {
@@ -26,6 +28,10 @@ export class Keyboard {
       if (e.repeat) return;
       this.down.add(e.code);
       if (e.code === 'Space') this.shovePending = true;
+      if (e.code === 'Escape') this.onEscape();
+      // A focused button or text field handles Enter and digits itself.
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLButtonElement) return;
       if (e.code === 'KeyR' || e.code === 'Enter') this.onRestart();
       if (/^Digit[1-9]$/.test(e.code)) this.onDigit(Number(e.code.slice(5)) - 1);
     };

@@ -11,36 +11,48 @@ function frames(game: OnlineGame, seconds: number, read = idle): void {
 }
 
 describe('OnlineGame over the in-page loopback', () => {
-  it('shows the lobby, starts a round when the player is ready, and ends with a place', () => {
+  it('shows the hub, starts a round when the player is ready, and ends with results', () => {
     const lb = createLoopback({ name: 'An', rttMs: 100, bots: 3, seed: 7 });
-    const game = new OnlineGame(lb.client, (f, read) => lb.step(f, read));
+    const game = new OnlineGame(lb.client, (f, read) => lb.step(f, read), { roomCode: null, inviteLink: null });
     frames(game, 2);
-    expect(game.hud().phase).toBe('lobby');
-    expect(game.hud().notes.some((n) => n.startsWith('An (bạn)'))).toBe(true);
+    expect(game.screen).toBe('hub');
+    const hub = game.hub();
+    expect(hub.players.some((p) => p.mine && p.name === 'An')).toBe(true);
+    expect(hub.canReady).toBe(true);
+    expect(hub.canPick).toBe(true);
     const gen0 = game.generation;
-    game.primary(); // ready
+    game.ready();
     frames(game, 6);
-    expect(['countdown', 'playing']).toContain(game.hud().phase);
+    expect(['countdown', 'playing']).toContain(game.screen);
     expect(game.generation).toBeGreaterThan(gen0);
     expect(game.bodies.length).toBe(4);
     expect(game.bodies.filter((b) => b.mine).length).toBe(1);
-    frames(game, 130);
-    const h = game.hud();
-    expect(['over', 'lobby']).toContain(h.phase);
+    let sawResults = false;
+    for (let i = 0; i < 60 * 130 && !sawResults; i++) {
+      game.update(1 / 60, idle);
+      if (game.screen === 'results') {
+        sawResults = true;
+        const r = game.results();
+        expect(r.rows.length).toBeGreaterThan(0);
+        expect(r.rows.some((x) => x.mine)).toBe(true);
+        expect(r.backInSec).not.toBeNull();
+      }
+    }
+    expect(sawResults).toBe(true);
   });
 
   it('moves the own body at once and reports a ping', () => {
     const lb = createLoopback({ name: 'An', rttMs: 200, bots: 1, seed: 3 });
-    const game = new OnlineGame(lb.client, (f, read) => lb.step(f, read));
+    const game = new OnlineGame(lb.client, (f, read) => lb.step(f, read), { roomCode: null, inviteLink: null });
     frames(game, 2);
-    game.primary();
-    for (let i = 0; i < 60 * 12 && game.hud().phase !== 'playing'; i++) game.update(1 / 60, idle);
-    expect(game.hud().phase).toBe('playing');
+    game.ready();
+    for (let i = 0; i < 60 * 12 && game.screen !== 'playing'; i++) game.update(1 / 60, idle);
+    expect(game.screen).toBe('playing');
     const before = game.bodies.find((b) => b.mine)!;
     frames(game, 0.3, () => ({ mx: 1, mz: 0, shove: false }));
     const after = game.bodies.find((b) => b.mine)!;
     expect(after.x - before.x).toBeGreaterThan(0.3); // no waiting for the 200 ms round trip
-    expect(game.hud().notes.some((n) => n.startsWith('ping'))).toBe(true);
+    expect(game.hud().pingMs).not.toBeNull();
   });
 });
 

@@ -1,5 +1,7 @@
 import { createEngine } from '@starlight/render-babylon/engine';
-import { Hud } from './hud';
+import './ui/styles.css';
+import { UiRoot } from './ui/root';
+import { showMenu } from './ui/menuScreen';
 import { PartyClient } from '@starlight/party-net';
 import { LocalGame } from './game';
 import { Keyboard } from './input';
@@ -7,7 +9,7 @@ import { createLoopback } from './loopback';
 import { OnlineGame } from './online';
 import type { Playable } from './playable';
 import { gameFromQuery, GAMES } from './games';
-import { defaultServerBase, roomUrl, savedName, showMenu } from './menu';
+import { defaultServerBase, roomUrl, savedName } from './menu';
 import { SocketLink } from './socket';
 import { createView } from './view';
 
@@ -16,70 +18,80 @@ const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0];
 
 async function main(): Promise<void> {
   const canvas = document.getElementById('c') as HTMLCanvasElement;
-  const hudRoot = document.getElementById('hud') as HTMLElement;
+  const uiEl = document.getElementById('ui') as HTMLElement;
   // Fixed draw size: no automatic resolution changes.
   const { engine } = await createEngine(canvas, 'webgl');
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.5));
 
   const query = new URLSearchParams(location.search);
   const randomName = () => `Bean ${Math.floor(Math.random() * 90 + 10)}`;
-  let name = (query.get('name') ?? '').trim().slice(0, 16) || randomName();
-  let game: Playable;
-  let online = query.get('online');
+  const typedName = (query.get('name') ?? '').trim().slice(0, 16);
+  const server = query.get('server') ?? defaultServerBase(location);
   const sim = query.get('sim');
-  let roomNote: string[] = [];
-  let chosenGame = gameFromQuery(query.get('game'));
+  const explicit = query.get('online') !== null || sim !== null || query.has('bots');
+  const wantGame = gameFromQuery(query.get('game'));
+  /** Back to the first screen: the simplest correct way to drop a room and its socket. */
+  const leave = () => {
+    history.replaceState(null, '', location.pathname);
+    location.reload();
+  };
+
+  let name = typedName || randomName();
+  let onlineUrl = query.get('online');
+  let roomCode: string | null = null;
   let localFromMenu = false;
-  const explicit = online !== null || sim !== null || query.has('bots');
   if (!explicit) {
     // No mode in the address: ask. A shared link carries ?room=CODE.
-    const choice = await showMenu(hudRoot, {
-      initialName: (query.get('name') ?? '').trim().slice(0, 16) || savedName(),
-      initialCode: query.get('room') ?? '',
-      initialGame: chosenGame,
-      random: Math.random,
-    });
-    chosenGame = choice.game;
+    const choice = await showMenu(uiEl, { initialName: typedName || savedName(), initialCode: query.get('room') ?? '', random: Math.random });
+    name = choice.name;
     localFromMenu = choice.kind === 'local';
     if (choice.kind === 'online') {
-      name = choice.name;
-      online = roomUrl(query.get('server') ?? defaultServerBase(location), choice.code);
-      const link = new URL(location.href);
-      link.search = `?room=${choice.code}`;
-      roomNote = [`Mã phòng: ${choice.code}`, `Link mời: ${link.href}`];
-      history.replaceState(null, '', link.search);
+      roomCode = choice.code;
+      onlineUrl = roomUrl(server, choice.code);
+      history.replaceState(null, '', `?room=${choice.code}`);
     }
   }
-  if (online) {
+  const inviteLink = roomCode ? `${location.origin}${location.pathname}?room=${roomCode}` : null;
+
+  let game: Playable;
+  if (onlineUrl) {
     // ?online=wss://host/path: a party on a server (or a room chosen in the menu).
     const link: { current: SocketLink | null } = { current: null };
     const client = new PartyClient({ name, now: () => performance.now(), send: (raw) => link.current?.send(raw) });
-    link.current = new SocketLink(online, client);
+    link.current = new SocketLink(onlineUrl, client);
     link.current.start();
     // The host's choice lands once the room says who the host is; anyone else's is dropped.
-    if (chosenGame !== 'collapse') client.pickGame(chosenGame);
-    game = new OnlineGame(client, (_f, read) => client.update(read), roomNote);
+    if (wantGame !== 'collapse') client.pickGame(wantGame);
+    game = new OnlineGame(client, (_f, read) => client.update(read), { roomCode, inviteLink, onLeave: leave });
     document.addEventListener('visibilitychange', () => client.setAway(document.hidden));
   } else if (sim !== null) {
     // ?sim=200: the same netcode against a room and computer players inside this page, with 200 ms ping.
     const lb = createLoopback({ name, rttMs: Math.max(0, Number(sim) || 100), bots: Number(query.get('bots') ?? 3), seed: freshSeed() });
-    if (chosenGame !== 'collapse') lb.client.pickGame(chosenGame);
-    game = new OnlineGame(lb.client, (f, read) => lb.step(f, read));
+    if (wantGame !== 'collapse') lb.client.pickGame(wantGame);
+    game = new OnlineGame(lb.client, (f, read) => lb.step(f, read), { roomCode: null, inviteLink: null, onLeave: leave });
     document.addEventListener('visibilitychange', () => lb.client.setAway(document.hidden));
+  } else if (localFromMenu) {
+    // From the menu: a hub of its own, then rounds against 3 computer players.
+    game = new LocalGame(freshSeed, 3, wantGame, true, leave);
   } else {
-    game = new LocalGame(freshSeed, localFromMenu ? 3 : Number(query.get('bots') ?? 0), chosenGame);
+    // ?bots=N: straight into a round (handy for testing).
+    game = new LocalGame(freshSeed, Number(query.get('bots') ?? 0), wantGame, false, leave);
   }
+  const ui = new UiRoot(uiEl);
+  ui.attach(game);
   const keys = new Keyboard();
-  keys.onRestart = () => game.primary();
-  keys.onDigit = (i) => {
-    const h = game.hud();
-    if (h.lobby?.canPick && GAMES[i]) game.pick(GAMES[i].id);
+  keys.onRestart = () => {
+    if (game.screen === 'hub') game.ready();
+    else if (game.screen === 'results') game.again();
   };
+  keys.onDigit = (i) => {
+    if (game.screen === 'hub' && game.hub().canPick && GAMES[i]) game.pick(GAMES[i].id);
+  };
+  keys.onEscape = () => ui.toggleMenu();
   keys.attach(window);
   canvas.focus();
 
   const view = createView(engine);
-  const hud = new Hud(hudRoot);
   if (query.get('debug') === '1') (window as unknown as { __party: unknown }).__party = { game, keys, engine, view };
 
   // ?prof=1 records, per frame, the time between frames and the CPU time of each step (window.__prof).
@@ -93,7 +105,7 @@ async function main(): Promise<void> {
     if (!prof) {
       game.update(frameSec, () => keys.take());
       view.render(game, frameSec);
-      hud.update(game, engine.getFps());
+      ui.update(engine.getFps());
       view.scene.render();
       return;
     }
@@ -102,7 +114,7 @@ async function main(): Promise<void> {
     const t1 = performance.now();
     view.render(game, frameSec);
     const t2 = performance.now();
-    hud.update(game, engine.getFps());
+    ui.update(engine.getFps());
     const t3 = performance.now();
     view.scene.render();
     const t4 = performance.now();
