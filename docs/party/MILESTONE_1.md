@@ -198,3 +198,10 @@ Mỗi bước là một PR nhỏ vào `party-game`, kèm test. Các điểm dừ
 - `?sim=<ping ms>&bots=N`: cả phòng + bot + đường truyền giả lập chạy trong trang, để cảm nhận ping 100/200/400 ms không cần server. Enter = sẵn sàng.
 - `?online=wss://...`: nối WebSocket thật (`SocketLink`, tự nối lại, tăng dần thời gian chờ). Chưa thử với server thật vì chưa có server bọc `PartyRoom`.
 - Quyết định: cửa sổ bù trễ giữ 6 tick (200 ms); người ping ~400 ms chấp nhận thiệt hơn (đo được 59% so với 98%).
+
+
+## Cập nhật: server socket và sảnh (đã làm)
+
+- Server (`starlight-game-server`, `npm run party`): mỗi mã phòng là một `PartyRoom` riêng tại `/party/<MÃ>`, phòng bị xoá khi trống, tối đa 32 phòng và 128 socket. Kiểm tra Origin, hello timeout, heartbeat, khung nhị phân bị đóng.
+- Web: màn hình sảnh (tên, tạo phòng, vào phòng bằng mã, chơi một mình). Địa chỉ không tham số hiện sảnh; `?room=MÃ` là link mời; `?online=`, `?sim=`, `?bots=` vẫn bỏ qua sảnh. Mã phòng 5 ký tự, bỏ 0/O/1/I/L (`party-net/roomCode.ts`).
+- Chưa làm: chơi qua internet (cần wss), danh sách phòng công khai, chọn số bot trong phòng.
