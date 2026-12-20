@@ -238,3 +238,7 @@ Giao diện 3 cột trước đó bị loại vì không giống thứ cần (la
 - **Giao thức v3**: `hello` mang `color` (màu xin, 0..7) và `pub` (người vào đầu tiên quyết định phòng có công khai không); roster có `color` (màu xin nếu còn trống, không thì màu trống đầu tiên, giữ khi nối lại). Phòng có `publicInfo(code)`.
 - **Server**: `GET /rooms` trả danh sách phòng công khai (tối đa 50: mã, game, số người, đang chơi hay chờ, chủ phòng). Nếu cấu hình `ALLOWED_ORIGINS` thì chỉ trả cho các origin đó.
 - Chưa làm: mũ/phụ kiện (cần model 3D), âm thanh (game chưa có tiếng), mời bạn trực tiếp (chưa có tài khoản), màu bean riêng trong `?sim=`. Màn kết quả, menu Esc và trang Hồ sơ/Cài đặt chưa xem bằng mắt (có test jsdom).
+
+### Sửa: mỗi game một thẻ
+
+Bố cục thanh bên + thư viện bị thay: launcher giờ là thanh trên (logo, ô vào bằng mã, Bạn bè, Cài đặt, hồ sơ) và một hàng thẻ, mỗi game một thẻ (`deckPage` trong `ui/launcher/pages.ts`). Trên thẻ có sẵn: ảnh bìa, mô tả, số phòng đang mở và tối đa 3 phòng để vào ngay, nút Tạo phòng, Công khai, Chơi với máy. Game chơi gần nhất đứng đầu. Bạn bè, Cài đặt, Hồ sơ mở thành bảng phủ lên trên.

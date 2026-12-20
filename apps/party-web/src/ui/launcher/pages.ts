@@ -1,68 +1,46 @@
-import { GAMES, gameInfo, type GameDef } from '../../games';
+import { GAMES, type GameDef } from '../../games';
 import { BEAN_HEX } from '../../palette';
 import { ago, QUALITY_PIXEL_CAP, type Quality } from '../../store';
 import { h } from '../dom';
-import type { LauncherCtx } from './ctx';
-import { avatar, cover, joinBox, roomList, sectionTitle } from './parts';
+import type { LauncherCtx, PublicRoom } from './ctx';
+import { avatar, sectionTitle } from './parts';
 
-const gameCard = (ctx: LauncherCtx, def: GameDef): HTMLElement =>
-  h(
-    'button',
-    { cls: 'gcard', onclick: () => ctx.go({ page: 'game', game: def.id }) },
-    cover(def, 'cover--card'),
-    h('span', { cls: 'gcard__name', text: def.name }),
-    h('span', { cls: 'gcard__meta' }, h('span', { cls: 'chip', text: def.tag }), h('span', { cls: 'gcard__players', text: `${def.minPlayers}–${def.maxPlayers} người` })),
-  );
-
-export function homePage(ctx: LauncherCtx): HTMLElement {
-  const p = ctx.store.profile;
-  const featured = gameInfo((ctx.store.lastGame as GameDef['id'] | null) ?? GAMES[0].id);
-  const hero = h(
-    'div',
-    { cls: 'hero', style: { background: featured.cover } },
-    h('div', { cls: 'hero__text' }, h('div', { cls: 'hero__kicker', text: ctx.store.lastGame ? 'Chơi tiếp' : 'Gợi ý hôm nay' }), h('div', { cls: 'hero__title', text: featured.name }), h('div', { cls: 'hero__blurb', text: featured.blurb }),
-      h('div', { cls: 'row' }, h('button', { cls: 'btn btn--go', text: 'Tạo phòng', onclick: () => ctx.choose({ kind: 'create', game: featured.id, isPublic: false }) }), h('button', { cls: 'btn btn--light', text: 'Xem trò chơi', onclick: () => ctx.go({ page: 'game', game: featured.id }) }))),
-    h('div', { cls: 'hero__icon', text: featured.icon }),
-  );
-  const recent = ctx.store.recent.slice(0, 4);
+/** One game as one card: its picture, what it is, and everything you can do with it right here. */
+function gameCard(ctx: LauncherCtx, def: GameDef, rooms: PublicRoom[] | null | undefined): HTMLElement {
+  const mine = (rooms ?? []).filter((r) => r.game === def.id);
+  const open = rooms === undefined ? 'đang tìm phòng…' : rooms === null ? 'không nối được máy chủ' : mine.length === 0 ? 'chưa có phòng mở' : `${mine.length} phòng đang mở`;
+  const list = h('div', { cls: 'gcard2__rooms' }, ...mine.slice(0, 3).map((r) => h('div', { cls: 'miniroom' }, h('span', { cls: 'miniroom__text', text: `${r.host || r.code} · ${r.players}/${r.max}${r.inRound ? ' · đang chơi' : ''}` }), h('button', { cls: 'btn btn--small btn--accent', text: r.players >= r.max ? 'Đầy' : 'Vào', disabled: r.players >= r.max, onclick: () => ctx.choose({ kind: 'join', code: r.code }) }))));
   return h(
-    'div',
-    { cls: 'page' },
-    h('h1', { cls: 'page__title', text: p.name ? `Chào, ${p.name}` : 'Chào bạn' }),
-    hero,
-    h('div', { cls: 'cols' },
-      h('div', { cls: 'cols__main' }, sectionTitle('Phòng đang mở'), roomList(ctx, null)),
-      h('div', { cls: 'cols__side' }, sectionTitle('Vào bằng mã'), h('div', { cls: 'card' }, joinBox(ctx)), sectionTitle('Gặp gần đây'), h('div', { cls: 'card' }, ...(recent.length ? recent.map((r) => h('div', { cls: 'friend friend--tight' }, avatar(r.name, -1, 30), h('span', { cls: 'friend__name', text: r.name }), h('span', { cls: 'friend__sub', text: ago(r.lastSeen, ctx.now()) }))) : [h('div', { cls: 'empty', text: 'Chưa gặp ai. Chơi cùng bạn bè để họ hiện ở đây.' })])))),
-  );
-}
-
-export function libraryPage(ctx: LauncherCtx): HTMLElement {
-  return h('div', { cls: 'page' }, h('h1', { cls: 'page__title', text: 'Thư viện' }), h('div', { cls: 'grid' }, ...GAMES.map((g) => gameCard(ctx, g))));
-}
-
-export function gamePage(ctx: LauncherCtx, id: GameDef['id']): HTMLElement {
-  const def = gameInfo(id);
-  const solo = () => ctx.choose({ kind: 'solo', game: id });
-  return h(
-    'div',
-    { cls: 'page' },
-    h('button', { cls: 'btn btn--small btn--ghost back', text: '← Thư viện', onclick: () => ctx.go({ page: 'library' }) }),
-    h('div', { cls: 'detail' },
-      cover(def, 'cover--hero'),
-      h('div', { cls: 'detail__info' },
-        h('h1', { cls: 'detail__title', text: def.name }),
-        h('div', { cls: 'row' }, h('span', { cls: 'chip', text: def.tag }), h('span', { cls: 'chip', text: `${def.minPlayers}–${def.maxPlayers} người` })),
-        h('p', { cls: 'detail__blurb', text: def.blurb }),
-        h('p', { cls: 'detail__hint', text: `Mẹo: ${def.hint}. WASD / mũi tên để chạy, Space để đẩy.` }),
-        h('div', { cls: 'row row--wrap' },
-          h('button', { cls: 'btn btn--go btn--big2', text: 'Tạo phòng', onclick: () => ctx.choose({ kind: 'create', game: id, isPublic: false }) }),
-          h('button', { cls: 'btn btn--big2', text: 'Phòng công khai', onclick: () => ctx.choose({ kind: 'create', game: id, isPublic: true }) }),
-          h('button', { cls: 'btn btn--ghost btn--big2', text: 'Chơi với máy', onclick: solo }),
+    'article',
+    { cls: 'gcard2' },
+    h('div', { cls: 'gcard2__art', style: { background: def.cover } }, h('span', { cls: 'chip chip--onart', text: def.tag }), h('span', { cls: 'gcard2__icon', text: def.icon })),
+    h('div', { cls: 'gcard2__body' },
+      h('h2', { cls: 'gcard2__name', text: def.name }),
+      h('p', { cls: 'gcard2__blurb', text: def.blurb }),
+      h('div', { cls: 'gcard2__meta', text: `${def.minPlayers}–${def.maxPlayers} người · ${open}` }),
+      list,
+      h('div', { cls: 'gcard2__actions' },
+        h('button', { cls: 'btn btn--go', text: 'Tạo phòng', onclick: () => ctx.choose({ kind: 'create', game: def.id, isPublic: false }) }),
+        h('div', { cls: 'row' },
+          h('button', { cls: 'btn btn--small', text: 'Công khai', title: 'Tạo phòng ai cũng thấy trong danh sách', onclick: () => ctx.choose({ kind: 'create', game: def.id, isPublic: true }) }),
+          h('button', { cls: 'btn btn--small btn--ghost', text: 'Chơi với máy', onclick: () => ctx.choose({ kind: 'solo', game: def.id }) }),
         ))),
-    h('div', { cls: 'cols' },
-      h('div', { cls: 'cols__main' }, sectionTitle(`Phòng ${def.name} đang mở`), roomList(ctx, id)),
-      h('div', { cls: 'cols__side' }, sectionTitle('Vào bằng mã'), h('div', { cls: 'card' }, joinBox(ctx)))),
   );
+}
+
+/** The home of the launcher: every game is a card, side by side. The last game played comes first. */
+export function deckPage(ctx: LauncherCtx): HTMLElement {
+  const deck = h('div', { cls: 'deck' });
+  const draw = (rooms: PublicRoom[] | null | undefined) => {
+    const last = ctx.store.lastGame;
+    const order = [...GAMES].sort((x, y) => Number(y.id === last) - Number(x.id === last));
+    deck.replaceChildren(...order.map((g) => gameCard(ctx, g, rooms)));
+  };
+  draw(undefined);
+  void ctx.rooms().then((r) => {
+    if (deck.isConnected) draw(r);
+  });
+  return h('div', { cls: 'page page--deck' }, h('div', { cls: 'deck__head' }, h('h1', { cls: 'page__title', text: 'Chọn một trò chơi' }), h('div', { cls: 'muted', text: 'Mỗi thẻ là một game. Tạo phòng rồi gửi mã cho bạn bè.' })), deck);
 }
 
 export function friendsPage(ctx: LauncherCtx): HTMLElement {

@@ -1,8 +1,8 @@
 import type { LauncherStore } from '../../store';
 import { clear, h } from '../dom';
-import type { LaunchChoice, LauncherCtx, PageId, PublicRoom, Route } from './ctx';
-import { friendsPage, gamePage, homePage, libraryPage, profilePage, settingsPage } from './pages';
-import { avatar } from './parts';
+import type { LaunchChoice, LauncherCtx, PublicRoom, Route, SheetId } from './ctx';
+import { deckPage, friendsPage, profilePage, settingsPage } from './pages';
+import { avatar, joinBox } from './parts';
 
 export interface LauncherOptions {
   store: LauncherStore;
@@ -13,26 +13,27 @@ export interface LauncherOptions {
   now?: () => number;
 }
 
-const NAV: { id: PageId; icon: string; label: string }[] = [
-  { id: 'home', icon: '🏠', label: 'Trang chủ' },
-  { id: 'library', icon: '🎮', label: 'Thư viện' },
-  { id: 'friends', icon: '👥', label: 'Bạn bè' },
-  { id: 'settings', icon: '⚙️', label: 'Cài đặt' },
-];
+const SHEET_TITLE: Record<SheetId, string> = { friends: 'Bạn bè', settings: 'Cài đặt', profile: 'Hồ sơ' };
 
-/** The launcher: a sidebar and a page. Resolves once the player starts or joins something, and removes itself. */
+/**
+ * The launcher: a top bar and a row of game cards. Friends, settings and the profile open over the cards.
+ * Resolves once the player starts or joins something, and removes itself.
+ */
 export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<LaunchChoice> {
   return new Promise((resolve) => {
     const wrap = h('div', { cls: 'screen launcher' });
-    const side = h('nav', { cls: 'side' });
+    const bar = h('header', { cls: 'topbar' });
     const content = h('main', { cls: 'content' });
-    wrap.append(side, content);
-    let route: Route = { page: 'home' };
+    const sheet = h('div', { cls: 'sheet' });
+    sheet.style.display = 'none';
+    wrap.append(bar, content, sheet);
+    let route: Route = { page: 'deck' };
 
     const ctx: LauncherCtx = {
       store: opts.store,
       now: opts.now ?? (() => Date.now()),
       rooms: opts.rooms,
+      toast: opts.toast,
       choose: (c) => {
         if (opts.store.profile.name === '') {
           opts.toast('Hãy đặt tên của bạn trước.');
@@ -44,41 +45,45 @@ export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<
         resolve(c);
       },
       go: (r) => go(r),
-      changed: () => drawSide(),
-      toast: opts.toast,
+      changed: () => drawBar(),
     };
 
     function go(r: Route): void {
       route = r;
-      drawSide();
-      clear(content);
-      content.scrollTop = 0;
-      if (r.page === 'game') content.append(gamePage(ctx, r.game));
-      else if (r.page === 'library') content.append(libraryPage(ctx));
-      else if (r.page === 'friends') content.append(friendsPage(ctx));
-      else if (r.page === 'settings') content.append(settingsPage(ctx));
-      else if (r.page === 'profile') content.append(profilePage(ctx));
-      else content.append(homePage(ctx));
+      drawBar();
+      if (r.page === 'deck') {
+        sheet.style.display = 'none';
+        return;
+      }
+      clear(sheet);
+      const body = r.page === 'friends' ? friendsPage(ctx) : r.page === 'settings' ? settingsPage(ctx) : profilePage(ctx);
+      sheet.append(h('div', { cls: 'sheet__panel', data: { sheet: r.page } }, h('button', { cls: 'btn btn--small btn--ghost sheet__close', text: '✕ Đóng', title: SHEET_TITLE[r.page], onclick: () => go({ page: 'deck' }) }), body));
+      sheet.style.display = '';
     }
+    sheet.addEventListener('click', (e) => {
+      if (e.target === sheet) go({ page: 'deck' });
+    });
 
-    function drawSide(): void {
+    function drawBar(): void {
       const p = opts.store.profile;
-      const active: PageId = route.page === 'game' ? 'library' : route.page;
-      clear(side);
-      side.append(
-        h('div', { cls: 'side__logo' }, h('span', { text: 'Sàn' }), h('span', { cls: 'menu__logo2', text: 'chơi' })),
-        ...NAV.map((n) => h('button', { cls: `nav${active === n.id ? ' nav--on' : ''}`, onclick: () => go({ page: n.id }) }, h('span', { cls: 'nav__icon', text: n.icon }), h('span', { text: n.label }))),
-        h('div', { cls: 'side__grow' }),
-        h('button', { cls: `me${active === 'profile' ? ' me--on' : ''}`, onclick: () => go({ page: 'profile' }) }, avatar(p.name || '?', p.color, 38), h('span', { cls: 'me__text' }, h('b', { text: p.name || 'Đặt tên' }), h('span', { cls: 'muted', text: 'Hồ sơ' }))),
+      const icon = (id: SheetId, glyph: string, label: string) => h('button', { cls: `iconbtn${route.page === id ? ' iconbtn--on' : ''}`, title: label, onclick: () => go({ page: id }) }, h('span', { text: glyph }), h('span', { cls: 'iconbtn__label', text: label }));
+      clear(bar);
+      bar.append(
+        h('div', { cls: 'topbar__logo' }, h('span', { text: 'Sàn' }), h('span', { cls: 'menu__logo2', text: 'chơi' })),
+        h('div', { cls: 'topbar__join' }, joinBox(ctx)),
+        h('div', { cls: 'topbar__grow' }),
+        icon('friends', '👥', 'Bạn bè'),
+        icon('settings', '⚙️', 'Cài đặt'),
+        h('button', { cls: `me${route.page === 'profile' ? ' me--on' : ''}`, onclick: () => go({ page: 'profile' }) }, avatar(p.name || '?', p.color, 36), h('span', { cls: 'me__text' }, h('b', { text: p.name || 'Đặt tên' }), h('span', { cls: 'muted', text: 'Hồ sơ' }))),
       );
     }
 
     root.append(wrap);
-    // A shared link: put the room first.
+    drawBar();
     if (opts.inviteCode) {
-      const banner = h('div', { cls: 'invite' }, h('span', { text: `Bạn được mời vào phòng ${opts.inviteCode}` }), h('button', { cls: 'btn btn--go btn--small', text: 'Vào ngay', onclick: () => ctx.choose({ kind: 'join', code: opts.inviteCode }) }));
-      go({ page: 'home' });
-      content.prepend(banner);
-    } else go({ page: 'home' });
+      content.append(h('div', { cls: 'invite' }, h('span', { text: `Bạn được mời vào phòng ${opts.inviteCode}` }), h('button', { cls: 'btn btn--go btn--small', text: 'Vào ngay', onclick: () => ctx.choose({ kind: 'join', code: opts.inviteCode }) })));
+    }
+    content.append(deckPage(ctx));
+    if (opts.store.profile.name === '') go({ page: 'profile' });
   });
 }

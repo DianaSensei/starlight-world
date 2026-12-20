@@ -15,8 +15,9 @@ export interface PublicRoom {
 /** What the launcher decided. `main` turns it into a game. */
 export type LaunchChoice = { kind: 'solo'; game: GameId } | { kind: 'create'; game: GameId; isPublic: boolean } | { kind: 'join'; code: string };
 
-export type PageId = 'home' | 'library' | 'friends' | 'settings' | 'profile';
-export type Route = { page: PageId } | { page: 'game'; game: GameId };
+/** The deck of cards is always there; these open over it. */
+export type SheetId = 'friends' | 'settings' | 'profile';
+export type Route = { page: SheetId } | { page: 'deck' };
 
 /** What every page can use. Pages never touch the network or storage directly. */
 export interface LauncherCtx {
