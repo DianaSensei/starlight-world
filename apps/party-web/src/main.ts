@@ -19,7 +19,6 @@ import { SocketLink } from './socket';
 import { createView } from './view';
 import { PreviewRecorder, wanderInput } from './record';
 import { Sfx } from './sfx';
-import { showIntro } from './ui/intro';
 import { createStage, type Stage } from './stage3d';
 import { createPlaza } from './plaza3d';
 import type { GameId } from '@starlight/party-sim';
@@ -96,7 +95,6 @@ async function main(): Promise<void> {
   let choice: LaunchChoice | null = null;
   if (!explicit) {
     // No mode in the address: the launcher. A shared link carries ?room=CODE.
-    if (query.get('intro') !== '0') await showIntro(uiEl, sfx);
     let stage: Stage | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     if (look === 'stage' || look === 'plaza') {

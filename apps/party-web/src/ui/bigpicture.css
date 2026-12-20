@@ -153,18 +153,6 @@
   .mote { display: none; }
 }
 
-/* ---- Intro ---- */
-.intro { z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(ellipse at center, #2a1066 0%, #07061a 70%); transition: opacity 0.5s, transform 0.5s; }
-.intro--out { opacity: 0; transform: scale(1.18); }
-.intro__rays { position: absolute; inset: -30%; background: repeating-conic-gradient(from var(--spin), rgba(40, 231, 255, 0.12) 0 6deg, transparent 6deg 18deg); animation: spin 30s linear infinite; mask-image: radial-gradient(circle, #000 0%, transparent 62%); -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 62%); }
-.intro__logo { position: relative; display: flex; font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: clamp(56px, 14vw, 190px); line-height: 1; filter: drop-shadow(0 0 30px var(--accent)); }
-.intro__l { display: inline-block; opacity: 0; animation: letter-in 0.7s cubic-bezier(0.2, 1.4, 0.3, 1) forwards; }
-.intro__l--hot { color: var(--accent); }
-@keyframes letter-in { from { opacity: 0; transform: translateY(-90px) rotate(-14deg) scale(1.8); } to { opacity: 1; transform: none; } }
-.intro__tag { position: relative; font-size: clamp(14px, 2vw, 22px); letter-spacing: 0.2em; text-transform: uppercase; color: #dfe6ff; opacity: 0; animation: swap-in 0.8s 1.1s forwards; }
-.intro__press { position: absolute; bottom: 8vh; font-weight: 800; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent); animation: blink 1.4s 1.6s infinite both; opacity: 0; }
-@keyframes blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
-
 /* ---- Look: stage (the 3D diorama shows through the launcher) ---- */
 body:is([data-look='stage'], [data-look='plaza']) .launcher { background: transparent; }
 body:is([data-look='stage'], [data-look='plaza']) .launcher > .backdrop { background: transparent; }
