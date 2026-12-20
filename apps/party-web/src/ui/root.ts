@@ -30,6 +30,10 @@ export class UiRoot {
     for (const el of new Set(Object.values(this.screens))) el.style.display = 'none';
   }
 
+  set showStats(on: boolean) {
+    this.hud.showStats = on;
+  }
+
   get paused(): boolean {
     return this.pause.isOpen;
   }

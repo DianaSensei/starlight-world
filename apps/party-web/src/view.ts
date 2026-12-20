@@ -142,7 +142,7 @@ export function createView(engine: AbstractEngine): View {
     beans = game.bodies.map((b, k) => {
       const root = new TransformNode(`bean${k}`, scene);
       const mat = new StandardMaterial(`beanMat${k}`, scene);
-      mat.diffuseColor = BEAN_COLORS[k % BEAN_COLORS.length];
+      mat.diffuseColor = BEAN_COLORS[b.color % BEAN_COLORS.length];
       mat.specularColor = new Color3(0.25, 0.25, 0.25);
       mat.specularPower = 48;
       const body = CreateCapsule(`beanBody${k}`, { radius: BODY_RADIUS, height: 1.3, tessellation: 20, subdivisions: 4 }, scene);

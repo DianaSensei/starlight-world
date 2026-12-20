@@ -41,6 +41,8 @@ export interface GameDef {
   name: string;
   /** One emoji on the hub card and the top bar. */
   icon: string;
+  /** CSS gradient for the cover art in the launcher. */
+  cover: string;
   /** A short label such as "Sinh tồn" or "Tính điểm". */
   tag: string;
   blurb: string;
@@ -83,6 +85,7 @@ export const GAMES: readonly GameDef[] = [
     id: 'collapse',
     name: 'Sàn sụp',
     icon: '🧱',
+    cover: 'linear-gradient(135deg,#ff9a5a,#d6455d)',
     tag: 'Sinh tồn',
     blurb: 'Đứng lâu một ô là ô đó sụp. Người cuối cùng còn đứng là thắng.',
     hint: 'Chạy liên tục, đẩy người khác ra mép',
@@ -98,6 +101,7 @@ export const GAMES: readonly GameDef[] = [
     id: 'stars',
     name: 'Tranh sao',
     icon: '⭐',
+    cover: 'linear-gradient(135deg,#ffd34d,#ff8e3c)',
     tag: 'Tính điểm',
     blurb: 'Nhặt nhiều sao nhất trong 60 giây. Rơi khỏi sàn mất nửa số sao.',
     hint: 'Nhặt sao, đẩy người cầm nhiều sao ra mép',
@@ -113,6 +117,7 @@ export const GAMES: readonly GameDef[] = [
     id: 'sweep',
     name: 'Thanh quét',
     icon: '🌀',
+    cover: 'linear-gradient(135deg,#5ac8ff,#6c4be0)',
     tag: 'Sinh tồn',
     blurb: 'Hai thanh quay ngày càng nhanh hất bạn đi, sàn sụp dần từ mép. Trụ lâu nhất thắng.',
     hint: 'Chạy trước thanh quét hoặc đứng ở giữa',

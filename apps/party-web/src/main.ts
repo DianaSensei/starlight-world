@@ -1,17 +1,37 @@
 import { createEngine } from '@starlight/render-babylon/engine';
 import './ui/styles.css';
 import { UiRoot } from './ui/root';
-import { showMenu } from './ui/menuScreen';
-import { PartyClient } from '@starlight/party-net';
+import { showLauncher } from './ui/launcher/shell';
+import type { LaunchChoice, PublicRoom } from './ui/launcher/ctx';
+import { LauncherStore, QUALITY_PIXEL_CAP } from './store';
+import { generateRoomCode, normalizeRoomCode, PartyClient } from '@starlight/party-net';
 import { LocalGame } from './game';
 import { Keyboard } from './input';
 import { createLoopback } from './loopback';
 import { OnlineGame } from './online';
 import type { Playable } from './playable';
 import { gameFromQuery, GAMES } from './games';
-import { defaultServerBase, roomUrl, savedName } from './menu';
+import { defaultServerBase, parseRooms, roomsUrl, roomUrl } from './menu';
 import { SocketLink } from './socket';
 import { createView } from './view';
+
+const safeStorage = (): Storage | null => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
+
+/** The server's public room list, or null when it cannot be reached in time. */
+async function fetchRooms(url: string): Promise<PublicRoom[] | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+    return res.ok ? parseRooms(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** A seed for a new round. The simulation itself never draws random numbers outside the seed. */
 const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -36,49 +56,78 @@ async function main(): Promise<void> {
     location.reload();
   };
 
-  let name = typedName || randomName();
+  const store = new LauncherStore(safeStorage());
+  if (store.profile.name === '' && typedName) store.setProfile({ name: typedName });
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, QUALITY_PIXEL_CAP[store.settings.quality]));
+  const ui = new UiRoot(uiEl);
+
+  let choice: LaunchChoice | null = null;
+  if (!explicit) {
+    // No mode in the address: the launcher. A shared link carries ?room=CODE.
+    choice = await showLauncher(uiEl, {
+      store,
+      inviteCode: normalizeRoomCode(query.get('room') ?? '') ?? '',
+      rooms: () => fetchRooms(roomsUrl(server)),
+      toast: (t) => ui.toasts.show(t),
+    });
+    store.setProfile({});
+  }
+  const profile = store.profile;
+  const name = explicit ? typedName || profile.name || randomName() : profile.name;
+  const color = profile.color >= 0 ? profile.color : undefined;
+  ui.showStats = store.settings.showFps;
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, QUALITY_PIXEL_CAP[store.settings.quality]));
+
   let onlineUrl = query.get('online');
   let roomCode: string | null = null;
-  let localFromMenu = false;
-  if (!explicit) {
-    // No mode in the address: ask. A shared link carries ?room=CODE.
-    const choice = await showMenu(uiEl, { initialName: typedName || savedName(), initialCode: query.get('room') ?? '', random: Math.random });
-    name = choice.name;
-    localFromMenu = choice.kind === 'local';
-    if (choice.kind === 'online') {
-      roomCode = choice.code;
-      onlineUrl = roomUrl(server, choice.code);
-      history.replaceState(null, '', `?room=${choice.code}`);
+  let isPublic = false;
+  let startGame = wantGame;
+  if (choice && choice.kind !== 'solo') {
+    roomCode = choice.kind === 'create' ? generateRoomCode(Math.random) : choice.code;
+    onlineUrl = roomUrl(server, roomCode);
+    if (choice.kind === 'create') {
+      isPublic = choice.isPublic;
+      startGame = choice.game;
     }
+    history.replaceState(null, '', `?room=${roomCode}`);
   }
+  if (choice?.kind === 'solo') startGame = choice.game;
   const inviteLink = roomCode ? `${location.origin}${location.pathname}?room=${roomCode}` : null;
 
   let game: Playable;
   if (onlineUrl) {
-    // ?online=wss://host/path: a party on a server (or a room chosen in the menu).
+    // ?online=wss://host/path: a party on a server (or a room chosen in the launcher).
     const link: { current: SocketLink | null } = { current: null };
-    const client = new PartyClient({ name, now: () => performance.now(), send: (raw) => link.current?.send(raw) });
+    const client = new PartyClient({ name, now: () => performance.now(), send: (raw) => link.current?.send(raw), ...(color !== undefined ? { color } : {}), isPublic });
     link.current = new SocketLink(onlineUrl, client);
     link.current.start();
     // The host's choice lands once the room says who the host is; anyone else's is dropped.
-    if (wantGame !== 'collapse') client.pickGame(wantGame);
+    if (startGame !== 'collapse') client.pickGame(startGame);
     game = new OnlineGame(client, (_f, read) => client.update(read), { roomCode, inviteLink, onLeave: leave });
     document.addEventListener('visibilitychange', () => client.setAway(document.hidden));
   } else if (sim !== null) {
     // ?sim=200: the same netcode against a room and computer players inside this page, with 200 ms ping.
     const lb = createLoopback({ name, rttMs: Math.max(0, Number(sim) || 100), bots: Number(query.get('bots') ?? 3), seed: freshSeed() });
-    if (wantGame !== 'collapse') lb.client.pickGame(wantGame);
+    if (startGame !== 'collapse') lb.client.pickGame(startGame);
     game = new OnlineGame(lb.client, (f, read) => lb.step(f, read), { roomCode: null, inviteLink: null, onLeave: leave });
     document.addEventListener('visibilitychange', () => lb.client.setAway(document.hidden));
-  } else if (localFromMenu) {
-    // From the menu: a hub of its own, then rounds against 3 computer players.
-    game = new LocalGame(freshSeed, 3, wantGame, true, leave);
+  } else if (choice?.kind === 'solo') {
+    // From the launcher: a hub of its own, then rounds against 3 computer players.
+    game = new LocalGame(freshSeed, 3, startGame, true, leave, profile.color, name);
   } else {
     // ?bots=N: straight into a round (handy for testing).
-    game = new LocalGame(freshSeed, Number(query.get('bots') ?? 0), wantGame, false, leave);
+    game = new LocalGame(freshSeed, Number(query.get('bots') ?? 0), startGame, false, leave);
   }
-  const ui = new UiRoot(uiEl);
   ui.attach(game);
+
+  // People met in the hub go to the friends list (once per name per visit; computer players do not count).
+  const met = new Set<string>();
+  setInterval(() => {
+    if (game.screen !== 'hub') return;
+    const fresh = game.hub().players.filter((p) => !p.mine && !p.bot && !met.has(p.name)).map((p) => p.name);
+    for (const n of fresh) met.add(n);
+    if (fresh.length) store.meet(fresh, Date.now());
+  }, 2000);
   const keys = new Keyboard();
   keys.onRestart = () => {
     if (game.screen === 'hub') game.ready();

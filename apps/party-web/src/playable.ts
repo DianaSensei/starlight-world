@@ -17,6 +17,8 @@ export interface DrawBody {
   /** The body of the player at this keyboard. */
   mine: boolean;
   name: string;
+  /** Bean colour, 0..7. */
+  color: number;
   /** Stars held (the star game). */
   score: number;
 }

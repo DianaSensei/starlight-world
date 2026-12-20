@@ -33,6 +33,10 @@ export interface ClientOptions {
   /** Monotonic milliseconds. */
   now: () => number;
   name: string;
+  /** Bean colour asked for (0..7); the room gives another if it is taken. */
+  color?: number;
+  /** Ask the server to list this room publicly (only counts for whoever opens the room). */
+  isPublic?: boolean;
 }
 
 /** A body ready to draw. */
@@ -48,6 +52,8 @@ export interface RenderBody {
   alive: boolean;
   grounded: boolean;
   shoveCooldown: number;
+  /** Bean colour from the roster. */
+  color: number;
   /** True for the body of this client's own player. */
   mine: boolean;
   /** Stars held (the star game). */
@@ -170,7 +176,7 @@ export class PartyClient {
 
   /** The connection opened (or reopened): say hello, with the secret if we have one. */
   onOpen(): void {
-    this.send({ t: 'hello', v: PROTOCOL_VERSION, name: this.opts.name, ...(this.token ? { resume: this.token } : {}) });
+    this.send({ t: 'hello', v: PROTOCOL_VERSION, name: this.opts.name, ...(this.token ? { resume: this.token } : {}), ...(this.opts.color !== undefined ? { color: this.opts.color } : {}), ...(this.opts.isPublic ? { pub: true } : {}) });
     this.status = this.token ? 'reconnecting' : 'connecting';
   }
 
@@ -434,15 +440,16 @@ export class PartyClient {
     if (!last) return empty;
     const renderTick = est - this.interpDelayTicks;
     const names = new Map(last.roster.map((r) => [r.id, r.name]));
+    const colors = new Map(last.roster.map((r) => [r.id, r.color ?? 0]));
     const bodies: RenderBody[] = [];
     for (const id of last.order) {
       const mine = id === this.me;
       if (mine && this.predicted) {
         const p = this.predicted;
-        bodies.push({ id, name: names.get(id) ?? id, x: p.x + this.err.x, y: p.y, z: p.z + this.err.z, vx: p.vx, vz: p.vz, facing: p.facing, alive: p.alive, grounded: p.grounded, shoveCooldown: last.bodies.get(id)?.cd ?? 0, mine, score: last.bodies.get(id)?.score ?? 0 });
+        bodies.push({ id, name: names.get(id) ?? id, x: p.x + this.err.x, y: p.y, z: p.z + this.err.z, vx: p.vx, vz: p.vz, facing: p.facing, alive: p.alive, grounded: p.grounded, shoveCooldown: last.bodies.get(id)?.cd ?? 0, color: colors.get(id) ?? 0, mine, score: last.bodies.get(id)?.score ?? 0 });
         continue;
       }
-      bodies.push(this.blend(id, renderTick, names.get(id) ?? id, mine));
+      bodies.push(this.blend(id, renderTick, names.get(id) ?? id, mine, colors.get(id) ?? 0));
     }
     return {
       ...empty,
@@ -460,7 +467,7 @@ export class PartyClient {
   }
 
   /** Where body `id` is at `renderTick`: between the two snapshots around it, or carried on a little past the newest. */
-  private blend(id: string, renderTick: number, name: string, mine: boolean): RenderBody {
+  private blend(id: string, renderTick: number, name: string, mine: boolean, color: number): RenderBody {
     let a: { tick: number; b: SnapBody } | null = null;
     let b: { tick: number; b: SnapBody } | null = null;
     for (const s of this.snaps) {
@@ -469,7 +476,7 @@ export class PartyClient {
       if (s.tick <= renderTick) a = { tick: s.tick, b: sb };
       else if (!b) b = { tick: s.tick, b: sb };
     }
-    const mk = (x: number, y: number, z: number, f: number, s: SnapBody): RenderBody => ({ id, name, x, y, z, vx: s.vx, vz: s.vz, facing: f, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, mine, score: s.score });
+    const mk = (x: number, y: number, z: number, f: number, s: SnapBody): RenderBody => ({ id, name, x, y, z, vx: s.vx, vz: s.vz, facing: f, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, color, mine, score: s.score });
     if (a && b) {
       const k = (renderTick - a.tick) / (b.tick - a.tick);
       return mk(a.b.x + (b.b.x - a.b.x) * k, a.b.y + (b.b.y - a.b.y) * k, a.b.z + (b.b.z - a.b.z) * k, wrapAngle(a.b.facing + wrapAngle(b.b.facing - a.b.facing) * k), b.b);

@@ -82,7 +82,7 @@ export class Harness {
   }
 
   /** Adds a player on a link. Connects at once (the hello arrives after the link's delay). */
-  addClient(name: string, link: LinkOptions, script: Script = idleScript, frameHz = 60): Slot {
+  addClient(name: string, link: LinkOptions, script: Script = idleScript, frameHz = 60, extra: { color?: number; isPublic?: boolean } = {}): Slot {
     const slot: Slot = {
       connId: '',
       name,
@@ -96,7 +96,7 @@ export class Harness {
       connected: false,
       received: 0,
     };
-    slot.client = new PartyClient({ name, now: () => this.clock.now, send: (raw) => slot.up?.send(raw) });
+    slot.client = new PartyClient({ name, now: () => this.clock.now, send: (raw) => slot.up?.send(raw), ...extra });
     this.slots.push(slot);
     this.connect(slot);
     return slot;

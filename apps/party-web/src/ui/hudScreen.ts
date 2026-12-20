@@ -27,11 +27,15 @@ export class HudScreen {
     );
   }
 
+  /** The fps and ping line (a setting). */
+  showStats = true;
+
   render(s: HudState, fps: number): void {
     const def = gameInfo(s.game);
     // Things that change every frame are written straight; the rest only when they change.
     this.shove.style.width = `${Math.max(0, Math.min(1, s.shoveReady)) * 100}%`;
     this.shove.classList.toggle('ready', s.shoveReady >= 1);
+    this.net.style.display = this.showStats || s.status !== 'online' ? '' : 'none';
     this.net.textContent = `${Math.round(fps)} fps${s.pingMs !== null ? `  ·  ping ${Math.round(s.pingMs)} ms` : ''}${s.status !== 'online' ? '  ·  mất kết nối' : ''}`;
     const n = Math.max(1, Math.ceil(s.countdown));
     if (s.phase === 'countdown') {

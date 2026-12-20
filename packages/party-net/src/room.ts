@@ -1,5 +1,6 @@
 import { createRound, GAME_IDS, MAX_PLAYERS, NO_INPUT, stepRound, TICK_HZ, type GameId, type Input, type Placement, type Round, type RoundEvent } from '@starlight/party-sim';
 import {
+  BEAN_COLOR_COUNT,
   cleanName,
   mm,
   parseClientMessage,
@@ -8,6 +9,7 @@ import {
   type ClientMessage,
   type ErrorCode,
   type Phase,
+  type PublicRoomInfo,
   type RosterEntry,
   type ServerMessage,
   type WireBody,
@@ -66,6 +68,7 @@ interface Player {
   /** Ticks disconnected or away. */
   awayTicks: number;
   spectator: boolean;
+  color: number;
   /** Dropped from the room mid-round: the body stays (keys released) until the round ends. */
   gone: boolean;
   queue: WireInput[];
@@ -116,6 +119,8 @@ export class PartyRoom {
   readonly stats: RoomStats = { messagesIn: 0, rejected: 0, rateLimited: 0, inputsUsed: 0, inputsStarved: 0, inputsMerged: 0, inputsDuplicate: 0, snapshotsSent: 0, shovesLagCompensated: 0 };
   private readonly conns = new Map<string, Conn>();
   private nextPlayer = 0;
+  /** Listed in the public room list (set by whoever joined first). */
+  isPublic = false;
   private placements: Placement[] = [];
   private pending: RoundEvent[] = [];
   /** Positions after each recent tick, for lag compensation: tick -> body id -> position. */
@@ -237,6 +242,7 @@ export class PartyRoom {
         away: false,
         awayTicks: 0,
         spectator: this.phase !== 'lobby' || active >= MAX_PLAYERS,
+        color: this.freeColor(m.color),
         gone: false,
         queue: [],
         primed: false,
@@ -247,6 +253,7 @@ export class PartyRoom {
         seen: 0,
       };
       this.players.set(p.id, p);
+      if (this.players.size === 1) this.isPublic = m.pub === true;
     }
     c.playerId = p.id;
     this.sendTo(c.id, { t: 'welcome', v: PROTOCOL_VERSION, id: p.id, tickHz: TICK_HZ, tick: this.tickNo, resume: p.token, resumed });
@@ -433,9 +440,26 @@ export class PartyRoom {
     return null;
   }
 
+  /** The colour asked for if no one here has it, else the first one no one has. */
+  private freeColor(want: number | undefined): number {
+    const used = new Set([...this.players.values()].filter((q) => !q.gone).map((q) => q.color));
+    if (want !== undefined && !used.has(want)) return want;
+    for (let c = 0; c < BEAN_COLOR_COUNT; c++) if (!used.has(c)) return c;
+    return this.nextPlayer % BEAN_COLOR_COUNT;
+  }
+
+  /** What the public list shows, or null when the room is not listed or empty. */
+  publicInfo(code: string): PublicRoomInfo | null {
+    if (!this.isPublic) return null;
+    const present = [...this.players.values()].filter((p) => !p.gone && p.connId !== null);
+    if (present.length === 0) return null;
+    const host = this.hostId();
+    return { code, game: this.game, players: present.filter((p) => !p.spectator).length, max: MAX_PLAYERS, inRound: this.phase !== 'lobby', host: (host && this.players.get(host)?.name) || '' };
+  }
+
   private roster(): RosterEntry[] {
     const host = this.hostId();
-    return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, ready: p.ready, away: p.away || p.connId === null || p.gone, spectator: p.spectator, host: p.id === host }));
+    return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, ready: p.ready, away: p.away || p.connId === null || p.gone, spectator: p.spectator, host: p.id === host, color: p.color }));
   }
 
   private snapshotBase(): Extract<ServerMessage, { t: 'snap' }> {

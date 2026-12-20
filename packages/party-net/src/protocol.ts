@@ -9,7 +9,7 @@
 import { GAME_IDS, type GameId, type Placement, type RoundEvent } from '@starlight/party-sim';
 
 /** Bumped on any incompatible change. A server refuses a client with a different number. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 /** Longest raw client message the server will parse, in UTF-16 units. */
 export const MAX_CLIENT_MESSAGE_CHARS = 1024;
 /** The server sends a snapshot every this many ticks. */
@@ -33,7 +33,8 @@ export interface WireInput {
 }
 
 export type ClientMessage =
-  | { t: 'hello'; v: number; name: string; resume?: string }
+  /** `color`: the bean colour asked for (0..7). `pub`: the first player to join says whether the room is listed publicly. */
+  | { t: 'hello'; v: number; name: string; resume?: string; color?: number; pub?: boolean }
   | { t: 'ready'; on: boolean }
   /** The room's host chooses the game for the next round (lobby only). */
   | { t: 'pick'; game: GameId }
@@ -54,7 +55,21 @@ export interface RosterEntry {
   spectator: boolean;
   /** The player who chooses the game. */
   host: boolean;
+  /** Bean colour, 0..7: the one asked for if it was free when they joined, else the first free one. */
+  color: number;
 }
+
+/** A room in the public list. */
+export interface PublicRoomInfo {
+  code: string;
+  game: GameId;
+  players: number;
+  max: number;
+  inRound: boolean;
+  host: string;
+}
+
+export const BEAN_COLOR_COUNT = 8;
 
 /**
  * A body on the wire. Positions and velocities are rounded to the millimetre.
@@ -117,7 +132,9 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'hello': {
       if (!isNum(m.v) || typeof m.name !== 'string') return null;
       if (m.resume !== undefined && (typeof m.resume !== 'string' || m.resume.length > 64)) return null;
-      return { t: 'hello', v: m.v, name: cleanName(m.name), ...(m.resume !== undefined ? { resume: m.resume } : {}) };
+      if (m.color !== undefined && !(isNum(m.color) && Number.isInteger(m.color) && m.color >= 0 && m.color < BEAN_COLOR_COUNT)) return null;
+      if (m.pub !== undefined && typeof m.pub !== 'boolean') return null;
+      return { t: 'hello', v: m.v, name: cleanName(m.name), ...(m.resume !== undefined ? { resume: m.resume } : {}), ...(m.color !== undefined ? { color: m.color as number } : {}), ...(m.pub !== undefined ? { pub: m.pub } : {}) };
     }
     case 'pick':
       return typeof m.game === 'string' && (GAME_IDS as readonly string[]).includes(m.game) ? { t: 'pick', game: m.game as GameId } : null;

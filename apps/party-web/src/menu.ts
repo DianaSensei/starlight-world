@@ -1,3 +1,6 @@
+import { GAME_IDS, type GameId } from '@starlight/party-sim';
+import type { PublicRoom } from './ui/launcher/ctx';
+
 const NAME_KEY = 'party.name';
 const NAME_MAX = 16;
 
@@ -26,4 +29,22 @@ export function saveName(name: string): void {
   } catch {
     // Storage may be blocked; the name is just not remembered.
   }
+}
+
+/** The address of the public room list: `base` is `ws://host:port/party`. */
+export function roomsUrl(base: string): string {
+  return base.replace(/^ws/, 'http').replace(/\/party\/?$/, '') + '/rooms';
+}
+
+/** Checks the server's answer to the public room list; anything odd is dropped, never trusted. */
+export function parseRooms(raw: unknown): PublicRoom[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: PublicRoom[] = [];
+  for (const r of raw.slice(0, 50)) {
+    const o = r as Record<string, unknown>;
+    if (typeof o?.code !== 'string' || typeof o.game !== 'string' || typeof o.players !== 'number' || typeof o.max !== 'number') continue;
+    if (!(GAME_IDS as readonly string[]).includes(o.game)) continue;
+    out.push({ code: o.code.slice(0, 8), game: o.game as GameId, players: o.players, max: o.max, inRound: o.inRound === true, host: typeof o.host === 'string' ? o.host.slice(0, 16) : '' });
+  }
+  return out;
 }

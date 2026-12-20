@@ -1,0 +1,32 @@
+import type { GameId } from '@starlight/party-sim';
+import type { LauncherStore } from '../../store';
+
+/** A room anyone can join, as the server lists it. */
+export interface PublicRoom {
+  code: string;
+  game: GameId;
+  players: number;
+  max: number;
+  /** In the lobby, or a round is running (new people watch until the next one). */
+  inRound: boolean;
+  host: string;
+}
+
+/** What the launcher decided. `main` turns it into a game. */
+export type LaunchChoice = { kind: 'solo'; game: GameId } | { kind: 'create'; game: GameId; isPublic: boolean } | { kind: 'join'; code: string };
+
+export type PageId = 'home' | 'library' | 'friends' | 'settings' | 'profile';
+export type Route = { page: PageId } | { page: 'game'; game: GameId };
+
+/** What every page can use. Pages never touch the network or storage directly. */
+export interface LauncherCtx {
+  store: LauncherStore;
+  now(): number;
+  /** The list of open rooms, or null when the server cannot be reached. */
+  rooms(): Promise<PublicRoom[] | null>;
+  choose(c: LaunchChoice): void;
+  go(r: Route): void;
+  /** Something about the profile or settings changed (the sidebar redraws). */
+  changed(): void;
+  toast(text: string): void;
+}

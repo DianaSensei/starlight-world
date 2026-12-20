@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HubState, HudState, Playable, PlayerRow, ResultsState, Screen } from '../playable';
 import { HubScreen } from './hubScreen';
 import { HudScreen } from './hudScreen';
-import { MenuChoice, showMenu } from './menuScreen';
+import { showLauncher } from './launcher/shell';
+import type { LaunchChoice, PublicRoom } from './launcher/ctx';
+import { LauncherStore } from '../store';
 import { PauseMenu } from './pauseMenu';
 import { ResultsScreen } from './resultsScreen';
 import { UiRoot } from './root';
@@ -239,55 +241,122 @@ describe('UiRoot', () => {
   });
 });
 
-describe('menu screen', () => {
-  const open = (initial: { initialName?: string; initialCode?: string } = {}) => {
+describe('launcher', () => {
+  const memory = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+  const room = (o: Partial<PublicRoom> = {}): PublicRoom => ({ code: 'ABC12', game: 'stars', players: 2, max: 8, inRound: false, host: 'Lan', ...o });
+  const open = (o: { name?: string; invite?: string; rooms?: PublicRoom[] | null; store?: LauncherStore } = {}) => {
     const root = document.createElement('div');
     document.body.append(root);
-    let result: MenuChoice | null = null;
-    void showMenu(root, { initialName: initial.initialName ?? '', initialCode: initial.initialCode ?? '', random: () => 0.1 }).then((c) => (result = c));
-    const inputs = root.querySelectorAll('input');
-    return { root, name: inputs[0] as HTMLInputElement, code: inputs[1] as HTMLInputElement, result: () => result };
+    const store = o.store ?? new LauncherStore(memory());
+    if (o.name !== undefined) store.setProfile({ name: o.name });
+    let result: LaunchChoice | null = null;
+    const toasts: string[] = [];
+    void showLauncher(root, { store, inviteCode: o.invite ?? '', rooms: () => Promise.resolve(o.rooms === undefined ? [] : o.rooms), toast: (t) => toasts.push(t), now: () => 1_000_000 }).then((c) => (result = c));
+    return { root, store, result: () => result, toasts };
   };
   const flush = () => new Promise((r) => setTimeout(r, 0));
+  const nav = (root: HTMLElement, label: string) => byText(root, label)!.click();
 
-  it('asks for a name first', async () => {
-    const m = open();
-    byText(m.root, 'Tạo phòng mới')!.click();
-    await flush();
-    expect(m.result()).toBeNull();
-    expect(m.root.textContent).toContain('Hãy nhập tên');
+  it('starts on the home page with a sidebar and greets by name', () => {
+    const l = open({ name: 'An' });
+    expect(l.root.textContent).toContain('Chào, An');
+    for (const t of ['Trang chủ', 'Thư viện', 'Bạn bè', 'Cài đặt']) expect(byText(l.root, t)).toBeDefined();
   });
 
-  it('creates a room with a fresh code', async () => {
-    const m = open();
-    m.name.value = '  An ';
-    byText(m.root, 'Tạo phòng mới')!.click();
-    await flush();
-    const r = m.result() as Extract<MenuChoice, { kind: 'online' }>;
-    expect(r.kind).toBe('online');
-    expect(r.name).toBe('An');
-    expect(r.code).toHaveLength(5);
-    expect(m.root.querySelector('.menu')).toBeNull(); // removed itself
+  it('shows every game in the library and opens its page', () => {
+    const l = open({ name: 'An' });
+    nav(l.root, 'Thư viện');
+    expect(l.root.querySelectorAll('.gcard').length).toBe(3);
+    byText(l.root, 'Tranh sao')!.click();
+    expect(l.root.querySelector('.detail__title')!.textContent).toBe('Tranh sao');
   });
 
-  it('joins with the shared code, and refuses a bad one', async () => {
-    const m = open({ initialName: 'An', initialCode: 'k7p2m' });
-    expect(m.code.value).toBe('k7p2m');
-    m.code.value = '!!';
-    byText(m.root, 'Vào')!.click();
+  it('creates a room, public or private, and plays alone', async () => {
+    const l = open({ name: 'An' });
+    nav(l.root, 'Thư viện');
+    byText(l.root, 'Thanh quét')!.click();
+    byText(l.root, 'Phòng công khai')!.click();
     await flush();
-    expect(m.result()).toBeNull();
-    expect(m.root.textContent).toContain('Mã phòng gồm');
-    m.code.value = 'k7p2m';
-    byText(m.root, 'Vào')!.click();
-    await flush();
-    expect(m.result()).toEqual({ kind: 'online', name: 'An', code: 'K7P2M' });
-  });
+    expect(l.result()).toEqual({ kind: 'create', game: 'sweep', isPublic: true });
+    expect(l.root.querySelector('.launcher')).toBeNull();
 
-  it('plays with the computer', async () => {
-    const m = open({ initialName: 'An' });
+    const m = open({ name: 'An' });
+    nav(m.root, 'Thư viện');
+    byText(m.root, 'Sàn sụp')!.click();
     byText(m.root, 'Chơi với máy')!.click();
     await flush();
-    expect(m.result()).toEqual({ kind: 'local', name: 'An' });
+    expect(m.result()).toEqual({ kind: 'solo', game: 'collapse' });
+    expect(m.store.lastGame).toBe('collapse');
+  });
+
+  it('wants a name before it does anything', async () => {
+    const l = open();
+    byText(l.root, 'Tạo phòng')!.click();
+    await flush();
+    expect(l.result()).toBeNull();
+    expect(l.toasts.join()).toContain('đặt tên');
+    expect(l.root.querySelector('.profile')).not.toBeNull(); // sent to the profile page
+  });
+
+  it('joins by code (normalised) and refuses a bad one', async () => {
+    const l = open({ name: 'An' });
+    const input = l.root.querySelector('.joinbox input') as HTMLInputElement;
+    input.value = '!!';
+    byText(l.root, 'Vào phòng')!.click();
+    expect(l.root.textContent).toContain('Mã phòng gồm');
+    input.value = 'k7-p2m';
+    byText(l.root, 'Vào phòng')!.click();
+    await flush();
+    expect(l.result()).toEqual({ kind: 'join', code: 'K7P2M' });
+  });
+
+  it('offers a shared link first', async () => {
+    const l = open({ name: 'An', invite: 'K7P2M' });
+    expect(l.root.querySelector('.invite')!.textContent).toContain('K7P2M');
+    byText(l.root, 'Vào ngay')!.click();
+    await flush();
+    expect(l.result()).toEqual({ kind: 'join', code: 'K7P2M' });
+  });
+
+  it('lists open rooms, marks full ones, and joins one', async () => {
+    const l = open({ name: 'An', rooms: [room(), room({ code: 'FULL1', players: 8 })] });
+    await flush();
+    const rows = l.root.querySelectorAll('.roomrow');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('Lan');
+    expect((rows[1].querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+    (rows[0].querySelector('button') as HTMLButtonElement).click();
+    await flush();
+    expect(l.result()).toEqual({ kind: 'join', code: 'ABC12' });
+  });
+
+  it('says so when the server cannot be reached or has no rooms', async () => {
+    const down = open({ name: 'An', rooms: null });
+    await flush();
+    expect(down.root.textContent).toContain('Không nối được máy chủ');
+    const none = open({ name: 'An', rooms: [] });
+    await flush();
+    expect(none.root.textContent).toContain('Chưa có phòng công khai');
+  });
+
+  it('saves the profile and settings, and shows recent players', () => {
+    const l = open({ name: 'An' });
+    l.store.meet(['Bo', 'An'], 1_000_000 - 120_000);
+    nav(l.root, 'Hồ sơ');
+    const input = l.root.querySelector('.profile input') as HTMLInputElement;
+    input.value = 'Anh';
+    input.dispatchEvent(new Event('input'));
+    (l.root.querySelectorAll('.swatch')[3] as HTMLElement).click(); // 0 is the "auto" one: this is colour 2
+    expect(l.store.profile).toEqual({ name: 'Anh', color: 2 });
+    nav(l.root, 'Cài đặt');
+    byText(l.root, 'Cao')!.click();
+    expect(l.store.settings.quality).toBe('high');
+    nav(l.root, 'Bạn bè');
+    expect(l.root.textContent).toContain('Bo');
+    expect(l.root.textContent).toContain('2 phút trước');
+    expect(l.root.textContent).not.toContain('An ·'); // the player themself is not a friend
   });
 });

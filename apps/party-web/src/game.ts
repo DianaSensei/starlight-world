@@ -1,5 +1,6 @@
 import { createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
 import { FixedStep } from './fixedStep';
+import { BEAN_HEX } from './palette';
 import { gameInfo, resultRows, resultTitle, type PlayerView, type RoundView } from './games';
 import type { DrawBody, HubState, HudState, Playable, PlayerRow, ResultsState, Screen } from './playable';
 
@@ -32,6 +33,8 @@ export class LocalGame implements Playable {
   private readonly clock = new FixedStep(DT);
 
   readonly ids: readonly string[];
+  private readonly colors: Map<string, number>;
+  private readonly myName: string;
   private bots = new Map<string, Bot>();
 
   /** `botCount` computer players join the local one (at most MAX_PLAYERS - 1). */
@@ -42,13 +45,21 @@ export class LocalGame implements Playable {
     public game: GameId = 'collapse',
     lobby = false,
     private readonly onLeave: () => void = () => {},
+    /** Bean colour of the local player (0..7), or -1 for the first. */
+    myColor = -1,
+    myName = 'Bạn',
   ) {
+    this.myName = myName;
     this.phase = lobby ? 'lobby' : 'countdown';
     const n = Math.max(0, Math.min(MAX_PLAYERS - 1, Math.floor(botCount) || 0));
     this.ids = ['you', ...Array.from({ length: n }, (_, k) => `bot${k + 1}`)];
     this.round = createRound(this.newSeed(), this.ids, this.game);
     this.prev = posesOf(this.round);
     this.makeBots();
+    // The player's colour first, then the others take the colours that are left.
+    const mine = myColor >= 0 && myColor < BEAN_HEX.length ? myColor : 0;
+    const rest = BEAN_HEX.map((_, c) => c).filter((c) => c !== mine);
+    this.colors = new Map(this.ids.map((id, k) => [id, id === this.you ? mine : rest[(k - 1) % rest.length]]));
   }
 
   private makeBots(): void {
@@ -112,7 +123,8 @@ export class LocalGame implements Playable {
         grounded: b.grounded,
         shoveCooldown: b.shoveCooldown,
         mine: b.id === this.you,
-        name: b.id === this.you ? 'Bạn' : b.id.replace('bot', 'Bot '),
+        name: b.id === this.you ? this.myName : b.id.replace('bot', 'Bot '),
+        color: this.colors.get(b.id) ?? 0,
         score: b.score,
       };
     });
@@ -164,7 +176,7 @@ export class LocalGame implements Playable {
 
   private roundView(): RoundView {
     const r = this.round;
-    const players: PlayerView[] = r.bodies.map((b) => ({ id: b.id, name: b.id === this.you ? 'Bạn' : b.id.replace('bot', 'Bot '), alive: b.alive, score: b.score, mine: b.id === this.you }));
+    const players: PlayerView[] = r.bodies.map((b) => ({ id: b.id, name: b.id === this.you ? this.myName : b.id.replace('bot', 'Bot '), alive: b.alive, score: b.score, mine: b.id === this.you }));
     return {
       phase: this.phase === 'lobby' ? 'countdown' : this.phase === 'over' ? 'over' : this.phase,
       players,
@@ -178,14 +190,14 @@ export class LocalGame implements Playable {
   hub(): HubState {
     const players: PlayerRow[] = this.ids.map((id, k) => ({
       id,
-      name: id === this.you ? 'Bạn' : id.replace('bot', 'Bot '),
+      name: id === this.you ? this.myName : id.replace('bot', 'Bot '),
       ready: id !== this.you || this.phase !== 'lobby' ? true : false,
       host: id === this.you,
       spectator: false,
       away: false,
       mine: id === this.you,
       bot: id !== this.you,
-      colorIndex: k,
+      colorIndex: this.colors.get(id) ?? k,
     }));
     return {
       mode: 'local',

@@ -147,7 +147,7 @@ export class OnlineGame implements Playable {
       away: r.away,
       mine: r.id === s.me,
       bot: bots.has(r.name),
-      colorIndex: r.spectator ? -1 : color++,
+      colorIndex: r.spectator ? -1 : (r.color ?? color++),
     }));
     const playing = players.filter((p) => !p.spectator && !p.away);
     const me = s.roster.find((r) => r.id === s.me);
