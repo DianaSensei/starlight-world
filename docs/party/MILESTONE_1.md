@@ -266,3 +266,7 @@ Ba thẻ ở giữa băng chuyền (thẻ focus và hai thẻ bên) cùng kích 
 - Sảnh chờ: banner phát clip gameplay của game đang chọn, chỗ ngồi lớn lấp đầy chiều cao, bean nhấp nhô và nhảy lên khi sẵn sàng, thanh tiến độ sẵn sàng.
 - Kết quả: bục nhận giải cho ba hạng đầu (nhất cao nhất), từ hạng 4 trở đi là bảng.
 - Chuyển màn có hiệu ứng trượt vào; tắt hết khi hệ thống đặt `prefers-reduced-motion`.
+
+### Sửa: chuyển động của băng chuyền
+
+Thẻ chuyển bằng chuyển động 3D có lò xo (thẻ ngoài xoay nghiêng, lùi sâu, tối đi và nối đuôi nhau), thẻ vừa tới có vệt sáng quét qua và tên game trượt vào, thẻ nghiêng theo con trỏ, nút ‹ › có hiệu ứng bấm, khi mở launcher các thẻ toả ra từ giữa. Nền phát sáng theo màu của game đang focus (`accent` trong `GameDef`). Các hiệu ứng tắt khi hệ thống đặt `prefers-reduced-motion`.

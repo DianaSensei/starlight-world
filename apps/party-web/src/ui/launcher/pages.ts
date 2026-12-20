@@ -49,6 +49,13 @@ function gameCard(ctx: LauncherCtx, def: GameDef): HTMLElement {
 
 /** How far from the focus (in cards) the carousel still draws. */
 const REACH = 2;
+/** A short push animation on a button that was pressed. */
+const pulse = (e: MouseEvent): void => {
+  const b = e.currentTarget as HTMLElement;
+  b.classList.remove('arrow--press');
+  void b.offsetWidth;
+  b.classList.add('arrow--press');
+};
 const mod = (n: number, m: number): number => ((n % m) + m) % m;
 
 /**
@@ -69,15 +76,21 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
   const place = (el: HTMLElement, pos: number) => {
     const d = pos - focus;
     const a = Math.abs(d);
+    const side = Math.sign(d);
     el.style.setProperty('--x', String(d));
-    // The focused card and its two neighbours are the same size and all usable; only the outer ones are small and faint.
-    el.style.transform = `translateX(calc(var(--x) * 410px)) scale(${a <= 1 ? 1 : 0.86})`;
-    el.style.opacity = a <= 1 ? '1' : a === 2 ? '0.4' : '0';
+    // The focused card and its two neighbours are the same size and all usable. Further out the cards turn away, sink
+    // back and dim, so the line of games reads as a ring that goes behind the stage.
+    const x = a <= 1 ? d * 410 : side * (410 + (a - 1) * 250);
+    const z = a <= 1 ? 0 : -140 * (a - 1);
+    const rot = a <= 1 ? 0 : -side * 32;
+    el.style.transform = `translateX(${x}px) translateZ(${z}px) rotateY(${rot}deg) scale(${a <= 1 ? 1 : 0.84})`;
+    el.style.opacity = a <= 1 ? '1' : a === 2 ? '0.75' : '0';
     el.style.zIndex = String(10 - a);
+    el.style.transitionDelay = `${Math.min(a, 3) * 35}ms`; // the cards follow one another, not all at once
     el.classList.toggle('gcard2--focus', a === 0);
     el.classList.toggle('gcard2--far', a > 1);
     el.style.pointerEvents = a > REACH ? 'none' : 'auto';
-    // Only the focused card plays its clip; the others wait on their first frame.
+    // Only the cards in view play their clip; the others wait on their first frame.
     const clip = el.querySelector('video');
     if (clip) {
       if (a <= 1) void Promise.resolve(clip.play()).catch(() => {}); // (the promise is missing where video is not supported)
@@ -119,14 +132,44 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
     dots.replaceChildren(...order.map((g, i) => h('button', { cls: `dot${mod(focus, n) === i ? ' dot--on' : ''}`, title: g.name, onclick: () => move(shortest(i - mod(focus, n))) })));
   };
   const shortest = (d: number): number => (Math.abs(d) * 2 > n ? d - Math.sign(d) * n : d);
+  const tint = () => {
+    // The whole launcher glows in the colour of the game in focus (the colour change is animated in the theme).
+    stage.closest<HTMLElement>('.launcher')?.style.setProperty('--tint', order[mod(focus, n)].accent);
+  };
   const move = (d: number) => {
+    if (d === 0) return;
     focus += d;
     draw();
+    tint();
+    const el = cards.get(focus);
+    if (el) {
+      el.classList.remove('gcard2--shine');
+      void el.offsetWidth;
+      el.classList.add('gcard2--shine'); // a light sweeps over the card that arrives
+    }
+    stage.dataset.dir = d > 0 ? 'next' : 'prev';
   };
   const refill = () => {
     for (const pos of cards.keys()) fillCard(pos);
   };
+  // The cards fan out from the middle when the launcher opens.
+  const opening = focus;
   draw();
+  for (const [pos, el] of cards) {
+    const target = { t: el.style.transform, o: el.style.opacity };
+    el.style.transition = 'none';
+    el.style.transform = `translateX(0px) translateZ(-300px) scale(0.6)`;
+    el.style.opacity = '0';
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        el.style.transition = '';
+        el.style.transitionDelay = `${Math.abs(pos - opening) * 70}ms`;
+        el.style.transform = target.t;
+        el.style.opacity = target.o;
+      }),
+    );
+  }
+  queueMicrotask(tint);
   void ctx.rooms().then((r) => {
     rooms = r;
     if (stage.isConnected) refill();
@@ -142,6 +185,23 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
   document.addEventListener('keydown', onKey);
   let wheelLock = 0;
   const view = h('div', { cls: 'carousel' }, stage);
+  // A card leans toward the pointer a little, like a card held in the hand.
+  stage.addEventListener('pointermove', (e) => {
+    const card = (e.target as HTMLElement).closest<HTMLElement>('.gcard2');
+    if (!card || card.classList.contains('gcard2--far')) return;
+    const r = card.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    card.style.setProperty('--tilt-y', `${(px * 8).toFixed(2)}deg`);
+    card.style.setProperty('--tilt-x', `${(-py * 6).toFixed(2)}deg`);
+  });
+  stage.addEventListener('pointerout', (e) => {
+    const card = (e.target as HTMLElement).closest<HTMLElement>('.gcard2');
+    if (card && !card.contains(e.relatedTarget as Node | null)) {
+      card.style.setProperty('--tilt-y', '0deg');
+      card.style.setProperty('--tilt-x', '0deg');
+    }
+  });
   view.addEventListener('wheel', (e) => {
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (Math.abs(d) < 12 || Date.now() < wheelLock) return;
@@ -153,7 +213,7 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
     'div',
     { cls: 'page page--deck' },
     h('div', { cls: 'deck__head' }, h('h1', { cls: 'page__title', text: 'Chọn một trò chơi' }), h('div', { cls: 'muted', text: 'Mỗi thẻ là một game. Lướt bằng ← → để xem thêm.' })),
-    h('div', { cls: 'carousel__row' }, h('button', { cls: 'arrow', text: '‹', title: 'Trước', onclick: () => move(-1) }), view, h('button', { cls: 'arrow', text: '›', title: 'Sau', onclick: () => move(1) })),
+    h('div', { cls: 'carousel__row' }, h('button', { cls: 'arrow', text: '‹', title: 'Trước', onclick: (e) => { pulse(e); move(-1); } }), view, h('button', { cls: 'arrow', text: '›', title: 'Sau', onclick: (e) => { pulse(e); move(1); } })),
     dots,
   );
 }

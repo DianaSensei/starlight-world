@@ -43,6 +43,8 @@ export interface GameDef {
   icon: string;
   /** CSS gradient for the cover art in the launcher. */
   cover: string;
+  /** The colour the launcher glows while this game is in focus. */
+  accent: string;
   /** How long one round takes, for the card (measured with computer players). */
   duration: string;
   /** Can be played in a room with others / alone against computer players. */
@@ -91,6 +93,7 @@ export const GAMES: readonly GameDef[] = [
     name: 'Sàn sụp',
     icon: '🧱',
     cover: 'linear-gradient(135deg,#ff9a5a,#d6455d)',
+    accent: '#ff6a4d',
     duration: '45–70 giây',
     online: true,
     offline: true,
@@ -110,6 +113,7 @@ export const GAMES: readonly GameDef[] = [
     name: 'Tranh sao',
     icon: '⭐',
     cover: 'linear-gradient(135deg,#ffd34d,#ff8e3c)',
+    accent: '#ffb020',
     duration: '60 giây',
     online: true,
     offline: true,
@@ -129,6 +133,7 @@ export const GAMES: readonly GameDef[] = [
     name: 'Thanh quét',
     icon: '🌀',
     cover: 'linear-gradient(135deg,#5ac8ff,#6c4be0)',
+    accent: '#6c7bff',
     duration: '50–90 giây',
     online: true,
     offline: true,

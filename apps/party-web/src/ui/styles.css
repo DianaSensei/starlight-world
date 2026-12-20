@@ -193,18 +193,18 @@
 .topbar__join .btn { padding: 8px 14px; font-size: 15px; white-space: nowrap; }
 .iconbtn { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent; color: #cfdcff; font-weight: 700; font-size: 15px; cursor: pointer; }
 .iconbtn:hover, .iconbtn--on { background: rgba(255, 255, 255, 0.12); color: #fff; }
-.content { flex: 1; min-height: 0; overflow: auto; padding: 22px 36px 36px; display: flex; flex-direction: column; }
+.content { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 22px 36px 36px; display: flex; flex-direction: column; }
 .page--deck { max-width: none; flex: 1; justify-content: center; }
 .deck__head { text-align: center; }
 .carousel__row { display: flex; align-items: center; gap: 10px; }
-.carousel { flex: 1; min-width: 0; overflow: hidden; }
-.carousel__stage { isolation: isolate; position: relative; height: 620px; }
+.carousel { flex: 1; min-width: 0; overflow: visible; perspective: 1500px; perspective-origin: 50% 40%; }
+.carousel__stage { isolation: isolate; position: relative; height: 620px; transform-style: preserve-3d; }
 .arrow { cursor: pointer; width: 48px; height: 48px; flex: none; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 30px; line-height: 1; }
 .arrow:hover { background: rgba(255, 255, 255, 0.28); }
 .carousel__dots { display: flex; justify-content: center; gap: 8px; margin-top: 4px; }
 .dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.3); cursor: pointer; }
 .dot--on { background: var(--accent); width: 26px; border-radius: 6px; }
-.gcard2 { position: absolute; top: 0; left: calc(50% - 190px); width: 380px; height: 600px; border-radius: 24px; overflow: hidden; background: #fff; color: var(--ink); box-shadow: 0 16px 44px rgba(0, 0, 0, 0.35); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s; cursor: pointer; }
+.gcard2 { position: absolute; top: 0; left: calc(50% - 190px); width: 380px; height: 600px; border-radius: 24px; overflow: hidden; background: #fff; color: var(--ink); box-shadow: 0 16px 44px rgba(0, 0, 0, 0.35); transition: transform 0.75s cubic-bezier(0.22, 1.2, 0.36, 1), opacity 0.5s ease, box-shadow 0.4s, filter 0.5s; transform-style: preserve-3d; cursor: pointer; }
 .gcard2--focus { box-shadow: 0 0 0 4px var(--accent), 0 20px 50px rgba(0, 0, 0, 0.45); }
 .gcard2:not(.gcard2--far) { cursor: default; }
 .gcard2__inner { display: flex; flex-direction: column; height: 100%; }

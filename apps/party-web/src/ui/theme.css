@@ -204,3 +204,35 @@
 .podium__item--3 .podium__block { height: 52px; }
 .podium__item.me .podium__name { color: var(--accent); text-shadow: var(--glow); }
 .results__card { width: min(520px, 92vw); }
+
+/* The carousel: the launcher glows in the colour of the game in focus, cards turn away and dim, a light sweeps over the arriving card */
+@property --tint { syntax: '<color>'; inherits: true; initial-value: #28e7ff; }
+.launcher { --tint: #28e7ff; transition: --tint 0.8s ease; overflow: hidden; }
+.launcher::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(900px 560px at 50% 52%, color-mix(in srgb, var(--tint) 38%, transparent), transparent 70%);
+  z-index: 0;
+}
+.launcher > * { position: relative; z-index: 1; }
+.launcher > .sheet { position: absolute; z-index: 50; }
+
+.gcard2__inner { transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); transition: transform 0.18s ease-out; transform-origin: 50% 50%; }
+.gcard2--far { filter: brightness(0.55) saturate(0.8); }
+.gcard2--far .gcard2__body { opacity: 0.55; }
+.gcard2--far .gcard2__art::after { background: linear-gradient(180deg, transparent 40%, rgba(14, 11, 44, 0.9)); }
+.gcard2--focus { z-index: 12 !important; }
+.gcard2--focus .gcard2__name { animation: name-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes name-pop { from { transform: translateX(-14px); opacity: 0; letter-spacing: 0.12em; } to { transform: none; opacity: 1; } }
+
+.gcard2::before { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: inherit; opacity: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%); transform: translateX(-120%); }
+.gcard2--shine::before { animation: shine 0.9s ease-out 0.15s; }
+@keyframes shine { 0% { opacity: 1; transform: translateX(-120%); } 100% { opacity: 1; transform: translateX(120%); } }
+
+.arrow--press { animation: arrow-press 0.35s ease-out; }
+@keyframes arrow-press { 0% { transform: scale(1); } 40% { transform: scale(0.82); box-shadow: 0 0 0 0 rgba(40, 231, 255, 0.7); } 100% { transform: scale(1); box-shadow: 0 0 0 16px rgba(40, 231, 255, 0); } }
+.dot { transition: width 0.3s ease, background 0.3s; }
+@media (prefers-reduced-motion: reduce) { .gcard2, .gcard2__inner { transition: none !important; } .gcard2--shine::before, .gcard2--focus .gcard2__name { animation: none !important; } }
+.arrow { position: relative; z-index: 30; }

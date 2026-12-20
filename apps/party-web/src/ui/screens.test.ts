@@ -292,8 +292,9 @@ describe('launcher', () => {
     expect(played.length).toBeGreaterThan(0); // the focused card plays its clip
   });
 
-  it('shows three cards of the same size, all usable, with the outer ones small and faint', () => {
+  it('shows three cards of the same size, all usable, with the outer ones small and faint', async () => {
     const l = open({ name: 'An' });
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))); // the opening fan-out
     const at = (x: number) => [...l.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => c.style.getPropertyValue('--x') === String(x))!;
     for (const x of [-1, 0, 1]) {
       expect(at(x).style.transform).toContain('scale(1)');
@@ -301,6 +302,7 @@ describe('launcher', () => {
       expect(byText(at(x), 'Tạo phòng')).toBeDefined();
     }
     for (const x of [-2, 2]) expect(at(x).classList.contains('gcard2--far')).toBe(true);
+    expect(at(2).style.transform).toContain('rotateY'); // turned away, behind the stage
   });
 
   it('moves with the arrows, the keys, the dots and a click on an outer card, and loops', () => {
