@@ -261,45 +261,81 @@ describe('launcher', () => {
   const flush = () => new Promise((r) => setTimeout(r, 0));
   const nav = (root: HTMLElement, label: string) => byText(root, label)!.click();
 
-  it('shows every game as a card with what you can do right on it', async () => {
+  const focused = (root: HTMLElement) => root.querySelector('.gcard2--focus') as HTMLElement;
+  const focusName = (root: HTMLElement) => focused(root).querySelector('.gcard2__name')!.textContent;
+  const arrow = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+  it('is a carousel: one focused card with the actions, neighbours on both sides', async () => {
     const l = open({ name: 'An' });
     await flush();
-    const cards = l.root.querySelectorAll('.gcard2');
-    expect(cards.length).toBe(3);
-    for (const c of cards) for (const t of ['Tạo phòng', 'Công khai', 'Chơi với máy']) expect(byText(c as HTMLElement, t)).toBeDefined();
-    expect(l.root.textContent).toContain('chưa có phòng mở');
+    expect(l.root.querySelectorAll('.gcard2--focus').length).toBe(1);
+    for (const t of ['Tạo phòng', 'Công khai', 'Chơi với máy']) expect(byText(focused(l.root), t)).toBeDefined();
+    expect(l.root.querySelectorAll('.gcard2').length).toBeGreaterThanOrEqual(5); // the loop repeats a short list
+    expect(focused(l.root).textContent).toContain('chưa có phòng mở');
+  });
+
+  it('moves with the arrows, the keys, the dots and a click on a side card, and loops', () => {
+    const l = open({ name: 'An' });
+    const names = [...document.querySelectorAll('.dot')].map((d) => (d as HTMLElement).title);
+    expect(names.length).toBe(3);
+    const first = focusName(l.root);
+    byText(l.root, '›')!.click();
+    const second = focusName(l.root);
+    expect(second).toBe(names[(names.indexOf(first!) + 1) % 3]);
+    arrow('ArrowRight');
+    arrow('ArrowRight');
+    expect(focusName(l.root)).toBe(first); // three steps round the loop
+    arrow('ArrowLeft');
+    expect(focusName(l.root)).toBe(names[(names.indexOf(first!) + 2) % 3]);
+    (l.root.querySelectorAll('.dot')[names.indexOf(first!)] as HTMLElement).click();
+    expect(focusName(l.root)).toBe(first);
+    const side = [...l.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => !c.classList.contains('gcard2--focus') && c.style.getPropertyValue('--x') === '1')!;
+    side.click();
+    expect(focusName(l.root)).toBe(side.querySelector('.gcard2__name')!.textContent);
+  });
+
+  it('ignores the arrow keys while typing a code or while a panel is open', () => {
+    const l = open({ name: 'An' });
+    const before = focusName(l.root);
+    const input = l.root.querySelector('input') as HTMLInputElement;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(focusName(l.root)).toBe(before);
+    nav(l.root, 'Cài đặt');
+    arrow('ArrowRight');
+    expect(focusName(l.root)).toBe(before);
   });
 
   it('puts the last game played first', () => {
     const store = new LauncherStore(memory());
     store.setLastGame('sweep');
     const l = open({ name: 'An', store });
-    expect(l.root.querySelector('.gcard2__name')!.textContent).toBe('Thanh quét');
+    expect(focusName(l.root)).toBe('Thanh quét');
   });
 
-  it('creates a room, public or private, and plays alone, from the card', async () => {
-    const l = open({ name: 'An' });
-    const card = (name: string) => [...l.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => c.textContent!.includes(name))!;
-    byText(card('Thanh quét'), 'Công khai')!.click();
+  it('creates a room, public or private, and plays alone, from the focused card', async () => {
+    const store = new LauncherStore(memory());
+    store.setLastGame('sweep');
+    const l = open({ name: 'An', store });
+    byText(focused(l.root), 'Công khai')!.click();
     await flush();
     expect(l.result()).toEqual({ kind: 'create', game: 'sweep', isPublic: true });
     expect(l.root.querySelector('.launcher')).toBeNull();
 
-    const m = open({ name: 'An' });
-    byText([...m.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => c.textContent!.includes('Sàn sụp'))!, 'Chơi với máy')!.click();
+    const m = open({ name: 'An', store });
+    byText(focused(m.root), 'Chơi với máy')!.click();
     await flush();
-    expect(m.result()).toEqual({ kind: 'solo', game: 'collapse' });
-    expect(m.store.lastGame).toBe('collapse');
+    expect(m.result()).toEqual({ kind: 'solo', game: 'sweep' });
+    expect(m.store.lastGame).toBe('sweep');
 
-    const n = open({ name: 'An' });
-    byText(n.root.querySelector('.gcard2') as HTMLElement, 'Tạo phòng')!.click();
+    const n = open({ name: 'An', store });
+    byText(focused(n.root), 'Tạo phòng')!.click();
     await flush();
     expect(n.result()).toMatchObject({ kind: 'create', isPublic: false });
   });
 
   it('wants a name before it does anything', async () => {
     const l = open();
-    byText(l.root.querySelector('.gcard2') as HTMLElement, 'Tạo phòng')!.click();
+    byText(focused(l.root), 'Tạo phòng')!.click();
     await flush();
     expect(l.result()).toBeNull();
     expect(l.toasts.join()).toContain('đặt tên');
@@ -327,9 +363,11 @@ describe('launcher', () => {
   });
 
   it('lists open rooms on the card of their game, marks full ones, and joins one', async () => {
-    const l = open({ name: 'An', rooms: [room(), room({ code: 'FULL1', players: 8 }), room({ code: 'SWP11', game: 'sweep', host: 'Mi' })] });
+    const store = new LauncherStore(memory());
+    store.setLastGame('stars');
+    const l = open({ name: 'An', store, rooms: [room(), room({ code: 'FULL1', players: 8 }), room({ code: 'SWP11', game: 'sweep', host: 'Mi' })] });
     await flush();
-    const stars = [...l.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => c.textContent!.includes('Tranh sao'))!;
+    const stars = focused(l.root);
     expect(stars.textContent).toContain('2 phòng đang mở');
     const rows = stars.querySelectorAll('.miniroom');
     expect(rows.length).toBe(2);

@@ -197,9 +197,18 @@
 .content { flex: 1; min-height: 0; overflow: auto; padding: 22px 36px 36px; display: flex; flex-direction: column; }
 .page--deck { max-width: none; flex: 1; justify-content: center; }
 .deck__head { text-align: center; }
-.deck { display: flex; gap: 26px; justify-content: center; align-items: stretch; padding: 14px 0 6px; flex-wrap: wrap; }
-.gcard2 { width: 300px; display: flex; flex-direction: column; border-radius: 24px; overflow: hidden; background: rgba(255, 255, 255, 0.96); color: var(--ink); box-shadow: 0 16px 44px rgba(0, 0, 0, 0.35); transition: transform 0.15s; }
-.gcard2:hover { transform: translateY(-8px) rotate(-0.4deg); }
+.carousel__row { display: flex; align-items: center; gap: 10px; }
+.carousel { flex: 1; min-width: 0; overflow: hidden; }
+.carousel__stage { position: relative; height: 560px; }
+.arrow { cursor: pointer; width: 48px; height: 48px; flex: none; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 30px; line-height: 1; }
+.arrow:hover { background: rgba(255, 255, 255, 0.28); }
+.carousel__dots { display: flex; justify-content: center; gap: 8px; margin-top: 4px; }
+.dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.3); cursor: pointer; }
+.dot--on { background: var(--accent); width: 26px; border-radius: 6px; }
+.gcard2 { position: absolute; top: 0; left: calc(50% - 150px); width: 300px; height: 540px; border-radius: 24px; overflow: hidden; background: rgba(255, 255, 255, 0.96); color: var(--ink); box-shadow: 0 16px 44px rgba(0, 0, 0, 0.35); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s; cursor: pointer; }
+.gcard2--focus { cursor: default; }
+.gcard2__inner { display: flex; flex-direction: column; height: 100%; }
+.gcard2:not(.gcard2--focus) .gcard2__actions, .gcard2:not(.gcard2--focus) .gcard2__rooms { visibility: hidden; }
 .gcard2__art { position: relative; height: 190px; display: flex; align-items: center; justify-content: center; }
 .gcard2__art::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.4), transparent 60%); }
 .gcard2__icon { position: relative; z-index: 1; font-size: 96px; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.25)); }

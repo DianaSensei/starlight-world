@@ -11,8 +11,8 @@ function gameCard(ctx: LauncherCtx, def: GameDef, rooms: PublicRoom[] | null | u
   const open = rooms === undefined ? 'đang tìm phòng…' : rooms === null ? 'không nối được máy chủ' : mine.length === 0 ? 'chưa có phòng mở' : `${mine.length} phòng đang mở`;
   const list = h('div', { cls: 'gcard2__rooms' }, ...mine.slice(0, 3).map((r) => h('div', { cls: 'miniroom' }, h('span', { cls: 'miniroom__text', text: `${r.host || r.code} · ${r.players}/${r.max}${r.inRound ? ' · đang chơi' : ''}` }), h('button', { cls: 'btn btn--small btn--accent', text: r.players >= r.max ? 'Đầy' : 'Vào', disabled: r.players >= r.max, onclick: () => ctx.choose({ kind: 'join', code: r.code }) }))));
   return h(
-    'article',
-    { cls: 'gcard2' },
+    'div',
+    { cls: 'gcard2__inner' },
     h('div', { cls: 'gcard2__art', style: { background: def.cover } }, h('span', { cls: 'chip chip--onart', text: def.tag }), h('span', { cls: 'gcard2__icon', text: def.icon })),
     h('div', { cls: 'gcard2__body' },
       h('h2', { cls: 'gcard2__name', text: def.name }),
@@ -28,19 +28,106 @@ function gameCard(ctx: LauncherCtx, def: GameDef, rooms: PublicRoom[] | null | u
   );
 }
 
-/** The home of the launcher: every game is a card, side by side. The last game played comes first. */
+/** How far from the focus (in cards) the carousel still draws. */
+const REACH = 2;
+const mod = (n: number, m: number): number => ((n % m) + m) % m;
+
+/**
+ * The home of the launcher: the games as a looping carousel. The focused card is big and has everything on it; the two
+ * on each side are smaller and fade out. Arrow keys, the wheel, the arrows on screen or a click on a side card move the
+ * focus, and it loops, so a short list still feels endless.
+ */
 export function deckPage(ctx: LauncherCtx): HTMLElement {
-  const deck = h('div', { cls: 'deck' });
-  const draw = (rooms: PublicRoom[] | null | undefined) => {
-    const last = ctx.store.lastGame;
-    const order = [...GAMES].sort((x, y) => Number(y.id === last) - Number(x.id === last));
-    deck.replaceChildren(...order.map((g) => gameCard(ctx, g, rooms)));
+  const order = [...GAMES].sort((x, y) => Number(y.id === ctx.store.lastGame) - Number(x.id === ctx.store.lastGame));
+  const n = order.length;
+  const stage = h('div', { cls: 'carousel__stage' });
+  const dots = h('div', { cls: 'carousel__dots' });
+  /** Cards on stage by their position on the endless line (not by game), so a card slides instead of being redrawn. */
+  const cards = new Map<number, HTMLElement>();
+  let focus = 0;
+  let rooms: PublicRoom[] | null | undefined = undefined;
+
+  const place = (el: HTMLElement, pos: number) => {
+    const d = pos - focus;
+    const a = Math.abs(d);
+    el.style.setProperty('--x', String(d));
+    el.style.transform = `translateX(calc(var(--x) * 285px)) scale(${a === 0 ? 1 : a === 1 ? 0.86 : 0.7})`;
+    el.style.opacity = a === 0 ? '1' : a === 1 ? '0.85' : a === 2 ? '0.35' : '0';
+    el.style.zIndex = String(10 - a);
+    el.classList.toggle('gcard2--focus', a === 0);
+    el.style.pointerEvents = a > REACH ? 'none' : 'auto';
   };
-  draw(undefined);
+  const fillCard = (pos: number): HTMLElement => {
+    const el = cards.get(pos) ?? h('article', { cls: 'gcard2' });
+    el.replaceChildren(gameCard(ctx, order[mod(pos, n)], rooms));
+    return el;
+  };
+  const draw = () => {
+    for (let pos = focus - REACH - 1; pos <= focus + REACH + 1; pos++) {
+      let el = cards.get(pos);
+      if (!el) {
+        el = fillCard(pos);
+        el.addEventListener('click', (e) => {
+          // A click on a side card brings it to the middle; the buttons on the focused card keep working.
+          const here = [...cards.entries()].find(([, v]) => v === el)![0];
+          if (here !== focus) {
+            e.stopPropagation();
+            move(here - focus);
+          }
+        }, true);
+        cards.set(pos, el);
+        stage.append(el);
+        place(el, pos + Math.sign(pos - focus)); // starts one step further out, then slides in
+        void el.offsetWidth;
+      }
+      place(el, pos);
+    }
+    for (const [pos, el] of cards) {
+      if (Math.abs(pos - focus) > REACH + 1) {
+        cards.delete(pos);
+        setTimeout(() => el.remove(), 350);
+      }
+    }
+    dots.replaceChildren(...order.map((g, i) => h('button', { cls: `dot${mod(focus, n) === i ? ' dot--on' : ''}`, title: g.name, onclick: () => move(shortest(i - mod(focus, n))) })));
+  };
+  const shortest = (d: number): number => (Math.abs(d) * 2 > n ? d - Math.sign(d) * n : d);
+  const move = (d: number) => {
+    focus += d;
+    draw();
+  };
+  const refill = () => {
+    for (const pos of cards.keys()) fillCard(pos);
+  };
+  draw();
   void ctx.rooms().then((r) => {
-    if (deck.isConnected) draw(r);
+    rooms = r;
+    if (stage.isConnected) refill();
   });
-  return h('div', { cls: 'page page--deck' }, h('div', { cls: 'deck__head' }, h('h1', { cls: 'page__title', text: 'Chọn một trò chơi' }), h('div', { cls: 'muted', text: 'Mỗi thẻ là một game. Tạo phòng rồi gửi mã cho bạn bè.' })), deck);
+
+  // Keys and wheel work only while the cards are on screen and no panel or text box has the focus.
+  const onKey = (e: KeyboardEvent) => {
+    if (!stage.isConnected) return document.removeEventListener('keydown', onKey);
+    if (e.target instanceof HTMLInputElement || document.querySelector('.sheet:not([style*="none"])')) return;
+    if (e.key === 'ArrowLeft') move(-1);
+    else if (e.key === 'ArrowRight') move(1);
+  };
+  document.addEventListener('keydown', onKey);
+  let wheelLock = 0;
+  const view = h('div', { cls: 'carousel' }, stage);
+  view.addEventListener('wheel', (e) => {
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(d) < 12 || Date.now() < wheelLock) return;
+    wheelLock = Date.now() + 260;
+    move(d > 0 ? 1 : -1);
+  });
+
+  return h(
+    'div',
+    { cls: 'page page--deck' },
+    h('div', { cls: 'deck__head' }, h('h1', { cls: 'page__title', text: 'Chọn một trò chơi' }), h('div', { cls: 'muted', text: 'Mỗi thẻ là một game. Lướt bằng ← → hoặc bấm thẻ bên cạnh.' })),
+    h('div', { cls: 'carousel__row' }, h('button', { cls: 'arrow', text: '‹', title: 'Trước', onclick: () => move(-1) }), view, h('button', { cls: 'arrow', text: '›', title: 'Sau', onclick: () => move(1) })),
+    dots,
+  );
 }
 
 export function friendsPage(ctx: LauncherCtx): HTMLElement {

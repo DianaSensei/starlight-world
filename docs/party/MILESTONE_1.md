@@ -242,3 +242,7 @@ Giao diện 3 cột trước đó bị loại vì không giống thứ cần (la
 ### Sửa: mỗi game một thẻ
 
 Bố cục thanh bên + thư viện bị thay: launcher giờ là thanh trên (logo, ô vào bằng mã, Bạn bè, Cài đặt, hồ sơ) và một hàng thẻ, mỗi game một thẻ (`deckPage` trong `ui/launcher/pages.ts`). Trên thẻ có sẵn: ảnh bìa, mô tả, số phòng đang mở và tối đa 3 phòng để vào ngay, nút Tạo phòng, Công khai, Chơi với máy. Game chơi gần nhất đứng đầu. Bạn bè, Cài đặt, Hồ sơ mở thành bảng phủ lên trên.
+
+### Sửa: băng chuyền thẻ
+
+Hàng thẻ thành băng chuyền lặp vô hạn (`deckPage`): thẻ ở giữa to và có đủ nút, hai bên mỗi phía hai thẻ nhỏ dần và mờ dần (danh sách ngắn thì lặp lại để vòng không đứt). Lướt bằng phím ← →, con lăn, nút ‹ ›, chấm bên dưới, hoặc bấm vào thẻ bên cạnh. Phím bị bỏ qua khi đang gõ mã hoặc đang mở bảng Cài đặt/Bạn bè/Hồ sơ.
