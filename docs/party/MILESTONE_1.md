@@ -225,5 +225,5 @@ Mỗi bước là một PR nhỏ vào `party-game`, kèm test. Các điểm dừ
 - Phím: Enter/R = sẵn sàng (sảnh) hoặc chơi lại (kết quả, chơi với máy), 1–3 chọn game (chỉ chủ phòng), Esc = menu tạm dừng (không dừng trận online). Phím tắt bị bỏ qua khi đang gõ chữ hoặc focus nút.
 - Chọn game chuyển từ menu đầu vào sảnh; chỉ chủ phòng bấm được thẻ game.
 - Rời phòng/về màn hình đầu: tải lại trang (cách đơn giản nhất để bỏ socket và phòng).
-- Kiểm: `games.test.ts` (registry, sảnh chơi với máy), `online.test.ts` cập nhật cho API mới. Đã xem bằng mắt sảnh và HUD trên `?sim=100&bots=3`; chưa xem bằng mắt màn kết quả, menu đầu và menu Esc, và chưa có test jsdom cho từng màn.
-- Chưa làm: giao diện cho màn hình nhỏ/cảm ứng (mới có một điểm ngắt CSS), danh sách phòng công khai, chọn số bot trong phòng, âm thanh.
+- Kiểm: `games.test.ts` (registry, sảnh chơi với máy), `online.test.ts` cập nhật cho API mới. Đã xem bằng mắt sảnh và HUD trên `?sim=100&bots=3`; chưa xem bằng mắt màn kết quả, menu đầu và menu Esc. `ui/screens.test.ts` (jsdom, 18 test) kiểm từng màn với trạng thái giả: sảnh (tag người chơi, chỉ chủ phòng chọn game, nút sẵn sàng, chép link), HUD (đếm ngược, bảng điểm, banner), kết quả, menu Esc, thông báo, `UiRoot` chuyển màn, menu đầu (tên, tạo phòng, vào bằng mã, chơi với máy).
+- Chưa làm: kiểm bằng mắt các màn còn lại, giao diện cho màn hình nhỏ/cảm ứng (mới có một điểm ngắt CSS), danh sách phòng công khai, chọn số bot trong phòng, âm thanh.
