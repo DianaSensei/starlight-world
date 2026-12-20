@@ -32,7 +32,7 @@ export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<
     const content = h('main', { cls: 'content' });
     const sheet = h('div', { cls: 'sheet' });
     sheet.style.display = 'none';
-    wrap.append(backdrop.el, bar, content, sheet, hintBar([['← → ↑ ↓', 'Chọn'], ['Enter', 'Xác nhận'], ['Esc', 'Quay lại']]));
+    wrap.append(backdrop.el, bar, content, sheet, hintBar([['← → ↑ ↓', 'Chọn game'], ['W A S D', 'Đi bộ'], ['E', 'Nhảy'], ['Enter', 'Xác nhận'], ['Esc', 'Quay lại']]));
     let route: Route = { page: 'deck' };
     let clock: ReturnType<typeof setInterval> | null = null;
 

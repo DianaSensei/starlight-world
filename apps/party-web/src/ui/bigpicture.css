@@ -176,3 +176,33 @@ body:is([data-look='stage'], [data-look='plaza']) .tile3 { --tile: clamp(86px, 1
 body:is([data-look='stage'], [data-look='plaza']) .tile3--on, body:is([data-look='stage'], [data-look='plaza']) .tile3:focus-visible { transform: scale(1.18) translateX(-8px); }
 body:is([data-look='stage'], [data-look='plaza']) .tile3__name { font-size: 11px; padding: 14px 8px 6px; }
 
+
+/* ---- Compact layout for the 3D homes: the scene gets the screen, the menu is a small card and a slim dock ---- */
+body:is([data-look='stage'], [data-look='plaza']) .topbar { padding: 8px 2.5vw; }
+body:is([data-look='stage'], [data-look='plaza']) .topbar__logo { font-size: 22px; }
+body:is([data-look='stage'], [data-look='plaza']) .navtab { padding: 6px 14px; font-size: 15px; }
+body:is([data-look='stage'], [data-look='plaza']) .bp { position: absolute; left: 2.5vw; bottom: 5vh; width: min(500px, 42vw); padding: 0; gap: 0; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__info { max-width: none; gap: 8px; padding: 16px 20px 18px; border: 1px solid var(--line); border-radius: 4px; background: linear-gradient(160deg, rgba(14, 12, 44, 0.78), rgba(7, 6, 26, 0.66)); backdrop-filter: blur(14px); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.04); clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%); }
+body:is([data-look='stage'], [data-look='plaza']) .bp__title { font-size: clamp(28px, 5.4vh, 54px); }
+body:is([data-look='stage'], [data-look='plaza']) .bp__blurb { font-size: clamp(13px, 1.8vh, 16px); max-width: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__stats { gap: 16px; }
+body:is([data-look='stage'], [data-look='plaza']) .stat__icon { font-size: 20px; }
+body:is([data-look='stage'], [data-look='plaza']) .stat b { font-size: 14px; }
+body:is([data-look='stage'], [data-look='plaza']) .stat:last-child { display: none; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__rooms { min-height: 0; gap: 8px; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__open { font-size: 12px; display: inline-flex; align-items: center; gap: 7px; color: var(--ink-soft); }
+body:is([data-look='stage'], [data-look='plaza']) .bp__open::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-soft); }
+body:is([data-look='stage'], [data-look='plaza']) .bp__open--live { color: var(--good); }
+body:is([data-look='stage'], [data-look='plaza']) .bp__open--live::before { background: var(--good); box-shadow: 0 0 8px var(--good); }
+body:is([data-look='stage'], [data-look='plaza']) .bp__open--off { color: #ffb4a8; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__open--off::before { background: #ff6a55; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__actions { gap: 8px; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__play { flex: 1 1 100%; min-width: 0; font-size: clamp(16px, 2.3vh, 22px); padding: 12px 20px; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__second { flex: 1 1 0; padding: 10px 12px; font-size: 13px; }
+/* The tiles become a slim dock of icons on the right edge */
+body:is([data-look='stage'], [data-look='plaza']) .bp__strip { position: fixed; right: 2vw; top: 50%; translate: 0 -50%; gap: 10px; z-index: 5; }
+body:is([data-look='stage'], [data-look='plaza']) .tile3 { --tile: clamp(56px, 8.5vh, 76px); }
+body:is([data-look='stage'], [data-look='plaza']) .tile3__name { display: none; }
+body:is([data-look='stage'], [data-look='plaza']) .tile3__art { border-radius: 14px; }
+body:is([data-look='stage'], [data-look='plaza']) .hints { padding: 6px 2.5vw; font-size: 12px; gap: 18px; background: none; }
+@media (max-width: 900px) { body:is([data-look='stage'], [data-look='plaza']) .bp { width: calc(100vw - 5vw); } }

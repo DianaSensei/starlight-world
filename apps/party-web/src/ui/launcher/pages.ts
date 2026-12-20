@@ -54,7 +54,7 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
 
   const fillRooms = () => {
     const note = roomsNote(rooms, current().id);
-    roomsBox.replaceChildren(h('div', { cls: 'bp__open', text: note.text }), ...note.open.slice(0, 3).map((r) => h('button', { cls: 'bp__room', disabled: r.players >= r.max, onclick: () => ctx.choose({ kind: 'join', code: r.code }) }, h('span', { text: `${r.host || r.code}${r.inRound ? ' · đang chơi' : ''}` }), h('b', { text: r.players >= r.max ? 'Đầy' : `${r.players}/${r.max} · Vào` }))));
+    roomsBox.replaceChildren(h('div', { cls: `bp__open${rooms === null ? ' bp__open--off' : note.open.length ? ' bp__open--live' : ''}`, text: note.text }), ...note.open.slice(0, 3).map((r) => h('button', { cls: 'bp__room', disabled: r.players >= r.max, onclick: () => ctx.choose({ kind: 'join', code: r.code }) }, h('span', { text: `${r.host || r.code}${r.inRound ? ' · đang chơi' : ''}` }), h('b', { text: r.players >= r.max ? 'Đầy' : `${r.players}/${r.max} · Vào` }))));
   };
   const select = (i: number) => {
     sel = i;

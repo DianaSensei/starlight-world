@@ -92,7 +92,7 @@ export function createPlaza(engine: AbstractEngine, opts: PlazaOptions): Plaza {
   cam.fov = 0.8;
   cam.minZ = 1;
   cam.maxZ = 400;
-  cam.targetScreenOffset = new Vector2(0, -0.1);
+  cam.targetScreenOffset = new Vector2(-0.16, -0.06);
   const hemi = new HemisphericLight('h', new Vector3(0, 1, 0), scene);
   hemi.intensity = 0.38;
   hemi.diffuse = new Color3(0.75, 0.8, 1);
