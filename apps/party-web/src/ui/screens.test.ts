@@ -359,7 +359,7 @@ describe('launcher', () => {
     const input = l.root.querySelector('.joinbox input') as HTMLInputElement;
     input.value = '!!';
     byText(l.root, 'Vào phòng')!.click();
-    expect(l.root.textContent).toContain('Mã phòng gồm');
+    expect(l.toasts.join()).toContain('Mã phòng gồm');
     input.value = 'k7-p2m';
     byText(l.root, 'Vào phòng')!.click();
     await flush();

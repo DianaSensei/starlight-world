@@ -14,12 +14,11 @@ export function sectionTitle(text: string, extra?: HTMLElement): HTMLElement {
 
 /** Joining by code: a field and a button, used on the home page and on a game page. */
 export function joinBox(ctx: LauncherCtx): HTMLElement {
-  const err = h('div', { cls: 'menu__err' });
   const input = h('input', { cls: 'input input--code', placeholder: 'MÃ PHÒNG', maxLength: 9 });
   const join = () => {
     const raw = input.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (raw.length < 3 || raw.length > 8) {
-      err.textContent = 'Mã phòng gồm 3 đến 8 chữ hoặc số.';
+      ctx.toast('Mã phòng gồm 3 đến 8 chữ hoặc số.');
       return;
     }
     ctx.choose({ kind: 'join', code: raw });
@@ -28,5 +27,5 @@ export function joinBox(ctx: LauncherCtx): HTMLElement {
     e.stopPropagation();
     if (e.key === 'Enter') join();
   });
-  return h('div', { cls: 'joinbox' }, h('div', { cls: 'row' }, input, h('button', { cls: 'btn btn--accent', text: 'Vào phòng', onclick: join })), err);
+  return h('div', { cls: 'joinbox' }, h('div', { cls: 'row' }, input, h('button', { cls: 'btn btn--accent', text: 'Vào phòng', onclick: join })));
 }

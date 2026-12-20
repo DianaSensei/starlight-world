@@ -189,7 +189,6 @@
 .topbar__grow { flex: 1; }
 .topbar__join { width: 300px; }
 .topbar__join .joinbox { gap: 2px; }
-.topbar__join .menu__err { position: absolute; font-size: 12px; min-height: 0; }
 .topbar__join .input { padding: 8px 12px; font-size: 15px; }
 .topbar__join .btn { padding: 8px 14px; font-size: 15px; white-space: nowrap; }
 .iconbtn { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent; color: #cfdcff; font-weight: 700; font-size: 15px; cursor: pointer; }
