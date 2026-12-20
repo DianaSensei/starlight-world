@@ -8,6 +8,16 @@ import {
   FORCE_INTERVAL_TICKS,
   FORCE_START_TICKS,
   GRAVITY,
+  ITEM_FIRST_TICKS,
+  ITEM_MAX,
+  ITEM_PICK_RADIUS,
+  ITEM_SPAWN_TICKS,
+  MIGHTY_COOLDOWN_FACTOR,
+  MIGHTY_IMPULSE_FACTOR,
+  MIGHTY_POWER_TICKS,
+  MIGHTY_RANGE_FACTOR,
+  SHIELD_POWER_TICKS,
+  SPEED_POWER_TICKS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROUND_LIMIT_TICKS,
@@ -34,7 +44,7 @@ import {
   TILE_SHAKE_TICKS,
 } from './constants';
 import { nextRandom } from './rng';
-import { NO_INPUT, type Body, type GameId, type Input, type Placement, type Round, type RoundEvent, type Tile } from './types';
+import { NO_INPUT, POWER_COUNT, POWER_MIGHTY, POWER_NONE, POWER_SHIELD, POWER_SPEED, type Body, type GameId, type Input, type Placement, type Round, type RoundEvent, type Tile } from './types';
 
 export interface StepOptions {
   /** Where `shooter` saw `target` when it shoved (lag compensation). Undefined: use where the target is. */
@@ -50,9 +60,9 @@ export function createRound(seed: number, ids: readonly string[], game: GameId =
     const a = (Math.PI * 2 * k) / n;
     const x = SPAWN_RADIUS * Math.sin(a);
     const z = SPAWN_RADIUS * Math.cos(a);
-    return { id, x, y: 0, z, vx: 0, vy: 0, vz: 0, facing: Math.atan2(-x, -z), alive: true, grounded: true, shoveCooldown: 0, outTick: -1, score: 0 };
+    return { id, x, y: 0, z, vx: 0, vy: 0, vz: 0, facing: Math.atan2(-x, -z), alive: true, grounded: true, shoveCooldown: 0, outTick: -1, score: 0, power: POWER_NONE, powerLeft: 0 };
   });
-  const r: Round = { game, seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles: buildTiles(), stars: [], placements: [], startCount: n };
+  const r: Round = { game, seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles: buildTiles(), stars: [], items: [], placements: [], startCount: n };
   if (game === 'stars') for (let k = 0; k < STAR_START; k++) spawnStar(r);
   return r;
 }
@@ -64,6 +74,7 @@ export function cloneRound(r: Round): Round {
     bodies: r.bodies.map((b) => ({ ...b })),
     tiles: r.tiles.map((t) => ({ ...t })),
     stars: r.stars.map((t) => ({ ...t })),
+    items: r.items.map((t) => ({ ...t })),
     placements: r.placements.map((p) => ({ ...p })),
   };
 }
@@ -100,6 +111,45 @@ function spawnStar(r: Round): void {
   r.stars.push({ x: tileCenterX(t.i), z: tileCenterZ(t.j) });
 }
 
+/** Puts a power-up on a random solid tile that has nothing on it yet. */
+function spawnItem(r: Round): void {
+  const free: number[] = [];
+  r.tiles.forEach((t, k) => {
+    if (t.state !== 'solid') return;
+    const x = tileCenterX(t.i);
+    const z = tileCenterZ(t.j);
+    if (!r.stars.some((s) => s.x === x && s.z === z) && !r.items.some((s) => s.x === x && s.z === z)) free.push(k);
+  });
+  if (free.length === 0) return;
+  const t = r.tiles[free[Math.floor(random(r) * free.length)]];
+  const kind = 1 + Math.floor(random(r) * POWER_COUNT);
+  r.items.push({ kind, x: tileCenterX(t.i), z: tileCenterZ(t.j) });
+}
+
+const POWER_TICKS: Record<number, number> = { [POWER_SPEED]: SPEED_POWER_TICKS, [POWER_SHIELD]: SHIELD_POWER_TICKS, [POWER_MIGHTY]: MIGHTY_POWER_TICKS };
+
+/** Picking power-ups up, wearing them out, and new ones appearing. */
+function itemRules(r: Round, events: RoundEvent[]): void {
+  for (const b of r.bodies) {
+    if (!b.alive) continue;
+    if (b.powerLeft > 0 && --b.powerLeft === 0) {
+      b.power = POWER_NONE;
+      events.push({ t: 'powerEnd', id: b.id });
+    }
+    if (!b.grounded) continue;
+    for (let k = r.items.length - 1; k >= 0; k--) {
+      const it = r.items[k];
+      if (Math.hypot(it.x - b.x, it.z - b.z) > ITEM_PICK_RADIUS) continue;
+      r.items.splice(k, 1);
+      b.power = it.kind;
+      b.powerLeft = POWER_TICKS[it.kind] ?? 0;
+      events.push({ t: 'pickup', id: b.id, kind: it.kind });
+      break;
+    }
+  }
+  if (r.tick >= ITEM_FIRST_TICKS && (r.tick - ITEM_FIRST_TICKS) % ITEM_SPAWN_TICKS === 0 && r.items.length < ITEM_MAX) spawnItem(r);
+}
+
 /** The two bars of the sweeper game at round tick `tick`: where each starts and ends, and the angle they point at (0 = +z, growing toward +x). */
 export function sweepBars(tick: number): { x0: number; z0: number; x1: number; z1: number; angle: number }[] {
   const t = tick * DT;
@@ -120,7 +170,7 @@ function knockBySweepers(r: Round): void {
     const dz = bar.z1 - bar.z0;
     const len2 = dx * dx + dz * dz;
     for (const b of r.bodies) {
-      if (!b.alive || !b.grounded) continue;
+      if (!b.alive || !b.grounded || b.power === POWER_SHIELD) continue;
       const f = Math.max(0, Math.min(1, ((b.x - bar.x0) * dx + (b.z - bar.z0) * dz) / len2));
       const px = bar.x0 + dx * f;
       const pz = bar.z0 + dz * f;
@@ -172,7 +222,8 @@ function resolveShoves(r: Round, inputs: Input[], events: RoundEvent[], opts: St
   r.bodies.forEach((s, si) => {
     const inp = inputs[si];
     if (!s.alive || !s.grounded || !inp.shove || s.shoveCooldown > 0) return;
-    s.shoveCooldown = SHOVE_COOLDOWN_TICKS;
+    const mighty = s.power === POWER_MIGHTY;
+    s.shoveCooldown = mighty ? Math.round(SHOVE_COOLDOWN_TICKS * MIGHTY_COOLDOWN_FACTOR) : SHOVE_COOLDOWN_TICKS;
     // The way the key points wins over the way the body still faces, so a shove goes where you aim.
     const aim = inp.mx !== 0 || inp.mz !== 0 ? Math.atan2(inp.mx, inp.mz) : s.facing;
     const hit: string[] = [];
@@ -183,11 +234,14 @@ function resolveShoves(r: Round, inputs: Input[], events: RoundEvent[], opts: St
       const dx = (seen?.x ?? t.x) - s.x;
       const dz = (seen?.z ?? t.z) - s.z;
       const d = Math.hypot(dx, dz);
-      if (d > SHOVE_RANGE) return;
+      if (d > (mighty ? SHOVE_RANGE * MIGHTY_RANGE_FACTOR : SHOVE_RANGE)) return;
       if (d > 1e-6 && Math.abs(wrapAngle(Math.atan2(dx, dz) - aim)) > SHOVE_HALF_ANGLE) return;
       const ux = d > 1e-6 ? dx / d : Math.sin(aim);
       const uz = d > 1e-6 ? dz / d : Math.cos(aim);
-      pushes.push({ k: ti, ix: ux * SHOVE_IMPULSE, iz: uz * SHOVE_IMPULSE });
+      // A shield turns the push away (and the shover still pays the cooldown).
+      if (t.power === POWER_SHIELD) return;
+      const imp = mighty ? SHOVE_IMPULSE * MIGHTY_IMPULSE_FACTOR : SHOVE_IMPULSE;
+      pushes.push({ k: ti, ix: ux * imp, iz: uz * imp });
       hit.push(t.id);
     });
     events.push({ t: 'shove', id: s.id, hit });
@@ -343,6 +397,7 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
     if (r.tick >= SWEEP_FORCE_START_TICKS && (r.tick - SWEEP_FORCE_START_TICKS) % SWEEP_FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
   }
 
+  itemRules(r, events);
   if (r.game === 'stars') starsRules(r, events);
   for (const b of r.bodies) {
     if (b.alive && b.y < ELIMINATION_Y) {

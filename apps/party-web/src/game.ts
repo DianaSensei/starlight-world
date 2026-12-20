@@ -1,4 +1,4 @@
-import { createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
+import { powerTicks, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
 import { FixedStep } from './fixedStep';
 import { BEAN_HEX } from './palette';
 import { gameInfo, resultRows, resultTitle, type PlayerView, type RoundView } from './games';
@@ -126,12 +126,18 @@ export class LocalGame implements Playable {
         name: b.id === this.you ? this.myName : b.id.replace('bot', 'Bot '),
         color: this.colors.get(b.id) ?? 0,
         score: b.score,
+        power: b.power,
+        powerLeft: b.powerLeft,
       };
     });
   }
 
   get stars(): Round['stars'] {
     return this.round.stars;
+  }
+
+  get items(): Round['items'] {
+    return this.round.items;
   }
 
   get roundTick(): number {
@@ -230,6 +236,8 @@ export class LocalGame implements Playable {
       board: def.board(v),
       banner: def.banner(v),
       shoveReady: me ? 1 - me.shoveCooldown / SHOVE_COOLDOWN_TICKS : 1,
+      power: me?.power ?? 0,
+      powerFrac: me ? me.powerLeft / powerTicks(me.power) : 0,
       hint: def.hint,
       status: 'online',
       pingMs: null,

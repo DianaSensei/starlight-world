@@ -290,3 +290,10 @@ Cài đặt → Giao diện (hoặc `?look=neon|poster|stage` để thử):
 - **Quảng trường** (`plaza3d.ts`, `?look=plaza`): đảo nổi 3D với một cổng sáng cho mỗi game. Mũi tên trên menu làm bean đi tới cổng của game đang chọn; WASD tự đi, lại gần cổng thì chọn game đó, bước vào cổng là bấm "Tạo phòng".
 
 - Sau thử nghiệm, hai kiểu Neon và Poster đã bỏ; còn Quảng trường (mặc định, cổng có mô hình thu nhỏ sống của sàn game) và Sân khấu 3D.
+
+## Cập nhật: vật phẩm (power-up), giao thức v4
+
+- Mỗi vòng có vật phẩm rơi lên ô sàn (đầu tiên sau 5 giây, rồi 6 giây một lần, tối đa 3). Đi qua để nhặt, giữ một vật phẩm một lúc: **Tăng tốc** (chạy nhanh hơn 45%, 5 giây), **Khiên** (không bị đẩy và không bị thanh quét hất, 6 giây), **Đẩy mạnh** (đẩy mạnh 1,7 lần, xa hơn, hồi nhanh gấp đôi, 8 giây).
+- Mô phỏng: `Round.items`, `Body.power/powerLeft`, sự kiện `pickup`/`powerEnd` (`round.ts`, `items.test.ts`). Bot nhặt vật phẩm gần.
+- Mạng: protocol v4 (thân thể thêm `power`, `powerLeft`; ảnh chụp thêm `items`). Cần server dùng cùng bản world.
+- Giao diện: khối vật phẩm lơ lửng, hào quang quanh bean đang giữ (nhấp nháy khi sắp hết), thanh thời gian giữa màn hình.

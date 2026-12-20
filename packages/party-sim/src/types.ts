@@ -9,6 +9,20 @@ export interface Input {
 
 export const NO_INPUT: Readonly<Input> = { mx: 0, mz: 0, shove: false };
 
+/** A power a body can hold for a while. 0 is none. */
+export const POWER_NONE = 0;
+export const POWER_SPEED = 1;
+export const POWER_SHIELD = 2;
+export const POWER_MIGHTY = 3;
+export const POWER_COUNT = 3;
+
+/** A power-up lying on the floor. */
+export interface Item {
+  kind: number;
+  x: number;
+  z: number;
+}
+
 /** The games a room can play. All share the arena, the beans and the shove. */
 export type GameId = 'collapse' | 'stars' | 'sweep';
 export const GAME_IDS: readonly GameId[] = ['collapse', 'stars', 'sweep'];
@@ -32,6 +46,9 @@ export interface Body {
   outTick: number;
   /** Stars held (the star game); 0 elsewhere. */
   score: number;
+  /** The power held (POWER_*), and ticks left on it. */
+  power: number;
+  powerLeft: number;
 }
 
 /** A star lying on the floor. */
@@ -75,6 +92,8 @@ export interface Round {
   tiles: Tile[];
   /** Stars on the floor (the star game). */
   stars: Star[];
+  /** Power-ups on the floor. */
+  items: Item[];
   /** Filled when the round is over. */
   placements: Placement[];
   /** How many bodies the round started with. */
@@ -88,4 +107,6 @@ export type RoundEvent =
   | { t: 'out'; id: string }
   | { t: 'star'; id: string; x: number; z: number }
   | { t: 'respawn'; id: string }
+  | { t: 'pickup'; id: string; kind: number }
+  | { t: 'powerEnd'; id: string }
   | { t: 'end' };

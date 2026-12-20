@@ -45,6 +45,7 @@ interface TileView {
 }
 
 interface BeanView {
+  aura: Mesh;
   root: TransformNode;
   body: Mesh;
   mat: StandardMaterial;
@@ -103,6 +104,20 @@ export function createView(engine: AbstractEngine): View {
   starMat.diffuseColor = new Color3(1, 0.82, 0.2);
   starMat.emissiveColor = new Color3(0.55, 0.4, 0.05);
   starMat.specularColor = Color3.Black();
+  // Power-ups: a gem on the floor per kind, and an aura on the bean that holds one.
+  const POWER_RGB = [new Color3(1, 1, 1), new Color3(0.2, 0.9, 1), new Color3(0.55, 0.75, 1), new Color3(1, 0.5, 0.15)];
+  const itemMats = POWER_RGB.map((c, i) => {
+    const m = new StandardMaterial(`itemMat${i}`, scene);
+    m.diffuseColor = c;
+    m.emissiveColor = c.scale(0.7);
+    m.specularColor = Color3.Black();
+    return m;
+  });
+  const auraMat = new StandardMaterial('auraMat', scene);
+  auraMat.alpha = 0.28;
+  auraMat.specularColor = Color3.Black();
+  auraMat.backFaceCulling = false;
+  let itemMeshes: Mesh[] = [];
   const barMat = new StandardMaterial('barMat', scene);
   barMat.diffuseColor = new Color3(0.95, 0.4, 0.25);
   barMat.specularColor = Color3.Black();
@@ -118,9 +133,11 @@ export function createView(engine: AbstractEngine): View {
     }
     for (const m of marks) m.dispose();
     for (const m of starMeshes) m.dispose();
+    for (const m of itemMeshes) m.dispose();
     for (const m of barMeshes) m.dispose();
     marks = [];
     starMeshes = [];
+    itemMeshes = [];
     barMeshes = [];
     tiles = [];
     beans = [];
@@ -168,7 +185,13 @@ export function createView(engine: AbstractEngine): View {
         mark.position.y = 1.95;
         marks.push(mark);
       }
-      return { root, body, mat, phase: 0, shove: 0, facing: b.facing, spin: 0 };
+      const aura = CreateSphere(`aura${k}`, { diameter: 1.9, segments: 14 }, scene);
+      aura.material = auraMat;
+      aura.parent = root;
+      aura.position.y = 0.7;
+      aura.isPickable = false;
+      aura.setEnabled(false);
+      return { aura, root, body, mat, phase: 0, shove: 0, facing: b.facing, spin: 0 };
     });
     if (game.game === 'sweep') {
       barMeshes = [0, 1].map((k) => {
@@ -238,6 +261,21 @@ export function createView(engine: AbstractEngine): View {
       m.position.set(st.x, 0.75 + Math.sin(now * 3 + k) * 0.12, st.z);
       m.rotation.y = now * 2 + k;
     });
+    // Power-ups hover and turn, each kind in its own colour and shape.
+    while (itemMeshes.length < game.items.length) {
+      const m = CreateBox(`item${itemMeshes.length}`, { size: 0.55 }, scene);
+      shadows.addShadowCaster(m);
+      itemMeshes.push(m);
+    }
+    itemMeshes.forEach((m, k) => {
+      const it = game.items[k];
+      m.setEnabled(!!it);
+      if (!it) return;
+      m.material = itemMats[it.kind] ?? itemMats[0];
+      m.position.set(it.x, 0.8 + Math.sin(now * 3.2 + k) * 0.14, it.z);
+      m.rotation.set(now * 1.4, now * 2.1 + k, now * 0.9);
+      m.scaling.setAll(it.kind === 2 ? 1.25 : it.kind === 3 ? 1.1 : 0.95);
+    });
     if (barMeshes.length > 0) {
       const bars = sweepBars(Math.max(0, game.roundTick));
       barMeshes.forEach((m, k) => {
@@ -273,6 +311,17 @@ export function createView(engine: AbstractEngine): View {
         v.body.rotation.z = 0;
       }
       v.root.setEnabled(b.y > -14);
+      // The aura shows the power held, and blinks when it is about to run out.
+      const has = b.alive && b.power > 0;
+      v.aura.setEnabled(has);
+      if (has) {
+        const c = POWER_RGB[b.power] ?? POWER_RGB[0];
+        auraMat.diffuseColor = c;
+        auraMat.emissiveColor = c.scale(0.8);
+        const ending = b.powerLeft < 45;
+        v.aura.visibility = ending ? 0.4 + 0.6 * Math.abs(Math.sin(now * 14)) : 1;
+        v.aura.scaling.setAll(1 + Math.sin(now * 6) * 0.05 + (b.power === 3 ? 0.15 : 0));
+      }
       if (b.mine && marks[0]) {
         marks[0].position.y = 1.95 + Math.sin(now * 5) * 0.08;
         marks[0].rotation.y = now * 2;

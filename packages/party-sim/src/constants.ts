@@ -93,3 +93,23 @@ export const SWEEP_FORCE_START_TICKS = secondsToTicks(20);
 export const SWEEP_FORCE_INTERVAL_TICKS = secondsToTicks(1.5);
 /** The round ends by itself after this many ticks. */
 export const SWEEP_ROUND_LIMIT_TICKS = secondsToTicks(90);
+
+// --- Power-ups ---
+
+/** First one after this long, then one this often while fewer than ITEM_MAX lie about. */
+export const ITEM_FIRST_TICKS = secondsToTicks(5);
+export const ITEM_SPAWN_TICKS = secondsToTicks(6);
+export const ITEM_MAX = 3;
+export const ITEM_PICK_RADIUS = 0.9;
+export const SPEED_POWER_TICKS = secondsToTicks(5);
+export const SHIELD_POWER_TICKS = secondsToTicks(6);
+export const MIGHTY_POWER_TICKS = secondsToTicks(8);
+/** Top speed while the speed power is on. */
+export const SPEED_POWER_FACTOR = 1.45;
+/** A mighty shove: harder, a little longer, ready again sooner. */
+export const MIGHTY_IMPULSE_FACTOR = 1.7;
+export const MIGHTY_RANGE_FACTOR = 1.25;
+export const MIGHTY_COOLDOWN_FACTOR = 0.5;
+
+/** How long a power lasts in ticks (1 for none, so dividing by it is safe). */
+export const powerTicks = (kind: number): number => (kind === 1 ? SPEED_POWER_TICKS : kind === 2 ? SHIELD_POWER_TICKS : kind === 3 ? MIGHTY_POWER_TICKS : 1);

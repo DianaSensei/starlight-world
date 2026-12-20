@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, TICK_HZ, type GameId, type Input, type RoundEvent, type Star, type Tile } from '@starlight/party-sim';
+import { powerTicks, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, TICK_HZ, type GameId, type Input, type Item, type RoundEvent, type Star, type Tile } from '@starlight/party-sim';
 import type { PartyClient, RenderState } from '@starlight/party-net';
 import { gameInfo, resultRows, resultTitle, type PlayerView, type RoundView } from './games';
 import type { DrawBody, HubState, HudState, Playable, PlayerRow, ResultsState, Screen } from './playable';
@@ -41,6 +41,10 @@ export class OnlineGame implements Playable {
 
   get stars(): readonly Star[] {
     return this.state.stars;
+  }
+
+  get items(): readonly Item[] {
+    return this.state.items;
   }
 
   get roundTick(): number {
@@ -183,6 +187,8 @@ export class OnlineGame implements Playable {
       board: def.board(v),
       banner: def.banner(v),
       shoveReady: me ? 1 - me.shoveCooldown / SHOVE_COOLDOWN_TICKS : 1,
+      power: me?.power ?? 0,
+      powerFrac: me ? me.powerLeft / powerTicks(me.power) : 0,
       hint: def.hint,
       status: s.status,
       pingMs: s.rttMs > 0 ? s.rttMs : null,

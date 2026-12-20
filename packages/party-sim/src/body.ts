@@ -1,5 +1,5 @@
-import { ACCEL, DT, FACE_MIN_SPEED, FRICTION, MAX_SPEED, TURN_RATE } from './constants';
-import type { Body, Input } from './types';
+import { ACCEL, DT, FACE_MIN_SPEED, FRICTION, MAX_SPEED, SPEED_POWER_FACTOR, TURN_RATE } from './constants';
+import { POWER_SPEED, type Body, type Input } from './types';
 
 /** Makes an untrusted input safe: finite numbers, move length at most 1, shove a real boolean. */
 export function sanitizeInput(raw: Partial<Input> | undefined): Input {
@@ -34,8 +34,9 @@ export function turnToward(facing: number, target: number): number {
  * Changes vx, vz and facing only; position and everything else is the round's job.
  */
 export function steerBody(b: Body, input: Input): void {
-  const tx = input.mx * MAX_SPEED;
-  const tz = input.mz * MAX_SPEED;
+  const top = b.power === POWER_SPEED ? MAX_SPEED * SPEED_POWER_FACTOR : MAX_SPEED;
+  const tx = input.mx * top;
+  const tz = input.mz * top;
   const dx = tx - b.vx;
   const dz = tz - b.vz;
   const dist = Math.hypot(dx, dz);

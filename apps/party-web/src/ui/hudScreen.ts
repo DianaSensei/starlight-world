@@ -12,6 +12,7 @@ export class HudScreen {
   private readonly count = h('div', { cls: 'hud__count' });
   private readonly shove = h('div', { cls: 'hud__shovefill' });
   private readonly hint = h('div', { cls: 'hud__hint' });
+  private readonly power = h('div', { cls: 'hud__power' }, h('span', { cls: 'hud__powericon' }), h('span', { cls: 'hud__powername' }), h('div', { cls: 'hud__powerbar' }, h('div', { cls: 'hud__powerfill' })));
   private readonly net = h('div', { cls: 'hud__net' });
   private lastCount = -1;
 
@@ -23,6 +24,7 @@ export class HudScreen {
       this.board,
       this.banner,
       this.count,
+      this.power,
       h('div', { cls: 'hud__bottom' }, h('div', { cls: 'hud__shove' }, this.shove), this.hint),
     );
   }
@@ -35,6 +37,15 @@ export class HudScreen {
     // Things that change every frame are written straight; the rest only when they change.
     this.shove.style.width = `${Math.max(0, Math.min(1, s.shoveReady)) * 100}%`;
     this.shove.classList.toggle('ready', s.shoveReady >= 1);
+    const P = [null, ['⚡', 'Tăng tốc', '#28e7ff'], ['🛡', 'Khiên', '#8cc0ff'], ['💥', 'Đẩy mạnh', '#ff8a3d']] as const;
+    const pw = s.phase === 'playing' ? P[s.power] ?? null : null;
+    this.power.style.display = pw ? '' : 'none';
+    if (pw) {
+      this.power.style.setProperty('--pc', pw[2]);
+      this.power.children[0].textContent = pw[0];
+      this.power.children[1].textContent = pw[1];
+      (this.power.querySelector('.hud__powerfill') as HTMLElement).style.width = `${Math.max(0, Math.min(1, s.powerFrac)) * 100}%`;
+    }
     this.net.style.display = this.showStats || s.status !== 'online' ? '' : 'none';
     this.net.textContent = `${Math.round(fps)} fps${s.pingMs !== null ? `  ·  ping ${Math.round(s.pingMs)} ms` : ''}${s.status !== 'online' ? '  ·  mất kết nối' : ''}`;
     const n = Math.max(1, Math.ceil(s.countdown));
@@ -50,7 +61,7 @@ export class HudScreen {
       this.lastCount = -1;
       this.count.textContent = '';
     }
-    if (!this.keyed.changed({ ...s, countdown: 0, shoveReady: 0, pingMs: 0 })) return;
+    if (!this.keyed.changed({ ...s, countdown: 0, shoveReady: 0, pingMs: 0, powerFrac: 0 })) return;
     clear(this.topBar);
     this.topBar.append(h('span', { cls: 'pill' }, h('span', { text: def.icon }), h('b', { text: def.name })), ...(s.phase === 'playing' && s.title ? [h('span', { cls: 'pill pill--light', text: s.title })] : []));
     clear(this.board);

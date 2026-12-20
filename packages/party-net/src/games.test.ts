@@ -134,8 +134,10 @@ describe('protocol', () => {
   it('a server snapshot without the new fields is refused', () => {
     const snap = { t: 'snap', tick: 1, phase: 'lobby', left: 0, ack: 0, roster: [], bodies: [], tiles: [], ev: [] };
     expect(parseServerMessage(JSON.stringify(snap))).toBeNull();
-    expect(parseServerMessage(JSON.stringify({ ...snap, game: 'stars', rt: 0, stars: [1, 2] }))).not.toBeNull();
-    expect(parseServerMessage(JSON.stringify({ ...snap, game: 'stars', rt: 0, stars: [1] }))).toBeNull();
-    expect(parseServerMessage(JSON.stringify({ ...snap, game: 'chess', rt: 0, stars: [] }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...snap, game: 'stars', rt: 0, stars: [1, 2], items: [1, 2, 3] }))).not.toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...snap, game: 'stars', rt: 0, stars: [1, 2], items: [1, 2] }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...snap, game: 'stars', rt: 0, stars: [1, 2] }))).toBeNull(); // items missing
+    expect(parseServerMessage(JSON.stringify({ ...snap, game: 'stars', rt: 0, stars: [1], items: [] }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...snap, game: 'chess', rt: 0, stars: [], items: [] }))).toBeNull();
   });
 });

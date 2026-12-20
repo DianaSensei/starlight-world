@@ -141,6 +141,20 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
     return null;
   };
 
+  /** A power-up close by that is worth a detour: where it is, or null. */
+  const nearbyItem = (round: Round, me: Body): { x: number; z: number } | null => {
+    let best: { x: number; z: number } | null = null;
+    let bestD = 4.5;
+    for (const it of round.items) {
+      const d = Math.hypot(it.x - me.x, it.z - me.z);
+      if (d < bestD && lineSafe(round, me.x, me.z, it.x, it.z)) {
+        bestD = d;
+        best = it;
+      }
+    }
+    return best && rand() < 0.65 ? best : null;
+  };
+
   /** The star game and the sweeper game: a heading chosen every few ticks. */
   let heading: Input = NO_KEYS;
   const simpleThink = (round: Round, me: Body): Input => {
@@ -148,6 +162,14 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
       nextThink = round.tick + THINK_MIN_TICKS + Math.floor(rand() * THINK_SPAN_TICKS);
       const aim = tryShove(round, me);
       if (aim) return { mx: aim.mx, mz: aim.mz, shove: true };
+      const item = round.game === 'sweep' ? null : nearbyItem(round, me);
+      if (item) {
+        const dx = item.x - me.x;
+        const dz = item.z - me.z;
+        const d = Math.hypot(dx, dz) || 1;
+        heading = { mx: dx / d, mz: dz / d, shove: false };
+        return heading;
+      }
       heading = round.game === 'stars' ? starsHeading(round, me) : sweepHeading(round, me);
     }
     return heading;
@@ -203,6 +225,13 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
       if (round.tick >= nextThink) {
         nextThink = round.tick + THINK_MIN_TICKS + Math.floor(rand() * THINK_SPAN_TICKS);
         shoveAim = tryShove(round, me);
+        const item = nearbyItem(round, me);
+        if (item && !shoveAim) {
+          tx = item.x;
+          tz = item.z;
+          hasTarget = true;
+          pickedAt = round.tick;
+        }
       }
       if (shoveAim) return { mx: shoveAim.mx, mz: shoveAim.mz, shove: true };
       if (!hasTarget) return NO_KEYS;

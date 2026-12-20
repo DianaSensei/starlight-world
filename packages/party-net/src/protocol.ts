@@ -9,7 +9,7 @@
 import { GAME_IDS, type GameId, type Placement, type RoundEvent } from '@starlight/party-sim';
 
 /** Bumped on any incompatible change. A server refuses a client with a different number. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 /** Longest raw client message the server will parse, in UTF-16 units. */
 export const MAX_CLIENT_MESSAGE_CHARS = 1024;
 /** The server sends a snapshot every this many ticks. */
@@ -73,9 +73,9 @@ export const BEAN_COLOR_COUNT = 8;
 
 /**
  * A body on the wire. Positions and velocities are rounded to the millimetre.
- * Layout: [id, x, y, z, vx, vy, vz, facing, flags, shoveCooldown, score] with flags bit 0 = alive, bit 1 = grounded.
+ * Layout: [id, x, y, z, vx, vy, vz, facing, flags, shoveCooldown, score, power, powerLeft] with flags bit 0 = alive, bit 1 = grounded.
  */
-export type WireBody = [string, number, number, number, number, number, number, number, number, number, number];
+export type WireBody = [string, number, number, number, number, number, number, number, number, number, number, number, number];
 
 export type ServerMessage =
   | { t: 'welcome'; v: number; id: string; tickHz: number; tick: number; resume: string; resumed: boolean }
@@ -89,6 +89,8 @@ export type ServerMessage =
       rt: number;
       /** Stars on the floor, flat pairs x, z. */
       stars: number[];
+      /** Power-ups on the floor, flat triples kind, x, z. */
+      items: number[];
       /** Ticks left in the countdown or the results screen, else 0. */
       left: number;
       /** The last input of yours the server has used. */
@@ -175,7 +177,8 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
       if (!isNum(m.tick) || typeof m.phase !== 'string' || !PHASES.includes(m.phase) || !isNum(m.left) || !isNum(m.ack)) return null;
       if (!Array.isArray(m.roster) || !Array.isArray(m.bodies) || !Array.isArray(m.tiles) || !Array.isArray(m.ev)) return null;
       if (typeof m.game !== 'string' || !(GAME_IDS as readonly string[]).includes(m.game) || !isNum(m.rt) || !Array.isArray(m.stars) || m.stars.length % 2 !== 0 || !m.stars.every(isNum)) return null;
-      for (const b of m.bodies) if (!Array.isArray(b) || b.length !== 11 || typeof b[0] !== 'string' || !b.slice(1).every(isNum)) return null;
+      if (!Array.isArray(m.items) || m.items.length % 3 !== 0 || !m.items.every(isNum)) return null;
+      for (const b of m.bodies) if (!Array.isArray(b) || b.length !== 13 || typeof b[0] !== 'string' || !b.slice(1).every(isNum)) return null;
       if (!m.tiles.every(isNum)) return null;
       for (const r of m.roster) if (!isObj(r) || typeof r.id !== 'string' || typeof r.name !== 'string') return null;
       return m as unknown as ServerMessage;

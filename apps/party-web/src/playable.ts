@@ -1,4 +1,4 @@
-import type { GameId, Input, RoundEvent, Star, Tile } from '@starlight/party-sim';
+import type { GameId, Input, Item, RoundEvent, Star, Tile } from '@starlight/party-sim';
 import type { BoardRow, ResultRow } from './games';
 
 /** A body ready to draw: positions already blended for this frame. */
@@ -21,6 +21,9 @@ export interface DrawBody {
   color: number;
   /** Stars held (the star game). */
   score: number;
+  /** The power held (POWER_* in party-sim, 0 none) and ticks left on it. */
+  power: number;
+  powerLeft: number;
 }
 
 /** Which screen to show. The 3D arena is always behind it. */
@@ -78,6 +81,9 @@ export interface HudState {
   banner: string;
   /** 0..1, how recharged the shove is. */
   shoveReady: number;
+  /** The power this player holds (0 none) and how much of it is left, 0..1. */
+  power: number;
+  powerFrac: number;
   hint: string;
   status: LinkStatus;
   pingMs: number | null;
@@ -103,6 +109,8 @@ export interface Playable {
   readonly generation: number;
   readonly game: GameId;
   readonly stars: readonly Star[];
+  /** Power-ups on the floor. */
+  readonly items: readonly Item[];
   /** Round tick for drawing the sweeper bars (fractional). */
   readonly roundTick: number;
   readonly screen: Screen;
