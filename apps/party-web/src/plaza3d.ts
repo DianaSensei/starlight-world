@@ -41,6 +41,8 @@ export interface Plaza extends Stage {
   onNear: (game: GameId) => void;
   /** The bean walked into a portal. */
   onEnter: (game: GameId) => void;
+  /** How many open rooms each game has: one glowing orb each, circling over its portal. */
+  setRooms(counts: Partial<Record<GameId, number>>): void;
 }
 
 interface Portal {
@@ -54,6 +56,8 @@ interface Portal {
   lit: number;
   mini: TransformNode;
   minis: Mini;
+  orbs: Mesh[];
+  rooms: number;
 }
 
 interface Mini {
@@ -232,7 +236,16 @@ export function createPlaza(engine: AbstractEngine, opts: PlazaOptions): Plaza {
     glow.intensity = 0.4;
     glow.range = 13;
     const front = new Vector3(Math.sin(a) * (PORTAL_R - 3.4), 0, Math.cos(a) * (PORTAL_R - 3.4));
-    return { id: def.id, pos, front, ring, swirl, glow, tint, lit: 0, mini, minis };
+    // One orb per open room, circling over the ring.
+    const orbM = mat(`orb${i}`, tint, 1.8);
+    const orbs = Array.from({ length: 6 }, (_, q) => {
+      const o = CreateSphere(`or${i}${q}`, { diameter: 0.75, segments: 8 }, scene);
+      o.parent = node;
+      o.material = orbM;
+      o.isVisible = false;
+      return o;
+    });
+    return { id: def.id, pos, front, ring, swirl, glow, tint, lit: 0, mini, minis, orbs, rooms: 0 };
   });
 
   // Glowing paths from the middle to each portal, lanterns along the edge, a few trees, a fountain.
@@ -373,6 +386,23 @@ export function createPlaza(engine: AbstractEngine, opts: PlazaOptions): Plaza {
     inst.scaling.setAll(0.6 + hash(q + 99) * 1.6);
   }
 
+  // Fireflies over the island and a few slow clouds far below.
+  const flyM = mat('fly', new Color3(1, 0.95, 0.5), 1.8);
+  const flies = Array.from({ length: 22 }, (_, q) => {
+    const m = CreateSphere(`ff${q}`, { diameter: 0.22, segments: 4 }, scene);
+    m.material = flyM;
+    return { m, a: hash(q) * 6.28, r: 3 + hash(q + 7) * 14, y: 1 + hash(q + 3) * 5, sp: 0.15 + hash(q + 11) * 0.3 };
+  });
+  const cloudM = mat('cloud', new Color3(0.5, 0.45, 0.8), 0.5);
+  cloudM.alpha = 0.35;
+  const clouds = Array.from({ length: 7 }, (_, q) => {
+    const m = CreateSphere(`cl${q}`, { diameter: 14, segments: 8 }, scene);
+    m.scaling.set(1.6, 0.3, 1);
+    m.material = cloudM;
+    m.position.set(-60 + q * 22, -18 - hash(q) * 6, 10 + hash(q + 4) * 60);
+    return m;
+  });
+
   // Dust puffs behind running feet.
   const puffM = mat('puff', new Color3(0.8, 0.9, 1), 0.8);
   puffM.alpha = 0.6;
@@ -389,6 +419,7 @@ export function createPlaza(engine: AbstractEngine, opts: PlazaOptions): Plaza {
   const kd = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement) return;
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) keys.add(e.code);
+    if (e.code === 'KeyE' && !e.repeat) emote = 1;
   };
   const ku = (e: KeyboardEvent) => keys.delete(e.code);
   window.addEventListener('keydown', kd);
@@ -402,9 +433,13 @@ export function createPlaza(engine: AbstractEngine, opts: PlazaOptions): Plaza {
   let hop = 0;
   let entering = false;
   let enterT = 0;
+  let emote = 0;
   const plaza: Plaza = {
     onNear: () => {},
     onEnter: () => {},
+    setRooms(counts) {
+      for (const p of portals) p.rooms = Math.min(6, counts[p.id] ?? 0);
+    },
     select(game) {
       focus = game;
       if (game === null || game === near) return;
@@ -452,6 +487,17 @@ export function createPlaza(engine: AbstractEngine, opts: PlazaOptions): Plaza {
       } else hop *= 0.9;
       player.rotation.y += Math.atan2(Math.sin(facing - player.rotation.y), Math.cos(facing - player.rotation.y)) * Math.min(1, dt * 14);
       if (!entering) player.position.y = Math.abs(Math.sin(hop)) * (moving ? 0.9 : 0);
+      // E: a happy flip.
+      if (emote > 0) {
+        emote += dt * 1.6;
+        const q = Math.min(1, emote - 1 > 0 ? emote - 1 : 0);
+        player.position.y += Math.sin(q * Math.PI) * 2.6;
+        body.rotation.x = q * Math.PI * 2;
+        if (q >= 1) {
+          emote = 0;
+          body.rotation.x = 0;
+        }
+      }
       for (const pf of puffs) {
         pf.age += dt;
         const k2 = pf.age / 0.6;
@@ -524,6 +570,13 @@ export function createPlaza(engine: AbstractEngine, opts: PlazaOptions): Plaza {
         p.ring.rotation.y += dt * (0.4 + p.lit * 2);
         p.ring.scaling.setAll(1 + p.lit * 0.12 + Math.sin(clock * 3) * 0.015);
         p.glow.intensity = 0.3 + p.lit * 1.1;
+        for (const [q, o] of p.orbs.entries()) {
+          const on = q < p.rooms;
+          o.isVisible = on || o.scaling.x > 0.05;
+          o.scaling.setAll(o.scaling.x + ((on ? 1 : 0) - o.scaling.x) * Math.min(1, dt * 6));
+          const a = clock * 1.3 + (q / Math.max(1, p.rooms)) * Math.PI * 2;
+          o.position.set(Math.cos(a) * 3.8, 7 + Math.sin(a * 2) * 0.4, Math.sin(a) * 0.9);
+        }
         const mi = p.minis;
         p.mini.scaling.setAll(0.85 + p.lit * 0.75);
         p.mini.rotation.y += dt * (0.5 + p.lit * 1.6);
@@ -552,6 +605,14 @@ export function createPlaza(engine: AbstractEngine, opts: PlazaOptions): Plaza {
             t.mat.emissiveColor.copyFrom(c.scale(warn ? 0.5 : 0.2));
           }
         }
+      }
+      for (const f of flies) {
+        f.a += dt * f.sp;
+        f.m.position.set(Math.cos(f.a) * f.r, f.y + Math.sin(clock * 1.5 + f.r) * 0.5, Math.sin(f.a) * f.r);
+      }
+      for (const c of clouds) {
+        c.position.x += dt * 1.2;
+        if (c.position.x > 80) c.position.x = -80;
       }
       for (const [i, c] of crystals.entries()) {
         c.rotation.y += dt * (0.4 + (i % 3) * 0.3);

@@ -22,6 +22,7 @@ import { Sfx } from './sfx';
 import { showIntro } from './ui/intro';
 import { createStage, type Stage } from './stage3d';
 import { createPlaza } from './plaza3d';
+import type { GameId } from '@starlight/party-sim';
 import { LOOKS, type Look } from './store';
 
 const safeStorage = (): Storage | null => {
@@ -97,12 +98,23 @@ async function main(): Promise<void> {
     // No mode in the address: the launcher. A shared link carries ?room=CODE.
     if (query.get('intro') !== '0') await showIntro(uiEl, sfx);
     let stage: Stage | null = null;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
     if (look === 'stage' || look === 'plaza') {
       if (look === 'plaza') {
         const plaza = createPlaza(engine, { color: store.profile.color, name: store.profile.name, others: store.recent.map((r) => r.name) });
         plaza.onNear = (g) => [...uiEl.querySelectorAll<HTMLElement>('.tile3')].find((t) => t.title === gameInfo(g).name)?.focus();
         plaza.onEnter = () => uiEl.querySelector<HTMLElement>('.bp__play')?.click();
         stage = plaza;
+        // Open rooms show as orbs over their portal; refreshed while the launcher is up.
+        const poll = async () => {
+          const rooms = await fetchRooms(roomsUrl(server));
+          const counts: Partial<Record<GameId, number>> = {};
+          for (const r of rooms ?? []) counts[r.game] = (counts[r.game] ?? 0) + 1;
+          plaza.setRooms(counts);
+        };
+        void poll();
+        const timer = setInterval(() => (document.body.dataset.look === undefined ? clearInterval(timer) : void poll()), 6000);
+        pollTimer = timer;
       } else stage = createStage(engine);
       const s = stage;
       let t = performance.now();
@@ -120,6 +132,7 @@ async function main(): Promise<void> {
       toast: (t) => ui.toasts.show(t),
     });
     store.setProfile({});
+    if (pollTimer) clearInterval(pollTimer);
     if (stage) {
       engine.stopRenderLoop();
       stage.dispose();
