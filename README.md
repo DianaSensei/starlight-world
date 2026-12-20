@@ -12,7 +12,7 @@ The earlier village RPG (MMO) is kept on the `archive/mmo-rpg` branch; nothing o
 | --- | --- |
 | `packages/party-sim` | Deterministic simulation: arena, beans, shove, the three games, bots. Pure TypeScript, no DOM |
 | `packages/party-net` | Wire protocol, `PartyRoom` (server side), `PartyClient` (prediction, interpolation), network simulator and its tests |
-| `packages/render-babylon` | Babylon engine setup (only `engine.ts` is used by the party game; the rest is left over from the RPG) |
+| `packages/render-babylon` | Babylon engine setup (`engine.ts`: WebGL2, WebGPU on request) |
 | `apps/party-web` | The browser game: menu, lobby, view, HUD |
 | `tools/build` | Shared Vite aliases |
 
