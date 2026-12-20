@@ -1,8 +1,8 @@
 import { tileCenterX, tileCenterZ, tileIndexAt } from './arena';
-import { ARENA_TILES, DT, MAX_SPEED, SHOVE_RANGE, TILE_SIZE } from './constants';
+import { ARENA_TILES, DT, MAX_SPEED, SHOVE_RANGE, SWEEP_ACC, SWEEP_HUB, SWEEP_W0, TILE_SIZE } from './constants';
 import { nextRandom } from './rng';
-import { bodyById } from './round';
-import type { Input, Round } from './types';
+import { bodyById, sweepBars } from './round';
+import type { Body, Input, Round } from './types';
 
 export interface BotOptions {
   /** 0..1: how readily the bot shoves. */
@@ -122,34 +122,87 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
     return lineSafe(round, sx, sz, tx, tz);
   };
 
+  /** Picks someone in reach worth shoving, or null. The useful shove sends them toward the rim. */
+  const tryShove = (round: Round, me: Body): { mx: number; mz: number } | null => {
+    if (me.shoveCooldown !== 0) return null;
+    for (const o of round.bodies) {
+      if (o.id === id || !o.alive || !o.grounded) continue;
+      const dx = o.x - me.x;
+      const dz = o.z - me.z;
+      const d = Math.hypot(dx, dz);
+      if (d > SHOVE_RANGE - 0.15 || d < 1e-6) continue;
+      const ux = dx / d;
+      const uz = dz / d;
+      const rim = Math.hypot(o.x, o.z) || 1;
+      const outward = ux * (o.x / rim) + uz * (o.z / rim);
+      const chance = outward > 0.2 ? 0.35 + 0.55 * aggression : 0.1 * aggression;
+      if (rand() < chance) return { mx: ux, mz: uz };
+    }
+    return null;
+  };
+
+  /** The star game and the sweeper game: a heading chosen every few ticks. */
+  let heading: Input = NO_KEYS;
+  const simpleThink = (round: Round, me: Body): Input => {
+    if (round.tick >= nextThink) {
+      nextThink = round.tick + THINK_MIN_TICKS + Math.floor(rand() * THINK_SPAN_TICKS);
+      const aim = tryShove(round, me);
+      if (aim) return { mx: aim.mx, mz: aim.mz, shove: true };
+      heading = round.game === 'stars' ? starsHeading(round, me) : sweepHeading(round, me);
+    }
+    return heading;
+  };
+
+  /** Toward the nearest star, not always the same one as the others pick. */
+  const starsHeading = (round: Round, me: Body): Input => {
+    let best: { x: number; z: number } | null = null;
+    let bestD = Infinity;
+    for (const st of round.stars) {
+      const d = Math.hypot(st.x - me.x, st.z - me.z) + rand() * 1.5;
+      if (d < bestD) {
+        bestD = d;
+        best = st;
+      }
+    }
+    const dx = (best ? best.x : 0) - me.x;
+    const dz = (best ? best.z : 0) - me.z;
+    const d = Math.hypot(dx, dz);
+    return d < 0.3 ? NO_KEYS : { mx: dx / d, mz: dz / d, shove: false };
+  };
+
+  /** Stay out of the way of the bars: in the hub if there is room, else run ahead of the bar or toward the middle. */
+  const sweepHeading = (round: Round, me: Body): Input => {
+    const r = Math.hypot(me.x, me.z);
+    const [bar] = sweepBars(round.tick);
+    const w = SWEEP_W0 + SWEEP_ACC * round.tick * DT;
+    const theta = Math.atan2(me.x, me.z);
+    let threat = false;
+    for (const off of [0, Math.PI]) {
+      // How far in front of the bar this body is, in the direction the bar turns (0..2π).
+      const ahead = (((theta - bar.angle - off) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      if (r > SWEEP_HUB - 0.6 && ahead < w * 1.1 + 0.6) threat = true;
+    }
+    const inward = r > 1e-6 ? { mx: -me.x / r, mz: -me.z / r } : { mx: 0, mz: 0 };
+    if (threat) {
+      // Outrun the bar if its speed here is something the body can match; otherwise go for the hub.
+      if (r * w < MAX_SPEED * 0.85) return { mx: Math.cos(theta), mz: -Math.sin(theta), shove: false };
+      return { ...inward, shove: false };
+    }
+    if (r > SWEEP_HUB - 0.9) return { ...inward, shove: false };
+    return NO_KEYS;
+  };
+
   return {
     think(round: Round): Input {
       const me = bodyById(round, id);
       if (!me || !me.alive || !me.grounded) return NO_KEYS;
+      if (round.game !== 'collapse') return simpleThink(round, me);
       let shoveAim: { mx: number; mz: number } | null = null;
       // Arriving is noticed at once; everything else is looked at only every few ticks.
       if (!targetStillGood(round, me.x, me.z, me.vx, me.vz)) pickTarget(round, me.x, me.z);
       if (round.tick >= nextThink) {
         nextThink = round.tick + THINK_MIN_TICKS + Math.floor(rand() * THINK_SPAN_TICKS);
-        if (me.shoveCooldown === 0) {
-          for (const o of round.bodies) {
-            if (o.id === id || !o.alive || !o.grounded) continue;
-            const dx = o.x - me.x;
-            const dz = o.z - me.z;
-            const d = Math.hypot(dx, dz);
-            if (d > SHOVE_RANGE - 0.15 || d < 1e-6) continue;
-            const ux = dx / d;
-            const uz = dz / d;
-            const rim = Math.hypot(o.x, o.z) || 1;
-            // Shoving toward the rim is the useful way: the other body ends up closer to the drop.
-            const outward = ux * (o.x / rim) + uz * (o.z / rim);
-            const chance = outward > 0.2 ? 0.35 + 0.55 * aggression : 0.1 * aggression;
-            if (rand() < chance) {
-              shoveAim = { mx: ux, mz: uz };
-              break;
-            }
-          }
-        }
+        shoveAim = tryShove(round, me);
       }
       if (shoveAim) return { mx: shoveAim.mx, mz: shoveAim.mz, shove: true };
       if (!hasTarget) return NO_KEYS;

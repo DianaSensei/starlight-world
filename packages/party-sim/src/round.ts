@@ -1,4 +1,4 @@
-import { buildTiles, tileIndex, tileIndexAt } from './arena';
+import { buildTiles, tileCenterX, tileCenterZ, tileIndex, tileIndexAt } from './arena';
 import { sanitizeInput, steerBody, wrapAngle } from './body';
 import {
   BODY_RADIUS,
@@ -16,11 +16,25 @@ import {
   SHOVE_IMPULSE,
   SHOVE_RANGE,
   SPAWN_RADIUS,
+  STAR_MAX,
+  STAR_PICK_RADIUS,
+  STAR_SPAWN_TICKS,
+  STAR_START,
+  STARS_ROUND_TICKS,
+  SWEEP_ACC,
+  SWEEP_FORCE_INTERVAL_TICKS,
+  SWEEP_FORCE_START_TICKS,
+  SWEEP_HALF_WIDTH,
+  SWEEP_HUB,
+  SWEEP_KNOCK,
+  SWEEP_REACH,
+  SWEEP_ROUND_LIMIT_TICKS,
+  SWEEP_W0,
   TILE_DWELL_TICKS,
   TILE_SHAKE_TICKS,
 } from './constants';
 import { nextRandom } from './rng';
-import { NO_INPUT, type Body, type Input, type Placement, type Round, type RoundEvent, type Tile } from './types';
+import { NO_INPUT, type Body, type GameId, type Input, type Placement, type Round, type RoundEvent, type Tile } from './types';
 
 export interface StepOptions {
   /** Where `shooter` saw `target` when it shoved (lag compensation). Undefined: use where the target is. */
@@ -28,7 +42,7 @@ export interface StepOptions {
 }
 
 /** A new round: bodies on a ring, facing the middle, in the order of `ids`. `seed` is the only randomness. */
-export function createRound(seed: number, ids: readonly string[]): Round {
+export function createRound(seed: number, ids: readonly string[], game: GameId = 'collapse'): Round {
   if (ids.length < MIN_PLAYERS || ids.length > MAX_PLAYERS) throw new Error(`a round needs ${MIN_PLAYERS}..${MAX_PLAYERS} players`);
   if (new Set(ids).size !== ids.length) throw new Error('player ids must be unique');
   const n = ids.length;
@@ -36,9 +50,11 @@ export function createRound(seed: number, ids: readonly string[]): Round {
     const a = (Math.PI * 2 * k) / n;
     const x = SPAWN_RADIUS * Math.sin(a);
     const z = SPAWN_RADIUS * Math.cos(a);
-    return { id, x, y: 0, z, vx: 0, vy: 0, vz: 0, facing: Math.atan2(-x, -z), alive: true, grounded: true, shoveCooldown: 0, outTick: -1 };
+    return { id, x, y: 0, z, vx: 0, vy: 0, vz: 0, facing: Math.atan2(-x, -z), alive: true, grounded: true, shoveCooldown: 0, outTick: -1, score: 0 };
   });
-  return { seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles: buildTiles(), placements: [], startCount: n };
+  const r: Round = { game, seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles: buildTiles(), stars: [], placements: [], startCount: n };
+  if (game === 'stars') for (let k = 0; k < STAR_START; k++) spawnStar(r);
+  return r;
 }
 
 /** A copy that shares nothing with `r`. */
@@ -47,6 +63,7 @@ export function cloneRound(r: Round): Round {
     ...r,
     bodies: r.bodies.map((b) => ({ ...b })),
     tiles: r.tiles.map((t) => ({ ...t })),
+    stars: r.stars.map((t) => ({ ...t })),
     placements: r.placements.map((p) => ({ ...p })),
   };
 }
@@ -67,6 +84,60 @@ function random(r: Round): number {
   const { state, value } = nextRandom(r.rngState);
   r.rngState = state;
   return value;
+}
+
+/** Puts a star on a random solid tile that has no star yet. */
+function spawnStar(r: Round): void {
+  const free: number[] = [];
+  r.tiles.forEach((t, k) => {
+    if (t.state !== 'solid') return;
+    const x = tileCenterX(t.i);
+    const z = tileCenterZ(t.j);
+    if (!r.stars.some((s) => s.x === x && s.z === z)) free.push(k);
+  });
+  if (free.length === 0) return;
+  const t = r.tiles[free[Math.floor(random(r) * free.length)]];
+  r.stars.push({ x: tileCenterX(t.i), z: tileCenterZ(t.j) });
+}
+
+/** The two bars of the sweeper game at round tick `tick`: where each starts and ends, and the angle they point at (0 = +z, growing toward +x). */
+export function sweepBars(tick: number): { x0: number; z0: number; x1: number; z1: number; angle: number }[] {
+  const t = tick * DT;
+  const base = SWEEP_W0 * t + 0.5 * SWEEP_ACC * t * t;
+  return [0, Math.PI].map((off) => {
+    const a = base + off;
+    const sx = Math.sin(a);
+    const cz = Math.cos(a);
+    return { x0: SWEEP_HUB * sx, z0: SWEEP_HUB * cz, x1: SWEEP_REACH * sx, z1: SWEEP_REACH * cz, angle: a };
+  });
+}
+
+/** Throws bodies a bar touches away from it. */
+function knockBySweepers(r: Round): void {
+  const reach = BODY_RADIUS + SWEEP_HALF_WIDTH;
+  for (const bar of sweepBars(r.tick)) {
+    const dx = bar.x1 - bar.x0;
+    const dz = bar.z1 - bar.z0;
+    const len2 = dx * dx + dz * dz;
+    for (const b of r.bodies) {
+      if (!b.alive || !b.grounded) continue;
+      const f = Math.max(0, Math.min(1, ((b.x - bar.x0) * dx + (b.z - bar.z0) * dz) / len2));
+      const px = bar.x0 + dx * f;
+      const pz = bar.z0 + dz * f;
+      const ox = b.x - px;
+      const oz = b.z - pz;
+      const d = Math.hypot(ox, oz);
+      if (d >= reach) continue;
+      // Away from the bar; exactly on it: the way the bar is turning.
+      const nx = d > 1e-6 ? ox / d : Math.cos(bar.angle);
+      const nz = d > 1e-6 ? oz / d : -Math.sin(bar.angle);
+      const vn = b.vx * nx + b.vz * nz;
+      if (vn < SWEEP_KNOCK) {
+        b.vx += (SWEEP_KNOCK - vn) * nx;
+        b.vz += (SWEEP_KNOCK - vn) * nz;
+      }
+    }
+  }
 }
 
 function startShake(r: Round, k: number, events: RoundEvent[]): void {
@@ -180,8 +251,41 @@ export function moveBody(b: Body, input: Input): void {
   b.z += b.vz * DT;
 }
 
+/** Back on the ring spot this body started on, standing still. */
+function respawn(r: Round, b: Body): void {
+  const k = r.bodies.indexOf(b);
+  const a = (Math.PI * 2 * k) / r.startCount;
+  b.x = SPAWN_RADIUS * Math.sin(a);
+  b.z = SPAWN_RADIUS * Math.cos(a);
+  b.y = 0;
+  b.vx = b.vy = b.vz = 0;
+  b.facing = Math.atan2(-b.x, -b.z);
+  b.grounded = true;
+}
+
+/** The star game's own rules: picking stars up, and new ones appearing. */
+function starsRules(r: Round, events: RoundEvent[]): void {
+  for (const b of r.bodies) {
+    if (!b.alive || !b.grounded) continue;
+    for (let k = r.stars.length - 1; k >= 0; k--) {
+      const s = r.stars[k];
+      if (Math.hypot(s.x - b.x, s.z - b.z) > STAR_PICK_RADIUS) continue;
+      r.stars.splice(k, 1);
+      b.score++;
+      events.push({ t: 'star', id: b.id, x: s.x, z: s.z });
+    }
+  }
+  if (r.tick % STAR_SPAWN_TICKS === 0 && r.stars.length < STAR_MAX) spawnStar(r);
+}
+
 function finish(r: Round, events: RoundEvent[]): void {
   r.phase = 'over';
+  if (r.game === 'stars') {
+    r.placements = r.bodies.map((b): Placement => ({ id: b.id, place: 1 + r.bodies.filter((o) => o.score > b.score).length }));
+    r.placements.sort((a, b) => a.place - b.place);
+    events.push({ t: 'end' });
+    return;
+  }
   const key = (b: Body) => (b.alive ? Number.POSITIVE_INFINITY : b.outTick);
   r.placements = r.bodies.map((b): Placement => ({ id: b.id, place: 1 + r.bodies.filter((o) => key(o) > key(b)).length }));
   r.placements.sort((a, b) => a.place - b.place);
@@ -204,6 +308,7 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
 
   for (const b of r.bodies) if (b.shoveCooldown > 0) b.shoveCooldown--;
   resolveShoves(r, ins, events, opts);
+  if (r.game === 'sweep') knockBySweepers(r);
 
   r.bodies.forEach((b, k) => {
     if (b.alive) moveBody(b, ins[k]);
@@ -219,23 +324,35 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
       events.push({ t: 'tileFall', i: t.i, j: t.j });
     }
   }
-  const occupied = new Set<number>();
-  for (const b of r.bodies) {
-    if (!b.alive || !b.grounded) continue;
-    const k = tileIndexAt(b.x, b.z);
-    if (k >= 0) occupied.add(k);
+  if (r.game === 'collapse') {
+    const occupied = new Set<number>();
+    for (const b of r.bodies) {
+      if (!b.alive || !b.grounded) continue;
+      const k = tileIndexAt(b.x, b.z);
+      if (k >= 0) occupied.add(k);
+    }
+    r.tiles.forEach((t, k) => {
+      if (t.state !== 'solid') return;
+      if (occupied.has(k)) {
+        t.dwell++;
+        if (t.dwell >= TILE_DWELL_TICKS) startShake(r, k, events);
+      } else if (t.dwell > 0) t.dwell--;
+    });
+    if (r.tick >= FORCE_START_TICKS && (r.tick - FORCE_START_TICKS) % FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
+  } else if (r.game === 'sweep') {
+    if (r.tick >= SWEEP_FORCE_START_TICKS && (r.tick - SWEEP_FORCE_START_TICKS) % SWEEP_FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
   }
-  r.tiles.forEach((t, k) => {
-    if (t.state !== 'solid') return;
-    if (occupied.has(k)) {
-      t.dwell++;
-      if (t.dwell >= TILE_DWELL_TICKS) startShake(r, k, events);
-    } else if (t.dwell > 0) t.dwell--;
-  });
-  if (r.tick >= FORCE_START_TICKS && (r.tick - FORCE_START_TICKS) % FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
 
+  if (r.game === 'stars') starsRules(r, events);
   for (const b of r.bodies) {
     if (b.alive && b.y < ELIMINATION_Y) {
+      if (r.game === 'stars') {
+        // Falling costs half the stars, and you are back on your own spot at once.
+        b.score = Math.floor(b.score / 2);
+        respawn(r, b);
+        events.push({ t: 'respawn', id: b.id });
+        continue;
+      }
       b.alive = false;
       b.grounded = false;
       b.outTick = r.tick;
@@ -244,7 +361,12 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
   }
 
   r.tick++;
+  if (r.game === 'stars') {
+    if (r.tick >= STARS_ROUND_TICKS) finish(r, events);
+    return events;
+  }
   const alive = aliveCount(r);
-  if ((r.startCount > 1 ? alive <= 1 : alive === 0) || r.tick >= ROUND_LIMIT_TICKS) finish(r, events);
+  const limit = r.game === 'sweep' ? SWEEP_ROUND_LIMIT_TICKS : ROUND_LIMIT_TICKS;
+  if ((r.startCount > 1 ? alive <= 1 : alive === 0) || r.tick >= limit) finish(r, events);
   return events;
 }

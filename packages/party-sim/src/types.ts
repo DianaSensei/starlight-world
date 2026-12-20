@@ -9,6 +9,10 @@ export interface Input {
 
 export const NO_INPUT: Readonly<Input> = { mx: 0, mz: 0, shove: false };
 
+/** The games a room can play. All share the arena, the beans and the shove. */
+export type GameId = 'collapse' | 'stars' | 'sweep';
+export const GAME_IDS: readonly GameId[] = ['collapse', 'stars', 'sweep'];
+
 export interface Body {
   id: string;
   x: number;
@@ -26,6 +30,14 @@ export interface Body {
   shoveCooldown: number;
   /** Tick it went out, or -1 while alive. */
   outTick: number;
+  /** Stars held (the star game); 0 elsewhere. */
+  score: number;
+}
+
+/** A star lying on the floor. */
+export interface Star {
+  x: number;
+  z: number;
 }
 
 export type TileState = 'solid' | 'shaking' | 'gone';
@@ -51,6 +63,7 @@ export interface Placement {
 }
 
 export interface Round {
+  game: GameId;
   seed: number;
   /** Random generator state (see rng.ts). */
   rngState: number;
@@ -60,6 +73,8 @@ export interface Round {
   /** Bodies in a fixed order: the order players were given at the start. */
   bodies: Body[];
   tiles: Tile[];
+  /** Stars on the floor (the star game). */
+  stars: Star[];
   /** Filled when the round is over. */
   placements: Placement[];
   /** How many bodies the round started with. */
@@ -71,4 +86,6 @@ export type RoundEvent =
   | { t: 'tileShake'; i: number; j: number }
   | { t: 'tileFall'; i: number; j: number }
   | { t: 'out'; id: string }
+  | { t: 'star'; id: string; x: number; z: number }
+  | { t: 'respawn'; id: string }
   | { t: 'end' };

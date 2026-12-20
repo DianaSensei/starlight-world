@@ -62,3 +62,34 @@ export const ROUND_LIMIT_TICKS = secondsToTicks(120);
 /** Players per round. */
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 8;
+
+// Star game ("Tranh sao")
+/** The round lasts this long. */
+export const STARS_ROUND_TICKS = secondsToTicks(60);
+/** A body this close to a star takes it, m. */
+export const STAR_PICK_RADIUS = 0.9;
+/** Most stars on the floor at once. */
+export const STAR_MAX = 6;
+/** Stars on the floor when the round starts. */
+export const STAR_START = 4;
+/** A new star appears this often while there are fewer than STAR_MAX. */
+export const STAR_SPAWN_TICKS = secondsToTicks(0.9);
+
+// Sweeper game ("Thanh quét")
+/** Turn speed of the bars at the start, rad/s. */
+export const SWEEP_W0 = 0.7;
+/** How much faster the bars turn each second, rad/s². */
+export const SWEEP_ACC = 0.025;
+/** The bars start this far from the middle, leaving a hub to stand in, m. */
+export const SWEEP_HUB = 2;
+/** ...and reach this far, m (past the rim). */
+export const SWEEP_REACH = 9;
+/** Half the width of a bar, m. */
+export const SWEEP_HALF_WIDTH = 0.3;
+/** A body touched by a bar is thrown away from it at least this fast, m/s. */
+export const SWEEP_KNOCK = 8;
+/** The floor starts to fall from the edge after this many ticks, one tile every SWEEP_FORCE_INTERVAL_TICKS. */
+export const SWEEP_FORCE_START_TICKS = secondsToTicks(20);
+export const SWEEP_FORCE_INTERVAL_TICKS = secondsToTicks(1.5);
+/** The round ends by itself after this many ticks. */
+export const SWEEP_ROUND_LIMIT_TICKS = secondsToTicks(90);

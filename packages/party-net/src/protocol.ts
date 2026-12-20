@@ -6,10 +6,10 @@
  * A WebSocket is TCP: nothing is lost or reordered, but a bad link shows up as a stall followed by a burst. So every
  * snapshot is complete (no deltas) and inputs carry a sequence number.
  */
-import type { Placement, RoundEvent } from '@starlight/party-sim';
+import { GAME_IDS, type GameId, type Placement, type RoundEvent } from '@starlight/party-sim';
 
 /** Bumped on any incompatible change. A server refuses a client with a different number. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** Longest raw client message the server will parse, in UTF-16 units. */
 export const MAX_CLIENT_MESSAGE_CHARS = 1024;
 /** The server sends a snapshot every this many ticks. */
@@ -35,6 +35,8 @@ export interface WireInput {
 export type ClientMessage =
   | { t: 'hello'; v: number; name: string; resume?: string }
   | { t: 'ready'; on: boolean }
+  /** The room's host chooses the game for the next round (lobby only). */
+  | { t: 'pick'; game: GameId }
   /** The tab is hidden or the player stepped away: the server stops waiting for input from them. */
   | { t: 'away'; on: boolean }
   /** `seen`: the server tick the client was showing for other players when it sent this (for lag compensation). */
@@ -50,13 +52,15 @@ export interface RosterEntry {
   away: boolean;
   /** Watching: joined while a round was on, plays from the next one. */
   spectator: boolean;
+  /** The player who chooses the game. */
+  host: boolean;
 }
 
 /**
  * A body on the wire. Positions and velocities are rounded to the millimetre.
- * Layout: [id, x, y, z, vx, vy, vz, facing, flags, shoveCooldown] with flags bit 0 = alive, bit 1 = grounded.
+ * Layout: [id, x, y, z, vx, vy, vz, facing, flags, shoveCooldown, score] with flags bit 0 = alive, bit 1 = grounded.
  */
-export type WireBody = [string, number, number, number, number, number, number, number, number, number];
+export type WireBody = [string, number, number, number, number, number, number, number, number, number, number];
 
 export type ServerMessage =
   | { t: 'welcome'; v: number; id: string; tickHz: number; tick: number; resume: string; resumed: boolean }
@@ -64,6 +68,12 @@ export type ServerMessage =
       t: 'snap';
       tick: number;
       phase: Phase;
+      /** The game this room plays (the next round's, while in the lobby). */
+      game: GameId;
+      /** Ticks since the round started (0 when there is none). */
+      rt: number;
+      /** Stars on the floor, flat pairs x, z. */
+      stars: number[];
       /** Ticks left in the countdown or the results screen, else 0. */
       left: number;
       /** The last input of yours the server has used. */
@@ -109,6 +119,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       if (m.resume !== undefined && (typeof m.resume !== 'string' || m.resume.length > 64)) return null;
       return { t: 'hello', v: m.v, name: cleanName(m.name), ...(m.resume !== undefined ? { resume: m.resume } : {}) };
     }
+    case 'pick':
+      return typeof m.game === 'string' && (GAME_IDS as readonly string[]).includes(m.game) ? { t: 'pick', game: m.game as GameId } : null;
     case 'ready':
     case 'away':
       return typeof m.on === 'boolean' ? { t: m.t, on: m.on } : null;
@@ -145,7 +157,8 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
     case 'snap': {
       if (!isNum(m.tick) || typeof m.phase !== 'string' || !PHASES.includes(m.phase) || !isNum(m.left) || !isNum(m.ack)) return null;
       if (!Array.isArray(m.roster) || !Array.isArray(m.bodies) || !Array.isArray(m.tiles) || !Array.isArray(m.ev)) return null;
-      for (const b of m.bodies) if (!Array.isArray(b) || b.length !== 10 || typeof b[0] !== 'string' || !b.slice(1).every(isNum)) return null;
+      if (typeof m.game !== 'string' || !(GAME_IDS as readonly string[]).includes(m.game) || !isNum(m.rt) || !Array.isArray(m.stars) || m.stars.length % 2 !== 0 || !m.stars.every(isNum)) return null;
+      for (const b of m.bodies) if (!Array.isArray(b) || b.length !== 11 || typeof b[0] !== 'string' || !b.slice(1).every(isNum)) return null;
       if (!m.tiles.every(isNum)) return null;
       for (const r of m.roster) if (!isObj(r) || typeof r.id !== 'string' || typeof r.name !== 'string') return null;
       return m as unknown as ServerMessage;

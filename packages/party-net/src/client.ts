@@ -6,9 +6,11 @@ import {
   TICK_HZ,
   wrapAngle,
   type Body,
+  type GameId,
   type Input,
   type Placement,
   type RoundEvent,
+  type Star,
   type Tile,
 } from '@starlight/party-sim';
 import {
@@ -48,6 +50,8 @@ export interface RenderBody {
   shoveCooldown: number;
   /** True for the body of this client's own player. */
   mine: boolean;
+  /** Stars held (the star game). */
+  score: number;
 }
 
 export interface RenderState {
@@ -64,6 +68,14 @@ export interface RenderState {
   rttMs: number;
   /** Estimated server tick now. */
   serverTick: number;
+  /** The game of this room (the next round's, in the lobby). */
+  game: GameId;
+  /** This player chooses the game. */
+  host: boolean;
+  /** Stars on the floor. */
+  stars: Star[];
+  /** Round tick as the server will see it when what this client does now arrives (for drawing the sweeper bars fairly). */
+  roundTick: number;
 }
 
 interface SnapBody {
@@ -77,12 +89,16 @@ interface SnapBody {
   alive: boolean;
   grounded: boolean;
   cd: number;
+  score: number;
 }
 
 interface Snap {
   tick: number;
   recvAt: number;
   phase: Phase;
+  game: GameId;
+  rt: number;
+  stars: Star[];
   left: number;
   ack: number;
   roster: RosterEntry[];
@@ -103,9 +119,9 @@ const MAX_DELAY_TICKS = 12;
 const PENDING_MAX = 180;
 const SYNC_WINDOW = 40;
 
-const decodeBody = (w: WireBody): SnapBody => ({ x: w[1], y: w[2], z: w[3], vx: w[4], vy: w[5], vz: w[6], facing: w[7], alive: (w[8] & 1) !== 0, grounded: (w[8] & 2) !== 0, cd: w[9] });
+const decodeBody = (w: WireBody): SnapBody => ({ x: w[1], y: w[2], z: w[3], vx: w[4], vy: w[5], vz: w[6], facing: w[7], alive: (w[8] & 1) !== 0, grounded: (w[8] & 2) !== 0, cd: w[9], score: w[10] });
 
-const toBody = (id: string, s: SnapBody): Body => ({ id, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, facing: s.facing, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, outTick: -1 });
+const toBody = (id: string, s: SnapBody): Body => ({ id, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, facing: s.facing, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, outTick: -1, score: s.score });
 
 /**
  * The client side of a party: talks the protocol, predicts its own body, blends everyone else's snapshots into smooth
@@ -138,6 +154,8 @@ export class PartyClient {
   private away = false;
   private lastPhase: Phase = 'lobby';
   private wantReady = false;
+  private wantGame: GameId | null = null;
+  private pickSentAt = -Infinity;
   private pingDue = 0;
   /** How often and how far the server corrected the predicted body (for tests and tuning). */
   readonly stats = { reconciles: 0, maxCorrection: 0, hardSnaps: 0 };
@@ -165,6 +183,32 @@ export class PartyClient {
   setAway(on: boolean): void {
     this.away = on;
     if (this.status === 'online') this.send({ t: 'away', on });
+  }
+
+  /** The host asks for a game (remembered until the room has it, so a choice made before joining still lands). */
+  pickGame(game: GameId): void {
+    this.wantGame = game;
+    this.pickSentAt = -Infinity;
+    const last = this.snaps[this.snaps.length - 1];
+    if (last) this.maybePick(last);
+  }
+
+  private maybePick(snap: Snap): void {
+    if (!this.wantGame) return;
+    if (snap.game === this.wantGame) {
+      this.wantGame = null;
+      return;
+    }
+    const me = snap.roster.find((r) => r.id === this.me);
+    if (!me || snap.phase !== 'lobby') return;
+    if (!me.host) {
+      this.wantGame = null; // only the host can choose
+      return;
+    }
+    const now = this.opts.now();
+    if (now - this.pickSentAt < 500) return;
+    this.pickSentAt = now;
+    this.send({ t: 'pick', game: this.wantGame });
   }
 
   /** Ready to play. Remembered, and said again after every (re)connection, so it is never lost to a slow link. */
@@ -249,7 +293,9 @@ export class PartyClient {
         t.dwell = code === 0 ? v : 0;
       });
     }
-    const snap: Snap = { tick: m.tick, recvAt: now, phase: m.phase, left: m.left, ack: m.ack, roster: m.roster, order, bodies, tiles: this.tiles.map((t) => ({ ...t })), place: m.place ?? [] };
+    const stars: Star[] = [];
+    for (let k = 0; k < m.stars.length; k += 2) stars.push({ x: m.stars[k], z: m.stars[k + 1] });
+    const snap: Snap = { tick: m.tick, recvAt: now, phase: m.phase, game: m.game, rt: m.rt, stars, left: m.left, ack: m.ack, roster: m.roster, order, bodies, tiles: this.tiles.map((t) => ({ ...t })), place: m.place ?? [] };
     this.snaps.push(snap);
     if (this.snaps.length > 32) this.snaps.shift();
     this.events.push(...m.ev);
@@ -264,6 +310,7 @@ export class PartyClient {
     this.lastArrival = { at: now, tick: m.tick };
 
     this.reconcile(snap);
+    this.maybePick(snap);
   }
 
   /** Puts the predicted body back on the server's and replays the inputs the server has not used yet. */
@@ -383,7 +430,7 @@ export class PartyClient {
     const now = this.opts.now();
     const est = this.serverTickAt(now);
     const last = this.snaps[this.snaps.length - 1];
-    const empty: RenderState = { status: this.status, me: this.me, spectator: this.spectator(), phase: 'lobby', leftTicks: 0, bodies: [], tiles: this.tiles, roster: [], placements: [], rttMs: this.rtt, serverTick: est };
+    const empty: RenderState = { status: this.status, me: this.me, spectator: this.spectator(), phase: 'lobby', leftTicks: 0, bodies: [], tiles: this.tiles, roster: [], placements: [], rttMs: this.rtt, serverTick: est, game: 'collapse', host: false, stars: [], roundTick: 0 };
     if (!last) return empty;
     const renderTick = est - this.interpDelayTicks;
     const names = new Map(last.roster.map((r) => [r.id, r.name]));
@@ -392,7 +439,7 @@ export class PartyClient {
       const mine = id === this.me;
       if (mine && this.predicted) {
         const p = this.predicted;
-        bodies.push({ id, name: names.get(id) ?? id, x: p.x + this.err.x, y: p.y, z: p.z + this.err.z, vx: p.vx, vz: p.vz, facing: p.facing, alive: p.alive, grounded: p.grounded, shoveCooldown: last.bodies.get(id)?.cd ?? 0, mine });
+        bodies.push({ id, name: names.get(id) ?? id, x: p.x + this.err.x, y: p.y, z: p.z + this.err.z, vx: p.vx, vz: p.vz, facing: p.facing, alive: p.alive, grounded: p.grounded, shoveCooldown: last.bodies.get(id)?.cd ?? 0, mine, score: last.bodies.get(id)?.score ?? 0 });
         continue;
       }
       bodies.push(this.blend(id, renderTick, names.get(id) ?? id, mine));
@@ -400,6 +447,10 @@ export class PartyClient {
     return {
       ...empty,
       phase: last.phase,
+      game: last.game,
+      host: last.roster.find((r) => r.id === this.me)?.host ?? false,
+      stars: last.stars,
+      roundTick: last.phase === 'playing' ? last.rt + Math.max(0, est + this.rtt / 2 / this.tickMs - last.tick) : last.rt,
       leftTicks: Math.max(0, last.left - Math.max(0, Math.floor(est - last.tick))),
       bodies,
       tiles: last.tiles,
@@ -418,7 +469,7 @@ export class PartyClient {
       if (s.tick <= renderTick) a = { tick: s.tick, b: sb };
       else if (!b) b = { tick: s.tick, b: sb };
     }
-    const mk = (x: number, y: number, z: number, f: number, s: SnapBody): RenderBody => ({ id, name, x, y, z, vx: s.vx, vz: s.vz, facing: f, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, mine });
+    const mk = (x: number, y: number, z: number, f: number, s: SnapBody): RenderBody => ({ id, name, x, y, z, vx: s.vx, vz: s.vz, facing: f, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, mine, score: s.score });
     if (a && b) {
       const k = (renderTick - a.tick) / (b.tick - a.tick);
       return mk(a.b.x + (b.b.x - a.b.x) * k, a.b.y + (b.b.y - a.b.y) * k, a.b.z + (b.b.z - a.b.z) * k, wrapAngle(a.b.facing + wrapAngle(b.b.facing - a.b.facing) * k), b.b);

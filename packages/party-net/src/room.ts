@@ -1,4 +1,4 @@
-import { createRound, MAX_PLAYERS, NO_INPUT, stepRound, TICK_HZ, type Input, type Placement, type Round, type RoundEvent } from '@starlight/party-sim';
+import { createRound, GAME_IDS, MAX_PLAYERS, NO_INPUT, stepRound, TICK_HZ, type GameId, type Input, type Placement, type Round, type RoundEvent } from '@starlight/party-sim';
 import {
   cleanName,
   mm,
@@ -110,6 +110,8 @@ export class PartyRoom {
   round: Round | null = null;
   /** Ticks left in the countdown or the results. */
   left = 0;
+  /** The game of the next (or current) round; the host changes it in the lobby. */
+  game: GameId = 'collapse';
   readonly players = new Map<string, Player>();
   readonly stats: RoomStats = { messagesIn: 0, rejected: 0, rateLimited: 0, inputsUsed: 0, inputsStarved: 0, inputsMerged: 0, inputsDuplicate: 0, snapshotsSent: 0, shovesLagCompensated: 0 };
   private readonly conns = new Map<string, Conn>();
@@ -187,6 +189,11 @@ export class PartyRoom {
       if (p.spectator || (this.phase !== 'lobby' && this.phase !== 'countdown')) return;
       p.ready = m.on;
       if (!m.on && this.phase === 'countdown') this.cancelCountdown();
+    } else if (m.t === 'pick') {
+      if (this.phase !== 'lobby' || this.hostId() !== p.id || !GAME_IDS.includes(m.game) || m.game === this.game) return;
+      this.game = m.game;
+      // A different game is a different promise: everyone says ready again.
+      for (const q of this.players.values()) q.ready = false;
     } else if (m.t === 'away') {
       p.away = m.on;
       if (!m.on) p.awayTicks = 0;
@@ -301,7 +308,7 @@ export class PartyRoom {
     if (e.length === 0 || !e.every((p) => p.ready)) return;
     // Whoever is not ready to play (away) watches this round.
     for (const p of this.players.values()) if (!e.includes(p)) p.spectator = true;
-    this.round = createRound(this.opts.newSeed(), e.map((p) => p.id));
+    this.round = createRound(this.opts.newSeed(), e.map((p) => p.id), this.game);
     this.placements = [];
     this.history.clear();
     this.phase = 'countdown';
@@ -420,18 +427,27 @@ export class PartyRoom {
 
   // ---- snapshots ---------------------------------------------------------------------------------------------
 
+  /** The first player still here: they choose the game. */
+  hostId(): string | null {
+    for (const p of this.players.values()) if (!p.gone && p.connId !== null) return p.id;
+    return null;
+  }
+
   private roster(): RosterEntry[] {
-    return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, ready: p.ready, away: p.away || p.connId === null || p.gone, spectator: p.spectator }));
+    const host = this.hostId();
+    return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, ready: p.ready, away: p.away || p.connId === null || p.gone, spectator: p.spectator, host: p.id === host }));
   }
 
   private snapshotBase(): Extract<ServerMessage, { t: 'snap' }> {
     const r = this.round;
     const bodies: WireBody[] = r
-      ? r.bodies.map((b) => [b.id, mm(b.x), mm(b.y), mm(b.z), mm(b.vx), mm(b.vy), mm(b.vz), mm(b.facing), (b.alive ? 1 : 0) | (b.grounded ? 2 : 0), b.shoveCooldown])
+      ? r.bodies.map((b) => [b.id, mm(b.x), mm(b.y), mm(b.z), mm(b.vx), mm(b.vy), mm(b.vz), mm(b.facing), (b.alive ? 1 : 0) | (b.grounded ? 2 : 0), b.shoveCooldown, b.score])
       : [];
     const tiles: number[] = [];
     if (r) for (const t of r.tiles) tiles.push(t.state === 'solid' ? 0 : t.state === 'shaking' ? 1 : 2, t.state === 'shaking' ? t.timer : t.state === 'solid' ? t.dwell : 0);
-    const msg: Extract<ServerMessage, { t: 'snap' }> = { t: 'snap', tick: this.tickNo, phase: this.phase, left: this.left, ack: 0, roster: this.roster(), bodies, tiles, ev: this.pending };
+    const stars: number[] = [];
+    if (r) for (const st of r.stars) stars.push(mm(st.x), mm(st.z));
+    const msg: Extract<ServerMessage, { t: 'snap' }> = { t: 'snap', tick: this.tickNo, phase: this.phase, game: this.game, rt: r ? r.tick : 0, stars, left: this.left, ack: 0, roster: this.roster(), bodies, tiles, ev: this.pending };
     if (this.phase === 'results') msg.place = this.placements;
     return msg;
   }
