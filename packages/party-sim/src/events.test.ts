@@ -105,3 +105,37 @@ describe('mid-round events', () => {
     expect(gone(quake)).toBeGreaterThan(gone(calm));
   });
 });
+
+describe('floor logic', () => {
+  it('a power-up or star lying on a tile that falls goes with it, and frees its slot', () => {
+    const r = createRound(9, ['a', 'b'], 'collapse');
+    r.nextEventTick = Infinity;
+    for (const b of r.bodies) { b.x = b.id === 'a' ? -0.3 : 0.3; b.z = 0; }
+    const t = r.tiles.find((q) => q.i === 0 && q.j === 4)!;
+    const x = 2 * (t.i - 4);
+    const z = 2 * (t.j - 4);
+    r.items = [{ kind: 1, x, z }];
+    r.stars = [{ x, z }];
+    t.state = 'shaking';
+    t.timer = 2;
+    idle(r, 3);
+    expect(t.state).toBe('gone');
+    expect(r.items.length).toBe(0);
+    expect(r.stars.length).toBe(0);
+  });
+
+  it('the floor starts going at once when two are left out of three or more', () => {
+    const r = createRound(9, ['a', 'b', 'c'], 'collapse');
+    r.nextEventTick = Infinity;
+    for (const b of r.bodies) { b.x = b.id === 'a' ? -0.3 : 0.3; b.z = 0; }
+    r.bodies[2].alive = false;
+    r.bodies[2].outTick = 1;
+    idle(r, 100);
+    expect(r.tiles.filter((t) => t.state !== 'solid' && !(t.i === 4 && t.j === 4)).length).toBeGreaterThan(0);
+    const alone = createRound(9, ['a', 'b'], 'collapse');
+    alone.nextEventTick = Infinity;
+    for (const b of alone.bodies) { b.x = b.id === 'a' ? -0.3 : 0.3; b.z = 0; }
+    idle(alone, 100);
+    expect(alone.tiles.filter((t) => t.state !== 'solid' && !(t.i === 4 && t.j === 4)).length).toBe(0); // a two-player round keeps its pace
+  });
+});

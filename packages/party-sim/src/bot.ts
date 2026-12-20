@@ -1,8 +1,19 @@
-import { tileCenterX, tileCenterZ, tileIndexAt } from './arena';
-import { ARENA_TILES, DT, MAX_SPEED, SHOVE_RANGE, SWEEP_ACC, SWEEP_HUB, SWEEP_W0, TILE_SIZE } from './constants';
-import { nextRandom } from './rng';
-import { bodyById, sweepBars } from './round';
-import type { Body, Input, Round } from './types';
+import { tileCenterX, tileCenterZ, tileIndexAt } from "./arena";
+import {
+  ARENA_TILES,
+  DT,
+  MAX_SPEED,
+  SHOVE_RANGE,
+  SWEEP_ACC,
+  SWEEP_HUB,
+  SWEEP_W0,
+  TILE_SIZE,
+  WIND_SPEED,
+} from "./constants";
+import { WIND_DIRS } from "./body";
+import { nextRandom } from "./rng";
+import { bodyById, sweepBars } from "./round";
+import { EVENT_WIND, type Body, type Input, type Round } from "./types";
 
 export interface BotOptions {
   /** 0..1: how readily the bot shoves. */
@@ -22,7 +33,13 @@ const THINK_SPAN_TICKS = 8;
 const MIN_HOP = 2.2;
 
 /** Whether a straight run from (x0, z0) to (x1, z1) stays on floor that is still there when the bot arrives. */
-export function lineSafe(round: Round, x0: number, z0: number, x1: number, z1: number): boolean {
+export function lineSafe(
+  round: Round,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+): boolean {
   const len = Math.hypot(x1 - x0, z1 - z0);
   // The tile we start on is not judged: leaving it is the only thing to do about it.
   const home = tileIndexAt(x0, z0);
@@ -33,9 +50,10 @@ export function lineSafe(round: Round, x0: number, z0: number, x1: number, z1: n
     if (k < 0) return false;
     if (k === home) continue;
     const t = round.tiles[k];
-    if (t.state === 'gone') return false;
+    if (t.state === "gone") return false;
     // A shaking tile is fine only if we are across before it drops (with a little margin).
-    if (t.state === 'shaking' && t.timer * DT < (len * f) / MAX_SPEED + 0.12) return false;
+    if (t.state === "shaking" && t.timer * DT < (len * f) / MAX_SPEED + 0.12)
+      return false;
   }
   return true;
 }
@@ -51,14 +69,18 @@ function surroundings(round: Round, i: number, j: number): number {
       const k = tileIndexAt(tileCenterX(ii), tileCenterZ(jj));
       if (k < 0) continue;
       const s = round.tiles[k].state;
-      sum += s === 'solid' ? 1 : s === 'shaking' ? 0.2 : 0;
+      sum += s === "solid" ? 1 : s === "shaking" ? 0.2 : 0;
     }
   }
   return sum / 25;
 }
 
 /** A bot for the body `id`. `seed` makes its choices repeatable; the round's own seed is a good choice mixed with the player's place. */
-export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot {
+export function createBot(
+  id: string,
+  seed: number,
+  opts: BotOptions = {},
+): Bot {
   const aggression = Math.min(1, Math.max(0, opts.aggression ?? 0.5));
   let rng = seed >>> 0;
   const rand = (): number => {
@@ -78,7 +100,7 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
     let nearest = -1;
     let nearestD = Infinity;
     round.tiles.forEach((t, k) => {
-      if (t.state !== 'solid') return;
+      if (t.state !== "solid") return;
       const cx = tileCenterX(t.i);
       const cz = tileCenterZ(t.j);
       const d = Math.hypot(cx - sx, cz - sz);
@@ -89,8 +111,15 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
       }
       if (d < MIN_HOP) return;
       let crowd = 0;
-      for (const o of round.bodies) if (o.alive && o.id !== id && Math.hypot(o.x - cx, o.z - cz) < TILE_SIZE * 1.3) crowd += 0.5;
-      const score = surroundings(round, t.i, t.j) * 3 - d * 0.12 - crowd + rand() * 0.3;
+      for (const o of round.bodies)
+        if (
+          o.alive &&
+          o.id !== id &&
+          Math.hypot(o.x - cx, o.z - cz) < TILE_SIZE * 1.3
+        )
+          crowd += 0.5;
+      const score =
+        surroundings(round, t.i, t.j) * 3 - d * 0.12 - crowd + rand() * 0.3;
       if (score > bestScore) {
         bestScore = score;
         best = k;
@@ -111,19 +140,28 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
   };
 
   /** The bot sticks to its target until it gets there, the way gets cut off, or too long has passed; dithering costs the floor under it. */
-  const targetStillGood = (round: Round, sx: number, sz: number, vx = 0, vz = 0): boolean => {
+  const targetStillGood = (
+    round: Round,
+    sx: number,
+    sz: number,
+    vx = 0,
+    vz = 0,
+  ): boolean => {
     if (!hasTarget) return false;
     // Already past it (the bot runs faster than it turns): that counts as arrived.
     if ((tx - sx) * vx + (tz - sz) * vz < 0) return false;
     if (Math.hypot(tx - sx, tz - sz) < 0.6) return false;
     if (round.tick - pickedAt > 45) return false;
     const k = tileIndexAt(tx, tz);
-    if (k < 0 || round.tiles[k].state === 'gone') return false;
+    if (k < 0 || round.tiles[k].state === "gone") return false;
     return lineSafe(round, sx, sz, tx, tz);
   };
 
   /** Picks someone in reach worth shoving, or null. The useful shove sends them toward the rim. */
-  const tryShove = (round: Round, me: Body): { mx: number; mz: number } | null => {
+  const tryShove = (
+    round: Round,
+    me: Body,
+  ): { mx: number; mz: number } | null => {
     if (me.shoveCooldown !== 0) return null;
     for (const o of round.bodies) {
       if (o.id === id || !o.alive || !o.grounded) continue;
@@ -135,14 +173,18 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
       const uz = dz / d;
       const rim = Math.hypot(o.x, o.z) || 1;
       const outward = ux * (o.x / rim) + uz * (o.z / rim);
-      const chance = outward > 0.2 ? 0.35 + 0.55 * aggression : 0.1 * aggression;
+      const chance =
+        outward > 0.2 ? 0.35 + 0.55 * aggression : 0.1 * aggression;
       if (rand() < chance) return { mx: ux, mz: uz };
     }
     return null;
   };
 
   /** A power-up close by that is worth a detour: where it is, or null. */
-  const nearbyItem = (round: Round, me: Body): { x: number; z: number } | null => {
+  const nearbyItem = (
+    round: Round,
+    me: Body,
+  ): { x: number; z: number } | null => {
     let best: { x: number; z: number } | null = null;
     let bestD = 4.5;
     for (const it of round.items) {
@@ -159,10 +201,11 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
   let heading: Input = NO_KEYS;
   const simpleThink = (round: Round, me: Body): Input => {
     if (round.tick >= nextThink) {
-      nextThink = round.tick + THINK_MIN_TICKS + Math.floor(rand() * THINK_SPAN_TICKS);
+      nextThink =
+        round.tick + THINK_MIN_TICKS + Math.floor(rand() * THINK_SPAN_TICKS);
       const aim = tryShove(round, me);
       if (aim) return { mx: aim.mx, mz: aim.mz, shove: true, dash: false };
-      const item = round.game === 'sweep' ? null : nearbyItem(round, me);
+      const item = round.game === "sweep" ? null : nearbyItem(round, me);
       if (item) {
         const dx = item.x - me.x;
         const dz = item.z - me.z;
@@ -170,7 +213,10 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
         heading = { mx: dx / d, mz: dz / d, shove: false, dash: false };
         return heading;
       }
-      heading = round.game === 'stars' ? starsHeading(round, me) : sweepHeading(round, me);
+      heading =
+        round.game === "stars"
+          ? starsHeading(round, me)
+          : sweepHeading(round, me);
     }
     return heading;
   };
@@ -189,7 +235,10 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
     const dx = (best ? best.x : 0) - me.x;
     const dz = (best ? best.z : 0) - me.z;
     const d = Math.hypot(dx, dz);
-    return d < 0.3 ? NO_KEYS : { mx: dx / d, mz: dz / d, shove: false, dash: false };
+    leg = d;
+    return d < 0.3
+      ? NO_KEYS
+      : { mx: dx / d, mz: dz / d, shove: false, dash: false };
   };
 
   /** Stay out of the way of the bars: in the hub if there is room, else run ahead of the bar or toward the middle. */
@@ -201,45 +250,116 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
     let threat = false;
     for (const off of [0, Math.PI]) {
       // How far in front of the bar this body is, in the direction the bar turns (0..2π).
-      const ahead = (((theta - bar.angle - off) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const ahead =
+        (((theta - bar.angle - off) % (Math.PI * 2)) + Math.PI * 2) %
+        (Math.PI * 2);
       if (r > SWEEP_HUB - 0.6 && ahead < w * 1.1 + 0.6) threat = true;
     }
-    const inward = r > 1e-6 ? { mx: -me.x / r, mz: -me.z / r } : { mx: 0, mz: 0 };
+    const inward =
+      r > 1e-6 ? { mx: -me.x / r, mz: -me.z / r } : { mx: 0, mz: 0 };
     if (threat) {
       // Outrun the bar if its speed here is something the body can match; otherwise go for the hub.
-      if (r * w < MAX_SPEED * 0.85) return { mx: Math.cos(theta), mz: -Math.sin(theta), shove: false, dash: false };
+      if (r * w < MAX_SPEED * 0.85)
+        return {
+          mx: Math.cos(theta),
+          mz: -Math.sin(theta),
+          shove: false,
+          dash: false,
+        };
       return { ...inward, shove: false, dash: false };
     }
     if (r > SWEEP_HUB - 0.9) return { ...inward, shove: false, dash: false };
     return NO_KEYS;
   };
 
+  /** How far the bot has still to go to where it is heading (set by the thinking below, used to decide on a dash). */
+  let leg = 0;
+  /** A dash on a long, clear run: it adds the speed and nothing else, so only where the floor ahead is sound. */
+  const withDash = (round: Round, me: Body, input: Input): Input => {
+    if (
+      me.dashCooldown !== 0 ||
+      input.shove ||
+      (input.mx === 0 && input.mz === 0) ||
+      leg < 5
+    )
+      return input;
+    if (round.tick < nextDashLook) return input;
+    nextDashLook = round.tick + 10;
+    const ahead = 3.6;
+    if (
+      !lineSafe(
+        round,
+        me.x,
+        me.z,
+        me.x + input.mx * ahead,
+        me.z + input.mz * ahead,
+      )
+    )
+      return input;
+    return rand() < 0.45 ? { ...input, dash: true } : input;
+  };
+  let nextDashLook = 0;
+
+  /** In a wind a bot leans into it, as a person would, or it would be carried off the rim while standing still. */
+  const leanIntoWind = (round: Round, input: Input): Input => {
+    if (round.event.kind !== EVENT_WIND || input.shove) return input;
+    const w = WIND_DIRS[round.event.dir] ?? WIND_DIRS[0];
+    const k = WIND_SPEED / MAX_SPEED;
+    let mx = input.mx - w[0] * k;
+    let mz = input.mz - w[1] * k;
+    const len = Math.hypot(mx, mz);
+    if (len > 1) {
+      mx /= len;
+      mz /= len;
+    }
+    return { ...input, mx, mz };
+  };
+
+  const inner = (round: Round): Input => {
+    const me = bodyById(round, id);
+    if (!me || !me.alive || !me.grounded) return NO_KEYS;
+    if (round.game === "stars") {
+      const out = simpleThink(round, me);
+      return withDash(round, me, out);
+    }
+    if (round.game !== "collapse") return simpleThink(round, me);
+    let shoveAim: { mx: number; mz: number } | null = null;
+    // Arriving is noticed at once; everything else is looked at only every few ticks.
+    if (!targetStillGood(round, me.x, me.z, me.vx, me.vz))
+      pickTarget(round, me.x, me.z);
+    if (round.tick >= nextThink) {
+      nextThink =
+        round.tick + THINK_MIN_TICKS + Math.floor(rand() * THINK_SPAN_TICKS);
+      shoveAim = tryShove(round, me);
+      const item = nearbyItem(round, me);
+      if (item && !shoveAim) {
+        tx = item.x;
+        tz = item.z;
+        hasTarget = true;
+        pickedAt = round.tick;
+      }
+    }
+    if (shoveAim)
+      return { mx: shoveAim.mx, mz: shoveAim.mz, shove: true, dash: false };
+    if (!hasTarget) return NO_KEYS;
+    const dx = tx - me.x;
+    const dz = tz - me.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1e-6) return NO_KEYS;
+    leg = d;
+    return withDash(round, me, {
+      mx: dx / d,
+      mz: dz / d,
+      shove: false,
+      dash: false,
+    });
+  };
+
   return {
     think(round: Round): Input {
       const me = bodyById(round, id);
-      if (!me || !me.alive || !me.grounded) return NO_KEYS;
-      if (round.game !== 'collapse') return simpleThink(round, me);
-      let shoveAim: { mx: number; mz: number } | null = null;
-      // Arriving is noticed at once; everything else is looked at only every few ticks.
-      if (!targetStillGood(round, me.x, me.z, me.vx, me.vz)) pickTarget(round, me.x, me.z);
-      if (round.tick >= nextThink) {
-        nextThink = round.tick + THINK_MIN_TICKS + Math.floor(rand() * THINK_SPAN_TICKS);
-        shoveAim = tryShove(round, me);
-        const item = nearbyItem(round, me);
-        if (item && !shoveAim) {
-          tx = item.x;
-          tz = item.z;
-          hasTarget = true;
-          pickedAt = round.tick;
-        }
-      }
-      if (shoveAim) return { mx: shoveAim.mx, mz: shoveAim.mz, shove: true, dash: false };
-      if (!hasTarget) return NO_KEYS;
-      const dx = tx - me.x;
-      const dz = tz - me.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 1e-6) return NO_KEYS;
-      return { mx: dx / d, mz: dz / d, shove: false, dash: false };
+      const out = inner(round);
+      return me && me.alive && me.grounded ? leanIntoWind(round, out) : out;
     },
   };
 }

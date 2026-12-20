@@ -135,6 +135,15 @@ export function createView(engine: AbstractEngine): View {
     return { m, x: (Math.random() - 0.5) * 22, z: (Math.random() - 0.5) * 22, speed: 9 + Math.random() * 7, len: 0.9 + Math.random() * 1.6, y: 0.4 + Math.random() * 1.8 };
   });
   const camBase = camera.position.clone();
+  // The leader of the star game wears a crown: everyone can see who to push toward the rim.
+  const crownMat = new StandardMaterial('crownMat', scene);
+  crownMat.diffuseColor = new Color3(1, 0.8, 0.15);
+  crownMat.emissiveColor = new Color3(0.8, 0.55, 0.05);
+  crownMat.specularColor = Color3.Black();
+  const crown = CreateCylinder('crown', { height: 0.4, diameterTop: 0.7, diameterBottom: 0.45, tessellation: 5 }, scene);
+  crown.material = crownMat;
+  crown.isPickable = false;
+  crown.setEnabled(false);
   const auraMat = new StandardMaterial('auraMat', scene);
   auraMat.alpha = 0.28;
   auraMat.specularColor = Color3.Black();
@@ -143,7 +152,7 @@ export function createView(engine: AbstractEngine): View {
   // Compile the materials that only show up mid-round now, so the first power-up does not hitch a frame.
   const warm = CreateBox('warm', { size: 0.01 }, scene);
   warm.position.y = -100;
-  for (const m of [...itemMats, auraMat, windMat, trailMat]) void m.forceCompilationAsync(warm).catch(() => {});
+  for (const m of [...itemMats, auraMat, windMat, trailMat, crownMat]) void m.forceCompilationAsync(warm).catch(() => {});
   scene.skipPointerMovePicking = true;
   const barMat = new StandardMaterial('barMat', scene);
   barMat.diffuseColor = new Color3(0.95, 0.4, 0.25);
@@ -312,6 +321,18 @@ export function createView(engine: AbstractEngine): View {
       m.rotation.set(now * 1.4, now * 2.1 + k, now * 0.9);
       m.scaling.setAll(it.kind === 2 ? 1.25 : it.kind === 3 ? 1.1 : 0.95);
     });
+    // The star leader: strictly ahead of everyone, and holding something.
+    let leader: (typeof game.bodies)[number] | null = null;
+    if (game.game === 'stars') {
+      const top = Math.max(0, ...game.bodies.map((b) => b.score));
+      const lead = game.bodies.filter((b) => b.score === top);
+      if (top > 0 && lead.length === 1 && lead[0].alive) leader = lead[0];
+    }
+    crown.setEnabled(!!leader);
+    if (leader) {
+      crown.position.set(leader.x, leader.y + 2.35 + Math.sin(now * 4) * 0.06, leader.z);
+      crown.rotation.y = now * 1.6;
+    }
     // Wind: streaks slide along the blowing direction and start over at the upwind edge.
     const ev = game.event;
     const wind = ev.kind === EVENT_WIND ? WIND_DIRS[ev.dir] : undefined;

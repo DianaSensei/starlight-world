@@ -350,6 +350,11 @@ function starsRules(r: Round, events: RoundEvent[]): void {
   if (r.tick % STAR_SPAWN_TICKS === 0 && r.stars.length < STAR_MAX) spawnStar(r);
 }
 
+/** Two left out of three or more: the floor starts going at once, so the ones already out do not wait long for the end. */
+function finalDuel(r: Round): boolean {
+  return r.startCount > 2 && aliveCount(r) <= 2;
+}
+
 /** The wind now, or undefined when none blows. */
 function windOf(r: Round): { x: number; z: number } | undefined {
   if (r.event.kind !== EVENT_WIND) return undefined;
@@ -422,13 +427,24 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
   collideBodies(r);
 
   // Shaking tiles count down; then whoever stands on a solid one starts it shaking.
+  let fell = false;
   for (const t of r.tiles) {
     if (t.state !== 'shaking') continue;
     t.timer--;
     if (t.timer <= 0) {
       t.state = 'gone';
       events.push({ t: 'tileFall', i: t.i, j: t.j });
+      fell = true;
     }
+  }
+  // Whatever lay on a tile that has gone is gone with it (a power-up left hanging over the hole could never be taken, and would use up a slot for ever).
+  if (fell) {
+    const onFloor = (x: number, z: number) => {
+      const k = tileIndexAt(x, z);
+      return k >= 0 && r.tiles[k].state !== 'gone';
+    };
+    r.items = r.items.filter((it) => onFloor(it.x, it.z));
+    r.stars = r.stars.filter((s) => onFloor(s.x, s.z));
   }
   if (r.game === 'collapse') {
     const occupied = new Set<number>();
@@ -445,8 +461,10 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
       } else if (t.dwell > 0) t.dwell--;
     });
     if (r.tick >= FORCE_START_TICKS && (r.tick - FORCE_START_TICKS) % FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
+    else if (finalDuel(r) && r.tick % FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
   } else if (r.game === 'sweep') {
     if (r.tick >= SWEEP_FORCE_START_TICKS && (r.tick - SWEEP_FORCE_START_TICKS) % SWEEP_FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
+    else if (finalDuel(r) && r.tick % FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
   }
 
   eventRules(r, events);

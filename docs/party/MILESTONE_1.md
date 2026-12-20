@@ -312,3 +312,10 @@ Cài đặt → Giao diện (hoặc `?look=neon|poster|stage` để thử):
 - Wire: `WireInput.dash`, 14th body field `dashCooldown`, snapshot `rev = [kind, ticksLeft, windDir]`. Client prediction runs the same dash and wind (`moveBody(b, input, wind)`).
 - View: dash stretch and streak, wind streaks, camera tremble in a quake, bigger glowing stars in gold. HUD: event chip with wind arrow and time bar, dash bar under the shove bar.
 - Not done yet: sound for dash/events, bots that dash, hold-to-shove and block.
+
+## Gameplay logic pass
+
+- Fixed: a power-up (or star) lying on a tile that fell stayed in the round for ever, unreachable, and held one of the three power-up slots, so collapse and sweep rounds stopped getting new power-ups. Items and stars now go with their tile.
+- Final duel: with three or more players at the start and two left, the floor starts going at once (one more tile every 1.5 s), so the players already out wait less (8-player collapse: 38 s to 32 s on average over 40 seeded rounds with bots).
+- Bots dash on long clear runs (stars, collapse) and lean into the wind, so they are not carried off the rim while standing still.
+- View: the leader of the star game wears a crown.
