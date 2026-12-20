@@ -1,0 +1,296 @@
+import '@babylonjs/core/Materials/standardMaterial.js';
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
+import { PointLight } from '@babylonjs/core/Lights/pointLight.js';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder.js';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
+import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder.js';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
+import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuilder.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { Scene } from '@babylonjs/core/scene.js';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
+import type { GameId } from '@starlight/party-sim';
+import { GAMES } from './games';
+import { BEAN_HEX } from './palette';
+import type { Stage } from './stage3d';
+
+const ISLAND_R = 17;
+const PORTAL_R = 11;
+const NEAR = 5.2;
+const ENTER = 1.7;
+const WALK = 9;
+
+const hash = (n: number): number => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+export interface Plaza extends Stage {
+  /** The bean stands near a portal (its game gets the focus). */
+  onNear: (game: GameId) => void;
+  /** The bean walked into a portal. */
+  onEnter: (game: GameId) => void;
+}
+
+interface Portal {
+  id: GameId;
+  pos: Vector3;
+  front: Vector3;
+  ring: Mesh;
+  swirl: Mesh;
+  glow: PointLight;
+  tint: Color3;
+  lit: number;
+}
+
+/**
+ * A little floating island for the home screen: three glowing portals, one per game, and a bean you walk between them
+ * (WASD, or the arrow keys on the menu make it walk to the portal of the game in focus). Walk into a portal to start.
+ */
+export function createPlaza(engine: AbstractEngine): Plaza {
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0.03, 0.02, 0.1, 1);
+  scene.fogMode = Scene.FOGMODE_EXP2;
+  scene.fogDensity = 0.011;
+  scene.fogColor = new Color3(0.03, 0.02, 0.1);
+  const cam = new ArcRotateCamera('plazaCam', -Math.PI / 2, 0.86, 31, Vector3.Zero(), scene);
+  cam.fov = 0.8;
+  cam.minZ = 1;
+  cam.maxZ = 400;
+  cam.targetScreenOffset = new Vector2(0, -0.1);
+  const hemi = new HemisphericLight('h', new Vector3(0, 1, 0), scene);
+  hemi.intensity = 0.38;
+  hemi.diffuse = new Color3(0.75, 0.8, 1);
+  hemi.groundColor = new Color3(0.25, 0.12, 0.4);
+  const key = new PointLight('key', new Vector3(-8, 22, -16), scene);
+  key.intensity = 0.25;
+
+  const mat = (name: string, diffuse: Color3, emissive = 0.1): StandardMaterial => {
+    const m = new StandardMaterial(name, scene);
+    m.diffuseColor = diffuse;
+    m.emissiveColor = diffuse.scale(emissive);
+    m.specularColor = Color3.Black();
+    return m;
+  };
+
+  // The island: rings of tiles, the outer ones a little lower.
+  const tileMats = ['#7fd6c2', '#5fbfae', '#98e0cf'].map((c, i) => mat(`tm${i}`, Color3.FromHexString(c)));
+  let k = 0;
+  for (let ix = -ISLAND_R; ix <= ISLAND_R; ix += 2) {
+    for (let iz = -ISLAND_R; iz <= ISLAND_R; iz += 2) {
+      const d = Math.hypot(ix, iz);
+      if (d > ISLAND_R) continue;
+      const t = CreateBox(`t${k}`, { width: 1.92, depth: 1.92, height: 1.4 }, scene);
+      t.position.set(ix, -0.7 - (d > ISLAND_R - 4 ? hash(k) * 0.35 : 0), iz);
+      t.material = tileMats[(ix / 2 + 2 * (iz / 2) + 400) % 3];
+      k++;
+    }
+  }
+  const under = CreateCylinder('under', { diameterTop: ISLAND_R * 2, diameterBottom: 4, height: 9, tessellation: 40 }, scene);
+  under.position.y = -6;
+  under.material = mat('underm', new Color3(0.18, 0.1, 0.32), 0.25);
+
+  // Portals.
+  const emojiTex = (icon: string): DynamicTexture => {
+    const t = new DynamicTexture('ic', { width: 128, height: 128 }, scene, true);
+    t.hasAlpha = true;
+    const g = t.getContext() as unknown as CanvasRenderingContext2D;
+    g.font = '96px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(icon, 64, 72);
+    t.update();
+    return t;
+  };
+  const portals: Portal[] = GAMES.map((def, i) => {
+    const a = (i - (GAMES.length - 1) / 2) * 0.62;
+    const tint = Color3.FromHexString(def.accent);
+    const pos = new Vector3(Math.sin(a) * PORTAL_R, 0, Math.cos(a) * PORTAL_R);
+    const node = new TransformNode(`portal${i}`, scene);
+    node.position.copyFrom(pos);
+    node.rotation.y = a + Math.PI;
+    const ring = CreateTorus(`ring${i}`, { diameter: 6.4, thickness: 0.7, tessellation: 40 }, scene);
+    ring.parent = node;
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 3.6;
+    const rm = mat(`rm${i}`, tint.scale(0.5), 1.4);
+    ring.material = rm;
+    const swirl = CreateDisc(`swirl${i}`, { radius: 2.9, tessellation: 32 }, scene);
+    swirl.parent = node;
+    swirl.position.y = 3.6;
+    const sm = mat(`sm${i}`, tint.scale(0.35), 1.7);
+    sm.alpha = 0.55;
+    sm.backFaceCulling = false;
+    swirl.material = sm;
+    const base = CreateCylinder(`base${i}`, { diameter: 5.6, height: 0.5, tessellation: 32 }, scene);
+    base.parent = node;
+    base.position.y = 0.25;
+    base.material = mat(`bs${i}`, tint.scale(0.45), 0.9);
+    const label = CreatePlane(`lab${i}`, { size: 2.2 }, scene);
+    label.parent = node;
+    label.position.y = 3.6;
+    label.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    const lm = new StandardMaterial(`lm${i}`, scene);
+    lm.diffuseTexture = emojiTex(def.icon);
+    lm.emissiveColor = Color3.White();
+    lm.useAlphaFromDiffuseTexture = true;
+    lm.disableLighting = true;
+    label.material = lm;
+    const glow = new PointLight(`pg${i}`, new Vector3(pos.x, 4, pos.z - 1.5), scene);
+    glow.diffuse = tint;
+    glow.intensity = 0.4;
+    glow.range = 13;
+    const front = new Vector3(Math.sin(a) * (PORTAL_R - 3.4), 0, Math.cos(a) * (PORTAL_R - 3.4));
+    return { id: def.id, pos, front, ring, swirl, glow, tint, lit: 0 };
+  });
+
+  // Far away: floating crystals and a ring of tiny lights, for depth.
+  const crystalM = mat('cr', new Color3(0.6, 0.5, 1), 0.9);
+  const crystals: Mesh[] = [];
+  for (let c = 0; c < 18; c++) {
+    const m = CreatePolyhedron(`c${c}`, { type: 1, size: 0.6 + hash(c) * 1.2 }, scene);
+    const a = hash(c + 3) * Math.PI * 2;
+    const r = 24 + hash(c + 9) * 26;
+    m.position.set(Math.cos(a) * r, -4 + hash(c + 5) * 16, Math.sin(a) * r);
+    m.material = crystalM;
+    crystals.push(m);
+  }
+
+  // The bean.
+  const player = new TransformNode('me', scene);
+  const bm = mat('me', Color3.FromHexString(BEAN_HEX[0]), 0.25);
+  const body = CreateCapsule('mebody', { height: 2.1, radius: 0.85, tessellation: 14, subdivisions: 2 }, scene);
+  body.parent = player;
+  body.position.y = 1.05;
+  body.material = bm;
+  const white = mat('ew', Color3.White(), 0.6);
+  const dark = mat('ed', new Color3(0.05, 0.05, 0.1), 0);
+  for (const sx of [-0.33, 0.33]) {
+    const w = CreateSphere('w', { diameter: 0.5, segments: 8 }, scene);
+    w.parent = player;
+    w.position.set(sx, 1.55, 0.7);
+    w.material = white;
+    const p = CreateSphere('p', { diameter: 0.24, segments: 6 }, scene);
+    p.parent = player;
+    p.position.set(sx, 1.55, 0.93);
+    p.material = dark;
+  }
+  player.position.set(0, 0, -6);
+
+  const keys = new Set<string>();
+  const kd = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement) return;
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) keys.add(e.code);
+  };
+  const ku = (e: KeyboardEvent) => keys.delete(e.code);
+  window.addEventListener('keydown', kd);
+  window.addEventListener('keyup', ku);
+
+  let focus: GameId | null = null;
+  let near: GameId | null = null;
+  let target: Vector3 | null = null;
+  let clock = 0;
+  let facing = 0;
+  let hop = 0;
+  let entering = false;
+  const plaza: Plaza = {
+    onNear: () => {},
+    onEnter: () => {},
+    select(game) {
+      focus = game;
+      if (game === null || game === near) return;
+      target = portals.find((p) => p.id === game)?.front.clone() ?? null;
+    },
+    render(dt) {
+      dt = Math.min(dt, 0.05);
+      clock += dt;
+      const kx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      const kz = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+      let vx = 0;
+      let vz = 0;
+      if (!entering && (kx || kz)) {
+        const l = Math.hypot(kx, kz);
+        vx = (kx / l) * WALK;
+        vz = (kz / l) * WALK;
+        target = null;
+      } else if (target) {
+        const dx = target.x - player.position.x;
+        const dz = target.z - player.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.25) target = null;
+        else {
+          vx = (dx / d) * Math.min(WALK, d * 4 + 2);
+          vz = (dz / d) * Math.min(WALK, d * 4 + 2);
+        }
+      }
+      const moving = vx !== 0 || vz !== 0;
+      if (moving) {
+        player.position.x += vx * dt;
+        player.position.z += vz * dt;
+        const r = Math.hypot(player.position.x, player.position.z);
+        if (r > ISLAND_R - 1.5) {
+          player.position.x *= (ISLAND_R - 1.5) / r;
+          player.position.z *= (ISLAND_R - 1.5) / r;
+        }
+        facing = Math.atan2(vx, vz);
+        hop += dt * 12;
+      } else hop *= 0.9;
+      player.rotation.y += Math.atan2(Math.sin(facing - player.rotation.y), Math.cos(facing - player.rotation.y)) * Math.min(1, dt * 14);
+      player.position.y = Math.abs(Math.sin(hop)) * (moving ? 0.9 : 0) + (entering ? 0 : 0);
+      // Which portal is the bean near, and did it walk in?
+      let best: Portal | null = null;
+      let bd = Infinity;
+      for (const p of portals) {
+        const d = Math.hypot(p.pos.x - player.position.x, p.pos.z - player.position.z);
+        if (d < bd) {
+          bd = d;
+          best = p;
+        }
+      }
+      if (best && bd < NEAR && best.id !== near) {
+        near = best.id;
+        if (kx || kz) plaza.onNear(best.id);
+      } else if (bd >= NEAR + 1) near = null;
+      if (best && bd < ENTER && (kx || kz) && !entering) {
+        entering = true;
+        plaza.onEnter(best.id);
+        setTimeout(() => (entering = false), 1500);
+      }
+      for (const p of portals) {
+        const on = p.id === (near ?? focus) ? 1 : 0;
+        p.lit += (on - p.lit) * Math.min(1, dt * 6);
+        p.swirl.rotation.z += dt * (1 + p.lit * 4);
+        p.ring.rotation.y += dt * (0.4 + p.lit * 2);
+        p.ring.scaling.setAll(1 + p.lit * 0.12 + Math.sin(clock * 3) * 0.015);
+        p.glow.intensity = 0.3 + p.lit * 1.1;
+      }
+      for (const [i, c] of crystals.entries()) {
+        c.rotation.y += dt * (0.4 + (i % 3) * 0.3);
+        c.position.y += Math.sin(clock + i) * dt * 0.4;
+      }
+      // Camera: behind the bean, a little above, following smoothly.
+      const t = cam.target;
+      t.x += (player.position.x * 0.8 - t.x) * Math.min(1, dt * 3);
+      t.z += (player.position.z * 0.8 + 5 - t.z) * Math.min(1, dt * 3);
+      t.y = 2;
+      cam.alpha = -Math.PI / 2 + (player.position.x * 0.012);
+      cam.beta = 0.86;
+      scene.render();
+    },
+    dispose() {
+      window.removeEventListener('keydown', kd);
+      window.removeEventListener('keyup', ku);
+      scene.dispose();
+    },
+  };
+  return plaza;
+}

@@ -13,7 +13,7 @@ import { Keyboard } from './input';
 import { createLoopback } from './loopback';
 import { OnlineGame } from './online';
 import type { Playable } from './playable';
-import { gameFromQuery, GAMES } from './games';
+import { gameFromQuery, GAMES, gameInfo } from './games';
 import { defaultServerBase, parseRooms, roomsUrl, roomUrl } from './menu';
 import { SocketLink } from './socket';
 import { createView } from './view';
@@ -21,6 +21,7 @@ import { PreviewRecorder, wanderInput } from './record';
 import { Sfx } from './sfx';
 import { showIntro } from './ui/intro';
 import { createStage, type Stage } from './stage3d';
+import { createPlaza } from './plaza3d';
 import { LOOKS, type Look } from './store';
 
 const safeStorage = (): Storage | null => {
@@ -96,8 +97,13 @@ async function main(): Promise<void> {
     // No mode in the address: the launcher. A shared link carries ?room=CODE.
     if (query.get('intro') !== '0') await showIntro(uiEl, sfx);
     let stage: Stage | null = null;
-    if (look === 'stage') {
-      stage = createStage(engine);
+    if (look === 'stage' || look === 'plaza') {
+      if (look === 'plaza') {
+        const plaza = createPlaza(engine);
+        plaza.onNear = (g) => [...uiEl.querySelectorAll<HTMLElement>('.tile3')].find((t) => t.title === gameInfo(g).name)?.focus();
+        plaza.onEnter = () => uiEl.querySelector<HTMLElement>('.bp__play')?.click();
+        stage = plaza;
+      } else stage = createStage(engine);
       const s = stage;
       let t = performance.now();
       engine.runRenderLoop(() => {

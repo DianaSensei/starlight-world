@@ -166,15 +166,15 @@
 @keyframes blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
 
 /* ---- Look: stage (the 3D diorama shows through the launcher) ---- */
-body[data-look='stage'] .launcher { background: transparent; }
-body[data-look='stage'] .launcher > .backdrop { background: transparent; }
-body[data-look='stage'] .launcher .backdrop__layer, body[data-look='stage'] .launcher .backdrop__aurora, body[data-look='stage'] .launcher .backdrop__motes { display: none; }
-body[data-look='stage'] .launcher .backdrop__shade { background: linear-gradient(90deg, rgba(7, 6, 26, 0.75) 0%, rgba(7, 6, 26, 0.2) 55%, transparent 100%), linear-gradient(180deg, rgba(7, 6, 26, 0.7) 0%, transparent 25%, transparent 70%, rgba(7, 6, 26, 0.85) 100%); }
-body[data-look='stage'] .tile3__clip { display: none; }
-body[data-look='stage'] .bp__strip { position: absolute; right: 3.5vw; top: 90px; flex-direction: column; gap: 14px; padding: 0; }
-body[data-look='stage'] .tile3 { --tile: clamp(86px, 13vh, 130px); -webkit-box-reflect: unset; transform-origin: 100% 50%; }
-body[data-look='stage'] .tile3--on, body[data-look='stage'] .tile3:focus-visible { transform: scale(1.18) translateX(-8px); }
-body[data-look='stage'] .tile3__name { font-size: 11px; padding: 14px 8px 6px; }
+body:is([data-look='stage'], [data-look='plaza']) .launcher { background: transparent; }
+body:is([data-look='stage'], [data-look='plaza']) .launcher > .backdrop { background: transparent; }
+body:is([data-look='stage'], [data-look='plaza']) .launcher .backdrop__layer, body:is([data-look='stage'], [data-look='plaza']) .launcher .backdrop__aurora, body:is([data-look='stage'], [data-look='plaza']) .launcher .backdrop__motes { display: none; }
+body:is([data-look='stage'], [data-look='plaza']) .launcher .backdrop__shade { background: linear-gradient(90deg, rgba(7, 6, 26, 0.75) 0%, rgba(7, 6, 26, 0.2) 55%, transparent 100%), linear-gradient(180deg, rgba(7, 6, 26, 0.7) 0%, transparent 25%, transparent 70%, rgba(7, 6, 26, 0.85) 100%); }
+body:is([data-look='stage'], [data-look='plaza']) .tile3__clip { display: none; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__strip { position: absolute; right: 3.5vw; top: 90px; flex-direction: column; gap: 14px; padding: 0; }
+body:is([data-look='stage'], [data-look='plaza']) .tile3 { --tile: clamp(86px, 13vh, 130px); -webkit-box-reflect: unset; transform-origin: 100% 50%; }
+body:is([data-look='stage'], [data-look='plaza']) .tile3--on, body:is([data-look='stage'], [data-look='plaza']) .tile3:focus-visible { transform: scale(1.18) translateX(-8px); }
+body:is([data-look='stage'], [data-look='plaza']) .tile3__name { font-size: 11px; padding: 14px 8px 6px; }
 
 /* ---- Look: poster (big key art, the clip sharp, a huge title) ---- */
 body[data-look='poster'] .backdrop__clip { filter: saturate(1.5) contrast(1.1) brightness(0.85); }

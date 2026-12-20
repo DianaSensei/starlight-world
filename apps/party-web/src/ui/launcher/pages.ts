@@ -110,8 +110,8 @@ export function settingsPage(ctx: LauncherCtx): HTMLElement {
   const s = ctx.store.settings;
   const seg = (q: Quality) => h('button', { cls: `seg${s.quality === q ? ' seg--on' : ''}`, text: QUALITY_LABEL[q], onclick: () => { ctx.store.setSettings({ quality: q }); ctx.changed(); ctx.go({ page: 'settings' }); ctx.toast('Độ nét áp dụng khi vào trận mới'); } });
   const fps = h('button', { cls: `toggle${s.showFps ? ' toggle--on' : ''}`, onclick: () => { ctx.store.setSettings({ showFps: !s.showFps }); ctx.changed(); ctx.go({ page: 'settings' }); } }, h('span', { cls: 'toggle__knob' }));
-  const LOOK_LABEL: Record<Look, string> = { neon: 'Neon', poster: 'Poster', stage: 'Sân khấu 3D' };
-  const look = (l: Look) => h('button', { cls: `seg${s.look === l ? ' seg--on' : ''}`, text: LOOK_LABEL[l], onclick: () => { ctx.store.setSettings({ look: l }); ctx.changed(); document.body.dataset.look = l; if (l === 'stage' || s.look === 'stage') location.reload(); else ctx.go({ page: 'settings' }); } });
+  const LOOK_LABEL: Record<Look, string> = { neon: 'Neon', poster: 'Poster', stage: 'Sân khấu 3D', plaza: 'Quảng trường' };
+  const look = (l: Look) => h('button', { cls: `seg${s.look === l ? ' seg--on' : ''}`, text: LOOK_LABEL[l], onclick: () => { ctx.store.setSettings({ look: l }); ctx.changed(); document.body.dataset.look = l; if (l === 'stage' || s.look === 'stage' || l === 'plaza' || s.look === 'plaza') location.reload(); else ctx.go({ page: 'settings' }); } });
   const snd = h('button', { cls: `toggle${s.sound ? ' toggle--on' : ''}`, onclick: () => { ctx.store.setSettings({ sound: !s.sound }); ctx.changed(); ctx.go({ page: 'settings' }); } }, h('span', { cls: 'toggle__knob' }));
   const key = (k: string, d: string) => h('div', { cls: 'keyrow' }, h('kbd', { text: k }), h('span', { text: d }));
   return h(
@@ -120,7 +120,7 @@ export function settingsPage(ctx: LauncherCtx): HTMLElement {
     h('h1', { cls: 'page__title', text: 'Cài đặt' }),
     sectionTitle('Giao diện'),
     h('div', { cls: 'card' },
-      h('div', { cls: 'setting' }, h('div', {}, h('b', { text: 'Kiểu màn hình chính' }), h('div', { cls: 'muted', text: 'Neon: nền clip mờ. Poster: ảnh lớn như áp phích. Sân khấu 3D: cảnh 3D sống (tải lại trang).' })), h('div', { cls: 'segs' }, look('neon'), look('poster'), look('stage'))),
+      h('div', { cls: 'setting' }, h('div', {}, h('b', { text: 'Kiểu màn hình chính' }), h('div', { cls: 'muted', text: 'Neon: nền clip mờ. Poster: ảnh lớn như áp phích. Sân khấu 3D: cảnh 3D sống. Quảng trường: đảo nổi, đi bean vào cổng game (WASD). Hai kiểu 3D tải lại trang.' })), h('div', { cls: 'segs' }, look('neon'), look('poster'), look('stage'), look('plaza'))),
       h('div', { cls: 'setting' }, h('div', {}, h('b', { text: 'Âm thanh giao diện' }), h('div', { cls: 'muted', text: 'Tiếng khi chuyển ô và bấm nút.' })), snd)),
     sectionTitle('Đồ hoạ'),
     h('div', { cls: 'card' },
