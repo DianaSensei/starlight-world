@@ -67,7 +67,15 @@ interface Mini {
  * A little floating island for the home screen: three glowing portals, one per game, and a bean you walk between them
  * (WASD, or the arrow keys on the menu make it walk to the portal of the game in focus). Walk into a portal to start.
  */
-export function createPlaza(engine: AbstractEngine): Plaza {
+export interface PlazaOptions {
+  /** The player's bean colour (index) and name. */
+  color: number;
+  name: string;
+  /** Names of people played with before: they stroll about the island. */
+  others: readonly string[];
+}
+
+export function createPlaza(engine: AbstractEngine, opts: PlazaOptions): Plaza {
   const scene = new Scene(engine);
   const WARN = new Color3(1, 0.42, 0.22);
   scene.clearColor = new Color4(0.03, 0.02, 0.1, 1);
@@ -227,6 +235,46 @@ export function createPlaza(engine: AbstractEngine): Plaza {
     return { id: def.id, pos, front, ring, swirl, glow, tint, lit: 0, mini, minis };
   });
 
+  // Glowing paths from the middle to each portal, lanterns along the edge, a few trees, a fountain.
+  for (const p of portals) {
+    const len = Math.hypot(p.front.x, p.front.z - 3.5);
+    const path = CreateBox('path', { width: 1.1, height: 0.06, depth: len }, scene);
+    path.position.set(p.front.x / 2, 0.04, 3.5 + (p.front.z - 3.5) / 2);
+    path.rotation.y = Math.atan2(p.front.x, p.front.z - 3.5);
+    path.material = mat('pathm', p.tint.scale(0.5), 1.6);
+    bloom.addExcludedMesh(path);
+  }
+  const lampM = mat('lamp', new Color3(1, 0.85, 0.5), 1.2);
+  const poleM = mat('pole', new Color3(0.25, 0.2, 0.4), 0.2);
+  for (let q = 0; q < 12; q++) {
+    const a = (q / 12) * Math.PI * 2;
+    const x = Math.cos(a) * (ISLAND_R - 1.2);
+    const z = Math.sin(a) * (ISLAND_R - 1.2);
+    const pole = CreateCylinder(`pole${q}`, { diameter: 0.25, height: 3, tessellation: 6 }, scene);
+    pole.position.set(x, 1.5, z);
+    pole.material = poleM;
+    const lamp = CreateSphere(`lamp${q}`, { diameter: 0.9, segments: 6 }, scene);
+    lamp.position.set(x, 3.2, z);
+    lamp.material = lampM;
+  }
+  const leafM = mat('leaf', new Color3(0.2, 0.7, 0.5), 0.35);
+  const trunkM = mat('trunk', new Color3(0.45, 0.3, 0.25), 0.15);
+  [[-14, 6], [14, 6], [-12, 11], [12, 11], [-6, 15], [6, 15]].forEach(([x, z], q) => {
+    const trunk = CreateCylinder(`trunk${q}`, { diameter: 0.7, height: 2.6, tessellation: 7 }, scene);
+    trunk.position.set(x, 1.3, z);
+    trunk.material = trunkM;
+    const top = CreateSphere(`top${q}`, { diameter: 3 + hash(q), segments: 8 }, scene);
+    top.position.set(x, 3.8, z);
+    top.material = leafM;
+  });
+  const fountain = CreateCylinder('fountain', { diameter: 3.2, height: 0.6, tessellation: 24 }, scene);
+  fountain.position.set(0, 0.3, 3.5);
+  fountain.material = mat('fm', new Color3(0.3, 0.25, 0.5), 0.3);
+  const water = CreateSphere('water', { diameter: 1.4, segments: 10 }, scene);
+  water.position.set(0, 1.1, 3.5);
+  water.scaling.y = 1.6;
+  water.material = mat('wm', new Color3(0.3, 0.8, 1), 1.4);
+
   // Far away: floating crystals and a ring of tiny lights, for depth.
   const crystalM = mat('cr', new Color3(0.6, 0.5, 1), 0.9);
   const crystals: Mesh[] = [];
@@ -240,8 +288,33 @@ export function createPlaza(engine: AbstractEngine): Plaza {
   }
 
   // The bean.
+  const tag = (text: string, parent: TransformNode, hot: boolean): void => {
+    const t = new DynamicTexture('tag', { width: 256, height: 64 }, scene, true);
+    t.hasAlpha = true;
+    const g = t.getContext() as unknown as CanvasRenderingContext2D;
+    g.font = '800 34px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 8;
+    g.strokeStyle = 'rgba(7,6,26,0.9)';
+    g.strokeText(text, 128, 34);
+    g.fillStyle = hot ? '#b6ff3c' : '#ffffff';
+    g.fillText(text, 128, 34);
+    t.update();
+    const p = CreatePlane('tagp', { width: 4.6, height: 1.15 }, scene);
+    p.parent = parent;
+    p.position.y = 3.7;
+    p.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    const m = new StandardMaterial('tagm', scene);
+    m.diffuseTexture = t;
+    m.useAlphaFromDiffuseTexture = true;
+    m.emissiveColor = Color3.White();
+    m.disableLighting = true;
+    p.material = m;
+    bloom.addExcludedMesh(p);
+  };
   const player = new TransformNode('me', scene);
-  const bm = mat('me', Color3.FromHexString(BEAN_HEX[0]), 0.25);
+  const bm = mat('me', Color3.FromHexString(BEAN_HEX[opts.color >= 0 ? opts.color % BEAN_HEX.length : 0]), 0.25);
   const body = CreateCapsule('mebody', { height: 2.1, radius: 0.85, tessellation: 14, subdivisions: 2 }, scene);
   body.parent = player;
   body.position.y = 1.05;
@@ -259,9 +332,11 @@ export function createPlaza(engine: AbstractEngine): Plaza {
     p.material = dark;
   }
   player.position.set(0, 0, -6);
+  if (opts.name) tag(opts.name, player, true);
 
   // Other beans wander about: the island is not empty.
-  const npcs = [1, 3, 4, 6].map((ci, n) => {
+  const npcNames = opts.others.slice(0, 4);
+  const npcs = [1, 3, 4, 6].slice(0, Math.max(npcNames.length, 2)).map((ci, n) => {
     const node = new TransformNode(`npc${n}`, scene);
     const m = mat(`nm${n}`, Color3.FromHexString(BEAN_HEX[ci]), 0.25);
     const b = CreateCapsule(`nb${n}`, { height: 2.1, radius: 0.85, tessellation: 12, subdivisions: 1 }, scene);
@@ -279,6 +354,7 @@ export function createPlaza(engine: AbstractEngine): Plaza {
       q.material = dark;
     }
     node.scaling.setAll(0.9);
+    if (npcNames[n]) tag(npcNames[n], node, false);
     node.position.set(Math.cos(n * 1.9) * 8, 0, -2 + Math.sin(n * 1.9) * 5);
     return { node, hop: n * 2, tx: node.position.x, tz: node.position.z, slot: -1, n };
   });

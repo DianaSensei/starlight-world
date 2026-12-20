@@ -99,7 +99,7 @@ async function main(): Promise<void> {
     let stage: Stage | null = null;
     if (look === 'stage' || look === 'plaza') {
       if (look === 'plaza') {
-        const plaza = createPlaza(engine);
+        const plaza = createPlaza(engine, { color: store.profile.color, name: store.profile.name, others: store.recent.map((r) => r.name) });
         plaza.onNear = (g) => [...uiEl.querySelectorAll<HTMLElement>('.tile3')].find((t) => t.title === gameInfo(g).name)?.focus();
         plaza.onEnter = () => uiEl.querySelector<HTMLElement>('.bp__play')?.click();
         stage = plaza;
