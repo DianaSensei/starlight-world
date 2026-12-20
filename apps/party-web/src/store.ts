@@ -39,7 +39,7 @@ interface Saved {
   lastGame: string | null;
 }
 
-const DEFAULTS = (): Saved => ({ profile: { name: '', color: -1 }, settings: { quality: 'normal', showFps: true, look: 'neon', sound: true }, recent: [], lastGame: null });
+const DEFAULTS = (): Saved => ({ profile: { name: '', color: -1 }, settings: { quality: 'normal', showFps: true, look: 'plaza', sound: true }, recent: [], lastGame: null });
 
 /** Pixel ratio cap per quality level: the draw size is fixed by the player's choice, never changed automatically. */
 export const QUALITY_PIXEL_CAP: Record<Quality, number> = { low: 1, normal: 1.5, high: 2 };
