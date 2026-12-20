@@ -5,9 +5,11 @@ export interface Input {
   /** Wanted move along z, -1..1. */
   mz: number;
   shove: boolean;
+  /** A burst of speed the way you aim (has its own cooldown). */
+  dash: boolean;
 }
 
-export const NO_INPUT: Readonly<Input> = { mx: 0, mz: 0, shove: false };
+export const NO_INPUT: Readonly<Input> = { mx: 0, mz: 0, shove: false, dash: false };
 
 /** A power a body can hold for a while. 0 is none. */
 export const POWER_NONE = 0;
@@ -15,6 +17,23 @@ export const POWER_SPEED = 1;
 export const POWER_SHIELD = 2;
 export const POWER_MIGHTY = 3;
 export const POWER_COUNT = 3;
+
+/** A happening that changes the rules for a while in the middle of a round. 0 is none. */
+export const EVENT_NONE = 0;
+/** A steady wind pushes everyone one way. */
+export const EVENT_WIND = 1;
+/** Every star is worth double (the star game). */
+export const EVENT_GOLD = 2;
+/** The floor shakes loose much faster (collapse and sweep). */
+export const EVENT_QUAKE = 3;
+
+export interface ActiveEvent {
+  kind: number;
+  /** Ticks until it ends. */
+  left: number;
+  /** Wind direction, 0..7 in steps of 45° (see WIND_DIRS); 0 for the other kinds. */
+  dir: number;
+}
 
 /** A power-up lying on the floor. */
 export interface Item {
@@ -42,6 +61,8 @@ export interface Body {
   grounded: boolean;
   /** Ticks until the next shove is allowed. */
   shoveCooldown: number;
+  /** Ticks until the next dash is allowed. */
+  dashCooldown: number;
   /** Tick it went out, or -1 while alive. */
   outTick: number;
   /** Stars held (the star game); 0 elsewhere. */
@@ -98,6 +119,9 @@ export interface Round {
   placements: Placement[];
   /** How many bodies the round started with. */
   startCount: number;
+  /** What is happening now (kind EVENT_NONE between events), and the tick the next one starts. */
+  event: ActiveEvent;
+  nextEventTick: number;
 }
 
 export type RoundEvent =
@@ -109,4 +133,7 @@ export type RoundEvent =
   | { t: 'respawn'; id: string }
   | { t: 'pickup'; id: string; kind: number }
   | { t: 'powerEnd'; id: string }
+  | { t: 'dash'; id: string }
+  | { t: 'eventStart'; kind: number; dir: number }
+  | { t: 'eventEnd'; kind: number }
   | { t: 'end' };

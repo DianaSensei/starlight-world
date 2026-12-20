@@ -229,6 +229,11 @@ body:is([data-look='stage'], [data-look='plaza']) .hints { animation: hints-away
 
 /* ---- Power held (HUD) ---- */
 .hud__power { position: absolute; left: 50%; bottom: 74px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--pc, var(--accent)); border-radius: 999px; background: rgba(7, 6, 26, 0.72); box-shadow: 0 0 22px color-mix(in srgb, var(--pc, #28e7ff) 55%, transparent); animation: swap-in 0.3s both; pointer-events: none; }
+.hud__event { position: absolute; left: 50%; top: 64px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 8px 18px; border: 1px solid var(--ec, #fff); border-radius: 999px; background: rgba(7, 6, 26, 0.72); box-shadow: 0 0 24px color-mix(in srgb, var(--ec, #fff) 55%, transparent); animation: swap-in 0.3s both; pointer-events: none; }
+.hud__eventicon { font-size: 22px; }
+.hud__eventname { font-family: var(--display); font-style: italic; text-transform: uppercase; color: #fff; }
+.hud__eventbar { width: 90px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+.hud__eventfill { height: 100%; background: var(--ec, #fff); }
 .hud__powericon { font-size: 22px; }
 .hud__powername { font-family: var(--display); font-style: italic; text-transform: uppercase; color: #fff; }
 .hud__powerbar { width: 90px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }

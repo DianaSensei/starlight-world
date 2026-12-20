@@ -1,4 +1,4 @@
-import { powerTicks, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
+import { DASH_COOLDOWN_TICKS, EVENT_DURATION_TICKS, powerTicks, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
 import { FixedStep } from './fixedStep';
 import { BEAN_HEX } from './palette';
 import { gameInfo, resultRows, resultTitle, type PlayerView, type RoundView } from './games';
@@ -128,12 +128,17 @@ export class LocalGame implements Playable {
         score: b.score,
         power: b.power,
         powerLeft: b.powerLeft,
+        dashCooldown: b.dashCooldown,
       };
     });
   }
 
   get stars(): Round['stars'] {
     return this.round.stars;
+  }
+
+  get event(): Round['event'] {
+    return this.round.event;
   }
 
   get items(): Round['items'] {
@@ -236,6 +241,8 @@ export class LocalGame implements Playable {
       board: def.board(v),
       banner: def.banner(v),
       shoveReady: me ? 1 - me.shoveCooldown / SHOVE_COOLDOWN_TICKS : 1,
+      dashReady: me ? 1 - me.dashCooldown / DASH_COOLDOWN_TICKS : 1,
+      event: { kind: this.round.event.kind, frac: this.round.event.left / EVENT_DURATION_TICKS, dir: this.round.event.dir },
       power: me?.power ?? 0,
       powerFrac: me ? me.powerLeft / powerTicks(me.power) : 0,
       hint: def.hint,

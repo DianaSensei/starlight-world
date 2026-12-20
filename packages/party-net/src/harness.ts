@@ -23,12 +23,12 @@ export function wanderScript(seed: number): Script {
     const r = me ? Math.hypot(me.x, me.z) : 0;
     if (me && r > 5.5) {
       // Near the edge: head for the middle.
-      cur = { mx: -me.x / r, mz: -me.z / r, shove: false };
+      cur = { mx: -me.x / r, mz: -me.z / r, shove: false, dash: false };
       until = ms + 300;
     } else if (ms >= until) {
       until = ms + 200 + rand() * 400;
       const a = rand() * Math.PI * 2;
-      cur = { mx: Math.sin(a), mz: Math.cos(a), shove: false };
+      cur = { mx: Math.sin(a), mz: Math.cos(a), shove: false, dash: false };
     }
     return { ...cur, shove: rand() < 0.04 };
   };

@@ -108,6 +108,7 @@ describe('tiles', () => {
   });
   it('forces collapse after FORCE_START_TICKS, on an edge tile', () => {
     const r = createRound(7, ['a', 'b']);
+    r.nextEventTick = Infinity; // no quake: only the forced collapse takes floor away
     // Park both players on the middle tile, which is kept solid, so only the forced collapse takes floor away.
     for (const b of r.bodies) {
       b.x = b.id === 'a' ? -0.3 : 0.3;
@@ -158,6 +159,7 @@ describe('falling and winning', () => {
   });
   it('ends by itself at the time limit with every survivor sharing first place', () => {
     const r = createRound(1, ['a', 'b']);
+    r.nextEventTick = Infinity;
     runSolid(r, ROUND_LIMIT_TICKS + 5);
     expect(r.phase).toBe('over');
     expect(r.tick).toBe(ROUND_LIMIT_TICKS);

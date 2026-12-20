@@ -39,6 +39,26 @@ export const SHOVE_IMPULSE = 9;
 /** Ticks before the same body can shove again. */
 export const SHOVE_COOLDOWN_TICKS = secondsToTicks(1.0);
 
+// Dash
+/** Speed right after a dash, m/s (the top run speed is lower, so it wears off in a moment). */
+export const DASH_SPEED = 14;
+/** Ticks before the same body can dash again. */
+export const DASH_COOLDOWN_TICKS = secondsToTicks(2.5);
+
+// Mid-round events
+/** The first event starts this many ticks in... */
+export const EVENT_FIRST_TICKS = secondsToTicks(12);
+/** ...lasts this long... */
+export const EVENT_DURATION_TICKS = secondsToTicks(8);
+/** ...and the next comes this long after it ended. */
+export const EVENT_GAP_TICKS = secondsToTicks(12);
+/** Wind carries a body on the floor along at this speed, m/s (on top of how it runs). */
+export const WIND_SPEED = 2.6;
+/** Stars are worth this many during a gold event. */
+export const GOLD_STAR_VALUE = 2;
+/** During a quake one more tile falls this often. */
+export const QUAKE_INTERVAL_TICKS = secondsToTicks(1.2);
+
 // Arena
 /** Edge of one floor tile, m. */
 export const TILE_SIZE = 2;

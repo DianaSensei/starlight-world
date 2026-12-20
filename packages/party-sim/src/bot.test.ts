@@ -70,9 +70,9 @@ describe('bots', () => {
     const r = createRound(1, ['a', 'b']);
     const bot = createBot('a', 1);
     r.bodies[0].alive = false;
-    expect(bot.think(r)).toEqual({ mx: 0, mz: 0, shove: false });
+    expect(bot.think(r)).toEqual({ mx: 0, mz: 0, shove: false, dash: false });
     r.bodies[0].alive = true;
     r.bodies[0].grounded = false;
-    expect(bot.think(r)).toEqual({ mx: 0, mz: 0, shove: false });
+    expect(bot.think(r)).toEqual({ mx: 0, mz: 0, shove: false, dash: false });
   });
 });

@@ -99,6 +99,10 @@
 .hud__shove { width: 220px; height: 12px; border-radius: 8px; background: rgba(29, 43, 77, 0.55); overflow: hidden; }
 .hud__shovefill { height: 100%; background: #ffd34d; }
 .hud__shovefill.ready { background: #4cd964; }
+.hud__bars { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.hud__dash { width: 150px; height: 7px; border-radius: 6px; background: rgba(29, 43, 77, 0.55); overflow: hidden; }
+.hud__dashfill { height: 100%; background: #6cc8ff; }
+.hud__dashfill.ready { background: #b6f0ff; }
 .hud__hint { font-size: 14px; opacity: 0.92; }
 
 /* Results */

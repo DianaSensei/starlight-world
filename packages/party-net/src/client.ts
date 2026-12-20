@@ -1,9 +1,11 @@
 import {
   buildTiles,
+  EVENT_WIND,
   moveBody,
   sanitizeInput,
   standingOn,
   TICK_HZ,
+  WIND_DIRS,
   wrapAngle,
   type Body,
   type GameId,
@@ -62,6 +64,8 @@ export interface RenderBody {
   /** The power held (POWER_*) and ticks left on it. */
   power: number;
   powerLeft: number;
+  /** Ticks until the next dash. */
+  dashCooldown: number;
 }
 
 export interface RenderState {
@@ -86,6 +90,8 @@ export interface RenderState {
   stars: Star[];
   /** Power-ups on the floor. */
   items: Item[];
+  /** The event going on: kind (0 none), ticks left, wind direction. */
+  event: { kind: number; left: number; dir: number };
   /** Round tick as the server will see it when what this client does now arrives (for drawing the sweeper bars fairly). */
   roundTick: number;
 }
@@ -104,6 +110,7 @@ interface SnapBody {
   score: number;
   power: number;
   pl: number;
+  dc: number;
 }
 
 interface Snap {
@@ -114,6 +121,8 @@ interface Snap {
   rt: number;
   stars: Star[];
   items: Item[];
+  /** The event going on: kind, ticks left, wind direction. */
+  rev: number[];
   left: number;
   ack: number;
   roster: RosterEntry[];
@@ -134,9 +143,9 @@ const MAX_DELAY_TICKS = 8;
 const PENDING_MAX = 180;
 const SYNC_WINDOW = 40;
 
-const decodeBody = (w: WireBody): SnapBody => ({ x: w[1], y: w[2], z: w[3], vx: w[4], vy: w[5], vz: w[6], facing: w[7], alive: (w[8] & 1) !== 0, grounded: (w[8] & 2) !== 0, cd: w[9], score: w[10], power: w[11], pl: w[12] });
+const decodeBody = (w: WireBody): SnapBody => ({ x: w[1], y: w[2], z: w[3], vx: w[4], vy: w[5], vz: w[6], facing: w[7], alive: (w[8] & 1) !== 0, grounded: (w[8] & 2) !== 0, cd: w[9], score: w[10], power: w[11], pl: w[12], dc: w[13] });
 
-const toBody = (id: string, s: SnapBody): Body => ({ id, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, facing: s.facing, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, outTick: -1, score: s.score, power: s.power, powerLeft: s.pl });
+const toBody = (id: string, s: SnapBody): Body => ({ id, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, facing: s.facing, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, outTick: -1, score: s.score, power: s.power, powerLeft: s.pl, dashCooldown: s.dc });
 
 /**
  * The client side of a party: talks the protocol, predicts its own body, blends everyone else's snapshots into smooth
@@ -312,7 +321,7 @@ export class PartyClient {
     for (let k = 0; k < m.stars.length; k += 2) stars.push({ x: m.stars[k], z: m.stars[k + 1] });
     const items: Item[] = [];
     for (let k = 0; k < m.items.length; k += 3) items.push({ kind: m.items[k], x: m.items[k + 1], z: m.items[k + 2] });
-    const snap: Snap = { tick: m.tick, recvAt: now, phase: m.phase, game: m.game, rt: m.rt, stars, items, left: m.left, ack: m.ack, roster: m.roster, order, bodies, tiles: this.tiles.map((t) => ({ ...t })), place: m.place ?? [] };
+    const snap: Snap = { tick: m.tick, recvAt: now, phase: m.phase, game: m.game, rt: m.rt, stars, items, rev: m.rev, left: m.left, ack: m.ack, roster: m.roster, order, bodies, tiles: this.tiles.map((t) => ({ ...t })), place: m.place ?? [] };
     this.snaps.push(snap);
     if (this.snaps.length > 32) this.snaps.shift();
     this.events.push(...m.ev);
@@ -361,9 +370,11 @@ export class PartyClient {
     } else this.err = { x: 0, z: 0 };
   }
 
-  private predictStep(b: Body, i: Pick<Input, 'mx' | 'mz' | 'shove'>): void {
+  private predictStep(b: Body, i: Pick<Input, 'mx' | 'mz' | 'shove' | 'dash'>): void {
     b.grounded = standingOn(this.tiles, b) >= 0;
-    moveBody(b, sanitizeInput(i));
+    const rev = this.snaps[this.snaps.length - 1]?.rev;
+    const wind = rev && rev[0] === EVENT_WIND ? WIND_DIRS[rev[2]] : undefined;
+    moveBody(b, sanitizeInput(i), wind ? { x: wind[0], z: wind[1] } : undefined);
   }
 
   // ---- the frame -----------------------------------------------------------------------------------------------
@@ -406,7 +417,7 @@ export class PartyClient {
   private clientTick(input: Input): void {
     if (this.away || this.spectator()) return;
     const clean = sanitizeInput(input);
-    const entry: WireInput = { seq: this.seq++, mx: clean.mx, mz: clean.mz, shove: clean.shove };
+    const entry: WireInput = { seq: this.seq++, mx: clean.mx, mz: clean.mz, shove: clean.shove, dash: clean.dash };
     this.pending.push(entry);
     if (this.pending.length > PENDING_MAX) this.pending.shift();
     const last = this.snaps[this.snaps.length - 1];
@@ -447,7 +458,7 @@ export class PartyClient {
     const now = this.opts.now();
     const est = this.serverTickAt(now);
     const last = this.snaps[this.snaps.length - 1];
-    const empty: RenderState = { status: this.status, me: this.me, spectator: this.spectator(), phase: 'lobby', leftTicks: 0, bodies: [], tiles: this.tiles, roster: [], placements: [], rttMs: this.rtt, serverTick: est, game: 'collapse', host: false, stars: [], items: [], roundTick: 0 };
+    const empty: RenderState = { status: this.status, me: this.me, spectator: this.spectator(), phase: 'lobby', leftTicks: 0, bodies: [], tiles: this.tiles, roster: [], placements: [], rttMs: this.rtt, serverTick: est, game: 'collapse', host: false, stars: [], items: [], event: { kind: 0, left: 0, dir: 0 }, roundTick: 0 };
     if (!last) return empty;
     const renderTick = est - this.interpDelayTicks;
     const names = new Map(last.roster.map((r) => [r.id, r.name]));
@@ -457,7 +468,7 @@ export class PartyClient {
       const mine = id === this.me;
       if (mine && this.predicted) {
         const p = this.predicted;
-        bodies.push({ id, name: names.get(id) ?? id, x: p.x + this.err.x, y: p.y, z: p.z + this.err.z, vx: p.vx, vz: p.vz, facing: p.facing, alive: p.alive, grounded: p.grounded, shoveCooldown: last.bodies.get(id)?.cd ?? 0, color: colors.get(id) ?? 0, mine, score: last.bodies.get(id)?.score ?? 0, power: last.bodies.get(id)?.power ?? 0, powerLeft: last.bodies.get(id)?.pl ?? 0 });
+        bodies.push({ id, name: names.get(id) ?? id, x: p.x + this.err.x, y: p.y, z: p.z + this.err.z, vx: p.vx, vz: p.vz, facing: p.facing, alive: p.alive, grounded: p.grounded, shoveCooldown: last.bodies.get(id)?.cd ?? 0, color: colors.get(id) ?? 0, mine, score: last.bodies.get(id)?.score ?? 0, power: last.bodies.get(id)?.power ?? 0, powerLeft: last.bodies.get(id)?.pl ?? 0, dashCooldown: p.dashCooldown });
         continue;
       }
       bodies.push(this.blend(id, renderTick, names.get(id) ?? id, mine, colors.get(id) ?? 0));
@@ -469,6 +480,7 @@ export class PartyClient {
       host: last.roster.find((r) => r.id === this.me)?.host ?? false,
       stars: last.stars,
       items: last.items,
+      event: { kind: last.rev[0], left: last.rev[1], dir: last.rev[2] },
       roundTick: last.phase === 'playing' ? last.rt + Math.max(0, est + this.rtt / 2 / this.tickMs - last.tick) : last.rt,
       leftTicks: Math.max(0, last.left - Math.max(0, Math.floor(est - last.tick))),
       bodies,
@@ -488,7 +500,7 @@ export class PartyClient {
       if (s.tick <= renderTick) a = { tick: s.tick, b: sb };
       else if (!b) b = { tick: s.tick, b: sb };
     }
-    const mk = (x: number, y: number, z: number, f: number, s: SnapBody): RenderBody => ({ id, name, x, y, z, vx: s.vx, vz: s.vz, facing: f, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, color, mine, score: s.score, power: s.power, powerLeft: s.pl });
+    const mk = (x: number, y: number, z: number, f: number, s: SnapBody): RenderBody => ({ id, name, x, y, z, vx: s.vx, vz: s.vz, facing: f, alive: s.alive, grounded: s.grounded, shoveCooldown: s.cd, color, mine, score: s.score, power: s.power, powerLeft: s.pl, dashCooldown: s.dc });
     if (a && b) {
       const k = (renderTick - a.tick) / (b.tick - a.tick);
       return mk(a.b.x + (b.b.x - a.b.x) * k, a.b.y + (b.b.y - a.b.y) * k, a.b.z + (b.b.z - a.b.z) * k, wrapAngle(a.b.facing + wrapAngle(b.b.facing - a.b.facing) * k), b.b);

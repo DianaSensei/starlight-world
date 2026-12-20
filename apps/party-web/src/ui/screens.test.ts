@@ -22,7 +22,7 @@ const hubState = (o: Partial<HubState> = {}): HubState => ({
 const hudState = (o: Partial<HudState> = {}): HudState => ({
   game: 'stars', phase: 'playing', countdown: 0, title: 'Còn lại 30 s', boardTitle: 'Sao',
   board: [{ name: 'An', value: '3', mine: true, out: false }, { name: 'Bo', value: '1', mine: false, out: true }],
-  banner: '', shoveReady: 0.5, hint: 'nhặt sao', status: 'online', pingMs: null, spectating: false, ...o,
+  banner: '', shoveReady: 0.5, dashReady: 1, event: { kind: 0, frac: 0, dir: 0 }, hint: 'nhặt sao', status: 'online', pingMs: null, spectating: false, ...o,
 });
 
 const resultsState = (o: Partial<ResultsState> = {}): ResultsState => ({
@@ -162,6 +162,15 @@ describe('HudScreen', () => {
     expect((s.el.querySelector('.hud__shovefill') as HTMLElement).style.width).toBe('50%');
     s.render(hudState({ shoveReady: 1 }), 60);
     expect(s.el.querySelector('.hud__shovefill.ready')).not.toBeNull();
+  });
+
+  it('names the event going on, with the wind direction, and hides it when none', () => {
+    const s = new HudScreen(() => {});
+    s.render(hudState({ event: { kind: 1, frac: 0.5, dir: 2 } }), 60);
+    expect(s.el.querySelector<HTMLElement>('.hud__event')!.style.display).toBe('');
+    expect(s.el.querySelector('.hud__event')!.textContent).toContain('Gió thổi');
+    s.render(hudState({ event: { kind: 0, frac: 0, dir: 0 } }), 60);
+    expect(s.el.querySelector<HTMLElement>('.hud__event')!.style.display).toBe('none');
   });
 
   it('counts down with a big number and hides the scoreboard', () => {

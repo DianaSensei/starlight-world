@@ -24,6 +24,15 @@ export interface DrawBody {
   /** The power held (POWER_* in party-sim, 0 none) and ticks left on it. */
   power: number;
   powerLeft: number;
+  /** Ticks until the next dash. */
+  dashCooldown: number;
+}
+
+/** What is happening in the round now: kind (EVENT_* in party-sim, 0 none), ticks left, wind direction 0..7. */
+export interface LiveEvent {
+  kind: number;
+  left: number;
+  dir: number;
 }
 
 /** Which screen to show. The 3D arena is always behind it. */
@@ -79,8 +88,11 @@ export interface HudState {
   board: BoardRow[];
   /** A line over the screen for this player, or ''. */
   banner: string;
-  /** 0..1, how recharged the shove is. */
+  /** 0..1, how recharged the shove is, and the dash. */
   shoveReady: number;
+  dashReady: number;
+  /** The mid-round event going on (kind 0: none) and how much of it is left, 0..1. */
+  event: { kind: number; frac: number; dir: number };
   /** The power this player holds (0 none) and how much of it is left, 0..1. */
   power: number;
   powerFrac: number;
@@ -111,6 +123,8 @@ export interface Playable {
   readonly stars: readonly Star[];
   /** Power-ups on the floor. */
   readonly items: readonly Item[];
+  /** The mid-round event going on. */
+  readonly event: LiveEvent;
   /** Round tick for drawing the sweeper bars (fractional). */
   readonly roundTick: number;
   readonly screen: Screen;

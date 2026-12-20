@@ -2,6 +2,12 @@ import { buildTiles, tileCenterX, tileCenterZ, tileIndex, tileIndexAt } from './
 import { sanitizeInput, steerBody, wrapAngle } from './body';
 import {
   BODY_RADIUS,
+  EVENT_DURATION_TICKS,
+  EVENT_FIRST_TICKS,
+  EVENT_GAP_TICKS,
+  GOLD_STAR_VALUE,
+  QUAKE_INTERVAL_TICKS,
+  WIND_SPEED,
   BODY_RESTITUTION,
   DT,
   ELIMINATION_Y,
@@ -43,8 +49,9 @@ import {
   TILE_DWELL_TICKS,
   TILE_SHAKE_TICKS,
 } from './constants';
+import { tryDash, WIND_DIRS } from './body';
 import { nextRandom } from './rng';
-import { NO_INPUT, POWER_COUNT, POWER_MIGHTY, POWER_NONE, POWER_SHIELD, POWER_SPEED, type Body, type GameId, type Input, type Placement, type Round, type RoundEvent, type Tile } from './types';
+import { EVENT_GOLD, EVENT_NONE, EVENT_QUAKE, EVENT_WIND, NO_INPUT, POWER_COUNT, POWER_MIGHTY, POWER_NONE, POWER_SHIELD, POWER_SPEED, type Body, type GameId, type Input, type Placement, type Round, type RoundEvent, type Tile } from './types';
 
 export interface StepOptions {
   /** Where `shooter` saw `target` when it shoved (lag compensation). Undefined: use where the target is. */
@@ -60,9 +67,9 @@ export function createRound(seed: number, ids: readonly string[], game: GameId =
     const a = (Math.PI * 2 * k) / n;
     const x = SPAWN_RADIUS * Math.sin(a);
     const z = SPAWN_RADIUS * Math.cos(a);
-    return { id, x, y: 0, z, vx: 0, vy: 0, vz: 0, facing: Math.atan2(-x, -z), alive: true, grounded: true, shoveCooldown: 0, outTick: -1, score: 0, power: POWER_NONE, powerLeft: 0 };
+    return { id, x, y: 0, z, vx: 0, vy: 0, vz: 0, facing: Math.atan2(-x, -z), alive: true, grounded: true, shoveCooldown: 0, dashCooldown: 0, outTick: -1, score: 0, power: POWER_NONE, powerLeft: 0 };
   });
-  const r: Round = { game, seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles: buildTiles(), stars: [], items: [], placements: [], startCount: n };
+  const r: Round = { game, seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles: buildTiles(), stars: [], items: [], placements: [], startCount: n, event: { kind: EVENT_NONE, left: 0, dir: 0 }, nextEventTick: EVENT_FIRST_TICKS };
   if (game === 'stars') for (let k = 0; k < STAR_START; k++) spawnStar(r);
   return r;
 }
@@ -76,6 +83,7 @@ export function cloneRound(r: Round): Round {
     stars: r.stars.map((t) => ({ ...t })),
     items: r.items.map((t) => ({ ...t })),
     placements: r.placements.map((p) => ({ ...p })),
+    event: { ...r.event },
   };
 }
 
@@ -295,14 +303,24 @@ export function standingOn(tiles: readonly Tile[], b: Pick<Body, 'x' | 'y' | 'z'
  * whether it stands on a tile. Shoves and collisions with other bodies are the round's job; a client uses this alone to
  * predict its own body.
  */
-export function moveBody(b: Body, input: Input): void {
-  if (b.grounded) steerBody(b, input);
+export function moveBody(b: Body, input: Input, wind?: { x: number; z: number }): boolean {
+  let dashed = false;
+  if (b.grounded) {
+    dashed = tryDash(b, input);
+    if (!dashed) steerBody(b, input);
+  }
   else {
     b.vy -= GRAVITY * DT;
     b.y += b.vy * DT;
   }
   b.x += b.vx * DT;
   b.z += b.vz * DT;
+  // Wind carries a body on the floor along without touching its velocity, so running into it still feels like running.
+  if (wind && b.grounded) {
+    b.x += wind.x * WIND_SPEED * DT;
+    b.z += wind.z * WIND_SPEED * DT;
+  }
+  return dashed;
 }
 
 /** Back on the ring spot this body started on, standing still. */
@@ -325,11 +343,44 @@ function starsRules(r: Round, events: RoundEvent[]): void {
       const s = r.stars[k];
       if (Math.hypot(s.x - b.x, s.z - b.z) > STAR_PICK_RADIUS) continue;
       r.stars.splice(k, 1);
-      b.score++;
+      b.score += r.event.kind === EVENT_GOLD ? GOLD_STAR_VALUE : 1;
       events.push({ t: 'star', id: b.id, x: s.x, z: s.z });
     }
   }
   if (r.tick % STAR_SPAWN_TICKS === 0 && r.stars.length < STAR_MAX) spawnStar(r);
+}
+
+/** The wind now, or undefined when none blows. */
+function windOf(r: Round): { x: number; z: number } | undefined {
+  if (r.event.kind !== EVENT_WIND) return undefined;
+  const d = WIND_DIRS[r.event.dir] ?? WIND_DIRS[0];
+  return { x: d[0], z: d[1] };
+}
+
+/** Which events a game can have. */
+function eventsFor(game: GameId): number[] {
+  return game === 'stars' ? [EVENT_WIND, EVENT_GOLD] : [EVENT_WIND, EVENT_QUAKE];
+}
+
+/** Events come and go on a schedule fixed by the seed: first one early, then one after each quiet gap. */
+function eventRules(r: Round, events: RoundEvent[]): void {
+  const e = r.event;
+  if (e.kind !== EVENT_NONE) {
+    if (e.kind === EVENT_QUAKE && r.tick % QUAKE_INTERVAL_TICKS === 0) forceCollapse(r, events);
+    if (--e.left <= 0) {
+      events.push({ t: 'eventEnd', kind: e.kind });
+      e.kind = EVENT_NONE;
+      e.left = 0;
+      r.nextEventTick = r.tick + EVENT_GAP_TICKS;
+    }
+    return;
+  }
+  if (r.tick < r.nextEventTick) return;
+  const kinds = eventsFor(r.game);
+  e.kind = kinds[Math.floor(random(r) * kinds.length)];
+  e.left = EVENT_DURATION_TICKS;
+  e.dir = e.kind === EVENT_WIND ? Math.floor(random(r) * WIND_DIRS.length) : 0;
+  events.push({ t: 'eventStart', kind: e.kind, dir: e.dir });
 }
 
 function finish(r: Round, events: RoundEvent[]): void {
@@ -364,8 +415,9 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
   resolveShoves(r, ins, events, opts);
   if (r.game === 'sweep') knockBySweepers(r);
 
+  const wind = windOf(r);
   r.bodies.forEach((b, k) => {
-    if (b.alive) moveBody(b, ins[k]);
+    if (b.alive && moveBody(b, ins[k], wind)) events.push({ t: 'dash', id: b.id });
   });
   collideBodies(r);
 
@@ -397,6 +449,7 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
     if (r.tick >= SWEEP_FORCE_START_TICKS && (r.tick - SWEEP_FORCE_START_TICKS) % SWEEP_FORCE_INTERVAL_TICKS === 0) forceCollapse(r, events);
   }
 
+  eventRules(r, events);
   itemRules(r, events);
   if (r.game === 'stars') starsRules(r, events);
   for (const b of r.bodies) {

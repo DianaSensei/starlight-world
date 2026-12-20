@@ -4,18 +4,18 @@ import type { Playable } from './playable';
 /** A wandering "player" for filming: holds a direction for a moment, heads back to the middle near the rim, shoves now and then. */
 export function wanderInput(game: Playable): () => Input {
   let until = 0;
-  let cur: Input = { mx: 0, mz: 0, shove: false };
+  let cur: Input = { mx: 0, mz: 0, shove: false, dash: false };
   return () => {
     const me = game.bodies.find((b) => b.mine);
     const r = me ? Math.hypot(me.x, me.z) : 0;
     const now = performance.now();
     if (me && r > 5.5) {
-      cur = { mx: -me.x / r, mz: -me.z / r, shove: false };
+      cur = { mx: -me.x / r, mz: -me.z / r, shove: false, dash: false };
       until = now + 300;
     } else if (now >= until) {
       until = now + 200 + Math.random() * 400;
       const a = Math.random() * Math.PI * 2;
-      cur = { mx: Math.sin(a), mz: Math.cos(a), shove: false };
+      cur = { mx: Math.sin(a), mz: Math.cos(a), shove: false, dash: false };
     }
     return { ...cur, shove: Math.random() < 0.04 };
   };

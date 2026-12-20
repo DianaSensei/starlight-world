@@ -7,7 +7,7 @@ import { Harness, wanderScript, type Slot } from '@starlight/party-net';
  */
 export function createLoopback(opts: { name: string; rttMs: number; bots: number; seed: number }) {
   const h = new Harness({ seed: opts.seed });
-  let read: () => Input = () => ({ mx: 0, mz: 0, shove: false });
+  let read: () => Input = () => ({ mx: 0, mz: 0, shove: false, dash: false });
   const human = h.addClient(opts.name, { latencyMs: opts.rttMs / 2, jitterMs: Math.max(1, opts.rttMs * 0.08) }, () => read());
   const bots: Slot[] = [];
   // The computer players join after the human, so the human is the host and may choose the game.

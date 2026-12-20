@@ -1,7 +1,7 @@
-import { powerTicks, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, TICK_HZ, type GameId, type Input, type Item, type RoundEvent, type Star, type Tile } from '@starlight/party-sim';
+import { DASH_COOLDOWN_TICKS, EVENT_DURATION_TICKS, powerTicks, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, TICK_HZ, type GameId, type Input, type Item, type RoundEvent, type Star, type Tile } from '@starlight/party-sim';
 import type { PartyClient, RenderState } from '@starlight/party-net';
 import { gameInfo, resultRows, resultTitle, type PlayerView, type RoundView } from './games';
-import type { DrawBody, HubState, HudState, Playable, PlayerRow, ResultsState, Screen } from './playable';
+import type { DrawBody, HubState, HudState, LiveEvent, Playable, PlayerRow, ResultsState, Screen } from './playable';
 
 export interface OnlineOptions {
   /** Shown in the hub so players can tell each other which room to join. */
@@ -41,6 +41,10 @@ export class OnlineGame implements Playable {
 
   get stars(): readonly Star[] {
     return this.state.stars;
+  }
+
+  get event(): LiveEvent {
+    return this.state.event;
   }
 
   get items(): readonly Item[] {
@@ -187,6 +191,8 @@ export class OnlineGame implements Playable {
       board: def.board(v),
       banner: def.banner(v),
       shoveReady: me ? 1 - me.shoveCooldown / SHOVE_COOLDOWN_TICKS : 1,
+      dashReady: me ? 1 - me.dashCooldown / DASH_COOLDOWN_TICKS : 1,
+      event: { kind: s.event.kind, frac: s.event.left / EVENT_DURATION_TICKS, dir: s.event.dir },
       power: me?.power ?? 0,
       powerFrac: me ? me.powerLeft / powerTicks(me.power) : 0,
       hint: def.hint,

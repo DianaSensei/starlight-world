@@ -1,4 +1,4 @@
-import { ACCEL, DT, FACE_MIN_SPEED, FRICTION, MAX_SPEED, SPEED_POWER_FACTOR, TURN_RATE } from './constants';
+import { ACCEL, DASH_COOLDOWN_TICKS, DASH_SPEED, DT, FACE_MIN_SPEED, FRICTION, MAX_SPEED, SPEED_POWER_FACTOR, TURN_RATE } from './constants';
 import { POWER_SPEED, type Body, type Input } from './types';
 
 /** Makes an untrusted input safe: finite numbers, move length at most 1, shove a real boolean. */
@@ -11,7 +11,7 @@ export function sanitizeInput(raw: Partial<Input> | undefined): Input {
     mx /= len;
     mz /= len;
   }
-  return { mx, mz, shove: raw?.shove === true };
+  return { mx, mz, shove: raw?.shove === true, dash: raw?.dash === true };
 }
 
 /** An angle brought into -PI..PI. */
@@ -26,6 +26,33 @@ export function turnToward(facing: number, target: number): number {
   const d = wrapAngle(target - facing);
   const step = TURN_RATE * DT;
   return wrapAngle(facing + Math.max(-step, Math.min(step, d)));
+}
+
+/** The 8 wind directions, 45° apart (index = Round.event.dir). */
+export const WIND_DIRS: readonly (readonly [number, number])[] = [
+  [0, 1],
+  [0.7071, 0.7071],
+  [1, 0],
+  [0.7071, -0.7071],
+  [0, -1],
+  [-0.7071, -0.7071],
+  [-1, 0],
+  [-0.7071, 0.7071],
+];
+
+/**
+ * A dash, if one is wanted and allowed: the velocity jumps to DASH_SPEED the way the move keys point (else the way the
+ * body faces) and the cooldown starts. Returns whether it happened. Counts the cooldown down either way.
+ */
+export function tryDash(b: Body, input: Input): boolean {
+  if (b.dashCooldown > 0) b.dashCooldown--;
+  if (!input.dash || b.dashCooldown > 0) return false;
+  const aim = input.mx !== 0 || input.mz !== 0 ? Math.atan2(input.mx, input.mz) : b.facing;
+  b.vx = Math.sin(aim) * DASH_SPEED;
+  b.vz = Math.cos(aim) * DASH_SPEED;
+  b.facing = aim;
+  b.dashCooldown = DASH_COOLDOWN_TICKS;
+  return true;
 }
 
 /**

@@ -216,6 +216,7 @@ export class PartyRoom {
       while (p.queue.length > INPUT_QUEUE_MAX * 2) {
         const dropped = p.queue.shift()!;
         if (dropped.shove && p.queue[0]) p.queue[0].shove = true;
+        if (dropped.dash && p.queue[0]) p.queue[0].dash = true;
       }
     }
   }
@@ -353,19 +354,22 @@ export class PartyRoom {
     const q = p.queue;
     if (q.length > INPUT_QUEUE_MAX) {
       let shove = false;
+      let dash = false;
       while (q.length > INPUT_CATCHUP_TO) {
         const old = q.shift()!; // always take it out: `shove || q.shift()` would stop emptying once shove is true
         if (old.shove) shove = true;
+        if (old.dash) dash = true;
         this.stats.inputsMerged++;
       }
       if (shove) q[0].shove = true;
+      if (dash) q[0].dash = true;
     }
     if (!p.primed && q.length >= INPUT_BUFFER) p.primed = true;
     if (p.primed && q.length > 0) {
       const e = q.shift()!;
       p.ack = e.seq;
       p.starve = 0;
-      p.lastInput = { mx: e.mx, mz: e.mz, shove: e.shove };
+      p.lastInput = { mx: e.mx, mz: e.mz, shove: e.shove, dash: e.dash };
       this.stats.inputsUsed++;
       return p.lastInput;
     }
@@ -375,7 +379,7 @@ export class PartyRoom {
       p.primed = false;
       return NO_INPUT;
     }
-    return { ...p.lastInput, shove: false };
+    return { ...p.lastInput, shove: false, dash: false };
   }
 
   private tickPlaying(): void {
@@ -465,7 +469,7 @@ export class PartyRoom {
   private snapshotBase(): Extract<ServerMessage, { t: 'snap' }> {
     const r = this.round;
     const bodies: WireBody[] = r
-      ? r.bodies.map((b) => [b.id, mm(b.x), mm(b.y), mm(b.z), mm(b.vx), mm(b.vy), mm(b.vz), mm(b.facing), (b.alive ? 1 : 0) | (b.grounded ? 2 : 0), b.shoveCooldown, b.score, b.power, b.powerLeft])
+      ? r.bodies.map((b) => [b.id, mm(b.x), mm(b.y), mm(b.z), mm(b.vx), mm(b.vy), mm(b.vz), mm(b.facing), (b.alive ? 1 : 0) | (b.grounded ? 2 : 0), b.shoveCooldown, b.score, b.power, b.powerLeft, b.dashCooldown])
       : [];
     const tiles: number[] = [];
     if (r) for (const t of r.tiles) tiles.push(t.state === 'solid' ? 0 : t.state === 'shaking' ? 1 : 2, t.state === 'shaking' ? t.timer : t.state === 'solid' ? t.dwell : 0);
@@ -473,7 +477,7 @@ export class PartyRoom {
     if (r) for (const st of r.stars) stars.push(mm(st.x), mm(st.z));
     const items: number[] = [];
     if (r) for (const it of r.items) items.push(it.kind, mm(it.x), mm(it.z));
-    const msg: Extract<ServerMessage, { t: 'snap' }> = { t: 'snap', tick: this.tickNo, phase: this.phase, game: this.game, rt: r ? r.tick : 0, stars, items, left: this.left, ack: 0, roster: this.roster(), bodies, tiles, ev: this.pending };
+    const msg: Extract<ServerMessage, { t: 'snap' }> = { t: 'snap', tick: this.tickNo, phase: this.phase, game: this.game, rt: r ? r.tick : 0, stars, items, rev: r ? [r.event.kind, r.event.left, r.event.dir] : [0, 0, 0], left: this.left, ack: 0, roster: this.roster(), bodies, tiles, ev: this.pending };
     if (this.phase === 'results') msg.place = this.placements;
     return msg;
   }

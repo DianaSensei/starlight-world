@@ -14,7 +14,7 @@ export interface Bot {
   think(round: Round): Input;
 }
 
-const NO_KEYS: Input = { mx: 0, mz: 0, shove: false };
+const NO_KEYS: Input = { mx: 0, mz: 0, shove: false, dash: false };
 /** Slowest and fastest decision gap, ticks: the bot looks at the floor only this often, so it reacts like a person. */
 const THINK_MIN_TICKS = 5;
 const THINK_SPAN_TICKS = 8;
@@ -161,13 +161,13 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
     if (round.tick >= nextThink) {
       nextThink = round.tick + THINK_MIN_TICKS + Math.floor(rand() * THINK_SPAN_TICKS);
       const aim = tryShove(round, me);
-      if (aim) return { mx: aim.mx, mz: aim.mz, shove: true };
+      if (aim) return { mx: aim.mx, mz: aim.mz, shove: true, dash: false };
       const item = round.game === 'sweep' ? null : nearbyItem(round, me);
       if (item) {
         const dx = item.x - me.x;
         const dz = item.z - me.z;
         const d = Math.hypot(dx, dz) || 1;
-        heading = { mx: dx / d, mz: dz / d, shove: false };
+        heading = { mx: dx / d, mz: dz / d, shove: false, dash: false };
         return heading;
       }
       heading = round.game === 'stars' ? starsHeading(round, me) : sweepHeading(round, me);
@@ -189,7 +189,7 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
     const dx = (best ? best.x : 0) - me.x;
     const dz = (best ? best.z : 0) - me.z;
     const d = Math.hypot(dx, dz);
-    return d < 0.3 ? NO_KEYS : { mx: dx / d, mz: dz / d, shove: false };
+    return d < 0.3 ? NO_KEYS : { mx: dx / d, mz: dz / d, shove: false, dash: false };
   };
 
   /** Stay out of the way of the bars: in the hub if there is room, else run ahead of the bar or toward the middle. */
@@ -207,10 +207,10 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
     const inward = r > 1e-6 ? { mx: -me.x / r, mz: -me.z / r } : { mx: 0, mz: 0 };
     if (threat) {
       // Outrun the bar if its speed here is something the body can match; otherwise go for the hub.
-      if (r * w < MAX_SPEED * 0.85) return { mx: Math.cos(theta), mz: -Math.sin(theta), shove: false };
-      return { ...inward, shove: false };
+      if (r * w < MAX_SPEED * 0.85) return { mx: Math.cos(theta), mz: -Math.sin(theta), shove: false, dash: false };
+      return { ...inward, shove: false, dash: false };
     }
-    if (r > SWEEP_HUB - 0.9) return { ...inward, shove: false };
+    if (r > SWEEP_HUB - 0.9) return { ...inward, shove: false, dash: false };
     return NO_KEYS;
   };
 
@@ -233,13 +233,13 @@ export function createBot(id: string, seed: number, opts: BotOptions = {}): Bot 
           pickedAt = round.tick;
         }
       }
-      if (shoveAim) return { mx: shoveAim.mx, mz: shoveAim.mz, shove: true };
+      if (shoveAim) return { mx: shoveAim.mx, mz: shoveAim.mz, shove: true, dash: false };
       if (!hasTarget) return NO_KEYS;
       const dx = tx - me.x;
       const dz = tz - me.z;
       const d = Math.hypot(dx, dz);
       if (d < 1e-6) return NO_KEYS;
-      return { mx: dx / d, mz: dz / d, shove: false };
+      return { mx: dx / d, mz: dz / d, shove: false, dash: false };
     },
   };
 }

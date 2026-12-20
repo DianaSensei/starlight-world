@@ -15,6 +15,7 @@ const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown
 export class Keyboard {
   readonly down = new Set<string>();
   private shovePending = false;
+  private dashPending = false;
   /** Called when R or Enter is pressed. */
   onRestart: () => void = () => {};
   /** Called when 1, 2 or 3 is pressed (index 0..2): choosing a game. */
@@ -31,6 +32,7 @@ export class Keyboard {
       if (typing && e.code === 'Space') return;
       this.down.add(e.code);
       if (e.code === 'Space') this.shovePending = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.dashPending = true;
       if (e.code === 'Escape') this.onEscape();
       // A focused button or text field handles Enter and digits itself.
       const t = e.target;
@@ -44,6 +46,7 @@ export class Keyboard {
     const blur = () => {
       this.down.clear();
       this.shovePending = false;
+      this.dashPending = false;
     };
     target.addEventListener('keydown', kd);
     target.addEventListener('keyup', ku);
@@ -60,6 +63,8 @@ export class Keyboard {
     const { mx, mz } = moveFromKeys(this.down);
     const shove = this.shovePending || this.down.has('Space');
     this.shovePending = false;
-    return { mx, mz, shove };
+    const dash = this.dashPending || this.down.has('ShiftLeft') || this.down.has('ShiftRight');
+    this.dashPending = false;
+    return { mx, mz, shove, dash };
   }
 }

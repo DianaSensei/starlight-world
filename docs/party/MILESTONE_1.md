@@ -304,3 +304,11 @@ Cài đặt → Giao diện (hoặc `?look=neon|poster|stage` để thử):
 - Bộ đệm đầu vào của máy chủ giảm (2 → 1 tick), nên phím bấm có tác dụng sớm hơn.
 - Bù ping cho cú đẩy giảm từ 200 ms xuống 100 ms. Người ping cao vẫn được giúp một chút, nhưng người bị đẩy không bị trúng những cú mà trên màn hình của họ đã né xong. Tỉ lệ đẩy trúng so với người ping 20 ms: ping 100 ms 0,96; 200 ms 0,77; 400 ms 0,52.
 - Biên dịch sẵn vật liệu của vật phẩm để khung hình đầu tiên khi nhặt không bị khựng.
+
+## Mid-round events and dash (protocol v5)
+
+- **Events** (`party-sim`, `Round.event`): the first starts at 12 s, each lasts 8 s, then 12 s of calm. Kind and wind direction come from the round's seeded random, so the schedule is the same on the server, in a copy and in a replay. Wind (all games): carries bodies on the floor along at 2.6 m/s without changing their velocity. Gold (stars): every star counts double. Quake (collapse, sweep): one more tile falls every 1.2 s.
+- **Dash** (Shift): velocity jumps to 14 m/s the way the keys point (else the way it faces), 2.5 s cooldown. It is also a ram: the normal body collision does the pushing.
+- Wire: `WireInput.dash`, 14th body field `dashCooldown`, snapshot `rev = [kind, ticksLeft, windDir]`. Client prediction runs the same dash and wind (`moveBody(b, input, wind)`).
+- View: dash stretch and streak, wind streaks, camera tremble in a quake, bigger glowing stars in gold. HUD: event chip with wind arrow and time bar, dash bar under the shove bar.
+- Not done yet: sound for dash/events, bots that dash, hold-to-shove and block.
