@@ -190,7 +190,10 @@ export function createView(engine: AbstractEngine): View {
       mat.specularColor = Color3.Black();
       mesh.material = mat;
       mesh.receiveShadows = true;
-      return { mesh, mat, base, fallY: 0, fallV: 0, falling: false };
+      // A hole from the start of the round (the layout) is simply not there, instead of falling away in front of the players.
+      const hole = t.state === 'gone';
+      if (hole) mesh.setEnabled(false);
+      return { mesh, mat, base, fallY: hole ? -30 : 0, fallV: 0, falling: hole };
     });
     beans = game.bodies.map((b, k) => {
       const root = new TransformNode(`bean${k}`, scene);

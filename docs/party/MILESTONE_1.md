@@ -319,3 +319,9 @@ Cài đặt → Giao diện (hoặc `?look=neon|poster|stage` để thử):
 - Final duel: with three or more players at the start and two left, the floor starts going at once (one more tile every 1.5 s), so the players already out wait less (8-player collapse: 38 s to 32 s on average over 40 seeded rounds with bots).
 - Bots dash on long clear runs (stars, collapse) and lean into the wind, so they are not carried off the rim while standing still.
 - View: the leader of the star game wears a crown.
+
+## Map layouts
+
+- Three shapes for collapse and stars, picked from the round's seed (`pickLayout`): classic island, donut (a 3×3 hole in the middle, shoving someone in is a kill) and cross (the four corners are missing, narrow arms). The sweeper keeps the classic island because its bars turn on the middle.
+- A layout is only a set of tiles that start `gone`; the tile list, the wire format and the protocol are unchanged, so clients need nothing new. Spawns use the ring spot, or the middle of the nearest tile when there is a hole there. The view does not animate tiles that start gone.
+- Measured with bots (30 seeded rounds each): collapse lasts about 39 s on classic and donut, about 28 s on the cross (less floor); stars is 60 s whatever the shape. No layout leaves a round that does not end.

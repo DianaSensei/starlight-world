@@ -1,4 +1,4 @@
-import { createRound, GAME_IDS, MAX_PLAYERS, NO_INPUT, stepRound, TICK_HZ, type GameId, type Input, type Placement, type Round, type RoundEvent } from '@starlight/party-sim';
+import { createRound, pickLayout, GAME_IDS, MAX_PLAYERS, NO_INPUT, stepRound, TICK_HZ, type GameId, type Input, type Placement, type Round, type RoundEvent } from '@starlight/party-sim';
 import {
   BEAN_COLOR_COUNT,
   cleanName,
@@ -316,7 +316,8 @@ export class PartyRoom {
     if (e.length === 0 || !e.every((p) => p.ready)) return;
     // Whoever is not ready to play (away) watches this round.
     for (const p of this.players.values()) if (!e.includes(p)) p.spectator = true;
-    this.round = createRound(this.opts.newSeed(), e.map((p) => p.id), this.game);
+    const seed = this.opts.newSeed();
+    this.round = createRound(seed, e.map((p) => p.id), this.game, pickLayout(this.game, seed));
     this.placements = [];
     this.history.clear();
     this.phase = 'countdown';

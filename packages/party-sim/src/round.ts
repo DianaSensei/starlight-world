@@ -1,4 +1,4 @@
-import { buildTiles, tileCenterX, tileCenterZ, tileIndex, tileIndexAt } from './arena';
+import { buildTiles, isHole, tileCenterX, tileCenterZ, tileIndex, tileIndexAt, type Layout } from './arena';
 import { sanitizeInput, steerBody, wrapAngle } from './body';
 import {
   BODY_RADIUS,
@@ -59,19 +59,40 @@ export interface StepOptions {
 }
 
 /** A new round: bodies on a ring, facing the middle, in the order of `ids`. `seed` is the only randomness. */
-export function createRound(seed: number, ids: readonly string[], game: GameId = 'collapse'): Round {
+export function createRound(seed: number, ids: readonly string[], game: GameId = 'collapse', layout: Layout = 'classic'): Round {
   if (ids.length < MIN_PLAYERS || ids.length > MAX_PLAYERS) throw new Error(`a round needs ${MIN_PLAYERS}..${MAX_PLAYERS} players`);
   if (new Set(ids).size !== ids.length) throw new Error('player ids must be unique');
   const n = ids.length;
+  const tiles = buildTiles();
+  for (const t of tiles) if (isHole(layout, t.i, t.j)) t.state = 'gone';
   const bodies: Body[] = ids.map((id, k) => {
-    const a = (Math.PI * 2 * k) / n;
-    const x = SPAWN_RADIUS * Math.sin(a);
-    const z = SPAWN_RADIUS * Math.cos(a);
+    const [x, z] = spawnPoint(tiles, (Math.PI * 2 * k) / n);
     return { id, x, y: 0, z, vx: 0, vy: 0, vz: 0, facing: Math.atan2(-x, -z), alive: true, grounded: true, shoveCooldown: 0, dashCooldown: 0, outTick: -1, score: 0, power: POWER_NONE, powerLeft: 0 };
   });
-  const r: Round = { game, seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles: buildTiles(), stars: [], items: [], placements: [], startCount: n, event: { kind: EVENT_NONE, left: 0, dir: 0 }, nextEventTick: EVENT_FIRST_TICKS };
+  const r: Round = { game, seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles, stars: [], items: [], placements: [], startCount: n, event: { kind: EVENT_NONE, left: 0, dir: 0 }, nextEventTick: EVENT_FIRST_TICKS };
   if (game === 'stars') for (let k = 0; k < STAR_START; k++) spawnStar(r);
   return r;
+}
+
+/** Where the body at angle `a` on the spawn ring starts: the ring spot itself, or the middle of the nearest tile when there is a hole there. */
+function spawnPoint(tiles: readonly Tile[], a: number): [number, number] {
+  const x = SPAWN_RADIUS * Math.sin(a);
+  const z = SPAWN_RADIUS * Math.cos(a);
+  const own = tileIndexAt(x, z);
+  if (own >= 0 && tiles[own].state !== 'gone') return [x, z];
+  let best: [number, number] = [x, z];
+  let bestD = Infinity;
+  for (const t of tiles) {
+    if (t.state === 'gone') continue;
+    const cx = tileCenterX(t.i);
+    const cz = tileCenterZ(t.j);
+    const d = Math.hypot(cx - x, cz - z);
+    if (d < bestD - 1e-9) {
+      bestD = d;
+      best = [cx, cz];
+    }
+  }
+  return best;
 }
 
 /** A copy that shares nothing with `r`. */
@@ -326,9 +347,7 @@ export function moveBody(b: Body, input: Input, wind?: { x: number; z: number })
 /** Back on the ring spot this body started on, standing still. */
 function respawn(r: Round, b: Body): void {
   const k = r.bodies.indexOf(b);
-  const a = (Math.PI * 2 * k) / r.startCount;
-  b.x = SPAWN_RADIUS * Math.sin(a);
-  b.z = SPAWN_RADIUS * Math.cos(a);
+  [b.x, b.z] = spawnPoint(r.tiles, (Math.PI * 2 * k) / r.startCount);
   b.y = 0;
   b.vx = b.vy = b.vz = 0;
   b.facing = Math.atan2(-b.x, -b.z);

@@ -1,4 +1,4 @@
-import { DASH_COOLDOWN_TICKS, EVENT_DURATION_TICKS, powerTicks, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
+import { pickLayout, DASH_COOLDOWN_TICKS, EVENT_DURATION_TICKS, powerTicks, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
 import { FixedStep } from './fixedStep';
 import { BEAN_HEX } from './palette';
 import { gameInfo, resultRows, resultTitle, type PlayerView, type RoundView } from './games';
@@ -53,7 +53,7 @@ export class LocalGame implements Playable {
     this.phase = lobby ? 'lobby' : 'countdown';
     const n = Math.max(0, Math.min(MAX_PLAYERS - 1, Math.floor(botCount) || 0));
     this.ids = ['you', ...Array.from({ length: n }, (_, k) => `bot${k + 1}`)];
-    this.round = createRound(this.newSeed(), this.ids, this.game);
+    this.round = this.makeRound();
     this.prev = posesOf(this.round);
     this.makeBots();
     // The player's colour first, then the others take the colours that are left.
@@ -62,12 +62,17 @@ export class LocalGame implements Playable {
     this.colors = new Map(this.ids.map((id, k) => [id, id === this.you ? mine : rest[(k - 1) % rest.length]]));
   }
 
+  private makeRound(): Round {
+    const seed = this.newSeed();
+    return createRound(seed, this.ids, this.game, pickLayout(this.game, seed));
+  }
+
   private makeBots(): void {
     this.bots = new Map(this.ids.filter((id) => id !== this.you).map((id, k) => [id, createBot(id, this.round.seed * 31 + k)]));
   }
 
   restart(): void {
-    this.round = createRound(this.newSeed(), this.ids, this.game);
+    this.round = this.makeRound();
     this.makeBots();
     this.prev = posesOf(this.round);
     this.phase = 'countdown';

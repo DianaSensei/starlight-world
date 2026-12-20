@@ -14,6 +14,26 @@ export function buildTiles(): Tile[] {
   return out;
 }
 
+/** The shapes an arena can start in. Every shape uses the same tile list: the missing floor is just tiles that start gone. */
+export const LAYOUTS = ['classic', 'donut', 'cross'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+export const LAYOUT_NAMES: Record<Layout, string> = { classic: 'Đảo tròn', donut: 'Vành khuyên', cross: 'Chữ thập' };
+
+/** Whether the cell (i, j) starts as a hole in this layout. */
+export function isHole(layout: Layout, i: number, j: number): boolean {
+  const di = Math.abs(i - MID);
+  const dj = Math.abs(j - MID);
+  if (layout === 'donut') return Math.hypot(di, dj) <= 1.5;
+  if (layout === 'cross') return di >= 2 && dj >= 2;
+  return false;
+}
+
+/** The layout a round of `game` takes for this seed: the sweeper needs its middle, so it keeps the classic island. */
+export function pickLayout(game: string, seed: number): Layout {
+  if (game === 'sweep') return 'classic';
+  return LAYOUTS[((seed >>> 4) >>> 0) % LAYOUTS.length];
+}
+
 /** Grid cell to position in the tile list (-1 where the arena has no tile). Fixed: every arena is cut the same way. */
 const INDEX: number[] = (() => {
   const idx = new Array<number>(ARENA_TILES * ARENA_TILES).fill(-1);

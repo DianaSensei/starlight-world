@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cloneRound, createRound, stepRound } from './round';
+import { LAYOUTS, pickLayout } from './arena';
+import { createBot } from './bot';
+import { cloneRound, createRound, standingOn, stepRound } from './round';
 import { DASH_COOLDOWN_TICKS, DASH_SPEED, EVENT_DURATION_TICKS, EVENT_FIRST_TICKS, EVENT_GAP_TICKS, GOLD_STAR_VALUE, WIND_SPEED, DT } from './constants';
 import { EVENT_GOLD, EVENT_NONE, EVENT_QUAKE, EVENT_WIND, type Input, type Round, type RoundEvent } from './types';
 
@@ -137,5 +139,40 @@ describe('floor logic', () => {
     for (const b of alone.bodies) { b.x = b.id === 'a' ? -0.3 : 0.3; b.z = 0; }
     idle(alone, 100);
     expect(alone.tiles.filter((t) => t.state !== 'solid' && !(t.i === 4 && t.j === 4)).length).toBe(0); // a two-player round keeps its pace
+  });
+});
+
+describe('layouts', () => {
+  it('start with their holes, keep everyone on floor, and are the same for the same seed', () => {
+    for (const layout of LAYOUTS) {
+      const r = createRound(5, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], 'stars', layout);
+      const gone = r.tiles.filter((t) => t.state === 'gone').length;
+      expect(gone > 0).toBe(layout !== 'classic');
+      for (const b of r.bodies) expect(standingOn(r.tiles, b)).toBeGreaterThanOrEqual(0);
+      expect(createRound(5, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], 'stars', layout)).toEqual(r);
+    }
+  });
+
+  it('keep the sweeper on the classic island, and vary for the others', () => {
+    expect(pickLayout('sweep', 123456)).toBe('classic');
+    const seen = new Set(Array.from({ length: 60 }, (_, k) => pickLayout('collapse', k * 977)));
+    expect(seen.size).toBe(LAYOUTS.length);
+  });
+
+  it('collapse and stars rounds on every layout end, and stars still spawn on floor', () => {
+    for (const layout of LAYOUTS) {
+      for (const game of ['collapse', 'stars'] as const) {
+        const r = createRound(3, ['a', 'b', 'c'], game, layout);
+        const bots = r.bodies.map((b, k) => createBot(b.id, 7 + k));
+        let guard = 0;
+        while (r.phase !== 'over' && guard++ < 5000) {
+          const ins: Record<string, Input> = {};
+          r.bodies.forEach((b, k) => (ins[b.id] = bots[k].think(r)));
+          stepRound(r, ins);
+        }
+        expect(r.phase).toBe('over');
+        expect(r.tick).toBeLessThan(5000);
+      }
+    }
   });
 });
