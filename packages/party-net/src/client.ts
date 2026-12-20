@@ -468,7 +468,10 @@ export class PartyClient {
       const mine = id === this.me;
       if (mine && this.predicted) {
         const p = this.predicted;
-        bodies.push({ id, name: names.get(id) ?? id, x: p.x + this.err.x, y: p.y, z: p.z + this.err.z, vx: p.vx, vz: p.vz, facing: p.facing, alive: p.alive, grounded: p.grounded, shoveCooldown: last.bodies.get(id)?.cd ?? 0, color: colors.get(id) ?? 0, mine, score: last.bodies.get(id)?.score ?? 0, power: last.bodies.get(id)?.power ?? 0, powerLeft: last.bodies.get(id)?.pl ?? 0, dashCooldown: p.dashCooldown });
+        // The own body steps 30 times a second; carry it on by the part of a tick that has passed since, or it moves in
+        // visible jumps on a 120 Hz screen (no wait for the next tick, so no added delay).
+        const ahead = last.phase === 'playing' && p.alive && p.grounded ? Math.min(this.acc, 1 / this.tickHz) : 0;
+        bodies.push({ id, name: names.get(id) ?? id, x: p.x + this.err.x + p.vx * ahead, y: p.y, z: p.z + this.err.z + p.vz * ahead, vx: p.vx, vz: p.vz, facing: p.facing, alive: p.alive, grounded: p.grounded, shoveCooldown: last.bodies.get(id)?.cd ?? 0, color: colors.get(id) ?? 0, mine, score: last.bodies.get(id)?.score ?? 0, power: last.bodies.get(id)?.power ?? 0, powerLeft: last.bodies.get(id)?.pl ?? 0, dashCooldown: p.dashCooldown });
         continue;
       }
       bodies.push(this.blend(id, renderTick, names.get(id) ?? id, mine, colors.get(id) ?? 0));
