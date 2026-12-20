@@ -206,3 +206,17 @@ body:is([data-look='stage'], [data-look='plaza']) .tile3__name { display: none; 
 body:is([data-look='stage'], [data-look='plaza']) .tile3__art { border-radius: 14px; }
 body:is([data-look='stage'], [data-look='plaza']) .hints { padding: 6px 2.5vw; font-size: 12px; gap: 18px; background: none; }
 @media (max-width: 900px) { body:is([data-look='stage'], [data-look='plaza']) .bp { width: calc(100vw - 5vw); } }
+
+/* ---- Less on screen: the 3D scene says the rest. Name, one line of facts, the play button. ---- */
+body:is([data-look='stage'], [data-look='plaza']) :is(.bp__kicker, .bp__blurb, .bp__strip, .topbar__clock, .stat__label) { display: none; }
+body:is([data-look='stage'], [data-look='plaza']) .bp { width: min(400px, 36vw); }
+body:is([data-look='stage'], [data-look='plaza']) .bp__info { padding: 12px 16px; gap: 4px; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__title { font-size: clamp(24px, 4.2vh, 40px); }
+body:is([data-look='stage'], [data-look='plaza']) .bp__stats { gap: 12px; opacity: 0.85; }
+body:is([data-look='stage'], [data-look='plaza']) .stat { gap: 5px; }
+body:is([data-look='stage'], [data-look='plaza']) .stat__icon { font-size: 14px; }
+body:is([data-look='stage'], [data-look='plaza']) .stat b { font-size: 13px; font-weight: 700; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__actions { gap: 6px; margin-top: 6px; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__play { padding: 10px 16px; font-size: clamp(15px, 2vh, 19px); }
+body:is([data-look='stage'], [data-look='plaza']) .bp__second { padding: 7px 8px; font-size: 12px; white-space: nowrap; background: rgba(7, 6, 26, 0.55); }
+body:is([data-look='stage'], [data-look='plaza']) .hints .hint:is(:nth-child(3), :nth-child(5)) { display: none; }
