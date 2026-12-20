@@ -7,9 +7,9 @@ export interface Profile {
   color: number;
 }
 export type Quality = 'low' | 'normal' | 'high';
-/** neon: the blurred clip behind; poster: big key art; stage: a live 3D diorama of the game in focus; plaza: a 3D island with a portal per game, walk a bean between them. */
-export type Look = 'neon' | 'poster' | 'stage' | 'plaza';
-export const LOOKS: readonly Look[] = ['neon', 'poster', 'stage', 'plaza'];
+/** stage: a live 3D diorama of the game in focus; plaza: a 3D island with a portal per game, walk a bean between them. */
+export type Look = 'stage' | 'plaza';
+export const LOOKS: readonly Look[] = ['stage', 'plaza'];
 export interface Settings {
   quality: Quality;
   showFps: boolean;

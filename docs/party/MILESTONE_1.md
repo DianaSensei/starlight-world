@@ -285,8 +285,8 @@ Toàn bộ giao diện đổi sang kiểu Steam Big Picture: ít thứ trên mà
 
 Cài đặt → Giao diện (hoặc `?look=neon|poster|stage` để thử):
 
-- **Neon**: nền là clip gameplay mờ (mặc định).
-- **Poster**: clip sắc nét tràn màn hình, tiêu đề game khổng lồ, dải màu chéo theo game.
 - **Sân khấu 3D** (`stage3d.ts`): cảnh 3D thật của game đang chọn (sàn xoay, bean chạy nhảy, sao, thanh quét, ô sụp), camera nghiêng theo chuột. Đổi kiểu này cần tải lại trang.
 - Màn chào có logo (`ui/intro.ts`, tắt bằng `?intro=0`) và âm thanh giao diện tổng hợp bằng Web Audio, không dùng file (`sfx.ts`, tắt trong Cài đặt).
 - **Quảng trường** (`plaza3d.ts`, `?look=plaza`): đảo nổi 3D với một cổng sáng cho mỗi game. Mũi tên trên menu làm bean đi tới cổng của game đang chọn; WASD tự đi, lại gần cổng thì chọn game đó, bước vào cổng là bấm "Tạo phòng".
+
+- Sau thử nghiệm, hai kiểu Neon và Poster đã bỏ; còn Quảng trường (mặc định, cổng có mô hình thu nhỏ sống của sàn game) và Sân khấu 3D.
