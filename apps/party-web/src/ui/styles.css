@@ -199,7 +199,7 @@
 .deck__head { text-align: center; }
 .carousel__row { display: flex; align-items: center; gap: 10px; }
 .carousel { flex: 1; min-width: 0; overflow: hidden; }
-.carousel__stage { position: relative; height: 650px; }
+.carousel__stage { isolation: isolate; position: relative; height: 650px; }
 .arrow { cursor: pointer; width: 48px; height: 48px; flex: none; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 30px; line-height: 1; }
 .arrow:hover { background: rgba(255, 255, 255, 0.28); }
 .carousel__dots { display: flex; justify-content: center; gap: 8px; margin-top: 4px; }
@@ -225,7 +225,7 @@
 .gcard2__actions .row { justify-content: space-between; }
 .gcard2__actions .row .btn { flex: 1; }
 .launcher .gcard2 .btn--ghost { color: var(--ink-soft); border-color: var(--line); }
-.sheet { position: absolute; inset: 0; background: rgba(8, 14, 34, 0.6); display: flex; align-items: flex-start; justify-content: center; padding: 70px 20px 20px; overflow: auto; z-index: 5; }
+.sheet { position: absolute; inset: 0; background: rgba(8, 14, 34, 0.6); display: flex; align-items: flex-start; justify-content: center; padding: 70px 20px 20px; overflow: auto; z-index: 50; }
 .sheet__panel { position: relative; width: min(680px, 100%); background: rgba(24, 38, 80, 0.98); border-radius: 22px; padding: 24px 28px 28px; box-shadow: var(--shadow); }
 .sheet__close { position: absolute; top: 16px; right: 16px; }
 .joinbox { display: flex; flex-direction: column; gap: 6px; }
