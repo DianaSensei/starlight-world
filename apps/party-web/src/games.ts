@@ -82,7 +82,11 @@ function standingBoard(v: RoundView): BoardRow[] {
 }
 
 const survivalTop = (v: RoundView): string => `Còn lại ${alive(v)}/${v.players.length}${v.roundSec === null ? '' : `  ·  ${sec(v.roundSec)} s`}`;
-const survivalValue = (v: RoundView, p: PlayerView): string => (p.alive ? 'Trụ đến cuối' : 'Bị loại');
+const survivalValue = (v: RoundView, p: PlayerView): string => {
+  // Alone there is nobody to be put out by: show how long the round lasted instead of calling the player out.
+  if (v.players.length === 1) return v.roundSec === null ? '' : `${sec(v.roundSec)} s`;
+  return p.alive ? 'Trụ đến cuối' : 'Bị loại';
+};
 const survivalBanner = (v: RoundView): string => {
   if (v.spectator) return 'Bạn đang xem, vòng sau sẽ được chơi';
   const m = me(v);

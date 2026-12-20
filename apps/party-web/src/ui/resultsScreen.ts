@@ -20,53 +20,47 @@ function row(r: ResultRow, k: number, total: number): HTMLElement {
   );
 }
 
-/** The end of a round: the headline, the whole ranking with bars, and the way on. */
+/** The rows to show: the top few, and always this player's own, with a gap mark when places are skipped. */
+function shown(rows: ResultRow[]): (ResultRow | null)[] {
+  const TOP = 5;
+  if (rows.length <= TOP + 1) return rows;
+  const mine = rows.find((r) => r.mine);
+  const top: (ResultRow | null)[] = rows.slice(0, TOP);
+  if (mine && !top.includes(mine)) top.push(null, mine);
+  return top;
+}
+
+/** The end of a round: the headline, the ranking, and one way on. It stays until the player moves on. */
 export class ResultsScreen {
   readonly el = h('div', { cls: 'screen results' });
   private readonly keyed = new Keyed();
-  /** The "back to the hub in N s" line and its bar: updated alone, so the screen is not rebuilt (and its animation restarted) every second. */
-  private back: HTMLElement | null = null;
-  private backFill: HTMLElement | null = null;
-  private backMax = 0;
 
   constructor(private readonly game: () => Playable) {}
 
   render(s: ResultsState): void {
-    const text = s.backInSec === null ? '' : `Về sảnh sau ${s.backInSec} giây…`;
-    if (!this.keyed.changed({ ...s, backInSec: null })) {
-      this.tickBack(s.backInSec, text);
-      return;
-    }
+    if (!this.keyed.changed(s)) return;
     const g = this.game();
     const def = gameInfo(s.game);
     clear(this.el);
-    this.back = null;
-    this.backFill = null;
-    this.backMax = s.backInSec ?? 0;
-    const winner = s.rows[0];
+    const list = shown(s.rows);
     this.el.append(
       h(
         'div',
         { cls: 'rs', style: { '--accent-game': def.accent } },
         h('div', { cls: 'rs__game', text: `${def.icon} ${def.name}` }),
         h('div', { cls: 'rs__title results__title', text: s.title }),
-        s.subtitle ? h('div', { cls: 'rs__sub', text: s.subtitle }) : winner && s.rows.length > 1 ? h('div', { cls: 'rs__sub', text: `${winner.mine ? 'Bạn' : winner.name} dẫn đầu · ${winner.value}` }) : null,
-        h('div', { cls: 'rs__list' }, ...s.rows.map((r, k) => row(r, k, s.rows.length))),
-        s.canAgain
-          ? h('div', { cls: 'rs__actions' }, h('button', { cls: 'btn btn--go', text: 'Chơi lại', onclick: () => g.again() }), h('button', { cls: 'btn btn--ghost', text: 'Về sảnh', onclick: () => g.toHub() }))
-          : h('div', { cls: 'rs__back' }, (this.back = h('span', { text })), h('span', { cls: 'rs__backbar' }, (this.backFill = h('span', { cls: 'rs__backfill' })))),
+        s.subtitle ? h('div', { cls: 'rs__sub', text: s.subtitle }) : null,
+        h('div', { cls: 'rs__list' }, ...list.map((r, k) => (r ? row(r, k, list.length) : h('div', { cls: 'rs__gap', text: '⋯' })))),
+        h(
+          'div',
+          { cls: 'rs__actions' },
+          s.canAgain ? h('button', { cls: 'btn btn--go', text: 'Chơi lại', onclick: () => g.again() }) : null,
+          s.canAgain ? h('button', { cls: 'btn btn--ghost', text: 'Về sảnh', onclick: () => g.toHub() }) : null,
+          s.canContinue ? h('button', { cls: 'btn btn--go', text: 'Tiếp tục', onclick: () => g.toHub() }) : null,
+        ),
       ),
-      hintBar(s.canAgain ? [['←→', 'Chọn'], ['Enter', 'Xác nhận']] : [['Esc', 'Menu']]),
+      hintBar(s.canAgain ? [['←→', 'Chọn'], ['Enter', 'Xác nhận']] : [['Enter', 'Tiếp tục']]),
     );
-    this.tickBack(s.backInSec, text);
     this.el.querySelector<HTMLElement>('.btn--go')?.focus();
-  }
-
-  private tickBack(sec: number | null, text: string): void {
-    if (this.back) this.back.textContent = text;
-    if (this.backFill && sec !== null) {
-      this.backMax = Math.max(this.backMax, sec);
-      this.backFill.style.width = `${this.backMax > 0 ? (sec / this.backMax) * 100 : 0}%`;
-    }
   }
 }

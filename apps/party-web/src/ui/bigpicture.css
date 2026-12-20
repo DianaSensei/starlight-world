@@ -100,13 +100,13 @@
 
 /* Results and pause in the same style: big card, key hints, focus on the main button */
 .results { background: radial-gradient(ellipse at 50% 30%, rgba(90, 60, 190, 0.55), rgba(4, 3, 16, 0.92)); backdrop-filter: blur(7px); }
-.rs { width: min(680px, 92vw); max-height: 94vh; display: flex; flex-direction: column; align-items: stretch; gap: 10px; text-align: center; animation: screen-in 0.3s ease-out; --accent-game: var(--accent); }
-.rs__game { color: var(--accent-game); letter-spacing: 0.14em; text-transform: uppercase; font-weight: 800; font-size: 13px; }
+.rs { width: min(620px, 92vw); max-height: 94vh; display: flex; flex-direction: column; align-items: stretch; gap: 10px; text-align: center; animation: screen-in 0.3s ease-out; --accent-game: var(--accent); }
+.rs__game { color: color-mix(in srgb, var(--accent-game) 45%, white); letter-spacing: 0.14em; text-transform: uppercase; font-weight: 800; font-size: 13px; }
 .rs__title { font-size: clamp(44px, 9vh, 84px); line-height: 1; color: #fff; text-shadow: 0 0 34px var(--accent-game); animation: rs-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 .rs__sub { color: #d6dcff; font-size: 15px; margin-bottom: 6px; }
-.rs__list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 6px; overflow: auto; }
-.rs__row { --c: #888; --ratio: 1; display: grid; grid-template-columns: 38px 26px 130px 1fr 84px; align-items: center; gap: 12px; padding: 9px 16px; text-align: left; border: 1px solid rgba(130, 150, 255, 0.16); background: rgba(12, 10, 40, 0.72); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); opacity: 0; animation: rs-in 0.4s cubic-bezier(0.2, 1, 0.3, 1) forwards; }
-.rs__row--1 { background: linear-gradient(90deg, rgba(255, 176, 32, 0.32), rgba(255, 61, 240, 0.16)); border-color: var(--warm); padding-block: 13px; font-size: 1.12em; }
+.rs__list { display: flex; flex-direction: column; gap: 5px; margin: 10px 0 8px; }
+.rs__row { --c: #888; --ratio: 1; display: grid; grid-template-columns: 38px 26px 130px 1fr 84px; align-items: center; gap: 12px; padding: 7px 16px; text-align: left; border: 1px solid rgba(130, 150, 255, 0.16); background: rgba(12, 10, 40, 0.72); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); opacity: 0; animation: rs-in 0.4s cubic-bezier(0.2, 1, 0.3, 1) forwards; }
+.rs__row--1 { background: linear-gradient(90deg, rgba(255, 176, 32, 0.32), rgba(255, 61, 240, 0.16)); border-color: var(--warm); padding-block: 11px; font-size: 1.1em; }
 .rs__row--me { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(14, 50, 76, 0.85); }
 .rs__place { font-family: var(--display); font-style: italic; font-size: 22px; text-align: center; }
 .rs__bean { width: 24px; height: 24px; border-radius: 50% 50% 46% 46%; background: var(--c); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 70%, transparent); }
@@ -115,11 +115,9 @@
 .rs__bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .rs__fill { display: block; height: 100%; width: calc(var(--ratio) * 100%); background: var(--c); transform-origin: left; animation: rs-grow 0.7s 0.5s cubic-bezier(0.2, 1, 0.3, 1) both; }
 .rs__value { text-align: right; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rs__actions { display: flex; gap: 14px; justify-content: center; margin-top: 8px; }
+.rs__gap { color: var(--ink-soft); line-height: 0.6; letter-spacing: 0.3em; }
+.rs__actions { display: flex; gap: 14px; justify-content: center; margin-top: 10px; }
 .rs__actions .btn { min-width: 170px; padding-block: 14px; font-size: 17px; }
-.rs__back { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--ink-soft); font-size: 14px; }
-.rs__backbar { width: 220px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
-.rs__backfill { display: block; height: 100%; background: var(--accent); transition: width 1s linear; }
 @keyframes rs-in { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes rs-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes rs-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }

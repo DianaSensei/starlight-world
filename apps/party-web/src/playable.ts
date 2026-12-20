@@ -109,10 +109,10 @@ export interface ResultsState {
   title: string;
   subtitle: string;
   rows: ResultRow[];
-  /** Seconds until the room goes back to the hub by itself (online), or null. */
-  backInSec: number | null;
   /** Local game: play the same game again. */
   canAgain: boolean;
+  /** Online: the results stay until this player moves on (the button goes to the hub). */
+  canContinue: boolean;
 }
 
 /** What `main` drives, and the 3D view and the screens read: a game on this machine or one on a server. */

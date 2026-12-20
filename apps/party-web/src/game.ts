@@ -256,7 +256,7 @@ export class LocalGame implements Playable {
     const def = gameInfo(this.game);
     const v = this.roundView();
     const t = resultTitle(v);
-    return { game: this.game, title: t.title, subtitle: t.subtitle, rows: resultRows(def, v), backInSec: null, canAgain: true };
+    return { game: this.game, title: t.title, subtitle: t.subtitle, rows: resultRows(def, v), canAgain: true, canContinue: false };
   }
 
   /** How far toward the next tick the clock is, for blending `prev` with the current state. */

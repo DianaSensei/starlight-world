@@ -35,10 +35,17 @@ describe('OnlineGame over the in-page loopback', () => {
         const r = game.results();
         expect(r.rows.length).toBeGreaterThan(0);
         expect(r.rows.some((x) => x.mine)).toBe(true);
-        expect(r.backInSec).not.toBeNull();
+        expect(r.canContinue).toBe(true);
       }
     }
     expect(sawResults).toBe(true);
+    // The room goes back to the lobby after a few seconds, but the results stay until the player moves on.
+    frames(game, 8);
+    expect(game.client.view().phase).toBe('lobby');
+    expect(game.screen).toBe('results');
+    expect(game.results().rows.length).toBeGreaterThan(0);
+    game.toHub();
+    expect(game.screen).toBe('hub');
   });
 
   it('moves the own body at once and reports a ping', () => {

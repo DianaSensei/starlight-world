@@ -26,7 +26,7 @@ const hudState = (o: Partial<HudState> = {}): HudState => ({
 });
 
 const resultsState = (o: Partial<ResultsState> = {}): ResultsState => ({
-  game: 'collapse', title: 'Bạn thắng!', subtitle: '', backInSec: 5, canAgain: false,
+  game: 'collapse', title: 'Bạn thắng!', subtitle: '', canAgain: false, canContinue: true,
   rows: [{ place: 1, name: 'An', value: '45 s', mine: true, color: 0, ratio: 1 }, { place: 2, name: 'Bo', value: '30 s', mine: false, color: 1, ratio: 0.5 }], ...o,
 });
 
@@ -197,38 +197,48 @@ describe('HudScreen', () => {
 });
 
 describe('ResultsScreen', () => {
-  it('shows the title and ranking, with a countdown back online', () => {
-    const { g } = fake();
+  it('shows the title and the ranking, with one button to move on online', () => {
+    const { g, calls } = fake();
     const s = new ResultsScreen(() => g);
     s.render(resultsState());
     expect(s.el.textContent).toContain('Bạn thắng!');
     expect(s.el.querySelectorAll('.rs__row').length).toBe(2);
     expect(s.el.querySelector('.rs__row--1')!.textContent).toContain('An');
     expect(s.el.querySelector('.rs__row--me')).not.toBeNull();
-    const many = resultsState({ rows: [1, 2, 3, 4, 5].map((n) => ({ place: n, name: `P${n}`, value: `${n}`, mine: n === 5, color: n, ratio: 1 - n / 6 })) });
-    s.render(many);
-    expect(s.el.querySelectorAll('.rs__row').length).toBe(5); // everyone, not only the top three
-    expect(s.el.querySelector('.rs__row--me')!.textContent).toContain('P5');
-    expect(s.el.textContent).toContain('Về sảnh sau 5 giây');
-    expect(buttons(s.el).length).toBe(0);
+    expect(buttons(s.el).length).toBe(1);
+    byText(s.el, 'Tiếp tục')!.click();
+    expect(calls).toEqual(['toHub']);
   });
 
-  it('only the countdown text changes each second: the card is not rebuilt (it would restart its animation and jump)', () => {
+  it('with many players: the top five, a gap, and this player\'s own row', () => {
     const { g } = fake();
     const s = new ResultsScreen(() => g);
-    s.render(resultsState({ backInSec: 5 }));
+    const rows = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ place: n, name: `P${n}`, value: `${n}`, mine: n === 7, color: n, ratio: 1 - n / 9 }));
+    s.render(resultsState({ rows }));
+    expect(s.el.querySelectorAll('.rs__row').length).toBe(6);
+    expect(s.el.querySelectorAll('.rs__gap').length).toBe(1);
+    expect(s.el.querySelector('.rs__row--me')!.textContent).toContain('P7');
+    // Few enough players: everyone is shown.
+    s.render(resultsState({ rows: rows.slice(0, 6) }));
+    expect(s.el.querySelectorAll('.rs__row').length).toBe(6);
+    expect(s.el.querySelectorAll('.rs__gap').length).toBe(0);
+  });
+
+  it('is left alone while nothing changes, and rebuilt when something does', () => {
+    const { g } = fake();
+    const s = new ResultsScreen(() => g);
+    s.render(resultsState());
     const card = s.el.querySelector('.rs');
-    s.render(resultsState({ backInSec: 4 }));
+    s.render(resultsState());
     expect(s.el.querySelector('.rs')).toBe(card);
-    expect(s.el.textContent).toContain('Về sảnh sau 4 giây');
-    s.render(resultsState({ backInSec: 3, title: 'Khác' }));
-    expect(s.el.querySelector('.rs')).not.toBe(card); // a real change does rebuild
+    s.render(resultsState({ title: 'Khác' }));
+    expect(s.el.querySelector('.rs')).not.toBe(card);
   });
 
   it('local results offer play again and back to the hub', () => {
     const { g, calls } = fake();
     const s = new ResultsScreen(() => g);
-    s.render(resultsState({ canAgain: true, backInSec: null }));
+    s.render(resultsState({ canAgain: true, canContinue: false }));
     byText(s.el, 'Chơi lại')!.click();
     byText(s.el, 'Về sảnh')!.click();
     expect(calls).toEqual(['again', 'toHub']);

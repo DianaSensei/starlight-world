@@ -26,6 +26,8 @@ export class OnlineGame implements Playable {
   private knownGame: GameId | null = null;
   private knownStatus: RenderState['status'] = 'connecting';
   private resultsAtTick = -1;
+  /** The results of the round that just ended, kept on screen after the room is back in the lobby until this player moves on. */
+  private latched: ResultsState | null = null;
 
   constructor(
     readonly client: PartyClient,
@@ -65,7 +67,8 @@ export class OnlineGame implements Playable {
 
   get screen(): Screen {
     const p = this.state.phase;
-    return p === 'lobby' ? 'hub' : p === 'results' ? 'results' : p;
+    if (p === 'lobby') return this.latched ? 'results' : 'hub';
+    return p === 'results' ? 'results' : p;
   }
 
   update(frameSec: number, read: () => Input): void {
@@ -79,6 +82,8 @@ export class OnlineGame implements Playable {
     this.ids = ids;
     if (s.phase === 'results' && this.phase !== 'results') this.resultsAtTick = s.serverTick;
     this.phase = s.phase;
+    if (s.phase === 'results') this.latched = this.buildResults();
+    else if (s.phase !== 'lobby') this.latched = null;
     this.watch(s);
   }
 
@@ -120,7 +125,10 @@ export class OnlineGame implements Playable {
 
   again(): void {}
 
-  toHub(): void {}
+  /** Online: moves on from the results to the lobby. */
+  toHub(): void {
+    this.latched = null;
+  }
 
   leave(): void {
     this.opts.onLeave?.();
@@ -203,6 +211,11 @@ export class OnlineGame implements Playable {
   }
 
   results(): ResultsState {
+    if (this.state.phase !== 'results' && this.latched) return this.latched;
+    return this.buildResults();
+  }
+
+  private buildResults(): ResultsState {
     const s = this.state;
     const def = gameInfo(s.game);
     const v = this.roundView();
@@ -212,8 +225,8 @@ export class OnlineGame implements Playable {
       title: t.title,
       subtitle: t.subtitle,
       rows: resultRows(def, v),
-      backInSec: Math.max(0, Math.ceil(s.leftTicks / TICK_HZ)),
       canAgain: false,
+      canContinue: true,
     };
   }
 }
