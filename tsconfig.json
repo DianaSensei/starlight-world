@@ -8,7 +8,6 @@
     ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "jsx": "react-jsx",
     "strict": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
@@ -16,29 +15,11 @@
     "isolatedModules": true,
     "noEmit": true,
     "paths": {
-      "@starlight/platform": [
-        "./packages/platform/src/index.ts"
+      "@starlight/party-net": [
+        "./packages/party-net/src/index.ts"
       ],
-      "@starlight/content/*": [
-        "./packages/content/src/*"
-      ],
-      "@starlight/sim/*": [
-        "./packages/sim/src/*"
-      ],
-      "@starlight/save/*": [
-        "./packages/save/src/*"
-      ],
-      "@starlight/client-net": [
-        "./packages/client-net/src/index.ts"
-      ],
-      "@starlight/net-protocol": [
-        "./packages/net-protocol/src/index.ts"
-      ],
-      "@starlight/runtime/*": [
-        "./packages/runtime/src/*"
-      ],
-      "@starlight/ui/*": [
-        "./packages/ui/src/*"
+      "@starlight/party-sim": [
+        "./packages/party-sim/src/index.ts"
       ],
       "@starlight/render-babylon/*": [
         "./packages/render-babylon/src/*"
@@ -47,13 +28,12 @@
   },
   "include": [
     "packages/**/*.ts",
-    "packages/**/*.tsx",
-    "apps/**/*.ts",
-    "apps/**/*.tsx"
+    "apps/**/*.ts"
   ],
   "exclude": [
     "apps/*/vite.config.ts",
     "**/*.test.ts",
-    "**/*.test.tsx"
+    "node_modules",
+    "**/dist"
   ]
 }
