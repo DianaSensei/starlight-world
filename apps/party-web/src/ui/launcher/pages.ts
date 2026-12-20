@@ -3,7 +3,7 @@ import { BEAN_HEX } from '../../palette';
 import { ago, QUALITY_PIXEL_CAP, type Look, type Quality } from '../../store';
 import { h } from '../dom';
 import type { LauncherCtx, PublicRoom } from './ctx';
-import { avatar, joinBox, sectionTitle } from './parts';
+import { avatar, joinBox, keepTyping, sectionTitle } from './parts';
 
 const stat = (icon: string, label: string, value: string) => h('div', { cls: 'stat' }, h('span', { cls: 'stat__icon', text: icon }), h('span', { cls: 'stat__text' }, h('span', { cls: 'stat__label', text: label }), h('b', { text: value })));
 
@@ -56,7 +56,17 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
     mode = m;
     modeBtns.forEach((b, k) => b.classList.toggle('bp__mode--on', MODES[k][0] === m));
   };
-  const primary = h('button', { cls: 'btn btn--go bp__play', text: '▶  Chơi', onclick: () => ctx.choose(mode === 'solo' ? { kind: 'solo', game: current().id } : { kind: 'create', game: current().id, isPublic: mode === 'public' }) });
+  // An online room with no server would sit on "reconnecting" for ever: ask once more, and say so if there is no answer.
+  const play = async () => {
+    const game = current().id;
+    if (mode === 'solo') return ctx.choose({ kind: 'solo', game });
+    if (rooms === null) {
+      const again = await ctx.rooms();
+      if (again === null) return ctx.toast('Chưa nối được máy chủ. Hãy chạy máy chủ, hoặc chọn 🤖 để chơi với máy.');
+    }
+    ctx.choose({ kind: 'create', game, isPublic: mode === 'public' });
+  };
+  const primary = h('button', { cls: 'btn btn--go bp__play', text: '▶  Chơi', onclick: () => void play() });
   const actions = h('div', { cls: 'bp__actions' }, primary, h('div', { cls: 'bp__modes' }, ...modeBtns));
 
   const fillRooms = () => {
@@ -162,7 +172,7 @@ export function profilePage(ctx: LauncherCtx): HTMLElement {
     draw();
   };
   nameIn.addEventListener('input', save);
-  nameIn.addEventListener('keydown', (e) => e.stopPropagation());
+  nameIn.addEventListener('keydown', keepTyping);
   draw();
   paintSwatches();
   return h(

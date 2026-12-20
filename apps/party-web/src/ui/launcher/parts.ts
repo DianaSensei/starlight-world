@@ -12,6 +12,11 @@ export function sectionTitle(text: string, extra?: HTMLElement): HTMLElement {
   return h('div', { cls: 'sect' }, h('h2', { cls: 'sect__title', text }), extra ?? null);
 }
 
+/** Typing in a field must not reach the game keys, but Esc and up/down still belong to the menu (close, move out of the field). */
+export function keepTyping(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') e.stopPropagation();
+}
+
 /** Joining by code: a field and a button, used on the home page and on a game page. */
 export function joinBox(ctx: LauncherCtx): HTMLElement {
   const input = h('input', { cls: 'input input--code', placeholder: 'MÃ PHÒNG', maxLength: 9 });
@@ -24,7 +29,7 @@ export function joinBox(ctx: LauncherCtx): HTMLElement {
     ctx.choose({ kind: 'join', code: raw });
   };
   input.addEventListener('keydown', (e) => {
-    e.stopPropagation();
+    keepTyping(e);
     if (e.key === 'Enter') join();
   });
   return h('div', { cls: 'joinbox' }, h('div', { cls: 'row' }, input, h('button', { cls: 'btn btn--accent', text: 'Vào phòng', onclick: join })));

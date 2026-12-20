@@ -17,7 +17,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
-import { BODY_RADIUS, GRAVITY, SWEEP_HALF_WIDTH, SWEEP_HUB, SWEEP_REACH, sweepBars, TILE_DWELL_TICKS, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
+import { BODY_RADIUS, ELIMINATION_Y, GRAVITY, SWEEP_HALF_WIDTH, SWEEP_HUB, SWEEP_REACH, sweepBars, TILE_DWELL_TICKS, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
 import { BEAN_HEX } from './palette';
 import type { Playable } from './playable';
 
@@ -315,7 +315,8 @@ export function createView(engine: AbstractEngine): View {
         v.spin = 0;
         v.body.rotation.z = 0;
       }
-      v.root.setEnabled(b.y > -14);
+      // A bean that has fallen out stops at the elimination depth: hide it there, or it hangs at the edge of the screen for the rest of the round.
+      v.root.setEnabled(b.alive ? b.y > -14 : b.y > ELIMINATION_Y);
       // The aura shows the power held, and blinks when it is about to run out.
       const has = b.alive && b.power > 0;
       v.aura.setEnabled(has);
