@@ -24,8 +24,11 @@ export class Keyboard {
 
   attach(target: Window): () => void {
     const kd = (e: KeyboardEvent) => {
-      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      // A focused button or text field keeps its own keys (Space presses the button).
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement;
+      if (GAME_KEYS.has(e.code) && !(typing && e.code === 'Space')) e.preventDefault();
       if (e.repeat) return;
+      if (typing && e.code === 'Space') return;
       this.down.add(e.code);
       if (e.code === 'Space') this.shovePending = true;
       if (e.code === 'Escape') this.onEscape();

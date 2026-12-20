@@ -1,6 +1,7 @@
 import { gameInfo, type ResultRow } from '../games';
 import type { Playable, ResultsState } from '../playable';
 import { clear, h, Keyed } from './dom';
+import { hintBar } from './hints';
 
 /** The first three places as podium blocks (2nd, 1st, 3rd), the winner tallest. */
 function podium(top: ResultRow[]): HTMLElement {
@@ -33,6 +34,8 @@ export class ResultsScreen {
           ? h('div', { cls: 'row' }, h('button', { cls: 'btn btn--go', text: 'Chơi lại', onclick: () => g.again() }), h('button', { cls: 'btn btn--ghost', text: 'Về sảnh', onclick: () => g.toHub() }))
           : h('div', { cls: 'results__back', text: s.backInSec === null ? '' : `Về sảnh sau ${s.backInSec} giây…` }),
       ),
+      hintBar(s.canAgain ? [['←→', 'Chọn'], ['Enter', 'Xác nhận']] : [['Esc', 'Menu']]),
     );
+    this.el.querySelector<HTMLElement>('.btn--go')?.focus();
   }
 }
