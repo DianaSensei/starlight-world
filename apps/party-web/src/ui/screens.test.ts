@@ -174,8 +174,14 @@ describe('ResultsScreen', () => {
     const s = new ResultsScreen(() => g);
     s.render(resultsState());
     expect(s.el.textContent).toContain('Bạn thắng!');
-    expect(s.el.querySelectorAll('.results__row').length).toBe(2);
-    expect(s.el.querySelector('.results__row.first')).not.toBeNull();
+    expect(s.el.querySelectorAll('.podium__item').length).toBe(2);
+    expect(s.el.querySelector('.podium__item--1')!.textContent).toContain('An');
+    expect(s.el.querySelector('.podium__item.me')).not.toBeNull();
+    expect(s.el.querySelectorAll('.results__row').length).toBe(0);
+    const many = resultsState({ rows: [1, 2, 3, 4, 5].map((n) => ({ place: n, name: `P${n}`, value: `${n}`, mine: n === 5 })) });
+    s.render(many);
+    expect(s.el.querySelectorAll('.podium__item').length).toBe(3);
+    expect(s.el.querySelectorAll('.results__row').length).toBe(2); // 4th and 5th
     expect(s.el.querySelector('.results__row.me')).not.toBeNull();
     expect(s.el.textContent).toContain('Về sảnh sau 5 giây');
     expect(buttons(s.el).length).toBe(0);

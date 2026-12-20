@@ -35,9 +35,19 @@ export class HubScreen {
     const info = gameInfo(s.selected);
     clear(this.el);
 
+    const clip = h('video', { cls: 'lobby__clip' });
+    clip.muted = true;
+    clip.loop = true;
+    clip.autoplay = true;
+    clip.playsInline = true;
+    clip.src = `previews/${info.id}.webm`;
+    clip.addEventListener('error', () => clip.remove());
+    void Promise.resolve(clip.play()).catch(() => {});
     const banner = h(
       'div',
       { cls: 'lobby__banner', style: { background: info.cover } },
+      clip,
+      h('div', { cls: 'lobby__shade' }),
       h('div', { cls: 'lobby__bannertext' }, h('span', { cls: 'chip', text: info.tag }), h('div', { cls: 'lobby__game', text: info.name }), h('div', { cls: 'lobby__blurb', text: info.blurb }), h('div', { cls: 'lobby__hint', text: `Mẹo: ${info.hint}` })),
       h('div', { cls: 'lobby__icon', text: info.icon }),
     );
@@ -68,7 +78,7 @@ export class HubScreen {
 
     const status = s.status !== 'online' ? h('div', { cls: 'hub__status', text: s.status === 'connecting' ? 'Đang kết nối…' : s.status === 'reconnecting' ? 'Mất kết nối, đang nối lại…' : 'Đã ngắt kết nối' }) : null;
     const waiting = s.mode === 'online' ? `${s.readyCount}/${s.needCount} sẵn sàng` : `${s.needCount} người chơi`;
-    const start = h('div', { cls: 'sidecard' }, status, h('button', { cls: `btn btn--big ${s.meReady ? 'btn--ghost' : 'btn--go'}`, text: s.readyLabel, disabled: !s.canReady, onclick: () => g.ready() }), h('div', { cls: 'start__count', text: waiting }), s.pingMs !== null && h('div', { cls: 'start__ping', text: `ping ${Math.round(s.pingMs)} ms` }), h('button', { cls: 'btn btn--ghost btn--small', text: s.mode === 'online' ? 'Rời phòng' : 'Về màn hình đầu', onclick: () => g.leave() }));
+    const start = h('div', { cls: 'sidecard' }, status, h('button', { cls: `btn btn--big ${s.meReady ? 'btn--ghost' : 'btn--go'}`, text: s.readyLabel, disabled: !s.canReady, onclick: () => g.ready() }), h('div', { cls: 'readybar' }, h('div', { cls: 'readybar__fill', style: { width: `${s.needCount > 0 ? Math.min(100, (s.readyCount / s.needCount) * 100) : 0}%` } })), h('div', { cls: 'start__count', text: waiting }), s.pingMs !== null && h('div', { cls: 'start__ping', text: `ping ${Math.round(s.pingMs)} ms` }), h('button', { cls: 'btn btn--ghost btn--small', text: s.mode === 'online' ? 'Rời phòng' : 'Về màn hình đầu', onclick: () => g.leave() }));
 
     this.el.append(h('div', { cls: 'lobby__main' }, banner, picker, people), h('div', { cls: 'lobby__side' }, room, start));
   }
