@@ -7,9 +7,14 @@ export interface Profile {
   color: number;
 }
 export type Quality = 'low' | 'normal' | 'high';
+/** neon: the blurred clip behind; poster: big key art; stage: a live 3D diorama of the game in focus. */
+export type Look = 'neon' | 'poster' | 'stage';
+export const LOOKS: readonly Look[] = ['neon', 'poster', 'stage'];
 export interface Settings {
   quality: Quality;
   showFps: boolean;
+  look: Look;
+  sound: boolean;
 }
 export interface RecentPlayer {
   name: string;
@@ -34,7 +39,7 @@ interface Saved {
   lastGame: string | null;
 }
 
-const DEFAULTS = (): Saved => ({ profile: { name: '', color: -1 }, settings: { quality: 'normal', showFps: true }, recent: [], lastGame: null });
+const DEFAULTS = (): Saved => ({ profile: { name: '', color: -1 }, settings: { quality: 'normal', showFps: true, look: 'neon', sound: true }, recent: [], lastGame: null });
 
 /** Pixel ratio cap per quality level: the draw size is fixed by the player's choice, never changed automatically. */
 export const QUALITY_PIXEL_CAP: Record<Quality, number> = { low: 1, normal: 1.5, high: 2 };
@@ -63,6 +68,8 @@ export class LauncherStore {
     const s = (o.settings ?? {}) as Record<string, unknown>;
     if (s.quality === 'low' || s.quality === 'normal' || s.quality === 'high') d.settings.quality = s.quality;
     if (typeof s.showFps === 'boolean') d.settings.showFps = s.showFps;
+    if (LOOKS.includes(s.look as Look)) d.settings.look = s.look as Look;
+    if (typeof s.sound === 'boolean') d.settings.sound = s.sound;
     if (Array.isArray(o.recent)) {
       for (const r of o.recent.slice(0, RECENT_MAX)) {
         const q = r as Record<string, unknown>;

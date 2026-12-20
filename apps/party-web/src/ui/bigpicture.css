@@ -152,3 +152,40 @@
   .backdrop__clip, .backdrop__aurora, .mote, .tile3--on::before, .tile3--on::after, .bp__title, .bp__play, .bp__play::after, .launcher .topbar, .launcher .tile3, .launcher .bp__info { animation: none !important; }
   .mote { display: none; }
 }
+
+/* ---- Intro ---- */
+.intro { z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(ellipse at center, #2a1066 0%, #07061a 70%); transition: opacity 0.5s, transform 0.5s; }
+.intro--out { opacity: 0; transform: scale(1.18); }
+.intro__rays { position: absolute; inset: -30%; background: repeating-conic-gradient(from var(--spin), rgba(40, 231, 255, 0.12) 0 6deg, transparent 6deg 18deg); animation: spin 30s linear infinite; mask-image: radial-gradient(circle, #000 0%, transparent 62%); -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 62%); }
+.intro__logo { position: relative; display: flex; font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: clamp(56px, 14vw, 190px); line-height: 1; filter: drop-shadow(0 0 30px var(--accent)); }
+.intro__l { display: inline-block; opacity: 0; animation: letter-in 0.7s cubic-bezier(0.2, 1.4, 0.3, 1) forwards; }
+.intro__l--hot { color: var(--accent); }
+@keyframes letter-in { from { opacity: 0; transform: translateY(-90px) rotate(-14deg) scale(1.8); } to { opacity: 1; transform: none; } }
+.intro__tag { position: relative; font-size: clamp(14px, 2vw, 22px); letter-spacing: 0.2em; text-transform: uppercase; color: #dfe6ff; opacity: 0; animation: swap-in 0.8s 1.1s forwards; }
+.intro__press { position: absolute; bottom: 8vh; font-weight: 800; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent); animation: blink 1.4s 1.6s infinite both; opacity: 0; }
+@keyframes blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+
+/* ---- Look: stage (the 3D diorama shows through the launcher) ---- */
+body[data-look='stage'] .launcher { background: transparent; }
+body[data-look='stage'] .launcher > .backdrop { background: transparent; }
+body[data-look='stage'] .launcher .backdrop__layer, body[data-look='stage'] .launcher .backdrop__aurora, body[data-look='stage'] .launcher .backdrop__motes { display: none; }
+body[data-look='stage'] .launcher .backdrop__shade { background: linear-gradient(90deg, rgba(7, 6, 26, 0.75) 0%, rgba(7, 6, 26, 0.2) 55%, transparent 100%), linear-gradient(180deg, rgba(7, 6, 26, 0.7) 0%, transparent 25%, transparent 70%, rgba(7, 6, 26, 0.85) 100%); }
+body[data-look='stage'] .tile3__clip { display: none; }
+body[data-look='stage'] .bp__strip { position: absolute; right: 3.5vw; top: 90px; flex-direction: column; gap: 14px; padding: 0; }
+body[data-look='stage'] .tile3 { --tile: clamp(86px, 13vh, 130px); -webkit-box-reflect: unset; transform-origin: 100% 50%; }
+body[data-look='stage'] .tile3--on, body[data-look='stage'] .tile3:focus-visible { transform: scale(1.18) translateX(-8px); }
+body[data-look='stage'] .tile3__name { font-size: 11px; padding: 14px 8px 6px; }
+
+/* ---- Look: poster (big key art, the clip sharp, a huge title) ---- */
+body[data-look='poster'] .backdrop__clip { filter: saturate(1.5) contrast(1.1) brightness(0.85); }
+body[data-look='poster'] .launcher .backdrop__shade { background: linear-gradient(90deg, rgba(7, 6, 26, 0.92) 0%, rgba(7, 6, 26, 0.45) 42%, transparent 75%), linear-gradient(0deg, rgba(7, 6, 26, 0.85), transparent 40%); }
+body[data-look='poster'] .launcher .backdrop::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 56%; background: linear-gradient(100deg, color-mix(in srgb, var(--tint, #28e7ff) 55%, transparent) 0%, transparent 70%); clip-path: polygon(0 0, 100% 0, 62% 100%, 0 100%); mix-blend-mode: screen; opacity: 0.55; transition: background 0.8s; }
+body[data-look='poster'] .bp__strip { position: absolute; right: 3.5vw; bottom: 24vh; padding: 0; gap: 12px; }
+body[data-look='poster'] .tile3 { --tile: clamp(70px, 11vh, 110px); -webkit-box-reflect: unset; }
+body[data-look='poster'] .tile3__name { display: none; }
+body[data-look='poster'] .tile3__art { border-radius: 14px; }
+body[data-look='poster'] .tile3--on, body[data-look='poster'] .tile3:focus-visible { transform: scale(1.3) translateY(-4px); }
+body[data-look='poster'] .bp__info { max-width: 60vw; }
+body[data-look='poster'] .bp__title { font-size: clamp(64px, 19vh, 190px); line-height: 0.88; letter-spacing: -0.02em; -webkit-text-stroke: 2px rgba(255, 255, 255, 0.0); }
+body[data-look='poster'] .bp__blurb { font-size: clamp(16px, 2.6vh, 24px); }
+body[data-look='poster'] .bp__rooms { display: none; }

@@ -18,6 +18,10 @@ import { defaultServerBase, parseRooms, roomsUrl, roomUrl } from './menu';
 import { SocketLink } from './socket';
 import { createView } from './view';
 import { PreviewRecorder, wanderInput } from './record';
+import { Sfx } from './sfx';
+import { showIntro } from './ui/intro';
+import { createStage, type Stage } from './stage3d';
+import { LOOKS, type Look } from './store';
 
 const safeStorage = (): Storage | null => {
   try {
@@ -65,6 +69,22 @@ async function main(): Promise<void> {
   if (store.profile.name === '' && typedName) store.setProfile({ name: typedName });
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, QUALITY_PIXEL_CAP[store.settings.quality]));
   const ui = new UiRoot(uiEl);
+  // The look of the home screen: ?look= wins over the saved choice. Sound follows the setting.
+  const wantLook = query.get('look');
+  const look: Look = LOOKS.includes(wantLook as Look) ? (wantLook as Look) : store.settings.look;
+  document.body.dataset.look = look;
+  const sfx = new Sfx();
+  sfx.enabled = store.settings.sound;
+  let lastTick: Element | null = null;
+  uiEl.addEventListener('focusin', (e) => {
+    sfx.enabled = store.settings.sound;
+    const b = (e.target as Element | null)?.closest('button');
+    if (b && b !== lastTick) sfx.tick();
+    lastTick = b ?? null;
+  });
+  uiEl.addEventListener('click', (e) => {
+    if ((e.target as Element | null)?.closest('button')) sfx.ok();
+  });
   // Arrow keys and a gamepad move the focus on every menu screen; Esc / B goes back (closes a panel, or opens the pause menu).
   installNav(uiEl, () => {
     const open = uiEl.querySelector<HTMLElement>('.sheet');
@@ -74,13 +94,30 @@ async function main(): Promise<void> {
   let choice: LaunchChoice | null = null;
   if (!explicit) {
     // No mode in the address: the launcher. A shared link carries ?room=CODE.
+    if (query.get('intro') !== '0') await showIntro(uiEl, sfx);
+    let stage: Stage | null = null;
+    if (look === 'stage') {
+      stage = createStage(engine);
+      const s = stage;
+      let t = performance.now();
+      engine.runRenderLoop(() => {
+        const n = performance.now();
+        s.render((n - t) / 1000);
+        t = n;
+      });
+    }
     choice = await showLauncher(uiEl, {
+      onFocus: (g) => stage?.select(g),
       store,
       inviteCode: normalizeRoomCode(query.get('room') ?? '') ?? '',
       rooms: () => fetchRooms(roomsUrl(server)),
       toast: (t) => ui.toasts.show(t),
     });
     store.setProfile({});
+    if (stage) {
+      engine.stopRenderLoop();
+      stage.dispose();
+    }
   }
   const profile = store.profile;
   const name = explicit ? typedName || profile.name || randomName() : profile.name;

@@ -280,3 +280,12 @@ Toàn bộ giao diện đổi sang kiểu Steam Big Picture: ít thứ trên mà
 - Sảnh chờ: mã phòng, game chủ phòng chọn, nút "Sẵn sàng" lớn, 8 chỗ ngồi.
 - Điều hướng bằng bàn phím và tay cầm: mũi tên/d-pad di chuyển focus theo hướng gần nhất, Enter/A xác nhận, Esc/B quay lại (`ui/nav.ts`). Thanh gợi ý phím ở cuối màn hình (`ui/hints.ts`). Không điều hướng khi đang chơi.
 - Test: `pickNext` (chọn ô theo hướng) và các màn launcher viết lại cho DOM mới.
+
+## Cập nhật: ba kiểu màn hình chính, màn chào, âm thanh
+
+Cài đặt → Giao diện (hoặc `?look=neon|poster|stage` để thử):
+
+- **Neon**: nền là clip gameplay mờ (mặc định).
+- **Poster**: clip sắc nét tràn màn hình, tiêu đề game khổng lồ, dải màu chéo theo game.
+- **Sân khấu 3D** (`stage3d.ts`): cảnh 3D thật của game đang chọn (sàn xoay, bean chạy nhảy, sao, thanh quét, ô sụp), camera nghiêng theo chuột. Đổi kiểu này cần tải lại trang.
+- Màn chào có logo (`ui/intro.ts`, tắt bằng `?intro=0`) và âm thanh giao diện tổng hợp bằng Web Audio, không dùng file (`sfx.ts`, tắt trong Cài đặt).

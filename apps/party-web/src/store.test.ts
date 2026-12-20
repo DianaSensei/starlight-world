@@ -12,7 +12,7 @@ describe('LauncherStore', () => {
     const mem = memory();
     const s = new LauncherStore(mem);
     expect(s.profile).toEqual({ name: '', color: -1 });
-    expect(s.settings).toEqual({ quality: 'normal', showFps: true });
+    expect(s.settings).toEqual({ quality: 'normal', showFps: true, look: 'neon', sound: true });
     s.setProfile({ name: '  An  ', color: 3 });
     s.setSettings({ quality: 'low' });
     s.setLastGame('stars');
@@ -27,7 +27,7 @@ describe('LauncherStore', () => {
     const bad = JSON.stringify({ profile: { name: 'x'.repeat(100), color: 99 }, settings: { quality: 'ultra', showFps: 'yes' }, recent: [{ name: 1 }, { name: 'Bo', lastSeen: 5, met: 2 }] });
     const s = new LauncherStore(memory(bad));
     expect(s.profile).toEqual({ name: 'x'.repeat(16), color: -1 });
-    expect(s.settings).toEqual({ quality: 'normal', showFps: true });
+    expect(s.settings).toEqual({ quality: 'normal', showFps: true, look: 'neon', sound: true });
     expect(s.recent).toEqual([{ name: 'Bo', lastSeen: 5, met: 2 }]);
   });
 

@@ -13,6 +13,8 @@ export interface LauncherOptions {
   rooms: () => Promise<PublicRoom[] | null>;
   toast: (t: string) => void;
   now?: () => number;
+  /** The game in focus changed (the 3D stage follows it). */
+  onFocus?: (game: import('@starlight/party-sim').GameId | null) => void;
 }
 
 const SHEET_TITLE: Record<SheetId, string> = { friends: 'Bạn bè', settings: 'Cài đặt', profile: 'Hồ sơ', join: 'Vào phòng' };
@@ -39,7 +41,10 @@ export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<
       now: opts.now ?? (() => Date.now()),
       rooms: opts.rooms,
       toast: opts.toast,
-      backdrop: (g) => backdrop.show(g),
+      backdrop: (g) => {
+        backdrop.show(g);
+        opts.onFocus?.(g);
+      },
       choose: (c) => {
         if (opts.store.profile.name === '') {
           opts.toast('Hãy đặt tên của bạn trước.');
