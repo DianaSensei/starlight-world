@@ -1,7 +1,12 @@
 import { createEngine } from '@starlight/render-babylon/engine';
 import { Hud } from './hud';
+import { PartyClient } from '@starlight/party-net';
 import { LocalGame } from './game';
 import { Keyboard } from './input';
+import { createLoopback } from './loopback';
+import { OnlineGame } from './online';
+import type { Playable } from './playable';
+import { SocketLink } from './socket';
 import { createView } from './view';
 
 /** A seed for a new round. The simulation itself never draws random numbers outside the seed. */
@@ -15,9 +20,28 @@ async function main(): Promise<void> {
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.5));
 
   const query = new URLSearchParams(location.search);
-  const game = new LocalGame(freshSeed, Number(query.get('bots') ?? 0));
+  const name = (query.get('name') ?? '').trim().slice(0, 16) || `Bean ${Math.floor(Math.random() * 90 + 10)}`;
+  let game: Playable;
+  const online = query.get('online');
+  const sim = query.get('sim');
+  if (online) {
+    // ?online=wss://host/path: a party on a server.
+    const link: { current: SocketLink | null } = { current: null };
+    const client = new PartyClient({ name, now: () => performance.now(), send: (raw) => link.current?.send(raw) });
+    link.current = new SocketLink(online, client);
+    link.current.start();
+    game = new OnlineGame(client, (_f, read) => client.update(read));
+    document.addEventListener('visibilitychange', () => client.setAway(document.hidden));
+  } else if (sim !== null) {
+    // ?sim=200: the same netcode against a room and computer players inside this page, with 200 ms ping.
+    const lb = createLoopback({ name, rttMs: Math.max(0, Number(sim) || 100), bots: Number(query.get('bots') ?? 3), seed: freshSeed() });
+    game = new OnlineGame(lb.client, (f, read) => lb.step(f, read));
+    document.addEventListener('visibilitychange', () => lb.client.setAway(document.hidden));
+  } else {
+    game = new LocalGame(freshSeed, Number(query.get('bots') ?? 0));
+  }
   const keys = new Keyboard();
-  keys.onRestart = () => game.restart();
+  keys.onRestart = () => game.primary();
   keys.attach(window);
   canvas.focus();
 

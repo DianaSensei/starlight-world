@@ -1,5 +1,6 @@
-import { createBot, createRound, DT, MAX_PLAYERS, stepRound, type Bot, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
+import { aliveCount, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, stepRound, wrapAngle, type Bot, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
 import { FixedStep } from './fixedStep';
+import type { DrawBody, HudState, Playable } from './playable';
 
 export type GamePhase = 'countdown' | 'playing' | 'over';
 
@@ -17,7 +18,7 @@ export interface Pose {
 const posesOf = (r: Round): Pose[] => r.bodies.map((b) => ({ x: b.x, y: b.y, z: b.z, facing: b.facing }));
 
 /** One round on this machine, with the local player and the countdown, restart and tick clock around it. */
-export class LocalGame {
+export class LocalGame implements Playable {
   readonly you = 'you';
   round: Round;
   phase: GamePhase = 'countdown';
@@ -78,6 +79,54 @@ export class LocalGame {
         break;
       }
     }
+  }
+
+  get tiles(): Round['tiles'] {
+    return this.round.tiles;
+  }
+
+  /** Bodies blended between the last two ticks, for drawing. */
+  get bodies(): DrawBody[] {
+    const a = this.alpha;
+    return this.round.bodies.map((b, k) => {
+      const p = this.prev[k];
+      return {
+        id: b.id,
+        x: p.x + (b.x - p.x) * a,
+        y: p.y + (b.y - p.y) * a,
+        z: p.z + (b.z - p.z) * a,
+        facing: wrapAngle(p.facing + wrapAngle(b.facing - p.facing) * a),
+        vx: b.vx,
+        vz: b.vz,
+        alive: b.alive,
+        grounded: b.grounded,
+        shoveCooldown: b.shoveCooldown,
+        mine: b.id === this.you,
+      };
+    });
+  }
+
+  primary(): void {
+    this.restart();
+  }
+
+  hud(): HudState {
+    const r = this.round;
+    const me = r.bodies.find((b) => b.id === this.you);
+    const mine = r.placements.find((p) => p.id === this.you);
+    return {
+      phase: this.phase === 'over' ? 'over' : this.phase,
+      countdown: this.countdown,
+      alive: aliveCount(r),
+      startCount: r.startCount,
+      roundSec: r.tick * DT,
+      meOut: !!me && !me.alive,
+      meLastedSec: me && me.outTick >= 0 ? me.outTick * DT : r.tick * DT,
+      place: mine?.place ?? null,
+      shoveReady: me ? 1 - me.shoveCooldown / SHOVE_COOLDOWN_TICKS : 1,
+      notes: [],
+      hint: 'WASD hoặc mũi tên: chạy   ·   Space: đẩy   ·   R: chơi lại',
+    };
   }
 
   /** How far toward the next tick the clock is, for blending `prev` with the current state. */

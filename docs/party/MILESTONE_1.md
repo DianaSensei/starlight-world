@@ -190,3 +190,11 @@ Mỗi bước là một PR nhỏ vào `party-game`, kèm test. Các điểm dừ
 - `scenarios.test.ts`: 19 tình huống (độ trễ 100/200/400 ms, giật, đứng hình 1,5 s, link kiểu datagram, nối lại, rớt, người vào muộn, tab ẩn, spam, sai phiên bản, lặp lại kết quả...).
 - Bộ mô phỏng tìm ra 2 lỗi thật: (1) server treo vô hạn khi nhận một loạt input có đòn đẩy; (2) client phát lại input gửi từ sảnh khi vòng mới bắt đầu nên thân dự đoán văng 5–15 m. Cả hai đã sửa và có test.
 - Chưa làm: kiểm thử công bằng ping (lag compensation so với không), test cân bằng theo ô xuất phát, nối vào party-web, bọc socket ở repo server.
+
+
+## Cập nhật: nối PartyClient vào party-web (đã làm)
+
+- `apps/party-web` chạy qua giao diện chung `Playable` (`playable.ts`): `LocalGame` (một mình / bot trong máy) và `OnlineGame` (qua `PartyClient`). View và HUD chỉ đọc `Playable`.
+- `?sim=<ping ms>&bots=N`: cả phòng + bot + đường truyền giả lập chạy trong trang, để cảm nhận ping 100/200/400 ms không cần server. Enter = sẵn sàng.
+- `?online=wss://...`: nối WebSocket thật (`SocketLink`, tự nối lại, tăng dần thời gian chờ). Chưa thử với server thật vì chưa có server bọc `PartyRoom`.
+- Quyết định: cửa sổ bù trễ giữ 6 tick (200 ms); người ping ~400 ms chấp nhận thiệt hơn (đo được 59% so với 98%).

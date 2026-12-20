@@ -15,7 +15,7 @@ const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown
 export class Keyboard {
   readonly down = new Set<string>();
   private shovePending = false;
-  /** Called when R is pressed. */
+  /** Called when R or Enter is pressed. */
   onRestart: () => void = () => {};
 
   attach(target: Window): () => void {
@@ -24,7 +24,7 @@ export class Keyboard {
       if (e.repeat) return;
       this.down.add(e.code);
       if (e.code === 'Space') this.shovePending = true;
-      if (e.code === 'KeyR') this.onRestart();
+      if (e.code === 'KeyR' || e.code === 'Enter') this.onRestart();
     };
     const ku = (e: KeyboardEvent) => {
       this.down.delete(e.code);

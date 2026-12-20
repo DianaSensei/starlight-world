@@ -17,7 +17,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
 import { BODY_RADIUS, GRAVITY, TILE_DWELL_TICKS, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
-import type { LocalGame } from './game';
+import type { Playable } from './playable';
 
 /** Half the width of the ground the camera frames at the middle of the arena, m. */
 const VIEW_HALF_WIDTH = 15;
@@ -54,7 +54,7 @@ interface BeanView {
 }
 
 export interface View {
-  render(game: LocalGame, frameSec: number): void;
+  render(game: Playable, frameSec: number): void;
   dispose(): void;
   scene: Scene;
 }
@@ -111,9 +111,9 @@ export function createView(engine: AbstractEngine): View {
     beans = [];
   };
 
-  const build = (game: LocalGame) => {
+  const build = (game: Playable) => {
     clear();
-    tiles = game.round.tiles.map((t, k) => {
+    tiles = game.tiles.map((t, k) => {
       const mesh = CreateBox(`tile${k}`, { width: TILE_SIZE - TILE_GAP, depth: TILE_SIZE - TILE_GAP, height: TILE_THICK }, scene);
       mesh.position.set(tileCenterX(t.i), -TILE_THICK / 2, tileCenterZ(t.j));
       const mat = new StandardMaterial(`tileMat${k}`, scene);
@@ -124,7 +124,7 @@ export function createView(engine: AbstractEngine): View {
       mesh.receiveShadows = true;
       return { mesh, mat, base, fallY: 0, fallV: 0, falling: false };
     });
-    beans = game.round.bodies.map((b, k) => {
+    beans = game.bodies.map((b, k) => {
       const root = new TransformNode(`bean${k}`, scene);
       const mat = new StandardMaterial(`beanMat${k}`, scene);
       mat.diffuseColor = BEAN_COLORS[k % BEAN_COLORS.length];
@@ -145,7 +145,7 @@ export function createView(engine: AbstractEngine): View {
         pupil.parent = body;
         pupil.position.set(side * 0.16, 0.22, 0.44);
       }
-      if (b.id === 'you') {
+      if (b.mine) {
         // A small cone above the head, point down, so you can find yourself in a crowd.
         const mark = CreateCylinder('you', { height: 0.45, diameterTop: 0.5, diameterBottom: 0, tessellation: 4 }, scene);
         mark.material = eyeWhite;
@@ -164,21 +164,20 @@ export function createView(engine: AbstractEngine): View {
     t.fallV = 0;
   };
 
-  const onEvent = (game: LocalGame, e: RoundEvent) => {
+  const onEvent = (game: Playable, e: RoundEvent) => {
     if (e.t === 'shove') {
-      const k = game.round.bodies.findIndex((b) => b.id === e.id);
+      const k = game.bodies.findIndex((b) => b.id === e.id);
       if (k >= 0 && beans[k]) beans[k].shove = 1;
     }
   };
 
-  const render = (game: LocalGame, frameSec: number) => {
+  const render = (game: Playable, frameSec: number) => {
     if (built !== game.generation) build(game);
     const dt = Math.min(0.1, Math.max(0, frameSec));
     for (const e of game.takeEvents()) onEvent(game, e);
     const now = performance.now() / 1000;
-    const alpha = game.alpha;
 
-    game.round.tiles.forEach((t, k) => {
+    game.tiles.forEach((t, k) => {
       const v = tiles[k];
       if (t.state === 'solid') {
         // Lingering warms the tile a little, before it starts to shake.
@@ -200,14 +199,11 @@ export function createView(engine: AbstractEngine): View {
       }
     });
 
-    game.round.bodies.forEach((b, k) => {
+    game.bodies.forEach((b, k) => {
       const v = beans[k];
-      const p = game.prev[k];
-      const x = p.x + (b.x - p.x) * alpha;
-      const y = p.y + (b.y - p.y) * alpha;
-      const z = p.z + (b.z - p.z) * alpha;
-      const f = wrapAngle(p.facing + wrapAngle(b.facing - p.facing) * alpha);
-      v.root.position.set(x, y, z);
+      if (!v) return;
+      const f = b.facing;
+      v.root.position.set(b.x, b.y, b.z);
       // Ease the drawn facing so a sharp turn reads as a turn, not a snap.
       v.facing = wrapAngle(v.facing + wrapAngle(f - v.facing) * Math.min(1, dt * 18));
       v.root.rotation.y = v.facing;
@@ -229,7 +225,7 @@ export function createView(engine: AbstractEngine): View {
         v.body.rotation.z = 0;
       }
       v.root.setEnabled(b.y > -14);
-      if (b.id === 'you' && marks[0]) {
+      if (b.mine && marks[0]) {
         marks[0].position.y = 1.95 + Math.sin(now * 5) * 0.08;
         marks[0].rotation.y = now * 2;
         marks[0].setEnabled(b.alive);
