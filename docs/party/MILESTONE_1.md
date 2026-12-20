@@ -252,3 +252,7 @@ Hàng thẻ thành băng chuyền lặp vô hạn (`deckPage`): thẻ ở giữa
 Thẻ ở giữa lớn hơn (460 px): clip gameplay thật phát lặp ở đầu thẻ (chỉ thẻ đang focus phát, các thẻ khác dừng ở khung đầu), rồi tên, mô tả, thể loại, ba ô thông tin (số người, thời lượng một ván, chế độ Online / Với máy), số phòng đang mở và nút. Dữ liệu nằm trong `GameDef` (`duration`, `online`, `offline`); thời lượng lấy từ số đo bot.
 
 Clip là các file `apps/party-web/public/previews/<game>.webm` (640x360, khoảng 0,65 MB mỗi file), quay từ chính game: mở `?record=<collapse|stars|sweep>` trên dev server, trang chơi một vòng với bot rồi quay 9 giây canvas và gửi lên `/__preview/<game>` (plugin `previewSaver` trong `vite.config.ts`, chỉ có ở dev, chỉ nhận ba tên game, tối đa 8 MB). Đổi luật hoặc đồ hoạ thì quay lại clip. Thiếu clip thì thẻ vẫn hiện ảnh bìa.
+
+### Sửa: ba thẻ ngang nhau
+
+Ba thẻ ở giữa băng chuyền (thẻ focus và hai thẻ bên) cùng kích thước 380 px, đều có clip và đủ nút bấm; thẻ focus chỉ có viền sáng. Chỉ hai thẻ ngoài cùng nhỏ hơn và mờ, bấm vào thì được đưa vào.

@@ -52,8 +52,8 @@ const REACH = 2;
 const mod = (n: number, m: number): number => ((n % m) + m) % m;
 
 /**
- * The home of the launcher: the games as a looping carousel. The focused card is big and has everything on it; the two
- * on each side are smaller and fade out. Arrow keys, the wheel, the arrows on screen or a click on a side card move the
+ * The home of the launcher: the games as a looping carousel. Three cards of the same size are in view and all usable (the
+ * middle one is the focus); the one beyond each side is smaller and fades out. Arrow keys, the wheel, the arrows on screen or a click on a side card move the
  * focus, and it loops, so a short list still feels endless.
  */
 export function deckPage(ctx: LauncherCtx): HTMLElement {
@@ -70,15 +70,17 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
     const d = pos - focus;
     const a = Math.abs(d);
     el.style.setProperty('--x', String(d));
-    el.style.transform = `translateX(calc(var(--x) * 360px)) scale(${a === 0 ? 1 : a === 1 ? 0.82 : 0.66})`;
-    el.style.opacity = a === 0 ? '1' : a === 1 ? '0.85' : a === 2 ? '0.35' : '0';
+    // The focused card and its two neighbours are the same size and all usable; only the outer ones are small and faint.
+    el.style.transform = `translateX(calc(var(--x) * 410px)) scale(${a <= 1 ? 1 : 0.86})`;
+    el.style.opacity = a <= 1 ? '1' : a === 2 ? '0.4' : '0';
     el.style.zIndex = String(10 - a);
     el.classList.toggle('gcard2--focus', a === 0);
+    el.classList.toggle('gcard2--far', a > 1);
     el.style.pointerEvents = a > REACH ? 'none' : 'auto';
     // Only the focused card plays its clip; the others wait on their first frame.
     const clip = el.querySelector('video');
     if (clip) {
-      if (a === 0) void Promise.resolve(clip.play()).catch(() => {}); // (the promise is missing where video is not supported)
+      if (a <= 1) void Promise.resolve(clip.play()).catch(() => {}); // (the promise is missing where video is not supported)
       else clip.pause();
     }
   };
@@ -94,9 +96,9 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
       if (!el) {
         el = fillCard(pos);
         el.addEventListener('click', (e) => {
-          // A click on a side card brings it to the middle; the buttons on the focused card keep working.
+          // A click on an outer card brings it in; the three in the middle are all usable as they are.
           const here = [...cards.entries()].find(([, v]) => v === el)![0];
-          if (here !== focus) {
+          if (Math.abs(here - focus) > 1) {
             e.stopPropagation();
             move(here - focus);
           }
@@ -150,7 +152,7 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
   return h(
     'div',
     { cls: 'page page--deck' },
-    h('div', { cls: 'deck__head' }, h('h1', { cls: 'page__title', text: 'Chọn một trò chơi' }), h('div', { cls: 'muted', text: 'Mỗi thẻ là một game. Lướt bằng ← → hoặc bấm thẻ bên cạnh.' })),
+    h('div', { cls: 'deck__head' }, h('h1', { cls: 'page__title', text: 'Chọn một trò chơi' }), h('div', { cls: 'muted', text: 'Mỗi thẻ là một game. Lướt bằng ← → để xem thêm.' })),
     h('div', { cls: 'carousel__row' }, h('button', { cls: 'arrow', text: '‹', title: 'Trước', onclick: () => move(-1) }), view, h('button', { cls: 'arrow', text: '›', title: 'Sau', onclick: () => move(1) })),
     dots,
   );

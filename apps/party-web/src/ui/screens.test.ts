@@ -286,7 +286,18 @@ describe('launcher', () => {
     expect(played.length).toBeGreaterThan(0); // the focused card plays its clip
   });
 
-  it('moves with the arrows, the keys, the dots and a click on a side card, and loops', () => {
+  it('shows three cards of the same size, all usable, with the outer ones small and faint', () => {
+    const l = open({ name: 'An' });
+    const at = (x: number) => [...l.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => c.style.getPropertyValue('--x') === String(x))!;
+    for (const x of [-1, 0, 1]) {
+      expect(at(x).style.transform).toContain('scale(1)');
+      expect(at(x).classList.contains('gcard2--far')).toBe(false);
+      expect(byText(at(x), 'Tạo phòng')).toBeDefined();
+    }
+    for (const x of [-2, 2]) expect(at(x).classList.contains('gcard2--far')).toBe(true);
+  });
+
+  it('moves with the arrows, the keys, the dots and a click on an outer card, and loops', () => {
     const l = open({ name: 'An' });
     const names = [...document.querySelectorAll('.dot')].map((d) => (d as HTMLElement).title);
     expect(names.length).toBe(3);
@@ -301,7 +312,7 @@ describe('launcher', () => {
     expect(focusName(l.root)).toBe(names[(names.indexOf(first!) + 2) % 3]);
     (l.root.querySelectorAll('.dot')[names.indexOf(first!)] as HTMLElement).click();
     expect(focusName(l.root)).toBe(first);
-    const side = [...l.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => !c.classList.contains('gcard2--focus') && c.style.getPropertyValue('--x') === '1')!;
+    const side = [...l.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => c.classList.contains('gcard2--far') && c.style.getPropertyValue('--x') === '2')!;
     side.click();
     expect(focusName(l.root)).toBe(side.querySelector('.gcard2__name')!.textContent);
   });
