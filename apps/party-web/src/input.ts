@@ -17,6 +17,8 @@ export class Keyboard {
   private shovePending = false;
   /** Called when R or Enter is pressed. */
   onRestart: () => void = () => {};
+  /** Called when 1, 2 or 3 is pressed (index 0..2): choosing a game. */
+  onDigit: (index: number) => void = () => {};
 
   attach(target: Window): () => void {
     const kd = (e: KeyboardEvent) => {
@@ -25,6 +27,7 @@ export class Keyboard {
       this.down.add(e.code);
       if (e.code === 'Space') this.shovePending = true;
       if (e.code === 'KeyR' || e.code === 'Enter') this.onRestart();
+      if (/^Digit[1-9]$/.test(e.code)) this.onDigit(Number(e.code.slice(5)) - 1);
     };
     const ku = (e: KeyboardEvent) => {
       this.down.delete(e.code);

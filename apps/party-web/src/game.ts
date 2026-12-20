@@ -1,5 +1,6 @@
-import { aliveCount, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, stepRound, wrapAngle, type Bot, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
+import { aliveCount, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
 import { FixedStep } from './fixedStep';
+import { gameInfo } from './games';
 import type { DrawBody, HudState, Playable } from './playable';
 
 export type GamePhase = 'countdown' | 'playing' | 'over';
@@ -34,10 +35,10 @@ export class LocalGame implements Playable {
   private bots = new Map<string, Bot>();
 
   /** `botCount` computer players join the local one (at most MAX_PLAYERS - 1). */
-  constructor(private readonly newSeed: () => number, botCount = 0) {
+  constructor(private readonly newSeed: () => number, botCount = 0, public game: GameId = 'collapse') {
     const n = Math.max(0, Math.min(MAX_PLAYERS - 1, Math.floor(botCount) || 0));
     this.ids = ['you', ...Array.from({ length: n }, (_, k) => `bot${k + 1}`)];
-    this.round = createRound(this.newSeed(), this.ids);
+    this.round = createRound(this.newSeed(), this.ids, this.game);
     this.prev = posesOf(this.round);
     this.makeBots();
   }
@@ -47,7 +48,7 @@ export class LocalGame implements Playable {
   }
 
   restart(): void {
-    this.round = createRound(this.newSeed(), this.ids);
+    this.round = createRound(this.newSeed(), this.ids, this.game);
     this.makeBots();
     this.prev = posesOf(this.round);
     this.phase = 'countdown';
@@ -102,6 +103,8 @@ export class LocalGame implements Playable {
         grounded: b.grounded,
         shoveCooldown: b.shoveCooldown,
         mine: b.id === this.you,
+        name: b.id === this.you ? 'Bạn' : b.id.replace('bot', 'Bot '),
+        score: b.score,
       };
     });
   }
@@ -110,22 +113,40 @@ export class LocalGame implements Playable {
     this.restart();
   }
 
+  pick(game: GameId): void {
+    this.game = game;
+    this.restart();
+  }
+
+  get stars(): Round['stars'] {
+    return this.round.stars;
+  }
+
+  get roundTick(): number {
+    return this.round.tick + (this.phase === 'playing' ? this.alpha : 0);
+  }
+
   hud(): HudState {
     const r = this.round;
     const me = r.bodies.find((b) => b.id === this.you);
     const mine = r.placements.find((p) => p.id === this.you);
+    const stars = this.game === 'stars';
     return {
+      game: this.game,
+      timeLeftSec: stars ? Math.max(0, (STARS_ROUND_TICKS - r.tick) * DT) : null,
+      board: stars ? this.bodies.map((b) => ({ name: b.name, score: b.score, mine: b.mine })).sort((a, c) => c.score - a.score) : [],
+      lobby: this.phase === 'over' ? { selected: this.game, canPick: true } : null,
       phase: this.phase === 'over' ? 'over' : this.phase,
       countdown: this.countdown,
       alive: aliveCount(r),
       startCount: r.startCount,
       roundSec: r.tick * DT,
-      meOut: !!me && !me.alive,
+      meOut: !stars && !!me && !me.alive,
       meLastedSec: me && me.outTick >= 0 ? me.outTick * DT : r.tick * DT,
       place: mine?.place ?? null,
       shoveReady: me ? 1 - me.shoveCooldown / SHOVE_COOLDOWN_TICKS : 1,
       notes: [],
-      hint: 'WASD hoặc mũi tên: chạy   ·   Space: đẩy   ·   R: chơi lại',
+      hint: `WASD hoặc mũi tên: chạy   ·   Space: đẩy   ·   R: chơi lại   ·   ${gameInfo(this.game).hint}`,
     };
   }
 

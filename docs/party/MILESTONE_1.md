@@ -205,3 +205,12 @@ Mỗi bước là một PR nhỏ vào `party-game`, kèm test. Các điểm dừ
 - Server (`starlight-game-server`, `npm run party`): mỗi mã phòng là một `PartyRoom` riêng tại `/party/<MÃ>`, phòng bị xoá khi trống, tối đa 32 phòng và 128 socket. Kiểm tra Origin, hello timeout, heartbeat, khung nhị phân bị đóng.
 - Web: màn hình sảnh (tên, tạo phòng, vào phòng bằng mã, chơi một mình). Địa chỉ không tham số hiện sảnh; `?room=MÃ` là link mời; `?online=`, `?sim=`, `?bots=` vẫn bỏ qua sảnh. Mã phòng 5 ký tự, bỏ 0/O/1/I/L (`party-net/roomCode.ts`).
 - Chưa làm: chơi qua internet (cần wss), danh sách phòng công khai, chọn số bot trong phòng.
+
+
+## Cập nhật: multigame (đã làm)
+
+- Ba game dùng chung sàn, thân đậu, đòn đẩy và mạng: **Sàn sụp** (`collapse`), **Tranh sao** (`stars`: 60 giây, nhặt sao, rơi mất nửa số sao và về lại chỗ xuất phát), **Thanh quét** (`sweep`: hai thanh quay nhanh dần hất người ra, sàn sụp từ mép sau 20 giây, người cuối cùng thắng). Khác với phương án "đua chạy" đã hỏi: đua cần đường chạy dài không vừa camera cố định hiện tại nên làm kiểu sinh tồn trên cùng sàn.
+- `party-sim`: `Round.game`, `Round.stars`, `Body.score`; `stepRound` rẽ nhánh theo game; bot biết chơi cả ba. Số đo bot (30 ván): Thanh quét trung vị 50–61 giây, Tranh sao luôn 60 giây (người đứng đầu 6–16 sao).
+- Giao thức v2: tin `pick` (chỉ chủ phòng, chỉ ở sảnh, đổi game thì mọi người phải sẵn sàng lại), snapshot có `game`, `rt` (tick của vòng), `stars`, điểm trong từng thân. Chủ phòng là người vào sớm nhất còn trong phòng.
+- Thanh quét không dự đoán phía client: va chạm do server quyết định, thân của mình bị kéo về khi bị hất. Thanh được vẽ ở thời điểm server sẽ nhận input của mình (nửa RTT) để người ping cao ít bị thiệt.
+- Web: sảnh chọn game (nút 1/2/3 hoặc bấm), `?game=` cho chế độ bot trong máy, người tạo phòng chọn trong menu.

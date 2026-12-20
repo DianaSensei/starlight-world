@@ -1,4 +1,5 @@
-import { SHOVE_COOLDOWN_TICKS, TICK_HZ, type Input, type RoundEvent, type Tile } from '@starlight/party-sim';
+import { SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, TICK_HZ, type GameId, type Input, type RoundEvent, type Star, type Tile } from '@starlight/party-sim';
+import { gameInfo } from './games';
 import type { PartyClient, RenderState } from '@starlight/party-net';
 import type { DrawBody, HudState, Playable } from './playable';
 
@@ -19,6 +20,22 @@ export class OnlineGame implements Playable {
     private readonly roomNote: string[] = [],
   ) {
     this.state = client.view();
+  }
+
+  get game(): GameId {
+    return this.state.game;
+  }
+
+  get stars(): readonly Star[] {
+    return this.state.stars;
+  }
+
+  get roundTick(): number {
+    return this.state.roundTick;
+  }
+
+  pick(game: GameId): void {
+    this.client.pickGame(game);
   }
 
   get tiles(): readonly Tile[] {
@@ -61,7 +78,8 @@ export class OnlineGame implements Playable {
     else if (s.status === 'closed') notes.push('Đã ngắt kết nối');
     else if (s.rttMs > 0) notes.push(`ping ${Math.round(s.rttMs)} ms`);
     const phase: HudState['phase'] = s.phase === 'results' ? 'over' : s.phase;
-    let hint = 'WASD hoặc mũi tên: chạy   ·   Space: đẩy   ·   Enter: sẵn sàng';
+    let hint = `WASD hoặc mũi tên: chạy   ·   Space: đẩy   ·   Enter: sẵn sàng   ·   ${gameInfo(s.game).hint}`;
+    const stars = s.game === 'stars';
     if (s.phase === 'lobby') {
       notes.unshift(...this.roomNote);
       for (const r of s.roster) notes.push(`${r.name}${r.id === s.me ? ' (bạn)' : ''}: ${r.spectator ? 'đang xem' : r.ready ? 'sẵn sàng' : 'chưa sẵn sàng'}`);
@@ -71,12 +89,16 @@ export class OnlineGame implements Playable {
       hint = 'Bạn đang xem';
     }
     return {
+      game: s.game,
+      timeLeftSec: stars && s.phase === 'playing' ? Math.max(0, (STARS_ROUND_TICKS - s.roundTick) / TICK_HZ) : null,
+      board: stars ? s.bodies.map((b) => ({ name: b.name, score: b.score, mine: b.mine })).sort((a, c) => c.score - a.score) : [],
+      lobby: s.phase === 'lobby' ? { selected: s.game, canPick: s.host } : null,
       phase,
       countdown: s.leftTicks / TICK_HZ,
       alive,
       startCount: s.bodies.length,
-      roundSec: null,
-      meOut: !!me && !me.alive,
+      roundSec: s.phase === 'playing' ? s.roundTick / TICK_HZ : null,
+      meOut: !stars && !!me && !me.alive,
       meLastedSec: null,
       place,
       shoveReady: me ? 1 - me.shoveCooldown / SHOVE_COOLDOWN_TICKS : 1,

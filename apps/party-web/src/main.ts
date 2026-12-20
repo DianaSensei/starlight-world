@@ -6,6 +6,7 @@ import { Keyboard } from './input';
 import { createLoopback } from './loopback';
 import { OnlineGame } from './online';
 import type { Playable } from './playable';
+import { gameFromQuery, GAMES } from './games';
 import { defaultServerBase, roomUrl, savedName, showMenu } from './menu';
 import { SocketLink } from './socket';
 import { createView } from './view';
@@ -27,14 +28,19 @@ async function main(): Promise<void> {
   let online = query.get('online');
   const sim = query.get('sim');
   let roomNote: string[] = [];
+  let chosenGame = gameFromQuery(query.get('game'));
+  let localFromMenu = false;
   const explicit = online !== null || sim !== null || query.has('bots');
   if (!explicit) {
     // No mode in the address: ask. A shared link carries ?room=CODE.
     const choice = await showMenu(hudRoot, {
       initialName: (query.get('name') ?? '').trim().slice(0, 16) || savedName(),
       initialCode: query.get('room') ?? '',
+      initialGame: chosenGame,
       random: Math.random,
     });
+    chosenGame = choice.game;
+    localFromMenu = choice.kind === 'local';
     if (choice.kind === 'online') {
       name = choice.name;
       online = roomUrl(query.get('server') ?? defaultServerBase(location), choice.code);
@@ -50,18 +56,25 @@ async function main(): Promise<void> {
     const client = new PartyClient({ name, now: () => performance.now(), send: (raw) => link.current?.send(raw) });
     link.current = new SocketLink(online, client);
     link.current.start();
+    // The host's choice lands once the room says who the host is; anyone else's is dropped.
+    if (chosenGame !== 'collapse') client.pickGame(chosenGame);
     game = new OnlineGame(client, (_f, read) => client.update(read), roomNote);
     document.addEventListener('visibilitychange', () => client.setAway(document.hidden));
   } else if (sim !== null) {
     // ?sim=200: the same netcode against a room and computer players inside this page, with 200 ms ping.
     const lb = createLoopback({ name, rttMs: Math.max(0, Number(sim) || 100), bots: Number(query.get('bots') ?? 3), seed: freshSeed() });
+    if (chosenGame !== 'collapse') lb.client.pickGame(chosenGame);
     game = new OnlineGame(lb.client, (f, read) => lb.step(f, read));
     document.addEventListener('visibilitychange', () => lb.client.setAway(document.hidden));
   } else {
-    game = new LocalGame(freshSeed, Number(query.get('bots') ?? 0));
+    game = new LocalGame(freshSeed, localFromMenu ? 3 : Number(query.get('bots') ?? 0), chosenGame);
   }
   const keys = new Keyboard();
   keys.onRestart = () => game.primary();
+  keys.onDigit = (i) => {
+    const h = game.hud();
+    if (h.lobby?.canPick && GAMES[i]) game.pick(GAMES[i].id);
+  };
   keys.attach(window);
   canvas.focus();
 

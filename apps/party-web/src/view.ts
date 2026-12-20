@@ -10,13 +10,14 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
+import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuilder.js';
 import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
-import { BODY_RADIUS, GRAVITY, TILE_DWELL_TICKS, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
+import { BODY_RADIUS, GRAVITY, SWEEP_HALF_WIDTH, SWEEP_HUB, SWEEP_REACH, sweepBars, TILE_DWELL_TICKS, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
 import type { Playable } from './playable';
 
 /** Half the width of the ground the camera frames at the middle of the arena, m. */
@@ -95,6 +96,15 @@ export function createView(engine: AbstractEngine): View {
   let beans: BeanView[] = [];
   let built = -1;
   let marks: Mesh[] = [];
+  let starMeshes: Mesh[] = [];
+  let barMeshes: Mesh[] = [];
+  const starMat = new StandardMaterial('starMat', scene);
+  starMat.diffuseColor = new Color3(1, 0.82, 0.2);
+  starMat.emissiveColor = new Color3(0.55, 0.4, 0.05);
+  starMat.specularColor = Color3.Black();
+  const barMat = new StandardMaterial('barMat', scene);
+  barMat.diffuseColor = new Color3(0.95, 0.4, 0.25);
+  barMat.specularColor = Color3.Black();
 
   const clear = () => {
     for (const t of tiles) {
@@ -106,7 +116,11 @@ export function createView(engine: AbstractEngine): View {
       b.mat.dispose();
     }
     for (const m of marks) m.dispose();
+    for (const m of starMeshes) m.dispose();
+    for (const m of barMeshes) m.dispose();
     marks = [];
+    starMeshes = [];
+    barMeshes = [];
     tiles = [];
     beans = [];
   };
@@ -155,6 +169,15 @@ export function createView(engine: AbstractEngine): View {
       }
       return { root, body, mat, phase: 0, shove: 0, facing: b.facing, spin: 0 };
     });
+    if (game.game === 'sweep') {
+      barMeshes = [0, 1].map((k) => {
+        const len = SWEEP_REACH - SWEEP_HUB;
+        const m = CreateBox(`bar${k}`, { width: SWEEP_HALF_WIDTH * 2, height: 0.5, depth: len }, scene);
+        m.material = barMat;
+        shadows.addShadowCaster(m);
+        return m;
+      });
+    }
     built = game.generation;
   };
 
@@ -198,6 +221,30 @@ export function createView(engine: AbstractEngine): View {
         if (v.fallY < -25) v.mesh.setEnabled(false);
       }
     });
+
+    // Stars turn and bob; the set follows what the server says is on the floor.
+    while (starMeshes.length < game.stars.length) {
+      const m = CreatePolyhedron(`star${starMeshes.length}`, { type: 1, size: 0.38 }, scene);
+      m.material = starMat;
+      m.scaling.y = 1.5;
+      shadows.addShadowCaster(m);
+      starMeshes.push(m);
+    }
+    starMeshes.forEach((m, k) => {
+      const st = game.stars[k];
+      m.setEnabled(!!st);
+      if (!st) return;
+      m.position.set(st.x, 0.75 + Math.sin(now * 3 + k) * 0.12, st.z);
+      m.rotation.y = now * 2 + k;
+    });
+    if (barMeshes.length > 0) {
+      const bars = sweepBars(Math.max(0, game.roundTick));
+      barMeshes.forEach((m, k) => {
+        const bar = bars[k];
+        m.position.set((bar.x0 + bar.x1) / 2, 0.25, (bar.z0 + bar.z1) / 2);
+        m.rotation.y = bar.angle;
+      });
+    }
 
     game.bodies.forEach((b, k) => {
       const v = beans[k];
