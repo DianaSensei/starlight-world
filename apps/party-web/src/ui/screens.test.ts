@@ -72,6 +72,23 @@ describe('HubScreen', () => {
     expect(s.el.querySelectorAll('.slot--empty').length).toBe(5);
   });
 
+  it('a changing ping updates its text only: the buttons stay, and so does the keyboard focus', () => {
+    const { g } = fake();
+    const s = new HubScreen(() => g, new Toasts());
+    document.body.append(s.el);
+    s.render(hubState({ pingMs: 40 }));
+    const pick = byText(s.el, 'Tranh sao')!;
+    pick.focus();
+    s.render(hubState({ pingMs: 55 }));
+    expect(byText(s.el, 'Tranh sao')).toBe(pick); // not rebuilt
+    expect(document.activeElement).toBe(pick);
+    expect(s.el.textContent).toContain('ping 55 ms');
+    // A real change (someone readies up) rebuilds, and the focus returns to the same place.
+    s.render(hubState({ pingMs: 55, readyCount: 2 }));
+    expect(document.activeElement).toBe(byText(s.el, 'Tranh sao'));
+    s.el.remove();
+  });
+
   it('lets the host pick a game, and the others only look', () => {
     const { g, calls } = fake();
     const s = new HubScreen(() => g, new Toasts());

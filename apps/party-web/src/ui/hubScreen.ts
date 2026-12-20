@@ -26,6 +26,8 @@ export class HubScreen {
   readonly el = h('div', { cls: 'screen lobby' });
   private readonly keyed = new Keyed();
   private readonly backdrop = new Backdrop();
+  /** The ping text: written alone every frame, so a changing ping does not rebuild the whole room (which dropped clicks and focus). */
+  private ping: HTMLElement | null = null;
 
   constructor(
     private readonly game: () => Playable,
@@ -33,8 +35,15 @@ export class HubScreen {
   ) {}
 
   render(s: HubState): void {
-    if (!this.keyed.changed(s)) return;
+    const pingText = s.pingMs !== null ? `ping ${Math.round(s.pingMs)} ms` : '';
+    if (!this.keyed.changed({ ...s, pingMs: s.pingMs === null ? null : 0 })) {
+      if (this.ping) this.ping.textContent = pingText;
+      return;
+    }
     const g = this.game();
+    // Keep the keyboard focus where it was (by position), instead of throwing it back to the ready button.
+    const was = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    this.ping = null;
     const info = gameInfo(s.selected);
     clear(this.el);
     this.backdrop.show(s.selected);
@@ -48,7 +57,7 @@ export class HubScreen {
         h('button', { cls: 'btn btn--small', text: 'Chép link mời', disabled: !s.inviteLink, onclick: () => void this.copy(s.inviteLink, 'Đã chép link mời') }),
       );
     } else top.append(h('div', { cls: 'lobby__room' }, h('span', { cls: 'room__label', text: 'Chơi với máy' }), h('span', { cls: 'room__sub', text: 'Bot sẽ chơi cùng bạn.' })));
-    top.append(h('div', { cls: 'topbar__grow' }), ...(s.pingMs !== null ? [h('span', { cls: 'start__ping', text: `ping ${Math.round(s.pingMs)} ms` })] : []), h('button', { cls: 'btn btn--small btn--ghost', text: s.mode === 'online' ? 'Rời phòng' : 'Về màn hình đầu', onclick: () => g.leave() }));
+    top.append(h('div', { cls: 'topbar__grow' }), ...(s.pingMs !== null ? [(this.ping = h('span', { cls: 'start__ping', text: pingText }))] : []), h('button', { cls: 'btn btn--small btn--ghost', text: s.mode === 'online' ? 'Rời phòng' : 'Về màn hình đầu', onclick: () => g.leave() }));
 
     // The game, and (for whoever may) a way to change it.
     const picker = h(
@@ -73,7 +82,10 @@ export class HubScreen {
 
     this.el.append(this.backdrop.el, top, hero, start, lineup, hintBar([['← → ↑ ↓', 'Chọn'], ['Enter', 'Xác nhận'], ['1 2 3', 'Đổi trò (chủ phòng)']]));
     // The ready button has the focus, so Enter readies up.
-    if (!this.el.contains(document.activeElement)) ready.focus({ preventScroll: true });
+    const buttons = [...this.el.querySelectorAll('button')];
+    const back = was >= 0 ? buttons[was] : undefined;
+    if (back && !back.disabled) back.focus({ preventScroll: true });
+    else if (!this.el.contains(document.activeElement)) ready.focus({ preventScroll: true });
   }
 
   private async copy(text: string | null, done: string): Promise<void> {
