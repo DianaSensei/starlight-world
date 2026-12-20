@@ -131,7 +131,7 @@ export class OnlineGame implements Playable {
   private roundView(): RoundView {
     const s = this.state;
     const stars = s.game === 'stars';
-    const players: PlayerView[] = s.bodies.map((b) => ({ id: b.id, name: b.name, alive: b.alive, score: b.score, mine: b.mine }));
+    const players: PlayerView[] = s.bodies.map((b) => ({ id: b.id, name: b.name, alive: b.alive, score: b.score, mine: b.mine, color: b.color }));
     return {
       phase: s.phase === 'results' ? 'over' : s.phase === 'countdown' ? 'countdown' : 'playing',
       players,

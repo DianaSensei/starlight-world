@@ -27,7 +27,7 @@ const hudState = (o: Partial<HudState> = {}): HudState => ({
 
 const resultsState = (o: Partial<ResultsState> = {}): ResultsState => ({
   game: 'collapse', title: 'Bạn thắng!', subtitle: '', backInSec: 5, canAgain: false,
-  rows: [{ place: 1, name: 'An', value: '45 s', mine: true }, { place: 2, name: 'Bo', value: '30 s', mine: false }], ...o,
+  rows: [{ place: 1, name: 'An', value: '45 s', mine: true, color: 0, ratio: 1 }, { place: 2, name: 'Bo', value: '30 s', mine: false, color: 1, ratio: 0.5 }], ...o,
 });
 
 function fake(over: Partial<Playable> & { screen?: Screen } = {}) {
@@ -202,15 +202,13 @@ describe('ResultsScreen', () => {
     const s = new ResultsScreen(() => g);
     s.render(resultsState());
     expect(s.el.textContent).toContain('Bạn thắng!');
-    expect(s.el.querySelectorAll('.podium__item').length).toBe(2);
-    expect(s.el.querySelector('.podium__item--1')!.textContent).toContain('An');
-    expect(s.el.querySelector('.podium__item.me')).not.toBeNull();
-    expect(s.el.querySelectorAll('.results__row').length).toBe(0);
-    const many = resultsState({ rows: [1, 2, 3, 4, 5].map((n) => ({ place: n, name: `P${n}`, value: `${n}`, mine: n === 5 })) });
+    expect(s.el.querySelectorAll('.rs__row').length).toBe(2);
+    expect(s.el.querySelector('.rs__row--1')!.textContent).toContain('An');
+    expect(s.el.querySelector('.rs__row--me')).not.toBeNull();
+    const many = resultsState({ rows: [1, 2, 3, 4, 5].map((n) => ({ place: n, name: `P${n}`, value: `${n}`, mine: n === 5, color: n, ratio: 1 - n / 6 })) });
     s.render(many);
-    expect(s.el.querySelectorAll('.podium__item').length).toBe(3);
-    expect(s.el.querySelectorAll('.results__row').length).toBe(2); // 4th and 5th
-    expect(s.el.querySelector('.results__row.me')).not.toBeNull();
+    expect(s.el.querySelectorAll('.rs__row').length).toBe(5); // everyone, not only the top three
+    expect(s.el.querySelector('.rs__row--me')!.textContent).toContain('P5');
     expect(s.el.textContent).toContain('Về sảnh sau 5 giây');
     expect(buttons(s.el).length).toBe(0);
   });
@@ -219,12 +217,12 @@ describe('ResultsScreen', () => {
     const { g } = fake();
     const s = new ResultsScreen(() => g);
     s.render(resultsState({ backInSec: 5 }));
-    const card = s.el.querySelector('.results__card');
+    const card = s.el.querySelector('.rs');
     s.render(resultsState({ backInSec: 4 }));
-    expect(s.el.querySelector('.results__card')).toBe(card);
+    expect(s.el.querySelector('.rs')).toBe(card);
     expect(s.el.textContent).toContain('Về sảnh sau 4 giây');
     s.render(resultsState({ backInSec: 3, title: 'Khác' }));
-    expect(s.el.querySelector('.results__card')).not.toBe(card); // a real change does rebuild
+    expect(s.el.querySelector('.rs')).not.toBe(card); // a real change does rebuild
   });
 
   it('local results offer play again and back to the hub', () => {

@@ -187,7 +187,7 @@ export class LocalGame implements Playable {
 
   private roundView(): RoundView {
     const r = this.round;
-    const players: PlayerView[] = r.bodies.map((b) => ({ id: b.id, name: b.id === this.you ? this.myName : b.id.replace('bot', 'Bot '), alive: b.alive, score: b.score, mine: b.id === this.you }));
+    const players: PlayerView[] = r.bodies.map((b) => ({ id: b.id, name: b.id === this.you ? this.myName : b.id.replace('bot', 'Bot '), alive: b.alive, score: b.score, mine: b.id === this.you, color: this.colors.get(b.id) ?? 0 }));
     return {
       phase: this.phase === 'lobby' ? 'countdown' : this.phase === 'over' ? 'over' : this.phase,
       players,

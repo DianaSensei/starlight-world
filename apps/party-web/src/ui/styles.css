@@ -107,18 +107,6 @@
 
 /* Results */
 .results { display: flex; align-items: center; justify-content: center; background: rgba(20, 30, 60, 0.35); }
-.results__card { width: min(440px, 92vw); display: flex; flex-direction: column; gap: 10px; text-align: center; padding: 24px 26px; }
-.results__game { color: var(--ink-soft); font-weight: 700; }
-.results__title { font-size: 34px; font-weight: 900; }
-.results__sub { color: var(--ink-soft); }
-.results__table { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; text-align: left; }
-.results__row { display: flex; gap: 10px; padding: 7px 10px; border-radius: 10px; background: #f3f6fc; font-weight: 600; }
-.results__row.me { background: #e6f2ff; }
-.results__row.first { background: #fff3c4; }
-.results__place { width: 28px; text-align: center; }
-.results__name { flex: 1; }
-.results__value { font-weight: 800; }
-.results__back { color: var(--ink-soft); font-size: 14px; }
 .results .row .btn { flex: 1; }
 
 /* Pause, toasts */

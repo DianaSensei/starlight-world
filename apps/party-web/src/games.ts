@@ -13,6 +13,8 @@ export interface PlayerView {
   /** Stars held (the star game); 0 elsewhere. */
   score: number;
   mine: boolean;
+  /** Bean colour, 0..7. */
+  color: number;
 }
 
 /** What a game's text is built from. Both the local game and the online one fill it in. */
@@ -163,6 +165,10 @@ export interface ResultRow {
   name: string;
   value: string;
   mine: boolean;
+  /** Bean colour, 0..7. */
+  color: number;
+  /** 0..1, how full the bar of this row is (stars held against the most; else how far from last place). */
+  ratio: number;
 }
 
 /** The results table, best place first. */
@@ -171,7 +177,11 @@ export function resultRows(def: GameDef, v: RoundView): ResultRow[] {
   return v.placements
     .map((pl) => ({ pl, p: byId.get(pl.id) }))
     .filter((x): x is { pl: { id: string; place: number }; p: PlayerView } => !!x.p)
-    .map(({ pl, p }) => ({ place: pl.place, name: p.name, value: def.value(v, p), mine: p.mine }));
+    .map(({ pl, p }) => {
+      const most = Math.max(1, ...v.players.map((q) => q.score));
+      const ratio = def.id === 'stars' ? p.score / most : v.players.length <= 1 ? 1 : 1 - (pl.place - 1) / v.players.length;
+      return { place: pl.place, name: p.name, value: def.value(v, p), mine: p.mine, color: p.color, ratio: Math.max(0.06, Math.min(1, ratio)) };
+    });
 }
 
 /** The big line of the results: win, place, or a plain end for someone watching or playing alone. */

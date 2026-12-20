@@ -9,7 +9,8 @@ export interface Attrs {
   value?: string;
   placeholder?: string;
   maxLength?: number;
-  style?: Partial<CSSStyleDeclaration>;
+  /** CSS properties; keys starting with `--` are custom properties. */
+  style?: Partial<CSSStyleDeclaration> & Record<string, string | undefined>;
   /** data-* attributes */
   data?: Record<string, string>;
   onclick?: (e: MouseEvent) => void;
@@ -22,7 +23,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
   if (attrs.cls) e.className = attrs.cls;
   if (attrs.text !== undefined) e.textContent = attrs.text;
   if (attrs.title) e.title = attrs.title;
-  if (attrs.style) Object.assign(e.style, attrs.style);
+  if (attrs.style) for (const [k, v] of Object.entries(attrs.style)) if (typeof v === 'string') (k.startsWith('--') ? e.style.setProperty(k, v) : Object.assign(e.style, { [k]: v }));
   if (attrs.data) for (const [k, v] of Object.entries(attrs.data)) e.dataset[k] = v;
   if (attrs.onclick) e.addEventListener('click', attrs.onclick as EventListener);
   if (e instanceof HTMLButtonElement) {
