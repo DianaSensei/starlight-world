@@ -32,9 +32,8 @@ export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<
     const content = h('main', { cls: 'content' });
     const sheet = h('div', { cls: 'sheet' });
     sheet.style.display = 'none';
-    wrap.append(backdrop.el, bar, content, sheet, hintBar([['← → ↑ ↓', 'Chọn game'], ['W A S D', 'Đi bộ'], ['E', 'Nhảy'], ['Enter', 'Xác nhận'], ['Esc', 'Quay lại']]));
+    wrap.append(backdrop.el, bar, content, sheet, hintBar([['← →', 'Chọn game'], ['Enter', 'Chơi'], ['W A S D', 'Đi bộ']]));
     let route: Route = { page: 'deck' };
-    let clock: ReturnType<typeof setInterval> | null = null;
 
     const ctx: LauncherCtx = {
       store: opts.store,
@@ -52,7 +51,6 @@ export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<
           return;
         }
         if (c.kind !== 'join') opts.store.setLastGame(c.game);
-        if (clock) clearInterval(clock);
         wrap.remove();
         resolve(c);
       },
@@ -79,22 +77,15 @@ export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<
     });
     function drawBar(): void {
       const p = opts.store.profile;
-      const tab = (id: SheetId, label: string) => h('button', { cls: `navtab${route.page === id ? ' navtab--on' : ''}`, text: label, onclick: () => go({ page: id }) });
-      const time = h('span', { cls: 'topbar__clock' });
-      const tick = () => (time.textContent = new Date((opts.now ?? Date.now)()).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }));
-      tick();
-      if (clock) clearInterval(clock);
-      clock = setInterval(() => (wrap.isConnected ? tick() : clearInterval(clock!)), 20_000);
+      const icon = (id: SheetId, glyph: string, tip: string) => h('button', { cls: `iconbtn${route.page === id ? ' iconbtn--on' : ''}`, text: glyph, title: tip, onclick: () => go({ page: id }) });
       clear(bar);
       bar.append(
         h('div', { cls: 'topbar__logo' }, h('span', { text: 'Sàn' }), h('span', { cls: 'menu__logo2', text: 'chơi' })),
-        h('button', { cls: `navtab${route.page === 'deck' ? ' navtab--on' : ''}`, text: 'Trò chơi', onclick: () => go({ page: 'deck' }) }),
-        tab('friends', 'Bạn bè'),
-        tab('settings', 'Cài đặt'),
         h('div', { cls: 'topbar__grow' }),
-        h('button', { cls: 'navtab navtab--code', text: '⌨ Nhập mã phòng', onclick: () => go({ page: 'join' }) }),
-        time,
-        h('button', { cls: `me${route.page === 'profile' ? ' me--on' : ''}`, onclick: () => go({ page: 'profile' }) }, avatar(p.name || '?', p.color, 40), h('span', { cls: 'me__text' }, h('b', { text: p.name || 'Đặt tên' }), h('span', { cls: 'muted', text: 'Hồ sơ' }))),
+        icon('join', '⌨', 'Nhập mã phòng'),
+        icon('friends', '👥', 'Bạn bè'),
+        icon('settings', '⚙', 'Cài đặt'),
+        h('button', { cls: `me${route.page === 'profile' ? ' me--on' : ''}`, title: 'Hồ sơ', onclick: () => go({ page: 'profile' }) }, avatar(p.name || '?', p.color, 36), h('b', { cls: 'me__name', text: p.name || 'Đặt tên' })),
       );
     }
 

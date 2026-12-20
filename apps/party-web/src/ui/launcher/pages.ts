@@ -47,14 +47,21 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
   const stats = h('div', { cls: 'bp__stats' });
   const roomsBox = h('div', { cls: 'bp__rooms' });
   const current = () => order[sel];
-  const primary = h('button', { cls: 'btn btn--go bp__play', text: '▶  Tạo phòng', onclick: () => ctx.choose({ kind: 'create', game: current().id, isPublic: false }) });
-  const actions = h('div', { cls: 'bp__actions' }, primary,
-    h('button', { cls: 'btn bp__second', text: 'Phòng công khai', title: 'Ai cũng thấy phòng trong danh sách', onclick: () => ctx.choose({ kind: 'create', game: current().id, isPublic: true }) }),
-    h('button', { cls: 'btn bp__second', text: 'Chơi với máy', onclick: () => ctx.choose({ kind: 'solo', game: current().id }) }));
+  // One play button; how to play is a single switch next to it (not three buttons).
+  type Mode = 'solo' | 'friends' | 'public';
+  const MODES: [Mode, string, string][] = [['solo', '🤖', 'Chơi với máy'], ['friends', '🔒', 'Phòng riêng, gửi mã cho bạn'], ['public', '🌐', 'Phòng công khai, ai cũng thấy']];
+  let mode: Mode = 'friends';
+  const modeBtns = MODES.map(([m, icon, tip]) => h('button', { cls: `bp__mode${m === mode ? ' bp__mode--on' : ''}`, text: icon, title: tip, onclick: () => setMode(m) }));
+  const setMode = (m: Mode) => {
+    mode = m;
+    modeBtns.forEach((b, k) => b.classList.toggle('bp__mode--on', MODES[k][0] === m));
+  };
+  const primary = h('button', { cls: 'btn btn--go bp__play', text: '▶  Chơi', onclick: () => ctx.choose(mode === 'solo' ? { kind: 'solo', game: current().id } : { kind: 'create', game: current().id, isPublic: mode === 'public' }) });
+  const actions = h('div', { cls: 'bp__actions' }, primary, h('div', { cls: 'bp__modes' }, ...modeBtns));
 
   const fillRooms = () => {
     const note = roomsNote(rooms, current().id);
-    roomsBox.replaceChildren(h('div', { cls: `bp__open${rooms === null ? ' bp__open--off' : note.open.length ? ' bp__open--live' : ''}`, text: note.text }), ...note.open.slice(0, 3).map((r) => h('button', { cls: 'bp__room', disabled: r.players >= r.max, onclick: () => ctx.choose({ kind: 'join', code: r.code }) }, h('span', { text: `${r.host || r.code}${r.inRound ? ' · đang chơi' : ''}` }), h('b', { text: r.players >= r.max ? 'Đầy' : `${r.players}/${r.max} · Vào` }))));
+    roomsBox.replaceChildren(...(note.open.length ? [h('div', { cls: 'bp__open bp__open--live', text: note.text })] : rooms === null ? [h('div', { cls: 'bp__open bp__open--off', text: note.text })] : []), ...note.open.slice(0, 3).map((r) => h('button', { cls: 'bp__room', disabled: r.players >= r.max, onclick: () => ctx.choose({ kind: 'join', code: r.code }) }, h('span', { text: `${r.host || r.code}${r.inRound ? ' · đang chơi' : ''}` }), h('b', { text: r.players >= r.max ? 'Đầy' : `${r.players}/${r.max} · Vào` }))));
   };
   const select = (i: number) => {
     sel = i;

@@ -45,7 +45,8 @@ function fake(over: Partial<Playable> & { screen?: Screen } = {}) {
 }
 
 const buttons = (el: HTMLElement) => [...el.querySelectorAll('button')];
-const byText = (el: HTMLElement, t: string) => buttons(el).find((b) => b.textContent?.includes(t));
+/** A button by its label, or by its tooltip (the icon buttons have no text). */
+const byText = (el: HTMLElement, t: string) => buttons(el).find((b) => b.textContent?.includes(t)) ?? buttons(el).find((b) => b.title.includes(t));
 
 const played: boolean[] = [];
 HTMLMediaElement.prototype.play = function () {
@@ -283,7 +284,8 @@ describe('launcher', () => {
     const l = open({ name: 'An' });
     expect(tiles(l.root).length).toBe(3);
     expect(tiles(l.root).filter((t) => t.classList.contains('tile3--on')).length).toBe(1);
-    for (const t of ['Số người', 'Một ván', 'Online', 'Với máy', 'Tạo phòng', 'Phòng công khai', 'Chơi với máy']) expect(l.root.textContent).toContain(t);
+    for (const t of ['Số người', 'Một ván', 'Online', 'Với máy', 'Chơi']) expect(l.root.textContent).toContain(t);
+    expect(l.root.querySelectorAll('.bp__mode').length).toBe(3); // one play button, one switch: no duplicate buttons
     expect(l.root.querySelectorAll('video').length).toBeGreaterThan(0);
     expect(played.length).toBeGreaterThan(0); // the focused game plays its clip
     expect(l.root.querySelector('.hints')!.textContent).toContain('Enter');
@@ -314,12 +316,15 @@ describe('launcher', () => {
     const pick = (root: HTMLElement, label: string) => byText(root, label)!.click();
     const l = open({ name: 'An', store });
     pick(l.root, 'Phòng công khai');
+    expect(l.result()).toBeNull(); // choosing a mode starts nothing
+    l.root.querySelector<HTMLElement>('.bp__play')!.click();
     await flush();
     expect(l.result()).toEqual({ kind: 'create', game: 'sweep', isPublic: true });
     expect(l.root.querySelector('.launcher')).toBeNull();
 
     const m = open({ name: 'An', store });
     pick(m.root, 'Chơi với máy');
+    m.root.querySelector<HTMLElement>('.bp__play')!.click();
     await flush();
     expect(m.result()).toEqual({ kind: 'solo', game: 'sweep' });
     expect(m.store.lastGame).toBe('sweep');

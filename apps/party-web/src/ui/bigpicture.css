@@ -220,3 +220,21 @@ body:is([data-look='stage'], [data-look='plaza']) .bp__actions { gap: 6px; margi
 body:is([data-look='stage'], [data-look='plaza']) .bp__play { padding: 10px 16px; font-size: clamp(15px, 2vh, 19px); }
 body:is([data-look='stage'], [data-look='plaza']) .bp__second { padding: 7px 8px; font-size: 12px; white-space: nowrap; background: rgba(7, 6, 26, 0.55); }
 body:is([data-look='stage'], [data-look='plaza']) .hints .hint:is(:nth-child(3), :nth-child(5)) { display: none; }
+
+/* ---- Clean: icons on top, one play button with a mode switch, hints that fade away ---- */
+.iconbtn { cursor: pointer; width: 40px; height: 40px; border: 1px solid transparent; background: rgba(255, 255, 255, 0.06); color: #fff; font-size: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s, border-color 0.15s, transform 0.15s; }
+.iconbtn:hover, .iconbtn--on { background: rgba(40, 231, 255, 0.18); border-color: var(--accent); }
+#ui .iconbtn:focus-visible { box-shadow: 0 0 0 3px #fff, 0 0 18px 3px var(--accent); transform: scale(1.1); }
+.me__name { font-size: 14px; }
+.topbar { gap: 10px; }
+body:is([data-look='stage'], [data-look='plaza']) .me { padding: 4px 14px 4px 4px; }
+.bp__modes { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(7, 6, 26, 0.6); }
+.bp__mode { cursor: pointer; width: 38px; border: 0; border-radius: 999px; background: transparent; font-size: 16px; filter: grayscale(1) opacity(0.6); transition: filter 0.15s, background 0.15s; }
+.bp__mode--on { background: rgba(40, 231, 255, 0.22); filter: none; }
+#ui .bp__mode:focus-visible { box-shadow: 0 0 0 2px #fff; transform: none; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__actions { flex-wrap: nowrap; align-items: center; margin-top: 8px; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__play { flex: 1 1 auto; }
+body:is([data-look='stage'], [data-look='plaza']) .bp__info { background: none; border: 0; box-shadow: none; backdrop-filter: none; clip-path: none; padding: 0; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8); }
+body:is([data-look='stage'], [data-look='plaza']) .bp { width: min(340px, 32vw); }
+body:is([data-look='stage'], [data-look='plaza']) .hints { animation: hints-away 1s 7s forwards; }
+@keyframes hints-away { to { opacity: 0; } }
