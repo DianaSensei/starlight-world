@@ -16,6 +16,8 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import '@babylonjs/core/Meshes/instancedMesh.js';
+import { GlowLayer } from '@babylonjs/core/Layers/glowLayer.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
 import type { GameId } from '@starlight/party-sim';
@@ -72,6 +74,8 @@ export function createPlaza(engine: AbstractEngine): Plaza {
   scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogDensity = 0.011;
   scene.fogColor = new Color3(0.03, 0.02, 0.1);
+  const bloom = new GlowLayer('glow', scene, { blurKernelSize: 48 });
+  bloom.intensity = 0.45;
   const cam = new ArcRotateCamera('plazaCam', -Math.PI / 2, 0.86, 31, Vector3.Zero(), scene);
   cam.fov = 0.8;
   cam.minZ = 1;
@@ -148,6 +152,7 @@ export function createPlaza(engine: AbstractEngine): Plaza {
       const t = CreateBox(`t${k}`, { width: 1.92, depth: 1.92, height: 1.4 }, scene);
       t.position.set(ix, -0.7 - (d > ISLAND_R - 4 ? hash(k) * 0.35 : 0), iz);
       t.material = tileMats[(ix / 2 + 2 * (iz / 2) + 400) % 3];
+      bloom.addExcludedMesh(t);
       k++;
     }
   }
@@ -157,13 +162,20 @@ export function createPlaza(engine: AbstractEngine): Plaza {
 
   // Portals.
   const emojiTex = (icon: string): DynamicTexture => {
-    const t = new DynamicTexture('ic', { width: 128, height: 128 }, scene, true);
+    const [emoji, name] = icon.split('|');
+    const t = new DynamicTexture('ic', { width: 512, height: 256 }, scene, true);
     t.hasAlpha = true;
     const g = t.getContext() as unknown as CanvasRenderingContext2D;
-    g.font = '96px sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(icon, 64, 72);
+    g.font = '110px sans-serif';
+    g.fillText(emoji, 256, 80);
+    g.font = 'italic 900 62px Arial Black, Impact, sans-serif';
+    g.lineWidth = 10;
+    g.strokeStyle = 'rgba(7,6,26,0.9)';
+    g.strokeText(name.toUpperCase(), 256, 188);
+    g.fillStyle = '#ffffff';
+    g.fillText(name.toUpperCase(), 256, 188);
     t.update();
     return t;
   };
@@ -196,16 +208,17 @@ export function createPlaza(engine: AbstractEngine): Plaza {
     mini.parent = node;
     mini.position.y = 3.6;
     const minis = buildMini(def.id, mini, tint);
-    const label = CreatePlane(`lab${i}`, { size: 1.3 }, scene);
+    const label = CreatePlane(`lab${i}`, { width: 5.6, height: 2.8 }, scene);
     label.parent = node;
-    label.position.y = 7.4;
+    label.position.y = 8.2;
     label.billboardMode = Mesh.BILLBOARDMODE_ALL;
     const lm = new StandardMaterial(`lm${i}`, scene);
-    lm.diffuseTexture = emojiTex(def.icon);
+    lm.diffuseTexture = emojiTex(`${def.icon}|${def.name}`);
     lm.emissiveColor = Color3.White();
     lm.useAlphaFromDiffuseTexture = true;
     lm.disableLighting = true;
     label.material = lm;
+    bloom.addExcludedMesh(label);
     const glow = new PointLight(`pg${i}`, new Vector3(pos.x, 4, pos.z - 1.5), scene);
     glow.diffuse = tint;
     glow.intensity = 0.4;
@@ -247,6 +260,55 @@ export function createPlaza(engine: AbstractEngine): Plaza {
   }
   player.position.set(0, 0, -6);
 
+  // Other beans wander about: the island is not empty.
+  const npcs = [1, 3, 4, 6].map((ci, n) => {
+    const node = new TransformNode(`npc${n}`, scene);
+    const m = mat(`nm${n}`, Color3.FromHexString(BEAN_HEX[ci]), 0.25);
+    const b = CreateCapsule(`nb${n}`, { height: 2.1, radius: 0.85, tessellation: 12, subdivisions: 1 }, scene);
+    b.parent = node;
+    b.position.y = 1.05;
+    b.material = m;
+    for (const sx of [-0.33, 0.33]) {
+      const w = CreateSphere('nw', { diameter: 0.5, segments: 6 }, scene);
+      w.parent = node;
+      w.position.set(sx, 1.55, 0.7);
+      w.material = white;
+      const q = CreateSphere('nq', { diameter: 0.24, segments: 5 }, scene);
+      q.parent = node;
+      q.position.set(sx, 1.55, 0.93);
+      q.material = dark;
+    }
+    node.scaling.setAll(0.9);
+    node.position.set(Math.cos(n * 1.9) * 8, 0, -2 + Math.sin(n * 1.9) * 5);
+    return { node, hop: n * 2, tx: node.position.x, tz: node.position.z, slot: -1, n };
+  });
+
+  // A starry sky.
+  const starM = mat('st', Color3.White(), 1);
+  const star0 = CreateSphere('star0', { diameter: 0.35, segments: 3 }, scene);
+  star0.material = starM;
+  star0.position.y = -500;
+  for (let q = 0; q < 140; q++) {
+    const inst = star0.createInstance(`s${q}`);
+    const a = hash(q) * Math.PI * 2;
+    const el = 0.15 + hash(q + 50) * 1.1;
+    const r = 160;
+    inst.position.set(Math.cos(a) * Math.cos(el) * r, Math.sin(el) * r - 10, Math.sin(a) * Math.cos(el) * r);
+    inst.scaling.setAll(0.6 + hash(q + 99) * 1.6);
+  }
+
+  // Dust puffs behind running feet.
+  const puffM = mat('puff', new Color3(0.8, 0.9, 1), 0.8);
+  puffM.alpha = 0.6;
+  const puffs = Array.from({ length: 14 }, (_, q) => {
+    const m = CreateSphere(`pf${q}`, { diameter: 0.7, segments: 5 }, scene);
+    m.material = puffM;
+    m.isVisible = false;
+    return { m, age: 9 };
+  });
+  let puffAt = 0;
+  let puffNext = 0;
+
   const keys = new Set<string>();
   const kd = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement) return;
@@ -263,6 +325,7 @@ export function createPlaza(engine: AbstractEngine): Plaza {
   let facing = 0;
   let hop = 0;
   let entering = false;
+  let enterT = 0;
   const plaza: Plaza = {
     onNear: () => {},
     onEnter: () => {},
@@ -294,6 +357,12 @@ export function createPlaza(engine: AbstractEngine): Plaza {
         }
       }
       const moving = vx !== 0 || vz !== 0;
+      if (moving && clock > puffNext && !entering) {
+        puffNext = clock + 0.11;
+        const pf = puffs[puffAt++ % puffs.length];
+        pf.age = 0;
+        pf.m.position.set(player.position.x - Math.sin(facing) * 0.6, 0.35, player.position.z - Math.cos(facing) * 0.6);
+      }
       if (moving) {
         player.position.x += vx * dt;
         player.position.z += vz * dt;
@@ -306,7 +375,47 @@ export function createPlaza(engine: AbstractEngine): Plaza {
         hop += dt * 12;
       } else hop *= 0.9;
       player.rotation.y += Math.atan2(Math.sin(facing - player.rotation.y), Math.cos(facing - player.rotation.y)) * Math.min(1, dt * 14);
-      player.position.y = Math.abs(Math.sin(hop)) * (moving ? 0.9 : 0) + (entering ? 0 : 0);
+      if (!entering) player.position.y = Math.abs(Math.sin(hop)) * (moving ? 0.9 : 0);
+      for (const pf of puffs) {
+        pf.age += dt;
+        const k2 = pf.age / 0.6;
+        pf.m.isVisible = k2 < 1;
+        if (k2 < 1) {
+          pf.m.scaling.setAll(0.5 + k2 * 1.6);
+          pf.m.position.y += dt * 1.4;
+          puffM.alpha = 0.5;
+        }
+      }
+      for (const nb of npcs) {
+        // New target every few seconds, picked from a fixed pattern.
+        const slot = Math.floor(clock / (3 + nb.n) + nb.n * 5);
+        if (slot !== nb.slot) {
+          nb.slot = slot;
+          const a = hash(slot * 7 + nb.n) * Math.PI * 2;
+          const r = 3 + hash(slot * 3 + nb.n) * 9;
+          nb.tx = Math.cos(a) * r;
+          nb.tz = Math.sin(a) * r - 2;
+        }
+        const dx = nb.tx - nb.node.position.x;
+        const dz = nb.tz - nb.node.position.z;
+        const d = Math.hypot(dx, dz);
+        const go = d > 0.4;
+        if (go) {
+          nb.node.position.x += (dx / d) * 4.5 * dt;
+          nb.node.position.z += (dz / d) * 4.5 * dt;
+          nb.node.rotation.y += Math.atan2(Math.sin(Math.atan2(dx, dz) - nb.node.rotation.y), Math.cos(Math.atan2(dx, dz) - nb.node.rotation.y)) * Math.min(1, dt * 10);
+          nb.hop += dt * 10;
+        }
+        nb.node.position.y = go ? Math.abs(Math.sin(nb.hop)) * 0.7 : 0;
+      }
+      // Walking into a portal: the bean spins up into the swirl.
+      if (entering) {
+        enterT += dt;
+        const q = Math.min(1, enterT / 0.5);
+        player.position.y = q * 3.2;
+        player.scaling.setAll(1 - q * 0.9);
+        player.rotation.y += dt * 18;
+      } else if (player.scaling.x < 1) player.scaling.setAll(Math.min(1, player.scaling.x + dt * 3));
       // Which portal is the bean near, and did it walk in?
       let best: Portal | null = null;
       let bd = Infinity;
@@ -323,8 +432,14 @@ export function createPlaza(engine: AbstractEngine): Plaza {
       } else if (bd >= NEAR + 1) near = null;
       if (best && bd < ENTER && (kx || kz) && !entering) {
         entering = true;
-        plaza.onEnter(best.id);
-        setTimeout(() => (entering = false), 1500);
+        enterT = 0;
+        const id = best.id;
+        setTimeout(() => plaza.onEnter(id), 450);
+        setTimeout(() => {
+          entering = false;
+          player.position.set(0, 0, -6);
+          target = null;
+        }, 1800);
       }
       for (const p of portals) {
         const on = p.id === (near ?? focus) ? 1 : 0;

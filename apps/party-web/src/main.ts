@@ -235,4 +235,11 @@ async function main(): Promise<void> {
   window.addEventListener('resize', () => engine.resize());
 }
 
-void main();
+main().catch((e) => {
+  // Show the failure instead of a blank page.
+  console.error('[party] start failed', e);
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;inset:20px;z-index:999;color:#fff;background:#300;padding:16px;overflow:auto;white-space:pre-wrap';
+  box.textContent = `Không khởi động được:\n${e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)}`;
+  document.body.append(box);
+});
