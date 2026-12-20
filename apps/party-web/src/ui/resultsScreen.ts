@@ -13,14 +13,21 @@ function podium(top: ResultRow[]): HTMLElement {
 export class ResultsScreen {
   readonly el = h('div', { cls: 'screen results' });
   private readonly keyed = new Keyed();
+  /** The "back to the hub in N s" line: updated alone, so the card is not rebuilt (and its animation restarted) every second. */
+  private back: HTMLElement | null = null;
 
   constructor(private readonly game: () => Playable) {}
 
   render(s: ResultsState): void {
-    if (!this.keyed.changed(s)) return;
+    const text = s.backInSec === null ? '' : `Về sảnh sau ${s.backInSec} giây…`;
+    if (!this.keyed.changed({ ...s, backInSec: null })) {
+      if (this.back) this.back.textContent = text;
+      return;
+    }
     const g = this.game();
     const def = gameInfo(s.game);
     clear(this.el);
+    this.back = null;
     this.el.append(
       h(
         'div',
@@ -32,7 +39,7 @@ export class ResultsScreen {
         h('div', { cls: 'results__table' }, ...s.rows.slice(3).map((r) => h('div', { cls: `results__row${r.mine ? ' me' : ''}` }, h('span', { cls: 'results__place', text: String(r.place) }), h('span', { cls: 'results__name', text: r.name }), h('span', { cls: 'results__value', text: r.value })))),
         s.canAgain
           ? h('div', { cls: 'row' }, h('button', { cls: 'btn btn--go', text: 'Chơi lại', onclick: () => g.again() }), h('button', { cls: 'btn btn--ghost', text: 'Về sảnh', onclick: () => g.toHub() }))
-          : h('div', { cls: 'results__back', text: s.backInSec === null ? '' : `Về sảnh sau ${s.backInSec} giây…` }),
+          : (this.back = h('div', { cls: 'results__back', text })),
       ),
       hintBar(s.canAgain ? [['←→', 'Chọn'], ['Enter', 'Xác nhận']] : [['Esc', 'Menu']]),
     );

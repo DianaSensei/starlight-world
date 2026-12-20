@@ -189,6 +189,18 @@ describe('ResultsScreen', () => {
     expect(buttons(s.el).length).toBe(0);
   });
 
+  it('only the countdown text changes each second: the card is not rebuilt (it would restart its animation and jump)', () => {
+    const { g } = fake();
+    const s = new ResultsScreen(() => g);
+    s.render(resultsState({ backInSec: 5 }));
+    const card = s.el.querySelector('.results__card');
+    s.render(resultsState({ backInSec: 4 }));
+    expect(s.el.querySelector('.results__card')).toBe(card);
+    expect(s.el.textContent).toContain('Về sảnh sau 4 giây');
+    s.render(resultsState({ backInSec: 3, title: 'Khác' }));
+    expect(s.el.querySelector('.results__card')).not.toBe(card); // a real change does rebuild
+  });
+
   it('local results offer play again and back to the hub', () => {
     const { g, calls } = fake();
     const s = new ResultsScreen(() => g);
