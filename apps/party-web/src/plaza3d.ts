@@ -50,6 +50,15 @@ interface Portal {
   glow: PointLight;
   tint: Color3;
   lit: number;
+  mini: TransformNode;
+  minis: Mini;
+}
+
+interface Mini {
+  runners: { node: TransformNode; r: number; sp: number; ph: number }[];
+  spinners: Mesh[];
+  bar: Mesh | null;
+  tiles: { mesh: Mesh; mat: StandardMaterial; base: Color3; seed: number }[];
 }
 
 /**
@@ -58,6 +67,7 @@ interface Portal {
  */
 export function createPlaza(engine: AbstractEngine): Plaza {
   const scene = new Scene(engine);
+  const WARN = new Color3(1, 0.42, 0.22);
   scene.clearColor = new Color4(0.03, 0.02, 0.1, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogDensity = 0.011;
@@ -80,6 +90,52 @@ export function createPlaza(engine: AbstractEngine): Plaza {
     m.emissiveColor = diffuse.scale(emissive);
     m.specularColor = Color3.Black();
     return m;
+  };
+
+  const buildMini = (game: GameId, parent: TransformNode, tint: Color3): Mini => {
+    const out: Mini = { runners: [], spinners: [], bar: null, tiles: [] };
+    const N = 5;
+    const C = 0.62;
+    for (let a = 0; a < N; a++) {
+      for (let b = 0; b < N; b++) {
+        const m = CreateBox(`mt${a}${b}`, { width: C - 0.04, depth: C - 0.04, height: 0.4 }, scene);
+        m.parent = parent;
+        m.position.set((a - 2) * C, -0.2, (b - 2) * C);
+        const base = Color3.FromHexString(['#7fd6c2', '#5fbfae', '#98e0cf'][(a + 2 * b) % 3]);
+        const mm = mat(`mm${a}${b}`, base.clone(), 0.2);
+        m.material = mm;
+        out.tiles.push({ mesh: m, mat: mm, base, seed: a * 13 + b * 29 + 3 });
+      }
+    }
+    const hue = [0, 1, 2].map((q) => Color3.FromHexString(BEAN_HEX[(q * 3 + 1) % BEAN_HEX.length]));
+    hue.forEach((c, q) => {
+      const n = new TransformNode(`mb${q}`, scene);
+      n.parent = parent;
+      const body = CreateCapsule(`mbb${q}`, { height: 0.8, radius: 0.3, tessellation: 10, subdivisions: 1 }, scene);
+      body.parent = n;
+      body.position.y = 0.4;
+      body.material = mat(`mbm${q}`, c, 0.3);
+      out.runners.push({ node: n, r: 0.5 + q * 0.45, sp: (q % 2 ? 1 : -1) * (1.1 + q * 0.25), ph: q * 2.1 });
+    });
+    if (game === 'stars') {
+      const gold = mat('mgold', new Color3(1, 0.82, 0.2), 0.8);
+      for (let q = 0; q < 4; q++) {
+        const st = CreatePolyhedron(`ms${q}`, { type: 1, size: 0.22 }, scene);
+        st.parent = parent;
+        st.position.set(Math.cos(q * 1.6) * 1.1, 0.55, Math.sin(q * 1.6) * 1.1);
+        st.material = gold;
+        out.spinners.push(st);
+      }
+    }
+    if (game === 'sweep') {
+      const bm = mat('mbar', new Color3(0.95, 0.4, 0.25), 0.6);
+      out.bar = CreateBox('mbarb', { width: 2.9, height: 0.2, depth: 0.2 }, scene);
+      out.bar.parent = parent;
+      out.bar.position.y = 0.35;
+      out.bar.material = bm;
+    }
+    void tint;
+    return out;
   };
 
   // The island: rings of tiles, the outer ones a little lower.
@@ -135,9 +191,14 @@ export function createPlaza(engine: AbstractEngine): Plaza {
     base.parent = node;
     base.position.y = 0.25;
     base.material = mat(`bs${i}`, tint.scale(0.45), 0.9);
-    const label = CreatePlane(`lab${i}`, { size: 2.2 }, scene);
+    // A miniature of the game's arena floats in the ring: it grows and turns faster when the portal is the one in focus.
+    const mini = new TransformNode(`mini${i}`, scene);
+    mini.parent = node;
+    mini.position.y = 3.6;
+    const minis = buildMini(def.id, mini, tint);
+    const label = CreatePlane(`lab${i}`, { size: 1.3 }, scene);
     label.parent = node;
-    label.position.y = 3.6;
+    label.position.y = 7.4;
     label.billboardMode = Mesh.BILLBOARDMODE_ALL;
     const lm = new StandardMaterial(`lm${i}`, scene);
     lm.diffuseTexture = emojiTex(def.icon);
@@ -150,7 +211,7 @@ export function createPlaza(engine: AbstractEngine): Plaza {
     glow.intensity = 0.4;
     glow.range = 13;
     const front = new Vector3(Math.sin(a) * (PORTAL_R - 3.4), 0, Math.cos(a) * (PORTAL_R - 3.4));
-    return { id: def.id, pos, front, ring, swirl, glow, tint, lit: 0 };
+    return { id: def.id, pos, front, ring, swirl, glow, tint, lit: 0, mini, minis };
   });
 
   // Far away: floating crystals and a ring of tiny lights, for depth.
@@ -272,6 +333,34 @@ export function createPlaza(engine: AbstractEngine): Plaza {
         p.ring.rotation.y += dt * (0.4 + p.lit * 2);
         p.ring.scaling.setAll(1 + p.lit * 0.12 + Math.sin(clock * 3) * 0.015);
         p.glow.intensity = 0.3 + p.lit * 1.1;
+        const mi = p.minis;
+        p.mini.scaling.setAll(0.85 + p.lit * 0.75);
+        p.mini.rotation.y += dt * (0.5 + p.lit * 1.6);
+        p.mini.position.y = 3.6 + Math.sin(clock * 1.6 + p.pos.x) * 0.15;
+        for (const r of mi.runners) {
+          const a = clock * r.sp + r.ph;
+          const h = Math.abs(Math.sin(clock * 5 + r.ph));
+          r.node.position.set(Math.cos(a) * r.r, h * 0.35, Math.sin(a) * r.r);
+          r.node.rotation.y = -a + (r.sp > 0 ? 0 : Math.PI) - Math.PI / 2 * (r.sp > 0 ? 1 : -1);
+        }
+        for (const [q, st] of mi.spinners.entries()) {
+          st.rotation.y += dt * 2.5;
+          st.position.y = 0.55 + Math.sin(clock * 2 + q) * 0.1;
+        }
+        if (mi.bar) mi.bar.rotation.y = clock * 1.4;
+        if (p.id === 'collapse') {
+          for (const t of mi.tiles) {
+            const cyc = 6 + hash(t.seed) * 5;
+            const ph = ((clock + hash(t.seed + 1) * cyc) % cyc) / cyc;
+            const warn = ph > 0.6 && ph < 0.78;
+            const fall = ph >= 0.78 && ph < 0.97;
+            t.mesh.position.y = fall ? -0.2 - (ph - 0.78) * 9 : -0.2;
+            t.mesh.visibility = fall ? Math.max(0, 1 - (ph - 0.78) * 6) : 1;
+            const c = warn || fall ? WARN : t.base;
+            t.mat.diffuseColor.copyFrom(c);
+            t.mat.emissiveColor.copyFrom(c.scale(warn ? 0.5 : 0.2));
+          }
+        }
       }
       for (const [i, c] of crystals.entries()) {
         c.rotation.y += dt * (0.4 + (i % 3) * 0.3);
@@ -279,7 +368,9 @@ export function createPlaza(engine: AbstractEngine): Plaza {
       }
       // Camera: behind the bean, a little above, following smoothly.
       const t = cam.target;
-      t.x += (player.position.x * 0.8 - t.x) * Math.min(1, dt * 3);
+      const fp = portals.find((q) => q.id === (near ?? focus));
+      const lookX = player.position.x * 0.8 + (!moving && fp ? fp.pos.x * 0.25 : 0);
+      t.x += (lookX - t.x) * Math.min(1, dt * 3);
       t.z += (player.position.z * 0.8 + 5 - t.z) * Math.min(1, dt * 3);
       t.y = 2;
       cam.alpha = -Math.PI / 2 + (player.position.x * 0.012);
