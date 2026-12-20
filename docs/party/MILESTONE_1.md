@@ -194,7 +194,7 @@ Mỗi bước là một PR nhỏ vào `party-game`, kèm test. Các điểm dừ
 
 ## Cập nhật: nối PartyClient vào party-web (đã làm)
 
-- `apps/party-web` chạy qua giao diện chung `Playable` (`playable.ts`): `LocalGame` (một mình / bot trong máy) và `OnlineGame` (qua `PartyClient`). View và HUD chỉ đọc `Playable`.
+- `apps/party-web` chạy qua giao diện chung `Playable` (`playable.ts`): `LocalGame` (một mình / bot trong máy) và `OnlineGame` (qua `PartyClient`). View và giao diện chỉ đọc `Playable` (nay còn `hub()`, `hud()`, `results()`, xem mục giao diện mới ở cuối).
 - `?sim=<ping ms>&bots=N`: cả phòng + bot + đường truyền giả lập chạy trong trang, để cảm nhận ping 100/200/400 ms không cần server. Enter = sẵn sàng.
 - `?online=wss://...`: nối WebSocket thật (`SocketLink`, tự nối lại, tăng dần thời gian chờ). Chưa thử với server thật vì chưa có server bọc `PartyRoom`.
 - Quyết định: cửa sổ bù trễ giữ 6 tick (200 ms); người ping ~400 ms chấp nhận thiệt hơn (đo được 59% so với 98%).
@@ -214,3 +214,16 @@ Mỗi bước là một PR nhỏ vào `party-game`, kèm test. Các điểm dừ
 - Giao thức v2: tin `pick` (chỉ chủ phòng, chỉ ở sảnh, đổi game thì mọi người phải sẵn sàng lại), snapshot có `game`, `rt` (tick của vòng), `stars`, điểm trong từng thân. Chủ phòng là người vào sớm nhất còn trong phòng.
 - Thanh quét không dự đoán phía client: va chạm do server quyết định, thân của mình bị kéo về khi bị hất. Thanh được vẽ ở thời điểm server sẽ nhận input của mình (nửa RTT) để người ping cao ít bị thiệt.
 - Web: sảnh chọn game (nút 1/2/3 hoặc bấm), `?game=` cho chế độ bot trong máy, người tạo phòng chọn trong menu.
+
+
+## Cập nhật: giao diện mới (đã làm)
+
+- Máy trạng thái màn hình: menu đầu → sảnh (`hub`) → đếm ngược / đang chơi → kết quả → sảnh. `Playable.screen` cho biết đang ở màn nào; `UiRoot` (`ui/root.ts`) chỉ hiện đúng màn đó, đưa `takeNotices()` ("X vào phòng", "Chủ phòng chọn «…»", mất/nối lại kết nối) vào thông báo ngắn.
+- Mỗi màn đọc một trạng thái thuần dữ liệu do `Playable` dựng: `HubState`, `HudState`, `ResultsState` (`playable.ts`). `LocalGame` và `OnlineGame` cùng sinh ra chúng nên sảnh/kết quả dùng chung cho chơi với máy và chơi mạng. Chơi với máy từ menu có sảnh riêng (`LocalGame(..., lobby=true)`); `?bots=N` vẫn vào thẳng vòng chơi.
+- **Thêm game mới** chỉ cần một mục trong `GAMES` (`games.ts`): tên, icon, nhãn, mô tả, gợi ý phím, và các hàm `top`, `board`, `value`, `banner`. Thẻ chọn game ở sảnh, thanh trên, bảng điểm và cột giá trị ở kết quả tự lấy từ đó. Khi nạp trang có kiểm tra mọi `GAME_IDS` đều có mục đăng ký.
+- Mã nằm ở `apps/party-web/src/ui/`: `dom.ts` (hàm `h()` dựng DOM), `styles.css` (màu, bo góc, nút dùng chung), `menuScreen`, `hubScreen`, `hudScreen`, `resultsScreen`, `pauseMenu`, `toasts`, `root`. Mỗi màn chỉ dựng lại DOM khi trạng thái đổi (so JSON); phần đổi mỗi khung hình (thanh đẩy, đếm ngược, fps) ghi thẳng.
+- Phím: Enter/R = sẵn sàng (sảnh) hoặc chơi lại (kết quả, chơi với máy), 1–3 chọn game (chỉ chủ phòng), Esc = menu tạm dừng (không dừng trận online). Phím tắt bị bỏ qua khi đang gõ chữ hoặc focus nút.
+- Chọn game chuyển từ menu đầu vào sảnh; chỉ chủ phòng bấm được thẻ game.
+- Rời phòng/về màn hình đầu: tải lại trang (cách đơn giản nhất để bỏ socket và phòng).
+- Kiểm: `games.test.ts` (registry, sảnh chơi với máy), `online.test.ts` cập nhật cho API mới. Đã xem bằng mắt sảnh và HUD trên `?sim=100&bots=3`; chưa xem bằng mắt màn kết quả, menu đầu và menu Esc, và chưa có test jsdom cho từng màn.
+- Chưa làm: giao diện cho màn hình nhỏ/cảm ứng (mới có một điểm ngắt CSS), danh sách phòng công khai, chọn số bot trong phòng, âm thanh.
