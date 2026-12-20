@@ -6,6 +6,7 @@ import { Keyboard } from './input';
 import { createLoopback } from './loopback';
 import { OnlineGame } from './online';
 import type { Playable } from './playable';
+import { defaultServerBase, roomUrl, savedName, showMenu } from './menu';
 import { SocketLink } from './socket';
 import { createView } from './view';
 
@@ -20,17 +21,36 @@ async function main(): Promise<void> {
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.5));
 
   const query = new URLSearchParams(location.search);
-  const name = (query.get('name') ?? '').trim().slice(0, 16) || `Bean ${Math.floor(Math.random() * 90 + 10)}`;
+  const randomName = () => `Bean ${Math.floor(Math.random() * 90 + 10)}`;
+  let name = (query.get('name') ?? '').trim().slice(0, 16) || randomName();
   let game: Playable;
-  const online = query.get('online');
+  let online = query.get('online');
   const sim = query.get('sim');
+  let roomNote: string[] = [];
+  const explicit = online !== null || sim !== null || query.has('bots');
+  if (!explicit) {
+    // No mode in the address: ask. A shared link carries ?room=CODE.
+    const choice = await showMenu(hudRoot, {
+      initialName: (query.get('name') ?? '').trim().slice(0, 16) || savedName(),
+      initialCode: query.get('room') ?? '',
+      random: Math.random,
+    });
+    if (choice.kind === 'online') {
+      name = choice.name;
+      online = roomUrl(query.get('server') ?? defaultServerBase(location), choice.code);
+      const link = new URL(location.href);
+      link.search = `?room=${choice.code}`;
+      roomNote = [`Mã phòng: ${choice.code}`, `Link mời: ${link.href}`];
+      history.replaceState(null, '', link.search);
+    }
+  }
   if (online) {
-    // ?online=wss://host/path: a party on a server.
+    // ?online=wss://host/path: a party on a server (or a room chosen in the menu).
     const link: { current: SocketLink | null } = { current: null };
     const client = new PartyClient({ name, now: () => performance.now(), send: (raw) => link.current?.send(raw) });
     link.current = new SocketLink(online, client);
     link.current.start();
-    game = new OnlineGame(client, (_f, read) => client.update(read));
+    game = new OnlineGame(client, (_f, read) => client.update(read), roomNote);
     document.addEventListener('visibilitychange', () => client.setAway(document.hidden));
   } else if (sim !== null) {
     // ?sim=200: the same netcode against a room and computer players inside this page, with 200 ms ping.

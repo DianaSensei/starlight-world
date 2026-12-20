@@ -15,6 +15,8 @@ export class OnlineGame implements Playable {
   constructor(
     readonly client: PartyClient,
     private readonly step: (frameSec: number, read: () => Input) => void,
+    /** Shown in the lobby so players can tell each other which room to join. */
+    private readonly roomNote: string[] = [],
   ) {
     this.state = client.view();
   }
@@ -61,6 +63,7 @@ export class OnlineGame implements Playable {
     const phase: HudState['phase'] = s.phase === 'results' ? 'over' : s.phase;
     let hint = 'WASD hoặc mũi tên: chạy   ·   Space: đẩy   ·   Enter: sẵn sàng';
     if (s.phase === 'lobby') {
+      notes.unshift(...this.roomNote);
       for (const r of s.roster) notes.push(`${r.name}${r.id === s.me ? ' (bạn)' : ''}: ${r.spectator ? 'đang xem' : r.ready ? 'sẵn sàng' : 'chưa sẵn sàng'}`);
     }
     if (s.spectator && s.phase !== 'lobby') {
