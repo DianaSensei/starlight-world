@@ -6,7 +6,7 @@ import { Harness, wanderScript, type Slot } from '@starlight/party-net';
  * and the human's PartyClient. For feeling the netcode at 100, 200, 400 ms without a server.
  */
 export function createLoopback(opts: { name: string; rttMs: number; bots: number; seed: number }) {
-  const h = new Harness({ seed: opts.seed });
+  const h = new Harness({ seed: opts.seed, floors: true });
   let read: () => Input = () => ({ mx: 0, mz: 0, shove: false, dash: false });
   const human = h.addClient(opts.name, { latencyMs: opts.rttMs / 2, jitterMs: Math.max(1, opts.rttMs * 0.08) }, () => read());
   const bots: Slot[] = [];

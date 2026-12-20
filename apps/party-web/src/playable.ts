@@ -53,6 +53,8 @@ export interface PlayerRow {
   bot: boolean;
   /** Position among those playing, for the colour of their bean. */
   colorIndex: number;
+  /** Points in the cup going on (0 outside one). */
+  pts: number;
 }
 
 /** The hub (lobby) screen. */
@@ -74,6 +76,8 @@ export interface HubState {
   needCount: number;
   /** The text of the main button. */
   readyLabel: string;
+  /** The cup: rounds played, rounds in all (0 = none), and whether this player may set it. */
+  cup: { done: number; total: number; canSet: boolean };
 }
 
 /** The in-game screen: top bar, scoreboard, hints. */
@@ -115,6 +119,8 @@ export interface ResultsState {
   canAgain: boolean;
   /** Online: the results stay until this player moves on (the button goes to the hub). */
   canContinue: boolean;
+  /** Online cup standings, best first; null outside a cup. `final` once its last round is in. */
+  cup: { done: number; total: number; final: boolean; standings: { name: string; pts: number; color: number; me: boolean }[] } | null;
 }
 
 /** What `main` drives, and the 3D view and the screens read: a game on this machine or one on a server. */
@@ -142,6 +148,8 @@ export interface Playable {
   takeNotices(): string[];
   /** Choose the game (the host online, anyone locally). Only in the hub. */
   pick(game: GameId): void;
+  /** Online: the host sets a cup of this many rounds (0 none). */
+  setCup(rounds: number): void;
   /** The main button: ready / not ready online, start locally. */
   ready(): void;
   /** Local results: play the same game again. */

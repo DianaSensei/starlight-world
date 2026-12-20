@@ -95,6 +95,8 @@ export interface RenderState {
   event: { kind: number; left: number; dir: number };
   /** The map of the round: positions in LAYOUTS and FLOORS. */
   map: { layout: number; floor: number };
+  /** The cup: rounds played and rounds in all (0 in all: no cup). */
+  cup: { done: number; total: number };
   /** Round tick as the server will see it when what this client does now arrives (for drawing the sweeper bars fairly). */
   roundTick: number;
 }
@@ -127,6 +129,7 @@ interface Snap {
   /** The event going on: kind, ticks left, wind direction. */
   rev: number[];
   map: number[];
+  cup: number[];
   left: number;
   ack: number;
   roster: RosterEntry[];
@@ -221,8 +224,17 @@ export class PartyClient {
     if (last) this.maybePick(last);
   }
 
+  /** The host sets the length of a cup (0 none, 3 or 5). */
+  setCup(rounds: number): void {
+    this.send({ t: 'cup', rounds });
+  }
+
   private maybePick(snap: Snap): void {
     if (!this.wantGame) return;
+    if (snap.cup[0] > 0) {
+      this.wantGame = null; // a cup picks its own games
+      return;
+    }
     if (snap.game === this.wantGame) {
       this.wantGame = null;
       return;
@@ -327,7 +339,7 @@ export class PartyClient {
     for (let k = 0; k < m.stars.length; k += 2) stars.push({ x: m.stars[k], z: m.stars[k + 1] });
     const items: Item[] = [];
     for (let k = 0; k < m.items.length; k += 3) items.push({ kind: m.items[k], x: m.items[k + 1], z: m.items[k + 2] });
-    const snap: Snap = { tick: m.tick, recvAt: now, phase: m.phase, game: m.game, rt: m.rt, stars, items, rev: m.rev, map: m.map, left: m.left, ack: m.ack, roster: m.roster, order, bodies, tiles: this.tiles.map((t) => ({ ...t })), place: m.place ?? [] };
+    const snap: Snap = { tick: m.tick, recvAt: now, phase: m.phase, game: m.game, rt: m.rt, stars, items, rev: m.rev, map: m.map, cup: m.cup, left: m.left, ack: m.ack, roster: m.roster, order, bodies, tiles: this.tiles.map((t) => ({ ...t })), place: m.place ?? [] };
     this.snaps.push(snap);
     if (this.snaps.length > 32) this.snaps.shift();
     this.events.push(...m.ev);
@@ -464,7 +476,7 @@ export class PartyClient {
     const now = this.opts.now();
     const est = this.serverTickAt(now);
     const last = this.snaps[this.snaps.length - 1];
-    const empty: RenderState = { status: this.status, me: this.me, spectator: this.spectator(), phase: 'lobby', leftTicks: 0, bodies: [], tiles: this.tiles, roster: [], placements: [], rttMs: this.rtt, serverTick: est, game: 'collapse', host: false, stars: [], items: [], event: { kind: 0, left: 0, dir: 0 }, map: { layout: 0, floor: 0 }, roundTick: 0 };
+    const empty: RenderState = { status: this.status, me: this.me, spectator: this.spectator(), phase: 'lobby', leftTicks: 0, bodies: [], tiles: this.tiles, roster: [], placements: [], rttMs: this.rtt, serverTick: est, game: 'collapse', host: false, stars: [], items: [], event: { kind: 0, left: 0, dir: 0 }, map: { layout: 0, floor: 0 }, cup: { done: 0, total: 0 }, roundTick: 0 };
     if (!last) return empty;
     const renderTick = est - this.interpDelayTicks;
     const names = new Map(last.roster.map((r) => [r.id, r.name]));
@@ -491,6 +503,7 @@ export class PartyClient {
       items: last.items,
       event: { kind: last.rev[0], left: last.rev[1], dir: last.rev[2] },
       map: { layout: last.map[0], floor: last.map[1] },
+      cup: { done: last.cup[0], total: last.cup[1] },
       roundTick: last.phase === 'playing' ? last.rt + Math.max(0, est + this.rtt / 2 / this.tickMs - last.tick) : last.rt,
       leftTicks: Math.max(0, last.left - Math.max(0, Math.floor(est - last.tick))),
       bodies,

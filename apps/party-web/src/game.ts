@@ -160,6 +160,8 @@ export class LocalGame implements Playable {
 
   // ---- actions ---------------------------------------------------------------------------------------------
 
+  setCup(): void {}
+
   pick(game: GameId): void {
     if (this.phase === 'lobby') this.game = game;
   }
@@ -214,6 +216,7 @@ export class LocalGame implements Playable {
       mine: id === this.you,
       bot: id !== this.you,
       colorIndex: this.colors.get(id) ?? k,
+      pts: 0,
     }));
     return {
       mode: 'local',
@@ -230,6 +233,7 @@ export class LocalGame implements Playable {
       readyCount: this.ids.length - 1,
       needCount: this.ids.length,
       readyLabel: 'Bắt đầu',
+      cup: { done: 0, total: 0, canSet: false },
     };
   }
 
@@ -262,7 +266,7 @@ export class LocalGame implements Playable {
     const def = gameInfo(this.game);
     const v = this.roundView();
     const t = resultTitle(v);
-    return { game: this.game, title: t.title, subtitle: t.subtitle, rows: resultRows(def, v), canAgain: true, canContinue: false };
+    return { game: this.game, title: t.title, subtitle: t.subtitle, rows: resultRows(def, v), canAgain: true, canContinue: false, cup: null };
   }
 
   /** How far toward the next tick the clock is, for blending `prev` with the current state. */

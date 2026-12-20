@@ -39,6 +39,8 @@ export type ClientMessage =
   | { t: 'ready'; on: boolean }
   /** The room's host chooses the game for the next round (lobby only). */
   | { t: 'pick'; game: GameId }
+  /** The host sets a cup of this many rounds (0: no cup, else 3 or 5) in the lobby, before the first round of one. */
+  | { t: 'cup'; rounds: number }
   /** The tab is hidden or the player stepped away: the server stops waiting for input from them. */
   | { t: 'away'; on: boolean }
   /** `seen`: the server tick the client was showing for other players when it sent this (for lag compensation). */
@@ -56,6 +58,8 @@ export interface RosterEntry {
   spectator: boolean;
   /** The player who chooses the game. */
   host: boolean;
+  /** Points in the cup going on (0 outside a cup). */
+  pts: number;
   /** Bean colour, 0..7: the one asked for if it was free when they joined, else the first free one. */
   color: number;
 }
@@ -71,6 +75,8 @@ export interface PublicRoomInfo {
 }
 
 export const BEAN_COLOR_COUNT = 8;
+/** The lengths a cup can have (0 is none). */
+export const CUP_ROUNDS: readonly number[] = [0, 3, 5];
 
 /**
  * A body on the wire. Positions and velocities are rounded to the millimetre.
@@ -94,6 +100,8 @@ export type ServerMessage =
       items: number[];
       /** The event going on: [kind, ticks left, wind direction]; kind 0 is none. */
       rev: number[];
+      /** The cup: [rounds played, rounds in all]; the second is 0 when there is no cup. */
+      cup: number[];
       /** The map of the round: [layout, floor] as positions in LAYOUTS and FLOORS (0, 0 when there is no round). */
       map: number[];
       /** Ticks left in the countdown or the results screen, else 0. */
@@ -145,6 +153,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     }
     case 'pick':
       return typeof m.game === 'string' && (GAME_IDS as readonly string[]).includes(m.game) ? { t: 'pick', game: m.game as GameId } : null;
+    case 'cup':
+      return isNum(m.rounds) && CUP_ROUNDS.includes(m.rounds) ? { t: 'cup', rounds: m.rounds } : null;
     case 'ready':
     case 'away':
       return typeof m.on === 'boolean' ? { t: m.t, on: m.on } : null;
@@ -183,6 +193,7 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
       if (!Array.isArray(m.roster) || !Array.isArray(m.bodies) || !Array.isArray(m.tiles) || !Array.isArray(m.ev)) return null;
       if (typeof m.game !== 'string' || !(GAME_IDS as readonly string[]).includes(m.game) || !isNum(m.rt) || !Array.isArray(m.stars) || m.stars.length % 2 !== 0 || !m.stars.every(isNum)) return null;
       if (!Array.isArray(m.rev) || m.rev.length !== 3 || !m.rev.every(isNum)) return null;
+      if (!Array.isArray(m.cup) || m.cup.length !== 2 || !m.cup.every(isNum)) return null;
       if (!Array.isArray(m.map) || m.map.length !== 2 || !m.map.every(isNum)) return null;
       if (!Array.isArray(m.items) || m.items.length % 3 !== 0 || !m.items.every(isNum)) return null;
       for (const b of m.bodies) if (!Array.isArray(b) || b.length !== 14 || typeof b[0] !== 'string' || !b.slice(1).every(isNum)) return null;

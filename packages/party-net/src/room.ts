@@ -115,6 +115,10 @@ export class PartyRoom {
   left = 0;
   /** The game of the next (or current) round; the host changes it in the lobby. */
   game: GameId = 'collapse';
+  /** The cup: rounds in all (0: none), rounds played, and points by player. */
+  cupTotal = 0;
+  cupDone = 0;
+  private cupPts = new Map<string, number>();
   readonly players = new Map<string, Player>();
   readonly stats: RoomStats = { messagesIn: 0, rejected: 0, rateLimited: 0, inputsUsed: 0, inputsStarved: 0, inputsMerged: 0, inputsDuplicate: 0, snapshotsSent: 0, shovesLagCompensated: 0 };
   private readonly conns = new Map<string, Conn>();
@@ -195,9 +199,14 @@ export class PartyRoom {
       p.ready = m.on;
       if (!m.on && this.phase === 'countdown') this.cancelCountdown();
     } else if (m.t === 'pick') {
-      if (this.phase !== 'lobby' || this.hostId() !== p.id || !GAME_IDS.includes(m.game) || m.game === this.game) return;
+      if (this.phase !== 'lobby' || this.hostId() !== p.id || this.cupDone > 0 || !GAME_IDS.includes(m.game) || m.game === this.game) return;
       this.game = m.game;
       // A different game is a different promise: everyone says ready again.
+      for (const q of this.players.values()) q.ready = false;
+    } else if (m.t === 'cup') {
+      if (this.phase !== 'lobby' || this.hostId() !== p.id || this.cupDone > 0 || m.rounds === this.cupTotal) return;
+      this.cupTotal = m.rounds;
+      this.cupPts.clear();
       for (const q of this.players.values()) q.ready = false;
     } else if (m.t === 'away') {
       p.away = m.on;
@@ -396,6 +405,7 @@ export class PartyRoom {
     this.record();
     if (round.phase === 'over') {
       this.placements = round.placements;
+      this.scoreCup(round.placements);
       this.phase = 'results';
       this.left = this.resultsTicks;
     }
@@ -413,7 +423,22 @@ export class PartyRoom {
     return at;
   }
 
+  /** A round of a cup is worth (players - place + 1) points; places that tie share them. */
+  private scoreCup(places: readonly Placement[]): void {
+    if (this.cupTotal === 0) return;
+    for (const pl of places) this.cupPts.set(pl.id, (this.cupPts.get(pl.id) ?? 0) + places.length - pl.place + 1);
+    this.cupDone++;
+  }
+
   private endResults(): void {
+    // A cup goes on with the next game in turn, and starts over after its last round.
+    if (this.cupTotal > 0) {
+      if (this.cupDone >= this.cupTotal) {
+        this.cupDone = 0;
+        this.cupPts.clear();
+      }
+      this.game = GAME_IDS[(GAME_IDS.indexOf(this.game) + 1) % GAME_IDS.length];
+    }
     this.round = null;
     this.phase = 'lobby';
     this.left = 0;
@@ -464,7 +489,7 @@ export class PartyRoom {
 
   private roster(): RosterEntry[] {
     const host = this.hostId();
-    return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, ready: p.ready, away: p.away || p.connId === null || p.gone, spectator: p.spectator, host: p.id === host, color: p.color }));
+    return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, ready: p.ready, away: p.away || p.connId === null || p.gone, spectator: p.spectator, host: p.id === host, pts: this.cupPts.get(p.id) ?? 0, color: p.color }));
   }
 
   private snapshotBase(): Extract<ServerMessage, { t: 'snap' }> {
@@ -478,7 +503,7 @@ export class PartyRoom {
     if (r) for (const st of r.stars) stars.push(mm(st.x), mm(st.z));
     const items: number[] = [];
     if (r) for (const it of r.items) items.push(it.kind, mm(it.x), mm(it.z));
-    const msg: Extract<ServerMessage, { t: 'snap' }> = { t: 'snap', tick: this.tickNo, phase: this.phase, game: this.game, rt: r ? r.tick : 0, stars, items, rev: r ? [r.event.kind, r.event.left, r.event.dir] : [0, 0, 0], map: r ? [LAYOUTS.indexOf(r.layout as Layout), FLOORS.indexOf(r.floor as Floor)] : [0, 0], left: this.left, ack: 0, roster: this.roster(), bodies, tiles, ev: this.pending };
+    const msg: Extract<ServerMessage, { t: 'snap' }> = { t: 'snap', tick: this.tickNo, phase: this.phase, game: this.game, rt: r ? r.tick : 0, stars, items, rev: r ? [r.event.kind, r.event.left, r.event.dir] : [0, 0, 0], cup: [this.cupDone, this.cupTotal], map: r ? [LAYOUTS.indexOf(r.layout as Layout), FLOORS.indexOf(r.floor as Floor)] : [0, 0], left: this.left, ack: 0, roster: this.roster(), bodies, tiles, ev: this.pending };
     if (this.phase === 'results') msg.place = this.placements;
     return msg;
   }

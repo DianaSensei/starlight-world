@@ -67,12 +67,15 @@ export interface View {
   render(game: Playable, frameSec: number): void;
   dispose(): void;
   scene: Scene;
+  /** Called for every event of the round as it is drawn, with whether it is about the local player (for sounds). */
+  onGameEvent: ((e: RoundEvent, mine: boolean) => void) | null;
 }
 
 export function createView(engine: AbstractEngine): View {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.56, 0.72, 0.93, 1);
 
+  const hooks: { onGameEvent: View['onGameEvent'] } = { onGameEvent: null };
   const camera = new FreeCamera('cam', new Vector3(0, 0, 0), scene);
   camera.fov = CAMERA_FOV;
   camera.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED;
@@ -272,7 +275,10 @@ export function createView(engine: AbstractEngine): View {
   const render = (game: Playable, frameSec: number) => {
     if (built !== game.generation) build(game);
     const dt = Math.min(0.1, Math.max(0, frameSec));
-    for (const e of game.takeEvents()) onEvent(game, e);
+    for (const e of game.takeEvents()) {
+      onEvent(game, e);
+      if (hooks.onGameEvent) hooks.onGameEvent(e, 'id' in e && game.bodies.some((b) => b.mine && b.id === e.id));
+    }
     const now = performance.now() / 1000;
 
     game.tiles.forEach((t, k) => {
@@ -432,6 +438,12 @@ export function createView(engine: AbstractEngine): View {
   return {
     scene,
     render,
+    get onGameEvent() {
+      return hooks.onGameEvent;
+    },
+    set onGameEvent(f) {
+      hooks.onGameEvent = f;
+    },
     dispose() {
       clear();
       scene.dispose();

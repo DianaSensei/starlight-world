@@ -11,12 +11,12 @@ import { ResultsScreen } from './resultsScreen';
 import { UiRoot } from './root';
 import { Toasts } from './toasts';
 
-const player = (o: Partial<PlayerRow> = {}): PlayerRow => ({ id: 'a', name: 'An', ready: false, host: false, spectator: false, away: false, mine: false, bot: false, colorIndex: 0, ...o });
+const player = (o: Partial<PlayerRow> = {}): PlayerRow => ({ id: 'a', name: 'An', ready: false, host: false, spectator: false, away: false, mine: false, bot: false, colorIndex: 0, pts: 0, ...o });
 
 const hubState = (o: Partial<HubState> = {}): HubState => ({
   mode: 'online', roomCode: 'K7P2M', inviteLink: 'http://x/?room=K7P2M', status: 'online', pingMs: 40,
   players: [player({ mine: true, host: true }), player({ id: 'b', name: 'Bo', ready: true, colorIndex: 1 })],
-  maxPlayers: 8, selected: 'collapse', canPick: true, meReady: false, canReady: true, readyCount: 1, needCount: 2, readyLabel: 'Sẵn sàng', ...o,
+  maxPlayers: 8, selected: 'collapse', canPick: true, meReady: false, canReady: true, readyCount: 1, needCount: 2, readyLabel: 'Sẵn sàng', cup: { done: 0, total: 0, canSet: true }, ...o,
 });
 
 const hudState = (o: Partial<HudState> = {}): HudState => ({
@@ -26,7 +26,7 @@ const hudState = (o: Partial<HudState> = {}): HudState => ({
 });
 
 const resultsState = (o: Partial<ResultsState> = {}): ResultsState => ({
-  game: 'collapse', title: 'Bạn thắng!', subtitle: '', canAgain: false, canContinue: true,
+  game: 'collapse', title: 'Bạn thắng!', subtitle: '', canAgain: false, canContinue: true, cup: null,
   rows: [{ place: 1, name: 'An', value: '45 s', mine: true, color: 0, ratio: 1 }, { place: 2, name: 'Bo', value: '30 s', mine: false, color: 1, ratio: 0.5 }], ...o,
 });
 
@@ -483,5 +483,32 @@ describe('moving the focus', () => {
     expect(pickNext(boxes, 0, 'left')).toBe(-1);
     expect(pickNext(boxes, 1, 'right')).toBe(-1);
     expect(pickNext(boxes, 0, 'up')).toBe(-1);
+  });
+});
+
+describe('cup screens', () => {
+  it('the lobby lets the host set a cup and shows points while one is on', () => {
+    const calls: number[] = [];
+    const g = { setCup: (n: number) => calls.push(n) } as never;
+    const hub = new HubScreen(() => g, { show: () => {} } as never);
+    hub.render(hubState({ cup: { done: 0, total: 0, canSet: true } }));
+    const btn = [...hub.el.querySelectorAll('.cupbar button')].find((b) => b.textContent === '3 vòng') as HTMLButtonElement;
+    btn.click();
+    expect(calls).toEqual([3]);
+    hub.render(hubState({ cup: { done: 1, total: 3, canSet: false }, players: [player({ mine: true, pts: 3 })] }));
+    expect(hub.el.textContent).toContain('vòng 2/3');
+    expect(hub.el.textContent).toContain('3 đ');
+    expect([...hub.el.querySelectorAll('.cupbar button')].every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it('the results screen lists the cup standings and crowns the winner at the end', () => {
+    const s = new ResultsScreen(() => ({}) as never);
+    const standings = [{ name: 'An', pts: 7, color: 0, me: true }, { name: 'Bo', pts: 4, color: 1, me: false }];
+    s.render(resultsState({ cup: { done: 2, total: 3, final: false, standings } }));
+    expect(s.el.textContent).toContain('vòng 2/3');
+    expect(s.el.textContent).toContain('7 đ');
+    s.render(resultsState({ cup: { done: 3, total: 3, final: true, standings } }));
+    expect(s.el.textContent).toContain('Kết thúc giải đấu');
+    expect(s.el.querySelector('.rs__cuprow')?.textContent).toContain('👑');
   });
 });

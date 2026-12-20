@@ -105,7 +105,7 @@
 .rs__title { font-size: clamp(44px, 9vh, 84px); line-height: 1; color: #fff; text-shadow: 0 0 34px var(--accent-game); animation: rs-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 .rs__sub { color: #d6dcff; font-size: 15px; margin-bottom: 6px; }
 .rs__list { display: flex; flex-direction: column; gap: 5px; margin: 10px 0 8px; }
-.rs__row { --c: #888; --ratio: 1; display: grid; grid-template-columns: 38px 26px 130px 1fr 84px; align-items: center; gap: 12px; padding: 7px 16px; text-align: left; border: 1px solid rgba(130, 150, 255, 0.16); background: rgba(12, 10, 40, 0.72); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); opacity: 0; animation: rs-in 0.4s cubic-bezier(0.2, 1, 0.3, 1) forwards; }
+.rs__row { --c: #888; --ratio: 1; display: grid; grid-template-columns: 38px 26px 130px 1fr 120px; align-items: center; gap: 12px; padding: 7px 16px; text-align: left; border: 1px solid rgba(130, 150, 255, 0.16); background: rgba(12, 10, 40, 0.72); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); opacity: 0; animation: rs-in 0.4s cubic-bezier(0.2, 1, 0.3, 1) forwards; }
 .rs__row--1 { background: linear-gradient(90deg, rgba(255, 176, 32, 0.32), rgba(255, 61, 240, 0.16)); border-color: var(--warm); padding-block: 11px; font-size: 1.1em; }
 .rs__row--me { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(14, 50, 76, 0.85); }
 .rs__place { font-family: var(--display); font-style: italic; font-size: 22px; text-align: center; }
@@ -262,3 +262,11 @@ body:is([data-look='stage'], [data-look='plaza']) .hints { animation: hints-away
 .hud__powerfill { height: 100%; background: var(--pc, var(--accent)); }
 
 .hud__map { position: absolute; left: 16px; bottom: 74px; padding: 5px 12px; border-radius: 999px; background: rgba(7, 6, 26, 0.6); color: rgba(255, 255, 255, 0.85); font-size: 12px; letter-spacing: 0.04em; pointer-events: none; }
+
+.cupbar { margin-top: 10px; }
+.rs__cup { width: min(420px, 100%); margin: 14px auto 0; padding: 10px 14px; border: 1px solid rgba(255, 210, 90, 0.35); background: rgba(12, 10, 40, 0.72); display: grid; gap: 4px; text-align: left; }
+.rs__cuptitle { font-family: var(--display); font-style: italic; text-transform: uppercase; color: #ffd45a; margin-bottom: 4px; }
+.rs__cuprow { display: grid; grid-template-columns: 26px 18px 1fr auto; gap: 10px; align-items: center; color: #e6eaff; font-size: 14px; }
+.rs__cuprow--me { color: #fff; font-weight: 700; }
+.rs__cuppts { font-variant-numeric: tabular-nums; }
+.rs__cupplace { text-align: center; }

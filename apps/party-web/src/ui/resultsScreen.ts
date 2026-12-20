@@ -30,6 +30,26 @@ function shown(rows: ResultRow[]): (ResultRow | null)[] {
   return top;
 }
 
+/** The cup so far: round counter and points, best first (the winner's line is crowned once it is over). */
+function cupBlock(c: NonNullable<ResultsState['cup']>): HTMLElement {
+  const best = c.standings[0]?.pts ?? 0;
+  return h(
+    'div',
+    { cls: 'rs__cup' },
+    h('div', { cls: 'rs__cuptitle', text: c.final ? '🏆 Kết thúc giải đấu' : `🏆 Giải đấu · vòng ${c.done}/${c.total}` }),
+    ...c.standings.map((p, k) =>
+      h(
+        'div',
+        { cls: `rs__cuprow${p.me ? ' rs__cuprow--me' : ''}` },
+        h('span', { cls: 'rs__cupplace', text: c.final && p.pts === best ? '👑' : String(k + 1) }),
+        h('span', { cls: 'rs__bean', style: { '--c': beanHex(p.color), width: '16px', height: '16px' } }),
+        h('span', { cls: 'rs__cupname', text: p.name }),
+        h('span', { cls: 'rs__cuppts', text: `${p.pts} đ` }),
+      ),
+    ),
+  );
+}
+
 /** The end of a round: the headline, the ranking, and one way on. It stays until the player moves on. */
 export class ResultsScreen {
   readonly el = h('div', { cls: 'screen results' });
@@ -51,6 +71,7 @@ export class ResultsScreen {
         h('div', { cls: 'rs__title results__title', text: s.title }),
         s.subtitle ? h('div', { cls: 'rs__sub', text: s.subtitle }) : null,
         h('div', { cls: 'rs__list' }, ...list.map((r, k) => (r ? row(r, k, list.length) : h('div', { cls: 'rs__gap', text: '⋯' })))),
+        s.cup ? cupBlock(s.cup) : null,
         h(
           'div',
           { cls: 'rs__actions' },

@@ -208,6 +208,13 @@ async function main(): Promise<void> {
   canvas.focus();
 
   const view = createView(engine);
+  view.onGameEvent = (e, mine) => {
+    if (e.t === 'shove') sfx.shove(mine);
+    else if (e.t === 'dash') sfx.dash(mine);
+    else if (e.t === 'pickup' || e.t === 'star') sfx.pickup(mine);
+    else if (e.t === 'out') sfx.fall(mine);
+    else if (e.t === 'eventStart') sfx.eventStart(e.kind);
+  };
   const recorder = record !== null ? new PreviewRecorder(canvas, gameFromQuery(record), 9, (t) => ui.toasts.show(t, 8000)) : null;
   const read = record !== null ? wanderInput(game) : () => keys.take();
   if (query.get('debug') === '1') (window as unknown as { __party: unknown }).__party = { game, keys, engine, view };

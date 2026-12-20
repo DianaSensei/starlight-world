@@ -118,6 +118,10 @@ export class OnlineGame implements Playable {
     this.client.pickGame(game);
   }
 
+  setCup(rounds: number): void {
+    this.client.setCup(rounds);
+  }
+
   ready(): void {
     const me = this.state.roster.find((r) => r.id === this.state.me);
     this.client.setReady(!(me?.ready ?? false));
@@ -164,6 +168,7 @@ export class OnlineGame implements Playable {
       mine: r.id === s.me,
       bot: bots.has(r.name),
       colorIndex: r.spectator ? -1 : (r.color ?? color++),
+      pts: r.pts,
     }));
     const playing = players.filter((p) => !p.spectator && !p.away);
     const me = s.roster.find((r) => r.id === s.me);
@@ -176,12 +181,13 @@ export class OnlineGame implements Playable {
       players,
       maxPlayers: MAX_PLAYERS,
       selected: s.game,
-      canPick: s.host && s.status === 'online',
+      canPick: s.host && s.status === 'online' && s.cup.done === 0,
       meReady: me?.ready ?? false,
       canReady: !!me && !me.spectator && s.status === 'online',
       readyCount: playing.filter((p) => p.ready).length,
       needCount: playing.length,
       readyLabel: me?.ready ? 'Bỏ sẵn sàng' : 'Sẵn sàng',
+      cup: { done: s.cup.done, total: s.cup.total, canSet: s.host && s.status === 'online' && s.cup.done === 0 },
     };
   }
 
@@ -228,6 +234,18 @@ export class OnlineGame implements Playable {
       rows: resultRows(def, v),
       canAgain: false,
       canContinue: true,
+      cup:
+        s.cup.total > 0
+          ? {
+              done: s.cup.done,
+              total: s.cup.total,
+              final: s.cup.done >= s.cup.total,
+              standings: s.roster
+                .filter((r) => !r.spectator)
+                .map((r) => ({ name: r.name, pts: r.pts, color: r.color, me: r.id === s.me }))
+                .sort((a, b) => b.pts - a.pts),
+            }
+          : null,
     };
   }
 }

@@ -329,3 +329,11 @@ Cài đặt → Giao diện (hoặc `?look=neon|poster|stage` để thử):
 ## Floors: ice and pads (protocol v6)
 
 Each round has a floor picked from the seed (`pickFloor`): plain, ice (middle patch, slow to start and stop), pads (four spokes, spring a moving body up to `PAD_SPEED` the way it goes) or both. The sweeper never gets pads. The tile `kind` is fixed per round and travels in the snapshot as `state + 3 * kind`; the snapshot also carries `map: [layout, floor]` for the name on the HUD. The harness picks plain-floor seeds unless `floors: true`, so netcode scenarios are not decided by the floor.
+
+## Cup (online only)
+
+The host of a lobby can set a cup of 3 or 5 rounds (`{t:'cup', rounds}`; only before its first round). The games then take turns by rule (collapse, stars, sweep, and round again), each round is worth `players - place + 1` points (places that tie share them) and the host cannot pick a game or change the cup until it is over. The room keeps `cupTotal`, `cupDone` and the points; the snapshot carries `cup: [done, total]` and each roster entry `pts`. The results screen of a round shows the standings, crowned after the last one, and the cup starts over after it. A local game (against bots) has no cup yet.
+
+## Sounds
+
+`Sfx` has game sounds made on the spot (shove, dash, pickup, fall, event start); `View.onGameEvent` hands each round event to `main`, with whether it is about the local player.
