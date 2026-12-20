@@ -43,6 +43,11 @@ export interface GameDef {
   icon: string;
   /** CSS gradient for the cover art in the launcher. */
   cover: string;
+  /** How long one round takes, for the card (measured with computer players). */
+  duration: string;
+  /** Can be played in a room with others / alone against computer players. */
+  online: boolean;
+  offline: boolean;
   /** A short label such as "Sinh tồn" or "Tính điểm". */
   tag: string;
   blurb: string;
@@ -86,6 +91,9 @@ export const GAMES: readonly GameDef[] = [
     name: 'Sàn sụp',
     icon: '🧱',
     cover: 'linear-gradient(135deg,#ff9a5a,#d6455d)',
+    duration: '45–70 giây',
+    online: true,
+    offline: true,
     tag: 'Sinh tồn',
     blurb: 'Đứng lâu một ô là ô đó sụp. Người cuối cùng còn đứng là thắng.',
     hint: 'Chạy liên tục, đẩy người khác ra mép',
@@ -102,6 +110,9 @@ export const GAMES: readonly GameDef[] = [
     name: 'Tranh sao',
     icon: '⭐',
     cover: 'linear-gradient(135deg,#ffd34d,#ff8e3c)',
+    duration: '60 giây',
+    online: true,
+    offline: true,
     tag: 'Tính điểm',
     blurb: 'Nhặt nhiều sao nhất trong 60 giây. Rơi khỏi sàn mất nửa số sao.',
     hint: 'Nhặt sao, đẩy người cầm nhiều sao ra mép',
@@ -118,6 +129,9 @@ export const GAMES: readonly GameDef[] = [
     name: 'Thanh quét',
     icon: '🌀',
     cover: 'linear-gradient(135deg,#5ac8ff,#6c4be0)',
+    duration: '50–90 giây',
+    online: true,
+    offline: true,
     tag: 'Sinh tồn',
     blurb: 'Hai thanh quay ngày càng nhanh hất bạn đi, sàn sụp dần từ mép. Trụ lâu nhất thắng.',
     hint: 'Chạy trước thanh quét hoặc đứng ở giữa',

@@ -5,20 +5,39 @@ import { h } from '../dom';
 import type { LauncherCtx, PublicRoom } from './ctx';
 import { avatar, sectionTitle } from './parts';
 
-/** One game as one card: its picture, what it is, and everything you can do with it right here. */
-function gameCard(ctx: LauncherCtx, def: GameDef, rooms: PublicRoom[] | null | undefined): HTMLElement {
+/** What the card says about the rooms of its game (and the list of the first few to join). */
+function applyRooms(card: HTMLElement, ctx: LauncherCtx, def: GameDef, rooms: PublicRoom[] | null | undefined): void {
   const mine = (rooms ?? []).filter((r) => r.game === def.id);
-  const open = rooms === undefined ? 'đang tìm phòng…' : rooms === null ? 'không nối được máy chủ' : mine.length === 0 ? 'chưa có phòng mở' : `${mine.length} phòng đang mở`;
-  const list = h('div', { cls: 'gcard2__rooms' }, ...mine.slice(0, 3).map((r) => h('div', { cls: 'miniroom' }, h('span', { cls: 'miniroom__text', text: `${r.host || r.code} · ${r.players}/${r.max}${r.inRound ? ' · đang chơi' : ''}` }), h('button', { cls: 'btn btn--small btn--accent', text: r.players >= r.max ? 'Đầy' : 'Vào', disabled: r.players >= r.max, onclick: () => ctx.choose({ kind: 'join', code: r.code }) }))));
+  const text = rooms === undefined ? 'Đang tìm phòng…' : rooms === null ? 'Không nối được máy chủ' : mine.length === 0 ? 'Chưa có phòng mở' : `${mine.length} phòng đang mở`;
+  card.querySelector('.gcard2__open')!.textContent = text;
+  card.querySelector('.gcard2__rooms')!.replaceChildren(...mine.slice(0, 2).map((r) => h('div', { cls: 'miniroom' }, h('span', { cls: 'miniroom__text', text: `${r.host || r.code} · ${r.players}/${r.max}${r.inRound ? ' · đang chơi' : ''}` }), h('button', { cls: 'btn btn--small btn--accent', text: r.players >= r.max ? 'Đầy' : 'Vào', disabled: r.players >= r.max, onclick: () => ctx.choose({ kind: 'join', code: r.code }) }))));
+}
+
+const stat = (icon: string, label: string, value: string) => h('div', { cls: 'stat' }, h('span', { cls: 'stat__icon', text: icon }), h('span', { cls: 'stat__text' }, h('span', { cls: 'stat__label', text: label }), h('b', { text: value })));
+
+/**
+ * One game as one card: a clip of real play, what it is, how it is played (genre, online or alone, players, length), and
+ * everything you can do with it right here.
+ */
+function gameCard(ctx: LauncherCtx, def: GameDef): HTMLElement {
+  const modes = [def.online ? 'Online' : '', def.offline ? 'Với máy' : ''].filter(Boolean).join(' · ');
+  const video = h('video', { cls: 'gcard2__clip' });
+  video.muted = true;
+  video.loop = true;
+  video.playsInline = true;
+  video.preload = 'metadata';
+  video.src = `previews/${def.id}.webm`;
+  video.addEventListener('error', () => video.remove()); // no clip yet: the cover stays
   return h(
     'div',
     { cls: 'gcard2__inner' },
-    h('div', { cls: 'gcard2__art', style: { background: def.cover } }, h('span', { cls: 'chip chip--onart', text: def.tag }), h('span', { cls: 'gcard2__icon', text: def.icon })),
+    h('div', { cls: 'gcard2__art', style: { background: def.cover } }, h('span', { cls: 'gcard2__icon', text: def.icon }), video, h('span', { cls: 'chip chip--onart', text: def.tag })),
     h('div', { cls: 'gcard2__body' },
       h('h2', { cls: 'gcard2__name', text: def.name }),
       h('p', { cls: 'gcard2__blurb', text: def.blurb }),
-      h('div', { cls: 'gcard2__meta', text: `${def.minPlayers}–${def.maxPlayers} người · ${open}` }),
-      list,
+      h('div', { cls: 'stats' }, stat('👥', 'Số người', `${def.minPlayers}–${def.maxPlayers}`), stat('⏱', 'Một ván', def.duration), stat('🌐', 'Chế độ', modes)),
+      h('div', { cls: 'gcard2__open' }),
+      h('div', { cls: 'gcard2__rooms' }),
       h('div', { cls: 'gcard2__actions' },
         h('button', { cls: 'btn btn--go', text: 'Tạo phòng', onclick: () => ctx.choose({ kind: 'create', game: def.id, isPublic: false }) }),
         h('div', { cls: 'row' },
@@ -51,15 +70,22 @@ export function deckPage(ctx: LauncherCtx): HTMLElement {
     const d = pos - focus;
     const a = Math.abs(d);
     el.style.setProperty('--x', String(d));
-    el.style.transform = `translateX(calc(var(--x) * 285px)) scale(${a === 0 ? 1 : a === 1 ? 0.86 : 0.7})`;
+    el.style.transform = `translateX(calc(var(--x) * 360px)) scale(${a === 0 ? 1 : a === 1 ? 0.82 : 0.66})`;
     el.style.opacity = a === 0 ? '1' : a === 1 ? '0.85' : a === 2 ? '0.35' : '0';
     el.style.zIndex = String(10 - a);
     el.classList.toggle('gcard2--focus', a === 0);
     el.style.pointerEvents = a > REACH ? 'none' : 'auto';
+    // Only the focused card plays its clip; the others wait on their first frame.
+    const clip = el.querySelector('video');
+    if (clip) {
+      if (a === 0) void Promise.resolve(clip.play()).catch(() => {}); // (the promise is missing where video is not supported)
+      else clip.pause();
+    }
   };
   const fillCard = (pos: number): HTMLElement => {
-    const el = cards.get(pos) ?? h('article', { cls: 'gcard2' });
-    el.replaceChildren(gameCard(ctx, order[mod(pos, n)], rooms));
+    const def = order[mod(pos, n)];
+    const el = cards.get(pos) ?? h('article', { cls: 'gcard2' }, gameCard(ctx, def));
+    applyRooms(el, ctx, def, rooms);
     return el;
   };
   const draw = () => {

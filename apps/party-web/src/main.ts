@@ -14,6 +14,7 @@ import { gameFromQuery, GAMES } from './games';
 import { defaultServerBase, parseRooms, roomsUrl, roomUrl } from './menu';
 import { SocketLink } from './socket';
 import { createView } from './view';
+import { PreviewRecorder, wanderInput } from './record';
 
 const safeStorage = (): Storage | null => {
   try {
@@ -48,7 +49,8 @@ async function main(): Promise<void> {
   const typedName = (query.get('name') ?? '').trim().slice(0, 16);
   const server = query.get('server') ?? defaultServerBase(location);
   const sim = query.get('sim');
-  const explicit = query.get('online') !== null || sim !== null || query.has('bots');
+  const record = query.get('record');
+  const explicit = query.get('online') !== null || sim !== null || query.has('bots') || record !== null;
   const wantGame = gameFromQuery(query.get('game'));
   /** Back to the first screen: the simplest correct way to drop a room and its socket. */
   const leave = () => {
@@ -114,6 +116,9 @@ async function main(): Promise<void> {
   } else if (choice?.kind === 'solo') {
     // From the launcher: a hub of its own, then rounds against 3 computer players.
     game = new LocalGame(freshSeed, 3, startGame, true, leave, profile.color, name);
+  } else if (record !== null) {
+    // ?record=<game>: a round of computer players for filming (see `record.ts`).
+    game = new LocalGame(freshSeed, 3, gameFromQuery(record), false, leave);
   } else {
     // ?bots=N: straight into a round (handy for testing).
     game = new LocalGame(freshSeed, Number(query.get('bots') ?? 0), startGame, false, leave);
@@ -141,6 +146,8 @@ async function main(): Promise<void> {
   canvas.focus();
 
   const view = createView(engine);
+  const recorder = record !== null ? new PreviewRecorder(canvas, gameFromQuery(record), 9, (t) => ui.toasts.show(t, 8000)) : null;
+  const read = record !== null ? wanderInput(game) : () => keys.take();
   if (query.get('debug') === '1') (window as unknown as { __party: unknown }).__party = { game, keys, engine, view };
 
   // ?prof=1 records, per frame, the time between frames and the CPU time of each step (window.__prof).
@@ -152,14 +159,15 @@ async function main(): Promise<void> {
     const frameSec = (now - last) / 1000;
     last = now;
     if (!prof) {
-      game.update(frameSec, () => keys.take());
+      game.update(frameSec, read);
       view.render(game, frameSec);
       ui.update(engine.getFps());
       view.scene.render();
+      recorder?.frame(game.screen === 'playing');
       return;
     }
     const t0 = performance.now();
-    game.update(frameSec, () => keys.take());
+    game.update(frameSec, read);
     const t1 = performance.now();
     view.render(game, frameSec);
     const t2 = performance.now();

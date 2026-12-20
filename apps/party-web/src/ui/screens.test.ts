@@ -46,8 +46,16 @@ function fake(over: Partial<Playable> & { screen?: Screen } = {}) {
 const buttons = (el: HTMLElement) => [...el.querySelectorAll('button')];
 const byText = (el: HTMLElement, t: string) => buttons(el).find((b) => b.textContent?.includes(t));
 
+const played: boolean[] = [];
+HTMLMediaElement.prototype.play = function () {
+  played.push(true);
+  return Promise.resolve();
+};
+HTMLMediaElement.prototype.pause = () => {};
+
 beforeEach(() => {
   document.body.replaceChildren();
+  played.length = 0;
 });
 
 describe('HubScreen', () => {
@@ -271,7 +279,11 @@ describe('launcher', () => {
     expect(l.root.querySelectorAll('.gcard2--focus').length).toBe(1);
     for (const t of ['Tạo phòng', 'Công khai', 'Chơi với máy']) expect(byText(focused(l.root), t)).toBeDefined();
     expect(l.root.querySelectorAll('.gcard2').length).toBeGreaterThanOrEqual(5); // the loop repeats a short list
-    expect(focused(l.root).textContent).toContain('chưa có phòng mở');
+    expect(focused(l.root).textContent).toContain('Chưa có phòng mở');
+    // The card tells what the game is like.
+    for (const t of ['Số người', 'Một ván', 'Chế độ', 'Online', 'Với máy']) expect(focused(l.root).textContent).toContain(t);
+    expect(focused(l.root).querySelector('video')!.getAttribute('src')).toMatch(/^previews\/\w+\.webm$/);
+    expect(played.length).toBeGreaterThan(0); // the focused card plays its clip
   });
 
   it('moves with the arrows, the keys, the dots and a click on a side card, and loops', () => {
@@ -381,7 +393,7 @@ describe('launcher', () => {
   it('says so when the server cannot be reached', async () => {
     const down = open({ name: 'An', rooms: null });
     await flush();
-    expect(down.root.textContent).toContain('không nối được máy chủ');
+    expect(down.root.textContent).toContain('Không nối được máy chủ');
   });
 
   it('saves the profile and settings, and shows recent players', () => {
