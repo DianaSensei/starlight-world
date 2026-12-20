@@ -1,38 +1,31 @@
-# Starlight World
+# Starlight party games
 
-Village RPG: a 2.5D/3D village life-sim with a long story ("Khế ước mười hai cổng") that runs in desktop browsers.
+Small online mini-games for friends: join a room by code, pick a game, play with bean characters. Web (Babylon.js) with a WebSocket server.
 
-The game moved here from `DianaSensei/developer-desktop-miniapp` (`plugins/village-rpg`), history preserved. The DevTool plugin build was removed on 2026-12-16; only the browser build remains. See `docs/MIGRATION_PLAN.md` for the move.
+Games: **Sàn sụp** (floor collapse), **Tranh sao** (star grab), **Thanh quét** (sweeper). Design and decisions: `docs/party/MILESTONE_1.md`.
+
+The earlier village RPG (MMO) is kept on the `archive/mmo-rpg` branch; nothing of it is built from here.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `packages/sim` | Rules engine, pure TypeScript, no DOM |
-| `packages/content` | Story and game data (JSON), schema and validator |
-| `packages/runtime` | Babylon.js 3D world (`world3d/`), 2D overlay/HUD effects, loaders |
-| `packages/ui` | React HUD and panels |
-| `packages/render-babylon` | Babylon engine/stage, sky light, 2.5D and 3D camera projections |
-| `packages/net-protocol` | Wire protocol (types and parsing only), shared with the server |
-| `packages/client-net` | WebSocket game client, interpolation, prefs sync |
-| `packages/save` | Save format, migration and validation |
-| `packages/platform` | Storage/HTTP browser adapter |
-| `apps/web` | Standalone browser/desktop build |
-| `apps/server` | Dependency-free reference server (one JSON file, accounts); the real game server is the `starlight-game-server` repo |
-| `assets/runtime` | Optimized GLB the game loads (Git LFS) |
-| `assets/pipeline` | Model pipeline scripts, briefs, `SOURCES.md` |
-| `docs` | Story bible, art/UI rules, plans |
+| `packages/party-sim` | Deterministic simulation: arena, beans, shove, the three games, bots. Pure TypeScript, no DOM |
+| `packages/party-net` | Wire protocol, `PartyRoom` (server side), `PartyClient` (prediction, interpolation), network simulator and its tests |
+| `packages/render-babylon` | Babylon engine setup (only `engine.ts` is used by the party game; the rest is left over from the RPG) |
+| `apps/party-web` | The browser game: menu, lobby, view, HUD |
+| `tools/build` | Shared Vite aliases |
 
-Boundaries: `sim` and `content` never import `runtime`/`ui`/DOM; `runtime` and `ui` reach storage/HTTP through `platform`.
+The online server lives in the `starlight-game-server` repo (`npm run party`) and pins this repo as a submodule.
+
+## Run
+
+    npm install
+    npm run party          # dev server on http://localhost:5199
+    npm test               # all tests
+    npm run typecheck
 
 ## Licenses
 
 - Code: MIT (`LICENSE`).
-- Story, docs and original assets: CC BY 4.0 (`LICENSE-CONTENT`). The names and logos "Starlight World" and "Village RPG" are reserved.
-- Third-party assets keep their own licenses, listed in `assets/LICENSES.md`.
-
-Never commit secrets, tokens, `.env` files or personal paths. Large raw sources stay outside the repo.
-
-## World layout rules
-
-Roads stay clear, set dressing does not crowd them, NPCs are spread out: see [`docs/WORLD_LAYOUT_RULES.md`](docs/WORLD_LAYOUT_RULES.md) (enforced by `packages/runtime/src/layoutRules.test.ts`).
+- Content: see `LICENSE-CONTENT`.

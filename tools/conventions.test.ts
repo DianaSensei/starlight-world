@@ -11,13 +11,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** Folders whose source is checked. */
 const SOURCE_DIRS: string[] = ['packages', 'apps'];
 /** Rules code that the server runs too: no Math.random() or Date.now() (randomness and time are passed in). */
-const PURE_DIRS: string[] = ['packages/sim/src', 'packages/content/src', 'packages/net-protocol/src', 'packages/party-sim/src', 'packages/party-net/src'];
+const PURE_DIRS: string[] = ['packages/party-sim/src', 'packages/party-net/src'];
 /** Files in PURE_DIRS allowed to call Math.random(): the one place that wraps it for offline-only use. */
-const RANDOM_ALLOWED: string[] = ['packages/sim/src/rng.ts'];
+const RANDOM_ALLOWED: string[] = [];
 /** Command-line programs that print to the terminal. */
 const CONSOLE_LOG_ALLOWED: string[] = [];
 /** Files already over MAX_LINES when the rule was set: to be split over time, not grown. */
-const BIG_FILES: string[] = ['packages/content/src/content.ts', 'packages/runtime/src/GameCanvas.tsx', 'packages/runtime/src/renderer.ts', 'packages/runtime/src/sprites.ts', 'packages/runtime/src/world3d/scene.ts', 'packages/sim/src/village.ts', 'packages/sim/src/world/monsters.ts', 'packages/ui/src/GameScreen.tsx', 'packages/ui/src/farm/SocialHud.tsx'];
+const BIG_FILES: string[] = [];
 const MAX_LINES = 800;
 
 const toPosix = (p: string) => p.split(sep).join('/');
