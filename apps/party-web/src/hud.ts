@@ -47,8 +47,8 @@ export class Hud {
       small = 'Đứng lâu trên một ô là ô đó sụp: hãy di chuyển';
     } else if (h.phase === 'over') {
       if (h.startCount === 1) {
-        big = `${seconds(h.meLastedSec ?? 0)} s`;
-        small = 'Bạn trụ được từng ấy';
+        big = h.meLastedSec === null ? 'Hết vòng' : `${seconds(h.meLastedSec)} s`;
+        small = h.meLastedSec === null ? '' : 'Bạn trụ được từng ấy';
       } else {
         big = h.place === 1 ? 'Bạn thắng!' : `Hạng ${h.place ?? '?'}/${h.startCount}`;
       }
