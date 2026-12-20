@@ -13,7 +13,7 @@ export const PROTOCOL_VERSION = 4;
 /** Longest raw client message the server will parse, in UTF-16 units. */
 export const MAX_CLIENT_MESSAGE_CHARS = 1024;
 /** The server sends a snapshot every this many ticks. */
-export const SNAPSHOT_EVERY_TICKS = 2;
+export const SNAPSHOT_EVERY_TICKS = 1;
 /** Most inputs in one `input` message; the client sends its latest few unacknowledged ones each time. */
 export const MAX_INPUTS_PER_MESSAGE = 6;
 /** How many unacknowledged inputs a client repeats in each message. */

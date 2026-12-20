@@ -40,15 +40,15 @@ export const RESULTS_TICKS = 5 * TICK_HZ;
 /** Ticks a player may be disconnected before they are dropped (5 s). */
 export const GRACE_TICKS = 5 * TICK_HZ;
 /** Inputs a player's queue must hold before the server starts using them (the jitter buffer). */
-export const INPUT_BUFFER = 2;
+export const INPUT_BUFFER = 1;
 /** A queue longer than this is cut back, the oldest inputs merged away. */
-export const INPUT_QUEUE_MAX = 6;
+export const INPUT_QUEUE_MAX = 5;
 /** The length a cut-back queue is brought to. */
-export const INPUT_CATCHUP_TO = 3;
+export const INPUT_CATCHUP_TO = 2;
 /** When an input is missing, the last one is reused for at most this many ticks, then keys count as released. */
 export const STARVE_REUSE_TICKS = 5;
 /** Furthest back, in ticks, a shove is judged against where the target was. */
-export const LAG_COMP_MAX_TICKS = 6;
+export const LAG_COMP_MAX_TICKS = 3;
 /** Messages a connection may send in a burst, and how many it earns back each tick. */
 const BUCKET_CAPACITY = 120;
 const BUCKET_REFILL_PER_TICK = 3;

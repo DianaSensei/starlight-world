@@ -118,6 +118,11 @@ export function createView(engine: AbstractEngine): View {
   auraMat.specularColor = Color3.Black();
   auraMat.backFaceCulling = false;
   let itemMeshes: Mesh[] = [];
+  // Compile the materials that only show up mid-round now, so the first power-up does not hitch a frame.
+  const warm = CreateBox('warm', { size: 0.01 }, scene);
+  warm.position.y = -100;
+  for (const m of [...itemMats, auraMat]) void m.forceCompilationAsync(warm).catch(() => {});
+  scene.skipPointerMovePicking = true;
   const barMat = new StandardMaterial('barMat', scene);
   barMat.diffuseColor = new Color3(0.95, 0.4, 0.25);
   barMat.specularColor = Color3.Black();

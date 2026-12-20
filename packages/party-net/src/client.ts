@@ -129,8 +129,8 @@ export const SMOOTH_ERROR_MAX = 0.15;
 const SMOOTH_TIME = 0.1;
 /** Longest a body is extrapolated past the newest snapshot, ticks. */
 export const EXTRAPOLATE_MAX_TICKS = 6;
-const MIN_DELAY_TICKS = 3;
-const MAX_DELAY_TICKS = 12;
+const MIN_DELAY_TICKS = 2;
+const MAX_DELAY_TICKS = 8;
 const PENDING_MAX = 180;
 const SYNC_WINDOW = 40;
 

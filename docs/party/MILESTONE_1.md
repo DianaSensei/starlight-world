@@ -297,3 +297,10 @@ Cài đặt → Giao diện (hoặc `?look=neon|poster|stage` để thử):
 - Mô phỏng: `Round.items`, `Body.power/powerLeft`, sự kiện `pickup`/`powerEnd` (`round.ts`, `items.test.ts`). Bot nhặt vật phẩm gần.
 - Mạng: protocol v4 (thân thể thêm `power`, `powerLeft`; ảnh chụp thêm `items`). Cần server dùng cùng bản world.
 - Giao diện: khối vật phẩm lơ lửng, hào quang quanh bean đang giữ (nhấp nháy khi sắp hết), thanh thời gian giữa màn hình.
+
+## Cập nhật: mượt hơn, bù ping vừa phải
+
+- Máy chủ gửi ảnh chụp 30 lần mỗi giây (trước là 15), nên bean của người khác mượt hơn. Độ trễ nội suy tối thiểu giảm từ 3 xuống 2 tick, tối đa từ 12 xuống 8.
+- Bộ đệm đầu vào của máy chủ giảm (2 → 1 tick), nên phím bấm có tác dụng sớm hơn.
+- Bù ping cho cú đẩy giảm từ 200 ms xuống 100 ms. Người ping cao vẫn được giúp một chút, nhưng người bị đẩy không bị trúng những cú mà trên màn hình của họ đã né xong. Tỉ lệ đẩy trúng so với người ping 20 ms: ping 100 ms 0,96; 200 ms 0,77; 400 ms 0,52.
+- Biên dịch sẵn vật liệu của vật phẩm để khung hình đầu tiên khi nhặt không bị khựng.
