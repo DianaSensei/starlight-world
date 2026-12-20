@@ -19,6 +19,7 @@ export class HudScreen {
   private readonly hint = h('div', { cls: 'hud__hint' });
   private readonly power = h('div', { cls: 'hud__power' }, h('span', { cls: 'hud__powericon' }), h('span', { cls: 'hud__powername' }), h('div', { cls: 'hud__powerbar' }, h('div', { cls: 'hud__powerfill' })));
   private readonly net = h('div', { cls: 'hud__net' });
+  private readonly map = h('div', { cls: 'hud__map' });
   private lastCount = -1;
 
   constructor(onMenu: () => void) {
@@ -31,6 +32,7 @@ export class HudScreen {
       this.count,
       this.power,
       this.event,
+      this.map,
       h('div', { cls: 'hud__bottom' }, h('div', { cls: 'hud__bars' }, h('div', { cls: 'hud__shove', title: 'Space: đẩy' }, this.shove), h('div', { cls: 'hud__dash', title: 'Shift: lao' }, this.dash)), this.hint),
     );
   }
@@ -45,6 +47,8 @@ export class HudScreen {
     this.shove.classList.toggle('ready', s.shoveReady >= 1);
     this.dash.style.width = `${Math.max(0, Math.min(1, s.dashReady)) * 100}%`;
     this.dash.classList.toggle('ready', s.dashReady >= 1);
+    this.map.textContent = s.mapName;
+    this.map.style.display = s.mapName ? '' : 'none';
     // The event of the moment: what it is, which way the wind blows, how long it has left.
     const ev = s.phase === 'playing' ? EVENTS[s.event.kind] ?? null : null;
     this.event.style.display = ev ? '' : 'none';
@@ -79,7 +83,7 @@ export class HudScreen {
       this.lastCount = -1;
       this.count.textContent = '';
     }
-    if (!this.keyed.changed({ ...s, countdown: 0, shoveReady: 0, dashReady: 0, event: { kind: 0, frac: 0, dir: 0 }, pingMs: 0, powerFrac: 0 })) return;
+    if (!this.keyed.changed({ ...s, countdown: 0, mapName: s.mapName, shoveReady: 0, dashReady: 0, event: { kind: 0, frac: 0, dir: 0 }, pingMs: 0, powerFrac: 0 })) return;
     clear(this.topBar);
     this.topBar.append(h('span', { cls: 'pill' }, h('span', { text: def.icon }), h('b', { text: def.name })), ...(s.phase === 'playing' && s.title ? [h('span', { cls: 'pill pill--light', text: s.title })] : []));
     clear(this.board);

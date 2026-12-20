@@ -17,7 +17,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
-import { BODY_RADIUS, ELIMINATION_Y, EVENT_GOLD, EVENT_QUAKE, EVENT_WIND, WIND_DIRS, GRAVITY, SWEEP_HALF_WIDTH, SWEEP_HUB, SWEEP_REACH, sweepBars, TILE_DWELL_TICKS, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
+import { BODY_RADIUS, ELIMINATION_Y, EVENT_GOLD, EVENT_QUAKE, EVENT_WIND, WIND_DIRS, GRAVITY, SWEEP_HALF_WIDTH, SWEEP_HUB, SWEEP_REACH, sweepBars, TILE_DWELL_TICKS, TILE_ICE, TILE_PAD, TILE_SHAKE_TICKS, TILE_SIZE, tileCenterX, tileCenterZ, wrapAngle, type RoundEvent } from '@starlight/party-sim';
 import { BEAN_HEX } from './palette';
 import type { Playable } from './playable';
 
@@ -31,6 +31,8 @@ const BEAN_COLORS = BEAN_HEX.map((h) => Color3.FromHexString(h));
 /** Floor tiles take three colours in a repeating pattern. */
 const TILE_COLORS = ['#7fd6c2', '#5fbfae', '#98e0cf'].map((h) => Color3.FromHexString(h));
 const TILE_WARN = new Color3(1, 0.42, 0.22);
+const ICE_COLORS = ['#cdeeff', '#b4e1fa', '#dff5ff'].map((h) => Color3.FromHexString(h));
+const PAD_COLOR = Color3.FromHexString('#ffb23e');
 const TILE_GAP = 0.06;
 const TILE_THICK = 0.6;
 
@@ -38,6 +40,7 @@ interface TileView {
   mesh: Mesh;
   mat: StandardMaterial;
   base: Color3;
+  kind: number;
   /** Falling after the tile is gone: cosmetic only. */
   fallY: number;
   fallV: number;
@@ -193,7 +196,7 @@ export function createView(engine: AbstractEngine): View {
       // A hole from the start of the round (the layout) is simply not there, instead of falling away in front of the players.
       const hole = t.state === 'gone';
       if (hole) mesh.setEnabled(false);
-      return { mesh, mat, base, fallY: hole ? -30 : 0, fallV: 0, falling: hole };
+      return { mesh, mat, base, kind: 0, fallY: hole ? -30 : 0, fallV: 0, falling: hole };
     });
     beans = game.bodies.map((b, k) => {
       const root = new TransformNode(`bean${k}`, scene);
@@ -274,6 +277,13 @@ export function createView(engine: AbstractEngine): View {
 
     game.tiles.forEach((t, k) => {
       const v = tiles[k];
+      // What the tile is made of arrives with the snapshots, so look again whenever it differs.
+      if (v.kind !== t.kind) {
+        v.kind = t.kind;
+        v.base = t.kind === TILE_ICE ? ICE_COLORS[(t.i + 2 * t.j) % ICE_COLORS.length] : t.kind === TILE_PAD ? PAD_COLOR : TILE_COLORS[(t.i + 2 * t.j) % TILE_COLORS.length];
+        v.mat.specularColor = t.kind === TILE_ICE ? new Color3(0.7, 0.8, 0.9) : Color3.Black();
+        v.mat.emissiveColor = t.kind === TILE_PAD ? PAD_COLOR.scale(0.35) : Color3.Black();
+      }
       if (t.state === 'solid') {
         // Lingering warms the tile a little, before it starts to shake.
         Color3.LerpToRef(v.base, TILE_WARN, Math.min(1, t.dwell / TILE_DWELL_TICKS) * 0.35, v.mat.diffuseColor);

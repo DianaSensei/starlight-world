@@ -2,7 +2,7 @@
  * Runs a whole party in one process: a PartyRoom, any number of PartyClients, and a simulated network between them,
  * all on one virtual clock. Used by the tests, and handy for trying the netcode without a browser.
  */
-import { NO_INPUT, TICK_HZ, type Input } from '@starlight/party-sim';
+import { NO_INPUT, pickFloor, TICK_HZ, type Input } from '@starlight/party-sim';
 import { PartyClient } from './client';
 import { Pipe, seededRandom, VirtualClock, type LinkOptions } from './netsim';
 import { PartyRoom, type RoomOptions } from './room';
@@ -52,6 +52,8 @@ export interface Slot {
 
 export interface HarnessOptions extends Partial<Pick<RoomOptions, 'lagComp' | 'countdownTicks' | 'resultsTicks' | 'graceTicks'>> {
   seed?: number;
+  /** Let rounds have ice and pads (default: plain floors only). */
+  floors?: boolean;
 }
 
 export class Harness {
@@ -72,7 +74,13 @@ export class Harness {
     this.room = new PartyRoom({
       send: (connId, raw) => this.byConn.get(connId)?.down?.send(raw),
       close: (connId) => this.serverClosed(connId),
-      newSeed: () => Math.floor(this.seedRand() * 4294967296),
+      newSeed: () => {
+        // Scenario tests judge the netcode on a plain floor (ice and pads would change who falls off), unless asked otherwise.
+        for (;;) {
+          const seed = Math.floor(this.seedRand() * 4294967296);
+          if (opts.floors || pickFloor('collapse', seed) === 'plain') return seed;
+        }
+      },
       newToken: () => `tok${++this.tokenCounter}`,
       lagComp: opts.lagComp,
       countdownTicks: opts.countdownTicks,

@@ -22,7 +22,7 @@ const hubState = (o: Partial<HubState> = {}): HubState => ({
 const hudState = (o: Partial<HudState> = {}): HudState => ({
   game: 'stars', phase: 'playing', countdown: 0, title: 'Còn lại 30 s', boardTitle: 'Sao',
   board: [{ name: 'An', value: '3', mine: true, out: false }, { name: 'Bo', value: '1', mine: false, out: true }],
-  banner: '', shoveReady: 0.5, dashReady: 1, event: { kind: 0, frac: 0, dir: 0 }, hint: 'nhặt sao', status: 'online', pingMs: null, spectating: false, ...o,
+  banner: '', shoveReady: 0.5, dashReady: 1, event: { kind: 0, frac: 0, dir: 0 }, mapName: 'Đảo tròn · Sàn băng', hint: 'nhặt sao', status: 'online', pingMs: null, spectating: false, ...o,
 });
 
 const resultsState = (o: Partial<ResultsState> = {}): ResultsState => ({

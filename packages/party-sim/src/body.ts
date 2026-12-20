@@ -1,5 +1,5 @@
-import { ACCEL, DASH_COOLDOWN_TICKS, DASH_SPEED, DT, FACE_MIN_SPEED, FRICTION, MAX_SPEED, SPEED_POWER_FACTOR, TURN_RATE } from './constants';
-import { POWER_SPEED, type Body, type Input } from './types';
+import { ICE_ACCEL_FACTOR, ICE_FRICTION_FACTOR, ACCEL, DASH_COOLDOWN_TICKS, DASH_SPEED, DT, FACE_MIN_SPEED, FRICTION, MAX_SPEED, SPEED_POWER_FACTOR, TURN_RATE } from './constants';
+import { POWER_SPEED, TILE_ICE, type Body, type Input } from './types';
 
 /** Makes an untrusted input safe: finite numbers, move length at most 1, shove a real boolean. */
 export function sanitizeInput(raw: Partial<Input> | undefined): Input {
@@ -60,7 +60,7 @@ export function tryDash(b: Body, input: Input): boolean {
  * key is held and by FRICTION while not. A speed above the top (after a shove) wears off the same way.
  * Changes vx, vz and facing only; position and everything else is the round's job.
  */
-export function steerBody(b: Body, input: Input): void {
+export function steerBody(b: Body, input: Input, kind = 0): void {
   const top = b.power === POWER_SPEED ? MAX_SPEED * SPEED_POWER_FACTOR : MAX_SPEED;
   const tx = input.mx * top;
   const tz = input.mz * top;
@@ -68,7 +68,8 @@ export function steerBody(b: Body, input: Input): void {
   const dz = tz - b.vz;
   const dist = Math.hypot(dx, dz);
   const held = input.mx !== 0 || input.mz !== 0;
-  const step = (held ? ACCEL : FRICTION) * DT;
+  const slip = kind === TILE_ICE ? (held ? ICE_ACCEL_FACTOR : ICE_FRICTION_FACTOR) : 1;
+  const step = (held ? ACCEL : FRICTION) * slip * DT;
   if (dist <= step) {
     b.vx = tx;
     b.vz = tz;

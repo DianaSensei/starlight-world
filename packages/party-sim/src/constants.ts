@@ -133,3 +133,12 @@ export const MIGHTY_COOLDOWN_FACTOR = 0.5;
 
 /** How long a power lasts in ticks (1 for none, so dividing by it is safe). */
 export const powerTicks = (kind: number): number => (kind === 1 ? SPEED_POWER_TICKS : kind === 2 ? SHIELD_POWER_TICKS : kind === 3 ? MIGHTY_POWER_TICKS : 1);
+
+// Floors
+/** On ice a body speeds up and slows down this fraction as fast. */
+export const ICE_ACCEL_FACTOR = 0.5;
+export const ICE_FRICTION_FACTOR = 0.22;
+/** A body moving over a pad is sprung up to this speed, m/s, the way it already goes. */
+export const PAD_SPEED = 8.5;
+/** A pad only springs a body moving faster than this, m/s (so standing next to one is safe). */
+export const PAD_MIN_SPEED = 1.5;

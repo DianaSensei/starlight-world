@@ -1,4 +1,4 @@
-import { createRound, pickLayout, GAME_IDS, MAX_PLAYERS, NO_INPUT, stepRound, TICK_HZ, type GameId, type Input, type Placement, type Round, type RoundEvent } from '@starlight/party-sim';
+import { createRound, FLOORS, LAYOUTS, pickFloor, pickLayout, type Floor, type Layout, GAME_IDS, MAX_PLAYERS, NO_INPUT, stepRound, TICK_HZ, type GameId, type Input, type Placement, type Round, type RoundEvent } from '@starlight/party-sim';
 import {
   BEAN_COLOR_COUNT,
   cleanName,
@@ -317,7 +317,7 @@ export class PartyRoom {
     // Whoever is not ready to play (away) watches this round.
     for (const p of this.players.values()) if (!e.includes(p)) p.spectator = true;
     const seed = this.opts.newSeed();
-    this.round = createRound(seed, e.map((p) => p.id), this.game, pickLayout(this.game, seed));
+    this.round = createRound(seed, e.map((p) => p.id), this.game, pickLayout(this.game, seed), pickFloor(this.game, seed));
     this.placements = [];
     this.history.clear();
     this.phase = 'countdown';
@@ -473,12 +473,12 @@ export class PartyRoom {
       ? r.bodies.map((b) => [b.id, mm(b.x), mm(b.y), mm(b.z), mm(b.vx), mm(b.vy), mm(b.vz), mm(b.facing), (b.alive ? 1 : 0) | (b.grounded ? 2 : 0), b.shoveCooldown, b.score, b.power, b.powerLeft, b.dashCooldown])
       : [];
     const tiles: number[] = [];
-    if (r) for (const t of r.tiles) tiles.push(t.state === 'solid' ? 0 : t.state === 'shaking' ? 1 : 2, t.state === 'shaking' ? t.timer : t.state === 'solid' ? t.dwell : 0);
+    if (r) for (const t of r.tiles) tiles.push((t.state === 'solid' ? 0 : t.state === 'shaking' ? 1 : 2) + 3 * t.kind, t.state === 'shaking' ? t.timer : t.state === 'solid' ? t.dwell : 0);
     const stars: number[] = [];
     if (r) for (const st of r.stars) stars.push(mm(st.x), mm(st.z));
     const items: number[] = [];
     if (r) for (const it of r.items) items.push(it.kind, mm(it.x), mm(it.z));
-    const msg: Extract<ServerMessage, { t: 'snap' }> = { t: 'snap', tick: this.tickNo, phase: this.phase, game: this.game, rt: r ? r.tick : 0, stars, items, rev: r ? [r.event.kind, r.event.left, r.event.dir] : [0, 0, 0], left: this.left, ack: 0, roster: this.roster(), bodies, tiles, ev: this.pending };
+    const msg: Extract<ServerMessage, { t: 'snap' }> = { t: 'snap', tick: this.tickNo, phase: this.phase, game: this.game, rt: r ? r.tick : 0, stars, items, rev: r ? [r.event.kind, r.event.left, r.event.dir] : [0, 0, 0], map: r ? [LAYOUTS.indexOf(r.layout as Layout), FLOORS.indexOf(r.floor as Floor)] : [0, 0], left: this.left, ack: 0, roster: this.roster(), bodies, tiles, ev: this.pending };
     if (this.phase === 'results') msg.place = this.placements;
     return msg;
   }

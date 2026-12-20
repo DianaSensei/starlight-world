@@ -1,4 +1,4 @@
-import { buildTiles, isHole, tileCenterX, tileCenterZ, tileIndex, tileIndexAt, type Layout } from './arena';
+import { buildTiles, floorKind, isHole, type Floor, tileCenterX, tileCenterZ, tileIndex, tileIndexAt, type Layout } from './arena';
 import { sanitizeInput, steerBody, wrapAngle } from './body';
 import {
   BODY_RADIUS,
@@ -50,8 +50,9 @@ import {
   TILE_SHAKE_TICKS,
 } from './constants';
 import { tryDash, WIND_DIRS } from './body';
+import { PAD_MIN_SPEED, PAD_SPEED } from './constants';
 import { nextRandom } from './rng';
-import { EVENT_GOLD, EVENT_NONE, EVENT_QUAKE, EVENT_WIND, NO_INPUT, POWER_COUNT, POWER_MIGHTY, POWER_NONE, POWER_SHIELD, POWER_SPEED, type Body, type GameId, type Input, type Placement, type Round, type RoundEvent, type Tile } from './types';
+import { EVENT_GOLD, EVENT_NONE, EVENT_QUAKE, EVENT_WIND, NO_INPUT, POWER_COUNT, POWER_MIGHTY, POWER_NONE, POWER_SHIELD, POWER_SPEED, TILE_PAD, TILE_PLAIN, type Body, type GameId, type Input, type Placement, type Round, type RoundEvent, type Tile } from './types';
 
 export interface StepOptions {
   /** Where `shooter` saw `target` when it shoved (lag compensation). Undefined: use where the target is. */
@@ -59,17 +60,20 @@ export interface StepOptions {
 }
 
 /** A new round: bodies on a ring, facing the middle, in the order of `ids`. `seed` is the only randomness. */
-export function createRound(seed: number, ids: readonly string[], game: GameId = 'collapse', layout: Layout = 'classic'): Round {
+export function createRound(seed: number, ids: readonly string[], game: GameId = 'collapse', layout: Layout = 'classic', floor: Floor = 'plain'): Round {
   if (ids.length < MIN_PLAYERS || ids.length > MAX_PLAYERS) throw new Error(`a round needs ${MIN_PLAYERS}..${MAX_PLAYERS} players`);
   if (new Set(ids).size !== ids.length) throw new Error('player ids must be unique');
   const n = ids.length;
   const tiles = buildTiles();
-  for (const t of tiles) if (isHole(layout, t.i, t.j)) t.state = 'gone';
+  for (const t of tiles) {
+    if (isHole(layout, t.i, t.j)) t.state = 'gone';
+    t.kind = floorKind(floor, t.i, t.j);
+  }
   const bodies: Body[] = ids.map((id, k) => {
     const [x, z] = spawnPoint(tiles, (Math.PI * 2 * k) / n);
     return { id, x, y: 0, z, vx: 0, vy: 0, vz: 0, facing: Math.atan2(-x, -z), alive: true, grounded: true, shoveCooldown: 0, dashCooldown: 0, outTick: -1, score: 0, power: POWER_NONE, powerLeft: 0 };
   });
-  const r: Round = { game, seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles, stars: [], items: [], placements: [], startCount: n, event: { kind: EVENT_NONE, left: 0, dir: 0 }, nextEventTick: EVENT_FIRST_TICKS };
+  const r: Round = { game, seed: seed >>> 0, rngState: seed >>> 0, tick: 0, phase: 'running', bodies, tiles, stars: [], items: [], placements: [], startCount: n, event: { kind: EVENT_NONE, left: 0, dir: 0 }, nextEventTick: EVENT_FIRST_TICKS, layout, floor };
   if (game === 'stars') for (let k = 0; k < STAR_START; k++) spawnStar(r);
   return r;
 }
@@ -312,6 +316,13 @@ function collideBodies(r: Round): void {
   }
 }
 
+/** Kind of the tile under a body on the floor (plain when it is in the air). */
+export function tileKindUnder(tiles: readonly Tile[], b: Pick<Body, 'x' | 'y' | 'z' | 'grounded'>): number {
+  if (!b.grounded) return TILE_PLAIN;
+  const k = standingOn(tiles, b);
+  return k >= 0 ? tiles[k].kind : TILE_PLAIN;
+}
+
 /** Index of the tile a body stands on, or -1 (off the arena, over a fallen tile, or already below the floor). */
 export function standingOn(tiles: readonly Tile[], b: Pick<Body, 'x' | 'y' | 'z'>): number {
   if (b.y < 0) return -1;
@@ -324,11 +335,12 @@ export function standingOn(tiles: readonly Tile[], b: Pick<Body, 'x' | 'y' | 'z'
  * whether it stands on a tile. Shoves and collisions with other bodies are the round's job; a client uses this alone to
  * predict its own body.
  */
-export function moveBody(b: Body, input: Input, wind?: { x: number; z: number }): boolean {
+export function moveBody(b: Body, input: Input, wind?: { x: number; z: number }, kind = 0): boolean {
   let dashed = false;
   if (b.grounded) {
     dashed = tryDash(b, input);
-    if (!dashed) steerBody(b, input);
+    if (!dashed) steerBody(b, input, kind);
+    if (kind === TILE_PAD) springOnPad(b);
   }
   else {
     b.vy -= GRAVITY * DT;
@@ -342,6 +354,14 @@ export function moveBody(b: Body, input: Input, wind?: { x: number; z: number })
     b.z += wind.z * WIND_SPEED * DT;
   }
   return dashed;
+}
+
+/** A pad throws a moving body on the way it already goes, up to PAD_SPEED. */
+function springOnPad(b: Body): void {
+  const v = Math.hypot(b.vx, b.vz);
+  if (v < PAD_MIN_SPEED || v >= PAD_SPEED) return;
+  b.vx *= PAD_SPEED / v;
+  b.vz *= PAD_SPEED / v;
 }
 
 /** Back on the ring spot this body started on, standing still. */
@@ -441,7 +461,7 @@ export function stepRound(r: Round, inputs: Readonly<Record<string, Partial<Inpu
 
   const wind = windOf(r);
   r.bodies.forEach((b, k) => {
-    if (b.alive && moveBody(b, ins[k], wind)) events.push({ t: 'dash', id: b.id });
+    if (b.alive && moveBody(b, ins[k], wind, tileKindUnder(r.tiles, b))) events.push({ t: 'dash', id: b.id });
   });
   collideBodies(r);
 

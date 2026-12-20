@@ -4,6 +4,7 @@ import {
   moveBody,
   sanitizeInput,
   standingOn,
+  tileKindUnder,
   TICK_HZ,
   WIND_DIRS,
   wrapAngle,
@@ -92,6 +93,8 @@ export interface RenderState {
   items: Item[];
   /** The event going on: kind (0 none), ticks left, wind direction. */
   event: { kind: number; left: number; dir: number };
+  /** The map of the round: positions in LAYOUTS and FLOORS. */
+  map: { layout: number; floor: number };
   /** Round tick as the server will see it when what this client does now arrives (for drawing the sweeper bars fairly). */
   roundTick: number;
 }
@@ -123,6 +126,7 @@ interface Snap {
   items: Item[];
   /** The event going on: kind, ticks left, wind direction. */
   rev: number[];
+  map: number[];
   left: number;
   ack: number;
   roster: RosterEntry[];
@@ -310,7 +314,9 @@ export class PartyClient {
     const bodies = new Map<string, SnapBody>(m.bodies.map((b) => [b[0], decodeBody(b)]));
     if (m.tiles.length === this.tiles.length * 2) {
       this.tiles.forEach((t, k) => {
-        const code = m.tiles[k * 2];
+        const wire = m.tiles[k * 2];
+        const code = wire % 3;
+        t.kind = Math.floor(wire / 3);
         t.state = code === 0 ? 'solid' : code === 1 ? 'shaking' : 'gone';
         const v = m.tiles[k * 2 + 1];
         t.timer = code === 1 ? v : 0;
@@ -321,7 +327,7 @@ export class PartyClient {
     for (let k = 0; k < m.stars.length; k += 2) stars.push({ x: m.stars[k], z: m.stars[k + 1] });
     const items: Item[] = [];
     for (let k = 0; k < m.items.length; k += 3) items.push({ kind: m.items[k], x: m.items[k + 1], z: m.items[k + 2] });
-    const snap: Snap = { tick: m.tick, recvAt: now, phase: m.phase, game: m.game, rt: m.rt, stars, items, rev: m.rev, left: m.left, ack: m.ack, roster: m.roster, order, bodies, tiles: this.tiles.map((t) => ({ ...t })), place: m.place ?? [] };
+    const snap: Snap = { tick: m.tick, recvAt: now, phase: m.phase, game: m.game, rt: m.rt, stars, items, rev: m.rev, map: m.map, left: m.left, ack: m.ack, roster: m.roster, order, bodies, tiles: this.tiles.map((t) => ({ ...t })), place: m.place ?? [] };
     this.snaps.push(snap);
     if (this.snaps.length > 32) this.snaps.shift();
     this.events.push(...m.ev);
@@ -374,7 +380,7 @@ export class PartyClient {
     b.grounded = standingOn(this.tiles, b) >= 0;
     const rev = this.snaps[this.snaps.length - 1]?.rev;
     const wind = rev && rev[0] === EVENT_WIND ? WIND_DIRS[rev[2]] : undefined;
-    moveBody(b, sanitizeInput(i), wind ? { x: wind[0], z: wind[1] } : undefined);
+    moveBody(b, sanitizeInput(i), wind ? { x: wind[0], z: wind[1] } : undefined, tileKindUnder(this.tiles, b));
   }
 
   // ---- the frame -----------------------------------------------------------------------------------------------
@@ -458,7 +464,7 @@ export class PartyClient {
     const now = this.opts.now();
     const est = this.serverTickAt(now);
     const last = this.snaps[this.snaps.length - 1];
-    const empty: RenderState = { status: this.status, me: this.me, spectator: this.spectator(), phase: 'lobby', leftTicks: 0, bodies: [], tiles: this.tiles, roster: [], placements: [], rttMs: this.rtt, serverTick: est, game: 'collapse', host: false, stars: [], items: [], event: { kind: 0, left: 0, dir: 0 }, roundTick: 0 };
+    const empty: RenderState = { status: this.status, me: this.me, spectator: this.spectator(), phase: 'lobby', leftTicks: 0, bodies: [], tiles: this.tiles, roster: [], placements: [], rttMs: this.rtt, serverTick: est, game: 'collapse', host: false, stars: [], items: [], event: { kind: 0, left: 0, dir: 0 }, map: { layout: 0, floor: 0 }, roundTick: 0 };
     if (!last) return empty;
     const renderTick = est - this.interpDelayTicks;
     const names = new Map(last.roster.map((r) => [r.id, r.name]));
@@ -484,6 +490,7 @@ export class PartyClient {
       stars: last.stars,
       items: last.items,
       event: { kind: last.rev[0], left: last.rev[1], dir: last.rev[2] },
+      map: { layout: last.map[0], floor: last.map[1] },
       roundTick: last.phase === 'playing' ? last.rt + Math.max(0, est + this.rtt / 2 / this.tickMs - last.tick) : last.rt,
       leftTicks: Math.max(0, last.left - Math.max(0, Math.floor(est - last.tick))),
       bodies,

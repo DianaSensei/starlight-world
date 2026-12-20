@@ -80,7 +80,14 @@ export interface Star {
 
 export type TileState = 'solid' | 'shaking' | 'gone';
 
+/** What a tile is made of: 0 plain, 1 ice (slippery), 2 pad (springs a moving body on). */
+export const TILE_PLAIN = 0;
+export const TILE_ICE = 1;
+export const TILE_PAD = 2;
+
 export interface Tile {
+  /** TILE_* kind. Fixed for the whole round. */
+  kind: number;
   /** Grid column, 0..ARENA_TILES-1 (x grows with it). */
   i: number;
   /** Grid row, 0..ARENA_TILES-1 (z grows with it). */
@@ -122,6 +129,9 @@ export interface Round {
   /** What is happening now (kind EVENT_NONE between events), and the tick the next one starts. */
   event: ActiveEvent;
   nextEventTick: number;
+  /** The map this round is played on (see arena.ts). */
+  layout: string;
+  floor: string;
 }
 
 export type RoundEvent =

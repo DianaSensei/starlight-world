@@ -1,5 +1,5 @@
 import { ARENA_RADIUS_TILES, ARENA_TILES, TILE_SIZE } from './constants';
-import type { Tile } from './types';
+import { TILE_ICE, TILE_PAD, TILE_PLAIN, type Tile } from './types';
 
 const MID = (ARENA_TILES - 1) / 2;
 
@@ -8,7 +8,7 @@ export function buildTiles(): Tile[] {
   const out: Tile[] = [];
   for (let j = 0; j < ARENA_TILES; j++) {
     for (let i = 0; i < ARENA_TILES; i++) {
-      if (Math.hypot(i - MID, j - MID) <= ARENA_RADIUS_TILES) out.push({ i, j, state: 'solid', timer: 0, dwell: 0 });
+      if (Math.hypot(i - MID, j - MID) <= ARENA_RADIUS_TILES) out.push({ i, j, state: 'solid', timer: 0, dwell: 0, kind: TILE_PLAIN });
     }
   }
   return out;
@@ -32,6 +32,29 @@ export function isHole(layout: Layout, i: number, j: number): boolean {
 export function pickLayout(game: string, seed: number): Layout {
   if (game === 'sweep') return 'classic';
   return LAYOUTS[((seed >>> 4) >>> 0) % LAYOUTS.length];
+}
+
+/** What the floor is made of. Like the layout, picked from the seed. */
+export const FLOORS = ['plain', 'ice', 'pads', 'mixed'] as const;
+export type Floor = (typeof FLOORS)[number];
+export const FLOOR_NAMES: Record<Floor, string> = { plain: 'Sàn thường', ice: 'Sàn băng', pads: 'Sàn nảy', mixed: 'Băng và nảy' };
+
+/** Kind of the tile at (i, j): ice fills the middle patch, pads sit on the four spokes, both leave the edge plain. */
+export function floorKind(floor: Floor, i: number, j: number): number {
+  const di = i - MID;
+  const dj = j - MID;
+  const ice = Math.hypot(di, dj) <= 2.5;
+  const pad = (Math.abs(di) === 3 && dj === 0) || (Math.abs(dj) === 3 && di === 0);
+  if ((floor === 'ice' || floor === 'mixed') && ice) return TILE_ICE;
+  if ((floor === 'pads' || floor === 'mixed') && pad) return TILE_PAD;
+  return TILE_PLAIN;
+}
+
+/** The floor of a round: the sweeper keeps its middle plain and its pads off (it throws bodies about enough). */
+export function pickFloor(game: string, seed: number): Floor {
+  const f = FLOORS[((seed >>> 9) >>> 0) % FLOORS.length];
+  if (game === 'sweep') return f === 'pads' || f === 'mixed' ? 'plain' : f;
+  return f;
 }
 
 /** Grid cell to position in the tile list (-1 where the arena has no tile). Fixed: every arena is cut the same way. */

@@ -9,7 +9,7 @@
 import { GAME_IDS, type GameId, type Placement, type RoundEvent } from '@starlight/party-sim';
 
 /** Bumped on any incompatible change. A server refuses a client with a different number. */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 /** Longest raw client message the server will parse, in UTF-16 units. */
 export const MAX_CLIENT_MESSAGE_CHARS = 1024;
 /** The server sends a snapshot every this many ticks. */
@@ -94,13 +94,15 @@ export type ServerMessage =
       items: number[];
       /** The event going on: [kind, ticks left, wind direction]; kind 0 is none. */
       rev: number[];
+      /** The map of the round: [layout, floor] as positions in LAYOUTS and FLOORS (0, 0 when there is no round). */
+      map: number[];
       /** Ticks left in the countdown or the results screen, else 0. */
       left: number;
       /** The last input of yours the server has used. */
       ack: number;
       roster: RosterEntry[];
       bodies: WireBody[];
-      /** Flat pairs, one per tile in the arena's order: state (0 solid, 1 shaking, 2 gone), then timer (shaking) or dwell (solid). */
+      /** Flat pairs, one per tile in the arena's order: state (0 solid, 1 shaking, 2 gone) plus 3 times the tile kind, then timer (shaking) or dwell (solid). */
       tiles: number[];
       /** What happened since the previous snapshot. */
       ev: RoundEvent[];
@@ -181,6 +183,7 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
       if (!Array.isArray(m.roster) || !Array.isArray(m.bodies) || !Array.isArray(m.tiles) || !Array.isArray(m.ev)) return null;
       if (typeof m.game !== 'string' || !(GAME_IDS as readonly string[]).includes(m.game) || !isNum(m.rt) || !Array.isArray(m.stars) || m.stars.length % 2 !== 0 || !m.stars.every(isNum)) return null;
       if (!Array.isArray(m.rev) || m.rev.length !== 3 || !m.rev.every(isNum)) return null;
+      if (!Array.isArray(m.map) || m.map.length !== 2 || !m.map.every(isNum)) return null;
       if (!Array.isArray(m.items) || m.items.length % 3 !== 0 || !m.items.every(isNum)) return null;
       for (const b of m.bodies) if (!Array.isArray(b) || b.length !== 14 || typeof b[0] !== 'string' || !b.slice(1).every(isNum)) return null;
       if (!m.tiles.every(isNum)) return null;

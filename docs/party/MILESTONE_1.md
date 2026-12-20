@@ -325,3 +325,7 @@ Cài đặt → Giao diện (hoặc `?look=neon|poster|stage` để thử):
 - Three shapes for collapse and stars, picked from the round's seed (`pickLayout`): classic island, donut (a 3×3 hole in the middle, shoving someone in is a kill) and cross (the four corners are missing, narrow arms). The sweeper keeps the classic island because its bars turn on the middle.
 - A layout is only a set of tiles that start `gone`; the tile list, the wire format and the protocol are unchanged, so clients need nothing new. Spawns use the ring spot, or the middle of the nearest tile when there is a hole there. The view does not animate tiles that start gone.
 - Measured with bots (30 seeded rounds each): collapse lasts about 39 s on classic and donut, about 28 s on the cross (less floor); stars is 60 s whatever the shape. No layout leaves a round that does not end.
+
+## Floors: ice and pads (protocol v6)
+
+Each round has a floor picked from the seed (`pickFloor`): plain, ice (middle patch, slow to start and stop), pads (four spokes, spring a moving body up to `PAD_SPEED` the way it goes) or both. The sweeper never gets pads. The tile `kind` is fixed per round and travels in the snapshot as `state + 3 * kind`; the snapshot also carries `map: [layout, floor]` for the name on the HUD. The harness picks plain-floor seeds unless `floors: true`, so netcode scenarios are not decided by the floor.

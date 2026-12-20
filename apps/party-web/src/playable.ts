@@ -93,6 +93,8 @@ export interface HudState {
   dashReady: number;
   /** The mid-round event going on (kind 0: none) and how much of it is left, 0..1. */
   event: { kind: number; frac: number; dir: number };
+  /** The map of this round, e.g. 'Vành khuyên · Sàn băng' ('' when none). */
+  mapName: string;
   /** The power this player holds (0 none) and how much of it is left, 0..1. */
   power: number;
   powerFrac: number;

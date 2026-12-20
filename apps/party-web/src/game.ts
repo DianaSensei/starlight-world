@@ -1,4 +1,4 @@
-import { pickLayout, DASH_COOLDOWN_TICKS, EVENT_DURATION_TICKS, powerTicks, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
+import { FLOOR_NAMES, LAYOUT_NAMES, type Floor, type Layout, pickFloor, pickLayout, DASH_COOLDOWN_TICKS, EVENT_DURATION_TICKS, powerTicks, createBot, createRound, DT, MAX_PLAYERS, SHOVE_COOLDOWN_TICKS, STARS_ROUND_TICKS, stepRound, wrapAngle, type Bot, type GameId, type Input, type Round, type RoundEvent } from '@starlight/party-sim';
 import { FixedStep } from './fixedStep';
 import { BEAN_HEX } from './palette';
 import { gameInfo, resultRows, resultTitle, type PlayerView, type RoundView } from './games';
@@ -64,7 +64,7 @@ export class LocalGame implements Playable {
 
   private makeRound(): Round {
     const seed = this.newSeed();
-    return createRound(seed, this.ids, this.game, pickLayout(this.game, seed));
+    return createRound(seed, this.ids, this.game, pickLayout(this.game, seed), pickFloor(this.game, seed));
   }
 
   private makeBots(): void {
@@ -248,6 +248,7 @@ export class LocalGame implements Playable {
       shoveReady: me ? 1 - me.shoveCooldown / SHOVE_COOLDOWN_TICKS : 1,
       dashReady: me ? 1 - me.dashCooldown / DASH_COOLDOWN_TICKS : 1,
       event: { kind: this.round.event.kind, frac: this.round.event.left / EVENT_DURATION_TICKS, dir: this.round.event.dir },
+      mapName: `${LAYOUT_NAMES[this.round.layout as Layout]} · ${FLOOR_NAMES[this.round.floor as Floor]}`,
       power: me?.power ?? 0,
       powerFrac: me ? me.powerLeft / powerTicks(me.power) : 0,
       hint: def.hint,
