@@ -1,7 +1,9 @@
 import { createEngine } from '@starlight/render-babylon/engine';
 import './ui/styles.css';
 import './ui/theme.css';
+import './ui/bigpicture.css';
 import { UiRoot } from './ui/root';
+import { installNav } from './ui/nav';
 import { showLauncher } from './ui/launcher/shell';
 import type { LaunchChoice, PublicRoom } from './ui/launcher/ctx';
 import { LauncherStore, QUALITY_PIXEL_CAP } from './store';
@@ -63,6 +65,11 @@ async function main(): Promise<void> {
   if (store.profile.name === '' && typedName) store.setProfile({ name: typedName });
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, QUALITY_PIXEL_CAP[store.settings.quality]));
   const ui = new UiRoot(uiEl);
+  // Arrow keys and a gamepad move the focus on every menu screen; Esc / B goes back (closes a panel, or opens the pause menu).
+  installNav(uiEl, () => {
+    const open = uiEl.querySelector<HTMLElement>('.sheet');
+    if (open && open.style.display !== 'none') open.querySelector<HTMLElement>('.sheet__close')?.click();
+  });
 
   let choice: LaunchChoice | null = null;
   if (!explicit) {

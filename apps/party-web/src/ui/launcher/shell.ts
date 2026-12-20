@@ -1,8 +1,10 @@
 import type { LauncherStore } from '../../store';
 import { clear, h } from '../dom';
 import type { LaunchChoice, LauncherCtx, PublicRoom, Route, SheetId } from './ctx';
-import { deckPage, friendsPage, profilePage, settingsPage } from './pages';
-import { avatar, joinBox } from './parts';
+import { Backdrop } from '../backdrop';
+import { hintBar } from '../hints';
+import { deckPage, friendsPage, joinPage, profilePage, settingsPage } from './pages';
+import { avatar } from './parts';
 
 export interface LauncherOptions {
   store: LauncherStore;
@@ -13,27 +15,31 @@ export interface LauncherOptions {
   now?: () => number;
 }
 
-const SHEET_TITLE: Record<SheetId, string> = { friends: 'Bạn bè', settings: 'Cài đặt', profile: 'Hồ sơ' };
+const SHEET_TITLE: Record<SheetId, string> = { friends: 'Bạn bè', settings: 'Cài đặt', profile: 'Hồ sơ', join: 'Vào phòng' };
 
 /**
- * The launcher: a top bar and a row of game cards. Friends, settings and the profile open over the cards.
- * Resolves once the player starts or joins something, and removes itself.
+ * The launcher, console style: the picture of the game in focus fills the screen, a menu runs along the top, the games
+ * are a row of big tiles and the key prompts are at the bottom. Friends, settings, the profile and "join a room" open as
+ * panels. Resolves once the player starts or joins something, and removes itself.
  */
 export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<LaunchChoice> {
   return new Promise((resolve) => {
     const wrap = h('div', { cls: 'screen launcher' });
+    const backdrop = new Backdrop();
     const bar = h('header', { cls: 'topbar' });
     const content = h('main', { cls: 'content' });
     const sheet = h('div', { cls: 'sheet' });
     sheet.style.display = 'none';
-    wrap.append(bar, content, sheet);
+    wrap.append(backdrop.el, bar, content, sheet, hintBar([['← → ↑ ↓', 'Chọn'], ['Enter', 'Xác nhận'], ['Esc', 'Quay lại']]));
     let route: Route = { page: 'deck' };
+    let clock: ReturnType<typeof setInterval> | null = null;
 
     const ctx: LauncherCtx = {
       store: opts.store,
       now: opts.now ?? (() => Date.now()),
       rooms: opts.rooms,
       toast: opts.toast,
+      backdrop: (g) => backdrop.show(g),
       choose: (c) => {
         if (opts.store.profile.name === '') {
           opts.toast('Hãy đặt tên của bạn trước.');
@@ -41,6 +47,7 @@ export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<
           return;
         }
         if (c.kind !== 'join') opts.store.setLastGame(c.game);
+        if (clock) clearInterval(clock);
         wrap.remove();
         resolve(c);
       },
@@ -53,28 +60,36 @@ export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<
       drawBar();
       if (r.page === 'deck') {
         sheet.style.display = 'none';
+        (content.querySelector('.tile3--on') as HTMLElement | null)?.focus();
         return;
       }
       clear(sheet);
-      const body = r.page === 'friends' ? friendsPage(ctx) : r.page === 'settings' ? settingsPage(ctx) : profilePage(ctx);
+      const body = r.page === 'friends' ? friendsPage(ctx) : r.page === 'settings' ? settingsPage(ctx) : r.page === 'join' ? joinPage(ctx) : profilePage(ctx);
       sheet.append(h('div', { cls: 'sheet__panel', data: { sheet: r.page } }, h('button', { cls: 'btn btn--small btn--ghost sheet__close', text: '✕ Đóng', title: SHEET_TITLE[r.page], onclick: () => go({ page: 'deck' }) }), body));
       sheet.style.display = '';
+      (sheet.querySelector('input, .seg--on, .swatch--on, button:not(.sheet__close)') as HTMLElement | null)?.focus();
     }
     sheet.addEventListener('click', (e) => {
       if (e.target === sheet) go({ page: 'deck' });
     });
-
     function drawBar(): void {
       const p = opts.store.profile;
-      const icon = (id: SheetId, glyph: string, label: string) => h('button', { cls: `iconbtn${route.page === id ? ' iconbtn--on' : ''}`, title: label, onclick: () => go({ page: id }) }, h('span', { text: glyph }), h('span', { cls: 'iconbtn__label', text: label }));
+      const tab = (id: SheetId, label: string) => h('button', { cls: `navtab${route.page === id ? ' navtab--on' : ''}`, text: label, onclick: () => go({ page: id }) });
+      const time = h('span', { cls: 'topbar__clock' });
+      const tick = () => (time.textContent = new Date((opts.now ?? Date.now)()).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }));
+      tick();
+      if (clock) clearInterval(clock);
+      clock = setInterval(() => (wrap.isConnected ? tick() : clearInterval(clock!)), 20_000);
       clear(bar);
       bar.append(
         h('div', { cls: 'topbar__logo' }, h('span', { text: 'Sàn' }), h('span', { cls: 'menu__logo2', text: 'chơi' })),
-        h('div', { cls: 'topbar__join' }, joinBox(ctx)),
+        h('button', { cls: `navtab${route.page === 'deck' ? ' navtab--on' : ''}`, text: 'Trò chơi', onclick: () => go({ page: 'deck' }) }),
+        tab('friends', 'Bạn bè'),
+        tab('settings', 'Cài đặt'),
         h('div', { cls: 'topbar__grow' }),
-        icon('friends', '👥', 'Bạn bè'),
-        icon('settings', '⚙️', 'Cài đặt'),
-        h('button', { cls: `me${route.page === 'profile' ? ' me--on' : ''}`, onclick: () => go({ page: 'profile' }) }, avatar(p.name || '?', p.color, 36), h('span', { cls: 'me__text' }, h('b', { text: p.name || 'Đặt tên' }), h('span', { cls: 'muted', text: 'Hồ sơ' }))),
+        h('button', { cls: 'navtab navtab--code', text: '⌨ Nhập mã phòng', onclick: () => go({ page: 'join' }) }),
+        time,
+        h('button', { cls: `me${route.page === 'profile' ? ' me--on' : ''}`, onclick: () => go({ page: 'profile' }) }, avatar(p.name || '?', p.color, 40), h('span', { cls: 'me__text' }, h('b', { text: p.name || 'Đặt tên' }), h('span', { cls: 'muted', text: 'Hồ sơ' }))),
       );
     }
 
@@ -85,5 +100,6 @@ export function showLauncher(root: HTMLElement, opts: LauncherOptions): Promise<
     }
     content.append(deckPage(ctx));
     if (opts.store.profile.name === '') go({ page: 'profile' });
+    else (content.querySelector('.tile3--on') as HTMLElement | null)?.focus();
   });
 }

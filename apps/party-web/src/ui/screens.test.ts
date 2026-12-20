@@ -5,6 +5,7 @@ import { HudScreen } from './hudScreen';
 import { showLauncher } from './launcher/shell';
 import type { LaunchChoice, PublicRoom } from './launcher/ctx';
 import { LauncherStore } from '../store';
+import { pickNext } from './nav';
 import { PauseMenu } from './pauseMenu';
 import { ResultsScreen } from './resultsScreen';
 import { UiRoot } from './root';
@@ -275,106 +276,74 @@ describe('launcher', () => {
   const flush = () => new Promise((r) => setTimeout(r, 0));
   const nav = (root: HTMLElement, label: string) => byText(root, label)!.click();
 
-  const focused = (root: HTMLElement) => root.querySelector('.gcard2--focus') as HTMLElement;
-  const focusName = (root: HTMLElement) => focused(root).querySelector('.gcard2__name')!.textContent;
-  const arrow = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  const title = (root: HTMLElement) => root.querySelector('.bp__title')!.textContent;
+  const tiles = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.tile3')];
 
-  it('is a carousel: one focused card with the actions, neighbours on both sides', async () => {
+  it('is a row of big tiles with the game in focus described under it', () => {
     const l = open({ name: 'An' });
-    await flush();
-    expect(l.root.querySelectorAll('.gcard2--focus').length).toBe(1);
-    for (const t of ['Tạo phòng', 'Công khai', 'Chơi với máy']) expect(byText(focused(l.root), t)).toBeDefined();
-    expect(l.root.querySelectorAll('.gcard2').length).toBeGreaterThanOrEqual(5); // the loop repeats a short list
-    expect(focused(l.root).textContent).toContain('Chưa có phòng mở');
-    // The card tells what the game is like.
-    for (const t of ['Số người', 'Một ván', 'Chế độ', 'Online', 'Với máy']) expect(focused(l.root).textContent).toContain(t);
-    expect(focused(l.root).querySelector('video')!.getAttribute('src')).toMatch(/^previews\/\w+\.webm$/);
-    expect(played.length).toBeGreaterThan(0); // the focused card plays its clip
+    expect(tiles(l.root).length).toBe(3);
+    expect(tiles(l.root).filter((t) => t.classList.contains('tile3--on')).length).toBe(1);
+    for (const t of ['Số người', 'Một ván', 'Online', 'Với máy', 'Tạo phòng', 'Phòng công khai', 'Chơi với máy']) expect(l.root.textContent).toContain(t);
+    expect(l.root.querySelectorAll('video').length).toBeGreaterThan(0);
+    expect(played.length).toBeGreaterThan(0); // the focused game plays its clip
+    expect(l.root.querySelector('.hints')!.textContent).toContain('Enter');
   });
 
-  it('shows three cards of the same size, all usable, with the outer ones small and faint', async () => {
+  it('focusing a tile selects its game: text, rooms and the picture behind follow', () => {
     const l = open({ name: 'An' });
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))); // the opening fan-out
-    const at = (x: number) => [...l.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => c.style.getPropertyValue('--x') === String(x))!;
-    for (const x of [-1, 0, 1]) {
-      expect(at(x).style.transform).toContain('scale(1)');
-      expect(at(x).classList.contains('gcard2--far')).toBe(false);
-      expect(byText(at(x), 'Tạo phòng')).toBeDefined();
-    }
-    for (const x of [-2, 2]) expect(at(x).classList.contains('gcard2--far')).toBe(true);
-    expect(at(2).style.transform).toContain('rotateY'); // turned away, behind the stage
-  });
-
-  it('moves with the arrows, the keys, the dots and a click on an outer card, and loops', () => {
-    const l = open({ name: 'An' });
-    const names = [...document.querySelectorAll('.dot')].map((d) => (d as HTMLElement).title);
-    expect(names.length).toBe(3);
-    const first = focusName(l.root);
-    byText(l.root, '›')!.click();
-    const second = focusName(l.root);
-    expect(second).toBe(names[(names.indexOf(first!) + 1) % 3]);
-    arrow('ArrowRight');
-    arrow('ArrowRight');
-    expect(focusName(l.root)).toBe(first); // three steps round the loop
-    arrow('ArrowLeft');
-    expect(focusName(l.root)).toBe(names[(names.indexOf(first!) + 2) % 3]);
-    (l.root.querySelectorAll('.dot')[names.indexOf(first!)] as HTMLElement).click();
-    expect(focusName(l.root)).toBe(first);
-    const side = [...l.root.querySelectorAll<HTMLElement>('.gcard2')].find((c) => c.classList.contains('gcard2--far') && c.style.getPropertyValue('--x') === '2')!;
-    side.click();
-    expect(focusName(l.root)).toBe(side.querySelector('.gcard2__name')!.textContent);
-  });
-
-  it('ignores the arrow keys while typing a code or while a panel is open', () => {
-    const l = open({ name: 'An' });
-    const before = focusName(l.root);
-    const input = l.root.querySelector('input') as HTMLInputElement;
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    expect(focusName(l.root)).toBe(before);
-    nav(l.root, 'Cài đặt');
-    arrow('ArrowRight');
-    expect(focusName(l.root)).toBe(before);
+    const first = title(l.root);
+    const other = tiles(l.root).find((t) => !t.classList.contains('tile3--on'))!;
+    other.dispatchEvent(new FocusEvent('focus'));
+    expect(title(l.root)).not.toBe(first);
+    expect(title(l.root)).toBe(other.title);
+    expect(other.classList.contains('tile3--on')).toBe(true);
+    const on = [...l.root.querySelectorAll('.backdrop__layer--on')];
+    expect(on.length).toBe(1);
   });
 
   it('puts the last game played first', () => {
     const store = new LauncherStore(memory());
     store.setLastGame('sweep');
     const l = open({ name: 'An', store });
-    expect(focusName(l.root)).toBe('Thanh quét');
+    expect(title(l.root)).toBe('Thanh quét');
   });
 
-  it('creates a room, public or private, and plays alone, from the focused card', async () => {
+  it('starts the game in focus: private room, public room, alone', async () => {
     const store = new LauncherStore(memory());
     store.setLastGame('sweep');
+    const pick = (root: HTMLElement, label: string) => byText(root, label)!.click();
     const l = open({ name: 'An', store });
-    byText(focused(l.root), 'Công khai')!.click();
+    pick(l.root, 'Phòng công khai');
     await flush();
     expect(l.result()).toEqual({ kind: 'create', game: 'sweep', isPublic: true });
     expect(l.root.querySelector('.launcher')).toBeNull();
 
     const m = open({ name: 'An', store });
-    byText(focused(m.root), 'Chơi với máy')!.click();
+    pick(m.root, 'Chơi với máy');
     await flush();
     expect(m.result()).toEqual({ kind: 'solo', game: 'sweep' });
     expect(m.store.lastGame).toBe('sweep');
 
     const n = open({ name: 'An', store });
-    byText(focused(n.root), 'Tạo phòng')!.click();
+    n.root.querySelector<HTMLElement>('.bp__play')!.click();
     await flush();
     expect(n.result()).toMatchObject({ kind: 'create', isPublic: false });
   });
 
   it('wants a name before it does anything', async () => {
     const l = open();
-    byText(focused(l.root), 'Tạo phòng')!.click();
+    expect(l.root.querySelector('.profile')).not.toBeNull(); // opens the profile panel by itself
+    l.root.querySelector<HTMLElement>('.sheet__close')!.click();
+    l.root.querySelector<HTMLElement>('.bp__play')!.click();
     await flush();
     expect(l.result()).toBeNull();
     expect(l.toasts.join()).toContain('đặt tên');
-    expect(l.root.querySelector('.profile')).not.toBeNull(); // sent to the profile sheet
+    expect(l.root.querySelector('.profile')).not.toBeNull();
   });
 
-  it('joins by code (normalised) and refuses a bad one', async () => {
+  it('joins by code (normalised) from the code panel, and refuses a bad one', async () => {
     const l = open({ name: 'An' });
+    byText(l.root, 'Nhập mã phòng')!.click();
     const input = l.root.querySelector('.joinbox input') as HTMLInputElement;
     input.value = '!!';
     byText(l.root, 'Vào phòng')!.click();
@@ -393,18 +362,17 @@ describe('launcher', () => {
     expect(l.result()).toEqual({ kind: 'join', code: 'K7P2M' });
   });
 
-  it('lists open rooms on the card of their game, marks full ones, and joins one', async () => {
+  it('shows the open rooms of the game in focus, marks full ones, and joins one', async () => {
     const store = new LauncherStore(memory());
     store.setLastGame('stars');
     const l = open({ name: 'An', store, rooms: [room(), room({ code: 'FULL1', players: 8 }), room({ code: 'SWP11', game: 'sweep', host: 'Mi' })] });
     await flush();
-    const stars = focused(l.root);
-    expect(stars.textContent).toContain('2 phòng đang mở');
-    const rows = stars.querySelectorAll('.miniroom');
+    expect(l.root.querySelector('.bp__rooms')!.textContent).toContain('2 phòng đang mở');
+    const rows = l.root.querySelectorAll<HTMLButtonElement>('.bp__room');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('Lan');
-    expect((rows[1].querySelector('button') as HTMLButtonElement).disabled).toBe(true);
-    (rows[0].querySelector('button') as HTMLButtonElement).click();
+    expect(rows[1].disabled).toBe(true);
+    rows[0].click();
     await flush();
     expect(l.result()).toEqual({ kind: 'join', code: 'ABC12' });
   });
@@ -413,6 +381,14 @@ describe('launcher', () => {
     const down = open({ name: 'An', rooms: null });
     await flush();
     expect(down.root.textContent).toContain('Không nối được máy chủ');
+  });
+
+  it('opens friends and settings from the top menu, and closes a panel', () => {
+    const l = open({ name: 'An' });
+    byText(l.root, 'Cài đặt')!.click();
+    expect((l.root.querySelector('.sheet') as HTMLElement).style.display).toBe('');
+    byText(l.root, 'Đóng')!.click();
+    expect((l.root.querySelector('.sheet') as HTMLElement).style.display).toBe('none');
   });
 
   it('saves the profile and settings, and shows recent players', () => {
@@ -435,5 +411,26 @@ describe('launcher', () => {
     expect(l.root.textContent).toContain('Bo');
     expect(l.root.textContent).toContain('2 phút trước');
     expect(l.root.textContent).not.toContain('An ·'); // the player themself is not a friend
+  });
+});
+
+describe('moving the focus', () => {
+  const box = (x: number, y: number, w = 100, h = 50) => ({ x, y, w, h });
+  it('goes to the nearest thing in the direction, preferring what is straight ahead', () => {
+    // a row of three tiles, and two buttons below the first and the last
+    const boxes = [box(0, 0), box(150, 0), box(300, 0), box(0, 200), box(300, 200)];
+    expect(pickNext(boxes, 0, 'right')).toBe(1);
+    expect(pickNext(boxes, 1, 'right')).toBe(2);
+    expect(pickNext(boxes, 2, 'left')).toBe(1);
+    expect(pickNext(boxes, 0, 'down')).toBe(3);
+    expect(pickNext(boxes, 2, 'down')).toBe(4);
+    expect(pickNext(boxes, 1, 'down')).toBe(3); // nothing straight below: the nearest
+    expect(pickNext(boxes, 3, 'up')).toBe(0);
+  });
+  it('stays put at an edge', () => {
+    const boxes = [box(0, 0), box(150, 0)];
+    expect(pickNext(boxes, 0, 'left')).toBe(-1);
+    expect(pickNext(boxes, 1, 'right')).toBe(-1);
+    expect(pickNext(boxes, 0, 'up')).toBe(-1);
   });
 });

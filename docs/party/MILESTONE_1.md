@@ -270,3 +270,13 @@ Ba thẻ ở giữa băng chuyền (thẻ focus và hai thẻ bên) cùng kích 
 ### Sửa: chuyển động của băng chuyền
 
 Thẻ chuyển bằng chuyển động 3D có lò xo (thẻ ngoài xoay nghiêng, lùi sâu, tối đi và nối đuôi nhau), thẻ vừa tới có vệt sáng quét qua và tên game trượt vào, thẻ nghiêng theo con trỏ, nút ‹ › có hiệu ứng bấm, khi mở launcher các thẻ toả ra từ giữa. Nền phát sáng theo màu của game đang focus (`accent` trong `GameDef`). Các hiệu ứng tắt khi hệ thống đặt `prefers-reduced-motion`.
+
+## Cập nhật: giao diện kiểu Big Picture
+
+Toàn bộ giao diện đổi sang kiểu Steam Big Picture: ít thứ trên màn hình, một mục tiêu chính.
+
+- Nền toàn màn hình là clip gameplay của game đang chọn, làm mờ và đổi màu theo game (`ui/backdrop.ts`).
+- Launcher: hàng 3 ô lớn, game đang chọn hiện tiêu đề lớn, mô tả, số người, thời lượng, phòng đang mở, và nút chính "Tạo phòng". Hồ sơ, bạn bè, cài đặt, nhập mã phòng là các bảng mở từ thanh trên.
+- Sảnh chờ: mã phòng, game chủ phòng chọn, nút "Sẵn sàng" lớn, 8 chỗ ngồi.
+- Điều hướng bằng bàn phím và tay cầm: mũi tên/d-pad di chuyển focus theo hướng gần nhất, Enter/A xác nhận, Esc/B quay lại (`ui/nav.ts`). Thanh gợi ý phím ở cuối màn hình (`ui/hints.ts`). Không điều hướng khi đang chơi.
+- Test: `pickNext` (chọn ô theo hướng) và các màn launcher viết lại cho DOM mới.
