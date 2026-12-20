@@ -4,26 +4,24 @@ import type { HubState, Playable, PlayerRow } from '../playable';
 import { clear, h, Keyed } from './dom';
 import type { Toasts } from './toasts';
 
-const badge = (text: string, title: string, cls = '') => h('span', { cls: `badge ${cls}`.trim(), text, title });
+const badge = (text: string, title: string) => h('span', { cls: 'badge', text, title });
 
-function playerRow(p: PlayerRow): HTMLElement {
+/** One place in the room: a bean avatar and a name, or an empty seat. */
+function slot(p: PlayerRow | null): HTMLElement {
+  if (!p) return h('div', { cls: 'slot slot--empty' }, h('span', { cls: 'slot__ghost', text: '＋' }), h('span', { cls: 'slot__name', text: 'Đang chờ…' }));
   return h(
     'div',
-    { cls: `player${p.mine ? ' player--me' : ''}${p.away ? ' player--away' : ''}${p.spectator ? ' player--watch' : ''}` },
-    h('span', { cls: 'player__dot', style: { background: p.colorIndex >= 0 ? beanHex(p.colorIndex) : '#c4cde0' } }),
-    h('span', { cls: 'player__name', text: p.name }),
-    p.mine && badge('bạn', 'Đây là bạn'),
-    p.host && badge('👑', 'Chủ phòng: chọn trò chơi'),
-    p.bot && badge('🤖', 'Máy chơi'),
-    p.spectator && badge('👁', 'Đang xem, vòng sau mới chơi'),
-    p.away && badge('⏳', 'Mất kết nối hoặc đã rời tab'),
-    h('span', { cls: `player__ready${p.ready ? ' on' : ''}`, text: p.ready ? '✓ sẵn sàng' : p.spectator ? '' : 'chưa' }),
+    { cls: `slot${p.mine ? ' slot--me' : ''}${p.away ? ' slot--away' : ''}${p.spectator ? ' slot--watch' : ''}${p.ready ? ' slot--ready' : ''}` },
+    h('span', { cls: 'slot__bean', style: { background: p.colorIndex >= 0 ? beanHex(p.colorIndex) : '#8793b0' } }, h('span', { cls: 'slot__eyes', text: '• •' })),
+    h('span', { cls: 'slot__name', text: p.name }),
+    h('span', { cls: 'slot__tags' }, p.mine && badge('bạn', 'Đây là bạn'), p.host && badge('👑', 'Chủ phòng: chọn trò chơi'), p.bot && badge('🤖', 'Máy chơi'), p.spectator && badge('👁', 'Đang xem, vòng sau mới chơi'), p.away && badge('⏳', 'Mất kết nối hoặc đã rời tab')),
+    h('span', { cls: `slot__state${p.ready ? ' on' : ''}`, text: p.ready ? '✓ Sẵn sàng' : p.spectator ? 'Đang xem' : 'Chưa sẵn sàng' }),
   );
 }
 
-/** The hub: who is here, which game, and the ready button. Everything it reads comes from `HubState`. */
+/** The room before a round: the game, the people, and the ready button. Everything it reads comes from `HubState`. */
 export class HubScreen {
-  readonly el = h('div', { cls: 'screen hub' });
+  readonly el = h('div', { cls: 'screen lobby' });
   private readonly keyed = new Keyed();
 
   constructor(
@@ -34,47 +32,45 @@ export class HubScreen {
   render(s: HubState): void {
     if (!this.keyed.changed(s)) return;
     const g = this.game();
+    const info = gameInfo(s.selected);
     clear(this.el);
 
-    const room = h('div', { cls: 'panel room' });
+    const banner = h(
+      'div',
+      { cls: 'lobby__banner', style: { background: info.cover } },
+      h('div', { cls: 'lobby__bannertext' }, h('span', { cls: 'chip', text: info.tag }), h('div', { cls: 'lobby__game', text: info.name }), h('div', { cls: 'lobby__blurb', text: info.blurb }), h('div', { cls: 'lobby__hint', text: `Mẹo: ${info.hint}` })),
+      h('div', { cls: 'lobby__icon', text: info.icon }),
+    );
+
+    const picker = h(
+      'div',
+      { cls: 'picker' },
+      h('div', { cls: 'picker__label', text: s.canPick ? 'Đổi trò chơi' : 'Chủ phòng đang chọn trò chơi' }),
+      h('div', { cls: 'picker__row' }, ...GAMES.map((def, i) => h('button', { cls: `tile${def.id === s.selected ? ' tile--on' : ''}${s.canPick ? '' : ' tile--locked'}`, title: s.canPick ? `${def.name} (phím ${i + 1})` : 'Chủ phòng chọn trò chơi', onclick: s.canPick && def.id !== s.selected ? () => g.pick(def.id) : undefined }, h('span', { cls: 'tile__icon', style: { background: def.cover }, text: def.icon }), h('span', { cls: 'tile__name', text: def.name })))),
+    );
+
+    const seated = s.players.filter((p) => !p.spectator);
+    const watching = s.players.filter((p) => p.spectator);
+    const seats: (PlayerRow | null)[] = [...seated, ...Array.from({ length: Math.max(0, s.maxPlayers - seated.length) }, () => null)];
+    const people = h('div', { cls: 'lobby__people' }, h('div', { cls: 'picker__label', text: `Người chơi ${seated.length}/${s.maxPlayers}` }), h('div', { cls: 'slots' }, ...seats.map(slot)), watching.length ? h('div', { cls: 'picker__label', text: 'Đang xem' }) : null, watching.length ? h('div', { cls: 'slots' }, ...watching.map(slot)) : null);
+
+    const room = h('div', { cls: 'sidecard' });
     if (s.mode === 'online') {
       room.append(
         h('div', { cls: 'room__label', text: 'Mã phòng' }),
         h('div', { cls: 'room__code', text: s.roomCode ?? '—' }),
-        h('div', { cls: 'row' }, 
+        h('div', { cls: 'row' },
           h('button', { cls: 'btn btn--small', text: 'Chép mã', disabled: !s.roomCode, onclick: () => void this.copy(s.roomCode, 'Đã chép mã phòng') }),
           h('button', { cls: 'btn btn--small', text: 'Chép link mời', disabled: !s.inviteLink, onclick: () => void this.copy(s.inviteLink, 'Đã chép link mời') }),
         ),
       );
     } else room.append(h('div', { cls: 'room__label', text: 'Chơi với máy' }), h('div', { cls: 'room__sub', text: 'Bot sẽ chơi cùng bạn.' }));
 
-    const players = h('div', { cls: 'panel players' }, h('div', { cls: 'panel__title', text: `Người chơi ${s.players.filter((p) => !p.spectator).length}/${s.maxPlayers}` }), ...s.players.map(playerRow));
-
-    const left = h('div', { cls: 'hub__col' }, room, players, h('button', { cls: 'btn btn--ghost btn--small', text: s.mode === 'online' ? 'Rời phòng' : 'Về màn hình đầu', onclick: () => g.leave() }));
-
-    const cards = GAMES.map((def, i) => {
-      const on = def.id === s.selected;
-      const canClick = s.canPick && !on;
-      return h(
-        'button',
-        { cls: `game${on ? ' game--on' : ''}${s.canPick ? '' : ' game--locked'}`, title: s.canPick ? `Phím ${i + 1}` : 'Chủ phòng chọn trò chơi', onclick: canClick ? () => g.pick(def.id) : undefined },
-        h('span', { cls: 'game__icon', text: def.icon }),
-        h('span', { cls: 'game__body' }, h('span', { cls: 'game__name', text: def.name }), h('span', { cls: 'game__blurb', text: def.blurb })),
-        h('span', { cls: 'game__meta' }, h('span', { cls: 'chip', text: def.tag }), h('span', { cls: 'game__num', text: `${i + 1}` })),
-      );
-    });
-    const pickNote = s.canPick ? 'Chọn trò chơi cho cả phòng' : 'Chủ phòng đang chọn trò chơi';
-    const info = gameInfo(s.selected);
     const status = s.status !== 'online' ? h('div', { cls: 'hub__status', text: s.status === 'connecting' ? 'Đang kết nối…' : s.status === 'reconnecting' ? 'Mất kết nối, đang nối lại…' : 'Đã ngắt kết nối' }) : null;
     const waiting = s.mode === 'online' ? `${s.readyCount}/${s.needCount} sẵn sàng` : `${s.needCount} người chơi`;
-    const right = h(
-      'div',
-      { cls: 'hub__col hub__col--right' },
-      h('div', { cls: 'panel games' }, h('div', { cls: 'panel__title', text: pickNote }), ...cards),
-      h('div', { cls: 'panel start' }, h('div', { cls: 'start__game', text: `${info.icon} ${info.name}` }), h('div', { cls: 'start__hint', text: info.hint }), status, h('button', { cls: `btn btn--big ${s.meReady ? 'btn--ghost' : 'btn--go'}`, text: s.readyLabel, disabled: !s.canReady, onclick: () => g.ready() }), h('div', { cls: 'start__count', text: waiting }), s.pingMs !== null && h('div', { cls: 'start__ping', text: `ping ${Math.round(s.pingMs)} ms` })),
-    );
+    const start = h('div', { cls: 'sidecard' }, status, h('button', { cls: `btn btn--big ${s.meReady ? 'btn--ghost' : 'btn--go'}`, text: s.readyLabel, disabled: !s.canReady, onclick: () => g.ready() }), h('div', { cls: 'start__count', text: waiting }), s.pingMs !== null && h('div', { cls: 'start__ping', text: `ping ${Math.round(s.pingMs)} ms` }), h('button', { cls: 'btn btn--ghost btn--small', text: s.mode === 'online' ? 'Rời phòng' : 'Về màn hình đầu', onclick: () => g.leave() }));
 
-    this.el.append(left, h('div', { cls: 'hub__mid' }), right);
+    this.el.append(h('div', { cls: 'lobby__main' }, banner, picker, people), h('div', { cls: 'lobby__side' }, room, start));
   }
 
   private async copy(text: string | null, done: string): Promise<void> {

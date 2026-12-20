@@ -227,3 +227,14 @@ Mỗi bước là một PR nhỏ vào `party-game`, kèm test. Các điểm dừ
 - Rời phòng/về màn hình đầu: tải lại trang (cách đơn giản nhất để bỏ socket và phòng).
 - Kiểm: `games.test.ts` (registry, sảnh chơi với máy), `online.test.ts` cập nhật cho API mới. Đã xem bằng mắt sảnh và HUD trên `?sim=100&bots=3`; chưa xem bằng mắt màn kết quả, menu đầu và menu Esc. `ui/screens.test.ts` (jsdom, 18 test) kiểm từng màn với trạng thái giả: sảnh (tag người chơi, chỉ chủ phòng chọn game, nút sẵn sàng, chép link), HUD (đếm ngược, bảng điểm, banner), kết quả, menu Esc, thông báo, `UiRoot` chuyển màn, menu đầu (tên, tạo phòng, vào bằng mã, chơi với máy).
 - Chưa làm: kiểm bằng mắt các màn còn lại, giao diện cho màn hình nhỏ/cảm ứng (mới có một điểm ngắt CSS), danh sách phòng công khai, chọn số bot trong phòng, âm thanh.
+
+
+## Cập nhật: launcher kiểu thư viện game (đã làm)
+
+Giao diện 3 cột trước đó bị loại vì không giống thứ cần (launcher có thư viện, sảnh chờ...). Thay bằng:
+- **Launcher** (`ui/launcher/`): thanh bên (Trang chủ, Thư viện, Bạn bè, Cài đặt, hồ sơ), trang chủ (gợi ý chơi tiếp, phòng đang mở, vào bằng mã, người gặp gần đây), thư viện (ảnh bìa game), trang từng game (Tạo phòng, Phòng công khai, Chơi với máy, danh sách phòng của game đó, vào bằng mã). Link mời `?room=` hiện thanh "Vào ngay" ở đầu.
+- **Sảnh chờ** (`hubScreen.ts`): ảnh bìa game, hàng đổi trò (chủ phòng), 8 chỗ ngồi có bean đúng màu (chỗ trống "Đang chờ…", người xem ở hàng riêng), mã phòng + chép link, nút sẵn sàng.
+- **Hồ sơ và cài đặt** lưu trên máy (`store.ts`, localStorage): tên, màu bean, độ nét (thấp/vừa/cao = tỉ lệ điểm ảnh 1/1,5/2, do người chơi chọn, game không tự hạ), hiện fps/ping. "Bạn bè" là những người đã chơi chung (chưa có tài khoản).
+- **Giao thức v3**: `hello` mang `color` (màu xin, 0..7) và `pub` (người vào đầu tiên quyết định phòng có công khai không); roster có `color` (màu xin nếu còn trống, không thì màu trống đầu tiên, giữ khi nối lại). Phòng có `publicInfo(code)`.
+- **Server**: `GET /rooms` trả danh sách phòng công khai (tối đa 50: mã, game, số người, đang chơi hay chờ, chủ phòng). Nếu cấu hình `ALLOWED_ORIGINS` thì chỉ trả cho các origin đó.
+- Chưa làm: mũ/phụ kiện (cần model 3D), âm thanh (game chưa có tiếng), mời bạn trực tiếp (chưa có tài khoản), màu bean riêng trong `?sim=`. Màn kết quả, menu Esc và trang Hồ sơ/Cài đặt chưa xem bằng mắt (có test jsdom).

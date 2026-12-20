@@ -58,7 +58,8 @@ describe('HubScreen', () => {
     const text = s.el.textContent!;
     expect(text).toContain('K7P2M');
     for (const n of ['An', 'Bo', 'Cy', 'Di', '👑', '🤖', '👁', '⏳']) expect(text).toContain(n);
-    expect(s.el.querySelectorAll('.player').length).toBe(4);
+    expect(s.el.querySelectorAll('.slot:not(.slot--empty)').length).toBe(4); // Di is away but seated; Cy watches in his own row
+    expect(s.el.querySelectorAll('.slot--empty').length).toBe(5);
   });
 
   it('lets the host pick a game, and the others only look', () => {
@@ -224,7 +225,7 @@ describe('UiRoot', () => {
     ui.attach(g);
     ui.update(60);
     const shown = () => [...root.querySelectorAll<HTMLElement>('.screen')].filter((e) => e.style.display !== 'none').map((e) => e.className.replace('screen ', ''));
-    expect(shown()).toEqual(['hub']);
+    expect(shown()).toEqual(['lobby']);
     expect(root.querySelector('.toast')!.textContent).toBe('An vào phòng');
     screen = 'playing';
     ui.update(60);
