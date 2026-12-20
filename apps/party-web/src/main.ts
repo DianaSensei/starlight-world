@@ -1,5 +1,6 @@
 import { createEngine } from '@starlight/render-babylon/engine';
 import './ui/styles.css';
+import './ui/theme.css';
 import { UiRoot } from './ui/root';
 import { showLauncher } from './ui/launcher/shell';
 import type { LaunchChoice, PublicRoom } from './ui/launcher/ctx';

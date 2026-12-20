@@ -256,3 +256,7 @@ Clip là các file `apps/party-web/public/previews/<game>.webm` (640x360, khoả
 ### Sửa: ba thẻ ngang nhau
 
 Ba thẻ ở giữa băng chuyền (thẻ focus và hai thẻ bên) cùng kích thước 380 px, đều có clip và đủ nút bấm; thẻ focus chỉ có viền sáng. Chỉ hai thẻ ngoài cùng nhỏ hơn và mờ, bấm vào thì được đưa vào.
+
+### Sửa: giao diện kiểu gaming
+
+`ui/theme.css` (nạp sau `styles.css`) đổi toàn bộ phong cách: nền không gian tối có lưới chuyển động, neon xanh lơ và hồng, nút và nhãn vát góc, tiêu đề chữ đậm nghiêng viết hoa, thẻ game viền sáng khi focus, HUD/đếm ngược/kết quả cùng bảng màu. Bố cục nằm ở `styles.css`, màu và kiểu chữ ở `theme.css`, nên đổi theme chỉ cần sửa file sau. Dùng font hệ thống (Arial Black/Impact), không tải font ngoài.
