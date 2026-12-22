@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ConView, Mirror } from '@starlight/net';
-import { airTemp, cargoDef, DEPOTS, hourAt, partDef, PLACE_NAMES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
+import { airTemp, cargoDef, DEPOTS, FX_NAMES, hourAt, partDef, PLACE_NAMES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { partPose } from '../view/machines';
 import { el, fill, icon, kbd, num, show, text } from './dom';
@@ -28,6 +28,8 @@ export class Hud {
   readonly root = el('div.hud');
   private readonly orders = el('div.orders');
   private readonly coachBox = el('div.coach', { hidden: true });
+  private readonly body = el('div.row.body');
+  private bodyKey = '';
   private readonly orderList = el('div', { style: { display: 'grid', gap: '8px' } });
   private readonly xu = el('span.num');
   private readonly clock = el('span.num');
@@ -55,7 +57,7 @@ export class Hud {
     this.gauge.append(el('div.line', this.g.title, this.g.alt), el('div', this.g.speed, el('span.soft', ' km/h')), el('div.meter', this.g.fill), el('div.line', this.g.power), this.g.help);
     const status = el('div.status',
       el('div.row', el('div.pill', this.level), el('div.pill.xu', el('span.coin'), this.xu)),
-      el('div.row', el('div.pill', this.air), el('div.pill', el('span.dial', this.hand), this.clock)));
+      el('div.row', el('div.pill', this.air), el('div.pill', el('span.dial', this.hand), this.clock)), this.body);
     const keys = el('div.menu-keys', ...([['Q', 'Linh kiện'], ['X', 'Nối dây'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán'], ['J', 'Sổ đơn'], ['H', 'Trợ giúp']] as const).map(([k, t]) => el('span', t, kbd(k))));
     this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, keys, this.gauge, this.toasts, this.banners, el('div.chat', this.chatLog, this.chatInput));
   }
@@ -72,9 +74,25 @@ export class Hud {
     text(this.clock, `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(((h % 1) * 60) / 10) * 10).padStart(2, '0')}`);
     this.hand.style.transform = `rotate(${((h % 12) / 12) * 360}deg)`;
     text(this.air, `${airTemp(me.x, me.y, me.z, h).toFixed(0)} °C, gió ${wind(me.x, me.y, me.z, m.shown).speed.toFixed(0)} m/s`);
+    this.drawBody(m);
     this.drawOrders(m, me);
     this.drawGauge(seat, me);
     this.drawTags(m, cam, me, dt);
+  }
+
+  /** Food at work, and a warning before frost or heat slows the legs. */
+  private drawBody(m: Mirror): void {
+    const past = Math.max(0, m.time - m.me.at);
+    const fx = m.me.fx.map(([k, s]) => [FX_NAMES[k], Math.max(0, Math.ceil((s - past) / 5) * 5)] as const).filter(([, s]) => s > 0);
+    const f = m.me.feel;
+    const key = JSON.stringify([fx, Math.round(f * 10)]);
+    if (key === this.bodyKey) return;
+    this.bodyKey = key;
+    const share = `${Math.round(Math.abs(f) * 100)}%`;
+    fill(this.body,
+      f <= -0.2 && el('div.pill.cold', f <= -1 ? 'Cóng rồi! Trà nóng, mì cay hoặc bếp điện' : `Lạnh ${share}`),
+      f >= 0.2 && el('div.pill.hot', f >= 1 ? 'Lả đi vì nóng! Uống trà đá' : `Nóng ${share}`),
+      ...fx.map(([n, s]) => el('div.pill.num', `${n} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)));
   }
 
   private drawTip(t: Tip | null): void {

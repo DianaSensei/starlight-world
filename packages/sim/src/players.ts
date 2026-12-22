@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } from './math';
+import { legs, PUFFS, type FxId } from './food';
 import { GROUPS, type Controls } from './machine';
 import type { World } from './world';
 
@@ -38,6 +39,14 @@ export interface Player {
   carry: number;
   emote: number;
   emoteAt: number;
+  /** Food at work, seconds left of each effect. */
+  fx: Partial<Record<FxId, number>>;
+  /** Body heat: -1 frozen stiff, 0 fine, 1 too hot. */
+  feel: number;
+  /** Jumps left in the air. */
+  puffs: number;
+  /** Jump key was down in the last step. */
+  jumpWas: boolean;
 }
 export const PLAYER_KG = 12;
 export const PLAYER_RADIUS = 0.26;
@@ -59,7 +68,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, name, color, body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, emote: 0, emoteAt: -99 };
+  return { id, name, color, body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -108,7 +117,10 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   p.grounded = ground !== null;
   p.swim = !ground && at.y < 0.15;
   const drive = clamp(Math.hypot(inp.mx, inp.mz), 0, 1);
-  const load = p.carry ? clamp(1 - w.carryWeight(p) / 90, 0.6, 1) : 1;
+  const load = (p.carry ? clamp(1 - w.carryWeight(p) / (p.fx.strong ? 160 : 90), 0.6, 1) : 1) * legs(p);
+  const spring = JUMP * (p.fx.fizz ? 1.28 : 1) * (p.feel <= -1 ? 0.8 : 1);
+  const pressed = inp.jump && !p.jumpWas;
+  p.jumpWas = inp.jump;
   const careful = inp.slow && ground !== null && !inp.jump;
   const speed = (p.swim ? 3 : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
   let dir = norm(v3(inp.mx, 0, inp.mz));
@@ -138,11 +150,11 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       p.grounded = false;
       w.emit({ t: 'bounce', at });
     } else if (inp.jump) {
-      nv.y = ground.vel.y + JUMP;
+      nv.y = ground.vel.y + spring;
       p.jumpLock = 0.22;
       p.grounded = false;
       w.emit({ t: 'jump', at, who: p.id });
-      ground.body?.applyImpulseAtPoint(v3(0, -PLAYER_KG * JUMP, 0), at, true);
+      ground.body?.applyImpulseAtPoint(v3(0, -PLAYER_KG * spring, 0), at, true);
     } else {
       if (wasAir && v.y < -5) w.emit({ t: 'land', at, who: p.id });
       const gap = PLAYER_STAND - ground.dist;
@@ -158,7 +170,15 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     const depth = 0.12 - at.y;
     nv.y += (clamp(depth * 22, -9.81, 26) - v.y * 3.2) * dt;
     if (inp.jump && at.y > -0.35 && at.y < 0.1) nv.y = Math.max(nv.y, 4.6);
-  } else nv.y -= 9.81 * 1.75 * dt;
+  } else {
+    nv.y -= 9.81 * 1.75 * dt;
+    if (pressed && p.fx.gas && p.puffs > 0) {
+      p.puffs--;
+      // Gas and spice together burn.
+      nv.y = p.fx.spicy ? 10 : 6.8;
+      w.emit({ t: 'puff', at, hot: !!p.fx.spicy });
+    }
+  }
   nv.y = Math.max(nv.y, -38);
   b.setLinvel(nv, true);
   if (drive > 0.1) {
@@ -171,6 +191,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     d = Math.atan2(Math.sin(d), Math.cos(d));
     p.face += d * clamp(9 * dt, 0, 1);
   }
+  if (p.grounded) p.puffs = PUFFS;
   p.air = p.grounded ? 0 : p.air + dt;
   if (at.y < -9) w.respawn(p);
 }

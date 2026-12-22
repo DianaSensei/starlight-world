@@ -103,6 +103,7 @@ export const PARTS = {
   heater: { name: 'Bếp điện', cat: 'goods', kg: 4, strength: 500, vol: 0.004, cost: { iron: 1, copper: 1 }, level: 3, text: 'Hâm nóng thùng giữ nhiệt ở sát bên, tối đa 90 °C. Dùng 600 W.', use: 600, input: true },
   cooler: { name: 'Máy lạnh', cat: 'goods', kg: 7, strength: 500, vol: 0.006, cost: { iron: 1, copper: 2, chip: 1 }, level: 3, text: 'Làm lạnh thùng giữ nhiệt ở sát bên, tối thiểu −25 °C. Dùng 300 W.', use: 300, input: true },
   furnace: { name: 'Lò phản ứng', cat: 'goods', kg: 60, strength: 900, vol: 0.03, cost: { stone: 4 }, level: 1, text: 'Bấm E để trộn nguyên liệu với nhiệt. Có quạt đang chạy kề bên thì nóng thêm 400 °C.' },
+  stove: { name: 'Bếp nấu', cat: 'goods', kg: 20, strength: 600, vol: 0.02, cost: { stone: 2, iron: 1 }, level: 1, text: 'Bấm E để nấu đồ ăn, thức uống. Tới 155 °C thôi, muốn nóng hơn thì dùng lò phản ứng.' },
   drill: { name: 'Đầu khoan', cat: 'goods', kg: 10, strength: 900, vol: 0.004, cost: { iron: 3, copper: 1 }, level: 3, text: 'Khi mặt trước chạm mỏ hoặc cây, tự lấy nguyên liệu về kho. Dùng 700 W.', use: 700, input: true },
   table: { name: 'Bàn', cat: 'goods', kg: 6, strength: 400, vol: 0.01, cost: { wood: 1 }, level: 1, text: 'Mặt bàn để bày hàng.', friction: 0.8 },
 

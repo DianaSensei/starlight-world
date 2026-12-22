@@ -1,8 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
+import { Bot } from './bots';
 import { Game } from './game';
-import { makeRng, v3 } from './math';
-import { makeWorld } from './testkit';
+import { dist, makeRng, v3 } from './math';
+import { find, makeWorld } from './testkit';
 
 /** Runs a bean with a crate in its hands and returns its top speed and height above the yard. */
 async function run(steer: (g: Game, i: number) => void, steps: number, build?: (g: Game) => void): Promise<{ fast: number; high: number; carry: number }> {
@@ -59,3 +60,30 @@ test('nobody flies on a plank by pulling a crate up under it', async () => {
   });
   expect(r.high).toBeLessThan(2.4);
 });
+
+test('goods in a clamp stay put at flying speed', async () => {
+  const b = await Bot.at('great');
+  b.go(-70, 3.8, 40);
+  const c = b.stamp('lifter', -73, 4.5, 40, 0);
+  b.sit(c);
+  const w = b.g.world;
+  const grip = (): number => {
+    const m = w.machines.get(c.id)!;
+    return dist(w.itemPos(id), m.posOf(find(c, 'clamp')));
+  };
+  const id = b.items()[0];
+  const at = w.machines.get(c.id)!.posOf(find(c, 'clamp'));
+  b.load(id, v3(at.x, at.y - 0.45, at.z));
+  const far = grip();
+  let slip = 0;
+  let fast = 0;
+  const run = b.run.bind(b);
+  b.run = (s, each) => run(s, (t) => {
+    slip = Math.max(slip, Math.abs(grip() - far));
+    fast = Math.max(fast, w.speedOf(c.id));
+    return each?.(t);
+  });
+  b.fly(c, 60, 180, 30, { limit: 32, land: false });
+  expect(fast).toBeGreaterThan(8);
+  expect(slip).toBeLessThan(0.02);
+}, 30000);

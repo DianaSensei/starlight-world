@@ -28,16 +28,34 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 
 ## Linh kiện
 
-54 món, chia sáu nhóm:
+55 món, chia sáu nhóm:
 
 - **Khung**: móng đá, khung tre, khối gỗ, khung sắt, gạch, kính, dốc gỗ, phao, khối băng.
 - **Chuyển động**: bánh xe, bánh mô-tơ, bản lề, mâm xoay, pít-tông, quạt đẩy, chân vịt, bóng heli, bóng hydro, tên lửa soda, băng chuyền, tay kẹp.
 - **Năng lượng**: pin lithium, pin muối, pin mặt trời, tua-bin gió, máy phát than, trạm sạc.
 - **Điện tử, tình báo**: ghế lái, lái tự động, cờ hiệu, con quay, công tắc, bàn cân, mắt thần, mắt sáng, đo độ cao, nhiệt kế, cổng VÀ, HOẶC, KHÔNG, hẹn giờ, nhịp, bộ nhớ, bộ đàm.
-- **Tủ, bếp, chế biến**: thùng giữ nhiệt, bếp điện, máy lạnh, lò phản ứng, đầu khoan, bàn.
+- **Tủ, bếp, chế biến**: thùng giữ nhiệt, bếp nấu, bếp điện, máy lạnh, lò phản ứng, đầu khoan, bàn.
 - **Vui chơi**: đệm nhún, đèn lồng, loa, ống pháo hoa.
 
 Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ bền từng mối nối (bấm T để soi). Không móng thì thả ra là một cái máy có vật lý thật (bấm F).
+
+## Đồ ăn, thức uống và thân nhiệt
+
+Gạo, đậu, trà, ớt mọc trên đảo. Nước ngọt lấy bằng cách đun nước biển, muối còn lại dùng để nấu. Mỗi món phải tự tìm ra tỉ lệ ở **bếp nấu**.
+
+| Món | Tác dụng |
+| --- | --- |
+| Cơm nắm | Ôm được tới 48 kg (thường 30 kg), đủ để ôm lõi đèn 45 kg |
+| Đậu hầm | Nhảy thêm ba lần giữa không trung, bằng hơi |
+| Trà nóng | Chịu được lạnh, chân nhanh hơn một chút |
+| Trà đá | Chịu được nóng |
+| Nước có ga | Nhảy cao hơn |
+| Mì cay | Chạy rất nhanh 45 giây, chống lạnh |
+| Kẹo tổ ong | Chạy nhanh hơn |
+
+Món ăn có tác dụng chồng lên nhau theo logic: đậu hầm cộng mì cay thì hơi bốc cháy và đẩy mạnh hơn; kẹo tổ ong cộng nước có ga thì phóng đậu lên cao hơn 10 m.
+
+Đứng lâu ở Đảo Băng thì cóng, ở Đảo Lửa thì lả đi: chân chậm lại chứ không chết. Trà, mì cay, hoặc bếp điện đang chạy bên cạnh sẽ giúp.
 
 ## Số thật đang dùng
 

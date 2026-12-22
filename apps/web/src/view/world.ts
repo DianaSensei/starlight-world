@@ -1,4 +1,4 @@
-import type { ConView, ItemView, Mirror } from '@starlight/net';
+import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
 import { addScaled, cargoDef, hourAt, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
@@ -137,6 +137,17 @@ export class WorldView {
     }
   }
 
+  /** Frosty breath, sweat, or fire, so friends can see how a bean is doing. */
+  private breath(p: PlayerView, dt: number): void {
+    if ((!p.freezing && !p.hot && !p.spicy) || Math.random() > dt * (p.spicy ? 22 : 7)) return;
+    const at = p.track.p;
+    const f = v3(Math.sin(p.faceNow), 0, Math.cos(p.faceNow));
+    const mouth = v3(at.x + f.x * 0.3, at.y + 0.12, at.z + f.z * 0.3);
+    if (p.spicy) this.fx.add({ p: mouth, v: v3(f.x * 3 + (Math.random() - 0.5), 0.3 + Math.random() * 0.5, f.z * 3 + (Math.random() - 0.5)), model: 'fx_spark', size: 0.09, grow: 0.1, paint: Math.random() < 0.5 ? 3 : 6, lit: 3, life: 0.35 });
+    else if (p.freezing) this.fx.add({ p: mouth, v: v3(f.x * 0.6, 0.25, f.z * 0.6), size: 0.05, grow: 0.16, paint: 9, life: 1 });
+    else this.fx.add({ p: v3(at.x + (Math.random() - 0.5) * 0.5, at.y + 0.4, at.z + (Math.random() - 0.5) * 0.5), v: v3(0, 0.4, 0), size: 0.035, paint: 7, life: 0.5, g: 5 });
+  }
+
   private drawPlayers(m: Mirror, dt: number, time: number, hideMe: boolean): void {
     for (const p of m.players.values()) {
       let w = this.walk.get(p.id);
@@ -146,6 +157,7 @@ export class WorldView {
       w.speed += (sp - w.speed) * Math.min(1, dt * 10);
       w.vy += ((dt > 0 ? d.y / dt : 0) - w.vy) * Math.min(1, dt * 12);
       w.last = { ...p.track.p };
+      this.breath(p, dt);
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you && hideMe) continue;
       const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
@@ -230,6 +242,17 @@ export class WorldView {
           break;
         case 'bounce':
           fx.puff(v3(e.at.x, e.at.y - 0.5, e.at.z), 8, 2, 8, 0.09, 0.5);
+          break;
+        case 'puff':
+          if (e.hot) fx.sparks(v3(e.at.x, e.at.y - 0.5, e.at.z), 26, 6, 6, 0.5, 5);
+          fx.puff(v3(e.at.x, e.at.y - 0.5, e.at.z), 12, 2.2, e.hot ? 6 : 4, 0.13, 0.8);
+          break;
+        case 'eat':
+          fx.puff(v3(e.at.x, e.at.y + 0.3, e.at.z), 5, 0.8, e.drink ? 7 : 3, 0.05, 0.5);
+          break;
+        case 'burst':
+          fx.sparks(v3(e.at.x, e.at.y - 0.4, e.at.z), 60, 9, 7, 1.1, 9);
+          fx.puff(v3(e.at.x, e.at.y - 0.5, e.at.z), 26, 3.4, 9, 0.2, 1.3);
           break;
         case 'spoil':
           fx.puff(e.at, 10, 1.4, 4, 0.12, 1);

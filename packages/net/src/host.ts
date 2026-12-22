@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { DT, Game, idleInput, type Machine, type SaveData } from '@starlight/sim';
+import { DT, Game, idleInput, type FxId, type Machine, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type ServerMsg, type Snap } from './protocol';
 
 export interface Peer {
@@ -8,6 +8,8 @@ export interface Peer {
   /** Construct whose joint loads this player is looking at. */
   watch: number;
   last: number;
+  /** Last body report sent. */
+  body: string;
 }
 export const MAX_PLAYERS = 8;
 
@@ -33,7 +35,7 @@ export class Host {
       send({ t: 'full', why: `Phố này đã đủ ${MAX_PLAYERS} đậu.` });
       return null;
     }
-    const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0 };
+    const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0, body: '|0' };
     this.peers.set(peer.id, peer);
     this.game.world.addPlayer(peer.id, name, color);
     send({ t: 'welcome', you: peer.id, protocol: PROTOCOL, online: this.online });
@@ -105,7 +107,22 @@ export class Host {
         const s = p.watch ? w.stress.get(p.watch) : undefined;
         if (s) p.send({ t: 'stress', id: p.watch, ratio: [...s.ratio].map(([k, v]) => [k, r3(v)]) });
       }
+    if (this.frame % 15 === 0) this.bodies();
     if (this.frame % 60 === 0) this.cast({ t: 'nodes', low: [...w.nodeLeft].map(([k, v]) => [k, v]) });
+  }
+
+  /** Tells each player how their own body is doing, only when there is something to tell. */
+  private bodies(): void {
+    for (const peer of this.peers.values()) {
+      const p = this.game.world.players.get(peer.id);
+      if (!p) continue;
+      const fx = (Object.keys(p.fx) as FxId[]).map((k): [FxId, number] => [k, Math.ceil(p.fx[k]!)]);
+      const feel = Math.round(p.feel * 50) / 50;
+      const key = `${fx.join()}|${feel}`;
+      if (key === peer.body) continue;
+      peer.body = key;
+      peer.send({ t: 'me', fx, feel });
+    }
   }
 
   private known = '';
@@ -185,7 +202,7 @@ export class Host {
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();
-        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0), p.carry, p.emote, r3(p.emoteAt)];
+        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0), p.carry, p.emote, r3(p.emoteAt)];
       }),
     };
   }

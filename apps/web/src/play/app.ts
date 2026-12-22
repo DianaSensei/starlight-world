@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, type ConView, type ServerMsg } from '@starlight/net';
-import { partDef, PARTS, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { partDef, PARTS, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Sea } from '../gfx/land';
 import type { Stage } from '../gfx/stage';
 import { el, fill } from '../ui/dom';
@@ -22,7 +22,7 @@ const ARCADE = (import.meta.env.VITE_ARCADE_URL as string | undefined) ?? (LOCAL
 const SERVER = (import.meta.env.VITE_PHO_SERVER as string | undefined) ?? (LOCAL ? `ws://${location.hostname}:8790` : '');
 const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
 
-type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'pause' | 'ending';
+type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'pause' | 'ending';
 
 /** Ties the world, the hands, the camera and the screens together. */
 export class App {
@@ -50,6 +50,7 @@ export class App {
   private emoteAt = -9;
   private inputAt = 0;
   private useAt = 0;
+  private lastFood: MatId | null = null;
   private ending = 0;
   private wasDone = -1;
 
@@ -168,6 +169,7 @@ export class App {
     close: () => this.closePanel(true),
     toast: (kind, text) => this.hud.note({ kind, text }),
     pickPart: (k, slot) => this.takePart(k, slot),
+    eat: (k) => this.eat(k),
     pickPlan: (p) => this.hands.setTool({ t: 'stamp', plan: p, name: p.name }),
     paint: { get: () => this.hands.paint, set: (n) => (this.hands.paint = n) },
     aimed: () => this.hands.nearestMachine(7, () => true),
@@ -176,7 +178,7 @@ export class App {
     this.panels.m = this.mirror;
     const h = this.panels;
     if (!this.mirror.town) return;
-    const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' ? reactorPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
+    const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'ending' ? endingPanel(h) : pausePanel({
       settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, online: this.link.online,
       resume: () => this.closePanel(true), setSandbox: (on) => this.cmd({ c: 'sandbox', on }), unstick: () => this.cmd({ c: 'unstick' }),
       leave: () => {
@@ -263,6 +265,7 @@ export class App {
         return;
       }
       case 'KeyX': return h.setTool(h.tool.t === 'wire' ? { t: 'none' } : { t: 'wire' });
+      case 'KeyN': return this.lastFood ? this.eat(this.lastFood) : this.hud.note({ kind: 'info', text: 'Mở túi (Tab) để ăn hoặc uống một món trước đã.' });
       case 'KeyZ': return this.cmd({ c: 'undo' });
       case 'KeyG': {
         const t = h.target();
@@ -302,6 +305,10 @@ export class App {
     }
   }
 
+  private eat(k: MatId): void {
+    this.lastFood = k;
+    this.cmd({ c: 'eat', mat: k });
+  }
   private leftClick(): void {
     const me = this.mirror.players.get(this.mirror.you);
     if (this.hands.building) this.hands.click(false, this.time);
@@ -325,7 +332,7 @@ export class App {
       return this.cmd(a);
     }
     if (hit?.t === 'person') return this.open('orders');
-    if (hit?.t === 'part' && hit.part.kind === 'furnace') return this.open('reactor', hit.con.id, hit.part.id);
+    if (hit?.t === 'part' && (hit.part.kind === 'furnace' || hit.part.kind === 'stove')) return this.open(hit.part.kind === 'stove' ? 'stove' : 'reactor', hit.con.id, hit.part.id);
     if (hit?.t === 'building') {
       if (hit.b.kind === 'board') return this.open('orders');
       if (hit.b.kind === 'stall') return this.open('bag');

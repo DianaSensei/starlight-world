@@ -327,10 +327,11 @@ export class Hands {
       if (inside) use('Lấy hàng ra');
       keys.push(['1', 'Bỏ gói tự nóng'], ['2', 'Bỏ gói siêu lạnh']);
     } else if (p.kind === 'furnace') keys.push(['E', 'Trộn nguyên liệu']);
+    else if (p.kind === 'stove') keys.push(['E', 'Nấu ăn']);
     else if ((p.kind === 'rocket' || p.kind === 'firework') && p.used) use('Nạp lại');
     else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
     // Any other part of a vehicle leads to its seat, which is often boxed in by batteries and fans.
-    if (!this.cmd && p.kind !== 'furnace' && !c.anchored) {
+    if (!this.cmd && p.kind !== 'furnace' && p.kind !== 'stove' && !c.anchored) {
       const seat = c.parts.find((q) => q.kind === 'seat');
       if (seat) {
         keys.push(['E', 'Lên ghế lái']);

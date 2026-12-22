@@ -5,6 +5,7 @@ import { belts, clamps, drills } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
 import { partDef } from './parts';
+import { stepBody } from './food';
 import { spawnPlayer, stepCarry, stepPlayer, type Player } from './players';
 import { analyse, hangingFrom, type Stress } from './structure';
 import { airTemp, hourAt, MAP, MAP_D, MAP_W, PADS, resourceNodes, SKY, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
@@ -15,6 +16,9 @@ export type WorldEvent =
   | MachineEvent
   | { t: 'jump' | 'land'; at: Vec; who: number }
   | { t: 'bounce' | 'hit' | 'smash' | 'splash' | 'steam'; at: Vec; k?: number }
+  | { t: 'puff'; at: Vec; hot: boolean }
+  | { t: 'eat'; at: Vec; drink: boolean }
+  | { t: 'burst'; at: Vec }
   | { t: 'break'; at: Vec; n: number; c: number }
   | { t: 'boom'; at: Vec; r: number }
   | { t: 'spoil'; at: Vec; kind: CargoKind }
@@ -456,6 +460,8 @@ export class World {
     const f1 = qMul(q, ib.body.rotation());
     ib.joint = phys.createImpulseJoint(R.JointData.fixed(a1, f1, v3(), { x: 0, y: 0, z: 0, w: 1 }), carrier, ib.body, true);
     ib.joint.setContactsEnabled(false);
+    // The sweep against fast hits ignores that switch: above 7 m/s it would hold goods back at the very part that carries them.
+    ib.body.enableCcd(false);
     ib.body.setLinvel(carrier.velocityAtPoint(ib.body.translation()), true);
     ib.body.setAngvel(carrier.angvel(), true);
     it.fixed = { c: cid, p: pid, box };
@@ -472,6 +478,7 @@ export class World {
     if (!it?.fixed || !ib) return;
     if (ib.joint?.isValid()) this.phys.removeImpulseJoint(ib.joint, true);
     ib.joint = undefined;
+    ib.body.enableCcd(true);
     ib.collider.setSensor(false);
     delete it.fixed;
   }
@@ -653,6 +660,7 @@ export class World {
     for (const m of [...this.machines.values()]) m.step(DT);
     this.now.clear();
     for (const p of this.players.values()) {
+      stepBody(this, p, DT);
       stepPlayer(this, p, DT);
       stepCarry(this, p, DT);
     }
