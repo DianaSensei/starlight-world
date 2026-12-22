@@ -157,7 +157,7 @@ export class Host {
   }
 
   private itemsMsg(): ServerMsg {
-    return { t: 'items', items: [...this.game.world.items.values()].map((i) => ({ id: i.id, kind: i.kind, order: i.order })) };
+    return { t: 'items', items: [...this.game.world.items.values()].map((i) => ({ id: i.id, kind: i.kind, order: i.order, load: i.load })) };
   }
   private rows(m: Machine): BodyRow[] {
     const out: BodyRow[] = [];

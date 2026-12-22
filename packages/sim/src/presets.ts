@@ -26,6 +26,19 @@ export const PRESETS = {
       }
     },
   },
+  hawker: {
+    name: 'Xe bán rong',
+    text: 'Ba quầy hàng trên bốn bánh, có đèn để bán đêm. Chạy tới chỗ khách cần, dừng hẳn lại là có người ghé mua.',
+    build(b) {
+      b.box('wood', 0, 0, -1, 5, 0, 1);
+      const seat = b.put('seat', 5, 1, 0, { yaw: 1 });
+      b.put('battery', 4, 1, -1);
+      for (const x of [0, 4]) for (const s of [1, -1] as const) b.wire(seat, b.put('motor', x, 0, 2 * s, { dir: s > 0 ? 4 : 5 }));
+      for (const [x, paint] of [[1, 1], [2, 3], [3, 7]]) b.put('stall', x, 1, 1, { paint });
+      b.box('bamboo', 2, 1, -1, 2, 2, -1);
+      b.put('lamp', 2, 3, -1);
+    },
+  },
   boat: {
     name: 'Thuyền phao',
     text: 'Phao hai bên, hai chân vịt đuôi, khoang hàng rộng ba ô có thành. Chở được khoảng 800 kg.',

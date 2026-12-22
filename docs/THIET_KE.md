@@ -28,13 +28,13 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 
 ## Linh kiện
 
-55 món, chia sáu nhóm:
+56 món, chia sáu nhóm:
 
 - **Khung**: móng đá, khung tre, khối gỗ, khung sắt, gạch, kính, dốc gỗ, phao, khối băng.
 - **Chuyển động**: bánh xe, bánh mô-tơ, bản lề, mâm xoay, pít-tông, quạt đẩy, chân vịt, bóng heli, bóng hydro, tên lửa soda, băng chuyền, tay kẹp.
 - **Năng lượng**: pin lithium, pin muối, pin mặt trời, tua-bin gió, máy phát than, trạm sạc.
 - **Điện tử, tình báo**: ghế lái, lái tự động, cờ hiệu, con quay, công tắc, bàn cân, mắt thần, mắt sáng, đo độ cao, nhiệt kế, cổng VÀ, HOẶC, KHÔNG, hẹn giờ, nhịp, bộ nhớ, bộ đàm.
-- **Tủ, bếp, chế biến**: thùng giữ nhiệt, bếp nấu, bếp điện, máy lạnh, lò phản ứng, đầu khoan, bàn.
+- **Tủ, bếp, chế biến**: thùng giữ nhiệt, bếp nấu, bếp điện, máy lạnh, lò phản ứng, đầu khoan, bàn, quầy hàng.
 - **Vui chơi**: đệm nhún, đèn lồng, loa, ống pháo hoa.
 
 Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ bền từng mối nối (bấm T để soi). Không móng thì thả ra là một cái máy có vật lý thật (bấm F).
@@ -66,6 +66,20 @@ Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đ
 - Nước ngọt rửa được cả hai. Phần nào chìm xuống biển cũng tự trôi sạch.
 
 Đậu đẩy hàng bằng chân với lực tối đa 260 N và không vượt quá độ bám dưới chân, nên đứng trên sàn trơn thì đẩy cũng yếu đi.
+
+## Buôn bán: quầy hàng của người chơi
+
+Bán thẳng ở sạp chỉ được 50% giá. Muốn lời thì tự mở **quầy hàng**: xây ở đâu cũng được, gắn lên xe thì thành xe bán rong (có sẵn bản vẽ).
+
+- **Khách mua theo nhu cầu lúc đó**: nhiệt độ không khí thật quyết định trà đá hay trà nóng, giờ ăn quyết định cơm và mì, thợ rèn cần xà phòng, pháo màu chỉ bán được ban đêm.
+- **Càng xa trả càng cao**: Bến Xưởng, Chợ Đêm ×1; Đồi Gió ×1,4; Làng Chài ×1,5; Đảo Lửa ×1,9; Đảo Băng ×2,1; Đảo Mây ×2,8. Mua ở sạp rồi bán lại ngay tại chỗ với giá Vừa thì không lời.
+- **Tự đặt giá** (80% tới 220%): thứ đang cần gấp thì bán đắt vẫn chạy, thứ có cũng được thì khách bỏ đi.
+- **Khách biết chán**: bán liền một món ở một nơi thì nhu cầu giảm, vài phút sau mới hồi. Nên bày nhiều món, đi nhiều nơi.
+- **Hàng phải tự chở**: kho chung chỉ với tới quầy ở Bến Xưởng và Chợ Đêm. Nơi khác phải đóng thùng (10 phần, 12 kg) rồi chở bằng xe, thuyền, máy bay; đặt thùng sát quầy là tự xếp lên. Băng chuyền đưa thùng tới quầy cũng được.
+- Buổi tối quầy cần đèn sáng trong vòng 6 m, không có đèn thì chỉ còn 30% khách.
+- Quầy đang lăn bánh hoặc treo cao quá 3 m thì không ai mua.
+
+Luật nằm ở `packages/sim/src/trade.ts`.
 
 ## Số thật đang dùng
 

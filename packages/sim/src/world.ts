@@ -20,6 +20,7 @@ export type WorldEvent =
   | { t: 'puff'; at: Vec; hot: boolean }
   | { t: 'eat'; at: Vec; drink: boolean }
   | { t: 'burst'; at: Vec }
+  | { t: 'sale'; at: Vec; con: number; part: number; mat: MatId; left: number; earned: number; xu: number }
   | { t: 'smear'; at: Vec; mat: MatId }
   | { t: 'break'; at: Vec; n: number; c: number }
   | { t: 'boom'; at: Vec; r: number }

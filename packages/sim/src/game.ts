@@ -15,6 +15,7 @@ import { GROUPS } from './machine';
 import type { Player } from './players';
 import { DAY_SECONDS, hourAt, MAP, sunlight } from './terrain';
 import { BUILDINGS, DEPOTS } from './town';
+import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
 import { World } from './world';
 
 export type Command =
@@ -36,6 +37,9 @@ export type Command =
   | { c: 'scoop' }
   | { c: 'buy'; mat: MatId; n: number }
   | { c: 'sell'; mat: MatId; n: number }
+  | { c: 'stock'; con: number; part: number; mat: MatId; n: number }
+  | { c: 'crate'; mat: MatId }
+  | { c: 'unpack'; item: number }
   | { c: 'mix'; con: number; part: number; mix: Bag; heat: string }
   | { c: 'eat'; mat: MatId }
   | { c: 'accept'; id: string }
@@ -89,6 +93,8 @@ export interface SaveData {
   stats: TownState['stats'];
   offers: OrderDef[];
   active: { def: OrderDef; done: number; items: { kind: CargoKind; temp: number; p: Vec; broken?: boolean; in?: { c: number; p: number; box: boolean } }[] }[];
+  /** Crates of goods for a stall, wherever they were left. */
+  packs?: { load: { mat: MatId; n: number }; p: Vec; in?: { c: number; p: number; box: boolean } }[];
   constructs: { parts: Part[]; wires: Construct['wires']; pos: Vec; rot: Pose['q']; live: boolean; poses?: Construct['poses']; name?: string; /** Temperature inside each icebox, by part id. */ boxes?: [number, number][] }[];
 }
 
@@ -116,6 +122,7 @@ export class Game {
   private readonly mined = new Map<number, number>();
   /** How long goods have rested in their ring, s. */
   readonly settle = new Map<number, number>();
+  readonly trade = new Trade();
   /** Parts each player put down, newest last, for undo. */
   private readonly placed = new Map<number, number[]>();
 
@@ -129,7 +136,7 @@ export class Game {
   note(to: number, kind: Note['kind'], text: string, more?: string): void {
     this.notes.push({ to, kind, text, more });
   }
-  private give(b: Bag, n = 1): void {
+  give(b: Bag, n = 1): void {
     put(this.bag, b, n);
     this.changed = true;
   }
@@ -230,6 +237,7 @@ export class Game {
         const def = part && partDef(part.kind).cfg;
         if (!con || !part || !def || !def.values.includes(cmd.v)) return;
         part.cfg = cmd.v;
+        this.changed = true;
         w.dirty.add(con.id);
         return;
       }
@@ -329,6 +337,12 @@ export class Game {
         return mix(this, pl, con, part, cmd.mix, cmd.heat);
       case 'eat':
         return eat(this, pl, cmd.mat);
+      case 'stock':
+        return stock(this, pl, con, part, cmd.mat, cmd.n);
+      case 'crate':
+        return pack(this, pl, cmd.mat);
+      case 'unpack':
+        return unpack(this, pl, cmd.item);
       case 'accept':
         return this.accept(cmd.id);
       case 'abandon': {
@@ -355,7 +369,7 @@ export class Game {
         this.sandbox = cmd.on;
         this.fillOffers();
         this.changed = true;
-        this.note(0, 'info', cmd.on ? 'Đã bật chế độ sáng tạo: linh kiện miễn phí, mở hết mọi thứ.' : 'Đã tắt chế độ sáng tạo.');
+        this.note(0, 'info', `${pl.name} đã ${cmd.on ? 'bật chế độ sáng tạo: linh kiện miễn phí, mở hết mọi thứ.' : 'tắt chế độ sáng tạo.'}`);
         return;
       case 'unstick':
         return w.respawn(pl);
@@ -363,6 +377,7 @@ export class Game {
   }
 
   private refund(p: Part): void {
+    if (p.stock) this.give(p.stock);
     if (this.sandbox || p.used) return;
     if (p.kind === 'saltcell' && (p.wh ?? 0) < 140) return;
     if (p.kind === 'ice' && (p.left ?? 1) < 0.9) return;
@@ -582,6 +597,11 @@ export class Game {
         w.dirty.add(con.id);
         w.emit({ t: 'click', at });
         return;
+      case 'stall': {
+        const it = pl.carry ? w.items.get(pl.carry) : undefined;
+        if (it?.load && !shelve(this, con, part, it)) return 'Quầy không đủ chỗ cho cả thùng.';
+        return;
+      }
       case 'icebox': {
         const inside = w.boxed(con.id, part.id);
         if (pl.carry) {
@@ -652,6 +672,7 @@ export class Game {
     this.world.step();
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
     if (this.world.tick % 30 === 7) stepCoats(this);
+    if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
   }
 
   /** Pays an order out; story orders also light lanterns and raise the town. */
@@ -691,6 +712,7 @@ export class Game {
         const it = w.items.get(i);
         return it ? [{ kind: it.kind, temp: it.temp, p: w.itemPos(i), broken: it.broken, in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [];
       }) })),
+      packs: [...w.items.values()].flatMap((it) => (it.load ? [{ load: it.load, p: w.itemPos(it.id), in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [])),
       constructs: [...w.constructs.values()].map((c) => ({ parts: c.parts, wires: c.wires, pos: c.pos, rot: c.rot, live: c.live, poses: c.poses, name: c.name, boxes: c.parts.flatMap((p): [number, number][] => (p.kind === 'icebox' ? [[p.id, w.boxes.get(`${c.id}:${p.id}`)?.temp ?? 28]] : [])) })),
     };
   }
@@ -718,6 +740,11 @@ export class Game {
         o.items.push(it.id);
       }
       this.active.push(o);
+    }
+    for (const k of s.packs ?? []) {
+      const it = w.spawnItem('pack', k.p);
+      it.load = k.load;
+      if (k.in && ids[k.in.c]) w.fix(it.id, ids[k.in.c], k.in.p, k.in.box);
     }
     this.changed = true;
   }

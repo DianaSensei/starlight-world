@@ -107,6 +107,8 @@ export const PARTS = {
   drill: { name: 'Đầu khoan', cat: 'goods', kg: 10, strength: 900, vol: 0.004, cost: { iron: 3, copper: 1 }, level: 3, text: 'Khi mặt trước chạm mỏ hoặc cây, tự lấy nguyên liệu về kho. Dùng 700 W.', use: 700, input: true },
   table: { name: 'Bàn', cat: 'goods', kg: 6, strength: 400, vol: 0.01, cost: { wood: 1 }, level: 1, text: 'Mặt bàn để bày hàng.', friction: 0.8 },
 
+  stall: { name: 'Quầy hàng', cat: 'goods', kg: 14, strength: 500, vol: 0.02, cost: { wood: 3, bamboo: 2 }, level: 2, text: 'Bày hàng bán cho khách qua lại. Nóng thì họ mua đồ mát, lạnh thì mua đồ nóng. Buổi tối nhớ thắp đèn.', cfg: { label: 'Giá', values: [80, 100, 130, 170, 220], start: 100, names: ['Rẻ', 'Vừa', 'Hơi cao', 'Đắt', 'Cắt cổ'] } },
+
   lamp: { name: 'Đèn lồng', cat: 'fun', kg: 1, strength: 200, vol: 0.02, cost: { bamboo: 1, copper: 1 }, level: 1, text: '15 W. Sáng khi có tín hiệu; không nối dây thì luôn sáng.', use: 15, input: true },
   horn: { name: 'Loa', cat: 'fun', kg: 1, strength: 300, vol: 0.003, cost: { copper: 1, chip: 1 }, level: 2, text: 'Kêu một nốt mỗi lần có tín hiệu. Ghép với Nhịp và Hẹn giờ để soạn nhạc.', input: true, use: 10, cfg: { label: 'Nốt', values: [0, 1, 2, 3, 4, 5, 6, 7], start: 0, names: ['Đô', 'Rê', 'Mi', 'Sol', 'La', 'Đố', 'Rế', 'Mí'] } },
   firework: { name: 'Ống pháo hoa', cat: 'fun', kg: 3, strength: 300, vol: 0.006, cost: { bamboo: 1, spark: 1 }, level: 2, text: 'Bắn một chùm pháo hoa khi có tín hiệu. Màu theo màu sơn. Dùng một lần, nạp lại bằng bột màu.', input: true },
@@ -129,6 +131,6 @@ export const PAINTS = ['#f3c98b', '#ff5a5f', '#3da5ff', '#ffc233', '#4cd964', '#
 /** Colour a part gets when the player has not chosen one. */
 const COLOURS: Partial<Record<PartKind, number>> = {
   wheel: 9, motor: 2, hinge: 3, rotor: 6, piston: 6, fan: 7, prop: 7, balloon: 1, hydro: 2, rocket: 1, belt: 3, clamp: 1, battery: 4, saltcell: 2, generator: 6, charger: 4,
-  seat: 1, autopilot: 5, beacon: 1, plate: 3, eye: 7, altimeter: 2, radio: 5, icebox: 7, heater: 1, cooler: 2, lamp: 3, horn: 3, firework: 8, pad: 8, float: 6, turbine: 9,
+  seat: 1, autopilot: 5, beacon: 1, plate: 3, eye: 7, altimeter: 2, radio: 5, icebox: 7, heater: 1, cooler: 2, stall: 1, lamp: 3, horn: 3, firework: 8, pad: 8, float: 6, turbine: 9,
 };
 export const defaultPaint = (k: PartKind): number => COLOURS[k] ?? 0;

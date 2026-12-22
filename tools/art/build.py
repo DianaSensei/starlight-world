@@ -90,7 +90,7 @@ if '--icons' in args or opt('--sheet'):
         sc.render.image_settings.file_format = 'WEBP'
         sc.render.image_settings.quality = 88
         for n in obs:
-            if '.' in n or n[:2] in ('b_', 'h_', 't_', 'p_', 'n_', 'fx'):
+            if '.' in n or n[:2] in ('b_', 'g_', 'h_', 't_', 'p_', 'n_', 'fx'):
                 continue
             group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and k not in ('foundation.leg', 'piston.rod')]
             for o in obs.values():

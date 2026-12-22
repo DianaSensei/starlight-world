@@ -44,6 +44,7 @@ export class Hud {
   private readonly gauge = el('div.gauge', { hidden: true });
   private readonly tags = el('div.tags');
   private readonly pool: HTMLElement[] = [];
+  private pays: { p: Vec; xu: number; t: number }[] = [];
   private readonly chatLog = el('div');
   readonly chatInput = el<'input'>('input', { hidden: true, maxLength: 120, placeholder: 'Nhắn cả phố, Enter để gửi' });
   private tipKey = '';
@@ -161,8 +162,9 @@ export class Hud {
   }
 
   private drawTags(m: Mirror, cam: Camera, me: Vec, dt: number): void {
-    void dt;
     const list: Tag[] = [];
+    for (const x of this.pays) x.t += dt;
+    this.pays = this.pays.filter((x) => x.t < 1.6);
     const seen = new Set<string>();
     for (const o of m.town?.orders ?? []) {
       if (!seen.has(o.to)) {
@@ -194,6 +196,7 @@ export class Hud {
       list.push({ cls: bad || close ? 'warn' : '', text: i.broken ? 'Hỏng' : `${i.temp.toFixed(0)} °C`, p: { x: i.track.p.x, y: i.track.p.y + 0.42, z: i.track.p.z } });
     }
     for (const p of m.players.values()) if (p.id !== m.you) list.push({ cls: '', text: p.name, p: { x: p.track.p.x, y: p.track.p.y + 0.95, z: p.track.p.z } });
+    for (const x of this.pays) if (Math.hypot(x.p.x - me.x, x.p.z - me.z) < 40) list.push({ cls: 'pay', text: `+${x.xu} Xu`, p: { x: x.p.x, y: x.p.y + 0.95 + x.t * 0.45, z: x.p.z } });
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;
     const vp = cam.viewport.toGlobal(w, h);
@@ -232,6 +235,10 @@ export class Hud {
     for (let i = list.length; i < this.pool.length; i++) show(this.pool[i], false);
   }
 
+  /** "+14 Xu" rises from a counter. */
+  paid(p: Vec, xu: number): void {
+    this.pays.push({ p, xu, t: 0 });
+  }
   note(n: Pick<Note, 'kind' | 'text' | 'more'>): void {
     if (n.kind === 'story' || n.kind === 'level') {
       const b = el('div.banner', el('strong', n.text), n.more && el('p', n.more));

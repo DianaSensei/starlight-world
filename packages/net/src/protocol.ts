@@ -1,5 +1,5 @@
 import { parseCommand } from './command';
-import type { Command, Construct, Controls, FxId, Note, PlayerInput, TownState, WorldEvent } from '@starlight/sim';
+import type { Cargo, Command, Construct, Controls, FxId, Note, PlayerInput, TownState, WorldEvent } from '@starlight/sim';
 
 export const PROTOCOL = 1;
 
@@ -29,7 +29,7 @@ export interface ConMsg {
 export type ServerMsg =
   | { t: 'welcome'; you: number; protocol: number; online: boolean }
   | { t: 'who'; players: { id: number; name: string; color: number }[] }
-  | { t: 'items'; items: { id: number; kind: string; order: number }[] }
+  | { t: 'items'; items: { id: number; kind: string; order: number; load?: Cargo['load'] }[] }
   | ConMsg
   | { t: 'gone'; ids: number[] }
   | Snap

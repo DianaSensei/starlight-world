@@ -9,7 +9,9 @@ import { Batches } from './batches';
 import { drawBean } from './beans';
 import { Cover } from './cover';
 import { Fx } from './fx';
+import { lookOf } from './goods';
 import { MachineView, partPose, PROUD } from './machines';
+import { Shoppers } from './shoppers';
 import { rod, TownView } from './town';
 
 export interface Ghost {
@@ -48,9 +50,11 @@ export class WorldView {
   private readonly spots: LampSpot[] = [];
   private readonly cover: Cover;
   private steam = 0;
+  readonly shoppers: Shoppers;
 
   constructor(private readonly stage: Stage, kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null) {
     this.cover = new Cover(terrain);
+    this.shoppers = new Shoppers(terrain);
     const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n === 't_lantern' || n.endsWith('.spin');
     const still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, (n) => n.startsWith('fx_'));
     this.town.still(still);
@@ -77,6 +81,7 @@ export class WorldView {
     this.drawNodes(m, dt, time);
     this.drawItems(m, dt, time);
     this.drawPlayers(m, dt, time, marks.hideMe);
+    this.shoppers.draw(m, dyn, dt, time);
     this.drawZones(m, time);
     if (marks.wires) this.drawWires(marks.wires, marks.from, time);
     for (const g of marks.ghosts) this.ghost.get(g.model).add(g.model === 'foundation' ? v3(g.p.x, g.p.y + PROUD, g.p.z) : g.p, g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? 0.16 + 0.08 * Math.sin(time * 6) : 0);
@@ -129,7 +134,7 @@ export class WorldView {
       const d = cargoDef(i.kind as CargoKind);
       const p = i.track.p;
       if (i.broken) this.dyn.get(`c_${i.kind}`).add(v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
-      else this.dyn.get(`c_${i.kind}`).add(p, i.track.q, 1, 1, 1, 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1);
+      else this.dyn.get(`c_${i.kind}`).add(p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1);
       if (puff && d.t0 !== undefined && !i.broken) {
         if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
         else if (i.temp < 0) this.fx.add({ p: v3(p.x + (Math.random() - 0.5) * 0.3, p.y - 0.1, p.z + (Math.random() - 0.5) * 0.3), v: v3(0, -0.2, 0), size: 0.05, grow: 0.12, paint: 7, life: 0.9, drag: 0.6 });
@@ -213,7 +218,7 @@ export class WorldView {
   }
 
   /** Puffs, sparks and flashes for things that just happened. */
-  events(list: readonly WorldEvent[]): void {
+  events(list: readonly WorldEvent[], m: Mirror, eye: Vec): void {
     const { fx } = this;
     for (const e of list) {
       switch (e.t) {
@@ -274,6 +279,9 @@ export class WorldView {
           break;
         case 'grab':
           fx.sparks(e.at, 7, 1.7, 3, 0.4, 2);
+          break;
+        case 'sale':
+          this.shoppers.add(m, e.con, e.part, e.mat, e.xu, eye);
           break;
         case 'wire':
           fx.sparks(e.at, 12, 2, 7, 0.4, 2);
