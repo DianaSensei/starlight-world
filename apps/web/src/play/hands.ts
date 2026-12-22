@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  add, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, gridCentre, has, isJoint, isWheel, localRot, MATS, nearestDir, partDef, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, turnBlueprint, v3,
+  add, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, gridCentre, has, isJoint, isWheel, localRot, FOODS, MATS, nearestDir, partDef, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, turnBlueprint, v3,
   type Blueprint, type CargoKind, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -10,7 +10,7 @@ import { pick, reachAround, type Hit } from './pick';
 
 /** What the brush leaves behind. */
 export type Smear = Coat | 'water' | 'paint';
-export type Tool = { t: 'none' } | { t: 'part'; kind: PartKind } | { t: 'wire' } | { t: 'brush'; what: Smear } | { t: 'stamp'; plan: Blueprint; name: string };
+export type Tool = { t: 'none' } | { t: 'part'; kind: PartKind } | { t: 'wire' } | { t: 'brush'; what: Smear } | { t: 'feed'; mat: MatId } | { t: 'stamp'; plan: Blueprint; name: string };
 /** What the reticle says. */
 export interface Tip {
   title: string;
@@ -91,11 +91,12 @@ export class Hands {
     this.hit = null;
     if (!you || you.seated) return;
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
-    this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', things: tool.t === 'none', water: tool.t !== 'wire' && tool.t !== 'brush', skipItem: you.carry || undefined });
+    this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined });
     if (tool.t === 'part') this.aimPart(tool.kind);
     else if (tool.t === 'stamp') this.aimStamp(tool.plan);
     else if (tool.t === 'wire') this.aimWire();
     else if (tool.t === 'brush') this.aimBrush(tool.what);
+    else if (tool.t === 'feed') this.aimFeed(tool.mat);
     else this.aimUse(you.carry);
   }
 
@@ -259,6 +260,12 @@ export class Hands {
     const left = what === 'paint' || town?.sandbox ? '' : `Còn ${town?.bag[what] ?? 0}. `;
     this.tip = { title, lines: [`${left}${what === 'soap' || what === 'glue' ? COATS[what].text : what === 'water' ? 'Rửa sạch xà phòng và hồ.' : 'Chọn màu trong kho linh kiện (Q).'}`], keys: [['Giữ chuột trái', what === 'paint' ? 'Sơn' : what === 'water' ? 'Rửa' : 'Bôi'], ['Chuột phải', 'Thôi']] };
     this.view.machines.highlight = t ? { c: t.con.id, p: t.part.id } : null;
+    if (what !== 'paint') this.tip.keys.push(['R', 'Lên chính mình']);
+    if (this.hit?.t === 'bean' && what !== 'paint') {
+      this.tip.title = `${title}, lên ${this.nameOf(this.hit.id)}`;
+      this.cmd = { c: 'treat', who: this.hit.id, mat: what };
+      return;
+    }
     if (!t) return;
     const at = { con: t.con.id, part: t.part.id };
     if (what === 'paint') {
@@ -268,11 +275,38 @@ export class Hands {
     else if (what === 'water' ? !!t.part.coat : t.part.coat !== what) this.cmd = { c: 'smear', ...at, mat: what };
   }
 
+  private nameOf(id: number): string {
+    return this.m.players.get(id)?.name || 'bạn';
+  }
+  private aimFeed(mat: MatId): void {
+    const town = this.m.town;
+    const f = FOODS[mat];
+    this.tip = { title: `Mời ${MATS[mat].name.toLowerCase()}`, lines: [`${town?.sandbox ? '' : `Còn ${town?.bag[mat] ?? 0}. `}${f?.text ?? ''}`], keys: [['Chuột trái', 'Mời bạn đang ngắm'], ['Chuột phải', 'Thôi']] };
+    if (this.hit?.t !== 'bean') return;
+    this.tip.title = `Mời ${this.nameOf(this.hit.id)} ${MATS[mat].name.toLowerCase()}`;
+    if (!town?.sandbox && !town?.bag[mat]) this.tip.bad = `Hết ${MATS[mat].name.toLowerCase()}`;
+    else this.cmd = { c: 'treat', who: this.hit.id, mat };
+  }
+
   // ------------------------------------------------------------- using
 
   private aimUse(carry: number): void {
     const { m, view } = this;
     let hit = this.hit;
+    const you = m.players.get(m.you)!;
+    if (you.held) {
+      this.tip = { title: 'Bạn đang bị nhấc lên', lines: [], keys: [['Space', 'Nhảy xuống']] };
+      return;
+    }
+    if (you.lifting) {
+      this.tip = { title: 'Đang nhấc bạn', lines: ['Nhìn cao thì ném xa hơn.'], keys: [['E', 'Đặt xuống'], ['Chuột trái', 'Ném']] };
+      this.cmd = { c: 'drop' };
+      if (hit?.t === 'part' && hit.part.kind === 'seat') {
+        this.tip.keys[0] = ['E', 'Đặt vào ghế'];
+        this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
+      }
+      return;
+    }
     // Nothing right under the reticle: take goods lying in front of the bean.
     if (!carry && (!hit || hit.t === 'ground')) {
       let best = 0.82;
@@ -304,7 +338,10 @@ export class Hands {
       return;
     }
     if (!hit) return;
-    if (hit.t === 'item') {
+    if (hit.t === 'bean') {
+      this.tip = { title: this.nameOf(hit.id), lines: [], keys: [['E', 'Nhấc lên']] };
+      this.cmd = { c: 'lift', who: hit.id };
+    } else if (hit.t === 'item') {
       const it = m.items.get(hit.id);
       if (!it) return;
       const d = cargoDef(it.kind as CargoKind);
@@ -395,6 +432,10 @@ export class Hands {
       return;
     }
     if (!this.cmd) return;
+    if (this.cmd.c === 'treat') {
+      if (!held) this.send(this.cmd);
+      return;
+    }
     if (this.cmd.c === 'smear' || this.cmd.c === 'paint') {
       const key = `${this.cmd.con}:${this.cmd.part}`;
       if (held && (key === this.lastCell || now - this.lastPlace < 0.06)) return;

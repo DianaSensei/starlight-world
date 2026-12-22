@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } from './math';
 import type { Coat } from './coat';
 import { legs, PUFFS, type FxId } from './food';
+import { landing, stepHeld, type Grip } from './friends';
 import { GROUPS, type Controls } from './machine';
 import type { World } from './world';
 
@@ -38,6 +39,15 @@ export interface Player {
   /** Moving body underfoot, by handle. */
   floor: number | null;
   carry: number;
+  /** Friend held overhead, and what holds this bean itself. */
+  lift: number;
+  by?: Grip;
+  /** Clamps leave a bean alone until then. */
+  freeAt: number;
+  /** Where and by whom it was thrown, until it lands. */
+  flown?: { x: number; z: number; at: number; by: string };
+  /** Soap or glue on the feet, seconds left. */
+  coat?: { k: Coat; s: number };
   emote: number;
   emoteAt: number;
   /** Food at work, seconds left of each effect. */
@@ -71,7 +81,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, name, color, body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false };
+  return { id, name, color, body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -89,6 +99,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     p.face = Math.atan2(f.x, f.z);
     return;
   }
+  if (stepHeld(w, p, dt)) return;
   const at = b.translation();
   const v = b.linvel();
   const inp = p.input;
@@ -102,7 +113,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     const point = v3(at.x, at.y - hit.time_of_impact - 0.18, at.z);
     const part = w.partAt(hit.collider.handle);
     const ny = Math.abs(n.y);
-    if (ny > 0.55) ground = { vel: gb && !gb.isFixed() ? gb.velocityAtPoint(point) : v3(), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), pad: part?.kind === 'pad' && part.coat !== 'glue', skin: part?.coat ?? (part?.kind === 'ice' ? 'ice' : undefined) };
+    if (ny > 0.55) ground = { vel: gb && !gb.isFixed() ? gb.velocityAtPoint(point) : v3(), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), pad: part?.kind === 'pad' && part.coat !== 'glue', skin: p.coat?.k ?? part?.coat ?? (part?.kind === 'ice' ? 'ice' : undefined) };
   }
   // Walking into a low ledge: treat its top as the ground, so the spring lifts the bean onto it.
   if (ground && Math.hypot(inp.mx, inp.mz) > 0.3) {
@@ -142,7 +153,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const base = ground?.vel ?? v3();
   const want = add(scale(dir, speed), v3(base.x, 0, base.z));
   const slick = ground?.skin === 'soap' || ground?.skin === 'ice';
-  const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : 60) : p.swim ? 14 : 16;
+  const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : 60) : p.swim ? 14 : p.flown ? 2 : 16;
   const dv = sub(want, v3(v.x, 0, v.z));
   const step = grip * dt;
   const l = len(dv);
@@ -183,7 +194,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     nv.y += (clamp(depth * 22, -9.81, 26) - v.y * 3.2) * dt;
     if (inp.jump && at.y > -0.35 && at.y < 0.1) nv.y = Math.max(nv.y, 4.6);
   } else {
-    nv.y -= 9.81 * 1.75 * dt;
+    // A jump falls faster than real, so it feels crisp; a thrown bean flies like anything else.
+    if (!p.flown) nv.y -= 9.81 * 1.75 * dt;
     if (pressed && p.fx.gas && p.puffs > 0) {
       p.puffs--;
       // Gas and spice together burn.
@@ -206,6 +218,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   }
   if (p.grounded) p.puffs = PUFFS;
   p.air = p.grounded ? 0 : p.air + dt;
+  if (p.flown) landing(w, p);
   if (at.y < -9) w.respawn(p);
 }
 

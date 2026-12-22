@@ -117,7 +117,7 @@ export class Hud {
     fill(this.bar, ...slots.map((k, i) => {
       const on = tool.t === 'part' && tool.kind === k;
       return el(`div.slot${on ? '.on' : ''}`, el('span.n', String(i + 1)), k && icon(k), k && can[i] >= 0 && el(`span.c.num${can[i] ? '' : '.zero'}`, String(can[i])));
-    }), tool.t === 'wire' && el('div.slot.tool.on', 'Dây'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'), tool.t === 'brush' && el('div.slot.tool.on', { soap: 'Xà phòng', glue: 'Hồ', water: 'Rửa', paint: 'Cọ' }[tool.what]));
+    }), tool.t === 'wire' && el('div.slot.tool.on', 'Dây'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'), tool.t === 'feed' && el('div.slot.tool.on', 'Mời'), tool.t === 'brush' && el('div.slot.tool.on', { soap: 'Xà phòng', glue: 'Hồ', water: 'Rửa', paint: 'Cọ' }[tool.what]));
   }
 
   coach(parts: (string | [string])[] | null): void {

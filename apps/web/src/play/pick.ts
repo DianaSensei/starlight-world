@@ -4,6 +4,7 @@ import { add, addScaled, BUILDINGS, CELL, DIRS, len, PEOPLE, qConj, rotate, sub,
 export type Hit =
   | { t: 'part'; d: number; at: Vec; con: ConView; part: Part; face: Dir }
   | { t: 'item'; d: number; at: Vec; id: number }
+  | { t: 'bean'; d: number; at: Vec; id: number }
   | { t: 'node'; d: number; at: Vec; node: ResourceNode }
   | { t: 'person'; d: number; at: Vec; person: Person }
   | { t: 'building'; d: number; at: Vec; b: Building }
@@ -104,6 +105,8 @@ export interface PickOptions {
   things?: boolean;
   /** Stop on the water surface. */
   water?: boolean;
+  /** Other beans too. */
+  beans?: boolean;
   skipItem?: number;
   skipCon?: number;
 }
@@ -121,6 +124,11 @@ export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
     if (i.id === q.skipItem || i.boxed) continue;
     const t = sphere(o, d, i.track.p, 0.34);
     if (t < Infinity) take({ t: 'item', d: t, at: addScaled(o, d, t), id: i.id });
+  }
+  if (q.beans) for (const p of m.players.values()) {
+    if (p.id === m.you || p.seated || p.held) continue;
+    const t = sphere(o, d, p.track.p, 0.5);
+    if (t < Infinity) take({ t: 'bean', d: t, at: addScaled(o, d, t), id: p.id });
   }
   if (q.things) {
     for (const n of nodes) {
