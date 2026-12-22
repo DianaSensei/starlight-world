@@ -1,3 +1,4 @@
+import { free } from './friends';
 import type { Game } from './game';
 import { clamp, dist } from './math';
 import { MATS, type MatId } from './materials';
@@ -39,6 +40,7 @@ export function legs(p: Player): number {
 
 /** Food wears off; frost and heat creep in unless something keeps them out. */
 export function stepBody(w: World, p: Player, dt: number): void {
+  if (p.coat && ((p.coat.s -= dt) <= 0 || p.swim)) p.coat = undefined;
   for (const k of Object.keys(p.fx) as FxId[]) {
     const left = p.fx[k]! - dt;
     if (left > 0) p.fx[k] = left;
@@ -77,6 +79,7 @@ export function eat(g: Game, p: Player, mat: MatId): string | void {
     delete p.fx.fizz;
     delete p.fx.sugar;
     g.world.standUp(p);
+    free(g.world, p);
     const v = p.body.linvel();
     p.body.setLinvel({ x: v.x, y: 25, z: v.z }, true);
     p.jumpLock = 0.4;

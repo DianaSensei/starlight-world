@@ -17,6 +17,8 @@ export interface PanelHost {
   toast(kind: 'good' | 'bad' | 'info', text: string): void;
   pickPart(k: PartKind, slot?: number): void;
   pickPlan(p: Blueprint): void;
+  /** Holds food out for a friend. */
+  feed(k: MatId): void;
   /** Takes the brush in hand. */
   brush(what: Smear): void;
   paint: { get(): number; set(n: number): void };
@@ -109,7 +111,7 @@ export function bagPanel(h: PanelHost): HTMLElement {
       const coat = isBrush(k) ? k : undefined;
       const src = food ? food.text : coat && coat !== 'water' && (n || t.sandbox) ? COATS[coat].text : SOURCE[k] ?? (made ? `${made.food ? 'Bếp' : 'Lò'}: ${(Object.keys(made.in) as MatId[]).map((x) => `${made.in[x]} ${MATS[x].name.toLowerCase()}`).join(' + ')}` : 'Mua, hoặc tự tìm công thức trong lò');
       return el('div.mat', el('div.head', el('span', d.name), el('span.num', num(n))), el('div.src', src),
-        el('div.act', food && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => h.eat(k) }, food.drink ? 'Uống' : 'Ăn'), coat && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => { h.brush(coat); h.close(); } }, coat === 'water' ? 'Rửa' : 'Bôi'), el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 1 }) }, `Mua ${d.price}`), !food && !coat && el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 10 }) }, `Mua 10`), el('button.quiet', { disabled: n < 1, onclick: () => h.send({ c: 'sell', mat: k, n: 5 }) }, 'Bán 5'), sells(k) && (n >= PACK || t.sandbox) && el('button', { title: 'Để chở tới quầy hàng ở đảo khác', onclick: () => h.send({ c: 'crate', mat: k }) }, `Đóng thùng ${PACK}`)));
+        el('div.act', food && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => h.eat(k) }, food.drink ? 'Uống' : 'Ăn'), food && h.m.players.size > 1 && el('button', { disabled: n < 1 && !t.sandbox, onclick: () => { h.feed(k); h.close(); } }, 'Mời bạn'), coat && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => { h.brush(coat); h.close(); } }, coat === 'water' ? 'Rửa' : 'Bôi'), el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 1 }) }, `Mua ${d.price}`), !food && !coat && el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 10 }) }, `Mua 10`), el('button.quiet', { disabled: n < 1, onclick: () => h.send({ c: 'sell', mat: k, n: 5 }) }, 'Bán 5'), sells(k) && (n >= PACK || t.sandbox) && el('button', { title: 'Để chở tới quầy hàng ở đảo khác', onclick: () => h.send({ c: 'crate', mat: k }) }, `Đóng thùng ${PACK}`)));
     }));
   };
   draw(h.m.town!);
@@ -217,6 +219,7 @@ export function helpPanel(h: PanelHost): HTMLElement {
     'Máy bay cần lực đẩy lớn hơn trọng lượng. Mỗi quạt đẩy 125 N, tức nâng khoảng 12,7 kg.',
     'Đảo Băng làm đậu cóng, Đảo Lửa làm đậu lả đi. Ăn uống đúng món thì chịu được.',
     'Xà phòng làm mặt linh kiện trơn tuột, hồ dán làm nó dính. Mở túi (Tab), bấm Bôi. Nước biển rửa trôi cả hai.',
+    'Chơi cùng bạn: ngắm vào bạn rồi bấm E để nhấc lên, chuột trái để ném. Mời ăn, bôi xà phòng hay hồ lên bạn cũng được. Đang bị nhấc thì bấm Space để nhảy xuống. Tay kẹp gắp được cả đậu.',
     'Quầy hàng bán cho khách qua lại: chỗ nóng mua trà đá, chỗ lạnh mua trà nóng, đảo càng xa trả càng cao. Hàng ra đảo xa phải đóng thùng rồi chở. Quầy gắn lên xe thì thành xe bán rong.',
     'Lò phản ứng dùng phản ứng thật. Thử trộn, sai cũng không mất nguyên liệu, chỉ mất nhiên liệu.',
   ];
@@ -226,5 +229,5 @@ export function helpPanel(h: PanelHost): HTMLElement {
 export function endingPanel(h: PanelHost): HTMLElement {
   const s = h.m.town!.stats;
   const stat = (n: number, t: string): HTMLElement => el('div', el('b.num', num(n)), t);
-  return el('div.panel.ending', el('h2', 'Đèn Lớn đã sáng'), el('div.list', { style: { justifyItems: 'center' } }, el('p', { style: { maxWidth: '560px', fontSize: '18px' } }, 'Cả quần đảo thấy ánh đèn từ Đảo Mây. Bão qua rồi, đường đã nối lại, và mọi thứ bạn xây vẫn còn đó.'), el('div.stats', stat(s.delivered, 'món đã giao'), stat(s.placed, 'linh kiện đã đặt'), stat(s.earned, 'Xu kiếm được')), el('p.soft', 'Phố vẫn mở: còn việc vặt mỗi ngày, còn máy chưa ai nghĩ ra.'), el('button.go', { onclick: h.close }, 'Chơi tiếp')));
+  return el('div.panel.ending', el('h2', 'Đèn Lớn đã sáng'), el('div.list', { style: { justifyItems: 'center' } }, el('p', { style: { maxWidth: '560px', fontSize: '18px' } }, 'Cả quần đảo thấy ánh đèn từ Đảo Mây. Bão qua rồi, đường đã nối lại, và mọi thứ bạn xây vẫn còn đó.'), el('div.stats', stat(s.delivered, 'món đã giao'), stat(s.placed, 'linh kiện đã đặt'), stat(s.earned, 'Xu kiếm được'), s.toss ? stat(s.toss, 'mét, cú ném đậu xa nhất') : null), el('p.soft', 'Phố vẫn mở: còn việc vặt mỗi ngày, còn máy chưa ai nghĩ ra.'), el('button.go', { onclick: h.close }, 'Chơi tiếp')));
 }

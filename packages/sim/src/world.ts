@@ -7,6 +7,7 @@ import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, s
 import type { MatId } from './materials';
 import { partDef } from './parts';
 import { stepBody } from './food';
+import { burden, free, putDown } from './friends';
 import { spawnPlayer, stepCarry, stepPlayer, type Player } from './players';
 import { analyse, hangingFrom, type Stress } from './structure';
 import { airTemp, hourAt, MAP, MAP_D, MAP_W, PADS, resourceNodes, SKY, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
@@ -20,6 +21,7 @@ export type WorldEvent =
   | { t: 'puff'; at: Vec; hot: boolean }
   | { t: 'eat'; at: Vec; drink: boolean }
   | { t: 'burst'; at: Vec }
+  | { t: 'toss'; at: Vec }
   | { t: 'sale'; at: Vec; con: number; part: number; mat: MatId; left: number; earned: number; xu: number }
   | { t: 'smear'; at: Vec; mat: MatId }
   | { t: 'break'; at: Vec; n: number; c: number }
@@ -59,6 +61,8 @@ export class World {
   nextId = 1;
   /** Called when a drill or a hand takes material from a node. */
   onMine: (mat: ResourceNode['mat'], n: number) => void = () => {};
+  /** A thrown bean came down this many metres away. */
+  onToss: (p: Player, by: string, m: number) => void = () => {};
   readonly rng = makeRng(20261223);
   private readonly queue: RAPIER.EventQueue;
   private readonly itemBodies = new Map<number, ItemBody>();
@@ -594,12 +598,12 @@ export class World {
     const p = this.players.get(id);
     if (!p) return;
     this.letGo(p);
+    free(this, p);
     this.phys.removeRigidBody(p.body);
     this.players.delete(id);
   }
   carryWeight(p: Player): number {
-    const it = p.carry ? this.items.get(p.carry) : undefined;
-    return it ? cargoDef(it.kind).kg : 0;
+    return burden(this, p);
   }
   /** Puts goods into the hands of a bean. */
   hold(p: Player, id: number): void {
@@ -617,10 +621,12 @@ export class World {
       this.itemBodies.get(it.id)?.collider.setCollisionGroups(GROUPS.item >>> 0);
     }
     p.carry = 0;
+    if (p.lift) putDown(this, p, false);
   }
   sit(p: Player, c: number, part: number): boolean {
     for (const o of this.players.values()) if (o.seat?.c === c && o.seat.p === part) return false;
     this.letGo(p);
+    free(this, p);
     p.seat = { c, p: part };
     p.collider.setSensor(true);
     p.body.setGravityScale(0, true);
@@ -646,6 +652,8 @@ export class World {
   respawn(p: Player): void {
     const at = p.body.translation();
     this.standUp(p);
+    free(this, p);
+    p.flown = undefined;
     const near = [...PADS].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0];
     p.body.setTranslation(v3(near.x + 2, near.h + 1.5, near.z + 7), true);
     p.body.setLinvel(v3(), true);

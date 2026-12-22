@@ -1,5 +1,6 @@
 import { CELL, DIRS } from './grid';
 import { addScaled, clamp, dist, qConj, rotate, scale, sub } from './math';
+import { clasp, clasped, free } from './friends';
 import type { World } from './world';
 
 /** Parts that move goods: clamps, conveyor belts and drills. */
@@ -10,16 +11,22 @@ export function clamps(w: World): void {
       const on = m.con.live && (m.effort.get(p.id) ?? 0) > 0 && m.served > 0.05;
       let holding = 0;
       for (const it of w.items.values()) if (it.fixed && !it.fixed.box && it.fixed.c === m.con.id && it.fixed.p === p.id) holding = it.id;
-      if (holding && !on) {
+      const bean = holding ? undefined : clasped(w, m.con.id, p.id);
+      if (bean) {
+        if (!on) free(w, bean, bean.body.linvel(), 'máy');
+      } else if (holding && !on) {
         w.unfix(holding);
         w.emit({ t: 'drop', at: m.posOf(p) });
       } else if (!holding && on) {
         const at = addScaled(m.posOf(p), m.dirOf(p, DIRS[p.dir]), CELL);
+        let got = false;
         for (const it of w.items.values()) {
           if (it.fixed || it.held || dist(w.itemPos(it.id), at) > 0.42) continue;
           if (w.fix(it.id, m.con.id, p.id, false, Math.abs(m.dirOf(p, DIRS[p.dir]).y) < 0.5 ? 0.12 : 0)) w.emit({ t: 'grab', at });
+          got = true;
           break;
         }
+        if (!got) clasp(w, m.con.id, p.id, at);
       }
     }
 }

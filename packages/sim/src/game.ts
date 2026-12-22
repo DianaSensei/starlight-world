@@ -11,6 +11,7 @@ import { has, MATS, put, type Bag, type MatId } from './materials';
 import { add, dist, v3, type Vec } from './math';
 import { MAX_LEVEL, randomOrder, STORY, type OrderDef } from './orders';
 import { PAINTS, partDef, PARTS, type PartKind } from './parts';
+import { lift, putDown, record, treat } from './friends';
 import { GROUPS } from './machine';
 import type { Player } from './players';
 import { DAY_SECONDS, hourAt, MAP, sunlight } from './terrain';
@@ -32,6 +33,8 @@ export type Command =
   | { c: 'grab'; item: number }
   | { c: 'drop' }
   | { c: 'throw' }
+  | { c: 'lift'; who: number }
+  | { c: 'treat'; who: number; mat: MatId }
   | { c: 'stand' }
   | { c: 'mine'; node: number }
   | { c: 'scoop' }
@@ -72,7 +75,7 @@ export interface TownState {
   orders: { id: string; title: string; who: string; text: string; tip: string; done: number; total: number; to: string; from?: string; xu: number; now?: number; night?: boolean; day?: boolean; story: boolean; items: number[] }[];
   offers: OrderDef[];
   sandbox: boolean;
-  stats: { delivered: number; placed: number; earned: number };
+  stats: { delivered: number; placed: number; earned: number; /** Longest throw of a bean, m. */ toss?: number };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -114,7 +117,7 @@ export class Game {
   active: ActiveOrder[] = [];
   offers: OrderDef[] = [];
   sandbox = false;
-  stats = { delivered: 0, placed: 0, earned: 0 };
+  stats: TownState['stats'] = { delivered: 0, placed: 0, earned: 0 };
   notes: Note[] = [];
   /** Raised whenever the town state changed. */
   changed = true;
@@ -130,6 +133,7 @@ export class Game {
     this.world = new World(R);
     for (const b of BUILDINGS) if (b.half) this.world.addStatic(v3(b.x, b.y + b.half[1], b.z), v3(b.half[0], b.half[1], b.half[2]), b.yaw, b.round);
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
+    this.world.onToss = (p, by, m) => record(this, p, by, m);
     this.fillOffers();
   }
 
@@ -268,7 +272,7 @@ export class Game {
       case 'grab': {
         const it = w.items.get(cmd.item);
         if (!it || pl.seat) return;
-        if (pl.carry) w.letGo(pl);
+        w.letGo(pl);
         if (it.broken) return 'Món này vỡ rồi. Mở sổ đơn (J) để gọi hàng mới.';
         if (!this.near(pl, w.itemPos(it.id), 4)) return 'Xa quá, lại gần hơn.';
         const kg = cargoDef(it.kind).kg;
@@ -279,13 +283,19 @@ export class Game {
         w.emit({ t: 'grab', at: w.itemPos(it.id) });
         return;
       }
+      case 'lift':
+        return lift(w, pl, cmd.who);
+      case 'treat':
+        return treat(this, pl, cmd.who, cmd.mat);
       case 'drop':
+        if (pl.lift) return putDown(w, pl, false);
         if (pl.carry) {
           w.emit({ t: 'drop', at: w.itemPos(pl.carry) });
           w.letGo(pl);
         }
         return;
       case 'throw': {
+        if (pl.lift) return putDown(w, pl, true);
         const body = pl.carry ? w.itemBody(pl.carry) : undefined;
         if (!body) return;
         const kg = body.mass();
@@ -563,6 +573,12 @@ export class Game {
     if (!this.near(pl, at, 5)) return 'Xa quá, lại gần hơn.';
     switch (part.kind) {
       case 'seat':
+        if (pl.lift) {
+          const b = w.players.get(pl.lift)!;
+          if (!w.sit(b, con.id, part.id)) return 'Ghế này có người rồi.';
+          return this.note(b.id, 'info', `${pl.name} đặt bạn vào ghế. Bấm E để đứng dậy.`);
+        }
+        if (pl.by) return 'Đang bị nhấc. Bấm Space để nhảy xuống.';
         if (!w.sit(pl, con.id, part.id)) return 'Ghế này có người rồi.';
         if (!con.live) w.setLive(con, true);
         return;

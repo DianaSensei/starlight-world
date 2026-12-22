@@ -177,6 +177,7 @@ export class App {
     pickPart: (k, slot) => this.takePart(k, slot),
     eat: (k) => this.eat(k),
     pickPlan: (p) => this.hands.setTool({ t: 'stamp', plan: p, name: p.name }),
+    feed: (mat) => this.hands.setTool({ t: 'feed', mat }),
     brush: (what) => this.hands.setTool({ t: 'brush', what }),
     paint: { get: () => this.hands.paint, set: (n) => (this.hands.paint = n) },
     aimed: () => this.hands.nearestMachine(7, () => true),
@@ -267,6 +268,7 @@ export class App {
       case 'KeyH': return this.open('help');
       case 'KeyE': return this.use();
       case 'KeyR': {
+        if (h.tool.t === 'brush' && h.tool.what !== 'paint') return this.cmd({ c: 'treat', who: this.mirror.you, mat: h.tool.what });
         const s = h.turn(e.shiftKey);
         if (s) this.hud.note({ kind: 'info', text: s });
         return;
@@ -321,7 +323,7 @@ export class App {
   private leftClick(): void {
     const me = this.mirror.players.get(this.mirror.you);
     if (this.hands.building) this.hands.click(false, this.time);
-    else if (me?.carry) this.cmd({ c: 'throw' });
+    else if (me?.carry || me?.lifting) this.cmd({ c: 'throw' });
     else this.use();
   }
   private use(): void {

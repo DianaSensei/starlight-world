@@ -14,6 +14,7 @@ export * from './presets';
 export * from './chem';
 export * from './food';
 export * from './coat';
+export * from './friends';
 export * from './trade';
 export * from './town';
 export * from './orders';

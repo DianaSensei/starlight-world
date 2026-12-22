@@ -99,6 +99,11 @@ export interface PlayerView {
   freezing: boolean;
   hot: boolean;
   spicy: boolean;
+  soapy: boolean;
+  sticky: boolean;
+  /** Something holds this bean up, or it holds a friend up itself. */
+  held: boolean;
+  lifting: boolean;
   carry: number;
   emote: number;
   emoteAt: number;
@@ -196,6 +201,10 @@ export class Mirror {
           v.freezing = (p[6] & 8) > 0;
           v.hot = (p[6] & 16) > 0;
           v.spicy = (p[6] & 32) > 0;
+          v.soapy = (p[6] & 64) > 0;
+          v.sticky = (p[6] & 128) > 0;
+          v.held = (p[6] & 256) > 0;
+          v.lifting = (p[6] & 512) > 0;
           v.carry = p[7];
           v.emote = p[8];
           v.emoteAt = p[9];
@@ -246,7 +255,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, carry: 0, emote: 0, emoteAt: -99 };
+      v = { id, name: '', color: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, carry: 0, emote: 0, emoteAt: -99 };
       this.players.set(id, v);
     }
     return v;

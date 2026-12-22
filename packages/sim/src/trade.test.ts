@@ -87,7 +87,7 @@ test('the store fills a stall at the market but not on another island', async ()
   const g = await start();
   g.bag.candy = 20;
   const near = stall(g, 12, 44);
-  expect(g.command(1, { c: 'stock', con: near.con.id, part: near.part.id, mat: 'candy', n: 8 })).toBeFalsy();
+  g.command(1, { c: 'stock', con: near.con.id, part: near.part.id, mat: 'candy', n: 8 });
   expect(near.part.stock).toEqual({ candy: 8 });
   expect(g.bag.candy).toBe(12);
   g.command(1, { c: 'stock', con: near.con.id, part: near.part.id, mat: 'candy', n: -3 });

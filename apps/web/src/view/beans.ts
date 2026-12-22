@@ -13,6 +13,8 @@ export interface BeanPose {
   swim?: boolean;
   seated?: boolean;
   carry?: boolean;
+  /** Both hands up under a friend. */
+  lifting?: boolean;
   pitch?: number;
   color: number;
   hat?: string;
@@ -71,7 +73,11 @@ export function drawBean(b: Batches, p: BeanPose): void {
     let hx = side * 0.31;
     let hy = -0.02 + Math.sin(t * 2.2) * 0.01;
     let hz = -Math.sin(ph) * 0.16 * walk + 0.03;
-    if (p.carry) {
+    if (p.lifting) {
+      hx = side * 0.2;
+      hy = 0.46;
+      hz = 0.02;
+    } else if (p.carry) {
       hx = side * 0.2;
       hy = 0.02 + (p.pitch ?? 0) * 0.3;
       hz = 0.34;

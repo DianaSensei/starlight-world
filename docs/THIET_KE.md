@@ -67,6 +67,16 @@ Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đ
 
 Đậu đẩy hàng bằng chân với lực tối đa 260 N và không vượt quá độ bám dưới chân, nên đứng trên sàn trơn thì đẩy cũng yếu đi.
 
+## Chơi cùng bạn
+
+- **Nhấc và ném**: ngắm bạn, bấm E để nhấc lên đầu, chuột trái để ném. Đậu bị ném bay theo trọng lực thật; phố giữ kỷ lục ném xa. Ăn cơm nắm thì ném mạnh hơn. Đậu chồng được thành tháp.
+- **Không ai bị giữ ép**: đang bị nhấc thì bấm Space là nhảy ra.
+- **Máy cũng chơi được**: tay kẹp gắp cả đậu, nên cẩu bốc được người, mâm xoay gắn tay kẹp thành máy ném đậu và được tính kỷ lục.
+- **Đặt vào ghế**: đang nhấc bạn mà bấm E vào ghế lái thì bạn ngồi vào đó.
+- **Mời ăn, bôi, rửa**: món ăn, xà phòng, hồ dán, nước ngọt đều dùng được lên bạn hoặc lên chính mình (phím R). Đậu dính xà phòng thì trượt chân và không ai ôm nổi; đậu dính hồ thì đi chậm nhưng không trượt trên băng. Tác dụng 25 giây, xuống biển là trôi.
+
+Luật nằm ở `packages/sim/src/friends.ts`.
+
 ## Buôn bán: quầy hàng của người chơi
 
 Bán thẳng ở sạp chỉ được 50% giá. Muốn lời thì tự mở **quầy hàng**: xây ở đâu cũng được, gắn lên xe thì thành xe bán rong (có sẵn bản vẽ).

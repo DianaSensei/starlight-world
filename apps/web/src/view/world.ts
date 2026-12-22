@@ -144,6 +144,11 @@ export class WorldView {
 
   /** Frosty breath, sweat, or fire, so friends can see how a bean is doing. */
   private breath(p: PlayerView, dt: number): void {
+    if ((p.soapy || p.sticky) && Math.random() < dt * 9) {
+      const o = v3(p.track.p.x + (Math.random() - 0.5) * 0.6, p.track.p.y - 0.4 + Math.random() * 0.7, p.track.p.z + (Math.random() - 0.5) * 0.6);
+      if (p.soapy) this.fx.add({ model: 'fx_bubble', p: o, v: v3((Math.random() - 0.5) * 0.5, 0.3, (Math.random() - 0.5) * 0.5), size: 0.05 + Math.random() * 0.06, paint: 0, life: 1.6, g: -0.2 });
+      else this.fx.add({ p: v3(o.x, p.track.p.y - 0.55, o.z), v: v3(), size: 0.07, paint: 9, life: 1.4, drag: 9 });
+    }
     if ((!p.freezing && !p.hot && !p.spicy) || Math.random() > dt * (p.spicy ? 22 : 7)) return;
     const at = p.track.p;
     const f = v3(Math.sin(p.faceNow), 0, Math.cos(p.faceNow));
@@ -166,7 +171,7 @@ export class WorldView {
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you && hideMe) continue;
       const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
-      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim, seated: p.seated, carry: p.carry > 0, pitch: p.pitch, color: p.color, hat: hatOf(p.color), emote, time: time + p.id, vy: p.seated ? 0 : w.vy, glow: 0.85 });
+      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, lifting: p.lifting, seated: p.seated, carry: p.carry > 0, pitch: p.pitch, color: p.color, hat: hatOf(p.color), emote, time: time + p.id, vy: p.seated ? 0 : w.vy, glow: 0.85 });
       if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
     }
@@ -282,6 +287,9 @@ export class WorldView {
           break;
         case 'sale':
           this.shoppers.add(m, e.con, e.part, e.mat, e.xu, eye);
+          break;
+        case 'toss':
+          fx.puff(e.at, 9, 2, 9, 0.09, 0.5);
           break;
         case 'wire':
           fx.sparks(e.at, 12, 2, 7, 0.4, 2);

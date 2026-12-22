@@ -7,7 +7,7 @@ export const PROTOCOL = 1;
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
 /** Loose item: id, position, rotation, temperature, flags (1 broken, 2 boxed). */
 export type ItemRow = [id: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, temp: number, flags: number];
-/** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated, 8 freezing, 16 too hot, 32 spicy), carried item, emote, emote time. */
+/** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated, 8 freezing, 16 too hot, 32 spicy, 64 soapy, 128 sticky, 256 held up, 512 holds a friend), carried item, emote, emote time. */
 export type PlayerRow = [id: number, x: number, y: number, z: number, face: number, pitch: number, flags: number, carry: number, emote: number, emoteAt: number];
 /** Working machine: id, share of power served, stored Wh, demand W, supply W, then part id and effort pairs. */
 export type GaugeRow = [c: number, served: number, stored: number, demand: number, supply: number, ...efforts: number[]];
