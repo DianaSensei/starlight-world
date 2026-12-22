@@ -26,7 +26,7 @@ export function settingsRows(h: Pick<MenuHost, 'settings' | 'apply'>): HTMLEleme
     fill(tiers, ...(Object.keys(TIERS) as Tier[]).map((t) => el(`button${s.tier === t ? '.on' : ''}`, { onclick: () => { s.tier = t; h.apply(); note.textContent = t === first ? '' : 'Tải lại trang để áp dụng.'; draw(); } }, TIERS[t].name)));
   };
   draw();
-  return el('div.set', el('span', 'Hình ảnh'), el('div', tiers, note), ...range('Độ nhạy chuột', 'mouse', 0.2, 3), ...range('Nhạc', 'music', 0, 1), ...range('Âm thanh', 'sound', 0, 1));
+  return el('div.set', el('span', 'Hình ảnh'), el('div', tiers, note), ...range('Độ nhạy nhìn', 'mouse', 0.2, 3), ...range('Nhạc', 'music', 0, 1), ...range('Âm thanh', 'sound', 0, 1));
 }
 
 export function startMenu(h: MenuHost): HTMLElement {
@@ -63,10 +63,12 @@ export interface PauseHost extends Pick<MenuHost, 'settings' | 'apply'> {
   setSandbox(on: boolean): void;
   unstick(): void;
   leave(): void;
+  /** Things that have no button of their own while playing with fingers. */
+  more: [name: string, run: () => void][];
 }
 export function pausePanel(h: PauseHost): HTMLElement {
   return el('div.panel', { style: { width: 'min(560px, calc(100vw - 48px))' } }, el('header', el('h2', h.online ? 'Phố vẫn đang chạy' : 'Tạm dừng'), el('button.go', { onclick: h.resume }, 'Chơi tiếp')),
-    el('div.list.scroll', { style: { gap: '18px' } }, settingsRows(h),
+    el('div.list.scroll', { style: { gap: '18px' } }, h.more.length > 0 && el('div.tabs', ...h.more.map(([n, run]) => el('button', { onclick: run }, n))), settingsRows(h),
       el('div.card', el('div.foot', el('div', el('h3', 'Chế độ sáng tạo'), el('p.soft', 'Linh kiện miễn phí và mở hết, để thử nghiệm thoải mái.')), el('button', { onclick: () => { h.setSandbox(!h.sandbox); h.resume(); } }, h.sandbox ? 'Tắt' : 'Bật'))),
       el('div.foot', { style: { display: 'flex', gap: '8px' } }, el('button', { onclick: () => { h.unstick(); h.resume(); } }, 'Kẹt? Về chỗ đất phẳng'), el('button', { onclick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) }, 'Toàn màn hình'), el('button.quiet', { onclick: h.leave }, 'Về màn hình đầu'))));
 }

@@ -1,0 +1,114 @@
+import { el, fill, kbd, show } from '../ui/dom';
+import type { Keys } from './keys';
+
+/** Keys shown in tips, and the key they stand for. */
+const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', F: 'KeyF', X: 'KeyX', Z: 'KeyZ', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
+const MENU: [code: string, key: string, name: string][] = [['KeyQ', 'Q', 'Linh kiện'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Đơn'], ['KeyX', 'X', 'Dây'], ['Escape', '', 'Dừng']];
+/** A quick tap still holds the key this long, ms, so the game sees it. */
+const TAP = 90;
+/** How far the thumb moves for a full step, px. */
+const THROW = 52;
+
+/** Thumbs instead of keys: a stick on the left, looking on the right, and a button for every hint on screen. */
+export class Touch {
+  readonly root = el('div.pads', { hidden: true });
+  private readonly knob = el('i');
+  private readonly ring = el('div.stick', { hidden: true }, this.knob);
+  private readonly acts = el('div.acts');
+  private stick: { id: number; x: number; y: number } | null = null;
+  private eye: { id: number; x: number; y: number } | null = null;
+  private readonly down = new Map<number, () => void>();
+  private actKey = '';
+
+  constructor(private readonly keys: Keys) {
+    const walk = el('div.walk', { onpointerdown: (e: PointerEvent) => this.grip(e) });
+    const look = el('div.look', { onpointerdown: (e: PointerEvent) => {
+      this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    } });
+    this.root.append(look, walk, this.ring, el('div.menu-pads', ...MENU.map(([code, key, name]) => this.button(key, name, () => this.keys.press(code)))), this.acts);
+    // No click follows a touch here, or it would land on the panel that just opened.
+    this.root.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    window.addEventListener('pointermove', (e) => this.move(e));
+    for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => this.up(e as PointerEvent));
+  }
+
+  private grip(e: PointerEvent): void {
+    this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    this.ring.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    this.knob.style.transform = '';
+    show(this.ring, true);
+  }
+  private move(e: PointerEvent): void {
+    if (this.eye?.id === e.pointerId) {
+      this.keys.dx += (e.clientX - this.eye.x) * 2.3;
+      this.keys.dy += (e.clientY - this.eye.y) * 2.3;
+      this.eye.x = e.clientX;
+      this.eye.y = e.clientY;
+    } else if (this.stick?.id === e.pointerId) {
+      const x = (e.clientX - this.stick.x) / THROW;
+      const y = (e.clientY - this.stick.y) / THROW;
+      const l = Math.max(1, Math.hypot(x, y));
+      this.keys.stick.x = Math.abs(x) < 0.14 ? 0 : x / l;
+      this.keys.stick.y = Math.abs(y) < 0.14 ? 0 : -y / l;
+      this.knob.style.transform = `translate(${(x / l) * THROW}px, ${(y / l) * THROW}px)`;
+    }
+  }
+  private up(e: PointerEvent): void {
+    this.down.get(e.pointerId)?.();
+    this.down.delete(e.pointerId);
+    if (this.eye?.id === e.pointerId) this.eye = null;
+    if (this.stick?.id === e.pointerId) this.drop();
+  }
+  private drop(): void {
+    this.stick = null;
+    this.keys.stick.x = this.keys.stick.y = 0;
+    show(this.ring, false);
+  }
+
+  /** `press` runs at once and returns what to do when the thumb lifts. */
+  private button(key: string, name: string, press: () => (() => void) | void, cls = ''): HTMLElement {
+    return el(`button${cls}`, { onpointerdown: (e: PointerEvent) => {
+      e.preventDefault();
+      const end = press();
+      const t = performance.now();
+      if (end) this.down.set(e.pointerId, () => void setTimeout(end, Math.max(0, TAP - (performance.now() - t))));
+    } }, key && kbd(key), name);
+  }
+  private forKey(key: string, name: string, cls: string): HTMLElement[] {
+    const { keys } = this;
+    if (key === 'Lăn chuột') return [this.button('', 'Nâng', () => void (keys.wheel -= 1)), this.button('', 'Hạ', () => void (keys.wheel += 1))];
+    if (key === 'Chuột trái' || key === 'Giữ chuột trái') return [this.button('', name, () => {
+      keys.left = true;
+      keys.onLeft();
+      return () => (keys.left = false);
+    }, cls)];
+    if (key === 'Chuột phải') return [this.button('', name, () => keys.onRight())];
+    const shift = key.startsWith('Shift ');
+    const code = CODES[shift ? key.slice(6) : key] ?? '';
+    return code ? [this.button(shift ? '' : key.replace('Giữ ', ''), name, () => {
+      keys.press(code, shift);
+      return () => keys.down.delete(code);
+    }, cls)] : [];
+  }
+
+  frame(on: boolean, hints: readonly [string, string][], seated: boolean): void {
+    show(this.root, on);
+    if (!on) {
+      if (this.stick) this.drop();
+      this.eye = null;
+      return;
+    }
+    const list: readonly [string, string][] = seated ? [['E', 'Rời ghế']] : hints;
+    const key = JSON.stringify([seated, list]);
+    if (key === this.actKey) return;
+    this.actKey = key;
+    // A button that goes away can no longer be let go of.
+    for (const end of this.down.values()) end();
+    this.down.clear();
+    const hold = (name: string, code: string): HTMLElement => this.button('', name, () => {
+      this.keys.press(code);
+      return () => this.keys.down.delete(code);
+    }, '.jump');
+    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', seated && hold('Xuống', 'KeyC'), hold(seated ? 'Lên' : 'Nhảy', 'Space')));
+  }
+}

@@ -15,17 +15,20 @@ interface Tag {
 }
 
 /** What the driver should know most right now. */
-function hint(c: ConView): string {
+function hint(c: ConView, touch: boolean): string {
   if (c.served < 0.95 && c.demand > 5) return `Thiếu điện, chỉ đủ ${Math.round(c.served * 100)}%`;
   const props = c.parts.filter((p) => p.kind === 'prop');
   const other = c.parts.some((p) => p.kind === 'motor' || p.kind === 'fan' || p.kind === 'rocket');
   if (props.length && !other && props.every((p) => partPose(c, p).p.y > 0.1)) return 'Chân vịt chưa chạm nước nên chưa đẩy được. Dựng thuyền ngay trên mặt nước.';
+  if (touch) return 'Cần trái để lái, giữ Lên hoặc Xuống để bay, kích máy';
   return 'W A S D lái, Space lên hoặc kích, C xuống, E rời ghế';
 }
 
 /** Everything drawn over the picture while playing. */
 export class Hud {
   readonly root = el('div.hud');
+  /** A quick slot was tapped. */
+  onSlot: (i: number) => void = () => {};
   private readonly orders = el('div.orders');
   private readonly coachBox = el('div.coach', { hidden: true });
   private readonly body = el('div.row.body');
@@ -116,7 +119,7 @@ export class Hud {
     this.barKey = key;
     fill(this.bar, ...slots.map((k, i) => {
       const on = tool.t === 'part' && tool.kind === k;
-      return el(`div.slot${on ? '.on' : ''}`, el('span.n', String(i + 1)), k && icon(k), k && can[i] >= 0 && el(`span.c.num${can[i] ? '' : '.zero'}`, String(can[i])));
+      return el(`div.slot${on ? '.on' : ''}`, { onpointerdown: () => this.onSlot(i) }, el('span.n', String(i + 1)), k && icon(k), k && can[i] >= 0 && el(`span.c.num${can[i] ? '' : '.zero'}`, String(can[i])));
     }), tool.t === 'wire' && el('div.slot.tool.on', 'Dây'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'), tool.t === 'feed' && el('div.slot.tool.on', 'Mời'), tool.t === 'brush' && el('div.slot.tool.on', { soap: 'Xà phòng', glue: 'Hồ', water: 'Rửa', paint: 'Cọ' }[tool.what]));
   }
 
@@ -158,7 +161,7 @@ export class Hud {
     this.g.fill.style.transform = `scaleX(${share.toFixed(3)})`;
     this.g.fill.classList.toggle('low', share < 0.2);
     text(this.g.power, cap ? `Pin ${num(c.stored)}/${num(cap)} Wh, đang dùng ${num(c.demand)} W` : `Dùng ${num(c.demand)} W, có ${num(c.supply)} W`);
-    text(this.g.help, hint(c));
+    text(this.g.help, hint(c, this.root.classList.contains('touch')));
   }
 
   private drawTags(m: Mirror, cam: Camera, me: Vec, dt: number): void {

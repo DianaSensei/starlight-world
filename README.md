@@ -13,6 +13,7 @@ The game text is Vietnamese; code and commits are English.
 - Your own stalls: townsfolk buy what the weather and the hour make them want, distant islands pay more, and goods for them have to be crated and carried there. Put the stall on wheels and it is a food cart.
 - 12 story orders, endless side orders, a sandbox, 14 ready-made drawings, and share codes for your own.
 - Beans can lift, stack, throw, feed, soap and glue each other, and a clamp on a machine can pick a bean up too. The town keeps the record for the longest throw.
+- Keyboard and mouse, or fingers: on a phone or tablet a thumb stick, a look area and buttons for whatever is in reach replace the keys.
 - Play alone in the browser, or up to 8 people in one town over WebSocket.
 
 ## Run it
