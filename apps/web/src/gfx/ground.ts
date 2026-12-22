@@ -1,0 +1,114 @@
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import type { Scene } from '@babylonjs/core/scene';
+import { breathe, type Air } from './air';
+import { LAYER, TILE, type Surfaces } from './bake';
+import { NOISE, SURFACES, SurfacePlugin } from './material';
+
+/** Colour of meadow at world point `w`; the lawn and the ground below it share this. */
+export const GRASS = `
+vec4 na=wide(textureLod(surfA,vec3(w.xz*.0137+.31,${LAYER.noise}.),0.));vec4 nb=wide(textureLod(surfA,vec3(w.zx*vec2(.061,-.061)+.17,${LAYER.noise}.),0.));
+float n1=na.r*.7+nb.g*.3;float n2=nb.r*.6+nb.b*.4;
+vec3 grass=mix(vec3(.085,.205,.075),vec3(.215,.345,.115),n1*.8+n2*.3);grass=mix(grass,vec3(.33,.38,.15),sst(.6,.82,n1+.25*n2-.1)*.5);`;
+/** The baked noise keeps near its middle; this spreads it over 0..1. */
+export const WIDE = 'float sst(float a,float b,float x){return smoothstep(a,b,x);}vec4 wide(vec4 v){return clamp((v-.5)*vec4(2.1,2.1,2.4,1.)+.5,0.,1.);}';
+
+const lay = (layer: keyof typeof LAYER, k: string, tint: string, bump: number, p = 'g', d = 'gx,gy', u = 'vec3(1.,0.,0.)', v = 'vec3(0.,0.,1.)'): string =>
+  `lay(${LAYER[layer]}.,${k},${p},${d},${TILE[LAYER[layer]].toFixed(1)},${bump.toFixed(2)},${tint},${u},${v});`;
+
+/** Ground made of baked tiles that push through each other by height, mixed by altitude, slope, climate and paths. */
+class LandPlugin extends SurfacePlugin {
+  time = 0;
+  constructor(m: PBRMaterial, surf: Surfaces) {
+    super(m, 'Land', surf);
+    this._enable(true);
+  }
+  getClassName(): string {
+    return 'LandPlugin';
+  }
+  getUniforms(): { ubo: { name: string; size: number; type: string }[]; fragment: string } {
+    return { ubo: [{ name: 'landEnv', size: 4, type: 'vec4' }], fragment: 'uniform vec4 landEnv;' };
+  }
+  bindForSubMesh(u: UniformBuffer): void {
+    super.bindForSubMesh(u);
+    u.updateFloat4('landEnv', this.time, 0, 0, 0);
+  }
+  getCustomCode(type: string): Record<string, string> | null {
+    if (type === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: 'varying vec3 vW;varying vec3 vN;', CUSTOM_VERTEX_MAIN_END: 'vW=position;vN=normal;' };
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `varying vec3 vW;varying vec3 vN;${NOISE}${SURFACES}
+vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;
+${WIDE}
+void lay(float l,float k,vec2 p,vec2 dx,vec2 dy,float tile,float bump,vec3 tint,vec3 U,vec3 V){if(k<.004)return;
+vec4 a=textureGrad(surfA,vec3(p/tile,l),dx/tile,dy/tile);vec4 b=textureGrad(surfB,vec3(p/tile,l),dx/tile,dy/tile);if(l>4.5&&l<5.5)gAsh=a.a;
+k=smoothstep(.26,.74,k+(a.a-gH)*2.6*k*(1.-k));vec2 s=b.xy*2.-1.;gC=mix(gC,a.rgb*a.rgb*tint,k);gS=mix(gS,(U*s.x+V*s.y)*bump,k);gH=mix(gH,a.a,k);gR=mix(gR,b.z,k);}
+float disc(vec2 p,vec2 c,float r,float w){return 1.-sst(r-w,r+w,length(p-c));}
+/** Stones of a pavement: x distance to the joint, y a number for the stone, zw which way its edge leans. */
+vec4 rings(vec2 d){float r=length(d);vec2 R=d/max(r,1e-3);vec2 T=vec2(-R.y,R.x);float k=floor(r/1.15);float n=max(6.,floor(k*5.2));float u=atan(d.y,d.x)/6.28318*n+k*.5;float a=fract(r/1.15);float b=fract(u);float er=min(a,1.-a)*1.15;float es=min(b,1.-b)*r*6.28318/n;
+return vec4(min(er,es),kh(vec3(mod(floor(u),n),k,3.)),er<es?R*(a<.5?-1.:1.):T*(b<.5?-1.:1.));}
+vec4 slabs(vec2 p){vec2 c=floor(p/2.);vec2 f=p-c*2.;float h=kh(vec3(c,7.));vec2 z=h<.4?vec2(2.):h<.6?vec2(1.,2.):h<.8?vec2(2.,1.):vec2(1.);vec2 i=floor(f/z);vec2 q=f-i*z;vec2 e=min(q,z-q);
+return vec4(min(e.x,e.y),kh(vec3(c*2.+i,5.)),e.x<e.y?vec2(q.x<z.x*.5?-1.:1.,0.):vec2(0.,q.y<z.y*.5?-1.:1.));}
+void pave(vec4 s,float k,vec2 g,vec2 gx,vec2 gy,vec3 col,vec3 joint,float wide){if(k<.004)return;float fw=length(gx)+length(gy);vec2 p=g+floor(s.y*64.)*vec2(.37,.61);
+vec4 a=textureGrad(surfA,vec3(p/2.,${LAYER.stone}.),gx/2.,gy/2.);vec4 b=textureGrad(surfB,vec3(p/2.,${LAYER.stone}.),gx/2.,gy/2.);
+float j=clamp((s.x-wide)/max(.022,fw)+.5,0.,1.);float far=sst(.12,.5,fw);j=mix(j,.92,far);float lip=(1.-sst(wide,wide+.075,s.x))*(1.-far);
+vec3 c=a.rgb*a.rgb*1.35*col*(.8+.36*s.y);c*=1.+.22*lip;c=mix(joint*(.7+.6*a.a),c,j);vec2 e=mix(vec2(0.),(b.xy*2.-1.)*.5,j)+s.zw*lip*.55*j;
+gC=mix(gC,c,k);gS=mix(gS,vec3(e.x,0.,e.y),k);gR=mix(gR,mix(.95,b.z-.2+.12*s.y,j),k);gH=mix(gH,j*.6,k);gO=mix(gO,mix(.62,1.,sst(-.02,.05,s.x-wide)),k*(1.-far));}`,
+      CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
+vec3 w=vW;vec2 g=w.xz;vec3 wx=dFdx(w);vec3 wy=dFdy(w);vec2 gx=wx.xz;vec2 gy=wy.xz;vec3 N0=normalize(vN);float up=N0.y;
+${GRASS}
+vec4 nc=wide(texture(surfA,vec3(g.yx*.27+.7,${LAYER.noise}.)));float n3=nc.b;gN=n3;float n4=na.g;
+float cold=sst(66.,40.,length(g-vec2(-104.,-96.))+n3*3.);float hot=sst(64.,42.,length(g-vec2(130.,-74.))+n3*3.);float dry=sst(46.,30.,length(g-vec2(128.,72.))+n3*4.);
+float damp=sst(.55,.12,w.y+n2*.16);
+${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}
+float gr=sst(.8,1.75,w.y+n2*.8-.4)*(1.-dry*.93)*(1.-sst(.05,.6,cold))*(1.-sst(.05,.6,hot));
+if(gr>.003){vec3 tn=grass/vec3(.135,.25,.055);mat2 r2=mat2(.8,.6,-.6,.8);float sw=sst(.35,.65,nb.a*1.2-.2);
+${lay('grass', 'gr', 'tn', 0.62)}
+if(sw>.01){vec3 c0=gC;vec3 s0=gS;float h0=gH;${lay('grass', 'gr', 'tn', 0.62, '(r2*g*.83+.37)', 'r2*gx*.83,r2*gy*.83', 'vec3(.8,0.,-.6)', 'vec3(.6,0.,.8)')}gC=mix(c0,gC,sw);gS=mix(s0,gS,sw);gH=mix(h0,gH,sw);}
+float bald=sst(.68,.9,na.b+n3*.12)*.62*gr;${lay('dirt', 'bald', 'vec3(.92)', 0.6)}}
+float sn=cold*sst(.3,1.1,w.y+n2*.5);${lay('snow', 'sn', 'vec3(.80,.85,.93)', 1.5)}
+float as=hot*sst(.2,1.,w.y+n2*.4);${lay('ash', 'as', 'vec3(1.05,.92,.88)', 0.8)}
+float cl=sst(.87,.70,up+(n3-.5)*.1)*(1.-cold*.35)*step(.15,w.y+n2*.3);
+if(cl>.003){vec2 an=abs(N0.xz);float zx=sst(-.12,.12,an.x-an.y);vec3 rk=mix(mix(vec3(.88,.86,.86),vec3(1.12,1.06,.98),n1),vec3(.42,.34,.34),hot);rk=mix(rk,rk*vec3(.62,.86,.5),sst(.45,.75,n1)*sst(.5,.85,up)*(1.-hot)*(1.-cold));
+vec2 pz=w.xy;vec2 px=w.zy;
+${lay('rock', 'cl', 'rk', 0.95, 'pz', 'wx.xy,wy.xy', 'vec3(1.,0.,0.)', 'vec3(0.,1.,0.)')}
+if(zx>.01){vec3 c0=gC;vec3 s0=gS;${lay('rock', 'cl', 'rk', 0.95, 'px', 'wx.zy,wy.zy', 'vec3(0.,0.,1.)', 'vec3(0.,1.,0.)')}gC=mix(c0,gC,zx);gS=mix(s0,gS,zx);}}
+float wob=(nc.r-.5)*.55+(n3-.5)*.2;
+float road=(1.-sst(1.7,2.35,abs(g.x-22.-2.*sin(g.y*.08))+wob*.7))*sst(-62.,-58.,g.y)*sst(15.,12.,g.y);
+road=max(road,(1.-sst(1.6,2.25,abs(g.y-40.)+wob*.7))*sst(-54.,-51.,g.x)*(1.-sst(-10.,-8.,g.x)));
+road*=sst(2.4,2.9,w.y);${lay('dirt', 'road', 'vec3(1.06,1.02,.98)', 0.75)}
+if(w.y>2.6&&up>.8){float mk=1.-sst(25.4,25.55,length(g-vec2(14.,38.)));
+if(mk>.004){vec2 d=g-vec2(14.,38.);vec4 s=rings(d);float k=floor(length(d)/1.15);vec3 col=vec3(.52,.455,.40);col=mix(col,vec3(.46,.25,.19),step(abs(k-21.),.1)+step(abs(k-7.),.1));col=mix(col,vec3(.25,.36,.37),step(abs(k-14.),.1)*step(.5,fract(s.y*7.))+step(abs(k-3.),.1));
+pave(s,mk,g,gx,gy,col,vec3(.13,.115,.095),.02);}
+float hm=1.-sst(-.12,.12,length(g-vec2(-72.,40.))-20.5+wob*.5);
+if(hm>.004){vec4 s=slabs(g);float moss=sst(.52,.72,nb.b+.12*n3);pave(s,hm,g,gx,gy,mix(vec3(.50,.43,.34),vec3(.47,.385,.30),n1),mix(vec3(.17,.15,.10),vec3(.10,.17,.05),moss),.024);}}
+float hp=1.-sst(13.4,13.6,length(g-vec2(24.,-62.))+wob*.2);hp*=sst(23.,23.8,w.y);
+if(hp>.004)pave(rings(g-vec2(24.,-62.)),hp,g,gx,gy,vec3(.50,.46,.42),vec3(.13,.13,.11),.02);
+gC*=.88+.24*n4;gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp);
+gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));
+if(w.y<-.05&&w.y>-5.){float ca=wide(texture(surfA,vec3(g*.16+landEnv.x*.011,${LAYER.noise}.))).g;float cb=wide(texture(surfA,vec3(g*.16-landEnv.x*.013+.5,${LAYER.noise}.))).g;gC*=1.+1.2*pow(1.-abs(ca-cb),12.)*sst(-.05,-.5,w.y)*sst(-5.,-1.,w.y);}
+surfaceAlbedo=gC;`,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: 'normalW=normalize(normalW+gS);',
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness.g=clamp(gR,.2,1.);',
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+float ao=gO*mix(1.,.62+.6*gH,.6);finalIrradiance*=ao;finalAmbient*=ao;
+float lr=length(vW.xz-vec2(146.,-86.));if(lr<60.&&vW.y>1.){float pul=.85+.15*sin(landEnv.x*.7+vW.x*.2);
+vec2 ld=vW.xz-vec2(146.,-86.);float la=atan(ld.y,ld.x)*.796+.55*(kn(vec3(lr*.16,3.,1.))-.5)+.22*(kn(vec3(lr*.5,7.,2.))-.5);float lk=floor(la+.5);float riv=abs(la-lk)*lr*(.105+.05*kh(vec3(lk,2.,5.)))+.1*step(.8,kh(vec3(lk+9.,4.,1.)));float reach=26.+18.*kh(vec3(lk,1.,1.));float run=sst(.15,.09,riv+.07*(gN-.5))*sst(reach,reach-7.,lr);float near=sst(.62,.1,riv)*sst(reach+6.,reach-9.,lr);
+float crack=sst(.30,.05,gAsh);float pool=sst(8.2,6.4,lr+gN);float q=kn(vec3(vW.xz*.55+landEnv.x*.05,landEnv.x*.12));
+finalEmissive+=(vec3(1.7,.34,.04)*crack*near*1.5+mix(vec3(1.5,.24,.02),vec3(3.6,1.35,.2),q)*max(run*mix(.35,1.,crack),pool))*pul;}`,
+    };
+  }
+}
+export interface LandMaterial {
+  mat: PBRMaterial;
+  set(time: number): void;
+}
+export function landMaterial(scene: Scene, air: Air, surf: Surfaces): LandMaterial {
+  const m = new PBRMaterial('land', scene);
+  m.metallic = 0;
+  m.roughness = 0.94;
+  m.specularIntensity = 0.5;
+  m.maxSimultaneousLights = 2;
+  const p = new LandPlugin(m, surf);
+  breathe(m, air, 'gO');
+  return { mat: m, set: (time) => void (p.time = time) };
+}

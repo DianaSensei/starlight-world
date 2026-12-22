@@ -4,7 +4,8 @@ import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
 import type { Lawn } from '../gfx/lawn';
-import type { LampSpot, Stage } from '../gfx/stage';
+import type { LampSpot } from '../gfx/air';
+import type { Stage } from '../gfx/stage';
 import { Batches } from './batches';
 import { drawBean } from './beans';
 import { Cover } from './cover';
@@ -59,7 +60,7 @@ export class WorldView {
     const still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, (n) => n.startsWith('fx_'));
     this.town.still(still);
     this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, small);
-    const gm = kitMaterial(stage.scene, 2, false, 'ghost');
+    const gm = kitMaterial(stage.scene, stage.air, null, 'ghost');
     gm.mat.alpha = 0.62;
     gm.set(1, 0);
     this.ghost = new Batches(stage.scene, kit, gm.mat, null);
@@ -74,6 +75,7 @@ export class WorldView {
     const hour = hourAt(m.shown);
     stage.sky.update(hour, time);
     stage.kit.set(stage.sky.state.glow, time);
+    stage.land.set(time);
     dyn.begin();
     this.ghost.begin();
     this.machines.draw(m, dyn, fx, dt, time, spots);
@@ -96,8 +98,8 @@ export class WorldView {
     fx.step(dt, dyn);
     dyn.end();
     this.ghost.end();
-    for (const f of fx.flashes) spots.push({ x: f.p.x, y: f.p.y, z: f.p.z, k: f.k * 2 });
-    stage.lamps(spots, stage.camera.position, dt);
+    for (const f of fx.flashes) spots.push({ x: f.p.x, y: f.p.y, z: f.p.z, k: f.k * 2, r: 16 });
+    stage.lamps(spots);
   }
   /** Lights near the camera, for reflections on water. */
   nearLights(eye: Vec): LampSpot[] {
