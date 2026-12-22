@@ -39,6 +39,8 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 
 Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ bền từng mối nối (bấm T để soi). Không móng thì thả ra là một cái máy có vật lý thật (bấm F).
 
+Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâm xoay lái bằng A, D hay W, S thì quay chậm và có phanh (hợp với cẩu); nối công tắc hoặc Space thì quay hết tốc độ. Bản lề gập 90° rồi dừng gấp nên làm được máy ném: thứ nằm trong muỗng, kể cả đậu, bay đi theo quán tính.
+
 ## Đồ ăn, thức uống và thân nhiệt
 
 Gạo, đậu, trà, ớt mọc trên đảo. Nước ngọt lấy bằng cách đun nước biển, muối còn lại dùng để nấu. Mỗi món phải tự tìm ra tỉ lệ ở **bếp nấu**.

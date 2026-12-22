@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { blueprintCost, blueprintLevel, checkBlueprint, instantiate, MAX_PARTS, turnBlueprint, type Blueprint } from './blueprint';
+import { blueprintCost, blueprintLevel, checkBlueprint, footing, instantiate, MAX_PARTS, turnBlueprint, type Blueprint } from './blueprint';
 import { cargoDef, type CargoKind } from './cargo';
 import { addPart, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, type Construct, type Part, type Pose } from './construct';
 import { smear, stepCoats, type Coat } from './coat';
@@ -546,12 +546,10 @@ export class Game {
     const b = turnBlueprint(plan, s.yaw);
     const pos = gridCentre(Math.round(s.x), Math.round(s.y), Math.round(s.z));
     const anchored = b.parts.some((p) => p.kind === 'foundation');
+    const sunk = footing(w.terrain, b, pos);
+    if (sunk) return `${sunk}.`;
     for (const p of b.parts) {
-      const at = add(pos, v3(p.x * CELL, p.y * CELL, p.z * CELL));
-      const floor = w.terrain.ground(at.x, at.y + 0.6, at.z);
-      if (p.kind === 'foundation' && at.y - CELL / 2 - floor > 6) return 'Móng của bản vẽ không chạm tới đất.';
-      if (p.kind !== 'foundation' && at.y < floor - 0.1) return 'Bản vẽ bị chìm vào đất, dời sang chỗ phẳng hơn.';
-      const stop = this.blocked(at, { x: 0, y: 0, z: 0, w: 1 }, -1);
+      const stop = this.blocked(add(pos, v3(p.x * CELL, p.y * CELL, p.z * CELL)), { x: 0, y: 0, z: 0, w: 1 }, -1);
       if (stop) return stop;
     }
     this.take(cost);

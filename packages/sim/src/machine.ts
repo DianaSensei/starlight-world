@@ -65,6 +65,8 @@ export interface JointRef {
   /** Wheels: frame at rest, wanted and present steering angle. */
   frame?: Quat;
   steer: number;
+  /** Low gear and a brake. */
+  geared: boolean;
 }
 
 const CRUSH: Partial<Record<Part['kind'], number>> = {
@@ -273,7 +275,9 @@ export class Machine {
     const unit = joint as RAPIER.RevoluteImpulseJoint;
     unit.configureMotorModel(R.MotorModel.ForceBased);
     if (p.kind === 'piston') unit.setLimits(0, 1);
-    this.joints.push({ part: p, joint, a, b, axis, s: 0, steer: 0, frame: p.kind === 'motor' ? joint.frameX1() : undefined });
+    // A driver swings a crane by the keys A and D: that needs a low gear and a brake, not a sling's speed.
+    const geared = p.kind === 'rotor' && p.cfg !== 2 && this.con.wires.some((w) => w.b === p.id && this.con.parts.some((q) => q.id === w.a && q.kind === 'seat'));
+    this.joints.push({ part: p, joint, a, b, axis, s: 0, steer: 0, geared, frame: p.kind === 'motor' ? joint.frameX1() : undefined });
   }
 
   bodyOf(p: Part): Body {
@@ -676,14 +680,14 @@ export class Machine {
       } else if (k === 'rotor') {
         j.s += clamp(want - j.s, -rate, rate);
         const spin = Math.abs(dot(sub(j.b.angvel(), j.a.angvel()), rotate(j.a.rotation(), j.axis)));
-        u.configureMotorVelocity(j.s * 7, 400);
-        u.setMotorMaxForce(want ? Math.min(450, 900 / Math.max(0.5, spin)) * power : 120);
+        u.configureMotorVelocity(j.s * (j.geared ? 0.9 : 7), j.geared ? 8000 : 400);
+        u.setMotorMaxForce(want ? Math.min(450, 900 / Math.max(0.5, spin)) * power : j.geared ? 1200 : 120);
       } else if (power > 0.05 || !want) {
         // Hinges and pistons hold their place without power, but only move with it.
         if (power > 0.05) j.s += clamp(want - j.s, -rate, rate);
         if (k === 'hinge') {
-          u.configureMotorPosition(j.s * (Math.PI / 2), 2600, 160);
-          u.setMotorMaxForce(500);
+          u.configureMotorPosition(j.s * (Math.PI / 2), 5200, 320);
+          u.setMotorMaxForce(900);
         } else {
           u.configureMotorPosition(Math.max(0, j.s), 26000, 1400);
           u.setMotorMaxForce(5000);

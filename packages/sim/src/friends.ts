@@ -135,6 +135,16 @@ export function stepHeld(w: World, p: Player, dt: number): boolean {
   if (jump) free(w, p, add(vel, v3(0, 6.2, 0)));
   return !jump;
 }
+/** Feet cannot hold on to a floor that swings up fast and leans: a catapult throws the bean on it. */
+export function fling(w: World, p: Player, floor: { vel: Vec; n: Vec }): boolean {
+  if (p.floor === null || p.coat?.k === 'glue' || floor.vel.y < 3.5 || floor.n.y > 0.94) return false;
+  const at = p.body.translation();
+  p.flown = { x: at.x, z: at.z, at: w.time, by: 'máy' };
+  // Long enough for the arm to finish its swing against the soles.
+  p.jumpLock = 0.5;
+  w.emit({ t: 'toss', at });
+  return true;
+}
 /** Tells how far a thrown bean flew, once it is down. */
 export function landing(w: World, p: Player): void {
   const f = p.flown;
