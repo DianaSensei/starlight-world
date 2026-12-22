@@ -1,0 +1,142 @@
+import type { ConView, Mirror } from '@starlight/net';
+import { add, CELL, isWheel, localCentre, localRot, partDef, qAxis, qMul, rotate, v3, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import type { LampSpot } from '../gfx/stage';
+import type { Batches } from './batches';
+import type { Fx } from './fx';
+
+const Y = v3(0, 1, 0);
+const Z = v3(0, 0, 1);
+const X = v3(1, 0, 0);
+/** How far a foundation stands out of the ground it is level with, metres. */
+export const PROUD = 0.035;
+interface Geo {
+  rev: number;
+  local: Map<number, { p: Vec; q: Quat }>;
+}
+/** World place of a part as shown on screen. */
+export function partPose(c: ConView, p: Part): { p: Vec; q: Quat } {
+  const b = c.bodies.get(p.g);
+  if (!b) return { p: v3(0, -99, 0), q: { x: 0, y: 0, z: 0, w: 1 } };
+  return { p: add(b.p, rotate(b.q, localCentre(p))), q: qMul(b.q, localRot(p)) };
+}
+
+export class MachineView {
+  /** Construct ids whose joint loads are painted. */
+  stressOn = 0;
+  highlight: { c: number; p: number } | null = null;
+  private readonly geo = new Map<number, Geo>();
+  private readonly spin = new Map<number, number>();
+  private smoke = 0;
+
+  constructor(private readonly terrain: Terrain) {}
+
+  draw(m: Mirror, b: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[]): void {
+    this.smoke += dt;
+    const puffNow = this.smoke > 0.09;
+    if (puffNow) this.smoke = 0;
+    for (const id of this.geo.keys()) if (!m.cons.has(id)) this.geo.delete(id);
+    for (const c of m.cons.values()) {
+      let g = this.geo.get(c.id);
+      if (!g || g.rev !== c.rev) {
+        g = { rev: c.rev, local: new Map(c.parts.map((p) => [p.id, { p: localCentre(p), q: localRot(p) }])) };
+        this.geo.set(c.id, g);
+      }
+      const stress = this.stressOn === c.id && c.anchored;
+      for (const part of c.parts) {
+        const body = c.bodies.get(part.g);
+        const l = g.local.get(part.id);
+        if (!body || !l) continue;
+        const at = add(body.p, rotate(body.q, l.p));
+        const q = qMul(body.q, l.q);
+        const raw = c.effort.get(part.id);
+        const e = Math.abs(raw ?? 0) * (partDef(part.kind).use ? c.served : 1);
+        const heat = stress && !isWheel(part.kind) ? 0.02 + Math.min(1, c.stress.get(part.id) ?? 0) * 0.98 : 0;
+        const flash = this.highlight?.c === c.id && this.highlight.p === part.id ? 0.55 : 0;
+        this.part(c, part, at, q, e, raw ?? 0, heat, flash, b, dt, time);
+        if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1 });
+        if (puffNow) this.smokeOf(c, part, at, q, e, fx);
+      }
+    }
+  }
+
+  private smokeOf(c: ConView, p: Part, at: Vec, q: Quat, e: number, fx: Fx): void {
+    const dir = rotate(q, Y);
+    if (p.kind === 'generator' && (p.wh ?? 0) > 0 && c.live) {
+      const o = add(at, rotate(q, v3(-0.14, 0.4, -0.12)));
+      fx.add({ p: o, v: v3(0.2, 0.9 + Math.random() * 0.4, 0.1), size: 0.07, grow: 0.22, paint: 10, life: 1.3 });
+    } else if (p.kind === 'rocket' && e > 0.1) {
+      for (let i = 0; i < 4; i++) fx.add({ p: add(at, v3(-dir.x * 0.3, -dir.y * 0.3, -dir.z * 0.3)), v: v3(-dir.x * 9 + (Math.random() - 0.5) * 2, -dir.y * 9 + (Math.random() - 0.5) * 2, -dir.z * 9 + (Math.random() - 0.5) * 2), size: 0.16, grow: 0.5, paint: 9, life: 0.8 });
+    } else if (p.kind === 'prop' && e > 0.1 && at.y < 0.15) {
+      fx.add({ p: v3(at.x, Math.min(0.05, at.y + 0.15), at.z), v: v3(-dir.x * 2.4, 0.7, -dir.z * 2.4), size: 0.09, grow: 0.12, paint: 9, life: 0.6, g: 3 });
+    } else if (p.kind === 'drill' && e > 0.3) {
+      fx.add({ p: add(at, v3(dir.x * 0.6, dir.y * 0.6, dir.z * 0.6)), v: v3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), size: 0.06, paint: 0, life: 0.5, g: 7 });
+    }
+  }
+
+  private turn(id: number, rate: number, dt: number): number {
+    const a = ((this.spin.get(id) ?? 0) + rate * dt) % (Math.PI * 2);
+    this.spin.set(id, a);
+    return a;
+  }
+
+  private part(c: ConView, p: Part, at: Vec, q: Quat, e: number, raw: number, heat: number, flash: number, b: Batches, dt: number, time: number): void {
+    const paint = p.paint;
+    let lit = 1;
+    if (p.kind === 'lamp') lit = 0.12 + e * 2.1;
+    else if (p.kind === 'heater') lit = 0.1 + e * 1.4;
+    else if (p.kind === 'generator') lit = (p.wh ?? 0) > 0 ? 1.4 : 0.05;
+    else if (p.kind === 'battery') lit = c.stored > 1 ? 0.9 : 0.05;
+    else if (p.kind === 'autopilot') lit = c.served > 0 ? 1.2 : 0.1;
+    else if (partDef(p.kind).output) lit = 0.35 + e * 1.8;
+    const put = (n: string, pp: Vec, qq: Quat, sx = 1, sy = sx, sz = sx): void => b.get(n).add(pp, qq, sx, sy, sz, paint, lit, heat, flash);
+    const off = (x: number, y: number, z: number): Vec => add(at, rotate(q, v3(x, y, z)));
+    if (p.kind === 'ice') return put('ice', at, q, 0.55 + 0.45 * Math.cbrt(p.left ?? 1));
+    // A floor level with the ground would share its surface with it: show it a little higher.
+    put(p.kind, p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, q);
+    switch (p.kind) {
+      case 'foundation': {
+        const deep = at.y - CELL / 2 - this.terrain.at(at.x, at.z);
+        if (deep > 0.05) b.get('foundation.leg').add(v3(at.x, at.y - CELL / 2, at.z), q, 1, deep + 0.3, 1, 0, 1, heat, flash);
+        break;
+      }
+      case 'glass':
+        put('glass.pane', at, q);
+        break;
+      case 'belt':
+        put('belt.top', at, q);
+        break;
+      case 'fan':
+        put('fan.spin', at, qMul(q, qAxis(Y, this.turn(p.id, e * 46, dt))));
+        break;
+      case 'prop':
+        put('prop.spin', at, qMul(q, qAxis(Y, this.turn(p.id, Math.sign(raw) * e * 26, dt))));
+        break;
+      case 'drill':
+        put('drill.spin', at, qMul(q, qAxis(Y, this.turn(p.id, e * 14, dt))));
+        break;
+      case 'gyro':
+        put('gyro.spin', off(0, 0.01, 0), qMul(q, qAxis(Y, this.turn(p.id, c.live ? 22 : 1, dt))));
+        break;
+      case 'turbine':
+        put('turbine.spin', off(0, 0.22, 0.16), qMul(q, qAxis(Z, this.turn(p.id, 0.4 + e * 11, dt))));
+        break;
+      case 'lever':
+        put('lever.arm', off(0, -0.11, 0), qMul(q, qAxis(X, p.on ? 0.6 : -0.6)));
+        break;
+      case 'piston': {
+        const child = p.cg === undefined ? undefined : c.bodies.get(p.cg);
+        const own = c.bodies.get(p.g);
+        if (child && own && p.cg !== p.g) {
+          const a = add(own.p, rotate(own.q, localCentre(p)));
+          const d = add(child.p, rotate(child.q, localCentre(p)));
+          const ext = Math.hypot(d.x - a.x, d.y - a.y, d.z - a.z);
+          if (ext > 0.02) put('piston.rod', off(0, 0.18, 0), q, 1, ext + 0.09, 1);
+        }
+        break;
+      }
+      case 'float':
+      default:
+        void time;
+    }
+  }
+}

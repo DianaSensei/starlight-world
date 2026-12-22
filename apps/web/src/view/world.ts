@@ -1,0 +1,273 @@
+import type { ConView, ItemView, Mirror } from '@starlight/net';
+import { addScaled, cargoDef, hourAt, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import type { Model } from '../gfx/kit';
+import { kitMaterial } from '../gfx/material';
+import type { Plants } from '../gfx/land';
+import type { Lawn } from '../gfx/lawn';
+import type { LampSpot, Stage } from '../gfx/stage';
+import { Batches } from './batches';
+import { drawBean } from './beans';
+import { Cover } from './cover';
+import { Fx } from './fx';
+import { MachineView, partPose, PROUD } from './machines';
+import { rod, TownView } from './town';
+
+export interface Ghost {
+  model: string;
+  p: Vec;
+  q: { x: number; y: number; z: number; w: number };
+  ok: boolean;
+  paint: number;
+}
+export interface Marks {
+  /** Construct whose wires are drawn. */
+  wires?: ConView;
+  /** Part chosen as wire start. */
+  from?: number;
+  ghosts: Ghost[];
+  /** Direction of the part about to be placed. */
+  arrow?: { p: Vec; d: Vec } | null;
+  /** Camera is inside the player's own bean. */
+  hideMe: boolean;
+}
+const HATS = ['h_cone', 'h_cap', 'h_band', 'h_chef', 'h_wool'];
+export const hatOf = (color: number): string => HATS[color % HATS.length];
+
+/** Draws the whole picture from the mirror, once per frame. */
+export class WorldView {
+  readonly fx = new Fx();
+  readonly machines: MachineView;
+  readonly nodes: ResourceNode[];
+  readonly nodeById: Map<number, ResourceNode>;
+  /** Shake of a node just hit, seconds left. */
+  readonly nodeHit = new Map<number, number>();
+  private readonly dyn: Batches;
+  private readonly ghost: Batches;
+  private readonly town = new TownView();
+  private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number }>();
+  private readonly spots: LampSpot[] = [];
+  private readonly cover: Cover;
+  private steam = 0;
+
+  constructor(private readonly stage: Stage, kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null) {
+    this.cover = new Cover(terrain);
+    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n === 't_lantern' || n.endsWith('.spin');
+    const still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, (n) => n.startsWith('fx_'));
+    this.town.still(still);
+    this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, small);
+    const gm = kitMaterial(stage.scene, 2, false, 'ghost');
+    gm.mat.alpha = 0.62;
+    gm.set(1, 0);
+    this.ghost = new Batches(stage.scene, kit, gm.mat, null);
+    this.machines = new MachineView(terrain);
+    this.nodes = resourceNodes(terrain);
+    this.nodeById = new Map(this.nodes.map((n) => [n.id, n]));
+  }
+
+  frame(m: Mirror, dt: number, time: number, eye: Vec, marks: Marks): void {
+    const { dyn, fx, stage, spots } = this;
+    spots.length = 0;
+    const hour = hourAt(m.shown);
+    stage.sky.update(hour, time);
+    stage.kit.set(stage.sky.state.glow, time);
+    dyn.begin();
+    this.ghost.begin();
+    this.machines.draw(m, dyn, fx, dt, time, spots);
+    this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, spots);
+    this.drawNodes(m, dt, time);
+    this.drawItems(m, dt, time);
+    this.drawPlayers(m, dt, time, marks.hideMe);
+    this.drawZones(m, time);
+    if (marks.wires) this.drawWires(marks.wires, marks.from, time);
+    for (const g of marks.ghosts) this.ghost.get(g.model).add(g.model === 'foundation' ? v3(g.p.x, g.p.y + PROUD, g.p.z) : g.p, g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? 0.16 + 0.08 * Math.sin(time * 6) : 0);
+    if (marks.arrow) {
+      const { p, d } = marks.arrow;
+      rod(dyn, addScaled(p, d, 0.3), addScaled(p, d, 0.85), 0.025, 3, 2.5);
+      for (let i = 0; i < 4; i++) dyn.get('fx_spark').add(addScaled(p, d, 0.85 + i * 0.05), QID, 0.16 - i * 0.04, 0.16 - i * 0.04, 0.16 - i * 0.04, 3, 2.5);
+    }
+    const built = this.cover.update(m);
+    if (built) this.plants.clear(this.cover.over);
+    this.lawn?.update(eye, time, built, this.cover.over);
+    fx.step(dt, dyn);
+    dyn.end();
+    this.ghost.end();
+    for (const f of fx.flashes) spots.push({ x: f.p.x, y: f.p.y, z: f.p.z, k: f.k * 2 });
+    stage.lamps(spots, stage.camera.position, dt);
+  }
+  /** Lights near the camera, for reflections on water. */
+  nearLights(eye: Vec): LampSpot[] {
+    return [...this.spots].sort((a, b) => Math.hypot(a.x - eye.x, a.z - eye.z) - Math.hypot(b.x - eye.x, b.z - eye.z)).slice(0, 8);
+  }
+
+  private drawNodes(m: Mirror, dt: number, time: number): void {
+    for (const n of this.nodes) {
+      const left = (m.nodeLow.get(n.id) ?? 24) / 24;
+      let hit = this.nodeHit.get(n.id) ?? 0;
+      if (hit > 0) {
+        hit -= dt;
+        this.nodeHit.set(n.id, hit);
+      }
+      const k = n.s * (0.35 + 0.65 * Math.sqrt(Math.max(0, left)));
+      const wob = hit > 0 ? Math.sin(hit * 50) * hit * 0.35 : 0;
+      const plant = n.mat === 'bamboo' || n.mat === 'wood' || n.mat === 'latex';
+      const sway = plant ? Math.sin(time * 1.1 + n.x) * 0.012 : 0;
+      const q = { x: Math.sin((wob + sway) / 2), y: Math.sin(n.id), z: 0, w: Math.cos(n.id) };
+      const l = Math.hypot(q.x, q.y, q.w);
+      q.x /= l;
+      q.y /= l;
+      q.w /= l;
+      this.dyn.get(`n_${n.mat}`).add(v3(n.x, n.y - 0.06, n.z), q, k * (1 + wob * 0.2), k * (1 - wob * 0.2), k);
+    }
+  }
+
+  private drawItems(m: Mirror, dt: number, time: number): void {
+    this.steam += dt;
+    const puff = this.steam > 0.22;
+    if (puff) this.steam = 0;
+    for (const i of m.items.values()) {
+      if (i.boxed) continue;
+      const d = cargoDef(i.kind as CargoKind);
+      const p = i.track.p;
+      if (i.broken) this.dyn.get(`c_${i.kind}`).add(v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
+      else this.dyn.get(`c_${i.kind}`).add(p, i.track.q, 1, 1, 1, 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1);
+      if (puff && d.t0 !== undefined && !i.broken) {
+        if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
+        else if (i.temp < 0) this.fx.add({ p: v3(p.x + (Math.random() - 0.5) * 0.3, p.y - 0.1, p.z + (Math.random() - 0.5) * 0.3), v: v3(0, -0.2, 0), size: 0.05, grow: 0.12, paint: 7, life: 0.9, drag: 0.6 });
+      }
+    }
+  }
+
+  private drawPlayers(m: Mirror, dt: number, time: number, hideMe: boolean): void {
+    for (const p of m.players.values()) {
+      let w = this.walk.get(p.id);
+      if (!w) this.walk.set(p.id, (w = { phase: 0, last: { ...p.track.p }, speed: 0, vy: 0 }));
+      const d = sub(p.track.p, w.last);
+      const sp = dt > 0 ? Math.min(12, Math.hypot(d.x, d.z) / dt) : 0;
+      w.speed += (sp - w.speed) * Math.min(1, dt * 10);
+      w.vy += ((dt > 0 ? d.y / dt : 0) - w.vy) * Math.min(1, dt * 12);
+      w.last = { ...p.track.p };
+      w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
+      if (p.id === m.you && hideMe) continue;
+      const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
+      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim, seated: p.seated, carry: p.carry > 0, pitch: p.pitch, color: p.color, hat: hatOf(p.color), emote, time: time + p.id, vy: p.seated ? 0 : w.vy, glow: 0.85 });
+      if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
+      else if (p.grounded && !p.seated && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
+    }
+  }
+
+  /** Fireflies circle the place where an order must arrive. */
+  private drawZones(m: Mirror, time: number): void {
+    const seen = new Set<string>();
+    for (const o of m.town?.orders ?? []) {
+      if (seen.has(o.to)) continue;
+      seen.add(o.to);
+      const z = ZONES[o.to];
+      const spark = this.dyn.get('fx_spark');
+      const n = Math.round(z.r * 9);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + time * 0.25;
+        const s = 0.08 + 0.05 * Math.sin(time * 3 + i * 1.7);
+        spark.add(v3(z.x + Math.cos(a) * z.r, z.y + 0.1 + 0.06 * Math.sin(time * 2 + i), z.z + Math.sin(a) * z.r), QID, s, s, s, 3, 1.8);
+      }
+      for (let i = 0; i < 16; i++) {
+        const u = (i / 16 + time * 0.06) % 1;
+        const a = u * 9 + i * 2.1;
+        const r = z.r * (0.85 - u * 0.75);
+        const s = 0.1 * (1 - u) + 0.02;
+        spark.add(v3(z.x + Math.cos(a) * r, z.y + u * 9, z.z + Math.sin(a) * r), QID, s, s, s, 3, 2.2 * (1 - u));
+      }
+    }
+  }
+
+  private drawWires(c: ConView, from: number | undefined, time: number): void {
+    for (const w of c.wires) {
+      const a = c.byId.get(w.a);
+      const b = c.byId.get(w.b);
+      if (!a || !b) continue;
+      const pa = partPose(c, a).p;
+      const pb = partPose(c, b).p;
+      const on = Math.abs(c.effort.get(a.id) ?? 0) > 0.02 || !!a.on;
+      const mid = v3((pa.x + pb.x) / 2, Math.max(pa.y, pb.y) + 0.34 + Math.hypot(pa.x - pb.x, pa.z - pb.z) * 0.08, (pa.z + pb.z) / 2);
+      const paint = w.s < 0 ? 1 : 3;
+      const at = (t: number): Vec => {
+        const u = 1 - t;
+        return v3(u * u * pa.x + 2 * u * t * mid.x + t * t * pb.x, u * u * pa.y + 2 * u * t * mid.y + t * t * pb.y, u * u * pa.z + 2 * u * t * mid.z + t * t * pb.z);
+      };
+      for (let i = 0; i < 8; i++) rod(this.dyn, at(i / 8), at((i + 1) / 8), 0.018, paint, on ? 2.2 : 0.7);
+      for (let i = 0; i < 2; i++) this.dyn.get('fx_spark').add(at((time * (on ? 0.9 : 0.35) + i / 2) % 1), QID, 0.09, 0.09, 0.09, paint, on ? 4 : 1.6);
+    }
+    const f = from === undefined ? undefined : c.byId.get(from);
+    if (f) this.dyn.get('fx_spark').add(addScaled(partPose(c, f).p, v3(0, 1, 0), 0.5 + 0.06 * Math.sin(time * 6)), QID, 0.16, 0.16, 0.16, 4, 3);
+  }
+
+  /** Puffs, sparks and flashes for things that just happened. */
+  events(list: readonly WorldEvent[]): void {
+    const { fx } = this;
+    for (const e of list) {
+      switch (e.t) {
+        case 'boom':
+          fx.sparks(e.at, 90, 13, 6, 1.1, 7);
+          fx.sparks(e.at, 40, 8, 3, 0.8, 5);
+          fx.puff(e.at, 46, 6.5, 10, 0.5, 1.5);
+          fx.flashes.push({ p: e.at, k: 4 });
+          break;
+        case 'break':
+          fx.puff(e.at, 12, 2.6, 0, 0.13, 0.8);
+          fx.sparks(e.at, 10, 4, 3, 0.5);
+          break;
+        case 'smash':
+        case 'hit':
+          fx.puff(e.at, 5, 1.8, 9, 0.09, 0.5);
+          break;
+        case 'splash':
+          for (let i = 0; i < 18; i++) fx.add({ p: v3(e.at.x, 0.05, e.at.z), v: v3((Math.random() - 0.5) * 3.4, 2 + Math.random() * 3, (Math.random() - 0.5) * 3.4), size: 0.07, paint: 9, g: 9, life: 0.8, drag: 0.5 });
+          break;
+        case 'steam':
+          fx.puff(e.at, 16, 1.2, 9, 0.2, 1.4);
+          break;
+        case 'land':
+          fx.puff(v3(e.at.x, e.at.y - 0.55, e.at.z), 7, 1.8, 9, 0.08, 0.45);
+          break;
+        case 'bounce':
+          fx.puff(v3(e.at.x, e.at.y - 0.5, e.at.z), 8, 2, 8, 0.09, 0.5);
+          break;
+        case 'spoil':
+          fx.puff(e.at, 10, 1.4, 4, 0.12, 1);
+          break;
+        case 'mine': {
+          fx.puff(e.at, 6, 1.8, 0, 0.08, 0.5);
+          const n = this.nodes.find((q) => Math.hypot(q.x - e.at.x, q.z - e.at.z) < 0.8);
+          if (n) this.nodeHit.set(n.id, 0.35);
+          break;
+        }
+        case 'place':
+          fx.puff(e.at, 5, 1.1, 9, 0.07, 0.4);
+          break;
+        case 'remove':
+          fx.puff(e.at, 7, 1.5, 0, 0.09, 0.5);
+          break;
+        case 'grab':
+          fx.sparks(e.at, 7, 1.7, 3, 0.4, 2);
+          break;
+        case 'wire':
+          fx.sparks(e.at, 12, 2, 7, 0.4, 2);
+          break;
+        case 'rocket':
+          fx.puff(e.at, 16, 3, 9, 0.22, 1.1);
+          break;
+        case 'firework':
+          fx.shell(e.at, e.dir, e.paint % PAINTS.length, (p) => this.onBang(p));
+          break;
+      }
+    }
+  }
+  onBang: (p: Vec) => void = () => {};
+  itemPoint(i: ItemView): Vec {
+    return addScaled(i.track.p, v3(0, 1, 0), 0.45);
+  }
+  /** Direction the front of a part points at, for tooltips and arrows. */
+  static front(c: ConView, id: number): Vec {
+    const p = c.byId.get(id);
+    return p ? rotate(partPose(c, p).q, v3(0, 1, 0)) : v3(0, 1, 0);
+  }
+}

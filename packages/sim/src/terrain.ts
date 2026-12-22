@@ -1,0 +1,259 @@
+import { clamp, lerp, noise2, smoothstep } from './math';
+
+/** Map edges, metres. Sea level is y = 0. */
+export const MAP = { x0: -170, x1: 190, z0: -180, z1: 130 } as const;
+export const MAP_W = MAP.x1 - MAP.x0;
+export const MAP_D = MAP.z1 - MAP.z0;
+export const SEA_FLOOR = -14;
+
+export type Biome = 'green' | 'snow' | 'fire' | 'sand' | 'sky';
+
+interface Island {
+  x: number;
+  z: number;
+  /** Shore radius. */
+  r: number;
+  /** Plateau height. */
+  h: number;
+  /** Width of the shore slope. */
+  edge: number;
+  biome: Biome;
+}
+
+export const ISLANDS: readonly Island[] = [
+  { x: -72, z: 40, r: 40, h: 3, edge: 9, biome: 'green' },
+  { x: 14, z: 36, r: 44, h: 3, edge: 9, biome: 'green' },
+  { x: 24, z: -44, r: 42, h: 5, edge: 10, biome: 'green' },
+  { x: 128, z: 72, r: 30, h: 2, edge: 10, biome: 'sand' },
+  { x: -104, z: -96, r: 44, h: 4, edge: 8, biome: 'snow' },
+  { x: 130, z: -74, r: 46, h: 5, edge: 8, biome: 'fire' },
+];
+
+/** Flat, buildable ground. Heights are multiples of the building cell so parts sit flush. */
+export interface Pad {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  r: number;
+  h: number;
+}
+export const PADS: readonly Pad[] = [
+  { id: 'home', name: 'Bến Xưởng', x: -72, z: 40, r: 24, h: 3 },
+  { id: 'market', name: 'Chợ Đêm', x: 14, z: 38, r: 28, h: 3 },
+  { id: 'hill', name: 'Đồi Gió', x: 24, z: -62, r: 12, h: 24 },
+  { id: 'village', name: 'Làng Chài', x: 126, z: 72, r: 15, h: 2 },
+  { id: 'frost', name: 'Đảo Băng', x: -94, z: -84, r: 16, h: 4 },
+  { id: 'forge', name: 'Đảo Lửa', x: 108, z: -56, r: 14, h: 5 },
+];
+export const padById = (id: string): Pad => PADS.find((p) => p.id === id) ?? SKY;
+
+/** The island in the sky: a flat disc, not part of the height map. */
+export const SKY: Pad = { id: 'sky', name: 'Đảo Mây', x: -20, z: -128, r: 19, h: 46 };
+/** Canal between the workshop and the market. */
+export const CANAL = { x0: -33, x1: -27, z0: -10, z1: 90 } as const;
+
+/** Shallow enough for foundation piles to carry a bridge deck. */
+const CANAL_BED = -3.2;
+
+/** A boat basin: a low quay, a ramp up to the island and one gentle bank to walk out of the water. */
+export interface Harbour {
+  id: string;
+  /** Edge of the quay; the basin lies on the `dir` side of it. */
+  x: number;
+  z: number;
+  dir: 1 | -1;
+  /** Height of the island behind the quay and length of the ramp to it. */
+  top: number;
+  ramp: number;
+}
+export const QUAY_H = 1;
+export const HARBOURS: readonly Harbour[] = [
+  { id: 'market', x: 50, z: 50, dir: 1, top: 3, ramp: 5 },
+  { id: 'village', x: 106, z: 71, dir: -1, top: 2, ramp: 3 },
+  { id: 'forge', x: 94, z: -53, dir: -1, top: 5, ramp: 9 },
+];
+function harbourHeight(h: number, x: number, z: number): number {
+  for (const b of HARBOURS) {
+    const out = (x - b.x) * b.dir;
+    const c = z - b.z;
+    if (out > 34 || out < -6 - b.ramp || Math.abs(c) > 14) continue;
+    if (out <= 0) {
+      const shelf = lerp(QUAY_H, b.top, clamp((-out - 6) / b.ramp, 0, 1));
+      h = lerp(h, shelf, smoothstep(7, 6, Math.abs(c)));
+    } else h = lerp(h, Math.min(h, CANAL_BED), c < 0 ? smoothstep(7, 6, -c) : smoothstep(14, 6, c));
+  }
+  return h;
+}
+
+/** Exact ground height; the grid in `Terrain` samples this. */
+export function rawHeight(x: number, z: number): number {
+  let h = SEA_FLOOR + 2 * noise2(x * 0.03, z * 0.03, 5);
+  for (const s of ISLANDS) {
+    const wob = 1 + 0.1 * noise2(x * 0.045, z * 0.045, 3);
+    const d = Math.hypot(x - s.x, z - s.z) * wob;
+    const t = smoothstep(s.r + s.edge, s.r - s.edge * 0.4, d);
+    if (t > 0) h = Math.max(h, lerp(SEA_FLOOR, s.h, t));
+  }
+  if (h > 0.5) h += 0.35 * noise2(x * 0.12, z * 0.12, 9) * smoothstep(0.5, 2.5, h);
+  // Wind hill, with a road that climbs its south side.
+  const hd = Math.hypot(x - 24, z + 62);
+  h += 20 * smoothstep(38, 9, hd) * smoothstep(0, 3, h);
+  // Volcano.
+  const vd = Math.hypot(x - 146, z + 86);
+  if (vd < 34) h += 34 * smoothstep(32, 5, vd) - 14 * smoothstep(8, 2, vd);
+  // Snow peaks behind the frost pad.
+  const sd = Math.hypot(x + 122, z + 112);
+  h += 20 * smoothstep(24, 2, sd) + 9 * smoothstep(14, 1, Math.hypot(x + 128, z + 84));
+  // Land bridge between the market and the hill.
+  const road = smoothstep(9, 4, Math.abs(x - 22 - 2 * Math.sin(z * 0.08)));
+  if (road > 0 && z < 14 && z > -62) {
+    const target = lerp(3, 24, clamp((-2 - z) / 46, 0, 1));
+    h = lerp(h, target, road);
+  }
+  // Canal: a clean channel through the land.
+  if (z > CANAL.z0 && z < CANAL.z1) {
+    const c = smoothstep(3, 2, Math.abs(x - (CANAL.x0 + CANAL.x1) / 2));
+    const left = smoothstep(-62, -40, x) * smoothstep(-32.4, -33, x);
+    const right = smoothstep(-27.6, -27, x) * smoothstep(2, -12, x);
+    const banks = Math.max(left, right) * smoothstep(15, 8, Math.abs(z - 40));
+    h = lerp(h, 3, banks);
+    h = lerp(h, Math.min(h, CANAL_BED), c);
+    // Slipways on both banks, so a bean that fell in can walk out.
+    const slip = smoothstep(2.6, 1.3, Math.abs(z - 28.5));
+    const out = Math.abs(x + 30) - 2.5;
+    if (slip > 0 && out > 0 && out < 8) h = lerp(h, Math.min(h, lerp(-0.9, 3, clamp(out / 6.5, 0, 1))), slip);
+  }
+  for (const p of PADS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    const t = smoothstep(p.r + (p.id === 'hill' ? 3 : 6), p.r, d);
+    if (t > 0) h = lerp(h, p.h, t);
+  }
+  return harbourHeight(h, x, z);
+}
+
+/** Height samples on a 1 m grid, shared by physics, rules and the picture. */
+export class Terrain {
+  readonly w = MAP_W + 1;
+  readonly d = MAP_D + 1;
+  readonly heights = new Float32Array((MAP_W + 1) * (MAP_D + 1));
+
+  constructor() {
+    for (let j = 0; j < this.d; j++)
+      for (let i = 0; i < this.w; i++) this.heights[j * this.w + i] = rawHeight(MAP.x0 + i, MAP.z0 + j);
+  }
+
+  /** Ground height of the height map (sea floor included), without the sky island. */
+  at(x: number, z: number): number {
+    const fx = clamp(x - MAP.x0, 0, MAP_W - 1e-3);
+    const fz = clamp(z - MAP.z0, 0, MAP_D - 1e-3);
+    const i = Math.floor(fx);
+    const j = Math.floor(fz);
+    const u = fx - i;
+    const v = fz - j;
+    const a = this.heights[j * this.w + i];
+    const b = this.heights[j * this.w + i + 1];
+    const c = this.heights[(j + 1) * this.w + i];
+    const e = this.heights[(j + 1) * this.w + i + 1];
+    // Same diagonal as the physics height field.
+    return u + v <= 1 ? a + (b - a) * u + (c - a) * v : e + (c - e) * (1 - u) + (b - e) * (1 - v);
+  }
+
+  /** Highest solid ground at or below `y` (sky island included). */
+  ground(x: number, y: number, z: number): number {
+    if (y > SKY.h - 6 && Math.hypot(x - SKY.x, z - SKY.z) < SKY.r) return SKY.h;
+    return this.at(x, z);
+  }
+
+  slope(x: number, z: number): number {
+    return Math.hypot(this.at(x + 1, z) - this.at(x - 1, z), this.at(x, z + 1) - this.at(x, z - 1)) / 2;
+  }
+}
+
+/** How much of each climate reaches a point, 0..1. */
+export const coldness = (x: number, z: number): number => smoothstep(66, 38, Math.hypot(x + 104, z + 96));
+export const fireness = (x: number, z: number): number => smoothstep(66, 40, Math.hypot(x - 130, z + 74));
+
+/** Air temperature, °C. */
+export function airTemp(x: number, y: number, z: number, hour: number): number {
+  const day = 27 + 4 * Math.cos(((hour - 14) / 24) * Math.PI * 2);
+  let t = day - 0.0065 * Math.max(0, y) * 4;
+  t = lerp(t, -15, coldness(x, z));
+  t = lerp(t, 46, fireness(x, z));
+  const lava = Math.hypot(x - 146, z + 86);
+  if (lava < 12) t = lerp(t, 420, smoothstep(12, 4, lava));
+  return t;
+}
+
+/** Wind velocity, m/s. Stronger with height, strongest on the hill. */
+export function wind(x: number, y: number, z: number, t: number): { x: number; z: number; speed: number } {
+  const gust = 1 + 0.25 * Math.sin(t * 0.21) + 0.15 * Math.sin(t * 0.67 + 1.3);
+  const hill = smoothstep(45, 10, Math.hypot(x - 24, z + 62));
+  const speed = (1.6 + 0.11 * Math.max(0, Math.min(60, y)) + 2.4 * hill) * gust;
+  const a = 0.6 + 0.5 * Math.sin(t * 0.013);
+  return { x: Math.cos(a) * speed, z: Math.sin(a) * speed, speed };
+}
+
+/** One game day lasts 24 real minutes, so slow things (cooking, melting, sunshine) run 60 times faster than real ones. */
+export const SLOW_CLOCK = 60;
+export const DAY_SECONDS = 1440;
+export const START_HOUR = 17.2;
+export const hourAt = (t: number): number => (((START_HOUR + (t / DAY_SECONDS) * 24) % 24) + 24) % 24;
+/** Sun height as a fraction of noon, 0 at night. */
+export const sunlight = (hour: number): number => Math.max(0, Math.sin(((hour - 5.5) / 13) * Math.PI)) * (hour > 5.5 && hour < 18.5 ? 1 : 0);
+
+/** Places that yield raw material when worked with bare hands or a drill. */
+export interface NodeSpec {
+  mat: 'bamboo' | 'wood' | 'stone' | 'ironore' | 'copperore' | 'sand' | 'latex' | 'sulfur' | 'limestone' | 'ice';
+  x: number;
+  z: number;
+  count: number;
+  spread: number;
+}
+const NODES: readonly NodeSpec[] = [
+  { mat: 'bamboo', x: -99, z: 52, count: 9, spread: 9 },
+  { mat: 'wood', x: -92, z: 18, count: 8, spread: 10 },
+  { mat: 'stone', x: -64, z: 73, count: 6, spread: 8 },
+  { mat: 'sand', x: -46, z: 66, count: 4, spread: 5 },
+  { mat: 'ironore', x: 47, z: 26, count: 6, spread: 7 },
+  { mat: 'latex', x: 0, z: 69, count: 7, spread: 8 },
+  { mat: 'limestone', x: 28, z: 70, count: 4, spread: 6 },
+  { mat: 'copperore', x: 48, z: -40, count: 6, spread: 8 },
+  { mat: 'bamboo', x: 0, z: -34, count: 6, spread: 8 },
+  { mat: 'wood', x: 132, z: 92, count: 6, spread: 7 },
+  { mat: 'sand', x: 108, z: 62, count: 4, spread: 6 },
+  { mat: 'ice', x: -112, z: -66, count: 8, spread: 9 },
+  { mat: 'ironore', x: -76, z: -106, count: 4, spread: 7 },
+  { mat: 'sulfur', x: 124, z: -98, count: 6, spread: 8 },
+  { mat: 'ironore', x: 122, z: -44, count: 5, spread: 6 },
+  { mat: 'copperore', x: 100, z: -80, count: 5, spread: 7 },
+];
+export interface ResourceNode {
+  id: number;
+  mat: NodeSpec['mat'];
+  x: number;
+  y: number;
+  z: number;
+  /** Size factor for the picture. */
+  s: number;
+}
+export function resourceNodes(t: Terrain): ResourceNode[] {
+  const out: ResourceNode[] = [];
+  let id = 1;
+  for (const n of NODES) {
+    for (let i = 0; i < n.count; i++) {
+      for (let k = 0; k < 12; k++) {
+        const a = (i / n.count) * Math.PI * 2 + k * 1.7 + n.x;
+        const r = n.spread * Math.sqrt((((i * 7 + k * 3) % 11) + 1) / 11);
+        const x = n.x + Math.cos(a) * r;
+        const z = n.z + Math.sin(a) * r;
+        const y = t.at(x, z);
+        if (y < 0.8 || t.slope(x, z) > 0.9) continue;
+        if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 1.9)) continue;
+        out.push({ id: id++, mat: n.mat, x, y, z, s: 0.85 + 0.35 * (((i * 13 + k) % 7) / 7) });
+        break;
+      }
+    }
+  }
+  return out;
+}

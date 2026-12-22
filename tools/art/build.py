@@ -1,0 +1,141 @@
+"""Builds apps/web/public/kit.bin and the part icons.
+Run: Blender -b --factory-startup --python-exit-code 1 -P tools/art/build.py -- [--icons] [--only name,name] [--sheet out.png]"""
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import kit  # noqa: E402
+import models  # noqa: E402
+
+args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+opt = lambda n: args[args.index(n) + 1] if n in args else None  # noqa: E731
+OUT = os.path.join(HERE, '../../apps/web/public')
+only = opt('--only')
+
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.engine = 'CYCLES'
+sc.cycles.samples = 48
+sc.cycles.device = 'CPU'
+sc.world = sc.world or bpy.data.worlds.new('W')
+sc.world.light_settings.distance = .6
+kit.material()
+
+obs = {}
+tris = 0
+for name, fn in models.ALL.items():
+    if only and name.split('.')[0] not in only.split(','):
+        continue
+    s = kit.Shape(name)
+    fn(s)
+    big = name.startswith(('t_', 'p_cloud', 'balloon', 'hydro', 'n_'))
+    sc.world.light_settings.distance = 1.2 if big else .35
+    ob = s.build()
+    ob.data.calc_loop_triangles()
+    tris += len(ob.data.loop_triangles)
+    obs[name] = ob
+print('@@ models', len(obs), 'triangles', tris)
+print('@@ heavy', sorted(((len(o.data.loop_triangles), n) for n, o in obs.items()), reverse=True)[:12])
+
+if not only:
+    os.makedirs(OUT, exist_ok=True)
+    data, nv = kit.pack(obs)
+    with open(os.path.join(OUT, 'kit.bin'), 'wb') as f:
+        f.write(data)
+    print('@@ kit.bin', len(data) // 1024, 'KB', nv, 'vertices')
+
+if '--icons' in args or opt('--sheet'):
+    sc.cycles.samples = 40
+    sc.cycles.use_denoising = True
+    sc.view_settings.view_transform = 'Standard'
+    sc.world.use_nodes = True
+    bg = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND')
+    bg.inputs[0].default_value = (.75, .8, 1, 1)
+    bg.inputs[1].default_value = .7
+    sc.render.film_transparent = True
+    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+    sun.data.energy = 3.4
+    sun.data.color = (1, .9, .75)
+    sun.data.angle = .3
+    sun.rotation_euler = (.75, .15, .55)
+    sc.collection.objects.link(sun)
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+    cam.data.type = 'ORTHO'
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    view = Vector((.72, -1, .72)).normalized()
+    cam.rotation_euler = (-view).to_track_quat('-Z', 'Y').to_euler()
+
+    def frame(group):
+        pts = [o.matrix_world @ Vector(c) for o in group for c in o.bound_box]
+        inv = cam.rotation_euler.to_matrix().inverted()
+        loc = [inv @ p for p in pts]
+        lo = [min(p[i] for p in loc) for i in range(3)]
+        hi = [max(p[i] for p in loc) for i in range(3)]
+        mid = cam.rotation_euler.to_matrix() @ Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2] + 5))
+        cam.location = mid
+        cam.data.ortho_scale = max(hi[0] - lo[0], hi[1] - lo[1]) * 1.06
+
+    pos = {'fan.spin': (0, 0, 0), 'turbine.spin': (0, -.16, .22), 'gyro.spin': (0, 0, .01), 'lever.arm': (0, 0, -.1)}
+    if '--icons' in args:
+        dst = os.path.join(OUT, 'icons')
+        os.makedirs(dst, exist_ok=True)
+        sc.render.resolution_x = sc.render.resolution_y = 112
+        sc.render.image_settings.file_format = 'WEBP'
+        sc.render.image_settings.quality = 88
+        for n in obs:
+            if '.' in n or n[:2] in ('b_', 'h_', 't_', 'p_', 'n_', 'fx'):
+                continue
+            group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and k not in ('foundation.leg', 'piston.rod')]
+            for o in obs.values():
+                o.hide_render = o not in group
+            for o in group:
+                o.location = pos.get(o.name, (0, 0, 0))
+            frame(group)
+            sc.render.filepath = os.path.join(dst, n + '.webp')
+            bpy.ops.render.render(write_still=True)
+        print('@@ icons done')
+    if opt('--sheet'):
+        roots = [n for n in obs if '.' not in n]
+        cols = math.ceil(math.sqrt(len(roots) * 1.6))
+        size = {n: max(max(obs[n].dimensions), .5) for n in roots}
+        x = y = 0
+        row = 0
+        i = 0
+        roots.sort(key=lambda n: size[n])
+        rowh = 0
+        shown = []
+        for n in roots:
+            w = size[n] * 1.25
+            if i and x + w > float(opt('--width') or 12):
+                x = 0
+                y -= rowh
+                rowh = 0
+            for k, o in obs.items():
+                if k == n or k.startswith(n + '.'):
+                    p = Vector(pos.get(k, (0, 0, 0)))
+                    o.location = Vector((x + w / 2, y, 0)) + p
+                    shown.append(o)
+            rowh = max(rowh, w)
+            x += w
+            i += 1
+        for o in obs.values():
+            o.hide_render = False
+        bpy.context.view_layer.update()
+        frame(shown)
+        sc.render.film_transparent = False
+        bg.inputs[0].default_value = (.35, .42, .6, 1)
+        sc.render.resolution_x = 1800
+        dims = cam.data.ortho_scale
+        sc.render.resolution_y = 1300
+        sc.render.image_settings.file_format = 'PNG'
+        sc.cycles.samples = 24
+        sc.render.filepath = opt('--sheet')
+        bpy.ops.render.render(write_still=True)
+        print('@@ sheet done')

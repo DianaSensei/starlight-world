@@ -1,0 +1,319 @@
+"""Small modelling kit for Phố Đậu. Shapes are written in game axes (Y up, Z front, metres) and carry their surface in
+vertex data: colour x ambient occlusion in COLOR_0, (roughness, metalness) in UV0, (glow, paint mask) in UV1."""
+import math
+
+import bmesh
+import bpy
+from mathutils import Euler, Matrix, Vector
+
+# name: (sRGB hex, roughness, metalness, glow, takes paint)
+SURF = {
+    'wood': ('b9814f', .72, 0, 0, 0), 'wood2': ('94623a', .72, 0, 0, 0), 'woodpaint': ('e8c79a', .72, 0, 0, 1),
+    'bamboo': ('d9bd62', .5, 0, 0, 0), 'bamboo2': ('a98d3e', .55, 0, 0, 0), 'green': ('6fae4e', .8, 0, 0, 0),
+    'iron': ('9aa5b4', .42, .5, 0, 0), 'iron2': ('66707f', .5, .5, 0, 0), 'dark': ('2f3340', .6, .2, 0, 0),
+    'copper': ('d98a55', .35, .9, 0, 0), 'brass': ('e2b04a', .32, .9, 0, 0),
+    'stone': ('a7a6a2', .95, 0, 0, 0), 'stone2': ('85868a', .95, 0, 0, 0), 'brick': ('c9654b', .95, 0, 0, 0), 'mortar': ('d9cdbd', .95, 0, 0, 0),
+    'rubber': ('34343d', .9, 0, 0, 0), 'white': ('f4efe6', .6, 0, 0, 0), 'cream': ('f6e3bf', .85, 0, 0, 0),
+    'paint': ('ffffff', .55, 0, 0, 1), 'paper': ('ffffff', .85, 0, .55, 1), 'paperdim': ('ffffff', .85, 0, .12, 1),
+    'spark': ('ffffff', .5, 0, 1, 1), 'glow': ('ffd27a', .5, 0, 1, 0), 'red': ('e0483f', .55, 0, 0, 0), 'redglow': ('ff6a4a', .5, 0, .8, 0), 'cyan': ('6fe3ef', .4, 0, .7, 0),
+    'blue': ('3f74d8', .55, 0, 0, 0), 'yellow': ('ffc233', .55, 0, 0, 0), 'foam': ('ff9a4d', .8, 0, 0, 0), 'pink': ('ff8fb8', .6, 0, 0, 0),
+    'pcb': ('2c8c6a', .5, .1, 0, 0), 'chip': ('22252d', .4, .1, 0, 0), 'glass': ('bfe9f2', .08, 0, 0, 0), 'solar': ('1f3f86', .2, .3, 0, 0),
+    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .85, 0, 0, 0), 'leaf2': ('86bf57', .85, 0, 0, 0), 'pine': ('3f7a5a', .85, 0, 0, 0),
+    'ironore': ('b0563a', .8, .25, 0, 0), 'copperore': ('3fae86', .7, .15, 0, 0), 'sulfur': ('f0d63c', .75, 0, 0, 0), 'lime': ('e6e0d0', .95, 0, 0, 0), 'sand': ('e8cf98', .95, 0, 0, 0),
+    'black': ('16171d', .5, 0, 0, 0), 'eye': ('1b1a22', .25, 0, 0, 0), 'thatch': ('c9a15a', .95, 0, 0, 0), 'tile': ('8c3d3a', .7, 0, 0, 0), 'tile2': ('3f5f7a', .7, 0, 0, 0),
+    'melon': ('4e9a45', .4, 0, 0, 0), 'melon2': ('2d6b36', .4, 0, 0, 0), 'egg': ('fbeedd', .5, 0, 0, 0), 'cloth': ('ffffff', .9, 0, 0, 1), 'steel': ('c9d2dc', .25, .9, 0, 0),
+}
+
+
+def lin(h):
+    out = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255
+        out.append(c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4)
+    return out
+
+
+class Shape:
+    def __init__(self, name):
+        self.name = name
+        self.bm = bmesh.new()
+        self.layer = self.bm.faces.layers.int.new('surf')
+        self.keys = list(SURF)
+
+    def _add(self, tmp, surf, at, rot, bevel, seg=None):
+        if bevel:
+            seg = seg or (2 if bevel >= .024 else 1)
+            bmesh.ops.bevel(tmp, geom=[e for e in tmp.edges if e.calc_face_angle(0) > .6], offset=bevel, segments=seg, affect='EDGES', profile=.7, clamp_overlap=True)
+        m = Matrix.Translation(Vector(at)) @ Euler(rot, 'XYZ').to_matrix().to_4x4()
+        tmp.transform(m)
+        me = bpy.data.meshes.new('t')
+        tmp.to_mesh(me)
+        tmp.free()
+        n = len(self.bm.faces)
+        self.bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        self.bm.faces.ensure_lookup_table()
+        k = self.keys.index(surf)
+        for f in self.bm.faces[n:]:
+            f[self.layer] = k
+        return self
+
+    def box(self, at, size, surf, bevel=.018, rot=(0, 0, 0), taper=None):
+        t = bmesh.new()
+        bmesh.ops.create_cube(t, size=1)
+        for v in t.verts:
+            v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+            if taper and v.co.y > 0:
+                v.co.x *= taper
+                v.co.z *= taper
+        return self._add(t, surf, at, rot, min(bevel, min(size) * .45))
+
+    def cyl(self, at, r, h, surf, axis='y', seg=18, bevel=.012, r2=None, rot=(0, 0, 0)):
+        t = bmesh.new()
+        r2 = r if r2 is None else r2
+        b = min(bevel, r * .4, r2 * .4, h * .4)
+        prof = [(0, -h / 2), (r - b, -h / 2), (r, -h / 2 + b), (r2, h / 2 - b), (r2 - b, h / 2), (0, h / 2)]
+        if b < 1e-5:
+            prof = [prof[0], prof[1], prof[3], prof[5]]
+        rows = []
+        for rr, y in prof:
+            rows.append([t.verts.new((0, y, 0))] if rr < 1e-6 else [t.verts.new((math.cos(i / seg * math.tau) * rr, y, math.sin(i / seg * math.tau) * rr)) for i in range(seg)])
+        for a, c in zip(rows, rows[1:]):
+            for i in range(seg):
+                k = (i + 1) % seg
+                t.faces.new((a[0], c[i], c[k]) if len(a) == 1 else (a[i], c[0], a[k]) if len(c) == 1 else (a[i], c[i], c[k], a[k]))
+        bmesh.ops.recalc_face_normals(t, faces=t.faces)
+        t.transform(Euler({'y': (0, 0, 0), 'z': (math.pi / 2, 0, 0), 'x': (0, 0, -math.pi / 2)}[axis]).to_matrix().to_4x4())
+        return self._add(t, surf, at, rot, 0)
+
+    def ball(self, at, r, surf, scale=(1, 1, 1), seg=18, rot=(0, 0, 0)):
+        t = bmesh.new()
+        bmesh.ops.create_uvsphere(t, u_segments=seg, v_segments=max(6, seg * 2 // 3), radius=r)
+        t.transform(Matrix.Diagonal((*scale, 1)) @ Euler((-math.pi / 2, 0, 0)).to_matrix().to_4x4())
+        return self._add(t, surf, at, rot, 0)
+
+    def rock(self, at, r, surf, seed=0, squash=.8, sub=2):
+        t = bmesh.new()
+        bmesh.ops.create_icosphere(t, subdivisions=sub, radius=r)
+        for v in t.verts:
+            n = math.sin(v.co.x * 7.1 + seed) + math.sin(v.co.y * 6.3 + seed * 2.1) + math.sin(v.co.z * 8.7 + seed * .7)
+            v.co *= 1 + n * .07
+            v.co.y *= squash
+        return self._add(t, surf, at, (0, seed, 0), 0)
+
+    def torus(self, at, r, thick, surf, axis='y', seg=24, ring=8, arc=1.0, rot=(0, 0, 0)):
+        t = bmesh.new()
+        rows = []
+        n = seg if arc >= 1 else int(seg * arc) + 1
+        for i in range(n):
+            a = i / seg * math.tau
+            row = []
+            for j in range(ring):
+                b = j / ring * math.tau
+                d = r + math.cos(b) * thick
+                p = (math.cos(a) * d, math.sin(b) * thick, math.sin(a) * d)
+                p = {'y': p, 'z': (p[0], p[2], p[1]), 'x': (p[1], p[0], p[2])}[axis]
+                row.append(t.verts.new(p))
+            rows.append(row)
+        for i in range(n if arc >= 1 else n - 1):
+            for j in range(ring):
+                t.faces.new((rows[i][j], rows[i][(j + 1) % ring], rows[(i + 1) % n][(j + 1) % ring], rows[(i + 1) % n][j]))
+        bmesh.ops.recalc_face_normals(t, faces=t.faces)
+        return self._add(t, surf, at, rot, 0)
+
+    def lathe(self, at, prof, surf, seg=24, rib=0, rot=(0, 0, 0)):
+        """prof: (radius, height) from bottom to top. rib: paper lantern folds."""
+        t = bmesh.new()
+        rows = []
+        for r, y in prof:
+            if r < 1e-4:
+                rows.append([t.verts.new((0, y, 0))])
+            else:
+                rows.append([t.verts.new((math.cos(i / seg * math.tau) * r * (1 - (rib if i % 2 else 0)), y, math.sin(i / seg * math.tau) * r * (1 - (rib if i % 2 else 0)))) for i in range(seg)])
+        for a, b in zip(rows, rows[1:]):
+            for i in range(seg):
+                j = (i + 1) % seg
+                if len(a) == 1:
+                    t.faces.new((a[0], b[i], b[j]))
+                elif len(b) == 1:
+                    t.faces.new((a[i], b[0], a[j]))
+                else:
+                    t.faces.new((a[i], b[i], b[j], a[j]))
+        bmesh.ops.recalc_face_normals(t, faces=t.faces)
+        return self._add(t, surf, at, rot, 0)
+
+    def rod(self, a, b, r, surf, seg=8):
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        t = bmesh.new()
+        bmesh.ops.create_cone(t, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=d.length)
+        t.transform(d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+        return self._add(t, surf, (a + b) / 2, (0, 0, 0), 0)
+
+    def prism(self, pts, z0, z1, surf, bevel=.015):
+        """Extrudes a polygon in the XY plane along Z."""
+        t = bmesh.new()
+        lo = [t.verts.new((x, y, z0)) for x, y in pts]
+        hi = [t.verts.new((x, y, z1)) for x, y in pts]
+        n = len(pts)
+        t.faces.new(lo[::-1])
+        t.faces.new(hi)
+        for i in range(n):
+            t.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i]))
+        bmesh.ops.recalc_face_normals(t, faces=t.faces)
+        return self._add(t, surf, (0, 0, 0), (0, 0, 0), bevel)
+
+    def cage(self, surf, t=.07, half=.25, bevel=.014, cross=None):
+        """Twelve beams along the edges of a cell; reads as a frame you can see through."""
+        k = half - t / 2
+        for a in (-k, k):
+            for b in (-k, k):
+                self.box((0, a, b), (half * 2, t, t), surf, bevel)
+                self.box((a, 0, b), (t, half * 2 - t * 2 + .01, t), surf, bevel)
+                self.box((a, b, 0), (t, t, half * 2 - t * 2 + .01), surf, bevel)
+        return self
+
+    def build(self, ao=True):
+        me = bpy.data.meshes.new(self.name)
+        self.bm.transform(Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
+        for e in self.bm.edges:
+            e.smooth = e.calc_face_angle(0) < .62
+        for f in self.bm.faces:
+            f.smooth = True
+        surf = [f[self.layer] for f in self.bm.faces]
+        self.bm.to_mesh(me)
+        self.bm.free()
+        ob = bpy.data.objects.new(self.name, me)
+        bpy.context.collection.objects.link(ob)
+        col = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+        shade = [1.0] * len(me.loops)
+        if ao:
+            me.color_attributes.active_color = col
+            bpy.ops.object.select_all(action='DESELECT')
+            ob.select_set(True)
+            bpy.context.view_layer.objects.active = ob
+            others = [o for o in bpy.context.collection.objects if o is not ob and not o.hide_render]
+            for o in others:
+                o.hide_render = True
+            if not me.materials:
+                me.materials.append(bpy.data.materials['Kit'])
+            bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
+            for o in others:
+                o.hide_render = False
+            shade = [.42 + .58 * min(1, d.color[0]) for d in col.data]
+        u0 = me.uv_layers.new(name='UVMap')
+        u1 = me.uv_layers.new(name='Extra')
+        # One shade per vertex keeps smooth surfaces welded and small.
+        tot = [0.0] * len(me.vertices)
+        cnt = [0] * len(me.vertices)
+        for l in me.loops:
+            tot[l.vertex_index] += shade[l.index]
+            cnt[l.vertex_index] += 1
+        ob['surf'] = surf
+        for p in me.polygons:
+            hx, rough, metal, glow, paint = SURF[self.keys[surf[p.index]]]
+            c = lin(hx)
+            for li in p.loop_indices:
+                vi = me.loops[li].vertex_index
+                s = tot[vi] / cnt[vi]
+                col.data[li].color = (c[0] * s, c[1] * s, c[2] * s, 1)
+                # glTF stores 1 - v, so write the complement.
+                u0.data[li].uv = (rough, 1 - metal)
+                u1.data[li].uv = (glow, 1 - paint)
+        return ob
+
+
+def material():
+    """Preview material that reads the same vertex data as the game shader."""
+    m = bpy.data.materials.new('Kit')
+    m.use_nodes = True
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    c = nt.nodes.new('ShaderNodeVertexColor')
+    c.layer_name = 'Col'
+    u = nt.nodes.new('ShaderNodeUVMap')
+    u.uv_map = 'UVMap'
+    s = nt.nodes.new('ShaderNodeSeparateXYZ')
+    inv = nt.nodes.new('ShaderNodeMath')
+    inv.operation = 'SUBTRACT'
+    inv.inputs[0].default_value = 1
+    x = nt.nodes.new('ShaderNodeUVMap')
+    x.uv_map = 'Extra'
+    sx = nt.nodes.new('ShaderNodeSeparateXYZ')
+    mul = nt.nodes.new('ShaderNodeMix')
+    mul.data_type = 'RGBA'
+    mul.blend_type = 'MULTIPLY'
+    inv2 = nt.nodes.new('ShaderNodeMath')
+    inv2.operation = 'SUBTRACT'
+    inv2.inputs[0].default_value = 1
+    tint = nt.nodes.new('ShaderNodeRGB')
+    tint.name = 'Tint'
+    tint.outputs[0].default_value = (.9, .62, .28, 1)
+    L = nt.links.new
+    L(u.outputs[0], s.inputs[0])
+    L(s.outputs['X'], b.inputs['Roughness'])
+    L(s.outputs['Y'], inv.inputs[1])
+    L(inv.outputs[0], b.inputs['Metallic'])
+    L(x.outputs[0], sx.inputs[0])
+    L(sx.outputs['Y'], inv2.inputs[1])
+    L(inv2.outputs[0], mul.inputs['Factor'])
+    a, bb = [i for i in mul.inputs if i.type == 'RGBA'][:2]
+    L(c.outputs[0], a)
+    L(tint.outputs[0], bb)
+    out = next(o for o in mul.outputs if o.type == 'RGBA')
+    L(out, b.inputs['Base Color'])
+    L(out, b.inputs['Emission Color'])
+    L(sx.outputs['X'], b.inputs['Emission Strength'])
+    return m
+
+
+def pack(obs):
+    """Compact mesh file: JSON header, then per model Int16 positions, Int8 normals, Uint8 colour, Uint8 (rough, metal, glow, paint), Uint16 indices."""
+    import json
+    import struct
+    head = []
+    body = bytearray()
+    keys = list(SURF)
+    for name, ob in obs.items():
+        me = ob.data
+        me.calc_loop_triangles()
+        surf = list(ob['surf'])
+        col = me.color_attributes['Col'].data
+        nor = me.corner_normals
+        size = max(max(abs(c) for c in v.co) for v in me.vertices)
+        k = 32767 / size
+        seen = {}
+        verts = []
+        idx = []
+        for t in me.loop_triangles:
+            hx, rough, metal, glow, paint = SURF[keys[surf[t.polygon_index]]]
+            for li in t.loops:
+                v = me.vertices[me.loops[li].vertex_index].co
+                n = nor[li].vector
+                # Blender Z up -> game Y up.
+                pos = (round(v.x * k), round(v.z * k), round(-v.y * k))
+                nn = (round(n.x * 127), round(n.z * 127), round(-n.y * 127))
+                c = col[li].color
+                rgb = tuple(round(255 * min(1, max(0, x)) ** (1 / 2.2)) for x in c[:3])
+                key = (pos, nn, rgb, rough, metal, glow, paint)
+                i = seen.get(key)
+                if i is None:
+                    i = seen[key] = len(verts)
+                    verts.append(key)
+                idx.append(i)
+        assert len(verts) < 65536, name
+        head.append({'n': name, 's': size, 'v': len(verts), 'i': len(idx), 'o': len(body)})
+        for v in verts:
+            body += struct.pack('<3h', *v[0])
+        for v in verts:
+            body += struct.pack('<3b', *v[1])
+        for v in verts:
+            body += struct.pack('<3B', *v[2])
+        for v in verts:
+            body += struct.pack('<4B', *(round(255 * x) for x in v[3:7]))
+        while len(body) % 2:
+            body += b'\0'
+        body += struct.pack('<%dH' % len(idx), *idx)
+    h = json.dumps(head, separators=(',', ':')).encode()
+    h += b' ' * (-len(h) % 4)
+    return struct.pack('<I', len(h)) + h + bytes(body), sum(x['v'] for x in head)

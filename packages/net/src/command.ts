@@ -1,0 +1,66 @@
+import { checkBlueprint, MATS, PARTS, type Command } from '@starlight/sim';
+
+/** Turns an unknown value into a safe one, or undefined when it cannot be right. */
+type Check = (v: unknown) => unknown;
+
+const whole = (lo: number, hi: number): Check => (v) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : undefined);
+const oneOf = (...l: readonly string[]): Check => (v) => (typeof v === 'string' && l.includes(v) ? v : undefined);
+const keyOf = (o: object): Check => (v) => (typeof v === 'string' && Object.hasOwn(o, v) ? v : undefined);
+const bool: Check = (v) => (typeof v === 'boolean' ? v : undefined);
+const word: Check = (v) => (typeof v === 'string' && /^[a-z0-9]{1,24}$/i.test(v) ? v : undefined);
+const id = whole(0, 1e12);
+const cell = whole(-2000, 2000);
+const mat = keyOf(MATS);
+const goods: Check = (v) => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [k, n] of Object.entries(v)) {
+    if (mat(k) === undefined || whole(0, 99)(n) === undefined) return undefined;
+    if (n > 0) out[k] = n;
+  }
+  return out;
+};
+const optional = (c: Check): Check => Object.assign((v: unknown) => c(v), { optional: true });
+
+const at = { con: id, part: id };
+const SHAPES: Record<Command['c'], Record<string, Check>> = {
+  place: { kind: keyOf(PARTS), con: id, x: cell, y: cell, z: cell, dir: whole(0, 5), yaw: whole(0, 3), paint: whole(0, 15), on: optional(id) },
+  remove: at,
+  undo: {},
+  wire: { con: id, a: id, b: id },
+  live: { con: id, on: bool },
+  cfg: { ...at, v: whole(-1000, 1000) },
+  paint: { ...at, paint: whole(0, 15) },
+  use: at,
+  pack: { ...at, mat: oneOf('heatpack', 'coldpack') },
+  grab: { item: id },
+  drop: {},
+  throw: {},
+  stand: {},
+  mine: { node: id },
+  scoop: {},
+  buy: { mat, n: whole(1, 999) },
+  sell: { mat, n: whole(1, 999) },
+  mix: { ...at, mix: goods, heat: word },
+  accept: { id: word },
+  abandon: { id: word },
+  resend: { id: word },
+  stamp: { plan: (v) => checkBlueprint(v) ?? undefined, x: cell, y: cell, z: cell, yaw: whole(0, 3) },
+  scrap: { con: id },
+  sleep: { to: oneOf('day', 'night') },
+  emote: { e: whole(0, 7) },
+  sandbox: { on: bool },
+  unstick: {},
+};
+
+/** Copies only the fields a command knows, each checked; anything else is dropped. */
+export function parseCommand(raw: Record<string, unknown>): Command | null {
+  if (typeof raw.c !== 'string' || !Object.hasOwn(SHAPES, raw.c)) return null;
+  const out: Record<string, unknown> = { c: raw.c };
+  for (const [k, check] of Object.entries(SHAPES[raw.c as Command['c']])) {
+    const v = check(raw[k]);
+    if (v !== undefined) out[k] = v;
+    else if (!('optional' in check) || raw[k] !== undefined) return null;
+  }
+  return out as unknown as Command;
+}

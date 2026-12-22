@@ -1,0 +1,88 @@
+import { parseCommand } from './command';
+import type { Command, Construct, Controls, Note, PlayerInput, TownState, WorldEvent } from '@starlight/sim';
+
+export const PROTOCOL = 1;
+
+/** One moving rigid body of a construct: construct id, group id, position, rotation. */
+export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
+/** Loose item: id, position, rotation, temperature, flags (1 broken, 2 boxed). */
+export type ItemRow = [id: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, temp: number, flags: number];
+/** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated), carried item, emote, emote time. */
+export type PlayerRow = [id: number, x: number, y: number, z: number, face: number, pitch: number, flags: number, carry: number, emote: number, emoteAt: number];
+/** Working machine: id, share of power served, stored Wh, demand W, supply W, then part id and effort pairs. */
+export type GaugeRow = [c: number, served: number, stored: number, demand: number, supply: number, ...efforts: number[]];
+
+export interface Snap {
+  t: 'snap';
+  /** World time, seconds. */
+  time: number;
+  bodies: BodyRow[];
+  items: ItemRow[];
+  players: PlayerRow[];
+  gauges: GaugeRow[];
+}
+export interface ConMsg {
+  t: 'con';
+  con: Pick<Construct, 'id' | 'parts' | 'wires' | 'live' | 'name'>;
+  bodies: BodyRow[];
+}
+export type ServerMsg =
+  | { t: 'welcome'; you: number; protocol: number; online: boolean }
+  | { t: 'who'; players: { id: number; name: string; color: number }[] }
+  | { t: 'items'; items: { id: number; kind: string; order: number }[] }
+  | ConMsg
+  | { t: 'gone'; ids: number[] }
+  | Snap
+  | { t: 'town'; town: TownState }
+  | { t: 'nodes'; low: [number, number][] }
+  | { t: 'stress'; id: number; ratio: [number, number][] }
+  | { t: 'ev'; events: WorldEvent[] }
+  | { t: 'note'; note: Note }
+  | { t: 'chat'; from: number; text: string }
+  | { t: 'full'; why: string };
+
+export type ClientMsg =
+  | { t: 'hello'; protocol: number; name: string; color: number }
+  | { t: 'input'; input: PlayerInput }
+  | { t: 'cmd'; cmd: Command }
+  | { t: 'watch'; con: number }
+  | { t: 'chat'; text: string };
+
+const num = (v: unknown, lo: number, hi: number, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The single gate for everything a client sends. */
+export function parseClientMsg(raw: unknown): ClientMsg | null {
+  if (!isRecord(raw)) return null;
+  switch (raw.t) {
+    case 'hello':
+      return { t: 'hello', protocol: num(raw.protocol, 0, 1e6), name: cleanText(raw.name, 16) || 'Đậu', color: Math.floor(num(raw.color, 0, 15)) };
+    case 'input': {
+      if (!isRecord(raw.input)) return null;
+      const i = raw.input;
+      const d = isRecord(i.drive) ? i.drive : {};
+      let mx = num(i.mx, -1, 1);
+      let mz = num(i.mz, -1, 1);
+      const l = Math.hypot(mx, mz);
+      if (l > 1) {
+        mx /= l;
+        mz /= l;
+      }
+      const drive: Controls = { fwd: num(d.fwd, -1, 1), turn: num(d.turn, -1, 1), act: num(d.act, 0, 1), down: num(d.down, 0, 1) };
+      return { t: 'input', input: { mx, mz, yaw: num(i.yaw, -100, 100), pitch: num(i.pitch, -1.6, 1.6), jump: i.jump === true, run: i.run === true, slow: i.slow === true, drive } };
+    }
+    case 'cmd': {
+      const cmd = isRecord(raw.cmd) ? parseCommand(raw.cmd) : null;
+      return cmd && { t: 'cmd', cmd };
+    }
+    case 'watch':
+      return { t: 'watch', con: Math.floor(num(raw.con, 0, 1e9)) };
+    case 'chat': {
+      const text = cleanText(raw.text, 120);
+      return text ? { t: 'chat', text } : null;
+    }
+  }
+  return null;
+}
+export const cleanText = (v: unknown, max: number): string =>
+  typeof v === 'string' ? [...v].filter((c) => c >= ' ' && c !== '\u007f').join('').trim().slice(0, max) : '';

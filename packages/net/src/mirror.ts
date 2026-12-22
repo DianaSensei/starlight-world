@@ -1,0 +1,252 @@
+import { CellMap, type Construct, type Part, type Quat, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import type { GaugeRow, ServerMsg } from './protocol';
+
+interface Sample {
+  t: number;
+  x: number;
+  y: number;
+  z: number;
+  qx: number;
+  qy: number;
+  qz: number;
+  qw: number;
+}
+/** Recent poses of one moving thing, read back smoothly at any moment. */
+export class Track {
+  private s: Sample[] = [];
+  readonly p: Vec = v3();
+  readonly q: Quat = { x: 0, y: 0, z: 0, w: 1 };
+  push(t: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, gap: number): void {
+    const last = this.s[this.s.length - 1];
+    if (last && t <= last.t) this.s.length = 0;
+    // Asleep things send nothing: hold the last pose until just before the new one.
+    else if (last && t - last.t > gap * 1.8) this.s.push({ ...last, t: t - gap });
+    this.s.push({ t, x, y, z, qx, qy, qz, qw });
+    if (this.s.length > 10) this.s.shift();
+  }
+  read(t: number): void {
+    const s = this.s;
+    if (!s.length) return;
+    let i = s.length - 1;
+    while (i > 0 && s[i - 1].t > t) i--;
+    const b = s[i];
+    const a = i > 0 ? s[i - 1] : b;
+    const k = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1;
+    // Far jumps (respawn) are not smoothed.
+    const far = Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) > 6;
+    const u = far ? 1 : k;
+    this.p.x = a.x + (b.x - a.x) * u;
+    this.p.y = a.y + (b.y - a.y) * u;
+    this.p.z = a.z + (b.z - a.z) * u;
+    const sign = a.qx * b.qx + a.qy * b.qy + a.qz * b.qz + a.qw * b.qw < 0 ? -1 : 1;
+    let x = a.qx + (b.qx * sign - a.qx) * u;
+    let y = a.qy + (b.qy * sign - a.qy) * u;
+    let z = a.qz + (b.qz * sign - a.qz) * u;
+    let w = a.qw + (b.qw * sign - a.qw) * u;
+    const l = Math.hypot(x, y, z, w) || 1;
+    x /= l;
+    y /= l;
+    z /= l;
+    w /= l;
+    this.q.x = x;
+    this.q.y = y;
+    this.q.z = z;
+    this.q.w = w;
+  }
+}
+
+export interface ConView {
+  id: number;
+  parts: Part[];
+  byId: Map<number, Part>;
+  cells: CellMap;
+  wires: Construct['wires'];
+  live: boolean;
+  name?: string;
+  anchored: boolean;
+  bodies: Map<number, Track>;
+  effort: Map<number, number>;
+  served: number;
+  stored: number;
+  demand: number;
+  supply: number;
+  stress: Map<number, number>;
+  /** Grows with every change of parts or wires. */
+  rev: number;
+}
+export interface ItemView {
+  id: number;
+  kind: string;
+  order: number;
+  track: Track;
+  temp: number;
+  broken: boolean;
+  boxed: boolean;
+}
+export interface PlayerView {
+  id: number;
+  name: string;
+  color: number;
+  track: Track;
+  face: number;
+  faceNow: number;
+  pitch: number;
+  grounded: boolean;
+  swim: boolean;
+  seated: boolean;
+  carry: number;
+  emote: number;
+  emoteAt: number;
+}
+
+/** The player's picture of the world, built only from server messages. */
+export class Mirror {
+  you = 0;
+  online = false;
+  time = 0;
+  town?: TownState;
+  readonly cons = new Map<number, ConView>();
+  readonly items = new Map<number, ItemView>();
+  readonly players = new Map<number, PlayerView>();
+  readonly nodeLow = new Map<number, number>();
+  /** World time shown on screen. */
+  shown = 0;
+  onEvents: (e: WorldEvent[]) => void = () => {};
+  onNote: (n: Note) => void = () => {};
+  onChat: (from: number, text: string) => void = () => {};
+  onTown: (t: TownState) => void = () => {};
+  onFull: (why: string) => void = () => {};
+  private gap = 1 / 60;
+  private lastSnap = 0;
+
+  take(m: ServerMsg): void {
+    switch (m.t) {
+      case 'welcome':
+        this.you = m.you;
+        this.online = m.online;
+        return;
+      case 'full':
+        return this.onFull(m.why);
+      case 'who': {
+        const ids = new Set(m.players.map((p) => p.id));
+        for (const id of this.players.keys()) if (!ids.has(id)) this.players.delete(id);
+        for (const p of m.players) {
+          const v = this.player(p.id);
+          v.name = p.name;
+          v.color = p.color;
+        }
+        return;
+      }
+      case 'items': {
+        const ids = new Set(m.items.map((i) => i.id));
+        for (const id of this.items.keys()) if (!ids.has(id)) this.items.delete(id);
+        for (const i of m.items) if (!this.items.has(i.id)) this.items.set(i.id, { ...i, track: new Track(), temp: 28, broken: false, boxed: false });
+        return;
+      }
+      case 'con': {
+        const old = this.cons.get(m.con.id);
+        const parts = m.con.parts;
+        const v: ConView = {
+          id: m.con.id, parts, byId: new Map(parts.map((p) => [p.id, p])), cells: new CellMap(parts), wires: m.con.wires, live: m.con.live, name: m.con.name, anchored: parts.some((p) => p.kind === 'foundation'),
+          bodies: new Map(), effort: old?.effort ?? new Map(), served: old?.served ?? 1, stored: old?.stored ?? 0, demand: old?.demand ?? 0, supply: old?.supply ?? 0, stress: old?.stress ?? new Map(), rev: (old?.rev ?? 0) + 1,
+        };
+        for (const b of m.bodies) {
+          const t = old?.bodies.get(b[1]) ?? new Track();
+          t.push(this.time, b[2], b[3], b[4], b[5], b[6], b[7], b[8], this.gap);
+          v.bodies.set(b[1], t);
+        }
+        this.cons.set(v.id, v);
+        return;
+      }
+      case 'gone':
+        for (const id of m.ids) this.cons.delete(id);
+        return;
+      case 'snap': {
+        if (m.time > this.time) {
+          const g = m.time - this.lastSnap;
+          if (g > 0 && g < 0.3) this.gap = g;
+          this.lastSnap = m.time;
+          if (m.time - this.time > 5) this.shown = m.time;
+        }
+        this.time = m.time;
+        for (const b of m.bodies) this.cons.get(b[0])?.bodies.get(b[1])?.push(m.time, b[2], b[3], b[4], b[5], b[6], b[7], b[8], this.gap);
+        for (const i of m.items) {
+          const v = this.items.get(i[0]);
+          if (!v) continue;
+          v.track.push(m.time, i[1], i[2], i[3], i[4], i[5], i[6], i[7], this.gap);
+          v.temp = i[8];
+          v.broken = (i[9] & 1) > 0;
+          v.boxed = (i[9] & 2) > 0;
+        }
+        for (const p of m.players) {
+          const v = this.player(p[0]);
+          v.track.push(m.time, p[1], p[2], p[3], 0, 0, 0, 1, this.gap);
+          v.face = p[4];
+          v.pitch = p[5];
+          v.grounded = (p[6] & 1) > 0;
+          v.swim = (p[6] & 2) > 0;
+          v.seated = (p[6] & 4) > 0;
+          v.carry = p[7];
+          v.emote = p[8];
+          v.emoteAt = p[9];
+        }
+        for (const g of m.gauges) this.gauge(g);
+        return;
+      }
+      case 'town':
+        this.town = m.town;
+        return this.onTown(m.town);
+      case 'nodes':
+        this.nodeLow.clear();
+        for (const [k, v] of m.low) this.nodeLow.set(k, v);
+        return;
+      case 'stress': {
+        const c = this.cons.get(m.id);
+        if (c) c.stress = new Map(m.ratio);
+        return;
+      }
+      case 'ev':
+        return this.onEvents(m.events);
+      case 'note':
+        return this.onNote(m.note);
+      case 'chat':
+        return this.onChat(m.from, m.text);
+    }
+  }
+  private gauge(g: GaugeRow): void {
+    const c = this.cons.get(g[0]);
+    if (!c) return;
+    c.served = g[1];
+    c.stored = g[2];
+    c.demand = g[3];
+    c.supply = g[4];
+    c.effort.clear();
+    for (let i = 5; i + 1 < g.length; i += 2) c.effort.set(g[i], g[i + 1]);
+  }
+  private player(id: number): PlayerView {
+    let v = this.players.get(id);
+    if (!v) {
+      v = { id, name: '', color: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, carry: 0, emote: 0, emoteAt: -99 };
+      this.players.set(id, v);
+    }
+    return v;
+  }
+
+  /** Moves the shown time forward and reads every track. `lag`: how far behind the newest snapshot to stay, seconds. */
+  frame(dt: number, lag: number): void {
+    const goal = this.time - lag;
+    this.shown += dt;
+    const off = goal - this.shown;
+    if (Math.abs(off) > 0.35) this.shown = goal;
+    else this.shown += off * Math.min(1, dt * 6);
+    const t = this.shown;
+    for (const c of this.cons.values()) for (const b of c.bodies.values()) b.read(t);
+    for (const i of this.items.values()) i.track.read(t);
+    for (const p of this.players.values()) {
+      p.track.read(t);
+      let d = p.face - p.faceNow;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      p.faceNow += d * Math.min(1, dt * 14);
+    }
+  }
+}

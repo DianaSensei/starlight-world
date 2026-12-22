@@ -1,0 +1,131 @@
+import { rawHeight, SKY } from './terrain';
+
+export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal';
+export interface Building {
+  kind: BuildingKind;
+  pad: string;
+  x: number;
+  z: number;
+  /** Ground height under it. */
+  y: number;
+  yaw: number;
+  paint: number;
+  /** Collision half size. */
+  half?: readonly [number, number, number];
+  round?: boolean;
+}
+
+const HALF: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
+  house: [2.4, 2, 2], stall: [1.5, 0.55, 0.8], board: [1, 1.1, 0.15], shrine: [2, 0.25, 2], hut: [1.9, 1.6, 1.7], igloo: [1.8, 1.2, 1.8], smithy: [2.2, 1.8, 1.8], greatlamp: [1.6, 0.6, 1.6], post: [0.14, 1.8, 0.14], crates: [0.8, 0.5, 0.6], portal: [0.3, 1.6, 0.3], bench: [0.9, 0.25, 0.3],
+};
+const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post']);
+const list: Building[] = [];
+const put = (kind: BuildingKind, pad: string, y: number, x: number, z: number, yaw = 0, paint = 0): void => {
+  list.push({ kind, pad, x, z, y, yaw, paint, half: HALF[kind], round: ROUND.has(kind) });
+};
+
+// Workshop island.
+put('house', 'home', 3, -84, 23, 0.5, 6);
+put('house', 'home', 3, -90, 35, 1.2, 2);
+put('board', 'home', 3, -72, 22.5, 0, 0);
+put('crates', 'home', 3, -80, 27.5, 0.4, 0);
+put('bench', 'home', 3, -66, 23, 0, 0);
+put('gate', 'home', 3, -41, 40, Math.PI / 2, 1);
+for (const [x, z] of [[-55, 24], [-55, 56], [-89, 48], [-75, 61]]) put('post', 'home', 3, x, z, 0, 3);
+
+// Night market: a ring of stalls round the square, open to the canal (west) and to the hill road (north).
+const ring = [30, 62, 118, 150, 208, 236, 300, 332];
+ring.forEach((deg, i) => {
+  const a = (deg * Math.PI) / 180;
+  const x = 14 + Math.sin(a) * 22;
+  const z = 38 + Math.cos(a) * 22;
+  put('stall', 'market', 3, x, z, a + Math.PI, 1 + (i % 8));
+});
+put('gate', 'market', 3, -20, 40, Math.PI / 2, 2);
+put('gate', 'market', 3, 22, 13, 0, 5);
+put('board', 'market', 3, 8, 24, 0.2, 0);
+put('portal', 'market', 3, 34, 38, -Math.PI / 2, 5);
+for (const [x, z] of [[2, 28], [2, 48], [26, 28], [26, 48], [-12, 34], [-12, 46]]) put('post', 'market', 3, x, z, 0, (x + z) & 7);
+
+put('shrine', 'hill', 24, 24, -69, 0, 3);
+put('board', 'hill', 24, 32, -63, -1.2, 0);
+for (const [x, z] of [[17, -54], [31, -54]]) put('post', 'hill', 24, x, z, 0, 3);
+
+put('hut', 'village', 2, 134, 64, -0.7, 7);
+put('hut', 'village', 2, 137, 74, -1.4, 2);
+put('hut', 'village', 2, 131, 83, -2.4, 5);
+put('board', 'village', 2, 124, 62, 0, 0);
+
+put('igloo', 'frost', 4, -100, -91, 0.6, 9);
+put('igloo', 'frost', 4, -88, -94, -0.2, 9);
+put('board', 'frost', 4, -104, -80, 1.2, 0);
+for (const [x, z] of [[-83, -76], [-84, -90]]) put('post', 'frost', 4, x, z, 0, 2);
+
+put('smithy', 'forge', 5, 116, -62, -0.8, 1);
+put('board', 'forge', 5, 108, -67, 0, 0);
+for (const [x, z] of [[99, -50], [101, -64]]) put('post', 'forge', 5, x, z, 0, 6);
+
+put('greatlamp', 'sky', SKY.h, SKY.x, SKY.z - 6, 0, 3);
+for (let i = 0; i < 6; i++) {
+  const a = (i / 6) * Math.PI * 2 + 0.5;
+  put('post', 'sky', SKY.h, SKY.x + Math.cos(a) * 15.5, SKY.z + Math.sin(a) * 15.5, 0, 3);
+}
+// Lamps that mark the quays.
+for (const [pad, x, z] of [['market', 45, 43.4], ['market', 45, 56.6], ['village', 111, 64.4], ['village', 111, 77.6], ['forge', 99, -59.6], ['forge', 99, -46.4]] as const) put('post', pad, rawHeight(x, z) - 0.05, x, z, 0, 3);
+// Lantern posts along the hill road.
+for (const z of [6, -6, -18, -30, -42]) {
+  const x = 22 + 2 * Math.sin(z * 0.08) + 3.3;
+  put('post', 'road', rawHeight(x, z) - 0.05, x, z, Math.PI, 3);
+}
+export const BUILDINGS: readonly Building[] = list;
+
+/** Townsfolk who hand out the story orders. */
+export interface Person {
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  color: number;
+  hat: 'h_cap' | 'h_cone' | 'h_chef' | 'h_wool' | 'h_band';
+  /** Said when there is nothing new. */
+  idle: string;
+}
+export const PEOPLE: readonly Person[] = [
+  { name: 'Bác Mộc', x: -69.6, y: 3, z: 24.4, yaw: 0.1, color: 6, hat: 'h_cap', idle: 'Cứ xây thử đi. Gãy thì mình lại xây.' },
+  { name: 'Cô Sen', x: 5, y: 3, z: 26, yaw: 0.2, color: 8, hat: 'h_chef', idle: 'Khách đông thì bếp phải nóng, cháu nhỉ.' },
+  { name: 'Chú Tám', x: 11, y: 3, z: 25.4, yaw: -0.1, color: 3, hat: 'h_cone', idle: 'Chú chờ trời tối để coi đèn sáng.' },
+  { name: 'Ông Năm', x: 121.6, y: 2, z: 63.4, yaw: 0.4, color: 2, hat: 'h_cone', idle: 'Biển êm là đi được thôi.' },
+  { name: 'Chị Than', x: 105.4, y: 5, z: -65.4, yaw: 0.2, color: 1, hat: 'h_band', idle: 'Nóng quá, nóng quá!' },
+  { name: 'Sư thầy Mây', x: 29.6, y: 24, z: -64, yaw: -0.9, color: 9, hat: 'h_cone', idle: 'Gió chưa bao giờ ngừng ở đây.' },
+  { name: 'Bà Tuyết', x: -101.4, y: 4, z: -80.4, yaw: 1.1, color: 7, hat: 'h_wool', idle: 'Mặc ấm vào nhé.' },
+];
+
+/** Where goods appear and where they must arrive. */
+export interface Spot {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+export const DEPOTS: Record<string, Spot> = {
+  home: { x: -77, y: 3, z: 30, r: 2.5 },
+  market: { x: 24, y: 3, z: 44, r: 2.5 },
+  hill: { x: 30, y: 24, z: -58, r: 2 },
+  village: { x: 128, y: 2, z: 68, r: 2 },
+  frost: { x: -98, y: 4, z: -84, r: 2 },
+  forge: { x: 111, y: 5, z: -57, r: 2 },
+};
+export const ZONES: Record<string, Spot> = {
+  bench: { x: -60, y: 3, z: 32, r: 2.5 },
+  market: { x: -2, y: 3, z: 40, r: 4 },
+  hill: { x: 20, y: 24, z: -57, r: 4 },
+  village: { x: 104, y: 1, z: 71, r: 5 },
+  frost: { x: -89, y: 4, z: -82, r: 3.5 },
+  forge: { x: 92, y: 1, z: -53, r: 5 },
+  sky: { x: SKY.x, y: SKY.h, z: SKY.z + 7, r: 4 },
+  home: { x: -66, y: 3, z: 52, r: 3 },
+};
+export const PLACE_NAMES: Record<string, string> = {
+  bench: 'bàn của bác Mộc', market: 'Chợ Đêm', hill: 'Đồi Gió', village: 'Làng Chài', frost: 'Đảo Băng', forge: 'Đảo Lửa', sky: 'Đảo Mây', home: 'Bến Xưởng',
+};

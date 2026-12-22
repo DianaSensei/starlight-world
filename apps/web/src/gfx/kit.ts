@@ -1,0 +1,143 @@
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Scene } from '@babylonjs/core/scene';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { PAINTS, type Quat, type Vec } from '@starlight/sim';
+
+interface Head {
+  n: string;
+  s: number;
+  v: number;
+  i: number;
+  o: number;
+}
+export interface Model {
+  name: string;
+  pos: Float32Array;
+  nor: Float32Array;
+  col: Float32Array;
+  surf: Float32Array;
+  idx: Uint16Array;
+  size: number;
+}
+
+/** Reads the compact mesh file written by tools/art. */
+export function readKit(buf: ArrayBuffer): Map<string, Model> {
+  const len = new DataView(buf).getUint32(0, true);
+  const heads = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Head[];
+  const start = 4 + len;
+  const out = new Map<string, Model>();
+  for (const h of heads) {
+    let o = start + h.o;
+    const p = new Int16Array(buf.slice(o, o + h.v * 6));
+    o += h.v * 6;
+    const n = new Int8Array(buf, o, h.v * 3);
+    o += h.v * 3;
+    const c = new Uint8Array(buf, o, h.v * 3);
+    o += h.v * 3;
+    const s = new Uint8Array(buf, o, h.v * 4);
+    o += h.v * 4;
+    o += (o - start) % 2;
+    const pos = Float32Array.from(p, (x) => (x / 32767) * h.s);
+    const idx = new Uint16Array(buf.slice(o, o + h.i * 2));
+    // Front faces run the other way round in a right-handed scene.
+    for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
+    out.set(h.n, { name: h.n, pos, nor: Float32Array.from(n, (x) => x / 127), col: Float32Array.from(c, (x) => Math.pow(x / 255, 2.2)), surf: Float32Array.from(s, (x) => x / 255), idx, size: h.s });
+  }
+  return out;
+}
+
+const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
+export const PAINT_RGB = PAINTS.map(hex);
+
+/** Many copies of one model drawn in a single call. Refilled each frame, or once for scenery. */
+export class Batch {
+  readonly mesh: Mesh;
+  private mat = new Float32Array(16 * 16);
+  private paint = new Float32Array(16 * 4);
+  private fx = new Float32Array(16 * 4);
+  private n = 0;
+  private cap = 16;
+  private bound = 0;
+
+  constructor(scene: Scene, model: Model, material: Material, shadows: boolean) {
+    const m = (this.mesh = new Mesh(model.name, scene));
+    const e = scene.getEngine();
+    m.setVerticesData(VertexBuffer.PositionKind, model.pos);
+    m.setVerticesData(VertexBuffer.NormalKind, model.nor);
+    m.setVerticesBuffer(new VertexBuffer(e, model.col, 'kCol', false, false, 3));
+    m.setVerticesBuffer(new VertexBuffer(e, model.surf, 'kSurf', false, false, 4));
+    m.setIndices(model.idx);
+    m.material = material;
+    m.alwaysSelectAsActiveMesh = true;
+    m.isPickable = false;
+    m.receiveShadows = shadows;
+    m.doNotSyncBoundingInfo = true;
+    m.setEnabled(false);
+  }
+  begin(): void {
+    this.n = 0;
+  }
+  get count(): number {
+    return this.n;
+  }
+  private grow(): void {
+    this.cap *= 2;
+    const g = (a: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {
+      const b = new Float32Array(a.length * 2);
+      b.set(a);
+      return b;
+    };
+    this.mat = g(this.mat);
+    this.paint = g(this.paint);
+    this.fx = g(this.fx);
+  }
+  /** `lit` scales the glow, `heat` tints by load (0..1), `flash` whitens. */
+  add(p: Vec, q: Quat, sx = 1, sy = sx, sz = sx, paint = 0, lit = 1, heat = 0, flash = 0): void {
+    if (this.n >= this.cap) this.grow();
+    const o = this.n * 16;
+    const m = this.mat;
+    const { x, y, z, w } = q;
+    m[o] = (1 - 2 * (y * y + z * z)) * sx;
+    m[o + 1] = 2 * (x * y + w * z) * sx;
+    m[o + 2] = 2 * (x * z - w * y) * sx;
+    m[o + 3] = 0;
+    m[o + 4] = 2 * (x * y - w * z) * sy;
+    m[o + 5] = (1 - 2 * (x * x + z * z)) * sy;
+    m[o + 6] = 2 * (y * z + w * x) * sy;
+    m[o + 7] = 0;
+    m[o + 8] = 2 * (x * z + w * y) * sz;
+    m[o + 9] = 2 * (y * z - w * x) * sz;
+    m[o + 10] = (1 - 2 * (x * x + y * y)) * sz;
+    m[o + 11] = 0;
+    m[o + 12] = p.x;
+    m[o + 13] = p.y;
+    m[o + 14] = p.z;
+    m[o + 15] = 1;
+    const c = PAINT_RGB[paint] ?? PAINT_RGB[0];
+    const k = this.n * 4;
+    this.paint[k] = c[0];
+    this.paint[k + 1] = c[1];
+    this.paint[k + 2] = c[2];
+    this.paint[k + 3] = lit;
+    this.fx[k] = heat;
+    this.fx[k + 1] = flash;
+    this.n++;
+  }
+  end(): void {
+    const m = this.mesh;
+    m.setEnabled(this.n > 0);
+    if (!this.n) return;
+    if (this.bound !== this.cap) {
+      this.bound = this.cap;
+      m.thinInstanceSetBuffer('matrix', this.mat, 16, false);
+      m.thinInstanceSetBuffer('iPaint', this.paint, 4, false);
+      m.thinInstanceSetBuffer('iFx', this.fx, 4, false);
+    } else {
+      m.thinInstanceBufferUpdated('matrix');
+      m.thinInstanceBufferUpdated('iPaint');
+      m.thinInstanceBufferUpdated('iFx');
+    }
+    m.thinInstanceCount = this.n;
+  }
+}
