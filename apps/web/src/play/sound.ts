@@ -173,6 +173,9 @@ export class Sound {
         case 'break': this.hiss(1500, 0.3, 0.45 * v, 'bandpass', 300); this.tone(130 * r, 0.22, 0.35 * v, 'sawtooth', 50); break;
         case 'spoil': this.tone(260, 0.4, 0.15 * v, 'sawtooth', 110); break;
         case 'splash': this.hiss(1500, 0.5, 0.35 * v, 'lowpass', 300); break;
+        case 'puff': this.tone(118 * r, 0.26, 0.24 * v, 'sawtooth', 62); if (e.hot) this.hiss(1300, 0.35, 0.3 * v, 'bandpass', 400); break;
+        case 'eat': for (const [i, f] of (e.drink ? [520, 610, 700] : [240, 200, 230]).entries()) this.tone(f * r, 0.07, 0.12 * v, e.drink ? 'sine' : 'triangle', f * 0.8, i * 0.13); break;
+        case 'burst': this.hiss(3200, 1.2, 0.5 * v, 'highpass', 1200); this.tone(180, 0.7, 0.25 * v, 'sine', 900); break;
         case 'steam': this.hiss(4200, 0.8, 0.14 * v, 'highpass', 6500); break;
         case 'boom': this.hiss(900, 1.4, 0.9 * v, 'lowpass', 50); this.tone(90, 0.8, 0.7 * v, 'sine', 28); break;
         case 'horn': this.tone(HORN[e.note & 7], 0.5, 0.2 * v, 'square'); this.tone(HORN[e.note & 7] * 2, 0.4, 0.06 * v, 'sine'); break;

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { Host } from './host';
 import { parseClientMsg, type ServerMsg } from './protocol';
 
-const COMMANDS = ['place', 'remove', 'undo', 'wire', 'live', 'cfg', 'paint', 'use', 'pack', 'grab', 'drop', 'throw', 'stand', 'mine', 'scoop', 'buy', 'sell', 'mix', 'accept', 'abandon', 'resend', 'stamp', 'scrap', 'sleep', 'emote', 'sandbox', 'unstick'];
+const COMMANDS = ['place', 'remove', 'undo', 'wire', 'live', 'cfg', 'paint', 'use', 'pack', 'grab', 'drop', 'throw', 'stand', 'mine', 'scoop', 'buy', 'sell', 'mix', 'eat', 'accept', 'abandon', 'resend', 'stamp', 'scrap', 'sleep', 'emote', 'sandbox', 'unstick'];
 const FIELDS = ['con', 'part', 'kind', 'x', 'y', 'z', 'dir', 'yaw', 'paint', 'on', 'a', 'b', 'v', 'mat', 'n', 'node', 'item', 'id', 'plan', 'to', 'e', 'heat', 'mix', 'bag', 'amount', 'power'];
 
 /** Nothing a client can send may crash the town, poison it with NaN, or make free goods. */

@@ -3,6 +3,7 @@ import type { Bag, MatId } from './materials';
 /** Ways to run the reactor. Each one has a temperature the reaction happens at. */
 export const HEATS = [
   { id: 'cold', name: 'Không nung', t: 28, text: 'Chỉ trộn ở nhiệt độ phòng.' },
+  { id: 'boil', name: 'Đun sôi', t: 100, fuel: { wood: 1 }, text: 'Đốt 1 gỗ dưới nồi nước. Nước sôi giữ đúng 100 °C.' },
   { id: 'warm', name: 'Lửa nhỏ', t: 155, fuel: { wood: 1 }, text: 'Đốt 1 gỗ, khoảng 155 °C.' },
   { id: 'wood', name: 'Lửa gỗ', t: 600, fuel: { wood: 1 }, text: 'Đốt 1 gỗ, khoảng 600 °C.' },
   { id: 'coal', name: 'Lửa than', t: 1100, fuel: { charcoal: 1 }, text: 'Đốt 1 than củi, khoảng 1.100 °C.' },
@@ -11,6 +12,8 @@ export const HEATS = [
   { id: 'cell', name: 'Điện phân', t: 28, wh: 80, electric: true, text: 'Tốn 80 Wh từ pin gắn cùng lò, tách chất bằng dòng điện.' },
 ] as const satisfies readonly { id: string; name: string; t: number; fuel?: Bag; fan?: boolean; wh?: number; electric?: boolean; text: string }[];
 export type HeatId = (typeof HEATS)[number]['id'];
+/** A stove only goes this far. */
+export const STOVE_HEATS: readonly HeatId[] = ['cold', 'boil', 'warm'];
 export const heatById = (id: string): { id: HeatId; name: string; t: number; fuel?: Bag; fan?: boolean; wh?: number; electric?: boolean; text: string } | undefined => HEATS.find((h) => h.id === id);
 
 export interface Reaction {
@@ -22,6 +25,8 @@ export interface Reaction {
   min: number;
   max: number;
   electric?: boolean;
+  /** Cooking: listed in the kitchen book. */
+  food?: boolean;
   /** Balanced equation or process. */
   eq: string;
   why: string;
@@ -35,7 +40,7 @@ export const REACTIONS: readonly Reaction[] = [
   { id: 'heatpack', name: 'Gói tự nóng', in: { quicklime: 1, seawater: 1 }, out: { heatpack: 1 }, min: 0, max: 90, eq: 'CaO + H₂O → Ca(OH)₂ + 64 kJ/mol', why: 'Vôi sống gặp nước toả nhiệt rất mạnh. Bỏ vào thùng giữ nhiệt là hâm được phở mà không cần điện.' },
   { id: 'coldpack', name: 'Gói siêu lạnh', in: { salt: 1, ice: 3 }, out: { coldpack: 2 }, min: -30, max: 90, eq: 'NaCl + băng → nước muối ở −21 °C', why: 'Muối làm băng tan ở nhiệt độ thấp hơn, và băng tan thì hút nhiệt.' },
   { id: 'co2', name: 'Bình CO₂', in: { soda: 1, vinegar: 1 }, out: { co2: 1 }, min: 0, max: 90, eq: 'NaHCO₃ + CH₃COOH → CH₃COONa + H₂O + CO₂', why: 'Soda gặp giấm sủi khí CO₂. Nén lại là có tên lửa.' },
-  { id: 'salt', name: 'Muối', in: { seawater: 3 }, out: { salt: 2 }, min: 100, max: 900, eq: 'Nước biển → NaCl + hơi nước', why: 'Nước bay hơi ở 100 °C, muối ở lại.' },
+  { id: 'salt', name: 'Muối', in: { seawater: 3 }, out: { salt: 2, water: 2 }, min: 100, max: 900, food: true, eq: 'Nước biển → NaCl + hơi nước; hơi nước → nước ngọt', why: 'Nước bay hơi ở 100 °C, muối ở lại. Hứng hơi cho nguội là có nước ngọt.' },
   { id: 'hydrogen', name: 'Hydro', in: { seawater: 2 }, out: { hydrogen: 1 }, min: 0, max: 90, electric: true, eq: '2H₂O → 2H₂ + O₂', why: 'Dòng điện tách nước. Hydro nhẹ hơn heli nhưng gặp lửa là nổ.' },
   { id: 'rawrubber', name: 'Cao su đông', in: { latex: 3, vinegar: 1 }, out: { rubber: 1 }, min: 0, max: 90, eq: 'Mủ + axit → cao su đông tụ', why: 'Axit làm các hạt cao su trong mủ dính vào nhau. Mềm nên hao nhiều.' },
   { id: 'vulcan', name: 'Lưu hoá cao su', in: { latex: 3, sulfur: 1 }, out: { rubber: 4 }, min: 120, max: 200, eq: 'Cao su + S → mạch nối S–S', why: 'Lưu huỳnh bắc cầu giữa các sợi cao su, làm nó vừa bền vừa đàn hồi.' },
@@ -44,7 +49,13 @@ export const REACTIONS: readonly Reaction[] = [
   { id: 'silicon', name: 'Silic', in: { sand: 1, charcoal: 2 }, out: { silicon: 2 }, min: 1850, max: 2100, eq: 'SiO₂ + 2C → Si + 2CO', why: 'Phải tới gần 1.900 °C than mới giật được oxy khỏi cát.' },
   { id: 'chip', name: 'Mạch điện', in: { silicon: 1, copper: 1 }, out: { chip: 3 }, min: 120, max: 400, eq: 'Hàn silic lên mạch đồng', why: 'Silic làm chỗ đóng mở dòng điện, đồng làm dây dẫn.' },
   { id: 'spark', name: 'Bột pháo màu', in: { copperore: 1, vinegar: 1 }, out: { spark: 2 }, min: 0, max: 200, eq: 'Cu²⁺ + axit axetic → muối đồng', why: 'Ion đồng trong lửa phát ánh sáng xanh lục.' },
-  { id: 'candy', name: 'Kẹo tổ ong', in: { sugar: 2, soda: 1 }, out: { candy: 1 }, min: 145, max: 180, eq: '2NaHCO₃ → Na₂CO₃ + H₂O + CO₂', why: 'Soda sinh khí trong đường chảy nên kẹo phồng lên đầy lỗ.' },
+  { id: 'candy', name: 'Kẹo tổ ong', in: { sugar: 2, soda: 1 }, out: { candy: 1 }, min: 145, max: 180, food: true, eq: '2NaHCO₃ → Na₂CO₃ + H₂O + CO₂', why: 'Soda sinh khí trong đường chảy nên kẹo phồng lên đầy lỗ.' },
+  { id: 'riceball', name: 'Cơm nắm', in: { rice: 2, water: 1 }, out: { riceball: 2 }, min: 90, max: 130, food: true, eq: 'Tinh bột + nước → hồ tinh bột', why: 'Từ khoảng 70 °C hạt tinh bột ngậm nước, nở ra và dính lại, nên cơm nắm được.' },
+  { id: 'stew', name: 'Đậu hầm', in: { beans: 3, salt: 1, water: 1 }, out: { stew: 2 }, min: 90, max: 130, food: true, eq: 'Đường trong đậu → H₂ + CO₂ (men ruột)', why: 'Đậu có loại đường mà bụng không tiêu được. Vi khuẩn lên men nó thành khí, và khí thì phải ra.' },
+  { id: 'hottea', name: 'Trà nóng', in: { tea: 1, water: 1 }, out: { hottea: 2 }, min: 70, max: 110, food: true, eq: 'Lá trà + nước nóng → caffeine hoà tan', why: 'Nước càng nóng thì caffeine và chất chát tan ra càng nhanh.' },
+  { id: 'icetea', name: 'Trà đá', in: { hottea: 1, ice: 1 }, out: { icetea: 1 }, min: -30, max: 40, food: true, eq: 'Băng tan hút 334 kJ/kg', why: 'Băng lấy nhiệt của trà để tan, nên một cục băng làm nguội được nhiều trà.' },
+  { id: 'pop', name: 'Nước có ga', in: { sugar: 1, co2: 1, water: 2 }, out: { pop: 3 }, min: -30, max: 40, food: true, eq: 'CO₂ + H₂O ⇌ H₂CO₃', why: 'Khí CO₂ bị nén thì tan vào nước. Mở nắp là nó đòi ra.' },
+  { id: 'noodles', name: 'Mì cay', in: { rice: 1, chili: 2, water: 1 }, out: { noodles: 2 }, min: 90, max: 130, food: true, eq: 'Capsaicin → thụ thể nóng TRPV1', why: 'Chất cay trong ớt bật đúng cảm biến báo nóng của cơ thể, nên lưỡi tưởng đang cháy.' },
 ];
 
 /** What happens when these go into the reactor at this heat. */

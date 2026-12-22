@@ -575,6 +575,21 @@ def furnace(s):
 
 
 @model
+def stove(s):
+    # Clay stove with a pot of water on it.
+    s.lathe((0, 0, 0), [(0, -.25), (.24, -.25), (.25, -.18), (.22, -.04), (.23, .0), (.17, .0), (.15, -.08), (0, -.08)], 'brick', 22)
+    s.box((0, -.17, .215), (.16, .1, .06), 'dark', .02)
+    s.box((0, -.185, .243), (.1, .05, .012), 'redglow', .01)
+    for i in range(3):
+        a = i / 3 * math.tau + .5
+        s.box((math.cos(a) * .19, .015, math.sin(a) * .19), (.06, .04, .05), 'stone2', .012, (0, -a, 0))
+    s.lathe((0, 0, 0), [(0, .03), (.12, .03), (.17, .08), (.175, .17), (.19, .18), (.18, .19), (.16, .18), (.155, .15), (0, .15)], 'iron2', 24)
+    s.lathe((0, 0, 0), [(0, .152), (.154, .152), (0, .1521)], 'cyan', 20)
+    for x in (-1, 1):
+        s.torus((x * .19, .13, 0), .035, .01, 'dark', 'z', 12, 6)
+
+
+@model
 def drill(s):
     s.box((0, -.12, 0), (.42, .26, .42), 'yellow', .035)
     s.cyl((0, .03, 0), .13, .06, 'iron2', 'y', 18, .01)
@@ -796,6 +811,57 @@ def n_latex(s):
     s.torus((0, 1.0, 0), .19, .018, 'cream', 'y', 14, 6, 1, (.35, 0, 0))
     s.lathe((0, .72, .24), [(0, 0), (.08, .01), (.1, .1), (.085, .1), (0, .03)], 'wood', 14)
     s.cyl((0, .8, .24), .08, .01, 'white', 'y', 14, 0)
+
+
+@model
+def n_rice(s):
+    for i in range(16):
+        a = i * 2.4
+        r = .08 + .5 * math.sqrt(i / 16)
+        x, z = math.cos(a) * r, math.sin(a) * r
+        h = .62 + (i % 4) * .07
+        for k in range(3):
+            b = a + k * 2.1
+            s.box((x + math.cos(b) * .05, h * .42, z + math.sin(b) * .05), (.028, h * .85, .008), 'leaf2' if k else 'leaf', 0, (.18 * math.sin(b), -b, .22 * math.cos(b)))
+        s.rod((x, h * .5, z), (x + math.cos(a) * .1, h + .1, z + math.sin(a) * .1), .008, 'green', 5)
+        for k in range(5):
+            u = k / 5
+            s.ball((x + math.cos(a) * (.1 + u * .13), h + .1 - u * u * .16, z + math.sin(a) * (.1 + u * .13)), .024, 'yellow', (1, 1.35, 1), 6)
+
+
+@model
+def n_beans(s):
+    for i, (x, z) in enumerate([(0, 0), (.45, .2), (-.4, .28), (.1, -.45), (-.3, -.3)]):
+        h = .85 + (i % 3) * .12
+        s.rod((x, 0, z), (x, h, z), .014, 'bamboo2', 6)
+        for k in range(7):
+            a = k * 2.3 + i
+            y = .16 + k * h * .12
+            s.ball((x + math.cos(a) * .11, y, z + math.sin(a) * .11), .1, 'leaf' if k % 2 else 'leaf2', (1, .35, 1), 8)
+            if k % 2:
+                s.rod((x + math.cos(a + 1) * .1, y, z + math.sin(a + 1) * .1), (x + math.cos(a + 1) * .15, y - .17, z + math.sin(a + 1) * .15), .02, 'green', 6)
+
+
+@model
+def n_tea(s):
+    for i, (x, z, r) in enumerate([(0, 0, .42), (.55, .2, .33), (-.5, .15, .35), (.08, -.52, .34)]):
+        s.rock((x, r * .72, z), r, 'pine' if i % 2 else 'leaf', i * 1.7, .8, 3)
+        for k in range(8):
+            a = k * 2.4 + i
+            q = .35 + (k % 3) * .22
+            s.ball((x + math.cos(a) * r * q, r * (.72 + .8 * math.sqrt(1 - q * q)) - .02, z + math.sin(a) * r * q), .05, 'leaf2', (.6, 1.3, .6), 6)
+
+
+@model
+def n_chili(s):
+    for i, (x, z) in enumerate([(0, 0), (.42, .25), (-.42, .2), (.05, -.45)]):
+        s.rod((x, 0, z), (x, .4, z), .022, 'wood2', 6)
+        s.rock((x, .5, z), .27, 'leaf' if i % 2 else 'pine', i * 2.1, .85, 2)
+        for k in range(7):
+            a = k * 2.4 + i
+            y = .36 + (k % 3) * .12
+            px, pz = x + math.cos(a) * .25, z + math.sin(a) * .25
+            s.lathe((px, y, pz), [(0, -.13), (.012, -.09), (.028, -.02), (.02, .015), (0, .02)], 'red', 7, 0, (.15 * math.sin(a), 0, .25 * math.cos(a)))
 
 
 def ore(s, stone, vein, seed):

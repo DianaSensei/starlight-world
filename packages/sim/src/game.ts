@@ -1,8 +1,9 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { blueprintCost, blueprintLevel, checkBlueprint, instantiate, MAX_PARTS, turnBlueprint, type Blueprint } from './blueprint';
-import { cargoDef, LIFT_LIMIT, type CargoKind } from './cargo';
-import { heatById, react } from './chem';
+import { cargoDef, type CargoKind } from './cargo';
 import { addPart, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, type Construct, type Part, type Pose } from './construct';
+import { eat, liftLimit } from './food';
+import { mix } from './lab';
 import { checkOrders } from './goals';
 import { CELL, DIRS, type Dir } from './grid';
 import { has, MATS, put, type Bag, type MatId } from './materials';
@@ -33,6 +34,7 @@ export type Command =
   | { c: 'buy'; mat: MatId; n: number }
   | { c: 'sell'; mat: MatId; n: number }
   | { c: 'mix'; con: number; part: number; mix: Bag; heat: string }
+  | { c: 'eat'; mat: MatId }
   | { c: 'accept'; id: string }
   | { c: 'abandon'; id: string }
   | { c: 'resend'; id: string }
@@ -128,7 +130,7 @@ export class Game {
     put(this.bag, b, n);
     this.changed = true;
   }
-  private take(b: Bag): boolean {
+  take(b: Bag): boolean {
     if (this.sandbox) return true;
     if (!has(this.bag, b)) return false;
     put(this.bag, b, -1);
@@ -168,7 +170,7 @@ export class Game {
     if (err) this.note(pid, 'bad', err);
   }
 
-  private near(pl: Player, at: Vec, r = REACH): boolean {
+  near(pl: Player, at: Vec, r = REACH): boolean {
     return this.sandbox || dist(pl.body.translation(), at) < r;
   }
 
@@ -257,7 +259,7 @@ export class Game {
         if (it.broken) return 'Món này vỡ rồi. Mở sổ đơn (J) để gọi hàng mới.';
         if (!this.near(pl, w.itemPos(it.id), 4)) return 'Xa quá, lại gần hơn.';
         const kg = cargoDef(it.kind).kg;
-        if (kg > LIFT_LIMIT) return `${cargoDef(it.kind).name} nặng ${kg} kg, đậu chỉ ôm được ${LIFT_LIMIT} kg. Dùng tay kẹp hoặc đẩy.`;
+        if (kg > liftLimit(pl)) return `${cargoDef(it.kind).name} nặng ${kg} kg, đậu chỉ ôm được ${liftLimit(pl)} kg. Dùng tay kẹp, đẩy${kg <= 48 ? ', hoặc ăn cơm nắm' : ''}.`;
         if (it.held && it.held !== pl.id) return 'Bạn khác đang ôm món này.';
         if (it.fixed) w.unfix(it.id);
         w.hold(pl, it.id);
@@ -319,7 +321,9 @@ export class Game {
         return;
       }
       case 'mix':
-        return this.mix(pl, con, part, cmd.mix, cmd.heat);
+        return mix(this, pl, con, part, cmd.mix, cmd.heat);
+      case 'eat':
+        return eat(this, pl, cmd.mat);
       case 'accept':
         return this.accept(cmd.id);
       case 'abandon': {
@@ -454,7 +458,7 @@ export class Game {
     w.rebuild(con);
     w.emit({ t: 'place', at });
   }
-  private missing(cost: Bag): string {
+  missing(cost: Bag): string {
     return (Object.keys(cost) as MatId[]).filter((k) => (this.bag[k] ?? 0) < cost[k]!).map((k) => `${cost[k]! - (this.bag[k] ?? 0)} ${MATS[k].name.toLowerCase()}`).join(', ');
   }
 
@@ -591,70 +595,6 @@ export class Game {
         return;
       }
     }
-  }
-
-  private mix(pl: Player, con: Construct | undefined, part: Part | undefined, mix: Bag, heatId: string): string | void {
-    const w = this.world;
-    const heat = heatById(heatId);
-    const m = con && w.machines.get(con.id);
-    if (!con || !m || part?.kind !== 'furnace' || !heat) return;
-    if (!this.near(pl, m.posOf(part), 6)) return 'Đứng gần lò hơn.';
-    const clean: Bag = {};
-    for (const k of Object.keys(mix) as MatId[]) {
-      const n = mix[k];
-      if (Object.hasOwn(MATS, k) && Number.isInteger(n) && n! > 0 && n! <= 50) clean[k] = n;
-    }
-    const ids = Object.keys(clean) as MatId[];
-    if (!ids.length) return 'Cho ít nhất một nguyên liệu vào lò.';
-    // The same mix can go in several times over: 6 wood is two batches of 3.
-    let batch = 1;
-    for (let n = 10; n > 1; n--) {
-      if (!ids.every((k) => clean[k]! % n === 0)) continue;
-      const one: Bag = {};
-      for (const k of ids) one[k] = clean[k]! / n;
-      if (react(one, heat).hit) {
-        batch = n;
-        for (const k of ids) clean[k] = one[k]!;
-        break;
-      }
-    }
-    const all: Bag = {};
-    put(all, clean, batch);
-    if (!has(this.bag, all) && !this.sandbox) return `Thiếu ${this.missing(all)}.`;
-    if (heat.fan && !m.neighbours(part).some((n) => n.kind === 'fan' && (m.effort.get(n.id) ?? 0) * m.served > 0.4)) return 'Cần một quạt đẩy đang chạy, đặt sát lò.';
-    const fuel: Bag = {};
-    if (heat.fuel) put(fuel, heat.fuel, Math.ceil(batch / 3));
-    const total: Bag = {};
-    put(total, all);
-    put(total, fuel);
-    if (!has(this.bag, total) && !this.sandbox) return `Thiếu ${this.missing(total)} (tính cả nhiên liệu).`;
-    if (heat.wh) {
-      const need = heat.wh * Math.ceil(batch / 3);
-      const grid = con.parts.some((p) => p.kind === 'charger') && hasFoundation(con);
-      if (!grid && !this.sandbox) {
-        if (m.stored < need) return `Cần ${need} Wh trong pin gắn cùng lò, hoặc một trạm sạc.`;
-        let left = need;
-        for (const p of con.parts) if ((p.kind === 'battery' || p.kind === 'saltcell') && left > 0) {
-          const x = Math.min(left, p.wh ?? 0);
-          p.wh = (p.wh ?? 0) - x;
-          left -= x;
-        }
-      }
-    }
-    const r = react(clean, heat);
-    w.emit({ t: 'steam', at: add(m.posOf(part), v3(0, 0.6, 0)) });
-    this.take(fuel);
-    if (!r.hit) return r.hint;
-    this.take(all);
-    put(this.bag, r.hit.out, batch);
-    this.changed = true;
-    const made = (Object.keys(r.hit.out) as MatId[]).map((k) => `${r.hit!.out[k]! * batch} ${MATS[k].name.toLowerCase()}`).join(', ');
-    if (!this.found.includes(r.hit.id)) {
-      this.found.push(r.hit.id);
-      this.xu += 25;
-      this.note(0, 'found', `Phát hiện mới: ${r.hit.name}`, `${r.hit.eq}. ${r.hit.why} Thưởng 25 Xu.`);
-    }
-    this.note(pl.id, 'good', `Lò cho ra ${made}.`);
   }
 
   private skipTo(hour: number): void {

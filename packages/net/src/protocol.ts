@@ -1,5 +1,5 @@
 import { parseCommand } from './command';
-import type { Command, Construct, Controls, Note, PlayerInput, TownState, WorldEvent } from '@starlight/sim';
+import type { Command, Construct, Controls, FxId, Note, PlayerInput, TownState, WorldEvent } from '@starlight/sim';
 
 export const PROTOCOL = 1;
 
@@ -7,7 +7,7 @@ export const PROTOCOL = 1;
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
 /** Loose item: id, position, rotation, temperature, flags (1 broken, 2 boxed). */
 export type ItemRow = [id: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, temp: number, flags: number];
-/** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated), carried item, emote, emote time. */
+/** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated, 8 freezing, 16 too hot, 32 spicy), carried item, emote, emote time. */
 export type PlayerRow = [id: number, x: number, y: number, z: number, face: number, pitch: number, flags: number, carry: number, emote: number, emoteAt: number];
 /** Working machine: id, share of power served, stored Wh, demand W, supply W, then part id and effort pairs. */
 export type GaugeRow = [c: number, served: number, stored: number, demand: number, supply: number, ...efforts: number[]];
@@ -39,6 +39,8 @@ export type ServerMsg =
   | { t: 'ev'; events: WorldEvent[] }
   | { t: 'note'; note: Note }
   | { t: 'chat'; from: number; text: string }
+  /** The player's own body: food at work with seconds left, and heat from -1 to 1. */
+  | { t: 'me'; fx: [FxId, number][]; feel: number }
   | { t: 'full'; why: string };
 
 export type ClientMsg =

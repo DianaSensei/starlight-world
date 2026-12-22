@@ -42,6 +42,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   buy: { mat, n: whole(1, 999) },
   sell: { mat, n: whole(1, 999) },
   mix: { ...at, mix: goods, heat: word },
+  eat: { mat },
   accept: { id: word },
   abandon: { id: word },
   resend: { id: word },

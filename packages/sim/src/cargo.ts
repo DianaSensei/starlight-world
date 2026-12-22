@@ -30,8 +30,6 @@ export const CARGO = {
 } as const satisfies Record<string, CargoDef>;
 export type CargoKind = keyof typeof CARGO;
 export const cargoDef = (k: CargoKind): CargoDef => CARGO[k];
-/** Heaviest thing one bean can lift alone, kg. */
-export const LIFT_LIMIT = 30;
 
 export interface Cargo {
   id: number;
