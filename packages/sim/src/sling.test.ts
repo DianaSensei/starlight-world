@@ -44,7 +44,8 @@ test('a bean climbs into the cup, pulls the lever and throws itself', async () =
   Object.assign(me.input, { mx: -1, mz: 0 });
   b.run(3, () => me.body.translation().x < cup.x - 0.1);
   Object.assign(me.input, { mx: 0, mz: -1 });
-  b.run(2, () => me.body.translation().z < cup.z);
+  // Too far on purpose: the rail stops the bean.
+  b.run(1.5);
   Object.assign(me.input, { mz: 0 });
   b.run(0.5);
   const at = { ...me.body.translation() };
