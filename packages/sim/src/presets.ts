@@ -156,6 +156,8 @@ export const PRESETS = {
         if (x >= n) for (const z of [-1, 1]) b.put('bamboo', -x, H, z, { on: arm });
       }
       for (const z of [-1, 0, 1]) b.put('bamboo', -n - 2, H + 1, z, { on: b.at(-n - 2, H, z) });
+      // A rail on the far side stops beans that walk in too fast; they step over anything one cell high.
+      for (const x of [-n - 1, -n]) for (const y of [H + 1, H + 2]) b.put('bamboo', x, y, -1, { on: b.at(x, y - 1, -1) });
       b.put('brick', 2, H, 0, { on: b.put('iron', 1, H, 0, { on: b.put('iron', 0, H, 0, { on: root }) }) });
       b.box('foundation', -8, 0, 2, -1, 0, 2);
       b.box('foundation', -8, 0, 3, -4, 0, 3);
@@ -164,7 +166,9 @@ export const PRESETS = {
         b.box('wood', -8, 2, z, -6, 2, z);
         b.box('wood', -8, 3, z, -7, 3, z);
       }
-      const lever = b.put('lever', -8, 4, 3);
+      // On a post: beans would step onto a lever that stands on the landing.
+      b.put('wood', -8, 4, 3);
+      const lever = b.put('lever', -8, 5, 3);
       b.put('battery', 1, 1, 1);
       for (const h of hinges) b.wire(lever, h);
     },
