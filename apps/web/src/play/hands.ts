@@ -292,10 +292,13 @@ export class Hands {
     view.machines.highlight = hit?.t === 'part' ? { c: hit.con.id, p: hit.part.id } : null;
     if (carry) {
       const it = m.items.get(carry);
-      const name = it ? cargoDef(it.kind as CargoKind).name : 'Hàng';
+      const name = it?.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}` : it ? cargoDef(it.kind as CargoKind).name : 'Hàng';
       this.tip = { title: name, lines: [], keys: [['E', 'Đặt xuống'], ['Chuột trái', 'Ném']] };
       if (hit?.t === 'part' && hit.part.kind === 'icebox') {
         this.tip = { title: 'Thùng giữ nhiệt', lines: [`Cất ${name.toLowerCase()} vào thùng`], keys: [['E', 'Cất vào']] };
+        this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
+      } else if (it?.load && hit?.t === 'part' && hit.part.kind === 'stall') {
+        this.tip = { title: 'Quầy hàng', lines: [`${name}, ${it.load.n} phần`], keys: [['E', 'Xếp lên quầy']] };
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
       } else this.cmd = { c: 'drop' };
       return;
@@ -306,8 +309,10 @@ export class Hands {
       if (!it) return;
       const d = cargoDef(it.kind as CargoKind);
       const heavy = d.kg > (m.me.fx.some(([k]) => k === 'strong') ? LIFT_STRONG : LIFT_LIMIT);
+      const keys: [string, string][] = heavy ? [] : [['E', 'Ôm']];
       const lines = [`${d.kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
-      this.tip = { title: it.broken ? `${d.name} (hỏng)` : d.name, lines, keys: heavy ? [] : [['E', 'Ôm']], bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : heavy ? 'Tay không ôm nổi. Sàn mà trơn như xà phòng thì đẩy được' : undefined };
+      if (it.load) keys.push(['G', 'Mở thùng, cất vào túi']);
+      this.tip = { title: it.broken ? `${d.name} (hỏng)` : it.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}, ${it.load.n} phần` : d.name, lines, keys, bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : heavy ? 'Tay không ôm nổi. Sàn mà trơn như xà phòng thì đẩy được' : undefined };
       this.cmd = { c: 'grab', item: hit.id };
     } else if (hit.t === 'node') {
       const left = m.nodeLow.get(hit.node.id) ?? 24;
@@ -349,10 +354,16 @@ export class Hands {
       keys.push(['1', 'Bỏ gói tự nóng'], ['2', 'Bỏ gói siêu lạnh']);
     } else if (p.kind === 'furnace') keys.push(['E', 'Trộn nguyên liệu']);
     else if (p.kind === 'stove') keys.push(['E', 'Nấu ăn']);
+    else if (p.kind === 'stall') {
+      const inside = Object.keys(p.stock ?? {}) as MatId[];
+      lines.push(inside.length ? inside.map((k) => `${MATS[k].name} ${p.stock![k]}`).join(', ') : 'Chưa bày gì');
+      if (p.earned) lines.push(`Đã thu ${p.earned} Xu`);
+      keys.push(['E', 'Xem quầy']);
+    }
     else if ((p.kind === 'rocket' || p.kind === 'firework') && p.used) use('Nạp lại');
     else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
     // Any other part of a vehicle leads to its seat, which is often boxed in by batteries and fans.
-    if (!this.cmd && p.kind !== 'furnace' && p.kind !== 'stove' && !c.anchored) {
+    if (!this.cmd && p.kind !== 'furnace' && p.kind !== 'stove' && p.kind !== 'stall' && !c.anchored) {
       const seat = c.parts.find((q) => q.kind === 'seat');
       if (seat) {
         keys.push(['E', 'Lên ghế lái']);

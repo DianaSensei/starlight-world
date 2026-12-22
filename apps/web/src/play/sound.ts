@@ -185,6 +185,13 @@ export class Sound {
       }
     }
   }
+  /** A coin drops into the box. */
+  coin(at: Vec): void {
+    if (this.ctx?.state !== 'running') return;
+    const v = this.near(at, 40);
+    if (v < 0.01) return;
+    [1568, 2093].forEach((f, i) => this.tone(f, 0.16, 0.1 * v, 'triangle', f, i * 0.07));
+  }
   bang(at: Vec): void {
     if (this.ctx?.state !== 'running') return;
     const v = this.near(at, 260);

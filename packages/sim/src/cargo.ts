@@ -1,3 +1,5 @@
+import type { MatId } from './materials';
+
 /** Loose goods that can be carried, clamped, boxed and delivered. */
 export interface CargoDef {
   name: string;
@@ -27,6 +29,7 @@ export const CARGO = {
   melon: { name: 'Dưa hấu', kg: 9, shape: 'ball', r: 0.22, fragile: 6500, text: 'Tròn nên lăn đi khắp nơi.' },
   boom: { name: 'Thùng pháo', kg: 10, shape: 'drum', r: 0.21, t0: 28, c: 9000, ua: 3, max: 120, fragile: 9000, text: 'Nóng quá hoặc va mạnh là nổ.' },
   core: { name: 'Lõi đèn', kg: 45, shape: 'ball', r: 0.24, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
+  pack: { name: 'Thùng hàng bán', kg: 12, shape: 'box', r: 0.21, text: 'Đặt sát một quầy hàng là tự xếp lên quầy.' },
 } as const satisfies Record<string, CargoDef>;
 export type CargoKind = keyof typeof CARGO;
 export const cargoDef = (k: CargoKind): CargoDef => CARGO[k];
@@ -38,6 +41,8 @@ export interface Cargo {
   order: number;
   temp: number;
   broken?: boolean;
+  /** What is inside a crate for a stall. */
+  load?: { mat: MatId; n: number };
   /** Player carrying it. */
   held?: number;
   /** Clamp or icebox holding it. */

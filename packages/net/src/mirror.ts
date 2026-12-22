@@ -1,4 +1,4 @@
-import { CellMap, type Construct, type FxId, type Part, type Quat, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import { CellMap, type Cargo, type Construct, type FxId, type Part, type Quat, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
 import type { GaugeRow, ServerMsg } from './protocol';
 
 interface Sample {
@@ -78,6 +78,8 @@ export interface ItemView {
   id: number;
   kind: string;
   order: number;
+  /** What is in a crate for a stall. */
+  load?: Cargo['load'];
   track: Track;
   temp: number;
   broken: boolean;
@@ -217,6 +219,13 @@ export class Mirror {
         return;
       }
       case 'ev':
+        for (const e of m.events) {
+          const p = e.t === 'sale' ? this.cons.get(e.con)?.byId.get(e.part) : undefined;
+          if (e.t !== 'sale' || !p) continue;
+          p.stock = { ...p.stock, [e.mat]: e.left };
+          if (!e.left) delete p.stock[e.mat];
+          p.earned = e.earned;
+        }
         return this.onEvents(m.events);
       case 'note':
         return this.onNote(m.note);

@@ -1,8 +1,9 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, CELL, isWheel, localCentre, localRot, partDef, qAxis, qMul, rotate, v3, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, CELL, isWheel, localCentre, localRot, partDef, qAxis, qMul, rotate, v3, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/stage';
 import type { Batches } from './batches';
 import type { Fx } from './fx';
+import { lookOf } from './goods';
 
 const Y = v3(0, 1, 0);
 const Z = v3(0, 0, 1);
@@ -139,6 +140,12 @@ export class MachineView {
         }
         break;
       }
+      case 'stall':
+        (Object.keys(p.stock ?? {}) as MatId[]).slice(0, 6).forEach((k, i) => {
+          const [model, tint] = lookOf(k);
+          b.get(model).add(off(-0.17 + (i % 3) * 0.15, 0.21, i < 3 ? 0.12 : -0.08), qMul(q, qAxis(Y, i)), 1.15, 1.15, 1.15, tint);
+        });
+        break;
       case 'float':
       default:
         void time;

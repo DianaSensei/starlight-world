@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, COATS, decodeBlueprint, encodeBlueprint, FOODS, has, HEATS, isBrush, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, REACTIONS, STORY, STOVE_HEATS, toBlueprint,
+  blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, COATS, decodeBlueprint, encodeBlueprint, FOODS, has, HEATS, isBrush, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PACK, PLACE_NAMES, PRESETS, REACTIONS, sells, STORY, STOVE_HEATS, toBlueprint,
   type Bag, type Blueprint, type Category, type Command, type Construct, type HeatId, type MatId, type PartKind, type PresetId, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
@@ -28,7 +28,7 @@ const SOURCE: Partial<Record<MatId, string>> = {
   sulfur: 'Mỏ vàng ở Đảo Lửa', limestone: 'Đá trắng nam Chợ Đêm', ice: 'Đảo Băng', rice: 'Ruộng lúa phía bắc Bến Xưởng', beans: 'Giàn đậu cạnh Bến Xưởng', tea: 'Vườn trà chân Đồi Gió, phía đông', chili: 'Bụi ớt ở Làng Chài', coconut: 'Dừa lùn cuối Làng Chài', seawater: 'Múc ở mép nước bằng E', soda: 'Chỉ mua', vinegar: 'Chỉ mua', sugar: 'Chỉ mua', helium: 'Chỉ mua', slag: '',
 };
 const faceOf = (who: string): HTMLElement => beanFace(PAINTS[PEOPLE.find((p) => p.name === who)?.color ?? 4 + (who.length % 5)]);
-const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng (Esc)')), body);
+export const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng (Esc)')), body);
 const costRow = (cost: Bag, bag: Bag, free: boolean): HTMLElement => el('div.cost', ...(Object.keys(cost) as MatId[]).map((k) => el(`span${free || (bag[k] ?? 0) >= cost[k]! ? '' : '.no'}`, `${MATS[k].name} ${free ? '' : `${bag[k] ?? 0}/`}${cost[k]}`)));
 
 let category: Category = 'frame';
@@ -109,7 +109,7 @@ export function bagPanel(h: PanelHost): HTMLElement {
       const coat = isBrush(k) ? k : undefined;
       const src = food ? food.text : coat && coat !== 'water' && (n || t.sandbox) ? COATS[coat].text : SOURCE[k] ?? (made ? `${made.food ? 'Bếp' : 'Lò'}: ${(Object.keys(made.in) as MatId[]).map((x) => `${made.in[x]} ${MATS[x].name.toLowerCase()}`).join(' + ')}` : 'Mua, hoặc tự tìm công thức trong lò');
       return el('div.mat', el('div.head', el('span', d.name), el('span.num', num(n))), el('div.src', src),
-        el('div.act', food && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => h.eat(k) }, food.drink ? 'Uống' : 'Ăn'), coat && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => { h.brush(coat); h.close(); } }, coat === 'water' ? 'Rửa' : 'Bôi'), el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 1 }) }, `Mua ${d.price}`), !food && !coat && el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 10 }) }, `Mua 10`), el('button.quiet', { disabled: n < 1, onclick: () => h.send({ c: 'sell', mat: k, n: 5 }) }, 'Bán 5')));
+        el('div.act', food && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => h.eat(k) }, food.drink ? 'Uống' : 'Ăn'), coat && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => { h.brush(coat); h.close(); } }, coat === 'water' ? 'Rửa' : 'Bôi'), el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 1 }) }, `Mua ${d.price}`), !food && !coat && el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 10 }) }, `Mua 10`), el('button.quiet', { disabled: n < 1, onclick: () => h.send({ c: 'sell', mat: k, n: 5 }) }, 'Bán 5'), sells(k) && (n >= PACK || t.sandbox) && el('button', { title: 'Để chở tới quầy hàng ở đảo khác', onclick: () => h.send({ c: 'crate', mat: k }) }, `Đóng thùng ${PACK}`)));
     }));
   };
   draw(h.m.town!);
@@ -217,6 +217,7 @@ export function helpPanel(h: PanelHost): HTMLElement {
     'Máy bay cần lực đẩy lớn hơn trọng lượng. Mỗi quạt đẩy 125 N, tức nâng khoảng 12,7 kg.',
     'Đảo Băng làm đậu cóng, Đảo Lửa làm đậu lả đi. Ăn uống đúng món thì chịu được.',
     'Xà phòng làm mặt linh kiện trơn tuột, hồ dán làm nó dính. Mở túi (Tab), bấm Bôi. Nước biển rửa trôi cả hai.',
+    'Quầy hàng bán cho khách qua lại: chỗ nóng mua trà đá, chỗ lạnh mua trà nóng, đảo càng xa trả càng cao. Hàng ra đảo xa phải đóng thùng rồi chở. Quầy gắn lên xe thì thành xe bán rong.',
     'Lò phản ứng dùng phản ứng thật. Thử trộn, sai cũng không mất nguyên liệu, chỉ mất nhiên liệu.',
   ];
   return frame('Trợ giúp', null, el('div.scroll', { style: { display: 'grid', gap: '16px' } }, el('div.keysgrid', ...keys.map(([k, t]) => el('div', el('span', t), el('kbd', k)))), el('div.list', ...facts.map((f) => el('p', f)))), h.close);

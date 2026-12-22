@@ -1,12 +1,13 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, type ConView, type ServerMsg } from '@starlight/net';
-import { partDef, PARTS, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { MATS, partDef, PARTS, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Sea } from '../gfx/land';
 import type { Stage } from '../gfx/stage';
 import { el, fill } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { pausePanel, startMenu } from '../ui/menu';
 import { bagPanel, benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, plansPanel, reactorPanel, type PanelHost } from '../ui/panels';
+import { stallPanel } from '../ui/stall';
 import { partPose } from '../view/machines';
 import type { WorldView } from '../view/world';
 import { Eye } from './camera';
@@ -22,7 +23,7 @@ const ARCADE = (import.meta.env.VITE_ARCADE_URL as string | undefined) ?? (LOCAL
 const SERVER = (import.meta.env.VITE_PHO_SERVER as string | undefined) ?? (LOCAL ? `ws://${location.hostname}:8790` : '');
 const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
 
-type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'pause' | 'ending';
+type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'pause' | 'ending';
 
 /** Ties the world, the hands, the camera and the screens together. */
 export class App {
@@ -71,6 +72,11 @@ export class App {
     if (Array.isArray(saved) && saved.length === 9) this.bar = saved.map((k) => (typeof k === 'string' && Object.hasOwn(PARTS, k) ? (k as PartKind) : null));
     this.sound.volume(this.settings.music, this.settings.sound);
     view.onBang = (p) => this.sound.bang(p);
+    view.shoppers.onPay = (p, xu) => {
+      this.hud.paid(p, xu);
+      this.sound.coin(p);
+      view.fx.sparks(v3(p.x, p.y + 0.5, p.z), 5, 1.6, 3, 0.5, 3);
+    };
     window.addEventListener('beforeunload', () => this.link.save());
     this.solo(false);
     this.openMenu();
@@ -83,7 +89,7 @@ export class App {
     this.wasDone = -1;
     this.seat = null;
     m.onEvents = (e) => {
-      this.view.events(e);
+      this.view.events(e, m, this.eye.pos);
       this.sound.events(e);
       for (const x of e) if (x.t === 'boom') this.eye.shake = Math.max(this.eye.shake, clamp(1.4 - Math.hypot(x.at.x - this.eye.pos.x, x.at.y - this.eye.pos.y, x.at.z - this.eye.pos.z) / 22, 0, 1));
     };
@@ -179,7 +185,7 @@ export class App {
     this.panels.m = this.mirror;
     const h = this.panels;
     if (!this.mirror.town) return;
-    const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'ending' ? endingPanel(h) : pausePanel({
+    const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
       settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, online: this.link.online,
       resume: () => this.closePanel(true), setSandbox: (on) => this.cmd({ c: 'sandbox', on }), unstick: () => this.cmd({ c: 'unstick' }),
       leave: () => {
@@ -269,6 +275,8 @@ export class App {
       case 'KeyN': return this.lastFood ? this.eat(this.lastFood) : this.hud.note({ kind: 'info', text: 'Mở túi (Tab) để ăn hoặc uống một món trước đã.' });
       case 'KeyZ': return this.cmd({ c: 'undo' });
       case 'KeyG': {
+        const it = h.hit?.t === 'item' ? this.mirror.items.get(h.hit.id) : undefined;
+        if (it?.load && h.tool.t === 'none') return this.cmd({ c: 'unpack', item: it.id });
         const t = h.target();
         const d = t && partDef(t.part.kind).cfg;
         if (!t || !d) return;
@@ -334,6 +342,7 @@ export class App {
     }
     if (hit?.t === 'person') return this.open('orders');
     if (hit?.t === 'part' && (hit.part.kind === 'furnace' || hit.part.kind === 'stove')) return this.open(hit.part.kind === 'stove' ? 'stove' : 'reactor', hit.con.id, hit.part.id);
+    if (hit?.t === 'part' && hit.part.kind === 'stall') return this.open('stall', hit.con.id, hit.part.id);
     if (hit?.t === 'building') {
       if (hit.b.kind === 'board') return this.open('orders');
       if (hit.b.kind === 'stall') return this.open('bag');
@@ -522,6 +531,7 @@ export class App {
     if (t.done.includes('first') && !t.done.includes('bridge') && !has('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
     if (has('bridge') && !t.stats.placed) return ['Bấm ', ['1'], ' cầm móng đá, ', ['Q'], ' xem đủ linh kiện. Đặt móng ở mép kênh, rồi ', ['2'], ' nối khối gỗ ra. Giữ chuột trái để đặt liền tay.'];
     if (has('bridge') && t.stats.placed > 5) return ['Bấm ', ['T'], ' để soi mối nối. Móng cũng cắm được xuống đáy kênh làm trụ giữa.'];
+    if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
     if (has('cart') && !this.drove) return ['Bấm ', ['B'], ' lấy bản vẽ Xe thồ, dựng xong thì tới ghế lái bấm ', ['E'], '.'];
     return null;
   }

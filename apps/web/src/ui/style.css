@@ -85,6 +85,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .tag.goal > span { background: var(--lamp); color: var(--deep); text-shadow: none; font-weight: 700; }
 .tag.from > span { background: var(--jade); color: var(--deep); text-shadow: none; font-weight: 700; }
 .tag.warn > span { background: #a3304a; }
+.tag.pay > span { color: var(--lamp); font-size: 16px; font-weight: 800; }
 .chat { position: absolute; left: 18px; bottom: 150px; width: 340px; display: grid; gap: 3px; font-size: 14.5px; }
 .chat input { pointer-events: auto; }
 
@@ -129,7 +130,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .list { display: grid; gap: 9px; align-content: start; }
 .card { background: #242858; border-radius: 15px; padding: 12px 14px; display: grid; gap: 7px; }
 .card .head { display: flex; gap: 11px; align-items: center; }
-.card .head > div:nth-child(2) { flex: 1; }
+.card .head > div:nth-child(2), .card .head > div:only-of-type { flex: 1; }
 .card p { font-size: 14.5px; text-wrap: pretty; }
 .card .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pay { color: var(--lamp); font-weight: 700; }
@@ -144,11 +145,17 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .mat { background: #242858; border-radius: 12px; padding: 8px 11px; display: grid; gap: 4px; }
 .mat .head { display: flex; justify-content: space-between; font-weight: 600; }
 .mat .src { font-size: 12.5px; color: var(--soft); min-height: 2.5em; text-wrap: pretty; }
-.mat .act { display: flex; gap: 5px; }
+.mat .act { display: flex; flex-wrap: wrap; gap: 5px; }
 #ui .mat .act button { white-space: nowrap; font-size: 13px; padding: 3px 9px; border-radius: 8px; }
 .mixrow { display: flex; align-items: center; gap: 8px; background: #242858; border-radius: 11px; padding: 5px 7px 5px 12px; font-weight: 600; }
 .mixrow > span:first-child { flex: 1; }
 #ui .mixrow button { padding: 1px 11px; font-size: 17px; }
+.prices { display: flex; flex-wrap: wrap; gap: 5px; }
+#ui .prices button.on { background: #b4512c; }
+.mood { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #3a3f78; color: var(--soft); margin-left: 4px; }
+.mood.hot { background: var(--lamp); color: var(--deep); }
+.mood.ok { background: var(--jade); color: var(--deep); }
+.card.here { outline: 2px solid var(--lamp); }
 .heats { display: grid; gap: 5px; }
 #ui .heats button { text-align: left; display: flex; justify-content: space-between; gap: 10px; }
 #ui .heats button.on { background: #b4512c; }
