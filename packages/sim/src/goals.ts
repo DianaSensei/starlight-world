@@ -1,0 +1,126 @@
+import { cargoDef, type Cargo } from './cargo';
+import type { ActiveOrder, Game } from './game';
+import { DIRS } from './grid';
+import { dist } from './math';
+import { hourAt, sunlight } from './terrain';
+import { ZONES } from './town';
+
+function good(it: Cargo): boolean {
+  const d = cargoDef(it.kind);
+  return !it.broken && (d.min === undefined || it.temp >= d.min) && (d.max === undefined || d.fragile !== undefined || it.temp <= d.max);
+}
+
+/** Looks at every open order four times a second. */
+export function checkOrders(g: Game, dt: number): void {
+  const w = g.world;
+  for (const a of [...g.active]) {
+    if (a.def.kind === 'deliver') checkDelivery(g, a, dt);
+    else if (a.def.kind === 'lights') checkLights(g, a);
+    else checkPower(g, a, dt);
+  }
+  for (const id of g.settle.keys()) if (!w.items.has(id)) g.settle.delete(id);
+}
+
+function checkDelivery(g: Game, a: ActiveOrder, dt: number): void {
+  const w = g.world;
+  const z = ZONES[a.def.to];
+  for (const id of [...a.items]) {
+    const it = w.items.get(id);
+    if (!it) {
+      a.items = a.items.filter((i) => i !== id);
+      g.changed = true;
+      continue;
+    }
+    const p = w.itemPos(id);
+    const inside = Math.hypot(p.x - z.x, p.z - z.z) < z.r + 0.3 && p.y > z.y - 1.2 && p.y < z.y + 5 && !it.held;
+    if (!inside) {
+      g.settle.delete(id);
+      continue;
+    }
+    if (!good(it)) {
+      if (!g.settle.has(id)) {
+        g.settle.set(id, -1e9);
+        const d = cargoDef(it.kind);
+        g.note(0, 'bad', it.broken ? `${d.name} đã vỡ, khách không nhận.` : `${d.name} ${Math.round(it.temp)} °C, khách không nhận.`);
+      }
+      continue;
+    }
+    // Goods may stay clamped or boxed: a machine parked in the ring is unloaded for the driver.
+    const b = w.itemBody(id)!.linvel();
+    const speed = it.fixed ? w.speedOf(it.fixed.c) : Math.hypot(b.x, b.y, b.z);
+    const t = (g.settle.get(id) ?? 0) + (speed < 0.9 ? dt : 0);
+    g.settle.set(id, t);
+    if (t < 0.7) continue;
+    if (a.def.unmanned) {
+      const close = [...w.players.values()].find((pl) => dist(pl.body.translation(), p) < 25);
+      if (close) {
+        g.settle.set(id, -1e9);
+        g.note(0, 'bad', 'Có đậu đứng quá gần. Đơn này phải tự tới nơi.');
+        continue;
+      }
+    }
+    w.emit({ t: 'grab', at: p });
+    w.removeItem(id);
+    a.items = a.items.filter((i) => i !== id);
+    a.done++;
+    g.stats.delivered++;
+    g.changed = true;
+    const total = a.def.cargo!.reduce((s, c) => s + c.n, 0);
+    if (a.done >= total) return g.finish(a);
+    g.note(0, 'good', `Đã giao ${a.done}/${total}: ${a.def.title}`);
+  }
+}
+
+function checkLights(g: Game, a: ActiveOrder): void {
+  const w = g.world;
+  const z = ZONES[a.def.to];
+  let on = 0;
+  let all = 0;
+  for (const m of w.machines.values())
+    for (const p of m.con.parts) {
+      if (p.kind !== 'lamp') continue;
+      const at = m.posOf(p);
+      if (Math.hypot(at.x - z.x - 14, at.z - z.z) > 34) continue;
+      // Each lamp must be driven by a circuit, not left on.
+      if (!m.con.wires.some((x) => x.b === p.id)) continue;
+      all++;
+      if ((m.effort.get(p.id) ?? 0) * m.served > 0.5) on++;
+    }
+  const dark = sunlight(hourAt(w.time)) < 0.1;
+  const bright = sunlight(hourAt(w.time)) > 0.3;
+  if (a.now !== on) {
+    a.now = on;
+    g.changed = true;
+  }
+  if (dark && on >= a.def.goal! && !a.night) {
+    a.night = true;
+    g.changed = true;
+    g.note(0, 'good', 'Trời tối, đủ đèn sáng. Giờ chờ trời sáng xem đèn có tự tắt không.');
+  }
+  if (bright && all >= a.def.goal! && on === 0 && !a.day) {
+    a.day = true;
+    g.changed = true;
+    g.note(0, 'good', 'Trời sáng, đèn tự tắt. Giờ xem ban đêm có tự bật không.');
+  }
+  if (a.night && a.day) g.finish(a);
+}
+
+function checkPower(g: Game, a: ActiveOrder, dt: number): void {
+  const w = g.world;
+  const z = ZONES[a.def.to];
+  let watts = 0;
+  for (const m of w.machines.values())
+    for (const p of m.con.parts) {
+      const at = m.posOf(p);
+      if (Math.hypot(at.x - z.x, at.z - z.z) > 22 || at.y < 15) continue;
+      if (p.kind === 'turbine') watts += (m.effort.get(p.id) ?? 0) * 900;
+      else if (p.kind === 'solar') watts += 110 * sunlight(hourAt(w.time)) * Math.max(0, m.dirOf(p, DIRS[p.dir]).y);
+    }
+  const now = Math.round(watts / 10) * 10;
+  if (now !== a.now) {
+    a.now = now;
+    g.changed = true;
+  }
+  a.held = watts >= a.def.goal! ? (a.held ?? 0) + dt : 0;
+  if (a.held >= 8) g.finish(a);
+}

@@ -1,0 +1,47 @@
+/** Loose goods that can be carried, clamped, boxed and delivered. */
+export interface CargoDef {
+  name: string;
+  kg: number;
+  shape: 'box' | 'ball' | 'drum';
+  /** Half size or radius, metres. */
+  r: number;
+  /** Starting temperature, °C; omitted when heat does not matter. */
+  t0?: number;
+  /** Heat capacity, J/K. */
+  c?: number;
+  /** Heat loss to the air, W/K. */
+  ua?: number;
+  /** Spoils above or below. */
+  max?: number;
+  min?: number;
+  /** Blow that breaks it, N. */
+  fragile?: number;
+  text: string;
+}
+export const CARGO = {
+  crate: { name: 'Thùng gỗ', kg: 15, shape: 'box', r: 0.21, text: 'Hàng khô, chẳng sợ gì.' },
+  heavy: { name: 'Thùng sắt', kg: 70, shape: 'box', r: 0.23, text: 'Quá nặng để ôm. Phải đẩy, kẹp hoặc cẩu.' },
+  pho: { name: 'Nồi phở', kg: 8, shape: 'drum', r: 0.21, t0: 95, c: 30400, ua: 5.5, min: 60, text: 'Phải còn từ 60 °C khi tới nơi.' },
+  cream: { name: 'Thùng kem', kg: 8, shape: 'box', r: 0.2, t0: -18, c: 48000, ua: 4.5, max: -5, text: 'Phải lạnh hơn −5 °C khi tới nơi.' },
+  eggs: { name: 'Giỏ trứng', kg: 5, shape: 'drum', r: 0.2, fragile: 1500, text: 'Va mạnh là vỡ.' },
+  melon: { name: 'Dưa hấu', kg: 9, shape: 'ball', r: 0.22, fragile: 6500, text: 'Tròn nên lăn đi khắp nơi.' },
+  boom: { name: 'Thùng pháo', kg: 10, shape: 'drum', r: 0.21, t0: 28, c: 9000, ua: 3, max: 120, fragile: 9000, text: 'Nóng quá hoặc va mạnh là nổ.' },
+  core: { name: 'Lõi đèn', kg: 45, shape: 'ball', r: 0.24, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
+} as const satisfies Record<string, CargoDef>;
+export type CargoKind = keyof typeof CARGO;
+export const cargoDef = (k: CargoKind): CargoDef => CARGO[k];
+/** Heaviest thing one bean can lift alone, kg. */
+export const LIFT_LIMIT = 30;
+
+export interface Cargo {
+  id: number;
+  kind: CargoKind;
+  /** Order this item belongs to; 0 for free goods. */
+  order: number;
+  temp: number;
+  broken?: boolean;
+  /** Player carrying it. */
+  held?: number;
+  /** Clamp or icebox holding it. */
+  fixed?: { c: number; p: number; box: boolean };
+}

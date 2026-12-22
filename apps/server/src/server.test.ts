@@ -1,0 +1,111 @@
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { PROTOCOL, type ClientMsg, type ServerMsg, type Snap } from '@starlight/net';
+import { idleInput } from '@starlight/sim';
+import { afterEach, beforeAll, expect, test } from 'vitest';
+import { WebSocket } from 'ws';
+import { readConfig } from './config';
+import { startServer, type PhoServer } from './server';
+
+const dir = mkdtempSync(path.join(tmpdir(), 'pho-'));
+let server: PhoServer | undefined;
+beforeAll(() => RAPIER.init());
+afterEach(async () => {
+  await server?.close();
+  server = undefined;
+});
+const start = async (): Promise<PhoServer> => (server = await startServer(RAPIER, { port: 0, host: '127.0.0.1', origins: ['http://localhost:5188'], maxRooms: 2, data: dir }));
+
+class Client {
+  readonly got: ServerMsg[] = [];
+  closed = '';
+  you = 0;
+  readonly ws: WebSocket;
+  constructor(port: number, room: string, name: string, origin = 'http://localhost:5188') {
+    this.ws = new WebSocket(`ws://127.0.0.1:${port}/?room=${room}`, { origin });
+    this.ws.on('open', () => this.send({ t: 'hello', protocol: PROTOCOL, name, color: 1 }));
+    this.ws.on('message', (d) => {
+      const m = JSON.parse(String(d)) as ServerMsg;
+      if (m.t === 'welcome') this.you = m.you;
+      this.got.push(m);
+    });
+    this.ws.on('close', (c, r) => (this.closed = `${c} ${String(r)}`));
+    this.ws.on('error', () => (this.closed ||= 'error'));
+  }
+  send(m: ClientMsg): void {
+    this.ws.send(JSON.stringify(m));
+  }
+  get snap(): Snap | undefined {
+    return this.got.filter((m): m is Snap => m.t === 'snap').at(-1);
+  }
+}
+const until = async (ok: () => boolean, what = '', ms = 5000): Promise<void> => {
+  const t0 = Date.now();
+  while (!ok()) {
+    if (Date.now() - t0 > ms) throw new Error(`waited too long: ${what}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+};
+
+test('two players share one town, and it is still there after a restart', async () => {
+  let s = await start();
+  const a = new Client(s.port, 'PHO1', 'An');
+  const b = new Client(s.port, 'pho1', 'Bình');
+  await until(() => a.you > 0 && b.you > 0 && !!b.snap, 'both in');
+  const x0 = b.snap!.players.find((p) => p[0] === a.you)![1];
+  const walk = setInterval(() => a.send({ t: 'input', input: { ...idleInput(), mx: 1, yaw: Math.PI / 2 } }), 30);
+  a.send({ t: 'chat', text: 'chào' });
+  await until(() => Math.abs(b.snap!.players.find((p) => p[0] === a.you)![1] - x0) > 1.5, 'walk');
+  clearInterval(walk);
+  expect(b.got.some((m) => m.t === 'chat' && m.text === 'chào')).toBe(true);
+  const at = s.rooms.open.get('PHO1')!.host.game.world.players.get(a.you)!.body.translation();
+  const cell = (v: number): number => Math.floor(v / 0.5);
+  a.send({ t: 'cmd', cmd: { c: 'place', kind: 'foundation', con: 0, x: cell(at.x) + 4, y: 6, z: cell(at.z), dir: 2, yaw: 0, paint: 0 } });
+  await until(() => b.got.some((m) => m.t === 'con'), JSON.stringify(a.got.filter((m) => m.t === 'note')));
+  await s.close();
+  expect(readdirSync(dir)).toContain('PHO1.json');
+  s = await start();
+  const c = new Client(s.port, 'PHO1', 'Chi');
+  await until(() => c.got.some((m) => m.t === 'con'), 'saved');
+  c.ws.close();
+});
+
+test('strangers, bad codes, old versions and a full server are turned away', async () => {
+  const s = await start();
+  const stranger = new Client(s.port, 'AAA', 'x', 'https://evil.example');
+  const code = new Client(s.port, '../../etc', 'x');
+  await until(() => !!stranger.closed && !!code.closed);
+  expect(code.closed).toContain('4000');
+  expect(stranger.you).toBe(0);
+  const old = new WebSocket(`ws://127.0.0.1:${s.port}/?room=AAA`, { origin: 'http://localhost:5188' });
+  let why = 0;
+  old.on('open', () => old.send(JSON.stringify({ t: 'hello', protocol: 0, name: 'x', color: 0 })));
+  old.on('close', (c) => (why = c));
+  await until(() => why === 4003);
+  const one = new Client(s.port, 'AAA', 'x');
+  const two = new Client(s.port, 'BBB', 'x');
+  await until(() => one.you > 0 && two.you > 0);
+  const three = new Client(s.port, 'CCC', 'x');
+  await until(() => !!three.closed);
+  expect(three.closed).toContain('4004');
+});
+
+test('a flood is cut off and a damaged save is put aside', async () => {
+  writeFileSync(path.join(dir, 'BAD.json'), '{"v":1,');
+  const s = await start();
+  const a = new Client(s.port, 'BAD', 'x');
+  await until(() => a.you > 0);
+  expect(readdirSync(dir).some((f) => f.startsWith('BAD.json.broken'))).toBe(true);
+  for (let i = 0; i < 400; i++) a.send({ t: 'watch', con: 1 });
+  await until(() => a.closed.startsWith('4002'));
+});
+
+test('settings are checked at the start', () => {
+  expect(readConfig({}).port).toBe(8790);
+  expect(() => readConfig({ PORT: 'x' })).toThrow('PORT');
+  expect(() => readConfig({ HOST: '0.0.0.0' })).toThrow('ALLOWED_ORIGINS');
+  expect(readConfig({ HOST: '0.0.0.0', ALLOWED_ORIGINS: 'http://a.b:1/' }).origins).toEqual(['http://a.b:1']);
+  rmSync(dir, { recursive: true, force: true });
+});

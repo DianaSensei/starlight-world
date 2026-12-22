@@ -1,0 +1,129 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { parseClientMsg, PROTOCOL, type Peer, type ServerMsg } from '@starlight/net';
+import { WebSocketServer, type RawData, type WebSocket } from 'ws';
+import type { Config } from './config';
+import { Rooms, type Room } from './rooms';
+
+const MAX_MESSAGE = 96 * 1024;
+/** Messages a second one player may send; the client sends about 60. */
+const RATE = 150;
+const HELLO_WITHIN = 8000;
+
+export interface PhoServer {
+  readonly port: number;
+  readonly rooms: Rooms;
+  close(): Promise<void>;
+}
+
+export async function startServer(R: typeof RAPIER, config: Config): Promise<PhoServer> {
+  const rooms = new Rooms(R, config.data, config.maxRooms);
+  const http: Server = createServer((req, res) => {
+    const ok = req.url === '/health';
+    res.writeHead(ok ? 200 : 404, { 'content-type': 'application/json' });
+    res.end(ok ? JSON.stringify({ ok, protocol: PROTOCOL, rooms: rooms.open.size, players: [...rooms.open.values()].reduce((n, r) => n + r.host.peers.size, 0) }) : '{}');
+  });
+  const wss = new WebSocketServer({
+    server: http,
+    maxPayload: MAX_MESSAGE,
+    verifyClient: ({ origin }: { origin?: string }) => !config.origins || (!!origin && config.origins.includes(origin)),
+  });
+  const alive = new WeakSet<WebSocket>();
+  const heard = new Map<WebSocket, number>();
+  const seats = new Map<WebSocket, { room: Room; peer: Peer }>();
+
+  wss.on('connection', (ws, req) => {
+    const code = Rooms.code(new URL(req.url ?? '/', 'http://x').searchParams.get('room'));
+    if (!code) return ws.close(4000, 'Mã phố gồm 3 tới 10 chữ hoặc số.');
+    let budget = RATE;
+    let filled = performance.now();
+    const hello = setTimeout(() => ws.close(4001, 'Chờ lâu quá.'), HELLO_WITHIN);
+    alive.add(ws);
+    ws.on('pong', () => alive.add(ws));
+    ws.on('error', () => ws.terminate());
+    ws.on('close', () => {
+      clearTimeout(hello);
+      heard.delete(ws);
+      const at = seats.get(ws);
+      seats.delete(ws);
+      at?.room.host.leave(at.peer.id);
+    });
+    const send = (m: ServerMsg): void => {
+      if (ws.readyState !== ws.OPEN) return;
+      // A slow line skips pictures of the past; everything else must arrive.
+      if (m.t === 'snap' && ws.bufferedAmount > 400_000) return;
+      if (ws.bufferedAmount > 12_000_000) return ws.terminate();
+      ws.send(JSON.stringify(m));
+    };
+    ws.on('message', (data: RawData) => {
+      const now = performance.now();
+      budget = Math.min(RATE, budget + ((now - filled) / 1000) * RATE);
+      filled = now;
+      if (--budget < 0) return ws.close(4002, 'Gửi nhanh quá.');
+      let raw: unknown;
+      try {
+        raw = JSON.parse(String(data));
+      } catch {
+        return;
+      }
+      const m = parseClientMsg(raw);
+      if (!m) return;
+      heard.set(ws, now);
+      const at = seats.get(ws);
+      if (at) {
+        try {
+          at.room.host.receive(at.peer.id, m);
+        } catch (e) {
+          console.error(`room ${at.room.code}: ${m.t} failed`, e);
+        }
+        return;
+      }
+      if (m.t !== 'hello') return;
+      clearTimeout(hello);
+      if (m.protocol !== PROTOCOL) return ws.close(4003, 'Bản game đã cũ, tải lại trang nhé.');
+      const got = rooms.join(code, send, m.name, m.color);
+      if (typeof got === 'string') return ws.close(4004, got);
+      seats.set(ws, got);
+    });
+  });
+
+  let last = performance.now();
+  const loop = setInterval(() => {
+    const now = performance.now();
+    rooms.advance(Math.min(0.25, (now - last) / 1000));
+    last = now;
+    // Nobody keeps walking after their page froze.
+    for (const [ws, at] of seats) if (now - (heard.get(ws) ?? now) > 1500) at.room.host.idle(at.peer.id);
+  }, 8);
+  const beat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!alive.has(ws)) ws.terminate();
+      else {
+        alive.delete(ws);
+        ws.ping();
+      }
+    }
+  }, 15_000);
+
+  await new Promise<void>((done, fail) => {
+    http.once('error', fail);
+    http.listen(config.port, config.host, done);
+  });
+  return {
+    port: (http.address() as AddressInfo).port,
+    rooms,
+    close: async () => {
+      clearInterval(loop);
+      clearInterval(beat);
+      for (const ws of wss.clients) ws.close(1001, 'Máy chủ đang khởi động lại.');
+      rooms.closeAll();
+      await new Promise<void>((done) => {
+        wss.close(() => http.close(() => done()));
+        setTimeout(() => {
+          for (const ws of wss.clients) ws.terminate();
+        }, 500).unref();
+      });
+    },
+  };
+}

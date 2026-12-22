@@ -1,0 +1,67 @@
+import { CELL, DIRS } from './grid';
+import { addScaled, clamp, dist, rotate, scale } from './math';
+import type { World } from './world';
+
+/** Parts that move goods: clamps, conveyor belts and drills. */
+export function clamps(w: World): void {
+  for (const m of w.machines.values())
+    for (const p of m.con.parts) {
+      if (p.kind !== 'clamp') continue;
+      const on = m.con.live && (m.effort.get(p.id) ?? 0) > 0 && m.served > 0.05;
+      let holding = 0;
+      for (const it of w.items.values()) if (it.fixed && !it.fixed.box && it.fixed.c === m.con.id && it.fixed.p === p.id) holding = it.id;
+      if (holding && !on) {
+        w.unfix(holding);
+        w.emit({ t: 'drop', at: m.posOf(p) });
+      } else if (!holding && on) {
+        const at = addScaled(m.posOf(p), m.dirOf(p, DIRS[p.dir]), CELL);
+        for (const it of w.items.values()) {
+          if (it.fixed || it.held || dist(w.itemPos(it.id), at) > 0.42) continue;
+          if (w.fix(it.id, m.con.id, p.id, false, Math.abs(m.dirOf(p, DIRS[p.dir]).y) < 0.5 ? 0.12 : 0)) w.emit({ t: 'grab', at });
+          break;
+        }
+      }
+    }
+}
+
+export function belts(w: World, pairs: [number, number][]): void {
+  const seen = new Set<string>();
+  for (const [a, b] of pairs)
+    for (const [h, o] of [[a, b], [b, a]] as const) {
+      const p = w.partAt(h);
+      if (p?.kind !== 'belt') continue;
+      const m = w.machines.get(w.owner.get(h)!)!;
+      const e = (m.effort.get(p.id) ?? 0) * m.served;
+      if (!e || !m.con.live) continue;
+      const body = w.phys.getCollider(o)?.parent();
+      if (!body || !body.isDynamic() || body === m.bodyOf(p)) continue;
+      const key = `${h}-${body.handle}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const t = rotate(m.rotOf(p), { x: 0, y: 0, z: 1 });
+      const v = body.linvel();
+      const dv = clamp(2.5 * e - (v.x * t.x + v.y * t.y + v.z * t.z), -0.35, 0.35);
+      body.applyImpulse(scale(t, dv * Math.min(body.mass(), 160)), true);
+    }
+}
+
+export function drills(w: World, dt: number): void {
+  for (const m of w.machines.values()) {
+    if (!m.con.live) continue;
+    for (const p of m.con.parts) {
+      if (p.kind !== 'drill') continue;
+      const e = (m.effort.get(p.id) ?? 0) * m.served;
+      if (e <= 0.05) continue;
+      const at = addScaled(m.posOf(p), m.dirOf(p, DIRS[p.dir]), 0.6);
+      const node = w.nodes.find((n) => Math.hypot(n.x - at.x, n.z - at.z) < 1.25 && Math.abs(n.y + 0.7 - at.y) < 1.7);
+      if (!node) continue;
+      const key = `${m.con.id}:${p.id}`;
+      const done = (w.drillWork.get(key) ?? 0) + e * dt;
+      if (done >= 3 && w.takeNode(node.id, 1)) {
+        w.drillWork.set(key, 0);
+        w.emit({ t: 'mine', at, mat: node.mat, n: 1 });
+        w.onMine(node.mat, 1);
+      } else w.drillWork.set(key, Math.min(done, 3));
+    }
+  }
+}

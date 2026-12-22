@@ -1,0 +1,237 @@
+import type { Camera } from '@babylonjs/core/Cameras/camera';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { ConView, Mirror } from '@starlight/net';
+import { airTemp, cargoDef, DEPOTS, hourAt, partDef, PLACE_NAMES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
+import type { Tip, Tool } from '../play/hands';
+import { partPose } from '../view/machines';
+import { el, fill, icon, kbd, num, show, text } from './dom';
+
+interface Tag {
+  cls: string;
+  text: string;
+  p: Vec;
+  /** Stays on the edge of the screen when out of sight. */
+  edge?: boolean;
+}
+
+/** What the driver should know most right now. */
+function hint(c: ConView): string {
+  if (c.served < 0.95 && c.demand > 5) return `Thiếu điện, chỉ đủ ${Math.round(c.served * 100)}%`;
+  const props = c.parts.filter((p) => p.kind === 'prop');
+  const other = c.parts.some((p) => p.kind === 'motor' || p.kind === 'fan' || p.kind === 'rocket');
+  if (props.length && !other && props.every((p) => partPose(c, p).p.y > 0.1)) return 'Chân vịt chưa chạm nước nên chưa đẩy được. Dựng thuyền ngay trên mặt nước.';
+  return 'W A S D lái, Space lên hoặc kích, C xuống, E rời ghế';
+}
+
+/** Everything drawn over the picture while playing. */
+export class Hud {
+  readonly root = el('div.hud');
+  private readonly orders = el('div.orders');
+  private readonly coachBox = el('div.coach', { hidden: true });
+  private readonly orderList = el('div', { style: { display: 'grid', gap: '8px' } });
+  private readonly xu = el('span.num');
+  private readonly clock = el('span.num');
+  private readonly hand = el('i');
+  private readonly level = el('span');
+  private readonly air = el('span');
+  private readonly reticle = el('div.reticle');
+  private readonly tip = el('div.tip');
+  private readonly bar = el('div.bar');
+  private readonly toasts = el('div.toasts');
+  private readonly banners = el('div');
+  private readonly gauge = el('div.gauge', { hidden: true });
+  private readonly tags = el('div.tags');
+  private readonly pool: HTMLElement[] = [];
+  private readonly chatLog = el('div');
+  readonly chatInput = el<'input'>('input', { hidden: true, maxLength: 120, placeholder: 'Nhắn cả phố, Enter để gửi' });
+  private tipKey = '';
+  private barKey = '';
+  private orderKey = '';
+  private coachKey = '';
+  private readonly g = { title: el('b'), speed: el('span.big.num'), alt: el('span.num'), power: el('span.num'), fill: el('i'), help: el('div.soft', { style: { fontSize: '13px' } }) };
+
+  constructor() {
+    this.orders.append(this.coachBox, this.orderList);
+    this.gauge.append(el('div.line', this.g.title, this.g.alt), el('div', this.g.speed, el('span.soft', ' km/h')), el('div.meter', this.g.fill), el('div.line', this.g.power), this.g.help);
+    const status = el('div.status',
+      el('div.row', el('div.pill', this.level), el('div.pill.xu', el('span.coin'), this.xu)),
+      el('div.row', el('div.pill', this.air), el('div.pill', el('span.dial', this.hand), this.clock)));
+    const keys = el('div.menu-keys', ...([['Q', 'Linh kiện'], ['X', 'Nối dây'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán'], ['J', 'Sổ đơn'], ['H', 'Trợ giúp']] as const).map(([k, t]) => el('span', t, kbd(k))));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, keys, this.gauge, this.toasts, this.banners, el('div.chat', this.chatLog, this.chatInput));
+  }
+
+  frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, hot: boolean, seat: { con: ConView; speed: number } | null, playing: boolean, dt: number): void {
+    const t = m.town;
+    show(this.reticle, playing && !seat);
+    this.reticle.classList.toggle('hot', hot);
+    this.drawTip(playing ? tip : null);
+    if (!t) return;
+    text(this.xu, `${num(t.xu)} Xu`);
+    text(this.level, t.sandbox ? 'Chế độ sáng tạo' : `Phố cấp ${t.level}`);
+    const h = hourAt(m.shown);
+    text(this.clock, `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(((h % 1) * 60) / 10) * 10).padStart(2, '0')}`);
+    this.hand.style.transform = `rotate(${((h % 12) / 12) * 360}deg)`;
+    text(this.air, `${airTemp(me.x, me.y, me.z, h).toFixed(0)} °C, gió ${wind(me.x, me.y, me.z, m.shown).speed.toFixed(0)} m/s`);
+    this.drawOrders(m, me);
+    this.drawGauge(seat, me);
+    this.drawTags(m, cam, me, dt);
+  }
+
+  private drawTip(t: Tip | null): void {
+    const key = t ? JSON.stringify(t) : '';
+    if (key === this.tipKey) return;
+    this.tipKey = key;
+    if (!t) return fill(this.tip);
+    fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.keys.length > 0 && el('div.keys', ...t.keys.map(([k, x]) => el('span', kbd(k), x))));
+  }
+
+  setBar(slots: readonly (PartKind | null)[], tool: Tool, bag: Partial<Record<MatId, number>>, sandbox: boolean): void {
+    const can = slots.map((k) => {
+      if (!k) return 0;
+      if (sandbox) return -1;
+      const c = partDef(k).cost;
+      return Math.min(99, ...(Object.keys(c) as MatId[]).map((x) => Math.floor((bag[x] ?? 0) / c[x]!)));
+    });
+    const key = JSON.stringify([slots, tool.t === 'part' ? tool.kind : tool.t, can]);
+    if (key === this.barKey) return;
+    this.barKey = key;
+    fill(this.bar, ...slots.map((k, i) => {
+      const on = tool.t === 'part' && tool.kind === k;
+      return el(`div.slot${on ? '.on' : ''}`, el('span.n', String(i + 1)), k && icon(k), k && can[i] >= 0 && el(`span.c.num${can[i] ? '' : '.zero'}`, String(can[i])));
+    }), tool.t === 'wire' && el('div.slot.tool.on', 'Dây'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'));
+  }
+
+  coach(parts: (string | [string])[] | null): void {
+    const key = JSON.stringify(parts);
+    if (key === this.coachKey) return;
+    this.coachKey = key;
+    show(this.coachBox, !!parts);
+    if (parts) fill(this.coachBox, ...parts.map((p) => (typeof p === 'string' ? p : kbd(p[0]))));
+  }
+
+  private drawOrders(m: Mirror, me: Vec): void {
+    const list = m.town!.orders.map((o) => {
+      const z = ZONES[o.to];
+      const d = Math.hypot(z.x - me.x, z.y - me.y, z.z - me.z);
+      const unit = o.now !== undefined || !o.from;
+      return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : `${PLACE_NAMES[o.to]}, giữ đủ công suất một lúc`, tip: o.story ? o.tip : '' };
+    });
+    const key = JSON.stringify(list);
+    if (key === this.orderKey) return;
+    this.orderKey = key;
+    fill(this.orderList, ...list.map((o) => el('div.order', el('div.top', el('b', o.title), el('span.count.num', o.count)), el('p', o.line), o.tip && el('p', o.tip))));
+  }
+
+  private drawGauge(seat: { con: ConView; speed: number } | null, me: Vec): void {
+    show(this.gauge, !!seat);
+    if (!seat) return;
+    const c = seat.con;
+    let cap = 0;
+    let kg = 0;
+    for (const p of c.parts) {
+      cap += partDef(p.kind).store ?? 0;
+      kg += partDef(p.kind).kg;
+    }
+    text(this.g.title, c.name ?? `Máy ${kg.toFixed(0)} kg`);
+    text(this.g.speed, (seat.speed * 3.6).toFixed(0));
+    text(this.g.alt, `cao ${Math.max(0, me.y).toFixed(0)} m`);
+    const share = cap ? Math.min(1, c.stored / cap) : c.served;
+    this.g.fill.style.transform = `scaleX(${share.toFixed(3)})`;
+    this.g.fill.classList.toggle('low', share < 0.2);
+    text(this.g.power, cap ? `Pin ${num(c.stored)}/${num(cap)} Wh, đang dùng ${num(c.demand)} W` : `Dùng ${num(c.demand)} W, có ${num(c.supply)} W`);
+    text(this.g.help, hint(c));
+  }
+
+  private drawTags(m: Mirror, cam: Camera, me: Vec, dt: number): void {
+    void dt;
+    const list: Tag[] = [];
+    const seen = new Set<string>();
+    for (const o of m.town?.orders ?? []) {
+      if (!seen.has(o.to)) {
+        seen.add(o.to);
+        const z = ZONES[o.to];
+        const d = Math.hypot(z.x - me.x, z.z - me.z);
+        if (d > z.r) list.push({ cls: 'goal', text: `${PLACE_NAMES[o.to][0].toUpperCase()}${PLACE_NAMES[o.to].slice(1)} ${d.toFixed(0)} m`, p: { x: z.x, y: z.y + 3, z: z.z }, edge: true });
+      }
+      if (o.from && o.items.length) {
+        // Goods still waiting where they were handed out.
+        const s = DEPOTS[o.from];
+        const d = Math.hypot(s.x - me.x, s.z - me.z);
+        const wait = o.items.filter((id) => {
+          const i = m.items.get(id);
+          return i && Math.hypot(i.track.p.x - s.x, i.track.p.z - s.z) < 3.4;
+        }).length;
+        if (wait && d > 5 && !seen.has(`f${o.from}`)) {
+          seen.add(`f${o.from}`);
+          list.push({ cls: 'from', text: `Lấy hàng: ${wait}, ${d.toFixed(0)} m`, p: { x: s.x, y: s.y + 2.4, z: s.z }, edge: true });
+        }
+      }
+    }
+    for (const i of m.items.values()) {
+      const d = cargoDef(i.kind as CargoKind);
+      const l = Math.hypot(i.track.p.x - me.x, i.track.p.y - me.y, i.track.p.z - me.z);
+      if (l > 14 || (d.t0 === undefined && !i.broken)) continue;
+      const bad = i.broken || (d.min !== undefined && i.temp < d.min) || (d.max !== undefined && i.temp > d.max);
+      const close = !bad && ((d.min !== undefined && i.temp < d.min + 8) || (d.max !== undefined && d.max < 50 && i.temp > d.max - 4));
+      list.push({ cls: bad || close ? 'warn' : '', text: i.broken ? 'Hỏng' : `${i.temp.toFixed(0)} °C`, p: { x: i.track.p.x, y: i.track.p.y + 0.42, z: i.track.p.z } });
+    }
+    for (const p of m.players.values()) if (p.id !== m.you) list.push({ cls: '', text: p.name, p: { x: p.track.p.x, y: p.track.p.y + 0.95, z: p.track.p.z } });
+    const w = this.root.clientWidth;
+    const h = this.root.clientHeight;
+    const vp = cam.viewport.toGlobal(w, h);
+    const vm = cam.getTransformationMatrix();
+    const o = cam.globalPosition;
+    const f = cam.getDirection(Vector3.Backward());
+    list.forEach((t, i) => {
+      let e = this.pool[i];
+      if (!e) {
+        e = el('div.tag', el('span'));
+        this.pool.push(e);
+        this.tags.append(e);
+      }
+      const s = Vector3.Project(new Vector3(t.p.x, t.p.y, t.p.z), Matrix.IdentityReadOnly, vm, vp);
+      let x = s.x;
+      let y = s.y;
+      const front = f.x * (t.p.x - o.x) + f.y * (t.p.y - o.y) + f.z * (t.p.z - o.z) > 0;
+      const out = !front || x < 70 || x > w - 70 || y < 40 || y > h - 40;
+      if (out && t.edge) {
+        let dx = x - w / 2;
+        let dy = y - h / 2;
+        if (!front) {
+          dx = -dx;
+          dy = Math.abs(dy);
+        }
+        const k = Math.min((w / 2 - 90) / Math.max(1, Math.abs(dx)), (h / 2 - 130) / Math.max(1, Math.abs(dy)));
+        x = w / 2 + dx * (front && k > 1 ? 1 : k);
+        y = h / 2 + dy * (front && k > 1 ? 1 : k);
+      }
+      show(e, !out || !!t.edge);
+      const cls = `tag ${t.cls}`;
+      if (e.className !== cls) e.className = cls;
+      text(e.firstElementChild as HTMLElement, t.text);
+      e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    });
+    for (let i = list.length; i < this.pool.length; i++) show(this.pool[i], false);
+  }
+
+  note(n: Pick<Note, 'kind' | 'text' | 'more'>): void {
+    if (n.kind === 'story' || n.kind === 'level') {
+      const b = el('div.banner', el('strong', n.text), n.more && el('p', n.more));
+      fill(this.banners, b);
+      setTimeout(() => b.remove(), n.kind === 'story' ? 7500 : 5200);
+      return;
+    }
+    const last = this.toasts.lastElementChild;
+    const line = n.kind === 'found' ? el('div.toast.found', el('b', n.text), el('div', n.more ?? '')) : el(`div.toast.${n.kind}`, n.text);
+    if (last?.textContent === line.textContent) last?.remove();
+    this.toasts.append(line);
+    while (this.toasts.children.length > 4) this.toasts.firstElementChild?.remove();
+    setTimeout(() => line.remove(), n.kind === 'found' ? 9000 : 3600);
+  }
+  chat(who: string, msg: string): void {
+    const l = el('div', el('b', `${who}: `), msg);
+    this.chatLog.append(l);
+    while (this.chatLog.children.length > 7) this.chatLog.firstElementChild?.remove();
+    setTimeout(() => l.remove(), 15000);
+  }
+}

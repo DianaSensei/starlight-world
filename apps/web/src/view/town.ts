@@ -1,0 +1,158 @@
+import { BUILDINGS, PEOPLE, qAxis, qMul, qYaw, SKY, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
+import type { LampSpot } from '../gfx/stage';
+import type { Batches } from './batches';
+import { drawBean } from './beans';
+
+interface Hang {
+  at: Vec;
+  size: number;
+  paint: number;
+  /** Story order that lights it. */
+  by: string;
+  sway: number;
+  light: boolean;
+}
+interface Rope {
+  a: Vec;
+  b: Vec;
+}
+const X = v3(1, 0, 0);
+const Y = v3(0, 1, 0);
+
+/** Rotation that takes +Y to a unit direction. */
+export function aim(d: Vec): Quat {
+  const c = d.y;
+  if (c < -0.9999) return qAxis(X, Math.PI);
+  const w = Math.sqrt((1 + c) * 2);
+  // cross(Y, d) / w
+  return { x: d.z / w, y: 0, z: -d.x / w, w: w / 2 };
+}
+export function rod(b: Batches, a: Vec, c: Vec, r: number, paint: number, lit: number): void {
+  const d = v3(c.x - a.x, c.y - a.y, c.z - a.z);
+  const l = Math.hypot(d.x, d.y, d.z);
+  if (l < 1e-4) return;
+  b.get('fx_rod').add(a, aim(v3(d.x / l, d.y / l, d.z / l)), r, l, r, paint, lit);
+}
+
+/** Buildings, hanging lanterns, townsfolk and strollers. Lanterns come on as the story moves along. */
+export class TownView {
+  private readonly hangs: Hang[] = [];
+  private readonly ropes: Rope[] = [];
+  private readonly glow = new Map<string, number>();
+
+  constructor() {
+    const post = (b: Building): Vec => v3(b.x + Math.cos(b.yaw) * 0.7, b.y + 2.72, b.z - Math.sin(b.yaw) * 0.7);
+    const posts = (pad: string): Building[] => BUILDINGS.filter((b) => b.kind === 'post' && b.pad === pad);
+    const single = (pad: string, by: string): void => posts(pad).forEach((b, i) => this.hangs.push({ at: post(b), size: 0.92, paint: b.paint || 3, by, sway: i, light: true }));
+    single('home', 'first');
+    single('market', 'cart');
+    single('road', 'pho');
+    single('hill', 'wind');
+    single('village', 'boat');
+    single('forge', 'cream');
+    single('frost', 'ghost');
+    single('sky', 'eggs');
+    const top = (b: Building): Vec => v3(b.x, b.y + 3.35, b.z);
+    const at = (pad: string, i: number): Vec => top(posts(pad)[i]);
+    this.rope(at('home', 0), v3(-84, 6.4, 23), 9, 'first', 3);
+    this.rope(at('home', 1), at('home', 3), 8, 'first', 1);
+    this.rope(at('home', 2), v3(-90, 6.6, 35), 6, 'heavy', 8);
+    this.rope(at('home', 2), at('home', 3), 8, 'heavy', 3);
+    this.rope(at('market', 0), at('market', 1), 9, 'cart', 1);
+    this.rope(at('market', 2), at('market', 3), 9, 'cart', 3);
+    this.rope(at('market', 0), at('market', 3), 14, 'lamps', 6);
+    this.rope(at('market', 1), at('market', 2), 14, 'lamps', 8);
+    this.rope(at('market', 0), at('market', 2), 11, 'lamps', 3);
+    this.rope(at('market', 1), at('market', 3), 11, 'lamps', 7);
+    this.rope(at('market', 4), at('market', 5), 6, 'bridge', 3);
+    this.rope(at('village', 0), at('village', 1), 8, 'boat', 2);
+    this.rope(at('village', 0), v3(134, 4.9, 64), 8, 'boat', 3);
+    this.rope(at('village', 1), v3(131, 4.9, 83), 7, 'boat', 8);
+    this.rope(at('hill', 0), at('hill', 1), 7, 'wind', 9);
+    this.rope(at('frost', 0), at('frost', 1), 7, 'ghost', 7);
+    this.rope(at('forge', 0), at('forge', 1), 7, 'cream', 6);
+    for (let i = 0; i < 6; i++) this.rope(at('sky', i), at('sky', (i + 1) % 6), 6, i % 2 ? 'eggs' : 'great', 1 + i);
+    for (const b of BUILDINGS)
+      if (b.kind === 'gate') {
+        const by = b.pad === 'home' ? 'bridge' : b.x < 0 ? 'bridge' : 'pho';
+        for (const s of [-1.35, 1.35]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s, b.y + 2.62, b.z - Math.sin(b.yaw) * s), size: 0.9, paint: 1, by, sway: s, light: true });
+      } else if (b.kind === 'stall') for (const s of [-0.8, 0.8]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s + Math.sin(b.yaw) * 1.1, b.y + 2.35, b.z - Math.sin(b.yaw) * s + Math.cos(b.yaw) * 1.1), size: 0.6, paint: b.paint, by: 'bridge', sway: s + b.x, light: s > 0 });
+  }
+
+  private rope(a: Vec, b: Vec, n: number, by: string, paint: number): void {
+    const sag = Math.hypot(b.x - a.x, b.z - a.z) * 0.05 + 0.15;
+    let last = a;
+    for (let i = 1; i <= n + 1; i++) {
+      const t = i / (n + 1);
+      const p = v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
+      this.ropes.push({ a: last, b: p });
+      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.34, p.z), size: 0.62, paint: i % 2 ? paint : 3, by, sway: i * 0.7, light: i % 4 === 2 });
+      last = p;
+    }
+  }
+
+  /** Things that never move: filled once. */
+  still(b: Batches): void {
+    b.begin();
+    for (const x of BUILDINGS) {
+      const n = `t_${x.kind}`;
+      if (b.has(n)) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.paint);
+    }
+    for (const r of this.ropes) rod(b, r.a, r.b, 0.012, 10, 0);
+    b.end();
+  }
+
+  /** Paper lanterns that drift up all night once the great lantern burns. */
+  private skyLanterns(b: Batches, time: number, night: number): void {
+    const top = 85;
+    for (let i = 0; i < 130; i++) {
+      const r = (k: number): number => {
+        const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      const h = (time * (0.7 + r(1) * 0.6) + r(2) * top) % top;
+      const size = (1 + r(3) * 0.7) * night * Math.min(1, h / 5) * Math.min(1, (top - h) / 14);
+      if (size < 0.03) continue;
+      const at = v3(-105 + r(4) * 240 + h * 0.22 + Math.sin(time * 0.3 + i) * 1.4, h + 1, -125 + r(5) * 215 + h * 0.16 + Math.cos(time * 0.27 + i) * 1.4);
+      b.get('t_lantern').add(at, qAxis(X, Math.sin(time * 0.8 + i) * 0.08), size, size * 1.15, size, i % 5 === 0 ? 1 : i % 7 === 0 ? 8 : 3, 0.95 + 0.1 * Math.sin(time * 5 + i));
+    }
+  }
+
+  draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
+    if (done.includes('great') && night > 0.02) this.skyLanterns(b, time, night);
+    for (const h of this.hangs) {
+      const goal = done.includes(h.by) || done.includes('great') ? 1 : 0;
+      let k = this.glow.get(h.by) ?? goal;
+      if (k !== goal) {
+        k += Math.sign(goal - k) * Math.min(Math.abs(goal - k), dt * 0.012);
+        this.glow.set(h.by, k);
+      } else this.glow.set(h.by, k);
+      const a = Math.sin(time * 1.3 + h.sway * 2.1) * 0.09;
+      const q = qMul(qAxis(X, a), qAxis(v3(0, 0, 1), Math.cos(time * 1.1 + h.sway) * 0.07));
+      const lit = 0.03 + k * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5));
+      b.get('t_lantern').add(h.at, q, h.size, h.size, h.size, h.paint, lit);
+      if (k > 0.3 && h.light) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: k * h.size });
+    }
+    const great = done.includes('great') ? 1 : 0.02;
+    b.get('t_greatlamp.paper').add(v3(SKY.x, SKY.h, SKY.z - 6), qAxis(Y, great > 0.5 ? time * 0.12 : 0), 1, 1, 1, 3, great * (1.35 + night * 0.9));
+    if (great > 0.5) spots.push({ x: SKY.x, y: SKY.h + 4, z: SKY.z - 6, k: 2 + night * 2 });
+    for (const p of PEOPLE) {
+      const near = Math.hypot(eye.x - p.x, eye.z - p.z);
+      if (near > 90) continue;
+      const yaw = near < 9 ? Math.atan2(eye.x - p.x, eye.z - p.z) : p.yaw;
+      drawBean(b, { at: v3(p.x, p.y + 0.62, p.z), face: yaw, speed: 0, phase: 0, grounded: true, color: p.color, hat: p.hat, time: time + p.x, emote: near < 9 && Math.sin(time * 0.5 + p.x) > 0.5 ? 1 : 0, glow: 0.8, size: 1.18 });
+    }
+    // The square fills up as lanterns return.
+    const crowd = Math.min(16, Math.max(0, done.length - 1) * 2);
+    for (let i = 0; i < crowd; i++) {
+      const lane = 12.5 + (i % 4) * 1.35;
+      const dir = i % 2 ? 1 : -1;
+      const stop = (time * 0.05 + i * 0.37) % 1 > 0.72;
+      const run = time * 0.9 + i * 11;
+      const walked = dir * ((stop ? Math.floor(run / 20) * 20 : run) * 0.09);
+      const a = i * 2.4 + (stop ? dir * i : 0) + walked;
+      const at = v3(ZONES.market.x + 16 + Math.sin(a) * lane, 3.62, ZONES.market.z - 2 + Math.cos(a) * lane);
+      drawBean(b, { at, face: stop ? a : a + (dir * Math.PI) / 2, speed: stop ? 0 : 1.2, phase: time * 6 + i, grounded: true, color: 1 + (i % 9), hat: ['h_cone', 'h_cap', 'h_band', 'h_wool'][i % 4], time: time + i, emote: stop && i % 3 === 0 ? 3 : 0, glow: 0.8, size: 0.9 + (i % 3) * 0.12 });
+    }
+  }
+}

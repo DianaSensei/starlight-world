@@ -1,0 +1,246 @@
+import { Builder } from './builder';
+import type { Construct } from './construct';
+
+export interface Preset {
+  name: string;
+  text: string;
+  build(b: Builder): void;
+}
+
+/** Ready-made drawings. All of them face +X (yaw 1). */
+export const PRESETS = {
+  cart: {
+    name: 'Xe thồ',
+    text: 'Bốn bánh mô-tơ, thùng xe rộng ba ô có thành, xếp vừa chín thùng hàng một lớp. Khung cơ bản để cải tiến.',
+    build(b) {
+      b.box('wood', 0, 0, -2, 4, 0, 2);
+      b.box('wood', 5, 0, -1, 5, 0, 1);
+      const seat = b.put('seat', 5, 1, 0, { yaw: 1 });
+      b.put('battery', 4, 1, 0);
+      for (const x of [0, 4]) for (const s of [1, -1] as const) b.wire(seat, b.put('motor', x, 0, 3 * s, { dir: s > 0 ? 4 : 5 }));
+      for (const z of [-2, 2]) b.box('bamboo', 0, 1, z, 4, 1, z);
+      b.box('bamboo', 0, 1, -1, 0, 1, 1);
+      for (const z of [-1, 1]) {
+        b.put('bamboo', 4, 1, z);
+        b.put('lamp', 6, 0, z, { dir: 0 });
+      }
+    },
+  },
+  boat: {
+    name: 'Thuyền phao',
+    text: 'Phao hai bên, hai chân vịt đuôi, khoang hàng rộng ba ô có thành. Chở được khoảng 800 kg.',
+    build(b) {
+      b.box('wood', 0, 0, -2, 5, 0, 2);
+      b.box('wood', 6, 0, -1, 7, 0, 1);
+      for (const z of [-3, 3]) b.box('float', 0, 0, z, 5, 0, z);
+      const seat = b.put('seat', 5, 1, 0, { yaw: 1 });
+      b.put('battery', 4, 1, 0);
+      for (const z of [-2, 2]) {
+        const post = b.put('wood', -1, 0, z);
+        b.wire(seat, b.put('prop', -1, -1, z, { dir: 0, on: post }));
+        b.box('bamboo', 0, 1, z, 4, 1, z);
+      }
+      b.box('bamboo', 0, 1, -1, 0, 1, 1);
+      for (const z of [-1, 1]) b.put('bamboo', 4, 1, z);
+      b.put('lamp', 7, 1, 0);
+    },
+  },
+  coldboat: {
+    name: 'Thuyền lạnh',
+    text: 'Thuyền phao gắn hai thùng giữ nhiệt và máy lạnh, chở được kem qua Đảo Lửa.',
+    build(b) {
+      b.box('wood', 0, 0, -1, 7, 0, 1);
+      for (const z of [-2, 2]) b.box('float', 0, 0, z, 7, 0, z);
+      const seat = b.put('seat', 5, 1, 0, { yaw: 1 });
+      b.put('battery', 4, 1, 0);
+      b.put('battery', 4, 1, 1);
+      for (const z of [-2, 2]) {
+        const post = b.put('wood', -1, 0, z);
+        b.wire(seat, b.put('prop', -1, -1, z, { dir: 0, on: post }));
+      }
+      for (const z of [-1, 1]) b.put('icebox', 1, 1, z);
+      b.put('cooler', 1, 1, 0);
+      b.put('lamp', 7, 1, 0);
+    },
+  },
+  drone: {
+    name: 'Máy bay 8 quạt',
+    text: 'Giữ Space để lên, C để xuống. Con quay chia lực giữa các quạt.',
+    build(b) {
+      b.box('bamboo', -1, 0, -1, 1, 0, 1);
+      for (const s of [1, -1]) {
+        b.box('bamboo', Math.min(2 * s, 3 * s), 0, 0, Math.max(2 * s, 3 * s), 0, 0);
+        b.box('bamboo', 0, 0, Math.min(2 * s, 3 * s), 0, 0, Math.max(2 * s, 3 * s));
+      }
+      for (const [x, z] of [[3, 1], [3, -1], [-3, 1], [-3, -1], [1, 3], [-1, 3], [1, -3], [-1, -3]]) b.put('bamboo', x, 0, z);
+      const seat = b.put('seat', 0, 1, 0, { yaw: 1 });
+      b.put('gyro', -1, 1, 0);
+      b.put('battery', 0, 1, 1);
+      b.put('battery', 0, 1, -1);
+      b.put('battery', -1, 1, 1);
+      b.put('battery', -1, 1, -1);
+      for (const [x, z] of [[3, 1], [3, -1], [-3, 1], [-3, -1], [1, 3], [-1, 3], [1, -3], [-1, -3]]) b.wire(seat, b.put('fan', x, 1, z));
+    },
+  },
+  door: {
+    name: 'Cửa tự động',
+    text: 'Mắt thần thấy người thì mở cửa và bật đèn.',
+    build(b) {
+      b.box('foundation', 0, 0, -2, 0, 0, 3);
+      for (const z of [-2, 3]) b.box('wood', 0, 1, z, 0, 4, z);
+      b.box('wood', 0, 4, -1, 0, 4, 2);
+      const hinge = b.put('hinge', 0, 2, -1, { dir: 4, yaw: 1, on: b.at(0, 2, -2) });
+      b.put('bamboo', 0, 2, 0, { on: hinge });
+      for (const [y, z] of [[2, 1], [2, 2], [1, 0], [1, 1], [1, 2], [3, 0], [3, 1], [3, 2]]) b.put('bamboo', 0, y, z, { on: b.at(0, y, z - 1)?.kind === 'bamboo' ? b.at(0, y, z - 1) : b.at(0, 2, z) });
+      const or = b.put('or', 0, 5, 3);
+      b.put('battery', 0, 5, -2);
+      b.wire(b.put('eye', 1, 1, -2, { dir: 0, cfg: 2 }), or);
+      b.wire(b.put('eye', -1, 1, -2, { dir: 1, cfg: 2 }), or);
+      b.wire(or, hinge);
+      b.wire(or, b.put('lamp', 0, 5, 0));
+      b.wire(or, b.put('lamp', 0, 5, 1));
+    },
+  },
+  crane: {
+    name: 'Cẩu kẹp',
+    text: 'Ngồi ghế: A, D quay cần; W, S nâng hạ; Space để kẹp.',
+    build(b) {
+      b.box('foundation', -1, 0, -1, 1, 0, 1);
+      b.box('iron', 0, 1, 0, 0, 3, 0);
+      const seat = b.put('seat', -1, 1, 0, { yaw: 1 });
+      b.put('charger', 0, 1, 1);
+      const rotor = b.put('rotor', 0, 4, 0, { dir: 2 });
+      b.put('iron', 0, 5, 0, { on: rotor });
+      b.box('iron', 1, 5, 0, 6, 5, 0);
+      b.put('brick', -1, 5, 0);
+      b.put('brick', -2, 5, 0);
+      const p1 = b.put('piston', 6, 4, 0, { dir: 3, on: b.at(6, 5, 0), cfg: 1 });
+      const mid = b.put('bamboo', 6, 3, 0, { on: p1 });
+      const p2 = b.put('piston', 6, 2, 0, { dir: 3, on: mid, cfg: 1 });
+      const low = b.put('bamboo', 6, 1, 0, { on: p2 });
+      const clamp = b.put('clamp', 6, 0, 0, { dir: 3, on: low });
+      b.wire(seat, rotor).wire(seat, p1, -1).wire(seat, p2, -1).wire(seat, clamp);
+    },
+  },
+  sling: {
+    name: 'Máy ném',
+    text: 'Đặt hàng lên muỗng, bấm công tắc. Cần dài hơn thì ném xa hơn.',
+    build(b) {
+      b.box('foundation', 0, 0, -1, 2, 0, 1);
+      b.box('iron', 1, 1, -1, 1, 4, -1);
+      const rotor = b.put('rotor', 1, 5, -1, { dir: 4, on: b.put('iron', 1, 5, -2, { on: b.put('iron', 1, 4, -2) }) });
+      b.put('iron', 1, 5, 0, { on: rotor });
+      b.box('bamboo', -4, 5, 0, 0, 5, 0);
+      for (const z of [-1, 1]) b.put('bamboo', -4, 5, z);
+      b.box('bamboo', -5, 5, -1, -5, 6, 1);
+      const lever = b.put('lever', 2, 1, 1);
+      b.put('battery', 2, 1, 0);
+      b.wire(lever, rotor, -1);
+    },
+  },
+  hillvan: {
+    name: 'Xe leo dốc giữ nhiệt',
+    text: 'Sáu bánh mô-tơ, ba thùng giữ nhiệt, hai pin. Leo được đường lên Đồi Gió.',
+    build(b) {
+      b.box('wood', 0, 0, -1, 6, 0, 1);
+      const seat = b.put('seat', 5, 1, 0, { yaw: 1 });
+      b.put('battery', 4, 1, 0);
+      b.put('battery', 3, 1, 0);
+      for (const x of [0, 3, 6]) for (const s of [1, -1] as const) b.wire(seat, b.put('motor', x, 0, 2 * s, { dir: s > 0 ? 4 : 5 }));
+      for (const z of [-1, 0, 1]) b.put('icebox', 1, 1, z);
+      b.put('lamp', 7, 0, 0, { dir: 0 });
+    },
+  },
+  lights: {
+    name: 'Hàng đèn tự sáng',
+    text: 'Mắt sáng thấy tối thì bật năm đèn lồng, thấy sáng thì tắt. Trạm sạc nuôi điện.',
+    build(b) {
+      b.put('foundation', 0, 0, 0);
+      b.box('bamboo', 0, 1, 0, 0, 5, 0);
+      b.box('bamboo', 1, 5, 0, 8, 5, 0);
+      b.box('bamboo', 8, 4, 0, 8, 1, 0);
+      b.put('foundation', 8, 0, 0, { on: b.at(8, 1, 0) });
+      b.put('charger', 0, 1, 1);
+      const eye = b.put('lightsensor', 4, 6, 0);
+      for (const x of [0, 2, 4, 6, 8]) b.wire(eye, x === 4 ? b.put('lamp', 4, 4, 0, { dir: 3 }) : b.put('lamp', x, 5, 1, { dir: 4, paint: 1 + x / 2 }));
+    },
+  },
+  tug: {
+    name: 'Xe kẹp',
+    text: 'Đi chậm tới cho tay kẹp chạm thùng sắt, nó tự giữ và nhấc lên một chút. Gạch phía sau làm đối trọng.',
+    build(b) {
+      b.box('wood', 0, 0, -1, 5, 0, 1);
+      const seat = b.put('seat', 3, 1, 0, { yaw: 1 });
+      b.put('battery', 2, 1, 0);
+      b.put('battery', 2, 1, 1);
+      for (const x of [0, 5]) for (const s of [1, -1] as const) b.wire(seat, b.put('motor', x, 0, 2 * s, { dir: s > 0 ? 4 : 5 }));
+      for (const z of [-1, 1]) {
+        b.put('clamp', 6, 0, z, { dir: 0 });
+        b.put('brick', 0, 1, z);
+      }
+      b.put('brick', 0, 1, 0);
+    },
+  },
+  windmill: {
+    name: 'Cột tua-bin',
+    text: 'Bốn tua-bin gió trên cột sắt. Dựng trên đỉnh đồi mới đủ gió.',
+    build(b) {
+      b.box('foundation', 0, 0, 0, 1, 0, 1);
+      b.box('iron', 0, 1, 0, 0, 8, 0);
+      b.box('iron', 0, 8, -3, 0, 8, 3);
+      for (const z of [-3, -1, 1, 3]) b.put('turbine', 0, 9, z, { yaw: 0 });
+      b.put('battery', 1, 1, 0);
+    },
+  },
+  ghost: {
+    name: 'Máy bay tự lái',
+    text: 'Đặt cạnh cờ hiệu cùng kênh ở nơi đến. Để thùng dưới bụng, bấm F là bay.',
+    build(b) {
+      b.box('bamboo', -1, 0, -1, 1, 0, 1);
+      for (const s of [1, -1]) {
+        b.box('bamboo', Math.min(2 * s, 3 * s), 0, 0, Math.max(2 * s, 3 * s), 0, 0);
+        b.box('bamboo', 0, 0, Math.min(2 * s, 3 * s), 0, 0, Math.max(2 * s, 3 * s));
+      }
+      const spots = [[3, 1], [3, -1], [-3, 1], [-3, -1], [1, 3], [-1, 3], [1, -3], [-1, -3]] as const;
+      for (const [x, z] of spots) b.put('bamboo', x, 0, z);
+      const pilot = b.put('autopilot', 1, 1, 0, { yaw: 1 });
+      b.put('gyro', -1, 1, 0);
+      b.put('balloon', 0, 1, 0);
+      b.put('battery', 0, 1, 1);
+      b.put('battery', 0, 1, -1);
+      b.put('battery', -1, 1, 1);
+      b.put('battery', -1, 1, -1);
+      b.put('clamp', 0, -1, 0, { dir: 3 });
+      // Legs keep the belly high enough for a crate.
+      for (const [x, z] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) b.box('bamboo', x, -3, z, x, -1, z);
+      for (const [x, z] of spots) b.wire(pilot, b.put('fan', x, 1, z));
+    },
+  },
+  lifter: {
+    name: 'Máy bay cẩu',
+    text: 'Mười sáu quạt, một bóng heli, tay kẹp dưới bụng: nhấc được lõi đèn 45 kg. Đáp trùm lên hàng rồi giữ Space.',
+    build(b) {
+      b.box('bamboo', -2, 0, -2, 2, 0, 2);
+      const seat = b.put('seat', 1, 1, 0, { yaw: 1 });
+      b.put('gyro', -1, 1, 0);
+      b.put('balloon', 0, 1, 0);
+      for (const x of [-2, -1, 0, 1]) for (const z of [1, -1]) b.put('battery', x, 1, z);
+      for (const s of [3, -3])
+        for (const k of [-2, -1, 1, 2]) {
+          b.put('bamboo', s, 0, k);
+          b.put('bamboo', k, 0, s);
+          b.wire(seat, b.put('fan', s, 1, k));
+          b.wire(seat, b.put('fan', k, 1, s));
+        }
+      b.put('clamp', 0, -1, 0, { dir: 3 });
+      for (const [x, z] of [[2, 2], [-2, 2], [2, -2], [-2, -2]]) b.box('bamboo', x, -3, z, x, -1, z);
+    },
+  },
+} as const satisfies Record<string, Preset>;
+export type PresetId = keyof typeof PRESETS;
+
+export function buildPreset(id: PresetId): Construct {
+  const b = new Builder();
+  (PRESETS[id] as Preset).build(b);
+  return b.con;
+}

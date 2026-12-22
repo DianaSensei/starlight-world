@@ -1,0 +1,217 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } from './math';
+import { GROUPS, type Controls } from './machine';
+import type { World } from './world';
+
+export interface PlayerInput {
+  /** Wanted walking direction in world space, length up to 1. */
+  mx: number;
+  mz: number;
+  /** Where the player looks. */
+  yaw: number;
+  pitch: number;
+  jump: boolean;
+  run: boolean;
+  /** Careful steps: slower, and never over an edge. */
+  slow: boolean;
+  /** Driving controls, used while seated. */
+  drive: Controls;
+}
+export const idleInput = (): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, run: false, slow: false, drive: { fwd: 0, turn: 0, act: 0, down: 0 } });
+
+export interface Player {
+  id: number;
+  name: string;
+  color: number;
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+  input: PlayerInput;
+  /** Facing, radians from +Z towards +X. */
+  face: number;
+  grounded: boolean;
+  swim: boolean;
+  jumpLock: number;
+  air: number;
+  seat: { c: number; p: number } | null;
+  /** Moving body underfoot, by handle. */
+  floor: number | null;
+  carry: number;
+  emote: number;
+  emoteAt: number;
+}
+export const PLAYER_KG = 12;
+export const PLAYER_RADIUS = 0.26;
+/** Centre height above the ground while standing. */
+export const PLAYER_STAND = 0.62;
+const WALK = 4.4;
+const RUN = 7.2;
+const SLOW = 2.2;
+const JUMP = 7.4;
+/** Highest ledge a bean walks up without jumping, metres. */
+const STEP_UP = 0.56;
+/** Furthest goods in hand turn ahead of where they are, radians. */
+const SWING = 0.9;
+
+export function spawnPlayer(w: World, id: number, name: string, color: number, at: Vec): Player {
+  const { R, phys } = w;
+  const body = phys.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).lockRotations().setLinearDamping(0).setCanSleep(false).setCcdEnabled(true));
+  const collider = phys.createCollider(
+    R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
+    body,
+  );
+  return { id, name, color, body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, emote: 0, emoteAt: -99 };
+}
+
+/** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
+export function stepPlayer(w: World, p: Player, dt: number): void {
+  const { R, phys } = w;
+  const b = p.body;
+  if (p.seat) {
+    const m = w.machines.get(p.seat.c);
+    const part = m?.byId.get(p.seat.p);
+    if (!m || !part) return w.standUp(p);
+    const at = addScaled(m.posOf(part), m.dirOf(part, { x: 0, y: 1, z: 0 }), 0.42);
+    b.setTranslation(at, false);
+    b.setLinvel(m.bodyOf(part).linvel(), false);
+    const f = rotate(m.rotOf(part), { x: 0, y: 0, z: 1 });
+    p.face = Math.atan2(f.x, f.z);
+    return;
+  }
+  const at = b.translation();
+  const v = b.linvel();
+  const inp = p.input;
+  p.jumpLock = Math.max(0, p.jumpLock - dt);
+  const reach = PLAYER_STAND + (p.grounded ? 0.3 : 0.05);
+  const hit = phys.castShape(at, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.18), 0, reach - 0.18, false, undefined, GROUPS.bean >>> 0, undefined, b);
+  let ground: { vel: Vec; body: RAPIER.RigidBody | null; dist: number; ny: number; pad: boolean; ice: boolean } | null = null;
+  if (hit && p.jumpLock <= 0) {
+    const n = hit.normal1;
+    const gb = hit.collider.parent();
+    const point = v3(at.x, at.y - hit.time_of_impact - 0.18, at.z);
+    const part = w.partAt(hit.collider.handle);
+    const ny = Math.abs(n.y);
+    if (ny > 0.55) ground = { vel: gb && !gb.isFixed() ? gb.velocityAtPoint(point) : v3(), body: gb, dist: hit.time_of_impact + 0.18, ny, pad: part?.kind === 'pad', ice: part?.kind === 'ice' };
+  }
+  // Walking into a low ledge: treat its top as the ground, so the spring lifts the bean onto it.
+  if (ground && Math.hypot(inp.mx, inp.mz) > 0.3) {
+    const l = Math.hypot(inp.mx, inp.mz);
+    const probe = v3(at.x + (inp.mx / l) * 0.36, at.y + 0.2, at.z + (inp.mz / l) * 0.36);
+    const low = PLAYER_STAND + 0.2;
+    const up = phys.castShape(probe, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.1), 0, low, false, undefined, GROUPS.bean >>> 0, undefined, b);
+    if (up && up.time_of_impact > 0.02 && Math.abs(up.normal1.y) > 0.8) {
+      const rise = ground.dist + 0.2 - up.time_of_impact - 0.1;
+      if (rise > 0.1 && rise < STEP_UP) ground.dist -= rise;
+    }
+  }
+  p.floor = ground?.body?.isDynamic() ? ground.body.handle : null;
+  const wasAir = !p.grounded;
+  p.grounded = ground !== null;
+  p.swim = !ground && at.y < 0.15;
+  const drive = clamp(Math.hypot(inp.mx, inp.mz), 0, 1);
+  const load = p.carry ? clamp(1 - w.carryWeight(p) / 90, 0.6, 1) : 1;
+  const careful = inp.slow && ground !== null && !inp.jump;
+  const speed = (p.swim ? 3 : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
+  let dir = norm(v3(inp.mx, 0, inp.mz));
+  if (careful && drive > 0) {
+    const floorAt = (d: Vec, k: number): boolean => phys.castRay(new R.Ray(v3(at.x + d.x * k, at.y, at.z + d.z * k), { x: 0, y: -1, z: 0 }), PLAYER_STAND + 0.7, true, undefined, GROUPS.bean >>> 0, undefined, b) !== null;
+    // Cracks narrower than a block are stepped over.
+    const safe = (d: Vec): boolean => floorAt(d, 0.3) || floorAt(d, 0.72);
+    if (!safe(dir)) {
+      // Slide along the edge when one of the two axes is still safe.
+      const alongX = v3(Math.sign(dir.x), 0, 0);
+      const alongZ = v3(0, 0, Math.sign(dir.z));
+      dir = Math.abs(dir.x) > 0.2 && safe(alongX) ? v3(dir.x, 0, 0) : Math.abs(dir.z) > 0.2 && safe(alongZ) ? v3(0, 0, dir.z) : v3();
+    }
+  }
+  const base = ground?.vel ?? v3();
+  const want = add(scale(dir, speed), v3(base.x, 0, base.z));
+  const grip = ground ? (ground.ice ? 5 : 60) : p.swim ? 14 : 16;
+  const dv = sub(want, v3(v.x, 0, v.z));
+  const step = grip * dt;
+  const l = len(dv);
+  let nv = v3(v.x, v.y, v.z);
+  if (ground || drive > 0.05 || p.swim) nv = add(nv, l > step ? scale(dv, step / l) : dv);
+  if (ground) {
+    if (ground.pad && v.y - ground.vel.y < 0.5) {
+      nv.y = Math.max(9.5, Math.min(16, -v.y * 1.15));
+      p.jumpLock = 0.2;
+      p.grounded = false;
+      w.emit({ t: 'bounce', at });
+    } else if (inp.jump) {
+      nv.y = ground.vel.y + JUMP;
+      p.jumpLock = 0.22;
+      p.grounded = false;
+      w.emit({ t: 'jump', at, who: p.id });
+      ground.body?.applyImpulseAtPoint(v3(0, -PLAYER_KG * JUMP, 0), at, true);
+    } else {
+      if (wasAir && v.y < -5) w.emit({ t: 'land', at, who: p.id });
+      const gap = PLAYER_STAND - ground.dist;
+      const target = ground.vel.y + clamp(gap * 14, -6, 7);
+      nv.y = target;
+      if (ground.body?.isDynamic()) {
+        const f = PLAYER_KG * 9.81 * dt;
+        ground.body.applyImpulseAtPoint(v3(0, -f, 0), v3(at.x, at.y - ground.dist, at.z), true);
+      }
+      w.addWeight(hit!.collider.handle, PLAYER_KG + w.carryWeight(p));
+    }
+  } else if (p.swim) {
+    const depth = 0.12 - at.y;
+    nv.y += (clamp(depth * 22, -9.81, 26) - v.y * 3.2) * dt;
+    if (inp.jump && at.y > -0.35 && at.y < 0.1) nv.y = Math.max(nv.y, 4.6);
+  } else nv.y -= 9.81 * 1.75 * dt;
+  nv.y = Math.max(nv.y, -38);
+  b.setLinvel(nv, true);
+  if (drive > 0.1) {
+    const a = Math.atan2(dir.x, dir.z);
+    let d = a - p.face;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    p.face += d * clamp(14 * dt, 0, 1);
+  } else if (p.carry) {
+    let d = inp.yaw - p.face;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    p.face += d * clamp(9 * dt, 0, 1);
+  }
+  p.air = p.grounded ? 0 : p.air + dt;
+  if (at.y < -9) w.respawn(p);
+}
+
+/** Pulls carried goods towards the hands with a limited force, so heavy or stuck things lag behind. */
+export function stepCarry(w: World, p: Player, dt: number): void {
+  if (!p.carry) return;
+  const it = w.items.get(p.carry);
+  const body = w.itemBody(p.carry);
+  if (!it || !body || it.held !== p.id || p.seat) return w.letGo(p);
+  const look = v3(Math.sin(p.input.yaw) * Math.cos(p.input.pitch), Math.sin(p.input.pitch), Math.cos(p.input.yaw) * Math.cos(p.input.pitch));
+  const reach = v3(look.x, clamp(look.y, -0.75, 0.9), look.z);
+  const me = p.body.translation();
+  const c = body.translation();
+  // Goods behind the bean swing around it instead of straight through.
+  const yaw = Math.atan2(reach.x, reach.z);
+  const now = Math.atan2(c.x - me.x, c.z - me.z);
+  const turn = Math.atan2(Math.sin(yaw - now), Math.cos(yaw - now));
+  const aim = Math.abs(turn) > SWING ? now + Math.sign(turn) * SWING : yaw;
+  const out = Math.abs(turn) > SWING ? 0.9 : 0.78;
+  const goal = add(me, v3(Math.sin(aim) * out, 0.15 + reach.y * 1.15, Math.cos(aim) * out));
+  const d = sub(goal, c);
+  if (len(d) > 2.2) return w.letGo(p);
+  const m = body.mass();
+  const v = body.linvel();
+  const pv = p.body.linvel();
+  const wantV = add(scale(d, 12), pv);
+  const dv = sub(wantV, v);
+  const maxDv = 60 * dt;
+  const l = len(dv);
+  // Nobody lifts or drives the floor they stand on by pulling at it.
+  const imp = scale(l > maxDv ? scale(dv, maxDv / l) : dv, touches(w, p) ? m * 0.12 : m);
+  imp.y += m * 9.81 * dt;
+  body.applyImpulse(imp, true);
+  const av = body.angvel();
+  body.setAngvel(v3(av.x * 0.8, av.y * 0.8, av.z * 0.8), true);
+}
+/** True while the goods in hand press against what the bean stands on. */
+function touches(w: World, p: Player): boolean {
+  const col = w.itemCollider(p.carry);
+  let hit = false;
+  if (col && p.floor !== null) w.phys.contactPairsWith(col, (o) => (hit ||= o.parent()?.handle === p.floor));
+  return hit;
+}

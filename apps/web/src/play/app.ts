@@ -1,0 +1,526 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { Mirror, type ConView, type ServerMsg } from '@starlight/net';
+import { partDef, PARTS, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import type { Sea } from '../gfx/land';
+import type { Stage } from '../gfx/stage';
+import { el, fill } from '../ui/dom';
+import { Hud } from '../ui/hud';
+import { pausePanel, startMenu } from '../ui/menu';
+import { bagPanel, benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, plansPanel, reactorPanel, type PanelHost } from '../ui/panels';
+import { partPose } from '../view/machines';
+import type { WorldView } from '../view/world';
+import { Eye } from './camera';
+import { Hands } from './hands';
+import { Keys } from './keys';
+import { NetLink, SoloLink, type Link } from './link';
+import { Sound } from './sound';
+import { clearGame, loadBar, loadGame, loadSettings, saveBar, saveSettings } from './store';
+
+/** Neighbours on this machine while developing; on a real site their addresses come from the build. */
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+const ARCADE = (import.meta.env.VITE_ARCADE_URL as string | undefined) ?? (LOCAL ? 'http://localhost:5199/' : '');
+const SERVER = (import.meta.env.VITE_PHO_SERVER as string | undefined) ?? (LOCAL ? `ws://${location.hostname}:8790` : '');
+const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
+
+type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'pause' | 'ending';
+
+/** Ties the world, the hands, the camera and the screens together. */
+export class App {
+  readonly eye: Eye;
+  readonly hud = new Hud();
+  readonly sound = new Sound();
+  readonly settings = loadSettings();
+  mirror!: Mirror;
+  hands!: Hands;
+  link!: Link;
+  private readonly keys: Keys;
+  private readonly veil = el('div.veil', { hidden: true });
+  private menuBox: HTMLElement | null = null;
+  private panel: Panel | null = null;
+  private bar: (PartKind | null)[] = START_BAR;
+  private time = 0;
+  private mode: 'menu' | 'play' = 'menu';
+  private seat: { con: number; part: number } | null = null;
+  private seatSpeed = 0;
+  private lookIdle = 0;
+  private moved = 0;
+  private drove = false;
+  private lastMe: Vec = v3();
+  private emoteNo = 0;
+  private emoteAt = -9;
+  private inputAt = 0;
+  private useAt = 0;
+  private ending = 0;
+  private wasDone = -1;
+
+  constructor(private readonly R: typeof RAPIER, private readonly stage: Stage, private readonly view: WorldView, private readonly sea: Sea, private readonly terrain: Terrain, canvas: HTMLCanvasElement, private readonly ui: HTMLElement) {
+    this.eye = new Eye(stage.camera);
+    this.keys = new Keys(canvas);
+    this.keys.blocked = () => this.panel !== null || this.mode === 'menu' || document.activeElement === this.hud.chatInput;
+    this.keys.onKey = (c, e) => this.key(c, e);
+    this.keys.onLeft = () => this.leftClick();
+    this.keys.onRight = () => this.hands.clickRight();
+    this.keys.onLock = (on) => this.locked(on);
+    canvas.addEventListener('click', () => {
+      if (this.mode === 'play' && !this.panel) this.keys.lock();
+    });
+    ui.append(this.hud.root, this.veil);
+    this.hud.root.hidden = true;
+    const saved = loadBar();
+    if (Array.isArray(saved) && saved.length === 9) this.bar = saved.map((k) => (typeof k === 'string' && Object.hasOwn(PARTS, k) ? (k as PartKind) : null));
+    this.sound.volume(this.settings.music, this.settings.sound);
+    view.onBang = (p) => this.sound.bang(p);
+    window.addEventListener('beforeunload', () => this.link.save());
+    this.solo(false);
+    this.openMenu();
+  }
+
+  // ------------------------------------------------------------- sessions
+
+  private attach(): (m: ServerMsg) => void {
+    const m = (this.mirror = new Mirror());
+    this.wasDone = -1;
+    this.seat = null;
+    m.onEvents = (e) => {
+      this.view.events(e);
+      this.sound.events(e);
+      for (const x of e) if (x.t === 'boom') this.eye.shake = Math.max(this.eye.shake, clamp(1.4 - Math.hypot(x.at.x - this.eye.pos.x, x.at.y - this.eye.pos.y, x.at.z - this.eye.pos.z) / 22, 0, 1));
+    };
+    m.onNote = (n) => {
+      this.hud.note(n);
+      this.sound.note(n.kind);
+      if (n.kind === 'ending') this.ending = 0.01;
+    };
+    m.onChat = (from, text) => this.hud.chat(m.players.get(from)?.name ?? 'Đậu', text);
+    m.onTown = (t) => {
+      if (this.wasDone >= 0 && t.done.length > this.wasDone && t.done.includes('great') && !this.ending) this.ending = 0.01;
+      this.wasDone = t.done.length;
+      this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
+    };
+    m.onFull = (why) => this.hud.note({ kind: 'bad', text: why });
+    this.hands = new Hands(m, this.view, this.terrain, this.eye, (c) => this.cmd(c));
+    return (x) => m.take(x);
+  }
+  private get myName(): string {
+    return this.settings.name.trim() || 'Đậu';
+  }
+  private solo(fresh: boolean): void {
+    this.link?.close();
+    if (fresh) clearGame();
+    this.link = new SoloLink(this.R, this.attach(), this.myName, this.settings.color, fresh);
+  }
+  private online(room: string): void {
+    this.link.close();
+    const take = this.attach();
+    this.link = new NetLink(`${SERVER}/?room=${encodeURIComponent(room)}`, take, this.myName, this.settings.color, (why) => {
+      this.solo(false);
+      this.openMenu();
+      this.hud.root.hidden = false;
+      this.hud.note({ kind: 'bad', text: why });
+    });
+    this.play();
+  }
+  cmd(c: Command): void {
+    this.link.send({ t: 'cmd', cmd: c });
+  }
+
+  private openMenu(): void {
+    this.mode = 'menu';
+    this.closePanel(false);
+    this.keys.unlock();
+    this.hud.root.hidden = true;
+    this.menuBox?.remove();
+    this.menuBox = startMenu({
+      settings: this.settings,
+      apply: () => this.apply(),
+      hasSave: loadGame() !== null,
+      play: () => this.play(),
+      fresh: () => {
+        this.solo(true);
+        this.play();
+      },
+      online: SERVER ? (room) => this.online(room) : null,
+    });
+    this.ui.append(this.menuBox);
+  }
+  private play(): void {
+    this.mode = 'play';
+    this.menuBox?.remove();
+    this.menuBox = null;
+    this.hud.root.hidden = false;
+    this.sound.start();
+    this.eye.yaw = this.mirror.players.get(this.mirror.you)?.face ?? 0;
+    this.eye.pitch = -0.14;
+    this.keys.lock();
+  }
+  private apply(): void {
+    saveSettings(this.settings);
+    this.sound.volume(this.settings.music, this.settings.sound);
+    const me = this.mirror.players.get(this.mirror.you);
+    if (me && (me.color !== this.settings.color || me.name !== this.myName)) this.link.send({ t: 'hello', protocol: 1, name: this.myName, color: this.settings.color });
+  }
+
+  // -------------------------------------------------------------- panels
+
+  private readonly panels: PanelHost = {
+    m: null as unknown as Mirror,
+    send: (c) => this.cmd(c),
+    close: () => this.closePanel(true),
+    toast: (kind, text) => this.hud.note({ kind, text }),
+    pickPart: (k, slot) => this.takePart(k, slot),
+    pickPlan: (p) => this.hands.setTool({ t: 'stamp', plan: p, name: p.name }),
+    paint: { get: () => this.hands.paint, set: (n) => (this.hands.paint = n) },
+    aimed: () => this.hands.nearestMachine(7, () => true),
+  };
+  private open(p: Panel, con = 0, part = 0): void {
+    this.panels.m = this.mirror;
+    const h = this.panels;
+    if (!this.mirror.town) return;
+    const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' ? reactorPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
+      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, online: this.link.online,
+      resume: () => this.closePanel(true), setSandbox: (on) => this.cmd({ c: 'sandbox', on }), unstick: () => this.cmd({ c: 'unstick' }),
+      leave: () => {
+        this.link.save();
+        if (this.link.online) this.solo(false);
+        this.openMenu();
+      },
+    });
+    this.panel = p;
+    fill(this.veil, node);
+    this.veil.hidden = false;
+    this.keys.clear();
+    this.keys.unlock();
+  }
+  private closePanel(relock: boolean): void {
+    if (this.panel && this.panel !== 'pause') this.link?.save();
+    this.panel = null;
+    this.veil.hidden = true;
+    this.veil.replaceChildren();
+    if (relock && this.mode === 'play') this.keys.lock();
+  }
+  private locked(on: boolean): void {
+    if (!on && this.mode === 'play' && !this.panel && document.activeElement !== this.hud.chatInput) this.open('pause');
+    if (on && this.panel === 'pause') this.closePanel(false);
+  }
+
+  private takePart(k: PartKind, slot?: number): void {
+    let i = slot ?? this.bar.indexOf(k);
+    if (i < 0) i = this.bar.indexOf(null);
+    if (i < 0) {
+      const t = this.hands.tool;
+      i = t.t === 'part' ? Math.max(0, this.bar.indexOf(t.kind)) : 8;
+    }
+    const old = this.bar.indexOf(k);
+    if (old >= 0 && old !== i) this.bar[old] = null;
+    this.bar[i] = k;
+    saveBar(this.bar);
+    if (slot === undefined) this.hands.setTool({ t: 'part', kind: k });
+  }
+
+  // ---------------------------------------------------------------- keys
+
+  private key(code: string, e: KeyboardEvent): void {
+    if (this.mode === 'menu') return;
+    if (document.activeElement === this.hud.chatInput) {
+      if (code === 'Enter' || code === 'Escape') {
+        const text = this.hud.chatInput.value.trim();
+        if (code === 'Enter' && text) this.link.send({ t: 'chat', text });
+        this.hud.chatInput.value = '';
+        this.hud.chatInput.blur();
+        this.hud.chatInput.hidden = true;
+        this.keys.lock();
+      }
+      return;
+    }
+    const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+    const digit = /^Digit([1-9])$/.exec(code);
+    if (this.panel) {
+      const same: Partial<Record<Panel, string>> = { parts: 'KeyQ', orders: 'KeyJ', bag: 'Tab', plans: 'KeyB', help: 'KeyH' };
+      if (code === 'Escape' || (!typing && code === same[this.panel])) this.closePanel(true);
+      else if (digit && this.panel === 'parts') this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-digit', { detail: Number(digit[1]) - 1 }));
+      return;
+    }
+    const h = this.hands;
+    if (digit) {
+      const t = h.target();
+      const n = Number(digit[1]) - 1;
+      if (h.tool.t === 'none' && t?.part.kind === 'icebox' && n < 2) return this.cmd({ c: 'pack', con: t.con.id, part: t.part.id, mat: n ? 'coldpack' : 'heatpack' });
+      const k = this.bar[n];
+      if (!k || (h.tool.t === 'part' && h.tool.kind === k)) h.setTool({ t: 'none' });
+      else h.setTool({ t: 'part', kind: k });
+      return;
+    }
+    switch (code) {
+      case 'KeyQ': return this.open('parts');
+      case 'KeyJ': return this.open('orders');
+      case 'Tab': return this.open('bag');
+      case 'KeyB': return this.open('plans');
+      case 'KeyH': return this.open('help');
+      case 'KeyE': return this.use();
+      case 'KeyR': {
+        const s = h.turn(e.shiftKey);
+        if (s) this.hud.note({ kind: 'info', text: s });
+        return;
+      }
+      case 'KeyX': return h.setTool(h.tool.t === 'wire' ? { t: 'none' } : { t: 'wire' });
+      case 'KeyZ': return this.cmd({ c: 'undo' });
+      case 'KeyG': {
+        const t = h.target();
+        const d = t && partDef(t.part.kind).cfg;
+        if (!t || !d) return;
+        const v = d.values as readonly number[];
+        return this.cmd({ c: 'cfg', con: t.con.id, part: t.part.id, v: v[(v.indexOf(t.part.cfg) + 1) % v.length] });
+      }
+      case 'KeyP': {
+        const t = h.target();
+        if (t) this.cmd({ c: 'paint', con: t.con.id, part: t.part.id, paint: h.paint >= 0 ? h.paint : (t.part.paint + 1) % 11 });
+        return;
+      }
+      case 'KeyF': {
+        const c = h.nearestMachine(7, (x) => !x.anchored);
+        if (!c) return this.hud.note({ kind: 'info', text: 'Không có máy nào gần đây.' });
+        this.hud.note({ kind: 'info', text: c.live ? 'Đã giữ máy lại, sửa thoải mái.' : 'Máy được thả ra.' });
+        return this.cmd({ c: 'live', con: c.id, on: !c.live });
+      }
+      case 'KeyT': {
+        const c = h.nearestMachine(12, (x) => x.anchored);
+        h.stressOn = !c || h.stressOn === c.id ? 0 : c.id;
+        this.view.machines.stressOn = h.stressOn;
+        this.link.send({ t: 'watch', con: h.stressOn });
+        return this.hud.note({ kind: 'info', text: h.stressOn ? 'Xanh là nhẹ, đỏ là sắp gãy.' : c ? 'Đã tắt soi lực.' : 'Soi lực dùng cho công trình có móng.' });
+      }
+      case 'KeyV':
+        this.emoteNo = this.time - this.emoteAt < 3 ? (this.emoteNo % 4) + 1 : 1;
+        this.emoteAt = this.time;
+        return this.cmd({ c: 'emote', e: this.emoteNo });
+      case 'Enter':
+        this.hud.chatInput.hidden = false;
+        this.hud.chatInput.focus();
+        this.keys.unlock();
+        return;
+      case 'Escape': return this.open('pause');
+    }
+  }
+
+  private leftClick(): void {
+    const me = this.mirror.players.get(this.mirror.you);
+    if (this.hands.building) this.hands.click(false, this.time);
+    else if (me?.carry) this.cmd({ c: 'throw' });
+    else this.use();
+  }
+  private use(): void {
+    const me = this.mirror.players.get(this.mirror.you);
+    if (!me) return;
+    if (me.seated) return this.cmd({ c: 'stand' });
+    const h = this.hands;
+    if (h.tool.t !== 'none') {
+      // Put the part away and look again with empty hands.
+      h.setTool({ t: 'none' });
+      h.update();
+    }
+    const hit = h.hit;
+    const a = h.action;
+    if (a) {
+      this.useAt = this.time;
+      return this.cmd(a);
+    }
+    if (hit?.t === 'person') return this.open('orders');
+    if (hit?.t === 'part' && hit.part.kind === 'furnace') return this.open('reactor', hit.con.id, hit.part.id);
+    if (hit?.t === 'building') {
+      if (hit.b.kind === 'board') return this.open('orders');
+      if (hit.b.kind === 'stall') return this.open('bag');
+      if (hit.b.kind === 'bench') return this.open('bench');
+      if (hit.b.kind === 'portal') {
+        if (!ARCADE) return this.hud.note({ kind: 'info', text: 'Cổng sang Arcade chưa mở.' });
+        this.link.save();
+        window.open(ARCADE, '_blank', 'noopener');
+      }
+    }
+  }
+
+  // --------------------------------------------------------------- frame
+
+  frame(dt: number): void {
+    this.time += dt;
+    const { mirror: m, keys, eye, hands, hud, view, stage } = this;
+    const playing = this.mode === 'play' && !this.panel;
+    if (keys.dx || keys.dy) {
+      eye.look(keys.dx, keys.dy, this.settings.mouse);
+      this.lookIdle = 0;
+    } else this.lookIdle += dt;
+    keys.dx = keys.dy = 0;
+    if (keys.wheel) {
+      if (!hands.raise(-Math.sign(keys.wheel))) eye.wheel(keys.wheel * 0.7);
+      keys.wheel = 0;
+    }
+    this.sendInput(playing);
+    // A paused solo world stands still.
+    if (this.link.online || this.panel !== 'pause') this.link.advance(dt);
+    m.frame(dt, this.link.lag);
+    const p = m.players.get(m.you);
+    const me = p?.track.p ?? v3(ZONES.home.x, 4, ZONES.home.z);
+    this.moved += Math.hypot(me.x - this.lastMe.x, me.z - this.lastMe.z);
+    this.lastMe = { ...me };
+    const ride = this.ride(!!p?.seated, me, dt);
+    if (this.mode === 'menu') this.menuCamera(me, dt);
+    else eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : 0, hands.building);
+    if (playing) {
+      hands.update();
+      if (keys.left && hands.building) hands.click(true, this.time);
+      const a = hands.action;
+      if ((keys.held('KeyE') || (keys.left && !hands.building)) && a && (a.c === 'mine' || a.c === 'scoop') && this.time - this.useAt > 0.34) {
+        this.useAt = this.time;
+        this.cmd(a);
+      }
+    } else {
+      hands.ghosts = [];
+      hands.arrow = null;
+    }
+    const wires = hands.tool.t === 'wire' ? hands.nearestMachine(8, () => true) ?? undefined : undefined;
+    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, arrow: hands.arrow, wires, from: hands.wireFrom?.part, hideMe: this.mode === 'play' && eye.inside && !this.ending });
+    this.sea.update(stage.sky.state, stage.camera.position, this.time, view.nearLights(eye.pos));
+    const t = m.town;
+    if (this.mode === 'play' && t) {
+      hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
+      hud.coach(this.coach());
+      hud.frame(m, stage.camera, me, playing ? hands.tip : null, !!hands.action || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, playing, dt);
+    }
+    this.hear(me, ride, dt);
+    this.celebrate(dt);
+    void coldness;
+    void fireness;
+  }
+
+  private sendInput(playing: boolean): void {
+    if (this.link.online && this.time - this.inputAt < 0.033) return;
+    this.inputAt = this.time;
+    const k = this.keys;
+    const f = playing ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) : 0;
+    const r = playing ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) : 0;
+    const l = Math.hypot(f, r) || 1;
+    const { yaw, pitch } = this.eye;
+    const jump = playing && k.held('Space');
+    this.link.send({ t: 'input', input: {
+      mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight'), slow: playing && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part')),
+      drive: { fwd: f, turn: r, act: jump ? 1 : 0, down: playing && k.held('KeyC') ? 1 : 0 },
+    } });
+  }
+
+  /** The machine the player sits in, its size and speed. */
+  private ride(seated: boolean, me: Vec, dt: number): { con: ConView; size: number } | null {
+    const m = this.mirror;
+    if (!seated) {
+      this.seat = null;
+      this.seatSpeed = 0;
+      return null;
+    }
+    let c = this.seat ? m.cons.get(this.seat.con) : undefined;
+    let part = c?.byId.get(this.seat?.part ?? 0);
+    if (!c || !part) {
+      let best = 1.4;
+      for (const x of m.cons.values()) for (const p of x.parts) if (p.kind === 'seat') {
+        const a = partPose(x, p).p;
+        const d = Math.hypot(a.x - me.x, a.y - me.y, a.z - me.z);
+        if (d < best) {
+          best = d;
+          c = x;
+          part = p;
+        }
+      }
+      if (!c || !part) return null;
+      this.seat = { con: c.id, part: part.id };
+      this.drove = true;
+    }
+    const pose = partPose(c, part);
+    const last = this.seatLast;
+    const v = last && dt > 0 ? Math.hypot(pose.p.x - last.x, pose.p.y - last.y, pose.p.z - last.z) / dt : 0;
+    this.seatLast = pose.p;
+    if (v < 90) this.seatSpeed += (v - this.seatSpeed) * Math.min(1, dt * 5);
+    // The view swings behind the machine when the mouse rests.
+    if (this.lookIdle > 1.1 && this.seatSpeed > 1.6) {
+      const f = rotate(pose.q, v3(0, 0, 1));
+      let d = Math.atan2(f.x, f.z) - this.eye.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      if (Math.abs(d) < 2.4) {
+        this.eye.yaw += d * Math.min(1, dt * 1.7);
+        // Look down over the machine, so its load and the way ahead are both in view.
+        this.eye.pitch += (-0.3 - this.eye.pitch) * Math.min(1, dt * 1.2);
+      }
+    }
+    let r = 0;
+    for (const p of c.parts) r = Math.max(r, Math.hypot(p.x - part.x, p.y - part.y, p.z - part.z) * 0.5);
+    return { con: c, size: clamp(r * 0.8 + 1.2, 1.5, 9) };
+  }
+  private seatLast: Vec | null = null;
+
+  private menuCamera(me: Vec, dt: number): void {
+    void dt;
+    const a = 0.55 + Math.sin(this.time * 0.13) * 0.35;
+    const cam = this.stage.camera;
+    const x = me.x + Math.sin(a) * 4.6;
+    const z = me.z + Math.cos(a) * 4.6;
+    this.eye.pos.x = x;
+    this.eye.pos.y = Math.max(me.y + 0.7, this.terrain.ground(x, me.y + 1, z) + 0.4);
+    this.eye.pos.z = z;
+    cam.position.set(x, this.eye.pos.y, z);
+    // The bean stands right of the title.
+    const side = -1.5;
+    cam.setTarget(cam.position.clone().set(me.x - Math.cos(a) * -side, me.y + 0.55, me.z + Math.sin(a) * -side));
+    cam.fov = 0.9;
+  }
+
+  private hear(me: Vec, ride: { con: ConView } | null, dt: number): void {
+    void dt;
+    let power = 0;
+    if (ride) {
+      let n = 0;
+      let s = 0;
+      for (const p of ride.con.parts) if ((partDef(p.kind).use ?? 0) > 200) {
+        n++;
+        s += Math.abs(ride.con.effort.get(p.id) ?? 0);
+      }
+      power = n ? (s / n) * ride.con.served : 0;
+    }
+    const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
+    this.sound.frame(this.eye.pos, shore, me.y, power, this.seatSpeed, this.stage.sky.state.night);
+  }
+
+  /** Fireworks over the islands once the great lantern burns. */
+  private celebrate(dt: number): void {
+    if (!this.ending) return;
+    const was = this.ending;
+    this.ending += dt;
+    if (Math.floor(was * 3.2) !== Math.floor(this.ending * 3.2) && this.ending < 30) {
+      // Half of the shells rise from the sky island, the rest near whoever is watching.
+      const a = Math.random() * 6.28;
+      const me = this.eye.pos;
+      const here = Math.random() < 0.5;
+      const [x, y, z, r] = here ? [me.x, Math.max(1, me.y - 2), me.z, 26] : [SKY.x, SKY.h, SKY.z, 15];
+      this.view.fx.shell(v3(x + Math.cos(a) * r, y, z + Math.sin(a) * r), v3(Math.cos(a) * 0.25, 0.97, Math.sin(a) * 0.25), 1 + Math.floor(Math.random() * 8), (p) => this.sound.bang(p));
+    }
+    if (was < 9 && this.ending >= 9 && !this.panel) this.open('ending');
+    if (this.ending > 34) this.ending = 0;
+  }
+
+  /** Short help for the first minutes. */
+  private coach(): (string | [string])[] | null {
+    const t = this.mirror.town!;
+    const has = (id: string): boolean => t.orders.some((o) => o.id === id);
+    const me = this.mirror.players.get(this.mirror.you);
+    if (t.sandbox) return null;
+    if (this.moved < 6 && !t.done.length) return ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
+    if (!t.orders.length && !t.done.length) return ['Tới gặp bác Mộc, đậu cam đứng cạnh bảng tin, rồi bấm ', ['E'], '.'];
+    if (has('first')) return me?.carry ? ['Mang tới vòng đom đóm rồi bấm ', ['E'], ' để đặt xuống.'] : null;
+    if (t.done.includes('first') && !t.done.includes('bridge') && !has('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
+    if (has('bridge') && !t.stats.placed) return ['Bấm ', ['1'], ' cầm móng đá, ', ['Q'], ' xem đủ linh kiện. Đặt móng ở mép kênh, rồi ', ['2'], ' nối khối gỗ ra. Giữ chuột trái để đặt liền tay.'];
+    if (has('bridge') && t.stats.placed > 5) return ['Bấm ', ['T'], ' để soi mối nối. Móng cũng cắm được xuống đáy kênh làm trụ giữa.'];
+    if (has('cart') && !this.drove) return ['Bấm ', ['B'], ' lấy bản vẽ Xe thồ, dựng xong thì tới ghế lái bấm ', ['E'], '.'];
+    return null;
+  }
+  render(): void {
+    this.stage.scene.render();
+  }
+  get hour(): number {
+    return hourAt(this.mirror.shown);
+  }
+}

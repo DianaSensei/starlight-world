@@ -1,0 +1,78 @@
+# Phố Đậu: thiết kế
+
+Bản này mô tả đúng những gì đang có trong mã nguồn. Việc chưa làm nằm ở mục cuối.
+
+## Ý tưởng
+
+Bão thổi tắt hết đèn trên quần đảo. Người chơi nhận đơn giao hàng, và **tự nghĩ cách** đưa hàng tới: ôm tay, bắc cầu, ráp xe, đóng thuyền, chế máy bay, làm máy ném, hoặc gửi một cái máy tự chạy. Game chỉ chấm kết quả: hàng tới nơi, còn nguyên, còn nóng hay còn lạnh. Xong một đơn chính là sáng thêm một góc đảo.
+
+Ba nguyên tắc:
+
+1. **Linh kiện có logic, không có công thức máy.** Không có món "xe" hay "thuyền" để bấm chế. Xe là khung, bánh mô-tơ, pin, ghế lái và dây nối.
+2. **Vật lý và hoá học thật.** Khối lượng, trọng tâm, lực nổi, lực đẩy, gió, nhiệt, độ bền mối nối. Phản ứng nào cũng có phương trình.
+3. **Sai không bị phạt nặng.** Gãy thì nhặt lại nguyên liệu, trộn sai không mất nguyên liệu, hàng vỡ thì gọi lại.
+
+## Vòng chơi
+
+Nhận đơn → nghĩ cách → xây, thử, gãy, sửa → giao → nhận Xu, phố lên cấp, mở linh kiện mới → đơn khó hơn.
+
+| Cấp | Đơn chính | Bài toán |
+| --- | --- | --- |
+| 1 | Chuyến đầu tay, Bắc lại cây cầu, Tám thùng một chuyến | Ôm hàng, kết cấu chịu lực, xe đầu tiên |
+| 2 | Phở phải còn nóng, Đèn đường tự biết giờ, Hàng ra Làng Chài | Giữ nhiệt và leo dốc, mạch cảm biến, lực nổi |
+| 3 | Thùng sắt bảy chục ký, Kem cho Đảo Lửa, Điện cho Đồi Gió | Cẩu kẹp, giữ lạnh, điện gió |
+| 4 | Trứng lên trời, Chuyến xe không người | Bay, tự động hoá |
+| 5 | Thắp Đèn Lớn | Tải 135 kg lên độ cao 46 m |
+
+Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng tạo, bản vẽ chia sẻ.
+
+## Linh kiện
+
+54 món, chia sáu nhóm:
+
+- **Khung**: móng đá, khung tre, khối gỗ, khung sắt, gạch, kính, dốc gỗ, phao, khối băng.
+- **Chuyển động**: bánh xe, bánh mô-tơ, bản lề, mâm xoay, pít-tông, quạt đẩy, chân vịt, bóng heli, bóng hydro, tên lửa soda, băng chuyền, tay kẹp.
+- **Năng lượng**: pin lithium, pin muối, pin mặt trời, tua-bin gió, máy phát than, trạm sạc.
+- **Điện tử, tình báo**: ghế lái, lái tự động, cờ hiệu, con quay, công tắc, bàn cân, mắt thần, mắt sáng, đo độ cao, nhiệt kế, cổng VÀ, HOẶC, KHÔNG, hẹn giờ, nhịp, bộ nhớ, bộ đàm.
+- **Tủ, bếp, chế biến**: thùng giữ nhiệt, bếp điện, máy lạnh, lò phản ứng, đầu khoan, bàn.
+- **Vui chơi**: đệm nhún, đèn lồng, loa, ống pháo hoa.
+
+Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ bền từng mối nối (bấm T để soi). Không móng thì thả ra là một cái máy có vật lý thật (bấm F).
+
+## Số thật đang dùng
+
+| Thứ | Giá trị |
+| --- | --- |
+| Phao | chiếm 120 lít mỗi khối, nâng 118 kg |
+| Bánh mô-tơ | 750 W, 170 N·m |
+| Quạt đẩy | 125 N, 1.500 W mỗi quạt |
+| Pin lithium | 500 Wh mỗi khối, xả tối đa 3.000 W |
+| Tua-bin gió | công suất theo luỹ thừa ba của tốc độ gió |
+| Quá trình chậm (nhiệt, sạc) | chạy nhanh gấp 60 lần |
+| Một ngày | 24 phút thật |
+
+## Kinh tế và hệ sinh thái Starlight
+
+- Trong game chỉ có **Xu**, kiếm bằng giao hàng, tiêu cho nguyên liệu. Xu là tiền chơi, không đổi ra tiền và không nối với Credit.
+- Credit, quota, shop và auction của Starlight **chưa nối vào game**. Khi nối, hướng đã chọn là bán đồ trang trí do hệ thống bán, không bán sức mạnh, và không cho người chơi mua bán vật phẩm bằng tiền thật (Nghị định 147/2024/NĐ-CP). Cần luật sư xem trước khi mở bán.
+- Cổng Starlight Arcade ở Chợ Đêm mở trang arcade ở thẻ mới.
+
+## Kỹ thuật
+
+- `packages/sim` là luật chơi duy nhất, chạy giống nhau ở trình duyệt, máy chủ và kiểm thử.
+- Chơi một mình: `Host` chạy ngay trong trang. Chơi chung: `Host` chạy ở máy chủ, 20 ảnh chụp trạng thái mỗi giây, trình duyệt nội suy trễ 0,11 giây.
+- Mọi lệnh từ trình duyệt đi qua `parseClientMsg` và `parseCommand`; có kiểm thử bắn 40.000 lệnh ngẫu nhiên.
+- Mô hình dựng hoàn toàn bằng kịch bản Blender trong `tools/art`, không dùng `game_assets`, không tốn credit dịch vụ ngoài.
+- 3D là bắt buộc. Máy không mở được WebGL2 thì game báo lý do, không có bản 2D thay thế.
+
+## Cách kiểm thử
+
+- `npm test` chơi hết 12 đơn chính bằng bot dùng đúng luật như người chơi, cộng kiểm thử xe, thuyền, máy bay, lưu và tải, máy chủ.
+- `tools/play/drive.mjs` mở Chrome và chơi bằng phím, chuột thật để chụp ảnh và đo tốc độ khung hình.
+
+## Chưa có
+
+- Điều khiển cảm ứng cho điện thoại.
+- Tài khoản và nối Credit, quota, shop, auction.
+- Quyền trong phòng chung: ai vào phòng cũng xây và tháo được. Mã phòng nên chỉ đưa cho bạn bè.
+- Máy chủ công khai. Hiện chỉ chạy trên máy phát triển.

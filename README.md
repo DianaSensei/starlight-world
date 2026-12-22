@@ -1,11 +1,59 @@
-# Starlight World
+# Phố Đậu (Starlight World)
 
-The home of a new 3D game. Nothing is built yet.
+A 3D game about building things that really work. A storm put out the lanterns on a chain of islands. You take delivery orders and decide **how** the goods get there: carry them, bridge the canal, drive, sail, fly, throw, or send a machine with nobody on board. Every story order lights another part of the islands.
 
-Earlier work lives elsewhere:
+The game text is Vietnamese; code and commits are English.
 
-- The arcade party games moved to [starlight-arcade](https://github.com/DianaSensei/starlight-arcade) (their last state here is commit `4957302`).
-- The village RPG (MMO) is on the `archive/mmo-rpg` branch.
+## What is in it
+
+- 54 parts that snap together on a half-metre grid: frames, wheels, joints, fans, propellers, balloons, batteries, turbines, sensors, logic gates, radios, clamps, iceboxes, a reactor and more.
+- Real physics (Rapier): mass, centre of gravity, joints that break, buoyancy, thrust, wind, heat.
+- Real chemistry: 17 reactions to find in the reactor, each with its equation.
+- 12 story orders, endless side orders, a sandbox, 13 ready-made drawings, and share codes for your own.
+- Play alone in the browser, or up to 8 people in one town over WebSocket.
+
+## Run it
+
+Needs Node 22 or newer.
+
+```bash
+npm install
+npm run dev       # game on http://localhost:5188
+npm run server    # shared towns on ws://127.0.0.1:8790 (optional)
+```
+
+`npm run build` writes the static site to `apps/web/dist`; `npm run preview` serves it on port 5189.
+
+Checks: `npm run typecheck`, `npm test`.
+
+## Layout
+
+| Path | What it does |
+| --- | --- |
+| `packages/sim` | Rules and physics. No DOM, runs in the page, on the server and in tests. |
+| `packages/net` | Messages, the `Host` that runs a town and the `Mirror` that shows it. |
+| `apps/web` | Babylon.js client: picture, controls, panels, sound. |
+| `apps/server` | WebSocket rooms with autosave. |
+| `tools/art` | Blender scripts that build every model (`apps/web/public/kit.bin`). |
+| `tools/play` | A scripted player that drives the game in Chrome. |
+| `docs` | Design notes, in Vietnamese. |
+
+## Server settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `8790` | Port to listen on. |
+| `HOST` | `127.0.0.1` | Address to listen on. |
+| `ALLOWED_ORIGINS` | none | Comma-separated page origins. Required when `HOST` is open to a network. |
+| `MAX_ROOMS` | `12` | Towns running at the same time. |
+| `DATA_DIR` | `data/rooms` | Where towns are saved. |
+
+The client reads two addresses at build time: `VITE_PHO_SERVER` (for example `wss://pho.example.com`) and `VITE_ARCADE_URL` (Starlight Arcade). On localhost both fall back to the local servers; elsewhere the feature stays off until its address is set.
+
+## Earlier work
+
+- The arcade party games live in [starlight-arcade](https://github.com/DianaSensei/starlight-arcade).
+- The village RPG is on the `archive/mmo-rpg` branch.
 
 ## Licenses
 

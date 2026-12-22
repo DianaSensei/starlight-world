@@ -12,3 +12,6 @@ assets/raw/
 *.zip
 *.fbx
 *.tsbuildinfo
+# world saves of the local server
+data/
+__pycache__/

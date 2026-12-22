@@ -1,0 +1,211 @@
+import type { ConView, Mirror } from '@starlight/net';
+import {
+  blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, decodeBlueprint, encodeBlueprint, has, HEATS, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, REACTIONS, STORY, toBlueprint,
+  type Bag, type Blueprint, type Category, type Command, type Construct, type HeatId, type MatId, type PartKind, type PresetId, type TownState,
+} from '@starlight/sim';
+import { loadPlans, savePlans } from '../play/store';
+import { beanFace, el, fill, icon, num } from './dom';
+import { thumb } from './thumb';
+
+export interface PanelHost {
+  m: Mirror;
+  send(c: Command): void;
+  close(): void;
+  toast(kind: 'good' | 'bad' | 'info', text: string): void;
+  pickPart(k: PartKind, slot?: number): void;
+  pickPlan(p: Blueprint): void;
+  paint: { get(): number; set(n: number): void };
+  /** Machine under the reticle or closest to the player. */
+  aimed(): ConView | null;
+}
+const SOURCE: Partial<Record<MatId, string>> = {
+  bamboo: 'Bụi tre ở Bến Xưởng, chân Đồi Gió', wood: 'Cây ở Bến Xưởng, Làng Chài', stone: 'Tảng đá phía nam Bến Xưởng', ironore: 'Mỏ phía đông Chợ Đêm', copperore: 'Mỏ xanh đông Đồi Gió, Đảo Lửa', sand: 'Bãi cát gần kênh', latex: 'Cây cao su nam Chợ Đêm',
+  sulfur: 'Mỏ vàng ở Đảo Lửa', limestone: 'Đá trắng nam Chợ Đêm', ice: 'Đảo Băng', seawater: 'Múc ở mép nước bằng E', soda: 'Chỉ mua', vinegar: 'Chỉ mua', sugar: 'Chỉ mua', helium: 'Chỉ mua', slag: '',
+};
+const faceOf = (who: string): HTMLElement => beanFace(PAINTS[PEOPLE.find((p) => p.name === who)?.color ?? 4 + (who.length % 5)]);
+const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng (Esc)')), body);
+const costRow = (cost: Bag, bag: Bag, free: boolean): HTMLElement => el('div.cost', ...(Object.keys(cost) as MatId[]).map((k) => el(`span${free || (bag[k] ?? 0) >= cost[k]! ? '' : '.no'}`, `${MATS[k].name} ${free ? '' : `${bag[k] ?? 0}/`}${cost[k]}`)));
+
+let category: Category = 'frame';
+export function palettePanel(h: PanelHost): HTMLElement {
+  const town = h.m.town!;
+  const info = el('div.info');
+  const grid = el('div.grid.scroll');
+  const tabs = el('div.tabs');
+  const paints = el('div.paints');
+  let over: PartKind | null = null;
+  const tell = (k: PartKind): void => {
+    over = k;
+    const d = partDef(k);
+    const rows: [string, string][] = [['Khối lượng', `${d.kg.toLocaleString('vi-VN')} kg`], ['Mối nối chịu', `${num(d.strength)} N·m`]];
+    if (d.use) rows.push(['Dùng điện', `${num(d.use)} W`]);
+    if (d.supply) rows.push(['Cấp điện', `${num(d.supply)} W`]);
+    if (d.store) rows.push(['Chứa', `${num(d.store)} Wh`]);
+    if (d.vol * 1000 > d.kg * 2) rows.push(['Sức nổi', `${num(d.vol * 1000 - d.kg)} kg`]);
+    fill(info, icon(k), el('h3', d.name), el('p.soft', d.text), el('dl', ...rows.flatMap(([a, b]) => [el('dt', a), el('dd.num', b)])), costRow(d.cost, town.bag, town.sandbox), d.level > town.level && !town.sandbox && el('p', { style: { color: 'var(--lamp)' } }, `Mở ở phố cấp ${d.level}`), el('p.soft', { style: { fontSize: '13px' } }, 'Bấm phím 1 tới 9 khi đang rê chuột để đặt vào ô nhanh.'));
+  };
+  const draw = (): void => {
+    fill(tabs, ...(Object.keys(CATEGORY_NAMES) as Category[]).map((c) => el(`button${c === category ? '.on' : ''}`, { onclick: () => { category = c; draw(); } }, CATEGORY_NAMES[c])));
+    const list = PART_KINDS.filter((k) => partDef(k).cat === category).sort((a, b) => partDef(a).level - partDef(b).level);
+    fill(grid, ...list.map((k) => {
+      const d = partDef(k);
+      const locked = !town.sandbox && d.level > town.level;
+      return el(`button.cell${locked ? '.off' : ''}`, { onpointerenter: () => tell(k), onfocus: () => tell(k), onclick: () => (locked ? h.toast('bad', `${d.name} mở ở phố cấp ${d.level}. Làm thêm đơn chính để lên cấp.`) : (h.pickPart(k), h.close())) }, icon(k), d.name, locked && el('span.lock', `Cấp ${d.level}`));
+    }));
+    tell(list[0]);
+  };
+  const drawPaints = (): void => fill(paints, el('span.soft', 'Màu sơn'), el(`button.auto${h.paint.get() < 0 ? '.on' : ''}`, { onclick: () => { h.paint.set(-1); drawPaints(); } }, 'Tự chọn'), ...PAINTS.map((c, i) => el(`button${h.paint.get() === i ? '.on' : ''}`, { style: { background: c }, 'aria-label': `Màu ${i + 1}`, onclick: () => { h.paint.set(i); drawPaints(); } })));
+  draw();
+  drawPaints();
+  const p = frame('Linh kiện', tabs, el('div.parts', el('div.scroll', { style: { display: 'grid', gap: '14px', alignContent: 'start' } }, grid, paints), info), h.close);
+  p.addEventListener('phodau-digit', (e) => {
+    if (over && (town.sandbox || partDef(over).level <= town.level)) {
+      h.pickPart(over, (e as CustomEvent<number>).detail);
+      h.toast('info', `${partDef(over).name} vào ô ${(e as CustomEvent<number>).detail + 1}`);
+    }
+  });
+  return p;
+}
+
+export function ordersPanel(h: PanelHost): HTMLElement {
+  const box = el('div.split.scroll');
+  const draw = (t: TownState): void => {
+    const act = t.orders.map((o) => el('div.card',
+      el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', `${o.who}, ${PLACE_NAMES[o.to]}`)), el('span.pay.num', `${num(o.xu)} Xu`)),
+      el('p', o.text), el('p.soft', o.tip),
+      el('div.foot', el('span', o.from ? `Đã giao ${o.done}/${o.total}` : `${o.now ?? 0}/${o.total}`), el('div', o.from && el('button', { onclick: () => h.send({ c: 'resend', id: o.id }) }, 'Gọi lại hàng'), ' ', el('button.quiet', { onclick: () => h.send({ c: 'abandon', id: o.id }) }, 'Bỏ đơn')))));
+    const story = t.offers.filter((o) => o.story);
+    const side = t.offers.filter((o) => !o.story);
+    const offer = (o: TownState['offers'][number]): HTMLElement => el('div.card',
+      el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', o.who)), el('span.pay.num', `${num(o.xu)} Xu`)), el('p', o.text),
+      el('div.foot', el('span.soft', o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}` : PLACE_NAMES[o.to]), el('button.go', { disabled: t.orders.length >= 4, onclick: () => { h.send({ c: 'accept', id: o.id }); h.close(); } }, 'Nhận đơn')));
+    const main = el('div.list', el('h3', 'Đơn chính'), ...(story.length ? story.map(offer) : [el('p.soft', t.done.length >= STORY.length ? 'Cả quần đảo đã sáng đèn.' : 'Làm xong đơn đang nhận để mở đơn mới.')]));
+    const odd = el('div.list', el('h3', 'Việc vặt'), ...(side.length ? side.map(offer) : [el('p.soft', 'Người ở Chợ Đêm sẽ gửi việc khi cầu qua kênh đã xong.')]));
+    if (act.length) fill(box, el('div.list', el('h3', 'Đang làm'), ...act), el('div.list', main, odd));
+    else fill(box, main, odd);
+  };
+  draw(h.m.town!);
+  const lamps = el('div.story', { title: 'Đơn chính đã xong' }, ...STORY.map((s) => el(`i${h.m.town!.done.includes(s.id) ? '.on' : ''}`, { title: s.title })));
+  const p = frame('Sổ đơn', lamps, box, h.close);
+  p.addEventListener('phodau-town', () => draw(h.m.town!));
+  return p;
+}
+
+export function bagPanel(h: PanelHost): HTMLElement {
+  const list = el('div.mats.scroll');
+  const xu = el('span.pay.num');
+  const draw = (t: TownState): void => {
+    xu.textContent = `${num(t.xu)} Xu`;
+    fill(list, ...MAT_IDS.filter((k) => k !== 'slag').map((k) => {
+      const d = MATS[k];
+      const n = t.bag[k] ?? 0;
+      const made = REACTIONS.find((r) => r.out[k] && t.found.includes(r.id));
+      const src = SOURCE[k] ?? (made ? `Lò: ${(Object.keys(made.in) as MatId[]).map((x) => `${made.in[x]} ${MATS[x].name.toLowerCase()}`).join(' + ')}` : 'Mua, hoặc tự tìm công thức trong lò');
+      return el('div.mat', el('div.head', el('span', d.name), el('span.num', num(n))), el('div.src', src),
+        el('div.act', el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 1 }) }, `Mua ${d.price}`), el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 10 }) }, `Mua 10`), el('button.quiet', { disabled: n < 1, onclick: () => h.send({ c: 'sell', mat: k, n: 5 }) }, 'Bán 5')));
+    }));
+  };
+  draw(h.m.town!);
+  const p = frame('Túi và sạp vật liệu', xu, list, h.close);
+  p.addEventListener('phodau-town', () => draw(h.m.town!));
+  return p;
+}
+
+const mix: Bag = {};
+let heat: HeatId = 'cold';
+export function reactorPanel(h: PanelHost, con: number, part: number): HTMLElement {
+  const left = el('div.list.scroll');
+  const right = el('div.list.scroll');
+  const draw = (t: TownState): void => {
+    const add = (k: MatId, n: number): void => {
+      const v = Math.max(0, Math.min(30, (mix[k] ?? 0) + n));
+      if (v) mix[k] = v;
+      else delete mix[k];
+      draw(h.m.town!);
+    };
+    const inside = Object.keys(mix) as MatId[];
+    const avail = MAT_IDS.filter((k) => (t.bag[k] ?? 0) > 0 && !inside.includes(k));
+    fill(left, el('h3', 'Trong lò'),
+      ...(inside.length ? inside.map((k) => el('div.mixrow', el('span', MATS[k].name, el('span.soft', ` có ${t.bag[k] ?? 0}`)), el('button', { onclick: () => add(k, -1), 'aria-label': 'Bớt' }, '−'), el('span.num', String(mix[k])), el('button', { onclick: () => add(k, 1), 'aria-label': 'Thêm' }, '+'))) : [el('p.soft', 'Bấm nguyên liệu bên dưới để cho vào lò.')]),
+      el('div.cost', ...avail.map((k) => el('button', { onclick: () => add(k, 1) }, `${MATS[k].name} ${t.bag[k]}`))),
+      el('h3', 'Nhiệt'), el('div.heats', ...HEATS.map((x) => el(`button${x.id === heat ? '.on' : ''}`, { onclick: () => { heat = x.id; draw(h.m.town!); }, title: x.text }, x.name, el('span', x.id === 'cell' ? 'dòng điện' : `${num(x.t)} °C`)))),
+      el('p.soft', HEATS.find((x) => x.id === heat)!.text),
+      el('button.go', { disabled: !inside.length, onclick: () => h.send({ c: 'mix', con, part, mix: { ...mix }, heat }) }, 'Trộn'));
+    fill(right, el('h3', `Sổ công thức ${t.found.length}/${REACTIONS.length}`), ...REACTIONS.map((r) => {
+      if (!t.found.includes(r.id)) return el('div.card', el('div.head', el('div', el('h3.soft', r.name), el('div.soft', 'Chưa tìm ra'))));
+      const best = HEATS.find((x) => x.t >= r.min && x.t <= r.max && !!(x as { electric?: boolean }).electric === !!r.electric)!;
+      return el('div.card', el('div.head', el('div', el('h3', r.name), el('div', `${(Object.keys(r.in) as MatId[]).map((k) => `${r.in[k]} ${MATS[k].name.toLowerCase()}`).join(' + ')}, ${best.name.toLowerCase()}`)), el('button', { onclick: () => { for (const k of Object.keys(mix) as MatId[]) delete mix[k]; Object.assign(mix, r.in); heat = best.id; draw(h.m.town!); } }, 'Dùng')), el('div.eq', r.eq), el('p.soft', r.why));
+    }));
+  };
+  draw(h.m.town!);
+  const p = frame('Lò phản ứng', null, el('div.split', left, right), h.close);
+  p.addEventListener('phodau-town', () => draw(h.m.town!));
+  return p;
+}
+
+export function plansPanel(h: PanelHost): HTMLElement {
+  const box = el('div.split');
+  const aimed = h.aimed();
+  const draw = (): void => {
+    const t = h.m.town!;
+    const mine = loadPlans();
+    const card = (b: Blueprint, text: string, extra: (Node | string)[]): HTMLElement => {
+      const cost = blueprintCost(b);
+      const lvl = blueprintLevel(b);
+      const locked = !t.sandbox && lvl > t.level;
+      return el('div.card', el('div.head', thumb(b), el('div', el('h3', b.name), el('p.soft', text), el('div.soft', `${b.parts.length} linh kiện${locked ? `, cần phố cấp ${lvl}` : ''}`))), costRow(cost, t.bag, t.sandbox),
+        el('div.foot', el('div', ...extra), el('button.go', { disabled: locked, onclick: () => { if (!t.sandbox && !has(t.bag, cost)) h.toast('info', 'Chưa đủ nguyên liệu, mua thêm trong Túi (Tab).'); h.pickPlan(b); h.close(); } }, 'Dựng')));
+    };
+    const name = el<'input'>('input', { value: aimed?.name ?? '', placeholder: 'Tên máy', maxLength: 30 });
+    const code = el<'textarea'>('textarea', { rows: 2, placeholder: 'Dán mã PHODAU1.… của bạn bè', style: { width: '100%', resize: 'none' } });
+    fill(box,
+      el('div.list.scroll', el('h3', 'Bản vẽ có sẵn'), ...(Object.keys(PRESETS) as PresetId[]).map((id) => card(toBlueprint(buildPreset(id), PRESETS[id].name), PRESETS[id].text, []))),
+      el('div.list.scroll', el('h3', 'Của bạn'),
+        aimed ? el('div.card', el('div.head', el('div', el('h3', 'Lưu máy đang ngắm'), el('div.soft', `${aimed.parts.length} linh kiện`))), el('div.foot', name, el('button.go', { onclick: () => {
+          const b = toBlueprint(aimed as unknown as Construct, name.value.trim() || `Máy ${mine.length + 1}`);
+          if (savePlans([b, ...mine])) h.toast('good', `Đã lưu ${b.name}.`);
+          else h.toast('bad', 'Trình duyệt không cho lưu.');
+          draw();
+        } }, 'Lưu')), el('div.foot', el('span.soft', 'Tháo hết, trả lại nguyên liệu'), el('button', { onclick: () => { h.send({ c: 'scrap', con: aimed.id }); h.close(); } }, 'Tháo cả máy'))) : el('p.soft', 'Đứng cạnh một máy rồi mở bảng này để lưu nó thành bản vẽ.'),
+        el('div.card', el('h3', 'Nhập mã'), code, el('div.foot', el('span'), el('button', { onclick: () => {
+          const b = decodeBlueprint(code.value);
+          if (!b) return h.toast('bad', 'Mã này không đọc được.');
+          savePlans([b, ...mine]);
+          h.toast('good', `Đã nhận bản vẽ ${b.name}.`);
+          draw();
+        } }, 'Thêm'))),
+        ...mine.map((b, i) => card(b, 'Bản vẽ đã lưu', [el('button', { onclick: () => void navigator.clipboard.writeText(encodeBlueprint(b)).then(() => h.toast('good', 'Đã chép mã chia sẻ.'), () => h.toast('bad', 'Trình duyệt không cho chép.')) }, 'Chép mã'), ' ', el('button.quiet', { onclick: () => { savePlans(mine.filter((_, j) => j !== i)); draw(); } }, 'Xoá')]))));
+  };
+  draw();
+  return frame('Bản vẽ', null, box, h.close);
+}
+
+export function benchPanel(h: PanelHost): HTMLElement {
+  const go = (to: 'day' | 'night') => () => {
+    h.send({ c: 'sleep', to });
+    h.close();
+  };
+  return frame('Ngồi chờ', null, el('div.list', el('p', 'Thời gian trôi nhanh tới lúc đó. Hàng nóng vẫn nguội và pin mặt trời vẫn sạc như thường.'), el('div', el('button.go', { onclick: go('day') }, 'Tới sáng'), ' ', el('button.go', { onclick: go('night') }, 'Tới đêm'))), h.close);
+}
+
+export function helpPanel(h: PanelHost): HTMLElement {
+  const keys: [string, string][] = [
+    ['W A S D', 'Đi'], ['Shift', 'Chạy'], ['Space', 'Nhảy'], ['Lăn chuột', 'Xa, gần. Đang xây: nâng, hạ'], ['E', 'Dùng, ôm, nói chuyện'], ['Chuột trái', 'Đặt linh kiện, ném hàng'], ['Chuột phải', 'Tháo linh kiện'], ['Q', 'Kho linh kiện'], ['1 tới 9', 'Ô nhanh, bấm lại để cất'], ['R', 'Xoay. Shift R đổi hướng'],
+    ['X', 'Nối dây tín hiệu'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['Z', 'Hoàn tác lần đặt cuối'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán'], ['J', 'Sổ đơn'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
+  ];
+  const facts = [
+    'Vật thật, lực thật: khối lượng, trọng tâm, ma sát và sức bền mối nối đều được tính. Dầm vươn xa gấp đôi thì mối nối ở gốc chịu gấp bốn.',
+    'Máy chạy được khi có ghế lái hoặc cảm biến, dây nối và nguồn điện. Pin cấp 3.000 W, một bánh mô-tơ dùng tối đa 750 W.',
+    'Dây mang tín hiệu từ −1 tới 1. Đảo chiều dây thì thứ ở đầu kia chạy ngược.',
+    'Thuyền nổi khi nước bị chiếm chỗ nặng hơn cả máy. Phao chiếm 120 lít, khối gỗ chỉ 11 lít.',
+    'Máy bay cần lực đẩy lớn hơn trọng lượng. Mỗi quạt đẩy 125 N, tức nâng khoảng 12,7 kg.',
+    'Lò phản ứng dùng phản ứng thật. Thử trộn, sai cũng không mất nguyên liệu, chỉ mất nhiên liệu.',
+  ];
+  return frame('Trợ giúp', null, el('div.scroll', { style: { display: 'grid', gap: '16px' } }, el('div.keysgrid', ...keys.map(([k, t]) => el('div', el('span', t), el('kbd', k)))), el('div.list', ...facts.map((f) => el('p', f)))), h.close);
+}
+
+export function endingPanel(h: PanelHost): HTMLElement {
+  const s = h.m.town!.stats;
+  const stat = (n: number, t: string): HTMLElement => el('div', el('b.num', num(n)), t);
+  return el('div.panel.ending', el('h2', 'Đèn Lớn đã sáng'), el('div.list', { style: { justifyItems: 'center' } }, el('p', { style: { maxWidth: '560px', fontSize: '18px' } }, 'Cả quần đảo thấy ánh đèn từ Đảo Mây. Bão qua rồi, đường đã nối lại, và mọi thứ bạn xây vẫn còn đó.'), el('div.stats', stat(s.delivered, 'món đã giao'), stat(s.placed, 'linh kiện đã đặt'), stat(s.earned, 'Xu kiếm được')), el('p.soft', 'Phố vẫn mở: còn việc vặt mỗi ngày, còn máy chưa ai nghĩ ra.'), el('button.go', { onclick: h.close }, 'Chơi tiếp')));
+}

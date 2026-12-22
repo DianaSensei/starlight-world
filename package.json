@@ -1,0 +1,34 @@
+{
+  "name": "starlight-world",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Phố Đậu: a 3D world of lantern islands where players build anything from working parts (Babylon.js client, Rapier physics, WebSocket server).",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "dev": "vite --config apps/web/vite.config.ts --port 5188 --strictPort",
+    "build": "vite build --config apps/web/vite.config.ts",
+    "preview": "vite preview --config apps/web/vite.config.ts --port 5189 --strictPort",
+    "server": "esbuild apps/server/src/main.ts --bundle --platform=node --format=esm --external:ws --external:@dimforge/rapier3d-compat --tsconfig=tsconfig.json --outfile=dist/server.mjs --log-level=error && node dist/server.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/baloo-2": "^5.3.1",
+    "ws": "^8.23.4"
+  }
+}

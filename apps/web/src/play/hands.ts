@@ -1,0 +1,420 @@
+import type { ConView, Mirror } from '@starlight/net';
+import {
+  add, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, gridCentre, has, isJoint, isWheel, localRot, MATS, nearestDir, partDef, partRot, qConj, qMul, rotate, turnBlueprint, v3,
+  type Blueprint, type CargoKind, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
+} from '@starlight/sim';
+import type { Ghost, WorldView } from '../view/world';
+import { partPose } from '../view/machines';
+import type { Eye } from './camera';
+import { pick, reachAround, type Hit } from './pick';
+
+export type Tool = { t: 'none' } | { t: 'part'; kind: PartKind } | { t: 'wire' } | { t: 'stamp'; plan: Blueprint; name: string };
+/** What the reticle says. */
+export interface Tip {
+  title: string;
+  lines: string[];
+  keys: [string, string][];
+  bad?: string;
+}
+/** Parts that point away from the face they are put on. */
+const OUT = new Set<PartKind>(['hinge', 'rotor', 'piston', 'clamp', 'drill', 'eye', 'lamp', 'lever', 'and', 'or', 'not', 'timer', 'pulse', 'memory', 'horn', 'lightsensor', 'thermo', 'altimeter']);
+/** Parts whose direction matters enough to draw an arrow. */
+const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot']);
+const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
+const BUILD_REACH = 9;
+const USE_REACH = 3.4;
+
+export class Hands {
+  tool: Tool = { t: 'none' };
+  hit: Hit | null = null;
+  tip: Tip | null = null;
+  ghosts: Ghost[] = [];
+  arrow: { p: Vec; d: Vec } | null = null;
+  wireFrom: { con: number; part: number } | null = null;
+  /** -1 uses each part's own colour. */
+  paint = -1;
+  stressOn = 0;
+  private yaw = 0;
+  private aim: Dir | null = null;
+  private lift = 0;
+  private cmd: Command | null = null;
+  private lastPlace = 0;
+  private lastCell = '';
+  private dragLayer = '';
+  private turned: { plan: Blueprint; yaw: number; out: Blueprint } | null = null;
+
+  constructor(private readonly m: Mirror, private readonly view: WorldView, private readonly terrain: Terrain, private readonly eye: Eye, private readonly send: (c: Command) => void) {}
+
+  setTool(t: Tool): void {
+    this.tool = t;
+    this.wireFrom = null;
+    this.lift = 0;
+    this.aim = null;
+    if (t.t === 'stamp') this.yaw = 0;
+  }
+  get building(): boolean {
+    return this.tool.t !== 'none';
+  }
+  turn(shift: boolean): string | null {
+    if (this.tool.t === 'none' || this.tool.t === 'wire') return null;
+    if (!shift || this.tool.t === 'stamp') {
+      this.yaw = (this.yaw + 1) & 3;
+      return null;
+    }
+    const order: (Dir | null)[] = [null, 2, 3, 0, 4, 1, 5];
+    this.aim = order[(order.indexOf(this.aim) + 1) % order.length];
+    return this.aim === null ? 'Hướng: tự chọn' : `Hướng: ${DIR_NAMES[this.aim]}`;
+  }
+  /** Mouse wheel while building: raises or lowers what stands on open ground. */
+  raise(d: number): boolean {
+    if ((this.tool.t !== 'part' && this.tool.t !== 'stamp') || !this.hit || this.hit.t !== 'ground') return false;
+    this.lift = Math.max(-1, Math.min(12, this.lift + d));
+    return true;
+  }
+
+  private get me(): Vec {
+    return this.m.players.get(this.m.you)?.track.p ?? v3();
+  }
+  target(): { con: ConView; part: Part } | null {
+    return this.hit?.t === 'part' ? { con: this.hit.con, part: this.hit.part } : null;
+  }
+
+  update(): void {
+    const { m, eye, tool } = this;
+    const you = m.players.get(m.you);
+    this.ghosts = [];
+    this.arrow = null;
+    this.cmd = null;
+    this.tip = null;
+    this.hit = null;
+    if (!you || you.seated) return;
+    const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
+    this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', things: tool.t === 'none', water: tool.t !== 'wire', skipItem: you.carry || undefined });
+    if (tool.t === 'part') this.aimPart(tool.kind);
+    else if (tool.t === 'stamp') this.aimStamp(tool.plan);
+    else if (tool.t === 'wire') this.aimWire();
+    else this.aimUse(you.carry);
+  }
+
+  // ------------------------------------------------------------- placing
+
+  private missing(cost: Partial<Record<MatId, number>>): string {
+    const bag = this.m.town?.bag ?? {};
+    return (Object.keys(cost) as MatId[]).filter((k) => (bag[k] ?? 0) < cost[k]!).map((k) => `${cost[k]! - (bag[k] ?? 0)} ${MATS[k].name.toLowerCase()}`).join(', ');
+  }
+  private facing(q: { x: number; y: number; z: number; w: number }): number {
+    const l = rotate(qConj(q), this.eye.dir);
+    return Math.round(Math.atan2(l.x, l.z) / (Math.PI / 2)) & 3;
+  }
+  private orient(kind: PartKind, face: Dir, q: { x: number; y: number; z: number; w: number }): { dir: Dir; yaw: number } {
+    if (isWheel(kind)) return { dir: face, yaw: this.yaw };
+    let dir: Dir = this.aim ?? (OUT.has(kind) ? face : 2);
+    if (kind === 'prop' && this.aim === null) {
+      const l = rotate(qConj(q), this.eye.dir);
+      dir = nearestDir(v3(l.x, 0, l.z));
+    }
+    const look = dir === 2 && kind !== 'foundation' ? this.facing(q) : 0;
+    return { dir, yaw: (look + this.yaw) & 3 };
+  }
+
+  /** Pointing at the far rim of a block's top continues the floor; pointing at its middle stacks. */
+  private overEdge(hit: Extract<Hit, { t: 'part' }>): Dir {
+    const body = hit.con.bodies.get(hit.part.g);
+    if (!body) return hit.face;
+    const inv = qConj(body.q);
+    const l = rotate(inv, v3(hit.at.x - body.p.x, hit.at.y - body.p.y, hit.at.z - body.p.z));
+    const look = rotate(inv, this.eye.dir);
+    const flat = Math.hypot(look.x, look.z) || 1;
+    for (const f of [0, 1, 4, 5] as const) {
+      const v = DIRS[f];
+      const rim = CELL / 2 - (l.x - hit.part.x * CELL) * v.x - (l.z - hit.part.z * CELL) * v.z;
+      if (rim > 0.2 || (look.x * v.x + look.z * v.z) / flat < 0.5 || hit.con.cells.get(hit.part.x + v.x, hit.part.y, hit.part.z + v.z)) continue;
+      const w = add(body.p, rotate(body.q, v3((hit.part.x + v.x) * CELL, hit.part.y * CELL, (hit.part.z + v.z) * CELL)));
+      if (w.y > this.terrain.ground(w.x, w.y + 0.5, w.z) - (hit.con.anchored ? 0.6 : 0.1)) return f;
+    }
+    return hit.face;
+  }
+
+  private aimPart(kind: PartKind): void {
+    const def = partDef(kind);
+    const town = this.m.town;
+    const paint = this.paint < 0 ? defaultPaint(kind) : this.paint;
+    let hit = this.hit;
+    // Looking past the edge of a floor continues it.
+    if (hit?.t !== 'part') {
+      const r = reachAround(this.m, this.terrain, this.eye.pos, this.eye.dir, this.eye.near, Math.min(this.eye.near + 6, hit ? hit.d + 0.2 : 99));
+      if (r) hit = { t: 'part', d: this.eye.near + 2, at: this.me, con: r.con, part: r.part, face: r.face };
+    }
+    else if (hit.face === 2 && !isJoint(hit.part.kind)) hit = { ...hit, face: this.overEdge(hit) };
+    if (!hit) {
+      this.tip = { title: def.name, lines: ['Nhìn xuống đất hoặc vào một linh kiện để đặt.'], keys: [] };
+      return;
+    }
+    const bag = town?.bag ?? {};
+    let bad: string | undefined;
+    if (!town?.sandbox && def.level > (town?.level ?? 1)) bad = `Mở ở cấp ${def.level}`;
+    else if (!town?.sandbox && !has(bag, def.cost)) bad = `Thiếu ${this.missing(def.cost)}`;
+    let p: Vec;
+    let q;
+    let o;
+    if (hit.t === 'part') {
+      const v = DIRS[hit.face];
+      const cell = { x: hit.part.x + v.x, y: hit.part.y + v.y, z: hit.part.z + v.z };
+      const body = hit.con.bodies.get(hit.part.g)!;
+      o = this.orient(kind, hit.face, body.q);
+      p = add(body.p, rotate(body.q, v3(cell.x * CELL, cell.y * CELL, cell.z * CELL)));
+      q = qMul(body.q, partRot(o.dir, o.yaw));
+      if (hit.con.live && !hit.con.anchored) bad ??= 'Máy đang chạy, bấm F để giữ lại';
+      else if (isWheel(hit.part.kind)) bad ??= 'Không gắn lên bánh xe được';
+      else if (isWheel(kind) && isJoint(hit.part.kind) && hit.face === hit.part.dir) bad ??= 'Đặt một khối khung trước đã';
+      this.cmd = { c: 'place', kind, con: hit.con.id, ...cell, ...o, paint, on: hit.part.id };
+      this.lift = 0;
+    } else {
+      const at = hit.at;
+      const gx = Math.floor(at.x / CELL);
+      const gz = Math.floor(at.z / CELL);
+      const c = gridCentre(gx, 0, gz);
+      const h = hit.t === 'ground' && hit.water ? 0 : Math.max(...[-1, 1].flatMap((i) => [-1, 1].map((j) => this.terrain.ground(c.x + i * 0.22, at.y + 0.5, c.z + j * 0.22))));
+      // Foundations sink in so the floor is level with the ground; everything else stands on it.
+      const gy = (kind === 'foundation' && !(hit.t === 'ground' && hit.water) ? Math.ceil((h - 0.06) / CELL) - 1 : Math.ceil((h - 0.12) / CELL)) + this.lift;
+      p = gridCentre(gx, gy, gz);
+      o = this.orient(kind, 2, { x: 0, y: 0, z: 0, w: 1 });
+      q = partRot(o.dir, o.yaw);
+      if (isWheel(kind)) bad ??= 'Bánh xe phải gắn vào mặt bên của một khối khung';
+      this.cmd = { c: 'place', kind, con: 0, x: gx, y: gy, z: gz, ...o, paint };
+    }
+    const far = Math.hypot(p.x - this.me.x, p.y - this.me.y, p.z - this.me.z);
+    if (far > 11.5 && !town?.sandbox) bad ??= 'Xa quá';
+    if (Math.abs(p.x - this.me.x) < 0.45 && Math.abs(p.z - this.me.z) < 0.45 && Math.abs(p.y - this.me.y) < 0.72) bad ??= 'Bạn đang đứng ở đây';
+    if (bad) this.cmd = null;
+    this.ghosts.push({ model: kind, p, q, ok: !bad, paint });
+    if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' ? v3(0, 0, 1) : v3(0, 1, 0)) };
+    this.tip = { title: def.name, lines: [], bad, keys: [['Chuột trái', 'Đặt'], ['Chuột phải', 'Tháo'], ['R', 'Xoay'], ['Shift R', 'Đổi hướng']] };
+  }
+
+  private aimStamp(plan: Blueprint): void {
+    if (!this.turned || this.turned.plan !== plan || this.turned.yaw !== this.yaw) this.turned = { plan, yaw: this.yaw, out: turnBlueprint(plan, this.yaw) };
+    const b = this.turned.out;
+    const hit = this.hit;
+    const town = this.m.town;
+    this.tip = { title: plan.name, lines: [], keys: [['Chuột trái', 'Dựng'], ['R', 'Xoay'], ['Lăn chuột', 'Nâng, hạ'], ['Chuột phải', 'Thôi']] };
+    if (!hit) {
+      this.tip.lines.push('Nhìn xuống chỗ trống để dựng.');
+      return;
+    }
+    let bad: string | undefined;
+    const lvl = blueprintLevel(b);
+    const cost = blueprintCost(b);
+    if (!town?.sandbox && lvl > (town?.level ?? 1)) bad = `Cần cấp ${lvl}`;
+    else if (!town?.sandbox && !has(town?.bag ?? {}, cost)) bad = `Thiếu ${this.missing(cost)}`;
+    const gx = Math.floor(hit.at.x / CELL);
+    const gz = Math.floor(hit.at.z / CELL);
+    let h = hit.t === 'ground' && hit.water ? 0 : hit.at.y;
+    for (const p of b.parts) if (p.y === 0) h = Math.max(h, this.terrain.ground((gx + p.x + 0.5) * CELL, hit.at.y + 1, (gz + p.z + 0.5) * CELL));
+    const flush = b.parts.some((p) => p.y === 0 && p.kind === 'foundation');
+    const gy = Math.ceil((h - 0.12) / CELL) - (flush ? 1 : 0) + this.lift + (hit.t === 'part' ? 1 : 0);
+    const o = gridCentre(gx, gy, gz);
+    for (const p of b.parts) this.ghosts.push({ model: p.kind, p: add(o, v3(p.x * CELL, p.y * CELL, p.z * CELL)), q: localRot(p as Part), ok: !bad, paint: p.paint });
+    this.tip.bad = bad;
+    if (!bad) this.cmd = { c: 'stamp', plan, x: gx, y: gy, z: gz, yaw: this.yaw };
+  }
+
+  private aimWire(): void {
+    const t = this.target();
+    const from = this.wireFrom;
+    this.tip = { title: 'Dây tín hiệu', lines: [], keys: [] };
+    if (!from) {
+      this.tip.lines.push('Bấm vào nơi phát tín hiệu: ghế lái, công tắc, cảm biến, cổng.');
+      if (t) {
+        const d = partDef(t.part.kind);
+        this.tip.title = d.name;
+        if (d.output) this.tip.keys = [['Chuột trái', 'Bắt đầu nối từ đây']];
+        else this.tip.bad = 'Linh kiện này không phát tín hiệu';
+      }
+      return;
+    }
+    this.tip.keys = [['Chuột phải', 'Thôi']];
+    this.tip.lines.push('Bấm vào nơi nhận. Bấm lần hai để đảo chiều, lần ba để gỡ dây.');
+    if (!t) return;
+    const d = partDef(t.part.kind);
+    this.tip.title = d.name;
+    if (t.con.id !== from.con) this.tip.bad = 'Phải cùng một máy. Muốn nối hai máy thì dùng Bộ đàm';
+    else if (t.part.id === from.part) this.tip.bad = 'Đây là đầu phát';
+    else if (!d.input && t.part.kind !== 'gyro') this.tip.bad = 'Linh kiện này không nhận tín hiệu';
+    else {
+      const w = t.con.wires.find((x) => x.a === from.part && x.b === t.part.id);
+      this.tip.keys.unshift(['Chuột trái', !w ? 'Nối dây' : w.s === 1 ? 'Đảo chiều' : 'Gỡ dây']);
+      this.cmd = { c: 'wire', con: from.con, a: from.part, b: t.part.id };
+    }
+  }
+
+  // ------------------------------------------------------------- using
+
+  private aimUse(carry: number): void {
+    const { m, view } = this;
+    let hit = this.hit;
+    // Nothing right under the reticle: take goods lying in front of the bean.
+    if (!carry && (!hit || hit.t === 'ground')) {
+      let best = 0.82;
+      for (const i of m.items.values()) {
+        if (i.boxed) continue;
+        const d = v3(i.track.p.x - this.me.x, i.track.p.y - this.me.y, i.track.p.z - this.me.z);
+        const l = Math.hypot(d.x, d.y, d.z);
+        const flat = Math.hypot(d.x, d.z) || 1;
+        const dot = (d.x * Math.sin(this.eye.yaw) + d.z * Math.cos(this.eye.yaw)) / flat;
+        if (l < 1.9 && dot > best) {
+          best = dot;
+          hit = { t: 'item', d: l, at: i.track.p, id: i.id };
+        }
+      }
+      this.hit = hit;
+    }
+    view.machines.highlight = hit?.t === 'part' ? { c: hit.con.id, p: hit.part.id } : null;
+    if (carry) {
+      const it = m.items.get(carry);
+      const name = it ? cargoDef(it.kind as CargoKind).name : 'Hàng';
+      this.tip = { title: name, lines: [], keys: [['E', 'Đặt xuống'], ['Chuột trái', 'Ném']] };
+      if (hit?.t === 'part' && hit.part.kind === 'icebox') {
+        this.tip = { title: 'Thùng giữ nhiệt', lines: [`Cất ${name.toLowerCase()} vào thùng`], keys: [['E', 'Cất vào']] };
+        this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
+      } else this.cmd = { c: 'drop' };
+      return;
+    }
+    if (!hit) return;
+    if (hit.t === 'item') {
+      const it = m.items.get(hit.id);
+      if (!it) return;
+      const d = cargoDef(it.kind as CargoKind);
+      const lines = [`${d.kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
+      this.tip = { title: it.broken ? `${d.name} (hỏng)` : d.name, lines, keys: d.kg > 30 ? [] : [['E', 'Ôm']], bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : d.kg > 30 ? 'Quá nặng để ôm: kẹp, cẩu, hoặc đẩy' : undefined };
+      this.cmd = { c: 'grab', item: hit.id };
+    } else if (hit.t === 'node') {
+      const left = m.nodeLow.get(hit.node.id) ?? 24;
+      this.tip = { title: MATS[hit.node.mat].name, lines: [left < 2 ? 'Cạn rồi, lát nữa sẽ mọc lại.' : `Còn ${left} phần`], keys: left < 2 ? [] : [['Giữ E', 'Lấy']] };
+      this.cmd = { c: 'mine', node: hit.node.id };
+    } else if (hit.t === 'person') this.tip = { title: hit.person.name, lines: [hit.person.idle], keys: [['E', 'Nói chuyện, xem đơn']] };
+    else if (hit.t === 'building') {
+      if (hit.b.kind === 'board') this.tip = { title: 'Bảng đơn hàng', lines: [], keys: [['E', 'Xem đơn']] };
+      else if (hit.b.kind === 'bench') this.tip = { title: 'Ghế đá', lines: ['Ngồi chờ tới sáng hoặc tối.'], keys: [['E', 'Ngồi chờ']] };
+      else if (hit.b.kind === 'stall') this.tip = { title: 'Sạp vật liệu', lines: [], keys: [['E', 'Mua bán']] };
+      else if (hit.b.kind === 'portal') this.tip = { title: 'Cổng Starlight Arcade', lines: ['Sang chơi các trò tiệc tùng.'], keys: [['E', 'Mở']] };
+    } else if (hit.t === 'ground') {
+      if (hit.at.y < 0.7 || hit.water) {
+        this.tip = { title: 'Nước biển', lines: ['Nguyên liệu làm muối, hydro, gói tự nóng.'], keys: [['Giữ E', 'Múc']] };
+        this.cmd = { c: 'scoop' };
+      }
+    } else this.aimMachine(hit.con, hit.part);
+  }
+
+  private aimMachine(c: ConView, p: Part): void {
+    const d = partDef(p.kind);
+    const lines: string[] = [];
+    const keys: [string, string][] = [];
+    const use = (label: string): void => {
+      keys.push(['E', label]);
+      this.cmd = { c: 'use', con: c.id, part: p.id };
+    };
+    if (p.kind === 'seat') use('Ngồi lái');
+    else if (p.kind === 'lever') use(p.on ? 'Tắt' : 'Bật');
+    else if (p.kind === 'memory') use('Đổi trạng thái');
+    else if (p.kind === 'clamp') use(p.on === false ? 'Bật kẹp' : 'Nhả kẹp');
+    else if (p.kind === 'generator') {
+      lines.push(`Còn ${Math.round(p.wh ?? 0)} Wh nhiên liệu`);
+      use('Nạp 1 than củi');
+    } else if (p.kind === 'icebox') {
+      const inside = [...this.m.items.values()].find((i) => i.boxed && Math.hypot(i.track.p.x - partPose(c, p).p.x, i.track.p.y - partPose(c, p).p.y, i.track.p.z - partPose(c, p).p.z) < 0.6);
+      lines.push(inside ? `${cargoDef(inside.kind as CargoKind).name}, ${inside.temp.toFixed(0)} °C` : 'Trống');
+      if (inside) use('Lấy hàng ra');
+      keys.push(['1', 'Bỏ gói tự nóng'], ['2', 'Bỏ gói siêu lạnh']);
+    } else if (p.kind === 'furnace') keys.push(['E', 'Trộn nguyên liệu']);
+    else if ((p.kind === 'rocket' || p.kind === 'firework') && p.used) use('Nạp lại');
+    else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
+    // Any other part of a vehicle leads to its seat, which is often boxed in by batteries and fans.
+    if (!this.cmd && p.kind !== 'furnace' && !c.anchored) {
+      const seat = c.parts.find((q) => q.kind === 'seat');
+      if (seat) {
+        keys.push(['E', 'Lên ghế lái']);
+        this.cmd = { c: 'use', con: c.id, part: seat.id };
+      }
+    }
+    if (d.cfg) {
+      const i = (d.cfg.values as readonly number[]).indexOf(p.cfg);
+      keys.push(['G', `${d.cfg.label}: ${d.cfg.names?.[i] ?? p.cfg}`]);
+    }
+    if (d.output && p.kind !== 'seat') lines.push(Math.abs(c.effort.get(p.id) ?? 0) > 0.02 || p.on ? 'Đang phát tín hiệu' : 'Chưa có tín hiệu');
+    if (d.use && !partDef(p.kind).output && c.live && c.served < 0.95 && c.demand > 1) lines.push(`Thiếu điện: cần ${c.demand} W, có ${Math.round(c.demand * c.served)} W`);
+    if (c.anchored) {
+      const s = c.stress.get(p.id);
+      if (this.stressOn === c.id && s !== undefined) lines.push(`Mối nối đang chịu ${Math.round(s * 100)}% sức bền`);
+      keys.push(['T', this.stressOn === c.id ? 'Tắt soi lực' : 'Soi lực']);
+    } else keys.push(['F', c.live ? 'Giữ lại để sửa' : 'Thả cho chạy']);
+    this.tip = { title: d.name, lines, keys };
+  }
+
+  // ------------------------------------------------------------- actions
+
+  /** Left button. `held` repeats while the button stays down. */
+  click(held: boolean, now: number): void {
+    if (this.tool.t === 'wire' && !held) {
+      const t = this.target();
+      if (this.cmd) this.send(this.cmd);
+      else if (!this.wireFrom && t && partDef(t.part.kind).output) this.wireFrom = { con: t.con.id, part: t.part.id };
+      return;
+    }
+    if (!this.cmd) return;
+    if (this.cmd.c === 'stamp') {
+      if (held) return;
+      this.send(this.cmd);
+      this.setTool({ t: 'none' });
+      return;
+    }
+    if (this.cmd.c !== 'place') return;
+    const cell = `${this.cmd.con}:${this.cmd.x},${this.cmd.y},${this.cmd.z}`;
+    // Holding the button keeps to one layer, so a floor does not climb onto itself.
+    const layer = `${this.cmd.con ? 'c' : 'g'}${this.cmd.y}`;
+    if (!held) this.dragLayer = this.eye.pitch > -0.22 ? '' : layer;
+    else if (now - this.lastPlace < 0.13 || cell === this.lastCell || (this.dragLayer && this.cmd.con && this.dragLayer[0] === 'c' && layer !== this.dragLayer)) return;
+    if (held && this.dragLayer[0] === 'g' && layer[0] === 'c') this.dragLayer = layer;
+    this.lastPlace = now;
+    this.lastCell = cell;
+    this.send(this.cmd);
+  }
+  /** Right button. Returns true when it only cancelled something. */
+  clickRight(): boolean {
+    if (this.tool.t === 'wire' && this.wireFrom) {
+      this.wireFrom = null;
+      return true;
+    }
+    if (this.tool.t === 'part') {
+      const t = this.target();
+      if (t) this.send({ c: 'remove', con: t.con.id, part: t.part.id });
+      return true;
+    }
+    if (this.tool.t !== 'none') {
+      this.setTool({ t: 'none' });
+      return true;
+    }
+    return false;
+  }
+  /** What E would do right now. */
+  get action(): Command | null {
+    return this.tool.t === 'none' ? this.cmd : null;
+  }
+  nearestMachine(max: number, pickCon: (c: ConView) => boolean): ConView | null {
+    const t = this.target();
+    if (t && pickCon(t.con)) return t.con;
+    let best: ConView | null = null;
+    let d = max;
+    for (const c of this.m.cons.values()) {
+      if (!pickCon(c)) continue;
+      for (const b of c.bodies.values()) {
+        const l = Math.hypot(b.p.x - this.me.x, b.p.y - this.me.y, b.p.z - this.me.z);
+        if (l < d) {
+          d = l;
+          best = c;
+        }
+      }
+    }
+    return best;
+  }
+}

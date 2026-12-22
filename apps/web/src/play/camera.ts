@@ -1,0 +1,82 @@
+import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Mirror } from '@starlight/net';
+import { addScaled, clamp, cross, norm, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { pick } from './pick';
+
+/** Camera behind the shoulder: the reticle is where hands and tools point. */
+export class Eye {
+  yaw = 2.6;
+  pitch = -0.16;
+  /** Wanted distance behind the bean; 0 looks through its eyes. */
+  zoom = 4.2;
+  readonly pos: Vec = v3(0, 5, 0);
+  dir: Vec = v3(0, 0, 1);
+  /** Distance along the ray to the bean, so tools skip what is behind it. */
+  near = 0;
+  shake = 0;
+  private dist = 4.2;
+  private readonly focus: Vec = v3(0, 4, 0);
+  private started = false;
+  private lift = 0;
+  private side = 0;
+
+  constructor(private readonly cam: FreeCamera) {}
+
+  look(dx: number, dy: number, speed: number): void {
+    this.yaw -= dx * 0.0023 * speed;
+    this.pitch = clamp(this.pitch - dy * 0.0023 * speed, -1.45, 1.4);
+  }
+  wheel(d: number): void {
+    this.zoom = clamp(this.zoom + d, 0, 16);
+    if (this.zoom < 1.2 && d < 0) this.zoom = 0;
+    else if (this.zoom < 1.2 && d > 0) this.zoom = 1.8;
+  }
+
+  /** `carrier`: construct the bean rides in; `extra`: more distance to see all of it. */
+  update(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[], at: Vec, dt: number, extra: number, carrier: number, fast: number, building: boolean): void {
+    const want = v3(at.x, at.y + 0.42, at.z);
+    if (!this.started || Math.hypot(want.x - this.focus.x, want.y - this.focus.y, want.z - this.focus.z) > 8) {
+      Object.assign(this.focus, want);
+      this.started = true;
+    }
+    // Sideways follow is immediate; steps up and down are softened.
+    this.focus.x = want.x;
+    this.focus.z = want.z;
+    this.focus.y += (want.y - this.focus.y) * Math.min(1, dt * (Math.abs(want.y - this.focus.y) > 0.8 ? 30 : 14));
+    this.dir = v3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
+    const right = norm(cross(this.dir, v3(0, 1, 0)));
+    const goal = this.zoom <= 0 ? 0 : this.zoom + extra;
+    // Over the head while building, so floors run straight ahead of the feet; over the shoulder otherwise.
+    const side = goal > 0 && !carrier ? (building ? 0.12 : clamp(goal * 0.13, 0.25, 0.55)) : 0;
+    this.side += (side - this.side) * Math.min(1, dt * 8);
+    const shoulder = this.side;
+    const up = goal > 0 ? clamp(goal * 0.1, 0.12, 0.5) + (carrier ? 0.6 + extra * 0.05 : building ? 0.35 : 0) : -0.02;
+    this.lift += (up - this.lift) * Math.min(1, dt * 8);
+    const pivot = v3(this.focus.x + right.x * shoulder, this.focus.y + this.lift, this.focus.z + right.z * shoulder);
+    const back = v3(-this.dir.x, -this.dir.y, -this.dir.z);
+    let free = goal;
+    if (goal > 0) {
+      const hit = pick(m, terrain, nodes, pivot, back, { max: goal + 0.4, things: true, skipCon: carrier || undefined, water: false });
+      if (hit && hit.t !== 'person') free = Math.max(0.5, hit.d - 0.3);
+    }
+    this.dist += (free - this.dist) * Math.min(1, dt * (free < this.dist ? 25 : 6));
+    if (goal <= 0) this.dist = 0;
+    const p = addScaled(pivot, back, this.dist);
+    const floor = terrain.ground(p.x, p.y + 1, p.z) + 0.25;
+    if (p.y < floor) p.y = floor;
+    this.shake = Math.max(0, this.shake - dt * 1.6);
+    const k = this.shake * this.shake * 0.35;
+    this.pos.x = p.x + (Math.random() - 0.5) * k;
+    this.pos.y = p.y + (Math.random() - 0.5) * k;
+    this.pos.z = p.z + (Math.random() - 0.5) * k;
+    this.near = this.dist * 0.92;
+    this.cam.position.set(this.pos.x, this.pos.y, this.pos.z);
+    this.cam.setTarget(new Vector3(this.pos.x + this.dir.x, this.pos.y + this.dir.y, this.pos.z + this.dir.z));
+    const fov = 1.02 + clamp(fast / 60, 0, 0.22);
+    this.cam.fov += (fov - this.cam.fov) * Math.min(1, dt * 4);
+  }
+  get inside(): boolean {
+    return this.dist < 0.75;
+  }
+}

@@ -1,0 +1,118 @@
+import type { Part } from './construct';
+import { DIRS } from './grid';
+import type { Body, Controls, Machine } from './machine';
+import { addScaled, clamp, cross, dot, norm, rotate, scale, sub, v3, type Vec } from './math';
+
+const G = 9.81;
+
+/** Solves a 3x3 system by Cramer's rule. */
+function solve3(m: number[], b: number[]): [number, number, number] {
+  const [a, c, d, e, f, g, h, i, j] = m;
+  const det = a * (f * j - g * i) - c * (e * j - g * h) + d * (e * i - f * h);
+  if (Math.abs(det) < 1e-9) return [b[0] / Math.max(a, 1e-3), 0, 0];
+  const x = (b[0] * (f * j - g * i) - c * (b[1] * j - g * b[2]) + d * (b[1] * i - f * b[2])) / det;
+  const y = (a * (b[1] * j - g * b[2]) - b[0] * (e * j - g * h) + d * (e * b[2] - b[1] * h)) / det;
+  const z = (a * (f * b[2] - b[1] * i) - c * (e * b[2] - b[1] * h) + b[0] * (e * i - f * h)) / det;
+  return [x, y, z];
+}
+
+/** What the balancing gyro remembers between steps. */
+export class FlightComputer {
+  /** Altitude to hold; undefined on the ground. */
+  private hold?: number;
+  /** Steady lean against the wind, world space. */
+  private trim: Vec = v3();
+  /** Weight on the deck it has learned about, kg. */
+  private extra = 0;
+  private maxed = false;
+
+  /** Shares lift between upward fans like a real multicopter: total thrust and tilt torque at the same time. */
+  fly(m: Machine, up: Part[], c: Controls, body: Body): void {
+    const v = body.linvel();
+    const w = body.angvel();
+    const q = body.rotation();
+    if (c.act > 0 && this.hold === undefined) this.hold = body.translation().y;
+    const grounded = this.hold === undefined;
+    for (const p of up) m.effort.set(p.id, 0);
+    if (grounded) {
+      this.extra = 0;
+      this.trim = v3();
+      return;
+    }
+    let com = v3();
+    let mass = 0;
+    for (const b of [...m.bodies.values(), ...m.env.cargo(m.con.id)]) {
+      const kg = b.mass();
+      com = addScaled(com, b.worldCom(), kg);
+      mass += kg;
+    }
+    com = scale(com, 1 / mass);
+    const lift = m.lifters.length * 440;
+    // Comes down slower and slower near the ground.
+    const room = com.y - m.env.surface(com.x, com.y, com.z);
+    const vy = c.act > 0 ? 3.4 : c.down > 0 ? -clamp((room - 1.5) * 0.7, 0.8, 2.8) : 0;
+    if (vy) this.hold = com.y;
+    else if (Math.abs(this.hold! - com.y) > 4) this.hold = com.y;
+    const climb = vy || clamp((this.hold! - com.y) * 1.2, -1.5, 1.5);
+    const upv = rotate(q, { x: 0, y: 1, z: 0 });
+    const f = m.dirOf(up[0], m.seatForward);
+    const fw = norm(v3(f.x, 0, f.z));
+    const rt = v3(-fw.z, 0, fw.x);
+    // Lean to reach the asked ground speed, and lean back to stop.
+    const wantF = c.fwd * 9;
+    const sideV = dot(v, rt);
+    // Slow part of the lean: learns to stand against a steady wind.
+    const miss = wantF - dot(v, fw);
+    // It only learns close to the wanted speed, or it would overshoot after every push of the stick.
+    const mf = Math.abs(miss) < 2.5 ? miss : 0;
+    this.trim = v3(
+      clamp(this.trim.x + (fw.x * mf - rt.x * sideV) * 0.0011, -0.22, 0.22), 0,
+      clamp(this.trim.z + (fw.z * mf - rt.z * sideV) * 0.0011, -0.22, 0.22),
+    );
+    // Never lean further than the spare thrust can carry.
+    const need = ((mass + Math.max(0, this.extra)) * G - lift) / (up.length * 125 * Math.pow(m.served, 2 / 3) + 1e-6);
+    const max = clamp(Math.sqrt(Math.max(0, 1 / (need * need + 1e-6) - 1)) * 0.8, 0.04, 0.42);
+    const lean = clamp(miss * 0.07 + dot(this.trim, fw), -max, max);
+    const leanS = clamp(-sideV * 0.07 + dot(this.trim, rt), -max * 0.8, max * 0.8);
+    const goal = norm(v3(fw.x * lean + rt.x * leanS, 1, fw.z * lean + rt.z * leanS));
+    const e = cross(upv, goal);
+    // Goods lying loose on the deck are felt as a climb that comes out too slow.
+    if (!this.maxed) this.extra = clamp(this.extra + clamp(climb - v.y, -1, 1) * 0.35, -mass * 0.2, mass);
+    const thrust = Math.max(0, (mass * (G + (climb - v.y) * 2.2) + this.extra * G - lift) / Math.max(0.55, upv.y));
+    const inertia = mass * 0.9;
+    let tx = (e.x * 16 - w.x * 5.5) * inertia;
+    let tz = (e.z * 16 - w.z * 5.5) * inertia;
+    // Balloons tied off centre pull the craft round; the fans hold against that.
+    for (const p of m.lifters) {
+      const at = m.posOf(p);
+      tx += (at.z - com.z) * 440;
+      tz -= (at.x - com.x) * 440;
+    }
+    // Least-norm split: rows are thrust, torque about x, torque about z.
+    const rows = up.map((p) => {
+      const r = sub(m.posOf(p), com);
+      const d = m.dirOf(p, DIRS[p.dir]);
+      const t = cross(r, d);
+      return [d.y, t.x, t.z];
+    });
+    const a = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (const r of rows) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) a[i * 3 + j] += r[i] * r[j];
+    a[0] += 1e-3;
+    a[4] += 0.02;
+    a[8] += 0.02;
+    // Balance goes first: with too little power left the craft climbs slower, it does not tip over.
+    const push = solve3(a, [thrust, 0, 0]);
+    const lean3 = solve3(a, [0, tx, tz]);
+    const mix = (r: number[], l: number[]): number => (r[0] * l[0] + r[1] * l[1] + r[2] * l[2]) / 125;
+    const even = rows.map((r) => mix(r, push));
+    const tilt = rows.map((r) => clamp(mix(r, lean3), -0.5, 0.5));
+    let k = 1;
+    for (let i = 0; i < up.length; i++) if (even[i] > 0.01) k = Math.min(k, Math.max(0.3, (1 - tilt[i]) / even[i]));
+    this.maxed = k < 1;
+    for (let i = 0; i < up.length; i++) m.effort.set(up[i].id, clamp(even[i] * k + tilt[i], 0, 1));
+    // Rotor drag turns the craft.
+    const yawRate = -c.turn * 1.5;
+    body.applyTorqueImpulse(v3(0, clamp((yawRate - w.y) * inertia * 1.5, -260, 260) / 60, 0), true);
+    if (c.down > 0 && com.y - m.env.surface(com.x, com.y, com.z) < 1.6 && Math.abs(v.y) < 0.4) this.hold = undefined;
+  }
+}

@@ -1,0 +1,192 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { DT, Game, idleInput, type Machine, type SaveData } from '@starlight/sim';
+import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type ServerMsg, type Snap } from './protocol';
+
+export interface Peer {
+  id: number;
+  send(m: ServerMsg): void;
+  /** Construct whose joint loads this player is looking at. */
+  watch: number;
+  last: number;
+}
+export const MAX_PLAYERS = 8;
+
+const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+const r4 = (v: number): number => Math.round(v * 10000) / 10000;
+
+/** Runs one world and tells every player about it. The same class serves the solo game in the page and the online server. */
+export class Host {
+  readonly game: Game;
+  readonly peers = new Map<number, Peer>();
+  private acc = 0;
+  private nextPeer = 1;
+  private frame = 0;
+
+  /** `every`: world steps between two snapshots. */
+  constructor(R: typeof RAPIER, private readonly every: number, private readonly online: boolean, save?: SaveData) {
+    this.game = new Game(R);
+    if (save) this.game.load(save);
+  }
+
+  join(send: (m: ServerMsg) => void, name: string, color: number): Peer | null {
+    if (this.peers.size >= MAX_PLAYERS) {
+      send({ t: 'full', why: `Phố này đã đủ ${MAX_PLAYERS} đậu.` });
+      return null;
+    }
+    const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0 };
+    this.peers.set(peer.id, peer);
+    this.game.world.addPlayer(peer.id, name, color);
+    send({ t: 'welcome', you: peer.id, protocol: PROTOCOL, online: this.online });
+    for (const id of this.game.world.constructs.keys()) send(this.conMsg(id));
+    send(this.itemsMsg());
+    send({ t: 'town', town: this.game.state() });
+    send(this.snap(true));
+    this.who();
+    return peer;
+  }
+  leave(id: number): void {
+    if (!this.peers.delete(id)) return;
+    this.game.world.removePlayer(id);
+    this.who();
+  }
+  private who(): void {
+    this.cast({ t: 'who', players: [...this.game.world.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color })) });
+  }
+  private cast(m: ServerMsg): void {
+    for (const p of this.peers.values()) p.send(m);
+  }
+
+  receive(id: number, m: ClientMsg): void {
+    const w = this.game.world;
+    const pl = w.players.get(id);
+    const peer = this.peers.get(id);
+    if (!pl || !peer) return;
+    if (m.t === 'input') pl.input = m.input;
+    else if (m.t === 'cmd') this.game.command(id, m.cmd);
+    else if (m.t === 'watch') peer.watch = m.con;
+    else if (m.t === 'chat') this.cast({ t: 'chat', from: id, text: m.text });
+    else if (m.t === 'hello') {
+      pl.name = m.name;
+      pl.color = m.color;
+      this.who();
+    }
+  }
+  /** Stops a silent player from walking on by itself. */
+  idle(id: number): void {
+    const p = this.game.world.players.get(id);
+    if (p) p.input = { ...idleInput(), yaw: p.input.yaw };
+  }
+
+  /** Advances by real time; at most a few steps so a slow machine slows down instead of freezing. */
+  advance(seconds: number): number {
+    this.acc = Math.min(this.acc + seconds, DT * 5);
+    let n = 0;
+    while (this.acc >= DT) {
+      this.acc -= DT;
+      this.step();
+      n++;
+    }
+    return n;
+  }
+  /** Fraction of a step not simulated yet. */
+  get rest(): number {
+    return this.acc / DT;
+  }
+
+  step(): void {
+    const { game } = this;
+    const w = game.world;
+    game.tick();
+    this.frame++;
+    this.sync();
+    if (this.frame % this.every === 0) this.cast(this.snap(false));
+    if (this.frame % 12 === 0)
+      for (const p of this.peers.values()) {
+        const s = p.watch ? w.stress.get(p.watch) : undefined;
+        if (s) p.send({ t: 'stress', id: p.watch, ratio: [...s.ratio].map(([k, v]) => [k, r3(v)]) });
+      }
+    if (this.frame % 60 === 0) this.cast({ t: 'nodes', low: [...w.nodeLeft].map(([k, v]) => [k, v]) });
+  }
+
+  private known = '';
+  /** Sends what changed: constructs, goods, town, sounds and notes. */
+  sync(): void {
+    const { game } = this;
+    const w = game.world;
+    if (w.gone.size) {
+      this.cast({ t: 'gone', ids: [...w.gone] });
+      w.gone.clear();
+    }
+    for (const id of w.dirty) if (w.constructs.has(id)) this.cast(this.conMsg(id));
+    w.dirty.clear();
+    const key = [...w.items.keys()].join();
+    if (key !== this.known) {
+      this.known = key;
+      this.cast(this.itemsMsg());
+    }
+    if (w.events.length) {
+      this.cast({ t: 'ev', events: w.events });
+      w.events = [];
+    }
+    if (game.changed) {
+      game.changed = false;
+      this.cast({ t: 'town', town: game.state() });
+    }
+    if (game.notes.length) {
+      for (const n of game.notes) if (n.to) this.peers.get(n.to)?.send({ t: 'note', note: n });
+      else this.cast({ t: 'note', note: n });
+      game.notes = [];
+    }
+  }
+
+  private itemsMsg(): ServerMsg {
+    return { t: 'items', items: [...this.game.world.items.values()].map((i) => ({ id: i.id, kind: i.kind, order: i.order })) };
+  }
+  private rows(m: Machine): BodyRow[] {
+    const out: BodyRow[] = [];
+    for (const [g, b] of m.bodies) {
+      const p = b.translation();
+      const q = b.rotation();
+      out.push([m.con.id, g, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w)]);
+    }
+    return out;
+  }
+  private conMsg(id: number): ServerMsg {
+    const c = this.game.world.constructs.get(id)!;
+    const m = this.game.world.machines.get(id)!;
+    return { t: 'con', con: { id, parts: c.parts.map((p) => ({ ...p })), wires: c.wires.map((x) => ({ ...x })), live: c.live, name: c.name }, bodies: this.rows(m) };
+  }
+  private snap(all: boolean): Snap {
+    const w = this.game.world;
+    const bodies: BodyRow[] = [];
+    const gauges: GaugeRow[] = [];
+    for (const m of w.machines.values()) {
+      if (all || m.con.live) {
+        for (const [g, b] of m.bodies) {
+          if (!all && (!b.isDynamic() || b.isSleeping())) continue;
+          const p = b.translation();
+          const q = b.rotation();
+          bodies.push([m.con.id, g, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w)]);
+        }
+      }
+      if (m.effort.size || m.signal.size) {
+        const row: GaugeRow = [m.con.id, r3(m.served), Math.round(m.stored * 10) / 10, Math.round(m.demand), Math.round(m.supply)];
+        for (const [k, v] of m.effort) row.push(k, Math.round(v * 100) / 100);
+        for (const [k, v] of m.signal) if (!m.effort.has(k)) row.push(k, Math.round(v * 100) / 100);
+        gauges.push(row);
+      }
+    }
+    return {
+      t: 'snap', time: r4(w.time), bodies, gauges,
+      items: [...w.items.values()].map((i) => {
+        const p = w.itemPos(i.id);
+        const q = w.itemRot(i.id);
+        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0)];
+      }),
+      players: [...w.players.values()].map((p) => {
+        const a = p.body.translation();
+        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0), p.carry, p.emote, r3(p.emoteAt)];
+      }),
+    };
+  }
+}

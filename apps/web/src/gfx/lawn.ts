@@ -1,0 +1,137 @@
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import type { Scene } from '@babylonjs/core/scene';
+import { CELL, coldness, fireness, MAP, MAP_D, MAP_W, noise2, qYaw, type Terrain, type Vec } from '@starlight/sim';
+import { Batch, type Model } from './kit';
+import { GRASS, NOISE } from './material';
+
+/** Blade height before scaling, metres. */
+const TALL = 0.3;
+
+class LawnPlugin extends MaterialPluginBase {
+  eye: Vec = { x: 0, y: 0, z: 0 };
+  time = 0;
+  constructor(m: PBRMaterial, private readonly range: number) {
+    super(m, 'Lawn', 200, { LAWN: false });
+    this._enable(true);
+  }
+  getClassName(): string {
+    return 'LawnPlugin';
+  }
+  prepareDefines(d: Record<string, unknown>): void {
+    d.LAWN = true;
+  }
+  getUniforms(): { ubo: { name: string; size: number; type: string }[]; vertex: string } {
+    return { ubo: [{ name: 'lawnEye', size: 4, type: 'vec4' }, { name: 'lawnTime', size: 4, type: 'vec4' }], vertex: 'uniform vec4 lawnEye;uniform vec4 lawnTime;' };
+  }
+  bindForSubMesh(u: UniformBuffer): void {
+    u.updateFloat4('lawnEye', this.eye.x, this.eye.y, this.eye.z, this.range);
+    u.updateFloat4('lawnTime', this.time, 0, 0, 0);
+  }
+  getCustomCode(type: string): Record<string, string> | null {
+    if (type === 'vertex')
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: `varying vec3 vG;${NOISE}\nfloat sst(float a,float b,float x){return smoothstep(a,b,x);}`,
+        // Blades shrink into the ground at the edge of the lawn, sway, and duck in front of the eye.
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: `
+vec3 w=finalWorld[3].xyz;float tip=position.y/${TALL.toFixed(2)};
+float grow=(1.-smoothstep(lawnEye.w*.62,lawnEye.w*.98,distance(w.xz,lawnEye.xz)))*smoothstep(.5,1.5,distance(w,lawnEye.xyz));
+worldPos.xyz=w+(worldPos.xyz-w)*vec3(1.,grow,1.);
+float gust=sin(lawnTime.x*1.7+w.x*.35+w.z*.22)+.5*sin(lawnTime.x*3.1+w.x*.9-w.z*.6);
+worldPos.xz+=vec2(.05,.03)*gust*tip*tip*grow;vPositionW=worldPos.xyz;
+${GRASS}
+vG=grass*mix(.72,1.75,tip*tip)*(.9+.2*kh(w));`,
+      };
+    return { CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec3 vG;', CUSTOM_FRAGMENT_UPDATE_ALBEDO: 'surfaceAlbedo=vG;' };
+  }
+}
+
+/** One tuft: thin blades seen from both sides, lit like the ground below them. */
+function tuft(blades: number): Model {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i < blades; i++) {
+    const a = i * 2.4;
+    const r = 0.05 + 0.13 * Math.sqrt((i + 0.5) / blades);
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const turn = a * 1.7;
+    const wx = Math.cos(turn) * 0.016;
+    const wz = Math.sin(turn) * 0.016;
+    const h = TALL * (0.6 + 0.4 * Math.abs(Math.sin(i * 1.9)));
+    const lx = Math.cos(a) * 0.09;
+    const lz = Math.sin(a) * 0.09;
+    const o = pos.length / 3;
+    pos.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x - wx * 0.8 + lx * 0.3, h * 0.55, z - wz * 0.8 + lz * 0.3, x + wx * 0.8 + lx * 0.3, h * 0.55, z + wz * 0.8 + lz * 0.3, x + lx, h, z + lz);
+    for (const t of [[0, 1, 2], [1, 3, 2], [2, 3, 4]]) idx.push(o + t[0], o + t[1], o + t[2], o + t[0], o + t[2], o + t[1]);
+  }
+  const n = pos.length / 3;
+  const nor = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) nor[i * 3 + 1] = 1;
+  return { name: 'lawn', pos: Float32Array.from(pos), nor, col: new Float32Array(n * 3), surf: new Float32Array(n * 4), idx: Uint16Array.from(idx), size: TALL };
+}
+
+const UNKNOWN = -999;
+const NONE = -998;
+
+/** Thick grass around the player, refilled as they walk. Ground under buildings stays bare. */
+export class Lawn {
+  private readonly batch: Batch;
+  private readonly plugin: LawnPlugin;
+  private readonly w = Math.ceil(MAP_W / CELL);
+  private readonly d = Math.ceil(MAP_D / CELL);
+  private readonly ground: Float32Array;
+  private at = { x: 1e9, z: 1e9 };
+
+  constructor(scene: Scene, private readonly t: Terrain, private readonly range: number, private readonly every: number, lights: number, private readonly free: (x: number, z: number) => boolean) {
+    const m = new PBRMaterial('lawn', scene);
+    m.metallic = 0;
+    m.roughness = 0.9;
+    m.specularIntensity = 0.3;
+    m.maxSimultaneousLights = lights;
+    this.plugin = new LawnPlugin(m, range);
+    this.batch = new Batch(scene, tuft(7), m, true);
+    this.ground = new Float32Array(this.w * this.d).fill(UNKNOWN);
+  }
+
+  private height(i: number, j: number): number {
+    if (i < 0 || j < 0 || i >= this.w || j >= this.d) return NONE;
+    const k = j * this.w + i;
+    let y = this.ground[k];
+    if (y !== UNKNOWN) return y;
+    const x = MAP.x0 + (i + 0.5) * CELL;
+    const z = MAP.z0 + (j + 0.5) * CELL;
+    y = this.t.at(x, z);
+    const bare = y < 1.75 || this.t.slope(x, z) > 0.62 || coldness(x, z) > 0.12 || fireness(x, z) > 0.12 || Math.hypot(x - 128, z - 72) < 45 || !this.free(x, z);
+    return (this.ground[k] = bare ? NONE : y);
+  }
+
+  /** `changed` asks for a refill even when the eye has not moved. */
+  update(eye: Vec, time: number, changed: boolean, covered: (x: number, z: number) => boolean): void {
+    this.plugin.eye = eye;
+    this.plugin.time = time;
+    if (!changed && Math.hypot(eye.x - this.at.x, eye.z - this.at.z) < 2) return;
+    this.at = { x: eye.x, z: eye.z };
+    const b = this.batch;
+    b.begin();
+    const R = this.range + 2;
+    const i0 = Math.floor((eye.x - R - MAP.x0) / CELL);
+    const j0 = Math.floor((eye.z - R - MAP.z0) / CELL);
+    const n = Math.ceil((R * 2) / CELL);
+    for (let j = j0; j <= j0 + n; j++)
+      for (let i = i0; i <= i0 + n; i++) {
+        const h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0;
+        if (h % 100 >= this.every * 100) continue;
+        const x = MAP.x0 + (i + 0.2 + 0.6 * (((h >>> 7) & 255) / 255)) * CELL;
+        const z = MAP.z0 + (j + 0.2 + 0.6 * (((h >>> 15) & 255) / 255)) * CELL;
+        if (Math.hypot(x - eye.x, z - eye.z) > R) continue;
+        const y = this.height(i, j);
+        if (y === NONE || covered(x, z)) continue;
+        const s = 0.75 + 0.5 * noise2(x * 0.16, z * 0.16, 5) + 0.35 * (((h >>> 3) & 63) / 63);
+        if (s < 0.45) continue;
+        b.add({ x, y: this.t.at(x, z) - 0.02, z }, qYaw(h % 7), 1.15, s, 1.15);
+      }
+    b.end();
+  }
+}
