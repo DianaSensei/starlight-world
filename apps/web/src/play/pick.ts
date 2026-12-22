@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, addScaled, BUILDINGS, CELL, DIRS, len, PEOPLE, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, addScaled, BUILDINGS, CELL, DIRS, len, PEOPLE, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 
 export type Hit =
   | { t: 'part'; d: number; at: Vec; con: ConView; part: Part; face: Dir }
@@ -95,6 +95,44 @@ function hitConstruct(c: ConView, o: Vec, d: Vec, max: number): Hit | null {
     }
   }
   return best;
+}
+
+/** Half of what a part needs free around its centre; the rules use the same. */
+const ROOM = 0.2;
+const CORNERS: readonly Vec[] = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => v3(x * ROOM, y * ROOM, z * ROOM))));
+
+/** Distance on the ground from a part's box to an upright axis. */
+const beside = (dx: number, dz: number): number => Math.hypot(Math.max(0, Math.abs(dx) - ROOM), Math.max(0, Math.abs(dz) - ROOM));
+
+/** What stands in the way of a new part, so the preview can say it before the rules do. */
+export function taken(m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCon = 0): string | undefined {
+  for (const c of m.cons.values()) {
+    if (c.id === skipCon) continue;
+    for (const [g, b] of groupBounds(c)) {
+      const body = c.bodies.get(g);
+      if (!body || len(sub(add(body.p, rotate(body.q, b.c)), at)) > b.r + ROOM * 2) continue;
+      const inv = qConj(body.q);
+      const lo = rotate(inv, sub(at, body.p));
+      const cell = (v: number): number => Math.floor(v / CELL + 0.5);
+      for (const k of CORNERS) if (c.cells.get(cell(lo.x + k.x), cell(lo.y + k.y), cell(lo.z + k.z))?.g === g) return 'Vướng linh kiện khác';
+    }
+  }
+  for (const b of BUILDINGS) {
+    if (!b.half) continue;
+    const dx = at.x - b.x;
+    const dz = at.z - b.z;
+    if (Math.abs(at.y - b.y - b.half[1]) > b.half[1] + ROOM) continue;
+    const cs = Math.cos(b.yaw);
+    const sn = Math.sin(b.yaw);
+    if (b.round ? beside(dx, dz) < b.half[0] : Math.abs(dx * cs - dz * sn) < b.half[0] + ROOM && Math.abs(dx * sn + dz * cs) < b.half[2] + ROOM) return 'Vướng công trình của phố';
+  }
+  for (const n of nodes) {
+    const tall = n.mat === 'bamboo' || n.mat === 'wood' || n.mat === 'latex';
+    const r = n.mat === 'bamboo' ? 0.35 : tall ? 0.4 : 0.7 * n.s;
+    if (beside(at.x - n.x, at.z - n.z) < r && Math.abs(at.y - n.y - (tall ? 1.4 : 0.25)) < (tall ? 1.6 : r) + ROOM) return 'Vướng cây hoặc đá';
+  }
+  for (const i of m.items.values()) if (!i.boxed && len(sub(i.track.p, at)) < 0.4) return 'Có món hàng đang chắn';
+  for (const p of m.players.values()) if (!p.seated && !p.held && beside(p.track.p.x - at.x, p.track.p.z - at.z) < PLAYER_RADIUS && Math.abs(p.track.p.y - at.y) < 0.6) return 'Có đậu đang đứng ở đây';
 }
 
 export interface PickOptions {

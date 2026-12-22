@@ -116,39 +116,57 @@ export const PRESETS = {
   },
   crane: {
     name: 'Cẩu kẹp',
-    text: 'Ngồi ghế: A, D quay cần; W, S nâng hạ; Space để kẹp.',
+    text: 'Ngồi ghế: giữ S để hạ kẹp, giữ Space để gắp, thả S là nâng lên. A, D quay cần. Gắp được cả thùng 70 kg.',
     build(b) {
       b.box('foundation', -1, 0, -1, 1, 0, 1);
-      b.box('iron', 0, 1, 0, 0, 3, 0);
+      b.box('iron', 0, 1, 0, 0, 7, 0);
       const seat = b.put('seat', -1, 1, 0, { yaw: 1 });
       b.put('charger', 0, 1, 1);
-      const rotor = b.put('rotor', 0, 4, 0, { dir: 2 });
-      b.put('iron', 0, 5, 0, { on: rotor });
-      b.box('iron', 1, 5, 0, 6, 5, 0);
-      b.put('brick', -1, 5, 0);
-      b.put('brick', -2, 5, 0);
-      const p1 = b.put('piston', 6, 4, 0, { dir: 3, on: b.at(6, 5, 0), cfg: 1 });
-      const mid = b.put('bamboo', 6, 3, 0, { on: p1 });
-      const p2 = b.put('piston', 6, 2, 0, { dir: 3, on: mid, cfg: 1 });
-      const low = b.put('bamboo', 6, 1, 0, { on: p2 });
-      const clamp = b.put('clamp', 6, 0, 0, { dir: 3, on: low });
-      b.wire(seat, rotor).wire(seat, p1, -1).wire(seat, p2, -1).wire(seat, clamp);
+      const rotor = b.put('rotor', 0, 8, 0, { dir: 2 });
+      b.put('iron', 0, 9, 0, { on: rotor });
+      b.box('iron', 1, 9, 0, 6, 9, 0);
+      b.put('brick', -1, 9, 0);
+      b.put('brick', -2, 9, 0);
+      // The jaw hangs 2 m up, room for goods on a truck, and two pistons bring it to the ground.
+      const p1 = b.put('piston', 6, 8, 0, { dir: 3, on: b.at(6, 9, 0), cfg: 1 });
+      const mid = b.put('bamboo', 6, 7, 0, { on: p1 });
+      const p2 = b.put('piston', 6, 6, 0, { dir: 3, on: mid, cfg: 1 });
+      const low = b.put('bamboo', 6, 5, 0, { on: p2 });
+      const clamp = b.put('clamp', 6, 4, 0, { dir: 3, on: low });
+      b.wire(seat, rotor, -1).wire(seat, p1, -1).wire(seat, p2, -1).wire(seat, clamp);
     },
   },
   sling: {
     name: 'Máy ném',
-    text: 'Đặt hàng lên muỗng, bấm công tắc. Cần dài hơn thì ném xa hơn.',
+    text: 'Leo bậc thang, đặt hàng vào muỗng hoặc tự đứng vào, rồi gạt cần. Thùng gỗ bay chừng 10 m, đậu còn bay xa hơn.',
     build(b) {
-      b.box('foundation', 0, 0, -1, 2, 0, 1);
-      b.box('iron', 1, 1, -1, 1, 4, -1);
-      const rotor = b.put('rotor', 1, 5, -1, { dir: 4, on: b.put('iron', 1, 5, -2, { on: b.put('iron', 1, 4, -2) }) });
-      b.put('iron', 1, 5, 0, { on: rotor });
-      b.box('bamboo', -4, 5, 0, 0, 5, 0);
-      for (const z of [-1, 1]) b.put('bamboo', -4, 5, z);
-      b.box('bamboo', -5, 5, -1, -5, 6, 1);
-      const lever = b.put('lever', 2, 1, 1);
-      b.put('battery', 2, 1, 0);
-      b.wire(lever, rotor, -1);
+      const [H, n] = [4, 7];
+      b.box('foundation', -1, 0, -1, 1, 0, 1);
+      const hinges = [-1, 1].map((z) => {
+        b.box('iron', 0, 1, z, 0, H - 1, z);
+        return b.put('hinge', 0, H, z, { dir: 1, yaw: 1, on: b.at(0, H - 1, z) });
+      });
+      // The arm hangs between two towers, so its tail can swing down through the gap.
+      const root = b.put('iron', -1, H, 0, { on: b.put('iron', -1, H, -1, { on: hinges[0] }) });
+      b.put('iron', -1, H, 1, { on: root });
+      let arm = root;
+      for (let x = 2; x <= n + 2; x++) {
+        arm = b.put(x === 2 ? 'iron' : 'bamboo', -x, H, 0, { on: arm });
+        // Two cells deep: a bean must not rub against the back while the arm speeds up.
+        if (x >= n) for (const z of [-1, 1]) b.put('bamboo', -x, H, z, { on: arm });
+      }
+      for (const z of [-1, 0, 1]) b.put('bamboo', -n - 2, H + 1, z, { on: b.at(-n - 2, H, z) });
+      b.put('brick', 2, H, 0, { on: b.put('iron', 1, H, 0, { on: b.put('iron', 0, H, 0, { on: root }) }) });
+      b.box('foundation', -8, 0, 2, -1, 0, 2);
+      b.box('foundation', -8, 0, 3, -4, 0, 3);
+      for (const z of [2, 3]) {
+        b.box('wood', -8, 1, z, -5, 1, z);
+        b.box('wood', -8, 2, z, -6, 2, z);
+        b.box('wood', -8, 3, z, -7, 3, z);
+      }
+      const lever = b.put('lever', -8, 4, 3);
+      b.put('battery', 1, 1, 1);
+      for (const h of hinges) b.wire(lever, h);
     },
   },
   hillvan: {

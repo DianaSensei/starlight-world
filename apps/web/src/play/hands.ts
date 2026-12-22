@@ -1,12 +1,12 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  add, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, gridCentre, has, isJoint, isWheel, localRot, FOODS, MATS, nearestDir, partDef, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, turnBlueprint, v3,
+  add, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, footing, gridCentre, has, isJoint, isWheel, localRot, FOODS, MATS, nearestDir, partDef, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, turnBlueprint, v3,
   type Blueprint, type CargoKind, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
-import { pick, reachAround, type Hit } from './pick';
+import { pick, reachAround, taken, type Hit } from './pick';
 
 /** What the brush leaves behind. */
 export type Smear = Coat | 'water' | 'paint';
@@ -190,6 +190,7 @@ export class Hands {
     const far = Math.hypot(p.x - this.me.x, p.y - this.me.y, p.z - this.me.z);
     if (far > 11.5 && !town?.sandbox) bad ??= 'Xa quá';
     if (Math.abs(p.x - this.me.x) < 0.45 && Math.abs(p.z - this.me.z) < 0.45 && Math.abs(p.y - this.me.y) < 0.72) bad ??= 'Bạn đang đứng ở đây';
+    bad ??= taken(this.m, this.view.nodes, p, this.cmd?.c === 'place' ? this.cmd.con : 0);
     if (bad) this.cmd = null;
     this.ghosts.push({ model: kind, p, q, ok: !bad, paint });
     if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' ? v3(0, 0, 1) : v3(0, 1, 0)) };
@@ -219,7 +220,15 @@ export class Hands {
     const flush = b.parts.some((p) => p.y === 0 && p.kind === 'foundation');
     const gy = Math.ceil((h - 0.12) / CELL) - (flush ? 1 : 0) + this.lift + (hit.t === 'part' ? 1 : 0);
     const o = gridCentre(gx, gy, gz);
-    for (const p of b.parts) this.ghosts.push({ model: p.kind, p: add(o, v3(p.x * CELL, p.y * CELL, p.z * CELL)), q: localRot(p as Part), ok: !bad, paint: p.paint });
+    bad ??= footing(this.terrain, b, o);
+    const all = !bad;
+    for (const p of b.parts) {
+      const at = add(o, v3(p.x * CELL, p.y * CELL, p.z * CELL));
+      // Only the parts in the way turn red, so one sees which side to move.
+      const stop = all ? taken(this.m, this.view.nodes, at) : undefined;
+      bad ??= stop;
+      this.ghosts.push({ model: p.kind, p: at, q: localRot(p as Part), ok: all && !stop, paint: p.paint });
+    }
     this.tip.bad = bad;
     if (!bad) this.cmd = { c: 'stamp', plan, x: gx, y: gy, z: gz, yaw: this.yaw };
   }

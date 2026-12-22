@@ -1,8 +1,9 @@
 import { cleanWires, regroup, type Construct, type Part, type Wire } from './construct';
-import { DIRS, partRot, type Dir } from './grid';
+import { CELL, DIRS, partRot, type Dir } from './grid';
 import { put, type Bag } from './materials';
-import { qMul, qYaw, rotate, type Quat } from './math';
+import { add, qMul, qYaw, rotate, v3, type Quat, type Vec } from './math';
 import { partDef, PARTS, type PartKind } from './parts';
+import type { Terrain } from './terrain';
 
 /** A saved drawing: parts relative to the lowest corner, wires by index. */
 export interface Blueprint {
@@ -52,6 +53,16 @@ export function blueprintCost(b: Pick<Blueprint, 'parts'>): Bag {
   for (const p of b.parts) put(out, partDef(p.kind).cost);
   return out;
 }
+/** Why the ground does not take a drawing with its origin cell at `pos`. The preview and the rules both ask this. */
+export function footing(terrain: Terrain, b: Pick<Blueprint, 'parts'>, pos: Vec): string | undefined {
+  for (const p of b.parts) {
+    const at = add(pos, v3(p.x * CELL, p.y * CELL, p.z * CELL));
+    const floor = terrain.ground(at.x, at.y + 0.6, at.z);
+    if (p.kind === 'foundation' && at.y - CELL / 2 - floor > 6) return 'Móng của bản vẽ không chạm tới đất';
+    if (p.kind !== 'foundation' && at.y < floor - 0.1) return 'Bản vẽ bị chìm vào đất, dời sang chỗ phẳng hơn';
+  }
+}
+
 export const blueprintLevel = (b: Blueprint): number => b.parts.reduce((m, p) => Math.max(m, partDef(p.kind).level), 1);
 
 /** Fresh parts with real ids from a drawing. */

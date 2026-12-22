@@ -63,8 +63,8 @@ export const PARTS = {
 
   wheel: { name: 'Bánh xe', cat: 'motion', kg: 5, strength: 500, vol: 0.02, cost: { rubber: 1, iron: 1 }, level: 1, text: 'Quay tự do quanh trục.', friction: 1.3 },
   motor: { name: 'Bánh mô-tơ', cat: 'motion', kg: 8, strength: 500, vol: 0.02, cost: { rubber: 1, iron: 1, copper: 1 }, level: 1, text: '750 W, lực xoắn tối đa 170 N·m. Nối dây từ ghế lái là chạy.', use: 750, input: true, friction: 1.3 },
-  hinge: { name: 'Bản lề', cat: 'motion', kg: 4, strength: 900, vol: 0.004, cost: { iron: 1, copper: 1 }, level: 2, text: 'Thứ gắn ở mặt trước gập 90° khi có tín hiệu.', use: 250, input: true, cfg: AXIS },
-  rotor: { name: 'Mâm xoay', cat: 'motion', kg: 8, strength: 1500, vol: 0.006, cost: { iron: 2, copper: 2 }, level: 3, text: 'Quay liên tục thứ gắn ở mặt trước. 900 W, 450 N·m.', use: 900, input: true, cfg: AXIS },
+  hinge: { name: 'Bản lề', cat: 'motion', kg: 4, strength: 900, vol: 0.004, cost: { iron: 1, copper: 1 }, level: 2, text: 'Thứ gắn ở mặt trước gập 90° rồi dừng gấp khi có tín hiệu. 900 N·m.', use: 700, input: true, cfg: AXIS },
+  rotor: { name: 'Mâm xoay', cat: 'motion', kg: 8, strength: 1500, vol: 0.006, cost: { iron: 2, copper: 2 }, level: 3, text: 'Quay liên tục thứ gắn ở mặt trước. 900 W, 450 N·m. Lái bằng A, D hay W, S thì quay chậm, có phanh.', use: 900, input: true, cfg: AXIS },
   piston: { name: 'Pít-tông', cat: 'motion', kg: 6, strength: 1500, vol: 0.004, cost: { iron: 2, copper: 1 }, level: 3, text: 'Đẩy thứ gắn ở mặt trước dài thêm 1 m khi có tín hiệu.', use: 400, input: true, cfg: { ...AXIS, start: 2 } },
   fan: { name: 'Quạt đẩy', cat: 'motion', kg: 3, strength: 400, vol: 0.003, cost: { iron: 1, copper: 2 }, level: 3, text: 'Cánh 90 cm, đẩy 125 N theo mũi tên, dùng 1.500 W. Quạt hướng lên cộng con quay thì bay được.', use: 1500, input: true },
   prop: { name: 'Chân vịt', cat: 'motion', kg: 5, strength: 500, vol: 0.004, cost: { iron: 1, copper: 1 }, level: 2, text: 'Chỉ đẩy khi ở dưới nước: 350 N, dùng 800 W.', use: 800, input: true },

@@ -2,7 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } from './math';
 import type { Coat } from './coat';
 import { legs, PUFFS, type FxId } from './food';
-import { landing, stepHeld, type Grip } from './friends';
+import { fling, landing, stepHeld, type Grip } from './friends';
 import { GROUPS, type Controls } from './machine';
 import type { World } from './world';
 
@@ -126,8 +126,9 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       if (rise > 0.1 && rise < STEP_UP) ground.dist -= rise;
     }
   }
-  p.floor = ground?.body?.isDynamic() ? ground.body.handle : null;
   const wasAir = !p.grounded;
+  if (ground && fling(w, p, ground)) ground = null;
+  p.floor = ground?.body?.isDynamic() ? ground.body.handle : null;
   p.grounded = ground !== null;
   p.swim = !ground && at.y < 0.15;
   const drive = clamp(Math.hypot(inp.mx, inp.mz), 0, 1);
