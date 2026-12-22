@@ -10,19 +10,20 @@ test('a cart rolls over a floor of blocks without bouncing on the seams', async 
   await makeWorld();
   const g = new Game(RAPIER);
   const b = new Builder();
-  b.box('foundation', 0, 0, -6, 80, 0, 6);
+  b.box('foundation', 0, 0, -10, 80, 0, 10);
   drop(g.world, b.con, -144, 120, 88, false);
-  const c = drop(g.world, buildPreset('cart'), -138, 122, 88);
+  const c = drop(g.world, buildPreset('cart'), -138, 121, 88);
   const p = pilot(g.world, c);
   const body = g.world.machines.get(c.id)!.bodyOf(find(c, 'seat'));
   let bump = 0;
   for (let i = 0; i < 200; i++) {
     drive(p, { fwd: 1 });
     g.tick();
-    if (i > 60) bump = Math.max(bump, Math.abs(body.linvel().y));
+    // The first two seconds include the landing after the drop.
+    if (i > 120) bump = Math.max(bump, Math.abs(body.linvel().y));
   }
   expect(g.world.speedOf(c.id)).toBeGreaterThan(6.5);
-  expect(bump).toBeLessThan(0.4);
+  expect(bump).toBeLessThan(0.3);
 });
 
 test('slabs join open tops of the same skin and leave the rest alone', () => {
