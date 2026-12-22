@@ -32,7 +32,7 @@ async function boot(): Promise<void> {
   skyIsland(stage.scene, stage.land);
   const sea = new Sea(stage.scene, terrain);
   const keepOff = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS)];
-const q = TIERS[tier];
+  const q = TIERS[tier];
   const free = isFree((x, z) => keepOff.some((b) => Math.hypot(b.x - x, b.z - z) < b.r));
   const plants = new Plants(stage.scene, terrain, kit, stage.kit.mat, q.density, stage.shadow, free);
   const lawn = q.lawn > 0 ? new Lawn(stage.scene, terrain, q.lawn, q.lawnFill, 2 + q.lamps, free) : null;

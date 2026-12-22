@@ -1,6 +1,9 @@
 import { checkBlueprint, type Blueprint, type SaveData } from '@starlight/sim';
 import type { Tier } from '../gfx/stage';
 
+/** A phone or tablet: fingers first, no mouse. */
+export const FINGERS = matchMedia('(hover: none) and (pointer: coarse)').matches;
+
 export interface Settings {
   name: string;
   color: number;
@@ -33,7 +36,7 @@ const BAR = 'phodau.bar';
 export const loadSettings = (): Settings => {
   const s = (read(SETTINGS) ?? {}) as Partial<Settings>;
   const n = (v: unknown, d: number, lo: number, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
-  return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.tier === 'low' || s.tier === 'high' ? s.tier : 'mid', mouse: n(s.mouse, 1, 0.2, 3), music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1) };
+  return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.tier === 'low' || s.tier === 'mid' || s.tier === 'high' ? s.tier : FINGERS ? 'low' : 'mid', mouse: n(s.mouse, 1, 0.2, 3), music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1) };
 };
 export const saveSettings = (s: Settings): boolean => write(SETTINGS, s);
 export const loadGame = (): SaveData | null => {

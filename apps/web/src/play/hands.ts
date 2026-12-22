@@ -194,6 +194,7 @@ export class Hands {
     this.ghosts.push({ model: kind, p, q, ok: !bad, paint });
     if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' ? v3(0, 0, 1) : v3(0, 1, 0)) };
     this.tip = { title: def.name, lines: [], bad, keys: [['Chuột trái', 'Đặt'], ['Chuột phải', 'Tháo'], ['R', 'Xoay'], ['Shift R', 'Đổi hướng']] };
+    if (this.hit?.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);
   }
 
   private aimStamp(plan: Blueprint): void {

@@ -15,7 +15,8 @@ import { Hands } from './hands';
 import { Keys } from './keys';
 import { NetLink, SoloLink, type Link } from './link';
 import { Sound } from './sound';
-import { clearGame, loadBar, loadGame, loadSettings, saveBar, saveSettings } from './store';
+import { Touch } from './touch';
+import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings } from './store';
 
 /** Neighbours on this machine while developing; on a real site their addresses come from the build. */
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -35,6 +36,7 @@ export class App {
   hands!: Hands;
   link!: Link;
   private readonly keys: Keys;
+  private readonly touch: Touch;
   private readonly veil = el('div.veil', { hidden: true });
   private menuBox: HTMLElement | null = null;
   private panel: Panel | null = null;
@@ -66,7 +68,11 @@ export class App {
     canvas.addEventListener('click', () => {
       if (this.mode === 'play' && !this.panel) this.keys.lock();
     });
-    ui.append(this.hud.root, this.veil);
+    this.touch = new Touch(this.keys);
+    ui.append(this.hud.root, this.touch.root, this.veil, el('div.turn', 'Xoay ngang máy để chơi.'));
+    this.hud.onSlot = (i) => this.keys.touch && this.keys.press(`Digit${i + 1}`);
+    if (FINGERS) this.fingers();
+    else window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && this.fingers());
     this.hud.root.hidden = true;
     const saved = loadBar();
     if (Array.isArray(saved) && saved.length === 9) this.bar = saved.map((k) => (typeof k === 'string' && Object.hasOwn(PARTS, k) ? (k as PartKind) : null));
@@ -80,6 +86,14 @@ export class App {
     window.addEventListener('beforeunload', () => this.link.save());
     this.solo(false);
     this.openMenu();
+  }
+
+  /** From now on the game is played on the glass. */
+  private fingers(): void {
+    if (this.keys.touch) return;
+    this.keys.touch = true;
+    this.hud.root.classList.add('touch');
+    this.ui.classList.add('touch');
   }
 
   // ------------------------------------------------------------- sessions
@@ -156,6 +170,7 @@ export class App {
     this.menuBox = null;
     this.hud.root.hidden = false;
     this.sound.start();
+    if (this.keys.touch) void document.documentElement.requestFullscreen?.().catch(() => {});
     this.eye.yaw = this.mirror.players.get(this.mirror.you)?.face ?? 0;
     this.eye.pitch = -0.14;
     this.keys.lock();
@@ -170,6 +185,7 @@ export class App {
   // -------------------------------------------------------------- panels
 
   private readonly panels: PanelHost = {
+    touch: false,
     m: null as unknown as Mirror,
     send: (c) => this.cmd(c),
     close: () => this.closePanel(true),
@@ -183,11 +199,15 @@ export class App {
     aimed: () => this.hands.nearestMachine(7, () => true),
   };
   private open(p: Panel, con = 0, part = 0): void {
-    this.panels.m = this.mirror;
-    const h = this.panels;
+    const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch });
     if (!this.mirror.town) return;
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
       settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, online: this.link.online,
+      more: this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
+        this.closePanel(true);
+        this.keys.press(code);
+        this.keys.down.delete(code);
+      }]) : [],
       resume: () => this.closePanel(true), setSandbox: (on) => this.cmd({ c: 'sandbox', on }), unstick: () => this.cmd({ c: 'unstick' }),
       leave: () => {
         this.link.save();
@@ -399,6 +419,7 @@ export class App {
     view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, arrow: hands.arrow, wires, from: hands.wireFrom?.part, hideMe: this.mode === 'play' && eye.inside && !this.ending });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, view.nearLights(eye.pos));
     const t = m.town;
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, hands.tip?.keys ?? [], !!ride);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach());
@@ -414,13 +435,13 @@ export class App {
     if (this.link.online && this.time - this.inputAt < 0.033) return;
     this.inputAt = this.time;
     const k = this.keys;
-    const f = playing ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) : 0;
-    const r = playing ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) : 0;
-    const l = Math.hypot(f, r) || 1;
+    const f = playing ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) || k.stick.y : 0;
+    const r = playing ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) || k.stick.x : 0;
+    const l = Math.max(1, Math.hypot(f, r));
     const { yaw, pitch } = this.eye;
     const jump = playing && k.held('Space');
     this.link.send({ t: 'input', input: {
-      mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight'), slow: playing && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part')),
+      mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96, slow: playing && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part')),
       drive: { fwd: f, turn: r, act: jump ? 1 : 0, down: playing && k.held('KeyC') ? 1 : 0 },
     } });
   }
@@ -527,7 +548,7 @@ export class App {
     const has = (id: string): boolean => t.orders.some((o) => o.id === id);
     const me = this.mirror.players.get(this.mirror.you);
     if (t.sandbox) return null;
-    if (this.moved < 6 && !t.done.length) return ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
+    if (this.moved < 6 && !t.done.length) return this.keys.touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
     if (!t.orders.length && !t.done.length) return ['Tới gặp bác Mộc, đậu cam đứng cạnh bảng tin, rồi bấm ', ['E'], '.'];
     if (has('first')) return me?.carry ? ['Mang tới vòng đom đóm rồi bấm ', ['E'], ' để đặt xuống.'] : null;
     if (t.done.includes('first') && !t.done.includes('bridge') && !has('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];

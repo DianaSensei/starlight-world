@@ -9,6 +9,8 @@ import { beanFace, el, fill, icon, num } from './dom';
 import { thumb } from './thumb';
 
 export interface PanelHost {
+  /** Played with fingers. */
+  readonly touch: boolean;
   m: Mirror;
   send(c: Command): void;
   close(): void;
@@ -30,7 +32,7 @@ const SOURCE: Partial<Record<MatId, string>> = {
   sulfur: 'Mỏ vàng ở Đảo Lửa', limestone: 'Đá trắng nam Chợ Đêm', ice: 'Đảo Băng', rice: 'Ruộng lúa phía bắc Bến Xưởng', beans: 'Giàn đậu cạnh Bến Xưởng', tea: 'Vườn trà chân Đồi Gió, phía đông', chili: 'Bụi ớt ở Làng Chài', coconut: 'Dừa lùn cuối Làng Chài', seawater: 'Múc ở mép nước bằng E', soda: 'Chỉ mua', vinegar: 'Chỉ mua', sugar: 'Chỉ mua', helium: 'Chỉ mua', slag: '',
 };
 const faceOf = (who: string): HTMLElement => beanFace(PAINTS[PEOPLE.find((p) => p.name === who)?.color ?? 4 + (who.length % 5)]);
-export const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng (Esc)')), body);
+export const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng', el('span.esc', ' (Esc)'))), body);
 const costRow = (cost: Bag, bag: Bag, free: boolean): HTMLElement => el('div.cost', ...(Object.keys(cost) as MatId[]).map((k) => el(`span${free || (bag[k] ?? 0) >= cost[k]! ? '' : '.no'}`, `${MATS[k].name} ${free ? '' : `${bag[k] ?? 0}/`}${cost[k]}`)));
 
 let category: Category = 'frame';
@@ -44,12 +46,13 @@ export function palettePanel(h: PanelHost): HTMLElement {
   const tell = (k: PartKind): void => {
     over = k;
     const d = partDef(k);
+    const locked = d.level > town.level && !town.sandbox;
     const rows: [string, string][] = [['Khối lượng', `${d.kg.toLocaleString('vi-VN')} kg`], ['Mối nối chịu', `${num(d.strength)} N·m`]];
     if (d.use) rows.push(['Dùng điện', `${num(d.use)} W`]);
     if (d.supply) rows.push(['Cấp điện', `${num(d.supply)} W`]);
     if (d.store) rows.push(['Chứa', `${num(d.store)} Wh`]);
     if (d.vol * 1000 > d.kg * 2) rows.push(['Sức nổi', `${num(d.vol * 1000 - d.kg)} kg`]);
-    fill(info, icon(k), el('h3', d.name), el('p.soft', d.text), el('dl', ...rows.flatMap(([a, b]) => [el('dt', a), el('dd.num', b)])), costRow(d.cost, town.bag, town.sandbox), d.level > town.level && !town.sandbox && el('p', { style: { color: 'var(--lamp)' } }, `Mở ở phố cấp ${d.level}`), el('p.soft', { style: { fontSize: '13px' } }, 'Bấm phím 1 tới 9 khi đang rê chuột để đặt vào ô nhanh.'));
+    fill(info, icon(k), el('h3', d.name), el('p.soft', d.text), el('dl', ...rows.flatMap(([a, b]) => [el('dt', a), el('dd.num', b)])), costRow(d.cost, town.bag, town.sandbox), h.touch && !locked && el('button.go', { onclick: () => { h.pickPart(k); h.close(); } }, 'Cầm lên'), locked && el('p', { style: { color: 'var(--lamp)' } }, `Mở ở phố cấp ${d.level}`), !h.touch && el('p.soft', { style: { fontSize: '13px' } }, 'Bấm phím 1 tới 9 khi đang rê chuột để đặt vào ô nhanh.'));
   };
   const draw = (): void => {
     fill(tabs, ...(Object.keys(CATEGORY_NAMES) as Category[]).map((c) => el(`button${c === category ? '.on' : ''}`, { onclick: () => { category = c; draw(); } }, CATEGORY_NAMES[c])));
@@ -57,7 +60,7 @@ export function palettePanel(h: PanelHost): HTMLElement {
     fill(grid, ...list.map((k) => {
       const d = partDef(k);
       const locked = !town.sandbox && d.level > town.level;
-      return el(`button.cell${locked ? '.off' : ''}`, { onpointerenter: () => tell(k), onfocus: () => tell(k), onclick: () => (locked ? h.toast('bad', `${d.name} mở ở phố cấp ${d.level}. Làm thêm đơn chính để lên cấp.`) : (h.pickPart(k), h.close())) }, icon(k), d.name, locked && el('span.lock', `Cấp ${d.level}`));
+      return el(`button.cell${locked ? '.off' : ''}`, { onpointerenter: () => !h.touch && tell(k), onfocus: () => !h.touch && tell(k), onclick: () => (h.touch && over !== k ? tell(k) : locked ? h.toast('bad', `${d.name} mở ở phố cấp ${d.level}. Làm thêm đơn chính để lên cấp.`) : (h.pickPart(k), h.close())) }, icon(k), d.name, locked && el('span.lock', `Cấp ${d.level}`));
     }));
     tell(list[0]);
   };
@@ -207,7 +210,9 @@ export function benchPanel(h: PanelHost): HTMLElement {
 }
 
 export function helpPanel(h: PanelHost): HTMLElement {
-  const keys: [string, string][] = [
+  const keys: [string, string][] = h.touch ? [
+    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Dây', 'Nối dây tín hiệu'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
+  ] : [
     ['W A S D', 'Đi'], ['Shift', 'Chạy'], ['Space', 'Nhảy'], ['Lăn chuột', 'Xa, gần. Đang xây: nâng, hạ'], ['E', 'Dùng, ôm, nói chuyện'], ['Chuột trái', 'Đặt linh kiện, ném hàng'], ['Chuột phải', 'Tháo linh kiện'], ['Q', 'Kho linh kiện'], ['1 tới 9', 'Ô nhanh, bấm lại để cất'], ['R', 'Xoay. Shift R đổi hướng'],
     ['X', 'Nối dây tín hiệu'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['Z', 'Hoàn tác lần đặt cuối'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
   ];
@@ -218,8 +223,8 @@ export function helpPanel(h: PanelHost): HTMLElement {
     'Thuyền nổi khi nước bị chiếm chỗ nặng hơn cả máy. Phao chiếm 120 lít, khối gỗ chỉ 11 lít.',
     'Máy bay cần lực đẩy lớn hơn trọng lượng. Mỗi quạt đẩy 125 N, tức nâng khoảng 12,7 kg.',
     'Đảo Băng làm đậu cóng, Đảo Lửa làm đậu lả đi. Ăn uống đúng món thì chịu được.',
-    'Xà phòng làm mặt linh kiện trơn tuột, hồ dán làm nó dính. Mở túi (Tab), bấm Bôi. Nước biển rửa trôi cả hai.',
-    'Chơi cùng bạn: ngắm vào bạn rồi bấm E để nhấc lên, chuột trái để ném. Mời ăn, bôi xà phòng hay hồ lên bạn cũng được. Đang bị nhấc thì bấm Space để nhảy xuống. Tay kẹp gắp được cả đậu.',
+    `Xà phòng làm mặt linh kiện trơn tuột, hồ dán làm nó dính. Mở túi${h.touch ? '' : ' (Tab)'}, bấm Bôi. Nước biển rửa trôi cả hai.`,
+    `Chơi cùng bạn: ngắm vào bạn rồi ${h.touch ? 'chạm nút nhấc lên, chạm nút ném để ném' : 'bấm E để nhấc lên, chuột trái để ném'}. Mời ăn, bôi xà phòng hay hồ lên bạn cũng được. Đang bị nhấc thì ${h.touch ? 'chạm Nhảy' : 'bấm Space'} để nhảy xuống. Tay kẹp gắp được cả đậu.`,
     'Quầy hàng bán cho khách qua lại: chỗ nóng mua trà đá, chỗ lạnh mua trà nóng, đảo càng xa trả càng cao. Hàng ra đảo xa phải đóng thùng rồi chở. Quầy gắn lên xe thì thành xe bán rong.',
     'Lò phản ứng dùng phản ứng thật. Thử trộn, sai cũng không mất nguyên liệu, chỉ mất nhiên liệu.',
   ];

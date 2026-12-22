@@ -7,6 +7,10 @@ export class Keys {
   left = false;
   right = false;
   locked = false;
+  /** Thumb stick: right and ahead, each -1..1. */
+  readonly stick = { x: 0, y: 0 };
+  /** Played with fingers, so there is no mouse to lock. */
+  touch = false;
   /** Runs once per key press. */
   onKey: (code: string, e: KeyboardEvent) => void = () => {};
   onLeft: () => void = () => {};
@@ -18,23 +22,25 @@ export class Keys {
   constructor(private readonly canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if (typing && e.code !== 'Escape' && e.code !== 'Enter') return;
+      // Keyboards on glass name the key but not its place.
+      const code = e.code || e.key;
+      if (typing && code !== 'Escape' && code !== 'Enter') return;
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !typing) e.preventDefault();
       if ((e.ctrlKey || e.metaKey) && e.code !== 'KeyC') return;
-      if (!e.repeat) this.onKey(e.code, e);
+      if (!e.repeat) this.onKey(code, e);
       if (!this.blocked()) this.down.add(e.code);
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => this.clear());
     document.addEventListener('mousemove', (e) => {
-      if (!this.locked) return;
+      if (!this.locked || this.touch) return;
       // Some browsers report one huge jump when the lock starts.
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
       this.dx += e.movementX;
       this.dy += e.movementY;
     });
     document.addEventListener('mousedown', (e) => {
-      if (!this.locked) return;
+      if (!this.locked || this.touch) return;
       if (e.button === 0) {
         this.left = true;
         this.onLeft();
@@ -44,6 +50,7 @@ export class Keys {
       }
     });
     document.addEventListener('mouseup', (e) => {
+      if (this.touch) return;
       if (e.button === 0) this.left = false;
       if (e.button === 2) this.right = false;
     });
@@ -57,12 +64,26 @@ export class Keys {
       this.onLock(this.locked);
     });
   }
+  /** A key pressed by a button on the screen. */
+  press(code: string, shift = false): void {
+    this.onKey(code, new KeyboardEvent('keydown', { code, shiftKey: shift }));
+    if (!this.blocked()) this.down.add(code);
+  }
   lock(): void {
+    if (this.touch) {
+      this.locked = true;
+      return this.onLock(true);
+    }
     // Chrome refuses a new lock for about a second after Esc; the pause screen stays up in that case.
     const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
     r?.catch?.(() => this.onLock(false));
   }
   unlock(): void {
+    if (this.touch) {
+      this.locked = false;
+      this.clear();
+      return this.onLock(false);
+    }
     if (document.pointerLockElement) document.exitPointerLock();
   }
   clear(): void {

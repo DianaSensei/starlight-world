@@ -47,7 +47,7 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement, readonly tier: Tier) {
     const q = TIERS[tier];
     this.engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance', adaptToDeviceRatio: false, audioEngine: false });
-    this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, q.ratio));
+    this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, q.ratio * (window.devicePixelRatio > 2 ? 1.5 : 1)));
     const s = (this.scene = new Scene(this.engine));
     s.useRightHandedSystem = true;
     s.skipPointerMovePicking = true;

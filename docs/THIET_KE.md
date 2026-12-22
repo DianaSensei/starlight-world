@@ -91,6 +91,10 @@ Bán thẳng ở sạp chỉ được 50% giá. Muốn lời thì tự mở **qu
 
 Luật nằm ở `packages/sim/src/trade.ts`.
 
+## Điều khiển
+
+Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
+
 ## Số thật đang dùng
 
 | Thứ | Giá trị |
