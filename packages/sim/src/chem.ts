@@ -56,6 +56,10 @@ export const REACTIONS: readonly Reaction[] = [
   { id: 'icetea', name: 'Trà đá', in: { hottea: 1, ice: 1 }, out: { icetea: 1 }, min: -30, max: 40, food: true, eq: 'Băng tan hút 334 kJ/kg', why: 'Băng lấy nhiệt của trà để tan, nên một cục băng làm nguội được nhiều trà.' },
   { id: 'pop', name: 'Nước có ga', in: { sugar: 1, co2: 1, water: 2 }, out: { pop: 3 }, min: -30, max: 40, food: true, eq: 'CO₂ + H₂O ⇌ H₂CO₃', why: 'Khí CO₂ bị nén thì tan vào nước. Mở nắp là nó đòi ra.' },
   { id: 'noodles', name: 'Mì cay', in: { rice: 1, chili: 2, water: 1 }, out: { noodles: 2 }, min: 90, max: 130, food: true, eq: 'Capsaicin → thụ thể nóng TRPV1', why: 'Chất cay trong ớt bật đúng cảm biến báo nóng của cơ thể, nên lưỡi tưởng đang cháy.' },
+  { id: 'glue', name: 'Hồ dán', in: { rice: 1, water: 3 }, out: { glue: 4 }, min: 90, max: 130, food: true, eq: 'Tinh bột + nhiều nước → hồ dính', why: 'Nhiều nước thì cơm nát ra, các sợi tinh bột vướng vào nhau và vào mọi thứ chúng chạm.' },
+  { id: 'oil', name: 'Dầu dừa', in: { coconut: 2 }, out: { oil: 2 }, min: 90, max: 180, food: true, eq: 'Cùi dừa đun → nước bay hơi, dầu nổi lên', why: 'Dầu nhẹ hơn nước và không tan trong nước, nên đun cạn là dầu tách ra.' },
+  { id: 'lye', name: 'Xút', in: { salt: 2, water: 2 }, out: { lye: 2, hydrogen: 1 }, min: 0, max: 90, electric: true, eq: '2NaCl + 2H₂O → 2NaOH + H₂ + Cl₂', why: 'Dòng điện tách nước muối: hydro bay lên một cực, xút ở lại trong nước.' },
+  { id: 'soap', name: 'Xà phòng', in: { oil: 2, lye: 1 }, out: { soap: 6 }, min: 60, max: 130, food: true, eq: 'Chất béo + 3NaOH → glycerin + 3 xà phòng', why: 'Xút cắt chất béo ra. Mẩu còn lại có một đầu ưa nước, một đầu ưa dầu, nên vừa tẩy vừa trơn.' },
 ];
 
 /** What happens when these go into the reactor at this heat. */

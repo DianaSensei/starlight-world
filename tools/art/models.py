@@ -781,14 +781,15 @@ def h_band(s):
 def n_bamboo(s):
     for i, (x, z, h, t) in enumerate([(0, 0, 4.2, .02), (.3, .12, 3.6, .05), (-.22, .22, 3.9, -.04), (.1, -.3, 3.2, .06), (-.3, -.18, 3.4, -.06)]):
         n = int(h / .7)
+        at = lambda k: (x + t * k * 1.4, k * .7, z)  # noqa: B023, E731
         for k in range(n):
-            y = k * .7
             r = .066 - k * .004
-            s.cyl((x + t * k * 1.4, y + .35, z), r, .68, 'leaf2' if k % 3 == 2 else 'green', 'y', 7, .008)
-        for k in range(6):
-            a = k * 1.9 + i
-            y = h - .2 - k * .26
-            s.box((x + t * n * y / h + math.cos(a) * .3, y - .05, z + math.sin(a) * .3), (.64, .012, .13), 'leaf2' if k % 2 else 'leaf', 0, (.2, -a, -.35))
+            s.rod(at(k), at(k + 1), r, 'leaf2' if k % 3 == 2 else 'green', 9)
+            s.cyl(at(k + 1), r + .007, .035, 'leaf2', 'y', 9, 0)
+        for k in range(9):
+            a = k * 2.4 + i
+            u = n - .1 - (k // 2) * .55
+            s.frond((x + t * u * 1.4, u * .7, z), a, .3, (.03, .13, .1, .01), 'leaf2' if k % 2 else 'leaf', .5, .45)
 
 
 def tree(s, trunk, crown, crown2, h=1.7, seed=0):
@@ -862,6 +863,20 @@ def n_chili(s):
             y = .36 + (k % 3) * .12
             px, pz = x + math.cos(a) * .25, z + math.sin(a) * .25
             s.lathe((px, y, pz), [(0, -.13), (.012, -.09), (.028, -.02), (.02, .015), (0, .02)], 'red', 7, 0, (.15 * math.sin(a), 0, .25 * math.cos(a)))
+
+
+@model
+def n_coconut(s):
+    # A short palm with the nuts in reach.
+    for i in range(4):
+        s.cyl((i * i * .02, .22 + i * .4, 0), .13 - i * .011, .46, 'wood' if i % 2 else 'wood2', 'y', 10, .015, None, (0, 0, -i * .045))
+    for i in range(9):
+        s.frond((.19, 1.66, 0), i / 9 * math.tau + .2, .36, (.07, .26, .24, .16, .02), 'leaf' if i % 2 else 'leaf2', .75 if i % 2 else .45, .42)
+    for i in range(5):
+        a = i * 1.3
+        s.ball((.17 + math.cos(a) * .17, 1.62 - (i % 2) * .1, math.sin(a) * .17), .115, 'green' if i % 3 == 1 else 'wood2', (1, 1.12, 1), 10)
+    for x, z in ((.5, .35), (-.4, .42), (-.2, -.5)):
+        s.ball((x, .1, z), .115, 'wood2', (1.1, .95, 1), 10)
 
 
 def ore(s, stone, vein, seed):
@@ -1144,11 +1159,8 @@ def p_pine(s):
 def p_palm(s):
     for i in range(7):
         s.cyl((i * i * .018, .28 + i * .5, 0), .13 - i * .009, .54, 'wood' if i % 2 else 'wood2', 'y', 10, .015, None, (0, 0, -i * .035))
-    for i in range(8):
-        a = i / 8 * math.tau
-        for k in range(3):
-            r = .35 + k * .48
-            s.box((.7 + math.cos(a) * r, 3.62 - k * k * .13, math.sin(a) * r), (.56, .025, .3 - k * .07), 'leaf' if i % 2 else 'leaf2', .008, (0, -a, -.12 - k * .28))
+    for i in range(11):
+        s.frond((.69, 3.56, 0), i / 11 * math.tau, .46, (.09, .34, .34, .26, .16, .02), 'leaf' if i % 2 else 'leaf2', .8 if i % 2 else .45, .36)
     for i in range(3):
         s.ball((.7 + math.cos(i * 2.1) * .15, 3.45, math.sin(i * 2.1) * .15), .11, 'wood2', seg=10)
 
@@ -1193,6 +1205,38 @@ def fx_puff(s):
 @model
 def fx_spark(s):
     s.ball((0, 0, 0), .5, 'spark', seg=6)
+
+
+@model
+def fx_bubble(s):
+    s.ball((0, 0, 0), .5, 'glass', seg=12)
+    s.ball((-.17, .25, .33), .1, 'white', (1, 1, .5), 6)
+
+
+@model
+def coat__soap(s):
+    # Foam lying on a block: wide low mounds with small bubbles between them.
+    for i in range(7):
+        a = i * 2.4
+        r = .19 * math.sqrt(i / 7)
+        s.ball((math.cos(a) * r, .252, math.sin(a) * r), .062 + (i * 5 % 3) * .014, 'white', (1.25, .42, 1.25), 8)
+    for i in range(6):
+        a = i * 2.4 + 1.1
+        r = .1 + .12 * math.sqrt(i / 6)
+        s.ball((math.cos(a) * r, .274, math.sin(a) * r), .02 + (i % 3) * .008, 'glass', seg=6)
+    for x, z, y in ((.253, -.1, .17), (.253, .12, .2), (-.253, .05, .19), (.08, .253, .18), (-.12, .253, .2), (.1, -.253, .19)):
+        s.ball((x, y, z), .055, 'white', (.35 if abs(x) > .2 else 1.2, 1.1, .35 if abs(z) > .2 else 1.2), 6)
+
+
+@model
+def coat__glue(s):
+    # Rice paste: a smooth puddle that runs down the sides.
+    for i in range(6):
+        a = i * 2.4
+        r = .19 * math.sqrt(i / 6)
+        s.ball((math.cos(a) * r, .25, math.sin(a) * r), .1 + (i % 3) * .018, 'cream', (1.2, .16, 1.2), 9)
+    for x, z, h in ((.252, -.12, .13), (.252, .08, .2), (-.252, .1, .16), (.1, .252, .18), (-.13, .252, .11), (-.02, -.252, .2)):
+        s.ball((x, .26 - h * .5, z), h * .58, 'cream', (.12, 1, .28) if abs(x) > .2 else (.28, 1, .12), 7)
 
 
 @model

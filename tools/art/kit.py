@@ -150,6 +150,36 @@ class Shape:
         t.transform(d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
         return self._add(t, surf, (a + b) / 2, (0, 0, 0), 0)
 
+    def blade(self, a, b, w0, w1, surf, t=.018):
+        """A folded leaf from a to b, w0 wide at its root and w1 at its tip."""
+        a, b = Vector(a), Vector(b)
+        d = (b - a).normalized()
+        side = d.cross(Vector((0, 1, 0)))
+        side = side.normalized() if side.length > 1e-3 else Vector((1, 0, 0))
+        up = side.cross(d)
+        tmp = bmesh.new()
+        ends = []
+        for p, w in ((a, w0), (b, w1)):
+            top = [p - side * w / 2 - up * w * .16, p + up * w * .06, p + side * w / 2 - up * w * .16]
+            ends.append([tmp.verts.new(v) for v in top] + [tmp.verts.new(v - up * t) for v in reversed(top)])
+        for i in range(6):
+            k = (i + 1) % 6
+            tmp.faces.new((ends[0][i], ends[0][k], ends[1][k], ends[1][i]))
+        tmp.faces.new(ends[0])
+        tmp.faces.new(list(reversed(ends[1])))
+        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        return self._add(tmp, surf, (0, 0, 0), (0, 0, 0), 0)
+
+    def frond(self, root, yaw, step, widths, surf, rise=.35, drop=.5):
+        """Leaf pieces joined end to end, bending down more with every piece."""
+        p = Vector(root)
+        for i, (w0, w1) in enumerate(zip(widths, widths[1:])):
+            e = rise - drop * i
+            q = p + Vector((math.cos(yaw) * math.cos(e), math.sin(e), math.sin(yaw) * math.cos(e))) * step
+            self.blade(p, q, w0, w1, surf)
+            p = q
+        return self
+
     def prism(self, pts, z0, z1, surf, bevel=.015):
         """Extrudes a polygon in the XY plane along Z."""
         t = bmesh.new()

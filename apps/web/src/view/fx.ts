@@ -2,7 +2,7 @@ import { QID, v3, type Vec } from '@starlight/sim';
 import type { Batches } from './batches';
 
 interface Bit {
-  model: 'fx_puff' | 'fx_spark';
+  model: 'fx_puff' | 'fx_spark' | 'fx_bubble';
   p: Vec;
   v: Vec;
   life: number;

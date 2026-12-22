@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } from './math';
+import type { Coat } from './coat';
 import { legs, PUFFS, type FxId } from './food';
 import { GROUPS, type Controls } from './machine';
 import type { World } from './world';
@@ -49,6 +50,8 @@ export interface Player {
   jumpWas: boolean;
 }
 export const PLAYER_KG = 12;
+/** Hardest push of the legs, N. */
+const PUSH = 260;
 export const PLAYER_RADIUS = 0.26;
 /** Centre height above the ground while standing. */
 export const PLAYER_STAND = 0.62;
@@ -92,14 +95,14 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   p.jumpLock = Math.max(0, p.jumpLock - dt);
   const reach = PLAYER_STAND + (p.grounded ? 0.3 : 0.05);
   const hit = phys.castShape(at, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.18), 0, reach - 0.18, false, undefined, GROUPS.bean >>> 0, undefined, b);
-  let ground: { vel: Vec; body: RAPIER.RigidBody | null; dist: number; ny: number; pad: boolean; ice: boolean } | null = null;
+  let ground: { vel: Vec; body: RAPIER.RigidBody | null; dist: number; n: Vec; pad: boolean; skin: 'ice' | Coat | undefined } | null = null;
   if (hit && p.jumpLock <= 0) {
     const n = hit.normal1;
     const gb = hit.collider.parent();
     const point = v3(at.x, at.y - hit.time_of_impact - 0.18, at.z);
     const part = w.partAt(hit.collider.handle);
     const ny = Math.abs(n.y);
-    if (ny > 0.55) ground = { vel: gb && !gb.isFixed() ? gb.velocityAtPoint(point) : v3(), body: gb, dist: hit.time_of_impact + 0.18, ny, pad: part?.kind === 'pad', ice: part?.kind === 'ice' };
+    if (ny > 0.55) ground = { vel: gb && !gb.isFixed() ? gb.velocityAtPoint(point) : v3(), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), pad: part?.kind === 'pad' && part.coat !== 'glue', skin: part?.coat ?? (part?.kind === 'ice' ? 'ice' : undefined) };
   }
   // Walking into a low ledge: treat its top as the ground, so the spring lifts the bean onto it.
   if (ground && Math.hypot(inp.mx, inp.mz) > 0.3) {
@@ -107,7 +110,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     const probe = v3(at.x + (inp.mx / l) * 0.36, at.y + 0.2, at.z + (inp.mz / l) * 0.36);
     const low = PLAYER_STAND + 0.2;
     const up = phys.castShape(probe, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.1), 0, low, false, undefined, GROUPS.bean >>> 0, undefined, b);
-    if (up && up.time_of_impact > 0.02 && Math.abs(up.normal1.y) > 0.8) {
+    if (up && !w.itemAt(up.collider.handle) && up.time_of_impact > 0.02 && Math.abs(up.normal1.y) > 0.8) {
       const rise = ground.dist + 0.2 - up.time_of_impact - 0.1;
       if (rise > 0.1 && rise < STEP_UP) ground.dist -= rise;
     }
@@ -117,8 +120,9 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   p.grounded = ground !== null;
   p.swim = !ground && at.y < 0.15;
   const drive = clamp(Math.hypot(inp.mx, inp.mz), 0, 1);
-  const load = (p.carry ? clamp(1 - w.carryWeight(p) / (p.fx.strong ? 160 : 90), 0.6, 1) : 1) * legs(p);
-  const spring = JUMP * (p.fx.fizz ? 1.28 : 1) * (p.feel <= -1 ? 0.8 : 1);
+  const stuck = ground?.skin === 'glue';
+  const load = (stuck ? 0.45 : 1) * (p.carry ? clamp(1 - w.carryWeight(p) / (p.fx.strong ? 160 : 90), 0.6, 1) : 1) * legs(p);
+  const spring = JUMP * (p.fx.fizz ? 1.28 : 1) * (p.feel <= -1 ? 0.8 : 1) * (stuck ? 0.55 : 1);
   const pressed = inp.jump && !p.jumpWas;
   p.jumpWas = inp.jump;
   const careful = inp.slow && ground !== null && !inp.jump;
@@ -137,7 +141,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   }
   const base = ground?.vel ?? v3();
   const want = add(scale(dir, speed), v3(base.x, 0, base.z));
-  const grip = ground ? (ground.ice ? 5 : 60) : p.swim ? 14 : 16;
+  const slick = ground?.skin === 'soap' || ground?.skin === 'ice';
+  const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : 60) : p.swim ? 14 : 16;
   const dv = sub(want, v3(v.x, 0, v.z));
   const step = grip * dt;
   const l = len(dv);
@@ -160,6 +165,13 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       const gap = PLAYER_STAND - ground.dist;
       const target = ground.vel.y + clamp(gap * 14, -6, 7);
       nv.y = target;
+      if (slick) {
+        // Nothing to hold on to: a slope pulls the bean down along itself.
+        const { n } = ground;
+        nv.x += n.x * n.y * 9.81 * dt;
+        nv.z += n.z * n.y * 9.81 * dt;
+        nv.y -= ((nv.x - ground.vel.x) * n.x + (nv.z - ground.vel.z) * n.z) / n.y;
+      }
       if (ground.body?.isDynamic()) {
         const f = PLAYER_KG * 9.81 * dt;
         ground.body.applyImpulseAtPoint(v3(0, -f, 0), v3(at.x, at.y - ground.dist, at.z), true);
@@ -180,6 +192,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     }
   }
   nv.y = Math.max(nv.y, -38);
+  if (ground && drive > 0.3 && p.jumpLock <= 0) nv = push(w, p, dir, nv, Math.min(PUSH, grip * PLAYER_KG) * dt);
   b.setLinvel(nv, true);
   if (drive > 0.1) {
     const a = Math.atan2(dir.x, dir.z);
@@ -194,6 +207,27 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (p.grounded) p.puffs = PUFFS;
   p.air = p.grounded ? 0 : p.air + dt;
   if (at.y < -9) w.respawn(p);
+}
+
+/** Feet against goods in the way: the push is real, so a dry floor can win. Returns the bean's own speed after it. */
+function push(w: World, p: Player, dir: Vec, v: Vec, impulse: number): Vec {
+  const { R, phys } = w;
+  const at = p.body.translation();
+  const hit = phys.castShape(v3(at.x, at.y - PLAYER_STAND + 0.24, at.z), { x: 0, y: 0, z: 0, w: 1 }, dir, new R.Ball(0.14), 0, 0.45, true, undefined, GROUPS.bean >>> 0, undefined, p.body);
+  const it = hit ? w.items.get(w.itemAt(hit.collider.handle) ?? -1) : undefined;
+  const body = it && it.id !== p.carry && !it.fixed ? w.itemBody(it.id) : undefined;
+  if (!hit || !body) return v;
+  const fast = (o: Vec): number => o.x * dir.x + o.z * dir.z;
+  const mine = fast(v);
+  const its = fast(body.linvel());
+  if (hit.time_of_impact < 0.26 && mine > its) {
+    // Low down, or a tall box would tip over its front edge.
+    const c = body.translation();
+    body.applyImpulseAtPoint(scale(dir, Math.min(impulse, (mine - its) * body.mass())), v3(c.x, c.y - 0.12, c.z), true);
+  }
+  // Walks up to it, then goes only as fast as it does.
+  const top = Math.max(0, fast(body.linvel())) + Math.max(0, hit.time_of_impact - 0.2) * 12;
+  return mine > top ? add(v, scale(dir, top - mine)) : v;
 }
 
 /** Pulls carried goods towards the hands with a limited force, so heavy or stuck things lag behind. */

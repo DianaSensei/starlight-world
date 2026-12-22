@@ -1,9 +1,11 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { COATS } from './coat';
 import { FlightComputer } from './flight';
 import { cellKey, CELL, DIRS, opposite, type Dir } from './grid';
 import { add, addScaled, clamp, cross, dot, len, norm, qConj, qMul, rotate, scale, sub, v3, yawOf, type Quat, type Vec } from './math';
 import { CellMap, hasFoundation, jointChild, localCentre, localRot, wheelMount, type Construct, type Part, type Pose } from './construct';
 import { isJoint, isWheel, partDef, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
+import { slabs } from './slab';
 import { airTemp, SLOW_CLOCK, sunlight, wind } from './terrain';
 
 type Rapier = typeof RAPIER;
@@ -13,7 +15,7 @@ const G = 9.81;
 const FULL = 0xffff;
 /** Collision groups: membership in the high half, filter in the low half. */
 /** Goods in someone's hands pass through beans: nobody can be pushed, or lifted, by what they carry. */
-export const GROUPS = { solid: (0x0001 << 16) | FULL, bean: (0x0004 << 16) | FULL, held: (0x0008 << 16) | (FULL & ~0x0004), item: (FULL << 16) | FULL, ghost: 0 } as const;
+export const GROUPS = { solid: (0x0001 << 16) | FULL, bean: (0x0004 << 16) | FULL, held: (0x0008 << 16) | (FULL & ~0x0004), item: (0x0020 << 16) | FULL, slab: (0x0010 << 16) | 0x0020, tile: (0x0001 << 16) | (FULL & ~0x0020), deck: (0x0020 << 16) | (FULL & ~0x0020), look: (FULL << 16) | (FULL & ~0x0010), ghost: 0 } as const;
 
 /** What a driver (person or autopilot) asks of a machine, each -1..1. */
 export interface Controls {
@@ -30,6 +32,8 @@ export interface MachineEnv {
   world: World;
   time: number;
   hour: number;
+  /** Slabs that stand in for whole floors where goods and wheels are concerned, by collider handle. */
+  slabs: Map<number, Machine>;
   /** Ground or water surface under a point. */
   surface(x: number, y: number, z: number): number;
   driver(constructId: number, partId: number): Controls | null;
@@ -73,6 +77,9 @@ export class Machine {
   readonly bodies = new Map<number, Body>();
   readonly mass = new Map<number, number>();
   readonly partOf = new Map<number, Part>();
+  private readonly handleOf = new Map<Part, number>();
+  /** Slabs of each rigid group. */
+  private readonly covers = new Map<number, RAPIER.Collider[]>();
   readonly byId = new Map<number, Part>();
   readonly joints: JointRef[] = [];
   readonly cells: CellMap;
@@ -123,10 +130,13 @@ export class Machine {
       let m = 0;
       for (const p of parts) {
         const c = this.collider(p);
-        this.partOf.set(world.createCollider(c, body).handle, p);
+        const h = world.createCollider(c, body).handle;
+        this.partOf.set(h, p);
+        this.handleOf.set(p, h);
         m += partDef(p.kind).kg;
       }
       this.bodies.set(g, body);
+      this.cover(g, parts);
       this.mass.set(g, m);
       this.totalMass += m;
     }
@@ -160,18 +170,78 @@ export class Machine {
       desc = R.ColliderDesc.convexHull(new Float32Array([-h, -h, -h, h, -h, -h, -h, -h, h, h, -h, h, -h, h, -h, h, h, -h])) ?? R.ColliderDesc.cuboid(h, h, h);
     else if (p.kind === 'lamp') desc = R.ColliderDesc.ball(0.2);
     else desc = R.ColliderDesc.cuboid(h, h, h);
+    const skin = this.skin(p);
     desc
       .setTranslation(c.x, c.y, c.z)
       .setRotation(localRot(p))
       .setMass(d.kg)
-      .setFriction(d.friction ?? 0.6)
+      .setFriction(skin.friction)
+      .setFrictionCombineRule(skin.rule)
       .setRestitution(d.bounce ?? 0.02)
       .setCollisionGroups(GROUPS.solid)
       .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
       .setContactForceEventThreshold(8);
     if (d.bounce) desc.setRestitutionCombineRule(R.CoefficientCombineRule.Max);
-    if (p.kind === 'ice') desc.setFrictionCombineRule(R.CoefficientCombineRule.Min);
     return desc;
+  }
+  /** How slippery a part is, with whatever is smeared on it. */
+  private skin(p: Part): { friction: number; rule: RAPIER.CoefficientCombineRule } {
+    const { Min, Max, Average } = this.env.R.CoefficientCombineRule;
+    return { friction: p.coat ? COATS[p.coat].friction : partDef(p.kind).friction ?? 0.6, rule: p.coat === 'glue' ? Max : p.coat === 'soap' || p.kind === 'ice' ? Min : Average };
+  }
+  /** Takes up a new coat without building the machine again. */
+  resurface(p: Part): void {
+    const skin = this.skin(p);
+    const c = this.env.world.getCollider(this.handleOf.get(p) ?? -1);
+    c?.setFriction(skin.friction);
+    c?.setFrictionCombineRule(skin.rule);
+    this.cover(p.g, this.con.parts.filter((q) => q.g === p.g));
+  }
+  /** Goods and wheels touch one slab instead of many neighbouring flat blocks. */
+  private cover(g: number, parts: readonly Part[]): void {
+    const { R, world, slabs: all } = this.env;
+    this.uncover(g);
+    const list: RAPIER.Collider[] = [];
+    const under = new Set<Part>();
+    for (const s of slabs(parts, (p) => !!this.cells.next(p, 2), (p) => `${this.skin(p).friction},${this.skin(p).rule}`)) {
+      const skin = this.skin(s.part);
+      const desc = R.ColliderDesc.cuboid(((s.x1 - s.x0 + 1) * CELL) / 2, CELL / 2, ((s.z1 - s.z0 + 1) * CELL) / 2)
+        .setTranslation(((s.x0 + s.x1) / 2) * CELL, s.y * CELL, ((s.z0 + s.z1) / 2) * CELL)
+        .setMass(0)
+        .setFriction(skin.friction)
+        .setFrictionCombineRule(skin.rule)
+        .setCollisionGroups(GROUPS.slab)
+        .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+        .setContactForceEventThreshold(8);
+      const c = world.createCollider(desc, this.bodies.get(g)!);
+      all.set(c.handle, this);
+      list.push(c);
+      for (let x = s.x0; x <= s.x1; x++) for (let z = s.z0; z <= s.z1; z++) under.add(this.cells.get(x, s.y, z)!);
+    }
+    // Whatever moves meets a floor through its slabs: wheels on single blocks bounce and lose a third of their speed.
+    const [open, laid] = this.bodies.get(g)!.isDynamic() ? [GROUPS.item, GROUPS.deck] : [GROUPS.solid, GROUPS.tile];
+    for (const p of parts) world.getCollider(this.handleOf.get(p)!).setCollisionGroups(under.has(p) ? laid : open);
+    this.covers.set(g, list);
+  }
+  private uncover(g: number): void {
+    for (const c of this.covers.get(g) ?? []) {
+      this.env.slabs.delete(c.handle);
+      this.env.world.removeCollider(c, false);
+    }
+    this.covers.delete(g);
+  }
+  /** Collider of the block that carries something resting on one of its slabs. */
+  under(slab: number, at: Vec): number | undefined {
+    const c = this.env.world.getCollider(slab);
+    const body = c?.parent();
+    if (!c || !body) return undefined;
+    const inv = qConj(body.rotation());
+    const l = rotate(inv, sub(at, body.translation()));
+    const mid = rotate(inv, sub(c.translation(), body.translation()));
+    const half = c.halfExtents()!;
+    const cell = (v: number, m: number, h: number): number => Math.round(clamp(v, m - h + CELL / 2, m + h - CELL / 2) / CELL);
+    const p = this.cells.get(cell(l.x, mid.x, half.x), Math.round(mid.y / CELL), cell(l.z, mid.z, half.z));
+    return p && this.handleOf.get(p);
   }
 
   private link(p: Part): void {
@@ -235,6 +305,7 @@ export class Machine {
     this.con.poses = out;
   }
   dispose(): void {
+    for (const g of [...this.covers.keys()]) this.uncover(g);
     for (const b of this.bodies.values()) this.env.world.removeRigidBody(b);
     this.bodies.clear();
     this.joints.length = 0;
@@ -424,7 +495,7 @@ export class Machine {
     const d = this.dirOf(p, DIRS[p.dir]);
     const o = addScaled(this.posOf(p), d, CELL / 2 + 0.02);
     const own = this.bodyOf(p);
-    return world.castRay(new R.Ray(o, d), p.cfg, true, undefined, undefined, undefined, own) !== null;
+    return world.castRay(new R.Ray(o, d), p.cfg, true, undefined, GROUPS.look >>> 0, undefined, own) !== null;
   }
 
   /** Power balance: sunshine and wind first, then fuel, then batteries. */

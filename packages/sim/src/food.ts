@@ -26,7 +26,8 @@ export const FOODS: Partial<Record<MatId, FoodDef>> = {
 
 /** Heaviest thing one bean can lift alone, kg. */
 export const LIFT_LIMIT = 30;
-export const liftLimit = (p: Player): number => (p.fx.strong ? 48 : LIFT_LIMIT);
+export const LIFT_STRONG = 48;
+export const liftLimit = (p: Player): number => (p.fx.strong ? LIFT_STRONG : LIFT_LIMIT);
 /** Extra jumps in the air after a plate of beans. */
 export const PUFFS = 3;
 

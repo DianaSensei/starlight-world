@@ -204,7 +204,7 @@ export const sunlight = (hour: number): number => Math.max(0, Math.sin(((hour - 
 
 /** Places that yield raw material when worked with bare hands or a drill. */
 export interface NodeSpec {
-  mat: 'bamboo' | 'wood' | 'stone' | 'ironore' | 'copperore' | 'sand' | 'latex' | 'sulfur' | 'limestone' | 'ice' | 'rice' | 'beans' | 'tea' | 'chili';
+  mat: 'bamboo' | 'wood' | 'stone' | 'ironore' | 'copperore' | 'sand' | 'latex' | 'sulfur' | 'limestone' | 'ice' | 'rice' | 'beans' | 'tea' | 'chili' | 'coconut';
   x: number;
   z: number;
   count: number;
@@ -232,6 +232,7 @@ const NODES: readonly NodeSpec[] = [
   { mat: 'beans', x: -96, z: 58, count: 6, spread: 6 },
   { mat: 'tea', x: 41, z: -17, count: 8, spread: 7 },
   { mat: 'chili', x: 140, z: 62, count: 6, spread: 7 },
+  { mat: 'coconut', x: 148, z: 78, count: 6, spread: 6 },
 ];
 export interface ResourceNode {
   id: number;

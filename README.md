@@ -8,7 +8,8 @@ The game text is Vietnamese; code and commits are English.
 
 - 55 parts that snap together on a half-metre grid: frames, wheels, joints, fans, propellers, balloons, batteries, turbines, sensors, logic gates, radios, clamps, iceboxes, a reactor and more.
 - Real physics (Rapier): mass, centre of gravity, joints that break, buoyancy, thrust, wind, heat.
-- Real chemistry: 23 reactions and recipes to find, each with its equation. Metals and glass come from the reactor; food and drinks from the stove, and they change what a bean can do.
+- Real chemistry: 27 reactions and recipes to find, each with its equation. Metals and glass come from the reactor; food and drinks from the stove, and they change what a bean can do.
+- Soap and rice glue can be smeared on any part. Soap makes it slip, so one bean can push 70 kg; glue holds light goods even on walls.
 - 12 story orders, endless side orders, a sandbox, 13 ready-made drawings, and share codes for your own.
 - Play alone in the browser, or up to 8 people in one town over WebSocket.
 
