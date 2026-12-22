@@ -6,30 +6,42 @@ import '@babylonjs/core/Rendering/geometryBufferRendererSceneComponent';
 import '@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
-import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
 import { ColorCurves } from '@babylonjs/core/Materials/colorCurves';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
 import { Scene } from '@babylonjs/core/scene';
-import { kitMaterial, landMaterial, type KitMaterial } from './material';
+import { Air, LampField, type LampSpot } from './air';
+import { bakeSurfaces, type Surfaces } from './bake';
+import { landMaterial, type LandMaterial } from './ground';
+import { kitMaterial, type KitMaterial } from './material';
 import { Sky } from './sky';
 
 export type Tier = 'low' | 'mid' | 'high';
-export const TIERS: Record<Tier, { name: string; ratio: number; shadow: number; lamps: number; ssao: boolean; msaa: number; density: number; /** Radius of thick grass around the eye, metres, and share of ground it fills. */ lawn: number; lawnFill: number }> = {
-  low: { name: 'Nhẹ', ratio: 1, shadow: 1024, lamps: 2, ssao: false, msaa: 1, density: 0.35, lawn: 0, lawnFill: 0 },
-  mid: { name: 'Vừa', ratio: 1.25, shadow: 1536, lamps: 4, ssao: false, msaa: 4, density: 0.7, lawn: 17, lawnFill: 0.7 },
-  high: { name: 'Đẹp', ratio: 2, shadow: 2048, lamps: 6, ssao: true, msaa: 4, density: 1, lawn: 27, lawnFill: 1 },
-};
-export interface LampSpot {
-  x: number;
-  y: number;
-  z: number;
-  k: number;
+interface Quality {
+  name: string;
+  /** Pixels drawn per CSS pixel, at most; heavy scenes go below this on their own. */
+  ratio: number;
+  shadow: number;
+  ssao: boolean;
+  msaa: number;
+  density: number;
+  /** Radius of thick grass around the eye, metres, and share of ground it fills. */
+  lawn: number;
+  lawnFill: number;
+  /** Side of the baked surface tiles, pixels. */
+  tile: number;
+  /** Pixels per metre of the lantern map. */
+  lamp: number;
 }
+export const TIERS: Record<Tier, Quality> = {
+  low: { name: 'Nhẹ', ratio: 1.5, shadow: 1024, ssao: false, msaa: 1, density: 0.35, lawn: 0, lawnFill: 0, tile: 512, lamp: 1 },
+  mid: { name: 'Vừa', ratio: 2, shadow: 1536, ssao: false, msaa: 4, density: 0.7, lawn: 17, lawnFill: 0.7, tile: 1024, lamp: 2 },
+  high: { name: 'Đẹp', ratio: 2, shadow: 2048, ssao: true, msaa: 4, density: 1, lawn: 27, lawnFill: 1, tile: 1024, lamp: 2 },
+};
 
 /** Engine, camera, lights, shadows and final image. */
 export class Stage {
@@ -39,15 +51,19 @@ export class Stage {
   readonly sky: Sky;
   readonly shadow: CascadedShadowGenerator;
   readonly kit: KitMaterial;
-  readonly land: ReturnType<typeof landMaterial>;
+  readonly land: LandMaterial;
+  readonly air = new Air();
+  readonly surfaces: Surfaces;
+  private readonly lampField: LampField;
   private readonly pipe: DefaultRenderingPipeline;
-  private readonly points: PointLight[] = [];
-  private readonly lit: LampSpot[] = [];
+  /** Frame times decide how many pixels are drawn. */
+  private readonly pace = { ratio: 1, most: 1, slow: 0, fast: 0, wait: 4 };
 
   constructor(canvas: HTMLCanvasElement, readonly tier: Tier) {
     const q = TIERS[tier];
     this.engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance', adaptToDeviceRatio: false, audioEngine: false });
-    this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, q.ratio * (window.devicePixelRatio > 2 ? 1.5 : 1)));
+    this.pace.ratio = this.pace.most = Math.min(window.devicePixelRatio || 1, q.ratio);
+    this.engine.setHardwareScalingLevel(1 / this.pace.ratio);
     const s = (this.scene = new Scene(this.engine));
     s.useRightHandedSystem = true;
     s.skipPointerMovePicking = true;
@@ -58,9 +74,11 @@ export class Stage {
     this.camera.maxZ = 1400;
     this.camera.fov = 1.02;
     this.camera.inputs.clear();
-    this.sky = new Sky(s);
-    this.kit = kitMaterial(s, 2 + q.lamps, tier !== 'low');
-    this.land = landMaterial(s, 2 + q.lamps);
+    this.surfaces = bakeSurfaces(s, q.tile);
+    this.lampField = this.air.lamps = new LampField(s, q.lamp);
+    this.sky = new Sky(s, this.air, this.surfaces);
+    this.kit = kitMaterial(s, this.air, this.surfaces);
+    this.land = landMaterial(s, this.air, this.surfaces);
     const g = (this.shadow = new CascadedShadowGenerator(q.shadow, this.sky.light));
     g.numCascades = tier === 'low' ? 2 : 3;
     g.lambda = 0.82;
@@ -72,15 +90,6 @@ export class Stage {
     g.usePercentageCloserFiltering = true;
     g.filteringQuality = tier === 'high' ? 0 : 1;
     g.transparencyShadow = false;
-    for (let i = 0; i < q.lamps; i++) {
-      const l = new PointLight(`lamp${i}`, Vector3.Zero(), s);
-      l.diffuse = new Color3(1, 0.56, 0.24);
-      l.specular = new Color3(1, 0.6, 0.3);
-      l.range = 13;
-      l.intensity = 0;
-      this.points.push(l);
-      this.lit.push({ x: 0, y: -99, z: 0, k: 0 });
-    }
     const p = (this.pipe = new DefaultRenderingPipeline('final', true, s, [this.camera]));
     p.samples = q.msaa;
     p.fxaaEnabled = q.msaa === 1;
@@ -104,10 +113,10 @@ export class Stage {
     ip.vignetteColor = new Color4(0.05, 0.02, 0.12, 0);
     ip.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
     if (q.ssao && SSAO2RenderingPipeline.IsSupported) {
-      const o = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 1 }, [this.camera]);
+      const o = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 0.5 }, [this.camera]);
       o.radius = 1.1;
       o.totalStrength = 1.15;
-      o.samples = 12;
+      o.samples = 10;
       o.maxZ = 90;
       o.minZAspect = 0.4;
       o.expensiveBlur = true;
@@ -115,36 +124,25 @@ export class Stage {
     window.addEventListener('resize', () => this.engine.resize());
   }
 
-  /** Follows the nearest lanterns with a few real lights, fading so that none pops. */
-  lamps(spots: LampSpot[], at: Vector3, dt: number): void {
-    const near = spots.map((s) => ({ s, d: Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z) - s.k * 4 })).sort((a, b) => a.d - b.d).slice(0, this.points.length).map((x) => x.s);
-    const free = new Set(near);
-    const used = this.lit.map((l) => {
-      const hit = near.find((n) => free.has(n) && Math.hypot(n.x - l.x, n.y - l.y, n.z - l.z) < 0.9);
-      if (hit) free.delete(hit);
-      return hit;
-    });
-    const rest = [...free];
-    const glow = this.sky.state.glow;
-    this.lit.forEach((l, i) => {
-      const goal = used[i];
-      if (goal) {
-        l.x = goal.x;
-        l.y = goal.y;
-        l.z = goal.z;
-        l.k += (goal.k - l.k) * Math.min(1, dt * 5);
-      } else {
-        l.k -= dt * 4;
-        if (l.k <= 0.02) {
-          const n = rest.shift();
-          l.k = 0;
-          if (n) Object.assign(l, { x: n.x, y: n.y, z: n.z, k: 0.03 });
-        }
-      }
-      const p = this.points[i];
-      p.position.set(l.x, l.y, l.z);
-      p.intensity = l.k * (4 + 15 * Math.min(1.3, glow));
-    });
+  lamps(spots: readonly LampSpot[]): void {
+    this.lampField.update(spots, 0.35 + 1.5 * Math.min(1.3, this.sky.state.glow));
+  }
+
+  /** Draws fewer pixels when frames come late, and more again after a long smooth stretch. */
+  keepPace(ms: number): void {
+    const p = this.pace;
+    if (ms > 250 || document.hidden) return;
+    p.wait -= ms / 1000;
+    p.slow += (Number(ms > 21.5) - p.slow) * 0.02;
+    p.fast += (Number(ms < 17.6) - p.fast) * 0.006;
+    if (p.wait > 0) return;
+    const goal = p.slow > 0.5 ? Math.max(Math.min(1, p.most), p.ratio * 0.86) : p.fast > 0.985 ? Math.min(p.most, p.ratio * 1.08) : p.ratio;
+    if (Math.abs(goal - p.ratio) < 0.01) return;
+    // A size that proved too heavy is not tried again right away.
+    p.wait = goal < p.ratio ? 2.5 : 25;
+    p.ratio = goal;
+    p.slow = p.fast = 0;
+    this.engine.setHardwareScalingLevel(1 / goal);
   }
 
   tint(warm: number): void {

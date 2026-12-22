@@ -1,5 +1,6 @@
 import { BUILDINGS, PEOPLE, qAxis, qMul, qYaw, SKY, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
-import type { LampSpot } from '../gfx/stage';
+import type { LampSpot } from '../gfx/air';
+import { PAINT_RGB } from '../gfx/kit';
 import type { Batches } from './batches';
 import { drawBean } from './beans';
 
@@ -10,11 +11,17 @@ interface Hang {
   /** Story order that lights it. */
   by: string;
   sway: number;
-  light: boolean;
+  /** Glow it has before that. */
+  ember: number;
 }
 interface Rope {
   a: Vec;
   b: Vec;
+}
+/** Paper tints the flame inside it. */
+export function lampColor(paint: number): [number, number, number] {
+  const c = PAINT_RGB[paint] ?? PAINT_RGB[0];
+  return [0.35 + 0.65 * c[0], 0.14 + 0.66 * c[1], 0.05 + 0.6 * c[2]];
 }
 const X = v3(1, 0, 0);
 const Y = v3(0, 1, 0);
@@ -43,7 +50,7 @@ export class TownView {
   constructor() {
     const post = (b: Building): Vec => v3(b.x + Math.cos(b.yaw) * 0.7, b.y + 2.72, b.z - Math.sin(b.yaw) * 0.7);
     const posts = (pad: string): Building[] => BUILDINGS.filter((b) => b.kind === 'post' && b.pad === pad);
-    const single = (pad: string, by: string): void => posts(pad).forEach((b, i) => this.hangs.push({ at: post(b), size: 0.92, paint: b.paint || 3, by, sway: i, light: true }));
+    const single = (pad: string, by: string): void => posts(pad).forEach((b, i) => this.hangs.push({ at: post(b), size: 0.92, paint: b.paint || 3, by, sway: i, ember: 0.5 }));
     single('home', 'first');
     single('market', 'cart');
     single('road', 'pho');
@@ -75,8 +82,8 @@ export class TownView {
     for (const b of BUILDINGS)
       if (b.kind === 'gate') {
         const by = b.pad === 'home' ? 'bridge' : b.x < 0 ? 'bridge' : 'pho';
-        for (const s of [-1.35, 1.35]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s, b.y + 2.62, b.z - Math.sin(b.yaw) * s), size: 0.9, paint: 1, by, sway: s, light: true });
-      } else if (b.kind === 'stall') for (const s of [-0.8, 0.8]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s + Math.sin(b.yaw) * 1.1, b.y + 2.35, b.z - Math.sin(b.yaw) * s + Math.cos(b.yaw) * 1.1), size: 0.6, paint: b.paint, by: 'bridge', sway: s + b.x, light: s > 0 });
+        for (const s of [-1.35, 1.35]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s, b.y + 2.62, b.z - Math.sin(b.yaw) * s), size: 0.9, paint: 1, by, sway: s, ember: 0.45 });
+      } else if (b.kind === 'stall') for (const s of [-0.8, 0.8]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s + Math.sin(b.yaw) * 1.1, b.y + 2.35, b.z - Math.sin(b.yaw) * s + Math.cos(b.yaw) * 1.1), size: 0.6, paint: b.paint, by: 'bridge', sway: s + b.x, ember: 0 });
   }
 
   private rope(a: Vec, b: Vec, n: number, by: string, paint: number): void {
@@ -86,7 +93,7 @@ export class TownView {
       const t = i / (n + 1);
       const p = v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
       this.ropes.push({ a: last, b: p });
-      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.34, p.z), size: 0.62, paint: i % 2 ? paint : 3, by, sway: i * 0.7, light: i % 4 === 2 });
+      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.34, p.z), size: 0.62, paint: i % 2 ? paint : 3, by, sway: i * 0.7, ember: 0 });
       last = p;
     }
   }
@@ -129,13 +136,14 @@ export class TownView {
       } else this.glow.set(h.by, k);
       const a = Math.sin(time * 1.3 + h.sway * 2.1) * 0.09;
       const q = qMul(qAxis(X, a), qAxis(v3(0, 0, 1), Math.cos(time * 1.1 + h.sway) * 0.07));
-      const lit = 0.03 + k * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5));
+      const on = Math.max(h.ember, k);
+      const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5));
       b.get('t_lantern').add(h.at, q, h.size, h.size, h.size, h.paint, lit);
-      if (k > 0.3 && h.light) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: k * h.size });
+      if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size, c: lampColor(h.paint), r: 6 + 6 * h.size });
     }
     const great = done.includes('great') ? 1 : 0.02;
     b.get('t_greatlamp.paper').add(v3(SKY.x, SKY.h, SKY.z - 6), qAxis(Y, great > 0.5 ? time * 0.12 : 0), 1, 1, 1, 3, great * (1.35 + night * 0.9));
-    if (great > 0.5) spots.push({ x: SKY.x, y: SKY.h + 4, z: SKY.z - 6, k: 2 + night * 2 });
+    if (great > 0.5) spots.push({ x: SKY.x, y: SKY.h + 4, z: SKY.z - 6, k: 2 + night * 2, r: 26 });
     for (const p of PEOPLE) {
       const near = Math.hypot(eye.x - p.x, eye.z - p.z);
       if (near > 90) continue;

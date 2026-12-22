@@ -4,7 +4,10 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import { CELL, coldness, fireness, MAP, MAP_D, MAP_W, noise2, qYaw, type Terrain, type Vec } from '@starlight/sim';
 import { Batch, type Model } from './kit';
-import { GRASS, NOISE } from './material';
+import { breathe, type Air } from './air';
+import type { Surfaces } from './bake';
+import { GRASS, WIDE } from './ground';
+import { NOISE, SURFACES } from './material';
 
 /** Blade height before scaling, metres. */
 const TALL = 0.3;
@@ -12,7 +15,7 @@ const TALL = 0.3;
 class LawnPlugin extends MaterialPluginBase {
   eye: Vec = { x: 0, y: 0, z: 0 };
   time = 0;
-  constructor(m: PBRMaterial, private readonly range: number) {
+  constructor(m: PBRMaterial, private readonly range: number, private readonly surf: Surfaces) {
     super(m, 'Lawn', 200, { LAWN: false });
     this._enable(true);
   }
@@ -22,17 +25,21 @@ class LawnPlugin extends MaterialPluginBase {
   prepareDefines(d: Record<string, unknown>): void {
     d.LAWN = true;
   }
+  getSamplers(s: string[]): void {
+    s.push('surfA');
+  }
   getUniforms(): { ubo: { name: string; size: number; type: string }[]; vertex: string } {
     return { ubo: [{ name: 'lawnEye', size: 4, type: 'vec4' }, { name: 'lawnTime', size: 4, type: 'vec4' }], vertex: 'uniform vec4 lawnEye;uniform vec4 lawnTime;' };
   }
   bindForSubMesh(u: UniformBuffer): void {
+    u.setTexture('surfA', this.surf.a);
     u.updateFloat4('lawnEye', this.eye.x, this.eye.y, this.eye.z, this.range);
     u.updateFloat4('lawnTime', this.time, 0, 0, 0);
   }
   getCustomCode(type: string): Record<string, string> | null {
     if (type === 'vertex')
       return {
-        CUSTOM_VERTEX_DEFINITIONS: `varying vec3 vG;${NOISE}\nfloat sst(float a,float b,float x){return smoothstep(a,b,x);}`,
+        CUSTOM_VERTEX_DEFINITIONS: `varying vec3 vG;${SURFACES}${NOISE}${WIDE}`,
         // Blades shrink into the ground at the edge of the lawn, sway, and duck in front of the eye.
         CUSTOM_VERTEX_UPDATE_WORLDPOS: `
 vec3 w=finalWorld[3].xyz;float tip=position.y/${TALL.toFixed(2)};
@@ -41,7 +48,7 @@ worldPos.xyz=w+(worldPos.xyz-w)*vec3(1.,grow,1.);
 float gust=sin(lawnTime.x*1.7+w.x*.35+w.z*.22)+.5*sin(lawnTime.x*3.1+w.x*.9-w.z*.6);
 worldPos.xz+=vec2(.05,.03)*gust*tip*tip*grow;vPositionW=worldPos.xyz;
 ${GRASS}
-vG=grass*mix(.72,1.75,tip*tip)*(.9+.2*kh(w));`,
+vG=grass*mix(.8,1.55,tip*tip)*(.88+.24*kh(w));`,
       };
     return { CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec3 vG;', CUSTOM_FRAGMENT_UPDATE_ALBEDO: 'surfaceAlbedo=vG;' };
   }
@@ -84,13 +91,14 @@ export class Lawn {
   private readonly ground: Float32Array;
   private at = { x: 1e9, z: 1e9 };
 
-  constructor(scene: Scene, private readonly t: Terrain, private readonly range: number, private readonly every: number, lights: number, private readonly free: (x: number, z: number) => boolean) {
+  constructor(scene: Scene, private readonly t: Terrain, private readonly range: number, private readonly every: number, air: Air, surf: Surfaces, private readonly free: (x: number, z: number) => boolean) {
     const m = new PBRMaterial('lawn', scene);
     m.metallic = 0;
     m.roughness = 0.9;
     m.specularIntensity = 0.3;
-    m.maxSimultaneousLights = lights;
-    this.plugin = new LawnPlugin(m, range);
+    m.maxSimultaneousLights = 2;
+    this.plugin = new LawnPlugin(m, range, surf);
+    breathe(m, air);
     this.batch = new Batch(scene, tuft(7), m, true);
     this.ground = new Float32Array(this.w * this.d).fill(UNKNOWN);
   }

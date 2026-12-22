@@ -1,9 +1,10 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { add, CELL, isWheel, localCentre, localRot, partDef, qAxis, qMul, rotate, v3, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
-import type { LampSpot } from '../gfx/stage';
+import type { LampSpot } from '../gfx/air';
 import type { Batches } from './batches';
 import type { Fx } from './fx';
 import { lookOf } from './goods';
+import { lampColor } from './town';
 
 const Y = v3(0, 1, 0);
 const Z = v3(0, 0, 1);
@@ -54,7 +55,7 @@ export class MachineView {
         const heat = stress && !isWheel(part.kind) ? 0.02 + Math.min(1, c.stress.get(part.id) ?? 0) * 0.98 : 0;
         const flash = this.highlight?.c === c.id && this.highlight.p === part.id ? 0.55 : 0;
         this.part(c, part, at, q, e, raw ?? 0, heat, flash, b, dt, time);
-        if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1 });
+        if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12 });
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
     }

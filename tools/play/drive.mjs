@@ -1,9 +1,9 @@
 // A scripted player: opens the game in Chrome and offers small helpers to act and look.
 import { chromium } from 'playwright-core';
 
-export async function open({ url = process.env.URL ?? 'http://localhost:5188/', width = 1440, height = 810, settings, save } = {}) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+export async function open({ url = process.env.URL ?? 'http://localhost:5188/', width = 1440, height = 810, settings, save, dpr = Number(process.env.DPR ?? 1) } = {}) {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', ...(process.env.UNCAPPED ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])] });
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr });
   const errors = [];
   // A stuck run ends by itself instead of holding the terminal.
   const stop = setTimeout(() => {
@@ -23,7 +23,7 @@ export async function open({ url = process.env.URL ?? 'http://localhost:5188/', 
   await page.addInitScript(([s, g]) => {
     if (s) localStorage.setItem('phodau.settings', JSON.stringify(s));
     if (g) localStorage.setItem('phodau.save', JSON.stringify(g));
-  }, [settings ?? { name: 'Thử', color: 3, tier: 'high', mouse: 1, music: 0, sound: 0 }, save]);
+  }, [settings ? { look: 2, ...settings } : { name: 'Thử', color: 3, tier: 'high', look: 2, mouse: 1, music: 0, sound: 0 }, save]);
   await page.goto(url);
   await page.waitForFunction('window.pd', null, { timeout: 12000 });
   await page.waitForTimeout(1500);

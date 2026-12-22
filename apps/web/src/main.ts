@@ -28,18 +28,19 @@ async function boot(): Promise<void> {
   const stage = new Stage(canvas, tier);
   const kit = readKit(kitBuf);
   const terrain = new Terrain();
-  landMesh(stage.scene, terrain, stage.land);
-  skyIsland(stage.scene, stage.land);
-  const sea = new Sea(stage.scene, terrain);
+  landMesh(stage.scene, terrain, stage.land.mat);
+  skyIsland(stage.scene, stage.land.mat);
+  const sea = new Sea(stage.scene, terrain, stage.air);
   const keepOff = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS)];
   const q = TIERS[tier];
   const free = isFree((x, z) => keepOff.some((b) => Math.hypot(b.x - x, b.z - z) < b.r));
   const plants = new Plants(stage.scene, terrain, kit, stage.kit.mat, q.density, stage.shadow, free);
-  const lawn = q.lawn > 0 ? new Lawn(stage.scene, terrain, q.lawn, q.lawnFill, 2 + q.lamps, free) : null;
+  const lawn = q.lawn > 0 ? new Lawn(stage.scene, terrain, q.lawn, q.lawnFill, stage.air, stage.surfaces, free) : null;
   const view = new WorldView(stage, kit, terrain, plants, lawn);
   const app = new App(RAPIER, stage, view, sea, terrain, canvas, document.getElementById('ui')!);
   if (import.meta.env.DEV) Object.assign(window, { pd: { stage, view, app } });
   stage.engine.runRenderLoop(() => {
+    stage.keepPace(stage.engine.getDeltaTime());
     app.frame(Math.min(0.1, stage.engine.getDeltaTime() / 1000));
     app.render();
   });
