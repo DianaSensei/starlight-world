@@ -17,6 +17,7 @@ export const MATS = {
   beans: { name: 'Đậu xanh', kind: 'raw', price: 3 },
   tea: { name: 'Lá trà', kind: 'raw', price: 4 },
   chili: { name: 'Ớt', kind: 'raw', price: 4 },
+  coconut: { name: 'Dừa', kind: 'raw', price: 5 },
   charcoal: { name: 'Than củi', kind: 'made', price: 6 },
   iron: { name: 'Sắt', kind: 'made', price: 14 },
   copper: { name: 'Đồng', kind: 'made', price: 16 },
@@ -40,6 +41,10 @@ export const MATS = {
   icetea: { name: 'Trà đá', kind: 'made', price: 14 },
   pop: { name: 'Nước có ga', kind: 'made', price: 15 },
   noodles: { name: 'Mì cay', kind: 'made', price: 14 },
+  oil: { name: 'Dầu dừa', kind: 'made', price: 10 },
+  lye: { name: 'Xút', kind: 'made', price: 14 },
+  soap: { name: 'Xà phòng', kind: 'made', price: 9 },
+  glue: { name: 'Hồ dán', kind: 'made', price: 4 },
   slag: { name: 'Xỉ', kind: 'made', price: 0 },
 } as const satisfies Record<string, { name: string; kind: 'raw' | 'made'; price: number }>;
 

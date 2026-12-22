@@ -171,6 +171,7 @@ export class App {
     pickPart: (k, slot) => this.takePart(k, slot),
     eat: (k) => this.eat(k),
     pickPlan: (p) => this.hands.setTool({ t: 'stamp', plan: p, name: p.name }),
+    brush: (what) => this.hands.setTool({ t: 'brush', what }),
     paint: { get: () => this.hands.paint, set: (n) => (this.hands.paint = n) },
     aimed: () => this.hands.nearestMachine(7, () => true),
   };

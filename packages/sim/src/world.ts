@@ -1,9 +1,10 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { cargoDef, type Cargo, type CargoKind } from './cargo';
 import { cleanWires, hasFoundation, pieces, regroup, worldCentre, type Construct, type Part } from './construct';
-import { belts, clamps, drills } from './handling';
+import { belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
+import type { MatId } from './materials';
 import { partDef } from './parts';
 import { stepBody } from './food';
 import { spawnPlayer, stepCarry, stepPlayer, type Player } from './players';
@@ -19,6 +20,7 @@ export type WorldEvent =
   | { t: 'puff'; at: Vec; hot: boolean }
   | { t: 'eat'; at: Vec; drink: boolean }
   | { t: 'burst'; at: Vec }
+  | { t: 'smear'; at: Vec; mat: MatId }
   | { t: 'break'; at: Vec; n: number; c: number }
   | { t: 'boom'; at: Vec; r: number }
   | { t: 'spoil'; at: Vec; kind: CargoKind }
@@ -60,6 +62,7 @@ export class World {
   private readonly queue: RAPIER.EventQueue;
   private readonly itemBodies = new Map<number, ItemBody>();
   private readonly itemOf = new Map<number, number>();
+  private readonly slabs = new Map<number, Machine>();
   readonly owner = new Map<number, number>();
   /** Pressing force per collider, N, smoothed. */
   private readonly press = new Map<number, number>();
@@ -78,6 +81,7 @@ export class World {
     this.env = {
       R,
       world: this.phys,
+      slabs: this.slabs,
       time: 0,
       hour: 0,
       surface: (x, y, z) => Math.max(0, this.terrain.ground(x, y, z)),
@@ -409,7 +413,7 @@ export class World {
     const d = cargoDef(kind);
     const body = phys.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(0.05).setAngularDamping(d.shape === 'ball' ? 0.6 : 0.3).setCcdEnabled(true));
     const desc = d.shape === 'box' ? R.ColliderDesc.roundCuboid(d.r - 0.03, d.r - 0.03, d.r - 0.03, 0.03) : d.shape === 'ball' ? R.ColliderDesc.ball(d.r) : R.ColliderDesc.roundCylinder(d.r - 0.03, d.r - 0.03, 0.03);
-    const collider = phys.createCollider(desc.setMass(d.kg).setFriction(0.75).setRestitution(0.05).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8), body);
+    const collider = phys.createCollider(desc.setMass(d.kg).setFriction(0.75).setRestitution(0.05).setCollisionGroups(GROUPS.item >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8), body);
     const it: Cargo = { id: this.id(), kind, order, temp: d.t0 ?? 28 };
     this.items.set(it.id, it);
     this.itemBodies.set(it.id, { body, collider, shock: 0 });
@@ -673,12 +677,20 @@ export class World {
     if (this.tick % 30 === 0) this.upkeep();
   }
 
+  /** Slabs only smooth a floor over: what they feel belongs to the block below. */
+  private tile(h: number, other: number): number {
+    const m = this.slabs.get(h);
+    return (m && m.under(h, this.phys.getCollider(other).translation())) ?? h;
+  }
+
   private contacts(): void {
     const pairs: [number, number][] = [];
     const now = this.now;
     this.queue.drainContactForceEvents((e) => {
-      const a = e.collider1();
-      const b = e.collider2();
+      const c1 = e.collider1();
+      const c2 = e.collider2();
+      const a = this.tile(c1, c2);
+      const b = this.tile(c2, c1);
       const f = e.totalForceMagnitude();
       now.set(a, (now.get(a) ?? 0) + f);
       now.set(b, (now.get(b) ?? 0) + f);
@@ -727,6 +739,7 @@ export class World {
       if (rest.size && this.constructs.has(c) && con.parts.length > 1) this.sever(con, rest);
     }
     belts(this, pairs);
+    tack(this, pairs, DT);
   }
 
   private upkeep(): void {

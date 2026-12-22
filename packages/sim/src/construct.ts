@@ -1,3 +1,4 @@
+import type { Coat } from './coat';
 import { cellKey, DIRS, opposite, type Dir, CELL, partRot } from './grid';
 import { add, QID, rotate, scale, v3, type Quat, type Vec } from './math';
 import { isJoint, isWheel, partDef, type PartKind } from './parts';
@@ -24,6 +25,8 @@ export interface Part {
   used?: boolean;
   /** Share left of a part that melts, 1..0. */
   left?: number;
+  /** Smeared with soap or glue. */
+  coat?: Coat;
 }
 export interface Wire {
   a: number;

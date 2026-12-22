@@ -250,6 +250,9 @@ export class WorldView {
         case 'eat':
           fx.puff(v3(e.at.x, e.at.y + 0.3, e.at.z), 5, 0.8, e.drink ? 7 : 3, 0.05, 0.5);
           break;
+        case 'smear':
+          fx.puff(v3(e.at.x, e.at.y + 0.3, e.at.z), 5, 0.9, e.mat === 'water' ? 7 : 9, 0.06, 0.45);
+          break;
         case 'burst':
           fx.sparks(v3(e.at.x, e.at.y - 0.4, e.at.z), 60, 9, 7, 1.1, 9);
           fx.puff(v3(e.at.x, e.at.y - 0.5, e.at.z), 26, 3.4, 9, 0.2, 1.3);

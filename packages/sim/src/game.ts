@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { blueprintCost, blueprintLevel, checkBlueprint, instantiate, MAX_PARTS, turnBlueprint, type Blueprint } from './blueprint';
 import { cargoDef, type CargoKind } from './cargo';
 import { addPart, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, type Construct, type Part, type Pose } from './construct';
+import { smear, stepCoats, type Coat } from './coat';
 import { eat, liftLimit } from './food';
 import { mix } from './lab';
 import { checkOrders } from './goals';
@@ -10,6 +11,7 @@ import { has, MATS, put, type Bag, type MatId } from './materials';
 import { add, dist, v3, type Vec } from './math';
 import { MAX_LEVEL, randomOrder, STORY, type OrderDef } from './orders';
 import { PAINTS, partDef, PARTS, type PartKind } from './parts';
+import { GROUPS } from './machine';
 import type { Player } from './players';
 import { DAY_SECONDS, hourAt, MAP, sunlight } from './terrain';
 import { BUILDINGS, DEPOTS } from './town';
@@ -23,6 +25,7 @@ export type Command =
   | { c: 'live'; con: number; on: boolean }
   | { c: 'cfg'; con: number; part: number; v: number }
   | { c: 'paint'; con: number; part: number; paint: number }
+  | { c: 'smear'; con: number; part: number; mat: Coat | 'water' }
   | { c: 'use'; con: number; part: number }
   | { c: 'pack'; con: number; part: number; mat: 'heatpack' | 'coldpack' }
   | { c: 'grab'; item: number }
@@ -236,6 +239,8 @@ export class Game {
           w.dirty.add(con.id);
         }
         return;
+      case 'smear':
+        return smear(this, pl, con, part, cmd.mat);
       case 'use':
         if (con && m && part) return this.use(pl, con, part, m.posOf(part));
         return;
@@ -390,7 +395,7 @@ export class Game {
   /** Something solid already fills this spot. */
   private blocked(at: Vec, rot: Pose['q'], skip: number): string | null {
     const { R, phys } = this.world;
-    const hit = phys.intersectionWithShape(at, rot, new R.Cuboid(0.2, 0.2, 0.2), undefined, undefined, undefined, undefined, (c) => {
+    const hit = phys.intersectionWithShape(at, rot, new R.Cuboid(0.2, 0.2, 0.2), undefined, GROUPS.look >>> 0, undefined, undefined, (c) => {
       if (c.isSensor()) return false;
       const own = this.world.ownerAt(c.handle);
       if (own !== undefined) return own !== skip;
@@ -646,6 +651,7 @@ export class Game {
   tick(): void {
     this.world.step();
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
+    if (this.world.tick % 30 === 7) stepCoats(this);
   }
 
   /** Pays an order out; story orders also light lanterns and raise the town. */

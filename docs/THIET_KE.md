@@ -57,6 +57,16 @@ Món ăn có tác dụng chồng lên nhau theo logic: đậu hầm cộng mì c
 
 Đứng lâu ở Đảo Băng thì cóng, ở Đảo Lửa thì lả đi: chân chậm lại chứ không chết. Trà, mì cay, hoặc bếp điện đang chạy bên cạnh sẽ giúp.
 
+## Đồ tiêu dùng: xà phòng và hồ dán
+
+Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đúng một thứ: độ bám.
+
+- **Xà phòng**: dừa đun ra dầu, nước muối điện phân ra xút, dầu cộng xút đun lên thành xà phòng. Mặt bôi xà phòng có hệ số ma sát 0,015. Một đậu đẩy được thùng 70 kg; dốc thành cầu trượt; băng chuyền mất tác dụng; quạt đang chạy thì thổi bong bóng.
+- **Hồ dán**: gạo nấu với nhiều nước. Hệ số ma sát 2,4 và giữ hàng với lực tối đa 220 N, nên thùng gỗ 15 kg dính được cả lên tường, còn thùng sắt 70 kg thì tuột. Bánh xe bôi hồ leo dốc tốt hơn, chân đậu thì đi chậm.
+- Nước ngọt rửa được cả hai. Phần nào chìm xuống biển cũng tự trôi sạch.
+
+Đậu đẩy hàng bằng chân với lực tối đa 260 N và không vượt quá độ bám dưới chân, nên đứng trên sàn trơn thì đẩy cũng yếu đi.
+
 ## Số thật đang dùng
 
 | Thứ | Giá trị |

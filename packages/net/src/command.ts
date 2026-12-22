@@ -31,6 +31,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   live: { con: id, on: bool },
   cfg: { ...at, v: whole(-1000, 1000) },
   paint: { ...at, paint: whole(0, 15) },
+  smear: { ...at, mat: oneOf('soap', 'glue', 'water') },
   use: at,
   pack: { ...at, mat: oneOf('heatpack', 'coldpack') },
   grab: { item: id },

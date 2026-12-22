@@ -1,14 +1,16 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  add, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, gridCentre, has, isJoint, isWheel, localRot, MATS, nearestDir, partDef, partRot, qConj, qMul, rotate, turnBlueprint, v3,
-  type Blueprint, type CargoKind, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
+  add, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, gridCentre, has, isJoint, isWheel, localRot, MATS, nearestDir, partDef, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, turnBlueprint, v3,
+  type Blueprint, type CargoKind, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
 import { pick, reachAround, type Hit } from './pick';
 
-export type Tool = { t: 'none' } | { t: 'part'; kind: PartKind } | { t: 'wire' } | { t: 'stamp'; plan: Blueprint; name: string };
+/** What the brush leaves behind. */
+export type Smear = Coat | 'water' | 'paint';
+export type Tool = { t: 'none' } | { t: 'part'; kind: PartKind } | { t: 'wire' } | { t: 'brush'; what: Smear } | { t: 'stamp'; plan: Blueprint; name: string };
 /** What the reticle says. */
 export interface Tip {
   title: string;
@@ -56,7 +58,7 @@ export class Hands {
     return this.tool.t !== 'none';
   }
   turn(shift: boolean): string | null {
-    if (this.tool.t === 'none' || this.tool.t === 'wire') return null;
+    if (this.tool.t !== 'part' && this.tool.t !== 'stamp') return null;
     if (!shift || this.tool.t === 'stamp') {
       this.yaw = (this.yaw + 1) & 3;
       return null;
@@ -89,10 +91,11 @@ export class Hands {
     this.hit = null;
     if (!you || you.seated) return;
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
-    this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', things: tool.t === 'none', water: tool.t !== 'wire', skipItem: you.carry || undefined });
+    this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', things: tool.t === 'none', water: tool.t !== 'wire' && tool.t !== 'brush', skipItem: you.carry || undefined });
     if (tool.t === 'part') this.aimPart(tool.kind);
     else if (tool.t === 'stamp') this.aimStamp(tool.plan);
     else if (tool.t === 'wire') this.aimWire();
+    else if (tool.t === 'brush') this.aimBrush(tool.what);
     else this.aimUse(you.carry);
   }
 
@@ -248,6 +251,23 @@ export class Hands {
     }
   }
 
+  private aimBrush(what: Smear): void {
+    const t = this.target();
+    const town = this.m.town;
+    const names = { paint: 'Sơn lại', water: 'Rửa bằng nước ngọt' };
+    const title = what === 'soap' || what === 'glue' ? COATS[what].name : names[what];
+    const left = what === 'paint' || town?.sandbox ? '' : `Còn ${town?.bag[what] ?? 0}. `;
+    this.tip = { title, lines: [`${left}${what === 'soap' || what === 'glue' ? COATS[what].text : what === 'water' ? 'Rửa sạch xà phòng và hồ.' : 'Chọn màu trong kho linh kiện (Q).'}`], keys: [['Giữ chuột trái', what === 'paint' ? 'Sơn' : what === 'water' ? 'Rửa' : 'Bôi'], ['Chuột phải', 'Thôi']] };
+    this.view.machines.highlight = t ? { c: t.con.id, p: t.part.id } : null;
+    if (!t) return;
+    const at = { con: t.con.id, part: t.part.id };
+    if (what === 'paint') {
+      const paint = this.paint < 0 ? defaultPaint(t.part.kind) : this.paint;
+      if (paint !== t.part.paint) this.cmd = { c: 'paint', ...at, paint };
+    } else if (!town?.sandbox && !town?.bag[what]) this.tip.bad = `Hết ${MATS[what].name.toLowerCase()}`;
+    else if (what === 'water' ? !!t.part.coat : t.part.coat !== what) this.cmd = { c: 'smear', ...at, mat: what };
+  }
+
   // ------------------------------------------------------------- using
 
   private aimUse(carry: number): void {
@@ -285,8 +305,9 @@ export class Hands {
       const it = m.items.get(hit.id);
       if (!it) return;
       const d = cargoDef(it.kind as CargoKind);
+      const heavy = d.kg > (m.me.fx.some(([k]) => k === 'strong') ? LIFT_STRONG : LIFT_LIMIT);
       const lines = [`${d.kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
-      this.tip = { title: it.broken ? `${d.name} (hỏng)` : d.name, lines, keys: d.kg > 30 ? [] : [['E', 'Ôm']], bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : d.kg > 30 ? 'Quá nặng để ôm: kẹp, cẩu, hoặc đẩy' : undefined };
+      this.tip = { title: it.broken ? `${d.name} (hỏng)` : d.name, lines, keys: heavy ? [] : [['E', 'Ôm']], bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : heavy ? 'Tay không ôm nổi. Sàn mà trơn như xà phòng thì đẩy được' : undefined };
       this.cmd = { c: 'grab', item: hit.id };
     } else if (hit.t === 'node') {
       const left = m.nodeLow.get(hit.node.id) ?? 24;
@@ -363,6 +384,13 @@ export class Hands {
       return;
     }
     if (!this.cmd) return;
+    if (this.cmd.c === 'smear' || this.cmd.c === 'paint') {
+      const key = `${this.cmd.con}:${this.cmd.part}`;
+      if (held && (key === this.lastCell || now - this.lastPlace < 0.06)) return;
+      this.lastCell = key;
+      this.lastPlace = now;
+      return this.send(this.cmd);
+    }
     if (this.cmd.c === 'stamp') {
       if (held) return;
       this.send(this.cmd);

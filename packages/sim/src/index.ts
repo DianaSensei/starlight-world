@@ -13,6 +13,7 @@ export * from './builder';
 export * from './presets';
 export * from './chem';
 export * from './food';
+export * from './coat';
 export * from './town';
 export * from './orders';
 export * from './blueprint';

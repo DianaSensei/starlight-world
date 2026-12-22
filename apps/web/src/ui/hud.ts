@@ -110,13 +110,13 @@ export class Hud {
       const c = partDef(k).cost;
       return Math.min(99, ...(Object.keys(c) as MatId[]).map((x) => Math.floor((bag[x] ?? 0) / c[x]!)));
     });
-    const key = JSON.stringify([slots, tool.t === 'part' ? tool.kind : tool.t, can]);
+    const key = JSON.stringify([slots, tool, can]);
     if (key === this.barKey) return;
     this.barKey = key;
     fill(this.bar, ...slots.map((k, i) => {
       const on = tool.t === 'part' && tool.kind === k;
       return el(`div.slot${on ? '.on' : ''}`, el('span.n', String(i + 1)), k && icon(k), k && can[i] >= 0 && el(`span.c.num${can[i] ? '' : '.zero'}`, String(can[i])));
-    }), tool.t === 'wire' && el('div.slot.tool.on', 'Dây'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'));
+    }), tool.t === 'wire' && el('div.slot.tool.on', 'Dây'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'), tool.t === 'brush' && el('div.slot.tool.on', { soap: 'Xà phòng', glue: 'Hồ', water: 'Rửa', paint: 'Cọ' }[tool.what]));
   }
 
   coach(parts: (string | [string])[] | null): void {

@@ -61,7 +61,11 @@ export class MachineView {
 
   private smokeOf(c: ConView, p: Part, at: Vec, q: Quat, e: number, fx: Fx): void {
     const dir = rotate(q, Y);
-    if (p.kind === 'generator' && (p.wh ?? 0) > 0 && c.live) {
+    if (p.coat === 'soap' && p.kind === 'fan' && e > 0.12) {
+      // Light, slow and drifting: bubbles hardly fall.
+      const s = 0.7 + Math.random() * 1.6;
+      fx.add({ model: 'fx_bubble', p: add(at, rotate(q, v3((Math.random() - 0.5) * 0.3, 0.3, (Math.random() - 0.5) * 0.3))), v: v3(dir.x * (1 + e * 3) + (Math.random() - 0.5) * 1.4, dir.y * (1 + e * 3) + 0.3, dir.z * (1 + e * 3) + (Math.random() - 0.5) * 1.4), size: 0.07 * s, grow: 0.02, paint: 0, life: 3 + Math.random() * 3, g: -0.25 });
+    } else if (p.kind === 'generator' && (p.wh ?? 0) > 0 && c.live) {
       const o = add(at, rotate(q, v3(-0.14, 0.4, -0.12)));
       fx.add({ p: o, v: v3(0.2, 0.9 + Math.random() * 0.4, 0.1), size: 0.07, grow: 0.22, paint: 10, life: 1.3 });
     } else if (p.kind === 'rocket' && e > 0.1) {
@@ -90,6 +94,7 @@ export class MachineView {
     else if (partDef(p.kind).output) lit = 0.35 + e * 1.8;
     const put = (n: string, pp: Vec, qq: Quat, sx = 1, sy = sx, sz = sx): void => b.get(n).add(pp, qq, sx, sy, sz, paint, lit, heat, flash);
     const off = (x: number, y: number, z: number): Vec => add(at, rotate(q, v3(x, y, z)));
+    if (p.coat) b.get(p.coat === 'soap' ? 'coat.soap' : 'coat.glue').add(p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, qMul(q, qAxis(Y, (p.id % 4) * (Math.PI / 2))), 1, 1, 1, 0, 1, heat, flash);
     if (p.kind === 'ice') return put('ice', at, q, 0.55 + 0.45 * Math.cbrt(p.left ?? 1));
     // A floor level with the ground would share its surface with it: show it a little higher.
     put(p.kind, p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, q);
