@@ -28,12 +28,12 @@ for(int i=0;i<${WAVES.length};i++){vec4 a=WAVE[i];float m=a.z*foot;if(m>3.)break
 return g;}
 // Lace: the thin walls between bubbles of foam.
 float lace(vec2 q){vec2 i=floor(q);vec2 f=fract(q);float a=9.;float b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y));vec2 c=o+.5+.38*sin(p.x*.7+6.28*vec2(h2(i+o),h2(i+o+7.3)))-f;float d=dot(c,c);if(d<a){b=a;a=d;}else b=min(b,d);}return sqrt(b)-sqrt(a);}
-void main(){vec3 sunDir=airDir.xyz;vec3 sunCol=airSun.rgb*p.z;vec3 v=eye-vW;float dist=length(v);v/=dist;
+void main(){vec3 sunDir=airDir.xyz;float shade=airCloud(vW.xz);vec3 sunCol=airSun.rgb*p.z*(1.-.7*shade);vec3 v=eye-vW;float dist=length(v);v/=dist;
 float up=abs(v.y);float foot=dist*.0016/sqrt(max(up,.02));float gust=.55+.75*n2(vW.xz*.021+p.x*.018);vec2 sl=waves(vW.xz,foot)*.105*gust;vec3 n=normalize(vec3(-sl.x,1.,-sl.y));
 if(eye.y<0.){vec3 d=-v;vec3 o=refract(d,-n,1.33);vec3 c=airSea(d)*1.25;if(dot(o,o)>.01){float win=smoothstep(.0,.3,o.y);c=mix(c,airSky(o)*.95+sunCol*pow(max(dot(o,sunDir),0.),70.)*1.6,win);}
 vec4 hz=airHaze(vW,eye);gl_FragColor=vec4(mix(c,hz.rgb,hz.a),1.);return;}
 vec2 uv=(vW.xz-area.xy)/area.zw;float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);float depth=max(0.,-mix(-12.,bedAt(uv),inside));
-float day=1.-p.y;vec3 light=airMid.rgb*.9+airTop.rgb*.7+vec3(.012,.016,.02)+sunCol*.42*day;
+float day=1.-p.y;vec3 light=airMid.rgb*.9+airTop.rgb*.7+vec3(.012,.016,.02)+sunCol*.42*day;light*=1.-.2*shade;
 // Light loses red first, then green, on its way down to the bed and back to the eye.
 float path=depth/sqrt(1.-(1.-up*up)*.565);vec3 tr=exp(-path*vec3(.95,.26,.2));
 // The bed that shines through lies on the straight line of sight, which is longer.

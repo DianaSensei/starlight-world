@@ -12,6 +12,10 @@ const SHADE = 115;
 
 /** What the camera can see. Models outside are not sent to the graphics card, unless their shadow falls into the view. */
 export class Sight {
+  /** How deep into the view each shadow map reaches, nearest first; the last one takes everything. */
+  bands: readonly number[] = [];
+  /** What casts shadows, by mesh. */
+  readonly casters = new Map<unknown, { shade(map: number, last: boolean): boolean }>();
   /** Changes when still things need sorting again. */
   turn = 0;
   private readonly at = new Vector3(0, -1e4, 0);
@@ -27,6 +31,8 @@ export class Sight {
   private long = 1;
   private tx = 1;
   private ty = 1;
+  /** The corners of the picture are this much further away than its middle. */
+  private corner = 1;
   private kx = 1;
   private ky = 1;
 
@@ -39,6 +45,7 @@ export class Sight {
     const t = Math.tan(c.fov / 2);
     this.ty = t + TURN * (1 + t * t);
     this.tx = t * aspect + TURN * (1 + t * t * aspect * aspect);
+    this.corner = Math.hypot(1, this.tx, this.ty);
     this.kx = Math.hypot(1, this.tx);
     this.ky = Math.hypot(1, this.ty);
     const l = sun.length() || 1;
@@ -57,6 +64,23 @@ export class Sight {
     const w = Math.max(0, x * f.x + y * f.y + z * f.z);
     if (x * f.x + y * f.y + z * f.z < -r) return false;
     return Math.abs(x * s.x + y * s.y + z * s.z) < w * this.tx + r * this.kx && Math.abs(x * u.x + y * u.y + z * u.z) < w * this.ty + r * this.ky;
+  }
+
+  /** The nearest shadow map that the shadow of a ball falls into. */
+  band(p: Vec, r: number): number {
+    const { at, sun, bands } = this;
+    const x = p.x - at.x;
+    const y = p.y - at.y;
+    const z = p.z - at.z;
+    const t = Math.min(Math.max(0, -(x * sun.x + y * sun.y + z * sun.z)), Math.min(28, (r * 2 + 3) * this.long));
+    const d = Math.hypot(x + sun.x * t, y + sun.y * t, z + sun.z * t) - r - STEP;
+    let i = 0;
+    while (i < bands.length && d > bands[i] * this.corner) i++;
+    return i;
+  }
+
+  near(p: Vec, d: number): boolean {
+    return (p.x - this.at.x) ** 2 + (p.y - this.at.y) ** 2 + (p.z - this.at.z) ** 2 < d * d;
   }
 
   /** A ball around the thing, `far` the distance where it may be left out. */

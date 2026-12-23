@@ -13,6 +13,7 @@ import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import { Scene } from '@babylonjs/core/scene';
 import { Air, LampField, type LampSpot } from './air';
@@ -104,6 +105,20 @@ export class Stage {
     g.usePercentageCloserFiltering = true;
     g.filteringQuality = tier === 'high' ? 0 : 1;
     g.transparencyShadow = false;
+    // A bean casts no shadow into the map of the far hills, nor a far tree into the one at our feet.
+    const map = g.getShadowMap()!;
+    const list: AbstractMesh[] = [];
+    const { casters } = this.sight;
+    this.sight.bands = Array.from({ length: g.numCascades - 1 }, (_, i) => {
+      const [near, far, p] = [this.camera.minZ, g.shadowMaxZ, (i + 1) / g.numCascades];
+      const even = near + (far - near) * p;
+      return (even + g.lambda * (near * (far / near) ** p - even)) * (1 + g.cascadeBlendPercentage);
+    });
+    map.getCustomRenderList = (i, all, n) => {
+      list.length = 0;
+      for (let k = 0; k < n; k++) if (casters.get(all![k])?.shade(i, i === g.numCascades - 1) ?? true) list.push(all![k]);
+      return list;
+    };
     // Near things first, then grass, ground and sky, so that covered pixels are skipped.
     const rank = (m: SubMesh): number => ORDER.indexOf(m.getMesh().name);
     s.setRenderingOrder(0, (a, b) => rank(a) - rank(b));
