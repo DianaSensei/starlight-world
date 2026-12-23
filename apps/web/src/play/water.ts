@@ -128,3 +128,69 @@ export class WaterSound {
     s.stop(t + dur + 0.02);
   }
 }
+
+/** What a diver hears: the dull weight of the sea, its own breath in bubbles, and its heart when the air runs out. */
+export class DeepSound {
+  private readonly bed: GainNode;
+  private blowAt = 0;
+  private beatAt = 0;
+  private clickAt = 0;
+
+  constructor(
+    private readonly c: AudioContext,
+    private readonly out: AudioNode,
+    noise: AudioBuffer,
+  ) {
+    const s = c.createBufferSource();
+    s.buffer = noise;
+    s.loop = true;
+    s.playbackRate.value = 0.4;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 170;
+    this.bed = c.createGain();
+    this.bed.gain.value = 0;
+    s.connect(f).connect(this.bed).connect(out);
+    s.start();
+  }
+  /** `breath`: share of the air that is left, or null for somebody who does not dive. */
+  frame(under: boolean, breath: number | null): void {
+    const t = this.c.currentTime;
+    this.bed.gain.setTargetAtTime(under ? 0.34 + 0.08 * Math.sin(t * 0.5) : 0, t, 0.12);
+    if (!under) return;
+    if (breath !== null && t > this.blowAt) {
+      this.blowAt = t + 2.3 + Math.random() * 0.4;
+      this.blow(6, 0.55);
+    }
+    if (breath !== null && breath < 0.3 && t > this.beatAt) {
+      this.beatAt = t + 0.5 + breath * 1.4;
+      this.note(62, 0.16, 0.34, 40);
+      this.note(56, 0.15, 0.24, 38, 0.19);
+    }
+    // Far away things click and knock, as they do on every reef.
+    if (t > this.clickAt) {
+      this.clickAt = t + 0.12 + Math.random() * 0.8;
+      this.note(1900 + Math.random() * 2600, 0.012, 0.012 + Math.random() * 0.012, 1400);
+    }
+  }
+  /** `n` bubbles on their way up: small ones sound high. */
+  blow(n: number, v: number): void {
+    for (let i = 0; i < n; i++) {
+      const f = 260 + Math.random() ** 2 * 900;
+      this.note(f, 0.05 + Math.random() * 0.05, 0.075 * v * (0.5 + Math.random() * 0.5), f * (1.5 + Math.random() * 0.6), Math.random() * (0.18 + n * 0.022));
+    }
+  }
+  private note(f: number, dur: number, vol: number, to: number, when = 0): void {
+    const t = this.c.currentTime + when;
+    const o = this.c.createOscillator();
+    const g = this.c.createGain();
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.012, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.out);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+}

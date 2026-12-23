@@ -94,6 +94,14 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .medal.m2 { background: #d5dbe8; }
 .medal.m3 { background: #ffc233; }
 
+.breath { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); display: grid; justify-items: center; gap: 7px; animation: rise .25s ease-out; }
+.breath p { background: var(--glass); border-radius: 999px; padding: 5px 15px 6px; font-weight: 600; font-size: 14.5px; white-space: nowrap; }
+.breath .air { display: flex; justify-content: space-between; width: calc(236px * var(--wide, 1)); }
+.breath i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(214 240 255 / .55); display: grid; place-items: center; }
+.breath b { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff 0 12%, #bfe9ff 30%, #58b6ea 78%); transition: scale .25s linear; }
+.breath.low b { background: radial-gradient(circle at 34% 30%, #fff 0 12%, #ffc9b0 30%, #ff6b57 78%); }
+.breath.low .air { animation: gulp .7s ease-in-out infinite alternate; }
+@keyframes gulp { to { scale: 1.07; } }
 .gauge { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: grid; justify-items: center; gap: 9px; animation: rise .25s ease-out; }
 .dash { display: flex; align-items: center; background: var(--glass); border-radius: 22px; padding: 8px 6px; }
 .dash > * { padding: 0 16px; }
@@ -405,6 +413,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .status .skies { order: 1; }
 .touch .pill > .soft, .touch .dial, .touch .skies > :not(.signs) { display: none; }
 .touch .gauge { bottom: max(8px, env(safe-area-inset-bottom)); gap: 5px; }
+.touch .breath { bottom: 66px; }
+.touch .breath p { font-size: 12.5px; padding: 3px 12px 4px; }
 .touch .plans { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 9px; }
 .touch .plan .shot { aspect-ratio: 288 / 118; }
 .touch .dash { padding: 5px 2px; border-radius: 16px; }

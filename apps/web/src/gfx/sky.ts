@@ -49,7 +49,8 @@ c=mix(c,k,airMood.x*smoothstep(-.02,.05,d.y));}
 float hump(float x,float m){return exp(-(x-m)*(x-m)*16.);}
 void bow(inout vec3 c,vec3 d){float an=degrees(acos(clamp(-dot(d,airDir.xyz),-1.,1.)));float x=(an-40.1)/2.3;float y=(53.6-an)/3.2;vec3 b=vec3(hump(x,.82)+.35*hump(x,.02),hump(x,.5),hump(x,.17));vec3 b2=vec3(hump(y,.82),hump(y,.5),hump(y,.17));
 float up=smoothstep(-.02,.1,d.y)*airMood.w;c=c*(1.+.1*up*smoothstep(43.,37.,an))+(b+b2*.3)*up*(airSun.rgb*.2+.03);}
-void main(){vec3 d=normalize(vD);if(airTop.w>.5){gl_FragColor=vec4(airSea(d),1.);return;}vec3 sd=airDir.xyz;float night=airSun.w;vec3 c=airSky(d);float s=max(dot(d,sd),0.);
+uniform vec3 eye;
+void main(){vec3 d=normalize(vD);if(airTop.w>.5){gl_FragColor=vec4(airDeep(d,eye,99.).rgb,1.);return;}vec3 sd=airDir.xyz;float night=airSun.w;vec3 c=airSky(d);float s=max(dot(d,sd),0.);
 c=tame(c+airGlow(d)+airSun.rgb*pow(s,180.)*.35*(1.-night*.6));
 c+=airSun.rgb*smoothstep(.99962,.99978,s)*mix(14.,0.,night)*(1.-airMood.x)*(1.-airMood.x);
 float az=atan(d.z,d.x);float veil=1.-smoothstep(.0035,.012,airFog.x);
@@ -97,7 +98,7 @@ export class Sky {
     dome.isPickable = false;
     dome.applyFog = false;
     dome.alwaysSelectAsActiveMesh = true;
-    this.mat = new ShaderMaterial('sky', scene, 'pdSky', { attributes: ['position'], uniforms: ['worldViewProjection', ...AIR_UNIFORMS], samplers: ['surfA', 'cloudA', 'cloudB'] });
+    this.mat = new ShaderMaterial('sky', scene, 'pdSky', { attributes: ['position'], uniforms: ['worldViewProjection', 'eye', ...AIR_UNIFORMS], samplers: ['surfA', 'cloudA', 'cloudB'] });
     this.mat.setTexture('surfA', surf.a);
     for (const n of ['A', 'B']) this.mat.setTexture(`cloud${n}`, new Texture(`./clouds-${n.toLowerCase()}.webp`, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE));
     this.mat.backFaceCulling = false;
@@ -156,6 +157,7 @@ export class Sky {
     put(air.mood, [gloom, Math.min(1, burn) * (1 - gloom), w.flash], w.bow * (1 - night));
     this.scene.clearColor.set(l.low[0], l.low[1], l.low[2], 1);
     bindAir(this.mat, air);
+    this.mat.setVector3('eye', this.mat.getScene().activeCamera!.position);
     if (Math.abs(hour - this.cubeHour) > 0.12 || w.sign !== this.cubeSign) {
       this.cubeHour = hour;
       this.cubeSign = w.sign;

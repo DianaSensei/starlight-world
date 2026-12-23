@@ -46,6 +46,8 @@ export class Eye {
   dir: Vec = v3(0, 0, 1);
   /** Distance along the ray to the bean, so tools skip what is behind it. */
   near = 0;
+  /** The bean is under water, and the lens goes there with it. */
+  diving = false;
   shake = 0;
   /** A short pull closer, as a nod to something well done. */
   nod = 0;
@@ -124,7 +126,8 @@ export class Eye {
     const floor = terrain.ground(p.x, p.y + 1, p.z) + 0.25;
     if (p.y < floor) p.y = floor;
     // While the bean floats, the lens stays out of the water instead of cutting through its surface.
-    if (at.y > -1.8 && p.y < 0.32) p.y = 0.32;
+    if (this.diving) p.y = Math.min(p.y, at.y < -0.7 ? -0.25 : p.y);
+    else if (at.y > -1.8 && p.y < 0.32) p.y = 0.32;
     else if (Math.abs(p.y) < 0.2 && at.y <= -1.8) p.y = p.y > 0 ? 0.2 : -0.2;
     this.shake = Math.max(0, this.shake - dt * 1.6);
     const k = this.shake * this.shake * 0.35;

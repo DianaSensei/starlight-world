@@ -93,6 +93,8 @@ float on=step(1.-drift*.55,fract(dk*7.3))*(1.-sst(.02,.05,fp));float pet=sst(.2,
 float sn=cold*sst(.3,1.1,w.y+n2*.5);${lay('snow', 'sn', 'vec3(.68,.75,.86)', 1.7)}
 float as=hot*sst(.2,1.,w.y+n2*.4);${lay('ash', 'as', 'vec3(1.05,.92,.88)', 0.8)}
 float cl=sst(.87,.70,up+(n3-.5)*.1)*(1.-cold*sst(.40,.58,na.g*.35+nb.r*.5+n3*.08+(up-.62)*1.1))*step(.15,w.y+n2*.3);
+// Sand does not hold on the steep sides under water: a diver sees the rock of the island.
+if(airTop.w>.5)cl=max(cl,sst(.74,.62,up+(n1-.5)*.34)*step(w.y,.4));
 if(cl>.003){vec2 an=abs(N0.xz);float zx=sst(-.12,.12,an.x-an.y);vec3 rk=mix(mix(vec3(.88,.86,.86),vec3(1.12,1.06,.98),n1),vec3(.42,.34,.34),hot);rk=mix(rk,rk*vec3(.62,.86,.5),sst(.45,.75,n1)*sst(.5,.85,up)*(1.-hot)*(1.-cold));
 vec2 pz=w.xy;vec2 px=w.zy;
 ${lay('rock', 'cl', 'rk', 0.95, 'pz', 'wx.xy,wy.xy', 'vec3(1.,0.,0.)', 'vec3(0.,1.,0.)')}
@@ -124,9 +126,9 @@ float sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n
 float wt=airWet.x*op*(1.-sk)*(1.-.65*hot)*step(0.,w.y);float dip=na.g*.45+nb.r*.55+.12*(n3-.5);gP=sst(.60,.67,dip+.07*trod)*sst(.975,.992,up)*sst(.35,1.,wt)*sst(1.2,1.7,w.y);
 gC*=mix(1.,.6,wt);gR=mix(gR,min(gR,mix(.5,.3,trod)),wt*.8);gC*=mix(1.,.62,gP);gR=mix(gR,.06+.2*airMood.x,gP);gS*=1.-.94*gP;gO=mix(gO,1.,gP);gF=max(gP,wt*trod*.6);gL=1.-.34*gF;gP=max(gP,wt*trod*.35);
 if(airWet.w>.03&&gP>.02&&length(gx)+length(gy)<.03){for(int k=0;k<3;k++){vec2 rq=g*(2.1+.5*float(k))+float(k)*3.7;vec2 ri=floor(rq);float rh=kh(vec3(ri,float(k)));float rt=fract(landEnv.x*1.15+rh*7.);if(rh>airWet.w)continue;vec2 rf=rq-ri-.5-.3*vec2(fract(rh*17.)-.5,fract(rh*31.)-.5);float rr=length(rf);float rw=(rr-rt*.42)*26.;gS.xz+=rf/max(rr,.02)*sin(rw)*exp(-rw*rw*.16)*(1.-rt)*.5*gP;}}}
-gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp);
-gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));
-if(w.y<-.05&&w.y>-5.){float ca=wide(texture(surfA,vec3(g*.16+landEnv.x*.011,${LAYER.noise}.))).g;float cb=wide(texture(surfA,vec3(g*.16-landEnv.x*.013+.5,${LAYER.noise}.))).g;gC*=1.+1.2*pow(1.-abs(ca-cb),12.)*sst(-.05,-.5,w.y)*sst(-5.,-1.,w.y);}
+gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp*(1.-airTop.w));
+// From above the deep swallows the bed; whoever is down there sees it as it is.
+if(airTop.w<.5){gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));}else gC*=mix(vec3(1.),vec3(.86,.82,.74),sst(.2,-.9,w.y));
 surfaceAlbedo=gC;`,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: 'normalW=normalize(normalW+gS);',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness.g=clamp(gR,.2,1.);',

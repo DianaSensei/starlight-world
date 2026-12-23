@@ -1,7 +1,8 @@
+import { CLAMS, SPRINGS } from './dive';
 import { FLAMES } from './flames';
 import { v3, type Vec } from './math';
 import { RACES } from './races';
-import { CANAL, coldness, fireness, HARBOURS, MAP, MAP_D, MAP_W, NODES, PADS, rawHeight, roadX } from './terrain';
+import { CANAL, coldness, fireness, HARBOURS, MAP, MAP_D, MAP_W, NODES, PADS, rawHeight, REEFS, roadX } from './terrain';
 import { BUILDINGS } from './town';
 
 /** A block of broken rock on a steep slope or a shore. Solid, like the houses. */
@@ -15,8 +16,8 @@ export interface Crag {
   yaw: number;
   /** Lean along the slope, radians. */
   tilt: number;
-  /** Bare, with moss on top, black from the volcano, or under snow. */
-  kind: 'bare' | 'moss' | 'dark' | 'snow';
+  /** Bare, with moss on top, black from the volcano, under snow, or on the bed of the sea. */
+  kind: 'bare' | 'moss' | 'dark' | 'snow' | 'reef';
 }
 const ROOM = 1.05;
 
@@ -60,6 +61,17 @@ function place(): Crag[] {
     const s = (shore ? 0.6 : 0.9) + k * k * (shore ? 1.1 : 1.9) * Math.min(1.3, steep);
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < (o.s + s) * 1.25) || !free(x, y, z, s)) continue;
     out.push({ x, y: y + 0.1 * s, z, s, yaw: Math.atan2(-gx, -gz) + (r() - 0.5) * 0.9, tilt: Math.atan(steep) * 0.55, kind: fireness(x, z) > 0.45 ? 'dark' : coldness(x, z) > 0.5 ? 'snow' : r() < 0.6 && !shore ? 'moss' : 'bare' });
+  }
+  // Rocks that corals grow on, with room to swim between them.
+  for (const f of REEFS) for (let i = 0, n = 0; i < 400 && n < 17; i++) {
+    const [a, d, k] = [r() * 6.283, Math.sqrt(r()) * f.r * 1.02, r()];
+    const [x, z] = [f.x + Math.cos(a) * d, f.z + Math.sin(a) * d];
+    const y = rawHeight(x, z);
+    const s = Math.min(0.7 + k * k * 1.7, (-y - 1.2) / 1.3);
+    if (s < 0.6 || out.some((o) => Math.hypot(o.x - x, o.z - z) < (o.s + s) * 1.5) || !free(x, y, z, s)) continue;
+    if ([...CLAMS, ...SPRINGS].some((c) => Math.hypot(c.x - x, c.z - z) < s + 2)) continue;
+    out.push({ x, y: y + 0.15 * s, z, s, yaw: r() * 6.283, tilt: 0, kind: 'reef' });
+    n++;
   }
   return out;
 }

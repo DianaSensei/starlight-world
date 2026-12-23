@@ -518,7 +518,7 @@ export class App {
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
     if (this.mode === 'menu') this.menuCamera(me, dt);
-    else eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building);
+    else (eye.diving = !!p?.dive), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building);
     if (filming) this.finale.film(stage.camera, eye);
     if (dt > 0 && gone < 2) {
       const k = Math.min(1, dt * 14);
@@ -559,11 +559,12 @@ export class App {
     view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: this.drop, pings: hud.pings.signs(m), target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, !!p?.swim);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach());
       hud.check.frame(playing && !ride ? this.bench() : null);
+      hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
       hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
     }
     this.dress(p?.hat);
@@ -697,7 +698,7 @@ export class App {
       power = n ? (s / n) * ride.con.served : 0;
     }
     const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
-    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.seatSpeed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.seatSpeed), ...this.view.seasons.heard(me) });
+    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.seatSpeed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.seatSpeed), breath: this.eye.diving ? this.mirror.me.air / this.mirror.me.lung : null, ...this.view.seasons.heard(me) });
   }
 
   private dressed = false;

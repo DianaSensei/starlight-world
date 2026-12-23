@@ -6,6 +6,11 @@ import type { Sight } from '../gfx/sight';
 
 /** Models drawn only between two distances, metres: the light one takes over from afar. */
 const SPAN: Record<string, readonly [number, number]> = Object.fromEntries(['p_blossom', 'p_green', 'p_bare'].flatMap((n) => [[n, [0, 24]], [`${n}2`, [24, 1e9]]]));
+/** Corals that have a light model as well, and where it takes over. */
+export const TWINS: ReadonlySet<string> = new Set(['staghorn', 'finger', 'table', 'anemone', 'brain', 'sponge', 'chimney', 'urchin', 'star', 'conch'].map((n) => `r_${n}`));
+const TURN = 14;
+/** Nobody sees farther under water, and from above only what lies right below the surface. */
+const SEA = 48;
 
 /** Every model drawn this frame, one batch each, created on first use. */
 export class Batches {
@@ -29,7 +34,7 @@ export class Batches {
       b = new Batch(this.scene, m, this.mat, this.shadow !== null);
       const cast = !!this.shadow && !this.noCast(name);
       if (cast) this.shadow!.addShadowCaster(b.mesh);
-      const [from, far] = SPAN[name] ?? [0, 1e9];
+      const [from, far] = SPAN[name] ?? (TWINS.has(name) ? [0, TURN] : name.startsWith('r_') ? [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA] : [0, 1e9]);
       b.within(this.sight, cast, this.still, far, from);
       b.over = this.over;
       this.map.set(name, b);

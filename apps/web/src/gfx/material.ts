@@ -43,6 +43,12 @@ if(abs(kSurf.x-.875)<.006){float wt=kitEnv.y+dot(finalWorld[3].xz,vec2(.37,.61))
  float gx=am*(5.2*cos(p1)+3.42*cos(p2))+.115*gust*(w1+.38*w2);float gy=am*(2.1*cos(p1)-1.4*cos(p2));
  mat3 wm=mat3(finalWorld);worldPos.xyz+=wm*vec3(-.35*abs(dz),0.,dz);vPositionW=worldPos.xyz;vNormalW=normalize(wm*(sign(normal.z)*vec3(-gx,-gy,1.)));}`;
 
+/** Under water: weed leans with the current, more the farther it is from its root, and fish beat their tails as they go. */
+const DRIFT = `
+if(abs(kSurf.x-.785)<.004){vec3 dw=finalWorld[3].xyz;float dt=kitEnv.y;float dy=abs(position.y)*length(finalWorld[1].xyz);float da=dt*.75+dw.x*.33+dw.z*.21;
+ worldPos.xz+=vec2(sin(da-dy*.55)+.3*sin(dt*1.7-dy*1.3+dw.z),.75*cos(da*.83-dy*.5+1.)+.25*sin(dt*1.9-dy*1.1+dw.x))*dy*(.075+.009*dy);vPositionW=worldPos.xyz;}
+if(abs(kSurf.x-.665)<.004){vec3 dw=finalWorld[3].xyz;float dk=clamp(.1-position.z,0.,1.);worldPos.xyz+=mat3(finalWorld)*vec3(sin(kitEnv.y*7.+(dw.x+dw.z)*3.+position.z*8.)*dk*.16,0.,0.);vPositionW=worldPos.xyz;}`;
+
 /** Surface data travels in vertex attributes, so every model of the game shares this one material. */
 class KitPlugin extends SurfacePlugin {
   glow = 1;
@@ -73,7 +79,7 @@ class KitPlugin extends SurfacePlugin {
     if (type === 'vertex')
       return {
         CUSTOM_VERTEX_DEFINITIONS: `attribute vec3 kCol;attribute vec4 kSurf;attribute vec4 iPaint;attribute vec4 iFx;${vary}`,
-        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=(.018+.012*sin(ft*.31+fw.x*.05))*(1.+1.6*airWet.z);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE,
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=(.018+.012*sin(ft*.31+fw.x*.05))*(1.+1.6*airWet.z);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE + DRIFT,
         CUSTOM_VERTEX_MAIN_END: 'vK=kCol;vS=kSurf;vP=iPaint;vF=iFx;vL=position;vNL=normal;',
       };
     // Grain, pores and weave lie in the space of the model and follow its faces; wood tells its long axis by its roughness.
@@ -117,7 +123,7 @@ vec3 kc=vK*mix(vec3(1.),vP.rgb,vS.w);
 float face=clamp(dot(viewDirectionW,normalW),0.,1.);finalEmissive+=kc*vS.z*vP.w*kitEnv.x*(vS.x>.8?mix(.55,1.25,face*face)*(1.-.45*kPap):1.);
 float rim=pow(1.-face,3.);finalEmissive+=surfaceAlbedo*airMid.rgb*rim*.55*clamp(normalW.y*.5+.6,0.,1.);
 // Sun comes through leaves and petals: the side turned away glows, most of all when we look towards the sun.
-if(abs(vS.x-.82)<.006&&vS.z<.05){float nl=dot(normalW,airDir.xyz);float into=max(0.,-dot(viewDirectionW,airDir.xyz));
+if((abs(vS.x-.82)<.006||abs(vS.x-.785)<.004)&&vS.z<.05){float nl=dot(normalW,airDir.xyz);float into=max(0.,-dot(viewDirectionW,airDir.xyz));
 finalEmissive+=(1.-xS)*(1.-.7*airMood.x)*surfaceAlbedo*airSun.rgb*mix(vec3(1.25,1.12,.55),vec3(1.1,.95,.95),step(.3,vS.w))*(.3+.7*into*into)*smoothstep(-1.1,.3,nl)*(1.-.75*max(nl,0.))*(1.-airSun.w)*.95;}
 if(vF.x>0.)finalEmissive+=mix(vec3(0.),vec3(.8,.1,.03),clamp(vF.x*1.6-.8,0.,1.))*(.6+.4*sin(kitEnv.y*7.));
 // Below zero: chosen, lit warmly around its edges.

@@ -1,13 +1,13 @@
 import { parseCommand } from './command';
 import type { Cargo, Command, Construct, Controls, FxId, Note, PlayerInput, Run, TownState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 14;
+export const PROTOCOL = 15;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
 /** Loose item: id, position, rotation, temperature, flags (1 broken, 2 boxed, 4 has a face), radius of a snowball. */
 export type ItemRow = [id: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, temp: number, flags: number, r: number | undefined];
-/** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated, 8 freezing, 16 too hot, 32 spicy, 64 soapy, 128 sticky, 256 held up, 512 holds a friend, 1024 under a lantern, 2048 rolls), carried item, emote, emote time, what it helps to carry. */
+/** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated, 8 freezing, 16 too hot, 32 spicy, 64 soapy, 128 sticky, 256 held up, 512 holds a friend, 1024 under a lantern, 2048 rolls, 4096 dives), carried item, emote, emote time, what it helps to carry. */
 export type PlayerRow = [id: number, x: number, y: number, z: number, face: number, pitch: number, flags: number, carry: number, emote: number, emoteAt: number, haul: number];
 /** Working machine: id, share of power served, stored Wh, demand W, supply W, then part id and effort pairs. */
 export type GaugeRow = [c: number, served: number, stored: number, demand: number, supply: number, ...efforts: number[]];
@@ -40,7 +40,8 @@ export type ServerMsg =
   | { t: 'note'; note: Note }
   | { t: 'chat'; from: number; text: string }
   /** The player's own body: food at work with seconds left, and heat from -1 to 1. */
-  | { t: 'me'; fx: [FxId, number][]; feel: number }
+  /** `air`: seconds left of a chest that holds `lung`. */
+  | { t: 'me'; fx: [FxId, number][]; feel: number; air: number; lung: number }
   /** The race this player is in. */
   | { t: 'run'; run: Run | null };
 

@@ -70,6 +70,18 @@ at(SKY.x + 14, SKY.h + 0.9, SKY.z + 9);
 at(SKY.x - 14, SKY.h + 0.9, SKY.z + 8);
 at(SKY.x, SKY.h + 0.9, SKY.z - 16.5);
 at(SKY.x + 24, SKY.h - 5, SKY.z);
+// Down in the sea: over the corals, in the weed and by the springs.
+const under = (x: number, z: number, dy = 1.3): void => at(x, rawHeight(x, z) + dy, z);
+under(72, 34);
+under(80, 18);
+under(90, 27);
+under(98, 12);
+under(28, 100);
+under(38, 109);
+under(48, 98);
+under(76, -27);
+under(88, -33);
+under(66, -8);
 export const FLAMES: readonly Vec[] = list;
 
 /** Flames for one step of the lantern, and what a flame and a step pay. */

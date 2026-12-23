@@ -2,7 +2,7 @@ import type { Note, Vec, WorldEvent } from '@starlight/sim';
 import { ZIP } from '../view/pops';
 import { hall, Music, type Place } from './music';
 import { StormSound, type Skies } from './storm';
-import { WaterSound, type Wash } from './water';
+import { DeepSound, WaterSound, type Wash } from './water';
 
 const PENTA = [0, 2, 4, 7, 9];
 const HORN = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
@@ -13,6 +13,9 @@ export class Sound {
   private ctx?: AudioContext;
   private music!: GainNode;
   private fx!: GainNode;
+  private ears!: BiquadFilterNode;
+  private deep!: GainNode;
+  private seabed?: DeepSound;
   private noise!: AudioBuffer;
   private seaGain!: GainNode;
   private windGain!: GainNode;
@@ -44,8 +47,13 @@ export class Sound {
     out.connect(c.destination);
     this.music = c.createGain();
     this.fx = c.createGain();
-    this.music.connect(out);
-    this.fx.connect(out);
+    // Under water all of it comes through here and loses its bright half.
+    this.ears = c.createBiquadFilter();
+    this.ears.type = 'lowpass';
+    this.ears.frequency.value = 20000;
+    this.ears.connect(out);
+    this.music.connect(this.ears);
+    this.fx.connect(this.ears);
     this.to = this.fx;
     const room = c.createConvolver();
     room.buffer = hall(c, 2.2);
@@ -56,7 +64,10 @@ export class Sound {
     };
     wet(this.music, 0.5);
     wet(this.fx, 0.1);
-    room.connect(out);
+    room.connect(this.ears);
+    // What sounds in the water itself stays clear.
+    this.deep = c.createGain();
+    this.deep.connect(out);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -95,6 +106,7 @@ export class Sound {
     this.tune = new Music(c, this.music, this.noise);
     this.water = new WaterSound(c, this.fx, this.noise);
     this.storm = new StormSound(c, this.fx, this.noise);
+    this.seabed = new DeepSound(c, this.deep, this.noise);
     this.volume(this.levels.music, this.levels.sound);
   }
   volume(music: number, sound: number): void {
@@ -102,6 +114,7 @@ export class Sound {
     if (!this.ctx) return;
     this.music.gain.value = music * 0.95;
     this.fx.gain.value = sound;
+    this.deep.gain.value = sound;
   }
 
   private tone(f: number, dur: number, vol: number, type: OscillatorType = 'sine', to = f, when = 0): void {
@@ -137,7 +150,7 @@ export class Sound {
   }
 
   /** `power`: how hard nearby machines work, 0..1; `warm`: how much of the year's warm half it is. */
-  frame(o: { ear: Vec; yaw: number; place: Place; seaside: number; height: number; power: number; speed: number; night: number; fire: number; cold: number; wash: Wash; skies: Skies; warm: number }): void {
+  frame(o: { ear: Vec; yaw: number; place: Place; seaside: number; height: number; power: number; speed: number; night: number; fire: number; cold: number; wash: Wash; breath: number | null; skies: Skies; warm: number }): void {
     const c = this.ctx;
     this.ear = o.ear;
     this.right = { x: -Math.cos(o.yaw), z: Math.sin(o.yaw) };
@@ -152,6 +165,9 @@ export class Sound {
     // Rain and storm silence everything that sings; in the cold the crickets are gone and few birds stay.
     if (Math.max(o.skies.rain, o.skies.snow, o.skies.gale - 0.3) < 0.15) this.life(t, o.place, o.night, o.warm);
     this.storm!.frame(o.skies);
+    const under = o.ear.y < 0;
+    this.ears.frequency.setTargetAtTime(under ? 620 : 20000, t, under ? 0.05 : 0.09);
+    this.seabed!.frame(under, o.breath);
     this.water!.frame(o.ear, this.right, o.wash);
     this.tune!.frame(o.place, o.night, o.speed);
   }
@@ -276,6 +292,18 @@ export class Sound {
       case 'smash': this.hiss(2600 * r, 0.22, 0.3 * v, 'bandpass', 900); this.tone(150, 0.12, 0.2 * v, 'triangle', 70); break;
       case 'break': this.hiss(1500, 0.3, 0.45 * v, 'bandpass', 300); this.tone(130 * r, 0.22, 0.35 * v, 'sawtooth', 50); break;
       case 'spoil': this.tone(260, 0.4, 0.15 * v, 'sawtooth', 110); break;
+      case 'dive':
+        this.hiss(900, 0.5, 0.3 * v, 'lowpass', 180);
+        this.seabed?.blow(12, v);
+        break;
+      case 'gasp':
+        this.seabed?.blow(22, v);
+        this.hiss(1900, 0.5, 0.16 * v, 'bandpass', 3400);
+        break;
+      case 'pearl':
+        for (const [i, n] of [0, 4, 7, 12, 16].entries()) this.tone(hz(24 + n), 0.9, 0.05 * v, 'sine', hz(24 + n), i * 0.075);
+        this.seabed?.blow(8, v);
+        break;
       case 'splash': this.hiss(1500, 0.5, 0.35 * v, 'lowpass', 300); break;
       case 'puff': this.tone(118 * r, 0.26, 0.24 * v, 'sawtooth', 62); if (e.hot) this.hiss(1300, 0.35, 0.3 * v, 'bandpass', 400); break;
       case 'eat': for (const [i, f] of (e.drink ? [520, 610, 700] : [240, 200, 230]).entries()) this.tone(f * r, 0.07, 0.12 * v, e.drink ? 'sine' : 'triangle', f * 0.8, i * 0.13); break;

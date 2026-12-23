@@ -3,6 +3,7 @@ import { BALL_STAND, glide, roll, wantsGlide, wantsRoll } from './air';
 import { cargoDef } from './cargo';
 import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } from './math';
 import type { Coat } from './coat';
+import { stepDive, type Dive } from './dive';
 import { legs, PUFFS, type FxId } from './food';
 import { fling, landing, stepHeld, type Grip } from './friends';
 import type { Haul } from './haul';
@@ -83,6 +84,7 @@ export interface Player {
   roll: boolean;
   curlAt: number;
   rollAt: number;
+  dive?: Dive;
 }
 export const PLAYER_KG = 12;
 /** Hardest push of the legs, N. */
@@ -126,6 +128,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     return;
   }
   if (stepHeld(w, p, dt)) return;
+  if (stepDive(w, p, dt)) return;
   const at = b.translation();
   const v = b.linvel();
   const inp = p.input;
@@ -275,7 +278,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (p.grounded) p.puffs = PUFFS;
   p.air = p.grounded ? 0 : p.air + dt;
   if (p.flown) landing(w, p);
-  if (at.y < -9) w.respawn(p);
+  if (at.y < -25) w.respawn(p);
 }
 
 /** Top of a quay, a deck or a raft right in front of a swimmer that it can pull itself onto; 0 when there is none. */
