@@ -41,6 +41,9 @@ def lin(h):
 
 
 class Shape:
+    # Below 1, round things get fewer sides: for small copies that nobody sees from close by.
+    fine = 1
+
     def __init__(self, name):
         self.name = name
         self.bm = bmesh.new()
@@ -85,6 +88,7 @@ class Shape:
 
     def cyl(self, at, r, h, surf, axis='y', seg=18, bevel=.012, r2=None, rot=(0, 0, 0)):
         t = bmesh.new()
+        seg = self.sides(seg)
         r2 = r if r2 is None else r2
         b = min(bevel, r * .4, r2 * .4, h * .4)
         prof = [(0, -h / 2), (r - b, -h / 2), (r, -h / 2 + b), (r2, h / 2 - b), (r2 - b, h / 2), (0, h / 2)]
@@ -101,8 +105,12 @@ class Shape:
         t.transform(Euler({'y': (0, 0, 0), 'z': (math.pi / 2, 0, 0), 'x': (0, 0, -math.pi / 2)}[axis]).to_matrix().to_4x4())
         return self._add(t, surf, at, rot, 0)
 
+    def sides(self, n):
+        return n if self.fine >= 1 else max(min(n, 6), round(n * self.fine))
+
     def ball(self, at, r, surf, scale=(1, 1, 1), seg=18, rot=(0, 0, 0)):
         t = bmesh.new()
+        seg = self.sides(seg)
         bmesh.ops.create_uvsphere(t, u_segments=seg, v_segments=max(6, seg * 2 // 3), radius=r)
         t.transform(Matrix.Diagonal((*scale, 1)) @ Euler((-math.pi / 2, 0, 0)).to_matrix().to_4x4())
         return self._add(t, surf, at, rot, 0)
@@ -389,6 +397,7 @@ class Shape:
     def torus(self, at, r, thick, surf, axis='y', seg=24, ring=8, arc=1.0, rot=(0, 0, 0)):
         t = bmesh.new()
         rows = []
+        seg, ring = self.sides(seg), self.sides(ring)
         n = seg if arc >= 1 else int(seg * arc) + 1
         for i in range(n):
             a = i / seg * math.tau
@@ -409,6 +418,7 @@ class Shape:
     def lathe(self, at, prof, surf, seg=24, rib=0, rot=(0, 0, 0)):
         """prof: (radius, height) from bottom to top. rib: paper lantern folds."""
         t = bmesh.new()
+        seg = self.sides(seg)
         rows = []
         for r, y in prof:
             if r < 1e-4:

@@ -9,7 +9,7 @@ import { Hud } from '../ui/hud';
 import { pausePanel, startMenu } from '../ui/menu';
 import { bagPanel } from '../ui/bag';
 import { owns } from '../ui/hats';
-import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, reactorPanel, type PanelHost } from '../ui/panels';
+import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, reactorPanel, turnTo, type PanelHost } from '../ui/panels';
 import { plansPanel } from '../ui/plans';
 import { skyBox } from '../ui/sky';
 import { stallPanel } from '../ui/stall';
@@ -501,6 +501,10 @@ export class App {
     if (hit?.t === 'part' && hit.part.kind === 'stall') return this.open('stall', hit.con.id, hit.part.id);
     if (hit?.t === 'building') {
       if (hit.b.kind === 'board') return this.open('orders');
+      if (hit.b.kind === 'photowall') {
+        turnTo('lens');
+        return this.open('orders');
+      }
       if (hit.b.kind === 'stall') return this.open('bag');
       if (hit.b.kind === 'bench') return this.open('bench');
       if (hit.b.kind === 'portal') {

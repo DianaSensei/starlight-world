@@ -88,6 +88,7 @@ Bấm O (trên điện thoại chạm hình máy ảnh) để đưa máy lên ng
 - **Ai cũng nhìn vào máy**: đậu đứng yên trong vòng 9 m quay mặt về ống kính trên màn hình người chụp. Bạn bè thấy người chụp giơ máy lên và thấy ánh đèn nháy.
 - **Săn cảnh**: 13 phát hiện ở trang Ảnh của Sổ khám phá. Khung ngắm đổi vàng khi trong hình có thứ phố chưa từng chụp, nhưng không nói đó là gì; chụp rồi thì hiện tên. Vật phải nằm trong khung, đủ to và không bị che. Trang web tự xét điều này vì phần lớn thú hoang chỉ có ở phía máy khách, còn luật chỉ từ chối điều không thể có, như chụp trăng giữa trưa.
 - **Album** là một tab trong Sổ đơn. Ảnh nằm trong trình duyệt (IndexedDB), không gửi đi đâu, giữ 80 tấm, lưu về máy được.
+- **Tường ảnh** ở phía nam Chợ Đêm: 12 khung, mỗi khung là một cảnh nhỏ dựng bằng model của game chứ không phải ảnh thật, nên không phải gửi ảnh của ai cho ai. Cả phố chụp được cảnh nào thì khung đó hiện ra, nhãn ghi tên người chụp đầu tiên. Khung trống thì nhãn cho gợi ý. Bấm E mở trang Ảnh. Đủ 12 khung thì nhận được Mũ nồi. Vẽ ở `view/wall.ts`, model ở `tools/art/wall.py`.
 
 ## Đua vòng, sao rơi, mũ
 

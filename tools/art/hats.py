@@ -253,6 +253,15 @@ def fx_hoop(s):
 
 
 @model
+def h_beret(s):
+    """For whoever has pictures of everything: a flat cap worn askew, with a stalk."""
+    s.torus((0, .232, 0), .222, .024, 'dark', 'y', 36, 8)
+    s.lathe((-.03, .235, 0), [(.225, 0), (.3, .045), (.335, .105), (.315, .165), (.235, .222), (.11, .25), (0, .254)], 'red', 36, 0, (0, 0, .13))
+    s.rod((-.062, .48, 0), (-.085, .55, 0), .015, 'dark', 8)
+    s.ball((-.085, .55, 0), .021, 'dark', seg=10)
+
+
+@model
 def b_camera(s):
     # Held in both hands in front of the face; the lens looks along +z.
     s.box((0, 0, 0), (.3, .19, .11), 'tile', .024)

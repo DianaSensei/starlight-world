@@ -30,6 +30,7 @@ import { CritterView } from './critters';
 import { dotAhead, drawAim, drawBelow, drawPings, drawPlaces, layPlaces, type Pinged } from './places';
 import { Pops, ZIP } from './pops';
 import { ReefView } from './reef';
+import { WallView } from './wall';
 import { WreckView } from './wreck';
 import { rod, TownView } from './town';
 
@@ -101,6 +102,7 @@ export class WorldView {
   private readonly reef: ReefView;
   private readonly wreck = new WreckView();
   private readonly star = new StarView();
+  private readonly wall = new WallView();
   private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number; turn: number }>();
   private readonly spots: LampSpot[] = [];
   private readonly cover: Cover;
@@ -116,7 +118,7 @@ export class WorldView {
     this.shoppers = new Shoppers(terrain);
     this.ropes = new RopeView(terrain);
     this.ambient = new Ambient(terrain);
-    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp';
+    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp';
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
     this.reef = new ReefView(terrain);
     this.town.still(this.still, () => {
@@ -175,6 +177,7 @@ export class WorldView {
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.wreck.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, seasons.weather.rain < 0.3 && seasons.weather.gale < 0.6, spots, this.wake);
+    this.wall.draw(dyn, fx, m.town ?? undefined, eye, dt, time, stage.sky.state.night, spots);
     drawColumn(dyn, eye, time);
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);

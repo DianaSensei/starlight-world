@@ -9,12 +9,12 @@ export function journalBox(t: TownState): HTMLElement[] {
     el(`div.tally${have >= all ? '.full' : ''}`, icon(pic), el('div', el('div.line', el('span', name), el('b.num', `${have}/${all}`)), el('div.filled', el('i', { style: { width: `${(100 * Math.min(have, all)) / all}%` } }))));
   const card = (f: (typeof FINDS)[number]): HTMLElement => {
     const got = t.found.includes(f.id);
-    return el(`div.card.know${got ? '' : '.dim'}`, icon(f.icon), el('div', el('h3', got ? f.name : 'Chưa ai biết', !got && f.two && el('span.rule', 'Cần hai đậu')), el('p', got ? f.text : f.hint)));
+    return el(`div.card.know${got ? '' : '.dim'}`, icon(f.icon), el('div', el('h3', got ? f.name : 'Chưa ai biết', !got && f.two && el('span.rule', 'Cần hai đậu')), el('p', got ? f.text : f.hint), got && t.taken[f.id] && el('p.soft', `${t.taken[f.id]} chụp tấm đầu tiên`)));
   };
   const pages = (Object.keys(PAGES) as (keyof typeof PAGES)[]).map((k) => {
     // What is known comes first: a book fills up from the front.
     const all = FINDS.filter((f) => f.of === k).sort((a, b) => Number(t.found.includes(b.id)) - Number(t.found.includes(a.id)));
-    return el('div.list', el('h3', `${PAGES[k]} ${all.filter((f) => t.found.includes(f.id)).length}/${all.length}`), el('div.knows', ...all.map(card)));
+    return el('div.list', { 'data-page': k }, el('h3', `${PAGES[k]} ${all.filter((f) => t.found.includes(f.id)).length}/${all.length}`), el('div.knows', ...all.map(card)));
   });
   const met = FOLKS.filter((f) => t.bonds[f.name]).length;
   return [
