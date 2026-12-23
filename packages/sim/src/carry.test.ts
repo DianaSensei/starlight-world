@@ -2,7 +2,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
 import { Bot } from './bots';
 import { Game } from './game';
-import { dist, makeRng, v3 } from './math';
+import { dist, makeRng, rotate, v3, type Vec } from './math';
+import type { Player } from './players';
 import { find, makeWorld } from './testkit';
 
 /** Runs a bean with a crate in its hands and returns its top speed and height above the yard. */
@@ -87,3 +88,57 @@ test('goods in a clamp stay put at flying speed', async () => {
   expect(fast).toBeGreaterThan(8);
   expect(slip).toBeLessThan(0.02);
 }, 30000);
+
+async function yard(): Promise<{ g: Game; p: Player; hold: (at?: Vec) => number }> {
+  await makeWorld();
+  const g = new Game(RAPIER);
+  g.sandbox = true;
+  const p = g.world.addPlayer(1, 'Đậu', 1);
+  p.body.setTranslation(v3(-72, 3.7, 44), true);
+  const hold = (at = v3(-72, 3.3, 43.1)): number => {
+    const it = g.world.spawnItem('crate', at);
+    for (let i = 0; i < 20; i++) g.tick();
+    g.command(1, { c: 'grab', item: it.id });
+    for (let i = 0; i < 50; i++) g.tick();
+    return it.id;
+  };
+  return { g, p, hold };
+}
+
+test('goods stay in the hands of a bean that runs while looking at its feet', async () => {
+  const { g, p, hold } = await yard();
+  p.input.yaw = Math.PI;
+  const id = hold();
+  Object.assign(p.input, { mz: -1, run: true, pitch: -1.2 });
+  for (let i = 0; i < 150; i++) g.tick();
+  expect(p.carry).toBe(id);
+  expect(p.body.translation().z).toBeLessThan(31);
+});
+
+test('goods are fetched from as far as the hands can point', async () => {
+  const { p, hold } = await yard();
+  p.input.yaw = Math.PI;
+  expect(hold(v3(-72, 3.3, 40.6))).toBe(p.carry);
+});
+
+test('goods go exactly where they are set down, upright, also on top of each other', async () => {
+  const { g, p, hold } = await yard();
+  p.input.yaw = Math.PI;
+  const spots = [v3(-71.2, 3.21, 42.8), v3(-71.2, 3.64, 42.8)];
+  const ids = spots.map((at) => {
+    const id = hold();
+    g.command(1, { c: 'drop', at });
+    for (let i = 0; i < 90; i++) g.tick();
+    expect(p.carry).toBe(0);
+    return id;
+  });
+  ids.forEach((id, i) => {
+    expect(dist(g.world.itemPos(id), spots[i])).toBeLessThan(0.07);
+    expect(rotate(g.world.itemRot(id), v3(0, 1, 0)).y).toBeGreaterThan(0.99);
+  });
+  // Out of reach means simply letting go.
+  const id = hold();
+  g.command(1, { c: 'drop', at: v3(-60, 3.2, 30) });
+  expect(p.carry).toBe(0);
+  expect(dist(g.world.itemPos(id), p.body.translation())).toBeLessThan(1.2);
+});

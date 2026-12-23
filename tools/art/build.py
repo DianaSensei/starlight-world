@@ -14,6 +14,7 @@ import goods  # noqa: E402
 import hats  # noqa: E402
 import kit  # noqa: E402
 import models  # noqa: E402
+import places  # noqa: E402
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 opt = lambda n: args[args.index(n) + 1] if n in args else None  # noqa: E731
@@ -33,7 +34,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods are drawn for icons alone.
-todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
 for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue

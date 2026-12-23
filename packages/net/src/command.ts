@@ -20,6 +20,11 @@ const goods: Check = (v) => {
   }
   return out;
 };
+const place: Check = (v) => {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const { x, y, z } = v as Record<string, unknown>;
+  return [x, y, z].every((k) => typeof k === 'number' && Math.abs(k) < 1000) ? { x, y, z } : undefined;
+};
 const optional = (c: Check): Check => Object.assign((v: unknown) => c(v), { optional: true });
 
 const at = { con: id, part: id };
@@ -35,7 +40,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   use: at,
   pack: { ...at, mat: oneOf('heatpack', 'coldpack') },
   grab: { item: id },
-  drop: {},
+  drop: { at: optional(place) },
   throw: {},
   lift: { who: id },
   treat: { who: id, mat },

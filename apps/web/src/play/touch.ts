@@ -66,10 +66,10 @@ export class Touch {
   }
 
   /** `press` runs at once and returns what to do when the thumb lifts. */
-  private button(key: string, name: string, press: () => (() => void) | void, cls = ''): HTMLElement {
+  private button(key: string, name: string, press: (e: PointerEvent) => (() => void) | void, cls = ''): HTMLElement {
     return el(`button${cls}`, { onpointerdown: (e: PointerEvent) => {
       e.preventDefault();
-      const end = press();
+      const end = press(e);
       const t = performance.now();
       if (end) this.down.set(e.pointerId, () => void setTimeout(end, Math.max(0, TAP - (performance.now() - t))));
     } }, key && kbd(key), name);
@@ -77,7 +77,9 @@ export class Touch {
   private forKey(key: string, name: string, cls: string): HTMLElement[] {
     const { keys } = this;
     if (key === 'Lăn chuột') return [this.button('', 'Nâng', () => void (keys.wheel -= 1)), this.button('', 'Hạ', () => void (keys.wheel += 1))];
-    if (key === 'Chuột trái' || key === 'Giữ chuột trái') return [this.button('', name, () => {
+    if (key === 'Chuột trái' || key === 'Giữ chuột trái') return [this.button('', name, (e) => {
+      // The same thumb goes on aiming while it holds the button.
+      if (key === 'Giữ chuột trái') this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
       keys.left = true;
       keys.onLeft();
       return () => (keys.left = false);

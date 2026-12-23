@@ -85,7 +85,7 @@ kPap=step(.84,vS.x)*step(.3,vS.z);float kv=smoothstep(-.34,.3,vL.y);kPap*=1.-kv;
 ${this.detail ? detail : ''}
 vec3 hot=vF.x<.5?mix(vec3(.05,.55,.35),vec3(1.,.72,.1),vF.x*2.):mix(vec3(1.,.72,.1),vec3(1.,.08,.05),min(1.,vF.x*2.-1.));
 surfaceAlbedo=mix(surfaceAlbedo,hot,vF.x>0.?.78:0.);
-surfaceAlbedo=mix(surfaceAlbedo,vec3(1.),vF.y*.5);`,
+surfaceAlbedo=mix(surfaceAlbedo,vec3(1.),max(vF.y,0.)*.5);`,
       ...(this.detail
         ? {
             CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
@@ -100,7 +100,8 @@ vec3 kc=vK*mix(vec3(1.),vP.rgb,vS.w);
 float face=clamp(dot(viewDirectionW,normalW),0.,1.);finalEmissive+=kc*vS.z*vP.w*kitEnv.x*(vS.x>.8?mix(.55,1.25,face*face)*(1.-.45*kPap):1.);
 float rim=pow(1.-face,3.);finalEmissive+=surfaceAlbedo*airMid.rgb*rim*.55*clamp(normalW.y*.5+.6,0.,1.);
 if(vF.x>0.)finalEmissive+=mix(vec3(0.),vec3(.8,.1,.03),clamp(vF.x*1.6-.8,0.,1.))*(.6+.4*sin(kitEnv.y*7.));
-finalEmissive+=vec3(vF.y*.25);`,
+// Below zero: chosen, lit warmly around its edges.
+finalEmissive+=vF.y>0.?vec3(vF.y*.25):vec3(1.,.62,.2)*-vF.y*(.12+1.5*(1.-face)*(1.-face));`,
     };
   }
 }

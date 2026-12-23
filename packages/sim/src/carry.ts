@@ -1,0 +1,112 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { cargoDef } from './cargo';
+import { add, clamp, cross, dist, len, lerp, rotate, scale, sub, v3, yawOf, type Vec } from './math';
+import type { Player } from './players';
+import type { World } from './world';
+
+/** Furthest goods in hand turn ahead of where they are, radians. */
+const SWING = 0.9;
+/** Goods this far from where the hands want them slip away, metres. */
+const SLIP = 2.2;
+/** Hands reach further than that for a moment after they took hold. */
+const FETCH = 0.8;
+/** Furthest from the bean that goods are set down, metres. */
+export const PUT_REACH = 2;
+/** Time allowed to set something down, s. */
+const PUT_TIME = 0.75;
+
+/** How fast something flies out of the hands, m/s. */
+export const throwSpeed = (kg: number): number => Math.min(9, 95 / kg + 2.5);
+export const LOB = 0.35;
+/** Direction of a throw: a little above where the bean looks. */
+export function throwDir(yaw: number, pitch: number, lob = LOB): Vec {
+  const up = Math.min(1.2, pitch + lob);
+  return v3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
+}
+
+/** Turns goods upright and square with the bean, so they sit neatly in its hands and stack well. */
+function square(body: RAPIER.RigidBody, face: number): void {
+  const q = body.rotation();
+  const up = rotate(q, v3(0, 1, 0));
+  const tip = cross(up, v3(0, 1, 0));
+  const s = len(tip);
+  const lean = Math.atan2(s, up.y);
+  const axis = s > 1e-3 ? scale(tip, 1 / s) : up.y < 0 ? rotate(q, v3(1, 0, 0)) : v3();
+  const quarter = Math.PI / 2;
+  const off = face - yawOf(q);
+  const turn = Math.abs(up.y) > 0.4 ? off - Math.round(off / quarter) * quarter : 0;
+  const want = v3(axis.x * lean * 11, axis.y * lean * 11 + turn * 11, axis.z * lean * 11);
+  const l = len(want);
+  const k = l > 9 ? 9 / l : 1;
+  const v = body.angvel();
+  body.setAngvel(v3(lerp(v.x, want.x * k, 0.35), lerp(v.y, want.y * k, 0.35), lerp(v.z, want.z * k, 0.35)), true);
+}
+
+/** Starts to set goods down on a spot; the hands do the rest. False when it is out of reach. */
+export function putAt(w: World, p: Player, at: Vec): boolean {
+  if (!p.carry || dist(p.body.translation(), at) > PUT_REACH + 0.5) return false;
+  p.put = { at: { ...at }, until: w.time + PUT_TIME };
+  return true;
+}
+
+/** Pulls carried goods towards the hands, or to the spot they are being set down on, with a limited force, so heavy or stuck things lag behind. */
+export function stepCarry(w: World, p: Player, dt: number): void {
+  if (!p.carry) return;
+  const it = w.items.get(p.carry);
+  const body = w.itemBody(p.carry);
+  if (!it || !body || it.held !== p.id || p.seat) return w.letGo(p);
+  const me = p.body.translation();
+  const c = body.translation();
+  const pv = p.body.linvel();
+  const ground = (p.floor !== null ? w.phys.getRigidBody(p.floor)?.linvel() : undefined) ?? v3();
+  let goal: Vec;
+  if (p.put) {
+    // The spot rides along with a moving floor.
+    const at = (p.put.at = add(p.put.at, scale(ground, dt)));
+    // Across first, then down, so it clears the rim of a cart.
+    goal = v3(at.x, at.y + clamp((Math.hypot(at.x - c.x, at.z - c.z) - 0.06) * 1.3, 0, 0.4), at.z);
+    if (dist(at, c) < 0.045 || w.time > p.put.until) {
+      body.setLinvel(v3(ground.x, ground.y, ground.z), true);
+      body.setAngvel(v3(), true);
+      w.emit({ t: 'drop', at: { ...c } });
+      return w.letGo(p);
+    }
+  } else {
+    const look = v3(Math.sin(p.input.yaw) * Math.cos(p.input.pitch), Math.sin(p.input.pitch), Math.cos(p.input.yaw) * Math.cos(p.input.pitch));
+    // Looking down lowers the goods, but on the move they stay clear of the ground.
+    const low = lerp(-0.75, -0.05, clamp(Math.hypot(pv.x - ground.x, pv.z - ground.z) - 0.3, 0, 1));
+    const reach = v3(look.x, clamp(look.y, low, 0.9), look.z);
+    // Goods behind the bean swing around it instead of straight through.
+    const yaw = Math.atan2(reach.x, reach.z);
+    const now = Math.atan2(c.x - me.x, c.z - me.z);
+    const turn = Math.atan2(Math.sin(yaw - now), Math.cos(yaw - now));
+    const aim = Math.abs(turn) > SWING ? now + Math.sign(turn) * SWING : yaw;
+    const out = Math.abs(turn) > SWING ? 0.9 : 0.78;
+    goal = add(me, v3(Math.sin(aim) * out, 0.15 + reach.y * 1.15, Math.cos(aim) * out));
+  }
+  const d = sub(goal, c);
+  if (len(d) > (w.time - p.since < FETCH ? 5 : SLIP)) {
+    w.emit({ t: 'drop', at: { ...c } });
+    return w.letGo(p);
+  }
+  const m = body.mass();
+  const v = body.linvel();
+  const wantV = add(scale(d, 12), p.put ? ground : pv);
+  const dv = sub(wantV, v);
+  const maxDv = 60 * dt;
+  const l = len(dv);
+  // Nobody lifts or drives the floor they stand on by pulling at it.
+  const imp = scale(l > maxDv ? scale(dv, maxDv / l) : dv, touches(w, p) ? m * 0.12 : m);
+  imp.y += m * 9.81 * dt;
+  body.applyImpulse(imp, true);
+  if (cargoDef(it.kind).shape !== 'ball') return square(body, p.input.yaw);
+  const av = body.angvel();
+  body.setAngvel(v3(av.x * 0.8, av.y * 0.8, av.z * 0.8), true);
+}
+/** True while the goods in hand press against what the bean stands on. */
+function touches(w: World, p: Player): boolean {
+  const col = w.itemCollider(p.carry);
+  let hit = false;
+  if (col && p.floor !== null) w.phys.contactPairsWith(col, (o) => (hit ||= o.parent()?.handle === p.floor));
+  return hit;
+}

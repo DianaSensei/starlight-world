@@ -136,7 +136,7 @@ export class Batch {
     this.paint = g(this.paint);
     this.fx = g(this.fx);
   }
-  /** `lit` scales the glow, `heat` tints by load (0..1), `flash` whitens. */
+  /** `lit` scales the glow, `heat` tints by load (0..1), `flash` whitens, or below zero lights the edges of what is chosen. */
   add(p: Vec, q: Quat, sx = 1, sy = sx, sz = sx, paint = 0, lit = 1, heat = 0, flash = 0): void {
     if (this.held && !this.sorting) return void this.held.push({ p, q, sx, sy, sz, paint, lit });
     if (this.sight && !this.sight.sees(p, this.reach * Math.max(sx, sy, sz), this.cast, this.far)) return;

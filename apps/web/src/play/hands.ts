@@ -4,8 +4,10 @@ import {
   type Blueprint, type CargoKind, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
+import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
+import { flight, landing, type Landing } from './carry';
 import { pick, reachAround, taken, type Hit } from './pick';
 
 /** What the brush leaves behind. */
@@ -23,6 +25,7 @@ const OUT = new Set<PartKind>(['hinge', 'rotor', 'piston', 'clamp', 'drill', 'ey
 /** Parts whose direction matters enough to draw an arrow. */
 const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot']);
 const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
+const THROW: [string, string] = ['Giữ chuột trái', 'Ngắm rồi ném'];
 const BUILD_REACH = 9;
 const USE_REACH = 3.4;
 
@@ -32,6 +35,11 @@ export class Hands {
   tip: Tip | null = null;
   ghosts: Ghost[] = [];
   arrow: { p: Vec; d: Vec } | null = null;
+  /** Where the goods in hand would be set down, or the path of a throw while the button is held. */
+  land: Landing | null = null;
+  arc: Vec[] = [];
+  winding = false;
+  private setLabel = 'Đặt xuống';
   wireFrom: { con: number; part: number } | null = null;
   /** -1 uses each part's own colour. */
   paint = -1;
@@ -74,6 +82,11 @@ export class Hands {
     return true;
   }
 
+  private get strong(): boolean {
+    return this.m.me.fx.some(([k]) => k === 'strong');
+  }
+  /** Own speed over the ground, which a throw takes along. */
+  own = v3();
   private get me(): Vec {
     return this.m.players.get(this.m.you)?.track.p ?? v3();
   }
@@ -86,10 +99,12 @@ export class Hands {
     const you = m.players.get(m.you);
     this.ghosts = [];
     this.arrow = null;
+    this.land = null;
+    this.arc = [];
     this.cmd = null;
     this.tip = null;
     this.hit = null;
-    if (!you || you.seated) return;
+    if (!you || you.seated) return void (this.winding = false);
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
     this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined });
     if (tool.t === 'part') this.aimPart(tool.kind);
@@ -329,8 +344,9 @@ export class Hands {
       return;
     }
     if (you.lifting) {
-      this.tip = { title: 'Đang nhấc bạn', lines: ['Nhìn cao thì ném xa hơn.'], keys: [['E', 'Đặt xuống'], ['Chuột trái', 'Ném']] };
+      this.tip = { title: 'Đang nhấc bạn', lines: ['Nhìn cao thì ném xa hơn.'], keys: [['E', 'Đặt xuống'], THROW] };
       this.cmd = { c: 'drop' };
+      if (this.winding) this.arc = flight(m, this.terrain, v3(this.me.x, this.me.y + 1, this.me.z), this.own, this.eye.yaw, this.eye.pitch, 'friend', this.strong);
       if (hit?.t === 'part' && hit.part.kind === 'seat') {
         this.tip.keys[0] = ['E', 'Đặt vào ghế'];
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
@@ -357,14 +373,29 @@ export class Hands {
     if (carry) {
       const it = m.items.get(carry);
       const name = it?.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}` : it ? cargoDef(it.kind as CargoKind).name : 'Hàng';
-      this.tip = { title: name, lines: [], keys: [['E', 'Đặt xuống'], ['Chuột trái', 'Ném']] };
+      this.tip = { title: name, lines: [], keys: [['E', 'Đặt xuống'], THROW] };
       if (hit?.t === 'part' && hit.part.kind === 'icebox') {
         this.tip = { title: 'Thùng giữ nhiệt', lines: [`Cất ${name.toLowerCase()} vào thùng`], keys: [['E', 'Cất vào']] };
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
       } else if (it?.load && hit?.t === 'part' && hit.part.kind === 'stall') {
         this.tip = { title: 'Quầy hàng', lines: [`${name}, ${it.load.n} phần`], keys: [['E', 'Xếp lên quầy']] };
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
-      } else this.cmd = { c: 'drop' };
+      } else {
+        this.cmd = { c: 'drop' };
+        if (!it) return;
+        if (this.winding) {
+          // The label stays, or the button under a thumb would be made anew.
+          this.tip.keys[0] = ['E', this.setLabel];
+          this.arc = flight(m, this.terrain, it.track.p, this.own, this.eye.yaw, this.eye.pitch, it, this.strong);
+          return;
+        }
+        this.land = landing(m, this.terrain, this.me, this.eye.yaw, hit, it);
+        if (!this.land) return;
+        this.cmd = { c: 'drop', at: this.land.at };
+        this.setLabel = this.land.home ? 'Giao hàng' : 'Đặt xuống';
+        this.tip.keys[0] = ['E', this.setLabel];
+        if (!isCritter(it.kind) && it.kind !== 'star') this.ghosts.push({ model: `c_${it.kind}`, p: this.land.at, q: this.land.q, ok: true, paint: it.load ? lookOf(it.load.mat)[1] : 0 });
+      }
       return;
     }
     if (!hit) return;
@@ -381,7 +412,7 @@ export class Hands {
         this.cmd = { c: 'grab', item: hit.id };
         return;
       }
-      const heavy = d.kg > (m.me.fx.some(([k]) => k === 'strong') ? LIFT_STRONG : LIFT_LIMIT);
+      const heavy = d.kg > (this.strong ? LIFT_STRONG : LIFT_LIMIT);
       const keys: [string, string][] = heavy ? [] : [['E', 'Ôm']];
       const lines = [`${d.kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
       if (it.load) keys.push(['G', 'Mở thùng, cất vào túi']);
@@ -498,6 +529,10 @@ export class Hands {
   }
   /** Right button. Returns true when it only cancelled something. */
   clickRight(): boolean {
+    if (this.winding) {
+      this.winding = false;
+      return true;
+    }
     if (this.tool.t === 'wire' && this.wireFrom) {
       this.wireFrom = null;
       return true;

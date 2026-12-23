@@ -44,6 +44,9 @@ export interface Player {
   /** Moving body underfoot, by handle. */
   floor: number | null;
   carry: number;
+  /** When it took hold of that, and the spot it is setting it down on. */
+  since: number;
+  put?: { at: Vec; until: number };
   /** Friend held overhead, and what holds this bean itself. */
   lift: number;
   by?: Grip;
@@ -82,8 +85,6 @@ const SLOW = 2.2;
 const JUMP = 7.4;
 /** Highest ledge a bean walks up without jumping, metres. */
 const STEP_UP = 0.56;
-/** Furthest goods in hand turn ahead of where they are, radians. */
-const SWING = 0.9;
 
 export function spawnPlayer(w: World, id: number, name: string, color: number, at: Vec): Player {
   const { R, phys } = w;
@@ -92,7 +93,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false, glide: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false, glide: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -269,45 +270,4 @@ function push(w: World, p: Player, dir: Vec, v: Vec, impulse: number): Vec {
   // Walks up to it, then goes only as fast as it does.
   const top = Math.max(0, fast(body.linvel())) + Math.max(0, hit.time_of_impact - 0.2) * 12;
   return mine > top ? add(v, scale(dir, top - mine)) : v;
-}
-
-/** Pulls carried goods towards the hands with a limited force, so heavy or stuck things lag behind. */
-export function stepCarry(w: World, p: Player, dt: number): void {
-  if (!p.carry) return;
-  const it = w.items.get(p.carry);
-  const body = w.itemBody(p.carry);
-  if (!it || !body || it.held !== p.id || p.seat) return w.letGo(p);
-  const look = v3(Math.sin(p.input.yaw) * Math.cos(p.input.pitch), Math.sin(p.input.pitch), Math.cos(p.input.yaw) * Math.cos(p.input.pitch));
-  const reach = v3(look.x, clamp(look.y, -0.75, 0.9), look.z);
-  const me = p.body.translation();
-  const c = body.translation();
-  // Goods behind the bean swing around it instead of straight through.
-  const yaw = Math.atan2(reach.x, reach.z);
-  const now = Math.atan2(c.x - me.x, c.z - me.z);
-  const turn = Math.atan2(Math.sin(yaw - now), Math.cos(yaw - now));
-  const aim = Math.abs(turn) > SWING ? now + Math.sign(turn) * SWING : yaw;
-  const out = Math.abs(turn) > SWING ? 0.9 : 0.78;
-  const goal = add(me, v3(Math.sin(aim) * out, 0.15 + reach.y * 1.15, Math.cos(aim) * out));
-  const d = sub(goal, c);
-  if (len(d) > 2.2) return w.letGo(p);
-  const m = body.mass();
-  const v = body.linvel();
-  const pv = p.body.linvel();
-  const wantV = add(scale(d, 12), pv);
-  const dv = sub(wantV, v);
-  const maxDv = 60 * dt;
-  const l = len(dv);
-  // Nobody lifts or drives the floor they stand on by pulling at it.
-  const imp = scale(l > maxDv ? scale(dv, maxDv / l) : dv, touches(w, p) ? m * 0.12 : m);
-  imp.y += m * 9.81 * dt;
-  body.applyImpulse(imp, true);
-  const av = body.angvel();
-  body.setAngvel(v3(av.x * 0.8, av.y * 0.8, av.z * 0.8), true);
-}
-/** True while the goods in hand press against what the bean stands on. */
-function touches(w: World, p: Player): boolean {
-  const col = w.itemCollider(p.carry);
-  let hit = false;
-  if (col && p.floor !== null) w.phys.contactPairsWith(col, (o) => (hit ||= o.parent()?.handle === p.floor));
-  return hit;
 }

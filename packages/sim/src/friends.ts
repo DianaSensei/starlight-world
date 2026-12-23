@@ -4,6 +4,7 @@ import type { Game } from './game';
 import { CELL, DIRS } from './grid';
 import { cargoDef } from './cargo';
 import { add, addScaled, scale, v3, type Vec } from './math';
+import { throwDir } from './carry';
 import { MATS, type MatId } from './materials';
 import { PLAYER_KG, type Player } from './players';
 import type { World } from './world';
@@ -84,20 +85,19 @@ export function free(w: World, b: Player, vel?: Vec, thrown?: string): void {
     w.emit({ t: 'toss', at });
   }
 }
+export const LOB_FRIEND = 0.45;
 /** Lets go of the friend overhead: down in front, or thrown where the bean looks. */
 export function putDown(w: World, a: Player, hard: boolean): void {
   const b = w.players.get(a.lift);
   if (!b) return;
-  const { yaw, pitch } = a.input;
   const v = a.body.linvel();
   if (!hard) {
     const c = a.body.translation();
     b.body.setTranslation(v3(c.x + Math.sin(a.face) * 0.62, c.y + 0.35, c.z + Math.cos(a.face) * 0.62), true);
     return free(w, b, v3(v.x, 0, v.z));
   }
-  const speed = a.fx.strong ? 13 : 9;
-  const up = Math.min(1.2, pitch + 0.45);
-  free(w, b, v3(v.x + Math.sin(yaw) * Math.cos(up) * speed, Math.max(0, v.y * 0.5) + Math.sin(up) * speed, v.z + Math.cos(yaw) * Math.cos(up) * speed), a.name);
+  const f = scale(throwDir(a.input.yaw, a.input.pitch, LOB_FRIEND), a.fx.strong ? 13 : 9);
+  free(w, b, v3(v.x + f.x, Math.max(0, v.y * 0.5) + f.y, v.z + f.z), a.name);
 }
 
 /** Moves a bean that something holds. False once it is on its own feet again. */
