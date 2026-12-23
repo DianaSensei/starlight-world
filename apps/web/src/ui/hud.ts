@@ -3,10 +3,10 @@ import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ConView, Mirror } from '@starlight/net';
 import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PEOPLE, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
-import { partPose } from '../view/machines';
 import { loadUsed, saveUsed } from '../play/store';
 import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
+import { Gauge } from './gauge';
 import { eventTags, RaceBox } from './race';
 
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyH', 'H', 'Trợ giúp']] as const;
@@ -26,16 +26,6 @@ const BY_SEA = new Set(['boat', 'cream']);
 /** What can be done with nearly every part in hand: said only until it has been done a few times. */
 const ROUTINE = new Set(['Đặt', 'Cả dãy', 'Tháo', 'Xoay', 'Đổi hướng', 'Nâng, hạ', 'Cả hai bên', 'Chỉ một bên', 'Soi lực', 'Tắt soi lực', 'Thôi']);
 const ENOUGH = 4;
-
-/** What the driver should know most right now. */
-function hint(c: ConView, touch: boolean): string {
-  if (c.served < 0.95 && c.demand > 5) return `Thiếu điện, chỉ đủ ${Math.round(c.served * 100)}%`;
-  const props = c.parts.filter((p) => p.kind === 'prop');
-  const other = c.parts.some((p) => p.kind === 'motor' || p.kind === 'fan' || p.kind === 'rocket');
-  if (props.length && !other && props.every((p) => partPose(c, p).p.y > 0.1)) return 'Chân vịt chưa chạm nước nên chưa đẩy được. Dựng thuyền ngay trên mặt nước.';
-  if (touch) return 'Cần trái để lái, giữ Lên hoặc Xuống để bay, kích máy';
-  return 'W A S D lái, Space lên hoặc kích, C xuống, E rời ghế';
-}
 
 /** Everything drawn over the picture while playing. */
 export class Hud {
@@ -77,7 +67,8 @@ export class Hud {
   private find: HTMLElement | undefined;
   private findT = 0;
   private calm = 0;
-  private readonly gauge = el('div.gauge', { hidden: true });
+  private readonly gauge = new Gauge();
+  private seated = 0;
   private readonly tags = el('div.tags');
   private readonly pool: HTMLElement[] = [];
   private pays: { p: Vec; xu: number; t: number }[] = [];
@@ -87,15 +78,13 @@ export class Hud {
   private barKey = '';
   private orderKey = '';
   private coachKey = '';
-  private readonly g = { title: el('b'), speed: el('span.big.num'), alt: el('span.num'), power: el('span.num'), fill: el('i'), help: el('div.soft', { style: { fontSize: '13px' } }) };
 
   constructor() {
     this.orders.append(this.coachBox, this.orderList);
-    this.gauge.append(el('div.line', this.g.title, this.g.alt), el('div', this.g.speed, el('span.soft', ' km/h')), el('div.meter', this.g.fill), el('div.line', this.g.power), this.g.help);
     const status = el('div.status',
       el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.check.root, this.race.root, this.toasts, this.banners, this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge.root, this.check.root, this.race.root, this.toasts, this.banners, this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -117,13 +106,13 @@ export class Hud {
   }
   knows(what: string): void {
     const n = this.used[what] ?? 0;
-    if (n >= ENOUGH) return;
+    if (n > ENOUGH) return;
     this.used = { ...this.used, [what]: n + 1 };
     saveUsed(this.used);
     this.tipKey = '';
   }
 
-  frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, hot: boolean, seat: { con: ConView; speed: number } | null, playing: boolean, dt: number): void {
+  frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, hot: boolean, seat: { con: ConView; speed: number } | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
     show(this.reticle, playing && !seat);
     this.reticle.classList.toggle('hot', hot);
@@ -150,8 +139,18 @@ export class Hud {
     if (m.run) this.guide = '';
     this.drawBody(m);
     this.drawOrders(m, me);
-    this.drawGauge(seat, me);
+    this.ride(m, seat, me, ground, dt);
     this.drawTags(m, cam, me, dt);
+  }
+
+  /** At the wheel the tools go away and the dashboard takes their place. */
+  private ride(m: Mirror, seat: { con: ConView; speed: number } | null, me: Vec, ground: number, dt: number): void {
+    const id = seat?.con.id ?? 0;
+    this.gauge.frame(m, seat, me, ground, (this.used.Drive ?? 0) <= ENOUGH, dt);
+    if (id === this.seated) return;
+    this.seated = id;
+    this.root.classList.toggle('driving', id > 0);
+    if (id) this.knows('Drive');
   }
 
   /** Food at work, and a warning before frost or heat slows the legs. */
@@ -223,26 +222,6 @@ export class Hud {
     return this.clockT - t < 35;
   }
 
-  private drawGauge(seat: { con: ConView; speed: number } | null, me: Vec): void {
-    show(this.gauge, !!seat);
-    if (!seat) return;
-    const c = seat.con;
-    let cap = 0;
-    let kg = 0;
-    for (const p of c.parts) {
-      cap += partDef(p.kind).store ?? 0;
-      kg += partDef(p.kind).kg;
-    }
-    text(this.g.title, c.name ?? `Máy ${kg.toFixed(0)} kg`);
-    text(this.g.speed, (seat.speed * 3.6).toFixed(0));
-    text(this.g.alt, `cao ${Math.max(0, me.y).toFixed(0)} m`);
-    const share = cap ? Math.min(1, c.stored / cap) : c.served;
-    this.g.fill.style.transform = `scaleX(${share.toFixed(3)})`;
-    this.g.fill.classList.toggle('low', share < 0.2);
-    text(this.g.power, cap ? `Pin ${num(c.stored)}/${num(cap)} Wh, đang dùng ${num(c.demand)} W` : `Dùng ${num(c.demand)} W, có ${num(c.supply)} W`);
-    text(this.g.help, hint(c, this.root.classList.contains('touch')));
-  }
-
   private drawTags(m: Mirror, cam: Camera, me: Vec, dt: number): void {
     const list = eventTags(m, me, this.guide);
     for (const x of this.pays) x.t += dt;
@@ -300,6 +279,7 @@ export class Hud {
     const vm = cam.getTransformationMatrix();
     const o = cam.globalPosition;
     const f = cam.getDirection(Vector3.Backward());
+    const edge: [number, number][] = [];
     list.forEach((t, i) => {
       let e = this.pool[i];
       if (!e) {
@@ -323,6 +303,9 @@ export class Hud {
         x = w / 2 + dx * (front && k > 1 ? 1 : k);
         y = h / 2 + dy * (front && k > 1 ? 1 : k);
         e.style.setProperty('--way', `${Math.atan2(dy, dx).toFixed(2)}rad`);
+        // Two goals the same way: one above the other.
+        while (edge.some(([a, b]) => Math.abs(a - x) < 170 && Math.abs(b - y) < 30)) y -= 31;
+        edge.push([x, y]);
       }
       show(e, !out || !!t.edge);
       const cls = `tag ${t.cls}${out ? ' off' : ''}`;
