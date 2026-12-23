@@ -21,15 +21,17 @@ Effect.ShadersStore.pdSeaFragmentShader = `precision highp float;varying vec3 vW
 float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 q){vec2 i=floor(q);vec2 f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float bedAt(vec2 u){return texture2D(bed,u).r*10.-8.;}
-// Peaked waves: each one pulls the next towards its crest. Waves finer than a pixel fade out. Gives the slope.
+// Peaked waves: each one pulls the next towards its crest. Waves finer than a pixel fade out. Gives the slope and the height of the crest.
 const vec4 WAVE[${WAVES.length}]=vec4[${WAVES.length}](${table});
-vec2 waves(vec2 q,float foot){vec2 g=vec2(0.);float s=p.x*.95;
-for(int i=0;i<${WAVES.length};i++){vec4 a=WAVE[i];float m=a.z*foot;if(m>3.)break;float x=dot(a.xy,q)*a.z+s+float(i)*1.7;vec2 e=a.xy*(exp(sin(x)-1.)*cos(x)*a.w);g+=e*(a.z/(1.+m*m));q-=e*.34;s*=1.13;}
-return g;}
+vec3 waves(vec2 q,float foot){vec2 g=vec2(0.);float top=0.;float s=p.x*(.95+.5*airWet.z);
+for(int i=0;i<${WAVES.length};i++){vec4 a=WAVE[i];float m=a.z*foot;if(m>3.)break;float x=dot(a.xy,q)*a.z+s+float(i)*1.7;float y=exp(sin(x)-1.);if(i<6)top+=y*a.w;vec2 e=a.xy*(y*cos(x)*a.w);g+=e*(a.z/(1.+m*m));q-=e*.34;s*=1.13;}
+return vec3(g,top);}
+/** Rings of falling drops. */
+vec2 drops(vec2 q){vec2 g=vec2(0.);for(int k=0;k<3;k++){vec2 c=q*(1.5+.45*float(k))+float(k)*3.7;vec2 i=floor(c);float h=h2(i+float(k)*9.1);if(h>airWet.w)continue;float t=fract(p.x*1.05+h*7.);vec2 f=c-i-.5-.3*vec2(fract(h*17.)-.5,fract(h*31.)-.5);float r=length(f);float w=(r-t*.42)*24.;g+=f/max(r,.02)*sin(w)*exp(-w*w*.16)*(1.-t);}return g;}
 // How far it is to the middle of the nearest bubble.
 float holes(vec2 q){vec2 i=floor(q);vec2 f=fract(q);float a=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y));vec2 c=o+.5+.4*sin(p.x*.5+6.28*vec2(h2(i+o),h2(i+o+7.3)))-f;a=min(a,dot(c,c));}return sqrt(a);}
 void main(){vec3 sunDir=airDir.xyz;float shade=airCloud(vW.xz);vec3 sunCol=airSun.rgb*p.z*(1.-.7*shade);vec3 v=eye-vW;float dist=length(v);v/=dist;
-float up=abs(v.y);float foot=dist*.0016/sqrt(max(up,.02));float gust=.55+.75*n2(vW.xz*.021+p.x*.018);vec2 sl=waves(vW.xz,foot)*.105*gust;
+float up=abs(v.y);float foot=dist*.0016/sqrt(max(up,.02));float gust=.55+.75*n2(vW.xz*.021+p.x*.018);vec3 wv=waves(vW.xz,foot);float gale=airWet.z;vec2 sl=wv.xy*.105*gust*(1.+1.5*gale);if(airWet.w>.03&&foot<.035)sl+=drops(vW.xz)*.32*smoothstep(.035,.012,foot);
 // What things in the water do to it.
 vec2 ru=(vW.xz-ripAt.xy)*ripAt.z;vec4 wake=vec4(0.);float brim=min(min(ru.x,ru.y),min(1.-ru.x,1.-ru.y));if(ripAt.w>0.&&brim>.01){float e=ripAt.w;wake=texture2D(rip,ru)*smoothstep(.01,.17,brim);
 sl+=vec2(texture2D(rip,ru+vec2(e,0.)).x-texture2D(rip,ru-vec2(e,0.)).x,texture2D(rip,ru+vec2(0.,e)).x-texture2D(rip,ru-vec2(0.,e)).x)*${(0.5 / RIP).toFixed(4)}/(1.+foot*foot*60.);}
@@ -52,7 +54,9 @@ float g=max(dot(normalize(r),sunDir),0.);c+=sunCol*(pow(g,mix(900.,150.,lost))*m
 float run=max(length(r.xz),.05);vec2 away=r.xz/run;float rise=max(r.y,.012)/run;float high=3.6;vec3 glim=vec3(0.);
 for(int i=0;i<3;i++){float far=high/rise;vec2 lu=(vW.xz+away*far-area.xy)/area.zw;if(far>90.||lu.x<0.||lu.y<0.||lu.x>1.||lu.y>1.){high+=2.2;continue;}vec4 m=texture2D(lampMap,lu);float l=m.r+m.g+m.b;if(l>.7){float gap=(m.a/l-high)*.55;float hot=l-.7;glim+=m.rgb/l*hot*hot*exp(-gap*gap)*exp(-far*.022);}high+=2.2;}
 float gl=dot(glim,vec3(.34));c+=glim/(1.+gl*1.1)*(fr+.02)*mix(.3,1.5,smoothstep(-.05,.07,dot(sl,away)))*p.w;
-float foam=0.;float froth=wake.z;float rag=n2(vW.xz*3.1+7.);float wob=n2(vW.xz*.55);if(inside>.5&&depth<3.){vec2 px=vec2(1.2)/area.zw;vec2 sg=vec2(bedAt(uv+vec2(px.x,0.))-bedAt(uv-vec2(px.x,0.)),bedAt(uv+vec2(0.,px.y))-bedAt(uv-vec2(0.,px.y)))/2.4;float shore=depth/max(length(sg),.1);
+float foam=0.;float froth=wake.z;
+// A gale tears the crests into white caps, in streaks and patches.
+if(gale>.15){float cap=n2(vW.xz*vec2(.11,.07)+p.x*.12)*.6+n2(vW.xz*.42-p.x*.2)*.4;froth=max(froth,smoothstep(2.3-.4*gale,2.95-.4*gale,wv.z+cap*.7)*smoothstep(.15,.7,gale)*.85*smoothstep(.4,2.,depth));}float rag=n2(vW.xz*3.1+7.);float wob=n2(vW.xz*.55);if(inside>.5&&depth<3.){vec2 px=vec2(1.2)/area.zw;vec2 sg=vec2(bedAt(uv+vec2(px.x,0.))-bedAt(uv-vec2(px.x,0.)),bedAt(uv+vec2(0.,px.y))-bedAt(uv-vec2(0.,px.y)))/2.4;float shore=depth/max(length(sg),.1);
 if(shore<4.5){float grit=n2(vW.xz*4.3+p.x*.15);float wide=.05+foot*2.;
 // Waves run in, each with a crisp front and froth that thins out behind it.
 float ph=fract((shore+p.x*.42+wob*1.7)/2.4);float near=smoothstep(4.2,1.,shore)*smoothstep(2.4,.9,depth);float front=smoothstep(wide,0.,abs(ph-.09)-.03*grit*near)*smoothstep(.18,.5,grit+near*.3);
@@ -75,6 +79,8 @@ export class Sea {
     const m = CreateGround('sea', { width: 1700, height: 1700, subdivisions: 1 }, scene);
     m.isPickable = false;
     m.alwaysSelectAsActiveMesh = true;
+    // Before smoke, mist and lantern glow, which would vanish behind it otherwise.
+    m.alphaIndex = 1;
     const bed = new Uint8Array(t.heights.length);
     for (let i = 0; i < bed.length; i++) bed[i] = Math.max(0, Math.min(255, ((t.heights[i] + 8) / 10) * 255));
     const tex = new RawTexture(bed, t.w, t.d, Constants.TEXTUREFORMAT_R, scene, false, false, Constants.TEXTURE_BILINEAR_SAMPLINGMODE);

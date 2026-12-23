@@ -1844,20 +1844,48 @@ def p_bush2(s):
     p_bush(s, .3, .56)
 
 
-def blossom(s, share, size, sides=9, steps=5):
-    """A cherry tree: a stem that leans and splits, and balls of flowers held up by its limbs."""
+CHERRY = [(.3, 2.6, 0, .84), (1.22, 2.25, .3, .6), (-.62, 2.4, .72, .64), (-.24, 2.2, -.9, .62), (.8, 2.32, -.74, .5), (.62, 2.34, .84, .52), (.18, 3.2, .1, .58), (-.72, 2.65, -.12, .5)]
+
+
+def cherry(s, sides=9, steps=5):
+    """Stem and limbs of a cherry tree: it leans and splits, and carries one ball of flowers or leaves on each limb."""
     s.limb([(-.04, -.12, .02), (.02, .5, 0), (.16, 1.05, .05), (.12, 1.6, -.04)], .2, .13, 'wood2', sides, steps)
     for i in range(5):
         a = i / 5 * math.tau + .4
         s.limb([(math.cos(a) * .05, .42, math.sin(a) * .05), (math.cos(a) * .2, .1, math.sin(a) * .2), (math.cos(a) * .46, -.08, math.sin(a) * .46)], .1, .04, 'wood2', max(5, sides - 3), 3)
-    balls = [(.3, 2.6, 0, .84), (1.22, 2.25, .3, .6), (-.62, 2.4, .72, .64), (-.24, 2.2, -.9, .62), (.8, 2.32, -.74, .5), (.62, 2.34, .84, .52), (.18, 3.2, .1, .58), (-.72, 2.65, -.12, .5)]
-    for x, y, z, _ in balls[1:6]:
+    for x, y, z, _ in CHERRY[1:6]:
         s.limb([(.13, 1.35, 0), (x * .35 + .08, 1.75, z * .35), (x * .8, y - .12, z * .8)], .085, .035, 'wood2', max(5, sides - 2), max(2, steps - 1))
     s.limb([(.12, 1.5, -.03), (.25, 2.0, .03), (.2, 3.0, .08)], .1, .04, 'wood2', max(5, sides - 2), 3)
-    for i, (x, y, z, r) in enumerate(balls):
-        rest = [q for q in balls if q[:3] != (x, y, z)]
-        deep = lambda p: any((p - Vector(q[:3])).length < q[3] * .82 for q in rest)  # noqa: E731, B023
-        s.bloom((x, y, z), r, round(190 * r * r * share), size, i * 1.7, .86, deep, sides > 7)
+
+
+def in_rest(x, y, z):
+    """Tells whether a spot lies deep inside another ball of the cherry tree."""
+    rest = [q for q in CHERRY if q[:3] != (x, y, z)]
+    return lambda p: any((p - Vector(q[:3])).length < q[3] * .82 for q in rest)
+
+
+def blossom(s, share, size, sides=9, steps=5):
+    cherry(s, sides, steps)
+    for i, (x, y, z, r) in enumerate(CHERRY):
+        s.bloom((x, y, z), r, round(190 * r * r * share), size, i * 1.7, .86, in_rest(x, y, z), sides > 7)
+
+
+def twigs(s, at, to, r, depth, rnd, split=3):
+    """Bare branches that fork again and again, each bending up towards the light."""
+    p, q = Vector(at), Vector(to)
+    d = q - p
+    m = p + d * .5 + Vector((rnd.uniform(-.06, .06), rnd.uniform(-.02, .05), rnd.uniform(-.06, .06))) * d.length
+    s.limb([tuple(p), tuple(m), tuple(q)], r, r * .55, 'wood2', 5 if depth > 1 else 4, 2)
+    if depth < 1:
+        return
+    side = d.cross(Vector((.3, 1, .2))).normalized()
+    other = side.cross(d).normalized()
+    turn = rnd.uniform(0, 6)
+    for i in range(split):
+        a = turn + i / split * math.tau
+        w = (d.normalized() + (side * math.cos(a) + other * math.sin(a)) * rnd.uniform(.55, .95) + Vector((0, .3, 0))).normalized()
+        o = p + d * rnd.uniform(.62, 1)
+        twigs(s, tuple(o), tuple(o + w * d.length * rnd.uniform(.58, .8)), r * .5, depth - 1, rnd, split)
 
 
 @model
@@ -1869,6 +1897,51 @@ def p_blossom(s):
 def p_blossom2(s):
     """The same tree from afar: fewer, larger flowers."""
     blossom(s, .42, .27, 6, 2)
+
+
+@model
+def p_green(s, share=1, leaf=.3):
+    """The cherry tree in summer and autumn: the shader turns its leaves."""
+    cherry(s, 9 if share == 1 else 6, 5 if share == 1 else 2)
+    for i, (x, y, z, r) in enumerate(CHERRY):
+        s.leafy((x, y, z), r, 'leaf', 'leaf2', i * 1.7, .86, int(300 * r * share), leaf, oval=share == 1, hid=in_rest(x, y, z))
+
+
+@model
+def p_green2(s):
+    p_green(s, .36, .52)
+
+
+@model
+def p_bare(s, depth=2, sides=9):
+    """The cherry tree in winter."""
+    rnd = random.Random(11)
+    cherry(s, sides, 5 if sides > 7 else 2)
+    for x, y, z, r in CHERRY[1:6]:
+        o = Vector((x * .8, y - .12, z * .8))
+        for i in range(3):
+            a = math.atan2(z, x) + (i - 1) * .95
+            twigs(s, tuple(o), (o.x + math.cos(a) * r * .7, o.y + r * (.5 + .25 * (i % 2)), o.z + math.sin(a) * r * .7), .03, depth, rnd)
+    for i in range(5):
+        a = i / 5 * math.tau
+        o = Vector((.22, 2.35 + .14 * i, .05))
+        twigs(s, tuple(o), (o.x + math.cos(a) * .5, o.y + .45, o.z + math.sin(a) * .5), .035, depth, rnd)
+
+
+@model
+def p_bare2(s):
+    p_bare(s, 1, 6)
+
+
+@model
+def n_wood_bare(s):
+    """The timber tree in winter."""
+    rnd = random.Random(4)
+    trunk(s, 2.0, .2, 'wood2')
+    for i in range(8):
+        a = i * 2.4
+        o = Vector((0, 1.2 + i * .11, 0))
+        twigs(s, tuple(o), (math.cos(a) * .72, o.y + .62, math.sin(a) * .72), .06, 2, rnd)
 
 
 def pine(s, tiers, arms, fingers, wide=.36):
@@ -2011,6 +2084,22 @@ def fx_spark(s):
 @model
 def fx_petal(s):
     s.box((0, 0, 0), (.09, .008, .06), 'cloth', .003)
+
+
+@model
+def fx_leaf(s):
+    """A fallen leaf: a pointed oval, bent along its rib."""
+    mid = [(0, 0, -.075), (0, .012, -.03), (0, .014, .02), (0, .002, .085)]
+    out = [.0, .036, .034, .0]
+    cards = []
+    for side in (-1, 1):
+        for i in range(3):
+            a, b = Vector(mid[i]), Vector(mid[i + 1])
+            pts = [a, b, b + Vector((side * out[i + 1], .014, 0)), a + Vector((side * out[i], .014, 0))]
+            pts = [p for k, p in enumerate(pts) if k == 0 or (p - pts[k - 1]).length > .001]
+            cards.append((pts, 'cloth'))
+            cards.append(([v.copy() for v in pts[::-1]], 'cloth'))
+    s._cards(cards, lambda q: Vector((0, 1, 0)))
 
 
 @model

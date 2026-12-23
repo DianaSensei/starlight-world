@@ -14,7 +14,7 @@ export function breeze(m: Mirror, c: ConView, me: Vec): { speed: number; to: num
   const b = sail && c.bodies.get(sail.g);
   if (!b) return null;
   const f = rotate(b.q, frontOf(c.parts, sail));
-  const w = wind(me.x, me.y + 1, me.z, m.shown);
+  const w = wind(me.x, me.y + 1, me.z, m.shown, m.sky);
   return { speed: w.speed, to: Math.atan2(w.z * f.x - w.x * f.z, w.x * f.x + w.z * f.z) };
 }
 /** Closer to the wind than this a sail only flaps, radians. */

@@ -59,6 +59,8 @@ export function startMenu(h: MenuHost): HTMLElement {
 
 export interface PauseHost extends Pick<MenuHost, 'settings' | 'apply'> {
   sandbox: boolean;
+  /** Buttons that call seasons and weather; sandbox only. */
+  sky: HTMLElement | null;
   /** Shared towns only. */
   folk: FolkHost | null;
   resume(): void;
@@ -72,7 +74,7 @@ export function pausePanel(h: PauseHost): HTMLElement {
   const folk = h.folk && folkCard(h.folk);
   const p = el('div.panel', { style: { width: 'min(560px, calc(100vw - 48px))' } }, el('header', el('h2', h.folk ? 'Phố vẫn đang chạy' : 'Tạm dừng'), el('button.go', { onclick: h.resume }, 'Chơi tiếp')),
     el('div.list.scroll', { style: { gap: '18px' } }, h.more.length > 0 && el('div.tabs', ...h.more.map(([n, run]) => el('button', { onclick: run }, n))), settingsRows(h), folk,
-      el('div.card', el('div.foot', el('div', el('h3', 'Chế độ sáng tạo'), el('p.soft', 'Linh kiện miễn phí và mở hết, để thử nghiệm thoải mái.')), el('button', { onclick: () => { h.setSandbox(!h.sandbox); h.resume(); } }, h.sandbox ? 'Tắt' : 'Bật'))),
+      el('div.card', el('div.foot', el('div', el('h3', 'Chế độ sáng tạo'), el('p.soft', 'Linh kiện miễn phí và mở hết, để thử nghiệm thoải mái.')), el('button', { onclick: () => { h.setSandbox(!h.sandbox); h.resume(); } }, h.sandbox ? 'Tắt' : 'Bật'))), h.sky,
       el('div.foot', { style: { display: 'flex', gap: '8px' } }, el('button', { onclick: () => { h.unstick(); h.resume(); } }, 'Kẹt? Về chỗ đất phẳng'), el('button', { onclick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) }, 'Toàn màn hình'), el('button.quiet', { onclick: h.leave }, 'Về màn hình đầu'))));
   p.addEventListener('phodau-town', () => folk?.dispatchEvent(new CustomEvent('phodau-town')));
   return p;

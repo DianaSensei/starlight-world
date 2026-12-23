@@ -1,7 +1,9 @@
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
+import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { breathe, type Air } from './air';
+import { breathe, type Air, type LampSpot } from './air';
 import { LAYER, TILE, type Surfaces } from './bake';
 import { NOISE, SURFACES, SurfacePlugin } from './material';
 
@@ -9,16 +11,25 @@ import { NOISE, SURFACES, SurfacePlugin } from './material';
 export const GRASS = `
 vec4 na=wide(textureLod(surfA,vec3(w.xz*.0137+.31,${LAYER.noise}.),0.));vec4 nb=wide(textureLod(surfA,vec3(w.zx*vec2(.061,-.061)+.17,${LAYER.noise}.),0.));
 float n1=na.r*.7+nb.g*.3;float n2=nb.r*.6+nb.b*.4;
-vec3 grass=mix(vec3(.085,.235,.07),vec3(.215,.385,.095),n1*.8+n2*.3);grass=mix(grass,vec3(.36,.47,.13),sst(.55,.85,n1+.25*n2-.1)*.55);`;
+vec3 grass=mix(vec3(.085,.235,.07),vec3(.215,.385,.095),n1*.8+n2*.3);grass=mix(grass,vec3(.36,.47,.13),sst(.55,.85,n1+.25*n2-.1)*.55);
+// Fresh in spring, deep in summer, straw and rust in autumn, faded in winter; dry patches turn first.
+{float gl=dot(grass,vec3(.3,.6,.1));float dryer=sst(.25,.8,n2*.6+n1*.5);grass=grass*(airYear.x*vec3(1.04,1.06,.95)+airYear.y*vec3(.8,.95,.78))+airYear.z*mix(grass*vec3(1.35,.98,.62),gl*vec3(1.75,1.12,.36),.45+.5*dryer)+airYear.w*mix(grass*vec3(.95,.86,.8),gl*vec3(1.32,1.16,.74),.4+.5*dryer);}`;
 /** The baked noise keeps near its middle; this spreads it over 0..1. */
 export const WIDE = 'float sst(float a,float b,float x){return smoothstep(a,b,x);}vec4 wide(vec4 v){return clamp((v-.5)*vec4(2.1,2.1,2.4,1.)+.5,0.,1.);}';
 
 const lay = (layer: keyof typeof LAYER, k: string, tint: string, bump: number, p = 'g', d = 'gx,gy', u = 'vec3(1.,0.,0.)', v = 'vec3(0.,0.,1.)'): string =>
   `lay(${LAYER[layer]}.,${k},${p},${d},${TILE[LAYER[layer]].toFixed(1)},${bump.toFixed(2)},${tint},${u},${v});`;
 
+const PAPER = [1, 0.6, 0.26] as const;
+/** Lanterns whose reflection is followed one by one on wet stone. */
+const GLEAMS = 20;
 /** Ground made of baked tiles that push through each other by height, mixed by altitude, slope, climate and paths. */
 class LandPlugin extends SurfacePlugin {
   time = 0;
+  gleams = 0;
+  /** Where they hang and how strong they are; then their colour. */
+  readonly gleamAt: number[] = Array(GLEAMS * 4).fill(0);
+  readonly gleamC: number[] = Array(GLEAMS * 4).fill(0);
   constructor(m: PBRMaterial, surf: Surfaces) {
     super(m, 'Land', surf);
     this._enable(true);
@@ -26,18 +37,25 @@ class LandPlugin extends SurfacePlugin {
   getClassName(): string {
     return 'LandPlugin';
   }
-  getUniforms(): { ubo: { name: string; size: number; type: string }[]; fragment: string } {
-    return { ubo: [{ name: 'landEnv', size: 4, type: 'vec4' }], fragment: 'uniform vec4 landEnv;' };
+  getUniforms(): { ubo: { name: string; size: number; type: string; arraySize?: number }[]; fragment: string } {
+    const row = { size: 4, type: 'vec4', arraySize: GLEAMS };
+    return { ubo: [{ name: 'landEnv', size: 4, type: 'vec4' }, { name: 'gleamAt', ...row }, { name: 'gleamC', ...row }], fragment: `uniform vec4 landEnv;uniform vec4 gleamAt[${GLEAMS}];uniform vec4 gleamC[${GLEAMS}];` };
   }
-  bindForSubMesh(u: UniformBuffer): void {
+  bindForSubMesh(u: UniformBuffer, _scene?: Scene, _engine?: AbstractEngine, part?: SubMesh): void {
     super.bindForSubMesh(u);
-    u.updateFloat4('landEnv', this.time, 0, 0, 0);
+    u.updateFloat4('landEnv', this.time, this.gleams, 0, 0);
+    if (!this.gleams) return;
+    const { gleamAt, gleamC } = this;
+    for (const [name, v] of Object.entries({ gleamAt, gleamC })) {
+      if (u.useUbo) u.updateArray(name, v);
+      else part?.effect?.setFloatArray4(name, v);
+    }
   }
   getCustomCode(type: string): Record<string, string> | null {
     if (type === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: 'varying vec3 vW;varying vec3 vN;', CUSTOM_VERTEX_MAIN_END: 'vW=position;vN=normal;' };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `varying vec3 vW;varying vec3 vN;${NOISE}${SURFACES}
-vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;
+vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;float gP=0.;float gT=0.;float gF=0.;float gL=1.;
 ${WIDE}
 void lay(float l,float k,vec2 p,vec2 dx,vec2 dy,float tile,float bump,vec3 tint,vec3 U,vec3 V){if(k<.004)return;
 vec4 a=textureGrad(surfA,vec3(p/tile,l),dx/tile,dy/tile);vec4 b=textureGrad(surfB,vec3(p/tile,l),dx/tile,dy/tile);if(l>4.5&&l<5.5)gAsh=a.a;
@@ -70,7 +88,7 @@ if(gr>.003){vec3 tn=tnR;mat2 r2=mat2(.8,.6,-.6,.8);float sw=sst(.35,.65,nb.a*1.2
 ${lay('grass', 'gr', 'tn', 0.62)}
 if(sw>.01){vec3 c0=gC;vec3 s0=gS;float h0=gH;${lay('grass', 'gr', 'tn', 0.62, '(r2*g*.83+.37)', 'r2*gx*.83,r2*gy*.83', 'vec3(.8,0.,-.6)', 'vec3(.6,0.,.8)')}gC=mix(c0,gC,sw);gS=mix(s0,gS,sw);gH=mix(h0,gH,sw);}
 // Drifts of daisies, each a handful of petals round a yellow eye.
-float drift=sst(.62,.8,na.b+.18*nb.g-.06)*gr;float fp=length(gx)+length(gy);if(drift>.01&&fp<.05){vec2 dq=g*5.2;vec2 di=floor(dq);float dk=kh(vec3(di,9.));vec2 df=dq-di-.5-.28*vec2(dk*2.-1.,fract(dk*13.)*2.-1.);float dr=length(df);float da=atan(df.y,df.x);
+float drift=sst(.62,.8,na.b+.18*nb.g-.06)*gr*(airYear.x+.8*airYear.y+.12*airYear.z);float fp=length(gx)+length(gy);if(drift>.01&&fp<.05){vec2 dq=g*5.2;vec2 di=floor(dq);float dk=kh(vec3(di,9.));vec2 df=dq-di-.5-.28*vec2(dk*2.-1.,fract(dk*13.)*2.-1.);float dr=length(df);float da=atan(df.y,df.x);
 float on=step(1.-drift*.55,fract(dk*7.3))*(1.-sst(.02,.05,fp));float pet=sst(.2,.15,dr*(1.+.22*cos(da*6.+dk*9.)));vec3 dc=fract(dk*31.)<.72?vec3(.86,.85,.8):vec3(.82,.42,.55);gC=mix(gC,mix(dc,vec3(.85,.52,.05),sst(.075,.05,dr)),pet*on);gR=mix(gR,.7,pet*on);}}
 float sn=cold*sst(.3,1.1,w.y+n2*.5);${lay('snow', 'sn', 'vec3(.68,.75,.86)', 1.7)}
 float as=hot*sst(.2,1.,w.y+n2*.4);${lay('ash', 'as', 'vec3(1.05,.92,.88)', 0.8)}
@@ -83,6 +101,7 @@ if(zx>.01){vec3 c0=gC;vec3 s0=gS;${lay('rock', 'cl', 'rk', 0.95, 'px', 'wx.zy,wy
 float rx=abs(g.x-22.-2.*sin(g.y*.08)*sst(13.,-3.,g.y));float road=(1.-sst(1.7,2.35,rx+wob*.7))*sst(-62.,-58.,g.y)*step(g.y,16.);
 road=max(road,(1.-sst(1.6,2.25,abs(g.y-40.)+wob*.7))*sst(-54.,-51.,g.x)*(1.-sst(-10.,-8.,g.x)));
 road*=sst(2.4,2.9,w.y)*sst(.6,.78,up);
+gT=road;
 // Flagstones; along the edges some are missing.
 if(road>.004){float side=g.y<16.&&g.y>-62.?rx:99.;side=min(side,g.x>-56.&&g.x<-8.?abs(g.y-40.):99.);
 vec4 s=slabs(g*.92+vec2(.3,.17));float keep=step(side+.5*s.y,2.02);${lay('grass', 'road*(1.-keep*.8)*.7', 'tnR', 0.5)}
@@ -98,13 +117,27 @@ float ed=min(min(abs(hr-4.6),abs(hr-3.6)),min(abs(eg)*1.3,abs(eye)*.2));s=vec4(m
 col=eye<0.?vec3(.09,.07,.07):eg<0.?vec3(.78,.50,.13):hr<3.6?vec3(.20,.36,.36):vec3(.60,.53,.43);}
 pave(s,hm,g,gx,gy,col,mix(vec3(.21,.18,.13),vec3(.15,.22,.08),moss),.018);}
 if(hp>.004)pave(rings(g-vec2(24.,-62.)),hp,g,gx,gy,vec3(.50,.46,.42),vec3(.13,.13,.11),.02);
-gC*=.88+.24*n4;gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp);
+gC*=.88+.24*n4;
+// Weather: snow settles where the sky is open, thinner on trodden stone; water darkens the ground and stands in hollows.
+if(airWet.x+airWet.y>.004){float op=airOpen(vPositionW);float trod=max(gT,max(mk,max(hm,hp)));float cv=airWet.y*op*(1.-hot)*(1.-cold)*sst(.25,.8,w.y+n3*.25);
+float sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n2-.3*n3-.18*kh(floor(vec3(g*.9,2.)))),0.,1.);if(sk>.004){${lay('snow', 'sk', 'mix(mix(vec3(.96,.87,.75),vec3(.93,.885,.83),airMood.x),vec3(.84,.865,.91),airSun.w)', 1.5)}gO=mix(gO,1.,sk);}
+float wt=airWet.x*op*(1.-sk)*(1.-.65*hot)*step(0.,w.y);float dip=na.g*.45+nb.r*.55+.12*(n3-.5);gP=sst(.60,.67,dip+.07*trod)*sst(.975,.992,up)*sst(.35,1.,wt)*sst(1.2,1.7,w.y);
+gC*=mix(1.,.6,wt);gR=mix(gR,min(gR,mix(.5,.3,trod)),wt*.8);gC*=mix(1.,.62,gP);gR=mix(gR,.06+.2*airMood.x,gP);gS*=1.-.94*gP;gO=mix(gO,1.,gP);gF=max(gP,wt*trod*.6);gL=1.-.34*gF;gP=max(gP,wt*trod*.35);
+if(airWet.w>.03&&gP>.02&&length(gx)+length(gy)<.03){for(int k=0;k<3;k++){vec2 rq=g*(2.1+.5*float(k))+float(k)*3.7;vec2 ri=floor(rq);float rh=kh(vec3(ri,float(k)));float rt=fract(landEnv.x*1.15+rh*7.);if(rh>airWet.w)continue;vec2 rf=rq-ri-.5-.3*vec2(fract(rh*17.)-.5,fract(rh*31.)-.5);float rr=length(rf);float rw=(rr-rt*.42)*26.;gS.xz+=rf/max(rr,.02)*sin(rw)*exp(-rw*rw*.16)*(1.-rt)*.5*gP;}}}
+gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp);
 gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));
 if(w.y<-.05&&w.y>-5.){float ca=wide(texture(surfA,vec3(g*.16+landEnv.x*.011,${LAYER.noise}.))).g;float cb=wide(texture(surfA,vec3(g*.16-landEnv.x*.013+.5,${LAYER.noise}.))).g;gC*=1.+1.2*pow(1.-abs(ca-cb),12.)*sst(-.05,-.5,w.y)*sst(-5.,-1.,w.y);}
 surfaceAlbedo=gC;`,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: 'normalW=normalize(normalW+gS);',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness.g=clamp(gR,.2,1.);',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+// Standing water shows the sky, the low sun and the lanterns along the street.
+if(gP>.01){vec3 pv=normalize(vPositionW-vEyePosition.xyz);vec3 pr=reflect(pv,normalW);pr.y=abs(pr.y)+.01;float pf=.03+.97*pow(1.-max(dot(-pv,normalW),0.),5.);vec3 pc=(airSky(pr)+airGlow(pr))*mix(1.,.5,airMood.x*.5);
+finalEmissive+=pc*pf*gP;}
+// Each lantern draws a long streak towards the eye on wet stone, and a clear picture of itself in a puddle.
+if(gF>.02&&landEnv.y>.5){vec3 pv=normalize(vPositionW-vEyePosition.xyz);vec3 pr=reflect(pv,normalize(vec3(gS.x*.3,1.,gS.z*.3)));vec2 ph=normalize(pr.xz+1e-4);float pe=pr.y/max(length(pr.xz),.05);float still=sst(.75,1.,gF);float ps=mix(34.,130.,still);float pt=mix(1.3,9.,still);vec3 glim=vec3(0.);
+for(int i=0;i<${GLEAMS};i++){if(float(i)>=landEnv.y)break;vec3 l=gleamAt[i].xyz-vPositionW;float d=max(length(l.xz),.3);vec2 lh=l.xz/d;float side=ph.x*lh.y-ph.y*lh.x;if(dot(ph,lh)<0.||l.y<0.)continue;float de=(l.y/d-pe)/(.35+pe);glim+=gleamC[i].rgb*exp(-side*side*ps-de*de*pt)/(1.+d*d*.006);}
+finalEmissive+=glim*(.17+.9*pow(1.-max(-pv.y,0.),4.))*gF;}
 float ao=gO*mix(1.,.62+.6*gH,.6);finalIrradiance*=ao;finalAmbient*=ao;
 float lr=length(vW.xz-vec2(146.,-86.));if(lr<60.&&vW.y>1.){float pul=.85+.15*sin(landEnv.x*.7+vW.x*.2);
 vec2 ld=vW.xz-vec2(146.,-86.);float la=atan(ld.y,ld.x)*.796+.55*(kn(vec3(lr*.16,3.,1.))-.5)+.22*(kn(vec3(lr*.5,7.,2.))-.5);float lk=floor(la+.5);float riv=abs(la-lk)*lr*(.105+.05*kh(vec3(lk,2.,5.)))+.1*step(.8,kh(vec3(lk+9.,4.,1.)));float reach=26.+18.*kh(vec3(lk,1.,1.));float run=sst(.15,.09,riv+.07*(gN-.5))*sst(reach,reach-7.,lr);float near=sst(.62,.1,riv)*sst(reach+6.,reach-9.,lr);
@@ -115,7 +148,8 @@ finalEmissive+=(vec3(1.7,.34,.04)*crack*near*1.5+mix(vec3(1.5,.24,.02),vec3(3.6,
 }
 export interface LandMaterial {
   mat: PBRMaterial;
-  set(time: number): void;
+  /** `wet`: how much of the lantern light shines back from wet ground, 0 by day and on dry ground. */
+  set(time: number, spots: readonly LampSpot[], eye: { x: number; y: number; z: number }, wet: number): void;
 }
 export function landMaterial(scene: Scene, air: Air, surf: Surfaces): LandMaterial {
   const m = new PBRMaterial('land', scene);
@@ -124,6 +158,31 @@ export function landMaterial(scene: Scene, air: Air, surf: Surfaces): LandMateri
   m.specularIntensity = 0.5;
   m.maxSimultaneousLights = 2;
   const p = new LandPlugin(m, surf);
-  breathe(m, air, 'gO');
-  return { mat: m, set: (time) => void (p.time = time) };
+  breathe(m, air, { lit: 'gO*gL' });
+  const near: { s: LampSpot; d: number }[] = [];
+  return {
+    mat: m,
+    set(time, spots, eye, wet) {
+      p.time = time;
+      p.gleams = 0;
+      if (wet < 0.02) return;
+      near.length = 0;
+      for (const s of spots) {
+        const d = Math.hypot(s.x - eye.x, s.z - eye.z);
+        if (d < 48 && s.k > 0.25) near.push({ s, d });
+      }
+      near.sort((a, b) => a.d - b.d);
+      const n = (p.gleams = Math.min(GLEAMS, near.length));
+      // The farthest one fades out before another takes its place.
+      const last = near.length > GLEAMS ? near[GLEAMS].d : 48;
+      for (let i = 0; i < n; i++) {
+        const { s, d } = near[i];
+        const k = wet * Math.min(1.6, s.k) * Math.min(1, ((last - d) / last) * 4);
+        const c = s.c ?? PAPER;
+        const most = Math.max(c[0], c[1], c[2]);
+        p.gleamAt.splice(i * 4, 3, s.x, s.y, s.z);
+        p.gleamC.splice(i * 4, 3, (c[0] / most) * k, (c[1] / most) * k, (c[2] / most) * k);
+      }
+    },
+  };
 }

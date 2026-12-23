@@ -21,6 +21,8 @@ export type WorldEvent =
   /** Goods an order asked for were taken in; `xu` is what the last piece pays out. */
   | { t: 'deliver'; at: Vec; kind: CargoKind; to: string; n: number; of: number; xu: number }
   | { t: 'boom'; at: Vec; r: number }
+  /** Lightning came down here. */
+  | { t: 'bolt'; at: Vec }
   | { t: 'spoil'; at: Vec; kind: CargoKind }
   | { t: 'mine'; at: Vec; mat: string; n: number }
   /** `n` counts the parts laid or taken away in one go. */

@@ -6,6 +6,7 @@ import { rotate, v3, type Vec } from './math';
 import { buildPreset } from './presets';
 import { bestTrim, packTrim, trimOf } from './sail';
 import { nightWind, wind } from './terrain';
+import { CALM } from './weather';
 import { drive, drop, find, makeWorld, pilot, run } from './testkit';
 import type { World } from './world';
 
@@ -18,7 +19,7 @@ async function afloat(off: number): Promise<{ w: World; go: (secs: number, d?: P
   const w = await makeWorld();
   w.time = NOON;
   const con = buildPreset('junk');
-  const g = wind(75, 1, 0, w.time);
+  const g = wind(75, 1, 0, w.time, w.sky);
   const to = Math.atan2(g.z, g.x) + off;
   con.rot = { x: 0, y: Math.sin(-to / 2), z: 0, w: Math.cos(to / 2) };
   const c = drop(w, con, ...SEA);
@@ -62,7 +63,7 @@ test('a boat close to the wind brings its bow through it and gathers way on the 
   b.go(6);
   // The wind comes from the left or the right of the bow; the sign of this says which.
   const side = (): number => {
-    const g = wind(75, 1, 0, b.w.time);
+    const g = wind(75, 1, 0, b.w.time, b.w.sky);
     return g.z * b.bow().x - g.x * b.bow().z;
   };
   const from = Math.sign(side());
@@ -148,10 +149,10 @@ test('the wind blows the other way at night', () => {
   expect(nightWind(12)).toBe(0);
   expect(nightWind(23)).toBe(1);
   expect(nightWind(3)).toBe(1);
-  const day = wind(75, 1, 0, NOON);
-  const night = wind(75, 1, 0, NOON + 720);
+  const day = wind(75, 1, 0, NOON, CALM);
+  const night = wind(75, 1, 0, NOON + 720, CALM);
   expect(day.x * night.x + day.z * night.z).toBeLessThan(0);
-  expect(wind(14, 5, 36, NOON).speed).toBeLessThan(wind(75, 5, 0, NOON).speed * 0.6);
+  expect(wind(14, 5, 36, NOON, CALM).speed).toBeLessThan(wind(75, 5, 0, NOON, CALM).speed * 0.6);
 });
 
 /** Lets a fan on a post blow along +X at goods 2 m away, and says how far they went. */

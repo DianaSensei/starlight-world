@@ -55,6 +55,11 @@ export function readKit(buf: ArrayBuffer): Map<string, Model> {
 const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
 export const PAINT_RGB = PAINTS.map(hex);
 
+/** What weather does to a model: 0 snow settles on it, 1 it moves and shakes snow off, 2 it loses its leaves in autumn, 3 nothing, 4 it withers like grass. */
+export type Bare = 0 | 1 | 2 | 3 | 4;
+const LEAFY = new Set(['p_bush', 'p_bush2', 'p_green', 'p_green2', 'n_wood', 'n_latex']);
+export const bareOf = (name: string): Bare => (LEAFY.has(name) ? 2 : name === 'p_grass' ? 4 : /^(fx_|b_|h_|t_lantern|t_shade|t_mat|t_curb)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
+
 interface Held {
   p: Vec;
   q: Quat;
@@ -87,9 +92,13 @@ export class Batch {
   private held: Held[] | null = null;
   private sorting = false;
   private seen = -1;
+  /** What `Bare` this model is, and a stand-in for the time being: machines that drive about shake snow off. */
+  private readonly bare: Bare;
+  over: { bare?: Bare } = {};
 
   constructor(scene: Scene, model: Model, material: Material, shadows: boolean) {
     this.reach = model.reach ?? 1;
+    this.bare = bareOf(model.name);
     const m = (this.mesh = new Mesh(model.name, scene));
     const e = scene.getEngine();
     m.setVerticesData(VertexBuffer.PositionKind, model.pos);
@@ -153,6 +162,10 @@ export class Batch {
     if (n) this.mesh.thinInstanceCount = n;
     return n > 0;
   }
+  /** Every copy of scenery, in view or not. */
+  get copies(): readonly Readonly<Held>[] {
+    return this.held ?? [];
+  }
   get count(): number {
     return this.n;
   }
@@ -203,6 +216,9 @@ export class Batch {
     this.paint[k + 3] = lit;
     this.fx[k] = heat;
     this.fx[k + 1] = flash;
+    this.fx[k + 2] = this.over.bare ?? this.bare;
+    // A number of its own for every copy, from where it stands.
+    this.fx[k + 3] = Math.abs((p.x * 0.731 + p.z * 0.417) % 1);
     if (this.cast) this.band[this.n] = this.sight!.band(p, this.reach * Math.max(sx, sy, sz));
     this.n++;
   }

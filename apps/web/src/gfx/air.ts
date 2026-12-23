@@ -11,6 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { MAP, MAP_D, MAP_W } from '@starlight/sim';
+import { TOPS, type Tops } from './tops';
 
 export interface LampSpot {
   x: number;
@@ -110,12 +111,19 @@ export class Air {
   readonly dir = [0, 1, 0, 0];
   /** Haze at sea level, how fast it thins out with height, strength of the sun in it, how far dusk splits warm from cool. */
   readonly fog = [0.003, 0.03, 1, 0];
+  /** Shares of spring, summer, autumn and winter. */
+  readonly year = [1, 0, 0, 0];
+  /** Wet ground, lying snow, storm wind, and rain falling around the eye. */
+  readonly wear = [0, 0, 0, 0];
+  /** Cloud cover beyond a fair day, burning clouds of dusk, lightning, rainbow. */
+  readonly mood = [0, 0, 0, 0];
   lamps: LampField | null = null;
+  tops: Tops | null = null;
   /** The eye is under water. */
   wet = false;
 }
-export const AIR_UNIFORMS = ['airLow', 'airMid', 'airTop', 'airSun', 'airDir', 'airFog'] as const;
-const KEYS = ['low', 'mid', 'top', 'sun', 'dir', 'fog'] as const;
+export const AIR_UNIFORMS = ['airLow', 'airMid', 'airTop', 'airSun', 'airDir', 'airFog', 'airYear', 'airWet', 'airMood'] as const;
+const KEYS = ['low', 'mid', 'top', 'sun', 'dir', 'fog', 'year', 'wear', 'mood'] as const;
 const DECL = AIR_UNIFORMS.map((u) => `uniform vec4 ${u};`).join('');
 
 /** Colour of the clear sky, and haze that ends exactly in it, so far things melt into the horizon. */
@@ -123,7 +131,7 @@ export const AIR = `
 vec3 airSky(vec3 d){float y=max(d.y,0.);float side=.5+.5*dot(normalize(d.xz+1e-5),normalize(airDir.xz));
 vec3 l=mix(airLow.rgb,mix(mix(airMid.rgb,airLow.rgb,.35),airLow.rgb*1.06,smoothstep(.1,.95,side)),airFog.w);
 vec3 c=mix(l,airMid.rgb,1.-exp(-y*mix(8.,5.5,airFog.w*side)));return mix(c,airTop.rgb,smoothstep(.04,.85,y));}
-vec3 airGlow(vec3 d){float s=max(dot(d,airDir.xyz),0.);return airSun.rgb*(pow(s,5.)*.12+pow(s,28.)*.2)*airFog.z;}
+vec3 airGlow(vec3 d){float s=max(dot(d,airDir.xyz),0.);return airSun.rgb*(pow(s,5.)*.12+pow(s,28.)*.2)*airFog.z*(1.-.92*airMood.x)+vec3(.5,.56,.72)*airMood.z*.35;}
 // Under water: lighter towards the surface, darker towards the deep.
 vec3 airSea(vec3 d){return (airMid.rgb*.9+airTop.rgb*.7+airSun.rgb*.3+vec3(.01,.014,.02))*mix(vec3(.006,.06,.12),vec3(.045,.38,.42),smoothstep(-.7,1.,d.y));}
 vec4 airHaze(vec3 w,vec3 eye){vec3 v=w-eye;float l=length(v);v/=max(l,1e-3);if(airTop.w>.5)return vec4(airSea(v),1.-exp(-l*.085));float t=v.y*airFog.y;float o=airFog.x*exp(-airFog.y*max(eye.y,0.));
@@ -131,7 +139,7 @@ o*=abs(t*l)<1e-3?l:(1.-exp(-t*l))/t;float f=1.-exp(-max(o,0.));vec3 h=normalize(
 /** Shade of the clouds that drift over land and sea, 0..1. */
 const SHADE = `
 float airCloud(vec2 p){p+=airDir.w*vec2(1.25,.55);float a=sin(p.x*.041+1.9*sin(p.y*.019+.7))+sin(p.y*.047+1.7*sin(p.x*.023+2.1));float b=sin(p.x*.13+p.y*.07)+sin(p.y*.15-p.x*.06+1.);
-return smoothstep(.3,1.05,a*.6+b*.13+.08)*(1.-airSun.w)*smoothstep(.12,.4,airDir.y);}`;
+return smoothstep(.3,1.05,a*.6+b*.13+.08)*(1.-airSun.w)*smoothstep(.12,.4,airDir.y)*(1.-smoothstep(.1,.5,airMood.x));}`;
 export const AIR_ALL = DECL + AIR + SHADE;
 
 const LAMP = `
@@ -143,9 +151,28 @@ vec2 g=vec2(lampLum(u+vec2(s.x,0.))-lampLum(u-vec2(s.x,0.)),lampLum(u+vec2(0.,s.
 // Many lamps close together turn creamy instead of burning out.
 vec3 c=m.rgb/(1.+l*.17);c=mix(c,vec3(dot(c,vec3(.42,.42,.16))),clamp(l*.035,0.,.4));return c*clamp(dot(n,d)*.62+.38,0.,1.)/(1.+dy*dy*.075);}`;
 
-/** Haze and lantern light, added on top of whatever else a material does. */
+/** What the weather leaves on a surface: `xS` snow, `xW` water. Things on the frozen island are always snowed in. */
+const WEATHER = `
+float xS=0.;float xW=0.;
+float airIce(vec2 p){return smoothstep(66.,44.,length(p-vec2(-104.,-96.)));}
+float airHot(vec2 p){return smoothstep(64.,42.,length(p-vec2(130.,-74.)));}
+float airGrain(vec3 p){vec3 i=floor(p);vec3 f=fract(p);f=f*f*(3.-2.*f);vec4 a=fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);vec4 b=fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
+vec4 m=mix(a,b,f.x);return mix(mix(m.x,m.y,f.y),mix(m.z,m.w,f.y),f.z);}`;
+/** `bare` is 1 for what moves and shakes snow off, 3 for sparks and other light things that weather does not touch. */
+const settle = (bare: string): string => `
+{float cv=max(airWet.y,airIce(vPositionW.xz)*.85)*(1.-airHot(vPositionW.xz));float bare=${bare};if(bare<2.5&&cv+airWet.x>.004){vec3 xn=normalize(vNormalW);float op=airOpen(vPositionW);
+if(cv>.004&&(bare<.5||bare>1.5)&&xn.y>.2){float g=airGrain(vPositionW*3.3)*.65+airGrain(vPositionW*9.)*.35;xS=smoothstep(0.,.14,xn.y-mix(1.16,.44,cv*op)+(g-.5)*.34);surfaceAlbedo=mix(surfaceAlbedo,mix(mix(vec3(.97,.89,.78),vec3(.94,.9,.85),airMood.x),vec3(.86,.885,.93),airSun.w),xS);}
+xW=airWet.x*op*(1.-xS)*(.55+.45*xn.y)*(1.-.7*airHot(vPositionW.xz));surfaceAlbedo*=1.-.36*xW;}}`;
+
+export interface Skin {
+  /** GLSL for how much of the lantern light a point takes. */
+  lit?: string;
+  /** GLSL that says what kind of thing a point belongs to; left out where the material sees to rain and snow itself. */
+  bare?: string;
+}
+/** Haze, lantern light, rain and snow, added on top of whatever else a material does. */
 class AirPlugin extends MaterialPluginBase {
-  constructor(m: PBRMaterial, private readonly air: Air, private readonly lit: string) {
+  constructor(m: PBRMaterial, private readonly air: Air, private readonly skin: Skin) {
     super(m, 'Air', 300, { AIR: false });
     this._enable(true);
   }
@@ -156,13 +183,13 @@ class AirPlugin extends MaterialPluginBase {
     d.AIR = true;
   }
   getSamplers(s: string[]): void {
-    s.push('lampMap');
+    s.push('lampMap', 'topMap');
   }
   hasTexture(t: BaseTexture): boolean {
-    return t === this.air.lamps?.map;
+    return t === this.air.lamps?.map || t === this.air.tops?.map;
   }
-  getUniforms(): { ubo: { name: string; size: number; type: string }[]; fragment: string } {
-    return { ubo: AIR_UNIFORMS.map((name) => ({ name, size: 4, type: 'vec4' })), fragment: DECL };
+  getUniforms(): { ubo: { name: string; size: number; type: string }[]; vertex: string; fragment: string } {
+    return { ubo: AIR_UNIFORMS.map((name) => ({ name, size: 4, type: 'vec4' })), vertex: DECL, fragment: DECL };
   }
   bindForSubMesh(u: UniformBuffer): void {
     KEYS.forEach((k, i) => {
@@ -170,24 +197,28 @@ class AirPlugin extends MaterialPluginBase {
       u.updateFloat4(AIR_UNIFORMS[i], v[0], v[1], v[2], v[3]);
     });
     if (this.air.lamps) u.setTexture('lampMap', this.air.lamps.map);
+    if (this.air.tops) u.setTexture('topMap', this.air.tops.map);
   }
   getCustomCode(type: string): Record<string, string> | null {
     if (type === 'vertex') return null;
+    // Babylon asks once before the constructor has run.
+    const { lit = '1.', bare = '' } = this.skin ?? {};
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: AIR + SHADE + LAMP,
+      CUSTOM_FRAGMENT_DEFINITIONS: AIR + SHADE + LAMP + TOPS + WEATHER,
+      CUSTOM_FRAGMENT_UPDATE_ALBEDO: bare && settle(bare),
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness.g=mix(mix(metallicRoughness.g,min(metallicRoughness.g,.2),xW*.72),.7,xS);',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `float cloudy=1.-.5*airCloud(vPositionW.xz);finalDiffuse*=cloudy;
 #ifdef SPECULARTERM
 finalSpecularScaled*=cloudy;
 #endif
-finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${this.lit};`,
+finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${lit};`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'vec4 az=airHaze(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);',
     };
   }
 }
-/** `lit` is GLSL for how much of the lantern light a point takes. */
-export function breathe(m: PBRMaterial, air: Air, lit = '1.'): void {
+export function breathe(m: PBRMaterial, air: Air, skin: Skin = {}): void {
   m.fogEnabled = false;
-  new AirPlugin(m, air, lit);
+  new AirPlugin(m, air, skin);
 }
 /** Same values for the hand-written sky and sea shaders. */
 export function bindAir(m: ShaderMaterial, air: Air): void {

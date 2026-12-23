@@ -1,4 +1,4 @@
-import { CellMap, makerName, mayChange, type Cargo, type Construct, type FxId, type Part, type Quat, type Run, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import { CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type Quat, type Run, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
 import type { GaugeRow, ServerMsg } from './protocol';
 
 interface Sample {
@@ -145,6 +145,10 @@ export class Mirror {
   private gap = 1 / 60;
   private lastSnap = 0;
 
+  /** Season and weather over the town. */
+  get sky(): Climate {
+    return climateAt(this.shown, this.town?.wish);
+  }
   /** This player's number in the deeds of the town. */
   get folk(): number {
     return this.players.get(this.you)?.folk ?? 0;

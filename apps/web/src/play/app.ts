@@ -11,6 +11,7 @@ import { bagPanel } from '../ui/bag';
 import { owns } from '../ui/hats';
 import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, reactorPanel, type PanelHost } from '../ui/panels';
 import { plansPanel } from '../ui/plans';
+import { skyBox } from '../ui/sky';
 import { stallPanel } from '../ui/stall';
 import { partPose } from '../view/machines';
 import { below, type Below } from './pilot';
@@ -89,6 +90,7 @@ export class App {
     if (Array.isArray(saved) && saved.length === 9) this.bar = saved.map((k) => (typeof k === 'string' && Object.hasOwn(PARTS, k) ? (k as PartKind) : null));
     this.sound.volume(this.settings.music, this.settings.sound);
     view.onBang = (p) => this.sound.bang(p);
+    view.seasons.onRumble = (far) => this.sound.thunder(far);
     view.pops.onCoin = (_, no) => {
       this.sound.earn(no);
       this.hud.gain();
@@ -235,7 +237,7 @@ export class App {
     const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch });
     if (!this.mirror.town) return;
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
-      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, folk: this.link.online ? { m: this.mirror, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }) } : null,
+      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, sky: this.mirror.town.sandbox ? skyBox(this.mirror.town, (c) => this.cmd(c)) : null, folk: this.link.online ? { m: this.mirror, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }) } : null,
       more: this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
         this.closePanel(true);
         this.keys.press(code);
@@ -637,7 +639,7 @@ export class App {
       power = n ? (s / n) * ride.con.served : 0;
     }
     const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
-    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.seatSpeed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.seatSpeed) });
+    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.seatSpeed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.seatSpeed), ...this.view.seasons.heard(me) });
   }
 
   private dressed = false;

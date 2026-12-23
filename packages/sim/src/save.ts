@@ -9,6 +9,7 @@ import type { Vec } from './math';
 import type { Bag, MatId } from './materials';
 import type { OrderDef } from './orders';
 import type { Best } from './races';
+import type { SkyWish } from './weather';
 
 export interface SaveData {
   v: 1;
@@ -19,6 +20,7 @@ export interface SaveData {
   done: string[];
   found: string[];
   sandbox: boolean;
+  wish?: SkyWish;
   flames?: number[];
   best?: Record<string, Best>;
   hats?: string[];
@@ -42,7 +44,7 @@ export function saveGame(g: Game): SaveData {
   const w = g.world;
   for (const m of w.machines.values()) if (m.con.live) m.savePoses();
   return {
-    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, sandbox: g.sandbox, flames: [...g.flames], best: g.best, hats: g.hats, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
+    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], best: g.best, hats: g.hats, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
     today: g.today, deeds: g.deeds, marks: g.marks,
     active: g.active.map((a) => ({ def: a.def, done: a.done, t0: a.trek?.t0, items: a.items.flatMap((i) => {
       const it = w.items.get(i);
@@ -55,6 +57,7 @@ export function saveGame(g: Game): SaveData {
 export function loadGame(g: Game, s: SaveData): void {
   const w = g.world;
   w.time = s.time;
+  w.wish = s.wish;
   Object.assign(g, { xu: s.xu, level: s.level, bag: s.bag, done: s.done, found: s.found, sandbox: s.sandbox, stats: s.stats, offers: s.offers, best: s.best ?? {}, hats: s.hats ?? [], starNight: s.starNight ?? -1, today: s.today ?? g.today, deeds: s.deeds ?? g.deeds, marks: s.marks ?? [] });
   g.sideNo = 1 + Math.max(0, ...s.offers.map((o) => Number(o.id.replace('side', '')) || 0), ...s.active.map((a) => Number(a.def.id.replace('side', '')) || 0));
   for (const i of s.flames ?? []) if (i < FLAMES.length) g.flames.add(i);

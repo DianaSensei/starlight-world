@@ -21,7 +21,9 @@ import { PAINTS, partDef, PARTS, type PartKind } from './parts';
 import { guarded, KEEPER, setLaw, setPal, type Deeds } from './deeds';
 import { lift, putDown, record, treat } from './friends';
 import type { Player } from './players';
-import { DAY_SECONDS, hourAt, sunlight } from './terrain';
+import { skip, stepElements, untilHour } from './elements';
+import { hourAt, sunlight } from './terrain';
+import { untilSeason, type SkyWish, type WeatherKind } from './weather';
 import { BUILDINGS, DEPOTS } from './town';
 import { wear } from './hats';
 import { stepAfloat } from './afloat';
@@ -72,7 +74,9 @@ export type Command =
   | { c: 'resend'; id: string }
   | { c: 'stamp'; plan: Blueprint; x: number; y: number; z: number; yaw: number }
   | { c: 'scrap'; con: number }
-  | { c: 'sleep'; to: 'day' | 'night' }
+  | { c: 'sleep'; to: 'day' | 'night' | 'season' }
+  /** Sandbox: any season and weather; what is left out follows the calendar. */
+  | { c: 'sky'; season?: number; kind?: WeatherKind }
   | { c: 'emote'; e: number }
   | { c: 'hat'; hat: string }
   | { c: 'sandbox'; on: boolean }
@@ -104,6 +108,8 @@ export interface TownState {
   offers: OrderDef[];
   today: Today;
   sandbox: boolean;
+  /** Season and weather asked for in sandbox mode. */
+  wish?: SkyWish;
   deeds: Deeds;
   flames: number[];
   best: Record<string, Best>;
@@ -210,7 +216,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], stats: { ...this.stats },
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], stats: { ...this.stats },
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -417,10 +423,16 @@ export class Game {
       case 'resend':
         return this.resend(cmd.id);
       case 'sleep': {
-        this.skipTo(cmd.to === 'day' ? 7 : 19.5);
-        this.note(0, 'info', cmd.to === 'day' ? 'Trời đã sáng.' : 'Đêm xuống rồi.');
+        skip(this, cmd.to === 'season' ? untilSeason(w.time) : untilHour(hourAt(w.time), cmd.to === 'day' ? 7 : 19.5));
+        // A new season announces itself.
+        if (cmd.to !== 'season') this.note(0, 'info', cmd.to === 'day' ? 'Trời đã sáng.' : 'Đêm xuống rồi.');
         return;
       }
+      case 'sky':
+        if (!this.sandbox) return 'Chỉ chế độ sáng tạo mới gọi được mưa gió.';
+        w.wish = cmd.season === undefined && !cmd.kind ? undefined : { season: cmd.season, kind: cmd.kind };
+        this.changed = true;
+        return;
       case 'hat':
         return wear(this, pl, cmd.hat);
       case 'emote':
@@ -434,6 +446,7 @@ export class Game {
       case 'sandbox':
         if (this.deeds.own && pl.folk !== KEEPER) return 'Chỉ chủ phố bật, tắt được.';
         this.sandbox = cmd.on;
+        if (!cmd.on) w.wish = undefined;
         this.fillOffers();
         this.changed = true;
         this.note(0, 'info', `${pl.name} đã ${cmd.on ? 'bật chế độ sáng tạo: linh kiện miễn phí, mở hết mọi thứ.' : 'tắt chế độ sáng tạo.'}`);
@@ -532,14 +545,6 @@ export class Game {
     }
   }
 
-  private skipTo(hour: number): void {
-    const wait = (((hour - hourAt(this.world.time)) % 24) + 24) % 24;
-    const by = (wait / 24) * DAY_SECONDS;
-    this.world.time += by;
-    // Sitting it out does not cost a brief its medal.
-    for (const a of this.active) if (a.trek?.t0 !== undefined) a.trek.t0 += by;
-  }
-
   // ------------------------------------------------------------------ orders
 
   private accept(id: string): string | void {
@@ -598,6 +603,7 @@ export class Game {
     if (this.world.tick % 4 === 1) stepFlames(this);
     if (this.world.tick % 6 === 3) stepStar(this);
     if (this.world.tick % 30 === 7) stepCoats(this);
+    if (this.world.tick % 30 === 13) stepElements(this, 0.5);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
   }
 
@@ -617,7 +623,7 @@ export class Game {
     this.note(0, 'story', `Hoàn thành: ${d.title}`, `${paid} ${last ? 'Cả quần đảo sáng đèn.' : 'Thêm một góc đảo sáng đèn.'}`);
     if (last) {
       // The great lantern is best seen in the dark.
-      if (sunlight(hourAt(this.world.time)) > 0.02) this.skipTo(20);
+      if (sunlight(hourAt(this.world.time)) > 0.02) skip(this, untilHour(hourAt(this.world.time), 20));
       this.note(0, 'ending', 'Đèn Lớn đã sáng!');
     }
     const left = STORY.filter((s) => s.level === this.level && !this.done.includes(s.id));

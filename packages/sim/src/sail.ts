@@ -4,6 +4,7 @@ import { add, addScaled, clamp, cross, dot, rotate, scale, sub, v3, type Vec } f
 import { localRot, type Part } from './construct';
 import { isDriver } from './workshop';
 import { wind } from './terrain';
+import type { Climate } from './weather';
 
 /** Cloth of one sail, m², and how high above its cell the middle of it hangs, m. */
 const CLOTH = 4.3;
@@ -58,11 +59,11 @@ export class Rigging {
   /** Heading to keep while nobody touches the helm, by rudder. */
   private readonly course = new Map<number, number>();
 
-  step(h: Hull, effort: Map<number, number>, jets: readonly Jet[], time: number, dt: number): void {
-    for (const p of this.parts) effort.set(p.id, p.kind === 'sail' ? this.sail(h, p, jets, time, dt) : this.rudder(h, p, dt));
+  step(h: Hull, effort: Map<number, number>, jets: readonly Jet[], time: number, sky: Climate, dt: number): void {
+    for (const p of this.parts) effort.set(p.id, p.kind === 'sail' ? this.sail(h, p, jets, time, sky, dt) : this.rudder(h, p, dt));
   }
 
-  private sail(h: Hull, p: Part, jets: readonly Jet[], time: number, dt: number): number {
+  private sail(h: Hull, p: Part, jets: readonly Jet[], time: number, sky: Climate, dt: number): number {
     const s = this.set.get(p.id) ?? { open: 0, a: 0 };
     this.set.set(p.id, s);
     const { v, wired } = h.helm(p);
@@ -72,7 +73,7 @@ export class Rigging {
     const mast = h.dirOf(p, UP);
     const at = addScaled(h.posOf(p), mast, CLOTH_UP);
     // Everything the air could give a sheet standing square to it, N.
-    const w = wind(at.x, at.y, at.z, time);
+    const w = wind(at.x, at.y, at.z, time, sky);
     const v0 = b.velocityAtPoint(at);
     const rel = v3(w.x - v0.x, -v0.y, w.z - v0.z);
     let air = scale(rel, PRESS * CLOTH * Math.hypot(rel.x, rel.y, rel.z));

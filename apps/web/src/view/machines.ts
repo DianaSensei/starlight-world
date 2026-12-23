@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, CELL, dot, frontOf, helmAngle, isWheel, len, localCentre, localRot, partDef, qAxis, qConj, QID, qMul, rotate, sub, trimOf, v3, wind, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, CALM, CELL, dot, frontOf, helmAngle, isWheel, len, localCentre, localRot, partDef, qAxis, qConj, QID, qMul, rotate, sub, trimOf, v3, wind, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
@@ -64,6 +64,7 @@ export class MachineView {
   private smoke = 0;
   /** Time in the world, which the wind goes by. */
   private now = 0;
+  private sky = CALM;
   private placed: { at: Vec; wait: number }[] = [];
   /** Size of the part being drawn. */
   private k = 1;
@@ -73,12 +74,15 @@ export class MachineView {
   draw(m: Mirror, b: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
     this.smoke += dt;
     this.now = m.shown;
+    this.sky = m.sky;
     const puffNow = this.smoke > 0.09;
     if (puffNow) this.smoke = 0;
     this.learn(m, time);
     for (const c of m.cons.values()) {
       const g = this.geo.get(c.id)!;
       const stress = this.stressOn === c.id && c.anchored;
+      // What drives about shakes the snow off.
+      b.over.bare = c.live && !c.anchored ? 1 : undefined;
       for (const part of c.parts) {
         const body = c.bodies.get(part.g);
         const l = g.local.get(part.id);
@@ -101,6 +105,7 @@ export class MachineView {
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
     }
+    b.over.bare = undefined;
   }
 
   /** Parts at the surface push the water aside; a turning propeller churns it. */
@@ -229,7 +234,7 @@ export class MachineView {
         const open = 0.1 + 0.9 * t.open;
         b.get('sail.cloth').add(off(0, BOOM, 0), turn, k, open * k, k, paint, 1, heat, flash);
         const top = off(0, 3.22, 0);
-        const w = wind(top.x, top.y, top.z, this.now);
+        const w = wind(top.x, top.y, top.z, this.now, this.sky);
         b.get('sail.tell').add(top, qAxis(Y, Math.atan2(-w.z, w.x) + 0.12 * Math.sin(time * 5 + p.id)), k, k, k, 0, 1, heat, flash);
         break;
       }

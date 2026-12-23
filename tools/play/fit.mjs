@@ -13,7 +13,7 @@ const kinds = await g.ev(async ([sim, W, L]) => {
   const S = await import(sim);
   const s = pd.app.link.host.game;
   s.sandbox = true;
-  s.skipTo(10);
+  s.world.time = ((10 - 17.2 + 24) % 24) * 60;
   s.done.push('first', 'bridge', 'cart', 'pho', 'lamps');
   s.changed = true;
   const id = [...s.world.players.keys()][0];

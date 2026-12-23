@@ -7,13 +7,13 @@ import { layGround } from './ground';
 import { below, belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
-import { partDef } from './parts';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
 import { spawnPlayer, stepPlayer, type Player } from './players';
 import { analyse, hangingFrom, type Stress } from './structure';
-import { airTemp, hourAt, PADS, resourceNodes, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
+import { hourAt, PADS, resourceNodes, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
+import { airTemp, CALM, climateAt, type Climate, type SkyWish } from './weather';
 
 export const DT = 1 / 60;
 
@@ -34,6 +34,9 @@ export class World {
   readonly phys: RAPIER.World;
   readonly terrain = new Terrain();
   readonly nodes: ResourceNode[];
+  /** The ground, and how well things hold on to it now. */
+  readonly soil: RAPIER.Collider[];
+  traction = 0.9;
   readonly nodeLeft = new Map<number, number>();
   readonly constructs = new Map<number, Construct>();
   readonly machines = new Map<number, Machine>();
@@ -66,6 +69,12 @@ export class World {
   private radioOn = new Set<number>();
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
+  /** Set by towns in sandbox mode. */
+  wish?: SkyWish;
+  /** Season and weather of this moment. */
+  get sky(): Climate {
+    return climateAt(this.time, this.wish);
+  }
   get jets(): readonly Jet[] {
     return this.env.jets;
   }
@@ -76,7 +85,7 @@ export class World {
     this.phys.numSolverIterations = 6;
     this.queue = new R.EventQueue(true);
     this.nodes = resourceNodes(this.terrain);
-    layGround(this);
+    this.soil = layGround(this);
     this.env = {
       R,
       world: this.phys,
@@ -84,6 +93,7 @@ export class World {
       jets: [],
       time: 0,
       hour: 0,
+      sky: CALM,
       surface: (x, y, z) => Math.max(0, this.terrain.ground(x, y, z)),
       driver: (c, p) => this.driver(c, p),
       beacon: (ch, from) => this.beacon(ch, from),
@@ -408,7 +418,7 @@ export class World {
   // ------------------------------------------------------------------- goods
 
   tempAt(p: Vec): number {
-    return airTemp(p.x, p.y, p.z, hourAt(this.time));
+    return airTemp(p.x, p.y, p.z, hourAt(this.time), this.sky);
   }
 
   spawnItem(kind: CargoKind, at: Vec, order = 0): Cargo {
@@ -669,6 +679,7 @@ export class World {
     this.time += DT;
     env.time = this.time;
     env.hour = hourAt(this.time);
+    env.sky = this.sky;
     env.jets = jetsOf(this.machines.values());
     const radio = new Set<number>();
     for (const m of this.machines.values()) for (const ch of m.sending()) radio.add(ch);
@@ -780,9 +791,6 @@ export class World {
     }
   }
 
-  massOf(p: Part): number {
-    return partDef(p.kind).kg;
-  }
   speedOf(c: number): number {
     const m = this.machines.get(c);
     return m ? len(m.bodies.get(m.mainGroup())!.linvel()) : 0;

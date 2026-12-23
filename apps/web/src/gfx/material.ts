@@ -73,7 +73,7 @@ class KitPlugin extends SurfacePlugin {
     if (type === 'vertex')
       return {
         CUSTOM_VERTEX_DEFINITIONS: `attribute vec3 kCol;attribute vec4 kSurf;attribute vec4 iPaint;attribute vec4 iFx;${vary}`,
-        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=.018+.012*sin(ft*.31+fw.x*.05);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE,
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=(.018+.012*sin(ft*.31+fw.x*.05))*(1.+1.6*airWet.z);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE,
         CUSTOM_VERTEX_MAIN_END: 'vK=kCol;vS=kSurf;vP=iPaint;vF=iFx;vL=position;vNL=normal;',
       };
     // Grain, pores and weave lie in the space of the model and follow its faces; wood tells its long axis by its roughness.
@@ -95,7 +95,11 @@ kPap=step(.84,vS.x)*step(.3,vS.z);float kv=smoothstep(-.34,.3,vL.y);kPap*=1.-kv;
 ${this.detail ? detail : ''}
 vec3 hot=vF.x<.5?mix(vec3(.05,.55,.35),vec3(1.,.72,.1),vF.x*2.):mix(vec3(1.,.72,.1),vec3(1.,.08,.05),min(1.,vF.x*2.-1.));
 surfaceAlbedo=mix(surfaceAlbedo,hot,vF.x>0.?.78:0.);
-surfaceAlbedo=mix(surfaceAlbedo,vec3(1.),max(vF.y,0.)*.5);`,
+surfaceAlbedo=mix(surfaceAlbedo,vec3(1.),max(vF.y,0.)*.5);
+// Trees and bushes that lose their leaves: each has its own gold, orange or red, some keep a little green; what is left in winter is brown.
+if(vF.z>1.5&&vF.z<2.5&&abs(vS.x-.82)<.006){float kt=fract(sin(dot(floor(vF.w*64.),12.9898))*43758.5453);float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));vec3 fall=kt<.4?mix(vec3(3.1,1.75,.2),vec3(3.2,1.25,.12),kt*2.5):kt<.75?mix(vec3(3.2,1.0,.14),vec3(2.7,.55,.13),(kt-.4)*2.8):vec3(2.0,1.5,.22);
+fall*=kg*(.8+.5*kn(vL*2.6+vF.w*9.));surfaceAlbedo=surfaceAlbedo*(airYear.x*vec3(1.12,1.1,.8)+airYear.y*vec3(.84,.96,.8))+airYear.z*mix(fall,surfaceAlbedo,.12)+airYear.w*kg*vec3(1.5,1.02,.62);}
+if(vF.z>3.5){float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));surfaceAlbedo=surfaceAlbedo*(airYear.x+.92*airYear.y)+airYear.z*mix(surfaceAlbedo,kg*vec3(1.75,1.15,.4),.75)+airYear.w*kg*vec3(1.4,1.15,.72);}`,
       ...(this.detail
         ? {
             CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
@@ -112,7 +116,7 @@ float face=clamp(dot(viewDirectionW,normalW),0.,1.);finalEmissive+=kc*vS.z*vP.w*
 float rim=pow(1.-face,3.);finalEmissive+=surfaceAlbedo*airMid.rgb*rim*.55*clamp(normalW.y*.5+.6,0.,1.);
 // Sun comes through leaves and petals: the side turned away glows, most of all when we look towards the sun.
 if(abs(vS.x-.82)<.006&&vS.z<.05){float nl=dot(normalW,airDir.xyz);float into=max(0.,-dot(viewDirectionW,airDir.xyz));
-finalEmissive+=surfaceAlbedo*airSun.rgb*mix(vec3(1.25,1.12,.55),vec3(1.1,.95,.95),step(.3,vS.w))*(.3+.7*into*into)*smoothstep(-1.1,.3,nl)*(1.-.75*max(nl,0.))*(1.-airSun.w)*.95;}
+finalEmissive+=(1.-xS)*(1.-.7*airMood.x)*surfaceAlbedo*airSun.rgb*mix(vec3(1.25,1.12,.55),vec3(1.1,.95,.95),step(.3,vS.w))*(.3+.7*into*into)*smoothstep(-1.1,.3,nl)*(1.-.75*max(nl,0.))*(1.-airSun.w)*.95;}
 if(vF.x>0.)finalEmissive+=mix(vec3(0.),vec3(.8,.1,.03),clamp(vF.x*1.6-.8,0.,1.))*(.6+.4*sin(kitEnv.y*7.));
 // Below zero: chosen, lit warmly around its edges.
 finalEmissive+=vF.y>0.?vec3(vF.y*.25):vec3(1.,.62,.2)*-vF.y*(.12+1.5*(1.-face)*(1.-face));`,
@@ -134,7 +138,7 @@ export function kitMaterial(scene: Scene, air: Air, surf: Surfaces | null, name 
   m.maxSimultaneousLights = 2;
   m.environmentIntensity = 1;
   const p = new KitPlugin(m, surf);
-  breathe(m, air);
+  breathe(m, air, { bare: 'vF.z>3.5?0.:vF.z' });
   return {
     mat: m,
     set(glow, time) {

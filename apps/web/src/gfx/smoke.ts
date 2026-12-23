@@ -8,12 +8,13 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Vec } from '@starlight/sim';
 import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
 import { LAYER, type Surfaces } from './bake';
+import { TOPS } from './tops';
 
 const MOST = 460;
-Effect.ShadersStore.pdSmokeVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;attribute vec2 uv2;uniform mat4 viewProjection;uniform vec3 right;uniform vec3 up;varying vec2 q;varying vec4 k;varying vec3 w;varying float id;void main(){float s=uv2.x;id=uv2.y;q=uv;k=color;float a=id*6.28+id*3.;vec2 r=vec2(cos(a)*uv.x-sin(a)*uv.y,sin(a)*uv.x+cos(a)*uv.y);w=position+(right*uv.x+up*uv.y)*s;q=uv;gl_Position=viewProjection*vec4(w,1.);}';
-Effect.ShadersStore.pdSmokeFragmentShader = `precision highp float;precision highp sampler2DArray;varying vec2 q;varying vec4 k;varying vec3 w;varying float id;uniform sampler2DArray surfA;uniform vec3 eye;uniform vec3 right;uniform vec3 up;${AIR_ALL}
+Effect.ShadersStore.pdSmokeVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;attribute vec2 uv2;uniform mat4 viewProjection;uniform vec3 right;uniform vec3 up;varying vec2 q;varying vec4 k;varying vec3 w;varying float id;varying float big;void main(){float s=uv2.x;big=s;id=uv2.y;q=uv;k=color;float a=id*6.28+id*3.;vec2 r=vec2(cos(a)*uv.x-sin(a)*uv.y,sin(a)*uv.x+cos(a)*uv.y);w=position+(right*uv.x+up*uv.y)*s;q=uv;gl_Position=viewProjection*vec4(w,1.);}';
+Effect.ShadersStore.pdSmokeFragmentShader = `precision highp float;precision highp sampler2DArray;varying vec2 q;varying vec4 k;varying vec3 w;varying float id;varying float big;uniform sampler2DArray surfA;uniform vec3 eye;uniform vec3 right;uniform vec3 up;${AIR_ALL}${TOPS}
 void main(){float d=dot(q,q);if(d>=1.)discard;vec4 n=texture(surfA,vec3(q*.21+vec2(id*7.3,id*3.1-airDir.w*.006),${LAYER.noise}.));vec4 n2=texture(surfA,vec3(q*.55+vec2(id*2.3+airDir.w*.004,id*5.1),${LAYER.noise}.));
-float h=(1.-d)*1.25+(n.r-.5)*1.7+(n2.g-.5)*.7-.28;float a=smoothstep(.0,.75,h)*smoothstep(1.,.55,d)*k.a;if(a<.004)discard;
+float h=(1.-d)*1.25+(n.r-.5)*1.7+(n2.g-.5)*.7-.28;float a=smoothstep(.0,.75,h)*smoothstep(1.,.55,d)*k.a;if(a<.004)discard;a*=airSoft(w,min(1.2,big*.45));
 float z=sqrt(max(0.,1.-d));vec3 nr=normalize(right*(q.x+(n.g-.5)*.9)+up*(q.y+(n.b-.5)*.9)+normalize(eye-w)*z);
 float s=dot(nr,airDir.xyz)*.5+.5;vec3 sky=airMid.rgb*.75+airTop.rgb*.5+vec3(.02);// Colours above one stand for white cloud, which lets the sun through where smoke would hold it back.
 float thin=clamp((k.r-1.)*4.,0.,1.);vec3 c=min(k.rgb,vec3(1.))*mix(1.,.7,thin)*(sky*(.55+.45*nr.y+.3*thin)+airSun.rgb*(s*s*mix(1.25,.28,airSun.w)+thin*mix(.34,.1,airSun.w)));
@@ -44,7 +45,7 @@ export class Smoke {
     d.uvs2 = this.ext;
     d.indices = idx;
     d.applyToMesh(m, true);
-    this.mat = new ShaderMaterial('smoke', scene, 'pdSmoke', { attributes: ['position', 'color', 'uv', 'uv2'], uniforms: ['viewProjection', 'right', 'up', 'eye', ...AIR_UNIFORMS], samplers: ['surfA'], needAlphaBlending: true });
+    this.mat = new ShaderMaterial('smoke', scene, 'pdSmoke', { attributes: ['position', 'color', 'uv', 'uv2'], uniforms: ['viewProjection', 'right', 'up', 'eye', ...AIR_UNIFORMS], samplers: ['surfA', 'topMap'], needAlphaBlending: true });
     this.mat.setTexture('surfA', surf.a);
     this.mat.alphaMode = Constants.ALPHA_COMBINE;
     this.mat.backFaceCulling = false;
@@ -85,6 +86,7 @@ export class Smoke {
     this.mesh.updateVerticesData('position', pos);
     this.mesh.updateVerticesData('color', col);
     this.mesh.updateVerticesData('uv2', ext);
+    if (this.air.tops) this.mat.setTexture('topMap', this.air.tops.map);
     this.mat.setVector3('eye', eye);
     this.mat.setVector3('right', right);
     this.mat.setVector3('up', up);

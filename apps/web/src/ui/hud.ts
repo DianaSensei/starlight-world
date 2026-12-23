@@ -8,6 +8,7 @@ import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge } from './gauge';
 import { eventTags, RaceBox, strayed } from './race';
+import { SkyPill } from './sky';
 
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyH', 'H', 'Trợ giúp']] as const;
 /** What the buttons are called where there are no keys. */
@@ -71,6 +72,7 @@ export class Hud {
   private findT = 0;
   private calm = 0;
   private readonly gauge = new Gauge();
+  private readonly skies = new SkyPill();
   private seated = 0;
   private readonly tags = el('div.tags');
   private readonly pool: HTMLElement[] = [];
@@ -84,8 +86,9 @@ export class Hud {
 
   constructor() {
     this.orders.append(this.coachBox, this.orderList);
+    this.skies.onNote = (kind, line, more) => this.note({ kind, text: line, more });
     const status = el('div.status',
-      el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
+      el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
     this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.check.root, this.race.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
@@ -137,8 +140,9 @@ export class Hud {
     const h = hourAt(m.shown);
     text(this.clock, `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(((h % 1) * 60) / 10) * 10).padStart(2, '0')}`);
     this.hand.style.transform = `rotate(${((h % 12) / 12) * 360}deg)`;
-    const blow = wind(me.x, me.y, me.z, m.shown).speed;
-    text(this.air, `${airTemp(me.x, me.y, me.z, h).toFixed(0)}°${blow >= 5 ? `, gió ${blow.toFixed(0)} m/s` : ''}`);
+    const blow = wind(me.x, me.y, me.z, m.shown, m.sky).speed;
+    text(this.air, `${Math.round(airTemp(me.x, me.y, me.z, h, m.sky)) || 0}°${blow >= 5 ? `, gió ${blow.toFixed(0)} m/s` : ''}`);
+    this.skies.frame(m, dt);
     this.race.frame(m);
     if (m.run) this.guide = '';
     this.drawBody(m);

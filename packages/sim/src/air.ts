@@ -105,7 +105,7 @@ function reaches(w: World, j: Jet, at: Vec, item: number): boolean {
  * Only light things notice it, which here means a bean under an open lantern.
  */
 export function airAt(w: World, at: Vec): Vec {
-  const g = wind(at.x, at.y, at.z, w.time);
+  const g = wind(at.x, at.y, at.z, w.time, w.sky);
   const out = v3(g.x * SAIL, 0, g.z * SAIL);
   const t = w.terrain;
   const over = at.y - Math.max(0, t.at(at.x, at.z));

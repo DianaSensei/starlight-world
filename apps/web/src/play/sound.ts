@@ -1,6 +1,7 @@
 import type { Note, Vec, WorldEvent } from '@starlight/sim';
 import { ZIP } from '../view/pops';
 import { hall, Music, type Place } from './music';
+import { StormSound, type Skies } from './storm';
 import { WaterSound, type Wash } from './water';
 
 const PENTA = [0, 2, 4, 7, 9];
@@ -19,6 +20,7 @@ export class Sound {
   private rumble!: GainNode;
   private tune?: Music;
   private water?: WaterSound;
+  private storm?: StormSound;
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
   private right = { x: 1, z: 0 };
@@ -92,6 +94,7 @@ export class Sound {
     this.hum = { g, o, p };
     this.tune = new Music(c, this.music, this.noise);
     this.water = new WaterSound(c, this.fx, this.noise);
+    this.storm = new StormSound(c, this.fx, this.noise);
     this.volume(this.levels.music, this.levels.sound);
   }
   volume(music: number, sound: number): void {
@@ -133,20 +136,22 @@ export class Sound {
     s.stop(t + dur);
   }
 
-  /** `power`: how hard nearby machines work, 0..1. */
-  frame(o: { ear: Vec; yaw: number; place: Place; seaside: number; height: number; power: number; speed: number; night: number; fire: number; cold: number; wash: Wash }): void {
+  /** `power`: how hard nearby machines work, 0..1; `warm`: how much of the year's warm half it is. */
+  frame(o: { ear: Vec; yaw: number; place: Place; seaside: number; height: number; power: number; speed: number; night: number; fire: number; cold: number; wash: Wash; skies: Skies; warm: number }): void {
     const c = this.ctx;
     this.ear = o.ear;
     this.right = { x: -Math.cos(o.yaw), z: Math.sin(o.yaw) };
     if (!c || c.state !== 'running') return;
     const t = c.currentTime;
-    this.seaGain.gain.setTargetAtTime(0.02 + o.seaside * 0.09 * (0.75 + 0.25 * Math.sin(t * 0.6)), t, 0.4);
-    this.windGain.gain.setTargetAtTime(Math.min(0.17, o.height * 0.0022 + o.speed * 0.0065 + o.cold * 0.03 * (1 + 0.6 * Math.sin(t * 0.37))), t, 0.25);
+    this.seaGain.gain.setTargetAtTime(0.02 + o.seaside * (0.09 + 0.12 * o.skies.gale) * (0.75 + 0.25 * Math.sin(t * 0.6)), t, 0.4);
+    this.windGain.gain.setTargetAtTime(Math.min(0.2, o.skies.gale * 0.1 + o.height * 0.0022 + o.speed * 0.0065 + o.cold * 0.03 * (1 + 0.6 * Math.sin(t * 0.37))), t, 0.25);
     this.rumble.gain.setTargetAtTime(o.fire * 0.4 * (0.8 + 0.2 * Math.sin(t * 0.9)), t, 0.6);
     this.hum.g.gain.setTargetAtTime(o.power > 0.02 ? 0.035 + o.power * 0.05 : 0, t, 0.12);
     this.hum.o.frequency.setTargetAtTime(46 + o.power * 90 + o.speed * 3, t, 0.15);
     this.hum.p.frequency.setTargetAtTime(92 + o.power * 182 + o.speed * 6, t, 0.15);
-    this.life(t, o.place, o.night);
+    // Rain and storm silence everything that sings; in the cold the crickets are gone and few birds stay.
+    if (Math.max(o.skies.rain, o.skies.snow, o.skies.gale - 0.3) < 0.15) this.life(t, o.place, o.night, o.warm);
+    this.storm!.frame(o.skies);
     this.water!.frame(o.ear, this.right, o.wash);
     this.tune!.frame(o.place, o.night, o.speed);
   }
@@ -161,11 +166,11 @@ export class Sound {
     this.to = this.fx;
   }
   /** Birds by day, crickets by night, gulls by the sea. */
-  private life(t: number, place: Place, night: number): void {
+  private life(t: number, place: Place, night: number, warm: number): void {
     const green = place === 'home' || place === 'market' || place === 'hill';
     const shore = place === 'village' || place === 'sea';
     if (t > this.birdAt) {
-      this.birdAt = t + (shore ? 5 : 1.8) + Math.random() * (shore ? 9 : 5);
+      this.birdAt = t + ((shore ? 5 : 1.8) + Math.random() * (shore ? 9 : 5)) * (1.9 - 0.9 * warm);
       if (night < 0.35 && (green || shore)) this.from(Math.random() * 1.6 - 0.8, () => {
         if (shore) for (let i = 0, n = 2 + Math.floor(Math.random() * 2); i < n; i++) this.tone(1500 - i * 90, 0.34, 0.016, 'triangle', 980 - i * 60, i * 0.4);
         else {
@@ -176,7 +181,7 @@ export class Sound {
         }
       });
     }
-    if (night > 0.45 && (green || place === 'village')) this.chirpAt.forEach((at, k) => {
+    if (night > 0.45 && warm > 0.4 && (green || place === 'village')) this.chirpAt.forEach((at, k) => {
       if (t < at) return;
       this.chirpAt[k] = t + 0.95 + k * 0.38 + Math.random() * 0.5;
       this.from(k ? 0.7 : -0.6, () => {
@@ -193,6 +198,10 @@ export class Sound {
     if (this.ctx?.state !== 'running') return;
     const now = this.ctx.currentTime;
     for (const e of list) {
+      if (e.t === 'bolt') {
+        this.rumbleFrom(e.at);
+        continue;
+      }
       const far = e.t === 'star' ? 420 : e.t === 'boom' || e.t === 'firework' ? 220 : e.t === 'horn' ? 90 : 36;
       const v = this.near(e.at, far);
       // The same sound many times at once is only noise.
@@ -204,6 +213,15 @@ export class Sound {
       const side = (dx * this.right.x + dz * this.right.z) / Math.max(4, Math.hypot(dx, dz));
       this.from(side * 0.7, () => this.play(e, v, now));
     }
+  }
+  private rumbleFrom(at: Vec): void {
+    const [dx, dz] = [at.x - this.ear.x, at.z - this.ear.z];
+    const far = Math.hypot(dx, dz);
+    this.storm?.thunder(far, (dx * this.right.x + dz * this.right.z) / Math.max(4, far));
+  }
+  /** Thunder from somewhere behind the clouds. */
+  thunder(far: number): void {
+    if (this.ctx?.state === 'running') this.storm?.thunder(far, Math.random() * 2 - 1);
   }
   private play(e: WorldEvent, v: number, now: number): void {
     const r = 0.94 + Math.random() * 0.12;
