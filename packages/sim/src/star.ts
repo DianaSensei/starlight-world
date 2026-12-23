@@ -102,8 +102,5 @@ export function stepStar(g: Game): void {
   g.stats.stars = (g.stats.stars ?? 0) + 1;
   g.changed = true;
   g.note(0, 'story', 'Sao đã treo lên cây đa', `${hot ? 'Vẫn còn đỏ rực! ' : ''}Nhận ${xu} Xu.`);
-  if (!g.found.includes('star')) {
-    g.found.push('star');
-    g.note(0, 'found', 'Phát hiện mới: Vì sao sao băng nóng', 'Nó lao nhanh tới mức không khí phía trước bị nén lại không kịp tản ra. Khí bị nén nóng lên hàng nghìn độ, chứ không phải do cọ xát.');
-  }
+  g.discover('star');
 }

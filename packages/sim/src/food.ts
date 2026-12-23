@@ -106,11 +106,7 @@ export function eat(g: Game, p: Player, mat: MatId): string | void {
     p.jumpLock = 0.4;
     p.grounded = false;
     g.world.emit({ t: 'burst', at });
-    if (!g.found.includes('burst')) {
-      g.found.push('burst');
-      g.xu += 25;
-      g.note(0, 'found', 'Phát hiện mới: Đậu phun nước', 'Kẹo tổ ong đầy lỗ nhỏ, CO₂ trong nước có ga bám vào đó mà thoát ra cùng lúc. Thưởng 25 Xu.');
-    }
+    g.discover('burst');
     return;
   }
   g.world.emit({ t: 'eat', at, drink: f.drink });

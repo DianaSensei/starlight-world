@@ -35,12 +35,14 @@ import { CRAGS, cragAt, cragR } from './crags';
 import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
+import { stepSights } from './sights';
 import { looseNote } from './strain';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepStar, type Star } from './star';
 import { layWreck, lifted, stepWreck, type Chest, type ChestSave } from './wreck';
 import { ping, stepMates, visit } from './mates';
 import { loadGame, saveGame, type SaveData } from './save';
+import { findOf } from './journal';
 import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
 import { DT, World } from './world';
 
@@ -223,8 +225,8 @@ export class Game {
   note(to: number, kind: Note['kind'], text: string, more?: string): void {
     this.notes.push({ to, kind, text, more });
   }
-  /** Something nobody in town had seen before. True the first time. */
-  discover(id: string, name: string, text: string, xu: number): boolean {
+  /** Something nobody in town had seen before. True the first time. What to say about it is in the journal, unless told here. */
+  discover(id: string, name = findOf(id)?.name ?? id, text = findOf(id)?.text ?? '', xu = findOf(id)?.xu ?? 0): boolean {
     if (this.found.includes(id)) return false;
     this.found.push(id);
     this.xu += xu;
@@ -675,6 +677,7 @@ export class Game {
     if (this.world.tick % 30 === 13) stepElements(this, 0.5);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
     if (this.world.tick % 30 === 23) stepMates(this, 0.5);
+    if (this.world.tick % 15 === 11) stepSights(this, 0.25);
     if (this.world.tick % 6 === 4) stepReef(this, DT * 6);
     if (this.world.tick % 6 === 5) stepWreck(this, DT * 6);
   }

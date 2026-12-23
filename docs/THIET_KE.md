@@ -58,6 +58,15 @@ Biển trước đây chỉ là chỗ rơi xuống. Giờ dưới đó là một
 - **Hòm chìm**: hòm đầu nằm trong khoang ghe, sau đó mỗi ngày trong phố có một hòm mới, luân phiên 10 chỗ dưới đáy. Không có mũi tên chỉ đường: ban ngày hải âu lượn vòng phía trên, ban đêm mặt nước chỗ đó lấp lánh, tới gần thì thấy bọt sủi. Mở được khi hòm nằm yên trên chỗ khô; đang kéo dở thì hòm nằm lại đúng chỗ đó tới lần chơi sau. Trong hòm có 60 tới 200 Xu và vật liệu hiếm.
 - **Mét cuối mới khó**: dưới nước hòm chỉ còn nặng 20 kg, một đậu ôm được. Lên khỏi mặt nước là đủ 45 kg nên tuột tay. Một mình thì tìm bãi cát rồi kéo lê lên, ăn cơm nắm thì ôm thẳng lên bờ, hai đậu thì khiêng.
 
+## Sổ khám phá
+
+Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
+
+- **27 điều để tìm ra**, chia bốn trang: Biển, Trời, Đất, Thú vật. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
+- **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
+- Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
+
 ## Đua vòng, sao rơi, mũ
 
 Ba thứ để lúc nào quần đảo cũng có việc chơi ngoài chở hàng.

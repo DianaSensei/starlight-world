@@ -90,7 +90,7 @@ function burst(g: Game, it: Cargo, b: Ball): void {
     const was = o.temp;
     o.temp = Math.max(0, o.temp - (kg * 0.5 * MELT) / c);
     w.emit({ t: 'steam', at: w.itemPos(o.id) });
-    if (was > 40) g.discover('thaw', 'Tuyết hút nhiệt', `Một ký tuyết tan nuốt 334 kJ, đủ làm một ký nước sôi nguội đi 80 °C. Món vừa trúng tụt từ ${was.toFixed(0)} xuống ${o.temp.toFixed(0)} °C.`, 40);
+    if (was > 40) g.discover('thaw', undefined, `Một ký tuyết tan nuốt 334 kJ, đủ làm một ký nước sôi nguội đi 80 °C. Món vừa trúng tụt từ ${was.toFixed(0)} xuống ${o.temp.toFixed(0)} °C.`);
   }
 }
 
@@ -136,7 +136,7 @@ function stack(g: Game, it: Cargo, b: Ball): void {
     it.face = true;
     delete base.face;
     w.emit({ t: 'snow', at: seat, k: 0.5 });
-    g.discover('snowman', 'Đậu tuyết', 'Tuyết ép vào nhau thì chỗ chạm tan ra rồi đóng băng lại ngay, nên hai quả dính chặt.', 40);
+    g.discover('snowman');
     return;
   }
 }

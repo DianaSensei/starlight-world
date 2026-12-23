@@ -82,5 +82,5 @@ export function stepMates(g: Game, dt: number): void {
   for (const p of w.players.values()) if (!p.swim && w.tempAt(p.body.translation()) < 4 && [...w.players.values()].some((o) => o !== p && dist(o.body.translation(), p.body.translation()) < CUDDLE)) cosy = true;
   g.cosy = clamp(g.cosy + (cosy ? dt : -dt), 0, 5);
   if (g.cosy < 5) return;
-  g.discover('cuddle', 'Đứng sát cho ấm', 'Mỗi đậu toả nhiệt như một cái lò nhỏ. Đứng sát nhau, hay ôm một con gà, thì bớt lạnh chừng 5 °C mỗi bạn.', 40);
+  g.discover('cuddle');
 }

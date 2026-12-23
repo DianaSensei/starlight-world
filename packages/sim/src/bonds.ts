@@ -56,7 +56,7 @@ export function greet(g: Game, p: Player, no: number): string | void {
   if (far) return;
   g.bonds[f.name] = { pts: 1, day: -1 };
   g.changed = true;
-  if (FOLKS.every((x) => g.bonds[x.name])) g.discover('folks', 'Quen cả phố', `Phố đã chào đủ ${FOLKS.length} người.`, 100);
+  if (FOLKS.every((x) => g.bonds[x.name])) g.discover('folks');
 }
 
 /** Something to eat, or something they have a use for. Once a day each. */

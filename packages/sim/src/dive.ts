@@ -139,9 +139,9 @@ export function stepReef(g: Game, dt: number): void {
       const n = Math.min((full.air - low.air) / 2, 7 * dt);
       full.air -= n;
       low.air += n;
-      g.discover('share', 'Chia nhau hơi thở', 'Hai thợ lặn ngậm chung một ống thở là cách cứu nhau có thật. Đứng sát nhau dưới nước thì ai còn nhiều hơi sẽ san cho người gần hết.', 40);
+      g.discover('share');
     }
-    if (a.d.under && a.at.y < -2) g.discover('dive', 'Lặn', 'Nín thở được 25 giây. Chui vào cột bọt khí hay ngoi lên là đầy hơi lại. Trai khổng lồ há miệng thì bơi sát vào lấy ngọc: mỗi viên cho cả phố thêm 3 giây.', 30);
+    if (a.d.under && a.at.y < -2) g.discover('dive');
     if (a.p.seat || g.pearls.size === CLAMS.length) continue;
     for (const [n, c] of CLAMS.entries()) {
       if (g.pearls.has(n) || Math.abs(c.x - a.at.x) > REACH || Math.abs(c.z - a.at.z) > REACH || dist(a.at, v3(c.x, c.y + 0.45, c.z)) > REACH || clamOpen(n, w.time) < 0.5) continue;
@@ -160,5 +160,5 @@ function take(g: Game, p: Player, n: number): void {
   const all = g.pearls.size === CLAMS.length;
   g.note(0, 'good', `Ngọc trai ${g.pearls.size}/${CLAMS.length}: cả phố nín thở lâu thêm ${PEARL_BREATH} giây`, `+${PEARL_XU} Xu`);
   if (g.pearls.size === 1) g.note(0, 'found', 'Phát hiện mới: Ngọc trai', 'Hạt cát lọt vào vỏ làm con trai khó chịu, nên nó bọc hạt cát bằng từng lớp xà cừ mỏng. Bọc nhiều năm thì thành ngọc.');
-  if (all) g.discover('pearls', 'Trọn bộ ngọc trai', `Đủ ${CLAMS.length} viên. Không ai ở quần đảo lặn lâu bằng phố này.`, 200);
+  if (all) g.discover('pearls');
 }

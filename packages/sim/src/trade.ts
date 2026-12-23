@@ -189,9 +189,6 @@ function sale(g: Game, con: Construct, p: Part, at: Vec, place: string, mat: Mat
   const key = `${place}:${mat}`;
   g.trade.tired.set(key, (g.trade.tired.get(key) ?? 0) + 1);
   g.world.emit({ t: 'sale', at, con: con.id, part: p.id, mat, left: p.stock![mat] ?? 0, earned: p.earned, xu });
-  if (!g.found.includes('sale')) {
-    g.found.push('sale');
-    g.note(0, 'found', 'Khách đầu tiên!', `Bán được ${MATS[mat].name.toLowerCase()}, ${xu} Xu. Mỗi đảo cần thứ khác nhau, càng xa càng trả cao.`);
-  }
+  g.discover('sale', undefined, `Bán được ${MATS[mat].name.toLowerCase()}, ${xu} Xu. Mỗi đảo cần thứ khác nhau, càng xa càng trả cao.`);
   if (!total(p.stock)) g.note(0, 'info', `${partDef('stall').name} ở ${PLACE_NAMES[place]} đã bán hết sạch.`);
 }

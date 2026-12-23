@@ -152,6 +152,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .toast span { color: var(--lamp); margin-left: 8px; }
 .finds { position: absolute; right: 18px; top: 62px; width: 290px; }
 .find { background: rgb(62 36 104 / .95); border-left: 4px solid var(--lamp); border-radius: var(--r); padding: 11px 15px 12px; display: grid; gap: 4px; animation: slide .3s ease-out; }
+.find:has(.ico) { grid-template-columns: 58px 1fr; column-gap: 12px; }
+.find .ico { width: 58px; height: 58px; grid-row: span 2; }
 .find b { font-size: 14.5px; }
 .find p { margin: 0; font-size: 13.5px; line-height: 1.42; opacity: .92; }
 @keyframes slide { from { opacity: 0; transform: translateX(24px); } }
@@ -192,9 +194,9 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .talk .words { display: grid; gap: 3px; min-width: 0; }
 .talk .who { display: flex; align-items: center; gap: 10px; }
 .talk .who b { font-size: 16px; color: var(--lamp); }
-.talk .hearts { display: flex; gap: 3px; }
-.talk .hearts i { width: 14px; height: 13px; background: #4a4f8c; clip-path: path('M7 12.6 1.2 6.9A3.5 3.5 0 0 1 6.2 1.9L7 2.8l.8-.9a3.5 3.5 0 0 1 5 5z'); }
-.talk .hearts i.on { background: #ff7fae; }
+.hearts { display: flex; gap: 3px; }
+.hearts i { width: 14px; height: 13px; background: #4a4f8c; clip-path: path('M7 12.6 1.2 6.9A3.5 3.5 0 0 1 6.2 1.9L7 2.8l.8-.9a3.5 3.5 0 0 1 5 5z'); }
+.hearts i.on { background: #ff7fae; }
 .talk .line { font-size: 17.5px; line-height: 1.42; font-weight: 500; text-wrap: pretty; min-height: 50px; }
 .talk .rest { opacity: 0; }
 .talk .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 30px; }
@@ -289,6 +291,30 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .story i { width: 19px; height: 23px; border-radius: 46%; background: #34386f; }
 .story i.on { background: var(--lamp); box-shadow: 0 0 14px rgb(255 194 51 / .75); }
 
+.tallies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tally { display: flex; gap: 10px; align-items: center; background: rgb(12 14 38 / .4); border-radius: 13px; padding: 6px 13px 6px 8px; font-size: 14px; }
+.tally .ico { width: 38px; height: 38px; flex: none; }
+.tally > div { flex: 1; display: grid; gap: 5px; }
+.tally .line { display: flex; justify-content: space-between; gap: 8px; color: var(--soft); }
+.tally .line b { color: var(--text); }
+.tally .filled { height: 6px; border-radius: 99px; background: #34386f; overflow: hidden; }
+.tally .filled i { display: block; height: 100%; border-radius: inherit; background: var(--lamp); }
+.tally.full .filled i { background: var(--jade); }
+.knows { display: grid; grid-template-columns: repeat(auto-fill, minmax(318px, 1fr)); gap: 10px; }
+.know { grid-template-columns: 84px 1fr; gap: 13px; align-items: center; padding: 10px 14px 10px 10px; }
+.know .ico { width: 84px; height: 84px; }
+.know > div { display: grid; gap: 4px; align-self: center; }
+.know h3 { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+.know p { font-size: 13.5px; line-height: 1.4; }
+.know.dim { background: rgb(12 14 38 / .4); }
+.know.dim .ico { filter: brightness(0) invert(1) opacity(.17); }
+.know.dim h3, .person.dim b { color: var(--soft); font-weight: 600; }
+.know.dim p { font-style: italic; }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; }
+.person { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.person > div:last-child { display: grid; gap: 3px; }
+.person .face { scale: .82; margin: -3px -3px; }
+.person.dim .face { filter: brightness(0) invert(1) opacity(.17); }
 .heads { display: flex; gap: 18px; align-items: center; flex: 1; flex-wrap: wrap; }
 .kit { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: rgb(12 14 38 / .4); border-radius: 12px; padding: 7px 8px 7px 11px; }
 .kinds { display: flex; flex-wrap: wrap; gap: 3px 11px; font-size: 13px; color: var(--soft); }

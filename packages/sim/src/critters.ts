@@ -128,7 +128,7 @@ export function feed(g: Game, pl: Player, item: number, mat: MatId): string | vo
     if (!g.take({ soap: 1 })) return 'Hết xà phòng rồi.';
     m.soap = 45;
     w.emit({ t: 'smear', at, mat });
-    find(g, 'duck', 'Phát hiện mới: Vịt sợ xà phòng', 'Lông vịt phủ một lớp dầu nên nước trôi tuột. Xà phòng cuốn dầu đi, nước ngấm vào giữa các sợi lông, và vịt nặng dần rồi chìm. Để một lúc nó tự rỉa dầu lại.');
+    g.discover('duck');
     return;
   }
   const what = FEED[mat];
@@ -143,15 +143,8 @@ export function feed(g: Game, pl: Player, item: number, mat: MatId): string | vo
     m.mood = what;
     m.left = MOOD_SECONDS[what];
     m.beat = 0;
-    if (what === 'gas' && m.kind === 'pig') find(g, 'pigfly', 'Phát hiện mới: Heo biết bay', 'Khí phụt xuống dưới thì heo bị đẩy lên trên, y như tên lửa. Lực nào cũng có phản lực.');
+    if (what === 'gas' && m.kind === 'pig') g.discover('pigfly');
   } else if (m.kind === 'hen' && !m.egg && w.time >= m.nest) m.egg = 12 + g.whim() * 10;
-}
-
-function find(g: Game, id: string, title: string, why: string): void {
-  if (g.found.includes(id)) return;
-  g.found.push(id);
-  g.changed = true;
-  g.note(0, 'found', title, why);
 }
 
 /** Loud and fast things frighten animals, so a horn herds them. Runs every tick, because events live no longer. */
@@ -358,7 +351,7 @@ function flap(g: Game, pl: Player, most: number): void {
   const v = pl.body.linvel();
   if (pl.glide || pl.seat || v.y > -most) return;
   pl.body.setLinvel(v3(v.x, Math.max(-most, v.y), v.z), true);
-  find(g, 'flap', 'Phát hiện mới: Ôm gà nhảy dù', 'Cánh gà đẩy không khí xuống, không khí đẩy lại gà lên. Gà không bay nổi, nhưng đủ để cả hai rơi thật chậm.');
+  g.discover('flap');
 }
 function jet(w: World, b: RAPIER.RigidBody, m: Mind, p: Vec, dt: number, lift: number): void {
   m.beat -= dt;
@@ -414,5 +407,5 @@ function unearth(g: Game, n: number, at: Vec): void {
   g.changed = true;
   g.world.emit({ t: 'jar', at });
   g.note(0, 'good', 'Heo đào được một hũ Xu!', `Nhận ${xu} Xu. Hôm nay còn ${3 - g.dug.got.length} hũ.`);
-  find(g, 'snout', 'Phát hiện mới: Mũi heo', 'Heo có hơn một nghìn gen để ngửi mùi, người chỉ có chừng bốn trăm. Vì vậy từ xưa người ta đã dắt heo đi tìm nấm cục dưới đất.');
+  g.discover('snout');
 }

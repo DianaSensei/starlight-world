@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
 import { Game } from './game';
+import { findOf } from './journal';
 import { HATS, hatById } from './hats';
 import { len, v3 } from './math';
 import type { Player } from './players';
@@ -87,8 +88,10 @@ test('the sea cools a star, and a hot one is paid better', async () => {
     expect(g.found).toContain('star');
     return g.xu - xu;
   };
-  expect(await pay(700)).toBe(STAR_XU + STAR_HOT_XU);
-  expect(await pay(60)).toBe(STAR_XU);
+  // The first star of a town is a discovery as well.
+  const first = findOf('star')!.xu;
+  expect(await pay(700)).toBe(STAR_XU + STAR_HOT_XU + first);
+  expect(await pay(60)).toBe(STAR_XU + first);
   const { g } = await start();
   const s = dropStar(g, v3(-60, 3, 50));
   g.world.itemBody(s.item)!.setTranslation(v3(-60, -1, 90), true);

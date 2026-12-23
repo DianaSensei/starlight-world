@@ -1,0 +1,313 @@
+"""Small scenes for the book of discoveries, one for each. They exist only as icons and never go into kit.bin."""
+import math
+
+from mathutils import Euler, Matrix, Vector
+
+import critters
+import hats
+import models
+import places
+import reef
+import wreck
+from kit import SURF
+
+FINDS = {}
+ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **wreck.WRECK}
+for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
+    SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
+
+
+def find(fn):
+    FINDS['j_' + fn.__name__.rstrip('_')] = fn
+    return fn
+
+
+def put(s, what, at=(0, 0, 0), k=1, rot=(0, 0, 0)):
+    """Another model, or a function that draws one, moved into this scene."""
+    n = len(s.bm.verts)
+    (ALL[what] if isinstance(what, str) else what)(s)
+    s.bm.verts.ensure_lookup_table()
+    turn = Euler(rot, 'XYZ').to_matrix()
+    m = Matrix.Translation(Vector(at)) @ turn.to_4x4() @ Matrix.Scale(k, 4)
+    for v in s.bm.verts[n:]:
+        v.co = m @ v.co
+        v[s.nrm] = turn @ v[s.nrm]
+
+
+def bean(s, at, tone, k=1, rot=(0, 0, 0), hat=None, arms=((-.3, .02, .1), (.3, .02, .1))):
+    def draw(t):
+        t.lathe((0, 0, 0), [(models.bean(i / 32) if 0 < i < 32 else 0, -.32 + .75 * i / 32) for i in range(33)], 'y_' + tone, 36)
+        put(t, 'b_face')
+        for x in (-.11, .11):
+            put(t, 'b_foot', (x, -.38, .03))
+        for a in arms:
+            put(t, 'b_hand', a)
+        if hat:
+            put(t, hat)
+    put(s, draw, at, k, rot)
+
+
+def bubbles(s, spots):
+    for x, y, z, r in spots:
+        s.ball((x, y, z), r, 'y_bubble', seg=16)
+
+
+def line(s, pts, r=.022):
+    for a, b in zip(pts, pts[1:]):
+        s.rod(a, b, r, 'rope')
+
+
+@find
+def dive(s):
+    bean(s, (0, 0, 0), 'sun', 1, (0, .45, 1.15), None, ((-.17, .47, .1), (.17, .47, .1)))
+    bubbles(s, [(-.2, .42, .1, .09), (-.05, .6, .0, .06), (-.24, .68, .1, .045), (.1, .4, .1, .045)])
+
+
+@find
+def share(s):
+    bean(s, (-.34, 0, 0), 'jade', 1, (0, .75, .12))
+    bean(s, (.34, .04, 0), 'rose', 1, (0, -.35, -.12))
+    bubbles(s, [(0, .34, .26, .1), (.1, .53, .2, .07), (-.09, .6, .22, .05), (.02, .74, .2, .04)])
+
+
+@find
+def pearls(s):
+    put(s, 'r_clam')
+    put(s, 'r_clamtop', (0, 0, 0), 1, (-.62, 0, 0))
+    s.ball((0, .0, .46), .15, 'white', seg=24)
+
+
+@find
+def wreck_(s):
+    put(s, 'w_wreck', (0, 0, 0), .1, (0, 1.25, .12))
+
+
+@find
+def bell(s):
+    put(s, 'w_bell')
+
+
+@find
+def snowman(s):
+    s.ball((0, -.25, 0), .34, 'snow', (1, .92, 1), 26)
+    s.ball((0, .2, 0), .235, 'snow', (1, .95, 1), 24)
+    s.torus((0, .04, 0), .2, .045, 'red', 'y', 28, 8)
+    s.ball((.13, -.06, .2), .05, 'red', (.8, 1.7, .5), 12)
+    for x in (-.08, .08):
+        s.ball((x, .25, .21), .03, 'eye', (1, 1.2, .6), 12)
+    s.cyl((0, .18, .29), .03, .16, 'foam', 'z', 12, .004, .006)
+    for y in (-.12, -.26):
+        s.ball((0, y, .32), .028, 'eye', seg=10)
+    s.rod((.28, -.16, .05), (.56, .1, .1), .018, 'wood2')
+    s.rod((-.28, -.16, .05), (-.56, .06, .1), .018, 'wood2')
+    put(s, 'h_cap', (0, .03, 0), 1)
+
+
+@find
+def thaw(s):
+    put(s, 'c_pho', (0, 0, 0), 1.3)
+    s.ball((.04, .42, .06), .15, 'snow', (1, .9, 1), 20)
+    for x, y, z in [(.24, .5, .1), (-.18, .56, .1), (.12, .68, 0)]:
+        s.ball((x, y, z), .035, 'glass', (1, 1.3, 1), 12)
+
+
+@find
+def cuddle(s):
+    bean(s, (-.24, 0, 0), 'sky', 1, (0, .25, -.1), 'h_wool', ((-.27, .0, .12),))
+    bean(s, (.24, 0, .02), 'rose', 1, (0, -.1, .1), 'h_wool', ((.27, .0, .12),))
+
+
+@find
+def folks(s):
+    bean(s, (0, .06, -.34), 'plum', 1, (0, .2, 0), 'h_cone')
+    bean(s, (-.4, 0, .06), 'jade', .92, (0, .45, 0), 'h_leaf')
+    bean(s, (.36, 0, .16), 'sun', .86, (0, 0, 0), 'h_cap')
+
+
+@find
+def zipline(s):
+    line(s, [(-.75, .95, 0), (.75, .5, 0)])
+    bean(s, (0, 0, 0), 'sky', .9, (0, .9, .25), None, ((-.03, .66, .1), (.12, .64, .06)))
+
+
+@find
+def swing(s):
+    line(s, [(-.5, 1.15, 0), (-.18, .56, .02), (.1, .06, .03)])
+    s.rod((-.75, 1.17, 0), (-.25, 1.17, 0), .06, 'bamboo')
+    bean(s, (.16, -.06, 0), 'rose', .9, (0, .5, .5), None, ((-.12, .42, .14), (.02, .5, .14)))
+
+
+@find
+def tug(s):
+    line(s, [(-.5, .02, .24), (.5, .02, .24)], .03)
+    bean(s, (-.52, 0, 0), 'sun', .9, (0, .9, .28), None, ((.1, .02, .28), (.24, .02, .2)))
+    bean(s, (.52, 0, 0), 'sky', .9, (0, -.7, -.28), None, ((-.1, .02, .28), (-.24, .02, .2)))
+    s.box((0, -.06, .25), (.12, .16, .012), 'red', .004)
+
+
+@find
+def hoist(s):
+    s.box((-.42, .38, 0), (.7, .14, .6), 'wood', .02)
+    line(s, [(-.5, .5, .1), (-.05, .49, .1), (.14, .4, .1), (.14, -.1, .1)])
+    put(s, 'c_crate', (.14, -.32, .1), 1.1, (0, .4, 0))
+    bean(s, (-.52, .78, 0), 'jade', .8, (0, .9, .2), None, ((.12, -.02, .28), (.24, -.04, .2)))
+
+
+@find
+def lead(s):
+    put(s, 'c_pig', (.34, -.16, .06), 1.5, (0, -.4, 0))
+    line(s, [(-.24, .02, .24), (0, -.1, .22), (.26, -.06, .16)])
+    bean(s, (-.46, .03, 0), 'plum', .9, (0, .5, 0), None, ((-.3, .02, .1), (.26, .02, .16)))
+
+
+@find
+def tow(s):
+    s.box((.42, -.12, 0), (.66, .1, .5), 'wood', .02)
+    put(s, 'c_crate', (.42, .13, 0), 1.1)
+    for x in (.2, .64):
+        for z in (-.27, .27):
+            s.cyl((x, -.24, z), .14, .08, 'rubber', 'z', 22, .02)
+            s.cyl((x, -.24, z), .06, .1, 'iron', 'z', 14, .01)
+    line(s, [(.1, -.12, .1), (-.2, -.06, .18), (-.4, .04, .2)])
+    bean(s, (-.55, .03, 0), 'sun', .9, (0, -.9, .24), None, ((-.02, .02, .3), (.2, .0, .22)))
+
+
+@find
+def kite(s):
+    put(s, 'b_kite', (.12, .34, 0), .55)
+    bean(s, (.12, .3, 0), 'rose', .62, (0, .5, 0), None, ((-.2, .4, .1), (.2, .4, .1)))
+    line(s, [(.1, .1, .1), (-.1, -.2, .14), (-.42, -.42, .16)], .016)
+    s.rod((-.46, -.62, .16), (-.4, -.36, .16), .035, 'bamboo')
+
+
+def lantern_bean(s, at, tone, k=1, rot=(0, 0, 0)):
+    def draw(t):
+        put(t, 'b_kite', (0, .04, 0), .85)
+        bean(t, (0, 0, 0), tone, .95, (0, 0, 0), None, ((-.2, .5, .06), (.2, .5, .06)))
+    put(s, draw, at, k, rot)
+
+
+def puffs(s, spots, surf='white'):
+    for x, y, z, r in spots:
+        s.ball((x, y, z), r, surf, (1, .86, 1), 16)
+
+
+@find
+def bubbles_(s):
+    put(s, 'fan', (-.3, -.2, 0), 1.4)
+    put(s, 'fan.spin', (-.3, -.2, .02), 1.4)
+    bubbles(s, [(-.1, .12, .3, .1), (.2, .3, .2, .15), (.46, .08, .1, .09), (.36, .58, .1, .11), (.02, .56, .2, .07), (.6, .42, .1, .06)])
+
+
+@find
+def burst(s):
+    bean(s, (0, .3, 0), 'plum', .9, (0, .5, .1), None, ((-.3, .3, .06), (.3, .3, .06)))
+    s.cyl((0, -.42, 0), .1, .8, 'y_bubble', 'y', 18, .02, .15)
+    bubbles(s, [(-.2, -.72, .1, .14), (.2, -.74, .12, .16), (0, -.78, .24, .13), (-.18, -.3, .1, .06), (.2, -.2, .1, .05)])
+
+
+@find
+def rod(s):
+    s.box((0, -.42, 0), (.44, .3, .44), 'stone', .03)
+    s.cyl((0, .1, 0), .04, .8, 'iron', 'y', 14, .01)
+    s.ball((0, .52, 0), .075, 'brass', seg=16)
+    for a, b in [((.3, 1.14, 0), (.1, .9, 0)), ((.1, .9, 0), (.22, .84, 0)), ((.22, .84, 0), (.01, .58, 0))]:
+        s.rod(a, b, .035, 'glow', 6)
+
+
+@find
+def pigfly(s):
+    put(s, 'c_pig', (0, .2, 0), 1.5, (-.3, .5, 0))
+    puffs(s, [(-.12, -.2, -.2, .13), (.06, -.32, -.24, .16), (-.18, -.44, -.2, .17), (.1, -.54, -.16, .12)], 'y_jade')
+
+
+@find
+def flap(s):
+    bean(s, (0, 0, 0), 'sky', 1, (0, .35, 0), None, ((-.14, .47, .12), (.14, .47, .12)))
+    put(s, 'c_hen', (0, .62, .04), 1.25, (0, .6, 0))
+    for x in (-1, 1):
+        put(s, 'c_wing', (x * .2, .68, .04), 1.3, (0, 0, x * 1.1))
+
+
+@find
+def snout(s):
+    put(s, 'c_pig', (-.18, 0, 0), 1.5, (.2, .9, 0))
+    s.ball((.36, -.26, .3), .26, 'x_husk', (1.2, .5, 1), 20)
+    put(s, 'fx_jar', (.38, -.14, .32), .52)
+
+
+@find
+def isle(s):
+    s.lathe((0, 0, 0), [(0, -.75), (.12, -.55), (.3, -.24), (.5, -.04), (.56, .06), (.5, .1), (0, .12)], 'stone2', 14, .04)
+    s.lathe((0, .06, 0), [(0, .0), (.53, 0), (.5, .07), (0, .1)], 'green', 24)
+    s.cyl((.16, .28, -.08), .035, .3, 'wood2', 'y', 10, .006)
+    s.leafy((.16, .52, -.08), .2, 'pink', 'pink', 3, .86, 60, .3)
+    s.box((-.42, -.2, .22), (.1, .6, .03), 'y_bubble', .01)
+    puffs(s, [(-.5, -.3, -.1, .17), (.42, -.26, .24, .16), (.2, -.36, .32, .12), (-.3, -.42, .3, .13)])
+
+
+@find
+def updraft(s):
+    lantern_bean(s, (0, .3, 0), 'sun', .75, (0, .5, 0))
+    s.lathe((0, 0, 0), [(.5, -.62), (.3, -.3), (.22, -.3), (.2, -.36), (0, -.36)], 'stone2', 16, .05)
+    s.cyl((0, -.33, 0), .2, .04, 'redglow', 'y', 20, .004)
+    for x in (-.24, .24):
+        s.rod((x, -.16, .1), (x, .12, .1), .018, 'redglow')
+        s.cyl((x, .16, .1), .05, .1, 'redglow', 'y', 12, .002, .004)
+
+
+@find
+def wide(s):
+    lantern_bean(s, (.22, .2, 0), 'jade', .8, (0, .7, -.3))
+    for y, l in [(.36, .34), (.1, .5), (-.14, .3)]:
+        s.rod((-.3 - l, y, 0), (-.3, y, 0), .016, 'white')
+
+
+@find
+def speed(s):
+    s.prism([(-.8, -.5), (.8, -.5), (-.8, .42)], -.24, .24, 'green', .02)
+    s.ball((.04, .26, .02), .27, 'y_rose', seg=30)
+    put(s, 'b_face', (.05, .19, .05), 1, (0, .75, 0))
+    for y, x in [(.6, -.4), (.5, -.62), (.72, -.66)]:
+        s.rod((x - .24, y + .1, .1), (x, y - .02, .1), .016, 'white')
+
+
+@find
+def bow(s):
+    for i, c in enumerate(['red', 'foam', 'yellow', 'green', 'blue', 'y_plum']):
+        s.torus((0, -.2, 0), .7 - i * .062, .032, c, 'z', 40, 8, .5)
+    puffs(s, [(-.56, -.2, .06, .17), (-.36, -.24, .1, .13), (.56, -.2, .06, .17), (.38, -.25, .1, .14), (-.72, -.26, .04, .11), (.72, -.26, .04, .1)])
+
+
+@find
+def toss(s):
+    bean(s, (-.36, -.3, 0), 'sky', .9, (0, .8, .1), None, ((.0, .5, .16), (.2, .42, .12)))
+    bean(s, (.36, .5, 0), 'rose', .8, (0, .2, -1.0), None, ((-.3, .2, .1), (.3, .2, .1)))
+    for a, b in [((-.1, .28, .05), (.0, .38, .05)), ((-.02, .14, .05), (.12, .25, .05))]:
+        s.rod(a, b, .016, 'white')
+
+
+@find
+def fly(s):
+    s.box((0, -.02, 0), (.9, .1, .5), 'wood', .02)
+    for x in (-.52, .52):
+        put(s, 'fan', (x, .16, 0), 1.05, (-math.pi / 2, 0, 0))
+        put(s, 'fan.spin', (x, .16, 0), 1.05, (-math.pi / 2, 0, 0))
+    bean(s, (0, .36, 0), 'plum', .8, (0, .5, 0), 'h_ace')
+    puffs(s, [(-.42, -.42, .1, .13), (-.2, -.48, .16, .16), (.1, -.44, .1, .12), (.44, -.4, .1, .13), (.28, -.5, .2, .11)])
+
+
+@find
+def boat(s):
+    s.lathe((0, -.34, 0), [(0, -.04), (.86, -.04), (.9, 0), (0, .02)], 'y_sea', 30)
+    s.prism([(-.62, .02), (-.46, -.3), (.42, -.3), (.7, .06)], -.24, .24, 'wood', .03)
+    s.box((0, .0, 0), (.9, .04, .4), 'wood2', .01)
+    s.cyl((-.02, .5, 0), .03, 1.0, 'bamboo', 'y', 12, .004)
+    s.box((-.26, .6, 0), (.44, .56, .02), 'cream', .004, (0, .35, 0))
+    bean(s, (.34, .3, .02), 'sun', .7, (0, .6, 0))
+
+
+@find
+def sale(s):
+    put(s, 'stall', (-.2, 0, 0), 1)
+    bean(s, (.48, -.3, .42), 'jade', .8, (0, -.4, 0), 'h_cone')

@@ -1,11 +1,12 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  bagText, CATEGORY_NAMES, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, priceOf, REACTIONS, SEASONS, STORY, STOVE_HEATS,
+  bagText, CATEGORY_NAMES, FINDS, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, priceOf, REACTIONS, SEASONS, STORY, STOVE_HEATS,
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
 import { beanFace, el, fill, icon, num } from './dom';
 import { briefsDone, dailyBox } from './daily';
+import { findsDone, journalBox } from './journal';
 import { recordsBox } from './records';
 import { seasonNow, skyBox } from './sky';
 
@@ -94,13 +95,14 @@ function kitRow(h: PanelHost, t: TownState, kit: readonly PartKind[]): HTMLEleme
   return el('div.kit', el('div.kinds', ...open.map((k) => el('span', { title: partDef(k).name }, icon(k), partDef(k).name))), el('button', { onclick: () => { h.lineUp(open); h.close(); } }, 'Xếp vào ô nhanh'));
 }
 
-let book: 'orders' | 'daily' | 'records' = 'orders';
+let book: 'orders' | 'daily' | 'records' | 'finds' = 'orders';
 export function ordersPanel(h: PanelHost): HTMLElement {
   const box = el('div.split.scroll');
   const tabs = el('div.tabs');
   const draw = (t: TownState): void => {
-    fill(tabs, ...([['orders', 'Đơn'], ['daily', `Đề hôm nay ${briefsDone(t)}/3`], ['records', 'Đua và kỷ lục']] as const).map(([k, n]) => el(`button${book === k ? '.on' : ''}`, { onclick: () => { book = k; draw(h.m.town!); } }, n)));
-    box.classList.toggle('wide', book === 'daily');
+    fill(tabs, ...([['orders', 'Đơn'], ['daily', `Đề hôm nay ${briefsDone(t)}/3`], ['records', 'Đua và kỷ lục'], ['finds', `Khám phá ${findsDone(t)}/${FINDS.length}`]] as const).map(([k, n]) => el(`button${book === k ? '.on' : ''}`, { onclick: () => { book = k; draw(h.m.town!); } }, n)));
+    box.classList.toggle('wide', book === 'daily' || book === 'finds');
+    if (book === 'finds') return fill(box, ...journalBox(t));
     if (book === 'records') return fill(box, ...recordsBox(h, t));
     if (book === 'daily') return fill(box, ...dailyBox(h, t));
     const act = t.orders.filter((o) => !o.brief).map((o) => el('div.card',
