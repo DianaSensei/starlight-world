@@ -1,0 +1,77 @@
+import type { CargoKind } from './cargo';
+import type { Construct, Part, Pose } from './construct';
+import { FLAME_STEP, FLAMES } from './flames';
+import type { ActiveOrder, Game, TownState } from './game';
+import type { Vec } from './math';
+import type { Bag, MatId } from './materials';
+import type { OrderDef } from './orders';
+import type { Best } from './races';
+
+export interface SaveData {
+  v: 1;
+  time: number;
+  xu: number;
+  level: number;
+  bag: Bag;
+  done: string[];
+  found: string[];
+  sandbox: boolean;
+  flames?: number[];
+  best?: Record<string, Best>;
+  hats?: string[];
+  starNight?: number;
+  stats: TownState['stats'];
+  offers: OrderDef[];
+  active: { def: OrderDef; done: number; items: { kind: CargoKind; temp: number; p: Vec; broken?: boolean; in?: { c: number; p: number; box: boolean } }[] }[];
+  /** Crates of goods for a stall, wherever they were left. */
+  packs?: { load: { mat: MatId; n: number }; p: Vec; in?: { c: number; p: number; box: boolean } }[];
+  constructs: { parts: Part[]; wires: Construct['wires']; pos: Vec; rot: Pose['q']; live: boolean; poses?: Construct['poses']; name?: string; /** Temperature inside each icebox, by part id. */ boxes?: [number, number][] }[];
+}
+
+export function saveGame(g: Game): SaveData {
+  const w = g.world;
+  for (const m of w.machines.values()) if (m.con.live) m.savePoses();
+  return {
+    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, sandbox: g.sandbox, flames: [...g.flames], best: g.best, hats: g.hats, starNight: g.starNight, stats: g.stats, offers: g.offers,
+    active: g.active.map((a) => ({ def: a.def, done: a.done, items: a.items.flatMap((i) => {
+      const it = w.items.get(i);
+      return it ? [{ kind: it.kind, temp: it.temp, p: w.itemPos(i), broken: it.broken, in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [];
+    }) })),
+    packs: [...w.items.values()].flatMap((it) => (it.load ? [{ load: it.load, p: w.itemPos(it.id), in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [])),
+    constructs: [...w.constructs.values()].map((c) => ({ parts: c.parts, wires: c.wires, pos: c.pos, rot: c.rot, live: c.live, poses: c.poses, name: c.name, boxes: c.parts.flatMap((p): [number, number][] => (p.kind === 'icebox' ? [[p.id, w.boxes.get(`${c.id}:${p.id}`)?.temp ?? 28]] : [])) })),
+  };
+}
+export function loadGame(g: Game, s: SaveData): void {
+  const w = g.world;
+  w.time = s.time;
+  Object.assign(g, { xu: s.xu, level: s.level, bag: s.bag, done: s.done, found: s.found, sandbox: s.sandbox, stats: s.stats, offers: s.offers, best: s.best ?? {}, hats: s.hats ?? [], starNight: s.starNight ?? -1 });
+  g.sideNo = 1 + Math.max(0, ...s.offers.map((o) => Number(o.id.replace('side', '')) || 0), ...s.active.map((a) => Number(a.def.id.replace('side', '')) || 0));
+  for (const i of s.flames ?? []) if (i < FLAMES.length) g.flames.add(i);
+  w.lantern = Math.floor(g.flames.size / FLAME_STEP);
+  const ids: number[] = [];
+  for (const { boxes, ...c } of s.constructs) {
+    const con: Construct = { ...c, id: w.id(), owner: 0 };
+    for (const p of con.parts) w.nextId = Math.max(w.nextId, p.id + 1);
+    w.nextId = Math.max(w.nextId, con.id + 1);
+    ids.push(con.id);
+    w.rebuild(con);
+    for (const [p, temp] of boxes ?? []) w.boxes.set(`${con.id}:${p}`, { temp });
+  }
+  for (const a of s.active) {
+    const o: ActiveOrder = { def: a.def, done: a.done, items: [], since: s.time };
+    for (const i of a.items) {
+      const it = w.spawnItem(i.kind, i.p, 1);
+      it.temp = i.temp;
+      it.broken = i.broken;
+      if (i.in && ids[i.in.c]) w.fix(it.id, ids[i.in.c], i.in.p, i.in.box);
+      o.items.push(it.id);
+    }
+    g.active.push(o);
+  }
+  for (const k of s.packs ?? []) {
+    const it = w.spawnItem('pack', k.p);
+    it.load = k.load;
+    if (k.in && ids[k.in.c]) w.fix(it.id, ids[k.in.c], k.in.p, k.in.box);
+  }
+  g.changed = true;
+}

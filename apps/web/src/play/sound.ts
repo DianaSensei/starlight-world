@@ -151,7 +151,7 @@ export class Sound {
     if (this.ctx?.state !== 'running') return;
     const now = this.ctx.currentTime;
     for (const e of list) {
-      const far = e.t === 'boom' || e.t === 'firework' ? 220 : e.t === 'horn' ? 90 : 36;
+      const far = e.t === 'star' ? 420 : e.t === 'boom' || e.t === 'firework' ? 220 : e.t === 'horn' ? 90 : 36;
       const v = this.near(e.at, far);
       // The same sound many times at once is only noise.
       if (v < 0.01 || now - (this.last.get(e.t) ?? -1) < (e.t === 'horn' ? 0 : 0.045)) continue;
@@ -187,6 +187,23 @@ export class Sound {
           this.hiss(5200, 0.3, 0.05 * v, 'highpass', 8000);
           break;
         }
+        case 'ring': {
+          const seq = e.k ? [PENTA[(e.k - 1) % 5] + 12 * Math.floor((e.k - 1) / 5)] : [0, 4, 7, 12, 16, 19];
+          seq.forEach((s, i) => this.tone(hz(s + 12), e.k ? 0.35 : 0.6, 0.16 * v, 'triangle', hz(s + 12), i * 0.08));
+          this.tone(hz(seq[0] + 24), 0.3, 0.07 * v, 'sine', hz(seq[0] + 24), 0.05);
+          this.hiss(1600, 0.25, 0.12 * v, 'bandpass', 4200);
+          break;
+        }
+        case 'star':
+          if (e.landed) {
+            this.hiss(700, 1.1, 0.9 * v, 'lowpass', 45);
+            this.tone(74, 0.9, 0.7 * v, 'sine', 30);
+            for (const [i, f] of [0, 4, 7, 11, 14].entries()) this.tone(hz(f + 24), 0.8, 0.08 * v, 'sine', hz(f + 24), 0.15 + i * 0.09);
+          } else {
+            this.tone(1500, 3.2, 0.13 * v, 'sine', 330);
+            this.hiss(5200, 3.2, 0.2 * v, 'bandpass', 700);
+          }
+          break;
         case 'open': this.hiss(700, 0.22, 0.3 * v, 'bandpass', 2300); this.tone(196, 0.3, 0.1 * v, 'sine', 392); break;
         case 'roll': this.hiss(420, 0.24, 0.3 * v, 'lowpass', 1100); this.tone(150, 0.2, 0.14 * v, 'triangle', 300); break;
         case 'toss': this.tone(420 * r, 0.55, 0.16 * v, 'sine', 1300); this.hiss(1400, 0.2, 0.14 * v, 'bandpass', 2600); break;

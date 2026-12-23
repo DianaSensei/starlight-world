@@ -10,6 +10,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import goods  # noqa: E402
+import hats  # noqa: E402
 import kit  # noqa: E402
 import models  # noqa: E402
 
@@ -31,7 +32,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods are drawn for icons alone.
-todo = {**models.ALL, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **hats.HATS, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
 for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue
@@ -93,7 +94,7 @@ if '--icons' in args or opt('--sheet'):
         sc.render.image_settings.file_format = 'WEBP'
         sc.render.image_settings.quality = 88
         for n in obs:
-            if '.' in n or n[:2] in ('b_', 'g_', 'h_', 't_', 'p_', 'n_', 'fx'):
+            if '.' in n or n[:2] in ('b_', 'g_', 't_', 'p_', 'n_', 'fx'):
                 continue
             group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and k not in ('foundation.leg', 'piston.rod')]
             for o in obs.values():

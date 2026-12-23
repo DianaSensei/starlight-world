@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { addScaled, cargoDef, hourAt, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { addScaled, cargoDef, hatOf, hourAt, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -15,6 +15,8 @@ import { Fx } from './fx';
 import { lookOf } from './goods';
 import { MachineView, partPose, PROUD } from './machines';
 import { Shoppers } from './shoppers';
+import { alongRing, drawRaces, rimOf } from './races';
+import { StarView } from './star';
 import { rod, TownView } from './town';
 
 export interface Ghost {
@@ -35,8 +37,6 @@ export interface Marks {
   /** Camera is inside the player's own bean. */
   hideMe: boolean;
 }
-const HATS = ['h_cone', 'h_cap', 'h_band', 'h_chef', 'h_wool'];
-export const hatOf = (color: number): string => HATS[color % HATS.length];
 
 /** Draws the whole picture from the mirror, once per frame. */
 export class WorldView {
@@ -51,6 +51,7 @@ export class WorldView {
   private readonly town = new TownView();
   private readonly ambient: Ambient;
   private readonly flames = new FlameView();
+  private readonly star = new StarView();
   private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number }>();
   private readonly spots: LampSpot[] = [];
   private readonly cover: Cover;
@@ -88,8 +89,9 @@ export class WorldView {
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     drawColumn(dyn, eye, time);
+    drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);
-    this.drawItems(m, dt, time);
+    this.drawItems(m, dt, time, eye);
     this.drawPlayers(m, dt, time, marks.hideMe);
     this.shoppers.draw(m, dyn, dt, time);
     this.drawZones(m, time);
@@ -136,12 +138,16 @@ export class WorldView {
     }
   }
 
-  private drawItems(m: Mirror, dt: number, time: number): void {
+  private drawItems(m: Mirror, dt: number, time: number, eye: Vec): void {
     this.steam += dt;
     const puff = this.steam > 0.22;
     if (puff) this.steam = 0;
     for (const i of m.items.values()) {
       if (i.boxed) continue;
+      if (i.kind === 'star') {
+        this.star.draw(this.dyn, this.fx, i, [...m.players.values()].some((p) => p.carry === i.id), eye, dt, time, this.spots);
+        continue;
+      }
       const d = cargoDef(i.kind as CargoKind);
       const p = i.track.p;
       if (i.broken) this.dyn.get(`c_${i.kind}`).add(v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
@@ -185,7 +191,7 @@ export class WorldView {
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you && hideMe) continue;
       const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
-      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, lifting: p.lifting, seated: p.seated, carry: p.carry > 0, pitch: p.pitch, color: p.color, hat: hatOf(p.color), emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, lifting: p.lifting, seated: p.seated, carry: p.carry > 0, pitch: p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
     }
@@ -306,6 +312,21 @@ export class WorldView {
           fx.sparks(e.at, 24, 3.6, 3, 0.7, 1.5);
           fx.sparks(e.at, 12, 1.6, 6, 1.2, -1.2);
           fx.flashes.push({ p: { ...e.at }, k: 1.6 });
+          break;
+        case 'ring': {
+          const d = alongRing(e.at);
+          const last = e.k === 0;
+          for (const p of rimOf(e.at, last ? 60 : 30)) fx.add({ model: 'fx_spark', p, v: v3(d.x * 5 + (p.x - e.at.x) * 0.9, d.y * 5 + (p.y - e.at.y) * 0.9 + (last ? 2 : 0), d.z * 5 + (p.z - e.at.z) * 0.9), size: last ? 0.13 : 0.09, paint: last ? 1 + Math.floor(Math.random() * 8) : 3, lit: 4, life: last ? 1.3 : 0.6, g: last ? 3 : 0, drag: 2 });
+          if (last) fx.confetti(e.at, 90);
+          fx.flashes.push({ p: { ...e.at }, k: last ? 2.4 : 1 });
+          break;
+        }
+        case 'star':
+          if (!e.landed) break;
+          fx.sparks(e.at, 90, 12, 3, 1.2, 8);
+          fx.sparks(e.at, 40, 6, 6, 1.6, 2);
+          fx.puff(e.at, 40, 5.5, 9, 0.4, 1.6);
+          fx.flashes.push({ p: { ...e.at }, k: 5 });
           break;
         case 'open':
           fx.puff(v3(e.at.x, e.at.y + 1.1, e.at.z), 7, 1.6, 9, 0.07, 0.4);

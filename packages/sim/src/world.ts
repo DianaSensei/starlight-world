@@ -19,6 +19,8 @@ export type WorldEvent =
   | { t: 'jump' | 'land' | 'flame'; at: Vec; who: number }
   | { t: 'bounce' | 'hit' | 'smash' | 'splash' | 'steam'; at: Vec; k?: number }
   | { t: 'puff'; at: Vec; hot: boolean }
+  | { t: 'star'; at: Vec; landed: boolean }
+  | { t: 'ring'; at: Vec; who: number; k: number }
   | { t: 'eat'; at: Vec; drink: boolean }
   | { t: 'burst'; at: Vec }
   | { t: 'toss' | 'open' | 'roll'; at: Vec }

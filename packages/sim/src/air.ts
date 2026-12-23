@@ -5,7 +5,7 @@ import { wind } from './terrain';
 import type { World } from './world';
 
 /** Middle of the crater, and how high its hot air reaches, m. */
-export const CRATER = { x: 146, z: -86, r: 11, top: 96 } as const;
+export const CRATER = { x: 146, z: -86, r: 11, top: 132 } as const;
 /** How fast a bean of plain weight sinks under its lantern, m/s. */
 const SINK = 1.9;
 /** The paper is small, so it takes on only a part of the wind. */

@@ -1,5 +1,5 @@
 import { parseCommand } from './command';
-import type { Cargo, Command, Construct, Controls, FxId, Note, PlayerInput, TownState, WorldEvent } from '@starlight/sim';
+import type { Cargo, Command, Construct, Controls, FxId, Note, PlayerInput, Run, TownState, WorldEvent } from '@starlight/sim';
 
 export const PROTOCOL = 2;
 
@@ -28,7 +28,7 @@ export interface ConMsg {
 }
 export type ServerMsg =
   | { t: 'welcome'; you: number; protocol: number; online: boolean }
-  | { t: 'who'; players: { id: number; name: string; color: number }[] }
+  | { t: 'who'; players: { id: number; name: string; color: number; hat: string }[] }
   | { t: 'items'; items: { id: number; kind: string; order: number; load?: Cargo['load'] }[] }
   | ConMsg
   | { t: 'gone'; ids: number[] }
@@ -41,6 +41,8 @@ export type ServerMsg =
   | { t: 'chat'; from: number; text: string }
   /** The player's own body: food at work with seconds left, and heat from -1 to 1. */
   | { t: 'me'; fx: [FxId, number][]; feel: number }
+  /** The race this player is in. */
+  | { t: 'run'; run: Run | null }
   | { t: 'full'; why: string };
 
 export type ClientMsg =

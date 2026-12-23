@@ -4,8 +4,8 @@ import { expect, test } from 'vitest';
 import { Host } from './host';
 import { parseClientMsg, type ServerMsg } from './protocol';
 
-const COMMANDS = ['place', 'remove', 'undo', 'wire', 'live', 'cfg', 'paint', 'smear', 'use', 'pack', 'grab', 'drop', 'throw', 'lift', 'treat', 'stand', 'mine', 'scoop', 'buy', 'sell', 'stock', 'crate', 'unpack', 'mix', 'eat', 'accept', 'abandon', 'resend', 'stamp', 'scrap', 'sleep', 'emote', 'sandbox', 'unstick'];
-const FIELDS = ['who', 'con', 'part', 'kind', 'x', 'y', 'z', 'dir', 'yaw', 'paint', 'on', 'a', 'b', 'v', 'mat', 'n', 'node', 'item', 'id', 'plan', 'to', 'e', 'heat', 'mix', 'bag', 'amount', 'power'];
+const COMMANDS = ['place', 'remove', 'undo', 'wire', 'live', 'cfg', 'paint', 'smear', 'use', 'pack', 'grab', 'drop', 'throw', 'lift', 'treat', 'stand', 'mine', 'scoop', 'buy', 'sell', 'stock', 'crate', 'unpack', 'mix', 'eat', 'accept', 'abandon', 'resend', 'stamp', 'scrap', 'sleep', 'emote', 'hat', 'sandbox', 'unstick'];
+const FIELDS = ['who', 'con', 'part', 'kind', 'x', 'y', 'z', 'dir', 'yaw', 'paint', 'on', 'a', 'b', 'v', 'mat', 'n', 'node', 'item', 'id', 'plan', 'to', 'e', 'heat', 'mix', 'bag', 'amount', 'power', 'hat'];
 
 /** Nothing a client can send may crash the town, poison it with NaN, or make free goods. */
 test('random commands never break the world', async () => {
@@ -17,7 +17,7 @@ test('random commands never break the world', async () => {
   };
   const plan = toBlueprint(buildPreset('cart'), 'x');
   const pick = <T,>(l: readonly T[]): T => l[Math.floor(rnd() * l.length)];
-  const junk = (): unknown => pick<unknown>([0, 1, -1, 2.5, 1e308, -1e9, 7, 40, 'wood', 'motor', 'seat', 'iron', '__proto__', 'constructor', 'toString', '', null, true, false, [], {}, [1, 'a'], { iron: 3 }, { iron: -5 }, { __proto__: 1 }, plan, { ...plan, parts: [[1]] }, { ...plan, wires: 'x' }, 'first', 'day', undefined]);
+  const junk = (): unknown => pick<unknown>([0, 1, -1, 2.5, 1e308, -1e9, 7, 40, 'wood', 'motor', 'seat', 'iron', '__proto__', 'constructor', 'toString', '', null, true, false, [], {}, [1, 'a'], { iron: 3 }, { iron: -5 }, { __proto__: 1 }, plan, { ...plan, parts: [[1]] }, { ...plan, wires: 'x' }, 'first', 'day', 'cat', 'crown', undefined]);
   const h = new Host(RAPIER, 3, true);
   let sent = 0;
   const p = h.join((m: ServerMsg) => void (sent += m.t.length), 'Thử', 1)!;
