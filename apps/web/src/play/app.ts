@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, isMachine, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, isMachine, kitOf, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
 import { el, fill } from '../ui/dom';
@@ -66,7 +66,10 @@ export class App {
     this.keys.blocked = () => this.panel !== null || this.mode === 'menu' || document.activeElement === this.hud.chatInput;
     this.keys.onKey = (c, e) => this.key(c, e);
     this.keys.onLeft = () => this.leftClick();
-    this.keys.onRight = () => this.hands.clickRight();
+    this.keys.onRight = () => {
+      this.hud.did('Chuột phải', this.hands.tip);
+      this.hands.clickRight();
+    };
     this.keys.onLock = (on) => this.locked(on);
     canvas.addEventListener('click', () => {
       if (this.mode === 'play' && !this.panel) this.keys.lock();
@@ -213,6 +216,7 @@ export class App {
     close: () => this.closePanel(true),
     toast: (kind, text) => this.hud.note({ kind, text }),
     pickPart: (k, slot) => this.takePart(k, slot),
+    lineUp: (kinds) => this.lineUp(kinds),
     eat: (k) => this.eat(k),
     pickPlan: (p) => this.hands.setTool({ t: 'stamp', plan: p, name: p.name }),
     feed: (mat) => this.hands.setTool({ t: 'feed', mat }),
@@ -304,6 +308,7 @@ export class App {
       return;
     }
     this.hud.learned(code);
+    this.hud.did(`${e.shiftKey ? 'Shift ' : ''}${code.replace('Key', '')}`, h.tip);
     switch (code) {
       case 'KeyQ': return this.open('parts');
       case 'KeyJ': return this.open('orders');
@@ -375,7 +380,10 @@ export class App {
   }
   private leftClick(): void {
     const me = this.mirror.players.get(this.mirror.you);
-    if (this.hands.building) this.hands.click(false, this.time);
+    if (this.hands.building) {
+      this.hud.did('Chuột trái', this.hands.tip);
+      this.hands.click(false, this.time);
+    }
     else if (me?.carry || me?.lifting) this.hands.winding = true;
     else this.use();
   }
@@ -422,7 +430,8 @@ export class App {
     } else this.lookIdle += dt;
     keys.dx = keys.dy = 0;
     if (keys.wheel) {
-      if (!hands.raise(-Math.sign(keys.wheel))) eye.wheel(keys.wheel * 0.7);
+      if (hands.raise(-Math.sign(keys.wheel))) hud.did('Lăn chuột', hands.tip);
+      else eye.wheel(keys.wheel * 0.7);
       keys.wheel = 0;
     }
     this.sendInput(playing);
@@ -453,7 +462,10 @@ export class App {
         hands.winding = false;
         if (p?.carry || p?.lifting) this.cmd({ c: 'throw' });
       }
-      if (hands.pull && !keys.left) hands.letGo();
+      if (hands.pull && !keys.left) {
+        if (hands.pull.moved) hud.knows('Cả dãy');
+        hands.letGo();
+      }
       if (keys.left && hands.building) hands.click(true, this.time);
       const a = hands.action;
       if ((keys.held('KeyE') || (keys.left && !hands.building)) && a && (a.c === 'mine' || a.c === 'scoop') && this.time - this.useAt > 0.34) {
@@ -469,7 +481,7 @@ export class App {
     }
     const wiring = hands.tool.t === 'wire' || (hands.tool.t === 'part' && selfWired(hands.tool.kind));
     const wires = wiring ? hands.nearestMachine(8, (c) => hands.tool.t === 'wire' || !c.anchored) ?? undefined : undefined;
-    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wireFrom?.part, hideMe: this.mode === 'play' && eye.inside && !this.ending });
+    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !this.ending });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, hands.tip?.keys ?? [], !!ride);
@@ -560,6 +572,8 @@ export class App {
   private flew = false;
   private flyHint = 0;
   private briefHint = 0;
+  /** When an order whose parts are not in the quick slots was first seen. */
+  private readonly kitHint = new Map<string, number>();
   /** Has walked over the canal while the bridge was asked for. */
   private bridged = false;
 
@@ -639,6 +653,12 @@ export class App {
     if (this.ending > 34) this.ending = 0;
   }
 
+  /** Parts for a job go to the first quick slots; what was there moves on, as far as there is room. */
+  private lineUp(kinds: readonly PartKind[]): void {
+    this.bar = [...kinds, ...this.bar.filter((k) => k && !kinds.includes(k)), ...Array<null>(9).fill(null)].slice(0, 9);
+    saveBar(this.bar);
+    this.hud.note({ kind: 'good', text: `Đã xếp ${kinds.length} linh kiện vào ô nhanh, từ phím 1.` });
+  }
   /** Short help for the first minutes. */
   private coach(): (string | [string])[] | null {
     const t = this.mirror.town!;
@@ -664,6 +684,11 @@ export class App {
       if (!cars.length) return ['Tự ráp xe: kéo một sàn gỗ, gắn bánh mô-tơ, ghế lái, pin. Hoặc bấm ', ['B'], ' lấy bản vẽ Xe thồ. Thiếu gì thì bấm ', ['M'], ' mua đủ.'];
       if (cars.every((c) => !c.live)) return ['Thẻ Khám máy cho biết xe còn thiếu gì. Đủ rồi thì bấm ', ['F'], ' thả cho chạy.'];
       return ['Xếp thùng lên xe rồi tới ghế lái bấm ', ['E'], '. Xe rộng 3,5 m, cầu hẹp hơn thì kéo thêm sàn bên cạnh.'];
+    }
+    const job = t.orders.find((o) => o.story && o.id !== 'bridge' && o.id !== 'cart' && !kitOf(o.id).every((k) => this.bar.includes(k) || partDef(k).level > t.level));
+    if (job) {
+      if (!this.kitHint.has(job.id)) this.kitHint.set(job.id, this.time);
+      if (this.time - this.kitHint.get(job.id)! < 25) return ['Bấm ', ['J'], ' rồi chọn Xếp vào ô nhanh để có sẵn linh kiện cho đơn này.'];
     }
     return null;
   }

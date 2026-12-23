@@ -21,6 +21,10 @@ export interface Tag {
   edge?: boolean;
 }
 
+/** What can be done with nearly every part in hand: said only until it has been done a few times. */
+const ROUTINE = new Set(['Đặt', 'Cả dãy', 'Tháo', 'Xoay', 'Đổi hướng', 'Nâng, hạ', 'Cả hai bên', 'Chỉ một bên', 'Soi lực', 'Tắt soi lực', 'Thôi']);
+const ENOUGH = 4;
+
 /** What the driver should know most right now. */
 function hint(c: ConView, touch: boolean): string {
   if (c.served < 0.95 && c.demand > 5) return `Thiếu điện, chỉ đủ ${Math.round(c.served * 100)}%`;
@@ -104,6 +108,19 @@ export class Hud {
     this.drawKeys();
   }
 
+  /** The player did what a line beside the reticle offers. Lines that stand there all the time go away once they are known. */
+  did(key: string, tip: Tip | null): void {
+    if (!tip || tip.bad) return;
+    for (const [k, x] of tip.keys) if (k === key && ROUTINE.has(x)) this.knows(x);
+  }
+  knows(what: string): void {
+    const n = this.used[what] ?? 0;
+    if (n >= ENOUGH) return;
+    this.used = { ...this.used, [what]: n + 1 };
+    saveUsed(this.used);
+    this.tipKey = '';
+  }
+
   frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, hot: boolean, seat: { con: ConView; speed: number } | null, playing: boolean, dt: number): void {
     const t = m.town;
     show(this.reticle, playing && !seat);
@@ -155,7 +172,8 @@ export class Hud {
     if (key === this.tipKey) return;
     this.tipKey = key;
     if (!t) return fill(this.tip);
-    fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.warn && el('div.warn', t.warn), t.keys.length > 0 && el('div.keys', ...t.keys.map(([k, x]) => el('span', kbd(k), x))));
+    const keys = t.keys.filter(([, x]) => !ROUTINE.has(x) || (this.used[x] ?? 0) < ENOUGH);
+    fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd(k), x))));
   }
 
   setBar(slots: readonly (PartKind | null)[], tool: Tool, bag: Partial<Record<MatId, number>>, sandbox: boolean): void {

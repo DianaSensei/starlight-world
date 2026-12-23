@@ -10,6 +10,7 @@ import type { Eye } from './camera';
 import { flight, landing, type Landing } from './carry';
 import { pick, reachAround, taken, type Hit } from './pick';
 import { pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
+import { Wiring } from './wiring';
 import type { Frame } from '../view/hologram';
 
 /** What the brush leaves behind. */
@@ -55,7 +56,7 @@ export class Hands {
   arc: Vec[] = [];
   winding = false;
   private setLabel = 'Đặt xuống';
-  wireFrom: { con: number; part: number } | null = null;
+  readonly wiring: Wiring;
   /** -1 uses each part's own colour. */
   paint = -1;
   stressOn = 0;
@@ -68,12 +69,14 @@ export class Hands {
   private joints: { key: string; s: Strength | null } = { key: '', s: null };
   private turned: { plan: Blueprint; yaw: number; out: Blueprint } | null = null;
 
-  constructor(private readonly m: Mirror, private readonly view: WorldView, private readonly terrain: Terrain, private readonly eye: Eye, private readonly send: (c: Command) => void) {}
+  constructor(private readonly m: Mirror, private readonly view: WorldView, private readonly terrain: Terrain, private readonly eye: Eye, private readonly send: (c: Command) => void) {
+    this.wiring = new Wiring(m, eye, send);
+  }
 
   setTool(t: Tool): void {
     this.tool = t;
     this.pull = null;
-    this.wireFrom = null;
+    this.wiring.reset();
     this.lift = 0;
     this.aim = null;
     if (t.t === 'stamp') this.yaw = 0;
@@ -138,6 +141,7 @@ export class Hands {
     this.cmd = null;
     this.tip = null;
     this.hit = null;
+    this.wiring.rest();
     if (!you || you.seated) {
       this.winding = false;
       this.pull = null;
@@ -148,7 +152,7 @@ export class Hands {
     this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined });
     if (tool.t === 'part') this.aimPart(tool.kind);
     else if (tool.t === 'stamp') this.aimStamp(tool.plan);
-    else if (tool.t === 'wire') this.aimWire();
+    else if (tool.t === 'wire') this.tip = this.wiring.aim(this.target(), this.me);
     else if (tool.t === 'brush') this.aimBrush(tool.what);
     else if (tool.t === 'feed') this.aimFeed(tool.mat);
     else this.aimUse(you.carry);
@@ -445,35 +449,6 @@ export class Hands {
     if (!bad) this.cmd = { c: 'stamp', plan, x: gx, y: gy, z: gz, yaw: this.yaw };
   }
 
-  private aimWire(): void {
-    const t = this.target();
-    const from = this.wireFrom;
-    this.tip = { title: 'Dây tín hiệu', lines: [], keys: [] };
-    if (!from) {
-      this.tip.lines.push('Bấm vào nơi phát tín hiệu: ghế lái, công tắc, cảm biến, cổng.');
-      if (t) {
-        const d = partDef(t.part.kind);
-        this.tip.title = d.name;
-        if (d.output) this.tip.keys = [['Chuột trái', 'Bắt đầu nối từ đây']];
-        else this.tip.bad = 'Linh kiện này không phát tín hiệu';
-      }
-      return;
-    }
-    this.tip.keys = [['Chuột phải', 'Thôi']];
-    this.tip.lines.push('Bấm vào nơi nhận. Bấm lần hai để đảo chiều, lần ba để gỡ dây.');
-    if (!t) return;
-    const d = partDef(t.part.kind);
-    this.tip.title = d.name;
-    if (t.con.id !== from.con) this.tip.bad = 'Phải cùng một máy. Muốn nối hai máy thì dùng Bộ đàm';
-    else if (t.part.id === from.part) this.tip.bad = 'Đây là đầu phát';
-    else if (!d.input && t.part.kind !== 'gyro') this.tip.bad = 'Linh kiện này không nhận tín hiệu';
-    else {
-      const w = t.con.wires.find((x) => x.a === from.part && x.b === t.part.id);
-      this.tip.keys.unshift(['Chuột trái', !w ? 'Nối dây' : w.s === 1 ? 'Đảo chiều' : 'Gỡ dây']);
-      this.cmd = { c: 'wire', con: from.con, a: from.part, b: t.part.id };
-    }
-  }
-
   private aimBrush(what: Smear): void {
     const t = this.target();
     const town = this.m.town;
@@ -690,12 +665,7 @@ export class Hands {
 
   /** Left button. `held` repeats while the button stays down. */
   click(held: boolean, now: number): void {
-    if (this.tool.t === 'wire' && !held) {
-      const t = this.target();
-      if (this.cmd) this.send(this.cmd);
-      else if (!this.wireFrom && t && partDef(t.part.kind).output) this.wireFrom = { con: t.con.id, part: t.part.id };
-      return;
-    }
+    if (this.tool.t === 'wire') return this.wiring.click(held);
     if (!this.cmd) return;
     if (this.cmd.c === 'treat' || this.cmd.c === 'feed') {
       if (!held) this.send(this.cmd);
@@ -724,8 +694,8 @@ export class Hands {
       this.pull = null;
       return true;
     }
-    if (this.tool.t === 'wire' && this.wireFrom) {
-      this.wireFrom = null;
+    if (this.tool.t === 'wire' && this.wiring.from) {
+      this.wiring.reset();
       return true;
     }
     if (this.tool.t === 'part') {
