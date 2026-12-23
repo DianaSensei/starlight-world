@@ -1,9 +1,10 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ConView, Mirror } from '@starlight/net';
-import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PEOPLE, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
+import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { loadUsed, saveUsed } from '../play/store';
+import { FOLK } from '../view/residents';
 import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge } from './gauge';
@@ -36,6 +37,8 @@ export class Hud {
   onSlot: (i: number) => void = () => {};
   /** Race the player asked the way to. */
   guide = '';
+  /** Who the player is speaking with: their sign is out of the way. */
+  talking = '';
   readonly check = new CheckCard();
   readonly pings = new Pings();
   private readonly race = new RaceBox();
@@ -290,13 +293,18 @@ export class Hud {
     // Whoever has work to give waves a sign; the first of them is pointed out while the player has nothing to do.
     const asks = (m.town?.offers ?? []).filter((o) => o.story && !m.town?.sandbox && !m.run);
     asks.forEach((o, i) => {
-      const w = PEOPLE.find((x) => x.name === o.who);
-      if (!w) return;
+      const w = FOLK.find((x) => x.name === o.who);
+      if (!w || w.name === this.talking) return;
       const d = Math.hypot(w.x - me.x, w.z - me.z);
       const lead = i === 0 && !m.town?.orders.length;
       if (!lead && d > 45) return;
       list.push({ cls: 'ask', text: lead && d > 6 ? `${w.name} ${d.toFixed(0)} m` : `${w.name} có việc`, p: { x: w.x, y: w.y + 1.75, z: w.z }, edge: lead });
     });
+    // Favours are asked for by whoever is out in the street, when one comes by.
+    if (!m.run && this.talking === '') for (const o of m.town?.offers ?? []) {
+      const w = !o.story && FOLK.find((x) => x.name === o.who);
+      if (w && Math.hypot(w.x - me.x, w.z - me.z) < 17 && !asks.some((x) => x.who === o.who)) list.push({ cls: 'ask', text: `${w.name} nhờ chút`, p: { x: w.x, y: w.y + 1.75, z: w.z } });
+    }
     for (const i of m.items.values()) {
       if (i.kind === 'star' || i.kind === 'snow') continue;
       const d = cargoDef(i.kind as CargoKind);

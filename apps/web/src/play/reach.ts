@@ -1,6 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, BED_REACH, BUILDINGS, CELL, clamp, dot, isBed, isCritter, len, norm, partDef, PEOPLE, qConj, rotate, sizeOf, sub, v3, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, BED_REACH, BUILDINGS, CELL, clamp, dot, isBed, isCritter, len, norm, partDef, qConj, rotate, sizeOf, sub, v3, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
+import { FOLK } from '../view/residents';
 import { groupBounds, pick, type Hit } from './pick';
 
 /** How far hands reach from the middle of the bean to the skin of a thing, metres. */
@@ -163,7 +164,7 @@ export class Reach {
       const at = v3(n.x, clamp(me.y, n.y + 0.4, n.y + 1.6), n.z);
       offer({ t: 'node', d: len(sub(at, me)), at, node: n }, at, 0.45, 0.12);
     }
-    for (const p of PEOPLE) {
+    for (const p of FOLK) {
       if (!close(p.x, p.z, 3)) continue;
       const at = v3(p.x, p.y + 0.65, p.z);
       offer({ t: 'person', d: len(sub(at, me)), at, person: p }, at, 0.45, 0.1);

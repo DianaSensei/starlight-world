@@ -239,6 +239,16 @@ Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đ
 
 Đậu đẩy hàng bằng chân với lực tối đa 260 N và không vượt quá độ bám dưới chân, nên đứng trên sàn trơn thì đẩy cũng yếu đi.
 
+## Cư dân
+
+- **Ai có tên là có thật**: bảy người gửi việc vặt (Bé Na, Anh Lực, Dì Út, Cụ Đồ, Chị Mận, Thằng Tí, Cô Ba) sống ở Chợ Đêm, có nhà ở phía nam chợ và có giờ giấc: sáng mở sạp, trẻ con học chữ với Cụ Đồ, trưa ăn dưới dù, chiều đuổi bắt và khuân hàng từ bến, 20 giờ ra bờ đông xem pháo hoa, khuya về ngủ. Ngày chẵn ngày lẻ có khác nhau.
+- **Theo trời**: mưa thì ai không có mái che về nhà, giông và bão tuyết thì cả phố về; ai còn ở ngoài đội lá sen, mùa đông đội mũ len.
+- **Tính từ đồng hồ**: chỗ đứng của mỗi người suy thẳng từ giờ và thời tiết, như thời tiết suy từ giờ. Máy nào cũng thấy giống nhau mà không phải gửi hay lưu gì. Đường đi được tìm trên lưới 0,5 m, vòng qua sạp, nhà và cây. Đang nói chuyện hoặc bị chắn lối thì người ấy dừng lại rồi đi nhanh hơn một chút để kịp giờ. Gặp đồ người chơi xây thì đi xuyên, không leo lên.
+- **Nói chuyện**: bấm E, lời hiện trong khung nhỏ phía dưới, chuột vẫn ở trong game, bước đi là thôi. Người có việc thì nói việc, bấm E lần nữa là nhận. Còn lại họ nói về trời, mùa, đèn đã thắp, thứ dính trên người bạn. Mỗi người xưng hô một kiểu và có giọng cao thấp riêng.
+- **Thân dần**: lúc nói chuyện bấm số để mời món đang có. Món ruột được 3 điểm, món thích 2, món khác 1, món ghét 0; mỗi người một lần mỗi ngày trong game. Ba nấc tim ở 2, 6 và 12 điểm: nấc một họ mách công thức mà phố chưa tìm ra, nấc hai gửi quà, nấc ba treo thêm đèn trước chỗ mình và thưởng 150 Xu. Tình thân là của cả phố.
+
+Luật nằm ở `packages/sim/src/residents.ts`, `ways.ts` và `bonds.ts`; lời thoại ở `apps/web/src/ui/lines.ts`.
+
 ## Chơi cùng bạn
 
 - **Nhấc và ném**: ngắm bạn, bấm E để nhấc lên đầu, chuột trái để ném. Đậu bị ném bay theo trọng lực thật; phố giữ kỷ lục ném xa. Ăn cơm nắm thì ném mạnh hơn. Đậu chồng được thành tháp.

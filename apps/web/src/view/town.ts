@@ -1,9 +1,9 @@
-import { BUILDINGS, clamp, PEOPLE, qAxis, qMul, qYaw, SKY, smoothstep, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
+import { BUILDINGS, clamp, FOLKS, HOMES, RESIDENTS, qAxis, qMul, qYaw, SKY, smoothstep, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
-import { drawBean, inFace, room } from './beans';
+import { drawBean, room } from './beans';
 
 interface Hang {
   at: Vec;
@@ -14,6 +14,8 @@ interface Hang {
   sway: number;
   /** Glow it has before that. */
   ember: number;
+  /** Stands on a pole of its own, and only once it is lit. */
+  pole?: Vec;
   /** Shape of the paper. */
   shape?: number;
   /** How far it is lit, 0..1, once it has been drawn, and the wait before it catches fire. */
@@ -57,7 +59,7 @@ const SHADES = BUILDINGS.filter((b) => b.kind === 'table' || b.kind === 'parasol
 const PAGODAS = BUILDINGS.filter((b) => b.kind === 'pagoda');
 const DOCKS = BUILDINGS.filter((b) => b.kind === 'dock');
 const BOATS = [[48.5, 60.5, 0.3, 1], [51.5, 63, 0.5, 2], [108, 61, -0.4, 7], [105.5, 58.6, -0.2, 3], [97, -64.5, 1.2, 6]] as const;
-/** Buildings, hanging lanterns, townsfolk and strollers. Lanterns come on as the story moves along. */
+/** Buildings, hanging lanterns and strollers. Lanterns come on as the story moves along. */
 export class TownView {
   private readonly hangs: Hang[] = [];
   private readonly ropes: Rope[] = [];
@@ -115,6 +117,19 @@ export class TownView {
         const by = b.pad === 'home' ? 'bridge' : b.x < 0 ? 'bridge' : 'pho';
         for (const s of [-1.35, 1.35]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s, b.y + 2.62, b.z - Math.sin(b.yaw) * s), size: 0.9, paint: 1, by, sway: s, ember: 0.45 });
       } else if (b.kind === 'stall') for (const s of [-0.8, 0.8]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s + Math.sin(b.yaw) * 1.1, b.y + 2.35, b.z - Math.sin(b.yaw) * s + Math.cos(b.yaw) * 1.1), size: 0.6, paint: b.paint, by: 'bridge', sway: s + b.x, ember: 0 });
+    this.pals();
+  }
+
+  /** A lantern that a best friend puts up: by their door, or beside the place where they always stand. */
+  private pals(): void {
+    const homes = [0, 0, 0, 0];
+    FOLKS.forEach((p, no) => {
+      const r = RESIDENTS.find((x) => x.name === p.name);
+      const h = r && HOMES[r.home];
+      const [o, x, z] = h ? [h, homes[r.home]++ ? -1.15 : 1.05, 3.1] : [p, -1.15, -0.35];
+      const foot = v3(o.x + Math.cos(o.yaw) * x + Math.sin(o.yaw) * z, h ? 2.95 : p.y, o.z - Math.sin(o.yaw) * x + Math.cos(o.yaw) * z);
+      this.hangs.push({ at: v3(foot.x, foot.y + 1.86, foot.z), size: 0.78, paint: p.color, by: `pal${no}`, sway: no, ember: 0, shape: no % 4, pole: foot });
+    });
   }
 
   /** Tongues of flame that lick up and break off, with a few sparks above them. */
@@ -221,7 +236,7 @@ export class TownView {
     const great = done.includes('great');
     const next: Hang[] = [];
     for (const h of this.hangs) {
-      const on = great || done.includes(h.by);
+      const on = (great && !h.pole) || done.includes(h.by);
       if (h.k === undefined || !on) {
         h.k = on ? 1 : 0;
         h.wait = undefined;
@@ -247,6 +262,10 @@ export class TownView {
     this.light(done, dt, eye);
     for (const h of this.hangs) {
       const k = h.k ?? 0;
+      if (h.pole) {
+        if (!k) continue;
+        rod(b, h.pole, v3(h.pole.x, h.pole.y + 1.95 * Math.min(1, k * 3), h.pole.z), 0.03, 0, 0);
+      }
       const a = Math.sin(time * 1.3 + h.sway * 2.1) * 0.09;
       const q = qMul(qAxis(X, a), qAxis(v3(0, 0, 1), Math.cos(time * 1.1 + h.sway) * 0.07));
       const on = Math.max(h.ember, k);
@@ -271,12 +290,6 @@ export class TownView {
       if (Math.hypot(d.x - eye.x, d.z - eye.z) > 130) continue;
       // The two small lamps at the ends of a landing stage never go out.
       for (const s of [-6.1, 6.1]) spots.push({ x: d.x + 0.4 * Math.cos(d.yaw), y: d.y + 1.15, z: d.z + s, k: 0.55, r: 6, halo: 0.55 });
-    }
-    for (const p of PEOPLE) {
-      const near = Math.hypot(eye.x - p.x, eye.z - p.z);
-      if (near > 90 || inFace(v3(p.x, p.y + 0.62, p.z), eye)) continue;
-      const yaw = near < 9 ? Math.atan2(eye.x - p.x, eye.z - p.z) : p.yaw;
-      drawBean(b, { at: v3(p.x, p.y + 0.62, p.z), face: yaw, speed: 0, phase: 0, grounded: true, color: p.color, hat: p.hat, time: time + p.x, emote: cheer(p) ? 2 : near < 9 && Math.sin(time * 0.5 + p.x) > 0.5 ? 1 : 0, glow: 0.8, size: 1.18 });
     }
     // The square fills up as lanterns return.
     const crowd = Math.min(16, Math.max(0, done.length - 1) * 2);

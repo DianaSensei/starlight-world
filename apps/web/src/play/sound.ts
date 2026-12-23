@@ -190,6 +190,15 @@ export class Sound {
     });
   }
 
+  /** One syllable of the paper people: small ones speak high, every letter has its own pitch. */
+  babble(at: Vec, colour: number, size: number, letter: number): void {
+    if (this.ctx?.state !== 'running') return;
+    const v = this.near(at, 14);
+    if (v < 0.05) return;
+    const f = (300 / size ** 2.2) * (1 + ((colour * 5) % 7) * 0.03) * Math.pow(2, PENTA[letter % 5] / 12);
+    this.tone(f * 1.12, 0.075, 0.05 * v, 'triangle', f * (letter % 3 ? 0.94 : 1.1));
+    this.tone(f * 2.1, 0.05, 0.012 * v, 'sine', f * 1.9);
+  }
   private near(at: Vec, reach = 40): number {
     const d = Math.hypot(at.x - this.ear.x, at.y - this.ear.y, at.z - this.ear.z);
     return Math.max(0, 1 - d / reach) ** 1.5;

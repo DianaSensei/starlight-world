@@ -173,6 +173,35 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .chat { position: absolute; left: 18px; bottom: 150px; width: 340px; display: grid; gap: 3px; font-size: 14.5px; }
 .chat input { pointer-events: auto; }
 
+/* Talking with somebody: a strip above the quick slots, the world goes on behind it. */
+.talk { position: absolute; left: 50%; bottom: 122px; transform: translateX(-50%); width: min(640px, calc(100vw - 40px)); display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; background: rgb(18 22 52 / .94); border-radius: 22px; padding: 14px 18px 13px 16px; animation: rise .18s ease-out; }
+.talk[hidden] { display: none; }
+.talk .mug { position: relative; padding-top: 12px; }
+.talk .mug .face { width: 54px; height: 62px; }
+.talk .mug .face i { top: 26px; left: 17px; width: 6px; height: 11px; }
+.talk .mug .face i + i { left: 31px; }
+.talk .mug .hat { position: absolute; left: 50%; top: -17px; width: 62px; height: 62px; transform: translateX(-50%); }
+.talk .words { display: grid; gap: 3px; min-width: 0; }
+.talk .who { display: flex; align-items: center; gap: 10px; }
+.talk .who b { font-size: 16px; color: var(--lamp); }
+.talk .hearts { display: flex; gap: 3px; }
+.talk .hearts i { width: 14px; height: 13px; background: #4a4f8c; clip-path: path('M7 12.6 1.2 6.9A3.5 3.5 0 0 1 6.2 1.9L7 2.8l.8-.9a3.5 3.5 0 0 1 5 5z'); }
+.talk .hearts i.on { background: #ff7fae; }
+.talk .line { font-size: 17.5px; line-height: 1.42; font-weight: 500; text-wrap: pretty; min-height: 50px; }
+.talk .rest { opacity: 0; }
+.talk .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 30px; }
+.talk .go > span { display: flex; gap: 6px; align-items: center; }
+.talk .go { margin-left: auto; display: flex; gap: 14px; align-items: center; font-weight: 600; font-size: 14px; }
+.talk .gifts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13.5px; color: var(--soft); }
+#ui .talk button { display: flex; gap: 7px; align-items: center; background: transparent; padding: 3px 4px; font-size: 14px; }
+#ui .talk .gifts button { font-size: 13.5px; font-weight: 600; background: rgb(255 255 255 / .07); border-radius: 9px; padding: 3px 9px 3px 4px; }
+#ui .talk button.act { color: var(--text); font-weight: 700; }
+#ui .talk button.act .num { color: var(--lamp); }
+#ui.touch .talk { bottom: 62px; left: 43%; width: 54vw; padding: 10px 14px; }
+#ui.touch .talk .line { font-size: 16px; min-height: 44px; }
+#ui.touch .talk .go .num { color: var(--lamp); }
+#ui.touch .talk .gifts button { padding: 7px 12px 7px 8px; }
+
 /* --------------------------------------------------------------- panels */
 .veil { position: absolute; inset: 0; background: rgb(12 13 34 / .45); display: grid; place-items: center; pointer-events: auto; }
 .panel { background: var(--night); border-radius: 20px; padding: 20px 22px 22px; width: min(980px, calc(100vw - 48px)); max-height: calc(100vh - 56px); display: grid; gap: 14px; grid-template-rows: auto minmax(0, 1fr); box-shadow: 0 24px 60px rgb(6 7 22 / .55); }

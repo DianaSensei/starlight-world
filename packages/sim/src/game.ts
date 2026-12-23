@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { freeHold } from './bed';
+import { greet, present, type Bond } from './bonds';
 import type { Blueprint } from './blueprint';
 import { cargoDef, weightOf } from './cargo';
 import { putAt, throwDir, throwSpeed } from './carry';
@@ -31,6 +32,7 @@ import { stepAfloat } from './afloat';
 import { stepBlow } from './air';
 import { CRAGS, cragAt, cragR } from './crags';
 import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
+import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepStar, type Star } from './star';
@@ -94,6 +96,9 @@ export type Command =
   /** Shared towns: who may change what. `who` is a number in the deeds. */
   | { c: 'law'; own: boolean }
   | { c: 'pal'; who: number; on: boolean }
+  /** The first words with somebody of the town, by their number, and something for them. */
+  | { c: 'greet'; who: number }
+  | { c: 'present'; who: number; mat: MatId }
   | { c: 'unstick' };
 
 export interface ActiveOrder {
@@ -125,6 +130,7 @@ export interface TownState {
   flames: number[];
   best: Record<string, Best>;
   hats: string[];
+  bonds: Record<string, Bond>;
   stats: { delivered: number; placed: number; earned: number; stars?: number; /** Buried jars found by pigs. */ jars?: number; /** Longest throw of a bean, m. */ toss?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
@@ -179,6 +185,9 @@ export class Game {
   /** Last night a star fell in. */
   starNight = -1;
   hats: string[] = [];
+  /** How well the town knows its people, and where they are. */
+  bonds: Record<string, Bond> = {};
+  readonly folk: Townsfolk;
   /** Animals of the islands: goods by their number in the herd, and what each of them has in mind. */
   readonly herd: number[] = [];
   readonly minds = new Map<number, Mind>();
@@ -191,6 +200,7 @@ export class Game {
 
   constructor(R: typeof RAPIER) {
     this.world = new World(R);
+    this.folk = new Townsfolk(this.world.terrain, () => this.world.nodes);
     for (const b of BUILDINGS) if (b.half) this.world.addStatic(v3(b.x, b.y + b.half[1], b.z), v3(b.half[0], b.half[1], b.half[2]), b.yaw, b.round);
     for (const c of CRAGS) this.world.addStone(cragAt(c), cragR(c));
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
@@ -243,7 +253,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], stats: { ...this.stats },
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, stats: { ...this.stats },
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -362,6 +372,10 @@ export class Game {
         return lift(w, pl, cmd.who);
       case 'treat':
         return treat(this, pl, cmd.who, cmd.mat);
+      case 'greet':
+        return greet(this, pl, cmd.who);
+      case 'present':
+        return present(this, pl, cmd.who, cmd.mat);
       case 'feed':
         return feed(this, pl, cmd.item, cmd.mat);
       case 'haul': {
