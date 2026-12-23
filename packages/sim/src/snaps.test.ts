@@ -20,6 +20,7 @@ async function out(hour: number): Promise<{ g: Game; p: Player; shoot: (at: Vec,
     shoot: (at, of = EVERYTHING) => {
       g.found.splice(0);
       p.body.setTranslation(at, true);
+      g.world.time += 0.6;
       g.command(1, { c: 'photo', of });
       return g.found.filter((f) => f.startsWith('snap')).map((f) => f.slice(5));
     },
@@ -58,4 +59,23 @@ test('friends see the flash, and a picture of two needs the second', async () =>
   q.body.setTranslation(v3(-73, 4, 46), true);
   expect(shoot(v3(-75, 4, 46))).toContain('pals');
   expect(seen).toEqual([1, 1, 1]);
+});
+
+test('however often the button is pressed, there is no flicker', async () => {
+  const { g } = await out(12);
+  let flashes = 0;
+  const emit = g.world.emit.bind(g.world);
+  g.world.emit = (e) => {
+    if (e.t === 'photo') flashes++;
+    emit(e);
+  };
+  for (let i = 0; i < 60; i++) g.command(1, { c: 'photo', of: [] });
+  expect(flashes).toBe(1);
+  // Three seconds of it, on every tick.
+  for (let i = 0; i < 180; i++) {
+    g.tick();
+    g.command(1, { c: 'photo', of: [] });
+  }
+  expect(flashes).toBeGreaterThan(4);
+  expect(flashes).toBeLessThanOrEqual(7);
 });

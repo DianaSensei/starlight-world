@@ -24,8 +24,13 @@ export interface Shot {
 const BIG = 0.13;
 const HOUSES = BUILDINGS.filter((b) => b.half && Math.hypot(b.x - ISLANDS[1].x, b.z - ISLANDS[1].z) < ISLANDS[1].r);
 
-/** Everything in the picture that the town would like to have a picture of. */
-export function subjects(s: Shot): Snap[] {
+export interface Seen {
+  /** Everything in the picture that the town would like to have a picture of. */
+  of: Snap[];
+  /** The players in it, by number. */
+  who: number[];
+}
+export function subjects(s: Shot): Seen {
   const right = norm(cross(s.dir, v3(0, 1, 0)));
   const up = cross(right, s.dir);
   /** Where a point lies in the picture, -1..1 both ways, or nothing when it is outside. */
@@ -50,8 +55,8 @@ export function subjects(s: Shot): Snap[] {
   const sun = v3(s.eye.x + far.x * 400, s.eye.y + far.y * 400, s.eye.z + far.z * 400);
   const out: Snap[] = [];
   const see = (k: Snap, ok: () => boolean): void => void (ok() && out.push(k));
-  const beans = [...m.players.values()].filter((p) => p.id !== m.you && good(p.track.p, 0.45, 0.1)).length;
-  see('pals', () => beans + (s.self && me && at(me.track.p) ? 1 : 0) > 1);
+  const who = [...m.players.values()].filter((p) => (p === me ? s.self && at(p.track.p) : good(p.track.p, 0.45, 0.1))).map((p) => p.id);
+  see('pals', () => who.length > 1);
   see('folk', () => FOLK.some((p) => good(v3(p.x, p.y + 0.62, p.z), 0.5, 0.2)));
   see('pet', () => [...m.items.values()].some((i) => !i.boxed && isCritter(i.kind) && good(i.track.p, sizeOf(i), 0.16)));
   see('gull', () => s.drawn('fx_gull').some((p) => good(p, 0.7 * p.k, 0.09)));
@@ -67,6 +72,6 @@ export function subjects(s: Shot): Snap[] {
     return !!f && CRATER.r / (f.z * s.tall) > 0.1 && open(v3(top.x, top.y + 5, top.z), f.d, 25);
   });
   see('town', () => s.eye.y > 23 && HOUSES.filter((b) => at(v3(b.x, b.y + 1, b.z))).length > HOUSES.length * 0.85 && ISLANDS[1].r / (Math.hypot(ISLANDS[1].x - s.eye.x, ISLANDS[1].z - s.eye.z) * s.tall) > 0.3);
-  return out;
+  return { of: out, who };
 }
 export const slope = (fov: number): number => Math.tan(clamp(fov, 0.05, 2) / 2);

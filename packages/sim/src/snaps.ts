@@ -35,8 +35,14 @@ export const SNAPS = {
 export type Snap = keyof typeof SNAPS;
 export const isSnap = (v: unknown): v is Snap => typeof v === 'string' && Object.hasOwn(SNAPS, v);
 
+/** Seconds between two flashes of one bean: nobody has to put up with flicker. */
+const PAUSE = 0.5;
+const last = new WeakMap<Player, number>();
 /** Somebody pressed the shutter: friends see the flash, and the town keeps what was worth it. */
 export function photo(g: Game, p: Player, of: readonly Snap[]): void {
+  const { time } = g.world;
+  if (Math.abs(time - (last.get(p) ?? -9)) < PAUSE) return;
+  last.set(p, time);
   const at = p.body.translation();
   g.world.emit({ t: 'photo', at: v3(at.x, at.y + 0.3, at.z), who: p.id });
   g.discover('snap');

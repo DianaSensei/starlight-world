@@ -1,12 +1,12 @@
 import type { Mirror } from '@starlight/net';
-import { clamp, FINDS, findOf, hourAt, PLACE_NAMES, type Snap, type Terrain } from '@starlight/sim';
+import { clamp, findOf, hourAt, PLACE_NAMES, type Snap, type Terrain } from '@starlight/sim';
 import type { Stage } from '../gfx/stage';
 import { el, fill, icon, kbd, show, text } from '../ui/dom';
 import type { WorldView } from '../view/world';
 import { count, keep, ROOM } from './album';
 import type { Eye } from './camera';
 import { placeAt } from './music';
-import { slope, subjects } from './subjects';
+import { slope, subjects, type Seen } from './subjects';
 
 /** Pictures are this wide, pixels, and three to two. */
 const WIDE = 1200;
@@ -88,7 +88,7 @@ export class Lens {
     if (this.printT > 0 && (this.printT -= dt) <= 0) show(this.print, false);
     if (!this.on || (this.lookT -= dt) > 0) return;
     this.lookT = 0.2;
-    this.of = this.seen(m);
+    this.of = this.seen(m).of;
     text(this.power, this.self ? 'Tự chụp' : `${this.eye.tele.toFixed(1).replace('.', ',')}×`);
     // A name only for what the town knows already; the rest stays a promise.
     const fresh = this.of.filter((k) => !m.town?.found.includes(`snap_${k}`));
@@ -103,7 +103,7 @@ export class Lens {
     const k = c.height / a.height;
     return { x: (b.left - a.left) * k, y: (b.top - a.top) * k, w: b.width * k, h: b.height * k, all: c.height };
   }
-  private seen(m: Mirror): Snap[] {
+  private seen(m: Mirror): Seen {
     const { stage, view, eye } = this;
     const { h, w, all } = this.cut();
     const tall = (slope(stage.camera.fov) * h) / all;
@@ -123,12 +123,12 @@ export class Lens {
     if (!g || !me) return;
     g.imageSmoothingQuality = 'high';
     g.drawImage(this.stage.engine.getRenderingCanvas()!, x, y, w, h, 0, 0, WIDE, TALL);
-    const of = this.seen(m);
-    const fresh = of.some((k) => !m.town?.found.includes(`snap_${k}`));
+    const { of, who } = this.seen(m);
+    const fresh = of.map((k) => `snap_${k}`).find((id) => !m.town?.found.includes(id));
     const place = placeAt(me.track.p);
     const hour = hourAt(m.shown);
     const where = `${me.dive ? 'Dưới biển' : place === 'sea' ? 'Ngoài khơi' : PLACE_NAMES[place] ?? 'Phố Đậu'}, ${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}`;
-    const who = [...m.players.values()].filter((p) => (p.id === m.you ? this.self : of.includes('pals'))).map((p) => p.name);
+    const names = who.map((id) => m.players.get(id)!.name);
     this.onShot(of);
     this.white.getAnimations().forEach((a) => a.cancel());
     this.white.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
@@ -136,11 +136,10 @@ export class Lens {
       if (!blob) return;
       URL.revokeObjectURL(this.url);
       this.url = URL.createObjectURL(blob);
-      const names = of.map((k) => FINDS.find((f) => f.id === `snap_${k}`)!);
-      fill(this.print, el<'img'>('img', { src: this.url, alt: '' }), el('p', where), fresh ? icon(names[0].icon) : null);
+      fill(this.print, el<'img'>('img', { src: this.url, alt: '' }), el('p', where), fresh ? icon(findOf(fresh)!.icon) : null);
       show(this.print, true);
       this.printT = 3;
-      keep({ at: Date.now(), where, who, of, blob }).catch(() => this.onTrouble(`Trình duyệt không cho cất ảnh, album giữ được tối đa ${ROOM} tấm khi có chỗ.`));
+      keep({ at: Date.now(), where, who: names, of, blob }).catch(() => this.onTrouble(`Trình duyệt không cho cất ảnh, album giữ được tối đa ${ROOM} tấm khi có chỗ.`));
     }, 'image/jpeg', 0.88);
   }
 }

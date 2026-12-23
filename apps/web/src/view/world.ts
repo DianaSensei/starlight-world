@@ -350,8 +350,8 @@ export class WorldView {
       const poses = !!marks.posing && still && p.id !== m.you && !p.carry && !p.haul && !p.rope && Math.hypot(eye.x - p.track.p.x, eye.y - p.track.p.y, eye.z - p.track.p.z) < 9;
       w.turn += ((poses ? 1 : 0) - w.turn) * Math.min(1, dt * 7);
       const to = Math.atan2(eye.x - p.track.p.x, eye.z - p.track.p.z) - p.faceNow;
-      // In a picture of yourself you look into the lens, whatever you are doing, except in a seat.
-      const face = p.id === m.you && marks.face !== undefined && !p.seated && !p.roll ? marks.face : p.faceNow + Math.atan2(Math.sin(to), Math.cos(to)) * w.turn;
+      // In a picture of yourself you look into the lens, whatever you are doing, except in a seat. With a load the rules turn you.
+      const face = p.id === m.you && marks.face !== undefined && !p.seated && !p.roll && !p.carry && !p.haul ? marks.face : p.faceNow + Math.atan2(Math.sin(to), Math.cos(to)) * w.turn;
       // Whoever has just taken a picture still has the camera up.
       const shoots = (this.shooting.get(p.id) ?? 0) > time && !p.carry && !p.haul && !p.rope && !p.glide && !p.roll;
       if (shoots) this.dyn.get('b_camera').add(v3(p.track.p.x + Math.sin(face) * 0.36, p.track.p.y + 0.13, p.track.p.z + Math.cos(face) * 0.36), qYaw(face));
