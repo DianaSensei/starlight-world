@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { addScaled, cargoDef, hatOf, hourAt, isCritter, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { addScaled, cargoDef, hatOf, hourAt, isCritter, len, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -38,8 +38,10 @@ export interface Ghost {
 export interface Marks {
   /** Construct whose wires are drawn. */
   wires?: ConView;
-  /** Part chosen as wire start. */
+  /** Part chosen as wire start, where a wire could go, and the end in hand. */
   from?: number;
+  ends?: readonly { p: Vec; hot: boolean }[];
+  loose?: Vec | null;
   ghosts: Ghost[];
   frame?: Frame | null;
   /** Where a bridge needs its next pier. */
@@ -129,7 +131,13 @@ export class WorldView {
     this.shoppers.draw(m, dyn, dt, time);
     drawPlaces(dyn, this.veils, m, stage.camera.position, time, stage.sky.state.night, spots);
     drawAim(dyn, marks.land ?? null, marks.arc ?? [], time);
-    if (marks.wires) this.drawWires(marks.wires, marks.from, time);
+    if (marks.wires) this.drawWires(marks.wires, marks.from, marks.loose, time);
+    // Drawn close to the eye, so that nothing hides them.
+    for (const e of marks.ends ?? []) {
+      const v = sub(e.p, eye);
+      const s = e.hot ? 0.055 + 0.007 * Math.sin(time * 9) : 0.034;
+      this.dyn.get('fx_spark').add(addScaled(eye, v, 1.7 / Math.max(1.7, len(v))), QID, s, s, s, marks.from === undefined ? 8 : 7, e.hot ? 3 : 1.8);
+    }
     const slip = this.glide(marks.ghosts[0]?.p, dt);
     const shine = -0.42 - 0.12 * Math.sin(time * 5);
     for (const g of marks.ghosts) {
@@ -260,24 +268,23 @@ export class WorldView {
     }
   }
 
-  private drawWires(c: ConView, from: number | undefined, time: number): void {
-    for (const w of c.wires) {
-      const a = c.byId.get(w.a);
-      const b = c.byId.get(w.b);
-      if (!a || !b) continue;
-      const pa = partPose(c, a).p;
-      const pb = partPose(c, b).p;
-      const on = Math.abs(c.effort.get(a.id) ?? 0) > 0.02 || !!a.on;
+  private drawWires(c: ConView, from: number | undefined, loose: Vec | null | undefined, time: number): void {
+    const wire = (pa: Vec, pb: Vec, paint: number, on: boolean): void => {
       const mid = v3((pa.x + pb.x) / 2, Math.max(pa.y, pb.y) + 0.34 + Math.hypot(pa.x - pb.x, pa.z - pb.z) * 0.08, (pa.z + pb.z) / 2);
-      const paint = w.s < 0 ? 1 : 3;
       const at = (t: number): Vec => {
         const u = 1 - t;
         return v3(u * u * pa.x + 2 * u * t * mid.x + t * t * pb.x, u * u * pa.y + 2 * u * t * mid.y + t * t * pb.y, u * u * pa.z + 2 * u * t * mid.z + t * t * pb.z);
       };
       for (let i = 0; i < 8; i++) rod(this.dyn, at(i / 8), at((i + 1) / 8), 0.018, paint, on ? 2.2 : 0.7);
       for (let i = 0; i < 2; i++) this.dyn.get('fx_spark').add(at((time * (on ? 0.9 : 0.35) + i / 2) % 1), QID, 0.09, 0.09, 0.09, paint, on ? 4 : 1.6);
+    };
+    for (const w of c.wires) {
+      const a = c.byId.get(w.a);
+      const b = c.byId.get(w.b);
+      if (a && b) wire(partPose(c, a).p, partPose(c, b).p, w.s < 0 ? 1 : 3, Math.abs(c.effort.get(a.id) ?? 0) > 0.02 || !!a.on);
     }
     const f = from === undefined ? undefined : c.byId.get(from);
+    if (f && loose) wire(partPose(c, f).p, loose, 7, false);
     if (f) this.dyn.get('fx_spark').add(addScaled(partPose(c, f).p, v3(0, 1, 0), 0.5 + 0.06 * Math.sin(time * 6)), QID, 0.16, 0.16, 0.16, 4, 3);
   }
 

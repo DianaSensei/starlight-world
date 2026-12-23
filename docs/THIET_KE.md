@@ -116,6 +116,8 @@ Một chiếc xe chạy được cần sáu lần bấm: kéo sàn, hai cặp b�
 
 - **Đặt cả hai bên** (`workshop.ts`): bánh, quạt, phao, tên lửa gắn một bên thì bên kia có luôn; kéo cả dãy cũng vậy. Bánh thì soi theo trục, thứ khác soi qua giữa máy. Y bật tắt cho từng loại, Z gỡ cả cặp.
 - **Tự nối dây**: máy có đúng một ghế lái (hoặc lái tự động) thì bánh mô-tơ, quạt, chân vịt, bản lề, mâm xoay, pít-tông mới gắn tự có dây. Ghế gắn sau cùng thì tự nối tới những món chưa có dây. Dây đã gỡ thì không tự mọc lại. Cảm biến và cổng logic vẫn do người chơi nối.
+- **Nối dây bằng một cú quét** (`wiring.ts`): X, bấm vào nơi phát (chấm hồng) rồi giữ chuột quét qua mọi nơi nhận (chấm xanh) là nối cả loạt. Chấm hiện xuyên qua vật che nên cảm biến nằm khuất vẫn chọn được. Quét chỉ thêm dây; đảo chiều hay gỡ thì bấm riêng từng cái.
+- **Xếp vào ô nhanh**: mỗi đơn chính có danh sách linh kiện hợp với đơn (`kit` trong `orders.ts`). Sổ đơn có nút xếp cả bộ vào ô 1–9, để người mới không phải lục kho. Đây là gợi ý, không phải công thức: làm bằng thứ khác vẫn được.
 - Ghế lái tự quay theo hướng bánh lăn; R để xoay.
 - **Thẻ Khám máy** (`forecast.ts`) tính từ linh kiện, trước khi thả máy: thiếu ghế, thiếu điện, ghế quay ngang, nặng lệch sẽ đổ, khung lê đất, thiếu con quay; leo dốc bao nhiêu độ, chở thêm bao nhiêu ký lên Đồi Gió, trên nước, trên không, pin đủ mấy phút. Kiểm thử so với máy chạy thật: dốc nghiêng, đường lên Đồi Gió, bè chở gạch, máy bay treo gạch.
 
@@ -129,6 +131,7 @@ Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâ
 - Vừa đi vừa nhìn xuống thì hàng vẫn được nâng cao, không kéo lê dưới đất.
 - Nơi giao hàng có viền gỗ sơn và chiếu cói cố định (`places.ts`). Có đơn thì viền sáng lên, từ xa thấy một cột sáng mờ.
 - Thẻ thông báo hiện từng cái một, chờ lúc màn hình rảnh.
+- Gợi ý phím cạnh tâm ngắm (Đặt, Xoay, Tháo…) tự biến mất từng dòng sau khi người chơi đã làm việc đó bốn lần. Trợ giúp (H) luôn có đủ.
 - Khối vừa đặt nảy ra rồi mới đứng yên, khối gỡ thì thu nhỏ lại. Bản vẽ mọc từ dưới lên. Đặt liền tay thì tiếng gõ leo dần theo âm giai.
 - Mỗi món giao xong có vòng sáng nở ra và hàng xóm nhảy mừng. Món cuối của đơn bắn ra đồng Xu bay về phía bạn, số Xu trên màn hình chạy tăng dần.
 - Đơn chính xong thì đèn lồng của góc đảo đó bật lần lượt từ gần ra xa, mỗi đèn một tiếng chuông.

@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  bagText, blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, decodeBlueprint, encodeBlueprint, FLAME_STEP, FLAMES, FOODS, has, HEATS, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, priceOf, REACTIONS, STORY, STOVE_HEATS, toBlueprint,
+  bagText, blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, decodeBlueprint, encodeBlueprint, FLAME_STEP, FLAMES, FOODS, has, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, priceOf, REACTIONS, STORY, STOVE_HEATS, toBlueprint,
   type Bag, type Blueprint, type Category, type Command, type Construct, type HeatId, type MatId, type PartKind, type PresetId, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
@@ -20,6 +20,8 @@ export interface PanelHost {
   eat(k: MatId): void;
   toast(kind: 'good' | 'bad' | 'info', text: string): void;
   pickPart(k: PartKind, slot?: number): void;
+  /** Puts parts into the first quick slots. */
+  lineUp(kinds: readonly PartKind[]): void;
   pickPlan(p: Blueprint): void;
   /** Holds food out for a friend. */
   feed(k: MatId): void;
@@ -85,6 +87,12 @@ export function palettePanel(h: PanelHost): HTMLElement {
   return p;
 }
 
+/** The parts of one common answer, one click away from the quick slots. */
+function kitRow(h: PanelHost, t: TownState, kit: readonly PartKind[]): HTMLElement {
+  const open = kit.filter((k) => t.sandbox || partDef(k).level <= t.level);
+  return el('div.kit', el('div.kinds', ...open.map((k) => el('span', { title: partDef(k).name }, icon(k), partDef(k).name))), el('button', { onclick: () => { h.lineUp(open); h.close(); } }, 'Xếp vào ô nhanh'));
+}
+
 let book: 'orders' | 'daily' | 'records' = 'orders';
 export function ordersPanel(h: PanelHost): HTMLElement {
   const box = el('div.split.scroll');
@@ -96,7 +104,7 @@ export function ordersPanel(h: PanelHost): HTMLElement {
     if (book === 'daily') return fill(box, ...dailyBox(h, t));
     const act = t.orders.filter((o) => !o.brief).map((o) => el('div.card',
       el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', `${o.who}, ${PLACE_NAMES[o.to]}`)), el('span.pay.num', `${num(o.xu)} Xu`)),
-      el('p', o.text), el('p.soft', o.tip),
+      el('p', o.text), el('p.soft', o.tip), kitOf(o.id).length > 0 && kitRow(h, t, kitOf(o.id)),
       el('div.foot', el('span', o.from ? `Đã giao ${o.done}/${o.total}` : `${o.now ?? 0}/${o.total}`), el('div', o.from && el('button', { onclick: () => h.send({ c: 'resend', id: o.id }) }, 'Gọi lại hàng'), ' ', el('button.quiet', { onclick: () => h.send({ c: 'abandon', id: o.id }) }, 'Bỏ đơn')))));
     const story = t.offers.filter((o) => o.story);
     const side = t.offers.filter((o) => !o.story);
@@ -213,10 +221,10 @@ export function benchPanel(h: PanelHost): HTMLElement {
 
 export function helpPanel(h: PanelHost): HTMLElement {
   const keys: [string, string][] = h.touch ? [
-    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Giữ Nhảy', 'Mở đèn lồng bay khi đang rơi'], ['Giữ Lăn', 'Cuộn tròn lăn, xuống dốc rất nhanh'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Giữ nút Đặt', 'Kéo cùng ngón đó để đặt cả dãy'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Dây', 'Nối dây tín hiệu'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
+    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Giữ Nhảy', 'Mở đèn lồng bay khi đang rơi'], ['Giữ Lăn', 'Cuộn tròn lăn, xuống dốc rất nhanh'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Giữ nút Đặt', 'Kéo cùng ngón đó để đặt cả dãy'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Dây', 'Nối dây tín hiệu: giữ Nối rồi quét qua mọi nơi nhận'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
   ] : [
     ['W A S D', 'Đi'], ['Shift', 'Chạy'], ['Space', 'Nhảy. Giữ khi đang rơi: mở đèn lồng bay'], ['C', 'Cuộn tròn lăn. Đang xây: đi rón rén'], ['Lăn chuột', 'Xa, gần. Đang xây: nâng, hạ'], ['E', 'Dùng, ôm, nói chuyện'], ['Chuột trái', 'Đặt linh kiện, giữ và kéo để đặt cả dãy, sàn, tường. Đang ôm hàng: giữ để ngắm, thả để ném'], ['Chuột phải', 'Tháo linh kiện'], ['Q', 'Kho linh kiện'], ['1 tới 9', 'Ô nhanh, bấm lại để cất'], ['R', 'Xoay. Shift R đổi hướng'],
-    ['Y', 'Đang cầm linh kiện: gắn cả hai bên máy, hay một bên'], ['X', 'Nối dây tín hiệu'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['M', 'Mua đủ nguyên liệu còn thiếu cho thứ đang cầm'], ['Z', 'Hoàn tác lần đặt cuối, kể cả một dãy hay một bản vẽ'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
+    ['Y', 'Đang cầm linh kiện: gắn cả hai bên máy, hay một bên'], ['X', 'Nối dây tín hiệu: bấm nơi phát, giữ chuột quét qua mọi nơi nhận'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['M', 'Mua đủ nguyên liệu còn thiếu cho thứ đang cầm'], ['Z', 'Hoàn tác lần đặt cuối, kể cả một dãy hay một bản vẽ'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
   ];
   const facts = [
     `Đèn lồng bay theo khí thật: gió đẩy, sườn đồi hắt gió lên, khí nóng từ máy sưởi, máy phát hay miệng núi lửa nâng lên. Quạt gắn úp xuống thì thổi ngược lên trời. Ôm hàng nặng thì rơi nhanh hơn.`,
