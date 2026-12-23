@@ -1,8 +1,36 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { addScaled, clamp, cross, norm, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, BUILDINGS, clamp, cross, norm, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { pick } from './pick';
+
+/** Heads of leaves: middle, half width and half height. */
+interface Crown {
+  at: Vec;
+  r: number;
+  h: number;
+}
+const CROWNS: readonly Crown[] = BUILDINGS.filter((b) => b.kind === 'banyan' || b.kind === 'blossom').map((b) => (b.kind === 'banyan' ? { at: v3(b.x, b.y + 5.7, b.z), r: 4.7, h: 2.4 } : { at: v3(b.x, b.y + 2.75, b.z), r: 1.75, h: 1.3 }));
+/** Where the way back enters leaves that the lens would end up in; `max` when it does not. */
+function leaves(nodes: readonly ResourceNode[], from: Vec, dir: Vec, max: number): number {
+  let best = max;
+  const test = (at: Vec, r: number, h: number): void => {
+    const d = v3(from.x - at.x, ((from.y - at.y) * r) / h, from.z - at.z);
+    if (Math.hypot(d.x, d.y, d.z) > max * (r / h) + r) return;
+    const e = v3(dir.x, (dir.y * r) / h, dir.z);
+    const a = e.x * e.x + e.y * e.y + e.z * e.z;
+    const b = d.x * e.x + d.y * e.y + d.z * e.z;
+    const c = d.x * d.x + d.y * d.y + d.z * d.z - r * r;
+    const q = b * b - a * c;
+    // A bean among the leaves itself has no way out of them.
+    if (q <= 0 || c <= 0) return;
+    const [t0, t1] = [(-b - Math.sqrt(q)) / a, (-b + Math.sqrt(q)) / a];
+    if (t0 > 0 && t0 < best && t1 > max) best = t0;
+  };
+  for (const c of CROWNS) test(c.at, c.r, c.h);
+  for (const n of nodes) if (n.mat === 'wood') test(v3(n.x, n.y + 2.45 * n.s, n.z), 1.6 * n.s, 1.3 * n.s);
+  return best;
+}
 
 /** Camera behind the shoulder: the reticle is where hands and tools point. */
 export class Eye {
@@ -71,6 +99,7 @@ export class Eye {
     if (goal > 0) {
       const hit = pick(m, terrain, nodes, pivot, back, { max: goal + 0.4, things: true, skipCon: carrier || undefined, water: false });
       if (hit && hit.t !== 'person') free = Math.max(0.5, hit.d - 0.3);
+      free = Math.max(Math.min(free, 1.4), leaves(nodes, pivot, back, free));
     }
     this.dist += (free - this.dist) * Math.min(1, dt * (free < this.dist ? 25 : 6));
     if (goal <= 0) this.dist = 0;

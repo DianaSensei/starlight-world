@@ -86,7 +86,7 @@ export class WorldView {
   private steam = 0;
   readonly shoppers: Shoppers;
 
-  constructor(private readonly stage: Stage, kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
+  constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
     this.cover = new Cover(terrain);
     this.shoppers = new Shoppers(terrain);
     this.ambient = new Ambient(terrain);

@@ -125,6 +125,8 @@ Một chiếc xe chạy được cần sáu lần bấm: kéo sàn, hai cặp b�
 - **Ghìm ga** (`trim` trong `afloat.ts`): chân vịt nằm thấp hơn trọng tâm nên thuyền ngắn mà ga mạnh là bốc mũi rồi lật. Máy tự giảm ga theo góc và tốc độ ngẩng của mũi. Bè 1,5 × 2,5 m với hai chân vịt: trước nghiêng 174°, nay 7°. Thuyền dựng cân thì không bị giảm.
 - **Thẻ Khám máy** (`forecast.ts`) tính từ linh kiện, trước khi thả máy: thiếu ghế, thiếu điện, ghế quay ngang, nặng lệch sẽ đổ, khung lê đất, thiếu con quay; leo dốc bao nhiêu độ, chở thêm bao nhiêu ký lên Đồi Gió, trên nước, trên không, pin đủ mấy phút. Kiểm thử so với máy chạy thật: dốc nghiêng, đường lên Đồi Gió, bè chở gạch, máy bay treo gạch.
 
+- **Bảng Bản vẽ** (`plans.ts`): mỗi bản vẽ có ảnh chụp máy thật, dựng từ đúng model của từng linh kiện trong một phòng chụp riêng (`portrait.ts`), nên máy bạn tự ráp cũng có ảnh ngay. Bản vẽ hợp với đơn đang nhận đứng đầu và có viền vàng (`plansFor`), bản vẽ chưa mở được đứng cuối.
+
 Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâm xoay lái bằng A, D hay W, S thì quay chậm và có phanh (hợp với cẩu); nối công tắc hoặc Space thì quay hết tốc độ. Bản lề gập 90° rồi dừng gấp nên làm được máy ném: thứ nằm trong muỗng, kể cả đậu, bay đi theo quán tính.
 
 ## Phản hồi khi chơi
@@ -136,6 +138,8 @@ Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâ
 - Nơi giao hàng có viền gỗ sơn và chiếu cói cố định (`places.ts`). Có đơn thì viền sáng lên, từ xa thấy một cột sáng mờ.
 - Thẻ thông báo hiện từng cái một, chờ lúc màn hình rảnh.
 - Thẻ chỉ đường nằm ở mép màn hình có mũi tên quay đúng hướng cần đi. Đơn đi biển có thêm thẻ Bến thuyền khi hàng còn ở nơi lấy.
+- Ngồi vào ghế lái thì thanh linh kiện nhường chỗ cho bảng lái (`gauge.ts`): tốc độ, pin, độ cao nếu bay được, và hàng đang chở kèm nhiệt độ của món nguy nhất (vàng là sắp hỏng, đỏ là khách không nhận). Phím lái chỉ hiện trong vài lần đầu.
+- Máy quay không chui vào tán cây: lá chắn đường lùi thì nó tiến lại gần đậu.
 - Gợi ý phím cạnh tâm ngắm (Đặt, Xoay, Tháo…) tự biến mất từng dòng sau khi người chơi đã làm việc đó bốn lần. Trợ giúp (H) luôn có đủ.
 - Khối vừa đặt nảy ra rồi mới đứng yên, khối gỡ thì thu nhỏ lại. Bản vẽ mọc từ dưới lên. Đặt liền tay thì tiếng gõ leo dần theo âm giai.
 - Mỗi món giao xong có vòng sáng nở ra và hàng xóm nhảy mừng. Món cuối của đơn bắn ra đồng Xu bay về phía bạn, số Xu trên màn hình chạy tăng dần.

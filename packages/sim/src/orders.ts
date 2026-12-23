@@ -2,6 +2,7 @@ import { cargoDef, isCritter, type CargoKind } from './cargo';
 import type { Brief } from './daily';
 import type { Bag } from './materials';
 import type { PartKind } from './parts';
+import type { PresetId } from './presets';
 import { DEPOTS, PLACE_NAMES, ZONES } from './town';
 
 export type OrderKind = 'deliver' | 'lights' | 'power';
@@ -81,3 +82,13 @@ export function randomOrder(rng: () => number, level: number, n: number): OrderD
 
 /** Parts that one common answer to a story order is made of. */
 export const kitOf = (id: string): readonly PartKind[] => STORY.find((s) => s.id === id)?.kit ?? [];
+
+const PLANS: Record<string, readonly PresetId[]> = {
+  first: [], bridge: [], cart: ['cart'], pho: ['hillvan'], lamps: ['lights'], boat: ['boat'], heavy: ['tug', 'crane'], cream: ['coldboat'], wind: ['windmill'], eggs: ['drone'], ghost: ['ghost'], great: ['lifter'],
+};
+const OVERSEA = ['village', 'forge', 'frost'];
+/** Ready-made drawings that suit an order: its own, or whatever takes the way it goes. */
+export function plansFor(o: { id: string; from?: string; to: string }): readonly PresetId[] {
+  const ends = [o.from ?? o.to, o.to];
+  return PLANS[o.id] ?? (ends.includes('sky') ? ['drone', 'lifter'] : ends.some((e) => OVERSEA.includes(e)) ? ['boat'] : ends.includes('hill') ? ['hillvan'] : ['cart']);
+}

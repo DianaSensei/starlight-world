@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
 import { CANAL, MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, isMachine, kitOf, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
 import { el, fill } from '../ui/dom';
@@ -8,7 +9,8 @@ import { Hud } from '../ui/hud';
 import { pausePanel, startMenu } from '../ui/menu';
 import { bagPanel } from '../ui/bag';
 import { owns } from '../ui/hats';
-import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, plansPanel, reactorPanel, type PanelHost } from '../ui/panels';
+import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, reactorPanel, type PanelHost } from '../ui/panels';
+import { plansPanel } from '../ui/plans';
 import { stallPanel } from '../ui/stall';
 import { partPose } from '../view/machines';
 import type { WorldView } from '../view/world';
@@ -209,6 +211,7 @@ export class App {
 
   // -------------------------------------------------------------- panels
 
+  private studio?: Portraits;
   private readonly panels: PanelHost = {
     touch: false,
     m: null as unknown as Mirror,
@@ -219,6 +222,7 @@ export class App {
     lineUp: (kinds) => this.lineUp(kinds),
     eat: (k) => this.eat(k),
     pickPlan: (p) => this.hands.setTool({ t: 'stamp', plan: p, name: p.name }),
+    picture: (p) => (this.studio ??= new Portraits(this.view.kit)).of(p),
     feed: (mat) => this.hands.setTool({ t: 'feed', mat }),
     brush: (what) => this.hands.setTool({ t: 'brush', what }),
     paint: { get: () => this.hands.paint, set: (n) => (this.hands.paint = n) },
@@ -489,7 +493,7 @@ export class App {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach());
       hud.check.frame(playing && !ride ? this.bench() : null);
-      hud.frame(m, stage.camera, me, playing ? hands.tip : null, !!hands.action || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, playing, dt);
+      hud.frame(m, stage.camera, me, playing ? hands.tip : null, !!hands.action || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
     }
     this.dress(p?.hat);
     this.hear(me, ride, dt);

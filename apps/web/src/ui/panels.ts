@@ -1,14 +1,12 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  bagText, blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, decodeBlueprint, encodeBlueprint, FLAME_STEP, FLAMES, FOODS, has, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, priceOf, REACTIONS, STORY, STOVE_HEATS, toBlueprint,
-  type Bag, type Blueprint, type Category, type Command, type Construct, type HeatId, type MatId, type PartKind, type PresetId, type TownState,
+  bagText, CATEGORY_NAMES, FLAME_STEP, FLAMES, FOODS, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, priceOf, REACTIONS, STORY, STOVE_HEATS, 
+  type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
-import { loadPlans, savePlans } from '../play/store';
 import { beanFace, el, fill, icon, num } from './dom';
 import { briefsDone, dailyBox } from './daily';
 import { recordsBox } from './records';
-import { thumb } from './thumb';
 
 export interface PanelHost {
   /** Played with fingers. */
@@ -23,6 +21,8 @@ export interface PanelHost {
   /** Puts parts into the first quick slots. */
   lineUp(kinds: readonly PartKind[]): void;
   pickPlan(p: Blueprint): void;
+  /** What a plan looks like once it is built. */
+  picture(p: Blueprint): HTMLElement;
   /** Holds food out for a friend. */
   feed(k: MatId): void;
   /** Takes the brush in hand. */
@@ -36,7 +36,7 @@ export interface PanelHost {
 const faceOf = (who: string): HTMLElement => beanFace(PAINTS[PEOPLE.find((p) => p.name === who)?.color ?? 4 + (who.length % 5)]);
 export const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng', el('span.esc', ' (Esc)'))), body);
 /** One button that buys everything still missing. */
-const buyRest = (h: PanelHost, cost: Bag): HTMLElement | false => {
+export const buyRest = (h: PanelHost, cost: Bag): HTMLElement | false => {
   const t = h.m.town!;
   const short = lack(t.bag, cost);
   const price = priceOf(short);
@@ -161,53 +161,6 @@ export function reactorPanel(h: PanelHost, con: number, part: number, stove = fa
   draw(h.m.town!);
   const p = frame(stove ? 'Bếp nấu' : 'Lò phản ứng', null, el('div.split', left, right), h.close);
   p.addEventListener('phodau-town', () => draw(h.m.town!));
-  return p;
-}
-
-export function plansPanel(h: PanelHost): HTMLElement {
-  const box = el('div.split');
-  const aimed = h.aimed();
-  const name = el<'input'>('input', { value: aimed?.name ?? '', placeholder: 'Tên máy', maxLength: 30 });
-  const code = el<'textarea'>('textarea', { rows: 2, placeholder: 'Dán mã PHODAU1.… của bạn bè', style: { width: '100%', resize: 'none' } });
-  const draw = (): void => {
-    const t = h.m.town!;
-    const mine = loadPlans();
-    const card = (b: Blueprint, text: string, extra: (Node | string)[]): HTMLElement => {
-      const cost = blueprintCost(b);
-      const lvl = blueprintLevel(b);
-      const locked = !t.sandbox && lvl > t.level;
-      return el('div.card', el('div.head', thumb(b), el('div', el('h3', b.name), el('p.soft', text), el('div.soft', `${b.parts.length} linh kiện${locked ? `, cần phố cấp ${lvl}` : ''}`))), costRow(cost, t.bag, t.sandbox),
-        el('div.foot', el('div', !locked && buyRest(h, cost), ...extra), el('button.go', { disabled: locked, onclick: () => { if (!t.sandbox && !has(t.bag, cost)) h.toast('info', 'Chưa đủ nguyên liệu, bấm M để mua phần còn thiếu.'); h.pickPlan(b); h.close(); } }, 'Dựng')));
-    };
-    fill(box,
-      el('div.list.scroll', el('h3', 'Bản vẽ có sẵn'), ...(Object.keys(PRESETS) as PresetId[]).map((id) => card(toBlueprint(buildPreset(id), PRESETS[id].name), PRESETS[id].text, []))),
-      el('div.list.scroll', el('h3', 'Của bạn'),
-        aimed ? el('div.card', el('div.head', el('div', el('h3', 'Lưu máy đang ngắm'), el('div.soft', `${aimed.parts.length} linh kiện`))), el('div.foot', name, el('button.go', { onclick: () => {
-          const b = toBlueprint(aimed as unknown as Construct, name.value.trim() || `Máy ${mine.length + 1}`);
-          if (savePlans([b, ...mine])) h.toast('good', `Đã lưu ${b.name}.`);
-          else h.toast('bad', 'Trình duyệt không cho lưu.');
-          draw();
-        } }, 'Lưu')), el('div.foot', el('span.soft', 'Tháo hết, trả lại nguyên liệu'), el('button', { onclick: () => { h.send({ c: 'scrap', con: aimed.id }); h.close(); } }, 'Tháo cả máy'))) : el('p.soft', 'Đứng cạnh một máy rồi mở bảng này để lưu nó thành bản vẽ.'),
-        el('div.card', el('h3', 'Nhập mã'), code, el('div.foot', el('span'), el('button', { onclick: () => {
-          const b = decodeBlueprint(code.value);
-          if (!b) return h.toast('bad', 'Mã này không đọc được.');
-          savePlans([b, ...mine]);
-          h.toast('good', `Đã nhận bản vẽ ${b.name}.`);
-          draw();
-        } }, 'Thêm'))),
-        ...mine.map((b, i) => card(b, 'Bản vẽ đã lưu', [el('button', { onclick: () => void navigator.clipboard.writeText(encodeBlueprint(b)).then(() => h.toast('good', 'Đã chép mã chia sẻ.'), () => h.toast('bad', 'Trình duyệt không cho chép.')) }, 'Chép mã'), ' ', el('button.quiet', { onclick: () => { savePlans(mine.filter((_, j) => j !== i)); draw(); } }, 'Xoá')]))));
-  };
-  draw();
-  const p = frame('Bản vẽ', null, box, h.close);
-  let was = JSON.stringify(h.m.town!.bag);
-  p.addEventListener('phodau-town', () => {
-    const now = JSON.stringify(h.m.town!.bag);
-    if (now === was) return;
-    was = now;
-    const y = box.firstElementChild?.scrollTop ?? 0;
-    draw();
-    box.firstElementChild?.scrollTo(0, y);
-  });
   return p;
 }
 
