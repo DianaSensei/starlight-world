@@ -13,7 +13,8 @@ await g.wait(500);
 /** Things to walk up to: where, how far their middle is from their edge, and what E has to do there. */
 const cases = await g.ev(async (sim) => {
   const S = await import(sim);
-  const s = pd.app.link.host.game;
+  const { app } = pd;
+  const s = app.link.host.game;
   const w = s.world;
   s.sandbox = true;
   s.skipTo(10);
@@ -62,6 +63,17 @@ const cases = await g.ev(async (sim) => {
   // Building on a parked vehicle, and on open ground.
   for (const kind of ['wood', 'motor']) out.push({ name: `${kind} on a cart`, x: bed.x + 1, y: bed.y, z: bed.z + 1, r: 1.7, tool: kind, on: cartOne.con });
   out.push({ name: 'wood on the ground', x: -60, y: 3.2, z: 52, r: 1, tool: 'wood' });
+  // From the water: into a boat, and to goods that float.
+  const sea = (() => { for (let x = -120; x < 60; x += 2) for (let z = 60; z < 110; z += 2) if ([-6, 0, 6].every((i) => [-6, 0, 6].every((j) => app.terrain.at(x + i, z + j) < -2.5))) return { x, z }; })();
+  go(sea.x + 4, 0.5, sea.z);
+  s.command(id, { c: 'stamp', plan: S.toBlueprint(S.buildPreset('boat'), 'Thuyền'), x: sea.x * 2, y: 0, z: sea.z * 2, yaw: 0 });
+  const boatId = newest().con.id;
+  s.command(id, { c: 'live', con: boatId, on: true });
+  const hull = w.machines.get(boatId);
+  out.push({ name: 'boat, swimming', ...hull.posOf(hull.con.parts.find((p) => p.kind === 'seat')), r: 1.3, con: hull.con.id });
+  crate('crate afloat', sea.x + 5, 0.3, sea.z + 5);
+  for (const kind of ['pig', 'hen']) { const i = [...w.items.values()].find((x) => x.kind === kind); const q = w.itemBody(i.id).translation(); out.push({ name: kind, x: q.x, y: q.y, z: q.z, r: 0.25, item: i.id }); }
+  out.push({ name: 'paint on a cart', x: bed.x + 1, y: bed.y, z: bed.z + 1, r: 1.7, brush: 'paint', on: cartOne.con });
   const box = out.find((o) => o.name === 'icebox');
   out.push({ ...box, name: 'crate into icebox', carry: load, con: box.con });
   return out;
@@ -79,11 +91,14 @@ for (const c of cases) {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
     if (c.on) s.world.setLive(s.world.constructs.get(c.on), true);
-    app.hands.setTool(c.tool ? { t: 'part', kind: c.tool } : { t: 'none' });
+    app.hands.setTool(c.tool ? { t: 'part', kind: c.tool } : c.brush ? { t: 'brush', what: c.brush } : { t: 'none' });
+    app.hands.paint = 5;
     let ok = 0;
     let byR = 0;
     const missed = {};
     for (let i = 0; i < tries; i++) {
+      // Animals walk about.
+      if (c.item) { const q = s.world.itemBody(c.item).translation(); Object.assign(c, { x: q.x, y: q.y, z: q.z }); }
       const a = c.yaw !== undefined ? c.yaw + (rnd() - 0.5) * 1.8 : rnd() * Math.PI * 2;
       const d = c.r + 0.55 + rnd() * 1.2;
       const x = c.x + Math.sin(a) * d;
@@ -107,6 +122,7 @@ for (const c of cases) {
       const what = () => {
         const hit = h.hit;
         const act = h.action;
+        if (c.brush) return h.cmd?.c === c.brush && h.cmd.con === c.on;
         if (c.tool) return h.ghosts.length > 0 && !h.tip?.bad && (!c.on || h.cmd?.con === c.on);
         if (c.carry && !app.mirror.players.get(app.mirror.you).carry) return false;
         if (c.bed) return (act?.c === 'drop' && act.yaw !== undefined) || (act?.c === 'use' && act.con === c.bed);
