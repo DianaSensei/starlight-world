@@ -1,5 +1,7 @@
+import { cargoDef, isCritter, type CargoKind } from './cargo';
 import { DIRS } from './grid';
-import { clamp, len, scale, smoothstep, v3, type Vec } from './math';
+import type { Machine } from './machine';
+import { addScaled, clamp, dot, len, scale, smoothstep, sub, v3, type Vec } from './math';
 import { PLAYER_KG, type Player, type PlayerInput } from './players';
 import { wind } from './terrain';
 import type { World } from './world';
@@ -12,6 +14,91 @@ const SINK = 1.9;
 const SAIL = 0.6;
 /** Machines further away than this do not stir the air, m. */
 const FAR = 45;
+
+/** Air thrown back by a running fan or a burning rocket. */
+export interface Jet {
+  /** Where it starts, which way it blows, its first speed in m/s and the push it carries, N. */
+  at: Vec;
+  dir: Vec;
+  v: number;
+  push: number;
+}
+const REACH = 30;
+/** Half width of a jet some way along, m. */
+const girth = (s: number): number => 0.7 + s * 0.16;
+
+/** Every jet that blows right now. */
+export function jetsOf(machines: Iterable<Machine>): Jet[] {
+  const out: Jet[] = [];
+  for (const m of machines)
+    for (const p of m.vents) {
+      if (p.kind !== 'fan' && p.kind !== 'rocket') continue;
+      const k = m.vent(p);
+      // A jet leaves against the push it gives.
+      if (k > 0.05) out.push({ at: m.posOf(p), dir: scale(m.dirOf(p, DIRS[p.dir]), -1), v: p.kind === 'rocket' ? 26 : 13 * k, push: p.kind === 'rocket' ? 1400 : 125 * k });
+    }
+  return out;
+}
+/** How much of a jet is left at a point, 1 in its middle. */
+function inside(j: Jet, at: Vec): number {
+  const r = sub(at, j.at);
+  const s = dot(r, j.dir);
+  if (s < 0 || s > REACH) return 0;
+  const wide = girth(s);
+  return smoothstep(wide * 1.3, wide * 0.4, Math.sqrt(Math.max(0, dot(r, r) - s * s))) * smoothstep(REACH, 24, s);
+}
+/** Speed of one jet at a point, m/s. */
+export const draught = (j: Jet, at: Vec): number => {
+  const k = inside(j, at);
+  return k && (k * j.v) / (1 + dot(sub(at, j.at), j.dir) / 7);
+};
+/** Push of a jet that a sheet of some size catches, N. It widens on its way, so more and more of it goes past. */
+export const caught = (j: Jet, at: Vec, area: number): number => {
+  const k = inside(j, at);
+  return k && k * j.push * Math.min(1, area / (Math.PI * girth(dot(sub(at, j.at), j.dir)) ** 2));
+};
+
+/** What a shape makes of the wind: its drag times the area it shows, m². */
+function drag(kind: CargoKind): number {
+  const { shape, r } = cargoDef(kind);
+  if (isCritter(kind)) return 0.9 * Math.PI * r * r;
+  return shape === 'box' ? 1.05 * 4 * r * r : shape === 'drum' ? 0.9 * 4 * r * r : (shape === 'cage' ? 0.9 : 0.47) * Math.PI * r * r;
+}
+/** Jets push loose goods along: light ones, round ones and whatever lies on ice. `felt` hears of every thing that is blown at. */
+export function stepBlow(w: World, dt: number, felt: (item: number, from: Vec) => void): void {
+  if (!w.jets.length) return;
+  for (const it of w.items.values()) {
+    if (it.held || it.fixed) continue;
+    const b = w.itemBody(it.id)!;
+    const at = b.translation();
+    if (at.y < -0.1) continue;
+    // Jets that meet add up by the push they carry, which goes with the square of the speed.
+    let sum = v3();
+    let from: Vec | undefined;
+    for (const j of w.jets) {
+      const v = draught(j, at);
+      if (v < 1.5 || !reaches(w, j, at, it.id)) continue;
+      sum = addScaled(sum, j.dir, v * v);
+      from = j.at;
+    }
+    const l = len(sum);
+    if (!from || l < 1) continue;
+    felt(it.id, from);
+    const dir = scale(sum, 1 / l);
+    const rel = Math.max(0, Math.sqrt(l) - dot(b.linvel(), dir));
+    const push = 0.6 * drag(it.kind) * rel * rel;
+    if (push > b.mass() * 0.1) b.applyImpulse(scale(dir, push * dt), true);
+  }
+}
+/** Nothing solid between a fan and the goods. */
+function reaches(w: World, j: Jet, at: Vec, item: number): boolean {
+  const from = addScaled(j.at, j.dir, 0.3);
+  const way = sub(at, from);
+  const l = len(way);
+  if (l < 0.3) return true;
+  const hit = w.phys.castRay(new w.R.Ray(from, scale(way, 1 / l)), l, true);
+  return !hit || w.itemAt(hit.collider.handle) === item || hit.timeOfImpact > l - 0.05;
+}
 
 /**
  * Speed of the air at a point: wind, wind pushed up by a slope, hot air over fires, and the jets behind fans.
@@ -33,28 +120,22 @@ export function airAt(w: World, at: Vec): Vec {
   for (const m of w.machines.values()) {
     if (!m.vents.length || Math.abs(m.con.pos.x - at.x) > FAR || Math.abs(m.con.pos.z - at.z) > FAR) continue;
     for (const p of m.vents) {
+      if (p.kind !== 'heater' && p.kind !== 'generator') continue;
       const k = m.vent(p);
       if (k < 0.05) continue;
+      // A plume: it widens and slows with height, by the usual one-third power.
       const o = m.posOf(p);
-      const r = v3(at.x - o.x, at.y - o.y, at.z - o.z);
-      if (p.kind === 'heater' || p.kind === 'generator') {
-        // A plume: it widens and slows with height, by the usual one-third power.
-        if (r.y < 0 || r.y > 34) continue;
-        const wide = 1 + r.y * 0.13;
-        out.y += (5.4 * Math.cbrt(k) * smoothstep(wide * 1.25, wide * 0.4, Math.hypot(r.x, r.z)) * smoothstep(34, 26, r.y)) / Math.cbrt(1 + r.y);
-      } else {
-        // A jet leaves against the push it gives.
-        const dir = scale(m.dirOf(p, DIRS[p.dir]), -1);
-        const s = r.x * dir.x + r.y * dir.y + r.z * dir.z;
-        if (s < 0 || s > 30) continue;
-        const side = Math.sqrt(Math.max(0, r.x * r.x + r.y * r.y + r.z * r.z - s * s));
-        const wide = 0.7 + s * 0.16;
-        const v = ((p.kind === 'rocket' ? 26 : 13 * k) / (1 + s / 7)) * smoothstep(wide * 1.3, wide * 0.4, side) * smoothstep(30, 24, s);
-        out.x += dir.x * v;
-        out.y += dir.y * v;
-        out.z += dir.z * v;
-      }
+      const up = at.y - o.y;
+      if (up < 0 || up > 34) continue;
+      const wide = 1 + up * 0.13;
+      out.y += (5.4 * Math.cbrt(k) * smoothstep(wide * 1.25, wide * 0.4, Math.hypot(at.x - o.x, at.z - o.z)) * smoothstep(34, 26, up)) / Math.cbrt(1 + up);
     }
+  }
+  for (const j of w.jets) {
+    const v = draught(j, at);
+    out.x += j.dir.x * v;
+    out.y += j.dir.y * v;
+    out.z += j.dir.z * v;
   }
   return out;
 }

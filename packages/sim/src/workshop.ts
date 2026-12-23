@@ -1,7 +1,7 @@
 import { hasFoundation, localRot, type CellMap, type Construct, type Part } from './construct';
 import { opposite, type Dir } from './grid';
 import { rotate } from './math';
-import { isJoint, isThruster, isWheel, type PartKind } from './parts';
+import { isJoint, isRigging, isThruster, isWheel, type PartKind } from './parts';
 import type { Cell } from './row';
 
 /** Which way a machine is mirrored: cells `a` and `sum - a` along the axis are a pair. */
@@ -10,7 +10,7 @@ export interface Mirroring {
   sum: number;
 }
 const flat = (d: Dir): 'x' | 'z' | null => (d === 0 || d === 1 ? 'x' : d === 4 || d === 5 ? 'z' : null);
-const isDriver = (k: PartKind): boolean => k === 'seat' || k === 'autopilot';
+export const isDriver = (k: PartKind): boolean => k === 'seat' || k === 'autopilot';
 
 /** The axis a machine without a driver would move along: as its wheels roll, or as its propellers push. */
 export function headway(parts: readonly Part[]): 'x' | 'z' | null {
@@ -69,7 +69,7 @@ export function twin<T extends Cell & { kind: PartKind; dir: Dir; yaw: number; o
 /** Whether a driver's keys move a part without anybody laying a wire. In a building only cranes are driven. */
 function obeys(k: PartKind, driver: PartKind, free: boolean): boolean {
   if (isJoint(k)) return driver === 'seat';
-  return free && (k === 'motor' || (isThruster(k) && (driver === 'seat' || k !== 'rocket')));
+  return free && (k === 'motor' || isRigging(k) || (isThruster(k) && (driver === 'seat' || k !== 'rocket')));
 }
 
 /** Parts that get wires by themselves on a vehicle. */

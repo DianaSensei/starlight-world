@@ -1,6 +1,8 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { cargoDef } from './cargo';
-import { clamp, rotate, type Vec } from './math';
+import type { Construct, Part } from './construct';
+import { CELL } from './grid';
+import { clamp, rotate, v3, type Vec } from './math';
 import type { World } from './world';
 
 const SEA_KG = 1025;
@@ -22,6 +24,44 @@ export function stepAfloat(w: World, dt: number): void {
     const up = d.open || it.broken || it.soaked ? 0 : ((SEA_KG * room * under) / d.kg) * 9.81 * dt;
     b.setLinvel({ x: v.x * drag, y: v.y * drag + Math.min(up, 1.2), z: v.z * drag }, up > 0);
     b.setAngvel({ x: a.x * drag, y: a.y * drag, z: a.z * drag }, up > 0);
+  }
+}
+
+/** Archimedes: every part pushes away its own volume of water. */
+export function floatHull(h: { con: Construct; seatForward: Vec; bodyOf(p: Part): RAPIER.RigidBody; posOf(p: Part): Vec }, boxes: readonly { part: Part; vol: number }[], dt: number): void {
+  const wet = new Map<RAPIER.RigidBody, number>();
+  for (const { part, vol } of boxes) {
+    const b = h.bodyOf(part);
+    if (!b.isDynamic()) continue;
+    const at = h.posOf(part);
+    if (at.y > CELL / 2) continue;
+    const under = clamp(0.5 - at.y / CELL, 0, 1);
+    wet.set(b, (wet.get(b) ?? 0) + under);
+    b.applyImpulseAtPoint(v3(0, SEA_KG * vol * 9.81 * under * dt, 0), at, !b.isSleeping());
+    const v = b.velocityAtPoint(at);
+    // Water resistance on the face area of the cell, strongest up and down.
+    const area = part.kind === 'float' || part.kind === 'icebox' ? 0.25 : 0.07;
+    const s = Math.hypot(v.x, v.y, v.z);
+    const drag = SEA_KG * 0.5 * area * under;
+    const m = b.mass();
+    const fx = clamp(drag * 0.022 * (s + 0.8) * v.x, -m * 8, m * 8);
+    const fy = clamp(drag * 0.9 * (s + 0.4) * v.y, -m * 12, m * 12);
+    const fz = clamp(drag * 0.022 * (s + 0.8) * v.z, -m * 8, m * 8);
+    b.applyImpulseAtPoint(v3(-fx * dt, -fy * dt, -fz * dt), at, false);
+  }
+  for (const [b, n] of wet) {
+    const w = b.angvel();
+    const k = clamp(1 - 1.2 * dt * Math.min(1, n / 3), 0, 1);
+    const spin = clamp(1 - 2.4 * dt * Math.min(1, n / 6), 0, 1);
+    b.setAngvel(v3(w.x * k, w.y * spin, w.z * k), false);
+    if (!h.con.parts.some((p) => p.kind === 'seat' || p.kind === 'autopilot')) continue;
+    // A hull with a bow slips forward far more easily than sideways.
+    const f = rotate(b.rotation(), h.seatForward);
+    const l = Math.hypot(f.x, f.z) || 1;
+    const v = b.linvel();
+    const side = (v.x * f.z - v.z * f.x) / l;
+    const push = -side * Math.min(1, 1.5 * dt * Math.min(1, n / 6));
+    b.setLinvel(v3(v.x + (push * f.z) / l, v.y, v.z - (push * f.x) / l), false);
   }
 }
 

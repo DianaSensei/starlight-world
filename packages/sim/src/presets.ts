@@ -58,6 +58,23 @@ export const PRESETS = {
       b.put('lamp', 7, 1, 0);
     },
   },
+  junk: {
+    name: 'Thuyền buồm',
+    text: 'Hai cánh buồm, một bánh lái, pin chỉ để thắp đèn. Xuôi gió, ngang gió đều chạy, ngược gió thì đi chữ chi. Ra khơi gió mới mạnh.',
+    build(b) {
+      b.box('wood', 0, 0, -1, 8, 0, 1);
+      b.box('wood', 9, 0, 0, 10, 0, 0);
+      for (const z of [-2, 2]) b.box('float', 0, 0, z, 7, 0, z);
+      const seat = b.put('seat', 0, 1, 0, { yaw: 1 });
+      const stern = b.put('wood', -1, 0, 0);
+      b.wire(seat, b.put('rudder', -2, 0, 0, { on: stern }));
+      for (const x of [4, 8]) b.wire(seat, b.put('sail', x, 1, 0, { yaw: 1 }));
+      for (const z of [-2, 2]) b.box('bamboo', 1, 1, z, 6, 1, z);
+      b.box('bamboo', 1, 1, -1, 1, 1, 1);
+      b.put('battery', 0, 1, 1);
+      b.put('lamp', 10, 1, 0);
+    },
+  },
   coldboat: {
     name: 'Thuyền lạnh',
     text: 'Thuyền phao gắn hai thùng giữ nhiệt và máy lạnh, chở được kem qua Đảo Lửa.',

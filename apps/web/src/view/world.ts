@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { addScaled, cargoDef, hatOf, hourAt, isCritter, len, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, cargoDef, hatOf, hourAt, isCritter, len, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -18,7 +18,7 @@ import { drawColumn, FlameView, trail } from './flames';
 import { Fx } from './fx';
 import { lookOf } from './goods';
 import { drawFrame, drawSpot, type Frame } from './hologram';
-import { MachineView, partPose, PROUD } from './machines';
+import { BOOM, MachineView, partPose, PROUD } from './machines';
 import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
@@ -155,6 +155,11 @@ export class WorldView {
     for (const g of marks.ghosts) {
       const worn = g.heat && g.heat > 0.5 ? g.heat : 0;
       this.ghost.get(g.model).add(v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? worn : 1, !g.ok ? 0 : g.model.startsWith('c_') ? -0.7 : shine);
+    }
+    // A sail is chosen by its cloth, a rudder by its blade.
+    for (const g of marks.ghosts) {
+      const more = g.model === 'sail' ? 'sail.cloth' : g.model === 'rudder' ? 'rudder.blade' : '';
+      if (more) this.ghost.get(more).add(add(add(g.p, slip), rotate(g.q, v3(0, more === 'sail.cloth' ? BOOM : 0, 0))), g.q, 1, 1, 1, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? shine : 0);
     }
     if (marks.frame) drawFrame(dyn, marks.frame, slip, time);
     if (marks.spot) drawSpot(dyn, marks.spot, time);

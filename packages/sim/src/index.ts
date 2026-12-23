@@ -15,6 +15,7 @@ export * from './machine';
 export * from './players';
 export * from './carry';
 export * from './air';
+export * from './sail';
 export * from './world';
 export * from './builder';
 export * from './presets';

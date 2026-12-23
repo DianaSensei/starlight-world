@@ -2,6 +2,8 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { cage, cargoDef, isCritter, type Cargo, type CargoKind } from './cargo';
 import { cleanWires, hasFoundation, pieces, regroup, worldCentre, type Construct, type Part } from './construct';
 import type { WorldEvent } from './events';
+import { jetsOf, type Jet } from './air';
+import { layGround } from './ground';
 import { below, belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
@@ -11,7 +13,7 @@ import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
 import { spawnPlayer, stepPlayer, type Player } from './players';
 import { analyse, hangingFrom, type Stress } from './structure';
-import { airTemp, hourAt, MAP, MAP_D, MAP_W, PADS, resourceNodes, SKY, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
+import { airTemp, hourAt, PADS, resourceNodes, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
 
 export const DT = 1 / 60;
 
@@ -64,6 +66,9 @@ export class World {
   private radioOn = new Set<number>();
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
+  get jets(): readonly Jet[] {
+    return this.env.jets;
+  }
 
   constructor(readonly R: typeof RAPIER) {
     this.phys = new R.World({ x: 0, y: -9.81, z: 0 });
@@ -71,11 +76,12 @@ export class World {
     this.phys.numSolverIterations = 6;
     this.queue = new R.EventQueue(true);
     this.nodes = resourceNodes(this.terrain);
-    this.ground();
+    layGround(this);
     this.env = {
       R,
       world: this.phys,
       slabs: this.slabs,
+      jets: [],
       time: 0,
       hour: 0,
       surface: (x, y, z) => Math.max(0, this.terrain.ground(x, y, z)),
@@ -94,22 +100,6 @@ export class World {
     };
   }
 
-  private ground(): void {
-    const { R, phys, terrain: t } = this;
-    const h = new Float32Array(t.w * t.d);
-    for (let i = 0; i < t.w; i++) for (let j = 0; j < t.d; j++) h[i * t.d + j] = t.heights[j * t.w + i];
-    phys.createCollider(
-      R.ColliderDesc.heightfield(t.d - 1, t.w - 1, h, { x: MAP_W, y: 1, z: MAP_D }, R.HeightFieldFlags.FIX_INTERNAL_EDGES)
-        .setTranslation((MAP.x0 + MAP.x1) / 2, 0, (MAP.z0 + MAP.z1) / 2)
-        .setFriction(0.9),
-    );
-    phys.createCollider(R.ColliderDesc.cylinder(3, SKY.r).setTranslation(SKY.x, SKY.h - 3, SKY.z).setFriction(0.9));
-    for (const n of this.nodes) {
-      const r = n.mat === 'bamboo' ? 0.35 : n.mat === 'wood' || n.mat === 'latex' ? 0.4 : 0.7;
-      const tall = n.mat === 'bamboo' || n.mat === 'wood' || n.mat === 'latex';
-      phys.createCollider((tall ? R.ColliderDesc.cylinder(1.6, r) : R.ColliderDesc.ball(r * n.s)).setTranslation(n.x, n.y + (tall ? 1.4 : 0.25), n.z).setFriction(0.6));
-    }
-  }
   /** Adds a fixed box or cylinder of the town (stalls, boards). */
   addStatic(at: Vec, half: Vec, yaw = 0, round = false): void {
     const { R, phys } = this;
@@ -679,6 +669,7 @@ export class World {
     this.time += DT;
     env.time = this.time;
     env.hour = hourAt(this.time);
+    env.jets = jetsOf(this.machines.values());
     const radio = new Set<number>();
     for (const m of this.machines.values()) for (const ch of m.sending()) radio.add(ch);
     this.radioOn = radio;

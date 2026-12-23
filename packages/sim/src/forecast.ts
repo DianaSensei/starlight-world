@@ -1,7 +1,7 @@
 import { hasFoundation, localRot, type Construct, type Part } from './construct';
 import { CELL, DIRS } from './grid';
 import { rotate, type Vec } from './math';
-import { isWheel, partDef, WHEEL_RADIUS } from './parts';
+import { isRigging, isWheel, partDef, WHEEL_RADIUS } from './parts';
 
 const G = 9.81;
 /** Push of one driven wheel at low speed, N. */
@@ -100,7 +100,7 @@ export function forecast(con: Pick<Construct, 'parts' | 'wires'>): Forecast | nu
   const driven = stand.filter((p) => p.kind === 'motor');
   const up = parts.filter((p) => p.kind === 'fan' && DIRS[p.dir].y > 0.5);
   const props = parts.filter((p) => p.kind === 'prop');
-  const loose = parts.filter((p) => (p.kind === 'motor' || p.kind === 'fan' || p.kind === 'prop') && !wired.has(p.id)).length;
+  const loose = parts.filter((p) => (p.kind === 'motor' || p.kind === 'fan' || p.kind === 'prop' || isRigging(p.kind)) && !wired.has(p.id)).length;
 
   // A wheel pushes across its axle, a propeller and a fan along their own axis.
   const ahead = parts.filter((p) => (p.kind === 'motor' || p.kind === 'prop' || p.kind === 'fan') && Math.abs(DIRS[p.dir].y) < 0.5);
@@ -185,4 +185,4 @@ export function forecast(con: Pick<Construct, 'parts' | 'wires'>): Forecast | nu
   };
 }
 /** Whether there is enough of a machine to say anything about. */
-export const isMachine = (parts: readonly Part[]): boolean => parts.some((p) => isWheel(p.kind) || p.kind === 'fan' || p.kind === 'prop' || p.kind === 'float' || p.kind === 'balloon' || p.kind === 'hydro' || p.kind === 'seat' || p.kind === 'autopilot');
+export const isMachine = (parts: readonly Part[]): boolean => parts.some((p) => isWheel(p.kind) || p.kind === 'fan' || p.kind === 'prop' || p.kind === 'float' || isRigging(p.kind) || p.kind === 'balloon' || p.kind === 'hydro' || p.kind === 'seat' || p.kind === 'autopilot');

@@ -3,7 +3,7 @@ import { forecast, HILL, type Forecast, type PartKind, type Side } from '@starli
 import { el, fill, num, show } from './dom';
 
 const LEANS: Record<Side, string> = { front: 'phía trước', back: 'phía sau', left: 'bên trái', right: 'bên phải' };
-const DRIVES = new Set<PartKind>(['motor', 'fan', 'prop', 'rocket']);
+const DRIVES = new Set<PartKind>(['motor', 'fan', 'prop', 'rocket', 'sail']);
 const kilos = (v: number): string => num(Math.floor(v / 5) * 5);
 
 /** Floats or rolls, and nothing on board can move it. */
@@ -15,11 +15,12 @@ export function faults(f: Forecast, c: Pick<ConView, 'parts'>): string[] {
   const has = (k: string): boolean => c.parts.some((p) => p.kind === k);
   const works = has('motor') || has('fan') || has('prop');
   // A raft or a cart without any drive is fine to push, but it will not go anywhere by itself.
-  if (idle(f, c)) out.push(f.floats !== undefined && !f.wheels ? 'Chưa có gì đẩy, gắn chân vịt chìm dưới nước' : 'Chưa có gì đẩy, gắn bánh mô-tơ');
-  if (!f.driver && (works || f.wheels > 0)) out.push('Chưa có ghế lái');
+  if (idle(f, c)) out.push(f.floats !== undefined && !f.wheels ? 'Chưa có gì đẩy, dựng buồm hoặc gắn chân vịt chìm dưới nước' : 'Chưa có gì đẩy, gắn bánh mô-tơ');
+  if (!f.driver && (works || f.wheels > 0 || has('rudder'))) out.push('Chưa có ghế lái');
   if (works && f.served <= 0) out.push('Chưa có điện, gắn thêm pin');
   else if (works && f.served < 0.95) out.push(`Điện chỉ đủ ${Math.round(f.served * 100)}% sức, thêm pin`);
   if (f.driver && f.loose) out.push(`${f.loose} món chưa nối dây với ghế lái`);
+  if (has('sail') && f.driver && !f.wheels && !works && !has('rudder')) out.push('Chưa có bánh lái ở đuôi, thuyền sẽ không quay được');
   if (f.sideways) out.push('Ghế quay ngang nên không chạy tới được, tháo ra xoay lại');
   if (f.wheels > 0 && f.wheels < 3) out.push('Chưa đủ bánh để đứng vững');
   else if (f.tips) out.push(f.wheels ? `Nặng về ${LEANS[f.tips]}, sẽ đổ` : `Nặng về ${LEANS[f.tips]}, thuyền sẽ nghiêng`);
@@ -30,7 +31,7 @@ export function faults(f: Forecast, c: Pick<ConView, 'parts'>): string[] {
   return out;
 }
 /** What it can do as it stands. */
-export function skills(f: Forecast): string[] {
+export function skills(f: Forecast, c: Pick<ConView, 'parts'>): string[] {
   const out: string[] = [];
   if (f.wheels && f.driven && !f.tips && !f.drags && !f.sideways && f.served > 0) {
     out.push(`Leo dốc tới ${Math.round(f.climb)}°`);
@@ -38,6 +39,7 @@ export function skills(f: Forecast): string[] {
   }
   if (f.floats !== undefined && f.floats > 0) out.push(`Trên nước chở thêm được ${kilos(f.floats)} kg`);
   if (f.lifts !== undefined && f.lifts > 0) out.push(`Bay chở thêm được ${kilos(f.lifts)} kg`);
+  if (c.parts.some((p) => p.kind === 'sail')) out.push('Có gió là chạy, không tốn điện');
   if (f.minutes >= 1) out.push(`Hết ga chạy được ${Math.round(f.minutes)} phút`);
   return out;
 }
@@ -59,7 +61,7 @@ export class CheckCard {
     fill(this.root,
       el('div.line', el('b', c.name ?? 'Khám máy'), el('span.num', `${num(Math.round(f.kg))} kg`)),
       ...bad.slice(0, 3).map((t) => el('div.no', t)),
-      ...skills(f).map((t) => el('div.can', t)),
+      ...skills(f, c).map((t) => el('div.can', t)),
       !bad.length && !c.live && el('div.yes', 'Sẵn sàng chạy', el('span.desk', ', bấm F')));
   }
 }

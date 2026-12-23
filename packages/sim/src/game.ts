@@ -25,8 +25,9 @@ import { DAY_SECONDS, hourAt, sunlight } from './terrain';
 import { BUILDINGS, DEPOTS } from './town';
 import { wear } from './hats';
 import { stepAfloat } from './afloat';
+import { stepBlow } from './air';
 import { CRAGS, cragAt, cragR } from './crags';
-import { feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
+import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
 import { stepRaces, type Best, type Run } from './races';
 import { stepStar, type Star } from './star';
 import { loadGame, saveGame, type SaveData } from './save';
@@ -588,6 +589,7 @@ export class Game {
   tick(): void {
     this.world.step();
     stepAfloat(this.world, DT);
+    stepBlow(this.world, DT, (id, from) => blownAt(this, id, from));
     if (this.world.events.length) hear(this);
     if (this.world.tick % 3 === 2) stepCritters(this);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);

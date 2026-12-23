@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, CELL, dot, isWheel, len, localCentre, localRot, partDef, qAxis, QID, qMul, rotate, sub, v3, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, CELL, dot, frontOf, helmAngle, isWheel, len, localCentre, localRot, partDef, qAxis, qConj, QID, qMul, rotate, sub, trimOf, v3, wind, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
@@ -22,6 +22,13 @@ interface Geo {
   /** When each part was first drawn, and when it is to spring up. */
   seen: Map<number, number>;
   pop: Map<number, number>;
+}
+/** Height of the boom above the middle of the cell a sail stands on, metres. */
+export const BOOM = 0.64;
+/** Turns a sail or a rudder from the way it was put on to the way the driver looks. */
+function facing(c: ConView, p: Part): Quat {
+  const f = rotate(qConj(localRot(p)), frontOf(c.parts, p));
+  return qAxis(Y, Math.atan2(f.x, f.z));
 }
 /** World place of a part as shown on screen. */
 export function partPose(c: ConView, p: Part): { p: Vec; q: Quat } {
@@ -55,6 +62,8 @@ export class MachineView {
   private readonly geo = new Map<number, Geo>();
   private readonly spin = new Map<number, number>();
   private smoke = 0;
+  /** Time in the world, which the wind goes by. */
+  private now = 0;
   private placed: { at: Vec; wait: number }[] = [];
   /** Size of the part being drawn. */
   private k = 1;
@@ -63,6 +72,7 @@ export class MachineView {
 
   draw(m: Mirror, b: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
     this.smoke += dt;
+    this.now = m.shown;
     const puffNow = this.smoke > 0.09;
     if (puffNow) this.smoke = 0;
     this.learn(m, time);
@@ -211,6 +221,20 @@ export class MachineView {
         break;
       case 'prop':
         put('prop.spin', at, qMul(q, qAxis(Y, this.turn(p.id, Math.sign(raw) * e * 26, dt))));
+        break;
+      case 'sail': {
+        // The cloth folds down onto its boom like a fan. While a machine is being built the sail stands for show.
+        const t = c.live ? trimOf(raw) : { open: 1, a: 0 };
+        const turn = qMul(q, qMul(facing(c, p), qAxis(Y, t.a)));
+        const open = 0.1 + 0.9 * t.open;
+        b.get('sail.cloth').add(off(0, BOOM, 0), turn, k, open * k, k, paint, 1, heat, flash);
+        const top = off(0, 3.22, 0);
+        const w = wind(top.x, top.y, top.z, this.now);
+        b.get('sail.tell').add(top, qAxis(Y, Math.atan2(-w.z, w.x) + 0.12 * Math.sin(time * 5 + p.id)), k, k, k, 0, 1, heat, flash);
+        break;
+      }
+      case 'rudder':
+        put('rudder.blade', at, qMul(q, qMul(facing(c, p), qAxis(Y, c.live ? helmAngle(raw) : 0))));
         break;
       case 'drill':
         put('drill.spin', at, qMul(q, qAxis(Y, this.turn(p.id, e * 14, dt))));

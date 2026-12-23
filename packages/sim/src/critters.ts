@@ -163,6 +163,11 @@ export function hear(g: Game): void {
     for (const [id, m] of g.minds) scare(m, w.itemPos(id), e.at, r, 2.4);
   }
 }
+/** No animal likes a fan in its face. */
+export function blownAt(g: Game, id: number, from: Vec): void {
+  const m = g.minds.get(id);
+  if (m && m.fear < 0.3) scare(m, g.world.itemPos(id), from, 40, 1);
+}
 function scare(m: Mind, p: Vec, from: Vec, r: number, s: number): void {
   if (dist(p, from) > r) return;
   m.fear = Math.max(m.fear, s);
