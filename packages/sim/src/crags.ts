@@ -1,7 +1,7 @@
 import { FLAMES } from './flames';
 import { v3, type Vec } from './math';
 import { RACES } from './races';
-import { CANAL, coldness, fireness, HARBOURS, MAP, MAP_D, MAP_W, NODES, PADS, rawHeight } from './terrain';
+import { CANAL, coldness, fireness, HARBOURS, MAP, MAP_D, MAP_W, NODES, PADS, rawHeight, roadX } from './terrain';
 import { BUILDINGS } from './town';
 
 /** A block of broken rock on a steep slope or a shore. Solid, like the houses. */
@@ -31,7 +31,7 @@ function place(): Crag[] {
   const free = (x: number, y: number, z: number, s: number): boolean => {
     const m = s * ROOM + 1;
     if (PADS.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + m + (p.id === 'hill' ? 1.5 : 3))) return false;
-    if (Math.abs(x - 22 - 2 * Math.sin(z * 0.08)) < 5.5 + m && z > -64 && z < 16) return false;
+    if (Math.abs(x - roadX(z)) < 5.5 + m && z > -64 && z < 16) return false;
     if (x > CANAL.x0 - 9 - m && x < CANAL.x1 + 9 + m && z > 14 && z < 66) return false;
     if (HARBOURS.some((h) => Math.abs(z - h.z) < 15 + m && (x - h.x) * h.dir > -14 - m && (x - h.x) * h.dir < 30)) return false;
     if (NODES.some((n) => Math.hypot(x - n.x, z - n.z) < n.spread + m)) return false;

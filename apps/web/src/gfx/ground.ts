@@ -79,11 +79,12 @@ if(cl>.003){vec2 an=abs(N0.xz);float zx=sst(-.12,.12,an.x-an.y);vec3 rk=mix(mix(
 vec2 pz=w.xy;vec2 px=w.zy;
 ${lay('rock', 'cl', 'rk', 0.95, 'pz', 'wx.xy,wy.xy', 'vec3(1.,0.,0.)', 'vec3(0.,1.,0.)')}
 if(zx>.01){vec3 c0=gC;vec3 s0=gS;${lay('rock', 'cl', 'rk', 0.95, 'px', 'wx.zy,wy.zy', 'vec3(0.,0.,1.)', 'vec3(0.,1.,0.)')}gC=mix(c0,gC,zx);gS=mix(s0,gS,zx);}}
-float road=(1.-sst(1.7,2.35,abs(g.x-22.-2.*sin(g.y*.08))+wob*.7))*sst(-62.,-58.,g.y)*sst(15.,12.,g.y);
+// Same line as roadX() of the rules; the courts lie on top of its ends.
+float rx=abs(g.x-22.-2.*sin(g.y*.08)*sst(13.,-3.,g.y));float road=(1.-sst(1.7,2.35,rx+wob*.7))*sst(-62.,-58.,g.y)*step(g.y,16.);
 road=max(road,(1.-sst(1.6,2.25,abs(g.y-40.)+wob*.7))*sst(-54.,-51.,g.x)*(1.-sst(-10.,-8.,g.x)));
 road*=sst(2.4,2.9,w.y)*sst(.6,.78,up);
 // Flagstones; along the edges some are missing.
-if(road>.004){float side=max(abs(g.x-22.-2.*sin(g.y*.08))*step(g.y,15.)*step(-62.,g.y)+99.*(step(15.,g.y)+step(g.y,-62.)),0.);side=min(side,g.x>-56.&&g.x<-8.?abs(g.y-40.):99.);
+if(road>.004){float side=g.y<16.&&g.y>-62.?rx:99.;side=min(side,g.x>-56.&&g.x<-8.?abs(g.y-40.):99.);
 vec4 s=slabs(g*.92+vec2(.3,.17));float keep=step(side+.5*s.y,2.02);${lay('grass', 'road*(1.-keep*.8)*.7', 'tnR', 0.5)}
 pave(s,road*keep,g,gx,gy,mix(vec3(.60,.52,.41),vec3(.50,.43,.35),n1),mix(vec3(.12,.17,.06),vec3(.16,.14,.09),n3),.034);}
 }

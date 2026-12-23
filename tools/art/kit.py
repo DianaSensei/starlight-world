@@ -20,9 +20,9 @@ SURF = {
     'spark': ('ffffff', .5, 0, 1, 1), 'glow': ('ffd27a', .5, 0, 1, 0), 'red': ('e0483f', .55, 0, 0, 0), 'redglow': ('ff6a4a', .5, 0, .8, 0), 'cyan': ('6fe3ef', .4, 0, .7, 0),
     'blue': ('3f74d8', .55, 0, 0, 0), 'yellow': ('ffc233', .55, 0, 0, 0), 'foam': ('ff9a4d', .8, 0, 0, 0), 'pink': ('ff8fb8', .6, 0, 0, 0),
     'pcb': ('2c8c6a', .5, .1, 0, 0), 'chip': ('22252d', .4, .1, 0, 0), 'glass': ('bfe9f2', .08, 0, 0, 0), 'solar': ('1f3f86', .2, .3, 0, 0),
-    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0), 'pinelight': ('5d9a68', .82, 0, 0, 0), 'leafdeep': ('4a8a45', .82, 0, 0, 0),
+    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0), 'pinelight': ('5d9a68', .82, 0, 0, 0), 'leafdeep': ('4a8a45', .82, 0, 0, 0), 'leafshade': ('2f6338', .82, 0, 0, 0),
     'ironore': ('b0563a', .8, .25, 0, 0), 'copperore': ('3fae86', .7, .15, 0, 0), 'sulfur': ('f0d63c', .75, 0, 0, 0), 'lime': ('e6e0d0', .95, 0, 0, 0), 'sand': ('e8cf98', .95, 0, 0, 0),
-    'black': ('16171d', .5, 0, 0, 0), 'eye': ('1b1a22', .25, 0, 0, 0), 'thatch': ('c9a15a', .95, 0, 0, 0), 'tile': ('8c3d3a', .7, 0, 0, 0), 'tile2': ('3f5f7a', .7, 0, 0, 0),
+    'black': ('16171d', .5, 0, 0, 0), 'eye': ('1b1a22', .25, 0, 0, 0), 'thatch': ('c9a15a', .95, 0, 0, 0), 'rope': ('dfc083', .95, 0, 0, 0), 'tile': ('8c3d3a', .7, 0, 0, 0), 'tile2': ('3f5f7a', .7, 0, 0, 0),
     'melon': ('4e9a45', .4, 0, 0, 0), 'melon2': ('2d6b36', .4, 0, 0, 0), 'egg': ('fbeedd', .5, 0, 0, 0), 'cloth': ('ffffff', .9, 0, 0, 1), 'flag': ('ffffff', .875, 0, 0, 1), 'flagtrim': ('d9d0c2', .875, 0, 0, 1), 'flagcream': ('f8ecd2', .875, 0, 0, 0), 'flagred': ('d8433a', .875, 0, 0, 0), 'flagink': ('2b2530', .875, 0, 0, 0), 'canopy': ('ffffff', .82, 0, 0, 1), 'canopy2': ('d8d8d8', .82, 0, 0, 1), 'skin': ('ffe9c9', .6, 0, .3, 0), 'plaster': ('f3e4c8', .95, 0, 0, 0), 'steel': ('c9d2dc', .25, .9, 0, 0),
 }
 
@@ -107,12 +107,12 @@ class Shape:
         t.transform(Matrix.Diagonal((*scale, 1)) @ Euler((-math.pi / 2, 0, 0)).to_matrix().to_4x4())
         return self._add(t, surf, at, rot, 0)
 
-    def rock(self, at, r, surf, seed=0, squash=.8, sub=2):
+    def rock(self, at, r, surf, seed=0, squash=.8, sub=2, rough=.07):
         t = bmesh.new()
         bmesh.ops.create_icosphere(t, subdivisions=sub, radius=r)
         for v in t.verts:
             n = math.sin(v.co.x * 7.1 + seed) + math.sin(v.co.y * 6.3 + seed * 2.1) + math.sin(v.co.z * 8.7 + seed * .7)
-            v.co *= 1 + n * .07
+            v.co *= 1 + n * rough
             v.co.y *= squash
         return self._add(t, surf, at, (0, seed, 0), 0)
 
@@ -147,28 +147,35 @@ class Shape:
         c = o - Vector((math.cos(a) * .3, .5, math.sin(a) * .3))
         return self._cards(cards, lambda p: p - c)
 
-    def leafy(self, at, r, surf, light, seed=0, squash=.84, n=130, leaf=.3):
-        """A ball of leaves: a dark core with separate leaves standing off it. They are lit as one soft ball."""
+    def leafy(self, at, r, surf, light, seed=0, squash=.84, n=130, leaf=.3, under=False, oval=True, hid=None):
+        """A ball of leaves: a dark core with separate leaves standing off it. They are lit as one soft ball.
+        under: seen from below as well, so leaves go all the way round and the core is round. oval: real leaves, not plain kites.
+        hid: tells which spots nobody can see; no leaf grows there."""
         rnd = random.Random(repr((at, r, seed)))
         c = Vector(at)
-        self.rock(at, r * .86, surf, seed, squash, 2)
+        self.rock(at, r * (.76 if under else .86), 'leafshade' if under else surf, seed, squash, 3 if under else 2, .03 if under else .07)
         size = leaf * r ** .45
         cards = []
         for i in range(n):
             y = 1 - 2 * (i + .5) / n
+            if under:
+                # The more so the nearer they are to the eyes below.
+                y = y - .16 * (1 - y * y)
             # Few leaves underneath, where nobody looks.
-            if y < -.72:
+            if y < -.72 and not under:
                 continue
             a = i * 2.399963 + rnd.uniform(-.2, .2)
             q = math.sqrt(1 - y * y)
             d = Vector((math.cos(a) * q, y, math.sin(a) * q))
             p = c + Vector((d.x, d.y * squash, d.z)) * r * rnd.uniform(.84, 1.03)
+            if hid and hid(p):
+                continue
             # Leaves hang outwards and down, each turned a little its own way.
             side = d.cross(Vector((0, 1, 0)))
             side = side.normalized() if side.length > .05 else Vector((1, 0, 0))
             down = side.cross(d).normalized() * -1
             spin = rnd.uniform(-.9, .9)
-            along = (down * math.cos(spin) + side * math.sin(spin) + d * rnd.uniform(.25, .8)).normalized()
+            along = (down * math.cos(spin) + side * math.sin(spin) + d * (rnd.uniform(.1, .45) + 2 * max(0, -y) * (1 + y) if under else rnd.uniform(.25, .8))).normalized()
             wide = along.cross(d).normalized()
             up = wide.cross(along).normalized()
             if up.dot(d) < 0:
@@ -177,12 +184,18 @@ class Shape:
             w = l * .34
             tip = p + along * l
             mid = p + along * l * .45 + up * l * .07
-            cards.append(([p, mid - wide * w, tip, mid + wide * w], light if rnd.random() < .35 + .4 * max(0, y) else surf))
+            tone = light if rnd.random() < .35 + .4 * max(0, y) else surf
+            if oval:
+                # A pointed oval, its belly nearer to the stalk.
+                low, high = p + along * l * .27 + up * l * .05, p + along * l * .62 + up * l * .06
+                cards.append(([p, low - wide * w * .72, high - wide * w * .62, tip, high + wide * w * .62, low + wide * w * .72], tone))
+            else:
+                cards.append(([p, mid - wide * w, tip, mid + wide * w], tone))
         # Front faces must look away from the middle.
         out = []
         for pts, s in cards:
-            nn = (pts[1] - pts[0]).cross(pts[2] - pts[0])
-            out.append((pts if nn.dot(sum(pts, Vector()) / 4 - c) > 0 else pts[::-1], s))
+            nn = (pts[1] - pts[0]).cross(pts[-1] - pts[0])
+            out.append((pts if nn.dot(sum(pts, Vector()) / len(pts) - c) > 0 else pts[::-1], s))
         return self._cards(out, lambda q: Vector(((q.x - c.x), (q.y - c.y) / squash + r * .25, (q.z - c.z))))
 
     def tuft(self, n, h, spread, dark, light, seed=0, w=.035):
@@ -284,6 +297,27 @@ class Shape:
                 cards.append(([Vector((x, y, z * side)), Vector((x + math.cos(a) * r, y + math.sin(a) * r * sy, z * side)), Vector((x + math.cos(b) * r, y + math.sin(b) * r * sy, z * side))][::side], surf))
         return self._cards(cards, lambda p: Vector((0, 0, p.z)))
 
+    def shade(self, prof, n, pole, a='white', b='cloth'):
+        """The cloth of a parasol: `n` gores in two colours that hang a little between their ribs, with a rim the other way round.
+        prof: (radius, height) from the top down, the last piece is the rim. pole: where the stays meet it."""
+        cards = []
+        last = len(prof) - 2
+        at = lambda r, y, t, d: Vector((math.cos(t) * r, y - d, math.sin(t) * r))  # noqa: E731
+        for i in range(n):
+            a0, a1 = i / n * math.tau, (i + 1) / n * math.tau
+            for k, ((r0, y0), (r1, y1)) in enumerate(zip(prof, prof[1:])):
+                c = b if (i % 2 == 1) != (k == last) else a
+                for j in range(3):
+                    b0, b1 = a0 + (a1 - a0) * j / 3, a0 + (a1 - a0) * (j + 1) / 3
+                    d0, d1 = [(.03 * math.sin(math.pi * q / 3) * (k > 0)) for q in (j, j + 1)]
+                    quad = [at(r0, y0, b0, d0 * (k > 1)), at(r1, y1, b0, d0), at(r1, y1, b1, d1), at(r0, y0, b1, d1 * (k > 1))]
+                    cards.append((quad, c))
+                    cards.append(([Vector((v.x * .985, v.y - .012, v.z * .985)) for v in reversed(quad)], c))
+            r, y = prof[2]
+            self.rod((0, pole, 0), (math.cos(a0) * r, y - .03, math.sin(a0) * r), .008, 'iron', 5)
+        self._cards(cards, lambda v: Vector((v.x * .75, .85, v.z * .75)))
+        return self.ball((0, prof[0][1] + .05, 0), .05, 'brass', seg=12)
+
     def crag(self, at, size, surf, seed=0, cuts=15, sub=4, top=None):
         """A boulder split along flat planes, like stone that broke rather than wore down. `top` covers its flat tops."""
         rnd = random.Random(seed)
@@ -355,6 +389,37 @@ class Shape:
                     t.faces.new((a[i], b[i], b[j], a[j]))
         bmesh.ops.recalc_face_normals(t, faces=t.faces)
         return self._add(t, surf, at, rot, 0)
+
+    def limb(self, pts, r0, r1, surf, seg=9, steps=5, knots=.1):
+        """A branch or root: a round, slightly knotted tube through points, thinner towards its end."""
+        p = [Vector(q) for q in pts]
+        p = [p[0] * 2 - p[1], *p, p[-1] * 2 - p[-2]]
+        line = []
+        for i in range(1, len(p) - 2):
+            for k in range(steps):
+                t = k / steps
+                a, b, c, d = p[i - 1:i + 3]
+                line.append(((b * 2) + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t ** 3) * .5)
+        line.append(p[-2])
+        t = bmesh.new()
+        rows = []
+        side = None
+        for i, q in enumerate(line):
+            along = (line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]).normalized()
+            side = side or (Vector((1, 0, 0)) if abs(along.x) < .8 else Vector((0, 0, 1)))
+            side = (side - along * side.dot(along)).normalized()
+            up = along.cross(side)
+            u = i / (len(line) - 1)
+            r = (r0 + (r1 - r0) * u) * (1 + knots * math.sin(i * 2.7 + r0 * 40))
+            rows.append([t.verts.new(q + (side * math.cos(a) + up * math.sin(a)) * r) for a in (j / seg * math.tau for j in range(seg))])
+        for a, b in zip(rows, rows[1:]):
+            for j in range(seg):
+                k = (j + 1) % seg
+                t.faces.new((a[j], a[k], b[k], b[j]))
+        t.faces.new(rows[-1])
+        t.faces.new(rows[0][::-1])
+        bmesh.ops.recalc_face_normals(t, faces=t.faces)
+        return self._add(t, surf, (0, 0, 0), (0, 0, 0), 0)
 
     def rod(self, a, b, r, surf, seg=8):
         a, b = Vector(a), Vector(b)
