@@ -1,10 +1,10 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PROTOCOL, type ClientMsg, type ServerMsg, type Snap } from '@starlight/net';
 import { idleInput } from '@starlight/sim';
-import { afterEach, beforeAll, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { readConfig } from './config';
 import { startServer, type PhoServer } from './server';
@@ -132,6 +132,40 @@ test('a flood is cut off and a damaged save is put aside', async () => {
   expect(readdirSync(dir).some((f) => f.startsWith('BAD.json.broken'))).toBe(true);
   for (let i = 0; i < 400; i++) a.send({ t: 'watch', con: 1 });
   await until(() => a.closed.startsWith('4002'));
+});
+
+test('one town in trouble leaves the others alone and comes back as it was saved last', async () => {
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  writeFileSync(path.join(dir, 'ODD.json'), '{"v":1}');
+  const s = await start();
+  const odd = new Client(s.port, 'ODD', 'x');
+  await until(() => odd.closed.startsWith('4004'), 'a save that cannot be used');
+  expect(readFileSync(path.join(dir, 'ODD.json'), 'utf8')).toBe('{"v":1}');
+  const a = new Client(s.port, 'SICK', 'An');
+  const b = new Client(s.port, 'WELL', 'Bi');
+  await until(() => !!a.snap && !!b.snap, 'both in');
+  const room = s.rooms.open.get('SICK')!;
+  const { game } = room.host;
+  game.xu = 77;
+  s.rooms.save(room);
+  game.xu = 0;
+  game.tick = () => {
+    throw new Error('stuck');
+  };
+  // Leaving and arriving go wrong in there, too.
+  game.world.removePlayer = () => {
+    throw new Error('stuck');
+  };
+  await until(() => a.closed.startsWith('4006'), 'sent home');
+  const seen = b.got.length;
+  await until(() => b.got.length > seen + 10, 'the other town goes on');
+  expect(b.closed).toBe('');
+  const again = new Client(s.port, 'SICK', 'An');
+  await until(() => again.got.some((m) => m.t === 'town'), 'back in');
+  expect(again.got.flatMap((m) => (m.t === 'town' ? [m.town.xu] : []))[0]).toBe(77);
+  // One line for every kind of trouble, not one for every step.
+  expect(quiet.mock.calls.length).toBeLessThan(6);
+  quiet.mockRestore();
 });
 
 test('settings are checked at the start', () => {

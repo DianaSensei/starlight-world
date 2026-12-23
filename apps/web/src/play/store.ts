@@ -61,6 +61,11 @@ export const loadGame = (): SaveData | null => {
 };
 export const saveGame = (s: SaveData): boolean => write(SAVE, s);
 export const clearGame = (): void => localStorage.removeItem(SAVE);
+/** A saved town that cannot be played any more makes room for a new one. It is kept under another name. */
+export function setAside(): void {
+  write(`${SAVE}.broken`, read(SAVE));
+  clearGame();
+}
 export const loadPlans = (): Blueprint[] => {
   const l = read(PLANS);
   return Array.isArray(l) ? l.map(checkBlueprint).filter((x): x is Blueprint => !!x) : [];

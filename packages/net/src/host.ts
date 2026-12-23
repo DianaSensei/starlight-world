@@ -15,6 +15,8 @@ export interface Peer {
 export const MAX_PLAYERS = 8;
 /** How long somebody shown out has to wait, ms. */
 const BAR_MS = 10 * 60_000;
+/** After so many failed steps in a row a world does not come round by itself any more: two seconds. */
+const STUCK = 120;
 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 const r4 = (v: number): number => Math.round(v * 10000) / 10000;
@@ -35,6 +37,13 @@ export class Host {
   private readonly barred = new Map<string, number>();
   /** Called when the keeper shows somebody out; whoever holds the line must cut it. */
   onOut: (id: number) => void = () => {};
+  /**
+   * Called when a step failed. Whoever runs a town for players sets it, and the town goes on: one moment that went wrong must not
+   * end it, let alone the other towns of the same server. Without it the error is passed on, so that no test misses one.
+   */
+  onFault?: (e: unknown) => void;
+  /** Steps that have failed in a row. */
+  private faults = 0;
 
   /** `every`: world steps between two snapshots. */
   constructor(R: typeof RAPIER, private readonly every: number, private readonly online: boolean, save?: SaveData) {
@@ -112,12 +121,20 @@ export class Host {
   advance(seconds: number): number {
     this.acc = Math.min(this.acc + seconds, DT * 5);
     let n = 0;
-    while (this.acc >= DT) {
+    while (this.acc >= DT && !this.stuck) {
       this.acc -= DT;
       this.step();
       n++;
     }
     return n;
+  }
+  /** The last step went well. */
+  get well(): boolean {
+    return !this.faults;
+  }
+  /** Nothing moves here any more. Only the last save helps. */
+  get stuck(): boolean {
+    return this.faults >= STUCK;
   }
   /** Fraction of a step not simulated yet. */
   get rest(): number {
@@ -125,6 +142,16 @@ export class Host {
   }
 
   step(): void {
+    try {
+      this.turn();
+      this.faults = 0;
+    } catch (e) {
+      if (!this.onFault) throw e;
+      this.faults++;
+      this.onFault(e);
+    }
+  }
+  private turn(): void {
     const { game } = this;
     const w = game.world;
     game.tick();

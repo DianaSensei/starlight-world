@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import '@fontsource/baloo-2/500.css';
 import '@fontsource/baloo-2/600.css';
 import '@fontsource/baloo-2/700.css';
+import { faultLog } from '@starlight/net';
 import { BUILDINGS, DEPOTS, Terrain, ZONES } from '@starlight/sim';
 import { isFree, landMesh, Plants, skyIsland } from './gfx/land';
 import { readKit } from './gfx/pack';
@@ -63,11 +64,17 @@ async function boot(): Promise<void> {
   await light(1);
   let cover = 3;
   const drawn = performance.now();
+  const fault = faultLog('a frame failed');
   stage.engine.runRenderLoop(() => {
-    stage.keepPace(stage.engine.getDeltaTime());
-    app.frame(Math.min(0.1, stage.engine.getDeltaTime() / 1000));
-    falls.update(stage.camera.position, stage.sky.state);
-    app.render();
+    try {
+      stage.keepPace(stage.engine.getDeltaTime());
+      app.frame(Math.min(0.1, stage.engine.getDeltaTime() / 1000));
+      falls.update(stage.camera.position, stage.sky.state);
+      app.render();
+    } catch (e) {
+      // The engine asks for the next frame only after a good one: without this the picture would stand still for ever.
+      fault(e);
+    }
     // The first frames lack whatever the graphics card is still translating, so the page keeps its cover until all is there.
     if (cover > 0 && (stage.scene.isReady() || performance.now() - drawn > 9000) && --cover === 0) {
       bootBox.classList.add('gone');

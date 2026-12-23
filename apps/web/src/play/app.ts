@@ -23,7 +23,7 @@ import { Coach } from './coach';
 import { snowy } from './carry';
 import { Hands } from './hands';
 import { Lens } from './lens';
-import { Keys } from './keys';
+import { Keys, steer } from './keys';
 import { pick } from './pick';
 import { markOf } from './reach';
 import { NetLink, SoloLink, type Link } from './link';
@@ -32,12 +32,13 @@ import { placeAt } from './music';
 import { Sound } from './sound';
 import { washOf } from './water';
 import { Touch } from './touch';
-import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings } from './store';
+import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings, setAside } from './store';
 
 /** Neighbours on this machine while developing; on a real site their addresses come from the build. */
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const ARCADE = (import.meta.env.VITE_ARCADE_URL as string | undefined) ?? (LOCAL ? 'http://localhost:5199/' : '');
 const SERVER = (import.meta.env.VITE_PHO_SERVER as string | undefined) ?? (LOCAL ? `ws://${location.hostname}:8790` : '');
+const SPOILT = 'Bản lưu của phố không dùng được nữa. Nó được cất riêng, còn đây là một phố mới.';
 const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
 
 type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'pause' | 'ending';
@@ -178,17 +179,40 @@ export class App {
   private solo(fresh: boolean): void {
     this.link?.close();
     if (fresh) clearGame();
-    this.link = new SoloLink(this.R, this.attach(), this.myName, this.settings.color, fresh);
+    // Out of the frame first in which it came to a stop.
+    const open = (anew: boolean): Link => new SoloLink(this.R, this.attach(), this.myName, this.settings.color, anew, () => setTimeout(() => this.stuck()));
+    try {
+      this.link = open(fresh);
+    } catch (e) {
+      // A save that cannot be read must not keep anybody out.
+      console.error('the saved town could not be opened', e);
+      setAside();
+      this.link = open(true);
+      setTimeout(() => this.tell(SPOILT));
+    }
+  }
+  private stuckAt = -Infinity;
+  /** The own town does not move any more: back to its last save, and to a new town if that does not help. */
+  private stuck(): void {
+    const again = this.time - this.stuckAt < 30;
+    this.stuckAt = this.time;
+    if (again) setAside();
+    this.backHome(again ? SPOILT : 'Phố vừa trục trặc, đã quay về lần lưu gần nhất.');
+  }
+  private backHome(why: string): void {
+    this.solo(false);
+    this.openMenu();
+    this.tell(why);
+  }
+  /** Says it over the menu, too. */
+  private tell(why: string): void {
+    this.hud.root.hidden = false;
+    this.hud.note({ kind: 'bad', text: why });
   }
   private online(room: string): void {
     this.link.close();
     const take = this.attach();
-    this.link = new NetLink(`${SERVER}/?room=${encodeURIComponent(room)}`, take, this.myName, this.settings.color, (why) => {
-      this.solo(false);
-      this.openMenu();
-      this.hud.root.hidden = false;
-      this.hud.note({ kind: 'bad', text: why });
-    });
+    this.link = new NetLink(`${SERVER}/?room=${encodeURIComponent(room)}`, take, this.myName, this.settings.color, (why) => this.backHome(why));
     this.play();
   }
   cmd(c: Command): void {
@@ -626,18 +650,9 @@ export class App {
   private sendInput(playing: boolean): void {
     if (this.link.online && this.time - this.inputAt < 0.033) return;
     this.inputAt = this.time;
-    const k = this.keys;
-    const f = playing ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) || k.stick.y : 0;
-    const r = playing ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) || k.stick.x : 0;
-    const l = Math.max(1, Math.hypot(f, r));
-    const { pitch } = this.eye;
     // With the camera turned round, forward is still where the bean was going, not where the lens looks.
     const yaw = this.eye.yaw + (this.lens.self ? Math.PI : 0);
-    const jump = playing && k.held('Space');
-    this.link.send({ t: 'input', input: {
-      mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96, slow: playing && (this.roped ? k.held('KeyT') : this.hands.tool.t !== 'none' && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part'))), roll: playing && this.hands.tool.t === 'none' && k.held('KeyC'),
-      drive: { fwd: f, turn: r, act: jump ? 1 : 0, down: playing && k.held('KeyC') ? 1 : 0 },
-    } });
+    this.link.send({ t: 'input', input: steer(this.keys, playing, { yaw, pitch: this.eye.pitch }, this.hands.tool.t, this.roped) });
   }
 
   /** The machine the player sits in, its size and speed. */
