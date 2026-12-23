@@ -11,11 +11,11 @@ const word: Check = (v) => (typeof v === 'string' && /^[a-z0-9]{1,24}$/i.test(v)
 const id = whole(0, 1e12);
 const cell = whole(-2000, 2000);
 const mat = keyOf(MATS);
-const goods: Check = (v) => {
+const goods = (most: number): Check => (v) => {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
   const out: Record<string, number> = {};
   for (const [k, n] of Object.entries(v)) {
-    if (mat(k) === undefined || whole(0, 99)(n) === undefined) return undefined;
+    if (mat(k) === undefined || whole(0, most)(n) === undefined) return undefined;
     if (n > 0) out[k] = n;
   }
   return out;
@@ -25,11 +25,18 @@ const place: Check = (v) => {
   const { x, y, z } = v as Record<string, unknown>;
   return [x, y, z].every((k) => typeof k === 'number' && Math.abs(k) < 1000) ? { x, y, z } : undefined;
 };
+const corner: Check = (v) => {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const { x, y, z } = v as Record<string, unknown>;
+  return [x, y, z].every((k) => cell(k) !== undefined) ? { x, y, z } : undefined;
+};
 const optional = (c: Check): Check => Object.assign((v: unknown) => c(v), { optional: true });
 
 const at = { con: id, part: id };
+const PART = { kind: keyOf(PARTS), con: id, x: cell, y: cell, z: cell, dir: whole(0, 5), yaw: whole(0, 3), paint: whole(0, 15), on: optional(id) };
 const SHAPES: Record<Command['c'], Record<string, Check>> = {
-  place: { kind: keyOf(PARTS), con: id, x: cell, y: cell, z: cell, dir: whole(0, 5), yaw: whole(0, 3), paint: whole(0, 15), on: optional(id) },
+  place: PART,
+  row: { ...PART, to: corner },
   remove: at,
   undo: {},
   wire: { con: id, a: id, b: id },
@@ -40,7 +47,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   use: at,
   pack: { ...at, mat: oneOf('heatpack', 'coldpack') },
   grab: { item: id },
-  drop: { at: optional(place) },
+  drop: { at: optional(place), yaw: optional((v) => (typeof v === 'number' && Math.abs(v) < 7 ? v : undefined)) },
   throw: {},
   lift: { who: id },
   treat: { who: id, mat },
@@ -49,11 +56,12 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   mine: { node: id },
   scoop: {},
   buy: { mat, n: whole(1, 999) },
+  shop: { goods: goods(999) },
   sell: { mat, n: whole(1, 999) },
   stock: { ...at, mat, n: whole(-99, 99) },
   crate: { mat },
   unpack: { item: id },
-  mix: { ...at, mix: goods, heat: word },
+  mix: { ...at, mix: goods(99), heat: word },
   eat: { mat },
   accept: { id: word },
   abandon: { id: word },

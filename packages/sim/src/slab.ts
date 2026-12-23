@@ -3,7 +3,7 @@ import type { Part } from './construct';
 import type { PartKind } from './parts';
 
 /** Blocks with a full flat top. */
-const FLAT = new Set<PartKind>(['foundation', 'bamboo', 'wood', 'iron', 'brick', 'glass', 'ice']);
+export const FLAT = new Set<PartKind>(['foundation', 'bamboo', 'wood', 'iron', 'brick', 'glass', 'ice']);
 
 export interface Slab {
   x0: number;

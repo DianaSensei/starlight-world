@@ -1,7 +1,7 @@
 import type { ConView, ItemView, Mirror } from '@starlight/net';
 import {
-  add, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, isCritter, isJoint, isWheel, localRot, FOODS, MATS, nearestDir, partDef, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, turnBlueprint, v3,
-  type Blueprint, type CargoKind, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
+  add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, isCritter, isJoint, isWheel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, v3, WALKER,
+  type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
@@ -9,6 +9,8 @@ import { partPose } from '../view/machines';
 import type { Eye } from './camera';
 import { flight, landing, type Landing } from './carry';
 import { pick, reachAround, taken, type Hit } from './pick';
+import { pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
+import type { Frame } from '../view/hologram';
 
 /** What the brush leaves behind. */
 export type Smear = Coat | 'water' | 'paint';
@@ -19,6 +21,10 @@ export interface Tip {
   lines: string[];
   keys: [string, string][];
   bad?: string;
+  /** Can be done, but will likely go wrong. */
+  warn?: string;
+  /** What is missing and could be bought right here. */
+  short?: Bag;
 }
 /** Parts that point away from the face they are put on. */
 const OUT = new Set<PartKind>(['hinge', 'rotor', 'piston', 'clamp', 'drill', 'eye', 'lamp', 'lever', 'and', 'or', 'not', 'timer', 'pulse', 'memory', 'horn', 'lightsensor', 'thermo', 'altimeter']);
@@ -28,12 +34,19 @@ const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
 const THROW: [string, string] = ['Giữ chuột trái', 'Ngắm rồi ném'];
 const BUILD_REACH = 9;
 const USE_REACH = 3.4;
+/** How far from the bean parts can be put, metres. */
+const ARM = 11.5;
 
 export class Hands {
   tool: Tool = { t: 'none' };
   hit: Hit | null = null;
   tip: Tip | null = null;
   ghosts: Ghost[] = [];
+  /** Edges round the parts about to be built. */
+  frame: Frame | null = null;
+  /** Top of the part of a bridge that needs a pier most, shown while a foundation is in hand. */
+  spot: Vec | null = null;
+  pull: Pull | null = null;
   arrow: { p: Vec; d: Vec } | null = null;
   /** Where the goods in hand would be set down, or the path of a throw while the button is held. */
   land: Landing | null = null;
@@ -50,13 +63,14 @@ export class Hands {
   private cmd: Command | null = null;
   private lastPlace = 0;
   private lastCell = '';
-  private dragLayer = '';
+  private joints: { key: string; s: Strength | null } = { key: '', s: null };
   private turned: { plan: Blueprint; yaw: number; out: Blueprint } | null = null;
 
   constructor(private readonly m: Mirror, private readonly view: WorldView, private readonly terrain: Terrain, private readonly eye: Eye, private readonly send: (c: Command) => void) {}
 
   setTool(t: Tool): void {
     this.tool = t;
+    this.pull = null;
     this.wireFrom = null;
     this.lift = 0;
     this.aim = null;
@@ -67,6 +81,10 @@ export class Hands {
   }
   turn(shift: boolean): string | null {
     if (this.tool.t !== 'part' && this.tool.t !== 'stamp') return null;
+    if (this.pull) {
+      this.pull.stand = !this.pull.stand;
+      return null;
+    }
     if (!shift || this.tool.t === 'stamp') {
       this.yaw = (this.yaw + 1) & 3;
       return null;
@@ -98,13 +116,20 @@ export class Hands {
     const { m, eye, tool } = this;
     const you = m.players.get(m.you);
     this.ghosts = [];
+    this.frame = null;
+    this.spot = null;
     this.arrow = null;
     this.land = null;
     this.arc = [];
     this.cmd = null;
     this.tip = null;
     this.hit = null;
-    if (!you || you.seated) return void (this.winding = false);
+    if (!you || you.seated) {
+      this.winding = false;
+      this.pull = null;
+      return;
+    }
+    if (this.pull) return this.aimPull(this.pull);
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
     this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined });
     if (tool.t === 'part') this.aimPart(tool.kind);
@@ -117,9 +142,19 @@ export class Hands {
 
   // ------------------------------------------------------------- placing
 
-  private missing(cost: Partial<Record<MatId, number>>): string {
-    const bag = this.m.town?.bag ?? {};
-    return (Object.keys(cost) as MatId[]).filter((k) => (bag[k] ?? 0) < cost[k]!).map((k) => `${cost[k]! - (bag[k] ?? 0)} ${MATS[k].name.toLowerCase()}`).join(', ');
+  private missing(cost: Bag): string {
+    return bagText(lack(this.m.town?.bag ?? {}, cost));
+  }
+  /** Offers to buy what is missing, so nobody has to remember numbers on the way to a stall. */
+  private offer(tip: Tip, cost: Bag): void {
+    const t = this.m.town;
+    if (!t || t.sandbox) return;
+    const short = lack(t.bag, cost);
+    const price = priceOf(short);
+    if (!price) return;
+    if (price > t.xu) return void tip.lines.push(`Mua đủ hết ${price} Xu, bạn có ${Math.floor(t.xu)}`);
+    tip.short = short;
+    tip.keys.unshift(['M', `Mua đủ, ${price} Xu`]);
   }
   private facing(q: { x: number; y: number; z: number; w: number }): number {
     const l = rotate(qConj(q), this.eye.dir);
@@ -134,6 +169,14 @@ export class Hands {
     }
     const look = dir === 2 && kind !== 'foundation' ? this.facing(q) : 0;
     return { dir, yaw: (look + this.yaw) & 3 };
+  }
+
+  /** A deck with open air below: a foundation goes under it, as a pier. */
+  private hollow(hit: Extract<Hit, { t: 'part' }>): boolean {
+    const body = hit.con.bodies.get(hit.part.g);
+    if (!body || body.q.w < 0.9999 || hit.part.kind === 'foundation' || hit.con.cells.get(hit.part.x, hit.part.y - 1, hit.part.z)) return false;
+    const w = add(body.p, v3(hit.part.x * CELL, (hit.part.y - 1) * CELL, hit.part.z * CELL));
+    return w.y - this.terrain.ground(w.x, w.y, w.z) > 0.1;
   }
 
   /** Pointing at the far rim of a block's top continues the floor; pointing at its middle stacks. */
@@ -164,7 +207,7 @@ export class Hands {
       const r = reachAround(this.m, this.terrain, this.eye.pos, this.eye.dir, this.eye.near, Math.min(this.eye.near + 6, hit ? hit.d + 0.2 : 99));
       if (r) hit = { t: 'part', d: this.eye.near + 2, at: this.me, con: r.con, part: r.part, face: r.face };
     }
-    else if (hit.face === 2 && !isJoint(hit.part.kind)) hit = { ...hit, face: this.overEdge(hit) };
+    else if (hit.face === 2 && !isJoint(hit.part.kind)) hit = { ...hit, face: kind === 'foundation' && this.hollow(hit) ? 3 : this.overEdge(hit) };
     if (!hit) {
       this.tip = { title: def.name, lines: ['Nhìn xuống đất hoặc vào một linh kiện để đặt.'], keys: [] };
       return;
@@ -202,15 +245,118 @@ export class Hands {
       if (isWheel(kind)) bad ??= 'Bánh xe phải gắn vào mặt bên của một khối khung';
       this.cmd = { c: 'place', kind, con: 0, x: gx, y: gy, z: gz, ...o, paint };
     }
-    const far = Math.hypot(p.x - this.me.x, p.y - this.me.y, p.z - this.me.z);
-    if (far > 11.5 && !town?.sandbox) bad ??= 'Xa quá';
-    if (Math.abs(p.x - this.me.x) < 0.45 && Math.abs(p.z - this.me.z) < 0.45 && Math.abs(p.y - this.me.y) < 0.72) bad ??= 'Bạn đang đứng ở đây';
-    bad ??= taken(this.m, this.view.nodes, p, this.cmd?.c === 'place' ? this.cmd.con : 0);
+    if (kind === 'foundation') {
+      if (hit.t === 'part') this.spot = this.spotFor(hit.con, hit.part);
+      const under = hit.t === 'part' && hit.face === 2 && hit.con.parts.some((f) => f.kind === 'foundation' && f.x === hit.part.x && f.z === hit.part.z && f.y <= hit.part.y);
+      if (p.y - CELL / 2 - this.terrain.ground(p.x, p.y + 0.6, p.z) > 6) bad ??= under ? 'Ô này có móng rồi' : 'Sâu quá, cọc móng chỉ dài 6 m';
+    }
+    bad ??= this.away(p) ?? taken(this.m, this.view.nodes, p, this.cmd?.c === 'place' ? this.cmd.con : 0);
     if (bad) this.cmd = null;
-    this.ghosts.push({ model: kind, p, q, ok: !bad, paint });
+    this.start = { p, grid: hit.t === 'part' ? hit.con.bodies.get(hit.part.g)!.q : { x: 0, y: 0, z: 0, w: 1 }, q };
+    const s = this.cmd?.c === 'place' ? this.strengthFor(this.cmd, [this.cmd]) : null;
+    this.ghosts.push({ model: kind, p, q, ok: !bad, paint, heat: s?.each[0] });
+    this.frame = { p, q: this.start.grid, h: v3(CELL / 2, CELL / 2, CELL / 2), look: bad ? 'bad' : s && s.kg < WALKER ? 'warn' : 'ok' };
     if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' ? v3(0, 0, 1) : v3(0, 1, 0)) };
-    this.tip = { title: def.name, lines: [], bad, keys: [['Chuột trái', 'Đặt'], ['Chuột phải', 'Tháo'], ['R', 'Xoay'], ['Shift R', 'Đổi hướng']] };
+    this.tip = { title: def.name, lines: [], bad, keys: [['Chuột trái', 'Đặt'], ['Giữ, kéo', 'Cả dãy'], ['Chuột phải', 'Tháo'], ['R', 'Xoay'], ['Shift R', 'Đổi hướng']] };
+    if (bad?.startsWith('Thiếu')) this.offer(this.tip, def.cost);
+    if (hit.t === 'part' && hit.face === 3 && kind === 'foundation') this.tip.lines.push('Chống từ dưới lên');
+    this.tellStrength(this.tip, s, kind === 'foundation' ? Infinity : WALKER);
     if (this.hit?.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);
+  }
+  /** Where the part under the reticle would stand: a pull starts from there. */
+  private start: Pick<Pull, 'p' | 'grid' | 'q'> | null = null;
+
+  /** Why hands cannot build here, seen from the bean. */
+  private away(p: Vec): string | undefined {
+    const { me } = this;
+    if (Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) > ARM && !this.m.town?.sandbox) return 'Xa quá';
+    if (Math.abs(p.x - me.x) < 0.45 && Math.abs(p.z - me.z) < 0.45 && Math.abs(p.y - me.y) < 0.72) return 'Bạn đang đứng ở đây';
+  }
+  private strengthFor(cmd: PlaceCmd, cells: readonly Cell[]): Strength | null {
+    const c = this.m.cons.get(cmd.con);
+    if (!c) return null;
+    const last = cells.at(-1);
+    const key = `${c.id}:${c.rev}:${cmd.kind}:${cells.length}:${cells[0]?.x},${cells[0]?.y},${cells[0]?.z}:${last?.x},${last?.y},${last?.z}:${this.m.cons.size}`;
+    if (key !== this.joints.key) this.joints = { key, s: strengthOf(c, this.m.cons.values(), cmd.on, cmd.kind, cells) };
+    return this.joints.s;
+  }
+  private weak: { key: string; at: Cell | null } = { key: '', at: null };
+  private spotFor(c: ConView, on: Part): Vec | null {
+    const key = `${c.id}:${c.rev}:${on.y}:${this.m.cons.size}`;
+    if (key !== this.weak.key) this.weak = { key, at: pierSpot(c, this.m.cons.values(), on) };
+    const { at } = this.weak;
+    const body = c.bodies.get(on.g);
+    return at && body ? add(body.p, rotate(body.q, v3(at.x * CELL, (at.y + 0.5) * CELL, at.z * CELL))) : null;
+  }
+  /** Says who can walk or drive there. `upTo`: stay quiet above this many kilos. */
+  private tellStrength(tip: Tip, s: Strength | null, upTo: number): void {
+    if (!s || tip.bad || s.kg > upTo) return;
+    const how = 'Cầm móng đá ngắm vào sàn: ô sáng là chỗ cần chống từ dưới lên.';
+    if (s.kg <= 0) tip.warn = `Tự nặng quá, đứng lên là gãy. ${how}`;
+    else if (s.kg < WALKER) tip.warn = `Chỉ chịu thêm ${Math.floor(s.kg)} kg, đậu ôm thùng nặng ${WALKER} kg. ${how}`;
+    else {
+      tip.lines.push(s.kg > 999 ? 'Rất vững' : `Chịu thêm ${Math.floor(s.kg)} kg mỗi chỗ, đậu ôm thùng đi được`);
+      const cart = this.m.town?.orders.some((o) => o.id === 'cart');
+      if (s.over === undefined || (s.over === Infinity && !cart)) return;
+      if (s.over < 1) tip.lines.push('Xe thồ đầy hàng qua được');
+      else if (s.over < Infinity) tip.warn = 'Xe thồ đầy hàng thì chưa qua được, chống thêm vào ô sáng.';
+      else tip.warn = 'Xe thồ rộng 3,5 m, cầu còn hẹp. Kéo thêm sàn bên cạnh.';
+    }
+  }
+
+  /** The button is down: a row, a floor or a wall from the first cell to the reticle. */
+  private aimPull(u: Pull): void {
+    const { m } = this;
+    const { cmd } = u;
+    const { kind } = cmd;
+    const def = partDef(kind);
+    const town = m.town;
+    const con = m.cons.get(cmd.con);
+    if (cmd.con && (!con || (con.live && !con.anchored))) return void (this.pull = null);
+    const free = !!town?.sandbox;
+    const to = spanOf(u, this.eye.pos, this.eye.dir);
+    const world = (c: Cell): Vec => add(u.p, rotate(u.grid, v3(c.x * CELL, c.y * CELL, c.z * CELL)));
+    // The far corner stays within reach.
+    const long = (['x', 'y', 'z'] as const).slice().sort((a, b) => Math.abs(to[b]) - Math.abs(to[a]))[0];
+    while (!free && to[long] && len(sub(world(to), this.me)) > ARM) to[long] -= Math.sign(to[long]);
+    const cells = rowCells({ x: 0, y: 0, z: 0 }, to);
+    const own = (c: Cell): Part | undefined => con?.cells.get(cmd.x + c.x, cmd.y + c.y, cmd.z + c.z);
+    const left = free ? Infinity : Math.min(...(Object.keys(def.cost) as MatId[]).map((k) => Math.floor((town?.bag[k] ?? 0) / def.cost[k]!)));
+    const out = DIRS[cmd.dir];
+    // Laid as if there were enough of everything: that tells how much is missing, and what there is goes to the first cells.
+    const row = layCells(cells, (c) => !!own(c), (c) => {
+      const p = world(c);
+      if (isWheel(kind) && !own({ x: c.x - out.x, y: c.y - out.y, z: c.z - out.z })) return 'Bánh xe phải gắn vào một khối khung';
+      const floor = this.terrain.ground(p.x, p.y + 0.6, p.z);
+      if (kind === 'foundation' ? p.y < floor - 1 : p.y < floor - (con?.anchored ? SUNK : 0.1)) return 'Chỗ này nằm trong lòng đất';
+      if (kind === 'foundation' && p.y - CELL / 2 - floor > 6) return 'Sâu quá, cọc móng chỉ dài 6 m';
+      return this.away(p) ?? taken(m, this.view.nodes, p, cmd.con);
+    });
+    const laid = row.laid.slice(0, left);
+    const unpaid = row.laid.slice(left);
+    const stopped = [...unpaid, ...row.stopped];
+    const s = con ? this.strengthFor(cmd, laid.map((c) => ({ x: cmd.x + c.x, y: cmd.y + c.y, z: cmd.z + c.z }))) : null;
+    laid.forEach((c, i) => this.ghosts.push({ model: kind, p: world(c), q: u.q, ok: true, paint: cmd.paint, heat: s?.each[i] }));
+    for (const c of stopped) this.ghosts.push({ model: kind, p: world(c), q: u.q, ok: false, paint: cmd.paint });
+    const mid = world({ x: to.x / 2, y: to.y / 2, z: to.z / 2 });
+    const size = [to.x, to.y, to.z].map((v) => (Math.abs(v) + 1) * CELL);
+    this.frame = { p: mid, q: u.grid, h: v3(size[0] / 2, size[1] / 2, size[2] / 2), look: !laid.length ? 'bad' : stopped.length || (s && s.kg < WALKER) ? 'warn' : 'ok' };
+    const n = laid.length;
+    const metres = size.filter((v) => v > CELL).map((v) => v.toLocaleString('vi-VN'));
+    this.tip = { title: cells.length > 1 ? `${def.name} × ${n}` : def.name, lines: metres.length ? [`${metres.length > 1 ? 'Cỡ' : 'Dài'} ${metres.join(' × ')} m`] : [], bad: n ? undefined : row.why, keys: [['Thả chuột', n > 1 ? `Đặt ${n} khối` : 'Đặt'], ['Chuột phải', 'Thôi'], ['R', u.stand ? 'Trải ngang' : 'Dựng đứng']] };
+    if (unpaid.length) {
+      const cost = times(def.cost, row.laid.length);
+      this.tip[n ? 'warn' : 'bad'] = `Thiếu ${this.missing(cost)}`;
+      this.offer(this.tip, cost);
+    } else if (n && row.why) this.tip.warn = row.why;
+    else this.tellStrength(this.tip, s, cells.length > 1 ? Infinity : WALKER);
+    if (!n) return;
+    this.cmd = cells.length === 1 ? cmd : { ...cmd, c: 'row', to: { x: cmd.x + to.x, y: cmd.y + to.y, z: cmd.z + to.z } };
+  }
+  /** The button came up: everything shown is built at once. */
+  letGo(): void {
+    this.pull = null;
+    if (this.cmd?.c === 'place' || this.cmd?.c === 'row') this.send(this.cmd);
   }
 
   private aimStamp(plan: Blueprint): void {
@@ -245,6 +391,7 @@ export class Hands {
       this.ghosts.push({ model: p.kind, p: at, q: localRot(p as Part), ok: all && !stop, paint: p.paint });
     }
     this.tip.bad = bad;
+    if (bad?.startsWith('Thiếu')) this.offer(this.tip, cost);
     if (!bad) this.cmd = { c: 'stamp', plan, x: gx, y: gy, z: gz, yaw: this.yaw };
   }
 
@@ -391,7 +538,8 @@ export class Hands {
         }
         this.land = landing(m, this.terrain, this.me, this.eye.yaw, hit, it);
         if (!this.land) return;
-        this.cmd = { c: 'drop', at: this.land.at };
+        this.cmd = { c: 'drop', at: this.land.at, yaw: this.land.yaw };
+        if (hit?.t === 'part' && !hit.con.anchored && this.land.yaw === undefined && this.land.r < 0.25) this.tip.lines.push('Lại gần hơn để xếp lên xe');
         this.setLabel = this.land.home ? 'Giao hàng' : 'Đặt xuống';
         this.tip.keys[0] = ['E', this.setLabel];
         if (!isCritter(it.kind) && it.kind !== 'star') this.ghosts.push({ model: `c_${it.kind}`, p: this.land.at, q: this.land.q, ok: true, paint: it.load ? lookOf(it.load.mat)[1] : 0 });
@@ -516,21 +664,14 @@ export class Hands {
       this.setTool({ t: 'none' });
       return;
     }
-    if (this.cmd.c !== 'place') return;
-    const cell = `${this.cmd.con}:${this.cmd.x},${this.cmd.y},${this.cmd.z}`;
-    // Holding the button keeps to one layer, so a floor does not climb onto itself.
-    const layer = `${this.cmd.con ? 'c' : 'g'}${this.cmd.y}`;
-    if (!held) this.dragLayer = this.eye.pitch > -0.22 ? '' : layer;
-    else if (now - this.lastPlace < 0.13 || cell === this.lastCell || (this.dragLayer && this.cmd.con && this.dragLayer[0] === 'c' && layer !== this.dragLayer)) return;
-    if (held && this.dragLayer[0] === 'g' && layer[0] === 'c') this.dragLayer = layer;
-    this.lastPlace = now;
-    this.lastCell = cell;
-    this.send(this.cmd);
+    if (this.cmd.c !== 'place' || held || !this.start) return;
+    this.pull = { ...this.start, cmd: this.cmd, stand: false, eye: { ...this.eye.pos }, dir: { ...this.eye.dir }, moved: false };
   }
   /** Right button. Returns true when it only cancelled something. */
   clickRight(): boolean {
-    if (this.winding) {
+    if (this.winding || this.pull) {
       this.winding = false;
+      this.pull = null;
       return true;
     }
     if (this.tool.t === 'wire' && this.wireFrom) {

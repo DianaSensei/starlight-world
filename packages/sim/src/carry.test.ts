@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
+import { bedSlot } from './bed';
 import { Bot } from './bots';
 import { Game } from './game';
 import { dist, makeRng, rotate, v3, type Vec } from './math';
@@ -142,3 +143,37 @@ test('goods go exactly where they are set down, upright, also on top of each oth
   expect(p.carry).toBe(0);
   expect(dist(g.world.itemPos(id), p.body.translation())).toBeLessThan(1.2);
 });
+
+test.each([
+  { from: 'behind', x: -1.35, z: 0, least: 8 },
+  { from: 'the side', x: 0.75, z: -2.1, least: 8 },
+])('crates handed over the rail from $from fill the bed one by one', async ({ x, z, least }) => {
+  const b = await Bot.at('cart');
+  const c = b.stamp('cart', -73, 3, 36, 0);
+  b.run(1);
+  const w = b.g.world;
+  const m = w.machines.get(c.id)!;
+  const rail = c.parts.find((p) => p.kind === 'bamboo')!;
+  const pose = (): { p: Vec; q: ReturnType<RAPIER.RigidBody['rotation']> } => ({ p: m.bodyOf(rail).translation(), q: m.bodyOf(rail).rotation() });
+  const at0 = c.parts[0];
+  const on = (dx: number, dy: number, dz: number): Vec => { const o = m.posOf(at0); const v = rotate(pose().q, v3(dx, dy, dz)); return v3(o.x + v.x, o.y + v.y, o.z + v.z); };
+  const me = b.g.world.players.get(1)!;
+  // Cells from the rear end, and from the middle of the cart.
+  const stand = on(x, 0.3, 1 + z);
+  let set = 0;
+  for (const id of b.items().slice(0, 8)) {
+    b.go(stand.x, 3.7, stand.z);
+    b.load(id, v3(stand.x + 0.05, 5.2, stand.z));
+    b.cmd({ c: 'grab', item: id });
+    b.run(0.5);
+    expect(me.carry).toBe(id);
+    const goods = b.items().filter((i) => i !== id).map((i) => ({ p: w.itemPos(i), r: 0.21 }));
+    const s = bedSlot(c.parts, rail.g, pose(), goods, m.posOf(rail), me.body.translation(), 0.21);
+    if (!s) break;
+    b.cmd({ c: 'drop', at: s.at, yaw: s.yaw });
+    b.run(1.6);
+    expect(dist(w.itemPos(id), s.at)).toBeLessThan(0.09);
+    set++;
+  }
+  expect(set).toBeGreaterThanOrEqual(least);
+}, 30000);

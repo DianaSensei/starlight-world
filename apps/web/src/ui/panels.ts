@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, decodeBlueprint, encodeBlueprint, FLAME_STEP, FLAMES, FOODS, has, HEATS, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, REACTIONS, STORY, STOVE_HEATS, toBlueprint,
+  bagText, blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, decodeBlueprint, encodeBlueprint, FLAME_STEP, FLAMES, FOODS, has, HEATS, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, priceOf, REACTIONS, STORY, STOVE_HEATS, toBlueprint,
   type Bag, type Blueprint, type Category, type Command, type Construct, type HeatId, type MatId, type PartKind, type PresetId, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
@@ -32,6 +32,13 @@ export interface PanelHost {
 }
 const faceOf = (who: string): HTMLElement => beanFace(PAINTS[PEOPLE.find((p) => p.name === who)?.color ?? 4 + (who.length % 5)]);
 export const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng', el('span.esc', ' (Esc)'))), body);
+/** One button that buys everything still missing. */
+const buyRest = (h: PanelHost, cost: Bag): HTMLElement | false => {
+  const t = h.m.town!;
+  const short = lack(t.bag, cost);
+  const price = priceOf(short);
+  return !t.sandbox && price > 0 && el('button', { disabled: price > t.xu, title: bagText(short), onclick: () => h.send({ c: 'shop', goods: short }) }, 'Mua đủ', el('span.xu', ` ${num(price)} Xu`));
+};
 const costRow = (cost: Bag, bag: Bag, free: boolean): HTMLElement => el('div.cost', ...(Object.keys(cost) as MatId[]).map((k) => el(`span${free || (bag[k] ?? 0) >= cost[k]! ? '' : '.no'}`, icon(`m_${k}`, 'mini'), `${MATS[k].name} ${free ? '' : `${bag[k] ?? 0}/`}${cost[k]}`)));
 
 let category: Category = 'frame';
@@ -51,7 +58,7 @@ export function palettePanel(h: PanelHost): HTMLElement {
     if (d.supply) rows.push(['Cấp điện', `${num(d.supply)} W`]);
     if (d.store) rows.push(['Chứa', `${num(d.store)} Wh`]);
     if (d.vol * 1000 > d.kg * 2) rows.push(['Sức nổi', `${num(d.vol * 1000 - d.kg)} kg`]);
-    fill(info, icon(k), el('h3', d.name), el('p.soft', d.text), el('dl', ...rows.flatMap(([a, b]) => [el('dt', a), el('dd.num', b)])), costRow(d.cost, town.bag, town.sandbox), h.touch && !locked && el('button.go', { onclick: () => { h.pickPart(k); h.close(); } }, 'Cầm lên'), locked && el('p', { style: { color: 'var(--lamp)' } }, `Mở ở phố cấp ${d.level}`), !h.touch && el('p.soft', { style: { fontSize: '13px' } }, 'Bấm phím 1 tới 9 khi đang rê chuột để đặt vào ô nhanh.'));
+    fill(info, icon(k), el('h3', d.name), el('p.soft', d.text), el('dl', ...rows.flatMap(([a, b]) => [el('dt', a), el('dd.num', b)])), costRow(d.cost, h.m.town!.bag, town.sandbox), !locked && buyRest(h, d.cost), h.touch && !locked && el('button.go', { onclick: () => { h.pickPart(k); h.close(); } }, 'Cầm lên'), locked && el('p', { style: { color: 'var(--lamp)' } }, `Mở ở phố cấp ${d.level}`), !h.touch && el('p.soft', { style: { fontSize: '13px' } }, 'Bấm phím 1 tới 9 khi đang rê chuột để đặt vào ô nhanh.'));
   };
   const draw = (): void => {
     fill(tabs, ...(Object.keys(CATEGORY_NAMES) as Category[]).map((c) => el(`button${c === category ? '.on' : ''}`, { onclick: () => { category = c; draw(); } }, CATEGORY_NAMES[c])));
@@ -67,6 +74,7 @@ export function palettePanel(h: PanelHost): HTMLElement {
   draw();
   drawPaints();
   const p = frame('Linh kiện', tabs, el('div.parts', el('div.scroll', { style: { display: 'grid', gap: '14px', alignContent: 'start' } }, grid, paints), info), h.close);
+  p.addEventListener('phodau-town', () => over && tell(over));
   p.addEventListener('phodau-digit', (e) => {
     if (over && (town.sandbox || partDef(over).level <= town.level)) {
       h.pickPart(over, (e as CustomEvent<number>).detail);
@@ -90,7 +98,7 @@ export function ordersPanel(h: PanelHost): HTMLElement {
     const story = t.offers.filter((o) => o.story);
     const side = t.offers.filter((o) => !o.story);
     const offer = (o: TownState['offers'][number]): HTMLElement => el('div.card',
-      el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', o.who)), el('span.pay.num', `${num(o.xu)} Xu`)), el('p', o.text),
+      el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', o.who)), el('span.pay.num', `${num(o.xu)} Xu`)), el('p', o.text), o.gift && el('p.soft', `Thưởng thêm ${bagText(o.gift)}.`),
       el('div.foot', el('span.soft', o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}` : PLACE_NAMES[o.to]), el('button.go', { disabled: t.orders.length >= 4, onclick: () => { h.send({ c: 'accept', id: o.id }); h.close(); } }, 'Nhận đơn')));
     const main = el('div.list', el('h3', 'Đơn chính'), ...(story.length ? story.map(offer) : [el('p.soft', t.done.length >= STORY.length ? 'Cả quần đảo đã sáng đèn.' : 'Làm xong đơn đang nhận để mở đơn mới.')]));
     const odd = el('div.list', el('h3', 'Việc vặt'), ...(side.length ? side.map(offer) : [el('p.soft', 'Người ở Chợ Đêm sẽ gửi việc khi cầu qua kênh đã xong.')]));
@@ -148,6 +156,8 @@ export function reactorPanel(h: PanelHost, con: number, part: number, stove = fa
 export function plansPanel(h: PanelHost): HTMLElement {
   const box = el('div.split');
   const aimed = h.aimed();
+  const name = el<'input'>('input', { value: aimed?.name ?? '', placeholder: 'Tên máy', maxLength: 30 });
+  const code = el<'textarea'>('textarea', { rows: 2, placeholder: 'Dán mã PHODAU1.… của bạn bè', style: { width: '100%', resize: 'none' } });
   const draw = (): void => {
     const t = h.m.town!;
     const mine = loadPlans();
@@ -156,10 +166,8 @@ export function plansPanel(h: PanelHost): HTMLElement {
       const lvl = blueprintLevel(b);
       const locked = !t.sandbox && lvl > t.level;
       return el('div.card', el('div.head', thumb(b), el('div', el('h3', b.name), el('p.soft', text), el('div.soft', `${b.parts.length} linh kiện${locked ? `, cần phố cấp ${lvl}` : ''}`))), costRow(cost, t.bag, t.sandbox),
-        el('div.foot', el('div', ...extra), el('button.go', { disabled: locked, onclick: () => { if (!t.sandbox && !has(t.bag, cost)) h.toast('info', 'Chưa đủ nguyên liệu, mua thêm trong Túi (Tab).'); h.pickPlan(b); h.close(); } }, 'Dựng')));
+        el('div.foot', el('div', !locked && buyRest(h, cost), ...extra), el('button.go', { disabled: locked, onclick: () => { if (!t.sandbox && !has(t.bag, cost)) h.toast('info', 'Chưa đủ nguyên liệu, bấm M để mua phần còn thiếu.'); h.pickPlan(b); h.close(); } }, 'Dựng')));
     };
-    const name = el<'input'>('input', { value: aimed?.name ?? '', placeholder: 'Tên máy', maxLength: 30 });
-    const code = el<'textarea'>('textarea', { rows: 2, placeholder: 'Dán mã PHODAU1.… của bạn bè', style: { width: '100%', resize: 'none' } });
     fill(box,
       el('div.list.scroll', el('h3', 'Bản vẽ có sẵn'), ...(Object.keys(PRESETS) as PresetId[]).map((id) => card(toBlueprint(buildPreset(id), PRESETS[id].name), PRESETS[id].text, []))),
       el('div.list.scroll', el('h3', 'Của bạn'),
@@ -179,7 +187,17 @@ export function plansPanel(h: PanelHost): HTMLElement {
         ...mine.map((b, i) => card(b, 'Bản vẽ đã lưu', [el('button', { onclick: () => void navigator.clipboard.writeText(encodeBlueprint(b)).then(() => h.toast('good', 'Đã chép mã chia sẻ.'), () => h.toast('bad', 'Trình duyệt không cho chép.')) }, 'Chép mã'), ' ', el('button.quiet', { onclick: () => { savePlans(mine.filter((_, j) => j !== i)); draw(); } }, 'Xoá')]))));
   };
   draw();
-  return frame('Bản vẽ', null, box, h.close);
+  const p = frame('Bản vẽ', null, box, h.close);
+  let was = JSON.stringify(h.m.town!.bag);
+  p.addEventListener('phodau-town', () => {
+    const now = JSON.stringify(h.m.town!.bag);
+    if (now === was) return;
+    was = now;
+    const y = box.firstElementChild?.scrollTop ?? 0;
+    draw();
+    box.firstElementChild?.scrollTo(0, y);
+  });
+  return p;
 }
 
 export function benchPanel(h: PanelHost): HTMLElement {
@@ -192,10 +210,10 @@ export function benchPanel(h: PanelHost): HTMLElement {
 
 export function helpPanel(h: PanelHost): HTMLElement {
   const keys: [string, string][] = h.touch ? [
-    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Giữ Nhảy', 'Mở đèn lồng bay khi đang rơi'], ['Giữ Lăn', 'Cuộn tròn lăn, xuống dốc rất nhanh'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Dây', 'Nối dây tín hiệu'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
+    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Giữ Nhảy', 'Mở đèn lồng bay khi đang rơi'], ['Giữ Lăn', 'Cuộn tròn lăn, xuống dốc rất nhanh'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Giữ nút Đặt', 'Kéo cùng ngón đó để đặt cả dãy'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Dây', 'Nối dây tín hiệu'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
   ] : [
-    ['W A S D', 'Đi'], ['Shift', 'Chạy'], ['Space', 'Nhảy. Giữ khi đang rơi: mở đèn lồng bay'], ['C', 'Cuộn tròn lăn. Đang xây: đi rón rén'], ['Lăn chuột', 'Xa, gần. Đang xây: nâng, hạ'], ['E', 'Dùng, ôm, nói chuyện'], ['Chuột trái', 'Đặt linh kiện. Đang ôm hàng: giữ để ngắm, thả để ném'], ['Chuột phải', 'Tháo linh kiện'], ['Q', 'Kho linh kiện'], ['1 tới 9', 'Ô nhanh, bấm lại để cất'], ['R', 'Xoay. Shift R đổi hướng'],
-    ['X', 'Nối dây tín hiệu'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['Z', 'Hoàn tác lần đặt cuối'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
+    ['W A S D', 'Đi'], ['Shift', 'Chạy'], ['Space', 'Nhảy. Giữ khi đang rơi: mở đèn lồng bay'], ['C', 'Cuộn tròn lăn. Đang xây: đi rón rén'], ['Lăn chuột', 'Xa, gần. Đang xây: nâng, hạ'], ['E', 'Dùng, ôm, nói chuyện'], ['Chuột trái', 'Đặt linh kiện, giữ và kéo để đặt cả dãy, sàn, tường. Đang ôm hàng: giữ để ngắm, thả để ném'], ['Chuột phải', 'Tháo linh kiện'], ['Q', 'Kho linh kiện'], ['1 tới 9', 'Ô nhanh, bấm lại để cất'], ['R', 'Xoay. Shift R đổi hướng'],
+    ['X', 'Nối dây tín hiệu'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['M', 'Mua đủ nguyên liệu còn thiếu cho thứ đang cầm'], ['Z', 'Hoàn tác lần đặt cuối, kể cả một dãy hay một bản vẽ'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
   ];
   const facts = [
     `Đèn lồng bay theo khí thật: gió đẩy, sườn đồi hắt gió lên, khí nóng từ máy sưởi, máy phát hay miệng núi lửa nâng lên. Quạt gắn úp xuống thì thổi ngược lên trời. Ôm hàng nặng thì rơi nhanh hơn.`,

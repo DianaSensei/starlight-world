@@ -36,7 +36,7 @@ export class MachineView {
   private readonly geo = new Map<number, Geo>();
   private readonly spin = new Map<number, number>();
   private smoke = 0;
-  private placed: Vec[] = [];
+  private placed: { at: Vec; wait: number }[] = [];
   /** Size of the part being drawn. */
   private k = 1;
 
@@ -73,8 +73,8 @@ export class MachineView {
   }
 
   /** Something was built here: whatever just appeared around this point springs up. */
-  hello(at: Vec): void {
-    this.placed.push(at);
+  hello(at: Vec, wait = 0): void {
+    this.placed.push({ at, wait });
   }
   /** A part was taken away here: it shrinks instead of blinking out. */
   bye(m: Mirror, at: Vec, pops: Pops): void {
@@ -98,7 +98,8 @@ export class MachineView {
         seen: new Map(c.parts.map((p) => [p.id, old?.seen.get(p.id) ?? time])), pop: old?.pop ?? new Map(),
       });
     }
-    for (const at of this.placed)
+    const row = this.placed.some((x) => x.wait);
+    for (const { at, wait } of this.placed)
       for (const g of this.geo.values()) {
         const fresh = g.con.parts.filter((p) => time - g.seen.get(p.id)! < 0.2);
         const near = fresh.filter((p) => {
@@ -106,12 +107,12 @@ export class MachineView {
           return Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z) < 0.35;
         });
         // A whole plan rises from its feet; a single part stands for itself.
-        const all = fresh.length > 1 && fresh.length === g.con.parts.length;
+        const all = !row && fresh.length > 1 && fresh.length === g.con.parts.length;
         if (!near.length && !(all && Math.hypot(partPose(g.con, fresh[0]).p.x - at.x, partPose(g.con, fresh[0]).p.z - at.z) < 24)) continue;
         const low = Math.min(...fresh.map((p) => p.y));
         const high = Math.max(...fresh.map((p) => p.y));
         const pace = Math.min(0.075, 0.9 / (high - low + 1));
-        for (const p of all ? fresh : near) g.pop.set(p.id, time + (all ? (p.y - low) * pace + ((p.x * 7 + p.z * 3) & 3) * 0.02 : 0));
+        for (const p of all ? fresh : near) g.pop.set(p.id, time + (all ? (p.y - low) * pace + ((p.x * 7 + p.z * 3) & 3) * 0.02 : wait));
         break;
       }
     this.placed = [];

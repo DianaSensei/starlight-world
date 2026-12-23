@@ -5,6 +5,8 @@ import type { Fx } from './fx';
 const X = v3(1, 0, 0);
 /** How long a new part takes to spring to its size, s. */
 export const POP = 0.26;
+/** Time between two parts of a row that was laid in one pull, s. */
+export const ZIP = 0.026;
 const GONE = 0.15;
 
 /** Size of a thing that sprang up `t` seconds ago: starts small, swings a little past 1. */

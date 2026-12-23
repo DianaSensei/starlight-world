@@ -53,6 +53,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .tip { position: absolute; left: calc(50% + 30px); top: 50%; transform: translateY(-14px); max-width: 310px; display: grid; gap: 3px; font-size: 14px; }
 .tip b { font-size: 16px; }
 .tip .bad { color: #ffb3b5; font-weight: 600; }
+.tip .warn { color: #ffd27a; font-weight: 600; }
 .tip .keys { display: grid; gap: 5px; margin-top: 3px; }
 .tip .keys span { display: flex; gap: 6px; align-items: center; font-weight: 600; font-size: 13.5px; }
 
@@ -88,7 +89,11 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .meter i { display: block; height: 100%; width: 100%; transform-origin: 0 0; background: var(--jade); border-radius: 9px; }
 .meter i.low { background: var(--red); }
 
-.toasts { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; width: 640px; }
+.toasts { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: grid; gap: 5px; justify-items: center; width: min(560px, 44vw); font-size: 14.5px; }
+/** Under whatever else speaks from the top, and at the foot of an open panel. */
+.hud:has(.race:not([hidden])) .toasts, .hud:has(.banner) .toasts { top: 138px; }
+.hud:has(.race:not([hidden])):has(.banner) .toasts { top: 244px; }
+#ui:has(.veil:not([hidden])) .toasts { top: auto; bottom: 20px; }
 .toast { background: rgb(20 23 56 / .9); border-radius: 999px; padding: 6px 18px; font-weight: 600; animation: rise .22s ease-out; text-align: center; }
 .toast.bad { background: #7a2740; }
 .toast.good { background: #135e63; }
@@ -245,10 +250,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .stick i { left: -26px; top: -26px; width: 52px; height: 52px; background: rgb(255 255 255 / .85); }
 #ui .pads button { touch-action: none; background: rgb(20 23 56 / .8); border-radius: 14px; min-height: 42px; padding: 6px 13px; display: flex; align-items: center; gap: 7px; }
 #ui .pads button:active { background: #454b94; }
-.pads kbd { min-width: 22px; padding: 0 5px; }
 .menu-pads { position: absolute; left: calc(max(10px, env(safe-area-inset-left)) + 218px); top: max(8px, env(safe-area-inset-top)); display: flex; gap: 5px; }
 #ui .menu-pads button { font-size: 12.5px; padding: 3px 9px; background: rgb(16 20 46 / .58); min-height: 32px; justify-content: center; }
-.menu-pads kbd { display: none; }
 .acts { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 9px; pointer-events: none; }
 .acts .hints { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 7px; max-width: 340px; }
 .acts .big { display: flex; gap: 9px; }
@@ -279,7 +282,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch.hud:has(.race:not([hidden])) .banner { top: 138px; }
 .touch .finds { right: max(10px, env(safe-area-inset-right)); top: 44px; width: 250px; }
 .touch .find p { font-size: 12px; }
-.touch .toasts { bottom: 62px; width: 46vw; }
+.touch .toasts { top: 48px; width: 40vw; font-size: 13px; }
+.touch.hud:has(.banner) .toasts { top: 112px; }
 .touch .chat { bottom: 60px; width: 240px; }
 .touch .panel { padding: 12px 14px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); gap: 9px; }
 .touch .esc { display: none; }

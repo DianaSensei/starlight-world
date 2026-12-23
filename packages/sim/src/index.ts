@@ -4,6 +4,8 @@ export * from './materials';
 export * from './parts';
 export * from './construct';
 export * from './structure';
+export * from './bed';
+export * from './row';
 export * from './terrain';
 export * from './cargo';
 export * from './machine';

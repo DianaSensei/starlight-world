@@ -1,9 +1,9 @@
-import { el, fill, kbd, show } from '../ui/dom';
+import { el, fill, show } from '../ui/dom';
 import type { Keys } from './keys';
 
 /** Keys shown in tips, and the key they stand for. */
-const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', F: 'KeyF', X: 'KeyX', Z: 'KeyZ', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
-const MENU: [code: string, key: string, name: string][] = [['KeyQ', 'Q', 'Linh kiện'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Đơn'], ['KeyX', 'X', 'Dây'], ['Escape', '', 'Dừng']];
+const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Z: 'KeyZ', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
+const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Dây'], ['Escape', 'Dừng']];
 /** A quick tap still holds the key this long, ms, so the game sees it. */
 const TAP = 90;
 /** How far the thumb moves for a full step, px. */
@@ -25,7 +25,7 @@ export class Touch {
     const look = el('div.look', { onpointerdown: (e: PointerEvent) => {
       this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
     } });
-    this.root.append(look, walk, this.ring, el('div.menu-pads', ...MENU.map(([code, key, name]) => this.button(key, name, () => this.keys.press(code)))), this.acts);
+    this.root.append(look, walk, this.ring, el('div.menu-pads', ...MENU.map(([code, name]) => this.button(name, () => this.keys.press(code)))), this.acts);
     // No click follows a touch here, or it would land on the panel that just opened.
     this.root.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     window.addEventListener('pointermove', (e) => this.move(e));
@@ -66,28 +66,28 @@ export class Touch {
   }
 
   /** `press` runs at once and returns what to do when the thumb lifts. */
-  private button(key: string, name: string, press: (e: PointerEvent) => (() => void) | void, cls = ''): HTMLElement {
+  private button(name: string, press: (e: PointerEvent) => (() => void) | void, cls = ''): HTMLElement {
     return el(`button${cls}`, { onpointerdown: (e: PointerEvent) => {
       e.preventDefault();
       const end = press(e);
       const t = performance.now();
       if (end) this.down.set(e.pointerId, () => void setTimeout(end, Math.max(0, TAP - (performance.now() - t))));
-    } }, key && kbd(key), name);
+    } }, name);
   }
   private forKey(key: string, name: string, cls: string): HTMLElement[] {
     const { keys } = this;
-    if (key === 'Lăn chuột') return [this.button('', 'Nâng', () => void (keys.wheel -= 1)), this.button('', 'Hạ', () => void (keys.wheel += 1))];
-    if (key === 'Chuột trái' || key === 'Giữ chuột trái') return [this.button('', name, (e) => {
+    if (key === 'Lăn chuột') return [this.button('Nâng', () => void (keys.wheel -= 1)), this.button('Hạ', () => void (keys.wheel += 1))];
+    if (key === 'Chuột trái' || key === 'Giữ chuột trái') return [this.button(name, (e) => {
       // The same thumb goes on aiming while it holds the button.
-      if (key === 'Giữ chuột trái') this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
       keys.left = true;
       keys.onLeft();
       return () => (keys.left = false);
     }, cls)];
-    if (key === 'Chuột phải') return [this.button('', name, () => keys.onRight())];
+    if (key === 'Chuột phải') return [this.button(name, () => keys.onRight())];
     const shift = key.startsWith('Shift ');
     const code = CODES[shift ? key.slice(6) : key] ?? '';
-    return code ? [this.button(shift ? '' : key.replace('Giữ ', ''), name, () => {
+    return code ? [this.button(name, () => {
       keys.press(code, shift);
       return () => keys.down.delete(code);
     }, cls)] : [];
@@ -103,11 +103,13 @@ export class Touch {
     const list: readonly [string, string][] = seated ? [['E', 'Rời ghế']] : hints;
     const key = JSON.stringify([seated, list]);
     if (key === this.actKey) return;
+    // Nor does the button under an aiming thumb change its name.
+    if (this.eye && this.down.has(this.eye.id)) return;
     this.actKey = key;
     // A button that goes away can no longer be let go of.
     for (const end of this.down.values()) end();
     this.down.clear();
-    const hold = (name: string, code: string): HTMLElement => this.button('', name, () => {
+    const hold = (name: string, code: string): HTMLElement => this.button(name, () => {
       this.keys.press(code);
       return () => this.keys.down.delete(code);
     }, '.jump');

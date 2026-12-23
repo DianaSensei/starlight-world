@@ -1,0 +1,52 @@
+import { BED_REACH } from './carry';
+import type { Part, Pose } from './construct';
+import { CELL, cellKey, DIRS } from './grid';
+import { add, dist, rotate, v3, yawOf, type Vec } from './math';
+import { FLAT } from './slab';
+
+/** Largest goods that fit into one cell, half their width. */
+const FITS = 0.25;
+/** How far from the place somebody points at goods may end up, metres. */
+const STRAY = 1.9;
+
+export interface Slot {
+  /** Middle of the goods once they stand there. */
+  at: Vec;
+  /** Top of what they stand on. */
+  foot: Vec;
+  /** Direction that lines them up with the vehicle. */
+  yaw: number;
+}
+
+/**
+ * Finds room on the bed of a vehicle for goods in hand: the free cell nearest to `aim`, with walls round it rather than at an open edge.
+ * When the floor is full they go on top of other goods. Rails are never chosen, whatever is put there falls off.
+ */
+export function bedSlot(parts: readonly Part[], g: number, pose: Pose, goods: Iterable<{ p: Vec; r: number }>, aim: Vec, me: Vec, r: number): Slot | null {
+  if (r > FITS) return null;
+  const at = new Set(parts.map((p) => cellKey(p.x, p.y, p.z)));
+  const near = [...goods].filter((i) => dist(i.p, me) < BED_REACH + 1);
+  let best: Slot | null = null;
+  let low = Infinity;
+  for (const p of parts) {
+    if (p.g !== g || p.kind === 'bamboo' || !FLAT.has(p.kind) || at.has(cellKey(p.x, p.y + 1, p.z))) continue;
+    let foot = add(pose.p, rotate(pose.q, v3(p.x * CELL, (p.y + 0.5) * CELL, p.z * CELL)));
+    if (Math.hypot(foot.x - aim.x, foot.z - aim.z) > STRAY) continue;
+    let cost = Math.hypot(foot.x - aim.x, foot.z - aim.z);
+    for (const d of [0, 1, 4, 5]) if (!at.has(cellKey(p.x + DIRS[d].x, p.y + 1, p.z + DIRS[d].z)) && !at.has(cellKey(p.x + DIRS[d].x, p.y, p.z + DIRS[d].z))) cost += 0.35;
+    // Goods in the way: once on top of them, but no higher.
+    const over = (y: number): { p: Vec; r: number } | undefined => near.find((i) => Math.hypot(i.p.x - foot.x, i.p.z - foot.z) < i.r + r - 0.05 && i.p.y + i.r > y + 0.03 && i.p.y - i.r < y + 2 * r - 0.03);
+    const below = over(foot.y);
+    if (below) {
+      if (Math.hypot(below.p.x - foot.x, below.p.z - foot.z) > 0.15) continue;
+      foot = v3(foot.x, below.p.y + below.r, foot.z);
+      if (over(foot.y)) continue;
+      cost += 3;
+    }
+    const mid = v3(foot.x, foot.y + r + 0.01, foot.z);
+    if (cost >= low || foot.y > me.y + 1.1 || foot.y < me.y - 2 || dist(mid, me) > BED_REACH) continue;
+    low = cost;
+    best = { at: mid, foot, yaw: yawOf(pose.q) };
+  }
+  return best;
+}
