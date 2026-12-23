@@ -16,6 +16,8 @@ export interface HatFacts {
   flames: number;
   gold: number;
   stars: number;
+  /** Things the town has a picture of. */
+  snaps: number;
   done: readonly string[];
 }
 export const HATS: readonly Hat[] = [
@@ -36,6 +38,7 @@ export const HATS: readonly Hat[] = [
   { id: 'lantern', name: 'Đèn đội đầu', xu: 0, need: { text: 'Gom 20 đốm lửa', ok: (f) => f.flames >= 20 } },
   { id: 'ace', name: 'Mũ phi công', xu: 0, need: { text: 'Hai huy chương vàng', ok: (f) => f.gold >= 2 } },
   { id: 'comet', name: 'Sao băng', xu: 0, need: { text: 'Mang ba ngôi sao về', ok: (f) => f.stars >= 3 } },
+  { id: 'beret', name: 'Mũ nồi', xu: 0, need: { text: 'Đủ 12 tấm trên tường ảnh', ok: (f) => f.snaps >= 12 } },
   { id: 'crown', name: 'Vương miện', xu: 0, need: { text: `Đủ ${FLAMES.length} đốm lửa`, ok: (f) => f.flames >= FLAMES.length } },
 ];
 export const hatById = (id: string): Hat | undefined => HATS.find((h) => h.id === id);
@@ -51,7 +54,8 @@ export function dress(g: Game, p: Player): void {
   p.hat = FREE_HATS.map((_, i) => FREE_HATS[(from + i) % FREE_HATS.length]).find((h) => !worn.has(h)) ?? hatOf(p.color);
 }
 
-export const facts = (g: Game): HatFacts => ({ flames: g.flames.size, gold: RACES.filter((r) => g.best[r.id]?.medal === 3).length, stars: g.stats.stars ?? 0, done: g.done });
+export const snapsIn = (found: readonly string[]): number => found.filter((f) => f.startsWith('snap_')).length;
+export const facts = (g: Game): HatFacts => ({ flames: g.flames.size, gold: RACES.filter((r) => g.best[r.id]?.medal === 3).length, stars: g.stats.stars ?? 0, snaps: snapsIn(g.found), done: g.done });
 
 /** Puts a hat on; one the town does not have yet is bought, or earned, first. */
 export function wear(g: Game, p: Player, id: string): string | void {

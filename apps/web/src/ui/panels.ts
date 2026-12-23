@@ -98,6 +98,12 @@ function kitRow(h: PanelHost, t: TownState, kit: readonly PartKind[]): HTMLEleme
 }
 
 let book: 'orders' | 'daily' | 'records' | 'finds' | 'album' = 'orders';
+let mark = '';
+/** Opens the book at a page of discoveries the next time it is shown. */
+export const turnTo = (page: string): void => {
+  book = 'finds';
+  mark = page;
+};
 export function ordersPanel(h: PanelHost): HTMLElement {
   const box = el('div.split.scroll');
   const tabs = el('div.tabs');
@@ -106,7 +112,13 @@ export function ordersPanel(h: PanelHost): HTMLElement {
     box.classList.toggle('wide', book === 'daily' || book === 'finds' || book === 'album');
     // News from the town does not close the picture somebody looks at.
     if (book === 'album') return void (box.firstElementChild?.className === 'album' || fill(box, albumBox(h.touch, () => draw(h.m.town!))));
-    if (book === 'finds') return fill(box, ...journalBox(t));
+    if (book === 'finds') {
+      fill(box, ...journalBox(t));
+      const page = mark && box.querySelector(`[data-page="${mark}"]`);
+      mark = '';
+      if (page) requestAnimationFrame(() => page.scrollIntoView({ block: 'start' }));
+      return;
+    }
     if (book === 'records') return fill(box, ...recordsBox(h, t));
     if (book === 'daily') return fill(box, ...dailyBox(h, t));
     const act = t.orders.filter((o) => !o.brief).map((o) => el('div.card',

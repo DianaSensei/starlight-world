@@ -17,6 +17,7 @@ import { markOf, Reach } from './reach';
 import { meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
 import { Wiring } from './wiring';
 import type { Frame } from '../view/hologram';
+import { wallTip } from '../view/wall';
 
 const headed = (yaw: number, pitch: number): Vec => v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
@@ -709,6 +710,7 @@ export class Hands {
     else if (hit.t === 'building') {
       if (hit.b.kind === 'board') this.tip = { title: 'Bảng đơn hàng', lines: [], keys: [['E', 'Xem đơn']] };
       else if (hit.b.kind === 'bench') this.tip = { title: 'Ghế đá', lines: ['Ngồi chờ tới sáng hoặc tối.'], keys: [['E', 'Ngồi chờ']] };
+      else if (hit.b.kind === 'photowall') this.tip = { ...wallTip(m.town ?? undefined, hit.at), keys: [['E', 'Xem sổ ảnh']] };
       else if (hit.b.kind === 'stall') this.tip = { title: 'Sạp vật liệu', lines: [], keys: [['E', 'Mua bán']] };
       else if (hit.b.kind === 'portal') this.tip = { title: 'Cổng Starlight Arcade', lines: ['Sang chơi các trò tiệc tùng.'], keys: [['E', 'Mở']] };
     } else if (hit.t === 'ground') {

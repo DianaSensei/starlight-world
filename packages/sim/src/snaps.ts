@@ -46,5 +46,5 @@ export function photo(g: Game, p: Player, of: readonly Snap[]): void {
   const at = p.body.translation();
   g.world.emit({ t: 'photo', at: v3(at.x, at.y + 0.3, at.z), who: p.id });
   g.discover('snap');
-  for (const k of new Set(of)) if (SNAPS[k](g, at, p)) g.discover(`snap_${k}`);
+  for (const k of new Set(of)) if (SNAPS[k](g, at, p) && g.discover(`snap_${k}`)) g.taken[`snap_${k}`] = p.name;
 }

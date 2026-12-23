@@ -5,6 +5,8 @@ import { v3, type Vec } from './math';
 import type { Player } from './players';
 import { SNAPS, type Snap } from './snaps';
 import { REEFS } from './terrain';
+import { loadGame, saveGame } from './save';
+import { wear } from './hats';
 import { makeWorld } from './testkit';
 
 const EVERYTHING = Object.keys(SNAPS) as Snap[];
@@ -78,4 +80,34 @@ test('however often the button is pressed, there is no flicker', async () => {
   }
   expect(flashes).toBeGreaterThan(4);
   expect(flashes).toBeLessThanOrEqual(7);
+});
+
+test('the wall keeps who took the first picture, through a save and in towns that are older than it', async () => {
+  const { g, shoot } = await out(17.6);
+  shoot(v3(-75, 4, 46), ['sunset']);
+  expect(g.taken).toEqual({ snap_sunset: 'Mai' });
+  const q = g.world.addPlayer(2, 'Tú', 2);
+  q.body.setTranslation(v3(-73, 4, 46), true);
+  g.found.push('snap_sunset');
+  g.command(2, { c: 'photo', of: ['sunset'] });
+  expect(g.taken.snap_sunset).toBe('Mai');
+  expect(g.state().taken).toEqual({ snap_sunset: 'Mai' });
+  const s = JSON.parse(JSON.stringify(saveGame(g))) as ReturnType<typeof saveGame>;
+  const b = await out(12);
+  loadGame(b.g, s);
+  expect(b.g.taken).toEqual({ snap_sunset: 'Mai' });
+  delete s.taken;
+  const c = await out(12);
+  loadGame(c.g, s);
+  expect(c.g.taken).toEqual({});
+  expect(c.g.found).toContain('snap_sunset');
+});
+
+test('whoever fills the wall gets the beret', async () => {
+  const { g, p } = await out(12);
+  g.found.push(...EVERYTHING.slice(1).map((k) => `snap_${k}`));
+  expect(wear(g, p, 'beret')).toContain('Mũ nồi');
+  g.found.push(`snap_${EVERYTHING[0]}`);
+  expect(wear(g, p, 'beret')).toBeUndefined();
+  expect(p.hat).toBe('beret');
 });
