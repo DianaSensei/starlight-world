@@ -1,6 +1,7 @@
 import type { Note, Vec, WorldEvent } from '@starlight/sim';
 import { ZIP } from '../view/pops';
 import { hall, Music, type Place } from './music';
+import { WaterSound, type Wash } from './water';
 
 const PENTA = [0, 2, 4, 7, 9];
 const HORN = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
@@ -17,6 +18,7 @@ export class Sound {
   private hum!: { g: GainNode; o: OscillatorNode; p: OscillatorNode };
   private rumble!: GainNode;
   private tune?: Music;
+  private water?: WaterSound;
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
   private right = { x: 1, z: 0 };
@@ -89,6 +91,7 @@ export class Sound {
     p.start();
     this.hum = { g, o, p };
     this.tune = new Music(c, this.music, this.noise);
+    this.water = new WaterSound(c, this.fx, this.noise);
     this.volume(this.levels.music, this.levels.sound);
   }
   volume(music: number, sound: number): void {
@@ -131,7 +134,7 @@ export class Sound {
   }
 
   /** `power`: how hard nearby machines work, 0..1. */
-  frame(o: { ear: Vec; yaw: number; place: Place; seaside: number; height: number; power: number; speed: number; night: number; fire: number; cold: number }): void {
+  frame(o: { ear: Vec; yaw: number; place: Place; seaside: number; height: number; power: number; speed: number; night: number; fire: number; cold: number; wash: Wash }): void {
     const c = this.ctx;
     this.ear = o.ear;
     this.right = { x: -Math.cos(o.yaw), z: Math.sin(o.yaw) };
@@ -144,6 +147,7 @@ export class Sound {
     this.hum.o.frequency.setTargetAtTime(46 + o.power * 90 + o.speed * 3, t, 0.15);
     this.hum.p.frequency.setTargetAtTime(92 + o.power * 182 + o.speed * 6, t, 0.15);
     this.life(t, o.place, o.night);
+    this.water!.frame(o.ear, this.right, o.wash);
     this.tune!.frame(o.place, o.night, o.speed);
   }
 

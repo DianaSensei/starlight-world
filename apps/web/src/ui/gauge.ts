@@ -9,7 +9,7 @@ const MOVERS: readonly PartKind[] = ['piston', 'hinge', 'rotor', 'clamp'];
 const CLOSE = 8;
 
 /** Wind over a machine: its speed, and the way it goes, radians to the right of the bow. */
-function breeze(m: Mirror, c: ConView, me: Vec): { speed: number; to: number } | null {
+export function breeze(m: Mirror, c: ConView, me: Vec): { speed: number; to: number } | null {
   const sail = c.parts.find((p) => p.kind === 'sail');
   const b = sail && c.bodies.get(sail.g);
   if (!b) return null;
@@ -18,7 +18,7 @@ function breeze(m: Mirror, c: ConView, me: Vec): { speed: number; to: number } |
   return { speed: w.speed, to: Math.atan2(w.z * f.x - w.x * f.z, w.x * f.x + w.z * f.z) };
 }
 /** Closer to the wind than this a sail only flaps, radians. */
-const IRONS = 2.45;
+export const IRONS = 2.45;
 
 /** What stops the driver, most pressing first. */
 function trouble(c: ConView, air: { to: number } | null, speed: number): string {
