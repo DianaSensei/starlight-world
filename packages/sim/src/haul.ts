@@ -69,7 +69,7 @@ export function haulShare(w: World, p: Player): number {
 }
 
 /** Stands on a part of that machine. */
-const aboard = (w: World, p: Player, con: number): boolean => p.floor !== null && [...(w.machines.get(con)?.bodies.values() ?? [])].some((b) => b.handle === p.floor);
+export const aboard = (w: World, p: Player, con: number): boolean => p.floor !== null && [...(w.machines.get(con)?.bodies.values() ?? [])].some((b) => b.handle === p.floor);
 /** What hands pull up presses back on the feet, and on whatever floats or rolls under them: nobody flies on their own strength. */
 function brace(w: World, p: Player, imp: Vec): void {
   const back = scale(imp, -1);

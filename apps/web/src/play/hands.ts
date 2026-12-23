@@ -12,7 +12,7 @@ import { flight, landing, snowy, type Landing } from './carry';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
 import { parked, pick, taken, type Hit } from './pick';
-import { pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
+import { adrift, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { markOf, Reach } from './reach';
 import { Wiring } from './wiring';
 import type { Frame } from '../view/hologram';
@@ -366,6 +366,7 @@ export class Hands {
     if (dive) this.tip.lines.push('Gắn xuống đáy, chìm dưới nước');
     if (hit.t === 'part' && hit.face === 3 && kind === 'foundation') this.tip.lines.push('Chống từ dưới lên');
     this.tellStrength(this.tip, s, kind === 'foundation' ? Infinity : WALKER);
+    if (c && !this.tip.warn) this.tip.warn = adrift(this.terrain, con ?? undefined, kind, [c], (q) => v3(p.x, p.y + (q.y - c.y) * CELL, p.z));
     if (hit.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);
   }
   /** Where the part under the reticle would stand: a pull starts from there. */
@@ -462,6 +463,7 @@ export class Hands {
       this.offer(this.tip, cost);
     } else if (n && row.why) this.tip.warn = row.why;
     else this.tellStrength(this.tip, s, cells.length > 1 ? Infinity : WALKER);
+    if (n && !this.tip.warn && (this.tip.warn = adrift(this.terrain, con, kind, laid.map((c) => ({ x: cmd.x + c.x, y: cmd.y + c.y, z: cmd.z + c.z })), (q) => world({ x: q.x - cmd.x, y: q.y - cmd.y, z: q.z - cmd.z })))) this.frame.look = 'warn';
     if (!n) return;
     this.cmd = cells.length === 1 ? cmd : { ...cmd, c: 'row', to: { x: cmd.x + to.x, y: cmd.y + to.y, z: cmd.z + to.z } };
   }

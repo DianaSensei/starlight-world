@@ -1,0 +1,152 @@
+import { expect, test } from 'vitest';
+import { Bot } from './bots';
+import { isAligned, type Construct } from './construct';
+import { drawLookout, ON_TOP, raiseLookout } from './lookout';
+import { v3 } from './math';
+import { analyse, WALKER } from './structure';
+
+const newest = (b: Bot): Construct => [...b.g.world.constructs.values()].at(-1)!;
+/** Wooden boards laid by dragging, level with both banks of the canal. */
+function boards(b: Bot, x0: number, x1: number, z0 = 79, z1 = 81, y = 6): Construct {
+  b.go(-38, 4, 40.25);
+  b.g.sandbox = true;
+  b.cmd({ c: 'row', kind: 'wood', con: 0, x: x0, y, z: z0, dir: 2, yaw: 0, paint: 0, to: { x: x1, y, z: z1 } });
+  b.g.sandbox = false;
+  return newest(b);
+}
+function walk(b: Bot, to: number, limit = 8): string[] {
+  const said: string[] = [];
+  b.me.input.mx = 1;
+  b.run(limit, () => {
+    for (const n of b.g.notes.splice(0)) said.push(n.text);
+    const p = b.me.body.translation();
+    return p.x > to || p.y < 0.5;
+  });
+  b.me.input.mx = 0;
+  b.run(1);
+  for (const n of b.g.notes.splice(0)) said.push(n.text);
+  return said;
+}
+
+test('boards that hang over the canal carry nobody until something holds them up', async () => {
+  const b = await Bot.at('bridge');
+  // From one bank only: it stays where it was put, and goes down with the first who walks on it.
+  const c = boards(b, -72, -58);
+  b.run(2);
+  expect(c.live).toBe(false);
+  b.go(-37.5, 5, 40.25);
+  const said = walk(b, -24);
+  expect(b.me.body.translation().y).toBeLessThan(0.5);
+  expect(said.join()).toContain('chưa có móng');
+  b.g.world.dispose();
+});
+
+test('boards that lie on both banks are a bridge, as weak as they are long', async () => {
+  const b = await Bot.at('bridge');
+  const c = boards(b, -70, -51);
+  b.go(-37.5, 5, 40.25);
+  const said = walk(b, -24);
+  expect(b.me.body.translation().x).toBeGreaterThan(-24.5);
+  expect(c.live).toBe(true);
+  expect(c.parts.length).toBe(60);
+  expect(said.join()).toContain('gác lên hai đầu');
+  // Five crates in the middle are too much for one layer of wood, foundation or not.
+  const w = b.g.world;
+  for (let i = 0; i < 5; i++) w.spawnItem('crate', v3(-30.6 + (i % 3) * 0.6, 4 + (i > 2 ? 0.6 : 0), 40.25));
+  b.run(3);
+  expect(newest(b).parts.length).toBeLessThan(60);
+  b.g.world.dispose();
+});
+
+test('boards that break as soon as they are let go are not called a bridge', async () => {
+  const b = await Bot.at('bridge');
+  const c = boards(b, -70, -51);
+  b.go(-34, 5, 40.25);
+  b.run(1);
+  expect(c.live).toBe(false);
+  for (let i = 0; i < 6; i++) b.g.world.spawnItem('crate', v3(-30.6 + (i % 3) * 0.6, 4 + (i > 2 ? 0.6 : 0), 40.25));
+  b.g.notes.splice(0);
+  b.run(3);
+  const said = b.g.notes.map((n) => n.text).join();
+  expect(c.live).toBe(true);
+  expect(c.parts.length).toBeLessThan(60);
+  expect(said).toContain('chỉ được giữ tạm');
+  expect(said).not.toContain('gác lên hai đầu');
+  b.g.world.dispose();
+});
+
+test('a machine held close above the ground can be stood on and loaded', async () => {
+  const b = await Bot.at('cart');
+  const c = b.stamp('cart', -62, 3, 44);
+  b.go(-61.5, 5, 44.2);
+  b.run(1.5);
+  expect(b.me.grounded).toBe(true);
+  for (const id of b.items().slice(0, 4)) b.load(id, v3(-61.6 + Math.random() * 0.01, 4.6, 44.2));
+  b.run(1.5);
+  expect(c.live).toBe(false);
+  b.g.world.dispose();
+});
+
+test('whoever stands on a floating raft builds on without lifting it out of the water', async () => {
+  const b = await Bot.at('boat');
+  const w = b.g.world;
+  b.go(49, 2, 50);
+  b.cmd({ c: 'row', kind: 'float', con: 0, x: 104, y: 0, z: 98, dir: 2, yaw: 0, paint: 0, to: { x: 110, y: 0, z: 102 } });
+  const c = newest(b);
+  b.go(53.5, 1.6, 50.2);
+  b.run(3);
+  // Nothing holds a raft up over deep water but the water itself.
+  expect(c.live).toBe(true);
+  expect(b.me.grounded).toBe(true);
+  const y = w.machines.get(c.id)!.posOf(c.parts[0]).y;
+  const p = c.parts.find((q) => q.x === c.parts[0].x + 1 && q.z === c.parts[0].z + 1)!;
+  b.cmd({ c: 'place', kind: 'wood', con: c.id, x: p.x, y: p.y + 1, z: p.z, dir: 2, yaw: 0, paint: 0, on: p.id });
+  let up = -9;
+  b.run(1, () => void (up = Math.max(up, w.machines.get(c.id)!.posOf(c.parts[0]).y)));
+  expect(c.live).toBe(true);
+  expect(up - y).toBeLessThan(0.1);
+  w.dispose();
+});
+
+test('boards that settled a little go back into the grid, so a foundation still joins them', async () => {
+  const b = await Bot.at('bridge');
+  const c = boards(b, -90, -80, 90, 93, 7);
+  b.go(-42.5, 5.5, 45.6);
+  b.cmd({ c: 'live', con: c.id, on: true });
+  b.run(1.5);
+  b.go(-42.5, 4, 49);
+  b.cmd({ c: 'live', con: c.id, on: false });
+  expect(isAligned(c)).toBe(true);
+  for (const k of ['x', 'z'] as const) expect(Math.abs(c.pos[k] * 2 - 0.5 - Math.round(c.pos[k] * 2 - 0.5))).toBeLessThan(1e-6);
+  const p = c.parts[0];
+  b.cmd({ c: 'place', kind: 'foundation', con: c.id, x: p.x - 1, y: p.y, z: p.z, dir: 2, yaw: 0, paint: 0, on: p.id });
+  expect(b.g.world.machines.get(c.id)!.anchored).toBe(true);
+  b.g.world.dispose();
+});
+
+test('the lookout stands, can be climbed, and an open lantern carries its crate into the ring', async () => {
+  const { con } = drawLookout();
+  for (const p of con.parts) if (p.y >= 10 && p.y <= 11) for (const v of analyse(con.parts, new Map([[p.id, WALKER * 2]])).ratio.values()) expect(v).toBeLessThan(1);
+  const b = await Bot.at('first');
+  raiseLookout(b.g);
+  const crate = b.items()[1];
+  b.g.world.itemBody(crate)!.setTranslation(ON_TOP, true);
+  b.go(ON_TOP.x + 0.35, 4, 39);
+  b.me.input.mz = -1;
+  b.run(8, () => b.me.body.translation().z < ON_TOP.z + 0.6);
+  b.me.input.mz = 0;
+  b.run(0.3);
+  expect(b.me.body.translation().y).toBeGreaterThan(8.4);
+  b.cmd({ c: 'grab', item: crate });
+  Object.assign(b.me.input, { mx: -1, yaw: -Math.PI / 2 });
+  b.run(0.3);
+  b.me.input.jump = true;
+  b.run(0.05);
+  b.me.input.jump = false;
+  b.run(0.25);
+  b.me.input.jump = true;
+  b.run(5, (t) => t > 0.5 && b.me.grounded);
+  const p = b.me.body.translation();
+  expect(Math.hypot(p.x + 60, p.z - 32)).toBeLessThan(2.5);
+  b.g.world.dispose();
+}, 20000);

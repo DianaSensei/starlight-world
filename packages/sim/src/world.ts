@@ -13,7 +13,8 @@ import { stepCarry } from './carry';
 import { stepHaul } from './haul';
 import { upkeep } from './upkeep';
 import { spawnPlayer, stepPlayer, type Player } from './players';
-import { analyse, hangingFrom, type Stress } from './structure';
+import { counts, follow, heldPose, measure, newWorn, rests, stepBreaks, stepHolds } from './strain';
+import type { Stress } from './structure';
 import { hourAt, PADS, resourceNodes, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
 import { airTemp, CALM, climateAt, type Climate, type SkyWish } from './weather';
 
@@ -66,8 +67,15 @@ export class World {
   private readonly slabs = new Map<number, Machine>();
   readonly owner = new Map<number, number>();
   /** Pressing force per collider, N, smoothed. */
-  private readonly press = new Map<number, number>();
+  readonly press = new Map<number, number>();
   private readonly now = new Map<number, number>();
+  /** Machines without a foundation that weight on them matters to, and what rests on their parts, N, smoothed. */
+  readonly bare = new Set<number>();
+  readonly bear = new Map<number, number>();
+  private readonly atop = new Map<number, number>();
+  readonly worn = newWorn();
+  /** A floor that was only held gave way under these beans, and fell or came to lie on something. */
+  onLoose: (who: readonly number[], fell: boolean) => void = () => {};
   private radioOn = new Set<number>();
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
@@ -165,6 +173,7 @@ export class World {
       for (const h of old.partOf.keys()) {
         this.owner.delete(h);
         this.press.delete(h);
+        this.bear.delete(h);
       }
       old.dispose();
       this.machines.delete(c.id);
@@ -172,6 +181,7 @@ export class World {
     if (!c.parts.length) {
       this.constructs.delete(c.id);
       this.stress.delete(c.id);
+      this.bare.delete(c.id);
       this.gone.add(c.id);
       return;
     }
@@ -199,7 +209,10 @@ export class World {
     }
     for (const p of c.parts) if (p.kind === 'icebox' && !this.boxes.has(`${c.id}:${p.id}`)) this.boxes.set(`${c.id}:${p.id}`, { temp: this.tempAt(m.posOf(p)) });
     this.dirty.add(c.id);
-    this.measure(c.id);
+    if (counts(c)) this.bare.add(c.id);
+    else this.bare.delete(c.id);
+    if (m.anchored) measure(this, c.id);
+    else this.stress.delete(c.id);
   }
 
   removeConstruct(id: number): void {
@@ -214,7 +227,7 @@ export class World {
     const m = this.machines.get(c.id);
     if (!m || c.live === live) return;
     if (!live) {
-      const pose = m.heldPose((x, y, z) => Math.max(-0.35, this.terrain.ground(x, y, z)));
+      const pose = heldPose(m, (x, y, z) => Math.max(-0.35, this.terrain.ground(x, y, z)));
       c.pos = pose.p;
       c.rot = pose.q;
       delete c.poses;
@@ -284,65 +297,6 @@ export class World {
     this.rebuild(c);
   }
 
-  private measure(id: number): void {
-    const c = this.constructs.get(id);
-    const m = this.machines.get(id);
-    if (!c || !m || !m.anchored) {
-      this.stress.delete(id);
-      return;
-    }
-    const load = new Map<number, number>();
-    for (const [h, p] of m.partOf) {
-      const f = this.press.get(h);
-      if (f) load.set(p.id, f / 9.81);
-    }
-    // Moving parts hang their weight on the joint that carries them.
-    for (const j of m.joints) if (!j.a.isDynamic()) load.set(j.part.id, (load.get(j.part.id) ?? 0) + j.b.mass());
-    const ratio = new Map<number, number>();
-    const parent = new Map<number, number>();
-    const base = new Set(c.parts.filter((p) => p.kind === 'foundation').map((p) => p.g));
-    for (const g of base) {
-      const s = analyse(c.parts.filter((p) => p.g === g), load);
-      for (const [k, v] of s.ratio) ratio.set(k, v);
-      for (const [k, v] of s.parent) parent.set(k, v);
-    }
-    this.stress.set(id, { ratio, parent });
-  }
-
-  private checkBreaks(): void {
-    for (const [id, m] of [...this.machines]) {
-      if (!m.anchored) continue;
-      let loaded = false;
-      for (const h of m.partOf.keys()) if ((this.press.get(h) ?? 0) > 20) loaded = true;
-      const s0 = this.stress.get(id);
-      if (!loaded && s0 && !this.wasLoaded.has(id)) continue;
-      if (loaded) this.wasLoaded.add(id);
-      else this.wasLoaded.delete(id);
-      this.measure(id);
-      const s = this.stress.get(id)!;
-      let worst = 0;
-      let top = 1;
-      for (const [p, r] of s.ratio) if (r > top && r < 9) {
-        top = r;
-        worst = p;
-      }
-      if (!worst) continue;
-      const strain = (this.strain.get(id) ?? 0) + 1;
-      // A short spike is not enough: the joint must stay overloaded for about a quarter of a second.
-      if (strain < 2 && top < 3) {
-        this.strain.set(id, strain);
-        continue;
-      }
-      this.strain.delete(id);
-      const c = this.constructs.get(id)!;
-      const fall = hangingFrom(worst, s, c.parts.filter((p) => m.byId.get(worst)!.g === p.g));
-      this.emit({ t: 'break', at: m.posOf(m.byId.get(worst)!), n: fall.size, c: id });
-      this.sever(c, fall);
-    }
-  }
-  private readonly wasLoaded = new Set<number>();
-  private readonly strain = new Map<number, number>();
-
   private driver(c: number, p: number): Controls | null {
     for (const pl of this.players.values()) if (pl.seat?.c === c && pl.seat.p === p) return pl.input.drive;
     return null;
@@ -373,6 +327,7 @@ export class World {
   }
   addWeight(handle: number, kg: number): void {
     this.now.set(handle, (this.now.get(handle) ?? 0) + kg * 9.81);
+    if (this.bare.has(this.owner.get(handle) ?? -1)) this.atop.set(handle, (this.atop.get(handle) ?? 0) + kg * 9.81);
   }
 
   private onMachineEvent(e: MachineEvent): void {
@@ -688,6 +643,7 @@ export class World {
     this.radioOn = radio;
     for (const m of [...this.machines.values()]) m.step(DT);
     this.now.clear();
+    this.atop.clear();
     for (const p of this.players.values()) {
       stepBody(this, p, DT);
       stepPlayer(this, p, DT);
@@ -698,7 +654,8 @@ export class World {
     this.contacts();
     if (this.tick % 6 === 0) clamps(this);
     drills(this, DT);
-    if (this.tick % 12 === 0) this.checkBreaks();
+    if (this.tick % 12 === 0) stepBreaks(this);
+    if (this.tick % 6 === 3) stepHolds(this);
     if (this.tick % 15 === 0) this.heat(DT * 15);
     if (this.tick % 30 === 0) upkeep(this);
   }
@@ -721,16 +678,13 @@ export class World {
       now.set(a, (now.get(a) ?? 0) + f);
       now.set(b, (now.get(b) ?? 0) + f);
       pairs.push([a, b]);
+      const low = this.bare.size ? rests(this, a, b) : undefined;
+      if (low !== undefined) this.atop.set(low, (this.atop.get(low) ?? 0) + Math.abs(e.totalForce().y));
     });
-    for (const [h, f] of this.press) {
-      const n = now.get(h) ?? 0;
-      const k = f + (n - f) * 0.16;
-      if (k < 1) this.press.delete(h);
-      else this.press.set(h, k);
-    }
+    follow(this.press, now);
+    follow(this.bear, this.atop);
     const crushed = new Map<number, Set<number>>();
     for (const [h, f] of now) {
-      if (!this.press.has(h)) this.press.set(h, f * 0.16);
       const p = this.partAt(h);
       if (p) {
         const m = this.machines.get(this.owner.get(h)!)!;

@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { calendarDay, DT, enrol, Game, idleInput, KEEPER, type FxId, type Machine, type SaveData } from '@starlight/sim';
+import { calendarDay, dress, DT, enrol, Game, idleInput, KEEPER, raiseLookout, type FxId, type Machine, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type ServerMsg, type Snap } from './protocol';
 
 export interface Peer {
@@ -36,6 +36,7 @@ export class Host {
   constructor(R: typeof RAPIER, private readonly every: number, private readonly online: boolean, save?: SaveData) {
     this.game = new Game(R);
     if (save) this.game.load(save);
+    else raiseLookout(this.game);
     this.game.setDay(calendarDay(Date.now()));
   }
 
@@ -45,7 +46,9 @@ export class Host {
     if (this.peers.size >= MAX_PLAYERS) return `Phố này đã đủ ${MAX_PLAYERS} đậu.`;
     const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0, body: '|0', run: '' };
     this.peers.set(peer.id, peer);
-    enrol(this.game, this.game.world.addPlayer(peer.id, name, color), mark);
+    const bean = this.game.world.addPlayer(peer.id, name, color);
+    enrol(this.game, bean, mark);
+    dress(this.game, bean);
     send({ t: 'welcome', you: peer.id, protocol: PROTOCOL, online: this.online });
     for (const id of this.game.world.constructs.keys()) send(this.conMsg(id));
     send(this.itemsMsg());

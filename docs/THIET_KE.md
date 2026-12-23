@@ -24,6 +24,8 @@ Nhận đơn → nghĩ cách → xây, thử, gãy, sửa → giao → nhận Xu
 | 4 | Trứng lên trời, Chuyến xe không người | Bay, tự động hoá |
 | 5 | Thắp Đèn Lớn | Tải 135 kg lên độ cao 46 m |
 
+**Đơn đầu tay** dạy cách đi lại, không chỉ ôm và đặt. Thùng thứ nhất ở kho, thùng thứ hai nằm trên chòi gác cao 5 m bên bờ kênh (`lookout.ts`): leo thang lên, thấy cả đảo, ôm thùng nhảy ra rồi giữ Space là bay về tới vòng giao hàng. Chòi dựng hoàn toàn bằng linh kiện trong game nên tháo, sửa, học theo được. Chỉ phố mới lập mới có chòi. Phố đã lưu từ trước mà chưa xong đơn này thì thùng thứ hai nằm dưới đất ngay chỗ đó.
+
 **Cảnh kết** (`play/finale.ts`): Đèn Lớn sáng thì máy quay lượn một vòng quanh đèn rồi lùi lên cao nhìn ra cả quần đảo sáng đèn dưới pháo hoa, 13 giây, bấm phím bất kỳ là bỏ qua. Ai đang ở xa hơn 60 m thì không bị cướp máy quay, vì có thể họ đang lái.
 
 Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng tạo, bản vẽ chia sẻ.
@@ -55,7 +57,7 @@ Ba thứ để lúc nào quần đảo cũng có việc chơi ngoài chở hàng
 | Đường lên Đảo Mây | Cột khí nóng núi lửa rồi thả đèn lồng | 44; 50; 65 |
 
 - **Sao rơi**: mỗi đêm một ngôi, trong khoảng 20 tới 22 giờ 36, rớt xuống một đảo bất kỳ, nặng 22 kg, nóng 900 °C. Mang về gốc đa Chợ Đêm trước 6 giờ sáng được 120 Xu, còn trên 300 °C thêm 80 Xu. Ôm vật trên 120 °C thì nóng dần rồi phải buông; trà đá chịu được. Rơi xuống biển thì nguội nhanh.
-- **Mũ**: 18 chiếc, mua bằng Xu hoặc nhận khi xong thử thách (đốm lửa, huy chương vàng, sao). Chỉ để đẹp, cả phố dùng chung.
+- **Mũ**: 18 chiếc, mua bằng Xu hoặc nhận khi xong thử thách (đốm lửa, huy chương vàng, sao). Chỉ để đẹp, cả phố dùng chung. Đậu mới tới được phát một chiếc miễn phí mà chưa ai trong phố đội, để nhìn sau lưng vẫn nhận ra nhau.
 - **Pháo hoa Chợ Đêm**: 20 giờ tới 20 giờ 45 mỗi tối, chỉ để ngắm.
 
 ## Đề hôm nay
@@ -100,6 +102,15 @@ Gà, vịt, heo là hàng hoá có ý muốn riêng (`critters.ts`): ôm, ném, 
 - **Vui chơi**: đệm nhún, đèn lồng, loa, ống pháo hoa.
 
 Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ bền từng mối nối (bấm T để soi). Không móng thì thả ra là một cái máy có vật lý thật (bấm F).
+
+### Đồ không có móng
+
+Luật nằm ở `strain.ts`. Máy đang ráp được giữ yên giữa không trung cho dễ làm, nhưng không ai đi nhờ được chỗ giữ đó:
+
+- Giữ tạm là như có cọc chống dài 1 m ở dưới. Chỗ nào bên dưới 1 m không có gì thì không đỡ được người hay hàng: đứng lên chừng nửa giây là cả món được thả ra.
+- **Ván gác** (chỉ gồm khối, không bánh, phao hay khớp): nằm lên hai bờ thì đi qua được, và gãy đúng như dầm thật khi quá tải. Game báo rõ là sàn đang nằm gác hay đã rơi, và vì sao.
+- Kéo sàn ra chỗ trống khi chưa có móng thì khung chuyển vàng, ghi "chưa có móng".
+- Ván thả ra nằm gần thẳng thì khi giữ lại tự khớp vào lưới, nên vẫn nối móng vào được.
 
 ### Gió, buồm và luồng quạt
 

@@ -1,6 +1,8 @@
 import { cargoDef, isCritter, type CargoKind } from './cargo';
 import type { Brief } from './daily';
+import { ON_TOP } from './lookout';
 import type { Bag } from './materials';
+import type { Vec } from './math';
 import type { PartKind } from './parts';
 import type { PresetId } from './presets';
 import { DEPOTS, PLACE_NAMES, ZONES } from './town';
@@ -15,6 +17,8 @@ export interface OrderDef {
   tip: string;
   kind: OrderKind;
   cargo?: { kind: CargoKind; n: number }[];
+  /** Places for some of the goods, in their order, when they are not at the depot. */
+  spots?: readonly (Vec | null)[];
   from?: string;
   to: string;
   /** No bean may be near the goods when they arrive. */
@@ -37,7 +41,7 @@ export interface OrderDef {
 
 /** The story: each finished order lights a part of the islands. */
 export const STORY: readonly OrderDef[] = [
-  { id: 'first', title: 'Chuyến đầu tay', who: 'Bác Mộc', text: 'Đèn cả quần đảo tắt từ sau trận bão. Muốn thắp lại thì hàng phải đi được đã. Ôm giúp bác hai thùng gỗ này sang bàn bên kia sân.', tip: 'Nhìn vào thùng gỗ rồi bấm E để ôm, bấm E lần nữa để đặt xuống vòng sáng.', kind: 'deliver', cargo: [{ kind: 'crate', n: 2 }], from: 'home', to: 'bench', xu: 60, level: 1 },
+  { id: 'first', title: 'Chuyến đầu tay', who: 'Bác Mộc', text: 'Đèn cả quần đảo tắt từ sau trận bão. Muốn thắp lại thì hàng phải đi được đã. Ôm giúp bác hai thùng gỗ về bàn cuối sân: một thùng ở kho, một thùng bác để quên trên chòi gác.', tip: 'Nhìn vào thùng gỗ rồi bấm E để ôm, bấm E lần nữa để đặt xuống vòng sáng. Thùng trên chòi thì khỏi vác xuống thang: ôm nó nhảy ra, giữ phím nhảy là mở đèn lồng bay về.', kind: 'deliver', cargo: [{ kind: 'crate', n: 2 }], spots: [null, ON_TOP], from: 'home', to: 'bench', xu: 60, level: 1 },
   { id: 'bridge', title: 'Bắc lại cây cầu', who: 'Bác Mộc', text: 'Bão cuốn mất cầu sang Chợ Đêm. Kênh rộng 6 m. Xây kiểu gì cũng được, miễn hai thùng hàng sang tới nơi.', tip: 'Mỗi bờ một móng đá, rồi kéo khối gỗ từ móng này sang móng kia. Chữ vàng báo sắp gãy thì cầm móng ngắm vào giữa sàn để chống từ dưới lên, hoặc làm dầm dày hơn: dày gấp đôi thì khoẻ gấp bốn.', kind: 'deliver', cargo: [{ kind: 'crate', n: 2 }], from: 'home', to: 'market', xu: 140, gift: { wood: 80, stone: 24 }, kit: ['foundation', 'wood'], level: 1, after: 'first' },
   { id: 'cart', title: 'Tám thùng một chuyến', who: 'Cô Sen', text: 'Chợ mở lại rồi! Cô cần tám thùng hàng. Ôm từng thùng thì tới sáng, cháu ráp cái xe đi.', tip: 'Bản vẽ Xe thồ nằm trong mục Bản vẽ. Xe rộng 3,5 m nên cầu phải rộng chừng 4 m: kéo thêm sàn bên cạnh, thêm móng chống bên dưới. Muốn tự ráp thì nối dây ghế lái tới bánh mô-tơ (bấm X), có pin là chạy.', kind: 'deliver', cargo: [{ kind: 'crate', n: 8 }], from: 'home', to: 'market', xu: 260, kit: ['wood', 'motor', 'seat', 'battery'], level: 1, after: 'bridge' },
 

@@ -15,14 +15,15 @@ export interface Stress {
  * Bending analysis of one rigid body that stands on foundations. Every part finds the shortest way to a foundation;
  * weights and live loads add up along that tree, and each sideways joint carries the bending moment of what hangs on it.
  * Joints stacked on top of each other work as one deeper beam, whose strength grows with the square of its depth.
+ * `stands`: parts that lie on something, for a body without foundations.
  */
-export function analyse(parts: readonly Part[], load?: ReadonlyMap<number, number>): Stress {
+export function analyse(parts: readonly Part[], load?: ReadonlyMap<number, number>, stands?: ReadonlySet<number>): Stress {
   const at = new Map(parts.map((p) => [cellKey(p.x, p.y, p.z), p]));
   const cost = new Map<Part, number>();
   const parent = new Map<Part, Part>();
   const heap: Part[] = [];
   for (const p of parts) {
-    if (p.kind !== 'foundation') continue;
+    if (p.kind !== 'foundation' && !stands?.has(p.id)) continue;
     cost.set(p, 0);
     heap.push(p);
   }

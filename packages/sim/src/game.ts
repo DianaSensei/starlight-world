@@ -34,6 +34,7 @@ import { CRAGS, cragAt, cragR } from './crags';
 import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
+import { looseNote } from './strain';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepStar, type Star } from './star';
 import { ping, stepMates, visit } from './mates';
@@ -205,6 +206,7 @@ export class Game {
     for (const c of CRAGS) this.world.addStone(cragAt(c), cragR(c));
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
     this.world.onToss = (p, by, m) => record(this, p, by, m);
+    this.world.onLoose = (who, fell) => who.forEach((id) => this.note(id, fell ? 'bad' : 'info', looseNote(fell)));
     this.fillOffers();
     settleHerd(this);
   }
@@ -632,7 +634,7 @@ export class Game {
           continue;
         }
         const col = i % 9;
-        const at = v3(d.x + ((col % 3) - 1) * 0.75, d.y + 0.4 + Math.floor(i / 9) * 0.6, d.z + (Math.floor(col / 3) - 1) * 0.75);
+        const at = a.def.spots?.[a.done + a.items.length] ?? v3(d.x + ((col % 3) - 1) * 0.75, d.y + 0.4 + Math.floor(i / 9) * 0.6, d.z + (Math.floor(col / 3) - 1) * 0.75);
         a.items.push(this.world.spawnItem(kind, at, 1).id);
         i++;
       }

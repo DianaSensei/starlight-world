@@ -1,5 +1,5 @@
 import type { ConView } from '@starlight/net';
-import { bridgeDeck, cartOver, CELL, clamp, DIRS, isJoint, isWheel, qConj, rotate, ROW_MAX, ROW_SPAN, spare, sub, WALKER, weakSpot, type Cell, type Command, type Part, type PartKind, type Quat, type Vec } from '@starlight/sim';
+import { bridgeDeck, cartOver, CELL, cellKey, clamp, DIRS, isJoint, isPlank, isWheel, PROP, qConj, rotate, ROW_MAX, ROW_SPAN, spare, sub, WALKER, weakSpot, type Cell, type Command, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
 
 export type PlaceCmd = Extract<Command, { c: 'place' }>;
 /** The button went down on one cell; until it is let go, the reticle spans a row, a floor or a wall from there. */
@@ -120,4 +120,26 @@ export function pierSpot(c: ConView, others: Iterable<ConView>, on: Part): Cell 
   const parts = frameWith(c, others, []);
   const deck = bridgeDeck(parts, on.y);
   return deck && weakSpot(parts, deck, looksFor(parts));
+}
+
+/**
+ * What to say about new blocks that hang over nothing on a frame without a foundation: they stay where they are put only until
+ * somebody walks on them. `at` gives the place of a cell in the world.
+ */
+export function adrift(terrain: Terrain, c: ConView | undefined, kind: PartKind, cells: readonly Cell[], at: (c: Cell) => Vec): string | undefined {
+  if (kind === 'foundation' || c?.anchored || !isPlank([{ kind }, ...(c?.parts ?? [])])) return undefined;
+  const mine = new Set(cells.map((q) => cellKey(q.x, q.y, q.z)));
+  let wet = false;
+  let n = 0;
+  for (const q of cells) {
+    let { y } = q;
+    while (mine.has(cellKey(q.x, y - 1, q.z)) || c?.cells.get(q.x, y - 1, q.z)) y--;
+    const p = at({ ...q, y });
+    const floor = terrain.ground(p.x, p.y, p.z);
+    if (p.y - CELL / 2 - floor <= PROP) continue;
+    n++;
+    wet ||= floor < -0.3;
+  }
+  if (!n) return undefined;
+  return wet ? 'Dưới là nước mà chưa có móng hay phao: ai bước ra là rơi. Làm cầu thì đặt móng đá trước, làm thuyền thì gắn phao.' : 'Chưa có móng: ai bước ra đây là sàn rơi. Đặt móng đá trước rồi kéo sàn từ móng ra.';
 }
