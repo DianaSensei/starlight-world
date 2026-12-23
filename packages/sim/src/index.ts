@@ -34,4 +34,5 @@ export * from './orders';
 export * from './daily';
 export * from './blueprint';
 export * from './game';
+export * from './deeds';
 export * from './save';

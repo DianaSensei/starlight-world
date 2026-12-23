@@ -50,15 +50,15 @@ export class Rooms {
     }
   }
 
-  join(code: string, send: (m: ServerMsg) => void, name: string, color: number): { room: Room; peer: Peer } | string {
+  join(code: string, send: (m: ServerMsg) => void, name: string, color: number, mark: string): { room: Room; peer: Peer } | string {
     let room = this.open.get(code);
     if (!room) {
       if (this.open.size >= this.max) return 'Máy chủ đang đủ phố, thử lại sau nhé.';
       room = { code, host: new Host(this.R, EVERY, true, this.read(code)), sinceSave: 0, empty: 0 };
       this.open.set(code, room);
     }
-    const peer = room.host.join(send, name, color);
-    return peer ? { room, peer } : 'Phố này đã đủ người.';
+    const peer = room.host.join(send, name, color, mark);
+    return typeof peer === 'string' ? peer : { room, peer };
   }
 
   advance(dt: number): void {

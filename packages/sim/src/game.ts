@@ -18,6 +18,7 @@ import { bagText, has, lack, MATS, priceOf, put, type Bag, type MatId } from './
 import { add, dist, makeRng, scale, v3, type Vec } from './math';
 import { MAX_LEVEL, randomOrder, STORY, type OrderDef } from './orders';
 import { PAINTS, partDef, PARTS, type PartKind } from './parts';
+import { guarded, KEEPER, setLaw, setPal, type Deeds } from './deeds';
 import { lift, putDown, record, treat } from './friends';
 import type { Player } from './players';
 import { DAY_SECONDS, hourAt, sunlight } from './terrain';
@@ -74,6 +75,9 @@ export type Command =
   | { c: 'emote'; e: number }
   | { c: 'hat'; hat: string }
   | { c: 'sandbox'; on: boolean }
+  /** Shared towns: who may change what. `who` is a number in the deeds. */
+  | { c: 'law'; own: boolean }
+  | { c: 'pal'; who: number; on: boolean }
   | { c: 'unstick' };
 
 export interface ActiveOrder {
@@ -99,6 +103,7 @@ export interface TownState {
   offers: OrderDef[];
   today: Today;
   sandbox: boolean;
+  deeds: Deeds;
   flames: number[];
   best: Record<string, Best>;
   hats: string[];
@@ -126,6 +131,9 @@ export class Game {
   active: ActiveOrder[] = [];
   offers: OrderDef[] = [];
   sandbox = false;
+  deeds: Deeds = { folk: [], own: false };
+  /** Secret marks of the folk, in the same order. They never leave the host. */
+  marks: string[] = [];
   stats: TownState['stats'] = { delivered: 0, placed: 0, earned: 0 };
   notes: Note[] = [];
   /** Raised whenever the town state changed. */
@@ -201,7 +209,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], stats: { ...this.stats },
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], stats: { ...this.stats },
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -228,6 +236,8 @@ export class Game {
     const con = 'con' in cmd ? w.constructs.get(cmd.con) : undefined;
     const m = con && w.machines.get(con.id);
     const part = m && 'part' in cmd ? m.byId.get(cmd.part) : undefined;
+    const no = con && guarded(this, pl, cmd.c, con.owner);
+    if (no) return no;
     switch (cmd.c) {
       case 'place':
         return lay(this, pl, cmd, con, place);
@@ -416,7 +426,12 @@ export class Game {
         pl.emote = cmd.e & 7;
         pl.emoteAt = w.time;
         return;
+      case 'law':
+        return setLaw(this, pl, cmd.own);
+      case 'pal':
+        return setPal(this, pl, cmd.who, cmd.on);
       case 'sandbox':
+        if (this.deeds.own && pl.folk !== KEEPER) return 'Chỉ chủ phố bật, tắt được.';
         this.sandbox = cmd.on;
         this.fillOffers();
         this.changed = true;

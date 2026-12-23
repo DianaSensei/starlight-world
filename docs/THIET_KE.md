@@ -192,6 +192,16 @@ Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đ
 
 Luật nằm ở `packages/sim/src/friends.ts`.
 
+### Phố của ai
+
+- Đậu đầu tiên vào một mã phố là **chủ phố**. Trình duyệt giữ một khoá bí mật nên lần sau vào lại vẫn đúng là mình; tệp lưu của phòng chỉ giữ dấu băm của khoá, và không bao giờ gửi cho người khác.
+- Mỗi công trình nhớ ai làm ra nó, còn nguyên sau khi máy chủ khởi động lại.
+- Chủ phố chọn một trong hai luật ở nút Dừng: **Ai cũng sửa** (mặc định, hợp với nhóm bạn) hoặc **Đồ ai nấy sửa**. Ở luật thứ hai chỉ người làm, người được họ cho phép và chủ phố mới xây thêm, tháo, nối dây, sơn, giữ hay thả máy được. Lái xe, chất hàng, bấm nút vẫn dùng chung.
+- Xây sát đồ của người khác thì thành công trình riêng, hai bên không dính vào nhau.
+- Chủ phố mời ra được một đậu, 10 phút sau đậu đó mới vào lại được.
+
+Luật nằm ở `packages/sim/src/deeds.ts`.
+
 ## Buôn bán: quầy hàng của người chơi
 
 Bán thẳng ở sạp chỉ được 50% giá. Muốn lời thì tự mở **quầy hàng**: xây ở đâu cũng được, gắn lên xe thì thành xe bán rong (có sẵn bản vẽ).
@@ -264,5 +274,5 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 
 - Chơi thử trên điện thoại thật. Cảm ứng mới chỉ kiểm bằng trình giả lập.
 - Tài khoản và nối Credit, quota, shop, auction.
-- Quyền trong phòng chung: ai vào phòng cũng xây và tháo được. Mã phòng nên chỉ đưa cho bạn bè.
+- Tài khoản thật cho phòng chung: khoá nằm trong trình duyệt, xoá dữ liệu trang là mất quyền chủ phố. Xu và nguyên liệu của phố vẫn là của chung, ai trong phòng cũng tiêu được.
 - Máy chủ công khai. Hiện chỉ chạy trên máy phát triển.

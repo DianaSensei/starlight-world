@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { calendarDay, DT, Game, idleInput, type FxId, type Machine, type SaveData } from '@starlight/sim';
+import { calendarDay, DT, enrol, Game, idleInput, KEEPER, type FxId, type Machine, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type ServerMsg, type Snap } from './protocol';
 
 export interface Peer {
@@ -13,6 +13,8 @@ export interface Peer {
   run: string;
 }
 export const MAX_PLAYERS = 8;
+/** How long somebody shown out has to wait, ms. */
+const BAR_MS = 10 * 60_000;
 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 const r4 = (v: number): number => Math.round(v * 10000) / 10000;
@@ -25,6 +27,11 @@ export class Host {
   private nextPeer = 1;
   private frame = 0;
 
+  /** Players shown out by the keeper, by mark, and when they may come back, ms. */
+  private readonly barred = new Map<string, number>();
+  /** Called when the keeper shows somebody out; whoever holds the line must cut it. */
+  onOut: (id: number) => void = () => {};
+
   /** `every`: world steps between two snapshots. */
   constructor(R: typeof RAPIER, private readonly every: number, private readonly online: boolean, save?: SaveData) {
     this.game = new Game(R);
@@ -32,14 +39,13 @@ export class Host {
     this.game.setDay(calendarDay(Date.now()));
   }
 
-  join(send: (m: ServerMsg) => void, name: string, color: number): Peer | null {
-    if (this.peers.size >= MAX_PLAYERS) {
-      send({ t: 'full', why: `Phố này đã đủ ${MAX_PLAYERS} đậu.` });
-      return null;
-    }
+  /** `mark`: tells a returning bean from a new one; empty for a guest. Resolves to the reason when there is no way in. */
+  join(send: (m: ServerMsg) => void, name: string, color: number, mark = ''): Peer | string {
+    if (mark && (this.barred.get(mark) ?? 0) > Date.now()) return 'Chủ phố đã mời bạn ra. Lát nữa hãy quay lại.';
+    if (this.peers.size >= MAX_PLAYERS) return `Phố này đã đủ ${MAX_PLAYERS} đậu.`;
     const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0, body: '|0', run: '' };
     this.peers.set(peer.id, peer);
-    this.game.world.addPlayer(peer.id, name, color);
+    enrol(this.game, this.game.world.addPlayer(peer.id, name, color), mark);
     send({ t: 'welcome', you: peer.id, protocol: PROTOCOL, online: this.online });
     for (const id of this.game.world.constructs.keys()) send(this.conMsg(id));
     send(this.itemsMsg());
@@ -54,7 +60,7 @@ export class Host {
     this.who();
   }
   private who(): void {
-    this.cast({ t: 'who', players: [...this.game.world.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, hat: p.hat })) });
+    this.cast({ t: 'who', players: [...this.game.world.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, hat: p.hat, folk: p.folk })) });
   }
   private cast(m: ServerMsg): void {
     for (const p of this.peers.values()) p.send(m);
@@ -76,8 +82,17 @@ export class Host {
     else if (m.t === 'hello') {
       pl.name = m.name;
       pl.color = m.color;
+      if (pl.folk) this.game.deeds.folk[pl.folk - 1].name = m.name;
       this.who();
     }
+    else if (m.t === 'out') this.out(pl.folk, m.who);
+  }
+  private out(keeper: number, who: number): void {
+    const p = this.game.world.players.get(who);
+    if (keeper !== KEEPER || !p || p.folk === KEEPER) return;
+    if (p.folk) this.barred.set(this.game.marks[p.folk - 1], Date.now() + BAR_MS);
+    this.game.note(0, 'info', `Chủ phố đã mời ${p.name} ra.`);
+    this.onOut(who);
   }
   /** Stops a silent player from walking on by itself. */
   idle(id: number): void {
@@ -189,7 +204,7 @@ export class Host {
   private conMsg(id: number): ServerMsg {
     const c = this.game.world.constructs.get(id)!;
     const m = this.game.world.machines.get(id)!;
-    return { t: 'con', con: { id, parts: c.parts.map((p) => ({ ...p })), wires: c.wires.map((x) => ({ ...x })), live: c.live, name: c.name }, bodies: this.rows(m) };
+    return { t: 'con', con: { id, parts: c.parts.map((p) => ({ ...p })), wires: c.wires.map((x) => ({ ...x })), live: c.live, name: c.name, owner: c.owner }, bodies: this.rows(m) };
   }
   private snap(all: boolean): Snap {
     const w = this.game.world;

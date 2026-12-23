@@ -142,7 +142,6 @@ export class App {
       this.wasDone = t.done.length;
       this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
     };
-    m.onFull = (why) => this.hud.note({ kind: 'bad', text: why });
     this.hands = new Hands(m, this.view, this.terrain, this.eye, (c) => this.cmd(c));
     return (x) => m.take(x);
   }
@@ -207,7 +206,7 @@ export class App {
     saveSettings(this.settings);
     this.sound.volume(this.settings.music, this.settings.sound);
     const me = this.mirror.players.get(this.mirror.you);
-    if (me && (me.color !== this.settings.color || me.name !== this.myName)) this.link.send({ t: 'hello', protocol: PROTOCOL, name: this.myName, color: this.settings.color });
+    if (me && (me.color !== this.settings.color || me.name !== this.myName)) this.link.send({ t: 'hello', protocol: PROTOCOL, name: this.myName, color: this.settings.color, key: '' });
   }
 
   // -------------------------------------------------------------- panels
@@ -234,7 +233,7 @@ export class App {
     const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch });
     if (!this.mirror.town) return;
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
-      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, online: this.link.online,
+      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, folk: this.link.online ? { m: this.mirror, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }) } : null,
       more: this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
         this.closePanel(true);
         this.keys.press(code);
