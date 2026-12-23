@@ -105,6 +105,17 @@ function hitConstruct(c: ConView, o: Vec, d: Vec, max: number): Hit | null {
   return best;
 }
 
+/** Nearest part of these machines along a ray, nothing else asked. */
+export function pickPart(cons: readonly ConView[], o0: Vec, d: Vec, from: number, max: number): Extract<Hit, { t: 'part' }> | null {
+  const o = addScaled(o0, d, from);
+  let best: Extract<Hit, { t: 'part' }> | null = null;
+  for (const c of cons) {
+    const h = hitConstruct(c, o, d, best ? best.d : max);
+    if (h?.t === 'part' && h.d < (best?.d ?? max)) best = h;
+  }
+  return best && { ...best, d: best.d + from };
+}
+
 /** Half of what a part needs free around its centre; the rules use the same. */
 const ROOM = 0.2;
 const CORNERS: readonly Vec[] = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => v3(x * ROOM, y * ROOM, z * ROOM))));

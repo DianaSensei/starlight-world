@@ -157,6 +157,9 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 - Tâm ngắm chạm đúng vật dùng được thì vật đó thắng. Không chạm gì thì lấy vật hợp lý nhất quanh đậu, miễn không bị tường che.
 - Chấm vàng và nhãn nằm ngay trên vật đang chọn. Có nhiều loại đồ sát nhau thì R để đổi món.
 - Đang ôm hàng thì tự nhắm vào thùng xe, thùng giữ nhiệt hoặc quầy ở trước mặt, nhãn ghi sẵn "Xếp lên xe".
+- Đứng cạnh máy mà nhìn hụt ra đất phía sau thì linh kiện vẫn gắn vào máy (`play/fit.ts`): khối khung nối tiếp mép sàn, ghế và pin đứng trên mặt sàn, bánh xe luôn vào sườn, cùng trục với bánh đã có. Ngắm trúng bánh xe thì món đồ sang khối bên cạnh. Muốn gắn bánh lên mặt trên thì bấm Shift R trước. Đất ở ngay cạnh máy, không xa hơn máy, thì vẫn là đất, để còn xây cái mới.
+- Khi linh kiện nằm lệch tâm ngắm, nhãn đi theo linh kiện chứ không che nó.
+- Dây tín hiệu bắt đầu mối gần tâm ngắm nhất trong khoảng 17°; lúc giữ chuột quét thì chỉ bắt thứ đi trúng qua, để không nối nhầm.
 - Cầm linh kiện mà nhìn ngang thì bóng mờ rơi xuống chỗ gần nhất bên dưới. Máy đang đỗ, không ai lái, thì tự được giữ lại khi gắn thêm; máy đang chạy vẫn phải bấm F.
 - Bấm E sớm 0,35 giây trước khi tới nơi vẫn được tính.
 
@@ -307,6 +310,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 ## Cách kiểm thử
 
 - `npm test` chơi hết 12 đơn chính bằng bot dùng đúng luật như người chơi, cộng kiểm thử xe, thuyền, máy bay, lưu và tải, máy chủ.
+- `tools/play/reach.mjs` và `tools/play/fit.mjs` đo tỉ lệ dùng được đồ và lắp được linh kiện khi chỉ đứng gần và nhìn đại khái. Sửa cách ngắm thì chạy lại cả hai.
 - `tools/play/drive.mjs` mở Chrome và chơi bằng phím, chuột thật để chụp ảnh và đo tốc độ khung hình.
 
 ## Chưa có

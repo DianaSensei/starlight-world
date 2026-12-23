@@ -198,6 +198,7 @@ export class Hud {
     const key = t ? JSON.stringify(t) : '';
     if (key === this.tipKey) return;
     this.tipKey = key;
+    this.tip.classList.toggle('block', !!t?.block);
     if (!t) return fill(this.tip);
     const keys = t.keys.filter(([, x]) => !ROUTINE.has(x) || (this.used[x] ?? 0) < ENOUGH);
     fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd(k), x))));
