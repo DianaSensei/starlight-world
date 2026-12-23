@@ -1395,9 +1395,77 @@ def t_greatlamp(s):
         s.cyl((0, y, 0), .8, .22, 'brass', 'y', 28, .04)
 
 
+def _great(y):
+    """Outline of the great lantern: radius at a height above its middle."""
+    t = min(1, abs(y) / 2.6)
+    return .78 + 1.4 * max(0, 1 - t ** 2.5) ** .6
+
+
+def _crane(u, v, k, flip=1):
+    """A flying crane cut out of paper, as convex pieces in the plane."""
+    P = lambda *q: [(u + flip * x * k, v + y * k) for x, y in q]
+    return [
+        P((-.3, -.02), (-.12, -.1), (.16, -.06), (.3, .04), (.1, .1), (-.14, .08)),
+        P((.24, .02), (.32, -.0), (.62, .13), (.6, .17)), P((.6, .17), (.62, .13), (.72, .17), (.66, .21)), P((.7, .18), (.72, .16), (.9, .15)),
+        P((-.26, .0), (-.28, -.05), (-.78, -.1), (-.78, -.08)), P((-.24, -.03), (-.24, -.07), (-.74, -.19), (-.74, -.17)),
+        P((-.12, .06), (.14, .07), (.02, .34), (-.1, .4)), P((-.1, .4), (.02, .34), (-.1, .72), (-.24, .86)), P((-.12, .1), (-.1, .4), (-.24, .86), (-.4, .74), (-.24, .3)),
+        P((-.02, -.02), (.18, -.04), (.2, -.26), (.1, -.3)), P((.1, -.3), (.2, -.26), (.34, -.5), (.32, -.62)), P((-.02, -.04), (.1, -.3), (.32, -.62), (.16, -.6), (-.04, -.24)),
+    ]
+
+
 @model
 def t_greatlamp__paper(s):
-    s.lathe((0, 4.2, 0), [(.75, -2.6), (1.35, -2.25), (1.95, -1.3), (2.15, 0), (1.95, 1.3), (1.35, 2.25), (.75, 2.6)], 'paper', 40, .045)
+    gores, rows, seg = 20, 26, 6
+    def at(u, y, lift=0):
+        """Point at `u` metres around (measured where the lantern is widest) and height y."""
+        a = u / 2.18
+        r = _great(y) * (1 - .04 * (1 - abs(math.sin(a * gores / 2)) ** .6)) + lift
+        return Vector((math.sin(a) * r, 4.2 + y, math.cos(a) * r))
+    out = lambda p: Vector((p.x, (p.y - 4.2) * .35, p.z))
+    ys = [2.6 * math.sin((i / rows * 2 - 1) * PI / 2) for i in range(rows + 1)]
+    us = [math.tau * 2.18 * i / (gores * seg) for i in range(gores * seg + 1)]
+    cards = []
+    for a, b in zip(us, us[1:]):
+        for c, d in zip(ys, ys[1:]):
+            cards.append(([at(a, c), at(b, c), at(b, d), at(a, d)], 'paper'))
+    s._cards(cards, out)
+    # Bamboo ribs in the folds, and the two hoops they are tied to.
+    for g in range(gores):
+        u = math.tau * 2.18 * g / gores
+        pts = [at(u, y, .008) for y in ys[::2]]
+        for p, q in zip(pts, pts[1:]):
+            s.rod(tuple(p), tuple(q), .02, 'bamboo2', 6)
+    for y in (-2.56, 2.56):
+        s.torus((0, 4.2 + y, 0), _great(y) + .01, .06, 'brass', 'y', 48, 10)
+    # Cut paper: scallops along both rims, cranes and small clouds between them. Lit from inside they stand out dark.
+    pieces = []
+    for sign in (1, -1):
+        for g in range(gores):
+            m = math.tau * 2.18 * (g + .5) / gores
+            w = math.tau * 2.18 / gores / 2
+            edge = [(m + w * math.cos(t * PI / 8), sign * (1.86 - .3 * math.sin(t * PI / 8))) for t in range(9)]
+            for (x0, y0), (x1, y1) in zip(edge, edge[1:]):
+                pieces.append([(x0, y0), (x1, y1), (x1, sign * 2.0), (x0, sign * 2.0)])
+            pieces.append([(m - .07, sign * 1.44), (m, sign * 1.35), (m + .07, sign * 1.44), (m, sign * 1.53)])
+    ring = math.tau * 2.18
+    for n, (y, k, f) in enumerate(((.18, 1.05, 1), (-.42, .8, 1), (.34, .9, 1), (-.2, 1.1, 1), (.4, .75, 1), (-.45, .95, 1))):
+        pieces += _crane(ring * (n + .5) / 6, y, k, f)
+        cu, cv = ring * (n + 1.02) / 6, -y * 1.5
+        for x, r in ((-.2, .1), (0, .15), (.19, .11)):
+            disc = [(cu + x + r * math.cos(t * PI / 6), cv + max(-.02, r * math.sin(t * PI / 6))) for t in range(12)]
+            pieces.append(disc)
+    cards = []
+    for poly in pieces:
+        area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1]))
+        if area < 0:
+            poly = poly[::-1]
+        # Follow the curve: every piece is a fan of narrow strips.
+        cx, cy = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+        for a, b in zip(poly, poly[1:] + poly[:1]):
+            m0, m1 = ((a[0] + cx) / 2, (a[1] + cy) / 2), ((b[0] + cx) / 2, (b[1] + cy) / 2)
+            cards.append(([at(cx, cy, .035), at(*m0, .035), at(*m1, .035)], 'tile'))
+            cards.append(([at(*m0, .035), at(*a, .035), at(*b, .035), at(*m1, .035)], 'tile'))
+    s._cards(cards, out)
 
 
 @model

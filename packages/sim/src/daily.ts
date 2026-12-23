@@ -2,12 +2,12 @@ import { cargoDef, type Cargo, type CargoKind } from './cargo';
 import type { ActiveOrder, Game } from './game';
 import { makeRng, v3, type Vec } from './math';
 import type { OrderDef } from './orders';
-import { isWheel, type PartKind } from './parts';
+import { isWheel, partDef, type PartKind } from './parts';
 import { MEDALS, type Best } from './races';
 import { DEPOTS, PLACE_NAMES, ZONES } from './town';
 
 /** What makes a brief a puzzle: the usual way of doing it is closed. */
-export type Rule = 'trip' | 'wheels' | 'hands' | 'sky' | 'small' | 'alone';
+export type Rule = 'trip' | 'wheels' | 'hands' | 'sky' | 'small' | 'alone' | 'calm';
 export interface RuleDef {
   name: string;
   text: string;
@@ -22,6 +22,7 @@ export const RULES: Record<Rule, RuleDef> = {
   hands: { name: 'Cấm ôm', text: 'Không được ôm hàng. Đẩy, kẹp, cẩu, lùa hay dụ thì được.' },
   sky: { name: 'Từ trên trời', text: `Hàng phải rơi tự do từ ${DROP} m trở lên xuống vòng.` },
   small: { name: 'Máy tí hon', text: `Máy hơn ${TINY} linh kiện chạm vào hàng là hàng quay về kho.` },
+  calm: { name: 'Không điện', text: 'Máy chạy điện hay tên lửa chạm vào hàng là hàng quay về kho. Đèn thì được.' },
   alone: { name: 'Không người', text: 'Lúc hàng tới nơi, không đậu nào được đứng trong vòng 25 m.' },
 };
 
@@ -65,6 +66,7 @@ const SHAPES: readonly (readonly Shape[])[] = [
     { rule: 'hands', kind: 'crate', n: [2, 3], from: 'home', to: 'market', level: 2, times: [20, 38], more: 0.3, who: 'Chị Mận', text: 'Thùng vừa sơn, chạm tay vào là lem.' },
     { rule: 'trip', kind: 'melon', n: [4, 6], from: 'market', to: 'village', level: 2, times: [45, 80], more: 0.12, who: 'Ông Năm', text: 'Làng mở hội, dưa phải ra một thuyền cho kịp giờ cúng.' },
     { rule: 'sky', kind: 'duck', n: [2, 3], from: 'market', to: 'village', level: 2, times: [45, 80], more: 0.5, who: 'Bé Na', text: 'Vịt nhà em muốn biết bay là thế nào.' },
+    { rule: 'calm', kind: 'crate', n: [3, 5], from: 'market', to: 'village', level: 2, times: [65, 110], more: 0.12, who: 'Ông Năm', text: 'Hôm nay làng nghỉ máy cho biển yên. Gió thì vẫn thổi đấy.' },
     { rule: 'hands', kind: 'pig', n: [1, 2], from: 'market', to: 'hill', level: 2, times: [18, 32], more: 0.15, who: 'Dì Út', text: 'Heo ăn no rồi, đi bộ lên chùa cho tiêu.' },
   ],
   [
@@ -73,6 +75,7 @@ const SHAPES: readonly (readonly Shape[])[] = [
     { rule: 'sky', kind: 'heavy', n: [1, 1], from: 'hill', to: 'market', level: 4, times: [30, 60], more: 0, who: 'Anh Lực', text: 'Bảy chục ký rơi trúng vòng. Anh đứng xa ra xem.' },
     { rule: 'trip', kind: 'eggs', n: [2, 4], from: 'hill', to: 'sky', level: 4, times: [45, 85], more: 0.08, who: 'Sư thầy Mây', text: 'Đàn hạc nở thêm con, cần trứng lên một lượt.' },
     { rule: 'alone', kind: 'crate', n: [1, 2], from: 'market', to: 'home', level: 4, times: [24, 45], more: 0.15, who: 'Bà Tuyết', text: 'Bà muốn xem máy tự về nhà, không ai đi kèm.' },
+    { rule: 'calm', kind: 'cream', n: [1, 2], from: 'market', to: 'forge', level: 3, times: [95, 160], more: 0.1, who: 'Chị Than', text: 'Bến lò rèn cúp điện. Kem vẫn phải lạnh, thuyền thì chịu khó đợi gió thuận.' },
     { rule: 'wheels', kind: 'crate', n: [3, 5], from: 'market', to: 'frost', level: 3, times: [70, 120], more: 0.12, who: 'Bà Tuyết', text: 'Tuyết dày quá đầu, xe nào cũng lún.' },
   ],
 ];
@@ -131,14 +134,16 @@ export function stepBriefs(g: Game): void {
         g.changed = true;
       }
       if (b.rule === 'sky') falls(a.trek, it, p, body.linvel(), to.y);
-      const bad = b.rule === 'wheels' ? 'có bánh xe' : b.rule === 'small' ? `có hơn ${TINY} linh kiện` : '';
-      if (bad && touching(g, it).some((c) => (b.rule === 'wheels' ? c.some((x) => isWheel(x.kind)) : c.length > TINY))) {
+      const bad = b.rule === 'wheels' ? 'có bánh xe' : b.rule === 'small' ? `có hơn ${TINY} linh kiện` : b.rule === 'calm' ? 'chạy điện' : '';
+      if (bad && touching(g, it).some((c) => (b.rule === 'wheels' ? c.some((x) => isWheel(x.kind)) : b.rule === 'calm' ? c.some((x) => powered(x.kind)) : c.length > TINY))) {
         home(g, it, from, i);
         g.note(0, 'bad', `${RULES[b.rule].name}: máy ${bad} vừa chạm vào hàng.`, `${cargoDef(it.kind).name} quay về kho.`);
       }
     }
   }
 }
+/** Moves things by current or by gas; lamps and sensors do not count. */
+const powered = (k: PartKind): boolean => k === 'rocket' || (partDef(k).use ?? 0) > 50;
 function falls(t: Trek, it: Cargo, p: Vec, v: Vec, floor: number): void {
   if (it.held || it.fixed) {
     t.fell.delete(it.id);
