@@ -6,7 +6,7 @@ import { liftLimit } from './food';
 import { add, addScaled, clamp, dist, dot, len, qConj, rotate, scale, sub, v3, type Vec } from './math';
 import { isGear } from './parts';
 import { PLAYER_KG, PLAYER_STAND, type Player } from './players';
-import { ease, winds, yields, type Via } from './tackle';
+import { ease, meets, winds, yields, type Via } from './tackle';
 import type { World } from './world';
 
 /** What one end of a rope is tied to. Offsets are in the frame of the body they are on. */
@@ -74,9 +74,6 @@ const DRAG = 0.012;
 /** They hold back by themselves before a knot, m/s², and stop this far from it, m. */
 const STOP = 14;
 const KNOT = 0.5;
-/** Goods are pulled up to a pulley no closer than this, m, and one block to another. */
-const JAM = 0.45;
-const BLOCKS = 0.64;
 /** Air slows a swing: share of the speed lost in a second. */
 const CALM = 0.08;
 
@@ -119,7 +116,7 @@ interface Run {
 
 type Place = Pick<Node, 'p' | 'body' | 'bean' | 'handle' | 'con' | 'gear' | 'low'>;
 /** A part by its number. Pieces that broke off, or were joined to something else, keep the numbers of their parts. */
-function onPart(w: World, e: { c: number; id: number }, off?: Vec): Place | undefined {
+export function onPart(w: World, e: { c: number; id: number }, off?: Vec): Place | undefined {
   let m = w.machines.get(e.c);
   if (!m?.byId.has(e.id)) {
     m = [...w.machines.values()].find((x) => x.byId.has(e.id));
@@ -299,15 +296,8 @@ function runsOut(w: World, r: Rope): void {
     return w.emit({ t: 'drop', at: p });
   }
 }
-/** What hangs on the rope has come up to a pulley, or one pulley to the next: nothing pulls it any further. */
-function jammed(w: World, r: Rope): boolean {
-  if (!r.via?.length) return false;
-  const list = [r.a && endAt(w, r.a), ...r.via.map((v) => onPart(w, v)), r.b && endAt(w, r.b)].filter((x): x is Place => !!x);
-  return list.some((n, k) => {
-    const o = list[k - 1];
-    return k > 0 && (n.con === undefined || n.con !== o.con) && dist(n.p, o.p) < (n.con === undefined || o.con === undefined ? JAM : BLOCKS);
-  });
-}
+/** Nothing pulls what hangs on the rope any further. */
+const jammed = (w: World, r: Rope): boolean => !!r.via?.length && meets([r.a && endAt(w, r.a), ...r.via.map((v) => onPart(w, v)), r.b && endAt(w, r.b)].filter((x): x is Place => !!x));
 
 /** Looks after ends, hands and length. False when the rope is no more. */
 function tend(w: World, r: Rope, dt: number): boolean {

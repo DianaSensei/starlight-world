@@ -5,7 +5,8 @@ import type { Construct, Part } from './construct';
 import { Game } from './game';
 import { v3, type Vec } from './math';
 import { idleInput, type Player } from './players';
-import { dropRope, endAt, holdRope, through, type End, type Rope } from './rope';
+import { dropRope, endAt, holdRope, ROPE_BREAK, through, type End, type Rope } from './rope';
+import { stepRoping } from './roping';
 import { drop } from './testkit';
 import type { World } from './world';
 
@@ -337,4 +338,48 @@ test('tying to a pulley leads the end in hand through it, and a saved town still
   expect(back.via!.length).toBe(2);
   expect(Math.abs(back.via![0].s - r.via![0].s)).toBeLessThan(0.3);
   expect(Math.abs(back.pull - r.pull)).toBeLessThan(40);
+});
+
+test('what a rope runs through or is tied to may break off or burst at any moment', () => {
+  const { g, w, arm, hooks, run } = yard([4]);
+  const { c, block } = weight(w, 3, AT.x + 4, AT.y, AT.z);
+  const post = new Builder();
+  post.put('foundation', 0, 0, 0);
+  const foot = post.put('iron', 0, 1, 0);
+  const base = drop(w, post.con, AT.x + 4, AT.y, AT.z + 8);
+  const r = rope(w, on(base, foot), [[arm, hooks[0]]], on(c, block), 8.4);
+  run(1.5);
+  expect(r.pull).toBeGreaterThan(200);
+  // The middle of the beam falls down together with the pulley, just before somebody looks at what the rope does.
+  w.sever(arm, new Set([...arm.parts.filter((p) => p.y >= 9 && p.x >= 3 && p.x <= 5), hooks[0]].map((p) => p.id)));
+  stepRoping(g, 0.1);
+  let most = 0;
+  run(1.5, () => void (most = Math.max(most, r.pull)));
+  expect(most).toBeLessThan(ROPE_BREAK / 2);
+  expect(w.ropes.has(r.id)).toBe(true);
+  const piece = w.machines.get(r.via![0].c)!;
+  expect(piece.con).not.toBe(arm);
+  expect(piece.byId.has(hooks[0].id)).toBe(true);
+  // Down there the pulley breaks off.
+  w.sever(piece.con, new Set([hooks[0].id]));
+  stepRoping(g, 0.1);
+  run(0.1);
+  expect(w.machines.get(r.via![0].c)!.con.parts).toHaveLength(1);
+  // What one end is tied to is gone, and then the other one.
+  w.dropParts(base, new Set([foot.id]));
+  stepRoping(g, 0.1);
+  run(0.1);
+  expect(r.a).toMatchObject({ id: block.id });
+  expect(r.b).toBeUndefined();
+  w.removeConstruct(c.id);
+  stepRoping(g, 0.1);
+  run(0.1);
+  expect(w.ropes.has(r.id)).toBe(false);
+});
+
+test('parts drawn in code never share a number', () => {
+  const { w, arm } = yard([4]);
+  const { c } = weight(w, 3, AT.x + 4, AT.y, AT.z);
+  const ids = [...arm.parts, ...c.parts].map((p) => p.id);
+  expect(new Set(ids).size).toBe(ids.length);
 });

@@ -4,7 +4,7 @@ import type { Game } from './game';
 import { add, clamp, dist, len, sub, v3, type Vec } from './math';
 import { bagText, type Bag } from './materials';
 import type { Player } from './players';
-import { dropRope, endAt, gripAt, hangs, holdRope, ROPE_MAX, ROPE_MIN, ropeOf, TAUT, through, wayOf, type End, type Rope } from './rope';
+import { dropRope, endAt, gripAt, hangs, holdRope, onPart, ROPE_MAX, ROPE_MIN, ropeOf, TAUT, through, wayOf, type End, type Rope } from './rope';
 import { VIAS } from './tackle';
 import type { World } from './world';
 
@@ -193,9 +193,9 @@ interface Feats {
   low?: number;
   tow?: Vec;
   lead?: Vec;
-  /** Where a car on pulleys was first, how low a load on its own pulley has been, and heights of a bean and of what hangs on the other side while its feet were on the ground. */
-  car?: Vec;
-  sunk?: number;
+  /** By pulley: its machine, where it was first, and how low it has been. */
+  wheels: Map<number, { c: number; from: Vec; low: number }>;
+  /** Heights of a bean and of what hangs on the other side while its feet were on the ground. */
   feet: Map<number, [me: number, load: number]>;
 }
 const feats = new WeakMap<Rope, Feats>();
@@ -216,7 +216,7 @@ export function stepRoping(g: Game, dt: number): void {
   const w = g.world;
   for (const r of w.ropes.values()) {
     let f = feats.get(r);
-    if (!f) feats.set(r, (f = { slide: new Map(), tug: 0, feet: new Map() }));
+    if (!f) feats.set(r, (f = { slide: new Map(), tug: 0, wheels: new Map(), feet: new Map() }));
     slides(g, r, f);
     pulls(g, r, f, dt);
     for (const e of [r.a, r.b]) if (e) loads(g, r, f, e);
@@ -229,13 +229,15 @@ function geared(g: Game, r: Rope, f: Feats): void {
   const ends = [r.a, r.b].map((e) => e && endAt(w, e));
   const line = ends.every((e) => e && fast(e)) && ![r.a, r.b].some((e) => e && kindAt(w, e) === 'winch');
   for (const v of r.via!) {
+    // Its machine may have broken in this very tick.
+    const at = onPart(w, v)?.p;
     const m = w.machines.get(v.c);
-    if (!m || m.anchored) continue;
-    const at = m.posOf(m.byId.get(v.id)!);
-    f.car ??= { ...at };
-    if (line && Math.hypot(at.x - f.car.x, at.z - f.car.z) > CABLE) g.discover('cable');
-    f.sunk = Math.min(f.sunk ?? at.y, at.y);
-    if (!line && at.y - f.sunk > HALF && r.pull > TAUT && r.pull < m.bodyOf(m.byId.get(v.id)!).mass() * 9.81 * 0.75) g.discover('half');
+    if (!at || !m || m.anchored) continue;
+    let was = f.wheels.get(v.id);
+    if (was?.c !== v.c) f.wheels.set(v.id, (was = { c: v.c, from: { ...at }, low: at.y }));
+    if (line && Math.hypot(at.x - was.from.x, at.z - was.from.z) > CABLE) g.discover('cable');
+    was.low = Math.min(was.low, at.y);
+    if (!line && at.y - was.low > HALF && r.pull > TAUT && r.pull < m.bodyOf(m.byId.get(v.id)!).mass() * 9.81 * 0.75) g.discover('half');
   }
   for (const [k, e] of [r.a, r.b].entries()) {
     const load = ends[k];
@@ -284,9 +286,9 @@ function loads(g: Game, r: Rope, f: Feats, e: End): void {
     if (dist(f.lead, p) > WALK) g.discover('lead', undefined, `${cargoDef(it.kind).name} đi theo dây, dù không chắc nó có đồng ý không.`);
   } else if (e.k === 'part') {
     const o = e === r.a ? r.b : r.a;
-    const m = w.machines.get(e.c);
-    if (!m || o?.k !== 'part' || o.c === e.c || w.ridden(e.c)) return;
-    const p = endAt(w, e)!.p;
+    // It may have burst in this very tick.
+    const p = endAt(w, e)?.p;
+    if (!p || o?.k !== 'part' || o.c === e.c || w.ridden(e.c)) return;
     f.tow ??= { ...p };
     if (dist(f.tow, p) > TOW) g.discover('tow');
   } else if (e.k === 'bean') {

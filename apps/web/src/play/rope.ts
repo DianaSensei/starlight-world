@@ -1,5 +1,5 @@
 import type { Mirror, PlayerView, RopeRow } from '@starlight/net';
-import { add, bagText, cargoDef, dist, dot, gripAt, has, isCritter, len, LIFT_LIMIT, LIFT_STRONG, partDef, qConj, ROPE_BREAK, ROPE_COST, ROPE_MAX, ROPE_THROW, rotate, sameEnd, scale, sizeOf, sub, v3, type CargoKind, type Command, type End, type Vec } from '@starlight/sim';
+import { add, bagText, cargoDef, dist, dot, gripAt, has, isCritter, len, LIFT_LIMIT, LIFT_STRONG, meets, partDef, qConj, ROPE_BREAK, ROPE_COST, ROPE_MAX, ROPE_THROW, rotate, sameEnd, scale, sizeOf, sub, v3, type CargoKind, type Command, type End, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { endPoint, viaPoint, type RopeSpot, type RopeView } from '../view/ropes';
 import type { Tip } from './hands';
@@ -103,6 +103,15 @@ function lastHold(m: Mirror, r: RopeRow): { p: Vec; s: number } | undefined {
   const p = v ? viaPoint(m, v) : r.a && endPoint(m, r.a);
   return p && { p, s: v ? v[2] : 0 };
 }
+/** What hangs on it has come all the way up to a pulley. */
+function atTop(m: Mirror, r: RopeRow): boolean {
+  const from = r.a && endPoint(m, r.a);
+  const wheels = (r.via ?? []).flatMap((v) => {
+    const p = viaPoint(m, v);
+    return p ? [{ p, con: v[0] }] : [];
+  });
+  return wheels.length > 0 && meets([...(from ? [{ p: from, con: r.a!.k === 'part' ? r.a!.c : undefined }] : []), ...wheels], 0.12);
+}
 const gear = (m: Mirror, e: End): string | undefined => (e.k === 'part' ? m.cons.get(e.c)?.byId.get(e.id)?.kind : undefined);
 
 const round = (you: PlayerView): Command => ({ c: 'tie', to: { k: 'bean', id: you.id } });
@@ -160,12 +169,15 @@ export function ropeWork(m: Mirror, you: PlayerView, rope: RopeRow | undefined, 
     return out;
   }
   if (rope.a) tip.lines.push(`Đầu kia buộc vào ${endName(m, rope.a)}${rope.via ? `, chạy qua ${rope.via.length} ròng rọc` : ''}.`);
-  if (heavy && !pays) tip.lines.push(rope.load > armful(m) * rope.hands.length ? `Dây đang chịu ${rope.load} kg, quá sức rồi. Rủ thêm bạn nắm chung, luồn dây qua ròng rọc gắn trên vật nặng, hoặc buộc đầu này vào tời.` : heavy);
+  if (heavy && !pays) {
+    if (atTop(m, rope)) tip.lines.push('Đã kéo lên sát ròng rọc. Buộc đầu dây này vào đâu đó là nó treo yên.');
+    else tip.lines.push(rope.load > armful(m) * rope.hands.length ? `Dây đang chịu ${rope.load} kg, quá sức rồi. Rủ thêm bạn nắm chung, luồn dây qua ròng rọc gắn trên vật nặng, hoặc buộc đầu này vào tời.` : heavy);
+  }
   const wheel = post && rope.a && gear(m, post.to) === 'pulley' && post.to.k === 'part' ? post.to.id : 0;
   if (post && !(rope.a && sameEnd(rope.a, post.to))) {
     const l = from ? (pays ? from.s + dist(from.p, post.at) : s + dist(me, post.at)) : rope.len;
     if (l > ROPE_MAX) tip.bad = `Dây dài nhất ${ROPE_MAX} m, chỗ này cần ${Math.round(l)} m`;
-    else if (wheel && rope.via?.some(([, id]) => id === wheel)) tip.bad = 'Dây đã chạy qua ròng rọc này rồi';
+    else if (wheel && rope.via?.some(([, id]) => id === wheel)) tip.lines.push('Dây đã luồn qua ròng rọc này.');
     else {
       tip.keys.push(['Chuột trái', wheel ? 'Luồn qua ròng rọc' : (post.act ?? `Buộc vào ${post.name}`)]);
       out.tie = { c: 'tie', to: post.to };

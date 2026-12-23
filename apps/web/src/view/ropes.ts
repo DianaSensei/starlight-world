@@ -82,6 +82,13 @@ export function viaPoint(m: Known, via: readonly [number, number, number]): Vec 
   const at = partOf(m, via[0], via[1]);
   return at && partPose(at.c, at.part).p;
 }
+/** The winch that this end of a rope is wound up on. */
+function drumOf(m: Known, e: End | undefined): { id: number; p: Vec; q: Quat } | undefined {
+  const on = e?.k === 'part' ? partOf(m, e.c, e.id) : undefined;
+  return on?.part.kind === 'winch' ? { id: on.part.id, ...partPose(on.c, on.part) } : undefined;
+}
+/** How much rope has run over a pulley, metres. A winch at the first end takes it away in front of the wheel, so there it is counted from the other end. */
+export const ranOver = (m: Known, r: RopeRow, via: readonly [number, number, number]): number => (drumOf(m, r.a) ? via[2] - r.len : via[2]);
 /** Where an end is on the screen; nothing while what it is tied to is not known yet. */
 export function endPoint(m: Mirror, e: End): Vec | undefined {
   if (e.k === 'still') return e.at;
@@ -259,10 +266,6 @@ export class RopeView {
       const i = Math.min(n, Math.ceil((LEAVES / s.len) * n));
       return s.beads[end ? n - i : i];
     };
-    const drum = (e: End | undefined): { id: number; p: Vec; q: Quat } | undefined => {
-      const on = e?.k === 'part' ? partOf(m, e.c, e.id) : undefined;
-      return on?.part.kind === 'winch' ? { id: on.part.id, ...partPose(on.c, on.part) } : undefined;
-    };
     const cuts: { s: number; id: number; at: { p: Vec; q: Quat } }[] = [];
     let last = 0;
     for (const [c, id, s] of r.via ?? []) {
@@ -280,15 +283,16 @@ export class RopeView {
     let mine = pins;
     for (const [k, cut] of cuts.entries()) {
       // Hands go by the news alone: they are on this side of a pulley or on that one.
-      const news = r.via![k][2];
+      const via = r.via![k];
+      const news = via[2];
       const n = 1 + mine.slice(1).filter((p) => p.s < news).length;
-      const lead = gears.pulley(cut.id, cut.at, along(k, 1, mine[n - 1].p), along(k + 1, 0, cuts[k + 1]?.at.p ?? mine[n]?.p ?? below(cut.at.p)), cut.s, dt);
+      const lead = gears.pulley(cut.id, cut.at, along(k, 1, mine[n - 1].p), along(k + 1, 0, cuts[k + 1]?.at.p ?? mine[n]?.p ?? below(cut.at.p)), cut.s, ranOver(m, r, via), dt);
       piece(cut.s, [...mine.slice(0, n), { s: cut.s, p: lead.into }]);
       mine = [{ s: cut.s, p: lead.out }, ...mine.slice(n)];
     }
     piece(r.len, mine);
     for (const [e, k] of [[r.a, 0], [r.b, out.length - 1]] as const) {
-      const d = drum(e);
+      const d = drumOf(m, e);
       if (!d) continue;
       const leg = out[k];
       const i = k || e === r.b ? leg.pins.length - 1 : 0;

@@ -29,8 +29,9 @@ interface Swivel {
   /** Which way the rope pulls the block, and its axle. */
   u: Vec;
   x: Vec;
-  /** How far along the rope it is, smoothly, metres. */
+  /** How far along the rope it is, and how much rope has run over it, both smoothly, metres. */
   s: number;
+  ran: number;
   a: number;
 }
 interface Place {
@@ -87,6 +88,9 @@ export function idle(q: Quat): GearPose {
   return posed({ p: v3(), q }, addScaled(scale(y, -EYE), u, HOOK), level(u), u, 0);
 }
 
+/** News comes in steps: goes on towards it, and at once where it is far off. */
+const glide = (from: number, to: number, dt: number): number => from + (to - from) * (Math.abs(to - from) > 1.5 ? 1 : 1 - Math.exp(-14 * dt));
+
 /** Blocks and drums that ropes run over: they turn to where the rope pulls, and as fast as it runs. */
 export class Gears {
   /** By part, for whoever draws the parts. */
@@ -106,11 +110,11 @@ export class Gears {
   /** How far along its rope this pulley or drum is, without the steps in which the news comes. */
   smooth(id: number, s: number, dt: number): number {
     const g = this.swivels.get(id);
-    return g ? g.s + (s - g.s) * (Math.abs(s - g.s) > 1.5 ? 1 : 1 - Math.exp(-14 * dt)) : s;
+    return g ? glide(g.s, s, dt) : s;
   }
 
-  /** A rope runs over the pulley from one point to another. */
-  pulley(id: number, part: Place, from: Vec, to: Vec, s: number, dt: number): Lead {
+  /** A rope runs over the pulley from one point to another; `run` is how much of it already has, metres. */
+  pulley(id: number, part: Place, from: Vec, to: Vec, s: number, run: number, dt: number): Lead {
     this.used.add(id);
     const old = this.swivels.get(id);
     const y = rotate(part.q, v3(0, 1, 0));
@@ -128,8 +132,9 @@ export class Gears {
     const off = Math.atan2(dot(cross(was, want), u), dot(was, want));
     const turn = off * (1 - Math.exp(-10 * dt));
     const x = norm(add(scale(was, Math.cos(turn)), scale(cross(u, was), Math.sin(turn))));
-    const a = (old?.a ?? 0) + (s - (old?.s ?? s)) / WHEEL;
-    this.swivels.set(id, { u, x, s, a: a % (Math.PI * 2) });
+    const ran = old ? glide(old.ran, run, dt) : run;
+    const a = (old?.a ?? 0) + (ran - (old?.ran ?? ran)) / WHEEL;
+    this.swivels.set(id, { u, x, s, ran, a: a % (Math.PI * 2) });
     this.poses.set(id, posed(part, w, x, u, a));
     return { into: tangent(w, from, x, 1), out: tangent(w, to, x, -1) };
   }
@@ -146,7 +151,7 @@ export class Gears {
     const s = this.smooth(id, free, dt);
     // It comes off the upper side, whichever way it goes.
     const a = (old?.a ?? 0) + (((old?.s ?? s) - s) / (DRUM * k)) * top;
-    this.swivels.set(id, { u: y, x, s, a: a % (Math.PI * 2) });
+    this.swivels.set(id, { u: y, x, s, ran: s, a: a % (Math.PI * 2) });
     this.poses.set(id, { p: v3(), q: { x: 0, y: 0, z: 0, w: 1 }, a, k });
     // Along the drum it is led to where it goes, as far as its rims.
     return addScaled(addScaled(part.p, n, top * DRUM * k), x, clamp(dot(sub(to, part.p), x) * 0.2, -0.12, 0.12));

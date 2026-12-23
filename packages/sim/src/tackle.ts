@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { add, clamp, cross, dot, sub, v3, type Vec } from './math';
+import { add, clamp, cross, dist, dot, sub, v3, type Vec } from './math';
 import type { World } from './world';
 
 /** A pulley that a rope runs through: the part, and how far along the rope it is, metres. */
@@ -34,6 +34,16 @@ export function winds(w: World, c: number, id: number, pull: number): number {
 const EASE = 5;
 export const ease = (now: number, want: number, dt: number): number => now + clamp(want - now, -EASE * dt, EASE * dt);
 
+/** Goods are pulled up to a pulley no closer than this, m, and one block to another. */
+const JAM = 0.45;
+const BLOCKS = 0.64;
+/** What hangs on the rope has come up to a pulley, or one pulley to the next: nothing pulls it any further. Takes the places that hold the rope, in order. */
+export const meets = (list: readonly { p: Vec; con?: number }[], room = 0): boolean =>
+  list.some((n, k) => {
+    const o = list[k - 1];
+    return k > 0 && (n.con === undefined || n.con !== o.con) && dist(n.p, o.p) < (n.con === undefined || o.con === undefined ? JAM : BLOCKS) + room;
+  });
+
 interface Spot {
   p: Vec;
   body?: RAPIER.RigidBody;
@@ -49,6 +59,7 @@ export function yields(spots: readonly Spot[], g: readonly Vec[]): number {
   });
   let sum = 0;
   for (const { b, way, turn } of all.values()) {
+    // To be read at once: whatever is asked of a body next is written over it.
     const i = b.effectiveWorldInvInertia();
     const t = v3(i.m11 * turn.x + i.m12 * turn.y + i.m13 * turn.z, i.m12 * turn.x + i.m22 * turn.y + i.m23 * turn.z, i.m13 * turn.x + i.m23 * turn.y + i.m33 * turn.z);
     sum += b.invMass() * dot(way, way) + dot(turn, t);
