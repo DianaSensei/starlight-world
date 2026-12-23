@@ -145,6 +145,59 @@ test('a wide table held along one edge stays level', () => {
   expect(m().dirOf(ends[0], v3(0, 1, 0)).y).toBeGreaterThan(0.93);
 });
 
+test('nobody flies on what they stand on', () => {
+  const ride = (kind: 'wood' | 'float', side: number, n: number, at: [number, number, number], crate = false): { rose: number; went: number } => {
+    const { g, ps, run } = team(n, -50, 40);
+    const b = new Builder();
+    b.box(kind, 0, 0, 0, side - 1, 0, side - 1);
+    const c = drop(g.world, b.con, ...at, true);
+    run(1.5);
+    const m = (): NonNullable<ReturnType<typeof g.world.machines.get>> => g.world.machines.get(c.id)!;
+    const ends = [c.parts.find((p) => p.x === 0 && p.z === 0)!, c.parts.find((p) => p.x === side - 1 && p.z === side - 1)!];
+    ps.forEach((p, i) => {
+      const q = m().posOf(ends[i]);
+      // On a crate that stands on the deck the feet touch something else.
+      if (crate) g.world.spawnItem('crate', v3(q.x, q.y + 0.5, q.z));
+      p.body.setTranslation(v3(q.x, q.y + (crate ? 1.5 : 0.9), q.z), true);
+    });
+    run(0.8);
+    const from = { ...m().posOf(ends[0]) };
+    let rose = 0;
+    ps.forEach((p, i) => {
+      p.input.pitch = 0.6;
+      g.command(p.id, { c: 'haul', con: c.id, part: ends[1 - (i % 2)].id });
+    });
+    run(6, () => (rose = Math.max(rose, m().posOf(ends[0]).y - from.y)));
+    const to = m().posOf(ends[0]);
+    return { rose, went: Math.hypot(to.x - from.x, to.z - from.z) };
+  };
+  for (const r of [ride('wood', 2, 1, [-110, 7, 95]), ride('wood', 3, 2, [-110, 7, 95]), ride('float', 4, 2, [120, 1, 250]), ride('wood', 3, 2, [-110, 7, 95], true)]) {
+    expect(r.rose).toBeLessThan(0.6);
+    expect(r.went).toBeLessThan(2);
+  }
+});
+
+test('under the law of owners a stranger does not carry off a machine', () => {
+  const { g, ps, run } = team(2);
+  ps.forEach((p, i) => {
+    p.folk = i + 2;
+    g.deeds.folk[i + 1] = { name: p.name, pals: [] };
+  });
+  g.deeds.folk[0] = { name: 'Chủ', pals: [] };
+  g.deeds.own = true;
+  const b = new Builder();
+  b.box('wood', 0, 0, 0, 1, 0, 1);
+  const c = drop(g.world, b.con, -115, 7, 96, true);
+  c.owner = 2;
+  run(0.5);
+  const at = g.world.machines.get(c.id)!.posOf(c.parts[0]);
+  for (const p of ps) p.body.setTranslation(v3(at.x - 0.9, at.y + 0.4, at.z), true);
+  g.command(2, { c: 'haul', con: c.id, part: c.parts[0].id });
+  expect(ps[1].haul).toBeUndefined();
+  g.command(1, { c: 'haul', con: c.id, part: c.parts[0].id });
+  expect(ps[0].haul?.id).toBe(c.id);
+});
+
 test('goods in many hands are not delivered yet, and a building with a foundation stays put', () => {
   const { g, run } = team(1);
   const b = new Builder();

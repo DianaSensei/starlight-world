@@ -12,8 +12,8 @@ export interface Deeds {
 export const KEEPER = 1;
 /** Later arrivals are guests: what they build belongs to everybody. */
 const MOST = 200;
-/** Commands that change a thing. Driving it, loading it and pressing its buttons stay free for all. */
-const CHANGES: ReadonlySet<string> = new Set(['place', 'row', 'remove', 'scrap', 'wire', 'live', 'cfg', 'paint', 'smear']);
+/** Commands that change a thing, or carry it off. Driving it, loading it and pressing its buttons stay free for all. */
+const CHANGES: ReadonlySet<string> = new Set(['place', 'row', 'remove', 'scrap', 'wire', 'live', 'cfg', 'paint', 'smear', 'haul']);
 
 export const mayChange = (d: Deeds, who: number, maker: number): boolean => !d.own || !maker || maker === who || who === KEEPER || !!d.folk[maker - 1]?.pals.includes(who);
 export const makerName = (d: Deeds, maker: number): string => d.folk[maker - 1]?.name ?? 'cả phố';

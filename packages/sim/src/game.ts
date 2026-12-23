@@ -366,8 +366,7 @@ export class Game {
         return feed(this, pl, cmd.item, cmd.mat);
       case 'haul': {
         if (pl.haul) return w.letGo(pl);
-        // A machine held for repairs has to be let go first, which is up to its maker.
-        if (con) return (!con.live && guarded(this, pl, 'live', con.owner)) || takeHold(w, pl, con.id, cmd.part);
+        if (con) return takeHold(w, pl, con.id, cmd.part);
         if (cmd.item === undefined) return;
         if (this.active.some((a) => a.def.brief?.rule === 'hands' && a.items.includes(cmd.item!))) return `Đề này cấm ôm. ${RULES.hands.text}`;
         return takeHold(w, pl, cmd.item);

@@ -4,7 +4,7 @@ import { square } from './carry';
 import { LIFT_LIMIT, liftLimit } from './food';
 import { add, clamp, dist, len, qConj, rotate, scale, sub, v3, yawOf, type Vec } from './math';
 import { isWheel } from './parts';
-import type { Player } from './players';
+import { PLAYER_STAND, type Player } from './players';
 import type { World } from './world';
 
 /** Hands on something too heavy for one bean: loose goods, or a block of a machine. Any number of beans can hold on to the same thing. */
@@ -68,6 +68,17 @@ export function haulShare(w: World, p: Player): number {
   return t ? Math.min(liftLimit(p), t.kg / crew(w, p.haul!.id)) : 0;
 }
 
+/** Stands on a part of that machine. */
+const aboard = (w: World, p: Player, con: number): boolean => p.floor !== null && [...(w.machines.get(con)?.bodies.values() ?? [])].some((b) => b.handle === p.floor);
+/** What hands pull up presses back on the feet, and on whatever floats or rolls under them: nobody flies on their own strength. */
+function brace(w: World, p: Player, imp: Vec): void {
+  const back = scale(imp, -1);
+  const at = p.body.translation();
+  const floor = p.floor === null ? undefined : w.phys.getRigidBody(p.floor);
+  if (floor) floor.applyImpulseAtPoint(back, v3(at.x, at.y - PLAYER_STAND, at.z), true);
+  else if (!p.grounded) p.body.applyImpulse(back, true);
+}
+
 /** Puts both hands on goods or on a block. Says what is wrong when that does not work. */
 export function takeHold(w: World, p: Player, id: number, part?: number): string | undefined {
   if (p.seat || p.by) return undefined;
@@ -81,6 +92,7 @@ export function takeHold(w: World, p: Player, id: number, part?: number): string
     const at = m?.byId.get(part);
     if (!m || !at) return undefined;
     if (m.anchored) return 'Công trình có móng thì không nhấc lên được.';
+    if (aboard(w, p, id)) return 'Đang đứng trên nó thì không nhấc được. Xuống đất đã.';
     if (isWheel(at.kind)) {
       // A wheel would only turn: the frame next to it holds better.
       const c = m.posOf(at);
@@ -117,7 +129,7 @@ export function stepHaul(w: World, p: Player, dt: number): void {
   const h = p.haul;
   if (!h) return;
   const t = hauled(w, h);
-  if (!t || p.seat || p.by || p.carry || p.lift) return void (p.haul = undefined);
+  if (!t || p.seat || p.by || p.carry || p.lift || (h.part !== undefined && aboard(w, p, h.id))) return void (p.haul = undefined);
   const { body, kg } = t;
   const c = body.translation();
   const me = p.body.translation();
@@ -151,6 +163,7 @@ export function stepHaul(w: World, p: Player, dt: number): void {
   const side = Math.hypot(f.x, f.z);
   const k = side > rest ? rest / side : 1;
   const imp = v3(f.x * k * dt, up * dt, f.z * k * dt);
+  brace(w, p, imp);
   if (h.part === undefined) {
     body.applyImpulse(imp, true);
     if (cargoDef(w.items.get(h.id)!.kind).shape === 'ball') {

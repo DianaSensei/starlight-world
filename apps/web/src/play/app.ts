@@ -395,11 +395,15 @@ export class App {
     }
   }
 
-  /** Shows everybody what the reticle is on, near or far. */
+  /** Shows everybody what the reticle is on, near or far; into the sky, the ground below that way. */
   private point(): void {
     const { mirror: m, eye } = this;
     const hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: 140, items: true, pets: true, things: true, beans: true, water: true });
-    if (!hit) return;
+    if (!hit) {
+      const far = eye.dir.y > 0.04 ? 60 : 140;
+      const [x, z] = [eye.pos.x + Math.sin(eye.yaw) * far, eye.pos.z + Math.cos(eye.yaw) * far];
+      return this.cmd({ c: 'ping', at: { x, y: Math.max(0, this.terrain.ground(x, 99, z)), z }, what: 'here' });
+    }
     const it = hit.t === 'item' ? m.items.get(hit.id) : undefined;
     const what = it ? `item${it.kind}` : hit.t === 'part' ? `part${hit.part.kind}` : hit.t === 'node' ? `mat${hit.node.mat}` : hit.t === 'bean' ? `bean${hit.id}` : 'here';
     this.cmd({ c: 'ping', at: hit.t === 'ground' || hit.t === 'part' ? hit.at : markOf(m, hit), what });

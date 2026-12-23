@@ -1,4 +1,5 @@
 import { cargoDef, type Cargo, type CargoKind } from './cargo';
+import type { Construct } from './construct';
 import type { ActiveOrder, Game } from './game';
 import { crew } from './haul';
 import { makeRng, v3, type Vec } from './math';
@@ -135,8 +136,12 @@ export function stepBriefs(g: Game): void {
         g.changed = true;
       }
       if (b.rule === 'sky') falls(a.trek, it, p, body.linvel(), to.y, crew(w, id) > 0);
+      if (b.rule === 'hands' && touching(g, it).some((c) => crew(w, c.id))) {
+        home(g, it, from, i);
+        g.note(0, 'bad', `${RULES.hands.name}: khiêng cả cái đang chở hàng thì cũng là ôm.`, `${cargoDef(it.kind).name} quay về kho.`);
+      }
       const bad = b.rule === 'wheels' ? 'có bánh xe' : b.rule === 'small' ? `có hơn ${TINY} linh kiện` : b.rule === 'calm' ? 'chạy điện' : '';
-      if (bad && touching(g, it).some((c) => (b.rule === 'wheels' ? c.some((x) => isWheel(x.kind)) : b.rule === 'calm' ? c.some((x) => powered(x.kind)) : c.length > TINY))) {
+      if (bad && touching(g, it).some(({ parts }) => (b.rule === 'wheels' ? parts.some((x) => isWheel(x.kind)) : b.rule === 'calm' ? parts.some((x) => powered(x.kind)) : parts.length > TINY))) {
         home(g, it, from, i);
         g.note(0, 'bad', `${RULES[b.rule].name}: máy ${bad} vừa chạm vào hàng.`, `${cargoDef(it.kind).name} quay về kho.`);
       }
@@ -156,8 +161,8 @@ function falls(t: Trek, it: Cargo, p: Vec, v: Vec, floor: number, hands: boolean
   // Lying still somewhere on the way starts the fall over.
   t.peak.set(it.id, Math.hypot(v.x, v.y, v.z) < 0.4 ? p.y : peak);
 }
-/** Parts of every running machine that holds or touches the item. */
-function touching(g: Game, it: Cargo): { kind: PartKind }[][] {
+/** Every running machine that holds or touches the item. */
+function touching(g: Game, it: Cargo): Construct[] {
   const w = g.world;
   const out = new Set<number>();
   if (it.fixed) out.add(it.fixed.c);
@@ -169,7 +174,7 @@ function touching(g: Game, it: Cargo): { kind: PartKind }[][] {
       w.phys.contactPair(col, o, (c) => (near ||= c.numContacts() > 0));
       if (near) for (const m of w.machines.values()) if ([...m.bodies.values()].some((b) => b.handle === h)) out.add(m.con.id);
     });
-  return [...out].flatMap((id) => w.constructs.get(id) ?? []).filter((c) => c.live).map((c) => c.parts);
+  return [...out].flatMap((id) => w.constructs.get(id) ?? []).filter((c) => c.live);
 }
 /** Puts an item back where it was handed out. */
 function home(g: Game, it: Cargo, from: Vec, i: number): void {
