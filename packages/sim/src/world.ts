@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { cargoDef, isCritter, type Cargo, type CargoKind } from './cargo';
+import { cage, cargoDef, isCritter, type Cargo, type CargoKind } from './cargo';
 import { cleanWires, hasFoundation, pieces, regroup, worldCentre, type Construct, type Part } from './construct';
 import type { WorldEvent } from './events';
 import { below, belts, clamps, drills, tack } from './handling';
@@ -425,7 +425,7 @@ export class World {
     const { R, phys } = this;
     const d = cargoDef(kind);
     const body = phys.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(0.05).setAngularDamping(d.shape === 'ball' ? 0.6 : 0.3).setCcdEnabled(true));
-    const desc = d.shape === 'box' ? R.ColliderDesc.roundCuboid(d.r - 0.03, d.r - 0.03, d.r - 0.03, 0.03) : d.shape === 'ball' ? R.ColliderDesc.ball(d.r) : R.ColliderDesc.roundCylinder(d.r - 0.03, d.r - 0.03, 0.03);
+    const desc = d.shape === 'box' ? R.ColliderDesc.roundCuboid(d.r - 0.03, d.r - 0.03, d.r - 0.03, 0.03) : d.shape === 'ball' ? R.ColliderDesc.ball(d.r) : d.shape === 'cage' ? R.ColliderDesc.convexHull(cage(d.r))! : R.ColliderDesc.roundCylinder(d.r - 0.03, d.r - 0.03, 0.03);
     const collider = phys.createCollider(desc.setMass(d.kg).setFriction(0.75).setRestitution(0.05).setCollisionGroups(GROUPS.item >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8), body);
     // Animals hold on with their feet, not by rubbing their belly.
     if (isCritter(kind)) collider.setFrictionCombineRule(R.CoefficientCombineRule.Min), collider.setFriction(0.05);

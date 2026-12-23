@@ -216,3 +216,20 @@ test('goods for a full icebox go into the empty one beside it, until all are ful
   }
   expect(boxes.map((p) => !!w.boxed(c.id, p.id))).toEqual([true, true, true]);
 });
+
+test('a lamp core knocked on level ground lies down on its hoops, a melon rolls on', async () => {
+  const b = await Bot.at('heavy');
+  const w = b.g.world;
+  const roll = (kind: 'core' | 'melon'): number => {
+    const it = w.spawnItem(kind, v3(-72, 3.6, 44));
+    b.run(1);
+    const from = { ...w.itemPos(it.id) };
+    w.itemBody(it.id)!.setLinvel(v3(3, 0, 0), true);
+    b.run(12);
+    const to = w.itemPos(it.id);
+    w.removeItem(it.id);
+    return Math.hypot(to.x - from.x, to.z - from.z);
+  };
+  expect(roll('core')).toBeLessThan(2.5);
+  expect(roll('melon')).toBeGreaterThan(6);
+});

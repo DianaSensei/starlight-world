@@ -1,10 +1,37 @@
 import type { MatId } from './materials';
 
+/** Corners of a cage around the origin: a small square foot on each of the six sides, and the twelve crossings of its hoops. */
+export function cage(r: number): Float32Array {
+  const a = r * 1.08;
+  const b = a * Math.SQRT1_2;
+  const f = r * 0.27;
+  const out: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const [j, k] = [(i + 1) % 3, (i + 2) % 3];
+    for (const s of [-1, 1])
+      for (const t of [-1, 1]) {
+        const p = [0, 0, 0];
+        p[i] = s * b;
+        p[j] = t * b;
+        out.push(...p);
+        for (const u of [-1, 1]) {
+          const q = [0, 0, 0];
+          q[i] = u * r;
+          q[j] = s * f;
+          q[k] = t * f;
+          out.push(...q);
+        }
+      }
+  }
+  return new Float32Array(out);
+}
+
 /** Loose goods that can be carried, clamped, boxed and delivered. */
 export interface CargoDef {
   name: string;
   kg: number;
-  shape: 'box' | 'ball' | 'drum';
+  /** A cage is a ball of hoops: it comes to rest on them, where a smooth ball would roll on. */
+  shape: 'box' | 'ball' | 'drum' | 'cage';
   /** Half size or radius, metres. */
   r: number;
   /** Starting temperature, °C; omitted when heat does not matter. */
@@ -30,7 +57,7 @@ export const CARGO = {
   eggs: { name: 'Giỏ trứng', kg: 5, shape: 'drum', r: 0.2, fragile: 1500, text: 'Va mạnh là vỡ.' },
   melon: { name: 'Dưa hấu', kg: 9, shape: 'ball', r: 0.22, fragile: 6500, text: 'Tròn nên lăn đi khắp nơi.' },
   boom: { name: 'Thùng pháo', kg: 10, shape: 'drum', r: 0.21, t0: 28, c: 9000, ua: 3, max: 120, fragile: 9000, text: 'Nóng quá hoặc va mạnh là nổ.' },
-  core: { name: 'Lõi đèn', kg: 45, shape: 'ball', r: 0.24, open: true, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
+  core: { name: 'Lõi đèn', kg: 45, shape: 'cage', r: 0.24, open: true, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
   pack: { name: 'Thùng hàng bán', kg: 12, shape: 'box', r: 0.21, text: 'Đặt sát một quầy hàng là tự xếp lên quầy.' },
   star: { name: 'Sao rơi', kg: 22, shape: 'ball', r: 0.24, t0: 900, c: 24000, ua: 4, open: true, text: 'Nóng bỏng tay. Nhúng nước biển thì nguội nhanh.' },
   hen: { name: 'Gà béo', kg: 2.5, shape: 'ball', r: 0.17, text: 'Nhát, thích gạo. Ôm nó mà nhảy thì rơi rất chậm.' },
