@@ -404,11 +404,15 @@ export class App {
     m.frame(dt, this.link.lag);
     const p = m.players.get(m.you);
     const me = p?.track.p ?? v3(ZONES.home.x, 4, ZONES.home.z);
-    this.moved += Math.hypot(me.x - this.lastMe.x, me.z - this.lastMe.z);
+    const gone = Math.hypot(me.x - this.lastMe.x, me.y - this.lastMe.y, me.z - this.lastMe.z);
+    this.moved += gone;
+    const loose = !!p && (p.glide || p.roll);
+    if (dt > 0 && gone < 4) this.pace += ((loose ? gone / dt : 0) - this.pace) * Math.min(1, dt * 5);
+    if (p?.glide && this.pace > 3) this.flew = true;
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
     if (this.mode === 'menu') this.menuCamera(me, dt);
-    else eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : 0, hands.building);
+    else eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building);
     if (playing) {
       hands.update();
       if (keys.left && hands.building) hands.click(true, this.time);
@@ -445,7 +449,7 @@ export class App {
     const { yaw, pitch } = this.eye;
     const jump = playing && k.held('Space');
     this.link.send({ t: 'input', input: {
-      mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96, slow: playing && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part')),
+      mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96, slow: playing && this.hands.tool.t !== 'none' && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part')), roll: playing && this.hands.tool.t === 'none' && k.held('KeyC'),
       drive: { fwd: f, turn: r, act: jump ? 1 : 0, down: playing && k.held('KeyC') ? 1 : 0 },
     } });
   }
@@ -496,6 +500,10 @@ export class App {
     return { con: c, size: clamp(r * 0.8 + 1.2, 1.5, 9) };
   }
   private seatLast: Vec | null = null;
+  /** Speed under a lantern or as a ball, m/s. */
+  private pace = 0;
+  private flew = false;
+  private flyHint = 0;
 
   private menuCamera(me: Vec, dt: number): void {
     void dt;
@@ -526,7 +534,7 @@ export class App {
       power = n ? (s / n) * ride.con.served : 0;
     }
     const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
-    this.sound.frame(this.eye.pos, shore, me.y, power, this.seatSpeed, this.stage.sky.state.night);
+    this.sound.frame(this.eye.pos, shore, me.y, power, Math.max(this.seatSpeed, this.pace), this.stage.sky.state.night);
   }
 
   /** Fireworks over the islands once the great lantern burns. */
@@ -555,6 +563,7 @@ export class App {
     if (this.moved < 6 && !t.done.length) return this.keys.touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
     if (!t.orders.length && !t.done.length) return this.keys.touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
     if (has('first')) return me?.carry ? ['Mang tới vòng đom đóm rồi bấm ', ['E'], ' để đặt xuống.'] : null;
+    if (t.done.includes('first') && !this.flew && t.level < 3 && this.time - (this.flyHint ||= this.time) < 18) return this.keys.touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
     if (t.done.includes('first') && !t.done.includes('bridge') && !has('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
     if (has('bridge') && !t.stats.placed) return ['Bấm ', ['1'], ' cầm móng đá, ', ['Q'], ' xem đủ linh kiện. Đặt móng ở mép kênh, rồi ', ['2'], ' nối khối gỗ ra. Giữ chuột trái để đặt liền tay.'];
     if (has('bridge') && t.stats.placed > 5) return ['Bấm ', ['T'], ' để soi mối nối. Móng cũng cắm được xuống đáy kênh làm trụ giữa.'];

@@ -58,7 +58,7 @@ float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return
 vec4 nz(vec2 q){return texture(surfA,vec3(q,${LAYER.noise}.));}
 float puff(vec2 q){vec4 a=nz(q*.055+airDir.w*.0006);vec4 b=nz(q*.21-airDir.w*.0011);return a.r*.62+a.g*.2+b.r*.24+b.b*.09-.07;}
 // Far islands: a jagged line around the horizon that never comes closer.
-float ridge(float a,float n,float s){vec2 q=vec2(a/6.28318*n,s);float k=nz(q).r;return smoothstep(.5,.72,k)*(.55+.45*nz(q*4.).a)+smoothstep(.56,.6,k)*.12;}
+float ridge(float a,float s){float m=sin(a*2.+s)+.8*sin(a*3.+s*2.3)+.5*sin(a*5.+s*1.7);float k=smoothstep(.0,1.5,m);float j=.5*sin(a*17.+s*5.)+.3*sin(a*38.+s)+.16*sin(a*71.+s*3.)+.1*sin(a*140.+s*7.);return k*(.7+.34*j*k);}
 void main(){vec3 d=normalize(vD);vec3 sd=airDir.xyz;float night=airSun.w;vec3 c=airSky(d);float s=max(dot(d,sd),0.);
 c+=airGlow(d)+airSun.rgb*pow(s,180.)*.5*(1.-night*.6);
 c+=airSun.rgb*smoothstep(.99962,.99978,s)*mix(14.,0.,night);
@@ -76,8 +76,8 @@ if(cl>.002){vec2 to=normalize(sd.xz+1e-4)*.55*(1.-sd.y*.5);float shade=clamp((k-
 vec3 lit=airSun.rgb*mix(.62,.12,night)+airMid.rgb*.45+airLow.rgb*.3;vec3 dark=airMid.rgb*.72+airTop.rgb*.3+airLow.rgb*.16;vec3 cc=mix(dark,lit,shade*(1.-thick*.38));cc+=airSun.rgb*pow(s,9.)*(1.-thick)*.7*(1.-night*.7);
 c=mix(c,mix(cc,airSky(vec3(d.x,0.,d.z)),smoothstep(.2,.02,d.y)*.55),cl*.93);}}
 if(d.y<.12&&d.y>-.03){float px=fwidth(d.y)*1.2;vec3 hz=airSky(vec3(d.x,.02,d.z))+airGlow(vec3(d.x,.02,d.z));
-float a=ridge(az,1.,.23)*.075;c=mix(c,mix(hz,airTop.rgb*.55+airMid.rgb*.35,.3),smoothstep(-px,px,a-d.y)*step(.0005,a));
-float b=ridge(az+1.7,1.,.71)*.042;c=mix(c,mix(hz,airTop.rgb*.5+airMid.rgb*.25,.52),smoothstep(-px,px,b-d.y)*step(.0005,b));}
+float a=ridge(az,.6)*.062;c=mix(c,mix(hz,airTop.rgb*.55+airMid.rgb*.35,.3),smoothstep(-px,px,a-d.y)*smoothstep(.0,.012,a)*smoothstep(-.03,.004,d.y));
+float b=ridge(az,3.9)*.036;c=mix(c,mix(hz,airTop.rgb*.5+airMid.rgb*.25,.52),smoothstep(-px,px,b-d.y)*smoothstep(.0,.009,b)*smoothstep(-.03,.004,d.y));}
 gl_FragColor=vec4(c,1.);}`;
 
 export interface SkyState extends Look {

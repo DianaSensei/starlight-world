@@ -66,7 +66,13 @@ export class MachineView {
     if (p.coat === 'soap' && p.kind === 'fan' && e > 0.12) {
       // Light, slow and drifting: bubbles hardly fall.
       const s = 0.7 + Math.random() * 1.6;
-      fx.add({ model: 'fx_bubble', p: add(at, rotate(q, v3((Math.random() - 0.5) * 0.3, 0.3, (Math.random() - 0.5) * 0.3))), v: v3(dir.x * (1 + e * 3) + (Math.random() - 0.5) * 1.4, dir.y * (1 + e * 3) + 0.3, dir.z * (1 + e * 3) + (Math.random() - 0.5) * 1.4), size: 0.07 * s, grow: 0.02, paint: 0, life: 3 + Math.random() * 3, g: -0.25 });
+      fx.add({ model: 'fx_bubble', p: add(at, rotate(q, v3((Math.random() - 0.5) * 0.3, -0.3, (Math.random() - 0.5) * 0.3))), v: v3(-dir.x * (1 + e * 3) + (Math.random() - 0.5) * 1.4, -dir.y * (1 + e * 3) + 0.3, -dir.z * (1 + e * 3) + (Math.random() - 0.5) * 1.4), size: 0.07 * s, grow: 0.02, paint: 0, life: 3 + Math.random() * 3, g: -0.25 });
+    } else if (p.kind === 'fan' && e > 0.12) {
+      // Specks in the jet show which way it blows; air leaves against the push.
+      const o = rotate(q, v3((Math.random() - 0.5) * 0.4, -0.35, (Math.random() - 0.5) * 0.4));
+      fx.add({ model: 'fx_spark', p: add(at, o), v: v3(-dir.x * 11 * e, -dir.y * 11 * e, -dir.z * 11 * e), size: 0.03, paint: 9, lit: 0.9, life: 0.7, drag: 1.4 });
+    } else if (p.kind === 'heater' && e > 0.3) {
+      fx.add({ model: 'fx_spark', p: add(at, v3((Math.random() - 0.5) * 0.4, 0.3, (Math.random() - 0.5) * 0.4)), v: v3((Math.random() - 0.5) * 0.4, 2.2, (Math.random() - 0.5) * 0.4), size: 0.035, paint: 6, lit: 1.6, life: 1.4, drag: 0.2 });
     } else if (p.kind === 'generator' && (p.wh ?? 0) > 0 && c.live) {
       const o = add(at, rotate(q, v3(-0.14, 0.4, -0.12)));
       fx.add({ p: o, v: v3(0.2, 0.9 + Math.random() * 0.4, 0.1), size: 0.07, grow: 0.22, paint: 10, life: 1.3 });

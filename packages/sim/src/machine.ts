@@ -105,6 +105,8 @@ export class Machine {
   private readonly burn = new Map<number, number>();
   private readonly thrusters: Part[] = [];
   readonly lifters: Part[] = [];
+  /** Parts that stir the air around them. */
+  readonly vents: Part[] = [];
   private readonly boxes: { part: Part; vol: number }[] = [];
   private readonly controls = new Map<number, Controls>();
   /** Steering angle wanted by each driven wheel, radians. */
@@ -152,6 +154,7 @@ export class Machine {
       const d = partDef(p.kind);
       if (p.kind === 'fan' || p.kind === 'prop' || p.kind === 'rocket') this.thrusters.push(p);
       if (p.kind === 'balloon' || p.kind === 'hydro') this.lifters.push(p);
+      if (p.kind === 'fan' || p.kind === 'rocket' || p.kind === 'heater' || p.kind === 'generator') this.vents.push(p);
       if (d.vol > 0) this.boxes.push({ part: p, vol: d.vol });
       if (d.store) {
         this.capacity += d.store;
@@ -628,6 +631,14 @@ export class Machine {
       out.down = Math.max(out.down, c.down);
     }
     return out;
+  }
+
+  /** How hard a vent works right now, 0..1. */
+  vent(p: Part): number {
+    if (!this.con.live) return 0;
+    if (p.kind === 'generator') return (p.wh ?? 0) > 0 ? 1 : 0;
+    const e = Math.abs(this.effort.get(p.id) ?? 0);
+    return p.kind === 'rocket' ? Math.min(1, e) : e * this.served;
   }
 
   private push(dt: number): void {

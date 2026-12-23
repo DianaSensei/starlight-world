@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, decodeBlueprint, encodeBlueprint, FOODS, has, HEATS, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, REACTIONS, STORY, STOVE_HEATS, toBlueprint,
+  blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, decodeBlueprint, encodeBlueprint, FLAME_STEP, FLAMES, FOODS, has, HEATS, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, REACTIONS, STORY, STOVE_HEATS, toBlueprint,
   type Bag, type Blueprint, type Category, type Command, type Construct, type HeatId, type MatId, type PartKind, type PresetId, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
@@ -185,12 +185,14 @@ export function benchPanel(h: PanelHost): HTMLElement {
 
 export function helpPanel(h: PanelHost): HTMLElement {
   const keys: [string, string][] = h.touch ? [
-    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Dây', 'Nối dây tín hiệu'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
+    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Giữ Nhảy', 'Mở đèn lồng bay khi đang rơi'], ['Giữ Lăn', 'Cuộn tròn lăn, xuống dốc rất nhanh'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Dây', 'Nối dây tín hiệu'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
   ] : [
-    ['W A S D', 'Đi'], ['Shift', 'Chạy'], ['Space', 'Nhảy'], ['Lăn chuột', 'Xa, gần. Đang xây: nâng, hạ'], ['E', 'Dùng, ôm, nói chuyện'], ['Chuột trái', 'Đặt linh kiện, ném hàng'], ['Chuột phải', 'Tháo linh kiện'], ['Q', 'Kho linh kiện'], ['1 tới 9', 'Ô nhanh, bấm lại để cất'], ['R', 'Xoay. Shift R đổi hướng'],
+    ['W A S D', 'Đi'], ['Shift', 'Chạy'], ['Space', 'Nhảy. Giữ khi đang rơi: mở đèn lồng bay'], ['C', 'Cuộn tròn lăn. Đang xây: đi rón rén'], ['Lăn chuột', 'Xa, gần. Đang xây: nâng, hạ'], ['E', 'Dùng, ôm, nói chuyện'], ['Chuột trái', 'Đặt linh kiện, ném hàng'], ['Chuột phải', 'Tháo linh kiện'], ['Q', 'Kho linh kiện'], ['1 tới 9', 'Ô nhanh, bấm lại để cất'], ['R', 'Xoay. Shift R đổi hướng'],
     ['X', 'Nối dây tín hiệu'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['Z', 'Hoàn tác lần đặt cuối'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
   ];
   const facts = [
+    `Đèn lồng bay theo khí thật: gió đẩy, sườn đồi hắt gió lên, khí nóng từ máy sưởi, máy phát hay miệng núi lửa nâng lên. Quạt gắn úp xuống thì thổi ngược lên trời. Ôm hàng nặng thì rơi nhanh hơn.`,
+    `Bão thổi ${FLAMES.length} đốm lửa đi khắp nơi. Cứ ${FLAME_STEP} đốm, đèn lồng rơi chậm hơn và bay nhanh hơn một bậc.`,
     'Vật thật, lực thật: khối lượng, trọng tâm, ma sát và sức bền mối nối đều được tính. Dầm vươn xa gấp đôi thì mối nối ở gốc chịu gấp bốn.',
     'Máy chạy được khi có ghế lái hoặc cảm biến, dây nối và nguồn điện. Pin cấp 3.000 W, một bánh mô-tơ dùng tối đa 750 W.',
     'Dây mang tín hiệu từ −1 tới 1. Đảo chiều dây thì thứ ở đầu kia chạy ngược.',

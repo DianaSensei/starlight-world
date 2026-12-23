@@ -10,6 +10,7 @@ import { Batches } from './batches';
 import { Ambient } from './ambient';
 import { drawBean } from './beans';
 import { Cover } from './cover';
+import { drawColumn, FlameView, trail } from './flames';
 import { Fx } from './fx';
 import { lookOf } from './goods';
 import { MachineView, partPose, PROUD } from './machines';
@@ -49,7 +50,8 @@ export class WorldView {
   private readonly ghost: Batches;
   private readonly town = new TownView();
   private readonly ambient: Ambient;
-  private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number }>();
+  private readonly flames = new FlameView();
+  private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number }>();
   private readonly spots: LampSpot[] = [];
   private readonly cover: Cover;
   private steam = 0;
@@ -84,6 +86,8 @@ export class WorldView {
     this.machines.draw(m, dyn, fx, dt, time, spots);
     this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, spots);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state);
+    this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
+    drawColumn(dyn, eye, time);
     this.drawNodes(m, dt, time);
     this.drawItems(m, dt, time);
     this.drawPlayers(m, dt, time, marks.hideMe);
@@ -168,19 +172,22 @@ export class WorldView {
   private drawPlayers(m: Mirror, dt: number, time: number, hideMe: boolean): void {
     for (const p of m.players.values()) {
       let w = this.walk.get(p.id);
-      if (!w) this.walk.set(p.id, (w = { phase: 0, last: { ...p.track.p }, speed: 0, vy: 0 }));
+      if (!w) this.walk.set(p.id, (w = { phase: 0, last: { ...p.track.p }, speed: 0, vy: 0, kite: 0, ball: 0 }));
       const d = sub(p.track.p, w.last);
-      const sp = dt > 0 ? Math.min(12, Math.hypot(d.x, d.z) / dt) : 0;
+      const sp = dt > 0 ? Math.min(26, Math.hypot(d.x, d.z) / dt) : 0;
       w.speed += (sp - w.speed) * Math.min(1, dt * 10);
       w.vy += ((dt > 0 ? d.y / dt : 0) - w.vy) * Math.min(1, dt * 12);
       w.last = { ...p.track.p };
       this.breath(p, dt);
+      w.kite = p.glide ? Math.min(1, w.kite + dt * 4.5) : Math.max(0, w.kite - dt * 7);
+      w.ball = p.roll ? w.ball + (w.speed * dt) / 0.4 : 0;
+      if (p.glide || p.roll) trail(this.fx, p.track.p, v3(dt > 0 ? d.x / dt : 0, w.vy, dt > 0 ? d.z / dt : 0), p.roll, p.grounded, p.color, dt);
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you && hideMe) continue;
       const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
-      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, lifting: p.lifting, seated: p.seated, carry: p.carry > 0, pitch: p.pitch, color: p.color, hat: hatOf(p.color), emote, time: time + p.id, vy: p.seated ? 0 : w.vy, glow: 0.85 });
+      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, lifting: p.lifting, seated: p.seated, carry: p.carry > 0, pitch: p.pitch, color: p.color, hat: hatOf(p.color), emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
-      else if (p.grounded && !p.seated && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
+      else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
     }
   }
 
@@ -294,6 +301,17 @@ export class WorldView {
           break;
         case 'sale':
           this.shoppers.add(m, e.con, e.part, e.mat, e.xu, eye);
+          break;
+        case 'flame':
+          fx.sparks(e.at, 24, 3.6, 3, 0.7, 1.5);
+          fx.sparks(e.at, 12, 1.6, 6, 1.2, -1.2);
+          fx.flashes.push({ p: { ...e.at }, k: 1.6 });
+          break;
+        case 'open':
+          fx.puff(v3(e.at.x, e.at.y + 1.1, e.at.z), 7, 1.6, 9, 0.07, 0.4);
+          break;
+        case 'roll':
+          fx.puff(v3(e.at.x, e.at.y - 0.4, e.at.z), 12, 2.4, 9, 0.1, 0.5);
           break;
         case 'toss':
           fx.puff(e.at, 9, 2, 9, 0.09, 0.5);

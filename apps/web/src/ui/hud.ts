@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ConView, Mirror } from '@starlight/net';
-import { airTemp, cargoDef, DEPOTS, FX_NAMES, hourAt, partDef, PEOPLE, PLACE_NAMES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
+import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, hourAt, partDef, PEOPLE, PLACE_NAMES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { partPose } from '../view/machines';
 import { loadUsed, saveUsed } from '../play/store';
@@ -42,6 +42,10 @@ export class Hud {
   private readonly hand = el('i');
   private readonly level = el('span');
   private readonly air = el('span.soft.num');
+  private readonly flames = el('span.num');
+  private readonly flamePill = el('div.pill.flames', { hidden: true }, el('span.flame'), this.flames);
+  private flameN = -1;
+  private flameT = 0;
   private readonly keys = el('div.menu-keys');
   private used = loadUsed();
   /** When each order was first seen, to put its long advice away after a while. */
@@ -68,7 +72,7 @@ export class Hud {
     this.orders.append(this.coachBox, this.orderList);
     this.gauge.append(el('div.line', this.g.title, this.g.alt), el('div', this.g.speed, el('span.soft', ' km/h')), el('div.meter', this.g.fill), el('div.line', this.g.power), this.g.help);
     const status = el('div.status',
-      el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), el('div.pill', this.level), el('div.pill.xu', el('span.coin'), this.xu)), this.body);
+      el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), el('div.pill.xu', el('span.coin'), this.xu)), this.body);
     this.drawKeys();
     this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.toasts, this.banners, el('div.chat', this.chatLog, this.chatInput));
   }
@@ -93,6 +97,14 @@ export class Hud {
     if (!t) return;
     text(this.xu, `${num(t.xu)} Xu`);
     this.clockT += dt;
+    if (t.flames.length !== this.flameN) {
+      this.flameT = this.flameN < 0 ? 0 : 1.2;
+      this.flameN = t.flames.length;
+      show(this.flamePill, this.flameN > 0);
+      text(this.flames, `${this.flameN}/${FLAMES.length}`);
+    }
+    this.flameT -= dt;
+    this.flamePill.classList.toggle('got', this.flameT > 0);
     text(this.level, t.sandbox ? 'Sáng tạo' : `Cấp ${t.level}`);
     const h = hourAt(m.shown);
     text(this.clock, `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(((h % 1) * 60) / 10) * 10).padStart(2, '0')}`);

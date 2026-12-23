@@ -1603,3 +1603,34 @@ def coat__glue(s):
 def fx_rod(s):
     # Unit rod from the origin up +Y, radius 1: stretched into wires and ropes.
     s.cyl((0, .5, 0), 1, 1, 'spark', 'y', 6, 0)
+
+
+@model
+def b_kite(s):
+    """The lantern a bean hangs under. The origin is the bar in its hands."""
+    s.cyl((0, 0, 0), .024, .56, 'wood2', 'x', 14, .008)
+    for x in (-1, 1):
+        s.ball((x * .29, 0, 0), .034, 'brass', seg=12)
+    n = 12
+    prof = [(.62, .5), (.655, .56), (.63, .66), (.55, .78), (.42, .88), (.24, .945), (.1, .965)]
+    s.lathe((0, 0, 0), prof, 'paper', 48, .035)
+    s.lathe((0, 0, 0), [(.1, .955), (.24, .935), (.42, .868), (.55, .77), (.625, .66), (.62, .5)][::-1], 'paperdim', 48, .035)
+    s.torus((0, .505, 0), .625, .02, 'wood2', 'y', 48, 7)
+    s.torus((0, .965, 0), .1, .017, 'wood2', 'y', 24, 7)
+    s.torus((0, 1.02, 0), .045, .012, 'brass', 'y', 18, 6)
+    for i in range(6):
+        a = i / 6 * math.tau + .26
+        x = math.cos(a) * .62
+        s.rod((x, .5, math.sin(a) * .62), ((.27 if x > 0 else -.27), .015, 0), .0075, 'cream', 5)
+    for i in range(n):
+        a = i / n * math.tau
+        s.cyl((math.cos(a) * .632, .45, math.sin(a) * .632), .011, .1, 'red', seg=8, bevel=.003)
+        s.ball((math.cos(a) * .632, .392, math.sin(a) * .632), .02, 'red', (1, 1.5, 1), 8)
+
+
+@model
+def fx_flame(s):
+    s.lathe((0, -.02, 0), [(0, -.17), (.07, -.15), (.125, -.07), (.13, .02), (.09, .12), (.045, .21), (.012, .29), (0, .31)], 'spark', 20)
+    s.torus((0, -.02, 0), .235, .012, 'brass', 'x', 30, 6)
+    s.torus((0, -.02, 0), .225, .012, 'brass', 'z', 30, 6)
+    s.torus((0, -.2, 0), .07, .016, 'wood2', 'y', 18, 6)
