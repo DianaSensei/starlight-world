@@ -1,9 +1,9 @@
-import { BUILDINGS, dot, len, PEOPLE, qAxis, qMul, qYaw, SKY, smoothstep, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
+import { BUILDINGS, clamp, PEOPLE, qAxis, qMul, qYaw, SKY, smoothstep, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
-import { drawBean, inFace } from './beans';
+import { drawBean, inFace, room } from './beans';
 
 interface Hang {
   at: Vec;
@@ -29,6 +29,8 @@ export function lampColor(paint: number): [number, number, number] {
   const c = PAINT_RGB[paint] ?? PAINT_RGB[0];
   return [0.35 + 0.65 * c[0], 0.14 + 0.66 * c[1], 0.05 + 0.6 * c[2]];
 }
+/** Posts are drawn this much taller than their model, so that lanterns hang over heads and out of the view ahead. */
+const TALL = 1.32;
 const SHAPES = ['t_lantern', 't_lantern2', 't_lantern3', 't_lantern4'] as const;
 const X = v3(1, 0, 0);
 const Y = v3(0, 1, 0);
@@ -51,6 +53,7 @@ export function rod(b: Batches, a: Vec, c: Vec, r: number, paint: number, lit: n
 const ZOETROPES = BUILDINGS.filter((b) => b.kind === 'zoetrope');
 /** Fires that never go out: where their feet stand, and how big they are. */
 const FIRES = BUILDINGS.flatMap((b) => (b.kind === 'brazier' ? [{ x: b.x, y: b.y + 0.98, z: b.z, s: 0.95 }] : b.kind === 'campfire' ? [{ x: b.x, y: b.y + 0.12, z: b.z, s: 0.72 }] : []));
+const SHADES = BUILDINGS.filter((b) => b.kind === 'table' || b.kind === 'parasol').map((b) => ({ b, at: v3(b.x, b.y + (b.kind === 'table' ? 2.25 : 2.1), b.z), k: 1 }));
 const PAGODAS = BUILDINGS.filter((b) => b.kind === 'pagoda');
 const DOCKS = BUILDINGS.filter((b) => b.kind === 'dock');
 const BOATS = [[48.5, 60.5, 0.3, 1], [51.5, 63, 0.5, 2], [108, 61, -0.4, 7], [105.5, 58.6, -0.2, 3], [97, -64.5, 1.2, 6]] as const;
@@ -63,7 +66,7 @@ export class TownView {
   onLight: (at: Vec, paint: number, no: number) => void = () => {};
 
   constructor() {
-    const post = (b: Building): Vec => v3(b.x + Math.cos(b.yaw) * 0.7, b.y + 2.72, b.z - Math.sin(b.yaw) * 0.7);
+    const post = (b: Building): Vec => v3(b.x + Math.cos(b.yaw) * 0.7, b.y + 3.36 * TALL - 0.64, b.z - Math.sin(b.yaw) * 0.7);
     const posts = (pad: string): Building[] => BUILDINGS.filter((b) => b.kind === 'post' && b.pad === pad);
     const single = (pad: string, by: string): void => posts(pad).forEach((b, i) => this.hangs.push({ at: post(b), size: 0.92, paint: b.paint || 3, by, sway: i, ember: 0.5 }));
     single('home', 'first');
@@ -74,18 +77,18 @@ export class TownView {
     single('forge', 'cream');
     single('frost', 'ghost');
     single('sky', 'eggs');
-    const top = (b: Building): Vec => v3(b.x, b.y + 3.35, b.z);
+    const top = (b: Building): Vec => v3(b.x, b.y + 3.35 * TALL, b.z);
     const at = (pad: string, i: number): Vec => top(posts(pad)[i]);
     this.rope(at('home', 0), v3(-84, 6.4, 23), 9, 'first', 3);
     this.rope(at('home', 1), at('home', 3), 8, 'first', 1);
     this.rope(at('home', 2), v3(-90, 6.6, 35), 6, 'heavy', 8);
     this.rope(at('home', 2), at('home', 3), 8, 'heavy', 3);
-    this.rope(at('market', 0), at('market', 1), 11, 'cart', 1);
-    this.rope(at('market', 2), at('market', 3), 11, 'cart', 3);
-    this.rope(at('market', 0), at('market', 3), 15, 'lamps', 6);
-    this.rope(at('market', 1), at('market', 2), 15, 'lamps', 8);
-    this.rope(at('market', 0), at('market', 2), 11, 'lamps', 3);
-    this.rope(at('market', 1), at('market', 3), 11, 'lamps', 7);
+    this.rope(at('market', 0), at('market', 1), 8, 'cart', 1);
+    this.rope(at('market', 2), at('market', 3), 8, 'cart', 3);
+    this.rope(at('market', 0), at('market', 3), 11, 'lamps', 6);
+    this.rope(at('market', 1), at('market', 2), 11, 'lamps', 8);
+    this.rope(at('market', 0), at('market', 2), 8, 'lamps', 3);
+    this.rope(at('market', 1), at('market', 3), 8, 'lamps', 7);
     this.rope(at('market', 4), at('market', 5), 6, 'bridge', 3);
     this.rope(at('market', 4), at('market', 0), 7, 'cart', 8);
     this.rope(at('market', 5), at('market', 1), 7, 'cart', 6);
@@ -142,6 +145,20 @@ export class TownView {
     });
   }
 
+  /** Parasols fold while they are in the way of the lens, and open again behind it. */
+  private shades(b: Batches, dt: number, eye: Vec, me: Vec | undefined): void {
+    for (const s of SHADES) {
+      const e = v3(eye.x - s.at.x, (eye.y - s.at.y) * 2.4, eye.z - s.at.z);
+      const w = me ? v3(me.x - eye.x, (me.y + 0.4 - eye.y) * 2.4, me.z - eye.z) : v3();
+      // How near the view of the bean passes by the cloth, which is flat: heights count for more.
+      const u = clamp(-(e.x * w.x + e.y * w.y + e.z * w.z) / (w.x * w.x + w.y * w.y + w.z * w.z || 1), 0, 1);
+      const open = smoothstep(1.35, 1.9, Math.hypot(e.x + w.x * u, e.y + w.y * u, e.z + w.z * u));
+      s.k += (open - s.k) * Math.min(1, dt * 9);
+      const wide = 0.13 + 0.87 * s.k;
+      b.get(`t_${s.b.kind}_shade`).add(v3(s.b.x, s.b.y - 0.1 * (1 - s.k), s.b.z), qYaw(s.b.yaw), wide, 1, wide, s.b.paint, 1);
+    }
+  }
+
   /** Moored boats ride the waves. */
   private boats(b: Batches, time: number, wake: Ripples | null): void {
     BOATS.forEach(([x, z, yaw, paint], i) => {
@@ -156,13 +173,13 @@ export class TownView {
   }
 
   private rope(a: Vec, b: Vec, n: number, by: string, paint: number): void {
-    const sag = Math.hypot(b.x - a.x, b.z - a.z) * 0.05 + 0.15;
+    const sag = Math.hypot(b.x - a.x, b.z - a.z) * 0.032 + 0.1;
     let last = a;
     for (let i = 1; i <= n + 1; i++) {
       const t = i / (n + 1);
       const p = v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
       this.ropes.push({ a: last, b: p });
-      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.54, p.z), size: 0.86, paint: i % 2 ? paint : 3, by, sway: i * 0.7, ember: 0, shape: (i * 3 + n) % 4 });
+      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.54, p.z), size: 0.82, paint: i % 2 ? paint : 3, by, sway: i * 0.7, ember: 0, shape: (i * 3 + n) % 4 });
       last = p;
     }
   }
@@ -171,7 +188,7 @@ export class TownView {
   still(b: Batches, more: () => void): void {
     b.begin();
     for (const x of BUILDINGS) {
-      for (const n of x.kind === 'blossom' ? ['p_blossom', 'p_blossom2'] : [`t_${x.kind}`]) if (b.has(n)) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.kind === 'zoetrope' ? 3 : x.paint, x.kind === 'zoetrope' ? 1.9 : 1);
+      for (const n of x.kind === 'blossom' ? ['p_blossom', 'p_blossom2'] : [`t_${x.kind}`]) if (b.has(n)) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, x.kind === 'post' ? TALL : 1, 1, x.kind === 'zoetrope' ? 3 : x.paint, x.kind === 'zoetrope' ? 1.9 : 1);
     }
     for (const r of this.ropes) rod(b, r.a, r.b, 0.012, 10, 0);
     more();
@@ -222,25 +239,10 @@ export class TownView {
     }
   }
 
-  /** A lantern near the lens or between it and the bean hides the game: it draws in until the view has passed. */
-  private clear(h: Hang, eye: Vec, me?: Vec): number {
-    const d = v3(h.at.x - eye.x, h.at.y - 0.3 - eye.y, h.at.z - eye.z);
-    const far = len(d);
-    if (far > 9) return 1;
-    let k = smoothstep(0.9, 2.6, far);
-    if (me) {
-      const w = v3(me.x - eye.x, me.y - eye.y, me.z - eye.z);
-      const l = len(w) || 1;
-      const along = dot(d, w) / l;
-      const off = Math.sqrt(Math.max(0, far * far - along * along));
-      if (along > 0) k *= Math.max(smoothstep(0.45, 1.15, off), smoothstep(l - 0.4, l + 0.5, along));
-    }
-    return k;
-  }
-
   draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, me: Vec | undefined, spots: LampSpot[], wake: Ripples | null, cheer: (at: Vec) => boolean): void {
     if (done.includes('great') && night > 0.02) this.skyLanterns(b, time, night);
     this.boats(b, time, wake);
+    this.shades(b, dt, eye, me);
     this.light(done, dt, eye);
     for (const h of this.hangs) {
       const k = h.k ?? 0;
@@ -250,7 +252,7 @@ export class TownView {
       // It flares and swells for a moment when it catches fire.
       const flare = k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0;
       const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5)) + flare * 0.9;
-      const s = h.size * (1 + flare * 0.16) * this.clear(h, eye, me);
+      const s = h.size * (1 + flare * 0.16) * room(v3(h.at.x, h.at.y - 0.3, h.at.z), eye, me);
       if (s > 0.02) b.get(SHAPES[h.shape ?? 0]).add(h.at, q, s, s, s, h.paint, lit);
       if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size, c: lampColor(h.paint), r: 6 + 6 * h.size, halo: 0.9 * h.size * on, up: 0.3 });
     }
@@ -286,8 +288,9 @@ export class TownView {
       const walked = dir * ((stop ? Math.floor(run / 20) * 20 : run) * 0.09);
       const a = i * 2.4 + (stop ? dir * i : 0) + walked;
       const at = v3(ZONES.market.x + 16 + Math.sin(a) * lane, 3.62, ZONES.market.z - 2 + Math.cos(a) * lane);
-      if (inFace(at, eye)) continue;
-      drawBean(b, { at, face: stop ? a : a + (dir * Math.PI) / 2, speed: stop ? 0 : 1.2, phase: time * 6 + i, grounded: true, color: 1 + (i % 9), hat: ['h_cone', 'h_cap', 'h_band', 'h_wool'][i % 4], time: time + i, emote: happy ? 2 + (i % 2) : stop && i % 3 === 0 ? 3 : 0, glow: 0.8, size: 0.9 + (i % 3) * 0.12 });
+      const k = room(at, eye, me);
+      if (k < 0.05) continue;
+      drawBean(b, { at: v3(at.x, at.y - 0.62 * (1 - k), at.z), face: stop ? a : a + (dir * Math.PI) / 2, speed: stop ? 0 : 1.2, phase: time * 6 + i, grounded: true, color: 1 + (i % 9), hat: ['h_cone', 'h_cap', 'h_band', 'h_wool'][i % 4], time: time + i, emote: happy ? 2 + (i % 2) : stop && i % 3 === 0 ? 3 : 0, glow: 0.8, size: (0.9 + (i % 3) * 0.12) * k });
     }
   }
 }

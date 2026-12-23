@@ -1,4 +1,5 @@
 import { BUILDINGS, coldness, FALLS, fireness, qAxis, qMul, qYaw, SKY, v3, type Terrain, type Vec } from '@starlight/sim';
+import type { LampSpot } from '../gfx/air';
 import type { SkyState } from '../gfx/sky';
 import type { Smoke } from '../gfx/smoke';
 import type { Batches } from './batches';
@@ -26,11 +27,20 @@ const clear = (at: Vec, eye: Vec): number => Math.min(1, Math.max(0, Math.hypot(
 /** Small life in the air: fireflies, petals, butterflies, snow, embers, gulls and the smoke of the volcano. */
 export class Ambient {
   private readonly smokeY: number;
+  /** Where the five streams of lava light up what stands beside them; the shader of the ground draws the streams. */
+  private readonly lava: LampSpot[] = [];
   constructor(private readonly t: Terrain) {
     this.smokeY = t.at(CRATER.x, CRATER.z);
+    for (let arm = -2; arm <= 2; arm++)
+      for (const d of [14, 25, 36]) {
+        const x = CRATER.x + Math.cos(arm / 0.796) * d;
+        const z = CRATER.z + Math.sin(arm / 0.796) * d;
+        const y = t.at(x, z);
+        if (y > 1) this.lava.push({ x, y: y + 1.6, z, k: 0, c: [1, 0.3, 0.07], r: 21 });
+      }
   }
 
-  draw(b: Batches, soft: Smoke, eye: Vec, time: number, sky: SkyState): void {
+  draw(b: Batches, soft: Smoke, eye: Vec, time: number, sky: SkyState, spots: LampSpot[]): void {
     const cold = coldness(eye.x, eye.z);
     const hot = fireness(eye.x, eye.z);
     const mild = 1 - Math.max(cold, hot);
@@ -39,6 +49,7 @@ export class Ambient {
     this.petals(b, eye, time);
     if (cold > 0.15) this.snow(b, eye, time, cold);
     if (hot > 0.15) this.embers(b, eye, time, hot);
+    for (const l of this.lava) spots.push(Object.assign(l, { k: 2.6 * (0.85 + 0.15 * Math.sin(time * 0.7 + l.x * 0.2)) }));
     if (sky.night < 0.8) this.gulls(b, time);
     this.smoke(soft, eye, time, sky.night);
     this.clouds(soft, time);

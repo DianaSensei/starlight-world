@@ -286,6 +286,11 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Mây cụm là khối hơi nước 3D dựng sẵn bằng `tools/art/clouds.py`: ánh sáng được cho đi xuyên khối từ nhiều hướng rồi lưu vào hai ảnh, nhờ vậy trong game mây đổ sáng tối đúng theo mặt trời ở mọi giờ (`gfx/sky.ts`). Trừ chính mặt trời, không vùng trời nào sáng quá ngưỡng loé; bóng của mây lướt trên đất và mặt biển (`airCloud` trong `gfx/air.ts`).
 - Hoa mọc thành từng vạt cùng màu, mép vạt có bụi cây và đá. Hoa xa quá 11 m và bụi cây xa quá 24 m dùng mô hình nhẹ.
 - `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình. Mỗi tầng bóng chỉ vẽ những vật có bóng rơi vào tầng đó.
+- Vùng tính bóng lấy theo cả bản đồ (`shadowCastersBoundingInfo` trong `gfx/stage.ts`). Để Babylon tự đo thì nó không thấy các vật vẽ theo lô, và buổi sáng mọi đảo ở xa phía mặt trời đều mất bóng.
+- Nắng ban ngày mạnh, ánh sáng trời yếu để khối và bóng rõ; 15 giờ nắng còn trắng, tới 16 giờ 40 mới ngả vàng. Ảnh được làm nét nhẹ ở bước cuối.
+- Không gì được che người chơi: dây đèn treo cao quá tầm mắt, khách đi đường thu nhỏ khi lọt vào giữa ống kính và đậu (`room` trong `view/beans.ts`), dù quán tự cụp rồi bung lại (`shades` trong `view/town.ts`).
+- Dung nham hắt sáng lên đá và lên người đứng gần; ban đêm cả Đảo Lửa ngả ấm (`lava` trong `view/ambient.ts`, `ember` trong `gfx/sky.ts`).
+- Tin lớn và tin nhỏ nằm chung một cột (`.says`), tin nhỏ luôn ở ngay dưới tin lớn dù tin lớn dài mấy dòng.
 - Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.
 - Nước quanh người chơi là **mô phỏng sóng thật** (`gfx/ripple.ts`): lưới 256×256 ô, mỗi ô 17 cm, giải phương trình sóng 60 lần mỗi giây trên card đồ hoạ. Vật nào cắt mặt nước (đậu, thú, hàng, thuyền, trụ) thì chiếm chỗ và đẩy nước đi, nên vòng sóng, sóng mũi, vệt rẽ và bọt tự sinh ra; sóng đi chậm ở chỗ nông và tắt ở bờ. Nước lặng 14 giây thì ngừng tính.
 - Đèn soi xuống biển: từ mỗi điểm trên mặt nước, tia phản xạ được dò tới đúng độ cao treo đèn trên bản đồ ánh đèn của cả quần đảo, nên dãy đèn nào cũng có vệt sáng riêng, kể cả ở xa.

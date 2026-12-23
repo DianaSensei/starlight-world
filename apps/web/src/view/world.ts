@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, cargoDef, hatOf, hourAt, isCritter, len, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, cargoDef, fireness, hatOf, hourAt, isCritter, len, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -122,7 +122,7 @@ export class WorldView {
     for (const x of this.soon) if (x.at <= time) x.run();
     this.soon = this.soon.filter((x) => x.at > time);
     const hour = hourAt(m.shown);
-    stage.sky.update(hour, time);
+    stage.sky.update(hour, time, fireness(eye.x, eye.z));
     stage.look();
     stage.kit.set(stage.sky.state.glow, time);
     stage.land.set(time);
@@ -133,14 +133,14 @@ export class WorldView {
     const own = m.players.get(m.you)?.track.p;
     this.machines.draw(m, dyn, fx, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
     this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, own, spots, this.wake, (p) => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30));
-    this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state);
+    this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, spots);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     drawColumn(dyn, eye, time);
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);
     this.drawItems(m, dt, time, eye, marks.target ?? 0);
     this.drawPlayers(m, dt, time, marks.hideMe);
-    this.shoppers.draw(m, dyn, dt, time);
+    this.shoppers.draw(dyn, dt, time, eye, own);
     drawPlaces(dyn, this.veils, m, stage.camera.position, time, stage.sky.state.night, spots);
     drawAim(dyn, marks.land ?? null, marks.arc ?? [], time);
     if (marks.below) drawBelow(dyn, marks.below, eye, time);

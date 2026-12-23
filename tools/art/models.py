@@ -1638,12 +1638,17 @@ def t_banner(s):
 
 
 @model
+def t_table_shade(s):
+    """The cloth of the parasol over a table, apart from it so that it can fold."""
+    s.shade(((.02, 2.52), (.5, 2.45), (.95, 2.3), (1.3, 2.08), (1.32, 1.95)), 12, 1.95)
+
+
+@model
 def t_table(s):
     s.cyl((0, .4, 0), .06, .75, 'wood2', 'y', 12, .01)
     s.cyl((0, .8, 0), .62, .07, 'wood', 'y', 32, .02)
     s.cyl((0, .03, 0), .3, .06, 'stone2', 'y', 20, .02)
     s.cyl((0, 1.65, 0), .03, 1.7, 'bamboo', 'y', 10, .005)
-    s.shade(((.02, 2.52), (.5, 2.45), (.95, 2.3), (1.3, 2.08), (1.32, 1.95)), 12, 1.95)
     for i in range(3):
         a = i / 3 * math.tau + .5
         s.cyl((math.cos(a) * 1.0, .24, math.sin(a) * 1.0), .19, .46, 'wood', 'y', 18, .03, .16)

@@ -223,11 +223,15 @@ def t_rack(s):
 
 
 @model
+def t_parasol_shade(s):
+    s.shade(((.02, 2.37), (.45, 2.29), (.85, 2.13), (1.18, 1.9), (1.2, 1.78)), 10, 1.8)
+
+
+@model
 def t_parasol(s):
     """Shade on the beach: a striped parasol, a mat, a coconut with a straw."""
     s.cyl((0, 1.15, 0), .032, 2.35, 'woodpaint', 'y', 12, .005)
     s.lathe((0, 0, 0), [(.26, -.03), (.2, .07), (.08, .13), (0, .14)], 'sand', 18)
-    s.shade(((.02, 2.37), (.45, 2.29), (.85, 2.13), (1.18, 1.9), (1.2, 1.78)), 10, 1.8)
     for i in range(9):
         s.box((.95, .02, -.75 + i * .19), (.95, .025, .185), 'cloth' if i % 2 else 'cream', .006)
     s.cyl((.95, .09, -.72), .1, .8, 'cloth', 'x', 14, .03)

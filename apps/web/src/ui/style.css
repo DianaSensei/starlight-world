@@ -82,7 +82,6 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .race .time { font-size: 40px; font-weight: 700; line-height: 1; }
 .race .meter { width: 100%; height: 5px; }
 .race .goal-m { font-size: 13px; font-weight: 600; }
-.hud:has(.race:not([hidden])) .banner { top: 132px; }
 .medal { width: 26px; height: 26px; border-radius: 50%; flex: none; display: inline-block; background: #34386f; box-shadow: inset 0 0 0 4px rgb(10 11 32 / .22); }
 .medal.m1 { background: #d98a55; }
 .medal.m2 { background: #d5dbe8; }
@@ -125,11 +124,13 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .meter i { display: block; height: 100%; width: 100%; transform-origin: 0 0; background: var(--jade); border-radius: 9px; }
 .meter i.low { background: var(--red); }
 
-.toasts { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: grid; gap: 5px; justify-items: center; width: min(560px, 44vw); font-size: 14.5px; }
-/** Under whatever else speaks from the top, and at the foot of an open panel. */
-.hud:has(.race:not([hidden])) .toasts, .hud:has(.banner) .toasts { top: 152px; }
-.hud:has(.race:not([hidden])):has(.banner) .toasts { top: 256px; }
-#ui:has(.veil:not([hidden])) .toasts { top: auto; bottom: 20px; }
+/** One column from the top: big news first, small news right under it, however tall the first one is. At the foot of an open panel. */
+.says { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(600px, 46vw); }
+.says > * { max-width: 100%; }
+.says:has(.banner) { top: 8%; }
+.hud:has(.race:not([hidden])) .says { top: 132px; }
+#ui:has(.veil:not([hidden])) .says { top: auto; bottom: 20px; }
+.toasts { display: grid; gap: 5px; justify-items: center; max-width: min(560px, 44vw); font-size: 14.5px; }
 .toast { background: rgb(20 23 56 / .9); border-radius: 999px; padding: 6px 18px; font-weight: 600; animation: rise .22s ease-out; text-align: center; }
 .toast.bad { background: #7a2740; }
 .toast.good { background: #135e63; }
@@ -139,7 +140,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .find b { font-size: 14.5px; }
 .find p { margin: 0; font-size: 13.5px; line-height: 1.42; opacity: .92; }
 @keyframes slide { from { opacity: 0; transform: translateX(24px); } }
-.banner { position: absolute; left: 50%; top: 8%; transform: translateX(-50%); text-align: center; width: max-content; max-width: min(600px, 56vw); animation: rise .4s ease-out; display: grid; gap: 3px; background: rgb(16 20 46 / .72); border-radius: 20px; padding: 11px 26px 13px; }
+.banner { text-align: center; width: max-content; max-width: 100%; animation: rise .4s ease-out; display: grid; gap: 3px; background: rgb(16 20 46 / .72); border-radius: 20px; padding: 11px 26px 13px; }
 .banner strong { font-size: 28px; font-weight: 700; line-height: 1.1; color: var(--lamp); text-wrap: balance; }
 .banner p { font-size: 16px; text-wrap: pretty; }
 @keyframes rise { from { opacity: 0; translate: 0 10px; } }
@@ -187,7 +188,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 #ui .cell:hover, #ui .cell.on { background: #3a3f86; }
 #ui .cell.off { opacity: .45; }
 .cell .lock { position: absolute; right: 7px; top: 5px; font-size: 11.5px; color: var(--lamp); }
-.info { background: var(--deep); border-radius: 15px; padding: 15px; display: grid; gap: 9px; align-content: start; }
+.info:not(.toast) { background: var(--deep); border-radius: 15px; padding: 15px; display: grid; gap: 9px; align-content: start; }
 .info .ico { width: 96px; height: 96px; justify-self: center; }
 .info dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 14px; }
 .info dt { color: var(--soft); }
@@ -289,7 +290,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 #ui.film:has(.veil:not([hidden]))::after { content: ''; }
 @keyframes bars { from { height: 0; } }
 /* An open panel has the screen to itself. */
-#ui:has(.menu) .hud > :not(.toasts), #ui:has(.veil:not([hidden])) .hud > :not(.toasts) { opacity: 0; }
+#ui:has(.menu) .hud > :not(.says), #ui:has(.veil:not([hidden])) .hud > :not(.says) { opacity: 0; }
+#ui:has(.menu) .banner, #ui:has(.veil:not([hidden])) .banner { display: none; }
 .mixrow { display: flex; align-items: center; gap: 8px; background: #242858; border-radius: 11px; padding: 5px 7px 5px 12px; font-weight: 600; }
 .mixrow > span:first-child { flex: 1; }
 #ui .mixrow button { padding: 1px 11px; font-size: 17px; }
@@ -375,20 +377,19 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .check > :not(.line)::before { top: 5px; }
 .touch .check .can, .touch .desk { display: none; }
 .touch .dash .big { font-size: 25px; }
-.touch .banner { top: 56px; padding: 8px 18px 10px; border-radius: 16px; max-width: 46vw; }
+.touch .says, .touch.hud:has(.race:not([hidden])) .says { top: 48px; }
+.touch .banner { padding: 8px 18px 10px; border-radius: 16px; }
 .touch .banner strong { font-size: 22px; }
 .touch .banner p { font-size: 13.5px; }
 /** To the side, so the way ahead stays in view. */
 .touch .race { top: 42px; left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; width: 150px; padding: 4px 12px 6px; border-radius: 14px; }
 .touch .race .line, .touch .race .goal-m { font-size: 12px; line-height: 1.25; }
 .touch .race .time { font-size: 26px; }
-.touch.hud:has(.race:not([hidden])) .banner { top: 56px; }
 .touch.hud:has(.race:not([hidden])) .finds { top: 146px; }
 .touch.hud:has(.race:not([hidden])) .status .body { display: none; }
 .touch .finds { right: max(10px, env(safe-area-inset-right)); top: 44px; width: 250px; }
 .touch .find p { font-size: 12px; }
-.touch .toasts, .touch.hud:has(.race:not([hidden])) .toasts { top: 48px; width: 40vw; font-size: 13px; }
-.touch.hud:has(.banner) .toasts, .touch.hud:has(.race:not([hidden])):has(.banner) .toasts { top: 126px; }
+.touch .toasts { max-width: 40vw; font-size: 13px; }
 .touch .chat { bottom: 60px; width: 240px; }
 .touch .panel { padding: 12px 14px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); gap: 9px; }
 .touch .esc { display: none; }
@@ -406,7 +407,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .brief { padding: 9px 11px; gap: 5px; }
 .touch .brief .head > .ico { display: none; }
 .touch .brief p, .touch .daily p { font-size: 13px; }
-.touch .info { overflow: auto; padding: 10px; gap: 5px; font-size: 13.5px; }
+.touch .info:not(.toast) { overflow: auto; padding: 10px; gap: 5px; font-size: 13.5px; }
 .touch .info .ico { width: 48px; height: 48px; }
 .touch .panel .scroll { overscroll-behavior: contain; }
 .touch .menu { width: min(420px, 60vw); gap: 8px; max-height: 100dvh; overflow: auto; }
