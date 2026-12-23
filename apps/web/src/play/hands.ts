@@ -14,7 +14,7 @@ import { hauling } from './haul';
 import { parked, pick, taken, type Hit } from './pick';
 import { adrift, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { markOf, Reach } from './reach';
-import { meantRope, ropeNear, ropeWork, type RopeWork } from './rope';
+import { meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
 import { Wiring } from './wiring';
 import type { Frame } from '../view/hologram';
 
@@ -99,7 +99,7 @@ export class Hands {
   }
   turn(shift: boolean): string | null {
     if (this.rope?.belt) {
-      this.tieTo({ c: 'tie', to: { k: 'bean', id: this.m.you } });
+      this.tieTo(this.rope.belt);
       return null;
     }
     if (this.tool.t === 'none') this.near.next(this.eye.yaw);
@@ -192,6 +192,8 @@ export class Hands {
       if (work) return this.show(work);
       this.aimUse(you.carry);
       const tip = this.tip as Tip | null;
+      const mine = tip || you.carry || you.lifting ? null : ropeOnMe(m, you);
+      if (mine) return this.show(mine);
       if (!tip || you.lifting) return;
       if (you.carry) {
         // The label hangs where the goods would stand, or on the box they would go into.

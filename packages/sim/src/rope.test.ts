@@ -247,6 +247,23 @@ test('tug of war is about the feet', async () => {
   expect(pull('soap')).toBeGreaterThan(0.8);
 });
 
+test('two who drag a load the same way are no tug of war', async () => {
+  const { b, w, me } = await start();
+  const other = w.addPlayer(2, 'Kia', 2);
+  const it = w.spawnItem('heavy', v3(-55, 3.4, 50));
+  put(me, -62, 3.7, 50);
+  put(other, -60, 3.7, 50);
+  b.run(0.3);
+  const r = rope(w, on(it.id), undefined, 7.4);
+  holdRope(w, me, r, 7.2);
+  holdRope(w, other, r, 5.2);
+  for (const p of [me, other]) p.input = { ...idleInput(), mx: -1 };
+  b.run(4.5);
+  expect(r.pull).toBeGreaterThan(300);
+  expect(w.itemPos(it.id).x).toBeLessThan(-62);
+  expect(b.g.found).not.toContain('tug');
+});
+
 test('the loose end is thrown to a friend, who pulls the load on', async () => {
   const { b, w, me } = await start();
   const other = w.addPlayer(2, 'Kia', 2);
@@ -500,6 +517,27 @@ test('tied round the own waist, the other end stays in the hands', async () => {
   expect(at(me).z).toBeGreaterThan(33);
   b.cmd({ c: 'tie', to: still(at(me).x, 3.1, at(me).z + 1) });
   expect([r.a?.k, r.b?.k]).toEqual(['bean', 'still']);
+});
+
+test('nobody is kept on a rope: from around the own waist it comes off under any law', async () => {
+  const { b, w, me } = await start();
+  const [bo, chi] = [w.addPlayer(2, 'Bo', 2), w.addPlayer(3, 'Chi', 3)];
+  for (const [i, p] of [me, bo, chi].entries()) {
+    p.folk = i + 2;
+    b.g.deeds.folk[i + 1] = { name: p.name, pals: [] };
+  }
+  b.g.deeds.folk[0] = { name: 'Chủ', pals: [] };
+  b.g.deeds.own = true;
+  const c = b.stamp('cart', -62, 3, 44);
+  c.owner = me.folk;
+  const r = rope(w, { k: 'part', c: c.id, id: c.parts[0].id, at: v3() }, { k: 'bean', id: bo.id }, 5);
+  for (const p of [bo, chi]) put(p, -61.5, 3.7, 46.5);
+  b.run(0.3);
+  b.g.command(chi.id, { c: 'untie', id: r.id });
+  expect(w.ropes.size).toBe(1);
+  expect(b.g.notes.at(-1)?.text).toContain('Đồ của');
+  b.g.command(bo.id, { c: 'untie', id: r.id });
+  expect(w.ropes.size).toBe(0);
 });
 
 test('a rope round the waist stops a walker, and holds a leap from high up', async () => {
