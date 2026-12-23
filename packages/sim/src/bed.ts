@@ -9,6 +9,14 @@ const FITS = 0.25;
 /** How far from the place somebody points at goods may end up, metres. */
 const STRAY = 1.9;
 
+/** How many cells away from the box somebody points at another one may take the goods. */
+const NEXT = 4;
+/** The box that goods in hand go into: the one pointed at, or the nearest empty one beside it. */
+export function freeBox(parts: readonly Part[], aimed: Part, full: (p: Part) => boolean): Part | undefined {
+  const far = (p: Part): number => Math.abs(p.x - aimed.x) + Math.abs(p.y - aimed.y) + Math.abs(p.z - aimed.z);
+  return parts.filter((p) => p.kind === 'icebox' && far(p) <= NEXT && !full(p)).sort((a, b) => far(a) - far(b))[0];
+}
+
 export interface Slot {
   /** Middle of the goods once they stand there. */
   at: Vec;

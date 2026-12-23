@@ -235,8 +235,10 @@ export class TownView {
       // It flares and swells for a moment when it catches fire.
       const flare = k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0;
       const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5)) + flare * 0.9;
-      const s = h.size * (1 + flare * 0.16);
-      b.get(SHAPES[h.shape ?? 0]).add(h.at, q, s, s, s, h.paint, lit);
+      // One right in front of the lens would hide the bean: it draws in until the view has passed.
+      const clear = Math.min(1, Math.max(0, (Math.hypot(h.at.x - eye.x, h.at.y - 0.3 - eye.y, h.at.z - eye.z) - 0.9) / 1.3));
+      const s = h.size * (1 + flare * 0.16) * clear;
+      if (s > 0.02) b.get(SHAPES[h.shape ?? 0]).add(h.at, q, s, s, s, h.paint, lit);
       if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size, c: lampColor(h.paint), r: 6 + 6 * h.size, halo: 0.9 * h.size * on, up: 0.3 });
     }
     const great = done.includes('great') ? 1 : 0.02;

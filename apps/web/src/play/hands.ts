@@ -1,6 +1,6 @@
 import type { ConView, ItemView, Mirror } from '@starlight/net';
 import {
-  add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, twin, v3, WALKER,
+  freeBox, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, twin, v3, WALKER,
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -527,6 +527,15 @@ export class Hands {
 
   // ------------------------------------------------------------- using
 
+  /** Offers to put the goods in hand into a box of this machine, the one pointed at or an empty one near it. */
+  private toBox(c: ConView, at: Part, name: string): boolean {
+    const box = freeBox(c.parts, at, (p) => [...this.m.items.values()].some((i) => i.boxed && dist(i.track.p, partPose(c, p).p) < CELL / 2));
+    if (!box) return false;
+    this.tip = { title: 'Thùng giữ nhiệt', lines: [`Cất ${name.toLowerCase()} vào ${box === at || at.kind !== 'icebox' ? 'thùng' : 'thùng trống bên cạnh'}`], keys: [['E', 'Cất vào']] };
+    this.cmd = { c: 'use', con: c.id, part: box.id };
+    this.view.machines.highlight = { c: c.id, p: box.id };
+    return true;
+  }
   private aimUse(carry: number): void {
     const { m, view } = this;
     let hit = this.hit;
@@ -567,8 +576,10 @@ export class Hands {
       const name = it?.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}` : it ? cargoDef(it.kind as CargoKind).name : 'Hàng';
       this.tip = { title: name, lines: [], keys: [['E', 'Đặt xuống'], THROW] };
       if (hit?.t === 'part' && hit.part.kind === 'icebox') {
-        this.tip = { title: 'Thùng giữ nhiệt', lines: [`Cất ${name.toLowerCase()} vào thùng`], keys: [['E', 'Cất vào']] };
-        this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
+        if (!this.toBox(hit.con, hit.part, name)) {
+          this.tip = { title: 'Thùng giữ nhiệt', lines: [], keys: [], bad: 'Thùng nào cũng có hàng rồi' };
+          this.cmd = null;
+        }
       } else if (it?.load && hit?.t === 'part' && hit.part.kind === 'stall') {
         this.tip = { title: 'Quầy hàng', lines: [`${name}, ${it.load.n} phần`], keys: [['E', 'Xếp lên quầy']] };
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
@@ -584,7 +595,11 @@ export class Hands {
         this.land = landing(m, this.terrain, this.me, this.eye.yaw, hit, it);
         if (!this.land) return;
         this.cmd = { c: 'drop', at: this.land.at, yaw: this.land.yaw };
-        if (hit?.t === 'part' && !hit.con.anchored && this.land.yaw === undefined && this.land.r < 0.25) this.tip.lines.push('Lại gần hơn để xếp lên xe');
+        if (hit?.t === 'part' && !hit.con.anchored && this.land.yaw === undefined && this.land.r < 0.25) {
+          // No room on the floor of the machine: one of its boxes will do.
+          if (this.toBox(hit.con, hit.part, name)) return void (this.land = null);
+          this.tip.lines.push(dist(hit.at, this.me) > 2.6 ? 'Lại gần hơn để xếp lên xe' : 'Máy này không còn chỗ trống');
+        }
         this.setLabel = this.land.home ? 'Giao hàng' : 'Đặt xuống';
         this.tip.keys[0] = ['E', this.setLabel];
         if (!isCritter(it.kind) && it.kind !== 'star') this.ghosts.push({ model: `c_${it.kind}`, p: this.land.at, q: this.land.q, ok: true, paint: it.load ? lookOf(it.load.mat)[1] : 0 });

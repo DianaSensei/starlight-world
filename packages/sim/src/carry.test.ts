@@ -177,3 +177,21 @@ test.each([
   }
   expect(set).toBeGreaterThanOrEqual(least);
 }, 30000);
+
+test('goods for a full icebox go into the empty one beside it, until all are full', async () => {
+  const b = await Bot.at('pho');
+  const c = b.stamp('hillvan', 21, 3, 34, 0);
+  const w = b.g.world;
+  const boxes = c.parts.filter((p) => p.kind === 'icebox');
+  const at = w.machines.get(c.id)!.posOf(boxes[1]);
+  b.go(at.x, 3.7, at.z + 1.8);
+  // Always the same box is pointed at.
+  for (const id of [...b.items(), w.spawnItem('pho', v3(at.x, 3.4, at.z + 3)).id]) {
+    const full = boxes.every((p) => w.boxed(c.id, p.id));
+    w.itemBody(id)!.setTranslation(v3(at.x + 0.8, 3.3, at.z + 1.8), true);
+    b.cmd({ c: 'grab', item: id });
+    if (full) expect(() => b.cmd({ c: 'use', con: c.id, part: boxes[1].id })).toThrow('Thùng nào cũng có hàng rồi');
+    else b.cmd({ c: 'use', con: c.id, part: boxes[1].id });
+  }
+  expect(boxes.map((p) => !!w.boxed(c.id, p.id))).toEqual([true, true, true]);
+});
