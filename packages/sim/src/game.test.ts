@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
 import { toBlueprint, encodeBlueprint, decodeBlueprint, turnBlueprint } from './blueprint';
 import { react } from './chem';
+import { FLAME_XU } from './flames';
 import { Game } from './game';
 import { v3, type Vec } from './math';
 import { buildPreset, PRESETS, type PresetId } from './presets';
@@ -73,7 +74,8 @@ test('first order: carry two crates by hand', async () => {
     ticks(g, 2);
   }
   expect(g.done).toContain('first');
-  expect(g.xu).toBe(180);
+  // One of the lost flames hangs over the way there.
+  expect(g.xu).toBe(180 + g.flames.size * FLAME_XU);
 });
 
 test('a one-layer wooden bridge over the canal breaks under a bean with a crate, a two-layer one holds', async () => {

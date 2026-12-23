@@ -16,12 +16,12 @@ export const DT = 1 / 60;
 
 export type WorldEvent =
   | MachineEvent
-  | { t: 'jump' | 'land'; at: Vec; who: number }
+  | { t: 'jump' | 'land' | 'flame'; at: Vec; who: number }
   | { t: 'bounce' | 'hit' | 'smash' | 'splash' | 'steam'; at: Vec; k?: number }
   | { t: 'puff'; at: Vec; hot: boolean }
   | { t: 'eat'; at: Vec; drink: boolean }
   | { t: 'burst'; at: Vec }
-  | { t: 'toss'; at: Vec }
+  | { t: 'toss' | 'open' | 'roll'; at: Vec }
   | { t: 'sale'; at: Vec; con: number; part: number; mat: MatId; left: number; earned: number; xu: number }
   | { t: 'smear'; at: Vec; mat: MatId }
   | { t: 'break'; at: Vec; n: number; c: number }
@@ -59,6 +59,8 @@ export class World {
   time = 0;
   tick = 0;
   nextId = 1;
+  /** How far the paper lanterns have been brought, 0..6. */
+  lantern = 0;
   /** Called when a drill or a hand takes material from a node. */
   onMine: (mat: ResourceNode['mat'], n: number) => void = () => {};
   /** A thrown bean came down this many metres away. */

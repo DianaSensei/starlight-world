@@ -3,6 +3,7 @@ import { blueprintCost, blueprintLevel, checkBlueprint, footing, instantiate, MA
 import { cargoDef, type CargoKind } from './cargo';
 import { addPart, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, type Construct, type Part, type Pose } from './construct';
 import { smear, stepCoats, type Coat } from './coat';
+import { FLAME_STEP, FLAMES, stepFlames } from './flames';
 import { eat, liftLimit } from './food';
 import { mix } from './lab';
 import { checkOrders } from './goals';
@@ -75,6 +76,7 @@ export interface TownState {
   orders: { id: string; title: string; who: string; text: string; tip: string; done: number; total: number; to: string; from?: string; xu: number; now?: number; night?: boolean; day?: boolean; story: boolean; items: number[] }[];
   offers: OrderDef[];
   sandbox: boolean;
+  flames: number[];
   stats: { delivered: number; placed: number; earned: number; /** Longest throw of a bean, m. */ toss?: number };
 }
 export interface Note {
@@ -93,6 +95,7 @@ export interface SaveData {
   done: string[];
   found: string[];
   sandbox: boolean;
+  flames?: number[];
   stats: TownState['stats'];
   offers: OrderDef[];
   active: { def: OrderDef; done: number; items: { kind: CargoKind; temp: number; p: Vec; broken?: boolean; in?: { c: number; p: number; box: boolean } }[] }[];
@@ -126,6 +129,8 @@ export class Game {
   /** How long goods have rested in their ring, s. */
   readonly settle = new Map<number, number>();
   readonly trade = new Trade();
+  /** Flames found, by number. */
+  readonly flames = new Set<number>();
   /** Parts each player put down, newest last, for undo. */
   private readonly placed = new Map<number, number[]>();
 
@@ -166,7 +171,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, stats: { ...this.stats },
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, flames: [...this.flames], stats: { ...this.stats },
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -685,6 +690,7 @@ export class Game {
   tick(): void {
     this.world.step();
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
+    if (this.world.tick % 4 === 1) stepFlames(this);
     if (this.world.tick % 30 === 7) stepCoats(this);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
   }
@@ -721,7 +727,7 @@ export class Game {
     const w = this.world;
     for (const m of w.machines.values()) if (m.con.live) m.savePoses();
     return {
-      v: 1, time: w.time, xu: this.xu, level: this.level, bag: this.bag, done: this.done, found: this.found, sandbox: this.sandbox, stats: this.stats, offers: this.offers,
+      v: 1, time: w.time, xu: this.xu, level: this.level, bag: this.bag, done: this.done, found: this.found, sandbox: this.sandbox, flames: [...this.flames], stats: this.stats, offers: this.offers,
       active: this.active.map((a) => ({ def: a.def, done: a.done, items: a.items.flatMap((i) => {
         const it = w.items.get(i);
         return it ? [{ kind: it.kind, temp: it.temp, p: w.itemPos(i), broken: it.broken, in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [];
@@ -735,6 +741,8 @@ export class Game {
     w.time = s.time;
     Object.assign(this, { xu: s.xu, level: s.level, bag: s.bag, done: s.done, found: s.found, sandbox: s.sandbox, stats: s.stats, offers: s.offers });
     this.sideNo = 1 + Math.max(0, ...s.offers.map((o) => Number(o.id.replace('side', '')) || 0), ...s.active.map((a) => Number(a.def.id.replace('side', '')) || 0));
+    for (const i of s.flames ?? []) if (i < FLAMES.length) this.flames.add(i);
+    w.lantern = Math.floor(this.flames.size / FLAME_STEP);
     const ids: number[] = [];
     for (const { boxes, ...c } of s.constructs) {
       const con: Construct = { ...c, id: w.id(), owner: 0 };

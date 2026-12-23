@@ -26,6 +26,15 @@ Nhận đơn → nghĩ cách → xây, thử, gãy, sửa → giao → nhận Xu
 
 Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng tạo, bản vẽ chia sẻ.
 
+## Đi lại: lăn, bay, đốm lửa
+
+Đi lại phải vui trước đã, rồi mới tới chở hàng.
+
+- **Lăn** (giữ C): đậu cuộn tròn, bật tới 9 m/s rồi chạy theo quán tính. Xuống dốc thì nhanh dần, tối đa 23 m/s; mặt trơn gần như không giảm tốc; chân chỉ để lái. Lăn nhanh trúng bạn thì bạn văng đi, tính vào kỷ lục ném đậu.
+- **Đèn lồng bay** (giữ Space khi đang rơi): rơi chậm 1,9 m/s và trôi theo không khí. Chở càng nặng rơi càng nhanh, theo căn bậc hai của khối lượng.
+- **Không khí thật**: gió đẩy đèn; gió gặp sườn đồi bị hắt lên; máy sưởi, máy phát và miệng núi lửa tạo cột khí nóng; quạt và tên lửa thổi ngược với hướng đẩy, nên quạt gắn úp xuống thành thang máy gió. Luật nằm ở `packages/sim/src/air.ts`.
+- **Đốm lửa**: 60 đốm rải khắp quần đảo, trên mái nhà, giữa biển, dọc đường lăn, trên cột khí núi lửa, trên Đảo Mây. Mỗi đốm 5 Xu. Cứ 10 đốm thì đèn lồng cả phố lên một cấp: rơi chậm hơn 7%, bay nhanh hơn 4,5%, thưởng 80 Xu.
+
 ## Linh kiện
 
 56 món, chia sáu nhóm:
@@ -130,7 +139,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 
 ## Chưa có
 
-- Điều khiển cảm ứng cho điện thoại.
+- Chơi thử trên điện thoại thật. Cảm ứng mới chỉ kiểm bằng trình giả lập.
 - Tài khoản và nối Credit, quota, shop, auction.
 - Quyền trong phòng chung: ai vào phòng cũng xây và tháo được. Mã phòng nên chỉ đưa cho bạn bè.
 - Máy chủ công khai. Hiện chỉ chạy trên máy phát triển.

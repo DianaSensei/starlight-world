@@ -20,6 +20,8 @@ export class Sound {
   private levels = { music: 0.5, sound: 0.8 };
   private last = new Map<string, number>();
   private night = 0;
+  private chain = 0;
+  private chainAt = -9;
 
   /** Browsers only allow sound after a click. */
   start(): void {
@@ -116,7 +118,7 @@ export class Sound {
     if (!c || c.state !== 'running') return;
     const t = c.currentTime;
     this.seaGain.gain.setTargetAtTime(0.02 + seaside * 0.09 * (0.75 + 0.25 * Math.sin(t * 0.6)), t, 0.4);
-    this.windGain.gain.setTargetAtTime(Math.min(0.14, height * 0.0022 + speed * 0.004), t, 0.5);
+    this.windGain.gain.setTargetAtTime(Math.min(0.17, height * 0.0022 + speed * 0.0065), t, 0.25);
     this.hum.g.gain.setTargetAtTime(power > 0.02 ? 0.035 + power * 0.05 : 0, t, 0.12);
     this.hum.o.frequency.setTargetAtTime(46 + power * 90 + speed * 3, t, 0.15);
     this.hum.p.frequency.setTargetAtTime(92 + power * 182 + speed * 6, t, 0.15);
@@ -176,6 +178,17 @@ export class Sound {
         case 'puff': this.tone(118 * r, 0.26, 0.24 * v, 'sawtooth', 62); if (e.hot) this.hiss(1300, 0.35, 0.3 * v, 'bandpass', 400); break;
         case 'eat': for (const [i, f] of (e.drink ? [520, 610, 700] : [240, 200, 230]).entries()) this.tone(f * r, 0.07, 0.12 * v, e.drink ? 'sine' : 'triangle', f * 0.8, i * 0.13); break;
         case 'smear': this.hiss(e.mat === 'glue' ? 500 : 2600, 0.16, 0.16 * v, 'bandpass', e.mat === 'glue' ? 260 : 3400); break;
+        case 'flame': {
+          // Flames caught one after another climb the scale.
+          this.chain = now - this.chainAt < 3.2 ? Math.min(this.chain + 1, 11) : 0;
+          this.chainAt = now;
+          const f = hz(PENTA[this.chain % 5] + 12 * Math.floor(this.chain / 5) + 12);
+          for (const [i, k] of [1, 1.5, 2].entries()) this.tone(f * k, 0.5, 0.11 * v, 'triangle', f * k, i * 0.06);
+          this.hiss(5200, 0.3, 0.05 * v, 'highpass', 8000);
+          break;
+        }
+        case 'open': this.hiss(700, 0.22, 0.3 * v, 'bandpass', 2300); this.tone(196, 0.3, 0.1 * v, 'sine', 392); break;
+        case 'roll': this.hiss(420, 0.24, 0.3 * v, 'lowpass', 1100); this.tone(150, 0.2, 0.14 * v, 'triangle', 300); break;
         case 'toss': this.tone(420 * r, 0.55, 0.16 * v, 'sine', 1300); this.hiss(1400, 0.2, 0.14 * v, 'bandpass', 2600); break;
         case 'burst': this.hiss(3200, 1.2, 0.5 * v, 'highpass', 1200); this.tone(180, 0.7, 0.25 * v, 'sine', 900); break;
         case 'steam': this.hiss(4200, 0.8, 0.14 * v, 'highpass', 6500); break;

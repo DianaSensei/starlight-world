@@ -109,6 +109,6 @@ export class Touch {
       this.keys.press(code);
       return () => this.keys.down.delete(code);
     }, '.jump');
-    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', seated && hold('Xuống', 'KeyC'), hold(seated ? 'Lên' : 'Nhảy', 'Space')));
+    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', hold(seated ? 'Xuống' : 'Lăn', 'KeyC'), hold(seated ? 'Lên' : 'Nhảy', 'Space')));
   }
 }

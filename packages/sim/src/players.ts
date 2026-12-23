@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { BALL_STAND, glide, roll, wantsGlide, wantsRoll } from './air';
 import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } from './math';
 import type { Coat } from './coat';
 import { legs, PUFFS, type FxId } from './food';
@@ -17,10 +18,12 @@ export interface PlayerInput {
   run: boolean;
   /** Careful steps: slower, and never over an edge. */
   slow: boolean;
+  /** Curl up and roll. */
+  roll: boolean;
   /** Driving controls, used while seated. */
   drive: Controls;
 }
-export const idleInput = (): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, run: false, slow: false, drive: { fwd: 0, turn: 0, act: 0, down: 0 } });
+export const idleInput = (): PlayerInput => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, run: false, slow: false, roll: false, drive: { fwd: 0, turn: 0, act: 0, down: 0 } });
 
 export interface Player {
   id: number;
@@ -58,6 +61,12 @@ export interface Player {
   puffs: number;
   /** Jump key was down in the last step. */
   jumpWas: boolean;
+  /** Hangs under an open lantern. */
+  glide: boolean;
+  /** Curled up, since when, and when it last kicked off. */
+  roll: boolean;
+  curlAt: number;
+  rollAt: number;
 }
 export const PLAYER_KG = 12;
 /** Hardest push of the legs, N. */
@@ -81,13 +90,14 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, name, color, body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false };
+  return { id, name, color, body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false, glide: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
 export function stepPlayer(w: World, p: Player, dt: number): void {
   const { R, phys } = w;
   const b = p.body;
+  if (p.seat || p.by) p.glide = p.roll = false;
   if (p.seat) {
     const m = w.machines.get(p.seat.c);
     const part = m?.byId.get(p.seat.p);
@@ -104,7 +114,10 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const v = b.linvel();
   const inp = p.input;
   p.jumpLock = Math.max(0, p.jumpLock - dt);
-  const reach = PLAYER_STAND + (p.grounded ? 0.3 : 0.05);
+  const curl = wantsRoll(p, inp, p.coat?.k === 'glue');
+  if (curl && !p.roll) p.curlAt = w.time;
+  const stand = curl ? BALL_STAND : PLAYER_STAND;
+  const reach = stand + (p.grounded ? 0.3 : 0.05);
   const hit = phys.castShape(at, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.18), 0, reach - 0.18, false, undefined, GROUPS.bean >>> 0, undefined, b);
   let ground: { vel: Vec; body: RAPIER.RigidBody | null; dist: number; n: Vec; pad: boolean; skin: 'ice' | Coat | undefined } | null = null;
   if (hit && p.jumpLock <= 0) {
@@ -116,7 +129,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     if (ny > 0.55) ground = { vel: gb && !gb.isFixed() ? gb.velocityAtPoint(point) : v3(), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), pad: part?.kind === 'pad' && part.coat !== 'glue', skin: p.coat?.k ?? part?.coat ?? (part?.kind === 'ice' ? 'ice' : undefined) };
   }
   // Walking into a low ledge: treat its top as the ground, so the spring lifts the bean onto it.
-  if (ground && Math.hypot(inp.mx, inp.mz) > 0.3) {
+  if (ground && !curl && Math.hypot(inp.mx, inp.mz) > 0.3) {
     const l = Math.hypot(inp.mx, inp.mz);
     const probe = v3(at.x + (inp.mx / l) * 0.36, at.y + 0.2, at.z + (inp.mz / l) * 0.36);
     const low = PLAYER_STAND + 0.2;
@@ -159,7 +172,10 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const step = grip * dt;
   const l = len(dv);
   let nv = v3(v.x, v.y, v.z);
-  if (ground || drive > 0.05 || p.swim) nv = add(nv, l > step ? scale(dv, step / l) : dv);
+  const rolling = curl && ground !== null && !stuck;
+  if (rolling && ground) nv = roll(w, p, dir, drive, nv, { vel: ground.vel, n: ground.n, slick: ground.skin === 'soap' || ground.skin === 'ice' }, dt);
+  else if (!curl && (ground || drive > 0.05 || p.swim)) nv = add(nv, l > step ? scale(dv, step / l) : dv);
+  p.roll = curl && !stuck;
   if (ground) {
     if (ground.pad && v.y - ground.vel.y < 0.5) {
       nv.y = Math.max(9.5, Math.min(16, -v.y * 1.15));
@@ -174,10 +190,11 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       ground.body?.applyImpulseAtPoint(v3(0, -PLAYER_KG * spring, 0), at, true);
     } else {
       if (wasAir && v.y < -5) w.emit({ t: 'land', at, who: p.id });
-      const gap = PLAYER_STAND - ground.dist;
+      const gap = stand - ground.dist;
       const target = ground.vel.y + clamp(gap * 14, -6, 7);
-      nv.y = target;
-      if (slick) {
+      // A ball follows the slope as fast as it goes, but never down faster than it falls, so it leaves the ground over a crest.
+      nv.y = rolling ? Math.max(target - ((nv.x - ground.vel.x) * ground.n.x + (nv.z - ground.vel.z) * ground.n.z) / ground.n.y, v.y - 26 * dt) : target;
+      if (slick && !rolling) {
         // Nothing to hold on to: a slope pulls the bean down along itself.
         const { n } = ground;
         nv.x += n.x * n.y * 9.81 * dt;
@@ -194,6 +211,12 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     const depth = 0.12 - at.y;
     nv.y += (clamp(depth * 22, -9.81, 26) - v.y * 3.2) * dt;
     if (inp.jump && at.y > -0.35 && at.y < 0.1) nv.y = Math.max(nv.y, 4.6);
+  } else if (!(pressed && p.fx.gas && p.puffs > 0) && wantsGlide(p, v.y)) {
+    if (!p.glide) w.emit({ t: 'open', at });
+    p.glide = true;
+    // Opening the lantern ends a throw: only free flight counts for the record.
+    p.flown = undefined;
+    nv = glide(w, p, dir, drive, v3(v.x, v.y, v.z), dt);
   } else {
     // A jump falls faster than real, so it feels crisp; a thrown bean flies like anything else.
     if (!p.flown) nv.y -= 9.81 * 1.75 * dt;
@@ -204,10 +227,12 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       w.emit({ t: 'puff', at, hot: !!p.fx.spicy });
     }
   }
+  if (ground || p.swim || !inp.jump) p.glide = false;
   nv.y = Math.max(nv.y, -38);
-  if (ground && drive > 0.3 && p.jumpLock <= 0) nv = push(w, p, dir, nv, Math.min(PUSH, grip * PLAYER_KG) * dt);
+  if (ground && !rolling && drive > 0.3 && p.jumpLock <= 0) nv = push(w, p, dir, nv, Math.min(PUSH, grip * PLAYER_KG) * dt);
   b.setLinvel(nv, true);
-  if (drive > 0.1) {
+  if (rolling && Math.hypot(nv.x, nv.z) > 1) p.face = Math.atan2(nv.x, nv.z);
+  else if (drive > 0.1) {
     const a = Math.atan2(dir.x, dir.z);
     let d = a - p.face;
     d = Math.atan2(Math.sin(d), Math.cos(d));

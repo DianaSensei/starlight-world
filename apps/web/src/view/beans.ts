@@ -25,6 +25,10 @@ export interface BeanPose {
   vy?: number;
   size?: number;
   glow?: number;
+  /** How far the lantern overhead is open, 0..1. */
+  kite?: number;
+  /** Curled up into a ball, turned by this many radians. */
+  roll?: number;
 }
 const X = v3(1, 0, 0);
 const Z = v3(0, 0, 1);
@@ -33,12 +37,22 @@ const Z = v3(0, 0, 1);
 export function drawBean(b: Batches, p: BeanPose): void {
   const s = p.size ?? 1;
   const t = p.time;
+  if (p.roll !== undefined) {
+    const q = qMul(qYaw(p.face), qAxis(X, p.roll));
+    const o = rotate(q, v3(0, -0.055, 0));
+    const c = v3(p.at.x + o.x, p.at.y + 0.02 + o.y, p.at.z + o.z);
+    b.get('b_body').add(c, q, s * 1.1, s * 0.86, s * 1.1, p.color, p.glow ?? 1);
+    b.get('b_face').add(c, q, s * 1.1, s * 0.86, s * 1.1, 0, 1);
+    for (const side of [1, -1]) b.get('b_foot').add(addScaled(c, rotate(q, v3(side * 0.13, -0.3, 0.12)), s), q, s);
+    return;
+  }
+  const kite = p.kite ?? 0;
   const walk = Math.min(1, p.speed / 4);
   const e = p.emote ?? 0;
   const stretch = Math.max(-0.16, Math.min(0.2, (p.vy ?? 0) * 0.022));
   const bob = p.grounded ? Math.abs(Math.sin(p.phase)) * 0.07 * walk + Math.sin(t * 2.2) * 0.008 : 0;
   const hop = e === 2 ? Math.abs(Math.sin(t * 7)) * 0.28 : e === 3 ? Math.abs(Math.sin(t * 6)) * 0.12 : 0;
-  const lean = p.seated ? 0 : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
+  const lean = kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
   const sway = p.grounded ? Math.sin(p.phase) * 0.09 * walk : 0;
   const spin = e === 3 ? Math.sin(t * 6) * 0.6 : 0;
   const yaw = qYaw(p.face + spin);
@@ -49,6 +63,12 @@ export function drawBean(b: Batches, p: BeanPose): void {
   const glow = p.glow ?? 1;
   b.get('b_body').add(c, q, s * sx, s * sy, s * sx, p.color, glow);
   b.get('b_face').add(c, q, s * sx, s * sy * (Math.sin(t * 0.9 + p.color * 2 + p.at.x) > 0.985 || e === 4 ? 0.9 : 1), s * sx, 0, 1);
+  if (kite) {
+    // It fills with air as it opens, and swings a little on its cords.
+    const k = kite * (2 - kite);
+    const tilt = qMul(yaw, qMul(qAxis(X, lean * 0.55 + Math.sin(t * 1.9) * 0.05), qAxis(Z, Math.sin(t * 1.4) * 0.07)));
+    b.get('b_kite').add(addScaled(c, rotate(q, v3(0, 0.56, 0.05)), s), tilt, s * (0.35 + 0.65 * k) * 1.12, s * (0.7 + 0.3 * k), s * (0.35 + 0.65 * k) * 1.12, p.color, 1.1);
+  }
   if (p.hat) b.get(p.hat).add(v3(c.x, c.y, c.z), q, s * sx, s * sy, s * sx);
   const local = (x: number, y: number, z: number, r: Quat = yaw): Vec => addScaled(c, rotate(r, v3(x, y, z)), s);
   for (const side of [1, -1]) {
@@ -57,9 +77,9 @@ export function drawBean(b: Batches, p: BeanPose): void {
     let fy = -0.42 - hop / s + Math.max(0, Math.cos(ph)) * 0.12 * walk;
     let tilt = Math.sin(ph) * 0.5 * walk;
     if (!p.grounded) {
-      fy = -0.36;
-      fz = side * 0.05;
-      tilt = 0.5;
+      fy = kite ? -0.4 : -0.36;
+      fz = kite ? -0.12 + Math.sin(t * 3 + side) * 0.05 : side * 0.05;
+      tilt = kite ? 0.9 : 0.5;
     }
     if (p.seated) {
       fy = -0.3;
@@ -73,7 +93,11 @@ export function drawBean(b: Batches, p: BeanPose): void {
     let hx = side * 0.31;
     let hy = -0.02 + Math.sin(t * 2.2) * 0.01;
     let hz = -Math.sin(ph) * 0.16 * walk + 0.03;
-    if (p.lifting) {
+    if (kite > 0.2 && !p.carry) {
+      hx = side * 0.2;
+      hy = 0.54;
+      hz = 0.05;
+    } else if (p.lifting) {
       hx = side * 0.2;
       hy = 0.46;
       hz = 0.02;
