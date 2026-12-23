@@ -61,9 +61,11 @@ export class Reach {
     const offer = (hit: Hit, at: Vec, r: number, less = 0): void => {
       const d = sub(at, me);
       const gap = Math.max(0, len(d) - r);
-      if (gap > ARMS || d.y > 2.1 || d.y < -1.7) return;
+      if (gap > ARMS || d.y > 2.1 || d.y < (you.dive ? -2.4 : -1.7)) return;
       const way = Math.atan2(d.x, d.z);
-      const off = Math.min(turn(way - eye.yaw), turn(way - you.faceNow) + 0.25);
+      const ahead = Math.min(turn(way - eye.yaw), turn(way - you.faceNow) + 0.25);
+      // A diver hangs right above things, where no side is ahead and nobody can look straight down.
+      const off = you.dive && Math.hypot(d.x, d.z) < 0.7 ? Math.min(ahead, 0.4) : ahead;
       // Right at the feet nearly every side will do, at arm's length it has to be ahead.
       if (off > 1.75 - 0.42 * gap) return;
       const ray = Math.acos(clamp(dot(norm(sub(at, eye.pos)), eye.dir), -1, 1));

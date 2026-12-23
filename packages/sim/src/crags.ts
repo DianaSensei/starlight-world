@@ -4,6 +4,7 @@ import { v3, type Vec } from './math';
 import { RACES } from './races';
 import { CANAL, coldness, fireness, HARBOURS, MAP, MAP_D, MAP_W, NODES, onCove, PADS, rawHeight, REEFS, roadX } from './terrain';
 import { BUILDINGS } from './town';
+import { CHESTS } from './wreck';
 
 /** A block of broken rock on a steep slope or a shore. Solid, like the houses. */
 export interface Crag {
@@ -70,7 +71,8 @@ function place(): Crag[] {
     const y = rawHeight(x, z);
     const s = Math.min(0.7 + k * k * 1.7, (-y - 1.2) / 1.3);
     if (s < 0.6 || out.some((o) => Math.hypot(o.x - x, o.z - z) < (o.s + s) * 1.5) || !free(x, y, z, s)) continue;
-    if ([...CLAMS, ...SPRINGS].some((c) => Math.hypot(c.x - x, c.z - z) < s + 2)) continue;
+    if (f.id === 'wreck' && Math.hypot(x - f.x, z - f.z) < s + 7.6) continue;
+    if ([...CLAMS, ...SPRINGS, ...CHESTS].some((c) => Math.hypot(c.x - x, c.z - z) < s + 2)) continue;
     out.push({ x, y: y + 0.15 * s, z, s, yaw: r() * 6.283, tilt: 0, kind: 'reef' });
     n++;
   }

@@ -17,6 +17,7 @@ import kit  # noqa: E402
 import models  # noqa: E402
 import places  # noqa: E402
 import reef  # noqa: E402
+import wreck  # noqa: E402
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 opt = lambda n: args[args.index(n) + 1] if n in args else None  # noqa: E731
@@ -36,13 +37,13 @@ kit.material()
 obs = {}
 tris = 0
 # Goods are drawn for icons alone.
-todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **wreck.WRECK, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
 for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue
     s = kit.Shape(name)
     fn(s)
-    big = name.startswith(('t_', 'p_cloud', 'balloon', 'hydro', 'n_'))
+    big = name.startswith(('t_', 'p_cloud', 'balloon', 'hydro', 'n_', 'w_wreck'))
     sc.world.light_settings.distance = 1.2 if big else .35
     ob = s.build()
     ob.data.calc_loop_triangles()

@@ -271,9 +271,11 @@ export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
   // Ground: coarse steps, then a few halvings.
   const top = (best as Hit | null)?.d ?? q.max;
   let last = 0;
+  // A diver looks through the water, everyone else sees its surface.
+  const sea = q.water && o0.y > 0 ? 0 : -99;
   const under = (t: number): boolean => {
     const p = addScaled(o, d, t);
-    return p.y < Math.max(terrain.ground(p.x, p.y + 0.4, p.z), q.water ? 0 : -99);
+    return p.y < Math.max(terrain.ground(p.x, p.y + 0.4, p.z), sea);
   };
   for (let t = 0.2; t <= top; t += 0.25) {
     if (!under(t)) {

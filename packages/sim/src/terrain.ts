@@ -56,7 +56,7 @@ export const CANAL = { x0: -33, x1: -27, z0: -10, z1: 90 } as const;
 
 /** Rises of the sea floor where things grow: middle, foot and height of the top. */
 export interface Reef {
-  id: 'coral' | 'kelp' | 'vents';
+  id: 'coral' | 'kelp' | 'vents' | 'wreck';
   name: string;
   x: number;
   z: number;
@@ -67,6 +67,7 @@ export const REEFS: readonly Reef[] = [
   { id: 'coral', name: 'Rạn San Hô', x: 80, z: 24, r: 23, top: -5 },
   { id: 'kelp', name: 'Rừng Rong', x: 36, z: 104, r: 21, top: -8 },
   { id: 'vents', name: 'Suối Bọt', x: 82, z: -30, r: 18, top: -8.5 },
+  { id: 'wreck', name: 'Ghe Chìm', x: -36, z: -32, r: 19, top: -10.6 },
 ];
 function reefHeight(h: number, x: number, z: number): number {
   for (const s of REEFS) {

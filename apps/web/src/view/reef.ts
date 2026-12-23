@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { clamOpen, CLAMS, clamp, coldness, CRAGS, fireness, FLAMES, MAP, MAP_D, MAP_W, noise2, qAxis, QID, qMul, qYaw, REEFS, rotate, smoothstep, SPRINGS, v3, type Quat, type Reef, type Terrain, type Vec } from '@starlight/sim';
+import { clamOpen, CLAMS, clamp, coldness, CRAGS, fireness, FLAMES, MAP, MAP_D, MAP_W, noise2, onWreck, qAxis, QID, qMul, qYaw, REEFS, rotate, smoothstep, SPRINGS, v3, type Quat, type Reef, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import { TWINS, type Batches } from './batches';
@@ -22,6 +22,10 @@ const GROWS: Record<Reef['id'] | 'shallows', readonly Growth[]> = {
     [0.13, 'r_chimney', 0.5, 1.1, [0], 1.4], [0.24, 'r_sponge', 0.6, 1.5, [9, 1, 5], 0.5], [0.14, 'r_anemone', 0.8, 1.7, [1, 9, 8], 0.6], [0.14, 'r_fan', 0.7, 1.4, [1, 6], 0.5],
     [0.12, 'r_finger', 0.6, 1.2, [9, 7], 0.5], [0.12, 'r_sargass', 0.7, 1.3, [1, 5], 0.4], [0.06, 'r_urchin', 1, 1.8, [0], 0.3], [0.05, 'r_star', 0.9, 1.5, [9, 3], 0.2],
   ],
+  wreck: [
+    [0.3, 'r_seagrass', 0.7, 1.5, [0], 0.2], [0.14, 'r_kelp2', 0.5, 0.9, [0], 0.7], [0.12, 'r_sargass', 0.6, 1.2, [1, 4], 0.4], [0.12, 'r_sponge', 0.5, 1.1, [6, 8, 3], 0.5],
+    [0.1, 'r_anemone', 0.7, 1.2, [7, 8], 0.5], [0.08, 'r_star', 0.9, 1.6, [6, 1, 8], 0.2], [0.07, 'r_conch', 1, 1.7, [0], 0.2], [0.07, 'r_urchin', 0.9, 1.5, [0], 0.3],
+  ],
   shallows: [[0.62, 'r_seagrass', 0.6, 1.2, [0], 0.2], [0.09, 'r_star', 0.8, 1.5, [6, 1, 8], 0.2], [0.07, 'r_conch', 0.9, 1.6, [0], 0.2], [0.08, 'r_sargass', 0.5, 1, [1, 4], 0.3], [0.06, 'r_brain', 0.4, 0.9, [4, 0], 0.6], [0.05, 'r_finger', 0.5, 0.9, [0, 8], 0.4], [0.03, 'r_urchin', 0.8, 1.2, [0], 0.2]],
 };
 
@@ -42,6 +46,8 @@ const ON_ROCK = new Set(['r_staghorn', 'r_finger', 'r_table', 'r_fan', 'r_sponge
 const FAR = 46;
 /** Below the waves, but not on the bed. */
 const TOP = -0.9;
+/** The boat stands between them: a round piece of the bed where nothing grows. */
+const HULL = 3.1;
 
 /** Everything below the sea that is not ground: corals, weed, fish, clams, springs and what drifts in the water. */
 export class ReefView {
@@ -74,7 +80,7 @@ export class ReefView {
       s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
       return s / 0x7fffffff;
     };
-    const taken: { x: number; z: number; r: number }[] = [...CLAMS.map((c) => ({ x: c.x, z: c.z, r: 1.15 })), ...SPRINGS.map((c) => ({ x: c.x, z: c.z, r: 1 })), ...FLAMES.filter((f) => f.y < 0).map((f) => ({ x: f.x, z: f.z, r: 0.5 }))];
+    const taken: { x: number; z: number; r: number }[] = [...CLAMS.map((c) => ({ x: c.x, z: c.z, r: 1.15 })), ...SPRINGS.map((c) => ({ x: c.x, z: c.z, r: 1 })), ...[-4.2, -1.4, 1.4, 4.2].map((z) => ({ ...onWreck(0, 0, z), r: HULL - Math.abs(z) * 0.25 })), ...FLAMES.filter((f) => f.y < 0).map((f) => ({ x: f.x, z: f.z, r: 0.5 }))];
     const cells = new Map<number, { x: number; z: number; r: number }[]>();
     const key = (x: number, z: number): number => Math.floor(x / 4) * 4096 + Math.floor(z / 4);
     const keep = (o: { x: number; z: number; r: number }): void => {
@@ -302,7 +308,7 @@ export class ReefView {
   }
   /** Three carp of paper and light that go from reef to reef at night: whoever follows them finds the next one. */
   private lanterns(b: Batches, t: number, near: (x: number, z: number) => boolean, spots: LampSpot[]): void {
-    const stops = REEFS.map((r) => v3(r.x, Math.max(-5, r.top + 2.2), r.z));
+    const stops = REEFS.slice(0, 3).map((r) => v3(r.x, Math.max(-5, r.top + 2.2), r.z));
     const way = (s: number): Vec => {
       const u = (((s / 150) % 1) + 1) % 1;
       const k = Math.floor(u * stops.length);

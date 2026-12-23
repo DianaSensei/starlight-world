@@ -49,11 +49,14 @@ Biển trước đây chỉ là chỗ rơi xuống. Giờ dưới đó là một
 
 - **Bơi theo hướng nhìn**: đang bơi thì giữ C là lặn, nhìn đâu bơi tới đó, giữ Space là ngoi. Nhìn chếch lên xuống dưới 11° vẫn tính là đi ngang, để không phải canh góc. Nước giữ quán tính nên thả phím vẫn trôi thêm một đoạn.
 - **Hơi thở**: 25 giây. Bơi nhanh tốn gấp 1,6 lần, nước có ga giảm còn một nửa. Hết hơi không chết: đậu buông đồ và tự vọt lên mặt nước.
-- **Cột bọt khí**: 8 chỗ có bọt dâng từ đáy, chui vào là thở được. Nhờ vậy lượt lặn thành đường đi từ cột này sang cột kia.
+- **Cột bọt khí**: 9 chỗ có bọt dâng từ đáy, chui vào là thở được. Nhờ vậy lượt lặn thành đường đi từ cột này sang cột kia.
 - **Trai khổng lồ**: 12 con, há rồi khép theo nhịp 11 giây. Há miệng thì bơi sát vào lấy ngọc: 25 Xu, và cả phố nín thở thêm được 3 giây. Đủ 12 viên thì được thưởng 200 Xu, lặn được 61 giây.
 - **Mang đồ theo**: ôm được gì thì lặn cùng được, càng nặng bơi càng chậm. Buông ra thì món kín nổi lên, món hở chìm xuống đáy, có lực cản và khối nước kèm theo nên không món nào bắn vọt khỏi mặt biển. Sao rơi xuống biển giờ lặn xuống nhặt được. Vịt chịu lặn, gà và heo thì tự thoát ra.
 - **Chia nhau hơi thở**: hai đậu sát nhau dưới 1,4 m thì ai còn nhiều hơi sẽ san cho người gần hết. Đi hai người lặn được xa và sâu hơn hẳn đi một.
 - **Rạn san hô**: ba nơi (Rạn San Hô giữa Chợ Đêm và Làng Chài, Rừng Rong, Suối Bọt gần Đảo Lửa) có san hô, rong, đàn cá tản ra khi có người bơi tới, cá hề, rùa, sứa; ban đêm có cá chép lồng đèn. Tất cả tính theo đồng hồ của phố nên ai cũng thấy giống nhau mà không tốn đường truyền.
+- **Ghe đắm** (`packages/sim/src/wreck.ts`, `view/wreck.ts`, `tools/art/wreck.py`): chiếc ghe chở đèn nằm nghiêng ở độ sâu 12 m giữa Bến Xưởng và Đồi Gió, cột buồm nhô khỏi mặt nước nên đứng trên bờ cũng thấy. Chui vào khoang qua lỗ thủng bên hông hay cửa hầm phía trên. Trong ghe có cái chuông, bơi sát vào là kêu, và có cột bọt khí ngay cạnh để thở.
+- **Hòm chìm**: hòm đầu nằm trong khoang ghe, sau đó mỗi ngày trong phố có một hòm mới, luân phiên 10 chỗ dưới đáy. Không có mũi tên chỉ đường: ban ngày hải âu lượn vòng phía trên, ban đêm mặt nước chỗ đó lấp lánh, tới gần thì thấy bọt sủi. Mở được khi hòm nằm yên trên chỗ khô; đang kéo dở thì hòm nằm lại đúng chỗ đó tới lần chơi sau. Trong hòm có 60 tới 200 Xu và vật liệu hiếm.
+- **Mét cuối mới khó**: dưới nước hòm chỉ còn nặng 20 kg, một đậu ôm được. Lên khỏi mặt nước là đủ 45 kg nên tuột tay. Một mình thì tìm bãi cát rồi kéo lê lên, ăn cơm nắm thì ôm thẳng lên bờ, hai đậu thì khiêng.
 
 ## Đua vòng, sao rơi, mũ
 

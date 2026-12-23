@@ -40,4 +40,4 @@ export const drive = (p: Player, d: Partial<Controls>): void => {
 export { v3 };
 
 /** Goods in the world, without the animals that live there. */
-export const goodsIn = (w: World): Cargo[] => [...w.items.values()].filter((i) => !isCritter(i.kind));
+export const goodsIn = (w: World): Cargo[] => [...w.items.values()].filter((i) => !isCritter(i.kind) && i.kind !== 'chest');

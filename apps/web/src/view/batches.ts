@@ -11,6 +11,8 @@ export const TWINS: ReadonlySet<string> = new Set(['staghorn', 'finger', 'table'
 const TURN = 14;
 /** Nobody sees farther under water, and from above only what lies right below the surface. */
 const SEA = 48;
+/** The hull is that much longer than a coral. */
+const HULL = 60;
 
 /** Every model drawn this frame, one batch each, created on first use. */
 export class Batches {
@@ -34,7 +36,7 @@ export class Batches {
       b = new Batch(this.scene, m, this.mat, this.shadow !== null);
       const cast = !!this.shadow && !this.noCast(name);
       if (cast) this.shadow!.addShadowCaster(b.mesh);
-      const [from, far] = SPAN[name] ?? (TWINS.has(name) ? [0, TURN] : name.startsWith('r_') ? [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA] : [0, 1e9]);
+      const [from, far] = SPAN[name] ?? (TWINS.has(name) ? [0, TURN] : name.startsWith('r_') ? [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA] : [0, name === 'w_wreck' || name === 'w_lamp' ? HULL : 1e9]);
       b.within(this.sight, cast, this.still, far, from);
       b.over = this.over;
       this.map.set(name, b);

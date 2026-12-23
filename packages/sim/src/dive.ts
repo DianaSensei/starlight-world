@@ -1,3 +1,4 @@
+import { cargoDef } from './cargo';
 import type { Game } from './game';
 import { legs, PUFFS } from './food';
 import { clamp, dist, v3, type Vec } from './math';
@@ -39,7 +40,7 @@ export interface Dive {
 export const newDive = (): Dive => ({ under: false, air: BREATH, lung: BREATH, gasp: false });
 
 /** Where bubbles rise from the bed: a bean in them breathes. */
-export const SPRINGS: readonly Vec[] = ([[82, 27], [70, 21], [34, 105], [80, -30], [87, -26], [77, -36], [97, 34], [58, 100]] as const).map(([x, z]) => v3(x, rawHeight(x, z), z));
+export const SPRINGS: readonly Vec[] = ([[82, 27], [70, 21], [34, 105], [80, -30], [87, -26], [77, -36], [97, 34], [58, 100], [-41, -27]] as const).map(([x, z]) => v3(x, rawHeight(x, z), z));
 export const SPRING_R = 1.15;
 const inSpring = (at: Vec): boolean => at.y < 0 && SPRINGS.some((s) => Math.hypot(s.x - at.x, s.z - at.z) < SPRING_R && at.y > s.y - 0.5);
 
@@ -77,7 +78,7 @@ export function stepDive(w: World, p: Player, dt: number): boolean {
   // The way asked for lies flat: along the view it is turned up or down with it, sideways it stays level.
   const along = inp.mx * Math.sin(inp.yaw) + inp.mz * Math.cos(inp.yaw);
   const side = v3(inp.mx - Math.sin(inp.yaw) * along, 0, inp.mz - Math.cos(inp.yaw) * along);
-  const load = clamp(1 - w.carryWeight(p) / 110, 0.55, 1) * legs(p);
+  const load = clamp(1 - (w.carryWeight(p) - (cargoDef(w.items.get(p.carry)?.kind ?? 'crate').wet ?? 0)) / 110, 0.55, 1) * legs(p);
   const speed = (inp.run ? SPRINT : SWIM) * load;
   const want = v3((f.x * along + side.x) * speed, f.y * along * speed + ((inp.jump ? RISE : 0) - (down ? RISE : 0)) * load, (f.z * along + side.z) * speed);
   if (d.gasp) want.y = GASP;
