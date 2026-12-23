@@ -91,6 +91,9 @@ export interface ItemView {
   temp: number;
   broken: boolean;
   boxed: boolean;
+  /** Radius of a snowball, and whether it has a face. */
+  r?: number;
+  face?: boolean;
 }
 export interface PlayerView {
   id: number;
@@ -152,6 +155,11 @@ export class Mirror {
   /** This player's number in the deeds of the town. */
   get folk(): number {
     return this.players.get(this.you)?.folk ?? 0;
+  }
+  /** Somebody else has these goods in their arms. */
+  taken(item: number): boolean {
+    for (const p of this.players.values()) if (p.carry === item && p.id !== this.you) return true;
+    return false;
   }
   /** Why this player may not change that thing, if so. */
   locked(c: ConView): string | undefined {
@@ -218,6 +226,8 @@ export class Mirror {
           v.temp = i[8];
           v.broken = (i[9] & 1) > 0;
           v.boxed = (i[9] & 2) > 0;
+          v.face = (i[9] & 4) > 0;
+          v.r = i[10] ?? undefined;
         }
         for (const p of m.players) {
           const v = this.player(p[0]);

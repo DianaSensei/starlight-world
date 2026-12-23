@@ -35,6 +35,7 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 - **Lăn** (giữ C): đậu cuộn tròn, bật tới 9 m/s rồi chạy theo quán tính. Xuống dốc thì nhanh dần, tối đa 23 m/s; mặt trơn gần như không giảm tốc; chân chỉ để lái. Lăn nhanh trúng bạn thì bạn văng đi, tính vào kỷ lục ném đậu.
 - **Đèn lồng bay** (giữ Space khi đang rơi): rơi chậm 1,9 m/s và trôi theo không khí. Chở càng nặng rơi càng nhanh, theo căn bậc hai của khối lượng.
 - **Không khí thật**: gió đẩy đèn; gió gặp sườn đồi bị hắt lên; máy sưởi, máy phát và miệng núi lửa tạo cột khí nóng; quạt và tên lửa thổi ngược với hướng đẩy, nên quạt gắn úp xuống thành thang máy gió. Luật nằm ở `packages/sim/src/air.ts`.
+- **Đẩy quả tròn**: sườn dưa hấu hay quả tuyết là thứ để đẩy, không phải bậc thềm. Trước đây mặt bóng đang quay hất đậu lên cao mấy mét.
 - **Bơi và trèo**: bơi về phía cầu cảng, sàn thuyền hay bè cao không quá 1,2 m trên mặt nước là đậu tự nhấc mình lên. Vách đá thì không trèo được. Giữ phím đi chậm thì vẫn bơi luồn bên dưới.
 - **Bến thuyền**: ba bến (Chợ Đêm, Làng Chài, Đảo Lửa) có cầu cảng gỗ cao 1 m (`t_dock`), nước sâu ngay cạnh mép. Đứng trên cầu ráp thuyền thẳng xuống nước rồi chuyền hàng qua.
 - **Đốm lửa**: 60 đốm rải khắp quần đảo, trên mái nhà, giữa biển, dọc đường lăn, trên cột khí núi lửa, trên Đảo Mây. Mỗi đốm 5 Xu. Cứ 10 đốm thì đèn lồng cả phố lên một cấp: rơi chậm hơn 7%, bay nhanh hơn 4,5%, thưởng 80 Xu.
@@ -224,6 +225,7 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
 - **Sét** đánh vào kim loại cao từ 4 m trở lên trong vòng 50 m, không có thì đánh xuống đất. Sét không phá gì; pin nối cùng cột sắt được nạp tới 600 Wh. Lần đầu bị sét đánh trúng máy thì được tính là một phát hiện (`elements.ts`).
 - **Bão tuyết** lạnh thêm 7 °C ở chỗ trống. Đứng dưới mái thì hết phần lạnh thêm, kể cả mái tự xây. Rét nhẹ chỉ làm run, không làm cóng.
 - Đảo Băng lúc nào cũng có tuyết, trên Đảo Lửa thì mưa bốc hơi gần hết.
+- **Tuyết chơi được** (`snowball.ts`): nhìn xuống tuyết, bấm E là nắm một quả 4 kg. Lăn trên tuyết thì nó to thêm 12 mm bán kính mỗi mét, tới 172 kg; trên 30 kg thì phải đẩy. Ném trúng thì vỡ: bạn bị đẩy lùi và thấy lạnh, món nóng mất nhiệt đúng theo 334 kJ mỗi ký tuyết tan. Quả nhỏ đặt lên quả to thì dính lại thành đậu tuyết đội nón lá. Trời ấm thì tuyết tan theo nhiệt độ thật, gặp nước biển tan nhanh hơn 30 lần, bỏ vào thùng giữ nhiệt thì giữ thùng ở 0 °C.
 - Ô cạnh đồng hồ báo mùa, thời tiết đang có và thứ sắp tới trong ba giờ. Sắp có giông hay bão tuyết thì báo trước chừng 45 giây. Ghế đá cho chờ tới sáng, tới đêm hoặc tới mùa sau.
 - Chế độ sáng tạo gọi được mùa và thời tiết tuỳ ý, ở ghế đá hoặc trong bảng Tạm dừng.
 

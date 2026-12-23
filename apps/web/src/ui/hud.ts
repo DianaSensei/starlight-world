@@ -296,7 +296,7 @@ export class Hud {
       list.push({ cls: 'ask', text: lead && d > 6 ? `${w.name} ${d.toFixed(0)} m` : `${w.name} có việc`, p: { x: w.x, y: w.y + 1.75, z: w.z }, edge: lead });
     });
     for (const i of m.items.values()) {
-      if (i.kind === 'star') continue;
+      if (i.kind === 'star' || i.kind === 'snow') continue;
       const d = cargoDef(i.kind as CargoKind);
       const l = Math.hypot(i.track.p.x - me.x, i.track.p.y - me.y, i.track.p.z - me.z);
       if (l > 14 || (d.t0 === undefined && !i.broken)) continue;

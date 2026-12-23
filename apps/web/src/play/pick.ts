@@ -178,7 +178,7 @@ function nearMiss(m: Mirror, o: Vec, d: Vec, q: PickOptions, best: Hit | null): 
   let out: Hit | null = null;
   for (const i of m.items.values()) {
     const pet = isCritter(i.kind);
-    if (i.id === q.skipItem || i.boxed || (!q.items && !pet)) continue;
+    if (i.id === q.skipItem || i.boxed || (!q.items && !pet) || m.taken(i.id)) continue;
     const to = sub(i.track.p, o);
     const t = dot(to, d);
     if (t < 0 || t > Math.min(q.max, (best?.d ?? 99) + 0.6)) continue;
@@ -200,7 +200,7 @@ export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
   };
   for (const c of m.cons.values()) if (c.id !== q.skipCon) take(hitConstruct(c, o, d, q.max));
   if (q.items || q.pets) for (const i of m.items.values()) {
-    if (i.id === q.skipItem || i.boxed || (!q.items && !isCritter(i.kind))) continue;
+    if (i.id === q.skipItem || i.boxed || (!q.items && !isCritter(i.kind)) || m.taken(i.id)) continue;
     const t = sphere(o, d, i.track.p, 0.34);
     if (t < Infinity) take({ t: 'item', d: t, at: addScaled(o, d, t), id: i.id });
   }

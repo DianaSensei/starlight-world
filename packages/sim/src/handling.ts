@@ -1,4 +1,4 @@
-import { cargoDef } from './cargo';
+import { sizeOf } from './cargo';
 import type { Construct, Part } from './construct';
 import { CELL, DIRS } from './grid';
 import { GROUPS, type Machine } from './machine';
@@ -19,7 +19,7 @@ export function hand(w: World, pl: Player, con: Construct, part: Part): string |
   if (gripped(w, con.id, part.id)) return 'Tay kẹp đang giữ hàng rồi.';
   const id = pl.carry;
   const body = w.itemBody(id)!;
-  const at = grip(m.posOf(part), m.dirOf(part, DIRS[part.dir]), cargoDef(w.items.get(id)!.kind).r);
+  const at = grip(m.posOf(part), m.dirOf(part, DIRS[part.dir]), sizeOf(w.items.get(id)!));
   const room = w.phys.intersectionWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, new w.R.Ball(0.12), undefined, GROUPS.look >>> 0, undefined, body, (c) => c.handle !== pl.collider.handle) === null;
   if (!room) return 'Trước tay kẹp chưa đủ chỗ.';
   w.letGo(pl);
@@ -73,7 +73,7 @@ export function clamps(w: World): void {
           if (it.fixed || it.held || dist(w.itemPos(it.id), at) > 0.42) continue;
           const dir = m.dirOf(p, DIRS[p.dir]);
           // From below they are drawn up tight against the clamp.
-          if (dir.y < -0.7) w.itemBody(it.id)?.setTranslation(grip(m.posOf(p), dir, cargoDef(it.kind).r), true);
+          if (dir.y < -0.7) w.itemBody(it.id)?.setTranslation(grip(m.posOf(p), dir, sizeOf(it)), true);
           if (w.fix(it.id, m.con.id, p.id, false, Math.abs(dir.y) < 0.5 ? 0.12 : 0)) w.emit({ t: 'grab', at });
           got = true;
           break;

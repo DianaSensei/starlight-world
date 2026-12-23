@@ -23,7 +23,7 @@ const OVER_TIME = 1.2;
 const RIM = 0.6;
 
 /** How fast something flies out of the hands, m/s. */
-export const throwSpeed = (kg: number): number => Math.min(9, 95 / kg + 2.5);
+export const throwSpeed = (kg: number, kind?: string): number => Math.min(kind === 'snow' ? 14 : 9, 95 / kg + 2.5);
 export const LOB = 0.35;
 /** Direction of a throw: a little above where the bean looks. */
 export function throwDir(yaw: number, pitch: number, lob = LOB): Vec {

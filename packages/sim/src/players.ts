@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { BALL_STAND, glide, roll, wantsGlide, wantsRoll } from './air';
+import { cargoDef } from './cargo';
 import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } from './math';
 import type { Coat } from './coat';
 import { legs, PUFFS, type FxId } from './food';
@@ -128,7 +129,11 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (curl && !p.roll) p.curlAt = w.time;
   const stand = curl ? BALL_STAND : PLAYER_STAND;
   const reach = stand + (p.grounded ? 0.3 : 0.05);
-  const hit = phys.castShape(at, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.18), 0, reach - 0.18, false, undefined, GROUPS.bean >>> 0, undefined, b);
+  const feel = (skip?: number): RAPIER.ColliderShapeCastHit | null => phys.castShape(at, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.18), 0, reach - 0.18, false, undefined, GROUPS.bean >>> 0, undefined, b, skip === undefined ? undefined : (c) => c.handle !== skip);
+  let hit = feel();
+  // The flank of a ball is something to push along, not a step up: only its top carries a bean.
+  const round = hit && w.items.get(w.itemAt(hit.collider.handle) ?? 0);
+  if (hit && round && cargoDef(round.kind).shape === 'ball' && Math.abs(hit.normal1.y) < 0.93) hit = feel(hit.collider.handle);
   let ground: { vel: Vec; body: RAPIER.RigidBody | null; dist: number; n: Vec; pad: boolean; skin: 'ice' | Coat | undefined } | null = null;
   if (hit && p.jumpLock <= 0) {
     const n = hit.normal1;
@@ -136,7 +141,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     const point = v3(at.x, at.y - hit.time_of_impact - 0.18, at.z);
     const part = w.partAt(hit.collider.handle);
     const ny = Math.abs(n.y);
-    if (ny > 0.55) ground = { vel: gb && !gb.isFixed() ? gb.velocityAtPoint(point) : v3(), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), pad: part?.kind === 'pad' && part.coat !== 'glue', skin: p.coat?.k ?? part?.coat ?? (part?.kind === 'ice' ? 'ice' : undefined) };
+    if (ny > 0.55) ground = { vel: !gb || gb.isFixed() ? v3() : w.itemAt(hit.collider.handle) ? { ...gb.linvel() } : gb.velocityAtPoint(point), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), pad: part?.kind === 'pad' && part.coat !== 'glue', skin: p.coat?.k ?? part?.coat ?? (part?.kind === 'ice' ? 'ice' : undefined) };
   }
   // Walking into a low ledge: treat its top as the ground, so the spring lifts the bean onto it.
   if (ground && !curl && Math.hypot(inp.mx, inp.mz) > 0.3) {

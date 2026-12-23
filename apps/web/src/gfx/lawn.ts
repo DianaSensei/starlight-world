@@ -40,15 +40,15 @@ class LawnPlugin extends MaterialPluginBase {
     if (type === 'vertex')
       return {
         CUSTOM_VERTEX_DEFINITIONS: `varying vec3 vG;${SURFACES}${NOISE}${WIDE}`,
-        // Blades shrink into the ground at the edge of the lawn, sway, and duck in front of the eye.
+        // Blades shrink into the ground at the edge of the lawn, sway, and duck in front of the eye. Only a few dry ones look out of the snow.
         CUSTOM_VERTEX_UPDATE_WORLDPOS: `
 vec3 w=finalWorld[3].xyz;float tip=position.y/${TALL.toFixed(2)};
-float grow=(1.-smoothstep(lawnEye.w*.62,lawnEye.w*.98,distance(w.xz,lawnEye.xz)))*smoothstep(.5,1.5,distance(w,lawnEye.xyz))*(1.-.72*smoothstep(.2,.9,airWet.y));
+float grow=(1.-smoothstep(lawnEye.w*.62,lawnEye.w*.98,distance(w.xz,lawnEye.xz)))*smoothstep(.5,1.5,distance(w,lawnEye.xyz))*(1.-smoothstep(.2,.9,airWet.y)*mix(.45,1.,step(.3,fract(sin(dot(floor(w.xz*4.),vec2(12.99,78.23)))*43758.5))));
 worldPos.xyz=w+(worldPos.xyz-w)*vec3(1.,grow,1.);
 float gust=sin(lawnTime.x*1.7+w.x*.35+w.z*.22)+.5*sin(lawnTime.x*3.1+w.x*.9-w.z*.6)+airWet.z*(1.4+1.2*sin(lawnTime.x*4.3+w.x*.5+w.z*.31));
 worldPos.xz+=vec2(.05,.03)*gust*tip*tip*grow*(1.+airWet.z);vPositionW=worldPos.xyz;
 ${GRASS}
-vG=grass*mix(.8,1.55,tip*tip)*(.88+.24*kh(w));vG=mix(vG,vec3(.74,.8,.9),clamp(airWet.y*1.5-.35+.5*tip,0.,1.)*airWet.y);vG*=1.-.3*airWet.x;`,
+vG=grass*mix(.8,1.55,tip*tip)*(.88+.24*kh(w));vG=mix(vG,vec3(.56,.44,.26)*(.75+.5*tip),smoothstep(.1,.7,airWet.y));vG*=1.-.3*airWet.x;`,
       };
     return { CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec3 vG;', CUSTOM_FRAGMENT_UPDATE_ALBEDO: 'surfaceAlbedo=vG;' };
   }
@@ -111,7 +111,7 @@ export class Lawn {
     const x = MAP.x0 + (i + 0.5) * CELL;
     const z = MAP.z0 + (j + 0.5) * CELL;
     y = this.t.at(x, z);
-    const bare = y < 1.75 || this.t.slope(x, z) > 0.62 || coldness(x, z) > 0.12 || fireness(x, z) > 0.12 || Math.hypot(x - 128, z - 72) < 45 || !this.free(x, z);
+    const bare = y < 1.75 || this.t.slope(x, z) > 0.62 || coldness(x, z) > 0.12 || fireness(x, z) > 0.12 || Math.hypot(x - 128, z - 72) < 45 || (y > 23 && Math.hypot(x - 24, z + 62) < 13.6) || !this.free(x, z);
     return (this.ground[k] = bare ? NONE : y);
   }
 

@@ -6,7 +6,7 @@ import type { Batches } from './batches';
 const X = v3(1, 0, 0);
 
 interface Bit {
-  model: 'fx_puff' | 'fx_spark' | 'fx_bubble' | 'fx_petal' | 'fx_egg' | 'fx_jar';
+  model: 'fx_puff' | 'fx_spark' | 'fx_bubble' | 'fx_petal' | 'fx_egg' | 'fx_jar' | 'c_snow';
   p: Vec;
   v: Vec;
   life: number;

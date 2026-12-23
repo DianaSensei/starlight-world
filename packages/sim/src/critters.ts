@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { cargoDef, isCritter, type Cargo, type CritterKind } from './cargo';
+import { cargoDef, isCritter, sizeOf, type Cargo, type CritterKind } from './cargo';
 import type { Game } from './game';
 import { GROUPS, type Machine } from './machine';
 import { MATS, type MatId } from './materials';
@@ -158,7 +158,7 @@ function find(g: Game, id: string, title: string, why: string): void {
 export function hear(g: Game): void {
   const w = g.world;
   for (const e of w.events) {
-    const r = e.t === 'boom' ? 45 : e.t === 'horn' ? 16 : e.t === 'break' || e.t === 'burst' ? 13 : 0;
+    const r = e.t === 'boom' ? 45 : e.t === 'horn' ? 16 : e.t === 'break' || e.t === 'burst' ? 13 : e.t === 'snow' && e.k === 1 ? 3 : 0;
     if (!r || !('at' in e)) continue;
     for (const [id, m] of g.minds) scare(m, w.itemPos(id), e.at, r, 2.4);
   }
@@ -203,7 +203,7 @@ function think(g: Game, it: Cargo, b: RAPIER.RigidBody, m: Mind, fast: readonly 
   const p = b.translation();
   const v = b.linvel();
   const gait = GAIT[m.kind];
-  const r = cargoDef(it.kind).r;
+  const r = sizeOf(it);
   m.fear = Math.max(0, m.fear - dt);
   m.bond = Math.max(0, m.bond - dt);
   m.soap = Math.max(0, m.soap - dt);

@@ -1,13 +1,13 @@
 import type { ConView, ItemView, Mirror } from '@starlight/net';
 import {
-  freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, twin, v3, WALKER,
+  freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, weightOf,
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
-import { flight, landing, type Landing } from './carry';
+import { flight, landing, snowy, type Landing } from './carry';
 import { beside, fit, OUT, seek } from './fit';
 import { parked, pick, taken, type Hit } from './pick';
 import { pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
@@ -621,12 +621,12 @@ export class Hands {
         this.cmd = { c: 'drop', at: this.land.at, yaw: this.land.yaw };
         if (hit?.t === 'part' && !hit.con.anchored && this.land.yaw === undefined && this.land.r < 0.25) {
           // No room on the floor of the machine: one of its boxes or clamps will do.
-          if (this.toHold(hit.con, hit.part, name, cargoDef(it.kind as CargoKind).r)) return void (this.land = null);
+          if (this.toHold(hit.con, hit.part, name, sizeOf(it))) return void (this.land = null);
           this.tip.lines.push(dist(hit.at, this.me) > 2.6 ? 'Lại gần hơn để xếp lên xe' : 'Máy này không còn chỗ trống');
         }
         this.setLabel = this.land.home ? 'Giao hàng' : this.land.yaw !== undefined ? 'Xếp lên xe' : 'Đặt xuống';
         this.tip.keys[0] = ['E', this.setLabel];
-        if (!isCritter(it.kind) && it.kind !== 'star') this.ghosts.push({ model: `c_${it.kind}`, p: this.land.at, q: this.land.q, ok: true, paint: it.load ? lookOf(it.load.mat)[1] : 0 });
+        if (!isCritter(it.kind) && it.kind !== 'star' && it.kind !== 'snow') this.ghosts.push({ model: `c_${it.kind}`, p: this.land.at, q: this.land.q, ok: true, paint: it.load ? lookOf(it.load.mat)[1] : 0 });
       }
       return;
     }
@@ -644,11 +644,12 @@ export class Hands {
         this.cmd = { c: 'grab', item: hit.id };
         return;
       }
-      const heavy = d.kg > (this.strong ? LIFT_STRONG : LIFT_LIMIT);
+      const kg = Math.round(weightOf(it));
+      const heavy = kg > (this.strong ? LIFT_STRONG : LIFT_LIMIT);
       const keys: [string, string][] = heavy ? [] : [['E', 'Ôm']];
-      const lines = [`${d.kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
+      const lines = [`${kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
       if (it.load) keys.push(['G', 'Mở thùng, cất vào túi']);
-      this.tip = { title: it.broken ? `${d.name} (hỏng)` : it.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}, ${it.load.n} phần` : d.name, lines, keys, bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : heavy ? 'Tay không ôm nổi. Sàn mà trơn như xà phòng thì đẩy được' : undefined };
+      this.tip = { title: it.broken ? `${d.name} (hỏng)` : it.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}, ${it.load.n} phần` : d.name, lines, keys, bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : !heavy ? undefined : it.kind === 'snow' ? 'To quá, ôm không nổi. Đi vào nó mà đẩy' : 'Tay không ôm nổi. Sàn mà trơn như xà phòng thì đẩy được' };
       this.cmd = { c: 'grab', item: hit.id };
     } else if (hit.t === 'node') {
       const left = m.nodeLow.get(hit.node.id) ?? 24;
@@ -664,6 +665,9 @@ export class Hands {
       if (hit.at.y < 0.7 || hit.water) {
         this.tip = { title: 'Nước biển', lines: ['Nguyên liệu làm muối, hydro, gói tự nóng.'], keys: [['Giữ E', 'Múc']] };
         this.cmd = { c: 'scoop' };
+      } else if (this.eye.pitch < -0.42 && snowy(m, this.terrain, this.me)) {
+        this.tip = { title: 'Tuyết', lines: ['Lăn cho to dần, hoặc ném nhau.'], keys: [['E', 'Nắm tuyết']] };
+        this.cmd = { c: 'snow' };
       }
     } else this.aimMachine(hit.con, hit.part);
   }

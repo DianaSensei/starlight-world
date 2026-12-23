@@ -60,6 +60,7 @@ export const CARGO = {
   core: { name: 'Lõi đèn', kg: 45, shape: 'cage', r: 0.24, open: true, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
   pack: { name: 'Thùng hàng bán', kg: 12, shape: 'box', r: 0.21, text: 'Đặt sát một quầy hàng là tự xếp lên quầy.' },
   star: { name: 'Sao rơi', kg: 22, shape: 'ball', r: 0.24, t0: 900, c: 24000, ua: 4, open: true, text: 'Nóng bỏng tay. Nhúng nước biển thì nguội nhanh.' },
+  snow: { name: 'Quả tuyết', kg: 4, shape: 'ball', r: 0.14, t0: -2, c: 8000, ua: 0, text: 'Lăn trên tuyết thì to dần. Ném trúng thì vỡ tung.' },
   hen: { name: 'Gà béo', kg: 2.5, shape: 'ball', r: 0.17, text: 'Nhát, thích gạo. Ôm nó mà nhảy thì rơi rất chậm.' },
   duck: { name: 'Vịt phao', kg: 2, shape: 'ball', r: 0.17, text: 'Nổi như phao và bơi giỏi.' },
   pig: { name: 'Heo đất', kg: 24, shape: 'ball', r: 0.26, text: 'Mũi rất thính. Cho ăn rồi dắt đi dạo, nó đào được hũ Xu.' },
@@ -68,6 +69,15 @@ export type CargoKind = keyof typeof CARGO;
 export type CritterKind = 'hen' | 'duck' | 'pig';
 export const isCritter = (k: string): k is CritterKind => k === 'hen' || k === 'duck' || k === 'pig';
 export const cargoDef = (k: CargoKind): CargoDef => CARGO[k];
+/** Packed snow, kg/m³. */
+export const SNOW_KG = 330;
+interface Sized {
+  kind: string;
+  r?: number;
+}
+/** Radius and weight; snowballs come in all sizes. */
+export const sizeOf = (i: Sized): number => i.r ?? CARGO[i.kind as CargoKind].r;
+export const weightOf = (i: Sized): number => (i.r ? SNOW_KG * 4.18879 * i.r ** 3 : CARGO[i.kind as CargoKind].kg);
 
 export interface Cargo {
   id: number;
@@ -80,6 +90,9 @@ export interface Cargo {
   soaked?: boolean;
   /** What is inside a crate for a stall. */
   load?: { mat: MatId; n: number };
+  /** Radius of a snowball, and whether it is the head of a snow bean. */
+  r?: number;
+  face?: boolean;
   /** Player carrying it. */
   held?: number;
   /** Clamp or icebox holding it. */

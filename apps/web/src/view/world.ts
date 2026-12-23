@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, cargoDef, fireness, hatOf, hourAt, isCritter, len, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, cargoDef, fireness, hatOf, hourAt, isCritter, len, PAINTS, QID, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -20,6 +20,7 @@ import { lookOf } from './goods';
 import { drawFrame, drawSpot, type Frame } from './hologram';
 import { BOOM, MachineView, partPose, PROUD } from './machines';
 import { Seasons } from './seasons';
+import { drawBall, flakes } from './snow';
 import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
@@ -235,10 +236,14 @@ export class WorldView {
     this.critters.keep((id) => m.items.has(id));
     for (const i of m.items.values()) {
       if (i.boxed) continue;
-      const { r } = cargoDef(i.kind as CargoKind);
+      const r = sizeOf(i);
       if (!held.has(i.id)) this.wake?.box(i.track.p, i.track.q, r, r, r);
       if (i.kind === 'star') {
         this.star.draw(this.dyn, this.fx, i, held.has(i.id), eye, dt, time, this.spots);
+        continue;
+      }
+      if (i.kind === 'snow') {
+        drawBall(this.dyn, i, i.id === target ? time : -1);
         continue;
       }
       if (isCritter(i.kind)) {
@@ -338,6 +343,9 @@ export class WorldView {
         case 'smash':
         case 'hit':
           fx.puff(e.at, 5, 1.8, 9, 0.09, 0.5);
+          break;
+        case 'snow':
+          flakes(fx, e.at, e.k);
           break;
         case 'splash':
           for (let i = 0; i < 18; i++) fx.add({ p: v3(e.at.x, 0.05, e.at.z), v: v3((Math.random() - 0.5) * 3.4, 2 + Math.random() * 3, (Math.random() - 0.5) * 3.4), size: 0.07, paint: 9, g: 9, life: 0.8, drag: 0.5 });
