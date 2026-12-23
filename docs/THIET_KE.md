@@ -394,6 +394,8 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Đèn soi xuống biển: từ mỗi điểm trên mặt nước, tia phản xạ được dò tới đúng độ cao treo đèn trên bản đồ ánh đèn của cả quần đảo, nên dãy đèn nào cũng có vệt sáng riêng, kể cả ở xa.
 - Mưa và tuyết (`gfx/fall.ts`) tính hoàn toàn trên card đồ hoạ. `gfx/tops.ts` giữ độ cao của thứ cao nhất ở từng ô 25 cm trên cả bản đồ, gồm cả máy người chơi xây, nên mưa tuyết không xuyên mái, dưới ô dù đất vẫn khô và mái nhà mới đọng tuyết. Khói, sương và quầng sáng cũng dùng bản đồ này để tan dần khi chạm đất.
 - Mùa và thời tiết đi vào mọi vật liệu qua `gfx/air.ts`: tuyết đọng ở mặt hướng lên, đồ ướt thì sẫm và bóng. Lối lát đá chỉ đọng tuyết loang lổ để vẫn thấy đường.
+- Cánh hoa mùa xuân và lá mùa thu nằm thành từng vạt trên cỏ, thưa hơn ở chỗ người đi. Sân lát đá ba sắc, có viên ghép đôi, kẽ có rêu.
+- Đêm giông, đêm bão tuyết và hoàng hôn tím, đỏ vẫn phải nhìn rõ mặt đất. Sửa `gfx/looks.ts` hay `gfx/sky.ts` thì chụp lại các giờ đó.
 - Đêm mưa, 20 đèn gần nhất được tính vệt phản chiếu riêng trên nền đá ướt (`gF` trong `gfx/ground.ts`). Máy để mức Nhẹ thì bỏ phần này.
 - SSAO phải để từ 16 mẫu trở lên. Ít hơn thì Babylon chọn hướng ngẫu nhiên, bóng khe lệch hẳn về một bên và mỗi lần mở game lệch một kiểu.
 - Tiếng mưa, gió rít và sấm nằm ở `play/storm.ts`. Sấm tới trễ theo khoảng cách, 340 m mỗi giây; đứng dưới mái thì mưa nghe lộp độp trên đầu.

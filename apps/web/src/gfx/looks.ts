@@ -94,12 +94,13 @@ export function lookAt(h: number, w: Weather): Look {
   out.power *= 1 + (power - 1) * day;
   const g = w.gloom;
   if (g > 0.002) {
-    const lit = 0.045 + 0.955 * day * (0.35 + 0.65 * step(5.4, 8.5, h) * (1 - step(15.8, 18.6, h)));
+    const lit = 0.07 + 0.93 * day * (0.35 + 0.65 * step(5.4, 8.5, h) * (1 - step(15.8, 18.6, h)));
     const white = Math.min(1, w.snow * 1.6);
-    const deck = [0, 1, 2].map((i) => mix(mix(RAIN[i], STORM[i], w.thunder), SNOW[i], white).map((v, k) => v * lit + [0.004, 0.007, 0.014][k]) as RGB);
+    const deck = [0, 1, 2].map((i) => mix(mix(RAIN[i], STORM[i], w.thunder), SNOW[i], white).map((v, k) => v * lit + [0.006, 0.011, 0.023][k]) as RGB);
     const k = g * 0.93;
     [out.top, out.mid, out.low] = [mix(out.top, deck[0], k), mix(out.mid, deck[1], k), mix(out.low, deck[2], k)];
-    out.power *= 1 - 0.86 * g;
+    // The moon behind the clouds still gives the night its shapes.
+    out.power *= 1 - (0.56 + 0.3 * day) * g;
     out.sun = mix(out.sun, [0.8, 0.88, 1], g * 0.7);
     out.sky += (1.05 - out.sky) * g * 0.8;
     out.glow = Math.max(out.glow, out.glow + g * (0.35 + 0.35 * w.thunder) * (1.2 - out.glow));
