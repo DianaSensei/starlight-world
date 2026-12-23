@@ -25,7 +25,7 @@ export class StarView {
     // Far off it is drawn larger, or nobody on the next island would see it come down.
     const s = falls ? Math.max(1.4, far / 24) : 1;
     b.get('c_star').add(p, i.track.q, s, s, s, 0, falls ? 3 : 0.22 + hot * (2 + 0.35 * Math.sin(time * 5)));
-    if (far < 90 || falls) spots.push({ x: p.x, y: p.y + 0.3, z: p.z, k: falls ? 5 : 0.3 + hot * 2.6, r: falls ? 40 : 9 });
+    if (far < 90 || falls) spots.push({ x: p.x, y: p.y + 0.3, z: p.z, k: falls ? 5 : 0.3 + hot * 2.6, r: falls ? 40 : 9, halo: falls ? 9 : 1 + hot * 1.6 });
     if (falls) {
       for (let k = 0; k < 7; k++) {
         const u = Math.random();

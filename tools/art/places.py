@@ -72,3 +72,109 @@ def t_workbench(s):
 def fx_mark(s):
     """A thin flat ring of light, radius 1: where something in hand is about to land."""
     s.torus((0, 0, 0), 1, .055, 'spark', 'y', 56, 6)
+
+
+@model
+def t_zoetrope(s):
+    """Đèn kéo quân: a tall paper drum in a carved frame; the shadows that run round it are a model of their own."""
+    s.cyl((0, .1, 0), .92, .2, 'stone2', 'y', 6, .04)
+    s.cyl((0, .26, 0), .78, .14, 'red', 'y', 6, .03)
+    s.lathe((0, 0, 0), [(.6, .4), (.615, .9), (.62, 1.35), (.615, 1.8), (.6, 2.3)], 'paper', 44)
+    for y, r in ((.38, .66), (2.32, .66), (1.0, .632), (1.72, .632)):
+        s.torus((0, y, 0), r, .03 if r > .65 else .012, 'red' if r > .65 else 'brass', 'y', 44, 6)
+    for i in range(6):
+        a = i / 6 * TAU
+        x, z = math.cos(a) * .76, math.sin(a) * .76
+        s.cyl((x, 1.36, z), .036, 2.1, 'wood2', 'y', 10, .006)
+        s.ball((x, 2.44, z), .055, 'gold', seg=10)
+        b = (i + .5) / 6 * TAU
+        s.box((math.cos(b) * .68, 2.36, math.sin(b) * .68), (.05, .09, .74), 'wood2', .012, (0, -b, 0))
+        s.box((math.cos(b) * .68, .4, math.sin(b) * .68), (.05, .12, .74), 'wood2', .012, (0, -b, 0))
+        # Eaves that turn up at the corners.
+        s.rod((x * .5, 2.86, z * .5), (x * 1.34, 2.6, z * 1.34), .03, 'red', 8)
+        s.rod((x * 1.34, 2.6, z * 1.34), (x * 1.52, 2.7, z * 1.52), .028, 'gold', 8)
+        s.ball((x * 1.5, 2.44, z * 1.5), .062, 'redglow', (1, 1.15, 1), 12)
+        s.cyl((x * 1.5, 2.3, z * 1.5), .012, .16, 'gold', 'y', 6, .002)
+    s.lathe((0, 0, 0), [(1.0, 2.58), (.72, 2.72), (.42, 2.92), (.16, 3.16), (0, 3.2)], 'tile2', 6)
+    s.lathe((0, 0, 0), [(0, 3.1), (.1, 3.14), (.12, 3.26), (.05, 3.36), (.075, 3.46), (0, 3.62)], 'gold', 18)
+
+
+@model
+def t_shadows(s):
+    """What runs round the lantern: a bean with a pole, a horse, a fish, a boat, a buffalo with a rider."""
+    def plate(a, y, parts):
+        for kind, u, v, p in parts:
+            b = a + u / .63
+            at = (math.cos(b) * .632, y + v, math.sin(b) * .632)
+            if kind == 'o':
+                s.ball(at, p[0], 'eye', (.12, p[1], 1), 12, (0, -b, 0))
+            else:
+                s.box(at, (.01, p[1], p[0]), 'eye', .003, (p[2] if len(p) > 2 else 0, -b, 0))
+
+    bean = [('o', 0, 0, (.1, 1.4)), ('b', 0, .14, (.15, .025)), ('b', -.03, -.15, (.03, .07)), ('b', .04, -.15, (.03, .07))]
+    walker = bean + [('b', .0, .06, (.42, .018)), ('o', -.2, -.04, (.055, 1.1)), ('o', .2, -.04, (.055, 1.1))]
+    horse = [('b', 0, 0, (.3, .11)), ('b', .17, .11, (.06, .2, .5)), ('o', .235, .2, (.055, .7)), ('b', -.12, -.12, (.032, .17, .25)), ('b', -.07, -.12, (.032, .17, -.2)), ('b', .09, -.12, (.032, .17, .3)), ('b', .14, -.12, (.032, .17, -.25)), ('b', -.19, .02, (.09, .03, .7)), ('o', .02, .17, (.075, 1.3))]
+    fish = [('o', 0, 0, (.15, .55)), ('b', -.17, .03, (.1, .1, .78)), ('b', .02, .09, (.09, .05, .3))]
+    boat = [('b', 0, -.06, (.4, .07)), ('b', -.2, -.03, (.08, .05, .5)), ('b', .2, -.03, (.08, .05, -.5)), ('b', 0, .12, (.018, .32)), ('b', .075, .13, (.13, .22))]
+    buffalo = [('o', 0, 0, (.17, .62)), ('o', .19, .05, (.07, .9)), ('b', .2, .15, (.15, .022, .3)), ('b', -.1, -.14, (.04, .13)), ('b', .09, -.14, (.04, .13)), ('o', -.03, .19, (.07, 1.35)), ('b', -.03, .29, (.15, .03))]
+    for i, (what, y) in enumerate(((walker, .72), (horse, .73), (bean, .72), (buffalo, .72), (walker, .72))):
+        plate(i / 5 * TAU, y, what)
+    for i, (what, y) in enumerate(((horse, 1.36), (buffalo, 1.35), (horse, 1.36), (walker, 1.35))):
+        plate(i / 4 * TAU + .5, y, what)
+    for i, (what, y) in enumerate(((fish, 2.0), (boat, 1.98), (fish, 2.04), (fish, 1.96), (boat, 1.98))):
+        plate(i / 5 * TAU + .2, y, what)
+
+
+@model
+def t_drum(s):
+    """A festival drum on its stand."""
+    s.lathe((0, 1.12, 0), [(.0, -.5), (.42, -.5), (.52, -.3), (.56, 0), (.52, .3), (.42, .5), (0, .5)], 'red', 34, 0, (PI / 2, 0, 0))
+    for z in (-1, 1):
+        s.cyl((0, 1.12, z * .505), .41, .03, 'cream', 'z', 34, .01)
+        s.torus((0, 1.12, z * .49), .43, .03, 'gold', 'z', 36, 6)
+        s.torus((0, 1.12, z * .524), .15, .016, 'red', 'z', 24, 5)
+        for i in range(18):
+            a = i / 18 * TAU
+            s.ball((math.cos(a) * .47, 1.12 + math.sin(a) * .47, z * .4), .02, 'gold', seg=6)
+    for x in (-1, 1):
+        for z in (-1, 1):
+            s.rod((x * .34, .86, z * .3), (x * .62, .02, z * .42), .045, 'wood2', 8)
+        s.rod((x * .57, .22, -.4), (x * .57, .22, .4), .032, 'wood', 8)
+        s.box((x * .33, .8, 0), (.09, .1, .84), 'wood2', .02)
+        s.rod((x * .1, 1.66, -.32 * x), (x * .34, 1.7, .3 * x), .022, 'bamboo', 8)
+        s.ball((x * .34, 1.7, .3 * x), .045, 'white', seg=10)
+
+
+@model
+def t_kumquat(s):
+    """A kumquat tree in a glazed pot, as they stand by every door before Tết."""
+    s.lathe((0, 0, 0), [(0, 0), (.2, 0), (.24, .05), (.33, .3), (.34, .4), (.38, .42), (.38, .47), (.3, .47), (.28, .42), (0, .42)], 'blue', 28)
+    s.torus((0, .2, 0), .296, .014, 'white', 'y', 28, 5)
+    s.rod((0, .4, 0), (.02, .78, .01), .035, 'wood2', 8)
+    s.leafy((0, 1.02, 0), .4, 'leaf', 'leaf2', 3, 1.15, 90, .15)
+    for i in range(26):
+        y = 1 - 2 * (i + .5) / 26
+        a = i * 2.399963
+        r = math.sqrt(1 - y * y)
+        s.ball((math.cos(a) * r * .41, 1.02 + y * .47, math.sin(a) * r * .41), .042, 'foam', (1, 1.1, 1), 8)
+    for i in range(3):
+        a = i * 2.1 + .4
+        s.box((math.cos(a) * .4, .8 + i * .1, math.sin(a) * .4), (.05, .12, .012), 'red', .004, (0, -a + PI / 2, .2))
+
+
+@model
+def t_sacks(s):
+    """Rice sacks and two baskets of fruit."""
+    for x, z, y, r, t in ((-.36, 0, .2, .3, 0), (.2, -.2, .2, .28, .3), (-.1, -.06, .52, .27, -.2)):
+        s.ball((x, y, z), r, 'cream', (1.1, .74, .82), 18, (0, t, 0))
+        for k in range(5):
+            b = k / 5 * TAU
+            s.ball((x + r * 1.12 * math.cos(t), y + .02 + math.sin(b) * .035, z - r * 1.12 * math.sin(t) + math.cos(b) * .035), .05, 'cream', (1.2, .8, .8), 8, (0, t, 0))
+        s.torus((x, y, z), r * .84, .012, 'red', 'x', 24, 4, 1, (0, t, 0))
+    for x, z, fruit, n in ((.5, .32, 'foam', 12), (-.18, .5, 'red', 14)):
+        s.lathe((x, 0, z), [(0, .02), (.19, .02), (.26, .2), (.28, .24), (.25, .24), (.2, .12), (0, .12)], 'bamboo', 22, .04)
+        for i in range(n):
+            a = i * 2.4
+            q = math.sqrt(i / n) * .19
+            s.ball((x + math.cos(a) * q, .25 + (.09 if i < 5 else 0), z + math.sin(a) * q), .068, fruit, (1, .95, 1), 10)
+        s.torus((x, .3, z), .24, .012, 'bamboo2', 'x', 20, 5, .5)

@@ -175,6 +175,8 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Mô hình dựng hoàn toàn bằng kịch bản Blender trong `tools/art`, không dùng `game_assets`, không tốn credit dịch vụ ngoài.
 - Trên các sườn dốc và mép biển có 230 tảng đá đặt theo luật (`crags.ts`): va chạm thật, tránh sân, đường, bến, mỏ, vòng đua. Đỉnh đá có rêu, tuyết hoặc bazan đen tuỳ đảo.
 - Sân Bến Xưởng là vườn: quảng trường tròn khảm hình đậu, bốn lối đi, bốn thảm cỏ. Cỏ tự nhường chỗ khi có người xây lên.
+- Đường nối các sân lát đá phiến, viên ngoài rìa mẻ dần vào cỏ; bãi cỏ trống có từng vạt cúc dại. `town.test.ts` giữ cho đồ trang trí không lấn vào lối xe chạy.
+- Đêm hội đèn: dây lồng đèn dày hơn, mỗi đèn có quầng sáng mềm (`gfx/halo.ts`, một lệnh vẽ cho tất cả), hai đèn kéo quân có bóng ngựa và đậu xoay chậm. Ban ngày nắng át ánh đèn nên quảng trường không bị cháy sáng.
 - `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình.
 - Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.
 - 3D là bắt buộc. Máy không mở được WebGL2 thì game báo lý do, không có bản 2D thay thế.

@@ -36,7 +36,7 @@ export class FlameView {
           const g = 0.055 * Math.sin(u * Math.PI);
           spark.add(v3(p.x + Math.cos(a) * r, p.y - 0.25 + u * 1.1, p.z + Math.sin(a) * r), qYaw(0), g, g, g, 3, 2.4);
         }
-        if (d < 40) spots.push({ x: p.x, y: p.y, z: p.z, k: 0.8 + 1.6 * night, r: 6 });
+        if (d < 40) spots.push({ x: p.x, y: p.y, z: p.z, k: 0.8 + 1.6 * night, r: 6, halo: 1.3 });
       } else {
         // Far off it keeps about the same size on the screen.
         const s = 0.4 + (d - GLINT) * 0.0024 + 0.05 * Math.sin(time * 2.3 + i * 1.7);

@@ -22,6 +22,9 @@ export interface LampSpot {
   c?: readonly [number, number, number];
   /** Reach over the ground, metres. */
   r?: number;
+  /** Soft light in the air around it: how far, and how high above the lamp. */
+  halo?: number;
+  up?: number;
 }
 const WARM = [1, 0.55, 0.22] as const;
 const MOST = 384;

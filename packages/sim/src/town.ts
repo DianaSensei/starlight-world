@@ -1,6 +1,6 @@
 import { rawHeight, SKY } from './terrain';
 
-export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango' | 'workbench';
+export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango' | 'workbench' | 'zoetrope' | 'drum' | 'kumquat' | 'sacks';
 export interface Building {
   kind: BuildingKind;
   pad: string;
@@ -17,9 +17,9 @@ export interface Building {
 
 const HALF: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
   house: [2.4, 2, 2], stall: [1.5, 0.55, 0.8], board: [1, 1.1, 0.15], shrine: [2, 0.25, 2], hut: [1.9, 1.6, 1.7], igloo: [1.8, 1.2, 1.8], smithy: [2.2, 1.8, 1.8], greatlamp: [1.6, 0.6, 1.6], post: [0.14, 1.8, 0.14], crates: [0.8, 0.5, 0.6], portal: [0.3, 1.6, 0.3], bench: [0.9, 0.25, 0.3],
-  banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1], workbench: [1.05, 0.43, 0.4],
+  banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1], workbench: [1.05, 0.43, 0.4], zoetrope: [0.9, 1.5, 0.9], drum: [0.5, 0.85, 0.45], kumquat: [0.3, 0.7, 0.3], sacks: [0.55, 0.36, 0.45],
 };
-const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro']);
+const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro', 'zoetrope', 'kumquat']);
 const list: Building[] = [];
 const put = (kind: BuildingKind, pad: string, y: number, x: number, z: number, yaw = 0, paint = 0): void => {
   list.push({ kind, pad, x, z, y, yaw, paint, half: HALF[kind], round: ROUND.has(kind) });
@@ -94,6 +94,14 @@ put('trunk', 'market', 3, 14.1, 38, 0, 0);
 for (const [x, z, c] of [[-17.5, 36.2, 1], [-17.5, 43.8, 3], [18.2, 15.4, 2], [26.6, 15.6, 8]] as const) put('banner', 'market', 3, x, z, 0.3, c);
 for (const [x, z] of [[4.6, 57.6], [5.3, 57.2], [24.8, 57], [33.4, 47.4]]) put('barrel', 'market', 3, x, z, x, 0);
 put('dango', 'market', 3, -5.4, 48.6, 2.2, 0);
+around('market', 3, 14, 38, 10.6, 318, 'zoetrope');
+around('market', 3, 14, 38, 18.4, 8, 'drum', 0, Math.PI);
+[23, 69, 111, 201, 243, 293, 339].forEach((d) => around('market', 3, 14, 38, 20.9, d, 'kumquat'));
+[38, 126, 215, 309].forEach((d) => around('market', 3, 14, 38, 21.2, d, 'sacks', 0, Math.PI));
+for (const [x, z] of [[-22.6, 36.6], [-22.6, 43.4], [18.1, 11.6], [25.9, 11.6]]) put('kumquat', 'market', 3, x, z, x, 0);
+put('zoetrope', 'home', 3, -60.4, 47, 0.3, 0);
+put('sacks', 'home', 3, -81.2, 21.4, 0.9, 0);
+for (const [x, z] of [[-81.6, 26.4], [-86.6, 32.2]]) put('kumquat', 'home', 3, x, z, x, 0);
 for (let d = 118; d <= 232; d += 5.2) if (Math.abs(d - 180) > 7) around('home', 3, -72, 40, 22.4, d, 'fence');
 [126, 148, 205, 226].forEach((d, i) => around('home', 3, -72, 40, 20.9, d, 'blossom', [6, 8, 8, 6][i], i));
 for (const [x, z] of [[-87.4, 20.3], [-88, 21], [-92.2, 30.4]]) put('barrel', 'home', 3, x, z, z, 0);
