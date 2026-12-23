@@ -4,6 +4,8 @@ import type { Body, Controls, Machine } from './machine';
 import { addScaled, clamp, cross, dot, norm, rotate, scale, sub, v3, type Vec } from './math';
 
 const G = 9.81;
+/** Share of the way to a new lean taken in one step: about a quarter of a second. */
+const SWING = 0.07;
 
 /** Solves a 3x3 system by Cramer's rule. */
 function solve3(m: number[], b: number[]): [number, number, number] {
@@ -25,6 +27,10 @@ export class FlightComputer {
   /** Weight on the deck it has learned about, kg. */
   private extra = 0;
   private maxed = false;
+  /** Lean it is told to take right now, world space: it swings over to a new one instead of jumping. */
+  private lean: Vec = v3();
+  /** Share of the full lean it can afford, 0 to 1: less when the fans run at their limit and it still sinks. */
+  private give = 1;
 
   /** Shares lift between upward fans like a real multicopter: total thrust and tilt torque at the same time. */
   fly(m: Machine, up: Part[], c: Controls, body: Body): void {
@@ -37,6 +43,8 @@ export class FlightComputer {
     if (grounded) {
       this.extra = 0;
       this.trim = v3();
+      this.lean = v3();
+      this.give = 0;
       return;
     }
     let com = v3();
@@ -63,18 +71,23 @@ export class FlightComputer {
     const sideV = dot(v, rt);
     // Slow part of the lean: learns to stand against a steady wind.
     const miss = wantF - dot(v, fw);
-    // It only learns close to the wanted speed, or it would overshoot after every push of the stick.
+    // It only learns close to the wanted speed and with its full lean, or it would overshoot after every push of the stick.
     const mf = Math.abs(miss) < 2.5 ? miss : 0;
-    this.trim = v3(
-      clamp(this.trim.x + (fw.x * mf - rt.x * sideV) * 0.0011, -0.22, 0.22), 0,
-      clamp(this.trim.z + (fw.z * mf - rt.z * sideV) * 0.0011, -0.22, 0.22),
-    );
+    const more = v3(fw.x * mf - rt.x * sideV, 0, fw.z * mf - rt.z * sideV);
+    const learn = this.give < 1 && dot(more, this.trim) > 0 ? 0 : 0.0011;
+    this.trim = v3(clamp(this.trim.x + more.x * learn, -0.22, 0.22), 0, clamp(this.trim.z + more.z * learn, -0.22, 0.22));
     // Never lean further than the spare thrust can carry.
     const need = ((mass + Math.max(0, this.extra)) * G - lift) / (up.length * 125 * Math.pow(m.served, 2 / 3) + 1e-6);
-    const max = clamp(Math.sqrt(Math.max(0, 1 / (need * need + 1e-6) - 1)) * 0.8, 0.04, 0.42);
-    const lean = clamp(miss * 0.07 + dot(this.trim, fw), -max, max);
-    const leanS = clamp(-sideV * 0.07 + dot(this.trim, rt), -max * 0.8, max * 0.8);
-    const goal = norm(v3(fw.x * lean + rt.x * leanS, 1, fw.z * lean + rt.z * leanS));
+    // Height comes before going anywhere: with the fans at their limit and still sinking, or pressed to the ground by its own lean, it stands up straight.
+    const short = Math.min(climb - 0.3, 0.3) - v.y;
+    this.give = clamp(this.give + (this.maxed && short > 0 ? -0.015 * Math.min(1, short) : 0.015), 0, 1);
+    const sink = clamp((Math.min(climb, 0) - v.y - 0.4) / 1.4, 0, 1);
+    const max = clamp(Math.sqrt(Math.max(0, 1 / (need * need + 1e-6) - 1)) * 0.8, 0.04, 0.42) * (1 - 0.85 * sink) * this.give;
+    const ahead = clamp(miss * 0.07 + dot(this.trim, fw), -max, max);
+    const aside = clamp(-sideV * 0.07 + dot(this.trim, rt), -max * 0.8, max * 0.8);
+    // Full swings from one side to the other cost all the lift, so a hasty stick is smoothed out.
+    this.lean = v3(this.lean.x + (fw.x * ahead + rt.x * aside - this.lean.x) * SWING, 0, this.lean.z + (fw.z * ahead + rt.z * aside - this.lean.z) * SWING);
+    const goal = norm(v3(this.lean.x, 1, this.lean.z));
     const e = cross(upv, goal);
     // Goods lying loose on the deck are felt as a climb that comes out too slow.
     if (!this.maxed) this.extra = clamp(this.extra + clamp(climb - v.y, -1, 1) * 0.35, -mass * 0.2, mass);

@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { freeBox } from './bed';
 import type { Blueprint } from './blueprint';
 import { cargoDef } from './cargo';
 import { putAt, throwDir, throwSpeed } from './carry';
@@ -495,10 +496,11 @@ export class Game {
       case 'icebox': {
         const inside = w.boxed(con.id, part.id);
         if (pl.carry) {
-          if (inside) return 'Trong thùng đã có hàng.';
+          const box = freeBox(con.parts, part, (p) => !!w.boxed(con.id, p.id));
+          if (!box) return 'Thùng nào cũng có hàng rồi.';
           const id = pl.carry;
           w.letGo(pl);
-          w.fix(id, con.id, part.id, true);
+          w.fix(id, con.id, box.id, true);
           w.emit({ t: 'click', at });
           return;
         }

@@ -78,7 +78,7 @@ export const PRESETS = {
   },
   drone: {
     name: 'Máy bay 8 quạt',
-    text: 'Giữ Space để lên, C để xuống. Con quay chia lực giữa các quạt.',
+    text: 'Giữ Space để lên, C để xuống. Hai thùng trước ghế giữ hàng khỏi rơi và khỏi va đập.',
     build(b) {
       b.box('bamboo', -1, 0, -1, 1, 0, 1);
       for (const s of [1, -1]) {
@@ -92,6 +92,7 @@ export const PRESETS = {
       b.put('battery', 0, 1, -1);
       b.put('battery', -1, 1, 1);
       b.put('battery', -1, 1, -1);
+      for (const z of [1, -1]) b.put('icebox', 1, 1, z);
       for (const [x, z] of [[3, 1], [3, -1], [-3, 1], [-3, -1], [1, 3], [-1, 3], [1, -3], [-1, -3]]) b.wire(seat, b.put('fan', x, 1, z));
     },
   },

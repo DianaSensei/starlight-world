@@ -22,11 +22,7 @@ test('eggs: a drone lands two baskets softly on the sky island', async () => {
   b.go(26, 25, -60);
   const c = b.stamp('drone', 26, 24, -58, 0);
   b.sit(c);
-  const m = b.g.world.machines.get(c.id)!;
-  for (const [k, id] of b.items().entries()) {
-    const bed = m.posOf(c.parts.find((p) => p.kind === 'bamboo' && p.x === c.parts[0].x + 2 && p.z === c.parts[0].z + 2 * k)!);
-    b.load(id, v3(bed.x, bed.y + 0.5, bed.z));
-  }
+  for (const [k, id] of b.items().entries()) b.g.world.fix(id, c.id, c.parts.filter((p) => p.kind === 'icebox')[k].id, true);
   b.run(1);
   b.fly(c, -20, -121, 55, { limit: 70 });
   b.run(4);
