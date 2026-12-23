@@ -35,7 +35,7 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 Đi lại phải vui trước đã, rồi mới tới chở hàng.
 
 - **Lăn** (giữ C): đậu cuộn tròn, bật tới 9 m/s rồi chạy theo quán tính. Xuống dốc thì nhanh dần, tối đa 23 m/s; mặt trơn gần như không giảm tốc; chân chỉ để lái. Lăn nhanh trúng bạn thì bạn văng đi, tính vào kỷ lục ném đậu.
-- **Đèn lồng bay** (giữ Space khi đang rơi): rơi chậm 1,9 m/s và trôi theo không khí. Chở càng nặng rơi càng nhanh, theo căn bậc hai của khối lượng.
+- **Đèn lồng bay** (giữ Space khi đang rơi): rơi chậm 1,9 m/s và trôi theo không khí. Chở càng nặng rơi càng nhanh, theo căn bậc hai của khối lượng. Bên dưới trống hơn 2,6 m thì đèn mở ngay khi bấm; thấp hơn thì đợi 0,3 giây, để nhảy tại chỗ vẫn là nhảy.
 - **Không khí thật**: gió đẩy đèn; gió gặp sườn đồi bị hắt lên; máy sưởi, máy phát và miệng núi lửa tạo cột khí nóng; quạt và tên lửa thổi ngược với hướng đẩy, nên quạt gắn úp xuống thành thang máy gió. Luật nằm ở `packages/sim/src/air.ts`.
 - **Đẩy quả tròn**: sườn dưa hấu hay quả tuyết là thứ để đẩy, không phải bậc thềm. Trước đây mặt bóng đang quay hất đậu lên cao mấy mét.
 - **Bơi và trèo**: bơi về phía cầu cảng, sàn thuyền hay bè cao không quá 1,2 m trên mặt nước là đậu tự nhấc mình lên. Vách đá thì không trèo được. Giữ phím đi chậm thì vẫn bơi luồn bên dưới.
@@ -338,7 +338,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình. Mỗi tầng bóng chỉ vẽ những vật có bóng rơi vào tầng đó.
 - Vùng tính bóng lấy theo cả bản đồ (`shadowCastersBoundingInfo` trong `gfx/stage.ts`). Để Babylon tự đo thì nó không thấy các vật vẽ theo lô, và buổi sáng mọi đảo ở xa phía mặt trời đều mất bóng.
 - Nắng ban ngày mạnh, ánh sáng trời yếu để khối và bóng rõ; 15 giờ nắng còn trắng, tới 16 giờ 40 mới ngả vàng. Ảnh được làm nét nhẹ ở bước cuối.
-- Không gì được che người chơi: dây đèn treo cao quá tầm mắt, khách đi đường thu nhỏ khi lọt vào giữa ống kính và đậu (`room` trong `view/beans.ts`), dù quán tự cụp rồi bung lại (`shades` trong `view/town.ts`).
+- Không gì được che người chơi: dây đèn treo cao quá tầm mắt, khách đi đường thu nhỏ khi lọt vào giữa ống kính và đậu (`room` trong `view/beans.ts`), dù quán tự cụp rồi bung lại (`shades` trong `view/town.ts`). Sau lưng có vách thì ống kính đổi sang vai bên kia, chật cả hai bên thì nhìn qua mắt đậu (`play/camera.ts`).
 - Dung nham hắt sáng lên đá và lên người đứng gần; ban đêm cả Đảo Lửa ngả ấm (`lava` trong `view/ambient.ts`, `ember` trong `gfx/sky.ts`).
 - Tin lớn và tin nhỏ nằm chung một cột (`.says`), tin nhỏ luôn ở ngay dưới tin lớn dù tin lớn dài mấy dòng.
 - Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, lớp nhỏ uốn lượn và dày mỏng theo từng mảng để vệt nắng không hiện hoa văn ô lưới, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.

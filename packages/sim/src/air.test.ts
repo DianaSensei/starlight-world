@@ -1,8 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
 import { airAt, CRATER } from './air';
+import { Bot } from './bots';
 import { Builder } from './builder';
 import { Game } from './game';
+import { ON_TOP, raiseLookout } from './lookout';
 import { v3 } from './math';
 import type { Player } from './players';
 import { drop, makeWorld } from './testkit';
@@ -129,4 +131,29 @@ test('a rolling bean bowls a friend over', async () => {
   wait(g, 1.5, () => void (high = Math.max(high, pos(b).y)));
   expect(high).toBeGreaterThan(4.6);
   expect(pos(b).x).toBeGreaterThan(-70);
+});
+
+/** Runs off the lookout and holds jump only once the floor is gone, the way most people do it. */
+test('the lantern opens at once over a deep drop, but a hop on level ground stays a hop', async () => {
+  const b = await Bot.at('first');
+  raiseLookout(b.g);
+  const { input } = b.me;
+  b.go(ON_TOP.x + 0.5, 8.7, ON_TOP.z + 0.4);
+  Object.assign(input, { mx: -1, run: true, yaw: -Math.PI / 2 });
+  let open = 0;
+  b.run(6, () => {
+    if (!b.me.grounded) input.jump = true;
+    if (b.me.glide && !open) open = b.me.body.translation().y;
+    return !!open && b.me.grounded;
+  });
+  // The middle of a bean on the deck is at 8.6 m.
+  expect(open).toBeGreaterThan(8.2);
+  expect(b.me.body.translation().x).toBeLessThan(-56);
+  Object.assign(input, { mx: 0, run: false, jump: false });
+  b.run(0.5);
+  input.jump = true;
+  b.run(0.2);
+  expect(b.me.grounded).toBe(false);
+  expect(b.me.glide).toBe(false);
+  b.g.world.dispose();
 });

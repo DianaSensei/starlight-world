@@ -240,7 +240,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       nv.y = Math.max(nv.y, Math.sqrt(2 * 9.81 * 2.75 * (top + 0.5 - at.y)));
       w.emit({ t: 'jump', at, who: p.id });
     } else if (inp.jump && at.y > -0.35) nv.y = Math.max(nv.y, 4.6);
-  } else if (!(pressed && p.fx.gas && p.puffs > 0) && wantsGlide(p, v.y)) {
+  } else if (!(pressed && p.fx.gas && p.puffs > 0) && wantsGlide(w, p, v.y)) {
     if (!p.glide) w.emit({ t: 'open', at });
     p.glide = true;
     // Opening the lantern ends a throw: only free flight counts for the record.

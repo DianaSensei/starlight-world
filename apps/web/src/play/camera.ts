@@ -32,6 +32,10 @@ function leaves(nodes: readonly ResourceNode[], from: Vec, dir: Vec, max: number
   return best;
 }
 
+/** With less room than this behind the bean the other shoulder is tried, metres; with less than that behind both, its eyes. */
+const TIGHT = 1.8;
+const SHUT = 0.9;
+
 /** Camera behind the shoulder: the reticle is where hands and tools point. */
 export class Eye {
   yaw = 2.6;
@@ -52,6 +56,8 @@ export class Eye {
   private started = false;
   private lift = 0;
   private side = 0;
+  /** -1 while the lens looks over the other shoulder because of a wall behind this one, 0 through the eyes when there is no room at all. */
+  private hand = 1;
 
   constructor(private readonly cam: FreeCamera) {}
 
@@ -86,20 +92,31 @@ export class Eye {
     const goal = this.zoom <= 0 ? 0 : this.zoom + extra;
     // Over the head while building, so floors run straight ahead of the feet; over the shoulder otherwise.
     const side = goal > 0 && !carrier ? (building ? 0.12 : clamp(goal * 0.13, 0.25, 0.55)) : 0;
-    this.side += (side - this.side) * Math.min(1, dt * 8);
+    this.side += (side * this.hand - this.side) * Math.min(1, dt * 8);
     const shoulder = this.side;
-    const up = goal > 0 ? clamp(goal * 0.1, 0.12, 0.5) + (carrier ? 0.6 + extra * 0.05 : building ? 0.35 : 0) : -0.02;
+    const up = goal > 0 && this.hand ? clamp(goal * 0.1, 0.12, 0.5) + (carrier ? 0.6 + extra * 0.05 : building ? 0.35 : 0) : -0.02;
     this.lift += (up - this.lift) * Math.min(1, dt * 8);
     const step = Math.min(dt, 0.03);
     this.dipV += (-this.dip * 260 - this.dipV * 24) * step;
     this.dip += this.dipV * step;
     const pivot = v3(this.focus.x + right.x * shoulder, this.focus.y + this.lift + this.dip, this.focus.z + right.z * shoulder);
     const back = v3(-this.dir.x, -this.dir.y, -this.dir.z);
-    let free = goal;
-    if (goal > 0) {
-      const hit = pick(m, terrain, nodes, pivot, back, { max: goal + 0.4, things: true, skipCon: carrier || undefined, water: false });
-      if (hit && hit.t !== 'person') free = Math.max(0.5, hit.d - 0.3);
-      free = Math.max(Math.min(free, 1.4), leaves(nodes, pivot, back, free));
+    const room = (from: Vec): number => {
+      const hit = pick(m, terrain, nodes, from, back, { max: goal + 0.4, things: true, skipCon: carrier || undefined, water: false });
+      const l = hit && hit.t !== 'person' ? Math.max(0.5, hit.d - 0.3) : goal;
+      return Math.max(Math.min(l, 1.4), leaves(nodes, from, back, l));
+    };
+    let free = goal > 0 ? room(pivot) : 0;
+    if (goal < TIGHT || carrier) this.hand = 1;
+    else if (free < TIGHT || this.hand < 1) {
+      // Something is right behind: look over the other shoulder if there is more room, and back again once there is.
+      const over = (s: number): number => room(v3(this.focus.x + right.x * s, this.focus.y + 0.3, this.focus.z + right.z * s));
+      // From further back than whatever is behind the head, that thing would hide the bean.
+      const head = over(0) + 0.3;
+      const [usual, other] = [Math.min(head, over(side)), Math.min(head, over(-side))];
+      free = Math.min(free, head);
+      if (Math.max(usual, other) < (this.hand ? SHUT : SHUT + 0.3)) this.hand = free = 0;
+      else this.hand = usual > (this.hand < 0 ? Math.max(TIGHT, other - 0.5) : other - 0.8) ? 1 : -1;
     }
     this.dist += (free - this.dist) * Math.min(1, dt * (free < this.dist ? 25 : 6));
     if (goal <= 0) this.dist = 0;
