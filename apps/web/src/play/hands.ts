@@ -1,6 +1,6 @@
 import type { ConView, ItemView, Mirror } from '@starlight/net';
 import {
-  add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, isCritter, isJoint, isWheel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, v3, WALKER,
+  add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, twin, v3, WALKER,
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -30,6 +30,8 @@ export interface Tip {
 const OUT = new Set<PartKind>(['hinge', 'rotor', 'piston', 'clamp', 'drill', 'eye', 'lamp', 'lever', 'and', 'or', 'not', 'timer', 'pulse', 'memory', 'horn', 'lightsensor', 'thermo', 'altimeter']);
 /** Parts whose direction matters enough to draw an arrow. */
 const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot']);
+/** Parts a vehicle has on both sides: they go down in pairs unless told otherwise. */
+const PAIRS = new Set<PartKind>(['wheel', 'motor', 'fan', 'float', 'rocket']);
 const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
 const THROW: [string, string] = ['Giữ chuột trái', 'Ngắm rồi ném'];
 const BUILD_REACH = 9;
@@ -92,6 +94,18 @@ export class Hands {
     const order: (Dir | null)[] = [null, 2, 3, 0, 4, 1, 5];
     this.aim = order[(order.indexOf(this.aim) + 1) % order.length];
     return this.aim === null ? 'Hướng: tự chọn' : `Hướng: ${DIR_NAMES[this.aim]}`;
+  }
+  /** Kinds that go against their habit of being put down in pairs. */
+  private readonly odd = new Set<PartKind>();
+  private paired(k: PartKind): boolean {
+    return PAIRS.has(k) !== this.odd.has(k);
+  }
+  /** Puts this kind on both sides of a vehicle from now on, or on one. */
+  pair(): string | null {
+    if (this.tool.t !== 'part' || this.pull) return null;
+    const { kind } = this.tool;
+    if (!this.odd.delete(kind)) this.odd.add(kind);
+    return this.paired(kind) ? `${partDef(kind).name}: đặt cả hai bên` : `${partDef(kind).name}: đặt từng bên`;
   }
   /** Mouse wheel while building: raises or lowers what stands on open ground. */
   raise(d: number): boolean {
@@ -160,8 +174,14 @@ export class Hands {
     const l = rotate(qConj(q), this.eye.dir);
     return Math.round(Math.atan2(l.x, l.z) / (Math.PI / 2)) & 3;
   }
-  private orient(kind: PartKind, face: Dir, q: { x: number; y: number; z: number; w: number }): { dir: Dir; yaw: number } {
+  private orient(kind: PartKind, face: Dir, q: { x: number; y: number; z: number; w: number }, on?: ConView): { dir: Dir; yaw: number } {
     if (isWheel(kind)) return { dir: face, yaw: this.yaw };
+    const way = on && !on.anchored ? headway(on.parts) : null;
+    if (way && this.aim === null && (kind === 'seat' || kind === 'autopilot')) {
+      // Looking across the wheels nobody could drive on: the seat faces the way they roll.
+      const l = rotate(qConj(q), this.eye.dir);
+      return { dir: 2, yaw: ((way === 'x' ? (l.x >= 0 ? 1 : 3) : l.z >= 0 ? 0 : 2) + this.yaw) & 3 };
+    }
     let dir: Dir = this.aim ?? (OUT.has(kind) ? face : 2);
     if (kind === 'prop' && this.aim === null) {
       const l = rotate(qConj(q), this.eye.dir);
@@ -223,7 +243,7 @@ export class Hands {
       const v = DIRS[hit.face];
       const cell = { x: hit.part.x + v.x, y: hit.part.y + v.y, z: hit.part.z + v.z };
       const body = hit.con.bodies.get(hit.part.g)!;
-      o = this.orient(kind, hit.face, body.q);
+      o = this.orient(kind, hit.face, body.q, hit.con);
       p = add(body.p, rotate(body.q, v3(cell.x * CELL, cell.y * CELL, cell.z * CELL)));
       q = qMul(body.q, partRot(o.dir, o.yaw));
       if (hit.con.live && !hit.con.anchored) bad ??= 'Máy đang chạy, bấm F để giữ lại';
@@ -252,6 +272,22 @@ export class Hands {
     }
     bad ??= this.away(p) ?? taken(this.m, this.view.nodes, p, this.cmd?.c === 'place' ? this.cmd.con : 0);
     if (bad) this.cmd = null;
+    const c = this.cmd?.c === 'place' ? this.cmd : null;
+    const con = c && hit.t === 'part' && !hit.con.anchored ? hit.con : null;
+    const other = c && con ? twin(con.parts, con.cells, c) : null;
+    let alone: string | undefined;
+    if (other && con && this.paired(kind)) {
+      const body = con.bodies.get(hit.t === 'part' ? hit.part.g : 0)!;
+      const at = add(body.p, rotate(body.q, v3(other.x * CELL, other.y * CELL, other.z * CELL)));
+      const two = times(def.cost, 2);
+      const stop = this.away(at) ?? taken(this.m, this.view.nodes, at, con.id);
+      if (stop) alone = `Bên kia: ${stop.toLowerCase()}`;
+      else if (!town?.sandbox && !has(bag, two)) alone = `Thiếu ${this.missing(two)} cho bên kia`;
+      else {
+        this.cmd = { ...c!, both: true };
+        this.ghosts.push({ model: kind, p: at, q: qMul(body.q, partRot(other.dir, other.yaw)), ok: true, paint });
+      }
+    }
     this.start = { p, grid: hit.t === 'part' ? hit.con.bodies.get(hit.part.g)!.q : { x: 0, y: 0, z: 0, w: 1 }, q };
     const s = this.cmd?.c === 'place' ? this.strengthFor(this.cmd, [this.cmd]) : null;
     this.ghosts.push({ model: kind, p, q, ok: !bad, paint, heat: s?.each[0] });
@@ -259,6 +295,13 @@ export class Hands {
     if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' ? v3(0, 0, 1) : v3(0, 1, 0)) };
     this.tip = { title: def.name, lines: [], bad, keys: [['Chuột trái', 'Đặt'], ['Giữ, kéo', 'Cả dãy'], ['Chuột phải', 'Tháo'], ['R', 'Xoay'], ['Shift R', 'Đổi hướng']] };
     if (bad?.startsWith('Thiếu')) this.offer(this.tip, def.cost);
+    if (other) this.tip.keys.push(['Y', this.paired(kind) ? 'Chỉ một bên' : 'Cả hai bên']);
+    if (alone) {
+      this.tip.warn = alone;
+      if (alone.startsWith('Thiếu')) this.offer(this.tip, times(def.cost, 2));
+    }
+    const ends = con ? hooked(con, kind) : [];
+    if (ends.length) this.tip.lines.push(kind === 'seat' || kind === 'autopilot' ? `Tự nối dây tới ${ends.length} món` : 'Tự nối dây với ghế lái');
     if (hit.t === 'part' && hit.face === 3 && kind === 'foundation') this.tip.lines.push('Chống từ dưới lên');
     this.tellStrength(this.tip, s, kind === 'foundation' ? Infinity : WALKER);
     if (this.hit?.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);
@@ -321,7 +364,9 @@ export class Hands {
     while (!free && to[long] && len(sub(world(to), this.me)) > ARM) to[long] -= Math.sign(to[long]);
     const cells = rowCells({ x: 0, y: 0, z: 0 }, to);
     const own = (c: Cell): Part | undefined => con?.cells.get(cmd.x + c.x, cmd.y + c.y, cmd.z + c.z);
-    const left = free ? Infinity : Math.min(...(Object.keys(def.cost) as MatId[]).map((k) => Math.floor((town?.bag[k] ?? 0) / def.cost[k]!)));
+    const other = cmd.both && con ? twin(con.parts, con.cells, { ...cmd, to: { x: cmd.x + to.x, y: cmd.y + to.y, z: cmd.z + to.z } }) : null;
+    const sides = other ? 2 : 1;
+    const left = free ? Infinity : Math.floor(Math.min(...(Object.keys(def.cost) as MatId[]).map((k) => (town?.bag[k] ?? 0) / def.cost[k]!)) / sides);
     const out = DIRS[cmd.dir];
     // Laid as if there were enough of everything: that tells how much is missing, and what there is goes to the first cells.
     const row = layCells(cells, (c) => !!own(c), (c) => {
@@ -338,14 +383,19 @@ export class Hands {
     const s = con ? this.strengthFor(cmd, laid.map((c) => ({ x: cmd.x + c.x, y: cmd.y + c.y, z: cmd.z + c.z }))) : null;
     laid.forEach((c, i) => this.ghosts.push({ model: kind, p: world(c), q: u.q, ok: true, paint: cmd.paint, heat: s?.each[i] }));
     for (const c of stopped) this.ghosts.push({ model: kind, p: world(c), q: u.q, ok: false, paint: cmd.paint });
+    if (other) {
+      const q = qMul(u.grid, partRot(other.dir, other.yaw));
+      const all = rowCells(other, other.to);
+      cells.forEach((c, i) => laid.includes(c) && this.ghosts.push({ model: kind, p: world({ x: all[i].x - cmd.x, y: all[i].y - cmd.y, z: all[i].z - cmd.z }), q, ok: true, paint: cmd.paint }));
+    }
     const mid = world({ x: to.x / 2, y: to.y / 2, z: to.z / 2 });
     const size = [to.x, to.y, to.z].map((v) => (Math.abs(v) + 1) * CELL);
     this.frame = { p: mid, q: u.grid, h: v3(size[0] / 2, size[1] / 2, size[2] / 2), look: !laid.length ? 'bad' : stopped.length || (s && s.kg < WALKER) ? 'warn' : 'ok' };
-    const n = laid.length;
+    const n = laid.length * sides;
     const metres = size.filter((v) => v > CELL).map((v) => v.toLocaleString('vi-VN'));
-    this.tip = { title: cells.length > 1 ? `${def.name} × ${n}` : def.name, lines: metres.length ? [`${metres.length > 1 ? 'Cỡ' : 'Dài'} ${metres.join(' × ')} m`] : [], bad: n ? undefined : row.why, keys: [['Thả chuột', n > 1 ? `Đặt ${n} khối` : 'Đặt'], ['Chuột phải', 'Thôi'], ['R', u.stand ? 'Trải ngang' : 'Dựng đứng']] };
+    this.tip = { title: cells.length * sides > 1 ? `${def.name} × ${n}` : def.name, lines: metres.length ? [`${metres.length > 1 ? 'Cỡ' : 'Dài'} ${metres.join(' × ')} m`] : [], bad: n ? undefined : row.why, keys: [['Thả chuột', n > 1 ? `Đặt ${n} khối` : 'Đặt'], ['Chuột phải', 'Thôi'], ['R', u.stand ? 'Trải ngang' : 'Dựng đứng']] };
     if (unpaid.length) {
-      const cost = times(def.cost, row.laid.length);
+      const cost = times(def.cost, row.laid.length * sides);
       this.tip[n ? 'warn' : 'bad'] = `Thiếu ${this.missing(cost)}`;
       this.offer(this.tip, cost);
     } else if (n && row.why) this.tip.warn = row.why;

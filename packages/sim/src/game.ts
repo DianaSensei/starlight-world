@@ -7,7 +7,7 @@ import { smear, stepCoats, type Coat } from './coat';
 import { stepFlames } from './flames';
 import { eat, liftLimit } from './food';
 import { mix } from './lab';
-import { layRow, place, stamp, undo } from './building';
+import { lay, layRow, place, stamp, undo } from './building';
 import { checkOrders } from './goals';
 import type { Cell } from './row';
 import type { Dir } from './grid';
@@ -30,9 +30,10 @@ import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
 import { DT, World } from './world';
 
 export type Command =
-  | { c: 'place'; kind: PartKind; con: number; x: number; y: number; z: number; dir: Dir; yaw: number; paint: number; on?: number }
+  /** `both` puts the same on the other side of a vehicle too. */
+  | { c: 'place'; kind: PartKind; con: number; x: number; y: number; z: number; dir: Dir; yaw: number; paint: number; on?: number; both?: boolean }
   /** Many of one kind, from the cell of `place` to the far corner `to`. */
-  | { c: 'row'; kind: PartKind; con: number; x: number; y: number; z: number; dir: Dir; yaw: number; paint: number; on?: number; to: Cell }
+  | { c: 'row'; kind: PartKind; con: number; x: number; y: number; z: number; dir: Dir; yaw: number; paint: number; on?: number; both?: boolean; to: Cell }
   | { c: 'remove'; con: number; part: number }
   | { c: 'undo' }
   | { c: 'wire'; con: number; a: number; b: number }
@@ -215,9 +216,9 @@ export class Game {
     const part = m && 'part' in cmd ? m.byId.get(cmd.part) : undefined;
     switch (cmd.c) {
       case 'place':
-        return place(this, pl, cmd, con);
+        return lay(this, pl, cmd, con, place);
       case 'row':
-        return layRow(this, pl, cmd, con);
+        return lay(this, pl, cmd, con, layRow);
       case 'stamp':
         return stamp(this, pl, cmd);
       case 'remove': {

@@ -5,6 +5,7 @@ import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, hourAt, partDef, PEOPLE, P
 import type { Tip, Tool } from '../play/hands';
 import { partPose } from '../view/machines';
 import { loadUsed, saveUsed } from '../play/store';
+import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { eventTags, RaceBox } from './race';
 
@@ -37,6 +38,7 @@ export class Hud {
   onSlot: (i: number) => void = () => {};
   /** Race the player asked the way to. */
   guide = '';
+  readonly check = new CheckCard();
   private readonly race = new RaceBox();
   private readonly orders = el('div.orders');
   private readonly coachBox = el('div.coach', { hidden: true });
@@ -87,7 +89,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.race.root, this.toasts, this.banners, this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.check.root, this.race.root, this.toasts, this.banners, this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */

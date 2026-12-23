@@ -9,6 +9,7 @@ import { isJoint, isWheel, partDef, PARTS } from './parts';
 import type { Player } from './players';
 import { layCells, rowCells } from './row';
 import { MAP } from './terrain';
+import { hookUp, twin } from './workshop';
 
 type Place = Extract<Command, { c: 'place' }>;
 
@@ -173,6 +174,28 @@ export function layRow(g: Game, pl: Player, s: Extract<Command, { c: 'row' }>, t
   if (!why) return;
   const gone = g.sandbox ? '' : bagNames(lack(g.bag, partDef(s.kind).cost));
   return `Đặt được ${ids.length}/${ids.length + stopped.length}. ${gone ? `Hết ${gone}.` : why}`;
+}
+
+/** Builds, does the same on the other side when asked to, and joins what is new to the driver. One undo takes all of it back. */
+export function lay<T extends Extract<Command, { c: 'place' | 'row' }>>(g: Game, pl: Player, s: T, con: Construct | undefined, put: (g: Game, pl: Player, s: T, con: Construct | undefined) => string | void): string | void {
+  // Worked out before anything stands: a new part would move the middle.
+  const other = s.both && con && !hasFoundation(con) ? twin(con.parts, new CellMap(con.parts), s) : null;
+  const last = (): number[] | undefined => g.placed.get(pl.id)?.at(-1);
+  const before = last();
+  const said = put(g, pl, s, con);
+  const ids = last();
+  if (!ids || ids === before) return said;
+  const more = other ? put(g, pl, other, con) : undefined;
+  if (last() !== ids) ids.push(...g.placed.get(pl.id)!.pop()!);
+  const fresh = new Set(ids);
+  const w = g.world;
+  const home = [...w.constructs.values()].find((c) => c.parts.some((p) => fresh.has(p.id)));
+  const wired = home ? hookUp(home, home.parts.filter((p) => fresh.has(p.id))) : [];
+  if (home && wired.length) {
+    w.rebuild(home);
+    w.emit({ t: 'wire', at: w.machines.get(home.id)!.posOf(wired[wired.length - 1]) });
+  }
+  return said ?? more;
 }
 
 /** Takes away what this player put down last, all of it at once. */

@@ -33,7 +33,7 @@ const corner: Check = (v) => {
 const optional = (c: Check): Check => Object.assign((v: unknown) => c(v), { optional: true });
 
 const at = { con: id, part: id };
-const PART = { kind: keyOf(PARTS), con: id, x: cell, y: cell, z: cell, dir: whole(0, 5), yaw: whole(0, 3), paint: whole(0, 15), on: optional(id) };
+const PART = { kind: keyOf(PARTS), con: id, x: cell, y: cell, z: cell, dir: whole(0, 5), yaw: whole(0, 3), paint: whole(0, 15), on: optional(id), both: optional(bool) };
 const SHAPES: Record<Command['c'], Record<string, Check>> = {
   place: PART,
   row: { ...PART, to: corner },

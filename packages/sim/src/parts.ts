@@ -62,7 +62,7 @@ export const PARTS = {
   pad: { name: 'Đệm nhún', cat: 'fun', kg: 3, strength: 300, vol: 0.01, cost: { rubber: 2 }, level: 2, text: 'Hất ngược mọi thứ rơi lên mặt đệm.', bounce: 1.15 },
 
   wheel: { name: 'Bánh xe', cat: 'motion', kg: 5, strength: 500, vol: 0.02, cost: { rubber: 1, iron: 1 }, level: 1, text: 'Quay tự do quanh trục.', friction: 1.3 },
-  motor: { name: 'Bánh mô-tơ', cat: 'motion', kg: 8, strength: 500, vol: 0.02, cost: { rubber: 1, iron: 1, copper: 1 }, level: 1, text: '750 W, lực xoắn tối đa 170 N·m. Nối dây từ ghế lái là chạy.', use: 750, input: true, friction: 1.3 },
+  motor: { name: 'Bánh mô-tơ', cat: 'motion', kg: 8, strength: 500, vol: 0.02, cost: { rubber: 1, iron: 1, copper: 1 }, level: 1, text: '750 W, lực xoắn tối đa 170 N·m. Xe có ghế lái thì tự nối dây.', use: 750, input: true, friction: 1.3 },
   hinge: { name: 'Bản lề', cat: 'motion', kg: 4, strength: 900, vol: 0.004, cost: { iron: 1, copper: 1 }, level: 2, text: 'Thứ gắn ở mặt trước gập 90° rồi dừng gấp khi có tín hiệu. 900 N·m.', use: 700, input: true, cfg: AXIS },
   rotor: { name: 'Mâm xoay', cat: 'motion', kg: 8, strength: 1500, vol: 0.006, cost: { iron: 2, copper: 2 }, level: 3, text: 'Quay liên tục thứ gắn ở mặt trước. 900 W, 450 N·m. Lái bằng A, D hay W, S thì quay chậm, có phanh.', use: 900, input: true, cfg: AXIS },
   piston: { name: 'Pít-tông', cat: 'motion', kg: 6, strength: 1500, vol: 0.004, cost: { iron: 2, copper: 1 }, level: 3, text: 'Đẩy thứ gắn ở mặt trước dài thêm 1 m khi có tín hiệu.', use: 400, input: true, cfg: { ...AXIS, start: 2 } },
@@ -81,7 +81,7 @@ export const PARTS = {
   generator: { name: 'Máy phát than', cat: 'energy', kg: 25, strength: 900, vol: 0.02, cost: { iron: 3, copper: 2 }, level: 2, text: 'Đốt than củi, cấp 2.500 W. Bấm E để nạp than: mỗi phần than cho 400 Wh.', supply: 2500 },
   charger: { name: 'Trạm sạc', cat: 'energy', kg: 20, strength: 900, vol: 0.02, cost: { iron: 1, copper: 2, chip: 1 }, level: 1, text: 'Sạc đầy pin của mọi máy đỗ trong vòng 6 m. Phải gắn vào công trình có móng.' },
 
-  seat: { name: 'Ghế lái', cat: 'logic', kg: 6, strength: 500, vol: 0.006, cost: { wood: 1, chip: 1 }, level: 1, text: 'Bấm E để ngồi. W A S D lái, Space và C để lên, xuống. Nối dây tới thứ muốn điều khiển.', output: true },
+  seat: { name: 'Ghế lái', cat: 'logic', kg: 6, strength: 500, vol: 0.006, cost: { wood: 1, chip: 1 }, level: 1, text: 'Bấm E để ngồi. W A S D lái, Space và C để lên, xuống. Tự nối dây tới bánh mô-tơ, quạt, chân vịt.', output: true },
   autopilot: { name: 'Lái tự động', cat: 'logic', kg: 3, strength: 500, vol: 0.003, cost: { chip: 3, copper: 1 }, level: 4, text: 'Như ghế lái không người: tự tìm tới cờ hiệu cùng kênh, tới nơi thì phát tín hiệu.', output: true, input: true, use: 20, cfg: CHANNEL },
   beacon: { name: 'Cờ hiệu', cat: 'logic', kg: 2, strength: 400, vol: 0.003, cost: { chip: 1, bamboo: 1 }, level: 4, text: 'Điểm đến cho bộ lái tự động cùng kênh. Tắt bằng tín hiệu thì máy bỏ qua cờ này.', input: true, cfg: CHANNEL },
   gyro: { name: 'Con quay cân bằng', cat: 'logic', kg: 1, strength: 400, vol: 0.002, cost: { chip: 2 }, level: 3, text: 'Chia lực giữa các quạt hướng lên để giữ máy thăng bằng và giữ độ cao.', use: 20 },
