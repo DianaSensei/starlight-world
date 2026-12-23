@@ -8,7 +8,8 @@ import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
 import { flight, landing, type Landing } from './carry';
-import { parked, pick, reachAround, taken, type Hit } from './pick';
+import { fit, OUT, seek } from './fit';
+import { parked, pick, taken, type Hit } from './pick';
 import { pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { markOf, Reach } from './reach';
 import { Wiring } from './wiring';
@@ -29,9 +30,9 @@ export interface Tip {
   warn?: string;
   /** What is missing and could be bought right here. */
   short?: Bag;
+  /** Hangs on a whole block instead of a point, so it keeps further away. */
+  block?: boolean;
 }
-/** Parts that point away from the face they are put on. */
-const OUT = new Set<PartKind>(['hinge', 'rotor', 'piston', 'clamp', 'drill', 'eye', 'lamp', 'lever', 'and', 'or', 'not', 'timer', 'pulse', 'memory', 'horn', 'lightsensor', 'thermo', 'altimeter']);
 /** Parts whose direction matters enough to draw an arrow. */
 const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot', 'sail']);
 /** Parts a vehicle has on both sides: they go down in pairs unless told otherwise. */
@@ -120,7 +121,7 @@ export class Hands {
   }
   /** Mouse wheel while building: raises or lowers what stands on open ground. */
   raise(d: number): boolean {
-    if ((this.tool.t !== 'part' && this.tool.t !== 'stamp') || !this.hit || this.hit.t !== 'ground') return false;
+    if ((this.tool.t !== 'part' && this.tool.t !== 'stamp') || !this.hit || this.hit.t !== 'ground' || (this.cmd?.c === 'place' && this.cmd.con)) return false;
     this.lift = Math.max(-1, Math.min(12, this.lift + d));
     return true;
   }
@@ -265,12 +266,13 @@ export class Hands {
     const town = this.m.town;
     const paint = this.paint < 0 ? defaultPaint(kind) : this.paint;
     let hit = this.hit;
-    // Looking past the edge of a floor continues it.
-    if (hit?.t !== 'part') {
-      const r = reachAround(this.m, this.terrain, this.eye.pos, this.eye.dir, this.eye.near, Math.min(this.eye.near + 6, hit ? hit.d + 0.2 : 99));
-      if (r) hit = { t: 'part', d: this.eye.near + 2, at: this.me, con: r.con, part: r.part, face: r.face };
+    if (hit?.t === 'part' && hit.face === 2 && !isJoint(hit.part.kind)) hit = { ...hit, face: kind === 'foundation' && this.hollow(hit) ? 3 : this.overEdge(hit) };
+    else if (hit?.t !== 'part') {
+      hit = seek(this.m, this.terrain, this.eye, this.me, kind, hit) ?? hit;
+      if (hit?.t === 'part' && hit.face === 2 && def.cat === 'frame') hit = { ...hit, face: this.overEdge(hit) };
     }
-    else if (hit.face === 2 && !isJoint(hit.part.kind)) hit = { ...hit, face: kind === 'foundation' && this.hollow(hit) ? 3 : this.overEdge(hit) };
+    if (hit?.t === 'part') hit = fit(hit, kind, this.terrain, this.aim !== null);
+    const slid = hit?.t === 'part' && (this.hit?.t !== 'part' || this.hit.part !== hit.part);
     if (!hit) {
       this.tip = { title: def.name, lines: ['Nhìn xuống đất hoặc vào một linh kiện để đặt.'], keys: [] };
       return;
@@ -345,6 +347,11 @@ export class Hands {
     this.frame = { p, q: this.start.grid, h: v3(CELL / 2, CELL / 2, CELL / 2), look: bad ? 'bad' : s && s.kg < WALKER ? 'warn' : 'ok' };
     if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' || kind === 'sail' ? v3(0, 0, 1) : v3(0, 1, 0)) };
     this.tip = { title: def.name, lines: [], bad, keys: [['Chuột trái', 'Đặt'], ['Giữ, kéo', 'Cả dãy'], ['Chuột phải', 'Tháo'], ['R', 'Xoay'], ['Shift R', 'Đổi hướng']] };
+    // The part goes somewhere beside the reticle: the label goes there too.
+    if (slid) {
+      this.mark = p;
+      this.tip.block = true;
+    }
     if (bad?.startsWith('Thiếu')) this.offer(this.tip, def.cost);
     if (other) this.tip.keys.push(['Y', this.paired(kind) ? 'Chỉ một bên' : 'Cả hai bên']);
     if (alone) {
@@ -356,7 +363,7 @@ export class Hands {
     if (dive) this.tip.lines.push('Gắn xuống đáy, chìm dưới nước');
     if (hit.t === 'part' && hit.face === 3 && kind === 'foundation') this.tip.lines.push('Chống từ dưới lên');
     this.tellStrength(this.tip, s, kind === 'foundation' ? Infinity : WALKER);
-    if (this.hit?.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);
+    if (hit.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);
   }
   /** Where the part under the reticle would stand: a pull starts from there. */
   private start: Pick<Pull, 'p' | 'grid' | 'q'> | null = null;

@@ -11,8 +11,9 @@ interface End {
 }
 /** How far a wire can be handled, metres from the bean. */
 const REACH = 7.5;
-/** Ends this close to the reticle are taken even when something stands in front of them, radians. */
-const NEAR = 0.075;
+/** Ends this close to the reticle are taken even when something stands in front of them, radians: by a click, and by a sweep, which must not catch what it only passes. */
+const NEAR = 0.3;
+const SWEEP = 0.075;
 
 const sends = (p: Part): boolean => !!partDef(p.kind).output;
 const takes = (p: Part): boolean => !!partDef(p.kind).input || p.kind === 'gyro';
@@ -25,6 +26,7 @@ export class Wiring {
   /** Where the end in hand hangs. */
   loose: Vec | null = null;
   private hot: End | null = null;
+  private off = 0;
   /** Parts met since the button went down, and the wires laid to them. */
   private readonly met = new Set<number>();
   private laid = 0;
@@ -69,7 +71,7 @@ export class Wiring {
       const along = dot(v, eye.dir);
       const off = e.part === target?.part ? 0 : along > 0.2 ? len(addScaled(v, eye.dir, -along)) / along : 9;
       if (off >= best) continue;
-      best = off;
+      best = this.off = off;
       this.hot = e;
     }
     const { hot } = this;
@@ -95,7 +97,7 @@ export class Wiring {
       this.met.clear();
       this.laid = 0;
     }
-    if (!hot || this.met.has(hot.part.id)) return;
+    if (!hot || this.met.has(hot.part.id) || (held && this.off > SWEEP)) return;
     if (!from) {
       if (held) return;
       this.from = { con: hot.con.id, part: hot.part.id };
