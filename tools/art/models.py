@@ -1672,12 +1672,31 @@ def p_bush2(s):
     p_bush(s, .3, .56)
 
 
+def blossom(s, share, size, sides=9, steps=5):
+    """A cherry tree: a stem that leans and splits, and balls of flowers held up by its limbs."""
+    s.limb([(-.04, -.12, .02), (.02, .5, 0), (.16, 1.05, .05), (.12, 1.6, -.04)], .2, .13, 'wood2', sides, steps)
+    for i in range(5):
+        a = i / 5 * math.tau + .4
+        s.limb([(math.cos(a) * .05, .42, math.sin(a) * .05), (math.cos(a) * .2, .1, math.sin(a) * .2), (math.cos(a) * .46, -.08, math.sin(a) * .46)], .1, .04, 'wood2', max(5, sides - 3), 3)
+    balls = [(.3, 2.6, 0, .84), (1.22, 2.25, .3, .6), (-.62, 2.4, .72, .64), (-.24, 2.2, -.9, .62), (.8, 2.32, -.74, .5), (.62, 2.34, .84, .52), (.18, 3.2, .1, .58), (-.72, 2.65, -.12, .5)]
+    for x, y, z, _ in balls[1:6]:
+        s.limb([(.13, 1.35, 0), (x * .35 + .08, 1.75, z * .35), (x * .8, y - .12, z * .8)], .085, .035, 'wood2', max(5, sides - 2), max(2, steps - 1))
+    s.limb([(.12, 1.5, -.03), (.25, 2.0, .03), (.2, 3.0, .08)], .1, .04, 'wood2', max(5, sides - 2), 3)
+    for i, (x, y, z, r) in enumerate(balls):
+        rest = [q for q in balls if q[:3] != (x, y, z)]
+        deep = lambda p: any((p - Vector(q[:3])).length < q[3] * .82 for q in rest)  # noqa: E731, B023
+        s.bloom((x, y, z), r, round(190 * r * r * share), size, i * 1.7, .86, deep, sides > 7)
+
+
 @model
 def p_blossom(s):
-    trunk(s, 1.9, .17, 'wood2', .35)
-    for a, l, y in ((.3, 1.1, 1.3), (2.3, .95, 1.45), (4.3, 1.0, 1.2)):
-        s.rod((.16, y, 0), (.2 + math.cos(a) * l, y + .75, math.sin(a) * l), .06, 'wood2', 8)
-    crown(s, [(.32, 2.55, 0, .9), (1.2, 2.2, .3, .62), (-.55, 2.35, .7, .66), (-.2, 2.15, -.85, .64), (.75, 2.3, -.7, .5), (.6, 2.3, .8, .52), (.2, 3.15, .1, .6), (-.65, 2.6, -.1, .52)], 'canopy2', 'canopy', 2)
+    blossom(s, 1, .175)
+
+
+@model
+def p_blossom2(s):
+    """The same tree from afar: fewer, larger flowers."""
+    blossom(s, .42, .27, 6, 2)
 
 
 def pine(s, tiers, arms, fingers, wide=.36):
