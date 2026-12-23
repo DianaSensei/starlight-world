@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { buildPreset, toBlueprint } from '@starlight/sim';
+import { briefsFor, buildPreset, calendarDay, HATS, STORY, toBlueprint } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { Host } from './host';
 import { parseClientMsg, type ServerMsg } from './protocol';
@@ -59,4 +59,12 @@ test('junk messages are refused', () => {
   const i = parseClientMsg({ t: 'input', input: { mx: 9, mz: 9, yaw: 'a', drive: { fwd: 1e9 } } });
   expect(i?.t === 'input' && Math.hypot(i.input.mx, i.input.mz)).toBeCloseTo(1);
   expect(i?.t === 'input' && i.input.drive.fwd).toBe(1);
+});
+
+/** The rules and the filter of the wire must agree on what an id looks like, or a town online cannot take an order that works alone. */
+test('every order, brief and hat can be named over the wire', () => {
+  const today = calendarDay(Date.UTC(2026, 11, 23));
+  const briefs = Array.from({ length: 30 }, (_, i) => briefsFor(today + i)).flat();
+  for (const { id } of [...STORY, ...briefs]) for (const c of ['accept', 'abandon', 'resend']) expect(parseClientMsg({ t: 'cmd', cmd: { c, id } }), `${c} ${id}`).toBeTruthy();
+  for (const { id: hat } of HATS) expect(parseClientMsg({ t: 'cmd', cmd: { c: 'hat', hat } }), hat).toBeTruthy();
 });

@@ -100,8 +100,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 
 .toasts { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: grid; gap: 5px; justify-items: center; width: min(560px, 44vw); font-size: 14.5px; }
 /** Under whatever else speaks from the top, and at the foot of an open panel. */
-.hud:has(.race:not([hidden])) .toasts, .hud:has(.banner) .toasts { top: 138px; }
-.hud:has(.race:not([hidden])):has(.banner) .toasts { top: 244px; }
+.hud:has(.race:not([hidden])) .toasts, .hud:has(.banner) .toasts { top: 152px; }
+.hud:has(.race:not([hidden])):has(.banner) .toasts { top: 256px; }
 #ui:has(.veil:not([hidden])) .toasts { top: auto; bottom: 20px; }
 .toast { background: rgb(20 23 56 / .9); border-radius: 999px; padding: 6px 18px; font-weight: 600; animation: rise .22s ease-out; text-align: center; }
 .toast.bad { background: #7a2740; }
@@ -184,6 +184,15 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .story i.on { background: var(--lamp); box-shadow: 0 0 14px rgb(255 194 51 / .75); }
 
 .heads { display: flex; gap: 18px; align-items: center; flex: 1; flex-wrap: wrap; }
+.rule { display: inline-block; width: fit-content; background: var(--lamp); color: var(--deep); border-radius: 99px; padding: 1px 9px; font-size: 12.5px; font-weight: 700; }
+#ui .split.wide { grid-template-columns: 1fr; align-content: start; gap: 14px; }
+.daily { display: flex; gap: 20px; align-items: center; justify-content: space-between; }
+.daily p { max-width: 62ch; text-wrap: pretty; }
+.briefs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.brief { grid-template-rows: auto auto 1fr; align-content: start; }
+.brief .rule { margin-bottom: 4px; }
+.brief .said { color: var(--soft); display: flex; gap: 9px; align-items: flex-start; }
+.brief .said .face { flex: none; }
 .limits { display: flex; gap: 16px; font-size: 14px; font-weight: 600; }
 .limits span { display: inline-flex; gap: 6px; align-items: center; }
 .limits .medal { width: 14px; height: 14px; box-shadow: none; }
@@ -246,6 +255,9 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
   .slot { width: 46px; height: 46px; }
   .orders { width: 240px; }
 }
+@media (max-width: 760px) {
+  .briefs { grid-template-columns: 1fr; }
+}
 @media (max-height: 640px) {
   .menu h1 { font-size: 60px; }
 }
@@ -296,7 +308,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .finds { right: max(10px, env(safe-area-inset-right)); top: 44px; width: 250px; }
 .touch .find p { font-size: 12px; }
 .touch .toasts { top: 48px; width: 40vw; font-size: 13px; }
-.touch.hud:has(.banner) .toasts { top: 112px; }
+.touch.hud:has(.banner) .toasts { top: 126px; }
 .touch .chat { bottom: 60px; width: 240px; }
 .touch .panel { padding: 12px 14px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); gap: 9px; }
 .touch .esc { display: none; }
@@ -308,6 +320,12 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .parts { grid-template-columns: minmax(0, 1fr) 230px; gap: 10px; overflow: hidden; }
 .touch .split { grid-template-columns: 1fr 1fr; gap: 12px; overflow: hidden; }
 .touch .split.scroll { overflow: auto; }
+.touch .heads { flex-wrap: nowrap; min-width: 0; }
+.touch .heads .story, .touch .brief .said { display: none; }
+.touch .briefs { gap: 8px; }
+.touch .brief { padding: 9px 11px; gap: 5px; }
+.touch .brief .head > .ico { display: none; }
+.touch .brief p, .touch .daily p { font-size: 13px; }
 .touch .info { overflow: auto; padding: 10px; gap: 5px; font-size: 13.5px; }
 .touch .info .ico { width: 48px; height: 48px; }
 .touch .panel .scroll { overscroll-behavior: contain; }

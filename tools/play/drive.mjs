@@ -1,9 +1,9 @@
 // A scripted player: opens the game in Chrome and offers small helpers to act and look.
 import { chromium } from 'playwright-core';
 
-export async function open({ url = process.env.URL ?? 'http://localhost:5188/', width = 1440, height = 810, settings, save, dpr = Number(process.env.DPR ?? 1) } = {}) {
+export async function open({ url = process.env.URL ?? 'http://localhost:5188/', width = 1440, height = 810, settings, save, touch = false, dpr = Number(process.env.DPR ?? 1) } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', ...(process.env.UNCAPPED ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])] });
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr });
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
   const errors = [];
   // A stuck run ends by itself instead of holding the terminal.
   const stop = setTimeout(() => {

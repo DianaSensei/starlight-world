@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ConView, Mirror } from '@starlight/net';
-import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, hourAt, partDef, PEOPLE, PLACE_NAMES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
+import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, hourAt, partDef, PEOPLE, PLACE_NAMES, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { partPose } from '../view/machines';
 import { loadUsed, saveUsed } from '../play/store';
@@ -188,12 +188,12 @@ export class Hud {
       const z = ZONES[o.to];
       const d = Math.hypot(z.x - me.x, z.y - me.y, z.z - me.z);
       const unit = o.now !== undefined || !o.from;
-      return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : `${PLACE_NAMES[o.to]}, giữ đủ công suất một lúc`, tip: o.story && this.fresh(o.id) && this.coachBox.hidden ? o.tip : '' };
+      return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : `${PLACE_NAMES[o.to]}, giữ đủ công suất một lúc`, rule: o.brief && RULES[o.brief.rule], tip: o.story && this.fresh(o.id) && this.coachBox.hidden ? o.tip : '' };
     });
     const key = JSON.stringify(list);
     if (key === this.orderKey) return;
     this.orderKey = key;
-    fill(this.orderList, ...list.map((o) => el('div.order', el('div.top', el('b', o.title), el('span.count.num', o.count)), el('p', o.line), o.tip && el('p', o.tip))));
+    fill(this.orderList, ...list.map((o) => el('div.order', el('div.top', el('b', o.title), el('span.count.num', o.count)), o.rule && el('p', el('span.rule', o.rule.name), ` ${o.rule.text}`), el('p', o.line), o.tip && el('p', o.tip))));
   }
 
   /** True for the first half minute after an order came. */

@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { cargoDef, MEDALS, RACES, STAR_GOAL, STAR_HOT, type Vec } from '@starlight/sim';
+import { cargoDef, MEDALS, RACES, RULES, STAR_GOAL, STAR_HOT, type Vec } from '@starlight/sim';
 import type { Tag } from './hud';
 import { el, num, show, text } from './dom';
 
@@ -8,7 +8,7 @@ export const clockOf = (t: number): string => `${secs(t, 2)} giây`;
 /** A round medal; 0 stands for none yet. */
 export const medal = (m: number): HTMLElement => el(`span.medal.m${m}`, { title: m ? `Huy chương ${MEDALS[m]}` : 'Chưa có huy chương' });
 
-/** The clock of a running race, with the medal that is still within reach. */
+/** The clock of a running race or brief, with the medal that is still within reach. */
 export class RaceBox {
   readonly root = el('div.race', { hidden: true });
   private readonly name = el('b');
@@ -22,26 +22,35 @@ export class RaceBox {
     this.root.append(el('div.line', this.name, this.ring), this.time, el('div.meter', this.left), this.goal);
   }
   frame(m: Mirror): void {
-    const run = m.run;
-    show(this.root, !!run);
-    if (!run) return;
-    const race = RACES[run.race];
-    // The clock starts when the bean leaves the first ring.
-    const t = run.next <= 1 && m.shown - run.t0 < 0.15 ? 0 : Math.max(0, m.shown - run.t0);
-    text(this.name, race.name);
-    text(this.ring, `${run.next}/${race.rings.length}`);
+    const c = clock(m);
+    show(this.root, !!c);
+    if (!c) return;
+    const { t, times } = c;
+    text(this.name, c.name);
+    text(this.ring, c.count);
     text(this.time, secs(t, 1));
-    const k = race.times.findIndex((x) => t <= x);
+    const k = times.findIndex((x) => t <= x);
     const best = k < 0 ? 0 : 3 - k;
     if (best !== this.medal) {
       this.medal = best;
       this.goal.className = `goal-m g${best}`;
       this.left.style.background = best ? `var(--m${best})` : 'var(--soft)';
     }
-    text(this.goal, best ? `${MEDALS[best][0].toUpperCase()}${MEDALS[best].slice(1)} dưới ${secs(race.times[k], race.times[k] % 1 ? 1 : 0)} giây` : 'Cứ về đích đã');
-    const from = k > 0 ? race.times[k - 1] : 0;
-    this.left.style.transform = `scaleX(${best ? (1 - (t - from) / (race.times[k] - from)).toFixed(3) : 0})`;
+    text(this.goal, best ? `${MEDALS[best][0].toUpperCase()}${MEDALS[best].slice(1)} dưới ${secs(times[k], times[k] % 1 ? 1 : 0)} giây` : c.last);
+    const from = k > 0 ? times[k - 1] : 0;
+    this.left.style.transform = `scaleX(${best ? (1 - (t - from) / (times[k] - from)).toFixed(3) : 0})`;
   }
+}
+/** The race this bean is in, or else the brief of the day whose goods left the depot last. */
+function clock(m: Mirror): { name: string; count: string; t: number; times: readonly number[]; last: string } | null {
+  const { run } = m;
+  if (run) {
+    const race = RACES[run.race];
+    // The clock starts when the bean leaves the first ring.
+    return { name: race.name, count: `${run.next}/${race.rings.length}`, t: run.next <= 1 && m.shown - run.t0 < 0.15 ? 0 : Math.max(0, m.shown - run.t0), times: race.times, last: 'Cứ về đích đã' };
+  }
+  const o = (m.town?.orders ?? []).filter((x) => x.brief && x.t0 !== undefined).sort((a, b) => b.t0! - a.t0!)[0];
+  return o ? { name: RULES[o.brief!.rule].name, count: `${o.done}/${o.total}`, t: Math.max(0, m.shown - o.t0!), times: o.brief!.times, last: 'Đồng: cứ tới nơi đã' } : null;
 }
 
 /** Signs for the next ring, the race somebody asked the way to, and the fallen star. */

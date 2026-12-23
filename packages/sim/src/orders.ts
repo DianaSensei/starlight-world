@@ -1,4 +1,5 @@
 import { cargoDef, isCritter, type CargoKind } from './cargo';
+import type { Brief } from './daily';
 import type { Bag } from './materials';
 import { DEPOTS, PLACE_NAMES, ZONES } from './town';
 
@@ -26,6 +27,8 @@ export interface OrderDef {
   story?: boolean;
   /** Story order that has to be finished first. */
   after?: string;
+  /** Set when it is one of the briefs of a day. */
+  brief?: Brief;
 }
 
 /** The story: each finished order lights a part of the islands. */

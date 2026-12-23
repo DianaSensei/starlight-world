@@ -559,6 +559,7 @@ export class App {
   private pace = 0;
   private flew = false;
   private flyHint = 0;
+  private briefHint = 0;
   /** Has walked over the canal while the bridge was asked for. */
   private bridged = false;
 
@@ -657,6 +658,7 @@ export class App {
     if (t.done.includes('first') && !t.orders.length && !this.flew && t.level < 3 && this.time - (this.flyHint ||= this.time) < 18) return this.keys.touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
     if (t.done.includes('first') && !t.done.includes('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
     if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
+    if (!t.orders.length && t.done.includes('bridge') && !t.stats.briefs && this.time - (this.briefHint ||= this.time) < 20) return ['Hôm nay có ba đề ráp máy, mỗi đề một luật riêng. Bấm ', ['J'], ', chọn Đề hôm nay.'];
     if (has('cart') && !this.drove) {
       const cars = [...this.mirror.cons.values()].filter((c) => !c.anchored && isMachine(c.parts));
       if (!cars.length) return ['Tự ráp xe: kéo một sàn gỗ, gắn bánh mô-tơ, ghế lái, pin. Hoặc bấm ', ['B'], ' lấy bản vẽ Xe thồ. Thiếu gì thì bấm ', ['M'], ' mua đủ.'];
