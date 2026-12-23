@@ -91,6 +91,22 @@ test('no wheels: goods on a cart go back to the depot, goods on a board do not',
   expect(Math.hypot(b.g.world.itemPos(c).x - bed.x - 6, b.g.world.itemPos(c).z - bed.z)).toBeLessThan(1);
 });
 
+test('no current: goods on a motor boat go back to the depot, goods under sail do not', async () => {
+  const { b, def } = await onDay('calm', 'crate');
+  const [a, c] = mine(b, def);
+  const boats = [b.stamp('boat', 58, 0, 49, 0), b.stamp('junk', 58, 0, 58, 0)];
+  for (const x of boats) b.cmd({ c: 'live', con: x.id, on: true });
+  b.run(1);
+  for (const [i, id] of [a, c].entries()) {
+    const at = b.g.world.machines.get(boats[i].id)!.posOf(boats[i].parts[0]);
+    put(b, id, v3(at.x + 2, at.y + 0.6, at.z + 0.5));
+  }
+  b.run(1.5);
+  const far = (id: number): number => Math.hypot(b.g.world.itemPos(id).x - DEPOTS[def.from!].x, b.g.world.itemPos(id).z - DEPOTS[def.from!].z);
+  expect(far(a)).toBeLessThan(2.5);
+  expect(far(c)).toBeGreaterThan(10);
+});
+
 test('tiny machines only: the big one is refused, a small one may carry', async () => {
   const { b, def } = await onDay('small', 'crate');
   const [a] = mine(b, def);

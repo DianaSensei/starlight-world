@@ -68,7 +68,7 @@ export const PRESETS = {
       const seat = b.put('seat', 0, 1, 0, { yaw: 1 });
       const stern = b.put('wood', -1, 0, 0);
       b.wire(seat, b.put('rudder', -2, 0, 0, { on: stern }));
-      for (const x of [4, 8]) b.wire(seat, b.put('sail', x, 1, 0, { yaw: 1 }));
+      for (const x of [2, 6]) b.wire(seat, b.put('sail', x, 1, 0, { yaw: 1 }));
       for (const z of [-2, 2]) b.box('bamboo', 1, 1, z, 6, 1, z);
       b.box('bamboo', 1, 1, -1, 1, 1, 1);
       b.put('battery', 0, 1, 1);

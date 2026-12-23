@@ -256,7 +256,7 @@ export class TownView {
     }
     const great = done.includes('great') ? 1 : 0.02;
     b.get('t_greatlamp.paper').add(v3(SKY.x, SKY.h, SKY.z - 6), qAxis(Y, great > 0.5 ? time * 0.12 : 0), 1, 1, 1, 3, great * (1.35 + night * 0.9));
-    if (great > 0.5) spots.push({ x: SKY.x, y: SKY.h + 4, z: SKY.z - 6, k: 2 + night * 2, r: 26, halo: 7 });
+    if (great > 0.5) spots.push({ x: SKY.x, y: SKY.h + 4, z: SKY.z - 6, k: 2 + night * 2, r: 26, halo: 4.6 });
     for (const z of ZOETROPES) {
       const near = Math.hypot(z.x - eye.x, z.z - eye.z);
       if (near < 120) b.get('t_shadows').add(v3(z.x, z.y, z.z), qYaw(z.yaw + time * 0.35), 1, 1, 1);

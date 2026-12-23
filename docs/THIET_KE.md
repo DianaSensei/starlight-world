@@ -24,6 +24,8 @@ Nhận đơn → nghĩ cách → xây, thử, gãy, sửa → giao → nhận Xu
 | 4 | Trứng lên trời, Chuyến xe không người | Bay, tự động hoá |
 | 5 | Thắp Đèn Lớn | Tải 135 kg lên độ cao 46 m |
 
+**Cảnh kết** (`play/finale.ts`): Đèn Lớn sáng thì máy quay lượn một vòng quanh đèn rồi lùi lên cao nhìn ra cả quần đảo sáng đèn dưới pháo hoa, 13 giây, bấm phím bất kỳ là bỏ qua. Ai đang ở xa hơn 60 m thì không bị cướp máy quay, vì có thể họ đang lái.
+
 Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng tạo, bản vẽ chia sẻ.
 
 ## Đi lại: lăn, bay, đốm lửa
@@ -67,6 +69,7 @@ Mỗi ngày ba đề ráp máy, đổi lúc nửa đêm giờ Việt Nam, phố 
 | Từ trên trời | Hàng phải rơi tự do từ 6 m trở lên xuống vòng |
 | Máy tí hon | Máy chạm vào hàng không quá 14 linh kiện |
 | Không người | Lúc hàng tới nơi, không đậu nào đứng trong vòng 25 m |
+| Không điện | Máy chạy điện hay tên lửa chạm vào hàng là hàng quay về kho. Buồm, mái chèo, bóng heli, dốc trượt thì được |
 
 - **Chỉ tính giờ chở.** Đồng hồ chạy từ lúc món đầu tiên rời kho, nên ráp và thử máy bao lâu cũng được. Tới nơi là có đồng, nhanh thì bạc, vàng. Mốc giờ đặt theo lời giải đã chạy thử trong máy tính.
 - Làm lại bao nhiêu lần cũng được; huy chương cao hơn chỉ trả phần thưởng còn thiếu.
@@ -103,7 +106,7 @@ Luật nằm ở `sail.ts`, `air.ts` và `wind()` trong `terrain.ts`. Tất cả
 
 - **Gió** yếu trên đảo, mạnh dần theo độ cao, mạnh trên Đồi Gió và ngoài khơi (khoảng 6 tới 8 m/s sát mặt nước). Ban ngày gió thổi về phía Làng Chài, từ 18 giờ 30 tới 20 giờ 30 thì quay ngược lại, sáng ra lại đổi về, như gió đất, gió biển ở vùng ven bờ. Muốn đỡ công thì đi theo gió.
 - **Buồm** là tấm phẳng 4,3 m²: lực đẩy bằng áp suất gió tương đối nhân với diện tích, hướng theo pháp tuyến. Cánh buồm tự xoay tới góc nằm giữa hướng gió và mũi thuyền, là góc kéo tốt nhất. Xuôi gió, ngang gió, chếch gió đều đi được; mũi chỉ thẳng vào gió thì buồm không kéo, phải đi chữ chi. Giữ W để căng, thả ra thì buồm xếp xuống như quạt.
-- **Bánh lái** là lưỡi gỗ chìm dưới nước, thuyền càng nhanh bẻ càng mạnh. Thuyền đứng yên thì nó là mái chèo: chèo tới, chèo lui và quay chậm, nên không ai bị kẹt trong góc khuất gió.
+- **Bánh lái** là lưỡi gỗ chìm dưới nước, thuyền càng nhanh bẻ càng mạnh. Thả phím ra thì nó tự giữ hướng đang đi. Thuyền đứng yên thì nó là mái chèo: chèo tới, chèo lui và quay chậm, nên không ai bị kẹt trong góc khuất gió. Lúc bẻ lái, cánh buồm nào cản thì tự nới ra, nhờ vậy mũi thuyền trở qua được hướng gió.
 - **Luồng gió sau quạt và tên lửa** đẩy được đồ rời: dưa hấu lăn đi, thùng gỗ đứng yên trên nền đá nhưng trượt trên băng, thú nuôi thì bỏ chạy. Có vách chắn thì không tới. Luồng gió cũng thổi được vào buồm, nhưng không bao giờ cho nhiều hơn lực mà quạt đã đẩy, nên tự thổi vào buồm của mình thì không đi tới đâu.
 - Bảng lái của thuyền buồm có hoa gió: mũi tên chỉ hướng gió so với mũi thuyền, đỏ lên khi gió ngược. Cờ đuôi nheo trên đỉnh cột cũng bay theo gió thật.
 

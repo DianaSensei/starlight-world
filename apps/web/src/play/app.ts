@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, isMachine, kitOf, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, MATS, partDef, PARTS, PEOPLE, sells, ZONES, clamp, coldness, fireness, hourAt, isMachine, kitOf, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -15,6 +15,7 @@ import { stallPanel } from '../ui/stall';
 import { partPose } from '../view/machines';
 import { below, type Below } from './pilot';
 import type { WorldView } from '../view/world';
+import { Finale } from './finale';
 import { Eye } from './camera';
 import { Hands } from './hands';
 import { Keys } from './keys';
@@ -60,7 +61,7 @@ export class App {
   private inputAt = 0;
   private useAt = 0;
   private lastFood: MatId | null = null;
-  private ending = 0;
+  private readonly finale = new Finale();
   private wasDone = -1;
 
   constructor(private readonly R: typeof RAPIER, private readonly stage: Stage, private readonly view: WorldView, private readonly sea: Sea, private readonly terrain: Terrain, canvas: HTMLCanvasElement, private readonly ui: HTMLElement) {
@@ -134,11 +135,11 @@ export class App {
     m.onNote = (n) => {
       this.hud.note(n);
       this.sound.note(n.kind);
-      if (n.kind === 'ending') this.ending = 0.01;
+      if (n.kind === 'ending') this.finale.start(this.lastMe);
     };
     m.onChat = (from, text) => this.hud.chat(m.players.get(from)?.name ?? 'Đậu', text);
     m.onTown = (t) => {
-      if (this.wasDone >= 0 && t.done.length > this.wasDone && t.done.includes('great') && !this.ending) this.ending = 0.01;
+      if (this.wasDone >= 0 && t.done.length > this.wasDone && t.done.includes('great')) this.finale.start(this.lastMe);
       this.wasDone = t.done.length;
       this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
     };
@@ -281,7 +282,7 @@ export class App {
   // ---------------------------------------------------------------- keys
 
   private key(code: string, e: KeyboardEvent): void {
-    if (this.mode === 'menu') return;
+    if (this.mode === 'menu' || this.finale.skip()) return;
     if (document.activeElement === this.hud.chatInput) {
       if (code === 'Enter' || code === 'Escape') {
         const text = this.hud.chatInput.value.trim();
@@ -383,6 +384,7 @@ export class App {
     this.cmd({ c: 'eat', mat: k });
   }
   private leftClick(): void {
+    if (this.finale.skip()) return;
     const me = this.mirror.players.get(this.mirror.you);
     if (this.hands.building) {
       this.hud.did('Chuột trái', this.hands.tip);
@@ -427,7 +429,9 @@ export class App {
   frame(dt: number): void {
     this.time += dt;
     const { mirror: m, keys, eye, hands, hud, view, stage } = this;
-    const playing = this.mode === 'play' && !this.panel;
+    const filming = this.finale.tour(this.panel === 'ending');
+    const playing = this.mode === 'play' && !this.panel && !filming;
+    this.ui.classList.toggle('film', filming);
     if (keys.dx || keys.dy) {
       eye.look(keys.dx, keys.dy, this.settings.mouse);
       this.lookIdle = 0;
@@ -455,6 +459,7 @@ export class App {
     const ride = this.ride(!!p?.seated, me, dt);
     if (this.mode === 'menu') this.menuCamera(me, dt);
     else eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building);
+    if (filming) this.finale.film(stage.camera, eye);
     if (dt > 0 && gone < 2) {
       const k = Math.min(1, dt * 14);
       hands.own.x += ((me.x - was.x) / dt - hands.own.x) * k;
@@ -486,7 +491,7 @@ export class App {
     const wiring = hands.tool.t === 'wire' || (hands.tool.t === 'part' && selfWired(hands.tool.kind));
     const wires = wiring ? hands.nearestMachine(8, (c) => hands.tool.t === 'wire' || !c.anchored) ?? undefined : undefined;
     this.drop = ride && playing ? below(m, this.terrain, ride.con) : null;
-    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: this.drop, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !this.ending });
+    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: this.drop, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, hands.tip?.keys ?? [], !!ride);
@@ -498,7 +503,7 @@ export class App {
     }
     this.dress(p?.hat);
     this.hear(me, ride, dt);
-    this.celebrate(dt);
+    if (this.finale.step(dt, eye.pos, view.fx, this.sound) && !this.panel) this.open('ending');
     this.festival(dt);
   }
 
@@ -655,23 +660,6 @@ export class App {
     this.shellAt = 0.45 + Math.random() * 1.2;
     const lean = (Math.random() - 0.5) * 0.5;
     this.view.fx.shell(v3(92 + Math.random() * 12, 0.8, Math.random() * 14 - 3), v3(lean, 1.25, (Math.random() - 0.5) * 0.4), 1 + Math.floor(Math.random() * 8), (p) => this.sound.bang(p), true);
-  }
-
-  /** Fireworks over the islands once the great lantern burns. */
-  private celebrate(dt: number): void {
-    if (!this.ending) return;
-    const was = this.ending;
-    this.ending += dt;
-    if (Math.floor(was * 3.2) !== Math.floor(this.ending * 3.2) && this.ending < 30) {
-      // Half of the shells rise from the sky island, the rest near whoever is watching.
-      const a = Math.random() * 6.28;
-      const me = this.eye.pos;
-      const here = Math.random() < 0.5;
-      const [x, y, z, r] = here ? [me.x, Math.max(1, me.y - 2), me.z, 26] : [SKY.x, SKY.h, SKY.z, 15];
-      this.view.fx.shell(v3(x + Math.cos(a) * r, y, z + Math.sin(a) * r), v3(Math.cos(a) * 0.25, 0.97, Math.sin(a) * 0.25), 1 + Math.floor(Math.random() * 8), (p) => this.sound.bang(p), true);
-    }
-    if (was < 9 && this.ending >= 9 && !this.panel) this.open('ending');
-    if (this.ending > 34) this.ending = 0;
   }
 
   /** Parts for a job go to the first quick slots; what was there moves on, as far as there is room. */

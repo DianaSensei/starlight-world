@@ -44,7 +44,7 @@ test('a junk runs before the wind and across it, but not straight into it', asyn
   const speed: number[] = [];
   for (const off of [0, Math.PI / 2, Math.PI * 0.7, Math.PI]) {
     const b = await afloat(off);
-    b.go(14);
+    b.go(10);
     speed.push(b.along());
     expect(rotate(b.w.machines.values().next().value!.bodies.values().next().value!.rotation(), v3(0, 1, 0)).y).toBeGreaterThan(0.9);
     b.w.dispose();

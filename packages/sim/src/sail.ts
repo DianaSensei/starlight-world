@@ -55,6 +55,8 @@ export const bestTrim = (fwd: number, side: number): number => clamp(Math.atan2(
 export class Rigging {
   readonly parts: Part[] = [];
   private readonly set = new Map<number, { open: number; a: number }>();
+  /** Heading to keep while nobody touches the helm, by rudder. */
+  private readonly course = new Map<number, number>();
 
   step(h: Hull, effort: Map<number, number>, jets: readonly Jet[], time: number, dt: number): void {
     for (const p of this.parts) effort.set(p.id, p.kind === 'sail' ? this.sail(h, p, jets, time, dt) : this.rudder(h, p, dt));
@@ -103,7 +105,17 @@ export class Rigging {
     // Behind the middle of the boat the blade turns one way, before it the other.
     const c = b.worldCom();
     const aft = dot(sub(at, c), f) > 0 ? -1 : 1;
-    s.a += clamp(clamp(h.helm(p).v, -1, 1) * HELM * aft - s.a, -2.5 * dt, 2.5 * dt);
+    const heading = Math.atan2(f.z, f.x);
+    let v0 = clamp(h.helm(p).v, -1, 1);
+    if (Math.abs(v0) > 0.05 || !h.asked().fwd) this.course.delete(p.id);
+    else {
+      // The tiller is lashed: it keeps the boat on the heading it had when the key came up.
+      const spin = -b.angvel().y;
+      if (!this.course.has(p.id) && Math.abs(spin) < 0.12) this.course.set(p.id, heading);
+      const off = (this.course.get(p.id) ?? heading) - heading;
+      v0 = clamp(3 * Math.atan2(Math.sin(off), Math.cos(off)) - 1.6 * spin, -1, 1);
+    }
+    s.a += clamp(v0 * HELM * aft - s.a, -2.5 * dt, 2.5 * dt);
     const up = h.dirOf(p, UP);
     const low = addScaled(at, up, -0.4);
     if (low.y < 0.05 && b.isDynamic()) {
