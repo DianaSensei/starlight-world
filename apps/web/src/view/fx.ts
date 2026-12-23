@@ -1,10 +1,12 @@
 import { qAxis, QID, qMul, qYaw, rotate, v3, type Vec } from '@starlight/sim';
+import { PAINT_RGB } from '../gfx/kit';
+import type { Smoke } from '../gfx/smoke';
 import type { Batches } from './batches';
 
 const X = v3(1, 0, 0);
 
 interface Bit {
-  model: 'fx_puff' | 'fx_spark' | 'fx_bubble' | 'fx_petal';
+  model: 'fx_puff' | 'fx_spark' | 'fx_bubble' | 'fx_petal' | 'fx_egg' | 'fx_jar';
   p: Vec;
   v: Vec;
   life: number;
@@ -15,18 +17,20 @@ interface Bit {
   lit: number;
   g: number;
   drag: number;
+  id: number;
 }
 
-/** Small solid puffs and sparks; stylised, cheap and lit by the same lights as everything else. */
+/** Dust and steam as soft clouds, sparks and paper scraps as small models. */
 export class Fx {
   private bits: Bit[] = [];
+  private no = 0;
   /** Short flashes for the point lights. */
   readonly flashes: { p: Vec; k: number }[] = [];
 
   add(o: Partial<Bit> & { p: Vec; v: Vec }): void {
     if (this.bits.length > 2200) this.bits.shift();
     const life = o.life ?? 0.8;
-    this.bits.push({ model: 'fx_puff', size: 0.12, grow: 0, paint: 9, lit: 1, g: 0, drag: 1.5, max: life, ...o, life });
+    this.bits.push({ model: 'fx_puff', size: 0.12, grow: 0, paint: 9, lit: 1, g: 0, drag: 1.5, max: life, id: (this.no = (this.no + 1) % 997), ...o, life });
   }
   puff(at: Vec, n: number, speed: number, paint = 9, size = 0.14, life = 0.7): void {
     for (let i = 0; i < n; i++) {
@@ -76,7 +80,7 @@ export class Fx {
     }
   }
 
-  step(dt: number, b: Batches): void {
+  step(dt: number, b: Batches, soft: Smoke): void {
     for (const s of this.shells) {
       s.t -= dt;
       s.v.y -= 9 * dt;
@@ -113,6 +117,12 @@ export class Fx {
       x.p.z += x.v.z * dt;
       const k = x.life / x.max;
       const s = (x.size + x.grow * (1 - k)) * Math.min(1, k * 2.2);
+      if (x.model === 'fx_puff' && x.lit <= 1) {
+        const c = PAINT_RGB[x.paint] ?? PAINT_RGB[9];
+        // Never quite white or black, so that light and shade still show on it.
+        soft.add(x.p, s * 2.3, [0.08 + c[0] * 0.78, 0.08 + c[1] * 0.78, 0.08 + c[2] * 0.78], 0.72 * Math.min(1, k * 1.7), x.id);
+        continue;
+      }
       const q = x.model === 'fx_petal' ? qMul(qYaw(x.life * 5 + x.max * 40), qAxis(X, x.life * 9 + x.max * 70)) : QID;
       b.get(x.model).add(x.p, q, s, s, s, x.paint, x.lit * (x.model === 'fx_spark' ? Math.min(1, k * 1.6) : 1));
     }

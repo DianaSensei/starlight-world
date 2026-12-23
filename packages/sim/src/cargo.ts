@@ -18,21 +18,28 @@ export interface CargoDef {
   min?: number;
   /** Blow that breaks it, N. */
   fragile?: number;
+  /** Lets water in, so it sinks. */
+  open?: boolean;
   text: string;
 }
 export const CARGO = {
   crate: { name: 'Thùng gỗ', kg: 15, shape: 'box', r: 0.21, text: 'Hàng khô, chẳng sợ gì.' },
-  heavy: { name: 'Thùng sắt', kg: 70, shape: 'box', r: 0.23, text: 'Quá nặng để ôm. Phải đẩy, kẹp hoặc cẩu.' },
+  heavy: { name: 'Thùng sắt', kg: 70, shape: 'box', r: 0.23, open: true, text: 'Quá nặng để ôm. Phải đẩy, kẹp hoặc cẩu.' },
   pho: { name: 'Nồi phở', kg: 8, shape: 'drum', r: 0.21, t0: 95, c: 30400, ua: 5.5, min: 60, text: 'Phải còn từ 60 °C khi tới nơi.' },
   cream: { name: 'Thùng kem', kg: 8, shape: 'box', r: 0.2, t0: -18, c: 48000, ua: 4.5, max: -5, text: 'Phải lạnh hơn −5 °C khi tới nơi.' },
   eggs: { name: 'Giỏ trứng', kg: 5, shape: 'drum', r: 0.2, fragile: 1500, text: 'Va mạnh là vỡ.' },
   melon: { name: 'Dưa hấu', kg: 9, shape: 'ball', r: 0.22, fragile: 6500, text: 'Tròn nên lăn đi khắp nơi.' },
   boom: { name: 'Thùng pháo', kg: 10, shape: 'drum', r: 0.21, t0: 28, c: 9000, ua: 3, max: 120, fragile: 9000, text: 'Nóng quá hoặc va mạnh là nổ.' },
-  core: { name: 'Lõi đèn', kg: 45, shape: 'ball', r: 0.24, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
+  core: { name: 'Lõi đèn', kg: 45, shape: 'ball', r: 0.24, open: true, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
   pack: { name: 'Thùng hàng bán', kg: 12, shape: 'box', r: 0.21, text: 'Đặt sát một quầy hàng là tự xếp lên quầy.' },
-  star: { name: 'Sao rơi', kg: 22, shape: 'ball', r: 0.24, t0: 900, c: 24000, ua: 4, text: 'Nóng bỏng tay. Nhúng nước biển thì nguội nhanh.' },
+  star: { name: 'Sao rơi', kg: 22, shape: 'ball', r: 0.24, t0: 900, c: 24000, ua: 4, open: true, text: 'Nóng bỏng tay. Nhúng nước biển thì nguội nhanh.' },
+  hen: { name: 'Gà béo', kg: 2.5, shape: 'ball', r: 0.17, text: 'Nhát, thích gạo. Ôm nó mà nhảy thì rơi rất chậm.' },
+  duck: { name: 'Vịt phao', kg: 2, shape: 'ball', r: 0.17, text: 'Nổi như phao và bơi giỏi.' },
+  pig: { name: 'Heo đất', kg: 24, shape: 'ball', r: 0.26, text: 'Mũi rất thính. Cho ăn rồi dắt đi dạo, nó đào được hũ Xu.' },
 } as const satisfies Record<string, CargoDef>;
 export type CargoKind = keyof typeof CARGO;
+export type CritterKind = 'hen' | 'duck' | 'pig';
+export const isCritter = (k: string): k is CritterKind => k === 'hen' || k === 'duck' || k === 'pig';
 export const cargoDef = (k: CargoKind): CargoDef => CARGO[k];
 
 export interface Cargo {
@@ -42,6 +49,8 @@ export interface Cargo {
   order: number;
   temp: number;
   broken?: boolean;
+  /** Water got in, so it no longer floats. */
+  soaked?: boolean;
   /** What is inside a crate for a stall. */
   load?: { mat: MatId; n: number };
   /** Player carrying it. */

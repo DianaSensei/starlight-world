@@ -1,5 +1,6 @@
 import type { CargoKind } from './cargo';
 import type { Construct, Part, Pose } from './construct';
+import { buried, settleHerd } from './critters';
 import { FLAME_STEP, FLAMES } from './flames';
 import type { ActiveOrder, Game, TownState } from './game';
 import type { Vec } from './math';
@@ -20,6 +21,9 @@ export interface SaveData {
   best?: Record<string, Best>;
   hats?: string[];
   starNight?: number;
+  /** Where the animals were. */
+  herd?: Vec[];
+  dug?: { day: number; got: number[] };
   stats: TownState['stats'];
   offers: OrderDef[];
   active: { def: OrderDef; done: number; items: { kind: CargoKind; temp: number; p: Vec; broken?: boolean; in?: { c: number; p: number; box: boolean } }[] }[];
@@ -32,7 +36,7 @@ export function saveGame(g: Game): SaveData {
   const w = g.world;
   for (const m of w.machines.values()) if (m.con.live) m.savePoses();
   return {
-    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, sandbox: g.sandbox, flames: [...g.flames], best: g.best, hats: g.hats, starNight: g.starNight, stats: g.stats, offers: g.offers,
+    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, sandbox: g.sandbox, flames: [...g.flames], best: g.best, hats: g.hats, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
     active: g.active.map((a) => ({ def: a.def, done: a.done, items: a.items.flatMap((i) => {
       const it = w.items.get(i);
       return it ? [{ kind: it.kind, temp: it.temp, p: w.itemPos(i), broken: it.broken, in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [];
@@ -73,5 +77,7 @@ export function loadGame(g: Game, s: SaveData): void {
     it.load = k.load;
     if (k.in && ids[k.in.c]) w.fix(it.id, ids[k.in.c], k.in.p, k.in.box);
   }
+  if (s.herd) settleHerd(g, s.herd);
+  if (s.dug) g.dug = { day: s.dug.day, got: [...s.dug.got], at: buried(w.terrain, s.dug.day) };
   g.changed = true;
 }

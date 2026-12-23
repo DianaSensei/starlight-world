@@ -59,6 +59,7 @@ const WANTS: Partial<Record<MatId, (s: Scene) => number>> = {
   hottea: (s) => chill(s.t),
   noodles: (s) => meal(s.hour) * clamp((30 - s.t) / 14, 0.35, 1.8),
   riceball: (s) => meal(s.hour),
+  friedrice: (s) => 1.1 * meal(s.hour),
   stew: (s) => 0.9 * meal(s.hour) * clamp((34 - s.t) / 14, 0.4, 1.5),
   candy: (s) => (s.place === 'market' || s.place === 'village' ? 0.6 : 0.35),
   soap: (s) => (s.place === 'forge' ? 1.6 : s.place === 'village' ? 1.1 : 0.5),

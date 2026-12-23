@@ -39,6 +39,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   throw: {},
   lift: { who: id },
   treat: { who: id, mat },
+  feed: { item: id, mat },
   stand: {},
   mine: { node: id },
   scoop: {},

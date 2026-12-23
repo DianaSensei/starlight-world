@@ -17,6 +17,7 @@ export interface FoodDef {
 }
 export const FOODS: Partial<Record<MatId, FoodDef>> = {
   riceball: { drink: false, fx: 'strong', secs: 240, text: 'Ôm được hàng tới 48 kg.' },
+  friedrice: { drink: false, fx: 'strong', secs: 600, text: 'Khoẻ lâu: ôm được hàng tới 48 kg trong mười phút.' },
   stew: { drink: false, fx: 'gas', secs: 120, text: 'Bấm Space giữa không trung để nhảy tiếp, tối đa ba lần.' },
   hottea: { drink: true, fx: 'warm', secs: 300, text: 'Không sợ lạnh, chân nhanh hơn một chút.' },
   icetea: { drink: true, fx: 'cool', secs: 300, text: 'Không sợ nóng ở Đảo Lửa.' },

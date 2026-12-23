@@ -308,6 +308,7 @@ export class App {
       case 'KeyZ': return this.cmd({ c: 'undo' });
       case 'KeyG': {
         const it = h.hit?.t === 'item' ? this.mirror.items.get(h.hit.id) : undefined;
+        if (h.pet() && h.tool.t === 'none') return this.cmd({ c: 'feed', item: h.pet()!.id, mat: 'rice' });
         if (it?.load && h.tool.t === 'none') return this.cmd({ c: 'unpack', item: it.id });
         const t = h.target();
         const d = t && partDef(t.part.kind).cfg;

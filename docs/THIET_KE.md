@@ -53,6 +53,18 @@ Ba thứ để lúc nào quần đảo cũng có việc chơi ngoài chở hàng
 - **Mũ**: 18 chiếc, mua bằng Xu hoặc nhận khi xong thử thách (đốm lửa, huy chương vàng, sao). Chỉ để đẹp, cả phố dùng chung.
 - **Pháo hoa Chợ Đêm**: 20 giờ tới 20 giờ 45 mỗi tối, chỉ để ngắm.
 
+## Vật nuôi
+
+Gà, vịt, heo là hàng hoá có ý muốn riêng (`critters.ts`): ôm, ném, kẹp, nhốt thùng, chở xe, thả trôi được như mọi món hàng, nhưng chúng tự đi.
+
+- Cho ăn (G khi ngắm vào, hoặc mời bằng món trong túi) thì con vật theo bạn 150 giây, tự nhảy lên xe. Đi tới đâu thì nơi đó thành nhà mới của nó, và được lưu lại.
+- Còi, tiếng nổ, xe chạy nhanh và đậu đang lăn làm chúng bỏ chạy, nên có thể lùa đàn bằng còi.
+- Ôm gà hoặc vịt mà nhảy thì rơi chậm. Gà ăn no thì đẻ trứng; trứng, cơm và dầu dừa nấu trên 140 °C thành cơm chiên trứng.
+- Heo đã ăn đánh hơi được hũ Xu chôn trong vòng 26 m. Mỗi ngày có ba hũ: một gần xưởng, một gần chợ, một ở đâu đó.
+- Món lạ có tác dụng lạ: ớt và mì cay làm chúng phóng như tên, nước có ga làm nhảy tưng tưng, đậu hầm làm bay lên.
+- Vịt bôi xà phòng thì lông thấm nước và chìm tới cổ.
+- Hàng rơi xuống biển chịu lực đẩy thật: gỗ, dưa, thùng kín nổi; thùng sắt, lõi đèn, sao rơi chìm.
+
 ## Linh kiện
 
 56 món, chia sáu nhóm:

@@ -18,6 +18,9 @@ const rnd = (i: number, k: number): number => {
 /** Repeats a point every `2 * r` metres and picks the copy nearest to the eye. */
 const near = (p: number, eye: number, r: number): number => eye + ((((p - eye + r) % (2 * r)) + 2 * r) % (2 * r)) - r;
 
+/** Things flying right past the lens would cover half the picture, so they shrink away there. */
+const clear = (at: Vec, eye: Vec): number => Math.min(1, Math.max(0, Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) - 0.9) / 1.1);
+
 /** Small life in the air: fireflies, petals, butterflies, snow, embers, gulls and the smoke of the volcano. */
 export class Ambient {
   private readonly smokeY: number;
@@ -60,11 +63,11 @@ export class Ambient {
       const z = near(rnd(i, 6) * 70 + Math.cos(a * 0.8) * 2.5, eye.z, 15);
       const y = this.t.at(x, z);
       if (y < 1.5) continue;
-      const s = 0.11 * Math.min(1, (15 - Math.hypot(x - eye.x, z - eye.z)) / 3);
-      if (s < 0.02) continue;
       const q = qYaw(Math.atan2(Math.cos(a), -Math.sin(a * 0.8)));
       const flap = Math.sin(time * 17 + i * 3) * 0.95;
       const at = v3(x, y + 0.75 + rnd(i, 7) * 0.8 + Math.sin(time * 2.3 + i) * 0.16, z);
+      const s = 0.11 * Math.min(1, (15 - Math.hypot(x - eye.x, z - eye.z)) / 3) * clear(at, eye);
+      if (s < 0.02) continue;
       const paint = [3, 8, 7, 9, 6][i % 5];
       wing.add(at, qMul(q, qAxis(Z, flap)), s, s, s * 1.5, paint);
       wing.add(at, qMul(q, qMul(qYaw(Math.PI), qAxis(Z, flap))), s, s, s * 1.5, paint);
@@ -84,9 +87,10 @@ export class Ambient {
         const r = Math.sqrt(rnd(id, 4)) * t.r;
         const fall = Math.min(1, u * 1.25);
         const sway = Math.sin(time * 1.7 + id) * 0.35 * (1 - Math.max(0, u - 0.8) * 5);
-        const s = Math.min(1, u * 12, (1 - u) * 9) * 1.05;
         const lying = u > 0.8;
-        petal.add(v3(t.x + Math.cos(a) * r + fall * 1.1 + sway, t.y + t.h * (1 - fall) + 0.02, t.z + Math.sin(a) * r + fall * 0.5), lying ? qYaw(id) : qMul(qYaw(time * 0.9 + id), qMul(qAxis(X, time * 2.1 + id), qAxis(Z, time * 1.6))), s, s, s, t.paint);
+        const at = v3(t.x + Math.cos(a) * r + fall * 1.1 + sway, t.y + t.h * (1 - fall) + 0.02, t.z + Math.sin(a) * r + fall * 0.5);
+        const s = Math.min(1, u * 12, (1 - u) * 9) * 1.05 * clear(at, eye);
+        if (s > 0.02) petal.add(at, lying ? qYaw(id) : qMul(qYaw(time * 0.9 + id), qMul(qAxis(X, time * 2.1 + id), qAxis(Z, time * 1.6))), s, s, s, t.paint);
       }
     }
   }
@@ -99,7 +103,7 @@ export class Ambient {
       const z = near(rnd(i, 3) * 80 + time * 0.25, eye.z, 13);
       const y = near(rnd(i, 4) * 60 - time * speed, eye.y + 2, 6);
       if (y < this.t.at(x, z)) continue;
-      const s = (0.022 + rnd(i, 5) * 0.03) * k * Math.min(1, (13 - Math.hypot(x - eye.x, z - eye.z)) / 3);
+      const s = (0.022 + rnd(i, 5) * 0.03) * k * Math.min(1, (13 - Math.hypot(x - eye.x, z - eye.z)) / 3) * clear(v3(x, y, z), eye);
       if (s > 0.004) flake.add(v3(x, y, z), qYaw(0), s, s, s, 0, 0.9);
     }
   }
@@ -111,7 +115,7 @@ export class Ambient {
       const z = near(rnd(i, 3) * 80 + Math.cos(time * 0.7 + i) * 0.8, eye.z, 16);
       const y = near(rnd(i, 4) * 50 + time * (0.5 + rnd(i, 1) * 0.9), eye.y + 3, 6);
       if (y < this.t.at(x, z)) continue;
-      const s = (0.018 + rnd(i, 5) * 0.03) * k * (0.6 + 0.4 * Math.sin(time * 6 + i)) * Math.min(1, (16 - Math.hypot(x - eye.x, z - eye.z)) / 3);
+      const s = (0.018 + rnd(i, 5) * 0.03) * k * (0.6 + 0.4 * Math.sin(time * 6 + i)) * Math.min(1, (16 - Math.hypot(x - eye.x, z - eye.z)) / 3) * clear(v3(x, y, z), eye);
       if (s > 0.004) spark.add(v3(x, y, z), qYaw(0), s, s, s, i % 3 ? 6 : 1, 3);
     }
   }

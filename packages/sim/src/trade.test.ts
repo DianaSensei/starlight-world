@@ -6,7 +6,7 @@ import type { Construct, Part } from './construct';
 import { Game } from './game';
 import { v3 } from './math';
 import { MATS, type MatId } from './materials';
-import { find, drop, makeWorld } from './testkit';
+import { find, drop, goodsIn, makeWorld } from './testkit';
 import { marketAt, MARKETS, PACK, priceAt, wanted } from './trade';
 
 async function start(hour = 10): Promise<Game> {
@@ -116,7 +116,7 @@ test('a crate of goods is packed at home, saved, and unpacks itself on a far cou
   const part = find(con, 'stall');
   h.world.itemBody(it.id)!.setTranslation(v3(far.at.x, far.at.y + 0.6, far.at.z), true);
   wait(h, 1);
-  expect(h.world.items.size).toBe(0);
+  expect(goodsIn(h.world)).toHaveLength(0);
   expect(part.stock).toEqual({ hottea: PACK });
 });
 
