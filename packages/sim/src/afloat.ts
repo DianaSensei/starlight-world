@@ -2,10 +2,11 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { cargoDef } from './cargo';
 import type { Construct, Part } from './construct';
 import { CELL } from './grid';
-import { clamp, rotate, v3, type Vec } from './math';
+import { clamp, cross, dot, len, rotate, sub, v3, type Vec } from './math';
 import type { World } from './world';
 
 const SEA_KG = 1025;
+const UP = v3(0, 1, 0);
 
 /** Goods that keep water out are pushed up by the weight of the water they take the place of. */
 export function stepAfloat(w: World, dt: number): void {
@@ -32,9 +33,27 @@ export function stepAfloat(w: World, dt: number): void {
   }
 }
 
+/** How easily a body gives way at a point in a direction, 1/kg. */
+export function givesWay(b: RAPIER.RigidBody, at: Vec, way: Vec): number {
+  const arm = cross(sub(at, b.worldCom()), way);
+  const i = b.effectiveWorldInvInertia();
+  const t = v3(i.m11 * arm.x + i.m12 * arm.y + i.m13 * arm.z, i.m12 * arm.x + i.m22 * arm.y + i.m23 * arm.z, i.m13 * arm.x + i.m23 * arm.y + i.m33 * arm.z);
+  return b.invMass() * dot(way, way) + dot(arm, t);
+}
+
+/** A cell below the surface: how far, what it pushes away, its face area, and its speed before the water pushed. */
+interface Wet {
+  b: RAPIER.RigidBody;
+  at: Vec;
+  under: number;
+  vol: number;
+  area: number;
+  s: number;
+}
 /** Archimedes: every part pushes away its own volume of water. */
 export function floatHull(h: { con: Construct; seatForward: Vec; bodyOf(p: Part): RAPIER.RigidBody; posOf(p: Part): Vec }, boxes: readonly { part: Part; vol: number }[], dt: number): void {
   const wet = new Map<RAPIER.RigidBody, number>();
+  const cells: Wet[] = [];
   for (const { part, vol } of boxes) {
     const b = h.bodyOf(part);
     if (!b.isDynamic()) continue;
@@ -42,17 +61,18 @@ export function floatHull(h: { con: Construct; seatForward: Vec; bodyOf(p: Part)
     if (at.y > CELL / 2) continue;
     const under = clamp(0.5 - at.y / CELL, 0, 1);
     wet.set(b, (wet.get(b) ?? 0) + under);
-    b.applyImpulseAtPoint(v3(0, SEA_KG * vol * 9.81 * under * dt, 0), at, !b.isSleeping());
+    cells.push({ b, at, under, vol, area: part.kind === 'float' || part.kind === 'icebox' ? 0.25 : 0.07, s: len(b.velocityAtPoint(at)) });
+  }
+  for (const { b, at, under, vol } of cells) b.applyImpulseAtPoint(v3(0, SEA_KG * vol * 9.81 * under * dt, 0), at, !b.isSleeping());
+  // Then the water holds back, on the face of every cell and strongest up and down. It can stop a cell, never throw it back, so that light things come up calmly.
+  // Gravity comes with the step itself, so it is taken into account here.
+  for (const { b, at, under, area, s } of cells) {
     const v = b.velocityAtPoint(at);
-    // Water resistance on the face area of the cell, strongest up and down.
-    const area = part.kind === 'float' || part.kind === 'icebox' ? 0.25 : 0.07;
-    const s = Math.hypot(v.x, v.y, v.z);
-    const drag = SEA_KG * 0.5 * area * under;
-    const m = b.mass();
-    const fx = clamp(drag * 0.022 * (s + 0.8) * v.x, -m * 8, m * 8);
-    const fy = clamp(drag * 0.9 * (s + 0.4) * v.y, -m * 12, m * 12);
-    const fz = clamp(drag * 0.022 * (s + 0.8) * v.z, -m * 8, m * 8);
-    b.applyImpulseAtPoint(v3(-fx * dt, -fy * dt, -fz * dt), at, false);
+    const drag = SEA_KG * 0.5 * area * under * dt;
+    const up = drag * 0.9 * (s + 0.4);
+    const side = drag * 0.022 * (s + 0.8);
+    const k = side / (1 + side * b.invMass());
+    b.applyImpulseAtPoint(v3(-k * v.x, (-up * (v.y - 9.81 * dt)) / (1 + up * givesWay(b, at, UP)), -k * v.z), at, false);
   }
   for (const [b, n] of wet) {
     const w = b.angvel();

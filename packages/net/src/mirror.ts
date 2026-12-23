@@ -1,5 +1,5 @@
 import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type Quat, type Run, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
-import type { GaugeRow, ServerMsg } from './protocol';
+import type { GaugeRow, RopeRow, ServerMsg } from './protocol';
 
 interface Sample {
   t: number;
@@ -122,11 +122,15 @@ export interface PlayerView {
   roll: boolean;
   /** Swims under water. */
   dive: boolean;
+  /** Pulls the rope in its hands in. */
+  pulls: boolean;
   carry: number;
   emote: number;
   emoteAt: number;
   /** Goods or machine it helps to carry, 0 for none. */
   haul: number;
+  /** Rope in its hands, 0 for none. */
+  rope: number;
 }
 
 /** The player's picture of the world, built only from server messages. */
@@ -138,6 +142,7 @@ export class Mirror {
   readonly cons = new Map<number, ConView>();
   readonly items = new Map<number, ItemView>();
   readonly players = new Map<number, PlayerView>();
+  readonly ropes = new Map<number, RopeRow>();
   readonly nodeLow = new Map<number, number>();
   /** The race this player is in. */
   run: Run | null = null;
@@ -251,6 +256,7 @@ export class Mirror {
           v.glide = (p[6] & 1024) > 0;
           v.roll = (p[6] & 2048) > 0;
           v.dive = (p[6] & 4096) > 0;
+          v.pulls = (p[6] & 8192) > 0;
           v.carry = p[7];
           v.emote = p[8];
           v.emoteAt = p[9];
@@ -265,6 +271,12 @@ export class Mirror {
       case 'nodes':
         this.nodeLow.clear();
         for (const [k, v] of m.low) this.nodeLow.set(k, v);
+        return;
+      case 'ropes':
+        for (const id of m.gone) this.ropes.delete(id);
+        for (const r of m.ropes) this.ropes.set(r.id, r);
+        for (const p of this.players.values()) p.rope = 0;
+        for (const r of this.ropes.values()) for (const [who] of r.hands) this.player(who).rope = r.id;
         return;
       case 'run':
         this.run = m.run;
@@ -305,7 +317,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, carry: 0, emote: 0, emoteAt: -99, haul: 0 };
+      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0 };
       this.players.set(id, v);
     }
     return v;

@@ -1,4 +1,5 @@
 import { addScaled, qAxis, qMul, qYaw, rotate, smoothstep, v3, type Quat, type Vec } from '@starlight/sim';
+import { aim } from './aim';
 import type { Batches } from './batches';
 
 export interface BeanPose {
@@ -31,7 +32,13 @@ export interface BeanPose {
   kite?: number;
   /** Curled up into a ball, turned by this many radians. */
   roll?: number;
+  /** Hangs by its hands from something in this direction. */
+  hang?: Vec;
+  /** Holds a rope, with its hands raised this far, m, and pulls it in hand over hand. */
+  cord?: { up: number; pull: boolean };
 }
+/** From the middle of a hanging bean up to its hands, metres. */
+export const HANG = 0.44;
 const X = v3(1, 0, 0);
 const Z = v3(0, 0, 1);
 
@@ -77,14 +84,16 @@ export function drawBean(b: Batches, p: BeanPose): void {
   const stretch = p.dive ? 0.03 * go : Math.max(-0.16, Math.min(0.2, vy * 0.022));
   const bob = p.grounded ? Math.abs(Math.sin(p.phase)) * 0.07 * walk + Math.sin(t * 2.2) * 0.008 : 0;
   const hop = e === 2 ? Math.abs(Math.sin(t * 7)) * 0.28 : e === 3 ? Math.abs(Math.sin(t * 6)) * 0.12 : 0;
-  const lean = kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.dive ? tip : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
+  const heave = p.cord?.pull && p.grounded ? Math.sin(t * 6.4) : 0;
+  const lean = heave ? -0.2 + 0.07 * Math.sin(t * 12.8) : kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.dive ? tip : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
   const sway = p.grounded ? Math.sin(p.phase) * 0.09 * walk : p.dive ? 0.1 * Math.sin(t * 5) * go : 0;
   const spin = e === 3 ? Math.sin(t * 6) * 0.6 : 0;
   const yaw = qYaw(p.face + spin);
-  const q = qMul(yaw, qMul(qAxis(X, lean), qAxis(Z, sway + (e === 3 ? Math.sin(t * 6) * 0.22 : 0) + (e === 4 ? 0.35 : 0))));
+  const q = p.hang ? qMul(aim(p.hang), yaw) : qMul(yaw, qMul(qAxis(X, lean), qAxis(Z, sway + (e === 3 ? Math.sin(t * 6) * 0.22 : 0) + (e === 4 ? 0.35 : 0))));
   const sy = 1 + stretch + (p.grounded && walk < 0.1 ? Math.sin(t * 2.2) * 0.012 : 0);
   const sx = 1 - stretch * 0.55;
-  const c = v3(p.at.x, p.at.y - 0.13 * s + (bob + hop) * s, p.at.z);
+  // The hands of whoever hangs stay on the rope.
+  const c = p.hang ? addScaled(p.at, p.hang, -0.13 * s) : v3(p.at.x, p.at.y - 0.13 * s + (bob + hop) * s, p.at.z);
   const glow = p.glow ?? 1;
   b.get('b_body').add(c, q, s * sx, s * sy, s * sx, p.color, glow);
   b.get('b_face').add(c, q, s * sx, s * sy * (Math.sin(t * 0.9 + p.color * 2 + p.at.x) > 0.985 || e === 4 ? 0.9 : 1), s * sx, 0, 1);
@@ -127,6 +136,15 @@ export function drawBean(b: Batches, p: BeanPose): void {
       fy = -0.34 + Math.sin(t * 9 + side) * 0.06;
       fz = -0.2;
     }
+    if (p.hang) {
+      // The legs trail a little behind and never quite rest.
+      fy = -0.4 + Math.max(0, Math.sin(t * 2.6 + side)) * 0.05;
+      fz = -0.05 + Math.sin(t * 2.6 + side * 1.4) * 0.1;
+      tilt = 0.7 + fz * 2;
+      b.get('b_foot').add(local(side * 0.105, fy, fz, q), qMul(q, qAxis(X, tilt)), s);
+      b.get('b_hand').add(local(side * 0.035, HANG + 0.13 + side * 0.06, 0.02, q), q, s);
+      continue;
+    }
     b.get('b_foot').add(local(side * 0.115, fy, fz), qMul(yaw, qAxis(X, tilt)), s);
     let hx = side * 0.31;
     let hy = -0.02 + Math.sin(t * 2.2) * 0.01;
@@ -139,6 +157,11 @@ export function drawBean(b: Batches, p: BeanPose): void {
       hx = side * 0.2;
       hy = 0.46;
       hz = 0.02;
+    } else if (p.cord && p.grounded && !p.seated) {
+      // One hand behind the other on the rope; each goes ahead in turn when they pull.
+      hx = side * 0.05;
+      hy = 0.13 + p.cord.up + side * heave * 0.05;
+      hz = 0.36 + (heave ? side * heave * 0.15 : side * 0.07);
     } else if (p.carry) {
       hx = side * 0.2;
       hy = 0.02 + (p.pitch ?? 0) * 0.3;

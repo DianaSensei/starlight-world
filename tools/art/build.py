@@ -18,6 +18,7 @@ import kit  # noqa: E402
 import models  # noqa: E402
 import places  # noqa: E402
 import reef  # noqa: E402
+import ropes  # noqa: E402
 import wreck  # noqa: E402
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -38,7 +39,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **ropes.ROPES, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue
@@ -61,7 +62,7 @@ if not only:
     print('@@ kit.bin', len(data) // 1024, 'KB', nv, 'vertices')
 
 if '--icons' in args or opt('--sheet'):
-    sc.cycles.samples = 40
+    sc.cycles.samples = int(opt('--samples') or 40)
     sc.cycles.use_denoising = True
     sc.view_settings.view_transform = 'Standard'
     sc.world.use_nodes = True
@@ -100,7 +101,7 @@ if '--icons' in args or opt('--sheet'):
         sc.render.image_settings.file_format = 'WEBP'
         sc.render.image_settings.quality = 88
         for n in obs:
-            if '.' in n or n[:2] in ('b_', 'g_', 't_', 'p_', 'n_', 'r_', 'w_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
+            if '.' in n or n[:2] in ('b_', 'g_', 't_', 'p_', 'n_', 'r_', 'l_', 'w_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
                 continue
             group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and k not in ('foundation.leg', 'piston.rod')]
             for o in obs.values():

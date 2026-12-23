@@ -1,8 +1,10 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { brace } from './brace';
 import { cargoDef, weightOf } from './cargo';
 import { liftLimit } from './food';
 import { add, clamp, cross, dist, len, lerp, rotate, scale, sub, v3, yawOf, type Vec } from './math';
-import type { Player } from './players';
+import { PLAYER_KG, type Player } from './players';
+import { pullOff, tied } from './rope';
 import type { World } from './world';
 
 /** Furthest goods in hand turn ahead of where they are, radians. */
@@ -115,10 +117,13 @@ export function stepCarry(w: World, p: Player, dt: number): void {
   const v = body.linvel();
   const wantV = add(scale(d, 12), p.put ? ground : pv);
   const dv = sub(wantV, v);
-  const maxDv = 60 * dt;
+  // What hangs on a rope is held back by it: arms pull no harder than on the rope itself, and the feet feel it.
+  const drags = tied(w, it.id);
+  const maxDv = (drags ? Math.min(60, (pullOff(p) * PLAYER_KG) / m) : 60) * dt;
   const l = len(dv);
   // Nobody lifts or drives the floor they stand on by pulling at it.
   const imp = scale(l > maxDv ? scale(dv, maxDv / l) : dv, touches(w, p) ? m * 0.12 : m);
+  if (drags) brace(w, p, imp);
   imp.y += m * 9.81 * dt;
   body.applyImpulse(imp, true);
   if (cargoDef(it.kind).shape !== 'ball') return square(body, p.put?.yaw ?? p.input.yaw);

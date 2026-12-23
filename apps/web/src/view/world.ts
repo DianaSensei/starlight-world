@@ -12,13 +12,14 @@ import type { Landing } from '../play/carry';
 import type { Below } from '../play/pilot';
 import { Batches } from './batches';
 import { Ambient } from './ambient';
-import { drawBean, inFace } from './beans';
+import { drawBean, HANG, inFace } from './beans';
 import { Cover } from './cover';
 import { drawColumn, FlameView, trail } from './flames';
 import { Fx } from './fx';
 import { lookOf } from './goods';
 import { drawFrame, drawSpot, type Frame } from './hologram';
 import { BOOM, MachineView, partPose, PROUD } from './machines';
+import { RopeView } from './ropes';
 import { Seasons } from './seasons';
 import { drawBall, flakes } from './snow';
 import { ResidentView } from './residents';
@@ -102,11 +103,13 @@ export class WorldView {
   private steam = 0;
   private month = '';
   readonly shoppers: Shoppers;
+  readonly ropes: RopeView;
   readonly folk: ResidentView;
 
   constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
     this.cover = new Cover(terrain);
     this.shoppers = new Shoppers(terrain);
+    this.ropes = new RopeView(terrain);
     this.ambient = new Ambient(terrain);
     const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp';
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
@@ -166,6 +169,7 @@ export class WorldView {
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);
     this.drawItems(m, dt, time, eye, marks.target ?? 0);
+    this.ropes.draw(dyn, m, eye, dt, time);
     this.drawPlayers(m, dt, time, marks.hideMe);
     this.shoppers.draw(dyn, dt, time, eye, own);
     drawPlaces(dyn, this.veils, m, stage.camera.position, time, stage.sky.state.night, spots);
@@ -331,7 +335,10 @@ export class WorldView {
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you ? hideMe : inFace(p.track.p, this.stage.camera.position)) continue;
       const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
-      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated, carry: p.carry > 0 || p.haul > 0, pitch: p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      const hang = this.ropes.lead.get(p.id);
+      // The body is in line with the rope, below the hands.
+      const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
+      drawBean(this.dyn, { at, hang, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0, pitch: p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.dive) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
@@ -519,6 +526,13 @@ export class WorldView {
           break;
         case 'roll':
           fx.puff(v3(e.at.x, e.at.y - 0.4, e.at.z), 12, 2.4, 9, 0.1, 0.5);
+          break;
+        case 'tie':
+          fx.puff(e.at, 5, 0.9, 9, 0.05, 0.4);
+          break;
+        case 'snap':
+          this.ropes.tear(e.rope, this.time);
+          fx.puff(e.at, 14, 2.6, 0, 0.09, 0.7);
           break;
         case 'toss':
           fx.puff(e.at, 9, 2, 9, 0.09, 0.5);

@@ -1,12 +1,14 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { BALL_STAND, glide, roll, wantsGlide, wantsRoll } from './air';
+import { footing } from './brace';
 import { cargoDef } from './cargo';
-import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } from './math';
+import { add, addScaled, clamp, norm, rotate, scale, sub, v3, type Vec } from './math';
 import type { Coat } from './coat';
 import { stepDive, type Dive } from './dive';
 import { legs, PUFFS, type FxId } from './food';
 import { fling, landing, stepHeld, type Grip } from './friends';
-import type { Haul } from './haul';
+import { haulShare, type Haul } from './haul';
+import { arrive, dropRope, hangs, pullOff, TAUT } from './rope';
 import { GROUPS, type Controls } from './machine';
 import { sidestep } from './sidestep';
 import type { World } from './world';
@@ -57,6 +59,17 @@ export interface Player {
   lift: number;
   /** Something too heavy for one bean that it holds on to, with or without friends. */
   haul?: Haul;
+  /** Rope in its hands, 0 for none, and the pull on either side of them, N. */
+  rope: number;
+  tug?: [number, number];
+  /** How far the hands are raised with it, m. */
+  up: number;
+  /** Since when it slides down a rope. */
+  slid?: number;
+  /** Pull of a rope that is tied to this bean, N; it fades within a moment. */
+  leash: number;
+  /** What ropes did to its speed in the last step, m/s: feet that hold push back as much. */
+  yank?: Vec;
   by?: Grip;
   /** Clamps leave a bean alone until then. */
   freeAt: number;
@@ -78,7 +91,7 @@ export interface Player {
   jumpWas: boolean;
   /** Hangs under an open lantern. */
   glide: boolean;
-  /** Came down with the jump key still held from the flight: that press is used up, or the bean would hop on. */
+  /** Came down with the jump key still held from the flight or the climb: that press is used up, or the bean would hop on. */
   spent: boolean;
   /** Curled up, since when, and when it last kicked off. */
   roll: boolean;
@@ -110,7 +123,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, up: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -165,6 +178,10 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     }
   }
   const wasAir = !p.grounded;
+  // On a rope the feet run along a wall instead of rubbing on it.
+  const { Min, Average } = R.CoefficientCombineRule;
+  const rule = hangs(p) ? Min : Average;
+  if (p.collider.frictionCombineRule() !== rule) p.collider.setFrictionCombineRule(rule);
   if (ground && fling(w, p, ground)) ground = null;
   p.floor = ground?.body?.isDynamic() ? ground.body.handle : null;
   p.grounded = ground !== null;
@@ -176,7 +193,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const pressed = inp.jump && !p.jumpWas;
   p.jumpWas = inp.jump;
   if (!inp.jump) p.spent = false;
-  else if (ground && p.glide) p.spent = true;
+  else if (ground && (p.glide || (p.rope && wasAir))) p.spent = true;
   const careful = inp.slow && ground !== null && !inp.jump;
   const speed = (p.swim ? 3 : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
   let dir = norm(v3(inp.mx, 0, inp.mz));
@@ -193,17 +210,19 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   }
   const base = ground?.vel ?? v3();
   // Held up although the legs push.
-  if (ground && !careful && !curl && drive > 0.3 && (v.x - base.x) * dir.x + (v.z - base.z) * dir.z < speed * 0.6) dir = sidestep(w, p, dir);
+  if (ground && !careful && !curl && !p.yank && drive > 0.3 && (v.x - base.x) * dir.x + (v.z - base.z) * dir.z < speed * 0.6) dir = sidestep(w, p, dir);
   const want = add(scale(dir, speed), v3(base.x, 0, base.z));
   const slick = ground?.skin === 'soap' || ground?.skin === 'ice';
-  const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : 60) : p.swim ? 14 : p.flown ? 2 : 16;
+  // Glued feet hold on to anything; others slip when a rope pulls harder than a bean can.
+  const taut = !!p.rope || p.leash > TAUT;
+  const firm = taut && !stuck ? pullOff(p) : 60;
+  const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : firm) : p.swim ? 14 : p.flown ? 2 : 16;
   const dv = sub(want, v3(v.x, 0, v.z));
   const step = grip * dt;
-  const l = len(dv);
   let nv = v3(v.x, v.y, v.z);
   const rolling = curl && ground !== null && !stuck;
   if (rolling && ground) nv = roll(w, p, dir, drive, nv, { vel: ground.vel, n: ground.n, slick: ground.skin === 'soap' || ground.skin === 'ice' }, dt);
-  else if (!curl && (ground || drive > 0.05 || p.swim)) nv = add(nv, l > step ? scale(dv, step / l) : dv);
+  else if (!curl && (ground || (drive > 0.05 && !taut) || p.swim)) nv = add(nv, footing(dv, ground ? p.yank : undefined, step));
   p.roll = curl && !stuck;
   if (ground) {
     if (ground.pad && v.y - ground.vel.y < 0.5) {
@@ -231,7 +250,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
         nv.y -= ((nv.x - ground.vel.x) * n.x + (nv.z - ground.vel.z) * n.z) / n.y;
       }
       if (ground.body?.isDynamic()) {
-        const f = PLAYER_KG * 9.81 * dt;
+        // What is in the arms weighs on the floor too; a haul presses on the feet by itself.
+        const f = (PLAYER_KG + w.carryWeight(p) - haulShare(w, p)) * 9.81 * dt;
         ground.body.applyImpulseAtPoint(v3(0, -f, 0), v3(at.x, at.y - ground.dist, at.z), true);
       }
       w.addWeight(hit!.collider.handle, PLAYER_KG + w.carryWeight(p));
@@ -239,8 +259,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   } else if (p.swim) {
     const depth = 0.12 - at.y;
     nv.y += (clamp(depth * 22, -9.81, 26) - v.y * 3.2) * dt;
-    const top = at.y > -0.7 && drive > 0.4 && !inp.slow ? ledge(w, p, dir) : 0;
-    if (top) {
+    const top = at.y > -0.7 && drive > 0.4 && !inp.slow ? ledge(w, p, dir, 0.18, HAUL) : undefined;
+    if (top !== undefined) {
       // Hauls itself out: just enough to stand on the edge.
       nv.y = Math.max(nv.y, Math.sqrt(2 * 9.81 * 2.75 * (top + 0.5 - at.y)));
       w.emit({ t: 'jump', at, who: p.id });
@@ -252,9 +272,17 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     p.flown = undefined;
     nv = glide(w, p, dir, drive, v3(v.x, v.y, v.z), dt);
   } else {
+    const top = hangs(p) && drive > 0.4 ? ledge(w, p, dir, at.y - 0.4, at.y + 0.8) : undefined;
+    if (top !== undefined) {
+      // From the rope over the edge.
+      dropRope(w, p);
+      p.spent = true;
+      nv.y = Math.max(nv.y, Math.sqrt(2 * 9.81 * 2.75 * Math.max(0.05, top + 0.7 - at.y)));
+      w.emit({ t: 'jump', at, who: p.id });
+    }
     // A jump falls faster than real, so it feels crisp; a thrown bean flies like anything else.
-    if (!p.flown) nv.y -= 9.81 * 1.75 * dt;
-    if (pressed && p.fx.gas && p.puffs > 0) {
+    if (!p.flown && !taut) nv.y -= 9.81 * 1.75 * dt;
+    if (pressed && p.fx.gas && p.puffs > 0 && !p.rope) {
       p.puffs--;
       // Gas and spice together burn.
       nv.y = p.fx.spicy ? 10 : 6.8;
@@ -267,35 +295,36 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   b.setLinvel(nv, true);
   if (rolling && Math.hypot(nv.x, nv.z) > 1) p.face = Math.atan2(nv.x, nv.z);
   else if (p.haul) p.glide = false;
-  else if (drive > 0.1) {
+  else if (drive > 0.1 && (ground || p.swim || !p.rope)) {
     const a = Math.atan2(dir.x, dir.z);
     let d = a - p.face;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     p.face += d * clamp(14 * dt, 0, 1);
-  } else if (p.carry) {
+  } else if (p.carry || p.rope) {
     let d = inp.yaw - p.face;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     p.face += d * clamp(9 * dt, 0, 1);
   }
   if (p.grounded) p.puffs = PUFFS;
+  if (p.slid !== undefined && (p.grounded || p.swim || !p.rope)) arrive(w, p);
   p.air = p.grounded ? 0 : p.air + dt;
   if (p.flown) landing(w, p);
   if (at.y < -25) w.respawn(p);
 }
 
-/** Top of a quay, a deck or a raft right in front of a swimmer that it can pull itself onto; 0 when there is none. */
-function ledge(w: World, p: Player, dir: Vec): number {
+/** Top of a quay, a deck or a raft right in front of a bean in the water or on a rope that it can pull itself onto, between two heights. */
+function ledge(w: World, p: Player, dir: Vec, low: number, high: number): number | undefined {
   const { R, phys } = w;
   const at = p.body.translation();
   // Shores and hulls lean, so the edge may be a little further in.
   for (const reach of [0.5, 0.8]) {
-    const from = v3(at.x + dir.x * reach, HAUL + 0.4, at.z + dir.z * reach);
-    const hit = phys.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.12), 0, HAUL + 0.1, true, undefined, GROUPS.bean >>> 0, undefined, p.body);
+    const from = v3(at.x + dir.x * reach, high + 0.4, at.z + dir.z * reach);
+    const hit = phys.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.12), 0, high - low + 0.4, true, undefined, GROUPS.bean >>> 0, undefined, p.body);
     if (!hit || hit.time_of_impact < 0.02 || Math.abs(hit.normal1.y) < 0.8 || w.itemAt(hit.collider.handle)) continue;
     const top = from.y - hit.time_of_impact - 0.12;
-    if (top > 0.18 && top < HAUL) return top;
+    if (top > low && top < high) return top;
   }
-  return 0;
+  return undefined;
 }
 
 /** Feet against goods in the way: the push is real, so a dry floor can win. Returns the bean's own speed after it. */

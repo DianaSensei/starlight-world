@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BREATH, calendarDay, dress, DT, enrol, Game, idleInput, KEEPER, raiseLookout, type FxId, type Machine, type SaveData } from '@starlight/sim';
-import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type ServerMsg, type Snap } from './protocol';
+import { BREATH, calendarDay, dress, DT, enrol, Game, idleInput, KEEPER, pulls, raiseLookout, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
+import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type RopeRow, type ServerMsg, type Snap } from './protocol';
 
 export interface Peer {
   id: number;
@@ -18,6 +18,10 @@ const BAR_MS = 10 * 60_000;
 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 const r4 = (v: number): number => Math.round(v * 10000) / 10000;
+
+const r2 = (v: number): number => Math.round(v * 100) / 100;
+const roundEnd = (e?: End): End | undefined => (!e || e.k === 'bean' ? e : { ...e, at: { x: r3(e.at.x), y: r3(e.at.y), z: r3(e.at.z) } });
+const ropeRow = (r: Rope): RopeRow => ({ id: r.id, len: r2(r.len), a: roundEnd(r.a), b: roundEnd(r.b), hands: [...r.hands].map(([who, s]) => [who, r2(s)]), pays: r.pays, load: r.load });
 
 /** Runs one world and tells every player about it. The same class serves the solo game in the page and the online server. */
 export class Host {
@@ -52,6 +56,7 @@ export class Host {
     send({ t: 'welcome', you: peer.id, protocol: PROTOCOL, online: this.online });
     for (const id of this.game.world.constructs.keys()) send(this.conMsg(id));
     send(this.itemsMsg());
+    send({ t: 'ropes', ropes: [...this.game.world.ropes.values()].map(ropeRow), gone: [] });
     send({ t: 'town', town: this.game.state() });
     send(this.snap(true));
     this.who();
@@ -126,6 +131,7 @@ export class Host {
     this.frame++;
     this.sync();
     if (this.frame % this.every === 0) this.cast(this.snap(false));
+    if (this.frame % 6 === 0) this.ropes();
     if (this.frame % 12 === 0)
       for (const p of this.peers.values()) {
         const s = p.watch ? w.stress.get(p.watch) : undefined;
@@ -137,6 +143,25 @@ export class Host {
     if (this.frame % 60 === 0) this.cast({ t: 'nodes', low: [...w.nodeLeft].map(([k, v]) => [k, v]) });
   }
 
+  private ropesAt = 0;
+  private readonly told = new Map<number, string>();
+  /** Tells about ropes that were tied, moved in somebody's hands or pulled harder than before. */
+  private ropes(): void {
+    const w = this.game.world;
+    if (w.ropesAt === this.ropesAt) return;
+    this.ropesAt = w.ropesAt;
+    const gone = [...this.told.keys()].filter((id) => !w.ropes.has(id));
+    for (const id of gone) this.told.delete(id);
+    const ropes: RopeRow[] = [];
+    for (const r of w.ropes.values()) {
+      const row = ropeRow(r);
+      const key = JSON.stringify(row);
+      if (this.told.get(r.id) === key) continue;
+      this.told.set(r.id, key);
+      ropes.push(row);
+    }
+    if (ropes.length || gone.length) this.cast({ t: 'ropes', ropes, gone });
+  }
   /** Tells each player which ring comes next. */
   private races(): void {
     for (const peer of this.peers.values()) {
@@ -240,7 +265,7 @@ export class Host {
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();
-        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0) | (p.dive?.under ? 4096 : 0), p.carry, p.emote, r3(p.emoteAt), p.haul?.id ?? 0];
+        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0) | (p.dive?.under ? 4096 : 0) | (pulls(p) ? 8192 : 0), p.carry, p.emote, r3(p.emoteAt), p.haul?.id ?? 0];
       }),
     };
   }
