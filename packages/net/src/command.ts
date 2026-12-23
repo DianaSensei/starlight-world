@@ -52,6 +52,8 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   lift: { who: id },
   treat: { who: id, mat },
   feed: { item: id, mat },
+  greet: { who: whole(0, 63) },
+  present: { who: whole(0, 63), mat },
   haul: { item: optional(id), con: optional(id), part: optional(id) },
   ping: { at: place, what: optional(word) },
   visit: { who: id },

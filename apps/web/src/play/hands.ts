@@ -661,7 +661,7 @@ export class Hands {
       const left = m.nodeLow.get(hit.node.id) ?? 24;
       this.tip = { title: MATS[hit.node.mat].name, lines: [left < 2 ? 'Cạn rồi, lát nữa sẽ mọc lại.' : `Còn ${left} phần`], keys: left < 2 ? [] : [['Giữ E', 'Lấy']] };
       this.cmd = { c: 'mine', node: hit.node.id };
-    } else if (hit.t === 'person') this.tip = { title: hit.person.name, lines: [hit.person.idle], keys: [['E', 'Nói chuyện, xem đơn']] };
+    } else if (hit.t === 'person') this.tip = { title: hit.person.name, lines: [hit.person.idle], keys: [['E', 'Nói chuyện']] };
     else if (hit.t === 'building') {
       if (hit.b.kind === 'board') this.tip = { title: 'Bảng đơn hàng', lines: [], keys: [['E', 'Xem đơn']] };
       else if (hit.b.kind === 'bench') this.tip = { title: 'Ghế đá', lines: ['Ngồi chờ tới sáng hoặc tối.'], keys: [['E', 'Ngồi chờ']] };

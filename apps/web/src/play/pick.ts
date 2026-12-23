@@ -1,6 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, addScaled, BUILDINGS, CELL, cragR, CRAGS, DIRS, dot, isCritter, len, PARKED, PEOPLE, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, addScaled, BUILDINGS, CELL, cragR, CRAGS, DIRS, dot, isCritter, len, PARKED, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
+import { FOLK } from '../view/residents';
 
 export type Hit =
   | { t: 'part'; d: number; at: Vec; con: ConView; part: Part; face: Dir }
@@ -239,7 +240,7 @@ export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
         if (t < Infinity) take({ t: 'node', d: t, at: addScaled(o, d, t), node: n });
       }
     }
-    for (const p of PEOPLE) {
+    for (const p of FOLK) {
       const t = sphere(o, d, v3(p.x, p.y + 0.65, p.z), 0.55);
       if (t < Infinity) take({ t: 'person', d: t, at: addScaled(o, d, t), person: p });
     }

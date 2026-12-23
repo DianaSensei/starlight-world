@@ -118,10 +118,24 @@ for (const [x, z] of [[21, -65.2], [27, -65.2]]) put('toro', 'hill', 24, x, z, 0
 for (const [x, z] of [[129.4, 61.6], [130.1, 61.2], [138.6, 79]]) put('barrel', 'village', 2, x, z, x, 0);
 for (const [x, z, c] of [[118.5, 66, 2], [119, 78.4, 7]] as const) put('banner', 'village', 2, x, z, 0.3, c);
 put('table', 'village', 2, 127.6, 78.6, 0, 2);
+/** Where the market folk live: south of the ring, doors towards it. */
+export const HOMES = [
+  { x: 10.6, z: 71.4, yaw: Math.PI - 0.12, paint: 8 },
+  { x: 18.6, z: 72.2, yaw: Math.PI + 0.1, paint: 3 },
+  { x: 37.4, z: 63.2, yaw: -2.45, paint: 1 },
+  { x: -12.6, z: 60.8, yaw: 2.5, paint: 7 },
+] as const;
 /** Outside the levelled yards things stand on whatever ground is there. */
 const lay = (kind: BuildingKind, pad: string, spots: readonly (readonly [x: number, z: number, yaw?: number, paint?: number])[]): void => {
   for (const [x, z, yaw = x, paint = 0] of spots) put(kind, pad, rawHeight(x, z) - 0.04, x, z, yaw, paint);
 };
+for (const h of HOMES) {
+  const at = (x: number, z: number): [number, number] => [h.x + Math.cos(h.yaw) * x + Math.sin(h.yaw) * z, h.z - Math.sin(h.yaw) * x + Math.cos(h.yaw) * z];
+  lay('house', 'market', [[h.x, h.z, h.yaw, h.paint]]);
+  lay('kumquat', 'market', [[...at(1.5, 2.7), h.x]]);
+  lay('barrel', 'market', [[...at(-2.7, 1.1), h.z]]);
+  lay('planter', 'market', [[...at(-1.7, 2.75), h.yaw]]);
+}
 lay('rack', 'village', [[121.5, 82.4, 0.4], [139.6, 68.8, 1.9]]);
 lay('net', 'village', [[126.6, 86.6, 0.15]]);
 lay('parasol', 'village', [[113.4, 65.6, 0.5, 1], [112.6, 77.4, 2.4, 7], [116.2, 83.4, 1.2, 3], [119.6, 57.4, 3.6, 8]]);
@@ -151,13 +165,15 @@ export const BUILDINGS: readonly Building[] = list;
 
 /** Townsfolk who hand out the story orders. */
 export interface Person {
+  /** Place in the list of everybody. */
+  no?: number;
   name: string;
   x: number;
   y: number;
   z: number;
   yaw: number;
   color: number;
-  hat: 'h_cap' | 'h_cone' | 'h_chef' | 'h_wool' | 'h_band';
+  hat: string;
   /** Said when there is nothing new. */
   idle: string;
 }

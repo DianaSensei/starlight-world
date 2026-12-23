@@ -1,4 +1,4 @@
-import { briefsFor, cargoDef, MEDALS, PAINTS, PEOPLE, PLACE_NAMES, RULES, type OrderDef, type TownState } from '@starlight/sim';
+import { briefsFor, cargoDef, folkByName, MEDALS, PAINTS, PLACE_NAMES, RULES, type OrderDef, type TownState } from '@starlight/sim';
 import { beanFace, el, icon, num } from './dom';
 import type { PanelHost } from './panels';
 import { medal } from './race';
@@ -23,7 +23,7 @@ export function dailyBox(h: PanelHost, t: TownState): HTMLElement[] {
       : el('button.go', { disabled: !!why, onclick: () => { h.send({ c: 'accept', id: d.id }); h.close(); } }, best ? 'Làm lại' : 'Nhận đề');
     return el(`div.card.brief${on ? '.here' : ''}`,
       el('div.head', icon(`c_${d.cargo![0].kind}`), el('div', el('span.rule', RULES[b.rule].name), el('h3', d.title), el('div.soft', `Lấy ở ${PLACE_NAMES[d.from!]}`)), medal(best?.medal ?? 0)),
-      el('p', RULES[b.rule].text), el('p.said', beanFace(PAINTS[PEOPLE.find((p) => p.name === d.who)?.color ?? 4 + (d.who.length % 5)]), `${d.text} ${cargoDef(d.cargo![0].kind).text}`),
+      el('p', RULES[b.rule].text), el('p.said', beanFace(PAINTS[folkByName(d.who)?.color ?? 4]), `${d.text} ${cargoDef(d.cargo![0].kind).text}`),
       el('div.limits', el('span.num', medal(3), `${b.times[0]} s`), el('span.num', medal(2), `${b.times[1]} s`), el('span', medal(1), 'tới nơi')),
       best && el('div.foot', el('span', `${secs(best.t)} giây, ${best.by}`), el('button.quiet', { onclick: () => void navigator.clipboard.writeText(boast(d, best.t, best.medal)).then(() => h.toast('good', 'Đã chép, dán cho bạn bè được rồi.'), () => h.toast('bad', 'Trình duyệt không cho chép.')) }, 'Chép khoe')),
       el('div.foot', why ? el('span.soft', why) : el('span.pay.num', best?.medal === 3 ? 'Đã đủ thưởng' : `Tới ${num(d.xu)} Xu`), go));

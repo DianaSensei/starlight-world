@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  bagText, CATEGORY_NAMES, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, FOODS, haulLimit, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, priceOf, REACTIONS, SEASONS, STORY, STOVE_HEATS,
+  bagText, CATEGORY_NAMES, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, priceOf, REACTIONS, SEASONS, STORY, STOVE_HEATS,
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
@@ -34,7 +34,7 @@ export interface PanelHost {
   /** Machine under the reticle or closest to the player. */
   aimed(): ConView | null;
 }
-const faceOf = (who: string): HTMLElement => beanFace(PAINTS[PEOPLE.find((p) => p.name === who)?.color ?? 4 + (who.length % 5)]);
+const faceOf = (who: string): HTMLElement => beanFace(PAINTS[folkByName(who)?.color ?? 4]);
 export const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng', el('span.esc', ' (Esc)'))), body);
 /** One button that buys everything still missing. */
 export const buyRest = (h: PanelHost, cost: Bag): HTMLElement | false => {

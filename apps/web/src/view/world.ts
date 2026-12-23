@@ -21,6 +21,7 @@ import { drawFrame, drawSpot, type Frame } from './hologram';
 import { BOOM, MachineView, partPose, PROUD } from './machines';
 import { Seasons } from './seasons';
 import { drawBall, flakes } from './snow';
+import { ResidentView } from './residents';
 import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
@@ -97,6 +98,7 @@ export class WorldView {
   private steam = 0;
   private month = '';
   readonly shoppers: Shoppers;
+  readonly folk: ResidentView;
 
   constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
     this.cover = new Cover(terrain);
@@ -118,6 +120,7 @@ export class WorldView {
     this.haze = new Batches(stage.scene, kit, hm.mat, null, stage.sight);
     this.machines = new MachineView(terrain, wake);
     this.nodes = resourceNodes(terrain);
+    this.folk = new ResidentView(terrain, this.nodes);
     this.nodeById = new Map(this.nodes.map((n) => [n.id, n]));
   }
 
@@ -140,7 +143,11 @@ export class WorldView {
     this.haze.begin();
     const own = m.players.get(m.you)?.track.p;
     this.machines.draw(m, dyn, fx, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
-    this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, own, spots, this.wake, (p) => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30));
+    const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30);
+    // Best friends put a lantern of their own up.
+    const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
+    this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer);
+    this.folk.draw(dyn, m, dt, time, eye, own, cheer);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);

@@ -86,6 +86,17 @@ const yearOf = (day: number): number => Math.floor(Math.max(0, day - 1) / 4) % 3
 function spellsOf(day: number, wish?: SkyWish): readonly Spell[] {
   return day < 1 && wish?.season === undefined ? [] : DAYS[seasonOf(day, wish)][yearOf(day)];
 }
+/** Hours of a day, 5 to 29, when people would rather be under a roof; `hard` ones send everybody home. */
+export function wetHours(day: number, wish?: SkyWish): { from: number; to: number; hard: boolean }[] {
+  const spells: readonly Spell[] = wish?.kind ? [[DAWN, DAWN + 24, wish.kind]] : spellsOf(day, wish);
+  return spells.filter(([, , k]) => MOODS[k].rain > 0 || k === 'blizzard').map(([from, to, k]) => ({ from, to, hard: k === 'storm' || k === 'blizzard' }));
+}
+/** The day an instant belongs to and its hour, 5 to 29: a day begins at five in the morning. */
+export function dayAt(t: number): { day: number; h: number } {
+  const line = lineOf(t);
+  const day = Math.floor((line - DAWN) / 24);
+  return { day, h: line - day * 24 };
+}
 /** How much of a spell there is at an hour: it comes up within the half hour before and is gone soon after. */
 const share = ([from, to]: Spell, h: number): number => smoothstep(from - 0.45, from + 0.35, h) * (1 - smoothstep(to - 0.35, to + 0.45, h));
 
