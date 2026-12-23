@@ -9,6 +9,7 @@ import { briefsFor, finishBrief, newTrek, RULES, stepBriefs, type Brief, type To
 import { stepFlames } from './flames';
 import { eat, liftLimit } from './food';
 import { hand } from './handling';
+import { takeHold } from './haul';
 import { mix } from './lab';
 import { lay, layRow, place, stamp, undo } from './building';
 import { checkOrders } from './goals';
@@ -33,6 +34,7 @@ import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } fr
 import { stepRaces, type Best, type Run } from './races';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepStar, type Star } from './star';
+import { ping, stepMates, visit } from './mates';
 import { loadGame, saveGame, type SaveData } from './save';
 import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
 import { DT, World } from './world';
@@ -58,6 +60,12 @@ export type Command =
   | { c: 'lift'; who: number }
   | { c: 'treat'; who: number; mat: MatId }
   | { c: 'feed'; item: number; mat: MatId }
+  /** Hands on something heavy, to carry it with others: goods, or a block of a machine. */
+  | { c: 'haul'; item?: number; con?: number; part?: number }
+  /** Shows everybody a spot; `what` names what is there. */
+  | { c: 'ping'; at: Vec; what?: string }
+  /** Goes to a friend at once. */
+  | { c: 'visit'; who: number }
   | { c: 'stand' }
   | { c: 'mine'; node: number }
   | { c: 'scoop' }
@@ -150,6 +158,11 @@ export class Game {
   changed = true;
   sideNo = 1;
   private readonly mined = new Map<number, number>();
+  /** When each player last pointed at something, and last went to a friend. */
+  readonly pinged = new Map<number, number>();
+  readonly trips = new Map<number, number>();
+  /** How long beans have been keeping each other warm, s. */
+  cosy = 0;
   /** How long goods have rested in their ring, s. */
   readonly settle = new Map<number, number>();
   readonly trade = new Trade();
@@ -188,6 +201,15 @@ export class Game {
 
   note(to: number, kind: Note['kind'], text: string, more?: string): void {
     this.notes.push({ to, kind, text, more });
+  }
+  /** Something nobody in town had seen before. True the first time. */
+  discover(id: string, name: string, text: string, xu: number): boolean {
+    if (this.found.includes(id)) return false;
+    this.found.push(id);
+    this.xu += xu;
+    this.changed = true;
+    this.note(0, 'found', `Phát hiện mới: ${name}`, `${text} Thưởng ${xu} Xu.`);
+    return true;
   }
   give(b: Bag, n = 1): void {
     put(this.bag, b, n);
@@ -245,9 +267,9 @@ export class Game {
 
   private run(pl: Player, cmd: Command): string | void {
     const w = this.world;
-    const con = 'con' in cmd ? w.constructs.get(cmd.con) : undefined;
+    const con = 'con' in cmd && cmd.con !== undefined ? w.constructs.get(cmd.con) : undefined;
     const m = con && w.machines.get(con.id);
-    const part = m && 'part' in cmd ? m.byId.get(cmd.part) : undefined;
+    const part = m && 'part' in cmd && cmd.part !== undefined ? m.byId.get(cmd.part) : undefined;
     const no = con && guarded(this, pl, cmd.c, con.owner);
     if (no) return no;
     switch (cmd.c) {
@@ -329,7 +351,7 @@ export class Game {
         if (!this.near(pl, w.itemPos(it.id), 4)) return 'Xa quá, lại gần hơn.';
         if (this.active.some((a) => a.def.brief?.rule === 'hands' && a.items.includes(it.id))) return `Đề này cấm ôm. ${RULES.hands.text}`;
         const kg = Math.round(weightOf(it));
-        if (kg > liftLimit(pl)) return `${cargoDef(it.kind).name} nặng ${kg} kg, đậu chỉ ôm được ${liftLimit(pl)} kg. Dùng tay kẹp, đẩy${kg <= 48 ? ', hoặc ăn cơm nắm' : ''}.`;
+        if (kg > liftLimit(pl)) return `${cargoDef(it.kind).name} nặng ${kg} kg, đậu chỉ ôm được ${liftLimit(pl)} kg. Rủ bạn khiêng chung, dùng tay kẹp, đẩy${kg <= 48 ? ', hoặc ăn cơm nắm' : ''}.`;
         if (it.held && it.held !== pl.id) return 'Bạn khác đang ôm món này.';
         if (it.fixed) w.unfix(it.id);
         w.hold(pl, it.id);
@@ -342,7 +364,20 @@ export class Game {
         return treat(this, pl, cmd.who, cmd.mat);
       case 'feed':
         return feed(this, pl, cmd.item, cmd.mat);
+      case 'haul': {
+        if (pl.haul) return w.letGo(pl);
+        // A machine held for repairs has to be let go first, which is up to its maker.
+        if (con) return (!con.live && guarded(this, pl, 'live', con.owner)) || takeHold(w, pl, con.id, cmd.part);
+        if (cmd.item === undefined) return;
+        if (this.active.some((a) => a.def.brief?.rule === 'hands' && a.items.includes(cmd.item!))) return `Đề này cấm ôm. ${RULES.hands.text}`;
+        return takeHold(w, pl, cmd.item);
+      }
+      case 'ping':
+        return ping(this, pl, cmd.at, cmd.what);
+      case 'visit':
+        return visit(this, pl, cmd.who);
       case 'drop':
+        if (pl.haul) return w.letGo(pl);
         if (pl.lift) return putDown(w, pl, false);
         if (pl.carry) {
           if (cmd.at && putAt(w, pl, cmd.at, cmd.yaw)) return;
@@ -615,6 +650,7 @@ export class Game {
     if (this.world.tick % 30 === 7) stepCoats(this);
     if (this.world.tick % 30 === 13) stepElements(this, 0.5);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
+    if (this.world.tick % 30 === 23) stepMates(this, 0.5);
   }
 
   /** Pays an order out; story orders also light lanterns and raise the town. */

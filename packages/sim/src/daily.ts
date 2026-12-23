@@ -1,5 +1,6 @@
 import { cargoDef, type Cargo, type CargoKind } from './cargo';
 import type { ActiveOrder, Game } from './game';
+import { crew } from './haul';
 import { makeRng, v3, type Vec } from './math';
 import type { OrderDef } from './orders';
 import { isWheel, partDef, type PartKind } from './parts';
@@ -129,11 +130,11 @@ export function stepBriefs(g: Game): void {
       const body = w.itemBody(id);
       if (!it || !body) continue;
       const p = body.translation();
-      if (a.trek.t0 === undefined && (it.held || Math.hypot(p.x - from.x, p.z - from.z) > from.r + 1)) {
+      if (a.trek.t0 === undefined && (it.held || crew(w, id) || Math.hypot(p.x - from.x, p.z - from.z) > from.r + 1)) {
         a.trek.t0 = w.time;
         g.changed = true;
       }
-      if (b.rule === 'sky') falls(a.trek, it, p, body.linvel(), to.y);
+      if (b.rule === 'sky') falls(a.trek, it, p, body.linvel(), to.y, crew(w, id) > 0);
       const bad = b.rule === 'wheels' ? 'có bánh xe' : b.rule === 'small' ? `có hơn ${TINY} linh kiện` : b.rule === 'calm' ? 'chạy điện' : '';
       if (bad && touching(g, it).some((c) => (b.rule === 'wheels' ? c.some((x) => isWheel(x.kind)) : b.rule === 'calm' ? c.some((x) => powered(x.kind)) : c.length > TINY))) {
         home(g, it, from, i);
@@ -144,8 +145,8 @@ export function stepBriefs(g: Game): void {
 }
 /** Moves things by current or by gas; lamps and sensors do not count. */
 const powered = (k: PartKind): boolean => k === 'rocket' || (partDef(k).use ?? 0) > 50;
-function falls(t: Trek, it: Cargo, p: Vec, v: Vec, floor: number): void {
-  if (it.held || it.fixed) {
+function falls(t: Trek, it: Cargo, p: Vec, v: Vec, floor: number, hands: boolean): void {
+  if (it.held || it.fixed || hands) {
     t.fell.delete(it.id);
     t.peak.set(it.id, p.y);
     return;

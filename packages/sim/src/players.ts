@@ -5,6 +5,7 @@ import { add, addScaled, clamp, len, norm, rotate, scale, sub, v3, type Vec } fr
 import type { Coat } from './coat';
 import { legs, PUFFS, type FxId } from './food';
 import { fling, landing, stepHeld, type Grip } from './friends';
+import type { Haul } from './haul';
 import { GROUPS, type Controls } from './machine';
 import { sidestep } from './sidestep';
 import type { World } from './world';
@@ -53,6 +54,8 @@ export interface Player {
   put?: { at: Vec; until: number; yaw?: number };
   /** Friend held overhead, and what holds this bean itself. */
   lift: number;
+  /** Something too heavy for one bean that it holds on to, with or without friends. */
+  haul?: Haul;
   by?: Grip;
   /** Clamps leave a bean alone until then. */
   freeAt: number;
@@ -254,6 +257,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (ground && !rolling && drive > 0.3 && p.jumpLock <= 0) nv = push(w, p, dir, nv, Math.min(PUSH, grip * PLAYER_KG) * dt);
   b.setLinvel(nv, true);
   if (rolling && Math.hypot(nv.x, nv.z) > 1) p.face = Math.atan2(nv.x, nv.z);
+  else if (p.haul) p.glide = false;
   else if (drive > 0.1) {
     const a = Math.atan2(dir.x, dir.z);
     let d = a - p.face;

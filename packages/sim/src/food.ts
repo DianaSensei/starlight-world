@@ -1,6 +1,7 @@
 import { free } from './friends';
 import type { Game } from './game';
 import { clamp, dist } from './math';
+import { cuddle } from './mates';
 import { MATS, type MatId } from './materials';
 import type { Player } from './players';
 import { CHILL } from './weather';
@@ -51,7 +52,8 @@ export function stepBody(w: World, p: Player, dt: number): void {
   const at = p.body.translation();
   const { sky } = w;
   // A roof keeps the icy wind off.
-  const t = w.tempAt(at) + (p.roof ? CHILL * sky.snow * sky.gale : 0);
+  let t = w.tempAt(at) + (p.roof ? CHILL * sky.snow * sky.gale : 0);
+  if (t < 4) t += cuddle(w, p);
   let pull = 0;
   // Mild frost only makes a bean shiver; it takes a blizzard or the frozen island to freeze one stiff.
   let rest = 0;

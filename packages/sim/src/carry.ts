@@ -32,7 +32,7 @@ export function throwDir(yaw: number, pitch: number, lob = LOB): Vec {
 }
 
 /** Turns goods upright and square with the bean, so they sit neatly in its hands and stack well. */
-function square(body: RAPIER.RigidBody, face: number): void {
+export function square(body: RAPIER.RigidBody, face: number): void {
   const q = body.rotation();
   const up = rotate(q, v3(0, 1, 0));
   const tip = cross(up, v3(0, 1, 0));

@@ -10,6 +10,8 @@ import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, s
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
+import { stepHaul } from './haul';
+import { upkeep } from './upkeep';
 import { spawnPlayer, stepPlayer, type Player } from './players';
 import { analyse, hangingFrom, type Stress } from './structure';
 import { hourAt, PADS, resourceNodes, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
@@ -632,7 +634,7 @@ export class World {
       this.itemBodies.get(it.id)?.collider.setCollisionGroups(GROUPS.item >>> 0);
     }
     p.carry = 0;
-    p.put = undefined;
+    p.put = p.haul = undefined;
     if (p.lift) putDown(this, p, false);
   }
   sit(p: Player, c: number, part: number): boolean {
@@ -690,6 +692,7 @@ export class World {
       stepBody(this, p, DT);
       stepPlayer(this, p, DT);
       stepCarry(this, p, DT);
+      stepHaul(this, p, DT);
     }
     this.phys.step(this.queue);
     this.contacts();
@@ -697,7 +700,7 @@ export class World {
     drills(this, DT);
     if (this.tick % 12 === 0) this.checkBreaks();
     if (this.tick % 15 === 0) this.heat(DT * 15);
-    if (this.tick % 30 === 0) this.upkeep();
+    if (this.tick % 30 === 0) upkeep(this);
   }
 
   /** Slabs only smooth a floor over: what they feel belongs to the block below. */
@@ -763,32 +766,6 @@ export class World {
     }
     belts(this, pairs);
     tack(this, pairs, DT);
-  }
-
-  private upkeep(): void {
-    for (const it of [...this.items.values()]) {
-      const at = this.itemPos(it.id);
-      if (at.y < -30 || Math.abs(at.x) > 400 || Math.abs(at.z) > 400) this.removeItem(it.id);
-    }
-    for (const [id, m] of [...this.machines]) {
-      if (!m.con.live || m.anchored) continue;
-      const b = m.bodies.get(m.mainGroup())!;
-      const at = b.translation();
-      if (at.y < -40 || at.y > 400 || Math.abs(at.x) > 420 || Math.abs(at.z) > 420) this.removeConstruct(id);
-    }
-    if (this.tick % 600 === 0) for (const [id, n] of this.nodeLeft) {
-      if (n >= 24) this.nodeLeft.delete(id);
-      else this.nodeLeft.set(id, n + 2);
-    }
-    // Charging stations fill machines parked nearby.
-    for (const s of this.machines.values()) {
-      if (!s.anchored) continue;
-      for (const p of s.con.parts) {
-        if (p.kind !== 'charger') continue;
-        const at = s.posOf(p);
-        for (const m of this.machines.values()) if (m !== s && m.capacity > 0 && dist(m.posOf(m.con.parts[0]), at) < 6) m.charge(20);
-      }
-    }
   }
 
   speedOf(c: number): number {

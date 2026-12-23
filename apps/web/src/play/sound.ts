@@ -310,6 +310,8 @@ export class Sound {
       case 'egg': this.tone(500, 0.12, 0.2 * v, 'sine', 1100); this.tone(900, 0.1, 0.12 * v, 'sine', 1500, 0.1); break;
       case 'jar': for (const [i, f] of [784, 988, 1175, 1568, 1976].entries()) this.tone(f, 0.16, 0.13 * v, 'triangle', f, i * 0.07); break;
       case 'burst': this.hiss(3200, 1.2, 0.5 * v, 'highpass', 1200); this.tone(180, 0.7, 0.25 * v, 'sine', 900); break;
+      case 'ping': for (const [i, f] of [988, 1319].entries()) this.tone(f, 0.16, 0.12, 'sine', f, i * 0.09); break;
+      case 'warp': for (const [i, f] of [523, 659, 784, 1047].entries()) this.tone(f, 0.2, 0.1 * v, 'triangle', f, i * 0.05); break;
       case 'snow': this.hiss(1500 * r, 0.05 + 0.13 * e.k, 0.34 * v * (0.4 + 0.6 * e.k), 'bandpass', 380); if (e.k === 1) this.tone(120 * r, 0.1, 0.22 * v, 'triangle', 60); break;
       case 'steam': this.hiss(4200, 0.8, 0.14 * v, 'highpass', 6500); break;
       case 'boom': this.hiss(900, 1.4, 0.9 * v, 'lowpass', 50); this.tone(90, 0.8, 0.7 * v, 'sine', 28); break;

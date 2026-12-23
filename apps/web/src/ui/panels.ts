@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  bagText, CATEGORY_NAMES, FLAME_STEP, FLAMES, FOODS, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, priceOf, REACTIONS, SEASONS, STORY, STOVE_HEATS,
+  bagText, CATEGORY_NAMES, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, FOODS, haulLimit, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, priceOf, REACTIONS, SEASONS, STORY, STOVE_HEATS,
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
@@ -177,10 +177,10 @@ export function benchPanel(h: PanelHost): HTMLElement {
 
 export function helpPanel(h: PanelHost): HTMLElement {
   const keys: [string, string][] = h.touch ? [
-    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Giữ Nhảy', 'Mở đèn lồng bay khi đang rơi'], ['Giữ Lăn', 'Cuộn tròn lăn, xuống dốc rất nhanh'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Giữ nút Đặt', 'Kéo cùng ngón đó để đặt cả dãy'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Dây', 'Nối dây tín hiệu: giữ Nối rồi quét qua mọi nơi nhận'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
+    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Giữ Nhảy', 'Mở đèn lồng bay khi đang rơi'], ['Giữ Lăn', 'Cuộn tròn lăn, xuống dốc rất nhanh'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Giữ nút Đặt', 'Kéo cùng ngón đó để đặt cả dãy'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Dây', 'Nối dây tín hiệu: giữ Nối rồi quét qua mọi nơi nhận'], ['Chỉ chỗ', 'Bạn trong phố thấy nơi bạn đang ngắm'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
   ] : [
     ['W A S D', 'Đi'], ['Shift', 'Chạy'], ['Space', 'Nhảy. Giữ khi đang rơi: mở đèn lồng bay'], ['C', 'Cuộn tròn lăn. Đang xây: đi rón rén'], ['Lăn chuột', 'Xa, gần. Đang xây: nâng, hạ'], ['E', 'Dùng, ôm, nói chuyện'], ['Chuột trái', 'Đặt linh kiện, giữ và kéo để đặt cả dãy, sàn, tường. Đang ôm hàng: giữ để ngắm, thả để ném'], ['Chuột phải', 'Tháo linh kiện'], ['Q', 'Kho linh kiện'], ['1 tới 9', 'Ô nhanh, bấm lại để cất'], ['R', 'Xoay. Shift R đổi hướng'],
-    ['Y', 'Đang cầm linh kiện: gắn cả hai bên máy, hay một bên'], ['X', 'Nối dây tín hiệu: bấm nơi phát, giữ chuột quét qua mọi nơi nhận'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['M', 'Mua đủ nguyên liệu còn thiếu cho thứ đang cầm'], ['Z', 'Hoàn tác lần đặt cuối, kể cả một dãy hay một bản vẽ'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
+    ['Y', 'Đang cầm linh kiện: gắn cả hai bên máy, hay một bên'], ['X', 'Nối dây tín hiệu: bấm nơi phát, giữ chuột quét qua mọi nơi nhận'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['M', 'Mua đủ nguyên liệu còn thiếu cho thứ đang cầm'], ['Z', 'Hoàn tác lần đặt cuối, kể cả một dãy hay một bản vẽ'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['K', 'Khiêng đồ nặng, hay cả cái máy, cùng bạn'], ['Chuột giữa, L', 'Chỉ chỗ cho cả phố thấy'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
   ];
   const facts = [
     `Đèn lồng bay theo khí thật: gió đẩy, sườn đồi hắt gió lên, khí nóng từ máy sưởi, máy phát hay miệng núi lửa nâng lên. Quạt gắn úp xuống thì thổi ngược lên trời. Ôm hàng nặng thì rơi nhanh hơn.`,
@@ -199,6 +199,8 @@ export function helpPanel(h: PanelHost): HTMLElement {
     'Đảo Băng làm đậu cóng, Đảo Lửa làm đậu lả đi. Ăn uống đúng món thì chịu được.',
     `Xà phòng làm mặt linh kiện trơn tuột, hồ dán làm nó dính. Mở túi${h.touch ? '' : ' (Tab)'}, bấm Bôi. Nước biển rửa trôi cả hai.`,
     `Chơi cùng bạn: ngắm vào bạn rồi ${h.touch ? 'chạm nút nhấc lên, chạm nút ném để ném' : 'bấm E để nhấc lên, giữ chuột trái ngắm rồi thả để ném'}. Mời ăn, bôi xà phòng hay hồ lên bạn cũng được. Đang bị nhấc thì ${h.touch ? 'chạm Nhảy' : 'bấm Space'} để nhảy xuống. Tay kẹp gắp được cả đậu.`,
+    `Đồ nặng quá sức một đậu thì rủ bạn cùng khiêng: mỗi đậu gánh được chừng ${Math.round(haulLimit(LIFT_LIMIT))} kg, ăn cơm nắm thì ${Math.round(haulLimit(LIFT_STRONG))} kg. Cả cái máy chưa có móng cũng khiêng được. Đi ngược nhau thì tuột tay.`,
+    'Ở xa bạn quá thì mở nút Dừng, chọn Tới chỗ bạn ấy. Trời rét thì đứng sát nhau cho ấm, ôm một con gà cũng được.',
     `Gà, vịt, heo có ý riêng: ${h.touch ? 'chạm Cho ăn' : 'bấm G để cho ăn gạo'} thì chúng đi theo bạn, còi và tiếng nổ làm chúng chạy. Dắt heo đi dạo thì nó đào được hũ Xu, gà ăn no thì đẻ trứng. Món lạ như đậu hầm, ớt, nước có ga thì… cứ thử.`,
     'Hàng rơi xuống biển: gỗ, dưa, thùng kín thì nổi, sắt đá thì chìm.',
     'Quầy hàng bán cho khách qua lại: chỗ nóng mua trà đá, chỗ lạnh mua trà nóng, đảo càng xa trả càng cao. Hàng ra đảo xa phải đóng thùng rồi chở. Quầy gắn lên xe thì thành xe bán rong.',

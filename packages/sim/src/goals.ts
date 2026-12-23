@@ -2,6 +2,7 @@ import { cargoDef, isCritter, type Cargo } from './cargo';
 import { RULES } from './daily';
 import type { ActiveOrder, Game } from './game';
 import { DIRS } from './grid';
+import { crew } from './haul';
 import { dist } from './math';
 import { hourAt } from './terrain';
 import { ZONES } from './town';
@@ -34,7 +35,7 @@ function checkDelivery(g: Game, a: ActiveOrder, dt: number): void {
       continue;
     }
     const p = w.itemPos(id);
-    const inside = Math.hypot(p.x - z.x, p.z - z.z) < z.r + 0.3 && p.y > z.y - 1.2 && p.y < z.y + 5 && !it.held;
+    const inside = Math.hypot(p.x - z.x, p.z - z.z) < z.r + 0.3 && p.y > z.y - 1.2 && p.y < z.y + 5 && !it.held && !crew(w, id);
     if (!inside) {
       g.settle.delete(id);
       continue;

@@ -2,8 +2,8 @@ import { el, fill, show } from '../ui/dom';
 import type { Keys } from './keys';
 
 /** Keys shown in tips, and the key they stand for. */
-const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
-const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Dây'], ['Escape', 'Dừng']];
+const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
+const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Dây'], ['KeyL', 'Chỉ chỗ'], ['Escape', 'Dừng']];
 /** A quick tap still holds the key this long, ms, so the game sees it. */
 const TAP = 90;
 /** How far the thumb moves for a full step, px. */
@@ -19,13 +19,17 @@ export class Touch {
   private eye: { id: number; x: number; y: number } | null = null;
   private readonly down = new Map<number, () => void>();
   private actKey = '';
+  /** Pointing things out needs somebody to point them out to. */
+  private readonly point: HTMLElement;
 
   constructor(private readonly keys: Keys) {
     const walk = el('div.walk', { onpointerdown: (e: PointerEvent) => this.grip(e) });
     const look = el('div.look', { onpointerdown: (e: PointerEvent) => {
       this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
     } });
-    this.root.append(look, walk, this.ring, el('div.menu-pads', ...MENU.map(([code, name]) => this.button(name, () => this.keys.press(code)))), this.acts);
+    const pads = MENU.map(([code, name]) => this.button(name, () => this.keys.press(code)));
+    this.point = pads[MENU.findIndex(([code]) => code === 'KeyL')];
+    this.root.append(look, walk, this.ring, el('div.menu-pads', ...pads), this.acts);
     // No click follows a touch here, or it would land on the panel that just opened.
     this.root.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     window.addEventListener('pointermove', (e) => this.move(e));
@@ -93,8 +97,9 @@ export class Touch {
     }, cls)] : [];
   }
 
-  frame(on: boolean, hints: readonly [string, string][], seated: boolean): void {
+  frame(on: boolean, hints: readonly [string, string][], seated: boolean, mates: boolean): void {
     show(this.root, on);
+    show(this.point, mates);
     if (!on) {
       if (this.stick) this.drop();
       this.eye = null;

@@ -25,7 +25,7 @@ import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
 import { CritterView } from './critters';
-import { dotAhead, drawAim, drawBelow, drawPlaces, layPlaces } from './places';
+import { dotAhead, drawAim, drawBelow, drawPings, drawPlaces, layPlaces, type Pinged } from './places';
 import { Pops, ZIP } from './pops';
 import { rod, TownView } from './town';
 
@@ -57,6 +57,8 @@ export interface Marks {
   /** The machine this player sits in, and where it would come down. */
   ride?: number;
   below?: Below | null;
+  /** Signs put up by players. */
+  pings?: readonly Pinged[];
   target?: number;
   /** Camera is inside the player's own bean. */
   hideMe: boolean;
@@ -151,6 +153,7 @@ export class WorldView {
     drawPlaces(dyn, this.veils, m, stage.camera.position, time, stage.sky.state.night, spots);
     drawAim(dyn, marks.land ?? null, marks.arc ?? [], time);
     if (marks.below) drawBelow(dyn, marks.below, eye, time);
+    if (marks.pings) drawPings(dyn, marks.pings, eye, time);
     if (marks.wires) this.drawWires(marks.wires, marks.from, marks.loose, time);
     for (const e of marks.ends ?? []) {
       const s = e.hot ? 0.055 + 0.007 * Math.sin(time * 9) : 0.034;
@@ -294,7 +297,7 @@ export class WorldView {
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you ? hideMe : inFace(p.track.p, this.stage.camera.position)) continue;
       const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
-      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, lifting: p.lifting, seated: p.seated, carry: p.carry > 0, pitch: p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, lifting: p.lifting, seated: p.seated, carry: p.carry > 0 || p.haul > 0, pitch: p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
     }
@@ -346,6 +349,10 @@ export class WorldView {
           break;
         case 'snow':
           flakes(fx, e.at, e.k);
+          break;
+        case 'warp':
+          fx.sparks(e.at, 34, 4.2, 3, 0.9, 2);
+          fx.puff(e.at, 12, 1.8, 3, 0.16, 0.8);
           break;
         case 'splash':
           for (let i = 0; i < 18; i++) fx.add({ p: v3(e.at.x, 0.05, e.at.z), v: v3((Math.random() - 0.5) * 3.4, 2 + Math.random() * 3, (Math.random() - 0.5) * 3.4), size: 0.07, paint: 9, g: 9, life: 0.8, drag: 0.5 });

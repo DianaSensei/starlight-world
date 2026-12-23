@@ -21,6 +21,8 @@ import { Eye } from './camera';
 import { snowy } from './carry';
 import { Hands } from './hands';
 import { Keys } from './keys';
+import { pick } from './pick';
+import { markOf } from './reach';
 import { NetLink, SoloLink, type Link } from './link';
 import { placeAt } from './music';
 import { Sound } from './sound';
@@ -77,6 +79,7 @@ export class App {
       this.hud.did('Chuột phải', this.hands.tip);
       this.hands.clickRight();
     };
+    this.keys.onMiddle = () => this.mode === 'play' && !this.panel && this.point();
     this.keys.onLock = (on) => this.locked(on);
     canvas.addEventListener('click', () => {
       if (this.mode === 'play' && !this.panel) this.keys.lock();
@@ -134,6 +137,7 @@ export class App {
         if (x.t === 'land' && x.who === m.you) this.eye.land(12);
         if (x.t === 'deliver' && x.xu && Math.hypot(x.at.x - this.eye.pos.x, x.at.z - this.eye.pos.z) < 30) this.eye.nod = 1;
       }
+      for (const x of e) if (x.t === 'ping') this.hud.pings.add(x.at, x.who, x.what);
       for (const x of e) if (x.t === 'boom') this.eye.shake = Math.max(this.eye.shake, clamp(1.4 - Math.hypot(x.at.x - this.eye.pos.x, x.at.y - this.eye.pos.y, x.at.z - this.eye.pos.z) / 22, 0, 1));
     };
     m.onNote = (n) => {
@@ -238,7 +242,7 @@ export class App {
     const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch });
     if (!this.mirror.town) return;
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
-      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, sky: this.mirror.town.sandbox ? skyBox(this.mirror.town, (c) => this.cmd(c)) : null, folk: this.link.online ? { m: this.mirror, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }) } : null,
+      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, sky: this.mirror.town.sandbox ? skyBox(this.mirror.town, (c) => this.cmd(c)) : null, folk: this.link.online ? { m: this.mirror, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
       more: this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
         this.closePanel(true);
         this.keys.press(code);
@@ -363,6 +367,14 @@ export class App {
         this.hud.note({ kind: 'info', text: c.live ? 'Đã giữ máy lại, sửa thoải mái.' : 'Máy được thả ra.' });
         return this.cmd({ c: 'live', con: c.id, on: !c.live });
       }
+      case 'KeyK': {
+        const t = h.target();
+        const it = h.hit?.t === 'item' ? h.hit.id : 0;
+        if (this.mirror.players.get(this.mirror.you)?.haul) return this.cmd({ c: 'drop' });
+        if (h.tool.t !== 'none' || (!t && !it)) return;
+        return this.cmd(t ? { c: 'haul', con: t.con.id, part: t.part.id } : { c: 'haul', item: it });
+      }
+      case 'KeyL': return this.point();
       case 'KeyT': {
         const c = h.nearestMachine(12, (x) => x.anchored);
         h.stressOn = !c || h.stressOn === c.id ? 0 : c.id;
@@ -383,6 +395,15 @@ export class App {
     }
   }
 
+  /** Shows everybody what the reticle is on, near or far. */
+  private point(): void {
+    const { mirror: m, eye } = this;
+    const hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: 140, items: true, pets: true, things: true, beans: true, water: true });
+    if (!hit) return;
+    const it = hit.t === 'item' ? m.items.get(hit.id) : undefined;
+    const what = it ? `item${it.kind}` : hit.t === 'part' ? `part${hit.part.kind}` : hit.t === 'node' ? `mat${hit.node.mat}` : hit.t === 'bean' ? `bean${hit.id}` : 'here';
+    this.cmd({ c: 'ping', at: hit.t === 'ground' || hit.t === 'part' ? hit.at : markOf(m, hit), what });
+  }
   private eat(k: MatId): void {
     this.lastFood = k;
     this.cmd({ c: 'eat', mat: k });
@@ -502,10 +523,10 @@ export class App {
     const wiring = hands.tool.t === 'wire' || (hands.tool.t === 'part' && selfWired(hands.tool.kind));
     const wires = wiring ? hands.nearestMachine(8, (c) => hands.tool.t === 'wire' || !c.anchored) ?? undefined : undefined;
     this.drop = ride && playing ? below(m, this.terrain, ride.con) : null;
-    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: this.drop, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming });
+    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: this.drop, pings: hud.pings.signs(m), target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, hands.tip?.keys ?? [], !!ride);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, hands.tip?.keys ?? [], !!ride, m.players.size > 1);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach());

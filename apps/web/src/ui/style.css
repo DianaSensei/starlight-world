@@ -167,6 +167,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .tag.star > span { background: #cfe6ff; color: var(--deep); text-shadow: none; font-weight: 700; }
 .tag.star.hot > span { background: #ff9a4d; }
 .tag.warn > span { background: #a3304a; }
+.tag.ping > span { background: var(--jade); color: var(--deep); text-shadow: none; font-weight: 700; box-shadow: 0 0 0 2px rgb(255 255 255 / .75); }
+.tag.mate > span { opacity: .78; font-size: 12.5px; }
 .tag.pay > span { color: var(--lamp); font-size: 16px; font-weight: 800; }
 .chat { position: absolute; left: 18px; bottom: 150px; width: 340px; display: grid; gap: 3px; font-size: 14.5px; }
 .chat input { pointer-events: auto; }

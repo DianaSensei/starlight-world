@@ -5,6 +5,8 @@ import { el, fill } from './dom';
 export interface FolkHost {
   m: Mirror;
   send(c: Command): void;
+  /** Goes to a friend at once. */
+  visit(id: number): void;
   /** Shows a player out of the town. */
   out(id: number): void;
 }
@@ -24,6 +26,7 @@ export function folkCard(h: FolkHost): HTMLElement {
       return el('div.foot',
         el('div.who', el('i', { style: { background: PAINTS[p.color] ?? PAINTS[0] } }), el('b', p.name), el('span.soft', [you && 'bạn', p.folk === KEEPER && 'chủ phố', !p.folk && 'khách'].filter(Boolean).join(', '))),
         !you && el('div.rowb',
+          el('button.go', { onclick: () => h.visit(p.id) }, 'Tới chỗ bạn ấy'),
           d.own && me > 0 && p.folk > 0 && el(`button${mine ? '.on' : ''}`, { onclick: () => h.send({ c: 'pal', who: p.folk, on: !mine }) }, mine ? 'Đang sửa chung' : 'Cho sửa đồ của tôi'),
           keeper && el('button.quiet', { onclick: (e: Event) => {
             // Asked twice: the way back is shut for ten minutes.
