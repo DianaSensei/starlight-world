@@ -56,6 +56,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   scrap: { con: id },
   sleep: { to: oneOf('day', 'night') },
   emote: { e: whole(0, 7) },
+  hat: { hat: word },
   sandbox: { on: bool },
   unstick: {},
 };

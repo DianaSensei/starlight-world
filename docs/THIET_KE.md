@@ -35,6 +35,24 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 - **Không khí thật**: gió đẩy đèn; gió gặp sườn đồi bị hắt lên; máy sưởi, máy phát và miệng núi lửa tạo cột khí nóng; quạt và tên lửa thổi ngược với hướng đẩy, nên quạt gắn úp xuống thành thang máy gió. Luật nằm ở `packages/sim/src/air.ts`.
 - **Đốm lửa**: 60 đốm rải khắp quần đảo, trên mái nhà, giữa biển, dọc đường lăn, trên cột khí núi lửa, trên Đảo Mây. Mỗi đốm 5 Xu. Cứ 10 đốm thì đèn lồng cả phố lên một cấp: rơi chậm hơn 7%, bay nhanh hơn 4,5%, thưởng 80 Xu.
 
+## Đua vòng, sao rơi, mũ
+
+Ba thứ để lúc nào quần đảo cũng có việc chơi ngoài chở hàng.
+
+- **Đua vòng**: 5 đường (`packages/sim/src/races.ts`). Qua vòng đầu là bắt đầu tính giờ, qua đủ các vòng theo thứ tự là về đích, đi bằng gì cũng được. Mỗi huy chương trả thưởng một lần: đồng 40, bạc 60, vàng 100 Xu. Kỷ lục là của cả phố, có ghi tên người lập.
+
+| Đường | Cách đi hợp nhất | Vàng, bạc, đồng (giây) |
+| --- | --- | --- |
+| Lăn Đồi Gió | Lăn | 5; 7,5; 14 |
+| Bay Đảo Lửa | Đèn lồng bay | 9,5; 12; 20 |
+| Vòng quanh Làng Chài | Thuyền tự đóng | 38; 50; 75 |
+| Dốc tuyết | Lăn | 8; 11; 18 |
+| Đường lên Đảo Mây | Cột khí nóng núi lửa rồi thả đèn lồng | 44; 50; 65 |
+
+- **Sao rơi**: mỗi đêm một ngôi, trong khoảng 20 tới 22 giờ 36, rớt xuống một đảo bất kỳ, nặng 22 kg, nóng 900 °C. Mang về gốc đa Chợ Đêm trước 6 giờ sáng được 120 Xu, còn trên 300 °C thêm 80 Xu. Ôm vật trên 120 °C thì nóng dần rồi phải buông; trà đá chịu được. Rơi xuống biển thì nguội nhanh.
+- **Mũ**: 18 chiếc, mua bằng Xu hoặc nhận khi xong thử thách (đốm lửa, huy chương vàng, sao). Chỉ để đẹp, cả phố dùng chung.
+- **Pháo hoa Chợ Đêm**: 20 giờ tới 20 giờ 45 mỗi tối, chỉ để ngắm.
+
 ## Linh kiện
 
 56 món, chia sáu nhóm:

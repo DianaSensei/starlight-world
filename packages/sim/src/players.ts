@@ -29,6 +29,8 @@ export interface Player {
   id: number;
   name: string;
   color: number;
+  /** Hat it chose, empty for the one that goes with its colour. */
+  hat: string;
   body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
   input: PlayerInput;
@@ -90,7 +92,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, name, color, body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false, glide: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false, glide: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */

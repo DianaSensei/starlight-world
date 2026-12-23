@@ -51,6 +51,15 @@ export function stepBody(w: World, p: Player, dt: number): void {
   let pull = 0;
   if (t < 4 && !p.fx.warm && !p.fx.spicy && !nearHeat(w, p)) pull = -clamp((4 - t) / 19, 0.2, 1) * (p.swim ? 2.5 : 1) / 45;
   else if (t > 40 && !p.fx.cool) pull = clamp((t - 40) / 6, 0.2, 1) / 60;
+  // Something red hot in the arms: tea helps, dropping it helps more.
+  const held = p.carry ? w.items.get(p.carry) : undefined;
+  if (held && held.temp > 120 && !p.fx.cool) {
+    pull = clamp(held.temp / 900, 0.25, 1) / 11;
+    if (p.feel >= 1) {
+      w.emit({ t: 'steam', at });
+      w.letGo(p);
+    }
+  }
   p.feel = pull ? clamp(p.feel + pull * dt, -1, 1) : Math.abs(p.feel) < dt / 10 ? 0 : p.feel - (Math.sign(p.feel) * dt) / 10;
 }
 

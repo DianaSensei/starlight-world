@@ -30,6 +30,7 @@ export const CARGO = {
   boom: { name: 'Thùng pháo', kg: 10, shape: 'drum', r: 0.21, t0: 28, c: 9000, ua: 3, max: 120, fragile: 9000, text: 'Nóng quá hoặc va mạnh là nổ.' },
   core: { name: 'Lõi đèn', kg: 45, shape: 'ball', r: 0.24, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
   pack: { name: 'Thùng hàng bán', kg: 12, shape: 'box', r: 0.21, text: 'Đặt sát một quầy hàng là tự xếp lên quầy.' },
+  star: { name: 'Sao rơi', kg: 22, shape: 'ball', r: 0.24, t0: 900, c: 24000, ua: 4, text: 'Nóng bỏng tay. Nhúng nước biển thì nguội nhanh.' },
 } as const satisfies Record<string, CargoDef>;
 export type CargoKind = keyof typeof CARGO;
 export const cargoDef = (k: CargoKind): CargoDef => CARGO[k];

@@ -1,9 +1,9 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { blueprintCost, blueprintLevel, checkBlueprint, footing, instantiate, MAX_PARTS, turnBlueprint, type Blueprint } from './blueprint';
-import { cargoDef, type CargoKind } from './cargo';
+import { cargoDef } from './cargo';
 import { addPart, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, type Construct, type Part, type Pose } from './construct';
 import { smear, stepCoats, type Coat } from './coat';
-import { FLAME_STEP, FLAMES, stepFlames } from './flames';
+import { stepFlames } from './flames';
 import { eat, liftLimit } from './food';
 import { mix } from './lab';
 import { checkOrders } from './goals';
@@ -17,6 +17,10 @@ import { GROUPS } from './machine';
 import type { Player } from './players';
 import { DAY_SECONDS, hourAt, MAP, sunlight } from './terrain';
 import { BUILDINGS, DEPOTS } from './town';
+import { wear } from './hats';
+import { stepRaces, type Best, type Run } from './races';
+import { stepStar, type Star } from './star';
+import { loadGame, saveGame, type SaveData } from './save';
 import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
 import { World } from './world';
 
@@ -53,6 +57,7 @@ export type Command =
   | { c: 'scrap'; con: number }
   | { c: 'sleep'; to: 'day' | 'night' }
   | { c: 'emote'; e: number }
+  | { c: 'hat'; hat: string }
   | { c: 'sandbox'; on: boolean }
   | { c: 'unstick' };
 
@@ -77,7 +82,9 @@ export interface TownState {
   offers: OrderDef[];
   sandbox: boolean;
   flames: number[];
-  stats: { delivered: number; placed: number; earned: number; /** Longest throw of a bean, m. */ toss?: number };
+  best: Record<string, Best>;
+  hats: string[];
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Longest throw of a bean, m. */ toss?: number };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -85,23 +92,6 @@ export interface Note {
   kind: 'info' | 'good' | 'bad' | 'story' | 'level' | 'ending' | 'found';
   text: string;
   more?: string;
-}
-export interface SaveData {
-  v: 1;
-  time: number;
-  xu: number;
-  level: number;
-  bag: Bag;
-  done: string[];
-  found: string[];
-  sandbox: boolean;
-  flames?: number[];
-  stats: TownState['stats'];
-  offers: OrderDef[];
-  active: { def: OrderDef; done: number; items: { kind: CargoKind; temp: number; p: Vec; broken?: boolean; in?: { c: number; p: number; box: boolean } }[] }[];
-  /** Crates of goods for a stall, wherever they were left. */
-  packs?: { load: { mat: MatId; n: number }; p: Vec; in?: { c: number; p: number; box: boolean } }[];
-  constructs: { parts: Part[]; wires: Construct['wires']; pos: Vec; rot: Pose['q']; live: boolean; poses?: Construct['poses']; name?: string; /** Temperature inside each icebox, by part id. */ boxes?: [number, number][] }[];
 }
 
 const START_BAG: Bag = { bamboo: 40, wood: 50, stone: 24, iron: 8, rubber: 6, copper: 12, chip: 6, charcoal: 2, seawater: 4, vinegar: 2, soda: 2 };
@@ -124,13 +114,20 @@ export class Game {
   notes: Note[] = [];
   /** Raised whenever the town state changed. */
   changed = true;
-  private sideNo = 1;
+  sideNo = 1;
   private readonly mined = new Map<number, number>();
   /** How long goods have rested in their ring, s. */
   readonly settle = new Map<number, number>();
   readonly trade = new Trade();
   /** Flames found, by number. */
   readonly flames = new Set<number>();
+  /** Beans in a race, by player. */
+  readonly runs = new Map<number, Run>();
+  best: Record<string, Best> = {};
+  star?: Star;
+  /** Last night a star fell in. */
+  starNight = -1;
+  hats: string[] = [];
   /** Parts each player put down, newest last, for undo. */
   private readonly placed = new Map<number, number[]>();
 
@@ -171,7 +168,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, flames: [...this.flames], stats: { ...this.stats },
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], stats: { ...this.stats },
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -376,6 +373,8 @@ export class Game {
         this.note(0, 'info', cmd.to === 'day' ? 'Trời đã sáng.' : 'Đêm xuống rồi.');
         return;
       }
+      case 'hat':
+        return wear(this, pl, cmd.hat);
       case 'emote':
         pl.emote = cmd.e & 7;
         pl.emoteAt = w.time;
@@ -690,7 +689,9 @@ export class Game {
   tick(): void {
     this.world.step();
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
+    if (this.world.tick % 2 === 0) stepRaces(this);
     if (this.world.tick % 4 === 1) stepFlames(this);
+    if (this.world.tick % 6 === 3) stepStar(this);
     if (this.world.tick % 30 === 7) stepCoats(this);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
   }
@@ -721,54 +722,11 @@ export class Game {
     this.fillOffers();
   }
 
-  // -------------------------------------------------------------------- save
-
   save(): SaveData {
-    const w = this.world;
-    for (const m of w.machines.values()) if (m.con.live) m.savePoses();
-    return {
-      v: 1, time: w.time, xu: this.xu, level: this.level, bag: this.bag, done: this.done, found: this.found, sandbox: this.sandbox, flames: [...this.flames], stats: this.stats, offers: this.offers,
-      active: this.active.map((a) => ({ def: a.def, done: a.done, items: a.items.flatMap((i) => {
-        const it = w.items.get(i);
-        return it ? [{ kind: it.kind, temp: it.temp, p: w.itemPos(i), broken: it.broken, in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [];
-      }) })),
-      packs: [...w.items.values()].flatMap((it) => (it.load ? [{ load: it.load, p: w.itemPos(it.id), in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [])),
-      constructs: [...w.constructs.values()].map((c) => ({ parts: c.parts, wires: c.wires, pos: c.pos, rot: c.rot, live: c.live, poses: c.poses, name: c.name, boxes: c.parts.flatMap((p): [number, number][] => (p.kind === 'icebox' ? [[p.id, w.boxes.get(`${c.id}:${p.id}`)?.temp ?? 28]] : [])) })),
-    };
+    return saveGame(this);
   }
   load(s: SaveData): void {
-    const w = this.world;
-    w.time = s.time;
-    Object.assign(this, { xu: s.xu, level: s.level, bag: s.bag, done: s.done, found: s.found, sandbox: s.sandbox, stats: s.stats, offers: s.offers });
-    this.sideNo = 1 + Math.max(0, ...s.offers.map((o) => Number(o.id.replace('side', '')) || 0), ...s.active.map((a) => Number(a.def.id.replace('side', '')) || 0));
-    for (const i of s.flames ?? []) if (i < FLAMES.length) this.flames.add(i);
-    w.lantern = Math.floor(this.flames.size / FLAME_STEP);
-    const ids: number[] = [];
-    for (const { boxes, ...c } of s.constructs) {
-      const con: Construct = { ...c, id: w.id(), owner: 0 };
-      for (const p of con.parts) w.nextId = Math.max(w.nextId, p.id + 1);
-      w.nextId = Math.max(w.nextId, con.id + 1);
-      ids.push(con.id);
-      w.rebuild(con);
-      for (const [p, temp] of boxes ?? []) w.boxes.set(`${con.id}:${p}`, { temp });
-    }
-    for (const a of s.active) {
-      const o: ActiveOrder = { def: a.def, done: a.done, items: [], since: s.time };
-      for (const i of a.items) {
-        const it = w.spawnItem(i.kind, i.p, 1);
-        it.temp = i.temp;
-        it.broken = i.broken;
-        if (i.in && ids[i.in.c]) w.fix(it.id, ids[i.in.c], i.in.p, i.in.box);
-        o.items.push(it.id);
-      }
-      this.active.push(o);
-    }
-    for (const k of s.packs ?? []) {
-      const it = w.spawnItem('pack', k.p);
-      it.load = k.load;
-      if (k.in && ids[k.in.c]) w.fix(it.id, ids[k.in.c], k.in.p, k.in.box);
-    }
-    this.changed = true;
+    loadGame(this, s);
   }
 }
 

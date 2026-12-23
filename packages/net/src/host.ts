@@ -10,6 +10,7 @@ export interface Peer {
   last: number;
   /** Last body report sent. */
   body: string;
+  run: string;
 }
 export const MAX_PLAYERS = 8;
 
@@ -35,7 +36,7 @@ export class Host {
       send({ t: 'full', why: `Phố này đã đủ ${MAX_PLAYERS} đậu.` });
       return null;
     }
-    const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0, body: '|0' };
+    const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0, body: '|0', run: '' };
     this.peers.set(peer.id, peer);
     this.game.world.addPlayer(peer.id, name, color);
     send({ t: 'welcome', you: peer.id, protocol: PROTOCOL, online: this.online });
@@ -52,7 +53,7 @@ export class Host {
     this.who();
   }
   private who(): void {
-    this.cast({ t: 'who', players: [...this.game.world.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color })) });
+    this.cast({ t: 'who', players: [...this.game.world.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, hat: p.hat })) });
   }
   private cast(m: ServerMsg): void {
     for (const p of this.peers.values()) p.send(m);
@@ -64,7 +65,11 @@ export class Host {
     const peer = this.peers.get(id);
     if (!pl || !peer) return;
     if (m.t === 'input') pl.input = m.input;
-    else if (m.t === 'cmd') this.game.command(id, m.cmd);
+    else if (m.t === 'cmd') {
+      const hat = pl.hat;
+      this.game.command(id, m.cmd);
+      if (pl.hat !== hat) this.who();
+    }
     else if (m.t === 'watch') peer.watch = m.con;
     else if (m.t === 'chat') this.cast({ t: 'chat', from: id, text: m.text });
     else if (m.t === 'hello') {
@@ -108,9 +113,20 @@ export class Host {
         if (s) p.send({ t: 'stress', id: p.watch, ratio: [...s.ratio].map(([k, v]) => [k, r3(v)]) });
       }
     if (this.frame % 15 === 0) this.bodies();
+    if (this.frame % 2 === 0) this.races();
     if (this.frame % 60 === 0) this.cast({ t: 'nodes', low: [...w.nodeLeft].map(([k, v]) => [k, v]) });
   }
 
+  /** Tells each player which ring comes next. */
+  private races(): void {
+    for (const peer of this.peers.values()) {
+      const r = this.game.runs.get(peer.id);
+      const key = r ? `${r.race},${r.next},${r3(r.t0)}` : '';
+      if (key === peer.run) continue;
+      peer.run = key;
+      peer.send({ t: 'run', run: r ? { ...r } : null });
+    }
+  }
   /** Tells each player how their own body is doing, only when there is something to tell. */
   private bodies(): void {
     for (const peer of this.peers.values()) {

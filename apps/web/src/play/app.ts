@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Mirror, type ConView, type ServerMsg } from '@starlight/net';
+import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
 import { MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Sea } from '../gfx/land';
 import type { Stage } from '../gfx/stage';
@@ -7,6 +7,7 @@ import { el, fill } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { pausePanel, startMenu } from '../ui/menu';
 import { bagPanel } from '../ui/bag';
+import { owns } from '../ui/hats';
 import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, plansPanel, reactorPanel, type PanelHost } from '../ui/panels';
 import { stallPanel } from '../ui/stall';
 import { partPose } from '../view/machines';
@@ -102,10 +103,12 @@ export class App {
   private attach(): (m: ServerMsg) => void {
     const m = (this.mirror = new Mirror());
     this.wasDone = -1;
+    this.dressed = false;
     this.seat = null;
     m.onEvents = (e) => {
       this.view.events(e, m, this.eye.pos);
       this.sound.events(e);
+      for (const x of e) if (x.t === 'star' && x.landed) this.eye.shake = Math.max(this.eye.shake, clamp(1.1 - Math.hypot(x.at.x - this.eye.pos.x, x.at.z - this.eye.pos.z) / 90, 0, 0.9));
       for (const x of e) if (x.t === 'boom') this.eye.shake = Math.max(this.eye.shake, clamp(1.4 - Math.hypot(x.at.x - this.eye.pos.x, x.at.y - this.eye.pos.y, x.at.z - this.eye.pos.z) / 22, 0, 1));
     };
     m.onNote = (n) => {
@@ -184,7 +187,7 @@ export class App {
     saveSettings(this.settings);
     this.sound.volume(this.settings.music, this.settings.sound);
     const me = this.mirror.players.get(this.mirror.you);
-    if (me && (me.color !== this.settings.color || me.name !== this.myName)) this.link.send({ t: 'hello', protocol: 1, name: this.myName, color: this.settings.color });
+    if (me && (me.color !== this.settings.color || me.name !== this.myName)) this.link.send({ t: 'hello', protocol: PROTOCOL, name: this.myName, color: this.settings.color });
   }
 
   // -------------------------------------------------------------- panels
@@ -201,6 +204,7 @@ export class App {
     feed: (mat) => this.hands.setTool({ t: 'feed', mat }),
     brush: (what) => this.hands.setTool({ t: 'brush', what }),
     paint: { get: () => this.hands.paint, set: (n) => (this.hands.paint = n) },
+    guide: { get: () => this.hud.guide, set: (id) => (this.hud.guide = id) },
     aimed: () => this.hands.nearestMachine(7, () => true),
   };
   private open(p: Panel, con = 0, part = 0): void {
@@ -435,8 +439,10 @@ export class App {
       hud.coach(this.coach());
       hud.frame(m, stage.camera, me, playing ? hands.tip : null, !!hands.action || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, playing, dt);
     }
+    this.dress(p?.hat);
     this.hear(me, ride, dt);
     this.celebrate(dt);
+    this.festival(dt);
   }
 
   private sendInput(playing: boolean): void {
@@ -537,6 +543,33 @@ export class App {
     this.sound.frame(this.eye.pos, shore, me.y, power, Math.max(this.seatSpeed, this.pace), this.stage.sky.state.night);
   }
 
+  private dressed = false;
+  /** Puts last time's hat on again if this town has it, and remembers a newly chosen one. */
+  private dress(hat: string | undefined): void {
+    const t = this.mirror.town;
+    if (!t || hat === undefined) return;
+    if (!this.dressed) {
+      this.dressed = true;
+      if (this.settings.hat && this.settings.hat !== hat && owns(t, this.settings.hat)) this.cmd({ c: 'hat', hat: this.settings.hat });
+    } else if (hat && hat !== this.settings.hat) {
+      this.settings.hat = hat;
+      saveSettings(this.settings);
+      this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
+    }
+  }
+
+  private shellAt = 0;
+  /** Each evening the night market opens with fireworks from rafts out in the strait. */
+  private festival(dt: number): void {
+    const h = this.hour;
+    if (h < 20 || h > 20.75 || this.panel === 'pause') return;
+    this.shellAt -= dt;
+    if (this.shellAt > 0 || Math.hypot(this.eye.pos.x - 98, this.eye.pos.z - 4) > 330) return;
+    this.shellAt = 0.45 + Math.random() * 1.2;
+    const lean = (Math.random() - 0.5) * 0.5;
+    this.view.fx.shell(v3(92 + Math.random() * 12, 0.8, Math.random() * 14 - 3), v3(lean, 1.25, (Math.random() - 0.5) * 0.4), 1 + Math.floor(Math.random() * 8), (p) => this.sound.bang(p), true);
+  }
+
   /** Fireworks over the islands once the great lantern burns. */
   private celebrate(dt: number): void {
     if (!this.ending) return;
@@ -548,7 +581,7 @@ export class App {
       const me = this.eye.pos;
       const here = Math.random() < 0.5;
       const [x, y, z, r] = here ? [me.x, Math.max(1, me.y - 2), me.z, 26] : [SKY.x, SKY.h, SKY.z, 15];
-      this.view.fx.shell(v3(x + Math.cos(a) * r, y, z + Math.sin(a) * r), v3(Math.cos(a) * 0.25, 0.97, Math.sin(a) * 0.25), 1 + Math.floor(Math.random() * 8), (p) => this.sound.bang(p));
+      this.view.fx.shell(v3(x + Math.cos(a) * r, y, z + Math.sin(a) * r), v3(Math.cos(a) * 0.25, 0.97, Math.sin(a) * 0.25), 1 + Math.floor(Math.random() * 8), (p) => this.sound.bang(p), true);
     }
     if (was < 9 && this.ending >= 9 && !this.panel) this.open('ending');
     if (this.ending > 34) this.ending = 0;

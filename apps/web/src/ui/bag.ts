@@ -1,5 +1,6 @@
 import { COATS, FOODS, isBrush, MAT_IDS, MATS, PACK, REACTIONS, sells, type MatId, type TownState } from '@starlight/sim';
 import { el, fill, icon, num } from './dom';
+import { hatShelf } from './hats';
 import { frame, type PanelHost } from './panels';
 
 const SOURCE: Partial<Record<MatId, string>> = {
@@ -7,13 +8,15 @@ const SOURCE: Partial<Record<MatId, string>> = {
   sulfur: 'Mỏ vàng ở Đảo Lửa', limestone: 'Đá trắng nam Chợ Đêm', ice: 'Đảo Băng', rice: 'Ruộng lúa phía bắc Bến Xưởng', beans: 'Giàn đậu cạnh Bến Xưởng', tea: 'Vườn trà chân Đồi Gió, phía đông', chili: 'Bụi ớt ở Làng Chài', coconut: 'Dừa lùn cuối Làng Chài', seawater: 'Múc ở mép nước bằng E', soda: 'Chỉ mua', vinegar: 'Chỉ mua', sugar: 'Chỉ mua', helium: 'Chỉ mua',
 };
 const ALL: readonly MatId[] = MAT_IDS.filter((k) => k !== 'slag');
-type Tab = 'own' | 'raw' | 'made' | 'food';
-const TABS: Record<Tab, [string, (k: MatId, t: TownState) => boolean]> = {
+type Shelf = 'own' | 'raw' | 'made' | 'food';
+type Tab = Shelf | 'hat';
+const TABS: Record<Shelf, [string, (k: MatId, t: TownState) => boolean]> = {
   own: ['Đang có', (k, t) => (t.bag[k] ?? 0) > 0],
   raw: ['Nhặt được', (k) => MATS[k].kind === 'raw'],
   made: ['Chế ra', (k) => MATS[k].kind === 'made' && !FOODS[k]],
   food: ['Ăn uống', (k) => !!FOODS[k]],
 };
+const NAMES: Record<Tab, string> = { own: TABS.own[0], raw: TABS.raw[0], made: TABS.made[0], food: TABS.food[0], hat: 'Tủ mũ' };
 let tab: Tab = 'own';
 let pick: MatId = 'wood';
 
@@ -33,9 +36,11 @@ export function bagPanel(h: PanelHost): HTMLElement {
   const info = el('div.info');
   const draw = (t: TownState): void => {
     if (tab === 'own' && !ALL.some((k) => TABS.own[1](k, t))) tab = 'raw';
-    const list = ALL.filter((k) => TABS[tab][1](k, t));
+    const now = tab;
+    fill(tabs, ...(Object.keys(NAMES) as Tab[]).map((x) => el(`button${x === tab ? '.on' : ''}`, { onclick: () => { tab = x; draw(h.m.town!); } }, NAMES[x])));
+    if (now === 'hat') return hatShelf(h, t, grid, info, () => draw(h.m.town!));
+    const list = ALL.filter((k) => TABS[now][1](k, t));
     if (!list.includes(pick)) pick = list[0];
-    fill(tabs, ...(Object.keys(TABS) as Tab[]).map((x) => el(`button${x === tab ? '.on' : ''}`, { onclick: () => { tab = x; draw(h.m.town!); } }, TABS[x][0])));
     fill(grid, ...list.map((k) => {
       const n = t.bag[k] ?? 0;
       return el(`button.cell.good${k === pick ? '.on' : ''}${n || t.sandbox ? '' : '.none'}`, { onclick: () => { pick = k; draw(h.m.town!); } }, icon(`m_${k}`), MATS[k].name, el('span.have.num', num(n)));

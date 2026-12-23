@@ -6,10 +6,11 @@ import type { Tip, Tool } from '../play/hands';
 import { partPose } from '../view/machines';
 import { loadUsed, saveUsed } from '../play/store';
 import { el, fill, icon, kbd, num, show, text } from './dom';
+import { eventTags, RaceBox } from './race';
 
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyH', 'H', 'Trợ giúp']] as const;
 
-interface Tag {
+export interface Tag {
   cls: string;
   text: string;
   p: Vec;
@@ -32,6 +33,9 @@ export class Hud {
   readonly root = el('div.hud');
   /** A quick slot was tapped. */
   onSlot: (i: number) => void = () => {};
+  /** Race the player asked the way to. */
+  guide = '';
+  private readonly race = new RaceBox();
   private readonly orders = el('div.orders');
   private readonly coachBox = el('div.coach', { hidden: true });
   private readonly body = el('div.row.body');
@@ -74,7 +78,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), el('div.pill.xu', el('span.coin'), this.xu)), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.toasts, this.banners, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.race.root, this.toasts, this.banners, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -111,6 +115,8 @@ export class Hud {
     this.hand.style.transform = `rotate(${((h % 12) / 12) * 360}deg)`;
     const blow = wind(me.x, me.y, me.z, m.shown).speed;
     text(this.air, `${airTemp(me.x, me.y, me.z, h).toFixed(0)}°${blow >= 5 ? `, gió ${blow.toFixed(0)} m/s` : ''}`);
+    this.race.frame(m);
+    if (m.run) this.guide = '';
     this.drawBody(m);
     this.drawOrders(m, me);
     this.drawGauge(seat, me);
@@ -206,11 +212,12 @@ export class Hud {
   }
 
   private drawTags(m: Mirror, cam: Camera, me: Vec, dt: number): void {
-    const list: Tag[] = [];
+    const list = eventTags(m, me, this.guide);
     for (const x of this.pays) x.t += dt;
     this.pays = this.pays.filter((x) => x.t < 1.6);
     const seen = new Set<string>();
-    for (const o of m.town?.orders ?? []) {
+    // A race has the screen to itself.
+    for (const o of m.run ? [] : m.town?.orders ?? []) {
       if (!seen.has(o.to)) {
         seen.add(o.to);
         const z = ZONES[o.to];
@@ -232,7 +239,7 @@ export class Hud {
       }
     }
     // Whoever has work to give waves a sign; the first of them is pointed out while the player has nothing to do.
-    const asks = (m.town?.offers ?? []).filter((o) => o.story && !m.town?.sandbox);
+    const asks = (m.town?.offers ?? []).filter((o) => o.story && !m.town?.sandbox && !m.run);
     asks.forEach((o, i) => {
       const w = PEOPLE.find((x) => x.name === o.who);
       if (!w) return;
@@ -242,6 +249,7 @@ export class Hud {
       list.push({ cls: 'ask', text: lead && d > 6 ? `${w.name} ${d.toFixed(0)} m` : `${w.name} có việc`, p: { x: w.x, y: w.y + 1.75, z: w.z }, edge: lead });
     });
     for (const i of m.items.values()) {
+      if (i.kind === 'star') continue;
       const d = cargoDef(i.kind as CargoKind);
       const l = Math.hypot(i.track.p.x - me.x, i.track.p.y - me.y, i.track.p.z - me.z);
       if (l > 14 || (d.t0 === undefined && !i.broken)) continue;

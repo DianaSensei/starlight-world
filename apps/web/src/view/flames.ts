@@ -48,11 +48,11 @@ export class FlameView {
 
 /** Specks carried by hot air over the crater, so the rising column can be seen before it is felt. */
 export function drawColumn(b: Batches, eye: Vec, time: number): void {
-  if (Math.hypot(eye.x - CRATER.x, eye.z - CRATER.z) > 150) return;
+  if (Math.hypot(eye.x - CRATER.x, eye.z - CRATER.z) > 170) return;
   const spark = b.get('fx_spark');
-  for (let i = 0; i < 70; i++) {
-    const u = (time * (0.09 + (i % 7) * 0.006) + i * 0.618) % 1;
-    const y = 34 + u * 58;
+  for (let i = 0; i < 96; i++) {
+    const u = (time * (0.06 + (i % 7) * 0.004) + i * 0.618) % 1;
+    const y = 34 + u * (CRATER.top - 38);
     const r = (0.25 + ((i * 0.37) % 1) * 0.75) * (CRATER.r * 0.7 + (y - 30) * 0.08);
     const a = i * 2.4 + u * 7;
     const s = 0.13 * Math.sin(u * Math.PI);

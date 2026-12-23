@@ -1,4 +1,4 @@
-import { CellMap, type Cargo, type Construct, type FxId, type Part, type Quat, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import { CellMap, type Cargo, type Construct, type FxId, type Part, type Quat, type Run, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
 import type { GaugeRow, ServerMsg } from './protocol';
 
 interface Sample {
@@ -89,6 +89,7 @@ export interface PlayerView {
   id: number;
   name: string;
   color: number;
+  hat: string;
   track: Track;
   face: number;
   faceNow: number;
@@ -122,6 +123,8 @@ export class Mirror {
   readonly items = new Map<number, ItemView>();
   readonly players = new Map<number, PlayerView>();
   readonly nodeLow = new Map<number, number>();
+  /** The race this player is in. */
+  run: Run | null = null;
   /** The player's own body, as last reported. */
   me: { fx: [FxId, number][]; feel: number; at: number } = { fx: [], feel: 0, at: 0 };
   /** World time shown on screen. */
@@ -149,6 +152,7 @@ export class Mirror {
           const v = this.player(p.id);
           v.name = p.name;
           v.color = p.color;
+          v.hat = p.hat;
         }
         return;
       }
@@ -224,6 +228,9 @@ export class Mirror {
         this.nodeLow.clear();
         for (const [k, v] of m.low) this.nodeLow.set(k, v);
         return;
+      case 'run':
+        this.run = m.run;
+        return;
       case 'me':
         this.me = { fx: m.fx, feel: m.feel, at: this.time };
         return;
@@ -260,7 +267,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, carry: 0, emote: 0, emoteAt: -99 };
+      v = { id, name: '', color: 0, hat: '', track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, carry: 0, emote: 0, emoteAt: -99 };
       this.players.set(id, v);
     }
     return v;
