@@ -6,6 +6,8 @@ import type { Plants } from '../gfx/land';
 import type { Lawn } from '../gfx/lawn';
 import type { LampSpot } from '../gfx/air';
 import type { Stage } from '../gfx/stage';
+import { Veils } from '../gfx/veil';
+import type { Landing } from '../play/carry';
 import { Batches } from './batches';
 import { Ambient } from './ambient';
 import { drawBean } from './beans';
@@ -18,6 +20,7 @@ import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
 import { CritterView } from './critters';
+import { drawAim, drawPlaces, layPlaces } from './places';
 import { Pops } from './pops';
 import { rod, TownView } from './town';
 
@@ -36,6 +39,10 @@ export interface Marks {
   ghosts: Ghost[];
   /** Direction of the part about to be placed. */
   arrow?: { p: Vec; d: Vec } | null;
+  /** Where goods in hand will be set down, the path of a throw, and the goods under the reticle. */
+  land?: Landing | null;
+  arc?: readonly Vec[];
+  target?: number;
   /** Camera is inside the player's own bean. */
   hideMe: boolean;
 }
@@ -64,6 +71,7 @@ export class WorldView {
   private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number }>();
   private readonly spots: LampSpot[] = [];
   private readonly cover: Cover;
+  private readonly veils: Veils;
   private steam = 0;
   readonly shoppers: Shoppers;
 
@@ -73,7 +81,8 @@ export class WorldView {
     this.ambient = new Ambient(terrain);
     const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.endsWith('.spin');
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_'));
-    this.town.still(this.still);
+    this.town.still(this.still, () => layPlaces(this.still, terrain));
+    this.veils = new Veils(stage.scene, stage.air);
     this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, false, small);
     const gm = kitMaterial(stage.scene, stage.air, null, 'ghost');
     gm.mat.alpha = 0.62;
@@ -103,13 +112,14 @@ export class WorldView {
     drawColumn(dyn, eye, time);
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);
-    this.drawItems(m, dt, time, eye);
+    this.drawItems(m, dt, time, eye, marks.target ?? 0);
     this.drawPlayers(m, dt, time, marks.hideMe);
     this.shoppers.draw(m, dyn, dt, time);
-    this.drawZones(m, time);
+    drawPlaces(dyn, this.veils, m, stage.camera.position, time, stage.sky.state.night, spots);
+    drawAim(dyn, marks.land ?? null, marks.arc ?? [], time);
     if (marks.wires) this.drawWires(marks.wires, marks.from, time);
     const slip = this.glide(marks.ghosts[0]?.p, dt);
-    for (const g of marks.ghosts) this.ghost.get(g.model).add(v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? 0.16 + 0.08 * Math.sin(time * 6) : 0);
+    for (const g of marks.ghosts) this.ghost.get(g.model).add(v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? 0 : 1, !g.ok ? 0 : g.model.startsWith('c_') ? -0.7 : 0.16 + 0.08 * Math.sin(time * 6));
     if (marks.arrow) {
       const { p, d } = marks.arrow;
       rod(dyn, addScaled(p, d, 0.3), addScaled(p, d, 0.85), 0.025, 3, 2.5);
@@ -168,7 +178,7 @@ export class WorldView {
     }
   }
 
-  private drawItems(m: Mirror, dt: number, time: number, eye: Vec): void {
+  private drawItems(m: Mirror, dt: number, time: number, eye: Vec, target: number): void {
     this.steam += dt;
     const puff = this.steam > 0.22;
     if (puff) this.steam = 0;
@@ -187,7 +197,7 @@ export class WorldView {
       const d = cargoDef(i.kind as CargoKind);
       const p = i.track.p;
       if (i.broken) this.dyn.get(`c_${i.kind}`).add(v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
-      else this.dyn.get(`c_${i.kind}`).add(p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1);
+      else this.dyn.get(`c_${i.kind}`).add(p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, i.id === target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
       if (puff && d.t0 !== undefined && !i.broken) {
         if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
         else if (i.temp < 0) this.fx.add({ p: v3(p.x + (Math.random() - 0.5) * 0.3, p.y - 0.1, p.z + (Math.random() - 0.5) * 0.3), v: v3(0, -0.2, 0), size: 0.05, grow: 0.12, paint: 7, life: 0.9, drag: 0.6 });
@@ -230,30 +240,6 @@ export class WorldView {
       drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, lifting: p.lifting, seated: p.seated, carry: p.carry > 0, pitch: p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
-    }
-  }
-
-  /** Fireflies circle the place where an order must arrive. */
-  private drawZones(m: Mirror, time: number): void {
-    const seen = new Set<string>();
-    for (const o of m.town?.orders ?? []) {
-      if (seen.has(o.to)) continue;
-      seen.add(o.to);
-      const z = ZONES[o.to];
-      const spark = this.dyn.get('fx_spark');
-      const n = Math.round(z.r * 9);
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + time * 0.25;
-        const s = 0.08 + 0.05 * Math.sin(time * 3 + i * 1.7);
-        spark.add(v3(z.x + Math.cos(a) * z.r, z.y + 0.1 + 0.06 * Math.sin(time * 2 + i), z.z + Math.sin(a) * z.r), QID, s, s, s, 3, 1.8);
-      }
-      for (let i = 0; i < 16; i++) {
-        const u = (i / 16 + time * 0.06) % 1;
-        const a = u * 9 + i * 2.1;
-        const r = z.r * (0.85 - u * 0.75);
-        const s = 0.1 * (1 - u) + 0.02;
-        spark.add(v3(z.x + Math.cos(a) * r, z.y + u * 9, z.z + Math.sin(a) * r), QID, s, s, s, 3, 2.2 * (1 - u));
-      }
     }
   }
 

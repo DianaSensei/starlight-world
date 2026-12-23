@@ -1,0 +1,66 @@
+import type { Mirror } from '@starlight/net';
+import { QID, qYaw, v3, ZONES, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import type { LampSpot } from '../gfx/air';
+import type { Veils } from '../gfx/veil';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Landing } from '../play/carry';
+import type { Batches } from './batches';
+
+/** Places over water have no floor all the way round. */
+const paved = (t: Terrain, x: number, y: number, z: number): boolean => Math.abs(t.ground(x, y + 0.6, z) - y) < 0.12;
+const PLANK = 0.8;
+
+/** The rims and mats that mark every place goods can be brought to. They never move. */
+export function layPlaces(b: Batches, t: Terrain): void {
+  Object.values(ZONES).forEach((z, k) => {
+    const n = Math.round((z.r * 2 * Math.PI) / PLANK);
+    const s = (z.r * 2 * Math.PI) / n / PLANK;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const at = v3(z.x + Math.sin(a) * z.r, z.y, z.z + Math.cos(a) * z.r);
+      if (paved(t, at.x, z.y, at.z)) b.get('t_curb').add(at, qYaw(a), s, 1, 1, i % 2 ? 1 : 3);
+    }
+    if (paved(t, z.x, z.y, z.z)) b.get('t_mat').add(v3(z.x, z.y, z.z), qYaw(0.4 + k), 1, 1, 1, [9, 3, 7, 2, 7, 6, 3, 9][k % 8]);
+  });
+}
+
+/** Rings where goods are awaited light up, with a few sparks rising out of them. */
+export function drawPlaces(b: Batches, veils: Veils, m: Mirror, eye: Vector3, time: number, night: number, spots: LampSpot[]): void {
+  const open = new Set<Spot>((m.town?.orders ?? []).map((o) => ZONES[o.to]));
+  veils.update([...open], eye, night, time);
+  for (const z of open) {
+    if (Math.hypot(z.x - eye.x, z.z - eye.z) > 120) continue;
+    spots.push({ x: z.x, y: z.y + 0.9, z: z.z, k: 0.5 + 0.7 * night, r: z.r * 2 });
+    for (let i = 0; i < 9; i++) {
+      const u = (i / 9 + time * 0.09) % 1;
+      const a = i * 2.4 + u * 1.5;
+      const r = z.r * (0.96 - u * 0.25);
+      const s = 0.055 * Math.sin(u * Math.PI);
+      b.get('fx_spark').add(v3(z.x + Math.cos(a) * r, z.y + 0.1 + u * 1.9, z.z + Math.sin(a) * r), QID, s, s, s, 3, 2.4);
+    }
+  }
+}
+
+/** Where goods will be set down, and the path of a throw. */
+export function drawAim(b: Batches, land: Landing | null, arc: readonly Vec[], time: number): void {
+  const ring = (p: Vec, r: number, paint: number): void => {
+    const s = r * (1 + 0.05 * Math.sin(time * 7));
+    b.get('fx_mark').add(p, QID, s, 0.35, s, paint, 1.9);
+  };
+  if (land) ring(land.foot, land.r * 1.5, land.home ? 3 : 9);
+  if (arc.length < 2) return;
+  let walked = -((time * 1.6) % 0.42);
+  for (let i = 1; i < arc.length; i++) {
+    const [p, q] = [arc[i - 1], arc[i]];
+    const l = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z);
+    while (walked + 0.42 < l) {
+      walked += 0.42;
+      const u = Math.max(0, walked / l);
+      const s = 0.075 * (1 - (0.45 * i) / arc.length);
+      if (i > 1) b.get('fx_spark').add(v3(p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u, p.z + (q.z - p.z) * u), QID, s, s, s, 3, 2);
+    }
+    walked -= l;
+  }
+  const end = arc[arc.length - 1];
+  ring(v3(end.x, end.y + 0.03, end.z), 0.34, 3);
+}

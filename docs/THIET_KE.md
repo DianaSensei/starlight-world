@@ -82,6 +82,11 @@ Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâ
 
 ## Phản hồi khi chơi
 
+- Đang ôm hàng thì hiện bóng mờ đúng chỗ món đó sẽ nằm: xuống đất, lên sàn xe, chồng lên thùng khác. Bấm E là đậu đặt vào đúng chỗ, món hàng đứng thẳng, không quăng bừa. Chỉ lệch mép vòng giao một chút thì tự nhích vào trong.
+- Giữ chuột trái thì thấy đường bay, thả ra là ném, chuột phải để thôi. Trên điện thoại giữ nút Ngắm rồi ném và kéo cùng ngón đó để ngắm.
+- Vừa đi vừa nhìn xuống thì hàng vẫn được nâng cao, không kéo lê dưới đất.
+- Nơi giao hàng có viền gỗ sơn và chiếu cói cố định (`places.ts`). Có đơn thì viền sáng lên, từ xa thấy một cột sáng mờ.
+- Thẻ thông báo hiện từng cái một, chờ lúc màn hình rảnh.
 - Khối vừa đặt nảy ra rồi mới đứng yên, khối gỡ thì thu nhỏ lại. Bản vẽ mọc từ dưới lên. Đặt liền tay thì tiếng gõ leo dần theo âm giai.
 - Mỗi món giao xong có vòng sáng nở ra và hàng xóm nhảy mừng. Món cuối của đơn bắn ra đồng Xu bay về phía bạn, số Xu trên màn hình chạy tăng dần.
 - Đơn chính xong thì đèn lồng của góc đảo đó bật lần lượt từ gần ra xa, mỗi đèn một tiếng chuông.

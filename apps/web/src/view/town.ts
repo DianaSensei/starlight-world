@@ -127,13 +127,14 @@ export class TownView {
   }
 
   /** Things that never move: filled once. */
-  still(b: Batches): void {
+  still(b: Batches, more: () => void): void {
     b.begin();
     for (const x of BUILDINGS) {
       const n = x.kind === 'blossom' ? 'p_blossom' : `t_${x.kind}`;
       if (b.has(n)) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.paint);
     }
     for (const r of this.ropes) rod(b, r.a, r.b, 0.012, 10, 0);
+    more();
     b.end();
   }
 

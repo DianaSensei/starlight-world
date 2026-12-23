@@ -64,6 +64,9 @@ export class Hud {
   /** Discoveries wait here and show one at a time beside the view, not over the bean. */
   private readonly finds = el('div.finds');
   private readonly waiting: HTMLElement[] = [];
+  private find: HTMLElement | undefined;
+  private findT = 0;
+  private calm = 0;
   private readonly gauge = el('div.gauge', { hidden: true });
   private readonly tags = el('div.tags');
   private readonly pool: HTMLElement[] = [];
@@ -102,6 +105,7 @@ export class Hud {
     show(this.reticle, playing && !seat);
     this.reticle.classList.toggle('hot', hot);
     this.drawTip(playing ? tip : null);
+    this.stepFinds(playing, dt);
     if (!t) return;
     this.count(t.xu, dt);
     this.clockT += dt;
@@ -325,13 +329,12 @@ export class Hud {
     if (n.kind === 'story' || n.kind === 'level') {
       const b = el('div.banner', el('strong', n.text), n.more && el('p', n.more));
       fill(this.banners, b);
-      setTimeout(() => b.remove(), n.kind === 'story' ? 7500 : 5200);
+      setTimeout(() => b.remove(), 5200);
       return;
     }
     const last = this.toasts.lastElementChild;
     if (n.kind === 'found') {
       this.waiting.push(el('div.find', el('b', n.text), el('p', n.more ?? '')));
-      if (this.waiting.length === 1) this.nextFind();
       return;
     }
     const line = el(`div.toast.${n.kind}`, n.text, n.kind === 'good' && n.more ? el('span', n.more) : null);
@@ -340,15 +343,23 @@ export class Hud {
     while (this.toasts.children.length > 4) this.toasts.firstElementChild?.remove();
     setTimeout(() => line.remove(), 3600);
   }
-  private nextFind(): void {
-    const card = this.waiting[0];
-    if (!card) return;
-    this.finds.append(card);
-    setTimeout(() => {
-      card.remove();
-      this.waiting.shift();
-      this.nextFind();
-    }, this.waiting.length > 2 ? 6000 : 9500);
+  /** One card at a time, and only when nothing else asks for attention. */
+  private stepFinds(playing: boolean, dt: number): void {
+    if (this.find) {
+      this.findT -= dt;
+      if (this.findT > 0) return;
+      this.find.remove();
+      this.find = undefined;
+      this.calm = 1;
+      return;
+    }
+    if (!this.waiting.length) return void (this.calm = 0);
+    const busy = !playing || this.banners.childElementCount > 0;
+    this.calm = busy ? 0 : this.calm + dt;
+    if (this.calm < (this.coachBox.hidden ? 1.5 : 14)) return;
+    this.find = this.waiting.shift()!;
+    this.findT = this.waiting.length > 1 ? 6 : 9;
+    this.finds.append(this.find);
   }
   chat(who: string, msg: string): void {
     const l = el('div', el('b', `${who}: `), msg);

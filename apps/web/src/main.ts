@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import '@fontsource/baloo-2/500.css';
 import '@fontsource/baloo-2/600.css';
 import '@fontsource/baloo-2/700.css';
-import { BUILDINGS, DEPOTS, Terrain } from '@starlight/sim';
+import { BUILDINGS, DEPOTS, Terrain, ZONES } from '@starlight/sim';
 import { readKit } from './gfx/kit';
 import { isFree, landMesh, Plants, skyIsland } from './gfx/land';
 import { Sea } from './gfx/sea';
@@ -32,7 +32,7 @@ async function boot(): Promise<void> {
   landMesh(stage.scene, terrain, stage.land.mat);
   skyIsland(stage.scene, stage.land.mat);
   const sea = new Sea(stage.scene, terrain, stage.air);
-  const keepOff = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS)];
+  const keepOff = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS), ...Object.values(ZONES).map((z) => ({ ...z, r: z.r + 0.4 }))];
   const q = TIERS[tier];
   const free = isFree((x, z) => keepOff.some((b) => Math.hypot(b.x - x, b.z - z) < b.r));
   const plants = new Plants(stage.scene, terrain, kit, stage.kit.mat, q.density, stage.shadow, stage.sight, free);

@@ -152,17 +152,18 @@ export interface PickOptions {
   skipCon?: number;
 }
 
-/** Animals are small and never stand still, so pointing just beside one is enough while only ground is under the reticle. */
+/** Pointing just beside goods is enough while only ground is under the reticle, and animals, which never stand still, are easier still. */
 function nearMiss(m: Mirror, o: Vec, d: Vec, q: PickOptions, best: Hit | null): Hit | null {
   if (best && best.t !== 'ground') return null;
   let off = 0.62;
   let out: Hit | null = null;
   for (const i of m.items.values()) {
-    if (i.id === q.skipItem || i.boxed || !isCritter(i.kind)) continue;
+    const pet = isCritter(i.kind);
+    if (i.id === q.skipItem || i.boxed || (!q.items && !pet)) continue;
     const to = sub(i.track.p, o);
     const t = dot(to, d);
     if (t < 0 || t > Math.min(q.max, (best?.d ?? 99) + 0.6)) continue;
-    const by = len(addScaled(to, d, -t));
+    const by = len(addScaled(to, d, -t)) * (pet ? 1 : 1.25);
     if (by >= off) continue;
     off = by;
     out = { t: 'item', d: t, at: { ...i.track.p }, id: i.id };

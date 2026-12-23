@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { blueprintCost, blueprintLevel, checkBlueprint, footing, instantiate, MAX_PARTS, turnBlueprint, type Blueprint } from './blueprint';
 import { cargoDef } from './cargo';
+import { putAt, throwDir, throwSpeed } from './carry';
 import { addPart, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, type Construct, type Part, type Pose } from './construct';
 import { smear, stepCoats, type Coat } from './coat';
 import { stepFlames } from './flames';
@@ -9,7 +10,7 @@ import { mix } from './lab';
 import { checkOrders } from './goals';
 import { CELL, DIRS, type Dir } from './grid';
 import { has, MATS, put, type Bag, type MatId } from './materials';
-import { add, dist, makeRng, v3, type Vec } from './math';
+import { add, dist, makeRng, scale, v3, type Vec } from './math';
 import { MAX_LEVEL, randomOrder, STORY, type OrderDef } from './orders';
 import { PAINTS, partDef, PARTS, type PartKind } from './parts';
 import { lift, putDown, record, treat } from './friends';
@@ -39,7 +40,8 @@ export type Command =
   | { c: 'use'; con: number; part: number }
   | { c: 'pack'; con: number; part: number; mat: 'heatpack' | 'coldpack' }
   | { c: 'grab'; item: number }
-  | { c: 'drop' }
+  /** Sets goods down on a spot within reach, or simply lets go of them. */
+  | { c: 'drop'; at?: Vec }
   | { c: 'throw' }
   | { c: 'lift'; who: number }
   | { c: 'treat'; who: number; mat: MatId }
@@ -307,6 +309,7 @@ export class Game {
       case 'drop':
         if (pl.lift) return putDown(w, pl, false);
         if (pl.carry) {
+          if (cmd.at && putAt(w, pl, cmd.at)) return;
           w.emit({ t: 'drop', at: w.itemPos(pl.carry) });
           w.letGo(pl);
         }
@@ -315,14 +318,11 @@ export class Game {
         if (pl.lift) return putDown(w, pl, true);
         const body = pl.carry ? w.itemBody(pl.carry) : undefined;
         if (!body) return;
-        const kg = body.mass();
-        const speed = Math.min(9, 95 / kg + 2.5);
-        const { yaw, pitch } = pl.input;
-        const up = Math.min(1.2, pitch + 0.35);
+        const f = scale(throwDir(pl.input.yaw, pl.input.pitch), throwSpeed(body.mass()));
         w.emit({ t: 'drop', at: body.translation() });
         w.letGo(pl);
         const v = pl.body.linvel();
-        body.setLinvel(v3(v.x + Math.sin(yaw) * Math.cos(up) * speed, v.y * 0.5 + Math.sin(up) * speed, v.z + Math.cos(yaw) * Math.cos(up) * speed), true);
+        body.setLinvel(v3(v.x + f.x, v.y * 0.5 + f.y, v.z + f.z), true);
         return;
       }
       case 'stand':
@@ -672,7 +672,7 @@ export class Game {
     this.fillOffers();
     this.spawnCargo(a);
     this.changed = true;
-    this.note(0, def.story ? 'story' : 'info', def.title, def.text);
+    this.note(0, 'info', `Đã nhận đơn: ${def.title}`);
   }
   private spawnCargo(a: ActiveOrder): void {
     if (a.def.kind !== 'deliver') return;

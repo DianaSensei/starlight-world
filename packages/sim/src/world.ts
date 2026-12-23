@@ -8,7 +8,8 @@ import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, s
 import { partDef } from './parts';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
-import { spawnPlayer, stepCarry, stepPlayer, type Player } from './players';
+import { stepCarry } from './carry';
+import { spawnPlayer, stepPlayer, type Player } from './players';
 import { analyse, hangingFrom, type Stress } from './structure';
 import { airTemp, hourAt, MAP, MAP_D, MAP_W, PADS, resourceNodes, SKY, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
 
@@ -607,6 +608,7 @@ export class World {
     this.letGo(p);
     it.held = p.id;
     p.carry = id;
+    p.since = this.time;
     this.itemBodies.get(id)?.collider.setCollisionGroups(GROUPS.held >>> 0);
   }
   letGo(p: Player): void {
@@ -616,6 +618,7 @@ export class World {
       this.itemBodies.get(it.id)?.collider.setCollisionGroups(GROUPS.item >>> 0);
     }
     p.carry = 0;
+    p.put = undefined;
     if (p.lift) putDown(this, p, false);
   }
   sit(p: Player, c: number, part: number): boolean {

@@ -1,6 +1,6 @@
 import { rawHeight, SKY } from './terrain';
 
-export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango';
+export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango' | 'workbench';
 export interface Building {
   kind: BuildingKind;
   pad: string;
@@ -17,7 +17,7 @@ export interface Building {
 
 const HALF: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
   house: [2.4, 2, 2], stall: [1.5, 0.55, 0.8], board: [1, 1.1, 0.15], shrine: [2, 0.25, 2], hut: [1.9, 1.6, 1.7], igloo: [1.8, 1.2, 1.8], smithy: [2.2, 1.8, 1.8], greatlamp: [1.6, 0.6, 1.6], post: [0.14, 1.8, 0.14], crates: [0.8, 0.5, 0.6], portal: [0.3, 1.6, 0.3], bench: [0.9, 0.25, 0.3],
-  banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1],
+  banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1], workbench: [1.05, 0.43, 0.4],
 };
 const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro']);
 const list: Building[] = [];
@@ -98,6 +98,8 @@ for (let d = 118; d <= 232; d += 5.2) if (Math.abs(d - 180) > 7) around('home', 
 [126, 148, 205, 226].forEach((d, i) => around('home', 3, -72, 40, 20.9, d, 'blossom', [6, 8, 8, 6][i], i));
 for (const [x, z] of [[-87.4, 20.3], [-88, 21], [-92.2, 30.4]]) put('barrel', 'home', 3, x, z, z, 0);
 for (const [x, z, y] of [[-63.4, 20.6, -0.4], [-68.6, 19.6, -0.1]]) put('planter', 'home', 3, x, z, y, 0);
+put('workbench', 'home', 3, -56.9, 34.1, -2.18, 0);
+put('barrel', 'home', 3, -57.6, 35.9, 0.6, 0);
 for (const [z, c] of [[36.6, 6], [43.4, 3]] as const) put('banner', 'home', 3, -43.4, z, 0.3, c);
 for (const x of [-37, -31, -26]) for (const z of [37.2, 42.8]) put('toro', 'road', rawHeight(x, z) - 0.05, x, z, 0, 0);
 for (const [x, z, c] of [[14.5, -68, 8], [34.5, -70.5, 9], [35.5, -59, 8]] as const) put('blossom', 'hill', 24, x, z, x, c);

@@ -368,7 +368,7 @@ export class App {
   private leftClick(): void {
     const me = this.mirror.players.get(this.mirror.you);
     if (this.hands.building) this.hands.click(false, this.time);
-    else if (me?.carry || me?.lifting) this.cmd({ c: 'throw' });
+    else if (me?.carry || me?.lifting) this.hands.winding = true;
     else this.use();
   }
   private use(): void {
@@ -428,12 +428,22 @@ export class App {
     const loose = !!p && (p.glide || p.roll);
     if (dt > 0 && gone < 4) this.pace += ((loose ? gone / dt : 0) - this.pace) * Math.min(1, dt * 5);
     if (p?.glide && this.pace > 3) this.flew = true;
+    const was = this.lastMe;
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
     if (this.mode === 'menu') this.menuCamera(me, dt);
     else eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building);
+    if (dt > 0 && gone < 2) {
+      const k = Math.min(1, dt * 14);
+      hands.own.x += ((me.x - was.x) / dt - hands.own.x) * k;
+      hands.own.z += ((me.z - was.z) / dt - hands.own.z) * k;
+    }
     if (playing) {
       hands.update();
+      if (hands.winding && !keys.left) {
+        hands.winding = false;
+        if (p?.carry || p?.lifting) this.cmd({ c: 'throw' });
+      }
       if (keys.left && hands.building) hands.click(true, this.time);
       const a = hands.action;
       if ((keys.held('KeyE') || (keys.left && !hands.building)) && a && (a.c === 'mine' || a.c === 'scoop') && this.time - this.useAt > 0.34) {
@@ -442,10 +452,12 @@ export class App {
       }
     } else {
       hands.ghosts = [];
-      hands.arrow = null;
+      hands.arrow = hands.land = null;
+      hands.arc = [];
+      hands.winding = false;
     }
     const wires = hands.tool.t === 'wire' ? hands.nearestMachine(8, () => true) ?? undefined : undefined;
-    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, arrow: hands.arrow, wires, from: hands.wireFrom?.part, hideMe: this.mode === 'play' && eye.inside && !this.ending });
+    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, arrow: hands.arrow, land: hands.land, arc: hands.arc, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wireFrom?.part, hideMe: this.mode === 'play' && eye.inside && !this.ending });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, view.nearLights(eye.pos));
     const t = m.town;
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, hands.tip?.keys ?? [], !!ride);
@@ -610,7 +622,7 @@ export class App {
     if (t.sandbox) return null;
     if (this.moved < 6 && !t.done.length) return this.keys.touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
     if (!t.orders.length && !t.done.length) return this.keys.touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
-    if (has('first')) return me?.carry ? ['Mang tới vòng đom đóm rồi bấm ', ['E'], ' để đặt xuống.'] : null;
+    if (has('first')) return !me?.carry ? null : this.keys.touch ? ['Mang tới vòng sáng cạnh bàn thợ rồi chạm Giao hàng.'] : ['Mang tới vòng sáng cạnh bàn thợ, bấm ', ['E'], ' để giao.'];
     if (t.done.includes('first') && !this.flew && t.level < 3 && this.time - (this.flyHint ||= this.time) < 18) return this.keys.touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
     if (t.done.includes('first') && !t.done.includes('bridge') && !has('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
     if (has('bridge') && !t.stats.placed) return ['Bấm ', ['1'], ' cầm móng đá, ', ['Q'], ' xem đủ linh kiện. Đặt móng ở mép kênh, rồi ', ['2'], ' nối khối gỗ ra. Giữ chuột trái để đặt liền tay.'];
