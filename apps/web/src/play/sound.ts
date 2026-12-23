@@ -1,4 +1,5 @@
 import type { Note, Vec, WorldEvent } from '@starlight/sim';
+import { hall, Music, type Place } from './music';
 
 const PENTA = [0, 2, 4, 7, 9];
 const HORN = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
@@ -13,13 +14,19 @@ export class Sound {
   private seaGain!: GainNode;
   private windGain!: GainNode;
   private hum!: { g: GainNode; o: OscillatorNode; p: OscillatorNode };
-  private next = 0;
-  private beat = 0;
-  private step = 5;
+  private rumble!: GainNode;
+  private tune?: Music;
   private ear: Vec = { x: 0, y: 0, z: 0 };
+  /** Direction of the right ear on the ground. */
+  private right = { x: 1, z: 0 };
+  /** Where new sounds go: straight out, or through the ear that is nearer to them. */
+  private to!: AudioNode;
+  private birdAt = 0;
+  private chirpAt = [0, 0];
+  private built = 0;
+  private builtAt = -9;
   private levels = { music: 0.5, sound: 0.8 };
   private last = new Map<string, number>();
-  private night = 0;
   private chain = 0;
   private chainAt = -9;
 
@@ -34,6 +41,17 @@ export class Sound {
     this.fx = c.createGain();
     this.music.connect(out);
     this.fx.connect(out);
+    this.to = this.fx;
+    const room = c.createConvolver();
+    room.buffer = hall(c, 2.2);
+    const wet = (from: AudioNode, k: number): void => {
+      const g = c.createGain();
+      g.gain.value = k;
+      from.connect(g).connect(room);
+    };
+    wet(this.music, 0.5);
+    wet(this.fx, 0.1);
+    room.connect(out);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -53,6 +71,7 @@ export class Sound {
     };
     this.seaGain = loop(420, 'lowpass');
     this.windGain = loop(700, 'bandpass');
+    this.rumble = loop(95, 'lowpass');
     const g = c.createGain();
     g.gain.value = 0;
     const lp = c.createBiquadFilter();
@@ -68,17 +87,17 @@ export class Sound {
     o.start();
     p.start();
     this.hum = { g, o, p };
-    this.next = c.currentTime + 0.3;
+    this.tune = new Music(c, this.music, this.noise);
     this.volume(this.levels.music, this.levels.sound);
   }
   volume(music: number, sound: number): void {
     this.levels = { music, sound };
     if (!this.ctx) return;
-    this.music.gain.value = music * 0.5;
+    this.music.gain.value = music * 0.95;
     this.fx.gain.value = sound;
   }
 
-  private tone(f: number, dur: number, vol: number, type: OscillatorType = 'sine', to = f, when = 0, out: AudioNode = this.fx): void {
+  private tone(f: number, dur: number, vol: number, type: OscillatorType = 'sine', to = f, when = 0): void {
     const c = this.ctx!;
     const t = c.currentTime + when;
     const o = c.createOscillator();
@@ -89,7 +108,7 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(out);
+    o.connect(g).connect(this.to);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -105,42 +124,60 @@ export class Sound {
     const g = c.createGain();
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this.fx);
+    s.connect(f).connect(g).connect(this.to);
     s.start(t, Math.random());
     s.stop(t + dur);
   }
 
   /** `power`: how hard nearby machines work, 0..1. */
-  frame(ear: Vec, seaside: number, height: number, power: number, speed: number, night: number): void {
+  frame(o: { ear: Vec; yaw: number; place: Place; seaside: number; height: number; power: number; speed: number; night: number; fire: number; cold: number }): void {
     const c = this.ctx;
-    this.ear = ear;
-    this.night = night;
+    this.ear = o.ear;
+    this.right = { x: -Math.cos(o.yaw), z: Math.sin(o.yaw) };
     if (!c || c.state !== 'running') return;
     const t = c.currentTime;
-    this.seaGain.gain.setTargetAtTime(0.02 + seaside * 0.09 * (0.75 + 0.25 * Math.sin(t * 0.6)), t, 0.4);
-    this.windGain.gain.setTargetAtTime(Math.min(0.17, height * 0.0022 + speed * 0.0065), t, 0.25);
-    this.hum.g.gain.setTargetAtTime(power > 0.02 ? 0.035 + power * 0.05 : 0, t, 0.12);
-    this.hum.o.frequency.setTargetAtTime(46 + power * 90 + speed * 3, t, 0.15);
-    this.hum.p.frequency.setTargetAtTime(92 + power * 182 + speed * 6, t, 0.15);
-    while (this.next < t + 0.25) this.bar();
+    this.seaGain.gain.setTargetAtTime(0.02 + o.seaside * 0.09 * (0.75 + 0.25 * Math.sin(t * 0.6)), t, 0.4);
+    this.windGain.gain.setTargetAtTime(Math.min(0.17, o.height * 0.0022 + o.speed * 0.0065 + o.cold * 0.03 * (1 + 0.6 * Math.sin(t * 0.37))), t, 0.25);
+    this.rumble.gain.setTargetAtTime(o.fire * 0.4 * (0.8 + 0.2 * Math.sin(t * 0.9)), t, 0.6);
+    this.hum.g.gain.setTargetAtTime(o.power > 0.02 ? 0.035 + o.power * 0.05 : 0, t, 0.12);
+    this.hum.o.frequency.setTargetAtTime(46 + o.power * 90 + o.speed * 3, t, 0.15);
+    this.hum.p.frequency.setTargetAtTime(92 + o.power * 182 + o.speed * 6, t, 0.15);
+    this.life(t, o.place, o.night);
+    this.tune!.frame(o.place, o.night, o.speed);
   }
-  /** One eighth note of an endless plucked tune. */
-  private bar(): void {
-    const at = this.next - this.ctx!.currentTime;
-    const n = this.beat++;
-    this.next += this.night > 0.5 ? 0.31 : 0.27;
-    const root = [0, 0, 5, 7][Math.floor(n / 16) % 4] - 0;
-    if (n % 16 === 0) for (const k of [0, 7, 16]) this.tone(hz(root + k - 12), 4.2, 0.035, 'sine', hz(root + k - 12), at, this.music);
-    if (n % 8 === 0) this.tone(hz(root - 24), 0.9, 0.12, 'triangle', hz(root - 24), at, this.music);
-    const rest = Math.floor(n / 64) % 3 === 2;
-    if (rest ? n % 8 !== 0 : Math.random() < (n % 2 ? 0.45 : 0.22)) return;
-    this.step = Math.max(0, Math.min(13, this.step + Math.floor(Math.random() * 5) - 2));
-    const semi = PENTA[this.step % 5] + 12 * Math.floor(this.step / 5);
-    const f = hz(semi + 3);
-    // A plucked string: a bright start over a soft body.
-    this.tone(f, 1.3, 0.1, 'triangle', f, at, this.music);
-    this.tone(f * 2.01, 0.35, 0.045, 'sine', f * 2.01, at, this.music);
-    if (n % 16 === 14) this.tone(f * 1.5, 0.9, 0.05, 'triangle', f * 1.5, at + 0.09, this.music);
+
+  /** Runs `f` with every sound it makes coming from one side, -1 left to 1 right. */
+  private from(side: number, f: () => void): void {
+    const p = this.ctx!.createStereoPanner();
+    p.pan.value = side;
+    p.connect(this.fx);
+    this.to = p;
+    f();
+    this.to = this.fx;
+  }
+  /** Birds by day, crickets by night, gulls by the sea. */
+  private life(t: number, place: Place, night: number): void {
+    const green = place === 'home' || place === 'market' || place === 'hill';
+    const shore = place === 'village' || place === 'sea';
+    if (t > this.birdAt) {
+      this.birdAt = t + (shore ? 5 : 1.8) + Math.random() * (shore ? 9 : 5);
+      if (night < 0.35 && (green || shore)) this.from(Math.random() * 1.6 - 0.8, () => {
+        if (shore) for (let i = 0, n = 2 + Math.floor(Math.random() * 2); i < n; i++) this.tone(1500 - i * 90, 0.34, 0.016, 'triangle', 980 - i * 60, i * 0.4);
+        else {
+          const f = 2400 + Math.random() * 1700;
+          const up = Math.random() < 0.5 ? 1.25 : 0.8;
+          const gap = 0.09 + Math.random() * 0.1;
+          for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) this.tone(f * (1 + (i % 2) * 0.12), 0.06 + Math.random() * 0.04, 0.02, 'sine', f * up * (1 + (i % 2) * 0.12), i * gap);
+        }
+      });
+    }
+    if (night > 0.45 && (green || place === 'village')) this.chirpAt.forEach((at, k) => {
+      if (t < at) return;
+      this.chirpAt[k] = t + 0.95 + k * 0.38 + Math.random() * 0.5;
+      this.from(k ? 0.7 : -0.6, () => {
+        for (let i = 0; i < 4; i++) this.tone(4300 + k * 420, 0.028, 0.009, 'sine', 4300 + k * 420, i * 0.052);
+      });
+    });
   }
 
   private near(at: Vec, reach = 40): number {
@@ -156,73 +193,96 @@ export class Sound {
       // The same sound many times at once is only noise.
       if (v < 0.01 || now - (this.last.get(e.t) ?? -1) < (e.t === 'horn' ? 0 : 0.045)) continue;
       this.last.set(e.t, now);
-      const r = 0.94 + Math.random() * 0.12;
-      switch (e.t) {
-        case 'place': this.tone(330 * r, 0.09, 0.22 * v, 'triangle', 190); this.hiss(2400, 0.05, 0.12 * v, 'bandpass'); break;
-        case 'remove': this.tone(240 * r, 0.12, 0.2 * v, 'triangle', 380); break;
-        case 'grab': this.tone(520 * r, 0.09, 0.14 * v, 'sine', 780); break;
-        case 'drop': this.tone(300 * r, 0.12, 0.14 * v, 'sine', 170); break;
-        case 'wire': this.tone(880 * r, 0.07, 0.1 * v, 'square', 1320); break;
-        case 'click': this.tone(1200, 0.035, 0.16 * v, 'square', 700); break;
-        case 'mine': this.tone(210 * r, 0.1, 0.3 * v, 'triangle', 120); this.hiss(1800 * r, 0.09, 0.2 * v, 'bandpass'); break;
-        case 'start': this.tone(180, 0.3, 0.14 * v, 'sawtooth', 340); break;
-        case 'stop': this.tone(300, 0.3, 0.12 * v, 'sawtooth', 130); break;
-        case 'jump': this.tone(330 * r, 0.13, 0.09 * v, 'sine', 560); break;
-        case 'land': this.hiss(500, 0.12, 0.18 * v); break;
-        case 'bounce': this.tone(200, 0.24, 0.22 * v, 'sine', 620); break;
-        case 'hit': this.hiss(700 * r, 0.1, 0.2 * v); break;
-        case 'smash': this.hiss(2600 * r, 0.22, 0.3 * v, 'bandpass', 900); this.tone(150, 0.12, 0.2 * v, 'triangle', 70); break;
-        case 'break': this.hiss(1500, 0.3, 0.45 * v, 'bandpass', 300); this.tone(130 * r, 0.22, 0.35 * v, 'sawtooth', 50); break;
-        case 'spoil': this.tone(260, 0.4, 0.15 * v, 'sawtooth', 110); break;
-        case 'splash': this.hiss(1500, 0.5, 0.35 * v, 'lowpass', 300); break;
-        case 'puff': this.tone(118 * r, 0.26, 0.24 * v, 'sawtooth', 62); if (e.hot) this.hiss(1300, 0.35, 0.3 * v, 'bandpass', 400); break;
-        case 'eat': for (const [i, f] of (e.drink ? [520, 610, 700] : [240, 200, 230]).entries()) this.tone(f * r, 0.07, 0.12 * v, e.drink ? 'sine' : 'triangle', f * 0.8, i * 0.13); break;
-        case 'smear': this.hiss(e.mat === 'glue' ? 500 : 2600, 0.16, 0.16 * v, 'bandpass', e.mat === 'glue' ? 260 : 3400); break;
-        case 'flame': {
-          // Flames caught one after another climb the scale.
-          this.chain = now - this.chainAt < 3.2 ? Math.min(this.chain + 1, 11) : 0;
-          this.chainAt = now;
-          const f = hz(PENTA[this.chain % 5] + 12 * Math.floor(this.chain / 5) + 12);
-          for (const [i, k] of [1, 1.5, 2].entries()) this.tone(f * k, 0.5, 0.11 * v, 'triangle', f * k, i * 0.06);
-          this.hiss(5200, 0.3, 0.05 * v, 'highpass', 8000);
-          break;
-        }
-        case 'ring': {
-          const seq = e.k ? [PENTA[(e.k - 1) % 5] + 12 * Math.floor((e.k - 1) / 5)] : [0, 4, 7, 12, 16, 19];
-          seq.forEach((s, i) => this.tone(hz(s + 12), e.k ? 0.35 : 0.6, 0.16 * v, 'triangle', hz(s + 12), i * 0.08));
-          this.tone(hz(seq[0] + 24), 0.3, 0.07 * v, 'sine', hz(seq[0] + 24), 0.05);
-          this.hiss(1600, 0.25, 0.12 * v, 'bandpass', 4200);
-          break;
-        }
-        case 'star':
-          if (e.landed) {
-            this.hiss(700, 1.1, 0.9 * v, 'lowpass', 45);
-            this.tone(74, 0.9, 0.7 * v, 'sine', 30);
-            for (const [i, f] of [0, 4, 7, 11, 14].entries()) this.tone(hz(f + 24), 0.8, 0.08 * v, 'sine', hz(f + 24), 0.15 + i * 0.09);
-          } else {
-            this.tone(1500, 3.2, 0.13 * v, 'sine', 330);
-            this.hiss(5200, 3.2, 0.2 * v, 'bandpass', 700);
-          }
-          break;
-        case 'open': this.hiss(700, 0.22, 0.3 * v, 'bandpass', 2300); this.tone(196, 0.3, 0.1 * v, 'sine', 392); break;
-        case 'roll': this.hiss(420, 0.24, 0.3 * v, 'lowpass', 1100); this.tone(150, 0.2, 0.14 * v, 'triangle', 300); break;
-        case 'toss': this.tone(420 * r, 0.55, 0.16 * v, 'sine', 1300); this.hiss(1400, 0.2, 0.14 * v, 'bandpass', 2600); break;
-        case 'cry':
-          if (e.kind === 'hen') for (let i = 0; i < (e.mad ? 5 : 3); i++) this.tone((e.mad ? 880 : 640) * r, 0.07, 0.09 * v, 'square', (e.mad ? 560 : 430) * r, i * (e.mad ? 0.1 : 0.17) + (i === 2 ? 0.05 : 0));
-          else if (e.kind === 'duck') for (let i = 0; i < (e.mad ? 4 : 2); i++) this.tone(430 * r, 0.12, 0.09 * v, 'sawtooth', 290 * r, i * 0.17);
-          else for (let i = 0; i < (e.mad ? 4 : 2); i++) this.tone((e.mad ? 420 : 150) * r, e.mad ? 0.13 : 0.1, 0.12 * v, 'sawtooth', (e.mad ? 760 : 95) * r, i * 0.15);
-          break;
-        case 'crow': for (const [f, to, d, at] of [[520, 760, 0.16, 0], [780, 900, 0.2, 0.2], [940, 1010, 0.3, 0.44], [980, 560, 0.55, 0.76]]) this.tone(f, d, 0.13 * v, 'sawtooth', to, at); break;
-        case 'dig': this.hiss(900 * r, 0.1, 0.24 * v, 'bandpass', 400); break;
-        case 'egg': this.tone(500, 0.12, 0.2 * v, 'sine', 1100); this.tone(900, 0.1, 0.12 * v, 'sine', 1500, 0.1); break;
-        case 'jar': for (const [i, f] of [784, 988, 1175, 1568, 1976].entries()) this.tone(f, 0.16, 0.13 * v, 'triangle', f, i * 0.07); break;
-        case 'burst': this.hiss(3200, 1.2, 0.5 * v, 'highpass', 1200); this.tone(180, 0.7, 0.25 * v, 'sine', 900); break;
-        case 'steam': this.hiss(4200, 0.8, 0.14 * v, 'highpass', 6500); break;
-        case 'boom': this.hiss(900, 1.4, 0.9 * v, 'lowpass', 50); this.tone(90, 0.8, 0.7 * v, 'sine', 28); break;
-        case 'horn': this.tone(HORN[e.note & 7], 0.5, 0.2 * v, 'square'); this.tone(HORN[e.note & 7] * 2, 0.4, 0.06 * v, 'sine'); break;
-        case 'rocket': this.hiss(900, 1.5, 0.6 * v, 'bandpass', 2400); break;
-        case 'firework': this.tone(420, 1.1, 0.1 * v, 'sine', 1900); break;
+      const dx = e.at.x - this.ear.x;
+      const dz = e.at.z - this.ear.z;
+      const side = (dx * this.right.x + dz * this.right.z) / Math.max(4, Math.hypot(dx, dz));
+      this.from(side * 0.7, () => this.play(e, v, now));
+    }
+  }
+  private play(e: WorldEvent, v: number, now: number): void {
+    const r = 0.94 + Math.random() * 0.12;
+    switch (e.t) {
+      case 'place': {
+        // Building without a pause climbs the scale, so a wall is also a little tune.
+        this.built = now - this.builtAt < 1.6 ? (this.built + 1) % 15 : 0;
+        this.builtAt = now;
+        const f = hz(PENTA[this.built % 5] + 12 * Math.floor(this.built / 5));
+        this.hiss(1900 * r, 0.05, 0.3 * v, 'bandpass', 700);
+        this.tone(150 * r, 0.08, 0.26 * v, 'triangle', 90);
+        this.tone(f, 0.32, 0.11 * v, 'sine');
+        this.tone(f * 3.93, 0.08, 0.03 * v, 'sine');
+        break;
       }
+      case 'deliver': {
+        const seq = e.xu ? [0, 4, 7, 12, 16, 19, 24] : [PENTA[(e.n - 1) % 5] + 12 * Math.floor((e.n - 1) / 5)];
+        seq.forEach((q, i) => this.tone(hz(q + 12), e.xu ? 0.9 : 0.4, 0.12 * v, 'triangle', hz(q + 12), i * 0.075));
+        this.tone(hz(seq[0]), 0.5, 0.12 * v, 'sine');
+        this.hiss(900, 0.16, 0.16 * v, 'bandpass', 2600);
+        break;
+      }
+      case 'remove': this.tone(240 * r, 0.12, 0.2 * v, 'triangle', 380); break;
+      case 'grab': this.tone(520 * r, 0.09, 0.14 * v, 'sine', 780); break;
+      case 'drop': this.tone(300 * r, 0.12, 0.14 * v, 'sine', 170); break;
+      case 'wire': this.tone(880 * r, 0.07, 0.1 * v, 'square', 1320); break;
+      case 'click': this.tone(1200, 0.035, 0.16 * v, 'square', 700); break;
+      case 'mine': this.tone(210 * r, 0.1, 0.3 * v, 'triangle', 120); this.hiss(1800 * r, 0.09, 0.2 * v, 'bandpass'); break;
+      case 'start': this.tone(180, 0.3, 0.14 * v, 'sawtooth', 340); break;
+      case 'stop': this.tone(300, 0.3, 0.12 * v, 'sawtooth', 130); break;
+      case 'jump': this.tone(330 * r, 0.13, 0.09 * v, 'sine', 560); break;
+      case 'land': this.hiss(500, 0.12, 0.18 * v); break;
+      case 'bounce': this.tone(200, 0.24, 0.22 * v, 'sine', 620); break;
+      case 'hit': this.hiss(700 * r, 0.1, 0.2 * v); break;
+      case 'smash': this.hiss(2600 * r, 0.22, 0.3 * v, 'bandpass', 900); this.tone(150, 0.12, 0.2 * v, 'triangle', 70); break;
+      case 'break': this.hiss(1500, 0.3, 0.45 * v, 'bandpass', 300); this.tone(130 * r, 0.22, 0.35 * v, 'sawtooth', 50); break;
+      case 'spoil': this.tone(260, 0.4, 0.15 * v, 'sawtooth', 110); break;
+      case 'splash': this.hiss(1500, 0.5, 0.35 * v, 'lowpass', 300); break;
+      case 'puff': this.tone(118 * r, 0.26, 0.24 * v, 'sawtooth', 62); if (e.hot) this.hiss(1300, 0.35, 0.3 * v, 'bandpass', 400); break;
+      case 'eat': for (const [i, f] of (e.drink ? [520, 610, 700] : [240, 200, 230]).entries()) this.tone(f * r, 0.07, 0.12 * v, e.drink ? 'sine' : 'triangle', f * 0.8, i * 0.13); break;
+      case 'smear': this.hiss(e.mat === 'glue' ? 500 : 2600, 0.16, 0.16 * v, 'bandpass', e.mat === 'glue' ? 260 : 3400); break;
+      case 'flame': {
+        // Flames caught one after another climb the scale.
+        this.chain = now - this.chainAt < 3.2 ? Math.min(this.chain + 1, 11) : 0;
+        this.chainAt = now;
+        const f = hz(PENTA[this.chain % 5] + 12 * Math.floor(this.chain / 5) + 12);
+        for (const [i, k] of [1, 1.5, 2].entries()) this.tone(f * k, 0.5, 0.11 * v, 'triangle', f * k, i * 0.06);
+        this.hiss(5200, 0.3, 0.05 * v, 'highpass', 8000);
+        break;
+      }
+      case 'ring': {
+        const seq = e.k ? [PENTA[(e.k - 1) % 5] + 12 * Math.floor((e.k - 1) / 5)] : [0, 4, 7, 12, 16, 19];
+        seq.forEach((s, i) => this.tone(hz(s + 12), e.k ? 0.35 : 0.6, 0.16 * v, 'triangle', hz(s + 12), i * 0.08));
+        this.tone(hz(seq[0] + 24), 0.3, 0.07 * v, 'sine', hz(seq[0] + 24), 0.05);
+        this.hiss(1600, 0.25, 0.12 * v, 'bandpass', 4200);
+        break;
+      }
+      case 'star':
+        if (e.landed) {
+          this.hiss(700, 1.1, 0.9 * v, 'lowpass', 45);
+          this.tone(74, 0.9, 0.7 * v, 'sine', 30);
+          for (const [i, f] of [0, 4, 7, 11, 14].entries()) this.tone(hz(f + 24), 0.8, 0.08 * v, 'sine', hz(f + 24), 0.15 + i * 0.09);
+        } else {
+          this.tone(1500, 3.2, 0.13 * v, 'sine', 330);
+          this.hiss(5200, 3.2, 0.2 * v, 'bandpass', 700);
+        }
+        break;
+      case 'open': this.hiss(700, 0.22, 0.3 * v, 'bandpass', 2300); this.tone(196, 0.3, 0.1 * v, 'sine', 392); break;
+      case 'roll': this.hiss(420, 0.24, 0.3 * v, 'lowpass', 1100); this.tone(150, 0.2, 0.14 * v, 'triangle', 300); break;
+      case 'toss': this.tone(420 * r, 0.55, 0.16 * v, 'sine', 1300); this.hiss(1400, 0.2, 0.14 * v, 'bandpass', 2600); break;
+      case 'cry':
+        if (e.kind === 'hen') for (let i = 0; i < (e.mad ? 5 : 3); i++) this.tone((e.mad ? 880 : 640) * r, 0.07, 0.09 * v, 'square', (e.mad ? 560 : 430) * r, i * (e.mad ? 0.1 : 0.17) + (i === 2 ? 0.05 : 0));
+        else if (e.kind === 'duck') for (let i = 0; i < (e.mad ? 4 : 2); i++) this.tone(430 * r, 0.12, 0.09 * v, 'sawtooth', 290 * r, i * 0.17);
+        else for (let i = 0; i < (e.mad ? 4 : 2); i++) this.tone((e.mad ? 420 : 150) * r, e.mad ? 0.13 : 0.1, 0.12 * v, 'sawtooth', (e.mad ? 760 : 95) * r, i * 0.15);
+        break;
+      case 'crow': for (const [f, to, d, at] of [[520, 760, 0.16, 0], [780, 900, 0.2, 0.2], [940, 1010, 0.3, 0.44], [980, 560, 0.55, 0.76]]) this.tone(f, d, 0.13 * v, 'sawtooth', to, at); break;
+      case 'dig': this.hiss(900 * r, 0.1, 0.24 * v, 'bandpass', 400); break;
+      case 'egg': this.tone(500, 0.12, 0.2 * v, 'sine', 1100); this.tone(900, 0.1, 0.12 * v, 'sine', 1500, 0.1); break;
+      case 'jar': for (const [i, f] of [784, 988, 1175, 1568, 1976].entries()) this.tone(f, 0.16, 0.13 * v, 'triangle', f, i * 0.07); break;
+      case 'burst': this.hiss(3200, 1.2, 0.5 * v, 'highpass', 1200); this.tone(180, 0.7, 0.25 * v, 'sine', 900); break;
+      case 'steam': this.hiss(4200, 0.8, 0.14 * v, 'highpass', 6500); break;
+      case 'boom': this.hiss(900, 1.4, 0.9 * v, 'lowpass', 50); this.tone(90, 0.8, 0.7 * v, 'sine', 28); break;
+      case 'horn': this.tone(HORN[e.note & 7], 0.5, 0.2 * v, 'square'); this.tone(HORN[e.note & 7] * 2, 0.4, 0.06 * v, 'sine'); break;
+      case 'rocket': this.hiss(900, 1.5, 0.6 * v, 'bandpass', 2400); break;
+      case 'firework': this.tone(420, 1.1, 0.1 * v, 'sine', 1900); break;
     }
   }
   /** A coin drops into the box. */
@@ -231,6 +291,23 @@ export class Sound {
     const v = this.near(at, 40);
     if (v < 0.01) return;
     [1568, 2093].forEach((f, i) => this.tone(f, 0.16, 0.1 * v, 'triangle', f, i * 0.07));
+  }
+  /** Coins that reach their owner ring one after another. */
+  earn(no: number): void {
+    if (this.ctx?.state !== 'running') return;
+    const f = hz(PENTA[no % 5] + 24 + 12 * Math.floor((no % 10) / 5));
+    this.tone(f, 0.14, 0.045, 'triangle');
+    this.tone(f * 2.4, 0.07, 0.02, 'sine');
+  }
+  /** A lantern of a finished order catches fire. */
+  lantern(at: Vec, no: number): void {
+    if (this.ctx?.state !== 'running') return;
+    const v = this.near(at, 70);
+    if (v < 0.02) return;
+    const f = hz(PENTA[no % 5] + 12 + 12 * Math.floor((no % 10) / 5));
+    this.tone(f, 1.1, 0.06 * v, 'sine');
+    this.tone(f * 2.76, 0.4, 0.016 * v, 'sine');
+    this.hiss(3000, 0.12, 0.05 * v, 'bandpass', 5200);
   }
   bang(at: Vec): void {
     if (this.ctx?.state !== 'running') return;

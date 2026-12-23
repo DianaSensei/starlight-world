@@ -15,6 +15,9 @@ interface Hang {
   ember: number;
   /** Shape of the paper. */
   shape?: number;
+  /** How far it is lit, 0..1, once it has been drawn, and the wait before it catches fire. */
+  k?: number;
+  wait?: number;
 }
 interface Rope {
   a: Vec;
@@ -49,7 +52,9 @@ const BOATS = [[48.5, 60.5, 0.3, 1], [51.5, 63, 0.5, 2], [108, 61, -0.4, 7], [10
 export class TownView {
   private readonly hangs: Hang[] = [];
   private readonly ropes: Rope[] = [];
-  private readonly glow = new Map<string, number>();
+  private wave = 0;
+  /** Called when a lantern catches fire: where, its paint, and which one of the wave it is. */
+  onLight: (at: Vec, paint: number, no: number) => void = () => {};
 
   constructor() {
     const post = (b: Building): Vec => v3(b.x + Math.cos(b.yaw) * 0.7, b.y + 2.72, b.z - Math.sin(b.yaw) * 0.7);
@@ -148,21 +153,48 @@ export class TownView {
     }
   }
 
-  draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
+  /** Another town is shown: its lanterns simply are as they are. */
+  forget(): void {
+    for (const h of this.hangs) h.k = undefined;
+  }
+  /** Lanterns of a finished order light up one after another, starting with the nearest. */
+  private light(done: readonly string[], dt: number, eye: Vec): void {
+    const great = done.includes('great');
+    const next: Hang[] = [];
+    for (const h of this.hangs) {
+      const on = great || done.includes(h.by);
+      if (h.k === undefined || !on) {
+        h.k = on ? 1 : 0;
+        h.wait = undefined;
+      } else if (h.k === 0 && h.wait === undefined) next.push(h);
+    }
+    const far = (h: Hang): number => Math.hypot(h.at.x - eye.x, h.at.z - eye.z);
+    if (next.length) this.wave = 0;
+    next.sort((a, b) => far(a) - far(b)).forEach((h, i) => (h.wait = 1.1 + i * Math.min(0.17, 7 / next.length)));
+    for (const h of this.hangs) {
+      if (h.wait === undefined || h.k === 1) continue;
+      const was = h.wait;
+      h.wait -= dt;
+      if (h.wait > 0) continue;
+      if (was > 0) this.onLight(h.at, h.paint, this.wave++);
+      h.k = Math.min(1, h.k! + dt * 1.8);
+    }
+  }
+
+  draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, spots: LampSpot[], cheer: (at: Vec) => boolean): void {
     if (done.includes('great') && night > 0.02) this.skyLanterns(b, time, night);
     this.boats(b, time);
+    this.light(done, dt, eye);
     for (const h of this.hangs) {
-      const goal = done.includes(h.by) || done.includes('great') ? 1 : 0;
-      let k = this.glow.get(h.by) ?? goal;
-      if (k !== goal) {
-        k += Math.sign(goal - k) * Math.min(Math.abs(goal - k), dt * 0.012);
-        this.glow.set(h.by, k);
-      } else this.glow.set(h.by, k);
+      const k = h.k ?? 0;
       const a = Math.sin(time * 1.3 + h.sway * 2.1) * 0.09;
       const q = qMul(qAxis(X, a), qAxis(v3(0, 0, 1), Math.cos(time * 1.1 + h.sway) * 0.07));
       const on = Math.max(h.ember, k);
-      const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5));
-      b.get(SHAPES[h.shape ?? 0]).add(h.at, q, h.size, h.size, h.size, h.paint, lit);
+      // It flares and swells for a moment when it catches fire.
+      const flare = k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0;
+      const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5)) + flare * 0.9;
+      const s = h.size * (1 + flare * 0.16);
+      b.get(SHAPES[h.shape ?? 0]).add(h.at, q, s, s, s, h.paint, lit);
       if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size, c: lampColor(h.paint), r: 6 + 6 * h.size });
     }
     const great = done.includes('great') ? 1 : 0.02;
@@ -172,19 +204,20 @@ export class TownView {
       const near = Math.hypot(eye.x - p.x, eye.z - p.z);
       if (near > 90) continue;
       const yaw = near < 9 ? Math.atan2(eye.x - p.x, eye.z - p.z) : p.yaw;
-      drawBean(b, { at: v3(p.x, p.y + 0.62, p.z), face: yaw, speed: 0, phase: 0, grounded: true, color: p.color, hat: p.hat, time: time + p.x, emote: near < 9 && Math.sin(time * 0.5 + p.x) > 0.5 ? 1 : 0, glow: 0.8, size: 1.18 });
+      drawBean(b, { at: v3(p.x, p.y + 0.62, p.z), face: yaw, speed: 0, phase: 0, grounded: true, color: p.color, hat: p.hat, time: time + p.x, emote: cheer(p) ? 2 : near < 9 && Math.sin(time * 0.5 + p.x) > 0.5 ? 1 : 0, glow: 0.8, size: 1.18 });
     }
     // The square fills up as lanterns return.
     const crowd = Math.min(16, Math.max(0, done.length - 1) * 2);
     for (let i = 0; i < crowd; i++) {
       const lane = 12.5 + (i % 4) * 1.35;
       const dir = i % 2 ? 1 : -1;
+      const happy = cheer(ZONES.market) && i % 4 !== 3;
       const stop = (time * 0.05 + i * 0.37) % 1 > 0.72;
       const run = time * 0.9 + i * 11;
       const walked = dir * ((stop ? Math.floor(run / 20) * 20 : run) * 0.09);
       const a = i * 2.4 + (stop ? dir * i : 0) + walked;
       const at = v3(ZONES.market.x + 16 + Math.sin(a) * lane, 3.62, ZONES.market.z - 2 + Math.cos(a) * lane);
-      drawBean(b, { at, face: stop ? a : a + (dir * Math.PI) / 2, speed: stop ? 0 : 1.2, phase: time * 6 + i, grounded: true, color: 1 + (i % 9), hat: ['h_cone', 'h_cap', 'h_band', 'h_wool'][i % 4], time: time + i, emote: stop && i % 3 === 0 ? 3 : 0, glow: 0.8, size: 0.9 + (i % 3) * 0.12 });
+      drawBean(b, { at, face: stop ? a : a + (dir * Math.PI) / 2, speed: stop ? 0 : 1.2, phase: time * 6 + i, grounded: true, color: 1 + (i % 9), hat: ['h_cone', 'h_cap', 'h_band', 'h_wool'][i % 4], time: time + i, emote: happy ? 2 + (i % 2) : stop && i % 3 === 0 ? 3 : 0, glow: 0.8, size: 0.9 + (i % 3) * 0.12 });
     }
   }
 }

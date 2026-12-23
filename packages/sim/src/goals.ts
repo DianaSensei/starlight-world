@@ -60,13 +60,13 @@ function checkDelivery(g: Game, a: ActiveOrder, dt: number): void {
         continue;
       }
     }
-    w.emit({ t: 'grab', at: p });
+    const total = a.def.cargo!.reduce((s, c) => s + c.n, 0);
+    w.emit({ t: 'deliver', at: p, kind: it.kind, to: a.def.to, n: a.done + 1, of: total, xu: a.done + 1 >= total ? a.def.xu : 0 });
     w.removeItem(id);
     a.items = a.items.filter((i) => i !== id);
     a.done++;
     g.stats.delivered++;
     g.changed = true;
-    const total = a.def.cargo!.reduce((s, c) => s + c.n, 0);
     if (a.done >= total) return g.finish(a);
     g.note(0, 'good', `Đã giao ${a.done}/${total}: ${a.def.title}`);
   }

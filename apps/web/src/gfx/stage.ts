@@ -47,6 +47,7 @@ export const TIERS: Record<Tier, Quality> = {
 };
 
 const ORDER = ['lawn', 'skyisland', 'land', 'sky'];
+const CREASE = 1.15;
 const RIGHT = new Vector3(1, 0, 0);
 const UP = new Vector3(0, 1, 0);
 /** Engine, camera, lights, shadows and final image. */
@@ -64,6 +65,7 @@ export class Stage {
   readonly sight = new Sight();
   private readonly lampField: LampField;
   private readonly pipe: DefaultRenderingPipeline;
+  private readonly crease?: SSAO2RenderingPipeline;
   /** Frame times decide how many pixels are drawn. */
   private readonly pace = { ratio: 1, most: 1, slow: 0, fast: 0, wait: 4 };
 
@@ -125,9 +127,9 @@ export class Stage {
     ip.vignetteColor = new Color4(0.05, 0.02, 0.12, 0);
     ip.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
     if (q.ssao && SSAO2RenderingPipeline.IsSupported) {
-      const o = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 0.5 }, [this.camera]);
+      const o = (this.crease = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 0.5 }, [this.camera]));
       o.radius = 1.1;
-      o.totalStrength = 1.15;
+      o.totalStrength = CREASE;
       o.samples = 10;
       o.maxZ = 90;
       o.minZAspect = 0.4;
@@ -138,6 +140,9 @@ export class Stage {
 
   /** Call once the camera stands where the frame is seen from. */
   look(): void {
+    this.air.wet = this.camera.position.y < 0;
+    // Its shadows would show things above the surface to an eye below it.
+    if (this.crease) this.crease.totalStrength = this.air.wet ? 0 : CREASE;
     this.sight.update(this.camera, this.engine.getAspectRatio(this.camera), this.sky.light.direction);
   }
 

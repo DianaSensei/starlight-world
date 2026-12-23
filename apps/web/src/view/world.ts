@@ -18,6 +18,7 @@ import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
 import { CritterView } from './critters';
+import { Pops } from './pops';
 import { rod, TownView } from './town';
 
 export interface Ghost {
@@ -51,7 +52,12 @@ export class WorldView {
   private readonly ghost: Batches;
   private readonly still: Batches;
   private readonly critters = new CritterView();
-  private readonly town = new TownView();
+  readonly town = new TownView();
+  readonly pops = new Pops();
+  private cheers: { at: Vec; until: number }[] = [];
+  private time = 0;
+  /** Where the ghost is drawn: it glides from cell to cell. */
+  private ghostAt: Vec | null = null;
   private readonly ambient: Ambient;
   private readonly flames = new FlameView();
   private readonly star = new StarView();
@@ -81,6 +87,8 @@ export class WorldView {
   frame(m: Mirror, dt: number, time: number, eye: Vec, marks: Marks): void {
     const { dyn, fx, stage, spots } = this;
     spots.length = 0;
+    this.time = time;
+    this.cheers = this.cheers.filter((c) => c.until > time);
     const hour = hourAt(m.shown);
     stage.sky.update(hour, time);
     stage.look();
@@ -89,7 +97,7 @@ export class WorldView {
     dyn.begin();
     this.ghost.begin();
     this.machines.draw(m, dyn, fx, dt, time, spots);
-    this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, spots);
+    this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, spots, (p) => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30));
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     drawColumn(dyn, eye, time);
@@ -100,7 +108,8 @@ export class WorldView {
     this.shoppers.draw(m, dyn, dt, time);
     this.drawZones(m, time);
     if (marks.wires) this.drawWires(marks.wires, marks.from, time);
-    for (const g of marks.ghosts) this.ghost.get(g.model).add(g.model === 'foundation' ? v3(g.p.x, g.p.y + PROUD, g.p.z) : g.p, g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? 0.16 + 0.08 * Math.sin(time * 6) : 0);
+    const slip = this.glide(marks.ghosts[0]?.p, dt);
+    for (const g of marks.ghosts) this.ghost.get(g.model).add(v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? 0.16 + 0.08 * Math.sin(time * 6) : 0);
     if (marks.arrow) {
       const { p, d } = marks.arrow;
       rod(dyn, addScaled(p, d, 0.3), addScaled(p, d, 0.85), 0.025, 3, 2.5);
@@ -111,12 +120,27 @@ export class WorldView {
     this.plants.sort();
     this.still.sort();
     this.lawn?.update(eye, time, built, this.cover.over);
+    const me = m.players.get(m.you)?.track.p;
+    this.pops.step(dt, dyn, fx, me ?? null);
     fx.step(dt, dyn, stage.smoke);
     dyn.end();
     this.ghost.end();
     for (const f of fx.flashes) spots.push({ x: f.p.x, y: f.p.y, z: f.p.z, k: f.k * 2, r: 16 });
     stage.lamps(spots);
     stage.drawSmoke();
+  }
+  /** How far behind its cell the ghost still is. */
+  private glide(to: Vec | undefined, dt: number): Vec {
+    const at = this.ghostAt;
+    if (!to || !at || Math.hypot(to.x - at.x, to.y - at.y, to.z - at.z) > 1.6) {
+      this.ghostAt = to ? { ...to } : null;
+      return v3();
+    }
+    const k = 1 - Math.exp(-dt * 34);
+    at.x += (to.x - at.x) * k;
+    at.y += (to.y - at.y) * k;
+    at.z += (to.z - at.z) * k;
+    return sub(at, to);
   }
   /** Lights near the camera, for reflections on water. */
   nearLights(eye: Vec): LampSpot[] {
@@ -325,9 +349,28 @@ export class WorldView {
           break;
         }
         case 'place':
-          fx.puff(e.at, 5, 1.1, 9, 0.07, 0.4);
+          this.machines.hello(e.at);
+          fx.puff(v3(e.at.x, e.at.y - 0.2, e.at.z), 8, 1.7, 9, 0.06, 0.4);
           break;
+        case 'deliver': {
+          this.pops.leave(`c_${e.kind}`, e.at, QID, 0, 0.45, 0.9);
+          fx.sparks(e.at, 16, 2.6, 3, 0.6, 2);
+          const z = ZONES[e.to];
+          const n = e.xu ? 70 : 34;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2;
+            const c = v3(Math.cos(a), 0, Math.sin(a));
+            fx.add({ model: 'fx_spark', p: v3(z.x + c.x * z.r, z.y + 0.12, z.z + c.z * z.r), v: v3(c.x * 2.2, e.xu ? 3.6 : 1.8, c.z * 2.2), size: e.xu ? 0.11 : 0.08, paint: 3, lit: 3.4, life: 0.8, g: 5, drag: 1.4 });
+          }
+          this.cheers.push({ at: v3(z.x, z.y, z.z), until: this.time + (e.xu ? 6 : 1.8) });
+          if (!e.xu) break;
+          this.pops.burst(v3(e.at.x, e.at.y + 0.3, e.at.z), e.xu);
+          fx.confetti(v3(z.x, z.y + 0.6, z.z), 90);
+          fx.flashes.push({ p: v3(e.at.x, e.at.y + 1, e.at.z), k: 2 });
+          break;
+        }
         case 'remove':
+          this.machines.bye(m, e.at, this.pops);
           fx.puff(e.at, 7, 1.5, 0, 0.09, 0.5);
           break;
         case 'grab':

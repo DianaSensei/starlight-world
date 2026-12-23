@@ -41,7 +41,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .pill.hot { background: #b5472f; }
 .status .body { flex-wrap: wrap; justify-content: flex-end; max-width: 420px; }
 .pill.xu { color: var(--lamp); font-weight: 700; font-size: 16px; }
-.coin { width: 15px; height: 15px; border-radius: 50%; background: var(--lamp); box-shadow: inset 0 0 0 3px #e09a14; }
+.coin { width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(#4a2d05, #4a2d05) center / 5px 5px no-repeat var(--lamp); box-shadow: inset 0 0 0 2px #e09a14; }
 .flame { width: 12px; height: 16px; border-radius: 50% 50% 50% 50% / 68% 68% 34% 34%; background: radial-gradient(circle at 50% 74%, #fff3c4 0 24%, #ffb52e 52%, #ff7a2a); box-shadow: 0 0 9px rgb(255 170 50 / .7); }
 .pill.flames { transition: background .3s; }
 .pill.flames.got { background: #a85a14; }

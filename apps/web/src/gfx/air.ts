@@ -108,6 +108,8 @@ export class Air {
   /** Haze at sea level, how fast it thins out with height, strength of the sun in it, how far dusk splits warm from cool. */
   readonly fog = [0.003, 0.03, 1, 0];
   lamps: LampField | null = null;
+  /** The eye is under water. */
+  wet = false;
 }
 export const AIR_UNIFORMS = ['airLow', 'airMid', 'airTop', 'airSun', 'airDir', 'airFog'] as const;
 const KEYS = ['low', 'mid', 'top', 'sun', 'dir', 'fog'] as const;
@@ -119,7 +121,9 @@ vec3 airSky(vec3 d){float y=max(d.y,0.);float side=.5+.5*dot(normalize(d.xz+1e-5
 vec3 l=mix(airLow.rgb,mix(mix(airMid.rgb,airLow.rgb,.35),airLow.rgb*1.06,smoothstep(.1,.95,side)),airFog.w);
 vec3 c=mix(l,airMid.rgb,1.-exp(-y*mix(8.,5.5,airFog.w*side)));return mix(c,airTop.rgb,smoothstep(.04,.85,y));}
 vec3 airGlow(vec3 d){float s=max(dot(d,airDir.xyz),0.);return airSun.rgb*(pow(s,5.)*.12+pow(s,28.)*.2)*airFog.z;}
-vec4 airHaze(vec3 w,vec3 eye){vec3 v=w-eye;float l=length(v);v/=max(l,1e-3);float t=v.y*airFog.y;float o=airFog.x*exp(-airFog.y*max(eye.y,0.));
+// Under water: lighter towards the surface, darker towards the deep.
+vec3 airSea(vec3 d){return (airMid.rgb*.9+airTop.rgb*.7+airSun.rgb*.3+vec3(.01,.014,.02))*mix(vec3(.006,.06,.12),vec3(.045,.38,.42),smoothstep(-.7,1.,d.y));}
+vec4 airHaze(vec3 w,vec3 eye){vec3 v=w-eye;float l=length(v);v/=max(l,1e-3);if(airTop.w>.5)return vec4(airSea(v),1.-exp(-l*.085));float t=v.y*airFog.y;float o=airFog.x*exp(-airFog.y*max(eye.y,0.));
 o*=abs(t*l)<1e-3?l:(1.-exp(-t*l))/t;float f=1.-exp(-max(o,0.));vec3 h=normalize(vec3(v.x,max(v.y,.012),v.z));return vec4(airSky(h)+airGlow(h),f);}`;
 export const AIR_ALL = DECL + AIR;
 

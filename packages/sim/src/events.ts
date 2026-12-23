@@ -1,0 +1,26 @@
+import type { CargoKind, CritterKind } from './cargo';
+import type { MachineEvent } from './machine';
+import type { MatId } from './materials';
+import type { Vec } from './math';
+
+/** Things that just happened, for pictures and sounds. They live for one step. */
+export type WorldEvent =
+  | MachineEvent
+  | { t: 'jump' | 'land' | 'flame'; at: Vec; who: number }
+  | { t: 'bounce' | 'hit' | 'smash' | 'splash' | 'steam'; at: Vec; k?: number }
+  | { t: 'puff'; at: Vec; hot: boolean }
+  | { t: 'cry'; at: Vec; kind: CritterKind; mad: boolean }
+  | { t: 'star'; at: Vec; landed: boolean }
+  | { t: 'ring'; at: Vec; who: number; k: number }
+  | { t: 'eat'; at: Vec; drink: boolean }
+  | { t: 'burst' | 'crow' | 'egg' | 'dig' | 'jar'; at: Vec }
+  | { t: 'toss' | 'open' | 'roll'; at: Vec }
+  | { t: 'sale'; at: Vec; con: number; part: number; mat: MatId; left: number; earned: number; xu: number }
+  | { t: 'smear'; at: Vec; mat: MatId }
+  | { t: 'break'; at: Vec; n: number; c: number }
+  /** Goods an order asked for were taken in; `xu` is what the last piece pays out. */
+  | { t: 'deliver'; at: Vec; kind: CargoKind; to: string; n: number; of: number; xu: number }
+  | { t: 'boom'; at: Vec; r: number }
+  | { t: 'spoil'; at: Vec; kind: CargoKind }
+  | { t: 'mine'; at: Vec; mat: string; n: number }
+  | { t: 'grab' | 'drop' | 'place' | 'remove' | 'wire' | 'click' | 'start' | 'stop'; at: Vec };

@@ -1,7 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
 import { toBlueprint, encodeBlueprint, decodeBlueprint, turnBlueprint } from './blueprint';
+import { Bot } from './bots';
 import { react } from './chem';
+import type { WorldEvent } from './events';
 import { FLAME_XU } from './flames';
 import { Game } from './game';
 import { v3, type Vec } from './math';
@@ -9,6 +11,7 @@ import { buildPreset, PRESETS, type PresetId } from './presets';
 import type { PartKind } from './parts';
 import { CELL } from './grid';
 import { goodsIn, makeWorld } from './testkit';
+import { ZONES } from './town';
 
 const cell = (v: number): number => Math.floor(v / CELL + 1e-6);
 async function game(): Promise<Game> {
@@ -160,4 +163,18 @@ test('saving and loading keeps buildings, goods and money', async () => {
   expect(h.xu).toBe(g.xu);
   h.command(1, { c: 'stamp', plan: toBlueprint(buildPreset('boat'), 'Thuyền'), x: cell(-72), y: 6, z: cell(52), yaw: 1 });
   expect(h.world.constructs.size).toBe(2);
+});
+
+test('every piece taken in is announced, and the last one says what the order paid', async () => {
+  const b = await Bot.at('first');
+  const w = b.g.world;
+  const z = ZONES.bench;
+  for (const [i, id] of b.items().entries()) w.itemBody(id)!.setTranslation(v3(z.x + i * 0.8 - 0.4, z.y + 0.4, z.z), true);
+  const seen: WorldEvent[] = [];
+  for (let i = 0; i < 180; i++) {
+    b.g.tick();
+    seen.push(...w.events.filter((e) => e.t === 'deliver'));
+    w.events = [];
+  }
+  expect(seen.map((e) => e.t === 'deliver' && [e.kind, e.n, e.of, e.xu])).toEqual([['crate', 1, 2, 0], ['crate', 2, 2, 60]]);
 });
