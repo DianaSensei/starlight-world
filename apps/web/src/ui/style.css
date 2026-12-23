@@ -364,6 +364,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 /* ------------------------------------------------------------ pocket camera */
 #ui.lensed .hud > :not(.finds, .says) { opacity: 0; }
 #ui.lensed .menu-pads { display: none; }
+/* What was just found lies on top of the finder. */
+#ui.lensed .finds, #ui.lensed .says { z-index: 2; }
 .lens { position: absolute; inset: 0; }
 .finder { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); height: min(78vh, 60vw); aspect-ratio: 3 / 2; border-radius: 6px; box-shadow: 0 0 0 200vmax rgb(8 9 26 / .5); }
 .finder::before { content: ''; position: absolute; inset: 0; opacity: .28; background: linear-gradient(90deg, transparent calc(33.33% - 1px), #fff 0 33.33%, transparent 0 calc(66.66% - 1px), #fff 0 66.66%, transparent 0), linear-gradient(transparent calc(33.33% - 1px), #fff 0 33.33%, transparent 0 calc(66.66% - 1px), #fff 0 66.66%, transparent 0); }
