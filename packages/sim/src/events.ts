@@ -22,6 +22,9 @@ export type WorldEvent =
   | { t: 'eat'; at: Vec; drink: boolean }
   | { t: 'burst' | 'crow' | 'egg' | 'dig' | 'jar'; at: Vec }
   | { t: 'toss' | 'open' | 'roll' | 'warp'; at: Vec }
+  /** A rope is tied, or tears. */
+  | { t: 'tie'; at: Vec }
+  | { t: 'snap'; at: Vec; rope: number }
   /** Somebody points at a spot. */
   | { t: 'ping'; at: Vec; who: number; what: string }
   | { t: 'sale'; at: Vec; con: number; part: number; mat: MatId; left: number; earned: number; xu: number }

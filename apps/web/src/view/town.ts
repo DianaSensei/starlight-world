@@ -1,7 +1,8 @@
-import { BUILDINGS, clamp, FOLKS, HOMES, RESIDENTS, qAxis, qMul, qYaw, SKY, smoothstep, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
+import { BUILDINGS, clamp, FOLKS, HOMES, RESIDENTS, qAxis, qMul, qYaw, SKY, smoothstep, v3, ZONES, type Building, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
+import { aim } from './aim';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
 
@@ -37,14 +38,6 @@ const SHAPES = ['t_lantern', 't_lantern2', 't_lantern3', 't_lantern4'] as const;
 const X = v3(1, 0, 0);
 const Y = v3(0, 1, 0);
 
-/** Rotation that takes +Y to a unit direction. */
-export function aim(d: Vec): Quat {
-  const c = d.y;
-  if (c < -0.9999) return qAxis(X, Math.PI);
-  const w = Math.sqrt((1 + c) * 2);
-  // cross(Y, d) / w
-  return { x: d.z / w, y: 0, z: -d.x / w, w: w / 2 };
-}
 export function rod(b: Batches, a: Vec, c: Vec, r: number, paint: number, lit: number): void {
   const d = v3(c.x - a.x, c.y - a.y, c.z - a.z);
   const l = Math.hypot(d.x, d.y, d.z);

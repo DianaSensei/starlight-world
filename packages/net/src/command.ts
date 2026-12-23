@@ -1,4 +1,4 @@
-import { checkBlueprint, isSnap, MATS, PARTS, WEATHER_KINDS, type Command } from '@starlight/sim';
+import { checkBlueprint, isSnap, MATS, PARTS, ROPE_MAX, WEATHER_KINDS, type Command } from '@starlight/sim';
 
 /** Turns an unknown value into a safe one, or undefined when it cannot be right. */
 type Check = (v: unknown) => unknown;
@@ -24,6 +24,19 @@ const place: Check = (v) => {
   if (typeof v !== 'object' || v === null) return undefined;
   const { x, y, z } = v as Record<string, unknown>;
   return [x, y, z].every((k) => typeof k === 'number' && Math.abs(k) < 1000) ? { x, y, z } : undefined;
+};
+const near = (most: number): Check => (v) => (typeof v === 'number' && Math.abs(v) <= most ? v : undefined);
+/** What a rope is tied to; how far from the middle of the thing is up to the rules. */
+const end: Check = (v) => {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const e = v as Record<string, unknown>;
+  const spot = e.k === 'bean' ? {} : place(e.at);
+  if (!spot) return undefined;
+  if (e.k === 'still') return { k: 'still', at: spot };
+  if (id(e.id) === undefined) return undefined;
+  if (e.k === 'item') return { k: 'item', id: e.id, at: spot };
+  if (e.k === 'bean') return { k: 'bean', id: e.id };
+  return e.k === 'part' && id(e.c) !== undefined ? { k: 'part', c: e.c, id: e.id, at: spot } : undefined;
 };
 const corner: Check = (v) => {
   if (typeof v !== 'object' || v === null) return undefined;
@@ -56,6 +69,12 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   greet: { who: whole(0, 63) },
   present: { who: whole(0, 63), mat },
   haul: { item: optional(id), con: optional(id), part: optional(id) },
+  tie: { to: end },
+  rope: { id, s: near(ROPE_MAX) },
+  taut: {},
+  pass: { who: id },
+  reel: { id, by: near(4) },
+  untie: { id },
   ping: { at: place, what: optional(word) },
   visit: { who: id },
   stand: {},

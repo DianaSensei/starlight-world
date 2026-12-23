@@ -35,6 +35,8 @@ import { CRAGS, cragAt, cragR } from './crags';
 import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
+import { dropRope, type End } from './rope';
+import { fixLength, grabRope, passRope, reel, stepRoping, tie, untie } from './roping';
 import { stepSights } from './sights';
 import { photo, type Snap } from './snaps';
 import { looseNote } from './strain';
@@ -70,6 +72,16 @@ export type Command =
   | { c: 'feed'; item: number; mat: MatId }
   /** Hands on something heavy, to carry it with others: goods, or a block of a machine. */
   | { c: 'haul'; item?: number; con?: number; part?: number }
+  /** Starts a rope at a place, or ties the end in hand there. */
+  | { c: 'tie'; to: End }
+  /** Takes hold of a rope, `s` metres along it; `drop` lets go. */
+  | { c: 'rope'; id: number; s: number }
+  /** Stops paying out the rope in hand, to drag what hangs on it. */
+  | { c: 'taut' }
+  /** Throws the loose end in hand to a friend. */
+  | { c: 'pass'; who: number }
+  | { c: 'reel'; id: number; by: number }
+  | { c: 'untie'; id: number }
   /** Shows everybody a spot; `what` names what is there. */
   | { c: 'ping'; at: Vec; what?: string }
   /** Goes to a friend at once. */
@@ -141,7 +153,7 @@ export interface TownState {
   best: Record<string, Best>;
   hats: string[];
   bonds: Record<string, Bond>;
-  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Buried jars found by pigs. */ jars?: number; /** Longest throw of a bean, m. */ toss?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Buried jars found by pigs. */ jars?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -401,12 +413,25 @@ export class Game {
         if (this.active.some((a) => a.def.brief?.rule === 'hands' && a.items.includes(cmd.item!))) return `Đề này cấm ôm. ${RULES.hands.text}`;
         return takeHold(w, pl, cmd.item);
       }
+      case 'tie':
+        return tie(this, pl, cmd.to);
+      case 'rope':
+        return grabRope(this, pl, cmd.id, cmd.s);
+      case 'taut':
+        return fixLength(this, pl);
+      case 'pass':
+        return passRope(this, pl, cmd.who);
+      case 'reel':
+        return reel(this, pl, cmd.id, cmd.by);
+      case 'untie':
+        return untie(this, pl, cmd.id);
       case 'ping':
         return ping(this, pl, cmd.at, cmd.what);
       case 'visit':
         return visit(this, pl, cmd.who);
       case 'drop':
         if (pl.haul) return w.letGo(pl);
+        if (pl.rope) return dropRope(w, pl, true);
         if (pl.lift) return putDown(w, pl, false);
         if (pl.carry) {
           if (cmd.at && putAt(w, pl, cmd.at, cmd.yaw)) return;
@@ -678,6 +703,7 @@ export class Game {
     if (this.world.tick % 2 === 0) stepRaces(this);
     if (this.world.tick % 4 === 1) stepFlames(this);
     if (this.world.tick % 6 === 3) stepStar(this);
+    if (this.world.tick % 6 === 5) stepRoping(this, DT * 6);
     if (this.world.tick % 30 === 7) stepCoats(this);
     if (this.world.tick % 30 === 13) stepElements(this, 0.5);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);

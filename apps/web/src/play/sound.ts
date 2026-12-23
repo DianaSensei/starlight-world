@@ -280,6 +280,8 @@ export class Sound {
       case 'remove': this.tone(240 * r, 0.12, 0.2 * v, 'triangle', 380); break;
       case 'grab': this.tone(520 * r, 0.09, 0.14 * v, 'sine', 780); break;
       case 'drop': this.tone(300 * r, 0.12, 0.14 * v, 'sine', 170); break;
+      case 'tie': this.hiss(700 * r, 0.16, 0.22 * v, 'bandpass', 2100); this.tone(170 * r, 0.09, 0.16 * v, 'triangle', 120); break;
+      case 'snap': this.hiss(3600 * r, 0.1, 0.5 * v, 'highpass', 900); this.tone(520 * r, 0.2, 0.26 * v, 'triangle', 70); break;
       case 'wire': this.tone(880 * r, 0.07, 0.1 * v, 'square', 1320); break;
       case 'click': this.tone(1200, 0.035, 0.16 * v, 'square', 700); break;
       case 'mine': this.tone(210 * r, 0.1, 0.3 * v, 'triangle', 120); this.hiss(1800 * r, 0.09, 0.2 * v, 'bandpass'); break;

@@ -1,0 +1,209 @@
+import type { Mirror, PlayerView, RopeRow } from '@starlight/net';
+import { add, bagText, cargoDef, dist, dot, gripAt, has, isCritter, len, LIFT_LIMIT, LIFT_STRONG, partDef, qConj, ROPE_BREAK, ROPE_COST, ROPE_MAX, ROPE_THROW, rotate, sameEnd, scale, sizeOf, sub, v3, type CargoKind, type Command, type End, type Vec } from '@starlight/sim';
+import { partPose } from '../view/machines';
+import { endPoint, type RopeSpot, type RopeView } from '../view/ropes';
+import type { Tip } from './hands';
+import type { Hit } from './pick';
+import { handy, markOf, seatOf } from './reach';
+
+/** What a rope can be tied to: where, and what to call it. */
+interface Post {
+  to: End;
+  at: Vec;
+  name: string;
+  /** What the key does, where "Buộc vào ..." is not the word for it. */
+  act?: string;
+}
+/** What hands can do with a rope right now. */
+export interface RopeWork {
+  tip: Tip;
+  /** For E, and for the left button. */
+  use?: Command;
+  tie?: Command;
+  /** For G and for Y: shorter, longer, or over to a friend. */
+  g?: Command;
+  y?: Command;
+  /** Can be tied round the own waist, or taken off again. */
+  belt?: boolean;
+  loose?: number;
+  /** Where the label hangs, and the way the rope would go. */
+  at?: Vec;
+  path?: Vec[];
+}
+/** How high a peg stands out of the ground, metres. */
+const PEG = 0.14;
+const TREES = new Set(['bamboo', 'wood', 'latex']);
+const m1 = (v: number): string => v.toLocaleString('vi-VN', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const small = (s: string): string => s[0].toLowerCase() + s.slice(1);
+
+/** What the reticle is on, as something to tie a rope to; a word when that will not do. */
+function postAt(m: Mirror, hit: Hit | null): Post | string | null {
+  if (!hit) return null;
+  switch (hit.t) {
+    case 'part': {
+      const body = hit.con.bodies.get(hit.part.g);
+      if (!body) return null;
+      const no = m.locked(hit.con);
+      if (no) return no;
+      const d = sub(hit.at, partPose(hit.con, hit.part).p);
+      const l = len(d);
+      return { to: { k: 'part', c: hit.con.id, id: hit.part.id, at: rotate(qConj(body.q), scale(d, l > 0.45 ? 0.45 / l : 1)) }, at: hit.at, name: small(partDef(hit.part.kind).name) };
+    }
+    case 'item': {
+      const i = m.items.get(hit.id);
+      if (!i) return null;
+      const r = sizeOf(i);
+      const d = sub(hit.at, i.track.p);
+      const own = rotate(qConj(i.track.q), len(d) < 0.05 ? v3(0, 1, 0) : d);
+      const box = !isCritter(i.kind) && !i.r && cargoDef(i.kind as CargoKind).shape === 'box';
+      const on = scale(own, r / (box ? Math.max(Math.abs(own.x), Math.abs(own.y), Math.abs(own.z)) : len(own)));
+      return { to: { k: 'item', id: i.id, at: on }, at: add(i.track.p, rotate(i.track.q, on)), name: small(cargoDef(i.kind as CargoKind).name) };
+    }
+    case 'bean':
+      return { to: { k: 'bean', id: hit.id }, at: m.players.get(hit.id)?.track.p ?? hit.at, name: m.players.get(hit.id)?.name || 'bạn' };
+    case 'node': {
+      const { node: n } = hit;
+      const way = Math.hypot(hit.at.x - n.x, hit.at.z - n.z) || 1;
+      const tree = TREES.has(n.mat);
+      const at = tree ? v3(n.x + ((hit.at.x - n.x) / way) * 0.16, hit.at.y, n.z + ((hit.at.z - n.z) / way) * 0.16) : hit.at;
+      return { to: { k: 'still', at }, at, name: tree ? 'thân cây' : 'tảng đá' };
+    }
+    case 'person':
+      return 'Đừng buộc người ta vào dây';
+    case 'building':
+      return { to: { k: 'still', at: hit.at }, at: hit.at, name: hit.b.kind === 'post' ? 'cột đèn' : hit.b.kind === 'dock' ? 'cầu tàu' : 'chỗ này' };
+    case 'ground': {
+      if (hit.water) return 'Mặt nước không giữ được dây';
+      const at = v3(hit.at.x, hit.at.y + PEG, hit.at.z);
+      return { to: { k: 'still', at }, at, name: 'cọc', act: 'Đóng cọc xuống đất' };
+    }
+  }
+}
+/** What an end is tied to, in the middle of a sentence. */
+function endName(m: Mirror, e: End): string {
+  if (e.k === 'bean') return e.id === m.you ? 'bạn' : m.players.get(e.id)?.name || 'một đậu';
+  if (e.k === 'item') return small(cargoDef((m.items.get(e.id)?.kind ?? 'crate') as CargoKind).name);
+  if (e.k === 'still') return 'một chỗ chắc';
+  const c = m.cons.get(e.c) ?? [...m.cons.values()].find((x) => x.byId.has(e.id));
+  const p = c?.byId.get(e.id);
+  return p ? small(partDef(p.kind).name) : 'một linh kiện';
+}
+/** Does not give way, whoever pulls. */
+function firm(m: Mirror, e: End): boolean {
+  const c = e.k === 'part' ? m.cons.get(e.c) : undefined;
+  return e.k === 'still' || (!!c && (!c.live || c.parts.some((p) => p.kind === 'foundation')));
+}
+/** More than this is too much for the arms of one bean, kg. */
+const armful = (m: Mirror): number => (m.me.fx.some(([k]) => k === 'strong') ? LIFT_STRONG : LIFT_LIMIT) * 1.3;
+const strain = (r: RopeRow): string | undefined => (r.load ? `Dây đang chịu ${r.load} kg, đứt ở ${Math.round(ROPE_BREAK / 9.81 / 10) * 10} kg.` : undefined);
+
+/** Nothing under its feet: all its weight is on the rope. */
+export const hanging = (p: PlayerView): boolean => p.rope > 0 && !p.grounded && !p.swim && !p.held && !p.seated;
+
+/** Friend with free hands that the end of a rope would fly to: near the reticle is enough, and an edge in between does not matter. */
+function catcher(m: Mirror, you: PlayerView, eye: { pos: Vec; dir: Vec }): PlayerView | undefined {
+  let best: PlayerView | undefined;
+  let low = 0.24;
+  for (const p of m.players.values()) {
+    if (p.id === you.id || p.seated || p.held || p.rope || p.carry || dist(p.track.p, you.track.p) > ROPE_THROW) continue;
+    const d = sub(p.track.p, eye.pos);
+    const off = Math.acos(Math.min(1, dot(d, eye.dir) / (len(d) || 1)));
+    if (off < low) [low, best] = [off, p];
+  }
+  return best;
+}
+/** A rope tool in hand, or a rope whose other end is still free. */
+export function ropeWork(m: Mirror, you: PlayerView, rope: RopeRow | undefined, hit: Hit | null, eye: { pos: Vec; dir: Vec }): RopeWork {
+  const spot = hanging(you) ? null : postAt(m, hit);
+  const post = typeof spot === 'string' ? null : spot;
+  const bad = typeof spot === 'string' ? spot : undefined;
+  if (!rope) {
+    const bag = m.town?.bag ?? {};
+    const tip: Tip = { title: 'Dây thừng', lines: [], keys: [], bad };
+    if (!m.town?.sandbox && !has(bag, ROPE_COST)) {
+      tip.bad = `Bện một sợi cần ${bagText(ROPE_COST)}`;
+      return { tip, at: post?.at };
+    }
+    if (post) tip.keys.push(['Chuột trái', post.act ?? `Buộc vào ${post.name}`]);
+    else if (!bad) tip.lines.push('Ngắm chỗ muốn buộc đầu đầu tiên: linh kiện, món hàng, con vật, cây, tường, đất hay một người bạn.');
+    tip.keys.push(['R', 'Buộc vào mình'], ['Chuột phải', 'Thôi']);
+    return { tip, tie: post ? { c: 'tie', to: post.to } : undefined, belt: true, at: post?.at };
+  }
+  const pays = rope.pays === you.id;
+  const s = rope.hands.find(([who]) => who === you.id)?.[1] ?? rope.len;
+  const a = rope.a && endPoint(m, rope.a);
+  const me = gripAt({ grounded: you.grounded, swim: you.swim, face: you.faceNow }, you.track.p, true);
+  const tip: Tip = { title: `Dây thừng ${m1(pays && a ? dist(a, me) : rope.len)} m`, lines: [], keys: [], bad };
+  const out: RopeWork = { tip, use: pays ? { c: 'taut' } : { c: 'drop' }, at: post?.at };
+  const heavy = strain(rope);
+  if (hanging(you)) {
+    if (rope.a && rope.b) tip.keys.push(['Giữ C', 'Phanh'], ['Giữ Space', 'Leo ngược lên'], ['E', 'Buông tay']);
+    else tip.keys.push(['WASD', 'Đu'], ['Giữ Space', 'Leo lên'], ['Giữ C', 'Tụt xuống'], ['E', 'Nhảy ra']);
+    return out;
+  }
+  if (rope.b) {
+    if (heavy) tip.lines.push(heavy);
+    if (rope.a && firm(m, rope.a) && firm(m, rope.b)) {
+      tip.lines.push('Bước khỏi mép hay nhảy lên là trượt theo dây.');
+      tip.keys.push(['E', 'Buông ra']);
+    } else tip.keys.push(['E', 'Buông ra'], ['Giữ C', 'Kéo'], ['Giữ T', 'Nới tay']);
+    return out;
+  }
+  if (rope.a) tip.lines.push(`Đầu kia buộc vào ${endName(m, rope.a)}.`);
+  if (heavy && !pays) tip.lines.push(rope.load > armful(m) * rope.hands.length ? `Dây đang chịu ${rope.load} kg, quá sức rồi. Rủ thêm bạn nắm chung, hoặc buộc đầu này vào xe.` : heavy);
+  if (post && !(rope.a && sameEnd(rope.a, post.to))) {
+    const l = a ? (pays ? dist(a, post.at) : s + dist(me, post.at)) : rope.len;
+    if (l > ROPE_MAX) tip.bad = `Dây dài nhất ${ROPE_MAX} m, chỗ này cần ${Math.round(l)} m`;
+    else {
+      tip.keys.push(['Chuột trái', post.act ?? `Buộc vào ${post.name}`]);
+      out.tie = { c: 'tie', to: post.to };
+      out.path = sagging(a && pays ? a : me, post.at);
+    }
+  }
+  const mate = catcher(m, you, eye);
+  if (mate) {
+    tip.keys.push(['G', `Ném đầu dây cho ${mate.name || 'bạn'}`]);
+    out.g = { c: 'pass', who: mate.id };
+  }
+  if (pays) tip.keys.push(['E', 'Giữ độ dài, kéo đi']);
+  else tip.keys.push(['E', 'Buông ra'], ['Giữ C', 'Kéo vào'], ['Giữ T', 'Thả dài ra']);
+  if (!(rope.a?.k === 'bean' && rope.a.id === you.id)) {
+    tip.keys.push(['R', 'Buộc vào mình']);
+    out.belt = true;
+  }
+  tip.keys.push(['Chuột phải', 'Gỡ dây']);
+  out.loose = rope.id;
+  return out;
+}
+function sagging(a: Vec, b: Vec): Vec[] {
+  const low = Math.min(0.6, dist(a, b) * 0.05);
+  return Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12;
+    return v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - low * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
+  });
+}
+
+/** A rope near the reticle, unless something else is meant more clearly. */
+export function meantRope(ropes: RopeView, m: Mirror, you: PlayerView, eye: { pos: Vec; dir: Vec }, hit: Hit | null): RopeSpot | null {
+  const air = !you.grounded && !you.swim;
+  const c = ropes.find(m, eye, you.track.p, air);
+  if (!c || !hit || air || hit.t === 'ground' || (hit.t === 'part' && !handy(hit.part) && !seatOf(hit.con))) return c;
+  const d = sub(markOf(m, hit), eye.pos);
+  const off = Math.acos(Math.min(1, dot(d, eye.dir) / (len(d) || 1)));
+  return c.off < 0.05 || c.off < off * 0.7 ? c : null;
+}
+/** A rope near empty hands. */
+export function ropeNear(m: Mirror, you: PlayerView, spot: RopeSpot): RopeWork | null {
+  const r = m.ropes.get(spot.id);
+  if (!r) return null;
+  const tip: Tip = { title: `Dây thừng ${m1(r.len)} m`, lines: [], keys: [['E', 'Nắm dây']] };
+  // In the air there is only time for one word.
+  if (you.grounded || you.swim) {
+    const ends = [r.a, r.b].filter((e): e is End => !!e).map((e) => endName(m, e));
+    tip.lines.push(ends.length > 1 ? `Từ ${ends[0]} tới ${ends[1]}.` : `Buộc vào ${ends[0] ?? 'không gì cả'}, đầu kia thả lỏng.`);
+    const heavy = strain(r);
+    if (heavy) tip.lines.push(heavy);
+    tip.keys.push(['G', 'Ngắn lại'], ['Y', 'Dài ra'], ['Chuột phải', 'Gỡ dây']);
+  }
+  return { tip, use: { c: 'rope', id: r.id, s: spot.s }, g: { c: 'reel', id: r.id, by: -1 }, y: { c: 'reel', id: r.id, by: 1 }, loose: r.id, at: spot.at };
+}

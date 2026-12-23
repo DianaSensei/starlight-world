@@ -2,6 +2,7 @@ import { isCritter } from './cargo';
 import type { Game } from './game';
 import { clamp, dist, len, scale, sub, v3, type Vec } from './math';
 import { PLAYER_STAND, type Player } from './players';
+import { loosen } from './rope';
 import type { World } from './world';
 
 /** Beans this close keep each other warm, metres, and what each of them is worth, °C. */
@@ -34,7 +35,7 @@ export function visit(g: Game, p: Player, who: number): string | undefined {
   const f = w.players.get(who);
   if (!f || f === p) return undefined;
   if (p.by) return 'Đang bị nhấc thì không đi được.';
-  if (p.carry || p.haul || p.lift) return 'Đặt đồ trên tay xuống đã.';
+  if (p.carry || p.haul || p.lift || p.rope) return 'Đặt đồ trên tay xuống đã.';
   if (g.runs.has(p.id)) return 'Đang đua mà.';
   const wait = TRIP_REST - (w.time - (g.trips.get(p.id) ?? -99));
   if (wait > 0) return `Đèn lồng cần nghỉ ${Math.ceil(wait)} giây nữa.`;
@@ -42,6 +43,7 @@ export function visit(g: Game, p: Player, who: number): string | undefined {
   if (!spot) return `Quanh ${f.name} không còn chỗ đứng.`;
   g.trips.set(p.id, w.time);
   w.standUp(p);
+  loosen(w, p);
   w.emit({ t: 'warp', at: { ...p.body.translation() } });
   p.body.setTranslation(spot, true);
   p.body.setLinvel(f.seat ? { ...f.body.linvel() } : v3(), true);

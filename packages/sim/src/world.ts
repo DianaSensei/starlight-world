@@ -11,6 +11,7 @@ import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
 import { stepHaul } from './haul';
+import { dropRope, loosen, stepRopes, type Rope } from './rope';
 import { upkeep } from './upkeep';
 import { spawnPlayer, stepPlayer, type Player } from './players';
 import { counts, follow, heldPose, measure, newWorn, rests, stepBreaks, stepHolds } from './strain';
@@ -47,6 +48,9 @@ export class World {
   readonly items = new Map<number, Cargo>();
   readonly players = new Map<number, Player>();
   readonly boxes = new Map<string, BoxState>();
+  readonly ropes = new Map<number, Rope>();
+  /** Grows whenever players have to hear about the ropes again. */
+  ropesAt = 0;
   events: WorldEvent[] = [];
   /** Constructs whose parts, wires or running state changed since the last read. */
   readonly dirty = new Set<number>();
@@ -590,7 +594,13 @@ export class World {
     }
     p.carry = 0;
     p.put = p.haul = undefined;
+    dropRope(this, p);
     if (p.lift) putDown(this, p, false);
+  }
+  /** Somebody sits in one of its seats. */
+  ridden(c: number): boolean {
+    for (const p of this.players.values()) if (p.seat?.c === c) return true;
+    return false;
   }
   sit(p: Player, c: number, part: number): boolean {
     for (const o of this.players.values()) if (o.seat?.c === c && o.seat.p === part) return false;
@@ -622,6 +632,7 @@ export class World {
     const at = p.body.translation();
     this.standUp(p);
     free(this, p);
+    loosen(this, p);
     p.flown = undefined;
     const near = [...PADS].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0];
     p.body.setTranslation(v3(near.x + 2, near.h + 1.5, near.z + 7), true);
@@ -650,6 +661,7 @@ export class World {
       stepCarry(this, p, DT);
       stepHaul(this, p, DT);
     }
+    stepRopes(this, DT);
     this.phys.step(this.queue);
     this.contacts();
     if (this.tick % 6 === 0) clamps(this);

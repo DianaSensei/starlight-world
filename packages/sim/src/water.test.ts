@@ -44,6 +44,27 @@ test('a swimmer climbs aboard a raft, but not up a cliff', async () => {
   w.dispose();
 });
 
+test('parts that are let go deep down come up calmly and float', async () => {
+  for (const [name, parts] of [
+    ['a float', [['float', 0, 0, 0]]],
+    ['four floats', [['float', 0, 0, 0], ['float', 1, 0, 0], ['float', 0, 0, 1], ['float', 1, 0, 1]]],
+    ['a float on iron', [['iron', 0, 0, 0], ['float', 0, 1, 0]]],
+    ['wood', [['wood', 0, 0, 0]]],
+  ] as const) {
+    const w = await makeWorld();
+    const b = new Builder();
+    for (const [k, x, y, z] of parts) b.put(k, x, y, z);
+    const c = drop(w, b.con, 160, -16, 120);
+    const m = w.machines.get(c.id)!;
+    const y = (): number => m.posOf(c.parts[0]).y;
+    let top = -99;
+    run(w, 12, () => void (top = Math.max(top, y())));
+    expect(top, name).toBeLessThan(1.1);
+    expect(y(), name).toBeGreaterThan(-0.6);
+    w.dispose();
+  }
+});
+
 test('a stubby raft with two propellers keeps its bow down at full throttle', async () => {
   const w = await makeWorld();
   const b = new Builder();

@@ -2,8 +2,8 @@ import { el, fill, icon, show } from '../ui/dom';
 import type { Keys } from './keys';
 
 /** Keys shown in tips, and the key they stand for. */
-const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', V: 'KeyV', O: 'KeyO', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
-const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Dây'], ['KeyL', 'Chỉ chỗ'], ['KeyO', 'Máy ảnh'], ['Escape', 'Dừng']];
+const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', V: 'KeyV', O: 'KeyO', 'Giữ T': 'KeyT', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
+const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Nối'], ['KeyU', 'Thừng'], ['KeyL', 'Chỉ'], ['KeyO', 'Máy ảnh'], ['Escape', 'Dừng']];
 /** A quick tap still holds the key this long, ms, so the game sees it. */
 const TAP = 90;
 /** How far the thumb moves for a full step, px. */
@@ -104,7 +104,8 @@ export class Touch {
     }, cls)] : [];
   }
 
-  frame(on: boolean, hints: readonly [string, string][], seated: boolean, mates: boolean, swims: boolean): void {
+  /** `big`: names of the two large buttons, the lower one first. */
+  frame(on: boolean, hints: readonly [string, string][], seated: boolean, mates: boolean, big: readonly [string, string] = seated ? ['Xuống', 'Lên'] : ['Lăn', 'Nhảy']): void {
     show(this.root, on);
     show(this.point, mates);
     if (!on) {
@@ -113,7 +114,7 @@ export class Touch {
       return;
     }
     const list: readonly [string, string][] = seated ? [['E', 'Rời ghế']] : hints;
-    const key = JSON.stringify([seated, swims, list]);
+    const key = JSON.stringify([seated, list, big]);
     if (key === this.actKey) return;
     // Nor does the button under an aiming thumb change its name.
     if (this.eye && this.down.has(this.eye.id)) return;
@@ -125,6 +126,6 @@ export class Touch {
       this.keys.press(code);
       return () => this.keys.down.delete(code);
     }, '.jump');
-    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', hold(seated ? 'Xuống' : swims ? 'Lặn' : 'Lăn', 'KeyC'), hold(seated ? 'Lên' : swims ? 'Ngoi' : 'Nhảy', 'Space')));
+    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', hold(big[0], 'KeyC'), hold(big[1], 'Space')));
   }
 }

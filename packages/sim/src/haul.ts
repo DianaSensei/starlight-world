@@ -1,10 +1,11 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { brace } from './brace';
 import { cargoDef, weightOf } from './cargo';
 import { square } from './carry';
 import { LIFT_LIMIT, liftLimit } from './food';
 import { add, clamp, dist, len, qConj, rotate, scale, sub, v3, yawOf, type Vec } from './math';
 import { isWheel } from './parts';
-import { PLAYER_STAND, type Player } from './players';
+import type { Player } from './players';
 import type { World } from './world';
 
 /** Hands on something too heavy for one bean: loose goods, or a block of a machine. Any number of beans can hold on to the same thing. */
@@ -70,15 +71,6 @@ export function haulShare(w: World, p: Player): number {
 
 /** Stands on a part of that machine. */
 export const aboard = (w: World, p: Player, con: number): boolean => p.floor !== null && [...(w.machines.get(con)?.bodies.values() ?? [])].some((b) => b.handle === p.floor);
-/** What hands pull up presses back on the feet, and on whatever floats or rolls under them: nobody flies on their own strength. */
-function brace(w: World, p: Player, imp: Vec): void {
-  const back = scale(imp, -1);
-  const at = p.body.translation();
-  const floor = p.floor === null ? undefined : w.phys.getRigidBody(p.floor);
-  if (floor) floor.applyImpulseAtPoint(back, v3(at.x, at.y - PLAYER_STAND, at.z), true);
-  else if (!p.grounded) p.body.applyImpulse(back, true);
-}
-
 /** Puts both hands on goods or on a block. Says what is wrong when that does not work. */
 export function takeHold(w: World, p: Player, id: number, part?: number): string | undefined {
   if (p.seat || p.by) return undefined;

@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, MATS, partDef, PARTS, PEOPLE, RESIDENTS, sells, ZONES, clamp, coldness, fireness, hourAt, isMachine, kitOf, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, ZONES, clamp, coldness, fireness, hourAt, isMachine, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -19,6 +19,7 @@ import { below, type Below } from './pilot';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
 import { Eye } from './camera';
+import { Coach } from './coach';
 import { snowy } from './carry';
 import { Hands } from './hands';
 import { Lens } from './lens';
@@ -26,6 +27,7 @@ import { Keys } from './keys';
 import { pick } from './pick';
 import { markOf } from './reach';
 import { NetLink, SoloLink, type Link } from './link';
+import { hanging } from './rope';
 import { placeAt } from './music';
 import { Sound } from './sound';
 import { washOf } from './water';
@@ -60,8 +62,6 @@ export class App {
   private seat: { con: number; part: number } | null = null;
   private seatSpeed = 0;
   private lookIdle = 0;
-  private moved = 0;
-  private drove = false;
   private lastMe: Vec = v3();
   private emoteNo = 0;
   private emoteAt = -9;
@@ -70,6 +70,7 @@ export class App {
   private lastFood: MatId | null = null;
   private readonly finale = new Finale();
   readonly lens: Lens;
+  private readonly coach: Coach;
   private readonly talk = new Talk((c) => this.cmd(c), (code) => {
     this.keys.press(code);
     this.keys.down.delete(code);
@@ -82,6 +83,7 @@ export class App {
     this.lens.onShot = (of) => this.cmd({ c: 'photo', of });
     this.lens.onTrouble = (text) => this.hud.note({ kind: 'bad', text });
     this.keys = new Keys(canvas);
+    this.coach = new Coach(this.keys);
     this.keys.blocked = () => this.panel !== null || this.mode === 'menu' || document.activeElement === this.hud.chatInput;
     this.keys.onKey = (c, e) => this.key(c, e);
     this.keys.onLeft = () => this.leftClick();
@@ -373,17 +375,20 @@ export class App {
         return;
       }
       case 'KeyY': {
+        if (h.cord('y')) return;
         const s = h.pair();
         if (s) this.hud.note({ kind: 'info', text: s });
         return;
       }
       case 'KeyX': return h.setTool(h.tool.t === 'wire' ? { t: 'none' } : { t: 'wire' });
+      case 'KeyU': return h.setTool(h.tool.t === 'rope' || this.roped ? { t: 'none' } : { t: 'rope' });
       case 'KeyM':
         if (h.tip?.short) this.cmd({ c: 'shop', goods: h.tip.short });
         return;
       case 'KeyN': return this.lastFood ? this.eat(this.lastFood) : this.hud.note({ kind: 'info', text: 'Mở túi (Tab) để ăn hoặc uống một món trước đã.' });
       case 'KeyZ': return this.cmd({ c: 'undo' });
       case 'KeyG': {
+        if (h.cord('g')) return;
         const it = h.hit?.t === 'item' ? this.mirror.items.get(h.hit.id) : undefined;
         if (h.pet() && h.tool.t === 'none') return this.cmd({ c: 'feed', item: h.pet()!.id, mat: 'rice' });
         if (it?.load && h.tool.t === 'none') return this.cmd({ c: 'unpack', item: it.id });
@@ -413,6 +418,8 @@ export class App {
       }
       case 'KeyL': return this.point();
       case 'KeyT': {
+        // Held down, it lets the rope in hand out.
+        if (this.roped) return;
         const c = h.nearestMachine(12, (x) => x.anchored);
         h.stressOn = !c || h.stressOn === c.id ? 0 : c.id;
         this.view.machines.stressOn = h.stressOn;
@@ -457,12 +464,16 @@ export class App {
     if (this.finale.skip()) return;
     if (this.lens.on) return this.lens.shoot();
     const me = this.mirror.players.get(this.mirror.you);
+    if (me?.rope) return this.hands.tieTo();
     if (this.hands.building) {
       this.hud.did('Chuột trái', this.hands.tip);
       this.hands.click(false, this.time);
     }
     else if (me?.carry || me?.lifting) this.hands.winding = true;
     else this.use();
+  }
+  private get roped(): boolean {
+    return !!this.mirror.players.get(this.mirror.you)?.rope;
   }
   private early = 0;
   private use(): void {
@@ -533,16 +544,17 @@ export class App {
     const p = m.players.get(m.you);
     const me = p?.track.p ?? v3(ZONES.home.x, 4, ZONES.home.z);
     const gone = Math.hypot(me.x - this.lastMe.x, me.y - this.lastMe.y, me.z - this.lastMe.z);
-    this.moved += gone;
-    const loose = !!p && (p.glide || p.roll);
+    this.coach.moved += gone;
+    const loose = !!p && (p.glide || p.roll || hanging(p));
     if (dt > 0 && gone < 4) this.pace += ((loose ? gone / dt : 0) - this.pace) * Math.min(1, dt * 5);
-    if (p?.glide && this.pace > 3) this.flew = true;
-    if (me.x > CANAL.x1 && me.y > 2 && me.z > CANAL.z0 && me.z < CANAL.z1) this.bridged = true;
+    if (p?.glide && this.pace > 3) this.coach.flew = true;
+    if (me.x > CANAL.x1 && me.y > 2 && me.z > CANAL.z0 && me.z < CANAL.z1) this.coach.bridged = true;
+    if (p?.rope) this.coach.roped = true;
     const was = this.lastMe;
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
     if (this.mode === 'menu') this.menuCamera(me, dt);
-    else (eye.diving = !!p?.dive), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building);
+    else (eye.diving = !!p?.dive), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
     if (dt > 0 && gone < 2) {
       const k = Math.min(1, dt * 14);
@@ -583,10 +595,10 @@ export class App {
     view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : undefined, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, !!p?.swim);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, p?.swim && !ride ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
-      hud.coach(this.coach());
+      hud.coach(this.coach.say(m, this.bar, this.time));
       hud.check.frame(playing && !ride ? this.bench() : null);
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
       hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
@@ -617,7 +629,7 @@ export class App {
     const { yaw, pitch } = this.eye;
     const jump = playing && k.held('Space');
     this.link.send({ t: 'input', input: {
-      mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96, slow: playing && this.hands.tool.t !== 'none' && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part')), roll: playing && this.hands.tool.t === 'none' && k.held('KeyC'),
+      mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96, slow: playing && (this.roped ? k.held('KeyT') : this.hands.tool.t !== 'none' && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part'))), roll: playing && this.hands.tool.t === 'none' && k.held('KeyC'),
       drive: { fwd: f, turn: r, act: jump ? 1 : 0, down: playing && k.held('KeyC') ? 1 : 0 },
     } });
   }
@@ -645,7 +657,7 @@ export class App {
       }
       if (!c || !part) return null;
       this.seat = { con: c.id, part: part.id };
-      this.drove = true;
+      this.coach.drove = true;
     }
     const pose = partPose(c, part);
     const last = this.seatLast;
@@ -686,13 +698,6 @@ export class App {
   private seatLast: Vec | null = null;
   /** Speed under a lantern or as a ball, m/s. */
   private pace = 0;
-  private flew = false;
-  private flyHint = 0;
-  private briefHint = 0;
-  /** When an order whose parts are not in the quick slots was first seen. */
-  private readonly kitHint = new Map<string, number>();
-  /** Has walked over the canal while the bridge was asked for. */
-  private bridged = false;
 
   private menuCamera(me: Vec, dt: number): void {
     void dt;
@@ -760,45 +765,6 @@ export class App {
     this.bar = [...kinds, ...this.bar.filter((k) => k && !kinds.includes(k)), ...Array<null>(9).fill(null)].slice(0, 9);
     saveBar(this.bar);
     this.hud.note({ kind: 'good', text: `Đã xếp ${kinds.length} linh kiện vào ô nhanh, từ phím 1.` });
-  }
-  /** Short help for the first minutes. */
-  private coach(): (string | [string])[] | null {
-    const t = this.mirror.town!;
-    const has = (id: string): boolean => t.orders.some((o) => o.id === id);
-    const me = this.mirror.players.get(this.mirror.you);
-    if (t.sandbox) return null;
-    if (this.moved < 6 && !t.done.length) return this.keys.touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
-    if (!t.orders.length && !t.done.length) return this.keys.touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
-    if (has('first')) {
-      const { touch } = this.keys;
-      const o = t.orders.find((x) => x.id === 'first')!;
-      if (!me?.carry) return o.done && (this.mirror.items.get(o.items[0])?.track.p.y ?? 0) > 7 ? ['Thùng còn lại nằm trên chòi gác phía bờ kênh. Leo thang lên lấy.'] : null;
-      if (me.track.p.y > 7.5) return touch ? ['Nhìn về vòng sáng, nhảy ra rồi giữ nút Nhảy để mở đèn lồng bay về.'] : ['Nhìn về vòng sáng, nhảy ra rồi giữ ', ['Space'], ' để mở đèn lồng bay về.'];
-      return touch ? ['Mang tới vòng sáng cạnh bàn thợ rồi chạm Giao hàng.'] : ['Mang tới vòng sáng cạnh bàn thợ, bấm ', ['E'], ' để giao.'];
-    }
-    if (has('bridge')) {
-      const n = t.stats.placed;
-      const drag = this.keys.touch ? 'giữ nút Đặt rồi kéo' : 'giữ chuột trái rồi kéo';
-      if (n < 2) return ['Bấm ', ['1'], ` cầm móng đá, đặt ${n ? 'thêm một móng ở bờ bên kia' : 'một móng sát mép kênh'}. Nhìn vào khối đã đặt thì khối mới nối vào nó.`];
-      if (n < 6) return ['Bấm ', ['2'], ` cầm khối gỗ, ngắm cạnh móng, ${drag} sang bờ bên kia. Kéo chéo thì cầu rộng ra.`];
-      return this.bridged ? null : ['Cầu yếu thì cầm móng, ngắm vào giữa sàn để chống từ dưới lên.', ...(this.keys.touch ? [] : [' ', ['Z'], ' hoàn tác, ', ['T'], ' soi mối nối.'] as (string | [string])[])];
-    }
-    if (t.done.includes('first') && !t.orders.length && !this.flew && t.level < 3 && this.time - (this.flyHint ||= this.time) < 18) return this.keys.touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
-    if (t.done.includes('first') && !t.done.includes('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
-    if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
-    if (!t.orders.length && t.done.includes('bridge') && !t.stats.briefs && this.time - (this.briefHint ||= this.time) < 20) return ['Hôm nay có ba đề ráp máy, mỗi đề một luật riêng. Bấm ', ['J'], ', chọn Đề hôm nay.'];
-    if (has('cart') && !this.drove) {
-      const cars = [...this.mirror.cons.values()].filter((c) => !c.anchored && isMachine(c.parts));
-      if (!cars.length) return ['Tự ráp xe: kéo một sàn gỗ, gắn bánh mô-tơ, ghế lái, pin. Hoặc bấm ', ['B'], ' lấy bản vẽ Xe thồ. Thiếu gì thì bấm ', ['M'], ' mua đủ.'];
-      if (cars.every((c) => !c.live)) return ['Thẻ Khám máy cho biết xe còn thiếu gì. Đủ rồi thì bấm ', ['F'], ' thả cho chạy.'];
-      return ['Xếp thùng lên xe rồi tới ghế lái bấm ', ['E'], '. Xe rộng 3,5 m, cầu hẹp hơn thì kéo thêm sàn bên cạnh.'];
-    }
-    const job = t.orders.find((o) => o.story && o.id !== 'bridge' && o.id !== 'cart' && !kitOf(o.id).every((k) => this.bar.includes(k) || partDef(k).level > t.level));
-    if (job) {
-      if (!this.kitHint.has(job.id)) this.kitHint.set(job.id, this.time);
-      if (this.time - this.kitHint.get(job.id)! < 25) return ['Bấm ', ['J'], ' rồi chọn Xếp vào ô nhanh để có sẵn linh kiện cho đơn này.'];
-    }
-    return null;
   }
   render(): void {
     this.stage.scene.render();

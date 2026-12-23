@@ -3,6 +3,7 @@ import { DIRS } from './grid';
 import type { Machine } from './machine';
 import { addScaled, clamp, dot, len, scale, smoothstep, sub, v3, type Vec } from './math';
 import { PLAYER_KG, type Player, type PlayerInput } from './players';
+import { TAUT } from './rope';
 import { wind } from './terrain';
 import type { World } from './world';
 
@@ -144,10 +145,13 @@ export function airAt(w: World, at: Vec): Vec {
 const DEEP = 2.6;
 /** Holding jump in the air opens the lantern: the bean hangs under it and drifts with the air. */
 export function wantsGlide(w: World, p: Player, vy: number): boolean {
-  if (!p.input.jump || p.input.roll || p.swim || p.haul) return false;
+  if (!p.input.jump || p.input.roll || p.swim || p.haul || p.rope) return false;
   if (p.glide || vy >= 1) return p.glide;
   return p.air > 0.3 || !w.phys.castRay(new w.R.Ray(p.body.translation(), { x: 0, y: -1, z: 0 }), DEEP, true, w.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, p.body);
 }
+/** Climb of a lantern on a line for each metre a second of air going past it, and at most, m/s. */
+const KITE = 0.6;
+const KITE_TOP = 6;
 /** New speed of a bean under its lantern, which carries its weight. Heavier loads sink faster, with the square root of the weight. */
 export function glide(w: World, p: Player, dir: Vec, drive: number, v: Vec, dt: number): Vec {
   const at = p.body.translation();
@@ -158,7 +162,9 @@ export function glide(w: World, p: Player, dir: Vec, drive: number, v: Vec, dt: 
   const dz = air.z + dir.z * speed - v.z;
   const l = Math.hypot(dx, dz);
   const step = Math.min(l, 11 * dt);
-  const up = air.y - SINK * heavy * 0.93 ** w.lantern;
+  // On a line the open lantern is a kite: the faster the air goes past, the harder it lifts.
+  const kite = p.leash > TAUT ? Math.min(KITE_TOP, Math.hypot(v.x - air.x, v.z - air.z) * KITE) : 0;
+  const up = air.y + kite - SINK * heavy * 0.93 ** w.lantern;
   const k = l > 1e-6 ? step / l : 0;
   return v3(v.x + dx * k, v.y + (up - v.y) * Math.min(1, 4.5 * dt) + 9.81 * dt, v.z + dz * k);
 }
@@ -169,7 +175,7 @@ const ROLL_TOP = 23;
 /** Seconds between two kick-offs. */
 const KICK = 0.9;
 
-export const wantsRoll = (p: Player, inp: PlayerInput, glued: boolean): boolean => inp.roll && !p.swim && !p.carry && !p.lift && !p.haul && !glued;
+export const wantsRoll = (p: Player, inp: PlayerInput, glued: boolean): boolean => inp.roll && !p.swim && !p.carry && !p.lift && !p.haul && !p.rope && !glued;
 
 /** A curled bean keeps its speed: slopes drive it, the ground barely slows it, and legs only steer. */
 export function roll(w: World, p: Player, dir: Vec, drive: number, v: Vec, floor: { vel: Vec; n: Vec; slick: boolean }, dt: number): Vec {
