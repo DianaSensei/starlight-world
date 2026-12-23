@@ -35,6 +35,14 @@ export abstract class SurfacePlugin extends MaterialPluginBase {
 }
 export const SURFACES = 'uniform highp sampler2DArray surfA;uniform highp sampler2DArray surfB;';
 
+/** Cloth held along x = 0 and on top: waves run down and outwards, larger the farther from what holds it. The normal follows. */
+const WAVE = `
+if(abs(kSurf.x-.875)<.006){float wt=kitEnv.y+dot(finalWorld[3].xz,vec2(.37,.61));vec2 wp=position.xy;float gust=.62+.38*sin(wt*.43);
+ float hold=clamp((3.56-wp.y)*.9,0.,1.);float am=.115*gust*wp.x*(.25+.75*hold);float p1=wp.x*5.2+wp.y*2.1-wt*4.6;float p2=wp.x*9.-wp.y*3.7-wt*7.1;
+ float w1=sin(p1);float w2=sin(p2);float dz=am*(w1+.38*w2)+wp.x*.1*gust*hold*sin(wt*.9);
+ float gx=am*(5.2*cos(p1)+3.42*cos(p2))+.115*gust*(w1+.38*w2);float gy=am*(2.1*cos(p1)-1.4*cos(p2));
+ mat3 wm=mat3(finalWorld);worldPos.xyz+=wm*vec3(-.35*abs(dz),0.,dz);vPositionW=worldPos.xyz;vNormalW=normalize(wm*(sign(normal.z)*vec3(-gx,-gy,1.)));}`;
+
 /** Surface data travels in vertex attributes, so every model of the game shares this one material. */
 class KitPlugin extends SurfacePlugin {
   glow = 1;
@@ -63,7 +71,7 @@ class KitPlugin extends SurfacePlugin {
     if (type === 'vertex')
       return {
         CUSTOM_VERTEX_DEFINITIONS: `attribute vec3 kCol;attribute vec4 kSurf;attribute vec4 iPaint;attribute vec4 iFx;${vary}`,
-        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=.018+.012*sin(ft*.31+fw.x*.05);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}',
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=.018+.012*sin(ft*.31+fw.x*.05);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE,
         CUSTOM_VERTEX_MAIN_END: 'vK=kCol;vS=kSurf;vP=iPaint;vF=iFx;vL=position;vNL=normal;',
       };
     // Grain, pores and weave lie in the space of the model and follow its faces; wood tells its long axis by its roughness.

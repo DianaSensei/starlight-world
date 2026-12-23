@@ -132,10 +132,10 @@ export class Plants {
       this.all.push(b);
       return b;
     };
-    const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true), palm: make('p_palm', true), rock: make('p_rock', true), lily: make('p_lily'), moss: make('p_cliff', true), bare: make('p_cliff2', true), dark: make('p_cliffdark', true), snow: make('p_cliffsnow', true) };
-    const bush = (p: Vec, q: Quat, size: number): void => {
-      tall.bush.add(p, q, size);
-      tall.bush2.add(p, q, size);
+    const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true, 26), pine2: make('p_pine2', true, undefined, 26), palm: make('p_palm', true, 26), palm2: make('p_palm2', true, undefined, 26), rock: make('p_rock', true), lily: make('p_lily'), moss: make('p_cliff', true), bare: make('p_cliff2', true), dark: make('p_cliffdark', true), snow: make('p_cliffsnow', true) };
+    const plant = (kind: 'bush' | 'pine' | 'palm', p: Vec, q: Quat, size: number): void => {
+      tall[kind].add(p, q, size);
+      tall[`${kind}2`].add(p, q, size);
     };
     for (const c of CRAGS) tall[c.kind].add(v3(c.x, c.y - 0.1 * c.s, c.z), qMul(qYaw(c.yaw), qAxis(v3(1, 0, 0), c.tilt)), c.s);
     const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, NEAR), flower2: make('p_flower2', false, 75, NEAR), shroom: make('p_mushroom', false, 80) };
@@ -165,18 +165,18 @@ export class Plants {
       const fire = fireness(x, z);
       const at = v3(x, y - 0.03, z);
       if (cold > 0.5) {
-        if (k < 0.045 && free(x, z, 1.5)) tall.pine.add(at, q, size * 1.1);
+        if (k < 0.045 && free(x, z, 1.5)) plant('pine', at, q, size * 1.1);
         else if (k < 0.08 && free(x, z, 1)) tall.rock.add(at, q, size);
       } else if (fire > 0.5) {
         if (k < 0.05 && free(x, z, 1)) tall.rock.add(at, q, size * 1.2);
       } else if (Math.hypot(x - 128, z - 72) < 42) {
-        if (k < 0.05 && free(x, z, 0.5)) tall.palm.add(at, q, 0.8 + r() * 0.4);
+        if (k < 0.05 && free(x, z, 0.5)) plant('palm', at, q, 0.8 + r() * 0.4);
         else if (k < 0.1 && free(x, z)) sprig(low.grass, at, yaw, size);
       } else if (y > 1.4) {
         const thick = noise2(x * 0.07, z * 0.07, 2);
         if (!free(x, z)) continue;
         if (k < 0.62) sprig(low.grass, at, yaw, size * (1 + thick * 0.3));
-        else if (k < 0.745 && free(x, z, 1)) bush(at, q, size);
+        else if (k < 0.745 && free(x, z, 1)) plant('bush', at, q, size);
         else if (k < 0.755 && free(x, z, 1)) tall.rock.add(at, q, size * 0.8);
         else if (k < 0.775 && thick < 0) sprig(low.shroom, at, yaw, size);
       }
@@ -203,7 +203,7 @@ export class Plants {
         if (meadow(x, z) && free(x, z, 1)) {
           const [p, q] = [v3(x, t.at(x, z) - 0.05, z), qYaw(r() * 6.28)];
           if (j === 2) tall.rock.add(p, q, 0.55 + r() * 0.3);
-          else bush(p, q, 0.6 + r() * 0.75);
+          else plant('bush', p, q, 0.6 + r() * 0.75);
         }
       }
     }

@@ -10,7 +10,6 @@ import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
 import { RIP, Ripples } from './ripple';
 import type { SkyState } from './sky';
 
-const LAMPS = 8;
 /** Each wave: direction, waves per metre (radians) and height. Most run with the wind, some across it. */
 const WAVES = Array.from({ length: 17 }, (_, i) => {
   const a = 0.7 + 1.9 * Math.sin(i * 12.9898);
@@ -18,7 +17,7 @@ const WAVES = Array.from({ length: 17 }, (_, i) => {
 });
 const table = WAVES.map((w) => `vec4(${w.map((v) => v.toFixed(5)).join()})`).join();
 Effect.ShadersStore.pdSeaVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 viewProjection;uniform vec3 eye;varying vec3 vW;void main(){vec3 w=position;w.xz+=floor(eye.xz/8.)*8.;vW=w;gl_Position=viewProjection*vec4(w,1.);}';
-Effect.ShadersStore.pdSeaFragmentShader = `precision highp float;varying vec3 vW;uniform sampler2D bed;uniform vec3 eye;uniform vec4 p;uniform vec4 area;uniform vec4 lamps[${LAMPS}];uniform sampler2D lampMap;uniform sampler2D rip;uniform vec4 ripAt;${AIR_ALL}
+Effect.ShadersStore.pdSeaFragmentShader = `precision highp float;varying vec3 vW;uniform sampler2D bed;uniform vec3 eye;uniform vec4 p;uniform vec4 area;uniform sampler2D lampMap;uniform sampler2D rip;uniform vec4 ripAt;${AIR_ALL}
 float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 q){vec2 i=floor(q);vec2 f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float bedAt(vec2 u){return texture2D(bed,u).r*10.-8.;}
@@ -49,7 +48,10 @@ body+=body*texture2D(lampMap,uv).rgb*inside*.4;
 float lost=1.-1./(1.+foot*foot*30.);float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.)*mix(1.,.72,lost);vec3 r=reflect(-v,n);r.y=abs(r.y)+.02*lost;
 vec3 c=mix(body,airSky(r),fr);
 float g=max(dot(normalize(r),sunDir),0.);c+=sunCol*(pow(g,mix(900.,150.,lost))*mix(16.,4.,lost)+pow(g,48.)*.22)*mix(1.,.55,p.y);
-for(int i=0;i<${LAMPS};i++){vec4 l=lamps[i];if(l.w<=0.)continue;vec3 t=l.xyz-vW;float d=length(t);t/=d;vec3 rr=normalize(vec3(r.x,r.y*.55,r.z));float k=max(dot(rr,normalize(vec3(t.x,t.y*.55,t.z))),0.);c+=vec3(1.,.55,.2)*l.w*(pow(k,170.)*2.2+pow(k,24.)*.1+.07/(1.+d*d*.06))/(1.+d*d*.003);}
+// Lanterns in the water: the mirrored line of sight is followed to the height at which lamps hang, and the picture of all lamps read there.
+float run=max(length(r.xz),.05);vec2 away=r.xz/run;float rise=max(r.y,.012)/run;float high=3.6;vec3 glim=vec3(0.);
+for(int i=0;i<3;i++){float far=high/rise;vec2 lu=(vW.xz+away*far-area.xy)/area.zw;if(far>90.||lu.x<0.||lu.y<0.||lu.x>1.||lu.y>1.){high+=2.2;continue;}vec4 m=texture2D(lampMap,lu);float l=m.r+m.g+m.b;if(l>.7){float gap=(m.a/l-high)*.55;float hot=l-.7;glim+=m.rgb/l*hot*hot*exp(-gap*gap)*exp(-far*.022);}high+=2.2;}
+float gl=dot(glim,vec3(.34));c+=glim/(1.+gl*1.1)*(fr+.02)*mix(.3,1.5,smoothstep(-.05,.07,dot(sl,away)))*p.w;
 float foam=0.;float froth=wake.z;float rag=n2(vW.xz*3.1+7.);float wob=n2(vW.xz*.55);if(inside>.5&&depth<3.){vec2 px=vec2(1.2)/area.zw;vec2 sg=vec2(bedAt(uv+vec2(px.x,0.))-bedAt(uv-vec2(px.x,0.)),bedAt(uv+vec2(0.,px.y))-bedAt(uv-vec2(0.,px.y)))/2.4;float shore=depth/max(length(sg),.1);
 if(shore<4.5){float grit=n2(vW.xz*4.3+p.x*.15);float wide=.05+foot*2.;
 // Waves run in, each with a crisp front and froth that thins out behind it.
@@ -77,7 +79,7 @@ export class Sea {
     for (let i = 0; i < bed.length; i++) bed[i] = Math.max(0, Math.min(255, ((t.heights[i] + 8) / 10) * 255));
     const tex = new RawTexture(bed, t.w, t.d, Constants.TEXTUREFORMAT_R, scene, false, false, Constants.TEXTURE_BILINEAR_SAMPLINGMODE);
     tex.wrapU = tex.wrapV = 0;
-    this.mat = new ShaderMaterial('sea', scene, 'pdSea', { attributes: ['position'], uniforms: ['viewProjection', 'eye', 'p', 'area', 'lamps', 'ripAt', ...AIR_UNIFORMS], samplers: ['bed', 'lampMap', 'rip'], needAlphaBlending: true });
+    this.mat = new ShaderMaterial('sea', scene, 'pdSea', { attributes: ['position'], uniforms: ['viewProjection', 'eye', 'p', 'area', 'ripAt', ...AIR_UNIFORMS], samplers: ['bed', 'lampMap', 'rip'], needAlphaBlending: true });
     this.mat.backFaceCulling = false;
     this.mat.setTexture('bed', tex);
     if (air.lamps) this.mat.setTexture('lampMap', air.lamps.map);
@@ -86,20 +88,14 @@ export class Sea {
     this.wake = Ripples.make(scene, tex);
     this.mat.setTexture('rip', this.wake?.map ?? tex);
   }
-  update(s: SkyState, eye: Vector3, time: number, dt: number, lamps: readonly { x: number; y: number; z: number; k: number }[]): void {
+  update(s: SkyState, eye: Vector3, time: number, dt: number): void {
     const m = this.mat;
     m.setVector3('eye', eye);
     bindAir(m, this.air);
-    m.setVector4('p', { x: time, y: s.night, z: s.power * 0.4, w: 0 } as never);
+    m.setVector4('p', { x: time, y: s.night, z: s.power * 0.4, w: 1.15 } as never);
     const { wake } = this;
     wake?.run(dt);
     if (wake) m.setTexture('rip', wake.map);
     m.setVector4('ripAt', { x: wake?.area[0] ?? 0, y: wake?.area[1] ?? 0, z: wake?.area[2] ?? 0, w: wake?.awake ? wake.area[3] : 0 } as never);
-    const a: number[] = [];
-    for (let i = 0; i < LAMPS; i++) {
-      const l = lamps[i];
-      a.push(l?.x ?? 0, l?.y ?? 0, l?.z ?? 0, l ? l.k * s.glow * s.glow * 0.42 : 0);
-    }
-    m.setArray4('lamps', a);
   }
 }
