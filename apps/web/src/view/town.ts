@@ -171,8 +171,7 @@ export class TownView {
   still(b: Batches, more: () => void): void {
     b.begin();
     for (const x of BUILDINGS) {
-      const n = x.kind === 'blossom' ? 'p_blossom' : `t_${x.kind}`;
-      if (b.has(n)) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.kind === 'zoetrope' ? 3 : x.paint, x.kind === 'zoetrope' ? 1.9 : 1);
+      for (const n of x.kind === 'blossom' ? ['p_blossom', 'p_blossom2'] : [`t_${x.kind}`]) if (b.has(n)) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.kind === 'zoetrope' ? 3 : x.paint, x.kind === 'zoetrope' ? 1.9 : 1);
     }
     for (const r of this.ropes) rod(b, r.a, r.b, 0.012, 10, 0);
     more();

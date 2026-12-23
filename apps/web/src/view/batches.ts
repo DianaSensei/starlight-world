@@ -4,6 +4,9 @@ import type { Scene } from '@babylonjs/core/scene';
 import { Batch, type Model } from '../gfx/kit';
 import type { Sight } from '../gfx/sight';
 
+/** Models drawn only between two distances, metres: the light one takes over from afar. */
+const SPAN: Record<string, readonly [number, number]> = { p_blossom: [0, 24], p_blossom2: [24, 1e9] };
+
 /** Every model drawn this frame, one batch each, created on first use. */
 export class Batches {
   private readonly map = new Map<string, Batch>();
@@ -24,7 +27,8 @@ export class Batches {
       b = new Batch(this.scene, m, this.mat, this.shadow !== null);
       const cast = !!this.shadow && !this.noCast(name);
       if (cast) this.shadow!.addShadowCaster(b.mesh);
-      b.within(this.sight, cast, this.still);
+      const [from, far] = SPAN[name] ?? [0, 1e9];
+      b.within(this.sight, cast, this.still, far, from);
       this.map.set(name, b);
     }
     return b;

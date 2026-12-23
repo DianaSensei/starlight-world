@@ -20,7 +20,7 @@ SURF = {
     'spark': ('ffffff', .5, 0, 1, 1), 'glow': ('ffd27a', .5, 0, 1, 0), 'red': ('e0483f', .55, 0, 0, 0), 'redglow': ('ff6a4a', .5, 0, .8, 0), 'cyan': ('6fe3ef', .4, 0, .7, 0),
     'blue': ('3f74d8', .55, 0, 0, 0), 'yellow': ('ffc233', .55, 0, 0, 0), 'foam': ('ff9a4d', .8, 0, 0, 0), 'pink': ('ff8fb8', .6, 0, 0, 0),
     'pcb': ('2c8c6a', .5, .1, 0, 0), 'chip': ('22252d', .4, .1, 0, 0), 'glass': ('bfe9f2', .08, 0, 0, 0), 'solar': ('1f3f86', .2, .3, 0, 0),
-    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0), 'pinelight': ('5d9a68', .82, 0, 0, 0), 'leafdeep': ('4a8a45', .82, 0, 0, 0), 'leafshade': ('2f6338', .82, 0, 0, 0),
+    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0), 'pinelight': ('5d9a68', .82, 0, 0, 0), 'leafdeep': ('4a8a45', .82, 0, 0, 0), 'bloom': ('fff6f4', .82, 0, 0, .66), 'bloom2': ('f3dfe4', .82, 0, 0, .8), 'pollen': ('ffcf5a', .82, 0, 0, 0), 'leafshade': ('2f6338', .82, 0, 0, 0),
     'ironore': ('b0563a', .8, .25, 0, 0), 'copperore': ('3fae86', .7, .15, 0, 0), 'sulfur': ('f0d63c', .75, 0, 0, 0), 'lime': ('e6e0d0', .95, 0, 0, 0), 'sand': ('e8cf98', .95, 0, 0, 0),
     'black': ('16171d', .5, 0, 0, 0), 'eye': ('1b1a22', .25, 0, 0, 0), 'thatch': ('c9a15a', .95, 0, 0, 0), 'rope': ('dfc083', .95, 0, 0, 0), 'tile': ('8c3d3a', .7, 0, 0, 0), 'tile2': ('3f5f7a', .7, 0, 0, 0),
     'melon': ('4e9a45', .4, 0, 0, 0), 'melon2': ('2d6b36', .4, 0, 0, 0), 'egg': ('fbeedd', .5, 0, 0, 0), 'cloth': ('ffffff', .9, 0, 0, 1), 'flag': ('ffffff', .875, 0, 0, 1), 'flagtrim': ('d9d0c2', .875, 0, 0, 1), 'flagcream': ('f8ecd2', .875, 0, 0, 0), 'flagred': ('d8433a', .875, 0, 0, 0), 'flagink': ('2b2530', .875, 0, 0, 0), 'canopy': ('ffffff', .82, 0, 0, 1), 'canopy2': ('d8d8d8', .82, 0, 0, 1), 'skin': ('ffe9c9', .6, 0, .3, 0), 'plaster': ('f3e4c8', .95, 0, 0, 0), 'steel': ('c9d2dc', .25, .9, 0, 0),
@@ -197,6 +197,43 @@ class Shape:
             nn = (pts[1] - pts[0]).cross(pts[-1] - pts[0])
             out.append((pts if nn.dot(sum(pts, Vector()) / len(pts) - c) > 0 else pts[::-1], s))
         return self._cards(out, lambda q: Vector(((q.x - c.x), (q.y - c.y) / squash + r * .25, (q.z - c.z))))
+
+    def bloom(self, at, r, n, size, seed=0, squash=.84, hid=None, near=True):
+        """A ball of five-petalled flowers, each looking its own way outwards, over a darker core of the same colour.
+        near: with broad petals and a yellow heart."""
+        rnd = random.Random(repr((at, r, seed)))
+        c = Vector(at)
+        self.rock(at, r * .88, 'bloom2', seed, squash, 2, .05)
+        cards = []
+        for i in range(n):
+            y = 1 - 2 * (i + .5) / n
+            a = i * 2.399963 + rnd.uniform(-.25, .25)
+            q = math.sqrt(1 - y * y)
+            d = Vector((math.cos(a) * q, y, math.sin(a) * q))
+            p = c + Vector((d.x, d.y * squash, d.z)) * r * rnd.uniform(.88, 1.06)
+            if hid and hid(p):
+                continue
+            up = (d + Vector([rnd.uniform(-.45, .45) for _ in range(3)])).normalized()
+            u = up.cross(Vector((.3, 1, .2))).normalized()
+            v = up.cross(u)
+            l = size * rnd.uniform(.72, 1.15)
+            tone = 'bloom' if rnd.random() < .72 else 'bloom2'
+            turn = rnd.uniform(0, 6)
+            at2 = lambda t, k, h: p + (u * math.cos(t) + v * math.sin(t)) * l * k + up * l * h  # noqa: E731, B023
+            for j in range(5):
+                t = turn + j * math.tau / 5
+                # Petals lie like a shallow cup, broad near the end.
+                if near:
+                    cards.append(([at2(t, .1, .02), at2(t + .5, .72, .13), at2(t + .16, 1, .2), at2(t - .16, 1, .2), at2(t - .5, .72, .13)], tone))
+                else:
+                    cards.append(([p, at2(t + .5, .8, .13), at2(t, 1, .2), at2(t - .5, .8, .13)], tone))
+            if near:
+                cards.append(([at2(turn + j * math.tau / 5 + .6, .2, .07) for j in range(5)], 'pollen'))
+        out = []
+        for pts, s in cards:
+            nn = (pts[1] - pts[0]).cross(pts[-1] - pts[0])
+            out.append((pts if nn.dot(sum(pts, Vector()) / len(pts) - c) > 0 else pts[::-1], s))
+        return self._cards(out, lambda q: Vector(((q.x - c.x), (q.y - c.y) / squash + r * .3, (q.z - c.z))))
 
     def tuft(self, n, h, spread, dark, light, seed=0, w=.035):
         """Blades of grass that lean out and bend over, lit from above like the lawn around them."""
