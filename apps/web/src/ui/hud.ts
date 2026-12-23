@@ -1,10 +1,13 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ConView, Mirror } from '@starlight/net';
-import { airTemp, cargoDef, DEPOTS, FX_NAMES, hourAt, partDef, PLACE_NAMES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
+import { airTemp, cargoDef, DEPOTS, FX_NAMES, hourAt, partDef, PEOPLE, PLACE_NAMES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { partPose } from '../view/machines';
+import { loadUsed, saveUsed } from '../play/store';
 import { el, fill, icon, kbd, num, show, text } from './dom';
+
+const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyH', 'H', 'Trợ giúp']] as const;
 
 interface Tag {
   cls: string;
@@ -38,7 +41,12 @@ export class Hud {
   private readonly clock = el('span.num');
   private readonly hand = el('i');
   private readonly level = el('span');
-  private readonly air = el('span');
+  private readonly air = el('span.soft.num');
+  private readonly keys = el('div.menu-keys');
+  private used = loadUsed();
+  /** When each order was first seen, to put its long advice away after a while. */
+  private readonly since = new Map<string, number>();
+  private clockT = 0;
   private readonly reticle = el('div.reticle');
   private readonly tip = el('div.tip');
   private readonly bar = el('div.bar');
@@ -60,10 +68,21 @@ export class Hud {
     this.orders.append(this.coachBox, this.orderList);
     this.gauge.append(el('div.line', this.g.title, this.g.alt), el('div', this.g.speed, el('span.soft', ' km/h')), el('div.meter', this.g.fill), el('div.line', this.g.power), this.g.help);
     const status = el('div.status',
-      el('div.row', el('div.pill', this.level), el('div.pill.xu', el('span.coin'), this.xu)),
-      el('div.row', el('div.pill', this.air), el('div.pill', el('span.dial', this.hand), this.clock)), this.body);
-    const keys = el('div.menu-keys', ...([['Q', 'Linh kiện'], ['X', 'Nối dây'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán'], ['J', 'Sổ đơn'], ['H', 'Trợ giúp']] as const).map(([k, t]) => el('span', t, kbd(k))));
-    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, keys, this.gauge, this.toasts, this.banners, el('div.chat', this.chatLog, this.chatInput));
+      el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), el('div.pill', this.level), el('div.pill.xu', el('span.coin'), this.xu)), this.body);
+    this.drawKeys();
+    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.toasts, this.banners, el('div.chat', this.chatLog, this.chatInput));
+  }
+
+  /** Key names leave the screen one by one, as the player shows they know them. */
+  private drawKeys(): void {
+    const left = KEYS.filter(([code]) => (this.used[code] ?? 0) < 3);
+    fill(this.keys, ...left.map(([, k, t]) => el('span', kbd(k), t)), left.length < KEYS.length && el('span.faint', kbd('H'), 'Trợ giúp'));
+  }
+  learned(code: string): void {
+    if (!KEYS.some(([c]) => c === code) || (this.used[code] ?? 0) >= 3) return;
+    this.used = { ...this.used, [code]: (this.used[code] ?? 0) + 1 };
+    saveUsed(this.used);
+    this.drawKeys();
   }
 
   frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, hot: boolean, seat: { con: ConView; speed: number } | null, playing: boolean, dt: number): void {
@@ -73,11 +92,13 @@ export class Hud {
     this.drawTip(playing ? tip : null);
     if (!t) return;
     text(this.xu, `${num(t.xu)} Xu`);
-    text(this.level, t.sandbox ? 'Chế độ sáng tạo' : `Phố cấp ${t.level}`);
+    this.clockT += dt;
+    text(this.level, t.sandbox ? 'Sáng tạo' : `Cấp ${t.level}`);
     const h = hourAt(m.shown);
     text(this.clock, `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(((h % 1) * 60) / 10) * 10).padStart(2, '0')}`);
     this.hand.style.transform = `rotate(${((h % 12) / 12) * 360}deg)`;
-    text(this.air, `${airTemp(me.x, me.y, me.z, h).toFixed(0)} °C, gió ${wind(me.x, me.y, me.z, m.shown).speed.toFixed(0)} m/s`);
+    const blow = wind(me.x, me.y, me.z, m.shown).speed;
+    text(this.air, `${airTemp(me.x, me.y, me.z, h).toFixed(0)}°${blow >= 5 ? `, gió ${blow.toFixed(0)} m/s` : ''}`);
     this.drawBody(m);
     this.drawOrders(m, me);
     this.drawGauge(seat, me);
@@ -117,6 +138,7 @@ export class Hud {
     const key = JSON.stringify([slots, tool, can]);
     if (key === this.barKey) return;
     this.barKey = key;
+    this.bar.classList.toggle('idle', tool.t === 'none');
     fill(this.bar, ...slots.map((k, i) => {
       const on = tool.t === 'part' && tool.kind === k;
       return el(`div.slot${on ? '.on' : ''}`, { onpointerdown: () => this.onSlot(i) }, el('span.n', String(i + 1)), k && icon(k), k && can[i] >= 0 && el(`span.c.num${can[i] ? '' : '.zero'}`, String(can[i])));
@@ -136,12 +158,19 @@ export class Hud {
       const z = ZONES[o.to];
       const d = Math.hypot(z.x - me.x, z.y - me.y, z.z - me.z);
       const unit = o.now !== undefined || !o.from;
-      return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : `${PLACE_NAMES[o.to]}, giữ đủ công suất một lúc`, tip: o.story ? o.tip : '' };
+      return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : `${PLACE_NAMES[o.to]}, giữ đủ công suất một lúc`, tip: o.story && this.fresh(o.id) ? o.tip : '' };
     });
     const key = JSON.stringify(list);
     if (key === this.orderKey) return;
     this.orderKey = key;
     fill(this.orderList, ...list.map((o) => el('div.order', el('div.top', el('b', o.title), el('span.count.num', o.count)), el('p', o.line), o.tip && el('p', o.tip))));
+  }
+
+  /** True for the first half minute after an order came. */
+  private fresh(id: string): boolean {
+    const t = this.since.get(id) ?? this.clockT;
+    this.since.set(id, t);
+    return this.clockT - t < 35;
   }
 
   private drawGauge(seat: { con: ConView; speed: number } | null, me: Vec): void {
@@ -190,6 +219,16 @@ export class Hud {
         }
       }
     }
+    // Whoever has work to give waves a sign; the first of them is pointed out while the player has nothing to do.
+    const asks = (m.town?.offers ?? []).filter((o) => o.story && !m.town?.sandbox);
+    asks.forEach((o, i) => {
+      const w = PEOPLE.find((x) => x.name === o.who);
+      if (!w) return;
+      const d = Math.hypot(w.x - me.x, w.z - me.z);
+      const lead = i === 0 && !m.town?.orders.length;
+      if (!lead && d > 45) return;
+      list.push({ cls: 'ask', text: lead && d > 6 ? `${w.name} ${d.toFixed(0)} m` : `${w.name} có việc`, p: { x: w.x, y: w.y + 1.75, z: w.z }, edge: lead });
+    });
     for (const i of m.items.values()) {
       const d = cargoDef(i.kind as CargoKind);
       const l = Math.hypot(i.track.p.x - me.x, i.track.p.y - me.y, i.track.p.z - me.z);

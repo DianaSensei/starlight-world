@@ -4,8 +4,8 @@ import { v3 } from './math';
 
 test('lamps: five lanterns that follow day and night by themselves', async () => {
   const b = await Bot.at('lamps');
-  b.go(10, 4, 44);
-  b.stamp('lights', 10, 2.5, 40, 0);
+  b.go(4, 4, 47);
+  b.stamp('lights', 4, 2.5, 43, 0);
   b.cmd({ c: 'sleep', to: 'night' });
   b.run(2);
   b.cmd({ c: 'sleep', to: 'day' });

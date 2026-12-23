@@ -9,6 +9,7 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import goods  # noqa: E402
 import kit  # noqa: E402
 import models  # noqa: E402
 
@@ -29,7 +30,9 @@ kit.material()
 
 obs = {}
 tris = 0
-for name, fn in models.ALL.items():
+# Goods are drawn for icons alone.
+todo = {**models.ALL, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
+for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue
     s = kit.Shape(name)
@@ -45,7 +48,7 @@ print('@@ heavy', sorted(((len(o.data.loop_triangles), n) for n, o in obs.items(
 
 if not only:
     os.makedirs(OUT, exist_ok=True)
-    data, nv = kit.pack(obs)
+    data, nv = kit.pack({n: o for n, o in obs.items() if n not in goods.GOODS})
     with open(os.path.join(OUT, 'kit.bin'), 'wb') as f:
         f.write(data)
     print('@@ kit.bin', len(data) // 1024, 'KB', nv, 'vertices')

@@ -13,6 +13,8 @@ interface Hang {
   sway: number;
   /** Glow it has before that. */
   ember: number;
+  /** Shape of the paper. */
+  shape?: number;
 }
 interface Rope {
   a: Vec;
@@ -23,6 +25,7 @@ export function lampColor(paint: number): [number, number, number] {
   const c = PAINT_RGB[paint] ?? PAINT_RGB[0];
   return [0.35 + 0.65 * c[0], 0.14 + 0.66 * c[1], 0.05 + 0.6 * c[2]];
 }
+const SHAPES = ['t_lantern', 't_lantern2', 't_lantern3', 't_lantern4'] as const;
 const X = v3(1, 0, 0);
 const Y = v3(0, 1, 0);
 
@@ -41,6 +44,7 @@ export function rod(b: Batches, a: Vec, c: Vec, r: number, paint: number, lit: n
   b.get('fx_rod').add(a, aim(v3(d.x / l, d.y / l, d.z / l)), r, l, r, paint, lit);
 }
 
+const BOATS = [[48.5, 60.5, 0.3, 1], [51.5, 63, 0.5, 2], [108, 61, -0.4, 7], [105.5, 58.6, -0.2, 3], [97, -64.5, 1.2, 6]] as const;
 /** Buildings, hanging lanterns, townsfolk and strollers. Lanterns come on as the story moves along. */
 export class TownView {
   private readonly hangs: Hang[] = [];
@@ -79,11 +83,30 @@ export class TownView {
     this.rope(at('frost', 0), at('frost', 1), 7, 'ghost', 7);
     this.rope(at('forge', 0), at('forge', 1), 7, 'cream', 6);
     for (let i = 0; i < 6; i++) this.rope(at('sky', i), at('sky', (i + 1) % 6), 6, i % 2 ? 'eggs' : 'great', 1 + i);
+    // Lanterns in the old tree: the first light of the market.
+    const tree = BUILDINGS.find((b) => b.kind === 'banyan');
+    if (tree)
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4;
+        const r = 1.7 + (i % 4) * 0.62;
+        const y = 3.15 + (i % 3) * 0.5;
+        const at = v3(tree.x + Math.cos(a) * r, tree.y + y, tree.z + Math.sin(a) * r);
+        this.ropes.push({ a: v3(at.x, tree.y + 4.7, at.z), b: v3(at.x, at.y + 0.36, at.z) });
+        this.hangs.push({ at, size: 0.72 + (i % 2) * 0.2, paint: [3, 1, 6, 8][i % 4], by: 'cart', sway: i, ember: 0.7, shape: i % 4 });
+      }
     for (const b of BUILDINGS)
       if (b.kind === 'gate') {
         const by = b.pad === 'home' ? 'bridge' : b.x < 0 ? 'bridge' : 'pho';
         for (const s of [-1.35, 1.35]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s, b.y + 2.62, b.z - Math.sin(b.yaw) * s), size: 0.9, paint: 1, by, sway: s, ember: 0.45 });
       } else if (b.kind === 'stall') for (const s of [-0.8, 0.8]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s + Math.sin(b.yaw) * 1.1, b.y + 2.35, b.z - Math.sin(b.yaw) * s + Math.cos(b.yaw) * 1.1), size: 0.6, paint: b.paint, by: 'bridge', sway: s + b.x, ember: 0 });
+  }
+
+  /** Moored boats ride the waves. */
+  private boats(b: Batches, time: number): void {
+    BOATS.forEach(([x, z, yaw, paint], i) => {
+      const t = time * 0.9 + i * 2;
+      b.get('t_boat').add(v3(x, -0.12 + 0.05 * Math.sin(t), z), qMul(qYaw(yaw + 0.04 * Math.sin(t * 0.4)), qMul(qAxis(X, 0.03 * Math.sin(t * 1.1)), qAxis(v3(0, 0, 1), 0.05 * Math.sin(t * 0.8)))), 1.15, 1.15, 1.15, paint, 1);
+    });
   }
 
   private rope(a: Vec, b: Vec, n: number, by: string, paint: number): void {
@@ -93,7 +116,7 @@ export class TownView {
       const t = i / (n + 1);
       const p = v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
       this.ropes.push({ a: last, b: p });
-      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.34, p.z), size: 0.62, paint: i % 2 ? paint : 3, by, sway: i * 0.7, ember: 0 });
+      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.42, p.z), size: 0.66, paint: i % 2 ? paint : 3, by, sway: i * 0.7, ember: 0, shape: (i * 3 + n) % 4 });
       last = p;
     }
   }
@@ -102,7 +125,7 @@ export class TownView {
   still(b: Batches): void {
     b.begin();
     for (const x of BUILDINGS) {
-      const n = `t_${x.kind}`;
+      const n = x.kind === 'blossom' ? 'p_blossom' : `t_${x.kind}`;
       if (b.has(n)) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.paint);
     }
     for (const r of this.ropes) rod(b, r.a, r.b, 0.012, 10, 0);
@@ -127,6 +150,7 @@ export class TownView {
 
   draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
     if (done.includes('great') && night > 0.02) this.skyLanterns(b, time, night);
+    this.boats(b, time);
     for (const h of this.hangs) {
       const goal = done.includes(h.by) || done.includes('great') ? 1 : 0;
       let k = this.glow.get(h.by) ?? goal;
@@ -138,7 +162,7 @@ export class TownView {
       const q = qMul(qAxis(X, a), qAxis(v3(0, 0, 1), Math.cos(time * 1.1 + h.sway) * 0.07));
       const on = Math.max(h.ember, k);
       const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5));
-      b.get('t_lantern').add(h.at, q, h.size, h.size, h.size, h.paint, lit);
+      b.get(SHAPES[h.shape ?? 0]).add(h.at, q, h.size, h.size, h.size, h.paint, lit);
       if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size, c: lampColor(h.paint), r: 6 + 6 * h.size });
     }
     const great = done.includes('great') ? 1 : 0.02;

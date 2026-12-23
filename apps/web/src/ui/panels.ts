@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, COATS, decodeBlueprint, encodeBlueprint, FOODS, has, HEATS, isBrush, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PACK, PLACE_NAMES, PRESETS, REACTIONS, sells, STORY, STOVE_HEATS, toBlueprint,
+  blueprintCost, blueprintLevel, buildPreset, CATEGORY_NAMES, decodeBlueprint, encodeBlueprint, FOODS, has, HEATS, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, PRESETS, REACTIONS, STORY, STOVE_HEATS, toBlueprint,
   type Bag, type Blueprint, type Category, type Command, type Construct, type HeatId, type MatId, type PartKind, type PresetId, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
@@ -27,13 +27,9 @@ export interface PanelHost {
   /** Machine under the reticle or closest to the player. */
   aimed(): ConView | null;
 }
-const SOURCE: Partial<Record<MatId, string>> = {
-  bamboo: 'Bụi tre ở Bến Xưởng, chân Đồi Gió', wood: 'Cây ở Bến Xưởng, Làng Chài', stone: 'Tảng đá phía nam Bến Xưởng', ironore: 'Mỏ phía đông Chợ Đêm', copperore: 'Mỏ xanh đông Đồi Gió, Đảo Lửa', sand: 'Bãi cát gần kênh', latex: 'Cây cao su nam Chợ Đêm',
-  sulfur: 'Mỏ vàng ở Đảo Lửa', limestone: 'Đá trắng nam Chợ Đêm', ice: 'Đảo Băng', rice: 'Ruộng lúa phía bắc Bến Xưởng', beans: 'Giàn đậu cạnh Bến Xưởng', tea: 'Vườn trà chân Đồi Gió, phía đông', chili: 'Bụi ớt ở Làng Chài', coconut: 'Dừa lùn cuối Làng Chài', seawater: 'Múc ở mép nước bằng E', soda: 'Chỉ mua', vinegar: 'Chỉ mua', sugar: 'Chỉ mua', helium: 'Chỉ mua', slag: '',
-};
 const faceOf = (who: string): HTMLElement => beanFace(PAINTS[PEOPLE.find((p) => p.name === who)?.color ?? 4 + (who.length % 5)]);
 export const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng', el('span.esc', ' (Esc)'))), body);
-const costRow = (cost: Bag, bag: Bag, free: boolean): HTMLElement => el('div.cost', ...(Object.keys(cost) as MatId[]).map((k) => el(`span${free || (bag[k] ?? 0) >= cost[k]! ? '' : '.no'}`, `${MATS[k].name} ${free ? '' : `${bag[k] ?? 0}/`}${cost[k]}`)));
+const costRow = (cost: Bag, bag: Bag, free: boolean): HTMLElement => el('div.cost', ...(Object.keys(cost) as MatId[]).map((k) => el(`span${free || (bag[k] ?? 0) >= cost[k]! ? '' : '.no'}`, icon(`m_${k}`, 'mini'), `${MATS[k].name} ${free ? '' : `${bag[k] ?? 0}/`}${cost[k]}`)));
 
 let category: Category = 'frame';
 export function palettePanel(h: PanelHost): HTMLElement {
@@ -101,28 +97,6 @@ export function ordersPanel(h: PanelHost): HTMLElement {
   return p;
 }
 
-export function bagPanel(h: PanelHost): HTMLElement {
-  const list = el('div.mats.scroll');
-  const xu = el('span.pay.num');
-  const draw = (t: TownState): void => {
-    xu.textContent = `${num(t.xu)} Xu`;
-    fill(list, ...[...MAT_IDS].filter((k) => k !== 'slag').sort((a, b) => Number(!!FOODS[b] && !!t.bag[b]) - Number(!!FOODS[a] && !!t.bag[a])).map((k) => {
-      const d = MATS[k];
-      const n = t.bag[k] ?? 0;
-      const made = REACTIONS.find((r) => r.out[k] && t.found.includes(r.id));
-      const food = FOODS[k];
-      const coat = isBrush(k) ? k : undefined;
-      const src = food ? food.text : coat && coat !== 'water' && (n || t.sandbox) ? COATS[coat].text : SOURCE[k] ?? (made ? `${made.food ? 'Bếp' : 'Lò'}: ${(Object.keys(made.in) as MatId[]).map((x) => `${made.in[x]} ${MATS[x].name.toLowerCase()}`).join(' + ')}` : 'Mua, hoặc tự tìm công thức trong lò');
-      return el('div.mat', el('div.head', el('span', d.name), el('span.num', num(n))), el('div.src', src),
-        el('div.act', food && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => h.eat(k) }, food.drink ? 'Uống' : 'Ăn'), food && h.m.players.size > 1 && el('button', { disabled: n < 1 && !t.sandbox, onclick: () => { h.feed(k); h.close(); } }, 'Mời bạn'), coat && el('button.go', { disabled: n < 1 && !t.sandbox, onclick: () => { h.brush(coat); h.close(); } }, coat === 'water' ? 'Rửa' : 'Bôi'), el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 1 }) }, `Mua ${d.price}`), !food && !coat && el('button', { onclick: () => h.send({ c: 'buy', mat: k, n: 10 }) }, `Mua 10`), el('button.quiet', { disabled: n < 1, onclick: () => h.send({ c: 'sell', mat: k, n: 5 }) }, 'Bán 5'), sells(k) && (n >= PACK || t.sandbox) && el('button', { title: 'Để chở tới quầy hàng ở đảo khác', onclick: () => h.send({ c: 'crate', mat: k }) }, `Đóng thùng ${PACK}`)));
-    }));
-  };
-  draw(h.m.town!);
-  const p = frame('Túi và sạp vật liệu', xu, list, h.close);
-  p.addEventListener('phodau-town', () => draw(h.m.town!));
-  return p;
-}
-
 /** What the dish is good for, as a reason to go looking for its recipe. */
 const foodText = (out: Bag): string => {
   const f = (Object.keys(out) as MatId[]).map((k) => FOODS[k]).find(Boolean);
@@ -147,8 +121,8 @@ export function reactorPanel(h: PanelHost, con: number, part: number, stove = fa
     const inside = Object.keys(mix) as MatId[];
     const avail = MAT_IDS.filter((k) => (t.bag[k] ?? 0) > 0 && !inside.includes(k));
     fill(left, el('h3', stove ? 'Trong nồi' : 'Trong lò'),
-      ...(inside.length ? inside.map((k) => el('div.mixrow', el('span', MATS[k].name, el('span.soft', ` có ${t.bag[k] ?? 0}`)), el('button', { onclick: () => add(k, -1), 'aria-label': 'Bớt' }, '−'), el('span.num', String(mix[k])), el('button', { onclick: () => add(k, 1), 'aria-label': 'Thêm' }, '+'))) : [el('p.soft', 'Bấm nguyên liệu bên dưới để cho vào.')]),
-      el('div.cost', ...avail.map((k) => el('button', { onclick: () => add(k, 1) }, `${MATS[k].name} ${t.bag[k]}`))),
+      ...(inside.length ? inside.map((k) => el('div.mixrow', el('span', icon(`m_${k}`, 'mini'), MATS[k].name, el('span.soft', ` có ${t.bag[k] ?? 0}`)), el('button', { onclick: () => add(k, -1), 'aria-label': 'Bớt' }, '−'), el('span.num', String(mix[k])), el('button', { onclick: () => add(k, 1), 'aria-label': 'Thêm' }, '+'))) : [el('p.soft', 'Bấm nguyên liệu bên dưới để cho vào.')]),
+      el('div.cost', ...avail.map((k) => el('button', { onclick: () => add(k, 1) }, icon(`m_${k}`, 'mini'), `${MATS[k].name} ${t.bag[k]}`))),
       el('h3', 'Nhiệt'), el('div.heats', ...heats.map((x) => el(`button${x.id === heat ? '.on' : ''}`, { onclick: () => { heat = x.id; draw(h.m.town!); }, title: x.text }, x.name, el('span', x.id === 'cell' ? 'dòng điện' : `${num(x.t)} °C`)))),
       el('p.soft', HEATS.find((x) => x.id === heat)!.text),
       el('button.go', { disabled: !inside.length, onclick: () => h.send({ c: 'mix', con, part, mix: { ...mix }, heat }) }, stove ? 'Nấu' : 'Trộn'));
