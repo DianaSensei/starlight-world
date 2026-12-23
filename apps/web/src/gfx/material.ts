@@ -92,6 +92,8 @@ if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGra
 surfaceAlbedo=vK*mix(vec3(1.),vP.rgb,vS.w);
 // Paper shells are deeper in colour towards the foot, so they read as round in flat light.
 kPap=step(.84,vS.x)*step(.3,vS.z);float kv=smoothstep(-.34,.3,vL.y);kPap*=1.-kv;surfaceAlbedo*=mix(vec3(1.),vec3(.74,.62,.66),kPap);
+// Without a flame inside, paper is grey and dusty: a lantern that is out tells so from far away, by day too.
+float kOut=step(.84,vS.x)*step(.3,vS.z)*(1.-smoothstep(.06,.7,vP.w));surfaceAlbedo=mix(surfaceAlbedo,vec3(.36,.35,.37)*(.45+.55*dot(surfaceAlbedo,vec3(.3,.6,.1))),kOut*.86);
 ${this.detail ? detail : ''}
 vec3 hot=vF.x<.5?mix(vec3(.05,.55,.35),vec3(1.,.72,.1),vF.x*2.):mix(vec3(1.,.72,.1),vec3(1.,.08,.05),min(1.,vF.x*2.-1.));
 surfaceAlbedo=mix(surfaceAlbedo,hot,vF.x>0.?.78:0.);

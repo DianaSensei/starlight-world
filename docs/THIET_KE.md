@@ -186,7 +186,7 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 - Gợi ý phím cạnh tâm ngắm (Đặt, Xoay, Tháo…) tự biến mất từng dòng sau khi người chơi đã làm việc đó bốn lần. Trợ giúp (H) luôn có đủ.
 - Khối vừa đặt nảy ra rồi mới đứng yên, khối gỡ thì thu nhỏ lại. Bản vẽ mọc từ dưới lên. Đặt liền tay thì tiếng gõ leo dần theo âm giai.
 - Mỗi món giao xong có vòng sáng nở ra và hàng xóm nhảy mừng. Món cuối của đơn bắn ra đồng Xu bay về phía bạn, số Xu trên màn hình chạy tăng dần.
-- Đơn chính xong thì đèn lồng của góc đảo đó bật lần lượt từ gần ra xa, mỗi đèn một tiếng chuông.
+- Đèn chưa thắp là giấy xám bạc màu, đèn đã thắp thì rực màu (`kOut` trong `gfx/material.ts`), nên ban ngày nhìn từ xa cũng biết góc nào còn tối. Đơn chính xong thì đèn lồng của góc đảo đó bật lần lượt từ gần ra xa, mỗi đèn một tiếng chuông.
 - Nhạc tự sinh, mỗi đảo một nhịp và một thứ nhạc cụ, luôn trong giọng La trưởng (hoặc Fa thăng thứ cùng nốt) nên mọi tiếng leng keng của trò chơi hợp với nhạc. Ban ngày có chim, ban đêm có dế, gần biển có hải âu, Đảo Lửa có tiếng ầm.
 - Thác của Đảo Mây ầm ở chỗ nước chạm biển và rì rào dọc đường rơi. Trên thuyền nghe nước vỗ mạn, thuyền càng nhanh càng rõ. Buồm no gió thì ù, buồm ngược gió thì phần phật, nên nghe cũng biết phải đổi hướng.
 - Âm thanh nghiêng về tai bên nào gần nguồn hơn.
@@ -320,7 +320,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Không gì được che người chơi: dây đèn treo cao quá tầm mắt, khách đi đường thu nhỏ khi lọt vào giữa ống kính và đậu (`room` trong `view/beans.ts`), dù quán tự cụp rồi bung lại (`shades` trong `view/town.ts`).
 - Dung nham hắt sáng lên đá và lên người đứng gần; ban đêm cả Đảo Lửa ngả ấm (`lava` trong `view/ambient.ts`, `ember` trong `gfx/sky.ts`).
 - Tin lớn và tin nhỏ nằm chung một cột (`.says`), tin nhỏ luôn ở ngay dưới tin lớn dù tin lớn dài mấy dòng.
-- Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.
+- Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, lớp nhỏ uốn lượn và dày mỏng theo từng mảng để vệt nắng không hiện hoa văn ô lưới, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.
 - Nước quanh người chơi là **mô phỏng sóng thật** (`gfx/ripple.ts`): lưới 256×256 ô, mỗi ô 17 cm, giải phương trình sóng 60 lần mỗi giây trên card đồ hoạ. Vật nào cắt mặt nước (đậu, thú, hàng, thuyền, trụ) thì chiếm chỗ và đẩy nước đi, nên vòng sóng, sóng mũi, vệt rẽ và bọt tự sinh ra; sóng đi chậm ở chỗ nông và tắt ở bờ. Nước lặng 14 giây thì ngừng tính.
 - Đèn soi xuống biển: từ mỗi điểm trên mặt nước, tia phản xạ được dò tới đúng độ cao treo đèn trên bản đồ ánh đèn của cả quần đảo, nên dãy đèn nào cũng có vệt sáng riêng, kể cả ở xa.
 - Mưa và tuyết (`gfx/fall.ts`) tính hoàn toàn trên card đồ hoạ. `gfx/tops.ts` giữ độ cao của thứ cao nhất ở từng ô 25 cm trên cả bản đồ, gồm cả máy người chơi xây, nên mưa tuyết không xuyên mái, dưới ô dù đất vẫn khô và mái nhà mới đọng tuyết. Khói, sương và quầng sáng cũng dùng bản đồ này để tan dần khi chạm đất.

@@ -669,7 +669,8 @@ export class Hands {
       else if (hit.b.kind === 'portal') this.tip = { title: 'Cổng Starlight Arcade', lines: ['Sang chơi các trò tiệc tùng.'], keys: [['E', 'Mở']] };
     } else if (hit.t === 'ground') {
       if (hit.at.y < 0.7 || hit.water) {
-        this.tip = { title: 'Nước biển', lines: ['Nguyên liệu làm muối, hydro, gói tự nóng.'], keys: [['Giữ E', 'Múc']] };
+        // A swimmer has water on every side: E still takes some, but no label about it stands in the view.
+        if (!you.swim) this.tip = { title: 'Nước biển', lines: ['Nguyên liệu làm muối, hydro, gói tự nóng.'], keys: [['Giữ E', 'Múc']] };
         this.cmd = { c: 'scoop' };
       } else if (this.eye.pitch < -0.42 && snowy(m, this.terrain, this.me)) {
         this.tip = { title: 'Tuyết', lines: ['Lăn cho to dần, hoặc ném nhau.'], keys: [['E', 'Nắm tuyết']] };
