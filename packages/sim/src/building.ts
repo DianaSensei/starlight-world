@@ -3,6 +3,7 @@ import { addPart, CellMap, cleanWires, gridCentre, hasFoundation, isAligned, new
 import { mayChange, mayJoin } from './deeds';
 import type { Command, Game } from './game';
 import { CELL, cellKey, DIRS, opposite } from './grid';
+import { aboard } from './haul';
 import { GROUPS } from './machine';
 import { bagNames, has, lack } from './materials';
 import { add, rotate, v3, type Vec } from './math';
@@ -91,8 +92,10 @@ function putOne(g: Game, pl: Player, s: Place, target: Construct | undefined): {
   if (con?.live && !hasFoundation(con)) {
     // A parked machine is simply held still for the work.
     const { id } = con;
-    if (w.speedOf(id) > PARKED || [...w.players.values()].some((p) => p.seat?.c === id)) return 'Máy đang chạy. Bấm F để giữ lại rồi hãy sửa.';
-    w.setLive(con, false);
+    const all = [...w.players.values()];
+    if (w.speedOf(id) > PARKED || all.some((p) => p.seat?.c === id)) return 'Máy đang chạy. Bấm F để giữ lại rồi hãy sửa.';
+    // Whoever stands on it builds on: it would only be let go again under their feet. A foundation needs it straight.
+    if (s.kind === 'foundation' || !all.some((p) => aboard(w, p, id))) w.setLive(con, false);
   }
   if (con && con.parts.length >= MAX_PARTS) return `Mỗi công trình tối đa ${MAX_PARTS} linh kiện.`;
   if (!con) {

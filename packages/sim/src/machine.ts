@@ -4,7 +4,7 @@ import type { Jet } from './air';
 import { COATS } from './coat';
 import { FlightComputer } from './flight';
 import { cellKey, CELL, DIRS, opposite, type Dir } from './grid';
-import { add, addScaled, clamp, cross, dot, len, norm, qConj, qMul, rotate, scale, sub, v3, yawOf, type Quat, type Vec } from './math';
+import { add, addScaled, clamp, cross, dot, len, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
 import { CellMap, hasFoundation, jointChild, localCentre, localRot, wheelMount, type Construct, type Part, type Pose } from './construct';
 import { Rigging } from './sail';
 import { isJoint, isWheel, partDef, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
@@ -747,24 +747,6 @@ export class Machine {
         j.b.wakeUp();
       }
     }
-  }
-
-  /** Where the machine would stand if held: upright, facing the same way. */
-  heldPose(ground: (x: number, y: number, z: number) => number): Pose {
-    if (this.anchored) return { p: this.con.pos, q: this.con.rot };
-    const b = this.bodies.get(this.mainGroup())!;
-    const yaw = yawOf(b.rotation());
-    const q: Quat = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
-    const c = b.worldCom();
-    const lc = rotate(qConj(b.rotation()), sub(c, b.translation()));
-    const p = sub(c, rotate(q, lc));
-    let lift = -1e9;
-    for (const part of this.con.parts) {
-      const at = add(p, rotate(q, localCentre(part)));
-      const r = isWheel(part.kind) ? WHEEL_RADIUS : CELL / 2;
-      lift = Math.max(lift, ground(at.x, at.y + 1, at.z) + r + 0.12 - at.y);
-    }
-    return { p: v3(p.x, p.y + Math.max(lift, 0), p.z), q };
   }
 
   get speed(): number {

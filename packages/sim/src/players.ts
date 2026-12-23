@@ -77,6 +77,8 @@ export interface Player {
   jumpWas: boolean;
   /** Hangs under an open lantern. */
   glide: boolean;
+  /** Came down with the jump key still held from the flight: that press is used up, or the bean would hop on. */
+  spent: boolean;
   /** Curled up, since when, and when it last kicked off. */
   roll: boolean;
   curlAt: number;
@@ -104,7 +106,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -168,6 +170,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const spring = JUMP * (p.fx.fizz ? 1.28 : 1) * (p.feel <= -1 ? 0.8 : 1) * (stuck ? 0.55 : 1);
   const pressed = inp.jump && !p.jumpWas;
   p.jumpWas = inp.jump;
+  if (!inp.jump) p.spent = false;
+  else if (ground && p.glide) p.spent = true;
   const careful = inp.slow && ground !== null && !inp.jump;
   const speed = (p.swim ? 3 : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
   let dir = norm(v3(inp.mx, 0, inp.mz));
@@ -202,7 +206,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       p.jumpLock = 0.2;
       p.grounded = false;
       w.emit({ t: 'bounce', at });
-    } else if (inp.jump) {
+    } else if (inp.jump && !p.spent) {
       nv.y = ground.vel.y + spring;
       p.jumpLock = 0.22;
       p.grounded = false;

@@ -63,12 +63,14 @@ test('two players share one town, and it is still there after a restart', async 
   const at = s.rooms.open.get('PHO1')!.host.game.world.players.get(a.you)!.body.translation();
   const cell = (v: number): number => Math.floor(v / 0.5);
   a.send({ t: 'cmd', cmd: { c: 'place', kind: 'foundation', con: 0, x: cell(at.x) + 4, y: 6, z: cell(at.z), dir: 2, yaw: 0, paint: 0 } });
-  await until(() => b.got.some((m) => m.t === 'con'), JSON.stringify(a.got.filter((m) => m.t === 'note')));
+  // A new town comes with the lookout; what was just built is the second thing in it.
+  const things = (x: Client): number => new Set(x.got.flatMap((m) => (m.t === 'con' ? [m.con.id] : []))).size;
+  await until(() => things(b) === 2, JSON.stringify(a.got.filter((m) => m.t === 'note')));
   await s.close();
   expect(readdirSync(dir)).toContain('PHO1.json');
   s = await start();
   const c = new Client(s.port, 'PHO1', 'Chi');
-  await until(() => c.got.some((m) => m.t === 'con'), 'saved');
+  await until(() => things(c) === 2, 'saved');
   c.ws.close();
 });
 

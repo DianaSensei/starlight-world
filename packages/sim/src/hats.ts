@@ -41,8 +41,15 @@ export const HATS: readonly Hat[] = [
 export const hatById = (id: string): Hat | undefined => HATS.find((h) => h.id === id);
 /** Free from the start. */
 export const FREE_HATS: readonly string[] = HATS.filter((h) => !h.xu && !h.need).map((h) => h.id);
-/** Hat of a bean who never chose one. */
+/** Hat of a bean who has none yet. */
 export const hatOf = (color: number): string => ['cone', 'cap', 'band', 'chef', 'wool'][color % 5];
+
+/** Gives a new arrival one of the free hats, one that nobody in town is wearing if there is any: beans are told apart from behind. */
+export function dress(g: Game, p: Player): void {
+  const worn = new Set([...g.world.players.values()].filter((o) => o !== p).map((o) => o.hat || hatOf(o.color)));
+  const from = FREE_HATS.indexOf(hatOf(p.color));
+  p.hat = FREE_HATS.map((_, i) => FREE_HATS[(from + i) % FREE_HATS.length]).find((h) => !worn.has(h)) ?? hatOf(p.color);
+}
 
 export const facts = (g: Game): HatFacts => ({ flames: g.flames.size, gold: RACES.filter((r) => g.best[r.id]?.medal === 3).length, stars: g.stats.stars ?? 0, done: g.done });
 

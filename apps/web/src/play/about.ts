@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { cargoDef, MATS, partDef, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
+import { cargoDef, isPlank, MATS, partDef, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import type { Tip } from './hands';
 
@@ -56,7 +56,9 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
     keys.push(['T', stressOn === c.id ? 'Tắt soi lực' : 'Soi lực']);
   } else {
     keys.push(['K', 'Khiêng']);
-    if (!locked) keys.push(['F', c.live ? 'Giữ lại để sửa' : 'Thả cho chạy']);
+    const plank = isPlank(c.parts);
+    if (plank) lines.push(c.live ? 'Không có móng, chỉ nằm gác' : 'Chưa có móng, đang giữ tạm');
+    if (!locked) keys.push(['F', c.live ? 'Giữ lại để sửa' : plank ? 'Thả ra' : 'Thả cho chạy']);
   }
   if (locked) lines.push(`${locked}, chỉ dùng chứ không sửa được`);
   return { tip: { title: d.name, lines, keys }, cmd };

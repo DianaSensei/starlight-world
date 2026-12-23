@@ -214,13 +214,21 @@ export class App {
     this.hud.root.hidden = false;
     this.sound.start();
     if (this.keys.touch) void document.documentElement.requestFullscreen?.().catch(() => {});
-    const me = this.mirror.players.get(this.mirror.you);
-    // A new player starts out looking at whoever has the first job for them.
-    const t = this.mirror.town;
-    const ask = t && !t.done.length && !t.orders.length ? PEOPLE.find((p) => p.name === t.offers.find((o) => o.story)?.who) : undefined;
-    this.eye.yaw = ask && me ? Math.atan2(ask.x - me.track.p.x, ask.z - me.track.p.z) : me?.face ?? 0;
-    this.eye.pitch = -0.1;
+    this.facing = false;
+    this.lookAhead();
     this.keys.lock();
+  }
+  /** Set once the look has been turned to where the game goes on. A shared town takes a moment to come in. */
+  private facing = false;
+  /** A new player starts out looking at whoever has the first job for them. */
+  private lookAhead(): void {
+    const t = this.mirror.town;
+    const me = this.mirror.players.get(this.mirror.you);
+    if (!t || !me?.track.p.y) return;
+    const ask = !t.done.length && !t.orders.length ? PEOPLE.find((p) => p.name === t.offers.find((o) => o.story)?.who) : undefined;
+    this.eye.yaw = ask ? Math.atan2(ask.x - me.track.p.x, ask.z - me.track.p.z) : me.face;
+    this.eye.pitch = -0.1;
+    this.facing = true;
   }
   private apply(): void {
     saveSettings(this.settings);
@@ -497,6 +505,7 @@ export class App {
     // A paused solo world stands still.
     if (this.link.online || this.panel !== 'pause') this.link.advance(dt);
     m.frame(dt, this.link.lag);
+    if (playing && !this.facing) this.lookAhead();
     const p = m.players.get(m.you);
     const me = p?.track.p ?? v3(ZONES.home.x, 4, ZONES.home.z);
     const gone = Math.hypot(me.x - this.lastMe.x, me.y - this.lastMe.y, me.z - this.lastMe.z);
@@ -692,14 +701,16 @@ export class App {
   }
 
   private dressed = false;
-  /** Puts last time's hat on again if this town has it, and remembers a newly chosen one. */
+  private given = '';
+  /** Puts last time's hat on again if this town has it, and remembers a newly chosen one. The one a town gives to a newcomer is not a choice. */
   private dress(hat: string | undefined): void {
     const t = this.mirror.town;
-    if (!t || hat === undefined) return;
+    if (!t || !hat) return;
     if (!this.dressed) {
       this.dressed = true;
       if (this.settings.hat && this.settings.hat !== hat && owns(t, this.settings.hat)) this.cmd({ c: 'hat', hat: this.settings.hat });
-    } else if (hat && hat !== this.settings.hat) {
+      this.given = hat;
+    } else if (hat !== this.given && hat !== this.settings.hat) {
       this.settings.hat = hat;
       saveSettings(this.settings);
       this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
@@ -732,7 +743,13 @@ export class App {
     if (t.sandbox) return null;
     if (this.moved < 6 && !t.done.length) return this.keys.touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
     if (!t.orders.length && !t.done.length) return this.keys.touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
-    if (has('first')) return !me?.carry ? null : this.keys.touch ? ['Mang tới vòng sáng cạnh bàn thợ rồi chạm Giao hàng.'] : ['Mang tới vòng sáng cạnh bàn thợ, bấm ', ['E'], ' để giao.'];
+    if (has('first')) {
+      const { touch } = this.keys;
+      const o = t.orders.find((x) => x.id === 'first')!;
+      if (!me?.carry) return o.done && (this.mirror.items.get(o.items[0])?.track.p.y ?? 0) > 7 ? ['Thùng còn lại nằm trên chòi gác phía bờ kênh. Leo thang lên lấy.'] : null;
+      if (me.track.p.y > 7.5) return touch ? ['Nhìn về vòng sáng, nhảy ra rồi giữ nút Nhảy để mở đèn lồng bay về.'] : ['Nhìn về vòng sáng, nhảy ra rồi giữ ', ['Space'], ' để mở đèn lồng bay về.'];
+      return touch ? ['Mang tới vòng sáng cạnh bàn thợ rồi chạm Giao hàng.'] : ['Mang tới vòng sáng cạnh bàn thợ, bấm ', ['E'], ' để giao.'];
+    }
     if (has('bridge')) {
       const n = t.stats.placed;
       const drag = this.keys.touch ? 'giữ nút Đặt rồi kéo' : 'giữ chuột trái rồi kéo';
