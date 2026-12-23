@@ -150,6 +150,20 @@ Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâ
 
 ## Phản hồi khi chơi
 
+### Dùng đồ mà không phải canh góc
+
+Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đó đi qua vai đậu nên bay trên đầu mọi thứ thấp ở gần: đứng sát bếp, lò, công tắc mà bấm E thì không có gì xảy ra. Nay `reach.ts` xét mọi thứ trong tầm tay và chấm điểm theo khoảng cách, hướng nhìn, hướng mặt đậu và độ lệch với tâm ngắm.
+
+- Tâm ngắm chạm đúng vật dùng được thì vật đó thắng. Không chạm gì thì lấy vật hợp lý nhất quanh đậu, miễn không bị tường che.
+- Chấm vàng và nhãn nằm ngay trên vật đang chọn. Có nhiều loại đồ sát nhau thì R để đổi món.
+- Đang ôm hàng thì tự nhắm vào thùng xe, thùng giữ nhiệt hoặc quầy ở trước mặt, nhãn ghi sẵn "Xếp lên xe".
+- Cầm linh kiện mà nhìn ngang thì bóng mờ rơi xuống chỗ gần nhất bên dưới. Máy đang đỗ, không ai lái, thì tự được giữ lại khi gắn thêm; máy đang chạy vẫn phải bấm F.
+- Bấm E sớm 0,35 giây trước khi tới nơi vẫn được tính.
+
+`node tools/play/reach.mjs` đứng ở 40 chỗ ngẫu nhiên quanh từng loại đồ, nhìn lệch tới 26° rồi hỏi E sẽ làm gì. Trước thay đổi này trúng 33%, sau là 99%.
+
+### Đặt, giao, ném
+
 - Đang ôm hàng thì hiện bóng mờ đúng chỗ món đó sẽ nằm: xuống đất, lên sàn xe, chồng lên thùng khác. Bấm E là đậu đặt vào đúng chỗ, món hàng đứng thẳng, không quăng bừa. Chỉ lệch mép vòng giao một chút thì tự nhích vào trong.
 - Đang ôm hàng mà ngắm vào xe thì món đó vào ô trống gần nhất của thùng xe, nhấc qua thành xe và xoay thẳng theo xe (`bed.ts`). Hết ô thì chồng lên trên. Không bao giờ đặt lên lan can.
 - Thùng giữ nhiệt đã có hàng thì món thứ hai tự vào thùng trống gần nhất của máy. Máy không còn chỗ trên sàn nhưng còn thùng trống thì ngắm vào đâu trên máy cũng cất được. Tay kẹp không nối dây cũng nhận hàng từ tay: ôm thùng, ngắm vào máy, bấm E.

@@ -24,6 +24,11 @@ export class Track {
     this.s.push({ t, x, y, z, qx, qy, qz, qw });
     if (this.s.length > 10) this.s.shift();
   }
+  /** Speed at a moment, m/s; asleep things have none. */
+  pace(t: number): number {
+    const [a, b] = this.s.slice(-2);
+    return !b || t - b.t > 0.4 || b.t <= a.t ? 0 : Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / (b.t - a.t);
+  }
   read(t: number): void {
     const s = this.s;
     if (!s.length) return;

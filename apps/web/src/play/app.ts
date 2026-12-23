@@ -394,6 +394,7 @@ export class App {
     else if (me?.carry || me?.lifting) this.hands.winding = true;
     else this.use();
   }
+  private early = 0;
   private use(): void {
     const me = this.mirror.players.get(this.mirror.you);
     if (!me) return;
@@ -406,6 +407,8 @@ export class App {
     }
     const hit = h.hit;
     const a = h.action;
+    // Pressed a step too early: it still counts once the thing is in reach.
+    this.early = a || h.mark ? 0 : this.time + 0.35;
     if (a) {
       this.useAt = this.time;
       return this.cmd(a);
@@ -478,6 +481,7 @@ export class App {
       }
       if (keys.left && hands.building) hands.click(true, this.time);
       const a = hands.action;
+      if (this.early > this.time && hands.mark) this.use();
       if ((keys.held('KeyE') || (keys.left && !hands.building)) && a && (a.c === 'mine' || a.c === 'scoop') && this.time - this.useAt > 0.34) {
         this.useAt = this.time;
         this.cmd(a);
@@ -500,7 +504,7 @@ export class App {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach());
       hud.check.frame(playing && !ride ? this.bench() : null);
-      hud.frame(m, stage.camera, me, playing ? hands.tip : null, !!hands.action || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
+      hud.frame(m, stage.camera, me, playing ? hands.tip : null, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
     }
     this.dress(p?.hat);
     this.hear(me, ride, dt);
