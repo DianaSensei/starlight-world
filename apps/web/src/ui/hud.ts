@@ -42,6 +42,7 @@ export class Hud {
   private bodyKey = '';
   private readonly orderList = el('div', { style: { display: 'grid', gap: '8px' } });
   private readonly xu = el('span.num');
+  private readonly purse = el('div.pill.xu', el('span.coin'), this.xu);
   private readonly clock = el('span.num');
   private readonly hand = el('i');
   private readonly level = el('span');
@@ -79,7 +80,7 @@ export class Hud {
     this.orders.append(this.coachBox, this.orderList);
     this.gauge.append(el('div.line', this.g.title, this.g.alt), el('div', this.g.speed, el('span.soft', ' km/h')), el('div.meter', this.g.fill), el('div.line', this.g.power), this.g.help);
     const status = el('div.status',
-      el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), el('div.pill.xu', el('span.coin'), this.xu)), this.body);
+      el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
     this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.race.root, this.toasts, this.banners, this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
@@ -102,7 +103,7 @@ export class Hud {
     this.reticle.classList.toggle('hot', hot);
     this.drawTip(playing ? tip : null);
     if (!t) return;
-    text(this.xu, `${num(t.xu)} Xu`);
+    this.count(t.xu, dt);
     this.clockT += dt;
     if (t.flames.length !== this.flameN) {
       this.flameT = this.flameN < 0 ? 0 : 1.2;
@@ -300,6 +301,22 @@ export class Hud {
     for (let i = list.length; i < this.pool.length; i++) show(this.pool[i], false);
   }
 
+  private shown = -1;
+  private bump = 0;
+  /** A coin arrived: the purse gives a little. */
+  gain(): void {
+    this.bump = 1;
+  }
+  /** The number runs up to what is really there. */
+  private count(xu: number, dt: number): void {
+    const gap = xu - this.shown;
+    if (this.shown < 0 || Math.abs(gap) < 1) this.shown = xu;
+    else this.shown += gap > 0 ? Math.max(gap * Math.min(1, dt * 2.6), Math.min(gap, dt * 14)) : gap;
+    text(this.xu, `${num(Math.round(this.shown))} Xu`);
+    if (this.bump <= 0) return;
+    this.bump = Math.max(0, this.bump - dt * 5);
+    this.purse.style.scale = `${1 + 0.13 * this.bump}`;
+  }
   /** "+14 Xu" rises from a counter. */
   paid(p: Vec, xu: number): void {
     this.pays.push({ p, xu, t: 0 });

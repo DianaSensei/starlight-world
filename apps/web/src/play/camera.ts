@@ -15,6 +15,10 @@ export class Eye {
   /** Distance along the ray to the bean, so tools skip what is behind it. */
   near = 0;
   shake = 0;
+  /** A short pull closer, as a nod to something well done. */
+  nod = 0;
+  private dip = 0;
+  private dipV = 0;
   private dist = 4.2;
   private readonly focus: Vec = v3(0, 4, 0);
   private started = false;
@@ -31,6 +35,11 @@ export class Eye {
     this.zoom = clamp(this.zoom + d, 0, 16);
     if (this.zoom < 1.2 && d < 0) this.zoom = 0;
     else if (this.zoom < 1.2 && d > 0) this.zoom = 1.8;
+  }
+
+  /** Knees give a little when the feet hit the ground. */
+  land(speed: number): void {
+    this.dipV -= Math.min(2.6, speed * 0.16);
   }
 
   /** `carrier`: construct the bean rides in; `extra`: more distance to see all of it. */
@@ -53,7 +62,10 @@ export class Eye {
     const shoulder = this.side;
     const up = goal > 0 ? clamp(goal * 0.1, 0.12, 0.5) + (carrier ? 0.6 + extra * 0.05 : building ? 0.35 : 0) : -0.02;
     this.lift += (up - this.lift) * Math.min(1, dt * 8);
-    const pivot = v3(this.focus.x + right.x * shoulder, this.focus.y + this.lift, this.focus.z + right.z * shoulder);
+    const step = Math.min(dt, 0.03);
+    this.dipV += (-this.dip * 260 - this.dipV * 24) * step;
+    this.dip += this.dipV * step;
+    const pivot = v3(this.focus.x + right.x * shoulder, this.focus.y + this.lift + this.dip, this.focus.z + right.z * shoulder);
     const back = v3(-this.dir.x, -this.dir.y, -this.dir.z);
     let free = goal;
     if (goal > 0) {
@@ -65,6 +77,9 @@ export class Eye {
     const p = addScaled(pivot, back, this.dist);
     const floor = terrain.ground(p.x, p.y + 1, p.z) + 0.25;
     if (p.y < floor) p.y = floor;
+    // While the bean floats, the lens stays out of the water instead of cutting through its surface.
+    if (at.y > -1.8 && p.y < 0.32) p.y = 0.32;
+    else if (Math.abs(p.y) < 0.2 && at.y <= -1.8) p.y = p.y > 0 ? 0.2 : -0.2;
     this.shake = Math.max(0, this.shake - dt * 1.6);
     const k = this.shake * this.shake * 0.35;
     this.pos.x = p.x + (Math.random() - 0.5) * k;
@@ -73,7 +88,8 @@ export class Eye {
     this.near = this.dist * 0.92;
     this.cam.position.set(this.pos.x, this.pos.y, this.pos.z);
     this.cam.setTarget(new Vector3(this.pos.x + this.dir.x, this.pos.y + this.dir.y, this.pos.z + this.dir.z));
-    const fov = 1.02 + clamp(fast / 60, 0, 0.22);
+    this.nod = Math.max(0, this.nod - dt * 1.1);
+    const fov = 1.02 + clamp(fast / 60, 0, 0.22) - 0.13 * Math.sin(Math.min(1, this.nod) * Math.PI);
     this.cam.fov += (fov - this.cam.fov) * Math.min(1, dt * 4);
   }
   get inside(): boolean {

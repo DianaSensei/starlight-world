@@ -1,19 +1,11 @@
-import { Constants } from '@babylonjs/core/Engines/constants';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import { Effect } from '@babylonjs/core/Materials/effect';
 import type { Material } from '@babylonjs/core/Materials/material';
-import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
-import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { coldness, CRAGS, fireness, MAP, MAP_D, MAP_W, noise2, PADS, qYaw, qAxis, qMul, SKY, Terrain, v3, type Vec } from '@starlight/sim';
-import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
-import type { SkyState } from './sky';
 
 /** Terrain skirt goes down to hide the end of the map under water. */
 export function landMesh(scene: Scene, t: Terrain, mat: Material): Mesh {
@@ -94,60 +86,6 @@ export function skyIsland(scene: Scene, mat: Material): Mesh {
   m.receiveShadows = true;
   m.isPickable = false;
   return m;
-}
-
-const LAMPS = 8;
-Effect.ShadersStore.pdSeaVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 viewProjection;uniform vec3 eye;varying vec3 vW;void main(){vec3 w=position;w.xz+=floor(eye.xz/8.)*8.;vW=w;gl_Position=viewProjection*vec4(w,1.);}';
-Effect.ShadersStore.pdSeaFragmentShader = `precision highp float;varying vec3 vW;uniform sampler2D bed;uniform vec3 eye;uniform vec4 p;uniform vec4 area;uniform vec4 lamps[${LAMPS}];uniform sampler2D lampMap;${AIR_ALL}
-float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
-float n2(vec2 q){vec2 i=floor(q);vec2 f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-float wv(vec2 q){return n2(q*.33+vec2(p.x*.32,p.x*.14))+.5*n2(q*.9-vec2(p.x*.42,p.x*.3))+.22*n2(q*2.4+vec2(-p.x*.8,p.x*.6));}
-void main(){vec3 sunDir=airDir.xyz;vec3 sunCol=airSun.rgb*p.z;vec2 uv=(vW.xz-area.xy)/area.zw;float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
-float bedh=mix(-12.,texture2D(bed,uv).r*10.-8.,inside);float depth=max(0.,-bedh);
-vec3 v=eye-vW;float dist=length(v);v/=dist;float fade=1./(1.+dist*.035);
-float e=.12;float a=wv(vW.xz);vec3 n=normalize(vec3((a-wv(vW.xz+vec2(e,0.)))*.55*fade/e*.28,1.,(a-wv(vW.xz+vec2(0.,e)))*.55*fade/e*.28));
-float fr=.03+.97*pow(1.-max(dot(n,v),0.),5.);vec3 r=reflect(-v,n);r.y=abs(r.y);
-float day=1.-p.y;vec3 amb=airMid.rgb*.8+airTop.rgb*.6+vec3(.012,.016,.02);
-vec3 shal=vec3(.10,.55,.52);vec3 deep=vec3(.012,.085,.16);vec3 body=mix(shal,deep,1.-exp(-depth*.42))*(amb*1.15+sunCol*.35*day);
-body+=body*texture2D(lampMap,uv).rgb*inside*.4;
-vec3 c=mix(body,airSky(r),fr);
-float g=max(dot(r,sunDir),0.);c+=sunCol*(pow(g,420.)*7.+pow(g,60.)*.35)*mix(1.,.55,p.y);
-for(int i=0;i<${LAMPS};i++){vec4 l=lamps[i];if(l.w<=0.)continue;vec3 t=l.xyz-vW;float d=length(t);t/=d;vec3 rr=normalize(vec3(r.x,r.y*.55,r.z));float k=max(dot(rr,normalize(vec3(t.x,t.y*.55,t.z))),0.);c+=vec3(1.,.55,.2)*l.w*(pow(k,90.)*1.4+.10/(1.+d*d*.06));}
-float line=sin(depth*7.5-p.x*1.4+n2(vW.xz*.7)*4.)*.5+.5;float foam=smoothstep(.75,.05,depth)*smoothstep(.45,.9,line*.7+n2(vW.xz*3.+p.x*.4)*.5);foam=max(foam,smoothstep(.16,.02,depth)*.8);
-c=mix(c,vec3(.95)*(amb+sunCol*.4*day+.05),foam*.75*inside);
-float alpha=mix(.55,.97,smoothstep(0.,2.2,depth));alpha=max(alpha,max(fr,foam));
-vec4 hz=airHaze(vW,eye);float f=max(hz.a,smoothstep(260.,800.,dist));c=mix(c,hz.rgb,f);alpha=mix(alpha,1.,f);
-gl_FragColor=vec4(c,alpha);}`;
-
-export class Sea {
-  private readonly mat: ShaderMaterial;
-  constructor(scene: Scene, t: Terrain, private readonly air: Air) {
-    const m = CreateGround('sea', { width: 1700, height: 1700, subdivisions: 1 }, scene);
-    m.isPickable = false;
-    m.alwaysSelectAsActiveMesh = true;
-    const bed = new Uint8Array(t.heights.length);
-    for (let i = 0; i < bed.length; i++) bed[i] = Math.max(0, Math.min(255, ((t.heights[i] + 8) / 10) * 255));
-    const tex = new RawTexture(bed, t.w, t.d, Constants.TEXTUREFORMAT_R, scene, false, false, Constants.TEXTURE_BILINEAR_SAMPLINGMODE);
-    tex.wrapU = tex.wrapV = 0;
-    this.mat = new ShaderMaterial('sea', scene, 'pdSea', { attributes: ['position'], uniforms: ['viewProjection', 'eye', 'p', 'area', 'lamps', ...AIR_UNIFORMS], samplers: ['bed', 'lampMap'], needAlphaBlending: true });
-    this.mat.backFaceCulling = false;
-    this.mat.setTexture('bed', tex);
-    if (air.lamps) this.mat.setTexture('lampMap', air.lamps.map);
-    this.mat.setVector4('area', { x: MAP.x0, y: MAP.z0, z: MAP_W, w: MAP_D } as never);
-    m.material = this.mat;
-  }
-  update(s: SkyState, eye: Vector3, time: number, lamps: readonly { x: number; y: number; z: number; k: number }[]): void {
-    const m = this.mat;
-    m.setVector3('eye', eye);
-    bindAir(m, this.air);
-    m.setVector4('p', { x: time, y: s.night, z: s.power * 0.4, w: 0 } as never);
-    const a: number[] = [];
-    for (let i = 0; i < LAMPS; i++) {
-      const l = lamps[i];
-      a.push(l?.x ?? 0, l?.y ?? 0, l?.z ?? 0, l ? l.k * (0.25 + s.glow * 0.5) : 0);
-    }
-    m.setArray4('lamps', a);
-  }
 }
 
 /** The four lawns of the home yard, between the paved court, the paths and the ring walk; the ground shader draws the same shape. */

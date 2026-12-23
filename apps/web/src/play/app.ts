@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
-import type { Sea } from '../gfx/land';
+import { MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
 import { el, fill } from '../ui/dom';
 import { Hud } from '../ui/hud';
@@ -16,6 +16,7 @@ import { Eye } from './camera';
 import { Hands } from './hands';
 import { Keys } from './keys';
 import { NetLink, SoloLink, type Link } from './link';
+import { placeAt } from './music';
 import { Sound } from './sound';
 import { Touch } from './touch';
 import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings } from './store';
@@ -80,6 +81,14 @@ export class App {
     if (Array.isArray(saved) && saved.length === 9) this.bar = saved.map((k) => (typeof k === 'string' && Object.hasOwn(PARTS, k) ? (k as PartKind) : null));
     this.sound.volume(this.settings.music, this.settings.sound);
     view.onBang = (p) => this.sound.bang(p);
+    view.pops.onCoin = (_, no) => {
+      this.sound.earn(no);
+      this.hud.gain();
+    };
+    view.town.onLight = (p, paint, no) => {
+      this.sound.lantern(p, no);
+      if (Math.hypot(p.x - this.eye.pos.x, p.z - this.eye.pos.z) < 90) view.fx.sparks(p, 12, 1.8, paint, 0.7, 1);
+    };
     view.shoppers.onPay = (p, xu) => {
       this.hud.paid(p, xu);
       this.sound.coin(p);
@@ -102,6 +111,7 @@ export class App {
 
   private attach(): (m: ServerMsg) => void {
     const m = (this.mirror = new Mirror());
+    this.view.town.forget();
     this.wasDone = -1;
     this.dressed = false;
     this.seat = null;
@@ -109,6 +119,10 @@ export class App {
       this.view.events(e, m, this.eye.pos);
       this.sound.events(e);
       for (const x of e) if (x.t === 'star' && x.landed) this.eye.shake = Math.max(this.eye.shake, clamp(1.1 - Math.hypot(x.at.x - this.eye.pos.x, x.at.z - this.eye.pos.z) / 90, 0, 0.9));
+      for (const x of e) {
+        if (x.t === 'land' && x.who === m.you) this.eye.land(12);
+        if (x.t === 'deliver' && x.xu && Math.hypot(x.at.x - this.eye.pos.x, x.at.z - this.eye.pos.z) < 30) this.eye.nod = 1;
+      }
       for (const x of e) if (x.t === 'boom') this.eye.shake = Math.max(this.eye.shake, clamp(1.4 - Math.hypot(x.at.x - this.eye.pos.x, x.at.y - this.eye.pos.y, x.at.z - this.eye.pos.z) / 22, 0, 1));
     };
     m.onNote = (n) => {
@@ -541,7 +555,7 @@ export class App {
       power = n ? (s / n) * ride.con.served : 0;
     }
     const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
-    this.sound.frame(this.eye.pos, shore, me.y, power, Math.max(this.seatSpeed, this.pace), this.stage.sky.state.night);
+    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.seatSpeed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z) });
   }
 
   private dressed = false;

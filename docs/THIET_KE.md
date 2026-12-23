@@ -80,6 +80,14 @@ Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ
 
 Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâm xoay lái bằng A, D hay W, S thì quay chậm và có phanh (hợp với cẩu); nối công tắc hoặc Space thì quay hết tốc độ. Bản lề gập 90° rồi dừng gấp nên làm được máy ném: thứ nằm trong muỗng, kể cả đậu, bay đi theo quán tính.
 
+## Phản hồi khi chơi
+
+- Khối vừa đặt nảy ra rồi mới đứng yên, khối gỡ thì thu nhỏ lại. Bản vẽ mọc từ dưới lên. Đặt liền tay thì tiếng gõ leo dần theo âm giai.
+- Mỗi món giao xong có vòng sáng nở ra và hàng xóm nhảy mừng. Món cuối của đơn bắn ra đồng Xu bay về phía bạn, số Xu trên màn hình chạy tăng dần.
+- Đơn chính xong thì đèn lồng của góc đảo đó bật lần lượt từ gần ra xa, mỗi đèn một tiếng chuông.
+- Nhạc tự sinh, mỗi đảo một nhịp và một thứ nhạc cụ, luôn trong giọng La trưởng (hoặc Fa thăng thứ cùng nốt) nên mọi tiếng leng keng của trò chơi hợp với nhạc. Ban ngày có chim, ban đêm có dế, gần biển có hải âu, Đảo Lửa có tiếng ầm.
+- Âm thanh nghiêng về tai bên nào gần nguồn hơn.
+
 ## Đồ ăn, thức uống và thân nhiệt
 
 Gạo, đậu, trà, ớt mọc trên đảo. Nước ngọt lấy bằng cách đun nước biển, muối còn lại dùng để nấu. Mỗi món phải tự tìm ra tỉ lệ ở **bếp nấu**.
@@ -163,6 +171,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Trên các sườn dốc và mép biển có 230 tảng đá đặt theo luật (`crags.ts`): va chạm thật, tránh sân, đường, bến, mỏ, vòng đua. Đỉnh đá có rêu, tuyết hoặc bazan đen tuỳ đảo.
 - Sân Bến Xưởng là vườn: quảng trường tròn khảm hình đậu, bốn lối đi, bốn thảm cỏ. Cỏ tự nhường chỗ khi có người xây lên.
 - `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình.
+- Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.
 - 3D là bắt buộc. Máy không mở được WebGL2 thì game báo lý do, không có bản 2D thay thế.
 
 ## Cách kiểm thử

@@ -111,3 +111,14 @@ def fx_jar(s):
     for i in range(7):
         a = i * 2.4
         s.cyl((math.cos(a) * .035 * (i % 4 + 1), .42 + .02 * i, math.sin(a) * .035 * (i % 4 + 1)), .1, .03, 'gold', 'y', 14, .006, None, (.3 * math.sin(a), 0, .3 * math.cos(a)))
+
+
+@model
+def fx_coin(s):
+    # An old round coin with a square hole.
+    s.cyl((0, 0, 0), .46, .1, 'gold', 'y', 26, .02)
+    s.torus((0, 0, 0), .44, .075, 'gold', 'y', 28, 6)
+    for y in (-1, 1):
+        s.box((0, y * .052, 0), (.24, .012, .24), 'eye', .004)
+        for x, z in ((.17, 0), (-.17, 0), (0, .17), (0, -.17)):
+            s.box((x, y * .06, z), (.07 if x else .41, .04, .07 if z else .27), 'gold', .012)

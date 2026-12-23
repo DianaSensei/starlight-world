@@ -59,7 +59,7 @@ vec4 nz(vec2 q){return texture(surfA,vec3(q,${LAYER.noise}.));}
 float puff(vec2 q){vec4 a=nz(q*.055+airDir.w*.0006);vec4 b=nz(q*.21-airDir.w*.0011);return a.r*.62+a.g*.2+b.r*.24+b.b*.09-.07;}
 // Far islands: a jagged line around the horizon that never comes closer.
 float ridge(float a,float s){float m=sin(a*2.+s)+.8*sin(a*3.+s*2.3)+.5*sin(a*5.+s*1.7);float k=smoothstep(.0,1.5,m);float j=.5*sin(a*17.+s*5.)+.3*sin(a*38.+s)+.16*sin(a*71.+s*3.)+.1*sin(a*140.+s*7.);return k*(.7+.34*j*k);}
-void main(){vec3 d=normalize(vD);vec3 sd=airDir.xyz;float night=airSun.w;vec3 c=airSky(d);float s=max(dot(d,sd),0.);
+void main(){vec3 d=normalize(vD);if(airTop.w>.5){gl_FragColor=vec4(airSea(d),1.);return;}vec3 sd=airDir.xyz;float night=airSun.w;vec3 c=airSky(d);float s=max(dot(d,sd),0.);
 c+=airGlow(d)+airSun.rgb*pow(s,180.)*.5*(1.-night*.6);
 c+=airSun.rgb*smoothstep(.99962,.99978,s)*mix(14.,0.,night);
 float az=atan(d.z,d.x);
@@ -135,7 +135,7 @@ export class Sky {
     const put = (to: number[], c: RGB, w: number): void => void to.splice(0, 4, c[0], c[1], c[2], w);
     put(air.low, l.low, 0);
     put(air.mid, l.mid, 0);
-    put(air.top, l.top, 0);
+    put(air.top, l.top, air.wet ? 1 : 0);
     const k = 0.35 + 0.65 * dim;
     put(air.sun, [l.sun[0] * k, l.sun[1] * k, l.sun[2] * k], night);
     put(air.dir, [s.dir.x, s.dir.y, s.dir.z], time);

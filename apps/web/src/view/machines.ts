@@ -4,6 +4,7 @@ import type { LampSpot } from '../gfx/air';
 import type { Batches } from './batches';
 import type { Fx } from './fx';
 import { lookOf } from './goods';
+import { POP, popIn, type Pops } from './pops';
 import { lampColor } from './town';
 
 const Y = v3(0, 1, 0);
@@ -13,7 +14,13 @@ const X = v3(1, 0, 0);
 export const PROUD = 0.035;
 interface Geo {
   rev: number;
+  /** The machine as it was drawn last, also after it is gone. */
+  con: ConView;
+  parts: Map<number, Part>;
   local: Map<number, { p: Vec; q: Quat }>;
+  /** When each part was first drawn, and when it is to spring up. */
+  seen: Map<number, number>;
+  pop: Map<number, number>;
 }
 /** World place of a part as shown on screen. */
 export function partPose(c: ConView, p: Part): { p: Vec; q: Quat } {
@@ -29,6 +36,9 @@ export class MachineView {
   private readonly geo = new Map<number, Geo>();
   private readonly spin = new Map<number, number>();
   private smoke = 0;
+  private placed: Vec[] = [];
+  /** Size of the part being drawn. */
+  private k = 1;
 
   constructor(private readonly terrain: Terrain) {}
 
@@ -36,13 +46,9 @@ export class MachineView {
     this.smoke += dt;
     const puffNow = this.smoke > 0.09;
     if (puffNow) this.smoke = 0;
-    for (const id of this.geo.keys()) if (!m.cons.has(id)) this.geo.delete(id);
+    this.learn(m, time);
     for (const c of m.cons.values()) {
-      let g = this.geo.get(c.id);
-      if (!g || g.rev !== c.rev) {
-        g = { rev: c.rev, local: new Map(c.parts.map((p) => [p.id, { p: localCentre(p), q: localRot(p) }])) };
-        this.geo.set(c.id, g);
-      }
+      const g = this.geo.get(c.id)!;
       const stress = this.stressOn === c.id && c.anchored;
       for (const part of c.parts) {
         const body = c.bodies.get(part.g);
@@ -53,12 +59,62 @@ export class MachineView {
         const raw = c.effort.get(part.id);
         const e = Math.abs(raw ?? 0) * (partDef(part.kind).use ? c.served : 1);
         const heat = stress && !isWheel(part.kind) ? 0.02 + Math.min(1, c.stress.get(part.id) ?? 0) * 0.98 : 0;
-        const flash = this.highlight?.c === c.id && this.highlight.p === part.id ? 0.55 : 0;
+        let flash = this.highlight?.c === c.id && this.highlight.p === part.id ? 0.55 : 0;
+        const pop = g.pop.get(part.id);
+        this.k = pop === undefined ? 1 : popIn(time - pop);
+        if (this.k === 0) continue;
+        if (pop !== undefined) flash = Math.max(flash, 0.36 * (1 - (time - pop) / POP / 1.6));
+        if (pop !== undefined && time - pop > POP * 1.6) g.pop.delete(part.id);
         this.part(c, part, at, q, e, raw ?? 0, heat, flash, b, dt, time);
         if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12 });
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
     }
+  }
+
+  /** Something was built here: whatever just appeared around this point springs up. */
+  hello(at: Vec): void {
+    this.placed.push(at);
+  }
+  /** A part was taken away here: it shrinks instead of blinking out. */
+  bye(m: Mirror, at: Vec, pops: Pops): void {
+    for (const [id, g] of this.geo)
+      for (const [no, l] of g.local) {
+        const p = g.parts.get(no)!;
+        const body = g.con.bodies.get(p.g);
+        if (!body || m.cons.get(id)?.byId.has(no)) continue;
+        const c = add(body.p, rotate(body.q, l.p));
+        if (Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z) < 0.3) return pops.leave(p.kind, at, qMul(body.q, l.q), p.paint);
+      }
+  }
+  /** Notices new shapes, and which of their parts were just built. */
+  private learn(m: Mirror, time: number): void {
+    for (const id of this.geo.keys()) if (!m.cons.has(id)) this.geo.delete(id);
+    for (const c of m.cons.values()) {
+      const old = this.geo.get(c.id);
+      if (old?.rev === c.rev) continue;
+      this.geo.set(c.id, {
+        rev: c.rev, con: c, parts: new Map(c.parts.map((p) => [p.id, p])), local: new Map(c.parts.map((p) => [p.id, { p: localCentre(p), q: localRot(p) }])),
+        seen: new Map(c.parts.map((p) => [p.id, old?.seen.get(p.id) ?? time])), pop: old?.pop ?? new Map(),
+      });
+    }
+    for (const at of this.placed)
+      for (const g of this.geo.values()) {
+        const fresh = g.con.parts.filter((p) => time - g.seen.get(p.id)! < 0.2);
+        const near = fresh.filter((p) => {
+          const c = partPose(g.con, p).p;
+          return Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z) < 0.35;
+        });
+        // A whole plan rises from its feet; a single part stands for itself.
+        const all = fresh.length > 1 && fresh.length === g.con.parts.length;
+        if (!near.length && !(all && Math.hypot(partPose(g.con, fresh[0]).p.x - at.x, partPose(g.con, fresh[0]).p.z - at.z) < 24)) continue;
+        const low = Math.min(...fresh.map((p) => p.y));
+        const high = Math.max(...fresh.map((p) => p.y));
+        const pace = Math.min(0.075, 0.9 / (high - low + 1));
+        for (const p of all ? fresh : near) g.pop.set(p.id, time + (all ? (p.y - low) * pace + ((p.x * 7 + p.z * 3) & 3) * 0.02 : 0));
+        break;
+      }
+    this.placed = [];
   }
 
   private smokeOf(c: ConView, p: Part, at: Vec, q: Quat, e: number, fx: Fx): void {
@@ -92,6 +148,7 @@ export class MachineView {
   }
 
   private part(c: ConView, p: Part, at: Vec, q: Quat, e: number, raw: number, heat: number, flash: number, b: Batches, dt: number, time: number): void {
+    const { k } = this;
     const paint = p.paint;
     let lit = 1;
     if (p.kind === 'lamp') lit = 0.12 + e * 2.1;
@@ -100,8 +157,8 @@ export class MachineView {
     else if (p.kind === 'battery') lit = c.stored > 1 ? 0.9 : 0.05;
     else if (p.kind === 'autopilot') lit = c.served > 0 ? 1.2 : 0.1;
     else if (partDef(p.kind).output) lit = 0.35 + e * 1.8;
-    const put = (n: string, pp: Vec, qq: Quat, sx = 1, sy = sx, sz = sx): void => b.get(n).add(pp, qq, sx, sy, sz, paint, lit, heat, flash);
-    const off = (x: number, y: number, z: number): Vec => add(at, rotate(q, v3(x, y, z)));
+    const put = (n: string, pp: Vec, qq: Quat, sx = 1, sy = sx, sz = sx): void => b.get(n).add(pp, qq, sx * k, sy * k, sz * k, paint, lit, heat, flash);
+    const off = (x: number, y: number, z: number): Vec => add(at, rotate(q, v3(x * k, y * k, z * k)));
     if (p.coat) b.get(p.coat === 'soap' ? 'coat.soap' : 'coat.glue').add(p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, qMul(q, qAxis(Y, (p.id % 4) * (Math.PI / 2))), 1, 1, 1, 0, 1, heat, flash);
     if (p.kind === 'ice') return put('ice', at, q, 0.55 + 0.45 * Math.cbrt(p.left ?? 1));
     // A floor level with the ground would share its surface with it: show it a little higher.
