@@ -1,6 +1,6 @@
 import type { ConView, ItemView, Mirror } from '@starlight/net';
 import {
-  beansToLift, freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, weightOf,
+  beansToLift, freeHold, lifted, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, weightOf,
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -45,6 +45,8 @@ const BUILD_REACH = 9;
 const USE_REACH = 3.4;
 /** How far from the bean parts can be put, metres. */
 const ARM = 11.5;
+/** Up to this weight one bean can still drag a thing along, kg. */
+const DRAG = 50;
 
 export class Hands {
   tool: Tool = { t: 'none' };
@@ -649,13 +651,13 @@ export class Hands {
         this.cmd = { c: 'grab', item: hit.id };
         return;
       }
-      const kg = Math.round(weightOf(it));
+      const kg = Math.round(weightOf(it) - lifted(it, it.track.p.y));
       const heavy = kg > (this.strong ? LIFT_STRONG : LIFT_LIMIT);
       const keys: [string, string][] = [['E', heavy ? 'Khiêng chung' : 'Ôm']];
       const lines = [`${kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
       if (it.load) keys.push(['G', 'Mở thùng, cất vào túi']);
       const tip: Tip = { title: it.broken ? `${d.name} (hỏng)` : it.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}, ${it.load.n} phần` : d.name, lines, keys, bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : undefined };
-      if (heavy) tip.warn = `Cần ${beansToLift(kg)} đậu cùng khiêng. ${it.kind === 'snow' ? 'Không thì đi vào nó mà đẩy' : 'Không thì dùng tay kẹp, hoặc bôi xà phòng lên sàn mà đẩy'}`;
+      if (heavy) tip.warn = kg <= DRAG && it.kind !== 'snow' ? 'Một mình thì kéo lê được. Hai đậu thì nhấc bổng' : `Cần ${beansToLift(kg)} đậu cùng khiêng. ${it.kind === 'snow' ? 'Không thì đi vào nó mà đẩy' : 'Không thì dùng tay kẹp, hoặc bôi xà phòng lên sàn mà đẩy'}`;
       this.tip = tip;
       if (heavy) return void (this.cmd = { c: 'haul', item: hit.id });
       this.cmd = { c: 'grab', item: hit.id };

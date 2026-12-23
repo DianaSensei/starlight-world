@@ -187,6 +187,7 @@ export function helpPanel(h: PanelHost): HTMLElement {
     `Bão thổi ${FLAMES.length} đốm lửa đi khắp nơi. Cứ ${FLAME_STEP} đốm, đèn lồng rơi chậm hơn và bay nhanh hơn một bậc.`,
     'Bay hoặc lăn qua vòng tre để đua lấy huy chương, đi bằng gì cũng được. Mỗi đêm có một ngôi sao rơi: mang về gốc đa Chợ Đêm trước khi trời sáng. Xem trong Sổ đơn, mục Đua và kỷ lục.',
     `Đang bơi thì ${h.touch ? 'giữ nút Lặn' : 'giữ C'} để lặn, nhìn đâu bơi tới đó. Chui vào cột bọt khí là thở được. Trai khổng lồ há miệng thì bơi sát vào lấy ngọc: mỗi viên cho cả phố nín thở lâu hơn. Gần hết hơi thì bơi sát bạn, bạn san hơi cho.`,
+    'Hải âu lượn vòng ngoài khơi, ban đêm mặt nước lấp lánh: dưới đó có hòm chìm. Dưới nước hòm nhẹ, đưa tới bãi cát rồi bấm E lần nữa mà kéo lên. Nằm yên chỗ khô là hòm mở.',
     'Mỗi ngày có ba đề ráp máy, phố nào cũng nhận đúng ba đề đó: cấm bánh xe, cấm ôm, một chuyến, thả từ trên trời, máy tí hon hay máy không người lái. Ráp bao lâu cũng được, đồng hồ chỉ tính lúc chở. Xem trong Sổ đơn, mục Đề hôm nay.',
     'Vật thật, lực thật: khối lượng, trọng tâm, ma sát và sức bền mối nối đều được tính. Dầm vươn xa gấp đôi thì mối nối ở gốc chịu gấp bốn.',
     'Máy chạy được khi có ghế lái hoặc cảm biến, dây nối và nguồn điện. Pin cấp 3.000 W, một bánh mô-tơ dùng tối đa 750 W.',

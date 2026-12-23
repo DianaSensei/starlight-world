@@ -304,6 +304,15 @@ export class Sound {
         for (const [i, n] of [0, 4, 7, 12, 16].entries()) this.tone(hz(24 + n), 0.9, 0.05 * v, 'sine', hz(24 + n), i * 0.075);
         this.seabed?.blow(8, v);
         break;
+      case 'bell':
+        // A ship's bell: partials that are not quite in tune, the high ones gone first.
+        for (const [f, l, k] of [[311, 4.2, 0.13], [622, 3, 0.09], [746, 2.2, 0.06], [932, 1.6, 0.05], [1244, 1, 0.035]] as const) this.tone(f, l, k * v, 'sine', f * 0.997);
+        this.hiss(2400, 0.05, 0.12 * v, 'bandpass', 1800);
+        break;
+      case 'chest':
+        this.tone(150, 0.34, 0.12 * v, 'sawtooth', 96);
+        for (let i = 0; i < 9; i++) this.tone(hz(31 + [0, 4, 7, 12][i % 4]), 0.14, 0.035 * v, 'triangle', hz(31 + [0, 4, 7, 12][i % 4]), 0.32 + i * 0.055);
+        break;
       case 'splash': this.hiss(1500, 0.5, 0.35 * v, 'lowpass', 300); break;
       case 'puff': this.tone(118 * r, 0.26, 0.24 * v, 'sawtooth', 62); if (e.hot) this.hiss(1300, 0.35, 0.3 * v, 'bandpass', 400); break;
       case 'eat': for (const [i, f] of (e.drink ? [520, 610, 700] : [240, 200, 230]).entries()) this.tone(f * r, 0.07, 0.12 * v, e.drink ? 'sine' : 'triangle', f * 0.8, i * 0.13); break;

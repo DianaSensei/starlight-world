@@ -85,6 +85,8 @@ export interface Player {
   curlAt: number;
   rollAt: number;
   dive?: Dive;
+  /** Is at the bell of the wreck, which rings once for every visit. */
+  rang?: boolean;
 }
 export const PLAYER_KG = 12;
 /** Hardest push of the legs, N. */

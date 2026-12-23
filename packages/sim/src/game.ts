@@ -38,6 +38,7 @@ import { stepRaces, type Best, type Run } from './races';
 import { looseNote } from './strain';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepStar, type Star } from './star';
+import { layWreck, lifted, stepWreck, type Chest, type ChestSave } from './wreck';
 import { ping, stepMates, visit } from './mates';
 import { loadGame, saveGame, type SaveData } from './save';
 import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
@@ -185,6 +186,9 @@ export class Game {
   /** Day of the calendar, set by whoever runs the game, and what was done with its briefs. */
   today: Today = { day: 0, best: {} };
   star?: Star;
+  chest?: Chest;
+  /** Sunken chests opened so far, and where the next one is. */
+  sunk: ChestSave = { n: 0, day: -1 };
   /** Snowballs, by their number among the goods. */
   readonly snow = new Map<number, Ball>();
   /** Last night a star fell in. */
@@ -208,6 +212,7 @@ export class Game {
     this.folk = new Townsfolk(this.world.terrain, () => this.world.nodes);
     for (const b of BUILDINGS) if (b.half) this.world.addStatic(v3(b.x, b.y + b.half[1], b.z), v3(b.half[0], b.half[1], b.half[2]), b.yaw, b.round);
     for (const c of CRAGS) this.world.addStone(cragAt(c), cragR(c));
+    layWreck(this.world);
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
     this.world.onToss = (p, by, m) => record(this, p, by, m);
     this.world.onLoose = (who, fell) => who.forEach((id) => this.note(id, fell ? 'bad' : 'info', looseNote(fell)));
@@ -366,7 +371,7 @@ export class Game {
         if (it.broken) return 'Món này vỡ rồi. Mở sổ đơn (J) để gọi hàng mới.';
         if (!this.near(pl, w.itemPos(it.id), 4)) return 'Xa quá, lại gần hơn.';
         if (this.active.some((a) => a.def.brief?.rule === 'hands' && a.items.includes(it.id))) return `Đề này cấm ôm. ${RULES.hands.text}`;
-        const kg = Math.round(weightOf(it));
+        const kg = Math.round(weightOf(it) - lifted(it, w.itemPos(it.id).y));
         if (kg > liftLimit(pl)) return `${cargoDef(it.kind).name} nặng ${kg} kg, đậu chỉ ôm được ${liftLimit(pl)} kg. Rủ bạn khiêng chung, dùng tay kẹp, đẩy${kg <= 48 ? ', hoặc ăn cơm nắm' : ''}.`;
         if (it.held && it.held !== pl.id) return 'Bạn khác đang ôm món này.';
         if (it.fixed) w.unfix(it.id);
@@ -671,6 +676,7 @@ export class Game {
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
     if (this.world.tick % 30 === 23) stepMates(this, 0.5);
     if (this.world.tick % 6 === 4) stepReef(this, DT * 6);
+    if (this.world.tick % 6 === 5) stepWreck(this, DT * 6);
   }
 
   /** Pays an order out; story orders also light lanterns and raise the town. */

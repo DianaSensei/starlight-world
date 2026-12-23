@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { cargoDef } from './cargo';
+import { cargoDef, weightOf } from './cargo';
+import { liftLimit } from './food';
 import { add, clamp, cross, dist, len, lerp, rotate, scale, sub, v3, yawOf, type Vec } from './math';
 import type { Player } from './players';
 import type { World } from './world';
@@ -93,6 +94,11 @@ export function stepCarry(w: World, p: Player, dt: number): void {
     const aim = Math.abs(turn) > SWING ? now + Math.sign(turn) * SWING : yaw;
     const out = Math.abs(turn) > SWING ? 0.9 : 0.78;
     goal = add(me, v3(Math.sin(aim) * out, 0.15 + reach.y * 1.15, Math.cos(aim) * out));
+  }
+  // What the water helps to carry is too much for the hands out of it. A swimmer keeps it below the surface.
+  if (cargoDef(it.kind).wet && weightOf(it) > liftLimit(p)) {
+    if (c.y > -0.1) return w.letGo(p);
+    goal.y = Math.min(goal.y, -0.3);
   }
   const d = sub(goal, c);
   if (len(d) > (w.time - p.since < FETCH ? 5 : p.put ? BED_REACH + 0.5 : SLIP)) {

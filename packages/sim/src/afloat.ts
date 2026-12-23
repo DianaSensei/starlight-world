@@ -20,7 +20,7 @@ export function stepAfloat(w: World, dt: number): void {
     const a = b.angvel();
     const room = d.shape === 'ball' || d.shape === 'cage' ? (4 / 3) * Math.PI * d.r ** 3 : d.shape === 'drum' ? 2 * Math.PI * d.r ** 3 : 8 * d.r ** 3;
     // An open or cracked thing fills up and sinks.
-    const push = d.open || it.broken || it.soaked ? 0 : SEA_KG * room * under;
+    const push = d.open || it.broken || it.soaked ? (d.wet ?? 0) * under : SEA_KG * room * under;
     // Whatever moves through water has to move water, about half of what it takes the place of. Without that a light
     // thing let go of deep down would shoot out of the sea like a rocket.
     const heft = d.kg + push / 2;

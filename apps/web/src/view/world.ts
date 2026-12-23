@@ -29,6 +29,7 @@ import { CritterView } from './critters';
 import { dotAhead, drawAim, drawBelow, drawPings, drawPlaces, layPlaces, type Pinged } from './places';
 import { Pops, ZIP } from './pops';
 import { ReefView } from './reef';
+import { WreckView } from './wreck';
 import { rod, TownView } from './town';
 
 export interface Ghost {
@@ -92,6 +93,7 @@ export class WorldView {
   readonly seasons: Seasons;
   private readonly flames = new FlameView();
   private readonly reef: ReefView;
+  private readonly wreck = new WreckView();
   private readonly star = new StarView();
   private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number }>();
   private readonly spots: LampSpot[] = [];
@@ -106,12 +108,13 @@ export class WorldView {
     this.cover = new Cover(terrain);
     this.shoppers = new Shoppers(terrain);
     this.ambient = new Ambient(terrain);
-    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.endsWith('.spin') || n.startsWith('r_');
+    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp';
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
     this.reef = new ReefView(terrain);
     this.town.still(this.still, () => {
       layPlaces(this.still, terrain);
       this.reef.still(this.still);
+      this.wreck.still(this.still);
     });
     this.seasons = new Seasons(stage, kit, terrain, this.still);
     this.veils = new Veils(stage.scene, stage.air);
@@ -158,6 +161,7 @@ export class WorldView {
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
+    this.wreck.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, seasons.weather.rain < 0.3 && seasons.weather.gale < 0.6, spots, this.wake);
     drawColumn(dyn, eye, time);
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);
@@ -400,6 +404,16 @@ export class WorldView {
           fx.sparks(e.at, 18, 1.6, 7, 1.8, -0.9, 0.06);
           for (let i = 0; i < 20; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.6, e.at.y, e.at.z + (Math.random() - 0.5) * 0.6), 1.2);
           fx.flashes.push({ p: { ...e.at }, k: 1.4 });
+          break;
+        case 'bell':
+          this.wreck.ring(this.time);
+          for (let i = 0; i < 10; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.5, e.at.y, e.at.z + (Math.random() - 0.5) * 0.5), 0.8);
+          break;
+        case 'chest':
+          fx.sparks(e.at, 46, 3.6, 3, 1.3, 5, 0.07);
+          fx.sparks(e.at, 20, 2.4, 6, 1.6, 2, 0.05);
+          fx.puff(e.at, 12, 1.6, 9, 0.14, 0.9);
+          fx.flashes.push({ p: { ...e.at }, k: 1.8 });
           break;
         case 'steam':
           fx.puff(e.at, 16, 1.2, 9, 0.2, 1.4);

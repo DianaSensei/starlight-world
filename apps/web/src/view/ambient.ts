@@ -27,6 +27,15 @@ export const near = (p: number, eye: number, r: number): number => eye + ((((p -
 /** Things flying right past the lens would cover half the picture, so they shrink away there. */
 const clear = (at: Vec, eye: Vec): number => Math.min(1, Math.max(0, Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) - 0.9) / 1.1);
 
+/** A gull that banks `way`, 1 or -1, now gliding and now beating its wings. */
+export function gull(b: Batches, at: Vec, yaw: number, way: number, time: number, i: number, s = 0.9): void {
+  const q = qMul(qYaw(yaw), qAxis(Z, -0.28 * way));
+  const flap = Math.sin(time * 0.6 + i * 2) > 0.1 ? 0.12 : Math.sin(time * 9 + i) * 0.55;
+  b.get('fx_gull').add(at, q, s, s, s);
+  b.get('fx_wing').add(at, qMul(q, qAxis(Z, flap)), s, s, s, 0);
+  b.get('fx_wing').add(at, qMul(q, qMul(qYaw(Math.PI), qAxis(Z, flap))), s, s, -s, 0);
+}
+
 /** Small life in the air: fireflies, petals, butterflies, snow, embers, gulls and the smoke of the volcano. */
 export class Ambient {
   private readonly smokeY: number;
@@ -155,12 +164,7 @@ export class Ambient {
       const a = (time * (0.16 + rnd(i, 2) * 0.05) + i * 2.1) * (group === 1 ? -1 : 1);
       const at = v3(cx + Math.cos(a) * r, 11 + rnd(i, 3) * 9 + Math.sin(time * 0.4 + i) * 1.5, cz + Math.sin(a) * r);
       const way = group === 1 ? -1 : 1;
-      const q = qMul(qYaw(Math.atan2(-Math.sin(a) * way, Math.cos(a) * way)), qAxis(Z, -0.28 * way));
-      const glide = Math.sin(time * 0.6 + i * 2) > 0.1;
-      const flap = glide ? 0.12 : Math.sin(time * 9 + i) * 0.55;
-      b.get('fx_gull').add(at, q, 0.9, 0.9, 0.9);
-      b.get('fx_wing').add(at, qMul(q, qAxis(Z, flap)), 0.9, 0.9, 0.9, 0);
-      b.get('fx_wing').add(at, qMul(q, qMul(qYaw(Math.PI), qAxis(Z, flap))), 0.9, 0.9, -0.9, 0);
+      gull(b, at, Math.atan2(-Math.sin(a) * way, Math.cos(a) * way), way, time, i);
     }
   }
 

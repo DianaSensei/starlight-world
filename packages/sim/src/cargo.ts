@@ -47,6 +47,8 @@ export interface CargoDef {
   fragile?: number;
   /** Lets water in, so it sinks. */
   open?: boolean;
+  /** Water that its solid parts push away all the same, kg: it weighs that much less under water. */
+  wet?: number;
   text: string;
 }
 export const CARGO = {
@@ -60,6 +62,7 @@ export const CARGO = {
   core: { name: 'Lõi đèn', kg: 45, shape: 'cage', r: 0.24, open: true, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
   pack: { name: 'Thùng hàng bán', kg: 12, shape: 'box', r: 0.21, text: 'Đặt sát một quầy hàng là tự xếp lên quầy.' },
   star: { name: 'Sao rơi', kg: 22, shape: 'ball', r: 0.24, t0: 900, c: 24000, ua: 4, open: true, text: 'Nóng bỏng tay. Nhúng nước biển thì nguội nhanh.' },
+  chest: { name: 'Hòm chìm', kg: 45, shape: 'box', r: 0.24, open: true, wet: 25, text: 'Dưới nước nhẹ, lên bờ nặng 45 kg. Để khô ráo là mở được.' },
   snow: { name: 'Quả tuyết', kg: 4, shape: 'ball', r: 0.14, t0: -2, c: 8000, ua: 0, text: 'Lăn trên tuyết thì to dần. Ném trúng thì vỡ tung.' },
   hen: { name: 'Gà béo', kg: 2.5, shape: 'ball', r: 0.17, text: 'Nhát, thích gạo. Ôm nó mà nhảy thì rơi rất chậm.' },
   duck: { name: 'Vịt phao', kg: 2, shape: 'ball', r: 0.17, text: 'Nổi như phao và bơi giỏi.' },
