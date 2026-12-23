@@ -34,6 +34,7 @@ const SETTINGS = 'phodau.settings';
 const SAVE = 'phodau.save';
 const PLANS = 'phodau.plans';
 const BAR = 'phodau.bar';
+const USED = 'phodau.used';
 
 /** Goes up when the levels mean something new, so that old choices are forgotten. */
 const LOOK = 2;
@@ -56,3 +57,9 @@ export const loadPlans = (): Blueprint[] => {
 export const savePlans = (l: Blueprint[]): boolean => write(PLANS, l);
 export const loadBar = (): unknown => read(BAR);
 export const saveBar = (l: unknown): boolean => write(BAR, l);
+/** How often each menu key was pressed, up to the point where its reminder goes away. */
+export const loadUsed = (): Record<string, number> => {
+  const u = read(USED);
+  return u && typeof u === 'object' && !Array.isArray(u) ? Object.fromEntries(Object.entries(u).filter((x): x is [string, number] => typeof x[1] === 'number')) : {};
+};
+export const saveUsed = (u: Record<string, number>): boolean => write(USED, u);

@@ -59,6 +59,10 @@ ${GRASS}
 vec4 nc=wide(texture(surfA,vec3(g.yx*.27+.7,${LAYER.noise}.)));float n3=nc.b;gN=n3;float n4=na.g;
 float cold=sst(66.,40.,length(g-vec2(-104.,-96.))+n3*3.);float hot=sst(64.,42.,length(g-vec2(130.,-74.))+n3*3.);float dry=sst(46.,30.,length(g-vec2(128.,72.))+n3*4.);
 float damp=sst(.55,.12,w.y+n2*.16);
+float wob=(nc.r-.5)*.55+(n3-.5)*.2;
+// Paved places first: where they cover everything, the ground below is not computed at all.
+float flat1=step(2.6,w.y)*step(.8,up);float mk=(1.-sst(25.4,25.55,length(g-vec2(14.,38.))))*flat1;float hm=(1.-sst(-.12,.12,length(g-vec2(-72.,40.))-20.5+wob*.5))*flat1;float hp=(1.-sst(13.4,13.6,length(g-vec2(24.,-62.))+wob*.2))*sst(23.,23.8,w.y);
+if(max(mk,max(hm,hp))<.999){
 ${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}
 float gr=sst(.8,1.75,w.y+n2*.8-.4)*(1.-dry*.93)*(1.-sst(.05,.6,cold))*(1.-sst(.05,.6,hot));
 if(gr>.003){vec3 tn=grass/vec3(.135,.25,.055);mat2 r2=mat2(.8,.6,-.6,.8);float sw=sst(.35,.65,nb.a*1.2-.2);
@@ -72,16 +76,13 @@ if(cl>.003){vec2 an=abs(N0.xz);float zx=sst(-.12,.12,an.x-an.y);vec3 rk=mix(mix(
 vec2 pz=w.xy;vec2 px=w.zy;
 ${lay('rock', 'cl', 'rk', 0.95, 'pz', 'wx.xy,wy.xy', 'vec3(1.,0.,0.)', 'vec3(0.,1.,0.)')}
 if(zx>.01){vec3 c0=gC;vec3 s0=gS;${lay('rock', 'cl', 'rk', 0.95, 'px', 'wx.zy,wy.zy', 'vec3(0.,0.,1.)', 'vec3(0.,1.,0.)')}gC=mix(c0,gC,zx);gS=mix(s0,gS,zx);}}
-float wob=(nc.r-.5)*.55+(n3-.5)*.2;
 float road=(1.-sst(1.7,2.35,abs(g.x-22.-2.*sin(g.y*.08))+wob*.7))*sst(-62.,-58.,g.y)*sst(15.,12.,g.y);
 road=max(road,(1.-sst(1.6,2.25,abs(g.y-40.)+wob*.7))*sst(-54.,-51.,g.x)*(1.-sst(-10.,-8.,g.x)));
 road*=sst(2.4,2.9,w.y);${lay('dirt', 'road', 'vec3(1.06,1.02,.98)', 0.75)}
-if(w.y>2.6&&up>.8){float mk=1.-sst(25.4,25.55,length(g-vec2(14.,38.)));
+}
 if(mk>.004){vec2 d=g-vec2(14.,38.);vec4 s=rings(d);float k=floor(length(d)/1.15);vec3 col=vec3(.52,.455,.40);col=mix(col,vec3(.46,.25,.19),step(abs(k-21.),.1)+step(abs(k-7.),.1));col=mix(col,vec3(.25,.36,.37),step(abs(k-14.),.1)*step(.5,fract(s.y*7.))+step(abs(k-3.),.1));
 pave(s,mk,g,gx,gy,col,vec3(.13,.115,.095),.02);}
-float hm=1.-sst(-.12,.12,length(g-vec2(-72.,40.))-20.5+wob*.5);
-if(hm>.004){vec4 s=slabs(g);float moss=sst(.52,.72,nb.b+.12*n3);pave(s,hm,g,gx,gy,mix(vec3(.50,.43,.34),vec3(.47,.385,.30),n1),mix(vec3(.17,.15,.10),vec3(.10,.17,.05),moss),.024);}}
-float hp=1.-sst(13.4,13.6,length(g-vec2(24.,-62.))+wob*.2);hp*=sst(23.,23.8,w.y);
+if(hm>.004){vec4 s=slabs(g);float moss=sst(.52,.72,nb.b+.12*n3);pave(s,hm,g,gx,gy,mix(vec3(.50,.43,.34),vec3(.47,.385,.30),n1),mix(vec3(.17,.15,.10),vec3(.10,.17,.05),moss),.024);}
 if(hp>.004)pave(rings(g-vec2(24.,-62.)),hp,g,gx,gy,vec3(.50,.46,.42),vec3(.13,.13,.11),.02);
 gC*=.88+.24*n4;gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp);
 gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));

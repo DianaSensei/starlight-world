@@ -7,6 +7,7 @@ import type { Lawn } from '../gfx/lawn';
 import type { LampSpot } from '../gfx/air';
 import type { Stage } from '../gfx/stage';
 import { Batches } from './batches';
+import { Ambient } from './ambient';
 import { drawBean } from './beans';
 import { Cover } from './cover';
 import { Fx } from './fx';
@@ -47,6 +48,7 @@ export class WorldView {
   private readonly dyn: Batches;
   private readonly ghost: Batches;
   private readonly town = new TownView();
+  private readonly ambient: Ambient;
   private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number }>();
   private readonly spots: LampSpot[] = [];
   private readonly cover: Cover;
@@ -56,7 +58,8 @@ export class WorldView {
   constructor(private readonly stage: Stage, kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null) {
     this.cover = new Cover(terrain);
     this.shoppers = new Shoppers(terrain);
-    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n === 't_lantern' || n.endsWith('.spin');
+    this.ambient = new Ambient(terrain);
+    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.endsWith('.spin');
     const still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, (n) => n.startsWith('fx_'));
     this.town.still(still);
     this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, small);
@@ -80,6 +83,7 @@ export class WorldView {
     this.ghost.begin();
     this.machines.draw(m, dyn, fx, dt, time, spots);
     this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, spots);
+    this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state);
     this.drawNodes(m, dt, time);
     this.drawItems(m, dt, time);
     this.drawPlayers(m, dt, time, marks.hideMe);
@@ -100,6 +104,7 @@ export class WorldView {
     this.ghost.end();
     for (const f of fx.flashes) spots.push({ x: f.p.x, y: f.p.y, z: f.p.z, k: f.k * 2, r: 16 });
     stage.lamps(spots);
+    stage.drawSmoke();
   }
   /** Lights near the camera, for reflections on water. */
   nearLights(eye: Vec): LampSpot[] {

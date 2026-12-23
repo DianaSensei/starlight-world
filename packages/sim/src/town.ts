@@ -1,6 +1,6 @@
 import { rawHeight, SKY } from './terrain';
 
-export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal';
+export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango';
 export interface Building {
   kind: BuildingKind;
   pad: string;
@@ -17,8 +17,9 @@ export interface Building {
 
 const HALF: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
   house: [2.4, 2, 2], stall: [1.5, 0.55, 0.8], board: [1, 1.1, 0.15], shrine: [2, 0.25, 2], hut: [1.9, 1.6, 1.7], igloo: [1.8, 1.2, 1.8], smithy: [2.2, 1.8, 1.8], greatlamp: [1.6, 0.6, 1.6], post: [0.14, 1.8, 0.14], crates: [0.8, 0.5, 0.6], portal: [0.3, 1.6, 0.3], bench: [0.9, 0.25, 0.3],
+  banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1],
 };
-const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post']);
+const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro']);
 const list: Building[] = [];
 const put = (kind: BuildingKind, pad: string, y: number, x: number, z: number, yaw = 0, paint = 0): void => {
   list.push({ kind, pad, x, z, y, yaw, paint, half: HALF[kind], round: ROUND.has(kind) });
@@ -77,6 +78,33 @@ for (const z of [6, -6, -18, -30, -42]) {
   const x = 22 + 2 * Math.sin(z * 0.08) + 3.3;
   put('post', 'road', rawHeight(x, z) - 0.05, x, z, Math.PI, 3);
 }
+
+// Dressing: things that make the town look lived in. Kept clear of roads, quays, depots, delivery places
+// and of the open floor east of the banyan, where vans for the hill are built.
+const around = (pad: string, y: number, cx: number, cz: number, r: number, deg: number, kind: BuildingKind, paint = 0, turn = 0): void => {
+  const a = (deg * Math.PI) / 180;
+  put(kind, pad, y, cx + Math.sin(a) * r, cz + Math.cos(a) * r, a + turn, paint);
+};
+put('banyan', 'market', 3, 14, 38, 0, 0);
+put('trunk', 'market', 3, 14.1, 38, 0, 0);
+[[30, 9.4, 2], [166, 8.8, 8], [200, 8.8, 3], [236, 9.4, 7]].forEach(([d, r, c]) => around('market', 3, 14, 38, r, d, 'table', c));
+[[46, 1], [134, 6], [222, 7], [316, 8]].forEach(([d, c]) => around('market', 3, 14, 38, 22.6, d, 'cart', c, Math.PI));
+[14, 46, 134, 178, 194, 222, 252, 288, 316, 346].forEach((d, i) => around('market', 3, 14, 38, 26.6, d, 'blossom', [8, 9, 8, 6, 8, 9, 8, 8, 6, 8][i], i));
+[21, 71, 109, 141, 217, 245, 291, 341].forEach((d) => around('market', 3, 14, 38, 23.4, d, 'planter', 0, Math.PI));
+for (const [x, z, c] of [[-17.5, 36.2, 1], [-17.5, 43.8, 3], [18.2, 15.4, 2], [26.6, 15.6, 8]] as const) put('banner', 'market', 3, x, z, 0.3, c);
+for (const [x, z] of [[4.6, 57.6], [5.3, 57.2], [24.8, 57], [33.4, 47.4]]) put('barrel', 'market', 3, x, z, x, 0);
+put('dango', 'market', 3, -5.4, 48.6, 2.2, 0);
+for (let d = 118; d <= 232; d += 5.2) if (Math.abs(d - 180) > 7) around('home', 3, -72, 40, 22.4, d, 'fence');
+[126, 148, 205, 226].forEach((d, i) => around('home', 3, -72, 40, 20.9, d, 'blossom', [6, 8, 8, 6][i], i));
+for (const [x, z] of [[-87.4, 20.3], [-88, 21], [-92.2, 30.4]]) put('barrel', 'home', 3, x, z, z, 0);
+for (const [x, z, y] of [[-63.4, 20.6, -0.4], [-68.6, 19.6, -0.1]]) put('planter', 'home', 3, x, z, y, 0);
+for (const [z, c] of [[36.6, 6], [43.4, 3]] as const) put('banner', 'home', 3, -43.4, z, 0.3, c);
+for (const x of [-37, -31, -26]) for (const z of [37.2, 42.8]) put('toro', 'road', rawHeight(x, z) - 0.05, x, z, 0, 0);
+for (const [x, z, c] of [[14.5, -68, 8], [34.5, -70.5, 9], [35.5, -59, 8]] as const) put('blossom', 'hill', 24, x, z, x, c);
+for (const [x, z] of [[21, -65.2], [27, -65.2]]) put('toro', 'hill', 24, x, z, 0, 0);
+for (const [x, z] of [[129.4, 61.6], [130.1, 61.2], [138.6, 79]]) put('barrel', 'village', 2, x, z, x, 0);
+for (const [x, z, c] of [[118.5, 66, 2], [119, 78.4, 7]] as const) put('banner', 'village', 2, x, z, 0.3, c);
+put('table', 'village', 2, 127.6, 78.6, 0, 2);
 export const BUILDINGS: readonly Building[] = list;
 
 /** Townsfolk who hand out the story orders. */

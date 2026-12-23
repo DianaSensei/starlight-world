@@ -779,67 +779,86 @@ def c_core(s):
 
 
 # ------------------------------------------------------------- characters
+def bean(u):
+    """Radius of the body at height u of 0..1: a plump bean, wider below, with soft folds of paper."""
+    r = (1 - abs(2 * u - 1) ** 2.5) ** (1 / 2.15)
+    fold = abs(math.sin(u * PI * 7))
+    return .272 * r * (1.045 - .1 * u) * (.984 + .016 * min(1, fold * 2.2))
+
+
 @model
 def b_body(s):
-    prof = [(0, -.31), (.13, -.3), (.215, -.24), (.255, -.14), (.27, 0), (.268, .12), (.245, .24), (.195, .34), (.11, .41), (0, .43)]
-    s.lathe((0, 0, 0), prof, 'paper', 28, .028)
-    for y, r in ((-.24, .216), (-.02, .27), (.2, .254)):
-        s.torus((0, y, 0), r - .004, .008, 'cream', 'y', 28, 5)
-    s.cyl((0, -.3, 0), .13, .04, 'wood2', 'y', 18, .01)
+    s.lathe((0, 0, 0), [(bean(i / 42) if 0 < i < 42 else 0, -.32 + .75 * i / 42) for i in range(43)], 'paper', 44)
+    s.torus((0, -.285, 0), .118, .017, 'wood2', 'y', 32, 8)
+    s.torus((0, .405, 0), .085, .014, 'wood2', 'y', 28, 8)
 
 
 @model
 def b_face(s):
+    s.ball((0, .1, .172), .172, 'skin', (1, .84, .7), 30)
     for x in (-1, 1):
-        s.ball((x * .085, .13, .235), .042, 'eye', (.8, 1.25, .5), 14)
-        s.ball((x * .073, .15, .258), .013, 'white', seg=8)
-        s.ball((x * .15, .06, .205), .032, 'pink', (1, .6, .4), 10)
-    s.torus((0, .072, .247), .03, .008, 'eye', 'z', 16, 5, .5, (0, 0, PI))
+        s.ball((x * .068, .118, .274), .039, 'eye', (.82, 1.34, .5), 20)
+        s.ball((x * .068 - .012, .143, .289), .0135, 'white', (1, 1.1, .6), 10)
+        s.ball((x * .068 + .012, .097, .289), .007, 'white', (1, 1, .6), 8)
+        s.ball((x * .122, .052, .246), .026, 'pink', (1.15, .7, .45), 14)
+    s.torus((0, .066, .29), .021, .0062, 'eye', 'z', 20, 6, .5, (0, 0, PI))
 
 
 @model
 def b_foot(s):
-    s.ball((0, 0, .025), .085, 'wood2', (.85, .6, 1.25), 14)
+    s.ball((0, .012, .02), .088, 'wood2', (.86, .66, 1.22), 20)
+    s.ball((0, -.018, .024), .093, 'dark', (.88, .32, 1.22), 18)
+    s.torus((0, .05, -.02), .047, .015, 'cream', 'y', 18, 7)
 
 
 @model
 def b_hand(s):
-    s.ball((0, 0, 0), .06, 'cream', seg=12)
+    s.ball((0, 0, 0), .062, 'skin', (1, 1.05, 1), 18)
+    s.torus((0, -.03, 0), .043, .014, 'cloth', 'y', 18, 7)
 
 
 @model
 def h_cap(s):
-    s.cyl((0, .4, 0), .12, .05, 'wood2', 'y', 18, .012)
-    s.torus((0, .45, 0), .03, .009, 'brass', 'z', 14, 6)
+    s.lathe((0, .3, 0), [(.206, 0), (.204, .05), (.17, .12), (.09, .165), (0, .175)], 'wood2', 32)
+    s.torus((0, .312, 0), .204, .017, 'brass', 'y', 32, 7)
+    s.lathe((0, .305, .14), [(0, 0), (.16, 0), (.165, .012), (.15, .022), (0, .024)], 'wood2', 28)
+    s.cyl((0, .478, 0), .022, .03, 'brass', 'y', 14, .006)
+    for x in (-1, 1):
+        s.torus((x * .062, .36, .185), .042, .011, 'brass', 'z', 20, 6, 1, (-.35, 0, 0))
+        s.ball((x * .062, .36, .186), .036, 'glass', (1, 1, .3), 12)
 
 
 @model
 def h_cone(s):
-    s.lathe((0, .3, 0), [(.36, 0), (.35, .02), (.18, .15), (0, .27)], 'thatch', 24, .02)
-    s.lathe((0, .3, 0), [(.35, 0), (0, .2)], 'bamboo2', 24)
+    s.lathe((0, .285, 0), [(.37 - .37 * (i / 9) ** .96, .015 + .262 * i / 9 + (.006 if i % 2 else 0)) for i in range(9)] + [(0, .285)], 'thatch', 40)
+    s.lathe((0, .285, 0), [(.366, .008), (0, .2)], 'bamboo2', 40)
+    s.torus((0, .298, 0), .367, .01, 'bamboo2', 'y', 40, 6)
+    s.torus((0, .29, 0), .2, .012, 'red', 'y', 30, 6)
 
 
 @model
 def h_chef(s):
-    s.cyl((0, .4, 0), .165, .1, 'white', 'y', 20, .015)
-    for i in range(5):
-        a = i / 5 * math.tau
-        s.ball((math.cos(a) * .09, .52, math.sin(a) * .09), .11, 'white', seg=12)
-    s.ball((0, .56, 0), .12, 'white', seg=12)
+    s.lathe((0, .33, 0), [(.178, 0), (.186, .01), (.182, .1), (.175, .115), (0, .12)], 'white', 34)
+    for i in range(7):
+        a = i / 7 * math.tau
+        s.ball((math.cos(a) * .115, .505, math.sin(a) * .115), .105, 'white', (1, .92, 1), 16)
+    s.ball((0, .56, 0), .15, 'white', (1, .75, 1), 18)
+    s.torus((0, .345, 0), .184, .012, 'red', 'y', 34, 6)
 
 
 @model
 def h_wool(s):
-    s.ball((0, .3, 0), .235, 'red', (1, .75, 1), 20)
-    s.torus((0, .27, 0), .225, .04, 'white', 'y', 24, 8)
-    s.ball((0, .5, 0), .06, 'white', seg=10)
+    s.lathe((0, .26, 0), [(.232 * math.cos(i / 10 * PI / 2) ** .8, .235 * math.sin(i / 10 * PI / 2)) for i in range(10)] + [(0, .236)], 'red', 36, .035)
+    s.torus((0, .275, 0), .224, .043, 'white', 'y', 34, 12)
+    s.rock((0, .515, 0), .07, 'white', 1, 1, 2)
 
 
 @model
 def h_band(s):
-    s.torus((0, .27, 0), .232, .028, 'red', 'y', 24, 8)
-    s.box((-.06, .25, -.26), (.05, .15, .02), 'red', .006, (.3, 0, .4))
-    s.box((.05, .24, -.26), (.05, .15, .02), 'red', .006, (.3, 0, -.3))
+    s.torus((0, .285, 0), .222, .024, 'red', 'y', 36, 10)
+    s.ball((0, .285, -.24), .036, 'red', seg=14)
+    s.blade((-.02, .28, -.25), (-.1, .1, -.32), .05, .035, 'red')
+    s.blade((.02, .28, -.25), (.08, .13, -.34), .05, .035, 'red')
 
 
 # -------------------------------------------------------------- resources
@@ -858,13 +877,28 @@ def n_bamboo(s):
             s.frond((x + t * u * 1.4, u * .7, z), a, .3, (.03, .13, .1, .01), 'leaf2' if k % 2 else 'leaf', .5, .45)
 
 
-def tree(s, trunk, crown, crown2, h=1.7, seed=0):
-    s.cyl((0, h / 2, 0), .2, h, trunk, 'y', 12, .02, .14)
-    for i in range(4):
-        a = i * PI / 2 + .4
-        s.box((math.cos(a) * .2, .06, math.sin(a) * .2), (.32, .12, .1), trunk, .04, (0, -a, .25))
-    for i, (x, y, z, r) in enumerate([(0, h + .75, 0, .95), (.6, h + .35, .2, .65), (-.55, h + .4, .35, .62), (.05, h + .3, -.65, .66), (-.2, h + 1.35, .1, .6)]):
-        s.rock((x, y, z), r, crown if i % 2 else crown2, seed + i * 1.7, .82, 3)
+def crown(s, blobs, a, b, seed=0):
+    """Leafy balls that overlap, light ones on top."""
+    for i, (x, y, z, r) in enumerate(blobs):
+        s.rock((x, y, z), r, a if i % 2 else b, seed + i * 1.7, .84, 3)
+
+
+def trunk(s, h, r, surf, lean=0, roots=5):
+    n = 5
+    for i in range(n):
+        u, v = i / n, (i + 1) / n
+        s.rod((lean * u * u, u * h, 0), (lean * v * v, v * h + .03, 0), r * (1 - .38 * u), surf, 14)
+    for i in range(roots):
+        a = i / roots * math.tau + .4
+        s.rod((math.cos(a) * r * 2.1, -.04, math.sin(a) * r * 2.1), (math.cos(a) * r * .5, h * .2, math.sin(a) * r * .5), r * .42, surf, 8)
+
+
+def tree(s, bark, crown1, crown2, h=1.7, seed=0):
+    trunk(s, h + .3, .2, bark)
+    for i in range(3):
+        a = i * 2.1 + seed
+        s.rod((0, h * .72, 0), (math.cos(a) * .6, h + .35, math.sin(a) * .6), .07, bark, 8)
+    crown(s, [(0, h + .62, 0, .92), (.68, h + .42, .2, .62), (-.6, h + .45, .38, .6), (.1, h + .35, -.7, .62), (.35, h + .4, .68, .5), (-.55, h + .55, -.42, .52), (-.12, h + 1.22, .08, .66), (.42, h + 1.02, -.3, .46), (-.45, h + 1.0, .3, .42)], crown1, crown2, seed)
 
 
 @model
@@ -998,53 +1032,99 @@ def n_ice(s):
 
 # ------------------------------------------------------------------- town
 def roof(s, w, d, y, h, surf, over=.35):
+    """Curved tiles in rows, a heavy ridge and corners that turn up."""
     a = math.atan2(h, d / 2)
     l = math.hypot(h, d / 2) + over
+    n = max(4, int((w + over * 2) / .24))
     for z in (-1, 1):
-        s.box((0, y + h / 2 - over * .25, z * (d / 4 + over * .4)), (w + over * 2, .12, l), surf, .03, (z * a, 0, 0))
-        for i in range(int((w + over * 2) / .3)):
-            x = -(w / 2 + over) + .15 + i * .3
-            s.box((x, y + h / 2 - over * .25 + .07, z * (d / 4 + over * .4)), (.07, .07, l), surf, .025, (z * a, 0, 0))
-    s.box((0, y + h + .06, 0), (w + over * 2 + .1, .16, .2), 'wood2', .04)
+        cy, cz = y + h / 2 - over * .25, z * (d / 4 + over * .4)
+        s.box((0, cy, cz), (w + over * 2, .1, l), surf, .03, (z * a, 0, 0))
+        dy, dz = math.sin(a) * l / 2, math.cos(a) * l / 2
+        for i in range(n + 1):
+            x = (w + over * 2) * (i / n - .5)
+            s.rod((x, cy + .07 - dy, cz + z * dz), (x, cy + .07 + dy, cz - z * dz), .052, surf, 8)
+            s.cyl((x, cy + .07 - dy, cz + z * (dz + .01)), .066, .04, 'brass' if i % 4 == 0 else surf, 'z', 12, .008)
+        s.box((0, cy - dy - .04, cz + z * (dz - .06)), (w + over * 2 - .1, .1, .07), 'wood2', .02)
+    s.cyl((0, y + h + .1, 0), .13, w + over * 2 + .05, surf, 'x', 14, .03)
+    s.cyl((0, y + h + .25, 0), .06, w + over * 2 - .3, surf, 'x', 10, .02)
     for x in (-1, 1):
-        s.box((x * (w / 2 + over), y + h + .2, 0), (.14, .3, .16), 'red', .04, (0, 0, -x * .5))
+        s.rod((x * (w / 2 + over - .1), y + h + .18, 0), (x * (w / 2 + over + .22), y + h + .46, 0), .07, 'red', 10)
+        s.ball((x * (w / 2 + over + .23), y + h + .48, 0), .085, 'brass', seg=12)
+
+
+def flowers(s, x, y, z, n, w, kinds=('pink', 'yellow', 'foam')):
+    for i in range(n):
+        px = x + (i / max(1, n - 1) - .5) * w
+        s.rock((px, y, z), .085, 'leaf2' if i % 2 else 'leaf', i, .9, 2)
+        s.ball((px + .02, y + .08, z + .03), .042, kinds[i % len(kinds)], (1, .8, 1), 9)
 
 
 @model
 def t_house(s):
     s.box((0, .12, 0), (4.9, .24, 4.1), 'stone2', .05)
-    s.box((0, 1.4, 0), (4.4, 2.5, 3.6), 'cream', .05)
+    s.box((0, 1.4, 0), (4.4, 2.5, 3.6), 'plaster', .05)
+    s.box((0, .52, 0), (4.46, .62, 3.66), 'brick', .04)
     for x in (-2.2, -.75, .75, 2.2):
         for z in (-1.8, 1.8):
-            s.box((x, 1.4, z), (.16, 2.5, .16), 'wood2', .025)
+            s.box((x, 1.4, z), (.17, 2.5, .17), 'wood2', .025)
     for z in (-1, 1):
-        s.box((0, 2.6, z * 1.82), (4.6, .16, .14), 'wood2', .025)
-        s.box((0, .5, z * 1.82), (4.6, .12, .12), 'wood2', .025)
-    s.box((0, 1.1, 1.83), (1.2, 1.9, .1), 'wood', .02)
+        s.box((0, 2.6, z * 1.82), (4.7, .17, .15), 'wood2', .025)
+        s.box((0, .86, z * 1.84), (4.6, .1, .12), 'wood2', .025)
+    s.box((0, 1.15, 1.84), (1.24, 1.95, .1), 'wood2', .025)
+    for x in (-.29, .29):
+        s.box((x, 1.12, 1.9), (.52, 1.78, .06), 'wood', .02)
+        s.torus((x * .35, 1.1, 1.94), .045, .012, 'brass', 'z', 16, 6)
+    s.box((0, .2, 2.2), (1.5, .16, .5), 'stone', .04)
     for x in (-1.48, 1.48):
-        s.box((x, 1.55, 1.82), (.9, .9, .08), 'glow', .02)
-        for k in (-.3, 0, .3):
-            s.box((x + k, 1.55, 1.87), (.04, .9, .03), 'wood2', .006)
-        s.box((x, 1.55, 1.87), (.9, .04, .03), 'wood2', .006)
+        s.box((x, 1.62, 1.82), (.94, .9, .08), 'glow', .02)
+        s.box((x, 1.12, 1.92), (1.1, .07, .2), 'wood2', .02)
+        s.box((x, 1.02, 2.0), (1.0, .17, .22), 'wood', .02)
+        flowers(s, x, 1.16, 2.0, 5, .8)
+        for k in (-.47, -.16, .16, .47):
+            s.box((x + k, 1.62, 1.88), (.045, .96, .04), 'wood2', .008)
+        for k in (-.46, 0, .46):
+            s.box((x, 1.62 + k, 1.88), (.98, .045, .04), 'wood2', .008)
+    s.box((0, 2.32, 2.25), (1.7, .08, .9), 'tile', .03, (.28, 0, 0))
+    for x in (-.7, .7):
+        s.rod((x, 1.9, 1.86), (x, 2.2, 2.55), .035, 'wood2', 8)
+    s.box((1.35, 3.75, -.7), (.42, 1.5, .42), 'brick', .04)
+    s.box((1.35, 4.5, -.7), (.54, .12, .54), 'stone2', .03)
     roof(s, 4.6, 3.8, 2.65, 1.3, 'tile', .45)
 
 
 @model
 def t_stall(s):
-    s.box((0, .5, 0), (2.9, 1.0, 1.4), 'wood', .04)
-    s.box((0, 1.04, .05), (3.1, .1, 1.7), 'wood2', .03)
-    s.box((0, .52, .72), (2.7, .75, .05), 'paint', .02)
+    s.box((0, .07, 0), (3.1, .14, 1.7), 'wood2', .03)
+    s.box((0, .55, 0), (2.9, .9, 1.35), 'wood', .04)
+    for i in range(7):
+        s.box((-1.26 + i * .42, .55, .69), (.38, .78, .05), 'paint', .02)
+    for y in (.17, .93):
+        s.box((0, y, .71), (2.95, .07, .07), 'wood2', .015)
+    s.box((0, 1.04, .05), (3.15, .09, 1.75), 'wood2', .03)
     for x in (-1.4, 1.4):
         for z in (-.75, .75):
-            s.cyl((x, 1.45, z), .05, 2.9, 'bamboo', 'y', 10, .01)
-    for i in range(8):
-        x = -1.4 + i * .4
-        s.box((x, 2.95, .1), (.4, .06, 2.2), 'cloth' if i % 2 else 'white', .02, (.16, 0, 0))
-        s.cyl((x, 2.72, 1.19), .2, .05, 'cloth' if i % 2 else 'white', 'z', 16, .01)
-    for x, k in ((-.95, 'melon'), (-.3, 'foam'), (.35, 'pink'), (1.0, 'leaf2')):
-        s.box((x, 1.16, .15), (.5, .16, .5), 'thatch', .02)
-        for i in range(5):
-            s.ball((x - .13 + (i % 3) * .13, 1.27, .03 + (i // 3) * .2), .085, k, seg=9)
+            s.cyl((x, 1.5, z), .055, 3.0, 'bamboo', 'y', 12, .012)
+            for y in (.6, 1.4, 2.2):
+                s.torus((x, y, z), .055, .012, 'bamboo2', 'y', 12, 5)
+    for z in (-.75, .75):
+        s.cyl((0, 2.86, z), .04, 3.1, 'bamboo', 'x', 10, .01)
+    n = 9
+    for i in range(n):
+        x = (i - (n - 1) / 2) * .36
+        c = 'cloth' if i % 2 == 0 else 'white'
+        for k in range(4):
+            z0, z1 = -1.05 + k * .6, -1.05 + (k + 1) * .6
+            y0, y1 = 3.3 - .085 * k * k * .7, 3.3 - .085 * (k + 1) ** 2 * .7
+            s.box((x, (y0 + y1) / 2, (z0 + z1) / 2), (.362, .035, math.hypot(.6, y1 - y0) + .02), c, .008, (math.atan2(y0 - y1, .6), 0, 0))
+        s.cyl((x, 2.32, 1.36), .18, .03, c, 'z', 20, .008)
+        s.box((x, 2.4, 1.36), (.36, .16, .03), c, .006)
+    s.box((0, 1.62, -.72), (2.7, .05, .3), 'wood2', .01)
+    for i in range(6):
+        s.lathe((-1.05 + i * .42, 1.65, -.72), [(0, 0), (.07, 0), (.085, .08), (.04, .17), (.045, .24), (0, .24)], ('cyan', 'copper', 'cream')[i % 3], 14)
+    for x, k in ((-1.0, 'melon'), (-.35, 'foam'), (.3, 'pink'), (.95, 'yellow')):
+        s.box((x, 1.16, .3), (.56, .15, .6), 'wood', .02, (.12, 0, 0))
+        for i in range(8):
+            s.ball((x - .18 + (i % 4) * .12, 1.27 - (i // 4) * .03, .2 + (i // 4) * .2), .078, k, (1, .92, 1), 12)
 
 
 @model
@@ -1145,19 +1225,52 @@ def t_greatlamp__paper(s):
 
 @model
 def t_post(s):
-    s.cyl((0, .1, 0), .24, .2, 'stone2', 'y', 14, .03)
-    s.cyl((0, 1.75, 0), .075, 3.4, 'wood2', 'y', 12, .015)
-    s.box((.35, 3.3, 0), (.9, .09, .09), 'wood2', .02)
-    s.rod((.7, 3.28, 0), (.7, 3.05, 0), .01, 'dark')
+    s.lathe((0, 0, 0), [(.27, 0), (.27, .08), (.2, .13), (.19, .24), (.12, .3), (0, .3)], 'stone', 20)
+    s.cyl((0, 1.8, 0), .075, 3.3, 'wood2', 'y', 16, .015, .06)
+    for y in (.42, 3.0):
+        s.torus((0, y, 0), .075, .018, 'brass', 'y', 18, 6)
+    s.rod((-.12, 3.36, 0), (.8, 3.36, 0), .042, 'wood2', 10)
+    s.rod((0, 2.95, 0), (.4, 3.34, 0), .03, 'wood2', 8)
+    s.lathe((0, 3.42, 0), [(.16, 0), (.15, .03), (.05, .12), (0, .2)], 'tile2', 16)
+    s.rod((.7, 3.34, 0), (.7, 3.05, 0), .01, 'dark')
+
+
+def lantern(s, prof, lobes):
+    """Paper stretched over bamboo rings: the outline swells between them."""
+    top, bottom = prof(1)[1], prof(0)[1]
+    n = lobes * 3
+    pts = []
+    for i in range(n + 1):
+        r, y = prof(i / n)
+        pts.append((r * (.945 + .055 * abs(math.sin(i / 3 * PI)) ** .7), y))
+    s.lathe((0, 0, 0), pts, 'paper', 26)
+    for y, d in ((bottom, -1), (top, 1)):
+        r = prof(0 if d < 0 else 1)[0]
+        s.cyl((0, y, 0), r + .02, .045, 'wood2', 'y', 18, 0)
+        s.torus((0, y + d * .012, 0), r + .02, .01, 'brass', 'y', 18, 4)
+    s.rod((0, bottom - .02, 0), (0, bottom - .14, 0), .009, 'red')
+    s.ball((0, bottom - .15, 0), .028, 'brass', seg=8)
+    s.lathe((0, bottom - .36, 0), [(0, 0), (.036, .005), (.03, .12), (.016, .19), (0, .2)], 'red', 8, .2)
 
 
 @model
 def t_lantern(s):
-    s.lathe((0, 0, 0), [(.1, -.3), (.24, -.24), (.33, -.1), (.35, 0), (.33, .1), (.24, .24), (.1, .3)], 'paper', 26, .05)
-    for y in (-.31, .31):
-        s.cyl((0, y, 0), .11, .05, 'wood2', 'y', 16, .01)
-    s.rod((0, -.33, 0), (0, -.55, 0), .012, 'red')
-    s.cyl((0, -.6, 0), .035, .14, 'red', 'y', 10, .01, .05)
+    lantern(s, lambda u: (.09 + .265 * math.sin(max(.0, min(1, u)) * PI) ** .62, (u - .5) * .6), 7)
+
+
+@model
+def t_lantern2(s):
+    lantern(s, lambda u: (.05 + .31 * math.sin(u ** .62 * PI) ** .8 + .06 * u, (u - .5) * .74), 8)
+
+
+@model
+def t_lantern3(s):
+    lantern(s, lambda u: (.11 + .115 * math.sin(max(.0, min(1, u)) * PI) ** .3, (u - .5) * .86), 9)
+
+
+@model
+def t_lantern4(s):
+    lantern(s, lambda u: (.08 + .3 * (1 - abs(2 * u - 1)) ** .9, (u - .5) * .66), 6)
 
 
 @model
@@ -1186,6 +1299,158 @@ def t_portal(s):
     s.box((0, .06, 0), (3.6, .12, 1.4), 'dark', .03)
 
 
+@model
+def t_banyan(s):
+    """The old tree in the middle of the night market, with a bench all the way round."""
+    s.lathe((0, 0, 0), [(2.5, 0), (2.5, .42), (2.44, .48), (2.0, .48), (1.98, .36), (0, .34)], 'stone', 48)
+    s.lathe((0, .46, 0), [(2.02, 0), (2.02, .06), (2.56, .06), (2.56, 0)], 'wood', 48)
+    trunk(s, 4.0, .62, 'wood2', .25, 8)
+    for i in range(7):
+        a = i / 7 * math.tau + .2
+        r = 1.9 + (i % 3) * .5
+        s.rod((.15, 2.5 + (i % 2) * .4, 0), (math.cos(a) * r, 4.3 + (i % 3) * .3, math.sin(a) * r), .19, 'wood2', 10)
+        s.rod((math.cos(a) * r, 4.3 + (i % 3) * .3, math.sin(a) * r), (math.cos(a) * (r + 1), 4.8, math.sin(a) * (r + 1)), .1, 'wood2', 8)
+    for i in range(10):
+        a = i * 2.4
+        s.rod((math.cos(a) * 1.5, 4.2, math.sin(a) * 1.5), (math.cos(a) * 1.35, 2.6 + (i % 4) * .3, math.sin(a) * 1.35), .022, 'wood2', 6)
+    blobs = [(0, 5.9, 0, 2.0)]
+    for i in range(8):
+        a = i / 8 * math.tau
+        blobs.append((math.cos(a) * 2.6, 5.0 + (i % 2) * .35, math.sin(a) * 2.6, 1.35 + (i % 3) * .12))
+    for i in range(6):
+        a = i / 6 * math.tau + .5
+        blobs.append((math.cos(a) * 1.5, 6.5 + (i % 2) * .3, math.sin(a) * 1.5, 1.15))
+    for i in range(9):
+        a = i / 9 * math.tau + .3
+        blobs.append((math.cos(a) * 3.6, 4.65 + (i % 3) * .25, math.sin(a) * 3.6, .8))
+    crown(s, blobs, 'leaf', 'leaf2')
+
+
+@model
+def t_fence(s):
+    for x in (-1, 0, 1):
+        s.cyl((x, .42, 0), .055, .95, 'wood2', 'y', 12, .02)
+        s.ball((x, .92, 0), .06, 'wood2', seg=12)
+    for y in (.38, .7):
+        s.rod((-1.02, y, 0), (1.02, y, 0), .032, 'wood', 10)
+
+
+@model
+def t_planter(s):
+    s.box((0, .22, 0), (1.5, .44, .5), 'wood', .03)
+    for y in (.06, .4):
+        s.box((0, y, 0), (1.56, .08, .56), 'wood2', .015)
+    crown(s, [(-.5, .5, 0, .24), (-.1, .56, .04, .27), (.32, .52, -.03, .25), (.6, .48, .05, .2)], 'leaf', 'leaf2')
+    for i in range(10):
+        s.ball((-.6 + i * .135, .68 + .06 * math.sin(i * 2.3), .12 * math.cos(i * 1.9)), .05, ('pink', 'yellow', 'white', 'foam')[i % 4], (1, .75, 1), 10)
+
+
+@model
+def t_barrel(s):
+    s.lathe((0, 0, 0), [(.24, 0), (.29, .16), (.31, .36), (.29, .56), (.24, .72), (.215, .72), (.215, .67), (0, .67)], 'wood', 24)
+    for y, r in ((.12, .283), (.36, .312), (.6, .283)):
+        s.torus((0, y, 0), r, .014, 'iron2', 'y', 24, 6)
+
+
+@model
+def t_banner(s):
+    s.lathe((0, 0, 0), [(.2, 0), (.2, .1), (.12, .18), (0, .18)], 'stone2', 16)
+    s.cyl((0, 1.9, 0), .04, 3.7, 'bamboo', 'y', 12, .01)
+    s.ball((0, 3.8, 0), .07, 'brass', seg=12)
+    s.rod((0, 3.55, 0), (.72, 3.55, 0), .024, 'bamboo2', 8)
+    for i in range(6):
+        s.box((.38, 3.32 - i * .42, .02 * math.sin(i * 1.3)), (.6, .43, .02), 'cloth', .006, (.05 * math.cos(i * 1.3), 0, 0))
+    s.cyl((.38, 2.95, .03), .17, .02, 'cream', 'z', 24, .004)
+    s.ball((.38, 2.95, .045), .1, 'foam', (.75, 1, .2), 14)
+
+
+@model
+def t_table(s):
+    s.cyl((0, .4, 0), .06, .75, 'wood2', 'y', 12, .01)
+    s.cyl((0, .8, 0), .62, .07, 'wood', 'y', 32, .02)
+    s.cyl((0, .03, 0), .3, .06, 'stone2', 'y', 20, .02)
+    s.cyl((0, 1.6, 0), .03, 1.6, 'bamboo', 'y', 10, .005)
+    for i in range(12):
+        a0, a1 = i / 12 * math.tau, (i + 1) / 12 * math.tau
+        m = (a0 + a1) / 2
+        s.box((math.cos(m) * .62, 2.3, math.sin(m) * .62), (1.2, .03, .66), 'cloth' if i % 2 else 'white', .006, (0, -m, -.27))
+    s.ball((0, 2.52, 0), .05, 'brass', seg=10)
+    for i in range(3):
+        a = i / 3 * math.tau + .5
+        s.cyl((math.cos(a) * 1.0, .24, math.sin(a) * 1.0), .19, .46, 'wood', 'y', 18, .03, .16)
+        s.cyl((math.cos(a) * 1.0, .49, math.sin(a) * 1.0), .19, .06, 'red', 'y', 18, .02)
+    for x, z, c in ((.25, .1, 'cream'), (-.2, .22, 'cyan'), (.02, -.28, 'copper')):
+        s.lathe((x, .84, z), [(0, 0), (.05, 0), (.075, .07), (.068, .07), (0, .02)], c, 14)
+
+
+@model
+def t_cart(s):
+    s.box((0, .78, 0), (1.9, .7, 1.0), 'wood', .04)
+    s.box((0, 1.16, 0), (2.05, .07, 1.15), 'wood2', .02)
+    s.box((0, .78, .51), (1.7, .5, .04), 'paint', .02)
+    for z in (-.58, .58):
+        s.torus((.45, .42, z), .36, .045, 'wood2', 'z', 28, 8)
+        s.cyl((.45, .42, z), .07, .1, 'iron2', 'z', 14, .01)
+        for i in range(6):
+            a = i / 6 * PI
+            s.rod((.45 - math.cos(a) * .35, .42 - math.sin(a) * .35, z), (.45 + math.cos(a) * .35, .42 + math.sin(a) * .35, z), .02, 'wood', 6)
+    s.rod((-.95, .9, .35), (-1.6, 1.0, .35), .035, 'wood2')
+    s.rod((-.95, .9, -.35), (-1.6, 1.0, -.35), .035, 'wood2')
+    s.box((-.75, .3, 0), (.09, .6, .7), 'wood2', .02)
+    for x in (-.85, .85):
+        for z in (-.45, .45):
+            s.cyl((x, 1.75, z), .03, 1.2, 'bamboo', 'y', 10, .005)
+    for i in range(6):
+        s.box((-.8 + i * .32, 2.42, 0), (.322, .04, 1.4), 'cloth' if i % 2 else 'white', .008)
+        for z in (-1, 1):
+            s.cyl((-.8 + i * .32, 2.34, z * .7), .16, .03, 'cloth' if i % 2 else 'white', 'z', 18, .006)
+    for x in (-.45, .3):
+        s.lathe((x, 1.19, 0), [(0, 0), (.24, 0), (.27, .1), (.27, .34), (.25, .36), (.24, .3), (0, .3)], 'copper', 24)
+        s.torus((x, 1.53, 0), .265, .016, 'brass', 'y', 24, 6)
+    for i in range(4):
+        s.lathe((.78, 1.2 + i * .045, .3), [(0, 0), (.06, 0), (.1, .06), (0, .02)], 'cream', 14)
+
+
+@model
+def t_boat(s):
+    for side in (-1, 1):
+        for k, (y, w) in enumerate(((.06, .3), (.2, .44), (.34, .53))):
+            for i in range(6):
+                u0, u1 = i / 6 * 2 - 1, (i + 1) / 6 * 2 - 1
+                x0, x1 = side * w * (1 - abs(u0) ** 2.6), side * w * (1 - abs(u1) ** 2.6)
+                rise0, rise1 = .3 * abs(u0) ** 3, .3 * abs(u1) ** 3
+                s.rod((x0, y + rise0, u0 * 1.7), (x1, y + rise1, u1 * 1.7), .085, 'paint' if k == 2 else 'wood', 6)
+    s.box((0, .06, 0), (.55, .08, 2.5), 'wood2', .02)
+    for z in (-.7, .2, .9):
+        s.box((0, .34, z), (.9, .05, .26), 'wood', .012)
+    s.rod((.5, .5, -.2), (1.1, .1, .5), .025, 'bamboo')
+    s.lathe((0, .5, 1.62), [(0, .2), (.06, .2), (.1, .3), (.06, .42), (0, .42)], 'glow', 14)
+
+
+@model
+def t_toro(s):
+    """A small stone lantern beside a path."""
+    s.lathe((0, 0, 0), [(.26, 0), (.26, .1), (.13, .2), (.11, .62), (.2, .72), (.24, .74), (.24, .8), (0, .8)], 'stone', 6)
+    s.lathe((0, .8, 0), [(.15, 0), (.17, .14), (.15, .28), (0, .28)], 'glow', 6)
+    for i in range(6):
+        a = i / 6 * math.tau
+        s.box((math.cos(a) * .165, .94, math.sin(a) * .165), (.045, .3, .045), 'stone2', .008, (0, -a, 0))
+    s.lathe((0, 1.08, 0), [(.34, 0), (.33, .05), (.12, .2), (.06, .24), (.07, .3), (0, .36)], 'stone', 6)
+
+
+@model
+def t_dango(s):
+    """A sign with a tasty picture: three sweet balls on a stick."""
+    s.cyl((0, .9, 0), .05, 1.8, 'wood2', 'y', 12, .01)
+    s.cyl((0, .05, 0), .22, .1, 'stone2', 'y', 18, .02)
+    s.box((0, 1.75, 0), (.9, 1.1, .1), 'wood', .03)
+    s.box((0, 1.75, .055), (.76, .96, .02), 'cream', .01)
+    s.rod((0, 1.3, .09), (0, 2.15, .09), .016, 'bamboo2')
+    for y, c in ((1.55, 'leaf2'), (1.77, 'white'), (1.99, 'pink')):
+        s.ball((0, y, .1), .115, c, (1, .95, .6), 18)
+    s.box((0, 2.36, 0), (1.1, .08, .3), 'tile2', .02)
+
+
 # ----------------------------------------------------------------- plants
 @model
 def p_grass(s):
@@ -1209,16 +1474,26 @@ def p_flower(s):
 
 @model
 def p_bush(s):
-    for i, (x, y, z, r) in enumerate([(0, .3, 0, .42), (.35, .2, .1, .3), (-.3, .2, .15, .32), (.05, .18, -.32, .28)]):
-        s.rock((x, y, z), r, 'leaf' if i % 2 else 'leaf2', i * 2.3, .85, 2)
+    crown(s, [(0, .3, 0, .42), (.37, .22, .1, .3), (-.33, .22, .15, .32), (.05, .2, -.34, .3), (.12, .5, .06, .26), (-.18, .2, .36, .22)], 'leaf', 'leaf2')
+
+
+@model
+def p_blossom(s):
+    trunk(s, 1.9, .17, 'wood2', .35)
+    for a, l, y in ((.3, 1.1, 1.3), (2.3, .95, 1.45), (4.3, 1.0, 1.2)):
+        s.rod((.16, y, 0), (.2 + math.cos(a) * l, y + .75, math.sin(a) * l), .06, 'wood2', 8)
+    crown(s, [(.32, 2.55, 0, .9), (1.2, 2.2, .3, .62), (-.55, 2.35, .7, .66), (-.2, 2.15, -.85, .64), (.75, 2.3, -.7, .5), (.6, 2.3, .8, .52), (.2, 3.15, .1, .6), (-.65, 2.6, -.1, .52)], 'canopy2', 'canopy', 2)
 
 
 @model
 def p_pine(s):
-    s.cyl((0, .5, 0), .13, 1.0, 'wood2', 'y', 10, .02)
-    for i in range(4):
-        s.cyl((0, 1.15 + i * .62, 0), .98 - i * .2, .85, 'pine', 'y', 10, .03, .12, (0, i * .5, 0))
-        s.cyl((0, 1.36 + i * .62, 0), .62 - i * .13, .44, 'snow', 'y', 10, .02, .1, (0, i * .5, 0))
+    trunk(s, 1.1, .13, 'wood2')
+    for i in range(5):
+        r = 1.05 - i * .19
+        y = .72 + i * .52
+        s.lathe((0, y, 0), [(r * .5, .1), (r, 0), (r * .96, .06), (r * .55, .42), (.1, .8)], 'pine', 18, .13, (0, i * .7, 0))
+        s.lathe((0, y + .1, 0), [(r * .8, .12), (r * .74, .2), (r * .44, .46), (.08, .76)], 'snow', 18, .1, (0, i * .7, 0))
+    s.ball((0, 3.62, 0), .09, 'snow', (1, 1.5, 1), 10)
 
 
 @model
@@ -1265,12 +1540,31 @@ def p_cloud(s):
 # --------------------------------------------------------------- effects
 @model
 def fx_puff(s):
-    s.ball((0, 0, 0), .5, 'paint', seg=10)
+    s.ball((0, 0, 0), .5, 'paint', seg=14)
 
 
 @model
 def fx_spark(s):
     s.ball((0, 0, 0), .5, 'spark', seg=6)
+
+
+@model
+def fx_petal(s):
+    s.box((0, 0, 0), (.09, .008, .06), 'cloth', .003)
+
+
+@model
+def fx_wing(s):
+    # One wing of a gull or a butterfly, hinged at the origin.
+    s.blade((0, 0, 0), (.5, .02, -.08), .2, .16, 'cloth')
+    s.blade((.5, .02, -.08), (1, -.04, -.3), .16, .02, 'cloth')
+
+
+@model
+def fx_gull(s):
+    s.ball((0, 0, 0), .16, 'white', (.75, .7, 2.1), 14)
+    s.ball((0, .06, .34), .1, 'white', seg=12)
+    s.cyl((0, .04, .46), .03, .12, 'foam', 'z', 8, 0, .008)
 
 
 @model

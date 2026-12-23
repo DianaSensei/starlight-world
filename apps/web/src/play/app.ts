@@ -1,12 +1,13 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, type ConView, type ServerMsg } from '@starlight/net';
-import { MATS, partDef, PARTS, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Sea } from '../gfx/land';
 import type { Stage } from '../gfx/stage';
 import { el, fill } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { pausePanel, startMenu } from '../ui/menu';
-import { bagPanel, benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, plansPanel, reactorPanel, type PanelHost } from '../ui/panels';
+import { bagPanel } from '../ui/bag';
+import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, plansPanel, reactorPanel, type PanelHost } from '../ui/panels';
 import { stallPanel } from '../ui/stall';
 import { partPose } from '../view/machines';
 import type { WorldView } from '../view/world';
@@ -171,8 +172,12 @@ export class App {
     this.hud.root.hidden = false;
     this.sound.start();
     if (this.keys.touch) void document.documentElement.requestFullscreen?.().catch(() => {});
-    this.eye.yaw = this.mirror.players.get(this.mirror.you)?.face ?? 0;
-    this.eye.pitch = -0.14;
+    const me = this.mirror.players.get(this.mirror.you);
+    // A new player starts out looking at whoever has the first job for them.
+    const t = this.mirror.town;
+    const ask = t && !t.done.length && !t.orders.length ? PEOPLE.find((p) => p.name === t.offers.find((o) => o.story)?.who) : undefined;
+    this.eye.yaw = ask && me ? Math.atan2(ask.x - me.track.p.x, ask.z - me.track.p.z) : me?.face ?? 0;
+    this.eye.pitch = -0.1;
     this.keys.lock();
   }
   private apply(): void {
@@ -280,6 +285,7 @@ export class App {
       else h.setTool({ t: 'part', kind: k });
       return;
     }
+    this.hud.learned(code);
     switch (code) {
       case 'KeyQ': return this.open('parts');
       case 'KeyJ': return this.open('orders');
@@ -427,8 +433,6 @@ export class App {
     }
     this.hear(me, ride, dt);
     this.celebrate(dt);
-    void coldness;
-    void fireness;
   }
 
   private sendInput(playing: boolean): void {
@@ -549,7 +553,7 @@ export class App {
     const me = this.mirror.players.get(this.mirror.you);
     if (t.sandbox) return null;
     if (this.moved < 6 && !t.done.length) return this.keys.touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
-    if (!t.orders.length && !t.done.length) return ['Tới gặp bác Mộc, đậu cam đứng cạnh bảng tin, rồi bấm ', ['E'], '.'];
+    if (!t.orders.length && !t.done.length) return this.keys.touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
     if (has('first')) return me?.carry ? ['Mang tới vòng đom đóm rồi bấm ', ['E'], ' để đặt xuống.'] : null;
     if (t.done.includes('first') && !t.done.includes('bridge') && !has('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
     if (has('bridge') && !t.stats.placed) return ['Bấm ', ['1'], ' cầm móng đá, ', ['Q'], ' xem đủ linh kiện. Đặt móng ở mép kênh, rồi ', ['2'], ' nối khối gỗ ra. Giữ chuột trái để đặt liền tay.'];

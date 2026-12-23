@@ -7,22 +7,28 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 # name: (sRGB hex, roughness, metalness, glow, takes paint)
+# Leaves are told apart by roughness .82; wood by .72, moved by .02 to say which way its grain runs.
 SURF = {
     'wood': ('b9814f', .72, 0, 0, 0), 'wood2': ('94623a', .72, 0, 0, 0), 'woodpaint': ('e8c79a', .72, 0, 0, 1),
     'bamboo': ('d9bd62', .5, 0, 0, 0), 'bamboo2': ('a98d3e', .55, 0, 0, 0), 'green': ('6fae4e', .8, 0, 0, 0),
     'iron': ('9aa5b4', .42, .5, 0, 0), 'iron2': ('66707f', .5, .5, 0, 0), 'dark': ('2f3340', .6, .2, 0, 0),
     'copper': ('d98a55', .35, .9, 0, 0), 'brass': ('e2b04a', .32, .9, 0, 0),
     'stone': ('a7a6a2', .95, 0, 0, 0), 'stone2': ('85868a', .95, 0, 0, 0), 'brick': ('c9654b', .95, 0, 0, 0), 'mortar': ('d9cdbd', .95, 0, 0, 0),
-    'rubber': ('34343d', .9, 0, 0, 0), 'white': ('f4efe6', .6, 0, 0, 0), 'cream': ('f6e3bf', .85, 0, 0, 0),
+    'rubber': ('34343d', .83, 0, 0, 0), 'white': ('f4efe6', .6, 0, 0, 0), 'cream': ('f6e3bf', .85, 0, 0, 0),
     'paint': ('ffffff', .55, 0, 0, 1), 'paper': ('ffffff', .85, 0, .55, 1), 'paperdim': ('ffffff', .85, 0, .12, 1),
     'spark': ('ffffff', .5, 0, 1, 1), 'glow': ('ffd27a', .5, 0, 1, 0), 'red': ('e0483f', .55, 0, 0, 0), 'redglow': ('ff6a4a', .5, 0, .8, 0), 'cyan': ('6fe3ef', .4, 0, .7, 0),
     'blue': ('3f74d8', .55, 0, 0, 0), 'yellow': ('ffc233', .55, 0, 0, 0), 'foam': ('ff9a4d', .8, 0, 0, 0), 'pink': ('ff8fb8', .6, 0, 0, 0),
     'pcb': ('2c8c6a', .5, .1, 0, 0), 'chip': ('22252d', .4, .1, 0, 0), 'glass': ('bfe9f2', .08, 0, 0, 0), 'solar': ('1f3f86', .2, .3, 0, 0),
-    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .85, 0, 0, 0), 'leaf2': ('86bf57', .85, 0, 0, 0), 'pine': ('3f7a5a', .85, 0, 0, 0),
+    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0),
     'ironore': ('b0563a', .8, .25, 0, 0), 'copperore': ('3fae86', .7, .15, 0, 0), 'sulfur': ('f0d63c', .75, 0, 0, 0), 'lime': ('e6e0d0', .95, 0, 0, 0), 'sand': ('e8cf98', .95, 0, 0, 0),
     'black': ('16171d', .5, 0, 0, 0), 'eye': ('1b1a22', .25, 0, 0, 0), 'thatch': ('c9a15a', .95, 0, 0, 0), 'tile': ('8c3d3a', .7, 0, 0, 0), 'tile2': ('3f5f7a', .7, 0, 0, 0),
-    'melon': ('4e9a45', .4, 0, 0, 0), 'melon2': ('2d6b36', .4, 0, 0, 0), 'egg': ('fbeedd', .5, 0, 0, 0), 'cloth': ('ffffff', .9, 0, 0, 1), 'steel': ('c9d2dc', .25, .9, 0, 0),
+    'melon': ('4e9a45', .4, 0, 0, 0), 'melon2': ('2d6b36', .4, 0, 0, 0), 'egg': ('fbeedd', .5, 0, 0, 0), 'cloth': ('ffffff', .9, 0, 0, 1), 'canopy': ('ffffff', .82, 0, 0, 1), 'canopy2': ('d8d8d8', .82, 0, 0, 1), 'skin': ('ffe9c9', .6, 0, .3, 0), 'plaster': ('f3e4c8', .95, 0, 0, 0), 'steel': ('c9d2dc', .25, .9, 0, 0),
 }
+
+
+def rough_of(key, axis):
+    r = SURF[key][1]
+    return r + (axis - 1) * .02 if r == .72 else r
 
 
 def lin(h):
@@ -39,6 +45,7 @@ class Shape:
         self.bm = bmesh.new()
         self.layer = self.bm.faces.layers.int.new('surf')
         self.keys = list(SURF)
+        self.axis = self.bm.faces.layers.int.new('axis')
 
     def _add(self, tmp, surf, at, rot, bevel, seg=None):
         if bevel:
@@ -54,8 +61,13 @@ class Shape:
         bpy.data.meshes.remove(me)
         self.bm.faces.ensure_lookup_table()
         k = self.keys.index(surf)
-        for f in self.bm.faces[n:]:
+        new = self.bm.faces[n:]
+        pts = [v.co for f in new for v in f.verts]
+        span = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)]
+        axis = span.index(max(span))
+        for f in new:
             f[self.layer] = k
+            f[self.axis] = axis
         return self
 
     def box(self, at, size, surf, bevel=.018, rot=(0, 0, 0), taper=None):
@@ -211,6 +223,7 @@ class Shape:
         for f in self.bm.faces:
             f.smooth = True
         surf = [f[self.layer] for f in self.bm.faces]
+        axis = [f[self.axis] for f in self.bm.faces]
         self.bm.to_mesh(me)
         self.bm.free()
         ob = bpy.data.objects.new(self.name, me)
@@ -240,8 +253,10 @@ class Shape:
             tot[l.vertex_index] += shade[l.index]
             cnt[l.vertex_index] += 1
         ob['surf'] = surf
+        ob['axis'] = axis
         for p in me.polygons:
-            hx, rough, metal, glow, paint = SURF[self.keys[surf[p.index]]]
+            hx, _, metal, glow, paint = SURF[self.keys[surf[p.index]]]
+            rough = rough_of(self.keys[surf[p.index]], axis[p.index])
             c = lin(hx)
             for li in p.loop_indices:
                 vi = me.loops[li].vertex_index
@@ -308,6 +323,7 @@ def pack(obs):
         me = ob.data
         me.calc_loop_triangles()
         surf = list(ob['surf'])
+        axis = list(ob['axis'])
         col = me.color_attributes['Col'].data
         nor = me.corner_normals
         size = max(max(abs(c) for c in v.co) for v in me.vertices)
@@ -316,7 +332,8 @@ def pack(obs):
         verts = []
         idx = []
         for t in me.loop_triangles:
-            hx, rough, metal, glow, paint = SURF[keys[surf[t.polygon_index]]]
+            _, _, metal, glow, paint = SURF[keys[surf[t.polygon_index]]]
+            rough = rough_of(keys[surf[t.polygon_index]], axis[t.polygon_index])
             for li in t.loops:
                 v = me.vertices[me.loops[li].vertex_index].co
                 n = nor[li].vector

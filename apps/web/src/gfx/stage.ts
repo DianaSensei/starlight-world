@@ -13,12 +13,14 @@ import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
+import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import { Scene } from '@babylonjs/core/scene';
 import { Air, LampField, type LampSpot } from './air';
 import { bakeSurfaces, type Surfaces } from './bake';
 import { landMaterial, type LandMaterial } from './ground';
 import { kitMaterial, type KitMaterial } from './material';
 import { Sky } from './sky';
+import { Smoke } from './smoke';
 
 export type Tier = 'low' | 'mid' | 'high';
 interface Quality {
@@ -43,6 +45,9 @@ export const TIERS: Record<Tier, Quality> = {
   high: { name: 'Đẹp', ratio: 2, shadow: 2048, ssao: true, msaa: 4, density: 1, lawn: 27, lawnFill: 1, tile: 1024, lamp: 2 },
 };
 
+const ORDER = ['lawn', 'skyisland', 'land', 'sky'];
+const RIGHT = new Vector3(1, 0, 0);
+const UP = new Vector3(0, 1, 0);
 /** Engine, camera, lights, shadows and final image. */
 export class Stage {
   readonly engine: Engine;
@@ -54,6 +59,7 @@ export class Stage {
   readonly land: LandMaterial;
   readonly air = new Air();
   readonly surfaces: Surfaces;
+  readonly smoke: Smoke;
   private readonly lampField: LampField;
   private readonly pipe: DefaultRenderingPipeline;
   /** Frame times decide how many pixels are drawn. */
@@ -77,6 +83,7 @@ export class Stage {
     this.surfaces = bakeSurfaces(s, q.tile);
     this.lampField = this.air.lamps = new LampField(s, q.lamp);
     this.sky = new Sky(s, this.air, this.surfaces);
+    this.smoke = new Smoke(s, this.air, this.surfaces);
     this.kit = kitMaterial(s, this.air, this.surfaces);
     this.land = landMaterial(s, this.air, this.surfaces);
     const g = (this.shadow = new CascadedShadowGenerator(q.shadow, this.sky.light));
@@ -90,6 +97,9 @@ export class Stage {
     g.usePercentageCloserFiltering = true;
     g.filteringQuality = tier === 'high' ? 0 : 1;
     g.transparencyShadow = false;
+    // Near things first, then grass, ground and sky, so that covered pixels are skipped.
+    const rank = (m: SubMesh): number => ORDER.indexOf(m.getMesh().name);
+    s.setRenderingOrder(0, (a, b) => rank(a) - rank(b));
     const p = (this.pipe = new DefaultRenderingPipeline('final', true, s, [this.camera]));
     p.samples = q.msaa;
     p.fxaaEnabled = q.msaa === 1;
@@ -126,6 +136,11 @@ export class Stage {
 
   lamps(spots: readonly LampSpot[]): void {
     this.lampField.update(spots, 0.35 + 1.5 * Math.min(1.3, this.sky.state.glow));
+  }
+
+  drawSmoke(): void {
+    const c = this.camera;
+    this.smoke.flush(c.position, c.getDirection(RIGHT), c.getDirection(UP));
   }
 
   /** Draws fewer pixels when frames come late, and more again after a long smooth stretch. */
