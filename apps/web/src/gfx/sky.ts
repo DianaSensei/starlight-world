@@ -65,7 +65,9 @@ float ridge(float a,float s){float m=sin(a*2.+s)+.8*sin(a*3.+s*2.3)+.5*sin(a*5.+
 // Heaped clouds from tools/art/clouds.py: pictures that know how light from each side falls through the vapour. Two rows, the far one small and hazy.
 void heaps(inout vec3 c,vec3 d,float s,float night){float fl=max(.05,length(d.xz));float y=d.y/fl;float px=fwidth(y)*160.;if(y<.02||y>.72)return;
 vec3 R=vec3(-d.z,0.,d.x)/fl;vec3 sl=normalize(vec3(dot(airDir.xyz,R),airDir.y+.12,-dot(airDir.xz,d.xz)/fl));vec3 wt=sl*sl;float turn=atan(d.z,d.x)/6.28318+.5;
-vec3 sun=airSun.rgb*mix(1.12,.15,night);vec3 open=airMid.rgb*.5+airTop.rgb*.42+airLow.rgb*.06;vec3 under=airLow.rgb*.2+airMid.rgb*.1;vec3 far=airSky(vec3(d.x,0.,d.z));
+float dusk=smoothstep(.38,.06,airDir.y)*(1.-night);
+// Under a low sun the shaded side of a cloud sees a blue sky above and a red one below: mauve, not brown.
+vec3 sun=airSun.rgb*mix(1.12,.15,night)*mix(vec3(1.),vec3(1.05,.95,1.1),dusk);vec3 open=(airMid.rgb*.5+airTop.rgb*.42+airLow.rgb*.06)*mix(vec3(1.),vec3(1.75,1.25,1.8),dusk);vec3 under=airLow.rgb*.2+airMid.rgb*.1;vec3 far=airSky(vec3(d.x,0.,d.z));
 for(int L=0;L<2;L++){if(L==0?y>.27:(y<.1||y>.7))continue;float fL=float(L);float N=L==0?15.:9.;float S=L==0?.075:.16;float u=turn*N+airDir.w*(L==0?.0009:.0016);float id=floor(u);
 for(int j=-1;j<=1;j++){float k=id+float(j);if(abs(u-k-.5)>.97)continue;float m=mod(k,N);float r0=h3(vec3(m,fL,1.7));if(r0<(L==0?.25:.42))continue;vec4 r=vec4(r0,h3(vec3(m,fL,2.9)),h3(vec3(m,fL,4.3)),h3(vec3(m,fL,5.9)));
 float sc=S*(.62+.7*r.y);vec2 q=vec2((u-k-.5-(r.z-.5)*.6)*6.28318/N,y-(L==0?.05+.05*r.w:.15+.17*r.w))/sc;if(abs(q.x)>1.5||q.y<-.17||q.y>1.36)continue;
@@ -74,7 +76,7 @@ float turned=r.x>.71?-1.:1.;float cell=floor(r.w*7.99);vec2 at=(vec2(mod(cell,2.
 vec3 a=textureLod(cloudA,at,lod).rgb;vec3 b=textureLod(cloudB,at,lod).rgb;float cov=clamp(b.b+(f.b+f.g)*.9*b.b*(1.-b.b),0.,1.);cov=smoothstep(.07,.92,cov);if(cov<.004)continue;
 float lam=wt.x*(sl.x*turned>0.?a.r:a.g)+wt.y*a.b+wt.z*(sl.z>0.?b.r:.1+.9*b.g*b.g);
 lam*=mix(.5+.62*b.g,1.,wt.y);
-vec3 cc=sun*lam*(.96+f.b*.16)+open*(.2+.8*b.g)+under*(1.-a.b)+airSun.rgb*pow(s,7.)*(b.g*b.g*.5+(1.-cov)*.5)*(1.-night*.75);
+vec3 cc=sun*lam*(.96+f.b*.16)+open*(.2+.8*b.g)+under*(1.-a.b)+airSun.rgb*pow(s,7.)*(b.g*b.g*.5+(1.-cov)*(.5+.6*dusk))*(1.-night*.75);
 c=mix(c,mix(tame(cc),far,(L==0?.45:.16)*smoothstep(.5,.03,y)+.05),cov*smoothstep(.02,.05,y)*mix(1.,.86,night));}}}
 void main(){vec3 d=normalize(vD);if(airTop.w>.5){gl_FragColor=vec4(airSea(d),1.);return;}vec3 sd=airDir.xyz;float night=airSun.w;vec3 c=airSky(d);float s=max(dot(d,sd),0.);
 c=tame(c+airGlow(d)+airSun.rgb*pow(s,180.)*.35*(1.-night*.6));

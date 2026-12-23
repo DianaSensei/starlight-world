@@ -1,6 +1,7 @@
 import { HARBOURS, QUAY_H, rawHeight, SKY } from './terrain';
 
-export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango' | 'workbench' | 'zoetrope' | 'drum' | 'kumquat' | 'sacks';
+export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango' | 'workbench' | 'zoetrope' | 'drum' | 'kumquat' | 'sacks'
+  | 'brazier' | 'obsidian' | 'anvil' | 'minecart' | 'icecrystal' | 'snowbean' | 'campfire' | 'sledge' | 'rack' | 'parasol' | 'net' | 'shells' | 'pool' | 'rill' | 'crane' | 'pagoda';
 export interface Building {
   kind: BuildingKind;
   pad: string;
@@ -18,8 +19,9 @@ export interface Building {
 const HALF: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
   house: [2.4, 2, 2], stall: [1.5, 0.55, 0.8], board: [1, 1.1, 0.15], shrine: [2, 0.25, 2], hut: [1.9, 1.6, 1.7], igloo: [1.8, 1.2, 1.8], smithy: [2.2, 1.8, 1.8], greatlamp: [1.6, 0.6, 1.6], post: [0.14, 1.8, 0.14], crates: [0.8, 0.5, 0.6], portal: [0.3, 1.6, 0.3], bench: [0.9, 0.25, 0.3],
   banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1], workbench: [1.05, 0.43, 0.4], zoetrope: [0.9, 1.5, 0.9], drum: [0.5, 0.85, 0.45], kumquat: [0.3, 0.7, 0.3], sacks: [0.55, 0.36, 0.45],
+  brazier: [0.42, 0.52, 0.42], obsidian: [0.42, 0.7, 0.42], anvil: [0.36, 0.42, 0.3], minecart: [0.62, 0.45, 0.5], icecrystal: [0.45, 0.9, 0.45], snowbean: [0.5, 0.85, 0.5], campfire: [0.6, 0.12, 0.6], sledge: [0.95, 0.45, 0.45], rack: [1.2, 0.8, 0.3], parasol: [0.08, 1.15, 0.08], net: [1.35, 0.8, 0.08], crane: [0.16, 0.7, 0.16], pagoda: [0.95, 1.5, 0.95],
 };
-const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro', 'zoetrope', 'kumquat']);
+const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro', 'zoetrope', 'kumquat', 'brazier', 'obsidian', 'icecrystal', 'snowbean', 'campfire', 'parasol', 'crane', 'pagoda']);
 const list: Building[] = [];
 const put = (kind: BuildingKind, pad: string, y: number, x: number, z: number, yaw = 0, paint = 0): void => {
   list.push({ kind, pad, x, z, y, yaw, paint, half: HALF[kind], round: ROUND.has(kind) });
@@ -116,6 +118,35 @@ for (const [x, z] of [[21, -65.2], [27, -65.2]]) put('toro', 'hill', 24, x, z, 0
 for (const [x, z] of [[129.4, 61.6], [130.1, 61.2], [138.6, 79]]) put('barrel', 'village', 2, x, z, x, 0);
 for (const [x, z, c] of [[118.5, 66, 2], [119, 78.4, 7]] as const) put('banner', 'village', 2, x, z, 0.3, c);
 put('table', 'village', 2, 127.6, 78.6, 0, 2);
+/** Outside the levelled yards things stand on whatever ground is there. */
+const lay = (kind: BuildingKind, pad: string, spots: readonly (readonly [x: number, z: number, yaw?: number, paint?: number])[]): void => {
+  for (const [x, z, yaw = x, paint = 0] of spots) put(kind, pad, rawHeight(x, z) - 0.04, x, z, yaw, paint);
+};
+lay('rack', 'village', [[121.5, 82.4, 0.4], [139.6, 68.8, 1.9]]);
+lay('net', 'village', [[126.6, 86.6, 0.15]]);
+lay('parasol', 'village', [[113.4, 65.6, 0.5, 1], [112.6, 77.4, 2.4, 7], [116.2, 83.4, 1.2, 3], [119.6, 57.4, 3.6, 8]]);
+lay('shells', 'village', [[110.4, 62.6], [110.8, 80.6], [115.2, 86.8], [123.4, 55.6], [135.6, 88.6]]);
+// Fire bowls light the way round the forge, black glass grows out of the rock behind them.
+lay('brazier', 'forge', [[103.5, -46.8], [112, -44.8], [120.2, -53], [104.6, -69.2], [98.6, -57.4]]);
+lay('obsidian', 'forge', [[105.8, -40.6], [118.4, -42.4], [124.2, -47.6], [123.6, -61.5], [113.6, -73], [100.6, -73.4], [97.4, -41.2]]);
+lay('anvil', 'forge', [[112.6, -64.6, 0.7]]);
+lay('minecart', 'forge', [[121.4, -57.6, 1.35]]);
+lay('campfire', 'frost', [[-94.2, -90.6, 0.4, 1]]);
+lay('snowbean', 'frost', [[-92.6, -74.6, 0.2, 1], [-105.4, -86.4, 1.3, 7], [-81.4, -84.2, -1.2, 6]]);
+lay('sledge', 'frost', [[-98.2, -73, 0.7]]);
+lay('icecrystal', 'frost', [[-102.4, -96.2], [-93.4, -96.6], [-109.2, -90.6], [-109.4, -76.4], [-100.4, -68.6], [-84.6, -72.2], [-77.4, -78.6], [-82.6, -93.4]]);
+// The garden in the clouds: two springs whose water runs over the edge, cranes beside them.
+const cloud = (kind: BuildingKind, dx: number, dz: number, yaw: number, paint = 0): void => put(kind, 'sky', SKY.h, SKY.x + dx, SKY.z + dz, yaw, paint);
+for (const [x, turn] of [[-1, Math.PI], [1, 0]] as const) {
+  cloud('pool', x * 9.7, 0, turn);
+  cloud('rill', x * 12.2, 0, turn);
+  cloud('pagoda', x * 6.6, -10.4, x, 0);
+  for (const z of [1.7, -1.9]) cloud('toro', x * 2.5, z, 0);
+}
+for (const [x, z, yaw] of [[-7.7, 3.2, 1.9], [-12.1, -3.1, 0.6], [-6.9, -3, 2.6], [7.6, 3.1, -2.1], [12.3, 3, -0.8], [11.4, -3.3, 0.3]] as const) cloud('crane', x, z, yaw);
+for (const [x, z, paint] of [[7.4, 12, 8], [-6.8, 12.4, 9], [14, 4.8, 6], [-14.2, 5.4, 8], [14.4, -4.6, 9], [-14.2, -4.8, 6]] as const) cloud('blossom', x, z, x, paint);
+/** Where the water of the island in the clouds falls into the sea, and which way it leaves the edge. */
+export const FALLS = [-1, 1].map((side) => ({ x: SKY.x + side * (SKY.r + 0.15), y: SKY.h + 0.05, z: SKY.z, side }));
 export const BUILDINGS: readonly Building[] = list;
 
 /** Townsfolk who hand out the story orders. */

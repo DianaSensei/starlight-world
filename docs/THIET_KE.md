@@ -235,7 +235,10 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Nước quanh người chơi là **mô phỏng sóng thật** (`gfx/ripple.ts`): lưới 256×256 ô, mỗi ô 17 cm, giải phương trình sóng 60 lần mỗi giây trên card đồ hoạ. Vật nào cắt mặt nước (đậu, thú, hàng, thuyền, trụ) thì chiếm chỗ và đẩy nước đi, nên vòng sóng, sóng mũi, vệt rẽ và bọt tự sinh ra; sóng đi chậm ở chỗ nông và tắt ở bờ. Nước lặng 14 giây thì ngừng tính.
 - Đèn soi xuống biển: từ mỗi điểm trên mặt nước, tia phản xạ được dò tới đúng độ cao treo đèn trên bản đồ ánh đèn của cả quần đảo, nên dãy đèn nào cũng có vệt sáng riêng, kể cả ở xa.
 - Cờ phướn bay theo gió, giữ chặt ở cán và thanh ngang (`WAVE` trong `gfx/material.ts`). Thông có từng tầng cành rủ và tuyết đọng, dừa có từng lá chét; ở xa quá 26 m dùng bản nhẹ.
-- Vùng tối ở góc khuất (SSAO) chỉ tính cho phần nổi trên mặt biển, để đáy biển không hắt vệt đen lên mặt nước.
+- Vùng tối ở góc khuất (SSAO) dựa vào ảnh độ sâu, mà ảnh này không biết tới vật trong suốt. Vì vậy nước, mây và thác ghi độ che của mình vào kênh alpha (phần trên 1), và bước ghép ảnh bỏ vùng tối ở đúng những chỗ đó.
+- Đảo Mây nằm giữa một dải mây, có hai suối chảy tràn qua mép rồi đổ 46 m xuống biển (`gfx/falls.ts`). Dòng nước đứt thành sợi và rơi nhanh dần đúng theo gia tốc trọng trường, nhìn đúng góc 41° so với hướng ngược nắng thì thấy cầu vồng. Mây hứng nắng khác khói: ánh sáng đi xuyên qua, nên ngược sáng vẫn trắng.
+- Mỗi đảo có đồ trang trí riêng (`tools/art/islands.py`): Đảo Lửa có chậu lửa, đá vỏ chai, đe và xe goòng; Đảo Băng có tinh thể băng, đậu tuyết, lửa trại; Làng Chài có dù, lưới, giàn phơi cá; Đảo Mây có hồ, chùa nhỏ và hạc. `town.test.ts` giữ cho đường xe và đường đua luôn trống.
+- Lúc mặt trời thấp, bóng mây nhận trời xanh ở trên và trời đỏ ở dưới nên ngả tím hồng.
 - 3D là bắt buộc. Máy không mở được WebGL2 thì game báo lý do, không có bản 2D thay thế.
 - Bánh xe nhẹ dưới khung nặng làm bộ giải vật lý rung và trượt bánh, nên một phần khối lượng khung được tính vào bánh; tổng khối lượng không đổi (`machine.ts`). Xe kẹp trước chỉ chạy 2,7 m/s, giờ gần 7 m/s.
 
