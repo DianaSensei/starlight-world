@@ -1,5 +1,6 @@
 export * from './math';
 export * from './grid';
+export { grip } from './handling';
 export * from './materials';
 export * from './parts';
 export * from './construct';

@@ -13,6 +13,7 @@ import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, reactorP
 import { plansPanel } from '../ui/plans';
 import { stallPanel } from '../ui/stall';
 import { partPose } from '../view/machines';
+import { below, type Below } from './pilot';
 import type { WorldView } from '../view/world';
 import { Eye } from './camera';
 import { Hands } from './hands';
@@ -485,7 +486,8 @@ export class App {
     }
     const wiring = hands.tool.t === 'wire' || (hands.tool.t === 'part' && selfWired(hands.tool.kind));
     const wires = wiring ? hands.nearestMachine(8, (c) => hands.tool.t === 'wire' || !c.anchored) ?? undefined : undefined;
-    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !this.ending });
+    this.drop = ride && playing ? below(m, this.terrain, ride.con) : null;
+    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: this.drop, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !this.ending });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, hands.tip?.keys ?? [], !!ride);
@@ -566,10 +568,26 @@ export class App {
         this.eye.pitch += (-0.3 - this.eye.pitch) * Math.min(1, dt * 1.2);
       }
     }
+    this.peek(dt);
     let r = 0;
     for (const p of c.parts) r = Math.max(r, Math.hypot(p.x - part.x, p.y - part.y, p.z - part.z) * 0.5);
     return { con: c, size: clamp(r * 0.8 + 1.2, 1.5, 9) };
   }
+  /** Coming down, the view tips over so the pilot sees what is below, and rights itself afterwards. */
+  private peek(dt: number): void {
+    const { eye } = this;
+    if (this.lookIdle < 0.4) this.peeking = false;
+    else if (this.drop && this.keys.held('KeyC')) {
+      this.peeking = true;
+      eye.pitch += (-1.12 - eye.pitch) * Math.min(1, dt * 1.9);
+    } else if (this.peeking) {
+      eye.pitch += (-0.3 - eye.pitch) * Math.min(1, dt * 1.6);
+      this.peeking = eye.pitch < -0.36;
+    }
+  }
+  private peeking = false;
+  /** Where the flying machine would come down. */
+  private drop: Below | null = null;
   private seatLast: Vec | null = null;
   /** Speed under a lantern or as a ball, m/s. */
   private pace = 0;

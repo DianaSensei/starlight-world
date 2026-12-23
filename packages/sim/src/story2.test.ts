@@ -44,6 +44,17 @@ test('wind: four turbines on the hill give 600 W', async () => {
   expect(b.g.done).toContain('wind');
 }, 30000);
 
+test('the cooler keeps goods cold while the boat still waits to be let go', async () => {
+  const b = await Bot.at('cream');
+  b.go(47, 1.6, 48);
+  const c = b.stamp('coldboat', 53, 0, 48, 0);
+  expect(c.live).toBe(false);
+  const id = b.items()[0];
+  b.g.world.fix(id, c.id, c.parts.find((p) => p.kind === 'icebox')!.id, true);
+  b.run(25);
+  expect(b.g.world.items.get(id)!.temp).toBeLessThan(-15);
+}, 30000);
+
 test('cream: stays frozen from the market to the hot forge', async () => {
   const b = await Bot.at('cream');
   b.go(47, 1.6, 48);

@@ -1,9 +1,10 @@
 import type { Mirror } from '@starlight/net';
-import { QID, qYaw, v3, ZONES, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, len, QID, qYaw, sub, v3, ZONES, type Spot, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Veils } from '../gfx/veil';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Landing } from '../play/carry';
+import type { Below } from '../play/pilot';
 import type { Batches } from './batches';
 
 /** Places over water have no floor all the way round. */
@@ -40,6 +41,30 @@ export function drawPlaces(b: Batches, veils: Veils, m: Mirror, eye: Vector3, ti
     }
   }
 }
+
+/** Dots this far from the lens are in front of everything else, metres. */
+const NEAR = 1.7;
+/** Shows through whatever is in the way: the same dot, drawn small and close to the lens. */
+export function dotAhead(b: Batches, eye: Vec, p: Vec, size: number, paint: number, lit: number): void {
+  const v = sub(p, eye);
+  const k = NEAR / Math.max(NEAR, len(v));
+  const s = Math.max(size * k, 0.0085);
+  b.get('fx_spark').add(addScaled(eye, v, k), QID, s, s, s, paint, lit);
+}
+
+/** A plumb line under a flying machine, and a ring where it would come down. The machine itself hides neither. */
+export function drawBelow(b: Batches, d: Below, eye: Vec, time: number): void {
+  const h = d.from.y - d.foot.y;
+  const paint = d.ok ? 7 : 3;
+  const gap = Math.max(0.5, h / 24);
+  for (let y = (time * 1.4) % gap; y < h; y += gap) dotAhead(b, eye, v3(d.foot.x, d.from.y - y, d.foot.z), 0.03, paint, 1.3);
+  const r = d.r * (1 + 0.05 * Math.sin(time * 7)) * Math.max(1, h / 14);
+  for (let i = 0; i < RING; i++) {
+    const a = (i / RING) * Math.PI * 2 + time * 0.5;
+    dotAhead(b, eye, v3(d.foot.x + Math.cos(a) * r, d.foot.y, d.foot.z + Math.sin(a) * r), 0.06, paint, d.ok ? 2.4 : 1.6);
+  }
+}
+const RING = 20;
 
 /** Where goods will be set down, and the path of a throw. */
 export function drawAim(b: Batches, land: Landing | null, arc: readonly Vec[], time: number): void {

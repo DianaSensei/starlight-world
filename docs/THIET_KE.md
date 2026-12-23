@@ -124,6 +124,9 @@ Một chiếc xe chạy được cần sáu lần bấm: kéo sàn, hai cặp b�
 - **Chân vịt tự xuống đáy** (`keel` trong `workshop.ts`): đứng trên bờ ngắm vào mặt sàn thuyền là chân vịt gắn dưới đáy cột đó, chìm dưới nước. Chân vịt thứ hai đẩy cùng hướng với cái đầu.
 - **Ghìm ga** (`trim` trong `afloat.ts`): chân vịt nằm thấp hơn trọng tâm nên thuyền ngắn mà ga mạnh là bốc mũi rồi lật. Máy tự giảm ga theo góc và tốc độ ngẩng của mũi. Bè 1,5 × 2,5 m với hai chân vịt: trước nghiêng 174°, nay 7°. Thuyền dựng cân thì không bị giảm.
 - **Con quay giữ máy bay** (`flight.ts`): độ cao đi trước tốc độ. Quạt đã chạy hết sức mà máy vẫn chìm thì con quay bớt nghiêng cho tới khi giữ được độ cao, nên gạt cần loạn xạ khi chở nặng chỉ hụt vài mét. Giữ W và Space cùng lúc từ mặt đất vẫn cất cánh được. Khi hạ xuống, nó bỏ độ nghiêng đã nhớ lúc bay tới nên máy đáp thẳng, không trôi (`flight.test.ts`).
+- **Buông cần là đứng yên một chỗ**: gió thổi lệch thì máy tự về, sai chưa tới 1,6 m trong 20 giây.
+- **Hạ xuống gắp hàng**: máy có tay kẹp dưới bụng, giữ C là nó tự trượt tới món hàng gần nhất trong vòng 2,6 m, chờ ngay trên món đó cho thẳng rồi mới đáp và kẹp (`below` trong `handling.ts`). Đơn "Thắp Đèn Lớn" được bot chơi đúng như vậy, cả ba chuyến.
+- **Nhìn được chỗ đáp** (`pilot.ts`): dây dọi và vòng chấm sáng hiện xuyên qua thân máy, đổi màu khi ngay dưới kẹp có hàng hoặc đã vào vòng giao. Giữ C thì máy quay ngả xuống, nhả ra thì về như cũ. Bóng heli che trước mặt người lái thì thành trong suốt.
 - **Thẻ Khám máy** (`forecast.ts`) tính từ linh kiện, trước khi thả máy: thiếu ghế, thiếu điện, ghế quay ngang, nặng lệch sẽ đổ, khung lê đất, thiếu con quay; leo dốc bao nhiêu độ, chở thêm bao nhiêu ký lên Đồi Gió, trên nước, trên không, pin đủ mấy phút. Kiểm thử so với máy chạy thật: dốc nghiêng, đường lên Đồi Gió, bè chở gạch, máy bay treo gạch.
 
 - **Bảng Bản vẽ** (`plans.ts`): mỗi bản vẽ có ảnh chụp máy thật, dựng từ đúng model của từng linh kiện trong một phòng chụp riêng (`portrait.ts`), nên máy bạn tự ráp cũng có ảnh ngay. Bản vẽ hợp với đơn đang nhận đứng đầu và có viền vàng (`plansFor`), bản vẽ chưa mở được đứng cuối.
@@ -134,7 +137,9 @@ Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâ
 
 - Đang ôm hàng thì hiện bóng mờ đúng chỗ món đó sẽ nằm: xuống đất, lên sàn xe, chồng lên thùng khác. Bấm E là đậu đặt vào đúng chỗ, món hàng đứng thẳng, không quăng bừa. Chỉ lệch mép vòng giao một chút thì tự nhích vào trong.
 - Đang ôm hàng mà ngắm vào xe thì món đó vào ô trống gần nhất của thùng xe, nhấc qua thành xe và xoay thẳng theo xe (`bed.ts`). Hết ô thì chồng lên trên. Không bao giờ đặt lên lan can.
-- Thùng giữ nhiệt đã có hàng thì món thứ hai tự vào thùng trống gần nhất của máy. Máy không còn chỗ trên sàn nhưng còn thùng trống thì ngắm vào đâu trên máy cũng cất được.
+- Thùng giữ nhiệt đã có hàng thì món thứ hai tự vào thùng trống gần nhất của máy. Máy không còn chỗ trên sàn nhưng còn thùng trống thì ngắm vào đâu trên máy cũng cất được. Tay kẹp không nối dây cũng nhận hàng từ tay: ôm thùng, ngắm vào máy, bấm E.
+- Máy lạnh và bếp điện chạy ngay cả khi máy còn đang giữ lại để ráp, nên kem không ấm lên trong lúc xếp hàng.
+- Đi thẳng vào cột đèn, thân cây thì đậu tự lách sang bên gần hơn (`sidestep.ts`). Hàng trên tay mắc sau cột thì được kéo vòng qua, miễn là trước tay còn chỗ.
 - Giữ chuột trái thì thấy đường bay, thả ra là ném, chuột phải để thôi. Trên điện thoại giữ nút Ngắm rồi ném và kéo cùng ngón đó để ngắm.
 - Vừa đi vừa nhìn xuống thì hàng vẫn được nâng cao, không kéo lê dưới đất.
 - Nơi giao hàng có viền gỗ sơn và chiếu cói cố định (`places.ts`). Có đơn thì viền sáng lên, từ xa thấy một cột sáng mờ.

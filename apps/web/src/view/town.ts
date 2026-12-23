@@ -1,4 +1,4 @@
-import { BUILDINGS, PEOPLE, qAxis, qMul, qYaw, SKY, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
+import { BUILDINGS, dot, len, PEOPLE, qAxis, qMul, qYaw, SKY, smoothstep, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
@@ -223,7 +223,23 @@ export class TownView {
     }
   }
 
-  draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, spots: LampSpot[], wake: Ripples | null, cheer: (at: Vec) => boolean): void {
+  /** A lantern near the lens or between it and the bean hides the game: it draws in until the view has passed. */
+  private clear(h: Hang, eye: Vec, me?: Vec): number {
+    const d = v3(h.at.x - eye.x, h.at.y - 0.3 - eye.y, h.at.z - eye.z);
+    const far = len(d);
+    if (far > 9) return 1;
+    let k = smoothstep(0.9, 2.6, far);
+    if (me) {
+      const w = v3(me.x - eye.x, me.y - eye.y, me.z - eye.z);
+      const l = len(w) || 1;
+      const along = dot(d, w) / l;
+      const off = Math.sqrt(Math.max(0, far * far - along * along));
+      if (along > 0) k *= Math.max(smoothstep(0.45, 1.15, off), smoothstep(l - 0.4, l + 0.5, along));
+    }
+    return k;
+  }
+
+  draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, me: Vec | undefined, spots: LampSpot[], wake: Ripples | null, cheer: (at: Vec) => boolean): void {
     if (done.includes('great') && night > 0.02) this.skyLanterns(b, time, night);
     this.boats(b, time, wake);
     this.light(done, dt, eye);
@@ -235,9 +251,7 @@ export class TownView {
       // It flares and swells for a moment when it catches fire.
       const flare = k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0;
       const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5)) + flare * 0.9;
-      // One right in front of the lens would hide the bean: it draws in until the view has passed.
-      const clear = Math.min(1, Math.max(0, (Math.hypot(h.at.x - eye.x, h.at.y - 0.3 - eye.y, h.at.z - eye.z) - 0.9) / 1.3));
-      const s = h.size * (1 + flare * 0.16) * clear;
+      const s = h.size * (1 + flare * 0.16) * this.clear(h, eye, me);
       if (s > 0.02) b.get(SHAPES[h.shape ?? 0]).add(h.at, q, s, s, s, h.paint, lit);
       if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size, c: lampColor(h.paint), r: 6 + 6 * h.size, halo: 0.9 * h.size * on, up: 0.3 });
     }
