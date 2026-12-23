@@ -3,6 +3,7 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { RawCubeTexture } from '@babylonjs/core/Materials/Textures/rawCubeTexture';
 import { CubeMapToSphericalPolynomialTools } from '@babylonjs/core/Misc/HighDynamicRange/cubemapToSphericalPolynomial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -53,27 +54,30 @@ function lookAt(h: number): Look {
 }
 
 Effect.ShadersStore.pdSkyVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 worldViewProjection;varying vec3 vD;void main(){vD=position;vec4 p=worldViewProjection*vec4(position,1.);gl_Position=p;}';
-Effect.ShadersStore.pdSkyFragmentShader = `precision highp float;precision highp sampler2DArray;varying vec3 vD;uniform sampler2DArray surfA;${AIR_ALL}
+Effect.ShadersStore.pdSkyFragmentShader = `precision highp float;precision highp sampler2DArray;varying vec3 vD;uniform sampler2DArray surfA;uniform sampler2D cloudA;uniform sampler2D cloudB;${AIR_ALL}
 float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 vec4 nz(vec2 q){return texture(surfA,vec3(q,${LAYER.noise}.));}
+// Only the sun itself may be brighter than where bloom sets in: any other bright patch would get a glaring edge.
+vec3 tame(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));float k=max(0.,l-.5);return c*(l>.5?(.5+.14*(1.-exp(-k/.3)))/l:1.);}
 float puff(vec2 q){vec4 a=nz(q*.055+airDir.w*.0006);vec4 b=nz(q*.21-airDir.w*.0011);return a.r*.62+a.g*.2+b.r*.24+b.b*.09-.07;}
 // Far islands: a jagged line around the horizon that never comes closer.
 float ridge(float a,float s){float m=sin(a*2.+s)+.8*sin(a*3.+s*2.3)+.5*sin(a*5.+s*1.7);float k=smoothstep(.0,1.5,m);float j=.5*sin(a*17.+s*5.)+.3*sin(a*38.+s)+.16*sin(a*71.+s*3.)+.1*sin(a*140.+s*7.);return k*(.7+.34*j*k);}
-// Heaped clouds: balls of vapour on a flat floor, each lit like a ball. Two rows, the far one small and hazy.
-void heaps(inout vec3 c,vec3 d,float s,float night){float fl=max(.05,length(d.xz));float y=d.y/fl;if(y<.02||y>.72)return;
-vec3 R=vec3(-d.z,0.,d.x)/fl;vec3 sl=normalize(vec3(dot(airDir.xyz,R),airDir.y+.25,-dot(airDir.xz,d.xz)/fl));float turn=atan(d.z,d.x)/6.28318+.5;
-vec3 lit=airSun.rgb*mix(1.02,.13,night)+airMid.rgb*.38+airLow.rgb*.24;vec3 dark=airMid.rgb*.6+airTop.rgb*.2+airLow.rgb*.24+airSun.rgb*mix(.2,.02,night);vec3 far=airSky(vec3(d.x,0.,d.z));
-for(int L=0;L<2;L++){if(L==0?y>.27:(y<.1||y>.67))continue;float fL=float(L);float N=L==0?15.:9.;float S=L==0?.07:.15;float u=turn*N+airDir.w*(L==0?.0009:.0016);float id=floor(u);
-for(int j=-1;j<=1;j++){float k=id+float(j);if(abs(u-k-.5)>(L==0?.82:.97))continue;float m=mod(k,N);float r0=h3(vec3(m,fL,1.7));if(r0<(L==0?.25:.42))continue;vec4 r=vec4(r0,h3(vec3(m,fL,2.9)),h3(vec3(m,fL,4.3)),h3(vec3(m,fL,5.9)));
-float sc=S*(.6+.75*r.y);vec2 q=vec2((u-k-.5-(r.z-.5)*.6)*6.28318/N,y-(L==0?.05+.05*r.w:.15+.17*r.w))/sc;if(abs(q.x)>2.3||q.y<-.25||q.y>1.7)continue;
-vec4 a=textureLod(surfA,vec3(q*.1+r.zw*7.,${LAYER.noise}.),1.)-.5;vec4 b=textureLod(surfA,vec3(q*.31+r.xy*5.,${LAYER.noise}.),1.7)-.5;vec2 w=a.rg*.75+b.gb*.42;
-float hh=0.;float ws=0.;vec2 nn=vec2(0.);for(int i=0;i<7;i++){float fi=float(i);float v=h3(vec3(m+.5,fi,fL+3.3));float px=-1.32+fi*.44+.3*(v-.5);float rr=(.24+.5*exp(-px*px*1.25))*(.72+.5*v);vec2 e=(q+w-vec2(px,rr*.62))/rr;float t=1.-dot(e,e);if(t>0.){nn+=e*t*t;ws+=t*t;hh=max(hh,t);}}
-if(ws<=0.)continue;float cov=smoothstep(.01,.3,hh)*smoothstep(-.08,.12,q.y+w.y*.5);if(cov<.003)continue;
-vec2 nm=nn/ws+b.rb*.9;vec3 n=normalize(vec3(nm,sqrt(max(0.,1.-min(1.,dot(nm,nm))))+.2));float lam=smoothstep(-.6,.9,dot(n,sl))*mix(.42,1.,smoothstep(-.05,.6,q.y));
-vec3 cc=mix(dark,lit,lam)+airSun.rgb*pow(s,8.)*(1.-smoothstep(0.,.5,hh))*.8*(1.-night*.75);
-c=mix(c,mix(cc,far,(L==0?.42:.16)*smoothstep(.5,.03,y)+.06),cov*smoothstep(.02,.05,y)*mix(.97,.8,night));}}}
+// Heaped clouds from tools/art/clouds.py: pictures that know how light from each side falls through the vapour. Two rows, the far one small and hazy.
+void heaps(inout vec3 c,vec3 d,float s,float night){float fl=max(.05,length(d.xz));float y=d.y/fl;float px=fwidth(y)*160.;if(y<.02||y>.72)return;
+vec3 R=vec3(-d.z,0.,d.x)/fl;vec3 sl=normalize(vec3(dot(airDir.xyz,R),airDir.y+.12,-dot(airDir.xz,d.xz)/fl));vec3 wt=sl*sl;float turn=atan(d.z,d.x)/6.28318+.5;
+vec3 sun=airSun.rgb*mix(1.12,.15,night);vec3 open=airMid.rgb*.5+airTop.rgb*.42+airLow.rgb*.06;vec3 under=airLow.rgb*.2+airMid.rgb*.1;vec3 far=airSky(vec3(d.x,0.,d.z));
+for(int L=0;L<2;L++){if(L==0?y>.27:(y<.1||y>.7))continue;float fL=float(L);float N=L==0?15.:9.;float S=L==0?.075:.16;float u=turn*N+airDir.w*(L==0?.0009:.0016);float id=floor(u);
+for(int j=-1;j<=1;j++){float k=id+float(j);if(abs(u-k-.5)>.97)continue;float m=mod(k,N);float r0=h3(vec3(m,fL,1.7));if(r0<(L==0?.25:.42))continue;vec4 r=vec4(r0,h3(vec3(m,fL,2.9)),h3(vec3(m,fL,4.3)),h3(vec3(m,fL,5.9)));
+float sc=S*(.62+.7*r.y);vec2 q=vec2((u-k-.5-(r.z-.5)*.6)*6.28318/N,y-(L==0?.05+.05*r.w:.15+.17*r.w))/sc;if(abs(q.x)>1.5||q.y<-.17||q.y>1.36)continue;
+vec4 f=textureLod(surfA,vec3(q*.9+r.zw*7.+airDir.w*.0012,${LAYER.noise}.),max(0.,log2(px/sc)+1.))-.5;q+=f.rg*.022;
+float turned=r.x>.71?-1.:1.;float cell=floor(r.w*7.99);vec2 at=(vec2(mod(cell,2.),floor(cell*.5))+vec2(q.x*turned+1.6,q.y+.2)/vec2(3.2,1.6))/vec2(2.,4.);float lod=max(0.,log2(px/sc));
+vec3 a=textureLod(cloudA,at,lod).rgb;vec3 b=textureLod(cloudB,at,lod).rgb;float cov=clamp(b.b+(f.b+f.g)*.9*b.b*(1.-b.b),0.,1.);cov=smoothstep(.07,.92,cov);if(cov<.004)continue;
+float lam=wt.x*(sl.x*turned>0.?a.r:a.g)+wt.y*a.b+wt.z*(sl.z>0.?b.r:.1+.9*b.g*b.g);
+lam*=mix(.5+.62*b.g,1.,wt.y);
+vec3 cc=sun*lam*(.96+f.b*.16)+open*(.2+.8*b.g)+under*(1.-a.b)+airSun.rgb*pow(s,7.)*(b.g*b.g*.5+(1.-cov)*.5)*(1.-night*.75);
+c=mix(c,mix(tame(cc),far,(L==0?.45:.16)*smoothstep(.5,.03,y)+.05),cov*smoothstep(.02,.05,y)*mix(1.,.86,night));}}}
 void main(){vec3 d=normalize(vD);if(airTop.w>.5){gl_FragColor=vec4(airSea(d),1.);return;}vec3 sd=airDir.xyz;float night=airSun.w;vec3 c=airSky(d);float s=max(dot(d,sd),0.);
-c+=airGlow(d)+airSun.rgb*pow(s,180.)*.5*(1.-night*.6);
+c=tame(c+airGlow(d)+airSun.rgb*pow(s,180.)*.35*(1.-night*.6));
 c+=airSun.rgb*smoothstep(.99962,.99978,s)*mix(14.,0.,night);
 float az=atan(d.z,d.x);
 if(night>.01&&d.y>-.02){float up=smoothstep(.0,.22,d.y);
@@ -86,10 +90,10 @@ c+=au*north*night*smoothstep(.03,.2,d.y)*smoothstep(.95,.4,d.y)*.22;}
 float cr=.78+.34*nz(mp*.16+.3).r;c=mix(c,vec3(1.35,1.36,1.28)*cr*(1.-.25*smoothstep(.5,1.,length(mp))),disc*night);c+=airSun.rgb*exp(-max(length(mp)-1.,0.)*1.1)*.16*night*(1.-disc);}
 if(d.y>.004){vec2 q=d.xz/(d.y+.11);float k=puff(q);float cov=mix(.575,.565,night);float cl=smoothstep(cov,cov+.13,k)*smoothstep(.01,.13,d.y);
 if(cl>.002){vec2 to=normalize(sd.xz+1e-4)*.55*(1.-sd.y*.5);float shade=clamp((k-puff(q+to))*3.4+.55,0.,1.);float thick=smoothstep(cov+.04,cov+.3,k);
-vec3 lit=airSun.rgb*mix(.62,.12,night)+airMid.rgb*.45+airLow.rgb*.3;vec3 dark=airMid.rgb*.72+airTop.rgb*.3+airLow.rgb*.16;vec3 cc=mix(dark,lit,shade*(1.-thick*.38));cc+=airSun.rgb*pow(s,9.)*(1.-thick)*.7*(1.-night*.7);
+vec3 lit=airSun.rgb*mix(.62,.12,night)+airMid.rgb*.45+airLow.rgb*.3;vec3 dark=airMid.rgb*.72+airTop.rgb*.3+airLow.rgb*.16;vec3 cc=mix(dark,lit,shade*(1.-thick*.38));cc=tame(cc+airSun.rgb*pow(s,9.)*(1.-thick)*.7*(1.-night*.7));
 c=mix(c,mix(cc,airSky(vec3(d.x,0.,d.z)),smoothstep(.2,.02,d.y)*.55),cl*.93);}}
 heaps(c,d,s,night);
-if(d.y<.12&&d.y>-.03){float px=fwidth(d.y)*1.2;vec3 hz=airSky(vec3(d.x,.02,d.z))+airGlow(vec3(d.x,.02,d.z));
+if(d.y<.12&&d.y>-.03){float px=fwidth(d.y)*1.2;vec3 hz=tame(airSky(vec3(d.x,.02,d.z))+airGlow(vec3(d.x,.02,d.z)));
 float a=ridge(az,.6)*.062;c=mix(c,mix(hz,airTop.rgb*.55+airMid.rgb*.35,.3),smoothstep(-px,px,a-d.y)*smoothstep(.0,.012,a)*smoothstep(-.03,.004,d.y));
 float b=ridge(az,3.9)*.036;c=mix(c,mix(hz,airTop.rgb*.5+airMid.rgb*.25,.52),smoothstep(-px,px,b-d.y)*smoothstep(.0,.009,b)*smoothstep(-.03,.004,d.y));}
 gl_FragColor=vec4(c,1.);}`;
@@ -116,8 +120,9 @@ export class Sky {
     dome.isPickable = false;
     dome.applyFog = false;
     dome.alwaysSelectAsActiveMesh = true;
-    this.mat = new ShaderMaterial('sky', scene, 'pdSky', { attributes: ['position'], uniforms: ['worldViewProjection', ...AIR_UNIFORMS], samplers: ['surfA'] });
+    this.mat = new ShaderMaterial('sky', scene, 'pdSky', { attributes: ['position'], uniforms: ['worldViewProjection', ...AIR_UNIFORMS], samplers: ['surfA', 'cloudA', 'cloudB'] });
     this.mat.setTexture('surfA', surf.a);
+    for (const n of ['A', 'B']) this.mat.setTexture(`cloud${n}`, new Texture(`./clouds-${n.toLowerCase()}.webp`, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE));
     this.mat.backFaceCulling = false;
     this.mat.disableDepthWrite = true;
     dome.material = this.mat;

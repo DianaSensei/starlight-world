@@ -972,14 +972,8 @@ def n_chili(s):
 
 @model
 def n_coconut(s):
-    # A short palm with the nuts in reach.
-    for i in range(4):
-        s.cyl((i * i * .02, .22 + i * .4, 0), .13 - i * .011, .46, 'wood' if i % 2 else 'wood2', 'y', 10, .015, None, (0, 0, -i * .045))
-    for i in range(9):
-        s.frond((.19, 1.66, 0), i / 9 * math.tau + .2, .36, (.07, .26, .24, .16, .02), 'leaf' if i % 2 else 'leaf2', .75 if i % 2 else .45, .42)
-    for i in range(5):
-        a = i * 1.3
-        s.ball((.17 + math.cos(a) * .17, 1.62 - (i % 2) * .1, math.sin(a) * .17), .115, 'green' if i % 3 == 1 else 'wood2', (1, 1.12, 1), 10)
+    """A short palm with the nuts in reach."""
+    palm(s, 1.6, 9, 11, .03, 1.45, 8)
     for x, z in ((.5, .35), (-.4, .42), (-.2, -.5)):
         s.ball((x, .1, z), .115, 'wood2', (1.1, .95, 1), 10)
 
@@ -1359,14 +1353,22 @@ def t_barrel(s):
 
 @model
 def t_banner(s):
+    """A tall festival flag, sewn to its pole along one side and to a bar on top. It bears the bean of the town."""
     s.lathe((0, 0, 0), [(.2, 0), (.2, .1), (.12, .18), (0, .18)], 'stone2', 16)
     s.cyl((0, 1.9, 0), .04, 3.7, 'bamboo', 'y', 12, .01)
+    for y in (.75, 1.5, 2.25, 3.0):
+        s.torus((0, y, 0), .04, .008, 'bamboo2', 'y', 12, 5)
     s.ball((0, 3.8, 0), .07, 'brass', seg=12)
-    s.rod((0, 3.55, 0), (.72, 3.55, 0), .024, 'bamboo2', 8)
-    for i in range(6):
-        s.box((.38, 3.32 - i * .42, .02 * math.sin(i * 1.3)), (.6, .43, .02), 'cloth', .006, (.05 * math.cos(i * 1.3), 0, 0))
-    s.cyl((.38, 2.95, .03), .17, .02, 'cream', 'z', 24, .004)
-    s.ball((.38, 2.95, .045), .1, 'foam', (.75, 1, .2), 14)
+    s.rod((-.08, 3.56, 0), (.76, 3.56, 0), .024, 'bamboo2', 8)
+    s.flag(.055, .7, 1.05, 3.53, 'flag', 'flagtrim')
+    for i in range(5):
+        s.torus((.05, 1.3 + i * .52, 0), .02, .007, 'cream', 'y', 10, 4)
+    s.patch((.378, 2.86, .012), .215, 'flagcream', 28)
+    s.patch((.378, 2.86, .018), .12, 'flagred', 24, 1.28)
+    for x in (.34, .416):
+        s.patch((x, 2.9, .023), .017, 'flagink', 10, 1.7)
+    for i in range(3):
+        s.patch((.378, 2.25 - i * .3, .012), .085 - i * .014, 'flagcream', 4, 1.15)
 
 
 @model
@@ -1504,25 +1506,71 @@ def p_blossom(s):
     crown(s, [(.32, 2.55, 0, .9), (1.2, 2.2, .3, .62), (-.55, 2.35, .7, .66), (-.2, 2.15, -.85, .64), (.75, 2.3, -.7, .5), (.6, 2.3, .8, .52), (.2, 3.15, .1, .6), (-.65, 2.6, -.1, .52)], 'canopy2', 'canopy', 2)
 
 
+def pine(s, tiers, arms, fingers, wide=.36):
+    """A fir under snow: rings of drooping branches that get shorter and stand up more towards the top."""
+    rnd = random.Random(5)
+    top = 3.75
+    for i in range(6):
+        u, v = i / 6, (i + 1) / 6
+        s.rod((0, u * top * .97, 0), (0, v * top * .97 + .02, 0), .12 * (1 - .9 * u), 'wood2', 9)
+    for i in range(4):
+        a = i / 4 * math.tau + .4
+        s.rod((math.cos(a) * .27, -.04, math.sin(a) * .27), (math.cos(a) * .06, .24, math.sin(a) * .06), .055, 'wood2', 7)
+    for i in range(tiers):
+        u = i / (tiers - 1)
+        # Rings crowd together towards the top and hide the stem.
+        y = .6 + u ** .78 * 2.9
+        l = 1.26 * (1 - u) ** .78 + .27
+        k = max(5, round(arms * (1 - .45 * u)))
+        for j in range(k):
+            a = (j + .5 * (i % 2)) / k * math.tau + rnd.uniform(-.16, .16)
+            s.bough((0, y + rnd.uniform(-.05, .05), 0), a, l * rnd.uniform(.88, 1.1), .1 + .55 * u * u, .42 - .1 * u, wide * (1 + .35 * u), 'pine', 'pinelight', 'snow', fingers, rnd)
+    for j in range(5):
+        a = j / 5 * math.tau
+        s.bough((0, top - .36, 0), a, .27, 1.5, .5, .42, 'pine', 'pinelight', 'snow', 2, rnd)
+    s.ball((0, top - .02, 0), .055, 'snow', (1, 2.1, 1), 8)
+
+
 @model
 def p_pine(s):
-    trunk(s, 1.1, .13, 'wood2')
-    for i in range(5):
-        r = 1.05 - i * .19
-        y = .72 + i * .52
-        s.lathe((0, y, 0), [(r * .5, .1), (r, 0), (r * .96, .06), (r * .55, .42), (.1, .8)], 'pine', 18, .13, (0, i * .7, 0))
-        s.lathe((0, y + .1, 0), [(r * .8, .12), (r * .74, .2), (r * .44, .46), (.08, .76)], 'snow', 18, .1, (0, i * .7, 0))
-    s.ball((0, 3.62, 0), .09, 'snow', (1, 1.5, 1), 10)
+    pine(s, 12, 10, 4)
+
+
+@model
+def p_pine2(s):
+    """The same fir from afar."""
+    pine(s, 9, 7, 2, .5)
+
+
+def palm(s, h, fronds, leaflets, lean=.018, l=1.75, seed=3, w=.055, far=False):
+    rnd = random.Random(seed)
+    n = round(h / .2)
+    at = lambda i: (lean * (i * .2 / .5) ** 2, .02 + i * .2, 0)  # noqa: E731
+    # Every ring is the scar of a fallen leaf, a little wider on top.
+    for i in range(n):
+        r = .135 - .045 * i / n + (.035, .012)[i] if i < 2 else .135 - .045 * i / n
+        x, y, z = at(i + .5)
+        s.cyl((x, y, z), r * .9, .22, 'wood' if i % 2 else 'wood2', 'y', 6 if far else 11, 0 if far else .012, r * 1.08, (0, 0, -lean * i * .32))
+    x, y, _ = at(n)
+    s.ball((x, y - .02, 0), .15, 'green', (1, 1.3, 1), 10)
+    for i in range(fronds):
+        # Young leaves stand in the middle, old ones hang.
+        old = (i * .618) % 1
+        s.plume((x, y + .1, 0), i / fronds * math.tau + rnd.uniform(-.12, .12), l * rnd.uniform(.88, 1.08), 1.0 - 1.0 * old, .95 + .2 * old, 'leaf' if i % 2 else 'leafdeep', 'leaf2', leaflets, w, .36, rnd)
+    for i in range(4):
+        a = i * 1.7
+        s.ball((x + math.cos(a) * .15, y - .1 - (i % 2) * .06, math.sin(a) * .15), .115, 'green' if i == 1 else 'wood2', (1, 1.12, 1), 10)
 
 
 @model
 def p_palm(s):
-    for i in range(7):
-        s.cyl((i * i * .018, .28 + i * .5, 0), .13 - i * .009, .54, 'wood' if i % 2 else 'wood2', 'y', 10, .015, None, (0, 0, -i * .035))
-    for i in range(11):
-        s.frond((.69, 3.56, 0), i / 11 * math.tau, .46, (.09, .34, .34, .26, .16, .02), 'leaf' if i % 2 else 'leaf2', .8 if i % 2 else .45, .36)
-    for i in range(3):
-        s.ball((.7 + math.cos(i * 2.1) * .15, 3.45, math.sin(i * 2.1) * .15), .11, 'wood2', seg=10)
+    palm(s, 3.4, 11, 13)
+
+
+@model
+def p_palm2(s):
+    """The same palm from afar."""
+    palm(s, 3.4, 9, 5, w=.14, far=True)
 
 
 @model

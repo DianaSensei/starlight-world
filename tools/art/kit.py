@@ -8,7 +8,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 # name: (sRGB hex, roughness, metalness, glow, takes paint)
-# Leaves are told apart by roughness .82; wood by .72, moved by .02 to say which way its grain runs.
+# Leaves are told apart by roughness .82, cloth that waves by .875; wood by .72, moved by .02 to say which way its grain runs.
 SURF = {
     'wood': ('b9814f', .72, 0, 0, 0), 'wood2': ('94623a', .72, 0, 0, 0), 'woodpaint': ('e8c79a', .72, 0, 0, 1),
     'bamboo': ('d9bd62', .5, 0, 0, 0), 'bamboo2': ('a98d3e', .55, 0, 0, 0), 'green': ('6fae4e', .8, 0, 0, 0),
@@ -20,10 +20,10 @@ SURF = {
     'spark': ('ffffff', .5, 0, 1, 1), 'glow': ('ffd27a', .5, 0, 1, 0), 'red': ('e0483f', .55, 0, 0, 0), 'redglow': ('ff6a4a', .5, 0, .8, 0), 'cyan': ('6fe3ef', .4, 0, .7, 0),
     'blue': ('3f74d8', .55, 0, 0, 0), 'yellow': ('ffc233', .55, 0, 0, 0), 'foam': ('ff9a4d', .8, 0, 0, 0), 'pink': ('ff8fb8', .6, 0, 0, 0),
     'pcb': ('2c8c6a', .5, .1, 0, 0), 'chip': ('22252d', .4, .1, 0, 0), 'glass': ('bfe9f2', .08, 0, 0, 0), 'solar': ('1f3f86', .2, .3, 0, 0),
-    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0),
+    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0), 'pinelight': ('5d9a68', .82, 0, 0, 0), 'leafdeep': ('4a8a45', .82, 0, 0, 0),
     'ironore': ('b0563a', .8, .25, 0, 0), 'copperore': ('3fae86', .7, .15, 0, 0), 'sulfur': ('f0d63c', .75, 0, 0, 0), 'lime': ('e6e0d0', .95, 0, 0, 0), 'sand': ('e8cf98', .95, 0, 0, 0),
     'black': ('16171d', .5, 0, 0, 0), 'eye': ('1b1a22', .25, 0, 0, 0), 'thatch': ('c9a15a', .95, 0, 0, 0), 'tile': ('8c3d3a', .7, 0, 0, 0), 'tile2': ('3f5f7a', .7, 0, 0, 0),
-    'melon': ('4e9a45', .4, 0, 0, 0), 'melon2': ('2d6b36', .4, 0, 0, 0), 'egg': ('fbeedd', .5, 0, 0, 0), 'cloth': ('ffffff', .9, 0, 0, 1), 'canopy': ('ffffff', .82, 0, 0, 1), 'canopy2': ('d8d8d8', .82, 0, 0, 1), 'skin': ('ffe9c9', .6, 0, .3, 0), 'plaster': ('f3e4c8', .95, 0, 0, 0), 'steel': ('c9d2dc', .25, .9, 0, 0),
+    'melon': ('4e9a45', .4, 0, 0, 0), 'melon2': ('2d6b36', .4, 0, 0, 0), 'egg': ('fbeedd', .5, 0, 0, 0), 'cloth': ('ffffff', .9, 0, 0, 1), 'flag': ('ffffff', .875, 0, 0, 1), 'flagtrim': ('d9d0c2', .875, 0, 0, 1), 'flagcream': ('f8ecd2', .875, 0, 0, 0), 'flagred': ('d8433a', .875, 0, 0, 0), 'flagink': ('2b2530', .875, 0, 0, 0), 'canopy': ('ffffff', .82, 0, 0, 1), 'canopy2': ('d8d8d8', .82, 0, 0, 1), 'skin': ('ffe9c9', .6, 0, .3, 0), 'plaster': ('f3e4c8', .95, 0, 0, 0), 'steel': ('c9d2dc', .25, .9, 0, 0),
 }
 
 
@@ -204,6 +204,85 @@ class Shape:
                 cards.append((pts, s))
                 cards.append(([v.copy() for v in pts[::-1]], s))
         return self._cards(cards, lambda q: Vector((q.x * .7, 1, q.z * .7)))
+
+    def bough(self, at, a, l, rise, droop, wide, surf, light, snow=None, n=5, rnd=random):
+        """A branch of needles that grows towards angle `a`: pointed fingers on both sides of a stem that bends down. Snow lies on it."""
+        o = Vector(at)
+        out = Vector((math.cos(a), 0, math.sin(a)))
+        side = Vector((-out.z, 0, out.x))
+        stem = lambda t: o + out * l * t + Vector((0, l * (rise * t - droop * t * t), 0))  # noqa: E731
+        leaves, white = [], []
+        for sign in (1, -1):
+            for i in range(n):
+                t0, t1 = i / n * .86, (i + 1) / n * .86
+                k = math.sin(math.pi * (.2 + .72 * (i + .5) / n)) * rnd.uniform(.82, 1.12)
+                tip = stem(min(1.04, t1 + .2)) + side * sign * l * wide * k - Vector((0, l * (.07 + .1 * k), 0))
+                pts = [stem(t0), stem(t1), tip]
+                leaves.append((pts if sign < 0 else pts[::-1], light if i >= n - 2 else surf))
+                if snow:
+                    up = Vector((0, .035 + l * .012, 0))
+                    q = [stem(t0) + up, stem(t1) + up, stem(t1).lerp(tip, rnd.uniform(.5, .74)) + up * .5]
+                    white.append((q if sign < 0 else q[::-1], snow))
+        end = [stem(.78) + side * l * .05, stem(1.12) - Vector((0, l * .05, 0)), stem(.78) - side * l * .05]
+        leaves.append((end[::-1], light))
+        c = o - Vector((0, l * .55, 0))
+        self._cards(leaves + [([v.copy() for v in pts[::-1]], surf) for pts, _ in leaves], lambda p: (p - c).normalized() + out * .25)
+        return self._cards(white, lambda p: (p - c).normalized() * .45 + Vector((0, 1, 0)))
+
+    def plume(self, at, a, l, rise, droop, surf, light, n=13, w=.05, leaf=.42, rnd=random):
+        """A palm leaf: a bent rib with narrow leaflets hanging from both sides, longest in the middle."""
+        o = Vector(at)
+        out = Vector((math.cos(a), 0, math.sin(a)))
+        side = Vector((-out.z, 0, out.x))
+        rib = lambda t: o + out * l * (t - .16 * t * t) + Vector((0, l * (rise * t - droop * t * t), 0))  # noqa: E731
+        cards = []
+        for i in range(5):
+            p, q = rib(i / 5), rib((i + 1) / 5)
+            self.rod(p, q, .026 * (1 - .15 * i), light, 5)
+        for sign in (1, -1):
+            for i in range(n):
+                t = .1 + .88 * i / (n - 1)
+                k = l * leaf * (.45 + .75 * math.sin(math.pi * min(1, .12 + .86 * t))) * rnd.uniform(.88, 1.1)
+                p = rib(t)
+                d = (rib(min(1.02, t + .05)) - rib(t - .05)).normalized()
+                go = (side * sign * (1 - .45 * t) + d * (.45 + .6 * t)).normalized()
+                hang = Vector((0, -1, 0))
+                mid = p + go * k * .5 + hang * k * .06
+                tip = p + go * k * .92 + hang * k * (.34 + .16 * t)
+                # Each leaflet is folded along its middle, which catches the light on one half.
+                e = d * w * (1.25 - .5 * t)
+                fold = Vector((0, w * .35, 0))
+                for x, y, s in ((mid - e, mid + fold, surf), (mid + fold, mid + e, light)):
+                    pts = [p, x, tip, y]
+                    cards.append((pts, s))
+                    cards.append(([v.copy() for v in pts[::-1]], surf))
+        c = o - Vector((0, l * .5, 0))
+        return self._cards(cards, lambda p: (p - c).normalized() + Vector((0, .5, 0)))
+
+    def flag(self, x0, x1, y0, y1, surf, trim, nx=7, ny=16, dy=.09):
+        """Hanging cloth in the XY plane, fine enough to wave. The shader moves everything with the roughness of `flag`."""
+        cards = []
+        # A border runs around it.
+        bx, by = (x1 - x0) * .09, dy
+        xs = [x0, x0 + bx] + [x0 + bx + (x1 - x0 - 2 * bx) * i / nx for i in range(1, nx)] + [x1 - bx, x1]
+        ys = [y0, y0 + by] + [y0 + by + (y1 - y0 - 2 * by) * i / ny for i in range(1, ny)] + [y1 - by, y1]
+        for i, (a, b) in enumerate(zip(xs, xs[1:])):
+            for j, (c, d) in enumerate(zip(ys, ys[1:])):
+                edge = i in (0, len(xs) - 2) or j in (0, len(ys) - 2)
+                for z, turn in ((.004, 1), (-.004, -1)):
+                    pts = [Vector((a, c, z)), Vector((b, c, z)), Vector((b, d, z)), Vector((a, d, z))][::turn]
+                    cards.append((pts, trim if edge else surf))
+        return self._cards(cards, lambda p: Vector((0, 0, p.z)))
+
+    def patch(self, at, r, surf, seg=20, sy=1):
+        """A round piece sewn on both sides of a flag."""
+        x, y, z = at
+        cards = []
+        for side in (1, -1):
+            for i in range(seg):
+                a, b = i / seg * math.tau, (i + 1) / seg * math.tau
+                cards.append(([Vector((x, y, z * side)), Vector((x + math.cos(a) * r, y + math.sin(a) * r * sy, z * side)), Vector((x + math.cos(b) * r, y + math.sin(b) * r * sy, z * side))][::side], surf))
+        return self._cards(cards, lambda p: Vector((0, 0, p.z)))
 
     def crag(self, at, size, surf, seed=0, cuts=15, sub=4, top=None):
         """A boulder split along flat planes, like stone that broke rather than wore down. `top` covers its flat tops."""

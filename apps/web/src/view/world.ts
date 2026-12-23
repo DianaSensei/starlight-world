@@ -170,10 +170,6 @@ export class WorldView {
     at.z += (to.z - at.z) * k;
     return sub(at, to);
   }
-  /** Lights near the camera, for reflections on water. */
-  nearLights(eye: Vec): LampSpot[] {
-    return [...this.spots].sort((a, b) => Math.hypot(a.x - eye.x, a.z - eye.z) - Math.hypot(b.x - eye.x, b.z - eye.z)).slice(0, 8);
-  }
 
   private drawNodes(m: Mirror, dt: number, time: number): void {
     for (const n of this.nodes) {
