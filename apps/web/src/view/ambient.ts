@@ -1,4 +1,4 @@
-import { BUILDINGS, coldness, fireness, qAxis, qMul, qYaw, v3, type Terrain, type Vec } from '@starlight/sim';
+import { BUILDINGS, coldness, FALLS, fireness, qAxis, qMul, qYaw, SKY, v3, type Terrain, type Vec } from '@starlight/sim';
 import type { SkyState } from '../gfx/sky';
 import type { Smoke } from '../gfx/smoke';
 import type { Batches } from './batches';
@@ -7,6 +7,8 @@ const X = v3(1, 0, 0);
 const Z = v3(0, 0, 1);
 const TREES = BUILDINGS.filter((b) => b.kind === 'blossom' || b.kind === 'banyan').map((b) => ({ x: b.x, y: b.y, z: b.z, r: b.kind === 'banyan' ? 5 : 2.4, h: b.kind === 'banyan' ? 4.6 : 2.4, paint: b.paint || 4 }));
 const CRATER = { x: 146, z: -86 };
+/** White cloud and spray, which the sun shines through. */
+const WHITE = [1.3, 1.3, 1.3] as const;
 /** Chimneys and pots that steam. */
 const POTS = BUILDINGS.flatMap((b) => (b.kind === 'house' ? [[b, 1.35, 4.6, -0.7, 0.5]] : b.kind === 'cart' ? [[b, -0.45, 1.7, 0, 0.22], [b, 0.3, 1.7, 0, 0.22]] : b.kind === 'smithy' ? [[b, 1.2, 4.2, -1.2, 0.75]] : []) as [typeof b, number, number, number, number][]).map(([b, x, y, z, s]) => ({ x: b.x + Math.cos(b.yaw) * x + Math.sin(b.yaw) * z, y: b.y + y, z: b.z - Math.sin(b.yaw) * x + Math.cos(b.yaw) * z, s }));
 
@@ -39,6 +41,7 @@ export class Ambient {
     if (hot > 0.15) this.embers(b, eye, time, hot);
     if (sky.night < 0.8) this.gulls(b, time);
     this.smoke(soft, eye, time, sky.night);
+    this.clouds(soft, time);
   }
 
   private fireflies(b: Batches, eye: Vec, time: number, k: number): void {
@@ -136,6 +139,23 @@ export class Ambient {
       b.get('fx_wing').add(at, qMul(q, qAxis(Z, flap)), 0.9, 0.9, 0.9, 0);
       b.get('fx_wing').add(at, qMul(q, qMul(qYaw(Math.PI), qAxis(Z, flap))), 0.9, 0.9, -0.9, 0);
     }
+  }
+
+  /** The island in the sky rests on a bank of cloud, and spray stands where its water meets the sea. */
+  private clouds(soft: Smoke, time: number): void {
+    for (let i = 0; i < 20; i++) {
+      const a = i * 2.399 + time * (0.006 + rnd(i, 1) * 0.006);
+      const r = 17 + rnd(i, 2) * 8;
+      const s = 4.5 + rnd(i, 3) * 4.5;
+      soft.add(v3(SKY.x + Math.cos(a) * r, SKY.h - 7 - rnd(i, 4) * 8 + Math.sin(time * 0.2 + i) * 0.5, SKY.z + Math.sin(a) * r), s, WHITE, 0.72, i * 5 + 2);
+    }
+    FALLS.forEach((f, k) => {
+      for (let i = 0; i < 14; i++) {
+        const u = (time * 0.22 + i / 14) % 1;
+        const a = i * 2.399;
+        soft.add(v3(f.x + f.side * 4.9 + Math.cos(a) * (0.7 + u * 3.4), 0.3 + u * (1.4 + 3 * rnd(i, 5)), f.z + Math.sin(a) * (0.7 + u * 3.4)), 0.9 + u * 2.3, WHITE, Math.min(1, u * 7) * (1 - u) * 0.6, i * 3 + k * 50);
+      }
+    });
   }
 
   private smoke(soft: Smoke, eye: Vec, time: number, night: number): void {

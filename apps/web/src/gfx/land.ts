@@ -49,7 +49,7 @@ export function landMesh(scene: Scene, t: Terrain, mat: Material): Mesh {
 /** The island in the sky: a flat top on an upside-down mountain. */
 export function skyIsland(scene: Scene, mat: Material): Mesh {
   const seg = 48;
-  const rings: [number, number][] = [[0, 0], [8, 0], [SKY.r - 1, 0], [SKY.r, -0.3], [SKY.r * 0.98, -2.4], [SKY.r * 0.8, -6], [SKY.r * 0.52, -11], [SKY.r * 0.25, -17], [0.4, -23]];
+  const rings: [number, number][] = [[0, 0], [8, 0], [SKY.r - 1, 0], [SKY.r, -0.3], [SKY.r * 0.98, -2.4], [SKY.r * 0.8, -6], [SKY.r * 0.52, -11], [SKY.r * 0.25, -17], [0.02, -22.5]];
   const pos: number[] = [];
   const idx: number[] = [];
   rings.forEach(([r, y], k) => {

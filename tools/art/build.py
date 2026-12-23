@@ -12,6 +12,7 @@ sys.path.insert(0, HERE)
 import critters  # noqa: E402
 import goods  # noqa: E402
 import hats  # noqa: E402
+import islands  # noqa: E402
 import kit  # noqa: E402
 import models  # noqa: E402
 import places  # noqa: E402
@@ -34,7 +35,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods are drawn for icons alone.
-todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
 for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue

@@ -13,9 +13,10 @@ const MOST = 460;
 Effect.ShadersStore.pdSmokeVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;attribute vec2 uv2;uniform mat4 viewProjection;uniform vec3 right;uniform vec3 up;varying vec2 q;varying vec4 k;varying vec3 w;varying float id;void main(){float s=uv2.x;id=uv2.y;q=uv;k=color;float a=id*6.28+id*3.;vec2 r=vec2(cos(a)*uv.x-sin(a)*uv.y,sin(a)*uv.x+cos(a)*uv.y);w=position+(right*uv.x+up*uv.y)*s;q=uv;gl_Position=viewProjection*vec4(w,1.);}';
 Effect.ShadersStore.pdSmokeFragmentShader = `precision highp float;precision highp sampler2DArray;varying vec2 q;varying vec4 k;varying vec3 w;varying float id;uniform sampler2DArray surfA;uniform vec3 eye;uniform vec3 right;uniform vec3 up;${AIR_ALL}
 void main(){float d=dot(q,q);if(d>=1.)discard;vec4 n=texture(surfA,vec3(q*.21+vec2(id*7.3,id*3.1-airDir.w*.006),${LAYER.noise}.));vec4 n2=texture(surfA,vec3(q*.55+vec2(id*2.3+airDir.w*.004,id*5.1),${LAYER.noise}.));
-float h=(1.-d)*1.25+(n.r-.5)*1.7+(n2.g-.5)*.7-.28;float a=smoothstep(.0,.75,h)*k.a;if(a<.004)discard;
+float h=(1.-d)*1.25+(n.r-.5)*1.7+(n2.g-.5)*.7-.28;float a=smoothstep(.0,.75,h)*smoothstep(1.,.55,d)*k.a;if(a<.004)discard;
 float z=sqrt(max(0.,1.-d));vec3 nr=normalize(right*(q.x+(n.g-.5)*.9)+up*(q.y+(n.b-.5)*.9)+normalize(eye-w)*z);
-float s=dot(nr,airDir.xyz)*.5+.5;vec3 sky=airMid.rgb*.75+airTop.rgb*.5+vec3(.02);vec3 c=k.rgb*(sky*(.55+.45*nr.y)+airSun.rgb*s*s*mix(1.25,.28,airSun.w));
+float s=dot(nr,airDir.xyz)*.5+.5;vec3 sky=airMid.rgb*.75+airTop.rgb*.5+vec3(.02);// Colours above one stand for white cloud, which lets the sun through where smoke would hold it back.
+float thin=clamp((k.r-1.)*4.,0.,1.);vec3 c=min(k.rgb,vec3(1.))*mix(1.,.7,thin)*(sky*(.55+.45*nr.y+.3*thin)+airSun.rgb*(s*s*mix(1.25,.28,airSun.w)+thin*mix(.34,.1,airSun.w)));
 vec4 hz=airHaze(w,eye);gl_FragColor=vec4(mix(c,hz.rgb,hz.a),a);}`;
 
 /** Soft clouds of smoke and steam that always face the eye and catch the light of sun and sky. */

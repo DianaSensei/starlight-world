@@ -5,6 +5,7 @@ import '@fontsource/baloo-2/700.css';
 import { BUILDINGS, DEPOTS, Terrain, ZONES } from '@starlight/sim';
 import { readKit } from './gfx/kit';
 import { isFree, landMesh, Plants, skyIsland } from './gfx/land';
+import { Falls } from './gfx/falls';
 import { Sea } from './gfx/sea';
 import { Lawn } from './gfx/lawn';
 import { Stage, TIERS } from './gfx/stage';
@@ -31,6 +32,7 @@ async function boot(): Promise<void> {
   const terrain = new Terrain();
   landMesh(stage.scene, terrain, stage.land.mat);
   skyIsland(stage.scene, stage.land.mat);
+  const falls = new Falls(stage.scene, stage.air);
   const sea = new Sea(stage.scene, terrain, stage.air);
   const keepOff = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS), ...Object.values(ZONES).map((z) => ({ ...z, r: z.r + 0.4 }))];
   const q = TIERS[tier];
@@ -43,6 +45,7 @@ async function boot(): Promise<void> {
   stage.engine.runRenderLoop(() => {
     stage.keepPace(stage.engine.getDeltaTime());
     app.frame(Math.min(0.1, stage.engine.getDeltaTime() / 1000));
+    falls.update(stage.camera.position, stage.sky.state);
     app.render();
   });
   bootBox.remove();

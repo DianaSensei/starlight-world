@@ -49,6 +49,9 @@ export function rod(b: Batches, a: Vec, c: Vec, r: number, paint: number, lit: n
 }
 
 const ZOETROPES = BUILDINGS.filter((b) => b.kind === 'zoetrope');
+/** Fires that never go out: where their feet stand, and how big they are. */
+const FIRES = BUILDINGS.flatMap((b) => (b.kind === 'brazier' ? [{ x: b.x, y: b.y + 0.98, z: b.z, s: 0.95 }] : b.kind === 'campfire' ? [{ x: b.x, y: b.y + 0.12, z: b.z, s: 0.72 }] : []));
+const PAGODAS = BUILDINGS.filter((b) => b.kind === 'pagoda');
 const DOCKS = BUILDINGS.filter((b) => b.kind === 'dock');
 const BOATS = [[48.5, 60.5, 0.3, 1], [51.5, 63, 0.5, 2], [108, 61, -0.4, 7], [105.5, 58.6, -0.2, 3], [97, -64.5, 1.2, 6]] as const;
 /** Buildings, hanging lanterns, townsfolk and strollers. Lanterns come on as the story moves along. */
@@ -109,6 +112,34 @@ export class TownView {
         const by = b.pad === 'home' ? 'bridge' : b.x < 0 ? 'bridge' : 'pho';
         for (const s of [-1.35, 1.35]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s, b.y + 2.62, b.z - Math.sin(b.yaw) * s), size: 0.9, paint: 1, by, sway: s, ember: 0.45 });
       } else if (b.kind === 'stall') for (const s of [-0.8, 0.8]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s + Math.sin(b.yaw) * 1.1, b.y + 2.35, b.z - Math.sin(b.yaw) * s + Math.cos(b.yaw) * 1.1), size: 0.6, paint: b.paint, by: 'bridge', sway: s + b.x, ember: 0 });
+  }
+
+  /** Tongues of flame that lick up and break off, with a few sparks above them. */
+  private fires(b: Batches, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
+    const tongue = b.get('fx_fire');
+    const spark = b.get('fx_spark');
+    FIRES.forEach((f, k) => {
+      const far = Math.hypot(f.x - eye.x, f.z - eye.z);
+      if (far > 130) return;
+      const flick = 1 + 0.16 * Math.sin(time * 11 + k * 5) * Math.sin(time * 7.3 + k);
+      spots.push({ x: f.x, y: f.y + 0.5, z: f.z, k: 1.5 * f.s * flick, c: [1, 0.42, 0.12], r: 10, halo: 1.5 * f.s * flick * (0.4 + 0.6 * night), up: 0.35 });
+      if (far > 70) return;
+      for (let i = 0; i < 9; i++) {
+        const inner = i > 4;
+        const a = i * 2.4 + Math.sin(time * 1.7 + i) * 0.35;
+        const r = (inner ? 0.09 : 0.2) * f.s;
+        const lick = 0.62 + 0.38 * Math.sin(time * (7 + i * 0.9) + i * 2.1 + k) * Math.sin(time * 4.1 + i * 1.3);
+        const h = f.s * (inner ? 0.95 : 0.8) * lick;
+        const w = f.s * (inner ? 0.5 : 0.72) * (1.1 - 0.25 * lick);
+        const lean = qAxis(v3(Math.sin(a), 0, -Math.cos(a)), 0.16 * Math.sin(time * 3.3 + i * 1.9));
+        tongue.add(v3(f.x + Math.cos(a) * r, f.y, f.z + Math.sin(a) * r), qMul(lean, qYaw(i)), w, h, w, inner ? 3 : 6, inner ? 2.2 : 1.5);
+      }
+      for (let i = 0; i < 5; i++) {
+        const u = (time * (0.45 + i * 0.05) + i * 0.37 + k * 0.21) % 1;
+        const s = 0.028 * f.s * (1 - u);
+        spark.add(v3(f.x + Math.sin(u * 5 + i * 2) * 0.22, f.y + 0.5 + u * 1.9 * f.s, f.z + Math.cos(u * 4 + i * 3) * 0.22), qYaw(0), s, s, s, i % 2 ? 6 : 3, 3);
+      }
+    });
   }
 
   /** Moored boats ride the waves. */
@@ -216,6 +247,8 @@ export class TownView {
       if (near < 120) b.get('t_shadows').add(v3(z.x, z.y, z.z), qYaw(z.yaw + time * 0.35), 1, 1, 1);
       spots.push({ x: z.x, y: z.y + 1.4, z: z.z, k: 1.5, r: 13, halo: 1.9 });
     }
+    this.fires(b, time, night, eye, spots);
+    for (const p of PAGODAS) spots.push({ x: p.x, y: p.y + 1.6, z: p.z, k: 0.9, r: 9, halo: 1.6 });
     for (const d of DOCKS) {
       if (Math.hypot(d.x - eye.x, d.z - eye.z) > 130) continue;
       // The two small lamps at the ends of a landing stage never go out.
