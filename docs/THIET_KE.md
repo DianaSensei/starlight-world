@@ -50,6 +50,7 @@ Biển trước đây chỉ là chỗ rơi xuống. Giờ dưới đó là một
 - **Hơi thở**: 25 giây. Bơi nhanh tốn gấp 1,6 lần, nước có ga giảm còn một nửa. Hết hơi không chết: đậu buông đồ và tự vọt lên mặt nước.
 - **Cột bọt khí**: 8 chỗ có bọt dâng từ đáy, chui vào là thở được. Nhờ vậy lượt lặn thành đường đi từ cột này sang cột kia.
 - **Trai khổng lồ**: 12 con, há rồi khép theo nhịp 11 giây. Há miệng thì bơi sát vào lấy ngọc: 25 Xu, và cả phố nín thở thêm được 3 giây. Đủ 12 viên thì được thưởng 200 Xu, lặn được 61 giây.
+- **Mang đồ theo**: ôm được gì thì lặn cùng được, càng nặng bơi càng chậm. Buông ra thì món kín nổi lên, món hở chìm xuống đáy, có lực cản và khối nước kèm theo nên không món nào bắn vọt khỏi mặt biển. Sao rơi xuống biển giờ lặn xuống nhặt được. Vịt chịu lặn, gà và heo thì tự thoát ra.
 - **Chia nhau hơi thở**: hai đậu sát nhau dưới 1,4 m thì ai còn nhiều hơi sẽ san cho người gần hết. Đi hai người lặn được xa và sâu hơn hẳn đi một.
 - **Rạn san hô**: ba nơi (Rạn San Hô giữa Chợ Đêm và Làng Chài, Rừng Rong, Suối Bọt gần Đảo Lửa) có san hô, rong, đàn cá tản ra khi có người bơi tới, cá hề, rùa, sứa; ban đêm có cá chép lồng đèn. Tất cả tính theo đồng hồ của phố nên ai cũng thấy giống nhau mà không tốn đường truyền.
 

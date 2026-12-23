@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
+import { cargoDef } from './cargo';
 import { BREATH, clamOpen, CLAMS, PEARL_BREATH, PEARL_XU, SPRINGS } from './dive';
 import { Game } from './game';
 import { len, v3, type Vec } from './math';
@@ -153,4 +154,18 @@ test('clams and springs lie on the bed, deep enough and never on a wall', () => 
       expect(slope, `${what} ${i} at ${c.y.toFixed(1)}`).toBeLessThan(0.75);
       for (const o of [...CLAMS, ...SPRINGS]) if (o !== c) expect(Math.hypot(o.x - c.x, o.z - c.z), `${what} ${i}`).toBeGreaterThan(2);
     }
+});
+
+test('what floats comes up from the deep without leaping out of the sea, and what is open sinks', async () => {
+  const { g } = await sea();
+  const kinds = ['crate', 'melon', 'pho', 'cream', 'eggs', 'pack', 'boom', 'star', 'core'] as const;
+  const items = kinds.map((k, i) => g.world.spawnItem(k, v3(OPEN.x - 8 + i * 2, -6, OPEN.z + 6)));
+  const top = items.map(() => -9);
+  run(g, 8, () => items.forEach((it, i) => (top[i] = Math.max(top[i], g.world.itemPos(it.id).y))));
+  for (const [i, k] of kinds.entries()) {
+    const at = g.world.itemPos(items[i].id).y;
+    expect(top[i], k).toBeLessThan(0.8);
+    if (cargoDef(k).open) expect(at, k).toBeLessThan(-6);
+    else expect(Math.abs(at), k).toBeLessThan(0.35);
+  }
 });

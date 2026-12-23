@@ -63,7 +63,9 @@ export function stepDive(w: World, p: Player, dt: number): boolean {
     if (!down || !p.swim || d.gasp || d.air < d.lung * 0.2) return false;
     d.under = true;
     // Both hands are for swimming: only what one bean can hold comes along.
-    if (p.haul || p.lift) w.letGo(p);
+    const pet = w.items.get(p.carry)?.kind;
+    // Hens and pigs want nothing to do with it. Ducks do not mind.
+    if (p.haul || p.lift || pet === 'hen' || pet === 'pig') w.letGo(p);
     w.emit({ t: 'dive', at: { ...at }, who: p.id });
   } else if (at.y > UNDER + 0.12 && (!down || d.gasp)) {
     d.under = false;

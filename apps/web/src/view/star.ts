@@ -35,7 +35,7 @@ export class StarView {
       return;
     }
     if (hot > 0.05 && Math.random() < dt * 14 * hot) fx.add({ model: 'fx_spark', p: v3(p.x + (Math.random() - 0.5) * 0.4, p.y + 0.15, p.z + (Math.random() - 0.5) * 0.4), v: v3((Math.random() - 0.5) * 0.7, 1.1 + Math.random(), (Math.random() - 0.5) * 0.7), size: 0.05, paint: Math.random() < 0.5 ? 6 : 3, lit: 4, life: 0.9, g: -0.4 });
-    if (i.temp > 60 && i.temp < 250 && Math.random() < dt * 5) fx.add({ p: v3(p.x, p.y + 0.25, p.z), v: v3(0.1, 0.6, 0.05), size: 0.07, grow: 0.25, paint: 9, life: 1.3, drag: 0.6 });
+    if (p.y > -0.3 && i.temp > 60 && i.temp < 250 && Math.random() < dt * 5) fx.add({ p: v3(p.x, p.y + 0.25, p.z), v: v3(0.1, 0.6, 0.05), size: 0.07, grow: 0.25, paint: 9, life: 1.3, drag: 0.6 });
     if (held || v > 1.5) return;
     // A thread of light stands over it, thinner towards the top, and wide enough to be found from the next island.
     const paint = hot > 0.3 ? 3 : 7;

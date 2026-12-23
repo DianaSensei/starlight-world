@@ -272,7 +272,9 @@ export class WorldView {
       if (i.broken) this.dyn.get(`c_${i.kind}`).add(v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
       else this.dyn.get(`c_${i.kind}`).add(p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, i.id === target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
       if (puff && d.t0 !== undefined && !i.broken) {
-        if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
+        if (p.y < -0.3) {
+          if (i.temp > 55) this.bubble(v3(p.x, p.y + 0.24, p.z), 0.3);
+        } else if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
         else if (i.temp < 0) this.fx.add({ p: v3(p.x + (Math.random() - 0.5) * 0.3, p.y - 0.1, p.z + (Math.random() - 0.5) * 0.3), v: v3(0, -0.2, 0), size: 0.05, grow: 0.12, paint: 7, life: 0.9, drag: 0.6 });
       }
     }
@@ -285,7 +287,7 @@ export class WorldView {
       if (p.soapy) this.fx.add({ model: 'fx_bubble', p: o, v: v3((Math.random() - 0.5) * 0.5, 0.3, (Math.random() - 0.5) * 0.5), size: 0.05 + Math.random() * 0.06, paint: 0, life: 1.6, g: -0.2 });
       else this.fx.add({ p: v3(o.x, p.track.p.y - 0.55, o.z), v: v3(), size: 0.07, paint: 9, life: 1.4, drag: 9 });
     }
-    if ((!p.freezing && !p.hot && !p.spicy) || Math.random() > dt * (p.spicy ? 22 : 7)) return;
+    if (p.track.p.y < -0.6 || (!p.freezing && !p.hot && !p.spicy) || Math.random() > dt * (p.spicy ? 22 : 7)) return;
     const at = p.track.p;
     const f = v3(Math.sin(p.faceNow), 0, Math.cos(p.faceNow));
     const mouth = v3(at.x + f.x * 0.3, at.y + 0.12, at.z + f.z * 0.3);
