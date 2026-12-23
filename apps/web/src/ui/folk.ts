@@ -1,0 +1,44 @@
+import type { Mirror } from '@starlight/net';
+import { KEEPER, makerName, PAINTS, type Command } from '@starlight/sim';
+import { el, fill } from './dom';
+
+export interface FolkHost {
+  m: Mirror;
+  send(c: Command): void;
+  /** Shows a player out of the town. */
+  out(id: number): void;
+}
+
+/** Who is in the shared town, and who may change whose things. */
+export function folkCard(h: FolkHost): HTMLElement {
+  const card = el('div.card.folk');
+  const draw = (): void => {
+    const d = h.m.town?.deeds;
+    if (!d) return;
+    const me = h.m.folk;
+    const keeper = me === KEEPER;
+    const law = (own: boolean, name: string): HTMLElement => el(`button${d.own === own ? '.on' : ''}`, { disabled: !keeper, onclick: () => h.send({ c: 'law', own }) }, name);
+    const rows = [...h.m.players.values()].map((p) => {
+      const mine = d.folk[me - 1]?.pals.includes(p.folk);
+      const you = p.id === h.m.you;
+      return el('div.foot',
+        el('div.who', el('i', { style: { background: PAINTS[p.color] ?? PAINTS[0] } }), el('b', p.name), el('span.soft', [you && 'bạn', p.folk === KEEPER && 'chủ phố', !p.folk && 'khách'].filter(Boolean).join(', '))),
+        !you && el('div.rowb',
+          d.own && me > 0 && p.folk > 0 && el(`button${mine ? '.on' : ''}`, { onclick: () => h.send({ c: 'pal', who: p.folk, on: !mine }) }, mine ? 'Đang sửa chung' : 'Cho sửa đồ của tôi'),
+          keeper && el('button.quiet', { onclick: (e: Event) => {
+            // Asked twice: the way back is shut for ten minutes.
+            const b = e.currentTarget as HTMLButtonElement;
+            if (b.dataset.sure) return h.out(p.id);
+            b.dataset.sure = '1';
+            b.textContent = 'Mời ra 10 phút?';
+          } }, 'Mời ra')));
+    });
+    fill(card,
+      el('div', el('h3', 'Ai sửa được đồ trong phố?'), el('p.soft', d.own ? 'Đồ ai nấy sửa. Lái xe, chất hàng, bấm nút thì vẫn dùng chung.' : 'Ai cũng xây thêm, tháo, sơn được mọi thứ.', keeper ? '' : ` Chủ phố là ${makerName(d, KEEPER)}.`)),
+      el('div.tabs', law(false, 'Ai cũng sửa'), law(true, 'Đồ ai nấy sửa')),
+      ...rows);
+  };
+  card.addEventListener('phodau-town', draw);
+  draw();
+  return card;
+}

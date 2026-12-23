@@ -1,4 +1,4 @@
-import { CellMap, type Cargo, type Construct, type FxId, type Part, type Quat, type Run, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import { CellMap, makerName, mayChange, type Cargo, type Construct, type FxId, type Part, type Quat, type Run, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
 import type { GaugeRow, ServerMsg } from './protocol';
 
 interface Sample {
@@ -63,6 +63,8 @@ export interface ConView {
   wires: Construct['wires'];
   live: boolean;
   name?: string;
+  /** Number of its maker in the deeds, 0 for everybody's. */
+  owner: number;
   anchored: boolean;
   bodies: Map<number, Track>;
   effort: Map<number, number>;
@@ -90,6 +92,8 @@ export interface PlayerView {
   name: string;
   color: number;
   hat: string;
+  /** Number in the deeds of the town. */
+  folk: number;
   track: Track;
   face: number;
   faceNow: number;
@@ -133,9 +137,18 @@ export class Mirror {
   onNote: (n: Note) => void = () => {};
   onChat: (from: number, text: string) => void = () => {};
   onTown: (t: TownState) => void = () => {};
-  onFull: (why: string) => void = () => {};
   private gap = 1 / 60;
   private lastSnap = 0;
+
+  /** This player's number in the deeds of the town. */
+  get folk(): number {
+    return this.players.get(this.you)?.folk ?? 0;
+  }
+  /** Why this player may not change that thing, if so. */
+  locked(c: ConView): string | undefined {
+    const d = this.town?.deeds;
+    return d && !mayChange(d, this.folk, c.owner) ? `Đồ của ${makerName(d, c.owner)}` : undefined;
+  }
 
   take(m: ServerMsg): void {
     switch (m.t) {
@@ -143,8 +156,6 @@ export class Mirror {
         this.you = m.you;
         this.online = m.online;
         return;
-      case 'full':
-        return this.onFull(m.why);
       case 'who': {
         const ids = new Set(m.players.map((p) => p.id));
         for (const id of this.players.keys()) if (!ids.has(id)) this.players.delete(id);
@@ -153,7 +164,9 @@ export class Mirror {
           v.name = p.name;
           v.color = p.color;
           v.hat = p.hat;
+          v.folk = p.folk;
         }
+        if (this.town) this.onTown(this.town);
         return;
       }
       case 'items': {
@@ -166,7 +179,7 @@ export class Mirror {
         const old = this.cons.get(m.con.id);
         const parts = m.con.parts;
         const v: ConView = {
-          id: m.con.id, parts, byId: new Map(parts.map((p) => [p.id, p])), cells: new CellMap(parts), wires: m.con.wires, live: m.con.live, name: m.con.name, anchored: parts.some((p) => p.kind === 'foundation'),
+          id: m.con.id, parts, byId: new Map(parts.map((p) => [p.id, p])), cells: new CellMap(parts), wires: m.con.wires, live: m.con.live, name: m.con.name, owner: m.con.owner, anchored: parts.some((p) => p.kind === 'foundation'),
           bodies: new Map(), effort: old?.effort ?? new Map(), served: old?.served ?? 1, stored: old?.stored ?? 0, demand: old?.demand ?? 0, supply: old?.supply ?? 0, stress: old?.stress ?? new Map(), rev: (old?.rev ?? 0) + 1,
         };
         for (const b of m.bodies) {
@@ -267,7 +280,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, carry: 0, emote: 0, emoteAt: -99 };
+      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, carry: 0, emote: 0, emoteAt: -99 };
       this.players.set(id, v);
     }
     return v;

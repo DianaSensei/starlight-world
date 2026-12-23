@@ -1,5 +1,6 @@
 import { blueprintCost, blueprintLevel, checkBlueprint, footing, instantiate, MAX_PARTS, turnBlueprint } from './blueprint';
 import { addPart, CellMap, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, SUNK, type Construct, type Part, type PlaceSpec, type Pose } from './construct';
+import { mayChange, mayJoin } from './deeds';
 import type { Command, Game } from './game';
 import { CELL, cellKey, DIRS, opposite } from './grid';
 import { GROUPS } from './machine';
@@ -93,14 +94,14 @@ function putOne(g: Game, pl: Player, s: Place, target: Construct | undefined): {
     for (const d of [3, 0, 1, 4, 5, 2] as const) {
       const v = DIRS[d];
       const n = gridOwner(g, s.x + v.x, s.y + v.y, s.z + v.z);
-      if (!n || isWheel(n.p.kind)) continue;
+      if (!n || isWheel(n.p.kind) || !mayChange(g.deeds, pl.folk, n.c.owner)) continue;
       con = n.c;
       spec = { ...spec, x: n.p.x - v.x, y: n.p.y - v.y, z: n.p.z - v.z, on: n.p.id };
       break;
     }
   }
   const fresh = !con;
-  con ??= newConstruct(w.id(), pl.id, gridCentre(s.x, s.y, s.z));
+  con ??= newConstruct(w.id(), pl.folk, gridCentre(s.x, s.y, s.z));
   if (fresh) spec = { ...spec, x: 0, y: 0, z: 0, on: undefined };
   const m = w.machines.get(con.id);
   const base = m?.byId.get(spec.on ?? -1);
@@ -236,7 +237,7 @@ function mergeAround(g: Game, c: Construct, p: Part): void {
   if (p.g !== base) return;
   for (const v of DIRS) {
     const n = gridOwner(g, gx + v.x, gy + v.y, gz + v.z);
-    if (!n || n.c === c || !hasFoundation(n.c)) continue;
+    if (!n || n.c === c || !hasFoundation(n.c) || !mayJoin(g.deeds, c.owner, n.c.owner)) continue;
     const other = n.c;
     const root = other.parts.find((q) => q.kind === 'foundation')!.g;
     if (n.p.g !== root) continue;
@@ -286,7 +287,7 @@ export function stamp(g: Game, pl: Player, s: Extract<Command, { c: 'stamp' }>):
     if (stop) return stop;
   }
   g.take(cost);
-  const con = newConstruct(w.id(), 0, pos);
+  const con = newConstruct(w.id(), pl.folk, pos);
   con.name = plan.name;
   instantiate(b, con, () => w.id());
   const [main, ...rest] = pieces(con.parts);

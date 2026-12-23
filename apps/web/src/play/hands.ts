@@ -269,6 +269,7 @@ export class Hands {
       o = this.orient(kind, hit.face, body.q, hit.con);
       p = add(body.p, rotate(body.q, v3(cell.x * CELL, cell.y * CELL, cell.z * CELL)));
       q = qMul(body.q, partRot(o.dir, o.yaw));
+      bad ??= this.m.locked(hit.con);
       if (hit.con.live && !hit.con.anchored) bad ??= 'Máy đang chạy, bấm F để giữ lại';
       else if (isWheel(hit.part.kind)) bad ??= 'Không gắn lên bánh xe được';
       else if (isWheel(kind) && isJoint(hit.part.kind) && hit.face === hit.part.dir) bad ??= 'Đặt một khối khung trước đã';
@@ -649,6 +650,7 @@ export class Hands {
 
   private aimMachine(c: ConView, p: Part): void {
     const d = partDef(p.kind);
+    const locked = this.m.locked(c);
     const lines: string[] = [];
     const keys: [string, string][] = [];
     const use = (label: string): void => {
@@ -685,7 +687,7 @@ export class Hands {
         this.cmd = { c: 'use', con: c.id, part: seat.id };
       }
     }
-    if (d.cfg) {
+    if (d.cfg && !locked) {
       const i = (d.cfg.values as readonly number[]).indexOf(p.cfg);
       keys.push(['G', `${d.cfg.label}: ${d.cfg.names?.[i] ?? p.cfg}`]);
     }
@@ -695,7 +697,8 @@ export class Hands {
       const s = c.stress.get(p.id);
       if (this.stressOn === c.id && s !== undefined) lines.push(`Mối nối đang chịu ${Math.round(s * 100)}% sức bền`);
       keys.push(['T', this.stressOn === c.id ? 'Tắt soi lực' : 'Soi lực']);
-    } else keys.push(['F', c.live ? 'Giữ lại để sửa' : 'Thả cho chạy']);
+    } else if (!locked) keys.push(['F', c.live ? 'Giữ lại để sửa' : 'Thả cho chạy']);
+    if (locked) lines.push(`${locked}, chỉ dùng chứ không sửa được`);
     this.tip = { title: d.name, lines, keys };
   }
 

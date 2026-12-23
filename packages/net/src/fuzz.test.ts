@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { briefsFor, buildPreset, calendarDay, HATS, STORY, toBlueprint } from '@starlight/sim';
 import { expect, test } from 'vitest';
-import { Host } from './host';
+import { Host, type Peer } from './host';
 import { parseClientMsg, type ServerMsg } from './protocol';
 
 const COMMANDS = ['place', 'row', 'remove', 'undo', 'wire', 'live', 'cfg', 'paint', 'smear', 'use', 'pack', 'grab', 'drop', 'throw', 'lift', 'treat', 'feed', 'stand', 'mine', 'scoop', 'buy', 'shop', 'sell', 'stock', 'crate', 'unpack', 'mix', 'eat', 'accept', 'abandon', 'resend', 'stamp', 'scrap', 'sleep', 'emote', 'hat', 'sandbox', 'unstick'];
@@ -20,7 +20,7 @@ test('random commands never break the world', async () => {
   const junk = (): unknown => pick<unknown>([0, 1, -1, 2.5, 1e308, -1e9, 7, 40, 'wood', 'motor', 'seat', 'iron', '__proto__', 'constructor', 'toString', '', null, true, false, [], {}, [1, 'a'], { iron: 3 }, { iron: -5 }, { __proto__: 1 }, plan, { ...plan, parts: [[1]] }, { ...plan, wires: 'x' }, 'first', 'day', 'cat', 'crown', undefined]);
   const h = new Host(RAPIER, 3, true);
   let sent = 0;
-  const p = h.join((m: ServerMsg) => void (sent += m.t.length), 'Thử', 1)!;
+  const p = h.join((m: ServerMsg) => void (sent += m.t.length), 'Thử', 1) as Peer;
   h.receive(p.id, { t: 'cmd', cmd: { c: 'place', kind: 'foundation', con: 0, x: -150, y: 6, z: 92, dir: 2, yaw: 0, paint: 0 } });
   const start = h.game.xu;
   const worth = Object.values(h.game.bag).reduce((s, n) => s + n, 0);

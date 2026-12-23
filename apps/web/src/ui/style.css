@@ -194,6 +194,9 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .card .head { display: flex; gap: 11px; align-items: center; }
 .card .head > div:nth-child(2), .card .head > div:only-of-type { flex: 1; }
 .card p { font-size: 14.5px; text-wrap: pretty; }
+.folk .who { display: flex; align-items: center; gap: 9px; }
+.folk .who i { width: 14px; height: 18px; border-radius: 50%; flex: none; }
+#ui .folk .tabs button:disabled { opacity: .55; cursor: default; }
 .card .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pay { color: var(--lamp); font-weight: 700; }
 
@@ -267,7 +270,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 #ui .row2 button { font-size: 14px; padding: 5px 12px; }
 .row2 .xu { color: var(--lamp); font-size: 13px; }
 /* An open panel has the screen to itself. */
-#ui:has(.veil:not([hidden])) .hud > :not(.toasts) { opacity: 0; }
+#ui:has(.menu) .hud > :not(.toasts), #ui:has(.veil:not([hidden])) .hud > :not(.toasts) { opacity: 0; }
 .mixrow { display: flex; align-items: center; gap: 8px; background: #242858; border-radius: 11px; padding: 5px 7px 5px 12px; font-weight: 600; }
 .mixrow > span:first-child { flex: 1; }
 #ui .mixrow button { padding: 1px 11px; font-size: 17px; }

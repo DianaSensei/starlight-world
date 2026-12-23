@@ -37,6 +37,7 @@ const SAVE = 'phodau.save';
 const PLANS = 'phodau.plans';
 const BAR = 'phodau.bar';
 const USED = 'phodau.used';
+const KEY = 'phodau.key';
 
 /** Goes up when the levels mean something new, so that old choices are forgotten. */
 const LOOK = 2;
@@ -44,6 +45,14 @@ export const loadSettings = (): Settings => {
   const s = (read(SETTINGS) ?? {}) as Partial<Settings>;
   const n = (v: unknown, d: number, lo: number, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
   return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.look === LOOK && (s.tier === 'low' || s.tier === 'mid' || s.tier === 'high') ? s.tier : FINGERS ? 'low' : 'high', look: LOOK, mouse: n(s.mouse, 1, 0.2, 3), music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1), hat: typeof s.hat === 'string' ? s.hat.slice(0, 20) : '' };
+};
+/** Secret of this browser, so that a shared town knows its beans again. */
+export const myKey = (): string => {
+  const old = read(KEY);
+  if (typeof old === 'string' && /^[a-z0-9]{16,64}$/.test(old)) return old;
+  const key = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  write(KEY, key);
+  return key;
 };
 export const saveSettings = (s: Settings): boolean => write(SETTINGS, s);
 export const loadGame = (): SaveData | null => {

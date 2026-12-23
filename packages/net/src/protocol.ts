@@ -1,7 +1,7 @@
 import { parseCommand } from './command';
 import type { Cargo, Command, Construct, Controls, FxId, Note, PlayerInput, Run, TownState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 8;
+export const PROTOCOL = 9;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
@@ -23,12 +23,12 @@ export interface Snap {
 }
 export interface ConMsg {
   t: 'con';
-  con: Pick<Construct, 'id' | 'parts' | 'wires' | 'live' | 'name'>;
+  con: Pick<Construct, 'id' | 'parts' | 'wires' | 'live' | 'name' | 'owner'>;
   bodies: BodyRow[];
 }
 export type ServerMsg =
   | { t: 'welcome'; you: number; protocol: number; online: boolean }
-  | { t: 'who'; players: { id: number; name: string; color: number; hat: string }[] }
+  | { t: 'who'; players: { id: number; name: string; color: number; hat: string; folk: number }[] }
   | { t: 'items'; items: { id: number; kind: string; order: number; load?: Cargo['load'] }[] }
   | ConMsg
   | { t: 'gone'; ids: number[] }
@@ -42,15 +42,16 @@ export type ServerMsg =
   /** The player's own body: food at work with seconds left, and heat from -1 to 1. */
   | { t: 'me'; fx: [FxId, number][]; feel: number }
   /** The race this player is in. */
-  | { t: 'run'; run: Run | null }
-  | { t: 'full'; why: string };
+  | { t: 'run'; run: Run | null };
 
 export type ClientMsg =
-  | { t: 'hello'; protocol: number; name: string; color: number }
+  | { t: 'hello'; protocol: number; name: string; color: number; /** Secret of this browser: proves on the next visit that it is the same bean. */ key: string }
   | { t: 'input'; input: PlayerInput }
   | { t: 'cmd'; cmd: Command }
   | { t: 'watch'; con: number }
-  | { t: 'chat'; text: string };
+  | { t: 'chat'; text: string }
+  /** The keeper shows a player out. */
+  | { t: 'out'; who: number };
 
 const num = (v: unknown, lo: number, hi: number, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -60,7 +61,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
   if (!isRecord(raw)) return null;
   switch (raw.t) {
     case 'hello':
-      return { t: 'hello', protocol: num(raw.protocol, 0, 1e6), name: cleanText(raw.name, 16) || 'Đậu', color: Math.floor(num(raw.color, 0, 15)) };
+      return { t: 'hello', protocol: num(raw.protocol, 0, 1e6), name: cleanText(raw.name, 16) || 'Đậu', color: Math.floor(num(raw.color, 0, 15)), key: typeof raw.key === 'string' && /^[a-z0-9]{16,64}$/.test(raw.key) ? raw.key : '' };
     case 'input': {
       if (!isRecord(raw.input)) return null;
       const i = raw.input;
@@ -81,6 +82,8 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
     }
     case 'watch':
       return { t: 'watch', con: Math.floor(num(raw.con, 0, 1e9)) };
+    case 'out':
+      return { t: 'out', who: Math.floor(num(raw.who, 0, 1e9)) };
     case 'chat': {
       const text = cleanText(raw.text, 120);
       return text ? { t: 'chat', text } : null;

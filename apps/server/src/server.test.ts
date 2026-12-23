@@ -23,9 +23,9 @@ class Client {
   closed = '';
   you = 0;
   readonly ws: WebSocket;
-  constructor(port: number, room: string, name: string, origin = 'http://localhost:5188') {
+  constructor(port: number, room: string, name: string, origin = 'http://localhost:5188', key = '') {
     this.ws = new WebSocket(`ws://127.0.0.1:${port}/?room=${room}`, { origin });
-    this.ws.on('open', () => this.send({ t: 'hello', protocol: PROTOCOL, name, color: 1 }));
+    this.ws.on('open', () => this.send({ t: 'hello', protocol: PROTOCOL, name, color: 1, key }));
     this.ws.on('message', (d) => {
       const m = JSON.parse(String(d)) as ServerMsg;
       if (m.t === 'welcome') this.you = m.you;
@@ -70,6 +70,36 @@ test('two players share one town, and it is still there after a restart', async 
   const c = new Client(s.port, 'PHO1', 'Chi');
   await until(() => c.got.some((m) => m.t === 'con'), 'saved');
   c.ws.close();
+});
+
+test('the first bean keeps the keys of a town, also after a restart, and may show others out', async () => {
+  let s = await start();
+  const keys = ['a'.repeat(20), 'b'.repeat(20)];
+  const deeds = (c: Client): { own: boolean; folk: { name: string }[] } | undefined => c.got.filter((m) => m.t === 'town').at(-1)?.town.deeds;
+  let an = new Client(s.port, 'KHOA', 'An', undefined, keys[0]);
+  await until(() => an.you > 0);
+  let ba = new Client(s.port, 'KHOA', 'Ba', undefined, keys[1]);
+  await until(() => ba.you > 0);
+  ba.send({ t: 'cmd', cmd: { c: 'law', own: true } });
+  await until(() => ba.got.some((m) => m.t === 'note' && m.note.text.includes('Chỉ chủ phố')), 'refused');
+  an.send({ t: 'cmd', cmd: { c: 'law', own: true } });
+  await until(() => !!deeds(ba)?.own, 'law');
+  expect(JSON.stringify(ba.got)).not.toContain(s.rooms.open.get('KHOA')!.host.game.marks[0]);
+  await s.close();
+  s = await start();
+  // This time the other one comes first.
+  ba = new Client(s.port, 'KHOA', 'Ba', undefined, keys[1]);
+  await until(() => ba.you > 0);
+  an = new Client(s.port, 'KHOA', 'An', undefined, keys[0]);
+  await until(() => an.you > 0 && deeds(an)?.own === true);
+  expect(deeds(an)!.folk.map((f) => f.name)).toEqual(['An', 'Ba']);
+  ba.send({ t: 'out', who: an.you });
+  an.send({ t: 'out', who: ba.you });
+  await until(() => ba.closed.startsWith('4005'), 'shown out');
+  expect(an.closed).toBe('');
+  const again = new Client(s.port, 'KHOA', 'Ba', undefined, keys[1]);
+  await until(() => again.closed.startsWith('4004'), 'barred');
+  an.ws.close();
 });
 
 test('strangers, bad codes, old versions and a full server are turned away', async () => {

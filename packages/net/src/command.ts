@@ -72,6 +72,8 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   emote: { e: whole(0, 7) },
   hat: { hat: word },
   sandbox: { on: bool },
+  law: { own: bool },
+  pal: { who: whole(1, 1000), on: bool },
   unstick: {},
 };
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -10,6 +11,9 @@ const MAX_MESSAGE = 96 * 1024;
 /** Messages a second one player may send; the client sends about 60. */
 const RATE = 150;
 const HELLO_WITHIN = 8000;
+
+/** Room files keep only this trace of a browser's secret. */
+const markOf = (key: string): string => createHash('sha256').update(key).digest('hex').slice(0, 24);
 
 export interface PhoServer {
   readonly port: number;
@@ -82,9 +86,12 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
       if (m.t !== 'hello') return;
       clearTimeout(hello);
       if (m.protocol !== PROTOCOL) return ws.close(4003, 'Bản game đã cũ, tải lại trang nhé.');
-      const got = rooms.join(code, send, m.name, m.color);
+      const got = rooms.join(code, send, m.name, m.color, m.key && markOf(m.key));
       if (typeof got === 'string') return ws.close(4004, got);
       seats.set(ws, got);
+      got.room.host.onOut = (id) => {
+        for (const [s, at] of seats) if (at.room === got.room && at.peer.id === id) s.close(4005, 'Chủ phố đã mời bạn ra.');
+      };
     });
   });
 

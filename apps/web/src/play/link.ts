@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Host, PROTOCOL, type ClientMsg, type ServerMsg } from '@starlight/net';
+import { Host, PROTOCOL, type ClientMsg, type Peer, type ServerMsg } from '@starlight/net';
 import { DT, type SaveData } from '@starlight/sim';
-import { loadGame, saveGame } from './store';
+import { loadGame, myKey, saveGame } from './store';
 
 /** Where messages come from: a world in this page, or a server. */
 export interface Link {
@@ -24,7 +24,7 @@ export class SoloLink implements Link {
   constructor(R: typeof RAPIER, take: (m: ServerMsg) => void, name: string, color: number, fresh: boolean) {
     const save: SaveData | null = fresh ? null : loadGame();
     this.host = new Host(R, 1, false, save ?? undefined);
-    this.id = this.host.join(take, name, color)?.id ?? 1;
+    this.id = (this.host.join(take, name, color) as Peer).id;
   }
   send(m: ClientMsg): void {
     this.host.receive(this.id, m);
@@ -54,7 +54,7 @@ export class NetLink implements Link {
     let open = false;
     this.ws.onopen = () => {
       open = true;
-      this.send({ t: 'hello', protocol: PROTOCOL, name, color });
+      this.send({ t: 'hello', protocol: PROTOCOL, name, color, key: myKey() });
     };
     this.ws.onmessage = (e) => take(JSON.parse(e.data as string) as ServerMsg);
     this.ws.onclose = (e) => onClose(e.reason || (open ? 'Mất kết nối với phố.' : 'Không vào được phố chung.'));
