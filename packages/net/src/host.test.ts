@@ -1,7 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { FREE_HATS } from '@starlight/sim';
+import { FREE_HATS, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { Host, MAX_PLAYERS } from './host';
+import { Mirror } from './mirror';
+import type { ServerMsg } from './protocol';
 
 test('beans who arrive get different free hats as long as there are any', async () => {
   await RAPIER.init();
@@ -24,4 +26,46 @@ test('a new town has the lookout for the first order, a saved one keeps what it 
   expect(again.game.world.constructs.size).toBe(0);
   h.game.world.dispose();
   again.game.world.dispose();
+});
+
+test('everybody sees who holds which rope, whoever comes later too', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const seat = (name: string): { m: Mirror; id: number; ropes: number } => {
+    const out = { m: new Mirror(), id: 0, ropes: 0 };
+    const p = h.join((msg: ServerMsg) => {
+      if (msg.t === 'ropes') out.ropes++;
+      out.m.take(JSON.parse(JSON.stringify(msg)) as ServerMsg);
+    }, name, 1);
+    if (typeof p === 'string') throw new Error(p);
+    out.id = p.id;
+    return out;
+  };
+  const run = (steps: number): void => {
+    for (let i = 0; i < steps; i++) h.step();
+  };
+  const [a, b] = [seat('An'), seat('Bi')];
+  h.game.sandbox = true;
+  run(30);
+  const at = h.game.world.players.get(a.id)!.body.translation();
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'tie', to: { k: 'still', at: v3(at.x + 1, h.game.world.terrain.at(at.x + 1, at.z) + 0.1, at.z) } } });
+  run(12);
+  const [rope] = b.m.ropes.values();
+  expect(rope.hands.map(([who]) => who)).toEqual([a.id]);
+  expect(rope.pays).toBe(a.id);
+  expect(b.m.players.get(a.id)!.rope).toBe(rope.id);
+  // Told once more only when something changes.
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'taut' } });
+  run(90);
+  const told = b.ropes;
+  run(120);
+  expect(b.ropes).toBe(told);
+  const c = seat('Chi');
+  expect(c.m.ropes.get(rope.id)?.a?.k).toBe('still');
+  run(6);
+  expect(c.m.players.get(a.id)!.rope).toBe(rope.id);
+  h.receive(b.id, { t: 'cmd', cmd: { c: 'untie', id: rope.id } });
+  run(12);
+  for (const s of [a, b, c]) expect([s.m.ropes.size, s.m.players.get(a.id)!.rope]).toEqual([0, 0]);
+  h.game.world.dispose();
 });

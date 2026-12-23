@@ -93,7 +93,7 @@ function putOne(g: Game, pl: Player, s: Place, target: Construct | undefined): {
     // A parked machine is simply held still for the work.
     const { id } = con;
     const all = [...w.players.values()];
-    if (w.speedOf(id) > PARKED || all.some((p) => p.seat?.c === id)) return 'Máy đang chạy. Bấm F để giữ lại rồi hãy sửa.';
+    if (w.speedOf(id) > PARKED || w.ridden(id)) return 'Máy đang chạy. Bấm F để giữ lại rồi hãy sửa.';
     // Whoever stands on it builds on: it would only be let go again under their feet. A foundation needs it straight.
     if (s.kind === 'foundation' || !all.some((p) => aboard(w, p, id))) w.setLive(con, false);
   }

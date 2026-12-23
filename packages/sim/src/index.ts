@@ -27,6 +27,8 @@ export * from './food';
 export * from './coat';
 export * from './friends';
 export * from './haul';
+export * from './rope';
+export * from './roping';
 export * from './journal';
 export * from './sights';
 export * from './mates';

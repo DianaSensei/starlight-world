@@ -13,9 +13,9 @@ import { mateTags, Pings } from './mates';
 import { eventTags, RaceBox, strayed } from './race';
 import { SkyPill } from './sky';
 
-const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyH', 'H', 'Trợ giúp']] as const;
+const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyH', 'H', 'Trợ giúp']] as const;
 /** What the buttons are called where there are no keys. */
-const THUMB: Record<string, string> = { E: 'nút vàng', B: 'Bản vẽ', Q: 'Linh kiện', J: 'Đơn', M: 'Mua đủ', X: 'Dây', Tab: 'Túi', Space: 'Nhảy', C: 'Lăn', 1: 'ô 1', 2: 'ô 2' };
+const THUMB: Record<string, string> = { E: 'nút vàng', B: 'Bản vẽ', Q: 'Linh kiện', J: 'Đơn', M: 'Mua đủ', X: 'Nối', U: 'Thừng', Tab: 'Túi', Space: 'Nhảy', C: 'Lăn', 1: 'ô 1', 2: 'ô 2' };
 
 export interface Tag {
   cls: string;
@@ -229,7 +229,7 @@ export class Hud {
     fill(this.bar, ...slots.map((k, i) => {
       const on = tool.t === 'part' && tool.kind === k;
       return el(`div.slot${on ? '.on' : ''}`, { onpointerdown: () => this.onSlot(i) }, el('span.n', String(i + 1)), k && icon(k), k && can[i] >= 0 && el(`span.c.num${can[i] ? '' : '.zero'}`, String(can[i])));
-    }), tool.t === 'wire' && el('div.slot.tool.on', 'Dây'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'), tool.t === 'feed' && el('div.slot.tool.on', 'Mời'), tool.t === 'brush' && el('div.slot.tool.on', { soap: 'Xà phòng', glue: 'Hồ', water: 'Rửa', paint: 'Cọ' }[tool.what]));
+    }), tool.t === 'wire' && el('div.slot.tool.on', 'Nối dây'), tool.t === 'rope' && el('div.slot.tool.on', 'Dây thừng'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'), tool.t === 'feed' && el('div.slot.tool.on', 'Mời'), tool.t === 'brush' && el('div.slot.tool.on', { soap: 'Xà phòng', glue: 'Hồ', water: 'Rửa', paint: 'Cọ' }[tool.what]));
   }
 
   coach(parts: (string | [string])[] | null): void {

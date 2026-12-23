@@ -117,6 +117,8 @@ export class Machine {
   /** Parts that stir the air around them. */
   readonly vents: Part[] = [];
   private readonly rigging = new Rigging();
+  /** Until then its brakes are off, because somebody tows it. */
+  towed = 0;
   private readonly boxes: { part: Part; vol: number }[] = [];
   private readonly controls = new Map<number, Controls>();
   /** Steering angle wanted by each driven wheel, radians. */
@@ -313,6 +315,9 @@ export class Machine {
     this.joints.push({ part: p, joint, a, b, axis, s: 0, steer: 0, geared, frame: p.kind === 'motor' ? joint.frameX1() : undefined });
   }
 
+  handle(p: Part): number | undefined {
+    return this.handleOf.get(p);
+  }
   bodyOf(p: Part): Body {
     return this.bodies.get(p.g)!;
   }
@@ -717,7 +722,7 @@ export class Machine {
       if (k === 'motor') {
         j.s += clamp(want - j.s, -rate, rate);
         const spin = Math.abs(dot(sub(j.b.angvel(), j.a.angvel()), rotate(j.a.rotation(), j.axis)));
-        const tau = want ? Math.min(170, 750 / Math.max(1, spin)) * power * Math.abs(want) : spin > 1.5 ? 75 : 170;
+        const tau = want ? Math.min(170, 750 / Math.max(1, spin)) * power * Math.abs(want) : this.env.time < this.towed ? 2 : spin > 1.5 ? 75 : 170;
         const aim = this.aim.get(j.part.id) ?? 0;
         if (j.frame && Math.abs(aim - j.steer) > 1e-3) {
           j.steer += clamp(aim - j.steer, -3 * dt, 3 * dt);

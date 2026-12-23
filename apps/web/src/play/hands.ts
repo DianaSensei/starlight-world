@@ -14,6 +14,7 @@ import { hauling } from './haul';
 import { parked, pick, taken, type Hit } from './pick';
 import { adrift, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { markOf, Reach } from './reach';
+import { meantRope, ropeNear, ropeWork, type RopeWork } from './rope';
 import { Wiring } from './wiring';
 import type { Frame } from '../view/hologram';
 
@@ -21,7 +22,7 @@ const headed = (yaw: number, pitch: number): Vec => v3(Math.sin(yaw) * Math.cos(
 
 /** What the brush leaves behind. */
 export type Smear = Coat | 'water' | 'paint';
-export type Tool = { t: 'none' } | { t: 'part'; kind: PartKind } | { t: 'wire' } | { t: 'brush'; what: Smear } | { t: 'feed'; mat: MatId } | { t: 'stamp'; plan: Blueprint; name: string };
+export type Tool = { t: 'none' } | { t: 'part'; kind: PartKind } | { t: 'wire' } | { t: 'rope' } | { t: 'brush'; what: Smear } | { t: 'feed'; mat: MatId } | { t: 'stamp'; plan: Blueprint; name: string };
 /** What the reticle says. */
 export interface Tip {
   title: string;
@@ -97,6 +98,10 @@ export class Hands {
     return this.tool.t !== 'none';
   }
   turn(shift: boolean): string | null {
+    if (this.rope?.belt) {
+      this.tieTo({ c: 'tie', to: { k: 'bean', id: this.m.you } });
+      return null;
+    }
     if (this.tool.t === 'none') this.near.next(this.eye.yaw);
     if (this.tool.t !== 'part' && this.tool.t !== 'stamp') return null;
     if (this.pull) {
@@ -155,6 +160,7 @@ export class Hands {
     this.tip = null;
     this.hit = null;
     this.mark = null;
+    this.rope = null;
     this.wiring.rest();
     if (!you || you.seated) {
       this.winding = false;
@@ -163,6 +169,11 @@ export class Hands {
     }
     if (this.pull) return this.aimPull(this.pull);
     if ((this.tip = hauling(m, you))) return void (this.cmd = { c: 'drop' });
+    const line = m.ropes.get(you.rope);
+    if (line || tool.t === 'rope') {
+      if (!line?.b) this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: BUILD_REACH + 0.6, items: true, pets: true, things: true, beans: true, water: true });
+      return this.show(ropeWork(m, you, line, this.hit, eye));
+    }
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
     const how = { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined };
     this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, how);
@@ -176,6 +187,9 @@ export class Hands {
     else {
       const it = you.carry ? m.items.get(you.carry) : undefined;
       this.hit = this.near.find(this.hit, you.lifting ? 'seat' : it?.load ? 'stock' : you.carry ? 'stow' : 'use', eye, you.carry);
+      const cord = you.carry || you.lifting || you.held ? null : meantRope(this.view.ropes, m, you, eye, this.hit);
+      const work = cord && ropeNear(m, you, cord);
+      if (work) return this.show(work);
       this.aimUse(you.carry);
       const tip = this.tip as Tip | null;
       if (!tip || you.lifting) return;
@@ -189,6 +203,30 @@ export class Hands {
       if (this.near.several) tip.keys.push(['R', 'Món khác']);
       if (this.hit && this.hit.t !== 'ground') this.mark = markOf(m, this.hit);
     }
+  }
+
+  // -------------------------------------------------------------- ropes
+
+  /** The rope in hand or in reach, and what can be done with it. */
+  rope: RopeWork | null = null;
+  private show(w: RopeWork): void {
+    this.rope = w;
+    this.tip = w.tip;
+    this.cmd = w.use ?? null;
+    this.mark = w.at ?? null;
+    this.arc = w.path ?? [];
+  }
+  /** Ties the end in hand to what the reticle is on. Once one end is tied the rope is in the hands, and the tool has done its work. */
+  tieTo(c = this.rope?.tie): void {
+    if (!c) return;
+    this.send(c);
+    this.setTool({ t: 'none' });
+  }
+  /** What G and Y do with the rope in hand or in reach. */
+  cord(key: 'g' | 'y'): boolean {
+    const c = this.rope?.[key];
+    if (c) this.send(c);
+    return !!c;
   }
 
   // ------------------------------------------------------------- placing
@@ -688,6 +726,7 @@ export class Hands {
   /** Left button. `held` repeats while the button stays down. */
   click(held: boolean, now: number): void {
     if (this.tool.t === 'wire') return this.wiring.click(held);
+    if (this.tool.t === 'rope') return held ? undefined : this.tieTo();
     if (!this.cmd) return;
     if (this.cmd.c === 'treat' || this.cmd.c === 'feed') {
       if (!held) this.send(this.cmd);
@@ -711,6 +750,10 @@ export class Hands {
   }
   /** Right button. Returns true when it only cancelled something. */
   clickRight(): boolean {
+    if (this.rope?.loose) {
+      this.send({ c: 'untie', id: this.rope.loose });
+      return true;
+    }
     if (this.winding || this.pull) {
       this.winding = false;
       this.pull = null;

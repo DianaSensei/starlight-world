@@ -58,11 +58,24 @@ Biển trước đây chỉ là chỗ rơi xuống. Giờ dưới đó là một
 - **Hòm chìm**: hòm đầu nằm trong khoang ghe, sau đó mỗi ngày trong phố có một hòm mới, luân phiên 10 chỗ dưới đáy. Không có mũi tên chỉ đường: ban ngày hải âu lượn vòng phía trên, ban đêm mặt nước chỗ đó lấp lánh, tới gần thì thấy bọt sủi. Mở được khi hòm nằm yên trên chỗ khô; đang kéo dở thì hòm nằm lại đúng chỗ đó tới lần chơi sau. Trong hòm có 60 tới 200 Xu và vật liệu hiếm.
 - **Mét cuối mới khó**: dưới nước hòm chỉ còn nặng 20 kg, một đậu ôm được. Lên khỏi mặt nước là đủ 45 kg nên tuột tay. Một mình thì tìm bãi cát rồi kéo lê lên, ăn cơm nắm thì ôm thẳng lên bờ, hai đậu thì khiêng.
 
+## Dây thừng
+
+Một món đồ, nhiều việc: buộc, kéo, dắt, treo, đu, trượt, thả diều. Vật lý ở `packages/sim/src/rope.ts`, buộc và gỡ ở `roping.ts`, chỗ dây vắt qua mép ở `edge.ts`, chân bám đất ở `brace.ts`; hình ở `view/ropes.ts`, phím ở `play/rope.ts`.
+
+- **Buộc vào gì cũng được**: linh kiện, món hàng, con vật, cây, tường, cọc đóng xuống đất, một người bạn hay chính mình. U, bấm chuột trái vào chỗ thứ nhất, đi tới chỗ thứ hai rồi bấm lần nữa. Dây dài nhất 40 m, bện bằng 3 tre, gỡ ra lấy lại đủ.
+- **Dây thật**: chỉ kéo chứ không đẩy, giãn ra một chút khi nặng, quá chừng 610 kg thì đứt. Nhờ độ giãn đó dây dài chịu giật giỏi hơn dây ngắn. Cân và dầm cảm thấy món đang treo dưới chúng. Xe đỗ chỉ nhả phanh khi có người hay có xe khác kéo.
+- **Sức tay có hạn**: một đậu kéo được chừng 30 kg (48 kg khi ăn cơm nắm), món nhẹ kéo nhanh hơn món nặng. Bị giật quá 90 kg thì dây tuột qua tay một đoạn, giật mãi mới vuột hẳn. **Nhiều bạn nắm chung một đầu thì sức cộng lại**, đứng đâu cũng được.
+- **Vắt qua mép**: dây nằm theo mặt đất và mép tường. Món hàng lên tới mép thì được nhấc qua chứ không kẹt bên dưới, và bạn đang bám dây cũng vậy.
+- **Ném đầu dây** (G): tới bạn trong vòng 10,5 m, ngắm gần đúng là được, có thành kênh che ở giữa cũng không sao.
+- **Đu, leo, trượt**: dây buộc trên cao thì WASD lấy đà, Space leo lên, C tụt xuống, E nhảy ra; leo tới mép cứ giữ W là bước lên bờ. Dây căng giữa hai chỗ chắc thì nhảy lên mà trượt, tay tự hãm trước nút buộc. Lấy đà lâu mấy cũng không đu qua đầu.
+- **Vớt hòm chìm ở bờ dựng đứng**: một bạn lặn xuống buộc rồi ném đầu dây lên, một bạn kéo hòm tới mặt nước, bạn kia leo dây lên, cả hai kéo qua thành kênh. Kịch bản này chạy bằng phím thật trong `rope.test.ts` và trên trình duyệt.
+- **Đường truyền và lưu**: chỉ gửi khi có gì đổi (ai nắm, dài bao nhiêu, sức căng theo nấc 5 kg), còn hình sợi dây mỗi máy tự tính. Lưu phố thì còn lại những dây buộc giữa máy móc và chỗ chắc.
+
 ## Sổ khám phá
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **27 điều để tìm ra**, chia bốn trang: Biển, Trời, Đất, Thú vật. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **34 điều để tìm ra**, chia bốn trang: Biển, Trời, Đất, Thú vật. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.

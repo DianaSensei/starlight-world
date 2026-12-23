@@ -159,11 +159,22 @@ const say = (n: number): string => n.toLocaleString('vi-VN', { maximumFractionDi
 /** Keeps the town's record for thrown beans, by hand or by machine. */
 export function record(g: Game, p: Player, by: string, m: number): void {
   if (m < 3) return;
+  if (!by) return swung(g, p, m);
   const best = g.stats.toss ?? 0;
   if (m <= best + 0.05) return g.note(p.id, 'info', `Bay ${say(m)} m. Kỷ lục phố: ${say(best)} m.`);
   g.stats.toss = Math.round(m * 10) / 10;
   g.changed = true;
   g.note(0, 'good', `Kỷ lục ném đậu mới: ${p.name} bay ${say(m)} m, ${by} ném.`);
+}
+
+/** The same for a jump off a rope. */
+function swung(g: Game, p: Player, m: number): void {
+  if (m > 5) g.discover('swing');
+  const best = g.stats.swing ?? 0;
+  if (m <= best + 0.05) return g.note(p.id, 'info', `Đu dây bay ${say(m)} m. Kỷ lục phố: ${say(best)} m.`);
+  g.stats.swing = Math.round(m * 10) / 10;
+  g.changed = true;
+  g.note(0, 'good', `Kỷ lục đu dây mới: ${p.name} bay ${say(m)} m.`);
 }
 
 /** Food, soap, glue or water for a friend, or for oneself. */
