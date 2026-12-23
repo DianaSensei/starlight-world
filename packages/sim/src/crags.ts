@@ -2,7 +2,7 @@ import { CLAMS, SPRINGS } from './dive';
 import { FLAMES } from './flames';
 import { v3, type Vec } from './math';
 import { RACES } from './races';
-import { CANAL, coldness, fireness, HARBOURS, MAP, MAP_D, MAP_W, NODES, PADS, rawHeight, REEFS, roadX } from './terrain';
+import { CANAL, coldness, fireness, HARBOURS, MAP, MAP_D, MAP_W, NODES, onCove, PADS, rawHeight, REEFS, roadX } from './terrain';
 import { BUILDINGS } from './town';
 
 /** A block of broken rock on a steep slope or a shore. Solid, like the houses. */
@@ -35,6 +35,7 @@ function place(): Crag[] {
     if (Math.abs(x - roadX(z)) < 5.5 + m && z > -64 && z < 16) return false;
     if (x > CANAL.x0 - 9 - m && x < CANAL.x1 + 9 + m && z > 14 && z < 66) return false;
     if (HARBOURS.some((h) => Math.abs(z - h.z) < 15 + m && (x - h.x) * h.dir > -14 - m && (x - h.x) * h.dir < 30)) return false;
+    if (onCove(x, z, 0.6 + m)) return false;
     if (NODES.some((n) => Math.hypot(x - n.x, z - n.z) < n.spread + m)) return false;
     if (BUILDINGS.some((b) => Math.hypot(x - b.x, z - b.z) < 3 + m)) return false;
     const far = (p: Vec, d: number): boolean => Math.hypot(x - p.x, y - p.y, z - p.z) > d + m;
