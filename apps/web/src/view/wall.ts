@@ -1,4 +1,4 @@
-import { BUILDINGS, findOf, qAxis, qMul, qYaw, SNAPS, v3, type Snap, type TownState, type Vec } from '@starlight/sim';
+import { addScaled, BUILDINGS, findOf, qAxis, qMul, qYaw, SNAPS, v3, type Building, type Snap, type TownState, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Batches } from './batches';
 import type { Fx } from './fx';
@@ -21,16 +21,33 @@ const PAINT: Partial<Record<Snap, number>> = { clown: 6, koi: 6, jelly: 8 };
 export const SNAPS_ALL = Object.keys(SNAPS).length;
 export const snapsOf = (t: TownState): number => ORDER.filter((k) => t.found.includes(`snap_${k}`)).length;
 
-/** What the label says about the picture nearest to a point on the wall. */
+/** How far from the wall its labels can still be read, metres. */
+const READ = 7;
+/** The point of the front that somebody at `me` looks at, from further off than hands reach. */
+export function wallSeen(o: Vec, d: Vec, me: Vec): { t: 'building'; d: number; at: Vec; b: Building } | null {
+  const front = WALL.half![2];
+  const out = (p: Vec): number => S * (p.x - WALL.x) + C * (p.z - WALL.z);
+  const into = S * d.x + C * d.z;
+  if (into > -0.05 || out(me) < front) return null;
+  const t = (front - out(o)) / into;
+  const p = addScaled(o, d, t);
+  const x = C * (p.x - WALL.x) - S * (p.z - WALL.z);
+  if (t < 0 || Math.abs(x) > WALL.half![0] || p.y < WALL.y + 0.5 || p.y > WALL.y + 2.75 || Math.hypot(p.x - me.x, p.z - me.z) > READ) return null;
+  return { t: 'building', d: t, at: p, b: WALL };
+}
+
+/** What the label says about the picture nearest to a point on the wall. The back has nothing to read. */
 export function wallTip(t: TownState | undefined, p: Vec): { title: string; lines: string[] } {
   const [dx, dz] = [p.x - WALL.x, p.z - WALL.z];
   const x = C * dx - S * dz;
+  const title = `Tường ảnh ${t ? snapsOf(t) : 0}/${SNAPS_ALL}`;
+  if (S * dx + C * dz < 0) return { title, lines: ['Ảnh treo ở mặt bên kia.'] };
   const col = Math.min(COLS - 1, Math.max(0, Math.round(x / STEP + (COLS - 1) / 2)));
   const k = ORDER[(p.y - WALL.y > 1.58 ? 0 : COLS) + col];
   const id = `snap_${k}`;
   const f = findOf(id)!;
   const by = t?.taken[id];
-  return { title: `Tường ảnh ${t ? snapsOf(t) : 0}/${SNAPS_ALL}`, lines: t?.found.includes(id) ? [`${f.name}${by ? `, ${by} chụp` : ''}.`] : ['Khung này còn trống.', f.hint] };
+  return { title, lines: t?.found.includes(id) ? [`${f.name}${by ? `, ${by} chụp` : ''}.`] : ['Khung này còn trống.', f.hint] };
 }
 
 export class WallView {

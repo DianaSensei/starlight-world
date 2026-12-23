@@ -17,7 +17,7 @@ import { markOf, Reach } from './reach';
 import { meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
 import { Wiring } from './wiring';
 import type { Frame } from '../view/hologram';
-import { wallTip } from '../view/wall';
+import { wallSeen, wallTip } from '../view/wall';
 
 const headed = (yaw: number, pitch: number): Vec => v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
@@ -188,6 +188,7 @@ export class Hands {
     else {
       const it = you.carry ? m.items.get(you.carry) : undefined;
       this.hit = this.near.find(this.hit, you.lifting ? 'seat' : it?.load ? 'stock' : you.carry ? 'stow' : 'use', eye, you.carry);
+      if (!you.carry && !you.lifting && (!this.hit || this.hit.t === 'ground')) this.hit = wallSeen(eye.pos, eye.dir, this.me) ?? this.hit;
       const cord = you.carry || you.lifting || you.held ? null : meantRope(this.view.ropes, m, you, eye, this.hit);
       const work = cord && ropeNear(m, you, cord);
       if (work) return this.show(work);
