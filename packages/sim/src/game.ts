@@ -4,6 +4,7 @@ import { cargoDef } from './cargo';
 import { putAt, throwDir, throwSpeed } from './carry';
 import type { Construct, Part } from './construct';
 import { smear, stepCoats, type Coat } from './coat';
+import { briefsFor, finishBrief, newTrek, RULES, stepBriefs, type Brief, type Today, type Trek } from './daily';
 import { stepFlames } from './flames';
 import { eat, liftLimit } from './food';
 import { mix } from './lab';
@@ -83,6 +84,8 @@ export interface ActiveOrder {
   night?: boolean;
   day?: boolean;
   held?: number;
+  /** Goods of a brief on their way. */
+  trek?: Trek;
 }
 export interface TownState {
   xu: number;
@@ -90,13 +93,14 @@ export interface TownState {
   bag: Bag;
   done: string[];
   found: string[];
-  orders: { id: string; title: string; who: string; text: string; tip: string; done: number; total: number; to: string; from?: string; xu: number; now?: number; night?: boolean; day?: boolean; story: boolean; items: number[] }[];
+  orders: { id: string; title: string; who: string; text: string; tip: string; done: number; total: number; to: string; from?: string; xu: number; brief?: Brief; t0?: number; now?: number; night?: boolean; day?: boolean; story: boolean; items: number[] }[];
   offers: OrderDef[];
+  today: Today;
   sandbox: boolean;
   flames: number[];
   best: Record<string, Best>;
   hats: string[];
-  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Buried jars found by pigs. */ jars?: number; /** Longest throw of a bean, m. */ toss?: number };
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Buried jars found by pigs. */ jars?: number; /** Longest throw of a bean, m. */ toss?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -134,6 +138,8 @@ export class Game {
   /** Beans in a race, by player. */
   readonly runs = new Map<number, Run>();
   best: Record<string, Best> = {};
+  /** Day of the calendar, set by whoever runs the game, and what was done with its briefs. */
+  today: Today = { day: 0, best: {} };
   star?: Star;
   /** Last night a star fell in. */
   starNight = -1;
@@ -181,15 +187,21 @@ export class Game {
   storyOpen(): OrderDef[] {
     return STORY.filter((s) => s.level <= this.level && (!s.after || this.done.includes(s.after)) && !this.done.includes(s.id) && !this.active.some((a) => a.def.id === s.id)).slice(0, 3);
   }
+  /** Turns the page of the calendar; a brief already taken can still be finished. */
+  setDay(day: number): void {
+    if (day === this.today.day) return;
+    this.today = { day, best: {} };
+    this.changed = true;
+  }
   allowed(k: PartKind): boolean {
     return this.sandbox || partDef(k).level <= this.level;
   }
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], stats: { ...this.stats },
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], stats: { ...this.stats },
       orders: this.active.map((a) => ({
-        id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
+        id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
       })),
       offers: [...this.storyOpen(), ...this.offers],
@@ -291,6 +303,7 @@ export class Game {
         w.letGo(pl);
         if (it.broken) return 'Món này vỡ rồi. Mở sổ đơn (J) để gọi hàng mới.';
         if (!this.near(pl, w.itemPos(it.id), 4)) return 'Xa quá, lại gần hơn.';
+        if (this.active.some((a) => a.def.brief?.rule === 'hands' && a.items.includes(it.id))) return `Đề này cấm ôm. ${RULES.hands.text}`;
         const kg = cargoDef(it.kind).kg;
         if (kg > liftLimit(pl)) return `${cargoDef(it.kind).name} nặng ${kg} kg, đậu chỉ ôm được ${liftLimit(pl)} kg. Dùng tay kẹp, đẩy${kg <= 48 ? ', hoặc ăn cơm nắm' : ''}.`;
         if (it.held && it.held !== pl.id) return 'Bạn khác đang ôm món này.';
@@ -501,22 +514,29 @@ export class Game {
 
   private skipTo(hour: number): void {
     const wait = (((hour - hourAt(this.world.time)) % 24) + 24) % 24;
-    this.world.time += (wait / 24) * DAY_SECONDS;
+    const by = (wait / 24) * DAY_SECONDS;
+    this.world.time += by;
+    // Sitting it out does not cost a brief its medal.
+    for (const a of this.active) if (a.trek?.t0 !== undefined) a.trek.t0 += by;
   }
 
   // ------------------------------------------------------------------ orders
 
   private accept(id: string): string | void {
-    const def = this.storyOpen().find((s) => s.id === id) ?? this.offers.find((s) => s.id === id);
-    if (!def) return;
+    const def = this.storyOpen().find((s) => s.id === id) ?? this.offers.find((s) => s.id === id) ?? this.briefs().find((s) => s.id === id);
+    if (!def || this.active.some((a) => a.def.id === id)) return;
     if (this.active.length >= 4) return 'Mỗi lúc nhận tối đa bốn đơn.';
-    const a: ActiveOrder = { def, done: 0, items: [], since: this.world.time };
+    const a: ActiveOrder = { def, done: 0, items: [], since: this.world.time, trek: def.brief && newTrek() };
     this.active.push(a);
     this.offers = this.offers.filter((o) => o !== def);
     this.fillOffers();
     this.spawnCargo(a);
     this.changed = true;
     this.note(0, 'info', `Đã nhận đơn: ${def.title}`);
+  }
+  /** Briefs that can be taken: they cross the canal, like the side orders. */
+  private briefs(): OrderDef[] {
+    return this.done.includes('bridge') || this.sandbox ? briefsFor(this.today.day).filter((b) => b.level <= this.level || this.sandbox) : [];
   }
   private spawnCargo(a: ActiveOrder): void {
     if (a.def.kind !== 'deliver') return;
@@ -540,9 +560,10 @@ export class Game {
     if (!a || a.def.kind !== 'deliver') return;
     for (const i of a.items) this.world.removeItem(i);
     a.items = [];
+    if (a.def.brief) Object.assign(a, { done: 0, trek: newTrek() });
     this.spawnCargo(a);
     this.changed = true;
-    this.note(0, 'info', 'Kho đã gửi lại hàng mới.');
+    this.note(0, 'info', a.def.brief ? 'Hàng về kho, đồng hồ về không.' : 'Kho đã gửi lại hàng mới.');
   }
 
   tick(): void {
@@ -551,6 +572,7 @@ export class Game {
     if (this.world.events.length) hear(this);
     if (this.world.tick % 3 === 2) stepCritters(this);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
+    if (this.world.tick % 6 === 1) stepBriefs(this);
     if (this.world.tick % 2 === 0) stepRaces(this);
     if (this.world.tick % 4 === 1) stepFlames(this);
     if (this.world.tick % 6 === 3) stepStar(this);
@@ -562,6 +584,7 @@ export class Game {
   finish(a: ActiveOrder): void {
     const d = a.def;
     this.active = this.active.filter((x) => x !== a);
+    if (d.brief) return finishBrief(this, a);
     this.xu += d.xu;
     this.stats.earned += d.xu;
     if (d.gift) this.give(d.gift);

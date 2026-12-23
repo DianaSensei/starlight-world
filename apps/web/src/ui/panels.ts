@@ -6,6 +6,7 @@ import {
 import type { Smear } from '../play/hands';
 import { loadPlans, savePlans } from '../play/store';
 import { beanFace, el, fill, icon, num } from './dom';
+import { briefsDone, dailyBox } from './daily';
 import { recordsBox } from './records';
 import { thumb } from './thumb';
 
@@ -84,14 +85,16 @@ export function palettePanel(h: PanelHost): HTMLElement {
   return p;
 }
 
-let book: 'orders' | 'records' = 'orders';
+let book: 'orders' | 'daily' | 'records' = 'orders';
 export function ordersPanel(h: PanelHost): HTMLElement {
   const box = el('div.split.scroll');
   const tabs = el('div.tabs');
   const draw = (t: TownState): void => {
-    fill(tabs, ...([['orders', 'Đơn'], ['records', 'Đua và kỷ lục']] as const).map(([k, n]) => el(`button${book === k ? '.on' : ''}`, { onclick: () => { book = k; draw(h.m.town!); } }, n)));
+    fill(tabs, ...([['orders', 'Đơn'], ['daily', `Đề hôm nay ${briefsDone(t)}/3`], ['records', 'Đua và kỷ lục']] as const).map(([k, n]) => el(`button${book === k ? '.on' : ''}`, { onclick: () => { book = k; draw(h.m.town!); } }, n)));
+    box.classList.toggle('wide', book === 'daily');
     if (book === 'records') return fill(box, ...recordsBox(h, t));
-    const act = t.orders.map((o) => el('div.card',
+    if (book === 'daily') return fill(box, ...dailyBox(h, t));
+    const act = t.orders.filter((o) => !o.brief).map((o) => el('div.card',
       el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', `${o.who}, ${PLACE_NAMES[o.to]}`)), el('span.pay.num', `${num(o.xu)} Xu`)),
       el('p', o.text), el('p.soft', o.tip),
       el('div.foot', el('span', o.from ? `Đã giao ${o.done}/${o.total}` : `${o.now ?? 0}/${o.total}`), el('div', o.from && el('button', { onclick: () => h.send({ c: 'resend', id: o.id }) }, 'Gọi lại hàng'), ' ', el('button.quiet', { onclick: () => h.send({ c: 'abandon', id: o.id }) }, 'Bỏ đơn')))));
@@ -219,6 +222,7 @@ export function helpPanel(h: PanelHost): HTMLElement {
     `Đèn lồng bay theo khí thật: gió đẩy, sườn đồi hắt gió lên, khí nóng từ máy sưởi, máy phát hay miệng núi lửa nâng lên. Quạt gắn úp xuống thì thổi ngược lên trời. Ôm hàng nặng thì rơi nhanh hơn.`,
     `Bão thổi ${FLAMES.length} đốm lửa đi khắp nơi. Cứ ${FLAME_STEP} đốm, đèn lồng rơi chậm hơn và bay nhanh hơn một bậc.`,
     'Bay hoặc lăn qua vòng tre để đua lấy huy chương, đi bằng gì cũng được. Mỗi đêm có một ngôi sao rơi: mang về gốc đa Chợ Đêm trước khi trời sáng. Xem trong Sổ đơn, mục Đua và kỷ lục.',
+    'Mỗi ngày có ba đề ráp máy, phố nào cũng nhận đúng ba đề đó: cấm bánh xe, cấm ôm, một chuyến, thả từ trên trời, máy tí hon hay máy không người lái. Ráp bao lâu cũng được, đồng hồ chỉ tính lúc chở. Xem trong Sổ đơn, mục Đề hôm nay.',
     'Vật thật, lực thật: khối lượng, trọng tâm, ma sát và sức bền mối nối đều được tính. Dầm vươn xa gấp đôi thì mối nối ở gốc chịu gấp bốn.',
     'Máy chạy được khi có ghế lái hoặc cảm biến, dây nối và nguồn điện. Pin cấp 3.000 W, một bánh mô-tơ dùng tối đa 750 W.',
     'Dây mang tín hiệu từ −1 tới 1. Đảo chiều dây thì thứ ở đầu kia chạy ngược.',

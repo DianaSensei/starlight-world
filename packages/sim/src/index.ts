@@ -30,6 +30,7 @@ export * from './hats';
 export * from './trade';
 export * from './town';
 export * from './orders';
+export * from './daily';
 export * from './blueprint';
 export * from './game';
 export * from './save';

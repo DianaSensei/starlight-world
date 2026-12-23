@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { DT, Game, idleInput, type FxId, type Machine, type SaveData } from '@starlight/sim';
+import { calendarDay, DT, Game, idleInput, type FxId, type Machine, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type ServerMsg, type Snap } from './protocol';
 
 export interface Peer {
@@ -29,6 +29,7 @@ export class Host {
   constructor(R: typeof RAPIER, private readonly every: number, private readonly online: boolean, save?: SaveData) {
     this.game = new Game(R);
     if (save) this.game.load(save);
+    this.game.setDay(calendarDay(Date.now()));
   }
 
   join(send: (m: ServerMsg) => void, name: string, color: number): Peer | null {
@@ -114,6 +115,7 @@ export class Host {
       }
     if (this.frame % 15 === 0) this.bodies();
     if (this.frame % 2 === 0) this.races();
+    if (this.frame % 600 === 0) game.setDay(calendarDay(Date.now()));
     if (this.frame % 60 === 0) this.cast({ t: 'nodes', low: [...w.nodeLeft].map(([k, v]) => [k, v]) });
   }
 

@@ -117,6 +117,8 @@ export function buried(t: Terrain, day: number): Vec[] {
 export function feed(g: Game, pl: Player, item: number, mat: MatId): string | void {
   const w = g.world;
   const it = w.items.get(item);
+  // One that has only just been handed out has no mind of its own yet.
+  if (!g.minds.has(item)) muster(g);
   const m = g.minds.get(item);
   if (!it || !m) return;
   const at = w.itemPos(item);

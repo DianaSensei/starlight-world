@@ -53,6 +53,23 @@ Ba thứ để lúc nào quần đảo cũng có việc chơi ngoài chở hàng
 - **Mũ**: 18 chiếc, mua bằng Xu hoặc nhận khi xong thử thách (đốm lửa, huy chương vàng, sao). Chỉ để đẹp, cả phố dùng chung.
 - **Pháo hoa Chợ Đêm**: 20 giờ tới 20 giờ 45 mỗi tối, chỉ để ngắm.
 
+## Đề hôm nay
+
+Mỗi ngày ba đề ráp máy, đổi lúc nửa đêm giờ Việt Nam, phố nào cũng nhận đúng ba đề đó nên khoe và so được với nhau (`packages/sim/src/daily.ts`). Mở từ Sổ đơn, sau khi đã bắc cầu.
+
+| Luật | Ý nghĩa |
+| --- | --- |
+| Một chuyến | Mọi món phải nằm trong vòng cùng một lúc |
+| Cấm bánh xe | Máy có bánh chạm vào hàng là hàng quay về kho |
+| Cấm ôm | Không ai được ôm hàng |
+| Từ trên trời | Hàng phải rơi tự do từ 6 m trở lên xuống vòng |
+| Máy tí hon | Máy chạm vào hàng không quá 14 linh kiện |
+| Không người | Lúc hàng tới nơi, không đậu nào đứng trong vòng 25 m |
+
+- **Chỉ tính giờ chở.** Đồng hồ chạy từ lúc món đầu tiên rời kho, nên ráp và thử máy bao lâu cũng được. Tới nơi là có đồng, nhanh thì bạc, vàng. Mốc giờ đặt theo lời giải đã chạy thử trong máy tính.
+- Làm lại bao nhiêu lần cũng được; huy chương cao hơn chỉ trả phần thưởng còn thiếu.
+- Nút **Chép khoe** chép một câu có ngày, luật, thời gian để gửi bạn ở phố khác.
+
 ## Vật nuôi
 
 Gà, vịt, heo là hàng hoá có ý muốn riêng (`critters.ts`): ôm, ném, kẹp, nhốt thùng, chở xe, thả trôi được như mọi món hàng, nhưng chúng tự đi.

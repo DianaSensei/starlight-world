@@ -1,4 +1,5 @@
 import { cargoDef, isCritter, type Cargo } from './cargo';
+import { RULES } from './daily';
 import type { ActiveOrder, Game } from './game';
 import { DIRS } from './grid';
 import { dist } from './math';
@@ -52,6 +53,14 @@ function checkDelivery(g: Game, a: ActiveOrder, dt: number): void {
     const t = (g.settle.get(id) ?? 0) + (speed < 0.9 || isCritter(it.kind) ? dt : 0);
     g.settle.set(id, t);
     if (t < 0.7) continue;
+    const rule = a.def.brief?.rule;
+    if (rule === 'sky' && !a.trek!.fell.has(id)) {
+      g.settle.set(id, -1e9);
+      g.note(0, 'bad', RULES.sky.text);
+      continue;
+    }
+    // One trip: nothing is taken in before everything is there.
+    if (rule === 'trip' && a.items.some((i) => (g.settle.get(i) ?? 0) < 0.5)) continue;
     if (a.def.unmanned) {
       const close = [...w.players.values()].find((pl) => dist(pl.body.translation(), p) < 25);
       if (close) {
