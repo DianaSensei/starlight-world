@@ -58,6 +58,9 @@ export class Hud {
   private clockT = 0;
   private readonly reticle = el('div.reticle');
   private readonly tip = el('div.tip');
+  /** Sits on the thing that E would use. */
+  private readonly grip = el('i.grip', { hidden: true });
+  private gripAt: { x: number; y: number } | null = null;
   private readonly bar = el('div.bar');
   private readonly toasts = el('div.toasts');
   private readonly banners = el('div');
@@ -84,7 +87,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge.root, this.check.root, this.race.root, this.toasts, this.banners, this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.check.root, this.race.root, this.toasts, this.banners, this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -112,11 +115,12 @@ export class Hud {
     this.tipKey = '';
   }
 
-  frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, hot: boolean, seat: { con: ConView; speed: number } | null, ground: number, playing: boolean, dt: number): void {
+  frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: { con: ConView; speed: number } | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
     show(this.reticle, playing && !seat);
     this.reticle.classList.toggle('hot', hot);
     this.drawTip(playing ? tip : null);
+    this.hang(cam, playing && tip ? mark : null, dt);
     this.stepFinds(playing, dt);
     if (!t) return;
     this.count(t.xu, dt);
@@ -166,6 +170,28 @@ export class Hud {
       f <= -0.2 && el('div.pill.cold', f <= -1 ? 'Cóng rồi! Trà nóng, mì cay hoặc bếp điện' : `Lạnh ${share}`),
       f >= 0.2 && el('div.pill.hot', f >= 1 ? 'Lả đi vì nóng! Uống trà đá' : `Nóng ${share}`),
       ...fx.map(([n, s]) => el('div.pill.num', `${n} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)));
+  }
+
+  /** Hangs the label on the thing in use, wherever that is on the screen; without one it stays beside the reticle. */
+  private hang(cam: Camera, mark: Vec | null, dt: number): void {
+    const was = this.gripAt;
+    show(this.grip, !!mark);
+    this.tip.classList.toggle('hung', !!mark);
+    if (!mark) {
+      this.gripAt = null;
+      if (was) this.tip.style.translate = '';
+      return;
+    }
+    const w = this.root.clientWidth;
+    const h = this.root.clientHeight;
+    const s = Vector3.Project(new Vector3(mark.x, mark.y, mark.z), Matrix.IdentityReadOnly, cam.getTransformationMatrix(), cam.viewport.toGlobal(w, h));
+    const x = Math.max(w * 0.12, Math.min(w * 0.74, s.x));
+    const y = Math.max(h * 0.16, Math.min(h * 0.74, s.y));
+    // A jump to another thing is made at once, the sway of walking is smoothed.
+    const k = !was || Math.hypot(x - was.x, y - was.y) > 60 ? 1 : Math.min(1, dt * 22);
+    const at = (this.gripAt = was ? { x: was.x + (x - was.x) * k, y: was.y + (y - was.y) * k } : { x, y });
+    this.grip.style.translate = `${at.x.toFixed(1)}px ${at.y.toFixed(1)}px`;
+    this.tip.style.translate = `${(at.x - w / 2).toFixed(1)}px ${(at.y - h / 2).toFixed(1)}px`;
   }
 
   private drawTip(t: Tip | null): void {

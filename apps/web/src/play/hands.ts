@@ -8,10 +8,13 @@ import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
 import { flight, landing, type Landing } from './carry';
-import { pick, reachAround, taken, type Hit } from './pick';
+import { parked, pick, reachAround, taken, type Hit } from './pick';
 import { pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
+import { markOf, Reach } from './reach';
 import { Wiring } from './wiring';
 import type { Frame } from '../view/hologram';
+
+const headed = (yaw: number, pitch: number): Vec => v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
 /** What the brush leaves behind. */
 export type Smear = Coat | 'water' | 'paint';
@@ -44,6 +47,8 @@ export class Hands {
   tool: Tool = { t: 'none' };
   hit: Hit | null = null;
   tip: Tip | null = null;
+  /** Where the thing sits that E would use. */
+  mark: Vec | null = null;
   ghosts: Ghost[] = [];
   /** Edges round the parts about to be built. */
   frame: Frame | null = null;
@@ -57,6 +62,7 @@ export class Hands {
   winding = false;
   private setLabel = 'Đặt xuống';
   readonly wiring: Wiring;
+  private readonly near: Reach;
   /** -1 uses each part's own colour. */
   paint = -1;
   stressOn = 0;
@@ -71,6 +77,7 @@ export class Hands {
 
   constructor(private readonly m: Mirror, private readonly view: WorldView, private readonly terrain: Terrain, private readonly eye: Eye, private readonly send: (c: Command) => void) {
     this.wiring = new Wiring(m, eye, send);
+    this.near = new Reach(m, terrain, () => view.nodes);
   }
 
   setTool(t: Tool): void {
@@ -85,6 +92,7 @@ export class Hands {
     return this.tool.t !== 'none';
   }
   turn(shift: boolean): string | null {
+    if (this.tool.t === 'none') this.near.next(this.eye.yaw);
     if (this.tool.t !== 'part' && this.tool.t !== 'stamp') return null;
     if (this.pull) {
       this.pull.stand = !this.pull.stand;
@@ -141,6 +149,7 @@ export class Hands {
     this.cmd = null;
     this.tip = null;
     this.hit = null;
+    this.mark = null;
     this.wiring.rest();
     if (!you || you.seated) {
       this.winding = false;
@@ -149,13 +158,31 @@ export class Hands {
     }
     if (this.pull) return this.aimPull(this.pull);
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
-    this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined });
+    const how = { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined };
+    this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, how);
+    // Over the top of everything near: whatever lies below the reticle is meant.
+    if (tool.t === 'part' || tool.t === 'stamp') for (let k = 1; !this.hit && k < 12; k++) this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, headed(eye.yaw, eye.pitch - k * 0.07), { ...how, max: 5.5 });
     if (tool.t === 'part') this.aimPart(tool.kind);
     else if (tool.t === 'stamp') this.aimStamp(tool.plan);
     else if (tool.t === 'wire') this.tip = this.wiring.aim(this.target(), this.me);
     else if (tool.t === 'brush') this.aimBrush(tool.what);
     else if (tool.t === 'feed') this.aimFeed(tool.mat);
-    else this.aimUse(you.carry);
+    else {
+      const it = you.carry ? m.items.get(you.carry) : undefined;
+      this.hit = this.near.find(this.hit, you.lifting ? 'seat' : it?.load ? 'stock' : you.carry ? 'stow' : 'use', eye, you.carry);
+      this.aimUse(you.carry);
+      const tip = this.tip as Tip | null;
+      if (!tip || you.lifting) return;
+      if (you.carry) {
+        // The label hangs where the goods would stand, or on the box they would go into.
+        const at = (this.land as Landing | null)?.at;
+        const box = (this.cmd as Command | null)?.c === 'use' && this.hit;
+        this.mark = this.winding ? null : at ?? (box ? markOf(m, box) : null);
+        return;
+      }
+      if (this.near.several) tip.keys.push(['R', 'Món khác']);
+      if (this.hit && this.hit.t !== 'ground') this.mark = markOf(m, this.hit);
+    }
   }
 
   // ------------------------------------------------------------- placing
@@ -270,7 +297,7 @@ export class Hands {
       p = add(body.p, rotate(body.q, v3(cell.x * CELL, cell.y * CELL, cell.z * CELL)));
       q = qMul(body.q, partRot(o.dir, o.yaw));
       bad ??= this.m.locked(hit.con);
-      if (hit.con.live && !hit.con.anchored) bad ??= 'Máy đang chạy, bấm F để giữ lại';
+      if (hit.con.live && !hit.con.anchored && !parked(this.m, hit.con)) bad ??= 'Máy đang chạy, bấm F để giữ lại';
       else if (isWheel(hit.part.kind)) bad ??= 'Không gắn lên bánh xe được';
       else if (isWheel(kind) && isJoint(hit.part.kind) && hit.face === hit.part.dir) bad ??= 'Đặt một khối khung trước đã';
       this.cmd = { c: 'place', kind, con: hit.con.id, ...cell, ...o, paint, on };
@@ -380,7 +407,7 @@ export class Hands {
     const def = partDef(kind);
     const town = m.town;
     const con = m.cons.get(cmd.con);
-    if (cmd.con && (!con || (con.live && !con.anchored))) return void (this.pull = null);
+    if (cmd.con && (!con || (con.live && !con.anchored && !parked(m, con)))) return void (this.pull = null);
     const free = !!town?.sandbox;
     const to = spanOf(u, this.eye.pos, this.eye.dir);
     const world = (c: Cell): Vec => add(u.p, rotate(u.grid, v3(c.x * CELL, c.y * CELL, c.z * CELL)));
@@ -542,7 +569,7 @@ export class Hands {
   }
   private aimUse(carry: number): void {
     const { m, view } = this;
-    let hit = this.hit;
+    const { hit } = this;
     const you = m.players.get(m.you)!;
     if (you.held) {
       this.tip = { title: 'Bạn đang bị nhấc lên', lines: [], keys: [['Space', 'Nhảy xuống']] };
@@ -557,22 +584,6 @@ export class Hands {
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
       }
       return;
-    }
-    // Nothing right under the reticle: take goods lying in front of the bean.
-    if (!carry && (!hit || hit.t === 'ground')) {
-      let best = 0.82;
-      for (const i of m.items.values()) {
-        if (i.boxed) continue;
-        const d = v3(i.track.p.x - this.me.x, i.track.p.y - this.me.y, i.track.p.z - this.me.z);
-        const l = Math.hypot(d.x, d.y, d.z);
-        const flat = Math.hypot(d.x, d.z) || 1;
-        const dot = (d.x * Math.sin(this.eye.yaw) + d.z * Math.cos(this.eye.yaw)) / flat;
-        if (l < 1.9 && dot > best) {
-          best = dot;
-          hit = { t: 'item', d: l, at: i.track.p, id: i.id };
-        }
-      }
-      this.hit = hit;
     }
     view.machines.highlight = hit?.t === 'part' ? { c: hit.con.id, p: hit.part.id } : null;
     if (carry) {
@@ -604,7 +615,7 @@ export class Hands {
           if (this.toHold(hit.con, hit.part, name, cargoDef(it.kind as CargoKind).r)) return void (this.land = null);
           this.tip.lines.push(dist(hit.at, this.me) > 2.6 ? 'Lại gần hơn để xếp lên xe' : 'Máy này không còn chỗ trống');
         }
-        this.setLabel = this.land.home ? 'Giao hàng' : 'Đặt xuống';
+        this.setLabel = this.land.home ? 'Giao hàng' : this.land.yaw !== undefined ? 'Xếp lên xe' : 'Đặt xuống';
         this.tip.keys[0] = ['E', this.setLabel];
         if (!isCritter(it.kind) && it.kind !== 'star') this.ghosts.push({ model: `c_${it.kind}`, p: this.land.at, q: this.land.q, ok: true, paint: it.load ? lookOf(it.load.mat)[1] : 0 });
       }

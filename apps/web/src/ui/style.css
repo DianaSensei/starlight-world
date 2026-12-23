@@ -52,6 +52,12 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .reticle.hot { background: var(--lamp); scale: 2; }
 .tip { position: absolute; left: calc(50% + 30px); top: 50%; transform: translateY(-14px); max-width: 310px; display: grid; gap: 3px; font-size: 14px; }
 .tip b { font-size: 16px; }
+.tip:not(:empty) { background: rgb(16 20 46 / .66); border-radius: 14px; padding: 7px 13px 9px 11px; max-width: 280px; font-size: 13px; line-height: 1.3; }
+.tip.hung { animation: hung .16s ease-out; }
+.tip.hung .keys { margin-top: 2px; gap: 4px; }
+.tip.hung .keys span:first-child { font-size: 15px; }
+@keyframes hung { from { scale: .92; opacity: .2; } }
+.grip { position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: -8px; border-radius: 50%; border: 2.5px solid var(--lamp); background: rgb(255 194 51 / .28); box-shadow: 0 0 0 1.5px rgb(10 11 32 / .5); }
 .tip .bad { color: #ffb3b5; font-weight: 600; }
 .tip .warn { color: #ffd27a; font-weight: 600; }
 .tip .keys { display: grid; gap: 5px; margin-top: 3px; }

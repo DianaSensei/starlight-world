@@ -12,6 +12,9 @@ import { layCells, rowCells } from './row';
 import { MAP } from './terrain';
 import { hookUp, twin } from './workshop';
 
+/** Slower than this a machine without a driver counts as parked, m/s. */
+export const PARKED = 0.5;
+
 type Place = Extract<Command, { c: 'place' }>;
 
 /** Aligned constructs that own a cell of the world grid. */
@@ -85,7 +88,12 @@ function putOne(g: Game, pl: Player, s: Place, target: Construct | undefined): {
   if (!g.allowed(s.kind)) return `${def.name} mở ở cấp ${def.level}.`;
   let con = target;
   let spec: PlaceSpec = { kind: s.kind, x: s.x, y: s.y, z: s.z, dir: s.dir, yaw: s.yaw, paint: s.paint, on: s.on };
-  if (con?.live && !hasFoundation(con)) return 'Máy đang chạy. Bấm F để giữ lại rồi hãy sửa.';
+  if (con?.live && !hasFoundation(con)) {
+    // A parked machine is simply held still for the work.
+    const { id } = con;
+    if (w.speedOf(id) > PARKED || [...w.players.values()].some((p) => p.seat?.c === id)) return 'Máy đang chạy. Bấm F để giữ lại rồi hãy sửa.';
+    w.setLive(con, false);
+  }
   if (con && con.parts.length >= MAX_PARTS) return `Mỗi công trình tối đa ${MAX_PARTS} linh kiện.`;
   if (!con) {
     const at = gridCentre(s.x, s.y, s.z);

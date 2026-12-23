@@ -110,3 +110,18 @@ test('a propeller put on a raft goes under the column pointed at', () => {
   b.put('prop', 1, -1, 2, { dir: 4, on: b.at(1, 0, 2) });
   expect(keel(b.con.parts, parts[0].g, [{ x: 1, z: 2 }])).toBeNull();
 });
+
+test('a parked machine is held still when somebody builds on it, a driven one is not', async () => {
+  const { g, c, send, at } = await yard();
+  send(put(c, 'seat', 0, 1, 1, at(0, 0, 1)!));
+  send({ c: 'live', con: c.id, on: true });
+  for (let i = 0; i < 90; i++) g.world.step();
+  expect(c.live).toBe(true);
+  expect(send(put(c, 'wood', 5, 0, 1, at(4, 0, 1)!))).toEqual([]);
+  expect(c.live).toBe(false);
+  expect(at(5, 0, 1)?.kind).toBe('wood');
+  g.world.players.get(1)!.body.setTranslation(g.world.machines.get(c.id)!.posOf(at(0, 1, 1)!), true);
+  send({ c: 'use', con: c.id, part: at(0, 1, 1)!.id });
+  expect(c.live).toBe(true);
+  expect(send(put(c, 'wood', 6, 0, 1, at(5, 0, 1)!))[0]).toMatch(/đang chạy/);
+});

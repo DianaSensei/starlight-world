@@ -1,5 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, addScaled, BUILDINGS, CELL, cragR, CRAGS, DIRS, dot, isCritter, len, PEOPLE, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, addScaled, BUILDINGS, CELL, cragR, CRAGS, DIRS, dot, isCritter, len, PARKED, PEOPLE, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { partPose } from '../view/machines';
 
 export type Hit =
   | { t: 'part'; d: number; at: Vec; con: ConView; part: Part; face: Dir }
@@ -21,12 +22,19 @@ function sphere(o: Vec, d: Vec, c: Vec, r: number): number {
   return t > 0 ? t : q < 0 ? 0 : Infinity;
 }
 
+/** Nobody drives it and it stands still, so it can be worked on. */
+export function parked(m: Mirror, c: ConView): boolean {
+  if ([...c.bodies.values()].some((b) => b.pace(m.time) > PARKED)) return false;
+  const seats = c.parts.filter((p) => p.kind === 'seat').map((p) => partPose(c, p).p);
+  return ![...m.players.values()].some((p) => p.seated && seats.some((s) => len(sub(s, p.track.p)) < 1.2));
+}
+
 interface Bounds {
   rev: number;
   groups: Map<number, { c: Vec; r: number }>;
 }
 const bounds = new WeakMap<ConView, Bounds>();
-function groupBounds(c: ConView): Bounds['groups'] {
+export function groupBounds(c: ConView): Bounds['groups'] {
   let b = bounds.get(c);
   if (!b) {
     const box = new Map<number, [Vec, Vec]>();
@@ -260,7 +268,7 @@ export function reachAround(m: Mirror, terrain: Terrain, o0: Vec, d: Vec, from: 
   let best: { con: ConView; part: Part; face: Dir } | null = null;
   let score = 3.4;
   for (const c of m.cons.values()) {
-    if (c.live && !c.anchored) continue;
+    if (c.live && !c.anchored && !parked(m, c)) continue;
     const g = c.parts[0]?.g ?? 0;
     const body = c.bodies.get(g);
     if (!body) continue;

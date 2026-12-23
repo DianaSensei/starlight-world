@@ -2,6 +2,7 @@ import { BED_REACH } from './carry';
 import type { Part, Pose, Wire } from './construct';
 import { CELL, cellKey, DIRS } from './grid';
 import { add, dist, rotate, v3, yawOf, type Vec } from './math';
+import type { PartKind } from './parts';
 import { FLAT } from './slab';
 
 /** Largest goods that fit into one cell, half their width. */
@@ -27,9 +28,12 @@ export interface Slot {
   yaw: number;
 }
 
+/** Goods stand on it; rails are never chosen, whatever is put there falls off. */
+export const isBed = (k: PartKind): boolean => k !== 'bamboo' && FLAT.has(k);
+
 /**
  * Finds room on the bed of a vehicle for goods in hand: the free cell nearest to `aim`, with walls round it rather than at an open edge.
- * When the floor is full they go on top of other goods. Rails are never chosen, whatever is put there falls off.
+ * When the floor is full they go on top of other goods.
  */
 export function bedSlot(parts: readonly Part[], g: number, pose: Pose, goods: Iterable<{ p: Vec; r: number }>, aim: Vec, me: Vec, r: number): Slot | null {
   if (r > FITS) return null;
@@ -38,7 +42,7 @@ export function bedSlot(parts: readonly Part[], g: number, pose: Pose, goods: It
   let best: Slot | null = null;
   let low = Infinity;
   for (const p of parts) {
-    if (p.g !== g || p.kind === 'bamboo' || !FLAT.has(p.kind) || at.has(cellKey(p.x, p.y + 1, p.z))) continue;
+    if (p.g !== g || !isBed(p.kind) || at.has(cellKey(p.x, p.y + 1, p.z))) continue;
     let foot = add(pose.p, rotate(pose.q, v3(p.x * CELL, (p.y + 0.5) * CELL, p.z * CELL)));
     if (Math.hypot(foot.x - aim.x, foot.z - aim.z) > STRAY) continue;
     let cost = Math.hypot(foot.x - aim.x, foot.z - aim.z);
