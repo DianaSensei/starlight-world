@@ -1,6 +1,7 @@
 import { BUILDINGS, PEOPLE, qAxis, qMul, qYaw, SKY, v3, ZONES, type Building, type Quat, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
+import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
 import { drawBean } from './beans';
 
@@ -110,10 +111,15 @@ export class TownView {
   }
 
   /** Moored boats ride the waves. */
-  private boats(b: Batches, time: number): void {
+  private boats(b: Batches, time: number, wake: Ripples | null): void {
     BOATS.forEach(([x, z, yaw, paint], i) => {
       const t = time * 0.9 + i * 2;
-      b.get('t_boat').add(v3(x, -0.12 + 0.05 * Math.sin(t), z), qMul(qYaw(yaw + 0.04 * Math.sin(t * 0.4)), qMul(qAxis(X, 0.03 * Math.sin(t * 1.1)), qAxis(v3(0, 0, 1), 0.05 * Math.sin(t * 0.8)))), 1.15, 1.15, 1.15, paint, 1);
+      const at = v3(x, -0.12 + 0.05 * Math.sin(t), z);
+      const q = qMul(qYaw(yaw + 0.04 * Math.sin(t * 0.4)), qMul(qAxis(X, 0.03 * Math.sin(t * 1.1)), qAxis(v3(0, 0, 1), 0.05 * Math.sin(t * 0.8))));
+      b.get('t_boat').add(at, q, 1.15, 1.15, 1.15, paint, 1);
+      // Two boxes, one longer and one wider, are near enough to a hull.
+      wake?.box(at, q, 0.36, 0.4, 1.6);
+      wake?.box(at, q, 0.54, 0.4, 0.95);
     });
   }
 
@@ -185,9 +191,9 @@ export class TownView {
     }
   }
 
-  draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, spots: LampSpot[], cheer: (at: Vec) => boolean): void {
+  draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, spots: LampSpot[], wake: Ripples | null, cheer: (at: Vec) => boolean): void {
     if (done.includes('great') && night > 0.02) this.skyLanterns(b, time, night);
-    this.boats(b, time);
+    this.boats(b, time, wake);
     this.light(done, dt, eye);
     for (const h of this.hangs) {
       const k = h.k ?? 0;

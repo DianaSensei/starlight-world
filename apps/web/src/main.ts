@@ -37,7 +37,7 @@ async function boot(): Promise<void> {
   const free = isFree((x, z) => keepOff.some((b) => Math.hypot(b.x - x, b.z - z) < b.r));
   const plants = new Plants(stage.scene, terrain, kit, stage.kit.mat, q.density, stage.shadow, stage.sight, free);
   const lawn = q.lawn > 0 ? new Lawn(stage.scene, terrain, q.lawn, q.lawnFill, stage.air, stage.surfaces, free) : null;
-  const view = new WorldView(stage, kit, terrain, plants, lawn);
+  const view = new WorldView(stage, kit, terrain, plants, lawn, sea.wake);
   const app = new App(RAPIER, stage, view, sea, terrain, canvas, document.getElementById('ui')!);
   if (import.meta.env.DEV) Object.assign(window, { pd: { stage, view, app } });
   stage.engine.runRenderLoop(() => {

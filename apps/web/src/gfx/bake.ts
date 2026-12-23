@@ -19,12 +19,13 @@ float vn(vec2 u,int per,int seed){vec2 p=u*float(per);ivec2 i=ivec2(floor(p));ve
 return mix(mix(h3(i,per,seed).x,h3(i+ivec2(1,0),per,seed).x,f.x),mix(h3(i+ivec2(0,1),per,seed).x,h3(i+ivec2(1,1),per,seed).x,f.x),f.y);}
 float fbm(vec2 u,int per,int oct,int seed){float a=.5;float s=0.;float t=0.;for(int k=0;k<oct;k++){s+=a*vn(u,per,seed+k);t+=a;per*=2;a*=.5;}return s/t;}
 float ridge(vec2 u,int per,int oct,int seed){float a=.5;float s=0.;float t=0.;for(int k=0;k<oct;k++){s+=a*(1.-abs(2.*vn(u,per,seed+k)-1.));t+=a;per*=2;a*=.5;}return s/t;}
-// x: distance to the border, y: distance to the centre, zw: random numbers of the cell
+// x: distance to the border, y: distance to the centre, zw: random numbers of the cell; cv: the way to its centre
 vec3 hc(ivec2 p,ivec2 per,int seed){p=((p%per)+per)%per;return vec3(pcg(uvec3(p,seed)))/4294967295.;}
+vec2 cv;
 vec4 cell(vec2 u,ivec2 per,float jit,int seed){vec2 p=u*vec2(per);ivec2 i=ivec2(floor(p));vec2 f=fract(p);float best=9.;vec2 bv=vec2(0);ivec2 bi=ivec2(0);
 for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 o=ivec2(x,y);vec2 r=vec2(o)+.5+(hc(i+o,per,seed).xy-.5)*jit-f;float d=dot(r,r);if(d<best){best=d;bv=r;bi=o;}}
 float e=9.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 o=bi+ivec2(x,y);vec2 r=vec2(o)+.5+(hc(i+o,per,seed).xy-.5)*jit-f;if(dot(r-bv,r-bv)>1e-4)e=min(e,dot(.5*(bv+r),normalize(r-bv)));}
-vec3 id=hc(i+bi,per,seed+77);return vec4(e,sqrt(best),id.xy);}
+vec3 id=hc(i+bi,per,seed+77);cv=bv;return vec4(e,sqrt(best),id.xy);}
 vec3 C(int h){return vec3(float((h>>16)&255),float((h>>8)&255),float(h&255))/255.;}
 // Blades of grass drawn as tapering strokes, newest on top.
 vec2 blades(vec2 u,int per,int seed,float len){vec2 p=u*float(per);ivec2 i=ivec2(floor(p));vec2 f=fract(p);vec2 best=vec2(0);
@@ -39,9 +40,11 @@ else if(layer==1){float n=fbm(u,5,5,11);float f=fbm(u,40,3,15);m.c=mix(C(0x8f6b4
  for(int k=0;k<3;k++){int per=8+k*10;vec4 v=cell(u+float(k)*.21,ivec2(per),.95,20+k);float in1=v.x-.14-.16*v.w;if(v.z>(k==0?.9:.76)){float s=smoothstep(.0,.05,in1);float top=clamp(in1*3.,0.,1.);m.c=mix(m.c,mix(C(0xa08a72),C(0xc9b699),v.w)*(.86+.2*top)*(.88+.24*f),s);m.h=mix(m.h,.4+.35*sqrt(top)/float(k+1),s);m.r=mix(m.r,.8,s);m.c*=1.-.28*smoothstep(-.09,.0,in1)*(1.-s);}}}
 else if(layer==2){float w=fbm(u,3,3,31);float rp=sin((u.y*11.+w*2.2+vn(u,5,33)*.8)*6.2832);float g=h3(ivec2(u*1024.),1024,35).x;float g2=vn(u,220,36);m.c=mix(C(0xdcc094),C(0xefdcb2),.5+.16*rp+(w-.5)*.6);m.c*=.93+.09*g+.07*g2;m.h=.5+.13*rp+.05*g2;m.r=.93;
  vec4 v=cell(u,ivec2(11),.9,38);if(v.z>.9){float s=smoothstep(.09,.05,v.y);m.c=mix(m.c,mix(C(0xfff3e2),C(0xe9b9a0),v.w),s);m.h+=.2*s;}}
-else if(layer==3){vec2 wp=u+vec2(fbm(u,3,4,41)-.5,fbm(u,3,4,43)-.5)*.16;vec4 a=cell(wp,ivec2(3,8),.95,44);vec4 b=cell(wp+.13,ivec2(9,19),.95,47);vec4 d=cell(wp+.4,ivec2(23,39),.95,59);float s=fbm(u,24,4,49);float st=fbm(vec2(u.x,u.y*7.),3,5,55);
- float fa=dot(fract(wp*vec2(3.,8.))-.5,vec2(a.z-.5,.9));float fb=dot(fract((wp+.13)*vec2(9.,19.))-.5,vec2(b.z-.5,.7));float cr=smoothstep(.0,.16,a.x);float cr2=smoothstep(.0,.13,b.x);
- m.h=.12+(.4*a.w+fa*.3+.16*b.w+fb*.14+.05*d.w+s*.1+(st-.5)*.2)*mix(.8,1.,cr)*mix(.9,1.,cr2);float t=clamp(.05+m.h*1.05+(s-.5)*.45+(st-.5)*.5,0.,1.);m.c=mix(C(0x736d6c),C(0xb9b1a5),t);m.c=mix(m.c,C(0x9a8a72),smoothstep(.5,.75,fbm(u,3,4,52))*.35);m.c*=mix(.8,1.,cr)*mix(.92,1.,cr2);m.r=.88;}
+else if(layer==3){vec2 wp=u+vec2(fbm(u,3,4,41)-.5,fbm(u,3,4,43)-.5)*.16;vec4 a=cell(wp,ivec2(3,8),.95,44);float fa=dot(cv,vec2(a.z-.5,.9));vec4 b=cell(wp+.13,ivec2(9,19),.95,47);float fb=dot(cv,vec2(b.z-.5,.7));vec4 d=cell(wp+.4,ivec2(23,39),.95,59);float s=fbm(u,24,4,49)*.7+fbm(u,130,3,50)*.3;float st=fbm(vec2(u.x,u.y*7.),3,5,55);
+ float cr=smoothstep(.0,.16,a.x);float cr2=smoothstep(.0,.13,b.x);
+ // Slabs lean this way and that and meet in a groove a few pixels wide: a bare step would come out toothed.
+ float la=mix(.2,.2+.4*(a.w-.5)-fa*.3,smoothstep(0.,.055,a.x));float lb=mix(.07,.08+.16*(b.w-.5)-fb*.14,smoothstep(0.,.1,b.x));float ld=mix(.02,.05*d.w,smoothstep(0.,.2,d.x));
+ m.h=.12+(la+lb+ld+s*.15+(st-.5)*.2)*mix(.8,1.,cr)*mix(.9,1.,cr2);float t=clamp(.05+m.h*1.05+(s-.5)*.45+(st-.5)*.5,0.,1.);m.c=mix(C(0x736d6c),C(0xb9b1a5),t);m.c=mix(m.c,C(0x9a8a72),smoothstep(.5,.75,fbm(u,3,4,52))*.35);m.c*=mix(.8,1.,cr)*mix(.92,1.,cr2)*mix(.66,1.,smoothstep(.0,.02,a.x+.016*(s-.5)))*mix(.85,1.,smoothstep(.0,.04,b.x+.03*(s-.5)));m.r=.88;}
 else if(layer==4){float n=fbm(u,3,5,61);float w=fbm(u,9,4,65);float rp=sin((u.x*5.+n*3.)*6.2832);m.c=mix(C(0xd3e2f3),C(0xfbfdff),clamp(n*.9+.25+rp*.08+(w-.5)*.3,0.,1.));m.h=n*.5+rp*.05+w*.14;float sp=h3(ivec2(u*512.),512,66).x;m.r=sp>.992?.12:.78;m.c+=sp>.992?.06:0.;}
 else if(layer==5){vec2 wp=u+vec2(vn(u,6,71),vn(u,6,72))*.05;vec4 a=cell(wp,ivec2(8),.85,73);vec4 b=cell(wp,ivec2(26),.95,75);float s=fbm(u,32,3,77);float cr=smoothstep(.015,.075,a.x);
  m.c=mix(C(0x37313a),C(0x625a5e),a.w*.55+s*.5)*mix(.35,1.,cr);m.c*=mix(.82,1.,smoothstep(.0,.08,b.x));m.h=(.5+.22*a.z+.12*s)*cr+.05*b.w;m.r=.9;}
@@ -53,7 +56,7 @@ return m;}
 void main(){vec2 u=q*.5+.5;M m=paint(u);
 if(layer==9){outA=vec4(m.c,m.h);outB=vec4(0.);return;}
 float hx=paint(u+vec2(px,0.)).h;float hy=paint(u+vec2(0.,px)).h;
-vec2 n=clamp((m.h-vec2(hx,hy))*DEPTH/px*.012*.5+.5,0.,1.);
+vec2 n=clamp((m.h-vec2(hx,hy))*.006/px+.5,0.,1.);
 outA=vec4(clamp(m.c,0.,1.),clamp(m.h,0.,1.));outB=vec4(n,m.r,1.);}`;
 
 export interface Surfaces {
@@ -78,7 +81,7 @@ export function bakeSurfaces(scene: Scene, size: number): Surfaces {
   };
   const p = gl.createProgram()!;
   gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nout vec2 q;void main(){vec2 v=vec2(float(gl_VertexID&1)*4.-1.,float(gl_VertexID>>1)*4.-1.);q=v;gl_Position=vec4(v,0.,1.);}'));
-  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, PAINT.replace('DEPTH', '1.')));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, PAINT));
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`surface shader: ${gl.getProgramInfoLog(p)}`);
   gl.useProgram(p);

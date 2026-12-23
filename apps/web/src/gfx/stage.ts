@@ -12,6 +12,7 @@ import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imagePro
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess';
 import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
@@ -50,6 +51,14 @@ export const TIERS: Record<Tier, Quality> = {
 
 const ORDER = ['lawn', 'skyisland', 'land', 'sky'];
 const CREASE = 1.15;
+/** World up as the camera sees it, and the height of the eye. */
+const horizon = [0, 1, 0, 0];
+// The sea is see-through, so the picture of depths shows its bed: creases down there must not be painted onto the water.
+PostProcess.RegisterShaderCodeProcessing('ssao', {
+  defineCustomBindings: (_n, defines, uniforms) => (uniforms.push('horizon'), defines),
+  bindCustomBindings: (_n, effect) => void effect.setFloat4('horizon', horizon[0], horizon[1], horizon[2], horizon[3]),
+  processCodeAfterIncludes: (_n, type, code) => (type === 'fragment' ? code.replace('uniform float near;', 'uniform float near;uniform vec4 horizon;').replace('occlusion=occlusion*(', 'occlusion*=smoothstep(-.5,-.05,dot(origin,horizon.xyz)+horizon.w);occlusion=occlusion*(') : code),
+});
 const RIGHT = new Vector3(1, 0, 0);
 const UP = new Vector3(0, 1, 0);
 /** Engine, camera, lights, shadows and final image. */
@@ -161,6 +170,8 @@ export class Stage {
     this.air.wet = this.camera.position.y < 0;
     // Its shadows would show things above the surface to an eye below it.
     if (this.crease) this.crease.totalStrength = this.air.wet ? 0 : CREASE;
+    const { m } = this.camera.getViewMatrix(true);
+    horizon.splice(0, 4, m[4], m[5], m[6], this.camera.position.y);
     // Colours fade a little in the dark, except the lanterns, which are far above grey.
     const c = this.pipe.imageProcessing.imageProcessingConfiguration.colorCurves!;
     c.globalSaturation = 20 - 14 * this.sky.state.night;

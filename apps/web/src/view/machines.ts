@@ -1,6 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, CELL, isWheel, localCentre, localRot, partDef, qAxis, qMul, rotate, v3, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, CELL, isWheel, localCentre, localRot, partDef, qAxis, QID, qMul, rotate, v3, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
+import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
 import type { Fx } from './fx';
 import { lookOf } from './goods';
@@ -40,7 +41,7 @@ export class MachineView {
   /** Size of the part being drawn. */
   private k = 1;
 
-  constructor(private readonly terrain: Terrain) {}
+  constructor(private readonly terrain: Terrain, private readonly wake: Ripples | null) {}
 
   draw(m: Mirror, b: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[]): void {
     this.smoke += dt;
@@ -58,6 +59,7 @@ export class MachineView {
         const q = qMul(body.q, l.q);
         const raw = c.effort.get(part.id);
         const e = Math.abs(raw ?? 0) * (partDef(part.kind).use ? c.served : 1);
+        if (Math.abs(at.y) < 0.8) this.wet(part, at, q, e);
         const heat = stress && !isWheel(part.kind) ? 0.02 + Math.min(1, c.stress.get(part.id) ?? 0) * 0.98 : 0;
         let flash = this.highlight?.c === c.id && this.highlight.p === part.id ? 0.55 : 0;
         const pop = g.pop.get(part.id);
@@ -70,6 +72,13 @@ export class MachineView {
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
     }
+  }
+
+  /** Parts at the surface push the water aside; a turning propeller churns it. */
+  private wet(p: Part, at: Vec, q: Quat, e: number): void {
+    if (p.kind !== 'prop') return this.wake?.box(at, q, 0.25, 0.25, 0.25);
+    const back = rotate(q, v3(0, -0.45, 0));
+    if (at.y < 0.2 && e > 0.05) this.wake?.box(v3(at.x + back.x, 0, at.z + back.z), QID, 0.22, 0.2, 0.22, Math.min(1, e));
   }
 
   /** Something was built here: whatever just appeared around this point springs up. */
@@ -168,6 +177,8 @@ export class MachineView {
       case 'foundation': {
         const deep = at.y - CELL / 2 - this.terrain.at(at.x, at.z);
         if (deep > 0.05) b.get('foundation.leg').add(v3(at.x, at.y - CELL / 2, at.z), q, 1, deep + 0.3, 1, 0, 1, heat, flash);
+        // The leg of a pier stands in the water.
+        if (at.y > 0.25 && at.y - CELL / 2 - deep < 0) this.wake?.box(v3(at.x, 0, at.z), q, 0.2, 0.3, 0.2);
         break;
       }
       case 'glass':
