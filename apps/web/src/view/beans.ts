@@ -11,6 +11,8 @@ export interface BeanPose {
   phase: number;
   grounded: boolean;
   swim?: boolean;
+  /** Under water: it lies along its way and kicks. */
+  dive?: boolean;
   seated?: boolean;
   carry?: boolean;
   /** Both hands up under a friend. */
@@ -67,12 +69,16 @@ export function drawBean(b: Batches, p: BeanPose): void {
   }
   const kite = p.kite ?? 0;
   const walk = Math.min(1, p.speed / 4);
+  const vy = p.vy ?? 0;
+  // How hard it swims, 0..1, and how far it is tipped forward: head up on the way up, head down on the way down.
+  const go = p.dive ? smoothstep(0.3, 2.2, Math.hypot(p.speed, vy)) : 0;
+  const tip = p.dive ? 0.3 + go * (Math.PI / 2 - Math.atan2(vy, Math.max(0.2, p.speed)) - 0.3) + 0.07 * Math.sin(t * 1.6) : 0;
   const e = p.emote ?? 0;
-  const stretch = Math.max(-0.16, Math.min(0.2, (p.vy ?? 0) * 0.022));
+  const stretch = p.dive ? 0.03 * go : Math.max(-0.16, Math.min(0.2, vy * 0.022));
   const bob = p.grounded ? Math.abs(Math.sin(p.phase)) * 0.07 * walk + Math.sin(t * 2.2) * 0.008 : 0;
   const hop = e === 2 ? Math.abs(Math.sin(t * 7)) * 0.28 : e === 3 ? Math.abs(Math.sin(t * 6)) * 0.12 : 0;
-  const lean = kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
-  const sway = p.grounded ? Math.sin(p.phase) * 0.09 * walk : 0;
+  const lean = kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.dive ? tip : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
+  const sway = p.grounded ? Math.sin(p.phase) * 0.09 * walk : p.dive ? 0.1 * Math.sin(t * 5) * go : 0;
   const spin = e === 3 ? Math.sin(t * 6) * 0.6 : 0;
   const yaw = qYaw(p.face + spin);
   const q = qMul(yaw, qMul(qAxis(X, lean), qAxis(Z, sway + (e === 3 ? Math.sin(t * 6) * 0.22 : 0) + (e === 4 ? 0.35 : 0))));
@@ -90,6 +96,19 @@ export function drawBean(b: Batches, p: BeanPose): void {
   }
   if (p.hat) b.get(p.hat).add(v3(c.x, c.y, c.z), q, s * sx, s * sy, s * sx);
   const local = (x: number, y: number, z: number, r: Quat = yaw): Vec => addScaled(c, rotate(r, v3(x, y, z)), s);
+  if (p.dive) {
+    for (const side of [1, -1]) {
+      // Legs flutter behind; arms reach ahead, sweep out and back, and scull while it hangs in place.
+      const kick = Math.sin(t * (5 + 6 * go) + (side > 0 ? 0 : Math.PI)) * (0.07 + 0.09 * go);
+      b.get('b_foot').add(local(side * 0.115, -0.44, kick, q), qMul(q, qAxis(X, 0.9 + kick * 3)), s);
+      const c0 = 0.5 - 0.5 * Math.cos(t * 4.4);
+      const pull = go * c0;
+      const idle = (1 - go) * Math.sin(t * 2.6) * 0.06;
+      if (p.carry) b.get('b_hand').add(local(side * 0.2, 0.05, 0.34, q), q, s);
+      else b.get('b_hand').add(local(side * (0.15 + 0.2 * Math.sin(Math.PI * pull) + 0.16 * (1 - go)), 0.42 * go - 0.6 * pull + idle, 0.12 + 0.1 * (1 - pull), q), q, s);
+    }
+    return;
+  }
   for (const side of [1, -1]) {
     const ph = p.phase + (side > 0 ? 0 : Math.PI);
     let fz = Math.sin(ph) * 0.17 * walk;

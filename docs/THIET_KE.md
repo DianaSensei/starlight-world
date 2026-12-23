@@ -40,7 +40,18 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 - **Đẩy quả tròn**: sườn dưa hấu hay quả tuyết là thứ để đẩy, không phải bậc thềm. Trước đây mặt bóng đang quay hất đậu lên cao mấy mét.
 - **Bơi và trèo**: bơi về phía cầu cảng, sàn thuyền hay bè cao không quá 1,2 m trên mặt nước là đậu tự nhấc mình lên. Vách đá thì không trèo được. Giữ phím đi chậm thì vẫn bơi luồn bên dưới.
 - **Bến thuyền**: ba bến (Chợ Đêm, Làng Chài, Đảo Lửa) có cầu cảng gỗ cao 1 m (`t_dock`), nước sâu ngay cạnh mép. Đứng trên cầu ráp thuyền thẳng xuống nước rồi chuyền hàng qua.
-- **Đốm lửa**: 60 đốm rải khắp quần đảo, trên mái nhà, giữa biển, dọc đường lăn, trên cột khí núi lửa, trên Đảo Mây. Mỗi đốm 5 Xu. Cứ 10 đốm thì đèn lồng cả phố lên một cấp: rơi chậm hơn 7%, bay nhanh hơn 4,5%, thưởng 80 Xu.
+- **Đốm lửa**: 70 đốm rải khắp quần đảo, trên mái nhà, giữa biển, dọc đường lăn, trên cột khí núi lửa, trên Đảo Mây, 10 đốm dưới đáy biển. Mỗi đốm 5 Xu. Cứ 10 đốm thì đèn lồng cả phố lên một cấp: rơi chậm hơn 7%, bay nhanh hơn 4,5%, thưởng 80 Xu.
+
+## Lặn biển
+
+Biển trước đây chỉ là chỗ rơi xuống. Giờ dưới đó là một vùng để đi chơi. Luật ở `packages/sim/src/dive.ts`, hình ở `view/reef.ts`, mô hình ở `tools/art/reef.py`.
+
+- **Bơi theo hướng nhìn**: đang bơi thì giữ C là lặn, nhìn đâu bơi tới đó, giữ Space là ngoi. Nhìn chếch lên xuống dưới 11° vẫn tính là đi ngang, để không phải canh góc. Nước giữ quán tính nên thả phím vẫn trôi thêm một đoạn.
+- **Hơi thở**: 25 giây. Bơi nhanh tốn gấp 1,6 lần, nước có ga giảm còn một nửa. Hết hơi không chết: đậu buông đồ và tự vọt lên mặt nước.
+- **Cột bọt khí**: 8 chỗ có bọt dâng từ đáy, chui vào là thở được. Nhờ vậy lượt lặn thành đường đi từ cột này sang cột kia.
+- **Trai khổng lồ**: 12 con, há rồi khép theo nhịp 11 giây. Há miệng thì bơi sát vào lấy ngọc: 25 Xu, và cả phố nín thở thêm được 3 giây. Đủ 12 viên thì được thưởng 200 Xu, lặn được 61 giây.
+- **Chia nhau hơi thở**: hai đậu sát nhau dưới 1,4 m thì ai còn nhiều hơi sẽ san cho người gần hết. Đi hai người lặn được xa và sâu hơn hẳn đi một.
+- **Rạn san hô**: ba nơi (Rạn San Hô giữa Chợ Đêm và Làng Chài, Rừng Rong, Suối Bọt gần Đảo Lửa) có san hô, rong, đàn cá tản ra khi có người bơi tới, cá hề, rùa, sứa; ban đêm có cá chép lồng đèn. Tất cả tính theo đồng hồ của phố nên ai cũng thấy giống nhau mà không tốn đường truyền.
 
 ## Đua vòng, sao rơi, mũ
 
@@ -342,6 +353,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Dung nham hắt sáng lên đá và lên người đứng gần; ban đêm cả Đảo Lửa ngả ấm (`lava` trong `view/ambient.ts`, `ember` trong `gfx/sky.ts`).
 - Tin lớn và tin nhỏ nằm chung một cột (`.says`), tin nhỏ luôn ở ngay dưới tin lớn dù tin lớn dài mấy dòng.
 - Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, lớp nhỏ uốn lượn và dày mỏng theo từng mảng để vệt nắng không hiện hoa văn ô lưới, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.
+- Dưới nước (`gfx/air.ts`): màu mất dần theo quãng đường ánh sáng đi trong nước, đỏ mất trước; vân nắng chạy trên đáy và trên lưng người bơi; tia nắng xiên theo hướng mặt trời thật. Vách đảo chìm dưới nước là đá, chỗ thoải là cát. San hô xa quá 14 m dùng bản nhẹ, quá 48 m thì nước đã che nên không vẽ. Tiếng trên bờ nghe đục đi khi đầu chìm (`play/water.ts`).
 - Nước quanh người chơi là **mô phỏng sóng thật** (`gfx/ripple.ts`): lưới 256×256 ô, mỗi ô 17 cm, giải phương trình sóng 60 lần mỗi giây trên card đồ hoạ. Vật nào cắt mặt nước (đậu, thú, hàng, thuyền, trụ) thì chiếm chỗ và đẩy nước đi, nên vòng sóng, sóng mũi, vệt rẽ và bọt tự sinh ra; sóng đi chậm ở chỗ nông và tắt ở bờ. Nước lặng 14 giây thì ngừng tính.
 - Đèn soi xuống biển: từ mỗi điểm trên mặt nước, tia phản xạ được dò tới đúng độ cao treo đèn trên bản đồ ánh đèn của cả quần đảo, nên dãy đèn nào cũng có vệt sáng riêng, kể cả ở xa.
 - Mưa và tuyết (`gfx/fall.ts`) tính hoàn toàn trên card đồ hoạ. `gfx/tops.ts` giữ độ cao của thứ cao nhất ở từng ô 25 cm trên cả bản đồ, gồm cả máy người chơi xây, nên mưa tuyết không xuyên mái, dưới ô dù đất vẫn khô và mái nhà mới đọng tuyết. Khói, sương và quầng sáng cũng dùng bản đồ này để tan dần khi chạm đất.

@@ -7,6 +7,8 @@ import type { Vec } from './math';
 export type WorldEvent =
   | MachineEvent
   | { t: 'jump' | 'land' | 'flame'; at: Vec; who: number }
+  /** Somebody goes under, runs out of air there, or finds a pearl. */
+  | { t: 'dive' | 'gasp' | 'pearl'; at: Vec; who: number }
   | { t: 'bounce' | 'hit' | 'smash' | 'splash' | 'steam'; at: Vec; k?: number }
   | { t: 'puff'; at: Vec; hot: boolean }
   /** Snow is pressed (small `k`) or flies apart (1). */

@@ -8,6 +8,7 @@ import { FOLK } from '../view/residents';
 import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge } from './gauge';
+import { Breath } from './dive';
 import { mateTags, Pings } from './mates';
 import { eventTags, RaceBox, strayed } from './race';
 import { SkyPill } from './sky';
@@ -41,6 +42,7 @@ export class Hud {
   talking = '';
   readonly check = new CheckCard();
   readonly pings = new Pings();
+  readonly breath = new Breath();
   private readonly race = new RaceBox();
   private readonly orders = el('div.orders');
   private readonly coachBox = el('div.coach', { hidden: true });
@@ -95,7 +97,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.check.root, this.race.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */

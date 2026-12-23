@@ -1,4 +1,4 @@
-import { CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type Quat, type Run, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type Quat, type Run, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
 import type { GaugeRow, ServerMsg } from './protocol';
 
 interface Sample {
@@ -120,6 +120,8 @@ export interface PlayerView {
   /** Hangs under an open lantern. */
   glide: boolean;
   roll: boolean;
+  /** Swims under water. */
+  dive: boolean;
   carry: number;
   emote: number;
   emoteAt: number;
@@ -140,7 +142,7 @@ export class Mirror {
   /** The race this player is in. */
   run: Run | null = null;
   /** The player's own body, as last reported. */
-  me: { fx: [FxId, number][]; feel: number; at: number } = { fx: [], feel: 0, at: 0 };
+  me: { fx: [FxId, number][]; feel: number; air: number; lung: number; at: number } = { fx: [], feel: 0, air: BREATH, lung: BREATH, at: 0 };
   /** World time shown on screen. */
   shown = 0;
   onEvents: (e: WorldEvent[]) => void = () => {};
@@ -248,6 +250,7 @@ export class Mirror {
           v.lifting = (p[6] & 512) > 0;
           v.glide = (p[6] & 1024) > 0;
           v.roll = (p[6] & 2048) > 0;
+          v.dive = (p[6] & 4096) > 0;
           v.carry = p[7];
           v.emote = p[8];
           v.emoteAt = p[9];
@@ -267,7 +270,7 @@ export class Mirror {
         this.run = m.run;
         return;
       case 'me':
-        this.me = { fx: m.fx, feel: m.feel, at: this.time };
+        this.me = { fx: m.fx, feel: m.feel, air: m.air, lung: m.lung, at: this.time };
         return;
       case 'stress': {
         const c = this.cons.get(m.id);
@@ -302,7 +305,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, carry: 0, emote: 0, emoteAt: -99, haul: 0 };
+      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, carry: 0, emote: 0, emoteAt: -99, haul: 0 };
       this.players.set(id, v);
     }
     return v;

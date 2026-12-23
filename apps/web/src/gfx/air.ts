@@ -133,8 +133,13 @@ vec3 l=mix(airLow.rgb,mix(mix(airMid.rgb,airLow.rgb,.35),airLow.rgb*1.06,smooths
 vec3 c=mix(l,airMid.rgb,1.-exp(-y*mix(8.,5.5,airFog.w*side)));return mix(c,airTop.rgb,smoothstep(.04,.85,y));}
 vec3 airGlow(vec3 d){float s=max(dot(d,airDir.xyz),0.);return airSun.rgb*(pow(s,5.)*.12+pow(s,28.)*.2)*airFog.z*(1.-.92*airMood.x)+vec3(.5,.56,.72)*airMood.z*.35;}
 // Under water: lighter towards the surface, darker towards the deep.
-vec3 airSea(vec3 d){return (airMid.rgb*.9+airTop.rgb*.7+airSun.rgb*.3+vec3(.01,.014,.02))*mix(vec3(.006,.06,.12),vec3(.045,.38,.42),smoothstep(-.7,1.,d.y));}
-vec4 airHaze(vec3 w,vec3 eye){vec3 v=w-eye;float l=length(v);v/=max(l,1e-3);if(airTop.w>.5)return vec4(airSea(v),1.-exp(-l*.085));float t=v.y*airFog.y;float o=airFog.x*exp(-airFog.y*max(eye.y,0.));
+vec3 airSea(vec3 d){return (airMid.rgb*.9+airTop.rgb*.7+airSun.rgb*.3+vec3(.01,.014,.02))*mix(vec3(.008,.095,.165),vec3(.06,.47,.50),smoothstep(-.7,1.,d.y));}
+// Light that falls in through the waves: where it is on its way down, seen from above.
+float airBeam(vec2 s){float t=airDir.w;return pow(clamp(.5+.5*sin(s.x*.8+1.6*sin(s.y*.55+t*.23)+t*.17)*sin(s.y*.95+1.4*sin(s.x*.47-t*.19)),0.,1.),4.);}
+vec4 airDeep(vec3 v,vec3 eye,float l){float f=1.-exp(-l*.062);vec2 sl=airDir.xz/max(airDir.y,.35);float b=0.;float far=min(l,22.);
+for(int i=0;i<5;i++){vec3 q=eye+v*far*(float(i)+.5)*.2;b+=airBeam(q.xz-sl*q.y)*exp(min(q.y,0.)*.1);}
+return vec4(airSea(v)*(1.-.12*airSun.w)+airSun.rgb*vec3(.16,.34,.30)*b*.42*(1.-exp(-far*.16))*(1.-.85*airSun.w)*(1.-.8*airMood.x)*smoothstep(-.9,.5,v.y),f);}
+vec4 airHaze(vec3 w,vec3 eye){vec3 v=w-eye;float l=length(v);v/=max(l,1e-3);if(airTop.w>.5)return airDeep(v,eye,l);float t=v.y*airFog.y;float o=airFog.x*exp(-airFog.y*max(eye.y,0.));
 o*=abs(t*l)<1e-3?l:(1.-exp(-t*l))/t;float f=1.-exp(-max(o,0.));vec3 h=normalize(vec3(v.x,max(v.y,.012),v.z));return vec4(airSky(h)+airGlow(h),f);}`;
 /** Shade of the clouds that drift over land and sea, 0..1. */
 const SHADE = `
@@ -142,6 +147,11 @@ float airCloud(vec2 p){p+=airDir.w*vec2(1.25,.55);float a=sin(p.x*.041+1.9*sin(p
 return smoothstep(.3,1.05,a*.6+b*.13+.08)*(1.-airSun.w)*smoothstep(.12,.4,airDir.y)*(1.-smoothstep(.1,.5,airMood.x));}`;
 export const AIR_ALL = DECL + AIR + SHADE;
 
+/** The bright net that waves throw on whatever lies below them, about 0..1.5. */
+const NET = `
+float airNet(vec2 p){vec2 q=mod(p*.62,6.28318)-250.;vec2 i=q;float c=1.;float t=airDir.w*.6+23.;
+for(int n=0;n<4;n++){float s=t*(1.-3.5/float(n+1));i=q+vec2(cos(s-i.x)+sin(s+i.y),sin(s-i.y)+cos(s+i.x));c+=1./length(vec2(q.x/(sin(i.x+s)/.005),q.y/(cos(i.y+s)/.005)));}
+c=1.17-pow(c*.25,1.4);return min(1.6,pow(abs(c),8.));}`;
 const LAMP = `
 uniform sampler2D lampMap;
 float lampLum(vec2 u){vec3 c=texture2D(lampMap,u).rgb;return c.r+c.g+c.b;}
@@ -204,13 +214,16 @@ class AirPlugin extends MaterialPluginBase {
     // Babylon asks once before the constructor has run.
     const { lit = '1.', bare = '' } = this.skin ?? {};
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: AIR + SHADE + LAMP + TOPS + WEATHER,
+      CUSTOM_FRAGMENT_DEFINITIONS: AIR + SHADE + NET + LAMP + TOPS + WEATHER,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: bare && settle(bare),
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness.g=mix(mix(metallicRoughness.g,min(metallicRoughness.g,.2),xW*.72),.7,xS);',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `float cloudy=1.-.5*airCloud(vPositionW.xz);finalDiffuse*=cloudy;
 #ifdef SPECULARTERM
 finalSpecularScaled*=cloudy;
 #endif
+if(vPositionW.y<0.){float sd=-vPositionW.y;float net=airNet(vPositionW.xz+airDir.xz/max(airDir.y,.35)*sd)*smoothstep(0.,.7,sd)*exp(-sd*.1)*smoothstep(38.,10.,length(vPositionW-vEyePosition.xyz));finalDiffuse*=.85+4.2*net*clamp(normalW.y*1.1-.08,0.,1.);
+// The deep takes red first.
+if(airTop.w>.5){vec3 ab=exp(-sd*vec3(.055,.016,.008));finalDiffuse*=ab*1.45;finalIrradiance*=ab*1.5;}}
 finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${lit};`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'vec4 az=airHaze(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);',
     };

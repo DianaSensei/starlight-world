@@ -7,6 +7,7 @@ import { putAt, throwDir, throwSpeed } from './carry';
 import type { Construct, Part } from './construct';
 import { smear, stepCoats, type Coat } from './coat';
 import { briefsFor, finishBrief, newTrek, RULES, stepBriefs, type Brief, type Today, type Trek } from './daily';
+import { stepReef } from './dive';
 import { stepFlames } from './flames';
 import { eat, liftLimit } from './food';
 import { hand } from './handling';
@@ -129,6 +130,8 @@ export interface TownState {
   wish?: SkyWish;
   deeds: Deeds;
   flames: number[];
+  /** Pearls the town has found, by the number of their clam. */
+  pearls: number[];
   best: Record<string, Best>;
   hats: string[];
   bonds: Record<string, Bond>;
@@ -175,6 +178,7 @@ export class Game {
   readonly trade = new Trade();
   /** Flames found, by number. */
   readonly flames = new Set<number>();
+  readonly pearls = new Set<number>();
   /** Beans in a race, by player. */
   readonly runs = new Map<number, Run>();
   best: Record<string, Best> = {};
@@ -255,7 +259,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, stats: { ...this.stats },
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, stats: { ...this.stats },
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -666,6 +670,7 @@ export class Game {
     if (this.world.tick % 30 === 13) stepElements(this, 0.5);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
     if (this.world.tick % 30 === 23) stepMates(this, 0.5);
+    if (this.world.tick % 6 === 4) stepReef(this, DT * 6);
   }
 
   /** Pays an order out; story orders also light lanterns and raise the town. */

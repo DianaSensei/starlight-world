@@ -2,6 +2,7 @@ import type { CargoKind } from './cargo';
 import type { Construct, Part, Pose } from './construct';
 import type { Bond } from './bonds';
 import { buried, settleHerd } from './critters';
+import { CLAMS } from './dive';
 import { FLAME_STEP, FLAMES } from './flames';
 import { newTrek, type Today } from './daily';
 import type { Deeds } from './deeds';
@@ -23,6 +24,7 @@ export interface SaveData {
   sandbox: boolean;
   wish?: SkyWish;
   flames?: number[];
+  pearls?: number[];
   best?: Record<string, Best>;
   hats?: string[];
   starNight?: number;
@@ -47,7 +49,7 @@ export function saveGame(g: Game): SaveData {
   const w = g.world;
   for (const m of w.machines.values()) if (m.con.live) m.savePoses();
   return {
-    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], best: g.best, hats: g.hats, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
+    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], best: g.best, hats: g.hats, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
     today: g.today, deeds: g.deeds, marks: g.marks, bonds: g.bonds,
     active: g.active.map((a) => ({ def: a.def, done: a.done, t0: a.trek?.t0, items: a.items.flatMap((i) => {
       const it = w.items.get(i);
@@ -63,6 +65,7 @@ export function loadGame(g: Game, s: SaveData): void {
   w.wish = s.wish;
   Object.assign(g, { xu: s.xu, level: s.level, bag: s.bag, done: s.done, found: s.found, sandbox: s.sandbox, stats: s.stats, offers: s.offers, best: s.best ?? {}, hats: s.hats ?? [], starNight: s.starNight ?? -1, today: s.today ?? g.today, deeds: s.deeds ?? g.deeds, marks: s.marks ?? [], bonds: s.bonds ?? {} });
   g.sideNo = 1 + Math.max(0, ...s.offers.map((o) => Number(o.id.replace('side', '')) || 0), ...s.active.map((a) => Number(a.def.id.replace('side', '')) || 0));
+  for (const i of s.pearls ?? []) if (i < CLAMS.length) g.pearls.add(i);
   for (const i of s.flames ?? []) if (i < FLAMES.length) g.flames.add(i);
   w.lantern = Math.floor(g.flames.size / FLAME_STEP);
   const ids: number[] = [];

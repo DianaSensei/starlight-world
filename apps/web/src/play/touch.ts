@@ -97,7 +97,7 @@ export class Touch {
     }, cls)] : [];
   }
 
-  frame(on: boolean, hints: readonly [string, string][], seated: boolean, mates: boolean): void {
+  frame(on: boolean, hints: readonly [string, string][], seated: boolean, mates: boolean, swims: boolean): void {
     show(this.root, on);
     show(this.point, mates);
     if (!on) {
@@ -106,7 +106,7 @@ export class Touch {
       return;
     }
     const list: readonly [string, string][] = seated ? [['E', 'Rời ghế']] : hints;
-    const key = JSON.stringify([seated, list]);
+    const key = JSON.stringify([seated, swims, list]);
     if (key === this.actKey) return;
     // Nor does the button under an aiming thumb change its name.
     if (this.eye && this.down.has(this.eye.id)) return;
@@ -118,6 +118,6 @@ export class Touch {
       this.keys.press(code);
       return () => this.keys.down.delete(code);
     }, '.jump');
-    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', hold(seated ? 'Xuống' : 'Lăn', 'KeyC'), hold(seated ? 'Lên' : 'Nhảy', 'Space')));
+    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', hold(seated ? 'Xuống' : swims ? 'Lặn' : 'Lăn', 'KeyC'), hold(seated ? 'Lên' : swims ? 'Ngoi' : 'Nhảy', 'Space')));
   }
 }

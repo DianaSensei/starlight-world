@@ -54,6 +54,31 @@ export const SKY: Pad = { id: 'sky', name: 'Đảo Mây', x: -20, z: -128, r: 19
 /** Canal between the workshop and the market. */
 export const CANAL = { x0: -33, x1: -27, z0: -10, z1: 90 } as const;
 
+/** Rises of the sea floor where things grow: middle, foot and height of the top. */
+export interface Reef {
+  id: 'coral' | 'kelp' | 'vents';
+  name: string;
+  x: number;
+  z: number;
+  r: number;
+  top: number;
+}
+export const REEFS: readonly Reef[] = [
+  { id: 'coral', name: 'Rạn San Hô', x: 80, z: 24, r: 23, top: -5 },
+  { id: 'kelp', name: 'Rừng Rong', x: 36, z: 104, r: 21, top: -8 },
+  { id: 'vents', name: 'Suối Bọt', x: 82, z: -30, r: 18, top: -8.5 },
+];
+function reefHeight(h: number, x: number, z: number): number {
+  for (const s of REEFS) {
+    const d = Math.hypot(x - s.x, z - s.z);
+    if (d > s.r * 1.3) continue;
+    const t = smoothstep(s.r, s.r * 0.3, d * (1 + 0.24 * noise2(x * 0.09, z * 0.09, 13)));
+    // Knolls with sandy lanes between them.
+    if (t > 0) h = Math.max(h, lerp(h, s.top + 1.7 * noise2(x * 0.16, z * 0.16, 11), t));
+  }
+  return h;
+}
+
 /** Shallow enough for foundation piles to carry a bridge deck. */
 const CANAL_BED = -3.2;
 
@@ -99,6 +124,7 @@ export function rawHeight(x: number, z: number): number {
     const t = smoothstep(s.r + s.edge, s.r - s.edge * 0.4, d);
     if (t > 0) h = Math.max(h, lerp(SEA_FLOOR, s.h, t));
   }
+  if (h < -4) h = reefHeight(h, x, z);
   if (h > 0.5) h += 0.35 * noise2(x * 0.12, z * 0.12, 9) * smoothstep(0.5, 2.5, h);
   // Wind hill, with a road that climbs its south side.
   const hd = Math.hypot(x - 24, z + 62);
