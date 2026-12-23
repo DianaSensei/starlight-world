@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { cargoDef, MEDALS, RACES, RULES, STAR_GOAL, STAR_HOT, type Vec } from '@starlight/sim';
+import { cargoDef, MEDALS, RACES, RULES, STAR_GOAL, STAR_HOT, type CargoKind, type Vec } from '@starlight/sim';
 import type { Tag } from './hud';
 import { el, num, show, text } from './dom';
 
@@ -51,6 +51,23 @@ function clock(m: Mirror): { name: string; count: string; t: number; times: read
   }
   const o = (m.town?.orders ?? []).filter((x) => x.brief && x.t0 !== undefined).sort((a, b) => b.t0! - a.t0!)[0];
   return o ? { name: RULES[o.brief!.rule].name, count: `${o.done}/${o.total}`, t: Math.max(0, m.shown - o.t0!), times: o.brief!.times, last: 'Đồng: cứ tới nơi đã' } : null;
+}
+
+/** Points at goods of an order that lie neither at the depot nor at the goal: rolled away, fallen off, left behind. */
+export function strayed(m: Mirror, items: readonly number[], me: Vec, from: Vec, to: Vec & { r: number }): Tag | null {
+  const held = new Set([...m.players.values()].map((p) => p.carry));
+  let near: { kind: CargoKind; p: Vec; d: number } | undefined;
+  let n = 0;
+  for (const id of items) {
+    const i = m.items.get(id);
+    if (!i || held.has(id)) continue;
+    const { p } = i.track;
+    const d = Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z);
+    if (d < 10 || Math.hypot(p.x - from.x, p.z - from.z) < 3.4 || Math.hypot(p.x - to.x, p.z - to.z) < to.r) continue;
+    n++;
+    if (!near || d < near.d) near = { kind: i.kind as CargoKind, p, d };
+  }
+  return near ? { cls: 'from', text: `${cargoDef(near.kind).name}${n > 1 ? ` (${n})` : ''} ${near.d.toFixed(0)} m`, p: { x: near.p.x, y: near.p.y + 0.8, z: near.p.z }, edge: true } : null;
 }
 
 /** Signs for the next ring, the race somebody asked the way to, and the fallen star. */

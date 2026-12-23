@@ -106,8 +106,8 @@ export class WorldView {
     gm.set(1, 0);
     this.ghost = new Batches(stage.scene, kit, gm.mat, null, stage.sight);
     const hm = kitMaterial(stage.scene, stage.air, null, 'haze');
-    hm.mat.alpha = 0.2;
-    hm.set(1, 0);
+    hm.mat.alpha = 0.5;
+    hm.thin();
     this.haze = new Batches(stage.scene, kit, hm.mat, null, stage.sight);
     this.machines = new MachineView(terrain, wake);
     this.nodes = resourceNodes(terrain);

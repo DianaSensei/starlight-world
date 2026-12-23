@@ -7,7 +7,7 @@ import { loadUsed, saveUsed } from '../play/store';
 import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge } from './gauge';
-import { eventTags, RaceBox } from './race';
+import { eventTags, RaceBox, strayed } from './race';
 
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyH', 'H', 'Trợ giúp']] as const;
 /** What the buttons are called where there are no keys. */
@@ -229,9 +229,9 @@ export class Hud {
     const seen = new Set<string>();
     // A race has the screen to itself.
     for (const o of m.run ? [] : m.town?.orders ?? []) {
+      const z = ZONES[o.to];
       if (!seen.has(o.to)) {
         seen.add(o.to);
-        const z = ZONES[o.to];
         const d = Math.hypot(z.x - me.x, z.z - me.z);
         if (d > z.r) list.push({ cls: 'goal', text: `${PLACE_NAMES[o.to][0].toUpperCase()}${PLACE_NAMES[o.to].slice(1)} ${d.toFixed(0)} m`, p: { x: z.x, y: z.y + 3, z: z.z }, edge: true });
       }
@@ -247,6 +247,8 @@ export class Hud {
           seen.add(`f${o.from}`);
           list.push({ cls: 'from', text: `Lấy hàng: ${wait}, ${d.toFixed(0)} m`, p: { x: s.x, y: s.y + 2.4, z: s.z }, edge: true });
         }
+        const lost = strayed(m, o.items, me, s, z);
+        if (lost) list.push(lost);
         const dock = BY_SEA.has(o.id) && HARBOURS.find((h) => h.id === o.from);
         const far = dock ? Math.hypot(dock.x - me.x, dock.z - me.z) : 0;
         if (dock && wait && far > 9) list.push({ cls: 'dock', text: `Bến thuyền ${far.toFixed(0)} m`, p: { x: dock.x - dock.dir, y: QUAY_H + 2.2, z: dock.z }, edge: true });

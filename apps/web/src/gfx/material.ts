@@ -47,6 +47,8 @@ if(abs(kSurf.x-.875)<.006){float wt=kitEnv.y+dot(finalWorld[3].xz,vec2(.37,.61))
 class KitPlugin extends SurfacePlugin {
   glow = 1;
   time = 0;
+  /** Only an outline is left, like a soap bubble. */
+  veil = false;
   constructor(m: PBRMaterial, surf: Surfaces | null) {
     super(m, 'Kit', surf);
     this.detail = !!surf;
@@ -64,7 +66,7 @@ class KitPlugin extends SurfacePlugin {
   }
   bindForSubMesh(u: UniformBuffer): void {
     super.bindForSubMesh(u);
-    u.updateFloat4('kitEnv', this.glow, this.time, 0, 0);
+    u.updateFloat4('kitEnv', this.glow, this.time, this.veil ? 1 : 0, 0);
   }
   getCustomCode(type: string): Record<string, string> | null {
     const vary = 'varying vec3 vK;varying vec4 vS;varying vec4 vP;varying vec4 vF;varying vec3 vL;varying vec3 vNL;';
@@ -101,6 +103,7 @@ if(kB!=vec2(0.)){vec2 dh=-vec2(dot(kB,kQ.xy),dot(kB,kQ.zw));vec3 sx=dFdx(vPositi
 normalW=normalize(abs(det)*normalW-sign(det)*(dh.x*r1+dh.y*r2)*.6);}`,
           }
         : {}),
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'if(kitEnv.z>.5){float kv=1.-clamp(dot(viewDirectionW,normalW),0.,1.);finalColor.a*=.06+.94*kv*kv*kv;}',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness=vec2(vS.y,clamp(vS.x+kR,.05,1.));',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
 vec3 kc=vK*mix(vec3(1.),vP.rgb,vS.w);
@@ -120,6 +123,8 @@ finalEmissive+=vF.y>0.?vec3(vF.y*.25):vec3(1.,.62,.2)*-vF.y*(.12+1.5*(1.-face)*(
 export interface KitMaterial {
   mat: PBRMaterial;
   set(glow: number, time: number): void;
+  /** Leaves only the outline. */
+  thin(): void;
 }
 export function kitMaterial(scene: Scene, air: Air, surf: Surfaces | null, name = 'kit'): KitMaterial {
   const m = new PBRMaterial(name, scene);
@@ -136,5 +141,6 @@ export function kitMaterial(scene: Scene, air: Air, surf: Surfaces | null, name 
       p.glow = glow;
       p.time = time;
     },
+    thin: () => void (p.veil = true),
   };
 }

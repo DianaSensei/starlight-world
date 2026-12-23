@@ -17,7 +17,7 @@ export function stepAfloat(w: World, dt: number): void {
     const v = b.linvel();
     const a = b.angvel();
     const drag = Math.max(0, 1 - 2.6 * under * dt);
-    const room = d.shape === 'ball' ? (4 / 3) * Math.PI * d.r ** 3 : d.shape === 'drum' ? 2 * Math.PI * d.r ** 3 : 8 * d.r ** 3;
+    const room = d.shape === 'ball' || d.shape === 'cage' ? (4 / 3) * Math.PI * d.r ** 3 : d.shape === 'drum' ? 2 * Math.PI * d.r ** 3 : 8 * d.r ** 3;
     // An open or cracked thing fills up and sinks.
     const up = d.open || it.broken || it.soaked ? 0 : ((SEA_KG * room * under) / d.kg) * 9.81 * dt;
     b.setLinvel({ x: v.x * drag, y: v.y * drag + Math.min(up, 1.2), z: v.z * drag }, up > 0);

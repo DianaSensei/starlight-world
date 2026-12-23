@@ -145,6 +145,8 @@ Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâ
 - Nơi giao hàng có viền gỗ sơn và chiếu cói cố định (`places.ts`). Có đơn thì viền sáng lên, từ xa thấy một cột sáng mờ.
 - Thẻ thông báo hiện từng cái một, chờ lúc màn hình rảnh.
 - Thẻ chỉ đường nằm ở mép màn hình có mũi tên quay đúng hướng cần đi. Đơn đi biển có thêm thẻ Bến thuyền khi hàng còn ở nơi lấy.
+- Hàng của đơn bị rơi hay lăn đi đâu đó giữa đường có thẻ riêng ghi tên món và còn cách bao nhiêu mét (`strayed` trong `ui/race.ts`). Lõi đèn là lồng đai đồng nên va vào chỉ lăn hơn một mét rồi nằm lại, dưa hấu thì vẫn lăn khắp nơi.
+- Bóng heli, bóng hydro nhìn từ phía sau chỉ còn viền mỏng, không che đường bay của người lái.
 - Ngồi vào ghế lái thì thanh linh kiện nhường chỗ cho bảng lái (`gauge.ts`): tốc độ, pin, độ cao nếu bay được, và hàng đang chở kèm nhiệt độ của món nguy nhất (vàng là sắp hỏng, đỏ là khách không nhận). Phím lái chỉ hiện trong vài lần đầu.
 - Máy quay không chui vào tán cây: lá chắn đường lùi thì nó tiến lại gần đậu.
 - Gợi ý phím cạnh tâm ngắm (Đặt, Xoay, Tháo…) tự biến mất từng dòng sau khi người chơi đã làm việc đó bốn lần. Trợ giúp (H) luôn có đủ.
