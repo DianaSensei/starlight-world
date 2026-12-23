@@ -188,12 +188,24 @@ export function airTemp(x: number, y: number, z: number, hour: number): number {
   return t;
 }
 
-/** Wind velocity, m/s. Stronger with height, strongest on the hill. */
+/** Share of open water around a point: 0 ashore, 1 well clear of every beach. */
+export function openSea(x: number, z: number): number {
+  let d = 99;
+  for (const s of ISLANDS) d = Math.min(d, Math.hypot(x - s.x, z - s.z) - s.r);
+  return smoothstep(-6, 14, d);
+}
+/** The wind turns right round morning and evening, as by any coast: this is 0 by day and 1 at night. */
+export function nightWind(hour: number): number {
+  return hour > 12 ? smoothstep(18.5, 20.5, hour) : smoothstep(7.5, 5.5, hour);
+}
+/** Wind velocity, m/s. Stronger with height, on the hill and out at sea. */
 export function wind(x: number, y: number, z: number, t: number): { x: number; z: number; speed: number } {
   const gust = 1 + 0.25 * Math.sin(t * 0.21) + 0.15 * Math.sin(t * 0.67 + 1.3);
   const hill = smoothstep(45, 10, Math.hypot(x - 24, z + 62));
-  const speed = (1.6 + 0.11 * Math.max(0, Math.min(60, y)) + 2.4 * hill) * gust;
-  const a = 0.6 + 0.5 * Math.sin(t * 0.013);
+  // Nothing slows it down over open water, which matters most close to the waves.
+  const sea = y < 18 ? 4.6 * openSea(x, z) * smoothstep(18, 8, y) : 0;
+  const speed = (1.6 + 0.11 * Math.max(0, Math.min(60, y)) + 2.4 * hill + sea) * gust;
+  const a = 0.6 + 0.5 * Math.sin(t * 0.013) + Math.PI * nightWind(hourAt(t));
   return { x: Math.cos(a) * speed, z: Math.sin(a) * speed, speed };
 }
 

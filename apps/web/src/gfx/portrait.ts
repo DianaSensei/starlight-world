@@ -13,10 +13,10 @@ const X = v3(1, 0, 0);
 /** Moving pieces that are models of their own: name, place on the part and turn. */
 const PIECES: Partial<Record<PartKind, [model: string, at: Vec, turn?: Quat]>> = {
   belt: ['belt.top', v3()], fan: ['fan.spin', v3()], prop: ['prop.spin', v3()], drill: ['drill.spin', v3()], gyro: ['gyro.spin', v3(0, 0.01, 0)],
-  turbine: ['turbine.spin', v3(0, 0.22, 0.16)], lever: ['lever.arm', v3(0, -0.11, 0), qAxis(X, -0.6)],
+  sail: ['sail.cloth', v3(0, 0.64, 0)], rudder: ['rudder.blade', v3()], turbine: ['turbine.spin', v3(0, 0.22, 0.16)], lever: ['lever.arm', v3(0, -0.11, 0), qAxis(X, -0.6)],
 };
 /** How much light a part takes from what is behind it. */
-const THIN = new Set<PartKind>(['bamboo', 'lamp', 'seat', 'fan', 'prop', 'clamp', 'eye', 'lever', 'glass', 'turbine', 'wedge']);
+const THIN = new Set<PartKind>(['bamboo', 'lamp', 'seat', 'fan', 'prop', 'clamp', 'eye', 'lever', 'glass', 'turbine', 'wedge', 'sail', 'rudder']);
 
 const VERT = `#version 300 es
 layout(location=0) in vec3 at;layout(location=1) in vec3 nor;layout(location=2) in vec3 col;layout(location=3) in vec4 surf;layout(location=4) in vec2 seen;layout(location=5) in vec3 own;

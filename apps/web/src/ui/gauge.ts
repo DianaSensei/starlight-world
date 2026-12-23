@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { CELL, cargoDef, partDef, qConj, rotate, sub, type CargoKind, type PartKind, type Vec } from '@starlight/sim';
+import { CELL, cargoDef, frontOf, partDef, qConj, rotate, sub, trimOf, wind, type CargoKind, type PartKind, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { el, fill, icon, kbd, show, text } from './dom';
 
@@ -8,9 +8,22 @@ const MOVERS: readonly PartKind[] = ['piston', 'hinge', 'rotor', 'clamp'];
 /** Goods this close to losing their worth are painted as a warning, °C. */
 const CLOSE = 8;
 
+/** Wind over a machine: its speed, and the way it goes, radians to the right of the bow. */
+function breeze(m: Mirror, c: ConView, me: Vec): { speed: number; to: number } | null {
+  const sail = c.parts.find((p) => p.kind === 'sail');
+  const b = sail && c.bodies.get(sail.g);
+  if (!b) return null;
+  const f = rotate(b.q, frontOf(c.parts, sail));
+  const w = wind(me.x, me.y + 1, me.z, m.shown);
+  return { speed: w.speed, to: Math.atan2(w.z * f.x - w.x * f.z, w.x * f.x + w.z * f.z) };
+}
+/** Closer to the wind than this a sail only flaps, radians. */
+const IRONS = 2.45;
+
 /** What stops the driver, most pressing first. */
-function trouble(c: ConView): string {
-  if (c.served < 0.95 && c.demand > 5) return `Thiếu điện, chỉ đủ ${Math.round(c.served * 100)}%`;
+function trouble(c: ConView, air: { to: number } | null, speed: number): string {
+  if (air && Math.abs(air.to) > IRONS && speed < 1.2 && c.parts.some((p) => p.kind === 'sail' && trimOf(c.effort.get(p.id) ?? 0).open > 0.6)) return `Gió thổi ngược mũi. Giữ ${air.to > 0 ? 'A' : 'D'} để quay thuyền, đi xiên rồi vòng lại.`;
+  if (c.served < 0.95 && c.demand > 40) return `Thiếu điện, chỉ đủ ${Math.round(c.served * 100)}%`;
   const props = c.parts.filter((p) => p.kind === 'prop');
   if (props.length && !c.parts.some((p) => p.kind === 'motor' || p.kind === 'fan' || p.kind === 'rocket') && props.every((p) => partPose(c, p).p.y > 0.1)) return 'Chân vịt chưa chạm nước nên chưa đẩy được. Dựng thuyền ngay trên mặt nước.';
   return '';
@@ -55,8 +68,12 @@ export class Gauge {
   private readonly speed = el('span.big.num');
   private readonly fill = el('i');
   private readonly power = el('span.num');
+  private readonly tank = el('div.fuel', el('div.meter', this.fill), this.power);
   private readonly high = el('span.num');
   private readonly highBox = el('div.high', this.high, el('span.soft', 'm cao'));
+  private readonly vane = el('i');
+  private readonly blow = el('span.num');
+  private readonly air = el('div.air', { title: 'Hướng gió so với mũi thuyền' }, el('div.rose', this.vane), this.blow);
   private readonly load = el('div.load');
   private readonly alarm = el('div.alarm', { hidden: true });
   private readonly keys = el('div.menu-keys');
@@ -69,7 +86,7 @@ export class Gauge {
   private loadKey = '';
 
   constructor() {
-    this.root.append(this.alarm, el('div.dash', el('div.speed', this.speed, el('span.soft', 'km/h')), el('div.fuel', el('div.meter', this.fill), this.power), this.highBox, this.load), this.keys);
+    this.root.append(this.alarm, el('div.dash', el('div.speed', this.speed, el('span.soft', 'km/h')), this.tank, this.highBox, this.air, this.load), this.keys);
   }
 
   /** `fresh`: the player has not driven much yet, so the keys are shown. */
@@ -88,13 +105,22 @@ export class Gauge {
       this.cap = c.parts.reduce((s, p) => s + (partDef(p.kind).store ?? 0), 0);
       this.flies = c.parts.some((p) => FLYERS.includes(p.kind));
       const moves = c.parts.some((p) => MOVERS.includes(p.kind) && c.wires.some((w) => w.b === p.id));
-      const keys: [string, string][] = [['W A S D', 'Lái'], ...(this.flies ? [['Space', 'Lên'], ['C', 'Xuống']] : moves ? [['Space', 'Kích máy']] : []) as [string, string][], ['E', 'Rời ghế']];
+      const sails = c.parts.some((p) => p.kind === 'sail') && !c.parts.some((p) => p.kind === 'prop' || p.kind === 'motor');
+      const keys: [string, string][] = [...(sails ? [['W', 'Căng buồm'], ['A D', 'Bẻ lái']] : [['W A S D', 'Lái']]) as [string, string][], ...(this.flies ? [['Space', 'Lên'], ['C', 'Xuống']] : moves ? [['Space', 'Kích máy']] : []) as [string, string][], ['E', 'Rời ghế']];
       fill(this.keys, ...keys.map(([k, x]) => el('span', kbd(k), x)));
       show(this.highBox, this.flies);
     }
     show(this.keys, fresh);
     text(this.speed, (seat.speed * 3.6).toFixed(0));
     if (this.flies) text(this.high, Math.max(0, me.y - ground).toFixed(0));
+    const air = breeze(m, c, me);
+    show(this.air, !!air);
+    if (air) {
+      this.vane.style.transform = `rotate(${air.to.toFixed(2)}rad)`;
+      this.air.classList.toggle('ahead', Math.abs(air.to) > IRONS);
+      text(this.blow, `${air.speed.toFixed(0)} m/s`);
+    }
+    show(this.tank, !!this.cap || c.demand > 40);
     const share = this.cap ? Math.min(1, c.stored / this.cap) : c.served;
     this.fill.style.transform = `scaleX(${share.toFixed(3)})`;
     this.fill.classList.toggle('low', share < 0.2);
@@ -103,7 +129,7 @@ export class Gauge {
     text(this.power, this.cap ? `${Math.round(share * 100)}%${mins < 20 ? `, còn ${Math.max(1, Math.round(mins))} phút` : ''}` : `${Math.round(c.demand)}/${Math.round(c.supply)} W`);
     if ((this.wait -= dt) > 0) return;
     this.wait = 0.25;
-    const bad = trouble(c);
+    const bad = trouble(c, air, seat.speed);
     show(this.alarm, !!bad);
     text(this.alarm, bad);
     const load = aboard(m, c);

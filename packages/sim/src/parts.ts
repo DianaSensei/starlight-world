@@ -68,6 +68,8 @@ export const PARTS = {
   piston: { name: 'Pít-tông', cat: 'motion', kg: 6, strength: 1500, vol: 0.004, cost: { iron: 2, copper: 1 }, level: 3, text: 'Đẩy thứ gắn ở mặt trước dài thêm 1 m khi có tín hiệu.', use: 400, input: true, cfg: { ...AXIS, start: 2 } },
   fan: { name: 'Quạt đẩy', cat: 'motion', kg: 2, strength: 400, vol: 0.003, cost: { iron: 1, copper: 2 }, level: 3, text: 'Cánh 90 cm, đẩy 125 N theo mũi tên, dùng 1.500 W. Quạt hướng lên cộng con quay thì bay được.', use: 1500, input: true },
   prop: { name: 'Chân vịt', cat: 'motion', kg: 5, strength: 500, vol: 0.004, cost: { iron: 1, copper: 1 }, level: 2, text: 'Chỉ đẩy khi ở dưới nước: 350 N, dùng 800 W. Tự ghìm ga khi mũi thuyền bốc lên.', use: 800, input: true },
+  sail: { name: 'Buồm', cat: 'motion', kg: 6, strength: 1500, vol: 0.006, cost: { bamboo: 3, wood: 1 }, level: 2, text: 'Buồm cánh dơi 4,3 m², không tốn điện. Tự xoay để đón gió xiên, chỉ chịu thua khi gió thổi ngược mũi. Có ghế lái thì giữ W để kéo buồm.', input: true },
+  rudder: { name: 'Bánh lái', cat: 'motion', kg: 4, strength: 900, vol: 0.006, cost: { wood: 2 }, level: 2, text: 'Gắn ở đuôi thuyền cho lưỡi chìm xuống nước. Thuyền chạy càng nhanh thì bẻ lái càng mạnh. Hết gió thì nó là mái chèo, tới hay lui đều được.', input: true },
   balloon: { name: 'Bóng heli', cat: 'motion', kg: 3, strength: 500, vol: 0.004, cost: { rubber: 2, helium: 1 }, level: 4, text: '45 m³ heli nâng được 46 kg. To và cản gió nhiều.' },
   hydro: { name: 'Bóng hydro', cat: 'motion', kg: 2, strength: 500, vol: 0.004, cost: { rubber: 2, hydrogen: 1 }, level: 4, text: '45 m³ hydro nâng được 50 kg. Gặp lửa hoặc nơi trên 150 °C là nổ.' },
   rocket: { name: 'Tên lửa soda', cat: 'motion', kg: 6, strength: 500, vol: 0.008, cost: { iron: 1, co2: 1 }, level: 3, text: 'CO₂ nén đẩy 1.400 N trong 1,5 giây. Dùng một lần, nạp lại bằng bình CO₂.', input: true },
@@ -120,6 +122,8 @@ export const partDef = (k: PartKind): PartDef => PARTS[k];
 
 /** Parts whose front face carries a separate moving body. */
 export const isJoint = (k: PartKind): boolean => k === 'hinge' || k === 'rotor' || k === 'piston';
+/** Parts a driver works by hand rather than by current. */
+export const isRigging = (k: PartKind): boolean => k === 'sail' || k === 'rudder';
 /** Parts that spin on the face behind them. */
 export const isWheel = (k: PartKind): boolean => k === 'wheel' || k === 'motor';
 export const isThruster = (k: PartKind): boolean => k === 'fan' || k === 'prop' || k === 'rocket';
@@ -130,7 +134,7 @@ export const PAINTS = ['#f3c98b', '#ff5a5f', '#3da5ff', '#ffc233', '#4cd964', '#
 
 /** Colour a part gets when the player has not chosen one. */
 const COLOURS: Partial<Record<PartKind, number>> = {
-  wheel: 9, motor: 2, hinge: 3, rotor: 6, piston: 6, fan: 7, prop: 7, balloon: 1, hydro: 2, rocket: 1, belt: 3, clamp: 1, battery: 4, saltcell: 2, generator: 6, charger: 4,
+  wheel: 9, motor: 2, hinge: 3, rotor: 6, piston: 6, fan: 7, prop: 7, balloon: 1, hydro: 2, rocket: 1, sail: 6, rudder: 0, belt: 3, clamp: 1, battery: 4, saltcell: 2, generator: 6, charger: 4,
   seat: 1, autopilot: 5, beacon: 1, plate: 3, eye: 7, altimeter: 2, radio: 5, icebox: 7, heater: 1, cooler: 2, stall: 1, lamp: 3, horn: 3, firework: 8, pad: 8, float: 6, turbine: 9,
 };
 export const defaultPaint = (k: PartKind): number => COLOURS[k] ?? 0;

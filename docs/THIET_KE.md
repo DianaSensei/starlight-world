@@ -86,16 +86,28 @@ Gà, vịt, heo là hàng hoá có ý muốn riêng (`critters.ts`): ôm, ném, 
 
 ## Linh kiện
 
-56 món, chia sáu nhóm:
+58 món, chia sáu nhóm:
 
 - **Khung**: móng đá, khung tre, khối gỗ, khung sắt, gạch, kính, dốc gỗ, phao, khối băng.
-- **Chuyển động**: bánh xe, bánh mô-tơ, bản lề, mâm xoay, pít-tông, quạt đẩy, chân vịt, bóng heli, bóng hydro, tên lửa soda, băng chuyền, tay kẹp.
+- **Chuyển động**: bánh xe, bánh mô-tơ, bản lề, mâm xoay, pít-tông, quạt đẩy, chân vịt, buồm, bánh lái, bóng heli, bóng hydro, tên lửa soda, băng chuyền, tay kẹp.
 - **Năng lượng**: pin lithium, pin muối, pin mặt trời, tua-bin gió, máy phát than, trạm sạc.
 - **Điện tử, tình báo**: ghế lái, lái tự động, cờ hiệu, con quay, công tắc, bàn cân, mắt thần, mắt sáng, đo độ cao, nhiệt kế, cổng VÀ, HOẶC, KHÔNG, hẹn giờ, nhịp, bộ nhớ, bộ đàm.
 - **Tủ, bếp, chế biến**: thùng giữ nhiệt, bếp nấu, bếp điện, máy lạnh, lò phản ứng, đầu khoan, bàn, quầy hàng.
 - **Vui chơi**: đệm nhún, đèn lồng, loa, ống pháo hoa.
 
 Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ bền từng mối nối (bấm T để soi). Không móng thì thả ra là một cái máy có vật lý thật (bấm F).
+
+### Gió, buồm và luồng quạt
+
+Luật nằm ở `sail.ts`, `air.ts` và `wind()` trong `terrain.ts`. Tất cả tính bằng số thật:
+
+- **Gió** yếu trên đảo, mạnh dần theo độ cao, mạnh trên Đồi Gió và ngoài khơi (khoảng 6 tới 8 m/s sát mặt nước). Ban ngày gió thổi về phía Làng Chài, từ 18 giờ 30 tới 20 giờ 30 thì quay ngược lại, sáng ra lại đổi về, như gió đất, gió biển ở vùng ven bờ. Muốn đỡ công thì đi theo gió.
+- **Buồm** là tấm phẳng 4,3 m²: lực đẩy bằng áp suất gió tương đối nhân với diện tích, hướng theo pháp tuyến. Cánh buồm tự xoay tới góc nằm giữa hướng gió và mũi thuyền, là góc kéo tốt nhất. Xuôi gió, ngang gió, chếch gió đều đi được; mũi chỉ thẳng vào gió thì buồm không kéo, phải đi chữ chi. Giữ W để căng, thả ra thì buồm xếp xuống như quạt.
+- **Bánh lái** là lưỡi gỗ chìm dưới nước, thuyền càng nhanh bẻ càng mạnh. Thuyền đứng yên thì nó là mái chèo: chèo tới, chèo lui và quay chậm, nên không ai bị kẹt trong góc khuất gió.
+- **Luồng gió sau quạt và tên lửa** đẩy được đồ rời: dưa hấu lăn đi, thùng gỗ đứng yên trên nền đá nhưng trượt trên băng, thú nuôi thì bỏ chạy. Có vách chắn thì không tới. Luồng gió cũng thổi được vào buồm, nhưng không bao giờ cho nhiều hơn lực mà quạt đã đẩy, nên tự thổi vào buồm của mình thì không đi tới đâu.
+- Bảng lái của thuyền buồm có hoa gió: mũi tên chỉ hướng gió so với mũi thuyền, đỏ lên khi gió ngược. Cờ đuôi nheo trên đỉnh cột cũng bay theo gió thật.
+
+Bản vẽ **Thuyền buồm** mở ở cấp 2, cùng đơn Hàng ra Làng Chài.
 
 ### Kéo để xây
 
@@ -230,6 +242,8 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 | Bánh mô-tơ | 750 W, 170 N·m |
 | Đường lên Đồi Gió | chỗ dốc nhất 25° |
 | Quạt đẩy | 125 N, 1.500 W mỗi quạt |
+| Buồm | 4,3 m², chừng 120 N khi gió 5 m/s thổi thẳng vào |
+| Thuyền buồm | khoảng 3,5 m/s ngoài khơi |
 | Pin lithium | 500 Wh mỗi khối, xả tối đa 3.000 W |
 | Tua-bin gió | công suất theo luỹ thừa ba của tốc độ gió |
 | Quá trình chậm (nhiệt, sạc) | chạy nhanh gấp 60 lần |

@@ -1,10 +1,12 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { trim } from './afloat';
+import { floatHull, trim } from './afloat';
+import type { Jet } from './air';
 import { COATS } from './coat';
 import { FlightComputer } from './flight';
 import { cellKey, CELL, DIRS, opposite, type Dir } from './grid';
 import { add, addScaled, clamp, cross, dot, len, norm, qConj, qMul, rotate, scale, sub, v3, yawOf, type Quat, type Vec } from './math';
 import { CellMap, hasFoundation, jointChild, localCentre, localRot, wheelMount, type Construct, type Part, type Pose } from './construct';
+import { Rigging } from './sail';
 import { isJoint, isWheel, partDef, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
 import { slabs } from './slab';
 import { airTemp, SLOW_CLOCK, sunlight, wind } from './terrain';
@@ -35,6 +37,8 @@ export interface MachineEnv {
   hour: number;
   /** Slabs that stand in for whole floors where goods and wheels are concerned, by collider handle. */
   slabs: Map<number, Machine>;
+  /** Air thrown back by fans and rockets, this step. */
+  jets: readonly Jet[];
   /** Ground or water surface under a point. */
   surface(x: number, y: number, z: number): number;
   driver(constructId: number, partId: number): Controls | null;
@@ -110,6 +114,7 @@ export class Machine {
   readonly lifters: Part[] = [];
   /** Parts that stir the air around them. */
   readonly vents: Part[] = [];
+  private readonly rigging = new Rigging();
   private readonly boxes: { part: Part; vol: number }[] = [];
   private readonly controls = new Map<number, Controls>();
   /** Steering angle wanted by each driven wheel, radians. */
@@ -171,6 +176,7 @@ export class Machine {
       const d = partDef(p.kind);
       if (p.kind === 'fan' || p.kind === 'prop' || p.kind === 'rocket') this.thrusters.push(p);
       if (p.kind === 'balloon' || p.kind === 'hydro') this.lifters.push(p);
+      if (p.kind === 'sail' || p.kind === 'rudder') this.rigging.parts.push(p);
       if (p.kind === 'fan' || p.kind === 'rocket' || p.kind === 'heater' || p.kind === 'generator') this.vents.push(p);
       if (d.vol > 0) this.boxes.push({ part: p, vol: d.vol });
       if (d.store) {
@@ -340,6 +346,10 @@ export class Machine {
     this.joints.length = 0;
   }
 
+  /** What the driver and the wires ask of a part. */
+  helm(p: Part): { v: number; wired: boolean } {
+    return this.read(p, false);
+  }
   /** Sum of the wired inputs of a part, and whether it has any wire at all. */
   private read(p: Part, plain: boolean): { v: number; wired: boolean } {
     const list = this.inputs.get(p.id);
@@ -360,6 +370,8 @@ export class Machine {
   /** Turns "forward" and "turn" into the push a moving part should give, from where it sits on the machine. */
   private steer(p: Part, c: Controls): number {
     if (isJoint(p.kind)) return p.cfg === 1 ? c.fwd : p.cfg === 2 ? c.act - c.down : c.turn;
+    if (p.kind === 'sail') return c.fwd;
+    if (p.kind === 'rudder') return c.turn;
     const motor = p.kind === 'motor';
     if (!motor && p.kind !== 'fan' && p.kind !== 'prop') return c.act;
     const n = DIRS[p.dir];
@@ -639,13 +651,14 @@ export class Machine {
       }
       effort.set(p.id, e);
     }
-    if (up.length && pilot && this.served > 0.2) this.flight.fly(this, up, this.pilotControls(), this.bodyOf(up[0]));
+    if (up.length && pilot && this.served > 0.2) this.flight.fly(this, up, this.asked(), this.bodyOf(up[0]));
     this.electricity(dt);
     this.push(dt);
     this.drive(dt);
-    this.float(dt);
+    floatHull(this, this.boxes, dt);
+    this.rigging.step(this, effort, env.jets, env.time, dt);
   }
-  private pilotControls(): Controls {
+  asked(): Controls {
     const out = { ...NO_CONTROLS };
     for (const c of this.controls.values()) {
       out.fwd = clamp(out.fwd + c.fwd, -1, 1);
@@ -731,44 +744,6 @@ export class Machine {
         j.a.wakeUp();
         j.b.wakeUp();
       }
-    }
-  }
-
-  /** Archimedes: every part pushes away its own volume of water. */
-  private float(dt: number): void {
-    const wet = new Map<Body, number>();
-    for (const { part, vol } of this.boxes) {
-      const b = this.bodyOf(part);
-      if (!b.isDynamic()) continue;
-      const at = this.posOf(part);
-      if (at.y > CELL / 2) continue;
-      const under = clamp(0.5 - at.y / CELL, 0, 1);
-      wet.set(b, (wet.get(b) ?? 0) + under);
-      b.applyImpulseAtPoint(v3(0, 1025 * vol * G * under * dt, 0), at, !b.isSleeping());
-      const v = b.velocityAtPoint(at);
-      // Water resistance on the face area of the cell, strongest up and down.
-      const area = part.kind === 'float' || part.kind === 'icebox' ? 0.25 : 0.07;
-      const s = Math.hypot(v.x, v.y, v.z);
-      const drag = 1025 * 0.5 * area * under;
-      const m = b.mass();
-      const fx = clamp(drag * 0.022 * (s + 0.8) * v.x, -m * 8, m * 8);
-      const fy = clamp(drag * 0.9 * (s + 0.4) * v.y, -m * 12, m * 12);
-      const fz = clamp(drag * 0.022 * (s + 0.8) * v.z, -m * 8, m * 8);
-      b.applyImpulseAtPoint(v3(-fx * dt, -fy * dt, -fz * dt), at, false);
-    }
-    for (const [b, n] of wet) {
-      const w = b.angvel();
-      const k = clamp(1 - 1.2 * dt * Math.min(1, n / 3), 0, 1);
-      const spin = clamp(1 - 2.4 * dt * Math.min(1, n / 6), 0, 1);
-      b.setAngvel(v3(w.x * k, w.y * spin, w.z * k), false);
-      if (!this.con.parts.some((p) => p.kind === 'seat' || p.kind === 'autopilot')) continue;
-      // A hull with a bow slips forward far more easily than sideways.
-      const f = rotate(b.rotation(), this.seatForward);
-      const l = Math.hypot(f.x, f.z) || 1;
-      const v = b.linvel();
-      const side = (v.x * f.z - v.z * f.x) / l;
-      const push = -side * Math.min(1, 1.5 * dt * Math.min(1, n / 6));
-      b.setLinvel(v3(v.x + (push * f.z) / l, v.y, v.z - (push * f.x) / l), false);
     }
   }
 

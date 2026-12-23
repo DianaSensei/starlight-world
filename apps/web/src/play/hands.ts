@@ -30,7 +30,7 @@ export interface Tip {
 /** Parts that point away from the face they are put on. */
 const OUT = new Set<PartKind>(['hinge', 'rotor', 'piston', 'clamp', 'drill', 'eye', 'lamp', 'lever', 'and', 'or', 'not', 'timer', 'pulse', 'memory', 'horn', 'lightsensor', 'thermo', 'altimeter']);
 /** Parts whose direction matters enough to draw an arrow. */
-const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot']);
+const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot', 'sail']);
 /** Parts a vehicle has on both sides: they go down in pairs unless told otherwise. */
 const PAIRS = new Set<PartKind>(['wheel', 'motor', 'fan', 'float', 'rocket']);
 const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
@@ -316,7 +316,7 @@ export class Hands {
     const s = this.cmd?.c === 'place' ? this.strengthFor(this.cmd, [this.cmd]) : null;
     this.ghosts.push({ model: kind, p, q, ok: !bad, paint, heat: s?.each[0] });
     this.frame = { p, q: this.start.grid, h: v3(CELL / 2, CELL / 2, CELL / 2), look: bad ? 'bad' : s && s.kg < WALKER ? 'warn' : 'ok' };
-    if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' ? v3(0, 0, 1) : v3(0, 1, 0)) };
+    if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' || kind === 'sail' ? v3(0, 0, 1) : v3(0, 1, 0)) };
     this.tip = { title: def.name, lines: [], bad, keys: [['Chuột trái', 'Đặt'], ['Giữ, kéo', 'Cả dãy'], ['Chuột phải', 'Tháo'], ['R', 'Xoay'], ['Shift R', 'Đổi hướng']] };
     if (bad?.startsWith('Thiếu')) this.offer(this.tip, def.cost);
     if (other) this.tip.keys.push(['Y', this.paired(kind) ? 'Chỉ một bên' : 'Cả hai bên']);
