@@ -48,6 +48,7 @@ export * from './trade';
 export * from './town';
 export * from './ways';
 export * from './residents';
+export * from './drum';
 export * from './bonds';
 export * from './orders';
 export * from './daily';

@@ -115,7 +115,7 @@ if '--icons' in args or opt('--sheet'):
             bpy.ops.render.render(write_still=True)
         print('@@ icons done')
     if opt('--sheet'):
-        roots = [n for n in obs if '.' not in n]
+        roots = [n for n in obs if '.' not in n or n.split('.')[0] not in obs]
         cols = math.ceil(math.sqrt(len(roots) * 1.6))
         size = {n: max(max(obs[n].dimensions), .5) for n in roots}
         x = y = 0

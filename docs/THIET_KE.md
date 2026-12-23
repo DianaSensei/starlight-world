@@ -260,6 +260,8 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 - Nhạc tự sinh, mỗi đảo một nhịp và một thứ nhạc cụ, luôn trong giọng La trưởng (hoặc Fa thăng thứ cùng nốt) nên mọi tiếng leng keng của trò chơi hợp với nhạc. Ban ngày có chim, ban đêm có dế, gần biển có hải âu, Đảo Lửa có tiếng ầm.
 - Thác của Đảo Mây ầm ở chỗ nước chạm biển và rì rào dọc đường rơi. Trên thuyền nghe nước vỗ mạn, thuyền càng nhanh càng rõ. Buồm no gió thì ù, buồm ngược gió thì phần phật, nên nghe cũng biết phải đổi hướng.
 - Âm thanh nghiêng về tai bên nào gần nguồn hơn.
+- Dây và tời có tiếng riêng (`play/reel.ts`), tính từ số mét dây chạy qua: bánh ròng rọc gõ mỗi nan một tiếng và kêu cọt kẹt mỗi vòng khi có tải, tời kêu tách tách khi cuốn, xì phanh khi thả, trầm và rung khi kéo không nổi. Dây chịu từ 30% sức trở lên thì kẽo kẹt, càng gần đứt càng dày và cao, nên nghe là biết sắp đứt.
+- Thằng Tí đánh trống ở Chợ Đêm từ 17 giờ 36 tới 18 giờ 48 (`packages/sim/src/drum.ts`), điệu "tùng dinh dinh, cắc tùng dinh". Nhịp đi theo đồng hồ của thế giới nên cả phòng nghe cùng một nhịp, và dùi chạm mặt trống đúng lúc có tiếng. Tới bắt chuyện thì Tí ngừng tay.
 
 ## Đồ ăn, thức uống và thân nhiệt
 

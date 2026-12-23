@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { FOLKS, hourAt, PEOPLE, qYaw, RESIDENTS, rotate, Townsfolk, v3, type Liking, type Person, type ResourceNode, type Stand, type Terrain, type Vec } from '@starlight/sim';
+import { FOLKS, hourAt, PEOPLE, qYaw, RESIDENTS, rotate, stick, Townsfolk, v3, type Liking, type Person, type ResourceNode, type Stand, type Terrain, type Vec } from '@starlight/sim';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
 
@@ -14,6 +14,8 @@ interface Walker {
   phase: number;
   /** 0 behind the door, 1 out in the street. */
   out: number;
+  /** Height of what it stands on, m: it hops up and down. */
+  up: number;
   at?: Vec;
 }
 const turnTo = (a: number, b: number, k: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -21,10 +23,12 @@ const turnTo = (a: number, b: number, k: number): number => a + Math.atan2(Math.
 /** Draws the people with names. */
 export class ResidentView {
   private readonly folk: Townsfolk;
-  private readonly walkers: Walker[] = RESIDENTS.map((r) => ({ p: { ...r }, lag: 0, face: 0, phase: 0, out: 0 }));
+  private readonly walkers: Walker[] = RESIDENTS.map((r) => ({ p: { ...r }, lag: 0, face: 0, phase: 0, out: 0, up: 0 }));
   private readonly faces = PEOPLE.map((p) => p.yaw);
   /** Name of who is being spoken to, and what a present did to somebody. */
   talking = '';
+  /** Where somebody beats the drum just now. */
+  drummer: Vec | undefined;
   private mood: { name: string; how: Liking; until: number } | undefined;
   private time = 0;
 
@@ -44,6 +48,7 @@ export class ResidentView {
 
   draw(b: Batches, m: Mirror, dt: number, time: number, eye: Vec, me: Vec | undefined, cheer: (at: Vec) => boolean): void {
     this.time = time;
+    this.drummer = undefined;
     const hour = hourAt(m.shown);
     const late = hour > 23 || hour < 5.2;
     FOLK.length = PEOPLE.length;
@@ -74,7 +79,8 @@ export class ResidentView {
     else if (w.lag > 0) w.lag = Math.max(0, w.lag - dt * 0.55);
     if (w.lag > 150) w.lag = 0;
     s = this.folk.at(i, m.shown - w.lag, wish);
-    const y = this.terrain.at(s.x, s.z);
+    w.up += (s.on - w.up) * Math.min(1, dt * 9);
+    const y = this.terrain.at(s.x, s.z) + w.up;
     // Another clock or another sky: they are simply somewhere else.
     if (w.at && Math.hypot(w.at.x - s.x, w.at.z - s.z) > 4) w.out = 0;
     const gone = w.at && dt > 0 ? Math.hypot(w.at.x - s.x, w.at.z - s.z) / dt : 0;
@@ -84,10 +90,12 @@ export class ResidentView {
     if (w.out < 0.05) return;
     const speed = Math.min(6, gone);
     const moving = speed > 0.15;
-    const looks = !!me && (speaks || (!moving && near < 5 && s.doing !== 'doze'));
+    const looks = !!me && (speaks || (!moving && near < 5 && s.doing !== 'doze' && s.doing !== 'drum'));
     w.face = turnTo(w.face, looks ? Math.atan2(me!.x - s.x, me!.z - s.z) : s.yaw, Math.min(1, dt * 7));
     w.phase += dt * speed * 3.6;
     if (s.out) FOLK.push(p);
+    const drums = s.doing === 'drum' && !moving && !speaks && w.out === 1;
+    if (drums) this.drummer = v3(s.x, y + 1, s.z);
     const far = Math.hypot(eye.x - s.x, eye.z - s.z);
     if (far > 95) return;
     const sits = s.seat > 0;
@@ -98,10 +106,10 @@ export class ResidentView {
     const f = this.feel(r.name);
     const show = hour >= 20 && hour < 20.8 && !moving;
     const beat = Math.sin(time * 0.6 + i * 2.1);
-    const emote = f?.emote ?? (speaks || moving ? 0 : cheer(at) ? 2 : s.doing === 'doze' ? 4 : s.doing === 'drum' ? 2 : show && beat > 0 ? 2 : s.doing === 'sell' && near < 13 && beat > 0.35 ? 1 : s.doing === 'stand' && beat > 0.8 ? 3 : 0);
+    const emote = f?.emote ?? (speaks || moving ? 0 : cheer(at) ? 2 : s.doing === 'doze' ? 4 : drums ? 0 : show && beat > 0 ? 2 : s.doing === 'sell' && near < 13 && beat > 0.35 ? 1 : s.doing === 'stand' && beat > 0.8 ? 3 : 0);
     const cold = m.sky.season[3] > 0.5;
     const hat = m.sky.rain > 0.2 ? 'h_leaf' : cold ? 'h_wool' : p.hat;
-    drawBean(b, { at, face: w.face + (f?.shake ?? 0), speed, phase: w.phase, grounded: true, seated: sits, carry: s.load, color: r.color, hat, time: time + i * 3.7, emote, glow: 0.8, size: size * k * (speaks ? 1 + 0.012 * Math.sin(time * 16) : 1) });
+    drawBean(b, { at, face: w.face + (f?.shake ?? 0), speed, phase: w.phase, grounded: true, seated: sits, carry: s.load, sticks: drums ? [stick(m.shown, 0), stick(m.shown, 1)] : undefined, color: r.color, hat, time: time + i * 3.7, emote, glow: 0.8, size: size * k * (speaks ? 1 + 0.012 * Math.sin(time * 16) : 1) });
     if (s.load) {
       const q = qYaw(w.face);
       const h = rotate(q, v3(0, 0, 0.42 * size));
