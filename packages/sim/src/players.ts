@@ -46,7 +46,7 @@ export interface Player {
   carry: number;
   /** When it took hold of that, and the spot it is setting it down on. */
   since: number;
-  put?: { at: Vec; until: number };
+  put?: { at: Vec; until: number; yaw?: number };
   /** Friend held overhead, and what holds this bean itself. */
   lift: number;
   by?: Grip;

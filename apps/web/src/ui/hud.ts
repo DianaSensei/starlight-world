@@ -9,6 +9,8 @@ import { el, fill, icon, kbd, num, show, text } from './dom';
 import { eventTags, RaceBox } from './race';
 
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyH', 'H', 'Trợ giúp']] as const;
+/** What the buttons are called where there are no keys. */
+const THUMB: Record<string, string> = { E: 'nút vàng', B: 'Bản vẽ', Q: 'Linh kiện', J: 'Đơn', M: 'Mua đủ', X: 'Dây', Tab: 'Túi', Space: 'Nhảy', C: 'Lăn', 1: 'ô 1', 2: 'ô 2' };
 
 export interface Tag {
   cls: string;
@@ -151,7 +153,7 @@ export class Hud {
     if (key === this.tipKey) return;
     this.tipKey = key;
     if (!t) return fill(this.tip);
-    fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.keys.length > 0 && el('div.keys', ...t.keys.map(([k, x]) => el('span', kbd(k), x))));
+    fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.warn && el('div.warn', t.warn), t.keys.length > 0 && el('div.keys', ...t.keys.map(([k, x]) => el('span', kbd(k), x))));
   }
 
   setBar(slots: readonly (PartKind | null)[], tool: Tool, bag: Partial<Record<MatId, number>>, sandbox: boolean): void {
@@ -176,7 +178,7 @@ export class Hud {
     if (key === this.coachKey) return;
     this.coachKey = key;
     show(this.coachBox, !!parts);
-    if (parts) fill(this.coachBox, ...parts.map((p) => (typeof p === 'string' ? p : kbd(p[0]))));
+    if (parts) fill(this.coachBox, ...parts.map((p) => (typeof p === 'string' ? p : kbd((this.root.classList.contains('touch') && THUMB[p[0]]) || p[0]))));
   }
 
   private drawOrders(m: Mirror, me: Vec): void {
@@ -184,7 +186,7 @@ export class Hud {
       const z = ZONES[o.to];
       const d = Math.hypot(z.x - me.x, z.y - me.y, z.z - me.z);
       const unit = o.now !== undefined || !o.from;
-      return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : `${PLACE_NAMES[o.to]}, giữ đủ công suất một lúc`, tip: o.story && this.fresh(o.id) ? o.tip : '' };
+      return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : `${PLACE_NAMES[o.to]}, giữ đủ công suất một lúc`, tip: o.story && this.fresh(o.id) && this.coachBox.hidden ? o.tip : '' };
     });
     const key = JSON.stringify(list);
     if (key === this.orderKey) return;
@@ -340,7 +342,7 @@ export class Hud {
     const line = el(`div.toast.${n.kind}`, n.text, n.kind === 'good' && n.more ? el('span', n.more) : null);
     if (last?.textContent === line.textContent) last?.remove();
     this.toasts.append(line);
-    while (this.toasts.children.length > 4) this.toasts.firstElementChild?.remove();
+    while (this.toasts.children.length > 2) this.toasts.firstElementChild?.remove();
     setTimeout(() => line.remove(), 3600);
   }
   /** One card at a time, and only when nothing else asks for attention. */

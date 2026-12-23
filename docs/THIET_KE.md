@@ -78,11 +78,27 @@ Gà, vịt, heo là hàng hoá có ý muốn riêng (`critters.ts`): ôm, ném, 
 
 Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ bền từng mối nối (bấm T để soi). Không móng thì thả ra là một cái máy có vật lý thật (bấm F).
 
+### Kéo để xây
+
+- Giữ chuột trái rồi kéo là đặt cả dãy, cả sàn hay cả bức tường, tối đa 64 khối một lần (`packages/sim/src/row.ts`, `building.ts`). R đổi giữa trải ngang và dựng đứng, chuột phải để thôi, Z gỡ cả lần kéo. Trên điện thoại giữ nút Đặt và kéo cùng ngón đó.
+- Khung sáng quanh phần sắp xây: vàng là được, cam là có điều cần xem, đỏ là không đặt được. Thiếu vật liệu thì các ô không đủ hiện đỏ, bấm M mua đủ cả phần còn thiếu một lần.
+- Kéo sang bờ bên kia thì hai công trình nối làm một.
+- Cầm móng ngắm vào mặt sàn đang treo thì móng chui xuống dưới, chống từ dưới lên.
+
+### Báo trước sức chịu
+
+Sức chịu được tính trước khi đặt, bằng đúng luật làm gãy cầu (`packages/sim/src/structure.ts`):
+
+- "Chịu thêm N kg mỗi chỗ": tính ở chỗ yếu nhất. Dưới 27 kg (đậu ôm một thùng) thì cảnh báo.
+- "Xe thồ đầy hàng qua được": lăn thử bốn bánh, mỗi bánh 83 kg, dọc theo mặt cầu ở ba làn. Tải quá 1,00 lần sức chịu thì cầu rụng. Đã so với 17 cây cầu có xe thật chạy qua, dự báo đúng cả 17; bốn cây trong số đó là test (`bridge.test.ts`).
+- Cầu còn yếu thì có ô xanh và mũi tên chỉ chỗ cần chống: chỗ xa mọi trụ nhất. Cầu qua kênh rộng 4 m chỉ cần một trụ đúng chỗ đó.
+
 Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâm xoay lái bằng A, D hay W, S thì quay chậm và có phanh (hợp với cẩu); nối công tắc hoặc Space thì quay hết tốc độ. Bản lề gập 90° rồi dừng gấp nên làm được máy ném: thứ nằm trong muỗng, kể cả đậu, bay đi theo quán tính.
 
 ## Phản hồi khi chơi
 
 - Đang ôm hàng thì hiện bóng mờ đúng chỗ món đó sẽ nằm: xuống đất, lên sàn xe, chồng lên thùng khác. Bấm E là đậu đặt vào đúng chỗ, món hàng đứng thẳng, không quăng bừa. Chỉ lệch mép vòng giao một chút thì tự nhích vào trong.
+- Đang ôm hàng mà ngắm vào xe thì món đó vào ô trống gần nhất của thùng xe, nhấc qua thành xe và xoay thẳng theo xe (`bed.ts`). Hết ô thì chồng lên trên. Không bao giờ đặt lên lan can.
 - Giữ chuột trái thì thấy đường bay, thả ra là ném, chuột phải để thôi. Trên điện thoại giữ nút Ngắm rồi ném và kéo cùng ngón đó để ngắm.
 - Vừa đi vừa nhìn xuống thì hàng vẫn được nâng cao, không kéo lê dưới đất.
 - Nơi giao hàng có viền gỗ sơn và chiếu cói cố định (`places.ts`). Có đơn thì viền sáng lên, từ xa thấy một cột sáng mờ.
@@ -147,7 +163,7 @@ Luật nằm ở `packages/sim/src/trade.ts`.
 
 ## Điều khiển
 
-Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
+Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
 
 ## Số thật đang dùng
 

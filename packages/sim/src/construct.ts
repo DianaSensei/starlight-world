@@ -76,6 +76,9 @@ export class CellMap {
   }
 }
 
+/** How deep floors joined to a foundation may sit in the ground, so decks stay level with it. */
+export const SUNK = 0.6;
+
 /** Welded to each other. */
 export const welded = (a: Part, b: Part): boolean => a.g === b.g && !isWheel(a.kind) && !isWheel(b.kind);
 /** The part on the moving side of a joint, if the joint is free to move. */

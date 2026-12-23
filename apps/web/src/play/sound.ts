@@ -1,4 +1,5 @@
 import type { Note, Vec, WorldEvent } from '@starlight/sim';
+import { ZIP } from '../view/pops';
 import { hall, Music, type Place } from './music';
 
 const PENTA = [0, 2, 4, 7, 9];
@@ -191,7 +192,8 @@ export class Sound {
       const far = e.t === 'star' ? 420 : e.t === 'boom' || e.t === 'firework' ? 220 : e.t === 'horn' ? 90 : 36;
       const v = this.near(e.at, far);
       // The same sound many times at once is only noise.
-      if (v < 0.01 || now - (this.last.get(e.t) ?? -1) < (e.t === 'horn' ? 0 : 0.045)) continue;
+      const more = e.t === 'place' && !!e.n;
+      if (v < 0.01 || (!more && now - (this.last.get(e.t) ?? -1) < (e.t === 'horn' ? 0 : 0.045))) continue;
       this.last.set(e.t, now);
       const dx = e.at.x - this.ear.x;
       const dz = e.at.z - this.ear.z;
@@ -204,9 +206,17 @@ export class Sound {
     switch (e.t) {
       case 'place': {
         // Building without a pause climbs the scale, so a wall is also a little tune.
+        // A row laid in one pull runs up it, one note for every other part.
+        const wait = (e.n ?? 0) * ZIP;
+        if (e.n && (e.n % 2 || e.n > 28)) break;
         this.built = now - this.builtAt < 1.6 ? (this.built + 1) % 15 : 0;
-        this.builtAt = now;
+        this.builtAt = now + wait;
         const f = hz(PENTA[this.built % 5] + 12 * Math.floor(this.built / 5));
+        if (e.n) {
+          this.tone(150 * r, 0.06, 0.14 * v, 'triangle', 90, wait);
+          this.tone(f, 0.26, 0.07 * v, 'sine', f, wait);
+          break;
+        }
         this.hiss(1900 * r, 0.05, 0.3 * v, 'bandpass', 700);
         this.tone(150 * r, 0.08, 0.26 * v, 'triangle', 90);
         this.tone(f, 0.32, 0.11 * v, 'sine');

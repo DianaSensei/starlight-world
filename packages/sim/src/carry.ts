@@ -12,8 +12,13 @@ const SLIP = 2.2;
 const FETCH = 0.8;
 /** Furthest from the bean that goods are set down, metres. */
 export const PUT_REACH = 2;
+/** Beans lean over the rim of a vehicle, so they reach further there. */
+export const BED_REACH = 2.9;
 /** Time allowed to set something down, s. */
 const PUT_TIME = 0.75;
+const OVER_TIME = 1.2;
+/** Height at which goods cross the rim of a cart, above where they will stand, metres. */
+const RIM = 0.6;
 
 /** How fast something flies out of the hands, m/s. */
 export const throwSpeed = (kg: number): number => Math.min(9, 95 / kg + 2.5);
@@ -43,9 +48,9 @@ function square(body: RAPIER.RigidBody, face: number): void {
 }
 
 /** Starts to set goods down on a spot; the hands do the rest. False when it is out of reach. */
-export function putAt(w: World, p: Player, at: Vec): boolean {
-  if (!p.carry || dist(p.body.translation(), at) > PUT_REACH + 0.5) return false;
-  p.put = { at: { ...at }, until: w.time + PUT_TIME };
+export function putAt(w: World, p: Player, at: Vec, yaw?: number): boolean {
+  if (!p.carry || dist(p.body.translation(), at) > (yaw === undefined ? PUT_REACH + 0.5 : BED_REACH + 0.1)) return false;
+  p.put = { at: { ...at }, until: w.time + (yaw === undefined ? PUT_TIME : OVER_TIME), yaw };
   return true;
 }
 
@@ -63,8 +68,11 @@ export function stepCarry(w: World, p: Player, dt: number): void {
   if (p.put) {
     // The spot rides along with a moving floor.
     const at = (p.put.at = add(p.put.at, scale(ground, dt)));
-    // Across first, then down, so it clears the rim of a cart.
-    goal = v3(at.x, at.y + clamp((Math.hypot(at.x - c.x, at.z - c.z) - 0.06) * 1.3, 0, 0.4), at.z);
+    const off = Math.hypot(at.x - c.x, at.z - c.z);
+    // Across first, then down. A rim takes one step more: up, across, down.
+    if (p.put.yaw === undefined) goal = v3(at.x, at.y + clamp((off - 0.06) * 1.3, 0, 0.4), at.z);
+    else if (off < 0.05) goal = { ...at };
+    else goal = off > 0.3 && c.y < at.y + RIM - 0.12 ? v3(c.x, at.y + RIM, c.z) : v3(at.x, at.y + RIM, at.z);
     if (dist(at, c) < 0.045 || w.time > p.put.until) {
       body.setLinvel(v3(ground.x, ground.y, ground.z), true);
       body.setAngvel(v3(), true);
@@ -85,7 +93,7 @@ export function stepCarry(w: World, p: Player, dt: number): void {
     goal = add(me, v3(Math.sin(aim) * out, 0.15 + reach.y * 1.15, Math.cos(aim) * out));
   }
   const d = sub(goal, c);
-  if (len(d) > (w.time - p.since < FETCH ? 5 : SLIP)) {
+  if (len(d) > (w.time - p.since < FETCH ? 5 : p.put ? BED_REACH + 0.5 : SLIP)) {
     w.emit({ t: 'drop', at: { ...c } });
     return w.letGo(p);
   }
@@ -99,7 +107,7 @@ export function stepCarry(w: World, p: Player, dt: number): void {
   const imp = scale(l > maxDv ? scale(dv, maxDv / l) : dv, touches(w, p) ? m * 0.12 : m);
   imp.y += m * 9.81 * dt;
   body.applyImpulse(imp, true);
-  if (cargoDef(it.kind).shape !== 'ball') return square(body, p.input.yaw);
+  if (cargoDef(it.kind).shape !== 'ball') return square(body, p.put?.yaw ?? p.input.yaw);
   const av = body.angvel();
   body.setAngvel(v3(av.x * 0.8, av.y * 0.8, av.z * 0.8), true);
 }

@@ -15,13 +15,14 @@ import { Cover } from './cover';
 import { drawColumn, FlameView, trail } from './flames';
 import { Fx } from './fx';
 import { lookOf } from './goods';
+import { drawFrame, drawSpot, type Frame } from './hologram';
 import { MachineView, partPose, PROUD } from './machines';
 import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
 import { CritterView } from './critters';
 import { drawAim, drawPlaces, layPlaces } from './places';
-import { Pops } from './pops';
+import { Pops, ZIP } from './pops';
 import { rod, TownView } from './town';
 
 export interface Ghost {
@@ -30,6 +31,8 @@ export interface Ghost {
   q: { x: number; y: number; z: number; w: number };
   ok: boolean;
   paint: number;
+  /** Load on its joint over what that can take, 0..1. */
+  heat?: number;
 }
 export interface Marks {
   /** Construct whose wires are drawn. */
@@ -37,6 +40,9 @@ export interface Marks {
   /** Part chosen as wire start. */
   from?: number;
   ghosts: Ghost[];
+  frame?: Frame | null;
+  /** Where a bridge needs its next pier. */
+  spot?: Vec | null;
   /** Direction of the part about to be placed. */
   arrow?: { p: Vec; d: Vec } | null;
   /** Where goods in hand will be set down, the path of a throw, and the goods under the reticle. */
@@ -61,6 +67,8 @@ export class WorldView {
   private readonly critters = new CritterView();
   readonly town = new TownView();
   readonly pops = new Pops();
+  /** Pictures that wait for their moment. */
+  private soon: { at: number; run: () => void }[] = [];
   private cheers: { at: Vec; until: number }[] = [];
   private time = 0;
   /** Where the ghost is drawn: it glides from cell to cell. */
@@ -98,6 +106,8 @@ export class WorldView {
     spots.length = 0;
     this.time = time;
     this.cheers = this.cheers.filter((c) => c.until > time);
+    for (const x of this.soon) if (x.at <= time) x.run();
+    this.soon = this.soon.filter((x) => x.at > time);
     const hour = hourAt(m.shown);
     stage.sky.update(hour, time);
     stage.look();
@@ -119,7 +129,13 @@ export class WorldView {
     drawAim(dyn, marks.land ?? null, marks.arc ?? [], time);
     if (marks.wires) this.drawWires(marks.wires, marks.from, time);
     const slip = this.glide(marks.ghosts[0]?.p, dt);
-    for (const g of marks.ghosts) this.ghost.get(g.model).add(v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? 0 : 1, !g.ok ? 0 : g.model.startsWith('c_') ? -0.7 : 0.16 + 0.08 * Math.sin(time * 6));
+    const shine = -0.42 - 0.12 * Math.sin(time * 5);
+    for (const g of marks.ghosts) {
+      const worn = g.heat && g.heat > 0.5 ? g.heat : 0;
+      this.ghost.get(g.model).add(v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? worn : 1, !g.ok ? 0 : g.model.startsWith('c_') ? -0.7 : shine);
+    }
+    if (marks.frame) drawFrame(dyn, marks.frame, slip, time);
+    if (marks.spot) drawSpot(dyn, marks.spot, time);
     if (marks.arrow) {
       const { p, d } = marks.arrow;
       rod(dyn, addScaled(p, d, 0.3), addScaled(p, d, 0.85), 0.025, 3, 2.5);
@@ -335,8 +351,8 @@ export class WorldView {
           break;
         }
         case 'place':
-          this.machines.hello(e.at);
-          fx.puff(v3(e.at.x, e.at.y - 0.2, e.at.z), 8, 1.7, 9, 0.06, 0.4);
+          this.machines.hello(e.at, (e.n ?? 0) * ZIP);
+          if (!e.n || e.n % 3 === 0) this.soon.push({ at: this.time + (e.n ?? 0) * ZIP, run: () => fx.puff(v3(e.at.x, e.at.y - 0.2, e.at.z), e.n ? 5 : 8, 1.7, 9, 0.06, 0.4) });
           break;
         case 'deliver': {
           this.pops.leave(`c_${e.kind}`, e.at, QID, 0, 0.45, 0.9);

@@ -23,4 +23,6 @@ export type WorldEvent =
   | { t: 'boom'; at: Vec; r: number }
   | { t: 'spoil'; at: Vec; kind: CargoKind }
   | { t: 'mine'; at: Vec; mat: string; n: number }
-  | { t: 'grab' | 'drop' | 'place' | 'remove' | 'wire' | 'click' | 'start' | 'stop'; at: Vec };
+  /** `n` counts the parts laid or taken away in one go. */
+  | { t: 'place' | 'remove'; at: Vec; n?: number }
+  | { t: 'grab' | 'drop' | 'wire' | 'click' | 'start' | 'stop'; at: Vec };

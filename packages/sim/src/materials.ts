@@ -56,6 +56,24 @@ export type Bag = Partial<Record<MatId, number>>;
 
 export const has = (bag: Bag, cost: Bag, n = 1): boolean =>
   (Object.keys(cost) as MatId[]).every((m) => (bag[m] ?? 0) >= (cost[m] ?? 0) * n);
+/** What is still missing for a cost. */
+export function lack(bag: Bag, cost: Bag): Bag {
+  const out: Bag = {};
+  for (const m of Object.keys(cost) as MatId[]) if ((bag[m] ?? 0) < cost[m]!) out[m] = cost[m]! - (bag[m] ?? 0);
+  return out;
+}
+/** Price at the stall, or 0 when something in it is not for sale. */
+export function priceOf(b: Bag): number {
+  let sum = 0;
+  for (const m of Object.keys(b) as MatId[]) {
+    if (!MATS[m].price) return 0;
+    sum += MATS[m].price * b[m]!;
+  }
+  return sum;
+}
+export const times = (b: Bag, n: number): Bag => Object.fromEntries(Object.entries(b).map(([m, k]) => [m, k * n]));
+export const bagText = (b: Bag): string => (Object.keys(b) as MatId[]).map((m) => `${b[m]} ${MATS[m].name.toLowerCase()}`).join(', ');
+export const bagNames = (b: Bag): string => (Object.keys(b) as MatId[]).map((m) => MATS[m].name.toLowerCase()).join(', ');
 export function put(bag: Bag, cost: Bag, n = 1): void {
   for (const m of Object.keys(cost) as MatId[]) {
     const v = (bag[m] ?? 0) + (cost[m] ?? 0) * n;

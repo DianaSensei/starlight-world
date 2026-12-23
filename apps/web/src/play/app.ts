@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
 import { el, fill } from '../ui/dom';
@@ -318,6 +318,9 @@ export class App {
         return;
       }
       case 'KeyX': return h.setTool(h.tool.t === 'wire' ? { t: 'none' } : { t: 'wire' });
+      case 'KeyM':
+        if (h.tip?.short) this.cmd({ c: 'shop', goods: h.tip.short });
+        return;
       case 'KeyN': return this.lastFood ? this.eat(this.lastFood) : this.hud.note({ kind: 'info', text: 'Mở túi (Tab) để ăn hoặc uống một món trước đã.' });
       case 'KeyZ': return this.cmd({ c: 'undo' });
       case 'KeyG': {
@@ -428,6 +431,7 @@ export class App {
     const loose = !!p && (p.glide || p.roll);
     if (dt > 0 && gone < 4) this.pace += ((loose ? gone / dt : 0) - this.pace) * Math.min(1, dt * 5);
     if (p?.glide && this.pace > 3) this.flew = true;
+    if (me.x > CANAL.x1 && me.y > 2 && me.z > CANAL.z0 && me.z < CANAL.z1) this.bridged = true;
     const was = this.lastMe;
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
@@ -444,6 +448,7 @@ export class App {
         hands.winding = false;
         if (p?.carry || p?.lifting) this.cmd({ c: 'throw' });
       }
+      if (hands.pull && !keys.left) hands.letGo();
       if (keys.left && hands.building) hands.click(true, this.time);
       const a = hands.action;
       if ((keys.held('KeyE') || (keys.left && !hands.building)) && a && (a.c === 'mine' || a.c === 'scoop') && this.time - this.useAt > 0.34) {
@@ -454,10 +459,11 @@ export class App {
       hands.ghosts = [];
       hands.arrow = hands.land = null;
       hands.arc = [];
+      hands.frame = hands.pull = hands.spot = null;
       hands.winding = false;
     }
     const wires = hands.tool.t === 'wire' ? hands.nearestMachine(8, () => true) ?? undefined : undefined;
-    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, arrow: hands.arrow, land: hands.land, arc: hands.arc, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wireFrom?.part, hideMe: this.mode === 'play' && eye.inside && !this.ending });
+    view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wireFrom?.part, hideMe: this.mode === 'play' && eye.inside && !this.ending });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, view.nearLights(eye.pos));
     const t = m.town;
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, hands.tip?.keys ?? [], !!ride);
@@ -537,6 +543,8 @@ export class App {
   private pace = 0;
   private flew = false;
   private flyHint = 0;
+  /** Has walked over the canal while the bridge was asked for. */
+  private bridged = false;
 
   private menuCamera(me: Vec, dt: number): void {
     void dt;
@@ -623,12 +631,21 @@ export class App {
     if (this.moved < 6 && !t.done.length) return this.keys.touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
     if (!t.orders.length && !t.done.length) return this.keys.touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
     if (has('first')) return !me?.carry ? null : this.keys.touch ? ['Mang tới vòng sáng cạnh bàn thợ rồi chạm Giao hàng.'] : ['Mang tới vòng sáng cạnh bàn thợ, bấm ', ['E'], ' để giao.'];
-    if (t.done.includes('first') && !this.flew && t.level < 3 && this.time - (this.flyHint ||= this.time) < 18) return this.keys.touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
-    if (t.done.includes('first') && !t.done.includes('bridge') && !has('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
-    if (has('bridge') && !t.stats.placed) return ['Bấm ', ['1'], ' cầm móng đá, ', ['Q'], ' xem đủ linh kiện. Đặt móng ở mép kênh, rồi ', ['2'], ' nối khối gỗ ra. Giữ chuột trái để đặt liền tay.'];
-    if (has('bridge') && t.stats.placed > 5) return ['Bấm ', ['T'], ' để soi mối nối. Móng cũng cắm được xuống đáy kênh làm trụ giữa.'];
+    if (has('bridge')) {
+      const n = t.stats.placed;
+      const drag = this.keys.touch ? 'giữ nút Đặt rồi kéo' : 'giữ chuột trái rồi kéo';
+      if (n < 2) return ['Bấm ', ['1'], ` cầm móng đá, đặt ${n ? 'thêm một móng ở bờ bên kia' : 'một móng sát mép kênh'}. Nhìn vào khối đã đặt thì khối mới nối vào nó.`];
+      if (n < 6) return ['Bấm ', ['2'], ` cầm khối gỗ, ngắm cạnh móng, ${drag} sang bờ bên kia. Kéo chéo thì cầu rộng ra.`];
+      return this.bridged ? null : ['Cầu yếu thì cầm móng, ngắm vào giữa sàn để chống từ dưới lên.', ...(this.keys.touch ? [] : [' ', ['Z'], ' hoàn tác, ', ['T'], ' soi mối nối.'] as (string | [string])[])];
+    }
+    if (t.done.includes('first') && !t.orders.length && !this.flew && t.level < 3 && this.time - (this.flyHint ||= this.time) < 18) return this.keys.touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
+    if (t.done.includes('first') && !t.done.includes('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
     if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
-    if (has('cart') && !this.drove) return ['Bấm ', ['B'], ' lấy bản vẽ Xe thồ, dựng xong thì tới ghế lái bấm ', ['E'], '.'];
+    if (has('cart') && !this.drove) {
+      const built = [...this.mirror.cons.values()].some((c) => c.parts.some((p) => p.kind === 'seat'));
+      if (!built) return ['Bấm ', ['B'], ' lấy bản vẽ Xe thồ. Thiếu gì thì bấm ', ['M'], ' mua đủ một lần.'];
+      return ['Xếp thùng lên xe rồi tới ghế lái bấm ', ['E'], '. Xe rộng 3,5 m, cầu hẹp hơn thì kéo thêm sàn bên cạnh.'];
+    }
     return null;
   }
   render(): void {

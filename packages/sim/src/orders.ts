@@ -1,4 +1,5 @@
 import { cargoDef, isCritter, type CargoKind } from './cargo';
+import type { Bag } from './materials';
 import { DEPOTS, PLACE_NAMES, ZONES } from './town';
 
 export type OrderKind = 'deliver' | 'lights' | 'power';
@@ -18,6 +19,8 @@ export interface OrderDef {
   /** Lamps to light, or watts to supply. */
   goal?: number;
   xu: number;
+  /** Materials that come with the pay. */
+  gift?: Bag;
   /** Town level it belongs to. */
   level: number;
   story?: boolean;
@@ -28,8 +31,8 @@ export interface OrderDef {
 /** The story: each finished order lights a part of the islands. */
 export const STORY: readonly OrderDef[] = [
   { id: 'first', title: 'Chuyến đầu tay', who: 'Bác Mộc', text: 'Đèn cả quần đảo tắt từ sau trận bão. Muốn thắp lại thì hàng phải đi được đã. Ôm giúp bác hai thùng gỗ này sang bàn bên kia sân.', tip: 'Nhìn vào thùng gỗ rồi bấm E để ôm, bấm E lần nữa để đặt xuống vòng sáng.', kind: 'deliver', cargo: [{ kind: 'crate', n: 2 }], from: 'home', to: 'bench', xu: 60, level: 1 },
-  { id: 'bridge', title: 'Bắc lại cây cầu', who: 'Bác Mộc', text: 'Bão cuốn mất cầu sang Chợ Đêm. Kênh rộng 6 m. Xây kiểu gì cũng được, miễn hai thùng hàng sang tới nơi.', tip: 'Mở kho linh kiện bằng Q. Đặt móng đá sát mép kênh rồi nối khung ra. Bấm T để soi mối nối nào sắp gãy. Dầm dày gấp đôi thì khoẻ gấp bốn.', kind: 'deliver', cargo: [{ kind: 'crate', n: 2 }], from: 'home', to: 'market', xu: 140, level: 1, after: 'first' },
-  { id: 'cart', title: 'Tám thùng một chuyến', who: 'Cô Sen', text: 'Chợ mở lại rồi! Cô cần tám thùng hàng. Ôm từng thùng thì tới sáng, cháu ráp cái xe đi.', tip: 'Ghế lái nối dây tới bánh mô-tơ (bấm X), có pin là chạy. Bản vẽ Xe thồ nằm trong mục Bản vẽ.', kind: 'deliver', cargo: [{ kind: 'crate', n: 8 }], from: 'home', to: 'market', xu: 260, level: 1, after: 'bridge' },
+  { id: 'bridge', title: 'Bắc lại cây cầu', who: 'Bác Mộc', text: 'Bão cuốn mất cầu sang Chợ Đêm. Kênh rộng 6 m. Xây kiểu gì cũng được, miễn hai thùng hàng sang tới nơi.', tip: 'Mỗi bờ một móng đá, rồi kéo khối gỗ từ móng này sang móng kia. Chữ vàng báo sắp gãy thì cầm móng ngắm vào giữa sàn để chống từ dưới lên, hoặc làm dầm dày hơn: dày gấp đôi thì khoẻ gấp bốn.', kind: 'deliver', cargo: [{ kind: 'crate', n: 2 }], from: 'home', to: 'market', xu: 140, gift: { wood: 80, stone: 24 }, level: 1, after: 'first' },
+  { id: 'cart', title: 'Tám thùng một chuyến', who: 'Cô Sen', text: 'Chợ mở lại rồi! Cô cần tám thùng hàng. Ôm từng thùng thì tới sáng, cháu ráp cái xe đi.', tip: 'Bản vẽ Xe thồ nằm trong mục Bản vẽ. Xe rộng 3,5 m nên cầu phải rộng chừng 4 m: kéo thêm sàn bên cạnh, thêm móng chống bên dưới. Muốn tự ráp thì nối dây ghế lái tới bánh mô-tơ (bấm X), có pin là chạy.', kind: 'deliver', cargo: [{ kind: 'crate', n: 8 }], from: 'home', to: 'market', xu: 260, level: 1, after: 'bridge' },
 
   { id: 'pho', title: 'Phở phải còn nóng', who: 'Cô Sen', text: 'Khách ở Đồi Gió gọi ba nồi phở. Dưới 60 °C là họ trả lại. Đường lên dốc lắm.', tip: 'Để ngoài trời, phở nguội dưới 60 °C sau hơn một phút. Cất vào thùng giữ nhiệt thì nguội chậm hơn 14 lần. Dốc đứng cần nhiều bánh mô-tơ và nhiều pin. Đỗ xe trong vòng sáng là khách tự dỡ hàng.', kind: 'deliver', cargo: [{ kind: 'pho', n: 3 }], from: 'market', to: 'hill', xu: 320, level: 2 },
   { id: 'lamps', title: 'Đèn đường tự biết giờ', who: 'Chú Tám', text: 'Chợ tối om. Chú muốn năm cái đèn quanh sân chợ, trời tối thì tự sáng, trời sáng thì tự tắt. Chú không thích phải đi bật.', tip: 'Mắt sáng phát tín hiệu khi trời tối. Nối nó với đèn lồng, thêm pin. Ghế đá ở Bến Xưởng cho phép chờ tới tối hoặc sáng.', kind: 'lights', goal: 5, to: 'market', xu: 300, level: 2 },

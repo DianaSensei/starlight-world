@@ -1,22 +1,23 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { blueprintCost, blueprintLevel, checkBlueprint, footing, instantiate, MAX_PARTS, turnBlueprint, type Blueprint } from './blueprint';
+import type { Blueprint } from './blueprint';
 import { cargoDef } from './cargo';
 import { putAt, throwDir, throwSpeed } from './carry';
-import { addPart, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, type Construct, type Part, type Pose } from './construct';
+import type { Construct, Part } from './construct';
 import { smear, stepCoats, type Coat } from './coat';
 import { stepFlames } from './flames';
 import { eat, liftLimit } from './food';
 import { mix } from './lab';
+import { layRow, place, stamp, undo } from './building';
 import { checkOrders } from './goals';
-import { CELL, DIRS, type Dir } from './grid';
-import { has, MATS, put, type Bag, type MatId } from './materials';
+import type { Cell } from './row';
+import type { Dir } from './grid';
+import { bagText, has, lack, MATS, priceOf, put, type Bag, type MatId } from './materials';
 import { add, dist, makeRng, scale, v3, type Vec } from './math';
 import { MAX_LEVEL, randomOrder, STORY, type OrderDef } from './orders';
 import { PAINTS, partDef, PARTS, type PartKind } from './parts';
 import { lift, putDown, record, treat } from './friends';
-import { GROUPS } from './machine';
 import type { Player } from './players';
-import { DAY_SECONDS, hourAt, MAP, sunlight } from './terrain';
+import { DAY_SECONDS, hourAt, sunlight } from './terrain';
 import { BUILDINGS, DEPOTS } from './town';
 import { wear } from './hats';
 import { stepAfloat } from './afloat';
@@ -30,6 +31,8 @@ import { DT, World } from './world';
 
 export type Command =
   | { c: 'place'; kind: PartKind; con: number; x: number; y: number; z: number; dir: Dir; yaw: number; paint: number; on?: number }
+  /** Many of one kind, from the cell of `place` to the far corner `to`. */
+  | { c: 'row'; kind: PartKind; con: number; x: number; y: number; z: number; dir: Dir; yaw: number; paint: number; on?: number; to: Cell }
   | { c: 'remove'; con: number; part: number }
   | { c: 'undo' }
   | { c: 'wire'; con: number; a: number; b: number }
@@ -40,8 +43,8 @@ export type Command =
   | { c: 'use'; con: number; part: number }
   | { c: 'pack'; con: number; part: number; mat: 'heatpack' | 'coldpack' }
   | { c: 'grab'; item: number }
-  /** Sets goods down on a spot within reach, or simply lets go of them. */
-  | { c: 'drop'; at?: Vec }
+  /** Sets goods down on a spot within reach, or simply lets go of them. With `yaw` they go over a rim and stand square with that direction. */
+  | { c: 'drop'; at?: Vec; yaw?: number }
   | { c: 'throw' }
   | { c: 'lift'; who: number }
   | { c: 'treat'; who: number; mat: MatId }
@@ -50,6 +53,8 @@ export type Command =
   | { c: 'mine'; node: number }
   | { c: 'scoop' }
   | { c: 'buy'; mat: MatId; n: number }
+  /** Several materials at once: what a plan or a row still needs. */
+  | { c: 'shop'; goods: Bag }
   | { c: 'sell'; mat: MatId; n: number }
   | { c: 'stock'; con: number; part: number; mat: MatId; n: number }
   | { c: 'crate'; mat: MatId }
@@ -102,8 +107,6 @@ export interface Note {
 
 const START_BAG: Bag = { bamboo: 40, wood: 50, stone: 24, iron: 8, rubber: 6, copper: 12, chip: 6, charcoal: 2, seawater: 4, vinegar: 2, soda: 2 };
 const REACH = 9;
-/** How deep floors joined to a foundation may sit in the ground, so decks stay level with it. */
-export const SUNK = 0.6;
 
 /** Town rules on top of the physical world: materials, money, orders and building permission. */
 export class Game {
@@ -141,8 +144,8 @@ export class Game {
   readonly whim = makeRng(77);
   /** Jars found today. */
   dug: Dug = { day: -1, got: [], at: [] };
-  /** Parts each player put down, newest last, for undo. */
-  private readonly placed = new Map<number, number[]>();
+  /** Parts each player put down in one go, newest last, for undo. */
+  readonly placed = new Map<number, number[][]>();
 
   constructor(R: typeof RAPIER) {
     this.world = new World(R);
@@ -212,9 +215,11 @@ export class Game {
     const part = m && 'part' in cmd ? m.byId.get(cmd.part) : undefined;
     switch (cmd.c) {
       case 'place':
-        return this.place(pl, cmd, con);
+        return place(this, pl, cmd, con);
+      case 'row':
+        return layRow(this, pl, cmd, con);
       case 'stamp':
-        return this.stamp(cmd);
+        return stamp(this, pl, cmd);
       case 'remove': {
         if (!con || !m || !part) return;
         if (!this.near(pl, m.posOf(part), 14)) return 'Xa quá, lại gần hơn.';
@@ -223,15 +228,8 @@ export class Game {
         this.changed = true;
         return w.dropParts(con, new Set([part.id]));
       }
-      case 'undo': {
-        const mine = this.placed.get(pl.id) ?? [];
-        while (mine.length) {
-          const id = mine.pop()!;
-          const c = [...w.constructs.values()].find((x) => x.parts.some((p) => p.id === id));
-          if (c) return this.run(pl, { c: 'remove', con: c.id, part: id });
-        }
-        return 'Không còn gì để hoàn tác.';
-      }
+      case 'undo':
+        return undo(this, pl);
       case 'scrap': {
         if (!con) return;
         for (const p of con.parts) this.refund(p);
@@ -309,7 +307,7 @@ export class Game {
       case 'drop':
         if (pl.lift) return putDown(w, pl, false);
         if (pl.carry) {
-          if (cmd.at && putAt(w, pl, cmd.at)) return;
+          if (cmd.at && putAt(w, pl, cmd.at, cmd.yaw)) return;
           w.emit({ t: 'drop', at: w.itemPos(pl.carry) });
           w.letGo(pl);
         }
@@ -352,6 +350,14 @@ export class Game {
         if (!this.sandbox) this.xu -= price;
         this.give({ [cmd.mat]: n });
         return;
+      }
+      case 'shop': {
+        const price = priceOf(cmd.goods);
+        if (!price) return;
+        if (this.xu < price && !this.sandbox) return `Thiếu ${price - this.xu} Xu.`;
+        if (!this.sandbox) this.xu -= price;
+        this.give(cmd.goods);
+        return this.note(pl.id, 'good', `Đã mua ${bagText(cmd.goods)}`, `${price} Xu`);
       }
       case 'sell': {
         const n = Math.min(this.bag[cmd.mat] ?? 0, Math.max(1, Math.floor(cmd.n)));
@@ -405,7 +411,7 @@ export class Game {
     }
   }
 
-  private refund(p: Part): void {
+  refund(p: Part): void {
     if (p.stock) this.give(p.stock);
     if (this.sandbox || p.used) return;
     if (p.kind === 'saltcell' && (p.wh ?? 0) < 140) return;
@@ -418,171 +424,8 @@ export class Game {
     this.world.rebuild(c);
   }
 
-  /** Aligned constructs that own a cell of the world grid. */
-  private gridOwner(x: number, y: number, z: number): { c: Construct; p: Part } | undefined {
-    const at = gridCentre(x, y, z);
-    for (const c of this.world.constructs.values()) {
-      if (!isAligned(c) || (c.live && !hasFoundation(c))) continue;
-      const lx = (at.x - c.pos.x) / CELL;
-      const ly = (at.y - c.pos.y) / CELL;
-      const lz = (at.z - c.pos.z) / CELL;
-      const ix = Math.round(lx);
-      const iy = Math.round(ly);
-      const iz = Math.round(lz);
-      if (Math.abs(lx - ix) + Math.abs(ly - iy) + Math.abs(lz - iz) > 0.02) continue;
-      const p = c.parts.find((q) => q.x === ix && q.y === iy && q.z === iz);
-      if (p) return { c, p };
-    }
-    return undefined;
-  }
-
-  /** Something solid already fills this spot. */
-  private blocked(at: Vec, rot: Pose['q'], skip: number): string | null {
-    const { R, phys } = this.world;
-    const hit = phys.intersectionWithShape(at, rot, new R.Cuboid(0.2, 0.2, 0.2), undefined, GROUPS.look >>> 0, undefined, undefined, (c) => {
-      if (c.isSensor()) return false;
-      const own = this.world.ownerAt(c.handle);
-      if (own !== undefined) return own !== skip;
-      return c.shape.type !== R.ShapeType.HeightField;
-    });
-    if (!hit) return null;
-    if (this.world.itemAt(hit.handle) !== undefined) return 'Có món hàng đang chắn chỗ này.';
-    for (const p of this.world.players.values()) if (p.collider.handle === hit.handle) return 'Có đậu đang đứng ở đây.';
-    return 'Chỗ này đang vướng.';
-  }
-
-  private place(pl: Player, s: Extract<Command, { c: 'place' }>, target: Construct | undefined): string | void {
-    const w = this.world;
-    if (!Object.hasOwn(PARTS, s.kind) || !Number.isInteger(s.x) || !Number.isInteger(s.y) || !Number.isInteger(s.z)) return;
-    const def = partDef(s.kind);
-    if (!this.allowed(s.kind)) return `${def.name} mở ở cấp ${def.level}.`;
-    let con = target;
-    let spec = { kind: s.kind, x: s.x, y: s.y, z: s.z, dir: s.dir, yaw: s.yaw, paint: s.paint, on: s.on };
-    if (con?.live && !hasFoundation(con)) return 'Máy đang chạy. Bấm F để giữ lại rồi hãy sửa.';
-    if (con && con.parts.length >= MAX_PARTS) return `Mỗi công trình tối đa ${MAX_PARTS} linh kiện.`;
-    if (!con) {
-      const at = gridCentre(s.x, s.y, s.z);
-      if (Math.abs(at.x) > 400 || at.x < MAP.x0 + 2 || at.x > MAP.x1 - 2 || at.z < MAP.z0 + 2 || at.z > MAP.z1 - 2) return 'Ngoài bản đồ rồi.';
-      // Touching something that stands on the same grid joins it.
-      for (const d of [3, 0, 1, 4, 5, 2] as const) {
-        const v = DIRS[d];
-        const n = this.gridOwner(s.x + v.x, s.y + v.y, s.z + v.z);
-        if (!n || n.p.kind === 'wheel' || n.p.kind === 'motor') continue;
-        con = n.c;
-        spec = { ...spec, x: n.p.x - v.x, y: n.p.y - v.y, z: n.p.z - v.z, on: n.p.id };
-        break;
-      }
-    }
-    const fresh = !con;
-    con ??= newConstruct(w.id(), pl.id, gridCentre(s.x, s.y, s.z));
-    if (fresh) spec = { ...spec, x: 0, y: 0, z: 0, on: undefined };
-    const m = w.machines.get(con.id);
-    const base = m?.byId.get(spec.on ?? -1);
-    const pose = base && m ? { p: m.bodyOf(base).translation(), q: m.bodyOf(base).rotation() } : { p: con.pos, q: con.rot };
-    const at = add(pose.p, m && base ? m.dirOf(base, v3(spec.x * CELL, spec.y * CELL, spec.z * CELL)) : v3());
-    if (!this.near(pl, at, 12)) return 'Xa quá, lại gần hơn.';
-    const floor = w.terrain.ground(at.x, at.y + 0.6, at.z);
-    if (s.kind === 'foundation') {
-      if (!isAligned(con) || (!fresh && !hasFoundation(con) && con.live)) return 'Móng chỉ đặt được trên công trình đứng thẳng trên mặt đất.';
-      if (at.y - CELL / 2 - floor > 6) return 'Sâu quá, cọc móng chỉ dài 6 m.';
-      if (at.y < floor - 1) return 'Không đặt móng chìm trong đất được.';
-      if (base && base.g !== con.parts.find((p) => p.kind === 'foundation')?.g && hasFoundation(con)) return 'Phần này đang chuyển động, không đóng móng vào được.';
-    } else if (at.y < floor - (hasFoundation(con) ? SUNK : 0.1)) return 'Chỗ này nằm trong lòng đất.';
-    const stop = this.blocked(at, pose.q, con.id);
-    if (stop) return stop;
-    if (!this.sandbox && !has(this.bag, def.cost)) return `Thiếu ${this.missing(def.cost)}.`;
-    if (con.live) m?.savePoses();
-    const r = addPart(con, spec, w.id());
-    if (typeof r === 'string') return r;
-    if (this.sandbox === false) this.take(def.cost);
-    if (hasFoundation(con)) {
-      if (r.kind === 'foundation' && con.parts.filter((p) => p.kind === 'foundation').length === 1) con.live = true;
-      this.mergeAround(con, r);
-    }
-    this.stats.placed++;
-    const mine = this.placed.get(pl.id) ?? [];
-    mine.push(r.id);
-    if (mine.length > 200) mine.shift();
-    this.placed.set(pl.id, mine);
-    w.rebuild(con);
-    w.emit({ t: 'place', at });
-  }
   missing(cost: Bag): string {
-    return (Object.keys(cost) as MatId[]).filter((k) => (this.bag[k] ?? 0) < cost[k]!).map((k) => `${cost[k]! - (this.bag[k] ?? 0)} ${MATS[k].name.toLowerCase()}`).join(', ');
-  }
-
-  /** Joins another anchored building when a new part touches it, so bridges can meet in the middle. */
-  private mergeAround(c: Construct, p: Part): void {
-    const w = this.world;
-    const at = add(c.pos, v3(p.x * CELL, p.y * CELL, p.z * CELL));
-    const gx = Math.round((at.x - CELL / 2) / CELL);
-    const gy = Math.round((at.y - CELL / 2) / CELL);
-    const gz = Math.round((at.z - CELL / 2) / CELL);
-    const base = c.parts.find((q) => q.kind === 'foundation')!.g;
-    if (p.g !== base) return;
-    for (const v of DIRS) {
-      const n = this.gridOwner(gx + v.x, gy + v.y, gz + v.z);
-      if (!n || n.c === c || !hasFoundation(n.c)) continue;
-      const other = n.c;
-      const root = other.parts.find((q) => q.kind === 'foundation')!.g;
-      if (n.p.g !== root) continue;
-      const dx = Math.round((other.pos.x - c.pos.x) / CELL);
-      const dy = Math.round((other.pos.y - c.pos.y) / CELL);
-      const dz = Math.round((other.pos.z - c.pos.z) / CELL);
-      const shift = nextGroup(c.parts);
-      const om = w.machines.get(other.id)!;
-      om.savePoses();
-      for (const it of [...w.items.values()]) if (it.fixed?.c === other.id) it.fixed.c = c.id;
-      const poses = other.poses ?? {};
-      const moved = other.parts.map((q) => ({ ...q, x: q.x + dx, y: q.y + dy, z: q.z + dz, g: q.g === root ? base : q.g + shift, cg: q.cg === undefined ? undefined : q.cg === root ? base : q.cg + shift }));
-      c.wires.push(...other.wires);
-      c.parts.push(...moved);
-      if (c.live) {
-        c.poses ??= {};
-        // Poses are relative to each construct's own origin cell: shift them to this one.
-        for (const [g, pose] of Object.entries(poses)) if (Number(g) !== root) {
-          const q = pose.q;
-          const o = v3(-dx * CELL, -dy * CELL, -dz * CELL);
-          const r = rotateBy(q, o);
-          c.poses[Number(g) + shift] = { p: add(pose.p, r), q };
-        }
-      }
-      for (const pl of w.players.values()) if (pl.seat?.c === other.id) pl.seat.c = c.id;
-      for (const it of w.items.values()) if (it.fixed?.c === c.id && moved.some((q) => q.id === it.fixed!.p)) w.unfix(it.id);
-      other.parts = [];
-      w.rebuild(other);
-    }
-  }
-
-  private stamp(s: Extract<Command, { c: 'stamp' }>): string | void {
-    const w = this.world;
-    const plan = checkBlueprint(s.plan);
-    if (!plan) return 'Bản vẽ này không đọc được.';
-    const lvl = blueprintLevel(plan);
-    if (!this.sandbox && lvl > this.level) return `Bản vẽ cần linh kiện cấp ${lvl}.`;
-    const cost = blueprintCost(plan);
-    if (!this.sandbox && !has(this.bag, cost)) return `Thiếu ${this.missing(cost)}.`;
-    const b = turnBlueprint(plan, s.yaw);
-    const pos = gridCentre(Math.round(s.x), Math.round(s.y), Math.round(s.z));
-    const anchored = b.parts.some((p) => p.kind === 'foundation');
-    const sunk = footing(w.terrain, b, pos);
-    if (sunk) return `${sunk}.`;
-    for (const p of b.parts) {
-      const stop = this.blocked(add(pos, v3(p.x * CELL, p.y * CELL, p.z * CELL)), { x: 0, y: 0, z: 0, w: 1 }, -1);
-      if (stop) return stop;
-    }
-    this.take(cost);
-    const con = newConstruct(w.id(), 0, pos);
-    con.name = plan.name;
-    instantiate(b, con, () => w.id());
-    const [main, ...rest] = pieces(con.parts);
-    if (rest.length) con.parts = main;
-    con.live = anchored;
-    cleanWires(con);
-    regroup(con.parts);
-    w.rebuild(con);
-    this.stats.placed += con.parts.length;
-    w.emit({ t: 'place', at: pos });
+    return bagText(lack(this.bag, cost));
   }
 
   private use(pl: Player, con: Construct, part: Part, at: Vec): string | void {
@@ -720,11 +563,13 @@ export class Game {
     this.active = this.active.filter((x) => x !== a);
     this.xu += d.xu;
     this.stats.earned += d.xu;
+    if (d.gift) this.give(d.gift);
+    const paid = `Nhận ${d.xu} Xu${d.gift ? `, ${bagText(d.gift)}` : ''}.`;
     this.changed = true;
-    if (!d.story) return this.note(0, 'good', `Xong đơn: ${d.title}`, `Nhận ${d.xu} Xu.`);
+    if (!d.story) return this.note(0, 'good', `Xong đơn: ${d.title}`, paid);
     this.done.push(d.id);
     const last = d.id === 'great';
-    this.note(0, 'story', `Hoàn thành: ${d.title}`, `Nhận ${d.xu} Xu. ${last ? 'Cả quần đảo sáng đèn.' : 'Thêm một góc đảo sáng đèn.'}`);
+    this.note(0, 'story', `Hoàn thành: ${d.title}`, `${paid} ${last ? 'Cả quần đảo sáng đèn.' : 'Thêm một góc đảo sáng đèn.'}`);
     if (last) {
       // The great lantern is best seen in the dark.
       if (sunlight(hourAt(this.world.time)) > 0.02) this.skipTo(20);
@@ -746,11 +591,4 @@ export class Game {
   load(s: SaveData): void {
     loadGame(this, s);
   }
-}
-
-function rotateBy(q: Pose['q'], v: Vec): Vec {
-  const tx = 2 * (q.y * v.z - q.z * v.y);
-  const ty = 2 * (q.z * v.x - q.x * v.z);
-  const tz = 2 * (q.x * v.y - q.y * v.x);
-  return v3(v.x + q.w * tx + q.y * tz - q.z * ty, v.y + q.w * ty + q.z * tx - q.x * tz, v.z + q.w * tz + q.x * ty - q.y * tx);
 }

@@ -1,5 +1,5 @@
 import type { ItemView, Mirror } from '@starlight/net';
-import { cargoDef, LOB, LOB_FRIEND, norm, PUT_REACH, qYaw, sub, throwDir, throwSpeed, v3, ZONES, type CargoKind, type Quat, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import { bedSlot, cargoDef, LOB, LOB_FRIEND, norm, PUT_REACH, qYaw, sub, throwDir, throwSpeed, v3, ZONES, type CargoKind, type Quat, type Spot, type Terrain, type Vec } from '@starlight/sim';
 import { pick, type Hit } from './pick';
 
 /** Where goods in hand come to rest when set down now. */
@@ -9,6 +9,8 @@ export interface Landing {
   foot: Vec;
   q: Quat;
   r: number;
+  /** Set when they go over the rim of a vehicle, to stand square with it. */
+  yaw?: number;
   /** Inside the ring its customer waits at. */
   home: boolean;
 }
@@ -28,8 +30,21 @@ function under(m: Mirror, terrain: Terrain, x: number, z: number, top: number, s
   return on ? { y: on.track.p.y + cargoDef(on.kind as CargoKind).r, on } : { y: h.at.y };
 }
 
+/** Room on the bed of the vehicle somebody points at, or at whose load they point. */
+function onBed(m: Mirror, terrain: Terrain, me: Vec, hit: Hit, it: ItemView, r: number): Landing | null {
+  const h = hit.t === 'item' ? pick(m, terrain, [], m.items.get(hit.id)?.track.p ?? hit.at, DOWN, { max: 1.6 }) : hit;
+  if (h?.t !== 'part' || h.con.anchored) return null;
+  const pose = h.con.bodies.get(h.part.g);
+  if (!pose) return null;
+  const goods = [...m.items.entries()].filter(([id]) => id !== it.id).map(([, i]) => ({ p: i.track.p, r: cargoDef(i.kind as CargoKind).r }));
+  const s = bedSlot(h.con.parts, h.part.g, pose, goods, hit.at, me, r);
+  return s && { at: s.at, foot: v3(s.foot.x, s.foot.y + 0.02, s.foot.z), q: qYaw(s.yaw), r, yaw: s.yaw, home: false };
+}
+
 export function landing(m: Mirror, terrain: Terrain, me: Vec, yaw: number, hit: Hit | null, it: ItemView): Landing | null {
   const r = cargoDef(it.kind as CargoKind).r;
+  const bed = hit && onBed(m, terrain, me, hit, it, r);
+  if (bed) return bed;
   let x = hit ? hit.at.x - me.x : Math.sin(yaw) * 1.1;
   let z = hit ? hit.at.z - me.z : Math.cos(yaw) * 1.1;
   // Pointing at a wall means the spot in front of it.
