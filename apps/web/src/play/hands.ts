@@ -1,6 +1,6 @@
-import type { ConView, ItemView, Mirror } from '@starlight/net';
+import type { ConView, Mirror } from '@starlight/net';
 import {
-  beansToLift, freeHold, lifted, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, weightOf,
+  freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, MATS, nearestDir, partDef, priceOf, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, 
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -8,16 +8,18 @@ import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
 import { aboutMachine } from './about';
-import { flight, landing, snowy, type Landing } from './carry';
+import { flight, landing, type Landing } from './carry';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
 import { parked, pick, taken, type Hit } from './pick';
 import { adrift, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { markOf, Reach } from './reach';
 import { meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
+import { aboutThing, strong, type Say } from './things';
+import { brushing, feeding } from './treat';
 import { Wiring } from './wiring';
 import type { Frame } from '../view/hologram';
-import { wallSeen, wallTip } from '../view/wall';
+import { wallSeen } from '../view/wall';
 
 const headed = (yaw: number, pitch: number): Vec => v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
@@ -47,8 +49,6 @@ const BUILD_REACH = 9;
 const USE_REACH = 3.4;
 /** How far from the bean parts can be put, metres. */
 const ARM = 11.5;
-/** Up to this weight one bean can still drag a thing along, kg. */
-const DRAG = 50;
 
 export class Hands {
   tool: Tool = { t: 'none' };
@@ -136,9 +136,6 @@ export class Hands {
     return true;
   }
 
-  private get strong(): boolean {
-    return this.m.me.fx.some(([k]) => k === 'strong');
-  }
   /** Own speed over the ground, which a throw takes along. */
   own = v3();
   private get me(): Vec {
@@ -184,7 +181,7 @@ export class Hands {
     else if (tool.t === 'stamp') this.aimStamp(tool.plan);
     else if (tool.t === 'wire') this.tip = this.wiring.aim(this.target(), this.me);
     else if (tool.t === 'brush') this.aimBrush(tool.what);
-    else if (tool.t === 'feed') this.aimFeed(tool.mat);
+    else if (tool.t === 'feed') this.say(feeding(m, this.hit, tool.mat));
     else {
       const it = you.carry ? m.items.get(you.carry) : undefined;
       this.hit = this.near.find(this.hit, you.lifting ? 'seat' : it?.load ? 'stock' : you.carry ? 'stow' : 'use', eye, you.carry);
@@ -410,7 +407,7 @@ export class Hands {
     if (dive) this.tip.lines.push('Gắn xuống đáy, chìm dưới nước');
     if (hit.t === 'part' && hit.face === 3 && kind === 'foundation') this.tip.lines.push('Chống từ dưới lên');
     this.tellStrength(this.tip, s, kind === 'foundation' ? Infinity : WALKER);
-    if (c && !this.tip.warn) this.tip.warn = adrift(this.terrain, con ?? undefined, kind, [c], (q) => v3(p.x, p.y + (q.y - c.y) * CELL, p.z));
+    if (c && !this.tip.warn) this.tip.warn = adrift(this.terrain, hit.t === 'part' ? hit.con : undefined, kind, [c], (q) => v3(p.x, p.y + (q.y - c.y) * CELL, p.z));
     if (hit.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);
   }
   /** Where the part under the reticle would stand: a pull starts from there. */
@@ -554,61 +551,10 @@ export class Hands {
   }
 
   private aimBrush(what: Smear): void {
-    const near = beside(this.m, this.eye, this.me, this.hit, true);
-    if (near) this.hit = near;
+    this.hit = beside(this.m, this.eye, this.me, this.hit, true) ?? this.hit;
     const t = this.target();
-    const town = this.m.town;
-    const names = { paint: 'Sơn lại', water: 'Rửa bằng nước ngọt' };
-    const title = what === 'soap' || what === 'glue' ? COATS[what].name : names[what];
-    const left = what === 'paint' || town?.sandbox ? '' : `Còn ${town?.bag[what] ?? 0}. `;
-    this.tip = { title, lines: [`${left}${what === 'soap' || what === 'glue' ? COATS[what].text : what === 'water' ? 'Rửa sạch xà phòng và hồ.' : 'Chọn màu trong kho linh kiện (Q).'}`], keys: [['Giữ chuột trái', what === 'paint' ? 'Sơn' : what === 'water' ? 'Rửa' : 'Bôi'], ['Chuột phải', 'Thôi']] };
     this.view.machines.highlight = t ? { c: t.con.id, p: t.part.id } : null;
-    if (what !== 'paint') this.tip.keys.push(['R', 'Lên chính mình']);
-    if (this.hit?.t === 'bean' && what !== 'paint') {
-      this.tip.title = `${title}, lên ${this.nameOf(this.hit.id)}`;
-      this.cmd = { c: 'treat', who: this.hit.id, mat: what };
-      return;
-    }
-    const pet = this.pet();
-    if (pet && what === 'soap') {
-      this.tip.title = `${title}, lên ${cargoDef(pet.kind as CargoKind).name.toLowerCase()}`;
-      this.cmd = { c: 'feed', item: pet.id, mat: what };
-      return;
-    }
-    if (!t) return;
-    const at = { con: t.con.id, part: t.part.id };
-    if (what === 'paint') {
-      const paint = this.paint < 0 ? defaultPaint(t.part.kind) : this.paint;
-      if (paint !== t.part.paint) this.cmd = { c: 'paint', ...at, paint };
-    } else if (!town?.sandbox && !town?.bag[what]) this.tip.bad = `Hết ${MATS[what].name.toLowerCase()}`;
-    else if (what === 'water' ? !!t.part.coat : t.part.coat !== what) this.cmd = { c: 'smear', ...at, mat: what };
-  }
-
-  /** The animal under the reticle. */
-  pet(): ItemView | undefined {
-    const i = this.hit?.t === 'item' ? this.m.items.get(this.hit.id) : undefined;
-    return i && isCritter(i.kind) ? i : undefined;
-  }
-  private nameOf(id: number): string {
-    return this.m.players.get(id)?.name || 'bạn';
-  }
-  private aimFeed(mat: MatId): void {
-    const town = this.m.town;
-    const f = FOODS[mat];
-    this.tip = { title: `Mời ${MATS[mat].name.toLowerCase()}`, lines: [`${town?.sandbox ? '' : `Còn ${town?.bag[mat] ?? 0}. `}${f?.text ?? ''}`], keys: [['Chuột trái', this.pet() ? 'Cho ăn' : 'Mời bạn đang ngắm'], ['Chuột phải', 'Thôi']] };
-    const pet = this.pet();
-    if (pet) {
-      const name = cargoDef(pet.kind as CargoKind).name.toLowerCase();
-      this.tip.title = `Cho ${name} ăn ${MATS[mat].name.toLowerCase()}`;
-      if (!eats(mat)) this.tip.bad = `${cargoDef(pet.kind as CargoKind).name} không ăn món này`;
-      else if (!town?.sandbox && !town?.bag[mat]) this.tip.bad = `Hết ${MATS[mat].name.toLowerCase()}`;
-      else this.cmd = { c: 'feed', item: pet.id, mat };
-      return;
-    }
-    if (this.hit?.t !== 'bean') return;
-    this.tip.title = `Mời ${this.nameOf(this.hit.id)} ${MATS[mat].name.toLowerCase()}`;
-    if (!town?.sandbox && !town?.bag[mat]) this.tip.bad = `Hết ${MATS[mat].name.toLowerCase()}`;
-    else this.cmd = { c: 'treat', who: this.hit.id, mat };
+    this.say(brushing(this.m, this.hit, what, this.paint));
   }
 
   // ------------------------------------------------------------- using
@@ -636,7 +582,7 @@ export class Hands {
     if (you.lifting) {
       this.tip = { title: 'Đang nhấc bạn', lines: ['Nhìn cao thì ném xa hơn.'], keys: [['E', 'Đặt xuống'], THROW] };
       this.cmd = { c: 'drop' };
-      if (this.winding) this.arc = flight(m, this.terrain, v3(this.me.x, this.me.y + 1, this.me.z), this.own, this.eye.yaw, this.eye.pitch, 'friend', this.strong);
+      if (this.winding) this.arc = flight(m, this.terrain, v3(this.me.x, this.me.y + 1, this.me.z), this.own, this.eye.yaw, this.eye.pitch, 'friend', strong(m));
       if (hit?.t === 'part' && hit.part.kind === 'seat') {
         this.tip.keys[0] = ['E', 'Đặt vào ghế'];
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
@@ -662,7 +608,7 @@ export class Hands {
         if (this.winding) {
           // The label stays, or the button under a thumb would be made anew.
           this.tip.keys[0] = ['E', this.setLabel];
-          this.arc = flight(m, this.terrain, it.track.p, this.own, this.eye.yaw, this.eye.pitch, it, this.strong);
+          this.arc = flight(m, this.terrain, it.track.p, this.own, this.eye.yaw, this.eye.pitch, it, strong(m));
           return;
         }
         this.land = landing(m, this.terrain, this.me, this.eye.yaw, hit, it);
@@ -679,51 +625,11 @@ export class Hands {
       }
       return;
     }
-    if (!hit) return;
-    if (hit.t === 'bean') {
-      this.tip = { title: this.nameOf(hit.id), lines: [], keys: [['E', 'Nhấc lên']] };
-      this.cmd = { c: 'lift', who: hit.id };
-    } else if (hit.t === 'item') {
-      const it = m.items.get(hit.id);
-      if (!it) return;
-      const d = cargoDef(it.kind as CargoKind);
-      if (this.pet()) {
-        const rice = m.town?.sandbox || !!m.town?.bag.rice;
-        this.tip = { title: d.name, lines: [d.text], keys: [['E', 'Bế lên'], ['G', rice ? 'Cho ăn gạo' : 'Cho ăn (hết gạo)']] };
-        this.cmd = { c: 'grab', item: hit.id };
-        return;
-      }
-      const kg = Math.round(weightOf(it) - lifted(it, it.track.p.y));
-      const heavy = kg > (this.strong ? LIFT_STRONG : LIFT_LIMIT);
-      const keys: [string, string][] = [['E', heavy ? 'Khiêng chung' : 'Ôm']];
-      const lines = [`${kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
-      if (it.load) keys.push(['G', 'Mở thùng, cất vào túi']);
-      const tip: Tip = { title: it.broken ? `${d.name} (hỏng)` : it.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}, ${it.load.n} phần` : d.name, lines, keys, bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : undefined };
-      if (heavy) tip.warn = kg <= DRAG && it.kind !== 'snow' ? 'Một mình thì kéo lê được. Hai đậu thì nhấc bổng' : `Cần ${beansToLift(kg)} đậu cùng khiêng. ${it.kind === 'snow' ? 'Không thì đi vào nó mà đẩy' : 'Không thì dùng tay kẹp, hoặc bôi xà phòng lên sàn mà đẩy'}`;
-      this.tip = tip;
-      if (heavy) return void (this.cmd = { c: 'haul', item: hit.id });
-      this.cmd = { c: 'grab', item: hit.id };
-    } else if (hit.t === 'node') {
-      const left = m.nodeLow.get(hit.node.id) ?? 24;
-      this.tip = { title: MATS[hit.node.mat].name, lines: [left < 2 ? 'Cạn rồi, lát nữa sẽ mọc lại.' : `Còn ${left} phần`], keys: left < 2 ? [] : [['Giữ E', 'Lấy']] };
-      this.cmd = { c: 'mine', node: hit.node.id };
-    } else if (hit.t === 'person') this.tip = { title: hit.person.name, lines: [hit.person.idle], keys: [['E', 'Nói chuyện']] };
-    else if (hit.t === 'building') {
-      if (hit.b.kind === 'board') this.tip = { title: 'Bảng đơn hàng', lines: [], keys: [['E', 'Xem đơn']] };
-      else if (hit.b.kind === 'bench') this.tip = { title: 'Ghế đá', lines: ['Ngồi chờ tới sáng hoặc tối.'], keys: [['E', 'Ngồi chờ']] };
-      else if (hit.b.kind === 'photowall') this.tip = { ...wallTip(m.town ?? undefined, hit.at), keys: [['E', 'Xem sổ ảnh']] };
-      else if (hit.b.kind === 'stall') this.tip = { title: 'Sạp vật liệu', lines: [], keys: [['E', 'Mua bán']] };
-      else if (hit.b.kind === 'portal') this.tip = { title: 'Cổng Starlight Arcade', lines: ['Sang chơi các trò tiệc tùng.'], keys: [['E', 'Mở']] };
-    } else if (hit.t === 'ground') {
-      if (hit.at.y < 0.7 || hit.water) {
-        // A swimmer has water on every side: E still takes some, but no label about it stands in the view.
-        if (!you.swim) this.tip = { title: 'Nước biển', lines: ['Nguyên liệu làm muối, hydro, gói tự nóng.'], keys: [['Giữ E', 'Múc']] };
-        this.cmd = { c: 'scoop' };
-      } else if (this.eye.pitch < -0.42 && snowy(m, this.terrain, this.me)) {
-        this.tip = { title: 'Tuyết', lines: ['Lăn cho to dần, hoặc ném nhau.'], keys: [['E', 'Nắm tuyết']] };
-        this.cmd = { c: 'snow' };
-      }
-    } else ({ tip: this.tip, cmd: this.cmd } = aboutMachine(m, hit.con, hit.part, this.stressOn));
+    if (hit) this.say(hit.t === 'part' ? aboutMachine(m, hit.con, hit.part, this.stressOn) : aboutThing(m, this.terrain, this.eye, hit));
+  }
+  private say({ tip, cmd }: Say): void {
+    this.tip = tip;
+    this.cmd = cmd;
   }
 
   // ------------------------------------------------------------- actions

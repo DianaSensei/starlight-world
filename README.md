@@ -6,9 +6,10 @@ The game text is Vietnamese; code and commits are English.
 
 ## What is in it
 
-- 58 parts that snap together on a half-metre grid: frames, wheels, joints, fans, propellers, sails, a rudder, balloons, batteries, turbines, sensors, logic gates, radios, clamps, iceboxes, a stall, a reactor and more.
+- 60 parts that snap together on a half-metre grid: frames, wheels, joints, pulleys, winches, fans, propellers, sails, a rudder, balloons, batteries, turbines, sensors, logic gates, radios, clamps, iceboxes, a stall, a reactor and more.
 - Real physics (Rapier): mass, centre of gravity, joints that break, buoyancy, thrust, wind, heat.
 - Real chemistry: 27 reactions and recipes to find, each with its equation. Metals and glass come from the reactor; food and drinks from the stove, and they change what a bean can do.
+- Ropes tie to anything, friends included. They hang over edges, run through pulleys and wind up on a winch, so hoists, counterweights, lifts and cable cars come out of the physics.
 - Soap and rice glue can be smeared on any part. Soap makes it slip, so one bean can push 70 kg; glue holds light goods even on walls.
 - Your own stalls: townsfolk buy what the weather and the hour make them want, distant islands pay more, and goods for them have to be crated and carried there. Put the stall on wheels and it is a food cart.
 - 12 story orders, endless side orders, a sandbox, 14 ready-made drawings, and share codes for your own.

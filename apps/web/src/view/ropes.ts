@@ -1,8 +1,9 @@
-import type { Mirror, RopeRow } from '@starlight/net';
-import { add, CELL, clamp, gripAt, isCritter, partDef, qConj, raised, ROPE_BREAK, rotate, sub, v3, type End, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import type { ConView, Mirror, RopeRow } from '@starlight/net';
+import { add, CELL, clamp, gripAt, isCritter, partDef, qConj, raised, ROPE_BREAK, rotate, sub, v3, type End, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import { groupBounds } from '../play/pick';
 import { aim } from './aim';
 import type { Batches } from './batches';
+import { Gears } from './gear';
 import { partPose } from './machines';
 
 /** Radius of a rope and length of its model, metres. */
@@ -20,6 +21,11 @@ const STRAND = 26;
 const ALONG = 1.1;
 /** Hands take hold of a rope from this near. */
 const GRAB = 2.5;
+/** The way a rope takes away from a pulley shows this far from it, metres. */
+const LEAVES = 0.9;
+/** A loaded piece of rope next to a pulley or a drum is straight, although it is this much longer than the way: share, and metres. */
+const EVEN = 0.1;
+const EVENS = 0.4;
 
 interface Bead extends Vec {
   /** Where it was a moment ago. */
@@ -32,11 +38,16 @@ interface Pin {
   s: number;
   p: Vec;
 }
+/** A piece of rope from one end or pulley to the next. */
 interface Strand {
   beads: Bead[];
+  /** How far along the rope it begins. */
+  from: number;
   len: number;
   pins: Pin[];
   dt: number;
+  /** Longer than the way by less than this it is still straight, metres. */
+  even: number;
 }
 interface Block {
   p: Vec;
@@ -58,6 +69,19 @@ export interface RopeSpot {
 const gap = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const mix = (a: Vec, b: Vec, t: number): Vec => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
 
+type Known = Pick<Mirror, 'cons'>;
+/** The machine that a part belongs to, also after it has broken off, and the part. */
+function partOf(m: Known, con: number, id: number): { c: ConView; part: Part } | undefined {
+  let c = m.cons.get(con);
+  if (!c?.byId.has(id)) c = [...m.cons.values()].find((x) => x.byId.has(id));
+  const part = c?.byId.get(id);
+  return part && c!.bodies.has(part.g) ? { c: c!, part } : undefined;
+}
+/** Where a pulley is that a rope runs through. */
+export function viaPoint(m: Known, via: readonly [number, number, number]): Vec | undefined {
+  const at = partOf(m, via[0], via[1]);
+  return at && partPose(at.c, at.part).p;
+}
 /** Where an end is on the screen; nothing while what it is tied to is not known yet. */
 export function endPoint(m: Mirror, e: End): Vec | undefined {
   if (e.k === 'still') return e.at;
@@ -69,37 +93,40 @@ export function endPoint(m: Mirror, e: End): Vec | undefined {
     const p = m.players.get(e.id);
     return p && gripAt({ grounded: p.grounded, swim: p.swim, face: p.faceNow }, p.track.p, false);
   }
-  let c = m.cons.get(e.c);
-  if (!c?.byId.has(e.id)) c = [...m.cons.values()].find((x) => x.byId.has(e.id));
-  const part = c?.byId.get(e.id);
-  const body = part && c!.bodies.get(part.g);
-  return body && add(partPose(c!, part!).p, rotate(body.q, e.at));
+  const on = partOf(m, e.c, e.id);
+  return on && add(partPose(on.c, on.part).p, rotate(on.c.bodies.get(on.part.g)!.q, e.at));
 }
 
 /** Draws ropes as strings of beads that hang, swing and come to rest on the ground. The rules know only how long they are. */
 export class RopeView {
-  private readonly strands = new Map<number, Strand>();
+  /** Each rope in pieces: they meet at the pulleys it runs through. */
+  private readonly strands = new Map<number, Strand[]>();
   /** Halves of ropes that tore, for a moment. */
   private torn: { s: Strand; until: number }[] = [];
   /** Where the rope of each hanging bean leads, as a unit vector from its hands. */
   readonly lead = new Map<number, Vec>();
   /** How far each bean who pulls a rope in has its hands up, metres. */
   readonly raise = new Map<number, number>();
+  /** Pulleys and drums with a rope on them. */
+  readonly gears = new Gears();
 
   constructor(private readonly terrain: Terrain) {}
 
   draw(b: Batches, m: Mirror, eye: Vec, dt: number, time: number): void {
     this.lead.clear();
+    this.gears.begin();
     for (const id of this.strands.keys()) if (!m.ropes.has(id)) this.strands.delete(id);
     for (const r of m.ropes.values()) {
-      const s = this.strand(m, r, dt);
-      if (!s) continue;
-      if (s.pins.every((p) => gap(p.p, eye) > SIGHT)) continue;
-      if (s.pins.some((p) => gap(p.p, eye) < LIVE + s.len * 0.5)) this.step(s, dt, this.near(m, s));
-      else this.lay(s);
-      this.knots(b, m, r, s);
-      this.line(b, s, eye, time, r.load);
+      const legs = this.legs(m, r, dt);
+      if (!legs || legs.every((s) => s.pins.every((p) => gap(p.p, eye) > SIGHT))) continue;
+      for (const s of legs) {
+        if (s.pins.some((p) => gap(p.p, eye) < LIVE + s.len * 0.5)) this.step(s, dt, this.near(m, s));
+        else this.lay(s);
+        this.line(b, s, eye, time, r.load);
+      }
+      this.knots(b, m, r, legs);
     }
+    this.gears.end();
     this.torn = this.torn.filter((t) => t.until > time);
     for (const t of this.torn) {
       this.step(t.s, dt, []);
@@ -107,106 +134,177 @@ export class RopeView {
     }
   }
 
-  /** Two halves whip apart where a rope tore. */
+  /** Two halves whip apart where a rope tore: in the middle of its longest piece. */
   tear(id: number, time: number): void {
-    const s = this.strands.get(id);
-    if (!s || s.beads.length < 4) return;
-    const half = s.beads.length >> 1;
-    const h = s.len / (s.beads.length - 1);
-    for (const beads of [s.beads.slice(0, half), s.beads.slice(half).reverse()]) {
-      const top = beads[0];
-      const kick = 0.05 + Math.random() * 0.05;
-      beads.forEach((c, i) => {
-        c.ox = c.x + (c.x - top.x) * kick * (i / beads.length);
-        c.oy = c.y - 0.03 * (i / beads.length);
-        c.oz = c.z + (c.z - top.z) * kick * (i / beads.length);
-      });
-      this.torn.push({ s: { beads, len: h * (beads.length - 1), pins: [{ s: 0, p: v3(top.x, top.y, top.z) }], dt: s.dt }, until: time + 1.6 });
-    }
+    const legs = this.strands.get(id);
+    if (!legs) return;
     this.strands.delete(id);
+    const worst = legs.reduce((a, c) => (c.len > a.len ? c : a));
+    for (const s of legs) {
+      if (s.beads.length < 4) continue;
+      const half = s === worst ? s.beads.length >> 1 : s.beads.length;
+      const h = s.len / (s.beads.length - 1);
+      for (const beads of [s.beads.slice(0, half), s.beads.slice(half).reverse()]) {
+        if (beads.length < 2) continue;
+        const top = beads[0];
+        const kick = 0.05 + Math.random() * 0.05;
+        beads.forEach((c, i) => {
+          c.ox = c.x + (c.x - top.x) * kick * (i / beads.length);
+          c.oy = c.y - 0.03 * (i / beads.length);
+          c.oz = c.z + (c.z - top.z) * kick * (i / beads.length);
+        });
+        this.torn.push({ s: { beads, from: 0, len: h * (beads.length - 1), pins: [{ s: 0, p: v3(top.x, top.y, top.z) }], dt: s.dt, even: 0 }, until: time + 1.6 });
+      }
+    }
   }
 
   /** Finds the rope that somebody means to take hold of: near the reticle, or in the air simply near. */
   find(m: Mirror, eye: { pos: Vec; dir: Vec }, me: Vec, air: boolean, skip = 0): RopeSpot | null {
     let best: RopeSpot | null = null;
     let low = air ? 1.5 : 0.62;
-    for (const [id, r] of this.strands) {
+    for (const [id, legs] of this.strands) {
       if (id === skip || !m.ropes.has(id)) continue;
-      const h = r.len / (r.beads.length - 1);
-      r.beads.forEach((c, i) => {
-        const far = gap(c, me);
-        if (far > GRAB) return;
-        const d = sub(c, eye.pos);
-        const l = Math.hypot(d.x, d.y, d.z) || 1;
-        const off = Math.acos(clamp((d.x * eye.dir.x + d.y * eye.dir.y + d.z * eye.dir.z) / l, -1, 1));
-        const score = off * (air ? 0.4 : 1) + 0.22 * Math.max(0, far - 0.9);
-        if (score >= low) return;
-        low = score;
-        best = { id, s: i * h, at: v3(c.x, c.y, c.z), off };
-      });
+      for (const r of legs) {
+        const h = r.len / (r.beads.length - 1);
+        r.beads.forEach((c, i) => {
+          const far = gap(c, me);
+          if (far > GRAB) return;
+          const d = sub(c, eye.pos);
+          const l = Math.hypot(d.x, d.y, d.z) || 1;
+          const off = Math.acos(clamp((d.x * eye.dir.x + d.y * eye.dir.y + d.z * eye.dir.z) / l, -1, 1));
+          const score = off * (air ? 0.4 : 1) + 0.22 * Math.max(0, far - 0.9);
+          if (score >= low) return;
+          low = score;
+          best = { id, s: r.from + i * h, at: v3(c.x, c.y, c.z), off };
+        });
+      }
     }
     return best;
   }
 
-  private strand(m: Mirror, r: RopeRow, dt: number): Strand | undefined {
-    const pins: Pin[] = [];
+  private legs(m: Mirror, r: RopeRow, dt: number): Strand[] | undefined {
     const a = r.a && endPoint(m, r.a);
     const b = r.b && endPoint(m, r.b);
     if ((r.a && !a) || (r.b && !b)) return undefined;
+    const pins: Pin[] = [];
     if (a) pins.push({ s: 0, p: a });
-    const hung: [number, Vec, number][] = [];
+    const hung: [number, Vec, Pin][] = [];
     let hold = 0;
     for (const [who, s] of [...r.hands].sort((x, y) => x[1] - y[1])) {
       const p = m.players.get(who);
       if (!p) continue;
       const was = this.raise.get(who) ?? 0;
-      const up = was + clamp((a && !b && p.pulls ? raised(s - hold) : 0) - was, -2.5 * dt, 1.2 * dt);
+      const up = was + clamp((a && !b && !r.via && p.pulls ? raised(s - hold) : 0) - was, -2.5 * dt, 1.2 * dt);
       this.raise.set(who, up);
       if (!p.grounded) hold = s;
       const at = gripAt({ grounded: p.grounded || p.seated, swim: p.swim, face: p.faceNow }, p.track.p, true, up);
-      pins.push({ s: Math.min(s, r.len), p: at });
-      if (!p.grounded && !p.swim && !p.seated && !p.held) hung.push([who, at, pins.length - 1]);
+      const pin = { s: Math.min(s, r.len), p: at };
+      pins.push(pin);
+      if (!p.grounded && !p.swim && !p.seated && !p.held) hung.push([who, at, pin]);
     }
     if (b) pins.push({ s: r.len, p: b });
     if (!pins.length) return undefined;
-    // Arms and body are in line with the rope above them; under a line between two places the body hangs straight down.
-    for (const [who, at, i] of hung) {
+    const old = this.strands.get(r.id);
+    this.hang(r, pins, hung, old);
+    const parts = this.over(m, r, pins, old, dt);
+    if (!parts) return undefined;
+    const legs = parts.map(({ from, to, pins: own, even }, k): Strand => {
+      const l = Math.max(0.05, to - from);
+      const n = clamp(Math.round(l / PIECE), 3, MOST - 1) + 1;
+      let s = old?.length === parts.length ? old[k] : undefined;
+      if (!s) {
+        s = { beads: [], from, len: l, pins: own, dt: 1 / 60, even };
+        for (let i = 0; i < n; i++) s.beads.push({ x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0 });
+        this.lay(s);
+      } else if (s.beads.length !== n) s.beads = resample(s.beads, n);
+      return Object.assign(s, { from, len: l, pins: own, even });
+    });
+    this.strands.set(r.id, legs);
+    return legs;
+  }
+
+  /** Arms and body are in line with the rope above them; under a line between two places the body hangs straight down. */
+  private hang(r: RopeRow, pins: readonly Pin[], hung: readonly [number, Vec, Pin][], old: readonly Strand[] | undefined): void {
+    for (const [who, at, pin] of hung) {
+      const i = pins.indexOf(pin);
       const [back, ahead] = [pins[i - 1], pins[i + 1]];
       const up = back && (!ahead || back.p.y >= ahead.p.y) ? back : ahead;
-      const last = this.strands.get(r.id)?.beads;
+      const leg = old?.find((s) => pin.s >= s.from - 0.01 && pin.s <= s.from + s.len + 0.01);
       let way = v3(0, 1, 0);
-      if (up && last && !(a && b)) {
+      if (up && leg && !(r.a && r.b && !r.via)) {
         // As it goes there, over an edge or not.
-        const s = pins[i].s + clamp(up.s - pins[i].s, -ALONG, ALONG);
-        const c = last[clamp(Math.round((s / r.len) * (last.length - 1)), 0, last.length - 1)];
+        const s = clamp(pin.s + clamp((r.via ? leg.from : up.s) - pin.s, -ALONG, ALONG), leg.from, leg.from + leg.len);
+        const c = leg.beads[clamp(Math.round(((s - leg.from) / leg.len) * (leg.beads.length - 1)), 0, leg.beads.length - 1)];
         const d = sub(c, at);
         const l = Math.hypot(d.x, d.y, d.z);
         const flat = Math.hypot(d.x, d.z);
         // Never flatter than this, or it would lie in the air.
         const rise = Math.max(d.y / l, 0.5);
         const k = Math.sqrt(1 - rise * rise) / Math.max(flat, 1e-6);
-        if (d.y > 0 && l > 0.2 && l > Math.abs(s - pins[i].s) * 0.8) way = v3(d.x * k, rise, d.z * k);
+        if (d.y > 0 && l > 0.2 && l > Math.abs(s - pin.s) * 0.8) way = v3(d.x * k, rise, d.z * k);
       }
       this.lead.set(who, way);
     }
-    const n = clamp(Math.round(r.len / PIECE), 3, MOST - 1) + 1;
-    let s = this.strands.get(r.id);
-    if (!s) {
-      s = { beads: [], len: r.len, pins, dt: 1 / 60 };
-      for (let i = 0; i < n; i++) s.beads.push({ x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0 });
-      this.lay(s);
-      this.strands.set(r.id, s);
-    } else if (s.beads.length !== n) s.beads = resample(s.beads, n);
-    s.len = r.len;
-    s.pins = pins;
-    return s;
+  }
+
+  /** Cuts a rope at its pulleys, turns those to where it pulls, and finds the places where it touches their wheels. */
+  private over(m: Mirror, r: RopeRow, pins: Pin[], old: readonly Strand[] | undefined, dt: number): { from: number; to: number; pins: Pin[]; even: number }[] | undefined {
+    const { gears } = this;
+    const loaded = r.load > 0;
+    /** A point of a piece of rope this far from one of its ends, as it was drawn last. */
+    const along = (k: number, end: 0 | 1, or: Vec): Vec => {
+      const s = old?.[k];
+      if (!s) return or;
+      const n = s.beads.length - 1;
+      const i = Math.min(n, Math.ceil((LEAVES / s.len) * n));
+      return s.beads[end ? n - i : i];
+    };
+    const drum = (e: End | undefined): { id: number; p: Vec; q: Quat } | undefined => {
+      const on = e?.k === 'part' ? partOf(m, e.c, e.id) : undefined;
+      return on?.part.kind === 'winch' ? { id: on.part.id, ...partPose(on.c, on.part) } : undefined;
+    };
+    const cuts: { s: number; id: number; at: { p: Vec; q: Quat } }[] = [];
+    let last = 0;
+    for (const [c, id, s] of r.via ?? []) {
+      const on = partOf(m, c, id);
+      if (!on) return undefined;
+      last = Math.min(r.len, Math.max(last, gears.smooth(id, s, dt)));
+      cuts.push({ s: last, id, at: partPose(on.c, on.part) });
+    }
+    const out: { from: number; to: number; pins: Pin[]; even: number }[] = [];
+    const below = (p: Vec): Vec => v3(p.x, p.y - 1, p.z);
+    const piece = (to: number, own: Pin[]): void => {
+      const { from } = out.length ? { from: cuts[out.length - 1].s } : { from: 0 };
+      out.push({ from, to, pins: own.map((p) => ({ s: clamp(p.s, from, to), p: p.p })), even: loaded && cuts.length ? 1 : 0 });
+    };
+    let mine = pins;
+    for (const [k, cut] of cuts.entries()) {
+      // Hands go by the news alone: they are on this side of a pulley or on that one.
+      const news = r.via![k][2];
+      const n = 1 + mine.slice(1).filter((p) => p.s < news).length;
+      const lead = gears.pulley(cut.id, cut.at, along(k, 1, mine[n - 1].p), along(k + 1, 0, cuts[k + 1]?.at.p ?? mine[n]?.p ?? below(cut.at.p)), cut.s, dt);
+      piece(cut.s, [...mine.slice(0, n), { s: cut.s, p: lead.into }]);
+      mine = [{ s: cut.s, p: lead.out }, ...mine.slice(n)];
+    }
+    piece(r.len, mine);
+    for (const [e, k] of [[r.a, 0], [r.b, out.length - 1]] as const) {
+      const d = drum(e);
+      if (!d) continue;
+      const leg = out[k];
+      const i = k || e === r.b ? leg.pins.length - 1 : 0;
+      const next = leg.pins[i ? i - 1 : 1]?.p ?? below(d.p);
+      leg.pins[i] = { s: leg.pins[i].s, p: gears.drum(d.id, d, along(k, i ? 1 : 0, next), r.len, dt) };
+      if (loaded) leg.even = 1;
+    }
+    for (const leg of out) leg.even *= Math.min(EVENS, (leg.to - leg.from) * EVEN);
+    return out;
   }
 
   /** Puts a rope down as it hangs at rest, without any swinging. */
   private lay(s: Strand): void {
     const h = s.len / (s.beads.length - 1);
     s.beads.forEach((c, i) => {
-      const at = this.rest(s, i * h);
+      const at = this.rest(s, s.from + i * h);
       c.x = c.ox = at.x;
       c.y = c.oy = Math.max(at.y, this.floor(at));
       c.z = c.oz = at.z;
@@ -266,15 +364,15 @@ export class RopeView {
         // A rope does not fold flat.
         if (i > 1 && k % 2) link(beads[i - 2], beads[i], h * 1.3, false);
       }
-      for (const p of pins) hold(beads, p.s / h, p.p);
+      for (const p of pins) hold(beads, (p.s - s.from) / h, p.p);
     }
     let k = 0;
     beads.forEach((c, i) => {
-      const d = i * h;
-      while (k < pins.length && pins[k].s < d) k++;
+      const d = s.from + i * h;
+      while (k < pins.length && pins[k].s < d - 1e-6) k++;
       const [a, b] = [pins[k - 1], pins[k]];
       const l = a && b ? b.s - a.s : 0;
-      if (a && b && gap(a.p, b.p) > l * 0.9985) {
+      if (a && b && gap(a.p, b.p) > Math.min(l * 0.9985, l - s.even)) {
         // Pulled straight.
         const p = mix(a.p, b.p, (d - a.s) / Math.max(l, 1e-6));
         c.x = c.ox = p.x;
@@ -355,9 +453,12 @@ export class RopeView {
     }
   }
 
-  private knots(b: Batches, m: Mirror, r: RopeRow, s: Strand): void {
-    const { beads } = s;
+  private knots(b: Batches, m: Mirror, r: RopeRow, legs: readonly Strand[]): void {
+    const { beads } = legs[0];
+    const { beads: tail } = legs[legs.length - 1];
+    const winch = (e?: End): boolean => e?.k === 'part' && partOf(m, e.c, e.id)?.part.kind === 'winch';
     const knot = (e: End | undefined, at: Bead, next: Bead): void => {
+      if (winch(e)) return;
       const d = sub(next, at);
       const l = Math.hypot(d.x, d.y, d.z) || 1;
       const turn = aim(v3(d.x / l, d.y / l, d.z / l));
@@ -371,8 +472,8 @@ export class RopeView {
       b.get('l_knot').add(at, turn, e ? (small ? 0.8 : 1) : 0.62);
     };
     knot(r.a, beads[0], beads[1]);
-    const last = beads.length - 1;
-    if (r.b || !r.hands.some(([, d]) => d > r.len - 0.2)) knot(r.b, beads[last], beads[last - 1]);
+    const last = tail.length - 1;
+    if (r.b || !r.hands.some(([, d]) => d > r.len - 0.2)) knot(r.b, tail[last], tail[last - 1]);
     const payer = r.pays === undefined ? undefined : m.players.get(r.pays);
     if (!payer) return;
     const f = payer.faceNow;

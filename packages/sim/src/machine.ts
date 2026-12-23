@@ -9,6 +9,7 @@ import { CellMap, hasFoundation, jointChild, localCentre, localRot, wheelMount, 
 import { Rigging } from './sail';
 import { isJoint, isWheel, partDef, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
 import { slabs } from './slab';
+import { reeling } from './tackle';
 import { SLOW_CLOCK, wind } from './terrain';
 import { airTemp, daylight, type Climate } from './weather';
 
@@ -376,7 +377,7 @@ export class Machine {
 
   /** Turns "forward" and "turn" into the push a moving part should give, from where it sits on the machine. */
   private steer(p: Part, c: Controls): number {
-    if (isJoint(p.kind)) return p.cfg === 1 ? c.fwd : p.cfg === 2 ? c.act - c.down : c.turn;
+    if (isJoint(p.kind) || p.kind === 'winch') return p.cfg === 1 ? c.fwd : p.cfg === 2 ? c.act - c.down : c.turn;
     if (p.kind === 'sail') return c.fwd;
     if (p.kind === 'rudder') return c.turn;
     const motor = p.kind === 'motor';
@@ -555,7 +556,7 @@ export class Machine {
       const use = partDef(p.kind).use;
       if (!use) continue;
       const e = Math.abs(this.effort.get(p.id) ?? 0);
-      const w = p.kind === 'fan' ? use * Math.pow(e, 1.5) : p.kind === 'hinge' || p.kind === 'piston' ? use * (e ? 0.6 : 0) : use * e;
+      const w = p.kind === 'fan' ? use * Math.pow(e, 1.5) : p.kind === 'hinge' || p.kind === 'piston' ? use * (e ? 0.6 : 0) : p.kind === 'winch' ? use * reeling(this.effort.get(p.id) ?? 0) : use * e;
       if (p.kind === 'heater' || p.kind === 'cooler' || p.kind === 'lamp') slow += w;
       else quick += w;
     }

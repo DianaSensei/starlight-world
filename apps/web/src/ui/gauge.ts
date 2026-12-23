@@ -105,8 +105,9 @@ export class Gauge {
       this.cap = c.parts.reduce((s, p) => s + (partDef(p.kind).store ?? 0), 0);
       this.flies = c.parts.some((p) => FLYERS.includes(p.kind));
       const moves = c.parts.some((p) => MOVERS.includes(p.kind) && c.wires.some((w) => w.b === p.id));
+      const reels = c.parts.some((p) => p.kind === 'winch' && p.cfg === 2 && c.wires.some((w) => w.b === p.id));
       const sails = c.parts.some((p) => p.kind === 'sail') && !c.parts.some((p) => p.kind === 'prop' || p.kind === 'motor');
-      const keys: [string, string][] = [...(sails ? [['W', 'Căng buồm'], ['A D', 'Bẻ lái']] : [['W A S D', 'Lái']]) as [string, string][], ...(this.flies ? [['Space', 'Lên'], ['C', 'Xuống']] : moves ? [['Space', 'Kích máy']] : []) as [string, string][], ['E', 'Rời ghế']];
+      const keys: [string, string][] = [...(sails ? [['W', 'Căng buồm'], ['A D', 'Bẻ lái']] : [['W A S D', 'Lái']]) as [string, string][], ...(this.flies ? [['Space', 'Lên'], ['C', 'Xuống']] : reels ? [['Space', 'Cuốn dây'], ['C', 'Nhả dây']] : moves ? [['Space', 'Kích máy']] : []) as [string, string][], ['E', 'Rời ghế']];
       fill(this.keys, ...keys.map(([k, x]) => el('span', kbd(k), x)));
       show(this.highBox, this.flies);
     }

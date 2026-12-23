@@ -1,3 +1,4 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
 import { GROUPS } from './machine';
 import { clamp, dist, v3, type Vec } from './math';
 import type { World } from './world';
@@ -11,19 +12,20 @@ const NEAR = 1.4;
 
 /**
  * The places where a rope that is pulled tight from one point to another bends: the shortest way over the ground, quays and decks in between.
- * `lowA` and `lowB`: how deep the load at that end reaches down. It is lifted, more and more on the way up to an edge, until all of it is over it.
+ * `own`: bodies that do not count, by handle. `lowA` and `lowB`: how deep the load at that end reaches down. It is lifted, more and more on the way up to an edge, until all of it is over it.
  */
-export function over(w: World, a: Vec, b: Vec, lowA = a.y, lowB = b.y): Vec[] {
+export function over(w: World, a: Vec, b: Vec, lowA = a.y, lowB = b.y, own: readonly (number | undefined)[] = []): Vec[] {
   const { R, phys } = w;
   const flat = Math.hypot(b.x - a.x, b.z - a.z);
   if (flat < 0.15 || dist(a, b) > 60) return [];
   const only = R.QueryFilterFlags.ONLY_FIXED | R.QueryFilterFlags.EXCLUDE_SENSORS;
+  const counts = own.length ? (c: RAPIER.Collider): boolean => !own.includes(c.parent()?.handle) : undefined;
   const free = (p: Vec, q: Vec): boolean => {
     const l = dist(p, q);
     // Ends rest on things themselves, so the last bit on either side does not count.
     const skip = Math.min(0.15, l * 0.1);
     const way = v3((q.x - p.x) / l, (q.y - p.y) / l, (q.z - p.z) / l);
-    return !phys.castRay(new R.Ray(v3(p.x + way.x * skip, p.y + way.y * skip, p.z + way.z * skip), way), l - 2 * skip, true, only, GROUPS.look >>> 0);
+    return !phys.castRay(new R.Ray(v3(p.x + way.x * skip, p.y + way.y * skip, p.z + way.z * skip), way), l - 2 * skip, true, only, GROUPS.look >>> 0, undefined, undefined, counts);
   };
   const [deepA, deepB] = [a.y - lowA, b.y - lowB];
   if (free(a, b) && (deepA < 0.1 || free(v3(a.x, lowA + 0.1, a.z), b)) && (deepB < 0.1 || free(a, v3(b.x, lowB + 0.1, b.z)))) return [];
@@ -37,7 +39,7 @@ export function over(w: World, a: Vec, b: Vec, lowA = a.y, lowB = b.y): Vec[] {
     let y = b.y;
     if (i < n) {
       // Beside the seams of the ground, where a ray may slip through.
-      const hit = phys.castRay(new R.Ray(v3(a.x + (b.x - a.x) * t + 0.013, top, a.z + (b.z - a.z) * t + 0.017), { x: 0, y: -1, z: 0 }), top - low + 0.1, true, only, GROUPS.look >>> 0);
+      const hit = phys.castRay(new R.Ray(v3(a.x + (b.x - a.x) * t + 0.013, top, a.z + (b.z - a.z) * t + 0.017), { x: 0, y: -1, z: 0 }), top - low + 0.1, true, only, GROUPS.look >>> 0, undefined, undefined, counts);
       if (!hit) continue;
       // A wall higher than both ends: nothing leads over it.
       if (hit.timeOfImpact < 1e-3) return [];

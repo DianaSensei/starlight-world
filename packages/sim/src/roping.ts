@@ -4,7 +4,8 @@ import type { Game } from './game';
 import { add, clamp, dist, len, sub, v3, type Vec } from './math';
 import { bagText, type Bag } from './materials';
 import type { Player } from './players';
-import { dropRope, endAt, gripAt, hangs, holdRope, ROPE_MAX, ROPE_MIN, ropeOf, TAUT, type End, type Rope } from './rope';
+import { dropRope, endAt, gripAt, hangs, holdRope, ROPE_MAX, ROPE_MIN, ropeOf, TAUT, through, wayOf, type End, type Rope } from './rope';
+import { VIAS } from './tackle';
 import type { World } from './world';
 
 /** Bamboo to twist one rope from; untying gives it back. */
@@ -35,24 +36,31 @@ function unfit(g: Game, p: Player, e: End): string | undefined {
   // A rope can drag a thing away.
   return guarded(g, p, 'haul', con.owner);
 }
-/** Where the rope is, this far along, as if every slack piece were pulled straight. */
-export function alongRope(w: World, r: Rope, s: number): Vec | undefined {
-  const a = r.a && endAt(w, r.a)?.p;
-  const b = r.b && endAt(w, r.b)?.p;
-  if (!a) return undefined;
-  if (!b) return add(a, v3(0, -s, 0));
-  return add(a, { x: ((b.x - a.x) * s) / r.len, y: ((b.y - a.y) * s) / r.len, z: ((b.z - a.z) * s) / r.len });
-}
-
 const fast = (e: ReturnType<typeof endAt>): boolean => !e?.body?.isDynamic();
 /** How long a rope gets when its free end is tied there: tight between two firm places, else with a little slack; from the hands on when they hold it at a length. */
 function spanTo(w: World, r: Rope, p: Player, to: End): number {
   const b = endAt(w, to)!;
   const a = r.a && endAt(w, r.a);
   if (!a) return r.len;
-  const d = dist(a.p, b.p);
+  const d = through(w, r, b);
   if (r.pays === p.id) return fast(a) && fast(b) ? d * 0.995 : d * 1.01 + 0.08;
   return Math.max(d * 0.995, (r.hands.get(p.id) ?? r.len) + dist(gripAt(p, p.body.translation(), true), b.p));
+}
+const kindAt = (w: World, e: End): string | undefined => (e.k === 'part' ? w.machines.get(e.c)?.byId.get(e.id)?.kind : undefined);
+/** Puts the end in hand through a pulley. It stays in the hands. */
+function thread(w: World, p: Player, r: Rope, to: End & { k: 'part' }): string | undefined {
+  const via = (r.via ??= []);
+  if (via.some((v) => v.id === to.id)) return 'Dây đã chạy qua ròng rọc này rồi.';
+  if (via.length >= VIAS) return `Một sợi dây chỉ luồn qua được ${VIAS} ròng rọc.`;
+  const at = endAt(w, to)!;
+  const s = through(w, r, at);
+  const l = s + dist(at.p, gripAt(p, p.body.translation(), true)) + 0.3;
+  if (l > ROPE_MAX) return `Dây dài nhất ${ROPE_MAX} m, chỗ này cách ${Math.round(l)} m.`;
+  via.push({ c: to.c, id: to.id, s });
+  if (l > r.len) r.len = r.goal = l;
+  r.hands.set(p.id, Math.max(l, r.hands.get(p.id) ?? 0));
+  w.ropesAt++;
+  return void w.emit({ t: 'tie', at: at.p });
 }
 
 /** Ties the end in hand, or starts a new rope and leaves its other end in the hands. */
@@ -61,6 +69,8 @@ export function tie(g: Game, p: Player, to: End): string | undefined {
   if (p.seat || p.by) return 'Tay đang bận, chưa buộc được.';
   const no = unfit(g, p, to);
   if (no) return no;
+  // Rope is wound up round the middle of a drum.
+  if (to.k === 'part' && kindAt(w, to) === 'winch') to = { ...to, at: v3() };
   const at = endAt(w, to)!.p;
   if (!g.near(p, at, ROPE_THROW)) return 'Xa quá, lại gần hơn.';
   const r = ropeOf(w, p);
@@ -75,6 +85,7 @@ export function tie(g: Game, p: Player, to: End): string | undefined {
     return void w.emit({ t: 'tie', at });
   }
   if (r.a && r.b) return 'Hai đầu dây đã buộc cả rồi.';
+  if (to.k === 'part' && r.a && kindAt(w, to) === 'pulley') return thread(w, p, r, to);
   if (r.a && sameEnd(r.a, to)) return 'Hai đầu phải buộc vào hai chỗ khác nhau.';
   const l = spanTo(w, r, p, to);
   if (l > ROPE_MAX) return `Dây dài nhất ${ROPE_MAX} m, chỗ này cách ${Math.round(l)} m.`;
@@ -90,11 +101,10 @@ export function grabRope(g: Game, p: Player, id: number, s: number): string | un
   const w = g.world;
   const r = w.ropes.get(id);
   if (!r || p.seat || p.by || p.rope === id) return undefined;
-  const ends = [r.a, r.b].flatMap((e) => (e ? [endAt(w, e)?.p] : [])).filter((x): x is Vec => !!x);
   const me = p.body.translation();
-  // Slack swings about, so the ends and the length say whether hands can be there at all.
+  // Slack swings about, so the places that hold it and the length say whether hands can be there at all.
   const reach = 4;
-  if (!g.near(p, me) || ends.some((e, i) => dist(e, me) > (i ? r.len - s : s) + reach)) return 'Xa quá, lại gần hơn.';
+  if (!g.near(p, me) || wayOf(w, r).some(({ p: at, s: k }) => dist(at, me) > Math.abs(k - s) + reach)) return 'Xa quá, lại gần hơn.';
   holdRope(w, p, r, clamp(s, 0.35, Math.max(0.35, r.len - (r.b ? 0.35 : 0))));
   return undefined;
 }
@@ -108,8 +118,7 @@ export function passRope(g: Game, p: Player, who: number): string | undefined {
   const at = q.body.translation();
   if (!g.near(p, at, ROPE_THROW)) return 'Xa quá, lại gần hơn.';
   if (q.seat || q.by || q.carry || q.haul || q.lift || q.rope) return `${q.name || 'Bạn ấy'} đang bận tay.`;
-  const from = r.a && endAt(w, r.a);
-  const l = Math.max(r.len, from ? dist(from.p, at) + 0.4 : 0);
+  const l = Math.max(r.len, r.a ? through(w, r, { p: at }) + 0.4 : 0);
   if (l > ROPE_MAX) return `Dây dài nhất ${ROPE_MAX} m, chỗ này cách ${Math.round(l)} m.`;
   const paying = r.pays === p.id;
   dropRope(w, p);
@@ -127,12 +136,14 @@ export function fixLength(g: Game, p: Player): void {
 }
 const inReach = (g: Game, p: Player, r: Rope): boolean => {
   const me = p.body.translation();
-  const ends = [r.a, r.b].flatMap((e) => (e ? [endAt(g.world, e)?.p] : [])).filter((x): x is Vec => !!x);
-  if (r.hands.has(p.id) || !ends.length) return true;
-  const [a, b = a] = ends;
-  const way = sub(b, a);
-  const t = clamp(((me.x - a.x) * way.x + (me.y - a.y) * way.y + (me.z - a.z) * way.z) / Math.max(1e-6, len(way) ** 2), 0, 1);
-  return g.near(p, add(a, { x: way.x * t, y: way.y * t, z: way.z * t }), NEAR + (r.b ? 0 : r.len));
+  const list = wayOf(g.world, r);
+  if (r.hands.has(p.id) || !list.length) return true;
+  return list.some(({ p: b }, k) => {
+    const a = list[Math.max(0, k - 1)].p;
+    const way = sub(b, a);
+    const t = clamp(((me.x - a.x) * way.x + (me.y - a.y) * way.y + (me.z - a.z) * way.z) / Math.max(1e-6, len(way) ** 2), 0, 1);
+    return g.near(p, add(a, { x: way.x * t, y: way.y * t, z: way.z * t }), NEAR + (r.b ? 0 : r.len));
+  });
 };
 const round = (e: End | undefined, p: Player): boolean => e?.k === 'bean' && e.id === p.id;
 /** Ropes on something that belongs to others are theirs to change. */
@@ -182,6 +193,10 @@ interface Feats {
   low?: number;
   tow?: Vec;
   lead?: Vec;
+  /** Where a car on pulleys was first, how low a load on its own pulley has been, and heights of a bean and of what hangs on the other side while its feet were on the ground. */
+  car?: Vec;
+  sunk?: number;
+  feet: Map<number, [me: number, load: number]>;
 }
 const feats = new WeakMap<Rope, Feats>();
 /** Metres of a slide, a hoist, a tow and a walk that count, height of a kite above the ground, seconds of a tug of war. */
@@ -191,16 +206,47 @@ const TOW = 20;
 const WALK = 10;
 const KITE = 4;
 const TUG = 3;
+/** Metres along a cable, up on its own pulley, and up while something heavier goes down. */
+const CABLE = 10;
+const HALF = 2;
+const RISE = 2.5;
 
 /** Notices what is done with ropes. Runs every sixth tick. */
 export function stepRoping(g: Game, dt: number): void {
   const w = g.world;
   for (const r of w.ropes.values()) {
     let f = feats.get(r);
-    if (!f) feats.set(r, (f = { slide: new Map(), tug: 0 }));
+    if (!f) feats.set(r, (f = { slide: new Map(), tug: 0, feet: new Map() }));
     slides(g, r, f);
     pulls(g, r, f, dt);
     for (const e of [r.a, r.b]) if (e) loads(g, r, f, e);
+    if (r.via?.length) geared(g, r, f);
+  }
+}
+/** What only pulleys can do. */
+function geared(g: Game, r: Rope, f: Feats): void {
+  const w = g.world;
+  const ends = [r.a, r.b].map((e) => e && endAt(w, e));
+  const line = ends.every((e) => e && fast(e)) && ![r.a, r.b].some((e) => e && kindAt(w, e) === 'winch');
+  for (const v of r.via!) {
+    const m = w.machines.get(v.c);
+    if (!m || m.anchored) continue;
+    const at = m.posOf(m.byId.get(v.id)!);
+    f.car ??= { ...at };
+    if (line && Math.hypot(at.x - f.car.x, at.z - f.car.z) > CABLE) g.discover('cable');
+    f.sunk = Math.min(f.sunk ?? at.y, at.y);
+    if (!line && at.y - f.sunk > HALF && r.pull > TAUT && r.pull < m.bodyOf(m.byId.get(v.id)!).mass() * 9.81 * 0.75) g.discover('half');
+  }
+  for (const [k, e] of [r.a, r.b].entries()) {
+    const load = ends[k];
+    if (!e || !load?.body?.isDynamic() || e.k === 'bean') continue;
+    for (const id of [...r.hands.keys(), ...[r.a, r.b].flatMap((o) => (o?.k === 'bean' ? [o.id] : []))]) {
+      const p = w.players.get(id);
+      const y = p?.body.translation().y ?? 0;
+      const was = f.feet.get(id);
+      if (p?.grounded || !was) f.feet.set(id, [y, load.p.y]);
+      else if (y - was[0] > RISE && was[1] - load.p.y > RISE * 0.6) g.discover('weight');
+    }
   }
 }
 function slides(g: Game, r: Rope, f: Feats): void {
@@ -256,19 +302,27 @@ export interface RopeSave {
   len: number;
   a: End;
   b?: End;
+  via?: { c: number; id: number }[];
 }
-const lasts = (e?: End): boolean => e?.k === 'part' || e?.k === 'still';
+const lasts = (e?: End): e is End => e?.k === 'part' || e?.k === 'still';
 export function saveRopes(w: World): RopeSave[] {
   return [...w.ropes.values()].flatMap((r) => {
-    const [a, b] = [r.a, r.b].filter(lasts);
-    return a ? [{ len: r.len, a, b }] : [];
+    const via = (r.via ?? []).map(({ c, id }) => ({ c, id }));
+    const [a, b] = lasts(r.a) ? [r.a, lasts(r.b) ? r.b : undefined] : [lasts(r.b) ? r.b : undefined, undefined];
+    if (a !== r.a) via.reverse();
+    return a ? [{ len: r.len, a, b, ...(via.length && { via }) }] : [];
   });
 }
 /** Machines get new numbers when a town is loaded; their parts keep theirs, and ropes find them by that. */
 export function loadRopes(w: World, list: readonly RopeSave[]): void {
   for (const s of list) {
-    const r: Rope = { id: w.id(), len: s.len, goal: s.len, a: s.a, b: s.b, hands: new Map(), pull: 0, load: 0, slip: 0 };
-    if (endAt(w, s.a)) w.ropes.set(r.id, r);
+    const r: Rope = { id: w.id(), len: s.len, goal: s.len, a: s.a, b: s.b, via: [], hands: new Map(), pull: 0, load: 0, slip: 0 };
+    if (!endAt(w, s.a)) continue;
+    for (const v of s.via ?? []) {
+      const at = endAt(w, { k: 'part', ...v, at: v3() });
+      if (at) r.via!.push({ ...v, s: Math.min(s.len, through(w, r, at)) });
+    }
+    w.ropes.set(r.id, r);
   }
   w.ropesAt++;
 }

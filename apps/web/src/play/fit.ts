@@ -18,7 +18,7 @@ const BESIDE = 2.6;
 const ARM = 4;
 const FLAT = [0, 1, 4, 5] as const;
 /** Parts that point away from the face they are put on. */
-export const OUT = new Set<PartKind>(['hinge', 'rotor', 'piston', 'clamp', 'drill', 'eye', 'lamp', 'lever', 'and', 'or', 'not', 'timer', 'pulse', 'memory', 'horn', 'lightsensor', 'thermo', 'altimeter']);
+export const OUT = new Set<PartKind>(['hinge', 'rotor', 'piston', 'clamp', 'pulley', 'drill', 'eye', 'lamp', 'lever', 'and', 'or', 'not', 'timer', 'pulse', 'memory', 'horn', 'lightsensor', 'thermo', 'altimeter']);
 /** Parts that belong on the side of a hull or below it. */
 const FLANK = new Set<PartKind>(['prop', 'rudder', 'fan', 'rocket']);
 
