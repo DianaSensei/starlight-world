@@ -626,13 +626,43 @@ def material():
     return m
 
 
+# Finest step of a corner's place, metres. Large models step by a 32767th of their size.
+GRAIN = .0001
+
+
+def octa(n):
+    """A direction as two numbers from -127 to 127: the ball unfolded onto a square."""
+    k = 1 / max(1e-6, sum(abs(c) for c in n))
+    x, y, z = (c * k for c in n)
+    if y < 0:
+        x, z = (1 - abs(z)) * (1 if x >= 0 else -1), (1 - abs(x)) * (1 if z >= 0 else -1)
+    return round(x * 127), round(z * 127)
+
+
 def pack(obs):
-    """Compact mesh file: JSON header, then per model Int16 positions, Int8 normals, Uint8 colour, Uint8 (rough, metal, glow, paint), Uint16 indices."""
+    """All models in one small file, read by apps/web/src/gfx/pack.ts.
+
+    Behind a JSON header the numbers lie sorted by what they mean, each as the step from the one before and with low and
+    high bytes apart: that way the final gzip finds five times as much to save as in plain vertices."""
+    import gzip
     import json
     import struct
+    import numpy as np
     head = []
-    body = bytearray()
+    planes = [[] for _ in range(19)]
     keys = list(SURF)
+
+    def steps(a):
+        return np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), np.int32))
+
+    def halves(first, a):
+        # Steps go round a circle of 65536, so that none is too long; small ones either way become small numbers.
+        a = ((a + 32768) & 65535) - 32768
+        z = (a << 1) ^ (a >> 31)
+        for c in range(a.shape[1]):
+            planes[first + 2 * c].append(z[:, c] & 255)
+            planes[first + 2 * c + 1].append(z[:, c] >> 8 & 255)
+
     for name, ob in obs.items():
         me = ob.data
         me.calc_loop_triangles()
@@ -642,7 +672,7 @@ def pack(obs):
         nor = me.corner_normals
         own = me.attributes['nrm'].data
         size = max(max(abs(c) for c in v.co) for v in me.vertices)
-        k = 32767 / size
+        step = max(size / 32767, GRAIN)
         seen = {}
         verts = []
         idx = []
@@ -653,32 +683,32 @@ def pack(obs):
                 v = me.vertices[me.loops[li].vertex_index].co
                 n = nor[li].vector
                 # Blender Z up -> game Y up.
-                pos = (round(v.x * k), round(v.z * k), round(-v.y * k))
-                nn = (round(n.x * 127), round(n.z * 127), round(-n.y * 127))
+                pos = (round(v.x / step), round(v.z / step), round(-v.y / step))
+                nn = (n.x, n.z, -n.y)
                 o = own[me.loops[li].vertex_index].vector
                 if o.length > .5:
-                    nn = (round(o.x * 127), round(o.y * 127), round(o.z * 127))
-                c = col[li].color
-                rgb = tuple(round(255 * min(1, max(0, x)) ** (1 / 2.2)) for x in c[:3])
-                key = (pos, nn, rgb, rough, metal, glow, paint)
+                    nn = (o.x, o.y, o.z)
+                rgb = tuple(round(255 * min(1, max(0, x)) ** (1 / 2.2)) for x in col[li].color[:3])
+                key = (*pos, *octa(nn), *(round(255 * x) for x in (rough, metal, glow, paint)), *rgb)
                 i = seen.get(key)
                 if i is None:
                     i = seen[key] = len(verts)
                     verts.append(key)
                 idx.append(i)
         assert len(verts) < 65536, name
-        head.append({'n': name, 's': size, 'v': len(verts), 'i': len(idx), 'o': len(body)})
-        for v in verts:
-            body += struct.pack('<3h', *v[0])
-        for v in verts:
-            body += struct.pack('<3b', *v[1])
-        for v in verts:
-            body += struct.pack('<3B', *v[2])
-        for v in verts:
-            body += struct.pack('<4B', *(round(255 * x) for x in v[3:7]))
-        while len(body) % 2:
-            body += b'\0'
-        body += struct.pack('<%dH' % len(idx), *idx)
+        a = np.array(verts, np.int32)
+        i = np.array(idx, np.int32)
+        halves(0, steps(a[:, :3]))
+        turn = steps(a[:, 3:5])
+        # Surfaces and colours repeat, so each model has a table of them.
+        table, which = np.unique(a[:, 5:], axis=0, return_inverse=True)
+        halves(8, steps(which.reshape(-1, 1).astype(np.int32)))
+        fade = steps(table)
+        # Corners are numbered in the order they are met: 0 is a new one, n the one met n places ago.
+        back = np.maximum.accumulate(np.concatenate([[-1], i[:-1]])) + 1 - i
+        for k, plane in ((6, turn[:, 0]), (7, turn[:, 1]), (10, back & 255), (11, back >> 8), *((12 + c, fade[:, c]) for c in range(7))):
+            planes[k].append(plane & 255)
+        head.append({'n': name, 's': round(size, 5), 'q': step, 'v': len(verts), 'i': len(idx), 'c': len(table)})
     h = json.dumps(head, separators=(',', ':')).encode()
-    h += b' ' * (-len(h) % 4)
-    return struct.pack('<I', len(h)) + h + bytes(body), sum(x['v'] for x in head)
+    body = b''.join(np.concatenate(p).astype(np.uint8).tobytes() for p in planes)
+    return gzip.compress(struct.pack('<I', len(h)) + h + body, 9, mtime=0), sum(x['v'] for x in head)
