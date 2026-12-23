@@ -626,7 +626,9 @@ export class App {
     const f = playing ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) || k.stick.y : 0;
     const r = playing ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) || k.stick.x : 0;
     const l = Math.max(1, Math.hypot(f, r));
-    const { yaw, pitch } = this.eye;
+    const { pitch } = this.eye;
+    // With the camera turned round, forward is still where the bean was going, not where the lens looks.
+    const yaw = this.eye.yaw + (this.lens.self ? Math.PI : 0);
     const jump = playing && k.held('Space');
     this.link.send({ t: 'input', input: {
       mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96, slow: playing && (this.roped ? k.held('KeyT') : this.hands.tool.t !== 'none' && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part'))), roll: playing && this.hands.tool.t === 'none' && k.held('KeyC'),
