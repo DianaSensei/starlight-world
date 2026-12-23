@@ -130,12 +130,16 @@ export class Sky {
     this.light.intensity = s.power * (0.15 + 0.85 * dim);
     this.light.diffuse.set(l.sun[0], l.sun[1], l.sun[2]);
     const e = ember * night;
-    this.hemi.diffuse.set(l.mid[0] * 0.6 + l.top[0] * 0.7 + 0.035 + e * 0.2, l.mid[1] * 0.6 + l.top[1] * 0.7 + 0.045 + e * 0.1, l.mid[2] * 0.6 + l.top[2] * 0.7 + 0.06 + e * 0.07);
+    // Around sunset the whole sky lights the ground, not its deep blue alone: under a violet or crimson sky grass would turn black.
+    const eve = Math.max(0, 1 - Math.abs(hour - 18) / 1.3) * (1 - gloom);
+    this.hemi.diffuse.set(l.mid[0] * 0.6 + l.top[0] * 0.7 + 0.035 + e * 0.34, l.mid[1] * 0.6 + l.top[1] * 0.7 + 0.045 + e * 0.17, l.mid[2] * 0.6 + l.top[2] * 0.7 + 0.06 + e * 0.12);
     // Over snow the light of the sky is thrown to and fro until most of its blue is gone.
     const pale = 0.5 * w.cover * (1 - night);
     const amb = this.hemi.diffuse;
     const lum = amb.r * 0.3 + amb.g * 0.6 + amb.b * 0.1;
+    const warm = 0.62 * eve;
     amb.set(amb.r + (lum - amb.r) * pale, amb.g + (lum - amb.g) * pale, amb.b + (lum - amb.b) * pale);
+    amb.set(amb.r + (lum * 1.5 - amb.r) * warm, amb.g + (lum * 1.55 - amb.g) * warm, amb.b + (lum * 1.35 - amb.b) * warm);
     const up = w.cover * 0.2;
     this.hemi.groundColor.set(l.low[0] * (0.17 + up) + 0.012, l.low[1] * (0.17 + up) + 0.018, l.low[2] * (0.13 + up) + 0.02);
     this.hemi.intensity = (0.55 * l.sky + night * 0.55) * (1 + 0.35 * gloom) + w.flash * 1.6;
