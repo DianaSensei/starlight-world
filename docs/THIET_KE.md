@@ -39,6 +39,7 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 - **Không khí thật**: gió đẩy đèn; gió gặp sườn đồi bị hắt lên; máy sưởi, máy phát và miệng núi lửa tạo cột khí nóng; quạt và tên lửa thổi ngược với hướng đẩy, nên quạt gắn úp xuống thành thang máy gió. Luật nằm ở `packages/sim/src/air.ts`.
 - **Đẩy quả tròn**: sườn dưa hấu hay quả tuyết là thứ để đẩy, không phải bậc thềm. Trước đây mặt bóng đang quay hất đậu lên cao mấy mét.
 - **Bơi và trèo**: bơi về phía cầu cảng, sàn thuyền hay bè cao không quá 1,2 m trên mặt nước là đậu tự nhấc mình lên. Vách đá thì không trèo được. Giữ phím đi chậm thì vẫn bơi luồn bên dưới.
+- **Bãi lên bờ**: chín bãi cát nhỏ cắt vào bờ đá quanh các đảo (`COVES`) và hai lối dốc ở mỗi bờ kênh (`SLIPS`), rộng đủ ba đậu đi ngang hoặc một xe thồ. Trước đây hơn nửa bờ biển là vách, rơi xuống là kẹt. Giờ không chỗ nào quanh đảo cách lối lên quá 78 m.
 - **Bến thuyền**: ba bến (Chợ Đêm, Làng Chài, Đảo Lửa) có cầu cảng gỗ cao 1 m (`t_dock`), nước sâu ngay cạnh mép. Đứng trên cầu ráp thuyền thẳng xuống nước rồi chuyền hàng qua.
 - **Đốm lửa**: 70 đốm rải khắp quần đảo, trên mái nhà, giữa biển, dọc đường lăn, trên cột khí núi lửa, trên Đảo Mây, 10 đốm dưới đáy biển. Mỗi đốm 5 Xu. Cứ 10 đốm thì đèn lồng cả phố lên một cấp: rơi chậm hơn 7%, bay nhanh hơn 4,5%, thưởng 80 Xu.
 

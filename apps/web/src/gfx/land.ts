@@ -3,7 +3,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { coldness, CRAGS, fireness, MAP, MAP_D, MAP_W, noise2, PADS, qYaw, qAxis, qMul, roadX, SKY, Terrain, v3, type Quat, type Vec } from '@starlight/sim';
+import { coldness, CRAGS, fireness, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, roadX, SKY, Terrain, v3, type Quat, type Vec } from '@starlight/sim';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
 
@@ -101,6 +101,7 @@ export const isFree = (avoid: (x: number, z: number) => boolean) => (x: number, 
   (PADS.every((p) => Math.hypot(x - p.x, z - p.z) > p.r - (p.id === 'market' ? 0 : 2) + m) || (m === 0 && yardLawn(x, z))) &&
   !(Math.abs(x - roadX(z)) < 2.8 + m && z > -62 && z < 15) &&
   !(Math.abs(z - 40) < 2.6 + m && x > -56 && x < -8) &&
+  !onCove(x, z, m) &&
   !avoid(x, z);
 
 /** From here on flowers are drawn with a lighter model, metres. */

@@ -79,6 +79,9 @@ function reefHeight(h: number, x: number, z: number): number {
   return h;
 }
 
+/** Where the banks of the canal come down to the water. */
+export const SLIPS = [30, 51.5] as const;
+
 /** Shallow enough for foundation piles to carry a bridge deck. */
 const CANAL_BED = -3.2;
 
@@ -108,6 +111,44 @@ function harbourHeight(h: number, x: number, z: number): number {
       const shelf = lerp(QUAY_H, b.top, clamp((-out - 6) / b.ramp, 0, 1));
       h = lerp(h, shelf, smoothstep(7, 6, Math.abs(c)));
     } else h = lerp(h, Math.min(h, CANAL_BED), c < 0 ? smoothstep(7, 6, -c) : smoothstep(14, 6, c));
+  }
+  return h;
+}
+
+/** A little beach in the rocky coast: a sandy ramp out of the water for whoever fell in, wide enough for a cart. */
+export interface Cove {
+  /** Where the sand meets the water. */
+  x: number;
+  z: number;
+  /** Way out to sea. */
+  out: { x: number; z: number };
+  /** Height of the land behind it. */
+  top: number;
+}
+export const COVE_W = 5;
+const COVE_RISE = 0.36;
+export const COVES: readonly Cove[] = ([[-80, 1, 258, 3], [-89, 79, 114, 3], [46, 4, 315, 3], [59, -21, 33, 5], [-7, -13, 135, 5], [-130, -64, 129, 4], [-83, -132, 300, 4], [159, -42, 48, 5], [98, -109, 228, 5]] as const).map(([x, z, deg, top]) => ({ x, z, out: { x: Math.cos((deg * Math.PI) / 180), z: Math.sin((deg * Math.PI) / 180) }, top }));
+/** Where a point lies from a cove: metres out to sea, and to the side. */
+export const inCove = (c: Cove, x: number, z: number): [out: number, side: number] => [(x - c.x) * c.out.x + (z - c.z) * c.out.z, (z - c.z) * c.out.x - (x - c.x) * c.out.z];
+/** Is this on the ramp of a cove, or within a margin of it? */
+export const onCove = (x: number, z: number, m = 0): boolean =>
+  COVES.some((c) => {
+    if (Math.abs(x - c.x) > 24 || Math.abs(z - c.z) > 24) return false;
+    const [out, side] = inCove(c, x, z);
+    return Math.abs(side) < COVE_W + m && out > -c.top / COVE_RISE - m && out < 13 + m;
+  });
+function coveHeight(h: number, x: number, z: number): number {
+  for (const c of COVES) {
+    if (Math.abs(x - c.x) > 24 || Math.abs(z - c.z) > 24) continue;
+    const [out, side] = inCove(c, x, z);
+    if (out > 17 || Math.abs(side) > 13) continue;
+    // Not quite straight at the sides, and wider at the water than at the top.
+    const wide = COVE_W + 1.3 * noise2(x * 0.21, z * 0.21, 31) + clamp(out * 0.12, -0.9, 1.2);
+    const k = smoothstep(wide + 3.4, wide, Math.abs(side)) * smoothstep(17, 11, out);
+    if (k <= 0) continue;
+    const ramp = 0.1 - out * COVE_RISE;
+    // Cut into the land behind, laid on the bed in front.
+    h = lerp(h, out < -2 ? Math.min(h, ramp) : out > 6 ? Math.max(h, ramp) : ramp, k);
   }
   return h;
 }
@@ -150,10 +191,11 @@ export function rawHeight(x: number, z: number): number {
     h = lerp(h, 3, banks);
     h = lerp(h, Math.min(h, CANAL_BED), c);
     // Slipways on both banks, so a bean that fell in can walk out.
-    const slip = smoothstep(2.6, 1.3, Math.abs(z - 28.5));
+    const slip = Math.max(...SLIPS.map((s) => smoothstep(4, 2.5, Math.abs(z - s))));
     const out = Math.abs(x + 30) - 2.5;
     if (slip > 0 && out > 0 && out < 8) h = lerp(h, Math.min(h, lerp(-0.9, 3, clamp(out / 6.5, 0, 1))), slip);
   }
+  h = coveHeight(h, x, z);
   for (const p of PADS) {
     const d = Math.hypot(x - p.x, z - p.z);
     const t = smoothstep(p.r + (p.id === 'hill' ? 3 : 6), p.r, d);
