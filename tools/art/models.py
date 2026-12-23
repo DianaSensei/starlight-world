@@ -856,6 +856,32 @@ def c_eggs(s):
 
 
 @model
+def c_snow(s):
+    """A ball of snow, one metre in radius: the game draws it at any size."""
+    s.ball((0, 0, 0), .985, 'snow', (1, .985, 1), 26)
+    rnd = random.Random(4)
+    for _ in range(15):
+        a, h = rnd.uniform(0, 2 * PI), rnd.uniform(-.9, .9)
+        c = math.sqrt(1 - h * h)
+        s.ball((math.cos(a) * c * .74, h * .74, math.sin(a) * c * .74), rnd.uniform(.27, .33), 'snow', seg=10)
+
+
+@model
+def c_snowface(s):
+    """What turns the upper of two balls into a snow bean: eyes of coal, a chilli for a nose, a scarf and a cone hat."""
+    for x in (-.32, .32):
+        s.ball((x, .2, .93), .11, 'x_coal', (1, 1.3, .55), 12)
+    s.cyl((0, -.02, 1.2), .1, .6, 'foam', 'z', 12, .005, .085)
+    for i in range(5):
+        a = -.6 + i * .3
+        s.ball((math.sin(a) * .62, -.3 - math.cos(a) * .14, .92 - abs(a) * .28), .05, 'x_coal', seg=8)
+    s.torus((0, -.72, 0), .8, .15, 'cloth', 'y', 26, 8)
+    s.box((.46, -1.02, .82), (.3, .62, .1), 'cloth', .03, (-.12, .4, .1))
+    s.lathe((0, .5, 0), [(1.02, 0), (.52, .44), (0, .86)], 'bamboo', 26, .02)
+    s.torus((0, .5, 0), 1.0, .035, 'bamboo2', 'y', 28, 6)
+
+
+@model
 def c_melon(s):
     s.ball((0, 0, 0), .22, 'melon', (1, .96, 1), 22)
     for i in range(8):

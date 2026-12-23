@@ -9,6 +9,8 @@ export type WorldEvent =
   | { t: 'jump' | 'land' | 'flame'; at: Vec; who: number }
   | { t: 'bounce' | 'hit' | 'smash' | 'splash' | 'steam'; at: Vec; k?: number }
   | { t: 'puff'; at: Vec; hot: boolean }
+  /** Snow is pressed (small `k`) or flies apart (1). */
+  | { t: 'snow'; at: Vec; k: number }
   | { t: 'cry'; at: Vec; kind: CritterKind; mad: boolean }
   | { t: 'star'; at: Vec; landed: boolean }
   | { t: 'ring'; at: Vec; who: number; k: number }

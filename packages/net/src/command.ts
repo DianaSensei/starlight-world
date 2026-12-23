@@ -55,6 +55,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   stand: {},
   mine: { node: id },
   scoop: {},
+  snow: {},
   buy: { mat, n: whole(1, 999) },
   shop: { goods: goods(999) },
   sell: { mat, n: whole(1, 999) },

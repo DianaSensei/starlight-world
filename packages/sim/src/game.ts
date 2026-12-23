@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { freeHold } from './bed';
 import type { Blueprint } from './blueprint';
-import { cargoDef } from './cargo';
+import { cargoDef, weightOf } from './cargo';
 import { putAt, throwDir, throwSpeed } from './carry';
 import type { Construct, Part } from './construct';
 import { smear, stepCoats, type Coat } from './coat';
@@ -31,6 +31,7 @@ import { stepBlow } from './air';
 import { CRAGS, cragAt, cragR } from './crags';
 import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
 import { stepRaces, type Best, type Run } from './races';
+import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepStar, type Star } from './star';
 import { loadGame, saveGame, type SaveData } from './save';
 import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
@@ -60,6 +61,8 @@ export type Command =
   | { c: 'stand' }
   | { c: 'mine'; node: number }
   | { c: 'scoop' }
+  /** Presses a ball out of the snow underfoot. */
+  | { c: 'snow' }
   | { c: 'buy'; mat: MatId; n: number }
   /** Several materials at once: what a plan or a row still needs. */
   | { c: 'shop'; goods: Bag }
@@ -158,6 +161,8 @@ export class Game {
   /** Day of the calendar, set by whoever runs the game, and what was done with its briefs. */
   today: Today = { day: 0, best: {} };
   star?: Star;
+  /** Snowballs, by their number among the goods. */
+  readonly snow = new Map<number, Ball>();
   /** Last night a star fell in. */
   starNight = -1;
   hats: string[] = [];
@@ -323,7 +328,7 @@ export class Game {
         if (it.broken) return 'Món này vỡ rồi. Mở sổ đơn (J) để gọi hàng mới.';
         if (!this.near(pl, w.itemPos(it.id), 4)) return 'Xa quá, lại gần hơn.';
         if (this.active.some((a) => a.def.brief?.rule === 'hands' && a.items.includes(it.id))) return `Đề này cấm ôm. ${RULES.hands.text}`;
-        const kg = cargoDef(it.kind).kg;
+        const kg = Math.round(weightOf(it));
         if (kg > liftLimit(pl)) return `${cargoDef(it.kind).name} nặng ${kg} kg, đậu chỉ ôm được ${liftLimit(pl)} kg. Dùng tay kẹp, đẩy${kg <= 48 ? ', hoặc ăn cơm nắm' : ''}.`;
         if (it.held && it.held !== pl.id) return 'Bạn khác đang ôm món này.';
         if (it.fixed) w.unfix(it.id);
@@ -349,7 +354,7 @@ export class Game {
         if (pl.lift) return putDown(w, pl, true);
         const body = pl.carry ? w.itemBody(pl.carry) : undefined;
         if (!body) return;
-        const f = scale(throwDir(pl.input.yaw, pl.input.pitch), throwSpeed(body.mass()));
+        const f = scale(throwDir(pl.input.yaw, pl.input.pitch), throwSpeed(body.mass(), w.items.get(pl.carry)?.kind));
         w.emit({ t: 'drop', at: body.translation() });
         w.letGo(pl);
         const v = pl.body.linvel();
@@ -368,6 +373,10 @@ export class Game {
         this.give({ [n.mat]: 2 });
         return;
       }
+      case 'snow':
+        if (w.time - (this.mined.get(pl.id) ?? -9) < 0.32) return;
+        this.mined.set(pl.id, w.time);
+        return scoopSnow(this, pl);
       case 'scoop':
         if (w.time - (this.mined.get(pl.id) ?? -9) < 0.32) return;
         if (pl.body.translation().y > 1.6 || w.terrain.at(pl.body.translation().x, pl.body.translation().z) > 1.2) return 'Đứng sát mép nước mới múc được nước biển.';
@@ -595,6 +604,7 @@ export class Game {
     this.world.step();
     stepAfloat(this.world, DT);
     stepBlow(this.world, DT, (id, from) => blownAt(this, id, from));
+    if (this.world.tick % 2 === 1) stepSnow(this, DT * 2);
     if (this.world.events.length) hear(this);
     if (this.world.tick % 3 === 2) stepCritters(this);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);

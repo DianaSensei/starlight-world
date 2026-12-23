@@ -194,6 +194,7 @@ export function helpPanel(h: PanelHost): HTMLElement {
     'Máy bay cần lực đẩy lớn hơn trọng lượng. Mỗi quạt đẩy 125 N, tức nâng khoảng 12,7 kg.',
     'Mỗi ngày trong phố là một mùa: xuân, hạ, thu, đông. Mùa và thời tiết sắp tới hiện cạnh đồng hồ. Ngồi ghế đá để chờ qua sáng, đêm hay mùa sau.',
     'Mưa làm đường trơn, che nắng của pin mặt trời và rửa trôi xà phòng, hồ dán ở chỗ không có mái. Tuyết và băng còn trơn hơn. Bão tuyết lạnh thấu xương, đứng dưới mái thì đỡ, kể cả mái bạn tự xây.',
+    `Mùa đông nhìn xuống tuyết rồi ${h.touch ? 'chạm Nắm tuyết' : 'bấm E để nắm một quả'}. Lăn trên tuyết thì nó to dần, đặt quả nhỏ lên quả to thì thành đậu tuyết, ném trúng món nóng thì món đó nguội hẳn. Bỏ vào thùng giữ nhiệt thì nó giữ thùng ở 0 °C cho tới khi tan hết.`,
     'Sét đánh vào khối kim loại cao nhất quanh đó. Dựng một cột sắt cao nối với pin thì mỗi tia sét nạp thêm điện.',
     'Đảo Băng làm đậu cóng, Đảo Lửa làm đậu lả đi. Ăn uống đúng món thì chịu được.',
     `Xà phòng làm mặt linh kiện trơn tuột, hồ dán làm nó dính. Mở túi${h.touch ? '' : ' (Tab)'}, bấm Bôi. Nước biển rửa trôi cả hai.`,

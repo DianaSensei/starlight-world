@@ -18,6 +18,7 @@ import { below, type Below } from './pilot';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
 import { Eye } from './camera';
+import { snowy } from './carry';
 import { Hands } from './hands';
 import { Keys } from './keys';
 import { NetLink, SoloLink, type Link } from './link';
@@ -427,7 +428,10 @@ export class App {
         this.link.save();
         window.open(ARCADE, '_blank', 'noopener');
       }
+      return;
     }
+    // Nothing else to use: in the snow the hands take snow.
+    if ((!hit || hit.t === 'ground') && snowy(this.mirror, this.terrain, me.track.p)) this.cmd({ c: 'snow' });
   }
 
   // --------------------------------------------------------------- frame

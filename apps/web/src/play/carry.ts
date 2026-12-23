@@ -1,5 +1,5 @@
 import type { ItemView, Mirror } from '@starlight/net';
-import { bedSlot, cargoDef, LOB, LOB_FRIEND, norm, PUT_REACH, qYaw, sub, throwDir, throwSpeed, v3, ZONES, type CargoKind, type Quat, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import { bedSlot, LOB, LOB_FRIEND, norm, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Quat, type Spot, type Terrain, type Vec } from '@starlight/sim';
 import { pick, type Hit } from './pick';
 
 /** Where goods in hand come to rest when set down now. */
@@ -16,6 +16,9 @@ export interface Landing {
 }
 const DOWN = v3(0, -1, 0);
 
+/** Snow to press a ball from lies underfoot. */
+export const snowy = (m: Mirror, t: Terrain, me: Vec): boolean => me.y - t.at(me.x, me.z) < 1.3 && snowAt(m.sky, t, me.x, me.z) >= 0.3;
+
 /** Ring these goods have to be brought to. */
 export function ringOf(m: Mirror, item: number): Spot | undefined {
   const o = m.town?.orders.find((x) => x.items.includes(item));
@@ -27,7 +30,7 @@ function under(m: Mirror, terrain: Terrain, x: number, z: number, top: number, s
   const h = pick(m, terrain, [], v3(x, top, z), DOWN, { max: 3.8, items: true, things: true, water: true, skipItem: skip });
   if (!h) return null;
   const on = h.t === 'item' ? m.items.get(h.id) : undefined;
-  return on ? { y: on.track.p.y + cargoDef(on.kind as CargoKind).r, on } : { y: h.at.y };
+  return on ? { y: on.track.p.y + sizeOf(on), on } : { y: h.at.y };
 }
 
 /** Room on the bed of the vehicle somebody points at, or at whose load they point. */
@@ -36,13 +39,13 @@ function onBed(m: Mirror, terrain: Terrain, me: Vec, hit: Hit, it: ItemView, r: 
   if (h?.t !== 'part' || h.con.anchored) return null;
   const pose = h.con.bodies.get(h.part.g);
   if (!pose) return null;
-  const goods = [...m.items.entries()].filter(([id]) => id !== it.id).map(([, i]) => ({ p: i.track.p, r: cargoDef(i.kind as CargoKind).r }));
+  const goods = [...m.items.entries()].filter(([id]) => id !== it.id).map(([, i]) => ({ p: i.track.p, r: sizeOf(i) }));
   const s = bedSlot(h.con.parts, h.part.g, pose, goods, hit.at, me, r);
   return s && { at: s.at, foot: v3(s.foot.x, s.foot.y + 0.02, s.foot.z), q: qYaw(s.yaw), r, yaw: s.yaw, home: false };
 }
 
 export function landing(m: Mirror, terrain: Terrain, me: Vec, yaw: number, hit: Hit | null, it: ItemView): Landing | null {
-  const r = cargoDef(it.kind as CargoKind).r;
+  const r = sizeOf(it);
   const bed = hit && onBed(m, terrain, me, hit, it, r);
   if (bed) return bed;
   let x = hit ? hit.at.x - me.x : Math.sin(yaw) * 1.1;
@@ -87,7 +90,7 @@ export function landing(m: Mirror, terrain: Terrain, me: Vec, yaw: number, hit: 
 export function flight(m: Mirror, terrain: Terrain, from: Vec, own: Vec, yaw: number, pitch: number, what: ItemView | 'friend', strong: boolean): Vec[] {
   const friend = what === 'friend';
   const d = throwDir(yaw, pitch, friend ? LOB_FRIEND : LOB);
-  const s = friend ? (strong ? 13 : 9) : throwSpeed(cargoDef(what.kind as CargoKind).kg);
+  const s = friend ? (strong ? 13 : 9) : throwSpeed(weightOf(what), what.kind);
   let v = v3(own.x + d.x * s, d.y * s, own.z + d.z * s);
   let p = { ...from };
   const out = [p];

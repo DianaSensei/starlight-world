@@ -2,7 +2,7 @@ import type { Coat } from './coat';
 import { eat, FOODS } from './food';
 import type { Game } from './game';
 import { CELL, DIRS } from './grid';
-import { cargoDef } from './cargo';
+import { weightOf } from './cargo';
 import { add, addScaled, scale, v3, type Vec } from './math';
 import { throwDir } from './carry';
 import { MATS, type MatId } from './materials';
@@ -18,7 +18,7 @@ export const BEAN_COAT = 25;
 export function burden(w: World, p: Player, depth = 0): number {
   const it = p.carry ? w.items.get(p.carry) : undefined;
   const up = p.lift && depth < 8 ? w.players.get(p.lift) : undefined;
-  return (it ? cargoDef(it.kind).kg : 0) + (up ? PLAYER_KG + burden(w, up, depth + 1) : 0);
+  return (it ? weightOf(it) : 0) + (up ? PLAYER_KG + burden(w, up, depth + 1) : 0);
 }
 function hold(w: World, b: Player, by: Grip): void {
   w.standUp(b);

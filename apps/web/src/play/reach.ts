@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, BED_REACH, BUILDINGS, cargoDef, CELL, clamp, dot, isBed, isCritter, len, norm, partDef, PEOPLE, qConj, rotate, sub, v3, type Building, type CargoKind, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, BED_REACH, BUILDINGS, CELL, clamp, dot, isBed, isCritter, len, norm, partDef, PEOPLE, qConj, rotate, sizeOf, sub, v3, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { groupBounds, pick, type Hit } from './pick';
 
@@ -155,8 +155,8 @@ export class Reach {
     const close = (x: number, z: number, r: number): boolean => Math.abs(x - me.x) < r && Math.abs(z - me.z) < r;
     for (const i of m.items.values()) {
       const { p } = i.track;
-      if (i.boxed || i.id === skip || !close(p.x, p.z, 3)) continue;
-      offer({ t: 'item', d: len(sub(p, me)), at: { ...p }, id: i.id }, p, isCritter(i.kind) ? 0.3 : cargoDef(i.kind as CargoKind).r);
+      if (i.boxed || i.id === skip || !close(p.x, p.z, 3) || m.taken(i.id)) continue;
+      offer({ t: 'item', d: len(sub(p, me)), at: { ...p }, id: i.id }, p, isCritter(i.kind) ? 0.3 : sizeOf(i));
     }
     for (const n of this.nodes()) {
       if (!close(n.x, n.z, 3.2) || this.empty(n)) continue;
