@@ -1,14 +1,16 @@
 import type { ConView, ItemView, Mirror } from '@starlight/net';
 import {
-  freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, weightOf,
+  beansToLift, freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, weightOf,
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
+import { aboutMachine } from './about';
 import { flight, landing, snowy, type Landing } from './carry';
 import { beside, fit, OUT, seek } from './fit';
+import { hauling } from './haul';
 import { parked, pick, taken, type Hit } from './pick';
 import { pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { markOf, Reach } from './reach';
@@ -158,6 +160,7 @@ export class Hands {
       return;
     }
     if (this.pull) return this.aimPull(this.pull);
+    if ((this.tip = hauling(m, you))) return void (this.cmd = { c: 'drop' });
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
     const how = { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined };
     this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, how);
@@ -646,10 +649,13 @@ export class Hands {
       }
       const kg = Math.round(weightOf(it));
       const heavy = kg > (this.strong ? LIFT_STRONG : LIFT_LIMIT);
-      const keys: [string, string][] = heavy ? [] : [['E', 'Ôm']];
+      const keys: [string, string][] = [['E', heavy ? 'Khiêng chung' : 'Ôm']];
       const lines = [`${kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
       if (it.load) keys.push(['G', 'Mở thùng, cất vào túi']);
-      this.tip = { title: it.broken ? `${d.name} (hỏng)` : it.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}, ${it.load.n} phần` : d.name, lines, keys, bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : !heavy ? undefined : it.kind === 'snow' ? 'To quá, ôm không nổi. Đi vào nó mà đẩy' : 'Tay không ôm nổi. Sàn mà trơn như xà phòng thì đẩy được' };
+      const tip: Tip = { title: it.broken ? `${d.name} (hỏng)` : it.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}, ${it.load.n} phần` : d.name, lines, keys, bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : undefined };
+      if (heavy) tip.warn = `Cần ${beansToLift(kg)} đậu cùng khiêng. ${it.kind === 'snow' ? 'Không thì đi vào nó mà đẩy' : 'Không thì dùng tay kẹp, hoặc bôi xà phòng lên sàn mà đẩy'}`;
+      this.tip = tip;
+      if (heavy) return void (this.cmd = { c: 'haul', item: hit.id });
       this.cmd = { c: 'grab', item: hit.id };
     } else if (hit.t === 'node') {
       const left = m.nodeLow.get(hit.node.id) ?? 24;
@@ -669,61 +675,7 @@ export class Hands {
         this.tip = { title: 'Tuyết', lines: ['Lăn cho to dần, hoặc ném nhau.'], keys: [['E', 'Nắm tuyết']] };
         this.cmd = { c: 'snow' };
       }
-    } else this.aimMachine(hit.con, hit.part);
-  }
-
-  private aimMachine(c: ConView, p: Part): void {
-    const d = partDef(p.kind);
-    const locked = this.m.locked(c);
-    const lines: string[] = [];
-    const keys: [string, string][] = [];
-    const use = (label: string): void => {
-      keys.push(['E', label]);
-      this.cmd = { c: 'use', con: c.id, part: p.id };
-    };
-    if (p.kind === 'seat') use('Ngồi lái');
-    else if (p.kind === 'lever') use(p.on ? 'Tắt' : 'Bật');
-    else if (p.kind === 'memory') use('Đổi trạng thái');
-    else if (p.kind === 'clamp') use(p.on === false ? 'Bật kẹp' : 'Nhả kẹp');
-    else if (p.kind === 'generator') {
-      lines.push(`Còn ${Math.round(p.wh ?? 0)} Wh nhiên liệu`);
-      use('Nạp 1 than củi');
-    } else if (p.kind === 'icebox') {
-      const inside = [...this.m.items.values()].find((i) => i.boxed && Math.hypot(i.track.p.x - partPose(c, p).p.x, i.track.p.y - partPose(c, p).p.y, i.track.p.z - partPose(c, p).p.z) < 0.6);
-      lines.push(inside ? `${cargoDef(inside.kind as CargoKind).name}, ${inside.temp.toFixed(0)} °C` : 'Trống');
-      if (inside) use('Lấy hàng ra');
-      keys.push(['1', 'Bỏ gói tự nóng'], ['2', 'Bỏ gói siêu lạnh']);
-    } else if (p.kind === 'furnace') keys.push(['E', 'Trộn nguyên liệu']);
-    else if (p.kind === 'stove') keys.push(['E', 'Nấu ăn']);
-    else if (p.kind === 'stall') {
-      const inside = Object.keys(p.stock ?? {}) as MatId[];
-      lines.push(inside.length ? inside.map((k) => `${MATS[k].name} ${p.stock![k]}`).join(', ') : 'Chưa bày gì');
-      if (p.earned) lines.push(`Đã thu ${p.earned} Xu`);
-      keys.push(['E', 'Xem quầy']);
-    }
-    else if ((p.kind === 'rocket' || p.kind === 'firework') && p.used) use('Nạp lại');
-    else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
-    // Any other part of a vehicle leads to its seat, which is often boxed in by batteries and fans.
-    if (!this.cmd && p.kind !== 'furnace' && p.kind !== 'stove' && p.kind !== 'stall' && !c.anchored) {
-      const seat = c.parts.find((q) => q.kind === 'seat');
-      if (seat) {
-        keys.push(['E', 'Lên ghế lái']);
-        this.cmd = { c: 'use', con: c.id, part: seat.id };
-      }
-    }
-    if (d.cfg && !locked) {
-      const i = (d.cfg.values as readonly number[]).indexOf(p.cfg);
-      keys.push(['G', `${d.cfg.label}: ${d.cfg.names?.[i] ?? p.cfg}`]);
-    }
-    if (d.output && p.kind !== 'seat') lines.push(Math.abs(c.effort.get(p.id) ?? 0) > 0.02 || p.on ? 'Đang phát tín hiệu' : 'Chưa có tín hiệu');
-    if (d.use && !partDef(p.kind).output && c.live && c.served < 0.95 && c.demand > 1) lines.push(`Thiếu điện: cần ${c.demand} W, có ${Math.round(c.demand * c.served)} W`);
-    if (c.anchored) {
-      const s = c.stress.get(p.id);
-      if (this.stressOn === c.id && s !== undefined) lines.push(`Mối nối đang chịu ${Math.round(s * 100)}% sức bền`);
-      keys.push(['T', this.stressOn === c.id ? 'Tắt soi lực' : 'Soi lực']);
-    } else if (!locked) keys.push(['F', c.live ? 'Giữ lại để sửa' : 'Thả cho chạy']);
-    if (locked) lines.push(`${locked}, chỉ dùng chứ không sửa được`);
-    this.tip = { title: d.name, lines, keys };
+    } else ({ tip: this.tip, cmd: this.cmd } = aboutMachine(m, hit.con, hit.part, this.stressOn));
   }
 
   // ------------------------------------------------------------- actions

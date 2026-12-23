@@ -7,6 +7,13 @@ import type { Landing } from '../play/carry';
 import type { Below } from '../play/pilot';
 import type { Batches } from './batches';
 
+/** A sign somebody put up: `left` is the share of its time still to go. */
+export interface Pinged {
+  at: Vec;
+  left: number;
+  paint: number;
+}
+
 /** Places over water have no floor all the way round. */
 const paved = (t: Terrain, x: number, y: number, z: number): boolean => Math.abs(t.ground(x, y + 0.6, z) - y) < 0.12;
 const PLANK = 0.8;
@@ -65,6 +72,25 @@ export function drawBelow(b: Batches, d: Below, eye: Vec, time: number): void {
   }
 }
 const RING = 20;
+
+/** What friends point at: rings running outwards on the spot and a thread of light above it, in the colour of whoever points. */
+export function drawPings(b: Batches, pings: readonly Pinged[], eye: Vec, time: number): void {
+  for (const { at, left, paint } of pings) {
+    const fade = Math.min(1, left * 5);
+    // About the same size on the screen, near or far.
+    const k = Math.max(1, len(sub(at, eye)) / 9);
+    for (const o of [0, 0.5]) {
+      const u = (time * 0.9 + o) % 1;
+      const s = (0.18 + u * 0.75) * k;
+      b.get('fx_mark').add(v3(at.x, at.y + 0.05, at.z), QID, s, 0.35 * k, s, paint, 2.6 * (1 - u) * fade);
+    }
+    for (let i = 0; i < 16; i++) {
+      const u = (i / 16 + time * 0.22) % 1;
+      const s = 0.075 * k * (1 - 0.75 * u) * fade;
+      b.get('fx_spark').add(v3(at.x, at.y + (0.15 + u * 4.2) * k, at.z), QID, s, s * 1.6, s, paint, 2.8);
+    }
+  }
+}
 
 /** Where goods will be set down, and the path of a throw. */
 export function drawAim(b: Batches, land: Landing | null, arc: readonly Vec[], time: number): void {

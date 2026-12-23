@@ -246,8 +246,12 @@ Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đ
 - **Máy cũng chơi được**: tay kẹp gắp cả đậu, nên cẩu bốc được người, mâm xoay gắn tay kẹp thành máy ném đậu và được tính kỷ lục.
 - **Đặt vào ghế**: đang nhấc bạn mà bấm E vào ghế lái thì bạn ngồi vào đó.
 - **Mời ăn, bôi, rửa**: món ăn, xà phòng, hồ dán, nước ngọt đều dùng được lên bạn hoặc lên chính mình (phím R). Đậu dính xà phòng thì trượt chân và không ai ôm nổi; đậu dính hồ thì đi chậm nhưng không trượt trên băng. Tác dụng 25 giây, xuống biển là trôi.
+- **Khiêng chung**: hàng nặng thì bấm E, máy chưa có móng thì bấm K, bao nhiêu đậu cùng nắm cũng được. Mỗi đậu gánh chừng 35 kg (ăn cơm nắm thì 56 kg), đủ tay thì đồ nhấc khỏi mặt đất. Thùng sắt 70 kg cần hai đậu, máy bay chở hàng cần ba, xe thồ 200 kg cần sáu (ăn cơm nắm thì bốn). Lực đặt đúng chỗ tay nắm nên một người chỉ nhấc được một đầu; đi ngược nhau thì tuột tay. Đứng cách vài bước mà bấm thì đậu tự bước tới.
+- **Chỉ chỗ** (L, chuột giữa, hoặc nút Chỉ chỗ): cả phố thấy dấu sáng màu của bạn ở nơi đang ngắm, kèm tên món đồ và khoảng cách, trong 8 giây.
+- **Tới chỗ bạn ấy**: trong nút Dừng, chọn tên bạn là tới ngay cạnh, kể cả khi bạn đang trên thuyền. Tay phải trống, đang đua thì không được, mỗi 10 giây một lần. Bạn ở xa hơn 26 m có mũi tên và khoảng cách trên màn hình.
+- **Đứng sát cho ấm**: mỗi bạn trong vòng 1,35 m bớt lạnh 5 °C, tối đa ba bạn; ôm một con vật thì thêm 4 °C.
 
-Luật nằm ở `packages/sim/src/friends.ts`.
+Luật nằm ở `packages/sim/src/friends.ts`, `haul.ts` và `mates.ts`.
 
 ### Phố của ai
 

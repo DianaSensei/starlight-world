@@ -235,7 +235,7 @@ export class Host {
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();
-        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0), p.carry, p.emote, r3(p.emoteAt)];
+        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0), p.carry, p.emote, r3(p.emoteAt), p.haul?.id ?? 0];
       }),
     };
   }

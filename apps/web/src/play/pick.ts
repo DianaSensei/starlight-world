@@ -190,6 +190,27 @@ function nearMiss(m: Mirror, o: Vec, d: Vec, q: PickOptions, best: Hit | null): 
   return out;
 }
 
+/** Goods with a friend right beside them: whichever has its middle nearer to the reticle is meant. */
+function ratherGoods(m: Mirror, o: Vec, d: Vec, q: PickOptions, best: Hit | null): Hit | null {
+  const who = best?.t === 'bean' ? m.players.get(best.id) : undefined;
+  if (!best || !who || !q.items) return best;
+  const off = (p: Vec): [along: number, by: number] => {
+    const v = sub(p, o);
+    const along = dot(v, d);
+    return [along, len(addScaled(v, d, -along))];
+  };
+  let out: Hit = best;
+  let near = Math.min(0.34, off(who.track.p)[1]);
+  for (const i of m.items.values()) {
+    if (i.id === q.skipItem || i.boxed || m.taken(i.id)) continue;
+    const [along, by] = off(i.track.p);
+    if (by >= near || along < 0 || along > Math.min(q.max, best.d + 1.6)) continue;
+    near = by;
+    out = { t: 'item', d: along, at: { ...i.track.p }, id: i.id };
+  }
+  return out;
+}
+
 /** Nearest thing under the reticle. */
 export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[], o0: Vec, d: Vec, q: PickOptions): Hit | null {
   const from = q.from ?? 0;
@@ -209,6 +230,7 @@ export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
     const t = sphere(o, d, p.track.p, 0.5);
     if (t < Infinity) take({ t: 'bean', d: t, at: addScaled(o, d, t), id: p.id });
   }
+  best = ratherGoods(m, o, d, q, best);
   if (q.things) {
     for (const n of nodes) {
       if (Math.abs(n.x - o.x) + Math.abs(n.z - o.z) > q.max + 4) continue;

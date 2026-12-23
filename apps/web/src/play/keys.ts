@@ -15,6 +15,7 @@ export class Keys {
   onKey: (code: string, e: KeyboardEvent) => void = () => {};
   onLeft: () => void = () => {};
   onRight: () => void = () => {};
+  onMiddle: () => void = () => {};
   onLock: (on: boolean) => void = () => {};
   /** Game controls are ignored while a panel or a text field has the focus. */
   blocked: () => boolean = () => false;
@@ -47,6 +48,9 @@ export class Keys {
       } else if (e.button === 2) {
         this.right = true;
         this.onRight();
+      } else if (e.button === 1) {
+        e.preventDefault();
+        this.onMiddle();
       }
     });
     document.addEventListener('mouseup', (e) => {

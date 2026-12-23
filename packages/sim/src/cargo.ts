@@ -51,7 +51,7 @@ export interface CargoDef {
 }
 export const CARGO = {
   crate: { name: 'Thùng gỗ', kg: 15, shape: 'box', r: 0.21, text: 'Hàng khô, chẳng sợ gì.' },
-  heavy: { name: 'Thùng sắt', kg: 70, shape: 'box', r: 0.23, open: true, text: 'Quá nặng để ôm. Phải đẩy, kẹp hoặc cẩu.' },
+  heavy: { name: 'Thùng sắt', kg: 70, shape: 'box', r: 0.23, open: true, text: 'Quá nặng cho một đậu.' },
   pho: { name: 'Nồi phở', kg: 8, shape: 'drum', r: 0.21, t0: 95, c: 30400, ua: 5.5, min: 60, text: 'Phải còn từ 60 °C khi tới nơi.' },
   cream: { name: 'Thùng kem', kg: 8, shape: 'box', r: 0.2, t0: -18, c: 48000, ua: 4.5, max: -5, text: 'Phải lạnh hơn −5 °C khi tới nơi.' },
   eggs: { name: 'Giỏ trứng', kg: 5, shape: 'drum', r: 0.2, fragile: 1500, text: 'Va mạnh là vỡ.' },

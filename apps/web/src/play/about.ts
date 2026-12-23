@@ -1,0 +1,63 @@
+import type { ConView, Mirror } from '@starlight/net';
+import { cargoDef, MATS, partDef, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
+import { partPose } from '../view/machines';
+import type { Tip } from './hands';
+
+/** What the label on a block says, and what E does with it. */
+export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): { tip: Tip; cmd: Command | null } {
+  let cmd: Command | null = null;
+  const d = partDef(p.kind);
+  const locked = m.locked(c);
+  const lines: string[] = [];
+  const keys: [string, string][] = [];
+  const use = (label: string): void => {
+    keys.push(['E', label]);
+    cmd = { c: 'use', con: c.id, part: p.id };
+  };
+  if (p.kind === 'seat') use('Ngồi lái');
+  else if (p.kind === 'lever') use(p.on ? 'Tắt' : 'Bật');
+  else if (p.kind === 'memory') use('Đổi trạng thái');
+  else if (p.kind === 'clamp') use(p.on === false ? 'Bật kẹp' : 'Nhả kẹp');
+  else if (p.kind === 'generator') {
+    lines.push(`Còn ${Math.round(p.wh ?? 0)} Wh nhiên liệu`);
+    use('Nạp 1 than củi');
+  } else if (p.kind === 'icebox') {
+    const inside = [...m.items.values()].find((i) => i.boxed && Math.hypot(i.track.p.x - partPose(c, p).p.x, i.track.p.y - partPose(c, p).p.y, i.track.p.z - partPose(c, p).p.z) < 0.6);
+    lines.push(inside ? `${cargoDef(inside.kind as CargoKind).name}, ${inside.temp.toFixed(0)} °C` : 'Trống');
+    if (inside) use('Lấy hàng ra');
+    keys.push(['1', 'Bỏ gói tự nóng'], ['2', 'Bỏ gói siêu lạnh']);
+  } else if (p.kind === 'furnace') keys.push(['E', 'Trộn nguyên liệu']);
+  else if (p.kind === 'stove') keys.push(['E', 'Nấu ăn']);
+  else if (p.kind === 'stall') {
+    const inside = Object.keys(p.stock ?? {}) as MatId[];
+    lines.push(inside.length ? inside.map((k) => `${MATS[k].name} ${p.stock![k]}`).join(', ') : 'Chưa bày gì');
+    if (p.earned) lines.push(`Đã thu ${p.earned} Xu`);
+    keys.push(['E', 'Xem quầy']);
+  }
+  else if ((p.kind === 'rocket' || p.kind === 'firework') && p.used) use('Nạp lại');
+  else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
+  // Any other part of a vehicle leads to its seat, which is often boxed in by batteries and fans.
+  if (!cmd && p.kind !== 'furnace' && p.kind !== 'stove' && p.kind !== 'stall' && !c.anchored) {
+    const seat = c.parts.find((q) => q.kind === 'seat');
+    if (seat) {
+      keys.push(['E', 'Lên ghế lái']);
+      cmd = { c: 'use', con: c.id, part: seat.id };
+    }
+  }
+  if (d.cfg && !locked) {
+    const i = (d.cfg.values as readonly number[]).indexOf(p.cfg);
+    keys.push(['G', `${d.cfg.label}: ${d.cfg.names?.[i] ?? p.cfg}`]);
+  }
+  if (d.output && p.kind !== 'seat') lines.push(Math.abs(c.effort.get(p.id) ?? 0) > 0.02 || p.on ? 'Đang phát tín hiệu' : 'Chưa có tín hiệu');
+  if (d.use && !partDef(p.kind).output && c.live && c.served < 0.95 && c.demand > 1) lines.push(`Thiếu điện: cần ${c.demand} W, có ${Math.round(c.demand * c.served)} W`);
+  if (c.anchored) {
+    const s = c.stress.get(p.id);
+    if (stressOn === c.id && s !== undefined) lines.push(`Mối nối đang chịu ${Math.round(s * 100)}% sức bền`);
+    keys.push(['T', stressOn === c.id ? 'Tắt soi lực' : 'Soi lực']);
+  } else {
+    keys.push(['K', 'Khiêng']);
+    if (!locked) keys.push(['F', c.live ? 'Giữ lại để sửa' : 'Thả cho chạy']);
+  }
+  if (locked) lines.push(`${locked}, chỉ dùng chứ không sửa được`);
+  return { tip: { title: d.name, lines, keys }, cmd };
+}

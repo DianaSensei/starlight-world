@@ -142,7 +142,7 @@ export function airAt(w: World, at: Vec): Vec {
 
 /** Holding jump in the air opens the lantern: the bean hangs under it and drifts with the air. */
 export function wantsGlide(p: Player, vy: number): boolean {
-  if (!p.input.jump || p.input.roll || p.swim) return false;
+  if (!p.input.jump || p.input.roll || p.swim || p.haul) return false;
   return p.glide || (p.air > 0.3 && vy < 1);
 }
 /** New speed of a bean under its lantern, which carries its weight. Heavier loads sink faster, with the square root of the weight. */
@@ -166,7 +166,7 @@ const ROLL_TOP = 23;
 /** Seconds between two kick-offs. */
 const KICK = 0.9;
 
-export const wantsRoll = (p: Player, inp: PlayerInput, glued: boolean): boolean => inp.roll && !p.swim && !p.carry && !p.lift && !glued;
+export const wantsRoll = (p: Player, inp: PlayerInput, glued: boolean): boolean => inp.roll && !p.swim && !p.carry && !p.lift && !p.haul && !glued;
 
 /** A curled bean keeps its speed: slopes drive it, the ground barely slows it, and legs only steer. */
 export function roll(w: World, p: Player, dir: Vec, drive: number, v: Vec, floor: { vel: Vec; n: Vec; slick: boolean }, dt: number): Vec {

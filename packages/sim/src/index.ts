@@ -25,6 +25,8 @@ export * from './chem';
 export * from './food';
 export * from './coat';
 export * from './friends';
+export * from './haul';
+export * from './mates';
 export * from './flames';
 export * from './races';
 export * from './crags';

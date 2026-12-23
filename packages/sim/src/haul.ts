@@ -1,0 +1,186 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { cargoDef, weightOf } from './cargo';
+import { square } from './carry';
+import { LIFT_LIMIT, liftLimit } from './food';
+import { add, clamp, dist, len, qConj, rotate, scale, sub, v3, yawOf, type Vec } from './math';
+import { isWheel } from './parts';
+import { PLAYER_STAND, type Player } from './players';
+import type { World } from './world';
+
+/** Hands on something too heavy for one bean: loose goods, or a block of a machine. Any number of beans can hold on to the same thing. */
+export interface Haul {
+  /** Goods or construct. */
+  id: number;
+  /** Block of the construct. */
+  part?: number;
+  /** Where the hands are, in the frame of the body they hold. */
+  grip: Vec;
+  /** The side of a machine that was on top when it was taken: two hands keep it there. */
+  top: Vec;
+}
+
+/** From the middle of a bean to its hands, metres. */
+const ARM = 0.66;
+/** Hands stretch this far, and slip off a little further away. */
+const REACH = 1.0;
+const SLIP = 1.45;
+/** From how far a bean may take hold: as far as it reaches for anything else, the feet do the rest. */
+const HAUL_REACH = 4;
+/** Hands pull a little harder than the weight they can hold up for good, and keep some of it to steer. */
+const SPARE = 1.25;
+const LIFT = 0.94;
+/** Taken from a step away, the feet go there first: for this long, s, this fast, m/s. */
+const COMING = 1;
+const STEP = 5;
+/** Two hands keep a load level: N m for each radian of tilt, for each radian a second, and what they can do at most. */
+const LEVEL = 260;
+const STEADY = 60;
+const TWIST = 90;
+/** Looking up lifts the load by up to this much, metres. */
+const RAISE = 1;
+
+const UP = v3(0, 1, 0);
+
+/** What the hands are on, and what it weighs. Nothing when it is gone or held fast. */
+export function hauled(w: World, h: Haul): { body: RAPIER.RigidBody; kg: number } | undefined {
+  if (h.part === undefined) {
+    const it = w.items.get(h.id);
+    const body = w.itemBody(h.id);
+    return it && body && !it.fixed && !it.held ? { body, kg: weightOf(it) } : undefined;
+  }
+  const m = w.machines.get(h.id);
+  const p = m?.byId.get(h.part);
+  return m && p && m.con.live && !m.anchored ? { body: m.bodyOf(p), kg: m.totalMass } : undefined;
+}
+/** What one bean takes off the ground together with others, kg, for what it can lift alone. */
+export const haulLimit = (alone: number): number => alone * SPARE * LIFT;
+/** Beans it takes to get something off the ground, without rice balls. */
+export const beansToLift = (kg: number): number => Math.max(1, Math.ceil(kg / haulLimit(LIFT_LIMIT)));
+/** How many beans have their hands on it. */
+export function crew(w: World, id: number): number {
+  let n = 0;
+  for (const p of w.players.values()) if (p.haul?.id === id) n++;
+  return n;
+}
+/** What a bean feels of the thing it helps to carry, kg. */
+export function haulShare(w: World, p: Player): number {
+  const t = p.haul && hauled(w, p.haul);
+  return t ? Math.min(liftLimit(p), t.kg / crew(w, p.haul!.id)) : 0;
+}
+
+/** Stands on a part of that machine. */
+const aboard = (w: World, p: Player, con: number): boolean => p.floor !== null && [...(w.machines.get(con)?.bodies.values() ?? [])].some((b) => b.handle === p.floor);
+/** What hands pull up presses back on the feet, and on whatever floats or rolls under them: nobody flies on their own strength. */
+function brace(w: World, p: Player, imp: Vec): void {
+  const back = scale(imp, -1);
+  const at = p.body.translation();
+  const floor = p.floor === null ? undefined : w.phys.getRigidBody(p.floor);
+  if (floor) floor.applyImpulseAtPoint(back, v3(at.x, at.y - PLAYER_STAND, at.z), true);
+  else if (!p.grounded) p.body.applyImpulse(back, true);
+}
+
+/** Puts both hands on goods or on a block. Says what is wrong when that does not work. */
+export function takeHold(w: World, p: Player, id: number, part?: number): string | undefined {
+  if (p.seat || p.by) return undefined;
+  if (part === undefined) {
+    const it = w.items.get(id);
+    if (!it) return undefined;
+    if (it.held) return 'Bạn khác đang ôm món này.';
+    if (it.fixed) return 'Món này đang được máy giữ.';
+  } else {
+    const m = w.machines.get(id);
+    const at = m?.byId.get(part);
+    if (!m || !at) return undefined;
+    if (m.anchored) return 'Công trình có móng thì không nhấc lên được.';
+    if (aboard(w, p, id)) return 'Đang đứng trên nó thì không nhấc được. Xuống đất đã.';
+    if (isWheel(at.kind)) {
+      // A wheel would only turn: the frame next to it holds better.
+      const c = m.posOf(at);
+      const next = m.con.parts.filter((x) => !isWheel(x.kind)).sort((a, b) => dist(m.posOf(a), c) - dist(m.posOf(b), c))[0];
+      if (next) part = next.id;
+    }
+    if (!m.con.live) w.setLive(m.con, true);
+  }
+  const h: Haul = { id, part, grip: v3(), top: UP };
+  const t = hauled(w, h);
+  if (!t) return undefined;
+  const me = p.body.translation();
+  const c = t.body.translation();
+  const mid = part === undefined ? c : w.machines.get(id)!.posOf(w.machines.get(id)!.byId.get(part)!);
+  const r = part === undefined ? w.itemCollider(id)!.shape : undefined;
+  if (dist(me, mid) > HAUL_REACH) return 'Xa quá, lại gần hơn.';
+  const flat = v3(me.x - mid.x, 0, me.z - mid.z);
+  const l = len(flat) || 1;
+  const out = part === undefined ? Math.min(0.5, r && 'radius' in r ? (r as RAPIER.Ball).radius : 0.23) : 0.22;
+  h.grip = rotate(qConj(t.body.rotation()), sub(add(mid, scale(flat, out / l)), c));
+  const up = rotate(qConj(t.body.rotation()), UP);
+  const most = Math.max(Math.abs(up.x), Math.abs(up.y), Math.abs(up.z));
+  h.top = Math.abs(up.y) === most ? v3(0, Math.sign(up.y), 0) : Math.abs(up.x) === most ? v3(Math.sign(up.x), 0, 0) : v3(0, 0, Math.sign(up.z));
+  w.letGo(p);
+  p.haul = h;
+  p.since = w.time;
+  t.body.wakeUp();
+  w.emit({ t: 'grab', at: mid });
+  return undefined;
+}
+
+/** Everybody who holds on pulls towards their own hands, with no more than one bean can: enough of them, and it lifts off. */
+export function stepHaul(w: World, p: Player, dt: number): void {
+  const h = p.haul;
+  if (!h) return;
+  const t = hauled(w, h);
+  if (!t || p.seat || p.by || p.carry || p.lift || (h.part !== undefined && aboard(w, p, h.id))) return void (p.haul = undefined);
+  const { body, kg } = t;
+  const c = body.translation();
+  const me = p.body.translation();
+  const g = add(c, rotate(body.rotation(), h.grip));
+  const flat = v3(g.x - me.x, 0, g.z - me.z);
+  const far = len(flat);
+  const coming = w.time - p.since < COMING;
+  if (far > (coming ? HAUL_REACH + 0.4 : SLIP) || Math.abs(g.y - me.y) > 2) {
+    p.haul = undefined;
+    return w.emit({ t: 'drop', at: g });
+  }
+  const to = far > 0.05 ? scale(flat, 1 / far) : v3(Math.sin(p.face), 0, Math.cos(p.face));
+  // Whoever carries looks at the load, whichever way the feet go.
+  const turn = Math.atan2(to.x, to.z) - p.face;
+  p.face += Math.atan2(Math.sin(turn), Math.cos(turn)) * clamp(12 * dt, 0, 1);
+  const pv = p.body.linvel();
+  if (coming && far > REACH) return p.body.setLinvel(v3(to.x * STEP, pv.y, to.z * STEP), true);
+  const gv = body.velocityAtPoint(g);
+  const n = crew(w, h.id);
+  const m = kg / n;
+  const most = liftLimit(p) * SPARE * 9.81;
+  // Goods are held under their middle, a block where the hands are.
+  const from = h.part === undefined ? c : g;
+  const hand = v3(me.x + to.x * ARM, me.y + 0.06 + clamp((p.input.pitch + 0.12) / 0.75, 0, 1) * RAISE, me.z + to.z * ARM);
+  const d = sub(hand, v3(g.x, from.y, g.z));
+  const pace = Math.min(1, 3.5 / Math.max(len(d) * 9, 1e-6));
+  const want = add(scale(d, 9 * pace), v3(pv.x, Math.max(-1, Math.min(1, pv.y)), pv.z));
+  const f = scale(sub(want, gv), Math.min(m, liftLimit(p)) * 14);
+  const up = clamp(m * 9.81 + f.y, 0, most * LIFT);
+  const rest = Math.sqrt(Math.max(0, most * most - up * up));
+  const side = Math.hypot(f.x, f.z);
+  const k = side > rest ? rest / side : 1;
+  const imp = v3(f.x * k * dt, up * dt, f.z * k * dt);
+  brace(w, p, imp);
+  if (h.part === undefined) {
+    body.applyImpulse(imp, true);
+    if (cargoDef(w.items.get(h.id)!.kind).shape === 'ball') {
+      const a = body.angvel();
+      body.setAngvel(v3(a.x * 0.85, a.y * 0.85, a.z * 0.85), true);
+    } else square(body, yawOf(body.rotation()));
+  } else {
+    body.applyImpulseAtPoint(imp, g, true);
+    const u = rotate(body.rotation(), h.top);
+    const a = body.angvel();
+    const twist = v3(-u.z * LEVEL - a.x * STEADY, 0, u.x * LEVEL - a.z * STEADY);
+    body.applyTorqueImpulse(scale(twist, dt * Math.min(1, TWIST / Math.max(len(twist), 1e-6))), true);
+  }
+  // Nobody walks off alone with their half of it.
+  const off = -((pv.x - gv.x) * to.x + (pv.z - gv.z) * to.z);
+  if (far > REACH && off > 0) {
+    const hold = off * clamp((far - REACH) / 0.35, 0, 0.86);
+    p.body.setLinvel(v3(pv.x + to.x * hold, pv.y, pv.z + to.z * hold), true);
+  }
+}

@@ -123,6 +123,8 @@ export interface PlayerView {
   carry: number;
   emote: number;
   emoteAt: number;
+  /** Goods or machine it helps to carry, 0 for none. */
+  haul: number;
 }
 
 /** The player's picture of the world, built only from server messages. */
@@ -249,6 +251,7 @@ export class Mirror {
           v.carry = p[7];
           v.emote = p[8];
           v.emoteAt = p[9];
+          v.haul = p[10];
         }
         for (const g of m.gauges) this.gauge(g);
         return;
@@ -299,7 +302,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, carry: 0, emote: 0, emoteAt: -99 };
+      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, carry: 0, emote: 0, emoteAt: -99, haul: 0 };
       this.players.set(id, v);
     }
     return v;

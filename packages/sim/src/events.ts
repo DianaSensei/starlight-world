@@ -16,7 +16,9 @@ export type WorldEvent =
   | { t: 'ring'; at: Vec; who: number; k: number }
   | { t: 'eat'; at: Vec; drink: boolean }
   | { t: 'burst' | 'crow' | 'egg' | 'dig' | 'jar'; at: Vec }
-  | { t: 'toss' | 'open' | 'roll'; at: Vec }
+  | { t: 'toss' | 'open' | 'roll' | 'warp'; at: Vec }
+  /** Somebody points at a spot. */
+  | { t: 'ping'; at: Vec; who: number; what: string }
   | { t: 'sale'; at: Vec; con: number; part: number; mat: MatId; left: number; earned: number; xu: number }
   | { t: 'smear'; at: Vec; mat: MatId }
   | { t: 'break'; at: Vec; n: number; c: number }
