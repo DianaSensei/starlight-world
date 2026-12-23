@@ -16,6 +16,8 @@ export type WorldEvent =
   | { t: 'cry'; at: Vec; kind: CritterKind; mad: boolean }
   | { t: 'star'; at: Vec; landed: boolean }
   | { t: 'bell' | 'chest'; at: Vec }
+  /** Somebody took a picture. */
+  | { t: 'photo'; at: Vec; who: number }
   | { t: 'ring'; at: Vec; who: number; k: number }
   | { t: 'eat'; at: Vec; drink: boolean }
   | { t: 'burst' | 'crow' | 'egg' | 'dig' | 'jar'; at: Vec }

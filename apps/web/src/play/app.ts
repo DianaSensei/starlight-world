@@ -22,6 +22,7 @@ import { Eye } from './camera';
 import { Coach } from './coach';
 import { snowy } from './carry';
 import { Hands } from './hands';
+import { Lens } from './lens';
 import { Keys } from './keys';
 import { pick } from './pick';
 import { markOf } from './reach';
@@ -68,6 +69,7 @@ export class App {
   private useAt = 0;
   private lastFood: MatId | null = null;
   private readonly finale = new Finale();
+  readonly lens: Lens;
   private readonly coach: Coach;
   private readonly talk = new Talk((c) => this.cmd(c), (code) => {
     this.keys.press(code);
@@ -77,22 +79,26 @@ export class App {
 
   constructor(private readonly R: typeof RAPIER, private readonly stage: Stage, private readonly view: WorldView, private readonly sea: Sea, private readonly terrain: Terrain, canvas: HTMLCanvasElement, private readonly ui: HTMLElement) {
     this.eye = new Eye(stage.camera);
+    this.lens = new Lens(this.eye, stage, view, terrain);
+    this.lens.onShot = (of) => this.cmd({ c: 'photo', of });
+    this.lens.onTrouble = (text) => this.hud.note({ kind: 'bad', text });
     this.keys = new Keys(canvas);
     this.coach = new Coach(this.keys);
     this.keys.blocked = () => this.panel !== null || this.mode === 'menu' || document.activeElement === this.hud.chatInput;
     this.keys.onKey = (c, e) => this.key(c, e);
     this.keys.onLeft = () => this.leftClick();
     this.keys.onRight = () => {
+      if (this.lens.on) return this.lens.flip();
       this.hud.did('Chuột phải', this.hands.tip);
       this.hands.clickRight();
     };
-    this.keys.onMiddle = () => this.mode === 'play' && !this.panel && this.point();
+    this.keys.onMiddle = () => this.mode === 'play' && !this.panel && !this.lens.on && this.point();
     this.keys.onLock = (on) => this.locked(on);
     canvas.addEventListener('click', () => {
       if (this.mode === 'play' && !this.panel) this.keys.lock();
     });
     this.touch = new Touch(this.keys);
-    ui.append(this.hud.root, this.touch.root, this.talk.root, this.veil, el('div.turn', 'Xoay ngang máy để chơi.'));
+    ui.append(this.hud.root, this.lens.root, this.touch.root, this.talk.root, this.veil, el('div.turn', 'Xoay ngang máy để chơi.'));
     this.hud.onSlot = (i) => this.keys.touch && this.keys.press(`Digit${i + 1}`);
     if (FINGERS) this.fingers();
     else window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && this.fingers());
@@ -191,6 +197,7 @@ export class App {
 
   private openMenu(): void {
     this.mode = 'menu';
+    this.lens.close();
     this.talk.close();
     this.closePanel(false);
     this.keys.unlock();
@@ -263,6 +270,7 @@ export class App {
     const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch });
     if (!this.mirror.town) return;
     this.talk.close();
+    this.lens.close();
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
       settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, sky: this.mirror.town.sandbox ? skyBox(this.mirror.town, (c) => this.cmd(c)) : null, folk: this.link.online ? { m: this.mirror, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
       more: this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
@@ -331,6 +339,13 @@ export class App {
       if (code === 'Escape' || (!typing && code === same[this.panel])) this.closePanel(true);
       else if (digit && this.panel === 'parts') this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-digit', { detail: Number(digit[1]) - 1 }));
       return;
+    }
+    // With the camera up, only what moves the bean and the keys to other pages do something.
+    if (this.lens.on) {
+      if (code === 'KeyR') return this.lens.flip();
+      if (code === 'KeyO' || code === 'Escape') return this.lens.close();
+      if (!['KeyV', 'KeyJ', 'Tab', 'KeyH', 'Enter'].includes(code)) return;
+      if (code === 'Enter') this.lens.close();
     }
     const h = this.hands;
     // While somebody waits for an answer the numbers are presents.
@@ -411,6 +426,10 @@ export class App {
         this.link.send({ t: 'watch', con: h.stressOn });
         return this.hud.note({ kind: 'info', text: h.stressOn ? 'Xanh là nhẹ, đỏ là sắp gãy.' : c ? 'Đã tắt soi lực.' : 'Soi lực dùng cho công trình có móng.' });
       }
+      case 'KeyO':
+        this.talk.close();
+        h.setTool({ t: 'none' });
+        return this.lens.open();
       case 'KeyV':
         this.emoteNo = this.time - this.emoteAt < 3 ? (this.emoteNo % 4) + 1 : 1;
         this.emoteAt = this.time;
@@ -443,6 +462,7 @@ export class App {
   }
   private leftClick(): void {
     if (this.finale.skip()) return;
+    if (this.lens.on) return this.lens.shoot();
     const me = this.mirror.players.get(this.mirror.you);
     if (me?.rope) return this.hands.tieTo();
     if (this.hands.building) {
@@ -502,13 +522,17 @@ export class App {
     const filming = this.finale.tour(this.panel === 'ending');
     const playing = this.mode === 'play' && !this.panel && !filming;
     this.ui.classList.toggle('film', filming);
+    if (filming) this.lens.close();
+    const looks = this.lens.on;
+    this.ui.classList.toggle('lensed', looks);
     if (keys.dx || keys.dy) {
       eye.look(keys.dx, keys.dy, this.settings.mouse);
       this.lookIdle = 0;
     } else this.lookIdle += dt;
     keys.dx = keys.dy = 0;
     if (keys.wheel) {
-      if (hands.raise(-Math.sign(keys.wheel))) hud.did('Lăn chuột', hands.tip);
+      if (looks) this.lens.wheel(keys.wheel);
+      else if (hands.raise(-Math.sign(keys.wheel))) hud.did('Lăn chuột', hands.tip);
       else eye.wheel(keys.wheel * 0.7);
       keys.wheel = 0;
     }
@@ -537,7 +561,7 @@ export class App {
       hands.own.x += ((me.x - was.x) / dt - hands.own.x) * k;
       hands.own.z += ((me.z - was.z) / dt - hands.own.z) * k;
     }
-    if (playing) {
+    if (playing && !looks) {
       hands.update();
       if (hands.winding && !keys.left) {
         hands.winding = false;
@@ -567,11 +591,11 @@ export class App {
     this.talk.frame(m, me, dt, playing, this.keys.touch);
     const who = this.talk.who?.name ?? '';
     hud.talking = view.folk.talking = who;
-    const tip = !playing || (who && (!hands.hit || hands.hit.t === 'person' || hands.hit.t === 'ground')) ? null : hands.tip;
-    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: this.drop, pings: hud.pings.signs(m), target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming });
+    const tip = !playing || looks || (who && (!hands.hit || hands.hit.t === 'person' || hands.hit.t === 'ground')) ? null : hands.tip;
+    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: looks ? null : this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : undefined, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, p?.swim && !ride ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, p?.swim && !ride ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time));
@@ -579,6 +603,7 @@ export class App {
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
       hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
     }
+    this.lens.frame(m, dt);
     this.dress(p?.hat);
     this.hear(me, ride, dt);
     if (this.finale.step(dt, eye.pos, view.fx, this.sound) && !this.panel) this.open('ending');
@@ -601,7 +626,9 @@ export class App {
     const f = playing ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) || k.stick.y : 0;
     const r = playing ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) || k.stick.x : 0;
     const l = Math.max(1, Math.hypot(f, r));
-    const { yaw, pitch } = this.eye;
+    const { pitch } = this.eye;
+    // With the camera turned round, forward is still where the bean was going, not where the lens looks.
+    const yaw = this.eye.yaw + (this.lens.self ? Math.PI : 0);
     const jump = playing && k.held('Space');
     this.link.send({ t: 'input', input: {
       mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96, slow: playing && (this.roped ? k.held('KeyT') : this.hands.tool.t !== 'none' && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part'))), roll: playing && this.hands.tool.t === 'none' && k.held('KeyC'),
@@ -743,6 +770,7 @@ export class App {
   }
   render(): void {
     this.stage.scene.render();
+    this.lens.develop(this.mirror);
   }
   get hour(): number {
     return hourAt(this.mirror.shown);

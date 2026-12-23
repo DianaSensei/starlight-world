@@ -51,6 +51,10 @@ export class Eye {
   shake = 0;
   /** A short pull closer, as a nod to something well done. */
   nod = 0;
+  /** How many times closer the lens of the pocket camera brings things. */
+  tele = 1;
+  /** That camera looks back at whoever holds it. */
+  self = false;
   private dip = 0;
   private dipV = 0;
   private dist = 4.2;
@@ -60,12 +64,16 @@ export class Eye {
   private side = 0;
   /** -1 while the lens looks over the other shoulder because of a wall behind this one, 0 through the eyes when there is no room at all. */
   private hand = 1;
+  /** Field of view without the pocket camera, and how far its lens has come. */
+  private base = 1.02;
+  private near1 = 1;
 
   constructor(private readonly cam: FreeCamera) {}
 
   look(dx: number, dy: number, speed: number): void {
-    this.yaw -= dx * 0.0023 * speed;
-    this.pitch = clamp(this.pitch - dy * 0.0023 * speed, -1.45, 1.4);
+    const k = (0.0023 * speed) / Math.max(1, this.tele);
+    this.yaw -= dx * k;
+    this.pitch = clamp(this.pitch - dy * k, -1.45, 1.4);
   }
   wheel(d: number): void {
     this.zoom = clamp(this.zoom + d, 0, 16);
@@ -93,10 +101,10 @@ export class Eye {
     const right = norm(cross(this.dir, v3(0, 1, 0)));
     const goal = this.zoom <= 0 ? 0 : this.zoom + extra;
     // Over the head while building, so floors run straight ahead of the feet; over the shoulder otherwise.
-    const side = goal > 0 && !carrier ? (building ? 0.12 : clamp(goal * 0.13, 0.25, 0.55)) : 0;
+    const side = goal > 0 && !carrier && !this.self ? (building ? 0.12 : clamp(goal * 0.13, 0.25, 0.55)) : 0;
     this.side += (side * this.hand - this.side) * Math.min(1, dt * 8);
     const shoulder = this.side;
-    const up = goal > 0 && this.hand ? clamp(goal * 0.1, 0.12, 0.5) + (carrier ? 0.6 + extra * 0.05 : building ? 0.35 : 0) : -0.02;
+    const up = this.self ? -0.42 : goal > 0 && this.hand ? clamp(goal * 0.1, 0.12, 0.5) + (carrier ? 0.6 + extra * 0.05 : building ? 0.35 : 0) : -0.02;
     this.lift += (up - this.lift) * Math.min(1, dt * 8);
     const step = Math.min(dt, 0.03);
     this.dipV += (-this.dip * 260 - this.dipV * 24) * step;
@@ -139,7 +147,9 @@ export class Eye {
     this.cam.setTarget(new Vector3(this.pos.x + this.dir.x, this.pos.y + this.dir.y, this.pos.z + this.dir.z));
     this.nod = Math.max(0, this.nod - dt * 1.1);
     const fov = 1.02 + clamp(fast / 60, 0, 0.22) - 0.13 * Math.sin(Math.min(1, this.nod) * Math.PI);
-    this.cam.fov += (fov - this.cam.fov) * Math.min(1, dt * 4);
+    this.near1 += (this.tele - this.near1) * Math.min(1, dt * 14);
+    this.base += (fov - this.base) * Math.min(1, dt * 4);
+    this.cam.fov = 2 * Math.atan(Math.tan(this.base / 2) / this.near1);
   }
   get inside(): boolean {
     return this.dist < 0.75;

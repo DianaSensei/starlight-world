@@ -315,6 +315,12 @@ export class Sound {
         this.tone(150, 0.34, 0.12 * v, 'sawtooth', 96);
         for (let i = 0; i < 9; i++) this.tone(hz(31 + [0, 4, 7, 12][i % 4]), 0.14, 0.035 * v, 'triangle', hz(31 + [0, 4, 7, 12][i % 4]), 0.32 + i * 0.055);
         break;
+      case 'photo':
+        // Mirror up, curtain, mirror down.
+        this.hiss(5200, 0.03, 0.3 * v, 'bandpass', 2600);
+        this.tone(1900, 0.02, 0.05 * v, 'square', 900);
+        setTimeout(() => this.hiss(3600, 0.045, 0.24 * v, 'bandpass', 1500), 85);
+        break;
       case 'splash': this.hiss(1500, 0.5, 0.35 * v, 'lowpass', 300); break;
       case 'puff': this.tone(118 * r, 0.26, 0.24 * v, 'sawtooth', 62); if (e.hot) this.hiss(1300, 0.35, 0.3 * v, 'bandpass', 400); break;
       case 'eat': for (const [i, f] of (e.drink ? [520, 610, 700] : [240, 200, 230]).entries()) this.tone(f * r, 0.07, 0.12 * v, e.drink ? 'sine' : 'triangle', f * 0.8, i * 0.13); break;

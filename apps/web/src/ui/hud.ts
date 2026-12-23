@@ -13,7 +13,7 @@ import { mateTags, Pings } from './mates';
 import { eventTags, RaceBox, strayed } from './race';
 import { SkyPill } from './sky';
 
-const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyH', 'H', 'Trợ giúp']] as const;
+const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyO', 'O', 'Máy ảnh'], ['KeyH', 'H', 'Trợ giúp']] as const;
 /** What the buttons are called where there are no keys. */
 const THUMB: Record<string, string> = { E: 'nút vàng', B: 'Bản vẽ', Q: 'Linh kiện', J: 'Đơn', M: 'Mua đủ', X: 'Nối', U: 'Thừng', Tab: 'Túi', Space: 'Nhảy', C: 'Lăn', 1: 'ô 1', 2: 'ô 2' };
 

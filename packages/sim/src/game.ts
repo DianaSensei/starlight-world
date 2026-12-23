@@ -38,6 +38,7 @@ import { stepRaces, type Best, type Run } from './races';
 import { dropRope, type End } from './rope';
 import { fixLength, grabRope, passRope, reel, stepRoping, tie, untie } from './roping';
 import { stepSights } from './sights';
+import { photo, type Snap } from './snaps';
 import { looseNote } from './strain';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepStar, type Star } from './star';
@@ -108,6 +109,8 @@ export type Command =
   /** Sandbox: any season and weather; what is left out follows the calendar. */
   | { c: 'sky'; season?: number; kind?: WeatherKind }
   | { c: 'emote'; e: number }
+  /** A picture was taken, and this is worth seeing in it. */
+  | { c: 'photo'; of: Snap[] }
   | { c: 'hat'; hat: string }
   | { c: 'sandbox'; on: boolean }
   /** Shared towns: who may change what. `who` is a number in the deeds. */
@@ -530,6 +533,8 @@ export class Game {
         return;
       case 'hat':
         return wear(this, pl, cmd.hat);
+      case 'photo':
+        return photo(this, pl, cmd.of);
       case 'emote':
         pl.emote = cmd.e & 7;
         pl.emoteAt = w.time;

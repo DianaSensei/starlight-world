@@ -1,4 +1,4 @@
-import { checkBlueprint, MATS, PARTS, ROPE_MAX, WEATHER_KINDS, type Command } from '@starlight/sim';
+import { checkBlueprint, isSnap, MATS, PARTS, ROPE_MAX, WEATHER_KINDS, type Command } from '@starlight/sim';
 
 /** Turns an unknown value into a safe one, or undefined when it cannot be right. */
 type Check = (v: unknown) => unknown;
@@ -43,6 +43,7 @@ const corner: Check = (v) => {
   const { x, y, z } = v as Record<string, unknown>;
   return [x, y, z].every((k) => cell(k) !== undefined) ? { x, y, z } : undefined;
 };
+const snaps: Check = (v) => (Array.isArray(v) && v.length <= 8 && v.every(isSnap) ? v : undefined);
 const optional = (c: Check): Check => Object.assign((v: unknown) => c(v), { optional: true });
 
 const at = { con: id, part: id };
@@ -96,6 +97,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   sleep: { to: oneOf('day', 'night', 'season') },
   sky: { season: optional(whole(0, 3)), kind: optional(oneOf(...WEATHER_KINDS)) },
   emote: { e: whole(0, 7) },
+  photo: { of: snaps },
   hat: { hat: word },
   sandbox: { on: bool },
   law: { own: bool },

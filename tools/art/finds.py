@@ -311,3 +311,109 @@ def boat(s):
 def sale(s):
     put(s, 'stall', (-.2, 0, 0), 1)
     bean(s, (.48, -.3, .42), 'jade', .8, (0, -.4, 0), 'h_cone')
+
+
+def frame_of(s, w=1.5, h=1.1, back='sky'):
+    """A paper picture that stands behind what it shows."""
+    s.box((0, 0, -.34), (w + .16, h + .24, .03), 'white', .012)
+    s.box((0, .04, -.32), (w, h, .012), 'y_' + back, .004)
+
+
+@find
+def snap(s):
+    put(s, 'b_camera', (0, 0, 0), 2.6, (0, .3, 0))
+
+
+@find
+def pals(s):
+    frame_of(s, 1.4, 1.0)
+    bean(s, (-.25, -.1, .0), 'sun', .9, (0, .1, -.12))
+    bean(s, (.27, -.12, .04), 'rose', .9, (0, -.1, .12))
+
+
+@find
+def folk(s):
+    frame_of(s, 1.0, 1.15, 'jade')
+    bean(s, (0, -.08, .02), 'plum', 1.05, (0, 0, 0), 'h_cone')
+
+
+@find
+def pet(s):
+    frame_of(s, 1.3, 1.0, 'jade')
+    put(s, 'c_pig', (0, -.02, .06), 2, (0, .1, 0))
+
+
+@find
+def gull(s):
+    frame_of(s, 1.5, 1.0)
+    put(s, 'fx_gull', (0, .06, .1), 1.5, (.2, .5, -.2))
+    put(s, 'fx_wing', (0, .06, .1), 1.5, (.2, .5, .12))
+    put(s, 'fx_wing', (0, .06, .1), 1.5, (-.2, .5 + math.pi, .32))
+
+
+@find
+def sunset(s):
+    frame_of(s, 1.5, 1.0, 'rose')
+    s.cyl((.1, .02, -.3), .3, .03, 'y_sun', 'z', 40, .004)
+    s.box((0, -.29, -.28), (1.5, .34, .05), 'y_sea', .004)
+    for x, y, w in [(.1, -.18, .5), (.06, -.27, .34), (.14, -.36, .2)]:
+        s.box((x, y, -.25), (w, .025, .01), 'y_sun', .002)
+
+
+@find
+def moon(s):
+    frame_of(s, 1.2, 1.1, 'sea')
+    s.ball((0, .06, -.2), .36, 'cream', (1, 1, .35), 32)
+    for x, y, r in [(-.1, .16, .07), (.12, .02, .09), (-.04, -.12, .05)]:
+        s.ball((x, y, -.09), r, 'sand', (1, 1, .3), 14)
+    for x, y in [(-.46, .4), (.46, .34), (.44, -.32), (-.44, -.22)]:
+        s.ball((x, y, -.3), .022, 'white', seg=8)
+
+
+@find
+def lava(s):
+    frame_of(s, 1.4, 1.05, 'plum')
+    s.lathe((0, -.44, -.02), [(.6, 0), (.36, .34), (.2, .64), (.15, .66), (.12, .58), (0, .57)], 'dark', 16, .05)
+    s.cyl((0, .15, -.02), .125, .05, 'redglow', 'y', 18, .004)
+    for a, b in [((.02, .2, .15), (.1, -.06, .3)), ((.1, -.06, .3), (.04, -.24, .42)), ((.04, -.24, .42), (.14, -.42, .56))]:
+        s.rod(a, b, .035, 'redglow')
+    puffs(s, [(-.04, .36, -.04, .1), (.08, .47, -.04, .12)], 'iron')
+
+
+@find
+def town(s):
+    frame_of(s, 1.6, 1.0)
+    s.lathe((0, -.42, 0), [(0, 0), (.62, 0), (.6, .06), (0, .08)], 'green', 30)
+    for x, z, k, c in [(-.32, .06, 1, 'red'), (.02, -.08, 1.25, 'tile2'), (.34, .1, .9, 'red')]:
+        s.box((x, -.24, z), (.24 * k, .22 * k, .22 * k), 'cream', .01)
+        s.prism([(x - .17 * k, -.14 + .02 * k), (x + .17 * k, -.14 + .02 * k), (x, .06 * k)], z - .15 * k, z + .15 * k, c, .008)
+    for x in (-.5, -.16, .18, .5):
+        s.ball((x, .16 - .08 * math.cos(x * 3), .12), .045, 'glow', (1, 1.2, 1), 14)
+
+
+@find
+def turtle(s):
+    frame_of(s, 1.6, 1.05, 'sea')
+    put(s, 'r_turtle', (0, 0, .1), 1.05, (.5, .9, 0))
+    for k in (1, -1):
+        put(s, 'r_flipper', (.24 * k, .02, .28), 1.0, (.4, .9, k * .3))
+
+
+@find
+def clown(s):
+    frame_of(s, 1.3, 1.0, 'sea')
+    put(s, 'r_anemone', (0, -.5, .04), .9)
+    put(s, 'r_clown', (-.1, .1, .26), 2.4, (0, 1.2, 0))
+
+
+@find
+def jelly(s):
+    frame_of(s, 1.1, 1.2, 'sea')
+    put(s, 'r_jelly', (0, .14, .06), .8, (0, 0, .15))
+    put(s, 'r_jellyarms', (0, .1, .06), .8, (0, 0, .15))
+
+
+@find
+def koi(s):
+    frame_of(s, 1.5, 1.0, 'sea')
+    put(s, 'r_koi', (0, 0, .12), 1.1, (0, 1.25, .1))

@@ -4,6 +4,8 @@ import {
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
+import { kept } from '../play/album';
+import { albumBox } from './album';
 import { beanFace, el, fill, icon, num } from './dom';
 import { briefsDone, dailyBox } from './daily';
 import { findsDone, journalBox } from './journal';
@@ -95,13 +97,15 @@ function kitRow(h: PanelHost, t: TownState, kit: readonly PartKind[]): HTMLEleme
   return el('div.kit', el('div.kinds', ...open.map((k) => el('span', { title: partDef(k).name }, icon(k), partDef(k).name))), el('button', { onclick: () => { h.lineUp(open); h.close(); } }, 'Xếp vào ô nhanh'));
 }
 
-let book: 'orders' | 'daily' | 'records' | 'finds' = 'orders';
+let book: 'orders' | 'daily' | 'records' | 'finds' | 'album' = 'orders';
 export function ordersPanel(h: PanelHost): HTMLElement {
   const box = el('div.split.scroll');
   const tabs = el('div.tabs');
   const draw = (t: TownState): void => {
-    fill(tabs, ...([['orders', 'Đơn'], ['daily', `Đề hôm nay ${briefsDone(t)}/3`], ['records', 'Đua và kỷ lục'], ['finds', `Khám phá ${findsDone(t)}/${FINDS.length}`]] as const).map(([k, n]) => el(`button${book === k ? '.on' : ''}`, { onclick: () => { book = k; draw(h.m.town!); } }, n)));
-    box.classList.toggle('wide', book === 'daily' || book === 'finds');
+    fill(tabs, ...([['orders', 'Đơn'], ['daily', `Đề hôm nay ${briefsDone(t)}/3`], ['records', 'Đua và kỷ lục'], ['finds', `Khám phá ${findsDone(t)}/${FINDS.length}`], ['album', `Album ${kept}`]] as const).map(([k, n]) => el(`button${book === k ? '.on' : ''}`, { onclick: () => { book = k; draw(h.m.town!); } }, n)));
+    box.classList.toggle('wide', book === 'daily' || book === 'finds' || book === 'album');
+    // News from the town does not close the picture somebody looks at.
+    if (book === 'album') return void (box.firstElementChild?.className === 'album' || fill(box, albumBox(h.touch, () => draw(h.m.town!))));
     if (book === 'finds') return fill(box, ...journalBox(t));
     if (book === 'records') return fill(box, ...recordsBox(h, t));
     if (book === 'daily') return fill(box, ...dailyBox(h, t));
@@ -179,10 +183,10 @@ export function benchPanel(h: PanelHost): HTMLElement {
 
 export function helpPanel(h: PanelHost): HTMLElement {
   const keys: [string, string][] = h.touch ? [
-    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Giữ Nhảy', 'Mở đèn lồng bay khi đang rơi'], ['Giữ Lăn', 'Cuộn tròn lăn, xuống dốc rất nhanh'], ['Lặn, Ngoi', 'Thay cho Lăn và Nhảy khi đang bơi'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Giữ nút Đặt', 'Kéo cùng ngón đó để đặt cả dãy'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Nối', 'Dây tín hiệu: giữ Nối rồi quét qua mọi nơi nhận'], ['Thừng', 'Dây thừng: buộc hai đầu vào bất cứ thứ gì để kéo, treo, đu, trượt'], ['Chỉ', 'Bạn trong phố thấy nơi bạn đang ngắm'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
+    ['Nửa trái', 'Kéo để đi, kéo xa thì chạy'], ['Nửa phải', 'Kéo để nhìn quanh'], ['Giữ Nhảy', 'Mở đèn lồng bay khi đang rơi'], ['Giữ Lăn', 'Cuộn tròn lăn, xuống dốc rất nhanh'], ['Lặn, Ngoi', 'Thay cho Lăn và Nhảy khi đang bơi'], ['Nút hiện ra', 'Việc làm được với thứ đang ngắm'], ['Ô nhanh', 'Chọn linh kiện, chạm lại để cất'], ['Giữ nút Đặt', 'Kéo cùng ngón đó để đặt cả dãy'], ['Linh kiện', 'Kho linh kiện'], ['Bản vẽ', 'Máy có sẵn và máy đã lưu'], ['Túi', 'Mua bán, ăn uống, bôi xà phòng'], ['Đơn', 'Sổ đơn'], ['Nối', 'Dây tín hiệu: giữ Nối rồi quét qua mọi nơi nhận'], ['Thừng', 'Dây thừng: buộc hai đầu vào bất cứ thứ gì để kéo, treo, đu, trượt'], ['Chỉ', 'Bạn trong phố thấy nơi bạn đang ngắm'], ['Máy ảnh', 'Ngắm và chụp, ảnh nằm trong Đơn, mục Album'], ['Dừng', 'Hoàn tác, biểu cảm, nhắn tin, cài đặt'],
   ] : [
     ['W A S D', 'Đi'], ['Shift', 'Chạy'], ['Space', 'Nhảy. Giữ khi đang rơi: mở đèn lồng bay'], ['C', 'Cuộn tròn lăn. Đang bơi: lặn. Đang xây: đi rón rén'], ['Lăn chuột', 'Xa, gần. Đang xây: nâng, hạ'], ['E', 'Dùng, ôm, nói chuyện'], ['Chuột trái', 'Đặt linh kiện, giữ và kéo để đặt cả dãy, sàn, tường. Đang ôm hàng: giữ để ngắm, thả để ném'], ['Chuột phải', 'Tháo linh kiện'], ['Q', 'Kho linh kiện'], ['1 tới 9', 'Ô nhanh, bấm lại để cất'], ['R', 'Xoay. Shift R đổi hướng'],
-    ['Y', 'Đang cầm linh kiện: gắn cả hai bên máy, hay một bên'], ['X', 'Nối dây tín hiệu: bấm nơi phát, giữ chuột quét qua mọi nơi nhận'], ['U', 'Dây thừng: buộc hai đầu vào bất cứ thứ gì, rồi E để nắm. Kéo, treo, đu, trượt đều được'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['M', 'Mua đủ nguyên liệu còn thiếu cho thứ đang cầm'], ['Z', 'Hoàn tác lần đặt cuối, kể cả một dãy hay một bản vẽ'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['K', 'Khiêng đồ nặng, hay cả cái máy, cùng bạn'], ['Chuột giữa, L', 'Chỉ chỗ cho cả phố thấy'], ['V', 'Biểu cảm'], ['Enter', 'Nhắn tin'],
+    ['Y', 'Đang cầm linh kiện: gắn cả hai bên máy, hay một bên'], ['X', 'Nối dây tín hiệu: bấm nơi phát, giữ chuột quét qua mọi nơi nhận'], ['U', 'Dây thừng: buộc hai đầu vào bất cứ thứ gì, rồi E để nắm. Kéo, treo, đu, trượt đều được'], ['G', 'Đổi thông số của linh kiện'], ['P', 'Sơn linh kiện đang ngắm'], ['F', 'Thả máy chạy, hoặc giữ lại để sửa'], ['T', 'Soi lực trên mối nối'], ['M', 'Mua đủ nguyên liệu còn thiếu cho thứ đang cầm'], ['Z', 'Hoàn tác lần đặt cuối, kể cả một dãy hay một bản vẽ'], ['B', 'Bản vẽ'], ['Tab', 'Túi, mua bán, ăn uống'], ['N', 'Ăn lại món vừa ăn'], ['J', 'Sổ đơn'], ['K', 'Khiêng đồ nặng, hay cả cái máy, cùng bạn'], ['Chuột giữa, L', 'Chỉ chỗ cho cả phố thấy'], ['V', 'Biểu cảm'], ['O', 'Máy ảnh: chuột trái chụp, lăn chuột phóng gần, R tự chụp'], ['Enter', 'Nhắn tin'],
   ];
   const facts = [
     `Đèn lồng bay theo khí thật: gió đẩy, sườn đồi hắt gió lên, khí nóng từ máy sưởi, máy phát hay miệng núi lửa nâng lên. Quạt gắn úp xuống thì thổi ngược lên trời. Ôm hàng nặng thì rơi nhanh hơn.`,

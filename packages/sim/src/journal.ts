@@ -1,4 +1,4 @@
-export const PAGES = { sea: 'Biển', sky: 'Trời', town: 'Đất', pets: 'Thú vật' } as const;
+export const PAGES = { sea: 'Biển', sky: 'Trời', town: 'Đất', pets: 'Thú vật', lens: 'Ảnh' } as const;
 /** What the town can find out. The book shows a picture and a hint until somebody has done it. */
 export interface Find {
   id: string;
@@ -51,6 +51,19 @@ export const FINDS: readonly Find[] = [
   { id: 'kite', of: 'sky', icon: 'j_kite', xu: 80, name: 'Diều đậu', hint: 'Gió lớn, đèn lồng đang mở, mà đầu dây thì buộc chặt.', text: 'Gió lùa qua đèn lồng nâng bạn lên, còn dây giữ cho đèn không trôi đi. Dây chùng thì đèn trôi cùng gió, không còn gì nâng nữa, và diều rơi.' },
   { id: 'lead', of: 'pets', icon: 'j_lead', xu: 40, name: 'Dắt thú đi dạo', hint: 'Thú trong phố đi đâu tuỳ thích. Muốn chúng đi cùng mình thì sao?', text: 'Con thú đi theo dây, dù không chắc nó có đồng ý không.' },
   { id: 'folks', of: 'town', icon: 'j_folks', xu: 100, name: 'Quen cả phố', hint: 'Ai trong phố cũng có chuyện để kể.', text: 'Phố đã chào đủ mọi người.' },
+  { id: 'snap', of: 'lens', icon: 'j_snap', xu: 20, name: 'Tấm ảnh đầu tiên', hint: 'Trong túi có cái máy ảnh: bấm O, hoặc chạm hình máy ảnh ở hàng trên cùng.', text: 'Ảnh là ánh sáng đi qua một lỗ nhỏ rồi được giữ lại. Một cái hộp kín khoét lỗ bằng đầu kim cũng chụp được, chỉ có điều ảnh bị lộn ngược.' },
+  { id: 'snap_pals', of: 'lens', icon: 'j_pals', xu: 40, two: true, name: 'Ảnh chung', hint: 'Hai đậu cùng nhìn vào một ống kính.', text: 'Ống kính nhìn càng rộng thì thứ ở gần càng to so với thứ ở xa. Vì vậy ai đứng sát máy nhất thì trông mặt to nhất.' },
+  { id: 'snap_folk', of: 'lens', icon: 'j_folk', xu: 20, name: 'Chân dung', hint: 'Người trong phố ai cũng muốn có một tấm ảnh thật rõ mặt.', text: 'Lùi ra vài bước rồi phóng gần thì khuôn mặt cân đối hơn là đưa máy tới sát. Thợ chụp chân dung vẫn làm vậy.' },
+  { id: 'snap_pet', of: 'lens', icon: 'j_pet', xu: 20, name: 'Cận cảnh', hint: 'Gà, vịt, heo con nào cũng ăn ảnh, miễn là chịu đứng yên.', text: 'Mắt gà và heo nằm hai bên đầu nên nhìn được gần khắp xung quanh. Đổi lại, nhìn thẳng bằng cả hai mắt thì chúng chỉ thấy một khoảng hẹp.' },
+  { id: 'snap_gull', of: 'lens', icon: 'j_gull', xu: 30, name: 'Hải âu giữa trời', hint: 'Chụp thứ đang bay thì phải lia máy theo.', text: 'Hải âu lượn được lâu mà ít đập cánh, vì gió gặp sóng và bờ đá bị hắt lên, đỡ lấy đôi cánh dài và hẹp.' },
+  { id: 'snap_sunset', of: 'lens', icon: 'j_sunset', xu: 30, name: 'Mặt trời sát chân trời', hint: 'Có lúc nhìn thẳng vào mặt trời mà không chói.', text: 'Mặt trời ở thấp thì nắng phải đi xuyên qua lớp không khí dày hơn. Màu xanh tản đi hết dọc đường, chỉ còn đỏ và cam tới được đây.' },
+  { id: 'snap_moon', of: 'lens', icon: 'j_moon', xu: 30, name: 'Trăng đầy khung', hint: 'Đêm quang mây, phóng ống kính hết cỡ.', text: 'Trăng mới mọc trông to hơn chỉ vì mắt so nó với nhà cửa ở chân trời. Đo trên ảnh thì lúc nào trăng cũng to bằng nhau.' },
+  { id: 'snap_lava', of: 'lens', icon: 'j_lava', xu: 30, name: 'Núi lửa ban đêm', hint: 'Có một nơi ban đêm lại rực rỡ hơn ban ngày.', text: 'Đá nóng trên khoảng 500 °C bắt đầu tự phát sáng: đỏ sẫm, rồi cam, rồi vàng. Nhìn màu dung nham là đoán được nó nóng tới đâu.' },
+  { id: 'snap_town', of: 'lens', icon: 'j_town', xu: 30, name: 'Cả phố trong một tấm', hint: 'Lên cao, rồi lùi lại cho tới khi thấy hết Chợ Đêm.', text: 'Đứng càng cao thì chân trời càng lùi xa. Cao 25 mét nhìn được gần 18 km mặt biển, muốn nhìn xa gấp đôi thì phải cao gấp bốn.' },
+  { id: 'snap_turtle', of: 'lens', icon: 'j_turtle', xu: 40, name: 'Bác rùa', hint: 'Có một bác bơi vòng quanh Rạn San Hô, chẳng bao giờ vội.', text: 'Rùa biển thở bằng phổi như mình, nhưng lúc nghỉ thì một hơi nằm dưới nước được vài giờ, vì tim nó khi đó đập rất chậm.' },
+  { id: 'snap_clown', of: 'lens', icon: 'j_clown', xu: 40, name: 'Cá hề ở nhà', hint: 'Có loài cá dám ngủ giữa đám tua biết chích.', text: 'Lớp nhầy trên da giúp cá hề không bị hải quỳ chích. Cá có chỗ trốn, còn hải quỳ có người đuổi giúp kẻ tới gặm.' },
+  { id: 'snap_jelly', of: 'lens', icon: 'j_jelly', xu: 40, name: 'Sứa giấy', hint: 'Ban ngày như giấy, ban đêm như đèn, mà không hề có tim.', text: 'Sứa không có tim, không có não, và khoảng 95% cơ thể là nước. Vậy mà chúng đã trôi trong biển hơn 500 triệu năm.' },
+  { id: 'snap_koi', of: 'lens', icon: 'j_koi', xu: 60, name: 'Cá chép lồng đèn', hint: 'Đêm xuống, có ba ngọn đèn bơi từ rạn này sang rạn kia.', text: 'Nước nuốt màu đỏ trước tiên, nên xuống sâu thì mọi thứ ngả xanh. Thứ gì dưới đó còn đỏ rực là vì tự nó phát sáng.' },
 ];
 const BY_ID = new Map(FINDS.map((f) => [f.id, f]));
 export const findOf = (id: string): Find | undefined => BY_ID.get(id);

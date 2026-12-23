@@ -31,6 +31,7 @@ export * from './rope';
 export * from './roping';
 export * from './journal';
 export * from './sights';
+export * from './snaps';
 export * from './mates';
 export * from './flames';
 export * from './races';
