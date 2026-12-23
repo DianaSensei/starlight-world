@@ -31,6 +31,24 @@ export class FlightComputer {
   private lean: Vec = v3();
   /** Share of the full lean it can afford, 0 to 1: less when the fans run at their limit and it still sinks. */
   private give = 1;
+  /** Spot it stays over while nobody pushes the stick. */
+  private spot?: Vec;
+
+  /** Ground speed to aim for: where the stick points, or back to the spot it was left over. */
+  private steer(c: Controls, com: Vec, v: Vec, fw: Vec, goods?: Vec): Vec {
+    if (Math.abs(c.fwd) > 0.1) {
+      this.spot = undefined;
+      return scale(fw, c.fwd * 9);
+    }
+    if (goods) this.spot = v3(com.x + goods.x, 0, com.z + goods.z);
+    else if (!this.spot && Math.hypot(v.x, v.z) < 0.8) this.spot = v3(com.x, 0, com.z);
+    if (!this.spot) return v3();
+    const back = v3(this.spot.x - com.x, 0, this.spot.z - com.z);
+    const far = Math.hypot(back.x, back.z);
+    // Blown or pushed far off: a new spot will do.
+    if (far > 4) this.spot = undefined;
+    return scale(back, Math.min(0.5, 1.4 / Math.max(far, 1e-3)));
+  }
 
   /** Shares lift between upward fans like a real multicopter: total thrust and tilt torque at the same time. */
   fly(m: Machine, up: Part[], c: Controls, body: Body): void {
@@ -45,6 +63,7 @@ export class FlightComputer {
       this.trim = v3();
       this.lean = v3();
       this.give = 0;
+      this.spot = undefined;
       return;
     }
     let com = v3();
@@ -58,7 +77,10 @@ export class FlightComputer {
     const lift = m.lifters.length * 440;
     // Comes down slower and slower near the ground.
     const room = com.y - m.env.surface(com.x, com.y, com.z);
-    const vy = c.act > 0 ? 3.4 : c.down > 0 ? -clamp((room - 1.5) * 0.7, 0.8, 2.8) : 0;
+    // Coming down with an empty clamp it slides over the goods below, and waits above them until they fit.
+    const goods = c.down > 0 && Math.abs(c.fwd) < 0.1 ? m.env.below(m) : undefined;
+    const beside = goods && goods.y > -1.6 && Math.hypot(goods.x, goods.z) > 0.25;
+    const vy = c.act > 0 ? 3.4 : c.down > 0 && !beside ? -clamp((room - 1.5) * 0.7, 0.8, 2.8) : 0;
     if (vy) this.hold = com.y;
     else if (Math.abs(this.hold! - com.y) > 4) this.hold = com.y;
     const climb = vy || clamp((this.hold! - com.y) * 1.2, -1.5, 1.5);
@@ -67,10 +89,10 @@ export class FlightComputer {
     const fw = norm(v3(f.x, 0, f.z));
     const rt = v3(-fw.z, 0, fw.x);
     // Lean to reach the asked ground speed, and lean back to stop.
-    const wantF = c.fwd * 9;
-    const sideV = dot(v, rt);
+    const go = this.steer(c, com, v, fw, goods);
+    const miss = dot(go, fw) - dot(v, fw);
+    const sideV = dot(v, rt) - dot(go, rt);
     // Slow part of the lean: learns to stand against a steady wind.
-    const miss = wantF - dot(v, fw);
     // It only learns close to the wanted speed and with its full lean, or it would overshoot after every push of the stick.
     const mf = Math.abs(miss) < 2.5 ? miss : 0;
     const more = v3(fw.x * mf - rt.x * sideV, 0, fw.z * mf - rt.z * sideV);
@@ -83,10 +105,13 @@ export class FlightComputer {
     this.give = clamp(this.give + (this.maxed && short > 0 ? -0.015 * Math.min(1, short) : 0.015), 0, 1);
     const sink = clamp((Math.min(climb, 0) - v.y - 0.4) / 1.4, 0, 1);
     const max = clamp(Math.sqrt(Math.max(0, 1 / (need * need + 1e-6) - 1)) * 0.8, 0.04, 0.42) * (1 - 0.85 * sink) * this.give;
-    const ahead = clamp(miss * 0.07 + dot(this.trim, fw), -max, max);
-    const aside = clamp(-sideV * 0.07 + dot(this.trim, rt), -max * 0.8, max * 0.8);
+    // Over a spot it answers quicker: small corrections cost no lift.
+    const firm = this.spot ? 0.2 : 0.07;
+    const ahead = clamp(miss * firm + dot(this.trim, fw), -max, max);
+    const aside = clamp(-sideV * firm + dot(this.trim, rt), -max * 0.8, max * 0.8);
     // Full swings from one side to the other cost all the lift, so a hasty stick is smoothed out.
-    this.lean = v3(this.lean.x + (fw.x * ahead + rt.x * aside - this.lean.x) * SWING, 0, this.lean.z + (fw.z * ahead + rt.z * aside - this.lean.z) * SWING);
+    const swing = this.spot ? 0.25 : SWING;
+    this.lean = v3(this.lean.x + (fw.x * ahead + rt.x * aside - this.lean.x) * swing, 0, this.lean.z + (fw.z * ahead + rt.z * aside - this.lean.z) * swing);
     const goal = norm(v3(this.lean.x, 1, this.lean.z));
     const e = cross(upv, goal);
     // Goods lying loose on the deck are felt as a climb that comes out too slow.

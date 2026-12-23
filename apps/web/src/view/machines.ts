@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, CELL, isWheel, localCentre, localRot, partDef, qAxis, QID, qMul, rotate, v3, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, CELL, dot, isWheel, len, localCentre, localRot, partDef, qAxis, QID, qMul, rotate, sub, v3, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
@@ -30,6 +30,24 @@ export function partPose(c: ConView, p: Part): { p: Vec; q: Quat } {
   return { p: add(b.p, rotate(b.q, localCentre(p))), q: qMul(b.q, localRot(p)) };
 }
 
+/** The player at the controls of a machine, and what is drawn see-through for them. */
+interface Pilot {
+  con: number;
+  eye: Vec;
+  me: Vec;
+  haze: Batches;
+}
+/** Radius of a balloon and a bit, metres. */
+const BALLOON = 2.7;
+/** Does a balloon stand in the line from the lens past its pilot? */
+function hides(at: Vec, p: Pilot): boolean {
+  const w = sub(p.me, p.eye);
+  const l = len(w) || 1;
+  const d = sub(at, p.eye);
+  const along = dot(d, w) / l;
+  return along > 0 && along < l + 1.5 && len(d) ** 2 - along ** 2 < BALLOON ** 2;
+}
+
 export class MachineView {
   /** Construct ids whose joint loads are painted. */
   stressOn = 0;
@@ -43,7 +61,7 @@ export class MachineView {
 
   constructor(private readonly terrain: Terrain, private readonly wake: Ripples | null) {}
 
-  draw(m: Mirror, b: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[]): void {
+  draw(m: Mirror, b: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
     this.smoke += dt;
     const puffNow = this.smoke > 0.09;
     if (puffNow) this.smoke = 0;
@@ -67,7 +85,8 @@ export class MachineView {
         if (this.k === 0) continue;
         if (pop !== undefined) flash = Math.max(flash, 0.36 * (1 - (time - pop) / POP / 1.6));
         if (pop !== undefined && time - pop > POP * 1.6) g.pop.delete(part.id);
-        this.part(c, part, at, q, e, raw ?? 0, heat, flash, b, dt, time);
+        const thin = pilot?.con === c.id && (part.kind === 'balloon' || part.kind === 'hydro') && hides(add(at, rotate(q, v3(0, 2.4, 0))), pilot);
+        this.part(c, part, at, q, e, raw ?? 0, heat, flash, thin ? pilot.haze : b, dt, time);
         if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12, halo: 0.8 });
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }

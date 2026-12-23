@@ -2,7 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { cargoDef, isCritter, type Cargo, type CargoKind } from './cargo';
 import { cleanWires, hasFoundation, pieces, regroup, worldCentre, type Construct, type Part } from './construct';
 import type { WorldEvent } from './events';
-import { belts, clamps, drills, tack } from './handling';
+import { below, belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
 import { partDef } from './parts';
@@ -89,6 +89,7 @@ export class World {
         for (const it of this.items.values()) if (it.fixed?.c === c) l.push(this.itemBodies.get(it.id)!.body);
         return l;
       },
+      below: (m) => below(this, m),
       boxTemp: (c, p) => this.boxes.get(`${c}:${p}`)?.temp,
     };
   }
@@ -148,9 +149,14 @@ export class World {
   /** Compiles a construct again after any change to its parts, wires or running state. */
   rebuild(c: Construct): void {
     const old = this.machines.get(c.id);
-    const held: { item: number; part: number; box: boolean }[] = [];
-    for (const it of this.items.values()) if (it.fixed?.c === c.id) held.push({ item: it.id, part: it.fixed.p, box: it.fixed.box });
-    for (const h of held) this.unfix(h.item);
+    const held: { item: number; part: number; box: boolean; at: Vec; q: Quat }[] = [];
+    for (const it of this.items.values()) {
+      if (it.fixed?.c !== c.id) continue;
+      const p = old?.byId.get(it.fixed.p);
+      const back = old && p && qConj(old.rotOf(p));
+      if (back) held.push({ item: it.id, part: p.id, box: it.fixed.box, at: rotate(back, sub(this.itemPos(it.id), old.posOf(p))), q: qMul(back, this.itemRot(it.id)) });
+      this.unfix(it.id);
+    }
     let vel: Map<number, { l: Vec; a: Vec }> | undefined;
     if (old) {
       vel = new Map([...old.bodies].map(([g, b]) => [g, { l: b.linvel(), a: b.angvel() }]));
@@ -180,7 +186,15 @@ export class World {
           b.setAngvel(v.a, true);
         }
       }
-    for (const h of held) if (m.byId.has(h.part)) this.fix(h.item, c.id, h.part, h.box);
+    for (const h of held) {
+      const p = m.byId.get(h.part);
+      if (!p) continue;
+      // Goods come along when the machine is put somewhere else, as when it is stood up for repairs.
+      const b = this.itemBodies.get(h.item)!.body;
+      b.setTranslation(add(m.posOf(p), rotate(m.rotOf(p), h.at)), true);
+      b.setRotation(qMul(m.rotOf(p), h.q), true);
+      this.fix(h.item, c.id, h.part, h.box);
+    }
     for (const p of c.parts) if (p.kind === 'icebox' && !this.boxes.has(`${c.id}:${p.id}`)) this.boxes.set(`${c.id}:${p.id}`, { temp: this.tempAt(m.posOf(p)) });
     this.dirty.add(c.id);
     this.measure(c.id);

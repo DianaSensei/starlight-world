@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { freeBox } from './bed';
+import { freeHold } from './bed';
 import type { Blueprint } from './blueprint';
 import { cargoDef } from './cargo';
 import { putAt, throwDir, throwSpeed } from './carry';
@@ -8,6 +8,7 @@ import { smear, stepCoats, type Coat } from './coat';
 import { briefsFor, finishBrief, newTrek, RULES, stepBriefs, type Brief, type Today, type Trek } from './daily';
 import { stepFlames } from './flames';
 import { eat, liftLimit } from './food';
+import { hand } from './handling';
 import { mix } from './lab';
 import { lay, layRow, place, stamp, undo } from './building';
 import { checkOrders } from './goals';
@@ -464,6 +465,7 @@ export class Game {
         w.emit({ t: 'click', at });
         return;
       case 'clamp':
+        if (pl.carry && !con.wires.some((x) => x.b === part.id)) return hand(w, pl, con, part);
         part.on = part.on === false;
         w.dirty.add(con.id);
         w.emit({ t: 'click', at });
@@ -496,7 +498,7 @@ export class Game {
       case 'icebox': {
         const inside = w.boxed(con.id, part.id);
         if (pl.carry) {
-          const box = freeBox(con.parts, part, (p) => !!w.boxed(con.id, p.id));
+          const box = freeHold(con, part, (p) => !!w.boxed(con.id, p.id));
           if (!box) return 'Thùng nào cũng có hàng rồi.';
           const id = pl.carry;
           w.letGo(pl);

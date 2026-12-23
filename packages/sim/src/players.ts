@@ -5,6 +5,7 @@ import type { Coat } from './coat';
 import { legs, PUFFS, type FxId } from './food';
 import { fling, landing, stepHeld, type Grip } from './friends';
 import { GROUPS, type Controls } from './machine';
+import { sidestep } from './sidestep';
 import type { World } from './world';
 
 export interface PlayerInput {
@@ -170,6 +171,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     }
   }
   const base = ground?.vel ?? v3();
+  // Held up although the legs push.
+  if (ground && !careful && !curl && drive > 0.3 && (v.x - base.x) * dir.x + (v.z - base.z) * dir.z < speed * 0.6) dir = sidestep(w, p, dir);
   const want = add(scale(dir, speed), v3(base.x, 0, base.z));
   const slick = ground?.skin === 'soap' || ground?.skin === 'ice';
   const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : 60) : p.swim ? 14 : p.flown ? 2 : 16;

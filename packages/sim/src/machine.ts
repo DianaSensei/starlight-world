@@ -46,6 +46,8 @@ export interface MachineEnv {
   emit(e: MachineEvent): void;
   /** Goods held by clamps or boxes of a construct. */
   cargo(constructId: number): Body[];
+  /** Way from an empty clamp under a machine to the goods it could take from there. */
+  below(m: Machine): Vec | undefined;
   /** Temperature inside an icebox, or undefined. */
   boxTemp(constructId: number, partId: number): number | undefined;
 }
@@ -595,7 +597,8 @@ export class Machine {
       this.think(dt);
       for (const p of this.con.parts) {
         const wired = this.read(p, true);
-        if (p.kind === 'lamp') this.effort.set(p.id, wired.wired ? (wired.v > 0 ? 1 : 0) : 1);
+        // Nothing moves before the machine is let go, but lamps shine and goods are kept cold or hot while loading.
+        if (p.kind === 'lamp' || p.kind === 'cooler' || p.kind === 'heater') this.effort.set(p.id, wired.wired ? (wired.v > 0 ? 1 : 0) : 1);
         else if (partDef(p.kind).use) this.effort.set(p.id, 0);
       }
       this.electricity(dt);

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { Bot } from './bots';
 import { v3 } from './math';
+import { drive } from './testkit';
 
 test('heavy: a clamp truck takes 70 kg boxes over the bridge', async () => {
   const b = await Bot.at('heavy');
@@ -38,29 +39,39 @@ test('ghost: a pilotless drone brings a crate to the frozen island', async () =>
   b.go(-70, 3.8, 32);
   const id = b.items()[0];
   const c = b.stamp('ghost', -73, 4.5, 38, 0);
+  // Handed over under the belly, before the machine runs.
   const cl = c.parts.find((p) => p.kind === 'clamp')!;
   const at = w.machines.get(c.id)!.posOf(cl);
-  b.load(id, v3(at.x, at.y - 0.45, at.z));
+  b.go(at.x, at.y - 0.4, at.z - 1.6);
+  b.load(id, v3(at.x, at.y - 0.4, at.z - 2.4));
+  b.cmd({ c: 'grab', item: id });
+  b.run(0.5);
+  b.cmd({ c: 'use', con: c.id, part: cl.id });
+  b.run(0.5);
+  expect(w.items.get(id)!.fixed).toMatchObject({ c: c.id, p: cl.id });
   b.cmd({ c: 'live', con: c.id, on: true });
   b.run(110, () => b.g.done.includes('ghost'));
   expect(b.g.done).toContain('ghost');
 }, 30000);
 
-test('great: a lifter carries three 45 kg cores to the sky', async () => {
+test('great: a lifter fetches three 45 kg cores from the grass and carries them to the sky', async () => {
   const b = await Bot.at('great');
   const w = b.g.world;
   b.go(-70, 3.8, 40);
   const c = b.stamp('lifter', -73, 4.5, 40, 0);
   b.sit(c);
   for (let trip = 0; trip < 3; trip++) {
-    const id = b.items()[0];
-    const cl = w.constructs.get(c.id)!.parts.find((p) => p.kind === 'clamp')!;
-    const at = w.machines.get(c.id)!.posOf(cl);
-    b.load(id, v3(at.x, at.y - 0.45, at.z));
+    const core = w.itemPos(b.items()[0]);
+    b.fly(c, core.x, core.z, 55, { limit: 90, land: false });
+    // Only C from here on: it finds the core below and closes its clamp on it.
+    b.run(40, () => {
+      drive(b.me, { down: 1 });
+      return b.items().some((i) => w.items.get(i)!.fixed);
+    });
+    expect(b.items().filter((i) => w.items.get(i)!.fixed?.c === c.id).length).toBe(1);
     b.fly(c, -20, -121, 55, { limit: 90 });
     b.run(3);
-    if (b.items().length !== 2 - trip) break;
-    if (trip < 2) b.fly(c, -73, 40, 55, { limit: 90 });
+    expect(b.items().length).toBe(2 - trip);
   }
   expect(b.g.done).toContain('great');
 }, 60000);

@@ -43,3 +43,20 @@ test('a loaded drone takes off with the stick pushed right away', async () => {
   expect(to.y - from.y).toBeGreaterThan(8);
   expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(15);
 }, 30000);
+
+test('a machine left alone in the air stays over its spot', async () => {
+  const b = await Bot.at('great');
+  b.go(-70, 3.8, 40);
+  const c = b.stamp('lifter', -73, 4.5, 40, 0);
+  b.sit(c);
+  b.run(5, () => drive(b.me, { act: 1 }));
+  b.run(4, () => drive(b.me, {}));
+  const from = b.pos(c);
+  let far = 0;
+  b.run(20, () => {
+    drive(b.me, {});
+    const p = b.pos(c);
+    far = Math.max(far, Math.hypot(p.x - from.x, p.z - from.z));
+  });
+  expect(far).toBeLessThan(1.6);
+}, 30000);

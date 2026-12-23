@@ -230,7 +230,7 @@ export const PRESETS = {
   },
   ghost: {
     name: 'Máy bay tự lái',
-    text: 'Đặt cạnh cờ hiệu cùng kênh ở nơi đến. Để thùng dưới bụng, bấm F là bay.',
+    text: 'Bay tới cờ hiệu cùng kênh đã cắm ở nơi đến. Ôm thùng lại, bấm E đưa vào tay kẹp, rồi bấm F là bay.',
     build(b) {
       b.box('bamboo', -1, 0, -1, 1, 0, 1);
       for (const s of [1, -1]) {
@@ -247,14 +247,14 @@ export const PRESETS = {
       b.put('battery', -1, 1, 1);
       b.put('battery', -1, 1, -1);
       b.put('clamp', 0, -1, 0, { dir: 3 });
-      // Legs keep the belly high enough for a crate.
-      for (const [x, z] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) b.box('bamboo', x, -3, z, x, -1, z);
+      // Legs keep the belly just high enough for a crate.
+      for (const [x, z] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) b.box('bamboo', x, -2, z, x, -1, z);
       for (const [x, z] of spots) b.wire(pilot, b.put('fan', x, 1, z));
     },
   },
   lifter: {
     name: 'Máy bay cẩu',
-    text: 'Mười sáu quạt, một bóng heli, tay kẹp dưới bụng: nhấc được lõi đèn 45 kg. Đáp trùm lên hàng rồi giữ Space.',
+    text: 'Mười sáu quạt, một bóng heli, tay kẹp dưới bụng: nhấc được lõi đèn 45 kg. Bay tới trên lõi rồi giữ C, máy tự canh và kẹp.',
     build(b) {
       b.box('bamboo', -2, 0, -2, 2, 0, 2);
       const seat = b.put('seat', 1, 1, 0, { yaw: 1 });
@@ -269,7 +269,7 @@ export const PRESETS = {
           b.wire(seat, b.put('fan', k, 1, s));
         }
       b.put('clamp', 0, -1, 0, { dir: 3 });
-      for (const [x, z] of [[2, 2], [-2, 2], [2, -2], [-2, -2]]) b.box('bamboo', x, -3, z, x, -1, z);
+      for (const [x, z] of [[2, 2], [-2, 2], [2, -2], [-2, -2]]) b.box('bamboo', x, -2, z, x, -1, z);
     },
   },
 } as const satisfies Record<string, Preset>;

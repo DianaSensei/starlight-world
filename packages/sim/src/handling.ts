@@ -1,16 +1,65 @@
+import { cargoDef } from './cargo';
+import type { Construct, Part } from './construct';
 import { CELL, DIRS } from './grid';
-import { addScaled, clamp, dist, qConj, rotate, scale, sub } from './math';
+import { GROUPS, type Machine } from './machine';
+import { addScaled, clamp, dist, qConj, rotate, scale, sub, type Vec } from './math';
 import { clasp, clasped, free } from './friends';
+import type { Player } from './players';
 import type { World } from './world';
+
+/** What a clamp has hold of. */
+const gripped = (w: World, c: number, p: number): number => [...w.items.values()].find((it) => it.fixed && !it.fixed.box && it.fixed.c === c && it.fixed.p === p)?.id ?? 0;
+
+/** Middle of goods that a clamp holds, `r` is half their width. */
+export const grip = (at: Vec, dir: Vec, r: number): Vec => addScaled(at, dir, CELL / 2 + r + 0.02);
+
+/** Gives the goods in hand to a clamp. */
+export function hand(w: World, pl: Player, con: Construct, part: Part): string | void {
+  const m = w.machines.get(con.id)!;
+  if (gripped(w, con.id, part.id)) return 'Tay kẹp đang giữ hàng rồi.';
+  const id = pl.carry;
+  const body = w.itemBody(id)!;
+  const at = grip(m.posOf(part), m.dirOf(part, DIRS[part.dir]), cargoDef(w.items.get(id)!.kind).r);
+  const room = w.phys.intersectionWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, new w.R.Ball(0.12), undefined, GROUPS.look >>> 0, undefined, body, (c) => c.handle !== pl.collider.handle) === null;
+  if (!room) return 'Trước tay kẹp chưa đủ chỗ.';
+  w.letGo(pl);
+  body.setTranslation(at, true);
+  body.setRotation(m.bodyOf(part).rotation(), true);
+  part.on = true;
+  w.dirty.add(con.id);
+  w.fix(id, con.id, part.id, false);
+  w.emit({ t: 'grab', at });
+}
+
+/** Furthest that a machine coming down slides aside to get over goods, and from how high it sees them, metres. */
+const SLIDE = 2.6;
+const SEES = 14;
+/** Way from the empty clamp under a machine to the nearest goods below it. */
+export function below(w: World, m: Machine): Vec | undefined {
+  let best: Vec | undefined;
+  for (const p of m.con.parts) {
+    if (p.kind !== 'clamp') continue;
+    const dir = m.dirOf(p, DIRS[p.dir]);
+    if (dir.y > -0.7 || gripped(w, m.con.id, p.id)) continue;
+    const at = addScaled(m.posOf(p), dir, CELL);
+    for (const it of w.items.values()) {
+      if (it.fixed || it.held) continue;
+      const d = sub(w.itemPos(it.id), at);
+      if (d.y > 0.3 || d.y < -SEES || Math.hypot(d.x, d.z) > (best ? Math.hypot(best.x, best.z) : SLIDE)) continue;
+      best = d;
+    }
+  }
+  return best;
+}
 
 /** Parts that move goods: clamps, conveyor belts and drills. */
 export function clamps(w: World): void {
   for (const m of w.machines.values())
     for (const p of m.con.parts) {
       if (p.kind !== 'clamp') continue;
-      const on = m.con.live && (m.effort.get(p.id) ?? 0) > 0 && m.served > 0.05;
-      let holding = 0;
-      for (const it of w.items.values()) if (it.fixed && !it.fixed.box && it.fixed.c === m.con.id && it.fixed.p === p.id) holding = it.id;
+      const holding = gripped(w, m.con.id, p.id);
+      // Held for repairs it keeps what it has, and takes nothing new by itself.
+      const on = m.con.live ? (m.effort.get(p.id) ?? 0) > 0 && m.served > 0.05 : !!holding && p.on !== false;
       const bean = holding ? undefined : clasped(w, m.con.id, p.id);
       if (bean) {
         if (!on) free(w, bean, bean.body.linvel(), 'máy');
@@ -22,7 +71,10 @@ export function clamps(w: World): void {
         let got = false;
         for (const it of w.items.values()) {
           if (it.fixed || it.held || dist(w.itemPos(it.id), at) > 0.42) continue;
-          if (w.fix(it.id, m.con.id, p.id, false, Math.abs(m.dirOf(p, DIRS[p.dir]).y) < 0.5 ? 0.12 : 0)) w.emit({ t: 'grab', at });
+          const dir = m.dirOf(p, DIRS[p.dir]);
+          // From below they are drawn up tight against the clamp.
+          if (dir.y < -0.7) w.itemBody(it.id)?.setTranslation(grip(m.posOf(p), dir, cargoDef(it.kind).r), true);
+          if (w.fix(it.id, m.con.id, p.id, false, Math.abs(dir.y) < 0.5 ? 0.12 : 0)) w.emit({ t: 'grab', at });
           got = true;
           break;
         }

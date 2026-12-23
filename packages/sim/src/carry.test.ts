@@ -116,6 +116,27 @@ test('goods stay in the hands of a bean that runs while looking at its feet', as
   expect(p.body.translation().z).toBeLessThan(31);
 });
 
+test('a bean running at a lamp post goes round it, and its ice cream comes along', async () => {
+  const b = await Bot.at('cream');
+  const lost: number[] = [];
+  for (let lane = 47; lane <= 50; lane += 0.2) {
+    b.go(24.4, 4.2, 43.7);
+    const id = b.items()[0];
+    b.load(id, v3(24.4, 4, 44.6));
+    Object.assign(b.me.input, { yaw: 0, pitch: 0, mx: 0, mz: 0, run: true });
+    b.cmd({ c: 'grab', item: id });
+    b.run(1);
+    b.run(5, () => {
+      const p = b.me.body.translation();
+      const yaw = Math.atan2(49 - p.x, lane - p.z);
+      Object.assign(b.me.input, { yaw, mx: Math.sin(yaw), mz: Math.cos(yaw) });
+      return p.x > 46;
+    });
+    if (b.me.carry !== id || b.me.body.translation().x < 46) lost.push(+lane.toFixed(1));
+  }
+  expect(lost).toEqual([]);
+}, 30000);
+
 test('goods are fetched from as far as the hands can point', async () => {
   const { p, hold } = await yard();
   p.input.yaw = Math.PI;

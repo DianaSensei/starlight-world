@@ -1,5 +1,5 @@
 import { BED_REACH } from './carry';
-import type { Part, Pose } from './construct';
+import type { Part, Pose, Wire } from './construct';
 import { CELL, cellKey, DIRS } from './grid';
 import { add, dist, rotate, v3, yawOf, type Vec } from './math';
 import { FLAT } from './slab';
@@ -11,10 +11,11 @@ const STRAY = 1.9;
 
 /** How many cells away from the box somebody points at another one may take the goods. */
 const NEXT = 4;
-/** The box that goods in hand go into: the one pointed at, or the nearest empty one beside it. */
-export function freeBox(parts: readonly Part[], aimed: Part, full: (p: Part) => boolean): Part | undefined {
+/** What takes goods from a hand: a warm box, or a clamp that grips by itself. The one pointed at, or the nearest free one beside it. */
+export function freeHold(c: { parts: readonly Part[]; wires: readonly Wire[] }, aimed: Part, full: (p: Part) => boolean): Part | undefined {
+  const takes = (p: Part): boolean => p.kind === 'icebox' || (p.kind === 'clamp' && !c.wires.some((x) => x.b === p.id));
   const far = (p: Part): number => Math.abs(p.x - aimed.x) + Math.abs(p.y - aimed.y) + Math.abs(p.z - aimed.z);
-  return parts.filter((p) => p.kind === 'icebox' && far(p) <= NEXT && !full(p)).sort((a, b) => far(a) - far(b))[0];
+  return c.parts.filter((p) => takes(p) && (p.kind === aimed.kind || !takes(aimed)) && far(p) <= NEXT && !full(p)).sort((a, b) => far(a) - far(b))[0];
 }
 
 export interface Slot {

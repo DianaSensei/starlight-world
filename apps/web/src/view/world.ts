@@ -9,6 +9,7 @@ import type { Ripples } from '../gfx/ripple';
 import type { Stage } from '../gfx/stage';
 import { Veils } from '../gfx/veil';
 import type { Landing } from '../play/carry';
+import type { Below } from '../play/pilot';
 import { Batches } from './batches';
 import { Ambient } from './ambient';
 import { drawBean, inFace } from './beans';
@@ -22,7 +23,7 @@ import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
 import { CritterView } from './critters';
-import { drawAim, drawPlaces, layPlaces } from './places';
+import { dotAhead, drawAim, drawBelow, drawPlaces, layPlaces } from './places';
 import { Pops, ZIP } from './pops';
 import { rod, TownView } from './town';
 
@@ -51,6 +52,9 @@ export interface Marks {
   /** Where goods in hand will be set down, the path of a throw, and the goods under the reticle. */
   land?: Landing | null;
   arc?: readonly Vec[];
+  /** The machine this player sits in, and where it would come down. */
+  ride?: number;
+  below?: Below | null;
   target?: number;
   /** Camera is inside the player's own bean. */
   hideMe: boolean;
@@ -66,6 +70,8 @@ export class WorldView {
   readonly nodeHit = new Map<number, number>();
   private readonly dyn: Batches;
   private readonly ghost: Batches;
+  /** Balloons that hang between the lens and their pilot. */
+  private readonly haze: Batches;
   private readonly still: Batches;
   private readonly critters = new CritterView();
   readonly town = new TownView();
@@ -99,6 +105,10 @@ export class WorldView {
     gm.mat.alpha = 0.62;
     gm.set(1, 0);
     this.ghost = new Batches(stage.scene, kit, gm.mat, null, stage.sight);
+    const hm = kitMaterial(stage.scene, stage.air, null, 'haze');
+    hm.mat.alpha = 0.2;
+    hm.set(1, 0);
+    this.haze = new Batches(stage.scene, kit, hm.mat, null, stage.sight);
     this.machines = new MachineView(terrain, wake);
     this.nodes = resourceNodes(terrain);
     this.nodeById = new Map(this.nodes.map((n) => [n.id, n]));
@@ -119,8 +129,10 @@ export class WorldView {
     this.wake?.begin(eye);
     dyn.begin();
     this.ghost.begin();
-    this.machines.draw(m, dyn, fx, dt, time, spots);
-    this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, spots, this.wake, (p) => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30));
+    this.haze.begin();
+    const own = m.players.get(m.you)?.track.p;
+    this.machines.draw(m, dyn, fx, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
+    this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, own, spots, this.wake, (p) => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30));
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     drawColumn(dyn, eye, time);
@@ -131,12 +143,12 @@ export class WorldView {
     this.shoppers.draw(m, dyn, dt, time);
     drawPlaces(dyn, this.veils, m, stage.camera.position, time, stage.sky.state.night, spots);
     drawAim(dyn, marks.land ?? null, marks.arc ?? [], time);
+    if (marks.below) drawBelow(dyn, marks.below, eye, time);
     if (marks.wires) this.drawWires(marks.wires, marks.from, marks.loose, time);
-    // Drawn close to the eye, so that nothing hides them.
     for (const e of marks.ends ?? []) {
-      const v = sub(e.p, eye);
       const s = e.hot ? 0.055 + 0.007 * Math.sin(time * 9) : 0.034;
-      this.dyn.get('fx_spark').add(addScaled(eye, v, 1.7 / Math.max(1.7, len(v))), QID, s, s, s, marks.from === undefined ? 8 : 7, e.hot ? 3 : 1.8);
+      // The same size on the screen, however far away.
+      dotAhead(dyn, eye, e.p, (s * Math.max(1.7, len(sub(e.p, eye)))) / 1.7, marks.from === undefined ? 8 : 7, e.hot ? 3 : 1.8);
     }
     const slip = this.glide(marks.ghosts[0]?.p, dt);
     const shine = -0.42 - 0.12 * Math.sin(time * 5);
@@ -161,6 +173,7 @@ export class WorldView {
     fx.step(dt, dyn, stage.smoke);
     dyn.end();
     this.ghost.end();
+    this.haze.end();
     for (const f of fx.flashes) spots.push({ x: f.p.x, y: f.p.y, z: f.p.z, k: f.k * 2, r: 16 });
     stage.lamps(spots);
     stage.drawSmoke();

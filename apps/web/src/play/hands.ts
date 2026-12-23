@@ -1,6 +1,6 @@
 import type { ConView, ItemView, Mirror } from '@starlight/net';
 import {
-  freeBox, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, twin, v3, WALKER,
+  freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, twin, v3, WALKER,
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -527,13 +527,16 @@ export class Hands {
 
   // ------------------------------------------------------------- using
 
-  /** Offers to put the goods in hand into a box of this machine, the one pointed at or an empty one near it. */
-  private toBox(c: ConView, at: Part, name: string): boolean {
-    const box = freeBox(c.parts, at, (p) => [...this.m.items.values()].some((i) => i.boxed && dist(i.track.p, partPose(c, p).p) < CELL / 2));
-    if (!box) return false;
-    this.tip = { title: 'Thùng giữ nhiệt', lines: [`Cất ${name.toLowerCase()} vào ${box === at || at.kind !== 'icebox' ? 'thùng' : 'thùng trống bên cạnh'}`], keys: [['E', 'Cất vào']] };
-    this.cmd = { c: 'use', con: c.id, part: box.id };
-    this.view.machines.highlight = { c: c.id, p: box.id };
+  /** Offers to put the goods in hand into a box or a clamp of this machine, the one pointed at or a free one near it. */
+  private toHold(c: ConView, at: Part, name: string, r: number): boolean {
+    const mouth = (p: Part): Vec => (p.kind === 'clamp' ? grip(partPose(c, p).p, rotate(c.bodies.get(p.g)!.q, DIRS[p.dir]), r) : partPose(c, p).p);
+    const carry = this.m.players.get(this.m.you)?.carry;
+    const hold = freeHold(c, at, (p) => [...this.m.items.values()].some((i) => i.id !== carry && i.boxed === (p.kind === 'icebox') && dist(i.track.p, mouth(p)) < CELL / 2));
+    if (!hold) return false;
+    const box = hold.kind === 'icebox';
+    this.tip = { title: partDef(hold.kind).name, lines: [box ? `Cất ${name.toLowerCase()} vào ${hold === at || at.kind !== 'icebox' ? 'thùng' : 'thùng trống bên cạnh'}` : `Kẹp giữ ${name.toLowerCase()}`], keys: [['E', box ? 'Cất vào' : 'Đưa vào kẹp']] };
+    this.cmd = { c: 'use', con: c.id, part: hold.id };
+    this.view.machines.highlight = { c: c.id, p: hold.id };
     return true;
   }
   private aimUse(carry: number): void {
@@ -576,7 +579,7 @@ export class Hands {
       const name = it?.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}` : it ? cargoDef(it.kind as CargoKind).name : 'Hàng';
       this.tip = { title: name, lines: [], keys: [['E', 'Đặt xuống'], THROW] };
       if (hit?.t === 'part' && hit.part.kind === 'icebox') {
-        if (!this.toBox(hit.con, hit.part, name)) {
+        if (!this.toHold(hit.con, hit.part, name, 0)) {
           this.tip = { title: 'Thùng giữ nhiệt', lines: [], keys: [], bad: 'Thùng nào cũng có hàng rồi' };
           this.cmd = null;
         }
@@ -596,8 +599,8 @@ export class Hands {
         if (!this.land) return;
         this.cmd = { c: 'drop', at: this.land.at, yaw: this.land.yaw };
         if (hit?.t === 'part' && !hit.con.anchored && this.land.yaw === undefined && this.land.r < 0.25) {
-          // No room on the floor of the machine: one of its boxes will do.
-          if (this.toBox(hit.con, hit.part, name)) return void (this.land = null);
+          // No room on the floor of the machine: one of its boxes or clamps will do.
+          if (this.toHold(hit.con, hit.part, name, cargoDef(it.kind as CargoKind).r)) return void (this.land = null);
           this.tip.lines.push(dist(hit.at, this.me) > 2.6 ? 'Lại gần hơn để xếp lên xe' : 'Máy này không còn chỗ trống');
         }
         this.setLabel = this.land.home ? 'Giao hàng' : 'Đặt xuống';

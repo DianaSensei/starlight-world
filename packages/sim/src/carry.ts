@@ -10,6 +10,8 @@ const SWING = 0.9;
 const SLIP = 2.2;
 /** Hands reach further than that for a moment after they took hold. */
 const FETCH = 0.8;
+/** Goods this far behind are caught on something, metres. */
+const SNAG = 1.2;
 /** Furthest from the bean that goods are set down, metres. */
 export const PUT_REACH = 2;
 /** Beans lean over the rim of a vehicle, so they reach further there. */
@@ -97,6 +99,12 @@ export function stepCarry(w: World, p: Player, dt: number): void {
     w.emit({ t: 'drop', at: { ...c } });
     return w.letGo(p);
   }
+  // A post the bean slipped past keeps hold of the goods: they are lifted round it, if there is room before the hands.
+  if (!p.put && len(d) > SNAG && w.time - p.since > FETCH && clear(w, p, goal)) {
+    body.setTranslation(goal, true);
+    body.setLinvel(pv, true);
+    return;
+  }
   const m = body.mass();
   const v = body.linvel();
   const wantV = add(scale(d, 12), p.put ? ground : pv);
@@ -110,6 +118,16 @@ export function stepCarry(w: World, p: Player, dt: number): void {
   if (cargoDef(it.kind).shape !== 'ball') return square(body, p.put?.yaw ?? p.input.yaw);
   const av = body.angvel();
   body.setAngvel(v3(av.x * 0.8, av.y * 0.8, av.z * 0.8), true);
+}
+/** True when the goods in hand would fit at a spot, with nothing between it and the bean. */
+function clear(w: World, p: Player, at: Vec): boolean {
+  const col = w.itemCollider(p.carry);
+  if (!col) return false;
+  const me = p.body.translation();
+  const own = (c: RAPIER.Collider): boolean => !c.isSensor() && c.handle !== col.handle && c.handle !== p.collider.handle;
+  if (w.phys.intersectionWithShape(at, col.rotation(), col.shape, undefined, undefined, undefined, undefined, own)) return false;
+  const way = sub(at, me);
+  return !w.phys.castRay(new w.R.Ray(me, way), 1, true, undefined, undefined, undefined, undefined, own);
 }
 /** True while the goods in hand press against what the bean stands on. */
 function touches(w: World, p: Player): boolean {
