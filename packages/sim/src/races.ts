@@ -1,5 +1,6 @@
 import type { Game } from './game';
-import { v3, type Vec } from './math';
+import { dist, v3, type Vec } from './math';
+import type { Player } from './players';
 import { rawHeight, SKY } from './terrain';
 
 /** A row of rings to pass in order, by any means: rolling, gliding, wheels, a boat, or thrown by a friend. */
@@ -76,11 +77,17 @@ export function stepRaces(g: Game): void {
       }
     }
     RACES.forEach((race, i) => {
-      if ((run?.race === i && run.next === 1) || !inside(race.rings[0], race.r)) return;
+      if ((run?.race === i && run.next === 1) || !inside(race.rings[0], race.r) || laden(g, p, at)) return;
       g.runs.set(p.id, { race: i, next: 1, t0: w.time });
       w.emit({ t: 'ring', at: race.rings[0], who: p.id, k: 1 });
     });
   }
+}
+/** On the way with goods somebody waits for: that is work, so the rings let it pass. */
+function laden(g: Game, p: Player, at: Vec): boolean {
+  const ids = g.active.flatMap((a) => a.items);
+  if (p.carry && ids.includes(p.carry)) return true;
+  return !!p.seat && ids.some((id) => g.world.items.has(id) && dist(g.world.itemPos(id), at) < 5);
 }
 function finish(g: Game, id: number, name: string, race: Race, t: number): void {
   const best = g.best[race.id];

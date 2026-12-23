@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { trim } from './afloat';
 import { COATS } from './coat';
 import { FlightComputer } from './flight';
 import { cellKey, CELL, DIRS, opposite, type Dir } from './grid';
@@ -614,7 +615,7 @@ export class Machine {
       if (p.kind === 'lamp' || p.kind === 'belt' || p.kind === 'heater' || p.kind === 'cooler' || p.kind === 'drill') e = wired ? Math.max(p.kind === 'belt' ? -1 : 0, v) : 1;
       else if (p.kind === 'clamp') e = wired ? (v > 0 ? 1 : 0) : p.on === false ? 0 : 1;
       else if (p.kind === 'gyro' || p.kind === 'autopilot') e = 1;
-      else if (p.kind === 'fan' || p.kind === 'prop') e = wired ? Math.max(p.kind === 'prop' ? -0.6 : 0, v) : 0;
+      else if (p.kind === 'fan' || p.kind === 'prop') e = wired ? (p.kind === 'prop' ? trim(this.bodyOf(p), this.dirOf(p, DIRS[p.dir]), Math.max(-0.6, v)) : Math.max(0, v)) : 0;
       if (p.kind === 'horn') {
         if (v > 0 && !this.last.get(p.id)) env.emit({ t: 'horn', c: this.con.id, p: p.id, note: p.cfg, at: this.posOf(p) });
         this.last.set(p.id, v > 0 ? 1 : 0);

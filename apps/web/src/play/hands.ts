@@ -1,7 +1,7 @@
 import type { ConView, ItemView, Mirror } from '@starlight/net';
 import {
-  add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, twin, v3, WALKER,
-  type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
+  add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, FOODS, MATS, nearestDir, partDef, priceOf, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, rowCells, sub, SUNK, times, turnBlueprint, twin, v3, WALKER,
+  type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
@@ -188,8 +188,10 @@ export class Hands {
     }
     let dir: Dir = this.aim ?? (OUT.has(kind) ? face : 2);
     if (kind === 'prop' && this.aim === null) {
+      // The second one pushes the same way as the first.
+      const first = on?.parts.find((p) => p.kind === 'prop' && p.dir !== 2 && p.dir !== 3);
       const l = rotate(qConj(q), this.eye.dir);
-      dir = nearestDir(v3(l.x, 0, l.z));
+      dir = first?.dir ?? nearestDir(v3(l.x, 0, l.z));
     }
     const look = dir === 2 && kind !== 'foundation' ? this.facing(q) : 0;
     return { dir, yaw: (look + this.yaw) & 3 };
@@ -201,6 +203,16 @@ export class Hands {
     if (!body || body.q.w < 0.9999 || hit.part.kind === 'foundation' || hit.con.cells.get(hit.part.x, hit.part.y - 1, hit.part.z)) return false;
     const w = add(body.p, v3(hit.part.x * CELL, (hit.part.y - 1) * CELL, hit.part.z * CELL));
     return w.y - this.terrain.ground(w.x, w.y, w.z) > 0.1;
+  }
+
+  /** Pointing at a boat from above: its propeller belongs below the water line, under the block pointed at. */
+  private under(hit: Extract<Hit, { t: 'part' }>, cell: Vec, body: { p: Vec; q: Quat }): (Vec & { on: number }) | null {
+    if (hit.con.anchored || rotate(body.q, v3(0, 1, 0)).y < 0.95) return null;
+    const world = (c: Vec): Vec => add(body.p, rotate(body.q, v3(c.x * CELL, c.y * CELL, c.z * CELL)));
+    const up = world(cell);
+    if (up.y < -0.1 || this.terrain.ground(up.x, 0, up.z) > -0.6) return null;
+    const low = keel(hit.con.parts, hit.part.g, [cell, hit.part]);
+    return low && world(low).y < 0 ? low : null;
   }
 
   /** Pointing at the far rim of a block's top continues the floor; pointing at its middle stacks. */
@@ -243,17 +255,24 @@ export class Hands {
     let p: Vec;
     let q;
     let o;
+    let dive = false;
     if (hit.t === 'part') {
       const v = DIRS[hit.face];
-      const cell = { x: hit.part.x + v.x, y: hit.part.y + v.y, z: hit.part.z + v.z };
       const body = hit.con.bodies.get(hit.part.g)!;
+      let on = hit.part.id;
+      let cell = { x: hit.part.x + v.x, y: hit.part.y + v.y, z: hit.part.z + v.z };
+      const low = kind === 'prop' && !this.aim ? this.under(hit, cell, body) : null;
+      if (low) {
+        ({ on, ...cell } = low);
+        dive = true;
+      }
       o = this.orient(kind, hit.face, body.q, hit.con);
       p = add(body.p, rotate(body.q, v3(cell.x * CELL, cell.y * CELL, cell.z * CELL)));
       q = qMul(body.q, partRot(o.dir, o.yaw));
       if (hit.con.live && !hit.con.anchored) bad ??= 'Máy đang chạy, bấm F để giữ lại';
       else if (isWheel(hit.part.kind)) bad ??= 'Không gắn lên bánh xe được';
       else if (isWheel(kind) && isJoint(hit.part.kind) && hit.face === hit.part.dir) bad ??= 'Đặt một khối khung trước đã';
-      this.cmd = { c: 'place', kind, con: hit.con.id, ...cell, ...o, paint, on: hit.part.id };
+      this.cmd = { c: 'place', kind, con: hit.con.id, ...cell, ...o, paint, on };
       this.lift = 0;
     } else {
       const at = hit.at;
@@ -306,6 +325,7 @@ export class Hands {
     }
     const ends = con ? hooked(con, kind) : [];
     if (ends.length) this.tip.lines.push(kind === 'seat' || kind === 'autopilot' ? `Tự nối dây tới ${ends.length} món` : 'Tự nối dây với ghế lái');
+    if (dive) this.tip.lines.push('Gắn xuống đáy, chìm dưới nước');
     if (hit.t === 'part' && hit.face === 3 && kind === 'foundation') this.tip.lines.push('Chống từ dưới lên');
     this.tellStrength(this.tip, s, kind === 'foundation' ? Infinity : WALKER);
     if (this.hit?.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);

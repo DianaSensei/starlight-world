@@ -101,3 +101,24 @@ test('a second run pays only for a better medal, and leaving the town ends the r
   for (let i = 0; i < 4; i++) g.tick();
   expect(g.runs.size).toBe(0);
 }, 30000);
+
+test('a race does not start while goods of an order are on the way', async () => {
+  await makeWorld();
+  const g = new Game(RAPIER);
+  g.done.push('first');
+  const p = g.world.addPlayer(1, 'Đậu', 1);
+  expect(g.command(1, { c: 'accept', id: 'bridge' })).toBeUndefined();
+  const id = g.active[0].items[0];
+  const [ring] = RACES[0].rings;
+  const pass = (): number => {
+    p.body.setTranslation(v3(ring.x, ring.y + 0.4, ring.z), true);
+    g.tick();
+    return g.runs.size;
+  };
+  p.carry = id;
+  g.world.items.get(id)!.held = 1;
+  expect(pass()).toBe(0);
+  p.carry = 0;
+  g.world.items.get(id)!.held = 0;
+  expect(pass()).toBe(1);
+});

@@ -1,5 +1,6 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
 import { cargoDef } from './cargo';
-import { clamp } from './math';
+import { clamp, rotate, type Vec } from './math';
 import type { World } from './world';
 
 const SEA_KG = 1025;
@@ -22,4 +23,15 @@ export function stepAfloat(w: World, dt: number): void {
     b.setLinvel({ x: v.x * drag, y: v.y * drag + Math.min(up, 1.2), z: v.z * drag }, up > 0);
     b.setAngvel({ x: a.x * drag, y: a.y * drag, z: a.z * drag }, up > 0);
   }
+}
+
+/** Propellers push far below the weight of a boat. The outboard eases off before the bow stands up and the boat goes over. */
+export function trim(b: RAPIER.RigidBody, dir: Vec, e: number): number {
+  if (!e || Math.abs(dir.y) > 0.7) return e;
+  const up = rotate(b.rotation(), { x: 0, y: 1, z: 0 });
+  const w = b.angvel();
+  const s = Math.sign(e);
+  const rise = -(up.x * dir.x + up.z * dir.z) * s;
+  const rate = -((w.y * up.z - w.z * up.y) * dir.x + (w.x * up.y - w.y * up.x) * dir.z) * s;
+  return e * clamp(1 - (Math.abs(rise + 0.4 * rate) - 0.07) / 0.14, 0, 1);
 }

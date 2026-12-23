@@ -7,7 +7,7 @@ import type { Dir } from './grid';
 import type { PartKind } from './parts';
 import { buildPreset } from './presets';
 import { drop, find, makeWorld } from './testkit';
-import { hooked, twin } from './workshop';
+import { hooked, keel, twin } from './workshop';
 
 /** A bean next to a held floor of 5 × 3 blocks, long side along X. */
 async function yard(): Promise<{ g: Game; c: Construct; send: (c: Command) => string[]; at: (x: number, y: number, z: number) => Part | undefined }> {
@@ -97,4 +97,16 @@ test('things turned to one side are turned to the other side by the mirror', () 
   expect(twin(parts, cells, { kind: 'fan', x: 0, y: 0, z: 3, dir: 4, yaw: 0, on })).toMatchObject({ z: -1, dir: 5 });
   // The middle has no other side.
   expect(twin(parts, cells, { kind: 'belt', x: 0, y: 1, z: 1, dir: 2, yaw: 0, on: b.at(0, 0, 1)!.id })).toBeNull();
+});
+
+test('a propeller put on a raft goes under the column pointed at', () => {
+  const b = new Builder();
+  b.box('float', 0, 0, 0, 2, 0, 4);
+  b.box('wood', 0, 1, 0, 2, 1, 4);
+  const { parts } = b.con;
+  expect(keel(parts, parts[0].g, [{ x: 1, z: 2 }])).toMatchObject({ x: 1, y: -1, z: 2, on: b.at(1, 0, 2)!.id });
+  // Beside the hull it hangs under the block next to that place.
+  expect(keel(parts, parts[0].g, [{ x: 1, z: -1 }, { x: 1, z: 0 }])).toMatchObject({ x: 1, y: -1, z: 0 });
+  b.put('prop', 1, -1, 2, { dir: 4, on: b.at(1, 0, 2) });
+  expect(keel(b.con.parts, parts[0].g, [{ x: 1, z: 2 }])).toBeNull();
 });

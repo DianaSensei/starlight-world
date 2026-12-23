@@ -120,8 +120,13 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .tags { position: absolute; inset: 0; overflow: hidden; }
 .tag { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 600; font-size: 13.5px; will-change: transform; }
 .tag > span { display: block; transform: translate(-50%, -100%); padding: 1px 9px; border-radius: 999px; background: rgb(20 23 56 / .72); }
+/* Out of sight: an arrow in front of the name shows which way to turn. */
+.tag b { font-weight: inherit; }
+.tag i { display: none; width: 11px; height: 11px; margin-right: 6px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%, 26% 50%); transform: rotate(var(--way)); }
+.tag.off i { display: inline-block; }
 .tag.goal > span { background: var(--lamp); color: var(--deep); text-shadow: none; font-weight: 700; }
 .tag.from > span { background: var(--jade); color: var(--deep); text-shadow: none; font-weight: 700; }
+.tag.dock > span { background: #8fd0ff; color: var(--deep); text-shadow: none; font-weight: 700; }
 .tag.ask > span { background: #fff; color: var(--deep); text-shadow: none; font-weight: 700; box-shadow: 0 0 0 2px var(--lamp); }
 .tag.ring > span { background: #fff1c9; color: var(--deep); text-shadow: none; font-weight: 700; }
 .tag.star > span { background: #cfe6ff; color: var(--deep); text-shadow: none; font-weight: 700; }

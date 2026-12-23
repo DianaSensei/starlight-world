@@ -3,7 +3,7 @@ import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
-import { drawBean } from './beans';
+import { drawBean, inFace } from './beans';
 
 interface Hang {
   at: Vec;
@@ -49,6 +49,7 @@ export function rod(b: Batches, a: Vec, c: Vec, r: number, paint: number, lit: n
 }
 
 const ZOETROPES = BUILDINGS.filter((b) => b.kind === 'zoetrope');
+const DOCKS = BUILDINGS.filter((b) => b.kind === 'dock');
 const BOATS = [[48.5, 60.5, 0.3, 1], [51.5, 63, 0.5, 2], [108, 61, -0.4, 7], [105.5, 58.6, -0.2, 3], [97, -64.5, 1.2, 6]] as const;
 /** Buildings, hanging lanterns, townsfolk and strollers. Lanterns come on as the story moves along. */
 export class TownView {
@@ -215,9 +216,14 @@ export class TownView {
       if (near < 120) b.get('t_shadows').add(v3(z.x, z.y, z.z), qYaw(z.yaw + time * 0.35), 1, 1, 1);
       spots.push({ x: z.x, y: z.y + 1.4, z: z.z, k: 1.5, r: 13, halo: 1.9 });
     }
+    for (const d of DOCKS) {
+      if (Math.hypot(d.x - eye.x, d.z - eye.z) > 130) continue;
+      // The two small lamps at the ends of a landing stage never go out.
+      for (const s of [-6.1, 6.1]) spots.push({ x: d.x + 0.4 * Math.cos(d.yaw), y: d.y + 1.15, z: d.z + s, k: 0.55, r: 6, halo: 0.55 });
+    }
     for (const p of PEOPLE) {
       const near = Math.hypot(eye.x - p.x, eye.z - p.z);
-      if (near > 90) continue;
+      if (near > 90 || inFace(v3(p.x, p.y + 0.62, p.z), eye)) continue;
       const yaw = near < 9 ? Math.atan2(eye.x - p.x, eye.z - p.z) : p.yaw;
       drawBean(b, { at: v3(p.x, p.y + 0.62, p.z), face: yaw, speed: 0, phase: 0, grounded: true, color: p.color, hat: p.hat, time: time + p.x, emote: cheer(p) ? 2 : near < 9 && Math.sin(time * 0.5 + p.x) > 0.5 ? 1 : 0, glow: 0.8, size: 1.18 });
     }
@@ -232,6 +238,7 @@ export class TownView {
       const walked = dir * ((stop ? Math.floor(run / 20) * 20 : run) * 0.09);
       const a = i * 2.4 + (stop ? dir * i : 0) + walked;
       const at = v3(ZONES.market.x + 16 + Math.sin(a) * lane, 3.62, ZONES.market.z - 2 + Math.cos(a) * lane);
+      if (inFace(at, eye)) continue;
       drawBean(b, { at, face: stop ? a : a + (dir * Math.PI) / 2, speed: stop ? 0 : 1.2, phase: time * 6 + i, grounded: true, color: 1 + (i % 9), hat: ['h_cone', 'h_cap', 'h_band', 'h_wool'][i % 4], time: time + i, emote: happy ? 2 + (i % 2) : stop && i % 3 === 0 ? 3 : 0, glow: 0.8, size: 0.9 + (i % 3) * 0.12 });
     }
   }
