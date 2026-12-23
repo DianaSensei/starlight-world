@@ -71,13 +71,18 @@ export class Batch {
   private mat = new Float32Array(16 * 16);
   private paint = new Float32Array(16 * 4);
   private fx = new Float32Array(16 * 4);
+  private band = new Uint8Array(16);
+  /** Copies whose shadow falls into the first shadow map, and into the first two. They come first in the lists. */
+  private readonly upTo = [0, 0];
   private n = 0;
   private cap = 16;
   private bound = 0;
+  private sent = 0;
   private readonly reach: number;
   private sight: Sight | null = null;
   private cast = false;
   private far = 1e9;
+  private from = 0;
   /** Scenery: all copies are remembered, and those in view are picked when the view changes. */
   private held: Held[] | null = null;
   private sorting = false;
@@ -99,11 +104,13 @@ export class Batch {
     m.doNotSyncBoundingInfo = true;
     m.setEnabled(false);
   }
-  /** Leaves out copies that `sight` does not see, or that are over `far` metres away. */
-  within(sight: Sight, cast: boolean, still = false, far = 1e9): this {
+  /** Leaves out copies that `sight` does not see, or that are over `far` metres away or nearer than `from`. */
+  within(sight: Sight, cast: boolean, still = false, far = 1e9, from = 0): this {
     this.sight = sight;
     this.cast = cast;
+    if (cast) sight.casters.set(this.mesh, this);
     this.far = far;
+    this.from = from;
     if (still) this.held = [];
     return this;
   }
@@ -122,6 +129,30 @@ export class Batch {
     this.end();
     this.sorting = false;
   }
+  /** Brings copies with near shadows to the front, so that each shadow map can stop early. */
+  private order(): void {
+    let to = 0;
+    for (let b = 0; b < 2; b++) {
+      for (let i = to; i < this.n; i++) if (this.band[i] === b) this.swap(i, to++);
+      this.upTo[b] = to;
+    }
+  }
+  private swap(i: number, j: number): void {
+    if (i === j) return;
+    this.band[i] = this.band[j];
+    for (const [a, w] of [[this.mat, 16], [this.paint, 4], [this.fx, 4]] as const)
+      for (let k = 0; k < w; k++) {
+        const v = a[i * w + k];
+        a[i * w + k] = a[j * w + k];
+        a[j * w + k] = v;
+      }
+  }
+  /** Draws only what matters to one shadow map; false when that is nothing. The last map puts all copies back. */
+  shade(map: number, last: boolean): boolean {
+    const n = last ? this.n : this.upTo[map];
+    if (n) this.mesh.thinInstanceCount = n;
+    return n > 0;
+  }
   get count(): number {
     return this.n;
   }
@@ -135,11 +166,15 @@ export class Batch {
     this.mat = g(this.mat);
     this.paint = g(this.paint);
     this.fx = g(this.fx);
+    const band = new Uint8Array(this.cap);
+    band.set(this.band);
+    this.band = band;
   }
   /** `lit` scales the glow, `heat` tints by load (0..1), `flash` whitens, or below zero lights the edges of what is chosen. */
   add(p: Vec, q: Quat, sx = 1, sy = sx, sz = sx, paint = 0, lit = 1, heat = 0, flash = 0): void {
     if (this.held && !this.sorting) return void this.held.push({ p, q, sx, sy, sz, paint, lit });
     if (this.sight && !this.sight.sees(p, this.reach * Math.max(sx, sy, sz), this.cast, this.far)) return;
+    if (this.from && this.sight?.near(p, this.from)) return;
     if (this.n >= this.cap) this.grow();
     const o = this.n * 16;
     const m = this.mat;
@@ -168,23 +203,24 @@ export class Batch {
     this.paint[k + 3] = lit;
     this.fx[k] = heat;
     this.fx[k + 1] = flash;
+    if (this.cast) this.band[this.n] = this.sight!.band(p, this.reach * Math.max(sx, sy, sz));
     this.n++;
   }
   end(): void {
     if (this.held && !this.sorting) return void (this.seen = -1);
     const m = this.mesh;
     m.setEnabled(this.n > 0);
+    if (this.cast) this.order();
     if (!this.n) return;
     if (this.bound !== this.cap) {
       this.bound = this.cap;
       m.thinInstanceSetBuffer('matrix', this.mat, 16, false);
       m.thinInstanceSetBuffer('iPaint', this.paint, 4, false);
       m.thinInstanceSetBuffer('iFx', this.fx, 4, false);
-    } else {
-      m.thinInstanceBufferUpdated('matrix');
-      m.thinInstanceBufferUpdated('iPaint');
-      m.thinInstanceBufferUpdated('iFx');
     }
+    // Set before the update: the engine only sends as many copies as it believes there are.
     m.thinInstanceCount = this.n;
+    if (this.sent === this.cap) for (const k of ['matrix', 'iPaint', 'iFx']) m.thinInstanceBufferUpdated(k);
+    this.sent = this.cap;
   }
 }

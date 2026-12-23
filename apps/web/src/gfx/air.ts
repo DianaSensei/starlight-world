@@ -128,7 +128,11 @@ vec3 airGlow(vec3 d){float s=max(dot(d,airDir.xyz),0.);return airSun.rgb*(pow(s,
 vec3 airSea(vec3 d){return (airMid.rgb*.9+airTop.rgb*.7+airSun.rgb*.3+vec3(.01,.014,.02))*mix(vec3(.006,.06,.12),vec3(.045,.38,.42),smoothstep(-.7,1.,d.y));}
 vec4 airHaze(vec3 w,vec3 eye){vec3 v=w-eye;float l=length(v);v/=max(l,1e-3);if(airTop.w>.5)return vec4(airSea(v),1.-exp(-l*.085));float t=v.y*airFog.y;float o=airFog.x*exp(-airFog.y*max(eye.y,0.));
 o*=abs(t*l)<1e-3?l:(1.-exp(-t*l))/t;float f=1.-exp(-max(o,0.));vec3 h=normalize(vec3(v.x,max(v.y,.012),v.z));return vec4(airSky(h)+airGlow(h),f);}`;
-export const AIR_ALL = DECL + AIR;
+/** Shade of the clouds that drift over land and sea, 0..1. */
+const SHADE = `
+float airCloud(vec2 p){p+=airDir.w*vec2(1.25,.55);float a=sin(p.x*.041+1.9*sin(p.y*.019+.7))+sin(p.y*.047+1.7*sin(p.x*.023+2.1));float b=sin(p.x*.13+p.y*.07)+sin(p.y*.15-p.x*.06+1.);
+return smoothstep(.3,1.05,a*.6+b*.13+.08)*(1.-airSun.w)*smoothstep(.12,.4,airDir.y);}`;
+export const AIR_ALL = DECL + AIR + SHADE;
 
 const LAMP = `
 uniform sampler2D lampMap;
@@ -170,8 +174,12 @@ class AirPlugin extends MaterialPluginBase {
   getCustomCode(type: string): Record<string, string> | null {
     if (type === 'vertex') return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: AIR + LAMP,
-      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${this.lit};`,
+      CUSTOM_FRAGMENT_DEFINITIONS: AIR + SHADE + LAMP,
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `float cloudy=1.-.5*airCloud(vPositionW.xz);finalDiffuse*=cloudy;
+#ifdef SPECULARTERM
+finalSpecularScaled*=cloudy;
+#endif
+finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${this.lit};`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'vec4 az=airHaze(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);',
     };
   }

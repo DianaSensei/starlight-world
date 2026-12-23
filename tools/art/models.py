@@ -882,10 +882,10 @@ def n_bamboo(s):
                 s.spray(e, a, 6, .52, 'leaf', 'leaf2', rnd)
 
 
-def crown(s, blobs, a, b, seed=0):
-    """Leafy balls that overlap, light ones on top."""
+def crown(s, blobs, a, b, seed=0, fill=1, leaf=.32):
+    """Leafy balls that overlap, light ones on top. fill: share of the leaves."""
     for i, (x, y, z, r) in enumerate(blobs):
-        s.leafy((x, y, z), r, a, b, seed + i * 1.7, .84, int(80 + 130 * min(1.5, r)), .32)
+        s.leafy((x, y, z), r, a, b, seed + i * 1.7, .84, int((80 + 130 * min(1.5, r)) * fill), leaf)
 
 
 def trunk(s, h, r, surf, lean=0, roots=5):
@@ -1475,8 +1475,25 @@ def p_flower(s):
 
 
 @model
-def p_bush(s):
-    crown(s, [(0, .3, 0, .42), (.37, .22, .1, .3), (-.33, .22, .15, .32), (.05, .2, -.34, .3), (.12, .5, .06, .26), (-.18, .2, .36, .22)], 'leaf', 'leaf2')
+def p_flower2(s):
+    """The same flowers from afar."""
+    for i in range(3):
+        a = i * 2.1
+        x, z = math.cos(a) * .13, math.sin(a) * .13
+        s.rod((x, 0, z), (x * 1.3, .26 + i * .05, z * 1.3), .01, 'leaf', 3)
+        s.lathe((x * 1.3, .27 + i * .05, z * 1.3), [(0, -.012), (.068, .004), (.024, .022)], 'paint', 5)
+        s.lathe((x * 1.3, .27 + i * .05, z * 1.3), [(.026, .02), (0, .038)], 'yellow', 5)
+
+
+@model
+def p_bush(s, fill=1, leaf=.32):
+    crown(s, [(0, .3, 0, .42), (.37, .22, .1, .3), (-.33, .22, .15, .32), (.05, .2, -.34, .3), (.12, .5, .06, .26), (-.18, .2, .36, .22)], 'leaf', 'leaf2', 0, fill, leaf)
+
+
+@model
+def p_bush2(s):
+    """The same bush from afar: fewer, larger leaves."""
+    p_bush(s, .3, .56)
 
 
 @model

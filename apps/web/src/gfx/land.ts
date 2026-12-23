@@ -3,7 +3,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { coldness, CRAGS, fireness, MAP, MAP_D, MAP_W, noise2, PADS, qYaw, qAxis, qMul, SKY, Terrain, v3, type Vec } from '@starlight/sim';
+import { coldness, CRAGS, fireness, MAP, MAP_D, MAP_W, noise2, PADS, qYaw, qAxis, qMul, SKY, Terrain, v3, type Quat, type Vec } from '@starlight/sim';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
 
@@ -103,8 +103,14 @@ export const isFree = (avoid: (x: number, z: number) => boolean) => (x: number, 
   !(Math.abs(z - 40) < 2.6 + m && x > -56 && x < -8) &&
   !avoid(x, z);
 
+/** From here on flowers are drawn with a lighter model, metres. */
+const NEAR = 11;
+/** Paints of whole drifts of flowers. */
+const DRIFTS = [9, 9, 8, 5, 3, 1, 6, 8] as const;
+
 interface Sprig {
-  batch: Batch;
+  /** The same plant for different distances. */
+  batches: readonly Batch[];
   at: Vec;
   yaw: number;
   size: number;
@@ -119,18 +125,23 @@ export class Plants {
   private readonly all: Batch[] = [];
 
   constructor(scene: Scene, t: Terrain, kit: Map<string, Model>, mat: Material, density: number, shadow: ShadowGenerator | null, sight: Sight, free: (x: number, z: number, m?: number) => boolean) {
-    const make = (n: string, cast = false, far?: number): Batch => {
+    const make = (n: string, cast = false, far?: number, from?: number): Batch => {
       const b = new Batch(scene, kit.get(n)!, mat, !cast);
       if (cast && shadow) shadow.addShadowCaster(b.mesh);
-      b.within(sight, cast && !!shadow, true, far).begin();
+      b.within(sight, cast && !!shadow, true, far, from).begin();
       this.all.push(b);
       return b;
     };
-    const tall = { bush: make('p_bush', true), pine: make('p_pine', true), palm: make('p_palm', true), rock: make('p_rock', true), lily: make('p_lily'), moss: make('p_cliff', true), bare: make('p_cliff2', true), dark: make('p_cliffdark', true), snow: make('p_cliffsnow', true) };
+    const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true), palm: make('p_palm', true), rock: make('p_rock', true), lily: make('p_lily'), moss: make('p_cliff', true), bare: make('p_cliff2', true), dark: make('p_cliffdark', true), snow: make('p_cliffsnow', true) };
+    const bush = (p: Vec, q: Quat, size: number): void => {
+      tall.bush.add(p, q, size);
+      tall.bush2.add(p, q, size);
+    };
     for (const c of CRAGS) tall[c.kind].add(v3(c.x, c.y - 0.1 * c.s, c.z), qMul(qYaw(c.yaw), qAxis(v3(1, 0, 0), c.tilt)), c.s);
-    const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, 80), shroom: make('p_mushroom', false, 80) };
+    const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, NEAR), flower2: make('p_flower2', false, 75, NEAR), shroom: make('p_mushroom', false, 80) };
     this.lowBatches = Object.values(low);
-    const sprig = (batch: Batch, at: Vec, yaw: number, size: number, paint = 0): void => void this.low.push({ batch, at, yaw, size, paint });
+    const flower = [low.flower, low.flower2];
+    const sprig = (batch: Batch | Batch[], at: Vec, yaw: number, size: number, paint = 0): void => void this.low.push({ batches: Array.isArray(batch) ? batch : [batch], at, yaw, size, paint });
     let s = 7;
     const r = (): number => {
       s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
@@ -165,10 +176,35 @@ export class Plants {
         const thick = noise2(x * 0.07, z * 0.07, 2);
         if (!free(x, z)) continue;
         if (k < 0.62) sprig(low.grass, at, yaw, size * (1 + thick * 0.3));
-        else if (k < 0.72 && thick > 0) sprig(low.flower, at, yaw, size, 1 + Math.floor(r() * 8));
-        else if (k < 0.745 && free(x, z, 1)) tall.bush.add(at, q, size);
+        else if (k < 0.745 && free(x, z, 1)) bush(at, q, size);
         else if (k < 0.755 && free(x, z, 1)) tall.rock.add(at, q, size * 0.8);
         else if (k < 0.775 && thick < 0) sprig(low.shroom, at, yaw, size);
+      }
+    }
+    // Flowers grow in drifts of one colour with a few strangers in between, and bushes and stones gather at their edge.
+    for (let i = 0; i < 800; i++) {
+      const cx = MAP.x0 + r() * MAP_W;
+      const cz = MAP.z0 + r() * MAP_D;
+      const [wide, turn, tint, other] = [2.2 + r() * 3.4, r() * 3.14, DRIFTS[Math.floor(r() * DRIFTS.length)], 1 + Math.floor(r() * 8)];
+      const meadow = (x: number, z: number): boolean => t.at(x, z) > 1.5 && t.slope(x, z) < 0.6 && coldness(x, z) < 0.1 && fireness(x, z) < 0.1 && Math.hypot(x - 128, z - 72) > 42;
+      if (!meadow(cx, cz) || !free(cx, cz, 0.5)) continue;
+      const spot = (d: number, a: number): [number, number] => {
+        const [u, v] = [Math.cos(a) * d * wide, Math.sin(a) * d * wide * 0.55];
+        return [cx + u * Math.cos(turn) - v * Math.sin(turn), cz + u * Math.sin(turn) + v * Math.cos(turn)];
+      };
+      for (let j = 0; j < wide * wide * 3.2 * density; j++) {
+        const d = Math.sqrt(r());
+        const [x, z] = spot(d, r() * 6.28);
+        if (meadow(x, z) && free(x, z)) sprig(flower, v3(x, t.at(x, z) - 0.03, z), r() * 6.28, (1.25 - 0.45 * d) * (0.8 + r() * 0.5), r() < 0.86 ? tint : other);
+      }
+      const side = r() * 6.28;
+      for (let j = 0; j < 4; j++) {
+        const [x, z] = spot(1.1 + r() * 0.25, side + j * 0.42);
+        if (meadow(x, z) && free(x, z, 1)) {
+          const [p, q] = [v3(x, t.at(x, z) - 0.05, z), qYaw(r() * 6.28)];
+          if (j === 2) tall.rock.add(p, q, 0.55 + r() * 0.3);
+          else bush(p, q, 0.6 + r() * 0.75);
+        }
       }
     }
     for (let i = 0; i < 90 * density; i++) {
@@ -179,7 +215,7 @@ export class Plants {
       if (Math.hypot(x, z - 7) < 5 || Math.hypot(x, z + 6) < 4) continue;
       const at = v3(SKY.x + x, SKY.h - 0.02, SKY.z + z);
       if (r() < 0.7) sprig(low.grass, at, a * 3, 0.8 + r() * 0.6);
-      else sprig(low.flower, at, a * 3, 1, 1 + Math.floor(r() * 8));
+      else sprig(flower, at, a * 3, 1, 1 + Math.floor(r() * 8));
     }
     for (const x of Object.values(tall)) x.end();
     this.clear(() => false);
@@ -193,7 +229,7 @@ export class Plants {
   /** Draws the low plants again, leaving out covered ground. */
   clear(covered: (x: number, z: number) => boolean): void {
     for (const b of this.lowBatches) b.begin();
-    for (const p of this.low) if (!covered(p.at.x, p.at.z)) p.batch.add(p.at, qYaw(p.yaw), p.size, p.size, p.size, p.paint);
+    for (const p of this.low) if (!covered(p.at.x, p.at.z)) for (const b of p.batches) b.add(p.at, qYaw(p.yaw), p.size, p.size, p.size, p.paint);
     for (const b of this.lowBatches) b.end();
   }
 }
