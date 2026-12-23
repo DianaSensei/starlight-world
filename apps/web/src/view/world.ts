@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, cargoDef, fireness, hatOf, hourAt, isCritter, len, PAINTS, QID, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, cargoDef, fireness, hatOf, hourAt, isCritter, len, PAINTS, QID, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -63,6 +63,10 @@ export interface Marks {
   /** Signs put up by players. */
   pings?: readonly Pinged[];
   target?: number;
+  /** Which way this player faces while its own camera looks at it. */
+  face?: number;
+  /** A picture is being framed: whoever stands still near by looks into the lens. */
+  posing?: boolean;
   /** Camera is inside the player's own bean. */
   hideMe: boolean;
 }
@@ -84,6 +88,7 @@ export class WorldView {
   readonly town = new TownView();
   readonly pops = new Pops();
   /** Pictures that wait for their moment. */
+  private readonly shooting = new Map<number, number>();
   private soon: { at: number; run: () => void }[] = [];
   private cheers: { at: Vec; until: number }[] = [];
   private time = 0;
@@ -95,7 +100,7 @@ export class WorldView {
   private readonly reef: ReefView;
   private readonly wreck = new WreckView();
   private readonly star = new StarView();
-  private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number }>();
+  private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number; turn: number }>();
   private readonly spots: LampSpot[] = [];
   private readonly cover: Cover;
   private readonly veils: Veils;
@@ -133,6 +138,11 @@ export class WorldView {
     this.nodeById = new Map(this.nodes.map((n) => [n.id, n]));
   }
 
+  /** Where a model that moves about is drawn right now. */
+  places(model: string): (Vec & { k: number })[] {
+    return this.dyn.get(model).spots();
+  }
+
   frame(m: Mirror, dt: number, time: number, eye: Vec, marks: Marks): void {
     const { dyn, fx, stage, spots } = this;
     spots.length = 0;
@@ -166,7 +176,7 @@ export class WorldView {
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);
     this.drawItems(m, dt, time, eye, marks.target ?? 0);
-    this.drawPlayers(m, dt, time, marks.hideMe);
+    this.drawPlayers(m, dt, time, marks);
     this.shoppers.draw(dyn, dt, time, eye, own);
     drawPlaces(dyn, this.veils, m, stage.camera.position, time, stage.sky.state.night, spots);
     drawAim(dyn, marks.land ?? null, marks.arc ?? [], time);
@@ -314,10 +324,10 @@ export class WorldView {
     this.fx.add({ model: 'fx_bubble', p, v: v3((Math.random() - 0.5) * wild, up, (Math.random() - 0.5) * wild), size: 0.022 + Math.random() ** 2 * 0.06, grow: 0.012, paint: 9, life: Math.min(3.2, Math.max(0.1, -p.y / (up + 0.5))), g: -1.1, drag: 0.7 });
   }
 
-  private drawPlayers(m: Mirror, dt: number, time: number, hideMe: boolean): void {
+  private drawPlayers(m: Mirror, dt: number, time: number, marks: Marks): void {
     for (const p of m.players.values()) {
       let w = this.walk.get(p.id);
-      if (!w) this.walk.set(p.id, (w = { phase: 0, last: { ...p.track.p }, speed: 0, vy: 0, kite: 0, ball: 0 }));
+      if (!w) this.walk.set(p.id, (w = { phase: 0, last: { ...p.track.p }, speed: 0, vy: 0, kite: 0, ball: 0, turn: 0 }));
       const d = sub(p.track.p, w.last);
       const sp = dt > 0 ? Math.min(26, Math.hypot(d.x, d.z) / dt) : 0;
       w.speed += (sp - w.speed) * Math.min(1, dt * 10);
@@ -329,9 +339,18 @@ export class WorldView {
       if (!p.seated) this.wake?.box(p.track.p, QID, 0.22, 0.5, 0.22, p.swim ? Math.min(0.5, w.speed * 0.13) : 0);
       if (p.glide || p.roll) trail(this.fx, p.track.p, v3(dt > 0 ? d.x / dt : 0, w.vy, dt > 0 ? d.z / dt : 0), p.roll, p.grounded, p.color, dt);
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
-      if (p.id === m.you ? hideMe : inFace(p.track.p, this.stage.camera.position)) continue;
+      if (p.id === m.you ? marks.hideMe : inFace(p.track.p, this.stage.camera.position)) continue;
       const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
-      drawBean(this.dyn, { at: p.track.p, face: p.faceNow, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated, carry: p.carry > 0 || p.haul > 0, pitch: p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      const still = w.speed < 0.3 && !p.seated && !p.roll;
+      const eye = this.stage.camera.position;
+      const poses = !!marks.posing && still && p.id !== m.you && !p.carry && !p.haul && Math.hypot(eye.x - p.track.p.x, eye.y - p.track.p.y, eye.z - p.track.p.z) < 9;
+      w.turn += ((poses ? 1 : 0) - w.turn) * Math.min(1, dt * 7);
+      const to = Math.atan2(eye.x - p.track.p.x, eye.z - p.track.p.z) - p.faceNow;
+      const face = p.id === m.you && still ? marks.face ?? p.faceNow : p.faceNow + Math.atan2(Math.sin(to), Math.cos(to)) * w.turn;
+      // Whoever has just taken a picture still has the camera up.
+      const shoots = (this.shooting.get(p.id) ?? 0) > time && !p.carry && !p.haul && !p.glide && !p.roll;
+      if (shoots) this.dyn.get('b_camera').add(v3(p.track.p.x + Math.sin(face) * 0.36, p.track.p.y + 0.13, p.track.p.z + Math.cos(face) * 0.36), qYaw(face));
+      drawBean(this.dyn, { at: p.track.p, face, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated, carry: p.carry > 0 || p.haul > 0 || shoots, pitch: shoots ? 0.2 : p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.dive) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
@@ -404,6 +423,11 @@ export class WorldView {
           fx.sparks(e.at, 18, 1.6, 7, 1.8, -0.9, 0.06);
           for (let i = 0; i < 20; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.6, e.at.y, e.at.z + (Math.random() - 0.5) * 0.6), 1.2);
           fx.flashes.push({ p: { ...e.at }, k: 1.4 });
+          break;
+        case 'photo':
+          if (e.who === m.you) break;
+          this.shooting.set(e.who, this.time + 1.6);
+          fx.flashes.push({ p: { ...e.at }, k: 2.4 });
           break;
         case 'bell':
           this.wreck.ring(this.time);

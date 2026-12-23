@@ -250,3 +250,16 @@ def fx_arrow(s):
 def fx_hoop(s):
     # The light inside the ring that has to be passed next.
     s.torus((0, 0, 0), .955, .013, 'spark', 'z', 64, 6)
+
+
+@model
+def b_camera(s):
+    # Held in both hands in front of the face; the lens looks along +z.
+    s.box((0, 0, 0), (.3, .19, .11), 'tile', .024)
+    s.box((0, -.01, .002), (.306, .1, .113), 'dark', .01)
+    s.box((-.01, .11, 0), (.12, .05, .085), 'tile', .015)
+    s.cyl((0, -.005, .085), .08, .08, 'iron', 'z', 26, .008)
+    s.cyl((0, -.005, .128), .064, .024, 'dark', 'z', 26, .005)
+    s.ball((0, -.005, .126), .052, 'glass', (1, 1, .45), 18)
+    s.cyl((-.105, .105, 0), .024, .024, 'red', 'y', 14, .005)
+    s.box((.1, .06, .06), (.05, .034, .012), 'glow', .004)

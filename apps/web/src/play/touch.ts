@@ -1,9 +1,9 @@
-import { el, fill, show } from '../ui/dom';
+import { el, fill, icon, show } from '../ui/dom';
 import type { Keys } from './keys';
 
 /** Keys shown in tips, and the key they stand for. */
-const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
-const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Dây'], ['KeyL', 'Chỉ chỗ'], ['Escape', 'Dừng']];
+const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', V: 'KeyV', O: 'KeyO', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
+const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Dây'], ['KeyL', 'Chỉ chỗ'], ['KeyO', 'Máy ảnh'], ['Escape', 'Dừng']];
 /** A quick tap still holds the key this long, ms, so the game sees it. */
 const TAP = 90;
 /** How far the thumb moves for a full step, px. */
@@ -28,6 +28,10 @@ export class Touch {
       this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
     } });
     const pads = MENU.map(([code, name]) => this.button(name, () => this.keys.press(code)));
+    // The row is full, so this one is a picture.
+    const cam = pads[MENU.findIndex(([code]) => code === 'KeyO')];
+    cam.title = cam.textContent!;
+    cam.replaceChildren(icon('j_snap'));
     this.point = pads[MENU.findIndex(([code]) => code === 'KeyL')];
     this.root.append(look, walk, this.ring, el('div.menu-pads', ...pads), this.acts);
     // No click follows a touch here, or it would land on the panel that just opened.
@@ -80,7 +84,10 @@ export class Touch {
   }
   private forKey(key: string, name: string, cls: string): HTMLElement[] {
     const { keys } = this;
-    if (key === 'Lăn chuột') return [this.button('Nâng', () => void (keys.wheel -= 1)), this.button('Hạ', () => void (keys.wheel += 1))];
+    if (key === 'Lăn chuột') {
+      const [up, down] = name.includes('/') ? name.split('/') : ['Nâng', 'Hạ'];
+      return [this.button(up, () => void (keys.wheel -= 1)), this.button(down, () => void (keys.wheel += 1))];
+    }
     if (key === 'Chuột trái' || key === 'Giữ chuột trái') return [this.button(name, (e) => {
       // The same thumb goes on aiming while it holds the button.
       this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };

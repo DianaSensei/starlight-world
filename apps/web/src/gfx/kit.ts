@@ -169,6 +169,11 @@ export class Batch {
   get count(): number {
     return this.n;
   }
+  /** Where the copies drawn now are, and how large. */
+  spots(): (Vec & { k: number })[] {
+    const m = this.mat;
+    return Array.from({ length: this.n }, (_, i) => ({ x: m[i * 16 + 12], y: m[i * 16 + 13], z: m[i * 16 + 14], k: Math.hypot(m[i * 16], m[i * 16 + 1], m[i * 16 + 2]) }));
+  }
   private grow(): void {
     this.cap *= 2;
     const g = (a: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {

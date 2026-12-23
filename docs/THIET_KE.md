@@ -62,10 +62,19 @@ Biển trước đây chỉ là chỗ rơi xuống. Giờ dưới đó là một
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **27 điều để tìm ra**, chia bốn trang: Biển, Trời, Đất, Thú vật. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **40 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
+
+## Máy ảnh
+
+Bấm O (trên điện thoại chạm hình máy ảnh) để đưa máy lên ngắm. Ống kính ở `play/lens.ts`, cách nhận ra vật trong khung ở `play/subjects.ts`, luật ở `packages/sim/src/snaps.ts`, album ở `play/album.ts` và `ui/album.ts`.
+
+- **Ngắm**: khung 3:2, lăn chuột phóng từ 0,8 tới 7 lần, càng phóng gần thì chuột càng chậm lại. R quay máy về phía mình để tự chụp, lúc đó lăn chuột là đưa tay ra xa hay gần. Vẫn đi, nhảy, bơi, bay, lái được khi đang ngắm, vì cảnh đẹp thường ở những chỗ đó.
+- **Ai cũng nhìn vào máy**: đậu đứng yên trong vòng 9 m quay mặt về ống kính trên màn hình người chụp. Bạn bè thấy người chụp giơ máy lên và thấy ánh đèn nháy.
+- **Săn cảnh**: 13 phát hiện ở trang Ảnh của Sổ khám phá. Khung ngắm đổi vàng khi trong hình có thứ phố chưa từng chụp, nhưng không nói đó là gì; chụp rồi thì hiện tên. Vật phải nằm trong khung, đủ to và không bị che. Trang web tự xét điều này vì phần lớn thú hoang chỉ có ở phía máy khách, còn luật chỉ từ chối điều không thể có, như chụp trăng giữa trưa.
+- **Album** là một tab trong Sổ đơn. Ảnh nằm trong trình duyệt (IndexedDB), không gửi đi đâu, giữ 80 tấm, lưu về máy được.
 
 ## Đua vòng, sao rơi, mũ
 
