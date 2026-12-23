@@ -9,7 +9,8 @@ import { CellMap, hasFoundation, jointChild, localCentre, localRot, wheelMount, 
 import { Rigging } from './sail';
 import { isJoint, isWheel, partDef, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
 import { slabs } from './slab';
-import { airTemp, SLOW_CLOCK, sunlight, wind } from './terrain';
+import { SLOW_CLOCK, wind } from './terrain';
+import { airTemp, daylight, type Climate } from './weather';
 
 type Rapier = typeof RAPIER;
 type World = RAPIER.World;
@@ -35,6 +36,7 @@ export interface MachineEnv {
   world: World;
   time: number;
   hour: number;
+  sky: Climate;
   /** Slabs that stand in for whole floors where goods and wheels are concerned, by collider handle. */
   slabs: Map<number, Machine>;
   /** Air thrown back by fans and rockets, this step. */
@@ -473,7 +475,7 @@ export class Machine {
         }
         case 'thermo': {
           const at = this.posOf(p);
-          let t = airTemp(at.x, at.y, at.z, env.hour);
+          let t = airTemp(at.x, at.y, at.z, env.hour, env.sky);
           for (let d = 0; d < 6; d++) {
             const n = this.cells.next(p, d as Dir);
             if (n?.kind === 'icebox') t = env.boxTemp(this.con.id, n.id) ?? t;
@@ -482,7 +484,7 @@ export class Machine {
           break;
         }
         case 'lightsensor':
-          v = sunlight(env.hour) < 0.12 ? 1 : 0;
+          v = daylight(env.hour, env.sky) < 0.12 ? 1 : 0;
           break;
         case 'radio':
           v = env.radio(p.cfg) ? 1 : 0;
@@ -558,10 +560,10 @@ export class Machine {
     for (const p of this.con.parts) {
       if (p.kind === 'solar') {
         const up = Math.max(0, this.dirOf(p, DIRS[p.dir]).y);
-        free += 110 * sunlight(env.hour) * up;
+        free += 110 * daylight(env.hour, env.sky) * up;
       } else if (p.kind === 'turbine') {
         const at = this.posOf(p);
-        const v = wind(at.x, at.y, at.z, env.time).speed;
+        const v = wind(at.x, at.y, at.z, env.time, env.sky).speed;
         const w = Math.min(900, 0.75 * v * v * v);
         this.effort.set(p.id, w / 900);
         free += w;
@@ -656,7 +658,7 @@ export class Machine {
     this.push(dt);
     this.drive(dt);
     floatHull(this, this.boxes, dt);
-    this.rigging.step(this, effort, env.jets, env.time, dt);
+    this.rigging.step(this, effort, env.jets, env.time, env.sky, dt);
   }
   asked(): Controls {
     const out = { ...NO_CONTROLS };
@@ -692,7 +694,7 @@ export class Machine {
       const b = this.bodyOf(p);
       const at = this.posOf(p);
       at.y += 2.4;
-      const w = wind(at.x, at.y, at.z, this.env.time);
+      const w = wind(at.x, at.y, at.z, this.env.time, this.env.sky);
       const v = b.linvel();
       const rel = v3(w.x - v.x, -v.y, w.z - v.z);
       const gross = (p.kind === 'hydro' ? 50.5 : 46.4) * G * clamp((95 - at.y) / 25, 0, 1);

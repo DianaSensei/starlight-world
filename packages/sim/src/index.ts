@@ -10,6 +10,8 @@ export * from './row';
 export * from './workshop';
 export * from './forecast';
 export * from './terrain';
+export * from './weather';
+export * from './elements';
 export * from './cargo';
 export * from './machine';
 export * from './players';

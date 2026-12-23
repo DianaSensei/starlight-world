@@ -1,4 +1,4 @@
-import { checkBlueprint, MATS, PARTS, type Command } from '@starlight/sim';
+import { checkBlueprint, MATS, PARTS, WEATHER_KINDS, type Command } from '@starlight/sim';
 
 /** Turns an unknown value into a safe one, or undefined when it cannot be right. */
 type Check = (v: unknown) => unknown;
@@ -68,7 +68,8 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   resend: { id: word },
   stamp: { plan: (v) => checkBlueprint(v) ?? undefined, x: cell, y: cell, z: cell, yaw: whole(0, 3) },
   scrap: { con: id },
-  sleep: { to: oneOf('day', 'night') },
+  sleep: { to: oneOf('day', 'night', 'season') },
+  sky: { season: optional(whole(0, 3)), kind: optional(oneOf(...WEATHER_KINDS)) },
   emote: { e: whole(0, 7) },
   hat: { hat: word },
   sandbox: { on: bool },

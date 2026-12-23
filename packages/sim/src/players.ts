@@ -65,6 +65,8 @@ export interface Player {
   fx: Partial<Record<FxId, number>>;
   /** Body heat: -1 frozen stiff, 0 fine, 1 too hot. */
   feel: number;
+  /** Something overhead keeps rain, snow and icy wind off. */
+  roof: boolean;
   /** Jumps left in the air. */
   puffs: number;
   /** Jump key was down in the last step. */
@@ -98,7 +100,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, puffs: 0, jumpWas: false, glide: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */

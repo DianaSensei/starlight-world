@@ -208,6 +208,25 @@ Món ăn có tác dụng chồng lên nhau theo logic: đậu hầm cộng mì c
 
 Đứng lâu ở Đảo Băng thì cóng, ở Đảo Lửa thì lả đi: chân chậm lại chứ không chết. Trà, mì cay, hoặc bếp điện đang chạy bên cạnh sẽ giúp.
 
+## Mùa và thời tiết
+
+Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đổi lúc 5 giờ sáng. Chiều đầu tiên và ngày đầu là mùa xuân. Mỗi mùa có ba kiểu ngày soạn sẵn, năm sau gặp kiểu khác. Thời tiết tính thẳng từ đồng hồ của phố (`packages/sim/src/weather.ts`) nên ai trong phòng cũng thấy giống nhau mà không phải gửi gì thêm.
+
+| Mùa | Cảnh | Hay gặp | Ảnh hưởng khi chơi |
+| --- | --- | --- | --- |
+| Xuân | Anh đào nở, cánh hoa rơi | Sương sớm, mưa nhỏ | Đường ướt trơn hơn |
+| Hạ | Cây xanh đậm, nắng gắt | Mưa giông | Sét; quầy bán trà đá chạy hàng |
+| Thu | Lá vàng, cỏ úa | Gió lớn, sương, mưa | Buồm, tua-bin và đèn lồng bay được nhiều gió |
+| Đông | Cây trụi lá, tuyết phủ | Tuyết, bão tuyết | Trơn hơn cả mưa, lạnh; quầy bán trà nóng chạy hàng |
+
+- **Bốn kiểu hoàng hôn**: vàng, san hô, tím, đỏ rực. Trời quang sau mưa có cầu vồng.
+- **Mưa** làm bánh xe và thùng hàng bám đất kém đi, bớt nắng cho pin mặt trời, rửa trôi xà phòng và hồ dán ở chỗ không có mái.
+- **Sét** đánh vào kim loại cao từ 4 m trở lên trong vòng 50 m, không có thì đánh xuống đất. Sét không phá gì; pin nối cùng cột sắt được nạp tới 600 Wh. Lần đầu bị sét đánh trúng máy thì được tính là một phát hiện (`elements.ts`).
+- **Bão tuyết** lạnh thêm 7 °C ở chỗ trống. Đứng dưới mái thì hết phần lạnh thêm, kể cả mái tự xây. Rét nhẹ chỉ làm run, không làm cóng.
+- Đảo Băng lúc nào cũng có tuyết, trên Đảo Lửa thì mưa bốc hơi gần hết.
+- Ô cạnh đồng hồ báo mùa, thời tiết đang có và thứ sắp tới trong ba giờ. Sắp có giông hay bão tuyết thì báo trước chừng 45 giây. Ghế đá cho chờ tới sáng, tới đêm hoặc tới mùa sau.
+- Chế độ sáng tạo gọi được mùa và thời tiết tuỳ ý, ở ghế đá hoặc trong bảng Tạm dừng.
+
 ## Đồ tiêu dùng: xà phòng và hồ dán
 
 Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đúng một thứ: độ bám.
@@ -298,6 +317,11 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.
 - Nước quanh người chơi là **mô phỏng sóng thật** (`gfx/ripple.ts`): lưới 256×256 ô, mỗi ô 17 cm, giải phương trình sóng 60 lần mỗi giây trên card đồ hoạ. Vật nào cắt mặt nước (đậu, thú, hàng, thuyền, trụ) thì chiếm chỗ và đẩy nước đi, nên vòng sóng, sóng mũi, vệt rẽ và bọt tự sinh ra; sóng đi chậm ở chỗ nông và tắt ở bờ. Nước lặng 14 giây thì ngừng tính.
 - Đèn soi xuống biển: từ mỗi điểm trên mặt nước, tia phản xạ được dò tới đúng độ cao treo đèn trên bản đồ ánh đèn của cả quần đảo, nên dãy đèn nào cũng có vệt sáng riêng, kể cả ở xa.
+- Mưa và tuyết (`gfx/fall.ts`) tính hoàn toàn trên card đồ hoạ. `gfx/tops.ts` giữ độ cao của thứ cao nhất ở từng ô 25 cm trên cả bản đồ, gồm cả máy người chơi xây, nên mưa tuyết không xuyên mái, dưới ô dù đất vẫn khô và mái nhà mới đọng tuyết. Khói, sương và quầng sáng cũng dùng bản đồ này để tan dần khi chạm đất.
+- Mùa và thời tiết đi vào mọi vật liệu qua `gfx/air.ts`: tuyết đọng ở mặt hướng lên, đồ ướt thì sẫm và bóng. Lối lát đá chỉ đọng tuyết loang lổ để vẫn thấy đường.
+- Đêm mưa, 20 đèn gần nhất được tính vệt phản chiếu riêng trên nền đá ướt (`gF` trong `gfx/ground.ts`). Máy để mức Nhẹ thì bỏ phần này.
+- SSAO phải để từ 16 mẫu trở lên. Ít hơn thì Babylon chọn hướng ngẫu nhiên, bóng khe lệch hẳn về một bên và mỗi lần mở game lệch một kiểu.
+- Tiếng mưa, gió rít và sấm nằm ở `play/storm.ts`. Sấm tới trễ theo khoảng cách, 340 m mỗi giây; đứng dưới mái thì mưa nghe lộp độp trên đầu.
 - Cờ phướn bay theo gió, giữ chặt ở cán và thanh ngang (`WAVE` trong `gfx/material.ts`). Thông có từng tầng cành rủ và tuyết đọng, dừa có từng lá chét; ở xa quá 26 m dùng bản nhẹ.
 - Tán lá là lá rời hình thuôn quanh một lõi tối (`leafy` trong `tools/art/kit.py`); cây hoa là những chùm hoa năm cánh nhuỵ vàng (`bloom`), xa quá 24 m dùng bản nhẹ; cây đa có rễ, cành và rễ phụ thật, tán có lá cả mặt dưới vì người chơi đứng ngay bên dưới. Nắng xuyên qua lá và cánh hoa, nên phía khuất nắng vẫn sáng trong, rõ nhất khi nhìn ngược nắng (`gfx/material.ts`). Ô che dùng chung `shade`, mái rơm dùng `thatch`. Xem mô hình ở tầm mắt nhân vật chứ không chỉ nhìn từ trên xuống.
 - Đường lên Đồi Gió đi theo `roadX(z)` trong `terrain.ts` (mặt đất, trụ đèn, vòng đua, cây cỏ đều dùng); shader đất chép lại đúng công thức đó, sửa một chỗ thì sửa cả hai.

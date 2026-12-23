@@ -109,6 +109,8 @@ const NEAR = 11;
 const DRIFTS = [9, 9, 8, 5, 3, 1, 6, 8] as const;
 
 interface Sprig {
+  /** Flowers and mushrooms have their season; grass is there all year. */
+  kind: 'grass' | 'flower' | 'shroom';
   /** The same plant for different distances. */
   batches: readonly Batch[];
   at: Vec;
@@ -141,7 +143,7 @@ export class Plants {
     const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, NEAR), flower2: make('p_flower2', false, 75, NEAR), shroom: make('p_mushroom', false, 80) };
     this.lowBatches = Object.values(low);
     const flower = [low.flower, low.flower2];
-    const sprig = (batch: Batch | Batch[], at: Vec, yaw: number, size: number, paint = 0): void => void this.low.push({ batches: Array.isArray(batch) ? batch : [batch], at, yaw, size, paint });
+    const sprig = (batch: Batch | Batch[], at: Vec, yaw: number, size: number, paint = 0): void => void this.low.push({ kind: batch === flower ? 'flower' : batch === low.shroom ? 'shroom' : 'grass', batches: Array.isArray(batch) ? batch : [batch], at, yaw, size, paint });
     let s = 7;
     const r = (): number => {
       s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
@@ -226,10 +228,11 @@ export class Plants {
     for (const b of this.all) b.sort();
   }
 
-  /** Draws the low plants again, leaving out covered ground. */
-  clear(covered: (x: number, z: number) => boolean): void {
+  /** Draws the low plants again, leaving out covered ground and what is not in season. */
+  clear(covered: (x: number, z: number) => boolean, season: readonly number[] = [1, 0, 0, 0]): void {
+    const share = { grass: 1 - 0.7 * season[3], flower: season[0] + 0.75 * season[1] + 0.2 * season[2], shroom: 0.4 * season[0] + 0.2 * season[1] + season[2] };
     for (const b of this.lowBatches) b.begin();
-    for (const p of this.low) if (!covered(p.at.x, p.at.z)) for (const b of p.batches) b.add(p.at, qYaw(p.yaw), p.size, p.size, p.size, p.paint);
+    for (const p of this.low) if ((p.yaw * 7.3) % 1 < share[p.kind] && !covered(p.at.x, p.at.z)) for (const b of p.batches) b.add(p.at, qYaw(p.yaw), p.size, p.size, p.size, p.paint);
     for (const b of this.lowBatches) b.end();
   }
 }

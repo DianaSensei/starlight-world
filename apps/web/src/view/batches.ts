@@ -5,11 +5,13 @@ import { Batch, type Model } from '../gfx/kit';
 import type { Sight } from '../gfx/sight';
 
 /** Models drawn only between two distances, metres: the light one takes over from afar. */
-const SPAN: Record<string, readonly [number, number]> = { p_blossom: [0, 24], p_blossom2: [24, 1e9] };
+const SPAN: Record<string, readonly [number, number]> = Object.fromEntries(['p_blossom', 'p_green', 'p_bare'].flatMap((n) => [[n, [0, 24]], [`${n}2`, [24, 1e9]]]));
 
 /** Every model drawn this frame, one batch each, created on first use. */
 export class Batches {
   private readonly map = new Map<string, Batch>();
+  /** Overrides what weather does to the models added next. */
+  readonly over: Batch['over'] = {};
   constructor(
     private readonly scene: Scene,
     readonly kit: Map<string, Model>,
@@ -29,6 +31,7 @@ export class Batches {
       if (cast) this.shadow!.addShadowCaster(b.mesh);
       const [from, far] = SPAN[name] ?? [0, 1e9];
       b.within(this.sight, cast, this.still, far, from);
+      b.over = this.over;
       this.map.set(name, b);
     }
     return b;
@@ -36,6 +39,9 @@ export class Batches {
   /** Scenery: hands over what is in view now. */
   sort(): void {
     for (const b of this.map.values()) b.sort();
+  }
+  each(f: (m: Model, b: Batch) => void): void {
+    for (const [n, b] of this.map) f(this.kit.get(n)!, b);
   }
   has(name: string): boolean {
     return this.kit.has(name);

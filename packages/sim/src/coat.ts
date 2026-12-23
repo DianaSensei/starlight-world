@@ -28,7 +28,7 @@ export function smear(g: Game, pl: Player, con: Construct | undefined, part: Par
   g.world.emit({ t: 'smear', at, mat });
 }
 
-/** The sea dissolves both coats, and a soapy fan blows bubbles. Runs twice a second. */
+/** The sea dissolves both coats (so does rain, see `elements.ts`), and a soapy fan blows bubbles. Runs twice a second. */
 export function stepCoats(g: Game): void {
   for (const m of g.world.machines.values())
     for (const p of m.con.parts) {

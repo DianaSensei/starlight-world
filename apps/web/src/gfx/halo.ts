@@ -5,11 +5,13 @@ import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import type { LampSpot } from './air';
+import type { Air, LampSpot } from './air';
+import { TOPS } from './tops';
 
 const MOST = 256;
-Effect.ShadersStore.pdHaloVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;uniform mat4 viewProjection;uniform vec3 right;uniform vec3 up;varying vec2 q;varying vec3 k;void main(){q=uv;k=color.rgb;gl_Position=viewProjection*vec4(position+(right*uv.x+up*uv.y)*color.a,1.);}';
-Effect.ShadersStore.pdHaloFragmentShader = 'precision highp float;varying vec2 q;varying vec3 k;void main(){float d=length(q);if(d>=1.)discard;float e=1.-d;float f=e*e*(.16+.84*exp(-d*7.));gl_FragColor=vec4(k*f,1.);}';
+Effect.ShadersStore.pdHaloVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;uniform mat4 viewProjection;uniform vec3 right;uniform vec3 up;varying vec2 q;varying vec3 k;varying vec4 w;void main(){q=uv;k=color.rgb;w=vec4(position+(right*uv.x+up*uv.y)*color.a,color.a);gl_Position=viewProjection*vec4(w.xyz,1.);}';
+Effect.ShadersStore.pdHaloFragmentShader = `precision highp float;varying vec2 q;varying vec3 k;varying vec4 w;${TOPS}
+void main(){float d=length(q);if(d>=1.)discard;float e=1.-d;float f=e*e*(.16+.84*exp(-d*7.));if(w.w>2.5)f*=airSoft(w.xyz,w.w*.3);gl_FragColor=vec4(k*f,1.);}`;
 
 /** Light that hangs in the evening air around every lantern. One draw call for all of them. */
 export class Halos {
@@ -19,7 +21,7 @@ export class Halos {
   private readonly col = new Float32Array(MOST * 16);
   private used = 0;
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, private readonly air: Air) {
     const m = (this.mesh = new Mesh('halos', scene));
     const idx: number[] = [];
     const uv = new Float32Array(MOST * 8);
@@ -33,7 +35,7 @@ export class Halos {
     d.uvs = uv;
     d.indices = idx;
     d.applyToMesh(m, true);
-    this.mat = new ShaderMaterial('halos', scene, 'pdHalo', { attributes: ['position', 'color', 'uv'], uniforms: ['viewProjection', 'right', 'up'], needAlphaBlending: true });
+    this.mat = new ShaderMaterial('halos', scene, 'pdHalo', { attributes: ['position', 'color', 'uv'], uniforms: ['viewProjection', 'right', 'up'], samplers: ['topMap'], needAlphaBlending: true });
     this.mat.alphaMode = Constants.ALPHA_ONEONE;
     this.mat.backFaceCulling = false;
     this.mat.disableDepthWrite = true;
@@ -60,7 +62,7 @@ export class Halos {
         const pull = Math.min(0.42 * s.halo, d * 0.3) / Math.max(d, 0.01);
         const size = s.halo * (1.5 + d * 0.012);
         const c = s.c ?? [1, 0.55, 0.22];
-        const f = k * Math.min(1.6, 0.35 + s.k * 0.5) * Math.min(1, Math.max(0, d - 0.8) / 3) * Math.min(1, (210 - d) / 60);
+        const f = k * Math.min(1.6, 0.35 + s.k * 0.5) * Math.min(1, Math.max(0, d - 0.8) / Math.max(3, size * 0.9)) * Math.min(1, (210 - d) / 60);
         for (let i = 0; i < 4; i++) {
           pos.set([eye.x + x * (1 - pull), eye.y + y * (1 - pull), eye.z + z * (1 - pull)], n * 12 + i * 3);
           col.set([c[0] * f, c[1] * f, c[2] * f, size], n * 16 + i * 4);
@@ -73,6 +75,7 @@ export class Halos {
     if (!n) return;
     this.mesh.updateVerticesData('position', pos);
     this.mesh.updateVerticesData('color', col);
+    if (this.air.tops) this.mat.setTexture('topMap', this.air.tops.map);
     this.mat.setVector3('right', right);
     this.mat.setVector3('up', up);
   }

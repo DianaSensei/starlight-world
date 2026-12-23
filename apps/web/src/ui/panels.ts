@@ -1,12 +1,13 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  bagText, CATEGORY_NAMES, FLAME_STEP, FLAMES, FOODS, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, priceOf, REACTIONS, STORY, STOVE_HEATS, 
+  bagText, CATEGORY_NAMES, FLAME_STEP, FLAMES, FOODS, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PEOPLE, PLACE_NAMES, priceOf, REACTIONS, SEASONS, STORY, STOVE_HEATS,
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
 import { beanFace, el, fill, icon, num } from './dom';
 import { briefsDone, dailyBox } from './daily';
 import { recordsBox } from './records';
+import { seasonNow, skyBox } from './sky';
 
 export interface PanelHost {
   /** Played with fingers. */
@@ -165,11 +166,13 @@ export function reactorPanel(h: PanelHost, con: number, part: number, stove = fa
 }
 
 export function benchPanel(h: PanelHost): HTMLElement {
-  const go = (to: 'day' | 'night') => () => {
+  const go = (to: 'day' | 'night' | 'season') => () => {
     h.send({ c: 'sleep', to });
     h.close();
   };
-  return frame('Ngồi chờ', null, el('div.list', el('p', 'Thời gian trôi nhanh tới lúc đó. Hàng nóng vẫn nguội và pin mặt trời vẫn sạc như thường.'), el('div', el('button.go', { onclick: go('day') }, 'Tới sáng'), ' ', el('button.go', { onclick: go('night') }, 'Tới đêm'))), h.close);
+  const t = h.m.town!;
+  const next = SEASONS[(seasonNow(h.m) + 1) % 4].toLowerCase();
+  return frame('Ngồi chờ', null, el('div.list', el('p', 'Thời gian trôi nhanh tới lúc đó. Hàng nóng vẫn nguội và pin mặt trời vẫn sạc như thường.'), el('div', el('button.go', { onclick: go('day') }, 'Tới sáng'), ' ', el('button.go', { onclick: go('night') }, 'Tới đêm'), ' ', t.wish?.season === undefined && el('button.go', { onclick: go('season') }, `Tới ${next}`)), t.sandbox && skyBox(t, h.send)), h.close);
 }
 
 export function helpPanel(h: PanelHost): HTMLElement {
@@ -189,6 +192,9 @@ export function helpPanel(h: PanelHost): HTMLElement {
     'Dây mang tín hiệu từ −1 tới 1. Đảo chiều dây thì thứ ở đầu kia chạy ngược.',
     'Thuyền nổi khi nước bị chiếm chỗ nặng hơn cả máy. Phao chiếm 120 lít, khối gỗ chỉ 11 lít.',
     'Máy bay cần lực đẩy lớn hơn trọng lượng. Mỗi quạt đẩy 125 N, tức nâng khoảng 12,7 kg.',
+    'Mỗi ngày trong phố là một mùa: xuân, hạ, thu, đông. Mùa và thời tiết sắp tới hiện cạnh đồng hồ. Ngồi ghế đá để chờ qua sáng, đêm hay mùa sau.',
+    'Mưa làm đường trơn, che nắng của pin mặt trời và rửa trôi xà phòng, hồ dán ở chỗ không có mái. Tuyết và băng còn trơn hơn. Bão tuyết lạnh thấu xương, đứng dưới mái thì đỡ, kể cả mái bạn tự xây.',
+    'Sét đánh vào khối kim loại cao nhất quanh đó. Dựng một cột sắt cao nối với pin thì mỗi tia sét nạp thêm điện.',
     'Đảo Băng làm đậu cóng, Đảo Lửa làm đậu lả đi. Ăn uống đúng món thì chịu được.',
     `Xà phòng làm mặt linh kiện trơn tuột, hồ dán làm nó dính. Mở túi${h.touch ? '' : ' (Tab)'}, bấm Bôi. Nước biển rửa trôi cả hai.`,
     `Chơi cùng bạn: ngắm vào bạn rồi ${h.touch ? 'chạm nút nhấc lên, chạm nút ném để ném' : 'bấm E để nhấc lên, giữ chuột trái ngắm rồi thả để ném'}. Mời ăn, bôi xà phòng hay hồ lên bạn cũng được. Đang bị nhấc thì ${h.touch ? 'chạm Nhảy' : 'bấm Space'} để nhảy xuống. Tay kẹp gắp được cả đậu.`,

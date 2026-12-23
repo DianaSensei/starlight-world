@@ -45,6 +45,12 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .flame { width: 12px; height: 16px; border-radius: 50% 50% 50% 50% / 68% 68% 34% 34%; background: radial-gradient(circle at 50% 74%, #fff3c4 0 24%, #ffb52e 52%, #ff7a2a); box-shadow: 0 0 9px rgb(255 170 50 / .7); }
 .pill.flames { transition: background .3s; }
 .pill.flames.got { background: #a85a14; }
+.sky { display: inline-grid; }
+.sky svg { width: 19px; height: 19px; display: block; }
+.signs { display: inline-flex; gap: 4px; }
+.wishes { display: grid; gap: 9px; }
+.wishes .tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.wishes .tabs button.on .sky { background: var(--night); border-radius: 7px; margin: -2px 0; padding: 2px; }
 .dial { width: 17px; height: 17px; border-radius: 50%; border: 2px solid var(--text); position: relative; }
 .dial i { position: absolute; left: 5.5px; top: 1px; width: 2px; height: 6px; background: var(--text); transform-origin: 1px 5.5px; }
 
@@ -364,7 +370,9 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .status { top: 8px; right: max(10px, env(safe-area-inset-right)); gap: 4px; }
 .touch .pill { min-height: 24px; padding: 1px 10px; }
 .touch .pill.xu { font-size: 15px; }
-.touch .pill > .soft, .touch .dial { display: none; }
+.touch .status .row:first-child { flex-wrap: wrap; justify-content: flex-end; max-width: 296px; gap: 4px 6px; }
+.touch .status .skies { order: 1; }
+.touch .pill > .soft, .touch .dial, .touch .skies > :not(.signs) { display: none; }
 .touch .gauge { bottom: max(8px, env(safe-area-inset-bottom)); gap: 5px; }
 .touch .plans { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 9px; }
 .touch .plan .shot { aspect-ratio: 288 / 118; }
@@ -388,7 +396,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .race .time { font-size: 26px; }
 .touch.hud:has(.race:not([hidden])) .finds { top: 146px; }
 .touch.hud:has(.race:not([hidden])) .status .body { display: none; }
-.touch .finds { right: max(10px, env(safe-area-inset-right)); top: 44px; width: 250px; }
+.touch .finds { right: max(10px, env(safe-area-inset-right)); top: 66px; width: 250px; }
 .touch .find p { font-size: 12px; }
 .touch .toasts { max-width: 40vw; font-size: 13px; }
 .touch .chat { bottom: 60px; width: 240px; }

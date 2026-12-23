@@ -99,7 +99,7 @@ export class Stage {
     this.lampField = this.air.lamps = new LampField(s, q.lamp);
     this.sky = new Sky(s, this.air, this.surfaces);
     this.smoke = new Smoke(s, this.air, this.surfaces);
-    this.halos = new Halos(s);
+    this.halos = new Halos(s, this.air);
     this.kit = kitMaterial(s, this.air, this.surfaces);
     this.land = landMaterial(s, this.air, this.surfaces);
     const g = (this.shadow = new CascadedShadowGenerator(q.shadow, this.sky.light));
@@ -162,7 +162,8 @@ export class Stage {
       const o = (this.crease = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 0.5 }, [this.camera]));
       o.radius = 1.1;
       o.totalStrength = CREASE;
-      o.samples = 10;
+      // Below 16 Babylon picks random directions, and the shade leans to one side.
+      o.samples = 16;
       o.maxZ = 90;
       o.minZAspect = 0.4;
       o.expensiveBlur = true;
@@ -186,6 +187,8 @@ export class Stage {
     // By day the sun drowns them.
     this.lampField.update(spots, 0.1 + 2.2 * Math.max(0, Math.min(1.3, glow) - 0.33));
     const c = this.camera;
+    const { air } = this;
+    this.land.set(air.dir[3], spots, c.position, this.tier === 'low' ? 0 : air.wear[0] * Math.max(0, Math.min(1, (glow - 0.5) / 0.6)));
     this.halos.update(spots, c.position, c.getDirection(RIGHT), c.getDirection(UP), this.air.wet ? 0 : Math.max(0, glow - 0.55) * 0.85);
   }
 

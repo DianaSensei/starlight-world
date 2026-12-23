@@ -3,6 +3,7 @@ import type { Game } from './game';
 import { clamp, dist } from './math';
 import { MATS, type MatId } from './materials';
 import type { Player } from './players';
+import { CHILL } from './weather';
 import type { World } from './world';
 
 /** What food does to a bean, each with seconds left. */
@@ -48,9 +49,16 @@ export function stepBody(w: World, p: Player, dt: number): void {
     else delete p.fx[k];
   }
   const at = p.body.translation();
-  const t = w.tempAt(at);
+  const { sky } = w;
+  // A roof keeps the icy wind off.
+  const t = w.tempAt(at) + (p.roof ? CHILL * sky.snow * sky.gale : 0);
   let pull = 0;
-  if (t < 4 && !p.fx.warm && !p.fx.spicy && !nearHeat(w, p)) pull = -clamp((4 - t) / 19, 0.2, 1) * (p.swim ? 2.5 : 1) / 45;
+  // Mild frost only makes a bean shiver; it takes a blizzard or the frozen island to freeze one stiff.
+  let rest = 0;
+  if (t < 4 && !p.fx.warm && !p.fx.spicy && !nearHeat(w, p)) {
+    rest = p.swim ? -1 : -clamp((4 - t) / 10, 0, 1);
+    if (p.feel > rest) pull = -clamp((4 - t) / 19, 0.2, 1) * (p.swim ? 2.5 : 1) / 45;
+  }
   else if (t > 40 && !p.fx.cool) pull = clamp((t - 40) / 6, 0.2, 1) / 60;
   // Something red hot in the arms: tea helps, dropping it helps more.
   const held = p.carry ? w.items.get(p.carry) : undefined;
@@ -61,7 +69,8 @@ export function stepBody(w: World, p: Player, dt: number): void {
       w.letGo(p);
     }
   }
-  p.feel = pull ? clamp(p.feel + pull * dt, -1, 1) : Math.abs(p.feel) < dt / 10 ? 0 : p.feel - (Math.sign(p.feel) * dt) / 10;
+  const off = p.feel - rest;
+  p.feel = pull ? clamp(p.feel + pull * dt, -1, 1) : Math.abs(off) < dt / 10 ? rest : p.feel - (Math.sign(off) * dt) / 10;
 }
 
 /** A running heater or generator close by keeps frost away. */

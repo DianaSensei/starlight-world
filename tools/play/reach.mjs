@@ -17,7 +17,7 @@ const cases = await g.ev(async (sim) => {
   const s = app.link.host.game;
   const w = s.world;
   s.sandbox = true;
-  s.skipTo(10);
+  s.world.time = ((10 - 17.2 + 24) % 24) * 60;
   s.done.push('first', 'bridge', 'cart', 'pho', 'lamps');
   s.changed = true;
   const id = [...w.players.keys()][0];

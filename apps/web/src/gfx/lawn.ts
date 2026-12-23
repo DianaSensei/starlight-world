@@ -43,12 +43,12 @@ class LawnPlugin extends MaterialPluginBase {
         // Blades shrink into the ground at the edge of the lawn, sway, and duck in front of the eye.
         CUSTOM_VERTEX_UPDATE_WORLDPOS: `
 vec3 w=finalWorld[3].xyz;float tip=position.y/${TALL.toFixed(2)};
-float grow=(1.-smoothstep(lawnEye.w*.62,lawnEye.w*.98,distance(w.xz,lawnEye.xz)))*smoothstep(.5,1.5,distance(w,lawnEye.xyz));
+float grow=(1.-smoothstep(lawnEye.w*.62,lawnEye.w*.98,distance(w.xz,lawnEye.xz)))*smoothstep(.5,1.5,distance(w,lawnEye.xyz))*(1.-.72*smoothstep(.2,.9,airWet.y));
 worldPos.xyz=w+(worldPos.xyz-w)*vec3(1.,grow,1.);
-float gust=sin(lawnTime.x*1.7+w.x*.35+w.z*.22)+.5*sin(lawnTime.x*3.1+w.x*.9-w.z*.6);
-worldPos.xz+=vec2(.05,.03)*gust*tip*tip*grow;vPositionW=worldPos.xyz;
+float gust=sin(lawnTime.x*1.7+w.x*.35+w.z*.22)+.5*sin(lawnTime.x*3.1+w.x*.9-w.z*.6)+airWet.z*(1.4+1.2*sin(lawnTime.x*4.3+w.x*.5+w.z*.31));
+worldPos.xz+=vec2(.05,.03)*gust*tip*tip*grow*(1.+airWet.z);vPositionW=worldPos.xyz;
 ${GRASS}
-vG=grass*mix(.8,1.55,tip*tip)*(.88+.24*kh(w));`,
+vG=grass*mix(.8,1.55,tip*tip)*(.88+.24*kh(w));vG=mix(vG,vec3(.74,.8,.9),clamp(airWet.y*1.5-.35+.5*tip,0.,1.)*airWet.y);vG*=1.-.3*airWet.x;`,
       };
     return { CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec3 vG;', CUSTOM_FRAGMENT_UPDATE_ALBEDO: 'surfaceAlbedo=vG;' };
   }

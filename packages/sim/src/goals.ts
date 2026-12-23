@@ -3,8 +3,9 @@ import { RULES } from './daily';
 import type { ActiveOrder, Game } from './game';
 import { DIRS } from './grid';
 import { dist } from './math';
-import { hourAt, sunlight } from './terrain';
+import { hourAt } from './terrain';
 import { ZONES } from './town';
+import { daylight } from './weather';
 
 function good(it: Cargo): boolean {
   const d = cargoDef(it.kind);
@@ -96,8 +97,8 @@ function checkLights(g: Game, a: ActiveOrder): void {
       all++;
       if ((m.effort.get(p.id) ?? 0) * m.served > 0.5) on++;
     }
-  const dark = sunlight(hourAt(w.time)) < 0.1;
-  const bright = sunlight(hourAt(w.time)) > 0.3;
+  const dark = daylight(hourAt(w.time), w.sky) < 0.1;
+  const bright = daylight(hourAt(w.time), w.sky) > 0.16;
   if (a.now !== on) {
     a.now = on;
     g.changed = true;
@@ -124,7 +125,7 @@ function checkPower(g: Game, a: ActiveOrder, dt: number): void {
       const at = m.posOf(p);
       if (Math.hypot(at.x - z.x, at.z - z.z) > 22 || at.y < 15) continue;
       if (p.kind === 'turbine') watts += (m.effort.get(p.id) ?? 0) * 900;
-      else if (p.kind === 'solar') watts += 110 * sunlight(hourAt(w.time)) * Math.max(0, m.dirOf(p, DIRS[p.dir]).y);
+      else if (p.kind === 'solar') watts += 110 * daylight(hourAt(w.time), w.sky) * Math.max(0, m.dirOf(p, DIRS[p.dir]).y);
     }
   const now = Math.round(watts / 10) * 10;
   if (now !== a.now) {

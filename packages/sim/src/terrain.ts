@@ -1,4 +1,5 @@
 import { clamp, lerp, noise2, smoothstep } from './math';
+import type { Climate } from './weather';
 
 /** Map edges, metres. Sea level is y = 0. */
 export const MAP = { x0: -170, x1: 190, z0: -180, z1: 130 } as const;
@@ -177,17 +178,6 @@ export class Terrain {
 export const coldness = (x: number, z: number): number => smoothstep(66, 38, Math.hypot(x + 104, z + 96));
 export const fireness = (x: number, z: number): number => smoothstep(66, 40, Math.hypot(x - 130, z + 74));
 
-/** Air temperature, °C. */
-export function airTemp(x: number, y: number, z: number, hour: number): number {
-  const day = 27 + 4 * Math.cos(((hour - 14) / 24) * Math.PI * 2);
-  let t = day - 0.0065 * Math.max(0, y) * 4;
-  t = lerp(t, -15, coldness(x, z));
-  t = lerp(t, 46, fireness(x, z));
-  const lava = Math.hypot(x - 146, z + 86);
-  if (lava < 12) t = lerp(t, 420, smoothstep(12, 4, lava));
-  return t;
-}
-
 /** Share of open water around a point: 0 ashore, 1 well clear of every beach. */
 export function openSea(x: number, z: number): number {
   let d = 99;
@@ -198,13 +188,13 @@ export function openSea(x: number, z: number): number {
 export function nightWind(hour: number): number {
   return hour > 12 ? smoothstep(18.5, 20.5, hour) : smoothstep(7.5, 5.5, hour);
 }
-/** Wind velocity, m/s. Stronger with height, on the hill and out at sea. */
-export function wind(x: number, y: number, z: number, t: number): { x: number; z: number; speed: number } {
-  const gust = 1 + 0.25 * Math.sin(t * 0.21) + 0.15 * Math.sin(t * 0.67 + 1.3);
+/** Wind velocity, m/s. Stronger with height, on the hill, out at sea and in bad weather. */
+export function wind(x: number, y: number, z: number, t: number, c: Pick<Climate, 'gale'>): { x: number; z: number; speed: number } {
+  const gust = 1 + 0.25 * Math.sin(t * 0.21) + 0.15 * Math.sin(t * 0.67 + 1.3) + 0.2 * c.gale * Math.sin(t * 1.37 + 0.4);
   const hill = smoothstep(45, 10, Math.hypot(x - 24, z + 62));
   // Nothing slows it down over open water, which matters most close to the waves.
   const sea = y < 18 ? 4.6 * openSea(x, z) * smoothstep(18, 8, y) : 0;
-  const speed = (1.6 + 0.11 * Math.max(0, Math.min(60, y)) + 2.4 * hill + sea) * gust;
+  const speed = (1.6 + 0.11 * Math.max(0, Math.min(60, y)) + 2.4 * hill + sea + 2.4 * c.gale) * (1 + 0.45 * c.gale) * gust;
   const a = 0.6 + 0.5 * Math.sin(t * 0.013) + Math.PI * nightWind(hourAt(t));
   return { x: Math.cos(a) * speed, z: Math.sin(a) * speed, speed };
 }

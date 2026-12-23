@@ -19,7 +19,7 @@ export function stallPanel(h: PanelHost, con: number, part: number): HTMLElement
     const at = partPose(c, p).p;
     const hour = hourAt(h.m.shown);
     const place = marketAt(at);
-    const here = place ? { place, t: airTemp(at.x, at.y, at.z, hour), hour } : undefined;
+    const here = place ? { place, t: airTemp(at.x, at.y, at.z, hour, h.m.sky), hour } : undefined;
     const stock = p.stock ?? {};
     const inside = Object.keys(stock) as MatId[];
     const full = inside.reduce((a, k) => a + stock[k]!, 0);
@@ -42,7 +42,7 @@ export function stallPanel(h: PanelHost, con: number, part: number): HTMLElement
       store ? el('div.cost', ...(more.length ? more.map((k) => el('button', { onclick: () => move(k, 5) }, `${MATS[k].name} ${t.bag[k]}`)) : [el('p.soft', 'Túi chưa có gì khách mua. Nấu ở bếp, trộn ở lò, hoặc mua ở sạp rồi chở đi xa.')])) : el('p.soft', `Túi không với tới đây. Ở Bến Xưởng hoặc Chợ Đêm, mở Túi (Tab), bấm Đóng thùng ${PACK}, chở tới rồi đặt sát quầy.`));
     const best = (id: string): [MatId, number][] => {
       const m = MARKETS[id];
-      const s = { place: id, t: airTemp(m.x, id === 'sky' ? 25 : 3, m.z, hour), hour };
+      const s = { place: id, t: airTemp(m.x, id === 'sky' ? 25 : 3, m.z, hour, h.m.sky), hour };
       return goods.map((k): [MatId, number] => [k, wanted(k, s) * priceAt(k, id, 100)]).sort((a, b) => b[1] - a[1]).slice(0, 4);
     };
     const dark = hour < 5.6 || hour > 18.6;

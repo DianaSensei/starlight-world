@@ -19,6 +19,7 @@ import { Fx } from './fx';
 import { lookOf } from './goods';
 import { drawFrame, drawSpot, type Frame } from './hologram';
 import { BOOM, MachineView, partPose, PROUD } from './machines';
+import { Seasons } from './seasons';
 import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
@@ -83,6 +84,7 @@ export class WorldView {
   /** Where the ghost is drawn: it glides from cell to cell. */
   private ghostAt: Vec | null = null;
   private readonly ambient: Ambient;
+  readonly seasons: Seasons;
   private readonly flames = new FlameView();
   private readonly star = new StarView();
   private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number }>();
@@ -90,6 +92,7 @@ export class WorldView {
   private readonly cover: Cover;
   private readonly veils: Veils;
   private steam = 0;
+  private month = '';
   readonly shoppers: Shoppers;
 
   constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
@@ -99,6 +102,7 @@ export class WorldView {
     const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.endsWith('.spin');
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_'));
     this.town.still(this.still, () => layPlaces(this.still, terrain));
+    this.seasons = new Seasons(stage, kit, terrain, this.still);
     this.veils = new Veils(stage.scene, stage.air);
     this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, false, small);
     const gm = kitMaterial(stage.scene, stage.air, null, 'ghost');
@@ -122,10 +126,11 @@ export class WorldView {
     for (const x of this.soon) if (x.at <= time) x.run();
     this.soon = this.soon.filter((x) => x.at > time);
     const hour = hourAt(m.shown);
-    stage.sky.update(hour, time, fireness(eye.x, eye.z));
+    const { seasons } = this;
+    seasons.step(m, eye, dt);
+    stage.sky.update(hour, time, seasons.weather, fireness(eye.x, eye.z));
     stage.look();
     stage.kit.set(stage.sky.state.glow, time);
-    stage.land.set(time);
     this.wake?.begin(eye);
     dyn.begin();
     this.ghost.begin();
@@ -133,7 +138,8 @@ export class WorldView {
     const own = m.players.get(m.you)?.track.p;
     this.machines.draw(m, dyn, fx, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
     this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, own, spots, this.wake, (p) => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30));
-    this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, spots);
+    this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
+    seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     drawColumn(dyn, eye, time);
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
@@ -169,7 +175,9 @@ export class WorldView {
       for (let i = 0; i < 4; i++) dyn.get('fx_spark').add(addScaled(p, d, 0.85 + i * 0.05), QID, 0.16 - i * 0.04, 0.16 - i * 0.04, 0.16 - i * 0.04, 3, 2.5);
     }
     const built = this.cover.update(m);
-    if (built) this.plants.clear(this.cover.over);
+    const month = seasons.weather.season.map((v) => Math.round(v * 6)).join();
+    if (built || month !== this.month) this.plants.clear(this.cover.over, seasons.weather.season);
+    this.month = month;
     this.plants.sort();
     this.still.sort();
     this.lawn?.update(eye, time, built, this.cover.over);
@@ -214,7 +222,8 @@ export class WorldView {
       q.x /= l;
       q.y /= l;
       q.w /= l;
-      this.dyn.get(`n_${n.mat}`).add(v3(n.x, n.y - 0.06, n.z), q, k * (1 + wob * 0.2), k * (1 - wob * 0.2), k);
+      const bare = n.mat === 'wood' && this.seasons.weather.season[3] > 0.1 + 0.8 * Math.abs(Math.sin(n.id));
+      this.dyn.get(bare ? 'n_wood_bare' : `n_${n.mat}`).add(v3(n.x, n.y - 0.06, n.z), q, k * (1 + wob * 0.2), k * (1 - wob * 0.2), k);
     }
   }
 
@@ -311,6 +320,11 @@ export class WorldView {
     const { fx } = this;
     for (const e of list) {
       switch (e.t) {
+        case 'bolt':
+          this.seasons.strike(e.at, this.time);
+          this.fx.sparks(e.at, 40, 9, 9, 0.7);
+          this.fx.puff(e.at, 10, 2.4, 9, 0.4, 1.4);
+          break;
         case 'boom':
           fx.sparks(e.at, 90, 13, 6, 1.1, 7);
           fx.sparks(e.at, 40, 8, 3, 0.8, 5);
