@@ -9,7 +9,7 @@ import { NOISE, SURFACES, SurfacePlugin } from './material';
 export const GRASS = `
 vec4 na=wide(textureLod(surfA,vec3(w.xz*.0137+.31,${LAYER.noise}.),0.));vec4 nb=wide(textureLod(surfA,vec3(w.zx*vec2(.061,-.061)+.17,${LAYER.noise}.),0.));
 float n1=na.r*.7+nb.g*.3;float n2=nb.r*.6+nb.b*.4;
-vec3 grass=mix(vec3(.085,.205,.075),vec3(.215,.345,.115),n1*.8+n2*.3);grass=mix(grass,vec3(.33,.38,.15),sst(.6,.82,n1+.25*n2-.1)*.5);`;
+vec3 grass=mix(vec3(.085,.235,.07),vec3(.215,.385,.095),n1*.8+n2*.3);grass=mix(grass,vec3(.36,.47,.13),sst(.55,.85,n1+.25*n2-.1)*.55);`;
 /** The baked noise keeps near its middle; this spreads it over 0..1. */
 export const WIDE = 'float sst(float a,float b,float x){return smoothstep(a,b,x);}vec4 wide(vec4 v){return clamp((v-.5)*vec4(2.1,2.1,2.4,1.)+.5,0.,1.);}';
 
@@ -59,16 +59,19 @@ ${GRASS}
 vec4 nc=wide(texture(surfA,vec3(g.yx*.27+.7,${LAYER.noise}.)));float n3=nc.b;gN=n3;float n4=na.g;
 float cold=sst(66.,40.,length(g-vec2(-104.,-96.))+n3*3.);float hot=sst(64.,42.,length(g-vec2(130.,-74.))+n3*3.);float dry=sst(46.,30.,length(g-vec2(128.,72.))+n3*4.);
 float damp=sst(.55,.12,w.y+n2*.16);
+vec3 tnR=grass/vec3(.135,.25,.055);
 float wob=(nc.r-.5)*.55+(n3-.5)*.2;
 // Paved places first: where they cover everything, the ground below is not computed at all.
 float flat1=step(2.6,w.y)*step(.8,up);float mk=(1.-sst(25.4,25.55,length(g-vec2(14.,38.))))*flat1;vec2 hd=g-vec2(-72.,40.);float hr=length(hd);float hs=min(hr-8.6,max(min(min(abs(hd.x),abs(hd.y))-1.5,17.6-hr),hr-20.4));float hm=(1.-sst(-.1,.1,hs+wob*.3))*flat1;float hp=(1.-sst(13.4,13.6,length(g-vec2(24.,-62.))+wob*.2))*sst(23.,23.8,w.y);
 if(max(mk,max(hm,hp))<.999){
 ${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}
 float gr=sst(.8,1.75,w.y+n2*.8-.4)*(1.-dry*.93)*(1.-sst(.05,.6,cold))*(1.-sst(.05,.6,hot));
-if(gr>.003){vec3 tn=grass/vec3(.135,.25,.055);mat2 r2=mat2(.8,.6,-.6,.8);float sw=sst(.35,.65,nb.a*1.2-.2);
+if(gr>.003){vec3 tn=tnR;mat2 r2=mat2(.8,.6,-.6,.8);float sw=sst(.35,.65,nb.a*1.2-.2);
 ${lay('grass', 'gr', 'tn', 0.62)}
 if(sw>.01){vec3 c0=gC;vec3 s0=gS;float h0=gH;${lay('grass', 'gr', 'tn', 0.62, '(r2*g*.83+.37)', 'r2*gx*.83,r2*gy*.83', 'vec3(.8,0.,-.6)', 'vec3(.6,0.,.8)')}gC=mix(c0,gC,sw);gS=mix(s0,gS,sw);gH=mix(h0,gH,sw);}
-float bald=sst(.68,.9,na.b+n3*.12)*.62*gr;${lay('dirt', 'bald', 'vec3(.92)', 0.6)}}
+// Drifts of daisies, each a handful of petals round a yellow eye.
+float drift=sst(.62,.8,na.b+.18*nb.g-.06)*gr;float fp=length(gx)+length(gy);if(drift>.01&&fp<.05){vec2 dq=g*5.2;vec2 di=floor(dq);float dk=kh(vec3(di,9.));vec2 df=dq-di-.5-.28*vec2(dk*2.-1.,fract(dk*13.)*2.-1.);float dr=length(df);float da=atan(df.y,df.x);
+float on=step(1.-drift*.55,fract(dk*7.3))*(1.-sst(.02,.05,fp));float pet=sst(.2,.15,dr*(1.+.22*cos(da*6.+dk*9.)));vec3 dc=fract(dk*31.)<.72?vec3(.86,.85,.8):vec3(.82,.42,.55);gC=mix(gC,mix(dc,vec3(.85,.52,.05),sst(.075,.05,dr)),pet*on);gR=mix(gR,.7,pet*on);}}
 float sn=cold*sst(.3,1.1,w.y+n2*.5);${lay('snow', 'sn', 'vec3(.68,.75,.86)', 1.7)}
 float as=hot*sst(.2,1.,w.y+n2*.4);${lay('ash', 'as', 'vec3(1.05,.92,.88)', 0.8)}
 float cl=sst(.87,.70,up+(n3-.5)*.1)*(1.-cold*sst(.40,.58,na.g*.35+nb.r*.5+n3*.08+(up-.62)*1.1))*step(.15,w.y+n2*.3);
@@ -78,9 +81,13 @@ ${lay('rock', 'cl', 'rk', 0.95, 'pz', 'wx.xy,wy.xy', 'vec3(1.,0.,0.)', 'vec3(0.,
 if(zx>.01){vec3 c0=gC;vec3 s0=gS;${lay('rock', 'cl', 'rk', 0.95, 'px', 'wx.zy,wy.zy', 'vec3(0.,0.,1.)', 'vec3(0.,1.,0.)')}gC=mix(c0,gC,zx);gS=mix(s0,gS,zx);}}
 float road=(1.-sst(1.7,2.35,abs(g.x-22.-2.*sin(g.y*.08))+wob*.7))*sst(-62.,-58.,g.y)*sst(15.,12.,g.y);
 road=max(road,(1.-sst(1.6,2.25,abs(g.y-40.)+wob*.7))*sst(-54.,-51.,g.x)*(1.-sst(-10.,-8.,g.x)));
-road*=sst(2.4,2.9,w.y);${lay('dirt', 'road', 'vec3(1.06,1.02,.98)', 0.75)}
+road*=sst(2.4,2.9,w.y)*sst(.6,.78,up);
+// Flagstones; along the edges some are missing.
+if(road>.004){float side=max(abs(g.x-22.-2.*sin(g.y*.08))*step(g.y,15.)*step(-62.,g.y)+99.*(step(15.,g.y)+step(g.y,-62.)),0.);side=min(side,g.x>-56.&&g.x<-8.?abs(g.y-40.):99.);
+vec4 s=slabs(g*.92+vec2(.3,.17));float keep=step(side+.5*s.y,2.02);${lay('grass', 'road*(1.-keep*.8)*.7', 'tnR', 0.5)}
+pave(s,road*keep,g,gx,gy,mix(vec3(.60,.52,.41),vec3(.50,.43,.35),n1),mix(vec3(.12,.17,.06),vec3(.16,.14,.09),n3),.034);}
 }
-if(mk>.004){vec2 d=g-vec2(14.,38.);vec4 s=rings(d);float k=floor(length(d)/1.15);vec3 col=vec3(.52,.455,.40);col=mix(col,vec3(.46,.25,.19),step(abs(k-21.),.1)+step(abs(k-7.),.1));col=mix(col,vec3(.25,.36,.37),step(abs(k-14.),.1)*step(.5,fract(s.y*7.))+step(abs(k-3.),.1));
+if(mk>.004){vec2 d=g-vec2(14.,38.);vec4 s=rings(d);float k=floor(length(d)/1.15);vec3 col=vec3(.56,.465,.375);col=mix(col,vec3(.50,.25,.17),step(abs(k-21.),.1)+step(abs(k-7.),.1));col=mix(col,vec3(.22,.38,.38),step(abs(k-14.),.1)*step(.5,fract(s.y*7.))+step(abs(k-3.),.1));
 pave(s,mk,g,gx,gy,col,vec3(.13,.115,.095),.02);}
 if(hm>.004){float moss=sst(.45,.7,nb.b+.12*n3);vec3 col=mix(vec3(.55,.475,.38),vec3(.48,.40,.32),n1);vec4 s=slabs(g);
 // A round court with a bean laid in coloured stone, four paths and a ring walk.

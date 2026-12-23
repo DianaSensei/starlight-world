@@ -66,7 +66,7 @@ export class MachineView {
         if (pop !== undefined) flash = Math.max(flash, 0.36 * (1 - (time - pop) / POP / 1.6));
         if (pop !== undefined && time - pop > POP * 1.6) g.pop.delete(part.id);
         this.part(c, part, at, q, e, raw ?? 0, heat, flash, b, dt, time);
-        if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12 });
+        if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12, halo: 0.8 });
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
     }

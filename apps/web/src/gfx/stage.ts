@@ -17,6 +17,7 @@ import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import { Scene } from '@babylonjs/core/scene';
 import { Air, LampField, type LampSpot } from './air';
 import { bakeSurfaces, type Surfaces } from './bake';
+import { Halos } from './halo';
 import { landMaterial, type LandMaterial } from './ground';
 import { kitMaterial, type KitMaterial } from './material';
 import { Sky } from './sky';
@@ -62,6 +63,7 @@ export class Stage {
   readonly air = new Air();
   readonly surfaces: Surfaces;
   readonly smoke: Smoke;
+  private readonly halos: Halos;
   readonly sight = new Sight();
   private readonly lampField: LampField;
   private readonly pipe: DefaultRenderingPipeline;
@@ -88,6 +90,7 @@ export class Stage {
     this.lampField = this.air.lamps = new LampField(s, q.lamp);
     this.sky = new Sky(s, this.air, this.surfaces);
     this.smoke = new Smoke(s, this.air, this.surfaces);
+    this.halos = new Halos(s);
     this.kit = kitMaterial(s, this.air, this.surfaces);
     this.land = landMaterial(s, this.air, this.surfaces);
     const g = (this.shadow = new CascadedShadowGenerator(q.shadow, this.sky.light));
@@ -143,11 +146,18 @@ export class Stage {
     this.air.wet = this.camera.position.y < 0;
     // Its shadows would show things above the surface to an eye below it.
     if (this.crease) this.crease.totalStrength = this.air.wet ? 0 : CREASE;
+    // Colours fade a little in the dark, except the lanterns, which are far above grey.
+    const c = this.pipe.imageProcessing.imageProcessingConfiguration.colorCurves!;
+    c.globalSaturation = 20 - 14 * this.sky.state.night;
     this.sight.update(this.camera, this.engine.getAspectRatio(this.camera), this.sky.light.direction);
   }
 
   lamps(spots: readonly LampSpot[]): void {
-    this.lampField.update(spots, 0.35 + 1.5 * Math.min(1.3, this.sky.state.glow));
+    const { glow } = this.sky.state;
+    // By day the sun drowns them.
+    this.lampField.update(spots, 0.1 + 2.2 * Math.max(0, Math.min(1.3, glow) - 0.33));
+    const c = this.camera;
+    this.halos.update(spots, c.position, c.getDirection(RIGHT), c.getDirection(UP), this.air.wet ? 0 : Math.max(0, glow - 0.55) * 0.85);
   }
 
   drawSmoke(): void {

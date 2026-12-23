@@ -47,6 +47,7 @@ export function rod(b: Batches, a: Vec, c: Vec, r: number, paint: number, lit: n
   b.get('fx_rod').add(a, aim(v3(d.x / l, d.y / l, d.z / l)), r, l, r, paint, lit);
 }
 
+const ZOETROPES = BUILDINGS.filter((b) => b.kind === 'zoetrope');
 const BOATS = [[48.5, 60.5, 0.3, 1], [51.5, 63, 0.5, 2], [108, 61, -0.4, 7], [105.5, 58.6, -0.2, 3], [97, -64.5, 1.2, 6]] as const;
 /** Buildings, hanging lanterns, townsfolk and strollers. Lanterns come on as the story moves along. */
 export class TownView {
@@ -74,13 +75,15 @@ export class TownView {
     this.rope(at('home', 1), at('home', 3), 8, 'first', 1);
     this.rope(at('home', 2), v3(-90, 6.6, 35), 6, 'heavy', 8);
     this.rope(at('home', 2), at('home', 3), 8, 'heavy', 3);
-    this.rope(at('market', 0), at('market', 1), 9, 'cart', 1);
-    this.rope(at('market', 2), at('market', 3), 9, 'cart', 3);
-    this.rope(at('market', 0), at('market', 3), 14, 'lamps', 6);
-    this.rope(at('market', 1), at('market', 2), 14, 'lamps', 8);
+    this.rope(at('market', 0), at('market', 1), 11, 'cart', 1);
+    this.rope(at('market', 2), at('market', 3), 11, 'cart', 3);
+    this.rope(at('market', 0), at('market', 3), 15, 'lamps', 6);
+    this.rope(at('market', 1), at('market', 2), 15, 'lamps', 8);
     this.rope(at('market', 0), at('market', 2), 11, 'lamps', 3);
     this.rope(at('market', 1), at('market', 3), 11, 'lamps', 7);
     this.rope(at('market', 4), at('market', 5), 6, 'bridge', 3);
+    this.rope(at('market', 4), at('market', 0), 7, 'cart', 8);
+    this.rope(at('market', 5), at('market', 1), 7, 'cart', 6);
     this.rope(at('village', 0), at('village', 1), 8, 'boat', 2);
     this.rope(at('village', 0), v3(134, 4.9, 64), 8, 'boat', 3);
     this.rope(at('village', 1), v3(131, 4.9, 83), 7, 'boat', 8);
@@ -121,7 +124,7 @@ export class TownView {
       const t = i / (n + 1);
       const p = v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
       this.ropes.push({ a: last, b: p });
-      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.42, p.z), size: 0.66, paint: i % 2 ? paint : 3, by, sway: i * 0.7, ember: 0, shape: (i * 3 + n) % 4 });
+      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.54, p.z), size: 0.86, paint: i % 2 ? paint : 3, by, sway: i * 0.7, ember: 0, shape: (i * 3 + n) % 4 });
       last = p;
     }
   }
@@ -131,7 +134,7 @@ export class TownView {
     b.begin();
     for (const x of BUILDINGS) {
       const n = x.kind === 'blossom' ? 'p_blossom' : `t_${x.kind}`;
-      if (b.has(n)) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.paint);
+      if (b.has(n)) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.kind === 'zoetrope' ? 3 : x.paint, x.kind === 'zoetrope' ? 1.9 : 1);
     }
     for (const r of this.ropes) rod(b, r.a, r.b, 0.012, 10, 0);
     more();
@@ -196,11 +199,16 @@ export class TownView {
       const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5)) + flare * 0.9;
       const s = h.size * (1 + flare * 0.16);
       b.get(SHAPES[h.shape ?? 0]).add(h.at, q, s, s, s, h.paint, lit);
-      if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size, c: lampColor(h.paint), r: 6 + 6 * h.size });
+      if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size, c: lampColor(h.paint), r: 6 + 6 * h.size, halo: 0.9 * h.size * on, up: 0.3 });
     }
     const great = done.includes('great') ? 1 : 0.02;
     b.get('t_greatlamp.paper').add(v3(SKY.x, SKY.h, SKY.z - 6), qAxis(Y, great > 0.5 ? time * 0.12 : 0), 1, 1, 1, 3, great * (1.35 + night * 0.9));
-    if (great > 0.5) spots.push({ x: SKY.x, y: SKY.h + 4, z: SKY.z - 6, k: 2 + night * 2, r: 26 });
+    if (great > 0.5) spots.push({ x: SKY.x, y: SKY.h + 4, z: SKY.z - 6, k: 2 + night * 2, r: 26, halo: 7 });
+    for (const z of ZOETROPES) {
+      const near = Math.hypot(z.x - eye.x, z.z - eye.z);
+      if (near < 120) b.get('t_shadows').add(v3(z.x, z.y, z.z), qYaw(z.yaw + time * 0.35), 1, 1, 1);
+      spots.push({ x: z.x, y: z.y + 1.4, z: z.z, k: 1.5, r: 13, halo: 1.9 });
+    }
     for (const p of PEOPLE) {
       const near = Math.hypot(eye.x - p.x, eye.z - p.z);
       if (near > 90) continue;
