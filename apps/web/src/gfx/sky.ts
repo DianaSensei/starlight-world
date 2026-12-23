@@ -34,10 +34,12 @@ const LOOKS: Look[] = [
   { h: 0, ...NIGHT },
   { h: 4.5, ...NIGHT, low: [0.1, 0.11, 0.2], split: 0.6 },
   { h: 5.9, top: [0.06, 0.15, 0.4], mid: [0.3, 0.36, 0.56], low: [1.0, 0.6, 0.38], sun: [1, 0.6, 0.36], power: 1.8, sky: 0.8, glow: 0.8, fog: 0.0019, split: 1 },
-  { h: 8, top: [0.06, 0.24, 0.66], mid: [0.24, 0.52, 0.86], low: [0.74, 0.8, 0.8], sun: [1, 0.88, 0.7], power: 2.9, sky: 0.74, glow: 0.4, fog: 0.001, split: 0.35 },
-  { h: 12.5, top: [0.045, 0.21, 0.64], mid: [0.19, 0.49, 0.9], low: [0.58, 0.8, 0.94], sun: [1, 0.95, 0.86], power: 3.2, sky: 0.76, glow: 0.3, fog: 0.0008, split: 0.1 },
-  { h: 16.2, top: [0.055, 0.19, 0.56], mid: [0.26, 0.48, 0.8], low: [0.92, 0.78, 0.58], sun: [1, 0.82, 0.58], power: 3.0, sky: 0.74, glow: 0.5, fog: 0.0011, split: 0.7 },
-  { h: 17.7, top: [0.045, 0.125, 0.38], mid: [0.24, 0.37, 0.56], low: [1.2, 0.62, 0.26], sun: [1, 0.56, 0.3], power: 2.5, sky: 0.8, glow: 0.95, fog: 0.0017, split: 1 },
+  { h: 8, top: [0.06, 0.24, 0.66], mid: [0.24, 0.52, 0.86], low: [0.74, 0.8, 0.8], sun: [1, 0.89, 0.72], power: 3.35, sky: 0.7, glow: 0.4, fog: 0.001, split: 0.35 },
+  { h: 12.5, top: [0.045, 0.21, 0.64], mid: [0.19, 0.49, 0.9], low: [0.58, 0.8, 0.94], sun: [1, 0.955, 0.87], power: 3.7, sky: 0.7, glow: 0.3, fog: 0.0008, split: 0.1 },
+  { h: 15.4, top: [0.045, 0.2, 0.62], mid: [0.21, 0.49, 0.88], low: [0.66, 0.8, 0.86], sun: [1, 0.92, 0.78], power: 3.6, sky: 0.7, glow: 0.35, fog: 0.0009, split: 0.25 },
+  // Golden light only sets in for the last two hours, or half the day would look like evening.
+  { h: 16.7, top: [0.052, 0.18, 0.54], mid: [0.26, 0.46, 0.78], low: [0.95, 0.78, 0.55], sun: [1, 0.86, 0.61], power: 3.25, sky: 0.72, glow: 0.5, fog: 0.0012, split: 0.75 },
+  { h: 17.7, top: [0.045, 0.125, 0.38], mid: [0.24, 0.37, 0.56], low: [1.2, 0.62, 0.26], sun: [1, 0.6, 0.32], power: 2.7, sky: 0.8, glow: 0.95, fog: 0.0017, split: 1 },
   { h: 18.7, top: [0.016, 0.04, 0.14], mid: [0.06, 0.125, 0.26], low: [0.5, 0.3, 0.2], sun: [0.52, 0.66, 1], power: 0.85, sky: 0.74, glow: 1.25, fog: 0.0018, split: 1 },
   { h: 20.3, ...NIGHT },
   { h: 24, ...NIGHT },
@@ -135,7 +137,8 @@ export class Sky {
     this.state = { ...lookAt(18), dir: new Vector3(0, 1, 0), night: 0, hour: 18 };
   }
 
-  update(hour: number, time: number): void {
+  /** `ember`: how much the glow of the volcano fills the night around the eye, 0..1. */
+  update(hour: number, time: number, ember = 0): void {
     const l = lookAt(hour);
     const s = Object.assign(this.state, l);
     const night = Math.min(1, Math.max(0, hour < 12 ? (6.1 - hour) / 0.9 : (hour - 18) / 0.9));
@@ -149,7 +152,8 @@ export class Sky {
     const dim = day ? Math.min(1, Math.min(hour - 5.6, 18.45 - hour) / 0.5) : Math.min(1, Math.min((hour + 24 - 18.45) % 24, (5.6 - hour + 24) % 24) / 0.5);
     this.light.intensity = s.power * (0.15 + 0.85 * dim);
     this.light.diffuse.set(l.sun[0], l.sun[1], l.sun[2]);
-    this.hemi.diffuse.set(l.mid[0] * 0.6 + l.top[0] * 0.7 + 0.035, l.mid[1] * 0.6 + l.top[1] * 0.7 + 0.045, l.mid[2] * 0.6 + l.top[2] * 0.7 + 0.06);
+    const e = ember * night;
+    this.hemi.diffuse.set(l.mid[0] * 0.6 + l.top[0] * 0.7 + 0.035 + e * 0.2, l.mid[1] * 0.6 + l.top[1] * 0.7 + 0.045 + e * 0.1, l.mid[2] * 0.6 + l.top[2] * 0.7 + 0.06 + e * 0.07);
     this.hemi.groundColor.set(l.low[0] * 0.17 + 0.012, l.low[1] * 0.17 + 0.018, l.low[2] * 0.13 + 0.02);
     this.hemi.intensity = 0.55 * l.sky + night * 0.55;
     const { air } = this;

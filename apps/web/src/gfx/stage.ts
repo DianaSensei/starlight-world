@@ -11,12 +11,14 @@ import { ColorCurves } from '@babylonjs/core/Materials/colorCurves';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess';
 import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import { Scene } from '@babylonjs/core/scene';
+import { MAP } from '@starlight/sim';
 import { Air, LampField, type LampSpot } from './air';
 import { bakeSurfaces, type Surfaces } from './bake';
 import { Halos } from './halo';
@@ -111,6 +113,9 @@ export class Stage {
     g.usePercentageCloserFiltering = true;
     g.filteringQuality = tier === 'high' ? 0 : 1;
     g.transparencyShadow = false;
+    // The batches do not keep their bounds, and depth is cut at the end of those: without this, islands on the far side from the sun have no shadows.
+    g.freezeShadowCastersBoundingInfo = true;
+    g.shadowCastersBoundingInfo = new BoundingInfo(new Vector3(MAP.x0 - 40, -20, MAP.z0 - 40), new Vector3(MAP.x1 + 40, 140, MAP.z1 + 40));
     // A bean casts no shadow into the map of the far hills, nor a far tree into the one at our feet.
     const map = g.getShadowMap()!;
     const list: AbstractMesh[] = [];
@@ -131,6 +136,9 @@ export class Stage {
     const p = (this.pipe = new DefaultRenderingPipeline('final', true, s, [this.camera]));
     p.samples = q.msaa;
     p.fxaaEnabled = q.msaa === 1;
+    p.sharpenEnabled = true;
+    p.sharpen.edgeAmount = 0.22;
+    p.sharpen.colorAmount = 1;
     p.bloomEnabled = true;
     p.bloomThreshold = 0.82;
     p.bloomWeight = 0.42;

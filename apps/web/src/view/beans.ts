@@ -1,4 +1,4 @@
-import { addScaled, qAxis, qMul, qYaw, rotate, v3, type Quat, type Vec } from '@starlight/sim';
+import { addScaled, qAxis, qMul, qYaw, rotate, smoothstep, v3, type Quat, type Vec } from '@starlight/sim';
 import type { Batches } from './batches';
 
 export interface BeanPose {
@@ -35,6 +35,22 @@ const Z = v3(0, 0, 1);
 
 /** A bystander right in front of the camera would cover half the picture, so it is left out. */
 export const inFace = (at: Vec, eye: Vec): boolean => Math.hypot(at.x - eye.x, at.y + 0.15 - eye.y, at.z - eye.z) < 1.2;
+
+/** How much of a thing may be shown, 0..1: what comes near the lens or stands between it and the player draws in until the view has passed. */
+export function room(at: Vec, eye: Vec, me?: Vec): number {
+  const d = v3(at.x - eye.x, at.y - eye.y, at.z - eye.z);
+  const far = Math.hypot(d.x, d.y, d.z);
+  if (far > 9) return 1;
+  let k = smoothstep(0.9, 2.6, far);
+  if (me) {
+    const w = v3(me.x - eye.x, me.y - eye.y, me.z - eye.z);
+    const l = Math.hypot(w.x, w.y, w.z) || 1;
+    const along = (d.x * w.x + d.y * w.y + d.z * w.z) / l;
+    const off = Math.sqrt(Math.max(0, far * far - along * along));
+    if (along > 0) k *= Math.max(smoothstep(0.45, 1.15, off), smoothstep(l - 0.4, l + 0.5, along));
+  }
+  return k;
+}
 
 /** Draws one paper-lantern bean from a few parts. */
 export function drawBean(b: Batches, p: BeanPose): void {
