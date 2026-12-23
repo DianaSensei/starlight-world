@@ -46,19 +46,18 @@ function around(m: Mirror, me: Vec): ConView[] {
 /**
  * With the ground under the reticle and a machine right beside the bean, the machine is meant: a low deck is easily looked over.
  * Ground that is no further away than the machine stays ground, so that something new can be started next to it.
+ * `anyway`: the ground is of no use at all, as for wheels and brushes, so it never wins and the look goes above the reticle too.
  */
-function beside(m: Mirror, eye: Look, me: Vec, kind: PartKind, hit: Hit | null): OnPart | null {
-  if ((hit && hit.t !== 'ground') || kind === 'foundation') return null;
+export function beside(m: Mirror, eye: Look, me: Vec, hit: Hit | null, anyway = false): OnPart | null {
+  if (hit && hit.t !== 'ground') return null;
   const cons = around(m, me);
   if (!cons.length) return null;
-  const wheel = isWheel(kind);
   for (const { yaw, tilt } of AROUND) {
-    // Only a wheel, which cannot stand on the ground, looks above the reticle as well.
-    if (tilt < 0 && !wheel) continue;
+    if (tilt < 0 && !anyway) continue;
     const y = eye.yaw + yaw;
     const p = eye.pitch - tilt;
     const h = pickPart(cons, eye.pos, v3(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)), eye.near, 9);
-    if (h && len(sub(h.at, me)) < ARM && (wheel || !hit || hit.d > h.d + 0.9)) return h;
+    if (h && len(sub(h.at, me)) < ARM && (anyway || !hit || hit.d > h.d + 0.9)) return h;
   }
   return null;
 }
@@ -69,7 +68,7 @@ export function seek(m: Mirror, terrain: Terrain, eye: Look, me: Vec, kind: Part
     const r = reachAround(m, terrain, eye.pos, eye.dir, eye.near, Math.min(eye.near + 6, hit ? hit.d + 0.2 : 99));
     return r && { t: 'part', d: eye.near + 2, at: me, ...r };
   };
-  const near = beside(m, eye, me, kind, hit);
+  const near = kind === 'foundation' ? null : beside(m, eye, me, hit, isWheel(kind));
   if (partDef(kind).cat === 'frame') return past() ?? near;
   if (!near || near.face === 3 || OUT.has(kind) || FLANK.has(kind) || isWheel(kind) || isWheel(near.part.kind)) return near ?? past();
   return near.con.cells.get(near.part.x, near.part.y + 1, near.part.z) ? near : { ...near, face: 2 };

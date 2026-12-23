@@ -8,7 +8,7 @@ import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
 import { flight, landing, type Landing } from './carry';
-import { fit, OUT, seek } from './fit';
+import { beside, fit, OUT, seek } from './fit';
 import { parked, pick, taken, type Hit } from './pick';
 import { pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { markOf, Reach } from './reach';
@@ -505,6 +505,8 @@ export class Hands {
   }
 
   private aimBrush(what: Smear): void {
+    const near = beside(this.m, this.eye, this.me, this.hit, true);
+    if (near) this.hit = near;
     const t = this.target();
     const town = this.m.town;
     const names = { paint: 'Sơn lại', water: 'Rửa bằng nước ngọt' };

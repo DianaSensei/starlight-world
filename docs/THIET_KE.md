@@ -159,6 +159,7 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 - Đang ôm hàng thì tự nhắm vào thùng xe, thùng giữ nhiệt hoặc quầy ở trước mặt, nhãn ghi sẵn "Xếp lên xe".
 - Đứng cạnh máy mà nhìn hụt ra đất phía sau thì linh kiện vẫn gắn vào máy (`play/fit.ts`): khối khung nối tiếp mép sàn, ghế và pin đứng trên mặt sàn, bánh xe luôn vào sườn, cùng trục với bánh đã có. Ngắm trúng bánh xe thì món đồ sang khối bên cạnh. Muốn gắn bánh lên mặt trên thì bấm Shift R trước. Đất ở ngay cạnh máy, không xa hơn máy, thì vẫn là đất, để còn xây cái mới.
 - Khi linh kiện nằm lệch tâm ngắm, nhãn đi theo linh kiện chứ không che nó.
+- Cọ sơn, xà phòng, hồ và nước rửa cũng bắt lấy khối gần tâm ngắm nhất của máy đứng cạnh.
 - Dây tín hiệu bắt đầu mối gần tâm ngắm nhất trong khoảng 17°; lúc giữ chuột quét thì chỉ bắt thứ đi trúng qua, để không nối nhầm.
 - Cầm linh kiện mà nhìn ngang thì bóng mờ rơi xuống chỗ gần nhất bên dưới. Máy đang đỗ, không ai lái, thì tự được giữ lại khi gắn thêm; máy đang chạy vẫn phải bấm F.
 - Bấm E sớm 0,35 giây trước khi tới nơi vẫn được tính.
