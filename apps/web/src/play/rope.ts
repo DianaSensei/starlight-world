@@ -23,8 +23,8 @@ export interface RopeWork {
   /** For G and for Y: shorter, longer, or over to a friend. */
   g?: Command;
   y?: Command;
-  /** Can be tied round the own waist, or taken off again. */
-  belt?: boolean;
+  /** For R: ties it round the own waist, or takes it off again. */
+  belt?: Command;
   loose?: number;
   /** Where the label hangs, and the way the rope would go. */
   at?: Vec;
@@ -97,6 +97,8 @@ function firm(m: Mirror, e: End): boolean {
 const armful = (m: Mirror): number => (m.me.fx.some(([k]) => k === 'strong') ? LIFT_STRONG : LIFT_LIMIT) * 1.3;
 const strain = (r: RopeRow): string | undefined => (r.load ? `Dây đang chịu ${r.load} kg, đứt ở ${Math.round(ROPE_BREAK / 9.81 / 10) * 10} kg.` : undefined);
 
+const round = (you: PlayerView): Command => ({ c: 'tie', to: { k: 'bean', id: you.id } });
+
 /** Nothing under its feet: all its weight is on the rope. */
 export const hanging = (p: PlayerView): boolean => p.rope > 0 && !p.grounded && !p.swim && !p.held && !p.seated;
 
@@ -127,7 +129,7 @@ export function ropeWork(m: Mirror, you: PlayerView, rope: RopeRow | undefined, 
     if (post) tip.keys.push(['Chuột trái', post.act ?? `Buộc vào ${post.name}`]);
     else if (!bad) tip.lines.push('Ngắm chỗ muốn buộc đầu đầu tiên: linh kiện, món hàng, con vật, cây, tường, đất hay một người bạn.');
     tip.keys.push(['R', 'Buộc vào mình'], ['Chuột phải', 'Thôi']);
-    return { tip, tie: post ? { c: 'tie', to: post.to } : undefined, belt: true, at: post?.at };
+    return { tip, tie: post ? { c: 'tie', to: post.to } : undefined, belt: round(you), at: post?.at };
   }
   const pays = rope.pays === you.id;
   const s = rope.hands.find(([who]) => who === you.id)?.[1] ?? rope.len;
@@ -169,7 +171,7 @@ export function ropeWork(m: Mirror, you: PlayerView, rope: RopeRow | undefined, 
   else tip.keys.push(['E', 'Buông ra'], ['Giữ C', 'Kéo vào'], ['Giữ T', 'Thả dài ra']);
   if (!(rope.a?.k === 'bean' && rope.a.id === you.id)) {
     tip.keys.push(['R', 'Buộc vào mình']);
-    out.belt = true;
+    out.belt = round(you);
   }
   tip.keys.push(['Chuột phải', 'Gỡ dây']);
   out.loose = rope.id;
@@ -181,6 +183,12 @@ function sagging(a: Vec, b: Vec): Vec[] {
     const t = i / 12;
     return v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - low * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
   });
+}
+
+/** The rope round the own waist, for a bean that aims at nothing: whoever tied it there, it comes off at a touch. */
+export function ropeOnMe(m: Mirror, you: PlayerView): RopeWork | null {
+  const r = [...m.ropes.values()].find((x) => [x.a, x.b].some((e) => e?.k === 'bean' && e.id === you.id));
+  return r ? { tip: { title: 'Dây buộc quanh mình', lines: [], keys: [['R', 'Gỡ ra']] }, belt: { c: 'untie', id: r.id } } : null;
 }
 
 /** A rope near the reticle, unless something else is meant more clearly. */

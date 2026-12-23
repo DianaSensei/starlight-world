@@ -134,6 +134,7 @@ const inReach = (g: Game, p: Player, r: Rope): boolean => {
   const t = clamp(((me.x - a.x) * way.x + (me.y - a.y) * way.y + (me.z - a.z) * way.z) / Math.max(1e-6, len(way) ** 2), 0, 1);
   return g.near(p, add(a, { x: way.x * t, y: way.y * t, z: way.z * t }), NEAR + (r.b ? 0 : r.len));
 };
+const round = (e: End | undefined, p: Player): boolean => e?.k === 'bean' && e.id === p.id;
 /** Ropes on something that belongs to others are theirs to change. */
 function theirs(g: Game, p: Player, r: Rope): string | undefined {
   for (const e of [r.a, r.b]) {
@@ -157,7 +158,8 @@ export function untie(g: Game, p: Player, id: number): string | undefined {
   const w = g.world;
   const r = w.ropes.get(id);
   if (!r) return undefined;
-  const no = inReach(g, p, r) ? theirs(g, p, r) : 'Xa quá, lại gần hơn.';
+  // Nobody is kept on a rope: from around the own waist it always comes off.
+  const no = round(r.a, p) || round(r.b, p) ? undefined : inReach(g, p, r) ? theirs(g, p, r) : 'Xa quá, lại gần hơn.';
   if (no) return no;
   for (const who of [...r.hands.keys()]) {
     const b = w.players.get(who);
@@ -217,8 +219,9 @@ function slides(g: Game, r: Rope, f: Feats): void {
   }
 }
 function pulls(g: Game, r: Rope, f: Feats, dt: number): void {
-  const beans = [...r.hands.keys(), ...[r.a, r.b].flatMap((e) => (e?.k === 'bean' ? [e.id] : []))].map((id) => g.world.players.get(id));
-  const tugs = beans.length > 1 && r.pull > 150 && beans.every((p) => p?.grounded && Math.hypot(p.input.mx, p.input.mz) > 0.3);
+  const beans = [...r.hands.keys(), ...[r.a, r.b].flatMap((e) => (e?.k === 'bean' ? [e.id] : []))].flatMap((id) => g.world.players.get(id) ?? []);
+  const against = (p: Player, q: Player): boolean => p.input.mx * q.input.mx + p.input.mz * q.input.mz < -0.3;
+  const tugs = beans.length > 1 && r.pull > 150 && beans.every((p) => p.grounded && beans.some((q) => against(p, q)));
   f.tug = tugs ? f.tug + dt : 0;
   if (f.tug > TUG) g.discover('tug');
 }
