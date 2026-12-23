@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, addScaled, BUILDINGS, CELL, cragR, CRAGS, DIRS, len, PEOPLE, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, addScaled, BUILDINGS, CELL, cragR, CRAGS, DIRS, dot, isCritter, len, PEOPLE, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 
 export type Hit =
   | { t: 'part'; d: number; at: Vec; con: ConView; part: Part; face: Dir }
@@ -141,6 +141,8 @@ export interface PickOptions {
   /** Ray hits before this distance (between camera and bean) are ignored. */
   from?: number;
   items?: boolean;
+  /** Animals, also when the other goods are not wanted. */
+  pets?: boolean;
   things?: boolean;
   /** Stop on the water surface. */
   water?: boolean;
@@ -148,6 +150,24 @@ export interface PickOptions {
   beans?: boolean;
   skipItem?: number;
   skipCon?: number;
+}
+
+/** Animals are small and never stand still, so pointing just beside one is enough while only ground is under the reticle. */
+function nearMiss(m: Mirror, o: Vec, d: Vec, q: PickOptions, best: Hit | null): Hit | null {
+  if (best && best.t !== 'ground') return null;
+  let off = 0.62;
+  let out: Hit | null = null;
+  for (const i of m.items.values()) {
+    if (i.id === q.skipItem || i.boxed || !isCritter(i.kind)) continue;
+    const to = sub(i.track.p, o);
+    const t = dot(to, d);
+    if (t < 0 || t > Math.min(q.max, (best?.d ?? 99) + 0.6)) continue;
+    const by = len(addScaled(to, d, -t));
+    if (by >= off) continue;
+    off = by;
+    out = { t: 'item', d: t, at: { ...i.track.p }, id: i.id };
+  }
+  return out;
 }
 
 /** Nearest thing under the reticle. */
@@ -159,8 +179,8 @@ export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
     if (h && h.d < (best?.d ?? q.max)) best = h;
   };
   for (const c of m.cons.values()) if (c.id !== q.skipCon) take(hitConstruct(c, o, d, q.max));
-  if (q.items) for (const i of m.items.values()) {
-    if (i.id === q.skipItem || i.boxed) continue;
+  if (q.items || q.pets) for (const i of m.items.values()) {
+    if (i.id === q.skipItem || i.boxed || (!q.items && !isCritter(i.kind))) continue;
     const t = sphere(o, d, i.track.p, 0.34);
     if (t < Infinity) take({ t: 'item', d: t, at: addScaled(o, d, t), id: i.id });
   }
@@ -228,6 +248,7 @@ export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
     take({ t: 'ground', d: b, at, water: at.y < 0.05 && terrain.at(at.x, at.z) < -0.02 });
     break;
   }
+  if (q.items || q.pets) best = nearMiss(m, o, d, q, best) ?? best;
   const r = best as Hit | null;
   if (r) r.d += from;
   return r;

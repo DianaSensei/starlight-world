@@ -9,7 +9,7 @@ import type { Vec } from '@starlight/sim';
 import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
 import { LAYER, type Surfaces } from './bake';
 
-const MOST = 220;
+const MOST = 460;
 Effect.ShadersStore.pdSmokeVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;attribute vec2 uv2;uniform mat4 viewProjection;uniform vec3 right;uniform vec3 up;varying vec2 q;varying vec4 k;varying vec3 w;varying float id;void main(){float s=uv2.x;id=uv2.y;q=uv;k=color;float a=id*6.28+id*3.;vec2 r=vec2(cos(a)*uv.x-sin(a)*uv.y,sin(a)*uv.x+cos(a)*uv.y);w=position+(right*uv.x+up*uv.y)*s;q=uv;gl_Position=viewProjection*vec4(w,1.);}';
 Effect.ShadersStore.pdSmokeFragmentShader = `precision highp float;precision highp sampler2DArray;varying vec2 q;varying vec4 k;varying vec3 w;varying float id;uniform sampler2DArray surfA;uniform vec3 eye;uniform vec3 right;uniform vec3 up;${AIR_ALL}
 void main(){float d=dot(q,q);if(d>=1.)discard;vec4 n=texture(surfA,vec3(q*.21+vec2(id*7.3,id*3.1-airDir.w*.006),${LAYER.noise}.));vec4 n2=texture(surfA,vec3(q*.55+vec2(id*2.3+airDir.w*.004,id*5.1),${LAYER.noise}.));

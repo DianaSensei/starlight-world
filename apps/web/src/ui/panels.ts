@@ -209,6 +209,8 @@ export function helpPanel(h: PanelHost): HTMLElement {
     'Đảo Băng làm đậu cóng, Đảo Lửa làm đậu lả đi. Ăn uống đúng món thì chịu được.',
     `Xà phòng làm mặt linh kiện trơn tuột, hồ dán làm nó dính. Mở túi${h.touch ? '' : ' (Tab)'}, bấm Bôi. Nước biển rửa trôi cả hai.`,
     `Chơi cùng bạn: ngắm vào bạn rồi ${h.touch ? 'chạm nút nhấc lên, chạm nút ném để ném' : 'bấm E để nhấc lên, chuột trái để ném'}. Mời ăn, bôi xà phòng hay hồ lên bạn cũng được. Đang bị nhấc thì ${h.touch ? 'chạm Nhảy' : 'bấm Space'} để nhảy xuống. Tay kẹp gắp được cả đậu.`,
+    `Gà, vịt, heo có ý riêng: ${h.touch ? 'chạm Cho ăn' : 'bấm G để cho ăn gạo'} thì chúng đi theo bạn, còi và tiếng nổ làm chúng chạy. Dắt heo đi dạo thì nó đào được hũ Xu, gà ăn no thì đẻ trứng. Món lạ như đậu hầm, ớt, nước có ga thì… cứ thử.`,
+    'Hàng rơi xuống biển: gỗ, dưa, thùng kín thì nổi, sắt đá thì chìm.',
     'Quầy hàng bán cho khách qua lại: chỗ nóng mua trà đá, chỗ lạnh mua trà nóng, đảo càng xa trả càng cao. Hàng ra đảo xa phải đóng thùng rồi chở. Quầy gắn lên xe thì thành xe bán rong.',
     'Lò phản ứng dùng phản ứng thật. Thử trộn, sai cũng không mất nguyên liệu, chỉ mất nhiên liệu.',
   ];

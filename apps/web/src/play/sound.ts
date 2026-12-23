@@ -207,6 +207,15 @@ export class Sound {
         case 'open': this.hiss(700, 0.22, 0.3 * v, 'bandpass', 2300); this.tone(196, 0.3, 0.1 * v, 'sine', 392); break;
         case 'roll': this.hiss(420, 0.24, 0.3 * v, 'lowpass', 1100); this.tone(150, 0.2, 0.14 * v, 'triangle', 300); break;
         case 'toss': this.tone(420 * r, 0.55, 0.16 * v, 'sine', 1300); this.hiss(1400, 0.2, 0.14 * v, 'bandpass', 2600); break;
+        case 'cry':
+          if (e.kind === 'hen') for (let i = 0; i < (e.mad ? 5 : 3); i++) this.tone((e.mad ? 880 : 640) * r, 0.07, 0.09 * v, 'square', (e.mad ? 560 : 430) * r, i * (e.mad ? 0.1 : 0.17) + (i === 2 ? 0.05 : 0));
+          else if (e.kind === 'duck') for (let i = 0; i < (e.mad ? 4 : 2); i++) this.tone(430 * r, 0.12, 0.09 * v, 'sawtooth', 290 * r, i * 0.17);
+          else for (let i = 0; i < (e.mad ? 4 : 2); i++) this.tone((e.mad ? 420 : 150) * r, e.mad ? 0.13 : 0.1, 0.12 * v, 'sawtooth', (e.mad ? 760 : 95) * r, i * 0.15);
+          break;
+        case 'crow': for (const [f, to, d, at] of [[520, 760, 0.16, 0], [780, 900, 0.2, 0.2], [940, 1010, 0.3, 0.44], [980, 560, 0.55, 0.76]]) this.tone(f, d, 0.13 * v, 'sawtooth', to, at); break;
+        case 'dig': this.hiss(900 * r, 0.1, 0.24 * v, 'bandpass', 400); break;
+        case 'egg': this.tone(500, 0.12, 0.2 * v, 'sine', 1100); this.tone(900, 0.1, 0.12 * v, 'sine', 1500, 0.1); break;
+        case 'jar': for (const [i, f] of [784, 988, 1175, 1568, 1976].entries()) this.tone(f, 0.16, 0.13 * v, 'triangle', f, i * 0.07); break;
         case 'burst': this.hiss(3200, 1.2, 0.5 * v, 'highpass', 1200); this.tone(180, 0.7, 0.25 * v, 'sine', 900); break;
         case 'steam': this.hiss(4200, 0.8, 0.14 * v, 'highpass', 6500); break;
         case 'boom': this.hiss(900, 1.4, 0.9 * v, 'lowpass', 50); this.tone(90, 0.8, 0.7 * v, 'sine', 28); break;

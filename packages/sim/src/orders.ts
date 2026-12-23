@@ -1,4 +1,4 @@
-import { cargoDef, type CargoKind } from './cargo';
+import { cargoDef, isCritter, type CargoKind } from './cargo';
 import { DEPOTS, PLACE_NAMES, ZONES } from './town';
 
 export type OrderKind = 'deliver' | 'lights' | 'power';
@@ -49,7 +49,7 @@ export const MAX_LEVEL = 6;
 
 /** Side orders without end. */
 export function randomOrder(rng: () => number, level: number, n: number): OrderDef {
-  const goods: [CargoKind, number][] = [['crate', 1], ['melon', 1], ['pho', 2], ['eggs', 2], ['cream', 3], ['heavy', 3], ['boom', 4]];
+  const goods: [CargoKind, number][] = [['crate', 1], ['melon', 1], ['pho', 2], ['eggs', 2], ['hen', 2], ['duck', 2], ['pig', 3], ['cream', 3], ['heavy', 3], ['boom', 4]];
   const open = goods.filter(([, l]) => l <= level);
   const [kind] = open[Math.floor(rng() * open.length)];
   const reach = level >= 5 ? ['home', 'market', 'hill', 'village', 'frost', 'forge', 'sky'] : level >= 3 ? ['home', 'market', 'hill', 'village', 'forge'] : level >= 2 ? ['home', 'market', 'hill', 'village'] : ['home', 'market'];
@@ -62,7 +62,7 @@ export function randomOrder(rng: () => number, level: number, n: number): OrderD
   const b = ZONES[to];
   const far = Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y) * 2;
   const count = kind === 'heavy' ? 1 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 4);
-  const hard = 1 + (d.min !== undefined || d.max !== undefined ? 0.5 : 0) + (d.fragile ? 0.3 : 0) + (d.kg > 30 ? 0.7 : 0);
+  const hard = 1 + (d.min !== undefined || d.max !== undefined ? 0.5 : 0) + (d.fragile || isCritter(kind) ? 0.3 : 0) + (d.kg > 30 ? 0.7 : 0);
   const who = ['Bé Na', 'Anh Lực', 'Dì Út', 'Cụ Đồ', 'Chị Mận', 'Thằng Tí', 'Cô Ba'][Math.floor(rng() * 7)];
   return {
     id: `side${n}`, title: `${count} ${d.name.toLowerCase()} tới ${PLACE_NAMES[to]}`, who, text: `Nhờ chở ${count} ${d.name.toLowerCase()} từ ${PLACE_NAMES[from]} tới ${PLACE_NAMES[to]}. ${d.text}`, tip: d.text,

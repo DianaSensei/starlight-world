@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { cargoDef, type Cargo, type CargoKind } from './cargo';
+import { cargoDef, isCritter, type Cargo, type CargoKind, type CritterKind } from './cargo';
 import { cleanWires, hasFoundation, pieces, regroup, worldCentre, type Construct, type Part } from './construct';
 import { belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
@@ -19,10 +19,11 @@ export type WorldEvent =
   | { t: 'jump' | 'land' | 'flame'; at: Vec; who: number }
   | { t: 'bounce' | 'hit' | 'smash' | 'splash' | 'steam'; at: Vec; k?: number }
   | { t: 'puff'; at: Vec; hot: boolean }
+  | { t: 'cry'; at: Vec; kind: CritterKind; mad: boolean }
   | { t: 'star'; at: Vec; landed: boolean }
   | { t: 'ring'; at: Vec; who: number; k: number }
   | { t: 'eat'; at: Vec; drink: boolean }
-  | { t: 'burst'; at: Vec }
+  | { t: 'burst' | 'crow' | 'egg' | 'dig' | 'jar'; at: Vec }
   | { t: 'toss' | 'open' | 'roll'; at: Vec }
   | { t: 'sale'; at: Vec; con: number; part: number; mat: MatId; left: number; earned: number; xu: number }
   | { t: 'smear'; at: Vec; mat: MatId }
@@ -428,6 +429,8 @@ export class World {
     const body = phys.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(0.05).setAngularDamping(d.shape === 'ball' ? 0.6 : 0.3).setCcdEnabled(true));
     const desc = d.shape === 'box' ? R.ColliderDesc.roundCuboid(d.r - 0.03, d.r - 0.03, d.r - 0.03, 0.03) : d.shape === 'ball' ? R.ColliderDesc.ball(d.r) : R.ColliderDesc.roundCylinder(d.r - 0.03, d.r - 0.03, 0.03);
     const collider = phys.createCollider(desc.setMass(d.kg).setFriction(0.75).setRestitution(0.05).setCollisionGroups(GROUPS.item >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8), body);
+    // Animals hold on with their feet, not by rubbing their belly.
+    if (isCritter(kind)) collider.setFrictionCombineRule(R.CoefficientCombineRule.Min), collider.setFriction(0.05);
     const it: Cargo = { id: this.id(), kind, order, temp: d.t0 ?? 28 };
     this.items.set(it.id, it);
     this.itemBodies.set(it.id, { body, collider, shock: 0 });

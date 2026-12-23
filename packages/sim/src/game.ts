@@ -9,7 +9,7 @@ import { mix } from './lab';
 import { checkOrders } from './goals';
 import { CELL, DIRS, type Dir } from './grid';
 import { has, MATS, put, type Bag, type MatId } from './materials';
-import { add, dist, v3, type Vec } from './math';
+import { add, dist, makeRng, v3, type Vec } from './math';
 import { MAX_LEVEL, randomOrder, STORY, type OrderDef } from './orders';
 import { PAINTS, partDef, PARTS, type PartKind } from './parts';
 import { lift, putDown, record, treat } from './friends';
@@ -18,12 +18,14 @@ import type { Player } from './players';
 import { DAY_SECONDS, hourAt, MAP, sunlight } from './terrain';
 import { BUILDINGS, DEPOTS } from './town';
 import { wear } from './hats';
+import { stepAfloat } from './afloat';
 import { CRAGS, cragAt, cragR } from './crags';
+import { feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
 import { stepRaces, type Best, type Run } from './races';
 import { stepStar, type Star } from './star';
 import { loadGame, saveGame, type SaveData } from './save';
 import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
-import { World } from './world';
+import { DT, World } from './world';
 
 export type Command =
   | { c: 'place'; kind: PartKind; con: number; x: number; y: number; z: number; dir: Dir; yaw: number; paint: number; on?: number }
@@ -41,6 +43,7 @@ export type Command =
   | { c: 'throw' }
   | { c: 'lift'; who: number }
   | { c: 'treat'; who: number; mat: MatId }
+  | { c: 'feed'; item: number; mat: MatId }
   | { c: 'stand' }
   | { c: 'mine'; node: number }
   | { c: 'scoop' }
@@ -85,7 +88,7 @@ export interface TownState {
   flames: number[];
   best: Record<string, Best>;
   hats: string[];
-  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Longest throw of a bean, m. */ toss?: number };
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Buried jars found by pigs. */ jars?: number; /** Longest throw of a bean, m. */ toss?: number };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -129,6 +132,13 @@ export class Game {
   /** Last night a star fell in. */
   starNight = -1;
   hats: string[] = [];
+  /** Animals of the islands: goods by their number in the herd, and what each of them has in mind. */
+  readonly herd: number[] = [];
+  readonly minds = new Map<number, Mind>();
+  /** Chance for animals only, so that they do not change the orders. */
+  readonly whim = makeRng(77);
+  /** Jars found today. */
+  dug: Dug = { day: -1, got: [], at: [] };
   /** Parts each player put down, newest last, for undo. */
   private readonly placed = new Map<number, number[]>();
 
@@ -139,6 +149,7 @@ export class Game {
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
     this.world.onToss = (p, by, m) => record(this, p, by, m);
     this.fillOffers();
+    settleHerd(this);
   }
 
   note(to: number, kind: Note['kind'], text: string, more?: string): void {
@@ -291,6 +302,8 @@ export class Game {
         return lift(w, pl, cmd.who);
       case 'treat':
         return treat(this, pl, cmd.who, cmd.mat);
+      case 'feed':
+        return feed(this, pl, cmd.item, cmd.mat);
       case 'drop':
         if (pl.lift) return putDown(w, pl, false);
         if (pl.carry) {
@@ -690,6 +703,9 @@ export class Game {
 
   tick(): void {
     this.world.step();
+    stepAfloat(this.world, DT);
+    if (this.world.events.length) hear(this);
+    if (this.world.tick % 3 === 2) stepCritters(this);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
     if (this.world.tick % 2 === 0) stepRaces(this);
     if (this.world.tick % 4 === 1) stepFlames(this);

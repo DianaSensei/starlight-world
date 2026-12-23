@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { Bot } from './bots';
 import { v3 } from './math';
+import { goodsIn } from './testkit';
 
 test('lamps: five lanterns that follow day and night by themselves', async () => {
   const b = await Bot.at('lamps');
@@ -53,7 +54,7 @@ test('cream: stays frozen from the market to the hot forge', async () => {
   for (const [i, id] of b.items().entries()) b.g.world.fix(id, c.id, boxes[i].id, true);
   // Out of the basin, up the strait between the market and the fire island.
   b.steer(c, [[66, 50], [74, 30], [76, -20], [78, -45], [84, -53], [91.5, -53]], { near: 1.5, limit: 75, wide: 6 });
-  for (const i of b.g.world.items.values()) expect(i.temp).toBeLessThan(-15);
+  for (const i of goodsIn(b.g.world)) expect(i.temp).toBeLessThan(-15);
   b.run(4);
   expect(b.g.done).toContain('cream');
 }, 30000);

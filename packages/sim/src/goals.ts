@@ -1,4 +1,4 @@
-import { cargoDef, type Cargo } from './cargo';
+import { cargoDef, isCritter, type Cargo } from './cargo';
 import type { ActiveOrder, Game } from './game';
 import { DIRS } from './grid';
 import { dist } from './math';
@@ -48,7 +48,8 @@ function checkDelivery(g: Game, a: ActiveOrder, dt: number): void {
     // Goods may stay clamped or boxed: a machine parked in the ring is unloaded for the driver.
     const b = w.itemBody(id)!.linvel();
     const speed = it.fixed ? w.speedOf(it.fixed.c) : Math.hypot(b.x, b.y, b.z);
-    const t = (g.settle.get(id) ?? 0) + (speed < 0.9 ? dt : 0);
+    // Animals never stand still, being in the ring is enough.
+    const t = (g.settle.get(id) ?? 0) + (speed < 0.9 || isCritter(it.kind) ? dt : 0);
     g.settle.set(id, t);
     if (t < 0.7) continue;
     if (a.def.unmanned) {

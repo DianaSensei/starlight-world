@@ -325,6 +325,22 @@ def riceball(s):
 
 
 @good
+def egg(s):
+    s.lathe((0, 0, 0), [(.23 * math.sin(math.pi * i / 16) * (1 - .18 * (i / 16 - .4)), -.3 + .6 * (1 - math.cos(math.pi * i / 16)) / 2) for i in range(17)], 'egg', 26, 0, (0, 0, -.28))
+
+
+@good
+def friedrice(s):
+    bowl(s, 'x_rice')
+    for i in range(26):
+        a = i * 2.4
+        r = .045 * math.sqrt(i)
+        s.ball((math.cos(a) * r, .105 + (.05 - r * .18), math.sin(a) * r), .028, ('x_rice', 'yellow', 'x_rice', 'green', 'x_candy')[i % 5], (1.3, .8, .9), 8)
+    s.ball((0, .16, 0), .1, 'white', (1.15, .22, 1), 16)
+    s.ball((0, .18, 0), .046, 'foam', (1, .6, 1), 14)
+
+
+@good
 def stew(s):
     bowl(s, 'x_vinegar')
     for i in range(8):

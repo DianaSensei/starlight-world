@@ -109,7 +109,7 @@ float e=.12;float a=wv(vW.xz);vec3 n=normalize(vec3((a-wv(vW.xz+vec2(e,0.)))*.55
 float fr=.03+.97*pow(1.-max(dot(n,v),0.),5.);vec3 r=reflect(-v,n);r.y=abs(r.y);
 float day=1.-p.y;vec3 amb=airMid.rgb*.8+airTop.rgb*.6+vec3(.012,.016,.02);
 vec3 shal=vec3(.10,.55,.52);vec3 deep=vec3(.012,.085,.16);vec3 body=mix(shal,deep,1.-exp(-depth*.42))*(amb*1.15+sunCol*.35*day);
-body+=body*texture2D(lampMap,uv).rgb*inside*.9;
+body+=body*texture2D(lampMap,uv).rgb*inside*.4;
 vec3 c=mix(body,airSky(r),fr);
 float g=max(dot(r,sunDir),0.);c+=sunCol*(pow(g,420.)*7.+pow(g,60.)*.35)*mix(1.,.55,p.y);
 for(int i=0;i<${LAMPS};i++){vec4 l=lamps[i];if(l.w<=0.)continue;vec3 t=l.xyz-vW;float d=length(t);t/=d;vec3 rr=normalize(vec3(r.x,r.y*.55,r.z));float k=max(dot(rr,normalize(vec3(t.x,t.y*.55,t.z))),0.);c+=vec3(1.,.55,.2)*l.w*(pow(k,90.)*1.4+.10/(1.+d*d*.06));}

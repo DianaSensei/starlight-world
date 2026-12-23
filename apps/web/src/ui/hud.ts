@@ -60,6 +60,9 @@ export class Hud {
   private readonly bar = el('div.bar');
   private readonly toasts = el('div.toasts');
   private readonly banners = el('div');
+  /** Discoveries wait here and show one at a time beside the view, not over the bean. */
+  private readonly finds = el('div.finds');
+  private readonly waiting: HTMLElement[] = [];
   private readonly gauge = el('div.gauge', { hidden: true });
   private readonly tags = el('div.tags');
   private readonly pool: HTMLElement[] = [];
@@ -78,7 +81,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), el('div.pill.xu', el('span.coin'), this.xu)), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.race.root, this.toasts, this.banners, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.tip, this.bar, this.keys, this.gauge, this.race.root, this.toasts, this.banners, this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -309,11 +312,26 @@ export class Hud {
       return;
     }
     const last = this.toasts.lastElementChild;
-    const line = n.kind === 'found' ? el('div.toast.found', el('b', n.text), el('div', n.more ?? '')) : el(`div.toast.${n.kind}`, n.text);
+    if (n.kind === 'found') {
+      this.waiting.push(el('div.find', el('b', n.text), el('p', n.more ?? '')));
+      if (this.waiting.length === 1) this.nextFind();
+      return;
+    }
+    const line = el(`div.toast.${n.kind}`, n.text, n.kind === 'good' && n.more ? el('span', n.more) : null);
     if (last?.textContent === line.textContent) last?.remove();
     this.toasts.append(line);
     while (this.toasts.children.length > 4) this.toasts.firstElementChild?.remove();
-    setTimeout(() => line.remove(), n.kind === 'found' ? 9000 : 3600);
+    setTimeout(() => line.remove(), 3600);
+  }
+  private nextFind(): void {
+    const card = this.waiting[0];
+    if (!card) return;
+    this.finds.append(card);
+    setTimeout(() => {
+      card.remove();
+      this.waiting.shift();
+      this.nextFind();
+    }, this.waiting.length > 2 ? 6000 : 9500);
   }
   chat(who: string, msg: string): void {
     const l = el('div', el('b', `${who}: `), msg);

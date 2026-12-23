@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { Bot } from './bots';
 import { Game } from './game';
 import { v3 } from './math';
+import { goodsIn } from './testkit';
 
 test('cart: eight crates over a bridge in one trip', async () => {
   const b = await Bot.at('cart');
@@ -29,7 +30,7 @@ test('pho: three pots still hot on the windy hill', async () => {
   b.sit(c);
   for (const [i, id] of b.items().entries()) b.g.world.fix(id, c.id, c.parts.filter((p) => p.kind === 'icebox')[i].id, true);
   b.steer(c, [[22, 22], [22, 12], [20.8, -6], [20, -20], [20.6, -35], [22, -47], [20.2, -58.5]], { top: 8, near: 1.4, limit: 75 });
-  for (const i of b.g.world.items.values()) expect(i.temp).toBeGreaterThan(70);
+  for (const i of goodsIn(b.g.world)) expect(i.temp).toBeGreaterThan(70);
   b.run(3);
   expect(b.g.done).toContain('pho');
 }, 30000);
@@ -47,7 +48,7 @@ test('a save made on the road keeps the soup shut in its boxes', async () => {
   h.load(JSON.parse(JSON.stringify(b.g.save())));
   h.world.addPlayer(1, 'Đậu', 1);
   for (let i = 0; i < 180; i++) h.tick();
-  const items = [...h.world.items.values()];
+  const items = goodsIn(h.world);
   const van = [...h.world.machines.values()][0];
   expect(items).toHaveLength(3);
   expect(items.filter((i) => i.fixed?.box && i.fixed.c === van.con.id)).toHaveLength(2);

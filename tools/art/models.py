@@ -1,5 +1,6 @@
 """Every model of the game. Cells are 0.5 m, centred on the origin; +Y is the way a part points, +Z its front."""
 import math
+import random
 
 from kit import Shape
 
@@ -864,17 +865,21 @@ def h_band(s):
 # -------------------------------------------------------------- resources
 @model
 def n_bamboo(s):
-    for i, (x, z, h, t) in enumerate([(0, 0, 4.2, .02), (.3, .12, 3.6, .05), (-.22, .22, 3.9, -.04), (.1, -.3, 3.2, .06), (-.3, -.18, 3.4, -.06)]):
-        n = int(h / .7)
-        at = lambda k: (x + t * k * 1.4, k * .7, z)  # noqa: B023, E731
+    rnd = random.Random(11)
+    for i, (x, z, h, t) in enumerate([(0, 0, 4.7, .03), (.3, .12, 3.9, .08), (-.22, .22, 4.3, -.06), (.12, -.3, 3.5, .1), (-.32, -.18, 3.7, -.09), (.02, .36, 3, .05)]):
+        n = int(h / .46)
+        at = lambda k: (x + t * k * k * .06, k * .46, z + t * k * k * .025)  # noqa: B023, E731
         for k in range(n):
-            r = .066 - k * .004
-            s.rod(at(k), at(k + 1), r, 'leaf2' if k % 3 == 2 else 'green', 9)
-            s.cyl(at(k + 1), r + .007, .035, 'leaf2', 'y', 9, 0)
-        for k in range(9):
-            a = k * 2.4 + i
-            u = n - .1 - (k // 2) * .55
-            s.frond((x + t * u * 1.4, u * .7, z), a, .3, (.03, .13, .1, .01), 'leaf2' if k % 2 else 'leaf', .5, .45)
+            r = .05 - k * .0032
+            s.rod(at(k), at(k + 1), r, 'culm', 8)
+            s.cyl(at(k + 1), r + .006, .022, 'culm2', 'y', 8, 0)
+        for k in range(3, n + 1):
+            for b in range(2 if k < n else 3):
+                a = k * 2.4 + i + b * 2.6
+                p = at(k)
+                e = (p[0] + math.cos(a) * .26, p[1] + .16, p[2] + math.sin(a) * .26)
+                s.rod(p, e, .008, 'culm', 3)
+                s.spray(e, a, 6, .52, 'leaf', 'leaf2', rnd)
 
 
 def crown(s, blobs, a, b, seed=0):

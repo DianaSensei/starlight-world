@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { addScaled, cargoDef, hatOf, hourAt, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { addScaled, cargoDef, hatOf, hourAt, isCritter, PAINTS, QID, resourceNodes, rotate, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -17,6 +17,7 @@ import { MachineView, partPose, PROUD } from './machines';
 import { Shoppers } from './shoppers';
 import { alongRing, drawRaces, rimOf } from './races';
 import { StarView } from './star';
+import { CritterView } from './critters';
 import { rod, TownView } from './town';
 
 export interface Ghost {
@@ -49,6 +50,7 @@ export class WorldView {
   private readonly dyn: Batches;
   private readonly ghost: Batches;
   private readonly still: Batches;
+  private readonly critters = new CritterView();
   private readonly town = new TownView();
   private readonly ambient: Ambient;
   private readonly flames = new FlameView();
@@ -109,7 +111,7 @@ export class WorldView {
     this.plants.sort();
     this.still.sort();
     this.lawn?.update(eye, time, built, this.cover.over);
-    fx.step(dt, dyn);
+    fx.step(dt, dyn, stage.smoke);
     dyn.end();
     this.ghost.end();
     for (const f of fx.flashes) spots.push({ x: f.p.x, y: f.p.y, z: f.p.z, k: f.k * 2, r: 16 });
@@ -146,10 +148,16 @@ export class WorldView {
     this.steam += dt;
     const puff = this.steam > 0.22;
     if (puff) this.steam = 0;
+    const held = new Set([...m.players.values()].map((p) => p.carry));
+    this.critters.keep((id) => m.items.has(id));
     for (const i of m.items.values()) {
       if (i.boxed) continue;
       if (i.kind === 'star') {
-        this.star.draw(this.dyn, this.fx, i, [...m.players.values()].some((p) => p.carry === i.id), eye, dt, time, this.spots);
+        this.star.draw(this.dyn, this.fx, i, held.has(i.id), eye, dt, time, this.spots);
+        continue;
+      }
+      if (isCritter(i.kind)) {
+        this.critters.draw(this.dyn, i, held.has(i.id), dt, time);
         continue;
       }
       const d = cargoDef(i.kind as CargoKind);
@@ -286,6 +294,22 @@ export class WorldView {
           break;
         case 'smear':
           fx.puff(v3(e.at.x, e.at.y + 0.3, e.at.z), 5, 0.9, e.mat === 'water' ? 7 : 9, 0.06, 0.45);
+          break;
+        case 'cry':
+          if (e.mad) fx.puff(v3(e.at.x, e.at.y + 0.35, e.at.z), 4, 1.2, e.kind === 'pig' ? 8 : 9, 0.05, 0.5);
+          break;
+        case 'dig':
+          fx.sparks(e.at, 9, 3.2, 6, 0.7, 9, 0.07);
+          fx.puff(v3(e.at.x, e.at.y - 0.15, e.at.z), 6, 1.6, 6, 0.11, 0.6);
+          break;
+        case 'egg':
+          fx.add({ model: 'fx_egg', p: v3(e.at.x, e.at.y + 0.2, e.at.z), v: v3(0, 2.6, 0), size: 0.2, paint: 0, life: 1.5, g: 2.2, drag: 0.8 });
+          fx.puff(e.at, 8, 1.3, 9, 0.07, 0.6);
+          break;
+        case 'jar':
+          fx.add({ model: 'fx_jar', p: v3(e.at.x, e.at.y, e.at.z), v: v3(0, 3.4, 0), size: 0.55, paint: 0, life: 2.4, g: 2.6, drag: 1.1 });
+          fx.confetti(v3(e.at.x, e.at.y + 0.4, e.at.z), 50);
+          fx.sparks(v3(e.at.x, e.at.y + 0.3, e.at.z), 40, 6, 3, 1, 7);
           break;
         case 'burst':
           fx.sparks(v3(e.at.x, e.at.y - 0.4, e.at.z), 60, 9, 7, 1.1, 9);

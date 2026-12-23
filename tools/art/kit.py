@@ -14,7 +14,7 @@ SURF = {
     'bamboo': ('d9bd62', .5, 0, 0, 0), 'bamboo2': ('a98d3e', .55, 0, 0, 0), 'green': ('6fae4e', .8, 0, 0, 0),
     'iron': ('9aa5b4', .42, .5, 0, 0), 'iron2': ('66707f', .5, .5, 0, 0), 'dark': ('2f3340', .6, .2, 0, 0),
     'copper': ('d98a55', .35, .9, 0, 0), 'brass': ('e2b04a', .32, .9, 0, 0),
-    'stone': ('a7a6a2', .95, 0, 0, 0), 'stone2': ('85868a', .95, 0, 0, 0), 'moss': ('6d9447', .95, 0, 0, 0), 'basalt': ('57505a', .95, 0, 0, 0), 'brick': ('c9654b', .95, 0, 0, 0), 'mortar': ('d9cdbd', .95, 0, 0, 0),
+    'stone': ('a7a6a2', .95, 0, 0, 0), 'stone2': ('85868a', .95, 0, 0, 0), 'gold': ('ffc658', .32, .65, .08, 0), 'clay': ('ff9f8c', .42, 0, .16, 0), 'clay2': ('ee7a68', .45, 0, .1, 0), 'culm': ('86a845', .5, 0, 0, 0), 'culm2': ('b9c470', .5, 0, 0, 0), 'moss': ('6d9447', .95, 0, 0, 0), 'basalt': ('57505a', .95, 0, 0, 0), 'brick': ('c9654b', .95, 0, 0, 0), 'mortar': ('d9cdbd', .95, 0, 0, 0),
     'rubber': ('34343d', .83, 0, 0, 0), 'white': ('f4efe6', .6, 0, 0, 0), 'cream': ('f6e3bf', .85, 0, 0, 0),
     'paint': ('ffffff', .55, 0, 0, 1), 'paper': ('ffffff', .85, 0, .55, 1), 'paperdim': ('ffffff', .85, 0, .12, 1),
     'spark': ('ffffff', .5, 0, 1, 1), 'glow': ('ffd27a', .5, 0, 1, 0), 'red': ('e0483f', .55, 0, 0, 0), 'redglow': ('ff6a4a', .5, 0, .8, 0), 'cyan': ('6fe3ef', .4, 0, .7, 0),
@@ -128,6 +128,24 @@ class Shape:
                 f = self.bm.faces.new((vs[0], vs[i], vs[i + 1]))
                 f[self.layer] = k
         return self
+
+    def spray(self, at, a, n, l, surf, light, rnd):
+        """Long pointed leaves hanging from the end of a twig that grows towards angle `a`."""
+        o = Vector(at)
+        cards = []
+        for i in range(n):
+            t = a + (i / max(1, n - 1) - .5) * 2.3 + rnd.uniform(-.2, .2)
+            out = Vector((math.cos(t), rnd.uniform(-.35, .25), math.sin(t))).normalized()
+            side = out.cross(Vector((0, 1, 0))).normalized()
+            k = l * rnd.uniform(.7, 1.15)
+            w = k * .085
+            mid = o + out * k * .4 + Vector((0, .02 * k, 0))
+            tip = o + out * k * .92 - Vector((0, k * rnd.uniform(.2, .5), 0))
+            s = light if i % 3 == 0 else surf
+            for sign in (1, -1):
+                cards.append(([o, mid + side * w * sign, tip, mid - side * w * sign], s))
+        c = o - Vector((math.cos(a) * .3, .5, math.sin(a) * .3))
+        return self._cards(cards, lambda p: p - c)
 
     def leafy(self, at, r, surf, light, seed=0, squash=.84, n=130, leaf=.3):
         """A ball of leaves: a dark core with separate leaves standing off it. They are lit as one soft ball."""

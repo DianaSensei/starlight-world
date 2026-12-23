@@ -1,6 +1,6 @@
-import type { ConView, Mirror } from '@starlight/net';
+import type { ConView, ItemView, Mirror } from '@starlight/net';
 import {
-  add, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, footing, gridCentre, has, isJoint, isWheel, localRot, FOODS, MATS, nearestDir, partDef, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, turnBlueprint, v3,
+  add, blueprintCost, blueprintLevel, cargoDef, CELL, COATS, defaultPaint, DIRS, eats, footing, gridCentre, has, isCritter, isJoint, isWheel, localRot, FOODS, MATS, nearestDir, partDef, LIFT_LIMIT, LIFT_STRONG, partRot, qConj, qMul, rotate, turnBlueprint, v3,
   type Blueprint, type CargoKind, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -91,7 +91,7 @@ export class Hands {
     this.hit = null;
     if (!you || you.seated) return;
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
-    this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined });
+    this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined });
     if (tool.t === 'part') this.aimPart(tool.kind);
     else if (tool.t === 'stamp') this.aimStamp(tool.plan);
     else if (tool.t === 'wire') this.aimWire();
@@ -276,6 +276,12 @@ export class Hands {
       this.cmd = { c: 'treat', who: this.hit.id, mat: what };
       return;
     }
+    const pet = this.pet();
+    if (pet && what === 'soap') {
+      this.tip.title = `${title}, lên ${cargoDef(pet.kind as CargoKind).name.toLowerCase()}`;
+      this.cmd = { c: 'feed', item: pet.id, mat: what };
+      return;
+    }
     if (!t) return;
     const at = { con: t.con.id, part: t.part.id };
     if (what === 'paint') {
@@ -285,13 +291,27 @@ export class Hands {
     else if (what === 'water' ? !!t.part.coat : t.part.coat !== what) this.cmd = { c: 'smear', ...at, mat: what };
   }
 
+  /** The animal under the reticle. */
+  pet(): ItemView | undefined {
+    const i = this.hit?.t === 'item' ? this.m.items.get(this.hit.id) : undefined;
+    return i && isCritter(i.kind) ? i : undefined;
+  }
   private nameOf(id: number): string {
     return this.m.players.get(id)?.name || 'bạn';
   }
   private aimFeed(mat: MatId): void {
     const town = this.m.town;
     const f = FOODS[mat];
-    this.tip = { title: `Mời ${MATS[mat].name.toLowerCase()}`, lines: [`${town?.sandbox ? '' : `Còn ${town?.bag[mat] ?? 0}. `}${f?.text ?? ''}`], keys: [['Chuột trái', 'Mời bạn đang ngắm'], ['Chuột phải', 'Thôi']] };
+    this.tip = { title: `Mời ${MATS[mat].name.toLowerCase()}`, lines: [`${town?.sandbox ? '' : `Còn ${town?.bag[mat] ?? 0}. `}${f?.text ?? ''}`], keys: [['Chuột trái', this.pet() ? 'Cho ăn' : 'Mời bạn đang ngắm'], ['Chuột phải', 'Thôi']] };
+    const pet = this.pet();
+    if (pet) {
+      const name = cargoDef(pet.kind as CargoKind).name.toLowerCase();
+      this.tip.title = `Cho ${name} ăn ${MATS[mat].name.toLowerCase()}`;
+      if (!eats(mat)) this.tip.bad = `${cargoDef(pet.kind as CargoKind).name} không ăn món này`;
+      else if (!town?.sandbox && !town?.bag[mat]) this.tip.bad = `Hết ${MATS[mat].name.toLowerCase()}`;
+      else this.cmd = { c: 'feed', item: pet.id, mat };
+      return;
+    }
     if (this.hit?.t !== 'bean') return;
     this.tip.title = `Mời ${this.nameOf(this.hit.id)} ${MATS[mat].name.toLowerCase()}`;
     if (!town?.sandbox && !town?.bag[mat]) this.tip.bad = `Hết ${MATS[mat].name.toLowerCase()}`;
@@ -355,6 +375,12 @@ export class Hands {
       const it = m.items.get(hit.id);
       if (!it) return;
       const d = cargoDef(it.kind as CargoKind);
+      if (this.pet()) {
+        const rice = m.town?.sandbox || !!m.town?.bag.rice;
+        this.tip = { title: d.name, lines: [d.text], keys: [['E', 'Bế lên'], ['G', rice ? 'Cho ăn gạo' : 'Cho ăn (hết gạo)']] };
+        this.cmd = { c: 'grab', item: hit.id };
+        return;
+      }
       const heavy = d.kg > (m.me.fx.some(([k]) => k === 'strong') ? LIFT_STRONG : LIFT_LIMIT);
       const keys: [string, string][] = heavy ? [] : [['E', 'Ôm']];
       const lines = [`${d.kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
@@ -442,7 +468,7 @@ export class Hands {
       return;
     }
     if (!this.cmd) return;
-    if (this.cmd.c === 'treat') {
+    if (this.cmd.c === 'treat' || this.cmd.c === 'feed') {
       if (!held) this.send(this.cmd);
       return;
     }

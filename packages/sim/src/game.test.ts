@@ -8,7 +8,7 @@ import { v3, type Vec } from './math';
 import { buildPreset, PRESETS, type PresetId } from './presets';
 import type { PartKind } from './parts';
 import { CELL } from './grid';
-import { makeWorld } from './testkit';
+import { goodsIn, makeWorld } from './testkit';
 
 const cell = (v: number): number => Math.floor(v / CELL + 1e-6);
 async function game(): Promise<Game> {
@@ -155,7 +155,7 @@ test('saving and loading keeps buildings, goods and money', async () => {
   h.world.addPlayer(1, 'Đậu', 1);
   ticks(h, 1);
   expect(h.world.constructs.size).toBe(1);
-  expect(h.world.items.size).toBe(2);
+  expect(goodsIn(h.world)).toHaveLength(2);
   expect(h.active[0].def.id).toBe('first');
   expect(h.xu).toBe(g.xu);
   h.command(1, { c: 'stamp', plan: toBlueprint(buildPreset('boat'), 'Thuyền'), x: cell(-72), y: 6, z: cell(52), yaw: 1 });
