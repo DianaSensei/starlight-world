@@ -8,11 +8,12 @@ import hats
 import models
 import places
 import reef
+import rigging
 import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **wreck.WRECK}
+ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **rigging.RIGGING, **wreck.WRECK}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -417,3 +418,47 @@ def jelly(s):
 def koi(s):
     frame_of(s, 1.5, 1.0, 'sea')
     put(s, 'r_koi', (0, 0, .12), 1.1, (0, 1.25, .1))
+
+
+FRONT = (0, math.pi / 2, 0)
+
+
+@find
+def half(s):
+    """The load hangs from the wheel, one end of the rope from the beam: the hand carries half."""
+    s.rod((-.62, .84, 0), (.12, .84, 0), .06, 'bamboo')
+    put(s, 'pulley.wheel', (0, .12, 0), 1.7, FRONT)
+    line(s, [(-.238, .84, 0), (-.238, .12, 0)], .036)
+    line(s, [(.238, .12, 0), (.3, .8, 0)], .036)
+    put(s, 'b_hand', (.3, .74, .02), 2.1)
+    s.rod((0, .12, .09), (0, -.3, .09), .03, 'iron2')
+    s.rod((0, .12, -.09), (0, -.3, -.09), .03, 'iron2')
+    put(s, 'c_crate', (0, -.62, 0), 1.15)
+
+
+@find
+def cable(s):
+    line(s, [(-.95, .72, 0), (.95, .42, 0)], .034)
+    for x in (-.24, .24):
+        y = .57 - x * .158
+        put(s, 'pulley.wheel', (x, y + .15, 0), 1.05, FRONT)
+        s.rod((x, y + .15, .06), (x * .5, .28, .06), .024, 'iron2')
+    s.box((0, -.18, 0), (.84, .3, .5), 'red', .05)
+    s.box((0, .24, 0), (.92, .07, .58), 'wood2', .025)
+    for x in (-.38, .38):
+        for z in (-.21, .21):
+            s.box((x, .09, z), (.05, .32, .05), 'cream', .01)
+    bean(s, (-.17, -.03, .08), 'sun', .54, (0, .3, 0), None, ())
+    bean(s, (.19, -.03, .08), 'jade', .54, (0, -.1, 0), None, ())
+    s.box((0, -.2, .255), (.7, .06, .02), 'cream', .008)
+
+
+@find
+def weight(s):
+    s.rod((-.4, 1.0, 0), (.4, 1.0, 0), .06, 'bamboo')
+    s.rod((0, 1.0, 0), (0, .62, .1), .028, 'iron2')
+    put(s, 'pulley.wheel', (0, .6, 0), 2.1, FRONT)
+    line(s, [(-.294, .6, 0), (-.34, -.1, 0)], .036)
+    line(s, [(.294, .6, 0), (.32, .3, 0)], .036)
+    bean(s, (-.36, -.62, 0), 'sky', .95, (0, .3, .06), None, ((-.02, .56, .12), (.1, .47, .14)))
+    put(s, 'c_crate', (.34, .02, 0), 1.0)
