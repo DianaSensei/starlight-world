@@ -85,6 +85,8 @@ const SLOW = 2.2;
 const JUMP = 7.4;
 /** Highest ledge a bean walks up without jumping, metres. */
 const STEP_UP = 0.56;
+/** Highest edge above the water that a swimmer can climb, metres. */
+const HAUL = 1.2;
 
 export function spawnPlayer(w: World, id: number, name: string, color: number, at: Vec): Player {
   const { R, phys } = w;
@@ -213,7 +215,12 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   } else if (p.swim) {
     const depth = 0.12 - at.y;
     nv.y += (clamp(depth * 22, -9.81, 26) - v.y * 3.2) * dt;
-    if (inp.jump && at.y > -0.35 && at.y < 0.1) nv.y = Math.max(nv.y, 4.6);
+    const top = at.y > -0.7 && drive > 0.4 && !inp.slow ? ledge(w, p, dir) : 0;
+    if (top) {
+      // Hauls itself out: just enough to stand on the edge.
+      nv.y = Math.max(nv.y, Math.sqrt(2 * 9.81 * 2.75 * (top + 0.5 - at.y)));
+      w.emit({ t: 'jump', at, who: p.id });
+    } else if (inp.jump && at.y > -0.35) nv.y = Math.max(nv.y, 4.6);
   } else if (!(pressed && p.fx.gas && p.puffs > 0) && wantsGlide(p, v.y)) {
     if (!p.glide) w.emit({ t: 'open', at });
     p.glide = true;
@@ -249,6 +256,21 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   p.air = p.grounded ? 0 : p.air + dt;
   if (p.flown) landing(w, p);
   if (at.y < -9) w.respawn(p);
+}
+
+/** Top of a quay, a deck or a raft right in front of a swimmer that it can pull itself onto; 0 when there is none. */
+function ledge(w: World, p: Player, dir: Vec): number {
+  const { R, phys } = w;
+  const at = p.body.translation();
+  // Shores and hulls lean, so the edge may be a little further in.
+  for (const reach of [0.5, 0.8]) {
+    const from = v3(at.x + dir.x * reach, HAUL + 0.4, at.z + dir.z * reach);
+    const hit = phys.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.12), 0, HAUL + 0.1, true, undefined, GROUPS.bean >>> 0, undefined, p.body);
+    if (!hit || hit.time_of_impact < 0.02 || Math.abs(hit.normal1.y) < 0.8 || w.itemAt(hit.collider.handle)) continue;
+    const top = from.y - hit.time_of_impact - 0.12;
+    if (top > 0.18 && top < HAUL) return top;
+  }
+  return 0;
 }
 
 /** Feet against goods in the way: the push is real, so a dry floor can win. Returns the bean's own speed after it. */

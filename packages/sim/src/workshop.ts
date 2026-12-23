@@ -20,6 +20,16 @@ export function headway(parts: readonly Part[]): 'x' | 'z' | null {
   return prop ? flat(prop.dir) : null;
 }
 
+/** Where a propeller hangs in the water: right under the lowest block of the column pointed at, or of the first column after it that has one. */
+export function keel(parts: readonly Part[], g: number, columns: readonly { x: number; z: number }[]): (Cell & { on: number }) | null {
+  for (const c of columns) {
+    let low: Part | null = null;
+    for (const p of parts) if (p.g === g && p.x === c.x && p.z === c.z && (!low || p.y < low.y)) low = p;
+    if (low) return low.kind === 'prop' || isWheel(low.kind) ? null : { on: low.id, x: c.x, y: low.y - 1, z: c.z };
+  }
+  return null;
+}
+
 /** The side-to-side axis of a machine: across the way the driver looks, else along the axles, else its short side. */
 function across(parts: readonly Part[]): 'x' | 'z' | null {
   const driver = parts.find((p) => isDriver(p.kind));

@@ -1435,6 +1435,85 @@ def t_boat(s):
 
 
 @model
+def t_dock(s):
+    """A landing stage laid over the edge of a harbour: the edge runs along z, the water lies towards +x."""
+    rnd = random.Random(4)
+    n = 42
+    for i in range(n):
+        w = 12.2 / n
+        s.box((-1.12 + rnd.uniform(-.02, .02), -.02 + rnd.uniform(-.006, .008), -6.1 + (i + .5) * w), (2.52, .09, w - .022), ('wood', 'wood', 'wood2')[rnd.randrange(3)], .012, (0, rnd.uniform(-.004, .004), 0))
+    s.box((-1.12, -.03, 0), (2.4, .06, 12.1), 'dark', 0)
+    # Kerb on the shore side, half sunk in the sand.
+    z = -6.1
+    while z < 6:
+        l = min(rnd.uniform(.5, .85), 6.12 - z)
+        s.box((-2.5, -.02, z + l / 2), (.3, .22, l - .025), ('stone', 'stone2')[rnd.randrange(2)], .035, (0, rnd.uniform(-.03, .03), 0))
+        z += l
+    # The face: planks down into the water, a stout beam on top.
+    for k in range(4):
+        s.box((.2, -.24 - k * .27, 0), (.09, .25, 12.2), ('wood2', 'wood')[k % 2], .012)
+    s.box((.2, .05, 0), (.2, .17, 12.36), 'wood2', .03)
+    posts = [-6.1, -3.05, 0, 3.05, 6.1]
+    for i, z in enumerate(posts):
+        top = .95 if i in (0, 4) else .5
+        s.cyl((.4, top / 2 - 1.3, z), .15, top + 2.6, 'wood2', 'y', 18, .03, .135)
+        for y in (top - .2, top - .15, top - .1):
+            s.torus((.4, y, z), .145, .026, 'cream', 'y', 20, 6)
+        s.cyl((.4, top + .015, z), .125, .05, 'paint', 'y', 18, .015)
+        if top > .9:
+            s.cyl((.4, top + .06, z), .1, .05, 'brass', 'y', 14, .01)
+            s.lathe((.4, top + .08, z), [(.075, 0), (.1, .08), (.09, .19), (.05, .24), (0, .245)], 'glow', 14)
+            for a in range(4):
+                s.rod((.4 + math.cos(a * PI / 2) * .1, top + .08, z + math.sin(a * PI / 2) * .1), (.4 + math.cos(a * PI / 2) * .07, top + .33, z + math.sin(a * PI / 2) * .07), .009, 'brass', 6)
+            s.lathe((.4, top + .32, z), [(.12, 0), (.11, .025), (.03, .09), (0, .13)], 'tile2', 14)
+    # Rope along the two outer bays; the middle is open for boarding. Old tyres against the hulls.
+    for a, b in ((posts[0], posts[1]), (posts[3], posts[4])):
+        ya, yb = [(.72 if p in (posts[0], posts[4]) else .34) for p in (a, b)]
+        last = None
+        for i in range(11):
+            u = i / 10
+            p = (.42, ya + (yb - ya) * u - .74 * u * (1 - u), a + (b - a) * u)
+            if last:
+                s.rod(last, p, .022, 'cream', 7)
+            last = p
+    for m in (-4.6, -1.9, 1.15, 4.6):
+        s.torus((.36, -.62, m), .25, .085, 'rubber', 'x', 26, 10)
+        for d in (-.12, .12):
+            s.rod((.3, .1, m + d), (.36, -.42, m + d * .8), .014, 'cream', 6)
+    # A ladder for whoever fell in.
+    for z in (2.0, 2.52):
+        s.rod((.34, .62, z), (.34, -1.7, z), .035, 'bamboo', 10)
+        s.rod((.34, .6, z), (-.05, .56, z), .03, 'bamboo', 10)
+        s.rod((-.05, .56, z), (-.08, 0, z), .03, 'bamboo', 10)
+    for i in range(6):
+        s.rod((.34, -.1 - i * .26, 1.98), (.34, -.1 - i * .26, 2.54), .026, 'bamboo2', 8)
+    # Coiled rope, a crate of floats, a sign with an anchor.
+    for k in range(4):
+        s.torus((-1.75, .06 + k * .05, -4.9), .3 - k * .012, .032, 'cream', 'y', 26, 7)
+    tail = [(-1.47, .06, -4.86), (-1.36, .06, -4.62), (-1.12, .06, -4.5), (-.86, .06, -4.62), (-.62, .06, -4.86), (-.36, .06, -4.88)]
+    for a, b in zip(tail, tail[1:]):
+        s.rod(a, b, .03, 'cream', 7)
+        s.ball(b, .03, 'cream', seg=8)
+    s.box((-1.85, .24, 4.75), (.72, .42, .72), 'wood', .02, (0, .2, 0))
+    for y in (.12, .36):
+        s.box((-1.85, y, 4.75), (.77, .07, .77), 'wood2', .012, (0, .2, 0))
+    for x, z, c in ((-2.0, 4.6, 'foam'), (-1.68, 4.68, 'white'), (-1.9, 4.95, 'red'), (-1.66, 4.96, 'foam'), (-1.82, 4.78, 'yellow')):
+        s.ball((x, .52, z), .15, c, seg=14)
+    s.cyl((-2.1, 1.1, -5.7), .06, 2.3, 'wood2', 'y', 14, .015)
+    s.lathe((-2.1, 2.24, -5.7), [(.1, 0), (.1, .03), (.03, .1), (0, .13)], 'tile2', 14)
+    s.box((-2.1, 1.72, -5.7), (.07, .82, .98), 'wood2', .03)
+    for d in (-1, 1):
+        x = -2.1 + d * .06
+        s.box((-2.1 + d * .04, 1.72, -5.7), (.02, .68, .84), 'paint', .008)
+        s.torus((x, 1.93, -5.7), .055, .02, 'cream', 'x', 16, 6)
+        s.rod((x, 1.88, -5.7), (x, 1.47, -5.7), .026, 'cream', 8)
+        s.rod((x, 1.8, -5.83), (x, 1.8, -5.57), .022, 'cream', 8)
+        for i in range(8):
+            a0, a1 = [(-.92 + (i + k) / 8 * 1.84) for k in (0, 1)]
+            s.rod((x, 1.7 - math.cos(a0) * .23, -5.7 + math.sin(a0) * .23), (x, 1.7 - math.cos(a1) * .23, -5.7 + math.sin(a1) * .23), .026, 'cream', 8)
+
+
+@model
 def t_toro(s):
     """A small stone lantern beside a path."""
     s.lathe((0, 0, 0), [(.26, 0), (.26, .1), (.13, .2), (.11, .62), (.2, .72), (.24, .74), (.24, .8), (0, .8)], 'stone', 6)

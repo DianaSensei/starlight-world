@@ -33,6 +33,9 @@ export interface BeanPose {
 const X = v3(1, 0, 0);
 const Z = v3(0, 0, 1);
 
+/** A bystander right in front of the camera would cover half the picture, so it is left out. */
+export const inFace = (at: Vec, eye: Vec): boolean => Math.hypot(at.x - eye.x, at.y + 0.15 - eye.y, at.z - eye.z) < 1.2;
+
 /** Draws one paper-lantern bean from a few parts. */
 export function drawBean(b: Batches, p: BeanPose): void {
   const s = p.size ?? 1;

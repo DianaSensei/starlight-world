@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ConView, Mirror } from '@starlight/net';
-import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, hourAt, partDef, PEOPLE, PLACE_NAMES, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
+import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PEOPLE, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { partPose } from '../view/machines';
 import { loadUsed, saveUsed } from '../play/store';
@@ -21,6 +21,8 @@ export interface Tag {
   edge?: boolean;
 }
 
+/** Orders that go over water: the way to the landing stage is shown while the goods still wait. */
+const BY_SEA = new Set(['boat', 'cream']);
 /** What can be done with nearly every part in hand: said only until it has been done a few times. */
 const ROUTINE = new Set(['Đặt', 'Cả dãy', 'Tháo', 'Xoay', 'Đổi hướng', 'Nâng, hạ', 'Cả hai bên', 'Chỉ một bên', 'Soi lực', 'Tắt soi lực', 'Thôi']);
 const ENOUGH = 4;
@@ -266,6 +268,9 @@ export class Hud {
           seen.add(`f${o.from}`);
           list.push({ cls: 'from', text: `Lấy hàng: ${wait}, ${d.toFixed(0)} m`, p: { x: s.x, y: s.y + 2.4, z: s.z }, edge: true });
         }
+        const dock = BY_SEA.has(o.id) && HARBOURS.find((h) => h.id === o.from);
+        const far = dock ? Math.hypot(dock.x - me.x, dock.z - me.z) : 0;
+        if (dock && wait && far > 9) list.push({ cls: 'dock', text: `Bến thuyền ${far.toFixed(0)} m`, p: { x: dock.x - dock.dir, y: QUAY_H + 2.2, z: dock.z }, edge: true });
       }
     }
     // Whoever has work to give waves a sign; the first of them is pointed out while the player has nothing to do.
@@ -298,7 +303,7 @@ export class Hud {
     list.forEach((t, i) => {
       let e = this.pool[i];
       if (!e) {
-        e = el('div.tag', el('span'));
+        e = el('div.tag', el('span', el('i'), el('b')));
         this.pool.push(e);
         this.tags.append(e);
       }
@@ -317,11 +322,12 @@ export class Hud {
         const k = Math.min((w / 2 - 90) / Math.max(1, Math.abs(dx)), (h / 2 - 130) / Math.max(1, Math.abs(dy)));
         x = w / 2 + dx * (front && k > 1 ? 1 : k);
         y = h / 2 + dy * (front && k > 1 ? 1 : k);
+        e.style.setProperty('--way', `${Math.atan2(dy, dx).toFixed(2)}rad`);
       }
       show(e, !out || !!t.edge);
-      const cls = `tag ${t.cls}`;
+      const cls = `tag ${t.cls}${out ? ' off' : ''}`;
       if (e.className !== cls) e.className = cls;
-      text(e.firstElementChild as HTMLElement, t.text);
+      text(e.firstElementChild!.lastElementChild as HTMLElement, t.text);
       e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     });
     for (let i = list.length; i < this.pool.length; i++) show(this.pool[i], false);

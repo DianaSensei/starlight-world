@@ -33,13 +33,15 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 - **Lăn** (giữ C): đậu cuộn tròn, bật tới 9 m/s rồi chạy theo quán tính. Xuống dốc thì nhanh dần, tối đa 23 m/s; mặt trơn gần như không giảm tốc; chân chỉ để lái. Lăn nhanh trúng bạn thì bạn văng đi, tính vào kỷ lục ném đậu.
 - **Đèn lồng bay** (giữ Space khi đang rơi): rơi chậm 1,9 m/s và trôi theo không khí. Chở càng nặng rơi càng nhanh, theo căn bậc hai của khối lượng.
 - **Không khí thật**: gió đẩy đèn; gió gặp sườn đồi bị hắt lên; máy sưởi, máy phát và miệng núi lửa tạo cột khí nóng; quạt và tên lửa thổi ngược với hướng đẩy, nên quạt gắn úp xuống thành thang máy gió. Luật nằm ở `packages/sim/src/air.ts`.
+- **Bơi và trèo**: bơi về phía cầu cảng, sàn thuyền hay bè cao không quá 1,2 m trên mặt nước là đậu tự nhấc mình lên. Vách đá thì không trèo được. Giữ phím đi chậm thì vẫn bơi luồn bên dưới.
+- **Bến thuyền**: ba bến (Chợ Đêm, Làng Chài, Đảo Lửa) có cầu cảng gỗ cao 1 m (`t_dock`), nước sâu ngay cạnh mép. Đứng trên cầu ráp thuyền thẳng xuống nước rồi chuyền hàng qua.
 - **Đốm lửa**: 60 đốm rải khắp quần đảo, trên mái nhà, giữa biển, dọc đường lăn, trên cột khí núi lửa, trên Đảo Mây. Mỗi đốm 5 Xu. Cứ 10 đốm thì đèn lồng cả phố lên một cấp: rơi chậm hơn 7%, bay nhanh hơn 4,5%, thưởng 80 Xu.
 
 ## Đua vòng, sao rơi, mũ
 
 Ba thứ để lúc nào quần đảo cũng có việc chơi ngoài chở hàng.
 
-- **Đua vòng**: 5 đường (`packages/sim/src/races.ts`). Qua vòng đầu là bắt đầu tính giờ, qua đủ các vòng theo thứ tự là về đích, đi bằng gì cũng được. Mỗi huy chương trả thưởng một lần: đồng 40, bạc 60, vàng 100 Xu. Kỷ lục là của cả phố, có ghi tên người lập.
+- **Đua vòng**: 5 đường (`packages/sim/src/races.ts`). Qua vòng đầu là bắt đầu tính giờ, qua đủ các vòng theo thứ tự là về đích, đi bằng gì cũng được. Đang chở hàng của đơn thì đi qua cổng không bật giờ. Mỗi huy chương trả thưởng một lần: đồng 40, bạc 60, vàng 100 Xu. Kỷ lục là của cả phố, có ghi tên người lập.
 
 | Đường | Cách đi hợp nhất | Vàng, bạc, đồng (giây) |
 | --- | --- | --- |
@@ -119,6 +121,8 @@ Một chiếc xe chạy được cần sáu lần bấm: kéo sàn, hai cặp b�
 - **Nối dây bằng một cú quét** (`wiring.ts`): X, bấm vào nơi phát (chấm hồng) rồi giữ chuột quét qua mọi nơi nhận (chấm xanh) là nối cả loạt. Chấm hiện xuyên qua vật che nên cảm biến nằm khuất vẫn chọn được. Quét chỉ thêm dây; đảo chiều hay gỡ thì bấm riêng từng cái.
 - **Xếp vào ô nhanh**: mỗi đơn chính có danh sách linh kiện hợp với đơn (`kit` trong `orders.ts`). Sổ đơn có nút xếp cả bộ vào ô 1–9, để người mới không phải lục kho. Đây là gợi ý, không phải công thức: làm bằng thứ khác vẫn được.
 - Ghế lái tự quay theo hướng bánh lăn; R để xoay.
+- **Chân vịt tự xuống đáy** (`keel` trong `workshop.ts`): đứng trên bờ ngắm vào mặt sàn thuyền là chân vịt gắn dưới đáy cột đó, chìm dưới nước. Chân vịt thứ hai đẩy cùng hướng với cái đầu.
+- **Ghìm ga** (`trim` trong `afloat.ts`): chân vịt nằm thấp hơn trọng tâm nên thuyền ngắn mà ga mạnh là bốc mũi rồi lật. Máy tự giảm ga theo góc và tốc độ ngẩng của mũi. Bè 1,5 × 2,5 m với hai chân vịt: trước nghiêng 174°, nay 7°. Thuyền dựng cân thì không bị giảm.
 - **Thẻ Khám máy** (`forecast.ts`) tính từ linh kiện, trước khi thả máy: thiếu ghế, thiếu điện, ghế quay ngang, nặng lệch sẽ đổ, khung lê đất, thiếu con quay; leo dốc bao nhiêu độ, chở thêm bao nhiêu ký lên Đồi Gió, trên nước, trên không, pin đủ mấy phút. Kiểm thử so với máy chạy thật: dốc nghiêng, đường lên Đồi Gió, bè chở gạch, máy bay treo gạch.
 
 Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâm xoay lái bằng A, D hay W, S thì quay chậm và có phanh (hợp với cẩu); nối công tắc hoặc Space thì quay hết tốc độ. Bản lề gập 90° rồi dừng gấp nên làm được máy ném: thứ nằm trong muỗng, kể cả đậu, bay đi theo quán tính.
@@ -131,6 +135,7 @@ Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâ
 - Vừa đi vừa nhìn xuống thì hàng vẫn được nâng cao, không kéo lê dưới đất.
 - Nơi giao hàng có viền gỗ sơn và chiếu cói cố định (`places.ts`). Có đơn thì viền sáng lên, từ xa thấy một cột sáng mờ.
 - Thẻ thông báo hiện từng cái một, chờ lúc màn hình rảnh.
+- Thẻ chỉ đường nằm ở mép màn hình có mũi tên quay đúng hướng cần đi. Đơn đi biển có thêm thẻ Bến thuyền khi hàng còn ở nơi lấy.
 - Gợi ý phím cạnh tâm ngắm (Đặt, Xoay, Tháo…) tự biến mất từng dòng sau khi người chơi đã làm việc đó bốn lần. Trợ giúp (H) luôn có đủ.
 - Khối vừa đặt nảy ra rồi mới đứng yên, khối gỡ thì thu nhỏ lại. Bản vẽ mọc từ dưới lên. Đặt liền tay thì tiếng gõ leo dần theo âm giai.
 - Mỗi món giao xong có vòng sáng nở ra và hàng xóm nhảy mừng. Món cuối của đơn bắn ra đồng Xu bay về phía bạn, số Xu trên màn hình chạy tăng dần.

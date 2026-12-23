@@ -1,4 +1,4 @@
-import { rawHeight, SKY } from './terrain';
+import { HARBOURS, QUAY_H, rawHeight, SKY } from './terrain';
 
 export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango' | 'workbench' | 'zoetrope' | 'drum' | 'kumquat' | 'sacks';
 export interface Building {
@@ -73,6 +73,7 @@ for (let i = 0; i < 6; i++) {
 }
 // Lamps that mark the quays.
 for (const [pad, x, z] of [['market', 45, 43.4], ['market', 45, 56.6], ['village', 111, 64.4], ['village', 111, 77.6], ['forge', 99, -59.6], ['forge', 99, -46.4]] as const) put('post', pad, rawHeight(x, z) - 0.05, x, z, 0, 3);
+for (const [i, h] of HARBOURS.entries()) put('dock', h.id, QUAY_H, h.x, h.z, h.dir > 0 ? 0 : Math.PI, [2, 7, 6][i]);
 // Lantern posts along the hill road.
 for (const z of [6, -6, -18, -30, -42]) {
   const x = 22 + 2 * Math.sin(z * 0.08) + 3.3;

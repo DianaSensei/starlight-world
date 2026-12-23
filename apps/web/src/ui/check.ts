@@ -1,15 +1,21 @@
 import type { ConView } from '@starlight/net';
-import { forecast, HILL, type Forecast, type Side } from '@starlight/sim';
+import { forecast, HILL, type Forecast, type PartKind, type Side } from '@starlight/sim';
 import { el, fill, num, show } from './dom';
 
 const LEANS: Record<Side, string> = { front: 'phía trước', back: 'phía sau', left: 'bên trái', right: 'bên phải' };
+const DRIVES = new Set<PartKind>(['motor', 'fan', 'prop', 'rocket']);
 const kilos = (v: number): string => num(Math.floor(v / 5) * 5);
+
+/** Floats or rolls, and nothing on board can move it. */
+const idle = (f: Forecast, c: Pick<ConView, 'parts'>): boolean => (f.wheels > 0 || (f.floats ?? 0) > 0) && !c.parts.some((p) => DRIVES.has(p.kind));
 
 /** What would go wrong, most important first, each with the way out. */
 export function faults(f: Forecast, c: Pick<ConView, 'parts'>): string[] {
   const out: string[] = [];
   const has = (k: string): boolean => c.parts.some((p) => p.kind === k);
   const works = has('motor') || has('fan') || has('prop');
+  // A raft or a cart without any drive is fine to push, but it will not go anywhere by itself.
+  if (idle(f, c)) out.push(f.floats !== undefined && !f.wheels ? 'Chưa có gì đẩy, gắn chân vịt chìm dưới nước' : 'Chưa có gì đẩy, gắn bánh mô-tơ');
   if (!f.driver && (works || f.wheels > 0)) out.push('Chưa có ghế lái');
   if (works && f.served <= 0) out.push('Chưa có điện, gắn thêm pin');
   else if (works && f.served < 0.95) out.push(`Điện chỉ đủ ${Math.round(f.served * 100)}% sức, thêm pin`);
