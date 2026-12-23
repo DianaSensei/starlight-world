@@ -880,7 +880,7 @@ def n_bamboo(s):
 def crown(s, blobs, a, b, seed=0):
     """Leafy balls that overlap, light ones on top."""
     for i, (x, y, z, r) in enumerate(blobs):
-        s.rock((x, y, z), r, a if i % 2 else b, seed + i * 1.7, .84, 3)
+        s.leafy((x, y, z), r, a, b, seed + i * 1.7, .84, int(80 + 130 * min(1.5, r)), .32)
 
 
 def trunk(s, h, r, surf, lean=0, roots=5):
@@ -1454,10 +1454,7 @@ def t_dango(s):
 # ----------------------------------------------------------------- plants
 @model
 def p_grass(s):
-    for i in range(9):
-        a = i * 2.4
-        r = .05 + (i % 3) * .05
-        s.box((math.cos(a) * r, .13, math.sin(a) * r), (.035, .3 + (i % 3) * .06, .008), 'leaf2' if i % 2 else 'leaf', 0, (.25 * math.sin(a), -a, .3 * math.cos(a)), .2)
+    s.tuft(15, .42, .3, 'leaf', 'leaf2', 4)
 
 
 @model
@@ -1465,11 +1462,11 @@ def p_flower(s):
     for i in range(3):
         a = i * 2.1
         x, z = math.cos(a) * .13, math.sin(a) * .13
-        s.rod((x, 0, z), (x * 1.3, .26 + i * .05, z * 1.3), .008, 'leaf', 5)
+        s.rod((x, 0, z), (x * 1.3, .26 + i * .05, z * 1.3), .008, 'leaf', 3)
         for k in range(5):
             b = k / 5 * math.tau
-            s.ball((x * 1.3 + math.cos(b) * .04, .27 + i * .05, z * 1.3 + math.sin(b) * .04), .028, 'paint', (1, .5, 1), 7)
-        s.ball((x * 1.3, .28 + i * .05, z * 1.3), .022, 'yellow', seg=7)
+            s.ball((x * 1.3 + math.cos(b) * .04, .27 + i * .05, z * 1.3 + math.sin(b) * .04), .03, 'paint', (1, .5, 1), 4)
+        s.ball((x * 1.3, .28 + i * .05, z * 1.3), .022, 'yellow', seg=5)
 
 
 @model
@@ -1518,8 +1515,36 @@ def p_lily(s):
 
 @model
 def p_rock(s):
-    s.rock((0, .2, 0), .5, 'stone', 2, .7, 2)
-    s.rock((.45, .1, .2), .25, 'stone2', 5, .75, 2)
+    s.crag((0, .16, 0), (.52, .4, .46), 'stone', 3, 12, 3)
+    s.crag((.5, .08, .2), (.26, .22, .24), 'stone', 8, 10, 3)
+
+
+def cliff(s, surf, seed, top=None):
+    """A broken ledge for steep slopes, about 2 m across. +Z looks down the slope."""
+    s.crag((0, .1, 0), (1.05, .8, .8), surf, seed, 15, 3, top)
+    s.crag((.85, -.12, .22), (.62, .55, .55), surf, seed + 1, 12, 2, top)
+    s.crag((-.8, -.2, .1), (.58, .5, .6), surf, seed + 2, 12, 2, top)
+    s.crag((.25, .62, -.3), (.5, .42, .42), surf, seed + 3, 11, 2, top)
+
+
+@model
+def p_cliff(s):
+    cliff(s, 'stone', 21, 'moss')
+
+
+@model
+def p_cliff2(s):
+    cliff(s, 'stone', 43)
+
+
+@model
+def p_cliffdark(s):
+    cliff(s, 'basalt', 65)
+
+
+@model
+def p_cliffsnow(s):
+    cliff(s, 'stone', 87, 'snow')
 
 
 @model

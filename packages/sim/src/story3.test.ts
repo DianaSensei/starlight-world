@@ -27,6 +27,7 @@ test('eggs: a drone lands two baskets softly on the sky island', async () => {
     const bed = m.posOf(c.parts.find((p) => p.kind === 'bamboo' && p.x === c.parts[0].x + 2 && p.z === c.parts[0].z + 2 * k)!);
     b.load(id, v3(bed.x, bed.y + 0.5, bed.z));
   }
+  b.run(1);
   b.fly(c, -20, -121, 55, { limit: 70 });
   b.run(4);
   expect(b.g.done).toContain('eggs');

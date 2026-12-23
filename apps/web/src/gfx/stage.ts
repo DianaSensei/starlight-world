@@ -20,6 +20,7 @@ import { bakeSurfaces, type Surfaces } from './bake';
 import { landMaterial, type LandMaterial } from './ground';
 import { kitMaterial, type KitMaterial } from './material';
 import { Sky } from './sky';
+import { Sight } from './sight';
 import { Smoke } from './smoke';
 
 export type Tier = 'low' | 'mid' | 'high';
@@ -60,6 +61,7 @@ export class Stage {
   readonly air = new Air();
   readonly surfaces: Surfaces;
   readonly smoke: Smoke;
+  readonly sight = new Sight();
   private readonly lampField: LampField;
   private readonly pipe: DefaultRenderingPipeline;
   /** Frame times decide how many pixels are drawn. */
@@ -132,6 +134,11 @@ export class Stage {
       o.expensiveBlur = true;
     }
     window.addEventListener('resize', () => this.engine.resize());
+  }
+
+  /** Call once the camera stands where the frame is seen from. */
+  look(): void {
+    this.sight.update(this.camera, this.engine.getAspectRatio(this.camera), this.sky.light.direction);
   }
 
   lamps(spots: readonly LampSpot[]): void {

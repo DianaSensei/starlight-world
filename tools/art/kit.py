@@ -1,6 +1,7 @@
 """Small modelling kit for Phố Đậu. Shapes are written in game axes (Y up, Z front, metres) and carry their surface in
 vertex data: colour x ambient occlusion in COLOR_0, (roughness, metalness) in UV0, (glow, paint mask) in UV1."""
 import math
+import random
 
 import bmesh
 import bpy
@@ -13,7 +14,7 @@ SURF = {
     'bamboo': ('d9bd62', .5, 0, 0, 0), 'bamboo2': ('a98d3e', .55, 0, 0, 0), 'green': ('6fae4e', .8, 0, 0, 0),
     'iron': ('9aa5b4', .42, .5, 0, 0), 'iron2': ('66707f', .5, .5, 0, 0), 'dark': ('2f3340', .6, .2, 0, 0),
     'copper': ('d98a55', .35, .9, 0, 0), 'brass': ('e2b04a', .32, .9, 0, 0),
-    'stone': ('a7a6a2', .95, 0, 0, 0), 'stone2': ('85868a', .95, 0, 0, 0), 'brick': ('c9654b', .95, 0, 0, 0), 'mortar': ('d9cdbd', .95, 0, 0, 0),
+    'stone': ('a7a6a2', .95, 0, 0, 0), 'stone2': ('85868a', .95, 0, 0, 0), 'moss': ('6d9447', .95, 0, 0, 0), 'basalt': ('57505a', .95, 0, 0, 0), 'brick': ('c9654b', .95, 0, 0, 0), 'mortar': ('d9cdbd', .95, 0, 0, 0),
     'rubber': ('34343d', .83, 0, 0, 0), 'white': ('f4efe6', .6, 0, 0, 0), 'cream': ('f6e3bf', .85, 0, 0, 0),
     'paint': ('ffffff', .55, 0, 0, 1), 'paper': ('ffffff', .85, 0, .55, 1), 'paperdim': ('ffffff', .85, 0, .12, 1),
     'spark': ('ffffff', .5, 0, 1, 1), 'glow': ('ffd27a', .5, 0, 1, 0), 'red': ('e0483f', .55, 0, 0, 0), 'redglow': ('ff6a4a', .5, 0, .8, 0), 'cyan': ('6fe3ef', .4, 0, .7, 0),
@@ -46,6 +47,8 @@ class Shape:
         self.layer = self.bm.faces.layers.int.new('surf')
         self.keys = list(SURF)
         self.axis = self.bm.faces.layers.int.new('axis')
+        # Normal in game axes that replaces the one of the face; zero means none.
+        self.nrm = self.bm.verts.layers.float_vector.new('nrm')
 
     def _add(self, tmp, surf, at, rot, bevel, seg=None):
         if bevel:
@@ -112,6 +115,108 @@ class Shape:
             v.co *= 1 + n * .07
             v.co.y *= squash
         return self._add(t, surf, at, (0, seed, 0), 0)
+
+    def _cards(self, cards, normal):
+        """Adds single faces, a list of (corners, surface), and gives every corner the normal `normal(point)`."""
+        verts = self.bm.verts
+        for pts, surf in cards:
+            vs = [verts.new(p) for p in pts]
+            for v in vs:
+                v[self.nrm] = normal(v.co).normalized()
+            k = self.keys.index(surf)
+            for i in range(1, len(vs) - 1):
+                f = self.bm.faces.new((vs[0], vs[i], vs[i + 1]))
+                f[self.layer] = k
+        return self
+
+    def leafy(self, at, r, surf, light, seed=0, squash=.84, n=130, leaf=.3):
+        """A ball of leaves: a dark core with separate leaves standing off it. They are lit as one soft ball."""
+        rnd = random.Random(repr((at, r, seed)))
+        c = Vector(at)
+        self.rock(at, r * .86, surf, seed, squash, 2)
+        size = leaf * r ** .45
+        cards = []
+        for i in range(n):
+            y = 1 - 2 * (i + .5) / n
+            # Few leaves underneath, where nobody looks.
+            if y < -.72:
+                continue
+            a = i * 2.399963 + rnd.uniform(-.2, .2)
+            q = math.sqrt(1 - y * y)
+            d = Vector((math.cos(a) * q, y, math.sin(a) * q))
+            p = c + Vector((d.x, d.y * squash, d.z)) * r * rnd.uniform(.84, 1.03)
+            # Leaves hang outwards and down, each turned a little its own way.
+            side = d.cross(Vector((0, 1, 0)))
+            side = side.normalized() if side.length > .05 else Vector((1, 0, 0))
+            down = side.cross(d).normalized() * -1
+            spin = rnd.uniform(-.9, .9)
+            along = (down * math.cos(spin) + side * math.sin(spin) + d * rnd.uniform(.25, .8)).normalized()
+            wide = along.cross(d).normalized()
+            up = wide.cross(along).normalized()
+            if up.dot(d) < 0:
+                up = -up
+            l = size * rnd.uniform(.75, 1.2)
+            w = l * .34
+            tip = p + along * l
+            mid = p + along * l * .45 + up * l * .07
+            cards.append(([p, mid - wide * w, tip, mid + wide * w], light if rnd.random() < .35 + .4 * max(0, y) else surf))
+        # Front faces must look away from the middle.
+        out = []
+        for pts, s in cards:
+            nn = (pts[1] - pts[0]).cross(pts[2] - pts[0])
+            out.append((pts if nn.dot(sum(pts, Vector()) / 4 - c) > 0 else pts[::-1], s))
+        return self._cards(out, lambda q: Vector(((q.x - c.x), (q.y - c.y) / squash + r * .25, (q.z - c.z))))
+
+    def tuft(self, n, h, spread, dark, light, seed=0, w=.035):
+        """Blades of grass that lean out and bend over, lit from above like the lawn around them."""
+        rnd = random.Random(seed)
+        cards = []
+        for i in range(n):
+            a = i * 2.399963 + rnd.uniform(-.3, .3)
+            out = Vector((math.cos(a), 0, math.sin(a)))
+            side = Vector((-out.z, 0, out.x))
+            p = out * rnd.uniform(.01, spread * .4)
+            k = h * rnd.uniform(.65, 1.15)
+            lean = rnd.uniform(.12, .6) * k
+            m = p + out * lean * .35 + Vector((0, k * .62, 0))
+            t = p + out * lean + Vector((0, k, 0))
+            ww = side * w * rnd.uniform(.7, 1.1)
+            for pts in ([p - ww, p + ww, m + ww * .75, m - ww * .75], [m - ww * .75, m + ww * .75, t]):
+                s = light if pts[-1] is t or rnd.random() < .3 else dark
+                cards.append((pts, s))
+                cards.append(([v.copy() for v in pts[::-1]], s))
+        return self._cards(cards, lambda q: Vector((q.x * .7, 1, q.z * .7)))
+
+    def crag(self, at, size, surf, seed=0, cuts=15, sub=4, top=None):
+        """A boulder split along flat planes, like stone that broke rather than wore down. `top` covers its flat tops."""
+        rnd = random.Random(seed)
+        t = bmesh.new()
+        bmesh.ops.create_icosphere(t, subdivisions=sub, radius=1.25)
+        planes = []
+        for _ in range(cuts):
+            d = Vector((rnd.gauss(0, 1), rnd.gauss(.15, .8), rnd.gauss(0, 1))).normalized()
+            planes.append((d, rnd.uniform(.62, .98)))
+        for v in t.verts:
+            for _ in range(2):
+                for d, k in planes:
+                    over = v.co.dot(d) - k
+                    if over > 0:
+                        v.co -= d * over
+            v.co += v.co.normalized() * .008 * (math.sin(v.co.x * 9 + seed) + math.sin(v.co.y * 11 + seed * 2) + math.sin(v.co.z * 10))
+            v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+        bmesh.ops.dissolve_limit(t, angle_limit=.2, verts=t.verts[:], edges=t.edges[:])
+        bmesh.ops.triangulate(t, faces=t.faces[:])
+        # Splits keep every broken plane flat to the eye.
+        bmesh.ops.split_edges(t, edges=[e for e in t.edges if e.calc_face_angle(0) > .24])
+        n = len(self.bm.faces)
+        self._add(t, surf, at, (0, 0, 0), 0)
+        if top:
+            self.bm.faces.ensure_lookup_table()
+            for f in self.bm.faces[n:]:
+                f.normal_update()
+                if f.normal.y > .66:
+                    f[self.layer] = self.keys.index(top)
+        return self
 
     def torus(self, at, r, thick, surf, axis='y', seg=24, ring=8, arc=1.0, rot=(0, 0, 0)):
         t = bmesh.new()
@@ -326,6 +431,7 @@ def pack(obs):
         axis = list(ob['axis'])
         col = me.color_attributes['Col'].data
         nor = me.corner_normals
+        own = me.attributes['nrm'].data
         size = max(max(abs(c) for c in v.co) for v in me.vertices)
         k = 32767 / size
         seen = {}
@@ -340,6 +446,9 @@ def pack(obs):
                 # Blender Z up -> game Y up.
                 pos = (round(v.x * k), round(v.z * k), round(-v.y * k))
                 nn = (round(n.x * 127), round(n.z * 127), round(-n.y * 127))
+                o = own[me.loops[li].vertex_index].vector
+                if o.length > .5:
+                    nn = (round(o.x * 127), round(o.y * 127), round(o.z * 127))
                 c = col[li].color
                 rgb = tuple(round(255 * min(1, max(0, x)) ** (1 / 2.2)) for x in c[:3])
                 key = (pos, nn, rgb, rough, metal, glow, paint)

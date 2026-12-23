@@ -34,7 +34,7 @@ async function boot(): Promise<void> {
   const keepOff = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS)];
   const q = TIERS[tier];
   const free = isFree((x, z) => keepOff.some((b) => Math.hypot(b.x - x, b.z - z) < b.r));
-  const plants = new Plants(stage.scene, terrain, kit, stage.kit.mat, q.density, stage.shadow, free);
+  const plants = new Plants(stage.scene, terrain, kit, stage.kit.mat, q.density, stage.shadow, stage.sight, free);
   const lawn = q.lawn > 0 ? new Lawn(stage.scene, terrain, q.lawn, q.lawnFill, stage.air, stage.surfaces, free) : null;
   const view = new WorldView(stage, kit, terrain, plants, lawn);
   const app = new App(RAPIER, stage, view, sea, terrain, canvas, document.getElementById('ui')!);

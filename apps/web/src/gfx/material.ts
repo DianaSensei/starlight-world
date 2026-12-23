@@ -51,8 +51,8 @@ class KitPlugin extends SurfacePlugin {
   getAttributes(a: string[]): void {
     a.push('kCol', 'kSurf', 'iPaint', 'iFx');
   }
-  getUniforms(): { ubo: { name: string; size: number; type: string }[]; fragment: string } {
-    return { ubo: [{ name: 'kitEnv', size: 4, type: 'vec4' }], fragment: 'uniform vec4 kitEnv;' };
+  getUniforms(): { ubo: { name: string; size: number; type: string }[]; vertex: string; fragment: string } {
+    return { ubo: [{ name: 'kitEnv', size: 4, type: 'vec4' }], vertex: 'uniform vec4 kitEnv;', fragment: 'uniform vec4 kitEnv;' };
   }
   bindForSubMesh(u: UniformBuffer): void {
     super.bindForSubMesh(u);
@@ -63,6 +63,7 @@ class KitPlugin extends SurfacePlugin {
     if (type === 'vertex')
       return {
         CUSTOM_VERTEX_DEFINITIONS: `attribute vec3 kCol;attribute vec4 kSurf;attribute vec4 iPaint;attribute vec4 iFx;${vary}`,
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=.018+.012*sin(ft*.31+fw.x*.05);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}',
         CUSTOM_VERTEX_MAIN_END: 'vK=kCol;vS=kSurf;vP=iPaint;vF=iFx;vL=position;vNL=normal;',
       };
     // Grain, pores and weave lie in the space of the model and follow its faces; wood tells its long axis by its roughness.
@@ -76,9 +77,11 @@ else{ if(an.x>an.y&&an.x>an.z){q=vL.zy;qx=px.zy;qy=py.zy;}else if(an.y>an.z){q=v
 if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGrad(surfB,vec3(q/tl,ly),qx/tl,qy/tl);
  vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),vS.w*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}`;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${NOISE}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);` : 'float kR=0.;'}`,
+      CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${NOISE}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);` : 'float kR=0.;'}float kPap=0.;`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
 surfaceAlbedo=vK*mix(vec3(1.),vP.rgb,vS.w);
+// Paper shells are deeper in colour towards the foot, so they read as round in flat light.
+kPap=step(.84,vS.x)*step(.3,vS.z);float kv=smoothstep(-.34,.3,vL.y);kPap*=1.-kv;surfaceAlbedo*=mix(vec3(1.),vec3(.74,.62,.66),kPap);
 ${this.detail ? detail : ''}
 vec3 hot=vF.x<.5?mix(vec3(.05,.55,.35),vec3(1.,.72,.1),vF.x*2.):mix(vec3(1.,.72,.1),vec3(1.,.08,.05),min(1.,vF.x*2.-1.));
 surfaceAlbedo=mix(surfaceAlbedo,hot,vF.x>0.?.78:0.);
@@ -94,7 +97,7 @@ normalW=normalize(abs(det)*normalW-sign(det)*(dh.x*r1+dh.y*r2)*.6);}`,
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
 vec3 kc=vK*mix(vec3(1.),vP.rgb,vS.w);
 // Paper is brightest where the flame is right behind it.
-float face=clamp(dot(viewDirectionW,normalW),0.,1.);finalEmissive+=kc*vS.z*vP.w*kitEnv.x*(vS.x>.8?mix(.55,1.25,face*face):1.);
+float face=clamp(dot(viewDirectionW,normalW),0.,1.);finalEmissive+=kc*vS.z*vP.w*kitEnv.x*(vS.x>.8?mix(.55,1.25,face*face)*(1.-.45*kPap):1.);
 float rim=pow(1.-face,3.);finalEmissive+=surfaceAlbedo*airMid.rgb*rim*.55*clamp(normalW.y*.5+.6,0.,1.);
 if(vF.x>0.)finalEmissive+=mix(vec3(0.),vec3(.8,.1,.03),clamp(vF.x*1.6-.8,0.,1.))*(.6+.4*sin(kitEnv.y*7.));
 finalEmissive+=vec3(vF.y*.25);`,

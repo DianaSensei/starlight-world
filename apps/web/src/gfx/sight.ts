@@ -1,0 +1,81 @@
+import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Vec } from '@starlight/sim';
+
+/** Still things are sorted again once the eye has moved or turned this much, so the view is kept wider by as much. */
+const STEP = 1.5;
+const TURN = 0.06;
+/** Things smaller than this for their distance are under a pixel. */
+const DOT = 0.0012;
+/** Shadows are drawn up to here. */
+const SHADE = 115;
+
+/** What the camera can see. Models outside are not sent to the graphics card, unless their shadow falls into the view. */
+export class Sight {
+  /** Changes when still things need sorting again. */
+  turn = 0;
+  private readonly at = new Vector3(0, -1e4, 0);
+  private readonly f = new Vector3(0, 0, 1);
+  private readonly r = new Vector3(1, 0, 0);
+  private readonly u = new Vector3(0, 1, 0);
+  private readonly lastF = new Vector3(0, 0, 0);
+  private readonly lastAt = new Vector3(0, -1e4, 0);
+  private lastTan = 0;
+  private lastSun = new Vector3(0, -1, 0);
+  private sun: Vec = { x: 0, y: -1, z: 0 };
+  /** How far a shadow reaches for each metre of height. */
+  private long = 1;
+  private tx = 1;
+  private ty = 1;
+  private kx = 1;
+  private ky = 1;
+
+  /** `sun` points the way the light travels. */
+  update(c: FreeCamera, aspect: number, sun: Vector3): void {
+    this.at.copyFrom(c.position);
+    c.getDirectionToRef(FORWARD, this.f);
+    c.getDirectionToRef(SIDE, this.r);
+    c.getDirectionToRef(HIGH, this.u);
+    const t = Math.tan(c.fov / 2);
+    this.ty = t + TURN * (1 + t * t);
+    this.tx = t * aspect + TURN * (1 + t * t * aspect * aspect);
+    this.kx = Math.hypot(1, this.tx);
+    this.ky = Math.hypot(1, this.ty);
+    const l = sun.length() || 1;
+    this.sun = { x: sun.x / l, y: sun.y / l, z: sun.z / l };
+    this.long = Math.min(5, 1 / Math.max(0.05, -this.sun.y));
+    if (Vector3.Distance(this.at, this.lastAt) < STEP && Vector3.Dot(this.f, this.lastF) > Math.cos(TURN * 0.8) && Math.abs(t - this.lastTan) < 0.02 && Vector3.Dot(sun, this.lastSun) / l > 0.999) return;
+    this.lastAt.copyFrom(this.at);
+    this.lastF.copyFrom(this.f);
+    this.lastTan = t;
+    this.lastSun.copyFrom(sun).normalize();
+    this.turn++;
+  }
+
+  private ball(x: number, y: number, z: number, r: number): boolean {
+    const { f, r: s, u } = this;
+    const w = Math.max(0, x * f.x + y * f.y + z * f.z);
+    if (x * f.x + y * f.y + z * f.z < -r) return false;
+    return Math.abs(x * s.x + y * s.y + z * s.z) < w * this.tx + r * this.kx && Math.abs(x * u.x + y * u.y + z * u.z) < w * this.ty + r * this.ky;
+  }
+
+  /** A ball around the thing, `far` the distance where it may be left out. */
+  sees(p: Vec, r: number, cast: boolean, far: number): boolean {
+    const x = p.x - this.at.x;
+    const y = p.y - this.at.y;
+    const z = p.z - this.at.z;
+    const d = Math.hypot(x, y, z);
+    if (d < r + 4) return true;
+    if (d - r > far || r < d * DOT) return false;
+    const wide = r + STEP;
+    if (this.ball(x, y, z, wide)) return true;
+    if (!cast || d - r > SHADE) return false;
+    // The shadow lies along the light, from the thing down to the ground.
+    const half = Math.min(28, (r * 2 + 3) * this.long) / 2;
+    return this.ball(x + this.sun.x * half, y + this.sun.y * half, z + this.sun.z * half, wide + half);
+  }
+}
+// The scene is right-handed: a camera looks along -Z.
+const FORWARD = new Vector3(0, 0, -1);
+const SIDE = new Vector3(1, 0, 0);
+const HIGH = new Vector3(0, 1, 0);
