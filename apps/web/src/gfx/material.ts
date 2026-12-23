@@ -107,6 +107,9 @@ vec3 kc=vK*mix(vec3(1.),vP.rgb,vS.w);
 // Paper is brightest where the flame is right behind it.
 float face=clamp(dot(viewDirectionW,normalW),0.,1.);finalEmissive+=kc*vS.z*vP.w*kitEnv.x*(vS.x>.8?mix(.55,1.25,face*face)*(1.-.45*kPap):1.);
 float rim=pow(1.-face,3.);finalEmissive+=surfaceAlbedo*airMid.rgb*rim*.55*clamp(normalW.y*.5+.6,0.,1.);
+// Sun comes through leaves and petals: the side turned away glows, most of all when we look towards the sun.
+if(abs(vS.x-.82)<.006&&vS.z<.05){float nl=dot(normalW,airDir.xyz);float into=max(0.,-dot(viewDirectionW,airDir.xyz));
+finalEmissive+=surfaceAlbedo*airSun.rgb*mix(vec3(1.25,1.12,.55),vec3(1.1,.95,.95),step(.3,vS.w))*(.3+.7*into*into)*smoothstep(-1.1,.3,nl)*(1.-.75*max(nl,0.))*(1.-airSun.w)*.95;}
 if(vF.x>0.)finalEmissive+=mix(vec3(0.),vec3(.8,.1,.03),clamp(vF.x*1.6-.8,0.,1.))*(.6+.4*sin(kitEnv.y*7.));
 // Below zero: chosen, lit warmly around its edges.
 finalEmissive+=vF.y>0.?vec3(vF.y*.25):vec3(1.,.62,.2)*-vF.y*(.12+1.5*(1.-face)*(1.-face));`,
