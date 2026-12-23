@@ -5,13 +5,6 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { PAINTS, type Quat, type Vec } from '@starlight/sim';
 import type { Sight } from './sight';
 
-interface Head {
-  n: string;
-  s: number;
-  v: number;
-  i: number;
-  o: number;
-}
 export interface Model {
   name: string;
   pos: Float32Array;
@@ -22,34 +15,6 @@ export interface Model {
   size: number;
   /** Farthest point from the origin. */
   reach?: number;
-}
-
-/** Reads the compact mesh file written by tools/art. */
-export function readKit(buf: ArrayBuffer): Map<string, Model> {
-  const len = new DataView(buf).getUint32(0, true);
-  const heads = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Head[];
-  const start = 4 + len;
-  const out = new Map<string, Model>();
-  for (const h of heads) {
-    let o = start + h.o;
-    const p = new Int16Array(buf.slice(o, o + h.v * 6));
-    o += h.v * 6;
-    const n = new Int8Array(buf, o, h.v * 3);
-    o += h.v * 3;
-    const c = new Uint8Array(buf, o, h.v * 3);
-    o += h.v * 3;
-    const s = new Uint8Array(buf, o, h.v * 4);
-    o += h.v * 4;
-    o += (o - start) % 2;
-    const pos = Float32Array.from(p, (x) => (x / 32767) * h.s);
-    let far = 0;
-    for (let i = 0; i < pos.length; i += 3) far = Math.max(far, pos[i] ** 2 + pos[i + 1] ** 2 + pos[i + 2] ** 2);
-    const idx = new Uint16Array(buf.slice(o, o + h.i * 2));
-    // Front faces run the other way round in a right-handed scene.
-    for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
-    out.set(h.n, { name: h.n, pos, nor: Float32Array.from(n, (x) => x / 127), col: Float32Array.from(c, (x) => Math.pow(x / 255, 2.2)), surf: Float32Array.from(s, (x) => x / 255), idx, size: h.s, reach: Math.sqrt(far) });
-  }
-  return out;
 }
 
 const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];

@@ -3,8 +3,8 @@ import '@fontsource/baloo-2/500.css';
 import '@fontsource/baloo-2/600.css';
 import '@fontsource/baloo-2/700.css';
 import { BUILDINGS, DEPOTS, Terrain, ZONES } from '@starlight/sim';
-import { readKit } from './gfx/kit';
 import { isFree, landMesh, Plants, skyIsland } from './gfx/land';
+import { readKit } from './gfx/pack';
 import { Falls } from './gfx/falls';
 import { Sea } from './gfx/sea';
 import { Lawn } from './gfx/lawn';
@@ -15,20 +15,37 @@ import './ui/style.css';
 import { WorldView } from './view/world';
 
 const bootBox = document.getElementById('boot')!;
+/** Lights the lanterns of the loading page up to this share and lets the browser draw them. */
+function light(share: number): Promise<void> {
+  const all = bootBox.querySelectorAll('i');
+  all.forEach((x, i) => x.classList.toggle('on', i < Math.round(share * all.length)));
+  return new Promise((done) => setTimeout(done));
+}
+
+/** The models, telling how much of them has arrived. */
+async function fetchKit(): Promise<ArrayBuffer> {
+  const r = await fetch('./kit.bin');
+  if (!r.ok || !r.body) throw new Error(`không tải được mô hình (${r.status})`);
+  // Without a length, or with one that counts packed bytes, the lanterns only come on a little early or late.
+  const all = Number(r.headers.get('content-length')) || 3e6;
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let got = 0;
+  for (const from = r.body.getReader(); ; ) {
+    const { done, value } = await from.read();
+    if (done) return new Blob(parts).arrayBuffer();
+    parts.push(value);
+    got += value.length;
+    void light(0.1 + 0.6 * Math.min(1, got / all));
+  }
+}
 
 async function boot(): Promise<void> {
-  const [, kitBuf] = await Promise.all([
-    RAPIER.init(),
-    fetch('./kit.bin').then((r) => {
-      if (!r.ok) throw new Error(`không tải được mô hình (${r.status})`);
-      return r.arrayBuffer();
-    }),
-    document.fonts.load('600 16px "Baloo 2"', 'Phố Đậu ộ').catch(() => null),
-  ]);
+  const [, file] = await Promise.all([RAPIER.init(), fetchKit(), document.fonts.load('600 16px "Baloo 2"', 'Phố Đậu ộ').catch(() => null)]);
   const canvas = document.getElementById('c') as HTMLCanvasElement;
   const tier = loadSettings().tier;
   const stage = new Stage(canvas, tier);
-  const kit = readKit(kitBuf);
+  const kit = await readKit(file);
+  await light(0.8);
   const terrain = new Terrain();
   landMesh(stage.scene, terrain, stage.land.mat);
   skyIsland(stage.scene, stage.land.mat);
@@ -39,16 +56,24 @@ async function boot(): Promise<void> {
   const free = isFree((x, z) => keepOff.some((b) => Math.hypot(b.x - x, b.z - z) < b.r));
   const plants = new Plants(stage.scene, terrain, kit, stage.kit.mat, q.density, stage.shadow, stage.sight, free);
   const lawn = q.lawn > 0 ? new Lawn(stage.scene, terrain, q.lawn, q.lawnFill, stage.air, stage.surfaces, free) : null;
+  await light(0.9);
   const view = new WorldView(stage, kit, terrain, plants, lawn, sea.wake);
   const app = new App(RAPIER, stage, view, sea, terrain, canvas, document.getElementById('ui')!);
   if (import.meta.env.DEV) Object.assign(window, { pd: { stage, view, app } });
+  await light(1);
+  let cover = 3;
+  const drawn = performance.now();
   stage.engine.runRenderLoop(() => {
     stage.keepPace(stage.engine.getDeltaTime());
     app.frame(Math.min(0.1, stage.engine.getDeltaTime() / 1000));
     falls.update(stage.camera.position, stage.sky.state);
     app.render();
+    // The first frames lack whatever the graphics card is still translating, so the page keeps its cover until all is there.
+    if (cover > 0 && (stage.scene.isReady() || performance.now() - drawn > 9000) && --cover === 0) {
+      bootBox.classList.add('gone');
+      setTimeout(() => bootBox.remove(), 500);
+    }
   });
-  bootBox.remove();
 }
 boot().catch((e: unknown) => {
   // 3D only: say why it failed instead of showing something else.
