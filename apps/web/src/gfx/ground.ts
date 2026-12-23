@@ -46,7 +46,7 @@ float disc(vec2 p,vec2 c,float r,float w){return 1.-sst(r-w,r+w,length(p-c));}
 /** Stones of a pavement: x distance to the joint, y a number for the stone, zw which way its edge leans. */
 vec4 rings(vec2 d){float r=length(d);vec2 R=d/max(r,1e-3);vec2 T=vec2(-R.y,R.x);float k=floor(r/1.15);float n=max(6.,floor(k*5.2));float u=atan(d.y,d.x)/6.28318*n+k*.5;float a=fract(r/1.15);float b=fract(u);float er=min(a,1.-a)*1.15;float es=min(b,1.-b)*r*6.28318/n;
 return vec4(min(er,es),kh(vec3(mod(floor(u),n),k,3.)),er<es?R*(a<.5?-1.:1.):T*(b<.5?-1.:1.));}
-vec4 slabs(vec2 p){vec2 c=floor(p/2.);vec2 f=p-c*2.;float h=kh(vec3(c,7.));vec2 z=h<.4?vec2(2.):h<.6?vec2(1.,2.):h<.8?vec2(2.,1.):vec2(1.);vec2 i=floor(f/z);vec2 q=f-i*z;vec2 e=min(q,z-q);
+vec4 slabs(vec2 p){vec2 c=floor(p);vec2 f=p-c;float h=kh(vec3(c,7.));vec2 z=h<.5?vec2(1.):h<.7?vec2(.5,1.):h<.9?vec2(1.,.5):vec2(.5);vec2 i=floor(f/z);vec2 q=f-i*z;vec2 e=min(q,z-q);
 return vec4(min(e.x,e.y),kh(vec3(c*2.+i,5.)),e.x<e.y?vec2(q.x<z.x*.5?-1.:1.,0.):vec2(0.,q.y<z.y*.5?-1.:1.));}
 void pave(vec4 s,float k,vec2 g,vec2 gx,vec2 gy,vec3 col,vec3 joint,float wide){if(k<.004)return;float fw=length(gx)+length(gy);vec2 p=g+floor(s.y*64.)*vec2(.37,.61);
 vec4 a=textureGrad(surfA,vec3(p/2.,${LAYER.stone}.),gx/2.,gy/2.);vec4 b=textureGrad(surfB,vec3(p/2.,${LAYER.stone}.),gx/2.,gy/2.);
@@ -61,7 +61,7 @@ float cold=sst(66.,40.,length(g-vec2(-104.,-96.))+n3*3.);float hot=sst(64.,42.,l
 float damp=sst(.55,.12,w.y+n2*.16);
 float wob=(nc.r-.5)*.55+(n3-.5)*.2;
 // Paved places first: where they cover everything, the ground below is not computed at all.
-float flat1=step(2.6,w.y)*step(.8,up);float mk=(1.-sst(25.4,25.55,length(g-vec2(14.,38.))))*flat1;float hm=(1.-sst(-.12,.12,length(g-vec2(-72.,40.))-20.5+wob*.5))*flat1;float hp=(1.-sst(13.4,13.6,length(g-vec2(24.,-62.))+wob*.2))*sst(23.,23.8,w.y);
+float flat1=step(2.6,w.y)*step(.8,up);float mk=(1.-sst(25.4,25.55,length(g-vec2(14.,38.))))*flat1;vec2 hd=g-vec2(-72.,40.);float hr=length(hd);float hs=min(hr-8.6,max(min(min(abs(hd.x),abs(hd.y))-1.5,17.6-hr),hr-20.4));float hm=(1.-sst(-.1,.1,hs+wob*.3))*flat1;float hp=(1.-sst(13.4,13.6,length(g-vec2(24.,-62.))+wob*.2))*sst(23.,23.8,w.y);
 if(max(mk,max(hm,hp))<.999){
 ${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}
 float gr=sst(.8,1.75,w.y+n2*.8-.4)*(1.-dry*.93)*(1.-sst(.05,.6,cold))*(1.-sst(.05,.6,hot));
@@ -69,9 +69,9 @@ if(gr>.003){vec3 tn=grass/vec3(.135,.25,.055);mat2 r2=mat2(.8,.6,-.6,.8);float s
 ${lay('grass', 'gr', 'tn', 0.62)}
 if(sw>.01){vec3 c0=gC;vec3 s0=gS;float h0=gH;${lay('grass', 'gr', 'tn', 0.62, '(r2*g*.83+.37)', 'r2*gx*.83,r2*gy*.83', 'vec3(.8,0.,-.6)', 'vec3(.6,0.,.8)')}gC=mix(c0,gC,sw);gS=mix(s0,gS,sw);gH=mix(h0,gH,sw);}
 float bald=sst(.68,.9,na.b+n3*.12)*.62*gr;${lay('dirt', 'bald', 'vec3(.92)', 0.6)}}
-float sn=cold*sst(.3,1.1,w.y+n2*.5);${lay('snow', 'sn', 'vec3(.80,.85,.93)', 1.5)}
+float sn=cold*sst(.3,1.1,w.y+n2*.5);${lay('snow', 'sn', 'vec3(.68,.75,.86)', 1.7)}
 float as=hot*sst(.2,1.,w.y+n2*.4);${lay('ash', 'as', 'vec3(1.05,.92,.88)', 0.8)}
-float cl=sst(.87,.70,up+(n3-.5)*.1)*(1.-cold*.35)*step(.15,w.y+n2*.3);
+float cl=sst(.87,.70,up+(n3-.5)*.1)*(1.-cold*sst(.40,.58,na.g*.35+nb.r*.5+n3*.08+(up-.62)*1.1))*step(.15,w.y+n2*.3);
 if(cl>.003){vec2 an=abs(N0.xz);float zx=sst(-.12,.12,an.x-an.y);vec3 rk=mix(mix(vec3(.88,.86,.86),vec3(1.12,1.06,.98),n1),vec3(.42,.34,.34),hot);rk=mix(rk,rk*vec3(.62,.86,.5),sst(.45,.75,n1)*sst(.5,.85,up)*(1.-hot)*(1.-cold));
 vec2 pz=w.xy;vec2 px=w.zy;
 ${lay('rock', 'cl', 'rk', 0.95, 'pz', 'wx.xy,wy.xy', 'vec3(1.,0.,0.)', 'vec3(0.,1.,0.)')}
@@ -82,7 +82,13 @@ road*=sst(2.4,2.9,w.y);${lay('dirt', 'road', 'vec3(1.06,1.02,.98)', 0.75)}
 }
 if(mk>.004){vec2 d=g-vec2(14.,38.);vec4 s=rings(d);float k=floor(length(d)/1.15);vec3 col=vec3(.52,.455,.40);col=mix(col,vec3(.46,.25,.19),step(abs(k-21.),.1)+step(abs(k-7.),.1));col=mix(col,vec3(.25,.36,.37),step(abs(k-14.),.1)*step(.5,fract(s.y*7.))+step(abs(k-3.),.1));
 pave(s,mk,g,gx,gy,col,vec3(.13,.115,.095),.02);}
-if(hm>.004){vec4 s=slabs(g);float moss=sst(.52,.72,nb.b+.12*n3);pave(s,hm,g,gx,gy,mix(vec3(.50,.43,.34),vec3(.47,.385,.30),n1),mix(vec3(.17,.15,.10),vec3(.10,.17,.05),moss),.024);}
+if(hm>.004){float moss=sst(.45,.7,nb.b+.12*n3);vec3 col=mix(vec3(.55,.475,.38),vec3(.48,.40,.32),n1);vec4 s=slabs(g);
+// A round court with a bean laid in coloured stone, four paths and a ring walk.
+if(hr<8.6||hr>17.6){s=rings(hd);float k=floor(hr/1.15);col=mix(col,vec3(.44,.27,.20),step(abs(k-6.),.1)+step(abs(k-15.),.1));}
+if(hr<4.6){float eg=length(vec2(hd.y/(1.32-.2*hd.x),(hd.x+.05)/1.95))-1.;vec2 ey=vec2(abs(hd.y)-.42,hd.x-.62);float eye=length(ey/vec2(.17,.27))-1.;
+float ed=min(min(abs(hr-4.6),abs(hr-3.6)),min(abs(eg)*1.3,abs(eye)*.2));s=vec4(min(ed,hr>3.6?rings(hd).x:9.),.6+.4*step(0.,eg)*kh(vec3(floor(atan(hd.y,hd.x)*4.),1.,2.)),0.,0.);
+col=eye<0.?vec3(.09,.07,.07):eg<0.?vec3(.78,.50,.13):hr<3.6?vec3(.20,.36,.36):vec3(.60,.53,.43);}
+pave(s,hm,g,gx,gy,col,mix(vec3(.21,.18,.13),vec3(.15,.22,.08),moss),.018);}
 if(hp>.004)pave(rings(g-vec2(24.,-62.)),hp,g,gx,gy,vec3(.50,.46,.42),vec3(.13,.13,.11),.02);
 gC*=.88+.24*n4;gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp);
 gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));

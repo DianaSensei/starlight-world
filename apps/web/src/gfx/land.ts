@@ -9,9 +9,10 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { coldness, fireness, MAP, MAP_D, MAP_W, noise2, PADS, qYaw, SKY, Terrain, v3, type Vec } from '@starlight/sim';
+import { coldness, CRAGS, fireness, MAP, MAP_D, MAP_W, noise2, PADS, qYaw, qAxis, qMul, SKY, Terrain, v3, type Vec } from '@starlight/sim';
 import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
 import { Batch, type Model } from './kit';
+import type { Sight } from './sight';
 import type { SkyState } from './sky';
 
 /** Terrain skirt goes down to hide the end of the map under water. */
@@ -149,9 +150,17 @@ export class Sea {
   }
 }
 
+/** The four lawns of the home yard, between the paved court, the paths and the ring walk; the ground shader draws the same shape. */
+function yardLawn(x: number, z: number): boolean {
+  const dx = Math.abs(x + 72);
+  const dz = Math.abs(z - 40);
+  const r = Math.hypot(dx, dz);
+  return r > 9.1 && r < 17.2 && Math.min(dx, dz) > 2;
+}
+
 /** Open meadow: not a pad, a road or a building. */
 export const isFree = (avoid: (x: number, z: number) => boolean) => (x: number, z: number, m = 0): boolean =>
-  PADS.every((p) => Math.hypot(x - p.x, z - p.z) > p.r - (p.id === 'market' ? 0 : 2) + m) &&
+  (PADS.every((p) => Math.hypot(x - p.x, z - p.z) > p.r - (p.id === 'market' ? 0 : 2) + m) || (m === 0 && yardLawn(x, z))) &&
   !(Math.abs(x - 22 - 2 * Math.sin(z * 0.08)) < 2.8 + m && z > -62 && z < 15) &&
   !(Math.abs(z - 40) < 2.6 + m && x > -56 && x < -8) &&
   !avoid(x, z);
@@ -169,16 +178,19 @@ export class Plants {
   /** Low plants make room when something is built over them. */
   private readonly low: Sprig[] = [];
   private readonly lowBatches: Batch[];
+  private readonly all: Batch[] = [];
 
-  constructor(scene: Scene, t: Terrain, kit: Map<string, Model>, mat: Material, density: number, shadow: ShadowGenerator | null, free: (x: number, z: number, m?: number) => boolean) {
-    const make = (n: string, cast = false): Batch => {
+  constructor(scene: Scene, t: Terrain, kit: Map<string, Model>, mat: Material, density: number, shadow: ShadowGenerator | null, sight: Sight, free: (x: number, z: number, m?: number) => boolean) {
+    const make = (n: string, cast = false, far?: number): Batch => {
       const b = new Batch(scene, kit.get(n)!, mat, !cast);
       if (cast && shadow) shadow.addShadowCaster(b.mesh);
-      b.begin();
+      b.within(sight, cast && !!shadow, true, far).begin();
+      this.all.push(b);
       return b;
     };
-    const tall = { bush: make('p_bush', true), pine: make('p_pine', true), palm: make('p_palm', true), rock: make('p_rock', true), lily: make('p_lily') };
-    const low = { grass: make('p_grass'), flower: make('p_flower'), shroom: make('p_mushroom') };
+    const tall = { bush: make('p_bush', true), pine: make('p_pine', true), palm: make('p_palm', true), rock: make('p_rock', true), lily: make('p_lily'), moss: make('p_cliff', true), bare: make('p_cliff2', true), dark: make('p_cliffdark', true), snow: make('p_cliffsnow', true) };
+    for (const c of CRAGS) tall[c.kind].add(v3(c.x, c.y - 0.1 * c.s, c.z), qMul(qYaw(c.yaw), qAxis(v3(1, 0, 0), c.tilt)), c.s);
+    const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, 80), shroom: make('p_mushroom', false, 80) };
     this.lowBatches = Object.values(low);
     const sprig = (batch: Batch, at: Vec, yaw: number, size: number, paint = 0): void => void this.low.push({ batch, at, yaw, size, paint });
     let s = 7;
@@ -217,7 +229,7 @@ export class Plants {
         if (k < 0.62) sprig(low.grass, at, yaw, size * (1 + thick * 0.3));
         else if (k < 0.72 && thick > 0) sprig(low.flower, at, yaw, size, 1 + Math.floor(r() * 8));
         else if (k < 0.745 && free(x, z, 1)) tall.bush.add(at, q, size);
-        else if (k < 0.755) tall.rock.add(at, q, size * 0.8);
+        else if (k < 0.755 && free(x, z, 1)) tall.rock.add(at, q, size * 0.8);
         else if (k < 0.775 && thick < 0) sprig(low.shroom, at, yaw, size);
       }
     }
@@ -233,6 +245,11 @@ export class Plants {
     }
     for (const x of Object.values(tall)) x.end();
     this.clear(() => false);
+  }
+
+  /** Hands over what is in view now. */
+  sort(): void {
+    for (const b of this.all) b.sort();
   }
 
   /** Draws the low plants again, leaving out covered ground. */

@@ -3,6 +3,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PAINTS, type Quat, type Vec } from '@starlight/sim';
+import type { Sight } from './sight';
 
 interface Head {
   n: string;
@@ -19,6 +20,8 @@ export interface Model {
   surf: Float32Array;
   idx: Uint16Array;
   size: number;
+  /** Farthest point from the origin. */
+  reach?: number;
 }
 
 /** Reads the compact mesh file written by tools/art. */
@@ -39,16 +42,28 @@ export function readKit(buf: ArrayBuffer): Map<string, Model> {
     o += h.v * 4;
     o += (o - start) % 2;
     const pos = Float32Array.from(p, (x) => (x / 32767) * h.s);
+    let far = 0;
+    for (let i = 0; i < pos.length; i += 3) far = Math.max(far, pos[i] ** 2 + pos[i + 1] ** 2 + pos[i + 2] ** 2);
     const idx = new Uint16Array(buf.slice(o, o + h.i * 2));
     // Front faces run the other way round in a right-handed scene.
     for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
-    out.set(h.n, { name: h.n, pos, nor: Float32Array.from(n, (x) => x / 127), col: Float32Array.from(c, (x) => Math.pow(x / 255, 2.2)), surf: Float32Array.from(s, (x) => x / 255), idx, size: h.s });
+    out.set(h.n, { name: h.n, pos, nor: Float32Array.from(n, (x) => x / 127), col: Float32Array.from(c, (x) => Math.pow(x / 255, 2.2)), surf: Float32Array.from(s, (x) => x / 255), idx, size: h.s, reach: Math.sqrt(far) });
   }
   return out;
 }
 
 const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
 export const PAINT_RGB = PAINTS.map(hex);
+
+interface Held {
+  p: Vec;
+  q: Quat;
+  sx: number;
+  sy: number;
+  sz: number;
+  paint: number;
+  lit: number;
+}
 
 /** Many copies of one model drawn in a single call. Refilled each frame, or once for scenery. */
 export class Batch {
@@ -59,8 +74,17 @@ export class Batch {
   private n = 0;
   private cap = 16;
   private bound = 0;
+  private readonly reach: number;
+  private sight: Sight | null = null;
+  private cast = false;
+  private far = 1e9;
+  /** Scenery: all copies are remembered, and those in view are picked when the view changes. */
+  private held: Held[] | null = null;
+  private sorting = false;
+  private seen = -1;
 
   constructor(scene: Scene, model: Model, material: Material, shadows: boolean) {
+    this.reach = model.reach ?? 1;
     const m = (this.mesh = new Mesh(model.name, scene));
     const e = scene.getEngine();
     m.setVerticesData(VertexBuffer.PositionKind, model.pos);
@@ -75,8 +99,28 @@ export class Batch {
     m.doNotSyncBoundingInfo = true;
     m.setEnabled(false);
   }
+  /** Leaves out copies that `sight` does not see, or that are over `far` metres away. */
+  within(sight: Sight, cast: boolean, still = false, far = 1e9): this {
+    this.sight = sight;
+    this.cast = cast;
+    this.far = far;
+    if (still) this.held = [];
+    return this;
+  }
   begin(): void {
     this.n = 0;
+    if (this.held && !this.sorting) this.held.length = 0;
+  }
+  /** Picks the copies of scenery that are in view now. */
+  sort(): void {
+    const { held, sight } = this;
+    if (!held || !sight || this.seen === sight.turn) return;
+    this.seen = sight.turn;
+    this.sorting = true;
+    this.begin();
+    for (const h of held) this.add(h.p, h.q, h.sx, h.sy, h.sz, h.paint, h.lit);
+    this.end();
+    this.sorting = false;
   }
   get count(): number {
     return this.n;
@@ -94,6 +138,8 @@ export class Batch {
   }
   /** `lit` scales the glow, `heat` tints by load (0..1), `flash` whitens. */
   add(p: Vec, q: Quat, sx = 1, sy = sx, sz = sx, paint = 0, lit = 1, heat = 0, flash = 0): void {
+    if (this.held && !this.sorting) return void this.held.push({ p, q, sx, sy, sz, paint, lit });
+    if (this.sight && !this.sight.sees(p, this.reach * Math.max(sx, sy, sz), this.cast, this.far)) return;
     if (this.n >= this.cap) this.grow();
     const o = this.n * 16;
     const m = this.mat;
@@ -125,6 +171,7 @@ export class Batch {
     this.n++;
   }
   end(): void {
+    if (this.held && !this.sorting) return void (this.seen = -1);
     const m = this.mesh;
     m.setEnabled(this.n > 0);
     if (!this.n) return;

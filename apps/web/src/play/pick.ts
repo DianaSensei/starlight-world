@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, addScaled, BUILDINGS, CELL, DIRS, len, PEOPLE, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, addScaled, BUILDINGS, CELL, cragR, CRAGS, DIRS, len, PEOPLE, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 
 export type Hit =
   | { t: 'part'; d: number; at: Vec; con: ConView; part: Part; face: Dir }
@@ -126,6 +126,7 @@ export function taken(m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCo
     const sn = Math.sin(b.yaw);
     if (b.round ? beside(dx, dz) < b.half[0] : Math.abs(dx * cs - dz * sn) < b.half[0] + ROOM && Math.abs(dx * sn + dz * cs) < b.half[2] + ROOM) return 'Vướng công trình của phố';
   }
+  for (const c of CRAGS) if (Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z) < cragR(c) + ROOM) return 'Vướng tảng đá';
   for (const n of nodes) {
     const tall = n.mat === 'bamboo' || n.mat === 'wood' || n.mat === 'latex';
     const r = n.mat === 'bamboo' ? 0.35 : tall ? 0.4 : 0.7 * n.s;

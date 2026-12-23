@@ -48,6 +48,7 @@ export class WorldView {
   readonly nodeHit = new Map<number, number>();
   private readonly dyn: Batches;
   private readonly ghost: Batches;
+  private readonly still: Batches;
   private readonly town = new TownView();
   private readonly ambient: Ambient;
   private readonly flames = new FlameView();
@@ -63,13 +64,13 @@ export class WorldView {
     this.shoppers = new Shoppers(terrain);
     this.ambient = new Ambient(terrain);
     const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.endsWith('.spin');
-    const still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, (n) => n.startsWith('fx_'));
-    this.town.still(still);
-    this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, small);
+    this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_'));
+    this.town.still(this.still);
+    this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, false, small);
     const gm = kitMaterial(stage.scene, stage.air, null, 'ghost');
     gm.mat.alpha = 0.62;
     gm.set(1, 0);
-    this.ghost = new Batches(stage.scene, kit, gm.mat, null);
+    this.ghost = new Batches(stage.scene, kit, gm.mat, null, stage.sight);
     this.machines = new MachineView(terrain);
     this.nodes = resourceNodes(terrain);
     this.nodeById = new Map(this.nodes.map((n) => [n.id, n]));
@@ -80,6 +81,7 @@ export class WorldView {
     spots.length = 0;
     const hour = hourAt(m.shown);
     stage.sky.update(hour, time);
+    stage.look();
     stage.kit.set(stage.sky.state.glow, time);
     stage.land.set(time);
     dyn.begin();
@@ -104,6 +106,8 @@ export class WorldView {
     }
     const built = this.cover.update(m);
     if (built) this.plants.clear(this.cover.over);
+    this.plants.sort();
+    this.still.sort();
     this.lawn?.update(eye, time, built, this.cover.over);
     fx.step(dt, dyn);
     dyn.end();

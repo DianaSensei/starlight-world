@@ -120,7 +120,9 @@ export class Bot {
       if (low) {
         const still = Math.abs(v.y) < 0.12 && at.y - w.terrain.ground(at.x, at.y, at.z) < 2.6;
         low = still ? low + 1 : 1;
-        drive(this.me, { down: 1 });
+        // A careful pilot eases off close to the ground.
+        const near = at.y - w.terrain.ground(at.x, at.y, at.z) < 6;
+        drive(this.me, { down: near && v.y < -1.1 ? 0 : 1 });
         if (low > 50) {
           drive(this.me, {});
           return true;

@@ -130,6 +130,11 @@ export class World {
     phys.createCollider((round ? R.ColliderDesc.cylinder(half.y, half.x) : R.ColliderDesc.cuboid(half.x, half.y, half.z)).setTranslation(at.x, at.y, at.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setFriction(0.7));
   }
 
+  /** Adds a fixed boulder. */
+  addStone(at: Vec, r: number): void {
+    this.phys.createCollider(this.R.ColliderDesc.ball(r).setTranslation(at.x, at.y, at.z).setFriction(0.7));
+  }
+
   /** Frees the memory of the physics engine; the world is unusable afterwards. */
   dispose(): void {
     this.queue.free();

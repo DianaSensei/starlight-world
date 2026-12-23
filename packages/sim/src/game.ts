@@ -18,6 +18,7 @@ import type { Player } from './players';
 import { DAY_SECONDS, hourAt, MAP, sunlight } from './terrain';
 import { BUILDINGS, DEPOTS } from './town';
 import { wear } from './hats';
+import { CRAGS, cragAt, cragR } from './crags';
 import { stepRaces, type Best, type Run } from './races';
 import { stepStar, type Star } from './star';
 import { loadGame, saveGame, type SaveData } from './save';
@@ -134,6 +135,7 @@ export class Game {
   constructor(R: typeof RAPIER) {
     this.world = new World(R);
     for (const b of BUILDINGS) if (b.half) this.world.addStatic(v3(b.x, b.y + b.half[1], b.z), v3(b.half[0], b.half[1], b.half[2]), b.yaw, b.round);
+    for (const c of CRAGS) this.world.addStone(cragAt(c), cragR(c));
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
     this.world.onToss = (p, by, m) => record(this, p, by, m);
     this.fillOffers();

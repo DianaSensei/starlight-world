@@ -18,6 +18,7 @@ export * from './coat';
 export * from './friends';
 export * from './flames';
 export * from './races';
+export * from './crags';
 export * from './star';
 export * from './hats';
 export * from './trade';

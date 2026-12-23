@@ -148,6 +148,9 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Chơi một mình: `Host` chạy ngay trong trang. Chơi chung: `Host` chạy ở máy chủ, 20 ảnh chụp trạng thái mỗi giây, trình duyệt nội suy trễ 0,11 giây.
 - Mọi lệnh từ trình duyệt đi qua `parseClientMsg` và `parseCommand`; có kiểm thử bắn 40.000 lệnh ngẫu nhiên.
 - Mô hình dựng hoàn toàn bằng kịch bản Blender trong `tools/art`, không dùng `game_assets`, không tốn credit dịch vụ ngoài.
+- Trên các sườn dốc và mép biển có 230 tảng đá đặt theo luật (`crags.ts`): va chạm thật, tránh sân, đường, bến, mỏ, vòng đua. Đỉnh đá có rêu, tuyết hoặc bazan đen tuỳ đảo.
+- Sân Bến Xưởng là vườn: quảng trường tròn khảm hình đậu, bốn lối đi, bốn thảm cỏ. Cỏ tự nhường chỗ khi có người xây lên.
+- `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình.
 - 3D là bắt buộc. Máy không mở được WebGL2 thì game báo lý do, không có bản 2D thay thế.
 
 ## Cách kiểm thử

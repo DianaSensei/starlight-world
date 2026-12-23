@@ -210,7 +210,7 @@ export interface NodeSpec {
   count: number;
   spread: number;
 }
-const NODES: readonly NodeSpec[] = [
+export const NODES: readonly NodeSpec[] = [
   { mat: 'bamboo', x: -99, z: 52, count: 9, spread: 9 },
   { mat: 'wood', x: -92, z: 18, count: 8, spread: 10 },
   { mat: 'stone', x: -64, z: 73, count: 6, spread: 8 },
