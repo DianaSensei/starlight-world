@@ -2,7 +2,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
-import { CELL, coldness, fireness, MAP, MAP_D, MAP_W, noise2, qYaw, type Terrain, type Vec } from '@starlight/sim';
+import { BUILDINGS, CELL, coldness, fireness, MAP, MAP_D, MAP_W, noise2, qYaw, SKY, type Terrain, type Vec } from '@starlight/sim';
 import { Batch, type Model } from './kit';
 import { breathe, type Air } from './air';
 import type { Surfaces } from './bake';
@@ -79,6 +79,9 @@ function tuft(blades: number): Model {
   return { name: 'lawn', pos: Float32Array.from(pos), nor, col: new Float32Array(n * 3), surf: new Float32Array(n * 4), idx: Uint16Array.from(idx), size: TALL };
 }
 
+const POOLS = BUILDINGS.filter((b) => b.kind === 'pool');
+/** Whether grass grows here on the sky island: not in the springs, nor in the brooks that run from them over the edge. */
+const cloudLawn = (x: number, z: number): boolean => Math.hypot(x - SKY.x, z - SKY.z) < SKY.r - 0.9 && !POOLS.some((p) => Math.hypot(x - p.x, z - p.z) < 2.8 || (Math.abs(z - p.z) < 0.95 && Math.abs(x - SKY.x) > Math.abs(p.x - SKY.x)));
 const UNKNOWN = -999;
 const NONE = -998;
 
@@ -89,7 +92,7 @@ export class Lawn {
   private readonly w = Math.ceil(MAP_W / CELL);
   private readonly d = Math.ceil(MAP_D / CELL);
   private readonly ground: Float32Array;
-  private at = { x: 1e9, z: 1e9 };
+  private at = { x: 1e9, z: 1e9, up: false };
 
   constructor(scene: Scene, private readonly t: Terrain, private readonly range: number, private readonly every: number, air: Air, surf: Surfaces, private readonly free: (x: number, z: number) => boolean) {
     const m = new PBRMaterial('lawn', scene);
@@ -119,8 +122,10 @@ export class Lawn {
   update(eye: Vec, time: number, changed: boolean, covered: (x: number, z: number) => boolean): void {
     this.plugin.eye = eye;
     this.plugin.time = time;
-    if (!changed && Math.hypot(eye.x - this.at.x, eye.z - this.at.z) < 2) return;
-    this.at = { x: eye.x, z: eye.z };
+    // Whoever is up there sees the meadow of the sky island, not the one below it.
+    const up = eye.y > SKY.h - 4 && Math.hypot(eye.x - SKY.x, eye.z - SKY.z) < SKY.r + this.range;
+    if (!changed && up === this.at.up && Math.hypot(eye.x - this.at.x, eye.z - this.at.z) < 2) return;
+    this.at = { x: eye.x, z: eye.z, up };
     const b = this.batch;
     b.begin();
     const R = this.range + 2;
@@ -134,11 +139,11 @@ export class Lawn {
         const x = MAP.x0 + (i + 0.2 + 0.6 * (((h >>> 7) & 255) / 255)) * CELL;
         const z = MAP.z0 + (j + 0.2 + 0.6 * (((h >>> 15) & 255) / 255)) * CELL;
         if (Math.hypot(x - eye.x, z - eye.z) > R) continue;
-        const y = this.height(i, j);
+        const y = !up ? this.height(i, j) : cloudLawn(x, z) && this.free(x, z) ? SKY.h : NONE;
         if (y === NONE || covered(x, z)) continue;
         const s = 0.75 + 0.5 * noise2(x * 0.16, z * 0.16, 5) + 0.35 * (((h >>> 3) & 63) / 63);
         if (s < 0.45) continue;
-        b.add({ x, y: this.t.at(x, z) - 0.02, z }, qYaw(h % 7), 1.15, s, 1.15);
+        b.add({ x, y: (up ? y : this.t.at(x, z)) - 0.02, z }, qYaw(h % 7), 1.15, s, 1.15);
       }
     b.end();
   }

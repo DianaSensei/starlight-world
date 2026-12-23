@@ -142,7 +142,7 @@ export class Sky {
     amb.set(amb.r + (lum * 1.5 - amb.r) * warm, amb.g + (lum * 1.55 - amb.g) * warm, amb.b + (lum * 1.35 - amb.b) * warm);
     const up = w.cover * 0.2;
     this.hemi.groundColor.set(l.low[0] * (0.17 + up) + 0.012, l.low[1] * (0.17 + up) + 0.018, l.low[2] * (0.13 + up) + 0.02);
-    this.hemi.intensity = (0.55 * l.sky + night * 0.55) * (1 + 0.35 * gloom) + w.flash * 1.6;
+    this.hemi.intensity = (0.55 * l.sky + night * 0.55) * (1 + 0.35 * gloom) * (1 + 0.25 * eve) + w.flash * 1.6;
     const { air } = this;
     const put = (to: number[], c: RGB, w: number): void => void to.splice(0, 4, c[0], c[1], c[2], w);
     put(air.low, l.low, 0);

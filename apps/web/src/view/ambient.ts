@@ -123,10 +123,11 @@ export class Ambient {
         const [x, z] = [t.x + Math.cos(a) * r + fallen * away + sway, t.z + Math.sin(a) * r + fallen * away * 0.45];
         const low = lying || w.gale > 0.2 ? Math.max(0, this.t.at(x, z)) : t.y;
         const at = v3(x, low + (t.y + t.h - low) * (1 - fallen) + 0.02, z);
-        // The big evergreen in the market keeps its colour and only drops a leaf now and then.
-        const amber = t.r > 4 || rnd(id, 7) < fall / Math.max(0.01, fall + spring);
+        // The big evergreen in the market never flowers; in autumn it drops gold among the green.
+        const old = t.r > 4;
+        const amber = old || rnd(id, 7) < fall / Math.max(0.01, fall + spring);
         const s = Math.min(1, u * 12, (1 - u) * 9) * (amber ? 1.5 : 1.05) * clear(at, eye);
-        if (s > 0.02) (amber ? leaf : petal).add(at, lying ? qYaw(id) : qMul(qYaw(time * 0.9 + id), qMul(qAxis(X, time * 2.1 + id), qAxis(Z, time * 1.6))), s, s, s, t.r > 4 ? 4 : amber ? (summer > 0.5 ? 4 : AMBER[id % 4]) : t.paint);
+        if (s > 0.02) (amber ? leaf : petal).add(at, lying ? qYaw(id) : qMul(qYaw(time * 0.9 + id), qMul(qAxis(X, time * 2.1 + id), qAxis(Z, time * 1.6))), s, s, s, !amber ? t.paint : (old ? rnd(id, 8) > fall * 0.8 : summer > 0.5) ? 4 : AMBER[id % 4]);
       }
     }
     // Leaves that tumble along the ground with an autumn wind.
