@@ -107,7 +107,10 @@ surfaceAlbedo=mix(surfaceAlbedo,vec3(1.),max(vF.y,0.)*.5);
 // Trees and bushes that lose their leaves: each has its own gold, orange or red, some keep a little green; what is left in winter is brown.
 if(vF.z>1.5&&vF.z<2.5&&abs(vS.x-.82)<.006){float kt=fract(sin(dot(floor(vF.w*64.),12.9898))*43758.5453);float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));vec3 fall=kt<.4?mix(vec3(3.1,1.75,.2),vec3(3.2,1.25,.12),kt*2.5):kt<.75?mix(vec3(3.2,1.0,.14),vec3(2.7,.55,.13),(kt-.4)*2.8):vec3(2.0,1.5,.22);
 fall*=kg*(.8+.5*kn(vL*2.6+vF.w*9.));surfaceAlbedo=surfaceAlbedo*(airYear.x*vec3(1.12,1.1,.8)+airYear.y*vec3(.84,.96,.8))+airYear.z*mix(fall,surfaceAlbedo,.12)+airYear.w*kg*vec3(1.5,1.02,.62);}
-if(vF.z>3.5){float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));surfaceAlbedo=surfaceAlbedo*(airYear.x+.92*airYear.y)+airYear.z*mix(surfaceAlbedo,kg*vec3(1.75,1.15,.4),.75)+airYear.w*kg*vec3(1.4,1.15,.72);}`,
+if(vF.z>3.5&&vF.z<4.5){float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));surfaceAlbedo=surfaceAlbedo*(airYear.x+.92*airYear.y)+airYear.z*mix(surfaceAlbedo,kg*vec3(1.75,1.15,.4),.75)+airYear.w*kg*vec3(1.4,1.15,.72);}
+// The old tree is green all year; in autumn whole boughs of it turn gold and copper, the outer leaves first.
+if(vF.z>4.5&&abs(vS.x-.82)<.006){float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));float ka=kn(vL*.62+3.);float kb=kn(vL*4.3);float turn=smoothstep(.30,.62,ka*.72+kb*.2+.035*(length(vL.xz)-2.));vec3 gold=mix(vec3(3.0,1.75,.2),vec3(3.1,1.05,.13),smoothstep(.35,.75,kn(vL*.9+11.)+.25*(kb-.5)));
+surfaceAlbedo=surfaceAlbedo*(airYear.x*vec3(1.12,1.1,.8)+airYear.y+airYear.z+airYear.w*vec3(.92,.88,.9));surfaceAlbedo=mix(surfaceAlbedo,kg*gold*(.8+.4*kb),airYear.z*turn*.92);}`,
       ...(this.detail
         ? {
             CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
