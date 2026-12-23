@@ -15,18 +15,21 @@ interface Trip {
 }
 const trips = new WeakMap<Player, Trip>();
 
-/** Way to the sun over the ground, as the sky draws it. */
-const sunSide = (hour: number): { x: number; z: number } => {
-  const x = Math.cos(((hour - 5.6) / 12.85) * Math.PI);
+/** A rainbow stands 42 degrees around the point opposite the sun: with the sun higher than this none of it is above the horizon. */
+const HIGH = 0.64;
+/** Way to the sun over the ground and its height, as the sky draws it. */
+export const sunSide = (hour: number, winter: number): { x: number; z: number; up: number } => {
+  const a = ((hour - 5.6) / 12.85) * Math.PI;
+  const x = Math.cos(a);
   const l = Math.hypot(x, 0.42);
-  return { x: x / l, z: 0.42 / l };
+  return { x: x / l, z: 0.42 / l, up: Math.atan2(Math.sin(a) * 0.95 * (1 - 0.34 * winter), l) };
 };
 
 /** Things worth seeing and doing out there that no order asks for. Runs four times a second. */
 export function stepSights(g: Game, dt: number): void {
   const w = g.world;
   const hour = hourAt(w.time);
-  const sun = hour > 6 && hour < 18.2 && w.sky.bow > 0.5 ? sunSide(hour) : undefined;
+  const sun = hour > 6 && hour < 18.2 && w.sky.bow > 0.5 ? sunSide(hour, w.sky.season[3]) : undefined;
   if ((g.stats.toss ?? 0) >= 8) g.discover('toss');
   for (const p of w.players.values()) {
     const at = p.body.translation();
@@ -35,7 +38,8 @@ export function stepSights(g: Game, dt: number): void {
     let t = trips.get(p);
     if (!t) trips.set(p, (t = { low: 0, air: 0, sea: 0 }));
     if (over && p.grounded && at.y > SKY.h - 2) g.discover('isle');
-    if (p.roll && p.grounded && Math.hypot(v.x, v.y, v.z) > 18.2) g.discover('speed');
+    // A ball at that speed hops from bump to bump; whoever only falls has been in the air for longer.
+    if (p.roll && p.air < 0.35 && Math.hypot(v.x, v.y, v.z) > 18.2) g.discover('speed');
     if (!p.glide) t.from = undefined;
     else {
       if (!t.from) [t.from, t.low] = [v3(at.x, at.y, at.z), at.y];
@@ -45,7 +49,7 @@ export function stepSights(g: Game, dt: number): void {
     }
     // With the sun behind, and the eyes not on the ground.
     const { yaw, pitch } = p.input;
-    if (sun && at.y > 0 && pitch > -0.3 && Math.sin(yaw) * sun.x + Math.cos(yaw) * sun.z < -0.8) g.discover('bow');
+    if (sun && sun.up < HIGH && at.y > 0 && pitch > -0.3 && Math.sin(yaw) * sun.x + Math.cos(yaw) * sun.z < -0.8) g.discover('bow');
     const m = p.seat && w.machines.get(p.seat.c);
     const fast = m && !m.anchored ? Math.hypot(v.x, v.y, v.z) : 0;
     const bed = w.terrain.at(at.x, at.z);
