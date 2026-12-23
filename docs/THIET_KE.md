@@ -207,6 +207,8 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Hoa mọc thành từng vạt cùng màu, mép vạt có bụi cây và đá. Hoa xa quá 11 m và bụi cây xa quá 24 m dùng mô hình nhẹ.
 - `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình. Mỗi tầng bóng chỉ vẽ những vật có bóng rơi vào tầng đó.
 - Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.
+- Nước quanh người chơi là **mô phỏng sóng thật** (`gfx/ripple.ts`): lưới 256×256 ô, mỗi ô 17 cm, giải phương trình sóng 60 lần mỗi giây trên card đồ hoạ. Vật nào cắt mặt nước (đậu, thú, hàng, thuyền, trụ) thì chiếm chỗ và đẩy nước đi, nên vòng sóng, sóng mũi, vệt rẽ và bọt tự sinh ra; sóng đi chậm ở chỗ nông và tắt ở bờ. Nước lặng 14 giây thì ngừng tính.
+- Vùng tối ở góc khuất (SSAO) chỉ tính cho phần nổi trên mặt biển, để đáy biển không hắt vệt đen lên mặt nước.
 - 3D là bắt buộc. Máy không mở được WebGL2 thì game báo lý do, không có bản 2D thay thế.
 - Bánh xe nhẹ dưới khung nặng làm bộ giải vật lý rung và trượt bánh, nên một phần khối lượng khung được tính vào bánh; tổng khối lượng không đổi (`machine.ts`). Xe kẹp trước chỉ chạy 2,7 m/s, giờ gần 7 m/s.
 

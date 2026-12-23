@@ -470,7 +470,7 @@ export class App {
     const wiring = hands.tool.t === 'wire' || (hands.tool.t === 'part' && selfWired(hands.tool.kind));
     const wires = wiring ? hands.nearestMachine(8, (c) => hands.tool.t === 'wire' || !c.anchored) ?? undefined : undefined;
     view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wireFrom?.part, hideMe: this.mode === 'play' && eye.inside && !this.ending });
-    this.sea.update(stage.sky.state, stage.camera.position, this.time, view.nearLights(eye.pos));
+    this.sea.update(stage.sky.state, stage.camera.position, this.time, dt, view.nearLights(eye.pos));
     const t = m.town;
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, hands.tip?.keys ?? [], !!ride);
     if (this.mode === 'play' && t) {

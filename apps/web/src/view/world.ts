@@ -5,6 +5,7 @@ import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
 import type { Lawn } from '../gfx/lawn';
 import type { LampSpot } from '../gfx/air';
+import type { Ripples } from '../gfx/ripple';
 import type { Stage } from '../gfx/stage';
 import { Veils } from '../gfx/veil';
 import type { Landing } from '../play/carry';
@@ -83,7 +84,7 @@ export class WorldView {
   private steam = 0;
   readonly shoppers: Shoppers;
 
-  constructor(private readonly stage: Stage, kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null) {
+  constructor(private readonly stage: Stage, kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
     this.cover = new Cover(terrain);
     this.shoppers = new Shoppers(terrain);
     this.ambient = new Ambient(terrain);
@@ -96,7 +97,7 @@ export class WorldView {
     gm.mat.alpha = 0.62;
     gm.set(1, 0);
     this.ghost = new Batches(stage.scene, kit, gm.mat, null, stage.sight);
-    this.machines = new MachineView(terrain);
+    this.machines = new MachineView(terrain, wake);
     this.nodes = resourceNodes(terrain);
     this.nodeById = new Map(this.nodes.map((n) => [n.id, n]));
   }
@@ -113,10 +114,11 @@ export class WorldView {
     stage.look();
     stage.kit.set(stage.sky.state.glow, time);
     stage.land.set(time);
+    this.wake?.begin(eye);
     dyn.begin();
     this.ghost.begin();
     this.machines.draw(m, dyn, fx, dt, time, spots);
-    this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, spots, (p) => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30));
+    this.town.draw(dyn, m.town?.done ?? [], dt, time, stage.sky.state.night, eye, spots, this.wake, (p) => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30));
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     drawColumn(dyn, eye, time);
@@ -202,6 +204,8 @@ export class WorldView {
     this.critters.keep((id) => m.items.has(id));
     for (const i of m.items.values()) {
       if (i.boxed) continue;
+      const { r } = cargoDef(i.kind as CargoKind);
+      if (!held.has(i.id)) this.wake?.box(i.track.p, i.track.q, r, r, r);
       if (i.kind === 'star') {
         this.star.draw(this.dyn, this.fx, i, held.has(i.id), eye, dt, time, this.spots);
         continue;
@@ -249,6 +253,7 @@ export class WorldView {
       this.breath(p, dt);
       w.kite = p.glide ? Math.min(1, w.kite + dt * 4.5) : Math.max(0, w.kite - dt * 7);
       w.ball = p.roll ? w.ball + (w.speed * dt) / 0.4 : 0;
+      if (!p.seated) this.wake?.box(p.track.p, QID, 0.22, 0.5, 0.22, p.swim ? Math.min(0.5, w.speed * 0.13) : 0);
       if (p.glide || p.roll) trail(this.fx, p.track.p, v3(dt > 0 ? d.x / dt : 0, w.vy, dt > 0 ? d.z / dt : 0), p.roll, p.grounded, p.color, dt);
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you && hideMe) continue;

@@ -7,17 +7,18 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import type { Scene } from '@babylonjs/core/scene';
 import { MAP, MAP_D, MAP_W, type Terrain } from '@starlight/sim';
 import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
+import { RIP, Ripples } from './ripple';
 import type { SkyState } from './sky';
 
 const LAMPS = 8;
 /** Each wave: direction, waves per metre (radians) and height. Most run with the wind, some across it. */
 const WAVES = Array.from({ length: 17 }, (_, i) => {
   const a = 0.7 + 1.9 * Math.sin(i * 12.9898);
-  return [Math.sin(a), Math.cos(a), 0.42 * 1.36 ** i, 0.715 ** i];
+  return [Math.sin(a), Math.cos(a), 0.42 * 1.36 ** i, 0.7 ** i];
 });
 const table = WAVES.map((w) => `vec4(${w.map((v) => v.toFixed(5)).join()})`).join();
 Effect.ShadersStore.pdSeaVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 viewProjection;uniform vec3 eye;varying vec3 vW;void main(){vec3 w=position;w.xz+=floor(eye.xz/8.)*8.;vW=w;gl_Position=viewProjection*vec4(w,1.);}';
-Effect.ShadersStore.pdSeaFragmentShader = `precision highp float;varying vec3 vW;uniform sampler2D bed;uniform vec3 eye;uniform vec4 p;uniform vec4 area;uniform vec4 lamps[${LAMPS}];uniform sampler2D lampMap;${AIR_ALL}
+Effect.ShadersStore.pdSeaFragmentShader = `precision highp float;varying vec3 vW;uniform sampler2D bed;uniform vec3 eye;uniform vec4 p;uniform vec4 area;uniform vec4 lamps[${LAMPS}];uniform sampler2D lampMap;uniform sampler2D rip;uniform vec4 ripAt;${AIR_ALL}
 float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 q){vec2 i=floor(q);vec2 f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float bedAt(vec2 u){return texture2D(bed,u).r*10.-8.;}
@@ -26,31 +27,39 @@ const vec4 WAVE[${WAVES.length}]=vec4[${WAVES.length}](${table});
 vec2 waves(vec2 q,float foot){vec2 g=vec2(0.);float s=p.x*.95;
 for(int i=0;i<${WAVES.length};i++){vec4 a=WAVE[i];float m=a.z*foot;if(m>3.)break;float x=dot(a.xy,q)*a.z+s+float(i)*1.7;vec2 e=a.xy*(exp(sin(x)-1.)*cos(x)*a.w);g+=e*(a.z/(1.+m*m));q-=e*.34;s*=1.13;}
 return g;}
-// Lace: the thin walls between bubbles of foam.
-float lace(vec2 q){vec2 i=floor(q);vec2 f=fract(q);float a=9.;float b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y));vec2 c=o+.5+.38*sin(p.x*.7+6.28*vec2(h2(i+o),h2(i+o+7.3)))-f;float d=dot(c,c);if(d<a){b=a;a=d;}else b=min(b,d);}return sqrt(b)-sqrt(a);}
+// How far it is to the middle of the nearest bubble.
+float holes(vec2 q){vec2 i=floor(q);vec2 f=fract(q);float a=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y));vec2 c=o+.5+.4*sin(p.x*.5+6.28*vec2(h2(i+o),h2(i+o+7.3)))-f;a=min(a,dot(c,c));}return sqrt(a);}
 void main(){vec3 sunDir=airDir.xyz;float shade=airCloud(vW.xz);vec3 sunCol=airSun.rgb*p.z*(1.-.7*shade);vec3 v=eye-vW;float dist=length(v);v/=dist;
-float up=abs(v.y);float foot=dist*.0016/sqrt(max(up,.02));float gust=.55+.75*n2(vW.xz*.021+p.x*.018);vec2 sl=waves(vW.xz,foot)*.105*gust;vec3 n=normalize(vec3(-sl.x,1.,-sl.y));
+float up=abs(v.y);float foot=dist*.0016/sqrt(max(up,.02));float gust=.55+.75*n2(vW.xz*.021+p.x*.018);vec2 sl=waves(vW.xz,foot)*.105*gust;
+// What things in the water do to it.
+vec2 ru=(vW.xz-ripAt.xy)*ripAt.z;vec4 wake=vec4(0.);float brim=min(min(ru.x,ru.y),min(1.-ru.x,1.-ru.y));if(ripAt.w>0.&&brim>.01){float e=ripAt.w;wake=texture2D(rip,ru)*smoothstep(.01,.17,brim);
+sl+=vec2(texture2D(rip,ru+vec2(e,0.)).x-texture2D(rip,ru-vec2(e,0.)).x,texture2D(rip,ru+vec2(0.,e)).x-texture2D(rip,ru-vec2(0.,e)).x)*${(0.5 / RIP).toFixed(4)}/(1.+foot*foot*60.);}
+vec3 n=normalize(vec3(-sl.x,1.,-sl.y));
 if(eye.y<0.){vec3 d=-v;vec3 o=refract(d,-n,1.33);vec3 c=airSea(d)*1.25;if(dot(o,o)>.01){float win=smoothstep(.0,.3,o.y);c=mix(c,airSky(o)*.95+sunCol*pow(max(dot(o,sunDir),0.),70.)*1.6,win);}
 vec4 hz=airHaze(vW,eye);gl_FragColor=vec4(mix(c,hz.rgb,hz.a),1.);return;}
-vec2 uv=(vW.xz-area.xy)/area.zw;float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);float depth=max(0.,-mix(-12.,bedAt(uv),inside));
+vec2 uv=(vW.xz-area.xy)/area.zw;vec2 rim=smoothstep(vec2(0.),vec2(.03),min(uv,1.-uv));float inside=rim.x*rim.y;float depth=max(0.,-mix(-12.,bedAt(uv),inside));
 float day=1.-p.y;vec3 light=airMid.rgb*.9+airTop.rgb*.7+vec3(.012,.016,.02)+sunCol*.42*day;light*=1.-.2*shade;
 // Light loses red first, then green, on its way down to the bed and back to the eye.
 float path=depth/sqrt(1.-(1.-up*up)*.565);vec3 tr=exp(-path*vec3(.95,.26,.2));
 // The bed that shines through lies on the straight line of sight, which is longer.
-float see=dot(exp(-depth/max(up,.04)*vec3(.95,.26,.2)),vec3(.34,.33,.33));
+float see=dot(exp(-depth/max(up,.04)*vec3(.95,.26,.2)),vec3(.34,.33,.33))*smoothstep(7.9,5.,depth);
 vec3 deep=mix(vec3(.022,.26,.27),vec3(.006,.075,.155),1.-exp(-depth*.3));vec3 body=(deep*(1.-tr)+vec3(.5,.45,.34)*.5*tr)*light;
 body*=1.+clamp(dot(sl,sunDir.xz+vec2(.3,.2))*2.6,-.35,.6);
 body+=body*texture2D(lampMap,uv).rgb*inside*.4;
 float lost=1.-1./(1.+foot*foot*30.);float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.)*mix(1.,.72,lost);vec3 r=reflect(-v,n);r.y=abs(r.y)+.02*lost;
 vec3 c=mix(body,airSky(r),fr);
 float g=max(dot(normalize(r),sunDir),0.);c+=sunCol*(pow(g,mix(900.,150.,lost))*mix(16.,4.,lost)+pow(g,48.)*.22)*mix(1.,.55,p.y);
-for(int i=0;i<${LAMPS};i++){vec4 l=lamps[i];if(l.w<=0.)continue;vec3 t=l.xyz-vW;float d=length(t);t/=d;vec3 rr=normalize(vec3(r.x,r.y*.55,r.z));float k=max(dot(rr,normalize(vec3(t.x,t.y*.55,t.z))),0.);c+=vec3(1.,.55,.2)*l.w*(pow(k,170.)*2.2+pow(k,24.)*.1+.07/(1.+d*d*.06));}
-float foam=0.;if(inside>.5&&depth<3.){vec2 px=vec2(1.2)/area.zw;vec2 sg=vec2(bedAt(uv+vec2(px.x,0.))-bedAt(uv-vec2(px.x,0.)),bedAt(uv+vec2(0.,px.y))-bedAt(uv-vec2(0.,px.y)))/2.4;float shore=depth/max(length(sg),.1);
-if(shore<4.5){float wob=n2(vW.xz*.55);float rag=n2(vW.xz*4.3+p.x*.15);vec2 lq=vW.xz*3.1+vec2(wob,rag)*.7;float la=min(lace(lq),lace(lq*1.9+3.7)*1.35);float wide=.05+foot*2.;
-// Waves run in, each with a crisp front and torn lace behind it.
-float ph=fract((shore+p.x*.42+wob*1.7)/2.4);float near=smoothstep(4.2,1.,shore);float front=smoothstep(wide,0.,abs(ph-.09)-.03*rag*near)*smoothstep(.18,.5,rag+near*.3);float tail=smoothstep(.75,.1,ph)*step(.09,ph);float lines=(1.-smoothstep(.02,.02+wide*1.6,la))*smoothstep(.25,.6,rag*.6+tail*.6);
-foam=max(front*near*.9,lines*tail*near*.75);foam=max(foam,smoothstep(.05,-.03,shore-.17-.16*rag-.07*sin(p.x*.9+wob*9.)));foam=max(foam,(1.-smoothstep(.02,.02+wide*2.,la))*smoothstep(1.1,.3,shore)*.8);}}
-c=mix(c,vec3(.93,.96,.97)*(light*.92+.03),foam*.86);
+for(int i=0;i<${LAMPS};i++){vec4 l=lamps[i];if(l.w<=0.)continue;vec3 t=l.xyz-vW;float d=length(t);t/=d;vec3 rr=normalize(vec3(r.x,r.y*.55,r.z));float k=max(dot(rr,normalize(vec3(t.x,t.y*.55,t.z))),0.);c+=vec3(1.,.55,.2)*l.w*(pow(k,170.)*2.2+pow(k,24.)*.1+.07/(1.+d*d*.06))/(1.+d*d*.003);}
+float foam=0.;float froth=wake.z;float rag=n2(vW.xz*3.1+7.);float wob=n2(vW.xz*.55);if(inside>.5&&depth<3.){vec2 px=vec2(1.2)/area.zw;vec2 sg=vec2(bedAt(uv+vec2(px.x,0.))-bedAt(uv-vec2(px.x,0.)),bedAt(uv+vec2(0.,px.y))-bedAt(uv-vec2(0.,px.y)))/2.4;float shore=depth/max(length(sg),.1);
+if(shore<4.5){float grit=n2(vW.xz*4.3+p.x*.15);float wide=.05+foot*2.;
+// Waves run in, each with a crisp front and froth that thins out behind it.
+float ph=fract((shore+p.x*.42+wob*1.7)/2.4);float near=smoothstep(4.2,1.,shore)*smoothstep(2.4,.9,depth);float front=smoothstep(wide,0.,abs(ph-.09)-.03*grit*near)*smoothstep(.18,.5,grit+near*.3);
+foam=max(front*near*.9,smoothstep(.05,-.03,shore-.17-.16*grit-.07*sin(p.x*.9+wob*9.)));froth=max(froth,max(smoothstep(.8,.1,ph)*step(.09,ph)*near*.62,smoothstep(1.2,.2,shore)*smoothstep(2.4,.9,depth)*.8));}}
+// Froth: dense where it is fresh, then round holes open in it until only threads and dots are left.
+vec3 white=vec3(.93,.96,.97);if(froth>.03){vec2 lq=vW.xz*2.7+sl*.9+vec2(n2(vW.xz*1.3),rag)*.8;float big=holes(lq);float fine=holes(lq*2.7+3.7);float thick=froth*(.5+.85*rag);
+foam=max(foam,smoothstep(.8-thick*.72,.95-thick*.72+foot*3.,max(big,fine*.9))*smoothstep(.04,.4,froth)*mix(.72+.28*fine,.9,lost));white*=.86+.2*mix(fine,.5,lost);
+c+=vec3(.05,.2,.2)*light*min(froth,1.)*(1.-foam);}
+c=mix(c,white*(light*.92+.03),foam*.88);
 float alpha=max(max(1.-see,fr),foam);
 vec4 hz=airHaze(vW,eye);float f=max(hz.a,smoothstep(260.,800.,dist));c=mix(c,hz.rgb,f);alpha=mix(alpha,1.,f);
 gl_FragColor=vec4(c,alpha);}`;
@@ -58,6 +67,8 @@ gl_FragColor=vec4(c,alpha);}`;
 /** The sea: peaked waves, colour from how far light travels in it, foam along every shore, and the view from below. */
 export class Sea {
   private readonly mat: ShaderMaterial;
+  /** Rings, wakes and foam around things in the water. */
+  readonly wake: Ripples | null;
   constructor(scene: Scene, t: Terrain, private readonly air: Air) {
     const m = CreateGround('sea', { width: 1700, height: 1700, subdivisions: 1 }, scene);
     m.isPickable = false;
@@ -66,18 +77,24 @@ export class Sea {
     for (let i = 0; i < bed.length; i++) bed[i] = Math.max(0, Math.min(255, ((t.heights[i] + 8) / 10) * 255));
     const tex = new RawTexture(bed, t.w, t.d, Constants.TEXTUREFORMAT_R, scene, false, false, Constants.TEXTURE_BILINEAR_SAMPLINGMODE);
     tex.wrapU = tex.wrapV = 0;
-    this.mat = new ShaderMaterial('sea', scene, 'pdSea', { attributes: ['position'], uniforms: ['viewProjection', 'eye', 'p', 'area', 'lamps', ...AIR_UNIFORMS], samplers: ['bed', 'lampMap'], needAlphaBlending: true });
+    this.mat = new ShaderMaterial('sea', scene, 'pdSea', { attributes: ['position'], uniforms: ['viewProjection', 'eye', 'p', 'area', 'lamps', 'ripAt', ...AIR_UNIFORMS], samplers: ['bed', 'lampMap', 'rip'], needAlphaBlending: true });
     this.mat.backFaceCulling = false;
     this.mat.setTexture('bed', tex);
     if (air.lamps) this.mat.setTexture('lampMap', air.lamps.map);
     this.mat.setVector4('area', { x: MAP.x0, y: MAP.z0, z: MAP_W, w: MAP_D } as never);
     m.material = this.mat;
+    this.wake = Ripples.make(scene, tex);
+    this.mat.setTexture('rip', this.wake?.map ?? tex);
   }
-  update(s: SkyState, eye: Vector3, time: number, lamps: readonly { x: number; y: number; z: number; k: number }[]): void {
+  update(s: SkyState, eye: Vector3, time: number, dt: number, lamps: readonly { x: number; y: number; z: number; k: number }[]): void {
     const m = this.mat;
     m.setVector3('eye', eye);
     bindAir(m, this.air);
     m.setVector4('p', { x: time, y: s.night, z: s.power * 0.4, w: 0 } as never);
+    const { wake } = this;
+    wake?.run(dt);
+    if (wake) m.setTexture('rip', wake.map);
+    m.setVector4('ripAt', { x: wake?.area[0] ?? 0, y: wake?.area[1] ?? 0, z: wake?.area[2] ?? 0, w: wake?.awake ? wake.area[3] : 0 } as never);
     const a: number[] = [];
     for (let i = 0; i < LAMPS; i++) {
       const l = lamps[i];
