@@ -6,6 +6,8 @@ export * from './construct';
 export * from './structure';
 export * from './bed';
 export * from './row';
+export * from './workshop';
+export * from './forecast';
 export * from './terrain';
 export * from './cargo';
 export * from './machine';

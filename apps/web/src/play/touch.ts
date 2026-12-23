@@ -2,7 +2,7 @@ import { el, fill, show } from '../ui/dom';
 import type { Keys } from './keys';
 
 /** Keys shown in tips, and the key they stand for. */
-const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Z: 'KeyZ', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
+const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
 const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Dây'], ['Escape', 'Dừng']];
 /** A quick tap still holds the key this long, ms, so the game sees it. */
 const TAP = 90;

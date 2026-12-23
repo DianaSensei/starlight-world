@@ -10,7 +10,8 @@ const across = [77, 78, 79, 80, 81, 82, 83, 84];
 test.concurrent.each([
   { name: 'no pier', piers: [], holds: false },
   { name: 'one pier in the middle', piers: [[-61, 80]], holds: true },
-  { name: 'a wall of piers off the middle', piers: across.map((z) => [-58, z]), holds: false },
+  // The forecast is a little stricter than a cart on its way: two cells further in it would warn, and the bridge just hold.
+  { name: 'a wall of piers off the middle', piers: across.map((z) => [-57, z]), holds: false },
   { name: 'two rows of three', piers: [-64, -58].flatMap((x) => [78, 80, 83].map((z) => [x, z])), holds: true },
 ])('a loaded cart on a bridge with $name', async ({ piers, holds }) => {
   const b = await Bot.at('cart');

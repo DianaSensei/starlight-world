@@ -85,6 +85,15 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .gauge { position: absolute; left: 18px; bottom: 18px; width: 236px; background: var(--glass); border-radius: var(--r); padding: 10px 13px 12px; display: grid; gap: 5px; }
 .gauge .line { display: flex; justify-content: space-between; font-size: 13.5px; }
 .gauge .big { font-size: 28px; font-weight: 700; line-height: 1; }
+.check { position: absolute; left: 18px; bottom: 18px; width: 268px; background: var(--glass); border-radius: var(--r); padding: 9px 13px 11px; display: grid; gap: 3px; font-size: 13.5px; animation: rise .22s ease-out; }
+.check .line { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 1px; }
+.check > :not(.line) { padding-left: 15px; position: relative; text-wrap: pretty; }
+.check > :not(.line)::before { content: ''; position: absolute; left: 1px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: #cfd3f4; opacity: .55; }
+.check .no { font-weight: 600; color: #ffd27a; }
+.check .no::before { background: #ffb13d; opacity: 1; }
+.check .can { color: #cfd3f4; }
+.check .yes { font-weight: 700; color: #8ff0c4; }
+.check .yes::before { background: var(--jade); opacity: 1; }
 .meter { height: 7px; border-radius: 9px; background: rgb(10 11 32 / .6); overflow: hidden; }
 .meter i { display: block; height: 100%; width: 100%; transform-origin: 0 0; background: var(--jade); border-radius: 9px; }
 .meter i.low { background: var(--red); }
@@ -271,6 +280,10 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .pill.xu { font-size: 15px; }
 .touch .pill > .soft, .touch .dial { display: none; }
 .touch .gauge { left: auto; right: max(10px, env(safe-area-inset-right)); bottom: auto; top: 68px; width: 200px; padding: 5px 11px 7px; }
+.touch .check { left: max(10px, env(safe-area-inset-left)); bottom: auto; top: 118px; width: 210px; padding: 5px 11px 7px; font-size: 12px; }
+.touch .check .line { font-size: 13px; }
+.touch .check > :not(.line)::before { top: 5px; }
+.touch .check .can, .touch .desk { display: none; }
 .touch .gauge .big { font-size: 22px; }
 .touch .gauge .line { font-size: 12px; }
 .touch .gauge > :last-child { display: none; }

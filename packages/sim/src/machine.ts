@@ -111,6 +111,12 @@ export class Machine {
   private readonly controls = new Map<number, Controls>();
   /** Steering angle wanted by each driven wheel, radians. */
   private readonly aim = new Map<number, number>();
+  /**
+   * Light wheels under a heavy frame chatter and lose their grip in the solver, so on a vehicle some of the weight of the frame
+   * is counted with its wheels. The whole weighs the same, and the wheels are as easy to spin as before.
+   */
+  private readonly wheelKg: number = 0;
+  private readonly lighter: number = 1;
   seatForward: Vec = v3(0, 0, 1);
 
   constructor(
@@ -125,11 +131,19 @@ export class Machine {
       this.byId.set(p.id, p);
       (groups.get(p.g) ?? groups.set(p.g, []).get(p.g)!).push(p);
     }
+    const wheels = con.parts.filter((p) => isWheel(p.kind));
+    if (wheels.length && wheels.length < con.parts.length && !this.anchored) {
+      const kg = (l: readonly Part[]): number => l.reduce((n, p) => n + partDef(p.kind).kg, 0);
+      const [all, own] = [kg(con.parts), kg(wheels)];
+      this.wheelKg = Math.max(own / wheels.length, all / (8 + wheels.length));
+      this.lighter = (all - this.wheelKg * wheels.length) / (all - own);
+    }
     for (const [g, parts] of groups) {
       const still = !con.live || parts.some((p) => p.kind === 'foundation');
       const pose: Pose = (con.live && con.poses?.[g]) || { p: con.pos, q: con.rot };
       const desc = still ? R.RigidBodyDesc.fixed() : R.RigidBodyDesc.dynamic().setLinearDamping(0.03).setAngularDamping(isWheel(parts[0].kind) ? 0.1 : 0.25);
       if (!still) desc.setCcdEnabled(parts.length < 3);
+      if (!still && this.wheelKg) desc.setAdditionalSolverIterations(4);
       const body = world.createRigidBody(desc.setTranslation(pose.p.x, pose.p.y, pose.p.z).setRotation(pose.q));
       let m = 0;
       for (const p of parts) {
@@ -179,13 +193,18 @@ export class Machine {
     desc
       .setTranslation(c.x, c.y, c.z)
       .setRotation(localRot(p))
-      .setMass(d.kg)
+      .setMass(isWheel(p.kind) && this.wheelKg ? this.wheelKg : d.kg * this.lighter)
       .setFriction(skin.friction)
       .setFrictionCombineRule(skin.rule)
       .setRestitution(d.bounce ?? 0.02)
       .setCollisionGroups(GROUPS.solid)
       .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
       .setContactForceEventThreshold(8);
+    if (isWheel(p.kind) && this.wheelKg) {
+      const [m, r, h] = [this.wheelKg, WHEEL_RADIUS, WHEEL_HALF_WIDTH * 2];
+      const side = (m * (3 * r * r + h * h)) / 12;
+      desc.setMassProperties(m, v3(), { x: side, y: (d.kg * r * r) / 2, z: side }, { x: 0, y: 0, z: 0, w: 1 });
+    }
     if (d.bounce) desc.setRestitutionCombineRule(R.CoefficientCombineRule.Max);
     return desc;
   }

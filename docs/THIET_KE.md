@@ -93,6 +93,15 @@ Sức chịu được tính trước khi đặt, bằng đúng luật làm gãy 
 - "Xe thồ đầy hàng qua được": lăn thử bốn bánh, mỗi bánh 83 kg, dọc theo mặt cầu ở ba làn. Tải quá 1,00 lần sức chịu thì cầu rụng. Đã so với 17 cây cầu có xe thật chạy qua, dự báo đúng cả 17; bốn cây trong số đó là test (`bridge.test.ts`).
 - Cầu còn yếu thì có ô xanh và mũi tên chỉ chỗ cần chống: chỗ xa mọi trụ nhất. Cầu qua kênh rộng 4 m chỉ cần một trụ đúng chỗ đó.
 
+### Ráp máy
+
+Một chiếc xe chạy được cần sáu lần bấm: kéo sàn, hai cặp bánh, ghế lái, pin, thả ra. Phần phải nghĩ là hình dáng, sức kéo và trọng tâm, không phải đi dây.
+
+- **Đặt cả hai bên** (`workshop.ts`): bánh, quạt, phao, tên lửa gắn một bên thì bên kia có luôn; kéo cả dãy cũng vậy. Bánh thì soi theo trục, thứ khác soi qua giữa máy. Y bật tắt cho từng loại, Z gỡ cả cặp.
+- **Tự nối dây**: máy có đúng một ghế lái (hoặc lái tự động) thì bánh mô-tơ, quạt, chân vịt, bản lề, mâm xoay, pít-tông mới gắn tự có dây. Ghế gắn sau cùng thì tự nối tới những món chưa có dây. Dây đã gỡ thì không tự mọc lại. Cảm biến và cổng logic vẫn do người chơi nối.
+- Ghế lái tự quay theo hướng bánh lăn; R để xoay.
+- **Thẻ Khám máy** (`forecast.ts`) tính từ linh kiện, trước khi thả máy: thiếu ghế, thiếu điện, ghế quay ngang, nặng lệch sẽ đổ, khung lê đất, thiếu con quay; leo dốc bao nhiêu độ, chở thêm bao nhiêu ký lên Đồi Gió, trên nước, trên không, pin đủ mấy phút. Kiểm thử so với máy chạy thật: dốc nghiêng, đường lên Đồi Gió, bè chở gạch, máy bay treo gạch.
+
 Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâm xoay lái bằng A, D hay W, S thì quay chậm và có phanh (hợp với cẩu); nối công tắc hoặc Space thì quay hết tốc độ. Bản lề gập 90° rồi dừng gấp nên làm được máy ném: thứ nằm trong muỗng, kể cả đậu, bay đi theo quán tính.
 
 ## Phản hồi khi chơi
@@ -171,6 +180,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 | --- | --- |
 | Phao | chiếm 120 lít mỗi khối, nâng 118 kg |
 | Bánh mô-tơ | 750 W, 170 N·m |
+| Đường lên Đồi Gió | chỗ dốc nhất 25° |
 | Quạt đẩy | 125 N, 1.500 W mỗi quạt |
 | Pin lithium | 500 Wh mỗi khối, xả tối đa 3.000 W |
 | Tua-bin gió | công suất theo luỹ thừa ba của tốc độ gió |
@@ -198,6 +208,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình. Mỗi tầng bóng chỉ vẽ những vật có bóng rơi vào tầng đó.
 - Mặt biển (`gfx/sea.ts`): 17 lớp sóng nhọn đỉnh, màu nước theo quãng đường ánh sáng đi trong nước, bọt chạy vào mọi bờ, nhìn từ dưới lên có khúc xạ và phản xạ toàn phần.
 - 3D là bắt buộc. Máy không mở được WebGL2 thì game báo lý do, không có bản 2D thay thế.
+- Bánh xe nhẹ dưới khung nặng làm bộ giải vật lý rung và trượt bánh, nên một phần khối lượng khung được tính vào bánh; tổng khối lượng không đổi (`machine.ts`). Xe kẹp trước chỉ chạy 2,7 m/s, giờ gần 7 m/s.
 
 ## Cách kiểm thử
 

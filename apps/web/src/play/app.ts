@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, rotate, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, MATS, partDef, PARTS, PEOPLE, sells, SKY, ZONES, clamp, coldness, fireness, hourAt, isMachine, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
 import { el, fill } from '../ui/dom';
@@ -317,6 +317,11 @@ export class App {
         if (s) this.hud.note({ kind: 'info', text: s });
         return;
       }
+      case 'KeyY': {
+        const s = h.pair();
+        if (s) this.hud.note({ kind: 'info', text: s });
+        return;
+      }
       case 'KeyX': return h.setTool(h.tool.t === 'wire' ? { t: 'none' } : { t: 'wire' });
       case 'KeyM':
         if (h.tip?.short) this.cmd({ c: 'shop', goods: h.tip.short });
@@ -462,7 +467,8 @@ export class App {
       hands.frame = hands.pull = hands.spot = null;
       hands.winding = false;
     }
-    const wires = hands.tool.t === 'wire' ? hands.nearestMachine(8, () => true) ?? undefined : undefined;
+    const wiring = hands.tool.t === 'wire' || (hands.tool.t === 'part' && selfWired(hands.tool.kind));
+    const wires = wiring ? hands.nearestMachine(8, (c) => hands.tool.t === 'wire' || !c.anchored) ?? undefined : undefined;
     view.frame(m, dt, this.time, eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, target: !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wireFrom?.part, hideMe: this.mode === 'play' && eye.inside && !this.ending });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, view.nearLights(eye.pos));
     const t = m.town;
@@ -470,12 +476,22 @@ export class App {
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach());
+      hud.check.frame(playing && !ride ? this.bench() : null);
       hud.frame(m, stage.camera, me, playing ? hands.tip : null, !!hands.action || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, playing, dt);
     }
     this.dress(p?.hat);
     this.hear(me, ride, dt);
     this.celebrate(dt);
     this.festival(dt);
+  }
+
+  /** The vehicle somebody works on or looks at. */
+  private bench(): ConView | null {
+    const { hands } = this;
+    const free = (c: ConView): boolean => !c.anchored && isMachine(c.parts);
+    if (hands.tool.t === 'part' || hands.tool.t === 'wire') return hands.nearestMachine(5, (c) => free(c) && !c.live);
+    const c = hands.tool.t === 'none' ? hands.target()?.con : undefined;
+    return c && free(c) ? c : null;
   }
 
   private sendInput(playing: boolean): void {
@@ -642,8 +658,9 @@ export class App {
     if (t.done.includes('first') && !t.done.includes('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
     if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
     if (has('cart') && !this.drove) {
-      const built = [...this.mirror.cons.values()].some((c) => c.parts.some((p) => p.kind === 'seat'));
-      if (!built) return ['Bấm ', ['B'], ' lấy bản vẽ Xe thồ. Thiếu gì thì bấm ', ['M'], ' mua đủ một lần.'];
+      const cars = [...this.mirror.cons.values()].filter((c) => !c.anchored && isMachine(c.parts));
+      if (!cars.length) return ['Tự ráp xe: kéo một sàn gỗ, gắn bánh mô-tơ, ghế lái, pin. Hoặc bấm ', ['B'], ' lấy bản vẽ Xe thồ. Thiếu gì thì bấm ', ['M'], ' mua đủ.'];
+      if (cars.every((c) => !c.live)) return ['Thẻ Khám máy cho biết xe còn thiếu gì. Đủ rồi thì bấm ', ['F'], ' thả cho chạy.'];
       return ['Xếp thùng lên xe rồi tới ghế lái bấm ', ['E'], '. Xe rộng 3,5 m, cầu hẹp hơn thì kéo thêm sàn bên cạnh.'];
     }
     return null;
