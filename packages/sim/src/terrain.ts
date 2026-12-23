@@ -86,6 +86,9 @@ function harbourHeight(h: number, x: number, z: number): number {
   return h;
 }
 
+/** Middle of the road from the market up Wind hill: it winds, and comes straight through the market gate. */
+export const roadX = (z: number): number => 22 + 2 * Math.sin(z * 0.08) * smoothstep(13, -3, z);
+
 /** Exact ground height; the grid in `Terrain` samples this. */
 export function rawHeight(x: number, z: number): number {
   let h = SEA_FLOOR + 2 * noise2(x * 0.03, z * 0.03, 5);
@@ -106,7 +109,7 @@ export function rawHeight(x: number, z: number): number {
   const sd = Math.hypot(x + 122, z + 112);
   h += 20 * smoothstep(24, 2, sd) + 9 * smoothstep(14, 1, Math.hypot(x + 128, z + 84));
   // Land bridge between the market and the hill.
-  const road = smoothstep(9, 4, Math.abs(x - 22 - 2 * Math.sin(z * 0.08)));
+  const road = smoothstep(9, 4, Math.abs(x - roadX(z)));
   if (road > 0 && z < 14 && z > -62) {
     const target = lerp(3, 24, clamp((-2 - z) / 46, 0, 1));
     h = lerp(h, target, road);

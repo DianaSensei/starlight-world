@@ -6,6 +6,7 @@ import { forecast, HILL } from './forecast';
 import { Game } from './game';
 import { CELL } from './grid';
 import { buildPreset, PRESETS, type PresetId } from './presets';
+import { roadX } from './terrain';
 import { drive, drop, find, makeWorld, pilot, run } from './testkit';
 import { headway } from './workshop';
 
@@ -75,8 +76,7 @@ test.concurrent.each([[0.9, true], [1.35, false]] as const)('the road up to ƒê·ª
   const con = make(Math.round((forecast(make(0))!.carry * share) / 40));
   // The road runs north, towards -Z.
   con.rot = { x: 0, y: 1, z: 0, w: 0 };
-  const road = (z: number): number => 22 + 2 * Math.sin(z * 0.08);
-  const c = drop(g.world, con, Math.round(road(14) / CELL) + 1, Math.ceil(g.world.terrain.ground(road(14), 99, 14) / CELL) + 1, 31);
+  const c = drop(g.world, con, Math.round(roadX(14) / CELL) + 1, Math.ceil(g.world.terrain.ground(roadX(14), 99, 14) / CELL) + 1, 31);
   const p = pilot(g.world, c);
   const seat = find(c, 'seat');
   let y = 0;
@@ -85,7 +85,7 @@ test.concurrent.each([[0.9, true], [1.35, false]] as const)('the road up to ƒê·ª
     const at = m.posOf(seat);
     y = at.y;
     const d = m.dirOf(seat, { x: 0, y: 0, z: 1 });
-    const e = Math.atan2(road(at.z - 5) - at.x, -5) - Math.atan2(d.x, d.z);
+    const e = Math.atan2(roadX(at.z - 5) - at.x, -5) - Math.atan2(d.x, d.z);
     drive(p, { fwd: 1, turn: Math.max(-1, Math.min(1, -1.5 * Math.atan2(Math.sin(e), Math.cos(e)))) });
     g.tick();
   }

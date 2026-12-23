@@ -1,6 +1,6 @@
 import type { Game } from './game';
 import { v3, type Vec } from './math';
-import { rawHeight, SKY } from './terrain';
+import { rawHeight, roadX, SKY } from './terrain';
 
 /** Little lights the storm blew off the great lantern. Saves keep them by number, so new ones go at the end. */
 const list: Vec[] = [];
@@ -35,7 +35,7 @@ at(14, 21, 38);
 at(17, 25, 40);
 at(20, 29, 42);
 // The hill road, laid out for a roll.
-for (const z of [-41, -34, -27, -20, -13, -6]) over(22 + 2 * Math.sin(z * 0.08), z, 0.6);
+for (const z of [-41, -34, -27, -20, -13, -6]) over(roadX(z), z, 0.6);
 // Off the hill on a lantern: towards the market, and towards the fire.
 trail(v3(16, 22.5, -42), v3(8, 10, 8), 6);
 trail(v3(44, 23, -62), v3(84, 13, -58), 5);

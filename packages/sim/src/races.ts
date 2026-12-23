@@ -1,7 +1,7 @@
 import type { Game } from './game';
 import { dist, v3, type Vec } from './math';
 import type { Player } from './players';
-import { rawHeight, SKY } from './terrain';
+import { rawHeight, roadX, SKY } from './terrain';
 
 /** A row of rings to pass in order, by any means: rolling, gliding, wheels, a boat, or thrown by a friend. */
 export interface Race {
@@ -16,7 +16,7 @@ export interface Race {
   times: readonly [number, number, number];
 }
 const over = (x: number, z: number, dy: number): Vec => v3(x, Math.max(0, rawHeight(x, z)) + dy, z);
-const road = (z: number): Vec => over(22 + 2 * Math.sin(z * 0.08), z, 1.3);
+const road = (z: number): Vec => over(roadX(z), z, 1.3);
 
 export const RACES: readonly Race[] = [
   { id: 'slope', name: 'Lăn Đồi Gió', text: 'Từ đỉnh đồi lăn theo đường đất xuống tận cổng chợ.', r: 2.4, times: [5, 7.5, 14], rings: [road(-48), road(-38), road(-28), road(-18), road(-8), over(22, 4, 1.3), over(22, 13, 1.5)] },

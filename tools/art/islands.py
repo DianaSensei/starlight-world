@@ -227,25 +227,7 @@ def t_parasol(s):
     """Shade on the beach: a striped parasol, a mat, a coconut with a straw."""
     s.cyl((0, 1.15, 0), .032, 2.35, 'woodpaint', 'y', 12, .005)
     s.lathe((0, 0, 0), [(.26, -.03), (.2, .07), (.08, .13), (0, .14)], 'sand', 18)
-    n = 10
-    prof = ((.02, 2.37), (.45, 2.29), (.85, 2.13), (1.18, 1.9), (1.2, 1.78))
-    cards = []
-    for i in range(n):
-        c = 'cloth' if i % 2 else 'white'
-        a0, a1 = i / n * TAU, (i + 1) / n * TAU
-        for k, ((r0, y0), (r1, y1)) in enumerate(zip(prof, prof[1:])):
-            c1 = c if k < 3 else ('white' if i % 2 else 'cloth')
-            for j in range(3):
-                b0, b1 = a0 + (a1 - a0) * j / 3, a0 + (a1 - a0) * (j + 1) / 3
-                # The cloth hangs a little between its ribs.
-                d0, d1 = [(.03 * math.sin(PI * q / 3) * (k > 0)) for q in (j, j + 1)]
-                p = lambda r, y, b, d: Vector((math.cos(b) * r, y - d, math.sin(b) * r))  # noqa: E731
-                quad = [p(r0, y0, b0, d0 * (k > 1)), p(r1, y1, b0, d0), p(r1, y1, b1, d1), p(r0, y0, b1, d1 * (k > 1))]
-                cards.append((quad, c1))
-                cards.append(([Vector((v.x * .985, v.y - .012, v.z * .985)) for v in reversed(quad)], c1))
-        s.rod((0, 1.8, 0), (math.cos(a0) * .85, 2.1, math.sin(a0) * .85), .008, 'iron', 5)
-    s._cards(cards, lambda v: Vector((v.x * .75, .85, v.z * .75)))
-    s.ball((0, 2.42, 0), .05, 'brass', seg=12)
+    s.shade(((.02, 2.37), (.45, 2.29), (.85, 2.13), (1.18, 1.9), (1.2, 1.78)), 10, 1.8)
     for i in range(9):
         s.box((.95, .02, -.75 + i * .19), (.95, .025, .185), 'cloth' if i % 2 else 'cream', .006)
     s.cyl((.95, .09, -.72), .1, .8, 'cloth', 'x', 14, .03)
