@@ -169,6 +169,7 @@ Hình xem trước tô đỏ đúng ô đang vướng và nói vướng gì. Mâ
 - Mỗi món giao xong có vòng sáng nở ra và hàng xóm nhảy mừng. Món cuối của đơn bắn ra đồng Xu bay về phía bạn, số Xu trên màn hình chạy tăng dần.
 - Đơn chính xong thì đèn lồng của góc đảo đó bật lần lượt từ gần ra xa, mỗi đèn một tiếng chuông.
 - Nhạc tự sinh, mỗi đảo một nhịp và một thứ nhạc cụ, luôn trong giọng La trưởng (hoặc Fa thăng thứ cùng nốt) nên mọi tiếng leng keng của trò chơi hợp với nhạc. Ban ngày có chim, ban đêm có dế, gần biển có hải âu, Đảo Lửa có tiếng ầm.
+- Thác của Đảo Mây ầm ở chỗ nước chạm biển và rì rào dọc đường rơi. Trên thuyền nghe nước vỗ mạn, thuyền càng nhanh càng rõ. Buồm no gió thì ù, buồm ngược gió thì phần phật, nên nghe cũng biết phải đổi hướng.
 - Âm thanh nghiêng về tai bên nào gần nguồn hơn.
 
 ## Đồ ăn, thức uống và thân nhiệt
