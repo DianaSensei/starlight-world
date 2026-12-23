@@ -62,8 +62,9 @@ export interface Player {
   /** Rope in its hands, 0 for none, and the pull on either side of them, N. */
   rope: number;
   tug?: [number, number];
-  /** How far the hands are raised with it, m. */
+  /** How far the hands are raised with it, m, and how fast it runs out through them, m/s; below zero it comes in. */
   up: number;
+  flow: number;
   /** Since when it slides down a rope. */
   slid?: number;
   /** Pull of a rope that is tied to this bean, N; it fades within a moment. */
@@ -123,7 +124,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, up: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -215,7 +216,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const slick = ground?.skin === 'soap' || ground?.skin === 'ice';
   // Glued feet hold on to anything; others slip when a rope pulls harder than a bean can.
   const taut = !!p.rope || p.leash > TAUT;
-  const firm = taut && !stuck ? pullOff(p) : 60;
+  const firm = taut && !stuck ? pullOff(p, ((v.x - base.x) * dir.x + (v.z - base.z) * dir.z) / RUN) : 60;
   const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : firm) : p.swim ? 14 : p.flown ? 2 : 16;
   const dv = sub(want, v3(v.x, 0, v.z));
   const step = grip * dt;

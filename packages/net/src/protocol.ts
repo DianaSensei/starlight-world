@@ -1,7 +1,7 @@
 import { parseCommand } from './command';
 import type { Cargo, Command, Construct, Controls, End, FxId, Note, PlayerInput, Run, TownState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 19;
+export const PROTOCOL = 20;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
@@ -17,6 +17,8 @@ export interface RopeRow {
   len: number;
   a?: End;
   b?: End;
+  /** Pulleys it runs through from its first end on: machine, part, and how far along it, m. */
+  via?: [c: number, id: number, s: number][];
   /** Who holds it, and how far along from its first end, m. */
   hands: [who: number, s: number][];
   /** Who still pays it out. */

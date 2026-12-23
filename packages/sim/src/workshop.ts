@@ -68,7 +68,7 @@ export function twin<T extends Cell & { kind: PartKind; dir: Dir; yaw: number; o
 
 /** Whether a driver's keys move a part without anybody laying a wire. In a building only cranes are driven. */
 function obeys(k: PartKind, driver: PartKind, free: boolean): boolean {
-  if (isJoint(k)) return driver === 'seat';
+  if (isJoint(k) || k === 'winch') return driver === 'seat';
   return free && (k === 'motor' || isRigging(k) || (isThruster(k) && (driver === 'seat' || k !== 'rocket')));
 }
 

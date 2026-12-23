@@ -1,4 +1,5 @@
 import { CELL, isWheel, partRot, qAxis, qMul, rotate, v3, type Blueprint, type PartKind, type Quat, type Vec } from '@starlight/sim';
+import { idle } from '../view/gear';
 import { PAINT_RGB, type Model } from './kit';
 
 /** Size of a picture on screen, px. It is painted at twice that. */
@@ -13,10 +14,10 @@ const X = v3(1, 0, 0);
 /** Moving pieces that are models of their own: name, place on the part and turn. */
 const PIECES: Partial<Record<PartKind, [model: string, at: Vec, turn?: Quat]>> = {
   belt: ['belt.top', v3()], fan: ['fan.spin', v3()], prop: ['prop.spin', v3()], drill: ['drill.spin', v3()], gyro: ['gyro.spin', v3(0, 0.01, 0)],
-  sail: ['sail.cloth', v3(0, 0.64, 0)], rudder: ['rudder.blade', v3()], turbine: ['turbine.spin', v3(0, 0.22, 0.16)], lever: ['lever.arm', v3(0, -0.11, 0), qAxis(X, -0.6)],
+  sail: ['sail.cloth', v3(0, 0.64, 0)], rudder: ['rudder.blade', v3()], turbine: ['turbine.spin', v3(0, 0.22, 0.16)], lever: ['lever.arm', v3(0, -0.11, 0), qAxis(X, -0.6)], winch: ['winch.drum', v3()],
 };
 /** How much light a part takes from what is behind it. */
-const THIN = new Set<PartKind>(['bamboo', 'lamp', 'seat', 'fan', 'prop', 'clamp', 'eye', 'lever', 'glass', 'turbine', 'wedge', 'sail', 'rudder']);
+const THIN = new Set<PartKind>(['bamboo', 'lamp', 'seat', 'fan', 'prop', 'clamp', 'eye', 'lever', 'glass', 'turbine', 'wedge', 'sail', 'rudder', 'pulley']);
 
 const VERT = `#version 300 es
 layout(location=0) in vec3 at;layout(location=1) in vec3 nor;layout(location=2) in vec3 col;layout(location=3) in vec4 surf;layout(location=4) in vec2 seen;layout(location=5) in vec3 own;
@@ -151,6 +152,7 @@ export class Portraits {
       add(p.kind, v3());
       const piece = PIECES[p.kind];
       if (piece) add(...piece);
+      if (p.kind === 'pulley') for (const name of ['pulley.block', 'pulley.wheel']) add(name, idle(q).p, idle(q).q);
     }
     const ground = 1600;
     const v = new Float32Array((list.reduce((n, x) => n + x.m.pos.length / 3, 0) + ground) * WIDE);

@@ -11,10 +11,12 @@ export interface PutOptions {
   on?: Part;
 }
 
+/** Numbers for parts drawn in code. They start far above those a world gives out, so that no two parts in one world ever share one. */
+let next = 1e6;
+
 /** Writes constructs in code: used by blueprints, town machines and tests. */
 export class Builder {
   readonly con: Construct;
-  private next = 1;
   constructor(pos: Vec = v3()) {
     this.con = newConstruct(0, 0, pos);
   }
@@ -36,7 +38,7 @@ export class Builder {
       } else on = near.find((p) => p.kind !== 'hinge' && p.kind !== 'rotor' && p.kind !== 'piston') ?? near[0];
       if (!on) throw new Error(`nothing to hold ${kind} at ${x},${y},${z}`);
     }
-    const r = addPart(this.con, { kind, x, y, z, dir: o.dir ?? 2, yaw: o.yaw ?? 0, paint: o.paint ?? defaultPaint(kind), on: on?.id }, this.next++);
+    const r = addPart(this.con, { kind, x, y, z, dir: o.dir ?? 2, yaw: o.yaw ?? 0, paint: o.paint ?? defaultPaint(kind), on: on?.id }, next++);
     if (typeof r === 'string') throw new Error(`${kind} at ${x},${y},${z}: ${r}`);
     if (o.cfg !== undefined) r.cfg = o.cfg;
     return r;

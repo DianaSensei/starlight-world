@@ -71,11 +71,22 @@ Một món đồ, nhiều việc: buộc, kéo, dắt, treo, đu, trượt, th�
 - **Vớt hòm chìm ở bờ dựng đứng**: một bạn lặn xuống buộc rồi ném đầu dây lên, một bạn kéo hòm tới mặt nước, bạn kia leo dây lên, cả hai kéo qua thành kênh. Kịch bản này chạy bằng phím thật trong `rope.test.ts` và trên trình duyệt.
 - **Đường truyền và lưu**: chỉ gửi khi có gì đổi (ai nắm, dài bao nhiêu, sức căng theo nấc 5 kg), còn hình sợi dây mỗi máy tự tính. Lưu phố thì còn lại những dây buộc giữa máy móc và chỗ chắc.
 
+### Ròng rọc và tời
+
+Luật ở `packages/sim/src/tackle.ts`, luồn dây ở `roping.ts`, bánh xe và trống quay ở `view/gear.ts`. Không có công thức "nhẹ đi mấy lần" nào trong mã: mọi thứ dưới đây tự ra từ việc sợi dây chạy trơn qua bánh xe mà tổng chiều dài không đổi.
+
+- **Luồn dây**: đang cầm đầu dây thì bấm chuột trái vào ròng rọc, một sợi chạy qua được 8 cái. Ròng rọc treo trên cao đổi hướng kéo: kéo xuống thì hàng đi lên, và dùng được cả sức nặng của mình.
+- **Nhẹ một nửa**: gắn ròng rọc lên chính món hàng, một đầu dây buộc chỗ chắc ở trên. Hai nhánh dây cùng đỡ nên chỉ kéo nửa sức, đổi lại phải thu gấp đôi dây.
+- **Đối trọng**: hàng nặng hơn mình ở đầu kia mà mình nhảy lên thì được kéo lên theo. Bám đất thì chân ghì được chừng 42 kg.
+- **Cáp treo**: dây căng giữa hai chỗ chắc chạy qua ròng rọc dưới sàn thì cả cái sàn trượt dọc theo dây.
+- **Tời** 800 W, kéo tối đa 1.500 N, tức treo thẳng được chừng 150 kg. Nối dây tín hiệu với ghế lái thì Space cuốn, C nhả; công tắc, hẹn giờ hay mắt thần cũng điều khiển được. Không có tín hiệu hoặc hết điện thì phanh giữ nguyên, hàng không rơi.
+- **Không giật**: dây bắt đầu và ngừng chạy từ từ ở mọi chỗ (tay kéo, tay nhả, tời), hàng lên tới sát ròng rọc thì dừng chứ không đập vào.
+
 ## Sổ khám phá
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **47 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **50 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
@@ -140,10 +151,10 @@ Gà, vịt, heo là hàng hoá có ý muốn riêng (`critters.ts`): ôm, ném, 
 
 ## Linh kiện
 
-58 món, chia sáu nhóm:
+60 món, chia sáu nhóm:
 
 - **Khung**: móng đá, khung tre, khối gỗ, khung sắt, gạch, kính, dốc gỗ, phao, khối băng.
-- **Chuyển động**: bánh xe, bánh mô-tơ, bản lề, mâm xoay, pít-tông, quạt đẩy, chân vịt, buồm, bánh lái, bóng heli, bóng hydro, tên lửa soda, băng chuyền, tay kẹp.
+- **Chuyển động**: bánh xe, bánh mô-tơ, bản lề, mâm xoay, pít-tông, quạt đẩy, chân vịt, buồm, bánh lái, bóng heli, bóng hydro, tên lửa soda, băng chuyền, tay kẹp, ròng rọc, tời.
 - **Năng lượng**: pin lithium, pin muối, pin mặt trời, tua-bin gió, máy phát than, trạm sạc.
 - **Điện tử, tình báo**: ghế lái, lái tự động, cờ hiệu, con quay, công tắc, bàn cân, mắt thần, mắt sáng, đo độ cao, nhiệt kế, cổng VÀ, HOẶC, KHÔNG, hẹn giờ, nhịp, bộ nhớ, bộ đàm.
 - **Tủ, bếp, chế biến**: thùng giữ nhiệt, bếp nấu, bếp điện, máy lạnh, lò phản ứng, đầu khoan, bàn, quầy hàng.
@@ -360,6 +371,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 | Quạt đẩy | 125 N, 1.500 W mỗi quạt |
 | Buồm | 4,3 m², chừng 120 N khi gió 5 m/s thổi thẳng vào |
 | Thuyền buồm | khoảng 3,5 m/s ngoài khơi |
+| Tời | 800 W, kéo tối đa 1.500 N |
 | Pin lithium | 500 Wh mỗi khối, xả tối đa 3.000 W |
 | Tua-bin gió | công suất theo luỹ thừa ba của tốc độ gió |
 | Quá trình chậm (nhiệt, sạc) | chạy nhanh gấp 60 lần |

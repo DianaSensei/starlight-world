@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, ZONES, clamp, coldness, fireness, hourAt, isMachine, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, ZONES, clamp, coldness, fireness, hourAt, isCritter, isMachine, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -390,7 +390,7 @@ export class App {
       case 'KeyG': {
         if (h.cord('g')) return;
         const it = h.hit?.t === 'item' ? this.mirror.items.get(h.hit.id) : undefined;
-        if (h.pet() && h.tool.t === 'none') return this.cmd({ c: 'feed', item: h.pet()!.id, mat: 'rice' });
+        if (it && isCritter(it.kind) && h.tool.t === 'none') return this.cmd({ c: 'feed', item: it.id, mat: 'rice' });
         if (it?.load && h.tool.t === 'none') return this.cmd({ c: 'unpack', item: it.id });
         const t = h.target();
         const d = t && partDef(t.part.kind).cfg;

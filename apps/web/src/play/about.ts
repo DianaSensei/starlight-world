@@ -35,7 +35,10 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
     keys.push(['E', 'Xem quầy']);
   }
   else if ((p.kind === 'rocket' || p.kind === 'firework') && p.used) use('Nạp lại');
-  else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
+  else if (p.kind === 'pulley' || p.kind === 'winch') {
+    const roped = [...m.ropes.values()].some((r) => r.via?.some(([, id]) => id === p.id) || [r.a, r.b].some((e) => e?.k === 'part' && e.id === p.id));
+    if (!roped) lines.push(p.kind === 'pulley' ? 'Lấy dây thừng (U) buộc vào hàng, rồi bấm vào đây để luồn dây qua' : 'Lấy dây thừng (U) buộc vào đây, đầu kia buộc vào hàng');
+  } else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
   // Any other part of a vehicle leads to its seat, which is often boxed in by batteries and fans.
   if (!cmd && p.kind !== 'furnace' && p.kind !== 'stove' && p.kind !== 'stall' && !c.anchored) {
     const seat = c.parts.find((q) => q.kind === 'seat');

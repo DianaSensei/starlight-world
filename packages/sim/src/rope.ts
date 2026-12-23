@@ -1,11 +1,12 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { givesWay } from './afloat';
 import { sizeOf } from './cargo';
 import { pass } from './brace';
 import { over, wayLong } from './edge';
 import { liftLimit } from './food';
 import { add, addScaled, clamp, dist, dot, len, qConj, rotate, scale, sub, v3, type Vec } from './math';
+import { isGear } from './parts';
 import { PLAYER_KG, PLAYER_STAND, type Player } from './players';
+import { ease, meets, winds, yields, type Via } from './tackle';
 import type { World } from './world';
 
 /** What one end of a rope is tied to. Offsets are in the frame of the body they are on. */
@@ -21,9 +22,13 @@ export interface Rope {
   /** Length, metres, and the length it is being pulled in or let out to. */
   len: number;
   goal: number;
+  /** How fast it gets shorter, m/s: by a winch at either end, and by itself. */
+  flow?: { a: number; b: number; all: number };
   /** Ends that hang loose are left out. */
   a?: End;
   b?: End;
+  /** Pulleys it runs through, from the first end on. */
+  via?: Via[];
   /** Beans who hold on, and how far along the rope from its first end, metres. */
   hands: Map<number, number>;
   /** Bean who still pays it out on the way to the place for the other end. */
@@ -84,6 +89,9 @@ interface Node {
   /** Part that carries it, by collider, and its machine. */
   handle?: number;
   con?: number;
+  /** A pulley, and a place in the middle of a machine, which its own blocks do not keep the rope from. */
+  via?: Via;
+  gear?: boolean;
   /** How deep goods, or a bean that hangs, reach down, m above the sea. */
   low?: number;
 }
@@ -95,7 +103,7 @@ interface Run {
   crew: boolean;
   /** Which way each node has to move to make the piece longer. */
   g: Vec[];
-  /** How easily the ends give way to it, how far it is stretched, and what it has pulled so far in this step. */
+  /** How easily the places it pulls on give way to it, how far it is stretched, and what it has pulled so far in this step. */
   inv: number;
   over: number;
   sum: number;
@@ -106,8 +114,21 @@ interface Run {
   most: number;
 }
 
+type Place = Pick<Node, 'p' | 'body' | 'bean' | 'handle' | 'con' | 'gear' | 'low'>;
+/** A part by its number. Pieces that broke off, or were joined to something else, keep the numbers of their parts. */
+export function onPart(w: World, e: { c: number; id: number }, off?: Vec): Place | undefined {
+  let m = w.machines.get(e.c);
+  if (!m?.byId.has(e.id)) {
+    m = [...w.machines.values()].find((x) => x.byId.has(e.id));
+    if (!m) return undefined;
+    e.c = m.con.id;
+  }
+  const part = m.byId.get(e.id)!;
+  const body = m.bodyOf(part);
+  return { p: off ? add(m.posOf(part), rotate(body.rotation(), off)) : m.posOf(part), body, handle: m.handle(part), con: e.c, gear: isGear(part.kind) };
+}
 /** Where an end is right now; nothing when what it was tied to is gone. */
-export function endAt(w: World, e: End): Pick<Node, 'p' | 'body' | 'bean' | 'handle' | 'con' | 'low'> | undefined {
+export function endAt(w: World, e: End): Place | undefined {
   if (e.k === 'still') return { p: e.at };
   if (e.k === 'item') {
     const body = w.itemBody(e.id);
@@ -118,16 +139,7 @@ export function endAt(w: World, e: End): Pick<Node, 'p' | 'body' | 'bean' | 'han
     const bean = w.players.get(e.id);
     return bean && held(w, bean, false);
   }
-  let m = w.machines.get(e.c);
-  if (!m?.byId.has(e.id)) {
-    // Pieces that broke off, or were joined to something else, keep their numbers.
-    m = [...w.machines.values()].find((x) => x.byId.has(e.id));
-    if (!m) return undefined;
-    e.c = m.con.id;
-  }
-  const part = m.byId.get(e.id)!;
-  const body = m.bodyOf(part);
-  return { p: add(m.posOf(part), rotate(body.rotation(), e.at)), body, handle: m.handle(part), con: e.c };
+  return onPart(w, e, e.at);
 }
 /** Hands in front of a standing bean, above one that hangs; round the waist of one that is tied on. */
 export function gripAt(bean: Pick<Player, 'grounded' | 'swim' | 'face'>, at: Vec, holds: boolean, up = 0): Vec {
@@ -161,12 +173,16 @@ export const ropeOf = (w: World, p: Player): Rope | undefined => (p.rope ? w.rop
 export const hangs = (p: Player): boolean => !!p.rope && !p.grounded && !p.swim && !p.by && !p.seat;
 /** Goods with a rope tied to them. */
 export const tied = (w: World, item: number): boolean => [...w.ropes.values()].some((r) => [r.a, r.b].some((e) => e?.k === 'item' && e.id === item));
-/** How hard the feet of a bean with a rope in its hands can push off, m/s². */
-export const pullOff = (p: Player): number => (liftLimit(p) * 9.81 * 1.2) / PLAYER_KG;
+/**
+ * How hard the feet of a bean with a rope in its hands can push off, m/s². Legs that already run the way they push have
+ * less left to give, and those dragged backwards give a little more, so two sides of equal strength come to a stop.
+ */
+export const pullOff = (p: Player, pace = 0): number => ((liftLimit(p) * 9.81 * 1.2) / PLAYER_KG) * clamp(1 - 0.75 * pace, 0.25, 1.2);
 
 export function holdRope(w: World, p: Player, r: Rope, s: number): void {
   w.letGo(p);
   p.rope = r.id;
+  p.flow = 0;
   p.flown = undefined;
   r.hands.set(p.id, clamp(s, 0, r.len));
   r.slip = 0;
@@ -183,7 +199,7 @@ export function arrive(w: World, p: Player): void {
 /** Opens the hands. Whoever hangs jumps off, higher near the top, and keeps the speed of the swing. */
 export function dropRope(w: World, p: Player, leap = false): void {
   const r = ropeOf(w, p);
-  p.rope = p.up = 0;
+  p.rope = p.up = p.flow = 0;
   p.tug = undefined;
   if (!r) return;
   const s = r.hands.get(p.id) ?? 0;
@@ -204,31 +220,84 @@ export function dropRope(w: World, p: Player, leap = false): void {
 /** How far somebody on foot may walk away from a line that is tight between two firm places, metres. */
 const STRAY = 2.4;
 /** On foot the hands only rest on such a line, unless it runs above them and lifts the bean. */
-function rests(w: World, r: Rope, p: Player, a: Vec, b: Vec, hand: Vec): boolean {
-  const way = sub(b, a);
-  const t = clamp(dot(sub(hand, a), way) / Math.max(1e-6, dot(way, way)), 0, 1);
-  const on = addScaled(a, way, t);
+function rests(w: World, r: Rope, p: Player, a: Node, b: Node, hand: Vec): boolean {
+  const way = sub(b.p, a.p);
+  const t = clamp(dot(sub(hand, a.p), way) / Math.max(1e-6, dot(way, way)), 0, 1);
+  const on = addScaled(a.p, way, t);
   if (on.y > hand.y + 0.2) return false;
-  r.hands.set(p.id, clamp(t * r.len, 0.35, r.len - 0.35));
+  r.hands.set(p.id, clamp(a.s + t * (b.s - a.s), a.s + 0.35, Math.max(a.s + 0.35, b.s - 0.35)));
   r.caught = w.time;
   if (Math.hypot(on.x - hand.x, on.z - hand.z) > STRAY) dropRope(w, p);
   return true;
 }
 function nodesOf(w: World, r: Rope): Node[] {
-  const out: Node[] = [];
   const a = r.a && endAt(w, r.a);
   const b = r.b && endAt(w, r.b);
-  if (a) out.push({ ...a, s: 0, slides: false, waist: r.a!.k === 'bean' });
+  /** Ends and pulleys, in order. */
+  const firm: Node[] = [];
+  if (a) firm.push({ ...a, s: 0, slides: false, waist: r.a!.k === 'bean' });
+  for (const via of r.via ?? []) {
+    const at = onPart(w, via);
+    if (at) firm.push({ ...at, s: via.s, slides: true, via });
+  }
+  if (b) firm.push({ ...b, s: r.len, slides: false, waist: r.b!.k === 'bean' });
+  const out: Node[] = [];
+  let k = 0;
   for (const [id, s] of [...r.hands].sort((x, y) => x[1] - y[1])) {
     const bean = w.players.get(id);
     if (!bean) continue;
+    while (k < firm.length && firm[k].s <= s && (firm[k].slides || firm[k].s < r.len || !b)) out.push(firm[k++]);
     const n = { ...held(w, bean, true), s, slides: !!a && !!b && hangs(bean) && !bean.input.roll };
-    if (a && b && bean.grounded && !a.body?.isDynamic() && !b.body?.isDynamic() && rests(w, r, bean, a.p, b.p, n.p)) continue;
+    if (a && b && bean.grounded && !a.body?.isDynamic() && !b.body?.isDynamic() && k > 0 && k < firm.length && rests(w, r, bean, firm[k - 1], firm[k], n.p)) continue;
     out.push(n);
   }
-  if (b) out.push({ ...b, s: r.len, slides: false, waist: r.b!.k === 'bean' });
+  out.push(...firm.slice(k));
+  // Nothing holds the rope beyond the last pulley: there it runs freely.
+  while (out[out.length - 1]?.via) out.pop();
   return out;
 }
+
+/** Takes up rope at one end, or lets it out there. */
+function wind(w: World, r: Rope, at: 'a' | 'b', by: number): void {
+  const d = r.len - clamp(r.len - by, ROPE_MIN, ROPE_MAX);
+  if (!d) return;
+  r.len -= d;
+  r.goal = r.len;
+  const moved = (s: number): number => clamp(at === 'a' ? s - d : s, 0, r.len);
+  for (const [id, s] of r.hands) r.hands.set(id, Math.max(0.35, moved(s)));
+  for (const v of r.via ?? []) v.s = moved(v.s);
+  if (w.tick % 6 === 0) w.ropesAt++;
+}
+/** The places that hold a rope, from its first end on, and how far along it each of them is. */
+export function wayOf(w: World, r: Rope): { p: Vec; s: number }[] {
+  const at = (p: Vec | undefined, s: number): { p: Vec; s: number }[] => (p ? [{ p, s }] : []);
+  return [...at(r.a && endAt(w, r.a)?.p, 0), ...(r.via ?? []).flatMap((v) => at(onPart(w, v)?.p, v.s)), ...at(r.b && endAt(w, r.b)?.p, r.len)];
+}
+/** Way of the rope from its first end through all its pulleys to a place, metres. */
+export function through(w: World, r: Rope, to: Place): number {
+  const list = [r.a && endAt(w, r.a), ...(r.via ?? []).map((v) => onPart(w, v)), to].filter((x): x is Place => !!x);
+  return list.slice(1).reduce((sum, n, k) => sum + wayLong(list[k].p, bendsOf(w, r, `way${k}`, list[k], n), n.p), 0);
+}
+/** A loose end that nobody holds is pulled out through the pulleys. */
+function runsOut(w: World, r: Rope): void {
+  if (r.b || r.pays !== undefined) return;
+  const last = Math.max(0, ...r.hands.values());
+  const from = r.a && endAt(w, r.a);
+  let [at, gone] = [from?.p, 0];
+  for (const v of r.via ?? []) {
+    const p = onPart(w, v)!.p;
+    if (at) gone += dist(at, p);
+    at = p;
+    if (v.s < last) continue;
+    v.s = Math.max(v.s, gone);
+    if (v.s < r.len) continue;
+    r.via = r.via!.filter((x) => x.s < r.len);
+    w.ropesAt++;
+    return w.emit({ t: 'drop', at: p });
+  }
+}
+/** Nothing pulls what hangs on the rope any further. */
+const jammed = (w: World, r: Rope): boolean => !!r.via?.length && meets([r.a && endAt(w, r.a), ...r.via.map((v) => onPart(w, v)), r.b && endAt(w, r.b)].filter((x): x is Place => !!x));
 
 /** Looks after ends, hands and length. False when the rope is no more. */
 function tend(w: World, r: Rope, dt: number): boolean {
@@ -238,10 +307,16 @@ function tend(w: World, r: Rope, dt: number): boolean {
     r[k] = undefined;
     w.ropesAt++;
   }
+  if (r.via?.some((v) => !onPart(w, v))) {
+    r.via = r.via.filter((v) => onPart(w, v));
+    w.ropesAt++;
+  }
   if (!r.a && r.b) {
     [r.a, r.b] = [r.b, undefined];
     for (const [id, s] of r.hands) r.hands.set(id, r.len - s);
+    r.via = r.via?.reverse().map((v) => ({ ...v, s: r.len - v.s }));
   }
+  if (!r.a) r.via = undefined;
   for (const id of [...r.hands.keys()]) {
     if (w.players.get(id)?.rope === r.id) continue;
     r.hands.delete(id);
@@ -253,11 +328,17 @@ function tend(w: World, r: Rope, dt: number): boolean {
     w.ropesAt++;
     return false;
   }
+  if (r.via?.length) runsOut(w, r);
+  const flow = (r.flow ??= { a: 0, b: 0, all: 0 });
+  for (const k of ['a', 'b'] as const) {
+    const e = r[k];
+    const want = e?.k === 'part' ? winds(w, e.c, e.id, r.pull) : 0;
+    flow[k] = want > 0 && jammed(w, r) ? 0 : ease(flow[k], want, dt);
+    if (flow[k]) wind(w, r, k, flow[k] * dt);
+  }
   const by = r.pays === undefined ? undefined : w.players.get(r.pays);
-  const from = by && r.a && endAt(w, r.a);
-  if (by && from) {
-    const to = held(w, by, true);
-    const l = clamp(wayLong(from.p, bendsOf(w, r, 'pays', from, to), to.p) + 0.4, 1.2, ROPE_MAX);
+  if (by && r.a) {
+    const l = clamp(through(w, r, held(w, by, true)) + 0.4, 1.2, ROPE_MAX);
     if (Math.abs(l - r.len) > 0.02) {
       r.len = r.goal = l;
       r.hands.set(by.id, l);
@@ -265,10 +346,12 @@ function tend(w: World, r: Rope, dt: number): boolean {
     }
   } else if (r.goal !== r.len && (r.goal > r.len || r.pull < HANDS)) {
     const old = r.len;
-    r.len += clamp(r.goal - r.len, -0.9 * dt, 1.6 * dt);
+    const less = r.len - r.goal;
+    flow.all = ease(flow.all, clamp(less * 5, -PAY_OUT, 0.9), dt);
+    r.len = Math.abs(less) < 0.01 ? r.goal : r.len - flow.all * dt;
     for (const [id, s] of r.hands) if (s > r.len || s === old) r.hands.set(id, r.len);
     if (w.tick % 6 === 0 || r.len === r.goal) w.ropesAt++;
-  }
+  } else flow.all = 0;
   return true;
 }
 
@@ -293,11 +376,14 @@ function swings(p: Player, up: Vec): number {
   return clamp((0.95 - high) / 0.25, 0, 1);
 }
 /** Where a piece of rope bends over an edge. Looked up again when its ends have moved, or now and then. */
-function bendsOf(w: World, r: Rope, key: string, a: Pick<Node, 'p' | 'low'>, b: Pick<Node, 'p' | 'low'>): Vec[] {
+function bendsOf(w: World, r: Rope, key: string, a: Place, b: Place): Vec[] {
+  // Inside a machine it goes its own way.
+  if (a.con !== undefined && a.con === b.con) return [];
   const was = r.bends?.get(key);
   const age = was ? w.tick - was.at : 99;
   if (was && age < 60 && (age < 5 || (dist(was.a, a.p) < 0.05 && dist(was.b, b.p) < 0.05))) return was.by;
-  const by = over(w, a.p, b.p, a.low, b.low);
+  const own = [a, b].flatMap((n) => (n.gear ? [n.body?.handle] : []));
+  const by = over(w, a.p, b.p, a.low, b.low, own);
   (r.bends ??= new Map()).set(key, { at: w.tick, a: { ...a.p }, b: { ...b.p }, by });
   return by;
 }
@@ -309,25 +395,41 @@ function crewAt(r: Rope, nodes: readonly Node[]): number {
   if (r.a && !r.b) while (i > 1 && stands(nodes[i - 1])) i--;
   return i;
 }
+/** For every place that cannot slide after the first: its number, and the nodes of the piece of rope that leads to it. */
+function piecesOf(r: Rope, nodes: readonly Node[]): [number, Node[]][] {
+  const crew = crewAt(r, nodes);
+  const out: [number, Node[]][] = [];
+  let first = 0;
+  for (let i = 1; i < nodes.length; i++) {
+    if (nodes[i].slides) continue;
+    // Each of a crew has hold of the load itself.
+    out.push([i, i > crew ? [...nodes.slice(first, crew), nodes[i]] : nodes.slice(first, i + 1)]);
+    if (i < crew) first = i;
+  }
+  return out;
+}
 /** Hands that take hold, or come to pull on another place than before, have as much rope on either side as there is way to go. */
 function fit(w: World, r: Rope, nodes: readonly Node[]): void {
-  const from = (i: number): Node => nodes[Math.min(i, crewAt(r, nodes)) - 1];
-  const way = nodes.map((n, i) => (i ? wayLong(from(i).p, over(w, from(i).p, n.p, from(i).low, n.low), n.p) : 0));
-  const last = nodes.length - 1;
-  for (let i = 1; i <= last; i++) if (i < last || !r.b) nodes[i].s = Math.max(nodes[i].s, from(i).s + way[i]);
+  const all = piecesOf(r, nodes);
+  const way = all.map(([, list]) => list.slice(1).reduce((sum, n, k) => sum + wayLong(list[k].p, bendsOf(w, r, keyOf(list[k], n), list[k], n), n.p), 0));
+  all.forEach(([, list], k) => {
+    const n = list[list.length - 1];
+    if (k < all.length - 1 || !r.b) n.s = Math.max(n.s, list[0].s + way[k]);
+  });
   if (r.b) {
-    for (let i = last - 1; i > 0; i--) nodes[i].s = Math.min(nodes[i].s, nodes[i + 1].s - way[i + 1]);
-    if (r.a && last > 1 && nodes[1].s < way[1]) {
+    for (let k = all.length - 1; k > 0; k--) all[k][1][0].s = Math.min(all[k][1][0].s, nodes[all[k][0]].s - way[k]);
+    if (r.a && all.length > 1 && nodes[all[0][0]].s < way[0]) {
       // Too short for that: every piece is stretched alike.
-      const all = way.reduce((sum, l) => sum + l, 0);
+      const whole = way.reduce((sum, l) => sum + l, 0);
       let gone = 0;
-      for (let i = 1; i < last; i++) nodes[i].s = (r.len * (gone += way[i])) / all;
+      for (let k = 0; k < all.length - 1; k++) nodes[all[k][0]].s = (r.len * (gone += way[k])) / whole;
     }
   } else r.len = r.goal = clamp(Math.max(r.len, ...nodes.map((n) => n.s)), ROPE_MIN, ROPE_MAX);
   for (const n of nodes) if (n.bean && !n.waist) r.hands.set(n.bean.id, Math.min(n.s, r.len));
   r.caught = w.time;
   w.ropesAt++;
 }
+const keyOf = (a: Node, b: Node): string => [a, b].map((n) => (n.via ? `v${n.via.id}` : (n.bean?.id ?? 0))).join();
 /** Hands move along the rope: up, down, or pulling something in from firm ground. */
 function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number): void {
   const s = r.hands.get(p.id)!;
@@ -339,7 +441,7 @@ function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number):
   // Share of what arms can do that is on them.
   const load = Math.abs(back - ahead) / (liftLimit(p) * 9.81 * 1.15);
   const strong = load < 1;
-  p.up += clamp((hold && !r.b && pulls(p) ? raised(s - hold.s) : 0) - p.up, -2.5 * dt, strong ? 1.2 * dt : 0);
+  p.up += clamp((hold && !hold.via && !r.b && pulls(p) ? raised(s - hold.s) : 0) - p.up, -2.5 * dt, strong ? 1.2 * dt : 0);
   if (hangs(p)) {
     // Arms get slower the harder the rope pulls on them, in a fast swing or against a wall.
     const arms = clamp((4.5 - Math.abs(back - ahead) / (PLAYER_KG * 9.81)) / 2.3, 0, 1);
@@ -350,16 +452,20 @@ function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number):
     const [one, two] = [nodes[i - 1], nodes[i + 1]];
     const top = one && (!two || one.p.y >= two.p.y) ? one : two;
     if (l > 0.1 && top && !(both && !inp.roll)) p.body.applyImpulse(scale(v3(inp.mx, 0, inp.mz), (PUMP * PLAYER_KG * dt * swings(p, top.p)) / Math.max(1, l)), true);
-  } else if (p.input.slow && !p.input.roll && r.pays !== p.id) {
-    // The rest of the rope runs out through the hands; at its end more is taken from the coil.
-    next = Math.min(ROPE_MAX, s + PAY_OUT * dt);
-    if (both) next = Math.min(next, r.len);
-    else if (next > r.len) r.len = r.goal = next;
-  } else if (p.input.roll && !p.swim && r.pays !== p.id) {
-    // Towards the side that pulls harder, as far as arms can.
-    const up = i > 0 && (back >= ahead || i === nodes.length - 1);
-    const by = (HAUL_IN[0] + (HAUL_IN[1] - HAUL_IN[0]) * load) * dt;
-    if (strong) next = up ? Math.max(hold.s + 0.6, s - by) : i < nodes.length - 1 ? Math.min(nodes[i + 1].s - 0.6, s + by) : s;
+  } else if (r.pays !== p.id) {
+    // The rest of the rope runs out through the hands, or it comes in towards them as fast as arms can.
+    const hauls = p.input.roll && !p.swim;
+    const stops = hauls && (!strong || jammed(w, r));
+    p.flow = ease(p.flow, stops ? 0 : hauls ? -(HAUL_IN[0] + (HAUL_IN[1] - HAUL_IN[0]) * load) : p.input.slow ? PAY_OUT : 0, dt);
+    if (p.flow > 0) {
+      next = Math.min(both ? Math.max(s, r.len) : ROPE_MAX, s + p.flow * dt);
+      // At its end more is taken from the coil.
+      if (next > r.len) r.len = r.goal = next;
+    } else if (p.flow < 0 && !stops) {
+      // Towards the side that pulls harder.
+      const up = i > 0 && (back >= ahead || i === nodes.length - 1);
+      next = up ? Math.max(hold.s + 0.6, s + p.flow * dt) : i < nodes.length - 1 ? Math.min(nodes[i + 1].s - 0.6, s - p.flow * dt) : s;
+    }
   }
   if (next === s) return;
   r.hands.set(p.id, next);
@@ -367,12 +473,6 @@ function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number):
 }
 
 const speed = (n: Node): Vec => (!n.body?.isDynamic() ? v3() : n.bean ? n.body.linvel() : n.body.velocityAtPoint(n.p));
-/** How easily a place gives way in a direction, 1/kg. */
-function gives(n: Node, g: Vec): number {
-  if (!n.body?.isDynamic()) return 0;
-  return n.bean ? n.body.invMass() * dot(g, g) : givesWay(n.body, n.p, g);
-}
-
 /** A rope that is stretched by more than hands can hold runs through them, as fast as its ends part. How much of it does in one step. */
 function runThrough(r: Rope, n: Node, way: number, over: number, l: number, parts: number, dt: number): number {
   const by = Math.min(over - (HANDS * Math.max(1, l)) / STIFF, parts * dt);
@@ -386,17 +486,11 @@ function runThrough(r: Rope, n: Node, way: number, over: number, l: number, part
 function runsOf(w: World, r: Rope, nodes: Node[], fresh: boolean, dt: number): Run[] {
   const out: Run[] = [];
   const crew = crewAt(r, nodes);
-  let first = 0;
-  for (let i = 1; i < nodes.length; i++) {
-    if (nodes[i].slides && i < nodes.length - 1) continue;
-    const list = i > crew ? [nodes[crew - 1], nodes[i]] : nodes.slice(first, i + 1);
-    first = i;
+  for (const [i, list] of piecesOf(r, nodes)) {
     let l = Math.max(0.3, list[list.length - 1].s - list[0].s);
     // Over an edge it is longer than straight through the ground. A slack rope does not need to know.
-    if (list.length === 2 && (list[0].body || list[1].body) && dist(list[0].p, list[1].p) > l * 0.45) {
-      const by = bendsOf(w, r, `${list[0].bean?.id ?? 0},${list[1].bean?.id ?? 0}`, list[0], list[1]);
-      if (by.length) list.splice(1, 0, ...by.map((p): Node => ({ p, s: 0, slides: true })));
-    }
+    if (list.some((n) => n.body) && !list.some((n) => n.slides && n.bean) && list.slice(1).reduce((sum, n, k) => sum + dist(list[k].p, n.p), 0) > l * 0.45)
+      for (let k = list.length - 1; k > 0; k--) list.splice(k, 0, ...bendsOf(w, r, keyOf(list[k - 1], list[k]), list[k - 1], list[k]).map((p): Node => ({ p, s: 0, slides: true })));
     const legs = list.slice(1).map((n, k) => sub(n.p, list[k].p));
     const total = legs.reduce((sum, d) => sum + len(d), 0);
     const units = legs.map((d) => scale(d, 1 / Math.max(len(d), 1e-6)));
@@ -404,15 +498,20 @@ function runsOf(w: World, r: Rope, nodes: Node[], fresh: boolean, dt: number): R
     let gone = 0;
     for (let k = 1; k < list.length - 1; k++) {
       gone += len(legs[k - 1]);
-      list[k].s = list[0].s + (l * gone) / Math.max(total, 1e-6);
-      const bead = list[k].bean;
-      if (bead) r.hands.set(bead.id, list[k].s);
+      const { bean, via } = list[k];
+      const even = list[0].s + (l * gone) / Math.max(total, 1e-6);
+      // Slack stays on the side of a pulley where it is, as long as there is rope enough on the other one.
+      list[k].s = via && total <= l ? clamp(via.s, list[0].s + gone, list[0].s + l - total + gone) : even;
+      if (bean) r.hands.set(bean.id, list[k].s);
+      if (!via) continue;
+      if (Math.abs(via.s - list[k].s) > 0.004 && w.tick % 6 === 0) w.ropesAt++;
+      via.s = list[k].s;
     }
     if (total <= l) continue;
     const g = list.map((_, k) => sub(units[k - 1] ?? v3(), units[k] ?? v3()));
     const hands = [list[list.length - 1], list[0]].find((n) => n.bean && !n.waist);
     if (hands) l += runThrough(r, hands, hands === list[0] ? -1 : 1, total - l, l, list.reduce((sum, n, k) => sum + dot(g[k], speed(n)), 0), dt);
-    const inv = list.reduce((sum, n, k) => sum + gives(n, g[k]), 0);
+    const inv = yields(list, g);
     const over = total - l;
     const k = STIFF / Math.max(1, l);
     const c = inv > 0 ? 2 * DAMPING * Math.sqrt(k / inv) : 0;
@@ -430,7 +529,7 @@ export function stepRopes(w: World, dt: number): void {
   for (const r of [...w.ropes.values()]) {
     if (!tend(w, r, dt)) continue;
     const nodes = nodesOf(w, r);
-    const shape = r.pays === undefined && !nodes.some((n) => n.slides) ? `${crewAt(r, nodes)} ${nodes.map((n) => n.bean?.id ?? 0).join()}` : undefined;
+    const shape = r.pays === undefined && !nodes.some((n) => n.slides && n.bean) ? `${crewAt(r, nodes)} ${nodes.map((n) => (n.via ? `v${n.via.id}` : (n.bean?.id ?? 0))).join()}` : undefined;
     if (shape && nodes.length > 1 && r.shape !== shape && r.hands.size) fit(w, r, nodes);
     r.shape = shape;
     // A bean may hold a rope that is tied round its own waist.
@@ -477,8 +576,8 @@ export function stepRopes(w: World, dt: number): void {
       pass(w, n.bean, scale(run.g[k], -pull * dt));
       // Hands that slide carry the bean, not the pull along the rope.
       if (n.bean.tug && !n.waist) n.bean.tug[k ? 0 : 1] = n.slides ? len(run.g[k]) * pull : pull;
-      // Feet leave the ground when the rope carries more than the bean weighs.
-      if (-run.g[k].y * pull > PLAYER_KG * 9.81 * 1.05 && n.bean.grounded) n.bean.jumpLock = Math.max(n.bean.jumpLock, 0.08);
+      // Feet leave the ground when the rope carries more than the bean weighs. They dig in as hard as its hands can pull.
+      if (-run.g[k].y * pull > (PLAYER_KG * 1.05 + (n.waist ? 0 : liftLimit(n.bean))) * 9.81 && n.bean.grounded) n.bean.jumpLock = Math.max(n.bean.jumpLock, 0.08);
       if (n.slides && hangs(n.bean)) rub(w, n.bean, run, k, pull, dt);
     });
   }
@@ -505,7 +604,7 @@ function unbrake(w: World, run: Run): void {
   for (const [n, o] of [[a, b], [b, a]]) {
     const m = n.con === undefined ? undefined : w.machines.get(n.con);
     if (!m || o.con === n.con || w.ridden(m.con.id)) continue;
-    if ((o.bean?.grounded && !o.waist) || (o.con !== undefined && w.ridden(o.con))) m.towed = w.time + 0.5;
+    if ((o.bean?.grounded && !o.waist) || (o.con !== undefined && (w.ridden(o.con) || (o.gear && !m.anchored)))) m.towed = w.time + 0.5;
   }
 }
 /** A bean on a rope between two places runs down it; hands hold back a little, or pull towards the higher end. */
@@ -521,7 +620,12 @@ function rub(w: World, p: Player, run: Run, k: number, pull: number, dt: number)
     return;
   }
   const { nodes } = run;
-  const left = (v > 0 ? nodes[nodes.length - 1].s - nodes[k].s : nodes[k].s - nodes[0].s) - KNOT;
+  const next = (by: number): Node => {
+    let i = k + by;
+    while (nodes[i].bean && nodes[i].slides) i += by;
+    return nodes[i];
+  };
+  const left = (v > 0 ? next(1).s - nodes[k].s : nodes[k].s - next(-1).s) - KNOT;
   const most = Math.sqrt(2 * STOP * Math.max(0, left));
   const rubs = ((RUB * len(run.g[k]) * pull) / PLAYER_KG + DRAG * v * v) * dt;
   const back = Math.min(Math.abs(v), Math.max(rubs, Math.min(Math.abs(v) - most, STOP * 3 * dt)));

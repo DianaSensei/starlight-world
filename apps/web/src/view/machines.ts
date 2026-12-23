@@ -4,6 +4,7 @@ import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
 import type { Fx } from './fx';
+import { idle, type GearPose } from './gear';
 import { lookOf } from './goods';
 import { POP, popIn, type Pops } from './pops';
 import { lampColor } from './town';
@@ -69,7 +70,8 @@ export class MachineView {
   /** Size of the part being drawn. */
   private k = 1;
 
-  constructor(private readonly terrain: Terrain, private readonly wake: Ripples | null) {}
+  /** `gears`: how pulleys and drums stand that have a rope on them, by part. */
+  constructor(private readonly terrain: Terrain, private readonly wake: Ripples | null, private readonly gears: ReadonlyMap<number, GearPose>) {}
 
   draw(m: Mirror, b: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
     this.smoke += dt;
@@ -250,6 +252,20 @@ export class MachineView {
       case 'turbine':
         put('turbine.spin', off(0, 0.22, 0.16), qMul(q, qAxis(Z, this.turn(p.id, 0.4 + e * 11, dt))));
         break;
+      case 'pulley': {
+        const g = this.gears.get(p.id) ?? idle(q);
+        const [gp, gq] = [off(g.p.x, g.p.y, g.p.z), qMul(q, g.q)];
+        put('pulley.block', gp, gq);
+        put('pulley.wheel', gp, qMul(gq, qAxis(X, g.a)));
+        break;
+      }
+      case 'winch': {
+        const g = this.gears.get(p.id);
+        const turn = qMul(q, qAxis(X, g?.a ?? 0));
+        put('winch.drum', at, turn);
+        if (g) put('winch.rope', at, turn, 1, g.k, g.k);
+        break;
+      }
       case 'lever':
         put('lever.arm', off(0, -0.11, 0), qMul(q, qAxis(X, p.on ? 0.6 : -0.6)));
         break;

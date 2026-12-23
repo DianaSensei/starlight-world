@@ -76,6 +76,9 @@ export const PARTS = {
   belt: { name: 'Băng chuyền', cat: 'motion', kg: 8, strength: 700, vol: 0.006, cost: { rubber: 1, iron: 1, copper: 1 }, level: 2, text: 'Mặt trên chạy 2,5 m/s theo mũi tên. Không nối dây thì luôn chạy.', use: 120, input: true, friction: 0.9 },
   clamp: { name: 'Tay kẹp', cat: 'motion', kg: 4, strength: 900, vol: 0.003, cost: { iron: 1, copper: 1 }, level: 2, text: 'Giữ chặt món hàng chạm mặt trước khi có tín hiệu, nhả ra khi tắt.', use: 60, input: true },
 
+  pulley: { name: 'Ròng rọc', cat: 'motion', kg: 3, strength: 1500, vol: 0.002, cost: { wood: 1, iron: 1 }, level: 2, text: 'Luồn dây thừng qua thì dây chạy trơn và đổi hướng. Treo ròng rọc vào hàng thì kéo nhẹ đi một nửa, còn gắn lên nóc khoang rồi căng dây ngang thì thành cáp treo.' },
+  winch: { name: 'Tời', cat: 'motion', kg: 14, strength: 1500, vol: 0.004, cost: { iron: 2, copper: 1 }, level: 2, text: 'Buộc dây thừng vào rồi cho điện: cuốn dây bằng 800 W, kéo tối đa 1.500 N, hàng càng nặng cuốn càng chậm. Tắt đi thì phanh giữ dây. Ngồi ghế lái: Space cuốn vào, C nhả ra.', use: 800, input: true, cfg: { ...AXIS, start: 2 } },
+
   battery: { name: 'Pin lithium', cat: 'energy', kg: 5, strength: 500, vol: 0.004, cost: { copper: 2, chip: 1 }, level: 1, text: '500 Wh, cấp tối đa 3.000 W.', supply: 3000, store: 500 },
   saltcell: { name: 'Pin muối', cat: 'energy', kg: 9, strength: 400, vol: 0.008, cost: { copper: 1, iron: 1, salt: 1 }, level: 2, text: 'Đồng, sắt và nước muối tạo ra điện. 150 Wh, tối đa 400 W, không sạc lại được.', supply: 400, store: 150 },
   solar: { name: 'Pin mặt trời', cat: 'energy', kg: 4, strength: 300, vol: 0.003, cost: { glass: 1, chip: 1 }, level: 3, text: 'Cấp 110 W lúc giữa trưa, ban đêm bằng 0. Phần dư nạp vào pin.', supply: 110 },
@@ -122,6 +125,8 @@ export const partDef = (k: PartKind): PartDef => PARTS[k];
 
 /** Parts whose front face carries a separate moving body. */
 export const isJoint = (k: PartKind): boolean => k === 'hinge' || k === 'rotor' || k === 'piston';
+/** Parts a rope runs through or is wound up on. */
+export const isGear = (k: PartKind): boolean => k === 'pulley' || k === 'winch';
 /** Parts a driver works by hand rather than by current. */
 export const isRigging = (k: PartKind): boolean => k === 'sail' || k === 'rudder';
 /** Parts that spin on the face behind them. */
@@ -134,7 +139,7 @@ export const PAINTS = ['#f3c98b', '#ff5a5f', '#3da5ff', '#ffc233', '#4cd964', '#
 
 /** Colour a part gets when the player has not chosen one. */
 const COLOURS: Partial<Record<PartKind, number>> = {
-  wheel: 9, motor: 2, hinge: 3, rotor: 6, piston: 6, fan: 7, prop: 7, balloon: 1, hydro: 2, rocket: 1, sail: 6, rudder: 0, belt: 3, clamp: 1, battery: 4, saltcell: 2, generator: 6, charger: 4,
+  wheel: 9, motor: 2, hinge: 3, rotor: 6, piston: 6, fan: 7, prop: 7, balloon: 1, hydro: 2, rocket: 1, sail: 6, rudder: 0, belt: 3, clamp: 1, pulley: 3, winch: 1, battery: 4, saltcell: 2, generator: 6, charger: 4,
   seat: 1, autopilot: 5, beacon: 1, plate: 3, eye: 7, altimeter: 2, radio: 5, icebox: 7, heater: 1, cooler: 2, stall: 1, lamp: 3, horn: 3, firework: 8, pad: 8, float: 6, turbine: 9,
 };
 export const defaultPaint = (k: PartKind): number => COLOURS[k] ?? 0;
