@@ -10,6 +10,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import critters  # noqa: E402
+import finds  # noqa: E402
 import goods  # noqa: E402
 import hats  # noqa: E402
 import islands  # noqa: E402
@@ -36,8 +37,8 @@ kit.material()
 
 obs = {}
 tris = 0
-# Goods are drawn for icons alone.
-todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **wreck.WRECK, **(goods.GOODS if '--icons' in args or opt('--sheet') else {})}
+# Goods and discoveries are drawn for icons alone.
+todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue
@@ -54,7 +55,7 @@ print('@@ heavy', sorted(((len(o.data.loop_triangles), n) for n, o in obs.items(
 
 if not only:
     os.makedirs(OUT, exist_ok=True)
-    data, nv = kit.pack({n: o for n, o in obs.items() if n not in goods.GOODS})
+    data, nv = kit.pack({n: o for n, o in obs.items() if n not in goods.GOODS and n not in finds.FINDS})
     with open(os.path.join(OUT, 'kit.bin'), 'wb') as f:
         f.write(data)
     print('@@ kit.bin', len(data) // 1024, 'KB', nv, 'vertices')
@@ -99,7 +100,7 @@ if '--icons' in args or opt('--sheet'):
         sc.render.image_settings.file_format = 'WEBP'
         sc.render.image_settings.quality = 88
         for n in obs:
-            if '.' in n or n[:2] in ('b_', 'g_', 't_', 'p_', 'n_', 'r_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
+            if '.' in n or n[:2] in ('b_', 'g_', 't_', 'p_', 'n_', 'r_', 'w_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
                 continue
             group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and k not in ('foundation.leg', 'piston.rod')]
             for o in obs.values():

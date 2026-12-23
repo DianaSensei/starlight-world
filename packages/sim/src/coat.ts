@@ -1,7 +1,6 @@
 import type { Construct, Part } from './construct';
 import type { Game } from './game';
 import type { MatId } from './materials';
-import { partDef } from './parts';
 import type { Player } from './players';
 
 /** What can be smeared on a part: soap makes it slip, rice glue makes it stick. */
@@ -39,10 +38,6 @@ export function stepCoats(g: Game): void {
         m.resurface(p);
         g.world.dirty.add(m.con.id);
         g.world.emit({ t: 'smear', at, mat: 'water' });
-      } else if (p.kind === 'fan' && p.coat === 'soap' && (m.effort.get(p.id) ?? 0) * m.served > 0.15 && !g.found.includes('bubbles')) {
-        g.found.push('bubbles');
-        g.xu += 25;
-        g.note(0, 'found', 'Phát hiện mới: Máy thổi bong bóng', `Xà phòng làm sức căng mặt nước giảm, nên màng nước căng ra thành bong bóng mà không vỡ. ${partDef('fan').name} thổi là bay. Thưởng 25 Xu.`);
-      }
+      } else if (p.kind === 'fan' && p.coat === 'soap' && (m.effort.get(p.id) ?? 0) * m.served > 0.15) g.discover('bubbles');
     }
 }

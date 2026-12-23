@@ -44,11 +44,7 @@ export function strike(g: Game, near: Vec): void {
   if (!m) return;
   const got = m.charge(BOLT_WH);
   if (got > 1) w.dirty.add(hit.con);
-  if (g.found.includes('rod')) return;
-  g.found.push('rod');
-  g.xu += 40;
-  g.changed = true;
-  g.note(0, 'found', 'Phát hiện mới: Cột thu lôi', `Sét tìm chỗ kim loại cao nhất quanh đó, đi theo sắt xuống đất nên không phá gì.${got > 1 ? ` Pin nối cùng cột được nạp ${Math.round(got)} Wh.` : ' Gắn thêm pin vào cột thì sét nạp cho pin.'} Thưởng 40 Xu.`);
+  g.discover('rod', undefined, `Sét tìm chỗ kim loại cao nhất quanh đó, đi theo sắt xuống đất nên không phá gì.${got > 1 ? ` Pin nối cùng cột được nạp ${Math.round(got)} Wh.` : ' Gắn thêm pin vào cột thì sét nạp cho pin.'}`);
 }
 
 /** What rain, snow and thunder do to things. Runs twice a second. */

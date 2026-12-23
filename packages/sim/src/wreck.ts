@@ -109,10 +109,10 @@ export function stepWreck(g: Game, dt: number): void {
     if (Math.abs(at.x - WRECK.at.x) > 9 || Math.abs(at.z - WRECK.at.z) > 9) continue;
     const near = Math.hypot(at.x - BELL.x, at.y - BELL.y, at.z - BELL.z) < 1.05;
     if (near && !p.rang) w.emit({ t: 'bell', at: { ...BELL } });
-    if (near && !p.rang && at.y < -1) g.discover('bell', 'Chuông dưới nước', 'Tiếng chạy trong nước nhanh gấp hơn bốn lần trong không khí, gần 1.500 mét mỗi giây. Hai tai nghe gần như cùng lúc, nên lặn xuống thì khó đoán tiếng từ phía nào tới.', 25);
+    if (near && !p.rang && at.y < -1) g.discover('bell');
     p.rang = near;
     const d = rotate(qConj(WRECK.q), v3(at.x - WRECK.at.x, at.y - WRECK.at.y, at.z - WRECK.at.z));
-    if (Math.abs(d.x) < 1.5 && Math.abs(d.z) < 3.2 && d.y > 0 && d.y < 2.3) g.discover('wreck', 'Ghe chở đèn', 'Đêm bão thổi bay đốm lửa của Đèn Lớn, chiếc ghe này đang chở đèn về Chợ Đêm. Người đã lên bờ hết, chỉ còn ghe nằm lại. Hòm hàng của ghe trôi khắp vùng biển này.', 40);
+    if (Math.abs(d.x) < 1.5 && Math.abs(d.z) < 3.2 && d.y > 0 && d.y < 2.3) g.discover('wreck');
   }
   const day = dayNo(w.time);
   let c = g.chest;
@@ -146,5 +146,5 @@ function open(g: Game, c: Chest, at: Vec): void {
   g.give(got.bag);
   g.changed = true;
   g.note(0, 'story', 'Mở được hòm chìm', `Trong hòm là ${got.text}. Nhận ${got.xu} Xu. Mai lại có hòm khác, nhìn hải âu mà tìm.`);
-  g.discover('chest', 'Dưới nước nhẹ hơn', 'Nước đẩy lên một lực đúng bằng trọng lượng khối nước bị chiếm chỗ. Hòm 45 kg chiếm chỗ của 25 kg nước, nên dưới biển chỉ còn nặng 20 kg. Ác-si-mét tìm ra điều này hơn 2.200 năm trước.', 40);
+  g.discover('chest');
 }

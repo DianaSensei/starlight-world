@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ConView, Mirror } from '@starlight/net';
-import { airTemp, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
+import { airTemp, FINDS, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { loadUsed, saveUsed } from '../play/store';
 import { FOLK } from '../view/residents';
@@ -390,7 +390,8 @@ export class Hud {
     }
     const last = this.toasts.lastElementChild;
     if (n.kind === 'found') {
-      this.waiting.push(el('div.find', el('b', n.text), el('p', n.more ?? '')));
+      const pic = FINDS.find((f) => n.text.endsWith(`: ${f.name}`))?.icon;
+      this.waiting.push(el('div.find', pic ? icon(pic) : null, el('b', n.text), el('p', n.more ?? '')));
       return;
     }
     const line = el(`div.toast.${n.kind}`, n.text, n.kind === 'good' && n.more ? el('span', n.more) : null);
