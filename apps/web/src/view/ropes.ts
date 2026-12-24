@@ -73,6 +73,10 @@ export interface RopeSpot {
 }
 
 const gap = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const unit = (d: Vec): Vec => {
+  const l = Math.hypot(d.x, d.y, d.z) || 1;
+  return v3(d.x / l, d.y / l, d.z / l);
+};
 const mix = (a: Vec, b: Vec, t: number): Vec => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
 
 type Known = Pick<Mirror, 'cons'>;
@@ -130,8 +134,12 @@ export class RopeView {
     this.gears.begin();
     for (const id of this.strands.keys()) if (!m.ropes.has(id)) this.strands.delete(id);
     for (const r of m.ropes.values()) {
-      // Whoever draws the kite draws its line.
-      if (r.line) continue;
+      // Whoever draws the kite draws its line, but not what that is tied to.
+      if (r.line) {
+        const [at, to] = [r.b && r.b.k !== 'item' ? endPoint(m, r.b) : undefined, r.a && endPoint(m, r.a)];
+        if (at && to && gap(at, eye) < SIGHT) this.tied(b, r.b, at, sub(to, at), 0.5);
+        continue;
+      }
       const legs = this.legs(m, r, dt);
       if (!legs || legs.every((s) => s.pins.every((p) => gap(p.p, eye) > SIGHT))) continue;
       for (const s of legs) {
@@ -493,6 +501,12 @@ export class RopeView {
     const k = Math.sqrt(1 - rise * rise);
     return aim(flat > 0.05 ? v3((up.x / flat) * k, rise, (up.z / flat) * k) : v3(k, rise, 0));
   }
+  /** A knot round something, or a peg in the ground that leans away from the pull. `d`: the way the rope leads. */
+  private tied(b: Batches, e: End | undefined, at: Vec, d: Vec, size: number): void {
+    const u = unit(d);
+    if (e?.k === 'still' && Math.abs(this.terrain.ground(at.x, at.y + 0.4, at.z) - at.y) < 0.3) return b.get('l_peg').add(at, aim(v3(u.x / -3, 0.9, u.z / -3)), 1);
+    b.get('l_knot').add(at, aim(u), size);
+  }
   private knots(b: Batches, m: Mirror, r: RopeRow, legs: readonly Strand[]): void {
     const { beads } = legs[0];
     const { beads: tail } = legs[legs.length - 1];
@@ -500,17 +514,14 @@ export class RopeView {
     const knot = (e: End | undefined, at: Bead, next: Bead): void => {
       if (winch(e)) return;
       const d = sub(next, at);
-      const l = Math.hypot(d.x, d.y, d.z) || 1;
-      const turn = aim(v3(d.x / l, d.y / l, d.z / l));
-      if (e?.k === 'still' && Math.abs(this.terrain.ground(at.x, at.y + 0.4, at.z) - at.y) < 0.3) return b.get('l_peg').add(at, aim(v3(d.x / l / -3, 0.9, d.z / l / -3)), 1);
       if (e?.k === 'bean') {
         const p = m.players.get(e.id)!;
         if (!p.seated) b.get('l_coil').add(v3(p.track.p.x, p.track.p.y - 0.12, p.track.p.z), { x: 0, y: Math.sin(p.faceNow / 2), z: 0, w: Math.cos(p.faceNow / 2) }, 1.72, 0.8, 1.72);
         return;
       }
       const small = e?.k === 'item' && isCritter(m.items.get(e.id)?.kind ?? '');
-      if (!e && (r.via?.length || winch(r.a))) return b.get('rope.hook').add(at, this.hangs(at, v3(d.x / l, d.y / l, d.z / l)), 1);
-      b.get('l_knot').add(at, turn, e ? (small ? 0.8 : 1) : 0.62);
+      if (!e && (r.via?.length || winch(r.a))) return b.get('rope.hook').add(at, this.hangs(at, unit(d)), 1);
+      this.tied(b, e, at, d, e ? (small ? 0.8 : 1) : 0.62);
     };
     knot(r.a, beads[0], beads[1]);
     const last = tail.length - 1;
