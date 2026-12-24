@@ -195,8 +195,9 @@ export class Hands {
       const cord = you.carry || you.lifting || you.held ? null : meantRope(this.view.ropes, m, you, eye, this.hit);
       const work = cord && ropeNear(m, you, cord);
       if (work) return this.show(work);
-      const on = this.hit?.t ?? 'ground';
-      const tug = you.carry || you.lifting || you.held || (on !== 'ground' && on !== 'bean') ? null : tugging(m, this.me, eye.dir, on === 'bean');
+      const { hit } = this;
+      const who = hit?.t === 'bean' || hit?.t === 'person' ? markOf(m, hit) : undefined;
+      const tug = you.carry || you.lifting || you.held || (hit && hit.t !== 'ground' && !who) ? null : tugging(m, this.me, eye.dir, who);
       if (tug) {
         this.mark = tug.at;
         return this.say(tug);

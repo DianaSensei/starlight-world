@@ -17,14 +17,16 @@ export const STEP_BACK = 2.4;
 /** The place of this bean at the rope of the tug of war, -1 for none. */
 export const myPlace = (m: Mirror): number => m.tug?.at.indexOf(m.you) ?? -1;
 
-/** Beside the rope, or with it in the hands: what E does there, and where the label hangs. `aside`: the reticle is on something else. */
-export function tugging(m: Mirror, at: Vec, dir: Vec, aside = false): (Say & { at: Vec }) | null {
+/** Beside the rope, or with it in the hands: what E does there, and where the label hangs. `who`: where somebody stands that the reticle is on. */
+export function tugging(m: Mirror, at: Vec, dir: Vec, who?: Vec): (Say & { at: Vec }) | null {
   const { a, b } = fairOn(at.x, at.z);
   const p = fairAt(clamp(a, -HALF, HALF), TUG_B);
   const mark = v3(p.x, FAIR.h + 0.2, p.z);
   if (myPlace(m) >= 0) return { tip: { title: 'Kéo co', lines: [], keys: [['E', 'Thả dây']] }, cmd: { c: 'tug' }, at: mark };
   if (!nearTug(at, 2.8)) return null;
   const [dx, dz] = [p.x - at.x, p.z - at.z];
+  // Somebody on this side of the rope is meant, but not those who watch from behind it.
+  const aside = !!who && (fairOn(who.x, who.z).b - TUG_B) * (b - TUG_B) > 0;
   if (Math.abs(b - TUG_B) > OVER && (aside || dir.x * dx + dir.z * dz < 0.5 * Math.hypot(dx, dz) * Math.hypot(dir.x, dir.z))) return null;
   const on = m.tug && !m.tug.won ? m.tug.at.filter(Boolean) : [];
   if (on.length > 7) return { tip: { title: 'Kéo co', lines: ['Đủ tám đậu rồi, chờ keo sau nhé.'], keys: [] }, cmd: null, at: mark };
