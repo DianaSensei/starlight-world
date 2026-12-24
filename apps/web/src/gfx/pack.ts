@@ -1,6 +1,6 @@
 import type { Model } from './kit';
 
-/** One model of the file: name, size, step of its places in metres, how many corners, triangle corners and colours. */
+/** One model of the file: name, size, step of its places in metres, how many corners, triangle corners and colours, and where it rests if it is a piece that moves: place, turn, length. */
 interface Head {
   n: string;
   s: number;
@@ -8,6 +8,7 @@ interface Head {
   v: number;
   i: number;
   c: number;
+  r?: number[][];
 }
 
 const unzip = (buf: ArrayBuffer): Promise<ArrayBuffer> => new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -78,7 +79,8 @@ export async function readKit(file: ArrayBuffer): Promise<Map<string, Model>> {
     }
     // Front faces run the other way round in a right-handed scene.
     for (let i = 0; i < h.i; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
-    out.set(h.n, { name: h.n, pos, nor, col, surf, idx, size: h.s, reach: Math.sqrt(far) });
+    const rest = h.r?.map(([px, py, pz, qx, qy, qz, qw, long]) => ({ p: { x: px, y: py, z: pz }, q: { x: qx, y: qy, z: qz, w: qw }, long }));
+    out.set(h.n, { name: h.n, pos, nor, col, surf, idx, size: h.s, reach: Math.sqrt(far), rest });
     v0 += h.v;
     i0 += h.i;
     c0 += h.c;

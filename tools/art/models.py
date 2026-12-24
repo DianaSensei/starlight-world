@@ -263,6 +263,27 @@ def n_coconut(s):
 
 
 # ------------------------------------------------------------------- town
+def roof(s, w, d, y, h, surf, over=.35):
+    """Curved tiles in rows, a heavy ridge and corners that turn up."""
+    a = math.atan2(h, d / 2)
+    l = math.hypot(h, d / 2) + over
+    n = max(4, int((w + over * 2) / .24))
+    for z in (-1, 1):
+        cy, cz = y + h / 2 - over * .25, z * (d / 4 + over * .4)
+        s.box((0, cy, cz), (w + over * 2, .1, l), surf, .03, (z * a, 0, 0))
+        dy, dz = math.sin(a) * l / 2, math.cos(a) * l / 2
+        for i in range(n + 1):
+            x = (w + over * 2) * (i / n - .5)
+            s.rod((x, cy + .07 - dy, cz + z * dz), (x, cy + .07 + dy, cz - z * dz), .052, surf, 8)
+            s.cyl((x, cy + .07 - dy, cz + z * (dz + .01)), .066, .04, 'brass' if i % 4 == 0 else surf, 'z', 12, .008)
+        s.box((0, cy - dy - .04, cz + z * (dz - .06)), (w + over * 2 - .1, .1, .07), 'wood2', .02)
+    s.cyl((0, y + h + .1, 0), .13, w + over * 2 + .05, surf, 'x', 14, .03)
+    s.cyl((0, y + h + .25, 0), .06, w + over * 2 - .3, surf, 'x', 10, .02)
+    for x in (-1, 1):
+        s.rod((x * (w / 2 + over - .1), y + h + .18, 0), (x * (w / 2 + over + .22), y + h + .46, 0), .07, 'red', 10)
+        s.ball((x * (w / 2 + over + .23), y + h + .48, 0), .085, 'brass', seg=12)
+
+
 def flowers(s, x, y, z, n, w, kinds=('pink', 'yellow', 'foam')):
     for i in range(n):
         px = x + (i / max(1, n - 1) - .5) * w

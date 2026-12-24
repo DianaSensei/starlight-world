@@ -1,7 +1,8 @@
-import { add as plus, addScaled, AXLE, bellSize, CELL, dist, isWheel, partRot, qAxis, QID, qMul, rotate, scale, sub, v3, type Blueprint, type PartKind, type Quat, type Vec } from '@starlight/sim';
+import { add as plus, addScaled, CELL, dist, isWheel, partRot, QID, qMul, rotate, scale, sub, v3, type Blueprint, type PartKind, type Quat, type Vec } from '@starlight/sim';
 import { aim } from '../view/aim';
 import { dress, grows } from '../view/blocks';
-import { Gears, idle } from '../view/gear';
+import { Gears } from '../view/gear';
+import { fittings, SHELL } from '../view/pieces';
 import { PAINT_RGB, type Model } from './kit';
 
 /** Size of a picture on screen, px. It is painted at twice that. */
@@ -11,13 +12,6 @@ const LIGHT = v3(0.4, 0.82, 0.41);
 /** From the machine to the eye: the front of a machine points along +x. */
 const VIEW = v3(0.72, 0.5, 0.84);
 const FOV = 0.42;
-const X = v3(1, 0, 0);
-
-/** Moving pieces that are models of their own: name, place on the part and turn. */
-const PIECES: Partial<Record<PartKind, [model: string, at: Vec, turn?: Quat]>> = {
-  belt: ['belt.top', v3()], fan: ['fan.spin', v3()], prop: ['prop.spin', v3()], drill: ['drill.spin', v3()], gyro: ['gyro.spin', v3(0, 0.01, 0)],
-  sail: ['sail.cloth', v3(0, 0.64, 0)], rudder: ['rudder.blade', v3()], turbine: ['turbine.spin', v3(0, 0.22, 0.16)], lever: ['lever.arm', v3(0, -0.11, 0), qAxis(X, -0.6)], winch: ['winch.drum', v3()],
-};
 /** How much light a part takes from what is behind it. */
 const THIN = new Set<PartKind>(['bamboo', 'bell', 'lamp', 'seat', 'fan', 'prop', 'clamp', 'eye', 'lever', 'glass', 'turbine', 'wedge', 'sail', 'rudder', 'pulley']);
 
@@ -200,19 +194,17 @@ export class Portraits {
       const at = v3((p.x + 0.5) * CELL, (p.y + 0.5) * CELL, (p.z + 0.5) * CELL);
       const q = partRot(p.dir, p.yaw);
       const paint = PAINT_RGB[p.paint] ?? PAINT_RGB[0];
-      const add = (name: string, o: Vec, turn?: Quat, size = 1): void => {
+      const add = (name: string, o = v3(), turn = QID, size = 1, long = 1): void => {
         const m = this.kit.get(name);
-        const d = rotate(q, o);
-        if (m) (name === 'ice.shell' ? thin : list).push({ m, p: v3(at.x + d.x, at.y + d.y, at.z + d.z), q: turn ? qMul(q, turn) : q, paint, size });
+        if (m) (name === SHELL[p.kind] ? thin : list).push({ m, p: plus(at, rotate(q, o)), q: qMul(q, turn), paint, size, long });
       };
-      add(p.kind, v3());
-      if (p.kind === 'ice') add('ice.shell', v3());
-      const piece = PIECES[p.kind];
-      if (piece) add(...piece);
+      add(p.kind);
+      if (SHELL[p.kind]) add(SHELL[p.kind]!);
+      // A block with a rope over it turns to where the rope pulls.
       const pose = gears.poses.get(i);
-      if (p.kind === 'pulley') for (const name of ['pulley.block', 'pulley.wheel']) add(name, (pose ?? idle(q)).p, (pose ?? idle(q)).q);
-      if (p.kind === 'winch' && pose) add('winch.rope', v3());
-      if (p.kind === 'bell') for (const name of ['bell.cup', 'bell.tongue']) add(name, v3(0, AXLE, 0), undefined, bellSize(p.cfg ?? 0));
+      for (const f of fittings(this.kit, p.kind, q, p.cfg)) if (p.kind === 'pulley' && pose) add(f.model, pose.p, pose.q);
+        else add(f.model, f.p, f.q, f.size, f.long);
+      if (p.kind === 'winch' && pose) add('winch.rope');
     }
     const ground = 1600;
     const all = [...list, ...thin];

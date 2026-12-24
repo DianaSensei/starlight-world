@@ -124,7 +124,7 @@ export class ResidentView {
     if (s.load) {
       const q = qYaw(w.face);
       const h = rotate(q, v3(0, 0, 0.42 * size));
-      b.get('c_crate').add(v3(at.x + h.x, at.y - 0.06 * size, at.z + h.z), q, 0.85 * k * w.out);
+      b.lay('c_crate', v3(at.x + h.x, at.y - 0.06 * size, at.z + h.z), q, 0.85 * k * w.out);
     }
     if (s.doing === 'water' && !moving) {
       // Drops fall in an arc from the hands to the flowers.

@@ -333,6 +333,11 @@ export class Mirror {
       }
       case 'ev':
         for (const e of m.events) {
+          if (e.t === 'firework' || e.t === 'rocket') {
+            // Burnt out until somebody loads it again.
+            const p = this.cons.get(e.c)?.byId.get(e.p);
+            if (p) p.used = true;
+          }
           const p = e.t === 'sale' ? this.cons.get(e.con)?.byId.get(e.part) : undefined;
           if (e.t !== 'sale' || !p) continue;
           p.stock = { ...p.stock, [e.mat]: e.left };

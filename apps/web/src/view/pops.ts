@@ -1,6 +1,7 @@
-import { qAxis, qMul, qYaw, v3, type Quat, type Vec } from '@starlight/sim';
+import { add, qAxis, qMul, qYaw, rotate, scale, v3, type Quat, type Vec } from '@starlight/sim';
 import type { Batches } from './batches';
 import type { Fx } from './fx';
+import { fittings } from './pieces';
 
 const X = v3(1, 0, 0);
 /** How long a new part takes to spring to its size, s. */
@@ -59,7 +60,11 @@ export class Pops {
       x.t += dt;
       const u = Math.min(1, x.t / x.life);
       const k = x.rise ? (1 - u * u) * (1 + 0.3 * Math.sin(u * Math.PI)) : 1 - u;
-      if (k > 0.02) b.get(x.model).add(v3(x.p.x, x.p.y + x.rise * u * (2 - u), x.p.z), x.rise ? qMul(qYaw(u * 4), x.q) : x.q, k, k, k, x.paint, 1);
+      if (k <= 0.02) continue;
+      const [p, q] = [v3(x.p.x, x.p.y + x.rise * u * (2 - u), x.p.z), x.rise ? qMul(qYaw(u * 4), x.q) : x.q];
+      b.lay(x.model, p, q, k, k, k, x.paint);
+      // Whatever sat on it goes with it.
+      for (const f of fittings(b.kit, x.model, x.q)) b.lay(f.model, add(p, rotate(q, scale(f.p, k))), qMul(q, f.q), k * f.size, k * f.size * f.long, k * f.size, x.paint);
     }
     this.going = this.going.filter((x) => x.t < x.life);
     this.coins = this.coins.filter((c) => {

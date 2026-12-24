@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, AXLE, bellSize, CALM, CELL, dot, frontOf, helmAngle, isWheel, len, localCentre, localRot, partDef, qAxis, qConj, QID, qMul, rotate, sub, trimOf, v3, wind, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, CELL, dot, isWheel, len, localCentre, localRot, partDef, qAxis, QID, qMul, rotate, sub, v3, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Batch } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
@@ -7,14 +7,12 @@ import type { Batches } from './batches';
 import { BellView } from './bells';
 import { dress, grows, type Piece } from './blocks';
 import type { Fx } from './fx';
-import { idle, type GearPose } from './gear';
-import { lookOf } from './goods';
+import type { GearPose } from './gear';
 import { POP, popIn, type Pops } from './pops';
 import { lampColor } from './town';
+import { Works } from './works';
 
 const Y = v3(0, 1, 0);
-const Z = v3(0, 0, 1);
-const X = v3(1, 0, 0);
 /** How far a foundation stands out of the ground it is level with, metres. */
 export const PROUD = 0.035;
 /** Something on a body, and where in the world that was last. */
@@ -71,13 +69,6 @@ function strayed(g: Geo, c: ConView): void {
     }
   }
 }
-/** Height of the boom above the middle of the cell a sail stands on, metres. */
-export const BOOM = 0.64;
-/** Turns a sail or a rudder from the way it was put on to the way the driver looks. */
-function facing(c: ConView, p: Part): Quat {
-  const f = rotate(qConj(localRot(p)), frontOf(c.parts, p));
-  return qAxis(Y, Math.atan2(f.x, f.z));
-}
 /** World place of a part as shown on screen. */
 export function partPose(c: ConView, p: Part): { p: Vec; q: Quat } {
   const b = c.bodies.get(p.g);
@@ -109,22 +100,21 @@ export class MachineView {
   highlight: { c: number; p: number } | null = null;
   readonly bells = new BellView();
   private readonly geo = new Map<number, Geo>();
-  private readonly spin = new Map<number, number>();
   private smoke = 0;
-  /** Time in the world, which the wind goes by. */
-  private now = 0;
-  private sky = CALM;
   private placed: { at: Vec; wait: number }[] = [];
   /** Size of the part being drawn. */
   private k = 1;
 
+  private readonly works: Works;
+
   /** `gears`: how pulleys and drums stand that have a rope on them, by part. */
-  constructor(private readonly terrain: Terrain, private readonly wake: Ripples | null, private readonly gears: ReadonlyMap<number, GearPose>) {}
+  constructor(private readonly terrain: Terrain, private readonly wake: Ripples | null, gears: ReadonlyMap<number, GearPose>) {
+    this.works = new Works(terrain, gears, this.bells);
+  }
 
   draw(m: Mirror, b: Batches, clear: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
     this.smoke += dt;
-    this.now = m.shown;
-    this.sky = m.sky;
+    Object.assign(this.works, { dt, time, now: m.shown, sky: m.sky });
     const puffNow = this.smoke > 0.09;
     if (puffNow) this.smoke = 0;
     this.learn(m, time);
@@ -172,7 +162,7 @@ export class MachineView {
           this.k = 1.006;
         }
         const thin = pilot?.con === c.id && (part.kind === 'balloon' || part.kind === 'hydro') && hides(add(at, rotate(q, v3(0, 2.4, 0))), pilot);
-        this.part(c, part, at, q, e, raw ?? 0, heat, flash, thin ? pilot.haze : b, clear, dt, time);
+        this.part(c, part, at, q, e, raw ?? 0, heat, flash, thin ? pilot.haze : b, clear);
         if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12, halo: 0.8 });
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
@@ -227,7 +217,7 @@ export class MachineView {
         seen: new Map(c.parts.map((p) => [p.id, old?.seen.get(p.id) ?? time])), pop: old?.pop ?? new Map(),
       });
     }
-    if (fresh) this.bells.keep((id) => [...m.cons.values()].some((c) => c.byId.has(id)));
+    if (fresh) for (const x of [this.bells, this.works]) x.keep((id) => [...m.cons.values()].some((c) => c.byId.has(id)));
     const row = this.placed.some((x) => x.wait);
     for (const { at, wait } of this.placed)
       for (const g of this.geo.values()) {
@@ -272,12 +262,6 @@ export class MachineView {
     }
   }
 
-  private turn(id: number, rate: number, dt: number): number {
-    const a = ((this.spin.get(id) ?? 0) + rate * dt) % (Math.PI * 2);
-    this.spin.set(id, a);
-    return a;
-  }
-
   /** The leg of a floor that stands over the ground or in the water, stone upon stone. */
   private pier(b: Batches, at: Vec, q: Quat, heat = 0, flash = 0): void {
     const deep = at.y - CELL / 2 - this.terrain.at(at.x, at.z);
@@ -288,106 +272,48 @@ export class MachineView {
     b.get(p.coat === 'soap' ? 'coat.soap' : 'coat.glue').add(p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, qMul(q, qAxis(Y, (p.id % 4) * (Math.PI / 2))), 1, 1, 1, 0, 1, heat, flash);
   }
 
-  private part(c: ConView, p: Part, at: Vec, q: Quat, e: number, raw: number, heat: number, flash: number, b: Batches, clear: Batches, dt: number, time: number): void {
+  private part(c: ConView, p: Part, at: Vec, q: Quat, e: number, raw: number, heat: number, flash: number, b: Batches, clear: Batches): void {
     const { k } = this;
-    const paint = p.paint;
-    let lit = 1;
-    if (p.kind === 'lamp') lit = 0.12 + e * 2.1;
-    else if (p.kind === 'heater') lit = 0.1 + e * 1.4;
-    else if (p.kind === 'generator') lit = (p.wh ?? 0) > 0 ? 1.4 : 0.05;
-    else if (p.kind === 'battery') lit = c.stored > 1 ? 0.9 : 0.05;
-    else if (p.kind === 'autopilot') lit = c.served > 0 ? 1.2 : 0.1;
-    else if (partDef(p.kind).output) lit = 0.35 + e * 1.8;
-    const put = (n: string, pp: Vec, qq: Quat, sx = 1, sy = sx, sz = sx): void => b.get(n).add(pp, qq, sx * k, sy * k, sz * k, paint, lit, heat, flash);
-    const off = (x: number, y: number, z: number): Vec => add(at, rotate(q, v3(x * k, y * k, z * k)));
+    const lit = this.glow(c, p, e);
     if (p.coat) this.smear(p, at, q, b, heat, flash);
     if (p.kind === 'ice') {
-      const s = 0.55 + 0.45 * Math.cbrt(p.left ?? 1);
-      put('ice', at, q, s);
-      return clear.get('ice.shell').add(at, q, s * k, s * k, s * k, 0, 1, heat, flash);
+      const s = k * (0.55 + 0.45 * Math.cbrt(p.left ?? 1));
+      b.get('ice').add(at, q, s, s, s, p.paint, lit, heat, flash);
+      return clear.get('ice.shell').add(at, q, s, s, s, 0, 1, heat, flash);
     }
     // A floor level with the ground would share its surface with it: show it a little higher.
-    put(p.kind, p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, q);
+    b.lay(p.kind, p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, q, k, k, k, p.paint, lit, heat, flash);
+    if (p.kind === 'foundation') this.pier(b, at, q, heat, flash);
+    else this.works.draw({ c, p, at, q, e, raw, k, lit, heat, flash }, b);
+  }
+  /** How brightly its lamps and its fire shine. */
+  private glow(c: ConView, p: Part, e: number): number {
+    // No two fires flicker alike.
+    const fire = (): number => 1 + 0.13 * Math.sin(this.works.time * 9.1 + p.id * 2.3) + 0.09 * Math.sin(this.works.time * 23.7 + p.id);
     switch (p.kind) {
-      case 'foundation':
-        this.pier(b, at, q, heat, flash);
-        break;
-      case 'belt':
-        put('belt.top', at, q);
-        break;
-      case 'fan':
-        put('fan.spin', at, qMul(q, qAxis(Y, this.turn(p.id, e * 46, dt))));
-        break;
-      case 'prop':
-        put('prop.spin', at, qMul(q, qAxis(Y, this.turn(p.id, Math.sign(raw) * e * 26, dt))));
-        break;
-      case 'sail': {
-        // The cloth folds down onto its boom like a fan. While a machine is being built the sail stands for show.
-        const t = c.live ? trimOf(raw) : { open: 1, a: 0 };
-        const turn = qMul(q, qMul(facing(c, p), qAxis(Y, t.a)));
-        const open = 0.1 + 0.9 * t.open;
-        b.get('sail.cloth').add(off(0, BOOM, 0), turn, k, open * k, k, paint, 1, heat, flash);
-        const top = off(0, 3.22, 0);
-        const w = wind(top.x, top.y, top.z, this.now, this.sky);
-        b.get('sail.tell').add(top, qAxis(Y, Math.atan2(-w.z, w.x) + 0.12 * Math.sin(time * 5 + p.id)), k, k, k, 0, 1, heat, flash);
-        break;
-      }
-      case 'rudder':
-        put('rudder.blade', at, qMul(q, qMul(facing(c, p), qAxis(Y, c.live ? helmAngle(raw) : 0))));
-        break;
-      case 'drill':
-        put('drill.spin', at, qMul(q, qAxis(Y, this.turn(p.id, e * 14, dt))));
-        break;
+      case 'lamp':
+        return 0.12 + e * 2.1;
+      case 'heater':
+        return (0.1 + e * 1.4) * fire();
+      case 'generator':
+        return (p.wh ?? 0) > 0 ? 1.4 * fire() : 0.05;
+      case 'furnace':
+      case 'stove':
+        return fire();
+      case 'battery':
+      case 'saltcell':
+        return c.stored > 1 ? 0.9 : 0.05;
+      case 'charger':
+        return c.anchored ? 1.2 : 0.1;
+      case 'autopilot':
+        return c.served > 0 ? 1.2 : 0.1;
       case 'gyro':
-        put('gyro.spin', off(0, 0.01, 0), qMul(q, qAxis(Y, this.turn(p.id, c.live ? 22 : 1, dt))));
-        break;
-      case 'turbine':
-        put('turbine.spin', off(0, 0.22, 0.16), qMul(q, qAxis(Z, this.turn(p.id, 0.4 + e * 11, dt))));
-        break;
-      case 'pulley': {
-        const g = this.gears.get(p.id) ?? idle(q);
-        const [gp, gq] = [off(g.p.x, g.p.y, g.p.z), qMul(q, g.q)];
-        put('pulley.block', gp, gq);
-        put('pulley.wheel', gp, qMul(gq, qAxis(X, g.a)));
-        break;
-      }
-      case 'bell': {
-        const s = bellSize(p.cfg);
-        const turn = this.bells.pose(p, c.effort.get(-p.id) ?? 0, at, q, this.now, this.sky, dt);
-        put('bell.cup', off(0, AXLE, 0), qMul(q, qAxis(X, turn.a)), s);
-        put('bell.tongue', off(0, AXLE, 0), qMul(q, qAxis(X, turn.c)), s);
-        break;
-      }
-      case 'winch': {
-        const g = this.gears.get(p.id);
-        const turn = qMul(q, qAxis(X, g?.a ?? 0));
-        put('winch.drum', at, turn);
-        if (g) put('winch.rope', at, turn, 1, g.k, g.k);
-        break;
-      }
-      case 'lever':
-        put('lever.arm', off(0, -0.11, 0), qMul(q, qAxis(X, p.on ? 0.6 : -0.6)));
-        break;
-      case 'piston': {
-        const child = p.cg === undefined ? undefined : c.bodies.get(p.cg);
-        const own = c.bodies.get(p.g);
-        if (child && own && p.cg !== p.g) {
-          const a = add(own.p, rotate(own.q, localCentre(p)));
-          const d = add(child.p, rotate(child.q, localCentre(p)));
-          const ext = Math.hypot(d.x - a.x, d.y - a.y, d.z - a.z);
-          if (ext > 0.02) put('piston.rod', off(0, 0.18, 0), q, 1, ext + 0.09, 1);
-        }
-        break;
-      }
-      case 'stall':
-        (Object.keys(p.stock ?? {}) as MatId[]).slice(0, 6).forEach((k, i) => {
-          const [model, tint] = lookOf(k);
-          b.get(model).add(off(-0.17 + (i % 3) * 0.15, 0.21, i < 3 ? 0.12 : -0.08), qMul(q, qAxis(Y, i)), 1.15, 1.15, 1.15, tint);
-        });
-        break;
-      case 'float':
+        return c.live ? 1.3 : 0.2;
+      case 'clamp':
+      case 'cooler':
+        return 0.15 + e * 1.3;
       default:
-        void time;
+        return partDef(p.kind).output ? 0.35 + e * 1.8 : 1;
     }
   }
 }
