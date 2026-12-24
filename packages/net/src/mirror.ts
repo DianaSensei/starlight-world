@@ -94,6 +94,8 @@ export interface ItemView {
   /** Radius of a snowball, and whether it has a face. */
   r?: number;
   face?: boolean;
+  /** Notes of a bell an animal comes to, a bit for each. */
+  ear: number;
 }
 export interface PlayerView {
   id: number;
@@ -204,7 +206,7 @@ export class Mirror {
       case 'items': {
         const ids = new Set(m.items.map((i) => i.id));
         for (const id of this.items.keys()) if (!ids.has(id)) this.items.delete(id);
-        for (const i of m.items) if (!this.items.has(i.id)) this.items.set(i.id, { ...i, track: new Track(), temp: 28, broken: false, boxed: false });
+        for (const i of m.items) if (!this.items.has(i.id)) this.items.set(i.id, { ...i, track: new Track(), temp: 28, broken: false, boxed: false, ear: 0 });
         return;
       }
       case 'con': {
@@ -242,6 +244,7 @@ export class Mirror {
           v.broken = (i[9] & 1) > 0;
           v.boxed = (i[9] & 2) > 0;
           v.face = (i[9] & 4) > 0;
+          v.ear = i[9] >> 3;
           v.r = i[10] ?? undefined;
         }
         for (const p of m.players) {

@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BREATH, calendarDay, dress, DT, enrol, Game, idleInput, KEEPER, pulls, raiseLookout, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
+import { BREATH, calendarDay, dress, DT, earBits, enrol, Game, idleInput, KEEPER, pulls, raiseLookout, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type RopeRow, type ServerMsg, type Snap } from './protocol';
 
 export interface Peer {
@@ -288,7 +288,7 @@ export class Host {
       items: [...w.items.values()].map((i) => {
         const p = w.itemPos(i.id);
         const q = w.itemRot(i.id);
-        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0), i.r && r3(i.r)];
+        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0) | (earBits(this.game.minds.get(i.id)) << 3), i.r && r3(i.r)];
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();

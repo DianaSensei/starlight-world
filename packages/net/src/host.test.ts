@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { FREE_HATS, v3 } from '@starlight/sim';
+import { earNames, FREE_HATS, newEar, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { Host, MAX_PLAYERS } from './host';
 import { Mirror } from './mirror';
@@ -67,6 +67,21 @@ test('everybody sees who holds which rope, whoever comes later too', async () =>
   h.receive(b.id, { t: 'cmd', cmd: { c: 'untie', id: rope.id } });
   run(12);
   for (const s of [a, b, c]) expect([s.m.ropes.size, s.m.players.get(a.id)!.rope]).toEqual([0, 0]);
+  h.game.world.dispose();
+});
+
+test('everybody sees which bells an animal comes to', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const m = new Mirror();
+  h.join((msg: ServerMsg) => void m.take(JSON.parse(JSON.stringify(msg)) as ServerMsg), 'An', 1);
+  for (let i = 0; i < 12; i++) h.step();
+  const [hen, other] = h.game.herd;
+  expect(m.items.get(hen)!.ear).toBe(0);
+  h.game.minds.get(hen)!.ear = newEar([[0, 3, 5], [7, 3, 1], [4, 3, 0]]);
+  for (let i = 0; i < 12; i++) h.step();
+  expect(earNames(m.items.get(hen)!.ear)).toBe('Đô, Mí');
+  expect(m.items.get(other)!.ear).toBe(0);
   h.game.world.dispose();
 });
 

@@ -150,6 +150,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .toast.bad { background: #7a2740; }
 .toast.good { background: #135e63; }
 .toast span { color: var(--lamp); margin-left: 8px; }
+.toast:has(span) { border-radius: 20px; text-wrap: balance; }
 .finds { position: absolute; right: 18px; top: 62px; width: 290px; }
 .find { background: rgb(62 36 104 / .95); border-left: 4px solid var(--lamp); border-radius: var(--r); padding: 11px 15px 12px; display: grid; gap: 4px; animation: slide .3s ease-out; }
 .find:has(.ico) { grid-template-columns: 58px 1fr; column-gap: 12px; }
