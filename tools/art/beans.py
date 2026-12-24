@@ -277,7 +277,7 @@ def b_foot(s):
     # Sole, welt and heel.
     s.loft([print_(-.004, -.0625), print_(.001, -.0585), print_(.001, -.04)], 'sole')
     s.loft([print_(.003, -.0405), print_(.0055, -.037), print_(.0055, -.032), print_(-.004, -.0285)], 'welt')
-    edge = print_(.0015, -.052, 26)
+    edge = print_(.0015, -.052, 26) if s.fine >= 1 else []
     for i, (x, y, z) in enumerate(edge):
         if i % 2 == 0:
             a = math.atan2(x, z - .018)
@@ -289,6 +289,8 @@ def b_foot(s):
         cap.append([(math.cos(a) * .0715 * math.sin(b), max(-.034, .0005 + math.sin(a) * .0555 * math.sin(b)), .058 + math.cos(b) * .0705) for a in (i / 20 * TAU for i in range(20))])
     s.loft(cap, 'toecap', (False, True))
     s.loft([[(p[0] * k, p[1] * k if p[1] > -.03 else p[1], p[2] + d) for p in cap[0]] for k, d in ((1.0, .004), (1.035, .002), (1.035, -.003), (.97, -.006))], 'leather2', (False, False))
+    if s.fine < 1:
+        return
     # Tongue, laces and their bow.
     s.limb([(0, .046, .05), (0, .067, .018), (0, .088, -.002)], .021, .023, 'leather2', 7, 2, 0)
     for z, y, w in ((.043, .0605, .027), (.026, .0735, .028), (.0095, .0865, .029)):

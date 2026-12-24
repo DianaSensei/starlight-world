@@ -197,7 +197,7 @@ class Shape:
         full = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         full.calc_loop_triangles()
         de = ob.modifiers.new('light', 'DECIMATE')
-        de.ratio = min(1, tris / max(1, len(full.loop_triangles)))
+        de.ratio = min(1, tris * min(1, self.fine) ** 2 / max(1, len(full.loop_triangles)))
         out = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         b = bmesh.new()
         b.from_mesh(out)
