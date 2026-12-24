@@ -206,7 +206,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (p.swim) p.wet = w.time;
   const drive = clamp(Math.hypot(inp.mx, inp.mz), 0, 1);
   const stuck = ground?.skin === 'glue';
-  const load = (stuck ? 0.45 : 1) * (p.carry ? clamp(1 - w.carryWeight(p) / (p.fx.strong ? 160 : 90), 0.6, 1) : p.haul && (globalThis as unknown as { K?: { slow: boolean } }).K?.slow ? clamp(1 - haulShare(w, p) / (p.fx.strong ? 160 : 90), 0.6, 1) : 1) * legs(p);
+  const load = (stuck ? 0.45 : 1) * clamp(1 - (p.carry ? w.carryWeight(p) : haulShare(w, p)) / (p.fx.strong ? 160 : 90), 0.6, 1) * legs(p);
   const spring = JUMP * (p.fx.fizz ? 1.28 : 1) * (p.feel <= -1 ? 0.8 : 1) * (stuck ? 0.55 : 1);
   const pressed = inp.jump && !p.jumpWas;
   p.jumpWas = inp.jump;
@@ -216,8 +216,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const speed = (p.swim ? 3 : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
   let dir = norm(v3(inp.mx, 0, inp.mz));
   if (p.hauled) dir = stay(w, p, dir);
-  // Nobody carrying something with a friend steps off an edge by accident.
-  if ((careful || ((globalThis as unknown as { K?: { wary: boolean } }).K?.wary && p.haul && ground && !inp.jump)) && drive > 0) {
+  // Hands on something heavy, nobody steps off an edge either, except with a jump.
+  if ((careful || (p.haul && ground && !inp.jump)) && drive > 0) {
     const floorAt = (d: Vec, k: number): boolean => phys.castRay(new R.Ray(v3(at.x + d.x * k, at.y, at.z + d.z * k), { x: 0, y: -1, z: 0 }), PLAYER_STAND + 0.7, true, undefined, GROUPS.bean >>> 0, undefined, b) !== null;
     // Cracks narrower than a block are stepped over.
     const safe = (d: Vec): boolean => floorAt(d, 0.3) || floorAt(d, 0.72);
