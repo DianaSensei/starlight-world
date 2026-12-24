@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, ZONES, clamp, coldness, fireness, hourAt, isCritter, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, WORDS, ZONES, clamp, coldness, fireness, hourAt, isCritter, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -25,8 +25,8 @@ import { outlook } from './dragon';
 import { Hands } from './hands';
 import { Lens } from './lens';
 import { Keys, steer } from './keys';
-import { pick } from './pick';
-import { markOf } from './reach';
+import { pointed } from './pointing';
+import { blindfold, callee, myCloth, strike } from './pots';
 import { NetLink, SoloLink, type Link } from './link';
 import { hanging } from './rope';
 import { placeAt } from './music';
@@ -105,7 +105,7 @@ export class App {
     });
     this.touch = new Touch(this.keys);
     ui.append(this.hud.root, this.lens.root, this.touch.root, this.talk.root, this.veil, el('div.turn', 'Xoay ngang máy để chơi.'));
-    this.hud.onSlot = (i) => this.keys.touch && this.keys.press(`Digit${i + 1}`);
+    this.hud.onSlot = this.hud.calling.onWord = (i) => this.keys.touch && this.keys.press(`Digit${i + 1}`);
     if (FINGERS) this.fingers();
     else window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && this.fingers());
     this.hud.root.hidden = true;
@@ -162,6 +162,7 @@ export class App {
         if (x.t === 'deliver' && x.xu && Math.hypot(x.at.x - this.eye.pos.x, x.at.z - this.eye.pos.z) < 30) this.eye.nod = 1;
       }
       for (const x of e) if (x.t === 'ping') this.hud.pings.add(x.at, x.who, x.what);
+      for (const x of e) if (x.t === 'call') this.hud.called(x, m);
       for (const x of e) if (x.t === 'boom') this.eye.shake = Math.max(this.eye.shake, clamp(1.4 - Math.hypot(x.at.x - this.eye.pos.x, x.at.y - this.eye.pos.y, x.at.z - this.eye.pos.z) / 22, 0, 1));
     };
     m.onNote = (n) => {
@@ -391,8 +392,11 @@ export class App {
       if (code === 'Enter') this.lens.close();
     }
     const h = this.hands;
-    // While somebody waits for an answer the numbers are presents.
+    // Under the cloth there are the stick, the knot and words.
+    if (myCloth(this.mirror) && !['Space', 'KeyE', 'KeyV', 'Enter', 'Escape'].includes(code)) return;
+    // While somebody waits for an answer the numbers are presents, and words for a friend who sees nothing.
     if (digit && this.talk.who) return this.talk.give(Number(digit[1]) - 1);
+    if (digit && callee(this.mirror, this.eye.yaw)) return Number(digit[1]) > WORDS.length ? undefined : this.cmd({ c: 'call', w: Number(digit[1]) - 1 });
     if (digit) {
       const t = h.target();
       const n = Number(digit[1]) - 1;
@@ -488,18 +492,8 @@ export class App {
     }
   }
 
-  /** Shows everybody what the reticle is on, near or far; into the sky, the ground below that way. */
   private point(): void {
-    const { mirror: m, eye } = this;
-    const hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: 140, items: true, pets: true, things: true, beans: true, water: true });
-    if (!hit) {
-      const far = eye.dir.y > 0.04 ? 60 : 140;
-      const [x, z] = [eye.pos.x + Math.sin(eye.yaw) * far, eye.pos.z + Math.cos(eye.yaw) * far];
-      return this.cmd({ c: 'ping', at: { x, y: Math.max(0, this.terrain.ground(x, 99, z)), z }, what: 'here' });
-    }
-    const it = hit.t === 'item' ? m.items.get(hit.id) : undefined;
-    const what = it ? `item${it.kind}` : hit.t === 'part' ? `part${hit.part.kind}` : hit.t === 'node' ? `mat${hit.node.mat}` : hit.t === 'bean' ? `bean${hit.id}` : 'here';
-    this.cmd({ c: 'ping', at: hit.t === 'ground' || hit.t === 'part' ? hit.at : markOf(m, hit), what });
+    if (!myCloth(this.mirror)) this.cmd(pointed(this.mirror, this.terrain, this.view.nodes, this.eye));
   }
   private eat(k: MatId): void {
     this.lastFood = k;
@@ -508,7 +502,7 @@ export class App {
   private leftClick(): void {
     if (this.finale.skip()) return;
     if (this.lens.on) return this.lens.shoot();
-    if (myPlace(this.mirror) >= 0) return this.heave();
+    if (myPlace(this.mirror) >= 0 || myCloth(this.mirror)) return this.heave();
     const me = this.mirror.players.get(this.mirror.you);
     if (me?.rope) return this.hands.tieTo();
     if (this.hands.building) {
@@ -518,9 +512,9 @@ export class App {
     else if (me?.carry || me?.lifting) this.hands.winding = true;
     else this.use();
   }
-  /** The key at the rope of the tug of war. */
+  /** The key at the rope of the tug of war, or of the stick under the cloth. */
   private heave(): void {
-    const c = tugKey(this.mirror, performance.now() / 1000);
+    const c = tugKey(this.mirror, performance.now() / 1000) ?? strike(this.mirror, this.eye.yaw);
     if (c) this.cmd(c);
   }
   private get roped(): boolean {
@@ -603,6 +597,11 @@ export class App {
     if (gone < 2) this.coach.moved += gone;
     const loose = !!p && (p.glide || p.roll || p.flies || hanging(p));
     outlook.frame(eye, p, this.lookIdle, dt);
+    if (blindfold.frame(eye, m, dt)) {
+      hands.setTool({ t: 'none' });
+      this.talk.close();
+      this.lens.close();
+    }
     if (dt > 0 && gone < 4) this.pace += ((loose ? gone / dt : 0) - this.pace) * Math.min(1, dt * 5);
     if (p?.glide && this.pace > 3) this.coach.flew = true;
     if (me.x > CANAL.x1 && me.y > 2 && me.z > CANAL.z0 && me.z < CANAL.z1) this.coach.bridged = true;
@@ -654,7 +653,7 @@ export class App {
     view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: looks ? null : this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time), this.coach);
