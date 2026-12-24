@@ -96,7 +96,7 @@ Luật ở `packages/sim/src/tackle.ts`, luồn dây ở `roping.ts`, bánh xe v
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **70 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **73 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
@@ -342,6 +342,14 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Mỗi cái chạm phím là một bước: thả phím thì đậu tự trôi tới giữa cặp sào hoặc khoảng trống đang đi tới. Nhấc chân trễ 0,18 giây sau tiếng chập vẫn thoát. Nhờ vậy mạng trễ 130 ms mỗi chiều vẫn nhảy được trọn hàng.
   - Cú hất rơi xuống trước nhịp kế tiếp, nên ai cứ bấm đều tay thì vào lại đúng nhịp.
   - Có một người nhảy mẫu, ngày hội thì hai. Phố giữ kỷ lục số cặp qua liền; ngày hội xuân ai qua liền 12 cặp thì cả phố được 20 Xu, mỗi hội một lần.
+- **Kéo co** (`tug.ts`, hình ở `view/tug.ts`, bảng nhịp ở `ui/tug.ts`): mỗi bên bốn chỗ. E là nắm dây, đứng đầu nào thì vào đội ấy, người trong phố lo các chỗ còn lại. Một mình chơi được, tám bạn chia hai phe cũng được.
+  - Sợi dây kéo hai bên bằng nhau, hơn thua ở chân. Kéo đều thì chẳng ai nhúc nhích; phải cả bốn người giật cùng lúc mới thắng được chân bên kia. Vừa giật xong thì chân yếu 0,6 giây, hơn một giây không giật thì chân tự ghì chắc.
+  - Chỉ một phím (Space, chuột trái, hoặc nút to trên điện thoại): lúc rảnh là hô HÒ, 0,65 giây sau cả đội DÔ, bấm đúng lúc đó thì giật mạnh nhất. Không ai hô thì người trong phố hô. Giật mãi thì hết hơi.
+  - Hay nhất là hô HÒ ngay lúc bên kia DÔ, để mình DÔ khi chân họ đang yếu.
+  - Năm đội, thắng liền thì đội sau mạnh hơn: Bé Na, Chợ Đêm, Làng Chài, Đồi Gió, Đảo Lửa. Đo trong máy tính với người bấm lệch chừng 0,06 giây: canh đúng nhịp thắng 99, 83, 62, 33, 14% số keo; biết chọn lúc hô thì 100, 96, 89, 53, 25%; đứng im hoặc bấm loạn gần như luôn thua.
+  - Quá 60 giây thì bên đang hơn thắng. Ngày hội, mỗi đội bị hạ lần đầu trong buổi mang về 10 đến 50 Xu cho cả phố.
+  - Cơm nắm, keo và xà phòng có tác dụng như ở chỗ khác. Mùa đông sân đóng băng: chân bám kém 20% và đã trượt thì trượt lâu, nên chọn đúng lúc càng đáng giá.
+  - Mạng chậm không làm lệch nhịp: trang gửi thời điểm đang thấy trên màn hình, luật tính theo đó, tối đa 0,45 giây.
   - Ba khám phá: qua hết một hàng sào, hai bạn cùng nhảy, nhảy trọn một bài.
 
 ### Cá chép hoá rồng
