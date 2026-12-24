@@ -23,6 +23,7 @@ import { MAP } from '@starlight/sim';
 import { Air, LampField, type LampSpot } from './air';
 import { bakeSurfaces, type Surfaces } from './bake';
 import { DRY } from './dry';
+import { Fire } from './fire';
 import { Halos } from './halo';
 import { landMaterial, type LandMaterial } from './ground';
 import { kitMaterial, type KitMaterial } from './material';
@@ -80,6 +81,7 @@ export class Stage {
   readonly air = new Air();
   readonly surfaces: Surfaces;
   readonly smoke: Smoke;
+  readonly fire: Fire;
   private readonly halos: Halos;
   readonly sight = new Sight();
   private readonly lampField: LampField;
@@ -109,6 +111,7 @@ export class Stage {
     this.lampField = this.air.lamps = new LampField(s, q.lamp);
     this.sky = new Sky(s, this.air, this.surfaces);
     this.smoke = new Smoke(s, this.air, this.surfaces);
+    this.fire = new Fire(s, this.air, this.surfaces);
     this.halos = new Halos(s, this.air);
     this.kit = kitMaterial(s, this.air, this.surfaces);
     if (tier === 'low') this.kit.wear(false);
@@ -212,6 +215,7 @@ export class Stage {
   drawSmoke(): void {
     const c = this.camera;
     this.smoke.flush(c.position, c.getDirection(RIGHT), c.getDirection(UP));
+    this.fire.flush(c.position, c.getDirection(RIGHT), c.getDirection(UP));
   }
 
   /** Draws fewer pixels when frames come late, and more again after a long smooth stretch. */

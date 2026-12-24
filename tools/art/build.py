@@ -31,12 +31,14 @@ import kit  # noqa: E402
 import models  # noqa: E402
 import landmarks  # noqa: E402
 import light  # noqa: E402
+import litter  # noqa: E402
 import nature  # noqa: E402
 import places  # noqa: E402
 import reef  # noqa: E402
 import rigging  # noqa: E402
 import ropes  # noqa: E402
 import shore  # noqa: E402
+import things  # noqa: E402
 import wall  # noqa: E402
 import wares  # noqa: E402
 import wear  # noqa: E402
@@ -64,7 +66,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board', 't_shrine', 't_smithy', 't_igloo', 't_hut', 't_banyan', 't_dock')
 for i, (name, fn) in enumerate(todo.items()):
@@ -88,6 +90,7 @@ for i, (name, fn) in enumerate(todo.items()):
 FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4,
        # Places and plain things of the town.
        't_shrine': .3, 't_smithy': .3, 't_igloo': .4, 't_portal': .3, 't_toro': .35, 't_dango': .4, 't_post': .4, 't_greatlamp': .25, 't_banyan': .3, 't_curb': .35, 't_sapole': .35, 't_hut': .3, 't_crane': .3, 't_boat': .25, 't_sampan': .22, 't_thung': .2, 't_dock': .25, 't_pagoda': .25, 't_banner': .3,
+       't_zoetrope': .2, 't_shadows': .4, 't_campfire': .22, 't_snowbean': .22, 't_sledge': .22, 't_anvil': .35, 't_minecart': .2, 't_icecrystal': .4, 't_obsidian': .4, 't_rack': .22, 't_net': .3, 't_shells': .2, 't_parasol': .25, 't_sacks': .2, 't_pool': .25, 't_rill': .25,
        # What grows and what is dug.
        'n_stone': .25, 'n_ironore': .22, 'n_copperore': .22, 'n_sulfur': .25, 'n_limestone': .3, 'n_sand': .25, 'n_ice': .5, 'n_rice': .25, 'n_beans': .3, 'n_tea': .3, 'n_chili': .25, 'n_wood': .3, 'n_latex': .3, 'n_bamboo': .35,
        # Trees, rocks and cliffs.
