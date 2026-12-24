@@ -3,6 +3,7 @@ import { FOLKS, hourAt, PEOPLE, qYaw, RESIDENTS, rotate, stick, Townsfolk, v3, t
 import { band } from './band';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
+import { CLOTHES, outfit } from './wear';
 
 /** Everybody who can be spoken to right now, where they are drawn. Aiming, labels and signs read it. */
 export const FOLK: Person[] = PEOPLE.map((p, no) => ({ ...p, no }));
@@ -19,6 +20,8 @@ interface Walker {
   up: number;
   at?: Vec;
 }
+/** How long somebody moves the mouth when a talk begins, seconds: about as long as it takes to read a line. */
+const SPEECH = 2.4;
 const turnTo = (a: number, b: number, k: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 /** Draws the people with names. */
@@ -28,6 +31,8 @@ export class ResidentView {
   private readonly faces = PEOPLE.map((p) => p.yaw);
   /** Name of who is being spoken to, and what a present did to somebody. */
   talking = '';
+  /** Whose mouth moves just now, and since when. */
+  private speech = { of: '', from: 0 };
   /** Where somebody beats the drum just now. */
   drummer: Vec | undefined;
   private mood: { name: string; how: Liking; until: number } | undefined;
@@ -50,6 +55,9 @@ export class ResidentView {
   draw(b: Batches, m: Mirror, dt: number, time: number, eye: Vec, me: Vec | undefined, cheer: (at: Vec) => boolean): void {
     this.time = time;
     this.drummer = undefined;
+    if (this.speech.of !== this.talking) this.speech = { of: this.talking, from: time };
+    const says = time - this.speech.from < SPEECH;
+    const cold = m.sky.season[3] > 0.5;
     const hour = hourAt(m.shown);
     const late = hour > 23 || hour < 5.2;
     FOLK.length = PEOPLE.length;
@@ -61,7 +69,7 @@ export class ResidentView {
       const k = speaks ? 1 : room(at, eye, me);
       if (Math.hypot(eye.x - p.x, eye.z - p.z) > 90 || k < 0.05) return;
       const f = this.feel(p.name);
-      drawBean(b, { at: v3(at.x, at.y - 0.62 * (1 - k), at.z), face: this.faces[i] + (f?.shake ?? 0), speed: 0, phase: 0, grounded: true, color: p.color, hat: p.hat, time: time + p.x, emote: f?.emote ?? (cheer(p) ? 2 : speaks ? 0 : late && near > 6 ? 4 : near < 9 && Math.sin(time * 0.5 + p.x) > 0.5 ? 1 : 0), glow: 0.8, size: 1.18 * k * (speaks ? 1 + 0.012 * Math.sin(time * 16) : 1) });
+      drawBean(b, { at: v3(at.x, at.y - 0.62 * (1 - k), at.z), face: this.faces[i] + (f?.shake ?? 0), speed: 0, phase: 0, grounded: true, color: p.color, hat: p.hat, wears: outfit(CLOTHES[p.name], i, false, cold), says: speaks && says, time: time + p.x, emote: f?.emote ?? (cheer(p) ? 2 : speaks ? 0 : late && near > 6 ? 4 : near < 9 && Math.sin(time * 0.5 + p.x) > 0.5 ? 1 : 0), glow: 0.8, size: 1.18 * k * (speaks ? 1 + 0.012 * Math.sin(time * 16) : 1) });
     });
     this.walkers.forEach((w, i) => this.walk(b, m, w, i, dt, time, eye, me, hour, cheer));
     band.lead(!!this.drummer, m.shown, time);
@@ -110,8 +118,9 @@ export class ResidentView {
     const beat = Math.sin(time * 0.6 + i * 2.1);
     const emote = f?.emote ?? (speaks || moving ? 0 : cheer(at) ? 2 : !drums && s.doing !== 'doze' && band.dances(at, time) ? 3 : s.doing === 'doze' ? 4 : drums ? 0 : show && beat > 0 ? 2 : s.doing === 'sell' && near < 13 && beat > 0.35 ? 1 : s.doing === 'stand' && beat > 0.8 ? 3 : 0);
     const cold = m.sky.season[3] > 0.5;
-    const hat = m.sky.rain > 0.2 ? 'h_leaf' : cold ? 'h_wool' : p.hat;
-    drawBean(b, { at, face: w.face + (f?.shake ?? 0), speed, phase: w.phase, grounded: true, seated: sits, carry: s.load, sticks: drums ? [stick(m.shown, 0), stick(m.shown, 1)] : undefined, color: r.color, hat, time: time + i * 3.7, emote, glow: 0.8, size: size * k * (speaks ? 1 + 0.012 * Math.sin(time * 16) : 1) });
+    const wet = m.sky.rain > 0.2;
+    const hat = wet ? 'h_leaf' : cold ? 'h_wool' : p.hat;
+    drawBean(b, { at, face: w.face + (f?.shake ?? 0), speed, phase: w.phase, grounded: true, seated: sits, rests: sits, wears: outfit(CLOTHES[r.name], i, wet, cold), says: speaks && time - this.speech.from < SPEECH, carry: s.load, sticks: drums ? [stick(m.shown, 0), stick(m.shown, 1)] : undefined, color: r.color, hat, time: time + i * 3.7, emote, glow: 0.8, size: size * k * (speaks ? 1 + 0.012 * Math.sin(time * 16) : 1) });
     if (s.load) {
       const q = qYaw(w.face);
       const h = rotate(q, v3(0, 0, 0.42 * size));

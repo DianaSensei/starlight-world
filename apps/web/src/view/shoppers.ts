@@ -2,10 +2,13 @@ import type { Mirror } from '@starlight/net';
 import { qYaw, rotate, v3, type MatId, type Terrain, type Vec } from '@starlight/sim';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
+import { passer } from './wear';
 import { lookOf } from './goods';
 import { partPose } from './machines';
 
 interface Shopper {
+  /** Chooses what they wear. */
+  no: number;
   from: Vec;
   /** Where they stand to buy, and the counter they look at. */
   spot: Vec;
@@ -68,7 +71,7 @@ export class Shoppers {
     }
     const walk = Math.max(0.4, Math.hypot(from.x - near.x, from.z - near.z) / PACE);
     const no = Math.floor(Math.random() * 50);
-    this.list.push({ from, spot: near, stall, t: 0, walk, phase: Math.random() * 6, color: 1 + (no % 9), hat: HATS[no % HATS.length], mat, xu, paid: false });
+    this.list.push({ no, from, spot: near, stall, t: 0, walk, phase: Math.random() * 6, color: 1 + (no % 9), hat: HATS[no % HATS.length], mat, xu, paid: false });
   }
 
   draw(b: Batches, dt: number, time: number, eye: Vec, me?: Vec): void {
@@ -92,7 +95,7 @@ export class Shoppers {
       const size = Math.min(1, s.t * 3, Math.max(0, (s.walk - back) * 3)) * room(v3(x, y + 0.62, z), eye, me);
       if (size <= 0.03) continue;
       const at = v3(x, y + 0.62 * size, z);
-      drawBean(b, { at, face, speed: moving ? PACE : 0, phase: s.phase, grounded: true, carry: s.paid, color: s.color, hat: s.hat || undefined, time: time + s.walk * 9, emote: !moving && s.paid ? 2 : 0, glow: 0.8, size });
+      drawBean(b, { at, face, speed: moving ? PACE : 0, phase: s.phase, grounded: true, carry: s.paid, color: s.color, hat: s.hat || undefined, wears: passer(s.no), time: time + s.walk * 9, emote: !moving && s.paid ? 2 : 0, glow: 0.8, size });
       if (s.paid) {
         const [model, paint] = lookOf(s.mat);
         const q = qYaw(face);

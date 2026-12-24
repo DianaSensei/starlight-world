@@ -3,6 +3,7 @@ import { add, CELL, clamp, gripAt, isCritter, partDef, qConj, raised, ROPE_BREAK
 import { groupBounds } from '../play/pick';
 import { aim } from './aim';
 import type { Batches } from './batches';
+import { corded } from './beans';
 import { Gears } from './gear';
 import { partPose } from './machines';
 
@@ -221,6 +222,8 @@ export class RopeView {
       this.raise.set(who, up);
       if (!p.grounded) hold = s;
       const at = gripAt({ grounded: p.grounded || p.seated, swim: p.swim, face: p.faceNow }, p.track.p, true, up);
+      // The rules know only where a bean is. Its hands are a little lower, or they would hide its face.
+      if (p.grounded || p.seated || p.swim) at.y += corded(up) - up;
       const pin = { s: Math.min(s, r.len), p: at };
       pins.push(pin);
       if (!p.grounded && !p.swim && !p.seated && !p.held) hung.push([who, at, pin]);

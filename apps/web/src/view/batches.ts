@@ -17,12 +17,16 @@ const HULL = 60;
 const DRESS = 100;
 /** What the light model of a thing is called after it, see `afar` in tools/art/kit.py. */
 const FAR = '.far';
+/** Eyes, brows and mouths are specks from farther away than this. */
+const FACE = 48;
 
 /** Every model drawn this frame, one batch each, created on first use. */
 export class Batches {
   private readonly map = new Map<string, Batch>();
   /** Overrides what weather does to the models added next. */
   readonly over: Batch['over'] = {};
+  /** Scratches and dirt of what stands still come from its place. What moves would lose them at every step. */
+  private readonly loose: number | undefined;
   constructor(
     private readonly scene: Scene,
     readonly kit: Map<string, Model>,
@@ -31,7 +35,13 @@ export class Batches {
     private readonly sight: Sight,
     private readonly still = false,
     private readonly noCast: (n: string) => boolean = () => false,
-  ) {}
+  ) {
+    this.over.seed = this.loose = still ? undefined : 0.37;
+  }
+  /** Gives the copies added next the number `n`, which chooses their scratches and dirt; none ends that. */
+  mine(n?: number): void {
+    this.over.seed = n === undefined ? this.loose : Math.abs((n * 0.618034) % 1);
+  }
   get(name: string): Batch {
     let b = this.map.get(name);
     if (!b) {
@@ -53,12 +63,13 @@ export class Batches {
     if (TWINS.has(name)) return [0, TURN];
     if (name.startsWith('r_')) return [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA];
     if (name === 'w_wreck' || name === 'w_lamp') return [0, HULL];
+    if (/^b_(eye|shut|brow|smile|laugh|oh|grit)/.test(name)) return [0, FACE];
     // The larger it is, the farther its fine model reaches.
     const near = Math.min(44, Math.max(17, (this.kit.get(name.replace(FAR, ''))?.reach ?? m.size) * 8.5));
     const last = name.startsWith('d_') ? DRESS : 1e9;
     return name.endsWith(FAR) ? [near, last] : [0, this.kit.has(name + FAR) ? near : last];
   }
-  /** A still thing, and its light model for eyes far away if it has one. */
+  /** A thing, and its light model for eyes far away if it has one. */
   lay(name: string, ...at: Parameters<Batch['add']>): void {
     this.get(name).add(...at);
     if (this.kit.has(name + FAR)) this.get(name + FAR).add(...at);

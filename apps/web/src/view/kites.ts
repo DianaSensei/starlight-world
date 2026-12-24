@@ -2,8 +2,9 @@ import type { Mirror } from '@starlight/net';
 import { clamp, FAIR, fairAt, fairOf, hourAt, KITE_RACK, noteOf, qAxis, qMul, qYaw, RACK_SLOTS, rotate, smoothstep, v3, wind, type KiteKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Batches } from './batches';
-import { drawBean, inFace, room } from './beans';
+import { drawBean, inFace, reeled, room } from './beans';
 import { lampColor, rod } from './town';
+import { passer } from './wear';
 
 /** A kite as the mirror tells it. */
 export interface KiteView {
@@ -133,7 +134,7 @@ export class KitesView {
     if (out <= 0) return;
     FLIERS.forEach((f, i) => {
       const y = (this.heights[i] ??= this.terrain.at(f.at.x, f.at.z));
-      const hand = v3(f.at.x, y + 0.72 * f.size, f.at.z);
+      const hand = v3(f.at.x, y + 0.48 * f.size, f.at.z);
       const line = 3 + (f.line - 3) * out;
       const p = flown(i, hand, m.shown, line, m.sky);
       const q = flown(i, hand, m.shown - 0.1, line, m.sky);
@@ -143,7 +144,7 @@ export class KitesView {
       const r = room(at, eye, me);
       if (r > 0.05 && !inFace(at, eye) && Math.hypot(at.x - eye.x, at.z - eye.z) < 150) {
         const pull = 0.35 + 0.25 * Math.sin(m.shown * 0.6 + i * 2);
-        drawBean(b, { at: v3(at.x, at.y - 0.62 * f.size * (1 - r), at.z), face, speed: 0, phase: 0, grounded: true, color: f.color, hat: f.hat, size: f.size * r, time: time + i * 1.3, emote: 0, spool: { up: Math.atan2(p.y - hand.y, Math.hypot(p.x - hand.x, p.z - hand.z)), pull } });
+        drawBean(b, { at: v3(at.x, at.y - 0.62 * f.size * (1 - r), at.z), face, speed: 0, phase: 0, grounded: true, color: f.color, hat: f.hat, wears: passer(i * 3 + 1), size: f.size * r, time: time + i * 1.3, emote: 0, spool: { up: Math.atan2(p.y - hand.y, Math.hypot(p.x - hand.x, p.z - hand.z)), pull } });
       }
       hand.x += Math.sin(face) * 0.36 * f.size;
       hand.z += Math.cos(face) * 0.36 * f.size;
@@ -220,10 +221,10 @@ export class KitesView {
     if (!p) return undefined;
     const at = p.track.p;
     const [s, c] = [Math.sin(p.faceNow), Math.cos(p.faceNow)];
-    const up = 0.12 * Math.max(0, k.p.y - at.y) / Math.max(1, Math.hypot(k.p.x - at.x, k.p.y - at.y, k.p.z - at.z));
+    const up = Math.max(0, k.p.y - at.y) / Math.max(1, Math.hypot(k.p.x - at.x, k.p.y - at.y, k.p.z - at.z));
     const own = Math.hypot(at.x - eye.x, at.z - eye.z) < 0.5;
-    const far = own ? 0.52 : 0.37;
-    const hold = v3(at.x + s * far, (own ? eye.y - 0.34 : at.y + 0.06) + up, at.z + c * far);
+    const far = own ? 0.52 : 0.4;
+    const hold = v3(at.x + s * far, own ? eye.y - 0.34 + 0.12 * up : at.y + reeled(Math.asin(up)), at.z + c * far);
     if (own) {
       const q = qYaw(p.faceNow);
       b.get('t_kitespool').add(hold, qMul(q, qAxis(v3(1, 0, 0), time * 0.4)), 0.9);

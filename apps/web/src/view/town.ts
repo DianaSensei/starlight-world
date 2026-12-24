@@ -6,6 +6,7 @@ import { aim } from './aim';
 import { band } from './band';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
+import { outfit, passer } from './wear';
 
 interface Hang {
   at: Vec;
@@ -249,7 +250,7 @@ export class TownView {
     }
   }
 
-  draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, me: Vec | undefined, spots: LampSpot[], wake: Ripples | null, cheer: (at: Vec) => boolean): void {
+  draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, me: Vec | undefined, spots: LampSpot[], wake: Ripples | null, cheer: (at: Vec) => boolean, wet: boolean, cold: boolean): void {
     if (done.includes('great') && night > 0.02) this.skyLanterns(b, time, night);
     this.boats(b, time, wake);
     this.shades(b, dt, eye, me);
@@ -299,7 +300,7 @@ export class TownView {
       const at = v3(ZONES.market.x + 16 + Math.sin(a) * lane, 3.62, ZONES.market.z - 2 + Math.cos(a) * lane);
       const k = room(at, eye, me);
       if (k < 0.05) continue;
-      drawBean(b, { at: v3(at.x, at.y - 0.62 * (1 - k), at.z), face: stop ? a : a + (dir * Math.PI) / 2, speed: stop ? 0 : 1.2, phase: time * 6 + i, grounded: true, color: 1 + (i % 9), hat: ['h_cone', 'h_cap', 'h_band', 'h_wool'][i % 4], time: time + i, emote: happy ? 2 + (i % 2) : stop && i % 3 === 0 ? 3 : 0, glow: 0.8, size: (0.9 + (i % 3) * 0.12) * k });
+      drawBean(b, { at: v3(at.x, at.y - 0.62 * (1 - k), at.z), face: stop ? a : a + (dir * Math.PI) / 2, speed: stop ? 0 : 1.2, phase: time * 6 + i, grounded: true, color: 1 + (i % 9), hat: wet ? 'h_leaf' : ['h_cone', 'h_cap', 'h_band', 'h_wool'][i % 4], wears: outfit(passer(i), i, wet, cold), time: time + i, emote: happy ? 2 + (i % 2) : stop && i % 3 === 0 ? 3 : 0, glow: 0.8, size: (0.9 + (i % 3) * 0.12) * k });
     }
   }
 }

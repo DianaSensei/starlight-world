@@ -17,7 +17,7 @@ export interface Model {
   reach?: number;
 }
 
-const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
+export const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
 export const PAINT_RGB = PAINTS.map(hex);
 /** Bare timber, iron, cane and brick. */
 export const BARE: Readonly<Record<string, readonly [number, number, number]>> = { wood: hex('#b9814f'), wedge: hex('#b9814f'), iron: hex('#9aa5b4'), bamboo: hex('#d9bd62'), brick: hex('#c9654b'), foundation: [1, 1, 1], glass: [1, 1, 1] };
@@ -25,7 +25,7 @@ export const BARE: Readonly<Record<string, readonly [number, number, number]>> =
 /** What weather does to a model: 0 snow settles on it, 1 it moves and shakes snow off, 2 it loses its leaves in autumn, 3 nothing, 4 it withers like grass, 5 it keeps its leaves all year and only turns gold in places. */
 export type Bare = 0 | 1 | 2 | 3 | 4 | 5;
 const LEAFY = new Set(['p_bush', 'p_bush2', 'p_green', 'p_green2', 'n_wood', 'n_latex']);
-export const bareOf = (name: string): Bare => (LEAFY.has(name) ? 2 : name === 'p_grass' ? 4 : name === 't_banyan' ? 5 : /^(fx_|b_|h_|r_|w_|d_wares|d_cart|t_lantern|t_shade|t_mat|t_curb|t_tug|t_kite)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
+export const bareOf = (name: string): Bare => (LEAFY.has(name) ? 2 : name === 'p_grass' ? 4 : name === 't_banyan' ? 5 : /^(fx_|b_|h_|r_|w_|d_wares|d_cart|d_wear|t_lantern|t_shade|t_mat|t_curb|t_tug|t_kite)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
 /** Stands outside for years: dirt along its foot, streaks below its edges, moss on its stones. */
 const OLD = /^(t_|d_(home|gate|news))/;
 

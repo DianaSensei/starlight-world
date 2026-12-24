@@ -1,6 +1,7 @@
 import { BUILDINGS, qYaw, rotate, v3, type BuildingKind, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { readKit } from '../gfx/pack';
+import type { Model } from '../gfx/kit';
 import type { Stage } from '../gfx/stage';
 import { Batches } from './batches';
 
@@ -19,13 +20,15 @@ const GLOW = [1, 0.62, 0.3] as const;
  *  comes in a file of its own that the page asks for after its first picture. */
 export class DressView {
   private set: Batches | null = null;
-  constructor(private readonly stage: Stage) {}
+  /** `kit`: where the clothes of beans go, for they move about. */
+  constructor(private readonly stage: Stage, private readonly kit: Map<string, Model>) {}
 
   async load(): Promise<void> {
     const r = await fetch('./dress.bin');
     if (!r.ok) throw new Error(`dress.bin: ${r.status}`);
     const { scene, kit, shadow, sight } = this.stage;
     const models = await readKit(await r.arrayBuffer());
+    for (const [n, m] of models) if (n.startsWith('d_wear_')) this.kit.set(n, m);
     // Goods lie under a roof, and what shades them is painted on them already.
     const set = new Batches(scene, models, kit.mat, shadow, sight, true, (n) => /^d_(wares|cart|news)/.test(n));
     const seen: Partial<Record<BuildingKind, number>> = {};

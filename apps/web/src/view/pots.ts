@@ -3,6 +3,7 @@ import { BEAM, CALLERS, clothOf, cordOf, FAIR, fairAt, knotAt, POTS_A, POTS_B, w
 import { aim } from './aim';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
+import { passer } from './wear';
 import type { Fx } from './fx';
 import { rod } from './town';
 
@@ -134,7 +135,7 @@ export class PotsView {
       const body = v3(f.x, FAIR.h + 0.62 * size, f.z);
       const r = room(body, eye, me);
       if (r < 0.05) return;
-      drawBean(b, { at: v3(body.x, body.y - 0.62 * size * (1 - r), body.z), face: f.yaw, speed, phase: f.step, grounded: true, color: k.color, hat: k.hat, size: size * r, time: time + i * 0.7, emote: there && time < f.calls ? 2 : 0 });
+      drawBean(b, { at: v3(body.x, body.y - 0.62 * size * (1 - r), body.z), face: f.yaw, speed, phase: f.step, grounded: true, color: k.color, hat: k.hat, wears: passer(i * 2 + 3), size: size * r, time: time + i * 0.7, emote: there && time < f.calls ? 2 : 0 });
     });
   }
   /** What just happened at the pots. */
