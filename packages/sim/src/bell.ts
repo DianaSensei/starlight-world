@@ -160,9 +160,10 @@ export class Bells {
       s.v = go;
       const air = wind(at.x, at.y, at.z, time, sky);
       const u = Math.hypot(air.x - go.x, go.y, air.z - go.z);
-      const blown = blows(u, size);
+      // A breeze plays with the clapper on the screen only: here it would never come to rest.
+      const blown = blows(u, size) * TONGUE * size > BREEZE ? u : 0;
       if (!s.awake) {
-        if (blown * TONGUE * size < BREEZE && len(jerk) < 3) continue;
+        if (!blown && len(jerk) < 3) continue;
         s.awake = true;
         s.how = len(jerk) < 3 ? 'wind' : 'bump';
         s.by = s.far = undefined;
@@ -175,7 +176,7 @@ export class Bells {
         // Whatever holds it there keeps it still.
         if (s.va * s.a > 0) s.va *= Math.abs(s.va) > 1.5 ? -0.15 : 0;
       }
-      dangle(s, drop, u, size, time, p.id, dt);
+      dangle(s, drop, blown, size, time, p.id, dt);
       s.pull = 0;
       const off = s.c - s.a;
       if (Math.abs(off) > GAP) {
@@ -184,7 +185,7 @@ export class Bells {
         if (hard > 0) {
           // One that leans on the wall already does not strike it.
           if (hard > FAINT && !s.leans && time - s.rang > APART) {
-            if (!s.hand && blown * TONGUE * size > BREEZE && Math.abs(s.a) < GAP / 2) Object.assign(s, { how: 'wind', by: undefined, far: undefined });
+            if (!s.hand && blown && Math.abs(s.a) < GAP / 2) Object.assign(s, { how: 'wind', by: undefined, far: undefined });
             this.ring(h, p, s, Math.min(1, hard / LOUD), time);
           }
           s.vc = s.va - way * hard * (s.hand || hard < 1.5 ? 0 : SPRINGY);

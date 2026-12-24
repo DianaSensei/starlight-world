@@ -43,7 +43,7 @@ export function shoreLookout(g: Game): void {
   if (!standing(g, plan) && plan.every((p) => free(g, p))) raiseLookout(g);
   const con = standing(g, plan);
   const base = con?.parts.find((p) => p.kind === 'foundation')?.g;
-  if (!con || base === undefined) return;
+  if (!con || base === undefined) return g.note(0, 'info', 'Chỗ chòi gác cũ đang vướng công trình khác nên bác Mộc chưa dựng lại được.', 'Dọn chỗ rồi nhận lại đơn, hoặc tự dựng một cái sàn cao năm mét đúng chỗ đó.');
   let todo = plan.filter((p) => free(g, p));
   for (let left = -1; todo.length !== left; ) {
     left = todo.length;
