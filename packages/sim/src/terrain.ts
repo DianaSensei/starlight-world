@@ -154,6 +154,21 @@ function coveHeight(h: number, x: number, z: number): number {
   return h;
 }
 
+/** The festival ground beside the market: a level court, its long side along the ring of stalls and open towards it. */
+export const FAIR = { x: -6, z: 11.4, hx: 12, hz: 8, h: 3, yaw: Math.atan2(0.6, 0.8) } as const;
+/** A place on it, `a` metres along its long side and `b` towards the market. */
+export const fairAt = (a: number, b: number): { x: number; z: number } => ({ x: FAIR.x + 0.8 * a + 0.6 * b, z: FAIR.z - 0.6 * a + 0.8 * b });
+/** The same the other way round. */
+export const fairOn = (x: number, z: number): { a: number; b: number } => ({ a: 0.8 * (x - FAIR.x) - 0.6 * (z - FAIR.z), b: 0.6 * (x - FAIR.x) + 0.8 * (z - FAIR.z) });
+/** How far a point lies outside of it, metres; below zero inside. */
+export function offFair(x: number, z: number): number {
+  const { a, b } = fairOn(x, z);
+  const [p, q] = [Math.abs(a) - FAIR.hx, Math.abs(b) - FAIR.hz];
+  return Math.hypot(Math.max(p, 0), Math.max(q, 0)) + Math.min(0, Math.max(p, q));
+}
+/** Is this on the festival ground, or within a margin of it? */
+export const inFair = (x: number, z: number, m = 0): boolean => offFair(x, z) < m;
+
 /** Middle of the road from the market up Wind hill: it winds, and comes straight through the market gate. */
 export const roadX = (z: number): number => 22 + 2 * Math.sin(z * 0.08) * smoothstep(13, -3, z);
 
@@ -202,6 +217,7 @@ export function rawHeight(x: number, z: number): number {
     const t = smoothstep(p.r + (p.id === 'hill' ? 3 : 6), p.r, d);
     if (t > 0) h = lerp(h, p.h, t);
   }
+  if (Math.abs(x - FAIR.x) < 20 && Math.abs(z - FAIR.z) < 20) h = lerp(h, FAIR.h, smoothstep(4.4, 1.5, offFair(x, z)));
   return harbourHeight(h, x, z);
 }
 
