@@ -6,7 +6,7 @@ import type { Stage } from '../gfx/stage';
 import { Batches } from './batches';
 
 /** What dresses a kind of building up: a model for every one of them, or some that take turns. */
-export const SETS: Partial<Record<BuildingKind, readonly [name: string, models: number]>> = { stall: ['d_wares', 8], cart: ['d_cart', 4], board: ['d_news', 3], gate: ['d_gate', 3], house: ['d_home', 6] };
+export const SETS: Partial<Record<BuildingKind, readonly [name: string, models: number]>> = { stall: ['d_wares', 8], cart: ['d_cart', 4], board: ['d_news', 3], gate: ['d_gate', 3], house: ['d_home', 6], shrine: ['d_shrine', 1], smithy: ['d_smithy', 1], igloo: ['d_igloo', 2], hut: ['d_hut', 3], banyan: ['d_banyan', 1], dock: ['d_dock', 3] };
 
 /** Two small lamps under the roof of every stall and one in every cart: where they hang on it, how big and what colour. */
 const LAMPS: Partial<Record<BuildingKind, readonly Vec[]>> = { stall: [v3(-0.85, 2.72, 0.62), v3(0.85, 2.72, 0.62)], cart: [v3(0.42, 2.36, 0.5)] };
@@ -50,7 +50,7 @@ export class DressView {
       if (Math.hypot(h.at.x - eye.x, h.at.z - eye.z) > 90) continue;
       const on = Math.min(1, Math.max(0, night * 6 - h.seed * 0.3));
       const k = on * (0.94 + 0.06 * Math.sin(time * 7 + h.seed * 5));
-      b.get(h.shape).add(h.at, qYaw(h.seed), h.size, h.size, h.size, 3, 0.04 + k * 0.96);
+      b.lay(h.shape, h.at, qYaw(h.seed), h.size, h.size, h.size, 3, 0.04 + k * 0.96);
       if (k > 0.02) spots.push({ x: h.at.x, y: h.at.y - 0.25, z: h.at.z, k: 0.8 * k, c: GLOW, r: 4.5, halo: 0.34 * k, up: 0.1 });
     }
   }
