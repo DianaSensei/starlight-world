@@ -6,6 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { byRack, coldness, CRAGS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, roadX, SKY, Terrain, v3, type Quat, type Vec } from '@starlight/sim';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
+import { slopes } from './slopes';
 
 /** The bed goes on this far behind the end of the map, metres: clear water would show that there is nothing. */
 const BEYOND = 260;
@@ -149,23 +150,29 @@ export class Plants {
 
   constructor(scene: Scene, t: Terrain, kit: Map<string, Model>, mat: Material, density: number, shadow: ShadowGenerator | null, sight: Sight, free: (x: number, z: number, m?: number) => boolean) {
     const make = (n: string, cast = false, far?: number, from?: number): Batch => {
-      const b = new Batch(scene, kit.get(n)!, mat, !cast);
+      const b = new Batch(scene, kit.get(n)!, mat, !cast, cast && shadow ? kit.get(`${n}.far`) : undefined);
       if (cast && shadow) shadow.addShadowCaster(b.mesh);
       b.within(sight, cast && !!shadow, true, far, from).begin();
       this.all.push(b);
       return b;
     };
-    const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true, 26), pine2: make('p_pine2', true, undefined, 26), palm: make('p_palm', true, 26), palm2: make('p_palm2', true, undefined, 26), rock: make('p_rock', true), lily: make('p_lily'), moss: make('p_cliff', true), bare: make('p_cliff2', true), dark: make('p_cliffdark', true), snow: make('p_cliffsnow', true), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
+    /** Fine from close by, light from `near` metres on. */
+    const duo = (n: string, near: number, cast = true): Pick<Batch, 'add' | 'end'> => {
+      const two = [make(n, cast, near), make(`${n}.far`, cast, undefined, near)];
+      return { add: (...at) => two.forEach((b) => b.add(...at)), end: () => two.forEach((b) => b.end()) };
+    };
+    const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true, 21), pine2: make('p_pine2', true, undefined, 21), palm: make('p_palm', true, 26), palm2: make('p_palm2', true, undefined, 26), rock: duo('p_rock', 22), rockdark: duo('p_rockdark', 22), rocksnow: duo('p_rocksnow', 22), lily: duo('p_lily', 16, false), moss: duo('p_cliff', 40), bare: duo('p_cliff2', 40), dark: duo('p_cliffdark', 40), snow: duo('p_cliffsnow', 40), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
     tall.bush.shy = 2.6;
     const plant = (kind: 'bush' | 'pine' | 'palm', p: Vec, q: Quat, size: number): void => {
       tall[kind].add(p, q, size);
       tall[`${kind}2`].add(p, q, size);
     };
     for (const c of CRAGS) for (const k of c.kind === 'reef' ? (['reef', 'reef2'] as const) : [c.kind]) tall[k].add(v3(c.x, c.y - 0.1 * c.s, c.z), qMul(qYaw(c.yaw), qAxis(v3(1, 0, 0), c.tilt)), c.s);
-    const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, NEAR), flower2: make('p_flower2', false, 75, NEAR), shroom: make('p_mushroom', false, 80) };
+    const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, NEAR), flower2: make('p_flower2', false, 75, NEAR), shroom: make('p_mushroom', false, 13), shroom2: make('p_mushroom.far', false, 80, 13) };
     this.lowBatches = Object.values(low);
     const flower = [low.flower, low.flower2];
-    const sprig = (batch: Batch | Batch[], at: Vec, yaw: number, size: number, paint = 0): void => void this.low.push({ kind: batch === flower ? 'flower' : batch === low.shroom ? 'shroom' : 'grass', batches: Array.isArray(batch) ? batch : [batch], at, yaw, size, paint });
+    const shroom = [low.shroom, low.shroom2];
+    const sprig = (batch: Batch | Batch[], at: Vec, yaw: number, size: number, paint = 0): void => void this.low.push({ kind: batch === flower ? 'flower' : batch === shroom ? 'shroom' : 'grass', batches: Array.isArray(batch) ? batch : [batch], at, yaw, size, paint });
     let s = 7;
     const r = (): number => {
       s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
@@ -190,9 +197,9 @@ export class Plants {
       const at = v3(x, y - 0.03, z);
       if (cold > 0.5) {
         if (k < 0.045 && free(x, z, 1.5)) plant('pine', at, q, size * 1.1);
-        else if (k < 0.08 && free(x, z, 1)) tall.rock.add(at, q, size);
+        else if (k < 0.08 && free(x, z, 1)) tall.rocksnow.add(at, q, size);
       } else if (fire > 0.5) {
-        if (k < 0.05 && free(x, z, 1)) tall.rock.add(at, q, size * 1.2);
+        if (k < 0.05 && free(x, z, 1)) tall.rockdark.add(at, q, size * 1.2);
       } else if (Math.hypot(x - 128, z - 72) < 42) {
         if (k < 0.05 && free(x, z, 0.5)) plant('palm', at, q, 0.8 + r() * 0.4);
         else if (k < 0.1 && free(x, z)) sprig(low.grass, at, yaw, size);
@@ -202,7 +209,7 @@ export class Plants {
         if (k < 0.62) sprig(low.grass, at, yaw, size * (1 + thick * 0.3));
         else if (k < 0.745 && free(x, z, 1)) plant('bush', at, q, size);
         else if (k < 0.755 && free(x, z, 1)) tall.rock.add(at, q, size * 0.8);
-        else if (k < 0.775 && thick < 0) sprig(low.shroom, at, yaw, size);
+        else if (k < 0.775 && thick < 0) sprig(shroom, at, yaw, size);
       }
     }
     // Flowers grow in drifts of one colour with a few strangers in between, and bushes and stones gather at their edge.
@@ -241,7 +248,9 @@ export class Plants {
       if (r() < 0.7) sprig(low.grass, at, a * 3, 0.8 + r() * 0.6);
       else sprig(flower, at, a * 3, 1, 1 + Math.floor(r() * 8));
     }
-    for (const x of Object.values(tall)) x.end();
+    const steep = { fern: make('p_fern', false, 55), vine: make('p_vine', false, 70), scree: make('p_scree', false, 60), screedark: make('p_screedark', false, 60), rocksnow: tall.rocksnow };
+    slopes(t, density, free, (kind, at, q, size, yaw) => (kind === 'grass' ? sprig(low.grass, at, yaw, size) : void steep[kind].add(at, q, size)));
+    for (const x of [...Object.values(tall), ...Object.values(steep)]) x.end();
     this.clear(() => false);
   }
 

@@ -118,14 +118,15 @@ gC=mix(gC,dust,heap*.9);gS*=1.-.75*heap;gR=mix(gR,.96,heap);gH=mix(gH,.3+.3*z.b,
 float cl=sst(.87,.70,up+(n3-.5)*.1)*(1.-cold*sst(.40,.58,na.g*.35+nb.r*.5+n3*.08+(up-.62)*1.1))*step(.15,w.y+n2*.3);
 // Sand does not hold on the steep sides under water: a diver sees the rock of the island.
 if(airTop.w>.5)cl=max(cl,sst(.74,.62,up+(n1-.5)*.34)*step(w.y,.4));
-if(cl>.003){vec2 an=abs(N0.xz);float zx=sst(-.12,.12,an.x-an.y);vec3 rk=mix(mix(vec3(.88,.86,.86),vec3(1.12,1.06,.98),n1),vec3(.42,.34,.34),hot);rk=mix(rk,rk*vec3(.62,.86,.5),sst(.45,.75,n1)*sst(.5,.85,up)*(1.-hot)*(1.-cold));
-vec2 pz=w.xy;vec2 px=w.zy;
-${lay('rock', 'cl', 'rk', 0.95, 'pz', 'wx.xy,wy.xy', 'vec3(1.,0.,0.)', 'vec3(0.,1.,0.)')}
+if(cl>.003){// Which way the rock is projected: along the face as it is, for at sharp cuts the smooth normal points elsewhere and the beds would be drawn out into stripes.
+vec3 fn=normalize(cross(wx,wy)+vec3(0.,1e-9,0.));vec2 an=abs(N0.xz)*.6+abs(fn.xz);bool flt=abs(fn.y)>.86;float zx=flt?0.:sst(-.16,.16,an.x-an.y);vec3 rk=mix(mix(vec3(.88,.86,.86),vec3(1.12,1.06,.98),n1),vec3(.42,.34,.34),hot);rk=mix(rk,rk*vec3(.62,.86,.5),sst(.45,.75,n1)*sst(.5,.85,up)*sst(.3,.62,nb.g*.7+n3*.3)*(1.-hot)*(1.-cold));
+vec2 pz=flt?w.xz:w.xy;vec2 zdx=flt?wx.xz:wx.xy;vec2 zdy=flt?wy.xz:wy.xy;vec3 zup=flt?vec3(0.,0.,1.):vec3(0.,1.,0.);vec2 px=w.zy;
+${lay('rock', 'cl', 'rk', 0.95, 'pz', 'zdx,zdy', 'vec3(1.,0.,0.)', 'zup')}
 if(zx>.01){vec3 c0=gC;vec3 s0=gS;${lay('rock', 'cl', 'rk', 0.95, 'px', 'wx.zy,wy.zy', 'vec3(0.,0.,1.)', 'vec3(0.,1.,0.)')}gC=mix(c0,gC,zx);gS=mix(s0,gS,zx);}
 // From close by the big slabs show cracks, chips and grain of their own.
-float rf=length(wx)+length(wy);float rn=(1.-sst(.014,.06,rf))*abs(zx*2.-1.)*cl;if(rn>.01){vec2 rp=zx>.5?px:pz;vec2 r1=zx>.5?wx.zy:wx.xy;vec2 r2=zx>.5?wy.zy:wy.xy;mat2 rm=mat2(.8,.6,-.6,.8)/3.1;vec3 rq=vec3(rm*rp+.37,${LAYER.rock}.);
-vec4 ra=textureGrad(surfA,rq,rm*r1,rm*r2);vec2 rs=(textureGrad(surfB,rq,rm*r1,rm*r2).xy*2.-1.)*rm*3.1;vec4 rg=wide(textureGrad(surfA,vec3(rp*2.3,${LAYER.noise}.),r1*2.3,r2*2.3));
-float rc=ra.g*ra.g;gC*=mix(1.,mix(.45,1.,sst(.05,.13,rc))*mix(.8,1.16,sst(.14,.46,rc))*mix(.86,1.1,sst(.2,.8,rg.b*.6+rg.g*.4)),rn);gS+=(zx>.5?vec3(0.,rs.y,rs.x):vec3(rs,0.))*3.2*rn;gH=mix(gH,gH*.5+ra.a*.6,rn);}}
+float rf=length(wx)+length(wy);float rn=(1.-sst(.014,.06,rf))*abs(zx*2.-1.)*cl;if(rn>.01){vec2 rp=zx>.5?px:pz;vec2 r1=zx>.5?wx.zy:zdx;vec2 r2=zx>.5?wy.zy:zdy;mat2 rm=mat2(.985,.174,-.174,.985)/${TILE[LAYER.chip]}.;vec3 rq=vec3(rm*rp+.37,${LAYER.chip}.);
+vec4 ra=textureGrad(surfA,rq,rm*r1,rm*r2);vec2 rs=(textureGrad(surfB,rq,rm*r1,rm*r2).xy*2.-1.)*rm*3.;vec4 rg=wide(textureGrad(surfA,vec3(rp*2.3,${LAYER.noise}.),r1*2.3,r2*2.3));
+float rc=ra.g*ra.g;gC*=mix(1.,rc*1.5*mix(.86,1.1,sst(.2,.8,rg.b*.6+rg.g*.4)),rn);float li=landEnv.z*rn*(1.-hot)*(1.-cold)*step(.6,w.y)*sst(.62,.72,rg.g*.5+rg.b*.22+n1*.34);gC=mix(gC,gC*mix(vec3(.98,1.12,.74),vec3(1.28,.92,.5),sst(.68,.8,n3)),li*.62);gS+=(zx>.5?vec3(0.,rs.y,rs.x):flt?vec3(rs.x,0.,rs.y):vec3(rs,0.))*3.2*rn;gH=mix(gH,gH*.5+ra.a*.6,rn);}}
 // Same line as roadX() of the rules; the courts lie on top of its ends.
 float rx=abs(g.x-22.-2.*sin(g.y*.08)*sst(13.,-3.,g.y));float road=(1.-sst(1.7,2.35,rx+wob*.7))*sst(-62.,-58.,g.y)*step(g.y,16.);
 road=max(road,(1.-sst(1.6,2.25,abs(g.y-40.)+wob*.7))*sst(-54.,-51.,g.x)*(1.-sst(-10.,-8.,g.x)));

@@ -820,92 +820,66 @@ def n_bamboo(s):
                 s.spray(e, a, 6, .52, 'leaf', 'leaf2', rnd)
 
 
+def inside(blobs, me, k=.8):
+    """Tells whether a spot lies deep inside another ball of the same crown."""
+    rest = [q for i, q in enumerate(blobs) if i != me]
+    return lambda p: any((p - Vector(q[:3])).length < q[3] * k for q in rest)
+
+
 def crown(s, blobs, a, b, seed=0, fill=1, leaf=.32):
-    """Leafy balls that overlap, light ones on top. fill: share of the leaves."""
+    """Leafy balls that overlap, light ones on top. fill: share of the leaves; a full crown has many small ones over a dark heart."""
     for i, (x, y, z, r) in enumerate(blobs):
-        s.leafy((x, y, z), r, a, b, seed + i * 1.7, .84, int((80 + 130 * min(1.5, r)) * fill), leaf, oval=fill >= 1)
+        if fill >= 1:
+            s.leafy((x, y, z), r, a, b, seed + i * 1.7, .84, int((130 + 270 * min(1.5, r)) * fill), leaf * .8, hid=inside(blobs, i), core='leafshade')
+        else:
+            s.leafy((x, y, z), r, a, b, seed + i * 1.7, .84, int((80 + 130 * min(1.5, r)) * fill), leaf, oval=False)
 
 
-def trunk(s, h, r, surf, lean=0, roots=5):
-    n = 5
-    for i in range(n):
-        u, v = i / n, (i + 1) / n
-        s.rod((lean * u * u, u * h, 0), (lean * v * v, v * h + .03, 0), r * (1 - .38 * u), surf, 14)
-    for i in range(roots):
-        a = i / roots * math.tau + .4
-        s.rod((math.cos(a) * r * 2.1, -.04, math.sin(a) * r * 2.1), (math.cos(a) * r * .5, h * .2, math.sin(a) * r * .5), r * .42, surf, 8)
+def bole(s, h, r, surf, roots=5, seed=0, m=26):
+    """A trunk in one piece: grooved bark, a slight swing, and a foot that runs out into roots."""
+    ys = [-.08, .0, .06, .14, .26, .42, .64, .9, 1.2, 1.55]
+    ys = [y for y in ys if y < h - .15] + [h]
+    ring = lambda y: [Vector(s_at(i / m * math.tau, y)) for i in range(m)]  # noqa: E731
+
+    def s_at(a, y):
+        lobe = (.5 + .5 * math.cos(roots * (a - .4) + .5 * math.sin(y * 9))) ** 2
+        q = r * (1.02 - .4 * y / h) * (1 + .05 * math.sin(2 * a + y * 2.4 + seed) + .035 * math.sin(5 * a - y * 3.1))
+        q += r * (1.65 * lobe + .22) * math.exp(-max(0, y + .02) / .13)
+        # Every other corner lies a little deeper: the grooves of the bark.
+        q *= 1 - (.075 if round(a / math.tau * m) % 2 else 0) * (1 + .6 * math.sin(y * 7 + a * 3))
+        return (math.cos(a) * q + .035 * math.sin(y * 2.1 + seed), y, math.sin(a) * q + .03 * math.sin(y * 1.6 + 1 + seed))
+    rows = [ring(y) for y in ys]
+    s.faces([[u[i], v[i], v[(i + 1) % m], u[(i + 1) % m]] for u, v in zip(rows, rows[1:]) for i in range(m)], surf)
+    s.faces([rows[-1][::-1]], surf)
+    return s_at
 
 
 def tree(s, bark, crown1, crown2, h=1.7, seed=0):
-    trunk(s, h + .3, .2, bark)
-    for i in range(3):
-        a = i * 2.1 + seed
-        s.rod((0, h * .72, 0), (math.cos(a) * .6, h + .35, math.sin(a) * .6), .07, bark, 8)
+    at = bole(s, h + .3, .2, bark, 5, seed)
+    for i in range(4):
+        a = i * 1.62 + seed
+        o = at(a, h * (.66 + .05 * i))
+        s.limb([(o[0] * .3, o[1] - .12, o[2] * .3), (math.cos(a) * .2, h * .84, math.sin(a) * .2), (math.cos(a) * .42, h + .08, math.sin(a) * .42), (math.cos(a) * .66, h + .42, math.sin(a) * .66)], .085, .035, bark, 8, 3)
+    # A branch that has broken off, and moss on the side away from the sun.
+    o = at(seed + 5.2, h * .52)
+    d = Vector((math.cos(seed + 5.2), .5, math.sin(seed + 5.2)))
+    s.limb([tuple(Vector(o) - d * .06), tuple(Vector(o) + d * .05), tuple(Vector(o) + d * .12)], .045, .03, bark, 7, 2)
+    s.rod(tuple(Vector(o) + d * .11), tuple(Vector(o) + d * .128), .026, 'cane', 8)
+    for i in range(5):
+        a = 3.5 + i * .42
+        o = at(a, .1 + .09 * (i % 3))
+        s.ball((o[0] * .96, o[1], o[2] * .96), .07, 'moss', (1, .55, 1), 8)
     crown(s, [(0, h + .62, 0, .92), (.68, h + .42, .2, .62), (-.6, h + .45, .38, .6), (.1, h + .35, -.7, .62), (.35, h + .4, .68, .5), (-.55, h + .55, -.42, .52), (-.12, h + 1.22, .08, .66), (.42, h + 1.02, -.3, .46), (-.45, h + 1.0, .3, .42)], crown1, crown2, seed)
+    return at
 
 
 @model
 def n_wood(s):
-    tree(s, 'wood2', 'leaf', 'leaf2')
-
-
-@model
-def n_latex(s):
-    tree(s, 'stone', 'leaf2', 'green', 2.1, 3)
-    s.torus((0, 1.0, 0), .19, .018, 'cream', 'y', 14, 6, 1, (.35, 0, 0))
-    s.lathe((0, .72, .24), [(0, 0), (.08, .01), (.1, .1), (.085, .1), (0, .03)], 'wood', 14)
-    s.cyl((0, .8, .24), .08, .01, 'white', 'y', 14, 0)
-
-
-@model
-def n_rice(s):
-    for i in range(16):
-        a = i * 2.4
-        r = .08 + .5 * math.sqrt(i / 16)
-        x, z = math.cos(a) * r, math.sin(a) * r
-        h = .62 + (i % 4) * .07
-        for k in range(3):
-            b = a + k * 2.1
-            s.box((x + math.cos(b) * .05, h * .42, z + math.sin(b) * .05), (.028, h * .85, .008), 'leaf2' if k else 'leaf', 0, (.18 * math.sin(b), -b, .22 * math.cos(b)))
-        s.rod((x, h * .5, z), (x + math.cos(a) * .1, h + .1, z + math.sin(a) * .1), .008, 'green', 5)
-        for k in range(5):
-            u = k / 5
-            s.ball((x + math.cos(a) * (.1 + u * .13), h + .1 - u * u * .16, z + math.sin(a) * (.1 + u * .13)), .024, 'yellow', (1, 1.35, 1), 6)
-
-
-@model
-def n_beans(s):
-    for i, (x, z) in enumerate([(0, 0), (.45, .2), (-.4, .28), (.1, -.45), (-.3, -.3)]):
-        h = .85 + (i % 3) * .12
-        s.rod((x, 0, z), (x, h, z), .014, 'bamboo2', 6)
-        for k in range(7):
-            a = k * 2.3 + i
-            y = .16 + k * h * .12
-            s.ball((x + math.cos(a) * .11, y, z + math.sin(a) * .11), .1, 'leaf' if k % 2 else 'leaf2', (1, .35, 1), 8)
-            if k % 2:
-                s.rod((x + math.cos(a + 1) * .1, y, z + math.sin(a + 1) * .1), (x + math.cos(a + 1) * .15, y - .17, z + math.sin(a + 1) * .15), .02, 'green', 6)
-
-
-@model
-def n_tea(s):
-    for i, (x, z, r) in enumerate([(0, 0, .42), (.55, .2, .33), (-.5, .15, .35), (.08, -.52, .34)]):
-        s.rock((x, r * .72, z), r, 'pine' if i % 2 else 'leaf', i * 1.7, .8, 3)
-        for k in range(8):
-            a = k * 2.4 + i
-            q = .35 + (k % 3) * .22
-            s.ball((x + math.cos(a) * r * q, r * (.72 + .8 * math.sqrt(1 - q * q)) - .02, z + math.sin(a) * r * q), .05, 'leaf2', (.6, 1.3, .6), 6)
-
-
-@model
-def n_chili(s):
-    for i, (x, z) in enumerate([(0, 0), (.42, .25), (-.42, .2), (.05, -.45)]):
-        s.rod((x, 0, z), (x, .4, z), .022, 'wood2', 6)
-        s.rock((x, .5, z), .27, 'leaf' if i % 2 else 'pine', i * 2.1, .85, 2)
-        for k in range(7):
-            a = k * 2.4 + i
-            y = .36 + (k % 3) * .12
-            px, pz = x + math.cos(a) * .25, z + math.sin(a) * .25
-            s.lathe((px, y, pz), [(0, -.13), (.012, -.09), (.028, -.02), (.02, .015), (0, .02)], 'red', 7, 0, (.15 * math.sin(a), 0, .25 * math.cos(a)))
+    at = tree(s, 'wood2', 'leaf', 'leaf2')
+    # Shelves of fungus climb one side.
+    for i, (a, y, r) in enumerate(((1.5, .62, .085), (1.75, .75, .07), (1.4, .86, .055), (1.95, .55, .05))):
+        x, _, z = at(a, y)
+        s.lathe((x * .92, y, z * .92), [(0, -.03), (r * .6, -.022), (r, .0), (r * .92, .014), (0, .03)], 'cream' if i % 2 else 'garlic', 11)
 
 
 @model
@@ -914,57 +888,6 @@ def n_coconut(s):
     palm(s, 1.6, 9, 11, .03, 1.45, 8)
     for x, z in ((.5, .35), (-.4, .42), (-.2, -.5)):
         s.ball((x, .1, z), .115, 'wood2', (1.1, .95, 1), 10)
-
-
-def ore(s, stone, vein, seed):
-    s.rock((0, .3, 0), .72, stone, seed, .78, 3)
-    s.rock((.55, .12, .3), .38, stone, seed + 1, .8, 2)
-    s.rock((-.5, .1, -.3), .42, stone, seed + 2, .75, 2)
-    for i in range(11):
-        a = i * 2.4 + seed
-        u = .25 + (i % 4) * .2
-        r = .7 * math.cos(math.asin(min(.95, u)))
-        s.box((math.cos(a) * r * .97, .3 + u * .54, math.sin(a) * r * .97), (.17, .15, .15), vein, .03, (a, u * 3, a * .7))
-
-
-@model
-def n_stone(s):
-    ore(s, 'stone', 'stone2', 1)
-
-
-@model
-def n_ironore(s):
-    ore(s, 'stone2', 'ironore', 4)
-
-
-@model
-def n_copperore(s):
-    ore(s, 'stone', 'copperore', 7)
-
-
-@model
-def n_sulfur(s):
-    ore(s, 'dark', 'sulfur', 9)
-
-
-@model
-def n_limestone(s):
-    for i, (x, z, r) in enumerate([(0, 0, .62), (.5, .3, .42), (-.45, .2, .4), (.1, -.5, .38)]):
-        for k in range(3):
-            s.cyl((x, .1 + k * .2, z), r * (1 - k * .16), .19, 'lime' if k % 2 else 'cream', 'y', 9, .04, r * (.94 - k * .16), (0, i + k, 0))
-
-
-@model
-def n_sand(s):
-    s.lathe((0, 0, 0), [(1.0, -.05), (.8, .12), (.5, .35), (.2, .52), (0, .56)], 'sand', 20)
-    s.lathe((.6, 0, .4), [(.5, -.05), (.3, .14), (0, .25)], 'sand', 16)
-
-
-@model
-def n_ice(s):
-    for i, (x, z, h, r, t) in enumerate([(0, 0, 1.5, .28, .08), (.4, .15, .95, .22, .35), (-.38, .1, 1.1, .24, -.3), (.1, -.4, .8, .2, .2), (-.15, .42, .65, .18, -.15)]):
-        s.cyl((x, h * .45, z), r, h * .9, 'ice', 'y', 6, .02, r * .8, (0, i, t * -.6))
-        s.cyl((x + t * h * .55, h * 1.0, z), r * .8, h * .3, 'ice', 'y', 6, .01, .01, (0, i, t * -.6))
 
 
 # ------------------------------------------------------------------- town
@@ -1044,152 +967,6 @@ def t_stall(s):
         s.prism([(x - .02, 1.59), (x + .02, 1.59), (x + .02, 1.4), (x - .02, 1.5)], -.8, -.62, 'wood2', .004)
 
 
-@model
-def t_shrine(s):
-    s.box((0, .13, 0), (4, .26, 4), 'stone', .05)
-    s.box((0, .33, 0), (3.4, .16, 3.4), 'stone2', .04)
-    for x in (-1.3, 1.3):
-        for z in (-1.3, 1.3):
-            s.cyl((x, 1.6, z), .11, 2.5, 'red', 'y', 14, .02)
-    for k, (w, y) in enumerate(((4.2, 2.85), (2.7, 3.75))):
-        s.lathe((0, y, 0), [(w * .72, 0), (w * .7, .08), (w * .35, .5), (.2, .75), (0, .78)], 'tile2', 4, 0, (0, PI / 4, 0))
-        if k == 0:
-            s.box((0, 3.5, 0), (1.5, .6, 1.5), 'cream', .03)
-    s.ball((0, 4.7, 0), .16, 'brass', seg=14)
-    s.lathe((0, 1.9, 0), [(.12, -.5), (.4, -.35), (.52, 0), (.4, .35), (.12, .5)], 'glow', 20, .05)
-
-
-def thatch(s, y, tiers, wide=.24, seed=1):
-    """A round straw roof of tiers of bundles side by side, each bundle a little longer or shorter than the next.
-    tiers: (radius, height) of every edge from the eaves up, then the tip."""
-    rnd = random.Random(seed)
-    at = lambda r, t, h: Vector((math.cos(t) * r, h, math.sin(t) * r))  # noqa: E731
-    for i, ((r0, y0), (r1, y1)) in enumerate(zip(tiers, tiers[1:])):
-        last = i == len(tiers) - 2
-        s.lathe((0, y, 0), [(r0 * .93, y0 - .04), (r0 * .94, y0 + .02), (max(.02, r1 * .88), y1 - .04)] + ([(0, y1 - .04)] if last else []), 'thatch', 28)
-        m = max(10, round(r0 * math.tau / wide))
-        cards = []
-        for k in range(m):
-            out, drop = rnd.uniform(-.02, .035) * r0, rnd.uniform(-.02, .08)
-            c = 'thatch' if rnd.random() < .55 else 'rope'
-            a, b, h = (k + .03) / m * math.tau, (k + .97) / m * math.tau, (k + .5) / m * math.tau
-            top = max(.03, r1 * .93)
-            up, low = y + y1 + .05, y + y0 - drop
-            ridge, tip = at(top, h, up + .05), at(r0 + out + .05, h, low - .01)
-            left = [at(top, a, up), ridge, tip, at(r0 + out, a, low + .05)]
-            right = [ridge, at(top, b, up), at(r0 + out, b, low + .05), tip]
-            for q in (left, right):
-                cards.append((q, c))
-                if i == 0:
-                    # The eaves are seen from below.
-                    cards.append((q[::-1], c))
-
-        def lit(q, m=m, rise=(r0 - r1) / max(.05, y1 - y0)):
-            t = math.atan2(q.z, q.x)
-            side = ((t * m / math.tau) % 1 - .5) * 1.1
-            r = math.hypot(q.x, q.z) or 1
-            return Vector((q.x / r - side * math.sin(t), rise, q.z / r + side * math.cos(t)))
-        s._cards(cards, lit)
-
-
-@model
-def t_hut(s):
-    for x in (-1.7, 1.7):
-        for z in (-1.5, 1.5):
-            s.cyl((x, .05, z), .1, 1.1, 'wood2', 'y', 10, .015)
-            s.cyl((x, 1.65, z), .06, 2.1, 'wood2', 'y', 10, .01)
-    # A deck of planks on stilts, with two steps up to the door.
-    for i in range(12):
-        s.box((-1.74 + i * .316, .56, 0), (.3, .1, 3.5), 'wood' if i % 3 else 'wood2', .015)
-    for y, z in ((.2, 2.12), (.4, 1.86)):
-        s.box((-.15, y, z), (1.1, .07, .3), 'wood', .015)
-    s.box((0, 1.65, 0), (3.06, 2.1, 2.66), 'bamboo2', 0)
-    # Walls of upright bamboo, tied together in two places.
-    for i in range(22):
-        x = -1.575 + i * .15
-        for z in (-1.38, 1.38):
-            if z > 0 and -.62 < x < .32:
-                continue
-            if z > 0 and .68 < x < 1.36:
-                s.cyl((x, 1.06, z), .074, .92, 'bamboo', 'y', 8, .012)
-                continue
-            s.cyl((x, 1.66 + .02 * math.sin(i * 2.3), z), .074, 2.12, ('bamboo', 'bamboo', 'bamboo2')[i % 3], 'y', 8, .012)
-    for i in range(18):
-        for x in (-1.6, 1.6):
-            s.cyl((x, 1.66 + .02 * math.sin(i * 1.7), -1.275 + i * .15), .074, 2.12, ('bamboo', 'bamboo2', 'bamboo')[i % 3], 'y', 8, .012)
-    for y in (1.02, 2.3):
-        s.rod((-1.7, y, -1.46), (1.7, y, -1.46), .03, 'rope', 6)
-        for x in (-1.68, 1.68):
-            s.rod((x, y, -1.4), (x, y, 1.4), .03, 'rope', 6)
-    # The door, half behind a cloth in the colour of the house.
-    for i in range(4):
-        s.box((-.495 + i * .23, 1.42, 1.4), (.22, 1.62, .07), 'wood' if i % 2 else 'wood2', .012)
-    for x in (-.66, .36):
-        s.box((x, 1.45, 1.44), (.09, 1.75, .14), 'wood2', .015)
-    s.box((-.15, 2.33, 1.45), (1.25, .1, .18), 'wood2', .02)
-    s.ball((.18, 1.35, 1.46), .035, 'brass', seg=10)
-    for i in range(3):
-        s.box((-.46 + i * .31, 2.03, 1.51), (.3, .5, .018), 'cloth', .006, (.05 * (i - 1), 0, 0))
-    # A lit window under a shutter that is propped open.
-    s.box((1.02, 1.85, 1.38), (.62, .56, .05), 'glow', .01)
-    for x in (.68, 1.36):
-        s.box((x, 1.85, 1.43), (.06, .72, .1), 'wood2', .01)
-    for y in (1.54, 2.16):
-        s.box((1.02, y, 1.43), (.74, .06, .1), 'wood2', .01)
-    s.box((1.02, 1.85, 1.41), (.03, .56, .03), 'wood2', .004)
-    for i in range(6):
-        s.cyl((.745 + i * .11, 2.02, 1.66), .05, .56, 'bamboo', 'y', 7, .008, None, (-.95, 0, 0))
-    s.rod((.78, 1.57, 1.46), (.78, 1.9, 1.82), .014, 'wood2', 6)
-    # Floats and a coil of rope by the door.
-    for y, c in ((1.9, 'red'), (1.66, 'white'), (1.42, 'red')):
-        s.ball((-1.15, y, 1.55), .1, c, (1, 1.15, 1), 12)
-    s.rod((-1.15, 1.3, 1.55), (-1.15, 2.4, 1.5), .012, 'rope', 5)
-    s.torus((-1.15, .68, 1.55), .17, .04, 'rope', 'y', 18, 6)
-    s.torus((-1.13, .74, 1.55), .15, .04, 'rope', 'y', 18, 6)
-    thatch(s, 2.62, [(2.72, 0), (2.1, .42), (1.42, .86), (.72, 1.3), (.1, 1.68)])
-    s.lathe((0, 4.24, 0), [(.2, 0), (.24, .08), (.13, .16), (.17, .3), (0, .36)], 'rope', 14)
-
-
-@model
-def t_igloo(s):
-    s.lathe((0, 0, 0), [(1.85, 0), (1.82, .5), (1.6, 1.05), (1.15, 1.55), (.55, 1.82), (0, 1.88)], 'snow', 20, .008)
-    for y, r in ((.45, 1.83), (.92, 1.66), (1.35, 1.33)):
-        s.torus((0, y, 0), r, .02, 'ice', 'y', 24, 5)
-    s.cyl((0, .55, 1.75), .72, 1.0, 'snow', 'z', 18, .06)
-    s.cyl((0, .5, 2.24), .5, .06, 'dark', 'z', 18, 0)
-    s.ball((0, .85, 2.3), .12, 'glow', seg=12)
-
-
-@model
-def t_smithy(s):
-    s.box((0, .1, 0), (4.4, .2, 3.6), 'stone2', .05)
-    s.box((0, 1.3, -1.2), (4.2, 2.3, .9), 'brick', .05)
-    s.box((0, .85, -.72), (1.4, 1.0, .1), 'dark', .06)
-    s.box((0, .6, -.68), (1.1, .45, .08), 'redglow', .05)
-    s.cyl((1.2, 3.1, -1.2), .4, 2.0, 'brick', 'y', 14, .05, .3)
-    for x in (-2, 2):
-        s.box((x, 1.4, 1.4), (.18, 2.5, .18), 'wood2', .03)
-    s.box((0, 2.7, .1), (4.9, .14, 3.7), 'tile2', .04, (.12, 0, 0))
-    s.box((-1.1, .45, .7), (.5, .5, .5), 'wood2', .04)
-    s.box((-1.1, .8, .7), (.75, .2, .32), 'iron2', .05)
-
-
-@model
-def t_greatlamp(s):
-    s.cyl((0, .3, 0), 1.9, .6, 'stone', 'y', 28, .08)
-    s.cyl((0, .75, 0), 1.35, .35, 'stone2', 'y', 28, .06)
-    for i in range(4):
-        a = i * PI / 2 + PI / 4
-        s.cyl((math.cos(a) * 2.6, 3.9, math.sin(a) * 2.6), .16, 7.8, 'red', 'y', 14, .03)
-    s.torus((0, 7.7, 0), 2.6, .14, 'red', 'y', 40, 8)
-    s.cyl((0, 7.4, 0), .06, .9, 'brass', 'y', 10, .01)
-    for i in range(4):
-        a = i * PI / 2 + PI / 4
-        s.rod((math.cos(a) * 2.6, 7.7, math.sin(a) * 2.6), (0, 7.8, 0), .07, 'red', 8)
-    for y in (1.5, 6.85):
-        s.cyl((0, y, 0), .8, .22, 'brass', 'y', 28, .04)
-
-
 def _great(y):
     """Outline of the great lantern: radius at a height above its middle."""
     t = min(1, abs(y) / 2.6)
@@ -1264,256 +1041,9 @@ def t_greatlamp__paper(s):
 
 
 @model
-def t_post(s):
-    s.lathe((0, 0, 0), [(.27, 0), (.27, .08), (.2, .13), (.19, .24), (.12, .3), (0, .3)], 'stone', 20)
-    s.cyl((0, 1.8, 0), .075, 3.3, 'wood2', 'y', 16, .015, .06)
-    for y in (.42, 3.0):
-        s.torus((0, y, 0), .075, .018, 'brass', 'y', 18, 6)
-    s.rod((-.12, 3.36, 0), (.8, 3.36, 0), .042, 'wood2', 10)
-    s.rod((0, 2.95, 0), (.4, 3.34, 0), .03, 'wood2', 8)
-    s.lathe((0, 3.42, 0), [(.16, 0), (.15, .03), (.05, .12), (0, .2)], 'tile2', 16)
-    s.rod((.7, 3.34, 0), (.7, 3.05, 0), .01, 'dark')
-
-
-def lantern(s, prof, lobes):
-    """Paper stretched over bamboo rings: the outline swells between them."""
-    top, bottom = prof(1)[1], prof(0)[1]
-    n = lobes * 3
-    pts = []
-    for i in range(n + 1):
-        r, y = prof(i / n)
-        pts.append((r * (.945 + .055 * abs(math.sin(i / 3 * PI)) ** .7), y))
-    s.lathe((0, 0, 0), pts, 'paper', 26)
-    for y, d in ((bottom, -1), (top, 1)):
-        r = prof(0 if d < 0 else 1)[0]
-        s.cyl((0, y, 0), r + .02, .045, 'wood2', 'y', 18, 0)
-        s.torus((0, y + d * .012, 0), r + .02, .01, 'brass', 'y', 18, 4)
-    s.rod((0, bottom - .02, 0), (0, bottom - .14, 0), .009, 'red')
-    s.ball((0, bottom - .15, 0), .028, 'brass', seg=8)
-    s.lathe((0, bottom - .36, 0), [(0, 0), (.036, .005), (.03, .12), (.016, .19), (0, .2)], 'red', 8, .2)
-
-
-@model
-def t_lantern(s):
-    lantern(s, lambda u: (.09 + .265 * math.sin(max(.0, min(1, u)) * PI) ** .62, (u - .5) * .6), 7)
-
-
-@model
-def t_lantern2(s):
-    lantern(s, lambda u: (.05 + .31 * math.sin(u ** .62 * PI) ** .8 + .06 * u, (u - .5) * .74), 8)
-
-
-@model
-def t_lantern3(s):
-    lantern(s, lambda u: (.11 + .115 * math.sin(max(.0, min(1, u)) * PI) ** .3, (u - .5) * .86), 9)
-
-
-@model
-def t_lantern4(s):
-    lantern(s, lambda u: (.08 + .3 * (1 - abs(2 * u - 1)) ** .9, (u - .5) * .66), 6)
-
-
-@model
-def t_portal(s):
-    for x in (-1, 1):
-        s.box((x * 1.5, 1.7, 0), (.4, 3.4, .5), 'blue', .08)
-        for i in range(5):
-            s.ball((x * 1.5, .5 + i * .6, .27), .08, 'glow' if i % 2 else 'pink', seg=10)
-    s.box((0, 3.6, 0), (3.9, .7, .55), 'blue', .12)
-    s.box((0, 3.6, .29), (3.1, .42, .03), 'cyan', .03)
-    s.box((0, .06, 0), (3.6, .12, 1.4), 'dark', .03)
-
-
-@model
-def t_banyan(s):
-    """The old tree in the middle of the night market, with a bench all the way round."""
-    s.lathe((0, 0, 0), [(2.5, 0), (2.5, .42), (2.44, .48), (2.0, .48), (1.98, .36), (0, .34)], 'stone', 48)
-    s.lathe((0, .46, 0), [(2.02, 0), (2.02, .06), (2.56, .06), (2.56, 0)], 'wood', 48)
-    rnd = random.Random(5)
-    on = lambda a, r, y: (math.cos(a) * r, y, math.sin(a) * r)  # noqa: E731
-    s.lathe((0, 0, 0), [(1.97, .345), (1.2, .4), (0, .44)], 'moss', 40)
-    # Many roots grown into one trunk, each going on as a limb of its own.
-    s.cyl((0, 1.6, 0), .46, 2.6, 'wood2', 'y', 16, 0, .36)
-    limbs = []
-    for i in range(11):
-        a = i / 11 * math.tau
-        foot = 1.05 + .5 * (i % 3) / 2
-        r = .17 + .05 * (i % 2)
-        s.limb([on(a - .16, foot + .22, .16), on(a, foot * .74, .47), on(a + .25, .52, 1.05), on(a + .6, .4, 1.9), on(a + .9, .4, 2.6)], r * .7, r * 1.15, 'wood2', 10)
-        if i % 3 == 2:
-            continue
-        b = a + 1.0 + rnd.uniform(-.1, .1)
-        far = 2.9 + .5 * (i % 2)
-        way = [on(a + .85, .38, 2.5), on(b, .75, 3.15), on(b + .12, 1.6, 3.85 + .2 * (i % 2)), on(b + .02, far, 4.6)]
-        s.limb(way, .2, .07, 'wood2', 9)
-        s.limb([way[2], on(b + .4, 2.2, 4.25), on(b + .55, far - .1, 4.75)], .1, .05, 'wood2', 7)
-        limbs.append(b)
-    s.limb([(0, 2.6, 0), (.1, 3.6, .05), (-.1, 5.2, .1)], .34, .16, 'wood2', 9)
-    # Air roots: some only hang, some have reached the soil.
-    for i in range(20):
-        b = limbs[i % len(limbs)] + rnd.uniform(-.05, .3)
-        r = rnd.uniform(1.25, 2.6)
-        top = 3.5 + (r - 1.2) * .55
-        if i % 5 == 0:
-            r = rnd.uniform(1.25, 1.6)
-            s.limb([on(b, r, 3.75), on(b + .04, r - .04, 2.3), on(b - .03, r + .03, 1.1), on(b, r, .32)], .035, .06, 'wood2', 7, 4)
-            continue
-        low = rnd.uniform(2.2, 3.1)
-        s.limb([on(b, r, top), on(b + .02, r + .02, (top + low) / 2), on(b - .01, r, low)], .022, .007, 'wood2', 5, 3)
-    # Flat pads of leaves in rings; people stand below, so the undersides are leaves too.
-    pads = [(0, 6.1, 0, 1.9, .7)]
-    pads += [(*on(i / 8 * math.tau, 2.55, 5.05 + (i % 2) * .4), 1.32 + (i % 3) * .12, .62) for i in range(8)]
-    pads += [(*on(i / 6 * math.tau + .5, 1.5, 6.55 + (i % 2) * .3), 1.15, .74) for i in range(6)]
-    pads += [(*on(i / 11 * math.tau + .3, 3.65, 4.72 + (i % 3) * .24), .82 + (i % 2) * .12, .66) for i in range(11)]
-    for i, (x, y, z, r, flat) in enumerate(pads):
-        rest = [q for q in pads if q[:3] != (x, y, z)]
-        deep = lambda p: any(math.hypot(p.x - a, (p.y - b) / f, p.z - c) < q * .74 for a, b, c, q, f in rest)  # noqa: E731, B023
-        s.leafy((x, y, z), r, 'leafdeep' if i % 3 else 'leaf', 'leaf2' if i % 2 else 'leaf', i * 1.7, flat, int(270 * r * r), .36, True, hid=deep)
-
-
-@model
-def t_banner(s):
-    """A tall festival flag, sewn to its pole along one side and to a bar on top. It bears the bean of the town."""
-    s.lathe((0, 0, 0), [(.2, 0), (.2, .1), (.12, .18), (0, .18)], 'stone2', 16)
-    s.cyl((0, 1.9, 0), .04, 3.7, 'bamboo', 'y', 12, .01)
-    for y in (.75, 1.5, 2.25, 3.0):
-        s.torus((0, y, 0), .04, .008, 'bamboo2', 'y', 12, 5)
-    s.ball((0, 3.8, 0), .07, 'brass', seg=12)
-    s.rod((-.08, 3.56, 0), (.76, 3.56, 0), .024, 'bamboo2', 8)
-    s.flag(.055, .7, 1.05, 3.53, 'flag', 'flagtrim')
-    for i in range(5):
-        s.torus((.05, 1.3 + i * .52, 0), .02, .007, 'cream', 'y', 10, 4)
-    s.patch((.378, 2.86, .012), .215, 'flagcream', 28)
-    s.patch((.378, 2.86, .018), .12, 'flagred', 24, 1.28)
-    for x in (.34, .416):
-        s.patch((x, 2.9, .023), .017, 'flagink', 10, 1.7)
-    for i in range(3):
-        s.patch((.378, 2.25 - i * .3, .012), .085 - i * .014, 'flagcream', 4, 1.15)
-
-
-@model
 def t_table_shade(s):
     """The cloth of the parasol over a table, apart from it so that it can fold."""
     s.shade(((.02, 2.52), (.5, 2.45), (.95, 2.3), (1.3, 2.08), (1.32, 1.95)), 12, 1.95)
-
-
-@model
-def t_boat(s):
-    for side in (-1, 1):
-        for k, (y, w) in enumerate(((.06, .3), (.2, .44), (.34, .53))):
-            for i in range(6):
-                u0, u1 = i / 6 * 2 - 1, (i + 1) / 6 * 2 - 1
-                x0, x1 = side * w * (1 - abs(u0) ** 2.6), side * w * (1 - abs(u1) ** 2.6)
-                rise0, rise1 = .3 * abs(u0) ** 3, .3 * abs(u1) ** 3
-                s.rod((x0, y + rise0, u0 * 1.7), (x1, y + rise1, u1 * 1.7), .085, 'paint' if k == 2 else 'wood', 6)
-    s.box((0, .06, 0), (.55, .08, 2.5), 'wood2', .02)
-    for z in (-.7, .2, .9):
-        s.box((0, .34, z), (.9, .05, .26), 'wood', .012)
-    s.rod((.5, .5, -.2), (1.1, .1, .5), .025, 'bamboo')
-    s.lathe((0, .5, 1.62), [(0, .2), (.06, .2), (.1, .3), (.06, .42), (0, .42)], 'glow', 14)
-
-
-@model
-def t_dock(s):
-    """A landing stage laid over the edge of a harbour: the edge runs along z, the water lies towards +x."""
-    rnd = random.Random(4)
-    n = 42
-    for i in range(n):
-        w = 12.2 / n
-        s.box((-1.12 + rnd.uniform(-.02, .02), -.02 + rnd.uniform(-.006, .008), -6.1 + (i + .5) * w), (2.52, .09, w - .022), ('wood', 'wood', 'wood2')[rnd.randrange(3)], .012, (0, rnd.uniform(-.004, .004), 0))
-    s.box((-1.12, -.03, 0), (2.4, .06, 12.1), 'dark', 0)
-    # Kerb on the shore side, half sunk in the sand.
-    z = -6.1
-    while z < 6:
-        l = min(rnd.uniform(.5, .85), 6.12 - z)
-        s.box((-2.5, -.02, z + l / 2), (.3, .22, l - .025), ('stone', 'stone2')[rnd.randrange(2)], .035, (0, rnd.uniform(-.03, .03), 0))
-        z += l
-    # The face: planks down into the water, a stout beam on top.
-    for k in range(4):
-        s.box((.2, -.24 - k * .27, 0), (.09, .25, 12.2), ('wood2', 'wood')[k % 2], .012)
-    s.box((.2, .05, 0), (.2, .17, 12.36), 'wood2', .03)
-    posts = [-6.1, -3.05, 0, 3.05, 6.1]
-    for i, z in enumerate(posts):
-        top = .95 if i in (0, 4) else .5
-        s.cyl((.4, top / 2 - 1.3, z), .15, top + 2.6, 'wood2', 'y', 18, .03, .135)
-        for y in (top - .2, top - .15, top - .1):
-            s.torus((.4, y, z), .145, .026, 'cream', 'y', 20, 6)
-        s.cyl((.4, top + .015, z), .125, .05, 'paint', 'y', 18, .015)
-        if top > .9:
-            s.cyl((.4, top + .06, z), .1, .05, 'brass', 'y', 14, .01)
-            s.lathe((.4, top + .08, z), [(.075, 0), (.1, .08), (.09, .19), (.05, .24), (0, .245)], 'glow', 14)
-            for a in range(4):
-                s.rod((.4 + math.cos(a * PI / 2) * .1, top + .08, z + math.sin(a * PI / 2) * .1), (.4 + math.cos(a * PI / 2) * .07, top + .33, z + math.sin(a * PI / 2) * .07), .009, 'brass', 6)
-            s.lathe((.4, top + .32, z), [(.12, 0), (.11, .025), (.03, .09), (0, .13)], 'tile2', 14)
-    # Rope along the two outer bays; the middle is open for boarding. Old tyres against the hulls.
-    for a, b in ((posts[0], posts[1]), (posts[3], posts[4])):
-        ya, yb = [(.72 if p in (posts[0], posts[4]) else .34) for p in (a, b)]
-        last = None
-        for i in range(11):
-            u = i / 10
-            p = (.42, ya + (yb - ya) * u - .74 * u * (1 - u), a + (b - a) * u)
-            if last:
-                s.rod(last, p, .022, 'cream', 7)
-            last = p
-    for m in (-4.6, -1.9, 1.15, 4.6):
-        s.torus((.36, -.62, m), .25, .085, 'rubber', 'x', 26, 10)
-        for d in (-.12, .12):
-            s.rod((.3, .1, m + d), (.36, -.42, m + d * .8), .014, 'cream', 6)
-    # A ladder for whoever fell in.
-    for z in (2.0, 2.52):
-        s.rod((.34, .62, z), (.34, -1.7, z), .035, 'bamboo', 10)
-        s.rod((.34, .6, z), (-.05, .56, z), .03, 'bamboo', 10)
-        s.rod((-.05, .56, z), (-.08, 0, z), .03, 'bamboo', 10)
-    for i in range(6):
-        s.rod((.34, -.1 - i * .26, 1.98), (.34, -.1 - i * .26, 2.54), .026, 'bamboo2', 8)
-    # Coiled rope, a crate of floats, a sign with an anchor.
-    for k in range(4):
-        s.torus((-1.75, .06 + k * .05, -4.9), .3 - k * .012, .032, 'cream', 'y', 26, 7)
-    tail = [(-1.47, .06, -4.86), (-1.36, .06, -4.62), (-1.12, .06, -4.5), (-.86, .06, -4.62), (-.62, .06, -4.86), (-.36, .06, -4.88)]
-    for a, b in zip(tail, tail[1:]):
-        s.rod(a, b, .03, 'cream', 7)
-        s.ball(b, .03, 'cream', seg=8)
-    s.box((-1.85, .24, 4.75), (.72, .42, .72), 'wood', .02, (0, .2, 0))
-    for y in (.12, .36):
-        s.box((-1.85, y, 4.75), (.77, .07, .77), 'wood2', .012, (0, .2, 0))
-    for x, z, c in ((-2.0, 4.6, 'foam'), (-1.68, 4.68, 'white'), (-1.9, 4.95, 'red'), (-1.66, 4.96, 'foam'), (-1.82, 4.78, 'yellow')):
-        s.ball((x, .52, z), .15, c, seg=14)
-    s.cyl((-2.1, 1.1, -5.7), .06, 2.3, 'wood2', 'y', 14, .015)
-    s.lathe((-2.1, 2.24, -5.7), [(.1, 0), (.1, .03), (.03, .1), (0, .13)], 'tile2', 14)
-    s.box((-2.1, 1.72, -5.7), (.07, .82, .98), 'wood2', .03)
-    for d in (-1, 1):
-        x = -2.1 + d * .06
-        s.box((-2.1 + d * .04, 1.72, -5.7), (.02, .68, .84), 'paint', .008)
-        s.torus((x, 1.93, -5.7), .055, .02, 'cream', 'x', 16, 6)
-        s.rod((x, 1.88, -5.7), (x, 1.47, -5.7), .026, 'cream', 8)
-        s.rod((x, 1.8, -5.83), (x, 1.8, -5.57), .022, 'cream', 8)
-        for i in range(8):
-            a0, a1 = [(-.92 + (i + k) / 8 * 1.84) for k in (0, 1)]
-            s.rod((x, 1.7 - math.cos(a0) * .23, -5.7 + math.sin(a0) * .23), (x, 1.7 - math.cos(a1) * .23, -5.7 + math.sin(a1) * .23), .026, 'cream', 8)
-
-
-@model
-def t_toro(s):
-    """A small stone lantern beside a path."""
-    s.lathe((0, 0, 0), [(.26, 0), (.26, .1), (.13, .2), (.11, .62), (.2, .72), (.24, .74), (.24, .8), (0, .8)], 'stone', 6)
-    s.lathe((0, .8, 0), [(.15, 0), (.17, .14), (.15, .28), (0, .28)], 'glow', 6)
-    for i in range(6):
-        a = i / 6 * math.tau
-        s.box((math.cos(a) * .165, .94, math.sin(a) * .165), (.045, .3, .045), 'stone2', .008, (0, -a, 0))
-    s.lathe((0, 1.08, 0), [(.34, 0), (.33, .05), (.12, .2), (.06, .24), (.07, .3), (0, .36)], 'stone', 6)
-
-
-@model
-def t_dango(s):
-    """A sign with a tasty picture: three sweet balls on a stick."""
-    s.cyl((0, .9, 0), .05, 1.8, 'wood2', 'y', 12, .01)
-    s.cyl((0, .05, 0), .22, .1, 'stone2', 'y', 18, .02)
-    s.box((0, 1.75, 0), (.9, 1.1, .1), 'wood', .03)
-    s.box((0, 1.75, .055), (.76, .96, .02), 'cream', .01)
-    s.rod((0, 1.3, .09), (0, 2.15, .09), .016, 'bamboo2')
-    for y, c in ((1.55, 'leaf2'), (1.77, 'white'), (1.99, 'pink')):
-        s.ball((0, y, .1), .115, c, (1, .95, .6), 18)
-    s.box((0, 2.36, 0), (1.1, .08, .3), 'tile2', .02)
 
 
 # ----------------------------------------------------------------- plants
@@ -1579,7 +1109,7 @@ def in_rest(x, y, z):
 def blossom(s, share, size, sides=9, steps=5):
     cherry(s, sides, steps)
     for i, (x, y, z, r) in enumerate(CHERRY):
-        s.bloom((x, y, z), r, round(190 * r * r * share), size, i * 1.7, .86, in_rest(x, y, z), sides > 7)
+        s.bloom((x, y, z), r, round((330 if sides > 7 else 190) * r * r * share), size, i * 1.7, .86, in_rest(x, y, z), sides > 7)
 
 
 def twigs(s, at, to, r, depth, rnd, split=3):
@@ -1602,7 +1132,7 @@ def twigs(s, at, to, r, depth, rnd, split=3):
 
 @model
 def p_blossom(s):
-    blossom(s, 1, .175)
+    blossom(s, 1.5, .132)
 
 
 @model
@@ -1612,11 +1142,11 @@ def p_blossom2(s):
 
 
 @model
-def p_green(s, share=1, leaf=.3):
+def p_green(s, share=1, leaf=.25):
     """The cherry tree in summer and autumn: the shader turns its leaves."""
     cherry(s, 9 if share == 1 else 6, 5 if share == 1 else 2)
     for i, (x, y, z, r) in enumerate(CHERRY):
-        s.leafy((x, y, z), r, 'leaf', 'leaf2', i * 1.7, .86, int(300 * r * share), leaf, oval=share == 1, hid=in_rest(x, y, z))
+        s.leafy((x, y, z), r, 'leaf', 'leaf2', i * 1.7, .86, int((460 if share == 1 else 300) * r * share), leaf, oval=share == 1, hid=in_rest(x, y, z), core='leafshade' if share == 1 else None)
 
 
 @model
@@ -1649,7 +1179,7 @@ def p_bare2(s):
 def n_wood_bare(s):
     """The timber tree in winter."""
     rnd = random.Random(4)
-    trunk(s, 2.0, .2, 'wood2')
+    bole(s, 2.0, .2, 'wood2')
     for i in range(8):
         a = i * 2.4
         o = Vector((0, 1.2 + i * .11, 0))
@@ -1683,7 +1213,12 @@ def pine(s, tiers, arms, fingers, wide=.36):
 
 @model
 def p_pine(s):
-    pine(s, 12, 10, 4)
+    pine(s, 13, 10, 7, .33)
+    # Cones hang from the upper branches.
+    for i in range(9):
+        a, y = i * 2.4, 2.0 + .13 * i
+        r = .74 - .062 * i
+        s.lathe((math.cos(a) * r, y - .2, math.sin(a) * r), [(0, -.09), (.026, -.07), (.036, -.03), (.03, .02), (.012, .05), (0, .055)], 'wood2', 6, .16)
 
 
 @model
@@ -1724,59 +1259,6 @@ def p_palm2(s):
 
 
 @model
-def p_lily(s):
-    s.cyl((0, .02, 0), .32, .02, 'leaf', 'y', 18, .006)
-    s.cyl((.42, .02, .2), .2, .02, 'leaf2', 'y', 16, .006)
-    for i in range(6):
-        a = i / 6 * math.tau
-        s.ball((math.cos(a) * .07, .09, math.sin(a) * .07), .055, 'pink', (.7, 1.4, .7), 8)
-    s.ball((0, .1, 0), .04, 'yellow', seg=8)
-
-
-@model
-def p_rock(s):
-    s.crag((0, .16, 0), (.52, .4, .46), 'stone', 3, 12, 3)
-    s.crag((.5, .08, .2), (.26, .22, .24), 'stone', 8, 10, 3)
-
-
-def cliff(s, surf, seed, top=None):
-    """A broken ledge for steep slopes, about 2 m across. +Z looks down the slope."""
-    s.crag((0, .1, 0), (1.05, .8, .8), surf, seed, 15, 3, top)
-    s.crag((.85, -.12, .22), (.62, .55, .55), surf, seed + 1, 12, 2, top)
-    s.crag((-.8, -.2, .1), (.58, .5, .6), surf, seed + 2, 12, 2, top)
-    s.crag((.25, .62, -.3), (.5, .42, .42), surf, seed + 3, 11, 2, top)
-
-
-@model
-def p_cliff(s):
-    cliff(s, 'stone', 21, 'moss')
-
-
-@model
-def p_cliff2(s):
-    cliff(s, 'stone', 43)
-
-
-@model
-def p_cliffdark(s):
-    cliff(s, 'basalt', 65)
-
-
-@model
-def p_cliffsnow(s):
-    cliff(s, 'stone', 87, 'snow')
-
-
-@model
-def p_mushroom(s):
-    s.cyl((0, .12, 0), .05, .26, 'cream', 'y', 10, .01)
-    s.lathe((0, .24, 0), [(.17, 0), (.16, .05), (.09, .12), (0, .14)], 'redglow', 16)
-    for i in range(5):
-        a = i * 1.26
-        s.ball((math.cos(a) * .1, .33, math.sin(a) * .1), .02, 'white', seg=6)
-
-
-@model
 def p_cloud(s):
     for i, (x, y, z, r) in enumerate([(0, 0, 0, 1.6), (1.5, -.2, .3, 1.2), (-1.5, -.15, .1, 1.25), (.5, .3, -.9, 1.1), (2.5, -.4, -.1, .8), (-2.5, -.35, 0, .85)]):
         s.ball((x, y, z), r, 'snow', (1, .62, 1), 14)
@@ -1795,7 +1277,15 @@ def fx_spark(s):
 
 @model
 def fx_petal(s):
-    s.box((0, 0, 0), (.09, .008, .06), 'cloth', .003)
+    """One petal of the cherry tree: a cup with a notch at its broad end."""
+    line = [(0, .0, -.05), (.024, .008, -.03), (.043, .018, .004), (.036, .022, .036), (.012, .017, .046), (0, .012, .034), (-.012, .017, .046), (-.036, .022, .036), (-.043, .018, .004), (-.024, .008, -.03)]
+    p = [Vector(q) for q in line]
+    c = Vector((0, .004, .004))
+    cards = []
+    for i, a in enumerate(p):
+        b = p[(i + 1) % len(p)]
+        cards += [([c.copy(), b.copy(), a.copy()], 'petal'), ([c.copy(), a.copy(), b.copy()], 'petal')]
+    s._cards(cards, lambda q: Vector((-q.x * 3, 1, -q.z * 2)))
 
 
 @model

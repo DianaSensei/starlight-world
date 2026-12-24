@@ -330,61 +330,6 @@ def t_rill(s):
         s.rock((6.75, -.05, z), .42, 'stone2', int(z * 9), .8, 2)
 
 
-@model
-def t_crane(s):
-    """A white crane with a red cap, one foot drawn up. Looks towards +z."""
-    s.rod((.05, .02, .02), (.045, .56, 0), .015, 'x_beak', 6)
-    s.rod((-.05, .3, .14), (-.045, .56, 0), .015, 'x_beak', 6)
-    s.rod((-.05, .3, .14), (-.05, .16, -.02), .013, 'x_beak', 6)
-    for a in (-.5, 0, .5):
-        s.rod((.05, .02, .02), (.05 + math.sin(a) * .1, .008, .02 + math.cos(a) * .1), .01, 'x_beak', 5)
-    s.ball((0, .7, -.02), .2, 'x_feather', (.78, .8, 1.45), 20, (-.18, 0, 0))
-    for d in (-1, 1):
-        s.ball((d * .1, .73, -.1), .17, 'x_feather', (.42, .72, 1.6), 16, (-.12, d * .12, 0))
-    for i in range(7):
-        a = (i - 3) * .16
-        s.rod((a * .1, .7, -.28), (math.sin(a) * .22, .58 - .03 * abs(i - 3), -.52 + .02 * abs(i - 3)), .026, 'x_ink', 6)
-    neck = [(0, .8, .2), (0, .93, .3), (0, 1.07, .31), (0, 1.2, .25), (0, 1.32, .24), (0, 1.42, .29)]
-    for i, (a, b) in enumerate(zip(neck, neck[1:])):
-        r = .062 - i * .006
-        s.rod(a, b, r, 'x_ink' if i in (1, 2, 3) else 'x_feather', 10)
-        s.ball(b, r, 'x_ink' if i in (1, 2, 3) else 'x_feather', seg=10)
-    s.ball((0, 1.45, .32), .062, 'x_feather', (.9, .9, 1.2), 14)
-    s.ball((0, 1.495, .315), .04, 'red', (1, .55, 1.2), 12)
-    s.cyl((0, 1.44, .48), .019, .22, 'x_beak', 'z', 8, 0, .004)
-    for d in (-1, 1):
-        s.ball((d * .05, 1.462, .35), .011, 'eye', seg=8)
-
-
-@model
-def t_pagoda(s):
-    """A little lamp tower with three roofs."""
-    s.lathe((0, 0, 0), [(1.0, 0), (1.0, .14), (.84, .22), (.84, .34), (0, .34)], 'stone', 8)
-    y, w = .34, .62
-    for k in range(3):
-        h = .62 - k * .08
-        s.lathe((0, y, 0), [(w * .8, 0), (w * .8, h), (0, h)], 'glow', 8)
-        for i in range(8):
-            a = i / 8 * TAU
-            x, z = math.cos(a) * w * .84, math.sin(a) * w * .84
-            s.rod((x, y, z), (x, y + h, z), .036, 'red', 8)
-        for f in (.06, .5, .94):
-            for i in range(8):
-                a0, a1 = i / 8 * TAU, (i + 1) / 8 * TAU
-                s.rod((math.cos(a0) * w * .83, y + h * f, math.sin(a0) * w * .83), (math.cos(a1) * w * .83, y + h * f, math.sin(a1) * w * .83), .017, 'wood2', 5)
-        y += h
-        s.lathe((0, y - .05, 0), [(w * 1.75, .0), (w * 1.78, .035), (w * 1.32, .12), (w * .92, .26), (w * .78, .34), (0, .34)], 'tile2', 8)
-        for i in range(8):
-            a = i / 8 * TAU
-            p = (math.cos(a) * w * 1.72, y - .02, math.sin(a) * w * 1.72)
-            s.rod((math.cos(a) * w * .8, y + .27, math.sin(a) * w * .8), p, .03, 'tile', 6)
-            s.rod(p, (math.cos(a) * w * 1.9, y + .07, math.sin(a) * w * 1.9), .028, 'tile', 6)
-            s.ball((p[0], y - .1, p[2]), .035, 'brass', seg=8)
-        y += .27
-        w *= .8
-    s.lathe((0, y, 0), [(.16, 0), (.1, .08), (.13, .16), (.05, .26), (.07, .33), (.02, .62), (0, .72)], 'brass', 14)
-
-
 # ----------------------------------------------------------------- drawn by the game
 @model
 def fx_fire(s):

@@ -26,7 +26,7 @@ export const BARE: Readonly<Record<string, readonly [number, number, number]>> =
 /** What weather does to a model: 0 snow settles on it, 1 it moves and shakes snow off, 2 it loses its leaves in autumn, 3 nothing, 4 it withers like grass, 5 it keeps its leaves all year and only turns gold in places. */
 export type Bare = 0 | 1 | 2 | 3 | 4 | 5;
 const LEAFY = new Set(['p_bush', 'p_bush2', 'p_green', 'p_green2', 'n_wood', 'n_latex']);
-export const bareOf = (name: string): Bare => (LEAFY.has(name) ? 2 : name === 'p_grass' ? 4 : name === 't_banyan' ? 5 : /^(fx_|b_|h_|r_|w_|d_wares|d_cart|d_wear|t_lantern|t_shade|t_mat|t_curb|t_tug|t_kite)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
+export const bareOf = (name: string): Bare => (LEAFY.has(name.replace('.far', '')) ? 2 : name === 'p_grass' ? 4 : name === 't_banyan' ? 5 : /^(fx_|b_|h_|r_|w_|d_wares|d_cart|d_wear|t_lantern|t_shade|t_mat|t_curb|t_tug|t_kite)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
 /** Stands outside for years: dirt along its foot, streaks below its edges, moss on its stones. */
 const OLD = /^(t_|d_(home|gate|news))/;
 

@@ -22,7 +22,7 @@ SURF = {
     'spark': ('ffffff', .5, 0, 1, 1), 'glow': ('ffd27a', .5, 0, 1, 0), 'red': ('e0483f', .55, 0, 0, 0), 'redglow': ('ff6a4a', .5, 0, .8, 0), 'cyan': ('6fe3ef', .4, 0, .7, 0),
     'blue': ('3f74d8', .55, 0, 0, 0), 'yellow': ('ffc233', .55, 0, 0, 0), 'foam': ('ff9a4d', .8, 0, 0, 0), 'pink': ('ff8fb8', .6, 0, 0, 0),
     'pcb': ('2c8c6a', .5, .1, 0, 0), 'chip': ('22252d', .4, .1, 0, 0), 'glass': ('bfe9f2', .08, 0, 0, 0), 'solar': ('1f3f86', .2, .3, 0, 0),
-    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0), 'pinelight': ('5d9a68', .82, 0, 0, 0), 'leafdeep': ('4a8a45', .82, 0, 0, 0), 'bloom': ('fff6f4', .82, 0, 0, .66), 'bloom2': ('f3dfe4', .82, 0, 0, .8), 'pollen': ('ffcf5a', .82, 0, 0, 0), 'leafshade': ('2f6338', .82, 0, 0, 0),
+    'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0), 'pinelight': ('5d9a68', .82, 0, 0, 0), 'leafdeep': ('4a8a45', .82, 0, 0, 0), 'bloom': ('fff6f4', .82, 0, 0, .66), 'bloom2': ('f3dfe4', .82, 0, 0, .8), 'petal': ('fff4f2', .8, 0, 0, .74), 'bloomcore': ('f6d3d6', .9, 0, 0, .74), 'pollen': ('ffcf5a', .82, 0, 0, 0), 'leafshade': ('2f6338', .82, 0, 0, 0),
     # Lacquer, glaze, silk and what lies on the counters of the market.
     'lacquer': ('7a2420', .34, 0, 0, 0), 'lacquer2': ('24413f', .34, 0, 0, 0), 'letters': ('ffd98a', .45, 0, .4, 0), 'ink': ('3a2a26', .8, 0, 0, 0), 'inkred': ('c0392f', .8, 0, 0, 0), 'chalk': ('f2f0e6', .8, 0, .12, 0),
     'glaze': ('eef2ee', .16, 0, 0, 0), 'glazeblue': ('2c58a8', .2, 0, 0, 0), 'celadon': ('8cbf9f', .18, 0, 0, 0), 'glazebrown': ('7b4527', .24, 0, 0, 0),
@@ -294,13 +294,13 @@ class Shape:
         c = o - Vector((math.cos(a) * .3, .5, math.sin(a) * .3))
         return self._cards(cards, lambda p: p - c)
 
-    def leafy(self, at, r, surf, light, seed=0, squash=.84, n=130, leaf=.3, under=False, oval=True, hid=None):
+    def leafy(self, at, r, surf, light, seed=0, squash=.84, n=130, leaf=.3, under=False, oval=True, hid=None, core=None):
         """A ball of leaves: a dark core with separate leaves standing off it. They are lit as one soft ball.
         under: seen from below as well, so leaves go all the way round and the core is round. oval: real leaves, not plain kites.
-        hid: tells which spots nobody can see; no leaf grows there."""
+        hid: tells which spots nobody can see; no leaf grows there. core: the surface of the core, which then lies deeper."""
         rnd = random.Random(repr((at, r, seed)))
         c = Vector(at)
-        self.rock(at, r * (.76 if under else .86), 'leafshade' if under else surf, seed, squash, 3 if under else 2, .03 if under else .07)
+        self.rock(at, r * (.76 if under else .82 if core else .86), core or ('leafshade' if under else surf), seed, squash, 3 if under else 2, .03 if under else .07)
         size = leaf * r ** .45
         cards = []
         for i in range(n):
@@ -309,12 +309,15 @@ class Shape:
                 # The more so the nearer they are to the eyes below.
                 y = y - .16 * (1 - y * y)
             # Few leaves underneath, where nobody looks.
-            if y < -.72 and not under:
+            if y < -.72 and not under and not core:
                 continue
             a = i * 2.399963 + rnd.uniform(-.2, .2)
+            if core:
+                # People walk below the crown: the underside gets its share, and its leaves hang.
+                y = y - .12 * (1 - y * y)
             q = math.sqrt(1 - y * y)
             d = Vector((math.cos(a) * q, y, math.sin(a) * q))
-            p = c + Vector((d.x, d.y * squash, d.z)) * r * rnd.uniform(.84, 1.03)
+            p = c + Vector((d.x, d.y * squash, d.z)) * r * (rnd.uniform(.76, .97) if core else rnd.uniform(.84, 1.03))
             if hid and hid(p):
                 continue
             # Leaves hang outwards and down, each turned a little its own way.
@@ -322,7 +325,7 @@ class Shape:
             side = side.normalized() if side.length > .05 else Vector((1, 0, 0))
             down = side.cross(d).normalized() * -1
             spin = rnd.uniform(-.9, .9)
-            along = (down * math.cos(spin) + side * math.sin(spin) + d * (rnd.uniform(.1, .45) + 2 * max(0, -y) * (1 + y) if under else rnd.uniform(.25, .8))).normalized()
+            along = (down * math.cos(spin) + side * math.sin(spin) + d * (rnd.uniform(.1, .45) + 2 * max(0, -y) * (1 + y) if under else rnd.uniform(.25, .8) * (1 - .75 * y * y if core else 1))).normalized()
             wide = along.cross(d).normalized()
             up = wide.cross(along).normalized()
             if up.dot(d) < 0:
@@ -350,31 +353,52 @@ class Shape:
         near: with broad petals and a yellow heart."""
         rnd = random.Random(repr((at, r, seed)))
         c = Vector(at)
-        self.rock(at, r * .88, 'bloom2', seed, squash, 2, .05)
+        self.rock(at, r * (.7 if near else .88), 'bloomcore' if near else 'bloom2', seed, squash, 2, .05)
         cards = []
+        for i in range(n * 2 // 5 if near else 0):
+            # Broad flowers lie flat round the core, so that every gap between the open ones shows petals.
+            y = 1 - 2 * (i + .5) / (n * 2 // 5)
+            a = i * 2.399963 + rnd.uniform(-.3, .3)
+            q = math.sqrt(1 - y * y)
+            d = Vector((math.cos(a) * q, y, math.sin(a) * q))
+            p = c + Vector((d.x, d.y * squash, d.z)) * r * rnd.uniform(.76, .84)
+            if hid and hid(p):
+                continue
+            up = (d + Vector([rnd.uniform(-.16, .16) for _ in range(3)])).normalized()
+            u = up.cross(Vector((.3, 1, .2))).normalized()
+            v = up.cross(u)
+            l, turn = size * rnd.uniform(1.25, 1.6), rnd.uniform(0, 6)
+            star = [(turn + j * math.tau / 10, (1, .62)[j % 2]) for j in range(10)]
+            cards.append(([p + (u * math.cos(t) + v * math.sin(t)) * l * k for t, k in star], 'bloom2' if i % 3 else 'bloom'))
         for i in range(n):
+            # Between the open flowers sit small ones that show no heart yet, and here and there the first leaves.
+            small = near and i % 5 in (1, 3)
             y = 1 - 2 * (i + .5) / n
             a = i * 2.399963 + rnd.uniform(-.25, .25)
             q = math.sqrt(1 - y * y)
             d = Vector((math.cos(a) * q, y, math.sin(a) * q))
-            p = c + Vector((d.x, d.y * squash, d.z)) * r * rnd.uniform(.88, 1.06)
+            p = c + Vector((d.x, d.y * squash, d.z)) * r * (rnd.uniform(.8, .92) if small else rnd.uniform(.88, 1.06))
             if hid and hid(p):
                 continue
             up = (d + Vector([rnd.uniform(-.45, .45) for _ in range(3)])).normalized()
             u = up.cross(Vector((.3, 1, .2))).normalized()
             v = up.cross(u)
-            l = size * rnd.uniform(.72, 1.15)
+            l = size * rnd.uniform(.72, 1.15) * (.74 if small else 1)
+            if near and i % 13 == 6:
+                w = v * l * .32
+                cards.append(([p, p + u * l * .5 + w + up * l * .2, p + u * l * 1.25 + up * l * .5, p + u * l * .5 - w + up * l * .2], 'leaf2'))
+                continue
             tone = 'bloom' if rnd.random() < .72 else 'bloom2'
             turn = rnd.uniform(0, 6)
             at2 = lambda t, k, h: p + (u * math.cos(t) + v * math.sin(t)) * l * k + up * l * h  # noqa: E731, B023
             for j in range(5):
                 t = turn + j * math.tau / 5
                 # Petals lie like a shallow cup, broad near the end.
-                if near:
+                if near and not small:
                     cards.append(([at2(t, .1, .02), at2(t + .5, .72, .13), at2(t + .16, 1, .2), at2(t - .16, 1, .2), at2(t - .5, .72, .13)], tone))
                 else:
                     cards.append(([p, at2(t + .5, .8, .13), at2(t, 1, .2), at2(t - .5, .8, .13)], tone))
-            if near:
+            if near and not small:
                 cards.append(([at2(turn + j * math.tau / 5 + .6, .2, .07) for j in range(5)], 'pollen'))
         out = []
         for pts, s in cards:
