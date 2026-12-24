@@ -126,28 +126,46 @@ def p_fern(s):
 
 
 def vines(s, n=7, seed=8):
+    """Strands of ivy that wander down from a ledge, fork, and hold their leaves out every way: from below as from above some of them show their face."""
     rnd = random.Random(seed)
     cards = []
-    for i in range(n):
-        x = (i - 3) * .17 + rnd.uniform(-.05, .05)
-        l = rnd.uniform(.7, 1.6)
-        way = [Vector((x * .8, .05, -.2)), Vector((x, .1, .04))]
-        for k in range(1, 5):
-            way.append(Vector((x + .06 * math.sin(k * 1.9 + i), .1 - l * k / 4, .1 + .05 * math.sin(k * 2.3 + i * 2))))
-        s.limb([tuple(p) for p in way], .012, .005, 'leafdeep', 4, 1, 0)
-        n = int(l * 13)
-        for k in range(n):
-            u = 1 + (len(way) - 2.001) * k / n
+
+    def leaf(p, w, side):
+        """A pointed leaf with two lobes, folded a little along its rib."""
+        look = Vector((side * rnd.uniform(-.1, .75), rnd.uniform(-.35, .75), 1)).normalized()
+        e = Vector((side * rnd.uniform(.35, 1), rnd.uniform(-1.1, -.25), 0))
+        e = (e - look * e.dot(look)).normalized()
+        g = look.cross(e) * w
+        root, tip = p + look * .012, p + e * w * 2.1 - look * w * .25
+        rib = root + e * w * .9 + look * w * .16
+        c = ('leaf', 'leafdeep', 'leaf2', 'leaf')[rnd.randrange(4)]
+        for d in (-1, 1):
+            q = [root, rib, tip, root + e * w * .95 + g * d * .62, root + e * w * .1 + g * d * .78]
+            nn = (q[2] - q[1]).cross(q[3] - q[1])
+            cards.append((q if nn.dot(look) > 0 else q[::-1], c))
+
+    def strand(way, l, r, w, fork):
+        s.limb([tuple(p) for p in way], r, r * .45, 'leafdeep', 3, 1, 0)
+        k = max(3, int(l * 10))
+        for i in range(k):
+            u = .35 + (len(way) - 1.36) * i / k
             p = way[int(u)].lerp(way[int(u) + 1], u % 1)
-            d = 1 if k % 2 else -1
-            w = rnd.uniform(.05, .085) * (1.15 - .5 * k / n)
-            e = Vector((d * .8, -.55 + rnd.uniform(-.2, .2), .35)).normalized()
-            up = Vector((0, .55, 1)).normalized()
-            g = e.cross(up).normalized() * w * .6
-            q = [p, p + e * w * .8 + g, p + e * w * 2.1, p + e * w * .8 - g]
-            nn = (q[1] - q[0]).cross(q[3] - q[0])
-            cards.append((q if nn.dot(up) > 0 else q[::-1], ('leaf', 'leafdeep', 'leaf2')[k % 3]))
-    s._cards(cards, lambda _: Vector((0, .6, 1)))
+            leaf(p, w * rnd.uniform(.8, 1.2) * (1.1 - .55 * i / k), 1 if i % 2 else -1)
+        for _ in range(fork):
+            u = rnd.uniform(1.2, len(way) - 1.8)
+            p = way[int(u)].lerp(way[int(u) + 1], u % 1)
+            d, m = rnd.choice((-1, 1)), rnd.uniform(.28, .55)
+            strand([p, p + Vector((d * m * .45, -m * .3, .02)), p + Vector((d * m * .7, -m, .01))], m * 1.1, r * .7, w * .8, 0)
+    for i in range(n):
+        x = (i - (n - 1) / 2) * .19 + rnd.uniform(-.09, .09)
+        l = rnd.choice((.55, .85, 1.15, 1.6)) * rnd.uniform(.85, 1.1)
+        top = rnd.uniform(-.22, .06)
+        way = [Vector((x * .8, .02 + top * .3, -.18)), Vector((x, .08 + top, .04))]
+        bend, a = rnd.uniform(.05, .13), rnd.uniform(0, 6)
+        for k in range(1, 5):
+            way.append(Vector((x + bend * math.sin(k * 1.5 + a) + .03 * k * math.sin(a), .08 + top - l * k / 4, .09 + .035 * math.sin(k * 2.3 + i * 2))))
+        strand(way, l, .011, .062, 1 if l > .9 else 0)
+    s._cards(cards, lambda p: Vector((.45 * math.sin(p.x * 47 + p.y * 13), .55 + .35 * math.sin(p.y * 39 + p.x * 11), 1)))
 
 
 @model

@@ -4,6 +4,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { BUILDINGS, byRack, coldness, CRAGS, DEPOTS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, resourceNodes, roadX, SKY, Terrain, v3, type Quat, type Vec, ZONES } from '@starlight/sim';
+import { hangings } from './isle';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
 import { slopes } from './slopes';
@@ -62,48 +63,6 @@ export function landMesh(scene: Scene, t: Terrain, mat: Material): Mesh {
   m.receiveShadows = true;
   m.isPickable = false;
   m.freezeWorldMatrix();
-  return m;
-}
-
-/** The island in the sky: a flat top on an upside-down mountain. */
-export function skyIsland(scene: Scene, mat: Material): Mesh {
-  const seg = 48;
-  const rings: [number, number][] = [[0, 0], [8, 0], [SKY.r - 1, 0], [SKY.r, -0.3], [SKY.r * 0.98, -2.4], [SKY.r * 0.8, -6], [SKY.r * 0.52, -11], [SKY.r * 0.25, -17], [0.02, -22.5]];
-  const pos: number[] = [];
-  const idx: number[] = [];
-  rings.forEach(([r, y], k) => {
-    for (let i = 0; i < seg; i++) {
-      const a = (i / seg) * Math.PI * 2;
-      const n = k > 3 ? 1 + 0.22 * noise2(Math.cos(a) * 2 + k, Math.sin(a) * 2, 4) : 1;
-      pos.push(SKY.x + Math.cos(a) * r * n, SKY.h + y * (k > 3 ? 1 + 0.18 * noise2(Math.cos(a) * 1.3 + k, Math.sin(a) * 1.3, 8) : 1), SKY.z + Math.sin(a) * r * n);
-    }
-  });
-  for (let k = 0; k < rings.length - 1; k++)
-    for (let i = 0; i < seg; i++) {
-      const a = k * seg + i;
-      const b = k * seg + ((i + 1) % seg);
-      idx.push(a, a + seg, b, b, a + seg, b + seg);
-    }
-  const nor: number[] = [];
-  VertexData.ComputeNormals(pos, idx, nor, { useRightHandedSystem: true });
-  if (nor[1] < 0) for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
-  VertexData.ComputeNormals(pos, idx, nor, { useRightHandedSystem: true });
-  // Front faces run the other way round in a right-handed scene.
-  for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
-  for (let i = 0; i < seg * 3; i++) {
-    nor[i * 3] = 0;
-    nor[i * 3 + 1] = 1;
-    nor[i * 3 + 2] = 0;
-  }
-  const d = new VertexData();
-  d.positions = pos;
-  d.normals = nor;
-  d.indices = idx;
-  const m = new Mesh('skyisland', scene);
-  d.applyToMesh(m);
-  m.material = mat;
-  m.receiveShadows = true;
-  m.isPickable = false;
   return m;
 }
 
@@ -261,6 +220,7 @@ export class Plants {
     }
     const steep = { fern: make('p_fern', false, 55), vine: make('p_vine', false, 70), scree: make('p_scree', false, 60), screedark: make('p_screedark', false, 60), rocksnow: tall.rocksnow };
     slopes(t, density, free, (kind, at, q, size, yaw) => (kind === 'grass' ? sprig(low.grass, at, yaw, size) : void steep[kind].add(at, q, size)));
+    hangings((kind, at, q, size) => (kind === 'fern' || kind === 'vine' ? steep[kind] : tall[kind]).add(at, q, size));
     for (const x of [...Object.values(tall), ...Object.values(steep)]) x.end();
     this.clear(() => false);
   }

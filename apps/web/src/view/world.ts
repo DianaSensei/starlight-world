@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isKite, len, lionOf, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isKite, len, lionOf, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type Quat, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Dry } from '../gfx/dry';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
@@ -52,6 +52,16 @@ import { WallView } from './wall';
 import { WreckView } from './wreck';
 import { rod, TownView } from './town';
 
+/** What lies on the ground rather than grows from it. */
+const STONES = new Set(['stone', 'ironore', 'copperore', 'limestone', 'sulfur']);
+/** Stones and ores lie on their slope, four fifths as steep as that; whatever grows stands upright. */
+export function leanOf(t: Terrain, n: Pick<ResourceNode, 'mat' | 'x' | 'z'>): Quat {
+  if (!STONES.has(n.mat)) return QID;
+  const [gx, gz] = [t.at(n.x + 0.6, n.z) - t.at(n.x - 0.6, n.z), t.at(n.x, n.z + 0.6) - t.at(n.x, n.z - 0.6)].map((d) => (d / 1.2) * 0.8);
+  const w = 1 + Math.hypot(gx, 1, gz);
+  const l = Math.hypot(gx, gz, w);
+  return { x: -gz / l, y: 0, z: gx / l, w: w / l };
+}
 /** Pieces that lie on or inside their part, where nobody would see the shadow they cast. */
 const INNER = /^(altimeter|thermo|memory|pulse|belt|eye|plate|seat|rotor\.pinion|autopilot)\./;
 /** What sits on the head of a lion, whose own shadow is large enough for all of it. */
@@ -107,6 +117,7 @@ export class WorldView {
   readonly nodeById: Map<number, ResourceNode>;
   /** Shake of a node just hit, seconds left. */
   readonly nodeHit = new Map<number, number>();
+  private readonly leans: ReadonlyMap<number, Quat>;
   private readonly dyn: Batches;
   private readonly ghost: Batches;
   /** Balloons that hang between the lens and their pilot. */
@@ -194,6 +205,7 @@ export class WorldView {
     this.machines = new MachineView(terrain, wake, this.ropes.gears.poses);
     this.nodes = resourceNodes(terrain);
     this.folk = new ResidentView(terrain, this.nodes);
+    this.leans = new Map(this.nodes.map((n) => [n.id, leanOf(terrain, n)]));
     this.nodeById = new Map(this.nodes.map((n) => [n.id, n]));
   }
 
@@ -334,11 +346,9 @@ export class WorldView {
       const wob = hit > 0 ? Math.sin(hit * 50) * hit * 0.35 : 0;
       const plant = n.mat === 'bamboo' || n.mat === 'wood' || n.mat === 'latex';
       const sway = plant ? Math.sin(time * 1.1 + n.x) * 0.012 : 0;
-      const q = { x: Math.sin((wob + sway) / 2), y: Math.sin(n.id), z: 0, w: Math.cos(n.id) };
-      const l = Math.hypot(q.x, q.y, q.w);
-      q.x /= l;
-      q.y /= l;
-      q.w /= l;
+      const turn = { x: Math.sin((wob + sway) / 2), y: Math.sin(n.id), z: 0, w: Math.cos(n.id) };
+      const l = Math.hypot(turn.x, turn.y, turn.w);
+      const q = qMul(this.leans.get(n.id)!, { x: turn.x / l, y: turn.y / l, z: 0, w: turn.w / l });
       const bare = n.mat === 'wood' && this.seasons.weather.season[3] > 0.1 + 0.8 * Math.abs(Math.sin(n.id));
       this.dyn.lay(bare ? 'n_wood_bare' : `n_${n.mat}`, v3(n.x, n.y - 0.06, n.z), q, k * (1 + wob * 0.2), k * (1 - wob * 0.2), k);
     }
