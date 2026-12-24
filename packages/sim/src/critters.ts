@@ -5,6 +5,7 @@ import type { Game } from './game';
 import { GROUPS, type Machine } from './machine';
 import { MATS, type MatId } from './materials';
 import { clamp, dist, makeRng, v3, type Vec } from './math';
+import { called, fed, newEar, type Ear } from './pavlov';
 import type { Player } from './players';
 import { DAY_SECONDS, hourAt, ISLANDS, PADS, START_HOUR, type Terrain } from './terrain';
 import { BUILDINGS } from './town';
@@ -73,10 +74,12 @@ export interface Mind {
   dig: number;
   /** Stands on its own feet; false while it is carried or tumbling. */
   up: boolean;
+  /** What bells mean to it. */
+  ear: Ear;
 }
 
 const born = (kind: CritterKind, at: Vec, n: number, r: number): Mind => ({
-  kind, n, hx: at.x, hz: at.z, wait: r * 4, yaw: r * 6.28, fear: 0, away: 0, friend: 0, bond: 0, left: 0, beat: 0, egg: 0, nest: 0, soap: 0, cry: 3 + r * 14, stuck: 0, last: at, dig: 0, up: false,
+  kind, n, hx: at.x, hz: at.z, wait: r * 4, yaw: r * 6.28, fear: 0, away: 0, friend: 0, bond: 0, left: 0, beat: 0, egg: 0, nest: 0, soap: 0, cry: 3 + r * 14, stuck: 0, last: at, dig: 0, up: false, ear: newEar(),
 });
 
 function settle(g: Game, n: number, at?: Vec): void {
@@ -139,6 +142,7 @@ export function feed(g: Game, pl: Player, item: number, mat: MatId): string | vo
   m.friend = pl.id;
   m.bond = BOND;
   m.fear = 0;
+  fed(g, m, pl.id);
   w.emit({ t: 'eat', at, drink: mat === 'pop' });
   w.emit({ t: 'cry', at, kind: m.kind, mad: false });
   if (what !== 'plain') {
@@ -278,6 +282,8 @@ function aim(g: Game, m: Mind, p: Vec, swim: boolean, dt: number): { yaw: number
     return { yaw: m.away, speed: gait.run * 1.7 };
   }
   if (m.fear > 0) return { yaw: m.away, speed: gait.run };
+  const bell = called(g, m, p, dt);
+  if (bell) return to(bell.at.x, bell.at.z, bell.go ? gait.run * 0.9 : 0);
   const pal = m.bond > 0 ? w.players.get(m.friend) : undefined;
   if (pal && m.kind === 'pig') {
     const jar = scent(g, p);
