@@ -153,8 +153,7 @@ export class ReefView {
   }
 
   draw(b: Batches, fx: Fx, m: Mirror, eye: Vec, time: number, dt: number, night: number, spots: LampSpot[], wake: Ripples | null): void {
-    // From the air only what lies right under the surface shows.
-    const far = eye.y < 0.3 ? FAR : Math.max(0, 34 - eye.y);
+    const far = eye.y < 0.3 ? FAR : Math.sqrt(Math.max(0, FAR ** 2 - (eye.y + 5) ** 2));
     const near = (x: number, z: number, more = 0): boolean => Math.hypot(x - eye.x, z - eye.z) < far + more;
     const now = m.shown;
     const divers = [...m.players.values()].filter((p) => p.track.p.y < 0.5).map((p) => p.track.p);

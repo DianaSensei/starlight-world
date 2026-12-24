@@ -223,7 +223,9 @@ finalSpecularScaled*=cloudy;
 #endif
 if(vPositionW.y<0.){float sd=-vPositionW.y;float net=airNet(vPositionW.xz+airDir.xz/max(airDir.y,.35)*sd)*smoothstep(0.,.7,sd)*exp(-sd*.1)*smoothstep(38.,10.,length(vPositionW-vEyePosition.xyz));finalDiffuse*=.85+4.2*net*clamp(normalW.y*1.1-.08,0.,1.);
 // The deep takes red first.
-if(airTop.w>.5){vec3 ab=exp(-sd*vec3(.055,.016,.008));finalDiffuse*=ab*1.45;finalIrradiance*=ab*1.5;}}
+if(airTop.w>.5){vec3 ab=exp(-sd*vec3(.055,.016,.008));finalDiffuse*=ab*1.45;finalIrradiance*=ab*1.5;}
+// So it does for whoever looks down into it.
+else{vec3 ab=exp(-sd*vec3(.11,.02,.018));finalDiffuse*=ab*1.65;finalIrradiance*=ab*1.65;}}
 finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${lit};`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'vec4 az=airHaze(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);',
     };
