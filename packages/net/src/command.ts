@@ -71,6 +71,8 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   haul: { item: optional(id), con: optional(id), part: optional(id) },
   tie: { to: end },
   rope: { id, s: near(ROPE_MAX) },
+  kite: { kind: oneOf('kite_ca', 'kite_den', 'kite_sao') },
+  line: { id },
   taut: {},
   pass: { who: id },
   reel: { id, by: near(4) },

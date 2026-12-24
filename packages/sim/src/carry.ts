@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { brace } from './brace';
-import { cargoDef, sizeOf, weightOf } from './cargo';
+import { cargoDef, isKite, sizeOf, weightOf } from './cargo';
 import { liftLimit } from './food';
 import { add, clamp, cross, dist, dot, len, lerp, rotate, scale, sub, v3, yawOf, type Vec } from './math';
 import { PLAYER_KG, PLAYER_RADIUS, type Player } from './players';
@@ -32,8 +32,11 @@ const SHAKE = 0.7;
 /** Height at which goods cross the rim of a cart, above where they will stand, metres. */
 const RIM = 0.6;
 
-/** How fast something flies out of the hands, m/s. */
-export const throwSpeed = (kg: number, kind?: string): number => Math.min(kind === 'snow' ? 14 : 9, 95 / kg + 2.5);
+/** A kite is carried like that, m to the right and up: with its edge into the wind. */
+const BESIDE = [0.55, 0.45] as const;
+
+/** How fast something flies out of the hands, m/s. A kite is only tossed up. */
+export const throwSpeed = (kg: number, kind = ''): number => Math.min(kind === 'snow' ? 14 : isKite(kind) ? 5 : 9, 95 / kg + 2.5);
 export const LOB = 0.35;
 /** Direction of a throw: a little above where the bean looks. */
 export function throwDir(yaw: number, pitch: number, lob = LOB): Vec {
@@ -97,7 +100,8 @@ export function stepCarry(w: World, p: Player, dt: number): void {
       w.emit({ t: 'drop', at: { ...body.translation() } });
       return w.letGo(p);
     }
-  } else {
+  } else if (isKite(it.kind)) goal = add(me, v3(-Math.cos(p.face) * BESIDE[0], BESIDE[1], Math.sin(p.face) * BESIDE[0]));
+  else {
     const look = v3(Math.sin(p.input.yaw) * Math.cos(p.input.pitch), Math.sin(p.input.pitch), Math.cos(p.input.yaw) * Math.cos(p.input.pitch));
     // Looking down lowers the goods, but on the move they stay clear of the ground.
     const low = lerp(-0.75, -0.05, clamp(Math.hypot(pv.x - ground.x, pv.z - ground.z) - 0.3, 0, 1));
@@ -138,7 +142,7 @@ export function stepCarry(w: World, p: Player, dt: number): void {
   // Nobody lifts or drives the floor they stand on by pulling at it.
   const imp = scale(l > maxDv ? scale(dv, maxDv / l) : dv, touches(w, p) ? m * 0.12 : m);
   if (drags) brace(w, p, imp);
-  imp.y += m * 9.81 * dt;
+  imp.y += m * body.gravityScale() * 9.81 * dt;
   body.applyImpulse(imp, true);
   if (cargoDef(it.kind).shape !== 'ball') return square(body, p.put?.yaw ?? p.input.yaw);
   const av = body.angvel();

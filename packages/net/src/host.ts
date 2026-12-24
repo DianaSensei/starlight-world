@@ -26,7 +26,7 @@ const r4 = (v: number): number => Math.round(v * 10000) / 10000;
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const roundEnd = (e?: End): End | undefined => (!e || e.k === 'bean' ? e : { ...e, at: { x: r3(e.at.x), y: r3(e.at.y), z: r3(e.at.z) } });
-const ropeRow = (r: Rope): RopeRow => ({ id: r.id, len: r2(r.len), a: roundEnd(r.a), b: roundEnd(r.b), via: r.via?.length ? r.via.map((v) => [v.c, v.id, r2(v.s)]) : undefined, hands: [...r.hands].map(([who, s]) => [who, r2(s)]), pays: r.pays, load: r.load });
+const ropeRow = (r: Rope): RopeRow => ({ id: r.id, len: r2(r.len), a: roundEnd(r.a), b: roundEnd(r.b), via: r.via?.length ? r.via.map((v) => [v.c, v.id, r2(v.s)]) : undefined, hands: [...r.hands].map(([who, s]) => [who, r2(s)]), pays: r.pays, load: r.load, line: r.line && true });
 
 /** Runs one world and tells every player about it. The same class serves the solo game in the page and the online server. */
 export class Host {

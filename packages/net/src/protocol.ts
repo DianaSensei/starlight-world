@@ -1,7 +1,7 @@
 import { parseCommand } from './command';
 import type { Cargo, Command, Construct, Controls, End, FxId, Note, PlayerInput, PotsState, Run, TownState, TugState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 31;
+export const PROTOCOL = 32;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
@@ -23,8 +23,10 @@ export interface RopeRow {
   hands: [who: number, s: number][];
   /** Who still pays it out. */
   pays?: number;
-  /** Pull: the weight of so many kg, in steps of five. */
+  /** Pull: the weight of so many kg, in steps of five; for the line of a kite the share of what tears it, percent. */
   load: number;
+  /** It is the line of a kite, which its first end is tied to. */
+  line?: true;
 }
 
 export interface Snap {

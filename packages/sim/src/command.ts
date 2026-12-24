@@ -1,4 +1,5 @@
 import type { Blueprint } from './blueprint';
+import type { KiteKind } from './cargo';
 import type { Coat } from './coat';
 import type { Dir } from './grid';
 import type { Vec } from './math';
@@ -37,6 +38,9 @@ export type Command =
   | { c: 'tie'; to: End }
   /** Takes hold of a rope, `s` metres along it; `drop` lets go. */
   | { c: 'rope'; id: number; s: number }
+  /** Takes a kite from the rack, or hangs the one in the arms there again; takes the line of a kite, by the number of that. */
+  | { c: 'kite'; kind: KiteKind }
+  | { c: 'line'; id: number }
   /** Stops paying out the rope in hand, to drag what hangs on it. */
   | { c: 'taut' }
   /** Throws the loose end in hand to a friend. */

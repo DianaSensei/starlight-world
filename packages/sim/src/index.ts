@@ -31,6 +31,8 @@ export * from './haul';
 export * from './rope';
 export * from './roping';
 export * from './tackle';
+export { chimes, KITES, noteOf, NOTES, SINGS, type Kite, type KiteDef } from './kite';
+export * from './kiting';
 export * from './journal';
 export * from './sights';
 export * from './snaps';

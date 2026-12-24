@@ -30,10 +30,13 @@ interface Knot {
 }
 export const MAX_PARTS = 600;
 
+/** A rope as the world and as the players know it. The line of a kite belongs to no drawing. */
+type Tied = Pick<Rope, 'len' | 'a' | 'b' | 'via'> & { line?: unknown };
 /** Ropes of a town that start on this machine. What is tied to anything else comes loose. */
-function ropesOn(index: ReadonlyMap<number, number>, ropes: Iterable<Pick<Rope, 'len' | 'a' | 'b' | 'via'>>): PlanRope[] {
+function ropesOn(index: ReadonlyMap<number, number>, ropes: Iterable<Tied>): PlanRope[] {
   const knot = (e: End | undefined): Knot | undefined => (e?.k === 'part' && index.has(e.id) ? { p: index.get(e.id)!, at: e.at } : undefined);
   return [...ropes].flatMap((r) => {
+    if (r.line) return [];
     const [first, last] = [knot(r.a), knot(r.b)];
     const a = first ?? last;
     if (!a) return [];
@@ -45,7 +48,7 @@ function ropesOn(index: ReadonlyMap<number, number>, ropes: Iterable<Pick<Rope, 
   });
 }
 
-export function toBlueprint(c: Construct, name: string, ropes: Iterable<Pick<Rope, 'len' | 'a' | 'b' | 'via'>> = []): Blueprint {
+export function toBlueprint(c: Construct, name: string, ropes: Iterable<Tied> = []): Blueprint {
   const x0 = Math.min(...c.parts.map((p) => p.x));
   const y0 = Math.min(...c.parts.map((p) => p.y));
   const z0 = Math.min(...c.parts.map((p) => p.z));

@@ -76,7 +76,7 @@ export const DOWN = 0.26;
 const NEXT = 0.75;
 const LIFTS = 1.1;
 /** With cloth and stick there is no hand left for these. */
-export const NO_HANDS: ReadonlySet<string> = new Set(['grab', 'throw', 'lift', 'haul', 'rope', 'tie', 'reel', 'use', 'mine', 'scoop', 'snow', 'place', 'row', 'stamp', 'remove', 'beat', 'tug']);
+export const NO_HANDS: ReadonlySet<string> = new Set(['grab', 'throw', 'lift', 'haul', 'rope', 'tie', 'reel', 'use', 'mine', 'scoop', 'snow', 'place', 'row', 'stamp', 'remove', 'beat', 'tug', 'kite', 'line']);
 /** A pot this far ahead and this far beside the way the bean looks is hit; one a little further off only gets a push, m. */
 const AHEAD = [0.1, 1.6] as const;
 const BESIDE = 0.46;
