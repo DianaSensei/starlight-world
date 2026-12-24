@@ -39,7 +39,7 @@ test('every pose is made of models that are there', async () => {
   for (const h of [...HATS.map((x) => `h_${x.id}`), ...FOLKS.map((x) => x.hat)]) used.add(h);
   for (const n of used) expect(kit.has(n), n).toBe(true);
   // Crowds are drawn with light models from some way off.
-  for (const n of ['b_body', 'b_face', 'b_foot', 'b_sash', 'b_gui', 'b_palm.l', 'b_rest.r', 'b_fist.l', 'h_cone']) expect(kit.get(`${n}.far`)!.idx.length, n).toBeLessThan(kit.get(n)!.idx.length * 0.5);
+  for (const n of ['b_body', 'b_face', 'b_foot', 'b_gui', 'b_eye', 'b_palm.l', 'b_rest.r', 'b_fist.l', 'h_cone']) expect(kit.get(`${n}.far`)!.idx.length, n).toBeLessThan(kit.get(n)!.idx.length * 0.5);
 });
 
 test.each(Object.entries(POSES))('%s: two hands, two feet, two eyes, all of them within reach', (name, pose) => {

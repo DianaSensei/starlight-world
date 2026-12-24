@@ -1,5 +1,6 @@
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PAINTS, type Quat, type Vec } from '@starlight/sim';
@@ -11,7 +12,7 @@ export interface Model {
   nor: Float32Array;
   col: Float32Array;
   surf: Float32Array;
-  idx: Uint16Array;
+  idx: Uint16Array | Uint32Array;
   size: number;
   /** Farthest point from the origin. */
   reach?: number;
@@ -38,6 +39,21 @@ interface Held {
   paint: number;
   lit: number;
 }
+
+/** Two models behind each other in the same buffers, so that one list of copies can be drawn as either of them. */
+const join = (a: Model, b: Model): Model => {
+  const both = (k: 'pos' | 'nor' | 'col' | 'surf'): Float32Array => {
+    const r = new Float32Array(a[k].length + b[k].length);
+    r.set(a[k]);
+    r.set(b[k], a[k].length);
+    return r;
+  };
+  const n = a.pos.length / 3;
+  const idx = new (n + b.pos.length / 3 > 65535 ? Uint32Array : Uint16Array)(a.idx.length + b.idx.length);
+  idx.set(a.idx);
+  for (let i = 0; i < b.idx.length; i++) idx[a.idx.length + i] = b.idx[i] + n;
+  return { ...a, pos: both('pos'), nor: both('nor'), col: both('col'), surf: both('surf'), idx };
+};
 
 /** Many copies of one model drawn in a single call. Refilled each frame, or once for scenery. */
 export class Batch {
@@ -70,19 +86,28 @@ export class Batch {
   /** Scenery that makes itself small for an eye nearer than this, m, so that a bush never fills the picture. */
   shy = 0;
   private wary = false;
+  /** The model itself, and the light one that casts its shadows: nobody can tell them apart, and a crowd costs a third fewer triangles. */
+  private readonly parts: readonly [SubMesh[], SubMesh[]] | null = null;
 
-  constructor(scene: Scene, model: Model, material: Material, shadows: boolean) {
+  constructor(scene: Scene, model: Model, material: Material, shadows: boolean, light?: Model) {
     this.reach = model.reach ?? 1;
     this.bare = bareOf(model.name);
     this.old = OLD.test(model.name);
     this.plain = BARE[model.name] ?? PAINT_RGB[0];
     const m = (this.mesh = new Mesh(model.name, scene));
     const e = scene.getEngine();
-    m.setVerticesData(VertexBuffer.PositionKind, model.pos);
-    m.setVerticesData(VertexBuffer.NormalKind, model.nor);
-    m.setVerticesBuffer(new VertexBuffer(e, model.col, 'kCol', false, false, 3));
-    m.setVerticesBuffer(new VertexBuffer(e, model.surf, 'kSurf', false, false, 4));
-    m.setIndices(model.idx);
+    const all = light ? join(model, light) : model;
+    m.setVerticesData(VertexBuffer.PositionKind, all.pos);
+    m.setVerticesData(VertexBuffer.NormalKind, all.nor);
+    m.setVerticesBuffer(new VertexBuffer(e, all.col, 'kCol', false, false, 3));
+    m.setVerticesBuffer(new VertexBuffer(e, all.surf, 'kSurf', false, false, 4));
+    m.setIndices(all.idx);
+    if (light) {
+      const [n, k] = [model.pos.length / 3, model.idx.length];
+      m.releaseSubMeshes();
+      this.parts = [[new SubMesh(0, 0, n, 0, k, m)], [new SubMesh(0, n, light.pos.length / 3, k, light.idx.length, m)]];
+      this.whole();
+    }
     m.material = material;
     m.alwaysSelectAsActiveMesh = true;
     m.isPickable = false;
@@ -140,7 +165,12 @@ export class Batch {
   shade(map: number, last: boolean): boolean {
     const n = last ? this.n : this.upTo[map];
     if (n) this.mesh.thinInstanceCount = n;
+    if (this.parts) this.mesh.subMeshes = this.parts[1];
     return n > 0;
+  }
+  /** Back to the model itself, once all shadow maps are drawn. */
+  whole(): void {
+    if (this.parts) this.mesh.subMeshes = this.parts[0];
   }
   /** Every copy of scenery, in view or not. */
   get copies(): readonly Readonly<Held>[] {

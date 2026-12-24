@@ -140,6 +140,9 @@ export class Stage {
       for (let k = 0; k < n; k++) if (casters.get(all![k])?.shade(i, i === g.numCascades - 1) ?? true) list.push(all![k]);
       return list;
     };
+    map.onAfterUnbindObservable.add(() => {
+      for (const c of casters.values()) c.whole();
+    });
     // Near things first, then grass, ground and sky, so that covered pixels are skipped.
     const rank = (m: SubMesh): number => ORDER.indexOf(m.getMesh().name);
     s.setRenderingOrder(0, (a, b) => rank(a) - rank(b));

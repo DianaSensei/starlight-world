@@ -82,7 +82,9 @@ for i, (name, fn) in enumerate(todo.items()):
 # What stands many times in the town, or is very fine, has a light model as well.
 FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4,
        # Beans come in crowds.
-       'b_body': .34, 'b_face': .3, 'b_foot': .16, 'b_sash': .4, 'b_gui': .16, 'b_eye': .4, **{f'b_{n}.{s}': .22 for n in ('palm', 'rest', 'fist') for s in 'lr'}}
+       'b_body': .34, 'b_face': .3, 'b_foot': .16, 'b_gui': .16, 'b_eye': .4, **{f'b_{n}.{s}': .22 for n in ('palm', 'rest', 'fist') for s in 'lr'},
+       # Woven patterns are painted face by face: with fewer of them they turn into blots.
+       'b_sash': .75, 'd_wear_scarf': .6, 'd_wear_shawl': .45, 'h_wool': .55, 'h_cone': .4}
 if not only or '--far' in args:
     for name in [n for n in obs if n in FAR or n.startswith(('d_', 'h_'))]:
         ob = obs[name + '.far'] = kit.afar(obs[name], FAR.get(name, .22))

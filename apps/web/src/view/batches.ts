@@ -47,8 +47,8 @@ export class Batches {
     if (!b) {
       const m = this.kit.get(name);
       if (!m) throw new Error(`no model ${name}`);
-      b = new Batch(this.scene, m, this.mat, this.shadow !== null);
       const cast = !!this.shadow && !this.noCast(name);
+      b = new Batch(this.scene, m, this.mat, this.shadow !== null, cast ? this.kit.get(name + FAR) : undefined);
       if (cast) this.shadow!.addShadowCaster(b.mesh);
       const [from, far] = this.span(name, m);
       b.within(this.sight, cast, this.still, far, from);
@@ -63,10 +63,11 @@ export class Batches {
     if (TWINS.has(name)) return [0, TURN];
     if (name.startsWith('r_')) return [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA];
     if (name === 'w_wreck' || name === 'w_lamp') return [0, HULL];
-    if (/^b_(eye|shut|brow|smile|laugh|oh|grit)/.test(name)) return [0, FACE];
-    // The larger it is, the farther its fine model reaches.
-    const near = Math.min(44, Math.max(17, (this.kit.get(name.replace(FAR, ''))?.reach ?? m.size) * 8.5));
-    const last = name.startsWith('d_') ? DRESS : 1e9;
+    // The larger it is, the farther its fine model reaches, unless its triangles have shrunk to a pixel or two by then.
+    const fine = this.kit.get(name.replace(FAR, '')) ?? m;
+    const wide = fine.reach ?? fine.size;
+    const near = Math.min(44, Math.max(17, wide * 8.5), Math.max(8, (1500 * wide) / Math.sqrt(fine.idx.length / 3)));
+    const last = /^b_(eye|shut|brow|smile|laugh|oh|grit)/.test(name) ? FACE : name.startsWith('d_') ? DRESS : 1e9;
     return name.endsWith(FAR) ? [near, last] : [0, this.kit.has(name + FAR) ? near : last];
   }
   /** A thing, and its light model for eyes far away if it has one. */

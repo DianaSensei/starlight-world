@@ -45,7 +45,7 @@ export function drawFace(b: Batches, c: Vec, q: Quat, sx: number, sy: number, m:
     const o = rotate(q, v3(x * sx, y * sy, (z + lift) * sx));
     let turn = qMul(qAxis(Y, Math.atan2(nx, nz)), qAxis(X, -Math.atan2(ny, Math.hypot(nx, nz))));
     if (spin) turn = qMul(turn, qAxis(Z, spin));
-    b.get(model).add(v3(c.x + o.x, c.y + o.y, c.z + o.z), qMul(q, turn), sx * kx, sy * ky, sx * kx);
+    b.lay(model, v3(c.x + o.x, c.y + o.y, c.z + o.z), qMul(q, turn), sx * kx, sy * ky, sx * kx);
   };
   const [dx, dy] = m.eyes === 'open' ? glance(t, seed) : [0, 0];
   const lids = m.eyes === 'open' ? (m.lids ?? 1) * (0.07 + 0.93 * blink(t, seed)) : 1;
