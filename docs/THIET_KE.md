@@ -331,6 +331,7 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
 ### Hội làng
 
 - Cạnh Chợ Đêm có sân hội 24 × 16 m (`FAIR` trong `terrain.ts`): đất nện viền gạch, phẳng tuyệt đối, mở về phía chợ, không nằm trên lối xe. Vạch vôi giữa sân phía biển dành cho kéo co. `fairAt(a, b)` đổi toạ độ trong sân ra toạ độ bản đồ.
+- Từ ngày thứ hai, khoảng 17 đến 20 giờ, lần lượt năm người dân ra đứng xem ở mép sân phía biển, chỗ nhìn được cả sào lẫn dây kéo co. Mưa thì họ về nhà. Chợ lúc nào cũng còn người bán.
 - Mỗi chiều từ 16 giờ đến 22 giờ có hội, mỗi mùa một kiểu (`fair.ts`): xuân nhảy sạp, hè thả diều, thu rước đèn, đông kéo co trên băng. Bốn ngày là đủ một vòng, chừng 96 phút.
 - Dân phố treo cờ từ 10 giờ sáng, dỡ xuống lúc khuya. Buổi tối đầu tiên của phố mới chỉ treo dở, như lời hẹn cho hôm sau.
 - Mưa, bão, bão tuyết thì hội tạm nghỉ. Mọi thứ suy ra từ đồng hồ và thời tiết nên không cần gửi hay lưu.
