@@ -27,6 +27,9 @@ const vec4 WAVE[${WAVES.length}]=vec4[${WAVES.length}](${table});
 vec3 waves(vec2 q,float foot){vec2 g=vec2(0.);float top=0.;float s=p.x*(.95+.5*airWet.z);vec2 b=foot<.3?vec2(n2(q*.8+p.x*.11),n2(q*.7-p.x*.09+31.)):vec2(.5);vec2 bend=(b-.5)*.28;
 for(int i=0;i<${WAVES.length};i++){vec4 a=WAVE[i];float m=a.z*foot;if(m>3.)break;if(i>6){q+=bend.yx*(i%2==0?1.:-1.)+bend*.4;a.w*=.25+1.5*(i%2==0?b.x:b.y);}float x=dot(a.xy,q)*a.z+s+float(i)*1.7;float y=exp(sin(x)-1.);if(i<6)top+=y*a.w;vec2 e=a.xy*(y*cos(x)*a.w);g+=e*(a.z/(1.+m*m));q-=e*.34;s*=1.13;}
 return vec3(g,top);}
+// The finest ripples, a hand wide and less. They hardly move the picture of the sky, but break the sun into sparks.
+vec2 fine(vec2 q){vec2 g=vec2(0.);float a=1.;for(int k=0;k<3;k++){vec2 o=q+vec2(p.x*(.5+.3*float(k)),-p.x*.37);vec2 i=floor(o);vec2 f=o-i;vec2 u=f*f*(3.-2.*f);vec2 d=6.*f*(1.-f);float A=h2(i),B=h2(i+vec2(1,0)),C=h2(i+vec2(0,1)),D=h2(i+vec2(1,1));
+g+=a*d*vec2(mix(B-A,D-C,u.y),mix(C-A,D-B,u.x));q=mat2(.8,.6,-.6,.8)*q*1.9;a*=.8;}return g;}
 /** Rings of falling drops. */
 vec2 drops(vec2 q){vec2 g=vec2(0.);for(int k=0;k<3;k++){vec2 c=q*(1.5+.45*float(k))+float(k)*3.7;vec2 i=floor(c);float h=h2(i+float(k)*9.1);if(h>airWet.w)continue;float t=fract(p.x*1.05+h*7.);vec2 f=c-i-.5-.3*vec2(fract(h*17.)-.5,fract(h*31.)-.5);float r=length(f);float w=(r-t*.42)*24.;g+=f/max(r,.02)*sin(w)*exp(-w*w*.16)*(1.-t);}return g;}
 // How far it is to the middle of the nearest bubble.
@@ -42,15 +45,17 @@ vec4 hz=airHaze(vW,eye);gl_FragColor=vec4(mix(c,hz.rgb,hz.a),1.);return;}
 vec2 uv=(vW.xz-area.xy)/area.zw;vec2 rim=smoothstep(vec2(0.),vec2(.03),min(uv,1.-uv));float inside=rim.x*rim.y;float depth=max(0.,-mix(-12.,bedAt(uv),inside));
 float day=1.-p.y;vec3 light=airMid.rgb*.9+airTop.rgb*.7+vec3(.012,.016,.02)+sunCol*.42*day;light*=1.-.2*shade;
 // Light loses red first, then green, on its way down to the bed and back to the eye.
-float path=depth/sqrt(1.-(1.-up*up)*.565);vec3 tr=exp(-path*vec3(.95,.26,.2));
-// The bed that shines through lies on the straight line of sight, which is longer.
-float see=dot(exp(-depth/max(up,.04)*vec3(.95,.26,.2)),vec3(.34,.33,.33))*smoothstep(7.9,5.,depth);
+float path=depth/sqrt(1.-(1.-up*up)*.565);vec3 tr=exp(-path*vec3(.5,.13,.1));
+// The bed that shines through lies on the straight line of sight, which is longer. From close by it can be made out down to the reefs.
+float see=max(dot(exp(-depth/max(up,.04)*vec3(.95,.26,.2)),vec3(.34,.33,.33))*smoothstep(7.9,5.,depth),exp(-path*.1)*.9*smoothstep(.1,.45,up)*smoothstep(41.,20.,dist)*inside*(1.-.75*smoothstep(.2,.8,gale)));
 vec3 deep=mix(vec3(.022,.26,.27),vec3(.006,.075,.155),1.-exp(-depth*.3));vec3 body=(deep*(1.-tr)+vec3(.5,.45,.34)*.5*tr)*light;
 body*=1.+clamp(dot(sl,sunDir.xz+vec2(.3,.2))*2.6,-.35,.6);
 body+=body*texture2D(lampMap,uv).rgb*inside*.4;
 float lost=1.-1./(1.+foot*foot*30.);float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.)*mix(1.,.72,lost);vec3 r=reflect(-v,n);r.y=abs(r.y)+.02*lost;
 vec3 c=mix(body,airSky(r),fr);
-float g=max(dot(normalize(r),sunDir),0.);c+=sunCol*(pow(g,mix(900.,150.,lost))*mix(16.,4.,lost)+pow(g,48.)*.22)*mix(1.,.55,p.y);
+float g=max(dot(normalize(r),sunDir),0.);float close=smoothstep(.13,.05,foot);float disc=pow(g,mix(900.,150.,lost))*mix(6.,4.,lost);
+if(close>0.&&g>.7){vec2 f=fine(vW.xz*7.)*.13*gust;vec3 rs=reflect(-v,normalize(vec3(-sl.x-f.x,1.,-sl.y-f.y)));disc=mix(disc,smoothstep(.9978,.9995,dot(rs,sunDir))*9.,close);}
+c+=sunCol*(disc+pow(g,48.)*mix(.22,.06,close))*mix(1.,.55,p.y);
 // Lanterns in the water: the mirrored line of sight is followed to the height at which lamps hang, and the picture of all lamps read there.
 float run=max(length(r.xz),.05);vec2 away=r.xz/run;float rise=max(r.y,.012)/run;float high=3.6;vec3 glim=vec3(0.);
 for(int i=0;i<3;i++){float far=high/rise;vec2 lu=(vW.xz+away*far-area.xy)/area.zw;if(far>90.||lu.x<0.||lu.y<0.||lu.x>1.||lu.y>1.){high+=2.2;continue;}vec4 m=texture2D(lampMap,lu);float l=m.r+m.g+m.b;if(l>.7){float gap=(m.a/l-high)*.55;float hot=l-.7;glim+=m.rgb/l*hot*hot*exp(-gap*gap)*exp(-far*.022);}high+=2.2;}

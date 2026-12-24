@@ -7,11 +7,14 @@ import { coldness, CRAGS, fireness, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYa
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
 
-/** Terrain skirt goes down to hide the end of the map under water. */
+/** The bed goes on this far behind the end of the map, metres: clear water would show that there is nothing. */
+const BEYOND = 260;
+/** Ground of the whole map, and the bed around it. */
 export function landMesh(scene: Scene, t: Terrain, mat: Material): Mesh {
-  const pos = new Float32Array(t.w * t.d * 3);
-  const nor = new Float32Array(t.w * t.d * 3);
-  const idx = new Uint32Array((t.w - 1) * (t.d - 1) * 6);
+  const [n, rim] = [t.w * t.d, 2 * (t.w + t.d) - 4];
+  const pos = new Float32Array((n + rim) * 3);
+  const nor = new Float32Array((n + rim) * 3);
+  const idx = new Uint32Array(((t.w - 1) * (t.d - 1) + rim) * 6);
   const h = (i: number, j: number): number => t.heights[Math.min(t.d - 1, Math.max(0, j)) * t.w + Math.min(t.w - 1, Math.max(0, i))];
   let o = 0;
   for (let j = 0; j < t.d; j++)
@@ -33,6 +36,21 @@ export function landMesh(scene: Scene, t: Terrain, mat: Material): Mesh {
         o += 6;
       }
     }
+  const edge = (r: number): [number, number] => (r < t.w ? [r, 0] : r < t.w + t.d - 1 ? [t.w - 1, r - t.w + 1] : r < 2 * t.w + t.d - 2 ? [2 * t.w + t.d - 3 - r, t.d - 1] : [0, rim - r]);
+  // Once round the edge, and every point of it again far outside.
+  for (let r = 0; r < rim; r++) {
+    const [i, j] = edge(r);
+    const [a, k] = [j * t.w + i, (n + r) * 3];
+    pos[k] = pos[a * 3] + BEYOND * (i ? (i < t.w - 1 ? 0 : 1) : -1);
+    pos[k + 1] = pos[a * 3 + 1] - 2;
+    pos[k + 2] = pos[a * 3 + 2] + BEYOND * (j ? (j < t.d - 1 ? 0 : 1) : -1);
+    nor[k + 1] = 1;
+    const e = (r + 1) % rim;
+    const [i1, j1] = edge(e);
+    const b = j1 * t.w + i1;
+    idx.set([a, n + r, b, b, n + r, n + e], o);
+    o += 6;
+  }
   const d = new VertexData();
   d.positions = pos;
   d.normals = nor;
