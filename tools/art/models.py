@@ -793,44 +793,6 @@ def c_core(s):
 
 
 # ------------------------------------------------------------- characters
-def bean(u):
-    """Radius of the body at height u of 0..1: a plump bean, wider below, with soft folds of paper."""
-    r = (1 - abs(2 * u - 1) ** 2.5) ** (1 / 2.15)
-    fold = abs(math.sin(u * PI * 7))
-    return .272 * r * (1.045 - .1 * u) * (.984 + .016 * min(1, fold * 2.2))
-
-
-@model
-def b_body(s):
-    s.lathe((0, 0, 0), [(bean(i / 42) if 0 < i < 42 else 0, -.32 + .75 * i / 42) for i in range(43)], 'paper', 44)
-    s.torus((0, -.285, 0), .118, .017, 'wood2', 'y', 32, 8)
-    s.torus((0, .405, 0), .085, .014, 'wood2', 'y', 28, 8)
-
-
-@model
-def b_face(s):
-    s.ball((0, .1, .172), .172, 'skin', (1, .84, .7), 30)
-    for x in (-1, 1):
-        s.ball((x * .068, .118, .274), .039, 'eye', (.82, 1.34, .5), 20)
-        s.ball((x * .068 - .012, .143, .289), .0135, 'white', (1, 1.1, .6), 10)
-        s.ball((x * .068 + .012, .097, .289), .007, 'white', (1, 1, .6), 8)
-        s.ball((x * .122, .052, .246), .026, 'pink', (1.15, .7, .45), 14)
-    s.torus((0, .066, .29), .021, .0062, 'eye', 'z', 20, 6, .5, (0, 0, PI))
-
-
-@model
-def b_foot(s):
-    s.ball((0, .012, .02), .088, 'wood2', (.86, .66, 1.22), 20)
-    s.ball((0, -.018, .024), .093, 'dark', (.88, .32, 1.22), 18)
-    s.torus((0, .05, -.02), .047, .015, 'cream', 'y', 18, 7)
-
-
-@model
-def b_hand(s):
-    s.ball((0, 0, 0), .062, 'skin', (1, 1.05, 1), 18)
-    s.torus((0, -.03, 0), .043, .014, 'cloth', 'y', 18, 7)
-
-
 @model
 def b_stick(s):
     """A drumstick, held at the origin, its head up the Y axis."""

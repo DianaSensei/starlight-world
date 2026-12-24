@@ -1,6 +1,8 @@
-import { addScaled, qAxis, qMul, qYaw, rotate, smoothstep, v3, type Quat, type Vec } from '@starlight/sim';
+import { addScaled, cross, norm, QID, qAxis, qMul, qYaw, rotate, scale, smoothstep, v3, type Quat, type Vec } from '@starlight/sim';
 import { aim } from './aim';
 import type { Batches } from './batches';
+import { basis } from './blocks';
+import { drawFace, type Mood } from './face';
 
 export interface BeanPose {
   /** Body centre as the simulation knows it. */
@@ -54,6 +56,14 @@ export interface BeanPose {
   sticks?: readonly [number, number];
   /** Wears the cloth over its eyes and holds the stick with both hands: 0 ready, up to 1 through a swing. */
   whack?: number;
+  /** Colour of the scarf around its belly; none without. */
+  sash?: number;
+  /** Carries a basket with its tools on its back. */
+  pack?: boolean;
+  /** Is speaking just now. */
+  says?: boolean;
+  /** Sits with its hands in its lap, not at the controls of something. */
+  rests?: boolean;
 }
 /** The stick of the blindfolded through a swing: how far it leans ahead, rad, and where the hands are, up and ahead. */
 function strike(u: number, t: number): { lean: number; y: number; z: number } {
@@ -64,7 +74,41 @@ function strike(u: number, t: number): { lean: number; y: number; z: number } {
 /** From the middle of a hanging bean up to its hands, metres. */
 export const HANG = 0.44;
 const X = v3(1, 0, 0);
+const Y = v3(0, 1, 0);
 const Z = v3(0, 0, 1);
+
+/** Hands: flat, at rest with bent fingers, or closed around a bar. Their fingers point up and the palm looks ahead until they are turned. */
+type Shape = 'palm' | 'rest' | 'fist';
+const HAND: Readonly<Record<Shape, readonly [left: string, right: string]>> = { palm: ['b_palm.l', 'b_palm.r'], rest: ['b_rest.l', 'b_rest.r'], fist: ['b_fist.l', 'b_fist.r'] };
+/** The turn of a hand whose fingers point along `f`, with the palm towards `p`. */
+function open(f: Vec, p: Vec): Quat {
+  const y = norm(f);
+  const x = norm(cross(y, p));
+  return basis(x, y, cross(x, y));
+}
+/** The turn of a fist around a bar: the thumb is where `up` points, the palm looks towards `p`. */
+function grip(side: number, up: Vec, p: Vec): Quat {
+  const x = scale(norm(up), -side);
+  const y = norm(cross(p, x));
+  return basis(x, y, cross(x, y));
+}
+/** The turns that never change, for the left and the right hand. */
+const TURN = [1, -1].map((s) => ({
+  carry: open(v3(-s * 0.12, 0.1, 1), v3(-s, 0, 0)),
+  lift: open(v3(-s * 0.5, 0, 0.86), Y),
+  spread: open(v3(s, 0.45, 0.12), v3(0, -0.8, 0.6)),
+  cheer: open(v3(s * 0.32, 1, 0.1), Z),
+  paddle: open(v3(-s * 0.1, 0.45, 1), v3(0, -1, 0.3)),
+  lap: open(v3(-s * 0.3, -0.35, 1), v3(0, -1, 0)),
+  post: grip(s, Y, v3(-s, 0, 0)),
+  along: grip(s, Z, v3(-s, 0, 0)),
+  over: grip(s, Z, v3(0, -1, 0)),
+  wheel: grip(s, v3(s * 0.3, 1, -0.35), v3(-s, 0, 0)),
+  side: open(v3(0, 1, 0.25), v3(-1, 0, 0)),
+}));
+/** Scarves that stand out from the colour of whoever wears them. */
+const SASH = [2, 10, 3, 1, 10, 3, 2, 1, 5, 1, 3];
+export const sashOf = (color: number): number => SASH[color % SASH.length];
 
 /** A bystander right in front of the camera would cover half the picture, so it is left out. */
 export const inFace = (at: Vec, eye: Vec): boolean => Math.hypot(at.x - eye.x, at.y + 0.15 - eye.y, at.z - eye.z) < 1.2;
@@ -85,6 +129,24 @@ export function room(at: Vec, eye: Vec, me?: Vec): number {
   return k;
 }
 
+/** What it feels shows in its face. */
+function moodOf(p: BeanPose, vy: number, kite: number): Mood {
+  const { time: t, emote: e = 0 } = p;
+  if (e === 4) return { eyes: 'shut', mouth: 'oh', k: 0.62 + 0.14 * Math.sin(t * 1.7) };
+  if (p.falls) return { eyes: 'shut', mouth: 'oh', brow: -0.7 };
+  if (p.says) {
+    const w = Math.sin(t * 17) + Math.sin(t * 11.3);
+    return { eyes: 'open', mouth: w > 0.45 ? 'laugh' : w > -0.7 ? 'oh' : 'smile', k: w > 0.45 ? 0.85 : 0.8 };
+  }
+  if (e === 2 || e === 3) return { eyes: 'glad', mouth: 'laugh' };
+  if (e === 1) return { eyes: 'open', mouth: 'laugh', brow: 0.6 };
+  if (p.tug || p.lifting || p.cord?.pull || (p.spool?.pull ?? 0) > 0.45) return { eyes: 'open', lids: 0.6, mouth: 'grit', brow: -1 };
+  if (!p.grounded && !p.swim && !p.dive && !p.hang && !p.seated && kite < 0.3 && vy < -7) return { eyes: 'open', lids: 1.14, mouth: 'oh', brow: 1.1, k: 1.25 };
+  if (kite > 0.5) return { eyes: 'open', mouth: 'laugh' };
+  if (p.dive) return { eyes: 'open', mouth: 'oh', k: 0.72 };
+  return { eyes: 'open', mouth: 'smile' };
+}
+
 /** Draws one paper-lantern bean from a few parts. */
 export function drawBean(b: Batches, p: BeanPose): void {
   const s = p.size ?? 1;
@@ -94,8 +156,10 @@ export function drawBean(b: Batches, p: BeanPose): void {
     const o = rotate(q, v3(0, -0.055, 0));
     const c = v3(p.at.x + o.x, p.at.y + 0.02 + o.y, p.at.z + o.z);
     b.get('b_body').add(c, q, s * 1.1, s * 0.86, s * 1.1, p.color, p.glow ?? 1);
-    b.get('b_face').add(c, q, s * 1.1, s * 0.86, s * 1.1, 0, 1);
-    for (const side of [1, -1]) b.get('b_foot').add(addScaled(c, rotate(q, v3(side * 0.13, -0.3, 0.12)), s), q, s);
+    b.get('b_face').add(c, q, s * 1.1, s * 0.86, s * 1.1, p.color, 1);
+    drawFace(b, c, q, s * 1.1, s * 0.86, { eyes: 'glad', mouth: 'laugh' }, t, p.color);
+    if (p.sash !== undefined) b.get('b_sash').add(c, q, s * 1.1, s * 0.86, s * 1.1, p.sash);
+    for (const side of [1, -1]) b.get('b_foot').add(addScaled(c, rotate(q, v3(side * 0.13, -0.3, 0.12)), s), q, s, s, s, p.color);
     return;
   }
   const kite = p.kite ?? 0;
@@ -129,7 +193,10 @@ export function drawBean(b: Batches, p: BeanPose): void {
   }
   const glow = p.glow ?? 1;
   b.get('b_body').add(c, q, s * sx, s * sy, s * sx, p.color, glow);
-  b.get('b_face').add(c, q, s * sx, s * sy * (Math.sin(t * 0.9 + p.color * 2 + p.at.x) > 0.985 || e === 4 ? 0.9 : 1), s * sx, 0, 1);
+  b.get('b_face').add(c, q, s * sx, s * sy, s * sx, p.color, 1);
+  drawFace(b, c, q, s * sx, s * sy, moodOf(p, vy, kite), t, p.color + (p.size ?? 0) * 3);
+  if (p.sash !== undefined) b.get('b_sash').add(c, q, s * sx, s * sy, s * sx, p.sash);
+  if (p.pack) b.get('b_gui').add(c, q, s * sx, s * sy, s * sx);
   if (kite) {
     // It fills with air as it opens, and swings a little on its cords.
     const k = kite * (2 - kite);
@@ -139,21 +206,24 @@ export function drawBean(b: Batches, p: BeanPose): void {
   if (p.hat) b.get(p.hat).add(v3(c.x, c.y, c.z), q, s * sx, s * sy, s * sx);
   if (p.whack !== undefined) b.get('t_blind').add(c, q, s * sx, s * sy, s * sx);
   const local = (x: number, y: number, z: number, r: Quat = yaw): Vec => addScaled(c, rotate(r, v3(x, y, z)), s);
+  const hand = (side: number, shape: Shape, at: Vec, turn: Quat, r: Quat = q): void => b.get(HAND[shape][side > 0 ? 0 : 1]).add(at, qMul(r, turn), s, s, s, p.color);
+  const foot = (at: Vec, turn: Quat): void => b.get('b_foot').add(at, turn, s, s, s, p.color);
   if (p.dive) {
     for (const side of [1, -1]) {
       // Legs flutter behind; arms reach ahead, sweep out and back, and scull while it hangs in place.
       const kick = Math.sin(t * (5 + 6 * go) + (side > 0 ? 0 : Math.PI)) * (0.07 + 0.09 * go);
-      b.get('b_foot').add(local(side * 0.115, -0.44, kick, q), qMul(q, qAxis(X, 0.9 + kick * 3)), s);
+      foot(local(side * 0.115, -0.44, kick, q), qMul(q, qAxis(X, 0.9 + kick * 3)));
       const c0 = 0.5 - 0.5 * Math.cos(t * 4.4);
       const pull = go * c0;
       const idle = (1 - go) * Math.sin(t * 2.6) * 0.06;
-      if (p.carry) b.get('b_hand').add(local(side * 0.2, 0.05, 0.34, q), q, s);
-      else b.get('b_hand').add(local(side * (0.15 + 0.2 * Math.sin(Math.PI * pull) + 0.16 * (1 - go)), 0.42 * go - 0.6 * pull + idle, 0.12 + 0.1 * (1 - pull), q), q, s);
+      if (p.carry) hand(side, 'palm', local(side * 0.22, 0.05, 0.34, q), TURN[side > 0 ? 0 : 1].carry);
+      else hand(side, 'palm', local(side * (0.15 + 0.2 * Math.sin(Math.PI * pull) + 0.16 * (1 - go)), 0.42 * go - 0.6 * pull + idle, 0.12 + 0.1 * (1 - pull), q), open(v3(side * (0.15 + 0.8 * Math.sin(Math.PI * pull)), Math.cos(Math.PI * pull), 0.2), Z));
     }
     return;
   }
   const blow = p.whack === undefined ? undefined : strike(p.whack, t);
   for (const side of [1, -1]) {
+    const turns = TURN[side > 0 ? 0 : 1];
     const ph = p.phase + (side > 0 ? 0 : Math.PI);
     let fz = Math.sin(ph) * 0.17 * walk;
     let fy = -0.42 - hop / s + Math.max(0, Math.cos(ph)) * 0.12 * walk;
@@ -172,17 +242,17 @@ export function drawBean(b: Batches, p: BeanPose): void {
       fz = -0.2;
     }
     if (fallen) {
-      b.get('b_foot').add(local(side * 0.13, -0.42 + 0.05 * Math.max(0, Math.sin(t * 9 + side)) * fallen, 0.02, q), q, s);
-      b.get('b_hand').add(local(side * (0.31 - 0.08 * fallen), 0.42 * fallen, 0.12, q), q, s);
+      foot(local(side * 0.13, -0.42 + 0.05 * Math.max(0, Math.sin(t * 9 + side)) * fallen, 0.02, q), q);
+      hand(side, 'palm', local(side * (0.31 - 0.08 * fallen), 0.42 * fallen, 0.12, q), turns.cheer);
       continue;
     }
     if (p.tug) {
       // One foot ahead of the other, heels in the ground: they stay while the body goes back over them.
       const z = side * p.tug.side * 0.13 + 0.06;
-      b.get('b_foot').add(v3(p.at.x + (Math.cos(p.face) * side * 0.115 + Math.sin(p.face) * z) * s, p.at.y - 0.55 * s, p.at.z + (Math.cos(p.face) * z - Math.sin(p.face) * side * 0.115) * s), qMul(yaw, qAxis(X, -0.3 * p.tug.lean)), s);
+      foot(v3(p.at.x + (Math.cos(p.face) * side * 0.115 + Math.sin(p.face) * z) * s, p.at.y - 0.55 * s, p.at.z + (Math.cos(p.face) * z - Math.sin(p.face) * side * 0.115) * s), qMul(yaw, qAxis(X, -0.3 * p.tug.lean)));
       // Both hands on the rope, the outer one ahead. A heave draws them in.
       const [ahead, out] = [(side === p.tug.side ? 0.2 : 0.44) - 0.16 * p.tug.heave - 0.1 * p.tug.lean, 0.34 * p.tug.side];
-      b.get('b_hand').add(v3(p.at.x + Math.cos(p.face) * out + Math.sin(p.face) * ahead, p.at.y - 0.62 * s + p.tug.up, p.at.z + Math.cos(p.face) * ahead - Math.sin(p.face) * out), yaw, s);
+      hand(side, 'fist', v3(p.at.x + Math.cos(p.face) * out + Math.sin(p.face) * ahead, p.at.y - 0.62 * s + p.tug.up, p.at.z + Math.cos(p.face) * ahead - Math.sin(p.face) * out), turns.along, yaw);
       continue;
     }
     if (p.hang) {
@@ -190,12 +260,14 @@ export function drawBean(b: Batches, p: BeanPose): void {
       fy = -0.4 + Math.max(0, Math.sin(t * 2.6 + side)) * 0.05;
       fz = -0.05 + Math.sin(t * 2.6 + side * 1.4) * 0.1;
       tilt = 0.7 + fz * 2;
-      b.get('b_foot').add(local(side * 0.105, fy, fz, q), qMul(q, qAxis(X, tilt)), s);
-      b.get('b_hand').add(local(side * 0.035, HANG + 0.13 + side * 0.06, 0.02, q), q, s);
+      foot(local(side * 0.105, fy, fz, q), qMul(q, qAxis(X, tilt)));
+      hand(side, 'fist', local(0, HANG + 0.13 + side * 0.06, 0.02, q), turns.post);
       continue;
     }
-    b.get('b_foot').add(local(side * 0.115, fy, fz), qMul(yaw, qAxis(X, tilt)), s);
-    let hx = side * 0.31;
+    foot(local(side * 0.115, fy, fz), qMul(yaw, qMul(qAxis(Y, side * 0.13), qAxis(X, tilt))));
+    let shape: Shape = 'rest';
+    let turn: Quat | undefined;
+    let hx = side * 0.315;
     let hy = -0.02 + Math.sin(t * 2.2) * 0.01;
     let hz = -Math.sin(ph) * 0.16 * walk + 0.03;
     if (blow) {
@@ -204,6 +276,8 @@ export function drawBean(b: Batches, p: BeanPose): void {
       hx = side * 0.02;
       hy = blow.y + along * Math.cos(blow.lean);
       hz = blow.z + along * Math.sin(blow.lean);
+      shape = 'fist';
+      turn = grip(side, v3(0, Math.cos(blow.lean), Math.sin(blow.lean)), v3(-side, 0, 0));
       if (side > 0) b.get('t_whack').add(local(0, blow.y, blow.z, q), qMul(q, qAxis(X, blow.lean)), s);
     } else if (p.sticks) {
       const up = p.sticks[side > 0 ? 0 : 1];
@@ -211,7 +285,10 @@ export function drawBean(b: Batches, p: BeanPose): void {
       hy = 0.3 + 0.2 * up;
       hz = 0.36 - 0.14 * up;
       // The head comes down on the middle of the skin.
-      b.get('b_stick').add(local(hx, hy, hz, q), qMul(q, qMul(qAxis(X, 1.05 - 1.15 * up), qAxis(Z, side * (0.42 - 0.3 * up)))), s);
+      const lies = qMul(qAxis(X, 1.05 - 1.15 * up), qAxis(Z, side * (0.42 - 0.3 * up)));
+      b.get('b_stick').add(local(hx, hy, hz, q), qMul(q, lies), s);
+      shape = 'fist';
+      turn = grip(side, rotate(lies, Y), v3(-side, 0, 0));
     } else if (p.taps) {
       const up = p.taps[side > 0 ? 0 : 1];
       hx = side * 0.29;
@@ -221,60 +298,96 @@ export function drawBean(b: Batches, p: BeanPose): void {
       const [x, y, z] = [-side * (0.23 - 0.06 * up), -0.09 + 0.34 * up, 0.24 - 0.05 * up];
       const l = Math.hypot(x, y, z);
       b.get('b_stick').add(local(hx, hy, hz, q), qMul(q, aim(v3(x / l, y / l, z / l))), s);
+      shape = 'fist';
+      turn = grip(side, v3(x, y, z), v3(0, -1, 0.2));
     } else if (p.holds && side < 0) {
       hx = -0.3;
       hy = 0.09 + Math.sin(t * 2.2) * 0.01;
       hz = 0.25;
       p.holds(local(hx, hy, hz, q), yaw);
+      shape = 'fist';
+      turn = grip(side, v3(-0.32, 0.9, 0.3), Z);
     } else if (p.clap) {
       hx = (side * p.clap.apart) / s;
       hy = (0.24 + p.clap.up - (c.y - p.at.y) - 0.44 * s) / s;
       hz = 0.42 / s;
+      shape = 'fist';
+      turn = turns.over;
     } else if (kite > 0.2 && !p.carry) {
       hx = side * 0.2;
-      hy = 0.54;
+      hy = 0.56;
       hz = 0.05;
+      shape = 'fist';
+      turn = QID;
     } else if (p.lifting) {
       hx = side * 0.2;
       hy = 0.46;
       hz = 0.02;
+      shape = 'palm';
+      turn = turns.lift;
     } else if (p.spool) {
       hx = side * 0.27;
       hy = 0.04 + 0.16 * Math.sin(p.spool.up) + 0.03 * Math.sin(t * 5) * p.spool.pull;
       hz = 0.37;
       if (side > 0) b.get('t_kitespool').add(local(0, hy, hz, q), qMul(q, qAxis(X, t * 0.4)), s);
+      shape = 'fist';
+      turn = QID;
     } else if (p.flank) {
       hx = side < 0 ? -0.46 : -0.2;
       hy = side < 0 ? 0.08 : 0.14;
       hz = side < 0 ? 0.12 : 0.34;
+      shape = 'palm';
+      turn = turns.side;
     } else if (p.cord && p.grounded && !p.seated) {
       // One hand behind the other on the rope; each goes ahead in turn when they pull.
       hx = side * 0.05;
       hy = 0.13 + p.cord.up + side * heave * 0.05;
       hz = 0.36 + (heave ? side * heave * 0.15 : side * 0.07);
+      shape = 'fist';
+      turn = turns.along;
     } else if (p.carry) {
-      hx = side * 0.2;
+      hx = side * 0.22;
       hy = 0.02 + (p.pitch ?? 0) * 0.3;
       hz = 0.34;
+      shape = 'palm';
+      turn = turns.carry;
+    } else if (p.seated && p.rests) {
+      hx = side * 0.16;
+      hy = -0.13;
+      hz = 0.27;
+      turn = turns.lap;
     } else if (p.seated) {
       hx = side * 0.13;
       hy = 0.02;
       hz = 0.32;
+      shape = 'fist';
+      turn = turns.wheel;
     } else if (e === 1 && side > 0) {
-      hx = 0.34;
-      hy = 0.36;
-      hz = Math.sin(t * 11) * 0.09;
+      const w = Math.sin(t * 11);
+      hx = 0.37 + 0.05 * w;
+      hy = 0.33;
+      hz = 0.05;
+      shape = 'palm';
+      turn = open(v3(0.18 + 0.42 * w, 1, 0), Z);
     } else if (e === 2 || e === 3) {
-      hx = side * 0.33;
+      hx = side * 0.35;
       hy = 0.32 + Math.sin(t * 7 + side) * 0.08;
+      shape = 'palm';
+      turn = turns.cheer;
     } else if (!p.grounded && !p.swim) {
-      hx = side * 0.36;
+      hx = side * 0.37;
       hy = 0.16;
+      shape = 'palm';
+      turn = turns.spread;
     } else if (p.swim) {
       hx = side * 0.24;
       hy = 0.12;
       hz = 0.25 + Math.sin(t * 5) * 0.12;
+      shape = 'palm';
+      turn = turns.paddle;
     }
-    b.get('b_hand').add(local(hx, hy, hz, q), q, s);
+    // Arms swing with the walk, the fingers a little ahead of them.
+    turn ??= open(v3(0, -Math.cos(0.1 + hz * 3.4), Math.sin(0.1 + hz * 3.4)), v3(-side, 0, 0));
+    hand(side, shape, local(hx, hy, hz, q), turn);
   }
 }

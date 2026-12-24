@@ -12,6 +12,7 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import beans  # noqa: E402
 import bells  # noqa: E402
 import blocks  # noqa: E402
 import fair  # noqa: E402
@@ -57,7 +58,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **ropes.ROPES, **wall.WALL, **wares.WARES, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **ropes.ROPES, **wall.WALL, **wares.WARES, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board')
 for i, (name, fn) in enumerate(todo.items()):

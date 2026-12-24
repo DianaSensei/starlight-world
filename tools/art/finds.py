@@ -3,6 +3,7 @@ import math
 
 from mathutils import Euler, Matrix, Vector
 
+import beans
 import bells
 import critters
 import dragon as loong_
@@ -19,7 +20,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR, **paper.KITES}
+ALL = {**models.ALL, **beans.BEANS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR, **paper.KITES}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -43,7 +44,7 @@ def put(s, what, at=(0, 0, 0), k=1, rot=(0, 0, 0)):
 
 def bean(s, at, tone, k=1, rot=(0, 0, 0), hat=None, arms=((-.3, .02, .1), (.3, .02, .1))):
     def draw(t):
-        t.lathe((0, 0, 0), [(models.bean(i / 32) if 0 < i < 32 else 0, -.32 + .75 * i / 32) for i in range(33)], 'y_' + tone, 36)
+        t.lathe((0, 0, 0), [(beans.bean(i / 32) if 0 < i < 32 else 0, -.32 + .75 * i / 32) for i in range(33)], 'y_' + tone, 36)
         put(t, 'b_face')
         for x in (-.11, .11):
             put(t, 'b_foot', (x, -.38, .03))
