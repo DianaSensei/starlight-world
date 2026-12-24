@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { FOLKS } from '@starlight/sim';
 import { SETS } from '../view/dress';
+import { CLOAK, CLOTHES, PASSERS } from '../view/wear';
 import { readKit } from './pack';
 
 const load = (name: string): ArrayBuffer => {
@@ -46,4 +48,12 @@ test('a file from another version says so', async () => {
 test('everything in the town that is dressed up finds its models, and the light ones for eyes far away', async () => {
   const kit = await readKit(load('dress.bin'));
   for (const [name, n] of Object.values(SETS)) for (let i = 0; i < n; i++) for (const end of ['', '.far']) expect(kit.has(`${name}${i}${end}`), `${name}${i}${end}`).toBe(true);
+});
+
+test('everybody with a name wears something of their own, and all clothes have their models', async () => {
+  const kit = await readKit(load('dress.bin'));
+  expect(Object.keys(CLOTHES).sort()).toEqual(FOLKS.map((f) => f.name).sort());
+  const looks = Object.values(CLOTHES).map((o) => o.map((g) => `${g.model}${g.dye?.join() ?? ''}`).join('+'));
+  expect(new Set(looks).size).toBe(looks.length);
+  for (const g of [...Object.values(CLOTHES), ...PASSERS, CLOAK].flat()) for (const end of ['', '.far']) expect(kit.has(g.model + end), g.model + end).toBe(true);
 });

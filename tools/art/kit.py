@@ -834,7 +834,8 @@ def table(ob):
     col = me.color_attributes['Col'].data
     nor = me.corner_normals
     own = me.attributes['nrm'].data
-    size = max(max(abs(c) for c in v.co) for v in me.vertices)
+    # A light model may keep corners that belong to no face any more.
+    size = max(abs(c) for l in me.loops for c in me.vertices[l.vertex_index].co)
     step = max(size / 32767, GRAIN)
     seen = {}
     verts = []

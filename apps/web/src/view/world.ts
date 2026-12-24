@@ -343,9 +343,11 @@ export class WorldView {
       // Through the eyes, the arms with a load hang low, and the view over it is free.
       const low = i.id === mine ? LOW : 0;
       p.y -= low;
+      this.dyn.mine(i.id);
       this.drawItem(i, held.has(i.id), puff, dt, time, eye, i.id === target);
       p.y += low;
     }
+    this.dyn.mine();
   }
   private drawItem(i: ItemView, held: boolean, puff: boolean, dt: number, time: number, eye: Vec, target: boolean): void {
     if (i.kind === 'star') return this.star.draw(this.dyn, this.fx, i, held, eye, dt, time, this.spots);

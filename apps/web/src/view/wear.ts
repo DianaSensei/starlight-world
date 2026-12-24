@@ -28,7 +28,7 @@ export const CLOTHES: Readonly<Record<string, Outfit>> = {
   'Cô Ba': [of('apron', '#2f62a8'), of('towel', '#3da5ff')],
 };
 /** What people without a name wear, in turns. */
-const PASSERS: readonly Outfit[] = [
+export const PASSERS: readonly Outfit[] = [
   [of('shirt', '#8a5a3c')],
   [of('scarf', '#4a4458')],
   [of('apron', '#3c7a63')],
@@ -43,7 +43,7 @@ const PASSERS: readonly Outfit[] = [
 ];
 export const passer = (no: number): Outfit => PASSERS[Math.abs(no) % PASSERS.length];
 /** Goes over everything else in the rain: a cloak of palm leaves. */
-const CLOAK: Outfit = [of('cloak')];
+export const CLOAK: Outfit = [of('cloak')];
 /** Around the neck in winter, for whoever has nothing warm there. */
 const WARM = ['#d8413c', '#2f7f8c', '#e0a13a', '#6b4a8c'].map((c) => of('scarf', c));
 const NECK = /_(scarf|shawl|beard|whiskers|robe)$/;
