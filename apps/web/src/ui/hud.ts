@@ -129,11 +129,10 @@ export class Hud {
 
   frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: Drive | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
-    const pulls = !!m.tug && m.tug.at.includes(m.you);
+    const pulls = this.tug.frame(m, cam, playing, performance.now() / 1000);
     show(this.reticle, playing && !seat && !pulls);
     this.reticle.classList.toggle('hot', hot);
     this.root.classList.toggle('pulling', pulls);
-    this.tug.frame(m, cam, playing, performance.now() / 1000);
     this.drawTip(playing && !pulls ? tip : null);
     this.hang(cam, playing && tip && !pulls ? mark : null, dt);
     this.stepFinds(playing, dt);

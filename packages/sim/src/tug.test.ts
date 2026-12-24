@@ -142,6 +142,23 @@ describe('tug of war', () => {
     expect(wins(g, 'beat', 4)).toBeLessThan(0.6);
   }, 30000);
 
+  it('is a slide on ice: the same heave takes the others further there', () => {
+    const slide = (season: number): number => {
+      const { g, ps } = match([4, 5, 6, 7, 0, 1, 2, 3]);
+      g.world.wish = { season, kind: 'clear' };
+      g.world.time = (2 * 24 + 16 - START_HOUR) * (DAY_SECONDS / 24);
+      g.world.tug!.from = g.world.time + 1;
+      quiet(g);
+      heave(g, ps[0], g.world.time);
+      const at = g.world.tug!.call[1];
+      run(g, 2.2, (now) => ps.slice(0, 4).forEach((p, i) => now >= at && g.world.tug!.did[i + 4] !== at && heave(g, p, now)));
+      return g.world.tug!.x;
+    };
+    const [clay, ice] = [slide(0), slide(3)];
+    expect(clay).toBeGreaterThan(0.1);
+    expect(ice).toBeGreaterThan(clay * 1.2);
+  });
+
   it('throws the losers off their feet, counts wins in a row and pays once an evening', () => {
     const g = new Game(RAPIER);
     const { ps } = match([4], g);
@@ -165,9 +182,11 @@ describe('tug of war', () => {
       }
       expect(g.world.tug).toBeUndefined();
     };
+    // What the find itself brings does not count here.
+    g.found.push('heave');
     const xu = g.xu;
     once();
-    expect(g.world.tugRow?.n).toBe(1);
+    expect([g.world.tugRow?.n, g.stats.tug]).toEqual([1, 1]);
     expect(g.xu).toBe(xu + 10);
     // Against the same team there is nothing more to earn that evening, against the next one there is.
     g.world.tugRow = undefined;

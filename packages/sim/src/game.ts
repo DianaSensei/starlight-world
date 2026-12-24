@@ -173,7 +173,7 @@ export interface TownState {
   gem?: boolean;
   /** A bell that the dragon answers. */
   answer?: Answer;
-  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
   /** 0 = everyone. */

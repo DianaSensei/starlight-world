@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { BEAT, breath, FAIR, fairAt, FOES, HEAVES, LINE, REST, sideOf, TUG_B, WEAK, type TugState } from '@starlight/sim';
+import { BEAT, breath, FAIR, fairAt, FOES, HEAVES, LASTS, LINE, REST, sideOf, TUG_B, WEAK, type TugState } from '@starlight/sim';
 import { myPlace, press } from '../play/tugging';
 import { el, kbd, show, text } from './dom';
 
@@ -11,6 +11,10 @@ const GOOD = 0.11;
 const SAYS = 0.75;
 /** After a win or a defeat the box stays for a moment, s. */
 const AFTER = 2.6;
+/** How far the two brackets are from the key when somebody calls HÒ, px. */
+const FAR = 46;
+/** So long before the end it says so, s. */
+const LATE = 10;
 
 /** The tug of war at the foot of the screen: how far the cloth is, when to heave, and how much breath is left. */
 export class TugBox {
@@ -33,22 +37,23 @@ export class TugBox {
   constructor() {
     this.root.append(this.line, el('div.sides', ...this.names), el('div.rail', ...this.halves, this.flag), el('div.row', this.word, this.beat, el('div.wind', el('span', 'Hơi'), el('div.meter', this.air))));
   }
-  /** `now`: the clock of the page, s. */
-  frame(m: Mirror, cam: Camera, on: boolean, now: number): void {
+  /** `now`: the clock of the page, s. True while the box is there. */
+  frame(m: Mirror, cam: Camera, on: boolean, now: number): boolean {
     const i = myPlace(m);
     const t = m.tug;
     if (i >= 0) this.mine = sideOf(i);
     this.held = i >= 0 || (this.held && !!t?.won && m.shown - t.won.t < AFTER);
     show(this.root, on && this.held);
-    if (!this.held || !t || !m.pull || !on) return;
+    if (!this.held || !t || !m.pull || !on) return this.held && on;
     this.turn(cam);
     const [left, right] = this.way > 0 ? ([0, 1] as const) : ([1, 0] as const);
     [left, right].forEach((s, k) => {
-      text(this.names[k], team(m, t, s));
+      if (!t.won) text(this.names[k], team(m, t, s));
       this.halves[k].className = `half${s === this.mine ? ' me' : ''}${tired(t, s, m.shown) ? ' weak' : ''}`;
     });
     this.flag.style.left = `${(50 + 50 * Math.max(-1, Math.min(1, m.pull.x / LINE)) * this.way).toFixed(1)}%`;
     this.time(m, t, i, now);
+    return true;
   }
   /** The cloth goes on the screen the way it goes in the world, from wherever one looks. */
   private turn(cam: Camera): void {
@@ -64,7 +69,7 @@ export class TugBox {
     const left = due - m.shown;
     const near = !t.won && left < BEAT + 0.1 && left > -0.16;
     this.ring.style.opacity = near ? '1' : '0';
-    this.ring.style.transform = `scale(${(1 + (1.7 * Math.max(0, left)) / BEAT).toFixed(3)})`;
+    this.ring.style.setProperty('--d', `${((FAR * Math.max(0, left)) / BEAT).toFixed(1)}px`);
     const free = !t.won && i >= 0 && m.shown > t.from && left < -REST;
     this.beat.className = `beat${near && Math.abs(left) < GOOD ? ' now' : ''}${free ? ' free' : ''}`;
     if (i >= 0) this.air.style.transform = `scaleX(${breath(t, i, m.shown).toFixed(3)})`;
@@ -75,8 +80,14 @@ export class TugBox {
     const fresh = now - press.at < SAYS && !press.call && m.shown > t.from - 0.4;
     this.word.className = `word${t.won ? (t.won.side === this.mine ? ' good' : '') : fresh && Math.abs(press.off) < GOOD ? ' good' : ''}`;
     text(this.word, t.won ? (t.won.side === this.mine ? 'Thắng rồi!' : 'Thua keo này') : left > BEAT ? `${Math.ceil(left)}` : near && left > 0 ? 'HÒ…' : fresh ? (Math.abs(press.off) < GOOD ? 'Đúng nhịp!' : press.off < 0 ? 'Sớm một chút' : 'Trễ một chút') : near ? 'DÔ!' : free ? 'Hô HÒ' : '');
-    const learnt = m.town?.found.includes('heave');
-    text(this.line, learnt || t.won ? '' : this.good < 3 ? 'Vòng khép lại là DÔ. Bấm đúng lúc đó thì cả đội mới nhúc nhích.' : 'Vừa DÔ xong thì chân yếu. Hô HÒ đúng lúc bên kia DÔ là kéo được họ.');
+    text(this.line, t.won ? '' : this.advice(m, t));
+  }
+  private advice(m: Mirror, t: TugState): string {
+    const end = t.from + LASTS - m.shown;
+    if (end < LATE && end > 0) return `Còn ${Math.ceil(end)} giây, bên nào đang hơn thì thắng.`;
+    if (m.sky.cover > 0.3 && !m.town?.found.includes('heave3')) return 'Sân đóng băng, đã trượt là trượt luôn. Chờ bên kia DÔ rồi hẵng hô HÒ.';
+    if (m.town?.found.includes('heave')) return '';
+    return this.good < 3 ? 'Hai vạch chạm vào phím là DÔ. Bấm đúng lúc đó thì cả đội mới nhúc nhích.' : 'Vừa DÔ xong thì chân yếu. Hô HÒ đúng lúc bên kia DÔ là kéo được họ.';
   }
 }
 

@@ -3,7 +3,7 @@ import type { Game } from './game';
 import { clamp, v3, type Vec } from './math';
 import { PLAYER_STAND, type Player } from './players';
 import { FAIR, fairAt, fairOn } from './terrain';
-import { dayAt } from './weather';
+import { climateAt, dayAt } from './weather';
 import type { World } from './world';
 
 /*
@@ -52,11 +52,14 @@ const TIRES = 0.012;
 const PULLS = 1.8;
 const FAST = 1.15;
 const STOPS = 6;
+/** On ice feet hold so much less, of 1, and stop so much later: there the right moment is worth more than strength. */
+const ICE = 0.2;
+const GLIDE = 0.6;
 /** Breath that a heave takes, of 1, and that comes back in a second. */
 const COSTS = 0.3;
 const BREATHES = 0.115;
 /** With nobody over the line after so long, the side that is ahead wins, s. */
-const LASTS = 60;
+export const LASTS = 60;
 /** They cheer for so long, s. */
 const CHEER = 4;
 /** Two heaves so close together are one, s. */
@@ -106,6 +109,8 @@ export interface Tug extends TugState {
   told: [number, number];
   /** Two beans of this side heaved as one. */
   twins?: 0 | 1;
+  /** Snow on the ground, trodden to ice, 0..1. */
+  ice: number;
 }
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 /** The part of it that everybody is told. */
@@ -168,7 +173,7 @@ export function takeTug(g: Game, pl: Player): string | undefined {
   const now = w.time;
   if (!w.tug || w.tug.won) {
     const zero = (): number[] => Array.from({ length: SIDE * 2 }, () => 0);
-    w.tug = { at: zero(), from: now + GATHER, call: [now, now], heaved: zero().map(() => -9), full: zero().map(() => now), x: 0, v: 0, amp: zero(), till: zero(), off: zero(), gap: [0, 0], did: zero(), told: [now, now] };
+    w.tug = { at: zero(), from: now + GATHER, call: [now, now], heaved: zero().map(() => -9), full: zero().map(() => now), x: 0, v: 0, amp: zero(), till: zero(), off: zero(), gap: [0, 0], did: zero(), told: [now, now], ice: 0 };
   }
   const t = w.tug;
   const mine = fairOn(at.x, at.z).a > t.x ? 1 : 0;
@@ -304,7 +309,7 @@ export function stepTug(g: Game, dt: number): void {
     pulls[s] += LEAN * (p?.fx.strong ? 1.2 : 1) + (since < 0 ? t.amp[i] : 0);
     // Soap and glue under the feet count here as anywhere.
     const sole = p?.coat ? (p.coat.k === 'soap' ? 0.5 : 1.4) : 1;
-    feet[s] += sole * (1 - TIRES * Math.max(0, now - t.from - TIRED)) * (since < 0 ? FEET.stand : since < WEAK ? FEET.weak : since < DIGS ? FEET.stand : FEET.dug);
+    feet[s] += sole * (1 - ICE * t.ice) * (1 - TIRES * Math.max(0, now - t.from - TIRED)) * (since < 0 ? FEET.stand : since < WEAK ? FEET.weak : since < DIGS ? FEET.stand : FEET.dug);
   });
   const over = (s: 0 | 1): number => {
     const o = s ? 0 : 1;
@@ -313,13 +318,14 @@ export function stepTug(g: Game, dt: number): void {
   };
   const [left, right] = [over(0), over(1)];
   if (left > 0 || right > 0) t.v = clamp(t.v + (right > 0 ? right : -left) * PULLS * dt, -FAST, FAST);
-  else t.v -= Math.sign(t.v) * Math.min(Math.abs(t.v), STOPS * dt);
+  else t.v -= Math.sign(t.v) * Math.min(Math.abs(t.v), STOPS * (1 - GLIDE * t.ice) * dt);
   t.x += t.v * dt;
   if (Math.abs(t.x) >= LINE || (now > t.from + LASTS && Math.abs(t.x) > 0.05)) win(g, t, t.x > 0 ? 1 : 0);
 }
 function begin(g: Game, t: Tug): void {
   const w = g.world;
   t.foe = foeOf(w, t);
+  t.ice = climateAt(w.time, w.wish).cover;
   t.call = [t.from, t.from];
   t.gap = [1.5 + g.whim() * 0.4, 1.9 + g.whim() * 0.6];
   w.tugAt++;
@@ -363,6 +369,8 @@ function win(g: Game, t: Tug, side: 0 | 1): void {
   const n = (w.tugRow && w.time - w.tugRow.t < ROW ? w.tugRow.n : 0) + 1;
   g.discover('heave');
   if (n >= FOES.length) g.discover('heave3');
+  g.stats.tug = Math.max(g.stats.tug ?? 0, n);
+  g.changed = true;
   w.tugRow = { n, t: w.time };
   const next = FOES[Math.min(FOES.length - 1, n)].name;
   const { day } = dayAt(w.time);
@@ -372,7 +380,6 @@ function win(g: Game, t: Tug, side: 0 | 1): void {
   if (xu) {
     p.no.add(t.foe.no);
     g.xu += xu;
-    g.changed = true;
   }
   g.note(0, 'good', `${names} kéo đổ ${foe.name}!`, `${xu ? `Hội thưởng ${xu} Xu. ` : ''}${n >= FOES.length ? `Thắng liền ${n} keo.` : `Keo sau gặp ${next}.`}`);
 }

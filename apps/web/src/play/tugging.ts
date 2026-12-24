@@ -10,7 +10,7 @@ const DOWN = -0.2;
 /** So long after taking hold the view goes there by itself, s. */
 const TURNS = 1.6;
 /** More distance to have both teams in the picture, m. */
-export const STEP_BACK = 3.6;
+export const STEP_BACK = 2.4;
 
 /** The place of this bean at the rope of the tug of war, -1 for none. */
 export const myPlace = (m: Mirror): number => m.tug?.at.indexOf(m.you) ?? -1;
