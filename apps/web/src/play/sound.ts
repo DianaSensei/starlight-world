@@ -11,6 +11,7 @@ import { LavaSound } from './lava';
 import { MarchSound } from './march';
 import { TugSound } from './heaving';
 import { ClaySound } from './clay';
+import { FluteSound, type Singer } from './flute';
 import { shout, type Shout } from './shout';
 import { TurtleSound } from './turtle';
 import { DeepSound, WaterSound, type Wash } from './water';
@@ -37,6 +38,7 @@ export class Sound {
   private storm?: StormSound;
   private reel?: ReelSound;
   private bronze?: Bronze;
+  private flute?: FluteSound;
   private readonly turtle = new TurtleSound(this);
   private readonly fair = new FairSound(this);
   private readonly march = new MarchSound(this);
@@ -131,6 +133,7 @@ export class Sound {
     this.seabed = new DeepSound(c, this.deep, this.noise);
     this.reel = new ReelSound(c, this.fx, this.noise, this);
     this.bronze = new Bronze(c);
+    this.flute = new FluteSound(c, this.fx, this.noise);
     this.volume(this.levels.music, this.levels.sound);
   }
   volume(music: number, sound: number): void {
@@ -231,9 +234,10 @@ export class Sound {
     this.tone(212 * f, long * 0.45, 0.15 * v, 'triangle', 128 * f, when);
     this.hiss(900 * f, 0.05, 0.2 * v, 'lowpass', 220, when);
   }
-  /** Pulleys, winches and loaded ropes around the ear of the last frame, the bell of the old turtle, the pole dance and the dragon. */
-  reels(m: Mirror, dt: number): void {
+  /** Pulleys, winches and loaded ropes around the ear of the last frame, the bell of the old turtle, the pole dance, the dragon, and kites that sing. */
+  reels(m: Mirror, dt: number, kites: readonly Singer[]): void {
     if (this.ctx?.state !== 'running') return;
+    this.flute!.frame(kites, this.ear, this.right);
     this.reel!.frame(m, this.ear, this.right, dt);
     this.turtle.frame(m, this.ear, this.right, this.ctx.currentTime);
     this.fair.frame(m, this.ear, this.right);

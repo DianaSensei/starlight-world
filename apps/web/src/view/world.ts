@@ -28,6 +28,7 @@ import { FairView } from './fair';
 import { MarchView } from './march';
 import { holds, TugView } from './tug';
 import { PotsView } from './pots';
+import { KitesView, type KiteView } from './kites';
 import { Seasons } from './seasons';
 import { drawBall, flakes } from './snow';
 import { ResidentView } from './residents';
@@ -119,6 +120,7 @@ export class WorldView {
   private readonly march: MarchView;
   private readonly tug = new TugView();
   readonly pots = new PotsView();
+  readonly kites: KitesView;
   private readonly cloth: Cloth;
   private readonly flames = new FlameView();
   private readonly reef: ReefView;
@@ -142,6 +144,7 @@ export class WorldView {
     this.shoppers = new Shoppers(terrain);
     this.ropes = new RopeView(terrain);
     this.march = new MarchView(terrain);
+    this.kites = new KitesView(terrain);
     this.cloth = new Cloth(stage.camera, stage.tier === 'low' ? 10 : 24);
     this.ambient = new Ambient(terrain);
     const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp';
@@ -206,6 +209,7 @@ export class WorldView {
     this.march.draw(dyn, fx, m, eye, own, time, dt, stage.sky.state.night, spots);
     this.tug.draw(dyn, fx, m, time, dt, eye, own);
     this.pots.draw(dyn, fx, m, time, dt, eye, own);
+    this.kites.draw(dyn, m, (m as { kites?: KiteView[] }).kites ?? [], time, dt, eye, own, stage.sky.state.night, spots);
     this.cloth.frame(!!clothOf(m.pots, m.you) && !!marks.hideMe, this.walk.get(m.you)?.speed ?? 0, time, dt);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
