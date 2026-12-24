@@ -6,7 +6,7 @@ import { liftLimit } from './food';
 import { add, addScaled, clamp, dist, dot, len, qConj, rotate, scale, sub, v3, type Vec } from './math';
 import { isGear } from './parts';
 import { PLAYER_KG, PLAYER_STAND, type Player } from './players';
-import { ease, meets, winds, yields, type Via } from './tackle';
+import { ease, meets, WINCH_PULL, winds, yields, type Via } from './tackle';
 import type { World } from './world';
 
 /** What one end of a rope is tied to. Offsets are in the frame of the body they are on. */
@@ -43,8 +43,8 @@ export interface Rope {
   /** When somebody last took hold of it, or it came to pull on other places, and which places those are. */
   caught?: number;
   shape?: string;
-  /** Where it bends over edges, by piece, and between which places and when that was looked up. */
-  bends?: Map<string, { at: number; a: Vec; b: Vec; by: Vec[] }>;
+  /** Where it bends over edges, by piece, and between which places and when that was looked up. `give`: so much longer all at once was that way than the one before. */
+  bends?: Map<string, { at: number; a: Vec; b: Vec; by: Vec[]; give: number }>;
 }
 
 export const ROPE_MAX = 40;
@@ -56,6 +56,8 @@ const DAMPING = 0.3;
 /** How often all ropes are looked at in one step, and how fast a rope takes in hands that have just caught it, m/s, for this long, s. */
 const ROUNDS = 6;
 const TAKE_UP = 3.5;
+/** It draws tight round an edge that it has just met at this speed, m/s. */
+const DRAWS = 1.2;
 const CATCH = 0.7;
 /** A pull that means towing, N. */
 const TOWS = 60;
@@ -365,6 +367,8 @@ function tend(w: World, r: Rope, dt: number): boolean {
   for (const k of ['a', 'b'] as const) {
     const e = r[k];
     const want = e?.k === 'part' ? winds(w, e.c, e.id, r.pull) : 0;
+    // Whatever is caught somewhere stops the drum at once.
+    if (flow[k] > 0 && r.pull > WINCH_PULL) flow[k] = 0;
     flow[k] = (want > 0 && (jammed(w, r) || stuck(r, k))) || (want < 0 && slack(w, r, k)) ? 0 : ease(flow[k], want, dt);
     if (flow[k]) wind(w, r, k, flow[k] * dt);
   }
@@ -422,9 +426,15 @@ function bendsOf(w: World, r: Rope, key: string, a: Place, b: Place): Vec[] {
   let by = over(w, a.p, b.p, a.low, b.low, own);
   // A load that swings in under a floor still hangs over its edge.
   if (was?.by.length && cuts(w, by, a.p, b.p, own)) by = was.by;
-  (r.bends ??= new Map()).set(key, { at: w.tick, a: { ...a.p }, b: { ...b.p }, by });
+  const give = was ? gives(w, r, key) + Math.max(0, wayLong(a.p, by, b.p) - wayLong(a.p, was.by, b.p) - 0.02) : 0;
+  (r.bends ??= new Map()).set(key, { at: w.tick, a: { ...a.p }, b: { ...b.p }, by, give });
   return by;
 }
+/** A rope that gets round something does not jerk: it is as much longer for a moment as its way is, and draws in from there. */
+const gives = (w: World, r: Rope, key: string): number => {
+  const e = r.bends?.get(key);
+  return e ? Math.max(0, e.give - (DRAWS * (w.tick - e.at)) / 60) : 0;
+};
 /** Index of the first of those who stand and pull at the loose end. Each has hold of the load itself, so that it does not matter how they stand. */
 function crewAt(r: Rope, nodes: readonly Node[]): number {
   let i = nodes.length;
@@ -529,9 +539,15 @@ function runsOf(w: World, r: Rope, nodes: Node[], fresh: boolean, dt: number): R
   const crew = crewAt(r, nodes);
   for (const [i, list] of piecesOf(r, nodes)) {
     let l = Math.max(0.3, list[list.length - 1].s - list[0].s);
+    let more = 0;
     // Over an edge it is longer than straight through the ground. A slack rope does not need to know.
     if (list.some((n) => n.body) && !list.some((n) => n.slides && n.bean) && list.slice(1).reduce((sum, n, k) => sum + dist(list[k].p, n.p), 0) > l * 0.45)
-      for (let k = list.length - 1; k > 0; k--) list.splice(k, 0, ...bendsOf(w, r, keyOf(list[k - 1], list[k]), list[k - 1], list[k]).map((p): Node => ({ p, s: 0, slides: true })));
+      for (let k = list.length - 1; k > 0; k--) {
+        const key = keyOf(list[k - 1], list[k]);
+        const by = bendsOf(w, r, key, list[k - 1], list[k]);
+        if (by.length) more += gives(w, r, key);
+        list.splice(k, 0, ...by.map((p): Node => ({ p, s: 0, slides: true })));
+      }
     const legs = list.slice(1).map((n, k) => sub(n.p, list[k].p));
     const total = legs.reduce((sum, d) => sum + len(d), 0);
     const units = legs.map((d) => scale(d, 1 / Math.max(len(d), 1e-6)));
@@ -548,6 +564,7 @@ function runsOf(w: World, r: Rope, nodes: Node[], fresh: boolean, dt: number): R
       if (Math.abs(via.s - list[k].s) > 0.004 && w.tick % 6 === 0) w.ropesAt++;
       via.s = list[k].s;
     }
+    l += more;
     if (total <= l) continue;
     const g = list.map((_, k) => sub(units[k - 1] ?? v3(), units[k] ?? v3()));
     const hands = [list[list.length - 1], list[0]].find((n) => n.bean && !n.waist);

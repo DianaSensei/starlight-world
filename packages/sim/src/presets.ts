@@ -155,6 +155,22 @@ export const PRESETS = {
       b.wire(seat, rotor, -1).wire(seat, p1, -1).wire(seat, p2, -1).wire(seat, clamp);
     },
   },
+  mast: {
+    name: 'Cột tời',
+    text: 'Buộc đầu dây vào hàng rồi lên ghế: giữ Space để cuốn, C để thả. Tay cần vươn 2,5 m, đưa hàng lên sàn cao 5 m.',
+    build(b) {
+      b.box('foundation', -1, 0, -1, 1, 0, 1);
+      b.box('iron', 0, 1, 0, 0, 14, 0);
+      b.box('iron', 1, 14, 0, 5, 14, 0);
+      b.put('iron', 1, 13, 0);
+      const seat = b.put('seat', -1, 1, 0, { yaw: 1 });
+      b.put('charger', 0, 1, 1);
+      const winch = b.put('winch', 2, 13, 0, { dir: 3, yaw: 1 });
+      const wheel = b.put('pulley', 5, 13, 0, { dir: 3 });
+      b.rope(7.5, winch, [wheel]);
+      b.wire(seat, winch);
+    },
+  },
   derrick: {
     name: 'Cần cẩu tời',
     text: 'Buộc đầu dây vào hàng rồi lên ghế: giữ Space để cuốn, C để thả, A, D quay cần. Nâng thùng 70 kg lên cao 4 m.',

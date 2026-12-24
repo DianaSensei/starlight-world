@@ -75,6 +75,7 @@ export function analyse(parts: readonly Part[], load?: ReadonlyMap<number, numbe
     q.x += s.x;
     q.z += s.z;
   }
+  const holds = (a: Part, b: Part): number => Math.min(partDef(a.kind).strength, partDef(b.kind).strength);
   const ratio = new Map<number, number>();
   const parentId = new Map<number, number>();
   for (const p of parts) {
@@ -84,13 +85,15 @@ export function analyse(parts: readonly Part[], load?: ReadonlyMap<number, numbe
       continue;
     }
     parentId.set(p.id, up.id);
-    const cap = Math.min(partDef(p.kind).strength, partDef(up.kind).strength);
+    // Joints side by side take as much each as they are strong: n equal ones hold n² times what one does, and a weak one beside a strong one is not torn off alone.
+    const cap = holds(p, up);
+    let root = Math.sqrt(cap);
     let total = moment.get(p)!;
     if (up.y !== p.y) {
       // Standing joints: every touching pair along the bending direction resists together.
       const w = sum.get(p)!;
       const alongX = Math.abs(w.x - w.m * p.x) >= Math.abs(w.z - w.m * p.z);
-      let run = 1;
+      let best = cap;
       for (const s of [1, -1])
         for (let j = 1; j < 10; j++) {
           const ox = alongX ? s * j : 0;
@@ -98,35 +101,36 @@ export function analyse(parts: readonly Part[], load?: ReadonlyMap<number, numbe
           const a = at.get(cellKey(p.x + ox, p.y, p.z + oz));
           const b = at.get(cellKey(up.x + ox, up.y, up.z + oz));
           if (!a || !b) break;
-          run++;
+          const c = holds(a, b);
+          best = Math.max(best, c);
+          root += Math.sqrt(c);
           if (parent.get(a) === b) total += moment.get(a)!;
         }
-      ratio.set(p.id, total / (cap * Math.max(2, run * run)));
+      ratio.set(p.id, total / Math.max(2 * best, root * root));
       continue;
     }
     // Neighbouring joints in the same cut share the load: depth counts squared, width counts once.
     const dx = p.x - up.x;
     const dz = p.z - up.z;
-    let depth = 1;
     let shared = 0;
     for (const s of [1, -1])
       for (let j = 1; j < 10; j++) {
         const a = at.get(cellKey(p.x, p.y + s * j, p.z));
         const b = at.get(cellKey(up.x, up.y + s * j, up.z));
         if (!a || !b) break;
-        depth++;
+        root += Math.sqrt(holds(a, b));
         if (parent.get(a) === b) total += moment.get(a)!;
       }
-    let width = 1;
+    let wide = cap;
     for (const s of [1, -1])
       for (let j = 1; j < 4; j++) {
         const a = at.get(cellKey(p.x + s * j * dz, p.y, p.z + s * j * dx));
         const b = at.get(cellKey(up.x + s * j * dz, up.y, up.z + s * j * dx));
         if (!a || !b) break;
-        width++;
+        wide += holds(a, b);
         if (parent.get(a) === b) shared += moment.get(a)!;
       }
-    ratio.set(p.id, (total + shared) / (cap * depth * depth * width));
+    ratio.set(p.id, (total + shared) / (root * root * (wide / cap)));
   }
   return { ratio, parent: parentId };
 }

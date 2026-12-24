@@ -15,6 +15,8 @@ export const VIAS = 8;
 const WATTS = 800;
 export const WINCH_PULL = 1500;
 const SPOOL = 1.5;
+/** Rope that slips out of it for every time it is pulled so hard once more, m/s. */
+const SLIPS = 0.8;
 /** Share of the power a winch takes while it lets rope out against its brake. */
 const LETS = 0.1;
 export const reeling = (effort: number): number => (effort > 0 ? effort : -effort * LETS);
@@ -26,6 +28,8 @@ export function winds(w: World, c: number, id: number, pull: number): number {
   const e = m.effort.get(id) ?? 0;
   if (!e || m.served < 0.05) return 0;
   if (e < 0) return SPOOL * e;
+  // Its clutch slips before anything breaks.
+  if (pull > WINCH_PULL) return SLIPS * (1 - pull / WINCH_PULL);
   // Slower the harder the rope pulls, down to nothing.
   return Math.min(SPOOL, (WATTS * m.served) / Math.max(pull, 1)) * e * clamp((WINCH_PULL - pull) / 150, 0, 1);
 }
