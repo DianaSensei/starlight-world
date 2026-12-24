@@ -946,6 +946,13 @@ def b_hand(s):
 
 
 @model
+def b_stick(s):
+    """A drumstick, held at the origin, its head up the Y axis."""
+    s.rod((0, -.05, 0), (0, .3, 0), .017, 'bamboo', 8)
+    s.ball((0, .31, 0), .036, 'white', seg=12)
+
+
+@model
 def h_cap(s):
     s.lathe((0, .3, 0), [(.206, 0), (.204, .05), (.17, .12), (.09, .165), (0, .175)], 'wood2', 32)
     s.torus((0, .312, 0), .204, .017, 'brass', 'y', 32, 7)

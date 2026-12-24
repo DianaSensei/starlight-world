@@ -146,6 +146,20 @@ def t_drum(s):
 
 
 @model
+def t_step(s):
+    """A low box of planks for whoever is too small."""
+    for i in range(4):
+        s.box((0, .315, -.189 + i * .126), (.72, .05, .118), 'wood' if i % 2 else 'wood2', .012)
+    for x in (-1, 1):
+        s.box((x * .31, .145, 0), (.05, .29, .44), 'wood2', .012)
+        s.box((x * .338, .2, 0), (.016, .045, .4), 'red', .006)
+    for z in (-1, 1):
+        s.box((0, .22, z * .2), (.6, .11, .035), 'wood', .01)
+        for x in (-1, 1):
+            s.ball((x * .25, .22, z * .22), .012, 'brass', seg=6)
+
+
+@model
 def t_kumquat(s):
     """A kumquat tree in a glazed pot, as they stand by every door before Tết."""
     s.lathe((0, 0, 0), [(0, 0), (.2, 0), (.24, .05), (.33, .3), (.34, .4), (.38, .42), (.38, .47), (.3, .47), (.28, .42), (0, .42)], 'blue', 28)

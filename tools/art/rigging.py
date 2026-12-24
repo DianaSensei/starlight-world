@@ -131,3 +131,17 @@ def winch__rope(s):
             prof.append((.1 - t + t * math.cos(a), x + t * math.sin(a) / math.sin(1.15) * .97))
     prof = [(.07, -w / 2)] + prof + [(.07, w / 2)]
     s.lathe((0, 0, 0), prof, 'rope', 24, 0, (0, 0, PI / 2))
+
+
+@rig
+def rope__hook(s):
+    """For a loose end: the rope is tied to its eye at the origin, the hook hangs .2 below. The latch keeps a load from slipping off."""
+    s.torus((0, 0, 0), .027, .0095, 'iron', 'x', 20, 8)
+    s.cyl((0, -.041, 0), .019, .026, 'brass', 'y', 14, .005)
+    s.cyl((0, -.062, 0), .0225, .02, 'paint', 'y', 14, .005)
+    mid, r = -.136, .043
+    turn = lambda a: (math.cos(math.radians(a)) * r, mid + math.sin(math.radians(a)) * r, 0)  # noqa: E731
+    s.limb([(0, -.064, 0), (.012, -.082, 0), *(turn(a) for a in (38, 0, -45, -90, -130, -165, -190)), (-.056, -.108, 0)], .0185, .008, 'iron', 14, knots=0)
+    s.ball((-.056, -.108, 0), .0088, 'iron', seg=12)
+    s.rod((.002, -.08, 0), (-.0475, -.114, 0), .0045, 'steel', 8)
+    s.cyl((.002, -.08, 0), .0085, .034, 'steel', 'z', 10, .002)

@@ -1,6 +1,8 @@
-import type { Note, Vec, WorldEvent } from '@starlight/sim';
+import type { Mirror } from '@starlight/net';
+import { strokes, type Hit, type Note, type Vec, type WorldEvent } from '@starlight/sim';
 import { ZIP } from '../view/pops';
 import { hall, Music, type Place } from './music';
+import { ReelSound } from './reel';
 import { StormSound, type Skies } from './storm';
 import { DeepSound, WaterSound, type Wash } from './water';
 
@@ -24,6 +26,7 @@ export class Sound {
   private tune?: Music;
   private water?: WaterSound;
   private storm?: StormSound;
+  private reel?: ReelSound;
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
   private right = { x: 1, z: 0 };
@@ -36,6 +39,8 @@ export class Sound {
   private levels = { music: 0.5, sound: 0.8 };
   private last = new Map<string, number>();
   private chain = 0;
+  /** World time up to which the strokes of the drum have been laid down. */
+  private beaten = 0;
   private chainAt = -9;
 
   /** Browsers only allow sound after a click. */
@@ -107,6 +112,7 @@ export class Sound {
     this.water = new WaterSound(c, this.fx, this.noise);
     this.storm = new StormSound(c, this.fx, this.noise);
     this.seabed = new DeepSound(c, this.deep, this.noise);
+    this.reel = new ReelSound(c, this.fx, this.noise, this);
     this.volume(this.levels.music, this.levels.sound);
   }
   volume(music: number, sound: number): void {
@@ -117,7 +123,7 @@ export class Sound {
     this.deep.gain.value = sound;
   }
 
-  private tone(f: number, dur: number, vol: number, type: OscillatorType = 'sine', to = f, when = 0): void {
+  tone(f: number, dur: number, vol: number, type: OscillatorType = 'sine', to = f, when = 0): void {
     const c = this.ctx!;
     const t = c.currentTime + when;
     const o = c.createOscillator();
@@ -132,9 +138,9 @@ export class Sound {
     o.start(t);
     o.stop(t + dur + 0.02);
   }
-  private hiss(freq: number, dur: number, vol: number, type: BiquadFilterType = 'lowpass', to = freq): void {
+  hiss(freq: number, dur: number, vol: number, type: BiquadFilterType = 'lowpass', to = freq, when = 0): void {
     const c = this.ctx!;
-    const t = c.currentTime;
+    const t = c.currentTime + when;
     const s = c.createBufferSource();
     s.buffer = this.noise;
     const f = c.createBiquadFilter();
@@ -172,8 +178,38 @@ export class Sound {
     this.tune!.frame(o.place, o.night, o.speed);
   }
 
+  /** The festival drum somewhere, or nowhere, at this moment of the world's clock. Strokes are laid down a little ahead, so that they come on time. */
+  drum(at: Vec | undefined, now: number): void {
+    const from = this.beaten;
+    this.beaten = Math.max(from, now + 0.12);
+    // After a jump of the clock, or a long frame, what was missed stays silent.
+    if (from > now + 1) this.beaten = now;
+    if (!at || this.ctx?.state !== 'running') return;
+    const v = this.near(at, 85);
+    if (v < 0.01) return;
+    const [dx, dz] = [at.x - this.ear.x, at.z - this.ear.z];
+    this.from((0.7 * (dx * this.right.x + dz * this.right.z)) / Math.max(4, Math.hypot(dx, dz)), () => {
+      for (const h of strokes(Math.max(from, now - 0.05), this.beaten)) this.stroke(h, v * h.loud, Math.max(0, h.t - now));
+    });
+  }
+  private stroke(h: Hit, v: number, when: number): void {
+    if (h.kind === 'cac') {
+      this.tone(920, 0.05, 0.16 * v, 'triangle', 610, when);
+      this.hiss(2700, 0.035, 0.24 * v, 'bandpass', 1500, when);
+      return;
+    }
+    const f = h.kind === 'tung' ? 1 : 1.42;
+    const long = h.kind === 'tung' ? 0.55 : 0.24;
+    this.tone(104 * f, long, 0.36 * v, 'sine', 62 * f, when);
+    this.tone(212 * f, long * 0.45, 0.15 * v, 'triangle', 128 * f, when);
+    this.hiss(900 * f, 0.05, 0.2 * v, 'lowpass', 220, when);
+  }
+  /** Pulleys, winches and loaded ropes around the ear of the last frame. */
+  reels(m: Mirror, dt: number): void {
+    if (this.ctx?.state === 'running') this.reel!.frame(m, this.ear, this.right, dt);
+  }
   /** Runs `f` with every sound it makes coming from one side, -1 left to 1 right. */
-  private from(side: number, f: () => void): void {
+  from(side: number, f: () => void): void {
     const p = this.ctx!.createStereoPanner();
     p.pan.value = side;
     p.connect(this.fx);
