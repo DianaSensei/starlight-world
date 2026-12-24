@@ -160,7 +160,7 @@ export class PotsView {
       if (m.sky.cover > 0.3) for (const [a, l] of [[0.4, 1], [2.1, 0.7], [4.4, 0.85]] as const) b.get('t_icicle').add(on(Math.cos(a) * 0.08, -0.61, Math.sin(a) * 0.08), q, l);
       else if (due) this.bits.push({ model: 'fx_bubble', p: under, v: v3(0, -0.2, 0), axis: 0, spin: 0, turn: 0, size: 0.045, paint: 9, life: 0.62, hop: 0 });
     } else if (k === 'flour') {
-      if (due) fx.add({ p: under, v: v3(0, -0.25, 0), size: 0.05, grow: 0.1, paint: 9, life: 1.1, g: 0.5 });
+      if (due) fx.add({ p: under, v: v3(0, -0.25, 0), size: 0.05, grow: 0.1, paint: 9, lit: -1, life: 1.1, g: 0.5 });
     } else if (k === 'soot') {
       if (due) fx.add({ p: under, v: v3(0, -0.3, 0), size: 0.045, grow: 0.08, paint: 10, life: 1.1, g: 0.6 });
     } else if (k === 'hen') {
@@ -192,11 +192,11 @@ export class PotsView {
       fx.sparks(c, 24, 3, 3, 0.8, 5);
     } else if (k === 'sweets') for (let i = 0; i < 24; i++) toss('t_sweet', 1, 1.25, { up: 2.4, paint: 1 + (i % 8), hop: 0.4 });
     else if (k === 'flour') {
-      fx.puff(c, 46, 2.1, 9, 0.34, 2.6);
-      fx.puff(v3(c.x, c.y - 0.6, c.z), 26, 1.3, 9, 0.4, 3.4);
+      fx.puff(c, 40, 2.1, 9, 0.32, 1.9, -1);
+      fx.puff(v3(c.x, c.y - 0.6, c.z), 22, 1.3, 9, 0.36, 2.5, -1);
     } else if (k === 'soot') {
-      fx.puff(c, 40, 2, 10, 0.32, 2.4);
-      fx.puff(v3(c.x, c.y - 0.6, c.z), 20, 1.2, 10, 0.38, 3.2);
+      fx.puff(c, 36, 2, 10, 0.3, 1.8);
+      fx.puff(v3(c.x, c.y - 0.6, c.z), 18, 1.2, 10, 0.34, 2.4);
     } else if (k === 'water') {
       if (m.sky.cover > 0.3) toss('c_snow', 22, 0.4, { up: 1.6, hop: 0.2 });
       for (let i = 0; i < 40; i++) {
