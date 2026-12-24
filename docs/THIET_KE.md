@@ -249,6 +249,8 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 - Thùng giữ nhiệt đã có hàng thì món thứ hai tự vào thùng trống gần nhất của máy. Máy không còn chỗ trên sàn nhưng còn thùng trống thì ngắm vào đâu trên máy cũng cất được. Tay kẹp không nối dây cũng nhận hàng từ tay: ôm thùng, ngắm vào máy, bấm E.
 - Máy lạnh và bếp điện chạy ngay cả khi máy còn đang giữ lại để ráp, nên kem không ấm lên trong lúc xếp hàng.
 - Đi thẳng vào cột đèn, thân cây thì đậu tự lách sang bên gần hơn (`sidestep.ts`). Hàng trên tay mắc sau cột thì được kéo vòng qua, miễn là trước tay còn chỗ.
+- **Ôm hàng đi sát tường** (`carry.ts`): đậu dừng sớm hơn đúng bằng chỗ món hàng cần, quay mặt vào tường thì tự lùi nửa bước, nên hàng không lún vào người. Bóng mờ chỉ hiện ở chỗ còn trống: trước tường thì sát chân, hết chỗ phía trước thì sang bên. Thử trước 43 loại vật trong phố, mỗi loại bốn phía: chỗ nào cũng đặt được, lệch không quá 3 cm.
+- Nhìn qua đầu xe mà không trúng gì thì tay vẫn tìm thùng xe trong khoảng 25° hai bên (`glance`): xếp lên xe từ 88% lên 100% trong `reach.mjs`.
 - Giữ chuột trái thì thấy đường bay, thả ra là ném, chuột phải để thôi. Trên điện thoại giữ nút Ngắm rồi ném và kéo cùng ngón đó để ngắm.
 - Vừa đi vừa nhìn xuống thì hàng vẫn được nâng cao, không kéo lê dưới đất.
 - Nơi giao hàng có viền gỗ sơn và chiếu cói cố định (`places.ts`). Có đơn thì viền sáng lên, từ xa thấy một cột sáng mờ.

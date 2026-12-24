@@ -52,9 +52,9 @@ export interface Player {
   /** Moving body underfoot, by handle. */
   floor: number | null;
   carry: number;
-  /** When it took hold of that, and the spot it is setting it down on. */
+  /** When it took hold of that, and the spot it is setting it down on: how near the goods have come to it, and since when. */
   since: number;
-  put?: { at: Vec; until: number; yaw?: number };
+  put?: { at: Vec; until: number; yaw?: number; near: number; since: number };
   /** Friend held overhead, and what holds this bean itself. */
   lift: number;
   /** Something too heavy for one bean that it holds on to, with or without friends. */

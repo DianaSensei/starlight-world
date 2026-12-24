@@ -614,7 +614,7 @@ export class Hands {
           this.arc = flight(m, this.terrain, it.track.p, this.own, this.eye.yaw, this.eye.pitch, it, strong(m));
           return;
         }
-        this.land = landing(m, this.terrain, this.me, this.eye.yaw, hit, it);
+        this.land = landing(m, this.terrain, view.nodes, this.me, this.eye.yaw, hit, it);
         if (!this.land) return;
         this.cmd = { c: 'drop', at: this.land.at, yaw: this.land.yaw };
         if (hit?.t === 'part' && !hit.con.anchored && this.land.yaw === undefined && this.land.r < 0.25) {

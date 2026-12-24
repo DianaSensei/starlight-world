@@ -1,9 +1,9 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { brace } from './brace';
-import { cargoDef, weightOf } from './cargo';
+import { cargoDef, sizeOf, weightOf } from './cargo';
 import { liftLimit } from './food';
-import { add, clamp, cross, dist, len, lerp, rotate, scale, sub, v3, yawOf, type Vec } from './math';
-import { PLAYER_KG, type Player } from './players';
+import { add, clamp, cross, dist, dot, len, lerp, rotate, scale, sub, v3, yawOf, type Vec } from './math';
+import { PLAYER_KG, PLAYER_RADIUS, type Player } from './players';
 import { pullOff, tied } from './rope';
 import type { World } from './world';
 
@@ -22,6 +22,11 @@ export const BED_REACH = 2.9;
 /** Time allowed to set something down, s. */
 const PUT_TIME = 0.75;
 const OVER_TIME = 1.2;
+/** Goods that get no nearer to their spot for so long are held up on the way, s. */
+const HELD_UP = 0.18;
+/** So much of what they hold beans press to their belly, m, and how fast they step back from a wall to make room for it, m/s. */
+const HUG = 0.06;
+const BACK = 1.4;
 /** Height at which goods cross the rim of a cart, above where they will stand, metres. */
 const RIM = 0.6;
 
@@ -55,7 +60,7 @@ export function square(body: RAPIER.RigidBody, face: number): void {
 /** Starts to set goods down on a spot; the hands do the rest. False when it is out of reach. */
 export function putAt(w: World, p: Player, at: Vec, yaw?: number): boolean {
   if (!p.carry || dist(p.body.translation(), at) > (yaw === undefined ? PUT_REACH + 0.5 : BED_REACH + 0.1)) return false;
-  p.put = { at: { ...at }, until: w.time + (yaw === undefined ? PUT_TIME : OVER_TIME), yaw };
+  p.put = { at: { ...at }, until: w.time + (yaw === undefined ? PUT_TIME : OVER_TIME), yaw, near: Infinity, since: w.time };
   return true;
 }
 
@@ -78,10 +83,16 @@ export function stepCarry(w: World, p: Player, dt: number): void {
     if (p.put.yaw === undefined) goal = v3(at.x, at.y + clamp((off - 0.06) * 1.3, 0, 0.4), at.z);
     else if (off < 0.05) goal = { ...at };
     else goal = off > 0.3 && c.y < at.y + RIM - 0.12 ? v3(c.x, at.y + RIM, c.z) : v3(at.x, at.y + RIM, at.z);
-    if (dist(at, c) < 0.045 || w.time > p.put.until) {
+    const left = dist(at, c);
+    if (left < p.put.near - 0.01) [p.put.near, p.put.since] = [left, w.time];
+    const late = w.time > p.put.until || (p.put.yaw === undefined && w.time - p.put.since > HELD_UP);
+    if (left < 0.045 || late) {
+      // A post or an edge is in the way of the goods, but not of the arms: they go round it.
+      const spot = v3(at.x, at.y + 0.05, at.z);
+      if (left > 0.12 && p.put.yaw === undefined && clear(w, p, spot)) body.setTranslation(spot, true);
       body.setLinvel(v3(ground.x, ground.y, ground.z), true);
       body.setAngvel(v3(), true);
-      w.emit({ t: 'drop', at: { ...c } });
+      w.emit({ t: 'drop', at: { ...body.translation() } });
       return w.letGo(p);
     }
   } else {
@@ -96,6 +107,7 @@ export function stepCarry(w: World, p: Player, dt: number): void {
     const aim = Math.abs(turn) > SWING ? now + Math.sign(turn) * SWING : yaw;
     const out = Math.abs(turn) > SWING ? 0.9 : 0.78;
     goal = add(me, v3(Math.sin(aim) * out, 0.15 + reach.y * 1.15, Math.cos(aim) * out));
+    makeRoom(w, p, c, sizeOf(it), ground);
   }
   // What the water helps to carry is too much for the hands out of it. A swimmer keeps it below the surface.
   if (cargoDef(it.kind).wet && weightOf(it) > liftLimit(p)) {
@@ -129,6 +141,20 @@ export function stepCarry(w: World, p: Player, dt: number): void {
   if (cargoDef(it.kind).shape !== 'ball') return square(body, p.put?.yaw ?? p.input.yaw);
   const av = body.angvel();
   body.setAngvel(v3(av.x * 0.8, av.y * 0.8, av.z * 0.8), true);
+}
+/** Before a wall the goods need their room: the bean stops that much earlier, and steps back when it turns to the wall with them. What only stands beside its way does not stop it. */
+function makeRoom(w: World, p: Player, c: Vec, r: number, ground: Vec): void {
+  const me = p.body.translation();
+  const n = v3(Math.sin(p.input.yaw), 0, Math.cos(p.input.yaw));
+  const keep = PLAYER_RADIUS + r - HUG;
+  const gap = (c.x - me.x) * n.x + (c.z - me.z) * n.z;
+  if (gap >= keep || Math.abs(c.y - me.y) > 0.75) return;
+  const firm = (o: RAPIER.Collider): boolean => !o.isSensor() && (!o.parent()?.isDynamic() || !!w.partAt(o.handle));
+  const wall = w.phys.castShape(me, { x: 0, y: 0, z: 0, w: 1 }, n, p.collider.shape, 0, r * 2, true, undefined, undefined, undefined, p.body, firm);
+  if (!wall || Math.abs(wall.normal1.y) > 0.5) return;
+  const v = p.body.linvel();
+  const over = dot(sub(v, ground), n) + Math.min(BACK, (keep - gap) * 8);
+  if (over > 0) p.body.setLinvel(v3(v.x - n.x * over, v.y, v.z - n.z * over), true);
 }
 /** True when the goods in hand would fit at a spot, with nothing between it and the bean. */
 function clear(w: World, p: Player, at: Vec): boolean {
