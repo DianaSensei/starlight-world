@@ -43,7 +43,8 @@ float thin=pow(max(1.-b.b,.002),exp((f.b+f.g+f2.g)*1.6));float cov=1.-pow(thin,2
 // From behind, light comes through where the cloud is thin: a silver lining towards the sun, a glow in the veils around it.
 float back=.12+.4*b.g*b.g+.8*thin;float side=sl.x*turned>0.?a.r:a.g;
 float lam=clamp(wt.x*side+wt.y*a.b+wt.z*(sl.z>0.?b.r:back)+f.b*.08,0.,1.);
-vec3 shade=open*(.38+.6*b.g)+under*(1.-a.b)*.8;vec3 cc=mix(shade,white,smoothstep(.04,.68,lam)*(.78+.22*b.g));cc=mix(cc,shade+sun*smoothstep(.04,.85,lam),dim);
+vec3 shade=open*(.38+.6*b.g)+under*(1.-a.b)*.8;vec3 cc=mix(shade,white,smoothstep(.04,.68,lam)*(.78+.22*b.g));// The low sun takes the place of a part of the shade instead of being added to it: a side that looks straight at it keeps its folds.
+cc=mix(cc,mix(shade,shade*.4+sun*.68,pow(lam,1.8)*(.7+.3*b.g)),dim);
 cc+=airSun.rgb*(pow(s,5.)+.25*dusk*s)*thin*(.4+.6*thin)*(.35+.65*a.b)*(.4+1.8*dusk)*(1.-night*.75);
 cc=hold(cc)+airSun.rgb*smoothstep(.9995,.9998,s)*thin*8.*(1.-night);// The disc of the sun shines through a thin scrap.
 c=mix(c,mix(cc,far,(L==0?.45:.16)*smoothstep(.5,.03,y)+.05),cov*smoothstep(.02,.05,y)*mix(1.,.86,night));}}}
