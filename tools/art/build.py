@@ -5,6 +5,7 @@ tools/art/kit.sh does the whole of it in four runs side by side: --share 0/3 --t
 import math
 import os
 import pickle
+import re
 import sys
 
 import bpy
@@ -12,6 +13,7 @@ from mathutils import Euler, Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import aloft  # noqa: E402
 import beans  # noqa: E402
 import bells  # noqa: E402
 import blocks  # noqa: E402
@@ -73,7 +75,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **lion.LION, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **lion.LION, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board', 't_shrine', 't_smithy', 't_igloo', 't_hut', 't_banyan', 't_dock')
 for i, (name, fn) in enumerate(todo.items()):
@@ -85,7 +87,7 @@ for i, (name, fn) in enumerate(todo.items()):
         continue
     s = kit.Shape(name)
     fn(s)
-    big = name.startswith(('t_', 'd_', 'p_cloud', 'balloon', 'hydro', 'n_', 'w_wreck')) and not name.startswith('d_wear')
+    big = name.startswith(('t_', 'd_', 'p_cloud', 'balloon.', 'hydro.', 'n_', 'w_wreck')) and not name.startswith('d_wear')
     sc.world.light_settings.distance = 1.2 if big else .35
     ob = s.build()
     if name in blocks.BARE:
@@ -94,7 +96,7 @@ for i, (name, fn) in enumerate(todo.items()):
     tris += len(ob.data.loop_triangles)
     obs[name] = ob
 # Machines and what they carry are drawn a second time for eyes far away; the pieces inside a part are too small for anybody to miss.
-TWICE = {**drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **rigging.RIGGING, **bells.BELLS, **{n: blocks.BLOCKS[n] for n in ('float', 'pad')}}
+TWICE = {**aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **rigging.RIGGING, **bells.BELLS, **{n: blocks.BLOCKS[n] for n in ('float', 'pad')}}
 # What else stands many times in the town, or is very fine, has a light model as well.
 FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4,
        # Places and plain things of the town.
@@ -207,6 +209,10 @@ if '--icons' in args or opt('--sheet'):
     if '--icons' in args:
         dst = os.path.join(OUT, 'icons')
         os.makedirs(dst, exist_ok=True)
+        # A part is shown in the paint it will have when it is put down.
+        rules = open(os.path.join(HERE, '../../packages/sim/src/parts.ts')).read()
+        paints = re.findall(r"'#(\w{6})'", rules[rules.index('PAINTS ='):].split('\n')[0])
+        own = {k: paints[int(i)] for k, i in re.findall(r'(\w+): (\d+)', rules[rules.index('COLOURS:'):].split('};')[0])}
         sc.render.resolution_x = sc.render.resolution_y = 112
         sc.render.image_settings.file_format = 'WEBP'
         sc.render.image_settings.quality = 88
@@ -216,6 +222,8 @@ if '--icons' in args or opt('--sheet'):
             group, more = stand(n)
             for o in obs.values():
                 o.hide_render = o not in group
+            for o in group if n in own else ():
+                o.color = (*kit.lin(own[n]), 1)
             frame(group)
             # What is behind a pane shows through in grains, until there are many samples.
             thin = any(o.name in CLEAR for o in group)

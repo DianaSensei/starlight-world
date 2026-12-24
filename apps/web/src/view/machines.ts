@@ -164,9 +164,11 @@ export class MachineView {
           if (!flash) continue;
           this.k = 1.006;
         }
-        const thin = pilot?.con === c.id && (part.kind === 'balloon' || part.kind === 'hydro') && hides(add(at, rotate(q, v3(0, 2.4, 0))), pilot);
+        const thin = pilot?.con === c.id && (part.kind === 'balloon' || part.kind === 'hydro') && hides(this.works.crown(part, at), pilot);
         this.part(c, part, at, q, e, raw ?? 0, heat, flash, thin ? pilot.haze : b, clear);
         if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12, halo: 0.8 });
+        const dusk = part.kind === 'balloon' ? this.works.dusk() : 0;
+        if (dusk > 0.02) spots.push({ ...this.works.crown(part, at), k: 1.1 * dusk, c: lampColor(part.paint), r: 10 });
         drawEmbers(stage, c, part, at, q, this.glow(c, part, e), eye, time, spots);
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }

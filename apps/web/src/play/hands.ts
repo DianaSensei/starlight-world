@@ -168,6 +168,7 @@ export class Hands {
     this.rope = null;
     this.knot = null;
     this.view.kites.aim = undefined;
+    this.view.machines.highlight = null;
     this.wiring.rest();
     if (!you || you.seated) {
       this.winding = false;

@@ -1,5 +1,5 @@
 import type { ConView } from '@starlight/net';
-import { add, airTemp, AXLE, bellSize, CALM, clamp, frontOf, helmAngle, hourAt, lerp, localCentre, localRot, qAxis, qConj, qMul, rotate, smoothstep, trimOf, v3, wind, yawOf, type Climate, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, airTemp, AXLE, bellSize, CALM, clamp, dist, frontOf, helmAngle, hourAt, len, lerp, localCentre, localRot, qAxis, qConj, qMul, rotate, smoothstep, sub, sunlight, trimOf, v3, wind, yawOf, type Climate, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { Batches } from './batches';
 import type { BellView } from './bells';
 import { idle, type GearPose } from './gear';
@@ -27,8 +27,32 @@ export interface Job {
   flash: number;
 }
 
-/** Height of the boom above the middle of the cell a sail stands on, metres. */
+/** Height of the boom above the middle of the cell a sail stands on, of the ring its rope runs through and of its pennant, and from the boom to the yard that hangs from that rope, metres. */
 const BOOM = 0.64;
+const RING = 3.12;
+const PENNANT = 3.42;
+const YARD = 2.19;
+
+/** Gas bags: how high the middle is above the swivel, metres, and what they lift, newtons. */
+const BAGS = { balloon: [3.72, 455], hydro: [3.55, 495] } as const;
+const SWIVEL = -0.06;
+/** Radius of a bag, metres, how hard two of them push each other away, N/m, and how much air and cloth has to be moved with one, kg. */
+const ROUND = 2.1;
+const PUSH = 800;
+const HEAVY = 38;
+/** What the wind does to it, as the rules have it, N for each (m/s)², and how the string wears its swing down, N for each m/s. */
+const DRAG = 1.8;
+const CALMS = 30;
+/** It leans over no further than this, as a share of its string. */
+const LOW = 0.87;
+interface Bag {
+  /** Its middle, and how fast that goes. */
+  p: Vec;
+  v: { x: number; z: number };
+  /** Where it is tied to, and which way it looks. */
+  tie: Vec;
+  yaw: number;
+}
 /** Turns a sail or a rudder from the way it was put on to the way the driver looks. */
 function facing(c: ConView, p: Part): Quat {
   const f = rotate(qConj(localRot(p)), frontOf(c.parts, p));
@@ -73,6 +97,7 @@ export class Works {
   private b!: Batches;
   private j!: Job;
   private readonly state = new Map<number, number>();
+  private readonly bags = new Map<number, Bag>();
 
   constructor(private readonly ground: Terrain, private readonly gears: ReadonlyMap<number, GearPose>, private readonly bells: BellView) {}
 
@@ -87,6 +112,7 @@ export class Works {
   /** Forgets parts that are gone. */
   keep(has: (id: number) => boolean): void {
     for (const key of this.state.keys()) if (!has(key >> 3)) this.state.delete(key);
+    for (const id of this.bags.keys()) if (!has(id)) this.bags.delete(id);
   }
 
   /** Draws a piece where it rests on its part, turned about its own origin, so much longer, and moved along the Y of the part. */
@@ -188,6 +214,54 @@ export class Works {
     const p = add(at, rotate(q, o));
     return wind(p.x, p.y, p.z, this.now, this.sky);
   }
+  /** How a gas bag stands on its string: up, however the machine lies, leant over by the wind, behind when the machine makes off, and beside its neighbours. */
+  afloat(kind: keyof typeof BAGS): Quat {
+    const { at, q, p } = this.j;
+    const [high, lift] = BAGS[kind];
+    const tie = add(at, rotate(q, v3(0, SWIVEL, 0)));
+    let b = this.bags.get(p.id);
+    if (!b || dist(b.tie, tie) > 4) this.bags.set(p.id, (b = { p: add(tie, v3(0, high, 0)), v: { x: 0, z: 0 }, tie, yaw: yawOf(q) }));
+    const go = this.dt > 0 ? sub(tie, b.tie) : v3();
+    const w = wind(b.p.x, b.p.y, b.p.z, this.now, this.sky);
+    // What leans against it from beside.
+    let [px, pz] = [0, 0];
+    for (const [id, o] of this.bags) {
+      const d = sub(b.p, o.p);
+      const deep = ROUND * 2 - len(d);
+      if (id === p.id || deep <= 0) continue;
+      const a = d.x || d.z ? Math.atan2(d.x, d.z) : id < p.id ? 0 : PI;
+      px += Math.sin(a) * deep * PUSH;
+      pz += Math.cos(a) * deep * PUSH;
+    }
+    for (let left = Math.min(this.dt, 0.1); left > 1e-6; left -= 0.02) {
+      const dt = Math.min(left, 0.02);
+      const [x, z] = [b.p.x - tie.x, b.p.z - tie.z];
+      const [rx, rz] = [w.x - b.v.x, w.z - b.v.z];
+      const [air, pull] = [DRAG * Math.hypot(rx, rz), lift / Math.sqrt(Math.max(1, high * high - x * x - z * z))];
+      b.v.x += ((px + rx * air - x * pull - (b.v.x - go.x / this.dt) * CALMS) / HEAVY) * dt;
+      b.v.z += ((pz + rz * air - z * pull - (b.v.z - go.z / this.dt) * CALMS) / HEAVY) * dt;
+      b.p.x += b.v.x * dt;
+      b.p.z += b.v.z * dt;
+    }
+    const d = v3(b.p.x - tie.x, 0, b.p.z - tie.z);
+    const k = Math.min(1, (high * LOW) / (len(d) || 1));
+    const up = v3((d.x * k) / high, Math.sqrt(1 - ((len(d) * k) / high) ** 2), (d.z * k) / high);
+    b.p = add(tie, v3(up.x * high, up.y * high, up.z * high));
+    b.tie = tie;
+    // The swivel lets it turn: it follows the machine in its own time.
+    const turn = yawOf(q) - b.yaw;
+    b.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-1.1 * this.dt));
+    const n = Math.hypot(up.z, up.x, 1 + up.y);
+    return qMul(qConj(q), qMul({ x: up.z / n, y: 0, z: -up.x / n, w: (1 + up.y) / n }, qAxis(Y, b.yaw + 0.1 * Math.sin(this.now * 0.43 + p.id))));
+  }
+  /** How dark it is, 0..1: then a lamp shines in every balloon of helium. Nobody would dare to hang one into hydrogen. */
+  dusk(): number {
+    return smoothstep(0.2, 0.03, sunlight(hourAt(this.now)));
+  }
+  /** Where the middle of a gas bag is. */
+  crown(p: Part, at: Vec): Vec {
+    return this.bags.get(p.id)?.p ?? add(at, v3(0, BAGS.balloon[0], 0));
+  }
   rope(): GearPose | undefined {
     return this.gears.get(this.j.p.id);
   }
@@ -237,11 +311,21 @@ const MOVES: Partial<Record<PartKind, (w: Works, j: Job) => void>> = {
   sail(w, { c, p, q, raw }) {
     // The cloth folds down onto its boom like a fan. While a machine is being built the sail stands for show.
     const t = c.live ? trimOf(raw) : { open: 1, a: 0 };
-    w.put('sail.cloth', v3(0, BOOM, 0), qMul(facing(c, p), qAxis(Y, t.a)), 1, 0.1 + 0.9 * t.open, 1);
-    const top = v3(0, 3.22, 0);
+    const [ahead, tall] = [facing(c, p), 0.1 + 0.9 * t.open];
+    const turn = qMul(ahead, qAxis(Y, t.a));
+    w.piece('sail.gear', ahead);
+    w.put('sail.cloth', v3(0, BOOM, 0), turn, 1, tall, 1);
+    // Its rope is as long as the yard hangs low.
+    w.put('sail.lift', v3(0, RING, 0), turn, 1, RING - BOOM - YARD * tall, 1);
+    const top = v3(0, PENNANT, 0);
     const b = w.breeze(top);
     w.put('sail.tell', top, qMul(qConj(q), qAxis(Y, Math.atan2(-b.z, b.x) + 0.12 * Math.sin(w.time * 5 + p.id))), 1, 1, 1, 0);
   },
+  balloon(w, j) {
+    j.lit = 1 + 4.5 * w.dusk();
+    w.put('balloon.bag', v3(0, SWIVEL, 0), w.afloat('balloon'));
+  },
+  hydro: (w) => w.put('hydro.bag', v3(0, SWIVEL, 0), w.afloat('hydro')),
   rudder: (w, { c, p, raw }) => w.piece('rudder.blade', qMul(facing(c, p), qAxis(Y, c.live ? helmAngle(raw) : 0))),
   pulley(w, { q }) {
     const g = w.rope() ?? idle(q);
