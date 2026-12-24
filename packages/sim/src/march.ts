@@ -136,7 +136,7 @@ export interface Lamp {
 /** Air that passes the candle faster than this shakes it, m/s: so much of the flame goes in a second for every m/s more, and comes back in calm air.
  * A walk is safe unless it goes on straight against the wind; a run is safe only with the wind behind. */
 const HOLDS = 5.8;
-const SHAKES = .3;
+const SHAKES = 0.3;
 const GROWS = 0.4;
 /** The flame a moment later, with so much air going past it. */
 export const flicker = (fire: number, u: number, dt: number): number => Math.min(1, fire + (u > HOLDS ? -(u - HOLDS) * SHAKES : GROWS) * dt);

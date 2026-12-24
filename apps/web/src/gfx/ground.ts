@@ -5,6 +5,7 @@ import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { breathe, type Air, type LampSpot } from './air';
 import { LAYER, TILE, type Surfaces } from './bake';
+import { LAVA } from './lava';
 import { NOISE, SURFACES, SurfacePlugin } from './material';
 
 /** Colour of meadow at world point `w`; the lawn and the ground below it share this. */
@@ -56,7 +57,7 @@ class LandPlugin extends SurfacePlugin {
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `varying vec3 vW;varying vec3 vN;${NOISE}${SURFACES}
 vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;float gP=0.;float gT=0.;float gF=0.;float gL=1.;
-${WIDE}
+${WIDE}${LAVA}
 void lay(float l,float k,vec2 p,vec2 dx,vec2 dy,float tile,float bump,vec3 tint,vec3 U,vec3 V){if(k<.004)return;
 vec4 a=textureGrad(surfA,vec3(p/tile,l),dx/tile,dy/tile);vec4 b=textureGrad(surfB,vec3(p/tile,l),dx/tile,dy/tile);if(l>4.5&&l<5.5)gAsh=a.a;
 k=smoothstep(.26,.74,k+(a.a-gH)*2.6*k*(1.-k));vec2 s=b.xy*2.-1.;gC=mix(gC,a.rgb*a.rgb*tint,k);gS=mix(gS,(U*s.x+V*s.y)*bump,k);gH=mix(gH,a.a,k);gR=mix(gR,b.z,k);}
@@ -152,6 +153,7 @@ if(airWet.w>.03&&gP>.02&&length(gx)+length(gy)<.03){for(int k=0;k<3;k++){vec2 rq
 gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp*(1.-airTop.w));
 // From above the deep swallows the bed; whoever is down there sees it as it is.
 if(airTop.w<.5){gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));}else gC*=mix(vec3(1.),vec3(.86,.82,.74),sst(.2,-.9,w.y));
+if(hot>.01)lava(w,wx,wy,N0);
 surfaceAlbedo=gC;`,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: 'normalW=normalize(normalW+gS);',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness.g=clamp(gR,.2,1.);',
@@ -164,10 +166,7 @@ if(gF>.02&&landEnv.y>.5){vec3 pv=normalize(vPositionW-vEyePosition.xyz);vec3 pr=
 for(int i=0;i<${GLEAMS};i++){if(float(i)>=landEnv.y)break;vec3 l=gleamAt[i].xyz-vPositionW;float d=max(length(l.xz),.3);vec2 lh=l.xz/d;float side=ph.x*lh.y-ph.y*lh.x;if(dot(ph,lh)<0.||l.y<0.)continue;float de=(l.y/d-pe)/(.35+pe);glim+=gleamC[i].rgb*exp(-side*side*ps-de*de*pt)/(1.+d*d*.006);}
 finalEmissive+=glim*(.17+.9*pow(1.-max(-pv.y,0.),4.))*gF;}
 float ao=gO*mix(1.,.62+.6*gH,.6);finalIrradiance*=ao;finalAmbient*=ao;
-float lr=length(vW.xz-vec2(146.,-86.));if(lr<60.&&vW.y>1.){float pul=.85+.15*sin(landEnv.x*.7+vW.x*.2);
-vec2 ld=vW.xz-vec2(146.,-86.);float la=atan(ld.y,ld.x)*.796+.55*(kn(vec3(lr*.16,3.,1.))-.5)+.22*(kn(vec3(lr*.5,7.,2.))-.5);float lk=floor(la+.5);float riv=abs(la-lk)*lr*(.105+.05*kh(vec3(lk,2.,5.)))+.1*step(.8,kh(vec3(lk+9.,4.,1.)));float reach=26.+18.*kh(vec3(lk,1.,1.));float run=sst(.15,.09,riv+.07*(gN-.5))*sst(reach,reach-7.,lr);float near=sst(.62,.1,riv)*sst(reach+6.,reach-9.,lr);
-float crack=sst(.30,.05,gAsh);float pool=sst(8.2,6.4,lr+gN);float q=kn(vec3(vW.xz*.55+landEnv.x*.05,landEnv.x*.12));
-finalEmissive+=(vec3(1.7,.34,.04)*crack*near*1.5+mix(vec3(1.5,.24,.02),vec3(3.6,1.35,.2),q)*max(run*mix(.35,1.,crack),pool))*pul;}`,
+finalEmissive+=gV;if(gW>.01)finalEmissive+=embers(vW,gAsh);`,
     };
   }
 }

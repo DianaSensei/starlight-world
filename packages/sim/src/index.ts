@@ -59,6 +59,7 @@ export * from './tug';
 export * from './pots';
 export * from './command';
 export * from './dragon';
+export * from './lava';
 export * from './march';
 export * from './bonds';
 export * from './orders';

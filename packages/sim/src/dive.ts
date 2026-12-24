@@ -3,6 +3,7 @@ import { stepElder } from './elder';
 import type { Game } from './game';
 import { legs, PUFFS } from './food';
 import { mount, stepDragon } from './dragon';
+import { stepLava } from './lava';
 import { stepMarch } from './march';
 import { hop, stepSap } from './sap';
 import { bounce, fly, steer, stepJellies, type Hop } from './jelly';
@@ -135,6 +136,7 @@ export function stepReef(g: Game, dt: number): void {
   stepSap(g);
   stepDragon(g);
   stepMarch(g, dt);
+  stepLava(g, dt);
   const lung = BREATH + PEARL_BREATH * g.pearls.size;
   const deep: { p: Player; d: Dive; at: Vec }[] = [];
   for (const p of w.players.values()) {
