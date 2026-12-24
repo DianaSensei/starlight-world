@@ -6,6 +6,12 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { PAINTS, type Quat, type Vec } from '@starlight/sim';
 import type { Sight } from './sight';
 
+/** Where a piece that moves lies while nothing does: place and turn on the thing it belongs to, and how much it is drawn out along its own Y. */
+export interface Rest {
+  p: Vec;
+  q: Quat;
+  long: number;
+}
 export interface Model {
   name: string;
   pos: Float32Array;
@@ -16,6 +22,8 @@ export interface Model {
   size: number;
   /** Farthest point from the origin. */
   reach?: number;
+  /** For pieces that move, one for each copy on the same thing. */
+  rest?: readonly Rest[];
 }
 
 export const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];

@@ -56,7 +56,7 @@ export class CritterView {
     const paint = coats[i.id % coats.length];
     const breath = 1 + 0.014 * Math.sin(time * 2.6 + i.id);
     // The feet stand on the floor, whatever the body does above them.
-    b.get(`c_${kind}`).add(at(v3(0, kind === 'pig' ? 0.035 : 0.045, 0)), q, 1 / breath, breath, 1 / breath, paint, 0.5);
+    b.lay(`c_${kind}`, at(v3(0, kind === 'pig' ? 0.035 : 0.045, 0)), q, 1 / breath, breath, 1 / breath, paint, 0.5);
     if (kind === 'pig') {
       for (const [k, [x, z]] of ([[-0.12, 0.13], [0.12, 0.13], [-0.12, -0.13], [0.12, -0.13]] as const).entries()) {
         const s = Math.sin(g.phase + (k === 0 || k === 3 ? 0 : Math.PI)) * walk;

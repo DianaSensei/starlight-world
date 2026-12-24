@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, AXLE, bellSize, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isKite, len, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isKite, len, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Dry } from '../gfx/dry';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
@@ -20,11 +20,11 @@ import { drawBean, HANG, inFace, sashOf } from './beans';
 import { Cover } from './cover';
 import { drawColumn, FlameView, trail } from './flames';
 import { Fx } from './fx';
-import { idle } from './gear';
 import { drawHearths } from './hearths';
 import { lookOf } from './goods';
 import { drawFrame, drawSpot, type Frame } from './hologram';
-import { BOOM, MachineView, partPose, PROUD } from './machines';
+import { MachineView, partPose, PROUD } from './machines';
+import { fittings, SHELL } from './pieces';
 import { RopeView } from './ropes';
 import { Springs } from '../gfx/springs';
 import { FairView } from './fair';
@@ -50,10 +50,10 @@ import { WallView } from './wall';
 import { WreckView } from './wreck';
 import { rod, TownView } from './town';
 
+/** Pieces that lie on or inside their part, where nobody would see the shadow they cast. */
+const INNER = /^(altimeter|thermo|memory|pulse|belt|eye|plate|seat|rotor\.pinion|autopilot)\./;
 /** So far below its place a load is drawn for whoever carries it and looks through the eyes of the bean, m. */
 const LOW = 0.3;
-/** What a ghost shows besides the frame of the part: a sail is chosen by its cloth, a rudder by its blade. */
-const MORE: Partial<Record<string, readonly string[]>> = { glass: ['glass.box'], ice: ['ice.shell'], sail: ['sail.cloth'], rudder: ['rudder.blade'], pulley: ['pulley.block', 'pulley.wheel'], winch: ['winch.drum'], bell: ['bell.cup', 'bell.tongue'] };
 export interface Ghost {
   model: string;
   p: Vec;
@@ -159,7 +159,7 @@ export class WorldView {
     this.shafts = stage.tier === 'low' ? undefined : new Shafts(stage.camera);
     this.cloth = new Cloth(stage.camera, stage.tier === 'low' ? 10 : 24);
     this.ambient = new Ambient(terrain);
-    const small = (n: string): boolean => n.startsWith('fx_') || /^(b_(face|eye|shut|brow|smile|laugh|oh|grit|sash)|d_wear)/.test(n) || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp' || n.endsWith('.corner') || n === 'bamboo.knot' || n === 'bamboo.tie';
+    const small = (n: string): boolean => n.startsWith('fx_') || /^(b_(face|eye|shut|brow|smile|laugh|oh|grit|sash)|d_wear)/.test(n) || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp' || n.endsWith('.corner') || n === 'bamboo.knot' || n === 'bamboo.tie' || INNER.test(n);
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
     this.reef = new ReefView(terrain);
     this.town.still(this.still, () => {
@@ -173,7 +173,8 @@ export class WorldView {
     this.veils = new Veils(stage.scene, stage.air);
     this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, false, small);
     const gm = kitMaterial(stage.scene, stage.air, null, 'ghost');
-    gm.mat.alpha = 0.62;
+    gm.mat.alpha = 0.8;
+    gm.mat.needDepthPrePass = true;
     gm.set(1, 0);
     this.ghost = new Batches(stage.scene, kit, gm.mat, null, stage.sight);
     const hm = kitMaterial(stage.scene, stage.air, null, 'haze');
@@ -214,7 +215,7 @@ export class WorldView {
     this.haze.begin();
     this.clear.begin();
     const own = m.players.get(m.you)?.track.p;
-    this.machines.draw(m, dyn, this.clear, fx, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
+    this.machines.draw(m, dyn, this.clear, fx, stage, eye, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
     const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
     // Best friends put a lantern of their own up.
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
@@ -266,10 +267,11 @@ export class WorldView {
       this.ghost.get(g.model).add(v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? worn : 1, !g.ok ? 0 : g.model.startsWith('c_') ? -0.7 : shine);
     }
     for (const g of marks.ghosts) {
-      const hung = g.model === 'pulley' ? idle(g.q) : undefined;
-      const at = add(add(g.p, slip), rotate(g.q, hung?.p ?? v3(0, g.model === 'sail' ? BOOM : g.model === 'bell' ? AXLE : 0, 0)));
-      const s = g.model === 'bell' ? bellSize(partDef('bell').cfg!.start) : 1;
-      for (const name of MORE[g.model] ?? []) this.ghost.get(name).add(at, hung ? qMul(g.q, hung.q) : g.q, s, s, s, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? shine : 0);
+      // A sail is chosen by its cloth, a rudder by its blade.
+      const shell = SHELL[g.model];
+      const all = fittings(this.kit, g.model, g.q, partDef('bell').cfg!.start);
+      for (const f of shell ? [{ model: shell, p: v3(), q: QID, size: 1, long: 1 }] : all)
+        this.ghost.get(f.model).add(add(add(g.p, slip), rotate(g.q, f.p)), qMul(g.q, f.q), f.size, f.size * f.long, f.size, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? shine : 0);
     }
     if (marks.frame) drawFrame(dyn, marks.frame, slip, time);
     if (marks.spot) drawSpot(dyn, marks.spot, time);
@@ -362,8 +364,8 @@ export class WorldView {
     if (i.kind === 'spool') return void this.dyn.get('t_kitespool').add(i.track.p, qMul(i.track.q, qAxis(v3(0, 0, 1), Math.PI / 2)), 1.2, 1.2, 1.2, 0, 1, 0, target ? -0.5 : 0);
     const d = cargoDef(i.kind as CargoKind);
     const p = i.track.p;
-    if (i.broken) this.dyn.get(`c_${i.kind}`).add(v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
-    else this.dyn.get(`c_${i.kind}`).add(p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
+    if (i.broken) this.dyn.lay(`c_${i.kind}`, v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
+    else this.dyn.lay(`c_${i.kind}`, p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
     if (!puff || d.t0 === undefined || i.broken) return;
     if (p.y < -0.3) {
       if (i.temp > 55) this.bubble(v3(p.x, p.y + 0.24, p.z), 0.3);

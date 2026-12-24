@@ -8,7 +8,7 @@ import pickle
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -17,11 +17,15 @@ import bells  # noqa: E402
 import blocks  # noqa: E402
 import fair  # noqa: E402
 import kites  # noqa: E402
+import cargo  # noqa: E402
+import chips  # noqa: E402
 import critters  # noqa: E402
 import dragon  # noqa: E402
 import dress  # noqa: E402
+import drives  # noqa: E402
 import elder  # noqa: E402
 import finds  # noqa: E402
+import fittings  # noqa: E402
 import goods  # noqa: E402
 import hats  # noqa: E402
 import islands  # noqa: E402
@@ -34,6 +38,7 @@ import light  # noqa: E402
 import litter  # noqa: E402
 import nature  # noqa: E402
 import places  # noqa: E402
+import power  # noqa: E402
 import reef  # noqa: E402
 import rigging  # noqa: E402
 import ropes  # noqa: E402
@@ -42,6 +47,7 @@ import things  # noqa: E402
 import wall  # noqa: E402
 import wares  # noqa: E402
 import wear  # noqa: E402
+import workshop  # noqa: E402
 import wreck  # noqa: E402
 import yard  # noqa: E402
 
@@ -66,7 +72,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board', 't_shrine', 't_smithy', 't_igloo', 't_hut', 't_banyan', 't_dock')
 for i, (name, fn) in enumerate(todo.items()):
@@ -86,7 +92,9 @@ for i, (name, fn) in enumerate(todo.items()):
     ob.data.calc_loop_triangles()
     tris += len(ob.data.loop_triangles)
     obs[name] = ob
-# What stands many times in the town, or is very fine, has a light model as well.
+# Machines and what they carry are drawn a second time for eyes far away; the pieces inside a part are too small for anybody to miss.
+TWICE = {**drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **rigging.RIGGING, **bells.BELLS, **{n: blocks.BLOCKS[n] for n in ('float', 'pad')}}
+# What else stands many times in the town, or is very fine, has a light model as well.
 FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4,
        # Places and plain things of the town.
        't_shrine': .3, 't_smithy': .3, 't_igloo': .4, 't_portal': .3, 't_toro': .35, 't_dango': .4, 't_post': .4, 't_greatlamp': .25, 't_banyan': .3, 't_curb': .35, 't_sapole': .35, 't_hut': .3, 't_crane': .3, 't_boat': .25, 't_sampan': .22, 't_thung': .2, 't_dock': .25, 't_pagoda': .25, 't_banner': .3,
@@ -97,13 +105,14 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        'p_blossom': .2, 'p_green': .2, 'p_bush': .25, 'p_pine': .2, 'p_palm': .3, 'p_rock': .25, 'p_rockdark': .25, 'p_rocksnow': .25, 'p_cliff': .25, 'p_cliff2': .25, 'p_cliffdark': .3, 'p_cliffsnow': .25, 'p_lily': .25, 'p_mushroom': .25,
        # Lanterns hang by the hundred.
        't_lantern': .24, 't_lantern2': .24, 't_lantern3': .24, 't_lantern4': .24,
+       'c_hen': .25, 'c_duck': .25, 'c_pig': .22,
        # Beans come in crowds.
        'b_body': .34, 'b_face': .3, 'b_foot': .16, 'b_gui': .16, 'b_eye': .4, **{f'b_{n}.{s}': .22 for n in ('palm', 'rest', 'fist') for s in 'lr'},
        # Woven patterns are painted face by face: with fewer of them they turn into blots.
        'b_sash': .75, 'd_wear_scarf': .6, 'd_wear_shawl': .45, 'h_wool': .55, 'h_cone': .4}
 if not only or '--far' in args:
-    for name in [n for n in obs if n in FAR or n.startswith(('d_', 'h_'))]:
-        ob = obs[name + '.far'] = kit.afar(obs[name], FAR.get(name, .22))
+    for name in [n for n in obs if n in FAR or (n in TWICE and n not in fittings.TINY) or n.startswith(('d_', 'h_'))]:
+        ob = obs[name + '.far'] = kit.light(obs[name], TWICE[name]) if name in TWICE else kit.afar(obs[name], FAR.get(name, .22))
         ob.data.calc_loop_triangles()
         tris += len(ob.data.loop_triangles)
 print('@@ models', len(obs), 'triangles', tris)
@@ -125,7 +134,7 @@ elif new:
         # A patch keeps every other model as it lies in the file: a few seconds instead of a minute, for trying things out.
         old = kit.unpack(open(path, 'rb').read()) if only else {}
         names = [n for m in todo for n in (m, m + '.far') if (n in new or n in old) and n.startswith('d_') == mine]
-        data, nv = kit.pack({n: new.get(n) or old[n] for n in names})
+        data, nv = kit.pack({n: new.get(n) or old[n] for n in names}, fittings.REST)
         with open(path, 'wb') as f:
             f.write(data)
         print('@@', file, len(data) // 1024, 'KB', nv, 'vertices', len(names), 'models')
@@ -169,7 +178,29 @@ if '--icons' in args or opt('--sheet'):
         cam.location = mid
         cam.data.ortho_scale = max(hi[0] - lo[0], hi[1] - lo[1]) * 1.06
 
-    pos = {'fan.spin': (0, 0, 0), 'turbine.spin': (0, -.16, .22), 'gyro.spin': (0, 0, .01), 'lever.arm': (0, 0, -.1), 'sail.cloth': (0, 0, .64), 'sail.tell': (0, 0, 3.22), 'elder.head': (0, -1.2, .03), 'elder.fin': (.74, -.78, -.04), 'elder.paddle': (.6, .98, -.06), 'elder.tail': (0, 1.28, -.02), 'elder.bell': (0, -1.42, -.13), 'elder.lamp': (0, 1.5, .98), 'dragon.crest': (0, 0, 0), 'dragon.head': (0, -.3, .05), 'dragon.jaw': (0, -.72, -.07), 'dragon.whisker': (.2, -1.54, .13), 'dragon.leg': (.3, 0, -.15), 'dragon.tail': (0, .4, 0), 'dragon.pearl': (0, -2.4, .5), 'carp.tail': (0, .38, 0), 'bell.cup': (0, 0, .19), 'bell.tongue': (0, 0, .19)}
+    pos = {'elder.head': (0, -1.2, .03), 'elder.fin': (.74, -.78, -.04), 'elder.paddle': (.6, .98, -.06), 'elder.tail': (0, 1.28, -.02), 'elder.bell': (0, -1.42, -.13), 'elder.lamp': (0, 1.5, .98), 'dragon.crest': (0, 0, 0), 'dragon.head': (0, -.3, .05), 'dragon.jaw': (0, -.72, -.07), 'dragon.whisker': (.2, -1.54, .13), 'dragon.leg': (.3, 0, -.15), 'dragon.tail': (0, .4, 0), 'dragon.pearl': (0, -2.4, .5), 'carp.tail': (0, .38, 0), 'bell.cup': (0, 0, .19), 'bell.tongue': (0, 0, .19)}
+    # Axes of the game, with Y up, to those of Blender.
+    axes = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+
+    def stand(n, at=(0, 0, 0)):
+        """Puts a thing up with everything that belongs to it: what moves lies where it rests, as often as it does. Returns the objects, and which of them were copied for that."""
+        group, more = [], []
+        for k, o in obs.items():
+            # Boards and beams are cut to measure in the game, and a rod shows only when it is pushed out.
+            if k != n and (not k.startswith(n + '.') or k.endswith('.far') or k == 'piston.rod' or (k in blocks.BLOCKS and k not in CLEAR)):
+                continue
+            for i, (p, turn, *long) in enumerate(fittings.REST.get(k) or [((0, 0, 0), (0, 0, 0))]):
+                if i:
+                    o = o.copy()
+                    sc.collection.objects.link(o)
+                    more.append(o)
+                own = Matrix.Translation(p) @ Euler(turn, 'XYZ').to_matrix().to_4x4() @ Matrix.Diagonal((1, *(long or [1]), 1, 1))
+                o.matrix_world = Matrix.Translation(Vector(at) + Vector(pos.get(k, (0, 0, 0)))) @ axes @ own @ axes.inverted()
+                o.hide_render = False
+                group.append(o)
+        bpy.context.view_layer.update()
+        return group, more
+
     if '--icons' in args:
         dst = os.path.join(OUT, 'icons')
         os.makedirs(dst, exist_ok=True)
@@ -179,11 +210,9 @@ if '--icons' in args or opt('--sheet'):
         for n in obs:
             if '.' in n or n[:2] in ('b_', 'd_', 'g_', 't_', 'p_', 'n_', 'r_', 'l_', 'w_', 'q_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
                 continue
-            group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and (k in (n, *CLEAR) or k not in blocks.BLOCKS) and k != 'piston.rod']
+            group, more = stand(n)
             for o in obs.values():
                 o.hide_render = o not in group
-            for o in group:
-                o.location = pos.get(o.name, (0, 0, 0))
             frame(group)
             # What is behind a pane shows through in grains, until there are many samples.
             thin = any(o.name in CLEAR for o in group)
@@ -191,6 +220,8 @@ if '--icons' in args or opt('--sheet'):
             sc.cycles.use_adaptive_sampling = not thin
             sc.render.filepath = os.path.join(dst, n + '.webp')
             bpy.ops.render.render(write_still=True)
+            for o in more:
+                bpy.data.objects.remove(o)
         print('@@ icons done')
     if opt('--sheet'):
         roots = [n for n in obs if '.' not in n or n.endswith('.far') or n.split('.')[0] not in obs]
@@ -208,11 +239,7 @@ if '--icons' in args or opt('--sheet'):
                 x = 0
                 y -= rowh
                 rowh = 0
-            for k, o in obs.items():
-                if k == n or k.startswith(n + '.') and not k.endswith('.far'):
-                    p = Vector(pos.get(k, (0, 0, 0)))
-                    o.location = Vector((x + w / 2, y, 0)) + p
-                    shown.append(o)
+            shown += stand(n, (x + w / 2, y, 0))[0]
             rowh = max(rowh, w)
             x += w
             i += 1

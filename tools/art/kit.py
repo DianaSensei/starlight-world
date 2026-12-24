@@ -8,6 +8,8 @@ from contextlib import contextmanager
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
 
 # name: (sRGB hex, roughness, metalness, glow, takes paint)
 # Leaves are told apart by roughness .82, cloth that waves by .875; wood by .72, moved by .02 to say which way its grain runs.
@@ -73,8 +75,11 @@ class Shape:
     # Below 1, round things get fewer sides: for small copies that nobody sees from close by.
     fine = 1
 
-    def __init__(self, name):
+    def __init__(self, name, speck=0):
         self.name = name
+        # How large a dot of the screen is where this model is looked at from, metres: nothing smaller than that is worth a triangle.
+        # 0 for a model that is seen from close by. See `light`.
+        self.speck = speck
         self.bm = bmesh.new()
         self.layer = self.bm.faces.layers.int.new('surf')
         self.keys = list(SURF)
@@ -86,9 +91,18 @@ class Shape:
         # What is added next is this much lighter or darker: one number, or one for red, green and blue.
         self.tone = 1
         self.tones = self.bm.faces.layers.float_vector.new('tone')
+        # Faces of round things, which stay smooth however few sides are left of them.
+        self.round = self.bm.faces.layers.int.new('round')
 
-    def _add(self, tmp, surf, at, rot, bevel, seg=None):
-        if bevel:
+    def _add(self, tmp, surf, at, rot, bevel, seg=None, bent=False):
+        if self.speck:
+            size = sorted(max(v.co[i] for v in tmp.verts) - min(v.co[i] for v in tmp.verts) for i in range(3))
+            # What shines is seen from farther away.
+            if size[2] < self.speck * (1.1 if SURF[surf][3] > .3 else 2.2) or size[1] < self.speck * .45:
+                tmp.free()
+                return self
+            seg = 1
+        if bevel > self.speck * 2.2:
             seg = seg or (2 if bevel >= .024 else 1)
             bmesh.ops.bevel(tmp, geom=[e for e in tmp.edges if e.calc_face_angle(0) > .6], offset=bevel, segments=seg, affect='EDGES', profile=.7, clamp_overlap=True)
         m = Matrix.Translation(Vector(at)) @ Euler(rot, 'XYZ').to_matrix().to_4x4()
@@ -110,13 +124,16 @@ class Shape:
             f[self.layer] = k
             f[self.axis] = axis
             f[self.tones] = tone
+            f[self.round] = bent
         return self
 
     @contextmanager
     def place(self, at, rot=(0, 0, 0), k=1):
         """Everything drawn inside is turned, scaled and moved as one."""
         v0, f0 = len(self.bm.verts), len(self.bm.faces)
+        was, self.speck = self.speck, self.speck / k
         yield self
+        self.speck = was
         turn = Euler(rot, 'XYZ').to_matrix()
         self.bm.verts.ensure_lookup_table()
         self.bm.faces.ensure_lookup_table()
@@ -154,6 +171,7 @@ class Shape:
 
     def slab(self, line, top, drop, slope, surf):
         """A flat piece that looks along +Z: its outline anticlockwise, its face at height `top`, and a rim that falls `drop` over `slope`."""
+        line = self.plain(line, True)
         n = len(line)
         c = [Vector(p) for p in line]
         inner = []
@@ -169,6 +187,8 @@ class Shape:
 
     def loft(self, rows, surf, ends=(True, True), closed=True):
         """A skin over rows of points, each row like the one before: shoes, cuffs, baskets. `ends`: is the first, is the last row filled?"""
+        rows = self.plain(rows)
+        rows = list(zip(*self.plain(list(zip(*rows)), closed)))
         t = bmesh.new()
         vs = [[t.verts.new(p) for p in row] for row in rows]
         n = len(vs[0])
@@ -200,7 +220,7 @@ class Shape:
         full = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         full.calc_loop_triangles()
         de = ob.modifiers.new('light', 'DECIMATE')
-        de.ratio = min(1, tris * min(1, self.fine) ** 2 / max(1, len(full.loop_triangles)))
+        de.ratio = min(1, tris * min(1, self.fine) ** 2 * (.3 if self.speck else 1) / max(1, len(full.loop_triangles)))
         out = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         b = bmesh.new()
         b.from_mesh(out)
@@ -212,12 +232,19 @@ class Shape:
     def stud(self, at, r, h, surf, seg=6, turn=0):
         """The head of a nail, a rivet or a bolt that looks along +Z."""
         x, y, z = at
+        seg = self.sides(seg, r)
+        r *= self.wide(seg)
         ring = [(x + math.cos(turn + i / seg * math.tau) * r, y + math.sin(turn + i / seg * math.tau) * r, z) for i in range(seg)]
         return self.faces([[ring[i], ring[(i + 1) % seg], (x, y, z + h)] for i in range(seg)], surf)
 
     def box(self, at, size, surf, bevel=.018, rot=(0, 0, 0), taper=None):
         t = bmesh.new()
         bmesh.ops.create_cube(t, size=1)
+        if min(size) < self.speck * .5:
+            # A sheet: nobody sees its edges.
+            i = min(range(3), key=lambda k: size[k])
+            t.normal_update()
+            bmesh.ops.delete(t, geom=[f for f in t.faces if abs(f.normal[i]) < .5], context='FACES')
         for v in t.verts:
             v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
             if taper and v.co.y > 0:
@@ -227,9 +254,11 @@ class Shape:
 
     def cyl(self, at, r, h, surf, axis='y', seg=18, bevel=.012, r2=None, rot=(0, 0, 0)):
         t = bmesh.new()
-        seg = self.sides(seg)
         r2 = r if r2 is None else r2
+        seg = self.sides(seg, max(r, r2))
+        r, r2 = r * self.wide(seg), r2 * self.wide(seg)
         b = min(bevel, r * .4, r2 * .4, h * .4)
+        b = b if b > self.speck * 1.5 else 0
         prof = [(0, -h / 2), (r - b, -h / 2), (r, -h / 2 + b), (r2, h / 2 - b), (r2 - b, h / 2), (0, h / 2)]
         if b < 1e-5:
             prof = [prof[0], prof[1], prof[3], prof[5]]
@@ -242,21 +271,57 @@ class Shape:
                 t.faces.new((a[0], c[i], c[k]) if len(a) == 1 else (a[i], c[0], a[k]) if len(c) == 1 else (a[i], c[i], c[k], a[k]))
         bmesh.ops.recalc_face_normals(t, faces=t.faces)
         t.transform(Euler({'y': (0, 0, 0), 'z': (math.pi / 2, 0, 0), 'x': (0, 0, -math.pi / 2)}[axis]).to_matrix().to_4x4())
-        return self._add(t, surf, at, rot, 0)
+        return self._add(t, surf, at, rot, 0, bent=True)
 
-    def sides(self, n):
+    def sides(self, n, r=None):
+        """How many of its `n` sides something round keeps, `r` its radius."""
+        if self.speck and r:
+            # How far something with so many sides strays from round, as a share of its radius, when it is drawn as `wide` as this.
+            return min(n, next((k for k, off in ((3, .395), (4, .215), (6, .093), (8, .052), (16, .0129)) if off * r < .5 * self.speck), 32))
         return n if self.fine >= 1 else max(min(n, 6), round(n * self.fine))
+
+    def wide(self, n):
+        """How much farther out the corners of something round lie, so that with its few sides it looks as wide as it is."""
+        return math.pi / n / math.sin(math.pi / n) if self.speck else 1
+
+    def plain(self, line, closed=False, k=.4):
+        """The same line with only those of its points that move it by at least the share `k` of a dot. A point may be a whole row of points."""
+        least = self.speck * k
+        if not least or len(line) < (4 if closed else 3):
+            return line
+        rows = [[Vector((*p, 0)) if len(p) == 2 else Vector(p) for p in (q if isinstance(q[0], (tuple, list, Vector)) else (q,))] for q in line]
+
+        def off(i, a, b):
+            worst = 0
+            for p, u, v in zip(rows[i], rows[a], rows[b]):
+                d = v - u
+                k = min(1, max(0, (p - u).dot(d) / max(1e-12, d.length_squared)))
+                worst = max(worst, (u + d * k - p).length)
+            return worst
+
+        def keep(a, b):
+            if b - a < 2:
+                return []
+            far, i = max((off(i, a, b % len(rows)), i) for i in range(a + 1, b))
+            return keep(a, i) + [i] + keep(i, b) if far > least else []
+        n = len(rows)
+        if not closed:
+            return [line[i] for i in (0, *keep(0, n - 1), n - 1)]
+        # A ring is two lines between the points that lie farthest from each other.
+        half = max(range(1, n), key=lambda i: (rows[i][0] - rows[0][0]).length)
+        kept = [0, *keep(0, half), half, *keep(half, n)]
+        return [line[i] for i in kept] if len(kept) > 2 else line
 
     def ball(self, at, r, surf, scale=(1, 1, 1), seg=18, rot=(0, 0, 0)):
         t = bmesh.new()
-        seg = self.sides(seg)
-        bmesh.ops.create_uvsphere(t, u_segments=seg, v_segments=max(6, seg * 2 // 3), radius=r)
+        seg = self.sides(seg, r * sorted(scale)[1])
+        bmesh.ops.create_uvsphere(t, u_segments=max(4, seg), v_segments=max(3, seg // 2) if self.speck else max(6, seg * 2 // 3), radius=r * self.wide(max(4, seg)))
         t.transform(Matrix.Diagonal((*scale, 1)) @ Euler((-math.pi / 2, 0, 0)).to_matrix().to_4x4())
-        return self._add(t, surf, at, rot, 0)
+        return self._add(t, surf, at, rot, 0, bent=True)
 
     def rock(self, at, r, surf, seed=0, squash=.8, sub=2, rough=.07):
         t = bmesh.new()
-        bmesh.ops.create_icosphere(t, subdivisions=sub, radius=r)
+        bmesh.ops.create_icosphere(t, subdivisions=min(sub, 1) if r < self.speck * 14 else sub, radius=r)
         for v in t.verts:
             n = math.sin(v.co.x * 7.1 + seed) + math.sin(v.co.y * 6.3 + seed * 2.1) + math.sin(v.co.z * 8.7 + seed * .7)
             v.co *= 1 + n * rough
@@ -558,9 +623,12 @@ class Shape:
         return self
 
     def torus(self, at, r, thick, surf, axis='y', seg=24, ring=8, arc=1.0, rot=(0, 0, 0)):
+        if thick < self.speck * .25:
+            return self
         t = bmesh.new()
         rows = []
-        seg, ring = self.sides(seg), self.sides(ring)
+        seg, ring = self.sides(seg, r + thick), self.sides(ring, thick)
+        r, thick = r * self.wide(seg), thick * self.wide(ring)
         n = seg if arc >= 1 else int(seg * arc) + 1
         for i in range(n):
             a = i / seg * math.tau
@@ -576,12 +644,17 @@ class Shape:
             for j in range(ring):
                 t.faces.new((rows[i][j], rows[i][(j + 1) % ring], rows[(i + 1) % n][(j + 1) % ring], rows[(i + 1) % n][j]))
         bmesh.ops.recalc_face_normals(t, faces=t.faces)
-        return self._add(t, surf, at, rot, 0)
+        return self._add(t, surf, at, rot, 0, bent=True)
 
     def lathe(self, at, prof, surf, seg=24, rib=0, rot=(0, 0, 0)):
         """prof: (radius, height) from bottom to top. rib: paper lantern folds."""
         t = bmesh.new()
-        seg = self.sides(seg)
+        wide = max(r for r, _ in prof)
+        if wide * rib < self.speck * .5:
+            rib = 0
+        seg = seg if rib else self.sides(seg, wide)
+        # Bands, labels and what fills a glass lie close to their drum, so its outline has to keep still.
+        prof = [(r * self.wide(seg), y) for r, y in self.plain(prof, k=.12)]
         rows = []
         for r, y in prof:
             if r < 1e-4:
@@ -598,7 +671,7 @@ class Shape:
                 else:
                     t.faces.new((a[i], b[i], b[j], a[j]))
         bmesh.ops.recalc_face_normals(t, faces=t.faces)
-        return self._add(t, surf, at, rot, 0)
+        return self._add(t, surf, at, rot, 0, bent=True)
 
     def limb(self, pts, r0, r1, surf, seg=9, steps=5, knots=.1):
         """A branch or root: a round, slightly knotted tube through points, thinner towards its end."""
@@ -611,6 +684,11 @@ class Shape:
                 a, b, c, d = p[i - 1:i + 3]
                 line.append(((b * 2) + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t ** 3) * .5)
         line.append(p[-2])
+        if max(r0, r1) < self.speck * .25:
+            return self
+        line = self.plain(line)
+        seg = self.sides(seg, max(r0, r1))
+        r0, r1 = r0 * self.wide(seg), r1 * self.wide(seg)
         t = bmesh.new()
         rows = []
         side = None
@@ -629,15 +707,17 @@ class Shape:
         t.faces.new(rows[-1])
         t.faces.new(rows[0][::-1])
         bmesh.ops.recalc_face_normals(t, faces=t.faces)
-        return self._add(t, surf, (0, 0, 0), (0, 0, 0), 0)
+        return self._add(t, surf, (0, 0, 0), (0, 0, 0), 0, bent=True)
 
     def rod(self, a, b, r, surf, seg=8):
         a, b = Vector(a), Vector(b)
         d = b - a
         t = bmesh.new()
+        seg = self.sides(seg, r)
+        r *= self.wide(seg)
         bmesh.ops.create_cone(t, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=d.length)
         t.transform(d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
-        return self._add(t, surf, (a + b) / 2, (0, 0, 0), 0)
+        return self._add(t, surf, (a + b) / 2, (0, 0, 0), 0, bent=True)
 
     def blade(self, a, b, w0, w1, surf, t=.018):
         """A folded leaf from a to b, w0 wide at its root and w1 at its tip."""
@@ -671,13 +751,15 @@ class Shape:
 
     def text(self, at, body, h, surf, rot=(0, 0, 0), wide=None):
         """Letters `h` tall that lie flat in the XY plane, their middle at `at`, no wider than `wide`. The game's own font."""
+        if h < self.speck:
+            return self
         c = bpy.data.curves.new('text', 'FONT')
         # The font comes in parts by alphabet; the styles of a text choose among them.
         c.font, c.font_bold, c.font_italic = font('latin'), font('vietnamese'), font('latin-ext')
         c.body = body
         for ch, f in zip(body, c.body_format):
             f.use_bold = ch in 'ăĂđĐĩĨũŨơƠưƯ' or 0x1ea0 <= ord(ch) <= 0x1ef9
-        c.resolution_u = 2
+        c.resolution_u = 1 if self.speck else 2
         c.size = h / .62
         c.align_x = 'CENTER'
         c.space_line = .8
@@ -689,7 +771,9 @@ class Shape:
         o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear()
         bpy.data.objects.remove(o)
         bpy.data.curves.remove(c)
-        bmesh.ops.remove_doubles(t, verts=t.verts[:], dist=h * .004)
+        if h < self.speck * 4.2:
+            self._lines(t, h)
+        bmesh.ops.remove_doubles(t, verts=t.verts[:], dist=h * (.05 if self.speck else .004))
         for layer in list(t.loops.layers.uv.values()):
             t.loops.layers.uv.remove(layer)
         lines = body.count('\n')
@@ -700,8 +784,23 @@ class Shape:
             v.co = Vector(((v.co.x - mid) * k, (v.co.y - h / 2 + lines * h / .62 * .4) * k, 0))
         return self._add(t, surf, at, rot, 0)
 
+    @staticmethod
+    def _lines(t, h):
+        """Puts a line in place of each word that is too small to be read."""
+        words = []
+        for at in sorted({(math.floor(sum(v.co.y for v in f.verts) / len(f.verts) / (h * 1.3) + .3), min(v.co.x for v in f.verts), max(v.co.x for v in f.verts)) for f in t.faces}):
+            if words and words[-1][0] == at[0] and at[1] < words[-1][2] + h * .3:
+                words[-1][2] = max(words[-1][2], at[2])
+            else:
+                words.append([*at])
+        t.clear()
+        for row, a, b in words:
+            y = row * h * 1.3 + h * .5
+            t.faces.new([t.verts.new(p) for p in ((a, y - h * .2, 0), (b, y - h * .2, 0), (b, y + h * .2, 0), (a, y + h * .2, 0))])
+
     def prism(self, pts, z0, z1, surf, bevel=.015):
         """Extrudes a polygon in the XY plane along Z."""
+        pts = self.plain(pts, True)
         t = bmesh.new()
         lo = [t.verts.new((x, y, z0)) for x, y in pts]
         hi = [t.verts.new((x, y, z1)) for x, y in pts]
@@ -713,6 +812,11 @@ class Shape:
         bmesh.ops.recalc_face_normals(t, faces=t.faces)
         return self._add(t, surf, (0, 0, 0), (0, 0, 0), bevel)
 
+    def prism_y(self, pts, y0, y1, surf, bevel=.015):
+        """A plate cut along a polygon in the ground plane, given as (x, z)."""
+        with self.place((0, y0, 0), (-math.pi / 2, 0, 0)):
+            return self.prism([(x, -z) for x, z in pts], 0, y1 - y0, surf, bevel)
+
     def cage(self, surf, t=.07, half=.25, bevel=.014, cross=None):
         """Twelve beams along the edges of a cell; reads as a frame you can see through."""
         k = half - t / 2
@@ -723,11 +827,13 @@ class Shape:
                 self.box((a, b, 0), (t, t, half * 2 - t * 2 + .01), surf, bevel)
         return self
 
-    def build(self, ao=True):
+    def build(self, ao=True, shade_of=None):
+        """shade_of: a finer model of the same thing that has been baked, whose light and shadow this one takes over."""
         me = bpy.data.meshes.new(self.name)
         self.bm.transform(Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
         for e in self.bm.edges:
-            e.smooth = e.calc_face_angle(0) < .62
+            # With few sides, those of a round thing meet at larger angles.
+            e.smooth = e.calc_face_angle(0) < (1.08 if self.speck and all(f[self.round] for f in e.link_faces) else .62)
         for f in self.bm.faces:
             f.smooth = True
         surf = [f[self.layer] for f in self.bm.faces]
@@ -762,6 +868,9 @@ class Shape:
         for l in me.loops:
             tot[l.vertex_index] += shade[l.index]
             cnt[l.vertex_index] += 1
+        if shade_of:
+            tot, cnt = _shades(me, shade_of)
+        ob['shade'] = [t / max(1e-6, c) for t, c in zip(tot, cnt)]
         ob['surf'] = surf
         ob['axis'] = axis
         for p in me.polygons:
@@ -789,6 +898,46 @@ def afar(ob, share):
     for k in ('surf', 'axis'):
         far[k] = [d.value for d in me.attributes[k].data]
     return far
+
+
+def _shades(me, fine):
+    """How light each corner of `me` has to be for its faces to look as light as those of the model `fine`: sums, and what to divide them by.
+    With few corners, the shadow in a nook would spread over the whole side of a machine."""
+    src = fine.data
+    src.calc_loop_triangles()
+    tris = [tuple(t.vertices) for t in src.loop_triangles]
+    tree = BVHTree.FromPolygons([v.co for v in src.vertices], tris)
+    lit = list(fine['shade'])
+    me.calc_loop_triangles()
+    tot, cnt = [0.0] * len(me.vertices), [1e-6] * len(me.vertices)
+    for t in me.loop_triangles:
+        p = [me.vertices[i].co for i in t.vertices]
+        n = 2 if t.area < .0004 else 4 if t.area < .004 else 7
+        for i in range(n):
+            for j in range(n - i):
+                w = [(i + 1 / 3) / n, (j + 1 / 3) / n]
+                w.append(1 - w[0] - w[1])
+                at = p[0] * w[0] + p[1] * w[1] + p[2] * w[2]
+                hits = tree.find_nearest_range(at, .014) or [tree.find_nearest(at)]
+                # The nearest piece of the surface that looks the same way.
+                spot, _, k, _ = min(hits, key=lambda h: h[3] + (0 if h[1].dot(t.normal) > .5 else 1))
+                s = sum(a * lit[v] for a, v in zip(poly_3d_calc([src.vertices[v].co for v in tris[k]], spot), tris[k]))
+                for a, v in zip(w, t.vertices):
+                    tot[v] += s * a * t.area
+                    cnt[v] += a * t.area
+    return tot, cnt
+
+
+def light(ob, draw):
+    """The same model for eyes far away, drawn once more by its own function `draw` without anything too small to be seen from there.
+    Machines and goods are made of thin layers, which `afar` tears."""
+    ob.data.calc_loop_triangles()
+    reach = max(v.co.length for v in ob.data.vertices)
+    # Where the light model takes over, as `span` in apps/web/src/view/batches.ts has it; seen from there a dot is this large on a screen 1080 dots high.
+    near = min(44, max(17, reach * 8.5), max(8, 1500 * reach / math.sqrt(len(ob.data.loop_triangles))))
+    s = Shape(ob.name + '.far', near * .0009)
+    draw(s)
+    return s.build(False, ob)
 
 
 def material():
@@ -887,11 +1036,12 @@ def table(ob):
     return np.array(verts, np.int32), np.array(idx, np.int32), round(size, 5), step
 
 
-def pack(tables):
+def pack(tables, rest={}):  # noqa: B006
     """All models in one small file, read by apps/web/src/gfx/pack.ts.
 
     Behind a JSON header the numbers lie sorted by what they mean, each as the step from the one before and with low and
-    high bytes apart: that way the final gzip finds five times as much to save as in plain vertices."""
+    high bytes apart: that way the final gzip finds five times as much to save as in plain vertices.
+    rest: where a piece that moves on a part sits while it does not: place, turn, how far it is drawn out; once for every copy."""
     import gzip
     import json
     import struct
@@ -922,6 +1072,9 @@ def pack(tables):
         for k, plane in ((6, turn[:, 0]), (7, turn[:, 1]), (10, back & 255), (11, back >> 8), *((12 + c, fade[:, c]) for c in range(7))):
             planes[k].append(plane & 255)
         head.append({'n': name, 's': size, 'q': step, 'v': len(a), 'i': len(i), 'c': len(tab)})
+        if name in rest:
+            turns = [Euler(r, 'XYZ').to_quaternion() for _, r, *_ in rest[name]]
+            head[-1]['r'] = [[round(x, 5) for x in (*p, t.x, t.y, t.z, t.w, *(k or [1]))] for (p, _, *k), t in zip(rest[name], turns)]
     h = json.dumps(head, separators=(',', ':')).encode()
     body = b''.join(np.concatenate(p).astype(np.uint8).tobytes() for p in planes)
     return gzip.compress(struct.pack('<I', len(h)) + h + body, 9, mtime=0), sum(x['v'] for x in head)

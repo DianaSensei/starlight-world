@@ -100,7 +100,7 @@ export class Shoppers {
         const [model, paint] = lookOf(s.mat);
         const q = qYaw(face);
         const h = rotate(q, v3(0, 0, 0.4 * size));
-        b.get(model).add(v3(at.x + h.x, at.y - 0.12 * size, at.z + h.z), q, 1.5 * size, 1.5 * size, 1.5 * size, paint);
+        b.lay(model, v3(at.x + h.x, at.y - 0.12 * size, at.z + h.z), q, 1.5 * size, 1.5 * size, 1.5 * size, paint);
       }
     }
     this.list = this.list.filter((s) => s.t < s.walk * 2 + PAY);

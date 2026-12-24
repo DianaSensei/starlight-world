@@ -187,6 +187,18 @@ Khối đặt cạnh nhau thì ghép lại như thợ làm, không còn là dãy
 - Khối vừa đặt còn đang nảy thì đứng riêng, nảy xong mới ghép vào tường. Soi lực (T) thì hiện lại từng ô, vì cần đọc theo từng khối.
 - Mép tự do luôn đi theo ranh giới ô, nên lúc xây vẫn đếm được ô.
 
+### Nhìn bộ phận là biết nó đang làm gì
+
+Mỗi bộ phận có cơ cấu của máy thật, và phần động chạy theo đúng số liệu của luật chơi, nên đọc máy bằng mắt được trước khi phải soi tín hiệu (X). Cách từng món chuyển động nằm ở `view/works.ts`.
+
+- **Truyền động**: bản lề gập quanh chốt cùng thứ nó mang; mâm xoay có vành 40 răng ăn khớp bánh nhỏ 9 răng; pít-tông thò cần đúng bằng quãng đẩy; mũi tên trên băng chuyền trôi đúng chiều và đúng tốc độ kéo hàng; kẹp khép ngón khi giữ hàng.
+- **Đồng hồ và cảm biến**: kim đo độ cao chỉ số mét thật, vạch đỏ là mức đặt; cột thuỷ ngân lên xuống theo nhiệt độ chỗ đó; mắt thần lim dim, thấy vật thì mở to; mặt cân lún xuống khi đủ nặng.
+- **Mạch**: đồng hồ cát lật lại trong lúc tín hiệu còn trên đường; con lắc của Nhịp gõ đúng chu kỳ; bộ Nhớ lật bảng 0 hoặc 1.
+- Quạt, cánh ngầm, tua-bin quay lên và dừng dần chứ không bật tắt đột ngột. Vô lăng xoay theo xe. Pháo đã bắn thì còn ống rỗng, nhìn là biết phải nạp. Than trong lò, bếp và máy phát bập bùng.
+- **Lửa**: miệng lò và miệng nồi nung có lửa thật, tối thì hắt sáng ra quanh. Quạt thổi đủ mạnh vào lò thì lửa vọt cao: nhìn lửa là biết lò đã nóng thêm 400 °C chưa. Lửa bếp liếm quanh đáy nồi, nồi phở bốc hơi.
+- **Bóng mờ lúc đặt** cho thấy đúng mặt ngoài của món đồ, đủ cả phần động, không nhìn xuyên vào ruột máy.
+- Hàng hoá là món thật: gùi đan có khăn buộc màu theo món, két sắt 70 kg, nồi phở, hộp kem, rổ trứng, quả dưa, thùng thuốc nổ, lõi sao.
+
 ### Đồ không có móng
 
 Luật nằm ở `strain.ts`. Máy đang ráp được giữ yên giữa không trung cho dễ làm, nhưng không ai đi nhờ được chỗ giữ đó:
@@ -526,7 +538,8 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - **Mặt đất nhìn từ tầm chân** (`gfx/ground.ts`): khe đá mọc rêu, viên đá mẻ góc, vài viên nứt, cỏ ngả lên hàng đá ngoài cùng; sân Bến Xưởng là tranh khảm gốm men, vòng sóng quanh hình hạt đậu. Tuyết có gờ do gió chải và hạt lấp lánh khi mắt đi qua, Đảo Lửa có cát đen lấp vào kẽ đá. Mức Nhẹ chỉ giữ tranh khảm.
 - Tối đến mỗi sạp thắp hai đèn nhỏ, mỗi xe đẩy một đèn, lần lượt từ khoảng 18 giờ 05 (`view/dress.ts`). Đèn lồng lớn vẫn là phần thưởng của cốt truyện.
 - **Đậu** (`tools/art/beans.py`, `view/beans.ts`, `view/face.ts`): thân có gân như vỏ đậu, mặt là một mảng cong riêng với mắt, mí, mày và miệng đổi theo việc đang làm; găng có ngón, giày có đế và dây buộc. Tay không nối với thân nên `beans.test.ts` canh cho mọi tư thế: hai tay trong tầm với và không che mắt. Quần áo nằm trong `dress.bin`, hiện ra sau khung hình đầu một nhịp.
-- Thứ gì đứng nhiều lần trong phố, đậu và quần áo của đậu có thêm một bản nhẹ (`.far`). Mắt thấy bản nhẹ từ khoảng cách mà tam giác của bản đầy đủ chỉ còn một hai điểm ảnh (`span` trong `view/batches.ts`), còn bóng đổ thì luôn dùng bản nhẹ: hai bản nằm chung một bộ đệm, tầng bóng chỉ vẽ phần nhẹ (`parts` trong `gfx/kit.ts`). Đồ dệt hoa văn như khăn rằn, mũ len phải giữ nhiều tam giác hơn, ít quá thì hoa văn vỡ thành đốm. Bề mặt nhìn gần có vân mịn hơn, cạnh sờn, bụi ở chân tường, rêu trên đá; mức Nhẹ bỏ lớp này.
+- Thứ gì đứng nhiều lần trong phố, đậu và quần áo của đậu có thêm một bản nhẹ (`.far`). Mắt thấy bản nhẹ từ khoảng cách mà tam giác của bản đầy đủ chỉ còn một hai điểm ảnh (`span` trong `view/batches.ts`), còn bóng đổ thì luôn dùng bản nhẹ: hai bản nằm chung một bộ đệm, tầng bóng chỉ vẽ phần nhẹ (`parts` trong `gfx/kit.ts`). Đồ dệt hoa văn như khăn rằn, mũ len phải giữ nhiều tam giác hơn, ít quá thì hoa văn vỡ thành đốm. Bản nhẹ của bộ phận máy không rút gọn từ bản đầy đủ, vì rút gọn làm mất hẳn mặt phẳng và rách vạch chia: chính hàm vẽ đó chạy lại lần nữa, bỏ những gì nhỏ hơn một điểm ảnh ở khoảng cách đổi bản, còn mảng tối thì lấy từ bản đầy đủ (`light` trong `tools/art/kit.py`). Bề mặt nhìn gần có vân mịn hơn, cạnh sờn, bụi ở chân tường, rêu trên đá; mức Nhẹ bỏ lớp này.
+- **Bộ phận máy** nằm trong `drives.py`, `power.py`, `chips.py`, `workshop.py`, hàng hoá trong `cargo.py`, chi tiết dùng chung (bu lông, nhãn, dây, đèn báo) trong `fittings.py`. Chỗ nghỉ của phần động ghi một lần trong bảng `REST` ở đó, đi theo `kit.bin` vào game: máy đang chạy, bóng mờ lúc đặt, ảnh bản vẽ và icon đều đọc chung bảng này (`view/pieces.ts`).
 - Trên các sườn dốc và mép biển có 230 tảng đá đặt theo luật (`crags.ts`): va chạm thật, tránh sân, đường, bến, mỏ, vòng đua. Đỉnh đá có rêu, tuyết hoặc bazan đen tuỳ đảo.
 - **Vách đá có thớ** (`gfx/bake.ts`, lớp đá): đá xếp thành từng lớp ngang, mỗi khối trượt lệch một chút nên các lớp không khớp nhau qua khe; khe nứt chỗ hiện chỗ mất, có địa y khi nhìn gần. `gfx/slopes.ts` rải dương xỉ, dây leo, cỏ và đá vụn lên chỗ quá dốc cho cây lớn; đảo lửa chỉ có xỉ đen còn âm ỉ đỏ, đảo tuyết có đá đội tuyết. Dây leo đo mặt đất dọc theo chiều dài của nó: chỗ vách lõm vào thì dây ngắn lại hoặc không mọc (`slopes.test.ts`).
 - Mọi thứ trong phố phải đứng trên đất: `town.test.ts` báo ngay khi có công trình lơ lửng hoặc lún quá 25 cm.
