@@ -43,6 +43,7 @@ export * from './elder';
 export * from './jelly';
 export * from './wreck';
 export * from './critters';
+export * from './pavlov';
 export * from './snowball';
 export * from './star';
 export * from './hats';

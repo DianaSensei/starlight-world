@@ -12,6 +12,7 @@ import type { ActiveOrder, Game, TownState } from './game';
 import type { Vec } from './math';
 import type { Bag, MatId } from './materials';
 import type { OrderDef } from './orders';
+import { earSave, newEar, type EarSave } from './pavlov';
 import type { Best } from './races';
 import { loadRopes, saveRopes, type RopeSave } from './roping';
 import type { SkyWish } from './weather';
@@ -36,8 +37,9 @@ export interface SaveData {
   dragon?: number;
   gem?: boolean;
   starNight?: number;
-  /** Where the animals were. */
+  /** Where the animals were, and the bells they know. */
   herd?: Vec[];
+  ears?: EarSave[];
   dug?: { day: number; got: number[] };
   today?: Today;
   stats: TownState['stats'];
@@ -58,7 +60,7 @@ export function saveGame(g: Game): SaveData {
   const w = g.world;
   for (const m of w.machines.values()) if (m.con.live) m.savePoses();
   return {
-    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, taken: g.taken, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], sunk: g.sunk, best: g.best, hats: g.hats, carp: g.carp, dragon: g.dragon, gem: g.gem, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
+    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, taken: g.taken, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], sunk: g.sunk, best: g.best, hats: g.hats, carp: g.carp, dragon: g.dragon, gem: g.gem, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), ears: g.herd.map((i) => earSave(g.minds.get(i)?.ear)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
     today: g.today, deeds: g.deeds, marks: g.marks, bonds: g.bonds, ropes: saveRopes(w),
     active: g.active.map((a) => ({ def: a.def, done: a.done, t0: a.trek?.t0, items: a.items.flatMap((i) => {
       const it = w.items.get(i);
@@ -104,6 +106,7 @@ export function loadGame(g: Game, s: SaveData): void {
     if (k.in && ids[k.in.c]) w.fix(it.id, ids[k.in.c], k.in.p, k.in.box);
   }
   if (s.herd) settleHerd(g, s.herd);
+  s.ears?.forEach((e, n) => Object.assign(g.minds.get(g.herd[n]) ?? {}, { ear: newEar(e) }));
   if (s.dug) g.dug = { day: s.dug.day, got: [...s.dug.got], at: buried(w.terrain, s.dug.day) };
   g.changed = true;
 }

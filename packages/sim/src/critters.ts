@@ -87,8 +87,11 @@ function settle(g: Game, n: number, at?: Vec): void {
   const w = g.world;
   const p = at ?? v3(h.x, Math.max(0, w.terrain.at(h.x, h.z)) + 0.3, h.z);
   const it = w.spawnItem(h.kind, p);
+  // One that comes home from the sea still knows its bells.
+  const old = g.minds.get(g.herd[n]);
+  g.minds.delete(g.herd[n]);
   g.herd[n] = it.id;
-  g.minds.set(it.id, born(h.kind, p, n, g.whim()));
+  g.minds.set(it.id, { ...born(h.kind, p, n, g.whim()), ear: old?.ear ?? newEar() });
 }
 /** Puts the animals where they live, or where they were when the town was saved. */
 export function settleHerd(g: Game, at?: readonly Vec[]): void {
@@ -184,7 +187,7 @@ export function stepCritters(g: Game): void {
     const it = w.items.get(id);
     const b = w.itemBody(id);
     if (it && b) think(g, it, b, m, fast, dt);
-    else g.minds.delete(id);
+    else if (m.n < 0) g.minds.delete(id);
   }
 }
 

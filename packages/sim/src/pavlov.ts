@@ -33,11 +33,14 @@ export interface Ear {
 export type EarSave = [note: number, meals: number, faith: number][];
 
 export const newEar = (s?: EarSave): Ear => ({ notes: new Map((s ?? []).map(([n, meals, faith]) => [n, { meals, faith, deaf: 0 }])) });
-export const earSave = (e: Ear): EarSave => [...e.notes].map(([n, k]) => [n, k.meals, k.faith]);
+export const earSave = (e?: Ear): EarSave => [...(e?.notes ?? [])].map(([n, k]) => [n, k.meals, k.faith]);
 /** The notes it comes to. */
 export const knows = (e: Ear): number[] => [...e.notes].flatMap(([n, k]) => (k.faith > 0 ? [n] : []));
 
-const nameOf = (note: number): string => partDef('bell').cfg!.names![note];
+/** The notes an animal comes to as one number, a bit for each, and what they are called. */
+export const earBits = (m?: Mind): number => (m ? knows(m.ear).reduce((s, n) => s | (1 << n), 0) : 0);
+export const earNames = (bits: number): string => partDef('bell').cfg!.names!.filter((_, n) => bits & (1 << n)).join(', ');
+const nameOf = (note: number): string => earNames(1 << note);
 
 /** A bell rings. Whoever knows the note comes running, whatever made it ring. */
 export function rung(g: Game, e: Toll): void {

@@ -4,7 +4,7 @@ import { Bot } from './bots';
 import { Builder } from './builder';
 import { HERD } from './critters';
 import { v3 } from './math';
-import { knows } from './pavlov';
+import { earBits, earNames, knows } from './pavlov';
 
 /** A town with a bell on the grass, and an animal of its herd so far away from it. */
 async function yard(kind: 'hen' | 'pig' | 'duck', far: number, note = 2) {
@@ -118,4 +118,20 @@ test('a small bell is not heard as far as a large one', async () => {
   y.cfg(0);
   y.ring();
   expect(heard()).toBe(0);
+});
+
+test('what an animal knows is saved with the town, and one that comes home from the sea has not forgotten', async () => {
+  const y = await yard('pig', 8);
+  const n = y.g.herd.indexOf(y.id);
+  y.ear().notes.set(2, { meals: 4, faith: 3, deaf: 0 }).set(5, { meals: 3, faith: 0, deaf: 0 });
+  const c = await Bot.at('first');
+  c.g.load(JSON.parse(JSON.stringify(y.g.save())));
+  const pig = (): number => c.g.herd[n];
+  const first = pig();
+  expect(earNames(earBits(c.g.minds.get(first)))).toBe('Mi');
+  c.g.world.removeItem(first);
+  c.run(3);
+  expect(pig()).not.toBe(first);
+  expect(earBits(c.g.minds.get(pig()))).toBe(4);
+  expect([...c.g.minds.keys()]).not.toContain(first);
 });

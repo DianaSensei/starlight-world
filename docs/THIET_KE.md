@@ -96,7 +96,7 @@ Luật ở `packages/sim/src/tackle.ts`, luồn dây ở `roping.ts`, bánh xe v
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **64 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **70 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
@@ -154,6 +154,7 @@ Gà, vịt, heo là hàng hoá có ý muốn riêng (`critters.ts`): ôm, ném, 
 - Cho ăn (G khi ngắm vào, hoặc mời bằng món trong túi) thì con vật theo bạn 150 giây, tự nhảy lên xe. Đi tới đâu thì nơi đó thành nhà mới của nó, và được lưu lại.
 - Còi, tiếng nổ, xe chạy nhanh và đậu đang lăn làm chúng bỏ chạy, nên có thể lùa đàn bằng còi.
 - Ôm gà hoặc vịt mà nhảy thì rơi chậm. Gà ăn no thì đẻ trứng; trứng, cơm và dầu dừa nấu trên 140 °C thành cơm chiên trứng.
+- **Quen chuông** (`pavlov.ts`): rung chuông rồi cho ăn trong vòng 14 giây, ba lần như vậy là con vật nhớ nốt đó. Từ đó chuông cùng nốt kêu thì nó chạy tới, dù chuông kêu vì tay, dây điện, bàn cân hay gió. Mỗi con nhớ riêng, nên dạy gà nốt Mi, heo nốt Đô được; ngắm vào là thấy nó quen chuông nào. Gọi suông năm lần thì nó thôi tin, cho ăn một lần là nhớ lại; gió rung thì không tính.
 - Heo đã ăn đánh hơi được hũ Xu chôn trong vòng 26 m. Mỗi ngày có ba hũ: một gần xưởng, một gần chợ, một ở đâu đó.
 - Món lạ có tác dụng lạ: ớt và mì cay làm chúng phóng như tên, nước có ga làm nhảy tưng tưng, đậu hầm làm bay lên.
 - Vịt bôi xà phòng thì lông thấm nước và chìm tới cổ.
