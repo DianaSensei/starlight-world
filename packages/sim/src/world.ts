@@ -14,6 +14,7 @@ import type { Dragon } from './dragon';
 import { lavaHeat } from './lava';
 import type { Float, Lamp } from './march';
 import type { Tug } from './tug';
+import type { Pots } from './pots';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
@@ -103,6 +104,9 @@ export class World {
   tug?: Tug;
   tugAt = 0;
   tugRow?: { n: number; t: number };
+  /** The clay pots on the festival ground, and how often something about them has changed. */
+  pots?: Pots;
+  potsAt = 0;
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
   /** Set by towns in sandbox mode. */

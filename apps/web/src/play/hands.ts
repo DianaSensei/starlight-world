@@ -11,7 +11,7 @@ import { aboutMachine } from './about';
 import { flight, landing, type Landing } from './carry';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
-import { parked, pick, taken, type Hit } from './pick';
+import { BUMPS, parked, pick, taken, type Hit } from './pick';
 import { adrift, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
 import { markOf, Reach } from './reach';
@@ -47,7 +47,7 @@ const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'ro
 const PAIRS = new Set<PartKind>(['wheel', 'motor', 'fan', 'float', 'rocket']);
 const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
 const THROW: [string, string] = ['Giữ chuột trái', 'Ngắm rồi ném'];
-const BUILD_REACH = 9;
+export const BUILD_REACH = 9;
 const USE_REACH = 3.4;
 /** How far from the bean parts can be put, metres. */
 const ARM = 11.5;
@@ -513,7 +513,9 @@ export class Hands {
     }
     const mid = world({ x: to.x / 2, y: to.y / 2, z: to.z / 2 });
     const size = [to.x, to.y, to.z].map((v) => (Math.abs(v) + 1) * CELL);
-    this.frame = { p: mid, q: u.grid, h: v3(size[0] / 2, size[1] / 2, size[2] / 2), look: !laid.length ? 'bad' : stopped.length || (s && s.kg < WALKER) ? 'warn' : 'ok' };
+    // A row that ends at something else that is built has arrived.
+    const met = laid.length > 0 && !unpaid.length && row.why === BUMPS;
+    this.frame = { p: mid, q: u.grid, h: v3(size[0] / 2, size[1] / 2, size[2] / 2), look: !laid.length ? 'bad' : (stopped.length && !met) || (s && s.kg < WALKER) ? 'warn' : 'ok' };
     const n = laid.length * sides;
     const metres = size.filter((v) => v > CELL).map((v) => v.toLocaleString('vi-VN'));
     this.tip = { title: cells.length * sides > 1 ? `${def.name} × ${n}` : def.name, lines: metres.length ? [`${metres.length > 1 ? 'Cỡ' : 'Dài'} ${metres.join(' × ')} m`] : [], bad: n ? undefined : row.why, keys: [['Thả chuột', n > 1 ? `Đặt ${n} khối` : 'Đặt'], ['Chuột phải', 'Thôi'], ['R', u.stand ? 'Trải ngang' : 'Dựng đứng']] };
@@ -521,8 +523,11 @@ export class Hands {
       const cost = times(def.cost, row.laid.length * sides);
       this.tip[n ? 'warn' : 'bad'] = `Thiếu ${this.missing(cost)}`;
       this.offer(this.tip, cost);
-    } else if (n && row.why) this.tip.warn = row.why;
-    else this.tellStrength(this.tip, s, cells.length > 1 ? Infinity : WALKER);
+    } else if (n && row.why && !met) this.tip.warn = row.why;
+    else {
+      if (met) this.tip.lines.push('Chạm tới khối bên kia rồi');
+      this.tellStrength(this.tip, s, cells.length > 1 ? Infinity : WALKER);
+    }
     if (n && !this.tip.warn && (this.tip.warn = adrift(this.terrain, con, kind, laid.map((c) => ({ x: cmd.x + c.x, y: cmd.y + c.y, z: cmd.z + c.z })), (q) => world({ x: q.x - cmd.x, y: q.y - cmd.y, z: q.z - cmd.z })))) this.frame.look = 'warn';
     if (!n) return;
     this.cmd = cells.length === 1 ? cmd : { ...cmd, c: 'row', to: { x: cmd.x + to.x, y: cmd.y + to.y, z: cmd.z + to.z } };

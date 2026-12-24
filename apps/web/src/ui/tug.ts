@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { BEAT, breath, FAIR, fairAt, FOES, HEAVES, LASTS, LINE, REST, sideOf, TUG_B, WEAK, type TugState } from '@starlight/sim';
+import { BEAT, breath, FAIR, fairAt, FOES, HEAVES, LINE, lineAt, REST, sideOf, TUG_B, WEAK, type TugState } from '@starlight/sim';
 import { myPlace, press } from '../play/tugging';
 import { el, kbd, show, text } from './dom';
 
@@ -13,14 +13,16 @@ const SAYS = 0.75;
 const AFTER = 2.6;
 /** How far the two brackets are from the key when somebody calls HÒ, px. */
 const FAR = 46;
-/** So long before the end it says so, s. */
-const LATE = 10;
+/** So long after the marks have begun to move it says so, s. */
+const TELLS = 7;
 
 /** The tug of war at the foot of the screen: how far the cloth is, when to heave, and how much breath is left. */
 export class TugBox {
   readonly root = el('div.tugbox', { hidden: true });
   private readonly names = [el('b.l'), el('b.r')] as const;
   private readonly halves = [el('i.half'), el('i.half')] as const;
+  /** How far the marks have come in from both ends. */
+  private readonly goals = [el('i.goal'), el('i.goal')] as const;
   private readonly flag = el('i.flag');
   private readonly ring = el('i.ring');
   private readonly beat = el('div.beat', this.ring, kbd('Space'));
@@ -35,7 +37,7 @@ export class TugBox {
   private told = -9;
 
   constructor() {
-    this.root.append(this.line, ...this.names, el('div.rail', ...this.halves, this.flag), this.word, this.beat, el('div.wind', el('span', 'Hơi'), el('div.meter', this.air)));
+    this.root.append(this.line, ...this.names, el('div.rail', ...this.halves, ...this.goals, this.flag), this.word, this.beat, el('div.wind', el('span', 'Hơi'), el('div.meter', this.air)));
   }
   /** `now`: the clock of the page, s. True while the box is there. */
   frame(m: Mirror, cam: Camera, on: boolean, now: number): boolean {
@@ -51,6 +53,8 @@ export class TugBox {
       if (!t.won) text(this.names[k], team(m, t, s));
       this.halves[k].className = `half${s === this.mine ? ' me' : ''}${tired(t, s, m.shown) ? ' weak' : ''}`;
     });
+    const line = lineAt(t, m.shown) / LINE;
+    for (const g of this.goals) g.style.width = `${(50 * (1 - line)).toFixed(1)}%`;
     this.flag.style.left = `${(50 + 50 * Math.max(-1, Math.min(1, m.pull.x / LINE)) * this.way).toFixed(1)}%`;
     this.time(m, t, i, now);
     return true;
@@ -71,7 +75,7 @@ export class TugBox {
     this.ring.style.opacity = near ? '1' : '0';
     this.ring.style.setProperty('--d', `${((FAR * Math.max(0, left)) / BEAT).toFixed(1)}px`);
     const free = !t.won && i >= 0 && m.shown > t.from && left < -REST;
-    this.beat.className = `beat${near && Math.abs(left) < GOOD ? ' now' : ''}${free ? ' free' : ''}`;
+    this.beat.className = `beat${t.won ? ' over' : near && Math.abs(left) < GOOD ? ' now' : ''}${free ? ' free' : ''}`;
     if (i >= 0) this.air.style.transform = `scaleX(${breath(t, i, m.shown).toFixed(3)})`;
     if (press.at > this.told) {
       this.told = press.at;
@@ -83,8 +87,8 @@ export class TugBox {
     text(this.line, t.won ? '' : this.advice(m, t));
   }
   private advice(m: Mirror, t: TugState): string {
-    const end = t.from + LASTS - m.shown;
-    if (end < LATE && end > 0) return `Còn ${Math.ceil(end)} giây, bên nào đang hơn thì thắng.`;
+    const line = lineAt(t, m.shown);
+    if (line < LINE && lineAt(t, m.shown - TELLS) === LINE) return 'Hai cờ mốc đang tiến vào giữa: khăn đỏ chạm cờ bên nào thì bên đó thắng.';
     if (m.sky.cover > 0.3 && !m.town?.found.includes('heave3')) return 'Sân đóng băng, đã trượt là trượt luôn. Chờ bên kia DÔ rồi hẵng hô HÒ.';
     if (m.town?.found.includes('heave')) return '';
     return this.good < 3 ? 'Hai vạch khép lại là DÔ. Bấm đúng lúc đó thì cả đội mới nhúc nhích.' : 'Vừa DÔ xong thì chân yếu. Hô HÒ đúng lúc bên kia DÔ là kéo được họ.';

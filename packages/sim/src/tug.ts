@@ -19,8 +19,11 @@ const APART = 0.95;
 const BESIDE = 0.34;
 /** The rope lies along the long side of the ground, this far from its middle line, m. */
 export const TUG_B = -5.5;
-/** As soon as the cloth is so far over, it is decided, m. */
+/** As soon as the cloth is so far over, it is decided, m. After a while, s, the marks come closer: to the last distance, m, in so many seconds. */
 export const LINE = 2;
+const STAYS = 20;
+const LAST = 0.35;
+const CLOSES = 30;
 /** Everybody finds a place before it begins, s; whoever comes late gets a moment, too. */
 const GATHER = 6;
 const LATER = 2.5;
@@ -59,7 +62,7 @@ const GLIDE = 0.6;
 const COSTS = 0.3;
 const BREATHES = 0.115;
 /** With nobody over the line after so long, the side that is ahead wins, s. */
-export const LASTS = 60;
+const LASTS = 60;
 /** They cheer for so long, s. */
 const CHEER = 4;
 /** Two heaves so close together are one, s. */
@@ -122,6 +125,8 @@ export function tugSpot(i: number, x = 0): { x: number; z: number; yaw: number }
   const p = fairAt(s * (NEAR + APART * n) + x, TUG_B + s * (n % 2 ? BESIDE : -BESIDE));
   return { ...p, yaw: Math.atan2(-0.8 * s, 0.6 * s) };
 }
+/** How far over the cloth has to be at a moment, m. */
+export const lineAt = (t: TugState, time: number): number => LINE - (LINE - LAST) * clamp(((t.won?.t ?? time) - t.from - STAYS) / CLOSES, 0, 1);
 /** Breath of a place, 0..1. */
 export const breath = (t: TugState, i: number, time: number): number => clamp(1 - Math.max(0, t.full[i] - time) * BREATHES, 0, 1);
 
@@ -320,7 +325,7 @@ export function stepTug(g: Game, dt: number): void {
   if (left > 0 || right > 0) t.v = clamp(t.v + (right > 0 ? right : -left) * PULLS * dt, -FAST, FAST);
   else t.v -= Math.sign(t.v) * Math.min(Math.abs(t.v), STOPS * (1 - GLIDE * t.ice) * dt);
   t.x += t.v * dt;
-  if (Math.abs(t.x) >= LINE || (now > t.from + LASTS && Math.abs(t.x) > 0.05)) win(g, t, t.x > 0 ? 1 : 0);
+  if (Math.abs(t.x) >= lineAt(t, now) || (now > t.from + LASTS && Math.abs(t.x) > 0.05)) win(g, t, t.x > 0 ? 1 : 0);
 }
 function begin(g: Game, t: Tug): void {
   const w = g.world;

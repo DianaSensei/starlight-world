@@ -1,7 +1,8 @@
 import { blueprintCost, blueprintLevel, checkBlueprint, footing, instantiate, MAX_PARTS, rig, turnBlueprint } from './blueprint';
 import { addPart, CellMap, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, SUNK, type Construct, type Part, type PlaceSpec, type Pose } from './construct';
 import { mayChange, mayJoin } from './deeds';
-import type { Command, Game } from './game';
+import type { Command } from './command';
+import type { Game } from './game';
 import { CELL, cellKey, DIRS, opposite } from './grid';
 import { aboard } from './haul';
 import { GROUPS } from './machine';
