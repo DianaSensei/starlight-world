@@ -27,6 +27,8 @@ const HELD_UP = 0.18;
 /** So much of what they hold beans press to their belly, m, and how fast they step back from a wall to make room for it, m/s. */
 const HUG = 0.06;
 const BACK = 1.4;
+/** Whoever climbs out of the water does so belly first, goods and all, s. */
+const SHAKE = 0.7;
 /** Height at which goods cross the rim of a cart, above where they will stand, metres. */
 const RIM = 0.6;
 
@@ -144,6 +146,7 @@ export function stepCarry(w: World, p: Player, dt: number): void {
 }
 /** Before a wall the goods need their room: the bean stops that much earlier, and steps back when it turns to the wall with them. What only stands beside its way does not stop it. */
 function makeRoom(w: World, p: Player, c: Vec, r: number, ground: Vec): void {
+  if (w.time - p.wet < SHAKE) return;
   const me = p.body.translation();
   const n = v3(Math.sin(p.input.yaw), 0, Math.cos(p.input.yaw));
   const keep = PLAYER_RADIUS + r - HUG;

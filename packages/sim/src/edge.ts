@@ -9,6 +9,8 @@ const STEP = 0.12;
 
 /** A rope begins to lift its load over an edge this far below it, metres. */
 const NEAR = 1.4;
+/** It leads so much higher than the load needs, or that would be dragged against the edge for the last bit, metres. */
+const CLEAR = 0.3;
 
 /**
  * The places where a rope that is pulled tight from one point to another bends: the shortest way over the ground, quays and decks in between.
@@ -44,7 +46,7 @@ export function over(w: World, a: Vec, b: Vec, lowA = a.y, lowB = b.y, own: read
       // A wall higher than both ends: nothing leads over it.
       if (hit.timeOfImpact < 1e-3) return [];
       const ground = top - hit.timeOfImpact;
-      const lift = (end: Vec, low: number, deep: number): number => (ground > low + 0.1 ? deep * clamp((end.y - ground) / NEAR + 1, 0, 1) : 0);
+      const lift = (end: Vec, low: number, deep: number): number => (ground > low + 0.1 ? (deep + CLEAR) * clamp((end.y - ground) / NEAR + 1, 0, 1) : 0);
       y = ground + Math.max(LIES, lift(a, lowA, deepA), lift(b, lowB, deepB));
     }
     while (hull.length > 1) {

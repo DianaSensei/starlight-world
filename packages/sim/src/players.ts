@@ -46,6 +46,8 @@ export interface Player {
   face: number;
   grounded: boolean;
   swim: boolean;
+  /** When it last swam. */
+  wet: number;
   jumpLock: number;
   air: number;
   seat: { c: number; p: number } | null;
@@ -114,8 +116,13 @@ const SLOW = 2.2;
 const JUMP = 7.4;
 /** Highest ledge a bean walks up without jumping, metres. */
 const STEP_UP = 0.56;
-/** Highest edge above the water that a swimmer can climb, metres. */
+/** Edges that a swimmer can climb, metres above the water: a loaded raft lies a little below it. */
+const AWASH = -0.2;
 const HAUL = 1.2;
+/** Edges that a bean in the air can pull itself onto, metres below its middle: its feet hang almost half a block lower. */
+const RIM = { low: 0.42, high: 0.22 };
+/** Speed that carries a bean so much higher, m/s. A jump falls faster than real, so it feels crisp. */
+const lift = (m: number): number => Math.sqrt(2 * 9.81 * 2.75 * Math.max(0.05, m));
 
 export function spawnPlayer(w: World, id: number, name: string, color: number, at: Vec): Player {
   const { R, phys } = w;
@@ -124,7 +131,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, wet: -9, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -172,21 +179,23 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     const l = Math.hypot(inp.mx, inp.mz);
     const probe = v3(at.x + (inp.mx / l) * 0.36, at.y + 0.2, at.z + (inp.mz / l) * 0.36);
     const low = PLAYER_STAND + 0.2;
-    const up = phys.castShape(probe, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.1), 0, low, false, undefined, GROUPS.bean >>> 0, undefined, b);
+    // Inside a wall it would find the seams between the blocks.
+    const up = phys.castShape(probe, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.1), 0, low, true, undefined, GROUPS.bean >>> 0, undefined, b);
     if (up && !w.itemAt(up.collider.handle) && up.time_of_impact > 0.02 && Math.abs(up.normal1.y) > 0.8) {
       const rise = ground.dist + 0.2 - up.time_of_impact - 0.1;
       if (rise > 0.1 && rise < STEP_UP) ground.dist -= rise;
     }
   }
   const wasAir = !p.grounded;
-  // On a rope the feet run along a wall instead of rubbing on it.
+  // Off the ground nobody rubs along a wall: on a rope the feet run, and a jump keeps its height.
   const { Min, Average } = R.CoefficientCombineRule;
-  const rule = hangs(p) ? Min : Average;
+  const rule = !ground || hangs(p) ? Min : Average;
   if (p.collider.frictionCombineRule() !== rule) p.collider.setFrictionCombineRule(rule);
   if (ground && fling(w, p, ground)) ground = null;
   p.floor = ground?.body?.isDynamic() ? ground.body.handle : null;
   p.grounded = ground !== null;
   p.swim = !ground && at.y < 0.15;
+  if (p.swim) p.wet = w.time;
   const drive = clamp(Math.hypot(inp.mx, inp.mz), 0, 1);
   const stuck = ground?.skin === 'glue';
   const load = (stuck ? 0.45 : 1) * (p.carry ? clamp(1 - w.carryWeight(p) / (p.fx.strong ? 160 : 90), 0.6, 1) : 1) * legs(p);
@@ -225,6 +234,9 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (rolling && ground) nv = roll(w, p, dir, drive, nv, { vel: ground.vel, n: ground.n, slick: ground.skin === 'soap' || ground.skin === 'ice' }, dt);
   else if (!curl && (ground || (drive > 0.05 && !taut) || p.swim)) nv = add(nv, footing(dv, ground ? p.yank : undefined, step));
   p.roll = curl && !stuck;
+  // Short of an edge by a little it would hang there, or slide off: the arms do the rest.
+  const rim = !ground && !p.swim && !p.roll && !p.haul && !inp.slow && p.jumpLock <= 0 && drive > 0.4 && v.y > -7 && !hangs(p) ? ledge(w, p, dir, at.y - RIM.low, at.y - RIM.high, true) : undefined;
+  const pull = rim === undefined ? -Infinity : lift(rim + 0.5 - at.y);
   if (ground) {
     if (ground.pad && v.y - ground.vel.y < 0.5) {
       nv.y = Math.max(9.5, Math.min(16, -v.y * 1.15));
@@ -260,12 +272,15 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   } else if (p.swim) {
     const depth = 0.12 - at.y;
     nv.y += (clamp(depth * 22, -9.81, 26) - v.y * 3.2) * dt;
-    const top = at.y > -0.7 && drive > 0.4 && !inp.slow ? ledge(w, p, dir, 0.18, HAUL) : undefined;
+    const top = at.y > -0.7 && drive > 0.4 && !inp.slow ? ledge(w, p, dir, AWASH, HAUL) : undefined;
     if (top !== undefined) {
       // Hauls itself out: just enough to stand on the edge.
-      nv.y = Math.max(nv.y, Math.sqrt(2 * 9.81 * 2.75 * (top + 0.5 - at.y)));
+      nv.y = Math.max(nv.y, lift(top + 0.5 - at.y));
       w.emit({ t: 'jump', at, who: p.id });
     } else if (inp.jump && at.y > -0.35) nv.y = Math.max(nv.y, 4.6);
+  } else if (pull > v.y) {
+    nv.y = pull;
+    p.jumpLock = 0.12;
   } else if (!(pressed && p.fx.gas && p.puffs > 0) && wantsGlide(w, p, v.y)) {
     if (!p.glide) w.emit({ t: 'open', at });
     p.glide = true;
@@ -278,10 +293,10 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       // From the rope over the edge.
       dropRope(w, p);
       p.spent = true;
-      nv.y = Math.max(nv.y, Math.sqrt(2 * 9.81 * 2.75 * Math.max(0.05, top + 0.7 - at.y)));
+      nv.y = Math.max(nv.y, lift(top + 0.7 - at.y));
       w.emit({ t: 'jump', at, who: p.id });
     }
-    // A jump falls faster than real, so it feels crisp; a thrown bean flies like anything else.
+    // A thrown bean flies like anything else.
     if (!p.flown && !taut) nv.y -= 9.81 * 1.75 * dt;
     if (pressed && p.fx.gas && p.puffs > 0 && !p.rope) {
       p.puffs--;
@@ -313,17 +328,19 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (at.y < -25) w.respawn(p);
 }
 
-/** Top of a quay, a deck or a raft right in front of a bean in the water or on a rope that it can pull itself onto, between two heights. */
-function ledge(w: World, p: Player, dir: Vec, low: number, high: number): number | undefined {
+/** Top of a quay, a deck or a raft right in front of a bean in the water, in the air or on a rope that it can pull itself onto, between two heights. With `room` only where it would fit in. */
+function ledge(w: World, p: Player, dir: Vec, low: number, high: number, room = false): number | undefined {
   const { R, phys } = w;
   const at = p.body.translation();
+  const flat = { x: 0, y: 0, z: 0, w: 1 };
   // Shores and hulls lean, so the edge may be a little further in.
-  for (const reach of [0.5, 0.8]) {
+  for (const reach of room ? [0.5] : [0.5, 0.8]) {
     const from = v3(at.x + dir.x * reach, high + 0.4, at.z + dir.z * reach);
-    const hit = phys.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.12), 0, high - low + 0.4, true, undefined, GROUPS.bean >>> 0, undefined, p.body);
+    const hit = phys.castShape(from, flat, { x: 0, y: -1, z: 0 }, new R.Ball(0.12), 0, high - low + 0.4, true, undefined, GROUPS.climb >>> 0, undefined, p.body);
     if (!hit || hit.time_of_impact < 0.02 || Math.abs(hit.normal1.y) < 0.8 || w.itemAt(hit.collider.handle)) continue;
     const top = from.y - hit.time_of_impact - 0.12;
-    if (top > low && top < high) return top;
+    if (top <= low || top >= high) continue;
+    if (!room || !phys.intersectionWithShape(v3(from.x, top + 0.5, from.z), flat, new R.Capsule(0.12, PLAYER_RADIUS - 0.04), undefined, GROUPS.climb >>> 0, undefined, p.body, (c) => !c.isSensor() && !w.itemAt(c.handle))) return top;
   }
   return undefined;
 }
