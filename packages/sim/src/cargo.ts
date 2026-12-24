@@ -70,9 +70,9 @@ export const CARGO = {
   snow: { name: 'Quả tuyết', kg: 4, shape: 'ball', r: 0.14, t0: -2, c: 8000, ua: 0, text: 'Lăn trên tuyết thì to dần. Ném trúng thì vỡ tung.' },
   hen: { name: 'Gà béo', kg: 2.5, shape: 'ball', r: 0.17, text: 'Nhát, thích gạo. Ôm nó mà nhảy thì rơi rất chậm.' },
   duck: { name: 'Vịt phao', kg: 2, shape: 'ball', r: 0.17, text: 'Nổi như phao và bơi giỏi.' },
-  kite_ca: { name: 'Diều cá chép', kg: 0.5, shape: 'ball', r: 0.2, text: 'Nhẹ nhất, gió hiu hiu cũng bay. Đứt dây sớm nhất.' },
-  kite_den: { name: 'Diều đèn', kg: 0.8, shape: 'ball', r: 0.2, text: 'Treo đèn nhỏ, đẹp nhất lúc trời tối.' },
-  kite_sao: { name: 'Diều sáo', kg: 1.3, shape: 'ball', r: 0.2, text: 'To, nặng, cần gió lớn hay một người bạn. Lên cao thì sáo kêu.' },
+  kite_ca: { name: 'Diều cá chép', kg: 0.35, shape: 'ball', r: 0.2, text: 'Nhẹ nhất, gió hiu hiu cũng bay. Đứt dây sớm nhất.' },
+  kite_den: { name: 'Diều đèn', kg: 0.6, shape: 'ball', r: 0.2, text: 'Treo đèn nhỏ, đẹp nhất lúc trời tối.' },
+  kite_sao: { name: 'Diều sáo', kg: 1, shape: 'ball', r: 0.2, text: 'To, nặng, cần gió lớn hay một người bạn. Lên cao thì sáo kêu.' },
   spool: { name: 'Cuộn dây diều', kg: 0.35, shape: 'drum', r: 0.12, text: 'Đầu kia của sợi dây là con diều.' },
   pig: { name: 'Heo đất', kg: 24, shape: 'ball', r: 0.26, text: 'Mũi rất thính. Cho ăn rồi dắt đi dạo, nó đào được hũ Xu.' },
 } as const satisfies Record<string, CargoDef>;

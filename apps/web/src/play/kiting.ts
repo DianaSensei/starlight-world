@@ -1,5 +1,5 @@
 import type { Mirror, PlayerView, RopeRow } from '@starlight/net';
-import { windOn, cargoDef, chimes, clamp, dist, isKite, len, noteOf, RACK_SLOTS, rackAt, SINGS, sub, TOGETHER, v3, wind, type CargoKind, type KiteKind, type Vec } from '@starlight/sim';
+import { windOn, cargoDef, chimes, clamp, dist, isKite, len, LINE_FREE, noteOf, RACK_SLOTS, rackAt, SINGS, sub, TOGETHER, v3, wind, type CargoKind, type KiteKind, type Vec } from '@starlight/sim';
 import { kiteBy, kitesOf, lineRow } from '../view/flying';
 import { endPoint } from '../view/ropes';
 import type { Tip } from './hands';
@@ -101,17 +101,21 @@ export interface Flight {
   say: string;
   tone: '' | 'good' | 'bad';
 }
-/** Pull from which on it gets dangerous, and the one of a kite that stands well. */
+/** Pull from which on it gets dangerous, and from which on line runs out. A kite sinks and rises from these speeds on, m/s. */
 const RED = 0.86;
-const PULLS = 0.13;
-/** High enough to stand by itself, m. */
-const SAFE = 13;
+const RUNS_OUT = 0.085;
+const [SINKS, RISES] = [-0.45, 0.35];
+/** High enough to stand by itself, and really high, m. */
+const SAFE = 9;
 const HIGH = 40;
+/** The wind lifts a kite out of the arms from here on, and this is what one with a flute needs that somebody runs with, m/s. */
+const BLOWS = 5;
+const HEAVY = 3.2;
 const NOTES = ['Đô', 'Rê', 'Mi', 'Sol', 'La'] as const;
 const noteName = (n: number): string => `${NOTES[n % 5]}${n > 4 ? ' cao' : ''}`;
 
-/** `yaw`: the way one looks. */
-export function flightOf(m: Mirror, yaw: number): Flight | null {
+/** `yaw`: the way one looks; `winds`: the line is coming in. */
+export function flightOf(m: Mirror, yaw: number, winds: boolean): Flight | null {
   const you = m.players.get(m.you);
   if (!you) return null;
   const own = you.carry && isKite(m.items.get(you.carry)?.kind ?? '') ? you.carry : kiteBy(m, you.id);
@@ -129,16 +133,20 @@ export function flightOf(m: Mirror, yaw: number): Flight | null {
     // From straight ahead: less than a third of a circle off.
     const ahead = -(blows.x * Math.sin(yaw) + blows.z * Math.cos(yaw)) / Math.max(0.1, blows.speed);
     if (ahead < 0.6) return say('Quay ra đầu gió: xoay cho mũi tên chỉ thẳng về phía bạn.');
-    if (k.kind === 'kite_sao' && blows.speed < 3.2) return say('Diều sáo nặng. Rủ bạn giữ diều đằng xa, hoặc lên Đồi Gió.');
+    if (blows.speed > BLOWS) return say('Gió mạnh: cứ tung lên là bay, khỏi cần chạy.', 'good');
+    if (k.kind === 'kite_sao' && blows.speed < HEAVY) return say('Diều sáo nặng. Rủ bạn giữ diều đằng xa, hoặc lên Đồi Gió.');
     return say('Đúng hướng gió rồi. Tung lên và chạy!', 'good');
   }
   if (m.sky.thunder > 0.35 && k.up && out.high > 4) return say('Trời dông! Thu diều về kẻo sét đánh.', 'bad');
   if (k.held) return say(r?.pays ? `Đi ngược gió ra xa. ${called(m, k.held)} vẫn giữ diều.` : `Dây căng thì gọi ${called(m, k.held)} tung, rồi chạy.`);
   if (r?.pays) return say('Đi ngược gió cho dây dài ra, giữ dây lại rồi chạy.');
-  if (k.pull > RED) return say('Gió giật! Thả bớt dây.', 'bad');
+  const go = you.track.speed(m.shown);
+  if (k.pull > RED) return say(Math.hypot(go.x, go.z) > 2 ? 'Dây căng quá! Đứng lại, hoặc thả bớt dây.' : 'Gió giật! Thả bớt dây.', 'bad');
   if (!k.up) return say('Chạy ngược gió cho diều cất lên.');
-  if (k.v.y < -0.9 && k.pull < PULLS && out.high > 2) return say('Diều đang sụt: thu dây, hoặc chạy ngược gió.', 'bad');
-  if (out.high < SAFE) return say(k.pull < PULLS ? 'Chạy ngược gió!' : 'Diều kéo rồi: vừa chạy vừa thả dây.');
+  if (winds) return say(k.line < NEAR ? 'Diều về tới nơi rồi, lại gần ôm lấy.' : 'Đang thu dây: diều xuống thấp dần.');
+  // To wind the line in would only pull it down.
+  if (k.v.y < SINKS) return say(out.high < SAFE ? 'Diều đang sụt: chạy ngược gió!' : 'Diều đang sụt: đi ngược gió!', 'bad');
+  if (out.high < SAFE) return say(k.v.y < RISES ? 'Dưới thấp gió yếu. Chạy ngược gió cho diều lên cao nữa.' : k.line < LINE_FREE ? 'Diều lên rồi, dây tự ra. Chạy tiếp!' : 'Diều đang lên: thả thêm dây.');
   if (k.kind === 'kite_sao') {
     const sings = len(windOn({ time: m.shown, sky: m.sky }, k.p, k.v)) > SINGS;
     const mine = noteOf(k.line);
@@ -148,7 +156,7 @@ export function flightOf(m: Mirror, yaw: number): Flight | null {
     if (sings && out.high > HIGH) return say(`Sáo kêu nốt ${noteName(mine)}. Dây càng dài tiếng càng trầm.`, 'good');
   }
   if (out.high > HIGH) return say('Diều đứng gió.', 'good');
-  return say('Diều kéo thì thả dây, diều sụt thì thu dây.');
+  return say(k.pull > RUNS_OUT ? 'Diều đứng vững. Thả thêm dây cho lên cao nữa!' : 'Gió đang lặng: giữ yên dây, chờ gió lên.');
 }
 
 /** From behind a kite over its back down to whoever holds the line: where from, and where to. */

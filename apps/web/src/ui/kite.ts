@@ -9,6 +9,8 @@ import type { Tag } from './hud';
 
 /** A piece of advice stays to be read for so long, s, unless it gets dangerous. */
 const STAYS = 1.4;
+/** The line has been coming in until so long ago, s. */
+const WINDS = 0.5;
 
 /** The kite on the line in the own hands, at the foot of the screen: how high it is, how hard it pulls, where the wind goes, and what to do about it. */
 export class KiteBox {
@@ -27,8 +29,10 @@ export class KiteBox {
   private last: Flight | null = null;
   private since = 0;
   private pull = 0;
-  /** The kite that was in the own hands last. */
+  /** The kite that was in the own hands last, how much of its line was out, m, and how long ago that got shorter, s. */
   private own = 0;
+  private out = 0;
+  private wound = 9;
 
   constructor() {
     this.root.append(this.say, el('div.dash', this.highBox, this.pullBox, this.air), this.keys);
@@ -37,13 +41,15 @@ export class KiteBox {
   /** `keys`: what hands can do, for those who have not learned it yet. True while the box is there. */
   frame(m: Mirror, cam: Camera, on: boolean, keys: readonly [string, string][], dt: number): boolean {
     const look = cam.getDirection(Vector3.Backward());
-    const f = on ? flightOf(m, Math.atan2(look.x, look.z)) : null;
+    const f = on ? flightOf(m, Math.atan2(look.x, look.z), this.wound < WINDS) : null;
     show(this.root, !!f);
     if (!f) {
       this.last = null;
       return false;
     }
     this.own = f.id;
+    this.wound = f.line > 0 && f.line < this.out - 0.01 ? 0 : this.wound + dt;
+    this.out = f.line;
     this.since += dt;
     if (!this.last || this.last.tone !== f.tone || this.since > STAYS) {
       if (this.last?.say !== f.say) this.since = 0;

@@ -49,6 +49,7 @@ export * from './pavlov';
 export * from './snowball';
 export * from './star';
 export * from './hats';
+export * from './line';
 export * from './lookout';
 export * from './trade';
 export * from './town';

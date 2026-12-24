@@ -3,19 +3,24 @@ import { guarded } from './deeds';
 import { fairOf } from './fair';
 import type { Game } from './game';
 import { windOn, chimes, KITES, lineOf, noteOf, SINGS, type Kite } from './kite';
+import { LINE_MAX } from './line';
 import { clamp, dist, len, v3, type Vec } from './math';
 import type { Player } from './players';
-import { bound, farEnd, gripAt, holdRope, LINE_MAX, TAUT, type Rope } from './rope';
-import { FAIR, fairAt } from './terrain';
+import { bound, farEnd, gripAt, holdRope, TAUT, type Rope } from './rope';
+import { FAIR, fairAt, fairOn } from './terrain';
 import { dayAt } from './weather';
 import type { World } from './world';
 
-/** The rack at the festival ground: anybody takes a kite there and brings it back. Where its middle is on the ground, and which kind hangs where along it and how high, m. */
-export const KITE_RACK = { a: -9, b: -7.2 } as const;
-export const RACK_SLOTS: readonly { kind: KiteKind; a: number; up: number }[] = [
-  { kind: 'kite_ca', a: -10.4, up: 1.5 },
-  { kind: 'kite_sao', a: -9, up: 2.1 },
-  { kind: 'kite_den', a: -7.6, up: 1 },
+/**
+ * The rack beside the festival ground, towards the road: anybody takes a kite there and brings it back. From there one runs against the wind
+ * across the ground in the afternoon, and over the grass on the other side at night, when it blows out to sea.
+ * Where its middle is, in the frame of the ground, and the way it faces; which kind hangs how far to the right of that and how high, m.
+ */
+export const KITE_RACK = { a: 13.8, b: 4.6, yaw: FAIR.yaw - Math.PI / 2 } as const;
+export const RACK_SLOTS: readonly { kind: KiteKind; right: number; up: number }[] = [
+  { kind: 'kite_ca', right: -1.4, up: 1.5 },
+  { kind: 'kite_sao', right: 0, up: 2.1 },
+  { kind: 'kite_den', right: 1.4, up: 1 },
 ];
 /** Its posts, to both sides of the middle, and how high they are, m. */
 const POSTS = [-2.2, 2.2] as const;
@@ -27,8 +32,9 @@ const LEFT = 600;
 /** How near one has to be to the rack, and to a line or a kite to take hold of it, m. */
 const AT_RACK = 4;
 const REACH = 4;
-/** A tossed kite has so much line at first, m more than there is way. */
+/** A tossed kite has so much line at first, m more than there is way, and hands let it run out by itself where it pulls, until there is so much of it, m: from there on the wind is strong enough to stand in. */
 const LOOSE = 2.5;
+export const LINE_FREE = 18;
 /** High is this far above the hands that hold it, m, for so long, s. */
 export const KITE_HIGH = 40;
 const HOLDS = 30;
@@ -49,13 +55,18 @@ const SINGED = 90;
 
 /** Where a kind of kite hangs on the rack. */
 export function rackAt(kind: KiteKind): Vec {
-  const { a, up } = RACK_SLOTS.find((s) => s.kind === kind)!;
-  const p = fairAt(a, KITE_RACK.b);
+  const { right, up } = RACK_SLOTS.find((s) => s.kind === kind)!;
+  const p = fairAt(KITE_RACK.a, KITE_RACK.b + right);
   return v3(p.x, FAIR.h + up, p.z);
 }
+/** Whether a place is at the rack or right before it, m to spare. */
+export function byRack(x: number, z: number, m = 0): boolean {
+  const { a, b } = fairOn(x, z);
+  return Math.abs(a - KITE_RACK.a) < 1.3 + m && Math.abs(b - KITE_RACK.b) < 2.7 + m;
+}
 export function layRack(w: World): void {
-  for (const a of POSTS) {
-    const p = fairAt(KITE_RACK.a + a, KITE_RACK.b);
+  for (const right of POSTS) {
+    const p = fairAt(KITE_RACK.a, KITE_RACK.b + right);
     w.addStatic(v3(p.x, FAIR.h + POST / 2, p.z), v3(0.05, POST / 2, 0.05), 0, true);
   }
 }
@@ -178,13 +189,15 @@ function freed(w: World, k: Kite, it: Cargo): void {
     const who = r.hands.keys().next().value;
     if (who !== undefined && who !== k.by) k.pair = { at: w.time };
     if (r.pays !== undefined) r.pays = void w.ropesAt++;
+    r.line!.until = LINE_FREE;
     return;
   }
   if (!p || it.fixed || busy(p)) return;
   const tossed = !!it.flung && w.time - it.flung.t < 0.4;
   const n = wind(w, k, dist(w.itemPos(k.id), gripAt(p, p.body.translation(), true)) + (tossed ? LOOSE : 0.4));
   holdRope(w, p, n, n.len);
-  if (!tossed) n.pays = p.id;
+  if (tossed) n.line!.until = LINE_FREE;
+  else n.pays = p.id;
 }
 /** Nobody holds the line any more: its reel falls down where the hands were, and the kite drags it along. */
 function letFly(w: World, k: Kite, r: Rope): void {

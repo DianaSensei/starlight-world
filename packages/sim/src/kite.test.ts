@@ -5,10 +5,10 @@ import { BOLT_WH, drawn, strike } from './elements';
 import type { WorldEvent } from './events';
 import { Game } from './game';
 import { airOn, chimes, KITES, lineOf, NOTES, noteOf, type Kite } from './kite';
-import { KITE_HIGH, KITES_MOST, RACK_SLOTS, rackAt } from './kiting';
+import { KITE_HIGH, KITES_MOST, LINE_FREE, RACK_SLOTS, rackAt } from './kiting';
+import { LINE_MAX } from './line';
 import { len, v3 } from './math';
 import type { Player } from './players';
-import { LINE_MAX } from './rope';
 import { saveGame } from './save';
 import { DAY_SECONDS, START_HOUR, wind } from './terrain';
 import type { WeatherKind } from './weather';
@@ -129,7 +129,7 @@ describe('the rack', () => {
     expect(refusal(f, 1, { c: 'kite', kind: 'kite_ca' })).toMatch(/Xa quá/);
     const before = g.world.items.size;
     const to = rackAt('kite_ca');
-    p.body.setTranslation(v3(to.x + 0.6, to.y, to.z + 0.8), true);
+    p.body.setTranslation(v3(to.x - 0.8, to.y, to.z + 0.6), true);
     f.run(0.3);
     const held = (): CargoKind | undefined => g.world.items.get(p.carry)?.kind;
     for (const { kind } of RACK_SLOTS) {
@@ -150,7 +150,7 @@ describe('the rack', () => {
     for (let i = 0; i < KITES_MOST; i++) give(f, q, 'kite_ca');
     expect(f.g.world.kites.size).toBe(KITES_MOST);
     const to = rackAt('kite_den');
-    p.body.setTranslation(v3(to.x + 0.6, to.y, to.z + 0.8), true);
+    p.body.setTranslation(v3(to.x - 0.8, to.y, to.z + 0.6), true);
     expect(refusal(f, 1, { c: 'kite', kind: 'kite_den' })).toMatch(/hết diều/);
   });
   it('gets a kite back that nobody cares for', () => {
@@ -186,6 +186,31 @@ describe('a kite', () => {
     f.run(45);
     expect(lineOf(f.g.world, id)!.len).toBeLessThan(12);
     expect(f.high()).toBeLessThan(14);
+  });
+  it('takes the first metres of line by itself, without a button', () => {
+    const f = field();
+    const [p] = f.ps;
+    const id = give(f, p, 'kite_ca');
+    const { x, z } = upwind(f, p);
+    Object.assign(p.input, { yaw: Math.atan2(x, z), pitch: 0.3 });
+    f.g.command(1, { c: 'throw' });
+    const r = (): number => lineOf(f.g.world, id)!.len;
+    f.run(0.2);
+    expect(r()).toBeLessThan(5);
+    walk(f, p, 5, true);
+    expect(r()).toBeGreaterThan(9);
+    expect(f.high()).toBeGreaterThan(8);
+    // It stands there, and no more runs out than the wind can carry.
+    f.run(4);
+    expect(r()).toBeLessThan(LINE_FREE + 0.1);
+    expect(f.high()).toBeGreaterThan(6);
+    // Hands that wind it in do not give it back at once.
+    p.input.roll = true;
+    f.run(1);
+    p.input.roll = false;
+    const less = r();
+    f.run(1.5);
+    expect(r()).toBeLessThan(less + 0.1);
   });
   it('lies on the ground until somebody pulls, and its line pays out behind whoever walks off', () => {
     const f = field();

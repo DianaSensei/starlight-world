@@ -154,12 +154,12 @@ export class KitesView {
   private rack(b: Batches, m: Mirror, time: number, eye: Vec, night: number, spots: LampSpot[]): void {
     const o = fairAt3(KITE_RACK.a, KITE_RACK.b);
     if (Math.hypot(eye.x - o.x, eye.z - o.z) > 160) return;
-    const turn = qYaw(FAIR.yaw);
+    const turn = qYaw(KITE_RACK.yaw);
     b.get('t_kiterack').add(o, turn);
     const w = wind(o.x, 4, o.z, m.shown, m.sky);
-    RACK_SLOTS.forEach(({ kind, a, up }, i) => {
+    RACK_SLOTS.forEach(({ kind, right, up }, i) => {
       const { out, lean, tip, paint } = WAITING[kind];
-      const at = rotate(turn, v3(a - KITE_RACK.a, up, out));
+      const at = rotate(turn, v3(right, up, out));
       const { model, size } = LOOKS[kind];
       const stir = 0.006 * Math.min(6, w.speed) * Math.sin(time * (1.6 + i * 0.3) + i * 2);
       const q = qMul(turn, qMul(qAxis(v3(1, 0, 0), stir - lean), qAxis(v3(0, 0, 1), tip)));

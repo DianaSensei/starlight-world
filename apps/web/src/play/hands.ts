@@ -166,6 +166,7 @@ export class Hands {
     this.mark = null;
     this.rope = null;
     this.knot = null;
+    this.view.kites.aim = undefined;
     this.wiring.rest();
     if (!you || you.seated) {
       this.winding = false;
@@ -674,6 +675,7 @@ export class Hands {
   private say({ tip, cmd }: Say): void {
     this.tip = tip;
     this.cmd = cmd;
+    if (cmd?.c === 'kite') this.view.kites.aim = cmd.kind;
   }
 
   // ------------------------------------------------------------- actions
