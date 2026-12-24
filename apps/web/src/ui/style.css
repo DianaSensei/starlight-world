@@ -125,7 +125,32 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .air.ahead .rose i::before { background: #ff8b7a; }
 .alarm { background: rgb(107 37 64 / .92); border-radius: 99px; padding: 4px 16px; font-weight: 600; font-size: 14px; }
 .gauge .menu-keys { position: static; transform: none; }
-.driving .bar, .driving > .menu-keys { display: none; }
+.driving .bar, .driving > .menu-keys, .pulling .bar, .pulling > .menu-keys { display: none; }
+
+.tugbox { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(540px, 60vw); display: grid; grid-template: 'p p p' 'l . r' 'rail rail rail' 'word beat wind' / 1fr 200px 1fr; align-items: center; gap: 7px 0; background: var(--glass); border-radius: 24px; padding: 9px 20px 12px; animation: rise .25s ease-out; }
+.tugbox p { grid-area: p; font-size: 13.5px; font-weight: 600; color: #ffe2a0; text-align: center; text-wrap: balance; }
+.tugbox p:empty { display: none; }
+.tugbox .l { grid-area: l; font-size: 14px; white-space: nowrap; }
+.tugbox .r { grid-area: r; justify-self: end; font-size: 14px; white-space: nowrap; }
+.tugbox .rail { grid-area: rail; position: relative; height: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.tugbox .half { background: rgb(255 255 255 / .2); transition: background .12s; }
+.tugbox .half:first-child { border-radius: 999px 0 0 999px; }
+.tugbox .half:nth-child(2) { border-radius: 0 999px 999px 0; }
+.tugbox .half.me { background: rgb(255 194 51 / .5); }
+.tugbox .half.weak { background: var(--red); }
+.tugbox .flag { position: absolute; top: -6px; width: 12px; height: 24px; margin-left: -6px; border-radius: 4px; background: #e2323f; box-shadow: 0 0 0 2.5px #fff; }
+.tugbox .word { grid-area: word; justify-self: end; font-size: 21px; line-height: 1.1; white-space: nowrap; }
+.tugbox .word.good { color: var(--jade); }
+.tugbox .beat { grid-area: beat; position: relative; height: 46px; display: grid; place-items: center; }
+.tugbox .beat kbd { min-width: 62px; line-height: 30px; font-size: 15px; border-radius: 9px; transition: background .08s, scale .08s; }
+.tugbox .beat.now kbd { background: var(--lamp); scale: 1.12; }
+.tugbox .beat.free kbd { box-shadow: 0 2px 0 #9aa0d8, 0 0 0 3px rgb(63 220 198 / .8); }
+.tugbox .ring { position: absolute; left: 50%; top: 50%; }
+.tugbox .ring::before, .tugbox .ring::after { content: ''; box-sizing: border-box; position: absolute; top: -20px; width: 13px; height: 40px; border: 4px solid var(--lamp); }
+.tugbox .ring::before { right: 36px; border-right: 0; border-radius: 13px 0 0 13px; transform: translateX(calc(-1 * var(--d, 0px))); }
+.tugbox .ring::after { left: 36px; border-left: 0; border-radius: 0 13px 13px 0; transform: translateX(var(--d, 0px)); }
+.tugbox .wind { grid-area: wind; display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; }
+.tugbox .wind .meter { width: 104px; }
 .check { position: absolute; left: 18px; bottom: 18px; width: 268px; background: var(--glass); border-radius: var(--r); padding: 9px 13px 11px; display: grid; gap: 3px; font-size: 13.5px; animation: rise .22s ease-out; }
 .check .line { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 1px; }
 .check > :not(.line) { padding-left: 15px; position: relative; text-wrap: pretty; }
@@ -140,7 +165,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .meter i.low { background: var(--red); }
 
 /** One column from the top: big news first, small news right under it, however tall the first one is. At the foot of an open panel. */
-.says { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(600px, 46vw); }
+.says { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(600px, 46vw); }
 .says > * { max-width: 100%; }
 .says:has(.banner) { top: 8%; }
 .hud:has(.race:not([hidden])) .says { top: 132px; }
@@ -440,6 +465,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .ending h2 { font-size: 46px; color: var(--lamp); }
 .stats { display: flex; gap: 34px; justify-content: center; }
 .stats b { display: block; font-size: 36px; line-height: 1; }
+/* Below the clock and the purse, until there is room between them and the orders. */
+@media (min-width: 1620px) { .says { top: 18px; } }
 @media (max-width: 900px) {
   .parts, .split { grid-template-columns: 1fr; overflow: auto; }
   .menu-keys { display: none; }
@@ -472,6 +499,9 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 #ui .acts .jump:first-child:not(:last-child) { width: 60px; height: 60px; font-size: 14px; align-self: end; }
 #ui .acts .jump { width: 78px; height: 78px; border-radius: 50%; justify-content: center; font-size: 16px; }
 #ui .acts .main { background: var(--lamp); color: var(--deep); font-weight: 700; min-height: 52px; font-size: 17px; order: -1; }
+#ui .one .acts .jump { width: 104px; height: 104px; font-size: 20px; font-weight: 700; background: var(--lamp); color: var(--deep); }
+#ui .one .acts .jump:active { background: #ffe08a; }
+#ui .one .acts .main { background: rgb(20 23 56 / .8); color: var(--text); font-weight: 500; font-size: 14px; min-height: 40px; }
 .touch .menu-keys, .touch .tip .keys { display: none; }
 /* The buttons are below on the right, so words go above. */
 .touch .tip { transform: translateY(-100%); }
@@ -491,6 +521,19 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .pill > .soft, .touch .dial, .touch .skies > :not(.signs) { display: none; }
 .touch .gauge { bottom: max(8px, env(safe-area-inset-bottom)); gap: 5px; }
 .touch .breath { bottom: 66px; }
+/* The big button is the key, so the word stands between the brackets instead of it. */
+.touch .tugbox { bottom: max(6px, env(safe-area-inset-bottom)); width: min(400px, 48vw); grid-template: 'p p p' 'l beat r' 'rail rail rail' 'wind wind wind' / 1fr 176px 1fr; gap: 3px 0; padding: 4px 14px 8px; border-radius: 18px; }
+.touch .tugbox p { font-size: 12px; }
+.touch .tugbox .l, .touch .tugbox .r { font-size: 12.5px; white-space: normal; line-height: 1.15; text-wrap: balance; }
+.touch .tugbox .r { text-align: right; }
+.touch .tugbox .beat { height: 34px; }
+.touch .tugbox .beat kbd { display: none; }
+.touch .tugbox .word { grid-area: beat; justify-self: center; font-size: 17px; }
+.touch .tugbox .ring::before, .touch .tugbox .ring::after { top: -16px; height: 32px; }
+.touch .tugbox .ring::before { right: 58px; }
+.touch .tugbox .ring::after { left: 58px; }
+.touch .tugbox .wind span { display: none; }
+.touch .tugbox .wind .meter { width: 100%; height: 5px; }
 .touch .breath p { font-size: 12.5px; padding: 3px 12px 4px; }
 .touch .plans { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 9px; }
 .touch .plan .shot { aspect-ratio: 288 / 118; }

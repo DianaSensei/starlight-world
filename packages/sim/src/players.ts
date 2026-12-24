@@ -12,6 +12,7 @@ import { haulShare, type Haul } from './haul';
 import { arrive, dropRope, hangs, pullOff, TAUT } from './rope';
 import { GROUPS, type Controls } from './machine';
 import { sidestep } from './sidestep';
+import { onTug } from './tug';
 import type { World } from './world';
 
 export interface PlayerInput {
@@ -158,6 +159,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     return;
   }
   if (stepHeld(w, p, dt)) return;
+  if (onTug(w, p, dt)) return;
   if (stepRide(w, p, dt)) return;
   if (stepDive(w, p, dt)) return;
   const at = b.translation();

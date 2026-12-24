@@ -99,6 +99,8 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   emote: { e: whole(0, 7) },
   photo: { of: snaps },
   beat: { rim: bool, t: near(1e9), ear: optional(id) },
+  tug: {},
+  heave: { t: near(1e9) },
   hat: { hat: word },
   sandbox: { on: bool },
   law: { own: bool },

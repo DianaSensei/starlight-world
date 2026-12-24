@@ -157,6 +157,48 @@ def t_whack(s):
 
 
 @fair
+def t_tugice(s):
+    """Snow trodden to ice where the rope lies: a sheet 14 m along X with a low bank of snow round it, and the marks of feet."""
+    rnd = random.Random(11)
+    n = 56
+    edge = []
+    for i in range(n):
+        a = i / n * TAU
+        # Between an oval and a box, with a ragged outline.
+        c, d = math.cos(a), math.sin(a)
+        k = (abs(c) ** 3.4 + abs(d) ** 3.4) ** (-1 / 3.4)
+        r = 1 + .05 * math.sin(a * 5 + .7) + .035 * math.sin(a * 11 + 2) + rnd.uniform(-.02, .02)
+        edge.append(Vector((c * k * 7.1 * r, .012, d * k * 1.45 * r)))
+    rings = [[Vector((p.x * (1 - (1 - k) * .8), .012 + .005 * (1 - k), p.z * k)) for p in edge] for k in (1, .9, .62, .3, .02)]
+    up = lambda p: Vector((0, 1, 0))
+    for o, r in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            s._cards([([r[i], r[j], o[j], o[i]], 'ice')], up)
+    for f in s.bm.faces:
+        f.normal_update()
+        if f.normal.y < 0:
+            f.normal_flip()
+    # Scratches of soles that slid along the rope.
+    for i in range(70):
+        x, z, l, w = rnd.uniform(-6.2, 6.2), rnd.gauss(0, .5), rnd.uniform(.25, .9), rnd.uniform(.008, .022)
+        t = rnd.gauss(0, .12)
+        a, o = Vector((math.cos(t), 0, math.sin(t))) * l / 2, Vector((-math.sin(t), 0, math.cos(t))) * w
+        m = Vector((x, .0205, max(-1.1, min(1.1, z))))
+        s._cards([([m - a, m + o, m + a, m - o], 'snow')], up)
+    s.bm.faces.ensure_lookup_table()
+    for f in s.bm.faces:
+        f.normal_update()
+        if f.normal.y < 0:
+            f.normal_flip()
+    s.fine = .85
+    for i in range(n):
+        at = edge[i].lerp(edge[(i + 1) % n], rnd.uniform(.1, .6))
+        s.ball((at.x * 1.008, -.01, at.z * 1.03), rnd.uniform(.12, .2), 'snow', (3.2, rnd.uniform(.35, .6), 1.15), 12, (0, rnd.uniform(-.3, .3) + (math.pi / 2 if abs(at.x) > 6.4 else 0), 0))
+    s.fine = 1
+
+
+@fair
 def t_tugcloth(s):
     """The red cloth knotted round the middle of the rope, which runs along X through the origin. Its two ends hang down."""
     for x, r in ((-.06, .046), (0, .056), (.062, .048)):

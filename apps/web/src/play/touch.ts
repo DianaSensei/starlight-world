@@ -119,6 +119,8 @@ export class Touch {
     // Nor does the button under an aiming thumb change its name.
     if (this.eye && this.down.has(this.eye.id)) return;
     this.actKey = key;
+    // With a single thing to do its button is the one that stands out.
+    this.root.classList.toggle('one', !big[0]);
     // A button that goes away can no longer be let go of.
     for (const end of this.down.values()) end();
     this.down.clear();
@@ -126,6 +128,6 @@ export class Touch {
       this.keys.press(code);
       return () => this.keys.down.delete(code);
     }, '.jump');
-    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', hold(big[0], 'KeyC'), hold(big[1], 'Space')));
+    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', big[0] ? hold(big[0], 'KeyC') : null, hold(big[1], 'Space')));
   }
 }

@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BREATH, calendarDay, dress, DT, earBits, enrol, Game, idleInput, KEEPER, pulls, raiseLookout, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
+import { BREATH, calendarDay, dress, DT, earBits, enrol, Game, idleInput, KEEPER, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type RopeRow, type ServerMsg, type Snap } from './protocol';
 
 export interface Peer {
@@ -67,6 +67,7 @@ export class Host {
     send(this.itemsMsg());
     send({ t: 'ropes', ropes: [...this.game.world.ropes.values()].map(ropeRow), gone: [] });
     send({ t: 'town', town: this.game.state() });
+    if (this.game.world.tug) send(this.tugMsg());
     send(this.snap(true));
     this.who();
     return peer;
@@ -216,6 +217,7 @@ export class Host {
   }
 
   private known = '';
+  private tugAt = 0;
   /** Sends what changed: constructs, goods, town, sounds and notes. */
   sync(): void {
     const { game } = this;
@@ -235,6 +237,10 @@ export class Host {
       this.cast({ t: 'ev', events: w.events });
       w.events = [];
     }
+    if (w.tugAt !== this.tugAt) {
+      this.tugAt = w.tugAt;
+      this.cast(this.tugMsg());
+    }
     if (game.changed) {
       game.changed = false;
       this.cast({ t: 'town', town: game.state() });
@@ -246,6 +252,10 @@ export class Host {
     }
   }
 
+  private tugMsg(): ServerMsg {
+    const { tug } = this.game.world;
+    return { t: 'tug', tug: tug ? tugState(tug) : null };
+  }
   private itemsMsg(): ServerMsg {
     return { t: 'items', items: [...this.game.world.items.values()].map((i) => ({ id: i.id, kind: i.kind, order: i.order, load: i.load })) };
   }
@@ -284,7 +294,7 @@ export class Host {
       }
     }
     return {
-      t: 'snap', time: r4(w.time), bodies, gauges,
+      t: 'snap', time: r4(w.time), bodies, gauges, tug: w.tug && r3(w.tug.x),
       items: [...w.items.values()].map((i) => {
         const p = w.itemPos(i.id);
         const q = w.itemRot(i.id);

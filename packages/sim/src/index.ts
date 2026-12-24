@@ -55,6 +55,7 @@ export * from './residents';
 export * from './drum';
 export * from './fair';
 export * from './sap';
+export * from './tug';
 export * from './dragon';
 export * from './bonds';
 export * from './orders';
