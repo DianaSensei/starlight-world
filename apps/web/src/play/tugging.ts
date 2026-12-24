@@ -21,7 +21,7 @@ export function tugging(m: Mirror, at: Vec, dir: Vec): (Say & { at: Vec }) | nul
   const p = fairAt(clamp(a, -HALF, HALF), TUG_B);
   const mark = v3(p.x, FAIR.h + 0.2, p.z);
   if (myPlace(m) >= 0) return { tip: { title: 'Kéo co', lines: [], keys: [['E', 'Thả dây']] }, cmd: { c: 'tug' }, at: mark };
-  if (!nearTug(at, 2)) return null;
+  if (!nearTug(at, 2.8)) return null;
   // Standing over it is enough; from further away one has to look that way.
   const [dx, dz] = [p.x - at.x, p.z - at.z];
   if (Math.abs(b - TUG_B) > 0.8 && dir.x * dx + dir.z * dz < 0.5 * Math.hypot(dx, dz) * Math.hypot(dir.x, dir.z)) return null;

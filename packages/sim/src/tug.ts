@@ -145,7 +145,7 @@ export function tugAt(t: TugState, time: number, x: number, v: number): { x: num
 }
 
 /** Is this near enough to the rope to take hold of it? */
-export function nearTug(p: Vec, m = 2.6): boolean {
+export function nearTug(p: Vec, m = 3.4): boolean {
   const { a, b } = fairOn(p.x, p.z);
   return Math.abs(b - TUG_B) < m && Math.abs(a) < NEAR + APART * SIDE + m && Math.abs(p.y - FAIR.h) < 2.5;
 }

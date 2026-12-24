@@ -1,7 +1,7 @@
 import { FAIR, fairAt, qAxis, qMul, qYaw, smoothstep, v3, type Vec } from '@starlight/sim';
 import { aim } from './aim';
 import type { Batches } from './batches';
-import { drawBean, room } from './beans';
+import { drawBean, room, type BeanPose } from './beans';
 import type { Fx } from './fx';
 
 /** The rope lies along the ground here, m across it. */
@@ -99,6 +99,11 @@ export class TugView {
     const c = at(t.x, high(t.x));
     b.get('t_tugcloth').add(c, qMul(qYaw(FAIR.yaw), qAxis(X, 0.12 * Math.sin(time * 1.7) + 0.5 * this.shake * Math.sin(time * 19))), 1, 1, 1, 0);
   }
+}
+/** How a bean that has hold of the rope stands. */
+export function holds(t: Tug | null, id: number): BeanPose['tug'] {
+  const p = t?.places.find((x) => x.who === id);
+  return p && { lean: p.lean, heave: p.heave, side: sideOf(p), up: HELD };
 }
 /** On which side of a bean the rope is, seen the way it looks. */
 export function sideOf(p: Hauler): number {
