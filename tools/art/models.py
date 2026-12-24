@@ -1231,20 +1231,44 @@ def palm(s, h, fronds, leaflets, lean=.018, l=1.75, seed=3, w=.055, far=False):
     rnd = random.Random(seed)
     n = round(h / .2)
     at = lambda i: (lean * (i * .2 / .5) ** 2, .02 + i * .2, 0)  # noqa: E731
-    # Every ring is the scar of a fallen leaf, a little wider on top.
-    for i in range(n):
-        r = .135 - .045 * i / n + (.035, .012)[i] if i < 2 else .135 - .045 * i / n
-        x, y, z = at(i + .5)
-        s.cyl((x, y, z), r * .9, .22, 'wood' if i % 2 else 'wood2', 'y', 6 if far else 11, 0 if far else .012, r * 1.08, (0, 0, -lean * i * .32))
+    # Every ring is the scar of a fallen leaf, a little wider on top and not quite level.
+    if far:
+        for i in range(n):
+            r = .135 - .045 * i / n + (.035, .012)[i] if i < 2 else .135 - .045 * i / n
+            s.cyl(at(i + .5), r * .9, .22, 'wood' if i % 2 else 'wood2', 'y', 6, 0, r * 1.08, (0, 0, -lean * i * .32))
+    else:
+        s.limb([(-.0, -.08, 0), *[at(i) for i in range(0, n + 1, 3)], at(n)], .118, .082, 'wood2', 11, 3, .02)
+        m = round(n * 1.7)
+        for i in range(m):
+            t = i / m * n
+            r = .128 - .042 * i / m
+            x, y, _ = at(t)
+            a = rnd.uniform(0, 6)
+            s.lathe((x, y, 0), [(r * .9, -.05), (r * 1.1, .025), (r * 1.02, .045), (r * .86, .05)], ('wood', 'cane', 'wood')[i % 3], 11, .03, (.12 * math.sin(a), a, .12 * math.cos(a) - lean * t * .32))
+        # Roots that grip the sand.
+        for i in range(9):
+            a = i / 9 * math.tau + rnd.uniform(-.2, .2)
+            c, d = math.cos(a), math.sin(a)
+            s.limb([(c * .09, .14, d * .09), (c * .17, .05, d * .17), (c * rnd.uniform(.24, .34), -.03, d * .28)], .034, .014, 'wood2', 5, 2, .1)
     x, y, _ = at(n)
     s.ball((x, y - .02, 0), .15, 'green', (1, 1.3, 1), 10)
+    if not far:
+        # Brown web and the stumps of old stalks under the crown.
+        for i in range(12):
+            a = i * 2.4
+            c, d = math.cos(a), math.sin(a)
+            s.limb([(x + c * .08, y - .16 - .02 * (i % 3), d * .08), (x + c * .17, y - .02, d * .17), (x + c * .24, y + .06 + .03 * (i % 2), d * .24)], .034, .014, ('wood', 'thatch', 'green')[i % 3], 5, 2, 0)
     for i in range(fronds):
         # Young leaves stand in the middle, old ones hang.
         old = (i * .618) % 1
         s.plume((x, y + .1, 0), i / fronds * math.tau + rnd.uniform(-.12, .12), l * rnd.uniform(.88, 1.08), 1.0 - 1.0 * old, .95 + .2 * old, 'leaf' if i % 2 else 'leafdeep', 'leaf2', leaflets, w, .36, rnd)
-    for i in range(4):
+    for i in range(4 if far else 7):
         a = i * 1.7
-        s.ball((x + math.cos(a) * .15, y - .1 - (i % 2) * .06, math.sin(a) * .15), .115, 'green' if i == 1 else 'wood2', (1, 1.12, 1), 10)
+        q = (x + math.cos(a) * .17, y - .12 - (i % 3) * .07, math.sin(a) * .17)
+        s.ball(q, .112, ('leaf2', 'green', 'mango')[i % 3] if not far else 'green' if i == 1 else 'wood2', (.94, 1.16, .94), 10)
+        if not far:
+            s.ball((q[0], q[1] + .115, q[2]), .045, 'cane', (1, .5, 1), 7)
+            s.limb([(x, y + .02, 0), (x + math.cos(a) * .1, y + .03, math.sin(a) * .1), (q[0], q[1] + .11, q[2])], .012, .01, 'cane', 5, 2, 0)
 
 
 @model
@@ -1377,11 +1401,3 @@ def b_kite(s):
         a = i / n * math.tau
         s.cyl((math.cos(a) * .632, .45, math.sin(a) * .632), .011, .1, 'red', seg=8, bevel=.003)
         s.ball((math.cos(a) * .632, .392, math.sin(a) * .632), .02, 'red', (1, 1.5, 1), 8)
-
-
-@model
-def fx_flame(s):
-    s.lathe((0, -.02, 0), [(0, -.17), (.07, -.15), (.125, -.07), (.13, .02), (.09, .12), (.045, .21), (.012, .29), (0, .31)], 'spark', 20)
-    s.torus((0, -.02, 0), .235, .012, 'brass', 'x', 30, 6)
-    s.torus((0, -.02, 0), .225, .012, 'brass', 'z', 30, 6)
-    s.torus((0, -.2, 0), .07, .016, 'wood2', 'y', 18, 6)

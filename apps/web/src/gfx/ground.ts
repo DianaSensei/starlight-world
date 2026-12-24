@@ -134,7 +134,11 @@ road*=sst(2.4,2.9,w.y)*sst(.6,.78,up);
 gT=road;
 // Flagstones; along the edges some are missing.
 if(road>.004){float side=g.y<16.&&g.y>-62.?rx:99.;side=min(side,g.x>-56.&&g.x<-8.?abs(g.y-40.):99.);
-vec4 s=slabs(g*.92+vec2(.3,.17));float keep=step(side+.5*s.y,2.02);${lay('grass', 'road*(1.-keep*.8)*.7', 'tnR', 0.5)}
+vec4 s=slabs(g*.92+vec2(.3,.17));float keep=step(side+.5*s.y,2.02);
+// Grass and earth creep over the outer stones, from the rim of each one inwards.
+float verge=sst(.95,1.7,side+(nb.g-.5)*.9);keep*=1.-verge*(1.-.92*sst(.0,.2,s.x+(n3-.5)*.16));
+${lay('grass', 'road*(1.-keep*.8)*.7', 'tnR', 0.5)}
+float bald=road*(1.-keep)*sst(.42,.66,nb.r*.6+n3*.4)*.85;if(bald>.01){${lay('dirt', 'bald', 'vec3(.62,.60,.50)', 0.6)}}
 pave(s,road*keep,g,gx,gy,mix(vec3(.60,.52,.41),vec3(.50,.43,.35),n1),mix(vec3(.13,.19,.06),vec3(.19,.17,.11),n3),.024,0.);}
 }
 if(mk>.004){vec2 d=g-vec2(14.,38.);vec4 s=rings(d);float k=floor(length(d)/1.15);// Honey, grey and sand by turns, darker where many feet go.

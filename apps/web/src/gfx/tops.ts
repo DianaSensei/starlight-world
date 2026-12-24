@@ -17,7 +17,9 @@ vec4 h=vec4(texelFetch(topMap,p,0).r,texelFetch(topMap,p+ivec2(1,0),0).r,texelFe
 vec4 o=1.-smoothstep(vec4(.42),vec4(.85),h-w.y);return mix(mix(o.x,o.y,f.x),mix(o.z,o.w,f.x),f.y);}
 /** Soft things that face the eye thin out over r metres above the ground instead of being cut off by it. */
 float airSoft(vec3 w,float r){vec2 q=(w.xz-vec2(${MAP.x0.toFixed(1)},${MAP.z0.toFixed(1)}))*${FINE.toFixed(1)}-.5;vec2 i=floor(q);vec2 f=q-i;ivec2 p=ivec2(i);if(p.x<0||p.y<0||p.x>${W - 2}||p.y>${D - 2})return smoothstep(0.,r,w.y);
-float h=w.y-mix(mix(texelFetch(topMap,p,0).r,texelFetch(topMap,p+ivec2(1,0),0).r,f.x),mix(texelFetch(topMap,p+ivec2(0,1),0).r,texelFetch(topMap,p+ivec2(1,1),0).r,f.x),f.y);return h<-.8?1.:smoothstep(0.,r,h);}`;
+vec4 h=w.y-vec4(texelFetch(topMap,p,0).r,texelFetch(topMap,p+ivec2(1,0),0).r,texelFetch(topMap,p+ivec2(0,1),0).r,texelFetch(topMap,p+ivec2(1,1),0).r);
+// Cell by cell: halfway between a roof and the ground beside it there is nothing to be cut off by.
+vec4 o=max(smoothstep(0.,r,h),1.-smoothstep(-1.3,-.3,h));return mix(mix(o.x,o.y,f.x),mix(o.z,o.w,f.x),f.y);}`;
 
 interface Rect {
   x0: number;

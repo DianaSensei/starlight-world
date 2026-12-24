@@ -3,7 +3,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { byRack, coldness, CRAGS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, roadX, SKY, Terrain, v3, type Quat, type Vec } from '@starlight/sim';
+import { BUILDINGS, byRack, coldness, CRAGS, DEPOTS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, roadX, SKY, Terrain, v3, type Quat, type Vec, ZONES } from '@starlight/sim';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
 import { slopes } from './slopes';
@@ -115,11 +115,15 @@ function yardLawn(x: number, z: number): boolean {
   return r > 9.1 && r < 17.2 && Math.min(dx, dz) > 2;
 }
 
-/** Open meadow: not a pad, a road or a building. */
-export const isFree = (avoid: (x: number, z: number) => boolean) => (x: number, z: number, m = 0): boolean =>
+const TAKEN = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS), ...Object.values(ZONES).map((z) => ({ ...z, r: z.r + 0.4 }))];
+/** On or right beside a building, a store or a court. */
+export const taken = (x: number, z: number, m = 0): boolean => TAKEN.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + m);
+
+/** Open meadow: not a pad, a road or a building. `verge`: how much closer to the road it may come, m. */
+export const isFree = (avoid: (x: number, z: number) => boolean, verge = 0) => (x: number, z: number, m = 0): boolean =>
   (PADS.every((p) => Math.hypot(x - p.x, z - p.z) > p.r - (p.id === 'market' ? 0 : 2) + m) || (m === 0 && yardLawn(x, z))) &&
-  !(Math.abs(x - roadX(z)) < 2.8 + m && z > -62 && z < 15) &&
-  !(Math.abs(z - 40) < 2.6 + m && x > -56 && x < -8) &&
+  !(Math.abs(x - roadX(z)) < 2.8 - verge + m && z > -62 && z < 15) &&
+  !(Math.abs(z - 40) < 2.6 - verge + m && x > -56 && x < -8) &&
   !onCove(x, z, m) &&
   !inFair(x, z, m + 0.2) &&
   !byRack(x, z, m) &&
