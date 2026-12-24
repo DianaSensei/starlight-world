@@ -2,7 +2,7 @@ import type { Cargo, KiteKind } from './cargo';
 import { guarded } from './deeds';
 import { fairOf } from './fair';
 import type { Game } from './game';
-import { airPast, chimes, KITES, lineOf, noteOf, SINGS, type Kite } from './kite';
+import { windOn, chimes, KITES, lineOf, noteOf, SINGS, type Kite } from './kite';
 import { clamp, dist, len, v3, type Vec } from './math';
 import type { Player } from './players';
 import { bound, farEnd, gripAt, holdRope, LINE_MAX, TAUT, type Rope } from './rope';
@@ -39,7 +39,7 @@ const SOON = 40;
 const TOWS = 15;
 const HOP = 1.7;
 /** Two flutes are heard together within this, m, and have to sound together for so long, s. */
-const TOGETHER = 90;
+export const TOGETHER = 90;
 const SOUNDS = 2.5;
 /** On summer evenings the first kites that stay up high are worth so much, Xu. */
 const PRIZE = 20;
@@ -201,6 +201,13 @@ function letFly(w: World, k: Kite, r: Rope): void {
   w.ropesAt++;
 }
 
+/** The wind has it now, until it comes down somewhere. */
+function tore(g: Game, k: Kite): void {
+  k.rope = 0;
+  k.hand = undefined;
+  if (k.last && g.world.players.has(k.last)) g.note(k.last, 'bad', 'Đứt dây diều!', 'Diều trôi theo gió rồi rơi xuống đâu đó. Chạy theo nhặt lại được.');
+}
+
 interface Evening {
   day: number;
   won: number[];
@@ -229,6 +236,7 @@ function feats(g: Game, k: Kite, r: Rope, dt: number): void {
   if (!from) return;
   const rise = k.up ? w.itemPos(k.id).y - from.y : 0;
   const p = w.players.get(r.hands.keys().next().value ?? 0);
+  k.last = p?.id ?? k.last;
   k.high = rise > KITE_HIGH && p ? k.high + dt : 0;
   if (p && k.high >= HOLDS && k.high - dt < HOLDS) stands(g, k, p);
   if (p && rise > k.top) k.top = rise;
@@ -252,7 +260,7 @@ function chord(g: Game, dt: number): void {
   const all = [...w.kites.values()].flatMap((k) => {
     const r = lineOf(w, k.id);
     const p = w.itemPos(k.id);
-    return r && k.kind === 'kite_sao' && k.up && len(airPast(w, p, w.itemBody(k.id)!.linvel())) > SINGS ? [{ p, n: noteOf(r.len) }] : [];
+    return r && k.kind === 'kite_sao' && k.up && len(windOn(w, p, w.itemBody(k.id)!.linvel())) > SINGS ? [{ p, n: noteOf(r.len) }] : [];
   });
   const on = all.some((x, i) => all.slice(0, i).some((y) => chimes(x.n, y.n) && dist(x.p, y.p) < TOGETHER));
   const t = on ? (singing.get(g) ?? 0) + dt : 0;
@@ -277,6 +285,7 @@ export function stepKiting(g: Game, dt: number): void {
     if (k.by) freed(w, k, it);
     k.by = 0;
     let r = lineOf(w, k.id);
+    if (!r && k.rope) tore(g, k);
     if (r) letFly(w, k, r);
     r = lineOf(w, k.id);
     if (r) feats(g, k, r, dt);

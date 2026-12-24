@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { addScaled, BUILDINGS, clamp, cross, dist, norm, sub, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, BUILDINGS, clamp, cross, dist, norm, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -36,6 +36,9 @@ function leaves(nodes: readonly ResourceNode[], from: Vec, dir: Vec, max: number
 const TIGHT = 1.8;
 const SHUT = 0.9;
 
+const lerpV = (a: Vec, b: Vec, t: number): Vec => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+/** It takes the lens so long up to a kite, s. */
+const RISES = 0.8;
 /** The lens moves in behind a cloth that is being tied so fast, m/s. */
 const GOES_IN = 15;
 
@@ -185,7 +188,24 @@ export class Eye {
     this.base += (fov - this.base) * Math.min(1, dt * 4);
     this.cam.fov = 2 * Math.atan(Math.tan(this.base / 2) / this.near1);
   }
+  /** Somewhere in the sky to look from for a while, how far the lens has gone there, 0..1, and the place itself. */
+  private aloft = 0;
+  private there: { from: Vec; to: Vec } | null = null;
+  /** After everything else in a frame: takes the lens to a place that something else has the view from, and back when that is no longer wanted. */
+  borrow(place: { from: Vec; to: Vec } | null, dt: number): void {
+    this.there = place ?? this.there;
+    this.aloft = clamp(this.aloft + (place ? dt : -dt) / RISES, 0, 1);
+    if (!this.there || !this.aloft) return void (this.there = null);
+    const { from, to } = this.there;
+    const u = smoothstep(0, 1, this.aloft);
+    const { pos } = this;
+    Object.assign(pos, lerpV(pos, from, u));
+    const d = norm(sub(to, pos));
+    const at = lerpV(this.dir, d, u);
+    this.cam.position.set(pos.x, pos.y, pos.z);
+    this.cam.setTarget(new Vector3(pos.x + at.x, pos.y + at.y, pos.z + at.z));
+  }
   get inside(): boolean {
-    return this.dist < 0.75;
+    return this.dist < 0.75 && !this.aloft;
   }
 }

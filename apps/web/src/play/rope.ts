@@ -40,7 +40,7 @@ const m1 = (v: number): string => v.toLocaleString('vi-VN', { maximumFractionDig
 const small = (s: string): string => s[0].toLowerCase() + s.slice(1);
 
 /** What the reticle is on, as something to tie a rope to; a word when that will not do. */
-function postAt(m: Mirror, hit: Hit | null): Post | string | null {
+export function postAt(m: Mirror, hit: Hit | null): Post | string | null {
   if (!hit) return null;
   switch (hit.t) {
     case 'part': {
@@ -125,7 +125,7 @@ const round = (you: PlayerView): Command => ({ c: 'tie', to: { k: 'bean', id: yo
 export const hanging = (p: PlayerView): boolean => p.rope > 0 && !p.grounded && !p.swim && !p.held && !p.seated;
 
 /** Friend with free hands that the end of a rope would fly to: near the reticle is enough, and an edge in between does not matter. */
-function catcher(m: Mirror, you: PlayerView, eye: { pos: Vec; dir: Vec }): PlayerView | undefined {
+export function catcher(m: Mirror, you: PlayerView, eye: { pos: Vec; dir: Vec }): PlayerView | undefined {
   let best: PlayerView | undefined;
   let low = 0.24;
   for (const p of m.players.values()) {

@@ -40,6 +40,8 @@ export interface Kite {
   by: number;
   of: number;
   idle: number;
+  /** Whose hands were on the line last. */
+  last?: number;
   /** For how long it has been high up, s, and how high it was at most, m above the hands. */
   high: number;
   top: number;
@@ -86,7 +88,7 @@ export function rig(b: RAPIER.RigidBody, kind: KiteKind): void {
   b.setGravityScale(kg / (kg + air), false);
 }
 /** The wind that a thing feels at a place when it moves like that. */
-export function airPast(w: Pick<World, 'time' | 'sky'>, p: Vec, v: Vec): Vec {
+export function windOn(w: Pick<World, 'time' | 'sky'>, p: Vec, v: Vec): Vec {
   const by = wind(p.x, p.y, p.z, w.time, w.sky);
   return v3(by.x - v.x, -v.y, by.z - v.z);
 }
@@ -116,7 +118,7 @@ export function stepKites(w: World, dt: number): void {
     k.up = k.still < RESTS;
     if (!dry || (!k.up && !r?.pull)) continue;
     const d = KITES[k.kind];
-    const air = airPast(w, at, v);
+    const air = windOn(w, at, v);
     const m = b.mass();
     // A light thing goes along with the air within a few steps. In one it must not get faster than that.
     const most = Math.max(1, (1.2 * d.area * len(air) * dt) / m);

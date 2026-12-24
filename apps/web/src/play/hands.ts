@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isMachine, isWheel, keel, lack, layCells, len, localRot, MATS, nearestDir, partDef, priceOf, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, 
+  freeHold, grip, dist, isKite, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isMachine, isWheel, keel, lack, layCells, len, localRot, MATS, nearestDir, partDef, priceOf, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, 
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -18,6 +18,7 @@ import { markOf, Reach } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
 import { myCloth, potting } from './pots';
+import { bearing, kiteWork, kiting } from './kiting';
 import { myPlace, tugging } from './tugging';
 import { brushing, feeding } from './treat';
 import { Wiring } from './wiring';
@@ -41,6 +42,8 @@ export interface Tip {
   short?: Bag;
   /** Hangs on a whole block instead of a point, so it keeps further away. */
   block?: boolean;
+  /** Only its keys count, and a box of their own has them. */
+  quiet?: boolean;
 }
 /** Parts whose direction matters enough to draw an arrow. */
 const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot', 'sail']);
@@ -178,7 +181,7 @@ export class Hands {
     const line = m.ropes.get(you.rope);
     if (line || tool.t === 'rope') {
       if (!line?.b) this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: BUILD_REACH + 0.6, items: true, pets: true, things: true, beans: true, water: true });
-      return this.show(ropeWork(m, you, line, this.hit, eye));
+      return this.show(line?.line ? kiteWork(m, you, line, this.hit, eye) : ropeWork(m, you, line, this.hit, eye));
     }
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
     const how = { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined };
@@ -203,7 +206,9 @@ export class Hands {
       // Friends walk up to the rope side by side: only whoever is right under the reticle is meant instead of it.
       const tug = you.carry || you.lifting || you.held || (on !== 'ground' && !folk) ? null : tugging(m, this.me, eye.dir, seen?.t === 'bean' || seen?.t === 'person' ? markOf(m, seen) : undefined);
       const meant = seen?.t === 'bean' || seen?.t === 'person';
-      const play = tug ?? (you.carry || you.lifting || you.held || meant || (on !== 'ground' && !folk) ? null : potting(m, this.me, eye));
+      const free = !you.carry && !you.lifting && !you.held;
+      const reel = seen?.t === 'item' || this.hit?.t === 'item' ? m.items.get(this.hit?.t === 'item' ? this.hit.id : 0)?.kind === 'spool' : false;
+      const play = tug ?? (free && !meant && (on === 'ground' || folk) ? potting(m, this.me, eye) : null) ?? (free && (on === 'ground' || folk || reel) ? kiting(m, this.me, eye, reel ? null : seen) : null);
       if (play) {
         this.mark = play.at;
         return this.say(play);
@@ -216,6 +221,7 @@ export class Hands {
       if (mine) return this.show(mine);
       if (!tip || you.lifting) return;
       if (you.carry) {
+        if (tip.quiet || this.mark) return;
         // The label hangs where the goods would stand, or on the box they would go into.
         const at = (this.land as Landing | null)?.at;
         const box = (this.cmd as Command | null)?.c === 'use' && this.hit;
@@ -620,6 +626,11 @@ export class Hands {
     view.machines.highlight = hit?.t === 'part' ? { c: hit.con.id, p: hit.part.id } : null;
     if (carry) {
       const it = m.items.get(carry);
+      if (it && isKite(it.kind)) {
+        const b = bearing(m, you, this.eye);
+        this.mark = b.at ?? null;
+        return this.say(b);
+      }
       const name = it?.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}` : it ? cargoDef(it.kind as CargoKind).name : 'Hàng';
       this.tip = { title: name, lines: [], keys: [['E', 'Đặt xuống'], THROW] };
       if (hit?.t === 'part' && hit.part.kind === 'icebox') {

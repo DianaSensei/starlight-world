@@ -27,6 +27,8 @@ import { Lens } from './lens';
 import { Keys, steer } from './keys';
 import { pointed } from './pointing';
 import { blindfold, callee, myCloth, strike } from './pots';
+import { aloft } from './kiting';
+import { kiteBy } from '../view/flying';
 import { NetLink, SoloLink, type Link } from './link';
 import { hanging } from './rope';
 import { placeAt } from './music';
@@ -95,7 +97,7 @@ export class App {
     this.keys.onLeft = () => this.leftClick();
     this.keys.onRight = () => {
       if (this.lens.on) return this.lens.flip();
-      this.hud.did('Chuột phải', this.hands.tip);
+      for (const k of ['Chuột phải', 'Giữ chuột phải']) this.hud.did(k, this.hands.tip);
       this.hands.clickRight();
     };
     this.keys.onMiddle = () => this.mode === 'play' && !this.panel && !this.lens.on && this.point();
@@ -480,6 +482,8 @@ export class App {
         h.setTool({ t: 'none' });
         return this.lens.open();
       case 'KeyV':
+        // Held down, it looks from the kite.
+        if (this.roped === 'line') return;
         this.emoteNo = this.time - this.emoteAt < 3 ? (this.emoteNo % 4) + 1 : 1;
         this.emoteAt = this.time;
         return this.cmd({ c: 'emote', e: this.emoteNo });
@@ -504,6 +508,7 @@ export class App {
     if (this.lens.on) return this.lens.shoot();
     if (myPlace(this.mirror) >= 0 || myCloth(this.mirror)) return this.heave();
     const me = this.mirror.players.get(this.mirror.you);
+    this.hud.did('Giữ chuột trái', this.hands.tip);
     if (me?.rope) return this.hands.tieTo();
     if (this.hands.building) {
       this.hud.did('Chuột trái', this.hands.tip);
@@ -517,8 +522,8 @@ export class App {
     const c = tugKey(this.mirror, performance.now() / 1000) ?? strike(this.mirror, this.eye.yaw);
     if (c) this.cmd(c);
   }
-  private get roped(): boolean {
-    return !!this.mirror.players.get(this.mirror.you)?.rope;
+  private get roped(): boolean | 'line' {
+    return kiteBy(this.mirror, this.mirror.you) ? 'line' : !!this.mirror.players.get(this.mirror.you)?.rope;
   }
   private early = 0;
   private use(): void {
@@ -614,6 +619,7 @@ export class App {
     if (this.mode === 'menu') eye.circle(this.terrain, me, this.time, this.menuBox ? this.menuBox.offsetLeft + this.menuBox.offsetWidth : 0);
     else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : meeting.extra ?? (eye.heed ? STEP_BACK : 0), ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
+    eye.borrow(playing && !looks && keys.held('KeyV') ? aloft(m) : null, dt);
     if (dt > 0 && gone < 2) {
       const k = Math.min(1, dt * 14);
       hands.own.x += ((me.x - was.x) / dt - hands.own.x) * k;
@@ -653,7 +659,7 @@ export class App {
     view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: looks ? null : this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time), this.coach);

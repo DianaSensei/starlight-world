@@ -125,6 +125,13 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .air.ahead .rose i::before { background: #ff8b7a; }
 .alarm { background: rgb(107 37 64 / .92); border-radius: 99px; padding: 4px 16px; font-weight: 600; font-size: 14px; }
 .gauge .menu-keys { position: static; transform: none; }
+/* A kite on its line: red begins where the line will tear before long. */
+.alarm.calm { background: var(--glass); }
+.alarm.fine { background: rgb(20 92 84 / .9); }
+.kitebox .speed { min-width: 96px; }
+.kitebox .pull { position: relative; height: 10px; }
+.kitebox .pull::after { content: ''; position: absolute; left: 86%; top: 0; bottom: 0; width: 2px; background: rgb(255 255 255 / .75); }
+.kitebox .pull i.mid { background: var(--lamp); }
 .driving .bar, .driving > .menu-keys, .pulling .bar, .pulling > .menu-keys { display: none; }
 
 /* Under the cloth there is nothing but words from all round, the sticks and the time. */

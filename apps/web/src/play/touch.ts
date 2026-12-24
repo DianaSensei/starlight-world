@@ -96,6 +96,10 @@ export class Touch {
       return () => (keys.left = false);
     }, cls)];
     if (key === 'Chuột phải') return [this.button(name, () => keys.onRight())];
+    if (key === 'Giữ chuột phải') return [this.button(name, () => {
+      keys.right = true;
+      return () => (keys.right = false);
+    }, cls)];
     const shift = key.startsWith('Shift ');
     const code = CODES[shift ? key.slice(6) : key] ?? '';
     return code ? [this.button(name, () => {
