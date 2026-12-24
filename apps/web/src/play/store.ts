@@ -61,6 +61,28 @@ export const loadGame = (): SaveData | null => {
 };
 export const saveGame = (s: SaveData): boolean => write(SAVE, s);
 export const clearGame = (): void => localStorage.removeItem(SAVE);
+/** So many saves that could not be played any more are kept. */
+const ASIDE = 5;
+/** Puts a save that cannot be played any more away under another name. False when the browser has no room for it: then it stays where it is, and nothing may be saved over it. */
+export function setAside(): boolean {
+  try {
+    const raw = localStorage.getItem(SAVE);
+    if (raw === null) return true;
+    const name = Array.from({ length: ASIDE }, (_, i) => `${SAVE}.broken${i + 1}`).find((k) => localStorage.getItem(k) === null);
+    if (!name) return false;
+    // There may be no room for two of them, so the first one goes before the second one comes.
+    clearGame();
+    try {
+      localStorage.setItem(name, raw);
+      return true;
+    } catch {
+      localStorage.setItem(SAVE, raw);
+      return false;
+    }
+  } catch {
+    return false;
+  }
+}
 export const loadPlans = (): Blueprint[] => {
   const l = read(PLANS);
   return Array.isArray(l) ? l.map(checkBlueprint).filter((x): x is Blueprint => !!x) : [];

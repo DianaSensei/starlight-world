@@ -15,6 +15,16 @@ const HELLO_WITHIN = 8000;
 /** Room files keep only this trace of a browser's secret. */
 const markOf = (key: string): string => createHash('sha256').update(key).digest('hex').slice(0, 24);
 
+/** Nothing that happens around one player may end the server. */
+function guard<T>(what: string, run: () => T): T | undefined {
+  try {
+    return run();
+  } catch (e) {
+    console.error(`${what} failed`, e);
+    return undefined;
+  }
+}
+
 export interface PhoServer {
   readonly port: number;
   readonly rooms: Rooms;
@@ -36,6 +46,13 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
   const alive = new WeakSet<WebSocket>();
   const heard = new Map<WebSocket, number>();
   const seats = new Map<WebSocket, { room: Room; peer: Peer }>();
+  rooms.onLost = (room) => {
+    for (const [ws, at] of [...seats]) {
+      if (at.room !== room) continue;
+      seats.delete(ws);
+      ws.close(4006, 'Phố vừa trục trặc. Vào lại là chơi tiếp từ lần lưu gần nhất.');
+    }
+  };
 
   wss.on('connection', (ws, req) => {
     const code = Rooms.code(new URL(req.url ?? '/', 'http://x').searchParams.get('room'));
@@ -51,7 +68,7 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
       heard.delete(ws);
       const at = seats.get(ws);
       seats.delete(ws);
-      at?.room.host.leave(at.peer.id);
+      if (at) guard(`room ${at.room.code}: leaving`, () => at.room.host.leave(at.peer.id));
     });
     const send = (m: ServerMsg): void => {
       if (ws.readyState !== ws.OPEN) return;
@@ -76,17 +93,13 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
       heard.set(ws, now);
       const at = seats.get(ws);
       if (at) {
-        try {
-          at.room.host.receive(at.peer.id, m);
-        } catch (e) {
-          console.error(`room ${at.room.code}: ${m.t} failed`, e);
-        }
+        guard(`room ${at.room.code}: ${m.t}`, () => at.room.host.receive(at.peer.id, m));
         return;
       }
       if (m.t !== 'hello') return;
       clearTimeout(hello);
       if (m.protocol !== PROTOCOL) return ws.close(4003, 'Bản game đã cũ, tải lại trang nhé.');
-      const got = rooms.join(code, send, m.name, m.color, m.key && markOf(m.key));
+      const got = guard(`room ${code}: joining`, () => rooms.join(code, send, m.name, m.color, m.key && markOf(m.key))) ?? 'Chưa vào được phố này. Thử lại sau nhé.';
       if (typeof got === 'string') return ws.close(4004, got);
       seats.set(ws, got);
       got.room.host.onOut = (id) => {

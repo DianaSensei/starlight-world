@@ -69,3 +69,35 @@ test('everybody sees who holds which rope, whoever comes later too', async () =>
   for (const s of [a, b, c]) expect([s.m.ropes.size, s.m.players.get(a.id)!.rope]).toEqual([0, 0]);
   h.game.world.dispose();
 });
+
+test('a moment that goes wrong does not end the town, and one that never moves again says so', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 1, false);
+  let snaps = 0;
+  h.join((m) => void (snaps += m.t === 'snap' ? 1 : 0), 'An', 1);
+  const { game } = h;
+  const tick = game.tick.bind(game);
+  let bad = 1;
+  game.tick = () => {
+    if (bad-- > 0) throw new Error('oh');
+    tick();
+  };
+  // Nobody has said what to do about it: tests hear of it.
+  expect(() => h.step()).toThrow('oh');
+  let told = 0;
+  h.onFault = () => void told++;
+  bad = 3;
+  snaps = 0;
+  expect(h.advance(0.05)).toBe(3);
+  expect(told).toBe(3);
+  expect(h.well).toBe(false);
+  h.advance(0.05);
+  expect(h.well).toBe(true);
+  expect(snaps).toBeGreaterThan(1);
+  bad = Infinity;
+  for (let i = 0; i < 100; i++) h.advance(0.05);
+  expect(h.stuck).toBe(true);
+  expect(told).toBeLessThan(130);
+  expect(h.advance(0.05)).toBe(0);
+  game.world.dispose();
+});
