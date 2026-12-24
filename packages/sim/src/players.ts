@@ -51,6 +51,8 @@ export interface Player {
   /** When it last swam. */
   wet: number;
   jumpLock: number;
+  /** Flung by something: until then its legs find nothing to steer with in the air, s. */
+  reels?: number;
   air: number;
   seat: { c: number; p: number } | null;
   /** Moving body underfoot, by handle. */
@@ -237,7 +239,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   // Glued feet hold on to anything; others slip when a rope pulls harder than a bean can.
   const taut = !!p.rope || p.leash > TAUT;
   const firm = taut && !stuck ? pullOff(p, ((v.x - base.x) * dir.x + (v.z - base.z) * dir.z) / RUN) : 60;
-  const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : firm) : p.swim ? 14 : p.flown ? 2 : 16;
+  const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : firm) : p.swim ? 14 : p.flown || w.time < (p.reels ?? 0) ? 2 : 16;
   const dv = sub(want, v3(v.x, 0, v.z));
   const step = grip * dt;
   let nv = v3(v.x, v.y, v.z);

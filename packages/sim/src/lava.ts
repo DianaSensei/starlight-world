@@ -70,7 +70,9 @@ const HEAVY = 1.9;
 /** On it, with the soles right on the ground. */
 const ON = 0.88;
 /** A bean that burns its feet flies up and back to the bank it came from, m/s. */
-const HOP = { up: 10.5, out: 4.6 } as const;
+const HOP = { up: 10.5, out: 3.6 } as const;
+/** So long it cannot steer, or it would be across after a few hops, s. */
+const REELS = 0.7;
 /** A pot that was too cold to serve and is hot again, °C. */
 const COLD = 60;
 const SERVED = 85;
@@ -116,10 +118,10 @@ export function stepLava(g: Game, dt: number): void {
       if (w.tick % 12 < 6) w.emit({ t: 'steam', at: { x: at.x, y: at.y - 0.5, z: at.z } });
       continue;
     }
-    hop(p, flow, f);
+    hop(p, flow, f, w.time);
     p.feel = Math.min(1, p.feel + 0.3);
     w.emit({ t: 'puff', at: { x: at.x, y: at.y - 0.4, z: at.z }, hot: true });
-    if (!f.told) g.note(p.id, 'info', 'Nóng bỏng chân! Phải có gì đỡ dưới chân thì mới qua được.');
+    if (!f.told) g.note(p.id, 'info', 'Nóng bỏng chân! Chân khô thế này thì không qua được.');
     f.told = true;
   }
   for (const it of [...w.items.values()]) {
@@ -143,11 +145,12 @@ export function stepLava(g: Game, dt: number): void {
     }
   }
 }
-function hop(p: Player, flow: Flow, f: Feet): void {
+function hop(p: Player, flow: Flow, f: Feet, now: number): void {
   // Back to its own bank, or it would be carried across by the kick.
   const s = f.side && f.side !== flow.side ? -1 : 1;
   p.body.setLinvel({ x: flow.out.x * s * HOP.out, y: HOP.up, z: flow.out.z * s * HOP.out }, true);
   p.grounded = false;
   p.jumpLock = 0.3;
+  p.reels = now + REELS;
   f.on = false;
 }
