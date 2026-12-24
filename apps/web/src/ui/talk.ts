@@ -55,11 +55,16 @@ export class Talk {
     else if (met) this.pages.push(...chatOf(m, p.name).map((text) => ({ text })));
     fill(this.face, beanFace(PAINTS[p.color]), icon(p.hat, 'hat'));
     this.turn(0);
-    show(this.root, true);
+    this.stage(true);
   }
   close(): void {
     this.who = null;
-    show(this.root, false);
+    this.stage(false);
+  }
+  /** While somebody talks the tools and their keys go away. */
+  private stage(on: boolean): void {
+    show(this.root, on);
+    this.root.parentElement?.classList.toggle('talks', on);
   }
   private turn(i: number): void {
     this.page = i;

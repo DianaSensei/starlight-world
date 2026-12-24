@@ -1,11 +1,44 @@
 import type { Mirror } from '@starlight/net';
-import { isMachine, kitOf, MATS, partDef, sells, type MatId, type PartKind } from '@starlight/sim';
+import { CANAL, isMachine, kitOf, MATS, partDef, sells, v3, type MatId, type PartKind, type Vec } from '@starlight/sim';
+import type { Tag } from '../ui/hud';
+import { partPose } from '../view/machines';
 
 /** Words, and keys in brackets of their own. */
 type Line = (string | [string])[];
 
+/** The old bridge stood in the middle of the path, m. */
+const PATH = 40;
+/** What stands at the canal: a foot on this bank and on the other one, the front of the deck that starts here, and whether it has come across. */
+interface Crossing {
+  near?: Vec;
+  far?: Vec;
+  tip?: Vec;
+  over: boolean;
+}
+function crossing(m: Mirror): Crossing {
+  const now: Crossing = { over: false };
+  for (const c of m.cons.values()) {
+    if (!c.anchored) continue;
+    let here = false;
+    let tip: Vec | undefined;
+    for (const part of c.parts) {
+      const { p } = partPose(c, part);
+      if (p.x < CANAL.x0 - 9 || p.x > CANAL.x1 + 9) break;
+      if (p.y < 1.8 || p.y > 5 || p.z < CANAL.z0 || p.z > CANAL.z1) continue;
+      if (p.x > CANAL.x0 - 3 && p.x < CANAL.x0 + 1.2) (here = true), (now.near ??= p);
+      if (p.x > CANAL.x1 - 1.2 && p.x < CANAL.x1 + 3) now.far ??= p;
+      if (!tip || p.x > tip.x) tip = p;
+    }
+    if (here && tip && (!now.tip || tip.x > now.tip.x)) now.tip = tip;
+  }
+  now.over = !!now.tip && now.tip.x > CANAL.x1 - 0.9;
+  return now;
+}
+
 /** Short help for the first minutes, chosen by what the player has done so far. */
 export class Coach {
+  /** Places it points at. */
+  signs: Tag[] = [];
   /** Metres walked. */
   moved = 0;
   /** Has been under an open lantern, over the canal while the bridge was asked for, at the wheel, and had a rope in its hands. */
@@ -13,6 +46,8 @@ export class Coach {
   bridged = false;
   drove = false;
   roped = false;
+  private canal: Crossing = { over: false };
+  private lookAt = 0;
   /** When each hint that goes away by itself was first said. */
   private readonly since = new Map<string, number>();
 
@@ -20,6 +55,7 @@ export class Coach {
 
   say(m: Mirror, bar: readonly (PartKind | null)[], time: number): Line | null {
     const t = m.town;
+    this.signs = [];
     if (!t) return null;
     const { touch } = this.keys;
     const once = (id: string, s: number): boolean => time - (this.since.get(id) ?? this.since.set(id, time).get(id)!) < s;
@@ -30,21 +66,46 @@ export class Coach {
     if (!t.orders.length && !t.done.length) return touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
     if (has('first')) {
       const o = t.orders.find((x) => x.id === 'first')!;
-      if (!me?.carry) return o.done && (m.items.get(o.items[0])?.track.p.y ?? 0) > 7 ? ['Thùng còn lại nằm trên chòi gác phía bờ kênh. Leo thang lên lấy.'] : null;
+      if (!me?.carry) {
+        const up = o.done && (m.items.get(o.items[0])?.track.p.y ?? 0) > 7;
+        return up ? ['Thùng còn lại nằm trên chòi gác phía bờ kênh. Leo thang lên lấy.'] : touch ? ['Đi theo nhãn xanh tới thùng gỗ, chạm nút Ôm để ôm lên.'] : ['Đi theo nhãn xanh tới thùng gỗ, bấm ', ['E'], ' để ôm lên.'];
+      }
       if (me.track.p.y > 7.5) return touch ? ['Nhìn về vòng sáng, nhảy ra rồi giữ nút Nhảy để mở đèn lồng bay về.'] : ['Nhìn về vòng sáng, nhảy ra rồi giữ ', ['Space'], ' để mở đèn lồng bay về.'];
       return touch ? ['Mang tới vòng sáng cạnh bàn thợ rồi chạm Giao hàng.'] : ['Mang tới vòng sáng cạnh bàn thợ, bấm ', ['E'], ' để giao.'];
     }
     if (has('bridge')) {
-      const n = t.stats.placed;
+      if (time > this.lookAt) {
+        this.lookAt = time + 0.4;
+        this.canal = crossing(m);
+      }
+      const { near, far, tip, over } = this.canal;
       const drag = touch ? 'giữ nút Đặt rồi kéo' : 'giữ chuột trái rồi kéo';
-      if (n < 2) return ['Bấm ', ['1'], ` cầm móng đá, đặt ${n ? 'thêm một móng ở bờ bên kia' : 'một móng sát mép kênh'}. Nhìn vào khối đã đặt thì khối mới nối vào nó.`];
-      if (n < 6) return ['Bấm ', ['2'], ` cầm khối gỗ, ngắm cạnh móng, ${drag} sang bờ bên kia. Kéo chéo thì cầu rộng ra.`];
+      const sign = (text: string, x: number, y: number, z: number): void => void (this.signs = [{ cls: 'goal', text, p: v3(x, y, z), edge: true }]);
+      // Whoever swims over and starts there, or builds without a foot at all, needs no more words than the last ones.
+      if (!this.bridged && !over && (!tip || tip.x < CANAL.x0 + 1.3)) {
+        if (!near) {
+          sign('Đặt móng ở đây', CANAL.x0 - 0.3, 3.5, PATH);
+          return ['Bấm ', ['1'], ' cầm móng đá, nhìn xuống mép kênh chỗ có nhãn vàng rồi ', ...(touch ? ['chạm Đặt.'] : ['bấm chuột trái.'])];
+        }
+        if (!far) {
+          sign('Móng bờ bên kia', CANAL.x1 + 0.3, 3.5, near.z);
+          return ['Đặt thêm một móng ở mép bên kia, chỗ có nhãn vàng. Hai đầu có móng thì cầu mới vững.'];
+        }
+        sign('Kéo gỗ từ đây', near.x, near.y + 0.55, near.z);
+        return ['Bấm ', ['2'], ` cầm khối gỗ, ngắm cạnh móng, ${drag} sang bờ bên kia. Kéo chéo thì cầu rộng ra.`];
+      }
+      if (!this.bridged && !over && tip) {
+        sign('Kéo tiếp từ đây', tip.x, tip.y + 0.55, tip.z);
+        return ['Sàn chưa tới bờ. Ngắm đầu sàn, ', `${drag} cho chạm bờ bên kia.`];
+      }
       return this.bridged ? null : ['Cầu yếu thì cầm móng, ngắm vào giữa sàn để chống từ dưới lên.', ...(touch ? [] : [' ', ['Z'], ' hoàn tác, ', ['T'], ' soi mối nối.'] as Line)];
     }
     if (t.done.includes('first') && !t.orders.length && !this.flew && t.level < 3 && once('fly', 18)) return touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
-    if (t.done.includes('first') && !t.done.includes('bridge')) return ['Có đơn mới. Bấm ', ['J'], ' để mở sổ đơn.'];
+    // Until the first cart has been driven, the next to ask for something is all there is to do.
+    const ask = !t.orders.length && !t.done.includes('cart') && t.offers.find((o) => o.story);
+    if (ask) return [`${ask.who} có việc cho bạn. Đi theo nhãn trắng tới gặp, hoặc bấm `, ['J'], ' mở sổ đơn.'];
     if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
-    if (!t.orders.length && t.done.includes('bridge') && !t.stats.briefs && once('brief', 20)) return ['Hôm nay có ba đề ráp máy, mỗi đề một luật riêng. Bấm ', ['J'], ', chọn Đề hôm nay.'];
+    if (!t.orders.length && t.done.includes('cart') && !t.stats.briefs && once('brief', 20)) return ['Hôm nay có ba đề ráp máy, mỗi đề một luật riêng. Bấm ', ['J'], ', chọn Đề hôm nay.'];
     if (has('cart') && !this.drove) {
       const cars = [...m.cons.values()].filter((c) => !c.anchored && isMachine(c.parts));
       if (!cars.length) return ['Tự ráp xe: kéo một sàn gỗ, gắn bánh mô-tơ, ghế lái, pin. Hoặc bấm ', ['B'], ' lấy bản vẽ Xe thồ. Thiếu gì thì bấm ', ['M'], ' mua đủ.'];

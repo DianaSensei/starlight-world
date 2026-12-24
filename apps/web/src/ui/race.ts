@@ -1,5 +1,6 @@
 import type { Mirror } from '@starlight/net';
 import { cargoDef, MEDALS, RACES, RULES, STAR_GOAL, STAR_HOT, type CargoKind, type Vec } from '@starlight/sim';
+import { partPose } from '../view/machines';
 import type { Tag } from './hud';
 import { el, num, show, text } from './dom';
 
@@ -53,6 +54,31 @@ function clock(m: Mirror): { name: string; count: string; t: number; times: read
   return o ? { name: RULES[o.brief!.rule].name, count: `${o.done}/${o.total}`, t: Math.max(0, m.shown - o.t0!), times: o.brief!.times, last: 'Đồng: cứ tới nơi đã' } : null;
 }
 
+/** So close to the goods the hands have them, m, up or down as well as across. */
+const HANDY = 2;
+/** Beside the depot: a sign right over the nearest of the goods that wait there, for boxes that only stand about look much the same. */
+export function pickUp(m: Mirror, items: readonly number[], me: Vec): Tag[] {
+  if (m.players.get(m.you)?.carry) return [];
+  const far = (p: Vec): number => Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z);
+  const near = items.flatMap((id) => m.items.get(id) ?? []).sort((a, b) => far(a.track.p) - far(b.track.p))[0];
+  if (!near || far(near.track.p) < HANDY) return [];
+  const { x, y, z } = near.track.p;
+  return [{ cls: 'from', text: cargoDef(near.kind as CargoKind).name, p: { x, y: y + 0.7, z }, edge: true }];
+}
+
+/** Lies on something that can drive off: on its floor, or on the goods below. */
+function aboard(m: Mirror, p: Vec): boolean {
+  for (const c of m.cons.values()) {
+    if (c.anchored) continue;
+    for (const part of c.parts) {
+      const q = partPose(c, part).p;
+      if (Math.hypot(q.x - p.x, q.z - p.z) > 12) break;
+      if (Math.abs(q.x - p.x) < 0.7 && Math.abs(q.z - p.z) < 0.7 && q.y < p.y && p.y - q.y < 1.7) return true;
+    }
+  }
+  return false;
+}
+
 /** Points at goods of an order that lie neither at the depot nor at the goal: rolled away, fallen off, left behind. */
 export function strayed(m: Mirror, items: readonly number[], me: Vec, from: Vec, to: Vec & { r: number }): Tag | null {
   const held = new Set([...m.players.values()].map((p) => p.carry));
@@ -63,7 +89,7 @@ export function strayed(m: Mirror, items: readonly number[], me: Vec, from: Vec,
     if (!i || held.has(id)) continue;
     const { p } = i.track;
     const d = Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z);
-    if (d < 10 || Math.hypot(p.x - from.x, p.z - from.z) < 3.4 || Math.hypot(p.x - to.x, p.z - to.z) < to.r) continue;
+    if (d < HANDY || Math.hypot(p.x - from.x, p.z - from.z) < 3.4 || Math.hypot(p.x - to.x, p.z - to.z) < to.r || (d < 10 && aboard(m, p))) continue;
     n++;
     if (!near || d < near.d) near = { kind: i.kind as CargoKind, p, d };
   }

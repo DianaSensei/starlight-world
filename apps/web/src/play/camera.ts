@@ -89,15 +89,17 @@ export class Eye {
     this.dipV -= Math.min(2.6, speed * 0.16);
   }
 
-  /** Behind the menu: swings to and fro before a bean, which stands right of the title. */
-  circle(terrain: Terrain, me: Vec, time: number): void {
+  /** Behind the menu: swings to and fro before a bean, which stands in the free part of the screen, right of the menu that ends at `edge`, px. */
+  circle(terrain: Terrain, me: Vec, time: number, edge: number): void {
     const a = 0.55 + Math.sin(time * 0.13) * 0.35;
     const x = me.x + Math.sin(a) * 4.6;
     const z = me.z + Math.cos(a) * 4.6;
     Object.assign(this.pos, { x, y: Math.max(me.y + 0.7, terrain.ground(x, me.y + 1, z) + 0.4), z });
     const { cam } = this;
     cam.position.set(x, this.pos.y, z);
-    cam.setTarget(cam.position.clone().set(me.x + Math.cos(a) * 1.5, me.y + 0.55, me.z - Math.sin(a) * 1.5));
+    const free = clamp(edge / innerWidth, 0, 0.8);
+    const left = 4.6 * Math.tan(0.45) * (innerWidth / innerHeight) * (2 * Math.max(0.53, free + 0.38 * (1 - free)) - 1);
+    cam.setTarget(cam.position.clone().set(me.x - Math.cos(a) * left, me.y + 0.55, me.z + Math.sin(a) * left));
     cam.fov = 0.9;
   }
 

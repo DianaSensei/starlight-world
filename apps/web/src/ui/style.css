@@ -210,8 +210,9 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .chat input { pointer-events: auto; }
 
 /* Talking with somebody: a strip above the quick slots, the world goes on behind it. */
-.talk { position: absolute; left: 50%; bottom: 122px; transform: translateX(-50%); width: min(640px, calc(100vw - 40px)); display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; background: rgb(18 22 52 / .94); border-radius: 22px; padding: 14px 18px 13px 16px; animation: rise .18s ease-out; }
+.talk { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(640px, calc(100vw - 40px)); display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; background: rgb(18 22 52 / .94); border-radius: 22px; padding: 14px 18px 13px 16px; animation: rise .18s ease-out; }
 .talk[hidden] { display: none; }
+#ui.talks :is(.bar, .hud > .menu-keys, .breath, .coach) { visibility: hidden; }
 .talk .mug { position: relative; padding-top: 12px; }
 .talk .mug .face { width: 54px; height: 62px; }
 .talk .mug .face i { top: 26px; left: 17px; width: 6px; height: 11px; }
@@ -233,7 +234,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 #ui .talk .gifts button { font-size: 13.5px; font-weight: 600; background: rgb(255 255 255 / .07); border-radius: 9px; padding: 3px 9px 3px 4px; }
 #ui .talk button.act { color: var(--text); font-weight: 700; }
 #ui .talk button.act .num { color: var(--lamp); }
-#ui.touch .talk { bottom: 62px; left: 43%; width: 54vw; padding: 10px 14px; }
+#ui.touch .talk { bottom: max(10px, env(safe-area-inset-bottom)); left: 43%; width: 54vw; padding: 10px 14px; }
 #ui.touch .talk .line { font-size: 16px; min-height: 44px; }
 #ui.touch .talk .go .num { color: var(--lamp); }
 #ui.touch .talk .gifts button { padding: 7px 12px 7px 8px; }
@@ -450,7 +451,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .eq { font-size: 13.5px; color: var(--jade); }
 
 .menu { position: absolute; left: 6vw; top: 50%; transform: translateY(-50%); width: 370px; display: grid; gap: 14px; pointer-events: auto; text-shadow: 0 2px 6px rgb(10 11 32 / .6); }
-.menu::before { content: ''; position: fixed; inset: -100vh auto -100vh -20vw; width: 72vw; z-index: -1; background: linear-gradient(90deg, rgb(14 17 42 / .78), rgb(14 17 42 / .5) 45%, transparent); pointer-events: none; }
+/* Not on the menu itself: a phone scrolls that, and would cut the shade off at its edges. */
+#ui:has(> .menu)::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 62vw; background: linear-gradient(90deg, rgb(14 17 42 / .78), rgb(14 17 42 / .5) 45%, transparent); pointer-events: none; }
 .menu h1 { font-size: 88px; line-height: .92; font-weight: 700; color: var(--lamp); letter-spacing: -.02em; }
 .menu .lead { font-size: 18px; text-wrap: pretty; }
 .menu label { display: grid; gap: 4px; font-weight: 600; }
@@ -580,9 +582,10 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .info:not(.toast) { overflow: auto; padding: 10px; gap: 5px; font-size: 13.5px; }
 .touch .info .ico { width: 48px; height: 48px; }
 .touch .panel .scroll { overscroll-behavior: contain; }
-.touch .menu { width: min(420px, 60vw); gap: 8px; max-height: 100dvh; overflow: auto; }
+.touch .menu { width: min(390px, 48vw); gap: 8px; max-height: 100dvh; overflow: auto; }
 .touch .menu h1 { font-size: 46px; }
 .touch .menu .lead { font-size: 14px; }
+@media (max-height: 380px) { .touch .menu .lead { display: none; } }
 .turn { display: none; }
 @media (orientation: portrait) {
   .touch .turn { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 30px; background: var(--night); font-size: 24px; font-weight: 700; pointer-events: auto; z-index: 9; }
