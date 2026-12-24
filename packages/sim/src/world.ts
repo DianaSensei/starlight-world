@@ -43,6 +43,9 @@ export interface BoxState {
   temp: number;
 }
 
+/** Nobody kicks a kite around that lies on the grass: feet go through it. */
+const groupOf = (k: CargoKind): number => (isKite(k) ? GROUPS.held : GROUPS.item) >>> 0;
+
 /** The shared world: ground, machines, goods and players. Rules about orders and money live in `game.ts`. */
 export class World {
   readonly phys: RAPIER.World;
@@ -421,7 +424,7 @@ export class World {
     const d = cargoDef(kind);
     const body = phys.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(0.05).setAngularDamping(d.calm ?? (d.shape === 'ball' ? 0.6 : 0.3)).setCcdEnabled(true));
     const desc = d.shape === 'box' ? R.ColliderDesc.roundCuboid(d.r - 0.03, d.r - 0.03, d.r - 0.03, 0.03) : d.shape === 'ball' ? R.ColliderDesc.ball(d.r) : d.shape === 'cage' ? R.ColliderDesc.convexHull(cage(d.r))! : R.ColliderDesc.roundCylinder(d.r - 0.03, d.r - 0.03, 0.03);
-    const collider = phys.createCollider(desc.setMass(d.kg).setFriction(0.75).setRestitution(0.05).setCollisionGroups(GROUPS.item >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8), body);
+    const collider = phys.createCollider(desc.setMass(d.kg).setFriction(0.75).setRestitution(0.05).setCollisionGroups(groupOf(kind)).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8), body);
     // Animals hold on with their feet, not by rubbing their belly.
     if (isCritter(kind)) collider.setFrictionCombineRule(R.CoefficientCombineRule.Min), collider.setFriction(0.05);
     if (isKite(kind)) rig(body, kind);
@@ -627,7 +630,7 @@ export class World {
     const it = this.items.get(p.carry);
     if (it?.held === p.id) {
       delete it.held;
-      this.itemBodies.get(it.id)?.collider.setCollisionGroups(GROUPS.item >>> 0);
+      this.itemBodies.get(it.id)?.collider.setCollisionGroups(groupOf(it.kind));
     }
     p.carry = 0;
     p.put = p.haul = undefined;

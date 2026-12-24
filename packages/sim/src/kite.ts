@@ -21,9 +21,9 @@ export interface KiteDef {
   eases: number;
 }
 export const KITES: Readonly<Record<KiteKind, KiteDef>> = {
-  kite_ca: { area: 2.7, lift: 0.8, drag: 0.42, air: 1.4, tear: 75, eases: 9 },
-  kite_den: { area: 2.9, lift: 0.82, drag: 0.4, air: 1.6, tear: 110, eases: 12 },
-  kite_sao: { area: 3.1, lift: 0.9, drag: 0.38, air: 1.7, tear: 170, eases: 16 },
+  kite_ca: { area: 2.7, lift: 0.8, drag: 0.42, air: 1.4, tear: 110, eases: 10 },
+  kite_den: { area: 2.9, lift: 0.82, drag: 0.4, air: 1.6, tear: 130, eases: 13 },
+  kite_sao: { area: 3.1, lift: 1.05, drag: 0.36, air: 1.7, tear: 200, eases: 15 },
 };
 /** One that is in the world. */
 export interface Kite {
@@ -60,7 +60,7 @@ const LEANS = 0.45;
 const FILLS = 5;
 const SPILLS = 2;
 /** Heavy rain soaks the paper: so much of the lift is gone then. */
-const SOAKED = 0.25;
+const SOAKED = 0.12;
 /** From this pull on a line is tight, N. */
 const TIGHT = 0.8;
 /** Slower than this it lies still, m/s, and after so long it is no longer in the air, s. */
@@ -118,9 +118,9 @@ export function stepKites(w: World, dt: number): void {
     const d = KITES[k.kind];
     const air = airPast(w, at, v);
     const m = b.mass();
-    // As fast as the air makes it go along: a light thing takes that on within a few steps, so it must not overshoot.
-    const soft = (1.2 * d.area * len(air)) / m;
-    b.applyImpulse(scale(airOn(d, air, k.full * (1 - SOAKED * w.sky.rain), from ? norm(sub(at, from)) : v3()), dt / (1 + soft * dt)), true);
+    // A light thing goes along with the air within a few steps. In one it must not get faster than that.
+    const most = Math.max(1, (1.2 * d.area * len(air) * dt) / m);
+    b.applyImpulse(scale(airOn(d, air, k.full * (1 - SOAKED * w.sky.rain), from ? norm(sub(at, from)) : v3()), dt / most), true);
   }
 }
 

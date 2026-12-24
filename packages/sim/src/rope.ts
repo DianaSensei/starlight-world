@@ -78,7 +78,9 @@ const SLIP = 0.4;
 const CLIMB = 1.7;
 const DOWN = 3;
 const HAUL_IN: readonly [number, number] = [2.2, 1];
-const LINE_IN: readonly [number, number] = [4, 1.2];
+/** The line of a kite comes in faster, m/s, but hands feel how tight it is: slower the harder it pulls, and not at all from this share of what tears it on. */
+const LINE_IN = 4;
+const LINE_MOST = 0.85;
 /** The line of a kite never runs out faster than that, m/s: held back a little the kite climbs meanwhile. */
 const LINE_OUT = 5;
 const PAY_OUT = 1.6;
@@ -374,7 +376,7 @@ function tend(w: World, r: Rope, dt: number): boolean {
     w.ropesAt++;
   }
   // Without its kite a line is nothing.
-  if (r.line && !r.a) r.b = void r.hands.clear();
+  if (r.line && !r.a) r.b = release(w, r);
   if (!r.a && r.b) turnRound(r);
   if (!r.a) r.via = undefined;
   for (const id of [...r.hands.keys()]) {
@@ -535,8 +537,8 @@ function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number):
     const stops = hauls && (!strong || jammed(w, r));
     // Nobody pushes the line of a kite out: it runs by itself as soon as hands let it.
     const out = !r.line && (p.input.slow || (load > 0.08 && rings(w, r)));
-    const [light, full] = r.line ? LINE_IN : HAUL_IN;
-    p.flow = ease(p.flow, stops ? 0 : hauls ? -(light + (full - light) * load) : out ? PAY_OUT : 0, dt);
+    const pace = r.line ? LINE_IN * Math.max(0, 1 - (Math.abs(back - ahead) / (r.line.tear * LINE_MOST)) ** 2) : HAUL_IN[0] + (HAUL_IN[1] - HAUL_IN[0]) * load;
+    p.flow = ease(p.flow, stops ? 0 : hauls ? -pace : out ? PAY_OUT : 0, dt);
     if (p.flow > 0) {
       next = Math.min(both ? Math.max(s, r.len) : longest(r), s + p.flow * dt);
       // At its end more is taken from the coil.
@@ -548,6 +550,8 @@ function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number):
     }
   }
   if (next === s) return;
+  // What comes in of a line is wound on its reel.
+  if (r.line) r.len = r.goal = next;
   r.hands.set(p.id, next);
   if (w.tick % 6 === 0) w.ropesAt++;
 }
@@ -757,12 +761,17 @@ function grips(w: World, r: Rope, dt: number): void {
   w.emit({ t: 'drop', at: { ...who.body.translation() } });
   dropRope(w, who);
 }
+/** Out of all hands. */
+function release(w: World, r: Rope): undefined {
+  for (const id of [...r.hands.keys()]) {
+    const p = w.players.get(id);
+    if (p?.rope === r.id) dropRope(w, p);
+  }
+  r.hands.clear();
+}
 function snap(w: World, r: Rope, nodes: readonly Node[]): void {
   const mid = nodes.length > 1 ? addScaled(nodes[0].p, sub(nodes[nodes.length - 1].p, nodes[0].p), 0.5) : nodes[0].p;
-  for (const id of r.hands.keys()) {
-    const p = w.players.get(id);
-    if (p) dropRope(w, p);
-  }
+  release(w, r);
   w.ropes.delete(r.id);
   w.ropesAt++;
   w.emit({ t: 'snap', at: mid, rope: r.id });

@@ -10,13 +10,16 @@ import { FAIR, fairAt } from './terrain';
 import { dayAt } from './weather';
 import type { World } from './world';
 
-/** The rack at the festival ground: anybody takes a kite there and brings it back. Where its middle is on the ground, and which kind hangs where along it, m. */
-export const KITE_RACK = { a: -9, b: -3 } as const;
-export const RACK_SLOTS: readonly { kind: KiteKind; a: number }[] = [
-  { kind: 'kite_ca', a: -10.4 },
-  { kind: 'kite_sao', a: -9 },
-  { kind: 'kite_den', a: -7.6 },
+/** The rack at the festival ground: anybody takes a kite there and brings it back. Where its middle is on the ground, and which kind hangs where along it and how high, m. */
+export const KITE_RACK = { a: -9, b: -7.2 } as const;
+export const RACK_SLOTS: readonly { kind: KiteKind; a: number; up: number }[] = [
+  { kind: 'kite_ca', a: -10.4, up: 1.5 },
+  { kind: 'kite_sao', a: -9, up: 2.1 },
+  { kind: 'kite_den', a: -7.6, up: 1 },
 ];
+/** Its posts, to both sides of the middle, and how high they are, m. */
+const POSTS = [-2.2, 2.2] as const;
+const POST = 1.6;
 /** So many are out at once at most. One that nobody cares for goes back to the rack after so long, s; one that is tied to something, later. */
 export const KITES_MOST = 10;
 const LOST = 90;
@@ -46,8 +49,15 @@ const SINGED = 90;
 
 /** Where a kind of kite hangs on the rack. */
 export function rackAt(kind: KiteKind): Vec {
-  const p = fairAt(RACK_SLOTS.find((s) => s.kind === kind)!.a, KITE_RACK.b);
-  return v3(p.x, FAIR.h + 1.1, p.z);
+  const { a, up } = RACK_SLOTS.find((s) => s.kind === kind)!;
+  const p = fairAt(a, KITE_RACK.b);
+  return v3(p.x, FAIR.h + up, p.z);
+}
+export function layRack(w: World): void {
+  for (const a of POSTS) {
+    const p = fairAt(KITE_RACK.a + a, KITE_RACK.b);
+    w.addStatic(v3(p.x, FAIR.h + POST / 2, p.z), v3(0.05, POST / 2, 0.05), 0, true);
+  }
 }
 const busy = (p: Player): boolean => !!(p.seat || p.by || p.carry || p.rope || p.haul || p.lift);
 const reelOf = (w: World, r: Rope): Cargo | undefined => (r.b?.k === 'item' ? [w.items.get(r.b.id)].find((i) => i?.kind === 'spool') : undefined);
@@ -90,7 +100,8 @@ export function takeKite(g: Game, p: Player, kind: KiteKind): string | undefined
   const w = g.world;
   const at = rackAt(kind);
   if (p.seat || p.by) return undefined;
-  if (!g.near(p, at, AT_RACK)) return 'Xa quá, lại gần giá diều.';
+  // One reaches up to those that hang high.
+  if (!g.near(p, { ...at, y: p.body.translation().y }, AT_RACK)) return 'Xa quá, lại gần giá diều.';
   const had = w.kites.get(p.carry);
   if (had) {
     home(w, had);
@@ -252,6 +263,8 @@ function chord(g: Game, dt: number): void {
 /** Who holds what of every kite. Runs twenty times a second. */
 export function stepKiting(g: Game, dt: number): void {
   const w = g.world;
+  // A reel whose line has torn is worth nothing.
+  for (const it of [...w.items.values()]) if (it.kind === 'spool' && !kiteOn(w, it.id)) w.removeItem(it.id);
   for (const k of [...w.kites.values()]) {
     const it = w.items.get(k.id);
     if (!it) continue;

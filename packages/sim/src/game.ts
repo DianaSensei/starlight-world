@@ -34,7 +34,7 @@ import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } fr
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
 import { dropRope } from './rope';
-import { kiteOn, stepKiting, takeKite, takeLine } from './kiting';
+import { kiteOn, layRack, stepKiting, takeKite, takeLine } from './kiting';
 import { fixLength, foldRopes, grabRope, passRope, reel, stepRoping, tie, untie } from './roping';
 import { stepSights } from './sights';
 import { beat } from './drum';
@@ -181,6 +181,7 @@ export class Game {
     for (const c of CRAGS) this.world.addStone(cragAt(c), cragR(c));
     layWreck(this.world);
     layPots(this.world);
+    layRack(this.world);
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
     this.world.onToss = (p, by, m) => record(this, p, by, m);
     this.world.onLoose = (who, fell) => who.forEach((id) => this.note(id, fell ? 'bad' : 'info', looseNote(fell)));
