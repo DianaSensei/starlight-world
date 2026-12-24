@@ -155,6 +155,13 @@ export class TugView {
     if (!won || i < 0 || (i < SIDE ? 0 : 1) === won.side) return 0;
     return down((m.shown - won.t) * 1.35);
   }
+  /** The beans who won jump with their folk. */
+  cheers(m: Mirror, id: number): boolean {
+    const won = m.tug?.won;
+    const i = won ? this.who.indexOf(id) : -1;
+    const t = won ? m.shown - won.t : 0;
+    return !!won && i >= 0 && (i < SIDE ? 0 : 1) === won.side && t > 0.45 && t < 3;
+  }
   event(fx: Fx, e: { at: Vec; side: 0 | 1; what: 'ho' | 'do' | 'won'; k: number }): void {
     if (e.what === 'do' && e.k > 0.4) fx.puff(v3(e.at.x, FAIR.h + 0.08, e.at.z), Math.round(7 * e.k), 1.5, 0, 0.08, 0.5);
     if (e.what !== 'won') return;

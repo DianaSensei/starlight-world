@@ -11,6 +11,7 @@ import { Elder, shove } from './elder';
 import type { Leap } from './jelly';
 import type { Sap } from './sap';
 import type { Dragon } from './dragon';
+import type { Float, Lamp } from './march';
 import type { Tug } from './tug';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
@@ -94,6 +95,9 @@ export class World {
   sap?: Sap;
   /** The dragon of this night. */
   dragon?: Dragon;
+  /** Lanterns in the hands of beans, and lights on the water. */
+  readonly lamps = new Map<number, Lamp>();
+  floats: Float[] = [];
   /** The rope on the festival ground, how often something about it has changed, and wins in a row against folk. */
   tug?: Tug;
   tugAt = 0;

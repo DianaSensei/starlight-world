@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { BREATH, dragonAt, elderAt, FAIR, fairOn, FIRST, LONG, PAIRS, PITCH, spine, STAIR, type Vec } from '@starlight/sim';
+import { BREATH, dragonAt, elderAt, FAIR, fairOn, FIRST, LONG, marchOf, PAIRS, PITCH, spine, STAIR, walkerAt, WALKERS, type Vec } from '@starlight/sim';
 import { steps } from '../view/fair';
 import { el, fill, kbd, show } from './dom';
 
@@ -46,6 +46,22 @@ export class Breath {
     if (steps.until > performance.now()) return `sap ${steps.n}`;
     return m.town?.found.includes('sap') ? '' : 'sap';
   }
+  /** With a paper lantern in the hand, or beside those who have some. */
+  private lantern(m: Mirror, at: Vec, lamp: number): string {
+    const march = marchOf(m.shown, m.town?.wish);
+    if (!march || march.phase === 'away') return '';
+    if (lamp === 1) return 'out';
+    if (lamp === 2) return 'weak';
+    const knows = !!m.town?.found.includes('march');
+    if (lamp) return march.phase === 'shore' ? 'shore' : knows ? '' : 'lamp';
+    // Whoever has set a light on the water is done for this time.
+    if (knows || march.phase === 'shore') return '';
+    for (let i = 0; i < WALKERS; i++) {
+      const w = walkerAt(march, i);
+      if (Math.hypot(w.x - at.x, w.z - at.z) < 9) return 'join';
+    }
+    return '';
+  }
   /** On the dragon of this night, or beside it while it rests. */
   private dragon(m: Mirror, at: Vec, flies: boolean): string {
     const t0 = m.town?.dragon;
@@ -75,7 +91,7 @@ export class Breath {
     const share = air / lung;
     const low = under && share < 0.3;
     const teach = this.dives < ENOUGH || (under && this.dives === ENOUGH);
-    const say = p?.rides ? (low ? 'up' : this.rides <= ENOUGH ? 'ride' : '') : !p || p.seated ? '' : !p.swim ? this.dragon(m, p.track.p, p.flies) || this.dance(m, p.track.p) : this.rides < ENOUGH && !p.dive && this.near(m, p.track.p) ? 'board' : low ? 'up' : under && this.stair(m, p.track.p) ? 'stair' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
+    const say = p?.rides ? (low ? 'up' : this.rides <= ENOUGH ? 'ride' : '') : !p || p.seated ? '' : !p.swim ? this.dragon(m, p.track.p, p.flies) || this.lantern(m, p.track.p, p.lamp) || this.dance(m, p.track.p) : this.rides < ENOUGH && !p.dive && this.near(m, p.track.p) ? 'board' : low ? 'up' : under && this.stair(m, p.track.p) ? 'stair' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
     show(this.root, playing && (under || share < 0.98 || !!say));
     if (this.root.hidden) return;
     show(this.row, under || share < 0.98);
@@ -95,6 +111,11 @@ export class Breath {
     else if (say === 'fly') fill(this.line, 'Đi tới đi lui được trên lưng rồng. ', touch ? 'Nút Nhảy' : kbd('Space'), ' kèm một hướng để nhảy xuống, bấm lần nữa thì mở đèn lồng.');
     else if (say === 'front') fill(this.line, 'Đi lên tận đầu rồng xem, viên ngọc bay ngay trước mũi nó.');
     else if (say === 'gem') fill(this.line, 'Vừa đi về phía viên ngọc vừa bấm ', touch ? 'nút Nhảy' : kbd('Space'), ' để chộp.');
+    else if (say === 'join') fill(this.line, 'Trẻ con đang rước đèn. Đi sát vào hàng là được đưa một cây đèn.');
+    else if (say === 'lamp') fill(this.line, 'Đi theo hàng ra tới biển. Nến sợ gió: chạy nhanh là tắt.');
+    else if (say === 'weak') fill(this.line, 'Nến sắp tắt! Đi chậm lại, hoặc nép sau lưng bạn khác cho khuất gió.');
+    else if (say === 'out') fill(this.line, 'Nến tắt rồi. Đứng sát một cây đèn còn sáng để châm lại.');
+    else if (say === 'shore') fill(this.line, 'Ra mép nước rồi đứng yên một lúc để thả đèn xuống biển.');
     else if (say === 'sap') fill(this.line, 'Bước vào giữa hai sào lúc sào mở, bước ra trước lúc sào chập.');
     else if (say === 'sap 0') fill(this.line, 'Sào kẹp chân rồi! Đứng ở khoảng trống, chờ sào mở rồi bước vào.');
     else if (say.startsWith('sap ')) fill(this.line, `Qua liền ${say.slice(4)} cặp sào`);

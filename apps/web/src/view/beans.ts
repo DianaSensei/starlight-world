@@ -40,6 +40,10 @@ export interface BeanPose {
   clap?: { apart: number; up: number };
   /** Pulls on a rope beside it: how far it lies back and how hard it heaves just now, 0..1, and on which side of it the rope is, -1 or 1, and how high, m. */
   tug?: { lean: number; heave: number; side: number; up: number };
+  /** Holds something up in its right hand: gets the place of the hand and the way it faces. */
+  holds?: (hand: Vec, turn: Quat) => void;
+  /** Beats a small drum on its belt: how far the left and the right stick are off it, 0..1. */
+  taps?: readonly [number, number];
   /** Has fallen on its face, 0..1. */
   falls?: number;
   /** Drums on something right ahead: how far the left and the right stick are off it, 0..1. */
@@ -187,6 +191,20 @@ export function drawBean(b: Batches, p: BeanPose): void {
       hz = 0.36 - 0.14 * up;
       // The head comes down on the middle of the skin.
       b.get('b_stick').add(local(hx, hy, hz, q), qMul(q, qMul(qAxis(X, 1.05 - 1.15 * up), qAxis(Z, side * (0.42 - 0.3 * up)))), s);
+    } else if (p.taps) {
+      const up = p.taps[side > 0 ? 0 : 1];
+      hx = side * 0.29;
+      hy = 0.1 + 0.05 * up;
+      hz = 0.22;
+      // From beside the drum to the middle of its skin.
+      const [x, y, z] = [-side * (0.23 - 0.06 * up), -0.09 + 0.34 * up, 0.24 - 0.05 * up];
+      const l = Math.hypot(x, y, z);
+      b.get('b_stick').add(local(hx, hy, hz, q), qMul(q, aim(v3(x / l, y / l, z / l))), s);
+    } else if (p.holds && side < 0) {
+      hx = -0.3;
+      hy = 0.09 + Math.sin(t * 2.2) * 0.01;
+      hz = 0.25;
+      p.holds(local(hx, hy, hz, q), yaw);
     } else if (p.clap) {
       hx = (side * p.clap.apart) / s;
       hy = (0.24 + p.clap.up - (c.y - p.at.y) - 0.44 * s) / s;

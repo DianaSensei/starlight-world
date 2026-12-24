@@ -159,7 +159,9 @@ float lampLum(vec2 u){vec3 c=texture2D(lampMap,u).rgb;return c.r+c.g+c.b;}
 vec3 lampAt(vec3 w,vec3 n){vec2 s=vec2(${(1 / MAP_W).toFixed(8)},${(1 / MAP_D).toFixed(8)});vec2 u=(w.xz-vec2(${MAP.x0.toFixed(1)},${MAP.z0.toFixed(1)}))*s;vec4 m=texture2D(lampMap,u);float l=m.r+m.g+m.b;if(l<.003)return vec3(0.);
 vec2 g=vec2(lampLum(u+vec2(s.x,0.))-lampLum(u-vec2(s.x,0.)),lampLum(u+vec2(0.,s.y))-lampLum(u-vec2(0.,s.y)))/(l*2.)*7.;float dy=m.a/l-w.y;vec3 d=normalize(vec3(g.x,clamp(dy,-6.,6.)+.02,g.y));
 // Many lamps close together turn creamy instead of burning out.
-vec3 c=m.rgb/(1.+l*.17);c=mix(c,vec3(dot(c,vec3(.42,.42,.16))),clamp(l*.035,0.,.4));return c*clamp(dot(n,d)*.62+.38,0.,1.)/(1.+dy*dy*.075);}`;
+vec3 c=m.rgb/(1.+l*.17);c=mix(c,vec3(dot(c,vec3(.42,.42,.16))),clamp(l*.035,0.,.4));
+// What hangs over the water hardly gets down to the bed of the sea.
+if(w.y<0.&&m.a>0.)c*=exp(w.y*.9);return c*clamp(dot(n,d)*.62+.38,0.,1.)/(1.+dy*dy*.075);}`;
 
 /** What the weather leaves on a surface: `xS` snow, `xW` water. Things on the frozen island are always snowed in. */
 const WEATHER = `

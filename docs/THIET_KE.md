@@ -96,7 +96,7 @@ Luật ở `packages/sim/src/tackle.ts`, luồn dây ở `roping.ts`, bánh xe v
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **73 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **76 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
@@ -354,6 +354,13 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Lúc không ai chơi thì sợi thừng nằm sẵn trên vạch vôi, khăn đỏ ở giữa; giờ hội có ba người phố đứng chờ và vẫy. Có người nắm dây thì họ chạy lại đủ đội trong 6 giây. Phân thắng bại thì bên thua ngã sấp chừng hai giây, bên thắng nhảy, người xem reo.
   - Tiếng HÒ DÔ của hai đội (`play/heaving.ts`, `play/shout.ts`) tính từ nhịp trong luật chứ không từ tin nhắn trên mạng, nên nghe đúng lúc vạch khép lại. Khán giả đứng sau dây không giành phím E của sợi dây.
   - Ba khám phá: thắng một keo, hai bạn cùng đội giật đúng một tiếng DÔ rồi thắng keo ấy, hạ cả năm đội liền nhau.
+- **Rước đèn** (`march.ts`): tối mùa thu, lúc 17 giờ 54 và 20 giờ 21, chín đứa trẻ xếp hàng từ sân hội đi vào chợ, vòng quanh cây đa rồi ra mép biển, chừng 80 giây. Đứa đi đầu đánh trống con. Chỗ của từng đứa suy ra từ đồng hồ nên không phải gửi. Tối đó có mưa thì nghỉ.
+  - Đi sát hàng thì được đưa một cây đèn: ông sao, cá chép hoặc thỏ. Ai chưa rước lần nào thì thấy biển chỉ đường tới hàng, dù vào phố muộn.
+  - Nến sợ không khí thổi qua nó, dù là gió thổi hay do mình chạy. Đi bộ thì cháy tốt, chạy hai ba giây là tắt. Có người đứng phía đầu gió thì chỉ còn 35 phần trăm gió.
+  - Nến tắt thì đứng sát một cây đèn đang cháy, của trẻ con hay của bạn, là bén lại.
+  - Tới biển, cả hàng quay mặt ra khơi rồi lần lượt thả đèn hoa. Đứng yên ở mép nước là đèn của mình cũng xuống theo. Gió đất đẩy đèn ra xa; đèn của người chơi ra tới khơi thì cả phố được 15 Xu.
+  - Mỗi lượt rước mỗi người một cây đèn. Bỏ hàng đi quá xa, hay tay bận việc khác, thì đèn được trả lại.
+  - Ba khám phá: thả đèn, châm lại nến, xin lửa của bạn.
 
 ### Cá chép hoá rồng
 
