@@ -19,8 +19,7 @@ Effect.ShadersStore.pdSkyVertexShader = 'precision highp float;attribute vec3 po
 Effect.ShadersStore.pdSkyFragmentShader = `precision highp float;precision highp sampler2DArray;varying vec3 vD;uniform sampler2DArray surfA;uniform sampler2D cloudA;uniform sampler2D cloudB;${AIR_ALL}
 float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 vec4 nz(vec2 q){return texture(surfA,vec3(q,${LAYER.noise}.));}
-// Only the sun itself may be brighter than where bloom sets in: any other bright patch would get a glaring edge.
-vec3 tame(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));float k=max(0.,l-.5);return c*(l>.5?(.5+.14*(1.-exp(-k/.3)))/l:1.);}
+#define tame airTame
 // The same for clouds, which may come closer to that limit: they are the whitest thing in the sky.
 vec3 hold(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));return c*(l>.57?(.57+.065*(1.-exp((.57-l)/.12)))/l:1.);}
 float puff(vec2 q){vec4 a=nz(q*.055+airDir.w*.0006);vec4 b=nz(q*.21-airDir.w*.0011);return a.r*.62+a.g*.2+b.r*.24+b.b*.09-.07;}
@@ -78,6 +77,7 @@ c=mix(c,mix(cc,airSky(vec3(d.x,0.,d.z)),smoothstep(.2,.02,d.y)*.55),cl*.93);}}
 if(airMood.x<.96){vec3 c0=c;heaps(c,d,s,night);c=mix(c0,c,1.-smoothstep(.25,.85,airMood.x));}
 if(airMood.x>.01&&d.y>-.02)deck(c,d,s);
 if(airMood.w>.01)bow(c,d);
+if(d.y<0.&&eye.y>0.)c=mix(c,airFar(d,eye),smoothstep(.0,-.004,d.y));
 if(d.y<.12&&d.y>-.03){float px=fwidth(d.y)*1.2;vec3 hz=tame(airSky(vec3(d.x,.02,d.z))+airGlow(vec3(d.x,.02,d.z)));
 float a=ridge(az,.6)*.062;c=mix(c,mix(hz,airTop.rgb*.55+airMid.rgb*.35,.3),smoothstep(-px,px,a-d.y)*smoothstep(.0,.012,a)*smoothstep(-.03,.004,d.y)*veil);
 float b=ridge(az,3.9)*.036;c=mix(c,mix(hz,airTop.rgb*.5+airMid.rgb*.25,.52),smoothstep(-px,px,b-d.y)*smoothstep(.0,.009,b)*smoothstep(-.03,.004,d.y)*veil);}

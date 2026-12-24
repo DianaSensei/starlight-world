@@ -42,7 +42,8 @@ sl+=vec2(texture2D(rip,ru+vec2(e,0.)).x-texture2D(rip,ru-vec2(e,0.)).x,texture2D
 vec3 n=normalize(vec3(-sl.x,1.,-sl.y));
 if(eye.y<0.){vec3 d=-v;vec3 o=refract(d,-n,1.33);vec3 c=airSea(d)*1.25;if(dot(o,o)>.01){float win=smoothstep(.0,.3,o.y);c=mix(c,airSky(o)*.95+sunCol*pow(max(dot(o,sunDir),0.),70.)*1.6,win);}
 vec4 hz=airHaze(vW,eye);gl_FragColor=vec4(mix(c,hz.rgb,hz.a),1.);return;}
-vec2 uv=(vW.xz-area.xy)/area.zw;vec2 rim=smoothstep(vec2(0.),vec2(.03),min(uv,1.-uv));float inside=rim.x*rim.y;float depth=max(0.,-mix(-12.,bedAt(uv),inside));
+vec2 uv=(vW.xz-area.xy)/area.zw;vec2 rim=smoothstep(vec2(0.),vec2(.03),min(uv,1.-uv));float inside=rim.x*rim.y;float depth=max(0.,-mix(-12.,bedAt(uv),inside));// The map of the bed ends at 8 m, past that it is as deep as the open sea around it.
+depth+=4.*smoothstep(6.8,8.,depth)*inside;
 float day=1.-p.y;vec3 light=airMid.rgb*.9+airTop.rgb*.7+vec3(.012,.016,.02)+sunCol*.42*day;light*=1.-.2*shade;
 // Light loses red first, then green, on its way down to the bed and back to the eye.
 float path=depth/sqrt(1.-(1.-up*up)*.565);vec3 tr=exp(-path*vec3(.5,.13,.1));
@@ -73,7 +74,7 @@ foam=max(foam,smoothstep(.8-thick*.72,.95-thick*.72+foot*3.,max(big,fine*.9))*sm
 c+=vec3(.05,.2,.2)*light*min(froth,1.)*(1.-foam);}
 c=mix(c,white*(light*.92+.03),foam*.88);
 float alpha=max(max(1.-see,fr),foam);
-vec4 hz=airHaze(vW,eye);float f=max(hz.a,smoothstep(260.,800.,dist));c=mix(c,hz.rgb,f);alpha=mix(alpha,1.,f);
+vec4 hz=airHaze(vW,eye);float f=smoothstep(260.,800.,dist);c=mix(mix(c,hz.rgb,hz.a),airFar(-v,eye),f);alpha=mix(alpha,1.,max(hz.a,f));
 gl_FragColor=vec4(c,alpha);}`;
 
 /** The sea: peaked waves, colour from how far light travels in it, foam along every shore, and the view from below. */
