@@ -186,6 +186,18 @@ def t_potframe(s):
 
 
 @fair
+def t_potstand(s):
+    """A short post that the cloth and the stick for the pots wait at."""
+    s.lathe((0, 0, 0), [(.15, 0), (.14, .06), (.07, .11), (0, .11)], 'stone2', 14)
+    bamboo(s, (0, .05, 0), (0, .86, 0), .045, .3, 11)
+    s.ball((0, .86, 0), .05, 'brass', (1, .5, 1), 12)
+    s.rod((0, .42, -.02), (.2, .47, .02), .014, 'bamboo2', 7)
+    for d in (-1, 1):
+        s.ball((d * .05, .5, .045), .042, 'red', (1.2, .8, .6), 10, (0, 0, d * .5))
+    s.ball((0, .5, .055), .022, 'yellow', seg=8)
+
+
+@fair
 def t_potneck(s):
     """What is left on the string when the pot is gone: the neck in its loops of rope, with a broken edge."""
     y = -.62

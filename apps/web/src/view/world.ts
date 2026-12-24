@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, AXLE, bellSize, calls, cargoDef, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, partDef, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, AXLE, bellSize, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, partDef, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -27,7 +27,7 @@ import { Springs } from '../gfx/springs';
 import { FairView } from './fair';
 import { MarchView } from './march';
 import { holds, TugView } from './tug';
-import { PotsView, type PotsState } from './pots';
+import { PotsView } from './pots';
 import { Seasons } from './seasons';
 import { drawBall, flakes } from './snow';
 import { ResidentView } from './residents';
@@ -205,8 +205,8 @@ export class WorldView {
     this.fair.draw(dyn, m, dt, time, stage.sky.state.night, eye, own, spots);
     this.march.draw(dyn, fx, m, eye, own, time, dt, stage.sky.state.night, spots);
     this.tug.draw(dyn, fx, m, time, dt, eye, own);
-    this.pots.draw(dyn, fx, (m as { pots?: PotsState }).pots, m, time, dt, eye);
-    this.cloth.frame((m as { pots?: PotsState }).pots?.who === m.you && !!marks.hideMe, this.walk.get(m.you)?.speed ?? 0, time, dt);
+    this.pots.draw(dyn, fx, m, time, dt, eye, own);
+    this.cloth.frame(!!clothOf(m.pots, m.you) && !!marks.hideMe, this.walk.get(m.you)?.speed ?? 0, time, dt);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => this.bubble(p, wild));
@@ -398,7 +398,7 @@ export class WorldView {
       const hang = this.ropes.lead.get(p.id);
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
-      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: this.pots.coat(p.id, p.color, p.swim), whack: (m as { pots?: PotsState }).pots?.who === p.id ? this.pots.stick(p.id) : undefined, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.dive || p.rides) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);

@@ -37,17 +37,17 @@ export class Cloth {
   frame(on: boolean, step: number, time: number, dt: number): void {
     this.k = Math.max(0, Math.min(1, this.k + (on ? dt / 0.45 : -dt / 0.25)));
     this.lift += (Math.abs(Math.sin(time * 5.5)) * Math.min(1, step / 4) * 0.02 - this.lift) * Math.min(1, dt * 10);
-    if (!this.k) {
-      this.post?.dispose();
-      this.post = undefined;
-      return;
-    }
-    this.post ??= this.make(time);
     this.time = time;
+    if (this.k > 0 === this.worn) return;
+    // Kept for the next time: thrown away while its shader is still being made it would trouble the engine.
+    this.worn = this.k > 0;
+    if (!this.worn) this.camera.detachPostProcess(this.post!);
+    else if (this.post) this.camera.attachPostProcess(this.post);
+    else this.post = this.make();
   }
+  private worn = false;
   private time = 0;
-  private make(time: number): PostProcess {
-    this.time = time;
+  private make(): PostProcess {
     const p = new PostProcess('cloth', 'pdCloth', ['cloth', 'screen'], null, 1, this.camera, Texture.BILINEAR_SAMPLINGMODE);
     p.onApply = (e) => {
       const k = this.k * this.k * (3 - 2 * this.k);

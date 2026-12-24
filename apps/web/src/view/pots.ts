@@ -1,54 +1,43 @@
 import type { Mirror } from '@starlight/net';
-import { FAIR, fairAt, qAxis, qMul, qYaw, rotate, smoothstep, v3, wind, type Quat, type Vec } from '@starlight/sim';
+import { BEAM, CALLERS, clothOf, cordOf, FAIR, fairAt, knotAt, POTS_A, POTS_B, qAxis, qMul, qYaw, rotate, smoothstep, STANDS, swayOf, v3, wind, type Pot, type PotKind, type PotsState, type Quat, type Vec } from '@starlight/sim';
 import { aim } from './aim';
 import type { Batches } from './batches';
+import { drawBean, room } from './beans';
 import type { Fx } from './fx';
 import { rod } from './town';
 
-export type PotKind = 'xu' | 'sweets' | 'flour' | 'water' | 'soot' | 'bell' | 'hen';
-export interface PotsState {
-  /** What hangs there from left to right, and when each was broken, by the clock of the town; 0 while it is whole. */
-  pots: readonly { k: PotKind; t: number }[];
-  /** Whoever wears the cloth and holds the stick, 0 for nobody. */
-  who: number;
-}
+/** Somebody swings the stick: which pot will break, and which one only gets a push; -1 for none. */
 export interface Whack {
   who: number;
   at: Vec;
-  /** Way the bean faces. */
-  dir: number;
-  /** Which pot it broke, and which one only got a push; -1 for none. */
+  yaw: number;
   pot: number;
   near: number;
 }
-
-/** The frame stands here on the festival ground, and so far apart are the pots, m. */
-const [A, B, APART, BEAM] = [6.4, 3, 1.25, 2.55];
 const at = (a: number, b: number, y: number): Vec => {
   const p = fairAt(a, b);
   return v3(p.x, FAIR.h + y, p.z);
 };
-const ropeOf = (i: number): number => [0.36, 0.46, 0.33, 0.5, 0.4][i % 5];
-/** From the loop of a pot down to its belly, m. */
-const BELLY = 0.42;
 const X = v3(1, 0, 0);
 const Z = v3(0, 0, 1);
 const ALONG = FAIR.yaw;
-/** A swing takes so long, s, and the stick meets a pot at that part of it. */
+/** A swing takes so long, s. */
 export const SWING = 0.5;
-const MEETS = 0.52;
-/** Flour and soot stay on a bean for so long, s. */
-const COATS = 40;
+/** New pots are pulled up from the ground one after the other, in so many seconds each. */
+const HOISTS = 0.8;
+/** Two children who call come running from here when somebody plays alone, m/s. */
+const FROM = [at(-1.5, 9.4, 0), at(12.2, 9.6, 0)] as const;
+const RUNS = 4.6;
+const KIDS = [{ color: 8, hat: 'h_cat', size: 0.8 }, { color: 4, hat: 'h_propel', size: 0.84 }] as const;
 
-interface Bob {
-  /** How far it hangs out along the frame and across it, rad, and how fast that changes. */
+interface Kid {
   x: number;
   z: number;
-  vx: number;
-  vz: number;
-  /** Turned about its string, rad. */
   yaw: number;
-  drip: number;
+  out: number;
+  step: number;
+  /** Calls until then, by the clock of the page. */
+  calls: number;
 }
 interface Bit {
   model: string;
@@ -67,92 +56,108 @@ interface Bit {
 
 /** Clay pots on strings to be broken blindfold: how they sway, what hints at their contents, and what comes out of them. */
 export class PotsView {
-  private readonly bobs: Bob[] = Array.from({ length: 5 }, (_, i) => ({ x: 0, z: 0, vx: 0, vz: 0, yaw: i * 1.3, drip: i * 0.3 }));
+  private readonly drips = [0, 0.3, 0.6, 0.9, 1.2];
   private bits: Bit[] = [];
   /** Swings that are going on, by bean: when each began, by the clock of the page. */
   private readonly swings = new Map<number, number>();
-  /** Beans that got something over them: what paint, and until when. */
-  private readonly coats = new Map<number, { paint: number; until: number }>();
-  private late: { t: number; run: () => void }[] = [];
+  private readonly kids: Kid[] = FROM.map((p) => ({ x: p.x, z: p.z, yaw: 0, out: 0, step: 0, calls: 0 }));
   private time = 0;
 
-  /** The place a pot hangs down to. */
-  private belly(i: number): Vec {
-    const o = this.bobs[i];
-    return this.down(i, ropeOf(i) + BELLY, o);
-  }
-  private down(i: number, l: number, o: Bob): Vec {
-    const knot = at(A + (i - 2) * APART, B, BEAM);
-    // Along the frame is (0.8, -0.6), across it (0.6, 0.8).
-    const [sx, sz] = [Math.sin(o.x) * l, Math.sin(o.z) * l];
-    return v3(knot.x + 0.8 * sx + 0.6 * sz, knot.y - Math.cos(o.x) * Math.cos(o.z) * l, knot.z - 0.6 * sx + 0.8 * sz);
-  }
-
-  draw(b: Batches, fx: Fx, s: PotsState | undefined, m: Mirror, time: number, dt: number, eye: Vec): void {
-    const far = Math.hypot(eye.x - FAIR.x, eye.z - FAIR.z);
+  draw(b: Batches, fx: Fx, m: Mirror, time: number, dt: number, eye: Vec, me: Vec | undefined): void {
     this.time = time;
-    this.late = this.late.filter((l) => (l.t > time ? true : (l.run(), false)));
-    if (far > 130) return;
-    b.get('t_potframe').add(at(A, B, 0), qYaw(ALONG));
-    if (!s?.who) this.leaning(b);
-    if (s) s.pots.forEach((pot, i) => this.pot(b, fx, s, pot, i, m, time, dt));
+    if (Math.hypot(eye.x - FAIR.x, eye.z - FAIR.z) > 130) return;
+    const s = m.pots;
+    b.get('t_potframe').add(at(POTS_A, POTS_B, 0), qYaw(ALONG));
+    // Cloth and stick wait by their posts; whoever plays has them.
+    STANDS.forEach((p, i) => {
+      b.get('t_potstand').add(p, qYaw(ALONG));
+      if (i < STANDS.length - (s?.cloths.length ?? 0)) this.waiting(b, p, m.shown);
+    });
+    s?.pots.forEach((pot, i) => this.pot(b, fx, s, pot, i, m, time, dt));
+    this.children(b, m, time, dt, eye, me);
     this.fall(b, m, dt);
   }
 
-  /** The stick with the cloth on it leans against the frame when nobody plays. */
-  private leaning(b: Batches): void {
-    const p = at(A - 3.0, B + 0.42, 0.26);
-    const q = qMul(qYaw(ALONG), qMul(qAxis(X, -0.3), qAxis(Z, -0.1)));
-    b.get('t_whack').add(p, q, 1.15);
-    b.get('t_blind').add(v3(p.x + rotate(q, v3(0, 0.62, 0)).x, p.y + 0.55, p.z + rotate(q, v3(0, 0.62, 0)).z), qMul(q, qAxis(X, 1.2)), 0.55);
+  /** The stick leans on the post, the cloth hangs over it. */
+  private waiting(b: Batches, p: Vec, t: number): void {
+    const lean = qMul(qYaw(ALONG), qMul(qAxis(X, -0.24), qAxis(Z, -0.1)));
+    b.get('t_whack').add(v3(p.x + 0.16, p.y + 0.24, p.z + 0.24), lean, 1);
+    b.get('t_blind').add(v3(p.x, p.y + 0.72 + 0.004 * Math.sin(t), p.z), qMul(qYaw(ALONG + 0.5), qAxis(X, 0.42)), 0.62, 0.8, 0.62);
   }
 
-  private pot(b: Batches, fx: Fx, s: PotsState, pot: { k: PotKind; t: number }, i: number, m: Mirror, time: number, dt: number): void {
-    const o = this.bobs[i];
-    const l = ropeOf(i) + 0.4;
+  private pot(b: Batches, fx: Fx, s: PotsState, pot: Pot, i: number, m: Mirror, time: number, dt: number): void {
     const whole = !pot.t;
-    const mid = this.belly(i);
-    const w = wind(mid.x, mid.y, mid.z, m.shown, m.sky);
-    // A pendulum in the wind; an empty neck is light and dances.
-    const g = 9.8 / l;
-    const push = (whole ? 0.05 : 0.16) * w.speed * w.speed * 0.1;
-    const [ux, uz] = w.speed > 0.01 ? [(0.8 * w.x - 0.6 * w.z) / w.speed, (0.6 * w.x + 0.8 * w.z) / w.speed] : [0, 0];
-    // The hen in it cannot sit still.
-    const fidget = whole && pot.k === 'hen' && Math.sin(time * 0.9 + i) > 0.93 ? Math.sin(time * 31) * 9 : 0;
-    const steps = Math.max(1, Math.ceil(dt / 0.012));
-    for (let k = 0; k < steps; k++) {
-      const h = Math.min(dt, 0.1) / steps;
-      const loss = Math.exp(-(whole ? 0.32 : 1.1) * h);
-      o.vx = (o.vx + (-g * Math.sin(o.x) + ux * push * g + fidget) * h) * loss;
-      o.vz = (o.vz + (-g * Math.sin(o.z) + uz * push * g) * h) * loss;
-      o.x += o.vx * h;
-      o.z += o.vz * h;
-    }
-    o.yaw += (Math.sin(time * 0.35 + i * 2.1) * 0.25 + o.vx * 0.3) * dt;
-    const knot = at(A + (i - 2) * APART, B, BEAM);
-    const top = this.down(i, ropeOf(i), o);
+    const knot = knotAt(i);
+    const hoist = smoothstep(0, HOISTS, m.shown - s.hung - i * 0.13);
+    const cord = cordOf(i) + (BEAM - 0.75 - cordOf(i)) * (1 - hoist);
+    const push = swayOf(pot, m.shown);
+    // The wind only plays with a full pot: it hangs where the rules say. What is left of a broken one dances.
+    const w = wind(knot.x, knot.y - 0.6, knot.z, m.shown, m.sky);
+    const blow = (whole ? 0.0012 : 0.007) * w.speed;
+    const [wa, wb] = [(0.8 * w.x - 0.6 * w.z) * blow, (0.6 * w.x + 0.8 * w.z) * blow];
+    const own = whole ? 0.012 : 0.05;
+    // A hen cannot sit still.
+    const fidget = whole && pot.k === 'hen' ? Math.max(0, Math.sin(time * 0.9 + i) - 0.86) * 0.35 * Math.sin(time * 27) : 0;
+    const la = push.a + wa + own * Math.sin(time * 3.1 + i * 1.7) + fidget;
+    const lb = push.b + wb + own * Math.sin(time * 2.6 + i * 2.3);
+    const [sa, sb] = [Math.sin(la), Math.sin(lb)];
+    const d = v3(-(0.8 * sa + 0.6 * sb), Math.cos(la) * Math.cos(lb), -(-0.6 * sa + 0.8 * sb));
+    const top = v3(knot.x - d.x * cord, knot.y - d.y * cord, knot.z - d.z * cord);
     rod(b, knot, top, 0.009, 10, 0);
     // The string goes on straight through the pot.
-    const d = v3((knot.x - top.x) / ropeOf(i), (knot.y - top.y) / ropeOf(i), (knot.z - top.z) / ropeOf(i));
-    const q = qMul(aim(d), qYaw(o.yaw + i));
-    if (!whole) {
-      b.get('t_potneck').add(top, q);
-      return;
-    }
+    const l = Math.hypot(d.x, d.y, d.z);
+    const q = qMul(aim(v3(d.x / l, d.y / l, d.z / l)), qYaw(i * 2.3 + 0.35 * Math.sin(time * 0.31 + i * 2.1)));
+    if (!whole) return b.get('t_potneck').add(top, q);
     b.get('t_claypot').add(top, q);
-    this.hint(b, fx, pot.k, i, top, q, m, dt);
+    if (hoist > 0.99) this.hint(b, fx, pot.k, i, top, q, m, dt);
+  }
+
+  /** Two children who call the way to somebody without friends in town. */
+  private children(b: Batches, m: Mirror, time: number, dt: number, eye: Vec, me: Vec | undefined): void {
+    const cloth = m.pots?.cloths[0];
+    const wanted = !!cloth && m.players.size < 2;
+    const player = cloth && m.players.get(cloth.who)?.track.p;
+    this.kids.forEach((f, i) => {
+      const goal = wanted ? CALLERS[i] : FROM[i];
+      const [dx, dz] = [goal.x - f.x, goal.z - f.z];
+      const far = Math.hypot(dx, dz);
+      const there = far < Math.max(0.05, RUNS * dt * 1.1);
+      f.out = Math.max(0, Math.min(1, f.out + (wanted || !there ? 1 : -1) * dt * 3));
+      if (f.out <= 0) return;
+      let [speed, yaw] = [0, f.yaw];
+      if (there) {
+        Object.assign(f, { x: goal.x, z: goal.z });
+        if (player) yaw = Math.atan2(player.x - f.x, player.z - f.z);
+      } else {
+        const go = Math.min(1, (RUNS * dt) / far);
+        Object.assign(f, { x: f.x + dx * go, z: f.z + dz * go });
+        [speed, yaw] = [RUNS, Math.atan2(dx, dz)];
+      }
+      f.yaw += Math.atan2(Math.sin(yaw - f.yaw), Math.cos(yaw - f.yaw)) * Math.min(1, dt * 11);
+      f.step += speed * dt * 3.4;
+      const k = KIDS[i];
+      const size = k.size * f.out;
+      const body = v3(f.x, FAIR.h + 0.62 * size, f.z);
+      const r = room(body, eye, me);
+      if (r < 0.05) return;
+      drawBean(b, { at: v3(body.x, body.y - 0.62 * size * (1 - r), body.z), face: f.yaw, speed, phase: f.step, grounded: true, color: k.color, hat: k.hat, size: size * r, time: time + i * 0.7, emote: there && time < f.calls ? 2 : 0 });
+    });
+  }
+  /** One of the two shouts: 0 or 1. */
+  calls(kid: number): void {
+    const f = this.kids[kid];
+    if (f) f.calls = this.time + 0.9;
   }
 
   /** What a friend who looks closely can tell from outside. */
   private hint(b: Batches, fx: Fx, k: PotKind, i: number, top: Vec, q: Quat, m: Mirror, dt: number): void {
-    const o = this.bobs[i];
     const on = (x: number, y: number, z: number): Vec => {
       const r = rotate(q, v3(x, y, z));
       return v3(top.x + r.x, top.y + r.y, top.z + r.z);
     };
-    o.drip -= dt;
-    const due = o.drip < 0;
-    if (due) o.drip = 0.7 + Math.random() * 1.6;
+    this.drips[i] -= dt;
+    const due = this.drips[i] < 0;
+    if (due) this.drips[i] = 0.7 + Math.random() * 1.6;
     const under = on(0, -0.63, 0);
     if (k === 'water') {
       if (m.sky.cover > 0.3) for (const [a, l] of [[0.4, 1], [2.1, 0.7], [4.4, 0.85]] as const) b.get('t_icicle').add(on(Math.cos(a) * 0.08, -0.61, Math.sin(a) * 0.08), q, l);
@@ -170,27 +175,14 @@ export class PotsView {
     } else if (k === 'xu' && due && Math.random() < 0.6) fx.sparks(on(0, -0.2, 0), 2, 0.35, 3, 0.5, 1, 0.03);
   }
 
-  /** Somebody swung the stick. The pot breaks when the stick is there. */
-  event(fx: Fx, e: Whack, s: PotsState | undefined, m: Mirror): void {
+  /** Somebody swings the stick. */
+  whack(e: Whack): void {
     this.swings.set(e.who, this.time);
-    this.late.push({ t: this.time + SWING * MEETS, run: () => {
-      const [fx0, fz0] = [Math.sin(e.dir), Math.cos(e.dir)];
-      const kick = (i: number, v: number): void => {
-        const o = this.bobs[i];
-        if (!o) return;
-        o.vx += (0.8 * fx0 - 0.6 * fz0) * v;
-        o.vz += (0.6 * fx0 + 0.8 * fz0) * v;
-      };
-      if (e.near >= 0) kick(e.near, 2.6);
-      if (e.pot < 0 || !s?.pots[e.pot]) return;
-      // The beam shakes with it.
-      this.bobs.forEach((o, i) => i !== e.pot && (o.vx += (Math.random() - 0.5) * 1.1));
-      this.burst(fx, s.pots[e.pot].k, this.belly(e.pot), fx0, fz0, m, e.who);
-      kick(e.pot, 5);
-    } });
   }
 
-  private burst(fx: Fx, k: PotKind, c: Vec, dx: number, dz: number, m: Mirror, who: number): void {
+  /** A pot breaks and lets go of what is in it. */
+  burst(fx: Fx, k: PotKind, c: Vec, yaw: number, m: Mirror): void {
+    const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)];
     const r = (n: number): number => (Math.random() - 0.5) * 2 * n;
     const toss = (model: string, n: number, size: number, o: Partial<Bit> & { up?: number; out?: number } = {}): void => {
       for (let i = 0; i < n; i++) {
@@ -221,22 +213,11 @@ export class PotsView {
         fx.add({ p: { ...c }, v: v3(Math.cos(a) * s + dx, Math.random() * 2.2, Math.sin(a) * s + dz), size: 0.09 + Math.random() * 0.1, grow: 0.2, lit: 0, life: 0.9, g: 9 });
       }
     } else if (k === 'hen') toss('t_feather', 26, 1.1, { up: 2.6, out: 1.4, sails: true, hop: 0, life: 9 });
-    if (k !== 'flour' && k !== 'soot') return;
-    for (const p of m.players.values()) {
-      const d = Math.hypot(p.track.p.x - c.x, p.track.p.z - c.z);
-      if (p.id === who || d < 1.7) this.coats.set(p.id, { paint: k === 'flour' ? 9 : 10, until: this.time + COATS });
-    }
   }
 
-  /** The paint of a bean that flour or soot came down on, until it has blown off or been washed off. */
-  coat(id: number, own: number, wet: boolean): number {
-    const c = this.coats.get(id);
-    if (!c) return own;
-    if (wet || this.time > c.until) this.coats.delete(id);
-    return c.paint;
-  }
   /** How the stick is held: 0 ready, and up to 1 through a swing. */
-  stick(id: number): number {
+  stick(m: Mirror, id: number): number | undefined {
+    if (!clothOf(m.pots, id)) return undefined;
     const t = this.swings.get(id);
     if (t === undefined) return 0;
     const u = (this.time - t) / SWING;
