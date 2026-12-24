@@ -41,6 +41,8 @@ export class Hud {
   guide = '';
   /** What the coach points at. */
   private signs: Tag[] = [];
+  /** Order whose goods can wait. */
+  private later = '';
   /** Who the player is speaking with: their sign is out of the way. */
   talking = '';
   readonly check = new CheckCard();
@@ -250,8 +252,9 @@ export class Hud {
     }), tool.t === 'wire' && el('div.slot.tool.on', 'Nối dây'), tool.t === 'rope' && el('div.slot.tool.on', 'Dây thừng'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'), tool.t === 'feed' && el('div.slot.tool.on', 'Mời'), tool.t === 'brush' && el('div.slot.tool.on', { soap: 'Xà phòng', glue: 'Hồ', water: 'Rửa', paint: 'Cọ' }[tool.what]));
   }
 
-  coach(parts: (string | [string])[] | null, signs: Tag[]): void {
+  coach(parts: (string | [string])[] | null, { signs, later }: { signs: Tag[]; later: string }): void {
     this.signs = signs;
+    this.later = later;
     const key = JSON.stringify(parts);
     if (key === this.coachKey) return;
     this.coachKey = key;
@@ -292,7 +295,7 @@ export class Hud {
         const d = Math.hypot(z.x - me.x, z.z - me.z);
         if (d > z.r) list.push({ cls: 'goal', text: `${PLACE_NAMES[o.to][0].toUpperCase()}${PLACE_NAMES[o.to].slice(1)} ${d.toFixed(0)} m`, p: { x: z.x, y: z.y + 3, z: z.z }, edge: true });
       }
-      if (o.from && o.items.length) {
+      if (o.from && o.items.length && o.id !== this.later) {
         // Goods still waiting where they were handed out.
         const s = DEPOTS[o.from];
         const d = Math.hypot(s.x - me.x, s.z - me.z);

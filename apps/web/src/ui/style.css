@@ -138,11 +138,14 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .tugbox .half:nth-child(2) { border-radius: 0 999px 999px 0; }
 .tugbox .half.me { background: rgb(255 194 51 / .5); }
 .tugbox .half.weak { background: var(--red); }
+.tugbox .goal { position: absolute; top: -3px; bottom: -3px; left: 0; border-right: 3px solid #fff; background: rgb(255 255 255 / .38); border-radius: 999px 0 0 999px; }
+.tugbox .goal:nth-child(4) { left: auto; right: 0; border: 0; border-left: 3px solid #fff; border-radius: 0 999px 999px 0; }
 .tugbox .flag { position: absolute; top: -6px; width: 12px; height: 24px; margin-left: -6px; border-radius: 4px; background: #e2323f; box-shadow: 0 0 0 2.5px #fff; }
 .tugbox .word { grid-area: word; justify-self: end; font-size: 21px; line-height: 1.1; white-space: nowrap; }
 .tugbox .word.good { color: var(--jade); }
 .tugbox .beat { grid-area: beat; position: relative; height: 46px; display: grid; place-items: center; }
 .tugbox .beat kbd { min-width: 62px; line-height: 30px; font-size: 15px; border-radius: 9px; transition: background .08s, scale .08s; }
+.tugbox .beat.over { visibility: hidden; }
 .tugbox .beat.now kbd { background: var(--lamp); scale: 1.12; }
 .tugbox .beat.free kbd { box-shadow: 0 2px 0 #9aa0d8, 0 0 0 3px rgb(63 220 198 / .8); }
 .tugbox .ring { position: absolute; left: 50%; top: 50%; }

@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { addScaled, BUILDINGS, clamp, cross, dist, norm, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, BUILDINGS, clamp, cross, dist, norm, sub, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -103,9 +103,16 @@ export class Eye {
     cam.fov = 0.9;
   }
 
+  /** Is nothing that stands there for good between two places? */
+  sees: (a: Vec, b: Vec) => boolean = () => true;
+
   /** `carrier`: construct the bean rides in; `extra`: more distance to see all of it. */
   update(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[], at: Vec, dt: number, extra: number, carrier: number, fast: number, building: boolean): void {
     const { heed, lean } = this;
+    this.sees = (a, b) => {
+      const hit = pick(m, terrain, nodes, a, norm(sub(b, a)), { max: dist(a, b) - 0.3, things: true });
+      return !hit || hit.t === 'person';
+    };
     const k1 = Math.min(1, dt * 2.5);
     const far = heed ? Math.min(0.5, 6 / Math.max(1, dist(heed, at))) : 0;
     for (const a of ['x', 'y', 'z'] as const) lean[a] += ((heed ? heed[a] - at[a] : 0) * far - lean[a]) * k1;
