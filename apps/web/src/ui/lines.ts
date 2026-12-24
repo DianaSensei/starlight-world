@@ -133,6 +133,8 @@ function talkOfTheTown(m: Mirror, name: string): string[] {
   add(h >= 5.6 && h < 8, 'Dậy sớm thế! Sáng nào phố cũng yên như này.');
   add(m.players.size > 1, `Hôm nay phố có ${m.players.size} đậu, vui hẳn.`);
   add((t.stats.toss ?? 0) > 25, `Nghe nói có đậu bay tới ${Math.round(t.stats.toss!)} m. Ai ném mà khoẻ thế?`);
+  add((t.stats.kite ?? 0) > 50, `Có con diều lên tới ${t.stats.kite} m đấy. {Me} ngó mỏi cả cổ.`);
+  add(h > 14 && h < 18.5 && sky.season[1] > 0.5 && sky.rain < 0.1 && sky.thunder < 0.2, 'Chiều nay gió đẹp. Giá diều ở cạnh sân hội ấy, {you} cứ lấy mà thả.');
   add(has('great'), 'Đèn Lớn sáng lại rồi. Tối nào {me} cũng ngước lên nhìn một lúc.');
   add(has('lamps') && !has('great'), 'Đèn quanh chợ tự sáng lúc nào {me} chẳng hay. Khéo thật.');
   add(has('cart') && !has('lamps'), 'Đèn chợ sáng lại được một góc rồi đấy. {Me} đếm từng cái.');

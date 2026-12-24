@@ -34,6 +34,7 @@ import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } fr
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
 import { dropRope } from './rope';
+import { kiteOn, layRack, stepKiting, takeKite, takeLine } from './kiting';
 import { fixLength, foldRopes, grabRope, passRope, reel, stepRoping, tie, untie } from './roping';
 import { stepSights } from './sights';
 import { beat } from './drum';
@@ -95,7 +96,7 @@ export interface TownState {
   gem?: boolean;
   /** A bell that the dragon answers. */
   answer?: Answer;
-  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Clay pots broken blindfold, and the quickest one, s. */ pots?: number; potIn?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Clay pots broken blindfold, and the quickest one, s. */ pots?: number; /** How high a kite has flown above the hands that held it, m. */ kite?: number; potIn?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -180,6 +181,7 @@ export class Game {
     for (const c of CRAGS) this.world.addStone(cragAt(c), cragR(c));
     layWreck(this.world);
     layPots(this.world);
+    layRack(this.world);
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
     this.world.onToss = (p, by, m) => record(this, p, by, m);
     this.world.onLoose = (who, fell) => who.forEach((id) => this.note(id, fell ? 'bad' : 'info', looseNote(fell)));
@@ -337,6 +339,7 @@ export class Game {
       case 'grab': {
         const it = w.items.get(cmd.item);
         if (!it || pl.seat) return;
+        if (it.kind === 'spool') return takeLine(this, pl, kiteOn(w, it.id));
         w.letGo(pl);
         if (it.broken) return 'Món này vỡ rồi. Mở sổ đơn (J) để gọi hàng mới.';
         if (!this.near(pl, w.itemPos(it.id), 4)) return 'Xa quá, lại gần hơn.';
@@ -370,6 +373,10 @@ export class Game {
         return tie(this, pl, cmd.to);
       case 'rope':
         return grabRope(this, pl, cmd.id, cmd.s);
+      case 'kite':
+        return takeKite(this, pl, cmd.kind);
+      case 'line':
+        return takeLine(this, pl, cmd.id);
       case 'taut':
         return fixLength(this, pl);
       case 'pass':
@@ -676,6 +683,7 @@ export class Game {
     }
     if (this.world.tick % 3 === 2) stepCritters(this);
     if (this.world.tick % 3 === 0) stepPots(this);
+    if (this.world.tick % 3 === 1) stepKiting(this, DT * 3);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
     if (this.world.tick % 6 === 1) stepBriefs(this);
     if (this.world.tick % 2 === 0) stepRaces(this);

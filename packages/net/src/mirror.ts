@@ -29,6 +29,12 @@ export class Track {
     const [a, b] = this.s.slice(-2);
     return !b || t - b.t > 0.4 || b.t <= a.t ? 0 : Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / (b.t - a.t);
   }
+  /** The same with its direction. */
+  speed(t: number): Vec {
+    const [a, b] = this.s.slice(-2);
+    const k = !b || t - b.t > 0.4 || b.t <= a.t ? 0 : 1 / (b.t - a.t);
+    return k ? v3((b.x - a.x) * k, (b.y - a.y) * k, (b.z - a.z) * k) : v3();
+  }
   read(t: number): void {
     const s = this.s;
     if (!s.length) return;
@@ -96,6 +102,8 @@ export interface ItemView {
   face?: boolean;
   /** Notes of a bell an animal comes to, a bit for each. */
   ear: number;
+  /** A kite that is in the air. */
+  up?: boolean;
 }
 export interface PlayerView {
   id: number;
@@ -255,7 +263,8 @@ export class Mirror {
           v.broken = (i[9] & 1) > 0;
           v.boxed = (i[9] & 2) > 0;
           v.face = (i[9] & 4) > 0;
-          v.ear = i[9] >> 3;
+          v.ear = (i[9] >> 3) & 255;
+          v.up = (i[9] & 2048) > 0;
           v.r = i[10] ?? undefined;
         }
         for (const p of m.players) {

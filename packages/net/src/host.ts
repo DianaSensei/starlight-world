@@ -26,7 +26,7 @@ const r4 = (v: number): number => Math.round(v * 10000) / 10000;
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const roundEnd = (e?: End): End | undefined => (!e || e.k === 'bean' ? e : { ...e, at: { x: r3(e.at.x), y: r3(e.at.y), z: r3(e.at.z) } });
-const ropeRow = (r: Rope): RopeRow => ({ id: r.id, len: r2(r.len), a: roundEnd(r.a), b: roundEnd(r.b), via: r.via?.length ? r.via.map((v) => [v.c, v.id, r2(v.s)]) : undefined, hands: [...r.hands].map(([who, s]) => [who, r2(s)]), pays: r.pays, load: r.load });
+const ropeRow = (r: Rope): RopeRow => ({ id: r.id, len: r2(r.len), a: roundEnd(r.a), b: roundEnd(r.b), via: r.via?.length ? r.via.map((v) => [v.c, v.id, r2(v.s)]) : undefined, hands: [...r.hands].map(([who, s]) => [who, r2(s)]), pays: r.pays, load: r.load, line: r.line && true });
 
 /** Runs one world and tells every player about it. The same class serves the solo game in the page and the online server. */
 export class Host {
@@ -307,7 +307,7 @@ export class Host {
       items: [...w.items.values()].map((i) => {
         const p = w.itemPos(i.id);
         const q = w.itemRot(i.id);
-        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0) | (earBits(this.game.minds.get(i.id)) << 3), i.r && r3(i.r)];
+        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0) | (earBits(this.game.minds.get(i.id)) << 3) | (w.kites.get(i.id)?.up ? 2048 : 0), i.r && r3(i.r)];
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();

@@ -4,7 +4,7 @@ import type { Game } from './game';
 import { add, clamp, dist, len, sub, v3, type Vec } from './math';
 import { bagText, type Bag } from './materials';
 import type { Player } from './players';
-import { dropRope, endAt, gripAt, hangs, holdRope, onPart, ROPE_MAX, ROPE_MIN, ropeOf, TAIL, TAUT, through, turnRound, wayOf, type End, type Rope } from './rope';
+import { dropRope, endAt, gripAt, hangs, holdRope, longest, onPart, ROPE_MAX, ROPE_MIN, ropeOf, TAIL, TAUT, through, turnRound, wayOf, type End, type Rope } from './rope';
 import { VIAS } from './tackle';
 import type { World } from './world';
 
@@ -85,10 +85,10 @@ export function tie(g: Game, p: Player, to: End): string | undefined {
     return void w.emit({ t: 'tie', at });
   }
   if (r.a && r.b) return 'Hai đầu dây đã buộc cả rồi.';
-  if (to.k === 'part' && r.a && kindAt(w, to) === 'pulley') return thread(w, p, r, to);
+  if (to.k === 'part' && r.a && !r.line && kindAt(w, to) === 'pulley') return thread(w, p, r, to);
   if (r.a && sameEnd(r.a, to)) return 'Hai đầu phải buộc vào hai chỗ khác nhau.';
   const l = spanTo(w, r, p, to);
-  if (l > ROPE_MAX) return `Dây dài nhất ${ROPE_MAX} m, chỗ này cách ${Math.round(l)} m.`;
+  if (l > longest(r)) return `Dây dài nhất ${longest(r)} m, chỗ này cách ${Math.round(l)} m.`;
   r.len = r.goal = Math.max(ROPE_MIN, l);
   if (r.a) r.b = to;
   else r.a = to;
@@ -100,7 +100,7 @@ export function tie(g: Game, p: Player, to: End): string | undefined {
 export function grabRope(g: Game, p: Player, id: number, s: number): string | undefined {
   const w = g.world;
   const r = w.ropes.get(id);
-  if (!r || p.seat || p.by || p.rope === id) return undefined;
+  if (!r || r.line || p.seat || p.by || p.rope === id) return undefined;
   const me = p.body.translation();
   // Slack swings about, so the places that hold it and the length say whether hands can be there at all.
   const reach = 4;
@@ -119,7 +119,7 @@ export function passRope(g: Game, p: Player, who: number): string | undefined {
   if (!g.near(p, at, ROPE_THROW)) return 'Xa quá, lại gần hơn.';
   if (q.seat || q.by || q.carry || q.haul || q.lift || q.rope) return `${q.name || 'Bạn ấy'} đang bận tay.`;
   const l = Math.max(r.len, r.a ? through(w, r, { p: at }) + 0.4 : 0);
-  if (l > ROPE_MAX) return `Dây dài nhất ${ROPE_MAX} m, chỗ này cách ${Math.round(l)} m.`;
+  if (l > longest(r)) return `Dây dài nhất ${longest(r)} m, chỗ này cách ${Math.round(l)} m.`;
   const paying = r.pays === p.id;
   dropRope(w, p);
   r.len = r.goal = l;
@@ -158,7 +158,7 @@ function theirs(g: Game, p: Player, r: Rope): string | undefined {
 /** Makes a rope shorter or longer; it is pulled in by hand, so a heavy load has to come off first. */
 export function reel(g: Game, p: Player, id: number, by: number): string | undefined {
   const r = g.world.ropes.get(id);
-  if (!r) return undefined;
+  if (!r || r.line) return undefined;
   const no = inReach(g, p, r) ? theirs(g, p, r) : 'Xa quá, lại gần hơn.';
   if (no) return no;
   // It never gets so short that its loose end slips out of the last pulley.
@@ -187,7 +187,7 @@ function loosen(g: Game, p: Player, r: Rope, end: 'a' | 'b'): string | undefined
 export function untie(g: Game, p: Player, id: number, end?: 'a' | 'b'): string | undefined {
   const w = g.world;
   const r = w.ropes.get(id);
-  if (!r) return undefined;
+  if (!r || r.line) return undefined;
   // Pressed twice, it does not take the rest of the rope away.
   if (end) return r.a && r.b ? loosen(g, p, r, end) : undefined;
   // Nobody is kept on a rope: from around the own waist it always comes off.
@@ -247,6 +247,7 @@ const RISE = 2.5;
 export function stepRoping(g: Game, dt: number): void {
   const w = g.world;
   for (const r of w.ropes.values()) {
+    if (r.line) continue;
     let f = feats.get(r);
     if (!f) feats.set(r, (f = { slide: new Map(), tug: 0, wheels: new Map(), feet: new Map() }));
     slides(g, r, f);
@@ -341,6 +342,8 @@ export interface RopeSave {
 const lasts = (e?: End): e is End => e?.k === 'part' || e?.k === 'still';
 export function saveRopes(w: World): RopeSave[] {
   return [...w.ropes.values()].flatMap((r) => {
+    // Kites hang on their rack again by the next visit.
+    if (r.line) return [];
     const via = (r.via ?? []).map(({ c, id }) => ({ c, id }));
     const [a, b] = lasts(r.a) ? [r.a, lasts(r.b) ? r.b : undefined] : [lasts(r.b) ? r.b : undefined, undefined];
     if (a !== r.a) via.reverse();

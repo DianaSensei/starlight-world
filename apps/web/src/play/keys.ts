@@ -103,13 +103,15 @@ export class Keys {
 }
 
 /** What keys and stick ask of the body, for a look that way. Nothing but the look counts while something else has the focus. */
-export function steer(k: Keys, on: boolean, look: { yaw: number; pitch: number }, tool: Tool['t'], roped: boolean, lamp = false): PlayerInput {
+export function steer(k: Keys, on: boolean, look: { yaw: number; pitch: number }, tool: Tool['t'], roped: boolean | 'line', lamp = false): PlayerInput {
   const f = on ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) || k.stick.y : 0;
   const r = on ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) || k.stick.x : 0;
   const l = Math.max(1, Math.hypot(f, r));
   const { yaw, pitch } = look;
   const jump = on && k.held('Space');
   const low = on && k.held('KeyC');
+  // With the line of a kite in the hands one button of the mouse winds it in and the other one lets it out.
+  const line = on && roped === 'line';
   return {
     mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l,
     mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l,
@@ -118,8 +120,8 @@ export function steer(k: Keys, on: boolean, look: { yaw: number; pitch: number }
     jump,
     // A thumb rests at the rim of its stick; with a candle in the hand that must not blow it out.
     run: k.held('ShiftLeft', 'ShiftRight') || (!lamp && Math.hypot(k.stick.x, k.stick.y) > 0.96),
-    slow: on && (roped ? k.held('KeyT') : tool !== 'none' && (low || (k.left && tool === 'part'))),
-    roll: low && tool === 'none',
+    slow: on && (roped ? k.held('KeyT') || (line && k.right) : tool !== 'none' && (low || (k.left && tool === 'part'))),
+    roll: (low || (line && k.left)) && tool === 'none',
     drive: { fwd: f, turn: r, act: jump ? 1 : 0, down: low ? 1 : 0 },
   };
 }

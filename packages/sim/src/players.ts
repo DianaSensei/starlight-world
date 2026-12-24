@@ -9,7 +9,7 @@ import { stay, stepRide, type Ride } from './elder';
 import { legs, PUFFS, type FxId } from './food';
 import { fling, landing, stepHeld, type Grip } from './friends';
 import { haulShare, type Haul } from './haul';
-import { arrive, dropRope, hangs, pullOff, TAUT } from './rope';
+import { arrive, bound, dropRope, hangs, pullOff } from './rope';
 import { GROUPS, type Controls } from './machine';
 import { sidestep } from './sidestep';
 import { onTug } from './tug';
@@ -66,8 +66,9 @@ export interface Player {
   lift: number;
   /** Something too heavy for one bean that it holds on to, with or without friends. */
   haul?: Haul;
-  /** Rope in its hands, 0 for none, and the pull on either side of them, N. */
+  /** Rope in its hands, 0 for none, whether that is the line of a kite, and the pull on either side of them, N. */
   rope: number;
+  line: boolean;
   tug?: [number, number];
   /** How far the hands are raised with it, m, and how fast it runs out through them, m/s; below zero it comes in. */
   up: number;
@@ -144,7 +145,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, wet: -9, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, wet: -9, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, line: false, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -219,8 +220,9 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const pressed = inp.jump && !p.jumpWas;
   p.jumpWas = inp.jump;
   if (!inp.jump) p.spent = false;
-  else if (ground && (p.glide || (p.rope && wasAir))) p.spent = true;
-  const careful = inp.slow && ground !== null && !inp.jump;
+  else if (ground && (p.glide || (p.rope && !p.line && wasAir))) p.spent = true;
+  // With the line of a kite in the hands that key lets it out.
+  const careful = inp.slow && !p.line && ground !== null && !inp.jump;
   const speed = (p.swim ? 3 : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
   let dir = norm(v3(inp.mx, 0, inp.mz));
   if (p.hauled) dir = stay(w, p, dir);
@@ -241,7 +243,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const want = add(scale(dir, speed), v3(base.x, 0, base.z));
   const slick = ground?.skin === 'soap' || ground?.skin === 'ice';
   // Glued feet hold on to anything; others slip when a rope pulls harder than a bean can.
-  const taut = !!p.rope || p.leash > TAUT;
+  const taut = bound(p);
   const firm = taut && !stuck ? pullOff(p, ((v.x - base.x) * dir.x + (v.z - base.z) * dir.z) / RUN) : 60;
   const grip = ground ? (ground.skin === 'soap' ? 3 : slick ? 5 : firm) : p.swim ? 14 : p.flown || w.time < (p.reels ?? 0) ? 2 : 16;
   const dv = sub(want, v3(v.x, 0, v.z));

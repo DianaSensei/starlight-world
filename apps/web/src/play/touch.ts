@@ -18,6 +18,8 @@ export class Touch {
   private stick: { id: number; x: number; y: number } | null = null;
   private eye: { id: number; x: number; y: number } | null = null;
   private readonly down = new Map<number, () => void>();
+  /** What is written on the buttons that thumbs are on. */
+  private readonly names = new Map<number, string>();
   private actKey = '';
   /** Pointing things out needs somebody to point them out to. */
   private readonly point: HTMLElement;
@@ -79,6 +81,7 @@ export class Touch {
       e.preventDefault();
       const end = press(e);
       const t = performance.now();
+      this.names.set(e.pointerId, name);
       if (end) this.down.set(e.pointerId, () => void setTimeout(end, Math.max(0, TAP - (performance.now() - t))));
     } }, name);
   }
@@ -96,6 +99,10 @@ export class Touch {
       return () => (keys.left = false);
     }, cls)];
     if (key === 'Chuột phải') return [this.button(name, () => keys.onRight())];
+    if (key === 'Giữ chuột phải') return [this.button(name, () => {
+      keys.right = true;
+      return () => (keys.right = false);
+    }, cls)];
     const shift = key.startsWith('Shift ');
     const code = CODES[shift ? key.slice(6) : key] ?? '';
     return code ? [this.button(name, () => {
@@ -118,6 +125,9 @@ export class Touch {
     if (key === this.actKey) return;
     // Nor does the button under an aiming thumb change its name.
     if (this.eye && this.down.has(this.eye.id)) return;
+    // And one that is held and still there stays held: the others wait for the thumb to lift.
+    const still = (name = ''): boolean => big.includes(name) || list.some(([, n]) => n === name);
+    if (this.down.size && [...this.down.keys()].every((id) => still(this.names.get(id)))) return;
     this.actKey = key;
     // With a single thing to do its button is the one that stands out.
     this.root.classList.toggle('one', !big[0]);

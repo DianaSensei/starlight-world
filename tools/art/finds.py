@@ -9,6 +9,7 @@ import dragon as loong_
 import elder as old
 import fair as feast
 import hats
+import kites as paper
 import march as walk
 import models
 import places
@@ -18,7 +19,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR}
+ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR, **paper.KITES}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -967,3 +968,139 @@ def coop(s):
     for i, at in enumerate([(-.62, .36, .1), (.66, .2, .12), (-.56, -.1, .3), (.5, .66, 0), (-.2, .74, .1)]):
         put(s, 't_feather', at, 2.4, (.4 + i, i * 1.3, .6 + i * .9))
     shards(s, [(.74, -.7, .2), (-.74, -.74, .2)], 2)
+
+
+SURF.update({'y_soot': ('3b3740', .7, 0, .05, 0), 'y_volt': ('fff3a0', .5, 0, 1, 0), 'y_kjade': ('45b98a', .85, 0, .4, 0), 'y_kplum': ('9a78e0', .85, 0, .4, 0), 'y_ksky': ('4d9bea', .85, 0, .4, 0), 'y_korange': ('ff9440', .85, 0, .4, 0), 'y_kgrass': ('6db04a', .85, 0, .1, 0)})
+
+
+def papered(what, tone):
+    """A paper kite in a colour of its own: icons have no paint."""
+    def draw(s):
+        n = len(s.bm.faces)
+        ALL[what](s)
+        s.bm.faces.ensure_lookup_table()
+        for f in s.bm.faces[n:]:
+            if s.keys[f[s.layer]] == 'paper':
+                f[s.layer] = s.keys.index(tone)
+    return draw
+
+
+def flown(s, what, tone, at, k, rot, to, tails=(), way=(-1, -.5), r=.014):
+    """A kite with its ribbons, and its line down to `to`. `way`: where the wind takes the ribbons."""
+    put(s, papered(what, tone), at, k, rot)
+    turn = Euler(rot, 'XYZ').to_matrix()
+    on = lambda p: Vector(at) + turn @ Vector(p) * k  # noqa: E731
+    for i, t in enumerate(tails):
+        a, d = on(t), Vector((*way, 0)).normalized()
+        side = Vector((-d.y, d.x, 0))
+        pts = [a + d * (u * .5) + side * (.06 * math.sin(u * 6 + i * 2)) for u in (0, .25, .5, .75, 1)]
+        for j, (p, q) in enumerate(zip(pts, pts[1:])):
+            patch_line(s, p, q, .05, tone if j % 2 else 'y_kcream')
+    a, b = on((0, .1, .62)), Vector(to)
+    mid = (a + b) / 2 + Vector((0, -.12 * (b - a).length, 0))
+    line(s, [tuple((a * (1 - t) + mid * t) * (1 - t) + (mid * (1 - t) + b * t) * t) for t in [i / 10 for i in range(11)]], r)
+
+
+def patch_line(s, a, b, w, surf):
+    """A piece of ribbon from `a` to `b`, seen from in front."""
+    d = (b - a).normalized()
+    n = Vector((-d.y, d.x, 0)) * w
+    for side in (1, -1):
+        pts = [a + n, a - n, b - n, b + n]
+        if (pts[1] - pts[0]).cross(pts[3] - pts[0]).z * side < 0:
+            pts.reverse()
+        s._cards([([p + Vector((0, 0, side * .006)) for p in pts], surf)], lambda p, k=side: Vector((0, 0, k)))
+
+
+SAO = ((-1.42, .12, -.22), (1.42, .12, -.22))
+CA = ((-.44, -.86, 0), (.44, -.86, 0))
+DEN = ((-.34, -.56, 0), (.34, -.56, 0))
+
+
+@find
+def kite_up(s):
+    """High above the clouds, and quite still."""
+    flown(s, 't_kitesao', 'y_kjade', (.06, .34, 0), .58, (-.25, -.2, .16), (-.5, -.9, .5), SAO, (-.7, -1), .018)
+    puffs(s, [(.28, -.5, -.1, .2), (.52, -.44, -.14, .26), (.76, -.54, -.1, .17), (-.74, -.2, -.3, .13), (-.6, -.16, -.32, .17), (-.45, -.22, -.3, .11)])
+
+
+@find
+def kite_two(s):
+    """One holds it up into the wind, the other has the reel."""
+    put(s, papered('t_kiteden', 'y_kred'), (.42, .5, .05), .66, (-.1, .45, .08))
+    bean(s, (.44, -.38, .02), 'rose', .92, (0, -.5, 0), None, ((-.24, .5, .1), (.24, .5, .1)))
+    bean(s, (-.56, -.34, .1), 'sky', .92, (0, .8, .1), None, ((-.13, .06, .3), (.13, .06, .3)))
+    put(s, 't_kitespool', (-.33, -.28, .32), .72, (0, .8, 0))
+    line(s, [(-.32, -.22, .34), (-.1, -.12, .36), (.2, .2, .4), (.6, .56, .42)], .016)
+
+
+@find
+def kite_run(s):
+    """The reel hops away over the grass, and somebody runs after it."""
+    for i in range(15):
+        x = -.95 + i * .135
+        s.cyl((x, -.8 + .02 * (i % 3), .1 + .1 * (i % 2)), .03, .2 + .05 * (i % 4), 'y_kgrass', 'y', 6, .002, .003, (0, 0, .35 * math.sin(i * 2.1)))
+    bean(s, (-.42, -.18, 0), 'sun', 1.05, (0, 1.0, -.3), None, ((-.12, .08, .32), (.16, .12, .3)))
+    put(s, 't_kitespool', (.4, -.34, .16), 1.25, (.2, -.5, .3))
+    line(s, [(.42, -.28, .2), (.56, .1, .1), (.76, .56, 0), (.98, .98, -.1)], .02)
+    puffs(s, [(-.86, -.58, 0, .1), (-1.0, -.46, 0, .07), (.08, -.6, .14, .08), (-.04, -.64, .16, .055)], 'y_smoke')
+
+
+@find
+def kite_hop(s):
+    """It lifts whoever holds on."""
+    flown(s, 't_kitesao', 'y_kplum', (.34, .62, -.1), .44, (-.3, -.35, .1), (-.18, .12, .2), SAO, (.7, -.7), .02)
+    bean(s, (-.24, -.24, .1), 'jade', .98, (0, .5, -.34), None, ((.0, .38, .16), (.12, .33, .16)))
+    puffs(s, [(-.5, -.86, .1, .12), (-.32, -.9, .16, .09), (-.68, -.84, .05, .08)], 'y_smoke')
+    for x, l in ((-.62, .2), (-.42, .28), (-.2, .2)):
+        s.rod((x, -.72, .1), (x + .05, -.72 + l, .1), .018, 'white', 8)
+
+
+@find
+def kite_tow(s):
+    """No sail and no propeller."""
+    sea(s, -.66, .95)
+    for k in range(9):
+        a, b = [(-.74 + .9 * (k + d) / 9, -.5 + .16 * (2 * (k + d) / 9 - 1) ** 2) for d in (0, 1)]
+        for z in (-.2, .2):
+            s.box(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z), (.11, .2, .05), 'wood', .008, (0, 0, math.atan2(b[1] - a[1], b[0] - a[0])))
+        s.box(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - .09, 0), (.11, .04, .4), 'wood2', .006, (0, 0, math.atan2(b[1] - a[1], b[0] - a[0])))
+    bean(s, (-.36, -.1, 0), 'sky', .8, (0, .9, .16), 'h_cone', ((-.08, .1, .3), (.1, .12, .3)))
+    flown(s, 't_kiteca', 'y_korange', (.5, .56, 0), .62, (-.2, .45, -.4), (-.1, -.04, .1), CA, (-1, -.3), .018)
+    for x, y in ((-.92, -.52), (-1.0, -.6), (-.84, -.62)):
+        s.ball((x, y, .1), .07, 'white', (1.4, .7, 1), 12)
+
+
+def note(s, x, y, k, two=False):
+    for d in ((0, .3) if two else (0,)):
+        s.ball((x + d * k, y, .3), .1 * k, 'y_sun', (1.25, .9, .6), 14)
+        s.rod((x + (d + .1) * k, y, .3), (x + (d + .1) * k, y + .46 * k, .3), .024 * k, 'y_sun', 8)
+    if two:
+        s.box((x + .25 * k, y + .45 * k, .3), (.34 * k, .08 * k, .05), 'y_sun', .004)
+    else:
+        s.rod((x + .1 * k, y + .46 * k, .3), (x + .27 * k, y + .3 * k, .3), .03 * k, 'y_sun', 8)
+
+
+@find
+def kite_chord(s):
+    """Two flutes, one tune."""
+    flown(s, 't_kitesao', 'y_ksky', (-.24, .5, -.1), .46, (-.25, .2, .14), (-.62, -.95, .3), (), r=.016)
+    flown(s, 't_kitesao', 'y_kred', (.3, -.02, .1), .46, (-.25, -.25, -.12), (.06, -.98, .4), (), r=.016)
+    note(s, .5, .46, .8, True)
+    note(s, -.66, -.16, .8)
+    note(s, .52, -.66, .62)
+
+
+@find
+def kite_bolt(s):
+    """Franklin knew what he was doing. This one did not."""
+    put(s, papered('t_kiteca', 'y_korange'), (.42, .36, 0), .6, (-.2, .45, -.3))
+    zig = [(-.2, 1.12), (.02, .92), (-.1, .86), (.18, .64), (.06, .58), (.4, .34)]
+    for z, w, surf in ((.66, .07, 'y_flame'), (.72, .04, 'y_volt')):
+        for i, (a, b) in enumerate(zip(zig, zig[1:])):
+            s.rod((*a, z), (*b, z), w * (1 - .1 * i), surf, 6)
+    bean(s, (-.4, -.42, .1), 'soot', .92, (0, .35, .08), None, ((-.36, .24, .1), (.32, .28, .1)))
+    line(s, [(.3, .4, .3), (.24, .1, .24), (.1, -.12, .2), (-.12, -.18, .2)], .018)
+    for i in range(5):
+        s.rod((-.52 + i * .06, .0, .06), (-.62 + i * .11, .18 - abs(i - 2) * .03, .06), .016, 'y_soot', 6)
+    puffs(s, [(-.78, .02, 0, .08), (-.86, .18, 0, .1), (-.02, -.02, -.1, .07)], 'y_smoke')

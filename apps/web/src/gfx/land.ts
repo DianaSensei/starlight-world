@@ -3,7 +3,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { coldness, CRAGS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, roadX, SKY, Terrain, v3, type Quat, type Vec } from '@starlight/sim';
+import { byRack, coldness, CRAGS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, roadX, SKY, Terrain, v3, type Quat, type Vec } from '@starlight/sim';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
 
@@ -121,6 +121,7 @@ export const isFree = (avoid: (x: number, z: number) => boolean) => (x: number, 
   !(Math.abs(z - 40) < 2.6 + m && x > -56 && x < -8) &&
   !onCove(x, z, m) &&
   !inFair(x, z, m + 0.2) &&
+  !byRack(x, z, m) &&
   !avoid(x, z);
 
 /** From here on flowers are drawn with a lighter model, metres. */
@@ -155,6 +156,7 @@ export class Plants {
       return b;
     };
     const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true, 26), pine2: make('p_pine2', true, undefined, 26), palm: make('p_palm', true, 26), palm2: make('p_palm2', true, undefined, 26), rock: make('p_rock', true), lily: make('p_lily'), moss: make('p_cliff', true), bare: make('p_cliff2', true), dark: make('p_cliffdark', true), snow: make('p_cliffsnow', true), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
+    tall.bush.shy = 2.6;
     const plant = (kind: 'bush' | 'pine' | 'palm', p: Vec, q: Quat, size: number): void => {
       tall[kind].add(p, q, size);
       tall[`${kind}2`].add(p, q, size);

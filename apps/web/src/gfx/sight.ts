@@ -79,6 +79,12 @@ export class Sight {
     return i;
   }
 
+  /** How much of its size something has that gives way from `d` metres on: 1 out there, 0 where the eye is almost inside. */
+  room(p: Vec, d: number): number {
+    const k = Math.min(1, Math.max(0, (Math.hypot(p.x - this.at.x, p.y - this.at.y, p.z - this.at.z) / d - 0.3) / 0.7));
+    return k * k * (3 - 2 * k);
+  }
+
   near(p: Vec, d: number): boolean {
     return (p.x - this.at.x) ** 2 + (p.y - this.at.y) ** 2 + (p.z - this.at.z) ** 2 < d * d;
   }

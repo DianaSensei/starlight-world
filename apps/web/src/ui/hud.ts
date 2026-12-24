@@ -14,6 +14,7 @@ import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, pickUp, RaceBox, strayed } from './race';
 import { SkyPill } from './sky';
 import { TugBox } from './tug';
+import { KiteBox } from './kite';
 
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyO', 'O', 'Máy ảnh'], ['KeyH', 'H', 'Trợ giúp']] as const;
 /** What the buttons are called where there are no keys. */
@@ -30,7 +31,7 @@ export interface Tag {
 /** Orders that go over water: the way to the landing stage is shown while the goods still wait. */
 const BY_SEA = new Set(['boat', 'cream']);
 /** What can be done with nearly every part in hand: said only until it has been done a few times. */
-const ROUTINE = new Set(['Đặt', 'Cả dãy', 'Tháo', 'Xoay', 'Đổi hướng', 'Nâng, hạ', 'Cả hai bên', 'Chỉ một bên', 'Soi lực', 'Tắt soi lực', 'Thôi']);
+const ROUTINE = new Set(['Đặt', 'Cả dãy', 'Tháo', 'Xoay', 'Đổi hướng', 'Nâng, hạ', 'Cả hai bên', 'Chỉ một bên', 'Soi lực', 'Tắt soi lực', 'Thôi', 'Thu dây', 'Thả dây', 'Nhìn từ diều']);
 const ENOUGH = 4;
 
 /** Everything drawn over the picture while playing. */
@@ -51,6 +52,7 @@ export class Hud {
   readonly breath = new Breath();
   private readonly race = new RaceBox();
   private readonly tug = new TugBox();
+  private readonly kite = new KiteBox();
   private readonly blind = new BlindBox();
   readonly calling = new CallBar();
   private readonly calls = new Calls();
@@ -117,7 +119,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.calling.root, this.blind.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.kite.root, this.calling.root, this.blind.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -153,8 +155,9 @@ export class Hud {
     this.root.classList.toggle('calling', this.calling.frame(m, Math.atan2(look.x, look.z), playing && !seat && !pulls && !this.talking && !this.busy, dt));
     show(this.reticle, playing && !seat && !pulls && !this.talking);
     this.reticle.classList.toggle('hot', hot);
-    this.root.classList.toggle('pulling', pulls);
-    this.drawTip(playing && !pulls ? tip : null);
+    const flies = this.kite.frame(m, cam, playing && !seat && !pulls, tip?.quiet ? this.unknown(tip) : [], dt);
+    this.root.classList.toggle('pulling', pulls || flies);
+    this.drawTip(playing && !pulls && !tip?.quiet ? tip : null);
     this.hang(cam, playing && tip && !pulls ? mark : null, dt);
     if (playing) this.stepBanners(dt);
     this.stepFinds(playing, dt);
@@ -233,13 +236,17 @@ export class Hud {
     this.tip.style.translate = `${(at.x - w / 2).toFixed(1)}px ${(at.y - h / 2).toFixed(1)}px`;
   }
 
+  /** What of its keys the player has not used often enough to know them. */
+  private unknown(t: Tip): [string, string][] {
+    return t.keys.filter(([, x]) => !ROUTINE.has(x) || (this.used[x] ?? 0) < ENOUGH);
+  }
   private drawTip(t: Tip | null): void {
     const key = t ? JSON.stringify(t) : '';
     if (key === this.tipKey) return;
     this.tipKey = key;
     this.tip.classList.toggle('block', !!t?.block);
     if (!t) return fill(this.tip);
-    const keys = t.keys.filter(([, x]) => !ROUTINE.has(x) || (this.used[x] ?? 0) < ENOUGH);
+    const keys = this.unknown(t);
     fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd(k), x))));
     this.tipH = this.tip.offsetHeight;
   }
@@ -349,7 +356,7 @@ export class Hud {
       const close = !bad && ((d.min !== undefined && i.temp < d.min + 8) || (d.max !== undefined && d.max < 50 && i.temp > d.max - 4));
       list.push({ cls: bad || close ? 'warn' : '', text: i.broken ? 'Hỏng' : `${i.temp.toFixed(0)} °C`, p: { x: i.track.p.x, y: i.track.p.y + 0.42, z: i.track.p.z } });
     }
-    list.push(...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.calls.tags(m, dt), ...this.signs);
+    list.push(...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.kite.tags(m, me), ...this.calls.tags(m, dt), ...this.signs);
     for (const x of this.pays) if (Math.hypot(x.p.x - me.x, x.p.z - me.z) < 40) list.push({ cls: 'pay', text: `+${x.xu} Xu`, p: { x: x.p.x, y: x.p.y + 0.95 + x.t * 0.45, z: x.p.z } });
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;

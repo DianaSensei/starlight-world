@@ -1,4 +1,6 @@
 import type { Game } from './game';
+import { lineOf } from './kite';
+import { struckKite } from './kiting';
 import { GROUPS } from './machine';
 import { v3, type Vec } from './math';
 import type { PartKind } from './parts';
@@ -19,10 +21,15 @@ export function outside(w: World, at: Vec, skip?: Parameters<World['phys']['cast
   return w.phys.castRay(new w.R.Ray(at, { x: 0, y: 1, z: 0 }), 40, true, undefined, GROUPS.look >>> 0, undefined, skip) === null;
 }
 
-/** Where lightning goes that comes down near `at`: into the highest metal around, or into the ground. */
-export function drawn(w: World, at: Vec): { at: Vec; con: number } {
-  let best = { at: v3(at.x, Math.max(0, w.terrain.at(at.x, at.z)), at.z), con: 0 };
+/** Where lightning goes that comes down near `at`: into the highest metal around, into a kite on its wet line, or into the ground. */
+export function drawn(w: World, at: Vec): { at: Vec; con: number; kite?: number } {
+  let best: ReturnType<typeof drawn> = { at: v3(at.x, Math.max(0, w.terrain.at(at.x, at.z)), at.z), con: 0 };
   let top = HIGH;
+  for (const k of w.kites.values()) {
+    const o = w.itemPos(k.id);
+    const high = o.y - Math.max(0, w.terrain.at(o.x, o.z));
+    if (k.up && lineOf(w, k.id) && high > top && Math.hypot(o.x - at.x, o.z - at.z) < DRAW) [top, best] = [high, { at: { ...o }, con: 0, kite: k.id }];
+  }
   for (const m of w.machines.values()) {
     if (Math.hypot(m.con.pos.x - at.x, m.con.pos.z - at.z) > DRAW + 30) continue;
     for (const p of m.con.parts) {
@@ -40,6 +47,7 @@ export function strike(g: Game, near: Vec): void {
   const w = g.world;
   const hit = drawn(w, near);
   w.emit({ t: 'bolt', at: hit.at });
+  if (hit.kite) return struckKite(g, hit.kite, BOLT_WH);
   const m = w.machines.get(hit.con);
   if (!m) return;
   const got = m.charge(BOLT_WH);
