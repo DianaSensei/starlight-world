@@ -27,8 +27,8 @@ export const myCloth = (m: Mirror): Cloth | undefined => clothOf(m.pots, m.you);
 /** Where cloth and stick wait, under a pot, or with the cloth on: what E does there, and where the label hangs. */
 export function potting(m: Mirror, at: Vec, eye: { pos: Vec; dir: Vec }): (Say & { at: Vec }) | null {
   const s = m.pots;
+  if (myCloth(m)) return { tip: { title: 'Đập niêu', lines: [], keys: [['E', 'Tháo khăn']] }, cmd: { c: 'cloth' }, at };
   if (!s || Math.hypot(at.x - FAIR.x, at.z - FAIR.z) > 20 || Math.abs(at.y - FAIR.h) > 3) return null;
-  if (clothOf(s, m.you)) return { tip: { title: 'Đập niêu', lines: [], keys: [['E', 'Tháo khăn']] }, cmd: { c: 'cloth' }, at };
   const { pos, dir } = eye;
   const flat = Math.hypot(dir.x, dir.z) || 1e-6;
   let best: { i: number; p: Vec } | undefined;
