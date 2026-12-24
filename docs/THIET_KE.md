@@ -342,6 +342,19 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Có một người nhảy mẫu, ngày hội thì hai. Phố giữ kỷ lục số cặp qua liền; ngày hội xuân ai qua liền 12 cặp thì cả phố được 20 Xu, mỗi hội một lần.
   - Ba khám phá: qua hết một hàng sào, hai bạn cùng nhảy, nhảy trọn một bài.
 
+### Cá chép hoá rồng
+
+- Ao trên Đảo Mây có đàn cá chép. Mang đồ ăn lên, đứng cạnh ao bấm E để thả; hoặc ném cả thùng đồ ăn xuống ao. Mỗi ngày (tính từ 5 giờ 30 sáng) chúng chỉ ăn mỗi món một lần: gạo, đậu xanh, trứng, kẹo tổ ong, cơm nắm, và ba món nấu ở bếp. Đủ năm món khác nhau thì tối đó con cá vàng hoá rồng.
+- 18 giờ 30 (hoặc ngay lúc đó nếu trời đã tối), cá vàng nhảy theo suối, qua mép đảo, rơi xuống biển. Bảy giây sau rồng vọt lên từ chân thác, có tiếng cồng và tiếng gầm vọng tới mọi đảo.
+- **Đường bay**: mỗi vòng 904 m, 132 giây, đi ngang mọi đảo: miệng núi lửa, Làng Chài, lướt sát mặt biển trên rạn san hô, sân hội, Bến Xưởng, Đảo Băng. Nó nghỉ 16 giây ở bờ nam Đảo Mây và 16 giây cạnh sân hội. Bay tới gần sáng rồi lẫn vào mây. Mưa bão vẫn bay.
+- **Cưỡi**: đi sát vào lưng rồng lúc nó nghỉ, hoặc rơi từ trên cao trúng lưng lúc nó bay. Đi tới đi lui được trên lưng dài 10 m, hai bạn ngồi cách nhau 0,75 m. Đang kéo hàng, cầm dây hay nhấc bạn thì buông ra; đang ôm thùng thì vẫn ôm.
+- **Ngọc rồng**: viên ngọc bay trước mũi rồng 3 m. Lên tận đầu, vừa chạy tới vừa nhảy thì với tới, vì người nhảy giữ nguyên tốc độ của rồng. Mỗi đêm một viên, cả phố được 80 Xu.
+- **Tính từ đồng hồ**: chỗ của rồng suy ra từ giờ và lúc nó bay lên (`dragonAt`, `spine`), nên chỉ cần gửi và lưu một con số. Mọi máy thấy rồng ở cùng một chỗ, người cưỡi lệch khỏi lưng dưới 1 cm kể cả khi mạng trễ.
+- **Gọi bằng chuông**: ai gõ chuông, giật dây hay ném trúng chuông mà tiếng vang tới chỗ rồng thì nó quay đầu về phía chuông và gầm đáp, mỗi vòng một lần, kèm một dòng báo nó ở phía nào, cách bao xa. Chuông càng to, gõ càng mạnh thì vang càng xa (tối đa 260 m). Đàn cá trong ao cũng bơi về phía có tiếng chuông trong vòng 20 m.
+- Năm khám phá: cho cá ăn, cá hoá rồng, cưỡi rồng, hai bạn cùng cưỡi, chộp ngọc.
+
+Luật nằm ở `packages/sim/src/dragon.ts`; hình ở `apps/web/src/view/dragon.ts` và `tools/art/dragon.py`; tiếng ở `apps/web/src/play/dragon.ts`.
+
 ## Đồ tiêu dùng: xà phòng và hồ dán
 
 Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đúng một thứ: độ bám.

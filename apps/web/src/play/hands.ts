@@ -13,6 +13,7 @@ import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
 import { parked, pick, taken, type Hit } from './pick';
 import { adrift, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
+import { ponding } from './pond';
 import { markOf, Reach } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
@@ -166,6 +167,8 @@ export class Hands {
       this.pull = null;
       return;
     }
+    // On the back of the dragon there is nothing to reach for.
+    if (you.flies && !you.carry && !you.lifting) return;
     if (this.pull) return this.aimPull(this.pull);
     if ((this.tip = hauling(m, you))) return void (this.cmd = { c: 'drop' });
     const line = m.ropes.get(you.rope);
@@ -191,6 +194,8 @@ export class Hands {
       const work = cord && ropeNear(m, you, cord);
       if (work) return this.show(work);
       this.aimUse(you.carry);
+      const pond = this.tip || you.carry || you.lifting ? null : ponding(m, this.me, eye.dir);
+      if (pond) return this.say(pond);
       const tip = this.tip as Tip | null;
       const mine = tip || you.carry || you.lifting ? null : ropeOnMe(m, you);
       if (mine) return this.show(mine);

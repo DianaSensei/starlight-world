@@ -7,6 +7,7 @@ import type { ChestSave } from './wreck';
 import { FLAME_STEP, FLAMES } from './flames';
 import { newTrek, type Today } from './daily';
 import type { Deeds } from './deeds';
+import type { Feast } from './dragon';
 import type { ActiveOrder, Game, TownState } from './game';
 import type { Vec } from './math';
 import type { Bag, MatId } from './materials';
@@ -31,6 +32,9 @@ export interface SaveData {
   sunk?: ChestSave;
   best?: Record<string, Best>;
   hats?: string[];
+  carp?: Feast;
+  dragon?: number;
+  gem?: boolean;
   starNight?: number;
   /** Where the animals were. */
   herd?: Vec[];
@@ -54,7 +58,7 @@ export function saveGame(g: Game): SaveData {
   const w = g.world;
   for (const m of w.machines.values()) if (m.con.live) m.savePoses();
   return {
-    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, taken: g.taken, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], sunk: g.sunk, best: g.best, hats: g.hats, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
+    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, taken: g.taken, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], sunk: g.sunk, best: g.best, hats: g.hats, carp: g.carp, dragon: g.dragon, gem: g.gem, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
     today: g.today, deeds: g.deeds, marks: g.marks, bonds: g.bonds, ropes: saveRopes(w),
     active: g.active.map((a) => ({ def: a.def, done: a.done, t0: a.trek?.t0, items: a.items.flatMap((i) => {
       const it = w.items.get(i);
@@ -68,7 +72,7 @@ export function loadGame(g: Game, s: SaveData): void {
   const w = g.world;
   w.time = s.time;
   w.wish = s.wish;
-  Object.assign(g, { xu: s.xu, level: s.level, bag: s.bag, done: s.done, found: s.found, taken: s.taken ?? {}, sandbox: s.sandbox, stats: s.stats, offers: s.offers, best: s.best ?? {}, hats: s.hats ?? [], starNight: s.starNight ?? -1, today: s.today ?? g.today, deeds: s.deeds ?? g.deeds, marks: s.marks ?? [], bonds: s.bonds ?? {}, sunk: s.sunk ?? g.sunk });
+  Object.assign(g, { xu: s.xu, level: s.level, bag: s.bag, done: s.done, found: s.found, taken: s.taken ?? {}, sandbox: s.sandbox, stats: s.stats, offers: s.offers, best: s.best ?? {}, hats: s.hats ?? [], carp: s.carp, dragon: s.dragon, gem: s.gem ?? false, starNight: s.starNight ?? -1, today: s.today ?? g.today, deeds: s.deeds ?? g.deeds, marks: s.marks ?? [], bonds: s.bonds ?? {}, sunk: s.sunk ?? g.sunk });
   g.sideNo = 1 + Math.max(0, ...s.offers.map((o) => Number(o.id.replace('side', '')) || 0), ...s.active.map((a) => Number(a.def.id.replace('side', '')) || 0));
   for (const i of s.pearls ?? []) if (i < CLAMS.length) g.pearls.add(i);
   for (const i of s.flames ?? []) if (i < FLAMES.length) g.flames.add(i);

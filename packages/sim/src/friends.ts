@@ -1,5 +1,6 @@
 import type { Coat } from './coat';
 import { eat, FOODS } from './food';
+import { DRAGON } from './air';
 import type { Game } from './game';
 import { CELL, DIRS } from './grid';
 import { haulShare } from './haul';
@@ -158,7 +159,8 @@ export function landing(w: World, p: Player): void {
 const say = (n: number): string => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 /** Keeps the town's record for thrown beans, by hand or by machine. */
 export function record(g: Game, p: Player, by: string, m: number): void {
-  if (m < 3) return;
+  // Nobody threw it: it came with the speed of the dragon.
+  if (m < 3 || by === DRAGON) return;
   if (!by) return swung(g, p, m);
   const best = g.stats.toss ?? 0;
   if (m <= best + 0.05) return g.note(p.id, 'info', `Bay ${say(m)} m. Kỷ lục phố: ${say(best)} m.`);

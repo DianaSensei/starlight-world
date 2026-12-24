@@ -45,6 +45,7 @@ import { looseNote } from './strain';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepBells, tollBy } from './tolls';
 import { stepStar, type Star } from './star';
+import { hearken, type Answer, type Feast } from './dragon';
 import { layWreck, lifted, stepWreck, type Chest, type ChestSave } from './wreck';
 import { ping, stepMates, visit } from './mates';
 import { loadGame, saveGame, type SaveData } from './save';
@@ -162,6 +163,12 @@ export interface TownState {
   bonds: Record<string, Bond>;
   /** World time at which the music of the pole dance began. */
   sap?: number;
+  /** What the carp of the island in the clouds had to eat, when the dragon rises or rose, and whether its pearl is caught. */
+  carp?: Feast;
+  dragon?: number;
+  gem?: boolean;
+  /** A bell that the dragon answers. */
+  answer?: Answer;
   stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
@@ -184,6 +191,9 @@ export class Game {
   done: string[] = [];
   found: string[] = [];
   taken: Record<string, string> = {};
+  carp?: Feast;
+  dragon?: number;
+  gem = false;
   active: ActiveOrder[] = [];
   offers: OrderDef[] = [];
   sandbox = false;
@@ -294,7 +304,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, stats: { ...this.stats }, sap: this.world.sap?.at,
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, stats: { ...this.stats }, sap: this.world.sap?.at, carp: this.carp, dragon: this.dragon, gem: this.gem, answer: this.world.dragon?.answer,
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -721,6 +731,7 @@ export class Game {
     if (this.world.events.length) {
       hear(this);
       stepBells(this);
+      hearken(this);
     }
     if (this.world.tick % 3 === 2) stepCritters(this);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);

@@ -125,6 +125,8 @@ function talkOfTheTown(m: Mirror, name: string): string[] {
   add(sky.gale > 0.4 && sky.rain < 0.2 && sky.snow < 0.2, 'Gió này mà dựng tua-bin thì khỏi lo pin.');
   add(sky.fog > 0.4 && sky.rain < 0.2, 'Sương dày quá. Đi thuyền thì nhìn đèn bến mà lái.');
   add(sky.bow > 0.5, 'Nhìn kìa, cầu vồng! Ở phía ngược với mặt trời ấy.');
+  add(t.dragon !== undefined && m.shown < t.dragon, 'Nghe nói đàn cá trên Đảo Mây hôm nay no lắm. Tối nay {you} nhớ nhìn lên trời nhé.');
+  add(t.dragon !== undefined && m.shown > t.dragon, 'Rồng! {You} thấy chưa? Nó hay ghé nghỉ cạnh sân hội đấy.');
   add(h > 19 && h < 20, 'Tám giờ có pháo hoa. Ra bờ đông chợ đứng là thấy rõ nhất.');
   add(h >= 20 && h < 20.8, 'Pháo hoa đấy! Đẹp không?');
   add(h > 23 || h < 5.6, 'Khuya rồi, {you} chưa ngủ à?');

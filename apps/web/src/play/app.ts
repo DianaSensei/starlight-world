@@ -587,7 +587,7 @@ export class App {
     const me = p?.track.p ?? v3(ZONES.home.x, 4, ZONES.home.z);
     const gone = Math.hypot(me.x - this.lastMe.x, me.y - this.lastMe.y, me.z - this.lastMe.z);
     this.coach.moved += gone;
-    const loose = !!p && (p.glide || p.roll || hanging(p));
+    const loose = !!p && (p.glide || p.roll || p.flies || hanging(p));
     if (dt > 0 && gone < 4) this.pace += ((loose ? gone / dt : 0) - this.pace) * Math.min(1, dt * 5);
     if (p?.glide && this.pace > 3) this.coach.flew = true;
     if (me.x > CANAL.x1 && me.y > 2 && me.z > CANAL.z0 && me.z < CANAL.z1) this.coach.bridged = true;
@@ -598,7 +598,7 @@ export class App {
     const hook = ride ? hookOf(m, this.terrain, ride.con) : null;
     eye.heed = hook && ride!.con.anchored ? hook.at : null;
     if (this.mode === 'menu') eye.circle(this.terrain, me, this.time);
-    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
+    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
     if (dt > 0 && gone < 2) {
       const k = Math.min(1, dt * 14);
