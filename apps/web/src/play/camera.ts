@@ -86,6 +86,18 @@ export class Eye {
     this.dipV -= Math.min(2.6, speed * 0.16);
   }
 
+  /** Behind the menu: swings to and fro before a bean, which stands right of the title. */
+  circle(terrain: Terrain, me: Vec, time: number): void {
+    const a = 0.55 + Math.sin(time * 0.13) * 0.35;
+    const x = me.x + Math.sin(a) * 4.6;
+    const z = me.z + Math.cos(a) * 4.6;
+    Object.assign(this.pos, { x, y: Math.max(me.y + 0.7, terrain.ground(x, me.y + 1, z) + 0.4), z });
+    const { cam } = this;
+    cam.position.set(x, this.pos.y, z);
+    cam.setTarget(cam.position.clone().set(me.x + Math.cos(a) * 1.5, me.y + 0.55, me.z - Math.sin(a) * 1.5));
+    cam.fov = 0.9;
+  }
+
   /** `carrier`: construct the bean rides in; `extra`: more distance to see all of it. */
   update(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[], at: Vec, dt: number, extra: number, carrier: number, fast: number, building: boolean): void {
     const want = v3(at.x, at.y + 0.42, at.z);

@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Host, PROTOCOL, type ClientMsg, type Peer, type ServerMsg } from '@starlight/net';
+import { faultLog, Host, PROTOCOL, type ClientMsg, type Peer, type ServerMsg } from '@starlight/net';
 import { DT, type SaveData } from '@starlight/sim';
 import { loadGame, myKey, saveGame } from './store';
 
@@ -15,30 +15,51 @@ export interface Link {
   close(): void;
 }
 
+/** What the own town has to say about itself. */
+export interface Worries {
+  /** Nothing moves in it any more. */
+  stuck(): void;
+  /** The browser does not take its save. */
+  unsaved(): void;
+}
 export class SoloLink implements Link {
   readonly online = false;
   readonly lag = DT * 1.2;
   readonly host: Host;
   private readonly id: number;
   private clock = 0;
-  constructor(R: typeof RAPIER, take: (m: ServerMsg) => void, name: string, color: number, fresh: boolean) {
+  private told = false;
+  /** `keeps`: false while a save that must not be written over is in the way. */
+  constructor(R: typeof RAPIER, take: (m: ServerMsg) => void, name: string, color: number, fresh: boolean, private readonly keeps: boolean, private readonly say: Worries) {
     const save: SaveData | null = fresh ? null : loadGame();
     this.host = new Host(R, 1, false, save ?? undefined);
+    this.host.onFault = faultLog('a step of the world failed');
     this.id = (this.host.join(take, name, color) as Peer).id;
   }
   send(m: ClientMsg): void {
     this.host.receive(this.id, m);
   }
   advance(seconds: number): void {
+    if (this.host.stuck) return;
     this.host.advance(seconds);
+    if (this.host.stuck) return this.say.stuck();
     this.clock += seconds;
-    if (this.clock > 20) {
+    if (this.clock > 20 && this.host.well) {
       this.clock = 0;
-      this.save();
+      if (this.save() || !this.keeps || this.told) return;
+      this.told = true;
+      this.say.unsaved();
     }
   }
+  /** What was saved while all was well stays when nothing moves any more. */
   save(): boolean {
-    return saveGame(this.host.game.save());
+    if (this.host.stuck || !this.keeps) return false;
+    try {
+      return saveGame(this.host.game.save());
+    } catch (e) {
+      console.error('saving failed', e);
+      return false;
+    }
   }
   close(): void {
     this.save();

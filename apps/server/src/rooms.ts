@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Host, type Peer, type ServerMsg } from '@starlight/net';
+import { faultLog, Host, type Peer, type ServerMsg } from '@starlight/net';
 import type { SaveData } from '@starlight/sim';
 
 /** World steps between two snapshots: 20 a second. */
@@ -20,6 +20,8 @@ export interface Room {
 /** All open rooms. Each is one shared town, kept in a file named after its code. */
 export class Rooms {
   readonly open = new Map<string, Room>();
+  /** Called when a room had to be given up; whoever holds the lines must cut them. */
+  onLost: (room: Room) => void = () => {};
 
   constructor(private readonly R: typeof RAPIER, private readonly dir: string, private readonly max: number) {
     mkdirSync(dir, { recursive: true });
@@ -54,7 +56,16 @@ export class Rooms {
     let room = this.open.get(code);
     if (!room) {
       if (this.open.size >= this.max) return 'Máy chủ đang đủ phố, thử lại sau nhé.';
-      room = { code, host: new Host(this.R, EVERY, true, this.read(code)), sinceSave: 0, empty: 0 };
+      let host: Host;
+      try {
+        host = new Host(this.R, EVERY, true, this.read(code));
+      } catch (e) {
+        // The file stays as it is: a later version may well read it.
+        console.error(`room ${code}: could not be opened`, e);
+        return 'Phố này đang trục trặc, chưa mở được. Thử lại sau nhé.';
+      }
+      host.onFault = faultLog(`room ${code}: a step failed`);
+      room = { code, host, sinceSave: 0, empty: 0 };
       this.open.set(code, room);
     }
     const peer = room.host.join(send, name, color, mark);
@@ -66,9 +77,27 @@ export class Rooms {
       if (room.host.peers.size) {
         room.empty = 0;
         room.host.advance(dt);
+        if (room.host.stuck) {
+          this.giveUp(room);
+          continue;
+        }
         room.sinceSave += dt;
-        if (room.sinceSave > SAVE_EVERY) this.save(room);
+        if (room.sinceSave > SAVE_EVERY && room.host.well) this.save(room);
       } else if ((room.empty += dt) > LINGER) this.close(room);
+    }
+  }
+  /** Closes a town that does not move any more. Its file keeps what was saved while all was well. */
+  private giveUp(room: Room): void {
+    console.error(`room ${room.code}: stuck, goes back to its last save`);
+    this.open.delete(room.code);
+    this.onLost(room);
+    this.dispose(room);
+  }
+  private dispose(room: Room): void {
+    try {
+      room.host.game.world.dispose();
+    } catch (e) {
+      console.error(`room ${room.code}: could not be cleared away`, e);
     }
   }
   save(room: Room): void {
@@ -84,7 +113,7 @@ export class Rooms {
   }
   private close(room: Room): void {
     this.save(room);
-    room.host.game.world.dispose();
+    this.dispose(room);
     this.open.delete(room.code);
   }
   closeAll(): void {

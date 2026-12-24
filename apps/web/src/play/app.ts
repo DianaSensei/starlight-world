@@ -23,7 +23,7 @@ import { Coach } from './coach';
 import { snowy } from './carry';
 import { Hands } from './hands';
 import { Lens } from './lens';
-import { Keys } from './keys';
+import { Keys, steer } from './keys';
 import { pick } from './pick';
 import { markOf } from './reach';
 import { NetLink, SoloLink, type Link } from './link';
@@ -32,7 +32,7 @@ import { placeAt } from './music';
 import { Sound } from './sound';
 import { washOf } from './water';
 import { Touch } from './touch';
-import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings } from './store';
+import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings, setAside } from './store';
 
 /** Neighbours on this machine while developing; on a real site their addresses come from the build. */
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -178,17 +178,52 @@ export class App {
   private solo(fresh: boolean): void {
     this.link?.close();
     if (fresh) clearGame();
-    this.link = new SoloLink(this.R, this.attach(), this.myName, this.settings.color, fresh);
+    try {
+      this.start(fresh);
+    } catch (e) {
+      // A save that cannot be read must not keep anybody out.
+      console.error('the saved town could not be opened', e);
+      const why = this.anew();
+      setTimeout(() => this.tell(why));
+    }
+  }
+  private start(fresh: boolean, keeps = true): void {
+    this.link = new SoloLink(this.R, this.attach(), this.myName, this.settings.color, fresh, keeps, {
+      // Out of the frame first in which it came to a stop.
+      stuck: () => setTimeout(() => this.stuck()),
+      unsaved: () => this.tell('Trình duyệt không cho lưu phố này (hết chỗ hoặc đang ở chế độ riêng tư). Đóng trang là mất.'),
+    });
+  }
+  /** Opens a new town in place of a saved one that is of no use, and says so. */
+  private anew(): string {
+    const room = setAside();
+    this.start(true, room);
+    return `Bản lưu của phố không dùng được nữa. ${room ? 'Nó được cất riêng, còn đây là một phố mới.' : 'Trình duyệt hết chỗ để cất nó, nên phố mới này sẽ không được lưu.'}`;
+  }
+  private stuckAt = -Infinity;
+  /** The own town does not move any more: back to its last save, and to a new town if that does not help. */
+  private stuck(): void {
+    const again = this.time - this.stuckAt < 30;
+    this.stuckAt = this.time;
+    if (!again) return this.backHome('Phố vừa trục trặc, đã quay về lần lưu gần nhất.');
+    const why = this.anew();
+    this.openMenu();
+    this.tell(why);
+  }
+  private backHome(why: string): void {
+    this.solo(false);
+    this.openMenu();
+    this.tell(why);
+  }
+  /** Says it over the menu, too. */
+  private tell(why: string): void {
+    this.hud.root.hidden = false;
+    this.hud.note({ kind: 'bad', text: why });
   }
   private online(room: string): void {
     this.link.close();
     const take = this.attach();
-    this.link = new NetLink(`${SERVER}/?room=${encodeURIComponent(room)}`, take, this.myName, this.settings.color, (why) => {
-      this.solo(false);
-      this.openMenu();
-      this.hud.root.hidden = false;
-      this.hud.note({ kind: 'bad', text: why });
-    });
+    this.link = new NetLink(`${SERVER}/?room=${encodeURIComponent(room)}`, take, this.myName, this.settings.color, (why) => this.backHome(why));
     this.play();
   }
   cmd(c: Command): void {
@@ -557,7 +592,7 @@ export class App {
     const was = this.lastMe;
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
-    if (this.mode === 'menu') this.menuCamera(me, dt);
+    if (this.mode === 'menu') eye.circle(this.terrain, me, this.time);
     else (eye.diving = !!p?.dive), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
     if (dt > 0 && gone < 2) {
@@ -626,18 +661,9 @@ export class App {
   private sendInput(playing: boolean): void {
     if (this.link.online && this.time - this.inputAt < 0.033) return;
     this.inputAt = this.time;
-    const k = this.keys;
-    const f = playing ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) || k.stick.y : 0;
-    const r = playing ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) || k.stick.x : 0;
-    const l = Math.max(1, Math.hypot(f, r));
-    const { pitch } = this.eye;
     // With the camera turned round, forward is still where the bean was going, not where the lens looks.
     const yaw = this.eye.yaw + (this.lens.self ? Math.PI : 0);
-    const jump = playing && k.held('Space');
-    this.link.send({ t: 'input', input: {
-      mx: (Math.sin(yaw) * f - Math.cos(yaw) * r) / l, mz: (Math.cos(yaw) * f + Math.sin(yaw) * r) / l, yaw, pitch, jump, run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96, slow: playing && (this.roped ? k.held('KeyT') : this.hands.tool.t !== 'none' && (k.held('KeyC') || (k.left && this.hands.tool.t === 'part'))), roll: playing && this.hands.tool.t === 'none' && k.held('KeyC'),
-      drive: { fwd: f, turn: r, act: jump ? 1 : 0, down: playing && k.held('KeyC') ? 1 : 0 },
-    } });
+    this.link.send({ t: 'input', input: steer(this.keys, playing, { yaw, pitch: this.eye.pitch }, this.hands.tool.t, this.roped) });
   }
 
   /** The machine the player sits in, its size and speed. */
@@ -704,22 +730,6 @@ export class App {
   private seatLast: Vec | null = null;
   /** Speed under a lantern or as a ball, m/s. */
   private pace = 0;
-
-  private menuCamera(me: Vec, dt: number): void {
-    void dt;
-    const a = 0.55 + Math.sin(this.time * 0.13) * 0.35;
-    const cam = this.stage.camera;
-    const x = me.x + Math.sin(a) * 4.6;
-    const z = me.z + Math.cos(a) * 4.6;
-    this.eye.pos.x = x;
-    this.eye.pos.y = Math.max(me.y + 0.7, this.terrain.ground(x, me.y + 1, z) + 0.4);
-    this.eye.pos.z = z;
-    cam.position.set(x, this.eye.pos.y, z);
-    // The bean stands right of the title.
-    const side = -1.5;
-    cam.setTarget(cam.position.clone().set(me.x - Math.cos(a) * -side, me.y + 0.55, me.z + Math.sin(a) * -side));
-    cam.fov = 0.9;
-  }
 
   private hear(me: Vec, ride: { con: ConView } | null, dt: number): void {
     let power = 0;
