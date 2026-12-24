@@ -12,6 +12,7 @@ import { Breath } from './dive';
 import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, RaceBox, strayed } from './race';
 import { SkyPill } from './sky';
+import { TugBox } from './tug';
 
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyO', 'O', 'Máy ảnh'], ['KeyH', 'H', 'Trợ giúp']] as const;
 /** What the buttons are called where there are no keys. */
@@ -44,6 +45,7 @@ export class Hud {
   readonly pings = new Pings();
   readonly breath = new Breath();
   private readonly race = new RaceBox();
+  private readonly tug = new TugBox();
   private readonly orders = el('div.orders');
   private readonly coachBox = el('div.coach', { hidden: true });
   private readonly body = el('div.row.body');
@@ -97,7 +99,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -127,10 +129,12 @@ export class Hud {
 
   frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: Drive | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
-    show(this.reticle, playing && !seat);
+    const pulls = this.tug.frame(m, cam, playing, performance.now() / 1000);
+    show(this.reticle, playing && !seat && !pulls);
     this.reticle.classList.toggle('hot', hot);
-    this.drawTip(playing ? tip : null);
-    this.hang(cam, playing && tip ? mark : null, dt);
+    this.root.classList.toggle('pulling', pulls);
+    this.drawTip(playing && !pulls ? tip : null);
+    this.hang(cam, playing && tip && !pulls ? mark : null, dt);
     this.stepFinds(playing, dt);
     if (!t) return;
     this.count(t.xu, dt);
@@ -394,11 +398,12 @@ export class Hud {
       this.waiting.push(el('div.find', pic ? icon(pic) : null, el('b', n.text), el('p', n.more ?? '')));
       return;
     }
-    const line = el(`div.toast.${n.kind}`, n.text, n.kind === 'good' && n.more ? el('span', n.more) : null);
+    const line = el(`div.toast.${n.kind}`, n.text, n.more ? el('span', n.more) : null);
     if (last?.textContent === line.textContent) last?.remove();
     this.toasts.append(line);
     while (this.toasts.children.length > 2) this.toasts.firstElementChild?.remove();
-    setTimeout(() => line.remove(), 3600);
+    // More to read stays longer.
+    setTimeout(() => line.remove(), 3600 + 45 * (n.more?.length ?? 0));
   }
   /** One card at a time, and only when nothing else asks for attention. */
   private stepFinds(playing: boolean, dt: number): void {

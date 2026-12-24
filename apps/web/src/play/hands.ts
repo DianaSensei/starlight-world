@@ -17,6 +17,7 @@ import { ponding } from './pond';
 import { markOf, Reach } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
+import { myPlace, tugging } from './tugging';
 import { brushing, feeding } from './treat';
 import { Wiring } from './wiring';
 import type { Frame } from '../view/hologram';
@@ -170,6 +171,7 @@ export class Hands {
     // On the back of the dragon there is nothing to reach for.
     if (you.flies && !you.carry && !you.lifting) return;
     if (this.pull) return this.aimPull(this.pull);
+    if (myPlace(m) >= 0) return this.say(tugging(m, this.me, eye.dir)!);
     if ((this.tip = hauling(m, you))) return void (this.cmd = { c: 'drop' });
     const line = m.ropes.get(you.rope);
     if (line || tool.t === 'rope') {
@@ -193,6 +195,11 @@ export class Hands {
       const cord = you.carry || you.lifting || you.held ? null : meantRope(this.view.ropes, m, you, eye, this.hit);
       const work = cord && ropeNear(m, you, cord);
       if (work) return this.show(work);
+      const tug = you.carry || you.lifting || you.held || (this.hit && this.hit.t !== 'ground') ? null : tugging(m, this.me, eye.dir);
+      if (tug) {
+        this.mark = tug.at;
+        return this.say(tug);
+      }
       this.aimUse(you.carry);
       const pond = this.tip || you.carry || you.lifting ? null : ponding(m, this.me, eye.dir);
       if (pond) return this.say(pond);

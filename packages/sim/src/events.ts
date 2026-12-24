@@ -24,6 +24,8 @@ export type WorldEvent =
   /** Somebody strikes the drum. `band`: everybody at it, first whoever struck, and how many strokes each has been in time. */
   | { t: 'beat'; at: Vec; who: number; rim: boolean; band: [who: number, n: number][] }
   | { t: 'ring'; at: Vec; who: number; k: number }
+  /** Tug of war: somebody calls HÒ, a side heaves at the DÔ (`k`: how many of them together, 0..1), or a side has won. */
+  | { t: 'tug'; at: Vec; side: 0 | 1; what: 'ho' | 'do' | 'won'; k: number; by: number }
   /** Somebody danced through pair number `n` in a row, or was caught between the poles (0). */
   | { t: 'sap'; at: Vec; who: number; n: number }
   /** The candle in somebody's lantern begins to burn (1) or goes out (0); a light is set on the water. */

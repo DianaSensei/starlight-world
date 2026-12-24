@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BREATH, calendarDay, dress, DT, enrol, Game, idleInput, KEEPER, pulls, raiseLookout, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
+import { BREATH, calendarDay, dress, DT, earBits, enrol, Game, idleInput, KEEPER, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type RopeRow, type ServerMsg, type Snap } from './protocol';
 
 /** How a lantern burns: 1 out, 2 about to go out, 3 well; 0 without one. */
@@ -70,6 +70,7 @@ export class Host {
     send(this.itemsMsg());
     send({ t: 'ropes', ropes: [...this.game.world.ropes.values()].map(ropeRow), gone: [] });
     send({ t: 'town', town: this.game.state() });
+    if (this.game.world.tug) send(this.tugMsg());
     send(this.snap(true));
     this.who();
     return peer;
@@ -219,6 +220,7 @@ export class Host {
   }
 
   private known = '';
+  private tugAt = 0;
   /** Sends what changed: constructs, goods, town, sounds and notes. */
   sync(): void {
     const { game } = this;
@@ -238,6 +240,10 @@ export class Host {
       this.cast({ t: 'ev', events: w.events });
       w.events = [];
     }
+    if (w.tugAt !== this.tugAt) {
+      this.tugAt = w.tugAt;
+      this.cast(this.tugMsg());
+    }
     if (game.changed) {
       game.changed = false;
       this.cast({ t: 'town', town: game.state() });
@@ -249,6 +255,10 @@ export class Host {
     }
   }
 
+  private tugMsg(): ServerMsg {
+    const { tug } = this.game.world;
+    return { t: 'tug', tug: tug ? tugState(tug) : null };
+  }
   private itemsMsg(): ServerMsg {
     return { t: 'items', items: [...this.game.world.items.values()].map((i) => ({ id: i.id, kind: i.kind, order: i.order, load: i.load })) };
   }
@@ -287,11 +297,11 @@ export class Host {
       }
     }
     return {
-      t: 'snap', time: r4(w.time), bodies, gauges,
+      t: 'snap', time: r4(w.time), bodies, gauges, tug: w.tug && r3(w.tug.x),
       items: [...w.items.values()].map((i) => {
         const p = w.itemPos(i.id);
         const q = w.itemRot(i.id);
-        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0), i.r && r3(i.r)];
+        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0) | (earBits(this.game.minds.get(i.id)) << 3), i.r && r3(i.r)];
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();

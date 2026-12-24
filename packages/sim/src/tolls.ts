@@ -4,6 +4,7 @@ import type { Part } from './construct';
 import type { Game } from './game';
 import type { Machine } from './machine';
 import { ping } from './mates';
+import { rung } from './pavlov';
 import type { Player } from './players';
 import type { World } from './world';
 
@@ -48,6 +49,7 @@ export function stepBells(g: Game): void {
       if (n) g.discover('hum');
     }
     if (e.t !== 'toll') continue;
+    rung(g, e);
     if (e.how === 'wind') warn(g, e);
     if (e.how === 'rope' && (e.far ?? 0) >= 4) g.discover('belfry');
     if (e.how === 'hit' && (e.far ?? 0) >= 12) g.discover('bullseye', undefined, `Trúng chuông từ ${e.far!.toFixed(0)} mét. Đồng dẻo và nặng nên rung rất lâu: chuông càng to, tiếng càng trầm và càng ngân.`);

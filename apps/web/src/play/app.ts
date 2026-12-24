@@ -31,6 +31,8 @@ import { NetLink, SoloLink, type Link } from './link';
 import { hanging } from './rope';
 import { placeAt } from './music';
 import { Sound } from './sound';
+import { Shells } from './shells';
+import { myPlace, side, STEP_BACK, tugKey } from './tugging';
 import { bare, drum } from './drumming';
 import { washOf } from './water';
 import { Touch } from './touch';
@@ -71,6 +73,7 @@ export class App {
   private useAt = 0;
   private lastFood: MatId | null = null;
   private readonly finale = new Finale();
+  private readonly shells = new Shells();
   readonly lens: Lens;
   private readonly coach: Coach;
   private readonly talk = new Talk((c) => this.cmd(c), (code) => {
@@ -455,6 +458,7 @@ export class App {
         return this.cmd(t ? { c: 'haul', con: t.con.id, part: t.part.id } : { c: 'haul', item: it });
       }
       case 'KeyL': return this.point();
+      case 'Space': return this.heave();
       case 'KeyT': {
         // Held down, it lets the rope in hand out.
         if (this.roped) return;
@@ -501,6 +505,7 @@ export class App {
   private leftClick(): void {
     if (this.finale.skip()) return;
     if (this.lens.on) return this.lens.shoot();
+    if (myPlace(this.mirror) >= 0) return this.heave();
     const me = this.mirror.players.get(this.mirror.you);
     if (me?.rope) return this.hands.tieTo();
     if (this.hands.building) {
@@ -509,6 +514,11 @@ export class App {
     }
     else if (me?.carry || me?.lifting) this.hands.winding = true;
     else this.use();
+  }
+  /** The key at the rope of the tug of war. */
+  private heave(): void {
+    const c = tugKey(this.mirror, performance.now() / 1000);
+    if (c) this.cmd(c);
   }
   private get roped(): boolean {
     return !!this.mirror.players.get(this.mirror.you)?.rope;
@@ -598,9 +608,9 @@ export class App {
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
     const hook = ride ? hookOf(m, this.terrain, ride.con) : null;
-    eye.heed = hook && ride!.con.anchored ? hook.at : null;
+    eye.heed = hook && ride!.con.anchored ? hook.at : side.frame(eye, m, this.lookIdle, dt);
     if (this.mode === 'menu') eye.circle(this.terrain, me, this.time);
-    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
+    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : eye.heed ? STEP_BACK : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
     if (dt > 0 && gone < 2) {
       const k = Math.min(1, dt * 14);
@@ -641,7 +651,7 @@ export class App {
     view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: looks ? null : this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : undefined, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time));
@@ -653,7 +663,7 @@ export class App {
     this.dress(p?.hat);
     this.hear(me, ride, dt);
     if (this.finale.step(dt, eye.pos, view.fx, this.sound) && !this.panel) this.open('ending');
-    this.festival(dt);
+    if (this.panel !== 'pause') this.shells.frame(this.hour, eye.pos, view.fx, (at) => this.sound.bang(at), dt);
   }
 
   /** The vehicle somebody works on or looks at. */
@@ -770,18 +780,6 @@ export class App {
       saveSettings(this.settings);
       this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
     }
-  }
-
-  private shellAt = 0;
-  /** Each evening the night market opens with fireworks from rafts out in the strait. */
-  private festival(dt: number): void {
-    const h = this.hour;
-    if (h < 20 || h > 20.75 || this.panel === 'pause') return;
-    this.shellAt -= dt;
-    if (this.shellAt > 0 || Math.hypot(this.eye.pos.x - 98, this.eye.pos.z - 4) > 330) return;
-    this.shellAt = 0.45 + Math.random() * 1.2;
-    const lean = (Math.random() - 0.5) * 0.5;
-    this.view.fx.shell(v3(92 + Math.random() * 12, 0.8, Math.random() * 14 - 3), v3(lean, 1.25, (Math.random() - 0.5) * 0.4), 1 + Math.floor(Math.random() * 8), (p) => this.sound.bang(p), true);
   }
 
   /** Parts for a job go to the first quick slots; what was there moves on, as far as there is room. */

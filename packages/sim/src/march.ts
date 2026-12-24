@@ -4,6 +4,7 @@ import { clamp, dist, smoothstep, v3, type Vec } from './math';
 import { PLAYER_STAND, type Player } from './players';
 import { DAY_SECONDS, fairAt, fairOn, wind } from './terrain';
 import type { Pt } from './ways';
+import { placeOf } from './tug';
 import { dayAt, wetHours, type Climate, type SkyWish } from './weather';
 import type { World } from './world';
 
@@ -181,7 +182,7 @@ export function drift(f: Pt, time: number, sky: Climate, dt: number): void {
   f.z += w.z * SAILS * dt;
 }
 
-const busy = (p: Player): boolean => !!(p.carry || p.haul || p.lift || p.rope || p.seat || p.by || p.swim || p.roll || p.glide || p.dive?.under);
+const busy = (w: World, p: Player): boolean => placeOf(w, p.id) >= 0 || !!(p.carry || p.haul || p.lift || p.rope || p.seat || p.by || p.swim || p.roll || p.glide || p.dive?.under);
 
 /** Nobody gives a light away before the line has turned to the sea, s. */
 const SEES = WALK_SECS + 4;
@@ -206,7 +207,7 @@ export function stepMarch(g: Game, dt: number): void {
     const at = p.body.translation();
     const line = Math.min(...kids.map((k) => Math.hypot(k.x - at.x, k.z - at.z)));
     let l = w.lamps.get(p.id);
-    if (busy(p)) {
+    if (busy(w, p)) {
       if (l) w.lamps.delete(p.id);
       continue;
     }

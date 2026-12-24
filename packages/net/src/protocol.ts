@@ -1,11 +1,11 @@
 import { parseCommand } from './command';
-import type { Cargo, Command, Construct, Controls, End, FxId, Note, PlayerInput, Run, TownState, WorldEvent } from '@starlight/sim';
+import type { Cargo, Command, Construct, Controls, End, FxId, Note, PlayerInput, Run, TownState, TugState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 27;
+export const PROTOCOL = 30;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
-/** Loose item: id, position, rotation, temperature, flags (1 broken, 2 boxed, 4 has a face), radius of a snowball. */
+/** Loose item: id, position, rotation, temperature, flags (1 broken, 2 boxed, 4 has a face, 8 to 1024 for each note of a bell an animal comes to), radius of a snowball. */
 export type ItemRow = [id: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, temp: number, flags: number, r: number | undefined];
 /** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated, 8 freezing, 16 too hot, 32 spicy, 64 soapy, 128 sticky, 256 held up, 512 holds a friend, 1024 under a lantern, 2048 rolls, 4096 dives, 8192 pulls a rope in, 16384 holds on to the old turtle, 32768 walks, 65536 rides the dragon, 131072 and 262144 as a number: its paper lantern is out, about to go out, or burns well), carried item, emote, emote time, what it helps to carry. */
 export type PlayerRow = [id: number, x: number, y: number, z: number, face: number, pitch: number, flags: number, carry: number, emote: number, emoteAt: number, haul: number];
@@ -35,6 +35,8 @@ export interface Snap {
   items: ItemRow[];
   players: PlayerRow[];
   gauges: GaugeRow[];
+  /** Where the cloth on the rope of the tug of war is along the ground, m. */
+  tug?: number;
 }
 export interface ConMsg {
   t: 'con';
@@ -52,6 +54,8 @@ export type ServerMsg =
   | { t: 'nodes'; low: [number, number][] }
   /** Ropes that changed, and those that are no more. */
   | { t: 'ropes'; ropes: RopeRow[]; gone: number[] }
+  /** Who pulls at the rope of the tug of war, and the calls and heaves so far; nothing when it lies there. */
+  | { t: 'tug'; tug: TugState | null }
   | { t: 'stress'; id: number; ratio: [number, number][] }
   | { t: 'ev'; events: WorldEvent[] }
   | { t: 'note'; note: Note }

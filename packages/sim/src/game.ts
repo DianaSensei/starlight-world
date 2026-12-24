@@ -45,6 +45,7 @@ import { looseNote } from './strain';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepBells, tollBy } from './tolls';
 import { stepStar, type Star } from './star';
+import { heave, stepTug, takeTug } from './tug';
 import { hearken, type Answer, type Feast } from './dragon';
 import { layWreck, lifted, stepWreck, type Chest, type ChestSave } from './wreck';
 import { ping, stepMates, visit } from './mates';
@@ -117,6 +118,9 @@ export type Command =
   | { c: 'photo'; of: Snap[] }
   /** Strikes the drum; `t` is the world time at which the player heard it, `ear` the friend it heard at the same moment. */
   | { c: 'beat'; rim: boolean; t: number; ear?: number }
+  /** Takes hold of the rope of the tug of war, or lets go of it; one heave, at the world time `t` on the player's screen. */
+  | { c: 'tug' }
+  | { c: 'heave'; t: number }
   | { c: 'hat'; hat: string }
   | { c: 'sandbox'; on: boolean }
   /** Shared towns: who may change what. `who` is a number in the deeds. */
@@ -169,7 +173,7 @@ export interface TownState {
   gem?: boolean;
   /** A bell that the dragon answers. */
   answer?: Answer;
-  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -564,6 +568,10 @@ export class Game {
         return photo(this, pl, cmd.of);
       case 'beat':
         return beat(this, pl, cmd.rim, cmd.t, cmd.ear);
+      case 'tug':
+        return takeTug(this, pl);
+      case 'heave':
+        return heave(this, pl, cmd.t);
       case 'emote':
         pl.emote = cmd.e & 7;
         pl.emoteAt = w.time;
@@ -727,6 +735,7 @@ export class Game {
     this.world.step();
     stepAfloat(this.world, DT);
     stepBlow(this.world, DT, (id, from) => blownAt(this, id, from));
+    stepTug(this, DT);
     if (this.world.tick % 2 === 1) stepSnow(this, DT * 2);
     if (this.world.events.length) {
       hear(this);

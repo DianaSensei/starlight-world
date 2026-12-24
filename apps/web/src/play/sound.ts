@@ -8,6 +8,8 @@ import { StormSound, type Skies } from './storm';
 import { DragonSound } from './dragon';
 import { FairSound } from './fair';
 import { MarchSound } from './march';
+import { TugSound } from './heaving';
+import { shout } from './shout';
 import { TurtleSound } from './turtle';
 import { DeepSound, WaterSound, type Wash } from './water';
 
@@ -36,6 +38,7 @@ export class Sound {
   private readonly turtle = new TurtleSound(this);
   private readonly fair = new FairSound(this);
   private readonly march = new MarchSound(this);
+  private readonly tug = new TugSound(this, (word, voices, v) => this.ctx?.state === 'running' && shout(this.ctx, this.to, this.noise, word, voices, v));
   private readonly dragon = new DragonSound(this);
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
@@ -230,12 +233,13 @@ export class Sound {
     this.turtle.frame(m, this.ear, this.right, this.ctx.currentTime);
     this.fair.frame(m, this.ear, this.right);
     this.march.frame(m, this.ear, this.right);
+    this.tug.frame(m, this.ear, this.right, this.ctx.currentTime);
     this.dragon.frame(m, this.ear, this.right, this.ctx.currentTime);
     this.music.gain.setTargetAtTime(this.levels.music * 0.95 * (1 - 0.92 * Math.min(1, this.show * 2)), this.ctx.currentTime, 0.5);
   }
   /** Music that belongs to a place or a beast, 0..1: the rest makes way for it. */
   private get show(): number {
-    return Math.max(this.fair.loud, this.march.loud, this.dragon.loud);
+    return Math.max(this.fair.loud, this.march.loud, this.tug.loud, this.dragon.loud);
   }
   /** Runs `f` with every sound it makes coming from one side, -1 left to 1 right. */
   from(side: number, f: () => void): void {
@@ -389,6 +393,7 @@ export class Sound {
       case 'sap': this.fair.step(e.n, v); break;
       case 'lamp': this.march.lamp(e.k > 0, v); break;
       case 'float': this.march.float(v); break;
+      case 'tug': this.tug.event(e, v); break;
       case 'carp':
         // Mouths and tails at the surface, all at once.
         for (let i = 0; i < 9; i++) this.tone(320 + Math.random() * 520, 0.07, 0.11 * v, 'sine', 900 + Math.random() * 500, i * 0.09 + Math.random() * 0.06);

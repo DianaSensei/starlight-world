@@ -1,5 +1,5 @@
 import type { ItemView, Mirror } from '@starlight/net';
-import { beansToLift, cargoDef, isCritter, lifted, LIFT_LIMIT, LIFT_STRONG, MATS, weightOf, type CargoKind, type Command, type Terrain } from '@starlight/sim';
+import { beansToLift, cargoDef, earNames, isCritter, lifted, LIFT_LIMIT, LIFT_STRONG, MATS, weightOf, type CargoKind, type Command, type Terrain } from '@starlight/sim';
 import { band } from '../view/band';
 import { wallTip } from '../view/wall';
 import type { Eye } from './camera';
@@ -30,7 +30,7 @@ function aboutGoods(m: Mirror, id: number): Say {
   const d = cargoDef(it.kind as CargoKind);
   if (isCritter(it.kind)) {
     const rice = m.town?.sandbox || !!m.town?.bag.rice;
-    return { tip: { title: d.name, lines: [d.text], keys: [['E', 'Bế lên'], ['G', rice ? 'Cho ăn gạo' : 'Cho ăn (hết gạo)']] }, cmd: { c: 'grab', item: id } };
+    return { tip: { title: d.name, lines: it.ear ? [d.text, `Quen chuông ${earNames(it.ear)}.`] : [d.text], keys: [['E', 'Bế lên'], ['G', rice ? 'Cho ăn gạo' : 'Cho ăn (hết gạo)']] }, cmd: { c: 'grab', item: id } };
   }
   const kg = Math.round(weightOf(it) - lifted(it, it.track.p.y));
   const heavy = kg > (strong(m) ? LIFT_STRONG : LIFT_LIMIT);

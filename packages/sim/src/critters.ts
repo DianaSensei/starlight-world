@@ -5,6 +5,7 @@ import type { Game } from './game';
 import { GROUPS, type Machine } from './machine';
 import { MATS, type MatId } from './materials';
 import { clamp, dist, makeRng, v3, type Vec } from './math';
+import { called, fed, newEar, type Ear } from './pavlov';
 import type { Player } from './players';
 import { DAY_SECONDS, hourAt, ISLANDS, PADS, START_HOUR, type Terrain } from './terrain';
 import { BUILDINGS } from './town';
@@ -73,10 +74,12 @@ export interface Mind {
   dig: number;
   /** Stands on its own feet; false while it is carried or tumbling. */
   up: boolean;
+  /** What bells mean to it. */
+  ear: Ear;
 }
 
 const born = (kind: CritterKind, at: Vec, n: number, r: number): Mind => ({
-  kind, n, hx: at.x, hz: at.z, wait: r * 4, yaw: r * 6.28, fear: 0, away: 0, friend: 0, bond: 0, left: 0, beat: 0, egg: 0, nest: 0, soap: 0, cry: 3 + r * 14, stuck: 0, last: at, dig: 0, up: false,
+  kind, n, hx: at.x, hz: at.z, wait: r * 4, yaw: r * 6.28, fear: 0, away: 0, friend: 0, bond: 0, left: 0, beat: 0, egg: 0, nest: 0, soap: 0, cry: 3 + r * 14, stuck: 0, last: at, dig: 0, up: false, ear: newEar(),
 });
 
 function settle(g: Game, n: number, at?: Vec): void {
@@ -84,8 +87,11 @@ function settle(g: Game, n: number, at?: Vec): void {
   const w = g.world;
   const p = at ?? v3(h.x, Math.max(0, w.terrain.at(h.x, h.z)) + 0.3, h.z);
   const it = w.spawnItem(h.kind, p);
+  // One that comes home from the sea still knows its bells.
+  const old = g.minds.get(g.herd[n]);
+  g.minds.delete(g.herd[n]);
   g.herd[n] = it.id;
-  g.minds.set(it.id, born(h.kind, p, n, g.whim()));
+  g.minds.set(it.id, { ...born(h.kind, p, n, g.whim()), ear: old?.ear ?? newEar() });
 }
 /** Puts the animals where they live, or where they were when the town was saved. */
 export function settleHerd(g: Game, at?: readonly Vec[]): void {
@@ -139,6 +145,7 @@ export function feed(g: Game, pl: Player, item: number, mat: MatId): string | vo
   m.friend = pl.id;
   m.bond = BOND;
   m.fear = 0;
+  fed(g, m, pl.id);
   w.emit({ t: 'eat', at, drink: mat === 'pop' });
   w.emit({ t: 'cry', at, kind: m.kind, mad: false });
   if (what !== 'plain') {
@@ -180,7 +187,7 @@ export function stepCritters(g: Game): void {
     const it = w.items.get(id);
     const b = w.itemBody(id);
     if (it && b) think(g, it, b, m, fast, dt);
-    else g.minds.delete(id);
+    else if (m.n < 0) g.minds.delete(id);
   }
 }
 
@@ -278,6 +285,8 @@ function aim(g: Game, m: Mind, p: Vec, swim: boolean, dt: number): { yaw: number
     return { yaw: m.away, speed: gait.run * 1.7 };
   }
   if (m.fear > 0) return { yaw: m.away, speed: gait.run };
+  const bell = called(g, m, p, dt);
+  if (bell) return to(bell.at.x, bell.at.z, bell.go ? gait.run * 0.9 : 0);
   const pal = m.bond > 0 ? w.players.get(m.friend) : undefined;
   if (pal && m.kind === 'pig') {
     const jar = scent(g, p);

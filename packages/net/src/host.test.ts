@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { FREE_HATS, v3 } from '@starlight/sim';
+import { DAY_SECONDS, earNames, FAIR, FREE_HATS, newEar, START_HOUR, tugSpot, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { Host, MAX_PLAYERS } from './host';
 import { Mirror } from './mirror';
@@ -70,6 +70,59 @@ test('everybody sees who holds which rope, whoever comes later too', async () =>
   h.game.world.dispose();
 });
 
+test('everybody sees which bells an animal comes to', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const m = new Mirror();
+  h.join((msg: ServerMsg) => void m.take(JSON.parse(JSON.stringify(msg)) as ServerMsg), 'An', 1);
+  for (let i = 0; i < 12; i++) h.step();
+  const [hen, other] = h.game.herd;
+  expect(m.items.get(hen)!.ear).toBe(0);
+  h.game.minds.get(hen)!.ear = newEar([[0, 3, 5], [7, 3, 1], [4, 3, 0]]);
+  for (let i = 0; i < 12; i++) h.step();
+  expect(earNames(m.items.get(hen)!.ear)).toBe('Đô, Mí');
+  expect(m.items.get(other)!.ear).toBe(0);
+  h.game.world.dispose();
+});
+
+test('everybody sees the tug of war: who pulls, where the cloth is, and that it is over', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const seat = (name: string): { m: Mirror; id: number } => {
+    const m = new Mirror();
+    const p = h.join((msg: ServerMsg) => void m.take(JSON.parse(JSON.stringify(msg)) as ServerMsg), name, 1);
+    if (typeof p === 'string') throw new Error(p);
+    return { m, id: p.id };
+  };
+  const run = (steps: number): void => {
+    for (let i = 0; i < steps; i++) h.step();
+  };
+  const a = seat('An');
+  const spot = tugSpot(5);
+  h.game.world.players.get(a.id)!.body.setTranslation(v3(spot.x, FAIR.h + 0.8, spot.z), true);
+  run(6);
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'tug' } });
+  run(3);
+  expect(a.m.tug!.at.indexOf(a.id)).toBeGreaterThan(3);
+  // Whoever comes later sees the rest of it as well.
+  const b = seat('Bi');
+  expect(b.m.tug).toEqual(a.m.tug);
+  const { tug } = h.game.world;
+  run(Math.ceil((tug!.from - h.game.world.time) * 60) + 3);
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'heave', t: h.game.world.time } });
+  run(3);
+  expect(b.m.tug!.heaved[b.m.tug!.at.indexOf(a.id)]).toBeCloseTo(tug!.from, 0);
+  tug!.x = 1.3;
+  run(12);
+  b.m.frame(0.05, 0);
+  expect(b.m.pull!.x).toBeGreaterThan(1);
+  expect(b.m.pull!.places.filter((p) => p.who).map((p) => p.who)).toEqual([a.id]);
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'tug' } });
+  run(3);
+  expect(b.m.tug).toBeNull();
+  h.game.world.dispose();
+});
+
 test('a moment that goes wrong does not end the town, and one that never moves again says so', async () => {
   await RAPIER.init();
   const h = new Host(RAPIER, 1, false);
@@ -100,4 +153,25 @@ test('a moment that goes wrong does not end the town, and one that never moves a
   expect(told).toBeLessThan(130);
   expect(h.advance(0.05)).toBe(0);
   game.world.dispose();
+});
+
+test('everybody sees whose lantern burns, flickers or is out', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const m = new Mirror();
+  const p = h.join((msg: ServerMsg) => void m.take(JSON.parse(JSON.stringify(msg)) as ServerMsg), 'An', 1);
+  if (typeof p === 'string') throw new Error(p);
+  const w = h.game.world;
+  w.wish = { season: 2, kind: 'clear' };
+  // Early in the first walk of an autumn evening.
+  w.time = (48 + 17.95 - START_HOUR) * (DAY_SECONDS / 24);
+  const seen = (fire?: number): number => {
+    w.lamps.clear();
+    if (fire !== undefined) w.lamps.set(p.id, { fire, near: 0, still: 0, lost: 0 });
+    for (let i = 0; i < 3; i++) h.step();
+    return m.players.get(p.id)!.lamp;
+  };
+  expect([seen(), seen(0), seen(0.3), seen(1)]).toEqual([0, 1, 2, 3]);
+  expect(m.players.get(p.id)!.flies).toBe(false);
+  w.dispose();
 });
