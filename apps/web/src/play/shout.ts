@@ -7,6 +7,8 @@ export type Shout = 'ho' | 'do' | 'trai' | 'phai' | 'toi' | 'lui' | 'quay' | 'da
 /** The shape of a mouth: middles of the three loudest bands, Hz, how wide they are, and how loud. */
 const WIDE = [80, 95, 160];
 const LOUD = [1, 0.62, 0.16];
+/** The same at the end of a word that closes on an I: that one is bright. */
+const BRIGHT = [0.8, 1.7, 1.5];
 interface Word {
   /** Bands at the start and once the vowel is reached, and how long that takes, s. */
   from: readonly number[];
@@ -14,8 +16,9 @@ interface Word {
   turn: number;
   /** Bands at the very end, for a vowel that glides into another one. */
   end?: readonly number[];
-  /** Pitch at the start, soon after, and at the end, as a share of the voice. */
+  /** Pitch at the start, at the bend, and at the end, as a share of the voice; and where the bend is, as a share of its length (0.3). */
   pitch: readonly [number, number, number];
+  bend?: number;
   long: number;
   /** How much breath comes before the voice. */
   breath: number;
@@ -35,10 +38,10 @@ const WORDS: Record<Shout, Word | readonly Word[]> = {
   ho: { from: [600, 900, 2500], to: [590, 880, 2500], turn: 0.05, pitch: [0.96, 0.9, 0.7], long: 0.52, breath: 0.5, attack: 0.07 },
   // "Dô": the tongue leaves the roof of the mouth, then a round O, high and level.
   do: { from: [310, 2100, 2900], to: [460, 820, 2600], turn: 0.085, pitch: [1.12, 1.3, 1.16], long: 0.34, breath: 0.12, attack: 0.018 },
-  // The tone of a Vietnamese word is half of it: "trái" climbs, "phải" dips and comes back, "tới" climbs, "lùi" sinks.
-  trai: { from: [420, 1750, 2500], to: A, turn: 0.05, end: I, pitch: [1.04, 1.12, 1.62], long: 0.4, breath: 0.06, attack: 0.02, air: [2700, 0.07, 0.5] },
-  phai: { from: [600, 1150, 2400], to: A, turn: 0.05, end: I, pitch: [1.08, 0.74, 1.04], long: 0.46, breath: 0.1, attack: 0.03, air: [5600, 0.13, 0.34] },
-  toi: { from: [400, 1700, 2700], to: [540, 1250, 2550], turn: 0.045, end: I, pitch: [1.08, 1.2, 1.7], long: 0.36, breath: 0.05, attack: 0.015, air: [4200, 0.025, 0.6] },
+  // The tone of a Vietnamese word is half of it: "trái" and "tới" climb at the end, "phải" falls and just turns up again, "lùi" sinks.
+  trai: { from: [420, 1750, 2500], to: A, turn: 0.05, end: I, pitch: [1.08, 1.02, 1.55], bend: 0.55, long: 0.5, breath: 0.06, attack: 0.02, air: [2700, 0.07, 0.5] },
+  phai: { from: [600, 1150, 2400], to: A, turn: 0.05, end: I, pitch: [1.2, 0.74, 0.9], bend: 0.72, long: 0.5, breath: 0.1, attack: 0.03, air: [5600, 0.13, 0.34] },
+  toi: { from: [400, 1700, 2700], to: [540, 1250, 2550], turn: 0.045, end: I, pitch: [1.12, 1.04, 1.6], bend: 0.5, long: 0.42, breath: 0.05, attack: 0.015, air: [4200, 0.025, 0.6] },
   lui: { from: [330, 1250, 2700], to: [370, 780, 2400], turn: 0.06, end: I, pitch: [0.92, 0.84, 0.66], long: 0.46, breath: 0.05, attack: 0.05 },
   // "Quay" stays level, "lại" falls and is caught in the throat.
   quay: [
@@ -78,23 +81,27 @@ function speak(c: AudioContext | OfflineAudioContext, to: AudioNode, noise: Audi
       b.frequency.setValueAtTime(w.from[k] * size, t);
       b.frequency.linearRampToValueAtTime(w.to[k] * size, t + w.turn);
       if (w.end) {
-        b.frequency.setValueAtTime(w.to[k] * size, t + w.long * 0.48);
-        b.frequency.linearRampToValueAtTime(w.end[k] * size, t + w.long * 0.86);
+        b.frequency.setValueAtTime(w.to[k] * size, t + w.long * 0.4);
+        b.frequency.linearRampToValueAtTime(w.end[k] * size, t + w.long * 0.74);
       }
       const g = c.createGain();
-      g.gain.value = loud * 2.4;
+      g.gain.setValueAtTime(loud * 2.4, t);
+      if (w.end === I) {
+        g.gain.setValueAtTime(loud * 2.4, t + w.long * 0.4);
+        g.gain.linearRampToValueAtTime(BRIGHT[k] * 2.4, t + w.long * 0.74);
+      }
       b.connect(g).connect(level);
       return b;
     });
     const buzz = c.createOscillator();
     buzz.type = 'sawtooth';
     buzz.frequency.setValueAtTime(f * w.pitch[0], t);
-    buzz.frequency.linearRampToValueAtTime(f * w.pitch[1], t + w.long * 0.3);
+    buzz.frequency.linearRampToValueAtTime(f * w.pitch[1], t + w.long * (w.bend ?? 0.3));
     buzz.frequency.linearRampToValueAtTime(f * w.pitch[2], end);
     const voice = c.createGain();
     voice.gain.setValueAtTime(0, t);
     voice.gain.linearRampToValueAtTime(1, t + w.attack);
-    voice.gain.setValueAtTime(1, end - w.long * (w.cut ? 0.12 : 0.4));
+    voice.gain.setValueAtTime(1, end - w.long * (w.cut ? 0.12 : w.end ? 0.2 : 0.4));
     voice.gain.exponentialRampToValueAtTime(0.004, end);
     buzz.connect(voice);
     const air = c.createBufferSource();
