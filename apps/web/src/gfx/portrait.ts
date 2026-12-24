@@ -1,4 +1,4 @@
-import { add as plus, addScaled, CELL, dist, isWheel, partRot, qAxis, QID, qMul, rotate, scale, sub, v3, type Blueprint, type PartKind, type Quat, type Vec } from '@starlight/sim';
+import { add as plus, addScaled, AXLE, bellSize, CELL, dist, isWheel, partRot, qAxis, QID, qMul, rotate, scale, sub, v3, type Blueprint, type PartKind, type Quat, type Vec } from '@starlight/sim';
 import { aim } from '../view/aim';
 import { Gears, idle } from '../view/gear';
 import { PAINT_RGB, type Model } from './kit';
@@ -18,7 +18,7 @@ const PIECES: Partial<Record<PartKind, [model: string, at: Vec, turn?: Quat]>> =
   sail: ['sail.cloth', v3(0, 0.64, 0)], rudder: ['rudder.blade', v3()], turbine: ['turbine.spin', v3(0, 0.22, 0.16)], lever: ['lever.arm', v3(0, -0.11, 0), qAxis(X, -0.6)], winch: ['winch.drum', v3()],
 };
 /** How much light a part takes from what is behind it. */
-const THIN = new Set<PartKind>(['bamboo', 'lamp', 'seat', 'fan', 'prop', 'clamp', 'eye', 'lever', 'glass', 'turbine', 'wedge', 'sail', 'rudder', 'pulley']);
+const THIN = new Set<PartKind>(['bamboo', 'bell', 'lamp', 'seat', 'fan', 'prop', 'clamp', 'eye', 'lever', 'glass', 'turbine', 'wedge', 'sail', 'rudder', 'pulley']);
 
 const VERT = `#version 300 es
 layout(location=0) in vec3 at;layout(location=1) in vec3 nor;layout(location=2) in vec3 col;layout(location=3) in vec4 surf;layout(location=4) in vec2 seen;layout(location=5) in vec3 own;
@@ -174,7 +174,7 @@ export class Portraits {
   private shoot(b: Blueprint): void {
     const { gl } = this;
     const s = solidOf(b);
-    const list: { m: Model; p: Vec; q: Quat; paint: readonly number[]; long?: number }[] = [];
+    const list: { m: Model; p: Vec; q: Quat; paint: readonly number[]; long?: number; size?: number }[] = [];
     const gears = new Gears();
     for (const { way, hook } of cordsOf(b, gears)) {
       const [rope, claw] = [this.kit.get('l_rope'), this.kit.get('rope.hook')];
@@ -190,10 +190,10 @@ export class Portraits {
       const at = v3((p.x + 0.5) * CELL, (p.y + 0.5) * CELL, (p.z + 0.5) * CELL);
       const q = partRot(p.dir, p.yaw);
       const paint = PAINT_RGB[p.paint] ?? PAINT_RGB[0];
-      const add = (name: string, o: Vec, turn?: Quat): void => {
+      const add = (name: string, o: Vec, turn?: Quat, size = 1): void => {
         const m = this.kit.get(name);
         const d = rotate(q, o);
-        if (m) list.push({ m, p: v3(at.x + d.x, at.y + d.y, at.z + d.z), q: turn ? qMul(q, turn) : q, paint });
+        if (m) list.push({ m, p: v3(at.x + d.x, at.y + d.y, at.z + d.z), q: turn ? qMul(q, turn) : q, paint, size });
       };
       add(p.kind, v3());
       const piece = PIECES[p.kind];
@@ -201,6 +201,7 @@ export class Portraits {
       const pose = gears.poses.get(i);
       if (p.kind === 'pulley') for (const name of ['pulley.block', 'pulley.wheel']) add(name, (pose ?? idle(q)).p, (pose ?? idle(q)).q);
       if (p.kind === 'winch' && pose) add('winch.rope', v3());
+      if (p.kind === 'bell') for (const name of ['bell.cup', 'bell.tongue']) add(name, v3(0, AXLE, 0), undefined, bellSize(p.cfg ?? 0));
     }
     const ground = 1600;
     const v = new Float32Array((list.reduce((n, x) => n + x.m.pos.length / 3, 0) + ground) * WIDE);
@@ -209,11 +210,11 @@ export class Portraits {
     let i = 0;
     const lo = v3(1e9, 1e9, 1e9);
     const hi = v3(-1e9, -1e9, -1e9);
-    for (const { m, p, q, paint, long = 1 } of list) {
+    for (const { m, p, q, paint, long = 1, size = 1 } of list) {
       const first = n;
       for (let k = 0; k < m.pos.length / 3; k++, n++) {
         const own = v3(m.pos[k * 3], m.pos[k * 3 + 1], m.pos[k * 3 + 2]);
-        const a = rotate(q, v3(own.x, own.y * long, own.z));
+        const a = rotate(q, v3(own.x * size, own.y * long * size, own.z * size));
         const at = v3(a.x + p.x, a.y + p.y, a.z + p.z);
         const nor = rotate(q, v3(m.nor[k * 3], m.nor[k * 3 + 1], m.nor[k * 3 + 2]));
         const w = m.surf[k * 4 + 3];

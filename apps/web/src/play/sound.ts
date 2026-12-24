@@ -1,6 +1,7 @@
 import type { Mirror } from '@starlight/net';
-import { strokes, type Hit, type Note, type Vec, type WorldEvent } from '@starlight/sim';
+import { bellSize, strokes, type Hit, type Note, type Toll, type Vec, type WorldEvent } from '@starlight/sim';
 import { ZIP } from '../view/pops';
+import { Bronze } from './bronze';
 import { hall, Music, type Place } from './music';
 import { ReelSound } from './reel';
 import { StormSound, type Skies } from './storm';
@@ -28,6 +29,7 @@ export class Sound {
   private water?: WaterSound;
   private storm?: StormSound;
   private reel?: ReelSound;
+  private bronze?: Bronze;
   private readonly turtle = new TurtleSound(this);
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
@@ -115,6 +117,7 @@ export class Sound {
     this.storm = new StormSound(c, this.fx, this.noise);
     this.seabed = new DeepSound(c, this.deep, this.noise);
     this.reel = new ReelSound(c, this.fx, this.noise, this);
+    this.bronze = new Bronze(c);
     this.volume(this.levels.music, this.levels.sound);
   }
   volume(music: number, sound: number): void {
@@ -279,6 +282,10 @@ export class Sound {
         this.beat(e.at, e.rim);
         continue;
       }
+      if (e.t === 'toll') {
+        this.toll(e);
+        continue;
+      }
       const far = e.t === 'star' ? 420 : e.t === 'boom' || e.t === 'firework' ? 220 : e.t === 'horn' ? 90 : 36;
       const v = this.near(e.at, far);
       // The same sound many times at once is only noise.
@@ -290,6 +297,15 @@ export class Sound {
       const side = (dx * this.right.x + dz * this.right.z) / Math.max(4, Math.hypot(dx, dz));
       this.from(side * 0.7, () => this.play(e, v, now));
     }
+  }
+  /** The large ones carry across the water, and take their time to get here. */
+  private toll(e: Toll): void {
+    const [dx, dz] = [e.at.x - this.ear.x, e.at.z - this.ear.z];
+    const far = Math.hypot(dx, e.at.y - this.ear.y, dz);
+    const v = this.near(e.at, (60 + 200 * bellSize(e.note) ** 1.5) * (0.4 + 0.6 * e.k));
+    if (v < 0.01) return;
+    const side = (dx * this.right.x + dz * this.right.z) / Math.max(4, Math.hypot(dx, dz));
+    this.from(side * 0.7, () => this.bronze?.strike(this.to, e.p, e.note, e.k, v * (e.how === 'wind' ? 0.6 : 1), far / 343, e.how === 'hum'));
   }
   private rumbleFrom(at: Vec): void {
     const [dx, dz] = [at.x - this.ear.x, at.z - this.ear.z];

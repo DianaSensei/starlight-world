@@ -19,7 +19,7 @@ export * from './players';
 export * from './carry';
 export * from './air';
 export * from './sail';
-export { AXLE, GAP, type Cause, type Toll } from './bell';
+export { AXLE, dangle, dropIn, GAP, type Cause, type Toll } from './bell';
 export * from './world';
 export * from './builder';
 export * from './presets';

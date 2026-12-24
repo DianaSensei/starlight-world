@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  bagText, CATEGORY_NAMES, FINDS, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, priceOf, REACTIONS, SEASONS, STORY, STOVE_HEATS,
+  bagText, CATEGORY_NAMES, FINDS, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kgOf, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, priceOf, REACTIONS, SEASONS, STORY, STOVE_HEATS,
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
@@ -60,7 +60,9 @@ export function palettePanel(h: PanelHost): HTMLElement {
     over = k;
     const d = partDef(k);
     const locked = d.level > town.level && !town.sandbox;
-    const rows: [string, string][] = [['Khối lượng', `${d.kg.toLocaleString('vi-VN')} kg`], ['Mối nối chịu', `${num(d.strength)} N·m`]];
+    const kg = (d.cfg?.values ?? [0]).map((cfg) => kgOf({ kind: k, cfg }));
+    const [least, most] = [Math.min(...kg), Math.max(...kg)].map((n) => (Math.round(n * 10) / 10).toLocaleString('vi-VN'));
+    const rows: [string, string][] = [['Khối lượng', least === most ? `${most} kg` : `${least} tới ${most} kg`], ['Mối nối chịu', `${num(d.strength)} N·m`]];
     if (d.use) rows.push(['Dùng điện', `${num(d.use)} W`]);
     if (d.supply) rows.push(['Cấp điện', `${num(d.supply)} W`]);
     if (d.store) rows.push(['Chứa', `${num(d.store)} Wh`]);
