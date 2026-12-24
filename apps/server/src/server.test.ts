@@ -130,8 +130,20 @@ test('a flood is cut off and a damaged save is put aside', async () => {
   const a = new Client(s.port, 'BAD', 'x');
   await until(() => a.you > 0);
   expect(readdirSync(dir).some((f) => f.startsWith('BAD.json.broken'))).toBe(true);
-  for (let i = 0; i < 400; i++) a.send({ t: 'watch', con: 1 });
+  for (let i = 0; i < 4000; i++) a.send({ t: 'watch', con: 1 });
   await until(() => a.closed.startsWith('4002'));
+});
+
+test('whoever comes back after half a minute without a signal stays in the town', async () => {
+  const s = await start();
+  const a = new Client(s.port, 'LINE', 'x');
+  await until(() => a.you > 0);
+  // All that piled up arrives at once, and what was said last still counts.
+  for (let i = 0; i < 900; i++) a.send({ t: 'input', input: { ...idleInput(), mx: 1, yaw: i / 100 } });
+  a.send({ t: 'chat', text: 'về rồi' });
+  await until(() => a.got.some((m) => m.t === 'chat' && m.text === 'về rồi'), 'heard');
+  expect(s.rooms.open.get('LINE')!.host.game.world.players.get(a.you)!.input.yaw).toBeCloseTo(8.99, 5);
+  expect(a.closed).toBe('');
 });
 
 test('one town in trouble leaves the others alone and comes back as it was saved last', async () => {
