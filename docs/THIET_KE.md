@@ -262,6 +262,7 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 - Âm thanh nghiêng về tai bên nào gần nguồn hơn.
 - Dây và tời có tiếng riêng (`play/reel.ts`), tính từ số mét dây chạy qua: bánh ròng rọc gõ mỗi nan một tiếng và kêu cọt kẹt mỗi vòng khi có tải, tời kêu tách tách khi cuốn, xì phanh khi thả, trầm và rung khi kéo không nổi. Dây chịu từ 30% sức trở lên thì kẽo kẹt, càng gần đứt càng dày và cao, nên nghe là biết sắp đứt.
 - Thằng Tí đánh trống ở Chợ Đêm từ 17 giờ 36 tới 18 giờ 48 (`packages/sim/src/drum.ts`), điệu "tùng dinh dinh, cắc tùng dinh". Nhịp đi theo đồng hồ của thế giới nên cả phòng nghe cùng một nhịp, và dùi chạm mặt trống đúng lúc có tiếng. Tới bắt chuyện thì Tí ngừng tay.
+- Người chơi gõ trống cùng: đứng ở một trong hai mặt trống, E gõ "tùng", G gõ "cắc". Đúng nhịp là khi khớp với Tí (sớm 0,08 giây, trễ 0,12 giây), khớp với bạn (lệch dưới 0,1 giây), hoặc tự gõ đều tay. Tính theo lúc người gõ nghe thấy chứ không theo lúc tin tới máy chủ. Lỡ nhịp chỉ đếm lại từ đầu, không mất gì. Càng đúng nhịp lâu thì đèn chợ bừng theo từng tiếng, người quanh đó nhảy múa, và cứ đủ 16 nhịp chung thì có pháo hoa. Gõ dồn dập thì đèn giữ sáng đều, không nháy quá 3 lần mỗi giây (`view/band.ts`).
 
 ## Đồ ăn, thức uống và thân nhiệt
 

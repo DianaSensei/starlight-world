@@ -436,6 +436,35 @@ def half(s):
     put(s, 'c_crate', (0, -.62, 0), 1.15)
 
 
+def big_drum(s, at, k):
+    put(s, 't_drum', at, k)
+
+
+def drummer(s, at, tone, k, yaw, up):
+    """One stick down, one up."""
+    side = math.sin(yaw)
+    bean(s, at, tone, k, (0, yaw, 0), None, ((-.2, .3, .3), (.24, .42 + up, .16)))
+    for x, y, z, tip in ((-.2, .3, .3, 1.0), (.24, .42 + up, .16, .1)):
+        c, n = math.cos(yaw), side
+        p = Vector((at[0] + (x * c + z * n) * k, at[1] + y * k, at[2] + (z * c - x * n) * k))
+        d = Vector((math.sin(tip) * n, math.cos(tip), math.sin(tip) * c)) * .36 * k
+        s.rod(tuple(p - d * .15), tuple(p + d), .024 * k, 'bamboo')
+        s.ball(tuple(p + d), .05 * k, 'white', seg=12)
+
+
+@find
+def drum(s):
+    big_drum(s, (.28, -1.02, -.1), 1.02)
+    drummer(s, (-.42, -.3, .62), 'jade', 1.0, 2.2, .1)
+
+
+@find
+def drums(s):
+    put(s, 't_drum', (0, -.92, 0), .92, (0, math.pi / 2, 0))
+    drummer(s, (-.82, -.32, .16), 'sun', .84, math.pi / 2, .12)
+    drummer(s, (.82, -.32, .16), 'rose', .84, -math.pi / 2, -.06)
+
+
 @find
 def cable(s):
     line(s, [(-.95, .72, 0), (.95, .42, 0)], .034)

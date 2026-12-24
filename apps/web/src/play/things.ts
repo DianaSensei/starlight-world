@@ -1,5 +1,6 @@
 import type { ItemView, Mirror } from '@starlight/net';
 import { beansToLift, cargoDef, isCritter, lifted, LIFT_LIMIT, LIFT_STRONG, MATS, weightOf, type CargoKind, type Command, type Terrain } from '@starlight/sim';
+import { band } from '../view/band';
 import { wallTip } from '../view/wall';
 import type { Eye } from './camera';
 import { snowy } from './carry';
@@ -49,6 +50,8 @@ function aboutPlace(m: Mirror, hit: Extract<Hit, { t: 'building' }>): Tip | null
       return { title: 'Ghế đá', lines: ['Ngồi chờ tới sáng hoặc tối.'], keys: [['E', 'Ngồi chờ']] };
     case 'photowall':
       return { ...wallTip(m.town ?? undefined, hit.at), keys: [['E', 'Xem sổ ảnh']] };
+    case 'drum':
+      return { title: 'Trống hội', lines: band.says(m), keys: [['E', 'Tùng'], ['G', 'Cắc']] };
     case 'stall':
       return { title: 'Sạp vật liệu', lines: [], keys: [['E', 'Mua bán']] };
     case 'portal':

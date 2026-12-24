@@ -9,7 +9,7 @@ const ARMS = 1.95;
 /** Parts that E does something with. */
 const HANDY = new Set<PartKind>(['seat', 'lever', 'memory', 'clamp', 'generator', 'icebox', 'furnace', 'stove', 'stall']);
 /** Works of the town that open something. */
-const OPENS = new Set<Building['kind']>(['board', 'bench', 'stall', 'portal', 'photowall']);
+const OPENS = new Set<Building['kind']>(['board', 'bench', 'stall', 'portal', 'photowall', 'drum']);
 /** What the thing in use is favoured by, so the choice does not flicker between two. */
 const KEEP = 0.22;
 

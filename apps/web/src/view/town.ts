@@ -3,6 +3,7 @@ import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
 import { aim } from './aim';
+import { band } from './band';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
 
@@ -264,10 +265,11 @@ export class TownView {
       const on = Math.max(h.ember, k);
       // It flares and swells for a moment when it catches fire.
       const flare = k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0;
-      const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5)) + flare * 0.9;
-      const s = h.size * (1 + flare * 0.16) * room(v3(h.at.x, h.at.y - 0.3, h.at.z), eye, me);
+      const drum = band.glow(h.at, time);
+      const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5)) + flare * 0.9 + drum * (0.45 + 0.55 * on);
+      const s = h.size * (1 + flare * 0.16 + drum * 0.09) * room(v3(h.at.x, h.at.y - 0.3, h.at.z), eye, me);
       if (s > 0.02) b.get(SHAPES[h.shape ?? 0]).add(h.at, q, s, s, s, h.paint, lit);
-      if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size, c: lampColor(h.paint), r: 6 + 6 * h.size, halo: 0.9 * h.size * on, up: 0.3 });
+      if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size * (1 + drum * 0.8), c: lampColor(h.paint), r: 6 + 6 * h.size, halo: 0.9 * h.size * on, up: 0.3 });
     }
     const great = done.includes('great') ? 1 : 0.02;
     b.get('t_greatlamp.paper').add(v3(SKY.x, SKY.h, SKY.z - 6), qAxis(Y, great > 0.5 ? time * 0.12 : 0), 1, 1, 1, 3, great * (1.35 + night * 0.9));
