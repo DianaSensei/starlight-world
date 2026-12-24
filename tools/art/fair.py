@@ -10,7 +10,7 @@ FAIR = {}
 TAU = math.tau
 # Everything with the roughness of `flag` waves in the wind.
 SURF.update({'y_red': ('d9382c', .875, 0, 0, 0), 'y_yellow': ('f3b92c', .875, 0, 0, 0), 'y_white': ('f7efdc', .875, 0, 0, 0), 'y_green': ('3f9a5e', .875, 0, 0, 0), 'y_blue': ('2f6fb5', .875, 0, 0, 0),
-             'y_clay': ('b5623a', .82, 0, 0, 0), 'y_clay2': ('8a4527', .9, 0, 0, 0), 'y_reed': ('d8b86a', .9, 0, 0, 0), 'y_reed2': ('a9803c', .9, 0, 0, 0)})
+             'y_clay': ('a65436', .8, 0, 0, 0), 'y_clay2': ('783a24', .8, 0, 0, 0), 'y_reed': ('d8b86a', .9, 0, 0, 0), 'y_reed2': ('a9803c', .9, 0, 0, 0)})
 
 
 def fair(f):
@@ -154,6 +154,126 @@ def t_whack(s):
     s.cyl((0, -.02, 0), .031, .26, 'red', 'y', 10, .006)
     s.torus((0, .12, 0), .031, .007, 'yellow', 'y', 12, 4)
     s.rod((0, -.22, 0), (.05, -.36, .02), .007, 'y_clay2', 5)
+
+
+@fair
+def t_potframe(s):
+    """The frame that clay pots hang from: two pairs of crossed canes with a beam 6.2 m long across them, along X, tied with red cloth."""
+    for x in (-3.1, 3.1):
+        d = 1 if x > 0 else -1
+        for z in (-1, 1):
+            bamboo(s, (x + d * .16, 0, z * .62), (x - d * .03, 2.92, -z * .13), .05, .5, 10)
+            s.lathe((x + d * .16, 0, z * .62), [(.13, 0), (.12, .05), (.06, .09), (0, .09)], 'stone2', 10)
+        bamboo(s, (x + d * .11, .82, -.47), (x + d * .11, .82, .47), .03, .4, 8)
+        for y, r in ((2.56, .085), (2.62, .09), (2.68, .085)):
+            s.torus((x, y, 0), r, .022, 'red', 'x', 14, 5)
+        for z in (-1, 1):
+            s.torus((x + d * .11, .82, z * .435), .058, .012, 'rope', 'z', 12, 5)
+        # Ends of the cloth hang down.
+        for z, l in ((.07, .5), (-.05, .36)):
+            s.box((x + d * .06, 2.6 - l / 2, z), (.012, l, .1), 'y_red', 0, (z * 1.2, 0, 0), .7)
+    bamboo(s, (-3.55, 2.62, 0), (3.55, 2.62, 0), .062, .52, 11)
+    for x in (-3.55, 3.55):
+        s.ball((x, 2.62, 0), .066, 'brass', (.5, 1, 1), 12)
+    # Where the strings are tied, and a paper flower at the middle.
+    for i in range(5):
+        for k in (-1, 0, 1):
+            s.torus(((i - 2) * 1.25 + k * .022, 2.62, 0), .066, .011, 'rope', 'x', 14, 5)
+    for i in range(10):
+        a = i / 10 * TAU
+        s.ball((math.cos(a) * .11, 2.86 + math.sin(a) * .11, 0), .07, 'red' if i % 2 else 'yellow', (1, 1, .35), 10)
+    s.ball((0, 2.86, .02), .06, 'cream', (1, 1, .5), 12)
+
+
+@fair
+def t_potneck(s):
+    """What is left on the string when the pot is gone: the neck in its loops of rope, with a broken edge."""
+    y = -.62
+    rnd = random.Random(8)
+    n = 26
+    cards = []
+    rim = [(.14, .41), (.115, .385), (.115, .35)]
+    ring = lambda r, h: [Vector((math.cos(i / n * TAU) * r, y + h, math.sin(i / n * TAU) * r)) for i in range(n)]  # noqa: E731
+    low = [Vector((math.cos(i / n * TAU) * .162, y + .325 - rnd.uniform(0, .075), math.sin(i / n * TAU) * .162)) for i in range(n)]
+    rows = [ring(*r) for r in rim] + [low]
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            cards.append(([a[i], a[j], b[j], b[i]], 'y_clay'))
+            cards.append(([b[i], b[j], a[j], a[i]], 'y_clay2'))
+    s._cards(cards, lambda p: Vector((p.x, .02, p.z)))
+    s.torus((0, y + .36, 0), .121, .013, 'rope', 'y', 20, 5)
+    for i in range(4):
+        a = i / 4 * TAU + .4
+        s.rod((math.cos(a) * .124, y + .36, math.sin(a) * .124), (0, -.03, 0), .0065, 'rope', 5)
+        # The net below hangs loose.
+        s.limb([(math.cos(a) * r, y + h, math.sin(a) * r) for r, h in ((.124, .36), (.15, .26), (.13, .12), (.10, .02))], .008, .006, 'rope', 5, 2, 0)
+    s.torus((0, -.02, 0), .024, .008, 'rope', 'z', 12, 5)
+
+
+@fair
+def t_blind(s):
+    """The cloth round the eyes of a bean, in the frame of its body, knotted behind."""
+    n, rows = 40, [(-.012, .058), (.0, .08), (.004, .12), (.0, .16), (-.012, .186)]
+
+    def at(a, d, y):
+        # The body is round, the face is a flat ball that stands out of it.
+        r = .272 * (1 - abs(2 * (y + .32) / .75 - 1) ** 2.5) ** (1 / 2.15) * (1.045 - .1 * (y + .32) / .75) + .012
+        c, z = math.sin(a), math.cos(a)
+        qa, qb = (c / .172) ** 2 + (z / .1204) ** 2, -2 * z * .172 / .1204 ** 2
+        det = qb * qb - 4 * qa * ((.172 / .1204) ** 2 + ((y - .1) / .1445) ** 2 - 1)
+        if det > 0 and z > 0:
+            r = max(r, (-qb + math.sqrt(det)) / (2 * qa) + .014)
+        return Vector((c * (r + d), y, z * (r + d)))
+
+    cards = []
+    for (d0, y0), (d1, y1) in zip(rows, rows[1:]):
+        for i in range(n):
+            a, b = i / n * TAU, (i + 1) / n * TAU
+            # Folds of the cloth.
+            f = lambda t, y: .004 * math.sin(t * 3 + y * 90)  # noqa: E731
+            cards.append(([at(a, d0 + f(a, y0), y0), at(b, d0 + f(b, y0), y0), at(b, d1 + f(b, y1), y1), at(a, d1 + f(a, y1), y1)], 'red'))
+    s._cards(cards, lambda p: Vector((p.x, (p.y - .12) * 1.4, p.z)))
+    s.ball((0, .12, -.292), .036, 'red', (1.1, .95, .8), 12)
+    for x, l, t in ((-1, .3, .35), (1, .24, .2)):
+        tail = []
+        m = 5
+        for j in range(m):
+            a, b = j / m, (j + 1) / m
+            q = lambda u: Vector((x * (.02 + t * u * .5), .115 - l * u, -.30 - .10 * math.sin(u * 2.2)))  # noqa: E731
+            w = lambda u: .02 + .026 * u  # noqa: E731
+            pts = [q(a) - Vector((w(a), 0, 0)), q(a) + Vector((w(a), 0, 0)), q(b) + Vector((w(b), 0, 0)), q(b) - Vector((w(b), 0, 0))]
+            tail += [(pts, 'red'), (pts[::-1], 'red')]
+        s._cards(tail, lambda p: Vector((0, .2, -1)))
+
+
+@fair
+def t_icicle(s):
+    """Hangs down from the origin."""
+    s.lathe((0, -.2, 0), [(0, 0), (.007, .05), (.014, .12), (.021, .2), (0, .205)], 'ice', 9)
+
+
+@fair
+def t_sweet(s):
+    """A sweet in twisted paper."""
+    s.ball((0, 0, 0), .042, 'paint', (1.25, .9, .9), 12)
+    s.torus((0, 0, 0), .04, .008, 'cream', 'x', 14, 5)
+    for d in (-1, 1):
+        s.cyl((d * .068, 0, 0), .009, .05, 'paint', 'x', 9, 0, .036, (0, 0, 0 if d > 0 else math.pi))
+
+
+@fair
+def t_feather(s):
+    """A white feather that lies along X."""
+    cards = []
+    out = [(0, 0), (.03, .014), (.08, .024), (.13, .02), (.165, 0)]
+    up = lambda x: .03 * math.sin(x / .165 * math.pi)  # noqa: E731
+    for (x0, w0), (x1, w1) in zip(out, out[1:]):
+        for side in (-1, 1):
+            pts = [Vector((x0, up(x0), 0)), Vector((x1, up(x1), 0)), Vector((x1, up(x1) + .004, side * w1)), Vector((x0, up(x0) + .004, side * w0))]
+            cards += [(pts, 'white'), (pts[::-1], 'white')]
+    s._cards(cards, lambda p: Vector((0, 1, p.z * 6)))
+    s.rod((-.035, -.006, 0), (.15, up(.15), 0), .0028, 'cream', 5)
 
 
 @fair

@@ -48,6 +48,14 @@ export interface BeanPose {
   falls?: number;
   /** Drums on something right ahead: how far the left and the right stick are off it, 0..1. */
   sticks?: readonly [number, number];
+  /** Wears the cloth over its eyes and holds the stick with both hands: 0 ready, up to 1 through a swing. */
+  whack?: number;
+}
+/** The stick of the blindfolded through a swing: how far it leans ahead, rad, and where the hands are, up and ahead. */
+function strike(u: number, t: number): { lean: number; y: number; z: number } {
+  const back = smoothstep(0, 0.3, u) - smoothstep(0.3, 0.62, u);
+  const hit = u > 0.3 ? ((u - 0.3) / 0.32 < 1 ? ((u - 0.3) / 0.32) ** 1.2 : 1 - smoothstep(0.72, 1, u)) : 0;
+  return { lean: 0.18 + 0.05 * Math.sin(t * 1.7) - 1.1 * back + 1.15 * hit, y: 0.08 + 0.34 * back + 0.16 * hit, z: 0.34 - 0.26 * back + 0.06 * hit };
 }
 /** From the middle of a hanging bean up to its hands, metres. */
 export const HANG = 0.44;
@@ -125,6 +133,7 @@ export function drawBean(b: Batches, p: BeanPose): void {
     b.get('b_kite').add(addScaled(c, rotate(q, v3(0, 0.56, 0.05)), s), tilt, s * (0.35 + 0.65 * k) * 1.12, s * (0.7 + 0.3 * k), s * (0.35 + 0.65 * k) * 1.12, p.color, 1.1);
   }
   if (p.hat) b.get(p.hat).add(v3(c.x, c.y, c.z), q, s * sx, s * sy, s * sx);
+  if (p.whack !== undefined) b.get('t_blind').add(c, q, s * sx, s * sy, s * sx);
   const local = (x: number, y: number, z: number, r: Quat = yaw): Vec => addScaled(c, rotate(r, v3(x, y, z)), s);
   if (p.dive) {
     for (const side of [1, -1]) {
@@ -139,6 +148,7 @@ export function drawBean(b: Batches, p: BeanPose): void {
     }
     return;
   }
+  const blow = p.whack === undefined ? undefined : strike(p.whack, t);
   for (const side of [1, -1]) {
     const ph = p.phase + (side > 0 ? 0 : Math.PI);
     let fz = Math.sin(ph) * 0.17 * walk;
@@ -184,7 +194,14 @@ export function drawBean(b: Batches, p: BeanPose): void {
     let hx = side * 0.31;
     let hy = -0.02 + Math.sin(t * 2.2) * 0.01;
     let hz = -Math.sin(ph) * 0.16 * walk + 0.03;
-    if (p.sticks) {
+    if (blow) {
+      // One hand above the other on the stick.
+      const along = side * 0.06;
+      hx = side * 0.02;
+      hy = blow.y + along * Math.cos(blow.lean);
+      hz = blow.z + along * Math.sin(blow.lean);
+      if (side > 0) b.get('t_whack').add(local(0, blow.y, blow.z, q), qMul(q, qAxis(X, blow.lean)), s);
+    } else if (p.sticks) {
       const up = p.sticks[side > 0 ? 0 : 1];
       hx = side * (0.17 + 0.09 * up);
       hy = 0.3 + 0.2 * up;
