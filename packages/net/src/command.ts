@@ -74,7 +74,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   taut: {},
   pass: { who: id },
   reel: { id, by: near(4) },
-  untie: { id },
+  untie: { id, end: optional(oneOf('a', 'b')) },
   ping: { at: place, what: optional(word) },
   visit: { who: id },
   stand: {},

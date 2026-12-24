@@ -1,3 +1,4 @@
+import { toBlueprint, type Blueprint } from './blueprint';
 import { Builder } from './builder';
 import type { Construct } from './construct';
 
@@ -154,6 +155,25 @@ export const PRESETS = {
       b.wire(seat, rotor, -1).wire(seat, p1, -1).wire(seat, p2, -1).wire(seat, clamp);
     },
   },
+  derrick: {
+    name: 'Cần cẩu tời',
+    text: 'Buộc đầu dây vào hàng rồi lên ghế: giữ Space để cuốn, C để thả, A, D quay cần. Nâng thùng 70 kg lên cao 4 m.',
+    build(b) {
+      b.box('foundation', -1, 0, -1, 1, 0, 1);
+      b.box('iron', 0, 1, 0, 0, 9, 0);
+      const seat = b.put('seat', -1, 1, 0, { yaw: 1 });
+      b.put('charger', 0, 1, 1);
+      const rotor = b.put('rotor', 0, 10, 0, { dir: 2 });
+      b.put('iron', 0, 11, 0, { on: rotor });
+      b.box('iron', 1, 11, 0, 8, 11, 0);
+      b.box('iron', 0, 12, 0, 4, 12, 0);
+      b.box('brick', -3, 11, 0, -1, 11, 0);
+      const winch = b.put('winch', 2, 10, 0, { dir: 3, yaw: 1 });
+      const wheel = b.put('pulley', 8, 10, 0, { dir: 3 });
+      b.rope(6.4, winch, [wheel]);
+      b.wire(seat, rotor, -1).wire(seat, winch);
+    },
+  },
   sling: {
     name: 'Máy ném',
     text: 'Leo bậc thang, đặt hàng vào muỗng hoặc tự đứng vào, rồi gạt cần. Thùng gỗ bay chừng 10 m, đậu còn bay xa hơn.',
@@ -292,8 +312,14 @@ export const PRESETS = {
 } as const satisfies Record<string, Preset>;
 export type PresetId = keyof typeof PRESETS;
 
-export function buildPreset(id: PresetId): Construct {
+function built(id: PresetId): Builder {
   const b = new Builder();
   (PRESETS[id] as Preset).build(b);
-  return b.con;
+  return b;
+}
+export const buildPreset = (id: PresetId): Construct => built(id).con;
+/** The same as a drawing, with its ropes. */
+export function presetPlan(id: PresetId): Blueprint {
+  const b = built(id);
+  return toBlueprint(b.con, PRESETS[id].name, b.ropes);
 }

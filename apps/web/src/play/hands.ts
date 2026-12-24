@@ -14,7 +14,7 @@ import { hauling } from './haul';
 import { parked, pick, taken, type Hit } from './pick';
 import { adrift, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { markOf, Reach } from './reach';
-import { meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
+import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
 import { brushing, feeding } from './treat';
 import { Wiring } from './wiring';
@@ -159,6 +159,7 @@ export class Hands {
     this.hit = null;
     this.mark = null;
     this.rope = null;
+    this.knot = null;
     this.wiring.rest();
     if (!you || you.seated) {
       this.winding = false;
@@ -210,6 +211,8 @@ export class Hands {
 
   /** The rope in hand or in reach, and what can be done with it. */
   rope: RopeWork | null = null;
+  /** Unties the rope on the thing under the reticle. */
+  private knot: Command | null = null;
   private show(w: RopeWork): void {
     this.rope = w;
     this.tip = w.tip;
@@ -625,7 +628,12 @@ export class Hands {
       }
       return;
     }
-    if (hit) this.say(hit.t === 'part' ? aboutMachine(m, hit.con, hit.part, this.stressOn) : aboutThing(m, this.terrain, this.eye, hit));
+    if (!hit) return;
+    this.say(hit.t === 'part' ? aboutMachine(m, hit.con, hit.part, this.stressOn) : aboutThing(m, this.terrain, this.eye, hit));
+    const knot = knotOn(m, hit);
+    if (!knot || !this.tip) return;
+    this.tip.keys.push(['Chuột phải', knot.word]);
+    this.knot = knot.cmd;
   }
   private say({ tip, cmd }: Say): void {
     this.tip = tip;
@@ -661,8 +669,9 @@ export class Hands {
   }
   /** Right button. Returns true when it only cancelled something. */
   clickRight(): boolean {
-    if (this.rope?.loose) {
-      this.send({ c: 'untie', id: this.rope.loose });
+    const loose = this.rope?.loose ?? this.knot;
+    if (loose) {
+      this.send(loose);
       return true;
     }
     if (this.winding || this.pull) {

@@ -1,12 +1,13 @@
 import {
-  bagText, blueprintCost, blueprintLevel, buildPreset, decodeBlueprint, encodeBlueprint, has, lack, MATS, plansFor, PRESETS, toBlueprint,
+  bagText, blueprintCost, blueprintLevel, decodeBlueprint, encodeBlueprint, has, lack, MATS, plansFor, PRESETS, presetPlan, toBlueprint,
   type Blueprint, type Construct, type MatId, type PresetId,
 } from '@starlight/sim';
 import { loadPlans, savePlans } from '../play/store';
 import { el, fill, icon } from './dom';
 import { buyRest, frame, type PanelHost } from './panels';
 
-const READY = (Object.keys(PRESETS) as PresetId[]).map((id) => ({ id, text: PRESETS[id].text, plan: toBlueprint(buildPreset(id), PRESETS[id].name) }));
+const READY = (Object.keys(PRESETS) as PresetId[]).map((id) => ({ id, text: PRESETS[id].text, plan: presetPlan(id) }));
+const size = (b: Blueprint): string => ` ${b.parts.length} linh kiện${b.ropes ? `, ${b.ropes.length} dây` : ''}`;
 let tab: 'ready' | 'mine' = 'ready';
 
 /** Ready-made drawings and those of the player, each with a picture of the machine. */
@@ -14,6 +15,8 @@ export function plansPanel(h: PanelHost): HTMLElement {
   const box = el('div.scroll');
   const tabs = el('div.tabs');
   const aimed = h.aimed();
+  /** The machine looked at, with the ropes that belong to it. */
+  const drawn = (as: string): Blueprint => toBlueprint(aimed as unknown as Construct, as, [...h.m.ropes.values()].map((r) => ({ ...r, via: r.via?.map(([c, id, s]) => ({ c, id, s })) })));
   const name = el<'input'>('input', { value: aimed?.name ?? '', placeholder: 'Tên máy', maxLength: 30 });
   const code = el<'textarea'>('textarea', { rows: 2, placeholder: 'Dán mã PHODAU1.… của bạn bè' });
   const go = (to: typeof tab) => () => {
@@ -29,7 +32,7 @@ export function plansPanel(h: PanelHost): HTMLElement {
     const short = t.sandbox ? {} : lack(t.bag, cost);
     const kinds = Object.keys(short) as MatId[];
     return el(`div.card.plan${locked ? '.off' : ''}${fits ? '.fits' : ''}`, el('div.shot', h.picture(b), fits && el('span.rule', `Hợp đơn ${fits}`), locked && el('span.lock', `Mở ở phố cấp ${lvl}`), extra.length > 0 && el('div.tools', ...extra)),
-      el('h3', b.name, el('span.soft.num', ` ${b.parts.length} linh kiện`)), text && el('p.soft', text),
+      el('h3', b.name, el('span.soft.num', size(b))), text && el('p.soft', text),
       el('div.foot', !locked && (kinds.length ? el('div.kinds', { title: bagText(cost) }, 'Thiếu', ...kinds.map((k) => el('span', { title: MATS[k].name }, icon(`m_${k}`, 'mini'), `${short[k]}`))) : el('div.ready', { title: bagText(cost) }, 'Đủ nguyên liệu'))),
       el('div.foot', el('div', !locked && buyRest(h, cost)), el('button.go', { disabled: locked, onclick: () => { if (!t.sandbox && !has(t.bag, cost)) h.toast('info', 'Chưa đủ nguyên liệu, bấm M để mua phần còn thiếu.'); h.pickPlan(b); h.close(); } }, 'Dựng')));
   };
@@ -43,9 +46,9 @@ export function plansPanel(h: PanelHost): HTMLElement {
   const own = (): Node[] => {
     const mine = loadPlans();
     const save = aimed
-      ? el('div.card.plan', el('div.shot', h.picture(toBlueprint(aimed as unknown as Construct, ''))), el('h3', 'Lưu máy đang ngắm', el('span.soft.num', ` ${aimed.parts.length} linh kiện`)),
+      ? el('div.card.plan', el('div.shot', h.picture(drawn(''))), el('h3', 'Lưu máy đang ngắm', el('span.soft.num', size(drawn('')))),
         el('div.foot', name, el('button.go', { onclick: () => {
-          const b = toBlueprint(aimed as unknown as Construct, name.value.trim() || `Máy ${mine.length + 1}`);
+          const b = drawn(name.value.trim() || `Máy ${mine.length + 1}`);
           if (savePlans([b, ...mine])) h.toast('good', `Đã lưu ${b.name}.`);
           else h.toast('bad', 'Trình duyệt không cho lưu.');
           draw();

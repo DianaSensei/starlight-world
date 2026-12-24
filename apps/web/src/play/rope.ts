@@ -25,13 +25,16 @@ export interface RopeWork {
   y?: Command;
   /** For R: ties it round the own waist, or takes it off again. */
   belt?: Command;
-  loose?: number;
+  /** For the right button. */
+  loose?: Command;
   /** Where the label hangs, and the way the rope would go. */
   at?: Vec;
   path?: Vec[];
 }
 /** How high a peg stands out of the ground, metres. */
 const PEG = 0.14;
+/** Knots are untied from this near, metres. */
+const KNOTS = 4;
 const TREES = new Set(['bamboo', 'wood', 'latex']);
 const m1 = (v: number): string => v.toLocaleString('vi-VN', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const small = (s: string): string => s[0].toLowerCase() + s.slice(1);
@@ -112,7 +115,9 @@ function atTop(m: Mirror, r: RopeRow): boolean {
   });
   return wheels.length > 0 && meets([...(from ? [{ p: from, con: r.a!.k === 'part' ? r.a!.c : undefined }] : []), ...wheels], 0.12);
 }
-const gear = (m: Mirror, e: End): string | undefined => (e.k === 'part' ? m.cons.get(e.c)?.byId.get(e.id)?.kind : undefined);
+const gear = (m: Mirror, e: End | undefined): string | undefined => (e?.k === 'part' ? m.cons.get(e.c)?.byId.get(e.id)?.kind : undefined);
+/** Led through pulleys, or wound up on a winch: a rope to lift things with, which nobody wants to thread again. */
+export const hoists = (m: Mirror, r: RopeRow): boolean => !!r.via?.length || [r.a, r.b].some((e) => gear(m, e) === 'winch');
 
 const round = (you: PlayerView): Command => ({ c: 'tie', to: { k: 'bean', id: you.id } });
 
@@ -179,7 +184,7 @@ export function ropeWork(m: Mirror, you: PlayerView, rope: RopeRow | undefined, 
     if (l > ROPE_MAX) tip.bad = `Dây dài nhất ${ROPE_MAX} m, chỗ này cần ${Math.round(l)} m`;
     else if (wheel && rope.via?.some(([, id]) => id === wheel)) tip.lines.push('Dây đã luồn qua ròng rọc này.');
     else {
-      tip.keys.push(['Chuột trái', wheel ? 'Luồn qua ròng rọc' : (post.act ?? `Buộc vào ${post.name}`)]);
+      tip.keys.push(['Chuột trái', wheel ? 'Luồn qua ròng rọc' : (post.act ?? `${hoists(m, rope) ? 'Móc' : 'Buộc'} vào ${post.name}`)]);
       out.tie = { c: 'tie', to: post.to };
       out.path = sagging(from && pays ? from.p : me, post.at);
     }
@@ -195,8 +200,14 @@ export function ropeWork(m: Mirror, you: PlayerView, rope: RopeRow | undefined, 
     tip.keys.push(['R', 'Buộc vào mình']);
     out.belt = round(you);
   }
-  tip.keys.push(['Chuột phải', 'Gỡ dây']);
-  out.loose = rope.id;
+  // With a hoist the right button only opens the hands, which E does already unless the rope still runs out through them.
+  if (!hoists(m, rope)) {
+    tip.keys.push(['Chuột phải', 'Gỡ dây']);
+    out.loose = { c: 'untie', id: rope.id };
+  } else if (pays) {
+    tip.keys.push(['Chuột phải', 'Buông ra']);
+    out.loose = { c: 'drop' };
+  }
   return out;
 }
 function sagging(a: Vec, b: Vec): Vec[] {
@@ -222,11 +233,27 @@ export function meantRope(ropes: RopeView, m: Mirror, you: PlayerView, eye: { po
   const off = Math.acos(Math.min(1, dot(d, eye.dir) / (len(d) || 1)));
   return c.off < 0.05 || c.off < off * 0.7 ? c : null;
 }
+/** The end of a rope that hands near this spot of it would untie: right next to a knot, with a hoist from anywhere. */
+function knotNear(m: Mirror, you: PlayerView, r: RopeRow, s: number): 'a' | 'b' | undefined {
+  if (!r.a || !r.b) return undefined;
+  const lifts = hoists(m, r);
+  const far = { a: s, b: r.len - s };
+  return (['a', 'b'] as const)
+    .filter((k) => {
+      const e = r[k]!;
+      const at = endPoint(m, e);
+      return !!at && dist(at, you.track.p) < KNOTS && (lifts ? gear(m, e) !== 'winch' : far[k] < Math.min(0.9, r.len * 0.3)) && !(e.k === 'bean' && e.id === you.id);
+    })
+    .sort((x, y) => far[x] - far[y])[0];
+}
 /** A rope near empty hands. */
 export function ropeNear(m: Mirror, you: PlayerView, spot: RopeSpot): RopeWork | null {
   const r = m.ropes.get(spot.id);
   if (!r) return null;
-  const tip: Tip = { title: `Dây thừng ${m1(r.len)} m`, lines: [], keys: [['E', 'Nắm dây']] };
+  // The loose end of a hoist is what one wants to have in the hands, not the rope a little above it.
+  const hook = !r.b && hoists(m, r) && r.len - spot.s < 1.3;
+  const tip: Tip = { title: hook ? 'Móc cẩu' : `Dây thừng ${m1(r.len)} m`, lines: [], keys: [['E', hook ? 'Cầm móc' : 'Nắm dây']] };
+  const out: RopeWork = { tip, use: { c: 'rope', id: r.id, s: hook ? r.len : spot.s }, g: { c: 'reel', id: r.id, by: -1 }, y: { c: 'reel', id: r.id, by: 1 }, at: spot.at };
   // In the air there is only time for one word.
   if (you.grounded || you.swim) {
     const ends = [r.a, r.b].filter((e): e is End => !!e).map((e) => endName(m, e));
@@ -234,7 +261,17 @@ export function ropeNear(m: Mirror, you: PlayerView, spot: RopeSpot): RopeWork |
     tip.lines.push(ends.length > 1 ? `Từ ${ends[0]}${over} tới ${ends[1]}.` : `Buộc vào ${ends[0] ?? 'không gì cả'}${over}, đầu kia thả lỏng.`);
     const heavy = strain(r);
     if (heavy) tip.lines.push(heavy);
-    tip.keys.push(['G', 'Ngắn lại'], ['Y', 'Dài ra'], ['Chuột phải', 'Gỡ dây']);
+    const end = knotNear(m, you, r, spot.s);
+    out.loose = { c: 'untie', id: r.id, end };
+    tip.keys.push(['G', 'Ngắn lại'], ['Y', 'Dài ra'], ['Chuột phải', end ? `Tháo khỏi ${endName(m, r[end]!)}` : 'Gỡ dây']);
   }
-  return { tip, use: { c: 'rope', id: r.id, s: spot.s }, g: { c: 'reel', id: r.id, by: -1 }, y: { c: 'reel', id: r.id, by: 1 }, loose: r.id, at: spot.at };
+  return out;
+}
+/** The knot on the thing under the reticle: what the right button does with it, in a word. */
+export function knotOn(m: Mirror, hit: Hit): { word: string; cmd: Command } | undefined {
+  const on = (e: End | undefined): boolean => !!e && ((hit.t === 'part' && e.k === 'part' && e.id === hit.part.id) || ((hit.t === 'item' || hit.t === 'bean') && e.k === hit.t && e.id === hit.id));
+  for (const r of m.ropes.values())
+    for (const end of ['a', 'b'] as const)
+      if (on(r[end])) return r.a && r.b ? { word: hoists(m, r) && gear(m, r[end]) !== 'winch' ? 'Tháo móc' : 'Tháo dây', cmd: { c: 'untie', id: r.id, end } } : { word: 'Gỡ dây', cmd: { c: 'untie', id: r.id } };
+  return undefined;
 }

@@ -3,17 +3,50 @@ import { CELL, DIRS, partRot, type Dir } from './grid';
 import { put, type Bag } from './materials';
 import { add, qMul, qYaw, rotate, v3, type Quat, type Vec } from './math';
 import { partDef, PARTS, type PartKind } from './parts';
+import { ROPE_MAX, ROPE_MIN, type End, type Rope } from './rope';
+import { loadRopes, ROPE_COST } from './roping';
+import { VIAS } from './tackle';
 import type { Terrain } from './terrain';
+import type { World } from './world';
 
 /** A saved drawing: parts relative to the lowest corner, wires by index. */
 export interface Blueprint {
   name: string;
   parts: Pick<Part, 'kind' | 'x' | 'y' | 'z' | 'dir' | 'yaw' | 'g' | 'cg' | 'paint' | 'cfg'>[];
   wires: Wire[];
+  ropes?: PlanRope[];
+}
+/** A rope that belongs to a machine: the parts it is tied to and those it runs through, by index. An end that is left out hangs loose. */
+export interface PlanRope {
+  len: number;
+  a: Knot;
+  b?: Knot;
+  via?: number[];
+}
+interface Knot {
+  p: number;
+  /** Off the middle of the part, metres. */
+  at: Vec;
 }
 export const MAX_PARTS = 600;
+const MAX_ROPES = 16;
 
-export function toBlueprint(c: Construct, name: string): Blueprint {
+/** Ropes of a town that start on this machine. What is tied to anything else comes loose. */
+function ropesOn(index: ReadonlyMap<number, number>, ropes: Iterable<Pick<Rope, 'len' | 'a' | 'b' | 'via'>>): PlanRope[] {
+  const knot = (e: End | undefined): Knot | undefined => (e?.k === 'part' && index.has(e.id) ? { p: index.get(e.id)!, at: e.at } : undefined);
+  return [...ropes].flatMap((r) => {
+    const [first, last] = [knot(r.a), knot(r.b)];
+    const a = first ?? last;
+    if (!a) return [];
+    const via = (first ? [...(r.via ?? [])] : [...(r.via ?? [])].reverse()).map((v) => index.get(v.id));
+    // It cannot get to a second end by way of another machine.
+    const cut = via.indexOf(undefined);
+    const own = (cut < 0 ? via : via.slice(0, cut)) as number[];
+    return [{ len: r.len, a, ...(first && last && cut < 0 && { b: last }), ...(own.length && { via: own }) }];
+  });
+}
+
+export function toBlueprint(c: Construct, name: string, ropes: Iterable<Pick<Rope, 'len' | 'a' | 'b' | 'via'>> = []): Blueprint {
   const x0 = Math.min(...c.parts.map((p) => p.x));
   const y0 = Math.min(...c.parts.map((p) => p.y));
   const z0 = Math.min(...c.parts.map((p) => p.z));
@@ -22,8 +55,10 @@ export function toBlueprint(c: Construct, name: string): Blueprint {
     name: name.slice(0, 40),
     parts: c.parts.map((p) => ({ kind: p.kind, x: p.x - x0, y: p.y - y0, z: p.z - z0, dir: p.dir, yaw: p.yaw, g: p.g, cg: p.cg, paint: p.paint, cfg: p.cfg })),
     wires: c.wires.map((w) => ({ a: index.get(w.a)!, b: index.get(w.b)!, s: w.s })),
+    ...listed(ropesOn(index, ropes)),
   };
 }
+const listed = (ropes: PlanRope[] | undefined): Pick<Blueprint, 'ropes'> => (ropes?.length ? { ropes } : {});
 
 const same = (a: Quat, b: Quat): boolean => Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) > 0.999;
 /** Turns a drawing by quarter turns about the vertical and centres it on the origin. */
@@ -45,12 +80,14 @@ export function turnBlueprint(b: Blueprint, turns: number): Blueprint {
     p.x -= cx;
     p.z -= cz;
   }
-  return { name: b.name, parts, wires: b.wires };
+  const knot = (e: Knot): Knot => ({ p: e.p, at: rotate(q, e.at) });
+  return { name: b.name, parts, wires: b.wires, ...listed(b.ropes?.map((r) => ({ ...r, a: knot(r.a), ...(r.b && { b: knot(r.b) }) }))) };
 }
 
-export function blueprintCost(b: Pick<Blueprint, 'parts'>): Bag {
+export function blueprintCost(b: Pick<Blueprint, 'parts' | 'ropes'>): Bag {
   const out: Bag = {};
   for (const p of b.parts) put(out, partDef(p.kind).cost);
+  for (let i = 0; i < (b.ropes?.length ?? 0); i++) put(out, ROPE_COST);
   return out;
 }
 /** Why the ground does not take a drawing with its origin cell at `pos`. The preview and the rules both ask this. */
@@ -65,8 +102,8 @@ export function footing(terrain: Terrain, b: Pick<Blueprint, 'parts'>, pos: Vec)
 
 export const blueprintLevel = (b: Blueprint): number => b.parts.reduce((m, p) => Math.max(m, partDef(p.kind).level), 1);
 
-/** Fresh parts with real ids from a drawing. */
-export function instantiate(b: Blueprint, con: Construct, newId: () => number): void {
+/** Fresh parts with real ids from a drawing. Returns the ids in the order of its parts. */
+export function instantiate(b: Blueprint, con: Construct, newId: () => number): number[] {
   const ids: number[] = [];
   for (const p of b.parts) {
     const d = partDef(p.kind);
@@ -80,32 +117,63 @@ export function instantiate(b: Blueprint, con: Construct, newId: () => number): 
   for (const w of b.wires) con.wires.push({ a: ids[w.a], b: ids[w.b], s: w.s });
   regroup(con.parts);
   cleanWires(con);
+  return ids;
+}
+/** Ties the ropes of a drawing to the machine that was made from it. `ids`: its parts, in the order of the drawing. */
+export function rig(w: World, b: Blueprint, con: Construct, ids: readonly number[]): void {
+  const end = (e: Knot): End => ({ k: 'part', c: con.id, id: ids[e.p], at: e.at });
+  loadRopes(w, (b.ropes ?? []).map((r) => ({ len: r.len, a: end(r.a), b: r.b && end(r.b), via: r.via?.map((i) => ({ c: con.id, id: ids[i] })) })));
 }
 
+const mm = (v: number): number => Math.round(v * 1000) / 1000;
+const flat = (e: Knot): number[] => [e.p, mm(e.at.x), mm(e.at.y), mm(e.at.z)];
 /** Text code that players can send each other. */
 export function encodeBlueprint(b: Blueprint): string {
   const kinds = [...new Set(b.parts.map((p) => p.kind))];
-  const o = { v: 1, n: b.name, k: kinds, p: b.parts.map((p) => [kinds.indexOf(p.kind), p.x, p.y, p.z, p.dir, p.yaw, p.g, p.cg ?? 0, p.paint, p.cfg]), w: b.wires.map((w) => [w.a, w.b, w.s]) };
+  const o = { v: 1, n: b.name, k: kinds, p: b.parts.map((p) => [kinds.indexOf(p.kind), p.x, p.y, p.z, p.dir, p.yaw, p.g, p.cg ?? 0, p.paint, p.cfg]), w: b.wires.map((w) => [w.a, w.b, w.s]), ...(b.ropes && { r: b.ropes.map((r) => [r.len, flat(r.a), r.b ? flat(r.b) : 0, r.via ?? []]) }) };
   return 'PHODAU1.' + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 }
+const knotOf = (a: unknown): unknown => (Array.isArray(a) ? { p: a[0], at: { x: a[1], y: a[2], z: a[3] } } : null);
 const int = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
 /** Reads a code from another player; everything in it is untrusted. */
 export function decodeBlueprint(code: string): Blueprint | null {
   try {
     const m = /PHODAU1\.([A-Za-z0-9+/=]+)/.exec(code.trim());
     if (!m || m[1].length > 200_000) return null;
-    const o = JSON.parse(decodeURIComponent(escape(atob(m[1])))) as { n?: unknown; k?: unknown; p?: unknown; w?: unknown };
+    const o = JSON.parse(decodeURIComponent(escape(atob(m[1])))) as { n?: unknown; k?: unknown; p?: unknown; w?: unknown; r?: unknown };
     if (!Array.isArray(o.k) || !Array.isArray(o.p) || !Array.isArray(o.w)) return null;
     const kinds = o.k as unknown[];
-    const raw = { name: typeof o.n === 'string' ? o.n : 'Bản vẽ', parts: (o.p as unknown[]).map((a) => (Array.isArray(a) ? { kind: kinds[a[0] as number], x: a[1], y: a[2], z: a[3], dir: a[4], yaw: a[5], g: a[6], cg: a[7] || undefined, paint: a[8], cfg: a[9] } : null)), wires: (o.w as unknown[]).map((a) => (Array.isArray(a) ? { a: a[0], b: a[1], s: a[2] } : null)) };
+    const raw = { name: typeof o.n === 'string' ? o.n : 'Bản vẽ', parts: (o.p as unknown[]).map((a) => (Array.isArray(a) ? { kind: kinds[a[0] as number], x: a[1], y: a[2], z: a[3], dir: a[4], yaw: a[5], g: a[6], cg: a[7] || undefined, paint: a[8], cfg: a[9] } : null)), wires: (o.w as unknown[]).map((a) => (Array.isArray(a) ? { a: a[0], b: a[1], s: a[2] } : null)), ropes: Array.isArray(o.r) ? (o.r as unknown[]).map((a) => (Array.isArray(a) ? { len: a[0], a: knotOf(a[1]), b: a[2] ? knotOf(a[2]) : undefined, via: a[3] } : null)) : undefined };
     return checkBlueprint(raw);
   } catch {
     return null;
   }
 }
+/** The ropes of a drawing, each of them checked; null when one makes no sense. */
+function checkRopes(v: unknown, parts: Blueprint['parts']): PlanRope[] | null {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > MAX_ROPES) return null;
+  const index = (x: unknown): number | null => (Number.isInteger(x) ? int(x, 0, parts.length - 1) : null);
+  const knot = (x: unknown): Knot | null => {
+    const e = x as { p?: unknown; at?: Record<string, unknown> } | null;
+    const p = index(e?.p);
+    const [i, j, k] = ['x', 'y', 'z'].map((c) => int(e?.at?.[c], -CELL, CELL));
+    return p === null || i === null || j === null || k === null ? null : { p, at: v3(i, j, k) };
+  };
+  const out: PlanRope[] = [];
+  for (const r of v as Record<string, unknown>[]) {
+    const len = int(r?.len, ROPE_MIN, ROPE_MAX);
+    const a = knot(r?.a);
+    const b = r?.b ? knot(r.b) : undefined;
+    const via = r?.via === undefined ? [] : Array.isArray(r.via) && r.via.length <= VIAS ? r.via.map(index) : [null];
+    if (len === null || !a || b === null || a.p === b?.p || via.some((i, k) => i === null || parts[i].kind !== 'pulley' || via.indexOf(i) !== k)) return null;
+    out.push({ len, a, ...(b && { b }), ...(via.length && { via: via as number[] }) });
+  }
+  return out;
+}
 /** Validates a drawing from the network or a code. */
 export function checkBlueprint(v: unknown): Blueprint | null {
-  const b = v as { name?: unknown; parts?: unknown; wires?: unknown };
+  const b = v as { name?: unknown; parts?: unknown; wires?: unknown; ropes?: unknown };
   if (!b || !Array.isArray(b.parts) || !Array.isArray(b.wires) || !b.parts.length || b.parts.length > MAX_PARTS || b.wires.length > MAX_PARTS * 3) return null;
   const parts: Blueprint['parts'] = [];
   const seen = new Set<string>();
@@ -127,5 +195,7 @@ export function checkBlueprint(v: unknown): Blueprint | null {
     if (x === null || y === null || x === y) return null;
     wires.push({ a: x, b: y, s: w.s === -1 ? -1 : 1 });
   }
-  return { name: typeof b.name === 'string' ? b.name.slice(0, 40) : 'Bản vẽ', parts, wires };
+  const ropes = checkRopes(b.ropes, parts);
+  if (!ropes) return null;
+  return { name: typeof b.name === 'string' ? b.name.slice(0, 40) : 'Bản vẽ', parts, wires, ...listed(ropes) };
 }

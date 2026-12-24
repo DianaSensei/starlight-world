@@ -4,14 +4,14 @@ import type { Game } from './game';
 import { add, clamp, dist, len, sub, v3, type Vec } from './math';
 import { bagText, type Bag } from './materials';
 import type { Player } from './players';
-import { dropRope, endAt, gripAt, hangs, holdRope, onPart, ROPE_MAX, ROPE_MIN, ropeOf, TAUT, through, wayOf, type End, type Rope } from './rope';
+import { dropRope, endAt, gripAt, hangs, holdRope, onPart, ROPE_MAX, ROPE_MIN, ropeOf, TAIL, TAUT, through, turnRound, wayOf, type End, type Rope } from './rope';
 import { VIAS } from './tackle';
 import type { World } from './world';
 
 /** Bamboo to twist one rope from; untying gives it back. */
 export const ROPE_COST: Bag = { bamboo: 3 };
 /** Ropes in one town, and how far away a knot can be thrown, metres. */
-const MOST = 40;
+export const ROPES_MOST = 40;
 export const ROPE_THROW = 10.5;
 /** Ropes are lengthened and pulled in from this near. */
 const NEAR = 12;
@@ -75,7 +75,7 @@ export function tie(g: Game, p: Player, to: End): string | undefined {
   if (!g.near(p, at, ROPE_THROW)) return 'Xa quá, lại gần hơn.';
   const r = ropeOf(w, p);
   if (!r) {
-    if (w.ropes.size >= MOST) return `Phố đã có ${MOST} sợi dây rồi. Gỡ bớt đã.`;
+    if (w.ropes.size >= ROPES_MOST) return `Phố đã có ${ROPES_MOST} sợi dây rồi. Gỡ bớt đã.`;
     if (!g.take(ROPE_COST)) return `Bện một sợi dây cần ${bagText(ROPE_COST)}.`;
     const l = clamp(dist(at, p.body.translation()) + 0.4, 1.2, ROPE_MAX);
     const n: Rope = { id: w.id(), len: l, goal: l, a: to, hands: new Map(), pull: 0, load: 0, slip: 0 };
@@ -161,14 +161,35 @@ export function reel(g: Game, p: Player, id: number, by: number): string | undef
   if (!r) return undefined;
   const no = inReach(g, p, r) ? theirs(g, p, r) : 'Xa quá, lại gần hơn.';
   if (no) return no;
-  r.goal = clamp(r.goal + by, ROPE_MIN, ROPE_MAX);
+  // It never gets so short that its loose end slips out of the last pulley.
+  const least = r.b ? 0 : (r.via?.at(-1)?.s ?? 0) + TAIL;
+  r.goal = clamp(r.goal + by, Math.max(ROPE_MIN, Math.min(r.goal, least)), ROPE_MAX);
   g.world.ropesAt++;
   return undefined;
 }
-export function untie(g: Game, p: Player, id: number): string | undefined {
+/** Takes one end of a rope off what it is tied to. It is in the hands then, unless those have something else to hold. */
+function loosen(g: Game, p: Player, r: Rope, end: 'a' | 'b'): string | undefined {
+  const w = g.world;
+  const at = endAt(w, r[end]!)?.p;
+  if (!at) return undefined;
+  const no = round(r[end], p) ? undefined : g.near(p, at, 4.5) ? theirs(g, p, r) : 'Xa quá, lại gần hơn.';
+  if (no) return no;
+  if (end === 'a') turnRound(r);
+  r.b = undefined;
+  w.ropesAt++;
+  w.emit({ t: 'drop', at });
+  if (p.seat || p.by || p.carry || p.haul || p.lift || p.rope) return undefined;
+  holdRope(w, p, r, r.len);
+  r.pays = p.id;
+  return undefined;
+}
+/** Takes a rope away, or only one end of it off what that is tied to. */
+export function untie(g: Game, p: Player, id: number, end?: 'a' | 'b'): string | undefined {
   const w = g.world;
   const r = w.ropes.get(id);
   if (!r) return undefined;
+  // Pressed twice, it does not take the rest of the rope away.
+  if (end) return r.a && r.b ? loosen(g, p, r, end) : undefined;
   // Nobody is kept on a rope: from around the own waist it always comes off.
   const no = round(r.a, p) || round(r.b, p) ? undefined : inReach(g, p, r) ? theirs(g, p, r) : 'Xa quá, lại gần hơn.';
   if (no) return no;
@@ -181,6 +202,17 @@ export function untie(g: Game, p: Player, id: number): string | undefined {
   if (!g.sandbox) g.give(ROPE_COST);
   w.emit({ t: 'drop', at: { ...p.body.translation() } });
   return undefined;
+}
+/** Parts are taken away: a rope that is tied to nothing else goes back into the bag. */
+export function foldRopes(g: Game, gone: ReadonlySet<number>): void {
+  const w = g.world;
+  for (const r of [...w.ropes.values()]) {
+    const ends = [r.a, r.b].filter((e): e is End => !!e);
+    if (r.hands.size || !ends.length || !ends.every((e) => e.k === 'part' && gone.has(e.id))) continue;
+    w.ropes.delete(r.id);
+    w.ropesAt++;
+    if (!g.sandbox) g.give(ROPE_COST);
+  }
 }
 
 /** What beans and loads have done with a rope so far, for the things worth finding out. */
