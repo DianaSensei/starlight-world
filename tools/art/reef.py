@@ -622,6 +622,7 @@ def thin(s, ratio):
     s.bm.from_mesh(out)
     s.layer = s.bm.faces.layers.int['surf']
     s.axis = s.bm.faces.layers.int['axis']
+    s.tones = s.bm.faces.layers.float_vector['tone']
     s.nrm = s.bm.verts.layers.float_vector['nrm']
     bpy.data.objects.remove(ob)
     for m in (me, out):

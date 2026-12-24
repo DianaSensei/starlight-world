@@ -173,6 +173,20 @@ Gà, vịt, heo là hàng hoá có ý muốn riêng (`critters.ts`): ôm, ném, 
 
 Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ bền từng mối nối (bấm T để soi). Không móng thì thả ra là một cái máy có vật lý thật (bấm F).
 
+### Khối liền nhau thành một công trình
+
+Khối đặt cạnh nhau thì ghép lại như thợ làm, không còn là dãy hộp giống nhau (`view/blocks.ts`, model trong `tools/art/blocks.py`). Chỉ là hình ảnh: luật, sức chịu và ô lưới không đổi.
+
+- **Gỗ**: ván chạy suốt qua nhiều ô, đầu ván so le từng hàng, mỗi tấm một sắc. Nẹp chỉ nằm ở mép tự do, góc có bịt sắt. Sàn lát theo chiều dài, tường lát ngang, cột đứng thì ván đứng.
+- **Gạch, đá**: mạch gạch đi vòng qua góc tường, đá móng mỗi viên một cỡ.
+- **Tre**: hai khung cạnh nhau dùng chung cây tre và chung mối buộc.
+- **Sắt**: thanh giằng đan chéo qua lại như cột cẩu thật.
+- **Kính**: một khung ngoài, nẹp mảnh giữa các ô, nhìn xuyên được vào trong nhà.
+- **Dốc**: dốc cạnh nhau chung một mặt ván, chỉ hai đầu mới có má.
+- Sơn nay phủ lên gỗ, gạch, tre và sắt thật (trước đây sơn các khối này không thấy gì). Trên gỗ và gạch thì sơn ngấm nên nhạt hơn trên sắt.
+- Khối vừa đặt còn đang nảy thì đứng riêng, nảy xong mới ghép vào tường. Soi lực (T) thì hiện lại từng ô, vì cần đọc theo từng khối.
+- Mép tự do luôn đi theo ranh giới ô, nên lúc xây vẫn đếm được ô.
+
 ### Đồ không có móng
 
 Luật nằm ở `strain.ts`. Máy đang ráp được giữ yên giữa không trung cho dễ làm, nhưng không ai đi nhờ được chỗ giữ đó:

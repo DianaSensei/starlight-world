@@ -76,8 +76,13 @@ class Grid {
   }
 }
 const cellOf = (p: Block): Cell => [p.x, p.y, p.z];
+/** Paint on timber and brick sinks in: it is not as loud as on iron. */
+const faded = (c: RGB): RGB => {
+  const grey = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  return [0, 1, 2].map((i) => (c[i] * 0.8 + grey * 0.2) * 0.9) as unknown as RGB;
+};
 /** What a part without a colour of its own is made of, or its paint. */
-const dyeOf = (p: Block): RGB => (p.paint ? PAINT_RGB[p.paint] : BARE[p.kind]);
+const dyeOf = (p: Block): RGB => (!p.paint ? BARE[p.kind] : p.kind === 'iron' || p.kind === 'glass' ? PAINT_RGB[p.paint] : faded(PAINT_RGB[p.paint]));
 
 /** Puts the pieces of one body on its parts. */
 class Tailor {
