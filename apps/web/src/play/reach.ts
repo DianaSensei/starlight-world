@@ -6,6 +6,8 @@ import { groupBounds, pick, type Hit } from './pick';
 
 /** How far hands reach from the middle of the bean to the skin of a thing, metres. */
 const ARMS = 1.95;
+/** People are spoken to from further away. */
+const CALL = 2.9;
 /** Parts that E does something with. */
 const HANDY = new Set<PartKind>(['seat', 'lever', 'bell', 'memory', 'clamp', 'generator', 'icebox', 'furnace', 'stove', 'stall']);
 /** Works of the town that open something. */
@@ -58,10 +60,10 @@ export class Reach {
     const sure = this.worth(direct, want);
     const me = you.track.p;
     const list: Near[] = (this.list = []);
-    const offer = (hit: Hit, at: Vec, r: number, less = 0): void => {
+    const offer = (hit: Hit, at: Vec, r: number, less = 0, arms = ARMS): void => {
       const d = sub(at, me);
       const gap = Math.max(0, len(d) - r);
-      if (gap > ARMS || d.y > 2.1 || d.y < (you.dive ? -2.4 : -1.7)) return;
+      if (gap > arms || d.y > 2.1 || d.y < (you.dive ? -2.4 : -1.7)) return;
       const way = Math.atan2(d.x, d.z);
       const ahead = Math.min(turn(way - eye.yaw), turn(way - you.faceNow) + 0.25);
       // A diver hangs right above things, where no side is ahead and nobody can look straight down.
@@ -160,7 +162,7 @@ export class Reach {
     return want === 'seat' ? p.kind === 'seat' : p.kind === 'icebox' || (want === 'stock' && p.kind === 'stall');
   }
 
-  private things(me: Vec, skip: number, offer: (hit: Hit, at: Vec, r: number, less?: number) => void): void {
+  private things(me: Vec, skip: number, offer: (hit: Hit, at: Vec, r: number, less?: number, arms?: number) => void): void {
     const { m } = this;
     const close = (x: number, z: number, r: number): boolean => Math.abs(x - me.x) < r && Math.abs(z - me.z) < r;
     for (const i of m.items.values()) {
@@ -174,9 +176,9 @@ export class Reach {
       offer({ t: 'node', d: len(sub(at, me)), at, node: n }, at, 0.45, 0.12);
     }
     for (const p of FOLK) {
-      if (!close(p.x, p.z, 3)) continue;
+      if (!close(p.x, p.z, 3.4)) continue;
       const at = v3(p.x, p.y + 0.65, p.z);
-      offer({ t: 'person', d: len(sub(at, me)), at, person: p }, at, 0.45, 0.1);
+      offer({ t: 'person', d: len(sub(at, me)), at, person: p }, at, 0.45, 0.1, CALL);
     }
     for (const b of BUILDINGS) {
       if (!opens(b) || !b.half || !close(b.x, b.z, 5)) continue;

@@ -93,6 +93,8 @@ export class Stage {
     this.pace.ratio = this.pace.most = Math.min(window.devicePixelRatio || 1, q.ratio);
     this.engine.setHardwareScalingLevel(1 / this.pace.ratio);
     const s = (this.scene = new Scene(this.engine));
+    // The game reads the mouse itself. The scene would cancel every press, and without a locked pointer no click would come through.
+    s.detachControl();
     s.useRightHandedSystem = true;
     s.skipPointerMovePicking = true;
     s.autoClear = true;

@@ -125,7 +125,7 @@ Ba thứ để lúc nào quần đảo cũng có việc chơi ngoài chở hàng
 | Dốc tuyết | Lăn | 8; 11; 18 |
 | Đường lên Đảo Mây | Cột khí nóng núi lửa rồi thả đèn lồng | 44; 50; 65 |
 
-- **Sao rơi**: mỗi đêm một ngôi, trong khoảng 20 tới 22 giờ 36, rớt xuống một đảo bất kỳ, nặng 22 kg, nóng 900 °C. Mang về gốc đa Chợ Đêm trước 6 giờ sáng được 120 Xu, còn trên 300 °C thêm 80 Xu. Ôm vật trên 120 °C thì nóng dần rồi phải buông; trà đá chịu được. Rơi xuống biển thì nguội nhanh.
+- **Sao rơi**: mỗi đêm một ngôi, trong khoảng 20 tới 22 giờ 36, rớt xuống một đảo bất kỳ, nặng 22 kg, nóng 900 °C. Mang về gốc đa Chợ Đêm trước 6 giờ sáng được 120 Xu, còn trên 300 °C thêm 80 Xu. Ôm vật trên 120 °C thì nóng dần rồi phải buông; trà đá chịu được. Rơi xuống biển thì nguội nhanh. Gốc đa ở bên kia kênh, nên sao chỉ rơi khi đã bắc được cầu, và không rơi ngay lúc phố vừa xong một đơn.
 - **Mũ**: 18 chiếc, mua bằng Xu hoặc nhận khi xong thử thách (đốm lửa, huy chương vàng, sao). Chỉ để đẹp, cả phố dùng chung. Đậu mới tới được phát một chiếc miễn phí mà chưa ai trong phố đội, để nhìn sau lưng vẫn nhận ra nhau.
 - **Pháo hoa Chợ Đêm**: 20 giờ tới 20 giờ 45 mỗi tối, chỉ để ngắm.
 
@@ -282,7 +282,7 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 - Máy quay không chui vào tán cây: lá chắn đường lùi thì nó tiến lại gần đậu.
 - Gợi ý phím cạnh tâm ngắm (Đặt, Xoay, Tháo…) tự biến mất từng dòng sau khi người chơi đã làm việc đó bốn lần. Trợ giúp (H) luôn có đủ.
 - Khối vừa đặt nảy ra rồi mới đứng yên, khối gỡ thì thu nhỏ lại. Bản vẽ mọc từ dưới lên. Đặt liền tay thì tiếng gõ leo dần theo âm giai.
-- Mỗi món giao xong có vòng sáng nở ra và hàng xóm nhảy mừng. Món cuối của đơn bắn ra đồng Xu bay về phía bạn, số Xu trên màn hình chạy tăng dần.
+- Mỗi món giao xong có vòng sáng nở ra và hàng xóm nhảy mừng. Món cuối của đơn bắn ra đồng Xu bay về phía bạn, số Xu trên màn hình chạy tăng dần. Các bảng lớn (xong đơn, lên cấp, sao rơi) hiện lần lượt chứ không đè nhau.
 - Đèn chưa thắp là giấy xám bạc màu, đèn đã thắp thì rực màu (`kOut` trong `gfx/material.ts`), nên ban ngày nhìn từ xa cũng biết góc nào còn tối. Đơn chính xong thì đèn lồng của góc đảo đó bật lần lượt từ gần ra xa, mỗi đèn một tiếng chuông.
 - Nhạc tự sinh, mỗi đảo một nhịp và một thứ nhạc cụ, luôn trong giọng La trưởng (hoặc Fa thăng thứ cùng nốt) nên mọi tiếng leng keng của trò chơi hợp với nhạc. Ban ngày có chim, ban đêm có dế, gần biển có hải âu, Đảo Lửa có tiếng ầm.
 - Thác của Đảo Mây ầm ở chỗ nước chạm biển và rì rào dọc đường rơi. Trên thuyền nghe nước vỗ mạn, thuyền càng nhanh càng rõ. Buồm no gió thì ù, buồm ngược gió thì phần phật, nên nghe cũng biết phải đổi hướng.
@@ -290,6 +290,14 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 - Dây và tời có tiếng riêng (`play/reel.ts`), tính từ số mét dây chạy qua: bánh ròng rọc gõ mỗi nan một tiếng và kêu cọt kẹt mỗi vòng khi có tải, tời kêu tách tách khi cuốn, xì phanh khi thả, trầm và rung khi kéo không nổi. Dây chịu từ 30% sức trở lên thì kẽo kẹt, càng gần đứt càng dày và cao, nên nghe là biết sắp đứt.
 - Thằng Tí đánh trống ở Chợ Đêm từ 17 giờ 36 tới 18 giờ 48 (`packages/sim/src/drum.ts`), điệu "tùng dinh dinh, cắc tùng dinh". Nhịp đi theo đồng hồ của thế giới nên cả phòng nghe cùng một nhịp, và dùi chạm mặt trống đúng lúc có tiếng. Tới bắt chuyện thì Tí ngừng tay.
 - Người chơi gõ trống cùng: đứng ở một trong hai mặt trống, E gõ "tùng", G gõ "cắc". Đúng nhịp là khi khớp với Tí (sớm 0,08 giây, trễ 0,12 giây), khớp với bạn (lệch dưới 0,1 giây), hoặc tự gõ đều tay. Tính theo lúc người gõ nghe thấy chứ không theo lúc tin tới máy chủ. Lỡ nhịp chỉ đếm lại từ đầu, không mất gì. Càng đúng nhịp lâu thì đèn chợ bừng theo từng tiếng, người quanh đó nhảy múa, và cứ đủ 16 nhịp chung thì có pháo hoa. Gõ dồn dập thì đèn giữ sáng đều, không nháy quá 3 lần mỗi giây (`view/band.ts`).
+
+### Mười phút đầu
+
+- Lời dặn ở góc trái đổi theo việc đã làm được: nhìn và đi, tìm bác Mộc, ôm thùng, giao, rồi xây cầu. Mỗi lúc chỉ có một việc. Chưa xong chuyến xe đầu tiên thì lời dặn luôn chỉ tới người đang có việc, còn đề hôm nay và dây thừng để sau.
+- Đơn xây cầu có nhãn vàng ngay tại chỗ: đặt móng ở đây, móng bờ bên kia, kéo gỗ từ đây, kéo tiếp từ đây. Lời dặn nhìn vào thứ đang đứng ở kênh (`crossing` trong `play/coach.ts`), không đếm số khối đã đặt, nên gỡ ra xây lại vẫn đúng.
+- Hàng đang chờ ở gần chân cũng có nhãn, ghi tên món. Hàng đã nằm trên xe thì thôi.
+- Nhìn qua mắt của đậu thì món đang ôm nằm thấp xuống, không che đường và chỗ đặt.
+- Ở màn hình đầu, đậu đứng ở phần trống bên cạnh khung chọn, nhìn về phía người chơi và nhảy lên khi đổi màu.
 
 ## Đồ ăn, thức uống và thân nhiệt
 
@@ -390,7 +398,7 @@ Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đ
 - **Ai có tên là có thật**: bảy người gửi việc vặt (Bé Na, Anh Lực, Dì Út, Cụ Đồ, Chị Mận, Thằng Tí, Cô Ba) sống ở Chợ Đêm, có nhà ở phía nam chợ và có giờ giấc: sáng mở sạp, trẻ con học chữ với Cụ Đồ, trưa ăn dưới dù, chiều đuổi bắt và khuân hàng từ bến, 20 giờ ra bờ đông xem pháo hoa, khuya về ngủ. Ngày chẵn ngày lẻ có khác nhau.
 - **Theo trời**: mưa thì ai không có mái che về nhà, giông và bão tuyết thì cả phố về; ai còn ở ngoài đội lá sen, mùa đông đội mũ len.
 - **Tính từ đồng hồ**: chỗ đứng của mỗi người suy thẳng từ giờ và thời tiết, như thời tiết suy từ giờ. Máy nào cũng thấy giống nhau mà không phải gửi hay lưu gì. Đường đi được tìm trên lưới 0,5 m, vòng qua sạp, nhà và cây. Đang nói chuyện hoặc bị chắn lối thì người ấy dừng lại rồi đi nhanh hơn một chút để kịp giờ. Gặp đồ người chơi xây thì đi xuyên, không leo lên.
-- **Nói chuyện**: bấm E, lời hiện trong khung nhỏ phía dưới, chuột vẫn ở trong game, bước đi là thôi. Người có việc thì nói việc, bấm E lần nữa là nhận. Còn lại họ nói về trời, mùa, đèn đã thắp, thứ dính trên người bạn. Mỗi người xưng hô một kiểu và có giọng cao thấp riêng.
+- **Nói chuyện**: đứng cách chừng ba mét là gọi được. Bấm E, lời hiện trong khung nhỏ phía dưới, chuột vẫn ở trong game, bước đi là thôi. Máy quay tự đứng sang bên để thấy cả hai người trên khung lời, đụng chuột là trả lại cho người chơi (`play/meeting.ts`). Người có việc thì nói việc, bấm E lần nữa là nhận. Còn lại họ nói về trời, mùa, đèn đã thắp, thứ dính trên người bạn. Mỗi người xưng hô một kiểu và có giọng cao thấp riêng.
 - **Thân dần**: lúc nói chuyện bấm số để mời món đang có. Món ruột được 3 điểm, món thích 2, món khác 1, món ghét 0; mỗi người một lần mỗi ngày trong game. Ba nấc tim ở 2, 6 và 12 điểm: nấc một họ mách công thức mà phố chưa tìm ra, nấc hai gửi quà, nấc ba treo thêm đèn trước chỗ mình và thưởng 150 Xu. Tình thân là của cả phố.
 
 Luật nằm ở `packages/sim/src/residents.ts`, `ways.ts` và `bonds.ts`; lời thoại ở `apps/web/src/ui/lines.ts`.
@@ -435,7 +443,7 @@ Luật nằm ở `packages/sim/src/trade.ts`.
 
 ## Điều khiển
 
-Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
+Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
 
 ## Số thật đang dùng
 

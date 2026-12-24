@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, ZONES, clamp, coldness, fireness, hourAt, isCritter, isMachine, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, ZONES, clamp, coldness, fireness, hourAt, isCritter, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -32,6 +32,7 @@ import { hanging } from './rope';
 import { placeAt } from './music';
 import { Sound } from './sound';
 import { Shells } from './shells';
+import { meeting } from './meeting';
 import { myPlace, side, STEP_BACK, tugKey } from './tugging';
 import { bare, drum } from './drumming';
 import { washOf } from './water';
@@ -283,6 +284,8 @@ export class App {
     saveSettings(this.settings);
     this.sound.volume(this.settings.music, this.settings.sound);
     const me = this.mirror.players.get(this.mirror.you);
+    // Behind the menu the bean is glad of its new colour.
+    if (me && me.color !== this.settings.color && this.mode === 'menu') this.cmd({ c: 'emote', e: 2 });
     if (me && (me.color !== this.settings.color || me.name !== this.myName)) this.link.send({ t: 'hello', protocol: PROTOCOL, name: this.myName, color: this.settings.color, key: '' });
   }
 
@@ -536,7 +539,7 @@ export class App {
     }
     const hit = h.hit;
     const a = h.action;
-    if (this.talk.who && !(a && a.c !== 'scoop') && hit?.t !== 'building' && hit?.t !== 'part') return this.talk.next();
+    if (this.talk.who && (meeting.leads || (!(a && a.c !== 'scoop') && hit?.t !== 'building' && hit?.t !== 'part'))) return this.talk.next();
     this.talk.close();
     // Pressed a step too early: it still counts once the thing is in reach.
     this.early = a || h.mark ? 0 : this.time + 0.35;
@@ -597,7 +600,7 @@ export class App {
     const p = m.players.get(m.you);
     const me = p?.track.p ?? v3(ZONES.home.x, 4, ZONES.home.z);
     const gone = Math.hypot(me.x - this.lastMe.x, me.y - this.lastMe.y, me.z - this.lastMe.z);
-    this.coach.moved += gone;
+    if (gone < 2) this.coach.moved += gone;
     const loose = !!p && (p.glide || p.roll || p.flies || hanging(p));
     outlook.frame(eye, p, this.lookIdle, dt);
     if (dt > 0 && gone < 4) this.pace += ((loose ? gone / dt : 0) - this.pace) * Math.min(1, dt * 5);
@@ -608,9 +611,9 @@ export class App {
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
     const hook = ride ? hookOf(m, this.terrain, ride.con) : null;
-    eye.heed = hook && ride!.con.anchored ? hook.at : side.frame(eye, m, this.lookIdle, dt);
-    if (this.mode === 'menu') eye.circle(this.terrain, me, this.time);
-    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : eye.heed ? STEP_BACK : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
+    eye.heed = hook && ride!.con.anchored ? hook.at : meeting.frame(eye, p, this.talk.who, this.mode === 'menu', dt) ?? side.frame(eye, m, this.lookIdle, dt);
+    if (this.mode === 'menu') eye.circle(this.terrain, me, this.time, this.menuBox ? this.menuBox.offsetLeft + this.menuBox.offsetWidth : 0);
+    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : meeting.extra ?? (eye.heed ? STEP_BACK : 0), ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
     if (dt > 0 && gone < 2) {
       const k = Math.min(1, dt * 14);
@@ -647,15 +650,15 @@ export class App {
     this.talk.frame(m, me, dt, playing, this.keys.touch);
     const who = this.talk.who?.name ?? '';
     hud.talking = view.folk.talking = who;
-    const tip = !playing || looks || (who && (!hands.hit || hands.hit.t === 'person' || hands.hit.t === 'ground')) ? null : hands.tip;
-    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: looks ? null : this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : undefined, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
+    const tip = !playing || looks || (who && (meeting.leads || !hands.hit || hands.hit.t === 'person' || hands.hit.t === 'ground')) ? null : hands.tip;
+    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: looks ? null : this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
-      hud.coach(this.coach.say(m, this.bar, this.time));
-      hud.check.frame(playing && !ride ? this.bench() : null);
+      hud.coach(this.coach.say(m, this.bar, this.time), this.coach.signs);
+      hud.check.frame(playing && !ride ? hands.bench() : null);
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
       hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { ...ride, speed: this.seatSpeed, hook, drop: this.drop } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
     }
@@ -666,21 +669,12 @@ export class App {
     if (this.panel !== 'pause') this.shells.frame(this.hour, eye.pos, view.fx, (at) => this.sound.bang(at), dt);
   }
 
-  /** The vehicle somebody works on or looks at. */
-  private bench(): ConView | null {
-    const { hands } = this;
-    const free = (c: ConView): boolean => !c.anchored && isMachine(c.parts);
-    if (hands.tool.t === 'part' || hands.tool.t === 'wire') return hands.nearestMachine(5, (c) => free(c) && !c.live);
-    const c = hands.tool.t === 'none' ? hands.target()?.con : undefined;
-    return c && free(c) ? c : null;
-  }
-
   private sendInput(playing: boolean): void {
     if (this.link.online && this.time - this.inputAt < 0.033) return;
     this.inputAt = this.time;
     // With the camera turned round, forward is still where the bean was going, not where the lens looks.
     const yaw = this.eye.yaw + (this.lens.self ? Math.PI : 0);
-    this.link.send({ t: 'input', input: steer(this.keys, playing, { yaw, pitch: this.eye.pitch }, this.hands.tool.t, this.roped) });
+    this.link.send({ t: 'input', input: steer(this.keys, playing, { yaw, pitch: this.eye.pitch }, this.hands.tool.t, this.roped, !!this.mirror.players.get(this.mirror.you)?.lamp) });
   }
 
   /** The machine the player sits in, its size and speed. */

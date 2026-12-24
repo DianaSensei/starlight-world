@@ -53,14 +53,25 @@ export function dropStar(g: Game, at = landing(g)): Star {
   return g.star;
 }
 
-/** One star falls each night once the town has somebody to look for it. Runs ten times a second. */
+/** A town that has just finished an order is left alone with that for so long, s. */
+const REST = 45;
+const lately = new WeakMap<Game, { n: number; at: number }>();
+function rests(g: Game): boolean {
+  const { time } = g.world;
+  let l = lately.get(g);
+  if (l?.n !== g.done.length) lately.set(g, (l = { n: g.done.length, at: l ? time : -REST }));
+  return time >= l.at && time < l.at + REST;
+}
+
+/** One star falls each night once there is a bridge to the old tree it has to go to. Runs ten times a second. */
 export function stepStar(g: Game): void {
   const w = g.world;
   const hour = hourAt(w.time);
   const night = nightOf(w.time);
   const s = g.star;
+  const busy = rests(g);
   if (!s) {
-    if (night > g.starNight && w.players.size && g.done.includes('first') && hour >= hourOf(night) && hour < 23.8) {
+    if (!busy && night > g.starNight && w.players.size && g.done.includes('bridge') && hour >= hourOf(night) && hour < 23.8) {
       g.starNight = night;
       dropStar(g);
     }
