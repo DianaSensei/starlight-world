@@ -261,9 +261,13 @@ export function ropeNear(m: Mirror, you: PlayerView, spot: RopeSpot): RopeWork |
     tip.lines.push(ends.length > 1 ? `Từ ${ends[0]}${over} tới ${ends[1]}.` : `Buộc vào ${ends[0] ?? 'không gì cả'}${over}, đầu kia thả lỏng.`);
     const heavy = strain(r);
     if (heavy) tip.lines.push(heavy);
-    const end = knotNear(m, you, r, spot.s);
-    out.loose = { c: 'untie', id: r.id, end };
-    tip.keys.push(['G', 'Ngắn lại'], ['Y', 'Dài ra'], ['Chuột phải', end ? `Tháo khỏi ${endName(m, r[end]!)}` : 'Gỡ dây']);
+    tip.keys.push(['G', 'Ngắn lại'], ['Y', 'Dài ra']);
+    // The button that has just taken the hook off some goods must not take the whole rope off the crane next.
+    if (!hook) {
+      const end = knotNear(m, you, r, spot.s);
+      out.loose = { c: 'untie', id: r.id, end };
+      tip.keys.push(['Chuột phải', end ? `Tháo khỏi ${endName(m, r[end]!)}` : 'Gỡ dây']);
+    }
   }
   return out;
 }

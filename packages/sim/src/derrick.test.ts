@@ -4,6 +4,7 @@ import { Bot } from './bots';
 import { Builder } from './builder';
 import { presetPlan } from './presets';
 import type { End, Rope } from './rope';
+import { ROPES_MOST } from './roping';
 import { drive, find, v3 } from './testkit';
 
 const only = (b: Bot): Rope => [...b.g.world.ropes.values()][0];
@@ -34,6 +35,16 @@ test('a drawing keeps its ropes: in the code to share, turned, and when the mach
   expect([a.at.x, a.at.y, a.at.z].map((v) => Math.round(v * 100) / 100 + 0)).toEqual([0.25, 0.1, 0]);
 });
 
+test('a machine with many ropes is drawn with all of them', () => {
+  const b = new Builder();
+  b.box('wood', 0, 0, 0, 20, 0, 0);
+  const posts = Array.from({ length: 21 }, (_, x) => b.at(x, 0, 0)!);
+  for (let i = 0; i < 20; i++) b.rope(1, posts[i], [], posts[i + 1]);
+  const back = decodeBlueprint(encodeBlueprint(toBlueprint(b.con, 'Cầu dây', b.ropes)))!;
+  expect(back.ropes).toHaveLength(20);
+  expect(back.ropes![19]).toMatchObject({ a: { p: 19 }, b: { p: 20 } });
+});
+
 test('of a rope that leads to something else only the end on the machine is drawn', () => {
   const b = new Builder();
   const [p, w] = [b.put('wood', 0, 0, 0), b.put('pulley', 0, 1, 0)];
@@ -52,7 +63,9 @@ test('ropes that make no sense are not read', () => {
   expect(reads(r)).toBe(true);
   expect(reads({ ...r, b: { p: 0, at: v3() } })).toBe(true);
   for (const bad of [{ ...r, len: 900 }, { ...r, len: 'x' }, { ...r, a: { p: 4000, at: v3() } }, { ...r, a: { p: 0, at: v3(0, 9, 0) } }, { ...r, a: undefined }, { ...r, b: r.a }, { ...r, via: [0] }, { ...r, via: [r.via![0], r.via![0]] }, { ...r, via: 'x' }, null]) expect(reads(bad), JSON.stringify(bad)).toBe(false);
-  expect(reads(...Array.from({ length: 17 }, () => r))).toBe(false);
+  // As many as a town may have, so that whatever stands there can be drawn and read again.
+  expect(reads(...Array.from({ length: ROPES_MOST }, () => r))).toBe(true);
+  expect(reads(...Array.from({ length: ROPES_MOST + 1 }, () => r))).toBe(false);
 });
 
 test('a rope is paid for with the machine, and comes back with it', async () => {

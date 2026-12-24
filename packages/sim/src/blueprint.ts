@@ -4,7 +4,7 @@ import { put, type Bag } from './materials';
 import { add, qMul, qYaw, rotate, v3, type Quat, type Vec } from './math';
 import { partDef, PARTS, type PartKind } from './parts';
 import { ROPE_MAX, ROPE_MIN, type End, type Rope } from './rope';
-import { loadRopes, ROPE_COST } from './roping';
+import { loadRopes, ROPE_COST, ROPES_MOST } from './roping';
 import { VIAS } from './tackle';
 import type { Terrain } from './terrain';
 import type { World } from './world';
@@ -29,7 +29,6 @@ interface Knot {
   at: Vec;
 }
 export const MAX_PARTS = 600;
-const MAX_ROPES = 16;
 
 /** Ropes of a town that start on this machine. What is tied to anything else comes loose. */
 function ropesOn(index: ReadonlyMap<number, number>, ropes: Iterable<Pick<Rope, 'len' | 'a' | 'b' | 'via'>>): PlanRope[] {
@@ -152,7 +151,7 @@ export function decodeBlueprint(code: string): Blueprint | null {
 /** The ropes of a drawing, each of them checked; null when one makes no sense. */
 function checkRopes(v: unknown, parts: Blueprint['parts']): PlanRope[] | null {
   if (v === undefined || v === null) return [];
-  if (!Array.isArray(v) || v.length > MAX_ROPES) return null;
+  if (!Array.isArray(v) || v.length > ROPES_MOST) return null;
   const index = (x: unknown): number | null => (Number.isInteger(x) ? int(x, 0, parts.length - 1) : null);
   const knot = (x: unknown): Knot | null => {
     const e = x as { p?: unknown; at?: Record<string, unknown> } | null;

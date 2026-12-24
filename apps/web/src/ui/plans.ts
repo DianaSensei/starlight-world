@@ -1,5 +1,5 @@
 import {
-  bagText, blueprintCost, blueprintLevel, decodeBlueprint, encodeBlueprint, has, lack, MATS, plansFor, PRESETS, presetPlan, toBlueprint,
+  bagText, blueprintCost, blueprintLevel, checkBlueprint, decodeBlueprint, encodeBlueprint, has, lack, MATS, plansFor, PRESETS, presetPlan, toBlueprint,
   type Blueprint, type Construct, type MatId, type PresetId,
 } from '@starlight/sim';
 import { loadPlans, savePlans } from '../play/store';
@@ -49,7 +49,9 @@ export function plansPanel(h: PanelHost): HTMLElement {
       ? el('div.card.plan', el('div.shot', h.picture(drawn(''))), el('h3', 'Lưu máy đang ngắm', el('span.soft.num', size(drawn('')))),
         el('div.foot', name, el('button.go', { onclick: () => {
           const b = drawn(name.value.trim() || `Máy ${mine.length + 1}`);
-          if (savePlans([b, ...mine])) h.toast('good', `Đã lưu ${b.name}.`);
+          // What cannot be read again must not look saved.
+          if (!checkBlueprint(b)) h.toast('bad', 'Máy này lớn quá, một bản vẽ không chứa hết.');
+          else if (savePlans([b, ...mine])) h.toast('good', `Đã lưu ${b.name}.`);
           else h.toast('bad', 'Trình duyệt không cho lưu.');
           draw();
         } }, 'Lưu')),
