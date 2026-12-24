@@ -1,9 +1,8 @@
-"""Paper and silk lanterns in the manner of Hoi An (t_lantern*), and the loose boulders of the four lands (p_rock*)."""
+"""Paper and silk lanterns in the manner of Hoi An (t_lantern*), and what grows on rock faces."""
 import math
 import random
 
 from mathutils import Vector
-from nature import ground_of, rubble, vein  # noqa: F401
 
 PI, TAU = math.pi, math.tau
 LIGHT = {}
@@ -93,49 +92,6 @@ def t_lantern4(s):
     lantern(s, lambda u: (.08 + .3 * (1 - abs(2 * u - 1)) ** .9, (u - .5) * .66), gores=8)
 
 
-@model
-def p_rock(s):
-    """A boulder of the meadows: lichen on it, moss in its lee."""
-    rnd = random.Random(3)
-    s.crag((0, .16, 0), (.52, .4, .46), 'stone', 3, 12, 3)
-    n = len(s.bm.faces)
-    s.crag((.5, .08, .2), (.26, .22, .24), 'stone2', 8, 10, 3, 'moss')
-    s.crag((-.42, .03, .3), (.2, .16, .18), 'stone', 14, 9, 2)
-    vein(s, (.42, .1, .2), (.3, 1, .1), .03, 'stone', rnd, n)
-    for a, y, r in ((.6, .1, .13), (1.1, .06, .1), (2.6, .08, .12), (3.1, .04, .09)):
-        s.ball((math.cos(a) * .46, y, math.sin(a) * .42), r, 'moss', (1.2, .5, 1.1), 8)
-    rubble(s, 5, .56, .8, ('stone', 'stone2'), rnd, (.03, .07))
-
-
-@model
-def p_rockdark(s):
-    """Cinder of the forge island: split, and still glowing deep inside the cracks."""
-    rnd = random.Random(4)
-    for p, k, sd in (((0, .18, 0), (.52, .46, .46), 23), ((.46, .08, .22), (.28, .24, .26), 28), ((-.44, .04, .26), (.22, .18, .2), 34)):
-        n = len(s.bm.faces)
-        s.crag(p, k, 'basalt', sd, 13, 3)
-        vein(s, Vector(p) + Vector((0, .02, 0)), (.7, .5, -.3), .013, 'x_lava', rnd, n, .012)
-        vein(s, Vector(p) + Vector((0, -.04, .05)), (-.4, .75, .5), .01, 'x_lava', rnd, n, .012)
-    rubble(s, 7, .55, .85, 'basalt', rnd, (.03, .08))
-
-
-@model
-def p_rocksnow(s):
-    """A boulder of the frost island under a cap of snow."""
-    rnd = random.Random(5)
-    s.crag((0, .16, 0), (.52, .42, .46), 'stone2', 3, 12, 3, 'snow')
-    s.crag((.5, .06, .2), (.26, .22, .24), 'stone2', 8, 10, 3, 'snow')
-    for x, y, z, r in ((-.02, .47, -.02, .3), (.5, .22, .2, .16), (.0, .02, .42, .3), (-.44, .0, .1, .26)):
-        s.ball((x, y, z), r, 'snow', (1.2, .3, 1.05), 11)
-    # Icicles under the edge.
-    hit = ground_of(s)
-    for i in range(7):
-        a = .3 + i * .42
-        q, _ = hit((0, .36, 0), (math.cos(a), 0, math.sin(a)))
-        s.lathe((q.x, q.y, q.z), [(0, -.1 - .05 * (i % 3)), (.016, -.02), (.024, .02), (0, .03)], 'ice', 5)
-    rubble(s, 4, .6, .8, 'stone2', rnd, (.03, .06))
-
-
 def frond(s, a, l, rise, droop, pairs, surf, light, cards):
     """One leaf of a fern: a bent rib with leaflets that get shorter towards its tip."""
     out = Vector((math.cos(a), 0, math.sin(a)))
@@ -166,7 +122,7 @@ def fern(s, n=9):
 def p_fern(s):
     """Ferns out of a crack in the rock. +Z looks down the slope."""
     fern(s)
-    s.crag((0, -.03, -.03), (.16, .07, .1), 'stone2', 9, 8, 1)
+    s.crag((0, -.03, -.03), (.16, .07, .1), 'rock', 9, 8, 1)
 
 
 def vines(s, n=7, seed=8):
@@ -198,93 +154,3 @@ def vines(s, n=7, seed=8):
 def p_vine(s):
     """Vines that hang down over a ledge. +Z looks down the slope."""
     vines(s)
-
-
-@model
-def p_scree(s):
-    """Broken stone that has come to rest on a slope. +Z looks down the slope."""
-    rnd = random.Random(12)
-    for i in range(9):
-        a, r = i * 2.4, .52 * math.sqrt(i / 9)
-        k = rnd.uniform(.06, .19) * (1.1 - r * .6)
-        s.crag((math.cos(a) * r, k * .2, math.sin(a) * r * .8), (k * 1.2, k * .8, k), ('stone', 'stone2', 'stone')[i % 3], i * 7 + 2, 8, 1 if k < .12 else 2, 'moss' if i % 4 == 2 else None)
-
-
-@model
-def p_screedark(s):
-    rnd = random.Random(13)
-    for i in range(8):
-        a, r = i * 2.4, .52 * math.sqrt(i / 8)
-        k = rnd.uniform(.07, .2) * (1.1 - r * .6)
-        s.crag((math.cos(a) * r, k * .2, math.sin(a) * r * .8), (k * 1.2, k * .8, k), 'basalt', i * 7 + 4, 8, 1 if k < .12 else 2)
-
-
-def cliff(s, surf, bed, seed, top=None):
-    """A broken ledge for steep slopes, about 2 m across: beds of two kinds of stone run through all its blocks. +Z looks down the slope."""
-    rnd = random.Random(seed)
-    lie = Vector((.16 * math.sin(seed), 1, .2 + .1 * math.cos(seed))).normalized()
-    for p, k, no, cuts, sub in (((0, .1, 0), (1.05, .8, .8), 0, 15, 3), ((.85, -.12, .22), (.62, .55, .55), 1, 12, 3), ((-.8, -.2, .1), (.58, .5, .6), 2, 12, 3), ((.25, .62, -.3), (.5, .42, .42), 3, 11, 2)):
-        n = len(s.bm.faces)
-        s.crag(p, k, surf, seed + no, cuts, sub, top)
-        # A block that has slipped carries its beds with it.
-        slip = rnd.uniform(-.08, .08)
-        for h, wide in ((-.34, .07), (-.05, .12), (.2, .03), (.42, .06)):
-            q = lie * (h + slip)
-            painted = {f: f[s.layer] for f in s.bm.faces if top and f[s.layer] == s.keys.index(top)}
-            vein(s, q, lie, wide, bed, rnd, n, .02)
-            for f, c in painted.items():
-                if f.is_valid:
-                    f[s.layer] = c
-    for i in range(8):
-        a, r = rnd.uniform(0, TAU), rnd.uniform(.95, 1.35)
-        k = rnd.uniform(.07, .17)
-        s.crag((math.cos(a) * r, -.42 + .1 * math.sin(a * 3), abs(math.sin(a)) * r * .8 + .1), (k * 1.2, k, k), surf if i % 3 else bed, seed + 20 + i, 8, 1)
-
-
-def cushions(s, n, seed, surf='moss', flat=.42):
-    """Moss or snow that swells over the edges of a rock."""
-    rnd = random.Random(seed)
-    hit = ground_of(s)
-    for _ in range(n):
-        a = rnd.uniform(0, TAU)
-        q, m = hit((0, .1, 0), (math.cos(a) * .9, rnd.uniform(.5, 1.6), math.sin(a) * .8))
-        if m.y > .35:
-            s.ball((q.x, q.y - .02, q.z), rnd.uniform(.1, .2), surf, (1.25, flat, 1.1), 8)
-
-
-@model
-def p_cliff(s):
-    cliff(s, 'stone', 'stone2', 21, 'moss')
-    cushions(s, 9, 3)
-    hit = ground_of(s)
-    q, _ = hit((.2, 0, .1), (.55, .5, .6))
-    with s.place(tuple(q), (.3, .5, 0), .8):
-        fern(s, 7)
-    q, _ = hit((-.3, .1, 0), (-.25, .75, .6))
-    with s.place(tuple(q - Vector((0, .05, .05))), (0, -.2, 0), .75):
-        vines(s, 5, 4)
-
-
-@model
-def p_cliff2(s):
-    cliff(s, 'stone', 'stone2', 43)
-    cushions(s, 4, 6)
-    q, _ = ground_of(s)((-.2, 0, .1), (-.5, .6, .6))
-    with s.place(tuple(q), (.3, -.4, 0), .7):
-        fern(s, 6)
-
-
-@model
-def p_cliffdark(s):
-    cliff(s, 'basalt', 'x_obsid2', 65)
-
-
-@model
-def p_cliffsnow(s):
-    cliff(s, 'stone', 'stone2', 87, 'snow')
-    cushions(s, 9, 5, 'snow', .5)
-    hit = ground_of(s)
-    for i in range(9):
-        a = .35 + i * .3
-        q, _ = hit((0, .25 - .05 * (i % 3), 0), (math.cos(a), 0, math.sin(a)))
-        s.lathe((q.x, q.y, q.z + .01), [(0, -.16 - .09 * (i % 3)), (.018, -.05), (.03, .02), (0, .04)], 'ice', 5)

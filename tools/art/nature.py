@@ -8,12 +8,13 @@ import kit
 import models
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from stone import block, shards
 from wares import flower, leaf
 
 PI, TAU = math.pi, math.tau
 NATURE = {}
 # Bark of the rubber tree: grey like smoke, but warm.
-kit.SURF.update({'soil': ('5b4030', .98, 0, 0, 0), 'bark': ('a08d79', .72, 0, 0, 0), 'rust': ('7a4230', .9, .1, 0, 0), 'malachite': ('2d7f66', .42, .05, 0, 0), 'chalkstone': ('efdcb2', .95, 0, 0, 0), 'chalkstone2': ('c9ae82', .95, 0, 0, 0), 'icefrost': ('eaf7ff', .5, 0, .08, 0), 'chillidark': ('9c1f1d', .3, 0, 0, 0)})
+kit.SURF.update({'soil': ('5b4030', .95, 0, 0, 0), 'bark': ('a08d79', .72, 0, 0, 0), 'rust': ('7a4230', .9, .1, 0, 0), 'malachite': ('2d7f66', .42, .05, 0, 0), 'chalkstone': ('efdcb2', .95, 0, 0, 0), 'chalkstone2': ('c9ae82', .95, 0, 0, 0), 'icefrost': ('eaf7ff', .5, 0, .08, 0), 'chillidark': ('9c1f1d', .3, 0, 0, 0)})
 
 
 def model(fn):
@@ -100,19 +101,19 @@ def lumps(s, at, up, n, r, surf, rnd, wide=.16, dark=None):
 def n_stone(s):
     """A quarry in small: a boulder split along its grain, and blocks already hewn."""
     rnd = random.Random(1)
-    s.crag((-.12, .26, -.1), (.62, .56, .54), 'stone', 5, 14, 3, 'moss')
-    s.crag((.42, .14, -.3), (.34, .34, .34), 'stone2', 12, 12, 3)
-    s.crag((-.55, .1, .22), (.32, .26, .3), 'stone', 19, 11, 3)
+    block(s, (-.12, .26, -.1), (.62, .56, .54), 'rockmoss', 5, 620, 14)
+    block(s, (.42, .14, -.3), (.34, .34, .34), 'rock', 12, 260, cracks=1)
+    block(s, (-.55, .1, .22), (.32, .26, .3), 'rock', 19, 240, 11, cracks=1)
     # Holes for the wedges, in a row where the next piece is to come off.
     for i in range(4):
         s.cyl((-.3 + i * .13, .72 - .012 * i, .02 + .02 * i), .018, .05, 'iron2', 'y', 7, .003, .012)
-    for x, y, z, w, h, d, a, c in ((.36, .12, .42, .4, .22, .26, .3, 'stone'), (.42, .33, .4, .34, .19, .24, .05, 'stone2'), (-.12, .1, .56, .3, .19, .22, -.35, 'stone')):
+    for x, y, z, w, h, d, a, c in ((.36, .12, .42, .4, .22, .26, .3, 'rockbare'), (.42, .33, .4, .34, .19, .24, .05, 'rockbare'), (-.12, .1, .56, .3, .19, .22, -.35, 'rockbare')):
         s.box((x, y, z), (w, h, d), c, .022, (0, a, 0))
         for k in range(4):
             q = Vector((-.12 + k * .08, 0, d / 2 + .001))
             q = Vector((q.x * math.cos(a) + q.z * math.sin(a), 0, -q.x * math.sin(a) + q.z * math.cos(a)))
-            s.box((x + q.x, y, z + q.z), (.012, h * .7, .006), 'stone2' if c == 'stone' else 'stone', 0, (0, a, .25))
-    rubble(s, 9, .62, .95, ('stone', 'stone2'), rnd)
+            s.box((x + q.x, y, z + q.z), (.012, h * .7, .006), 'stone2', 0, (0, a, .25))
+    shards(s, 9, .62, .95, 'rock', rnd)
 
 
 @model
@@ -121,15 +122,18 @@ def n_ironore(s):
     rnd = random.Random(2)
     for p, k, sd in (((-.1, .24, -.08), (.56, .64, .52), 7), ((.44, .14, -.06), (.36, .44, .4), 8), ((.12, .06, .38), (.46, .28, .3), 9), ((-.58, .06, .24), (.28, .26, .28), 10)):
         n = len(s.bm.faces)
-        s.crag(p, k, 'stone2', sd, 13, 3)
-        for off, wide, c in ((0, .17, 'rust'), (.17, .05, 'rust'), (-.2, .07, 'rust'), (.27, .03, 'ironore')):
+        s.tone = .78
+        block(s, p, k, 'rock', sd, 460 if sd == 7 else 260, 13, (.62, .72, .3), .035, 1)
+        s.tone = 1
+        for off, wide, c in ((0, .17, 'rockrust'), (.17, .05, 'rockrust'), (-.2, .07, 'rockrust'), (.27, .03, 'ironore')):
             vein(s, Vector((-.06, .3, .05)) + Vector((.62, .72, .3)) * (off + rnd.uniform(-.02, .02)), (.62, .72, .3), wide, c, rnd, n)
     d, c = (.62, .72, .3), (-.06, .3, .05)
     hit = ground_of(s)
     for i, w in enumerate(round_about(c, d, (-1.5, -.75, -.1, .5, 1.05, 1.6))):
         q, n = hit(c, w)
         lumps(s, q, n, (7, 9, 8, 6, 9, 6)[i], .075, 'ironore', rnd, .13, dark='iron2')
-    rubble(s, 9, .62, .92, ('stone2', 'rust', 'ironore'), rnd)
+    rubble(s, 5, .62, .92, ('rust', 'ironore'), rnd)
+    shards(s, 4, .62, .92, 'rock', rnd)
 
 
 @model
@@ -138,8 +142,8 @@ def n_copperore(s):
     rnd = random.Random(3)
     for p, k, sd in (((.08, .24, -.1), (.56, .62, .52), 17), ((-.44, .14, .04), (.38, .44, .4), 28), ((-.02, .05, .4), (.46, .26, .28), 39), ((.6, .05, .24), (.28, .28, .28), 6)):
         n = len(s.bm.faces)
-        s.crag(p, k, 'stone', sd, 13, 3)
-        for off, wide, c in ((0, .17, 'malachite'), (.01, .05, 'copperore'), (.18, .06, 'copperore'), (-.2, .07, 'malachite'), (.28, .03, 'malachite')):
+        block(s, p, k, 'rock', sd, 460 if sd == 17 else 260, 13, (-.5, .8, .35), .035, 1)
+        for off, wide, c in ((0, .17, 'rockgreen'), (.01, .05, 'copperore'), (.18, .06, 'copperore'), (-.2, .07, 'rockgreen'), (.28, .03, 'rockgreen')):
             vein(s, Vector((.04, .32, .02)) + Vector((-.5, .8, .35)) * (off + rnd.uniform(-.02, .02)), (-.5, .8, .35), wide, c, rnd, n)
     d, c = (-.5, .8, .35), (.04, .32, .02)
     hit = ground_of(s)
@@ -150,7 +154,8 @@ def n_copperore(s):
             for k in range(4):
                 a = k * 1.7
                 gem(s, q + Vector((math.cos(a), .1, math.sin(a))) * .09, n + Vector((math.cos(a), .3, math.sin(a))) * .6, .026, .1, 'copper', rnd, 4)
-    rubble(s, 9, .62, .92, ('stone', 'copperore', 'malachite'), rnd)
+    rubble(s, 5, .62, .92, ('copperore', 'malachite'), rnd)
+    shards(s, 4, .62, .92, 'rock', rnd)
 
 
 @model
@@ -158,7 +163,7 @@ def n_sulfur(s):
     """Yellow needles round the mouths of small vents."""
     rnd = random.Random(4)
     for p, k, sd in (((-.1, .18, -.12), (.6, .44, .5), 51), ((.42, .1, .1), (.38, .28, .36), 62), ((-.42, .06, .3), (.36, .22, .32), 73)):
-        s.crag(p, k, 'basalt', sd, 14, 3)
+        block(s, p, k, 'rockdark', sd, 460 if sd == 51 else 260, 14, worn=.02)
     for x, y, z, r in ((-.05, .5, -.05, .13), (.45, .3, .16, .09)):
         s.lathe((x, y, z), [(r * 1.9, -.1), (r * 1.5, .0), (r * 1.05, .1), (r * .8, .1), (r * .62, .0), (0, -.02)], 'sulfur', 11, .12)
         s.cyl((x, y + .02, z), r * .66, .01, 'black', 'y', 11, 0)
@@ -170,34 +175,27 @@ def n_sulfur(s):
             t, q = i * 2.4, math.sqrt((i + .3) / 7)
             d = Vector(up).normalized() + Vector((math.cos(t), 0, math.sin(t))) * q * .8
             gem(s, Vector(at) + Vector((math.cos(t), -.3, math.sin(t))) * .09 * q, d, .034, rnd.uniform(.1, .22), 'sulfur', rnd, 4, .5)
-    rubble(s, 9, .55, .9, ('basalt', 'basalt', 'sulfur'), rnd)
+    rubble(s, 3, .55, .9, 'sulfur', rnd)
+    shards(s, 6, .55, .9, 'rockdark', rnd)
 
 
 @model
 def n_limestone(s):
     """Beds of pale stone, one on the other, that rain has rounded and grooved; a shell sits in one of them."""
     rnd = random.Random(5)
-    for x, z, r, n, turn in ((-.05, -.08, .56, 6, 0), (.5, .22, .36, 4, 1.3), (-.52, .3, .32, 3, 2.2)):
-        y = -.05
+    for x, z, r, n, sd in ((-.08, -.1, .56, 5, 3), (.5, .2, .36, 3, 12), (-.52, .3, .33, 2, 26)):
+        y = -.03
         for k in range(n):
-            h = rnd.uniform(.1, .16)
-            q = r * (1 - .1 * k) * rnd.uniform(.88, 1.06)
-            m = 13
-            lines = []
-            wob = [rnd.uniform(.86, 1.08) for _ in range(m)]
-            for f, o in ((.92, 0), (1.0, h * .3), (.99, h * .72), (.9, h)):
-                lines.append([Vector((x + math.cos(turn + i / m * TAU) * q * wob[i] * f + .03 * math.sin(k * 2.1), y + o, z + math.sin(turn + i / m * TAU) * q * wob[i] * f * .9)) for i in range(m)])
-            c = 'chalkstone' if k % 2 else 'chalkstone2'
-            polys = [[b[i], a[i], a[(i + 1) % m], b[(i + 1) % m]][::-1] for a, b in zip(lines, lines[1:]) for i in range(m)]
-            s.faces([p[::-1] for p in polys], c)
-            s.faces([lines[-1][::-1]], c)
-            y += h - .012
+            h = rnd.uniform(.065, .1)
+            q = r * (1 - .085 * k) * rnd.uniform(.9, 1.05)
+            block(s, (x + rnd.uniform(-.04, .04), y + h * .8, z + rnd.uniform(-.04, .04)), (q, h, q * .88), 'rocklime', sd + k * 5, 170 if r > .5 else 120, 11, (.02, 1, .03), .03, 1 if k % 2 else 0, .07, 4)
+            y += h * 1.42
+    # A slab that slid off its bed.
+    block(s, (.2, .1, .56), (.27, .075, .19), 'rocklime', 41, 150, 9, (.1, 1, 0), .05, 0, .05, 4)
     # A snail from the old sea.
-    with s.place((.02, .33, .47), (-.15, .1, 0)):
+    with s.place((-.02, .27, .47), (-.35, .1, 0)):
         s.limb([(math.cos(i * .7) * .105 * .87 ** i, math.sin(i * .7) * .105 * .87 ** i, .004 * i) for i in range(17)], .036, .007, 'cream', 7, 1, .16)
-    for a, r, y in ((.8, .4, .62), (3.4, .3, .64)):
-        s.ball((math.cos(a) * r - .05, y, math.sin(a) * r - .08), .1, 'moss', (1.4, .22, 1.1), 9)
-    rubble(s, 8, .62, .95, ('chalkstone', 'chalkstone2'), rnd)
+    shards(s, 7, .62, .95, 'rocklime', rnd)
 
 
 @model

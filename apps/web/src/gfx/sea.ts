@@ -24,8 +24,10 @@ float bedAt(vec2 u){return texture2D(bed,u).r*10.-8.;}
 // Peaked waves: each one pulls the next towards its crest. Waves finer than a pixel fade out. Gives the slope and the height of the crest.
 const vec4 WAVE[${WAVES.length}]=vec4[${WAVES.length}](${table});
 // The small ones wind about and come in patches: straight ones would cross in a lattice wherever the sun glints.
-vec3 waves(vec2 q,float foot){vec2 g=vec2(0.);float top=0.;float s=p.x*(.95+.5*airWet.z);vec2 b=foot<.3?vec2(n2(q*.8+p.x*.11),n2(q*.7-p.x*.09+31.)):vec2(.5);vec2 bend=(b-.5)*.28;
-for(int i=0;i<${WAVES.length};i++){vec4 a=WAVE[i];float m=a.z*foot;if(m>3.)break;if(i>6){q+=bend.yx*(i%2==0?1.:-1.)+bend*.4;a.w*=.25+1.5*(i%2==0?b.x:b.y);}float x=dot(a.xy,q)*a.z+s+float(i)*1.7;float y=exp(sin(x)-1.);if(i<6)top+=y*a.w;vec2 e=a.xy*(y*cos(x)*a.w);g+=e*(a.z/(1.+m*m));q-=e*.34;s*=1.13;}
+// Crests of the two longest wind about too, over a stone's throw. Where a crest goes over it leaves froth behind, less and less after it.
+vec2 spill=vec2(0.);
+vec3 waves(vec2 q,float foot){q+=(vec2(n2(q*.019+3.),n2(q.yx*.017+47.))-.5)*15.+(vec2(n2(q.yx*.061+11.),n2(q*.057+23.))-.5)*3.6;vec2 g=vec2(0.);float top=0.;float s=p.x*(.95+.5*airWet.z);vec2 b=foot<.3?vec2(n2(q*.8+p.x*.11),n2(q*.7-p.x*.09+31.)):vec2(.5);vec2 bend=(b-.5)*.28;
+for(int i=0;i<${WAVES.length};i++){vec4 a=WAVE[i];float m=a.z*foot;if(m>3.)break;if(i>6){q+=bend.yx*(i%2==0?1.:-1.)+bend*.4;a.w*=.25+1.5*(i%2==0?b.x:b.y);}float x=dot(a.xy,q)*a.z+s+float(i)*1.7;float y=exp(sin(x)-1.);if(i<6)top+=y*a.w;if(i<2){float r=fract((x-1.05)/6.2832);spill[i]=smoothstep(0.,.03+.08*foot,r)*(1.-smoothstep(.04,i<1?.40:.34,r));}vec2 e=a.xy*(y*cos(x)*a.w);g+=e*(a.z/(1.+m*m));q-=e*.34;s*=1.13;}
 return vec3(g,top);}
 // The finest ripples, a hand wide and less. They hardly move the picture of the sky, but break the sun into sparks.
 vec2 fine(vec2 q){vec2 g=vec2(0.);float a=1.;for(int k=0;k<3;k++){vec2 o=q+vec2(p.x*(.5+.3*float(k)),-p.x*.37);vec2 i=floor(o);vec2 f=o-i;vec2 u=f*f*(3.-2.*f);vec2 d=6.*f*(1.-f);float A=h2(i),B=h2(i+vec2(1,0)),C=h2(i+vec2(0,1)),D=h2(i+vec2(1,1));
@@ -62,8 +64,11 @@ float run=max(length(r.xz),.05);vec2 away=r.xz/run;float rise=max(r.y,.012)/run;
 for(int i=0;i<3;i++){float far=high/rise;vec2 lu=(vW.xz+away*far-area.xy)/area.zw;if(far>90.||lu.x<0.||lu.y<0.||lu.x>1.||lu.y>1.){high+=2.2;continue;}vec4 m=texture2D(lampMap,lu);float l=m.r+m.g+m.b;if(l>.7){float gap=(m.a/l-high)*.55;float hot=l-.7;glim+=m.rgb/l*hot*hot*exp(-gap*gap)*exp(-far*.022);}high+=2.2;}
 float gl=dot(glim,vec3(.34));c+=glim/(1.+gl*1.1)*(fr+.02)*mix(.3,1.5,smoothstep(-.05,.07,dot(sl,away)))*p.w;
 float foam=0.;float froth=wake.z;
-// A gale tears the crests into white caps, in streaks and patches.
-if(gale>.15){float cap=n2(vW.xz*vec2(.11,.07)+p.x*.12)*.6+n2(vW.xz*.42-p.x*.2)*.4;froth=max(froth,smoothstep(2.3-.4*gale,2.95-.4*gale,wv.z+cap*.7)*smoothstep(.15,.7,gale)*.85*smoothstep(.4,2.,depth));}float rag=n2(vW.xz*3.1+7.);float wob=n2(vW.xz*.55);if(inside>.5&&depth<3.){vec2 px=vec2(1.2)/area.zw;vec2 sg=vec2(bedAt(uv+vec2(px.x,0.))-bedAt(uv-vec2(px.x,0.)),bedAt(uv+vec2(0.,px.y))-bedAt(uv-vec2(0.,px.y)))/2.4;float shore=depth/max(length(sg),.1);
+// A gale tears the crests into white caps. They come in sets, break here and there along a crest, and hard wind draws the old froth out into lanes.
+if(gale>.15){vec2 q=mat2(.8,.6,-.6,.8)*vW.xz;float set=n2(q*.021+p.x*.02)*.65+n2(q.yx*.05-p.x*.03+9.)*.35;float torn=n2(q*.095+p.x*.06)*.6+n2(q*.33-p.x*.1)*.4;float lim=mix(.80,.56,gale)+(.5-set)*.5;
+float cap=max(spill.x*smoothstep(lim-.03,lim+.22,torn),spill.y*.55*smoothstep(lim+.02,lim+.26,1.-torn));
+float lane=n2(vec2(dot(vW.xz,vec2(.765,-.644))*.62+n2(q*.045)*3.,dot(vW.xz,vec2(.644,.765))*.04+p.x*.03));cap=max(cap,smoothstep(.70,.98,lane)*smoothstep(.45,.95,gale)*smoothstep(.25,.7,torn)*set*.75);
+froth=max(froth,cap*smoothstep(.15,.5,gale)*.92*smoothstep(.4,2.,depth));}float rag=n2(vW.xz*3.1+7.);float wob=n2(vW.xz*.55);if(inside>.5&&depth<3.){vec2 px=vec2(1.2)/area.zw;vec2 sg=vec2(bedAt(uv+vec2(px.x,0.))-bedAt(uv-vec2(px.x,0.)),bedAt(uv+vec2(0.,px.y))-bedAt(uv-vec2(0.,px.y)))/2.4;float shore=depth/max(length(sg),.1);
 if(shore<4.5){float grit=n2(vW.xz*4.3+p.x*.15);float wide=.05+foot*2.;
 // Waves run in, each with a crisp front and froth that thins out behind it.
 float ph=fract((shore+p.x*.42+wob*1.7)/2.4);float near=smoothstep(4.2,1.,shore)*smoothstep(2.4,.9,depth);float front=smoothstep(wide,0.,abs(ph-.09)-.03*grit*near)*smoothstep(.18,.5,grit+near*.3);
