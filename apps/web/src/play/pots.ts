@@ -52,10 +52,12 @@ export function potting(m: Mirror, at: Vec, eye: { pos: Vec; dir: Vec }): (Say &
     return { tip: { title: 'Niêu đất', lines: [swings ? HEARD[pot.k] : 'Lắc thử, nghe tiếng mà đoán bên trong có gì.'], keys: [['E', friend ? `Lắc cho ${friend} nghe` : 'Lắc']] }, cmd: { c: 'rattle', i }, at: p };
   }
   const post = STANDS.map((p) => ({ p, d: Math.hypot(p.x - at.x, p.z - at.z) })).sort((a, b) => a.d - b.d)[0];
-  if (post.d > TAKES || (post.d > BESIDE && (dir.x * (post.p.x - at.x) + dir.z * (post.p.z - at.z)) / (post.d * flat) < 0.5)) return null;
+  // While somebody plays one stands here to watch: only a look right at the post means it.
+  const busy = s.cloths.length > 0;
+  if (post.d > TAKES || ((busy || post.d > BESIDE) && (dir.x * (post.p.x - at.x) + dir.z * (post.p.z - at.z)) / (Math.max(0.1, post.d) * flat) < (busy ? 0.94 : 0.5))) return null;
   const mark = { x: post.p.x, y: post.p.y + 0.85, z: post.p.z };
   if (s.cloths.length >= STANDS.length) return { tip: { title: 'Đập niêu', lines: ['Hết khăn rồi, chờ hai bạn kia đập xong đã.'], keys: [] }, cmd: null, at: mark };
-  return { tip: { title: 'Đập niêu', lines: ['Bị xoay mấy vòng, rồi nghe người ta gọi hướng mà tìm niêu. Có ba gậy.'], keys: [['E', 'Bịt mắt, cầm gậy']] }, cmd: { c: 'cloth' }, at: mark };
+  return { tip: { title: 'Đập niêu', lines: busy ? [] : ['Bị xoay mấy vòng, rồi nghe người ta gọi hướng mà tìm niêu. Có ba gậy.'], keys: [['E', busy ? 'Bịt mắt thi cùng' : 'Bịt mắt, cầm gậy']] }, cmd: { c: 'cloth' }, at: mark };
 }
 
 /** The one key under the cloth: the stick comes down the way one looks. */

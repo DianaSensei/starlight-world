@@ -460,8 +460,9 @@ export class Hud {
     this.findT = this.waiting.length > 1 ? 6 : 9;
     this.finds.append(this.find);
   }
-  /** Somebody calls the way to one with a cloth over the eyes. */
-  called(e: Extract<WorldEvent, { t: 'call' }>, m: Mirror): void {
+  /** Somebody calls the way to one with a cloth over the eyes, or the stick comes down. */
+  atPots(e: Extract<WorldEvent, { t: 'call' | 'whack' }>, m: Mirror): void {
+    if (e.t === 'whack') return void (e.who === m.you && this.blind.swung(e));
     this.calls.add(e);
     this.blind.hear(e, m);
     if (e.who === m.you) this.calling.called(e.w);

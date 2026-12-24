@@ -1,9 +1,17 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { DAY_SECONDS, earNames, FAIR, FREE_HATS, newEar, START_HOUR, tugSpot, v3 } from '@starlight/sim';
+import { bellyAt, DAY_SECONDS, earNames, FAIR, FREE_HATS, newEar, STANDS, START_HOUR, tugSpot, TURNS, v3, whole, type WorldEvent } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { Host, MAX_PLAYERS } from './host';
 import { Mirror } from './mirror';
 import type { ServerMsg } from './protocol';
+
+/** Somebody who joins, with their own picture of the town. */
+function seat(h: Host, name: string): { m: Mirror; id: number } {
+  const m = new Mirror();
+  const p = h.join((msg: ServerMsg) => void m.take(JSON.parse(JSON.stringify(msg)) as ServerMsg), name, 1);
+  if (typeof p === 'string') throw new Error(p);
+  return { m, id: p.id };
+}
 
 test('beans who arrive get different free hats as long as there are any', async () => {
   await RAPIER.init();
@@ -88,16 +96,10 @@ test('everybody sees which bells an animal comes to', async () => {
 test('everybody sees the tug of war: who pulls, where the cloth is, and that it is over', async () => {
   await RAPIER.init();
   const h = new Host(RAPIER, 3, true);
-  const seat = (name: string): { m: Mirror; id: number } => {
-    const m = new Mirror();
-    const p = h.join((msg: ServerMsg) => void m.take(JSON.parse(JSON.stringify(msg)) as ServerMsg), name, 1);
-    if (typeof p === 'string') throw new Error(p);
-    return { m, id: p.id };
-  };
   const run = (steps: number): void => {
     for (let i = 0; i < steps; i++) h.step();
   };
-  const a = seat('An');
+  const a = seat(h, 'An');
   const spot = tugSpot(5);
   h.game.world.players.get(a.id)!.body.setTranslation(v3(spot.x, FAIR.h + 0.8, spot.z), true);
   run(6);
@@ -105,7 +107,7 @@ test('everybody sees the tug of war: who pulls, where the cloth is, and that it 
   run(3);
   expect(a.m.tug!.at.indexOf(a.id)).toBeGreaterThan(3);
   // Whoever comes later sees the rest of it as well.
-  const b = seat('Bi');
+  const b = seat(h, 'Bi');
   expect(b.m.tug).toEqual(a.m.tug);
   const { tug } = h.game.world;
   run(Math.ceil((tug!.from - h.game.world.time) * 60) + 3);
@@ -121,6 +123,39 @@ test('everybody sees the tug of war: who pulls, where the cloth is, and that it 
   run(3);
   expect(b.m.tug).toBeNull();
   h.game.world.dispose();
+});
+
+test('everybody sees the clay pots: who wears a cloth, what is called to them, and which pot breaks', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const w = h.game.world;
+  const run = (steps: number): void => {
+    for (let i = 0; i < steps; i++) h.step();
+  };
+  const put = (id: number, x: number, z: number): void => w.players.get(id)!.body.setTranslation(v3(x, FAIR.h + 0.65, z), true);
+  const [a, b] = [seat(h, 'An'), seat(h, 'Bi')];
+  put(a.id, STANDS[0].x + 0.5, STANDS[0].z);
+  put(b.id, STANDS[1].x, STANDS[1].z);
+  run(20);
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'cloth' } });
+  run(4);
+  expect(b.m.pots!.cloths.map((c) => [c.who, c.swings])).toEqual([[a.id, 3]]);
+  // One who comes in the middle of it gets it all.
+  const c = seat(h, 'Cu');
+  expect(c.m.pots).toEqual(b.m.pots);
+  const heard: WorldEvent[] = [];
+  a.m.onEvents = (e) => heard.push(...e);
+  h.receive(b.id, { t: 'cmd', cmd: { c: 'call', w: 2 } });
+  run(4);
+  expect(heard.filter((e) => e.t === 'call')).toMatchObject([{ who: b.id, w: 2, to: a.id }]);
+  run(Math.ceil(TURNS * 60));
+  const at = bellyAt(w.pots!.pots[2], 2, w.time);
+  put(a.id, at.x - 0.6 * 0.8, at.z - 0.8 * 0.8);
+  run(3);
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'whack', yaw: Math.atan2(0.6, 0.8) } });
+  run(30);
+  for (const { m } of [a, b, c]) expect(m.pots!.pots.map((p) => whole(p, w.time))).toEqual([true, true, false, true, true]);
+  w.dispose();
 });
 
 test('a moment that goes wrong does not end the town, and one that never moves again says so', async () => {

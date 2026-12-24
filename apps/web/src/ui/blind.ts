@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { CALLERS, PAINTS, SEEKS, SWINGS, TURNS, turned, WORDS, type Vec, type WorldEvent } from '@starlight/sim';
+import { CALLERS, DOWN, PAINTS, SEEKS, SWINGS, TURNS, turned, WORDS, type Vec, type WorldEvent } from '@starlight/sim';
 import { callee, myCloth } from '../play/pots';
 import { el, kbd, show, text } from './dom';
 import type { Tag } from './hud';
@@ -13,8 +13,9 @@ const STAYS = 1.6;
 const KIDS = [8, 4] as const;
 /** So near the end the time that is left is counted out, s. */
 const LAST = 10;
-/** The word at the start of the search is up so long, s. */
+/** The word at the start of the search is up so long, and what became of a swing, s. */
 const GO = 1.3;
+const TOLD = 1.1;
 
 const nameOf = (m: Mirror, who: number): string => (who < 0 ? CALLERS[-1 - who].name : m.players.get(who)?.name ?? 'Đậu');
 const paintOf = (m: Mirror, who: number): string => PAINTS[who < 0 ? KIDS[-1 - who] : m.players.get(who)?.color ?? 3];
@@ -40,9 +41,12 @@ export class BlindBox {
   private readonly left = el('i');
   private readonly secs = el('b.num');
   private readonly line = el('p');
+  private readonly state = el('div.row', el('div.sticks', ...this.sticks), el('div.meter', this.left), this.secs, el('span.key', kbd('Space'), 'Đập'), el('span.key', kbd('E'), 'Tháo khăn'));
+  /** What became of the last swing, and since when, s. */
+  private swing = { text: '', t: 9 };
 
   constructor() {
-    this.root.append(this.field, this.big, el('div.foot', this.line, el('div.row', el('div.sticks', ...this.sticks), el('div.meter', this.left), this.secs, el('span.key', kbd('Space'), 'Đập'), el('span.key', kbd('E'), 'Tháo khăn'))));
+    this.root.append(this.field, this.big, el('div.state', this.state, this.line));
   }
   /** Somebody calls the way. */
   hear(e: Call, m: Mirror): void {
@@ -53,6 +57,10 @@ export class BlindBox {
     this.field.append(box);
     this.words.push({ e: box, way, at: { ...e.at }, who: e.who, t: 0, w: box.offsetWidth / 2, h: box.offsetHeight / 2 });
   }
+  /** The own stick comes down. */
+  swung(e: Extract<WorldEvent, { t: 'whack' }>): void {
+    this.swing = { text: e.pot >= 0 ? 'Trúng rồi!' : e.near >= 0 ? 'Sượt qua rồi!' : 'Trượt!', t: -DOWN };
+  }
   /** True while the cloth is on. */
   frame(m: Mirror, cam: Camera, on: boolean, dt: number): boolean {
     const c = myCloth(m);
@@ -60,6 +68,7 @@ export class BlindBox {
     if (!c) {
       for (const w of this.words) w.e.remove();
       this.words = [];
+      this.swing.t = 9;
       return false;
     }
     this.place(m, cam, dt);
@@ -69,8 +78,11 @@ export class BlindBox {
     this.left.style.transform = `scaleX(${(rest / SEEKS).toFixed(3)})`;
     this.root.classList.toggle('late', past > 0 && rest < LAST && c.swings > 0);
     text(this.secs, `${Math.ceil(rest)}`);
-    text(this.big, turned(c, m.shown) ? 'Xoay nào, xoay nào!' : past < GO ? 'Tìm niêu đi!' : '');
-    text(this.line, m.town?.found.includes('pot') ? '' : m.players.size > 1 ? 'Bạn bè đang nhìn thấy đường, nghe họ. Còn Bống với Tèo thì một đứa nói thật, một đứa nói ngược.' : 'Bống và Tèo gọi hướng cho bạn. Một đứa nói thật, một đứa nói ngược.');
+    this.swing.t += dt;
+    const told = this.swing.t > 0 && this.swing.t < TOLD;
+    text(this.big, turned(c, m.shown) ? 'Xoay nào, xoay nào!' : told ? this.swing.text : past < GO ? 'Tìm niêu đi!' : '');
+    show(this.state, c.swings > 0);
+    text(this.line, m.town?.found.includes('pot') ? '' : m.players.size > 1 ? 'Nghe bạn bè gọi hướng. Bống với Tèo thì một đứa nói thật, một đứa nói ngược.' : 'Bống và Tèo gọi hướng cho bạn. Một đứa nói thật, một đứa nói ngược.');
     return on;
   }
   /** The words stand round the middle, ahead at the top and behind at the bottom, and go round as the head turns. */
@@ -97,7 +109,7 @@ export class BlindBox {
       kept.push(at);
       x.e.style.transform = `translate(calc(${at.x.toFixed(1)}px - 50%), calc(${at.y.toFixed(1)}px - 50%))`;
       x.e.style.opacity = `${Math.min(1, (STAYS - x.t) * 3).toFixed(2)}`;
-      x.way.style.transform = `translate(${(s * (x.w + 15)).toFixed(1)}px, ${(-c * (x.h + 11)).toFixed(1)}px) rotate(${Math.atan2(s, c).toFixed(2)}rad)`;
+      x.way.style.transform = `translate(${(s * (x.w + 20)).toFixed(1)}px, ${(-c * (x.h + 14)).toFixed(1)}px) rotate(${Math.atan2(s, c).toFixed(2)}rad)`;
       return true;
     });
   }
@@ -126,7 +138,7 @@ export class CallBar {
     if (!to) return false;
     const { cloth, name } = to;
     const spun = turned(cloth, m.shown);
-    text(this.line, spun ? `Đang xoay ${name} mấy vòng…` : `${name} đang bịt mắt: còn ${cloth.swings} gậy, ${Math.max(0, Math.ceil(cloth.until - m.shown))} giây. Gọi hướng đi!`);
+    text(this.line, spun ? `Đang xoay ${name} mấy vòng…` : !cloth.swings ? 'Mở khăn thôi!' : `${name} đang bịt mắt: còn ${cloth.swings} gậy, ${Math.max(0, Math.ceil(cloth.until - m.shown))} giây. Gọi hướng đi!`);
     this.keys.forEach((k, i) => {
       this.said[i] = Math.max(0, this.said[i] - dt);
       k.classList.toggle('said', this.said[i] > 0);

@@ -162,7 +162,7 @@ export class App {
         if (x.t === 'deliver' && x.xu && Math.hypot(x.at.x - this.eye.pos.x, x.at.z - this.eye.pos.z) < 30) this.eye.nod = 1;
       }
       for (const x of e) if (x.t === 'ping') this.hud.pings.add(x.at, x.who, x.what);
-      for (const x of e) if (x.t === 'call') this.hud.called(x, m);
+      for (const x of e) if (x.t === 'call' || x.t === 'whack') this.hud.atPots(x, m);
       for (const x of e) if (x.t === 'boom') this.eye.shake = Math.max(this.eye.shake, clamp(1.4 - Math.hypot(x.at.x - this.eye.pos.x, x.at.y - this.eye.pos.y, x.at.z - this.eye.pos.z) / 22, 0, 1));
     };
     m.onNote = (n) => {

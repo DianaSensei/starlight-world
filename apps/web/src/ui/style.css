@@ -130,14 +130,16 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 /* Under the cloth there is nothing but words from all round, the sticks and the time. */
 .hud.blind > :not(.blindbox, .says, .finds, .chat) { visibility: hidden; }
 .blindbox { position: absolute; inset: 0; }
-.words { position: absolute; left: 50%; top: 45%; }
+.words { position: absolute; left: 50%; top: 53%; }
 .words .word { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 1px; white-space: nowrap; }
 .word > b { font-size: 34px; line-height: 1; text-shadow: 0 2px 6px rgb(10 11 32 / .8); }
 .word.friend > b { font-size: 42px; }
 .word > span { font-size: 12.5px; font-weight: 700; line-height: 1.35; padding: 0 9px; border-radius: 999px; color: var(--deep); text-shadow: none; }
-.word > i { position: absolute; left: 50%; top: 50%; width: 18px; height: 12px; margin: -6px -9px; background: #fff; opacity: .85; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); }
-.shout { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 38px; text-shadow: 0 2px 8px rgb(10 11 32 / .8); }
-.blindbox .foot { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; }
+.word > i { position: absolute; left: 50%; top: 50%; width: 24px; height: 16px; margin: -8px -12px; background: #fff; opacity: .85; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); }
+.shout { position: absolute; left: 0; right: 0; top: 48%; text-align: center; font-size: 38px; text-shadow: 0 2px 8px rgb(10 11 32 / .8); }
+/* At the top: down by the nose the cloth lets a little of the ground through. */
+.blindbox .state { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: grid; justify-items: center; gap: 7px; }
+.hud.blind .says { top: 112px; }
 .blindbox p, .callbar p { max-width: 60ch; background: var(--glass); border-radius: 16px; padding: 5px 16px 6px; font-size: 14px; font-weight: 600; text-align: center; text-wrap: balance; }
 .blindbox p:empty { display: none; }
 .blindbox .row { display: flex; align-items: center; gap: 14px; background: var(--glass); border-radius: 999px; padding: 8px 20px; font-size: 14.5px; font-weight: 600; }
@@ -572,7 +574,9 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .tugbox .ring::after { left: 58px; }
 .touch .tugbox .wind span { display: none; }
 .touch .tugbox .wind .meter { width: 100%; height: 5px; }
-.touch .blindbox .foot { bottom: max(6px, env(safe-area-inset-bottom)); gap: 5px; }
+.touch .blindbox .state { top: 8px; gap: 4px; }
+.touch.hud.blind .says { top: 78px; }
+#ui:has(.hud.blind) .menu-pads button:not(:last-child) { display: none; }
 .touch .blindbox p, .touch .callbar p { font-size: 12px; max-width: 46vw; padding: 3px 12px 4px; }
 .touch .blindbox .row { padding: 6px 14px; gap: 10px; font-size: 13px; }
 .touch .blindbox .key { display: none; }
