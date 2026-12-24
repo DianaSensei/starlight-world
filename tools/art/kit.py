@@ -8,6 +8,8 @@ from contextlib import contextmanager
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
 
 # name: (sRGB hex, roughness, metalness, glow, takes paint)
 # Leaves are told apart by roughness .82, cloth that waves by .875; wood by .72, moved by .02 to say which way its grain runs.
@@ -825,7 +827,8 @@ class Shape:
                 self.box((a, b, 0), (t, t, half * 2 - t * 2 + .01), surf, bevel)
         return self
 
-    def build(self, ao=True):
+    def build(self, ao=True, shade_of=None):
+        """shade_of: a finer model of the same thing that has been baked, whose light and shadow this one takes over."""
         me = bpy.data.meshes.new(self.name)
         self.bm.transform(Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
         for e in self.bm.edges:
@@ -865,6 +868,9 @@ class Shape:
         for l in me.loops:
             tot[l.vertex_index] += shade[l.index]
             cnt[l.vertex_index] += 1
+        if shade_of:
+            tot, cnt = _shades(me, shade_of)
+        ob['shade'] = [t / max(1e-6, c) for t, c in zip(tot, cnt)]
         ob['surf'] = surf
         ob['axis'] = axis
         for p in me.polygons:
@@ -894,7 +900,35 @@ def afar(ob, share):
     return far
 
 
-def light(ob, draw, ao=True):
+def _shades(me, fine):
+    """How light each corner of `me` has to be for its faces to look as light as those of the model `fine`: sums, and what to divide them by.
+    With few corners, the shadow in a nook would spread over the whole side of a machine."""
+    src = fine.data
+    src.calc_loop_triangles()
+    tris = [tuple(t.vertices) for t in src.loop_triangles]
+    tree = BVHTree.FromPolygons([v.co for v in src.vertices], tris)
+    lit = list(fine['shade'])
+    me.calc_loop_triangles()
+    tot, cnt = [0.0] * len(me.vertices), [1e-6] * len(me.vertices)
+    for t in me.loop_triangles:
+        p = [me.vertices[i].co for i in t.vertices]
+        n = 2 if t.area < .0004 else 4 if t.area < .004 else 7
+        for i in range(n):
+            for j in range(n - i):
+                w = [(i + 1 / 3) / n, (j + 1 / 3) / n]
+                w.append(1 - w[0] - w[1])
+                at = p[0] * w[0] + p[1] * w[1] + p[2] * w[2]
+                hits = tree.find_nearest_range(at, .014) or [tree.find_nearest(at)]
+                # The nearest piece of the surface that looks the same way.
+                spot, _, k, _ = min(hits, key=lambda h: h[3] + (0 if h[1].dot(t.normal) > .5 else 1))
+                s = sum(a * lit[v] for a, v in zip(poly_3d_calc([src.vertices[v].co for v in tris[k]], spot), tris[k]))
+                for a, v in zip(w, t.vertices):
+                    tot[v] += s * a * t.area
+                    cnt[v] += a * t.area
+    return tot, cnt
+
+
+def light(ob, draw):
     """The same model for eyes far away, drawn once more by its own function `draw` without anything too small to be seen from there.
     Machines and goods are made of thin layers, which `afar` tears."""
     ob.data.calc_loop_triangles()
@@ -903,7 +937,7 @@ def light(ob, draw, ao=True):
     near = min(44, max(17, reach * 8.5), max(8, 1500 * reach / math.sqrt(len(ob.data.loop_triangles))))
     s = Shape(ob.name + '.far', near * .0009)
     draw(s)
-    return s.build(ao)
+    return s.build(False, ob)
 
 
 def material():
