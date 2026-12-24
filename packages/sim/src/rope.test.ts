@@ -389,6 +389,24 @@ test('two bring a chest out of the canal: one pulls, the other climbs out past t
   expect(at(me).x).toBeLessThan(-33.8);
 });
 
+test('what is pulled up to an edge does not stay there: the rope lifts it right over', async () => {
+  for (const off of [0, 0.18, 0.36]) {
+    const { b, w, me } = await start();
+    const other = w.addPlayer(2, 'Kia', 2);
+    const it = w.spawnItem('chest', v3(-31.6, 0.6, 43 + off));
+    put(me, -36.2, 3.7, 43 + off * 0.5);
+    put(other, -36.6, 3.7, 44.4 - off);
+    const r = rope(w, on(it.id), undefined, 11);
+    holdRope(w, me, r, 6);
+    holdRope(w, other, r, 6.5);
+    me.input = other.input = { ...idleInput(), yaw: Math.PI / 2, roll: true };
+    b.run(7, () => w.itemPos(it.id).x < -33.6);
+    const c = w.itemPos(it.id);
+    expect(c.x, `${off}: ${c.y.toFixed(2)} m high`).toBeLessThan(-33.6);
+    expect(c.y).toBeGreaterThan(3);
+  }
+});
+
 test('hands let a rope run when it jerks, and hold on after a deep fall', async () => {
   const { b, w, me } = await start();
   const falls: number[] = [];

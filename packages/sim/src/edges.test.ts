@@ -1,0 +1,121 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { expect, test } from 'vitest';
+import { Builder } from './builder';
+import type { CargoKind } from './cargo';
+import { Game } from './game';
+import { v3, type Vec } from './math';
+import type { Player } from './players';
+import { drop, makeWorld } from './testkit';
+
+/** Height of the yard, and the front of what is built on it. */
+const YARD = 3;
+const FRONT = 44;
+const y = (p: Player): number => p.body.translation().y;
+
+/** Beans side by side that all face +Z, one for each kind of goods in the list, and something built ahead of them. */
+async function scene(at: Vec, loads: readonly (CargoKind | null)[], cell: [number, number, number], build: (b: Builder) => void): Promise<{ g: Game; team: Player[]; run: (secs: number, each?: (t: number) => void) => void }> {
+  await makeWorld();
+  const g = new Game(RAPIER);
+  g.sandbox = true;
+  const b = new Builder();
+  build(b);
+  drop(g.world, b.con, ...cell);
+  const team = loads.map((load, i) => {
+    const p = g.world.addPlayer(i + 1, 'Đậu', 1);
+    const x = at.x + i * 1.27;
+    p.body.setTranslation(v3(x, at.y, at.z), true);
+    if (load) g.world.hold(p, g.world.spawnItem(load, v3(x, at.y + 0.2, at.z + 0.8)).id);
+    return p;
+  });
+  const run = (secs: number, each?: (t: number) => void): void => {
+    for (let i = 0; i < secs * 60; i++) {
+      each?.(i / 60);
+      g.tick();
+    }
+  };
+  run(0.6);
+  return { g, team, run };
+}
+const LOADS = [null, 'crate', 'pig', null, 'crate', 'pig', null, 'crate', 'pig'] as const;
+const block = (high: number, wide = 26) => (b: Builder): void => b.box('foundation', 0, 0, 0, wide, high * 2 - 1, 6);
+const yard = (loads: readonly (CargoKind | null)[], build: (b: Builder) => void): ReturnType<typeof scene> => scene(v3(-73.6, YARD + 0.7, 40.4), loads, [-150, YARD * 2, FRONT * 2], build);
+/** When each of them stood higher than that for the first time, s. */
+const climbs = (team: Player[], high: number): { times: number[]; note: (t: number) => void } => {
+  const times = team.map(() => Infinity);
+  return { times, note: (t) => team.forEach((p, i) => p.grounded && y(p) > high && (times[i] = Math.min(times[i], t))) };
+};
+
+test.each([0, 0.5, 1])('out of the water onto a deck %s m above it, with W alone', async (top) => {
+  const { team, run } = await scene(v3(66, 0, -20), LOADS, [131, -2, -34], (b) => b.box('foundation', 0, 0, 0, 24, top * 2 + 1, 6));
+  const { times, note } = climbs(team, top + 0.45);
+  for (const p of team) p.input.mz = 1;
+  run(2, note);
+  // It takes about a second to swim there.
+  expect(Math.max(...times), times.map((t) => t.toFixed(1)).join(' ')).toBeLessThan(1.6);
+  expect(team.map((p) => !!p.carry)).toEqual(LOADS.map((l) => !!l));
+});
+
+test.each([[1, true], [1, false], [1.5, true]] as const)('a jump clears a metre at a run and at a walk, but never one and a half: %s m, %s', async (high, quick) => {
+  const { team, run } = await yard(LOADS, block(high));
+  const { times, note } = climbs(team, YARD + high + 0.4);
+  run(3, (t) => {
+    for (const p of team) Object.assign(p.input, { mz: 1, run: quick, jump: t % 0.9 > 0.45 });
+    note(t);
+  });
+  const told = times.map((t) => t.toFixed(1)).join(' ');
+  if (high > 1) expect(Math.min(...times), told).toBe(Infinity);
+  else expect(Math.max(...times), told).toBeLessThan(1.6);
+});
+
+test('against a wall of blocks the feet stay on the ground, and a jump there is as high as any', async () => {
+  const { team, run } = await yard([null], block(3, 8));
+  const [p] = team;
+  p.input.mz = 1;
+  run(1.5);
+  expect(p.body.translation().z).toBeGreaterThan(FRONT - 0.3);
+  const still = y(p);
+  let [low, high] = [still, still];
+  run(1.5, () => ([low, high] = [Math.min(low, y(p)), Math.max(high, y(p))]));
+  expect(high - low).toBeLessThan(0.02);
+  p.input.jump = true;
+  run(0.5, () => (high = Math.max(high, y(p))));
+  expect(high - still).toBeGreaterThan(0.85);
+});
+
+test('a bean that comes down on the very edge gets onto it', async () => {
+  const { team, run } = await yard(Array.from({ length: 10 }, () => null), block(1));
+  // Their middles this far before the edge, at the height where the belly rests on it.
+  const short = team.map((_, k) => 0.12 + k * 0.01);
+  team.forEach((p, k) => {
+    p.body.setTranslation(v3(p.body.translation().x, YARD + 1 + 0.07 + Math.sqrt(0.26 ** 2 - short[k] ** 2) + 0.02, FRONT - short[k]), true);
+    p.body.setLinvel(v3(), true);
+    p.input.mz = 1;
+  });
+  run(0.8);
+  expect(short.filter((_, k) => !team[k].grounded || y(team[k]) < YARD + 1.5)).toEqual([]);
+});
+
+test('no hopping at an edge with a rail on it, nor onto the head of a friend who swims', async () => {
+  const { g, team, run } = await yard([null], block(1, 8));
+  const [p] = team;
+  g.world.phys.createCollider(RAPIER.ColliderDesc.cuboid(4, 0.6, 0.04).setTranslation(-73, YARD + 1.6, FRONT + 0.05));
+  let hops = 0;
+  let was = 0;
+  p.body.setTranslation(v3(-73, YARD + 1.5, FRONT - 0.27), true);
+  p.input.mz = 1;
+  run(1.5, () => {
+    const v = p.body.linvel().y;
+    if (v > was + 1 && y(p) > YARD + 1) hops++;
+    was = v;
+  });
+  expect(hops).toBe(0);
+  expect(y(p)).toBeLessThan(YARD + 0.7);
+
+  const sea = await scene(v3(66, 0, -24), [null, null], [131, -2, -34], (b) => b.box('foundation', 0, 0, 0, 1, 1, 1));
+  const [me, mate] = sea.team;
+  mate.body.setTranslation(v3(66, 0, -23), true);
+  me.input.mz = 1;
+  let top = -9;
+  sea.run(2, () => (top = Math.max(top, y(me))));
+  expect(top).toBeLessThan(0.2);
+});
