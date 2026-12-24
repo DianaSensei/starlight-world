@@ -11,6 +11,7 @@ import { Elder, shove } from './elder';
 import type { Leap } from './jelly';
 import type { Sap } from './sap';
 import type { Dragon } from './dragon';
+import type { Float, Lamp } from './march';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
@@ -93,6 +94,9 @@ export class World {
   sap?: Sap;
   /** The dragon of this night. */
   dragon?: Dragon;
+  /** Lanterns in the hands of beans, and lights on the water. */
+  readonly lamps = new Map<number, Lamp>();
+  floats: Float[] = [];
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
   /** Set by towns in sandbox mode. */
