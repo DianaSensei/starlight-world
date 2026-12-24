@@ -26,8 +26,9 @@ export class MarchSound {
     const at = walkerAt(march, 0);
     const [dx, dz] = [at.x - ear.x, at.z - ear.z];
     const d = Math.hypot(dx, dz);
-    const v = Math.max(0, 1 - d / REACH) ** 1.6;
-    this.loud = v * 0.8;
+    const near = Math.max(0, 1 - d / REACH) ** 1.6;
+    this.loud = near * 0.8;
+    const v = near * 1.4;
     const now = Math.floor(march.t / TAP);
     if (Math.abs(this.from - march.from) > 1 || now < this.done || now > this.done + 3) {
       this.from = march.from;

@@ -255,7 +255,7 @@ function burn(g: Game, p: Player, l: Lamp, at: Vec, kids: readonly Walker[], dt:
 function launch(g: Game, p: Player, l: Lamp, at: Vec, dt: number, gave: Set<number>): void {
   const { b } = fairOn(at.x, at.z);
   const v = p.body.linvel();
-  l.still = b < -8.6 && b > -SETS - 1 && Math.hypot(v.x, v.z) < 1 ? l.still + dt : 0;
+  l.still = b < -7 && b > -SETS - 1 && Math.hypot(v.x, v.z) < 1 ? l.still + dt : 0;
   if (l.still < 1.2) return;
   gave.add(p.id);
   g.world.lamps.delete(p.id);
