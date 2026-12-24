@@ -93,9 +93,11 @@ const around = (pad: string, y: number, cx: number, cz: number, r: number, deg: 
 put('banyan', 'market', 3, 14, 38, 0, 0);
 put('trunk', 'market', 3, 14.1, 38, 0, 0);
 [[30, 9.4, 2], [166, 8.8, 8], [200, 8.8, 3], [236, 9.4, 7]].forEach(([d, r, c]) => around('market', 3, 14, 38, r, d, 'table', c));
-[[46, 1], [134, 6], [222, 7], [316, 8]].forEach(([d, c]) => around('market', 3, 14, 38, 22.6, d, 'cart', c, Math.PI));
-[14, 46, 134, 178, 194, 222, 252, 288, 316, 346].forEach((d, i) => around('market', 3, 14, 38, 26.6, d, 'blossom', [8, 9, 8, 6, 8, 9, 8, 8, 6, 8][i], i));
-[21, 71, 109, 141, 217, 245, 291, 341].forEach((d) => around('market', 3, 14, 38, 23.4, d, 'planter', 0, Math.PI));
+[[46, 1], [134, 6], [254, 7], [316, 8]].forEach(([d, c]) => around('market', 3, 14, 38, 22.6, d, 'cart', c, Math.PI));
+[14, 46, 134, 178, 194, 252, 288, 316, 346].forEach((d, i) => around('market', 3, 14, 38, 26.6, d, 'blossom', [8, 9, 8, 6, 8, 8, 8, 6, 8][i], i));
+// One more where the way to the festival ground leaves the ring.
+around('market', 3, 14, 38, 24.8, 232, 'blossom', 9, 5);
+[21, 71, 109, 141, 202, 245, 291, 341].forEach((d) => around('market', 3, 14, 38, 23.4, d, 'planter', 0, Math.PI));
 for (const [x, z, c] of [[-17.5, 36.2, 1], [-17.5, 43.8, 3], [18.2, 15.4, 2], [26.6, 15.6, 8]] as const) put('banner', 'market', 3, x, z, 0.3, c);
 for (const [x, z] of [[4.6, 57.6], [5.3, 57.2], [24.8, 57], [33.4, 47.4]]) put('barrel', 'market', 3, x, z, x, 0);
 put('dango', 'market', 3, -5.4, 48.6, 2.2, 0);
@@ -104,7 +106,7 @@ around('market', 3, 14, 38, 18.4, 8, 'drum', 0, Math.PI);
 // Somebody small beats that drum.
 around('market', 3, 14, 38, 17.35, 8, 'step', 0, Math.PI);
 [23, 69, 111, 201, 243, 293, 339].forEach((d) => around('market', 3, 14, 38, 20.9, d, 'kumquat'));
-[38, 126, 215, 309].forEach((d) => around('market', 3, 14, 38, 21.2, d, 'sacks', 0, Math.PI));
+[38, 126, 229.5, 309].forEach((d) => around('market', 3, 14, 38, 21.2, d, 'sacks', 0, Math.PI));
 for (const [x, z] of [[-22.6, 36.6], [-22.6, 43.4], [18.1, 11.6], [25.9, 11.6]]) put('kumquat', 'market', 3, x, z, x, 0);
 put('zoetrope', 'home', 3, -60.4, 47, 0.3, 0);
 put('sacks', 'home', 3, -81.2, 21.4, 0.9, 0);
