@@ -760,7 +760,7 @@ export class App {
       power = n ? (s / n) * ride.con.served : 0;
     }
     const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
-    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.seatSpeed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.seatSpeed), breath: this.eye.diving ? this.mirror.me.air / this.mirror.me.lung : null, ...this.view.seasons.heard(me) });
+    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.seatSpeed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.seatSpeed), breath: this.eye.diving ? this.mirror.me.air / this.mirror.me.lung : null, ...this.view.seasons.heard(me), land: this.terrain });
     this.sound.reels(this.mirror, dt);
     this.sound.drum(this.view.folk.drummer, this.mirror.shown);
   }

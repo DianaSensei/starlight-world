@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { carries, strokes, type Hit, type Note, type Toll, type Vec, type WorldEvent } from '@starlight/sim';
+import { carries, strokes, type Hit, type Note, type Terrain, type Toll, type Vec, type WorldEvent } from '@starlight/sim';
 import { ZIP } from '../view/pops';
 import { Bronze } from './bronze';
 import { hall, Music, type Place } from './music';
@@ -7,6 +7,7 @@ import { ReelSound } from './reel';
 import { StormSound, type Skies } from './storm';
 import { DragonSound } from './dragon';
 import { FairSound } from './fair';
+import { LavaSound } from './lava';
 import { MarchSound } from './march';
 import { TugSound } from './heaving';
 import { shout } from './shout';
@@ -38,6 +39,7 @@ export class Sound {
   private readonly turtle = new TurtleSound(this);
   private readonly fair = new FairSound(this);
   private readonly march = new MarchSound(this);
+  private readonly lava = new LavaSound(this);
   private readonly tug = new TugSound(this, (word, voices, v) => this.ctx?.state === 'running' && shout(this.ctx, this.to, this.noise, word, voices, v));
   private readonly dragon = new DragonSound(this);
   private ear: Vec = { x: 0, y: 0, z: 0 };
@@ -170,7 +172,7 @@ export class Sound {
   }
 
   /** `power`: how hard nearby machines work, 0..1; `warm`: how much of the year's warm half it is. */
-  frame(o: { ear: Vec; yaw: number; place: Place; seaside: number; height: number; power: number; speed: number; night: number; fire: number; cold: number; wash: Wash; breath: number | null; skies: Skies; warm: number }): void {
+  frame(o: { ear: Vec; yaw: number; place: Place; seaside: number; height: number; power: number; speed: number; night: number; fire: number; cold: number; wash: Wash; breath: number | null; skies: Skies; warm: number; land: Terrain }): void {
     const c = this.ctx;
     this.ear = o.ear;
     this.right = { x: -Math.cos(o.yaw), z: Math.sin(o.yaw) };
@@ -179,6 +181,7 @@ export class Sound {
     this.seaGain.gain.setTargetAtTime(0.02 + o.seaside * (0.09 + 0.12 * o.skies.gale) * (0.75 + 0.25 * Math.sin(t * 0.6)), t, 0.4);
     this.windGain.gain.setTargetAtTime(Math.min(0.2, o.skies.gale * 0.1 + o.height * 0.0022 + o.speed * 0.0065 + o.cold * 0.03 * (1 + 0.6 * Math.sin(t * 0.37))), t, 0.25);
     this.rumble.gain.setTargetAtTime(o.fire * 0.4 * (0.8 + 0.2 * Math.sin(t * 0.9)), t, 0.6);
+    if (o.fire > 0.02 && o.breath === null) this.lava.frame(o.land, o.ear, this.right, t);
     this.hum.g.gain.setTargetAtTime(o.power > 0.02 ? 0.035 + o.power * 0.05 : 0, t, 0.12);
     this.hum.o.frequency.setTargetAtTime(46 + o.power * 90 + o.speed * 3, t, 0.15);
     this.hum.p.frequency.setTargetAtTime(92 + o.power * 182 + o.speed * 6, t, 0.15);

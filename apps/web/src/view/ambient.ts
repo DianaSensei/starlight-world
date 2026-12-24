@@ -204,7 +204,7 @@ export class Ambient {
       for (let i = 0; i < 16; i++) {
         const u = (time * 0.085 + i / 16 + k * 0.37) % 1;
         const puff = 0.75 + 0.25 * Math.sin(time * 0.6 + k * 2 + i);
-        soft.add(v3(p.x + Math.sin(i * 2.4) * (0.7 + u * 2.4) + u * u * 9, 0.2 + u * 13 * puff, p.z + Math.cos(i * 2.4) * (0.7 + u * 2.4) + u * u * 3.5), 0.9 + u * 4.2, [0.93 + 0.5 * night * (1 - u) ** 3, 0.93, 0.95], Math.min(1, u * 9) * (1 - u) ** 1.4 * 0.6 * puff, 400 + k * 20 + i);
+        soft.add(v3(p.x + Math.sin(i * 2.4) * (0.7 + u * 2.4) + u * u * 9, 0.2 + u * 13 * puff, p.z + Math.cos(i * 2.4) * (0.7 + u * 2.4) + u * u * 3.5), 1.1 + u * 4.8, [0.97 + 0.6 * night * (1 - u) ** 3, 0.95, 0.96], Math.min(1, u * 9) * (1 - u) ** 1.2 * 0.85 * puff, 400 + k * 20 + i);
       }
     });
     POTS.forEach((p, k) => {
