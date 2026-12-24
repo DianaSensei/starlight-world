@@ -92,7 +92,7 @@ export class Breath {
     else if (say === 'ride') fill(this.line, 'Đang bám mai Cụ Rùa. Đi hướng nào cũng buông ra được.');
     else if (say === 'board') fill(this.line, 'Bơi sát vào Cụ Rùa là leo được lên mai.');
     else if (say === 'hop') fill(this.line, 'Rồng đang nghỉ. Đi sát vào lưng nó là leo lên được.');
-    else if (say === 'fly') fill(this.line, 'Đi tới đi lui được trên lưng rồng. ', touch ? 'Nút Nhảy' : kbd('Space'), ' để nhảy xuống, bấm lần nữa thì mở đèn lồng.');
+    else if (say === 'fly') fill(this.line, 'Đi tới đi lui được trên lưng rồng. ', touch ? 'Nút Nhảy' : kbd('Space'), ' kèm một hướng để nhảy xuống, bấm lần nữa thì mở đèn lồng.');
     else if (say === 'front') fill(this.line, 'Đi lên tận đầu rồng xem, viên ngọc bay ngay trước mũi nó.');
     else if (say === 'gem') fill(this.line, 'Vừa đi về phía viên ngọc vừa bấm ', touch ? 'nút Nhảy' : kbd('Space'), ' để chộp.');
     else if (say === 'sap') fill(this.line, 'Bước vào giữa hai sào lúc sào mở, bước ra trước lúc sào chập.');

@@ -749,3 +749,55 @@ def gem(s):
     winding(s, [(-.3, -.4, .5), (-.42, -.52, .1), (-.7, -.62, -.3), (-1.0, -.5, -.7), (-1.2, -.3, -.9)], .42, (.55, .25, .8), 1.05, (), ())
     put(s, 'dragon.pearl', (.52, .56, .1), 1.05, (.3, .5, 0))
     bean(s, (.1, .06, .2), 'jade', .72, (0, .4, -.4), None, ((-.2, .42, .12), (.24, .44, .12)))
+
+
+def hauler(s, at, tone, k, side, rope, hat=None, lean=.42):
+    """Leans back from the middle and holds a rope that runs along X at `rope` (y, z). `side`: where it stands, -1 or 1."""
+    turn = Euler((0, -side * .8, -side * lean), 'XYZ').to_matrix().transposed()
+    hands = [tuple(turn @ (Vector((at[0] - side * d, rope[0], rope[1])) - Vector(at)) / k) for d in (.2, .42)]
+    bean(s, at, tone, k, (0, -side * .8, -side * lean), hat, hands)
+
+
+def cloth(s, x, y, z, k=1):
+    """The red cloth in the middle of the rope."""
+    s.ball((x, y, z), .085 * k, 'red', (.9, 1, 1), 16)
+    for d, tip in ((-1, -.16), (1, .12)):
+        a, b = Vector((x + d * .02, y - .03, z + .03)), Vector((x + tip * k, y - .42 * k, z + .06))
+        s.rod(tuple(a), tuple(b), .05 * k, 'red', 8)
+        s.ball(tuple(b), .06 * k, 'red', (1, .5, .6), 10)
+
+
+@find
+def heave(s):
+    """The cloth comes over the line, to the side that pulls."""
+    s.rod((-.98, -.06, .36), (.98, -.06, .36), .055, 'rope', 14)
+    hauler(s, (-.3, -.02, -.02), 'sun', 1.12, -1, (-.06, .36), 'h_band')
+    cloth(s, .62, -.06, .38, 1.4)
+    s.box((.62, -.7, .38), (.12, .03, .5), 'white', .004)
+    for x, y, r in ((.1, -.56, .08), (.24, -.6, .06), (-.02, -.6, .06)):
+        s.ball((x, y, .3), r, 'y_reed', (1.2, .7, 1), 10)
+
+
+@find
+def heave2(s):
+    """Two on one side, at the same moment."""
+    s.rod((-1.0, -.1, .36), (1.0, -.1, .36), .05, 'rope', 14)
+    hauler(s, (-.52, -.08, 0), 'rose', .9, -1, (-.1, .36))
+    hauler(s, (.16, -.08, 0), 'sky', .9, -1, (-.1, .36))
+    cloth(s, .84, -.1, .38, 1.15)
+    for x in (-.66, .02):
+        for d in (-.13, 0, .13):
+            s.rod((x + d * .9, .54 - abs(d) * .4, .1), (x + d * 1.7, .78 - abs(d) * .8, .1), .026, 'y_sun', 8)
+
+
+@find
+def heave3(s):
+    """Five in a row: the cloth is tied round the head of the winner."""
+    for i in range(7):
+        a = i * .9
+        s.torus((math.cos(a) * .03, -.6 + i * .025, -.02 + math.sin(a) * .03), .6 - i * .012, .05, 'rope', 'y', 40, 8)
+    bean(s, (0, -.12, .1), 'jade', 1.15, (0, .15, 0), None, ((-.36, .34, .06), (.36, .34, .06)))
+    s.torus((0, .16, .1), .27, .045, 'red', 'y', 28, 8)
+    for i in range(5):
+        a = math.pi * (.14 + .18 * i)
+        s.ball((math.cos(a) * .8, .12 + math.sin(a) * .62, .1), .075, 'y_sun', (1, 1, .4), 12)

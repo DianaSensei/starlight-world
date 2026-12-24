@@ -7,9 +7,23 @@ const ROARS = 330;
 const PLAYS = 34;
 const SWISH = 26;
 const PENTA = [0, 2, 4, 7, 9];
+/** So long after climbing on the view turns ahead from wherever it was, s. */
+const TURNS = 3;
 /** Half a beat, s, and the flute that goes with the flight: a digit is a note of the scale, `-` holds it, `.` is a breath. */
 const HALF = 0.36;
 const TUNE = '4---5-7-|9-----7-|5---7-5-|4-----..|2---4-5-|7-5-4-2-|4-------|......4-|5---7-9-|a-----9-|7-9-7-5-|7-----..|9---7-5-|4-5-4-2-|0-------|--......'.replaceAll('|', '');
+
+/** Turns the view to where the flight goes: at once after climbing on, later only when the mouse rests and nobody looks back on purpose. */
+class Outlook {
+  private on = 0;
+  frame(eye: { yaw: number }, p: { flies: boolean; faceNow: number } | undefined, idle: number, dt: number): void {
+    this.on = p?.flies ? this.on + dt : 0;
+    if (!p?.flies || idle < (this.on < TURNS ? 0.25 : 1.1)) return;
+    const d = Math.atan2(Math.sin(p.faceNow - eye.yaw), Math.cos(p.faceNow - eye.yaw));
+    if (this.on < TURNS || Math.abs(d) < 2.4) eye.yaw += d * Math.min(1, dt * 1.7);
+  }
+}
+export const outlook = new Outlook();
 
 /** The dragon: a gong as it breaks out of the sea, its roar, the wind of its body going past, and a flute. */
 export class DragonSound {

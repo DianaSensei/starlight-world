@@ -38,6 +38,8 @@ export interface BeanPose {
   cord?: { up: number; pull: boolean };
   /** Holds two poles right ahead, this far from the middle and this much raised, m. */
   clap?: { apart: number; up: number };
+  /** Pulls on a rope beside it: how far it lies back and how hard it heaves just now, 0..1, and on which side of it the rope is, -1 or 1, and how high, m. */
+  tug?: { lean: number; heave: number; side: number; up: number };
   /** Drums on something right ahead: how far the left and the right stick are off it, 0..1. */
   sticks?: readonly [number, number];
 }
@@ -89,7 +91,7 @@ export function drawBean(b: Batches, p: BeanPose): void {
   const bob = p.grounded ? Math.abs(Math.sin(p.phase)) * 0.07 * walk + Math.sin(t * 2.2) * 0.008 : 0;
   const hop = e === 2 ? Math.abs(Math.sin(t * 7)) * 0.28 : e === 3 ? Math.abs(Math.sin(t * 6)) * 0.12 : 0;
   const heave = p.cord?.pull && p.grounded ? Math.sin(t * 6.4) : 0;
-  const lean = heave ? -0.2 + 0.07 * Math.sin(t * 12.8) : kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.dive ? tip : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
+  const lean = p.tug ? -(0.1 + 0.42 * p.tug.lean + 0.2 * p.tug.heave) : heave ? -0.2 + 0.07 * Math.sin(t * 12.8) : kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.dive ? tip : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
   const sway = p.grounded ? Math.sin(p.phase) * 0.09 * walk : p.dive ? 0.1 * Math.sin(t * 5) * go : 0;
   const spin = e === 3 ? Math.sin(t * 6) * 0.6 : 0;
   const yaw = qYaw(p.face + spin);
@@ -98,6 +100,12 @@ export function drawBean(b: Batches, p: BeanPose): void {
   const sx = 1 - stretch * 0.55;
   // The hands of whoever hangs stay on the rope.
   const c = p.hang ? addScaled(p.at, p.hang, -0.13 * s) : v3(p.at.x, p.at.y - 0.13 * s + (bob + hop) * s, p.at.z);
+  if (p.tug) {
+    // Its feet stay where they are, so whoever leans back comes down a little and away from them.
+    c.x += Math.sin(p.face) * 0.42 * s * lean;
+    c.y -= 0.42 * s * (1 - Math.cos(lean));
+    c.z += Math.cos(p.face) * 0.42 * s * lean;
+  }
   const glow = p.glow ?? 1;
   b.get('b_body').add(c, q, s * sx, s * sy, s * sx, p.color, glow);
   b.get('b_face').add(c, q, s * sx, s * sy * (Math.sin(t * 0.9 + p.color * 2 + p.at.x) > 0.985 || e === 4 ? 0.9 : 1), s * sx, 0, 1);
@@ -139,6 +147,15 @@ export function drawBean(b: Batches, p: BeanPose): void {
     } else if (p.swim) {
       fy = -0.34 + Math.sin(t * 9 + side) * 0.06;
       fz = -0.2;
+    }
+    if (p.tug) {
+      // One foot ahead of the other, heels in the ground: they stay while the body goes back over them.
+      const z = side * p.tug.side * 0.13 + 0.06;
+      b.get('b_foot').add(v3(p.at.x + (Math.cos(p.face) * side * 0.115 + Math.sin(p.face) * z) * s, p.at.y - 0.55 * s, p.at.z + (Math.cos(p.face) * z - Math.sin(p.face) * side * 0.115) * s), qMul(yaw, qAxis(X, -0.3 * p.tug.lean)), s);
+      // Both hands on the rope, the outer one ahead. A heave draws them in.
+      const [ahead, out] = [(side === p.tug.side ? 0.2 : 0.44) - 0.16 * p.tug.heave - 0.1 * p.tug.lean, 0.34 * p.tug.side];
+      b.get('b_hand').add(v3(p.at.x + Math.cos(p.face) * out + Math.sin(p.face) * ahead, p.at.y - 0.62 * s + p.tug.up, p.at.z + Math.cos(p.face) * ahead - Math.sin(p.face) * out), yaw, s);
+      continue;
     }
     if (p.hang) {
       // The legs trail a little behind and never quite rest.
