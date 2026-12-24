@@ -8,8 +8,10 @@ import type { Config } from './config';
 import { Rooms, type Room } from './rooms';
 
 const MAX_MESSAGE = 96 * 1024;
-/** Messages a second one player may send; the client sends about 60. */
+/** Messages a second one player may send; the client sends about 25. */
 const RATE = 150;
+/** What may come in at once: when a line or this server stood still, two minutes of messages arrive together. */
+const BACKLOG = 3000;
 const HELLO_WITHIN = 8000;
 
 /** Room files keep only this trace of a browser's secret. */
@@ -57,7 +59,7 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
   wss.on('connection', (ws, req) => {
     const code = Rooms.code(new URL(req.url ?? '/', 'http://x').searchParams.get('room'));
     if (!code) return ws.close(4000, 'Mã phố gồm 3 tới 10 chữ hoặc số.');
-    let budget = RATE;
+    let budget = BACKLOG;
     let filled = performance.now();
     const hello = setTimeout(() => ws.close(4001, 'Chờ lâu quá.'), HELLO_WITHIN);
     alive.add(ws);
@@ -79,12 +81,13 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
     };
     ws.on('message', (data: RawData) => {
       const now = performance.now();
-      budget = Math.min(RATE, budget + ((now - filled) / 1000) * RATE);
+      const text = String(data);
+      budget = Math.min(BACKLOG, budget + ((now - filled) / 1000) * RATE) - 1 - text.length / 4096;
       filled = now;
-      if (--budget < 0) return ws.close(4002, 'Gửi nhanh quá.');
+      if (budget < 0) return ws.close(4002, 'Gửi nhanh quá.');
       let raw: unknown;
       try {
-        raw = JSON.parse(String(data));
+        raw = JSON.parse(text);
       } catch {
         return;
       }
