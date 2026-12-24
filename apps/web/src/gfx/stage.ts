@@ -111,7 +111,7 @@ export class Stage {
     this.halos = new Halos(s, this.air);
     this.kit = kitMaterial(s, this.air, this.surfaces);
     if (tier === 'low') this.kit.wear(false);
-    this.land = landMaterial(s, this.air, this.surfaces);
+    this.land = landMaterial(s, this.air, this.surfaces, tier !== 'low');
     const g = (this.shadow = new CascadedShadowGenerator(q.shadow, this.sky.light));
     g.numCascades = tier === 'low' ? 2 : 3;
     g.lambda = 0.82;

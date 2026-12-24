@@ -54,7 +54,6 @@ else if(layer==8){vec2 p=u*48.;float a=sin(p.x*6.2832)*.5+.5;float b=sin(p.y*6.2
 else{m.c=vec3(fbm(u,4,6,111),fbm(u,9,5,121),fbm(u,24,4,131));m.h=ridge(u,5,5,141);}
 return m;}
 void main(){vec2 u=q*.5+.5;M m=paint(u);
-if(layer==9){outA=vec4(m.c,m.h);outB=vec4(0.);return;}
 float hx=paint(u+vec2(px,0.)).h;float hy=paint(u+vec2(0.,px)).h;
 vec2 n=clamp((m.h-vec2(hx,hy))*.006/px+.5,0.,1.);
 outA=vec4(clamp(m.c,0.,1.),clamp(m.h,0.,1.));outB=vec4(n,m.r,1.);}`;

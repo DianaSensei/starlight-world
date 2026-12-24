@@ -522,6 +522,8 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Mọi lệnh từ trình duyệt đi qua `parseClientMsg` và `parseCommand`; có kiểm thử bắn 40.000 lệnh ngẫu nhiên.
 - Mô hình dựng hoàn toàn bằng kịch bản Blender trong `tools/art`, không dùng `game_assets`, không tốn credit dịch vụ ngoài.
 - **Đồ bày biện của phố** nằm riêng trong `dress.bin`, tải sau khung hình đầu nên vào game không chậm thêm: tám sạp là tám nghề (trái cây, hải sản, vải lụa, đồ chơi, phở, gia vị, hoa tươi, gốm sứ), bốn xe đẩy bán chè, bánh mì, trà đá, kẹo bông; mỗi nhà một chủ với câu đối, số nhà, chiếu chùi chân và đồ nghề riêng; bảng tin có tin để đọc; cổng có tên. Người chơi không chạm được vào chúng nên máy chủ không cần biết.
+- **Mặt đất nhìn từ tầm chân** (`gfx/ground.ts`): khe đá mọc rêu, viên đá mẻ góc, vài viên nứt, cỏ ngả lên hàng đá ngoài cùng; sân Bến Xưởng là tranh khảm gốm men, vòng sóng quanh hình hạt đậu. Tuyết có gờ do gió chải và hạt lấp lánh khi mắt đi qua, Đảo Lửa có cát đen lấp vào kẽ đá. Mức Nhẹ chỉ giữ tranh khảm.
+- Tối đến mỗi sạp thắp hai đèn nhỏ, mỗi xe đẩy một đèn, lần lượt từ khoảng 18 giờ 05 (`view/dress.ts`). Đèn lồng lớn vẫn là phần thưởng của cốt truyện.
 - Thứ gì đứng nhiều lần trong phố có thêm một bản nhẹ (`.far`) cho mắt ở xa. Bề mặt nhìn gần có vân mịn hơn, cạnh sờn, bụi ở chân tường, rêu trên đá; mức Nhẹ bỏ lớp này.
 - Trên các sườn dốc và mép biển có 230 tảng đá đặt theo luật (`crags.ts`): va chạm thật, tránh sân, đường, bến, mỏ, vòng đua. Đỉnh đá có rêu, tuyết hoặc bazan đen tuỳ đảo.
 - Sân Bến Xưởng là vườn: quảng trường tròn khảm hình đậu, bốn lối đi, bốn thảm cỏ. Cỏ tự nhường chỗ khi có người xây lên.

@@ -217,6 +217,7 @@ export class WorldView {
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
     this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer);
     this.folk.draw(dyn, m, dt, time, eye, own, cheer);
+    this.dress.draw(dyn, time, stage.sky.state.night, eye, spots);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
     this.springs.update(stage.camera.position, stage.sky.state, time, dt, m.players.values(), this.dragon.away);
