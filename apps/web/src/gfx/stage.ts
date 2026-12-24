@@ -14,6 +14,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess';
+import { Constants } from '@babylonjs/core/Engines/constants';
 import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
@@ -55,8 +56,14 @@ const ORDER = ['lawn', 'skyisland', 'land', 'sky'];
 const CREASE = 1.15;
 // Creases are found in the picture of depths, which knows nothing of see-through things: water, clouds and falls would
 // wear the creases of what lies behind them. Those add their cover to the alpha of the picture, above the 1 of solid things.
-PostProcess.RegisterShaderCodeProcessing('ssaoCombine', {
-  processCodeAfterIncludes: (_n, type, code) => (type === 'fragment' ? code.replace('gl_FragColor=sceneColor*ssaoColor', 'gl_FragColor=vec4(sceneColor.rgb*mix(ssaoColor.rgb,vec3(1.),clamp(sceneColor.a-1.,0.,1.)),1.)') : code),
+// Asked for by no name, because the engine makes that one up: it finds its own shader by the text.
+const PLAIN = 'gl_FragColor=sceneColor*ssaoColor';
+PostProcess.RegisterShaderCodeProcessing(null, {
+  processCodeAfterIncludes: (_n, type, code) => {
+    if (type !== 'fragment' || !code.includes('ssaoColor')) return code;
+    if (!code.includes(PLAIN)) console.warn('creases: the shader of the engine has changed, so water wears those of the sea bed');
+    return code.replace(PLAIN, 'gl_FragColor=vec4(sceneColor.rgb*mix(ssaoColor.rgb,vec3(1.),clamp(sceneColor.a-1.,0.,1.)),1.)');
+  },
 });
 const RIGHT = new Vector3(1, 0, 0);
 const UP = new Vector3(0, 1, 0);
@@ -133,8 +140,21 @@ export class Stage {
     // Near things first, then grass, ground and sky, so that covered pixels are skipped.
     const rank = (m: SubMesh): number => ORDER.indexOf(m.getMesh().name);
     s.setRenderingOrder(0, (a, b) => rank(a) - rank(b));
+    // Before all else, on the picture as bright as it was painted: afterwards nothing shows any more how much of it is water.
+    if (q.ssao && SSAO2RenderingPipeline.IsSupported) {
+      const o = (this.crease = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 0.5 }, [this.camera], false, Constants.TEXTURETYPE_HALF_FLOAT));
+      // Edges are smoothed here, where the scene is painted. On a fine screen that costs 5 ms and shows less than fewer pixels would.
+      o.textureSamples = this.pace.ratio > 1.4 ? 1 : q.msaa;
+      o.radius = 1.1;
+      o.totalStrength = CREASE;
+      // Below 16 Babylon picks random directions, and the shade leans to one side.
+      o.samples = 16;
+      o.maxZ = 90;
+      o.minZAspect = 0.4;
+      o.expensiveBlur = true;
+    }
     const p = (this.pipe = new DefaultRenderingPipeline('final', true, s, [this.camera]));
-    p.samples = q.msaa;
+    p.samples = this.crease ? 1 : q.msaa;
     p.fxaaEnabled = q.msaa === 1;
     p.sharpenEnabled = true;
     p.sharpen.edgeAmount = 0.22;
@@ -158,16 +178,6 @@ export class Stage {
     ip.vignetteStretch = 0.6;
     ip.vignetteColor = new Color4(0.05, 0.02, 0.12, 0);
     ip.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
-    if (q.ssao && SSAO2RenderingPipeline.IsSupported) {
-      const o = (this.crease = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 0.5 }, [this.camera]));
-      o.radius = 1.1;
-      o.totalStrength = CREASE;
-      // Below 16 Babylon picks random directions, and the shade leans to one side.
-      o.samples = 16;
-      o.maxZ = 90;
-      o.minZAspect = 0.4;
-      o.expensiveBlur = true;
-    }
     window.addEventListener('resize', () => this.engine.resize());
   }
 
