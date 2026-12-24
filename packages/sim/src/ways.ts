@@ -5,12 +5,12 @@ export interface Pt {
   x: number;
   z: number;
 }
-/** Ground around the market that its people walk on, m. */
+/** Ground around the market that its people walk on, with the festival ground, m. */
 const X0 = -28;
-const Z0 = 8;
+const Z0 = -4;
 const CELL = 0.5;
 const W = 184;
-const D = 148;
+const D = 172;
 /** Shoulder room beside walls and trees. */
 const ROOM = 0.42;
 const STEPS: readonly (readonly [number, number, number])[] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]];

@@ -83,7 +83,9 @@ vec3 tnR=grass/vec3(.135,.25,.055);
 float wob=(nc.r-.5)*.55+(n3-.5)*.2;
 // Paved places first: where they cover everything, the ground below is not computed at all.
 float flat1=step(2.6,w.y)*step(.8,up);float mk=(1.-sst(25.4,25.55,length(g-vec2(14.,38.))))*flat1;vec2 hd=g-vec2(-72.,40.);float hr=length(hd);float hs=min(hr-8.6,max(min(min(abs(hd.x),abs(hd.y))-1.5,17.6-hr),hr-20.4));float hm=(1.-sst(-.1,.1,hs+wob*.3))*flat1;float hp=(1.-sst(13.4,13.6,length(g-vec2(24.,-62.))+wob*.2))*sst(23.,23.8,w.y);
-if(max(mk,max(hm,hp))<.999){
+// The festival ground: the same place as FAIR of the rules.
+vec2 fd=g-vec2(-6.,11.4);vec2 fe=vec2(.8*fd.x-.6*fd.y,.6*fd.x+.8*fd.y);float fo=max(abs(fe.x)-12.,abs(fe.y)-8.);float mf=(1.-sst(-.07,.07,fo+wob*.08))*flat1*(1.-mk);
+if(max(mk,max(hm,max(hp,mf)))<.999){
 ${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}
 float gr=sst(.8,1.75,w.y+n2*.8-.4)*(1.-dry*.93)*(1.-sst(.05,.6,cold))*(1.-sst(.05,.6,hot));
 if(gr>.003){vec3 tn=tnR;mat2 r2=mat2(.8,.6,-.6,.8);float sw=sst(.35,.65,nb.a*1.2-.2);
@@ -118,6 +120,13 @@ pave(s,road*keep,g,gx,gy,mix(vec3(.60,.52,.41),vec3(.50,.43,.35),n1),mix(vec3(.1
 if(mk>.004){vec2 d=g-vec2(14.,38.);vec4 s=rings(d);float k=floor(length(d)/1.15);// Honey, grey and sand by turns, darker where many feet go.
 float tone=fract(s.y*11.3);vec3 col=tone<.34?vec3(.54,.425,.315):tone<.72?vec3(.475,.41,.345):vec3(.41,.375,.34);col*=.86+.2*n1;col=mix(col,vec3(.50,.25,.17),step(abs(k-21.),.1)+step(abs(k-7.),.1));col=mix(col,vec3(.22,.38,.38),step(abs(k-14.),.1)*step(.5,fract(s.y*7.))+step(abs(k-3.),.1));
 pave(s,mk,g,gx,gy,col,mix(vec3(.17,.145,.115),vec3(.15,.2,.075),sst(.42,.72,nb.b+.15*n3)),.018);}
+// Clay trodden hard by many feet, in a border of bricks, with lines of chalk for the tug of war.
+if(mf>.004){float in1=sst(-1.12,-1.02,fo);if(in1<.999){${lay('dirt', 'mf', 'mix(vec3(1.5,1.14,.88),vec3(1.95,1.54,1.18),n2)', 0.28)}
+// So many feet leave few stones that stick out, and pale paths where most of them go.
+vec3 even=mix(vec3(.30,.195,.12),vec3(.40,.285,.185),n1*.6+n2*.4);gC=mix(gC,even,(.45+.3*sst(.35,.7,n2+.2*n3))*mf);
+float fp=length(gx)+length(gy);float rub=sst(.25,.6,n3*.6+gH*.5);vec2 ft=vec2(abs(fe.x),abs(fe.y+5.5));float chalk=max(sst(.055+fp,.045,abs(ft.x-2.))*sst(1.15,1.1,ft.y),sst(.075+fp,.06,ft.x)*sst(1.5,1.45,ft.y));gC=mix(gC,vec3(.72,.70,.64),chalk*rub*.8*mf);}
+if(in1>.001){vec4 s=slabs(fe*2.3+vec2(.13,.42));s.x/=2.3;s.zw=vec2(.8*s.z+.6*s.w,.8*s.w-.6*s.z);float old=sst(.5,.8,nb.b+.2*n3);pave(s,mf*in1,g,gx,gy,mix(vec3(.62,.30,.19),vec3(.50,.27,.20),fract(s.y*9.7)),mix(vec3(.16,.13,.10),vec3(.14,.2,.07),old),.013);}
+gT=mf;}
 if(hm>.004){float moss=sst(.45,.7,nb.b+.12*n3);vec3 col=mix(vec3(.55,.475,.38),vec3(.48,.40,.32),n1);vec4 s=slabs(g);
 // A round court with a bean laid in coloured stone, four paths and a ring walk.
 if(hr<8.6||hr>17.6){s=rings(hd);float k=floor(hr/1.15);col=mix(col,vec3(.44,.27,.20),step(abs(k-6.),.1)+step(abs(k-15.),.1));}
