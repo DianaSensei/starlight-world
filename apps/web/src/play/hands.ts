@@ -190,14 +190,16 @@ export class Hands {
     else if (tool.t === 'feed') this.say(feeding(m, this.hit, tool.mat));
     else {
       const it = you.carry ? m.items.get(you.carry) : undefined;
+      const seen = this.hit;
       this.hit = this.near.find(this.hit, you.lifting ? 'seat' : it?.load ? 'stock' : you.carry ? 'stow' : 'use', eye, you.carry);
       if (!you.carry && !you.lifting && (!this.hit || this.hit.t === 'ground')) this.hit = wallSeen(eye.pos, eye.dir, this.me) ?? this.hit;
       const cord = you.carry || you.lifting || you.held ? null : meantRope(this.view.ropes, m, you, eye, this.hit);
       const work = cord && ropeNear(m, you, cord);
       if (work) return this.show(work);
-      const { hit } = this;
-      const who = hit?.t === 'bean' || hit?.t === 'person' ? markOf(m, hit) : undefined;
-      const tug = you.carry || you.lifting || you.held || (hit && hit.t !== 'ground' && !who) ? null : tugging(m, this.me, eye.dir, who);
+      const on = this.hit?.t ?? 'ground';
+      const folk = on === 'bean' || on === 'person';
+      // Friends walk up to the rope side by side: only whoever is right under the reticle is meant instead of it.
+      const tug = you.carry || you.lifting || you.held || (on !== 'ground' && !folk) ? null : tugging(m, this.me, eye.dir, seen?.t === 'bean' || seen?.t === 'person' ? markOf(m, seen) : undefined);
       if (tug) {
         this.mark = tug.at;
         return this.say(tug);

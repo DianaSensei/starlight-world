@@ -165,7 +165,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .meter i.low { background: var(--red); }
 
 /** One column from the top: big news first, small news right under it, however tall the first one is. At the foot of an open panel. */
-.says { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(600px, 46vw); }
+.says { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(600px, 46vw); }
 .says > * { max-width: 100%; }
 .says:has(.banner) { top: 8%; }
 .hud:has(.race:not([hidden])) .says { top: 132px; }
@@ -465,6 +465,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .ending h2 { font-size: 46px; color: var(--lamp); }
 .stats { display: flex; gap: 34px; justify-content: center; }
 .stats b { display: block; font-size: 36px; line-height: 1; }
+/* Below the clock and the purse, until there is room between them and the orders. */
+@media (min-width: 1620px) { .says { top: 18px; } }
 @media (max-width: 900px) {
   .parts, .split { grid-template-columns: 1fr; overflow: auto; }
   .menu-keys { display: none; }
