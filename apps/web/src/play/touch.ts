@@ -119,6 +119,8 @@ export class Touch {
     // Nor does the button under an aiming thumb change its name.
     if (this.eye && this.down.has(this.eye.id)) return;
     this.actKey = key;
+    // With a single thing to do its button is the one that stands out.
+    this.root.classList.toggle('one', !big[0]);
     // A button that goes away can no longer be let go of.
     for (const end of this.down.values()) end();
     this.down.clear();

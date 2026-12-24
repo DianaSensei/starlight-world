@@ -343,6 +343,17 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Cú hất rơi xuống trước nhịp kế tiếp, nên ai cứ bấm đều tay thì vào lại đúng nhịp.
   - Có một người nhảy mẫu, ngày hội thì hai. Phố giữ kỷ lục số cặp qua liền; ngày hội xuân ai qua liền 12 cặp thì cả phố được 20 Xu, mỗi hội một lần.
   - Ba khám phá: qua hết một hàng sào, hai bạn cùng nhảy, nhảy trọn một bài.
+- **Kéo co** (`tug.ts`, hình ở `view/tug.ts`, bảng nhịp ở `ui/tug.ts`): mỗi bên bốn chỗ. E là nắm dây, đứng đầu nào thì vào đội ấy, người trong phố lo các chỗ còn lại. Một mình chơi được, tám bạn chia hai phe cũng được.
+  - Sợi dây kéo hai bên bằng nhau, hơn thua ở chân. Kéo đều thì chẳng ai nhúc nhích; phải cả bốn người giật cùng lúc mới thắng được chân bên kia. Vừa giật xong thì chân yếu 0,6 giây, hơn một giây không giật thì chân tự ghì chắc.
+  - Chỉ một phím (Space, chuột trái, hoặc nút to trên điện thoại): lúc rảnh là hô HÒ, 0,65 giây sau cả đội DÔ, bấm đúng lúc đó thì giật mạnh nhất. Không ai hô thì người trong phố hô. Giật mãi thì hết hơi.
+  - Hay nhất là hô HÒ ngay lúc bên kia DÔ, để mình DÔ khi chân họ đang yếu.
+  - Năm đội, thắng liền thì đội sau mạnh hơn: Bé Na, Chợ Đêm, Làng Chài, Đồi Gió, Đảo Lửa. Đo trong máy tính với người bấm lệch chừng 0,06 giây: canh đúng nhịp thắng 99, 83, 62, 33, 14% số keo; biết chọn lúc hô thì 100, 96, 89, 53, 25%; đứng im hoặc bấm loạn gần như luôn thua.
+  - Quá 60 giây thì bên đang hơn thắng. Ngày hội, mỗi đội bị hạ lần đầu trong buổi mang về 10 đến 50 Xu cho cả phố.
+  - Cơm nắm, keo và xà phòng có tác dụng như ở chỗ khác. Mùa đông sân đóng băng: chân bám kém 20% và đã trượt thì trượt lâu, nên chọn đúng lúc càng đáng giá.
+  - Mạng chậm không làm lệch nhịp: trang gửi thời điểm đang thấy trên màn hình, luật tính theo đó, tối đa 0,45 giây.
+  - Lúc không ai chơi thì sợi thừng nằm sẵn trên vạch vôi, khăn đỏ ở giữa; giờ hội có ba người phố đứng chờ và vẫy. Có người nắm dây thì họ chạy lại đủ đội trong 6 giây. Phân thắng bại thì bên thua ngã sấp chừng hai giây, bên thắng nhảy, người xem reo.
+  - Tiếng HÒ DÔ của hai đội (`play/heaving.ts`, `play/shout.ts`) tính từ nhịp trong luật chứ không từ tin nhắn trên mạng, nên nghe đúng lúc vạch khép lại. Khán giả đứng sau dây không giành phím E của sợi dây.
+  - Ba khám phá: thắng một keo, hai bạn cùng đội giật đúng một tiếng DÔ rồi thắng keo ấy, hạ cả năm đội liền nhau.
 - **Rước đèn** (`march.ts`): tối mùa thu, lúc 17 giờ 54 và 20 giờ 21, chín đứa trẻ xếp hàng từ sân hội đi vào chợ, vòng quanh cây đa rồi ra mép biển, chừng 80 giây. Đứa đi đầu đánh trống con. Chỗ của từng đứa suy ra từ đồng hồ nên không phải gửi. Tối đó có mưa thì nghỉ.
   - Đi sát hàng thì được đưa một cây đèn: ông sao, cá chép hoặc thỏ. Ai chưa rước lần nào thì thấy biển chỉ đường tới hàng, dù vào phố muộn.
   - Nến sợ không khí thổi qua nó, dù là gió thổi hay do mình chạy. Đi bộ thì cháy tốt, chạy hai ba giây là tắt. Có người đứng phía đầu gió thì chỉ còn 35 phần trăm gió.

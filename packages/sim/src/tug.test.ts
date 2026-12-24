@@ -4,7 +4,7 @@ import { Game } from './game';
 import { makeRng, v3 } from './math';
 import type { Player } from './players';
 import { DAY_SECONDS, fairOn, START_HOUR } from './terrain';
-import { breath, heave, LINE, stepTug, takeTug, TUG_B, tugAt, tugSpot } from './tug';
+import { breath, heave, LINE, placeOf, stepTug, takeTug, TUG_B, tugAt, tugSpot } from './tug';
 import { DT } from './world';
 
 beforeAll(() => RAPIER.init());
@@ -175,11 +175,17 @@ describe('tug of war', () => {
       g.world.tug!.v = 1;
       run(g, 1);
       expect(g.world.tug!.won?.side).toBe(1);
-      expect(g.world.tug!.at.some(Boolean)).toBe(false);
-      for (let i = 0; i < 300; i++) {
-        g.world.time += DT;
-        stepTug(g, DT);
-      }
+      // Everybody is free again, and no folk stand where the bean still is.
+      expect(placeOf(g.world, 1)).toBe(-1);
+      const over = (secs: number): void => {
+        for (let i = 0; i < secs * 60; i++) {
+          g.world.time += DT;
+          stepTug(g, DT);
+        }
+      };
+      over(1);
+      expect(g.world.tug!.at.filter(Boolean)).toEqual([-1]);
+      over(4);
       expect(g.world.tug).toBeUndefined();
     };
     // What the find itself brings does not count here.

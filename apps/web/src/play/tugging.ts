@@ -4,30 +4,33 @@ import type { Say } from './things';
 
 /** The rope reaches so far to both sides of the middle, m. */
 const HALF = 5.4;
-/** Looking across the rope from the middle of the ground, and a little down. */
+/** Looking across the rope from the middle of the ground, and a little down: on a low screen more, or the box would hide the teams. */
 const ACROSS = Math.atan2(-0.6, -0.8);
-const DOWN = -0.2;
+const down = (): number => (innerHeight < 480 ? -0.36 : -0.2);
 /** So long after taking hold the view goes there by itself, s. */
 const TURNS = 1.6;
+/** This close to the rope it is meant, wherever one looks, even at a friend, m. */
+const OVER = 1;
 /** More distance to have both teams in the picture, m. */
 export const STEP_BACK = 2.4;
 
 /** The place of this bean at the rope of the tug of war, -1 for none. */
 export const myPlace = (m: Mirror): number => m.tug?.at.indexOf(m.you) ?? -1;
 
-/** Beside the rope, or with it in the hands: what E does there, and where the label hangs. */
-export function tugging(m: Mirror, at: Vec, dir: Vec): (Say & { at: Vec }) | null {
+/** Beside the rope, or with it in the hands: what E does there, and where the label hangs. `who`: where somebody stands that the reticle is on. */
+export function tugging(m: Mirror, at: Vec, dir: Vec, who?: Vec): (Say & { at: Vec }) | null {
   const { a, b } = fairOn(at.x, at.z);
   const p = fairAt(clamp(a, -HALF, HALF), TUG_B);
   const mark = v3(p.x, FAIR.h + 0.2, p.z);
   if (myPlace(m) >= 0) return { tip: { title: 'Kéo co', lines: [], keys: [['E', 'Thả dây']] }, cmd: { c: 'tug' }, at: mark };
   if (!nearTug(at, 2.8)) return null;
-  // Standing over it is enough; from further away one has to look that way.
   const [dx, dz] = [p.x - at.x, p.z - at.z];
-  if (Math.abs(b - TUG_B) > 0.8 && dir.x * dx + dir.z * dz < 0.5 * Math.hypot(dx, dz) * Math.hypot(dir.x, dir.z)) return null;
-  const n = m.tug?.at.filter(Boolean).length ?? 0;
-  if (n > 7) return { tip: { title: 'Kéo co', lines: ['Đủ tám đậu rồi, chờ keo sau nhé.'], keys: [] }, cmd: null, at: mark };
-  const names = (m.tug?.at ?? []).flatMap((id) => (id ? [m.players.get(id)?.name ?? 'Đậu'] : []));
+  // Somebody on this side of the rope is meant, but not those who watch from behind it.
+  const aside = !!who && (fairOn(who.x, who.z).b - TUG_B) * (b - TUG_B) > 0;
+  if (Math.abs(b - TUG_B) > OVER && (aside || dir.x * dx + dir.z * dz < 0.5 * Math.hypot(dx, dz) * Math.hypot(dir.x, dir.z))) return null;
+  const on = m.tug && !m.tug.won ? m.tug.at.filter(Boolean) : [];
+  if (on.length > 7) return { tip: { title: 'Kéo co', lines: ['Đủ tám đậu rồi, chờ keo sau nhé.'], keys: [] }, cmd: null, at: mark };
+  const names = on.map((id) => m.players.get(id)?.name ?? 'Đậu');
   return { tip: { title: 'Kéo co', lines: [names.length ? `${names.join(', ')} đang cầm dây. Đứng đầu nào là vào đội ấy.` : 'Đứng đầu nào là vào đội ấy, người trong phố lo các chỗ còn lại.'], keys: [['E', 'Nắm dây']] }, cmd: { c: 'tug' }, at: mark };
 }
 
@@ -58,7 +61,7 @@ class Side {
       const to = eye.zoom > 0 ? ACROSS : m.pull.places[i].yaw;
       const k = Math.min(1, dt * 4.5);
       eye.yaw += Math.atan2(Math.sin(to - eye.yaw), Math.cos(to - eye.yaw)) * k;
-      eye.pitch += (DOWN - eye.pitch) * k;
+      eye.pitch += (down() - eye.pitch) * k;
     }
     const p = fairAt(m.pull.x, TUG_B);
     return eye.zoom > 0 ? v3(p.x, FAIR.h + 0.5, p.z) : null;

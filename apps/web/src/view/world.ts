@@ -376,8 +376,8 @@ export class WorldView {
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you && marks.hideMe && p.lamp && marks.yaw !== undefined) this.march.own(p, this.stage.camera.position, marks.yaw);
       if (p.id === m.you ? marks.hideMe : inFace(p.track.p, this.stage.camera.position)) continue;
-      const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
       const still = w.speed < 0.3 && !p.seated && !p.rides && !p.flies && !p.roll;
+      const emote = m.shown - p.emoteAt < 3.2 ? p.emote : still && this.tug.cheers(m, p.id) ? 2 : 0;
       const eye = this.stage.camera.position;
       const poses = !!marks.posing && still && p.id !== m.you && !p.carry && !p.haul && !p.rope && Math.hypot(eye.x - p.track.p.x, eye.y - p.track.p.y, eye.z - p.track.p.z) < 9;
       w.turn += ((poses ? 1 : 0) - w.turn) * Math.min(1, dt * 7);

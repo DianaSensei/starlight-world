@@ -19,7 +19,7 @@ const LATE = 10;
 /** The tug of war at the foot of the screen: how far the cloth is, when to heave, and how much breath is left. */
 export class TugBox {
   readonly root = el('div.tugbox', { hidden: true });
-  private readonly names = [el('b'), el('b')] as const;
+  private readonly names = [el('b.l'), el('b.r')] as const;
   private readonly halves = [el('i.half'), el('i.half')] as const;
   private readonly flag = el('i.flag');
   private readonly ring = el('i.ring');
@@ -35,7 +35,7 @@ export class TugBox {
   private told = -9;
 
   constructor() {
-    this.root.append(this.line, el('div.sides', ...this.names), el('div.rail', ...this.halves, this.flag), el('div.row', this.word, this.beat, el('div.wind', el('span', 'Hơi'), el('div.meter', this.air))));
+    this.root.append(this.line, ...this.names, el('div.rail', ...this.halves, this.flag), this.word, this.beat, el('div.wind', el('span', 'Hơi'), el('div.meter', this.air)));
   }
   /** `now`: the clock of the page, s. True while the box is there. */
   frame(m: Mirror, cam: Camera, on: boolean, now: number): boolean {
@@ -87,7 +87,7 @@ export class TugBox {
     if (end < LATE && end > 0) return `Còn ${Math.ceil(end)} giây, bên nào đang hơn thì thắng.`;
     if (m.sky.cover > 0.3 && !m.town?.found.includes('heave3')) return 'Sân đóng băng, đã trượt là trượt luôn. Chờ bên kia DÔ rồi hẵng hô HÒ.';
     if (m.town?.found.includes('heave')) return '';
-    return this.good < 3 ? 'Hai vạch chạm vào phím là DÔ. Bấm đúng lúc đó thì cả đội mới nhúc nhích.' : 'Vừa DÔ xong thì chân yếu. Hô HÒ đúng lúc bên kia DÔ là kéo được họ.';
+    return this.good < 3 ? 'Hai vạch khép lại là DÔ. Bấm đúng lúc đó thì cả đội mới nhúc nhích.' : 'Vừa DÔ xong thì chân yếu. Hô HÒ đúng lúc bên kia DÔ là kéo được họ.';
   }
 }
 

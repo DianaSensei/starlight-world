@@ -82,7 +82,7 @@ const PRIZE = 10;
 
 /** What everybody is told. All times are world times. */
 export interface TugState {
-  /** Beans by place, 0 where folk pull. The first four pull towards -a, the others towards +a. */
+  /** Beans by place, 0 where folk pull; once it is over the numbers of the beans that stood there are below zero. The first four pull towards -a, the others towards +a. */
   at: number[];
   from: number;
   /** The DÔ of each side: the next one, or the last. */
@@ -278,7 +278,7 @@ export function stepTug(g: Game, dt: number): void {
   if (!t) return;
   const now = w.time;
   t.at.forEach((id, i) => {
-    if (id && !w.players.has(id)) free(t, i);
+    if (id > 0 && !w.players.has(id)) free(t, i);
   });
   if (!t.at.some(Boolean) && !t.won) return end(w);
   if (t.won) {
@@ -356,7 +356,7 @@ function win(g: Game, t: Tug, side: 0 | 1): void {
     p.body.setLinvel(v3(0.8 * way * speed, loses ? 3.4 : 2.4, -0.6 * way * speed), true);
     p.grounded = false;
     p.jumpLock = 0.25;
-    t.at[i] = 0;
+    t.at[i] = -id;
   });
   if (t.twins === side) g.discover('heave2');
   // Beans on both sides, or some who changed over to the folk: nobody's row.
