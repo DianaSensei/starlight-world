@@ -383,3 +383,21 @@ test('parts drawn in code never share a number', () => {
   const ids = [...arm.parts, ...c.parts].map((p) => p.id);
   expect(new Set(ids).size).toBe(ids.length);
 });
+
+test('a winch that cannot go on slips, and neither the rope nor the gantry breaks', () => {
+  const { w, arm, hooks, run } = yard([4]);
+  const { base, drum, me } = engine(w);
+  const b = new Builder();
+  b.put('foundation', 0, 0, 0);
+  const ring = b.put('iron', 0, 1, 0);
+  const fixed = drop(w, b.con, -116, 6, 96);
+  const r = rope(w, on(base, drum), [[arm, hooks[0]]], on(fixed, ring), 9.6);
+  let most = 0;
+  run(0.5);
+  reel(me, 1);
+  run(4, () => (most = Math.max(most, r.pull)));
+  expect(most).toBeGreaterThan(1000);
+  expect(most).toBeLessThan(2200);
+  expect(w.ropes.has(r.id)).toBe(true);
+  expect(arm.parts.length).toBe(37);
+});

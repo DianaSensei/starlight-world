@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, cargoDef, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, AXLE, bellSize, cargoDef, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, partDef, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -40,7 +40,7 @@ import { WreckView } from './wreck';
 import { rod, TownView } from './town';
 
 /** What a ghost shows besides the frame of the part: a sail is chosen by its cloth, a rudder by its blade. */
-const MORE: Partial<Record<string, readonly string[]>> = { sail: ['sail.cloth'], rudder: ['rudder.blade'], pulley: ['pulley.block', 'pulley.wheel'], winch: ['winch.drum'] };
+const MORE: Partial<Record<string, readonly string[]>> = { sail: ['sail.cloth'], rudder: ['rudder.blade'], pulley: ['pulley.block', 'pulley.wheel'], winch: ['winch.drum'], bell: ['bell.cup', 'bell.tongue'] };
 export interface Ghost {
   model: string;
   p: Vec;
@@ -217,8 +217,9 @@ export class WorldView {
     }
     for (const g of marks.ghosts) {
       const hung = g.model === 'pulley' ? idle(g.q) : undefined;
-      const at = add(add(g.p, slip), rotate(g.q, hung?.p ?? v3(0, g.model === 'sail' ? BOOM : 0, 0)));
-      for (const name of MORE[g.model] ?? []) this.ghost.get(name).add(at, hung ? qMul(g.q, hung.q) : g.q, 1, 1, 1, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? shine : 0);
+      const at = add(add(g.p, slip), rotate(g.q, hung?.p ?? v3(0, g.model === 'sail' ? BOOM : g.model === 'bell' ? AXLE : 0, 0)));
+      const s = g.model === 'bell' ? bellSize(partDef('bell').cfg!.start) : 1;
+      for (const name of MORE[g.model] ?? []) this.ghost.get(name).add(at, hung ? qMul(g.q, hung.q) : g.q, s, s, s, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? shine : 0);
     }
     if (marks.frame) drawFrame(dyn, marks.frame, slip, time);
     if (marks.spot) drawSpot(dyn, marks.spot, time);
@@ -459,6 +460,12 @@ export class WorldView {
         case 'bell':
           this.wreck.ring(this.time);
           for (let i = 0; i < 10; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.5, e.at.y, e.at.z + (Math.random() - 0.5) * 0.5), 0.8);
+          break;
+        case 'toll':
+          this.machines.bells.strike(e.p, e.k, e.how === 'hum');
+          // The sound can be seen, too.
+          if (e.how === 'hum') fx.wave(e.at, 10, 1.4, 7, 0.03);
+          else if (e.how !== 'wind') fx.wave(e.at, 26, 2 + 2.6 * e.k, 3, 0.036);
           break;
         case 'chest':
           fx.sparks(e.at, 46, 3.6, 3, 1.3, 5, 0.07);

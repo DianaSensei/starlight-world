@@ -15,6 +15,7 @@ import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
 import { stepHaul } from './haul';
 import { dropRope, loosen, stepRopes, type Rope } from './rope';
+import { struck } from './tolls';
 import { upkeep } from './upkeep';
 import { spawnPlayer, stepPlayer, type Player } from './players';
 import { counts, follow, heldPose, measure, newWorn, rests, stepBreaks, stepHolds } from './strain';
@@ -200,7 +201,10 @@ export class World {
     }
     this.constructs.set(c.id, c);
     const m = new Machine(this.env, c);
-    if (old) m.flight = old.flight;
+    if (old) {
+      m.flight = old.flight;
+      m.bells.like(old.bells);
+    }
     this.machines.set(c.id, m);
     for (const h of m.partOf.keys()) this.owner.set(h, c.id);
     if (c.live && vel)
@@ -345,7 +349,8 @@ export class World {
 
   private onMachineEvent(e: MachineEvent): void {
     this.emit(e);
-    this.dirty.add(e.c);
+    // What is spent looks spent.
+    if (e.t === 'firework' || e.t === 'rocket') this.dirty.add(e.c);
     if (e.t === 'firework') for (const [id, m] of [...this.machines]) for (const p of m.con.parts) if (p.kind === 'hydro' && !p.used && dist(add(m.posOf(p), v3(0, 2.4, 0)), addScaled(e.at, e.dir, 3)) < 3.4) this.popHydro(id, p);
   }
 
@@ -394,7 +399,7 @@ export class World {
   spawnItem(kind: CargoKind, at: Vec, order = 0): Cargo {
     const { R, phys } = this;
     const d = cargoDef(kind);
-    const body = phys.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(0.05).setAngularDamping(d.shape === 'ball' ? 0.6 : 0.3).setCcdEnabled(true));
+    const body = phys.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(0.05).setAngularDamping(d.calm ?? (d.shape === 'ball' ? 0.6 : 0.3)).setCcdEnabled(true));
     const desc = d.shape === 'box' ? R.ColliderDesc.roundCuboid(d.r - 0.03, d.r - 0.03, d.r - 0.03, 0.03) : d.shape === 'ball' ? R.ColliderDesc.ball(d.r) : d.shape === 'cage' ? R.ColliderDesc.convexHull(cage(d.r))! : R.ColliderDesc.roundCylinder(d.r - 0.03, d.r - 0.03, 0.03);
     const collider = phys.createCollider(desc.setMass(d.kg).setFriction(0.75).setRestitution(0.05).setCollisionGroups(GROUPS.item >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8), body);
     // Animals hold on with their feet, not by rubbing their belly.
@@ -711,6 +716,7 @@ export class World {
       const p = this.partAt(h);
       if (p) {
         const m = this.machines.get(this.owner.get(h)!)!;
+        if (p.kind === 'bell') struck(this, m, p, (f - (this.press.get(h) ?? 0)) * DT, pairs.find(([a, b]) => a === h || b === h)?.find((x) => x !== h));
         // Heavy machines crumple over a longer time, so the speed that breaks a part does not fall with weight.
         if (f > crushForce(p) * Math.max(1, m.totalMass / 120) && m.con.live) {
           const c = this.owner.get(h)!;

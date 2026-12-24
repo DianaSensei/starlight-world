@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { cargoDef, isPlank, MATS, partDef, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
+import { cargoDef, isPlank, kgOf, MATS, partDef, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import type { Tip } from './hands';
 
@@ -17,6 +17,10 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
   if (p.kind === 'seat') use('Ngồi lái');
   else if (p.kind === 'lever') use(p.on ? 'Tắt' : 'Bật');
   else if (p.kind === 'memory') use('Đổi trạng thái');
+  else if (p.kind === 'bell') {
+    lines.push(`Nặng ${kgOf(p).toFixed(0)} kg. Buộc dây thừng (U) vào rồi kéo thì đứng xa cũng gõ được`);
+    use('Gõ chuông');
+  }
   else if (p.kind === 'clamp') use(p.on === false ? 'Bật kẹp' : 'Nhả kẹp');
   else if (p.kind === 'generator') {
     lines.push(`Còn ${Math.round(p.wh ?? 0)} Wh nhiên liệu`);

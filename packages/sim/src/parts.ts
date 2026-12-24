@@ -48,6 +48,7 @@ export interface PartDef {
 
 const AXIS: CfgDef = { label: 'Phím từ ghế lái', values: [0, 1, 2], start: 0, names: ['A / D', 'W / S', 'Space / C'] };
 const CHANNEL: CfgDef = { label: 'Kênh', values: [1, 2, 3, 4, 5, 6, 7, 8, 9], start: 1 };
+const SCALE: CfgDef = { label: 'Nốt', values: [0, 1, 2, 3, 4, 5, 6, 7], start: 0, names: ['Đô', 'Rê', 'Mi', 'Sol', 'La', 'Đố', 'Rế', 'Mí'] };
 
 export const PARTS = {
   foundation: { name: 'Móng đá', cat: 'frame', kg: 200, strength: 9000, vol: 0.1, cost: { stone: 3 }, level: 1, text: 'Cắm cọc xuống đất hoặc đáy nước sâu tới 6 m. Phần khung nối với móng sẽ đứng yên.' },
@@ -115,13 +116,23 @@ export const PARTS = {
   stall: { name: 'Quầy hàng', cat: 'goods', kg: 14, strength: 500, vol: 0.02, cost: { wood: 3, bamboo: 2 }, level: 2, text: 'Bày hàng bán cho khách qua lại. Nóng thì họ mua đồ mát, lạnh thì mua đồ nóng. Buổi tối nhớ thắp đèn.', cfg: { label: 'Giá', values: [80, 100, 130, 170, 220], start: 100, names: ['Rẻ', 'Vừa', 'Hơi cao', 'Đắt', 'Cắt cổ'] } },
 
   lamp: { name: 'Đèn lồng', cat: 'fun', kg: 1, strength: 200, vol: 0.02, cost: { bamboo: 1, copper: 1 }, level: 1, text: '15 W. Sáng khi có tín hiệu; không nối dây thì luôn sáng.', use: 15, input: true },
-  horn: { name: 'Loa', cat: 'fun', kg: 1, strength: 300, vol: 0.003, cost: { copper: 1, chip: 1 }, level: 2, text: 'Kêu một nốt mỗi lần có tín hiệu. Ghép với Nhịp và Hẹn giờ để soạn nhạc.', input: true, use: 10, cfg: { label: 'Nốt', values: [0, 1, 2, 3, 4, 5, 6, 7], start: 0, names: ['Đô', 'Rê', 'Mi', 'Sol', 'La', 'Đố', 'Rế', 'Mí'] } },
+  horn: { name: 'Loa', cat: 'fun', kg: 1, strength: 300, vol: 0.003, cost: { copper: 1, chip: 1 }, level: 2, text: 'Kêu một nốt mỗi lần có tín hiệu. Ghép với Nhịp và Hẹn giờ để soạn nhạc.', input: true, use: 10, cfg: SCALE },
+  bell: { name: 'Chuông đồng', cat: 'fun', kg: 60, strength: 1500, vol: 0.007, cost: { copper: 3, wood: 1 }, level: 2, text: 'Bấm E để gõ. Dây kéo, gió lớn, ném trúng hay có tín hiệu thì nó cũng kêu, và lúc kêu nó phát tín hiệu. Nốt càng cao chuông càng nhỏ: Đô nặng 60 kg, Mí chưa tới 4 kg.', input: true, output: true, cfg: { ...SCALE, start: 3 } },
   firework: { name: 'Ống pháo hoa', cat: 'fun', kg: 3, strength: 300, vol: 0.006, cost: { bamboo: 1, spark: 1 }, level: 2, text: 'Bắn một chùm pháo hoa khi có tín hiệu. Màu theo màu sơn. Dùng một lần, nạp lại bằng bột màu.', input: true },
 } as const satisfies Record<string, PartDef>;
 
 export type PartKind = keyof typeof PARTS;
 export const PART_KINDS = Object.keys(PARTS) as PartKind[];
 export const partDef = (k: PartKind): PartDef => PARTS[k];
+
+/** How much higher each note of the scale sounds than the lowest one. */
+export const NOTES = [1, 1.125, 1.25, 1.5, 5 / 3, 2, 2.25, 2.5] as const;
+/** Size of a bell next to the one with the lowest note: one that sounds twice as high is half as big every way. */
+export const bellSize = (note: number): number => 1 / (NOTES[note] ?? 1);
+const share = (p: { kind: PartKind; cfg?: number }): number => (p.kind === 'bell' ? bellSize(p.cfg ?? 0) ** 3 : 1);
+/** What one part weighs, kg, and the water it pushes away, m³. */
+export const kgOf = (p: { kind: PartKind; cfg?: number }): number => partDef(p.kind).kg * share(p);
+export const volOf = (p: { kind: PartKind; cfg?: number }): number => partDef(p.kind).vol * share(p);
 
 /** Parts whose front face carries a separate moving body. */
 export const isJoint = (k: PartKind): boolean => k === 'hinge' || k === 'rotor' || k === 'piston';
@@ -140,6 +151,6 @@ export const PAINTS = ['#f3c98b', '#ff5a5f', '#3da5ff', '#ffc233', '#4cd964', '#
 /** Colour a part gets when the player has not chosen one. */
 const COLOURS: Partial<Record<PartKind, number>> = {
   wheel: 9, motor: 2, hinge: 3, rotor: 6, piston: 6, fan: 7, prop: 7, balloon: 1, hydro: 2, rocket: 1, sail: 6, rudder: 0, belt: 3, clamp: 1, pulley: 3, winch: 1, battery: 4, saltcell: 2, generator: 6, charger: 4,
-  seat: 1, autopilot: 5, beacon: 1, plate: 3, eye: 7, altimeter: 2, radio: 5, icebox: 7, heater: 1, cooler: 2, stall: 1, lamp: 3, horn: 3, firework: 8, pad: 8, float: 6, turbine: 9,
+  seat: 1, autopilot: 5, beacon: 1, plate: 3, eye: 7, altimeter: 2, radio: 5, icebox: 7, heater: 1, cooler: 2, stall: 1, lamp: 3, horn: 3, bell: 1, firework: 8, pad: 8, float: 6, turbine: 9,
 };
 export const defaultPaint = (k: PartKind): number => COLOURS[k] ?? 0;

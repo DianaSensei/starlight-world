@@ -30,6 +30,7 @@ import { untilSeason, type SkyWish, type WeatherKind } from './weather';
 import { BUILDINGS, DEPOTS } from './town';
 import { wear } from './hats';
 import { stepAfloat } from './afloat';
+import { hangBell, shoreLookout } from './belltower';
 import { stepBlow } from './air';
 import { CRAGS, cragAt, cragR } from './crags';
 import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
@@ -42,6 +43,7 @@ import { beat } from './drum';
 import { photo, type Snap } from './snaps';
 import { looseNote } from './strain';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
+import { stepBells, tollBy } from './tolls';
 import { stepStar, type Star } from './star';
 import { layWreck, lifted, stepWreck, type Chest, type ChestSave } from './wreck';
 import { ping, stepMates, visit } from './mates';
@@ -218,6 +220,9 @@ export class Game {
   readonly snow = new Map<number, Ball>();
   /** Last night a star fell in. */
   starNight = -1;
+  /** Bells that rang a moment ago, and when the one on the lookout last warned of a storm. */
+  tolls: { note: number; at: Vec; time: number }[] = [];
+  warned = -1e9;
   hats: string[] = [];
   /** How well the town knows its people, and where they are. */
   bonds: Record<string, Bond> = {};
@@ -452,12 +457,14 @@ export class Game {
       case 'throw': {
         if (pl.lift) return putDown(w, pl, true);
         const body = pl.carry ? w.itemBody(pl.carry) : undefined;
+        const it = w.items.get(pl.carry);
         if (!body) return;
-        const f = scale(throwDir(pl.input.yaw, pl.input.pitch), throwSpeed(body.mass(), w.items.get(pl.carry)?.kind));
+        const f = scale(throwDir(pl.input.yaw, pl.input.pitch), throwSpeed(body.mass(), it?.kind));
         w.emit({ t: 'drop', at: body.translation() });
         w.letGo(pl);
         const v = pl.body.linvel();
         body.setLinvel(v3(v.x + f.x, v.y * 0.5 + f.y, v.z + f.z), true);
+        if (it) it.flung = { by: pl.id, at: { ...body.translation() }, t: w.time };
         return;
       }
       case 'stand':
@@ -605,6 +612,8 @@ export class Game {
         w.dirty.add(con.id);
         w.emit({ t: 'click', at });
         return;
+      case 'bell':
+        return tollBy(this, pl, con.id, part);
       case 'clamp':
         if (pl.carry && !con.wires.some((x) => x.b === part.id)) return hand(w, pl, con, part);
         part.on = part.on === false;
@@ -670,6 +679,7 @@ export class Game {
     this.spawnCargo(a);
     this.changed = true;
     this.note(0, 'info', `Đã nhận đơn: ${def.title}`);
+    if (def.id === 'bell') shoreLookout(this);
   }
   /** Briefs that can be taken: they cross the canal, like the side orders. */
   private briefs(): OrderDef[] {
@@ -708,7 +718,10 @@ export class Game {
     stepAfloat(this.world, DT);
     stepBlow(this.world, DT, (id, from) => blownAt(this, id, from));
     if (this.world.tick % 2 === 1) stepSnow(this, DT * 2);
-    if (this.world.events.length) hear(this);
+    if (this.world.events.length) {
+      hear(this);
+      stepBells(this);
+    }
     if (this.world.tick % 3 === 2) stepCritters(this);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
     if (this.world.tick % 6 === 1) stepBriefs(this);
@@ -737,6 +750,7 @@ export class Game {
     this.changed = true;
     if (!d.story) return this.note(0, 'good', `Xong đơn: ${d.title}`, paid);
     this.done.push(d.id);
+    if (d.id === 'bell') hangBell(this);
     const last = d.id === 'great';
     this.note(0, 'story', `Hoàn thành: ${d.title}`, `${paid} ${last ? 'Cả quần đảo sáng đèn.' : 'Thêm một góc đảo sáng đèn.'}`);
     if (last) {

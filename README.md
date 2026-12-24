@@ -6,13 +6,14 @@ The game text is Vietnamese; code and commits are English.
 
 ## What is in it
 
-- 60 parts that snap together on a half-metre grid: frames, wheels, joints, pulleys, winches, fans, propellers, sails, a rudder, balloons, batteries, turbines, sensors, logic gates, radios, clamps, iceboxes, a stall, a reactor and more.
+- 61 parts that snap together on a half-metre grid: frames, wheels, joints, pulleys, winches, fans, propellers, sails, a rudder, balloons, batteries, turbines, sensors, logic gates, radios, clamps, bells, iceboxes, a stall, a reactor and more.
 - Real physics (Rapier): mass, centre of gravity, joints that break, buoyancy, thrust, wind, heat.
 - Real chemistry: 27 reactions and recipes to find, each with its equation. Metals and glass come from the reactor; food and drinks from the stove, and they change what a bean can do.
 - Ropes tie to anything, friends included. They hang over edges, run through pulleys and wind up on a winch, so hoists, counterweights, lifts and cable cars come out of the physics.
+- Bronze bells are pendulums with a smaller one inside. A hand, a wire, a rope, a throw or a gale rings them, each stroke is a signal, and bells of the same note hum along.
 - Soap and rice glue can be smeared on any part. Soap makes it slip, so one bean can push 70 kg; glue holds light goods even on walls.
 - Your own stalls: townsfolk buy what the weather and the hour make them want, distant islands pay more, and goods for them have to be crated and carried there. Put the stall on wheels and it is a food cart.
-- 12 story orders, endless side orders, a sandbox, 14 ready-made drawings, and share codes for your own.
+- 13 story orders, endless side orders, a sandbox, 18 ready-made drawings, and share codes for your own.
 - Hold and drag to lay a whole row, floor or wall. Before anything is placed the game tells how much weight it will carry, whether a loaded cart gets over, and where a bridge needs its next pier.
 - Beans can lift, stack, throw, feed, soap and glue each other, and a clamp on a machine can pick a bean up too. The town keeps the record for the longest throw.
 - Keyboard and mouse, or fingers: on a phone or tablet a thumb stick, a look area and buttons for whatever is in reach replace the keys.

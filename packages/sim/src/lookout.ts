@@ -5,13 +5,20 @@ import { v3, type Vec } from './math';
 import type { PartKind } from './parts';
 
 /** Corner of the lookout in cells of the town grid: level with the yard, between the workbench and the canal. */
-const HOME = { x: -95, y: 5, z: 58 } as const;
+export const HOME = { x: -95, y: 5, z: 58 } as const;
 /** Cells from the yard to the floor on top, and the last cell of that floor each way. */
 const HIGH = 10;
 const EAST = 3;
 const SOUTH = 4;
+/** Its frame: the legs, the posts of the roof, and the beams that join them on both sides, below the floor and below the roof. */
+export const inFrame = (x: number, y: number, z: number): boolean =>
+  (x === 0 || x === EAST) && y > 0 && y <= HIGH + 5 && (z === 0 || z === SOUTH || ((y === HIGH || y === HIGH + 5) && z > 0 && z < SOUTH));
+/** Cells under the roof where a bell can hang, the best one first. */
+export const HOOKS: readonly (readonly [number, number, number])[] = [1, 2].flatMap((x) => [2, 1, 3].map((z) => [x, HIGH + 4, z] as const));
 /** Where the second crate of the first order waits: on top, by the side that looks at the ring. */
 export const ON_TOP: Vec = v3(-46.85, 8.3, 30.25);
+/** Where the storm threw the bell: into the grass at the foot, below the open side. */
+export const FALLEN: Vec = v3(-48.1, 3.3, 30.25);
 
 /**
  * Mộc's lookout, built of the same blocks as everything else, so it can be climbed, copied and taken apart.
@@ -33,7 +40,8 @@ export function drawLookout(): Builder {
   }
   // Rails tie the legs together halfway up, and keep beans on the floor except where they are meant to jump.
   for (const z of [0, SOUTH]) for (const x of [1, 2]) add('bamboo', x, 6, z);
-  for (const x of [0, EAST]) for (const z of [1, 2, 3]) add('bamboo', x, 6, z);
+  // None on the open side: that is where goods come up on a rope.
+  for (const z of [1, 2, 3]) add('bamboo', EAST, 6, z);
   for (let x = 0; x <= EAST; x++) for (let z = 0; z <= SOUTH; z++) add('wood', x, HIGH, z);
   add('battery', 2, HIGH + 1, 0);
   add('bamboo', 1, HIGH + 1, 0);

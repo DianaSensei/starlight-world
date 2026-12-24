@@ -1,8 +1,8 @@
 import type { ConView, Mirror, PlayerView } from '@starlight/net';
-import { beansToLift, cargoDef, partDef, weightOf, type CargoKind } from '@starlight/sim';
+import { beansToLift, cargoDef, kgOf, weightOf, type CargoKind } from '@starlight/sim';
 import type { Tip } from './hands';
 
-const weigh = (c: ConView): number => c.parts.reduce((n, p) => n + partDef(p.kind).kg, 0);
+const weigh = (c: ConView): number => c.parts.reduce((n, p) => n + kgOf(p), 0);
 
 /** What the bean holds on to together with others: how many they are, and how many it takes. */
 export function hauling(m: Mirror, you: PlayerView): Tip | null {

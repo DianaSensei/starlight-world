@@ -1,8 +1,9 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, CALM, CELL, dot, frontOf, helmAngle, isWheel, len, localCentre, localRot, partDef, qAxis, qConj, QID, qMul, rotate, sub, trimOf, v3, wind, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, AXLE, bellSize, CALM, CELL, dot, frontOf, helmAngle, isWheel, len, localCentre, localRot, partDef, qAxis, qConj, QID, qMul, rotate, sub, trimOf, v3, wind, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
+import { BellView } from './bells';
 import type { Fx } from './fx';
 import { idle, type GearPose } from './gear';
 import { lookOf } from './goods';
@@ -60,6 +61,7 @@ export class MachineView {
   /** Construct ids whose joint loads are painted. */
   stressOn = 0;
   highlight: { c: number; p: number } | null = null;
+  readonly bells = new BellView();
   private readonly geo = new Map<number, Geo>();
   private readonly spin = new Map<number, number>();
   private smoke = 0;
@@ -135,14 +137,17 @@ export class MachineView {
   /** Notices new shapes, and which of their parts were just built. */
   private learn(m: Mirror, time: number): void {
     for (const id of this.geo.keys()) if (!m.cons.has(id)) this.geo.delete(id);
+    let fresh = false;
     for (const c of m.cons.values()) {
       const old = this.geo.get(c.id);
       if (old?.rev === c.rev) continue;
+      fresh = true;
       this.geo.set(c.id, {
         rev: c.rev, con: c, parts: new Map(c.parts.map((p) => [p.id, p])), local: new Map(c.parts.map((p) => [p.id, { p: localCentre(p), q: localRot(p) }])),
         seen: new Map(c.parts.map((p) => [p.id, old?.seen.get(p.id) ?? time])), pop: old?.pop ?? new Map(),
       });
     }
+    if (fresh) this.bells.keep((id) => [...m.cons.values()].some((c) => c.byId.has(id)));
     const row = this.placed.some((x) => x.wait);
     for (const { at, wait } of this.placed)
       for (const g of this.geo.values()) {
@@ -257,6 +262,13 @@ export class MachineView {
         const [gp, gq] = [off(g.p.x, g.p.y, g.p.z), qMul(q, g.q)];
         put('pulley.block', gp, gq);
         put('pulley.wheel', gp, qMul(gq, qAxis(X, g.a)));
+        break;
+      }
+      case 'bell': {
+        const s = bellSize(p.cfg);
+        const turn = this.bells.pose(p, c.effort.get(-p.id) ?? 0, at, q, this.now, this.sky, dt);
+        put('bell.cup', off(0, AXLE, 0), qMul(q, qAxis(X, turn.a)), s);
+        put('bell.tongue', off(0, AXLE, 0), qMul(q, qAxis(X, turn.c)), s);
         break;
       }
       case 'winch': {

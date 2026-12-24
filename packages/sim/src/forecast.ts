@@ -1,7 +1,7 @@
 import { hasFoundation, localRot, type Construct, type Part } from './construct';
 import { CELL, DIRS } from './grid';
 import { rotate, type Vec } from './math';
-import { isRigging, isWheel, partDef, WHEEL_RADIUS } from './parts';
+import { isRigging, isWheel, kgOf, partDef, volOf, WHEEL_RADIUS } from './parts';
 
 const G = 9.81;
 /** Push of one driven wheel at low speed, N. */
@@ -83,12 +83,12 @@ export function forecast(con: Pick<Construct, 'parts' | 'wires'>): Forecast | nu
   const rim = hull.length ? Math.max(...hull.map((p) => p.y)) : Infinity;
   const c = { x: 0, y: 0, z: 0 };
   for (const p of parts) {
-    const d = partDef(p.kind);
-    kg += d.kg;
-    if (p.y <= rim) water += d.vol * 1025;
-    c.x += p.x * CELL * d.kg;
-    c.y += p.y * CELL * d.kg;
-    c.z += p.z * CELL * d.kg;
+    const own = kgOf(p);
+    kg += own;
+    if (p.y <= rim) water += volOf(p) * 1025;
+    c.x += p.x * CELL * own;
+    c.y += p.y * CELL * own;
+    c.z += p.z * CELL * own;
   }
   for (const k of ['x', 'y', 'z'] as const) c[k] /= kg || 1;
   const wired = new Set(wires.map((w) => w.b));

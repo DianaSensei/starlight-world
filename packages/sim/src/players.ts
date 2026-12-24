@@ -110,6 +110,8 @@ export interface Player {
   rang?: boolean;
 }
 export const PLAYER_KG = 12;
+/** Ways to go on at an edge, radians from the one wanted. */
+const ALONG = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.45, -1.45];
 /** Hardest push of the legs, N. */
 const PUSH = 260;
 export const PLAYER_RADIUS = 0.26;
@@ -204,7 +206,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (p.swim) p.wet = w.time;
   const drive = clamp(Math.hypot(inp.mx, inp.mz), 0, 1);
   const stuck = ground?.skin === 'glue';
-  const load = (stuck ? 0.45 : 1) * (p.carry ? clamp(1 - w.carryWeight(p) / (p.fx.strong ? 160 : 90), 0.6, 1) : 1) * legs(p);
+  const load = (stuck ? 0.45 : 1) * clamp(1 - (p.carry ? w.carryWeight(p) : haulShare(w, p)) / (p.fx.strong ? 160 : 90), 0.6, 1) * legs(p);
   const spring = JUMP * (p.fx.fizz ? 1.28 : 1) * (p.feel <= -1 ? 0.8 : 1) * (stuck ? 0.55 : 1);
   const pressed = inp.jump && !p.jumpWas;
   p.jumpWas = inp.jump;
@@ -214,15 +216,15 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const speed = (p.swim ? 3 : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
   let dir = norm(v3(inp.mx, 0, inp.mz));
   if (p.hauled) dir = stay(w, p, dir);
-  if (careful && drive > 0) {
+  // Hands on something heavy, nobody steps off an edge either, except with a jump.
+  if ((careful || (p.haul && ground && !inp.jump)) && drive > 0) {
     const floorAt = (d: Vec, k: number): boolean => phys.castRay(new R.Ray(v3(at.x + d.x * k, at.y, at.z + d.z * k), { x: 0, y: -1, z: 0 }), PLAYER_STAND + 0.7, true, undefined, GROUPS.bean >>> 0, undefined, b) !== null;
     // Cracks narrower than a block are stepped over.
     const safe = (d: Vec): boolean => floorAt(d, 0.3) || floorAt(d, 0.72);
+    // Slides along the edge, whichever way it runs.
     if (!safe(dir)) {
-      // Slide along the edge when one of the two axes is still safe.
-      const alongX = v3(Math.sign(dir.x), 0, 0);
-      const alongZ = v3(0, 0, Math.sign(dir.z));
-      dir = Math.abs(dir.x) > 0.2 && safe(alongX) ? v3(dir.x, 0, 0) : Math.abs(dir.z) > 0.2 && safe(alongZ) ? v3(0, 0, dir.z) : v3();
+      const d = ALONG.map((a) => scale(v3(dir.x * Math.cos(a) + dir.z * Math.sin(a), 0, dir.z * Math.cos(a) - dir.x * Math.sin(a)), Math.cos(a))).find(safe);
+      dir = d ?? v3();
     }
   }
   const base = ground?.vel ?? v3();

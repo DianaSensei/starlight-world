@@ -3,7 +3,7 @@ import { beforeAll, expect, test } from 'vitest';
 import { Builder } from './builder';
 import { Game } from './game';
 import { beansToLift, crew } from './haul';
-import { v3 } from './math';
+import { makeRng, v3 } from './math';
 import type { Player } from './players';
 import { drop } from './testkit';
 
@@ -246,4 +246,76 @@ test('a bean lands beside its friend, on a roof as well, but not with its hands 
   g.command(1, { c: 'visit', who: 2 });
   g.command(2, { c: 'visit', who: 1 });
   expect(g.notes.at(-1)?.text).toContain('nghỉ');
+});
+
+/** Two uneven walkers take the storm bell round the lookout and up its stairs, a metre wide and without a rail. Where they stood at the start is all they agree on. */
+function climb(from: readonly (readonly [number, number])[], seed: number): number {
+  const rnd = makeRng(seed);
+  const g = new Game(RAPIER);
+  g.done = ['first', 'bridge', 'cart', 'pho'];
+  g.level = 2;
+  const w = g.world;
+  const ps = from.map(([x, z], i) => {
+    const p = w.addPlayer(i + 1, `Đậu ${i + 1}`, i);
+    p.body.setTranslation(v3(x, w.terrain.at(x, z) + 0.7, z), true);
+    return p;
+  });
+  g.command(1, { c: 'accept', id: 'bell' });
+  const bell = [...w.items.values()].find((i) => i.kind === 'bell')!;
+  for (let i = 0; i < 24; i++) g.tick();
+  for (const p of ps) g.command(p.id, { c: 'haul', item: bell.id });
+  for (let i = 0; i < 48; i++) g.tick();
+  const gap = from.map(([, z]) => Math.max(-0.95, Math.min(0.95, z - 30.25)));
+  const ways = gap.map((d) => [[-49.5, 30.2 + d], [-49.5, 39.4 + d], [-46.5, 39.4 + d], [-46.5, 30.9 + d]]);
+  const st = ps.map(() => ({ k: 0, wait: rnd() * 0.3, err: 0 }));
+  for (let i = 0; i < 18 * 60; i++) {
+    if (w.itemPos(bell.id).y > 7.95) return i / 60;
+    ps.forEach((p, n) => {
+      const s = st[n];
+      if (i % 24 === 0) s.err = (rnd() - 0.5) * 0.3;
+      const at = p.body.translation();
+      const [tx, tz] = ways[n][s.k];
+      const [fx, fz] = s.k ? ways[n][s.k - 1] : from[n];
+      if (Math.hypot(tx - at.x, tz - at.z) < 0.3 && s.k < 3) Object.assign(s, { k: s.k + 1, wait: rnd() * 0.3 });
+      s.wait -= 1 / 60;
+      // Looks a step ahead on the line it means to walk.
+      const l = Math.hypot(tx - fx, tz - fz) || 1;
+      const u = Math.min(l, Math.max(0, ((at.x - fx) * (tx - fx) + (at.z - fz) * (tz - fz)) / l) + 1.1) / l;
+      const a = Math.atan2(fx + (tx - fx) * u - at.x, fz + (tz - fz) * u - at.z) + s.err;
+      Object.assign(p.input, s.wait > 0 ? { mx: 0, mz: 0 } : { mx: Math.sin(a), mz: Math.cos(a) });
+    });
+    g.tick();
+  }
+  return Infinity;
+}
+test('two carry the storm bell up the stairs, from whichever side they took it', () => {
+  const sides = { 'in front and behind': [[-48.1, 29.35], [-48.1, 31.15]], 'side by side': [[-48.5, 31.2], [-47.9, 31.2]], 'round a corner': [[-48.1, 29.35], [-49, 30.3]] } as const;
+  const lost = Object.entries(sides).flatMap(([name, from]) => [3, 7, 11, 15].filter((seed) => climb(from, seed) === Infinity).map((seed) => `${name}, ${seed}`));
+  // These two never look at each other. Once in a while one is round the corner before the bell is, and that is fair.
+  expect(lost.length, lost.join('; ')).toBeLessThan(2);
+}, 30000);
+
+test('hands on something heavy, the feet are slower and stay on the edge, unless they jump', () => {
+  const { g, ps, run } = team(1);
+  const b = new Builder();
+  b.box('foundation', 0, 0, 0, 9, 0, 3);
+  b.box('wood', 0, 1, 0, 0, 3, 3);
+  b.box('wood', 0, 4, 0, 9, 4, 3);
+  b.box('wood', 9, 1, 0, 9, 3, 3);
+  drop(g.world, b.con, -130, 6, 96, false);
+  const iron = g.world.spawnItem('chest', v3(-62.4, 5.6, 48.75));
+  ps[0].body.setTranslation(v3(-63.3, 5.9, 48.75), true);
+  run(0.6);
+  const y0 = ps[0].body.translation().y;
+  g.command(1, { c: 'haul', item: iron.id });
+  run(0.3);
+  Object.assign(ps[0].input, { mx: 0, mz: 1 });
+  run(0.25);
+  expect(Math.hypot(ps[0].body.linvel().x, ps[0].body.linvel().z)).toBeLessThan(3.4);
+  run(2);
+  expect(ps[0].haul?.id).toBe(iron.id);
+  expect(ps[0].body.translation().y).toBeGreaterThan(y0 - 0.1);
+  ps[0].input.jump = true;
+  run(1.5);
+  expect(ps[0].body.translation().y).toBeLessThan(y0 - 1);
 });

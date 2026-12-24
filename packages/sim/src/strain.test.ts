@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { Bot } from './bots';
+import { Builder } from './builder';
 import { isAligned, type Construct } from './construct';
 import { drawLookout, ON_TOP, raiseLookout } from './lookout';
 import { v3 } from './math';
@@ -150,3 +151,19 @@ test('the lookout stands, can be climbed, and an open lantern carries its crate 
   expect(Math.hypot(p.x + 60, p.z - 32)).toBeLessThan(2.5);
   b.g.world.dispose();
 }, 20000);
+
+test('a weak block between strong ones is not torn off alone', () => {
+  // A seat at the foot of an iron mast: what bends the mast passes it by.
+  const mast = (seat: boolean): number => {
+    const b = new Builder();
+    b.box('foundation', 0, 0, 0, 2, 0, 0);
+    b.box('iron', 0, 1, 0, 0, 10, 0);
+    b.box('iron', 1, 10, 0, 5, 10, 0);
+    const end = b.at(5, 10, 0)!;
+    if (seat) b.put('seat', 1, 1, 0);
+    const s = analyse(b.con.parts, new Map([[end.id, 60]]));
+    return Math.max(...s.ratio.values());
+  };
+  expect(mast(false)).toBeLessThan(0.9);
+  expect(mast(true)).toBeLessThan(mast(false) + 0.02);
+});

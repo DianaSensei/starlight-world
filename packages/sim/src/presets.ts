@@ -155,6 +155,22 @@ export const PRESETS = {
       b.wire(seat, rotor, -1).wire(seat, p1, -1).wire(seat, p2, -1).wire(seat, clamp);
     },
   },
+  mast: {
+    name: 'Cột tời',
+    text: 'Buộc đầu dây vào hàng rồi lên ghế: giữ Space để cuốn, C để thả. Tay cần vươn 2,5 m, đưa hàng lên sàn cao 5 m.',
+    build(b) {
+      b.box('foundation', -1, 0, -1, 1, 0, 1);
+      b.box('iron', 0, 1, 0, 0, 14, 0);
+      b.box('iron', 1, 14, 0, 5, 14, 0);
+      b.put('iron', 1, 13, 0);
+      const seat = b.put('seat', -1, 1, 0, { yaw: 1 });
+      b.put('charger', 0, 1, 1);
+      const winch = b.put('winch', 2, 13, 0, { dir: 3, yaw: 1 });
+      const wheel = b.put('pulley', 5, 13, 0, { dir: 3 });
+      b.rope(7.5, winch, [wheel]);
+      b.wire(seat, winch);
+    },
+  },
   derrick: {
     name: 'Cần cẩu tời',
     text: 'Buộc đầu dây vào hàng rồi lên ghế: giữ Space để cuốn, C để thả, A, D quay cần. Nâng thùng 70 kg lên cao 4 m.',
@@ -236,6 +252,26 @@ export const PRESETS = {
       b.put('charger', 0, 1, 1);
       const eye = b.put('lightsensor', 4, 6, 0);
       for (const x of [0, 2, 4, 6, 8]) b.wire(eye, x === 4 ? b.put('lamp', 4, 4, 0, { dir: 3 }) : b.put('lamp', x, 5, 1, { dir: 4, paint: 1 + x / 2 }));
+    },
+  },
+  keys: {
+    name: 'Đàn chân',
+    text: 'Tám bàn cân nối với tám quả chuông. Chạy qua là thành một câu nhạc, thêm bạn thì chơi được cả bè. Chuông nào kêu, đèn chuông đó sáng.',
+    build(b) {
+      b.box('foundation', 0, 0, -1, 0, 0, 8);
+      for (const z of [-1, 8]) {
+        b.put('foundation', -1, 0, z);
+        b.box('iron', -1, 1, z, -1, 5, z);
+      }
+      b.box('iron', -1, 5, 0, -1, 5, 7);
+      b.put('charger', -1, 6, -1);
+      // Low notes on the left of whoever stands in front.
+      for (let i = 0; i < 8; i++) {
+        const z = 7 - i;
+        const bell = b.put('bell', -1, 4, z, { yaw: 1, cfg: i, on: b.at(-1, 5, z) });
+        b.wire(b.put('plate', 0, 1, z, { cfg: 5, paint: 1 + i }), bell);
+        b.wire(bell, b.put('lamp', -1, 6, z, { paint: 1 + i }));
+      }
     },
   },
   tug: {

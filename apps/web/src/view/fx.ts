@@ -47,6 +47,13 @@ export class Fx {
       this.add({ model: 'fx_spark', p: v3(at.x, at.y, at.z), v: v3(Math.cos(a) * r, u * speed, Math.sin(a) * r), size, grow: 0, paint, lit: 4, life: life * (0.7 + Math.random() * 0.5), g, drag: 1.2 });
     }
   }
+  /** A ring of dots that runs outwards, level with the ground. */
+  wave(at: Vec, n: number, speed: number, paint: number, size: number): void {
+    for (let i = 0; i < n; i++) {
+      const [x, z] = [Math.cos((i / n) * 6.283), Math.sin((i / n) * 6.283)];
+      this.add({ model: 'fx_spark', p: v3(at.x + x * 0.25, at.y - 0.3, at.z + z * 0.25), v: v3(x * speed, 0, z * speed), size, paint, lit: 2.6, life: 0.6, drag: 1.6 });
+    }
+  }
   /** Paper scraps thrown up, which then flutter down. */
   confetti(at: Vec, n: number): void {
     for (let i = 0; i < n; i++) {
