@@ -1,4 +1,4 @@
-import { BUILDINGS, clamp, FOLKS, HOMES, RESIDENTS, qAxis, qMul, qYaw, SKY, smoothstep, v3, ZONES, type Building, type Vec } from '@starlight/sim';
+import { BUILDINGS, clamp, FOLKS, HOMES, HULLS, MOORED, RESIDENTS, qAxis, qMul, qYaw, rotate, SKY, smoothstep, v3, ZONES, type Building, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
@@ -49,11 +49,10 @@ export function rod(b: Batches, a: Vec, c: Vec, r: number, paint: number, lit: n
 
 const ZOETROPES = BUILDINGS.filter((b) => b.kind === 'zoetrope');
 /** Fires that never go out: where their feet stand, and how big they are. */
-const FIRES = BUILDINGS.flatMap((b) => (b.kind === 'brazier' ? [{ x: b.x, y: b.y + 0.98, z: b.z, s: 0.95 }] : b.kind === 'campfire' ? [{ x: b.x, y: b.y + 0.12, z: b.z, s: 0.72 }] : []));
+const FIRES = BUILDINGS.flatMap((b) => (b.kind === 'brazier' ? [{ x: b.x, y: b.y + 0.98, z: b.z, s: 0.95 }] : b.kind === 'campfire' ? [{ x: b.x, y: b.y + 0.12, z: b.z, s: 0.72 }] : b.kind === 'smithy' ? [{ x: b.x - 0.62 * Math.sin(b.yaw), y: b.y + 0.56, z: b.z - 0.62 * Math.cos(b.yaw), s: 0.55 }] : []));
 const SHADES = BUILDINGS.filter((b) => b.kind === 'table' || b.kind === 'parasol').map((b) => ({ b, at: v3(b.x, b.y + (b.kind === 'table' ? 2.25 : 2.1), b.z), k: 1 }));
 const PAGODAS = BUILDINGS.filter((b) => b.kind === 'pagoda');
 const DOCKS = BUILDINGS.filter((b) => b.kind === 'dock');
-const BOATS = [[48.5, 60.5, 0.3, 1], [51.5, 63, 0.5, 2], [108, 61, -0.4, 7], [105.5, 58.6, -0.2, 3], [97, -64.5, 1.2, 6]] as const;
 /** Buildings, hanging lanterns and strollers. Lanterns come on as the story moves along. */
 export class TownView {
   private readonly hangs: Hang[] = [];
@@ -169,16 +168,23 @@ export class TownView {
     }
   }
 
-  /** Moored boats ride the waves. */
-  private boats(b: Batches, time: number, wake: Ripples | null): void {
-    BOATS.forEach(([x, z, yaw, paint], i) => {
-      const t = time * 0.9 + i * 2;
-      const at = v3(x, -0.12 + 0.05 * Math.sin(t), z);
-      const q = qMul(qYaw(yaw + 0.04 * Math.sin(t * 0.4)), qMul(qAxis(X, 0.03 * Math.sin(t * 1.1)), qAxis(v3(0, 0, 1), 0.05 * Math.sin(t * 0.8))));
-      b.get('t_boat').add(at, q, 1.15, 1.15, 1.15, paint, 1);
+  /** Moored boats ride the waves, light ones livelier than heavy ones. A basket boat turns slowly on its line. */
+  private boats(b: Batches, time: number, night: number, wake: Ripples | null, spots: LampSpot[]): void {
+    MOORED.forEach((m, i) => {
+      const t = time * (m.kind === 'thung' ? 1.25 : m.kind === 'sampan' ? 0.7 : 0.9) + i * 2;
+      const k = m.kind === 'thung' ? 1.7 : m.kind === 'sampan' ? 0.6 : 1;
+      const at = v3(m.x, -0.12 + 0.05 * Math.sin(t), m.z);
+      const yaw = m.yaw + (m.kind === 'thung' ? 0.5 * Math.sin(t * 0.13) : 0.04 * Math.sin(t * 0.4));
+      const q = qMul(qYaw(yaw), qMul(qAxis(X, 0.03 * k * Math.sin(t * 1.1)), qAxis(v3(0, 0, 1), 0.05 * k * Math.sin(t * 0.8))));
+      b.lay(`t_${m.kind}`, at, q, 1.15, 1.15, 1.15, m.paint, 1);
       // Two boxes, one longer and one wider, are near enough to a hull.
-      wake?.box(at, q, 0.36, 0.4, 1.6);
-      wake?.box(at, q, 0.54, 0.4, 0.95);
+      const [w, l] = HULLS[m.kind];
+      wake?.box(at, q, w * 0.55, 0.4, l * 0.75);
+      wake?.box(at, q, w * 0.83, 0.4, l * 0.43);
+      if (m.kind !== 'thung' && night > 0.1) {
+        const o = rotate(q, m.kind === 'boat' ? v3(0, 1.18, 2.4) : v3(-0.34, 0.62, 1.56));
+        spots.push({ x: at.x + o.x, y: at.y + o.y, z: at.z + o.z, k: 0.4 * night, r: 5, halo: 0.5 });
+      }
     });
   }
 
@@ -218,7 +224,7 @@ export class TownView {
       const size = (1 + r(3) * 0.7) * night * Math.min(1, h / 5) * Math.min(1, (top - h) / 14);
       if (size < 0.03) continue;
       const at = v3(-105 + r(4) * 240 + h * 0.22 + Math.sin(time * 0.3 + i) * 1.4, h + 1, -125 + r(5) * 215 + h * 0.16 + Math.cos(time * 0.27 + i) * 1.4);
-      b.get('t_lantern').add(at, qAxis(X, Math.sin(time * 0.8 + i) * 0.08), size, size * 1.15, size, i % 5 === 0 ? 1 : i % 7 === 0 ? 8 : 3, 0.95 + 0.1 * Math.sin(time * 5 + i));
+      b.lay('t_lantern', at, qAxis(X, Math.sin(time * 0.8 + i) * 0.08), size, size * 1.15, size, i % 5 === 0 ? 1 : i % 7 === 0 ? 8 : 3, 0.95 + 0.1 * Math.sin(time * 5 + i));
     }
   }
 
@@ -252,7 +258,7 @@ export class TownView {
 
   draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, me: Vec | undefined, spots: LampSpot[], wake: Ripples | null, cheer: (at: Vec) => boolean, wet: boolean, cold: boolean): void {
     if (done.includes('great') && night > 0.02) this.skyLanterns(b, time, night);
-    this.boats(b, time, wake);
+    this.boats(b, time, night, wake, spots);
     this.shades(b, dt, eye, me);
     this.light(done, dt, eye);
     for (const h of this.hangs) {
@@ -269,7 +275,7 @@ export class TownView {
       const drum = band.glow(h.at, time);
       const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5)) + flare * 0.9 + drum * (0.45 + 0.55 * on);
       const s = h.size * (1 + flare * 0.16 + drum * 0.09) * room(v3(h.at.x, h.at.y - 0.3, h.at.z), eye, me);
-      if (s > 0.02) b.get(SHAPES[h.shape ?? 0]).add(h.at, q, s, s, s, h.paint, lit);
+      if (s > 0.02) b.lay(SHAPES[h.shape ?? 0], h.at, q, s, s, s, h.paint, lit);
       if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size * (1 + drum * 0.8), c: lampColor(h.paint), r: 6 + 6 * h.size, halo: 0.9 * h.size * on, up: 0.3 });
     }
     const great = done.includes('great') ? 1 : 0.02;

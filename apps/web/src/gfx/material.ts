@@ -112,7 +112,7 @@ if(abs(vS.x-.72)<.028){ly=${LAYER.wood}.;amt=.85;bmp=.5;tl=.8;
  int g=vS.x<.71?0:vS.x<.73?1:2;int n=an.x>an.y&&an.x>an.z?0:an.y>an.z?1:2;int c=3-g-n;if(g==n){g=(n+1)%3;c=(n+2)%3;}
  q=vec2(vL[g],vL[c]);qx=vec2(px[g],px[c]);qy=vec2(py[g],py[c]);}
 else{ if(an.x>an.y&&an.x>an.z){q=vL.zy;qx=px.zy;qy=py.zy;}else if(an.y>an.z){q=vL.xz;qx=px.xz;qy=py.xz;}else{q=vL.xy;qx=px.xy;qy=py.xy;}
- if(abs(vS.x-.82)<.006){ly=${LAYER.grass}.;amt=vS.w>.3?.12:.4;bmp=vS.w>.3?.1:.35;tl=.9;}else if(vS.z>.1&&vS.x>.8){ly=${LAYER.cloth}.;amt=.3;bmp=.08;tl=.6;}else if(vS.x>.93){ly=${LAYER.stone}.;amt=1.;bmp=.55;tl=1.1;}else if(vS.x>.84){ly=${LAYER.cloth}.;amt=.8;bmp=.22;tl=.6;}else if(vS.x>.45&&vS.y<.3&&vS.z<.1){ly=${LAYER.stone}.;amt=.35;bmp=.12;tl=1.6;}}
+ if(abs(vS.x-.82)<.006){ly=${LAYER.grass}.;amt=vS.w>.3?.05:.4;bmp=vS.w>.3?.03:.35;tl=.9;}else if(vS.z>.1&&vS.x>.8){ly=${LAYER.cloth}.;amt=.3;bmp=.08;tl=.6;}else if(vS.x>.93){ly=${LAYER.stone}.;amt=1.;bmp=.55;tl=1.1;}else if(vS.x>.84){ly=${LAYER.cloth}.;amt=.8;bmp=.22;tl=.6;}else if(vS.x>.45&&vS.y<.3&&vS.z<.1){ly=${LAYER.stone}.;amt=.35;bmp=.12;tl=1.6;}}
 if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGrad(surfB,vec3(q/tl,ly),qx/tl,qy/tl);
  vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),step(.98,vS.w)*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}${WORN}`;
     return {

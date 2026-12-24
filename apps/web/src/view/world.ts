@@ -325,7 +325,7 @@ export class WorldView {
       q.y /= l;
       q.w /= l;
       const bare = n.mat === 'wood' && this.seasons.weather.season[3] > 0.1 + 0.8 * Math.abs(Math.sin(n.id));
-      this.dyn.get(bare ? 'n_wood_bare' : `n_${n.mat}`).add(v3(n.x, n.y - 0.06, n.z), q, k * (1 + wob * 0.2), k * (1 - wob * 0.2), k);
+      this.dyn.lay(bare ? 'n_wood_bare' : `n_${n.mat}`, v3(n.x, n.y - 0.06, n.z), q, k * (1 + wob * 0.2), k * (1 - wob * 0.2), k);
     }
   }
 

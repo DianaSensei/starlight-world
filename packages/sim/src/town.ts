@@ -68,7 +68,7 @@ for (const [x, z] of [[-83, -76], [-84, -90]]) put('post', 'frost', 4, x, z, 0, 
 
 put('smithy', 'forge', 5, 116, -62, -0.8, 1);
 put('board', 'forge', 5, 108, -67, 0, 0);
-for (const [x, z] of [[99, -50], [101, -64]]) put('post', 'forge', 5, x, z, 0, 6);
+for (const [x, z] of [[110.5, -47], [101, -64]]) put('post', 'forge', 5, x, z, 0, 6);
 
 put('greatlamp', 'sky', SKY.h, SKY.x, SKY.z - 6, 0, 3);
 for (let i = 0; i < 6; i++) {
@@ -120,7 +120,7 @@ put('workbench', 'home', 3, -56.9, 34.1, -2.18, 0);
 put('barrel', 'home', 3, -57.6, 35.9, 0.6, 0);
 for (const [z, c] of [[36.6, 6], [43.4, 3]] as const) put('banner', 'home', 3, -43.4, z, 0.3, c);
 for (const x of [-37, -31, -26]) for (const z of [37.2, 42.8]) put('toro', 'road', rawHeight(x, z) - 0.05, x, z, 0, 0);
-for (const [x, z, c] of [[14.5, -68, 8], [34.5, -70.5, 9], [35.5, -59, 8]] as const) put('blossom', 'hill', 24, x, z, x, c);
+for (const [x, z, c] of [[14.5, -68, 8], [33, -69.6, 9], [35.5, -59, 8]] as const) put('blossom', 'hill', 24, x, z, x, c);
 for (const [x, z] of [[21, -65.2], [27, -65.2]]) put('toro', 'hill', 24, x, z, 0, 0);
 for (const [x, z] of [[129.4, 61.6], [130.1, 61.2], [138.6, 79]]) put('barrel', 'village', 2, x, z, x, 0);
 for (const [x, z, c] of [[118.5, 66, 2], [119, 78.4, 7]] as const) put('banner', 'village', 2, x, z, 0.3, c);
@@ -148,7 +148,7 @@ lay('net', 'village', [[126.6, 86.6, 0.15]]);
 lay('parasol', 'village', [[113.4, 65.6, 0.5, 1], [112.6, 77.4, 2.4, 7], [116.2, 83.4, 1.2, 3], [119.6, 57.4, 3.6, 8]]);
 lay('shells', 'village', [[110.4, 62.6], [110.8, 80.6], [115.2, 86.8], [123.4, 55.6], [135.6, 88.6]]);
 // Fire bowls light the way round the forge, black glass grows out of the rock behind them.
-lay('brazier', 'forge', [[103.5, -46.8], [112, -44.8], [120.2, -53], [104.6, -69.2], [98.6, -57.4]]);
+lay('brazier', 'forge', [[103.5, -45], [112, -44.8], [120.2, -53], [104.6, -69.2], [98.6, -57.4]]);
 lay('obsidian', 'forge', [[105.8, -40.6], [118.4, -42.4], [124.2, -47.6], [123.6, -61.5], [113.6, -73], [100.6, -73.4], [97.4, -41.2]]);
 lay('anvil', 'forge', [[112.6, -64.6, 0.7]]);
 lay('minecart', 'forge', [[121.4, -57.6, 1.35]]);
@@ -169,6 +169,22 @@ for (const [x, z, paint] of [[7.4, 12, 8], [-6.8, 12.4, 9], [14, 4.8, 6], [-14.2
 /** Where the water of the island in the clouds falls into the sea, and which way it leaves the edge. */
 export const FALLS = [-1, 1].map((side) => ({ x: SKY.x + side * (SKY.r + 0.15), y: SKY.h + 0.05, z: SKY.z, side }));
 export const BUILDINGS: readonly Building[] = list;
+/** Boats that lie at their moorings. They are only looked at: whoever wants to sail builds a boat. */
+export interface Moored {
+  kind: 'boat' | 'sampan' | 'thung';
+  x: number;
+  z: number;
+  yaw: number;
+  paint: number;
+}
+/** Half as wide and half as long as each of them is. */
+export const HULLS: Record<Moored['kind'], readonly [number, number]> = { boat: [0.65, 2.2], sampan: [0.76, 3], thung: [0.95, 0.95] };
+const moor = (kind: Moored['kind'], x: number, z: number, yaw: number, paint: number): Moored => ({ kind, x, z, yaw, paint });
+export const MOORED: readonly Moored[] = [
+  moor('sampan', 52.6, 62.2, -0.7, 1), moor('thung', 53.4, 57.9, 0.6, 0), moor('boat', 47.6, 67, 2.2, 2), moor('thung', 50.2, 66.2, 2.1, 0),
+  moor('boat', 97.6, 60.4, -0.5, 7), moor('thung', 99.3, 57.4, 1.2, 0), moor('thung', 96.6, 63.6, 2.9, 0), moor('sampan', 96.2, 80.6, 0.3, 3),
+  moor('boat', 85.4, -62.2, 0.25, 6), moor('thung', 86.6, -58.4, 0.4, 0),
+];
 
 /** Townsfolk who hand out the story orders. */
 export interface Person {

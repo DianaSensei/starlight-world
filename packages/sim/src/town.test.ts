@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { RACES } from './races';
-import { BUILDINGS } from './town';
+import { Terrain } from './terrain';
+import { BUILDINGS, HULLS, MOORED } from './town';
 
 /** The ways vehicles take between the yards, as the story orders need them, and the races on the ground. */
 const LANES: readonly (readonly [string, readonly (readonly [number, number])[]])[] = [
@@ -26,4 +27,19 @@ function toLane(x: number, z: number, lane: readonly (readonly [number, number])
 test.each(LANES)('nothing stands in the way: %s', (_name, lane) => {
   const blocking = BUILDINGS.filter((b) => b.half && toLane(b.x, b.z, lane) < ROOM + Math.min(b.half[0], b.half[2]));
   expect(blocking.map((b) => `${b.kind} at ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`)).toEqual([]);
+});
+
+test('everything in the town stands on the ground: nothing hovers, nothing has sunk in', () => {
+  const t = new Terrain();
+  const off = BUILDINGS.filter((b) => Math.abs(b.y - t.ground(b.x, b.y + 1, b.z)) > 0.25).map((b) => `${b.kind} ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`);
+  expect(off).toEqual([]);
+});
+
+test('boats at their moorings have water under them from bow to stern', () => {
+  const t = new Terrain();
+  const aground = MOORED.filter((m) => {
+    const [w, l] = HULLS[m.kind];
+    return [[0, l], [0, -l], [w, 0], [-w, 0], [0, 0]].some(([a, b]) => t.at(m.x + Math.cos(m.yaw) * a + Math.sin(m.yaw) * b, m.z - Math.sin(m.yaw) * a + Math.cos(m.yaw) * b) > -0.8);
+  });
+  expect(aground.map((m) => `${m.kind} ${m.x}, ${m.z}`)).toEqual([]);
 });
