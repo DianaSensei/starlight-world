@@ -657,7 +657,7 @@ export class App {
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
-      hud.coach(this.coach.say(m, this.bar, this.time), this.coach.signs);
+      hud.coach(this.coach.say(m, this.bar, this.time), this.coach);
       hud.check.frame(playing && !ride ? hands.bench() : null);
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
       hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { ...ride, speed: this.seatSpeed, hook, drop: this.drop } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);

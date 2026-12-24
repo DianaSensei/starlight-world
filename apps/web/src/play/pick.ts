@@ -124,6 +124,8 @@ const CORNERS: readonly Vec[] = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-
 /** Distance on the ground from a part's box to an upright axis. */
 const beside = (dx: number, dz: number): number => Math.hypot(Math.max(0, Math.abs(dx) - ROOM), Math.max(0, Math.abs(dz) - ROOM));
 
+/** Something else that is built is in the way. */
+export const BUMPS = 'Vướng linh kiện khác';
 /** What stands in the way of a new part, so the preview can say it before the rules do. */
 export function taken(m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCon = 0): string | undefined {
   for (const c of m.cons.values()) {
@@ -134,7 +136,7 @@ export function taken(m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCo
       const inv = qConj(body.q);
       const lo = rotate(inv, sub(at, body.p));
       const cell = (v: number): number => Math.floor(v / CELL + 0.5);
-      for (const k of CORNERS) if (c.cells.get(cell(lo.x + k.x), cell(lo.y + k.y), cell(lo.z + k.z))?.g === g) return 'Vướng linh kiện khác';
+      for (const k of CORNERS) if (c.cells.get(cell(lo.x + k.x), cell(lo.y + k.y), cell(lo.z + k.z))?.g === g) return BUMPS;
     }
   }
   for (const b of BUILDINGS) {

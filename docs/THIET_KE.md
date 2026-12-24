@@ -294,7 +294,7 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 ### Mười phút đầu
 
 - Lời dặn ở góc trái đổi theo việc đã làm được: nhìn và đi, tìm bác Mộc, ôm thùng, giao, rồi xây cầu. Mỗi lúc chỉ có một việc. Chưa xong chuyến xe đầu tiên thì lời dặn luôn chỉ tới người đang có việc, còn đề hôm nay và dây thừng để sau.
-- Đơn xây cầu có nhãn vàng ngay tại chỗ: đặt móng ở đây, móng bờ bên kia, kéo gỗ từ đây, kéo tiếp từ đây. Lời dặn nhìn vào thứ đang đứng ở kênh (`crossing` trong `play/coach.ts`), không đếm số khối đã đặt, nên gỡ ra xây lại vẫn đúng.
+- Đơn xây cầu có nhãn vàng ngay tại chỗ: đặt móng ở đây, móng bờ bên kia, kéo gỗ từ đây, kéo tiếp từ đây. Lời dặn nhìn vào thứ đang đứng ở kênh (`crossing` trong `play/coach.ts`), không đếm số khối đã đặt, nên gỡ ra xây lại vẫn đúng. Đứng xa quá tầm tay thì lời dặn bảo lại sát mép kênh trước, nếu không móng thứ hai sẽ rơi cạnh móng thứ nhất. Chưa có cầu thì chưa hiện nhãn đi lấy hàng.
 - Hàng đang chờ ở gần chân cũng có nhãn, ghi tên món. Hàng đã nằm trên xe thì thôi.
 - Nhìn qua mắt của đậu thì món đang ôm nằm thấp xuống, không che đường và chỗ đặt.
 - Ở màn hình đầu, đậu đứng ở phần trống bên cạnh khung chọn, nhìn về phía người chơi và nhảy lên khi đổi màu.
@@ -356,7 +356,8 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Chỉ một phím (Space, chuột trái, hoặc nút to trên điện thoại): lúc rảnh là hô HÒ, 0,65 giây sau cả đội DÔ, bấm đúng lúc đó thì giật mạnh nhất. Không ai hô thì người trong phố hô. Giật mãi thì hết hơi.
   - Hay nhất là hô HÒ ngay lúc bên kia DÔ, để mình DÔ khi chân họ đang yếu.
   - Năm đội, thắng liền thì đội sau mạnh hơn: Bé Na, Chợ Đêm, Làng Chài, Đồi Gió, Đảo Lửa. Đo trong máy tính với người bấm lệch chừng 0,06 giây: canh đúng nhịp thắng 99, 83, 62, 33, 14% số keo; biết chọn lúc hô thì 100, 96, 89, 53, 25%; đứng im hoặc bấm loạn gần như luôn thua.
-  - Quá 60 giây thì bên đang hơn thắng. Ngày hội, mỗi đội bị hạ lần đầu trong buổi mang về 10 đến 50 Xu cho cả phố.
+  - Khăn đỏ qua cờ mốc của bên nào thì bên đó thắng. Cờ đứng ở 2 m trong 20 giây đầu, rồi tiến dần vào giữa, sau 30 giây nữa chỉ còn 0,35 m (`lineAt`). Nhờ vậy keo khó cũng xong trong khoảng 25 đến 50 giây, không phải chờ hết giờ. Đã thử cho chân mỏi nhanh hơn: không ăn thua, hai bên mỏi như nhau.
+  - Ngày hội, mỗi đội bị hạ lần đầu trong buổi mang về 10 đến 50 Xu cho cả phố.
   - Cơm nắm, keo và xà phòng có tác dụng như ở chỗ khác. Mùa đông sân đóng băng: chân bám kém 20% và đã trượt thì trượt lâu, nên chọn đúng lúc càng đáng giá.
   - Mạng chậm không làm lệch nhịp: trang gửi thời điểm đang thấy trên màn hình, luật tính theo đó, tối đa 0,45 giây.
   - Lúc không ai chơi thì sợi thừng nằm sẵn trên vạch vôi, khăn đỏ ở giữa; giờ hội có ba người phố đứng chờ và vẫy. Có người nắm dây thì họ chạy lại đủ đội trong 6 giây. Phân thắng bại thì bên thua ngã sấp chừng hai giây, bên thắng nhảy, người xem reo.
