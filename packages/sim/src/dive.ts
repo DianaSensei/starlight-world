@@ -1,4 +1,5 @@
 import { cargoDef } from './cargo';
+import { stepElder } from './elder';
 import type { Game } from './game';
 import { legs, PUFFS } from './food';
 import { clamp, dist, v3, type Vec } from './math';
@@ -101,7 +102,7 @@ export function stepDive(w: World, p: Player, dt: number): boolean {
   return true;
 }
 
-function breathe(w: World, p: Player, d: Dive, at: Vec, dt: number): void {
+export function breathe(w: World, p: Player, d: Dive, at: Vec, dt: number): void {
   if (at.y > UNDER || p.seat || inSpring(at)) {
     d.air = Math.min(d.lung, d.air + FILL * dt);
     if (d.air > d.lung * 0.5) d.gasp = false;
@@ -119,6 +120,7 @@ function breathe(w: World, p: Player, d: Dive, at: Vec, dt: number): void {
 /** Pearls, and friends who share their air. Runs often enough that nobody swims through a clam unseen. */
 export function stepReef(g: Game, dt: number): void {
   const w = g.world;
+  stepElder(g);
   const lung = BREATH + PEARL_BREATH * g.pearls.size;
   const deep: { p: Player; d: Dive; at: Vec }[] = [];
   for (const p of w.players.values()) {

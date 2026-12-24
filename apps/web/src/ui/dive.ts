@@ -1,8 +1,9 @@
 import type { Mirror } from '@starlight/net';
-import { BREATH } from '@starlight/sim';
+import { BREATH, elderAt, type Vec } from '@starlight/sim';
 import { el, fill, kbd, show } from './dom';
 
 const KEY = 'phodau.dives';
+const RODE = 'phodau.rides';
 /** Lines about the keys go away after this many dives. */
 const ENOUGH = 3;
 /** This deep there is something to dive for, metres. */
@@ -17,22 +18,31 @@ export class Breath {
   private readonly row = el('div.air', ...this.dots);
   private dives = Number(localStorage.getItem(KEY)) || 0;
   private was = false;
+  private rides = Number(localStorage.getItem(RODE)) || 0;
+  private rode = false;
   private said = '';
 
   constructor() {
     this.root.append(this.line, this.row);
   }
+  /** The old turtle swims at the surface close by. */
+  private near(m: Mirror, at: Vec): boolean {
+    const { p } = elderAt(m.shown);
+    return p.y > -0.4 && Math.hypot(p.x - at.x, p.z - at.z) < 7;
+  }
   /** `bed`: height of the ground below. */
   frame(m: Mirror, bed: number, playing: boolean, touch: boolean): void {
     const p = m.players.get(m.you);
     const { air, lung } = m.me;
-    const under = !!p?.dive;
+    const under = !!p && (p.dive || p.rides);
+    if (p?.rides && !this.rode) localStorage.setItem(RODE, String(++this.rides));
+    this.rode = !!p?.rides;
     if (under && !this.was) localStorage.setItem(KEY, String(++this.dives));
     this.was = under;
     const share = air / lung;
     const low = under && share < 0.3;
     const teach = this.dives < ENOUGH || (under && this.dives === ENOUGH);
-    const say = !p?.swim || p.seated ? '' : low ? 'up' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
+    const say = p?.rides ? (low ? 'up' : this.rides <= ENOUGH ? 'ride' : '') : !p?.swim || p.seated ? '' : this.rides < ENOUGH && !p.dive && this.near(m, p.track.p) ? 'board' : low ? 'up' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
     show(this.root, playing && (under || share < 0.98 || !!say));
     if (this.root.hidden) return;
     show(this.row, under || share < 0.98);
@@ -45,6 +55,8 @@ export class Breath {
     const up = touch ? 'nút Ngoi' : kbd('Space');
     if (say === 'up') fill(this.line, 'Sắp hết hơi. Giữ ', up, touch ? '.' : ' để ngoi lên.');
     else if (say === 'under') fill(this.line, 'Nhìn đâu bơi tới đó. Giữ ', up, ' để ngoi lên.');
+    else if (say === 'ride') fill(this.line, 'Đang bám mai Cụ Rùa. Đi hướng nào cũng buông ra được.');
+    else if (say === 'board') fill(this.line, 'Bơi sát vào Cụ Rùa là leo được lên mai.');
     else if (say === 'down') fill(this.line, 'Giữ ', touch ? 'nút Lặn' : kbd('C'), ' để lặn xuống.');
   }
 }

@@ -7,6 +7,7 @@ import { layGround } from './ground';
 import { below, belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
+import { Elder, shove } from './elder';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
@@ -81,6 +82,7 @@ export class World {
   /** A floor that was only held gave way under these beans, and fell or came to lie on something. */
   onLoose: (who: readonly number[], fell: boolean) => void = () => {};
   private radioOn = new Set<number>();
+  readonly elder: Elder;
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
   /** Set by towns in sandbox mode. */
@@ -100,6 +102,7 @@ export class World {
     this.queue = new R.EventQueue(true);
     this.nodes = resourceNodes(this.terrain);
     this.soil = layGround(this);
+    this.elder = new Elder(R, this.phys, this.time);
     this.env = {
       R,
       world: this.phys,
@@ -655,6 +658,7 @@ export class World {
     for (const m of [...this.machines.values()]) m.step(DT);
     this.now.clear();
     this.atop.clear();
+    this.elder.step(this.time);
     for (const p of this.players.values()) {
       stepBody(this, p, DT);
       stepPlayer(this, p, DT);
@@ -665,6 +669,7 @@ export class World {
     this.phys.step(this.queue);
     this.contacts();
     if (this.tick % 6 === 0) clamps(this);
+    if (this.tick % 6 === 2) shove(this, DT * 6);
     drills(this, DT);
     if (this.tick % 12 === 0) stepBreaks(this);
     if (this.tick % 6 === 3) stepHolds(this);

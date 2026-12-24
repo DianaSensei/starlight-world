@@ -38,6 +38,7 @@ export * from './flames';
 export * from './races';
 export * from './crags';
 export * from './dive';
+export * from './elder';
 export * from './wreck';
 export * from './critters';
 export * from './snowball';
