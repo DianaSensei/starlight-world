@@ -17,7 +17,7 @@ void main(){float d=dot(q,q);if(d>=1.)discard;vec4 n=texture(surfA,vec3(q*.21+ve
 float h=(1.-d)*1.25+(n.r-.5)*1.7+(n2.g-.5)*.7-.28;float a=smoothstep(.0,.75,h)*smoothstep(1.,.55,d)*k.a;if(a<.004)discard;a*=airSoft(w,min(1.2,big*.45));
 float z=sqrt(max(0.,1.-d));vec3 nr=normalize(right*(q.x+(n.g-.5)*.9)+up*(q.y+(n.b-.5)*.9)+normalize(eye-w)*z);
 float s=dot(nr,airDir.xyz)*.5+.5;vec3 sky=airMid.rgb*.75+airTop.rgb*.5+vec3(.02);// Colours above one stand for white cloud, which lets the sun through where smoke would hold it back, and far above one for powder that is white against any sky.
-float thin=clamp((k.r-1.)*4.,0.,1.);vec3 c=min(k.rgb,vec3(1.))*mix(1.,.7,thin)*(1.+2.*max(0.,k.r-1.3))*(sky*(.55+.45*nr.y+.3*thin)+airSun.rgb*(s*s*mix(1.25,.28,airSun.w)+thin*mix(.34,.1,airSun.w)));
+float thin=clamp((k.r-1.)*4.,0.,1.);vec3 c=min(k.rgb,vec3(1.))*mix(1.,.7,thin)*(1.+2.*max(0.,k.r-1.3))*(sky*(.55+.45*nr.y+.3*thin)*(1.-.35*airMood.x)+airSun.rgb*(s*s*mix(1.25,.28,airSun.w)+thin*mix(.34,.1,airSun.w))*(1.-.85*airMood.x));
 vec4 hz=airHaze(w,eye);gl_FragColor=vec4(mix(c,hz.rgb,hz.a),a);}`;
 
 /** Soft clouds of smoke and steam that always face the eye and catch the light of sun and sky. */
