@@ -36,6 +36,9 @@ function leaves(nodes: readonly ResourceNode[], from: Vec, dir: Vec, max: number
 const TIGHT = 1.8;
 const SHUT = 0.9;
 
+/** The lens moves in behind a cloth that is being tied so fast, m/s. */
+const GOES_IN = 15;
+
 /** Camera behind the shoulder: the reticle is where hands and tools point. */
 export class Eye {
   yaw = 2.6;
@@ -48,6 +51,8 @@ export class Eye {
   near = 0;
   /** The bean is under water, and the lens goes there with it. */
   diving = false;
+  /** A cloth is over the eyes of the bean: the lens goes behind it, too, and stays there. */
+  blind = false;
   shake = 0;
   /** A short pull closer, as a nod to something well done. */
   nod = 0;
@@ -79,6 +84,7 @@ export class Eye {
     this.pitch = clamp(this.pitch - dy * k, -1.45, 1.4);
   }
   wheel(d: number): void {
+    if (this.blind) return;
     this.zoom = clamp(this.zoom + d, 0, 16);
     if (this.zoom < 1.2 && d < 0) this.zoom = 0;
     else if (this.zoom < 1.2 && d > 0) this.zoom = 1.8;
@@ -127,7 +133,7 @@ export class Eye {
     this.focus.y += (want.y - this.focus.y) * Math.min(1, dt * (Math.abs(want.y - this.focus.y) > 0.8 ? 30 : 14));
     this.dir = v3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = norm(cross(this.dir, v3(0, 1, 0)));
-    const goal = this.zoom <= 0 ? 0 : this.zoom + extra;
+    const goal = this.blind || this.zoom <= 0 ? 0 : this.zoom + extra;
     // Over the head while building, so floors run straight ahead of the feet; over the shoulder otherwise.
     const side = goal > 0 && !carrier && !this.self ? (building ? 0.12 : clamp(goal * 0.13, 0.25, 0.55)) : 0;
     this.side += (side * this.hand - this.side) * Math.min(1, dt * 8);
@@ -157,7 +163,7 @@ export class Eye {
       else this.hand = usual > (this.hand < 0 ? Math.max(TIGHT, other - 0.5) : other - 0.8) ? 1 : -1;
     }
     this.dist += (free - this.dist) * Math.min(1, dt * (free < this.dist ? 25 : 6));
-    if (goal <= 0) this.dist = 0;
+    if (goal <= 0) this.dist = this.blind ? Math.max(0, this.dist - dt * GOES_IN) : 0;
     const p = addScaled(pivot, back, this.dist);
     const floor = terrain.ground(p.x, p.y + 1, p.z) + 0.25;
     if (p.y < floor) p.y = floor;

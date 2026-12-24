@@ -127,6 +127,41 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .gauge .menu-keys { position: static; transform: none; }
 .driving .bar, .driving > .menu-keys, .pulling .bar, .pulling > .menu-keys { display: none; }
 
+/* Under the cloth there is nothing but words from all round, the sticks and the time. */
+.hud.blind > :not(.blindbox, .says, .finds, .chat) { visibility: hidden; }
+.blindbox { position: absolute; inset: 0; }
+.words { position: absolute; left: 50%; top: 53%; }
+.words .word { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 1px; white-space: nowrap; }
+.word > b { font-size: 34px; line-height: 1; text-shadow: 0 2px 6px rgb(10 11 32 / .8); }
+.word.friend > b { font-size: 42px; }
+.word > span { font-size: 12.5px; font-weight: 700; line-height: 1.35; padding: 0 9px; border-radius: 999px; color: var(--deep); text-shadow: none; }
+.word > i { position: absolute; left: 50%; top: 50%; width: 24px; height: 16px; margin: -8px -12px; background: #fff; opacity: .85; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); }
+.shout { position: absolute; left: 0; right: 0; top: 48%; text-align: center; font-size: 38px; text-shadow: 0 2px 8px rgb(10 11 32 / .8); }
+/* At the top: down by the nose the cloth lets a little of the ground through. */
+.blindbox .state { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: grid; justify-items: center; gap: 7px; }
+.hud.blind .says { top: 112px; }
+.blindbox p, .callbar p { max-width: 60ch; background: var(--glass); border-radius: 16px; padding: 5px 16px 6px; font-size: 14px; font-weight: 600; text-align: center; text-wrap: balance; }
+.blindbox p:empty { display: none; }
+.blindbox .row { display: flex; align-items: center; gap: 14px; background: var(--glass); border-radius: 999px; padding: 8px 20px; font-size: 14.5px; font-weight: 600; }
+.blindbox .sticks { display: flex; gap: 9px; padding: 0 3px; }
+.sticks i { width: 8px; height: 27px; border-radius: 4px; background: linear-gradient(90deg, #e8c277, #b98a43); rotate: 18deg; box-shadow: 0 0 0 1.5px rgb(10 11 32 / .5); transition: opacity .3s, translate .3s; }
+.sticks i.gone { opacity: .2; translate: 0 5px; }
+.blindbox .meter { width: 150px; }
+.blindbox .num { min-width: 22px; text-align: right; }
+.blindbox.late .meter i { background: var(--red); }
+.blindbox.late .num { color: #ffb3b5; }
+.blindbox .key { display: flex; gap: 6px; align-items: center; }
+/* Words for a friend stand where the tools are. */
+.calling .bar, .calling > .menu-keys { display: none; }
+.callbar { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; }
+.callbar .row { display: flex; gap: 6px; padding: 6px; border-radius: 18px; background: var(--glass); }
+#ui .callbar button { pointer-events: none; display: grid; justify-items: center; gap: 3px; min-width: 72px; padding: 6px 10px 5px; font-size: 16px; font-weight: 700; transition: background .12s, scale .12s; }
+.callbar kbd { min-width: 20px; padding: 0 5px; font-size: 11.5px; line-height: 17px; border-radius: 5px; }
+#ui .callbar .hit { background: #a85a14; }
+#ui .callbar .said { background: var(--lamp); color: var(--deep); scale: 1.08; }
+.tag.say { z-index: 1; }
+.tag.say > span { background: #fff; color: var(--deep); text-shadow: none; font-weight: 800; font-size: 17px; padding: 1px 12px; box-shadow: 0 2px 8px rgb(10 11 32 / .35); }
+
 .tugbox { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(540px, 60vw); display: grid; grid-template: 'p p p' 'l . r' 'rail rail rail' 'word beat wind' / 1fr 200px 1fr; align-items: center; gap: 7px 0; background: var(--glass); border-radius: 24px; padding: 9px 20px 12px; animation: rise .25s ease-out; }
 .tugbox p { grid-area: p; font-size: 13.5px; font-weight: 600; color: #ffe2a0; text-align: center; text-wrap: balance; }
 .tugbox p:empty { display: none; }
@@ -539,6 +574,21 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .tugbox .ring::after { left: 58px; }
 .touch .tugbox .wind span { display: none; }
 .touch .tugbox .wind .meter { width: 100%; height: 5px; }
+.touch .blindbox .state { top: 8px; gap: 4px; }
+.touch.hud.blind .says { top: 78px; }
+#ui:has(.hud.blind) .menu-pads button:not(:last-child) { display: none; }
+.touch .blindbox p, .touch .callbar p { font-size: 12px; max-width: 46vw; padding: 3px 12px 4px; }
+.touch .blindbox .row { padding: 6px 14px; gap: 10px; font-size: 13px; }
+.touch .blindbox .key { display: none; }
+.touch .blindbox .meter { width: 110px; }
+.touch .word > b { font-size: 25px; }
+.touch .word.friend > b { font-size: 31px; }
+.touch .shout { font-size: 28px; }
+/* Thumbs need room: the words lie beside each other above the way the bean walks. */
+.touch .callbar { z-index: 2; bottom: max(6px, env(safe-area-inset-bottom)); gap: 5px; }
+.touch .callbar .row { padding: 5px; gap: 5px; }
+#ui.touch .callbar button { pointer-events: auto; touch-action: none; min-width: 58px; min-height: 46px; padding: 4px 8px; font-size: 14.5px; align-content: center; }
+.touch .callbar kbd { display: none; }
 .touch .breath p { font-size: 12.5px; padding: 3px 12px 4px; }
 .touch .plans { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 9px; }
 .touch .plan .shot { aspect-ratio: 288 / 118; }

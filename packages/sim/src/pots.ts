@@ -267,18 +267,24 @@ export function callOut(g: Game, pl: Player, word: number): void {
   if (!s?.cloths.length || clothOf(s, pl.id) || word < 0 || word >= WORDS.length) return;
   if (w.time < (lastCall.get(pl) ?? -9) + BREATHER) return;
   const at = { ...pl.body.translation() };
-  // To the one it looks at, if there are two.
-  const to = s.cloths.map((c) => ({ c, p: w.players.get(c.who)?.body.translation() })).filter((x) => x.p && dist(x.p, at) < CALLS).sort((x, y) => aim(pl, at, y.p!) - aim(pl, at, x.p!))[0];
+  const to = meantFor(s.cloths, at, pl.input.yaw, (id) => w.players.get(id)?.body.translation());
   if (!to) return;
   lastCall.set(pl, w.time);
-  to.c.told = { w: word, who: pl.id, at: w.time };
-  w.emit({ t: 'call', who: pl.id, w: word, at: v3(at.x, at.y + 0.4, at.z), to: to.c.who });
+  to.told = { w: word, who: pl.id, at: w.time };
+  w.emit({ t: 'call', who: pl.id, w: word, at: v3(at.x, at.y + 0.4, at.z), to: to.who });
 }
 const lastCall = new WeakMap<Player, number>();
-const aim = (pl: Player, at: Vec, to: Vec): number => {
-  const { f } = seen(at, pl.input.yaw, to);
-  return f / Math.max(0.1, Math.hypot(to.x - at.x, to.z - at.z));
-};
+/** Whom a word called from `at` is for: somebody with a cloth in earshot, and of two the one that is looked at. */
+export function meantFor<T extends Cloth>(cloths: readonly T[], at: Vec, yaw: number, where: (id: number) => Vec | undefined): T | undefined {
+  let [best, most] = [undefined as T | undefined, -9];
+  for (const c of cloths) {
+    const p = where(c.who);
+    if (!p || dist(p, at) > CALLS) continue;
+    const k = seen(at, yaw, p).f / Math.max(0.1, Math.hypot(p.x - at.x, p.z - at.z));
+    if (k > most) [best, most] = [c, k];
+  }
+  return best;
+}
 
 /** Rattles a pot, so that one hears what is in it. Not for one who wears the cloth: it needs the stick for that. */
 export function rattle(g: Game, pl: Player, i: number): void {

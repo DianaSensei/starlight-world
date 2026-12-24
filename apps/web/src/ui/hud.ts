@@ -1,10 +1,11 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { airTemp, FINDS, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
+import { airTemp, FINDS, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { loadUsed, saveUsed } from '../play/store';
 import { FOLK } from '../view/residents';
+import { BlindBox, CallBar, Calls } from './blind';
 import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge, type Drive } from './gauge';
@@ -50,6 +51,9 @@ export class Hud {
   readonly breath = new Breath();
   private readonly race = new RaceBox();
   private readonly tug = new TugBox();
+  private readonly blind = new BlindBox();
+  readonly calling = new CallBar();
+  private readonly calls = new Calls();
   private readonly orders = el('div.orders');
   private readonly coachBox = el('div.coach', { hidden: true });
   private readonly body = el('div.row.body');
@@ -111,7 +115,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.calling.root, this.blind.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -142,6 +146,9 @@ export class Hud {
   frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: Drive | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
     const pulls = this.tug.frame(m, cam, playing, performance.now() / 1000);
+    this.root.classList.toggle('blind', this.blind.frame(m, cam, playing, dt));
+    const look = cam.getDirection(Vector3.Backward());
+    this.root.classList.toggle('calling', this.calling.frame(m, Math.atan2(look.x, look.z), playing && !seat && !pulls && !this.talking, dt));
     show(this.reticle, playing && !seat && !pulls && !this.talking);
     this.reticle.classList.toggle('hot', hot);
     this.root.classList.toggle('pulling', pulls);
@@ -339,7 +346,7 @@ export class Hud {
       const close = !bad && ((d.min !== undefined && i.temp < d.min + 8) || (d.max !== undefined && d.max < 50 && i.temp > d.max - 4));
       list.push({ cls: bad || close ? 'warn' : '', text: i.broken ? 'Hỏng' : `${i.temp.toFixed(0)} °C`, p: { x: i.track.p.x, y: i.track.p.y + 0.42, z: i.track.p.z } });
     }
-    list.push(...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.signs);
+    list.push(...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.calls.tags(m, dt), ...this.signs);
     for (const x of this.pays) if (Math.hypot(x.p.x - me.x, x.p.z - me.z) < 40) list.push({ cls: 'pay', text: `+${x.xu} Xu`, p: { x: x.p.x, y: x.p.y + 0.95 + x.t * 0.45, z: x.p.z } });
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;
@@ -452,6 +459,13 @@ export class Hud {
     this.find = this.waiting.shift()!;
     this.findT = this.waiting.length > 1 ? 6 : 9;
     this.finds.append(this.find);
+  }
+  /** Somebody calls the way to one with a cloth over the eyes, or the stick comes down. */
+  atPots(e: Extract<WorldEvent, { t: 'call' | 'whack' }>, m: Mirror): void {
+    if (e.t === 'whack') return void (e.who === m.you && this.blind.swung(e));
+    this.calls.add(e);
+    this.blind.hear(e, m);
+    if (e.who === m.you) this.calling.called(e.w);
   }
   chat(who: string, msg: string): void {
     const l = el('div', el('b', `${who}: `), msg);
