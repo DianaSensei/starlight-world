@@ -34,6 +34,8 @@ const BREEZE = 0.4;
 /** It sends a signal this long after a stroke, s, and strokes closer together than this are one. */
 const RINGS = 0.5;
 const APART = 0.12;
+/** A bell that somebody rang swings on for a while: what it still sounds then is not the work of a breeze, s. */
+const CREDIT = 6;
 /** Push of a thing that hits it from which it rings, and the one that makes it as loud as it gets, N s. */
 const TAP = 8;
 const KNOCK = 80;
@@ -75,6 +77,8 @@ interface Swing {
   /** The clapper touches the wall. */
   leans: boolean;
   awake: boolean;
+  /** Something other than wind set it going, and has for so long still the credit for its strokes, s. */
+  credit: number;
 }
 /** What a bell needs of the machine it hangs in. */
 interface Hull {
@@ -98,13 +102,13 @@ export class Bells {
   }
   private of(p: Part): Swing {
     let s = this.set.get(p.id);
-    if (!s) this.set.set(p.id, (s = { a: 0, va: 0, c: 0, vc: 0, how: 'bump', pull: 0, v: v3(), rang: -9, still: 0, hand: false, wired: false, leans: false, awake: false }));
+    if (!s) this.set.set(p.id, (s = { a: 0, va: 0, c: 0, vc: 0, how: 'bump', pull: 0, v: v3(), rang: -9, still: 0, hand: false, wired: false, leans: false, awake: false, credit: 0 }));
     return s;
   }
   /** Swings the clapper against the wall, once. `way`: to which side. */
   toll(p: Part, how: Cause, k = 1, way = 1, by?: number): void {
     const s = this.of(p);
-    Object.assign(s, { how, by, far: undefined, hand: true, leans: false, awake: true });
+    Object.assign(s, { how, by, far: undefined, hand: true, leans: false, awake: true, credit: CREDIT });
     s.vc = s.va + way * SWUNG * clamp(k, 0.2, 1);
     s.va += way * 0.5 * k;
   }
@@ -116,14 +120,14 @@ export class Bells {
     // An arm on the axle, on whichever side the rope comes from, lets a pull from below turn it as well.
     const way = Math.sign(Math.abs(aside) > 0.15 * below ? aside : s.a) || 1;
     const turn = way * (below * ARM + Math.abs(aside) * RIM) * bellSize(p.cfg);
-    if (Math.abs(turn) > 0.02 * kgOf(p)) Object.assign(s, { pull: s.pull + turn, how: 'rope', by, far, awake: true });
+    if (Math.abs(turn) > 0.02 * kgOf(p)) Object.assign(s, { pull: s.pull + turn, how: 'rope', by, far, awake: true, credit: CREDIT });
   }
   /** Something hits it, N s, on the way to `way`. */
   knock(h: Hull, p: Part, j: number, way: number, time: number, by?: number, far?: number): void {
     const s = this.of(p);
     if (j < TAP || time - s.rang < APART * 2) return;
     const size = bellSize(p.cfg);
-    Object.assign(s, { how: 'hit', by, far, awake: true });
+    Object.assign(s, { how: 'hit', by, far, awake: true, credit: CREDIT });
     s.va = clamp(s.va + (way * j * RIM * size) / turns(p), -5, 5);
     this.ring(h, p, s, clamp(j / KNOCK, 0.2, 1), time);
   }
@@ -131,7 +135,7 @@ export class Bells {
   hum(h: Hull, p: Part, k: number, time: number): boolean {
     const s = this.of(p);
     if (time - s.rang < RINGS) return false;
-    Object.assign(s, { how: 'hum', by: undefined, far: undefined, awake: true });
+    Object.assign(s, { how: 'hum', by: undefined, far: undefined, awake: true, credit: CREDIT });
     this.ring(h, p, s, k, time);
     return true;
   }
@@ -178,6 +182,7 @@ export class Bells {
       }
       dangle(s, drop, blown, size, time, p.id, dt);
       s.pull = 0;
+      s.credit -= dt;
       const off = s.c - s.a;
       if (Math.abs(off) > GAP) {
         const way = Math.sign(off);
@@ -185,7 +190,7 @@ export class Bells {
         if (hard > 0) {
           // One that leans on the wall already does not strike it.
           if (hard > FAINT && !s.leans && time - s.rang > APART) {
-            if (!s.hand && blown && Math.abs(s.a) < GAP / 2) Object.assign(s, { how: 'wind', by: undefined, far: undefined });
+            if (s.credit <= 0 && blown && Math.abs(s.a) < GAP / 2) Object.assign(s, { how: 'wind', by: undefined, far: undefined });
             this.ring(h, p, s, Math.min(1, hard / LOUD), time);
           }
           s.vc = s.va - way * hard * (s.hand || hard < 1.5 ? 0 : SPRINGY);

@@ -12,7 +12,9 @@ import { kgOf, type PartKind } from './parts';
 import { idleInput, type Player } from './players';
 import { buildPreset } from './presets';
 import { holdRope, type Rope } from './rope';
+import { DAY_SECONDS, wind } from './terrain';
 import { drive } from './testkit';
+import { climateAt } from './weather';
 
 beforeAll(() => RAPIER.init());
 
@@ -210,6 +212,30 @@ describe('the storm bell', () => {
     expect(lookout(g).parts).toHaveLength(all);
     for (let i = 0; i < 120; i++) g.tick();
     expect(lookout(g).parts).toHaveLength(all);
+  });
+
+  it('is not taken for a warning when somebody has rung it in a breeze', async () => {
+    const b = await Bot.at('bell');
+    const { g } = b;
+    const w = g.world;
+    w.wish = { season: 1, kind: 'clear' };
+    w.itemBody(b.items()[0])!.setTranslation(v3(-46.5, 8.4, 30.25), true);
+    b.run(4, () => g.done.includes('bell'));
+    b.go(-46.1, 8.7, 31.2);
+    const breeze = (t: number): number => wind(-46.75, 9.75, 30.25, t, climateAt(t, w.wish)).speed;
+    // The liveliest moments of a clear day.
+    const best = Array.from({ length: DAY_SECONDS / 20 }, (_, i) => DAY_SECONDS * 2 + i * 20).sort((x, y) => breeze(y) - breeze(x)).slice(0, 4);
+    for (const t of best) {
+      w.time = t - 3;
+      const c = lookout(g);
+      const heard = [1.2, 1.2, 1.2, 9].flatMap((secs) => {
+        g.command(1, { c: 'use', con: c.id, part: hung(g)[0].id });
+        return listen(g, secs);
+      });
+      expect(heard.filter((e) => e.how === 'hand').length).toBe(4);
+      expect(heard.filter((e) => e.how === 'wind')).toEqual([]);
+    }
+    expect(g.found).not.toContain('alarm');
   });
 
   it('keeps quiet in fair weather, and tells the town once when a storm comes', async () => {
