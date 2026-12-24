@@ -164,7 +164,7 @@ describe('a candle', () => {
 
 describe('by the sea', () => {
   test('the lights of the children go out over the open sea in both walks of an evening', () => {
-    for (const h of [17.9, 20.35]) for (const day of [2, 3, 5, 6]) for (let i = 1; i < WALKERS; i++) {
+    for (const h of [17.9, 20.45]) for (const day of [2, 3, 5, 6]) for (let i = 1; i < WALKERS; i++) {
       const from = at(h, day) + letsGo(i);
       const k = walkerAt(marchOf(from, AUTUMN)!, i);
       const f = { ...fairAt(fairOn(k.x, k.z).a, -SETS) };

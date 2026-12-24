@@ -362,7 +362,7 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Lúc không ai chơi thì sợi thừng nằm sẵn trên vạch vôi, khăn đỏ ở giữa; giờ hội có ba người phố đứng chờ và vẫy. Có người nắm dây thì họ chạy lại đủ đội trong 6 giây. Phân thắng bại thì bên thua ngã sấp chừng hai giây, bên thắng nhảy, người xem reo.
   - Tiếng HÒ DÔ của hai đội (`play/heaving.ts`, `play/shout.ts`) tính từ nhịp trong luật chứ không từ tin nhắn trên mạng, nên nghe đúng lúc vạch khép lại. Khán giả đứng sau dây không giành phím E của sợi dây.
   - Ba khám phá: thắng một keo, hai bạn cùng đội giật đúng một tiếng DÔ rồi thắng keo ấy, hạ cả năm đội liền nhau.
-- **Rước đèn** (`march.ts`): tối mùa thu, lúc 17 giờ 54 và 20 giờ 21, chín đứa trẻ xếp hàng từ sân hội đi vào chợ, vòng quanh cây đa rồi ra mép biển, chừng 80 giây. Đứa đi đầu đánh trống con. Chỗ của từng đứa suy ra từ đồng hồ nên không phải gửi. Tối đó có mưa thì nghỉ.
+- **Rước đèn** (`march.ts`): tối mùa thu, lúc 17 giờ 54 và 20 giờ 27, chín đứa trẻ xếp hàng từ sân hội đi vào chợ, vòng quanh cây đa rồi vòng ngoài sân hội ra mép biển, chừng 85 giây. Đứa đi đầu đánh trống con. Chỗ của từng đứa suy ra từ đồng hồ nên không phải gửi. Tối đó có mưa thì nghỉ.
   - Đi sát hàng thì được đưa một cây đèn: ông sao, cá chép hoặc thỏ. Ai chưa rước lần nào thì thấy biển chỉ đường tới hàng, dù vào phố muộn.
   - Nến sợ không khí thổi qua nó, dù là gió thổi hay do mình chạy. Đi bộ thì cháy tốt, trừ khi đi mãi thẳng ngược gió; chạy thì một đến ba giây là tắt, trừ khi gió thổi từ sau lưng. Có người đứng phía đầu gió thì chỉ còn 35 phần trăm gió.
   - Nến tắt thì đứng sát một cây đèn đang cháy, của trẻ con hay của bạn, là bén lại.
