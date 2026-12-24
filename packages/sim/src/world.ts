@@ -14,6 +14,7 @@ import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
 import { stepHaul } from './haul';
 import { dropRope, loosen, stepRopes, type Rope } from './rope';
+import { struck } from './tolls';
 import { upkeep } from './upkeep';
 import { spawnPlayer, stepPlayer, type Player } from './players';
 import { counts, follow, heldPose, measure, newWorn, rests, stepBreaks, stepHolds } from './strain';
@@ -197,7 +198,10 @@ export class World {
     }
     this.constructs.set(c.id, c);
     const m = new Machine(this.env, c);
-    if (old) m.flight = old.flight;
+    if (old) {
+      m.flight = old.flight;
+      m.bells.like(old.bells);
+    }
     this.machines.set(c.id, m);
     for (const h of m.partOf.keys()) this.owner.set(h, c.id);
     if (c.live && vel)
@@ -342,7 +346,8 @@ export class World {
 
   private onMachineEvent(e: MachineEvent): void {
     this.emit(e);
-    this.dirty.add(e.c);
+    // What is spent looks spent.
+    if (e.t === 'firework' || e.t === 'rocket') this.dirty.add(e.c);
     if (e.t === 'firework') for (const [id, m] of [...this.machines]) for (const p of m.con.parts) if (p.kind === 'hydro' && !p.used && dist(add(m.posOf(p), v3(0, 2.4, 0)), addScaled(e.at, e.dir, 3)) < 3.4) this.popHydro(id, p);
   }
 
@@ -708,6 +713,7 @@ export class World {
       const p = this.partAt(h);
       if (p) {
         const m = this.machines.get(this.owner.get(h)!)!;
+        if (p.kind === 'bell') struck(this, m, p, (f - (this.press.get(h) ?? 0)) * DT, pairs.find(([a, b]) => a === h || b === h)?.find((x) => x !== h));
         // Heavy machines crumple over a longer time, so the speed that breaks a part does not fall with weight.
         if (f > crushForce(p) * Math.max(1, m.totalMass / 120) && m.con.live) {
           const c = this.owner.get(h)!;

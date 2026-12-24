@@ -7,7 +7,7 @@ import { fallAt } from './weather';
 import type { World } from './world';
 
 /** Metal that lightning likes; it takes the highest piece it finds. */
-const METAL: ReadonlySet<PartKind> = new Set(['iron', 'turbine', 'fan', 'piston', 'hinge', 'rotor', 'clamp', 'radio', 'horn', 'drill', 'solar', 'pulley', 'winch']);
+const METAL: ReadonlySet<PartKind> = new Set(['iron', 'turbine', 'fan', 'piston', 'hinge', 'rotor', 'clamp', 'radio', 'horn', 'drill', 'solar', 'pulley', 'winch', 'bell']);
 /** How far off a strike is drawn to metal, and how high that has to stand above the ground, metres. */
 const DRAW = 50;
 const HIGH = 4;

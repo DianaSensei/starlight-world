@@ -20,7 +20,7 @@ export const PARKED = 0.5;
 type Place = Extract<Command, { c: 'place' }>;
 
 /** Aligned constructs that own a cell of the world grid. */
-function gridOwner(g: Game, x: number, y: number, z: number): { c: Construct; p: Part } | undefined {
+export function gridOwner(g: Game, x: number, y: number, z: number): { c: Construct; p: Part } | undefined {
   const at = gridCentre(x, y, z);
   for (const c of g.world.constructs.values()) {
     if (!isAligned(c) || (c.live && !hasFoundation(c))) continue;
@@ -38,7 +38,7 @@ function gridOwner(g: Game, x: number, y: number, z: number): { c: Construct; p:
 }
 
 /** Something solid already fills this spot. */
-function blocked(g: Game, at: Vec, rot: Pose['q'], skip: number): string | undefined {
+export function blocked(g: Game, at: Vec, rot: Pose['q'], skip: number): string | undefined {
   const w = g.world;
   const { R, phys } = w;
   const hit = phys.intersectionWithShape(at, rot, new R.Cuboid(0.2, 0.2, 0.2), undefined, GROUPS.look >>> 0, undefined, undefined, (c) => {

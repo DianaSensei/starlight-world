@@ -1,4 +1,5 @@
 import type { MatId } from './materials';
+import type { Vec } from './math';
 
 /** Corners of a cage around the origin: a small square foot on each of the six sides, and the twelve crossings of its hoops. */
 export function cage(r: number): Float32Array {
@@ -99,6 +100,8 @@ export interface Cargo {
   face?: boolean;
   /** Player carrying it. */
   held?: number;
+  /** Who threw it, from where, and when. */
+  flung?: { by: number; at: Vec; t: number };
   /** Clamp or icebox holding it. */
   fixed?: { c: number; p: number; box: boolean };
 }

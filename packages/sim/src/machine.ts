@@ -1,13 +1,14 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { floatHull, trim } from './afloat';
 import type { Jet } from './air';
+import { Bells, type Toll } from './bell';
 import { COATS } from './coat';
 import { FlightComputer } from './flight';
 import { cellKey, CELL, DIRS, opposite, type Dir } from './grid';
 import { add, addScaled, clamp, cross, dot, len, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
 import { CellMap, hasFoundation, jointChild, localCentre, localRot, wheelMount, type Construct, type Part, type Pose } from './construct';
 import { Rigging } from './sail';
-import { isJoint, isWheel, partDef, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
+import { isJoint, isWheel, kgOf, partDef, volOf, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
 import { slabs } from './slab';
 import { reeling } from './tackle';
 import { SLOW_CLOCK, wind } from './terrain';
@@ -63,6 +64,7 @@ export interface MachineEnv {
   boxTemp(constructId: number, partId: number): number | undefined;
 }
 export type MachineEvent =
+  | Toll
   | { t: 'horn'; c: number; p: number; note: number; at: Vec }
   | { t: 'firework'; c: number; p: number; paint: number; at: Vec; dir: Vec }
   | { t: 'rocket'; c: number; p: number; at: Vec };
@@ -122,6 +124,7 @@ export class Machine {
   /** Parts that stir the air around them. */
   readonly vents: Part[] = [];
   private readonly rigging = new Rigging();
+  readonly bells = new Bells();
   /** Until then its brakes are off, because somebody tows it. */
   towed = 0;
   private readonly boxes: { part: Part; vol: number }[] = [];
@@ -150,7 +153,7 @@ export class Machine {
     }
     const wheels = con.parts.filter((p) => isWheel(p.kind));
     if (wheels.length && wheels.length < con.parts.length && !this.anchored) {
-      const kg = (l: readonly Part[]): number => l.reduce((n, p) => n + partDef(p.kind).kg, 0);
+      const kg = (l: readonly Part[]): number => l.reduce((n, p) => n + kgOf(p), 0);
       const [all, own] = [kg(con.parts), kg(wheels)];
       this.wheelKg = Math.max(own / wheels.length, all / (8 + wheels.length));
       this.lighter = (all - this.wheelKg * wheels.length) / (all - own);
@@ -168,7 +171,7 @@ export class Machine {
         const h = world.createCollider(c, body).handle;
         this.partOf.set(h, p);
         this.handleOf.set(p, h);
-        m += partDef(p.kind).kg;
+        m += kgOf(p);
       }
       this.bodies.set(g, body);
       this.cover(g, parts);
@@ -186,8 +189,9 @@ export class Machine {
       if (p.kind === 'fan' || p.kind === 'prop' || p.kind === 'rocket') this.thrusters.push(p);
       if (p.kind === 'balloon' || p.kind === 'hydro') this.lifters.push(p);
       if (p.kind === 'sail' || p.kind === 'rudder') this.rigging.parts.push(p);
+      if (p.kind === 'bell') this.bells.parts.push(p);
       if (p.kind === 'fan' || p.kind === 'rocket' || p.kind === 'heater' || p.kind === 'generator') this.vents.push(p);
-      if (d.vol > 0) this.boxes.push({ part: p, vol: d.vol });
+      if (d.vol > 0) this.boxes.push({ part: p, vol: volOf(p) });
       if (d.store) {
         this.capacity += d.store;
         this.stored += p.wh ?? 0;
@@ -211,7 +215,7 @@ export class Machine {
     desc
       .setTranslation(c.x, c.y, c.z)
       .setRotation(localRot(p))
-      .setMass(isWheel(p.kind) && this.wheelKg ? this.wheelKg : d.kg * this.lighter)
+      .setMass(isWheel(p.kind) && this.wheelKg ? this.wheelKg : kgOf(p) * this.lighter)
       .setFriction(skin.friction)
       .setFrictionCombineRule(skin.rule)
       .setRestitution(d.bounce ?? 0.02)
@@ -416,7 +420,7 @@ export class Machine {
     let c = v3();
     let m = 0;
     for (const p of this.con.parts) {
-      const k = partDef(p.kind).kg;
+      const k = kgOf(p);
       c = addScaled(c, localCentre(p), k);
       m += k;
     }
@@ -619,6 +623,7 @@ export class Machine {
   }
 
   step(dt: number): void {
+    if (this.bells.parts.length) for (const e of this.bells.step(this, this.signal, this.effort, this.env.time, this.env.sky, dt)) this.env.emit(e);
     if (!this.con.live) {
       this.think(dt);
       for (const p of this.con.parts) {

@@ -1,5 +1,5 @@
 import { CELL, cellKey, DIRS, type Dir } from './grid';
-import { partDef } from './parts';
+import { kgOf, partDef } from './parts';
 import type { Part } from './construct';
 
 const G = 9.81;
@@ -58,7 +58,7 @@ export function analyse(parts: readonly Part[], load?: ReadonlyMap<number, numbe
   }
   const sum = new Map<Part, { m: number; x: number; z: number }>();
   for (const p of parts) {
-    const m = partDef(p.kind).kg + (load?.get(p.id) ?? 0);
+    const m = kgOf(p) + (load?.get(p.id) ?? 0);
     sum.set(p, { m, x: m * p.x, z: m * p.z });
   }
   const moment = new Map<Part, number>();

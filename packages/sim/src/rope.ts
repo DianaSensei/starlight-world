@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { sizeOf } from './cargo';
 import { pass } from './brace';
-import { over, wayLong } from './edge';
+import { cuts, over, wayLong } from './edge';
 import { liftLimit } from './food';
 import { add, addScaled, clamp, dist, dot, len, qConj, rotate, scale, sub, v3, type Vec } from './math';
 import { isGear } from './parts';
@@ -418,8 +418,10 @@ function bendsOf(w: World, r: Rope, key: string, a: Place, b: Place): Vec[] {
   const was = r.bends?.get(key);
   const age = was ? w.tick - was.at : 99;
   if (was && age < 60 && (age < 5 || (dist(was.a, a.p) < 0.05 && dist(was.b, b.p) < 0.05))) return was.by;
-  const own = [a, b].flatMap((n) => (n.gear ? [n.body?.handle] : []));
-  const by = over(w, a.p, b.p, a.low, b.low, own);
+  const own = [a, b].flatMap((n) => (n.gear && n.handle !== undefined ? [n.handle] : []));
+  let by = over(w, a.p, b.p, a.low, b.low, own);
+  // A load that swings in under a floor still hangs over its edge.
+  if (was?.by.length && cuts(w, by, a.p, b.p, own)) by = was.by;
   (r.bends ??= new Map()).set(key, { at: w.tick, a: { ...a.p }, b: { ...b.p }, by });
   return by;
 }
@@ -466,6 +468,8 @@ function fit(w: World, r: Rope, nodes: readonly Node[]): void {
   w.ropesAt++;
 }
 const keyOf = (a: Node, b: Node): string => [a, b].map((n) => (n.via ? `v${n.via.id}` : (n.bean?.id ?? 0))).join();
+/** After every pull a bell takes its rope back through the hands, or it could not swing. */
+const rings = (w: World, r: Rope): boolean => [r.a, r.b].some((e) => e?.k === 'part' && w.partAt(onPart(w, e)?.handle ?? -1)?.kind === 'bell');
 /** Hands move along the rope: up, down, or pulling something in from firm ground. */
 function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number): void {
   const s = r.hands.get(p.id)!;
@@ -492,7 +496,8 @@ function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number):
     // The rest of the rope runs out through the hands, or it comes in towards them as fast as arms can.
     const hauls = p.input.roll && !p.swim;
     const stops = hauls && (!strong || jammed(w, r));
-    p.flow = ease(p.flow, stops ? 0 : hauls ? -(HAUL_IN[0] + (HAUL_IN[1] - HAUL_IN[0]) * load) : p.input.slow ? PAY_OUT : 0, dt);
+    const out = p.input.slow || (load > 0.08 && rings(w, r));
+    p.flow = ease(p.flow, stops ? 0 : hauls ? -(HAUL_IN[0] + (HAUL_IN[1] - HAUL_IN[0]) * load) : out ? PAY_OUT : 0, dt);
     if (p.flow > 0) {
       next = Math.min(both ? Math.max(s, r.len) : ROPE_MAX, s + p.flow * dt);
       // At its end more is taken from the coil.
@@ -607,6 +612,7 @@ export function stepRopes(w: World, dt: number): void {
     run.nodes.forEach((n, k) => {
       // What hangs from a block weighs on it: scales feel it and beams bend.
       if (n.handle !== undefined && run.g[k].y > 0) w.addWeight(n.handle, (run.g[k].y * pull) / 9.81);
+      if (n.handle !== undefined) pluck(w, run, k, pull);
       if (!n.bean) return;
       if (n.waist) n.bean.leash = Math.max(n.bean.leash, pull);
       pass(w, n.bean, scale(run.g[k], -pull * dt));
@@ -633,6 +639,15 @@ export function stepRopes(w: World, dt: number): void {
     }
 }
 
+/** A bell with a rope tied to it swings. Whoever pulls hardest at the other end rings it. */
+function pluck(w: World, run: Run, k: number, pull: number): void {
+  const n = run.nodes[k];
+  const p = w.partAt(n.handle!);
+  const m = p?.kind === 'bell' && !n.via ? w.machines.get(n.con!) : undefined;
+  if (!p || !m) return;
+  const by = run.nodes.find((x) => x.bean && !x.waist);
+  m.bells.tug(m.rotOf(p), p, scale(run.g[k], -pull), by?.bean!.id, by && dist(by.p, n.p));
+}
 /** A parked machine holds on to the ground, unless somebody on foot or at the wheel of another one tows it. */
 function unbrake(w: World, run: Run): void {
   const { nodes } = run;
