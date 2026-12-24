@@ -33,12 +33,14 @@ vec3 sun=airSun.rgb*mix(1.12,.15,night)*mix(vec3(1.),vec3(1.05,.95,1.1),dusk);ve
 for(int L=0;L<2;L++){if(L==0?y>.27:(y<.1||y>.7))continue;float fL=float(L);float N=L==0?15.:9.;float S=L==0?.075:.16;float u=turn*N+airDir.w*(L==0?.0009:.0016);float id=floor(u);
 for(int j=-1;j<=1;j++){float k=id+float(j);if(abs(u-k-.5)>.97)continue;float m=mod(k,N);float r0=h3(vec3(m,fL,1.7));if(r0<(L==0?.25:.42))continue;vec4 r=vec4(r0,h3(vec3(m,fL,2.9)),h3(vec3(m,fL,4.3)),h3(vec3(m,fL,5.9)));
 float sc=S*(.62+.7*r.y);vec2 q=vec2((u-k-.5-(r.z-.5)*.6)*6.28318/N,y-(L==0?.05+.05*r.w:.15+.17*r.w))/sc;if(abs(q.x)>1.5||q.y<-.17||q.y>1.36)continue;
-vec4 f=textureLod(surfA,vec3(q*.9+r.zw*7.+airDir.w*.0012,${LAYER.noise}.),max(0.,log2(px/sc)+1.))-.5;q+=f.rg*.022;
+vec4 f=textureLod(surfA,vec3(q*.9+r.zw*7.+airDir.w*.0012,${LAYER.noise}.),max(0.,log2(px/sc)+1.))-.5;vec4 f2=textureLod(surfA,vec3(q*2.7+r.wx*5.-airDir.w*.002,${LAYER.noise}.),max(0.,log2(px/sc)+2.6))-.5;q+=f.rg*.03+f2.rg*.012;
 float turned=r.x>.71?-1.:1.;float cell=floor(r.w*7.99);vec2 at=(vec2(mod(cell,2.),floor(cell*.5))+vec2(q.x*turned+1.6,q.y+.2)/vec2(3.2,1.6))/vec2(2.,4.);float lod=max(0.,log2(px/sc));
-vec3 a=textureLod(cloudA,at,lod).rgb;vec3 b=textureLod(cloudB,at,lod).rgb;float cov=clamp(b.b+(f.b+f.g)*.9*b.b*(1.-b.b),0.,1.);cov=smoothstep(.07,.92,cov);if(cov<.004)continue;
+vec3 a=textureLod(cloudA,at,lod).rgb;vec3 b=textureLod(cloudB,at,lod).rgb;float cov=clamp(b.b+(f.b+f.g+f2.g)*1.*b.b*(1.-b.b),0.,1.);cov=smoothstep(.1,1.,cov);if(cov<.004)continue;
 float lam=wt.x*(sl.x*turned>0.?a.r:a.g)+wt.y*a.b+wt.z*(sl.z>0.?b.r:.1+.9*b.g*b.g);
 lam*=mix(.5+.62*b.g,1.,wt.y);
 vec3 cc=sun*lam*(.96+f.b*.16)+open*(.2+.8*b.g)+under*(1.-a.b)+airSun.rgb*pow(s,7.)*(b.g*b.g*.5+(1.-cov)*(.5+.6*dusk))*(1.-night*.75);
+// By day the sun side is white and the folds are as blue as the sky that lights them: a scale of its own, since all that is brighter than bloom allows is pressed together.
+float side=smoothstep(.12,.8,lam+f.b*.12);cc=mix(cc,mix(open*.62+under*.35,mix(sun,vec3(dot(sun,vec3(.3,.6,.1))),.45)*.56,side)*(.93+.1*b.g),(1.-max(dusk,night))*.9);
 c=mix(c,mix(tame(cc),far,(L==0?.45:.16)*smoothstep(.5,.03,y)+.05),cov*smoothstep(.02,.05,y)*mix(1.,.86,night));}}}
 // A closed deck of cloud: heavy bellies that drift with the wind, lit up from within by lightning.
 void deck(inout vec3 c,vec3 d,float s){vec2 q=d.xz/(max(d.y,0.)+.16);float t=airDir.w*(.006+.022*airWet.z);vec4 a=nz(q*.04+t*vec2(.3,.13));vec4 b=nz(q*.12-t*vec2(.2,.35)+a.rg*.16);vec4 e=nz(q*.37+t*.5+b.rg*.12);

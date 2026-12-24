@@ -1,10 +1,19 @@
-import { BUILDINGS, qYaw, v3, type BuildingKind } from '@starlight/sim';
+import { BUILDINGS, qYaw, rotate, v3, type BuildingKind, type Vec } from '@starlight/sim';
+import type { LampSpot } from '../gfx/air';
 import { readKit } from '../gfx/pack';
 import type { Stage } from '../gfx/stage';
 import { Batches } from './batches';
 
 /** What dresses a kind of building up: a model for every one of them, or some that take turns. */
 export const SETS: Partial<Record<BuildingKind, readonly [name: string, models: number]>> = { stall: ['d_wares', 8], cart: ['d_cart', 4], board: ['d_news', 3], gate: ['d_gate', 3], house: ['d_home', 6] };
+
+/** Two small lamps under the roof of every stall and one in every cart: where they hang on it, how big and what colour. */
+const LAMPS: Partial<Record<BuildingKind, readonly Vec[]>> = { stall: [v3(-0.85, 2.72, 0.62), v3(0.85, 2.72, 0.62)], cart: [v3(0.42, 2.36, 0.5)] };
+const HANGING = BUILDINGS.flatMap((b, no) => (LAMPS[b.kind] ?? []).map((o, i) => {
+  const d = rotate(qYaw(b.yaw), o);
+  return { at: v3(b.x + d.x, b.y + d.y, b.z + d.z), shape: no % 2 ? 't_lantern' : 't_lantern3', size: b.kind === 'cart' ? 0.3 : 0.4, seed: (no * 7 + i * 3) % 11 };
+}));
+const GLOW = [1, 0.62, 0.3] as const;
 
 /** Goods on the counters, signs, papers and whatever else makes the town look lived in. Nobody can touch any of it, so it
  *  comes in a file of its own that the page asks for after its first picture. */
@@ -31,6 +40,16 @@ export class DressView {
     }
     set.end();
     this.set = set;
+  }
+  /** Whoever sells in the evening lights a lamp: one after the other as it gets dark. */
+  draw(b: Batches, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
+    for (const h of HANGING) {
+      if (Math.hypot(h.at.x - eye.x, h.at.z - eye.z) > 90) continue;
+      const on = Math.min(1, Math.max(0, night * 6 - h.seed * 0.3));
+      const k = on * (0.94 + 0.06 * Math.sin(time * 7 + h.seed * 5));
+      b.get(h.shape).add(h.at, qYaw(h.seed), h.size, h.size, h.size, 3, 0.04 + k * 0.96);
+      if (k > 0.02) spots.push({ x: h.at.x, y: h.at.y - 0.25, z: h.at.z, k: 0.8 * k, c: GLOW, r: 4.5, halo: 0.34 * k, up: 0.1 });
+    }
   }
   /** Picks what is in view. */
   sort(): void {

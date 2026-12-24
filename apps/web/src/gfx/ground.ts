@@ -27,6 +27,8 @@ const GLEAMS = 20;
 /** Ground made of baked tiles that push through each other by height, mixed by altitude, slope, climate and paths. */
 class LandPlugin extends SurfacePlugin {
   time = 0;
+  /** Cracks, moss, grains and glints from close by. */
+  fine = true;
   gleams = 0;
   /** Where they hang and how strong they are; then their colour. */
   readonly gleamAt: number[] = Array(GLEAMS * 4).fill(0);
@@ -44,7 +46,7 @@ class LandPlugin extends SurfacePlugin {
   }
   bindForSubMesh(u: UniformBuffer, _scene?: Scene, _engine?: AbstractEngine, part?: SubMesh): void {
     super.bindForSubMesh(u);
-    u.updateFloat4('landEnv', this.time, this.gleams, 0, 0);
+    u.updateFloat4('landEnv', this.time, this.gleams, this.fine ? 1 : 0, 0);
     if (!this.gleams) return;
     const { gleamAt, gleamC } = this;
     for (const [name, v] of Object.entries({ gleamAt, gleamC })) {
@@ -56,11 +58,16 @@ class LandPlugin extends SurfacePlugin {
     if (type === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: 'varying vec3 vW;varying vec3 vN;', CUSTOM_VERTEX_MAIN_END: 'vW=position;vN=normal;' };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `varying vec3 vW;varying vec3 vN;${NOISE}${SURFACES}
-vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;float gP=0.;float gT=0.;float gF=0.;float gL=1.;
+vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;float gP=0.;float gT=0.;float gF=0.;float gL=1.;float gI=0.;
 ${WIDE}${LAVA}
 void lay(float l,float k,vec2 p,vec2 dx,vec2 dy,float tile,float bump,vec3 tint,vec3 U,vec3 V){if(k<.004)return;
 vec4 a=textureGrad(surfA,vec3(p/tile,l),dx/tile,dy/tile);vec4 b=textureGrad(surfB,vec3(p/tile,l),dx/tile,dy/tile);if(l>4.5&&l<5.5)gAsh=a.a;
 k=smoothstep(.26,.74,k+(a.a-gH)*2.6*k*(1.-k));vec2 s=b.xy*2.-1.;gC=mix(gC,a.rgb*a.rgb*tint,k);gS=mix(gS,(U*s.x+V*s.y)*bump,k);gH=mix(gH,a.a,k);gR=mix(gR,b.z,k);}
+// Wind has combed the snow into long low ridges, blue in their lee, and loose grains lie on top.
+void drifts(vec2 g,vec2 gx,vec2 gy,float k){float fw=length(gx)+length(gy);float by=k*landEnv.z*(1.-sst(.03,.12,fw));gI=max(gI,k);if(by<.01)return;
+mat2 m=mat2(.33,.36,-.16,.74);vec2 q=m*g+.11*sin(g.yx*vec2(.9,1.3)+1.7*sin(g*.37));vec4 r=textureGrad(surfA,vec3(q*.42,${LAYER.noise}.),m*gx*.42,m*gy*.42);vec2 s=(textureGrad(surfB,vec3(q*.42,${LAYER.noise}.),m*gx*.42,m*gy*.42).xy*2.-1.)*m;
+gS+=vec3(s.x,0.,s.y)*1.1*by;gC*=mix(vec3(1.),mix(vec3(.84,.90,1.),vec3(1.05,1.04,1.02),sst(.25,.8,r.a*.7+r.r*.3)),by*.7);
+float fin=by*(1.-sst(.004,.014,fw));if(fin>.01){vec4 z=textureGrad(surfA,vec3(g*3.1,${LAYER.noise}.),gx*3.1,gy*3.1);vec2 zs=textureGrad(surfB,vec3(g*3.1,${LAYER.noise}.),gx*3.1,gy*3.1).xy*2.-1.;gC*=1.+.2*(z.b-.5)*fin;gS+=vec3(zs.x,0.,zs.y)*.35*fin;}}
 float disc(vec2 p,vec2 c,float r,float w){return 1.-sst(r-w,r+w,length(p-c));}
 /** Stones of a pavement: x distance to the joint, y a number for the stone, zw which way its edge leans. */
 vec4 rings(vec2 d){float r=length(d);vec2 R=d/max(r,1e-3);vec2 T=vec2(-R.y,R.x);float k=floor(r/1.15);float n=max(6.,floor(k*5.2));float u=atan(d.y,d.x)/6.28318*n+k*.5;float a=fract(r/1.15);float b=fract(u);float h=kh(vec3(mod(floor(u),n),k,3.));float ra=1.15;float rb=r*6.28318/n;float part=0.;
@@ -69,11 +76,19 @@ if(h>.74){b*=2.;part=1.+floor(b);b=fract(b);rb*=.5;}else if(h>.5&&k>2.5){a*=2.;p
 return vec4(min(er,es),fract(h*5.+part*.382),er<es?R*(a<.5?-1.:1.):T*(b<.5?-1.:1.));}
 vec4 slabs(vec2 p){vec2 c=floor(p);vec2 f=p-c;float h=kh(vec3(c,7.));vec2 z=h<.5?vec2(1.):h<.7?vec2(.5,1.):h<.9?vec2(1.,.5):vec2(.5);vec2 i=floor(f/z);vec2 q=f-i*z;vec2 e=min(q,z-q);
 return vec4(min(e.x,e.y),kh(vec3(c*2.+i,5.)),e.x<e.y?vec2(q.x<z.x*.5?-1.:1.,0.):vec2(0.,q.y<z.y*.5?-1.:1.));}
-void pave(vec4 s,float k,vec2 g,vec2 gx,vec2 gy,vec3 col,vec3 joint,float wide){if(k<.004)return;float fw=length(gx)+length(gy);vec2 p=g+floor(s.y*64.)*vec2(.37,.61);
-vec4 a=textureGrad(surfA,vec3(p/2.,${LAYER.stone}.),gx/2.,gy/2.);vec4 b=textureGrad(surfB,vec3(p/2.,${LAYER.stone}.),gx/2.,gy/2.);
-float j=clamp((s.x-wide)/max(.022,fw)+.5,0.,1.);float far=sst(.12,.5,fw);j=mix(j,.92,far);float lip=(1.-sst(wide,wide+.075,s.x))*(1.-far);
-vec3 c=a.rgb*a.rgb*1.35*col*(.8+.36*s.y);c*=1.+.22*lip;c=mix(joint*(.7+.6*a.a),c,j);vec2 e=mix(vec2(0.),(b.xy*2.-1.)*.5,j)+s.zw*lip*.55*j;
-gC=mix(gC,c,k);gS=mix(gS,vec3(e.x,0.,e.y),k);gR=mix(gR,mix(.95,b.z-.2+.12*s.y,j),k);gH=mix(gH,j*.6,k);gO=mix(gO,mix(.62,1.,sst(-.02,.05,s.x-wide)),k*(1.-far));}`,
+void pave(vec4 s,float k,vec2 g,vec2 gx,vec2 gy,vec3 col,vec3 joint,float wide,float glaze){if(k<.004)return;float fw=length(gx)+length(gy);vec2 p=g+floor(s.y*64.)*vec2(.37,.61);
+// Blades from the side lean over the first stones.
+k=clamp(k+(.4-gH)*3.4*k*(1.-k),0.,1.);
+vec4 a=textureGrad(surfA,vec3(p/2.,${LAYER.stone}.),gx/2.,gy/2.);vec4 b=textureGrad(surfB,vec3(p/2.,${LAYER.stone}.),gx/2.,gy/2.);vec2 e=(b.xy*2.-1.)*.5;vec3 c=a.rgb*a.rgb*1.35*col*(.8+.36*s.y);
+// From close by: corners broken off, a crack here and there, grain, and what grows in the joints.
+float by=landEnv.z*(1.-sst(.008,.03,fw));float crack=0.;if(by>.01){vec4 z=textureGrad(surfA,vec3(g*.83+.21,${LAYER.noise}.),gx*.83,gy*.83);
+s.x-=by*(1.-glaze)*(.034*sst(.5,.74,z.b)*sst(.45,.62,z.r)+.05*(.6-a.a))*sst(.12,.0,s.x);
+if(glaze<.5&&fract(s.y*17.3)>.72){float ca=s.y*37.;float cd=dot(g,vec2(cos(ca),sin(ca)))+.26*(z.r-.5)+.09*(z.b-.5)+.05*(z.a-.5);cd=abs(fract(cd/1.7+s.y*7.)-.5)*1.7;crack=by*(1.-sst(.0015,.004+fw*1.1,cd))*sst(.0,.02,s.x);}
+vec4 f=textureGrad(surfA,vec3(p*2.3+.4,${LAYER.stone}.),gx*2.3,gy*2.3);vec2 fs=textureGrad(surfB,vec3(p*2.3+.4,${LAYER.stone}.),gx*2.3,gy*2.3).xy*2.-1.;c*=mix(1.,f.g*f.g/.74,.6*by*(1.-.6*glaze));e+=fs*.5*by*(1.-.8*glaze);
+if(s.x<wide+.02){vec4 m=textureGrad(surfA,vec3(g*1.15,${LAYER.grass}.),gx*1.15,gy*1.15);float green=sst(.0,.06,joint.g-joint.r);joint=mix(joint,mix(joint*(.45+1.1*z.b),m.rgb*m.rgb*vec3(.8,1.,.55)*1.15,green*sst(.36,.56,z.g)),by);}}
+float j=clamp((s.x-wide)/max(mix(.022,.007,by),fw)+.5,0.,1.);float far=sst(.12,.5,fw);j=mix(j,.92,far);float lip=(1.-sst(wide,wide+.075,s.x))*(1.-far);float rim=(1.-sst(wide,wide+.02,s.x))*by;
+c*=1.+.2*lip+.12*rim;c*=1.-.62*crack;c=mix(joint*(.7+.6*a.a),c,j);e=mix(vec2(0.),e,j)+s.zw*(lip*mix(.55,.3,by)+rim*.75)*j;
+gC=mix(gC,c,k);gS=mix(gS,vec3(e.x,0.,e.y),k);gR=mix(gR,mix(.95,mix(b.z-.2+.12*s.y,.3+.2*s.y,glaze),j),k);gH=mix(gH,j*.6,k);gO=mix(gO,mix(mix(.62,.4,by),1.,sst(-.02,.05,s.x-wide))*(1.-.4*crack),k*(1.-far));}`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
 vec3 w=vW;vec2 g=w.xz;vec3 wx=dFdx(w);vec3 wy=dFdy(w);vec2 gx=wx.xz;vec2 gy=wy.xz;vec3 N0=normalize(vN);float up=N0.y;
 ${GRASS}
@@ -83,7 +98,7 @@ float damp=sst(.55,.12,w.y+n2*.16);
 vec3 tnR=grass/vec3(.135,.25,.055);
 float wob=(nc.r-.5)*.55+(n3-.5)*.2;
 // Paved places first: where they cover everything, the ground below is not computed at all.
-float flat1=step(2.6,w.y)*step(.8,up);float mk=(1.-sst(25.4,25.55,length(g-vec2(14.,38.))))*flat1;vec2 hd=g-vec2(-72.,40.);float hr=length(hd);float hs=min(hr-8.6,max(min(min(abs(hd.x),abs(hd.y))-1.5,17.6-hr),hr-20.4));float hm=(1.-sst(-.1,.1,hs+wob*.3))*flat1;float hp=(1.-sst(13.4,13.6,length(g-vec2(24.,-62.))+wob*.2))*sst(23.,23.8,w.y);
+float flat1=step(2.6,w.y)*step(.8,up);float mk=(1.-sst(25.3,25.65,length(g-vec2(14.,38.))+wob*.25))*flat1;vec2 hd=g-vec2(-72.,40.);float hr=length(hd);float hs=min(hr-8.6,max(min(min(abs(hd.x),abs(hd.y))-1.5,17.6-hr),hr-20.4));float hm=(1.-sst(-.17,.17,hs+wob*.4))*flat1;float hp=(1.-sst(13.3,13.7,length(g-vec2(24.,-62.))+wob*.3))*sst(23.,23.8,w.y);
 // The festival ground: the same place as FAIR of the rules.
 vec2 fd=g-vec2(-6.,11.4);vec2 fe=vec2(.8*fd.x-.6*fd.y,.6*fd.x+.8*fd.y);float fo=max(abs(fe.x)-12.,abs(fe.y)-8.);float mf=(1.-sst(-.07,.07,fo+wob*.08))*flat1*(1.-mk);
 if(max(mk,max(hm,max(hp,mf)))<.999){
@@ -95,8 +110,11 @@ if(sw>.01){vec3 c0=gC;vec3 s0=gS;float h0=gH;${lay('grass', 'gr', 'tn', 0.62, '(
 // Drifts of daisies, each a handful of petals round a yellow eye.
 float drift=sst(.62,.8,na.b+.18*nb.g-.06)*gr*(airYear.x+.8*airYear.y+.12*airYear.z);float fp=length(gx)+length(gy);if(drift>.01&&fp<.05){vec2 dq=g*5.2;vec2 di=floor(dq);float dk=kh(vec3(di,9.));vec2 df=dq-di-.5-.28*vec2(dk*2.-1.,fract(dk*13.)*2.-1.);float dr=length(df);float da=atan(df.y,df.x);
 float on=step(1.-drift*.55,fract(dk*7.3))*(1.-sst(.02,.05,fp));float pet=sst(.2,.15,dr*(1.+.22*cos(da*6.+dk*9.)));vec3 dc=fract(dk*31.)<.72?vec3(.86,.85,.8):vec3(.82,.42,.55);gC=mix(gC,mix(dc,vec3(.85,.52,.05),sst(.075,.05,dr)),pet*on);gR=mix(gR,.7,pet*on);}}
-float sn=cold*sst(.3,1.1,w.y+n2*.5);${lay('snow', 'sn', 'vec3(.68,.75,.86)', 1.7)}
+float sn=cold*sst(.3,1.1,w.y+n2*.5);${lay('snow', 'sn', 'vec3(.78,.82,.88)', 1.7)}if(sn>.004)drifts(g,gx,gy,sn);
 float as=hot*sst(.2,1.,w.y+n2*.4);${lay('ash', 'as', 'vec3(1.05,.92,.88)', 0.8)}
+// Black sand has blown over the plates and lies in their cracks.
+if(as>.01&&landEnv.z>.5){float fw=length(gx)+length(gy);vec4 z=textureGrad(surfA,vec3(g*1.7+.4,${LAYER.noise}.),gx*1.7,gy*1.7);float heap=as*sst(.44,.62,nb.g*.55+n1*.25+.2*z.g+.22*(.45-gH));vec3 dust=mix(vec3(.030,.026,.030),vec3(.085,.068,.066),z.b);float chip=sst(.70,.74,z.b*.6+z.g*.4)*(1.-sst(.01,.05,fw));dust=mix(dust,vec3(.15,.115,.105),chip);
+gC=mix(gC,dust,heap*.9);gS*=1.-.75*heap;gR=mix(gR,.96,heap);gH=mix(gH,.3+.3*z.b,heap);gC*=1.+.5*(z.b-.5)*(1.-heap)*as*(1.-sst(.02,.08,fw));}
 float cl=sst(.87,.70,up+(n3-.5)*.1)*(1.-cold*sst(.40,.58,na.g*.35+nb.r*.5+n3*.08+(up-.62)*1.1))*step(.15,w.y+n2*.3);
 // Sand does not hold on the steep sides under water: a diver sees the rock of the island.
 if(airTop.w>.5)cl=max(cl,sst(.74,.62,up+(n1-.5)*.34)*step(w.y,.4));
@@ -116,27 +134,32 @@ gT=road;
 // Flagstones; along the edges some are missing.
 if(road>.004){float side=g.y<16.&&g.y>-62.?rx:99.;side=min(side,g.x>-56.&&g.x<-8.?abs(g.y-40.):99.);
 vec4 s=slabs(g*.92+vec2(.3,.17));float keep=step(side+.5*s.y,2.02);${lay('grass', 'road*(1.-keep*.8)*.7', 'tnR', 0.5)}
-pave(s,road*keep,g,gx,gy,mix(vec3(.60,.52,.41),vec3(.50,.43,.35),n1),mix(vec3(.13,.19,.06),vec3(.19,.17,.11),n3),.024);}
+pave(s,road*keep,g,gx,gy,mix(vec3(.60,.52,.41),vec3(.50,.43,.35),n1),mix(vec3(.13,.19,.06),vec3(.19,.17,.11),n3),.024,0.);}
 }
 if(mk>.004){vec2 d=g-vec2(14.,38.);vec4 s=rings(d);float k=floor(length(d)/1.15);// Honey, grey and sand by turns, darker where many feet go.
 float tone=fract(s.y*11.3);vec3 col=tone<.34?vec3(.54,.425,.315):tone<.72?vec3(.475,.41,.345):vec3(.41,.375,.34);col*=.86+.2*n1;col=mix(col,vec3(.50,.25,.17),step(abs(k-21.),.1)+step(abs(k-7.),.1));col=mix(col,vec3(.22,.38,.38),step(abs(k-14.),.1)*step(.5,fract(s.y*7.))+step(abs(k-3.),.1));
-pave(s,mk,g,gx,gy,col,mix(vec3(.17,.145,.115),vec3(.15,.2,.075),sst(.42,.72,nb.b+.15*n3)),.018);}
+pave(s,mk,g,gx,gy,col,mix(vec3(.17,.145,.115),vec3(.15,.2,.075),sst(.42,.72,nb.b+.15*n3)),.018,0.);}
 // Clay trodden hard by many feet, in a border of bricks, with lines of chalk for the tug of war.
 if(mf>.004){float in1=sst(-1.12,-1.02,fo);if(in1<.999){${lay('dirt', 'mf', 'mix(vec3(1.5,1.14,.88),vec3(1.95,1.54,1.18),n2)', 0.28)}
 // So many feet leave few stones that stick out, and pale paths where most of them go.
 vec3 even=mix(vec3(.30,.195,.12),vec3(.40,.285,.185),n1*.6+n2*.4);gC=mix(gC,even,(.45+.3*sst(.35,.7,n2+.2*n3))*mf);
 float fp=length(gx)+length(gy);float rub=sst(.25,.6,n3*.6+gH*.5);vec2 ft=vec2(abs(fe.x),abs(fe.y+5.5));float chalk=max(sst(.055+fp,.045,abs(ft.x-2.))*sst(1.15,1.1,ft.y),sst(.075+fp,.06,ft.x)*sst(1.5,1.45,ft.y));gC=mix(gC,vec3(.72,.70,.64),chalk*rub*.8*mf);}
-if(in1>.001){vec4 s=slabs(fe*2.3+vec2(.13,.42));s.x/=2.3;s.zw=vec2(.8*s.z+.6*s.w,.8*s.w-.6*s.z);float old=sst(.5,.8,nb.b+.2*n3);pave(s,mf*in1,g,gx,gy,mix(vec3(.62,.30,.19),vec3(.50,.27,.20),fract(s.y*9.7)),mix(vec3(.16,.13,.10),vec3(.14,.2,.07),old),.013);}
+if(in1>.001){vec4 s=slabs(fe*2.3+vec2(.13,.42));s.x/=2.3;s.zw=vec2(.8*s.z+.6*s.w,.8*s.w-.6*s.z);float old=sst(.5,.8,nb.b+.2*n3);pave(s,mf*in1,g,gx,gy,mix(vec3(.62,.30,.19),vec3(.50,.27,.20),fract(s.y*9.7)),mix(vec3(.16,.13,.10),vec3(.14,.2,.07),old),.013,0.);}
 gT=mf;}
 if(hm>.004){float moss=sst(.45,.7,nb.b+.12*n3);vec3 col=mix(vec3(.55,.475,.38),vec3(.48,.40,.32),n1);vec4 s=slabs(g);
 // A round court with a bean laid in coloured stone, four paths and a ring walk.
 if(hr<8.6||hr>17.6){s=rings(hd);float k=floor(hr/1.15);col=mix(col,vec3(.44,.27,.20),step(abs(k-6.),.1)+step(abs(k-15.),.1));}
-if(hr<4.6){float eg=length(vec2(hd.y/(1.32-.2*hd.x),(hd.x+.05)/1.95))-1.;vec2 ey=vec2(abs(hd.y)-.42,hd.x-.62);float eye=length(ey/vec2(.17,.27))-1.;
-float ed=min(min(abs(hr-4.6),abs(hr-3.6)),min(abs(eg)*1.3,abs(eye)*.2));s=vec4(min(ed,hr>3.6?rings(hd).x:9.),.6+.4*step(0.,eg)*kh(vec3(floor(atan(hd.y,hd.x)*4.),1.,2.)),0.,0.);
-col=eye<0.?vec3(.09,.07,.07):eg<0.?vec3(.78,.50,.13):hr<3.6?vec3(.20,.36,.36):vec3(.60,.53,.43);}
-pave(s,hm,g,gx,gy,col,mix(vec3(.21,.18,.13),vec3(.15,.22,.08),moss),.018);}
-if(hp>.004)pave(rings(g-vec2(24.,-62.)),hp,g,gx,gy,vec3(.50,.46,.42),vec3(.13,.13,.11),.02);
+float gz=0.;float wj=.018;if(hr<4.6){float eg=length(vec2(hd.y/(1.32-.2*hd.x),(hd.x+.05)/1.95))-1.;vec2 ey=vec2(abs(hd.y)-.42,hd.x-.62);float eye=length(ey/vec2(.17,.27))-1.;
+// Small glazed tiles: rows of waves round the bean, and the bean itself in rows of its own.
+bool sea=eg>=0.&&hr<3.6;vec4 q=hr>3.6?rings(hd):sea?rings(hd*4.6):rings((hd+vec2(.05,0.))*vec2(5.,6.8)+vec2(0.,.01));if(hr<=3.6)q.x/=5.2;
+float ed=min(min(abs(hr-4.6),abs(hr-3.6)),min(abs(eg)*1.3,abs(eye)*.2));s=vec4(min(ed,q.x),q.y,ed<q.x?vec2(0.):q.zw);float tk=fract(q.y*23.7);
+float wave=sin(hr*8.7+1.3*sin(atan(hd.y,hd.x)*9.));vec3 blue=mix(vec3(.10,.27,.33),vec3(.24,.45,.43),sst(-.5,.7,wave));blue=tk>.93?vec3(.55,.62,.55):tk<.12?vec3(.07,.17,.28):blue*(.82+.36*tk);
+vec3 gold=mix(vec3(.74,.43,.09),vec3(.84,.60,.20),tk);gold=mix(gold,vec3(.60,.27,.07),sst(-.26,-.12,eg)*.75);
+col=eye<0.?vec3(.05,.04,.045)*(.7+.8*tk):eg<0.?gold:hr<3.6?blue:vec3(.60,.53,.43);if(hr<=3.6){gz=1.;wj=.007;}}
+pave(s,hm,g,gx,gy,col,gz>.5?vec3(.36,.33,.28):mix(vec3(.21,.18,.13),vec3(.15,.22,.08),moss),wj,gz);}
+if(hp>.004)pave(rings(g-vec2(24.,-62.)),hp,g,gx,gy,vec3(.50,.46,.42),vec3(.13,.13,.11),.02,0.);
 gC*=.88+.24*n4;
+{float fw=length(gx)+length(gy);float fin=landEnv.z*(1.-sst(.004,.016,fw))*(1.-max(max(mk,hm),max(hp,gI)))*(1.-.8*gT);if(fin>.01){vec4 z=textureGrad(surfA,vec3(g*2.9+.13,${LAYER.noise}.),gx*2.9,gy*2.9);vec2 zs=textureGrad(surfB,vec3(g*2.9+.13,${LAYER.noise}.),gx*2.9,gy*2.9).xy*2.-1.;gC*=1.+.42*(z.b*.6+z.g*.4-.5)*fin;gS+=vec3(zs.x,0.,zs.y)*.3*fin*step(.7,up);}}
 // What the trees let go of lies about in drifts: petals in spring, leaves in autumn, thicker on grass than where people walk.
 float shed=airYear.x*.42+airYear.z;float lf=length(gx)+length(gy);if(shed>.02&&lf<.07&&up>.8&&w.y>1.6&&cold<.5&&hot<.5){float trod=max(gT,max(mk,max(hm,hp)));float heap=sst(mix(.46,.57,airYear.x),.8,nb.a*.7+na.g*.35)*(1.-.45*trod)+mix(.05,.012,airYear.x);
 for(int k=0;k<2;k++){vec2 lq=(g+float(k)*vec2(3.7,1.9))*mix(2.7,4.6,airYear.x);vec2 li=floor(lq);float lh=kh(vec3(li,11.+float(k)));if(fract(lh*7.7)>heap*shed*1.25)continue;vec2 lp=lq-li-.5-.34*vec2(lh*2.-1.,fract(lh*13.)*2.-1.);float la=lh*40.;lp=mat2(cos(la),sin(la),-sin(la),cos(la))*lp;
@@ -146,7 +169,7 @@ vec3 lc=airYear.x>.5?mix(vec3(.82,.34,.46),vec3(.86,.55,.62),pick):pick<.4?vec3(
 lc*=.82+.3*sst(.0,.03,abs(lp.y));in0*=1.-sst(.035,.07,lf);gC=mix(gC,lc,in0);gR=mix(gR,.75,in0);gH=mix(gH,.7,in0);gO=mix(gO,1.,in0);}}
 // Weather: snow settles where the sky is open, thinner on trodden stone; water darkens the ground and stands in hollows.
 if(airWet.x+airWet.y>.004){float op=airOpen(vPositionW);float trod=max(gT,max(mk,max(hm,hp)));float cv=airWet.y*op*(1.-hot)*(1.-cold)*sst(.25,.8,w.y+n3*.25);
-float sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n2-.3*n3-.18*kh(floor(vec3(g*.9,2.)))),0.,1.);if(sk>.004){${lay('snow', 'sk', 'mix(mix(vec3(.96,.87,.75),vec3(.93,.885,.83),airMood.x),vec3(.84,.865,.91),airSun.w)', 1.5)}gO=mix(gO,1.,sk);}
+float sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n2-.3*n3-.18*kh(floor(vec3(g*.9,2.)))),0.,1.);if(sk>.004){${lay('snow', 'sk', 'mix(mix(vec3(.96,.87,.75),vec3(.93,.885,.83),airMood.x),vec3(.84,.865,.91),airSun.w)', 1.5)}drifts(g,gx,gy,sk*(1.-.7*trod));gO=mix(gO,1.,sk);}
 float wt=airWet.x*op*(1.-sk)*(1.-.65*hot)*step(0.,w.y);float dip=na.g*.45+nb.r*.55+.12*(n3-.5);gP=sst(.60,.67,dip+.07*trod)*sst(.975,.992,up)*sst(.35,1.,wt)*sst(1.2,1.7,w.y);
 gC*=mix(1.,.6,wt);gR=mix(gR,min(gR,mix(.5,.3,trod)),wt*.8);gC*=mix(1.,.62,gP);gR=mix(gR,.06+.2*airMood.x,gP);gS*=1.-.94*gP;gO=mix(gO,1.,gP);gF=max(gP,wt*trod*.6);gL=1.-.34*gF;gP=max(gP,wt*trod*.35);
 if(airWet.w>.03&&gP>.02&&length(gx)+length(gy)<.03){for(int k=0;k<3;k++){vec2 rq=g*(2.1+.5*float(k))+float(k)*3.7;vec2 ri=floor(rq);float rh=kh(vec3(ri,float(k)));float rt=fract(landEnv.x*1.15+rh*7.);if(rh>airWet.w)continue;vec2 rf=rq-ri-.5-.3*vec2(fract(rh*17.)-.5,fract(rh*31.)-.5);float rr=length(rf);float rw=(rr-rt*.42)*26.;gS.xz+=rf/max(rr,.02)*sin(rw)*exp(-rw*rw*.16)*(1.-rt)*.5*gP;}}}
@@ -165,6 +188,9 @@ finalEmissive+=pc*pf*gP;}
 if(gF>.02&&landEnv.y>.5){vec3 pv=normalize(vPositionW-vEyePosition.xyz);vec3 pr=reflect(pv,normalize(vec3(gS.x*.3,1.,gS.z*.3)));vec2 ph=normalize(pr.xz+1e-4);float pe=pr.y/max(length(pr.xz),.05);float still=sst(.75,1.,gF);float ps=mix(34.,130.,still);float pt=mix(1.3,9.,still);vec3 glim=vec3(0.);
 for(int i=0;i<${GLEAMS};i++){if(float(i)>=landEnv.y)break;vec3 l=gleamAt[i].xyz-vPositionW;float d=max(length(l.xz),.3);vec2 lh=l.xz/d;float side=ph.x*lh.y-ph.y*lh.x;if(dot(ph,lh)<0.||l.y<0.)continue;float de=(l.y/d-pe)/(.35+pe);glim+=gleamC[i].rgb*exp(-side*side*ps-de*de*pt)/(1.+d*d*.006);}
 finalEmissive+=glim*(.17+.9*pow(1.-max(-pv.y,0.),4.))*gF;}
+// Grains of ice flash one by one as the eye goes past.
+if(gI>.1&&landEnv.z>.5){vec3 iv=normalize(vEyePosition.xyz-vPositionW);vec3 ih=normalize(iv+airDir.xyz);float fw=length(dFdx(vW.xz))+length(dFdy(vW.xz));float glint=0.;for(int k=0;k<2;k++){float ic=k==0?55.:19.;float seen=1.-sst(.35,1.1,fw*ic);if(seen<.01)continue;vec2 iq=vW.xz*ic;vec2 ii=floor(iq);vec3 h=vec3(kh(vec3(ii,21.)),kh(vec3(ii,22.)),kh(vec3(ii,23.)));vec3 n=normalize(vec3(h.x-.5,.75,h.y-.5));glint+=seen*pow(max(dot(n,ih),0.),900.)*step(.55,h.z)*sst(.42,.1,length(iq-ii-.5-.4*(h.xy-.5)));}
+finalEmissive+=airSun.rgb*glint*gI*7.*clamp(finalDiffuse.g*1.6,0.,1.);}
 float ao=gO*mix(1.,.62+.6*gH,.6);finalIrradiance*=ao;finalAmbient*=ao;
 finalEmissive+=gV;if(gW>.01)finalEmissive+=embers(vW,gAsh);`,
     };
@@ -175,13 +201,14 @@ export interface LandMaterial {
   /** `wet`: how much of the lantern light shines back from wet ground, 0 by day and on dry ground. */
   set(time: number, spots: readonly LampSpot[], eye: { x: number; y: number; z: number }, wet: number): void;
 }
-export function landMaterial(scene: Scene, air: Air, surf: Surfaces): LandMaterial {
+export function landMaterial(scene: Scene, air: Air, surf: Surfaces, fine: boolean): LandMaterial {
   const m = new PBRMaterial('land', scene);
   m.metallic = 0;
   m.roughness = 0.94;
   m.specularIntensity = 0.5;
   m.maxSimultaneousLights = 2;
   const p = new LandPlugin(m, surf);
+  p.fine = fine;
   breathe(m, air, { lit: 'gO*gL' });
   const near: { s: LampSpot; d: number }[] = [];
   return {
