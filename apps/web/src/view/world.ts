@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, cargoDef, fireness, hatOf, hourAt, isCritter, len, PAINTS, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, cargoDef, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -10,6 +10,7 @@ import type { Stage } from '../gfx/stage';
 import { Veils } from '../gfx/veil';
 import type { Landing } from '../play/carry';
 import type { Below } from '../play/pilot';
+import { band } from './band';
 import { Batches } from './batches';
 import { Ambient } from './ambient';
 import { drawBean, HANG, inFace } from './beans';
@@ -359,12 +360,13 @@ export class WorldView {
       // In a picture of yourself you look into the lens, whatever you are doing, except in a seat. With a load the rules turn you.
       const face = p.id === m.you && marks.face !== undefined && !p.seated && !p.roll && !p.carry && !p.haul ? marks.face : p.faceNow + Math.atan2(Math.sin(to), Math.cos(to)) * w.turn;
       // Whoever has just taken a picture still has the camera up.
+      const sticks = p.seated || p.carry || p.haul || p.rope || p.roll || p.glide ? undefined : band.sticks(p.id, time);
       const shoots = (this.shooting.get(p.id) ?? 0) > time && !p.carry && !p.haul && !p.rope && !p.glide && !p.roll;
       if (shoots) this.dyn.get('b_camera').add(v3(p.track.p.x + Math.sin(face) * 0.36, p.track.p.y + 0.13, p.track.p.z + Math.cos(face) * 0.36), qYaw(face));
       const hang = this.ropes.lead.get(p.id);
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
-      drawBean(this.dyn, { at, hang, face, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, pitch: shoots ? 0.2 : p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, pitch: shoots ? 0.2 : p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.dive) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
@@ -574,6 +576,12 @@ export class WorldView {
         case 'rocket':
           fx.puff(e.at, 16, 3, 9, 0.22, 1.1);
           break;
+        case 'beat': {
+          const round = band.heard(e, m.you, this.time);
+          fx.sparks(v3(e.at.x, e.at.y + 0.5, e.at.z), 3 + Math.round(9 * band.swing(this.time)), 3, 3 + (e.who % 5), 0.6, 3);
+          if (round) fx.shell(v3(e.at.x, e.at.y + 0.8, e.at.z), v3((Math.random() - 0.5) * 0.3, 1.2, (Math.random() - 0.5) * 0.3), 1 + Math.floor(Math.random() * 8), (p) => this.onBang(p));
+          break;
+        }
         case 'firework':
           fx.shell(e.at, e.dir, e.paint % PAINTS.length, (p) => this.onBang(p));
           break;

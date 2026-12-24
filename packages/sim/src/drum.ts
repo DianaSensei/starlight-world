@@ -1,3 +1,9 @@
+import type { Game } from './game';
+import { clamp, v3, type Vec } from './math';
+import type { Player } from './players';
+import { RESIDENTS } from './residents';
+import { BUILDINGS } from './town';
+
 /** The festival drum of the market: "tùng" on the middle of the skin, "dinh" softly beside it, "cắc" on the rim. */
 export type Stroke = 'tung' | 'dinh' | 'cac';
 export interface Hit {
@@ -36,4 +42,63 @@ export function stick(t: number, hand: 0 | 1): number {
   const since = last ? t - last.t : 3;
   const until = next ? next.t - t : 3;
   return Math.min(1, since / 0.09) * Math.min(1, until / 0.07) * (0.4 + 0.6 * Math.max(0, 1 - until / 0.4));
+}
+
+// ------------------------------------------------------------- drumming along
+
+const DRUM = BUILDINGS.find((b) => b.kind === 'drum')!;
+/** The middle of the drum. */
+export const DRUM_AT: Vec = v3(DRUM.x, DRUM.y + 1.12, DRUM.z);
+const LEADER = RESIDENTS.findIndex((r) => r.name === 'Thằng Tí');
+/** Hands reach it from here, m. */
+const NEAR = 3.4;
+/** The news of a stroke may be so late, s: what counts is when the player heard it. */
+const TRAVELS = 0.7;
+/** Strokes faster than this are one, and slower than this a new start, s. */
+const QUICK = 0.055;
+const REST = 2.6;
+/** In time with the leader: this much before or after one of his strokes, s. Nobody hears and strikes at once, so late is easier than early. */
+const EARLY = 0.08;
+const LATE = 0.12;
+/** In time with a friend, s, and with oneself: share by which a pause differs from the one before it, or from its half or double. */
+const BOTH = 0.1;
+const EVEN = 0.18;
+/** Strokes in time until the town calls it music: alone, and each of two at once. */
+export const MUSIC = 16;
+const DUET = 8;
+
+interface Drummer {
+  t: number;
+  gap: number;
+  /** Strokes in time without a break, and how many it were before this one. */
+  n: number;
+  before: number;
+}
+const bands = new WeakMap<Game, Map<number, Drummer>>();
+
+/** A player strikes the drum, on the skin or on the rim, and heard it at `heard`. Out of time costs nothing but the chain. */
+export function beat(g: Game, p: Player, rim: boolean, heard: number): void {
+  const { time, wish, players } = g.world;
+  const at = p.body.translation();
+  if (Math.hypot(at.x - DRUM_AT.x, at.z - DRUM_AT.z) > NEAR || Math.abs(at.y - DRUM_AT.y) > 2.5) return;
+  const t = clamp(heard, time - TRAVELS, time);
+  let band = bands.get(g);
+  if (!band) bands.set(g, (band = new Map()));
+  const was = band.get(p.id);
+  const gap = was ? t - was.t : 99;
+  if (gap < QUICK) return;
+  const friends = [...band].filter(([id, o]) => id !== p.id && players.has(id) && Math.abs(t - o.t) < REST);
+  const close = friends.filter(([, o]) => Math.abs(o.t - t) < BOTH);
+  // Whoever of them struck first could not know yet that a friend was with it.
+  for (const [, o] of close) o.n = Math.max(o.n, o.before + 1);
+  let n = 1;
+  if (was && gap < REST) {
+    const even = !was.gap || [0.5, 1, 2].some((k) => Math.abs(gap / (was.gap * k) - 1) < EVEN);
+    const led = g.folk.at(LEADER, t, wish).doing === 'drum' && strokes(t - LATE, t + EARLY).length > 0;
+    if (even || led || close.length) n = was.n + 1;
+  }
+  band.set(p.id, { t, gap: gap < REST ? gap : 0, n, before: gap < REST ? was!.n : 0 });
+  g.world.emit({ t: 'beat', at: DRUM_AT, who: p.id, rim, band: [[p.id, n], ...friends.map(([id, o]): [number, number] => [id, o.n])] });
+  if (n >= MUSIC) g.discover('drum');
+  if (n >= DUET && friends.some(([, o]) => o.n >= DUET)) g.discover('drums');
 }
