@@ -111,6 +111,18 @@ export function walkerAt(m: March, i: number): Walker {
   return { ...p, yaw: phase === 'shore' ? sea : p.yaw, speed: phase === 'walk' ? PACE : phase === 'away' ? AWAY : 0, here, lamp: i > 0 && t < letsGo(i) };
 }
 
+/** The small drum in front, two bars of eight steps: `t` in the middle of the skin, `d` softer, `c` on the rim. A step is so long, s. */
+const BARS = 't-ddc---t-ddc-c-';
+export const TAP = 0.25;
+export const tapAt = (step: number): string => BARS[((step % BARS.length) + BARS.length) % BARS.length];
+const HANDS = [...BARS].map((c, i) => (c === '-' ? -1 : [...BARS.slice(0, i)].filter((x) => x !== '-').length % 2));
+/** How far the stick in the left (0) or right hand is off the skin, 0..1. */
+export function tapping(t: number, hand: number): number {
+  let near = 9;
+  for (let n = Math.floor(t / TAP) - 2; n < t / TAP + 3; n++) if (HANDS[((n % BARS.length) + BARS.length) % BARS.length] === hand) near = Math.min(near, Math.abs(t - n * TAP));
+  return smoothstep(0, 0.19, near);
+}
+
 /** A lantern in somebody's hand. */
 export interface Lamp {
   /** The flame, 0 when it is out. */
@@ -171,6 +183,9 @@ export function drift(f: Pt, time: number, sky: Climate, dt: number): void {
 
 const busy = (p: Player): boolean => !!(p.carry || p.haul || p.lift || p.rope || p.seat || p.by || p.swim || p.roll || p.glide || p.dive?.under);
 
+/** Nobody gives a light away before the line has turned to the sea, s. */
+const SEES = WALK_SECS + 4;
+
 /** Hands out lanterns, lets the wind at them and sets them on the water. Runs ten times a second. */
 export function stepMarch(g: Game, dt: number): void {
   const w = g.world;
@@ -182,7 +197,7 @@ export function stepMarch(g: Game, dt: number): void {
   }
   let tale = tales.get(w);
   if (tale?.from !== m.from && Math.abs((tale?.from ?? 0) - m.from) > 1) {
-    tales.set(w, (tale = { from: m.from, sent: 0 }));
+    tales.set(w, (tale = { from: m.from, sent: 0, gave: new Set() }));
     if (m.t < 5) g.note(0, 'info', 'Trẻ con đang xếp hàng rước đèn ở sân hội. Đi cùng là có đèn!');
   }
   const kids = Array.from({ length: WALKERS }, (_, i) => walkerAt(m, i)).filter((k) => k.here > 0.5);
@@ -197,7 +212,7 @@ export function stepMarch(g: Game, dt: number): void {
     }
     if (!l) {
       // One lantern for each walk; whoever has set it on the water watches it go.
-      if (line > JOINS || Math.abs(at.y - PLAYER_STAND - w.terrain.at(at.x, at.z)) > 0.6 || w.floats.some((f) => f.by === p.id && f.at > m.from)) continue;
+      if (line > JOINS || Math.abs(at.y - PLAYER_STAND - w.terrain.at(at.x, at.z)) > 0.6 || tale!.gave.has(p.id)) continue;
       w.lamps.set(p.id, (l = { fire: 1, near: 0, still: 0, lost: 0 }));
       w.emit({ t: 'lamp', at: { ...at }, who: p.id, k: 1 });
     }
@@ -208,7 +223,7 @@ export function stepMarch(g: Game, dt: number): void {
       continue;
     }
     burn(g, p, l, at, kids, dt);
-    if (m.phase === 'shore' && l.fire > 0) launch(g, p, l, at, dt);
+    if (m.t > SEES && l.fire > 0) launch(g, p, l, at, dt, tale!.gave);
     else l.still = 0;
   }
 }
@@ -236,11 +251,12 @@ function burn(g: Game, p: Player, l: Lamp, at: Vec, kids: readonly Walker[], dt:
 }
 
 /** Whoever stands still at the edge gives the light to the sea. */
-function launch(g: Game, p: Player, l: Lamp, at: Vec, dt: number): void {
+function launch(g: Game, p: Player, l: Lamp, at: Vec, dt: number, gave: Set<number>): void {
   const { b } = fairOn(at.x, at.z);
   const v = p.body.linvel();
   l.still = b < -8.6 && b > -SETS - 1 && Math.hypot(v.x, v.z) < 1 ? l.still + dt : 0;
-  if (l.still < 0.8) return;
+  if (l.still < 1.2) return;
+  gave.add(p.id);
   g.world.lamps.delete(p.id);
   set(g.world, at, p.id);
   g.discover('march');
@@ -251,8 +267,8 @@ function set(w: World, at: Pt, by: number): void {
   w.floats.push({ ...p, at: w.time, by });
   w.emit({ t: 'float', at: v3(at.x, w.terrain.at(at.x, at.z) + 0.6, at.z), to: v3(p.x, 0, p.z), who: by });
 }
-/** Which walk has been announced, and how many of its children have set their light down. */
-const tales = new WeakMap<World, { from: number; sent: number }>();
+/** Which walk has been announced, how many of its children have set their light down, and which players have. */
+const tales = new WeakMap<World, { from: number; sent: number; gave: Set<number> }>();
 function children(w: World, m: March, tale: { sent: number }): void {
   const due = Array.from({ length: WALKERS - 1 }, (_, i) => i + 1).filter((i) => m.t >= letsGo(i)).length;
   while (tale.sent < due) {

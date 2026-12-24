@@ -159,14 +159,16 @@ describe('by the sea', () => {
     g.world.time += WALK_SECS + 1;
     const k = walkerAt(marchOf(g.world.time, AUTUMN)!, 5);
     add(1, k.x, k.z);
-    go(g, 1.8);
+    go(g, 2);
+    expect(g.world.floats, 'not before the children have turned to the sea').toEqual([]);
+    go(g, 3);
     expect(g.found).toContain('march');
     expect(g.world.floats.filter((f) => f.by === 1).length).toBe(1);
     expect(g.world.lamps.size).toBe(0);
     const { xu } = g;
-    go(g, 3);
-    expect(g.world.lamps.size, 'one lantern for each walk').toBe(0);
-    go(g, 70);
+    let again = 0;
+    go(g, 72, () => (again += g.world.lamps.size));
+    expect(again, 'one lantern for each walk').toBe(0);
     expect(g.xu).toBe(xu + 15);
   });
   test('a candle that is out stays in the hand', async () => {

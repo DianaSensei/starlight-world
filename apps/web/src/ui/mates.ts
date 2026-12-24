@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { CARGO, MATS, PARTS, type Vec } from '@starlight/sim';
+import { CARGO, marchOf, MATS, PARTS, walkerAt, WALK_SECS, type Vec } from '@starlight/sim';
 import type { Tag } from './hud';
 
 /** How long a sign stays up, s, and how far away a friend has to be for an arrow to them. */
@@ -44,6 +44,16 @@ export class Pings {
     }
     return out;
   }
+}
+
+/** Where the lantern walk is, for whoever has just heard of it or never went along. */
+export function marchTags(m: Mirror, me: Vec): Tag[] {
+  const march = marchOf(m.shown, m.town?.wish);
+  const own = m.players.get(m.you);
+  if (!march || !own || own.lamp || own.seated || march.t > WALK_SECS * 0.8 || (m.town?.found.includes('march') && march.t > 15)) return [];
+  const w = walkerAt(march, 0);
+  const far = Math.hypot(w.x - me.x, w.z - me.z);
+  return far < 9 || far > 160 ? [] : [{ cls: 'ring', text: `Rước đèn ${far.toFixed(0)} m`, p: { x: w.x, y: 3 + 2, z: w.z }, edge: true }];
 }
 
 /** Friends carry their name; those far away also have an arrow and the distance. */

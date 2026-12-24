@@ -2,6 +2,9 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { BREATH, calendarDay, dress, DT, enrol, Game, idleInput, KEEPER, pulls, raiseLookout, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type RopeRow, type ServerMsg, type Snap } from './protocol';
 
+/** How a lantern burns: 1 out, 2 about to go out, 3 well; 0 without one. */
+const glow = (l?: { fire: number }): number => (!l ? 0 : l.fire <= 0 ? 1 : l.fire < 0.55 ? 2 : 3);
+
 export interface Peer {
   id: number;
   send(m: ServerMsg): void;
@@ -292,7 +295,7 @@ export class Host {
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();
-        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0) | (p.dive?.under ? 4096 : 0) | (pulls(p) ? 8192 : 0) | (p.ride ? 16384 : 0) | (w.dragon?.riders.has(p.id) ? 65536 : 0) | (Math.hypot(p.input.mx, p.input.mz) > 0.1 ? 32768 : 0), p.carry, p.emote, r3(p.emoteAt), p.haul?.id ?? 0];
+        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0) | (p.dive?.under ? 4096 : 0) | (pulls(p) ? 8192 : 0) | (p.ride ? 16384 : 0) | (w.dragon?.riders.has(p.id) ? 65536 : 0) | (Math.hypot(p.input.mx, p.input.mz) > 0.1 ? 32768 : 0) | (glow(w.lamps.get(p.id)) << 17), p.carry, p.emote, r3(p.emoteAt), p.haul?.id ?? 0];
       }),
     };
   }

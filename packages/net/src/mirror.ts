@@ -126,6 +126,8 @@ export interface PlayerView {
   rides: boolean;
   /** Sits on the back of the dragon. */
   flies: boolean;
+  /** Its paper lantern: 0 none, 1 out, 2 about to go out, 3 burns well. */
+  lamp: number;
   /** Its legs move it, and not only the floor it stands on. */
   strides: boolean;
   /** Pulls the rope in its hands in. */
@@ -266,6 +268,7 @@ export class Mirror {
           v.rides = (p[6] & 16384) > 0;
           v.strides = (p[6] & 32768) > 0;
           v.flies = (p[6] & 65536) > 0;
+          v.lamp = (p[6] >> 17) & 3;
           v.carry = p[7];
           v.emote = p[8];
           v.emoteAt = p[9];
@@ -326,7 +329,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0 };
+      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, lamp: 0, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0 };
       this.players.set(id, v);
     }
     return v;

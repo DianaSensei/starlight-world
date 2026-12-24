@@ -18,6 +18,7 @@ import finds  # noqa: E402
 import goods  # noqa: E402
 import hats  # noqa: E402
 import islands  # noqa: E402
+import march  # noqa: E402
 import kit  # noqa: E402
 import models  # noqa: E402
 import places  # noqa: E402
@@ -45,7 +46,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **ropes.ROPES, **wall.WALL, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **march.MARCH, **ropes.ROPES, **wall.WALL, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue
