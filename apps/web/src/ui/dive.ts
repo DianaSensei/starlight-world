@@ -113,7 +113,7 @@ export class Breath {
     else if (say === 'gem') fill(this.line, 'Vừa đi về phía viên ngọc vừa bấm ', touch ? 'nút Nhảy' : kbd('Space'), ' để chộp.');
     else if (say === 'join') fill(this.line, 'Trẻ con đang rước đèn. Đi sát vào hàng là được đưa một cây đèn.');
     else if (say === 'lamp') fill(this.line, 'Đi theo hàng ra tới biển. Nến sợ gió: chạy nhanh là tắt.');
-    else if (say === 'weak') fill(this.line, 'Nến sắp tắt! Đi chậm lại, hoặc nép sau lưng bạn khác cho khuất gió.');
+    else if (say === 'weak') fill(this.line, 'Nến sắp tắt! Dừng lại cho lửa hồi, hoặc nép sau lưng bạn khác cho khuất gió.');
     else if (say === 'out') fill(this.line, 'Nến tắt rồi. Đứng sát một cây đèn còn sáng để châm lại.');
     else if (say === 'shore') fill(this.line, 'Ra mép nước rồi đứng yên một lúc để thả đèn xuống biển.');
     else if (say === 'sap') fill(this.line, 'Bước vào giữa hai sào lúc sào mở, bước ra trước lúc sào chập.');

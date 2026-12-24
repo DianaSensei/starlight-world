@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { describe, expect, test } from 'vitest';
 import { Game } from './game';
-import { airPast, drift, letsGo, marchOf, READY, SETS, SHORE, WALKERS, WALK_SECS, walkerAt, wayAt } from './march';
+import { airPast, drift, flicker, letsGo, marchOf, READY, SETS, SHORE, WALKERS, WALK_SECS, walkerAt, wayAt } from './march';
 import { v3 } from './math';
 import type { Player } from './players';
 import { DAY_SECONDS, fairAt, fairOn, resourceNodes, START_HOUR, Terrain, wind } from './terrain';
@@ -95,6 +95,27 @@ describe('a candle', () => {
     expect(airPast(p, v3(), t, CALM, false, [{ x: p.x + ux, z: p.z + uz }]), 'a friend to leeward').toBeCloseTo(still);
     expect(airPast(p, v3(), t, CALM, true, [])).toBe(0);
   });
+  test('lives through a walk to a friend, but not through a run, except with the wind behind', () => {
+    /** Seconds until it is out, 12 at most, on the way from the ground in a direction, from the wind (0) or against it (PI). */
+    const lasts = (speed: number, off: number, t: number): number => {
+      const w = wind(-6, 3.6, 12, t, CALM);
+      const a = Math.atan2(w.x, w.z) + off;
+      const v = v3(Math.sin(a) * speed, 0, Math.cos(a) * speed);
+      let fire = 1;
+      let s = 0;
+      for (; s < 12 && fire > 0; s += 0.1) fire = flicker(fire, airPast(v3(-6 + v.x * s, 3.6, 12 + v.z * s), v, t + s, CALM, false, []), 0.1);
+      return s;
+    };
+    const mean = (speed: number, off: number): number => {
+      const all = Array.from({ length: 30 }, (_, i) => lasts(speed, off, at(17.9) + i * 2.5));
+      return all.reduce((x, y) => x + y, 0) / all.length;
+    };
+    for (const off of [0, Math.PI / 2, -Math.PI / 2]) expect(mean(4.4, off), `walking, ${off.toFixed(1)} off the wind`).toBeGreaterThan(9);
+    expect(mean(4.4, Math.PI), 'walking against it').toBeGreaterThan(3.5);
+    expect(mean(7.2, Math.PI), 'running against it').toBeLessThan(2);
+    expect(mean(7.2, Math.PI / 2), 'running across it').toBeLessThan(4.5);
+    expect(mean(7.2, 0), 'running before it').toBeGreaterThan(8);
+  });
   test('is handed out in the line, dies when its bean runs, and comes back from a child', async () => {
     const { g, add } = await town(17.91);
     const k = walkerAt(marchOf(g.world.time, AUTUMN)!, 4);
@@ -103,8 +124,10 @@ describe('a candle', () => {
     expect(g.world.lamps.get(1)?.fire).toBeGreaterThan(0.9);
     go(g, 12, () => follow(g, p, 4));
     expect(g.world.lamps.get(1)?.fire, 'walking along').toBeGreaterThan(0.6);
-    Object.assign(p.input, { mx: 0, mz: -1, run: true, slow: false });
-    go(g, 1.8);
+    const q = p.body.translation();
+    const air = wind(q.x, q.y, q.z, g.world.time, g.world.sky);
+    Object.assign(p.input, { mx: -air.x / air.speed, mz: -air.z / air.speed, run: true, slow: false });
+    go(g, 2.5);
     expect(g.world.lamps.get(1)?.fire, 'running').toBe(0);
     p.input.run = false;
     go(g, 8, () => follow(g, p, 4));

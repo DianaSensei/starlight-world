@@ -133,10 +133,13 @@ export interface Lamp {
   still: number;
   lost: number;
 }
-/** Air that passes the candle faster than this shakes it, m/s: so much of the flame goes in a second for every m/s more, and comes back in calm air. */
-const HOLDS = 3.2;
-const SHAKES = 0.28;
+/** Air that passes the candle faster than this shakes it, m/s: so much of the flame goes in a second for every m/s more, and comes back in calm air.
+ * A walk is safe unless it goes on straight against the wind; a run is safe only with the wind behind. */
+const HOLDS = 5.8;
+const SHAKES = .3;
 const GROWS = 0.4;
+/** The flame a moment later, with so much air going past it. */
+export const flicker = (fire: number, u: number, dt: number): number => Math.min(1, fire + (u > HOLDS ? -(u - HOLDS) * SHAKES : GROWS) * dt);
 /** A body this near on the windward side leaves so much of the wind. */
 const BESIDE = 1.25;
 const LEE = 0.35;
@@ -235,7 +238,7 @@ function burn(g: Game, p: Player, l: Lamp, at: Vec, kids: readonly Walker[], dt:
   if (l.fire > 0) {
     const u = airPast(at, p.body.linvel(), w.time, w.sky, p.roof, [...kids, ...friends.map((f) => f.at)]);
     const wet = !p.roof && w.sky.rain > 0.2 ? 0.5 : 0;
-    l.fire = Math.min(1, l.fire + (u > HOLDS ? -(u - HOLDS) * SHAKES : GROWS) * dt - wet * dt);
+    l.fire = flicker(l.fire, u, dt) - wet * dt;
     if (l.fire > 0) return;
     Object.assign(l, { fire: 0, near: 0 });
     w.emit({ t: 'lamp', at: { ...at }, who: p.id, k: 0 });
