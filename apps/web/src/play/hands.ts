@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isWheel, keel, lack, layCells, len, localRot, MATS, nearestDir, partDef, priceOf, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, 
+  freeHold, grip, dist, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isMachine, isWheel, keel, lack, layCells, len, localRot, MATS, nearestDir, partDef, priceOf, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, 
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -713,6 +713,13 @@ export class Hands {
   /** What E would do right now. */
   get action(): Command | null {
     return this.tool.t === 'none' ? this.cmd : null;
+  }
+  /** The vehicle somebody works on or looks at. */
+  bench(): ConView | null {
+    const free = (c: ConView): boolean => !c.anchored && isMachine(c.parts);
+    if (this.tool.t === 'part' || this.tool.t === 'wire') return this.nearestMachine(5, (c) => free(c) && !c.live);
+    const c = this.tool.t === 'none' ? this.target()?.con : undefined;
+    return c && free(c) ? c : null;
   }
   nearestMachine(max: number, pickCon: (c: ConView) => boolean): ConView | null {
     const t = this.target();

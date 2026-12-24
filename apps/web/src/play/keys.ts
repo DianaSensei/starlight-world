@@ -103,7 +103,7 @@ export class Keys {
 }
 
 /** What keys and stick ask of the body, for a look that way. Nothing but the look counts while something else has the focus. */
-export function steer(k: Keys, on: boolean, look: { yaw: number; pitch: number }, tool: Tool['t'], roped: boolean): PlayerInput {
+export function steer(k: Keys, on: boolean, look: { yaw: number; pitch: number }, tool: Tool['t'], roped: boolean, lamp = false): PlayerInput {
   const f = on ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) || k.stick.y : 0;
   const r = on ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) || k.stick.x : 0;
   const l = Math.max(1, Math.hypot(f, r));
@@ -116,7 +116,8 @@ export function steer(k: Keys, on: boolean, look: { yaw: number; pitch: number }
     yaw,
     pitch,
     jump,
-    run: k.held('ShiftLeft', 'ShiftRight') || Math.hypot(k.stick.x, k.stick.y) > 0.96,
+    // A thumb rests at the rim of its stick; with a candle in the hand that must not blow it out.
+    run: k.held('ShiftLeft', 'ShiftRight') || (!lamp && Math.hypot(k.stick.x, k.stick.y) > 0.96),
     slow: on && (roped ? k.held('KeyT') : tool !== 'none' && (low || (k.left && tool === 'part'))),
     roll: low && tool === 'none',
     drive: { fwd: f, turn: r, act: jump ? 1 : 0, down: low ? 1 : 0 },

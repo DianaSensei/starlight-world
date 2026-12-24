@@ -10,7 +10,7 @@ import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge, type Drive } from './gauge';
 import { Breath } from './dive';
 import { marchTags, mateTags, Pings } from './mates';
-import { eventTags, RaceBox, strayed } from './race';
+import { eventTags, pickUp, RaceBox, strayed } from './race';
 import { SkyPill } from './sky';
 import { TugBox } from './tug';
 
@@ -39,6 +39,8 @@ export class Hud {
   onSlot: (i: number) => void = () => {};
   /** Race the player asked the way to. */
   guide = '';
+  /** What the coach points at. */
+  private signs: Tag[] = [];
   /** Who the player is speaking with: their sign is out of the way. */
   talking = '';
   readonly check = new CheckCard();
@@ -71,9 +73,14 @@ export class Hud {
   /** Sits on the thing that E would use. */
   private readonly grip = el('i.grip', { hidden: true });
   private gripAt: { x: number; y: number } | null = null;
+  /** Height of the label, px. */
+  private tipH = 0;
   private readonly bar = el('div.bar');
   private readonly toasts = el('div.toasts');
   private readonly banners = el('div');
+  /** Banners that came while another was up, and how long that one has been there, s. */
+  private readonly big: HTMLElement[] = [];
+  private bigT = 0;
   /** Discoveries wait here and show one at a time beside the view, not over the bean. */
   private readonly finds = el('div.finds');
   private readonly waiting: HTMLElement[] = [];
@@ -84,6 +91,9 @@ export class Hud {
   private readonly skies = new SkyPill();
   private seated = 0;
   private readonly tags = el('div.tags');
+  /** Right and lower edge of the orders, px, measured now and then. */
+  private card: [number, number] = [0, 0];
+  private cardT = 0;
   private readonly pool: HTMLElement[] = [];
   private pays: { p: Vec; xu: number; t: number }[] = [];
   private readonly chatLog = el('div');
@@ -130,11 +140,12 @@ export class Hud {
   frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: Drive | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
     const pulls = this.tug.frame(m, cam, playing, performance.now() / 1000);
-    show(this.reticle, playing && !seat && !pulls);
+    show(this.reticle, playing && !seat && !pulls && !this.talking);
     this.reticle.classList.toggle('hot', hot);
     this.root.classList.toggle('pulling', pulls);
     this.drawTip(playing && !pulls ? tip : null);
     this.hang(cam, playing && tip && !pulls ? mark : null, dt);
+    if (playing) this.stepBanners(dt);
     this.stepFinds(playing, dt);
     if (!t) return;
     this.count(t.xu, dt);
@@ -201,7 +212,9 @@ export class Hud {
     const h = this.root.clientHeight;
     const s = Vector3.Project(new Vector3(mark.x, mark.y, mark.z), Matrix.IdentityReadOnly, cam.getTransformationMatrix(), cam.viewport.toGlobal(w, h));
     const x = Math.max(w * 0.12, Math.min(w * 0.74, s.x));
-    const y = Math.max(h * 0.16, Math.min(h * 0.74, s.y));
+    // Over neither the tools nor the line that stands above them at times.
+    const foot = this.root.classList.contains('touch') ? 0 : (this.breath.root.hidden ? 96 : 152) + this.tipH;
+    const y = Math.max(h * 0.16, Math.min(h * 0.74, h - foot, s.y));
     // A jump to another thing is made at once, the sway of walking is smoothed.
     const k = !was || Math.hypot(x - was.x, y - was.y) > 60 ? 1 : Math.min(1, dt * 22);
     const at = (this.gripAt = was ? { x: was.x + (x - was.x) * k, y: was.y + (y - was.y) * k } : { x, y });
@@ -217,6 +230,7 @@ export class Hud {
     if (!t) return fill(this.tip);
     const keys = t.keys.filter(([, x]) => !ROUTINE.has(x) || (this.used[x] ?? 0) < ENOUGH);
     fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd(k), x))));
+    this.tipH = this.tip.offsetHeight;
   }
 
   setBar(slots: readonly (PartKind | null)[], tool: Tool, bag: Partial<Record<MatId, number>>, sandbox: boolean): void {
@@ -236,7 +250,8 @@ export class Hud {
     }), tool.t === 'wire' && el('div.slot.tool.on', 'Nối dây'), tool.t === 'rope' && el('div.slot.tool.on', 'Dây thừng'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'), tool.t === 'feed' && el('div.slot.tool.on', 'Mời'), tool.t === 'brush' && el('div.slot.tool.on', { soap: 'Xà phòng', glue: 'Hồ', water: 'Rửa', paint: 'Cọ' }[tool.what]));
   }
 
-  coach(parts: (string | [string])[] | null): void {
+  coach(parts: (string | [string])[] | null, signs: Tag[]): void {
+    this.signs = signs;
     const key = JSON.stringify(parts);
     if (key === this.coachKey) return;
     this.coachKey = key;
@@ -284,16 +299,17 @@ export class Hud {
         const wait = o.items.filter((id) => {
           const i = m.items.get(id);
           return i && Math.hypot(i.track.p.x - s.x, i.track.p.z - s.z) < 3.4;
-        }).length;
-        if (wait && d > 5 && !seen.has(`f${o.from}`)) {
+        });
+        if (wait.length && !seen.has(`f${o.from}`)) {
           seen.add(`f${o.from}`);
-          list.push({ cls: 'from', text: `Lấy hàng: ${wait}, ${d.toFixed(0)} m`, p: { x: s.x, y: s.y + 2.4, z: s.z }, edge: true });
+          if (d > 5) list.push({ cls: 'from', text: `Lấy hàng: ${wait.length}, ${d.toFixed(0)} m`, p: { x: s.x, y: s.y + 2.4, z: s.z }, edge: true });
+          else list.push(...pickUp(m, wait, me));
         }
         const lost = strayed(m, o.items, me, s, z);
         if (lost) list.push(lost);
         const dock = BY_SEA.has(o.id) && HARBOURS.find((h) => h.id === o.from);
         const far = dock ? Math.hypot(dock.x - me.x, dock.z - me.z) : 0;
-        if (dock && wait && far > 9) list.push({ cls: 'dock', text: `Bến thuyền ${far.toFixed(0)} m`, p: { x: dock.x - dock.dir, y: QUAY_H + 2.2, z: dock.z }, edge: true });
+        if (dock && wait.length && far > 9) list.push({ cls: 'dock', text: `Bến thuyền ${far.toFixed(0)} m`, p: { x: dock.x - dock.dir, y: QUAY_H + 2.2, z: dock.z }, edge: true });
       }
     }
     // Whoever has work to give waves a sign; the first of them is pointed out while the player has nothing to do.
@@ -320,7 +336,7 @@ export class Hud {
       const close = !bad && ((d.min !== undefined && i.temp < d.min + 8) || (d.max !== undefined && d.max < 50 && i.temp > d.max - 4));
       list.push({ cls: bad || close ? 'warn' : '', text: i.broken ? 'Hỏng' : `${i.temp.toFixed(0)} °C`, p: { x: i.track.p.x, y: i.track.p.y + 0.42, z: i.track.p.z } });
     }
-    list.push(...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me));
+    list.push(...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.signs);
     for (const x of this.pays) if (Math.hypot(x.p.x - me.x, x.p.z - me.z) < 40) list.push({ cls: 'pay', text: `+${x.xu} Xu`, p: { x: x.p.x, y: x.p.y + 0.95 + x.t * 0.45, z: x.p.z } });
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;
@@ -329,6 +345,13 @@ export class Hud {
     const o = cam.globalPosition;
     const f = cam.getDirection(Vector3.Backward());
     const edge: [number, number][] = [];
+    // The orders lie in the corner: signs that would slide under them go below, or beside them.
+    this.cardT -= dt;
+    if (this.cardT < 0) {
+      this.cardT = 0.4;
+      this.card = [this.orders.offsetLeft + this.orders.offsetWidth, this.orders.offsetTop + this.orders.offsetHeight];
+    }
+    const [right, below] = this.card;
     list.forEach((t, i) => {
       let e = this.pool[i];
       if (!e) {
@@ -352,10 +375,12 @@ export class Hud {
         x = w / 2 + dx * (front && k > 1 ? 1 : k);
         y = h / 2 + dy * (front && k > 1 ? 1 : k);
         e.style.setProperty('--way', `${Math.atan2(dy, dx).toFixed(2)}rad`);
-        // Two goals the same way: one above the other.
-        while (edge.some(([a, b]) => Math.abs(a - x) < 170 && Math.abs(b - y) < 30)) y -= 31;
+        if (x < right + 80 && y < below + 34) y = below + 34;
+        // Two goals the same way: one above the other, or below where the orders are.
+        const step = x < right + 80 && y < below + 100 ? 31 : -31;
+        while (edge.some(([a, b]) => Math.abs(a - x) < 170 && Math.abs(b - y) < 30)) y += step;
         edge.push([x, y]);
-      }
+      } else if (x < right + 60 && y < below + 26) [x, y] = right + 60 - x < below + 26 - y ? [right + 60, y] : [x, below + 26];
       show(e, !out || !!t.edge);
       const cls = `tag ${t.cls}${out ? ' off' : ''}`;
       if (e.className !== cls) e.className = cls;
@@ -386,12 +411,7 @@ export class Hud {
     this.pays.push({ p, xu, t: 0 });
   }
   note(n: Pick<Note, 'kind' | 'text' | 'more'>): void {
-    if (n.kind === 'story' || n.kind === 'level') {
-      const b = el('div.banner', el('strong', n.text), n.more && el('p', n.more));
-      fill(this.banners, b);
-      setTimeout(() => b.remove(), 5200);
-      return;
-    }
+    if (n.kind === 'story' || n.kind === 'level') return void this.big.push(el('div.banner', el('strong', n.text), n.more && el('p', n.more)));
     const last = this.toasts.lastElementChild;
     if (n.kind === 'found') {
       const pic = FINDS.find((f) => n.text.endsWith(`: ${f.name}`))?.icon;
@@ -405,6 +425,13 @@ export class Hud {
     // More to read stays longer.
     setTimeout(() => line.remove(), 3600 + 45 * (n.more?.length ?? 0));
   }
+  /** The end of an order and whatever happens at the same moment are read one after the other. */
+  private stepBanners(dt: number): void {
+    this.bigT += dt;
+    if (this.banners.firstElementChild && this.bigT < (this.big.length ? 3.4 : 5.2)) return;
+    this.bigT = 0;
+    fill(this.banners, this.big.shift());
+  }
   /** One card at a time, and only when nothing else asks for attention. */
   private stepFinds(playing: boolean, dt: number): void {
     if (this.find) {
@@ -416,7 +443,7 @@ export class Hud {
       return;
     }
     if (!this.waiting.length) return void (this.calm = 0);
-    const busy = !playing || this.banners.childElementCount > 0;
+    const busy = !playing || this.banners.childElementCount + this.big.length > 0;
     this.calm = busy ? 0 : this.calm + dt;
     if (this.calm < (this.coachBox.hidden ? 1.5 : 14)) return;
     this.find = this.waiting.shift()!;

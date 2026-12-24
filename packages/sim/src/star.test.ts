@@ -28,7 +28,7 @@ test('one star falls each night, near where it is aimed, and burns out at dawn',
   const { g } = await start(19.5);
   wait(g, 5);
   expect(g.star).toBeUndefined();
-  g.done.push('first');
+  g.done.push('first', 'bridge');
   let last = v3();
   wait(g, 190, () => {
     if (g.star) last = g.world.itemPos(g.star.item);
@@ -50,6 +50,16 @@ test('one star falls each night, near where it is aimed, and burns out at dawn',
   wait(g, 1);
   expect(g.star).toBeDefined();
 }, 60000);
+
+test('a town that has just finished an order is left alone with it for a while', async () => {
+  const { g } = await start(21);
+  wait(g, 1);
+  g.done.push('first', 'bridge');
+  wait(g, 40);
+  expect(g.star).toBeUndefined();
+  wait(g, 8);
+  expect(g.star).toBeDefined();
+});
 
 test('a star lands where it is aimed, too hot to hold for long', async () => {
   const { g, p } = await start();

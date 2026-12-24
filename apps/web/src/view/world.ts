@@ -42,6 +42,8 @@ import { WallView } from './wall';
 import { WreckView } from './wreck';
 import { rod, TownView } from './town';
 
+/** So far below its place a load is drawn for whoever carries it and looks through the eyes of the bean, m. */
+const LOW = 0.3;
 /** What a ghost shows besides the frame of the part: a sail is chosen by its cloth, a rudder by its blade. */
 const MORE: Partial<Record<string, readonly string[]>> = { sail: ['sail.cloth'], rudder: ['rudder.blade'], pulley: ['pulley.block', 'pulley.wheel'], winch: ['winch.drum'], bell: ['bell.cup', 'bell.tongue'] };
 export interface Ghost {
@@ -207,7 +209,7 @@ export class WorldView {
     drawColumn(dyn, eye, time);
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);
-    this.drawItems(m, dt, time, eye, marks.target ?? 0);
+    this.drawItems(m, dt, time, eye, marks.target ?? 0, marks.hideMe ? (m.players.get(m.you)?.carry ?? 0) : 0);
     this.ropes.draw(dyn, m, eye, dt, time);
     this.drawPlayers(m, dt, time, marks);
     this.shoppers.draw(dyn, dt, time, eye, own);
@@ -293,7 +295,7 @@ export class WorldView {
     }
   }
 
-  private drawItems(m: Mirror, dt: number, time: number, eye: Vec, target: number): void {
+  private drawItems(m: Mirror, dt: number, time: number, eye: Vec, target: number, mine: number): void {
     this.steam += dt;
     const puff = this.steam > 0.22;
     if (puff) this.steam = 0;
@@ -302,30 +304,28 @@ export class WorldView {
     for (const i of m.items.values()) {
       if (i.boxed) continue;
       const r = sizeOf(i);
-      if (!held.has(i.id)) this.wake?.box(i.track.p, i.track.q, r, r, r);
-      if (i.kind === 'star') {
-        this.star.draw(this.dyn, this.fx, i, held.has(i.id), eye, dt, time, this.spots);
-        continue;
-      }
-      if (i.kind === 'snow') {
-        drawBall(this.dyn, i, i.id === target ? time : -1);
-        continue;
-      }
-      if (isCritter(i.kind)) {
-        this.critters.draw(this.dyn, i, held.has(i.id), dt, time);
-        continue;
-      }
-      const d = cargoDef(i.kind as CargoKind);
       const p = i.track.p;
-      if (i.broken) this.dyn.get(`c_${i.kind}`).add(v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
-      else this.dyn.get(`c_${i.kind}`).add(p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, i.id === target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
-      if (puff && d.t0 !== undefined && !i.broken) {
-        if (p.y < -0.3) {
-          if (i.temp > 55) this.bubble(v3(p.x, p.y + 0.24, p.z), 0.3);
-        } else if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
-        else if (i.temp < 0) this.fx.add({ p: v3(p.x + (Math.random() - 0.5) * 0.3, p.y - 0.1, p.z + (Math.random() - 0.5) * 0.3), v: v3(0, -0.2, 0), size: 0.05, grow: 0.12, paint: 7, life: 0.9, drag: 0.6 });
-      }
+      if (!held.has(i.id)) this.wake?.box(p, i.track.q, r, r, r);
+      // Through the eyes, the arms with a load hang low, and the view over it is free.
+      const low = i.id === mine ? LOW : 0;
+      p.y -= low;
+      this.drawItem(i, held.has(i.id), puff, dt, time, eye, i.id === target);
+      p.y += low;
     }
+  }
+  private drawItem(i: ItemView, held: boolean, puff: boolean, dt: number, time: number, eye: Vec, target: boolean): void {
+    if (i.kind === 'star') return this.star.draw(this.dyn, this.fx, i, held, eye, dt, time, this.spots);
+    if (i.kind === 'snow') return drawBall(this.dyn, i, target ? time : -1);
+    if (isCritter(i.kind)) return this.critters.draw(this.dyn, i, held, dt, time);
+    const d = cargoDef(i.kind as CargoKind);
+    const p = i.track.p;
+    if (i.broken) this.dyn.get(`c_${i.kind}`).add(v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
+    else this.dyn.get(`c_${i.kind}`).add(p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
+    if (!puff || d.t0 === undefined || i.broken) return;
+    if (p.y < -0.3) {
+      if (i.temp > 55) this.bubble(v3(p.x, p.y + 0.24, p.z), 0.3);
+    } else if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
+    else if (i.temp < 0) this.fx.add({ p: v3(p.x + (Math.random() - 0.5) * 0.3, p.y - 0.1, p.z + (Math.random() - 0.5) * 0.3), v: v3(0, -0.2, 0), size: 0.05, grow: 0.12, paint: 7, life: 0.9, drag: 0.6 });
   }
 
   /** Frosty breath, sweat, or fire, so friends can see how a bean is doing. */
