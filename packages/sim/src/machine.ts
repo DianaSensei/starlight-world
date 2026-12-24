@@ -22,7 +22,7 @@ const FULL = 0xffff;
 /** Goods in someone's hands pass through beans: nobody can be pushed, or lifted, by what they carry. */
 export const GROUPS = { solid: (0x0001 << 16) | FULL, bean: (0x0004 << 16) | FULL, held: (0x0008 << 16) | (FULL & ~0x0004), item: (0x0020 << 16) | FULL, slab: (0x0010 << 16) | 0x0020, tile: (0x0001 << 16) | (FULL & ~0x0020), deck: (0x0020 << 16) | (FULL & ~0x0020), look: (FULL << 16) | (FULL & ~0x0010), ghost: 0 } as const;
 
-/** Parts give no hold to the old turtle, which swims for ever and would crush them: it shoves them aside by itself. */
+/** Parts give no hold to the old turtle: nothing stops it, so it would tear boats off their moorings or turn them over. It shoves them aside by itself. */
 export const ELDER_BIT = 0x0100;
 const HOLDS = ((FULL << 16) | (FULL & ~ELDER_BIT)) >>> 0;
 

@@ -10,6 +10,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import critters  # noqa: E402
+import elder  # noqa: E402
 import finds  # noqa: E402
 import goods  # noqa: E402
 import hats  # noqa: E402
@@ -41,7 +42,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **rigging.RIGGING, **ropes.ROPES, **wall.WALL, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **rigging.RIGGING, **ropes.ROPES, **wall.WALL, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue
@@ -95,7 +96,7 @@ if '--icons' in args or opt('--sheet'):
         cam.location = mid
         cam.data.ortho_scale = max(hi[0] - lo[0], hi[1] - lo[1]) * 1.06
 
-    pos = {'fan.spin': (0, 0, 0), 'turbine.spin': (0, -.16, .22), 'gyro.spin': (0, 0, .01), 'lever.arm': (0, 0, -.1), 'sail.cloth': (0, 0, .64), 'sail.tell': (0, 0, 3.22)}
+    pos = {'fan.spin': (0, 0, 0), 'turbine.spin': (0, -.16, .22), 'gyro.spin': (0, 0, .01), 'lever.arm': (0, 0, -.1), 'sail.cloth': (0, 0, .64), 'sail.tell': (0, 0, 3.22), 'elder.head': (0, -1.2, .03), 'elder.fin': (.74, -.78, -.04), 'elder.paddle': (.6, .98, -.06), 'elder.tail': (0, 1.28, -.02), 'elder.bell': (0, -1.42, -.13)}
     if '--icons' in args:
         dst = os.path.join(OUT, 'icons')
         os.makedirs(dst, exist_ok=True)

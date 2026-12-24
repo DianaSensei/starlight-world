@@ -6,6 +6,8 @@ import { SPRINGS } from './dive';
 import { ELDER_LAP, ELDER_PACE, ELDER_REST, elderAt, SHELL } from './elder';
 import { Game } from './game';
 import type { Player } from './players';
+import { CELL } from './grid';
+import type { Machine } from './machine';
 import { drop, makeWorld, run } from './testkit';
 import { rotate, v3 } from './math';
 import type { World } from './world';
@@ -76,7 +78,7 @@ test('swimmers climb on, hold on through the dive and get off at the village', a
       const q = w.elder.now.p;
       low = Math.min(low, pos(b).y);
       off = Math.max(off, Math.hypot(pos(b).x - q.x, pos(b).z - q.z));
-      air = Math.min(air, b.dive!.air);
+      if (b.ride) air = Math.min(air, b.dive!.air);
     }
     // Only one of the two stays on for the second dive.
     if (w.time > 47 && w.time < 48.5) o.input.mx = 1;
@@ -127,19 +129,29 @@ test('a rider lets go whenever it wants, and floats up when its air runs out', a
   w.dispose();
 }, 20000);
 
-test('it pushes a raft aside without breaking it', async () => {
-  const w = await makeWorld();
-  const at = round.find((r) => r.t > 38 && r.p.y > -0.2 && r.speed > ELDER_PACE * 0.95)!;
-  settle(w, at.t - 4);
-  const raft = new Builder();
-  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) raft.put('float', x, 0, z), raft.put('wood', x, 1, z);
-  const c = drop(w, raft.con, at.p.x, 0, at.p.z);
-  const n = c.parts.length;
-  const from = w.machines.get(c.id)!.posOf(c.parts[24]);
-  run(w, 12);
-  expect(w.constructs.get(c.id)?.parts.length).toBe(n);
-  const to = w.machines.get(c.id)!.posOf(c.parts[24]);
-  expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(1.5);
-  expect(Math.abs(to.y - from.y)).toBeLessThan(0.4);
-  w.dispose();
+test('it shoves a boat aside, and leaves one that is moored tied up and upright', async () => {
+  // Swimming at full speed at the surface, a moment after the first dive.
+  const t = round.find((r) => r.t > 38 && r.p.y > -0.2 && r.speed > ELDER_PACE * 0.95)!.t;
+  const at = elderAt(t + 1).p;
+  for (const [half, moored] of [[2, false], [2, true], [4, true]] as const) {
+    const w = await makeWorld();
+    settle(w, t - 9);
+    const raft = new Builder();
+    for (let x = -half; x <= half; x++) for (let z = -half; z <= half; z++) raft.put('float', x, 0, z), raft.put(half > 2 && (x + z) % 2 === 0 ? 'brick' : 'wood', x, 1, z);
+    const c = drop(w, raft.con, Math.round(at.x / CELL), 0, Math.round(at.z / CELL));
+    const n = c.parts.length;
+    const mid = c.parts[n >> 1];
+    const m = (): Machine => w.machines.get(c.id)!;
+    const from = m().posOf(mid);
+    const id = w.id();
+    if (moored) w.ropes.set(id, { id, len: 9, goal: 9, a: { k: 'part', c: c.id, id: mid.id, at: v3(0, 0.25, 0) }, b: { k: 'still', at: v3(from.x - 6, 0.6, from.z - 5) }, hands: new Map(), pull: 0, load: 0, slip: 0 });
+    let up = 1;
+    run(w, 15, () => void (up = Math.min(up, m().dirOf(mid, v3(0, 1, 0)).y)));
+    const to = m().posOf(mid);
+    expect(w.constructs.get(c.id)?.parts.length).toBe(n);
+    expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(1.5);
+    expect(up).toBeGreaterThan(0.95);
+    expect(w.ropes.has(id)).toBe(moored);
+    w.dispose();
+  }
 }, 20000);
