@@ -129,6 +129,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .alarm.calm { background: var(--glass); }
 .alarm.fine { background: rgb(20 92 84 / .9); }
 .kitebox .speed { min-width: 96px; }
+.kitebox .dash span { white-space: nowrap; }
 .kitebox .pull { position: relative; height: 10px; }
 .kitebox .pull::after { content: ''; position: absolute; left: 86%; top: 0; bottom: 0; width: 2px; background: rgb(255 255 255 / .75); }
 .kitebox .pull i.mid { background: var(--lamp); }

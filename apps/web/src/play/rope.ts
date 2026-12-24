@@ -276,6 +276,7 @@ export function knotOn(m: Mirror, hit: Hit): { word: string; cmd: Command } | un
   const on = (e: End | undefined): boolean => !!e && ((hit.t === 'part' && e.k === 'part' && e.id === hit.part.id) || ((hit.t === 'item' || hit.t === 'bean') && e.k === hit.t && e.id === hit.id));
   for (const r of m.ropes.values())
     for (const end of ['a', 'b'] as const)
-      if (on(r[end])) return r.a && r.b ? { word: hoists(m, r) && gear(m, r[end]) !== 'winch' ? 'Tháo móc' : 'Tháo dây', cmd: { c: 'untie', id: r.id, end } } : { word: 'Gỡ dây', cmd: { c: 'untie', id: r.id } };
+      // The line of a kite is wound up at the rack, never untied.
+      if (!r.line && on(r[end])) return r.a && r.b ? { word: hoists(m, r) && gear(m, r[end]) !== 'winch' ? 'Tháo móc' : 'Tháo dây', cmd: { c: 'untie', id: r.id, end } } : { word: 'Gỡ dây', cmd: { c: 'untie', id: r.id } };
   return undefined;
 }

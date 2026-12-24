@@ -209,7 +209,7 @@ export class Hands {
       const meant = seen?.t === 'bean' || seen?.t === 'person';
       const free = !you.carry && !you.lifting && !you.held;
       const reel = seen?.t === 'item' || this.hit?.t === 'item' ? m.items.get(this.hit?.t === 'item' ? this.hit.id : 0)?.kind === 'spool' : false;
-      const play = tug ?? (free && !meant && (on === 'ground' || folk) ? potting(m, this.me, eye) : null) ?? (free && (on === 'ground' || folk || reel) ? kiting(m, this.me, eye, reel ? null : seen) : null);
+      const play = tug ?? (free && !meant && (on === 'ground' || folk) ? potting(m, this.me, eye) : null) ?? (free ? kiting(m, this.me, eye, reel ? null : seen, this.hit, on === 'ground' || folk || reel) : null);
       if (play) {
         this.mark = play.at;
         return this.say(play);

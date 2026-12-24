@@ -31,9 +31,12 @@ function slotAt(me: Vec, eye: { pos: Vec; dir: Vec }): { kind: KiteKind; at: Vec
     .sort((a, b) => off(eye, a.at) - off(eye, b.at))[0];
 }
 
-/** For free hands: a kite on the rack, the line of one that flies by itself, or a friend who holds one up. */
-export function kiting(m: Mirror, me: Vec, eye: { pos: Vec; dir: Vec }, seen: Hit | null): (Say & { at: Vec }) | null {
-  const mate = seen?.t === 'bean' ? m.players.get(seen.id) : undefined;
+/** For free hands: a kite on the rack, the line of one that flies by itself, or a friend who holds one up.
+ *  `near`: what rough aim finds. Unless `open` that is something else, and only a reel that a kite runs away with comes first. */
+export function kiting(m: Mirror, me: Vec, eye: { pos: Vec; dir: Vec }, seen: Hit | null, near: Hit | null = seen, open = true): (Say & { at: Vec }) | null {
+  // Rough aim is enough for a friend with a kite.
+  const who = seen?.t === 'bean' ? seen : near;
+  const mate = who?.t === 'bean' ? m.players.get(who.id) : undefined;
   const lent = mate?.carry ?? 0;
   if (mate && isKite(m.items.get(lent)?.kind ?? '') && !lineRow(m, lent)?.hands.length && dist(mate.track.p, me) < NEAR)
     return { tip: { title: nameOf(m.items.get(lent)!.kind), lines: [`${called(m, mate.id)} giữ diều, bạn cầm dây đi ra xa.`], keys: [['E', 'Cầm dây']] }, cmd: { c: 'line', id: lent }, at: mate.track.p };
@@ -44,9 +47,10 @@ export function kiting(m: Mirror, me: Vec, eye: { pos: Vec; dir: Vec }, seen: Hi
     const reel = r.b.k === 'item' && m.items.get(r.b.id)?.kind === 'spool';
     if (!at || dist(at, me) > NEAR || off(eye, at) > (reel ? RUNS : KNOT)) continue;
     const k = m.items.get(r.a.id);
+    if (!open && !(reel && k?.up)) continue;
     return { tip: { title: reel ? 'Cuộn dây diều' : 'Dây diều', lines: k?.up ? [`Diều đang ở trên cao ${Math.round(k.track.p.y - at.y)} m.`] : [], keys: [['E', reel ? 'Chụp lấy' : 'Cầm dây']] }, cmd: { c: 'line', id: r.a.id }, at };
   }
-  const slot = seen && seen.t !== 'ground' && seen.t !== 'building' ? undefined : slotAt(me, eye);
+  const slot = !open || (seen && seen.t !== 'ground' && seen.t !== 'building') ? undefined : slotAt(me, eye);
   if (!slot) return null;
   return { tip: { title: nameOf(slot.kind), lines: [cargoDef(slot.kind).text ?? ''], keys: [['E', 'Lấy diều']] }, cmd: { c: 'kite', kind: slot.kind }, at: slot.at };
 }
