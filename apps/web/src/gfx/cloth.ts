@@ -14,7 +14,7 @@ vec3 see=texture2D(textureSampler,uv).rgb;
 if(k<.003){gl_FragColor=vec4(see*mix(1.,.5+.5*smoothstep(0.,.07,low-uv.y),cloth.x),1.);return;}
 // Far out of focus: a spiral of samples, turned from pixel to pixel so that no rings show.
 float a=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283;vec3 c=vec3(0.);float s=0.;
-for(int i=0;i<26;i++){float f=(float(i)+.5)/26.;float r=.1*sqrt(f);float b=a+float(i)*2.39996;vec2 p=uv+vec2(cos(b)/asp,sin(b))*r;vec3 q=texture2D(textureSampler,clamp(p,.002,.998)).rgb;float w=.25+dot(q,q);c+=q*w;s+=w;}
+for(int i=0;i<TAPS;i++){float f=(float(i)+.5)/float(TAPS);float r=.1*sqrt(f);float b=a+float(i)*2.39996;vec2 p=uv+vec2(cos(b)/asp,sin(b))*r;vec3 q=texture2D(textureSampler,clamp(p,.002,.998)).rgb;float w=.25+dot(q,q);c+=q*w;s+=w;}
 c/=s;
 // Threads over and under, as wide as five pixels of a small screen, with a pinhole between each four.
 vec2 q=vec2(x,uv.y+.012*sin(x*5.))*132.;vec2 f=fract(q)-.5;float over=mod(floor(q.x)+floor(q.y),2.);float th=1.-3.2*(over>.5?f.x*f.x:f.y*f.y);float pin=smoothstep(.3,.5,abs(f.x))*smoothstep(.3,.5,abs(f.y));
@@ -31,7 +31,8 @@ export class Cloth {
   private k = 0;
   private lift = 0;
 
-  constructor(private readonly camera: Camera) {}
+  /** `taps`: samples of the blur behind the weave. */
+  constructor(private readonly camera: Camera, private readonly taps: number) {}
 
   /** `on` puts it over the eyes; `step` is how fast its bean walks, m/s, which makes it bob. */
   frame(on: boolean, step: number, time: number, dt: number): void {
@@ -48,7 +49,7 @@ export class Cloth {
   private worn = false;
   private time = 0;
   private make(): PostProcess {
-    const p = new PostProcess('cloth', 'pdCloth', ['cloth', 'screen'], null, 1, this.camera, Texture.BILINEAR_SAMPLINGMODE);
+    const p = new PostProcess('cloth', 'pdCloth', ['cloth', 'screen'], null, 1, this.camera, Texture.BILINEAR_SAMPLINGMODE, undefined, false, `#define TAPS ${this.taps}\n`);
     p.onApply = (e) => {
       const k = this.k * this.k * (3 - 2 * this.k);
       e.setFloat4('cloth', k, this.time, this.lift, 0);
