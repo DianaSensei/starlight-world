@@ -21,6 +21,7 @@ import { Finale } from './finale';
 import { Eye } from './camera';
 import { Coach } from './coach';
 import { snowy } from './carry';
+import { outlook } from './dragon';
 import { Hands } from './hands';
 import { Lens } from './lens';
 import { Keys, steer } from './keys';
@@ -588,6 +589,7 @@ export class App {
     const gone = Math.hypot(me.x - this.lastMe.x, me.y - this.lastMe.y, me.z - this.lastMe.z);
     this.coach.moved += gone;
     const loose = !!p && (p.glide || p.roll || p.flies || hanging(p));
+    outlook.frame(eye, p, this.lookIdle, dt);
     if (dt > 0 && gone < 4) this.pace += ((loose ? gone / dt : 0) - this.pace) * Math.min(1, dt * 5);
     if (p?.glide && this.pace > 3) this.coach.flew = true;
     if (me.x > CANAL.x1 && me.y > 2 && me.z > CANAL.z0 && me.z < CANAL.z1) this.coach.bridged = true;

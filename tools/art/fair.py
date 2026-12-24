@@ -154,3 +154,24 @@ def t_whack(s):
     s.cyl((0, -.02, 0), .031, .26, 'red', 'y', 10, .006)
     s.torus((0, .12, 0), .031, .007, 'yellow', 'y', 12, 4)
     s.rod((0, -.22, 0), (.05, -.36, .02), .007, 'y_clay2', 5)
+
+
+@fair
+def t_tugcloth(s):
+    """The red cloth knotted round the middle of the rope, which runs along X through the origin. Its two ends hang down."""
+    for x, r in ((-.06, .046), (0, .056), (.062, .048)):
+        s.torus((x, 0, 0), r, .032, 'y_red', 'x', 18, 9)
+    s.ball((0, .0, .085), .05, 'y_red', (1, 1.1, .8), 12)
+    cards = []
+    n = 6
+    for side, tip, twist in ((-1, -.13, .05), (1, .1, -.04)):
+        row = []
+        for j in range(n + 1):
+            f = j / n
+            x, w = side * .015 + (tip - side * .015) * f, .035 + .05 * f
+            y, z = -.03 - .4 * f, .1 + .02 * math.sin(f * 5 + side) - .03 * f
+            row.append((Vector((x - w, y + (.05 if side < 0 else -.05) * (j == n), z + twist * f)), Vector((x + w, y - (.05 if side < 0 else -.05) * (j == n), z - twist * f))))
+        for (a, b), (c, d) in zip(row, row[1:]):
+            for off, turn in ((.003, 1), (-.003, -1)):
+                cards.append(([p + Vector((0, 0, off)) for p in (c, d, b, a)][::turn], 'y_red'))
+    s._cards(cards, lambda p: Vector((0, 0, p.z - .08)))
