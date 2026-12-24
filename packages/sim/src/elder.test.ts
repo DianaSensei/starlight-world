@@ -197,13 +197,18 @@ test('it shoves a boat aside, and leaves one that is moored tied up and upright'
     const from = m().posOf(mid);
     const id = w.id();
     if (moored) w.ropes.set(id, { id, len: 9, goal: 9, a: { k: 'part', c: c.id, id: mid.id, at: v3(0, 0.25, 0) }, b: { k: 'still', at: v3(from.x - 6, 0.6, from.z - 5) }, hands: new Map(), pull: 0, load: 0, slip: 0 });
-    let up = 1;
-    run(w, 15, () => void (up = Math.min(up, m().dirOf(mid, v3(0, 1, 0)).y)));
+    let [up, most] = [1, 0];
+    run(w, 15, () => {
+      up = Math.min(up, m().dirOf(mid, v3(0, 1, 0)).y);
+      most = Math.max(most, w.ropes.get(id)?.pull ?? 0);
+    });
     const to = m().posOf(mid);
     expect(w.constructs.get(c.id)?.parts.length).toBe(n);
     expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(1.5);
     expect(up).toBeGreaterThan(0.95);
     expect(w.ropes.has(id)).toBe(moored);
+    // The rope of a light raft holds without a hard jerk.
+    if (half === 2) expect(most).toBeLessThan(2500);
     w.dispose();
   }
 }, 20000);
