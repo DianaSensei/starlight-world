@@ -1,6 +1,6 @@
 import type { MatId } from './materials';
 import { BUILDINGS, HOMES, PEOPLE, type Person } from './town';
-import { DAY_SECONDS, resourceNodes, type ResourceNode, type Terrain } from './terrain';
+import { DAY_SECONDS, fairAt, resourceNodes, type ResourceNode, type Terrain } from './terrain';
 import { Ways, type Pt } from './ways';
 import { dayAt, wetHours, type SkyWish } from './weather';
 
@@ -92,17 +92,21 @@ const show = (deg: number): Place => {
 };
 const chase = (r: number, v: number, doing: Doing = 'run'): Place => ({ x: M.x, z: M.z + r, yaw: 0, doing, open: true, loop: { x: M.x, z: M.z, r, v } });
 const water = (i: number): Place => ({ ...beside(PLANTERS[i], 0, 0.85), yaw: PLANTERS[i].yaw + Math.PI, doing: 'water', open: true });
+/** At the edge of the festival ground towards the sea, with the ropes and the poles in front. */
+const fan = (i: number): Place => ({ ...fairAt(-3.2 + i * 1.5, -7.45 + (i % 2) * 0.22), yaw: Math.atan2(0.6, 0.8), doing: 'watch', open: true });
+/** Once there are festivals, that is from the second day on, they go there instead. */
+const feast = (d: number, i: number, other: Place): Place => (d ? fan(i) : other);
 const crates = (): Place => ({ x: 41.2, z: 52.6, yaw: 1.2, doing: 'load', open: true });
 
 /** Hour and place; a day begins and ends at home. `d` counts the days, so that not all of them are alike. */
 type Plan = (d: number) => [number, Place][];
 const PLANS: Record<string, Plan> = {
-  'Bé Na': (d) => [[7.1, chase(5.4, 2.7)], [8.8, seat(2, 0)], [11.2, seat(0, 1)], [12.5, door(0)], [14.4, d % 2 ? show(200) : quay(1)], [15.8, chase(5.4, 2.7)], [17, shop(0, -1)], [18.1, show(150)], [19.4, quay(2)], [21, shop(0, -1)], [21.9, door(0)]],
-  'Thằng Tí': (d) => [[6.8, chase(6.1, 2.9)], [8.9, seat(2, 1)], [11.3, seat(3, 0)], [12.4, d % 2 ? bank(200, 'doze') : door(1)], [14.2, quay(0)], [15.8, chase(6.1, 2.9)], [17.6, drum()], [18.8, show(210)], [19.5, quay(3)], [21.1, chase(6.1, 2.9)], [22.2, door(1)]],
-  'Anh Lực': (d) => [[6.4, quay(5)], [7.4, shop(1)], [9.2, crates()], [9.7, shop(1)], [10.2, crates()], [10.7, shop(1)], [11.6, seat(1, 0)], [12.8, bank(100, 'doze')], [14.5, crates()], [15, shop(1)], ...(d % 2 ? [[15.6, crates()], [16.1, shop(1)]] as [number, Place][] : []), [19.4, quay(5)], [21, shop(1)], [22.6, door(2)]],
+  'Bé Na': (d) => [[7.1, chase(5.4, 2.7)], [8.8, seat(2, 0)], [11.2, seat(0, 1)], [12.5, door(0)], [14.4, d % 2 ? show(200) : quay(1)], [15.8, chase(5.4, 2.7)], [17, shop(0, -1)], [18.1, feast(d, 2, show(150))], [19.4, quay(2)], [21, shop(0, -1)], [21.9, door(0)]],
+  'Thằng Tí': (d) => [[6.8, chase(6.1, 2.9)], [8.9, seat(2, 1)], [11.3, seat(3, 0)], [12.4, d % 2 ? bank(200, 'doze') : door(1)], [14.2, quay(0)], [15.8, chase(6.1, 2.9)], [17.6, drum()], [18.4, feast(d, 3, show(210))], [19.9, quay(3)], [21.1, chase(6.1, 2.9)], [22.2, door(1)]],
+  'Anh Lực': (d) => [[6.4, quay(5)], [7.4, shop(1)], [9.2, crates()], [9.7, shop(1)], [10.2, crates()], [10.7, shop(1)], [11.6, seat(1, 0)], [12.8, bank(100, 'doze')], [14.5, crates()], [15, shop(1)], ...(d % 2 ? [[15.6, crates()], [16.1, shop(1)]] as [number, Place][] : []), [18.9, feast(d, 0, quay(5))], [21, shop(1)], [22.6, door(2)]],
   'Dì Út': () => [[6, shop(0)], [11.3, seat(0, 0)], [12.6, door(0)], [14.2, shop(0)], [22.4, door(0)]],
-  'Cụ Đồ': (d) => [[5.6, chase(15, -1.05, 'stroll')], [7.2, shop(6)], [8.7, seat(2, 2)], [11.4, door(3)], [14, d % 3 ? bank(250) : seat(3, 1)], [16.2, shop(6)], [21.3, door(3)]],
-  'Chị Mận': (d) => [[6.7, shop(4)], [9.3, water(6)], [9.7, water(5)], [10.1, water(4)], [10.6, shop(4)], [11.5, seat(1, 1)], [12.8, door(2)], [14.6, shop(4)], ...(d % 2 ? [[16, bank(300)], [16.8, shop(4)]] as [number, Place][] : []), [19.2, quay(4)], [20.9, shop(4)], [22.3, door(2)]],
+  'Cụ Đồ': (d) => [[5.6, chase(15, -1.05, 'stroll')], [7.2, shop(6)], [8.7, seat(2, 2)], [11.4, door(3)], [14, d % 3 ? bank(250) : seat(3, 1)], [16.2, shop(6)], ...(d ? [[17.3, fan(4)], [19.2, shop(6)]] as [number, Place][] : []), [21.3, door(3)]],
+  'Chị Mận': (d) => [[6.7, shop(4)], [9.3, water(6)], [9.7, water(5)], [10.1, water(4)], [10.6, shop(4)], [11.5, seat(1, 1)], [12.8, door(2)], [14.6, shop(4)], ...(d % 2 ? [[16, bank(300)], [16.8, shop(4)]] as [number, Place][] : []), [18.6, feast(d, 1, quay(4))], [20.4, shop(4)], [22.3, door(2)]],
   'Cô Ba': (d) => [[5.3, shop(7, -1)], [10.4, door(1)], [11.5, seat(3, 2)], [12.7, door(1)], [15.2, d % 2 ? bank(330) : shop(7, -1)], [16.4, shop(7, -1)], [23.3, door(1)]],
 };
 
