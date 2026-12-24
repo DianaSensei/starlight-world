@@ -321,7 +321,8 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
 - Trò chơi trong sân lúc nào cũng chơi được; hội chỉ thêm người, nhạc, đèn và phần thưởng.
 - **Nhảy sạp** (`sap.ts`): sáu cặp sào tre, mỗi cặp một màu đầu sào. Bước tới gần là bà con chạy lại ngồi gõ, chín giây không ai nhảy thì thôi; ngày hội xuân thì gõ suốt buổi. Sào đập nhịp ba: mở, mở, chập. Một bài có 16 nhịp chậm (1,5 giây) rồi 12 nhịp nhanh (1,2 giây).
   - Bước vào giữa hai sào lúc mở, ra trước lúc chập là qua một cặp. Chỉ tính cặp khác cặp vừa qua, mỗi nhịp một cặp, nên chạy thẳng một mạch không ăn điểm. Bị kẹp thì sào hất sang khoảng trống bên cạnh và đếm lại từ đầu.
-  - Nhấc chân trễ 0,12 giây sau tiếng chập vẫn thoát, để bạn ở mạng chậm chơi được.
+  - Mỗi cái chạm phím là một bước: thả phím thì đậu tự trôi tới giữa cặp sào hoặc khoảng trống đang đi tới. Nhấc chân trễ 0,18 giây sau tiếng chập vẫn thoát. Nhờ vậy mạng trễ 130 ms mỗi chiều vẫn nhảy được trọn hàng.
+  - Cú hất rơi xuống trước nhịp kế tiếp, nên ai cứ bấm đều tay thì vào lại đúng nhịp.
   - Có một người nhảy mẫu, ngày hội thì hai. Phố giữ kỷ lục số cặp qua liền; ngày hội xuân ai qua liền 12 cặp thì cả phố được 20 Xu, mỗi hội một lần.
   - Ba khám phá: qua hết một hàng sào, hai bạn cùng nhảy, nhảy trọn một bài.
 
