@@ -391,16 +391,23 @@ def belt__top(s):
             s.cyl((x, (y0 + y1) / 2, z), .03, .004, 'm_zinc', 'x', 12, 0)
 
 
+def rib(s, side):
+    """A third of one arm of the arrow that travels along with the belt: cut like this it bends round the rollers. The origin lies on the rubber."""
+    w, d, t = side * .13 / 3, .0125, .017
+    p = [(0, d + t), (0, d - t), (w, -d - t), (w, t - d)]
+    up = [(a, .0095, b) for a, b in p]
+    dn = [(a, -.004, b) for a, b in p]
+    s.faces(outward([up] + [[up[i], up[(i + 1) % 4], dn[(i + 1) % 4], dn[i]] for i in range(4)], (w / 2, -.02, 0)), 'm_yellow')
+
+
 @model
 def belt__rib(s):
-    """An arrow of rubber that travels along with the belt. The origin is its place on the way."""
-    w, d, t = .13, .075, .034
-    top, low = .222, .21
-    for x in (1, -1):
-        p = [(0, d), (0, d - t), (x * w, -t), (x * w, 0)]
-        up = [(a, top, b) for a, b in p]
-        dn = [(a * 1.03, low, b) for a, b in p]
-        s.faces(outward([up] + [[up[i], up[(i + 1) % 4], dn[(i + 1) % 4], dn[i]] for i in range(4)], (x * w / 2, low - .02, d / 2 - t)), 'm_yellow')
+    rib(s, 1)
+
+
+@model
+def belt__rib2(s):
+    rib(s, -1)
 
 
 @model

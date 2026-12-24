@@ -35,17 +35,22 @@ function facing(c: ConView, p: Part): Quat {
   return qAxis(Y, Math.atan2(f.x, f.z));
 }
 
-/** Speed of a belt, m/s, how far its arrows are apart, and where it bends round its rollers: from the middle, and how sharply, metres. */
+/** Speed of a belt, m/s, how far its arrows are apart, how high its rubber lies above the middle, and where it bends round its rollers: from the middle, and how sharply, metres. */
 const BELT = 2.5;
 const GAP = 0.25;
+const RUBBER = 0.2125;
 const FLAT = 0.175;
 const BEND = 0.0735;
-/** An arrow that is `s` past the middle of its belt: along it, up, and how far it leans over the edge, radians. It sinks into the rubber where it comes and goes. */
+/** Each arm of an arrow is cut into so many strips, that it can bend. Every one lies beside and behind the last, metres. */
+const STRIPS = 3;
+const ASIDE = 0.13 / STRIPS;
+const BEHIND = 0.075 / STRIPS;
+/** A strip that is `s` past the middle of its belt: along it, up from the rubber, and how far it leans over the edge, radians. It sinks into the rubber where it comes and goes. */
 export function arrow(s: number): { z: number; y: number; a: number } {
-  const over = Math.max(0, Math.abs(s) - FLAT);
-  const a = over / BEND;
   const way = Math.sign(s);
-  return { z: over ? way * (FLAT + BEND * Math.sin(a)) : s, y: -BEND * (1 - Math.cos(a)) - 0.014 * smoothstep(GAP - 0.05, GAP, Math.abs(s)), a: way * a };
+  const a = Math.max(0, Math.abs(s) - FLAT) / BEND;
+  const r = BEND - 0.02 * smoothstep(GAP - 0.05, GAP, Math.abs(s));
+  return { z: way * (Math.min(Math.abs(s), FLAT) + r * Math.sin(a)), y: r * Math.cos(a) - BEND, a: way * a };
 }
 /** Length of the red thread in a thermometer that shows `t` °C, metres. */
 export const thread = (t: number): number => clamp(0.02 + (t + 20) * 0.002, 0.012, 0.268);
@@ -208,11 +213,15 @@ const MOVES: Partial<Record<PartKind, (w: Works, j: Job) => void>> = {
   },
   belt(w, { raw, e }) {
     w.piece('belt.top');
-    const s = w.gone(BELT * Math.sign(raw) * e);
-    for (let i = 0; i < 2; i++) {
-      const { z, y, a } = arrow(s + (i - 1) * GAP);
-      w.put('belt.rib', v3(0, y, z), qAxis(X, a));
-    }
+    const gone = w.gone(BELT * Math.sign(raw) * e);
+    for (let i = -2; i < 2; i++)
+      for (let k = 0; k < STRIPS; k++) {
+        const s = gone + i * GAP + (1 - k) * BEHIND;
+        if (Math.abs(s) >= GAP) continue;
+        const { z, y, a } = arrow(s);
+        w.put('belt.rib', v3(k * ASIDE, RUBBER + y, z), qAxis(X, a));
+        w.put('belt.rib2', v3(-k * ASIDE, RUBBER + y, z), qAxis(X, a));
+      }
   },
   clamp(w, { c, p, e }) {
     // Before a machine is let go the jaws stand ready.

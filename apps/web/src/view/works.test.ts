@@ -163,16 +163,31 @@ test('belts carry their arrows the way they push, in step with those that were s
   expect(back[0]).toBeLessThan(after[0]);
 });
 
-test('an arrow leans over the edge of its belt and is gone inside the rubber before the next belt takes over', () => {
-  expect(arrow(0)).toEqual({ z: 0, y: -0, a: 0 });
+test('an arrow bends round the rollers of its belt and is gone inside the rubber before the next belt takes over', () => {
+  expect(arrow(0)).toEqual({ z: 0, y: 0, a: 0 });
+  // Above the rubber, wherever it goes: flat on top, round the axle of a roller at both ends.
+  const over = (z: number, y: number): number => (Math.abs(z) > 0.175 ? Math.hypot(Math.abs(z) - 0.175, y + 0.0735) - 0.0735 : y);
   let last = arrow(-0.25);
   for (let s = -0.249; s <= 0.25; s += 0.001) {
     const now = arrow(s);
     expect(now.z).toBeGreaterThan(last.z);
-    expect(Math.abs(now.y - last.y)).toBeLessThan(0.003);
+    expect(over(now.z, now.y)).toBeGreaterThan(-0.0201);
+    expect(over(now.z, now.y)).toBeLessThan(0.0001);
     last = now;
   }
-  for (const s of [-0.25, 0.25]) expect(arrow(s).y).toBeLessThan(-0.0735 * (1 - Math.cos(0.075 / 0.0735)) - 0.012);
+  for (const s of [-0.25, 0.25]) expect(over(arrow(s).z, arrow(s).y)).toBeLessThan(-0.019);
+  // The same for all strips as they are drawn, with their own place on the part.
+  const b = new Bench('belt');
+  for (let i = 0; i < 40; i++) {
+    const strips = b.draw(1, 0.011).filter((d) => d.name.startsWith('belt.rib'));
+    expect(strips.length).toBeGreaterThan(8);
+    for (const d of strips) {
+      const y = d.p.y - b.at.y - 0.2125;
+      expect(over(d.p.z - b.at.z, y)).toBeLessThan(0.0001);
+      expect(over(d.p.z - b.at.z, y)).toBeGreaterThan(-0.0201);
+      expect(Math.abs(d.p.x - b.at.x)).toBeLessThan(0.1);
+    }
+  }
 });
 
 test('instruments point at what they measure', () => {
