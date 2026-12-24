@@ -22,6 +22,10 @@ const FULL = 0xffff;
 /** Goods in someone's hands pass through beans: nobody can be pushed, or lifted, by what they carry. */
 export const GROUPS = { solid: (0x0001 << 16) | FULL, bean: (0x0004 << 16) | FULL, held: (0x0008 << 16) | (FULL & ~0x0004), item: (0x0020 << 16) | FULL, slab: (0x0010 << 16) | 0x0020, tile: (0x0001 << 16) | (FULL & ~0x0020), deck: (0x0020 << 16) | (FULL & ~0x0020), look: (FULL << 16) | (FULL & ~0x0010), ghost: 0 } as const;
 
+/** Parts give no hold to the old turtle, which swims for ever and would crush them: it shoves them aside by itself. */
+export const ELDER_BIT = 0x0100;
+const HOLDS = ((FULL << 16) | (FULL & ~ELDER_BIT)) >>> 0;
+
 /** What a driver (person or autopilot) asks of a machine, each -1..1. */
 export interface Controls {
   fwd: number;
@@ -212,6 +216,7 @@ export class Machine {
       .setFrictionCombineRule(skin.rule)
       .setRestitution(d.bounce ?? 0.02)
       .setCollisionGroups(GROUPS.solid)
+      .setSolverGroups(HOLDS)
       .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
       .setContactForceEventThreshold(8);
     if (isWheel(p.kind) && this.wheelKg) {
@@ -249,6 +254,7 @@ export class Machine {
         .setFriction(skin.friction)
         .setFrictionCombineRule(skin.rule)
         .setCollisionGroups(GROUPS.slab)
+        .setSolverGroups(HOLDS)
         .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
         .setContactForceEventThreshold(8);
       const c = world.createCollider(desc, this.bodies.get(g)!);

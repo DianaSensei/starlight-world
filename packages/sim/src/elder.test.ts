@@ -1,0 +1,145 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { expect, test } from 'vitest';
+import { Builder } from './builder';
+import { CRAGS, cragR } from './crags';
+import { SPRINGS } from './dive';
+import { ELDER_LAP, ELDER_PACE, ELDER_REST, elderAt, SHELL } from './elder';
+import { Game } from './game';
+import type { Player } from './players';
+import { drop, makeWorld, run } from './testkit';
+import { rotate, v3 } from './math';
+import type { World } from './world';
+
+const pos = (p: Player): { x: number; y: number; z: number } => p.body.translation();
+const step = 0.25;
+const round = Array.from({ length: ELDER_LAP / step }, (_, i) => ({ t: i * step, ...elderAt(i * step) }));
+const settle = (w: World, t: number): void => {
+  w.time = t;
+  run(w, 0.05);
+};
+
+test('the old turtle keeps clear of the ground and of every rock', async () => {
+  const w = await makeWorld();
+  const near: string[] = [];
+  for (const { t, p, q } of round) {
+    let room = 99;
+    for (const x of [-1, 0, 1]) for (const z of [-1, 0, 1]) {
+      const o = rotate(q, v3(x * SHELL.x * 0.75, -0.25, z * SHELL.z * 0.75));
+      room = Math.min(room, p.y + o.y - w.terrain.at(p.x + o.x, p.z + o.z));
+    }
+    for (const c of CRAGS) room = Math.min(room, Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) - cragR(c) - 1);
+    if (room < 0.7) near.push(`${t} s at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}: ${room.toFixed(2)}`);
+  }
+  expect(near).toEqual([]);
+  w.dispose();
+});
+
+test('it swims smoothly and comes up for air in time', () => {
+  let [under, longest] = [0, 0];
+  for (const [i, a] of round.entries()) {
+    const b = round[(i + 1) % round.length];
+    expect(Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y, b.p.z - a.p.z) / step, `${a.t} s`).toBeLessThan(ELDER_PACE * 1.25);
+    expect(Math.abs(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw))) / step, `${a.t} s`).toBeLessThan(0.75);
+    under = a.p.y < -0.9 ? under + step : 0;
+    longest = Math.max(longest, under);
+  }
+  expect(longest).toBeLessThan(23);
+  expect(round.filter((r) => r.speed < 0.01).length * step).toBeGreaterThan(2 * ELDER_REST - 1);
+  // It carries its riders right through the bubbles.
+  for (const n of [0, 1, 2, 7]) expect(Math.min(...round.map((r) => Math.hypot(r.p.x - SPRINGS[n].x, r.p.z - SPRINGS[n].z))), `spring ${n}`).toBeLessThan(0.8);
+});
+
+test('swimmers climb on, hold on through the dive and get off at the village', async () => {
+  await makeWorld();
+  const g = new Game(RAPIER);
+  const w = g.world;
+  const sail = (until: () => boolean, each = (): void => {}): void => {
+    for (let i = 0; i < ELDER_LAP * 60 && !until(); i++) each(), g.tick();
+  };
+  const [p, o] = [1, 2].map((i) => w.addPlayer(i, `Đậu ${i}`, i));
+  w.time = 2;
+  g.tick();
+  const e = { ...w.elder.now.p };
+  p.body.setTranslation(v3(e.x - 3, -0.1, e.z + 0.4), true);
+  o.body.setTranslation(v3(e.x + 3, -0.1, e.z - 0.4), true);
+  sail(() => w.time > 2.5);
+  p.input.mx = 1;
+  o.input.mx = -1;
+  sail(() => w.time > 7, () => {
+    if (pos(p).x > e.x - 0.35) p.input.mx = 0;
+    if (pos(o).x < e.x + 0.35) o.input.mx = 0;
+  });
+  for (const b of [p, o]) expect(b.floor).toBe(w.elder.body.handle);
+  let [low, off, air] = [0, 0, 99];
+  sail(() => w.time > 62, () => {
+    for (const b of [p, o]) {
+      const q = w.elder.now.p;
+      low = Math.min(low, pos(b).y);
+      off = Math.max(off, Math.hypot(pos(b).x - q.x, pos(b).z - q.z));
+      air = Math.min(air, b.dive!.air);
+    }
+    // Only one of the two stays on for the second dive.
+    if (w.time > 47 && w.time < 48.5) o.input.mx = 1;
+    else o.input.mx = 0;
+    if (w.time < 45) return;
+    off = 0;
+  });
+  expect(low).toBeLessThan(-2);
+  expect(air).toBeGreaterThan(12);
+  expect(p.floor).toBe(w.elder.body.handle);
+  expect(o.floor).toBeNull();
+  expect(elderAt(w.time).speed).toBe(0);
+  expect(g.found).toContain('elder');
+  expect(g.found).toContain('elder2');
+  // The kelp is the longest dive: without the bubbles on the way it would take nearly all the air there is.
+  air = 99;
+  sail(() => w.time > 112, () => void (air = Math.min(air, p.dive!.air)));
+  expect(air).toBeGreaterThan(12);
+  expect(p.floor).toBe(w.elder.body.handle);
+}, 20000);
+
+test('a rider lets go whenever it wants, and floats up when its air runs out', async () => {
+  const w = await makeWorld();
+  const p = w.addPlayer(1, 'Thử', 1);
+  // In the middle of the long dive.
+  const deep = round.find((r) => r.t > ELDER_LAP / 2 && r.p.y < -4.8)!;
+  const board = (): void => {
+    settle(w, deep.t);
+    const e = w.elder.now;
+    p.dive = { under: true, air: 25, lung: 25, gasp: false };
+    p.body.setTranslation(v3(e.p.x, e.p.y + SHELL.y + 0.45, e.p.z), true);
+    p.body.setLinvel(v3(), true);
+    run(w, 0.5);
+    expect(p.ride).toBeDefined();
+  };
+  board();
+  p.input.mx = 1;
+  run(w, 1);
+  expect(p.ride).toBeUndefined();
+  expect(p.dive!.under).toBe(true);
+  p.input.mx = 0;
+  board();
+  p.dive!.air = 3;
+  run(w, 2.5);
+  expect(p.ride).toBeUndefined();
+  run(w, 2);
+  expect(pos(p).y).toBeGreaterThan(-0.6);
+  w.dispose();
+}, 20000);
+
+test('it pushes a raft aside without breaking it', async () => {
+  const w = await makeWorld();
+  const at = round.find((r) => r.t > 38 && r.p.y > -0.2 && r.speed > ELDER_PACE * 0.95)!;
+  settle(w, at.t - 4);
+  const raft = new Builder();
+  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) raft.put('float', x, 0, z), raft.put('wood', x, 1, z);
+  const c = drop(w, raft.con, at.p.x, 0, at.p.z);
+  const n = c.parts.length;
+  const from = w.machines.get(c.id)!.posOf(c.parts[24]);
+  run(w, 12);
+  expect(w.constructs.get(c.id)?.parts.length).toBe(n);
+  const to = w.machines.get(c.id)!.posOf(c.parts[24]);
+  expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(1.5);
+  expect(Math.abs(to.y - from.y)).toBeLessThan(0.4);
+  w.dispose();
+}, 20000);

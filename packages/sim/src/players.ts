@@ -5,6 +5,7 @@ import { cargoDef } from './cargo';
 import { add, addScaled, clamp, norm, rotate, scale, sub, v3, type Vec } from './math';
 import type { Coat } from './coat';
 import { stepDive, type Dive } from './dive';
+import { stepRide, type Ride } from './elder';
 import { legs, PUFFS, type FxId } from './food';
 import { fling, landing, stepHeld, type Grip } from './friends';
 import { haulShare, type Haul } from './haul';
@@ -99,6 +100,8 @@ export interface Player {
   curlAt: number;
   rollAt: number;
   dive?: Dive;
+  /** Holds on to the old turtle under water. */
+  ride?: Ride;
   /** Is at the bell of the wreck, which rings once for every visit. */
   rang?: boolean;
 }
@@ -144,6 +147,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     return;
   }
   if (stepHeld(w, p, dt)) return;
+  if (stepRide(w, p, dt)) return;
   if (stepDive(w, p, dt)) return;
   const at = b.translation();
   const v = b.linvel();
@@ -184,7 +188,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const rule = hangs(p) ? Min : Average;
   if (p.collider.frictionCombineRule() !== rule) p.collider.setFrictionCombineRule(rule);
   if (ground && fling(w, p, ground)) ground = null;
-  p.floor = ground?.body?.isDynamic() ? ground.body.handle : null;
+  p.floor = !ground?.body || ground.body.isFixed() ? null : ground.body.handle;
   p.grounded = ground !== null;
   p.swim = !ground && at.y < 0.15;
   const drive = clamp(Math.hypot(inp.mx, inp.mz), 0, 1);
