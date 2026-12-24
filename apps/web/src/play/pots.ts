@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { bellyAt, clamp, clothOf, FAIR, meantFor, smoothstep, STANDS, TURNS, turned, whole, type Cloth, type Command, type PotKind, type Vec } from '@starlight/sim';
+import { bellyAt, clamp, clothOf, FAIR, inFair, meantFor, smoothstep, STANDS, TURNS, turned, whole, type Cloth, type Command, type PotKind, type Vec } from '@starlight/sim';
 import type { Say } from './things';
 
 /** What is heard of a pot that swings. */
@@ -63,10 +63,10 @@ export function potting(m: Mirror, at: Vec, eye: { pos: Vec; dir: Vec }): (Say &
 /** The one key under the cloth: the stick comes down the way one looks. */
 export const strike = (m: Mirror, yaw: number): Command | null => (myCloth(m) ? { c: 'whack', yaw } : null);
 
-/** Who the words of this player are for: a friend in earshot with a cloth over the eyes. */
+/** Who the words of this player are for: a friend in earshot with a cloth over the eyes. Only for those on the ground or right beside it: next door somebody may be building. */
 export function callee(m: Mirror, yaw: number): { cloth: Cloth; name: string } | null {
   const me = m.players.get(m.you);
-  if (!me || me.seated || !m.pots?.cloths.length || myCloth(m)) return null;
+  if (!me || me.seated || !m.pots?.cloths.length || myCloth(m) || !inFair(me.track.p.x, me.track.p.z, 3)) return null;
   const cloth = meantFor(m.pots.cloths, me.track.p, yaw, (id) => m.players.get(id)?.track.p);
   return cloth ? { cloth, name: m.players.get(cloth.who)?.name ?? 'Đậu' } : null;
 }

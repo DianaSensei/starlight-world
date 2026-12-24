@@ -106,6 +106,8 @@ export class Hud {
   readonly chatInput = el<'input'>('input', { hidden: true, maxLength: 120, placeholder: 'Nhắn cả phố, Enter để gửi' });
   private tipKey = '';
   private barKey = '';
+  /** A tool is in hand. */
+  private busy = false;
   private orderKey = '';
   private coachKey = '';
 
@@ -148,7 +150,7 @@ export class Hud {
     const pulls = this.tug.frame(m, cam, playing, performance.now() / 1000);
     this.root.classList.toggle('blind', this.blind.frame(m, cam, playing, dt));
     const look = cam.getDirection(Vector3.Backward());
-    this.root.classList.toggle('calling', this.calling.frame(m, Math.atan2(look.x, look.z), playing && !seat && !pulls && !this.talking, dt));
+    this.root.classList.toggle('calling', this.calling.frame(m, Math.atan2(look.x, look.z), playing && !seat && !pulls && !this.talking && !this.busy, dt));
     show(this.reticle, playing && !seat && !pulls && !this.talking);
     this.reticle.classList.toggle('hot', hot);
     this.root.classList.toggle('pulling', pulls);
@@ -243,6 +245,7 @@ export class Hud {
   }
 
   setBar(slots: readonly (PartKind | null)[], tool: Tool, bag: Partial<Record<MatId, number>>, sandbox: boolean): void {
+    this.busy = tool.t !== 'none';
     const can = slots.map((k) => {
       if (!k) return 0;
       if (sandbox) return -1;

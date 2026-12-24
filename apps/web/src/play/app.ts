@@ -396,7 +396,7 @@ export class App {
     if (myCloth(this.mirror) && !['Space', 'KeyE', 'KeyV', 'Enter', 'Escape'].includes(code)) return;
     // While somebody waits for an answer the numbers are presents, and words for a friend who sees nothing.
     if (digit && this.talk.who) return this.talk.give(Number(digit[1]) - 1);
-    if (digit && callee(this.mirror, this.eye.yaw)) return Number(digit[1]) > WORDS.length ? undefined : this.cmd({ c: 'call', w: Number(digit[1]) - 1 });
+    if (digit && !h.building && callee(this.mirror, this.eye.yaw)) return Number(digit[1]) > WORDS.length ? undefined : this.cmd({ c: 'call', w: Number(digit[1]) - 1 });
     if (digit) {
       const t = h.target();
       const n = Number(digit[1]) - 1;
