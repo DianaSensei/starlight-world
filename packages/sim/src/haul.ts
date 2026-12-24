@@ -3,7 +3,7 @@ import { brace } from './brace';
 import { cargoDef, weightOf } from './cargo';
 import { square } from './carry';
 import { LIFT_LIMIT, liftLimit } from './food';
-import { add, clamp, dist, len, qConj, rotate, scale, sub, v3, yawOf, type Vec } from './math';
+import { add, clamp, dist, len, norm, qConj, rotate, scale, sub, v3, yawOf, type Vec } from './math';
 import { isWheel } from './parts';
 import type { Player } from './players';
 import type { World } from './world';
@@ -116,6 +116,16 @@ export function takeHold(w: World, p: Player, id: number, part?: number): string
   return undefined;
 }
 
+/** Beans on either side of a load keep it in the middle, however unevenly they walk. Shoulder to shoulder there is no room, so they hold it in front. */
+function between(w: World, id: number, me: Vec, to: Vec): Vec {
+  const crew = [...w.players.values()].filter((p) => p.haul?.id === id).map((p) => p.body.translation());
+  const mid = scale(crew.reduce((a, b) => add(a, b), v3()), 1 / crew.length);
+  const way = v3(mid.x - me.x, 0, mid.z - me.z);
+  const l = len(way);
+  const k = clamp((l - 0.4) / 0.2, 0, 1);
+  return k ? norm(add(scale(way, k / l), scale(to, 1 - k))) : to;
+}
+
 /** Everybody who holds on pulls towards their own hands, with no more than one bean can: enough of them, and it lifts off. */
 export function stepHaul(w: World, p: Player, dt: number): void {
   const h = p.haul;
@@ -145,7 +155,9 @@ export function stepHaul(w: World, p: Player, dt: number): void {
   const most = liftLimit(p) * SPARE * 9.81;
   // Goods are held under their middle, a block where the hands are.
   const from = h.part === undefined ? c : g;
-  const hand = v3(me.x + to.x * ARM, me.y + 0.06 + clamp((p.input.pitch + 0.12) / 0.75, 0, 1) * RAISE, me.z + to.z * ARM);
+  const K = (globalThis as unknown as { K?: { mid: boolean; slow: boolean } }).K;
+  const aim = K?.mid && h.part === undefined && n > 1 ? between(w, h.id, me, to) : to;
+  const hand = v3(me.x + aim.x * ARM, me.y + 0.06 + clamp((p.input.pitch + 0.12) / 0.75, 0, 1) * RAISE, me.z + aim.z * ARM);
   const d = sub(hand, v3(g.x, from.y, g.z));
   const pace = Math.min(1, 3.5 / Math.max(len(d) * 9, 1e-6));
   const want = add(scale(d, 9 * pace), v3(pv.x, Math.max(-1, Math.min(1, pv.y)), pv.z));

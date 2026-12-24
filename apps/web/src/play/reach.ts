@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, BED_REACH, BUILDINGS, CELL, clamp, dot, isBed, isCritter, len, norm, partDef, qConj, rotate, sizeOf, sub, v3, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, BED_REACH, BUILDINGS, CELL, clamp, dot, isBed, isCritter, len, lifted, LIFT_LIMIT, norm, partDef, qConj, rotate, sizeOf, sub, v3, weightOf, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { FOLK } from '../view/residents';
 import { groupBounds, pick, type Hit } from './pick';
@@ -80,6 +80,9 @@ export class Reach {
       if (n) return this.keep(n.hit);
       this.held = null;
     }
+    // A friend beside a load for several is there to help, not to be picked up.
+    const load = direct?.t === 'bean' && list.find((n) => n.score < 1.3 && n.hit.t === 'item' && this.heavy(n.hit.id));
+    if (load) return this.keep(load.hit);
     if (direct && sure === 2) return this.keep(direct);
     // What the reticle rests on without a use of its own still beats things that are not much better placed.
     if (direct && sure === 1 && (!list[0] || list[0].score > 0.75)) return this.keep(direct);
@@ -145,6 +148,10 @@ export class Reach {
     if (h.t === 'item' || h.t === 'person' || h.t === 'bean') return 2;
     if (h.t === 'building') return opens(h.b) ? 2 : 0;
     return h.t === 'node' && !this.empty(h.node) ? 2 : 0;
+  }
+  private heavy(id: number): boolean {
+    const it = this.m.items.get(id);
+    return !!it && weightOf(it) - lifted(it, it.track.p.y) > LIFT_LIMIT;
   }
   private empty(n: ResourceNode): boolean {
     return (this.m.nodeLow.get(n.id) ?? 24) < 2;
