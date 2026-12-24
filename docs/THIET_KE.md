@@ -420,6 +420,16 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Tới biển, cả hàng quay mặt ra khơi rồi lần lượt thả đèn hoa. Đứng yên ở mép nước là đèn của mình cũng xuống theo. Gió đất đẩy đèn ra xa; đèn của người chơi ra tới khơi thì cả phố được 15 Xu.
   - Mỗi lượt rước mỗi người một cây đèn. Bỏ hàng đi quá xa, hay tay bận việc khác, thì đèn được trả lại.
   - Ba khám phá: thả đèn, châm lại nến, xin lửa của bạn.
+- **Múa lân** (`lion.ts`, hình ở `view/lion.ts` và `view/luck.ts`, trang chơi ở `play/lion.ts` và `ui/lion.ts`, mẫu ở `tools/art/lion.py`): hai con lân ngủ trên bàn gỗ ở mép sân hội phía chợ, ngày nào cũng vào múa được, lại gần thì nó mở mắt. Người vào trước đội đầu, người vào sau cầm đuôi. Chơi một mình thì có bé trong phố múa đuôi, bấm C là đứng lên vai bé, bấm lần nữa thì xuống. Đứng yên thì đầu lân quay theo hướng nhìn.
+  - Tấm vải dài 1,65 m nối hai người, căng thì người này kéo người kia. Mỗi người tự đi bằng chân mình, nên muốn đi đẹp phải nhìn nhau.
+  - Giữ Space là nhún gối, thả ra là nhảy, và bạn mình thấy gối mình nhún. Thả lệch không quá 0,15 giây thì cả con lân bật cao 1,5 m. Lệch tới 0,4 giây thì lân vấp, càng lệch càng thấp. Nhảy một mình thì tấm vải níu lại, chỉ nhấc được chân.
+  - Nhảy một mình lúc bạn cầm đuôi đang nhún thì đáp xuống vai bạn. Đứng đó cao thêm 1,14 m, được 12 giây. Người dưới thả Space là tung người trên lên tới 3 m.
+  - Mạng chậm không làm hỏng nhịp: luật lấy phần lớn theo thời điểm trên màn hình người nhảy, một phần theo lúc tin tới, nên hai người đếm "một, hai, ba" qua điện thoại hay nhảy theo tiếng trống đều khớp. Cú đớp cũng tính theo chỗ cái miệng đang ở trên màn hình của người đớp.
+  - **Hái lộc**: giờ hội, năm sạp chìa sào treo cây xà lách với bao đỏ, mỗi ngày một thứ tự khác. Hai cây thấp đứng đất đớp được, hai cây ở 2,35 và 2,6 m phải nhảy, cây 3,5 m phải tung từ trên vai. Mỗi cây 10 đến 40 Xu, ăn hết cả năm thêm 60 Xu và cả chợ đốt pháo giấy.
+  - Đứng dưới lộc thì ô chữ cuối màn hình nói cách lấy theo độ cao của nó. Trống và chập cheng đi theo con lân gần nhất, lân càng hứng thì đánh càng dồn; đớp, vẫy đuôi đáp lại và nhảy trúng nhịp đều làm nó hứng.
+  - Đớp trúng bạn đứng trước miệng thì bạn nảy lên và được may mắn cả năm. Đang múa thì không còn tay nào cho việc khác. Xuống nước hoặc lên xe là rời con lân.
+  - Pháo giấy nháy không quá ba lần một giây.
+  - Ba khám phá: hai bạn bật cùng lúc, hái lộc từ trên vai bạn, hái hết lộc cả chợ.
 
 ### Dung nham
 

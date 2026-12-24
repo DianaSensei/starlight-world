@@ -18,6 +18,7 @@ import { markOf, Reach } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
 import { myCloth, potting } from './pots';
+import { lioning, myLion } from './lion';
 import { bearing, kiteWork, kiting } from './kiting';
 import { myPlace, tugging } from './tugging';
 import { brushing, feeding } from './treat';
@@ -178,6 +179,7 @@ export class Hands {
     if (this.pull) return this.aimPull(this.pull);
     if (myPlace(m) >= 0) return this.say(tugging(m, this.me, eye.dir)!);
     if (myCloth(m)) return this.say(potting(m, this.me, eye)!);
+    if (myLion(m)) return this.say(lioning(m, this.me, eye)!);
     if ((this.tip = hauling(m, you))) return void (this.cmd = { c: 'drop' });
     const line = m.ropes.get(you.rope);
     if (line || tool.t === 'rope') {
@@ -210,7 +212,10 @@ export class Hands {
       const free = !you.carry && !you.lifting && !you.held;
       const reel = seen?.t === 'item' || this.hit?.t === 'item' ? m.items.get(this.hit?.t === 'item' ? this.hit.id : 0)?.kind === 'spool' : false;
       const kite = free ? kiting(m, this.me, eye, reel ? null : seen, this.hit, on === 'ground' || folk || reel) : null;
-      const play = kite ?? tug ?? (free && !meant && (on === 'ground' || folk) ? potting(m, this.me, eye) : null);
+      // A lion on its table makes way for a friend under the reticle. One that is out has a friend under it, who is the one to look at.
+      const beast = free && (on === 'ground' || folk) ? lioning(m, this.me, eye) : null;
+      const lion = beast?.waits && meant ? null : beast;
+      const play = kite ?? (lion?.sure ? lion : null) ?? tug ?? lion ?? (free && !meant && (on === 'ground' || folk) ? potting(m, this.me, eye) : null);
       if (play) {
         this.mark = play.at;
         return this.say(play);

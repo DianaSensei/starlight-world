@@ -210,3 +210,12 @@ test('everybody sees whose lantern burns, flickers or is out', async () => {
   expect(m.players.get(p.id)!.flies).toBe(false);
   w.dispose();
 });
+
+test('the first one to come to a town sees the lions, on a day without a feast too', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const { m } = seat(h, 'Mai');
+  for (let i = 0; i < 12; i++) h.step();
+  expect(m.lions).toEqual({ out: [], luck: [] });
+  h.game.world.dispose();
+});

@@ -31,6 +31,8 @@ export type WorldEvent =
   | { t: 'whack'; at: Vec; who: number; yaw: number; pot: number; near: number }
   /** Pot number `i` is in pieces. */
   | { t: 'pot'; at: Vec; i: number; k: PotKind; who: number }
+  /** A lion has eaten what hung at stall number `s`, `all`: that was the last of the evening. */
+  | { t: 'luck'; at: Vec; s: number; who: number; all: boolean }
   /** Somebody calls word number `w` to `to`: a bean, or one of the two children (-1 and -2). */
   | { t: 'call'; at: Vec; who: number; w: number; to: number }
   /** Somebody danced through pair number `n` in a row, or was caught between the poles (0). */

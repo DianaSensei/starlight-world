@@ -60,6 +60,7 @@ export * from './fair';
 export * from './sap';
 export * from './tug';
 export * from './pots';
+export * from './lion';
 export * from './command';
 export * from './dragon';
 export * from './lava';

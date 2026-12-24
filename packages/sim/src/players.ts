@@ -14,6 +14,7 @@ import { GROUPS, type Controls } from './machine';
 import { sidestep } from './sidestep';
 import { onTug } from './tug';
 import { groping } from './pots';
+import { onChild, onShoulders, prancing } from './lion';
 import type { World } from './world';
 
 export interface PlayerInput {
@@ -124,8 +125,8 @@ const PUSH = 260;
 export const PLAYER_RADIUS = 0.26;
 /** Centre height above the ground while standing. */
 export const PLAYER_STAND = 0.62;
-const WALK = 4.4;
-const RUN = 7.2;
+export const WALK = 4.4;
+export const RUN = 7.2;
 const SLOW = 2.2;
 const JUMP = 7.4;
 /** Highest ledge a bean walks up without jumping, metres. */
@@ -166,16 +167,17 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   }
   if (stepHeld(w, p, dt)) return;
   if (onTug(w, p, dt)) return;
+  if (onShoulders(w, p, dt)) return;
   if (stepRide(w, p, dt)) return;
   if (stepDive(w, p, dt)) return;
   const at = b.translation();
   const v = b.linvel();
   const blind = groping(w, p);
-  const inp = blind ?? p.input;
+  const inp = blind ?? prancing(w, p) ?? p.input;
   p.jumpLock = Math.max(0, p.jumpLock - dt);
   const curl = wantsRoll(p, inp, p.coat?.k === 'glue');
   if (curl && !p.roll) p.curlAt = w.time;
-  const stand = curl ? BALL_STAND : PLAYER_STAND;
+  const stand = curl ? BALL_STAND : PLAYER_STAND + onChild(w, p);
   const reach = stand + (p.grounded ? 0.3 : 0.05);
   const feel = (skip?: number): RAPIER.ColliderShapeCastHit | null => phys.castShape(at, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.18), 0, reach - 0.18, false, undefined, GROUPS.bean >>> 0, undefined, b, skip === undefined ? undefined : (c) => c.handle !== skip);
   let hit = feel();
@@ -336,7 +338,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     let d = a - p.face;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     p.face += d * clamp(14 * dt, 0, 1);
-  } else if (p.carry || p.rope) {
+  } else if (p.carry || p.rope || inp !== p.input) {
+    // Whoever is in a lion turns to where the eyes go, too.
     let d = inp.yaw - p.face;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     p.face += d * clamp(9 * dt, 0, 1);

@@ -8,6 +8,7 @@ import { StormSound, type Skies } from './storm';
 import { DragonSound } from './dragon';
 import { FairSound } from './fair';
 import { LavaSound } from './lava';
+import { LionSound } from './lion';
 import { MarchSound } from './march';
 import { TugSound } from './heaving';
 import { ClaySound } from './clay';
@@ -42,6 +43,7 @@ export class Sound {
   private readonly turtle = new TurtleSound(this);
   private readonly fair = new FairSound(this);
   private readonly march = new MarchSound(this);
+  private readonly lion = new LionSound(this);
   private readonly lava = new LavaSound(this);
   private readonly tug = new TugSound(this, (word, voices, v) => this.say(word, voices, v));
   private readonly clay = new ClaySound(this, (word, voices, v) => this.say(word, voices, v));
@@ -242,6 +244,7 @@ export class Sound {
     this.turtle.frame(m, this.ear, this.right, this.ctx.currentTime);
     this.fair.frame(m, this.ear, this.right);
     this.march.frame(m, this.ear, this.right);
+    this.lion.frame(m, this.ear, this.right);
     this.tug.frame(m, this.ear, this.right, this.ctx.currentTime);
     this.clay.frame(m, this.ear, this.ctx.currentTime);
     this.dragon.frame(m, this.ear, this.right, this.ctx.currentTime);
@@ -249,7 +252,7 @@ export class Sound {
   }
   /** Music that belongs to a place or a beast, 0..1: the rest makes way for it. */
   private get show(): number {
-    return Math.max(this.fair.loud, this.march.loud, this.tug.loud, this.clay.loud, this.dragon.loud);
+    return Math.max(this.fair.loud, this.march.loud, this.lion.loud, this.tug.loud, this.clay.loud, this.dragon.loud);
   }
   /** Runs `f` with every sound it makes coming from one side, -1 left to 1 right. */
   from(side: number, f: () => void): void {
@@ -427,6 +430,7 @@ export class Sound {
       case 'sap': this.fair.step(e.n, v); break;
       case 'lamp': this.march.lamp(e.k > 0, v); break;
       case 'float': this.march.float(v); break;
+      case 'luck': this.lion.event(e, v); break;
       case 'tug': this.tug.event(e, v); break;
       case 'carp':
         // Mouths and tails at the surface, all at once.

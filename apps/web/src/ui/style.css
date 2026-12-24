@@ -196,6 +196,26 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .tugbox .ring::before, .tugbox .ring::after { content: ''; box-sizing: border-box; position: absolute; top: -20px; width: 13px; height: 40px; border: 4px solid var(--lamp); }
 .tugbox .ring::before { right: 36px; border-right: 0; border-radius: 13px 0 0 13px; transform: translateX(calc(-1 * var(--d, 0px))); }
 .tugbox .ring::after { left: 36px; border-left: 0; border-radius: 0 13px 13px 0; transform: translateX(var(--d, 0px)); }
+.lionbox { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(470px, 60vw); display: grid; gap: 8px; background: var(--glass); border-radius: 24px; padding: 10px 20px 12px; animation: rise .25s ease-out; }
+.lionbox p { font-size: 13.5px; font-weight: 600; color: #ffe2a0; text-align: center; text-wrap: balance; }
+.lionbox p:empty { display: none; }
+.lionbox .pair { display: grid; grid-template-columns: 1fr 34px auto 34px 1fr; align-items: center; gap: 12px; font-size: 14px; white-space: nowrap; }
+.lionbox .pair b { overflow: hidden; text-overflow: ellipsis; }
+.lionbox .pair b:first-child { text-align: right; }
+.lionbox .knee { position: relative; height: 34px; }
+.lionbox .knee::before, .lionbox .knee::after { content: ''; position: absolute; left: 50%; width: 22px; margin-left: -11px; border-radius: 9px; transition: all .09s; }
+.lionbox .knee::before { bottom: 11px; height: 21px; background: #fff; }
+.lionbox .knee::after { bottom: 0; height: 9px; background: rgb(255 255 255 / .34); }
+.lionbox .knee.low::before { bottom: 5px; height: 16px; width: 28px; margin-left: -14px; background: var(--lamp); }
+.lionbox .knee.low::after { height: 4px; }
+.lionbox .keyed { display: grid; justify-items: center; gap: 4px; min-width: 112px; }
+.lionbox .word { font-size: 14px; font-weight: 700; }
+.lionbox .word.good { color: var(--jade); }
+.lionbox .word.bad { color: #ffb3a1; }
+.lionbox .foot { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.lionbox .hint { display: inline-flex; gap: 8px; align-items: center; margin-right: 8px; }
+.lionbox .foot .glee { margin-left: 14px; }
+.lionbox .foot .meter { width: 92px; }
 .tugbox .wind { grid-area: wind; display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; }
 .tugbox .wind .meter { width: 104px; }
 .check { position: absolute; left: 18px; bottom: 18px; width: 268px; background: var(--glass); border-radius: var(--r); padding: 9px 13px 11px; display: grid; gap: 3px; font-size: 13.5px; animation: rise .22s ease-out; }
@@ -583,6 +603,12 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .tugbox .ring::after { left: 58px; }
 .touch .tugbox .wind span { display: none; }
 .touch .tugbox .wind .meter { width: 100%; height: 5px; }
+.touch .lionbox { bottom: max(6px, env(safe-area-inset-bottom)); width: min(340px, 42vw); gap: 4px; padding: 5px 14px 8px; border-radius: 18px; }
+.touch .lionbox p { font-size: 12px; }
+.touch .lionbox .pair { grid-template-columns: 1fr 26px auto 26px 1fr; gap: 8px; font-size: 12.5px; }
+.touch .lionbox .keyed { min-width: 84px; }
+.touch .lionbox .keyed kbd, .touch .lionbox .hint, .touch .lionbox .foot > kbd, .touch .lionbox .foot > kbd + span { display: none; }
+.touch .lionbox .foot .glee { margin-left: 0; }
 .touch .blindbox .state { top: 8px; gap: 4px; }
 .touch.hud.blind .says { top: 78px; }
 #ui:has(.hud.blind) .menu-pads button:not(:last-child) { display: none; }

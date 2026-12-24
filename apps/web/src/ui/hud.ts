@@ -14,6 +14,7 @@ import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, pickUp, RaceBox, strayed } from './race';
 import { SkyPill } from './sky';
 import { TugBox } from './tug';
+import { LionBox } from './lion';
 import { KiteBox } from './kite';
 
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyO', 'O', 'Máy ảnh'], ['KeyH', 'H', 'Trợ giúp']] as const;
@@ -52,6 +53,7 @@ export class Hud {
   readonly breath = new Breath();
   private readonly race = new RaceBox();
   private readonly tug = new TugBox();
+  private readonly lion = new LionBox();
   private readonly kite = new KiteBox();
   private readonly blind = new BlindBox();
   readonly calling = new CallBar();
@@ -119,7 +121,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.kite.root, this.calling.root, this.blind.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.calling.root, this.blind.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -156,7 +158,8 @@ export class Hud {
     show(this.reticle, playing && !seat && !pulls && !this.talking);
     this.reticle.classList.toggle('hot', hot);
     const flies = this.kite.frame(m, cam, playing && !seat && !pulls, tip?.quiet ? this.unknown(tip) : [], dt);
-    this.root.classList.toggle('pulling', pulls || flies);
+    const dances = this.lion.frame(m, playing && !seat && !pulls, this.root.classList.contains('touch'));
+    this.root.classList.toggle('pulling', pulls || flies || dances);
     this.drawTip(playing && !pulls && !tip?.quiet ? tip : null);
     this.hang(cam, playing && tip && !pulls ? mark : null, dt);
     if (playing) this.stepBanners(dt);

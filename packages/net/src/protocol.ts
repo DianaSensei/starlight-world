@@ -1,7 +1,7 @@
 import { parseCommand } from './command';
-import type { Cargo, Command, Construct, Controls, End, FxId, Note, PlayerInput, PotsState, Run, TownState, TugState, WorldEvent } from '@starlight/sim';
+import type { Cargo, Command, Construct, Controls, End, FxId, LionsState, Note, PlayerInput, PotsState, Run, TownState, TugState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 32;
+export const PROTOCOL = 33;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
@@ -60,6 +60,8 @@ export type ServerMsg =
   | { t: 'tug'; tug: TugState | null }
   /** What hangs at the clay pots, how each of them swings, and who wears a cloth over the eyes. */
   | { t: 'pots'; pots: PotsState }
+  /** Who is in which lion and what they do in it, and the luck that hangs for them. */
+  | { t: 'lions'; lions: LionsState }
   | { t: 'stress'; id: number; ratio: [number, number][] }
   | { t: 'ev'; events: WorldEvent[] }
   | { t: 'note'; note: Note }

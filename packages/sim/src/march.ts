@@ -1,3 +1,4 @@
+import { lionOf } from './lion';
 import { fairOf } from './fair';
 import type { Game } from './game';
 import { clamp, dist, smoothstep, v3, type Vec } from './math';
@@ -185,7 +186,7 @@ export function drift(f: Pt, time: number, sky: Climate, dt: number): void {
   f.z += w.z * SAILS * dt;
 }
 
-const busy = (w: World, p: Player): boolean => placeOf(w, p.id) >= 0 || !!(p.carry || p.haul || p.lift || p.rope || p.seat || p.by || p.swim || p.roll || p.glide || p.dive?.under);
+const busy = (w: World, p: Player): boolean => placeOf(w, p.id) >= 0 || !!lionOf(w.lions, p.id) || !!(p.carry || p.haul || p.lift || p.rope || p.seat || p.by || p.swim || p.roll || p.glide || p.dive?.under);
 
 /** Nobody gives a light away before the line has turned to the sea, s. */
 const SEES = WALK_SECS + 4;
