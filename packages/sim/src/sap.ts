@@ -95,12 +95,19 @@ export interface Sap {
   over: [who: number, n: number][];
 }
 
+/** Ends a dance; one that was long enough is told to the town. */
+function leave(sap: Sap, id: number): void {
+  const d = sap.dancers.get(id);
+  if (d && d.n >= WAY) sap.over.push([id, d.n]);
+  sap.dancers.delete(id);
+}
+
 /** A bean on the poles; runs with every step of its body. */
 export function hop(w: World, p: Player, dt: number): void {
   const { sap } = w;
   if (!sap) return;
   const at = p.body.translation();
-  if (Math.abs(at.x - FAIR.x) > 16 || Math.abs(at.y - FAIR.h) > 4) return;
+  if (Math.abs(at.x - FAIR.x) > 16 || Math.abs(at.y - FAIR.h) > 4) return leave(sap, p.id);
   const { a, b } = fairOn(at.x, at.z);
   const place = (a - FIRST) / PITCH;
   const pair = Math.round(place);
@@ -139,8 +146,7 @@ export function hop(w: World, p: Player, dt: number): void {
     Object.assign(d, { n: d.n + 1, last: d.into, into: -1, idle: 0 });
     w.emit({ t: 'sap', at: spot, who: p.id, n: d.n });
   } else if (++d.idle >= REST || !on) {
-    if (d.n >= WAY) sap.over.push([p.id, d.n]);
-    sap.dancers.delete(p.id);
+    leave(sap, p.id);
   } else d.into = -1;
 }
 
@@ -180,8 +186,8 @@ export function stepSap(g: Game): void {
     if (n > was) {
       g.stats.sap = n;
       g.changed = true;
-      g.note(0, 'good', `Kỷ lục nhảy sạp: ${p.name} qua liền ${n} cặp sạp.`);
-    } else g.note(who, 'info', `Qua liền ${n} cặp sạp, kỷ lục phố ${was}.`);
+      g.note(0, 'good', `Kỷ lục nhảy sạp: ${p.name} qua liền ${n} cặp sào.`);
+    } else g.note(who, 'info', `Qua liền ${n} cặp sào, kỷ lục phố ${was}.`);
   }
 }
 

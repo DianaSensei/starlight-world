@@ -128,6 +128,17 @@ describe('a pole dance', () => {
     play(g, 8, () => walk(p, FIRST - 4));
     expect(g.stats.sap).toBeGreaterThanOrEqual(SONG);
   });
+  it('keeps the record of a dancer who runs far away at once', async () => {
+    const g = await town();
+    const p = bean(g, 1, FIRST - 0.85);
+    play(g, 16, () => dance(g, p, 0.1));
+    const n = g.world.sap!.dancers.get(1)!.n;
+    expect(n).toBeGreaterThan(WAY);
+    p.body.setTranslation(v3(FAIR.x - 30, 4, FAIR.z + 40), true);
+    play(g, 0.3, () => {});
+    expect(g.stats.sap).toBe(n);
+    expect(g.world.sap?.dancers.size).toBe(0);
+  });
   it('sees two who dance together', async () => {
     const g = await town();
     const [p, q] = [bean(g, 1, FIRST - 0.85, -0.8), bean(g, 2, FIRST - 0.85, 0.8)];
