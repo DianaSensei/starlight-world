@@ -1,6 +1,6 @@
 import { cargoDef, isCritter, type CargoKind } from './cargo';
 import type { Brief } from './daily';
-import { ON_TOP } from './lookout';
+import { FALLEN, ON_TOP } from './lookout';
 import type { Bag } from './materials';
 import type { Vec } from './math';
 import type { PartKind } from './parts';
@@ -46,6 +46,7 @@ export const STORY: readonly OrderDef[] = [
   { id: 'cart', title: 'Tám thùng một chuyến', who: 'Cô Sen', text: 'Chợ mở lại rồi! Cô cần tám thùng hàng. Ôm từng thùng thì tới sáng, cháu ráp cái xe đi.', tip: 'Bản vẽ Xe thồ nằm trong mục Bản vẽ. Xe rộng 3,5 m nên cầu phải rộng chừng 4 m: kéo thêm sàn bên cạnh, thêm móng chống bên dưới. Muốn tự ráp thì nối dây ghế lái tới bánh mô-tơ (bấm X), có pin là chạy.', kind: 'deliver', cargo: [{ kind: 'crate', n: 8 }], from: 'home', to: 'market', xu: 260, kit: ['wood', 'motor', 'seat', 'battery'], level: 1, after: 'bridge' },
 
   { id: 'pho', title: 'Phở phải còn nóng', who: 'Cô Sen', text: 'Khách ở Đồi Gió gọi ba nồi phở. Dưới 60 °C là họ trả lại. Đường lên dốc lắm.', tip: 'Để ngoài trời, phở nguội dưới 60 °C sau hơn một phút. Cất vào thùng giữ nhiệt thì nguội chậm hơn 14 lần. Dốc đứng cần nhiều bánh mô-tơ và nhiều pin. Đỗ xe trong vòng sáng là khách tự dỡ hàng.', kind: 'deliver', cargo: [{ kind: 'pho', n: 3 }], from: 'market', to: 'hill', xu: 320, kit: ['wood', 'motor', 'seat', 'battery', 'icebox'], level: 2 },
+  { id: 'bell', title: 'Chuông báo bão', who: 'Bác Mộc', text: 'x', tip: 'y', kind: 'deliver', cargo: [{ kind: 'bell', n: 1 }], spots: [FALLEN], from: 'home', to: 'lookout', xu: 380, kit: ['winch', 'pulley', 'lever', 'wood', 'bamboo'], level: 2 },
   { id: 'lamps', title: 'Đèn đường tự biết giờ', who: 'Chú Tám', text: 'Chợ tối om. Chú muốn năm cái đèn quanh sân chợ, trời tối thì tự sáng, trời sáng thì tự tắt. Chú không thích phải đi bật.', tip: 'Mắt sáng phát tín hiệu khi trời tối. Nối nó với đèn lồng, thêm pin. Ghế đá ở Bến Xưởng cho phép chờ tới tối hoặc sáng.', kind: 'lights', goal: 5, to: 'market', xu: 300, kit: ['foundation', 'battery', 'lightsensor', 'bamboo', 'lamp'], level: 2 },
   { id: 'boat', title: 'Hàng ra Làng Chài', who: 'Ông Năm', text: 'Làng Chài nằm ngoài khơi phía đông. Gửi cho ông bốn thùng gỗ với hai quả dưa. Dưa rơi mạnh là vỡ đấy.', tip: 'Bến thuyền ở bờ đông chợ, đứng trên cầu gỗ mà ráp thẳng xuống nước. Mỗi phao nâng 118 kg. Đẩy bằng chân vịt chìm dưới nước, hoặc dựng buồm: ban ngày gió thổi về phía làng, ban đêm thổi ngược lại.', kind: 'deliver', cargo: [{ kind: 'crate', n: 4 }, { kind: 'melon', n: 2 }], from: 'market', to: 'village', xu: 420, kit: ['float', 'wood', 'prop', 'seat', 'battery', 'sail', 'rudder'], level: 2 },
 
@@ -88,7 +89,7 @@ export function randomOrder(rng: () => number, level: number, n: number): OrderD
 export const kitOf = (id: string): readonly PartKind[] => STORY.find((s) => s.id === id)?.kit ?? [];
 
 const PLANS: Record<string, readonly PresetId[]> = {
-  first: [], bridge: [], cart: ['cart'], pho: ['hillvan'], lamps: ['lights'], boat: ['boat', 'junk'], heavy: ['tug', 'crane'], cream: ['coldboat'], wind: ['windmill'], eggs: ['drone'], ghost: ['ghost'], great: ['lifter'],
+  first: [], bridge: [], cart: ['cart'], pho: ['hillvan'], bell: ['derrick'], lamps: ['lights'], boat: ['boat', 'junk'], heavy: ['tug', 'crane'], cream: ['coldboat'], wind: ['windmill'], eggs: ['drone'], ghost: ['ghost'], great: ['lifter'],
 };
 const OVERSEA = ['village', 'forge', 'frost'];
 /** Ready-made drawings that suit an order: its own, or whatever takes the way it goes. */

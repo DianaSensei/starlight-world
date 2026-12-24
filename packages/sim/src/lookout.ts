@@ -12,6 +12,8 @@ const EAST = 3;
 const SOUTH = 4;
 /** Where the second crate of the first order waits: on top, by the side that looks at the ring. */
 export const ON_TOP: Vec = v3(-46.85, 8.3, 30.25);
+/** Where the storm threw the bell: into the grass at the foot, below the open side. */
+export const FALLEN: Vec = v3(-49.2, 3.3, 30.4);
 
 /**
  * Mộc's lookout, built of the same blocks as everything else, so it can be climbed, copied and taken apart.

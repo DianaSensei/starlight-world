@@ -215,7 +215,9 @@ export const ZONES: Record<string, Spot> = {
   forge: { x: 92, y: 1, z: -53, r: 5 },
   sky: { x: SKY.x, y: SKY.h, z: SKY.z + 7, r: 4 },
   home: { x: -66, y: 3, z: 52, r: 3 },
+  /** On top of Mộc's lookout. */
+  lookout: { x: -46.5, y: 8, z: 30.25, r: 0.85 },
 };
 export const PLACE_NAMES: Record<string, string> = {
-  bench: 'bàn của bác Mộc', market: 'Chợ Đêm', hill: 'Đồi Gió', village: 'Làng Chài', frost: 'Đảo Băng', forge: 'Đảo Lửa', sky: 'Đảo Mây', home: 'Bến Xưởng',
+  bench: 'bàn của bác Mộc', market: 'Chợ Đêm', hill: 'Đồi Gió', village: 'Làng Chài', frost: 'Đảo Băng', forge: 'Đảo Lửa', sky: 'Đảo Mây', home: 'Bến Xưởng', lookout: 'chòi gác',
 };
