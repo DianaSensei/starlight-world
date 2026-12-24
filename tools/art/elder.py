@@ -100,7 +100,7 @@ def shell(s):
             t.faces.new((a[0], b[i], b[j]) if len(a) == 1 else (a[i], b[i], b[j], a[j]))
     s._add(t, 'e_seam', (0, -.012, 0), (0, 0, 0), 0)
     # Five plates along the back.
-    ends = [-.88, -.58, -.2, .2, .57, .87]
+    ends = [-.89, -.58, -.2, .2, .58, .89]
     wide = [.1, .2, .24, .24, .2, .13]
     mids = [(a + b) / 2 for a, b in zip(ends, ends[1:])]
     out = [.24, .34, .37, .34, .26]
@@ -109,7 +109,7 @@ def shell(s):
         plate(s, [(-wide[i], ends[i]), (wide[i], ends[i]), (out[i], mids[i]), (wide[i + 1], ends[i + 1]), (-wide[i + 1], ends[i + 1]), (-out[i], mids[i])], tone, .042)
     # Four on either flank; they meet the ones on the back in a zigzag.
     R = .885
-    cuts = [-.79, -.4, .02, .44, .8]
+    cuts = [-.845, -.42, .02, .44, .845]
     ring = lambda z: (math.sqrt(max(0, R * R - z * z)), z)  # noqa: E731
     for k in (1, -1):
         for i in range(4):
@@ -151,7 +151,10 @@ def shell(s):
         if z > .35 and rnd.random() < .6:
             z = -z
         p = over(math.sin(a) * r, z, .026)
-        s.rock(tuple(p), rnd.uniform(.045, .11), 'e_moss' if i % 3 else 'e_moss2', i, .3, 2, .05)
+        for j in range(5):
+            b = j * 2.4 + i
+            q = over(p.x / W + math.cos(b) * .035 * math.sqrt(j), p.z / L + math.sin(b) * .03 * math.sqrt(j), .022)
+            s.rock(tuple(q), rnd.uniform(.022, .05), 'e_moss' if (i + j) % 3 else 'e_moss2', i + j, .5, 1, .09)
     for i in range(16):
         a, r = rnd.uniform(0, TAU), rnd.uniform(.7, 1.0)
         p = over(math.sin(a) * r, math.cos(a) * r, .03)
@@ -165,6 +168,11 @@ def shell(s):
             l = h * (.6 + .4 * ((i * .618) % 1))
             s.limb([tuple(o), tuple(o + d * l * .5), tuple(o + d * l + Vector((0, l * .15, 0)))], .017, .01, 'e_coral', 6, 2, 0)
             s.ball(tuple(o + d * l + Vector((0, l * .15, 0))), .015, 'e_coral', (1, 1, 1), 6)
+    # A bamboo rod for a lantern, tied on where nobody sits.
+    foot = over(0, -.9, 0)
+    s.limb([(0, foot.y - .02, foot.z + .1), (0, foot.y + .25, foot.z - .02), (0, .74, -1.38), (0, .98, -1.5)], .021, .011, 'bamboo', 8, 5, .05)
+    s.torus((0, foot.y + .02, foot.z + .085), .032, .012, 'rope', 'y', 12, 6)
+    s.torus((0, foot.y + .045, foot.z + .075), .031, .012, 'rope', 'y', 12, 6)
     cards = []
     for i in range(22):
         a = PI + rnd.uniform(-1.5, 1.5)
@@ -189,19 +197,19 @@ def head(s):
     for z, y, r in ((.03, -.022, .165), (.1, -.005, .158), (.17, .012, .15), (.235, .03, .143)):
         s.torus((0, y, z), r, .014, 'e_skin2', 'z', 22, 6, 1, (-.2, 0, 0))
     s.ball((0, .11, .47), .19, 'e_skin', (.92, .84, 1.12), 26)
-    s.ball((0, .055, .55), .145, 'e_skin2', (.95, .62, 1.15), 20)
-    # A beak that seems to smile a little.
-    s.ball((0, .105, .66), .098, 'e_beak', (.92, .82, .8), 18)
-    s.ball((0, .06, .73), .04, 'e_beak', (.7, 1.1, .8), 10)
+    s.ball((0, .05, .53), .15, 'e_skin2', (.98, .6, 1.12), 20)
+    # A beak, and a mouth that seems to smile a little.
+    s.ball((0, .118, .585), .135, 'e_beak', (.88, .66, 1.12), 20, (.2, 0, 0))
+    s.ball((0, .064, .7), .042, 'e_beak', (.8, 1.05, .9), 12, (.3, 0, 0))
+    s.ball((0, .066, .572), .141, 'e_seam', (.96, .07, 1.06), 22, (-.1, 0, 0))
     for k in (1, -1):
-        s.limb([(k * .015, .062, .752), (k * .07, .05, .715), (k * .115, .062, .64), (k * .15, .098, .55)], .007, .005, 'e_seam', 6, 4, 0)
-        s.ball((k * .026, .15, .726), .009, 'e_seam', (1, .8, .6), 7)
+        s.ball((k * .024, .158, .702), .008, 'e_seam', (1, .8, .6), 7)
         # Kind eyes under heavy lids.
-        s.ball((k * .128, .148, .562), .05, 'e_iris', (.62, 1, 1), 14)
-        s.ball((k * .144, .15, .575), .034, 'eye', (.55, 1, 1), 12)
-        s.ball((k * .158, .164, .588), .008, 'white', (1, 1, 1), 6)
-        s.ball((k * .125, .172, .556), .06, 'e_lid', (.74, .56, 1.05), 14, (0, 0, -k * .35))
-        s.ball((k * .126, .11, .56), .052, 'e_lid', (.66, .42, 1.02), 12, (0, 0, k * .3))
+        s.ball((k * .134, .15, .545), .052, 'e_iris', (.62, 1, 1), 14)
+        s.ball((k * .15, .152, .556), .036, 'eye', (.55, 1, 1), 12)
+        s.ball((k * .165, .166, .57), .009, 'white', (1, 1, 1), 6)
+        s.ball((k * .13, .186, .538), .062, 'e_lid', (.74, .46, 1.05), 14, (.28, 0, -k * .3))
+        s.ball((k * .132, .108, .545), .054, 'e_lid', (.66, .42, 1.02), 12, (0, 0, k * .3))
     # Plates on the crown and the cheeks.
     crown = [(0, .275, .49, .05, (0, 1, .1)), (0, .262, .4, .045, (0, 1, -.3)), (0, .258, .585, .036, (0, 1, .7))]
     for k in (1, -1):
@@ -229,6 +237,11 @@ def head(s):
     s._cards(cards, lambda p: Vector((p.x * 3, .2, .8)))
 
 
+def share(u):
+    """How much of its full width a flipper has, from the hinge to the round tip."""
+    return (.62 + .9 * u - 1.05 * u * u) * math.sqrt(max(0, 1 - max(0, (u - .78) / .235) ** 2)) / .81
+
+
 def paddle(s, long, wide, sweep, spots, seed):
     """A flipper: hinged at the origin, reaching out along +X, its front edge towards +Z."""
     t = bmesh.new()
@@ -236,7 +249,7 @@ def paddle(s, long, wide, sweep, spots, seed):
     rows = []
     for i in range(n + 1):
         u = i / n
-        w = wide * (math.sin(PI * min(1, .2 + .8 * u ** .8)) ** .7 * (1 - .25 * u) + .02)
+        w = wide * share(u)
         c = Vector((long * u, -.05 * long * u * u, -sweep * u * u))
         th = .055 * (1 - .75 * u) + .008
         row = []
@@ -256,7 +269,7 @@ def paddle(s, long, wide, sweep, spots, seed):
     s._add(t, 'e_skin', (0, 0, 0), (0, 0, 0), 0)
     rnd = random.Random(seed)
     for u, v, r in spots:
-        w = wide * (math.sin(PI * min(1, .2 + .8 * u ** .8)) ** .7 * (1 - .25 * u) + .02)
+        w = wide * share(u)
         th = .055 * (1 - .75 * u) + .008
         y = -.05 * long * u * u + th * .95 * math.sqrt(max(0, 1 - v * v)) * (.62 + .38 * v)
         s.ball((long * u, y, -sweep * u * u + v * w * .5), r * rnd.uniform(.85, 1.1), 'e_scale' if rnd.random() < .7 else 'e_skin2', (1.15, .2, .95), 7)
@@ -277,6 +290,19 @@ def back(s):
 @model('elder.tail')
 def tail(s):
     s.limb([(0, 0, .1), (0, -.02, -.08), (0, -.05, -.24)], .07, .014, 'e_skin', 10, 4, .04)
+
+
+@model('elder.lamp')
+def lamp(s):
+    """Hangs from the origin, at the tip of the rod on the shell."""
+    s.rod((0, 0, 0), (0, -.1, 0), .005, 'rope', 6)
+    s.cyl((0, -.105, 0), .05, .02, 'wood2', 'y', 12, .004)
+    s.lathe((0, -.24, 0), [(.05, -.13), (.105, -.105), (.145, -.05), (.155, 0), (.145, .05), (.105, .105), (.05, .13)], 'paper', 20, .05)
+    s.cyl((0, -.375, 0), .05, .02, 'wood2', 'y', 12, .004)
+    s.rod((0, -.385, 0), (0, -.43, 0), .005, 'red', 6)
+    for i in range(7):
+        a = i / 7 * TAU
+        s.rod((math.cos(a) * .008, -.43, math.sin(a) * .008), (math.cos(a) * .018, -.54, math.sin(a) * .018), .004, 'red', 5)
 
 
 @model('elder.bell')

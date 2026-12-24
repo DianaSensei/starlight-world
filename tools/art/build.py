@@ -96,7 +96,7 @@ if '--icons' in args or opt('--sheet'):
         cam.location = mid
         cam.data.ortho_scale = max(hi[0] - lo[0], hi[1] - lo[1]) * 1.06
 
-    pos = {'fan.spin': (0, 0, 0), 'turbine.spin': (0, -.16, .22), 'gyro.spin': (0, 0, .01), 'lever.arm': (0, 0, -.1), 'sail.cloth': (0, 0, .64), 'sail.tell': (0, 0, 3.22), 'elder.head': (0, -1.2, .03), 'elder.fin': (.74, -.78, -.04), 'elder.paddle': (.6, .98, -.06), 'elder.tail': (0, 1.28, -.02), 'elder.bell': (0, -1.42, -.13)}
+    pos = {'fan.spin': (0, 0, 0), 'turbine.spin': (0, -.16, .22), 'gyro.spin': (0, 0, .01), 'lever.arm': (0, 0, -.1), 'sail.cloth': (0, 0, .64), 'sail.tell': (0, 0, 3.22), 'elder.head': (0, -1.2, .03), 'elder.fin': (.74, -.78, -.04), 'elder.paddle': (.6, .98, -.06), 'elder.tail': (0, 1.28, -.02), 'elder.bell': (0, -1.42, -.13), 'elder.lamp': (0, 1.5, .98)}
     if '--icons' in args:
         dst = os.path.join(OUT, 'icons')
         os.makedirs(dst, exist_ok=True)

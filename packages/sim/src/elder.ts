@@ -197,11 +197,30 @@ export function shove(w: World, dt: number): void {
   }
 }
 
+/** A swimmer who pushes against the shell pulls itself up, wherever it meets the rim. Never moves the bean by itself. */
+function climb(w: World, p: Player): false {
+  const { now } = w.elder;
+  const { mx, mz, slow } = p.input;
+  if (!p.swim || p.dive?.under || p.jumpLock > 0 || slow || Math.hypot(mx, mz) < 0.4) return false;
+  const at = p.body.translation();
+  const o = rotate(qConj(now.q), sub(at, now.p));
+  const [dx, dz] = [now.p.x - at.x, now.p.z - at.z];
+  const far = Math.hypot(dx, dz);
+  // From the rim it is an arm's length to the middle of a bean in the water.
+  if (Math.hypot(o.x / (SHELL.x + 0.5), o.z / (SHELL.z + 0.5)) > 1 || (mx * dx + mz * dz) / (Math.hypot(mx, mz) * far) < 0.2) return false;
+  const [sin, cos] = [Math.sin(now.yaw) * now.speed, Math.cos(now.yaw) * now.speed];
+  p.body.setLinvel(v3(sin + (dx / far) * 2.4, 4.9, cos + (dz / far) * 2.4), true);
+  p.jumpLock = 0.3;
+  p.spent = true;
+  w.emit({ t: 'jump', at: { ...at }, who: p.id });
+  return false;
+}
+
 /** Moves a bean that holds on to the shell while the turtle dives. Any key lets go, and so does the last bit of air. */
 export function stepRide(w: World, p: Player, dt: number): boolean {
   const { now, body } = w.elder;
   const was = p.ride;
-  if (!was && now.p.y > UNDER) return false;
+  if (!was && now.p.y > UNDER) return climb(w, p);
   const { input: inp, body: b } = p;
   const d = (p.dive ??= newDive());
   const at = b.translation();

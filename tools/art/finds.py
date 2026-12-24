@@ -4,6 +4,7 @@ import math
 from mathutils import Euler, Matrix, Vector
 
 import critters
+import elder as old
 import hats
 import models
 import places
@@ -13,7 +14,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **rigging.RIGGING, **wreck.WRECK}
+ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **wreck.WRECK}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -398,6 +399,44 @@ def turtle(s):
     put(s, 'r_turtle', (0, 0, .1), 1.05, (.5, .9, 0))
     for k in (1, -1):
         put(s, 'r_flipper', (.24 * k, .02, .28), 1.0, (.4, .9, k * .3))
+
+
+def carrier(s, at, k, rot, riders):
+    """The old turtle with beans on its back."""
+    def draw(t):
+        put(t, 'elder')
+        put(t, 'elder.head', (0, .03, 1.2), 1, (-.12, -.5, 0))
+        for side in (1, -1):
+            put(t, 'elder.fin', (.74, -.04, .78), 1, (0, .3, .12 + .1 * side)) if side > 0 else mirror(t, 'elder.fin', (-.74, -.04, .78), (0, -.3, .1))
+        put(t, 'elder.bell', (.1, -.1, 1.43))
+        put(t, 'elder.lamp', (0, .98, -1.5))
+        for x, z, tone, yaw in riders:
+            bean(t, (x, .84, z), tone, .98, (0, yaw, 0))
+    put(s, draw, at, k, rot)
+
+
+def mirror(s, what, at, rot):
+    n = len(s.bm.verts)
+    m = len(s.bm.faces)
+    put(s, what, at, 1, rot)
+    s.bm.verts.ensure_lookup_table()
+    s.bm.faces.ensure_lookup_table()
+    for v in s.bm.verts[n:]:
+        v.co.x = 2 * at[0] - v.co.x
+    for f in s.bm.faces[m:]:
+        f.normal_flip()
+
+
+@find
+def elder(s):
+    carrier(s, (0, -.28, 0), .5, (.12, .5, 0), [(0, .05, 'sun', 0)])
+    bubbles(s, ((-.72, .42, .2, .06), (-.6, .62, .1, .04), (.74, .3, .1, .05)))
+
+
+@find
+def elder2(s):
+    carrier(s, (0, -.28, 0), .5, (.12, .5, 0), [(-.36, .1, 'sun', .2), (.36, .1, 'rose', -.2)])
+    bubbles(s, ((-.72, .42, .2, .06), (-.6, .62, .1, .04), (.74, .3, .1, .05)))
 
 
 @find

@@ -51,6 +51,32 @@ test('it swims smoothly and comes up for air in time', () => {
   for (const n of [0, 1, 2, 7]) expect(Math.min(...round.map((r) => Math.hypot(r.p.x - SPRINGS[n].x, r.p.z - SPRINGS[n].z))), `spring ${n}`).toBeLessThan(0.8);
 });
 
+test('a swimmer gets up wherever it meets the shell, also when it does not aim well', async () => {
+  const w = await makeWorld();
+  const p = w.addPlayer(1, 'Thử', 1);
+  const missed: string[] = [];
+  for (let a = 0; a < 12; a++) for (const off of [-0.6, 0, 0.6]) {
+    settle(w, ELDER_LAP + 1);
+    const { p: e, yaw } = w.elder.now;
+    const [sin, cos] = [Math.sin(yaw + (a * Math.PI) / 6), Math.cos(yaw + (a * Math.PI) / 6)];
+    p.body.setTranslation(v3(e.x - sin * 3.2 + cos * off, -0.1, e.z - cos * 3.2 - sin * off), true);
+    p.body.setLinvel(v3(), true);
+    p.input.mx = p.input.mz = 0;
+    run(w, 0.4);
+    expect(p.swim).toBe(true);
+    p.input.mx = sin;
+    p.input.mz = cos;
+    let on = -1;
+    run(w, 4, (t) => {
+      if (on < 0 && p.floor === w.elder.body.handle && p.grounded) on = t;
+      if (on >= 0) p.input.mx = p.input.mz = 0;
+    });
+    if (on < 0 || p.floor !== w.elder.body.handle) missed.push(`${a * 30} degrees, ${off} m aside: ${on.toFixed(1)}`);
+  }
+  expect(missed).toEqual([]);
+  w.dispose();
+}, 20000);
+
 test('swimmers climb on, hold on through the dive and get off at the village', async () => {
   await makeWorld();
   const g = new Game(RAPIER);

@@ -122,6 +122,10 @@ export interface PlayerView {
   roll: boolean;
   /** Swims under water. */
   dive: boolean;
+  /** Holds on to the old turtle under water. */
+  rides: boolean;
+  /** Its legs move it, and not only the floor it stands on. */
+  strides: boolean;
   /** Pulls the rope in its hands in. */
   pulls: boolean;
   carry: number;
@@ -257,6 +261,8 @@ export class Mirror {
           v.roll = (p[6] & 2048) > 0;
           v.dive = (p[6] & 4096) > 0;
           v.pulls = (p[6] & 8192) > 0;
+          v.rides = (p[6] & 16384) > 0;
+          v.strides = (p[6] & 32768) > 0;
           v.carry = p[7];
           v.emote = p[8];
           v.emoteAt = p[9];
@@ -317,7 +323,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0 };
+      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0 };
       this.players.set(id, v);
     }
     return v;

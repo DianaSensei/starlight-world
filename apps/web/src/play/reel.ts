@@ -48,7 +48,7 @@ export class Run {
 }
 
 /** What makes the short sounds. */
-interface Voice {
+export interface Voice {
   from(side: number, f: () => void): void;
   tone(f: number, dur: number, vol: number, type?: OscillatorType, to?: number, when?: number): void;
   hiss(freq: number, dur: number, vol: number, type?: BiquadFilterType, to?: number): void;

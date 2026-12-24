@@ -596,7 +596,7 @@ export class App {
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
     if (this.mode === 'menu') eye.circle(this.terrain, me, this.time);
-    else (eye.diving = !!p?.dive), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
+    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
     if (dt > 0 && gone < 2) {
       const k = Math.min(1, dt * 14);

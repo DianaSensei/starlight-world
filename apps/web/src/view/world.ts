@@ -31,6 +31,7 @@ import { StarView } from './star';
 import { CritterView } from './critters';
 import { dotAhead, drawAim, drawBelow, drawPings, drawPlaces, layPlaces, type Pinged } from './places';
 import { Pops, ZIP } from './pops';
+import { ElderView } from './elder';
 import { ReefView } from './reef';
 import { WallView } from './wall';
 import { WreckView } from './wreck';
@@ -104,6 +105,7 @@ export class WorldView {
   readonly seasons: Seasons;
   private readonly flames = new FlameView();
   private readonly reef: ReefView;
+  private readonly elder = new ElderView();
   private readonly wreck = new WreckView();
   private readonly star = new StarView();
   private readonly wall = new WallView();
@@ -180,6 +182,7 @@ export class WorldView {
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
+    this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => this.bubble(p, wild));
     this.wreck.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, seasons.weather.rain < 0.3 && seasons.weather.gale < 0.6, spots, this.wake);
     this.wall.draw(dyn, fx, m.town ?? undefined, eye, dt, time, stage.sky.state.night, spots);
     drawColumn(dyn, eye, time);
@@ -340,19 +343,20 @@ export class WorldView {
       let w = this.walk.get(p.id);
       if (!w) this.walk.set(p.id, (w = { phase: 0, last: { ...p.track.p }, speed: 0, vy: 0, kite: 0, ball: 0, turn: 0 }));
       const d = sub(p.track.p, w.last);
-      const sp = dt > 0 ? Math.min(26, Math.hypot(d.x, d.z) / dt) : 0;
+      // Whoever only stands on something that moves does not walk.
+      const sp = dt > 0 && (p.strides || !p.grounded || p.roll) ? Math.min(26, Math.hypot(d.x, d.z) / dt) : 0;
       w.speed += (sp - w.speed) * Math.min(1, dt * 10);
       w.vy += ((dt > 0 ? d.y / dt : 0) - w.vy) * Math.min(1, dt * 12);
       w.last = { ...p.track.p };
       this.breath(p, dt);
       w.kite = p.glide ? Math.min(1, w.kite + dt * 4.5) : Math.max(0, w.kite - dt * 7);
       w.ball = p.roll ? w.ball + (w.speed * dt) / 0.4 : 0;
-      if (!p.seated) this.wake?.box(p.track.p, QID, 0.22, 0.5, 0.22, p.swim ? Math.min(0.5, w.speed * 0.13) : 0);
+      if (!p.seated && !p.rides) this.wake?.box(p.track.p, QID, 0.22, 0.5, 0.22, p.swim ? Math.min(0.5, w.speed * 0.13) : 0);
       if (p.glide || p.roll) trail(this.fx, p.track.p, v3(dt > 0 ? d.x / dt : 0, w.vy, dt > 0 ? d.z / dt : 0), p.roll, p.grounded, p.color, dt);
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you ? marks.hideMe : inFace(p.track.p, this.stage.camera.position)) continue;
       const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
-      const still = w.speed < 0.3 && !p.seated && !p.roll;
+      const still = w.speed < 0.3 && !p.seated && !p.rides && !p.roll;
       const eye = this.stage.camera.position;
       const poses = !!marks.posing && still && p.id !== m.you && !p.carry && !p.haul && !p.rope && Math.hypot(eye.x - p.track.p.x, eye.y - p.track.p.y, eye.z - p.track.p.z) < 9;
       w.turn += ((poses ? 1 : 0) - w.turn) * Math.min(1, dt * 7);
@@ -366,8 +370,8 @@ export class WorldView {
       const hang = this.ropes.lead.get(p.id);
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
-      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, pitch: shoots ? 0.2 : p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
-      if (p.dive) this.bubbles(p, dt);
+      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, pitch: shoots ? 0.2 : p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      if (p.dive || p.rides) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
     }
