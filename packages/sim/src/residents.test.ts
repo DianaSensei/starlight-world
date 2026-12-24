@@ -8,7 +8,7 @@ import { MATS, type MatId } from './materials';
 import { FOLKS, RESIDENTS, TASTES, Townsfolk } from './residents';
 import type { Player } from './players';
 import { loadGame, saveGame } from './save';
-import { DAY_SECONDS, resourceNodes, START_HOUR, Terrain } from './terrain';
+import { DAY_SECONDS, offFair, resourceNodes, START_HOUR, Terrain } from './terrain';
 import { makeWorld } from './testkit';
 import { BUILDINGS, PEOPLE } from './town';
 import { Ways } from './ways';
@@ -80,9 +80,26 @@ describe('days of the residents', () => {
     expect(climateAt(t).kind).toBe('storm');
     expect(RESIDENTS.filter((_, i) => folk.at(i, t).out)).toEqual([]);
     const wet = { kind: 'rain' as const };
-    const out = RESIDENTS.map((_, i) => folk.at(i, when(1, 18.8), wet)).filter((s) => s.out);
+    // An hour at which nobody is on the way home.
+    const out = RESIDENTS.map((_, i) => folk.at(i, when(1, 20.2), wet)).filter((s) => s.out);
     expect(out.length).toBeGreaterThan(2);
     expect(out.every((s) => s.doing === 'sell' || s.doing === 'sit')).toBe(true);
+  });
+
+  test('from the second day on some of them watch the festival, and not all at once leave the market', () => {
+    const dry = { kind: 'clear' as const };
+    for (let day = 1; day < 9; day++) {
+      let most = 0;
+      for (let h = 18; h < 20.5; h += 0.1) {
+        const at = RESIDENTS.map((_, i) => folk.at(i, when(day, h), dry));
+        const fans = at.filter((s) => s.doing === 'watch' && offFair(s.x, s.z) < 0);
+        most = Math.max(most, fans.length);
+        for (const [k, a] of fans.entries()) for (const b of fans.slice(k + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1);
+        expect(at.filter((s) => s.doing === 'sell').length, `day ${day}, ${h.toFixed(1)}`).toBeGreaterThan(1);
+      }
+      expect(most, `day ${day}`).toBeGreaterThan(2);
+    }
+    expect(RESIDENTS.some((_, i) => { const s = folk.at(i, when(0, 19)); return offFair(s.x, s.z) < 0; })).toBe(false);
   });
 
   test('the market is lively on the first evening', () => {
