@@ -123,8 +123,8 @@ surfaceAlbedo=vK*mix(vec3(1.),vP.rgb,vS.w);
 kPap=step(.84,vS.x)*step(.3,vS.z);float kv=smoothstep(-.34,.3,vL.y);kPap*=1.-kv;surfaceAlbedo*=mix(vec3(1.),vec3(.74,.62,.66),kPap);
 // Without a flame inside, paper is grey and dusty: a lantern that is out tells so from far away, by day too.
 float kOut=step(.84,vS.x)*step(.3,vS.z)*(1.-smoothstep(.06,.5,vP.w));surfaceAlbedo=mix(surfaceAlbedo,vec3(.40,.37,.35)*(.45+.55*dot(surfaceAlbedo,vec3(.3,.6,.1))),kOut*.7);
-// And so does a small lamp: without power it is a bead of dark glass, which the sun cannot make look lit.
-surfaceAlbedo*=mix(1.,mix(.2,1.,smoothstep(.36,.95,vP.w)),step(.65,vS.z)*step(vS.x,.6));
+// And so does a small lamp of a machine: without power it is a bead of dark glass, which the sun cannot make look lit.
+surfaceAlbedo*=mix(1.,mix(.2,1.,smoothstep(.36,.95,vP.w)),step(vF.w,-.5)*step(.65,vS.z)*step(vS.x,.6));
 ${this.detail ? detail : ''}
 vec3 hot=vF.x<.5?mix(vec3(.05,.55,.35),vec3(1.,.72,.1),vF.x*2.):mix(vec3(1.,.72,.1),vec3(1.,.08,.05),min(1.,vF.x*2.-1.));
 surfaceAlbedo=mix(surfaceAlbedo,hot,vF.x>0.?.78:0.);

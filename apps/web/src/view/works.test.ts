@@ -9,6 +9,7 @@ import type { Batches } from './batches';
 import { BellView } from './bells';
 import { grows } from './blocks';
 import { GOODS } from './goods';
+import { hides } from './machines';
 import { fittings, piecesOf, SHELL } from './pieces';
 import { arrow, blink, dial, thread, Works, type Job } from './works';
 
@@ -322,4 +323,18 @@ test('the yard of a sail hangs from its rope, however far it is lowered', () => 
     seen.add(sail.size[1]);
   }
   expect(seen.size).toBe(3);
+});
+
+test('a gas bag over its pilot stays see-through while it sways, one beside the way does not', () => {
+  // The lens follows six metres behind and a little higher.
+  const pilot = { me: v3(0, 1, 0), eye: v3(0, 2.4, -6) };
+  const knot = v3(0.5, 1.6, 0.5);
+  let thin = false;
+  const seen = Array.from({ length: 240 }, (_, i) => {
+    const lean = 1.6 * Math.sin(i / 9);
+    return (thin = hides(knot, add(knot, v3(lean, Math.sqrt(3.72 ** 2 - lean ** 2), 0.8 * Math.cos(i / 13))), pilot, thin));
+  });
+  expect(seen.every(Boolean)).toBe(true);
+  expect(hides(v3(6, 1.6, 0), v3(6, 5.3, 0), pilot, false)).toBe(false);
+  expect(hides(v3(0, 1.6, 9), v3(0, 5.3, 9), pilot, true)).toBe(false);
 });
