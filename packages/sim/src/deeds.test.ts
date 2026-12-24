@@ -1,7 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, expect, test } from 'vitest';
 import { enrol } from './deeds';
-import { Game, type Command } from './game';
+import type { Command } from './command';
+import { Game } from './game';
 import type { Player } from './players';
 
 beforeAll(() => RAPIER.init());

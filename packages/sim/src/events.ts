@@ -2,6 +2,7 @@ import type { CargoKind, CritterKind } from './cargo';
 import type { MachineEvent } from './machine';
 import type { MatId } from './materials';
 import type { Vec } from './math';
+import type { PotKind } from './pots';
 
 /** Things that just happened, for pictures and sounds. They live for one step. */
 export type WorldEvent =
@@ -26,6 +27,12 @@ export type WorldEvent =
   | { t: 'ring'; at: Vec; who: number; k: number }
   /** Tug of war: somebody calls HÒ, a side heaves at the DÔ (`k`: how many of them together, 0..1), or a side has won. */
   | { t: 'tug'; at: Vec; side: 0 | 1; what: 'ho' | 'do' | 'won'; k: number; by: number }
+  /** Somebody with a cloth over the eyes swings the stick along `yaw`: on pot number `pot`, or past `near`, or neither (-1). It comes down a moment later. */
+  | { t: 'whack'; at: Vec; who: number; yaw: number; pot: number; near: number }
+  /** Pot number `i` is in pieces. */
+  | { t: 'pot'; at: Vec; i: number; k: PotKind; who: number }
+  /** Somebody calls word number `w` to `to`: a bean, or one of the two children (-1 and -2). */
+  | { t: 'call'; at: Vec; who: number; w: number; to: number }
   /** Somebody danced through pair number `n` in a row, or was caught between the poles (0). */
   | { t: 'sap'; at: Vec; who: number; n: number }
   /** The candle in somebody's lantern begins to burn (1) or goes out (0); a light is set on the water. */

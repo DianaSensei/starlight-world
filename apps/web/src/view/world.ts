@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, AXLE, bellSize, calls, cargoDef, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, partDef, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, AXLE, bellSize, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, partDef, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -7,6 +7,7 @@ import type { Lawn } from '../gfx/lawn';
 import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import type { Stage } from '../gfx/stage';
+import { Cloth } from '../gfx/cloth';
 import { Veils } from '../gfx/veil';
 import type { Landing } from '../play/carry';
 import type { Below } from '../play/pilot';
@@ -26,6 +27,7 @@ import { Springs } from '../gfx/springs';
 import { FairView } from './fair';
 import { MarchView } from './march';
 import { holds, TugView } from './tug';
+import { PotsView } from './pots';
 import { Seasons } from './seasons';
 import { drawBall, flakes } from './snow';
 import { ResidentView } from './residents';
@@ -116,6 +118,8 @@ export class WorldView {
   private readonly fair = new FairView();
   private readonly march: MarchView;
   private readonly tug = new TugView();
+  readonly pots = new PotsView();
+  private readonly cloth: Cloth;
   private readonly flames = new FlameView();
   private readonly reef: ReefView;
   private readonly elder = new ElderView();
@@ -138,6 +142,7 @@ export class WorldView {
     this.shoppers = new Shoppers(terrain);
     this.ropes = new RopeView(terrain);
     this.march = new MarchView(terrain);
+    this.cloth = new Cloth(stage.camera, stage.tier === 'low' ? 10 : 24);
     this.ambient = new Ambient(terrain);
     const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp';
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
@@ -200,6 +205,8 @@ export class WorldView {
     this.fair.draw(dyn, m, dt, time, stage.sky.state.night, eye, own, spots);
     this.march.draw(dyn, fx, m, eye, own, time, dt, stage.sky.state.night, spots);
     this.tug.draw(dyn, fx, m, time, dt, eye, own);
+    this.pots.draw(dyn, fx, m, time, dt, eye, own);
+    this.cloth.frame(!!clothOf(m.pots, m.you) && !!marks.hideMe, this.walk.get(m.you)?.speed ?? 0, time, dt);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => this.bubble(p, wild));
@@ -391,7 +398,7 @@ export class WorldView {
       const hang = this.ropes.lead.get(p.id);
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
-      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.dive || p.rides) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
@@ -489,6 +496,11 @@ export class WorldView {
           // The sound can be seen, too.
           if (e.how === 'hum') fx.wave(e.at, 10, 1.4, 7, 0.03);
           else if (e.how !== 'wind') fx.wave(e.at, 26, 2 + 2.6 * e.k, 3, 0.036);
+          break;
+        case 'whack':
+        case 'pot':
+        case 'call':
+          this.pots.event(e, fx, m);
           break;
         case 'chest':
           fx.sparks(e.at, 46, 3.6, 3, 1.3, 5, 0.07);

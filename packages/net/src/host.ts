@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BREATH, calendarDay, dress, DT, earBits, enrol, Game, idleInput, KEEPER, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
+import { BREATH, calendarDay, dress, DT, earBits, enrol, Game, idleInput, KEEPER, potsState, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type RopeRow, type ServerMsg, type Snap } from './protocol';
 
 /** How a lantern burns: 1 out, 2 about to go out, 3 well; 0 without one. */
@@ -71,6 +71,7 @@ export class Host {
     send({ t: 'ropes', ropes: [...this.game.world.ropes.values()].map(ropeRow), gone: [] });
     send({ t: 'town', town: this.game.state() });
     if (this.game.world.tug) send(this.tugMsg());
+    if (this.game.world.pots) send({ t: 'pots', pots: potsState(this.game.world.pots) });
     send(this.snap(true));
     this.who();
     return peer;
@@ -221,6 +222,7 @@ export class Host {
 
   private known = '';
   private tugAt = 0;
+  private potsAt = 0;
   /** Sends what changed: constructs, goods, town, sounds and notes. */
   sync(): void {
     const { game } = this;
@@ -243,6 +245,10 @@ export class Host {
     if (w.tugAt !== this.tugAt) {
       this.tugAt = w.tugAt;
       this.cast(this.tugMsg());
+    }
+    if (w.pots && w.potsAt !== this.potsAt) {
+      this.potsAt = w.potsAt;
+      this.cast({ t: 'pots', pots: potsState(w.pots) });
     }
     if (game.changed) {
       game.changed = false;
@@ -305,7 +311,7 @@ export class Host {
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();
-        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0) | (p.dive?.under ? 4096 : 0) | (pulls(p) ? 8192 : 0) | (p.ride ? 16384 : 0) | (w.dragon?.riders.has(p.id) ? 65536 : 0) | (Math.hypot(p.input.mx, p.input.mz) > 0.1 ? 32768 : 0) | (glow(w.lamps.get(p.id)) << 17), p.carry, p.emote, r3(p.emoteAt), p.haul?.id ?? 0];
+        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0) | (p.dive?.under ? 4096 : 0) | (pulls(p) ? 8192 : 0) | (p.ride ? 16384 : 0) | (w.dragon?.riders.has(p.id) ? 65536 : 0) | (Math.hypot(p.input.mx, p.input.mz) > 0.1 ? 32768 : 0) | (glow(w.lamps.get(p.id)) << 17) | (p.dust ? (p.dust.k === 'flour' ? 524288 : 1048576) : 0), p.carry, p.emote, r3(p.emoteAt), p.haul?.id ?? 0];
       }),
     };
   }

@@ -7,6 +7,7 @@ import bells
 import critters
 import dragon as loong_
 import elder as old
+import fair as feast
 import hats
 import march as walk
 import models
@@ -17,7 +18,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH}
+ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -904,3 +905,65 @@ def stove(s):
     lava(s, -.5)
     put(s, 'c_pho', (0, -.2, .02), 1.36)
     puffs(s, [(-.08, .36, .04, .11), (.08, .54, .0, .14), (-.06, .76, .02, .1)], 'y_smoke')
+
+
+def shards(s, spots, k=2.1):
+    """Pieces of clay, each lying another way: `spots`: (x, y, z)."""
+    for i, at in enumerate(spots):
+        put(s, 't_shard', at, k * (.75 + .5 * ((i * .37) % 1)), (i * 1.9, i * 2.7, i * 1.3))
+
+
+@find
+def pot(s):
+    """The stick has just gone through it, and money comes out."""
+    s.rod((0, .72, 0), (0, 1.1, 0), .016, 'rope')
+    put(s, 't_potneck', (0, .78, 0), 1.9)
+    shards(s, [(-.52, .12, .1), (.5, .2, .06), (-.34, -.3, .24), (.62, -.2, .12), (-.66, -.12, .0), (.2, -.66, .2), (-.2, .02, .3)])
+    for i, (x, y, z) in enumerate([(.02, -.1, .3), (-.42, -.6, .2), (.28, -.34, .3), (-.08, -.46, .34), (.36, .04, .3), (-.72, -.42, .1)]):
+        put(s, 'fx_coin', (x, y, z), .32, (1.2 + i * .5, i * .9, i * .4))
+    put(s, 't_whack', (.86, -.72, .42), 1.45, (.1, 0, .98))
+
+
+@find
+def pot2(s):
+    """One has the stick, the other has the eyes."""
+    bean(s, (-.52, -.14, 0), 'sky', 1.12, (0, .3, -.05), None, ((-.26, .0, .24), (-.17, .12, .28)))
+    put(s, 't_blind', (-.52, -.14, 0), 1.17, (0, .3, -.05))
+    put(s, 't_whack', (-.68, -.04, .4), 1.05, (.25, .2, .42))
+    bean(s, (.62, -.2, .0), 'rose', .96, (0, -.5, .06), None, ((-.17, .0, .27), (.13, -.02, .3)))
+    # What the one calls goes over to the other.
+    for i, r in enumerate((.16, .27, .38)):
+        for j in range(8):
+            a, b = [math.pi + .62 - (j + d) / 8 * 1.24 for d in (0, 1)]
+            s.rod((.34 + math.cos(a) * r, .0 + math.sin(a) * r, .34), (.34 + math.cos(b) * r, .0 + math.sin(b) * r, .34), .024 - .003 * i, 'y_sun', 8)
+
+
+@find
+def dust(s):
+    """Flour in the air, and a spark in the middle of it."""
+    for i in range(26):
+        a = i * 2.4
+        r = .7 * ((i + .5) / 26) ** .5
+        s.ball((math.cos(a) * r, .02 + math.sin(a) * r * .92, -.12 + .1 * math.sin(i * 1.7)), .15 + .1 * ((i * .61) % 1), 'snow', seg=18)
+    for n, big, surf, z in ((11, .62, 'y_flame', .16), (9, .4, 'y_flame2', .26)):
+        for i in range(n):
+            a = i / n * math.tau + z
+            l = big * (1 if i % 2 else .66)
+            s.cyl((math.cos(a) * l * .5, .02 + math.sin(a) * l * .5, z), .11 * big / .5, l, surf, 'y', 10, .002, .004, (0, 0, a - math.pi / 2))
+    s.ball((0, .02, .3), .13, 'y_flame2', seg=18)
+    shards(s, [(-.66, -.62, .3), (.6, -.68, .3), (.76, .5, .26), (-.72, .56, .26)], 2)
+
+
+@find
+def coop(s):
+    """Somebody had been asleep in it."""
+    n = 26
+    s.lathe((0, -.86, 0), [(0, 0), (.24, 0), (.4, .11), (.5, .32), (.5, .46), (.47, .46), (.47, .32), (.38, .14), (0, .06)], 'y_clay', n)
+    for i in range(13):
+        a = i / 13 * math.tau
+        s.box((math.cos(a) * .485, -.42 + .05 * ((i * .62) % 1), math.sin(a) * .485), (.17, .1 + .12 * ((i * .37) % 1), .035), 'y_clay', .004, (0, math.pi / 2 - a, .3 + .9 * ((i * .53) % 1)))
+    s.torus((0, -.5, 0), .5, .014, 'y_clay2', 'y', 34, 5)
+    put(s, 'c_hen', (0, -.12, .02), 1.5, (0, .55, 0))
+    for i, at in enumerate([(-.62, .36, .1), (.66, .2, .12), (-.56, -.1, .3), (.5, .66, 0), (-.2, .74, .1)]):
+        put(s, 't_feather', at, 2.4, (.4 + i, i * 1.3, .6 + i * .9))
+    shards(s, [(.74, -.7, .2), (-.74, -.74, .2)], 2)

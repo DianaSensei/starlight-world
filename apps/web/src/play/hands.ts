@@ -17,6 +17,7 @@ import { ponding } from './pond';
 import { markOf, Reach } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
+import { myCloth, potting } from './pots';
 import { myPlace, tugging } from './tugging';
 import { brushing, feeding } from './treat';
 import { Wiring } from './wiring';
@@ -172,6 +173,7 @@ export class Hands {
     if (you.flies && !you.carry && !you.lifting) return;
     if (this.pull) return this.aimPull(this.pull);
     if (myPlace(m) >= 0) return this.say(tugging(m, this.me, eye.dir)!);
+    if (myCloth(m)) return this.say(potting(m, this.me, eye)!);
     if ((this.tip = hauling(m, you))) return void (this.cmd = { c: 'drop' });
     const line = m.ropes.get(you.rope);
     if (line || tool.t === 'rope') {
@@ -200,9 +202,11 @@ export class Hands {
       const folk = on === 'bean' || on === 'person';
       // Friends walk up to the rope side by side: only whoever is right under the reticle is meant instead of it.
       const tug = you.carry || you.lifting || you.held || (on !== 'ground' && !folk) ? null : tugging(m, this.me, eye.dir, seen?.t === 'bean' || seen?.t === 'person' ? markOf(m, seen) : undefined);
-      if (tug) {
-        this.mark = tug.at;
-        return this.say(tug);
+      const meant = seen?.t === 'bean' || seen?.t === 'person';
+      const play = tug ?? (you.carry || you.lifting || you.held || meant || (on !== 'ground' && !folk) ? null : potting(m, this.me, eye));
+      if (play) {
+        this.mark = play.at;
+        return this.say(play);
       }
       this.aimUse(you.carry);
       const pond = this.tip || you.carry || you.lifting ? null : ponding(m, this.me, eye.dir);

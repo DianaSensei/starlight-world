@@ -10,7 +10,8 @@ import { FairSound } from './fair';
 import { LavaSound } from './lava';
 import { MarchSound } from './march';
 import { TugSound } from './heaving';
-import { shout } from './shout';
+import { ClaySound } from './clay';
+import { shout, type Shout } from './shout';
 import { TurtleSound } from './turtle';
 import { DeepSound, WaterSound, type Wash } from './water';
 
@@ -40,7 +41,8 @@ export class Sound {
   private readonly fair = new FairSound(this);
   private readonly march = new MarchSound(this);
   private readonly lava = new LavaSound(this);
-  private readonly tug = new TugSound(this, (word, voices, v) => this.ctx?.state === 'running' && shout(this.ctx, this.to, this.noise, word, voices, v));
+  private readonly tug = new TugSound(this, (word, voices, v) => this.say(word, voices, v));
+  private readonly clay = new ClaySound(this, (word, voices, v) => this.say(word, voices, v));
   private readonly dragon = new DragonSound(this);
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
@@ -237,12 +239,13 @@ export class Sound {
     this.fair.frame(m, this.ear, this.right);
     this.march.frame(m, this.ear, this.right);
     this.tug.frame(m, this.ear, this.right, this.ctx.currentTime);
+    this.clay.frame(m, this.ear, this.ctx.currentTime);
     this.dragon.frame(m, this.ear, this.right, this.ctx.currentTime);
     this.music.gain.setTargetAtTime(this.levels.music * 0.95 * (1 - 0.92 * Math.min(1, this.show * 2)), this.ctx.currentTime, 0.5);
   }
   /** Music that belongs to a place or a beast, 0..1: the rest makes way for it. */
   private get show(): number {
-    return Math.max(this.fair.loud, this.march.loud, this.tug.loud, this.dragon.loud);
+    return Math.max(this.fair.loud, this.march.loud, this.tug.loud, this.clay.loud, this.dragon.loud);
   }
   /** Runs `f` with every sound it makes coming from one side, -1 left to 1 right. */
   from(side: number, f: () => void): void {
@@ -252,6 +255,26 @@ export class Sound {
     this.to = p;
     f();
     this.to = this.fx;
+  }
+  /** Runs `f` with every sound it makes coming from a place, the way two ears hear it: left or right, before or behind. */
+  around(at: Vec, f: () => void): void {
+    const c = this.ctx!;
+    const [dx, dz] = [at.x - this.ear.x, at.z - this.ear.z];
+    const side = dx * this.right.x + dz * this.right.z;
+    const ahead = dx * this.right.z - dz * this.right.x;
+    const d = Math.max(0.5, Math.hypot(side, ahead));
+    const p = new PannerNode(c, { panningModel: 'HRTF', rolloffFactor: 0, positionX: side, positionY: at.y - this.ear.y, positionZ: -Math.sign(ahead || 1) * Math.max(0.3, Math.abs(ahead)) });
+    // What is behind the head is duller. That also tells it apart without headphones.
+    const dull = c.createBiquadFilter();
+    dull.type = 'lowpass';
+    dull.frequency.value = 20000 * 0.09 ** Math.max(0, -ahead / d);
+    dull.connect(p).connect(this.fx);
+    this.to = dull;
+    f();
+    this.to = this.fx;
+  }
+  private say(word: Shout, voices: readonly number[], v: number): void {
+    if (this.ctx?.state === 'running') shout(this.ctx, this.to, this.noise, word, voices, v);
   }
   /** Birds by day, crickets by night, gulls by the sea. */
   private life(t: number, place: Place, night: number, warm: number): void {
@@ -305,6 +328,10 @@ export class Sound {
       }
       if (e.t === 'toll') {
         this.toll(e);
+        continue;
+      }
+      if (e.t === 'whack' || e.t === 'pot' || e.t === 'call') {
+        this.clay.event(e, this.ear);
         continue;
       }
       const far = e.t === 'star' ? 420 : e.t === 'boom' || e.t === 'firework' ? 220 : e.t === 'horn' ? 90 : 36;

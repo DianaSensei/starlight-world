@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
-import { Game, type Command } from './game';
+import type { Command } from './command';
+import { Game } from './game';
 import { CELL } from './grid';
 import type { PartKind } from './parts';
 import { layCells, ROW_MAX, rowCells, type Cell } from './row';

@@ -50,8 +50,10 @@ export class Run {
 /** What makes the short sounds. */
 export interface Voice {
   from(side: number, f: () => void): void;
+  /** Everything `f` sounds comes from a place in the round, also from behind. */
+  around(at: Vec, f: () => void): void;
   tone(f: number, dur: number, vol: number, type?: OscillatorType, to?: number, when?: number): void;
-  hiss(freq: number, dur: number, vol: number, type?: BiquadFilterType, to?: number): void;
+  hiss(freq: number, dur: number, vol: number, type?: BiquadFilterType, to?: number, when?: number): void;
 }
 
 /** Ropes at work: wheels that knock and squeak, winches that hum, click and brake, and ropes that creak before they tear. */

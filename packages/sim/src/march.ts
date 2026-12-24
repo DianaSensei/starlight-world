@@ -23,7 +23,7 @@ const PACE = 1.35;
 /** They leave faster than they came. */
 const AWAY = 2.6;
 /** Hours at which the line sets off. */
-const HOURS = [17.9, 20.35] as const;
+const HOURS = [17.9, 20.45] as const;
 /** They stand ready this long before, and stay by the water, s. */
 export const READY = 22;
 export const SHORE = 28;
@@ -32,7 +32,7 @@ const on = (a: number, b: number): Pt => fairAt(a, b);
 /** The way: along the ground, through the market round the old tree, back between the stalls and to the edge above the sea. */
 const WAY: readonly Pt[] = [
   on(-9.5, 5.2), on(-4, 5), on(0, 5.4), on(1, 8.5), { x: 1.2, z: 24 }, { x: 4, z: 28.5 }, { x: 3.7, z: 33.4 }, { x: 5.4, z: 38 }, { x: 9, z: 42 }, { x: 14, z: 43.8 }, { x: 19.4, z: 41.6 }, { x: 21, z: 36.6 }, { x: 18, z: 33.2 }, { x: 13.6, z: 31.4 },
-  { x: 13.2, z: 26.4 }, { x: 8.6, z: 22.8 }, { x: 2.4, z: 21.6 }, on(2.4, 8.2), on(6.4, 5), on(10.4, 1), on(10.9, -5), on(9.6, -9), on(5, -9.8), on(0, -9.8), on(-6, -9.8), on(-11, -9.2), on(-14.2, -5), on(-15.5, 1),
+  { x: 13.2, z: 26.4 }, { x: 8.6, z: 22.8 }, { x: 2.4, z: 21.6 }, on(2.6, 8.4), on(8.4, 7.4), on(11.5, 5.2), on(11.7, -3), on(9.8, -8.8), on(5, -9.8), on(0, -9.8), on(-6, -9.8), on(-11, -9.2), on(-14.2, -5), on(-15.5, 1),
 ];
 /** The row by the water ends here, in the list above. */
 const LAST = 23;

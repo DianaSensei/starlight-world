@@ -191,9 +191,10 @@ export function treat(g: Game, pl: Player, who: number, mat: MatId): string | vo
     return no;
   }
   if (mat !== 'soap' && mat !== 'glue' && mat !== 'water') return;
-  if (mat === 'water' ? !b.coat : b.coat?.k === mat && b.coat.s > BEAN_COAT - 4) return;
+  if (mat === 'water' ? !b.coat && !b.dust : b.coat?.k === mat && b.coat.s > BEAN_COAT - 4) return;
   if (!g.take({ [mat]: 1 })) return `Hết ${MATS[mat].name.toLowerCase()} rồi.`;
   b.coat = mat === 'water' ? undefined : { k: mat as Coat, s: BEAN_COAT };
+  if (mat === 'water') b.dust = undefined;
   if (mat === 'soap' && b.by) free(g.world, b, scale(b.body.linvel(), 1));
   g.world.emit({ t: 'smear', at, mat });
   if (b !== pl) g.note(b.id, 'info', mat === 'soap' ? `${pl.name} bôi xà phòng lên bạn. Trơn quá!` : mat === 'glue' ? `${pl.name} bôi hồ lên bạn. Dính chân rồi!` : `${pl.name} rửa sạch cho bạn.`);

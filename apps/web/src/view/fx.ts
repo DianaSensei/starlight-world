@@ -6,6 +6,7 @@ import type { Batches } from './batches';
 const X = v3(1, 0, 0);
 
 const SPRAY = [1.25, 1.27, 1.3] as const;
+const FLOUR = [1.62, 1.6, 1.54] as const;
 
 interface Bit {
   model: 'fx_puff' | 'fx_spark' | 'fx_bubble' | 'fx_petal' | 'fx_egg' | 'fx_jar' | 'c_snow';
@@ -16,7 +17,7 @@ interface Bit {
   size: number;
   grow: number;
   paint: number;
-  /** Brightness; a puff at 0 is spray or mist. */
+  /** Brightness; a puff at 0 is spray or mist, and flour below that. */
   lit: number;
   g: number;
   drag: number;
@@ -35,11 +36,11 @@ export class Fx {
     const life = o.life ?? 0.8;
     this.bits.push({ model: 'fx_puff', size: 0.12, grow: 0, paint: 9, lit: 1, g: 0, drag: 1.5, max: life, id: (this.no = (this.no + 1) % 997), ...o, life });
   }
-  puff(at: Vec, n: number, speed: number, paint = 9, size = 0.14, life = 0.7): void {
+  puff(at: Vec, n: number, speed: number, paint = 9, size = 0.14, life = 0.7, lit = 1): void {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28;
       const r = 0.4 + Math.random() * 0.6;
-      this.add({ p: v3(at.x, at.y, at.z), v: v3(Math.cos(a) * speed * r, speed * (0.2 + Math.random() * 0.6), Math.sin(a) * speed * r), size: size * (0.6 + Math.random() * 0.8), grow: 0.25, paint, life: life * (0.6 + Math.random() * 0.7), drag: 3 });
+      this.add({ p: v3(at.x, at.y, at.z), v: v3(Math.cos(a) * speed * r, speed * (0.2 + Math.random() * 0.6), Math.sin(a) * speed * r), size: size * (0.6 + Math.random() * 0.8), grow: 0.25, paint, lit, life: life * (0.6 + Math.random() * 0.7), drag: 3 });
     }
   }
   sparks(at: Vec, n: number, speed: number, paint: number, life = 0.8, g = 6, size = 0.055 + speed * 0.006): void {
@@ -130,7 +131,7 @@ export class Fx {
       if (x.model === 'fx_puff' && x.lit <= 1) {
         const c = PAINT_RGB[x.paint] ?? PAINT_RGB[9];
         // Never quite white or black, so that light and shade still show on it; spray lets the light through.
-        soft.add(x.p, s * 2.3, x.lit === 0 ? SPRAY : [0.08 + c[0] * 0.78, 0.08 + c[1] * 0.78, 0.08 + c[2] * 0.78], 0.72 * Math.min(1, k * 1.7), x.id);
+        soft.add(x.p, s * 2.3, x.lit < 0 ? FLOUR : x.lit === 0 ? SPRAY : [0.08 + c[0] * 0.78, 0.08 + c[1] * 0.78, 0.08 + c[2] * 0.78], 0.72 * Math.min(1, k * 1.7), x.id);
         continue;
       }
       const q = x.model === 'fx_petal' ? qMul(qYaw(x.life * 5 + x.max * 40), qAxis(X, x.life * 9 + x.max * 70)) : QID;
