@@ -1,8 +1,9 @@
 import { BUILDINGS, qYaw, rotate, v3, type BuildingKind, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { isFree, taken } from '../gfx/land';
-import { Litter, strew } from '../gfx/litter';
+import { Litter, strewing } from '../gfx/litter';
 import { readKit } from '../gfx/pack';
+import { inPieces, paused } from '../gfx/pause';
 import type { Smoke } from '../gfx/smoke';
 import type { Model } from '../gfx/kit';
 import type { Stage } from '../gfx/stage';
@@ -26,15 +27,25 @@ export class DressView {
   private litter: Litter | null = null;
   /** Vents of the island of fire, which breathe. */
   private vents: readonly Vec[] = [];
-  /** `kit`: where the clothes of beans and the lions go, for they move about. */
-  constructor(private readonly stage: Stage, private readonly kit: Map<string, Model>, private readonly land: Terrain, private readonly covered: (x: number, z: number) => boolean) {}
+  /** `kit`: where the clothes of beans and the lions go, for they move about; `wake` makes one of them ready to be drawn. */
+  constructor(private readonly stage: Stage, private readonly kit: Map<string, Model>, private readonly land: Terrain, private readonly covered: (x: number, z: number) => boolean, private readonly wake: (name: string) => void) {}
 
   async load(): Promise<void> {
     const r = await fetch('./dress.bin');
     if (!r.ok) throw new Error(`dress.bin: ${r.status}`);
     const { scene, kit, shadow, sight } = this.stage;
-    const models = await readKit(await r.arrayBuffer());
-    for (const [n, m] of models) if (/^d_(wear|lion|luck)_/.test(n)) this.kit.set(n, m);
+    const pause = paused();
+    const models = await readKit(await r.arrayBuffer(), pause);
+    const moves = [...models].filter(([n]) => /^d_(wear|lion|luck)_/.test(n));
+    for (const [n] of moves) if (!n.endsWith('.far')) {
+      const pair = moves.filter(([k]) => k === n || k === `${n}.far`);
+      for (const [k, m] of pair) this.kit.set(k, m);
+      this.wake(n);
+      // Whoever draws takes it that all of them are there as soon as one is.
+      for (const [k] of pair) this.kit.delete(k);
+      await pause();
+    }
+    for (const [n, m] of moves) this.kit.set(n, m);
     // Goods lie under a roof, and what shades them is painted on them already.
     const set = new Batches(scene, models, kit.mat, shadow, sight, true, (n) => /^d_(wares|cart|news)/.test(n));
     const seen: Partial<Record<BuildingKind, number>> = {};
@@ -46,11 +57,15 @@ export class DressView {
       seen[b.kind] = no + 1;
       const name = `${of[0]}${no % of[1]}`;
       if (set.has(name)) set.lay(name, v3(b.x, b.y, b.z), qYaw(b.yaw), 1, 1, 1, b.paint);
+      await pause();
     }
     set.end();
     this.set = set;
     const low = this.stage.tier === 'low';
-    this.litter = new Litter(scene, models, kit.mat, low ? null : shadow, sight, strew(this.land, (x, z, m) => !taken(x, z, m), isFree(taken), low ? 0.55 : 1));
+    const bits = await inPieces(strewing(this.land, (x, z, m) => !taken(x, z, m), isFree(taken), low ? 0.55 : 1), pause);
+    const litter = new Litter(models, bits);
+    await inPieces(litter.make(scene, models, kit.mat, low ? null : shadow, sight), pause);
+    this.litter = litter;
     this.vents = this.litter.bits.filter((b) => b.name === 'd_vent0').map((b) => b.at);
     this.clear();
   }
