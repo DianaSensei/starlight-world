@@ -3,7 +3,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { BUILDINGS, byRack, coldness, CRAGS, DEPOTS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, roadX, SKY, Terrain, v3, type Quat, type Vec, ZONES } from '@starlight/sim';
+import { BUILDINGS, byRack, coldness, CRAGS, DEPOTS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, resourceNodes, roadX, SKY, Terrain, v3, type Quat, type Vec, ZONES } from '@starlight/sim';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
 import { slopes } from './slopes';
@@ -167,7 +167,14 @@ export class Plants {
     };
     const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true, 21), pine2: make('p_pine2', true, undefined, 21), palm: make('p_palm', true, 26), palm2: make('p_palm2', true, undefined, 26), rock: duo('p_rock', 22), rockdark: duo('p_rockdark', 22), rocksnow: duo('p_rocksnow', 22), lily: duo('p_lily', 16, false), moss: duo('p_cliff', 40), bare: duo('p_cliff2', 40), dark: duo('p_cliffdark', 40), snow: duo('p_cliffsnow', 40), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
     tall.bush.shy = 2.6;
+    // What can be dug or picked stands clear of bushes and boulders.
+    const nodes = resourceNodes(t);
+    const clear = (p: Vec, m: number): boolean => nodes.every((n) => Math.hypot(n.x - p.x, n.z - p.z) > m);
+    const boulder = (p: Vec, q: Quat, size: number): void => {
+      if (clear(p, 1.5)) tall.rock.add(p, q, size);
+    };
     const plant = (kind: 'bush' | 'pine' | 'palm', p: Vec, q: Quat, size: number): void => {
+      if (!clear(p, 1.1 + 0.6 * size)) return;
       tall[kind].add(p, q, size);
       tall[`${kind}2`].add(p, q, size);
     };
@@ -212,7 +219,7 @@ export class Plants {
         if (!free(x, z)) continue;
         if (k < 0.62) sprig(low.grass, at, yaw, size * (1 + thick * 0.3));
         else if (k < 0.745 && free(x, z, 1)) plant('bush', at, q, size);
-        else if (k < 0.755 && free(x, z, 1)) tall.rock.add(at, q, size * 0.8);
+        else if (k < 0.755 && free(x, z, 1)) boulder(at, q, size * 0.8);
         else if (k < 0.775 && thick < 0) sprig(shroom, at, yaw, size);
       }
     }
@@ -237,7 +244,7 @@ export class Plants {
         const [x, z] = spot(1.1 + r() * 0.25, side + j * 0.42);
         if (meadow(x, z) && free(x, z, 1)) {
           const [p, q] = [v3(x, t.at(x, z) - 0.05, z), qYaw(r() * 6.28)];
-          if (j === 2) tall.rock.add(p, q, 0.55 + r() * 0.3);
+          if (j === 2) boulder(p, q, 0.55 + r() * 0.3);
           else plant('bush', p, q, 0.6 + r() * 0.75);
         }
       }

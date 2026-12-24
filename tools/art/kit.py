@@ -19,6 +19,8 @@ SURF = {
     'iron': ('9aa5b4', .42, .5, 0, 0), 'iron2': ('66707f', .5, .5, 0, 0), 'dark': ('2f3340', .6, .2, 0, 0),
     'copper': ('d98a55', .35, .9, 0, 0), 'brass': ('e2b04a', .32, .9, 0, 0),
     'stone': ('a7a6a2', .95, 0, 0, 0), 'stone2': ('85868a', .95, 0, 0, 0), 'gold': ('ffc658', .32, .65, .08, 0), 'clay': ('ff9f8c', .42, 0, .16, 0), 'clay2': ('ee7a68', .45, 0, .1, 0), 'culm': ('86a845', .5, 0, 0, 0), 'culm2': ('b9c470', .5, 0, 0, 0), 'moss': ('6d9447', .95, 0, 0, 0), 'basalt': ('57505a', .95, 0, 0, 0), 'brick': ('c9654b', .95, 0, 0, 0), 'mortar': ('d9cdbd', .95, 0, 0, 0),
+    # Rock faces, see `crag` in gfx/material.ts: roughness .985 tells them apart, .975 those under snow; the last number is how much grows or lies on them.
+    'rock': ('b9b9b9', .985, 0, 0, .3), 'rockmoss': ('b9b9b9', .985, 0, 0, .9), 'rockbare': ('c6c2bb', .985, 0, 0, 0), 'rockdark': ('7c6f6f', .985, 0, 0, 0), 'rocklime': ('fbf3df', .985, 0, 0, .06), 'rockrust': ('8e5a47', .985, 0, 0, 0), 'rockgreen': ('62a78e', .985, 0, 0, 0), 'rocksnow': ('b9b9b9', .975, 0, 0, .9),
     'rubber': ('34343d', .83, 0, 0, 0), 'white': ('f4efe6', .6, 0, 0, 0), 'cream': ('f6e3bf', .85, 0, 0, 0),
     'paint': ('ffffff', .55, 0, 0, 1), 'paper': ('ffffff', .85, 0, .55, 1), 'paperdim': ('ffffff', .85, 0, .12, 1),
     'spark': ('ffffff', .5, 0, 1, 1), 'glow': ('ffd27a', .5, 0, 1, 0), 'red': ('e0483f', .55, 0, 0, 0), 'redglow': ('ff6a4a', .5, 0, .8, 0), 'cyan': ('6fe3ef', .4, 0, .7, 0),

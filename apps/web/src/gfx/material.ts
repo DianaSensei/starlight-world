@@ -6,6 +6,7 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import { breathe, type Air } from './air';
 import { LAYER, type Surfaces } from './bake';
+import { CRAG } from './crag';
 
 export const NOISE = `
 float kh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -113,10 +114,11 @@ if(abs(vS.x-.72)<.028){ly=${LAYER.wood}.;amt=.85;bmp=.5;tl=.8;
  q=vec2(vL[g],vL[c]);qx=vec2(px[g],px[c]);qy=vec2(py[g],py[c]);}
 else{ if(an.x>an.y&&an.x>an.z){q=vL.zy;qx=px.zy;qy=py.zy;}else if(an.y>an.z){q=vL.xz;qx=px.xz;qy=py.xz;}else{q=vL.xy;qx=px.xy;qy=py.xy;}
  if(abs(vS.x-.82)<.006){ly=${LAYER.grass}.;amt=vS.w>.3?.05:.4;bmp=vS.w>.3?.03:.35;tl=.9;}else if(vS.z>.1&&vS.x>.8){ly=${LAYER.cloth}.;amt=.3;bmp=.08;tl=.6;}else if(vS.x>.93){ly=${LAYER.stone}.;amt=1.;bmp=.55;tl=1.1;}else if(vS.x>.84){ly=${LAYER.cloth}.;amt=.8;bmp=.22;tl=.6;}else if(vS.x>.45&&vS.y<.3&&vS.z<.1){ly=${LAYER.stone}.;amt=.35;bmp=.12;tl=1.6;}}
+if(vS.x>.963){ly=-1.;surfaceAlbedo=crag(vPositionW,normalize(vNormalW));}
 if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGrad(surfB,vec3(q/tl,ly),qx/tl,qy/tl);
  vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),step(.98,vS.w)*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}${WORN}`;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${NOISE}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);` : 'float kR=0.;'}float kPap=0.;`,
+      CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${NOISE}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);vec3 kG=vec3(0.);${CRAG}` : 'float kR=0.;'}float kPap=0.;`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
 surfaceAlbedo=vK*mix(vec3(1.),vP.rgb,vS.w);
 // Paper shells are deeper in colour towards the foot, so they read as round in flat light.
@@ -139,6 +141,7 @@ surfaceAlbedo=surfaceAlbedo*(airYear.x*vec3(1.12,1.1,.8)+airYear.y+airYear.z+air
       ...(this.detail
         ? {
             CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
+if(vS.x>.963)normalW=normalize(normalW+kG);
 if(kB!=vec2(0.)){vec2 dh=-vec2(dot(kB,kQ.xy),dot(kB,kQ.zw));vec3 sx=dFdx(vPositionW);vec3 sy=dFdy(vPositionW);vec3 r1=cross(sy,normalW);vec3 r2=cross(normalW,sx);float det=dot(sx,r1);
 normalW=normalize(abs(det)*normalW-sign(det)*(dh.x*r1+dh.y*r2)*.6);}`,
           }

@@ -7,7 +7,9 @@ import kit
 from landmarks import on
 from mathutils import Vector
 from nature import gem
-from things import log, scallop
+from stone import block
+from things import scallop
+from wood import log
 
 PI, TAU = math.pi, math.tau
 LITTER = {}
@@ -168,7 +170,9 @@ def d_cinder(s, rnd, no):
         a, r = i * 2.4 + no, .55 * math.sqrt((i + .2) / 15)
         k = rnd.uniform(.025, .07) * (1.9 if i < 2 + no else 1)
         p = on(a, r + rnd.uniform(-.06, .06), k * .4)
-        s.crag(tuple(p), (k * 1.15, k * .85, k), ('x_cinder', 'x_cinder2', 'basalt')[rnd.randrange(3)], rnd.randrange(999), 9, 2 if k > .06 else 1)
+        s.tone = rnd.uniform(.72, 1.15)
+        block(s, tuple(p), (k * 1.15, k * .85, k), 'rockdark', rnd.randrange(999), 110 if k > .06 else 40, 10, beds=.03, cracks=0, worn=.07, sub=4 if k > .06 else 3)
+        s.tone = 1
         if k > .06:
             for j in range(6):
                 b = rnd.uniform(0, TAU)
@@ -183,7 +187,7 @@ def d_vent(s, rnd, no):
     for i in range(12):
         a = i / 12 * TAU + rnd.uniform(-.12, .12)
         k = rnd.uniform(.06, .13)
-        s.crag(tuple(on(a, .36 + rnd.uniform(-.08, .1), .05 + k * .2)), (k, k * .7, k), ('x_cinder', 'x_cinder2', 'basalt')[i % 3], i, 9, 2)
+        block(s, tuple(on(a, .36 + rnd.uniform(-.08, .1), .05 + k * .2)), (k, k * .7, k), 'rockdark', i, 80, 10, beds=.03, cracks=0, worn=.06, sub=4)
     for i in range(26):
         a = i * 2.4
         p = on(a, .19 + rnd.uniform(-.03, .06), .17 + rnd.uniform(-.03, .01))
@@ -218,7 +222,7 @@ def d_slab(s, rnd, no):
         a = i * 1.7 + no
         with s.place(tuple(on(a, .34, .04 + .025 * i)), (rnd.uniform(-.28, .28), rnd.uniform(0, 6), rnd.uniform(-.3, .3))):
             k = rnd.uniform(.3, .46)
-            s.crag((0, 0, 0), (k, .055, k * .78), ('basalt', 'x_cinder2')[i % 2], i * 7 + no, 13, 3)
+            block(s, (0, 0, 0), (k, .055, k * .78), 'rockdark', i * 7 + no, 150, 13, beds=0, cracks=1, worn=.06, sub=4)
             for j in range(4):
                 s.limb([(math.sin(-.7 + .35 * u) * (.1 + j * .075), .052 - .0016 * u * u, -.12 + math.cos(-.7 + .35 * u) * (.1 + j * .075) - .06) for u in range(5)], .013, .008, 'x_cinder', 5, 2, .1)
 

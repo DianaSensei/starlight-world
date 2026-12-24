@@ -10,10 +10,12 @@ from mathutils import Vector
 from nature import gem, rubble
 from shore import bloom as lotusflower
 from shore import coil, creel, pad
+from stone import block
+from wood import log
 
 PI, TAU = math.pi, math.tau
 THINGS = {}
-for k, v in {'x_coal': ('26242a', .8, 0, 0, 0), 'x_lava': ('ff6a22', .5, 0, 1, 0), 'x_ash': ('b9b3ad', .95, 0, 0, 0), 'x_char': ('3a302b', .9, 0, 0, 0), 'x_bark': ('6e4a30', .9, 0, 0, 0), 'x_bark2': ('573823', .9, 0, 0, 0), 'x_rings': ('e2bd86', .75, 0, 0, 0), 'x_rings2': ('c4935a', .75, 0, 0, 0), 'x_pool': ('1c6076', .05, 0, 0, 0),
+for k, v in {'x_coal': ('26242a', .8, 0, 0, 0), 'x_lava': ('ff6a22', .5, 0, 1, 0), 'x_ash': ('b9b3ad', .95, 0, 0, 0), 'x_char': ('3a302b', .9, 0, 0, 0), 'x_bark': ('6e4a30', .94, 0, 0, 0), 'x_bark2': ('573823', .94, 0, 0, 0), 'x_rings': ('e2bd86', .75, 0, 0, 0), 'x_rings2': ('c4935a', .75, 0, 0, 0), 'x_pool': ('1c6076', .05, 0, 0, 0),
              'x_icedeep': ('86c8ee', .1, 0, .12, 0), 'x_obsid': ('2b2436', .14, .1, 0, 0), 'x_obsid2': ('453a58', .18, .1, 0, 0), 'x_shade': ('4a1f12', .9, 0, .08, 0),
              'x_ember': ('f0400a', .7, 0, .42, 0), 'x_bronze': ('8c6a3a', .42, .8, 0, 0), 'x_patina': ('4e8673', .85, .15, 0, 0)}.items():
     kit.SURF.setdefault(k, v)
@@ -22,38 +24,6 @@ for k, v in {'x_coal': ('26242a', .8, 0, 0, 0), 'x_lava': ('ff6a22', .5, 0, 1, 0
 def model(fn):
     THINGS[fn.__name__] = fn
     return fn
-
-
-def log(s, a, b, r, rnd, ends=True, knots=1, surf='x_bark'):
-    """A round log from a to b: furrowed bark, and rings where it was sawn."""
-    a, b = Vector(a), Vector(b)
-    d = (b - a).normalized()
-    side = d.cross(Vector((0, 1, 0)) if abs(d.y) < .9 else Vector((1, 0, 0))).normalized()
-    up = side.cross(d)
-    n, m = 14, 5
-    at = lambda i, k: a + (b - a) * (k / m) + (side * math.cos(i / n * TAU) + up * math.sin(i / n * TAU)) * r * (1 + (.045 if i % 2 else -.035) + .025 * math.sin(i * 5 + k * 1.7))  # noqa: E731
-    dark, light = [], []
-    for i in range(n):
-        for k in range(m):
-            q = [at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1)]
-            if (q[1] - q[0]).cross(q[2] - q[0]).dot(sum(q, Vector()) / 4 - a - (b - a) * ((k + .5) / m)) < 0:
-                q = q[::-1]
-            (dark if (i + (k * i) % 3) % 3 == 0 else light).append(q)
-    s.faces(light, surf)
-    s.faces(dark, 'x_bark2')
-    for end, way in ((a, -d), (b, d)):
-        if not ends:
-            break
-        for k, (q, c) in enumerate(((.97, 'x_bark2'), (.86, 'x_rings'), (.62, 'x_rings2'), (.54, 'x_rings'), (.3, 'x_rings2'), (.22, 'x_rings'))):
-            ring = [end + way * (.002 + k * .002) + (side * math.cos(i / n * TAU) + up * math.sin(i / n * TAU)) * r * q for i in range(n)]
-            if (ring[1] - ring[0]).cross(ring[2] - ring[0]).dot(way) < 0:
-                ring = ring[::-1]
-            s.faces([ring], c)
-    for _ in range(knots):
-        t, c = rnd.uniform(.2, .8), rnd.uniform(0, TAU)
-        out = side * math.cos(c) + up * math.sin(c)
-        p = a + (b - a) * t + out * r * .92
-        s.rod(tuple(p), tuple(p + out * r * .28 + d * r * .1), r * .22, surf, 7)
 
 
 # ----------------------------------------------------------------- the revolving lantern
@@ -322,7 +292,7 @@ def t_campfire(s):
         a = i / 12 * TAU + rnd.uniform(-.06, .06)
         k = rnd.uniform(.105, .15)
         p = on(a, .6 + rnd.uniform(-.03, .03), k * .45)
-        s.crag(tuple(p), (k * 1.15, k * .85, k), ('stone', 'stone2', 'stone')[i % 3], i * 3 + 1, 9, 2)
+        block(s, tuple(p), (k * 1.15, k * .85, k), 'rockbare', i * 3 + 1, 90, 9, cracks=0, worn=.05, sub=4)
         # Soot on the side that looks at the fire.
         q = on(a, .5, k * .5)
         s.ball(tuple(q), k * .5, 'x_char', (.35, .8, .9), 7, (0, -a, 0))
@@ -382,7 +352,7 @@ def t_campfire(s):
             t0, t1 = -1.9 + i * .38, -1.9 + (i + 1) * .38
             for j in range(6):
                 w0, w1 = -.3 + j * .1, -.2 + j * .1
-                f = lambda t, w: c + side * w + Vector((0, .18, 0)) + (out * math.sin(max(-1.6, min(1.6, t))) + Vector((0, 1, 0)) * math.cos(max(-1.6, min(1.6, t)))) * .196 - Vector((0, max(0, abs(t) - 1.6) * .2, 0))  # noqa: E731, B023
+                f = lambda t, w: c + side * w + Vector((0, .18, 0)) + (out * math.sin(max(-1.6, min(1.6, t))) + Vector((0, 1, 0)) * math.cos(max(-1.6, min(1.6, t)))) * .206 - Vector((0, max(0, abs(t) - 1.6) * .2, 0))  # noqa: E731, B023
                 q = [f(t0, w0), f(t0, w1), f(t1, w1), f(t1, w0)]
                 n = (q[1] - q[0]).cross(q[2] - q[0])
                 look = sum(q, Vector()) / 4 - c - Vector((0, .1, 0))
@@ -610,7 +580,7 @@ def t_obsidian(s):
         a = i / 10 * TAU + rnd.uniform(-.2, .2)
         k = rnd.uniform(.1, .18)
         p = on(a, rnd.uniform(.34, .52), .0)
-        s.crag(tuple(p), (k * 1.2, k * .7, k), 'basalt', i + 20, 9, 2)
+        block(s, tuple(p), (k * 1.2, k * .7, k), 'rockdark', i + 20, 80, 9, cracks=0, worn=.03, sub=4)
     for i in range(9):
         a = i / 9 * TAU + rnd.uniform(-.2, .2)
         r = rnd.uniform(.16, .4)
@@ -1129,12 +1099,8 @@ def basket(s, x, z, r, h):
 
 # ----------------------------------------------------------------- the island in the clouds
 def bank(s, x, z, r, k, rnd, high=.7):
-    """One stone of a bank, sunk into the ground, now and then with a cushion of moss."""
-    s.crag((x, r * .12, z), (r * 1.08, r * high, r), ('stone', 'stone2', 'stone')[k % 3], k * 7 + 3, 11, 2, 'moss' if k % 4 == 1 else None)
-    if k % 5 == 2:
-        for i in range(4):
-            p = on(rnd.uniform(0, TAU), r * .4, r * high * .72)
-            s.ball((x + p.x, p.y, z + p.z), r * rnd.uniform(.22, .34), ('moss', 'leafdeep')[i % 2], (1, .45, 1), 7)
+    """One stone of a bank, sunk into the ground; moss grows on some."""
+    block(s, (x, r * .12, z), (r * 1.08, r * high, r), ('rock', 'rockmoss')[k % 4 in (1, 2)], k * 7 + 3, 130, 11, cracks=k % 2, worn=.05, sub=4)
 
 
 def rushes(s, a0, a1, r, n, rnd):
@@ -1169,7 +1135,7 @@ def t_pool(s):
         bank(s, p.x, p.z, rnd.uniform(.23, .34), i, rnd)
         if i % 3 == 0:
             q = on(a + .1, 2.72, 0)
-            s.crag((q.x, .02, q.z), (.12, .08, .1), 'stone2', i + 40, 8, 1)
+            block(s, (q.x, .02, q.z), (.12, .08, .1), 'rock', i + 40, 44, 8, cracks=0, worn=.06, sub=3)
     for x, z, r, y, t, c in ((-1.1, .9, .4, .09, .6, 'leaf'), (-1.62, .25, .31, .092, 2.2, 'leafdeep'), (-.6, -1.4, .36, .09, 4.1, 'leaf'), (.25, 1.55, .29, .094, 3.0, 'leaf'), (-1.35, -.8, .26, .096, 5.2, 'leafdeep'), (-.55, 1.35, .2, .1, 1.4, 'leaf2'), (-.05, -1.75, .22, .1, .2, 'leafdeep')):
         pad(s, x, z, r, y, t, c)
     for x, z, k, c, tip in ((-1.0, .95, 1.25, 'pink', 'silkpink'), (-.52, -1.36, 1.1, 'white', 'pink'), (-1.75, -.2, .8, 'pink', 'silkpink')):
@@ -1183,7 +1149,7 @@ def t_pool(s):
     for i in range(22):
         p = on(i * 2.4, 2.1 * math.sqrt((i + .5) / 22), .062)
         s.ball(tuple(p), rnd.uniform(.05, .1), ('stone', 'stone2', 'celadon')[i % 3], (1.2, .25, 1), 7, (0, i, 0))
-    s.crag((1.1, .06, 2.5), (.5, .12, .36), 'stone', 77, 12, 3)
+    block(s, (1.1, .06, 2.5), (.5, .12, .36), 'rock', 77, 180, worn=.05, cracks=1)
     s.lathe((1.05, .18, 2.45), [(.055, 0), (.06, .09), (.052, .09), (.047, .01), (0, .01)], 'bamboo', 12)
     s.rod((1.1, .25, 2.46), (1.52, .22, 2.56), .012, 'bamboo2', 6)
 
@@ -1200,7 +1166,7 @@ def t_rill(s):
             r = rnd.uniform(.17, .29)
             bank(s, x + r * .8, d * (.57 + rnd.uniform(-.04, .07)), r, k, rnd)
             if k % 3 == 0:
-                s.crag((x + r, .015, d * (.88 + rnd.uniform(0, .12))), (.09, .06, .08), 'stone2', k + 60, 7, 1)
+                block(s, (x + r, .015, d * (.88 + rnd.uniform(0, .12))), (.09, .06, .08), 'rock', k + 60, 40, 7, cracks=0, worn=.06, sub=3)
             if k % 4 == 3:
                 for i in range(5):
                     o = on(i * 1.3, .1, 0)
@@ -1212,12 +1178,12 @@ def t_rill(s):
             x += r * 1.6
             k += 1
     for x, z, r in ((1.7, .1, .15), (3.6, -.16, .17), (5.5, .12, .14), (2.7, -.24, .09), (4.6, .22, .1)):
-        s.crag((x, .055, z), (r * 1.2, r * .6, r), 'stone2', int(x * 7), 9, 2, 'moss' if r > .16 else None)
+        block(s, (x, .055, z), (r * 1.2, r * .6, r), 'rockmoss' if r > .16 else 'rock', int(x * 7), 80, 9, cracks=0, worn=.06, sub=3)
     for i in range(30):
         s.ball((.2 + i * .215, .058, .34 * math.sin(i * 2.4)), rnd.uniform(.035, .07), ('stone', 'stone2', 'celadon')[i % 3], (1.2, .25, 1), 6, (0, i, 0))
     for z in (-.62, .62):
-        s.crag((6.72, -.04, z), (.44, .4, .4), 'stone2', int(z * 9) + 20, 12, 3, 'moss')
-        s.crag((6.5, -.02, z * 1.45), (.24, .2, .22), 'stone', int(z * 5) + 31, 10, 2)
+        block(s, (6.72, -.04, z), (.44, .4, .4), 'rockmoss', int(z * 9) + 20, 300)
+        block(s, (6.5, -.02, z * 1.45), (.24, .2, .22), 'rock', int(z * 5) + 31, 130, 10, cracks=1, sub=4)
 
 
 # ----------------------------------------------------------------- drawn by the game
