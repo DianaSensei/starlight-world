@@ -168,8 +168,9 @@ export class Elder {
   }
 }
 
-/** How fast it shoves a boat aside, m/s, and how hard, N. */
+/** How fast it shoves a boat aside, m/s, one that is moored, and how hard, N. What stands on deck must not slide off when the ropes catch. */
 const SHOVE = 2.6;
+const NUDGE = 1.2;
 const MIGHT = 1800;
 /** Boats that lie in its way are pushed aside, softly enough that nothing breaks. */
 export function shove(w: World, dt: number): void {
@@ -182,6 +183,7 @@ export function shove(w: World, dt: number): void {
     if (b?.isDynamic() && m) hit.set(b, m);
     return true;
   });
+  const moored = new Set([...w.ropes.values()].flatMap((r) => [r.a, r.b].map((e) => (e?.k === 'part' ? e.c : -1))));
   for (const [b, m] of hit) {
     const at = b.worldCom();
     // Off to the side it already lies on, and a little along.
@@ -190,7 +192,7 @@ export function shove(w: World, dt: number): void {
     const way = v3(side * Math.cos(yaw) + go * Math.sin(yaw), 0, -side * Math.sin(yaw) + go * Math.cos(yaw));
     const v = b.linvel();
     const l = Math.hypot(way.x, way.z);
-    const more = SHOVE - (v.x * way.x + v.z * way.z) / l;
+    const more = (moored.has(m.con.id) ? NUDGE : SHOVE) - (v.x * way.x + v.z * way.z) / l;
     if (more <= 0) continue;
     const k = Math.min(MIGHT * dt, m.totalMass * more) / l;
     b.applyImpulse(v3(way.x * k, 0, way.z * k), true);
