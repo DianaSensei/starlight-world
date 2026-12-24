@@ -312,6 +312,14 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
 - Ô cạnh đồng hồ báo mùa, thời tiết đang có và thứ sắp tới trong ba giờ. Sắp có giông hay bão tuyết thì báo trước chừng 45 giây. Ghế đá cho chờ tới sáng, tới đêm hoặc tới mùa sau.
 - Chế độ sáng tạo gọi được mùa và thời tiết tuỳ ý, ở ghế đá hoặc trong bảng Tạm dừng.
 
+### Hội làng
+
+- Cạnh Chợ Đêm có sân hội 24 × 16 m (`FAIR` trong `terrain.ts`): đất nện viền gạch, phẳng tuyệt đối, mở về phía chợ, không nằm trên lối xe. Vạch vôi giữa sân phía biển dành cho kéo co. `fairAt(a, b)` đổi toạ độ trong sân ra toạ độ bản đồ.
+- Mỗi chiều từ 16 giờ đến 22 giờ có hội, mỗi mùa một kiểu (`fair.ts`): xuân nhảy sạp, hè thả diều, thu rước đèn, đông kéo co trên băng. Bốn ngày là đủ một vòng, chừng 96 phút.
+- Dân phố treo cờ từ 10 giờ sáng, dỡ xuống lúc khuya. Buổi tối đầu tiên của phố mới chỉ treo dở, như lời hẹn cho hôm sau.
+- Mưa, bão, bão tuyết thì hội tạm nghỉ. Mọi thứ suy ra từ đồng hồ và thời tiết nên không cần gửi hay lưu.
+- Trò chơi trong sân lúc nào cũng chơi được; hội chỉ thêm người, nhạc, đèn và phần thưởng.
+
 ## Đồ tiêu dùng: xà phòng và hồ dán
 
 Hai món này bôi được lên bất kì linh kiện nào, và chỉ đổi đúng một thứ: độ bám.

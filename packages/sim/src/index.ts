@@ -52,6 +52,7 @@ export * from './town';
 export * from './ways';
 export * from './residents';
 export * from './drum';
+export * from './fair';
 export * from './bonds';
 export * from './orders';
 export * from './daily';
