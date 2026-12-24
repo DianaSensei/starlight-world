@@ -1,7 +1,9 @@
 """Small modelling kit for Phố Đậu. Shapes are written in game axes (Y up, Z front, metres) and carry their surface in
 vertex data: colour x ambient occlusion in COLOR_0, (roughness, metalness) in UV0, (glow, paint mask) in UV1."""
 import math
+import os
 import random
+from contextlib import contextmanager
 
 import bmesh
 import bpy
@@ -21,6 +23,12 @@ SURF = {
     'blue': ('3f74d8', .55, 0, 0, 0), 'yellow': ('ffc233', .55, 0, 0, 0), 'foam': ('ff9a4d', .8, 0, 0, 0), 'pink': ('ff8fb8', .6, 0, 0, 0),
     'pcb': ('2c8c6a', .5, .1, 0, 0), 'chip': ('22252d', .4, .1, 0, 0), 'glass': ('bfe9f2', .08, 0, 0, 0), 'solar': ('1f3f86', .2, .3, 0, 0),
     'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0), 'pinelight': ('5d9a68', .82, 0, 0, 0), 'leafdeep': ('4a8a45', .82, 0, 0, 0), 'bloom': ('fff6f4', .82, 0, 0, .66), 'bloom2': ('f3dfe4', .82, 0, 0, .8), 'pollen': ('ffcf5a', .82, 0, 0, 0), 'leafshade': ('2f6338', .82, 0, 0, 0),
+    # Lacquer, glaze, silk and what lies on the counters of the market.
+    'lacquer': ('7a2420', .34, 0, 0, 0), 'lacquer2': ('24413f', .34, 0, 0, 0), 'letters': ('ffd98a', .45, 0, .4, 0), 'ink': ('3a2a26', .8, 0, 0, 0), 'inkred': ('c0392f', .8, 0, 0, 0), 'chalk': ('f2f0e6', .8, 0, .12, 0),
+    'glaze': ('eef2ee', .16, 0, 0, 0), 'glazeblue': ('2c58a8', .2, 0, 0, 0), 'celadon': ('8cbf9f', .18, 0, 0, 0), 'glazebrown': ('7b4527', .24, 0, 0, 0),
+    'silkred': ('cf3a3c', .89, 0, 0, 0), 'silkblue': ('2f62b5', .89, 0, 0, 0), 'silkgreen': ('3c9a72', .89, 0, 0, 0), 'silkgold': ('eeb23c', .89, 0, 0, 0), 'silkpink': ('f08bb0', .89, 0, 0, 0), 'silkviolet': ('7d56b8', .89, 0, 0, 0), 'sack': ('cdb083', .9, 0, 0, 0),
+    'orange': ('ff8c26', .5, 0, 0, 0), 'mango': ('f5b335', .45, 0, 0, 0), 'banana': ('f7d548', .5, 0, 0, 0), 'pitaya': ('e23b78', .45, 0, 0, 0), 'chilli': ('d62d20', .3, 0, 0, 0), 'garlic': ('f1e6dc', .6, 0, 0, 0), 'fish': ('a9bccb', .22, .25, 0, 0), 'fishred': ('e0644e', .28, .1, 0, 0), 'broth': ('b9772f', .12, 0, 0, 0), 'turmeric': ('eba21c', .95, 0, 0, 0), 'pepper': ('4a4038', .95, 0, 0, 0), 'paprika': ('c2371f', .95, 0, 0, 0), 'cane': ('c79a55', .78, 0, 0, 0), 'purple': ('8a4a86', .5, 0, 0, 0),
+    'limewash': ('fbeed8', .8, 0, 0, .36), 'curtain': ('e9896a', .83, 0, .3, 0), 'slate': ('2d3a38', .8, 0, 0, 0), 'water': ('24505a', .06, 0, 0, 0),
     'ironore': ('b0563a', .8, .25, 0, 0), 'copperore': ('3fae86', .7, .15, 0, 0), 'sulfur': ('f0d63c', .75, 0, 0, 0), 'lime': ('e6e0d0', .95, 0, 0, 0), 'sand': ('e8cf98', .95, 0, 0, 0),
     'black': ('16171d', .5, 0, 0, 0), 'eye': ('1b1a22', .25, 0, 0, 0), 'thatch': ('c9a15a', .95, 0, 0, 0), 'rope': ('dfc083', .95, 0, 0, 0), 'tile': ('8c3d3a', .7, 0, 0, 0), 'tile2': ('3f5f7a', .7, 0, 0, 0),
     # Timber, bars, poles and bricks that take their whole colour from each copy: a mask of .96 tells the shader that no wood shows through.
@@ -43,7 +51,19 @@ def lin(h):
     return out
 
 
+FONT = '../../node_modules/@fontsource/baloo-2/files/baloo-2-%s-800-normal.woff2'
+FONTS = {}
+
+
+def font(part):
+    if part not in FONTS:
+        FONTS[part] = bpy.data.fonts.load(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), FONT % part)))
+    return FONTS[part]
+
+
 class Shape:
+    # Models that stand around this one and darken it, though they are not part of it.
+    by = ()
     # Below 1, round things get fewer sides: for small copies that nobody sees from close by.
     fine = 1
 
@@ -85,6 +105,23 @@ class Shape:
             f[self.axis] = axis
             f[self.tones] = tone
         return self
+
+    @contextmanager
+    def place(self, at, rot=(0, 0, 0), k=1):
+        """Everything drawn inside is turned, scaled and moved as one."""
+        v0, f0 = len(self.bm.verts), len(self.bm.faces)
+        yield self
+        turn = Euler(rot, 'XYZ').to_matrix()
+        self.bm.verts.ensure_lookup_table()
+        self.bm.faces.ensure_lookup_table()
+        o = Vector(at)
+        for v in self.bm.verts[v0:]:
+            v.co = turn @ (v.co * k) + o
+            v[self.nrm] = turn @ v[self.nrm]
+        # The grain of the wood turns with it.
+        to = [max(range(3), key=lambda i, a=a: abs(turn[i][a])) for a in range(3)]
+        for f in self.bm.faces[f0:]:
+            f[self.axis] = to[f[self.axis]]
 
     def turn(self, at, x, y, z):
         """From here on the axes of what is added point along x, y and z, and its origin lies at `at`."""
@@ -560,6 +597,37 @@ class Shape:
             p = q
         return self
 
+    def text(self, at, body, h, surf, rot=(0, 0, 0), wide=None):
+        """Letters `h` tall that lie flat in the XY plane, their middle at `at`, no wider than `wide`. The game's own font."""
+        c = bpy.data.curves.new('text', 'FONT')
+        # The font comes in parts by alphabet; the styles of a text choose among them.
+        c.font, c.font_bold, c.font_italic = font('latin'), font('vietnamese'), font('latin-ext')
+        c.body = body
+        for ch, f in zip(body, c.body_format):
+            f.use_bold = ch in 'ăĂđĐĩĨũŨơƠưƯ' or 0x1ea0 <= ord(ch) <= 0x1ef9
+        c.resolution_u = 2
+        c.size = h / .62
+        c.align_x = 'CENTER'
+        c.space_line = .8
+        o = bpy.data.objects.new('text', c)
+        bpy.context.collection.objects.link(o)
+        me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        t = bmesh.new()
+        t.from_mesh(me)
+        o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear()
+        bpy.data.objects.remove(o)
+        bpy.data.curves.remove(c)
+        bmesh.ops.remove_doubles(t, verts=t.verts[:], dist=h * .004)
+        for layer in list(t.loops.layers.uv.values()):
+            t.loops.layers.uv.remove(layer)
+        lines = body.count('\n')
+        xs = [v.co.x for v in t.verts]
+        k = min(1, wide / (max(xs) - min(xs))) if wide else 1
+        mid = (max(xs) + min(xs)) / 2
+        for v in t.verts:
+            v.co = Vector(((v.co.x - mid) * k, (v.co.y - h / 2 + lines * h / .62 * .4) * k, 0))
+        return self._add(t, surf, at, rot, 0)
+
     def prism(self, pts, z0, z1, surf, bevel=.015):
         """Extrudes a polygon in the XY plane along Z."""
         t = bmesh.new()
@@ -605,7 +673,7 @@ class Shape:
             bpy.ops.object.select_all(action='DESELECT')
             ob.select_set(True)
             bpy.context.view_layer.objects.active = ob
-            others = [o for o in bpy.context.collection.objects if o is not ob and not o.hide_render]
+            others = [o for o in bpy.context.collection.objects if o is not ob and o.name not in self.by and not o.hide_render]
             for o in others:
                 o.hide_render = True
             if not me.materials:
@@ -636,6 +704,19 @@ class Shape:
                 u0.data[li].uv = (rough, 1 - metal)
                 u1.data[li].uv = (glow, 1 - paint)
         return ob
+
+
+def afar(ob, share):
+    """The same model for eyes far away, with only a `share` of its triangles. `Batches` takes it over by its name."""
+    m = ob.modifiers.new('far', 'DECIMATE')
+    m.ratio = share
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    ob.modifiers.remove(m)
+    far = bpy.data.objects.new(ob.name + '.far', me)
+    bpy.context.collection.objects.link(far)
+    for k in ('surf', 'axis'):
+        far[k] = [d.value for d in me.attributes[k].data]
+    return far
 
 
 def material():

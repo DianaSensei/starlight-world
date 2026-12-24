@@ -25,7 +25,9 @@ export const BARE: Readonly<Record<string, readonly [number, number, number]>> =
 /** What weather does to a model: 0 snow settles on it, 1 it moves and shakes snow off, 2 it loses its leaves in autumn, 3 nothing, 4 it withers like grass, 5 it keeps its leaves all year and only turns gold in places. */
 export type Bare = 0 | 1 | 2 | 3 | 4 | 5;
 const LEAFY = new Set(['p_bush', 'p_bush2', 'p_green', 'p_green2', 'n_wood', 'n_latex']);
-export const bareOf = (name: string): Bare => (LEAFY.has(name) ? 2 : name === 'p_grass' ? 4 : name === 't_banyan' ? 5 : /^(fx_|b_|h_|r_|w_|t_lantern|t_shade|t_mat|t_curb|t_tug|t_kite)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
+export const bareOf = (name: string): Bare => (LEAFY.has(name) ? 2 : name === 'p_grass' ? 4 : name === 't_banyan' ? 5 : /^(fx_|b_|h_|r_|w_|d_wares|d_cart|t_lantern|t_shade|t_mat|t_curb|t_tug|t_kite)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
+/** Stands outside for years: dirt along its foot, streaks below its edges, moss on its stones. */
+const OLD = /^(t_|d_(home|gate|news))/;
 
 interface Held {
   p: Vec;
@@ -59,9 +61,10 @@ export class Batch {
   private held: Held[] | null = null;
   private sorting = false;
   private seen = -1;
-  /** What `Bare` this model is, and a stand-in for the time being: machines that drive about shake snow off. */
+  /** What `Bare` this model is; `over` stands in for it for the time being, since machines that drive about shake snow off, and for the number of a copy that moves. */
   private readonly bare: Bare;
-  over: { bare?: Bare; tint?: readonly [number, number, number] } = {};
+  private readonly old: boolean;
+  over: { bare?: Bare; seed?: number; tint?: readonly [number, number, number] } = {};
   /** Colour of copies nobody has painted, for models that take their whole colour from each copy. */
   private readonly plain: readonly number[];
   /** Scenery that makes itself small for an eye nearer than this, m, so that a bush never fills the picture. */
@@ -71,6 +74,7 @@ export class Batch {
   constructor(scene: Scene, model: Model, material: Material, shadows: boolean) {
     this.reach = model.reach ?? 1;
     this.bare = bareOf(model.name);
+    this.old = OLD.test(model.name);
     this.plain = BARE[model.name] ?? PAINT_RGB[0];
     const m = (this.mesh = new Mesh(model.name, scene));
     const e = scene.getEngine();
@@ -205,8 +209,8 @@ export class Batch {
     this.fx[k] = heat;
     this.fx[k + 1] = flash;
     this.fx[k + 2] = this.over.bare ?? this.bare;
-    // A number of its own for every copy, from where it stands.
-    this.fx[k + 3] = Math.abs((p.x * 0.731 + p.z * 0.417) % 1);
+    // A number of its own for every copy, from where it stands unless it is told; past 1 for what weather has worn for years.
+    this.fx[k + 3] = (this.over.seed ?? Math.abs((p.x * 0.731 + p.z * 0.417) % 1)) * 0.999 + (this.old ? 1 : 0);
     if (this.cast) this.band[this.n] = this.sight!.band(p, this.reach * Math.max(sx, sy, sz));
     this.n++;
   }

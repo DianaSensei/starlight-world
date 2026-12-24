@@ -99,7 +99,8 @@ put('trunk', 'market', 3, 14.1, 38, 0, 0);
 around('market', 3, 14, 38, 24.8, 232, 'blossom', 9, 5);
 [21, 71, 109, 141, 202, 245, 291, 341].forEach((d) => around('market', 3, 14, 38, 23.4, d, 'planter', 0, Math.PI));
 for (const [x, z, c] of [[-17.5, 36.2, 1], [-17.5, 43.8, 3], [18.2, 15.4, 2], [26.6, 15.6, 8]] as const) put('banner', 'market', 3, x, z, 0.3, c);
-for (const [x, z] of [[4.6, 57.6], [5.3, 57.2], [24.8, 57], [33.4, 47.4]]) put('barrel', 'market', 3, x, z, x, 0);
+// Beside the stalls, on the side where nothing else stands.
+for (const [d, r] of [[326.3, 22.5], [324.7, 22.1], [35.9, 22.9], [56.2, 22.4]]) around('market', 3, 14, 38, r, d, 'barrel');
 put('dango', 'market', 3, -5.4, 48.6, 2.2, 0);
 around('market', 3, 14, 38, 10.6, 318, 'zoetrope');
 around('market', 3, 14, 38, 18.4, 8, 'drum', 0, Math.PI);

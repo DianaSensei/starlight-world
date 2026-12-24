@@ -1,14 +1,18 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { SETS } from '../view/dress';
 import { readKit } from './pack';
 
-const file = readFileSync(path.resolve(import.meta.dirname, '../../public/kit.bin'));
-const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+const load = (name: string): ArrayBuffer => {
+  const f = readFileSync(path.resolve(import.meta.dirname, `../../public/${name}`));
+  return f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer;
+};
+const bytes = load('kit.bin');
 
-test('the shipped models read back whole', async () => {
-  const kit = await readKit(bytes);
-  expect(kit.size).toBeGreaterThan(250);
+test.each([['kit.bin', 250], ['dress.bin', 40]] as const)('the shipped models of %s read back whole', async (name, least) => {
+  const kit = await readKit(load(name));
+  expect(kit.size).toBeGreaterThan(least);
   for (const m of kit.values()) {
     const n = m.pos.length / 3;
     let last = 0;
@@ -37,4 +41,9 @@ test('a host that unpacks the file on the way changes nothing', async () => {
 test('a file from another version says so', async () => {
   const plain = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   await expect(readKit(plain.slice(0, -9))).rejects.toThrow();
+});
+
+test('everything in the town that is dressed up finds its models, and the light ones for eyes far away', async () => {
+  const kit = await readKit(load('dress.bin'));
+  for (const [name, n] of Object.values(SETS)) for (let i = 0; i < n; i++) for (const end of ['', '.far']) expect(kit.has(`${name}${i}${end}`), `${name}${i}${end}`).toBe(true);
 });

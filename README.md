@@ -41,7 +41,7 @@ Checks: `npm run typecheck`, `npm test`.
 | `packages/net` | Messages, the `Host` that runs a town and the `Mirror` that shows it. |
 | `apps/web` | Babylon.js client: picture, controls, panels, sound. |
 | `apps/server` | WebSocket rooms with autosave. |
-| `tools/art` | Blender scripts that build every model (`apps/web/public/kit.bin`, packed; `apps/web/src/gfx/pack.ts` reads it). |
+| `tools/art` | Blender scripts that build every model (`apps/web/public/kit.bin`, packed; `apps/web/src/gfx/pack.ts` reads it). What only dresses the town up (`d_*`) lies in `dress.bin`, loaded after the first picture; `--late` builds that alone and `kit.sh` builds both. |
 | `tools/play` | A scripted player that drives the game in Chrome. |
 | `docs` | Design notes, in Vietnamese. |
 

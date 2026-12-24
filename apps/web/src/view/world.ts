@@ -40,6 +40,7 @@ import { StarView } from './star';
 import { CritterView } from './critters';
 import { dotAhead, drawAim, drawBelow, drawPings, drawPlaces, layPlaces, type Pinged } from './places';
 import { Pops, ZIP } from './pops';
+import { DressView } from './dress';
 import { DragonView } from './dragon';
 import { ElderView } from './elder';
 import { ReefView } from './reef';
@@ -144,9 +145,11 @@ export class WorldView {
   readonly shoppers: Shoppers;
   readonly ropes: RopeView;
   readonly folk: ResidentView;
+  readonly dress: DressView;
 
   constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
     this.cover = new Cover(terrain);
+    this.dress = new DressView(stage);
     this.shoppers = new Shoppers(terrain);
     this.ropes = new RopeView(terrain);
     this.march = new MarchView(terrain);
@@ -276,6 +279,7 @@ export class WorldView {
     this.month = month;
     this.plants.sort();
     this.still.sort();
+    this.dress.sort();
     this.lawn?.update(eye, time, built, this.cover.over);
     const me = m.players.get(m.you)?.track.p;
     this.pops.step(dt, dyn, fx, me ?? null);
