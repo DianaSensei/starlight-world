@@ -10,7 +10,7 @@ PI, TAU = math.pi, math.tau
 SURF.update({
     # Castings, bright bolts, bakelite, and gloss paint in the colour of whoever built it.
     'm_cast': ('5b6472', .6, .3, 0, 0), 'm_cast2': ('404754', .64, .25, 0, 0), 'm_zinc': ('b9c2cd', .36, .7, 0, 0), 'm_chrome': ('e4eaf0', .16, .95, 0, 0), 'm_black': ('24262d', .5, .1, 0, 0),
-    'm_enamel': ('ffffff', .4, 0, 0, 1), 'm_seam': ('77777c', .44, 0, 0, 1), 'm_ivory': ('f3ead6', .42, 0, 0, 0), 'm_red': ('d8392f', .38, 0, 0, 0), 'm_yellow': ('ffc021', .4, 0, 0, 0), 'm_green': ('3f9c6b', .4, 0, 0, 0), 'm_blue': ('3a6fc4', .4, 0, 0, 0),
+    'm_enamel': ('ffffff', .4, 0, 0, 1), 'm_seam': ('77777c', .44, 0, 0, 1), 'm_ivory': ('f3ead6', .42, 0, 0, 0), 'm_coil': ('ff5a34', .86, 0, .9, 0), 'm_red': ('d8392f', .38, 0, 0, 0), 'm_yellow': ('ffc021', .4, 0, 0, 0), 'm_green': ('3f9c6b', .4, 0, 0, 0), 'm_blue': ('3a6fc4', .4, 0, 0, 0),
     'm_tyre': ('2b2b32', .83, 0, 0, 0), 'm_lug': ('232329', .83, 0, 0, 0), 'm_chalk': ('d9d4c8', .7, 0, 0, 0), 'm_hose': ('2a2b31', .7, 0, 0, 0),
     'm_wire': ('c9713a', .36, .85, 0, 0), 'm_wire2': ('8d4a26', .5, .7, 0, 0), 'm_dial': ('fbf7ea', .5, 0, .06, 0), 'm_hollow': ('15161b', .8, 0, 0, 0), 'm_soot': ('322e2f', .8, .1, 0, 0),
 })
@@ -25,7 +25,8 @@ def _lean(x, y):
 # This goes into kit.bin with the models, where the game finds it, and it is how the icons are taken.
 REST = {
     **{n: [((0, 0, 0), (0, 0, 0))] for n in ('fan.spin', 'prop.spin', 'drill.spin', 'rotor.top', 'belt.top', 'plate.top', 'firework.cap', 'winch.drum', 'rudder.blade')},
-    'sail.cloth': [((0, .64, 0), (0, 0, 0))], 'sail.tell': [((0, 3.22, 0), (0, 0, 0))],
+    'sail.cloth': [((0, .64, 0), (0, 0, 0))], 'sail.tell': [((0, 3.42, 0), (0, 0, 0))], 'sail.gear': [((0, 0, 0), (0, 0, 0))], 'sail.lift': [((0, 3.12, 0), (0, 0, 0), .29)],
+    **{n: [((0, -.06, 0), (0, 0, 0))] for n in ('balloon.bag', 'hydro.bag')},
     'hinge.leaf': [((0, .25, 0), (0, 0, 0))], 'rotor.pinion': [((.176, 0, .176), (0, 0, 0))], 'piston.head': [((0, .25, 0), (0, 0, 0))],
     'gyro.spin': [((0, .01, 0), (0, 0, 0))], 'turbine.spin': [((0, .22, .16), (0, 0, 0))], 'lever.arm': [((0, -.11, 0), (-.6, 0, 0))],
     'memory.flap': [((0, -.095, .115), (.5, 0, 0))], 'timer.glass': [((0, .022, 0), (0, 0, 0))], 'pulse.arm': [((0, -.13, .073), (0, 0, .3))],
@@ -38,7 +39,7 @@ REST = {
 }
 
 # Pieces of so few triangles that a light model for far away would save nothing.
-TINY = {'rotor.pinion', 'piston.rod', 'belt.rib', 'belt.rib2', 'belt.top', 'memory.flap', 'pulse.arm', 'lever.arm', 'altimeter.hand', 'altimeter.mark', 'thermo.column', 'thermo.mark', 'cooler.spin'}
+TINY = {'sail.tell', 'sail.lift', 'rotor.pinion', 'piston.rod', 'belt.rib', 'belt.rib2', 'belt.top', 'memory.flap', 'pulse.arm', 'lever.arm', 'altimeter.hand', 'altimeter.mark', 'thermo.column', 'thermo.mark', 'cooler.spin'}
 
 
 def _euler(x, y, z):

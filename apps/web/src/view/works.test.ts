@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, expect, test } from 'vitest';
 import type { ConView } from '@starlight/net';
-import { CALM, CARGO, CellMap, isCritter, isKite, localCentre, partDef, PARTS, qAxis, QID, rotate, Terrain, v3, type CargoKind, type Part, type PartKind, type Quat, type Vec } from '@starlight/sim';
+import { add, CALM, CARGO, CellMap, isCritter, isKite, localCentre, partDef, PARTS, qAxis, QID, rotate, Terrain, v3, wind, type CargoKind, type Climate, type Part, type PartKind, type Quat, type Vec } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { readKit } from '../gfx/pack';
 import type { Batches } from './batches';
 import { BellView } from './bells';
 import { grows } from './blocks';
 import { GOODS } from './goods';
+import { hides } from './machines';
 import { fittings, piecesOf, SHELL } from './pieces';
 import { arrow, blink, dial, thread, Works, type Job } from './works';
 
@@ -30,10 +31,13 @@ const Y = v3(0, 1, 0);
 const terrain = new Terrain();
 /** A machine of one part, with a block on its joint, and what is drawn of it after `t` seconds. */
 class Bench {
-  readonly works = new Works(terrain, new Map(), new BellView());
   readonly part: Part;
+  /** How the machine lies, how far it has gone, and its weather. */
+  q: Quat = QID;
+  gone = v3();
+  sky: Climate = CALM;
   readonly c: ConView;
-  constructor(kind: PartKind, more: Partial<Part> = {}, beside: PartKind[] = []) {
+  constructor(kind: PartKind, more: Partial<Part> = {}, beside: PartKind[] = [], readonly works = new Works(terrain, new Map(), new BellView())) {
     const part = (k: PartKind, i: number): Part => ({ id: i + 1, kind: k, x: i, y: 0, z: 0, dir: 2, yaw: 0, g: 0, paint: 0, cfg: partDef(k).cfg?.start ?? 0 });
     const parts = [kind, ...beside].map(part);
     this.part = Object.assign(parts[0], more);
@@ -42,13 +46,13 @@ class Bench {
   }
   get at(): Vec {
     const l = localCentre(this.part);
-    return v3(4 + l.x, 9 + l.y, 7 + l.z);
+    return v3(4 + l.x + this.gone.x, 9 + l.y + this.gone.y, 7 + l.z + this.gone.z);
   }
   draw(raw = 0, dt = 1 / 60, now = 0): Drawn[] {
     const list: Drawn[] = [];
     const lay = (name: string, p: Vec, q: Quat, sx = 1, sy = sx, sz = sx): void => void list.push({ name, p, q, size: [sx, sy, sz] });
-    Object.assign(this.works, { dt, time: now, now, sky: CALM });
-    const job: Job = { c: this.c, p: this.part, at: this.at, q: QID, e: Math.abs(raw), raw, k: 1, lit: 1, heat: 0, flash: 0 };
+    Object.assign(this.works, { dt, time: now, now, sky: this.sky });
+    const job: Job = { c: this.c, p: this.part, at: this.at, q: this.q, e: Math.abs(raw), raw, k: 1, lit: 1, heat: 0, flash: 0 };
     this.works.draw(job, { kit, lay } as unknown as Batches);
     return list;
   }
@@ -246,4 +250,91 @@ test('jaws close on power', () => {
     return Math.hypot(d.p.x + t.x - b.at.x, d.p.z + t.z - b.at.z);
   };
   expect(tip(b.run(1, 1))).toBeLessThan(tip(b.run(0, 1)) - 0.05);
+});
+
+/** Which way the string of a gas bag goes, and where the middle of the bag is, in the world. */
+const string = (l: Drawn[]): Vec => rotate(l[0].q, Y);
+const crown = (b: Bench): Vec => b.works.crown(b.part, b.at);
+
+test('a gas bag stands up however its machine lies, and the wind leans it over as hard as the rules have it pull', () => {
+  const b = new Bench('balloon');
+  b.q = qAxis(X, 1.3);
+  b.run(0, 30);
+  expect(string(b.draw(0, 0, 30)).y).toBeGreaterThan(0.99);
+  b.sky = { ...CALM, gale: 1 };
+  // In a wind that blows evenly.
+  for (let i = 0; i < 25 * 60; i++) b.draw(0, 1 / 60, 55);
+  const s = string(b.draw(0, 0, 55));
+  const c = crown(b);
+  const w = wind(c.x, c.y, c.z, 55, b.sky);
+  expect(Math.atan2(Math.hypot(s.x, s.z), s.y)).toBeCloseTo(Math.atan((1.8 * w.speed ** 2) / (46.4 * 9.81)), 2);
+  expect((s.x * w.x + s.z * w.z) / Math.hypot(s.x, s.z) / w.speed).toBeGreaterThan(0.97);
+  // Its string is as long as ever.
+  const tie = add(b.at, rotate(b.q, v3(0, -0.06, 0)));
+  expect(Math.hypot(c.x - tie.x, c.y - tie.y, c.z - tie.z)).toBeCloseTo(3.72, 3);
+});
+
+test('a gas bag comes after its machine, swings on when that stops, and comes to rest', () => {
+  const b = new Bench('hydro');
+  let t = b.run(0, 5) && 5;
+  let back = 0;
+  for (let i = 0; i < 150; i++, t += 1 / 60) {
+    b.gone.x += 6 / 60;
+    back = Math.min(back, string(b.draw(0, 1 / 60, t)).x);
+  }
+  expect(back).toBeLessThan(-0.25);
+  let on = 0;
+  for (let i = 0; i < 180; i++, t += 1 / 60) on = Math.max(on, string(b.draw(0, 1 / 60, t)).x);
+  expect(on).toBeGreaterThan(0.1);
+  b.run(0, 15, t);
+  expect(string(b.draw(0, 0, t + 15)).y).toBeGreaterThan(0.99);
+  // Whoever is taken elsewhere finds it upright at once.
+  b.gone.x += 60;
+  expect(string(b.draw(0, 1 / 60, t + 15)).y).toBeCloseTo(1, 2);
+});
+
+test('gas bags of one machine push each other aside like a bunch', () => {
+  const works = new Works(terrain, new Map(), new BellView());
+  const four = [0, 1, 2, 3].map((i) => new Bench('balloon', { id: i + 1, x: i % 2, z: i >> 1 }, [], works));
+  for (let i = 0; i < 12 * 60; i++) for (const b of four) b.draw(0, 1 / 60, i / 60);
+  for (const a of four)
+    for (const b of four) {
+      if (a === b) continue;
+      const [p, q] = [crown(a), crown(b)];
+      expect(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)).toBeGreaterThan(3.2);
+    }
+  works.keep((id) => id === 1);
+  for (let i = 0; i < 15 * 60; i++) four[0].draw(0, 1 / 60, 12 + i / 60);
+  expect(string(four[0].draw(0, 0, 27)).y).toBeGreaterThan(0.99);
+});
+
+test('the yard of a sail hangs from its rope, however far it is lowered', () => {
+  const b = new Bench('sail');
+  const cloth = kit.get('sail.cloth')!.pos;
+  // Where the yard crosses the mast.
+  const yard = [...cloth.keys()].filter((i) => i % 3 === 1 && Math.abs(cloth[i - 1]) < 0.05 && cloth[i] > 1.9).map((i) => cloth[i]);
+  const seen = new Set<number>();
+  for (const open of [0, 0.4, 1]) {
+    const l = b.draw(Math.floor(open * 20) * 10 + 5);
+    const [rope, sail] = ['sail.lift', 'sail.cloth'].map((n) => l.find((d) => d.name === n)!);
+    const end = rope.p.y - rope.size[1] - sail.p.y;
+    expect(end).toBeGreaterThan(Math.min(...yard) * sail.size[1]);
+    expect(end).toBeLessThan(Math.max(...yard) * sail.size[1]);
+    seen.add(sail.size[1]);
+  }
+  expect(seen.size).toBe(3);
+});
+
+test('a gas bag over its pilot stays see-through while it sways, one beside the way does not', () => {
+  // The lens follows six metres behind and a little higher.
+  const pilot = { me: v3(0, 1, 0), eye: v3(0, 2.4, -6) };
+  const knot = v3(0.5, 1.6, 0.5);
+  let thin = false;
+  const seen = Array.from({ length: 240 }, (_, i) => {
+    const lean = 1.6 * Math.sin(i / 9);
+    return (thin = hides(knot, add(knot, v3(lean, Math.sqrt(3.72 ** 2 - lean ** 2), 0.8 * Math.cos(i / 13))), pilot, thin));
+  });
+  expect(seen.every(Boolean)).toBe(true);
+  expect(hides(v3(6, 1.6, 0), v3(6, 5.3, 0), pilot, false)).toBe(false);
+  expect(hides(v3(0, 1.6, 9), v3(0, 5.3, 9), pilot, true)).toBe(false);
 });

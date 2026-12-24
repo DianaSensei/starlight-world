@@ -38,9 +38,10 @@ export class Batches {
   ) {
     this.over.seed = this.loose = still ? undefined : 0.37;
   }
-  /** Gives the copies added next the number `n`, which chooses their scratches and dirt; none ends that. */
-  mine(n?: number): void {
-    this.over.seed = n === undefined ? this.loose : Math.abs((n * 0.618034) % 1);
+  /** Gives the copies added next the number `n`, which chooses their scratches and dirt; none ends that. A `part` of a machine gets one below zero: its small lamps are dark glass while it has no power. */
+  mine(n?: number, part = false): void {
+    const seed = Math.abs(((n ?? 0) * 0.618034) % 1);
+    this.over.seed = n === undefined ? this.loose : part ? -1 - seed : seed;
   }
   get(name: string): Batch {
     let b = this.map.get(name);

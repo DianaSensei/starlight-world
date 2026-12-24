@@ -186,7 +186,7 @@ def heater(s):
         a = i / 14 * TAU
         r = .038 + .138 * a / (turns * TAU)
         pts.append((math.cos(a) * r, .072, math.sin(a) * r))
-    s.limb(pts, .0125, .0125, 'redglow', 6, 1, 0)
+    s.limb(pts, .0125, .0125, 'm_coil', 6, 1, 0)
     for a in around(3, .5):
         c, d = math.cos(a), math.sin(a)
         s.box((c * .11, .056, d * .11), (.17, .012, .012), 'm_cast2', .002, (0, -a, 0))

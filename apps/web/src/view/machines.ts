@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, CELL, dot, isWheel, len, localCentre, localRot, partDef, qAxis, QID, qMul, rotate, sub, v3, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, addScaled, CELL, dot, isWheel, len, localCentre, localRot, partDef, qAxis, QID, qMul, rotate, sub, v3, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Fire } from '../gfx/fire';
 import type { Batch } from '../gfx/kit';
@@ -80,21 +80,25 @@ export function partPose(c: ConView, p: Part): { p: Vec; q: Quat } {
 }
 
 /** The player at the controls of a machine, and what is drawn see-through for them. */
-interface Pilot {
+export interface Pilot {
   con: number;
   eye: Vec;
   me: Vec;
   haze: Batches;
 }
-/** Radius of a balloon and a bit, metres. */
+/** Radius of a gas bag and a bit, and how much more that is for one that is see-through already, metres: it must not flicker while it sways. */
 const BALLOON = 2.7;
-/** Does a balloon stand in the line from the lens past its pilot? */
-function hides(at: Vec, p: Pilot): boolean {
+const STAYS = 0.6;
+/** Does a gas bag stand in the line from the lens past its pilot, or hang so low over it that it fills the sky ahead? Looks along its string, from the knot to the middle of the bag. */
+export function hides(knot: Vec, crown: Vec, p: Pick<Pilot, 'eye' | 'me'>, was: boolean): boolean {
   const w = sub(p.me, p.eye);
   const l = len(w) || 1;
-  const d = sub(at, p.eye);
-  const along = dot(d, w) / l;
-  return along > 0 && along < l + 1.5 && len(d) ** 2 - along ** 2 < BALLOON ** 2;
+  const string = sub(crown, knot);
+  return [0, 0.25, 0.5, 0.75, 1].some((k) => {
+    const d = sub(addScaled(knot, string, k), p.eye);
+    const along = dot(d, w) / l;
+    return along > 0 && along < l + 1.5 && len(d) ** 2 - along ** 2 < (BALLOON + (was ? STAYS : 0)) ** 2;
+  });
 }
 
 export class MachineView {
@@ -105,6 +109,8 @@ export class MachineView {
   private readonly geo = new Map<number, Geo>();
   private smoke = 0;
   private placed: { at: Vec; wait: number }[] = [];
+  /** Gas bags that are see-through for their pilot now, by part. */
+  private readonly thin = new Set<number>();
   /** Size of the part being drawn. */
   private k = 1;
 
@@ -145,7 +151,7 @@ export class MachineView {
         const pop = g.pop.get(part.id);
         this.k = pop === undefined ? 1 : popIn(time - pop);
         if (this.k === 0) continue;
-        b.mine(c.id * 17 + part.id);
+        b.mine(c.id * 17 + part.id, true);
         if (pop !== undefined) flash = Math.max(flash, 0.36 * (1 - (time - pop) / POP / 1.6));
         if (pop !== undefined && time - pop > POP * 1.6) {
           g.pop.delete(part.id);
@@ -164,9 +170,14 @@ export class MachineView {
           if (!flash) continue;
           this.k = 1.006;
         }
-        const thin = pilot?.con === c.id && (part.kind === 'balloon' || part.kind === 'hydro') && hides(add(at, rotate(q, v3(0, 2.4, 0))), pilot);
+        const bag = part.kind === 'balloon' || part.kind === 'hydro';
+        const thin = bag && pilot?.con === c.id && hides(at, this.works.crown(part, at), pilot, this.thin.has(part.id));
+        if (thin) this.thin.add(part.id);
+        else if (bag) this.thin.delete(part.id);
         this.part(c, part, at, q, e, raw ?? 0, heat, flash, thin ? pilot.haze : b, clear);
         if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12, halo: 0.8 });
+        const dusk = part.kind === 'balloon' ? this.works.dusk() : 0;
+        if (dusk > 0.02) spots.push({ ...this.works.crown(part, at), k: 1.1 * dusk, c: lampColor(part.paint), r: 10 });
         drawEmbers(stage, c, part, at, q, this.glow(c, part, e), eye, time, spots);
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
