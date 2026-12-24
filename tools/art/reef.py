@@ -506,6 +506,14 @@ def r_jelly(s):
     for i in range(16):
         a = i / 16 * TAU
         s.ball((math.cos(a) * .355, -.08, math.sin(a) * .355), .022, 'r_softtip', (1, 1, 1), 6)
+    # Fine veins from the rim, and the flower of four petals that moon jellyfish carry on top.
+    on = lambda a, b, out=.002: ((.36 + out) * math.sin(b) * math.cos(a), (.3 + out) * math.cos(b), (.36 + out) * math.sin(b) * math.sin(a))
+    for i in range(16):
+        a = (i + .5) / 16 * TAU
+        s.limb([on(a, 1.5), on(a, 1.2), on(a, .95 if i % 2 else 1.08)], .0075, .003, 'r_softtip', 4, 3, 0)
+    for i in range(4):
+        a = i / 4 * TAU
+        s.limb([on(a - .5, .3), on(a - .52, .5), on(a - .22, .7), on(a + .22, .7), on(a + .52, .5), on(a + .5, .3)], .011, .011, 'r_softtip', 5, 3, 0)
 
 
 @model
@@ -522,6 +530,30 @@ def r_jellyarms(s):
         o = Vector((math.cos(a) * .08, .08, math.sin(a) * .08))
         ribbon(cards, [o - Vector((0, .7 * t, 0)) + Vector((math.sin(t * 9 + i), 0, math.cos(t * 8 + i))) * .05 * t for t in (0, .2, .4, .6, .8, 1)], [.03, .055, .05, .045, .03, 0], 'r_soft', a)
     s._cards(cards, lambda p: Vector((p.x, .3, p.z)))
+
+
+@model
+def t_skylamp(s):
+    """A sky lantern: a paper bag full of warm air over a small flame, with a bell under it."""
+    prof = [(.27, -.42), (.31, -.2), (.37, .1), (.4, .3), (.36, .47), (.24, .58), (.1, .63), (0, .64)]
+    s.lathe((0, 0, 0), prof, 'paper', 24, .02)
+    s.torus((0, -.42, 0), .275, .018, 'bamboo', 'y', 24, 6)
+    # Bamboo ribs that show through the paper, and a gold band with eight beans on it.
+    for i in range(8):
+        a = i / 8 * TAU
+        s.limb([(math.cos(a) * r * 1.005, y, math.sin(a) * r * 1.005) for r, y in prof[:-1]], .007, .005, 'bamboo', 4, 2, 0)
+        a += TAU / 16
+        s.ball((math.cos(a) * .37, .08, math.sin(a) * .37), .034, 'gold', (1, 1.35, 1), 8)
+    s.torus((0, -.06, 0), .345, .009, 'gold', 'y', 24, 5)
+    s.torus((0, .22, 0), .392, .009, 'gold', 'y', 24, 5)
+    for a in (0, PI / 2):
+        x, z = math.cos(a) * .27, math.sin(a) * .27
+        s.rod((-x, -.42, -z), (x, -.42, z), .008, 'bamboo', 5)
+    s.ball((0, -.36, 0), .07, 'glow', (1, 1.5, 1), 10)
+    s.rod((0, -.43, 0), (0, -.62, 0), .007, 'red', 5)
+    s.lathe((0, -.78, 0), [(.115, 0), (.1, .02), (.075, .09), (.05, .15), (0, .17)], 'brass', 16)
+    s.ball((0, -.79, 0), .03, 'brass', seg=8)
+    s.lathe((0, -1.12, 0), [(0, 0), (.04, .005), (.033, .13), (.018, .22), (0, .23)], 'red', 8, .2)
 
 
 @model

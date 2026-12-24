@@ -9,7 +9,10 @@ export type WorldEvent =
   | { t: 'jump' | 'land' | 'flame'; at: Vec; who: number }
   /** Somebody goes under, runs out of air there, or finds a pearl. */
   | { t: 'dive' | 'gasp' | 'pearl'; at: Vec; who: number }
+  /** `k` of a bounce: off a jellyfish, and how many steps of the stair in a row (0 for one that drifts); a half more when the jump was in time. */
   | { t: 'bounce' | 'hit' | 'smash' | 'splash' | 'steam'; at: Vec; k?: number }
+  /** A flying bean touched sky lantern number `k`. */
+  | { t: 'chime'; at: Vec; k: number }
   | { t: 'puff'; at: Vec; hot: boolean }
   /** Snow is pressed (small `k`) or flies apart (1). */
   | { t: 'snow'; at: Vec; k: number }

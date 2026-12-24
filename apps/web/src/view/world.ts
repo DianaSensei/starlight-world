@@ -466,7 +466,19 @@ export class WorldView {
           fx.puff(v3(e.at.x, e.at.y - 0.55, e.at.z), 7, 1.8, 9, 0.08, 0.45);
           break;
         case 'bounce':
+          if (e.k !== undefined) {
+            this.reef.strike(e.at, m.shown, e.k);
+            for (let i = 0; i < (e.k % 1 ? 16 : 9); i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 1.3, e.at.y + 0.3, e.at.z + (Math.random() - 0.5) * 1.3), 0.9);
+            if (e.k % 1) fx.sparks(v3(e.at.x, e.at.y + 0.5, e.at.z), 18, 2.2, 3, 0.8, -0.5, 0.05);
+            break;
+          }
           fx.puff(v3(e.at.x, e.at.y - 0.5, e.at.z), 8, 2, 8, 0.09, 0.5);
+          break;
+        case 'chime':
+          this.reef.chime(e.k, m.shown);
+          fx.sparks(e.at, 26 + 14 * e.k, 3.2, 3, 1.1, 2.5, 0.06);
+          if (e.k > 1) fx.confetti(e.at, 60);
+          fx.flashes.push({ p: { ...e.at }, k: 1.2 + 0.5 * e.k });
           break;
         case 'puff':
           if (e.hot) fx.sparks(v3(e.at.x, e.at.y - 0.5, e.at.z), 26, 6, 6, 0.5, 5);

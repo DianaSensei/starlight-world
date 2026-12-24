@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { clamOpen, CLAMS, clamp, coldness, CRAGS, fireness, FLAMES, MAP, MAP_D, MAP_W, noise2, onWreck, qAxis, QID, qMul, qYaw, REEFS, rotate, smoothstep, SPRINGS, v3, type Quat, type Reef, type Terrain, type Vec } from '@starlight/sim';
+import { clamOpen, CLAMS, clamp, coldness, CRAGS, fireness, FLAMES, JELLIES, jellyAt, MAP, MAP_D, MAP_W, noise2, onWreck, qAxis, QID, qMul, qYaw, REEFS, rotate, SKY_LAMPS, skyLamp, smoothstep, SPRINGS, STAIR, v3, type Quat, type Reef, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import { TWINS, type Batches } from './batches';
@@ -55,6 +55,10 @@ export class ReefView {
   /** Anemones with a pair of clownfish at home. */
   private readonly homes: Vec[] = [];
   private readonly spots = new Map<Reef['id'], Vec>();
+  /** Jellyfish that somebody came off a moment ago. */
+  private readonly struck = new Map<number, { at: number; k: number }>();
+  /** When each sky lantern was touched last. */
+  private readonly rung = new Map<number, number>();
 
   constructor(private readonly t: Terrain) {
     for (const r of REEFS) this.spots.set(r.id, v3(r.x, r.top, r.z));
@@ -167,6 +171,7 @@ export class ReefView {
       this.springs(b, eye, time, near, wake);
     }
     this.jellies(b, now, night, near, spots);
+    if (Math.hypot(STAIR.x - eye.x, STAIR.z - eye.z) < 150) this.skyLamps(b, now, night, spots);
     if (night > 0.3) this.lanterns(b, now, near, spots);
     if (eye.y < 0) this.motes(b, eye, time);
   }
@@ -281,28 +286,55 @@ export class ReefView {
       if (eye.y > 0 && Math.random() < 0.5) wake?.box(v3(s.x + (Math.random() - 0.5) * 1.2, -0.02, s.z + (Math.random() - 0.5) * 1.2), QID, 0.16, 0.12, 0.16, 0.4);
     }
   }
-  /** Paper bells that beat and drift; at night they are the lamps of the deep. */
+  /** Somebody was thrown off a jellyfish: its bell gives way and rings after. True if one of them is there. */
+  strike(at: Vec, now: number, k: number): boolean {
+    let best = -1;
+    let far = 1;
+    for (let i = 0; i < JELLIES; i++) {
+      const p = jellyAt(i, now, (x, z) => this.t.at(x, z))?.p;
+      const d = p ? Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) : 9;
+      if (d < far) [best, far] = [i, d];
+    }
+    if (best >= 0) this.struck.set(best, { at: now, k: k % 1 ? 1.5 : 1 });
+    return best >= 0;
+  }
+  /** Paper bells that beat and drift; at night they are the lamps of the deep. Eight stand as a winding stair. */
   private jellies(b: Batches, t: number, night: number, near: (x: number, z: number) => boolean, spots: LampSpot[]): void {
-    for (let i = 0; i < 26; i++) {
-      const reef = REEFS[i % 3];
-      const a = i * 2.4 + t * 0.006 * (i % 2 ? 1 : -1);
-      const d = reef.r * (0.5 + 0.9 * ((i * 0.618) % 1));
-      const [x, z] = [reef.x + Math.cos(a) * d + Math.sin(t * 0.05 + i) * 2, reef.z + Math.sin(a) * d + Math.cos(t * 0.043 + i * 2) * 2];
-      if (!near(x, z)) continue;
-      const bed = this.t.at(x, z);
-      if (bed > -4) continue;
-      const beat = t * (1.7 + (i % 4) * 0.15) + i * 2;
-      const pump = Math.sin(beat);
-      const y = clamp(-3.2 - ((i * 0.37) % 1) * 4 + Math.sin(t * 0.11 + i) * 1.1 + 0.12 * Math.sin(beat - 1.1), bed + 1.3, -1.2);
-      const size = 0.75 + ((i * 0.29) % 1) * 0.75;
-      const q = qMul(qAxis(X, 0.16 * Math.sin(t * 0.3 + i)), qAxis(Z, 0.16 * Math.cos(t * 0.27 + i)));
-      const paint = [8, 5, 7, 2, 9][i % 5];
-      const p = v3(x, y, z);
+    const bed = (x: number, z: number): number => (near(x, z) ? this.t.at(x, z) : 0);
+    for (let i = 0; i < JELLIES; i++) {
+      const j = jellyAt(i, t, bed);
+      if (!j || !near(j.p.x, j.p.z)) continue;
+      const { p, q, size, beat, rung } = j;
+      const hit = this.struck.get(i);
+      const age = hit ? t - hit.at : 9;
+      const ring = hit && age >= 0 && age < 1.6 ? hit.k * Math.exp(-age * 3.6) : 0;
+      if (hit && !ring) this.struck.delete(i);
+      const pump = j.pump * (1 - Math.min(1, ring)) + ring * 2.4 * Math.cos(age * 15);
+      const step = rung !== undefined;
+      const c = step ? [2, 0, 4][rung % 3] : i % 5;
+      const paint = [8, 5, 7, 2, 9][c];
       const wide = size * (1 + 0.13 * pump);
-      const lit = 0.5 + 1.1 * night;
+      const lit = (step ? 0.75 : 0.5) + 1.1 * night + 1.3 * ring;
       b.get('r_jelly').add(p, q, wide, size * (1 - 0.14 * pump), wide, paint, lit);
-      b.get('r_jellyarms').add(v3(p.x, p.y - 0.06 * size, p.z), q, wide * 0.95, size * (1 - 0.1 * Math.sin(beat - 0.9)), wide * 0.95, paint, lit);
-      if (night > 0.2) spots.push({ x, y, z, k: 0.55 * night * size, c: [[1, 0.42, 0.62], [0.66, 0.42, 1], [0.25, 0.85, 0.8], [0.3, 0.6, 1], [1, 0.85, 0.62]][i % 5] as [number, number, number], r: 7, halo: 1.1 * size });
+      b.get('r_jellyarms').add(v3(p.x, p.y - 0.06 * size, p.z), q, wide * 0.95, size * (step ? 0.5 : 1) * (1 - 0.1 * Math.sin(beat - 0.9) + 0.3 * ring), wide * 0.95, paint, lit);
+      const k = 0.55 * night * size + ring;
+      if (k > 0.1) spots.push({ x: p.x, y: p.y, z: p.z, k, c: [[1, 0.42, 0.62], [0.66, 0.42, 1], [0.25, 0.85, 0.8], [0.3, 0.6, 1], [1, 0.85, 0.62]][c] as [number, number, number], r: 7, halo: (night + ring) * 1.1 * size });
+    }
+  }
+  /** A flying bean touched sky lantern `k`. */
+  chime(k: number, now: number): void {
+    this.rung.set(k, now);
+  }
+  /** Three lanterns in the air over the stair. They tell from afar that there is something down there. */
+  private skyLamps(b: Batches, t: number, night: number, spots: LampSpot[]): void {
+    for (let k = 0; k < SKY_LAMPS; k++) {
+      const p = skyLamp(k, t);
+      const age = t - (this.rung.get(k) ?? -99);
+      const hit = age >= 0 && age < 40 ? Math.exp(-age * 0.07) : 0;
+      const sway = 0.08 * Math.sin(t * 1.1 + k) + (hit ? 0.5 * Math.exp(-age * 1.1) * Math.sin(age * 9) : 0);
+      b.get('t_skylamp').add(p, qMul(qAxis(X, sway), qMul(qAxis(Z, 0.07 * Math.cos(t * 0.9 + k)), qYaw(t * 0.2 + k * 2 + (hit ? 6 * (1 - Math.exp(-age * 1.5)) : 0)))), 1.15, 1.15, 1.15, [3, 1, 8][k], 0.35 + 0.9 * night + 1.4 * hit);
+      const l = 0.8 * night + 1.2 * hit;
+      if (l > 0.1) spots.push({ x: p.x, y: p.y, z: p.z, k: l, c: [[1, 0.8, 0.4], [1, 0.45, 0.3], [1, 0.42, 0.62]][k] as [number, number, number], r: 9, halo: 1.6 * l });
     }
   }
   /** Three carp of paper and light that go from reef to reef at night: whoever follows them finds the next one. */

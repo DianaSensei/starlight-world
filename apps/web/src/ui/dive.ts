@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { BREATH, elderAt, type Vec } from '@starlight/sim';
+import { BREATH, elderAt, STAIR, type Vec } from '@starlight/sim';
 import { el, fill, kbd, show } from './dom';
 
 const KEY = 'phodau.dives';
@@ -30,6 +30,10 @@ export class Breath {
     const { p } = elderAt(m.shown);
     return p.y > -0.4 && Math.hypot(p.x - at.x, p.z - at.z) < 7;
   }
+  /** A diver at the stair of jellyfish in a town that has not been up it yet. */
+  private stair(m: Mirror, at: Vec): boolean {
+    return Math.hypot(at.x - STAIR.x, at.z - STAIR.z) < 9 && !m.town?.found.includes('jelly');
+  }
   /** `bed`: height of the ground below. */
   frame(m: Mirror, bed: number, playing: boolean, touch: boolean): void {
     const p = m.players.get(m.you);
@@ -42,7 +46,7 @@ export class Breath {
     const share = air / lung;
     const low = under && share < 0.3;
     const teach = this.dives < ENOUGH || (under && this.dives === ENOUGH);
-    const say = p?.rides ? (low ? 'up' : this.rides <= ENOUGH ? 'ride' : '') : !p?.swim || p.seated ? '' : this.rides < ENOUGH && !p.dive && this.near(m, p.track.p) ? 'board' : low ? 'up' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
+    const say = p?.rides ? (low ? 'up' : this.rides <= ENOUGH ? 'ride' : '') : !p?.swim || p.seated ? '' : this.rides < ENOUGH && !p.dive && this.near(m, p.track.p) ? 'board' : low ? 'up' : under && this.stair(m, p.track.p) ? 'stair' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
     show(this.root, playing && (under || share < 0.98 || !!say));
     if (this.root.hidden) return;
     show(this.row, under || share < 0.98);
@@ -55,6 +59,7 @@ export class Breath {
     const up = touch ? 'nút Ngoi' : kbd('Space');
     if (say === 'up') fill(this.line, 'Sắp hết hơi. Giữ ', up, touch ? '.' : ' để ngoi lên.');
     else if (say === 'under') fill(this.line, 'Nhìn đâu bơi tới đó. Giữ ', up, ' để ngoi lên.');
+    else if (say === 'stair') fill(this.line, 'Bơi vào con sứa thấp nhất để nó hất lên. Mỗi lần chạm sứa, bấm ', up, ' một cái thì bật cao hơn.');
     else if (say === 'ride') fill(this.line, 'Đang bám mai Cụ Rùa. Đi hướng nào cũng buông ra được.');
     else if (say === 'board') fill(this.line, 'Bơi sát vào Cụ Rùa là leo được lên mai.');
     else if (say === 'down') fill(this.line, 'Giữ ', touch ? 'nút Lặn' : kbd('C'), ' để lặn xuống.');

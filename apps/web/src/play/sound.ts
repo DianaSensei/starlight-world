@@ -341,7 +341,21 @@ export class Sound {
       case 'stop': this.tone(300, 0.3, 0.12 * v, 'sawtooth', 130); break;
       case 'jump': this.tone(330 * r, 0.13, 0.09 * v, 'sine', 560); break;
       case 'land': this.hiss(500, 0.12, 0.18 * v); break;
-      case 'bounce': this.tone(200, 0.24, 0.22 * v, 'sine', 620); break;
+      case 'bounce':
+        if (e.k !== undefined) {
+          // The stair is a scale; in time with it the fifth above rings along.
+          const step = Math.max(0, Math.floor(e.k) - 1);
+          const f = hz(PENTA[step % 5] + 12 * Math.floor(step / 5));
+          this.tone(f * 0.5, 0.5, 0.2 * v, 'sine', f);
+          this.tone(f, 0.9, 0.12 * v, 'triangle', f, 0.03);
+          if (e.k % 1) for (const [i, n] of [7, 12].entries()) this.tone(f * 2 ** (n / 12), 0.8, 0.09 * v, 'sine', f * 2 ** (n / 12), 0.05 + i * 0.06);
+          this.seabed?.blow(5, v);
+          break;
+        }
+        this.tone(200, 0.24, 0.22 * v, 'sine', 620); break;
+      case 'chime':
+        for (const [i, n] of [0, 4, 7, 12, 16, 19].slice(0, 3 + e.k * 2).entries()) for (const [f, l, k] of [[1, 2.2, 0.09], [2.76, 1.1, 0.03]] as const) this.tone(hz(12 + 5 * e.k + n) * f, l, k * v, 'sine', hz(12 + 5 * e.k + n) * f, i * 0.07);
+        break;
       case 'hit': this.hiss(700 * r, 0.1, 0.2 * v); break;
       case 'smash': this.hiss(2600 * r, 0.22, 0.3 * v, 'bandpass', 900); this.tone(150, 0.12, 0.2 * v, 'triangle', 70); break;
       case 'break': this.hiss(1500, 0.3, 0.45 * v, 'bandpass', 300); this.tone(130 * r, 0.22, 0.35 * v, 'sawtooth', 50); break;

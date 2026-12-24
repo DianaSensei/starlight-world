@@ -454,6 +454,27 @@ def jelly(s):
 
 
 @find
+def jellies(s):
+    """The stair at the spring, and a bean on its way out of the water."""
+    frame_of(s, 1.5, 1.35, 'sea')
+    for i, (x, y) in enumerate(((-.42, -.56), (.2, -.5), (-.08, -.12))):
+        put(s, 'r_jelly', (x, y, -.12 + .06 * i), .6, (0, 0, .16 * (-1) ** i))
+        put(s, 'r_jellyarms', (x, y - .02, -.12 + .06 * i), .3, (0, 0, .16 * (-1) ** i))
+    bean(s, (.26, .46, .1), 'sun', .82, (0, .15, -.35), arms=((-.3, .22, .1), (.3, .22, .1)))
+    bubbles(s, ((-.42, .2, 0, .06), (-.3, .44, 0, .04), (.6, -.1, 0, .05)))
+
+
+@find
+def jellies2(s):
+    """Two beans in the air, and the lantern that only two can reach."""
+    frame_of(s, 1.35, 1.5, 'sky')
+    put(s, 't_skylamp', (.3, .42, .05), .62, (0, 0, -.12))
+    bean(s, (.16, -.24, .1), 'sun', .72, (0, .15, -.3), arms=((-.3, .22, .1), (.3, .26, .1)))
+    bean(s, (-.4, -.56, .1), 'rose', .72, (0, .15, -.2), arms=((-.3, .22, .1), (.3, .22, .1)))
+    bubbles(s, ((-.5, .1, 0, .05), (.56, -.42, 0, .04)))
+
+
+@find
 def koi(s):
     frame_of(s, 1.5, 1.0, 'sea')
     put(s, 'r_koi', (0, 0, .12), 1.1, (0, 1.25, .1))
