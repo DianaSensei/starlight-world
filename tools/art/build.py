@@ -57,6 +57,8 @@ for name, fn in todo.items():
     big = name.startswith(('t_', 'p_cloud', 'balloon', 'hydro', 'n_', 'w_wreck'))
     sc.world.light_settings.distance = 1.2 if big else .35
     ob = s.build()
+    if name in blocks.BARE:
+        ob.color = (*kit.lin(blocks.BARE[name]), 1)
     ob.data.calc_loop_triangles()
     tris += len(ob.data.loop_triangles)
     obs[name] = ob
@@ -74,7 +76,14 @@ if not only or '--patch' in args:
         f.write(data)
     print('@@ kit.bin', len(data) // 1024, 'KB', nv, 'vertices')
 
+# Panes and the skin of ice, which one looks through.
+CLEAR = ('glass.box', 'ice.shell')
 if '--icons' in args or opt('--sheet'):
+    clear = bpy.data.materials['Kit'].copy()
+    next(n for n in clear.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Alpha'].default_value = .6
+    for n in CLEAR:
+        if n in obs:
+            obs[n].data.materials[0] = clear
     sc.cycles.samples = int(opt('--samples') or 40)
     sc.cycles.use_denoising = True
     sc.view_settings.view_transform = 'Standard'
@@ -116,12 +125,16 @@ if '--icons' in args or opt('--sheet'):
         for n in obs:
             if '.' in n or n[:2] in ('b_', 'g_', 't_', 'p_', 'n_', 'r_', 'l_', 'w_', 'q_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
                 continue
-            group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and (k in (n, 'glass.box', 'ice.shell') or k not in blocks.BLOCKS) and k != 'piston.rod']
+            group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and (k in (n, *CLEAR) or k not in blocks.BLOCKS) and k != 'piston.rod']
             for o in obs.values():
                 o.hide_render = o not in group
             for o in group:
                 o.location = pos.get(o.name, (0, 0, 0))
             frame(group)
+            # What is behind a pane shows through in grains, until there are many samples.
+            thin = any(o.name in CLEAR for o in group)
+            sc.cycles.samples = 900 if thin else 40
+            sc.cycles.use_adaptive_sampling = not thin
             sc.render.filepath = os.path.join(dst, n + '.webp')
             bpy.ops.render.render(write_still=True)
         print('@@ icons done')

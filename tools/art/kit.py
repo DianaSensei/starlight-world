@@ -596,6 +596,7 @@ class Shape:
         self.bm.to_mesh(me)
         self.bm.free()
         ob = bpy.data.objects.new(self.name, me)
+        ob.color = (.9, .62, .28, 1)
         bpy.context.collection.objects.link(ob)
         col = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
         shade = [1.0] * len(me.loops)
@@ -660,9 +661,8 @@ def material():
     inv2 = nt.nodes.new('ShaderNodeMath')
     inv2.operation = 'SUBTRACT'
     inv2.inputs[0].default_value = 1
-    tint = nt.nodes.new('ShaderNodeRGB')
-    tint.name = 'Tint'
-    tint.outputs[0].default_value = (.9, .62, .28, 1)
+    # What a copy is painted with: here the colour of the object.
+    tint = nt.nodes.new('ShaderNodeObjectInfo')
     L = nt.links.new
     L(u.outputs[0], s.inputs[0])
     L(s.outputs['X'], b.inputs['Roughness'])
@@ -673,7 +673,7 @@ def material():
     L(inv2.outputs[0], mul.inputs['Factor'])
     a, bb = [i for i in mul.inputs if i.type == 'RGBA'][:2]
     L(c.outputs[0], a)
-    L(tint.outputs[0], bb)
+    L(tint.outputs['Color'], bb)
     out = next(o for o in mul.outputs if o.type == 'RGBA')
     L(out, b.inputs['Base Color'])
     L(out, b.inputs['Emission Color'])

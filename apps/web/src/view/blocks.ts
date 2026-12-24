@@ -1,4 +1,4 @@
-import { CELL, cross, localRot, rotate, v3, type Part, type PartKind, type Quat, type Vec } from '@starlight/sim';
+import { CELL, cross, partRot, rotate, v3, type Part, type PartKind, type Quat, type Vec } from '@starlight/sim';
 import { BARE, PAINT_RGB } from '../gfx/kit';
 
 export type RGB = readonly [number, number, number];
@@ -10,6 +10,8 @@ export interface Piece {
   tint: RGB;
 }
 
+/** What has to be known of a part. */
+type Block = Pick<Part, 'id' | 'kind' | 'x' | 'y' | 'z' | 'dir' | 'yaw' | 'g' | 'paint'>;
 type Cell = readonly [number, number, number];
 /** Cells that touch grow together. The others stay models of one piece. */
 type Grown = 'wood' | 'wedge' | 'iron' | 'bamboo' | 'brick' | 'foundation' | 'glass';
@@ -62,46 +64,46 @@ const right = (y: Cell, z: Cell): Cell => {
 
 /** The parts of one stiff body, asked by cell. */
 class Grid {
-  private readonly at = new Map<number, Part>();
-  constructor(readonly parts: readonly Part[]) {
+  private readonly at = new Map<number, Block>();
+  constructor(readonly parts: readonly Block[]) {
     for (const p of parts) this.at.set(Grid.key(p.x, p.y, p.z), p);
   }
   private static key(x: number, y: number, z: number): number {
     return ((x + 2048) * 4096 + y + 2048) * 4096 + z + 2048;
   }
-  get(c: Cell): Part | undefined {
+  get(c: Cell): Block | undefined {
     return this.at.get(Grid.key(c[0], c[1], c[2]));
   }
 }
-const cellOf = (p: Part): Cell => [p.x, p.y, p.z];
+const cellOf = (p: Block): Cell => [p.x, p.y, p.z];
 /** What a part without a colour of its own is made of, or its paint. */
-const dyeOf = (p: Part): RGB => (p.paint ? PAINT_RGB[p.paint] : BARE[p.kind]);
+const dyeOf = (p: Block): RGB => (p.paint ? PAINT_RGB[p.paint] : BARE[p.kind]);
 
 /** Puts the pieces of one body on its parts. */
 class Tailor {
   readonly out = new Map<number, Piece[]>();
   constructor(private readonly grid: Grid) {}
 
-  private lay(own: Part, model: string, p: Vec, q: Quat, tint: RGB): void {
+  private lay(own: Block, model: string, p: Vec, q: Quat, tint: RGB): void {
     const list = this.out.get(own.id);
     if (list) list.push({ model, p, q, tint });
     else this.out.set(own.id, [{ model, p, q, tint }]);
   }
   /** `off`: from the middle of the cell `at`. */
-  private put(own: Part, model: string, at: Cell, off: Vec, y: Cell, z: Cell, tint: RGB, x: Cell = right(y, z)): void {
+  private put(own: Block, model: string, at: Cell, off: Vec, y: Cell, z: Cell, tint: RGB, x: Cell = right(y, z)): void {
     this.lay(own, model, v3(at[0] * CELL + off.x, at[1] * CELL + off.y, at[2] * CELL + off.z), basis(vec(x), vec(y), vec(z)), tint);
   }
-  private same(p: Part, d: Cell): boolean {
+  private same(p: Block, d: Cell): boolean {
     return this.grid.get(plus(cellOf(p), d))?.kind === p.kind;
   }
   /** Can this side of a part be seen? */
-  private open(p: Part, d: Cell): boolean {
+  private open(p: Block, d: Cell): boolean {
     const n = this.grid.get(plus(cellOf(p), d));
     return !n || !SOLID.has(n.kind);
   }
   /** Rows of cells along `a` for which something holds, all of one colour, cut into lengths there are models of. */
-  private runs(list: readonly Part[], a: Cell, max: number, holds: (p: Part) => boolean, f: (first: Part, n: number) => void): void {
-    const next = (p: Part, k: number): Part | undefined => {
+  private runs(list: readonly Block[], a: Cell, max: number, holds: (p: Block) => boolean, f: (first: Block, n: number) => void): void {
+    const next = (p: Block, k: number): Block | undefined => {
       const q = this.grid.get(plus(cellOf(p), a, k));
       return q && q.kind === p.kind && q.paint === p.paint && holds(q) ? q : undefined;
     };
@@ -113,7 +115,7 @@ class Tailor {
     }
   }
   /** Every free edge: `f` gets the first cell, how many it runs along, its axis and the two ways out. */
-  private rims(list: readonly Part[], max: number, f: (first: Part, n: number, a: Cell, b: Cell, c: Cell) => void): void {
+  private rims(list: readonly Block[], max: number, f: (first: Block, n: number, a: Cell, b: Cell, c: Cell) => void): void {
     for (let i = 0; i < 3; i++)
       for (const s of [1, -1])
         for (const t of [1, -1]) {
@@ -122,7 +124,7 @@ class Tailor {
         }
   }
   /** Edges inside a flat wall, where two cells of it lie side by side: the way over to the other one is `b`, out of the wall `c`. */
-  private seams(list: readonly Part[], max: number, f: (first: Part, n: number, a: Cell, b: Cell, c: Cell, i: number) => void): void {
+  private seams(list: readonly Block[], max: number, f: (first: Block, n: number, a: Cell, b: Cell, c: Cell, i: number) => void): void {
     for (let i = 0; i < 3; i++)
       for (const [j, k] of [[(i + 1) % 3, (i + 2) % 3], [(i + 2) % 3, (i + 1) % 3]])
         for (const t of [1, -1]) {
@@ -131,7 +133,7 @@ class Tailor {
         }
   }
   /** Corners of a body where three free edges meet. */
-  private tips(list: readonly Part[], f: (p: Part, x: Cell, y: Cell, z: Cell) => void): void {
+  private tips(list: readonly Block[], f: (p: Block, x: Cell, y: Cell, z: Cell) => void): void {
     for (const p of list)
       for (const i of [1, -1])
         for (const j of [1, -1])
@@ -155,7 +157,7 @@ class Tailor {
 
   /** Boards in a row of `len` cells that begins at `start`, cut so that their ends never lie side by side: they move on by one or two cells from row to row. */
   private static cuts(start: number, len: number, row: number, f: (from: number, n: number) => void): void {
-    const shift = mod(row * 2 + Math.floor(row / 3), 3);
+    const shift = mod(row * 2 - Math.floor(row / 4), 3);
     for (let i = 0; i < len; ) {
       const n = Math.min(len <= 3 ? 3 : 3 - mod(start + i + shift, 3), len - i);
       f(i, n);
@@ -163,10 +165,10 @@ class Tailor {
     }
   }
 
-  wood(list: readonly Part[]): void {
+  wood(list: readonly Block[]): void {
     for (const n of [...AXES, ...AXES.map(neg)]) {
       const flat = n[1] !== 0;
-      const seen = new Set<Part>();
+      const seen = new Set<Block>();
       for (const p of list) {
         if (seen.has(p) || !this.open(p, n)) continue;
         // All of one flat wall is boarded the same way.
@@ -189,7 +191,7 @@ class Tailor {
         const up = over[0] + over[1] + over[2] > 0 ? over : neg(over);
         const u = right(up, n);
         for (let k = -1; k <= 1; k++) {
-          const course = (q: Part): number => (up[0] * q.x + up[1] * q.y + up[2] * q.z) * 3 + k + 1;
+          const course = (q: Block): number => (up[0] * q.x + up[1] * q.y + up[2] * q.z) * 3 + k + 1;
           this.runs(wall, along, 99, (q) => this.open(q, n), (first, len) => {
             const row = course(first);
             const start = along[0] * first.x + along[1] * first.y + along[2] * first.z;
@@ -210,17 +212,17 @@ class Tailor {
   }
 
   /** Ramps side by side share their boards; only the outer ones show a cheek. */
-  ramps(list: readonly Part[]): void {
-    const turns = new Map<number, Part[]>();
+  ramps(list: readonly Block[]): void {
+    const turns = new Map<number, Block[]>();
     for (const p of list) turns.set(p.dir * 4 + p.yaw, [...(turns.get(p.dir * 4 + p.yaw) ?? []), p]);
     for (const row of turns.values()) {
-      const [{ dir, yaw }, q] = [row[0], localRot(row[0])];
+      const [{ dir, yaw }, q] = [row[0], partRot(row[0].dir, row[0].yaw)];
       const own = (v: Vec): Vec => rotate(q, v);
       const cell = (x: number, y: number, z: number): Cell => {
         const v = own(v3(x, y, z));
         return [Math.round(v.x), Math.round(v.y), Math.round(v.z)];
       };
-      const same = (p: Part | undefined): boolean => p?.kind === 'wedge' && p.dir === dir && p.yaw === yaw;
+      const same = (p: Block | undefined): boolean => p?.kind === 'wedge' && p.dir === dir && p.yaw === yaw;
       const [x, back, foot] = [cell(1, 0, 0), cell(0, 0, -1), cell(0, -1, 0)];
       const across: Cell = [Math.abs(x[0]), Math.abs(x[1]), Math.abs(x[2])];
       const h = Math.SQRT1_2;
@@ -253,21 +255,21 @@ class Tailor {
   }
 
   /** Inner corners between walls: a strip closes the gap behind their boards. */
-  coves(list: readonly Part[]): void {
+  coves(list: readonly Block[]): void {
     for (let i = 0; i < 3; i++)
       for (const s of [1, -1])
         for (const t of [1, -1]) {
           const [y, z] = [plus([0, 0, 0], AXES[(i + 1) % 3], s), plus([0, 0, 0], AXES[(i + 2) % 3], t)];
           const [b, c] = s * t > 0 ? [y, z] : [z, y];
           for (const kind of SOLID) {
-            const holds = (p: Part): boolean => SOLID.has(p.kind) && !this.open(p, b) && !this.open(p, c) && this.open(p, plus(b, c)) && this.grid.get(plus(cellOf(p), b))!.kind === kind;
+            const holds = (p: Block): boolean => SOLID.has(p.kind) && !this.open(p, b) && !this.open(p, c) && this.open(p, plus(b, c)) && this.grid.get(plus(cellOf(p), b))!.kind === kind;
             this.runs(list, AXES[i], 3, holds, (p, n) => this.put(p, `${kind}.cove${n}`, cellOf(p), Tailor.mid(Tailor.half(b, c), AXES[i], n), b, c, BARE[kind]));
           }
         }
   }
 
-  iron(list: readonly Part[]): void {
-    const dye = (p: Part, k: number): RGB => times(dyeOf(p), pick(PLAIN, dice(p.x, p.y, p.z, k)));
+  iron(list: readonly Block[]): void {
+    const dye = (p: Block, k: number): RGB => times(dyeOf(p), pick(PLAIN, dice(p.x, p.y, p.z, k)));
     for (const p of list)
       for (const n of [...AXES, ...AXES.map(neg)]) {
         if (this.same(p, n) || !this.open(p, n)) continue;
@@ -282,10 +284,10 @@ class Tailor {
     this.tips(list, (p, x, y, z) => this.put(p, 'iron.corner', cellOf(p), Tailor.half(x, y, z), y, z, dye(p, 2), x));
   }
 
-  bamboo(list: readonly Part[]): void {
-    const dye = (p: Part, k: number): RGB => times(dyeOf(p), pick(CANES, dice(p.x, p.y, p.z, k)));
+  bamboo(list: readonly Block[]): void {
+    const dye = (p: Block, k: number): RGB => times(dyeOf(p), pick(CANES, dice(p.x, p.y, p.z, k)));
     const inset = 0.044;
-    const knots = new Map<string, { p: Part; at: Cell; lo: number[]; hi: number[] }>();
+    const knots = new Map<string, { p: Block; at: Cell; lo: number[]; hi: number[] }>();
     for (const p of list)
       for (let i = 0; i < 8; i++) {
         const corner: Cell = [p.x + (i & 1), p.y + ((i >> 1) & 1), p.z + ((i >> 2) & 1)];
@@ -306,7 +308,7 @@ class Tailor {
         for (const t of [1, -1]) {
           const [bb, cc] = [plus([0, 0, 0], b, s), plus([0, 0, 0], c, t)];
           // Up to four cells share an edge; the lowest of them draws the pole, in the middle of all.
-          const kind = (p: Part): number => {
+          const kind = (p: Block): number => {
             const [m, n, o] = [this.same(p, bb), this.same(p, cc), this.same(p, plus(bb, cc))];
             if (!m && !n) return 4;
             if ((m && s < 0) || (n && t < 0) || (o && 2 * s + t < 0)) return 0;
@@ -325,7 +327,7 @@ class Tailor {
     }
   }
 
-  glass(list: readonly Part[]): void {
+  glass(list: readonly Block[]): void {
     this.rims(list, 3, (p, n, a, b, c) => this.put(p, `glass.sash${n}`, cellOf(p), Tailor.mid(Tailor.half(b, c), a, n), b, c, dyeOf(p)));
     this.seams(list, 3, (p, n, a, b, c, i) => this.put(p, `glass.${i === 1 || (i === 0 && c[1]) ? 'bar' : 'sill'}${n}`, cellOf(p), Tailor.mid(Tailor.half(b, c), a, n), b, c, dyeOf(p)));
     this.tips(list, (p, x, y, z) => this.put(p, 'glass.corner', cellOf(p), Tailor.half(x, y, z), y, z, dyeOf(p), x));
@@ -333,7 +335,7 @@ class Tailor {
   }
 
   /** Bricks and hewn stone: a panel on each side that is seen. */
-  masonry(list: readonly Part[], kind: 'brick' | 'foundation'): void {
+  masonry(list: readonly Block[], kind: 'brick' | 'foundation'): void {
     for (const p of list)
       for (const n of [...AXES, ...AXES.map(neg)]) {
         if (!this.open(p, n)) continue;
@@ -353,8 +355,8 @@ const TURNS: readonly [Cell, Cell][] = [[[0, 1, 0], [0, 0, 1]], [[0, 1, 0], [1, 
 
 /** Clothes walls, decks and frames: boards that run on from cell to cell, beams along the free edges, poles that are shared.
  *  Parts in `out` are left alone: they are drawn as single cells for now. */
-export function dress(parts: readonly Part[], out: ReadonlySet<number> | ReadonlyMap<number, unknown> = new Set()): Map<number, Piece[]> {
-  const bodies = new Map<number, Part[]>();
+export function dress(parts: readonly Block[], out: ReadonlySet<number> | ReadonlyMap<number, unknown> = new Set()): Map<number, Piece[]> {
+  const bodies = new Map<number, Block[]>();
   for (const p of parts) {
     if (out.has(p.id)) continue;
     const list = bodies.get(p.g);
@@ -364,7 +366,7 @@ export function dress(parts: readonly Part[], out: ReadonlySet<number> | Readonl
   const all = new Map<number, Piece[]>();
   for (const list of bodies.values()) {
     const t = new Tailor(new Grid(list));
-    const of = (k: Grown): Part[] => list.filter((p) => p.kind === k);
+    const of = (k: Grown): Block[] => list.filter((p) => p.kind === k);
     t.wood(of('wood'));
     t.ramps(of('wedge'));
     t.coves(list);

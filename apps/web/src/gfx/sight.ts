@@ -10,6 +10,9 @@ const DOT = 0.0012;
 /** Shadows are drawn up to here. */
 const SHADE = 115;
 
+/** Asked for thousands of things in every picture, where `Math.hypot` takes several times as long. */
+const far = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
+
 /** What the camera can see. Models outside are not sent to the graphics card, unless their shadow falls into the view. */
 export class Sight {
   /** How deep into the view each shadow map reaches, nearest first; the last one takes everything. */
@@ -61,8 +64,9 @@ export class Sight {
 
   private ball(x: number, y: number, z: number, r: number): boolean {
     const { f, r: s, u } = this;
-    const w = Math.max(0, x * f.x + y * f.y + z * f.z);
-    if (x * f.x + y * f.y + z * f.z < -r) return false;
+    const deep = x * f.x + y * f.y + z * f.z;
+    if (deep < -r) return false;
+    const w = Math.max(0, deep);
     return Math.abs(x * s.x + y * s.y + z * s.z) < w * this.tx + r * this.kx && Math.abs(x * u.x + y * u.y + z * u.z) < w * this.ty + r * this.ky;
   }
 
@@ -73,7 +77,7 @@ export class Sight {
     const y = p.y - at.y;
     const z = p.z - at.z;
     const t = Math.min(Math.max(0, -(x * sun.x + y * sun.y + z * sun.z)), Math.min(28, (r * 2 + 3) * this.long));
-    const d = Math.hypot(x + sun.x * t, y + sun.y * t, z + sun.z * t) - r - STEP;
+    const d = far(x + sun.x * t, y + sun.y * t, z + sun.z * t) - r - STEP;
     let i = 0;
     while (i < bands.length && d > bands[i] * this.corner) i++;
     return i;
@@ -89,14 +93,14 @@ export class Sight {
     return (p.x - this.at.x) ** 2 + (p.y - this.at.y) ** 2 + (p.z - this.at.z) ** 2 < d * d;
   }
 
-  /** A ball around the thing, `far` the distance where it may be left out. */
-  sees(p: Vec, r: number, cast: boolean, far: number): boolean {
+  /** A ball around the thing, `limit` the distance where it may be left out. */
+  sees(p: Vec, r: number, cast: boolean, limit: number): boolean {
     const x = p.x - this.at.x;
     const y = p.y - this.at.y;
     const z = p.z - this.at.z;
-    const d = Math.hypot(x, y, z);
+    const d = far(x, y, z);
     if (d < r + 4) return true;
-    if (d - r > far || r < d * DOT) return false;
+    if (d - r > limit || r < d * DOT) return false;
     const wide = r + STEP;
     if (this.ball(x, y, z, wide)) return true;
     if (!cast || d - r > SHADE) return false;

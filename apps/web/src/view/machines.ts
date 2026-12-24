@@ -1,6 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { add, AXLE, bellSize, CALM, CELL, dot, frontOf, helmAngle, isWheel, len, localCentre, localRot, partDef, qAxis, qConj, QID, qMul, rotate, sub, trimOf, v3, wind, type MatId, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
+import type { Batch } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
 import { BellView } from './bells';
@@ -16,17 +17,59 @@ const Z = v3(0, 0, 1);
 const X = v3(1, 0, 0);
 /** How far a foundation stands out of the ground it is level with, metres. */
 export const PROUD = 0.035;
+/** Something on a body, and where in the world that was last. */
+interface Spot {
+  p: Vec;
+  q: Quat;
+  at: Vec;
+  turn: Quat;
+}
+interface Worn extends Spot {
+  tint: Piece['tint'];
+  batch: Batch;
+}
 interface Geo {
   rev: number;
   /** The machine as it was drawn last, also after it is gone. */
   con: ConView;
   parts: Map<number, Part>;
-  local: Map<number, { p: Vec; q: Quat }>;
+  local: Map<number, Spot>;
+  /** How each body stood when its parts were last placed: what stands still is not worked out again. */
+  stood: Map<number, { p: Vec; q: Quat; moved: boolean }>;
   /** When each part was first drawn, and when it is to spring up. */
   seen: Map<number, number>;
   pop: Map<number, number>;
   /** What walls and frames wear, by part. Undefined while it has to be cut anew. */
-  skin?: Map<number, Piece[]>;
+  skin?: Map<number, Worn[]>;
+}
+const spot = (p: Vec, q: Quat): Spot => ({ p, q, at: v3(0, -99, 0), turn: { x: 0, y: 0, z: 0, w: 1 } });
+/** Places it anew on its body. There are thousands of these: nothing is thrown away here. */
+function carry(b: { p: Vec; q: Quat }, s: Spot): void {
+  const { x, y, z, w } = b.q;
+  const { p, q, at, turn } = s;
+  const tx = 2 * (y * p.z - z * p.y);
+  const ty = 2 * (z * p.x - x * p.z);
+  const tz = 2 * (x * p.y - y * p.x);
+  at.x = b.p.x + p.x + w * tx + y * tz - z * ty;
+  at.y = b.p.y + p.y + w * ty + z * tx - x * tz;
+  at.z = b.p.z + p.z + w * tz + x * ty - y * tx;
+  turn.w = w * q.w - x * q.x - y * q.y - z * q.z;
+  turn.x = w * q.x + x * q.w + y * q.z - z * q.y;
+  turn.y = w * q.y - x * q.z + y * q.w + z * q.x;
+  turn.z = w * q.z + x * q.y - y * q.x + z * q.w;
+}
+/** Has this body moved since its parts were placed? */
+function strayed(g: Geo, c: ConView): void {
+  for (const [id, b] of c.bodies) {
+    const s = g.stood.get(id);
+    if (!s) g.stood.set(id, { p: { ...b.p }, q: { ...b.q }, moved: true });
+    else {
+      s.moved = s.p.x !== b.p.x || s.p.y !== b.p.y || s.p.z !== b.p.z || s.q.x !== b.q.x || s.q.y !== b.q.y || s.q.z !== b.q.z || s.q.w !== b.q.w;
+      if (!s.moved) continue;
+      Object.assign(s.p, b.p);
+      Object.assign(s.q, b.q);
+    }
+  }
 }
 /** Height of the boom above the middle of the cell a sail stands on, metres. */
 export const BOOM = 0.64;
@@ -89,15 +132,18 @@ export class MachineView {
       const g = this.geo.get(c.id)!;
       const stress = this.stressOn === c.id && c.anchored;
       // Cells that are still springing up stand by themselves.
-      g.skin ??= dress(c.parts, g.pop);
+      const anew = !g.skin;
+      g.skin ??= this.wear(c, g, b, clear);
+      strayed(g, c);
       // What drives about shakes the snow off.
       b.over.bare = c.live && !c.anchored ? 1 : undefined;
       for (const part of c.parts) {
         const body = c.bodies.get(part.g);
         const l = g.local.get(part.id);
         if (!body || !l) continue;
-        const at = add(body.p, rotate(body.q, l.p));
-        const q = qMul(body.q, l.q);
+        const { moved } = g.stood.get(part.g)!;
+        if (moved || l.at.y === -99) carry(body, l);
+        const { at, turn: q } = l;
         const raw = c.effort.get(part.id);
         const e = Math.abs(raw ?? 0) * (partDef(part.kind).use ? c.served : 1);
         if (Math.abs(at.y) < 0.8) this.wet(part, at, q, e);
@@ -112,12 +158,10 @@ export class MachineView {
           g.skin = undefined;
         }
         if (!stress && pop === undefined && grows(part.kind)) {
-          // The ground is level with floors: they show a little higher.
-          const lift = part.kind === 'foundation' ? PROUD : 0;
           for (const x of g.skin?.get(part.id) ?? []) {
-            const d = rotate(body.q, x.p);
+            if (moved || anew) carry(body, x);
             b.over.tint = x.tint;
-            (x.model === 'glass.pane' ? clear : b).get(x.model).add(v3(body.p.x + d.x, body.p.y + d.y + lift, body.p.z + d.z), qMul(body.q, x.q));
+            x.batch.add(x.at, x.turn);
           }
           b.over.tint = undefined;
           if (part.kind === 'foundation') this.pier(b, at, q);
@@ -133,6 +177,17 @@ export class MachineView {
       }
     }
     b.over.bare = undefined;
+  }
+
+  /** Cuts boards, beams and poles for a machine. */
+  private wear(c: ConView, g: Geo, b: Batches, clear: Batches): Map<number, Worn[]> {
+    const all = new Map<number, Worn[]>();
+    for (const [id, list] of dress(c.parts, g.pop)) {
+      // The ground is level with floors: they show a little higher.
+      const lift = g.parts.get(id)?.kind === 'foundation' ? PROUD : 0;
+      all.set(id, list.map((x) => ({ ...spot(v3(x.p.x, x.p.y + lift, x.p.z), x.q), tint: x.tint, batch: (x.model === 'glass.pane' ? clear : b).get(x.model) })));
+    }
+    return all;
   }
 
   /** Parts at the surface push the water aside; a turning propeller churns it. */
@@ -166,7 +221,7 @@ export class MachineView {
       if (old?.rev === c.rev) continue;
       fresh = true;
       this.geo.set(c.id, {
-        rev: c.rev, con: c, parts: new Map(c.parts.map((p) => [p.id, p])), local: new Map(c.parts.map((p) => [p.id, { p: localCentre(p), q: localRot(p) }])),
+        rev: c.rev, con: c, parts: new Map(c.parts.map((p) => [p.id, p])), local: new Map(c.parts.map((p) => [p.id, spot(localCentre(p), localRot(p))])), stood: new Map(),
         seen: new Map(c.parts.map((p) => [p.id, old?.seen.get(p.id) ?? time])), pop: old?.pop ?? new Map(),
       });
     }

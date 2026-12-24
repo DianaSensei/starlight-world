@@ -16,6 +16,8 @@ TAU = math.tau
 BLOCKS = {}
 H = .25
 AXES = [Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))]
+# Bare timber, cane, iron, brick: the colour of cells nobody has painted, as in apps/web/src/gfx/kit.ts. Here for the icons.
+BARE = {'wood': 'b9814f', 'wedge': 'b9814f', 'iron': '9aa5b4', 'bamboo': 'd9bd62', 'brick': 'c9654b', 'foundation': 'ffffff', 'glass': 'ffffff'}
 
 
 def model(fn):
@@ -356,7 +358,7 @@ def bamboo(s):
     for i, (a, b, c) in enumerate(edges()):
         pole(s.turn((b + c) * k, a, b, c), 1, i % 2 * 3, .03)
     for a, b, c in corners():
-        bamboo__knot(s.turn((a + b + c) * k, a, b, c))
+        bamboo__tie(s.turn((a + b + c) * k, a, b, c))
     s.frame = None
 
 
