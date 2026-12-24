@@ -4,6 +4,7 @@ import { ZIP } from '../view/pops';
 import { hall, Music, type Place } from './music';
 import { ReelSound } from './reel';
 import { StormSound, type Skies } from './storm';
+import { TurtleSound } from './turtle';
 import { DeepSound, WaterSound, type Wash } from './water';
 
 const PENTA = [0, 2, 4, 7, 9];
@@ -27,6 +28,7 @@ export class Sound {
   private water?: WaterSound;
   private storm?: StormSound;
   private reel?: ReelSound;
+  private readonly turtle = new TurtleSound(this);
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
   private right = { x: 1, z: 0 };
@@ -212,9 +214,11 @@ export class Sound {
     this.tone(212 * f, long * 0.45, 0.15 * v, 'triangle', 128 * f, when);
     this.hiss(900 * f, 0.05, 0.2 * v, 'lowpass', 220, when);
   }
-  /** Pulleys, winches and loaded ropes around the ear of the last frame. */
+  /** Pulleys, winches and loaded ropes around the ear of the last frame, and the bell of the old turtle. */
   reels(m: Mirror, dt: number): void {
-    if (this.ctx?.state === 'running') this.reel!.frame(m, this.ear, this.right, dt);
+    if (this.ctx?.state !== 'running') return;
+    this.reel!.frame(m, this.ear, this.right, dt);
+    this.turtle.frame(m, this.ear, this.right, this.ctx.currentTime);
   }
   /** Runs `f` with every sound it makes coming from one side, -1 left to 1 right. */
   from(side: number, f: () => void): void {
