@@ -1,4 +1,5 @@
 import type { Model } from './kit';
+import type { Pause } from './pause';
 
 /** One model of the file: name, size, step of its places in metres, how many corners, triangle corners and colours, and where it rests if it is a piece that moves: place, turn, length. */
 interface Head {
@@ -13,8 +14,8 @@ interface Head {
 
 const unzip = (buf: ArrayBuffer): Promise<ArrayBuffer> => new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 
-/** Reads the models written by `pack` in tools/art/kit.py, which tells how the numbers are laid out. */
-export async function readKit(file: ArrayBuffer): Promise<Map<string, Model>> {
+/** Reads the models written by `pack` in tools/art/kit.py, which tells how the numbers are laid out. `pause`: waited for after every model. */
+export async function readKit(file: ArrayBuffer, pause?: Pause): Promise<Map<string, Model>> {
   // Some hosts unpack on the way, so the first bytes decide.
   const zipped = new Uint8Array(file, 0, 2);
   const buf = zipped[0] === 0x1f && zipped[1] === 0x8b ? await unzip(file) : file;
@@ -84,6 +85,7 @@ export async function readKit(file: ArrayBuffer): Promise<Map<string, Model>> {
     v0 += h.v;
     i0 += h.i;
     c0 += h.c;
+    await pause?.();
   }
   return out;
 }

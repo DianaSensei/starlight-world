@@ -1,7 +1,7 @@
 import { BUILDINGS, coldness, fireness, flowAt, resourceNodes, Terrain, ZONES } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { isFree, taken } from './land';
-import { strew } from './litter';
+import { strew, strewing, touches } from './litter';
 
 const t = new Terrain();
 const lay = (share?: number) => strew(t, (x, z, m) => !taken(x, z, m), isFree(taken), share);
@@ -33,4 +33,18 @@ test('nothing lies in a building, on a court, in the ore or in the lava', () => 
 test('it is the same every time, and less of it for slow machines', () => {
   expect(lay()).toEqual(bits);
   expect(lay(0.5).length).toBeLessThan(bits.length * 0.62);
+});
+
+test('it can be laid in small steps', () => {
+  const work = strewing(t, (x, z, m) => !taken(x, z, m), isFree(taken));
+  let steps = 0;
+  while (!work.next().done) steps++;
+  expect(steps).toBeGreaterThan(200);
+});
+
+test('a thing makes room for a floor that reaches any part of it', () => {
+  const floor = (x: number, z: number): boolean => x > 1 && x < 1.5 && z > -0.25 && z < 0.25;
+  expect(touches({ x: 0, y: 0, z: 0 }, 1.6, floor)).toBe(true);
+  expect(touches({ x: 0, y: 0, z: 0 }, 0.6, floor)).toBe(false);
+  expect(touches({ x: 1.2, y: 0, z: 0 }, 0.1, floor)).toBe(true);
 });

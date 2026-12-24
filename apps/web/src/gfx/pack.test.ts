@@ -57,3 +57,11 @@ test('everybody with a name wears something of their own, and all clothes have t
   expect(new Set(looks).size).toBe(looks.length);
   for (const g of [...Object.values(CLOTHES), ...PASSERS, CLOAK].flat()) for (const end of ['', '.far']) expect(kit.has(g.model + end), g.model + end).toBe(true);
 });
+
+test('lets pictures through while it reads, and reads the same', async () => {
+  let turns = 0;
+  const bytes = load('dress.bin');
+  const [slow, fast] = [await readKit(bytes, () => void turns++ as undefined), await readKit(load('dress.bin'))];
+  expect(turns).toBe(slow.size);
+  expect([...slow.keys()]).toEqual([...fast.keys()]);
+});
