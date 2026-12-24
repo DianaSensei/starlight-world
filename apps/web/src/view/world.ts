@@ -22,6 +22,7 @@ import { lookOf } from './goods';
 import { drawFrame, drawSpot, type Frame } from './hologram';
 import { BOOM, MachineView, partPose, PROUD } from './machines';
 import { RopeView } from './ropes';
+import { Springs } from '../gfx/springs';
 import { Seasons } from './seasons';
 import { drawBall, flakes } from './snow';
 import { ResidentView } from './residents';
@@ -103,6 +104,7 @@ export class WorldView {
   private ghostAt: Vec | null = null;
   private readonly ambient: Ambient;
   readonly seasons: Seasons;
+  private readonly springs: Springs;
   private readonly flames = new FlameView();
   private readonly reef: ReefView;
   private readonly elder = new ElderView();
@@ -133,6 +135,7 @@ export class WorldView {
       this.wreck.still(this.still);
     });
     this.seasons = new Seasons(stage, kit, terrain, this.still);
+    this.springs = new Springs(stage.scene, stage.air);
     this.veils = new Veils(stage.scene, stage.air);
     this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, false, small);
     const gm = kitMaterial(stage.scene, stage.air, null, 'ghost');
@@ -180,6 +183,7 @@ export class WorldView {
     this.folk.draw(dyn, m, dt, time, eye, own, cheer);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
+    this.springs.update(stage.camera.position, stage.sky.state, time, dt, m.players.values());
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => this.bubble(p, wild));

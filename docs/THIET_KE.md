@@ -439,6 +439,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Đường lên Đồi Gió đi theo `roadX(z)` trong `terrain.ts` (mặt đất, trụ đèn, vòng đua, cây cỏ đều dùng); shader đất chép lại đúng công thức đó, sửa một chỗ thì sửa cả hai.
 - Vùng tối ở góc khuất (SSAO) dựa vào ảnh độ sâu, mà ảnh này không biết tới vật trong suốt. Vì vậy nước, mây và thác ghi độ che của mình vào kênh alpha (phần trên 1), và bước ghép ảnh bỏ vùng tối ở đúng những chỗ đó.
 - Đảo Mây nằm giữa một dải mây, có hai suối chảy tràn qua mép rồi đổ 46 m xuống biển (`gfx/falls.ts`). Dòng nước đứt thành sợi và rơi nhanh dần đúng theo gia tốc trọng trường, nhìn đúng góc 41° so với hướng ngược nắng thì thấy cầu vồng. Mây hứng nắng khác khói: ánh sáng đi xuyên qua, nên ngược sáng vẫn trắng.
+- Hai hồ trên Đảo Mây (`gfx/springs.ts`) có nước mạch trào lên, chảy về phía mép và réo qua đá. Đáy sỏi được vẽ ở đúng chỗ tia nhìn khúc xạ gặp đáy nên hồ trông sâu hơn thật, chỉ tốn một lần vẽ. Mỗi hồ có năm con cá chép: có người đứng bờ thì chúng bơi lại gần chờ ăn, có ai lội xuống thì chúng vụt đi, nước gợn vòng quanh chân.
 - Mỗi đảo có đồ trang trí riêng (`tools/art/islands.py`): Đảo Lửa có chậu lửa, đá vỏ chai, đe và xe goòng; Đảo Băng có tinh thể băng, đậu tuyết, lửa trại; Làng Chài có dù, lưới, giàn phơi cá; Đảo Mây có hồ, chùa nhỏ và hạc. `town.test.ts` giữ cho đường xe và đường đua luôn trống.
 - Lúc mặt trời thấp, bóng mây nhận trời xanh ở trên và trời đỏ ở dưới nên ngả tím hồng.
 - 3D là bắt buộc. Máy không mở được WebGL2 thì game báo lý do, không có bản 2D thay thế.

@@ -1,4 +1,4 @@
-import { FALLS, trimOf, type Vec } from '@starlight/sim';
+import { FALLS, SKY, trimOf, type Vec } from '@starlight/sim';
 import type { ConView, Mirror } from '@starlight/net';
 import { breeze, IRONS } from '../ui/gauge';
 
@@ -40,6 +40,8 @@ export class WaterSound {
   private readonly spray: Bed;
   private readonly hull: Bed;
   private readonly cloth: Bed;
+  private readonly brook: Bed;
+  private dripAt = 0;
   private lapAt = 0;
   private flapAt = 0;
 
@@ -52,6 +54,7 @@ export class WaterSound {
     this.spray = this.bed('bandpass', 1900, 0.35, 1.13);
     this.hull = this.bed('bandpass', 760, 0.5, 0.86);
     this.cloth = this.bed('bandpass', 210, 0.9, 0.52);
+    this.brook = this.bed('bandpass', 1150, 0.8, 0.94);
   }
 
   /** Every bed plays the same noise at its own pace, so no two sound alike. */
@@ -99,6 +102,17 @@ export class WaterSound {
     this.set(this.spray, Math.min(1, spray) * 0.1, side, t);
     this.set(this.hull, w.hull * w.hull * 0.13 * (0.8 + 0.2 * Math.sin(t * 2.3)), 0, t);
     this.set(this.cloth, w.cloth * 0.16 * (0.75 + 0.25 * Math.sin(t * 0.9) * Math.sin(t * 2.7)), 0, t);
+    // The springs of the island in the clouds murmur and gurgle on their way to the edge.
+    const along = Math.max(9.7, Math.min(18.5, Math.abs(ear.x - SKY.x)));
+    const to = { x: SKY.x + (ear.x < SKY.x ? -along : along) - ear.x, z: SKY.z - ear.z };
+    const far = Math.hypot(to.x, to.z, SKY.h - ear.y);
+    const near = Math.max(0, 1 - far / 16) ** 2;
+    const from = Math.max(-0.6, Math.min(0.6, (to.x * right.x + to.z * right.z) / Math.max(4, far)));
+    this.set(this.brook, near * (0.115 + 0.03 * Math.sin(t * 2.1) + 0.025 * Math.sin(t * 5.3 + 1)), from, t);
+    if (near > 0.04 && t > this.dripAt) {
+      this.dripAt = t + 0.05 + Math.random() ** 2 * 0.42;
+      this.blub(330 + Math.random() * 620, near * (0.02 + 0.05 * Math.random()), from);
+    }
     if (w.hull && t > this.lapAt) {
       // Slow slaps at rest, a quick patter at speed.
       this.lapAt = t + (1.5 - w.hull) * (0.6 + Math.random() * 0.7);
@@ -108,6 +122,23 @@ export class WaterSound {
       this.flapAt = t + 0.11 + Math.random() * 0.13;
       this.puff(900 + Math.random() * 700, 0.09, 0.2 * w.flap, 'bandpass', 380);
     }
+  }
+  /** A bubble that breaks: a short tone that rises. */
+  private blub(freq: number, vol: number, side: number): void {
+    const t = this.c.currentTime;
+    const o = this.c.createOscillator();
+    const long = 0.035 + 26 / freq;
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(freq * (1.35 + Math.random() * 0.5), t + long);
+    const g = this.c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + long);
+    const pan = this.c.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, side + Math.random() * 0.5 - 0.25));
+    o.connect(g).connect(pan).connect(this.out);
+    o.start(t);
+    o.stop(t + long + 0.02);
   }
   private puff(freq: number, dur: number, vol: number, type: BiquadFilterType, to: number): void {
     const t = this.c.currentTime;
