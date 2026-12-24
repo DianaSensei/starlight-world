@@ -356,7 +356,7 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Ba khám phá: thắng một keo, hai bạn cùng đội giật đúng một tiếng DÔ rồi thắng keo ấy, hạ cả năm đội liền nhau.
 - **Rước đèn** (`march.ts`): tối mùa thu, lúc 17 giờ 54 và 20 giờ 21, chín đứa trẻ xếp hàng từ sân hội đi vào chợ, vòng quanh cây đa rồi ra mép biển, chừng 80 giây. Đứa đi đầu đánh trống con. Chỗ của từng đứa suy ra từ đồng hồ nên không phải gửi. Tối đó có mưa thì nghỉ.
   - Đi sát hàng thì được đưa một cây đèn: ông sao, cá chép hoặc thỏ. Ai chưa rước lần nào thì thấy biển chỉ đường tới hàng, dù vào phố muộn.
-  - Nến sợ không khí thổi qua nó, dù là gió thổi hay do mình chạy. Đi bộ thì cháy tốt, chạy hai ba giây là tắt. Có người đứng phía đầu gió thì chỉ còn 35 phần trăm gió.
+  - Nến sợ không khí thổi qua nó, dù là gió thổi hay do mình chạy. Đi bộ thì cháy tốt, trừ khi đi mãi thẳng ngược gió; chạy thì một đến ba giây là tắt, trừ khi gió thổi từ sau lưng. Có người đứng phía đầu gió thì chỉ còn 35 phần trăm gió.
   - Nến tắt thì đứng sát một cây đèn đang cháy, của trẻ con hay của bạn, là bén lại.
   - Tới biển, cả hàng quay mặt ra khơi rồi lần lượt thả đèn hoa. Đứng yên ở mép nước là đèn của mình cũng xuống theo. Gió đất đẩy đèn ra xa; đèn của người chơi ra tới khơi thì cả phố được 15 Xu.
   - Mỗi lượt rước mỗi người một cây đèn. Bỏ hàng đi quá xa, hay tay bận việc khác, thì đèn được trả lại.
