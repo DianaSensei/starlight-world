@@ -18,6 +18,8 @@ export type WorldEvent =
   | { t: 'bell' | 'chest'; at: Vec }
   /** Somebody took a picture. */
   | { t: 'photo'; at: Vec; who: number }
+  /** Somebody strikes the drum. `band`: everybody at it, first whoever struck, and how many strokes each has been in time. */
+  | { t: 'beat'; at: Vec; who: number; rim: boolean; band: [who: number, n: number][] }
   | { t: 'ring'; at: Vec; who: number; k: number }
   | { t: 'eat'; at: Vec; drink: boolean }
   | { t: 'burst' | 'crow' | 'egg' | 'dig' | 'jar'; at: Vec }

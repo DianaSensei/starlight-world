@@ -185,20 +185,28 @@ export class Sound {
     // After a jump of the clock, or a long frame, what was missed stays silent.
     if (from > now + 1) this.beaten = now;
     if (!at || this.ctx?.state !== 'running') return;
-    const v = this.near(at, 85);
-    if (v < 0.01) return;
-    const [dx, dz] = [at.x - this.ear.x, at.z - this.ear.z];
-    this.from((0.7 * (dx * this.right.x + dz * this.right.z)) / Math.max(4, Math.hypot(dx, dz)), () => {
+    this.drumming(at, (v) => {
       for (const h of strokes(Math.max(from, now - 0.05), this.beaten)) this.stroke(h, v * h.loud, Math.max(0, h.t - now));
     });
   }
-  private stroke(h: Hit, v: number, when: number): void {
+  /** A stroke of a player. Their skins are a little higher than Tí's, so that everybody hears their own. */
+  beat(at: Vec, rim: boolean): void {
+    if (this.ctx?.state === 'running') this.drumming(at, (v) => this.stroke({ kind: rim ? 'cac' : 'tung' }, v, 0, 1.14));
+  }
+  /** Loud in front of the drum, a thud in the distance from the other end of the market. */
+  private drumming(at: Vec, play: (v: number) => void): void {
+    const [dx, dz] = [at.x - this.ear.x, at.z - this.ear.z];
+    const d = Math.hypot(dx, dz);
+    const v = this.near(at, 85) * Math.min(1, 13 / Math.max(13, d));
+    if (v > 0.01) this.from((0.7 * (dx * this.right.x + dz * this.right.z)) / Math.max(4, d), () => play(v));
+  }
+  private stroke(h: Pick<Hit, 'kind'>, v: number, when: number, up = 1): void {
     if (h.kind === 'cac') {
       this.tone(920, 0.05, 0.16 * v, 'triangle', 610, when);
       this.hiss(2700, 0.035, 0.24 * v, 'bandpass', 1500, when);
       return;
     }
-    const f = h.kind === 'tung' ? 1 : 1.42;
+    const f = (h.kind === 'tung' ? 1 : 1.42) * up;
     const long = h.kind === 'tung' ? 0.55 : 0.24;
     this.tone(104 * f, long, 0.36 * v, 'sine', 62 * f, when);
     this.tone(212 * f, long * 0.45, 0.15 * v, 'triangle', 128 * f, when);
@@ -261,6 +269,10 @@ export class Sound {
     for (const e of list) {
       if (e.t === 'bolt') {
         this.rumbleFrom(e.at);
+        continue;
+      }
+      if (e.t === 'beat') {
+        this.beat(e.at, e.rim);
         continue;
       }
       const far = e.t === 'star' ? 420 : e.t === 'boom' || e.t === 'firework' ? 220 : e.t === 'horn' ? 90 : 36;

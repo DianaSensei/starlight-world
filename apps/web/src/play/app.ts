@@ -30,6 +30,7 @@ import { NetLink, SoloLink, type Link } from './link';
 import { hanging } from './rope';
 import { placeAt } from './music';
 import { Sound } from './sound';
+import { bare, drum } from './drumming';
 import { washOf } from './water';
 import { Touch } from './touch';
 import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings, setAside } from './store';
@@ -149,7 +150,7 @@ export class App {
     this.seat = null;
     m.onEvents = (e) => {
       this.view.events(e, m, this.eye.pos);
-      this.sound.events(e);
+      this.sound.events(e.filter((x) => x.t !== 'beat' || x.who !== m.you));
       for (const x of e) if (x.t === 'star' && x.landed) this.eye.shake = Math.max(this.eye.shake, clamp(1.1 - Math.hypot(x.at.x - this.eye.pos.x, x.at.z - this.eye.pos.z) / 90, 0, 0.9));
       for (const x of e) {
         if (x.t === 'land' && x.who === m.you) this.eye.land(12);
@@ -424,6 +425,7 @@ export class App {
       case 'KeyZ': return this.cmd({ c: 'undo' });
       case 'KeyG': {
         if (h.cord('g')) return;
+        if (h.hit?.t === 'building' && h.hit.b.kind === 'drum' && bare(this.mirror)) return this.cmd(drum(this, true));
         const it = h.hit?.t === 'item' ? this.mirror.items.get(h.hit.id) : undefined;
         if (it && isCritter(it.kind) && h.tool.t === 'none') return this.cmd({ c: 'feed', item: it.id, mat: 'rice' });
         if (it?.load && h.tool.t === 'none') return this.cmd({ c: 'unpack', item: it.id });
@@ -541,6 +543,7 @@ export class App {
         return this.open('orders');
       }
       if (hit.b.kind === 'stall') return this.open('bag');
+      if (hit.b.kind === 'drum') return bare(this.mirror) ? this.cmd(drum(this, false)) : this.hud.note({ kind: 'info', text: 'Rảnh cả hai tay thì mới gõ trống được.' });
       if (hit.b.kind === 'bench') return this.open('bench');
       if (hit.b.kind === 'portal') {
         if (!ARCADE) return this.hud.note({ kind: 'info', text: 'Cổng sang Arcade chưa mở.' });

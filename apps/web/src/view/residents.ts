@@ -1,5 +1,6 @@
 import type { Mirror } from '@starlight/net';
 import { FOLKS, hourAt, PEOPLE, qYaw, RESIDENTS, rotate, stick, Townsfolk, v3, type Liking, type Person, type ResourceNode, type Stand, type Terrain, type Vec } from '@starlight/sim';
+import { band } from './band';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
 
@@ -63,6 +64,7 @@ export class ResidentView {
       drawBean(b, { at: v3(at.x, at.y - 0.62 * (1 - k), at.z), face: this.faces[i] + (f?.shake ?? 0), speed: 0, phase: 0, grounded: true, color: p.color, hat: p.hat, time: time + p.x, emote: f?.emote ?? (cheer(p) ? 2 : speaks ? 0 : late && near > 6 ? 4 : near < 9 && Math.sin(time * 0.5 + p.x) > 0.5 ? 1 : 0), glow: 0.8, size: 1.18 * k * (speaks ? 1 + 0.012 * Math.sin(time * 16) : 1) });
     });
     this.walkers.forEach((w, i) => this.walk(b, m, w, i, dt, time, eye, me, hour, cheer));
+    band.lead(!!this.drummer, m.shown, time);
   }
 
   private walk(b: Batches, m: Mirror, w: Walker, i: number, dt: number, time: number, eye: Vec, me: Vec | undefined, hour: number, cheer: (at: Vec) => boolean): void {
@@ -106,7 +108,7 @@ export class ResidentView {
     const f = this.feel(r.name);
     const show = hour >= 20 && hour < 20.8 && !moving;
     const beat = Math.sin(time * 0.6 + i * 2.1);
-    const emote = f?.emote ?? (speaks || moving ? 0 : cheer(at) ? 2 : s.doing === 'doze' ? 4 : drums ? 0 : show && beat > 0 ? 2 : s.doing === 'sell' && near < 13 && beat > 0.35 ? 1 : s.doing === 'stand' && beat > 0.8 ? 3 : 0);
+    const emote = f?.emote ?? (speaks || moving ? 0 : cheer(at) ? 2 : !drums && s.doing !== 'doze' && band.dances(at, time) ? 3 : s.doing === 'doze' ? 4 : drums ? 0 : show && beat > 0 ? 2 : s.doing === 'sell' && near < 13 && beat > 0.35 ? 1 : s.doing === 'stand' && beat > 0.8 ? 3 : 0);
     const cold = m.sky.season[3] > 0.5;
     const hat = m.sky.rain > 0.2 ? 'h_leaf' : cold ? 'h_wool' : p.hat;
     drawBean(b, { at, face: w.face + (f?.shake ?? 0), speed, phase: w.phase, grounded: true, seated: sits, carry: s.load, sticks: drums ? [stick(m.shown, 0), stick(m.shown, 1)] : undefined, color: r.color, hat, time: time + i * 3.7, emote, glow: 0.8, size: size * k * (speaks ? 1 + 0.012 * Math.sin(time * 16) : 1) });
