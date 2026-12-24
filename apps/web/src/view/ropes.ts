@@ -23,6 +23,8 @@ const ALONG = 1.1;
 const GRAB = 2.5;
 /** The way a rope takes away from a pulley shows this far from it, metres. */
 const LEAVES = 0.9;
+/** How far a hook reaches down from the end of its rope, metres. */
+const CLAW = 0.19;
 /** A loaded piece of rope next to a pulley or a drum is straight, although it is this much longer than the way: share, and metres. */
 const EVEN = 0.1;
 const EVENS = 0.4;
@@ -457,6 +459,14 @@ export class RopeView {
     }
   }
 
+  /** How a hook stands that hangs from a rope which goes up that way: it lies down where there is no room below it. */
+  private hangs(at: Vec, up: Vec): Quat {
+    const rise = clamp((at.y - this.floor(at)) / CLAW, 0, 1);
+    if (up.y <= rise) return aim(up);
+    const flat = Math.hypot(up.x, up.z);
+    const k = Math.sqrt(1 - rise * rise);
+    return aim(flat > 0.05 ? v3((up.x / flat) * k, rise, (up.z / flat) * k) : v3(k, rise, 0));
+  }
   private knots(b: Batches, m: Mirror, r: RopeRow, legs: readonly Strand[]): void {
     const { beads } = legs[0];
     const { beads: tail } = legs[legs.length - 1];
@@ -473,6 +483,7 @@ export class RopeView {
         return;
       }
       const small = e?.k === 'item' && isCritter(m.items.get(e.id)?.kind ?? '');
+      if (!e && (r.via?.length || winch(r.a))) return b.get('rope.hook').add(at, this.hangs(at, v3(d.x / l, d.y / l, d.z / l)), 1);
       b.get('l_knot').add(at, turn, e ? (small ? 0.8 : 1) : 0.62);
     };
     knot(r.a, beads[0], beads[1]);

@@ -1,13 +1,13 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { ConView, Mirror } from '@starlight/net';
+import type { Mirror } from '@starlight/net';
 import { airTemp, FINDS, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { loadUsed, saveUsed } from '../play/store';
 import { FOLK } from '../view/residents';
 import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
-import { Gauge } from './gauge';
+import { Gauge, type Drive } from './gauge';
 import { Breath } from './dive';
 import { mateTags, Pings } from './mates';
 import { eventTags, RaceBox, strayed } from './race';
@@ -125,7 +125,7 @@ export class Hud {
     this.tipKey = '';
   }
 
-  frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: { con: ConView; speed: number } | null, ground: number, playing: boolean, dt: number): void {
+  frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: Drive | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
     show(this.reticle, playing && !seat);
     this.reticle.classList.toggle('hot', hot);
@@ -159,7 +159,7 @@ export class Hud {
   }
 
   /** At the wheel the tools go away and the dashboard takes their place. */
-  private ride(m: Mirror, seat: { con: ConView; speed: number } | null, me: Vec, ground: number, dt: number): void {
+  private ride(m: Mirror, seat: Drive | null, me: Vec, ground: number, dt: number): void {
     const id = seat?.con.id ?? 0;
     this.gauge.frame(m, seat, me, ground, (this.used.Drive ?? 0) <= ENOUGH, dt);
     if (id === this.seated) return;

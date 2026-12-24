@@ -81,6 +81,10 @@ Luật ở `packages/sim/src/tackle.ts`, luồn dây ở `roping.ts`, bánh xe v
 - **Cáp treo**: dây căng giữa hai chỗ chắc chạy qua ròng rọc dưới sàn thì cả cái sàn trượt dọc theo dây.
 - **Tời** 800 W, kéo tối đa 1.500 N, tức treo thẳng được chừng 150 kg. Nối dây tín hiệu với ghế lái thì Space cuốn, C nhả; công tắc, hẹn giờ hay mắt thần cũng điều khiển được. Không có tín hiệu hoặc hết điện thì phanh giữ nguyên, hàng không rơi.
 - **Không giật**: dây bắt đầu và ngừng chạy từ từ ở mọi chỗ (tay kéo, tay nhả, tời), hàng lên tới sát ròng rọc thì dừng chứ không đập vào.
+- **Móc cẩu**: đầu dây thả lỏng của tời hay ròng rọc có móc. E cầm móc, chuột trái móc vào hàng, chuột phải tháo ra. Tháo thì chỉ rời đúng đầu đó, dây vẫn nằm trên cẩu; bấm hai lần cũng không mất dây. Móc nặng nên dây chùng tự chạy qua ròng rọc xuống phía móc, và tời ngừng nhả khi dây đã chùng 0,8 m, tức hàng đã đứng vững hoặc móc đã chạm đất.
+- **Dây nằm trong bản vẽ**: lưu một máy thì dây buộc trên máy đó vào bản vẽ luôn (hai đầu, các ròng rọc, độ dài). Mã chia sẻ, bốn hướng xoay, ảnh bản vẽ và giá (3 tre mỗi dây) đều có dây; hoàn tác hay tháo máy thì trả dây lại. Đầu dây buộc sang máy khác thì trong bản vẽ thành đầu thả lỏng. Mã cũ không có dây vẫn đọc được.
+- **Cần cẩu tời** là bản vẽ có sẵn: nhấc 70 kg lên hơn 7 m rồi quay một vòng, cột sắt chịu dư sức (`derrick.test.ts`). Một đậu làm được cả việc, hai đậu thì một người lái một người móc hàng.
+- **Người lái cẩu nhìn thấy móc**: ống kính nghiêng về phía móc, vòng chấm sáng báo chỗ sẽ hạ xuống (đổi màu khi trúng vòng giao, thùng xe hoặc món hàng), bảng lái ghi số ký trên dây và độ cao còn lại (`pilot.ts`, `ui/gauge.ts`). Tời quá sức thì bảng lái nhắc gắn thêm ròng rọc.
 
 ## Sổ khám phá
 
@@ -207,6 +211,7 @@ Một chiếc xe chạy được cần sáu lần bấm: kéo sàn, hai cặp b�
 - **Nối dây bằng một cú quét** (`wiring.ts`): X, bấm vào nơi phát (chấm hồng) rồi giữ chuột quét qua mọi nơi nhận (chấm xanh) là nối cả loạt. Chấm hiện xuyên qua vật che nên cảm biến nằm khuất vẫn chọn được. Quét chỉ thêm dây; đảo chiều hay gỡ thì bấm riêng từng cái.
 - **Xếp vào ô nhanh**: mỗi đơn chính có danh sách linh kiện hợp với đơn (`kit` trong `orders.ts`). Sổ đơn có nút xếp cả bộ vào ô 1–9, để người mới không phải lục kho. Đây là gợi ý, không phải công thức: làm bằng thứ khác vẫn được.
 - Ghế lái tự quay theo hướng bánh lăn; R để xoay.
+- **Phím nào làm gì** thì đọc từ dây tín hiệu của chính ghế đó (`helm` trong `pilot.ts`): cánh tay tự ráp có mâm xoay, bản lề, tời sẽ hiện "A D quay, W S gập, Space cuốn dây" lúc mới ngồi vào. Trên điện thoại hai nút lớn đổi tên theo.
 - **Chân vịt tự xuống đáy** (`keel` trong `workshop.ts`): đứng trên bờ ngắm vào mặt sàn thuyền là chân vịt gắn dưới đáy cột đó, chìm dưới nước. Chân vịt thứ hai đẩy cùng hướng với cái đầu.
 - **Ghìm ga** (`trim` trong `afloat.ts`): chân vịt nằm thấp hơn trọng tâm nên thuyền ngắn mà ga mạnh là bốc mũi rồi lật. Máy tự giảm ga theo góc và tốc độ ngẩng của mũi. Bè 1,5 × 2,5 m với hai chân vịt: trước nghiêng 174°, nay 7°. Thuyền dựng cân thì không bị giảm.
 - **Con quay giữ máy bay** (`flight.ts`): độ cao đi trước tốc độ. Quạt đã chạy hết sức mà máy vẫn chìm thì con quay bớt nghiêng cho tới khi giữ được độ cao, nên gạt cần loạn xạ khi chở nặng chỉ hụt vài mét. Giữ W và Space cùng lúc từ mặt đất vẫn cất cánh được. Khi hạ xuống, nó bỏ độ nghiêng đã nhớ lúc bay tới nên máy đáp thẳng, không trôi (`flight.test.ts`).

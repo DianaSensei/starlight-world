@@ -1,5 +1,6 @@
-import { CELL, isWheel, partRot, qAxis, qMul, rotate, v3, type Blueprint, type PartKind, type Quat, type Vec } from '@starlight/sim';
-import { idle } from '../view/gear';
+import { add as plus, addScaled, CELL, dist, isWheel, partRot, qAxis, QID, qMul, rotate, scale, sub, v3, type Blueprint, type PartKind, type Quat, type Vec } from '@starlight/sim';
+import { aim } from '../view/aim';
+import { Gears, idle } from '../view/gear';
 import { PAINT_RGB, type Model } from './kit';
 
 /** Size of a picture on screen, px. It is painted at twice that. */
@@ -70,6 +71,40 @@ const ROUND: readonly (readonly [number, number, number])[] = Array.from({ lengt
   return [Math.cos(i * 2.399) * r, y, Math.sin(i * 2.399) * r] as const;
 });
 
+/** Length of the model of a rope, metres. */
+const PIECE = 0.3;
+/** Where the ropes of a drawing run, from knot to wheel to knot. Blocks and drums turn to them. */
+function cordsOf(b: Blueprint, gears: Gears): { way: Vec[]; hook: boolean }[] {
+  const at = (i: number): { p: Vec; q: Quat } => {
+    const p = b.parts[i];
+    return { p: v3((p.x + 0.5) * CELL, (p.y + 0.5) * CELL, (p.z + 0.5) * CELL), q: partRot(p.dir, p.yaw) };
+  };
+  const drum = (i: number | undefined): i is number => i !== undefined && b.parts[i].kind === 'winch';
+  return (b.ropes ?? []).map((r) => {
+    const via = r.via ?? [];
+    const mids = [plus(at(r.a.p).p, r.a.at), ...via.map((i) => at(i).p)];
+    const end = r.b && plus(at(r.b.p).p, r.b.at);
+    const way = [mids[0]];
+    via.forEach((i, k) => {
+      const lead = gears.pulley(i, at(i), mids[k], mids[k + 2] ?? end ?? plus(at(i).p, v3(0, -1, 0)), 0, 0, 0);
+      way.push(lead.into, lead.out);
+    });
+    if (end) way.push(end);
+    const from = way[way.length - 1];
+    if (drum(r.a.p)) way[0] = gears.drum(r.a.p, at(r.a.p), way[1] ?? plus(from, v3(0, -1, 0)), r.len, 0);
+    if (r.b && drum(r.b.p)) way[way.length - 1] = gears.drum(r.b.p, at(r.b.p), way[way.length - 2], r.len, 0);
+    const left = Math.max(0, r.len - way.slice(1).reduce((sum, p, k) => sum + dist(p, way[k]), 0));
+    // What is loose hangs down as far as the floor.
+    if (!end) way.push(v3(from.x, Math.max(0.03, from.y - left), from.z));
+    else if (left > 0.05) {
+      const [q, p] = [way.pop()!, way[way.length - 1]];
+      const sag = Math.sqrt(0.375 * (dist(p, q) + left) * left);
+      for (let i = 1; i <= 10; i++) way.push(v3(p.x + ((q.x - p.x) * i) / 10, Math.max(0.03, p.y + ((q.y - p.y) * i) / 10 - sag * 0.4 * i * (1 - i / 10)), p.z + ((q.z - p.z) * i) / 10));
+    }
+    return { way, hook: !end && (via.length > 0 || drum(r.a.p)) };
+  });
+}
+
 /** Numbers of one corner: place, normal, colour, surface, open sky and sun, place on its own part. */
 const WIDE = 18;
 
@@ -113,7 +148,7 @@ export class Portraits {
 
   /** A picture of a plan. A new one is painted a moment later, one each frame. */
   of(b: Blueprint): HTMLCanvasElement {
-    const key = JSON.stringify(b.parts.map((p) => [p.kind, p.x, p.y, p.z, p.dir, p.yaw, p.paint]));
+    const key = JSON.stringify([b.parts.map((p) => [p.kind, p.x, p.y, p.z, p.dir, p.yaw, p.paint]), b.ropes]);
     const c = blank();
     const old = this.done.get(key);
     if (old) {
@@ -139,8 +174,19 @@ export class Portraits {
   private shoot(b: Blueprint): void {
     const { gl } = this;
     const s = solidOf(b);
-    const list: { m: Model; p: Vec; q: Quat; paint: readonly number[] }[] = [];
-    for (const p of b.parts) {
+    const list: { m: Model; p: Vec; q: Quat; paint: readonly number[]; long?: number }[] = [];
+    const gears = new Gears();
+    for (const { way, hook } of cordsOf(b, gears)) {
+      const [rope, claw] = [this.kit.get('l_rope'), this.kit.get('rope.hook')];
+      way.slice(1).forEach((to, k) => {
+        const d = sub(to, way[k]);
+        const l = Math.hypot(d.x, d.y, d.z);
+        const n = Math.ceil(l / PIECE);
+        for (let i = 0; rope && l > 0.01 && i < n; i++) list.push({ m: rope, p: addScaled(way[k], d, i / n), q: aim(scale(d, 1 / l)), paint: PAINT_RGB[0], long: l / n / PIECE });
+      });
+      if (hook && claw) list.push({ m: claw, p: way[way.length - 1], q: QID, paint: PAINT_RGB[1] });
+    }
+    for (const [i, p] of b.parts.entries()) {
       const at = v3((p.x + 0.5) * CELL, (p.y + 0.5) * CELL, (p.z + 0.5) * CELL);
       const q = partRot(p.dir, p.yaw);
       const paint = PAINT_RGB[p.paint] ?? PAINT_RGB[0];
@@ -152,7 +198,9 @@ export class Portraits {
       add(p.kind, v3());
       const piece = PIECES[p.kind];
       if (piece) add(...piece);
-      if (p.kind === 'pulley') for (const name of ['pulley.block', 'pulley.wheel']) add(name, idle(q).p, idle(q).q);
+      const pose = gears.poses.get(i);
+      if (p.kind === 'pulley') for (const name of ['pulley.block', 'pulley.wheel']) add(name, (pose ?? idle(q)).p, (pose ?? idle(q)).q);
+      if (p.kind === 'winch' && pose) add('winch.rope', v3());
     }
     const ground = 1600;
     const v = new Float32Array((list.reduce((n, x) => n + x.m.pos.length / 3, 0) + ground) * WIDE);
@@ -161,11 +209,11 @@ export class Portraits {
     let i = 0;
     const lo = v3(1e9, 1e9, 1e9);
     const hi = v3(-1e9, -1e9, -1e9);
-    for (const { m, p, q, paint } of list) {
+    for (const { m, p, q, paint, long = 1 } of list) {
       const first = n;
       for (let k = 0; k < m.pos.length / 3; k++, n++) {
         const own = v3(m.pos[k * 3], m.pos[k * 3 + 1], m.pos[k * 3 + 2]);
-        const a = rotate(q, own);
+        const a = rotate(q, v3(own.x, own.y * long, own.z));
         const at = v3(a.x + p.x, a.y + p.y, a.z + p.z);
         const nor = rotate(q, v3(m.nor[k * 3], m.nor[k * 3 + 1], m.nor[k * 3 + 2]));
         const w = m.surf[k * 4 + 3];

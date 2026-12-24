@@ -1,13 +1,13 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
-import { toBlueprint, encodeBlueprint, decodeBlueprint, turnBlueprint } from './blueprint';
+import { encodeBlueprint, decodeBlueprint, turnBlueprint } from './blueprint';
 import { Bot } from './bots';
 import { react } from './chem';
 import type { WorldEvent } from './events';
 import { FLAME_XU } from './flames';
 import { Game } from './game';
 import { v3, type Vec } from './math';
-import { buildPreset, PRESETS, type PresetId } from './presets';
+import { presetPlan, PRESETS, type PresetId } from './presets';
 import type { PartKind } from './parts';
 import { CELL } from './grid';
 import { goodsIn, makeWorld } from './testkit';
@@ -117,7 +117,7 @@ test('drawings survive a round trip and quarter turns', async () => {
   const g = await game();
   g.sandbox = true;
   for (const id of Object.keys(PRESETS) as PresetId[]) {
-    const plan = toBlueprint(buildPreset(id), PRESETS[id].name);
+    const plan = presetPlan(id);
     const back = decodeBlueprint(encodeBlueprint(plan))!;
     expect(back.parts.length).toBe(plan.parts.length);
     expect(back.wires.length).toBe(plan.wires.length);
@@ -149,7 +149,7 @@ test('chemistry: right mix, right heat, right ratio', () => {
 test('saving and loading keeps buildings, goods and money', async () => {
   const g = await game();
   g.sandbox = true;
-  g.command(1, { c: 'stamp', plan: toBlueprint(buildPreset('cart'), 'Xe'), x: cell(-72), y: 6, z: cell(42), yaw: 1 });
+  g.command(1, { c: 'stamp', plan: presetPlan('cart'), x: cell(-72), y: 6, z: cell(42), yaw: 1 });
   g.command(1, { c: 'accept', id: 'first' });
   ticks(g, 1);
   const data = JSON.parse(JSON.stringify(g.save()));
@@ -161,7 +161,7 @@ test('saving and loading keeps buildings, goods and money', async () => {
   expect(goodsIn(h.world)).toHaveLength(2);
   expect(h.active[0].def.id).toBe('first');
   expect(h.xu).toBe(g.xu);
-  h.command(1, { c: 'stamp', plan: toBlueprint(buildPreset('boat'), 'Thuyền'), x: cell(-72), y: 6, z: cell(52), yaw: 1 });
+  h.command(1, { c: 'stamp', plan: presetPlan('boat'), x: cell(-72), y: 6, z: cell(52), yaw: 1 });
   expect(h.world.constructs.size).toBe(2);
 });
 

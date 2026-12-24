@@ -2,6 +2,7 @@ import { addPart, newConstruct, type Construct, type Part } from './construct';
 import { DIRS, type Dir } from './grid';
 import { v3, type Vec } from './math';
 import { defaultPaint, type PartKind } from './parts';
+import type { End, Rope } from './rope';
 
 export interface PutOptions {
   dir?: Dir;
@@ -17,6 +18,8 @@ let next = 1e6;
 /** Writes constructs in code: used by blueprints, town machines and tests. */
 export class Builder {
   readonly con: Construct;
+  /** Ropes that belong to it. */
+  readonly ropes: Pick<Rope, 'len' | 'a' | 'b' | 'via'>[] = [];
   constructor(pos: Vec = v3()) {
     this.con = newConstruct(0, 0, pos);
   }
@@ -62,6 +65,12 @@ export class Builder {
   }
   wire(a: Part, b: Part, s: 1 | -1 = 1): this {
     this.con.wires.push({ a: a.id, b: b.id, s });
+    return this;
+  }
+  /** Ties a rope to a part and leads it through pulleys, to another part or to nothing: then the rest of it hangs down. */
+  rope(len: number, a: Part, via: readonly Part[], b?: Part): this {
+    const end = (p: Part): End => ({ k: 'part', c: 0, id: p.id, at: v3() });
+    this.ropes.push({ len, a: end(a), b: b && end(b), via: via.map((p) => ({ c: 0, id: p.id, s: 0 })) });
     return this;
   }
 }

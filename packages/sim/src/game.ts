@@ -36,7 +36,7 @@ import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } fr
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
 import { dropRope, type End } from './rope';
-import { fixLength, grabRope, passRope, reel, stepRoping, tie, untie } from './roping';
+import { fixLength, foldRopes, grabRope, passRope, reel, stepRoping, tie, untie } from './roping';
 import { stepSights } from './sights';
 import { beat } from './drum';
 import { photo, type Snap } from './snaps';
@@ -82,7 +82,7 @@ export type Command =
   /** Throws the loose end in hand to a friend. */
   | { c: 'pass'; who: number }
   | { c: 'reel'; id: number; by: number }
-  | { c: 'untie'; id: number }
+  | { c: 'untie'; id: number; end?: 'a' | 'b' }
   /** Shows everybody a spot; `what` names what is there. */
   | { c: 'ping'; at: Vec; what?: string }
   /** Goes to a friend at once. */
@@ -329,6 +329,7 @@ export class Game {
         w.emit({ t: 'remove', at: m.posOf(part) });
         this.refund(part);
         this.changed = true;
+        foldRopes(this, new Set([part.id]));
         return w.dropParts(con, new Set([part.id]));
       }
       case 'undo':
@@ -336,6 +337,7 @@ export class Game {
       case 'scrap': {
         if (!con) return;
         for (const p of con.parts) this.refund(p);
+        foldRopes(this, new Set(con.parts.map((p) => p.id)));
         w.removeConstruct(con.id);
         return;
       }
@@ -430,7 +432,7 @@ export class Game {
       case 'reel':
         return reel(this, pl, cmd.id, cmd.by);
       case 'untie':
-        return untie(this, pl, cmd.id);
+        return untie(this, pl, cmd.id, cmd.end);
       case 'ping':
         return ping(this, pl, cmd.at, cmd.what);
       case 'visit':

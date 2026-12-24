@@ -38,6 +38,8 @@ export interface Rope {
   load: number;
   /** For how long it has been more than hands can hold, s. */
   slip: number;
+  /** It has run through a winch or a pulley since friends last heard of it. */
+  ran?: boolean;
   /** When somebody last took hold of it, or it came to pull on other places, and which places those are. */
   caught?: number;
   shape?: string;
@@ -74,6 +76,12 @@ const DRAG = 0.012;
 /** They hold back by themselves before a knot, m/s², and stop this far from it, m. */
 const STOP = 14;
 const KNOT = 0.5;
+/** The knot at a loose end, and hands, come up to a pulley no closer than this, m of rope. */
+export const TAIL = 0.6;
+/** A winch lets out no more rope once so much of it is slack, m: the load stands, or the loose end lies on the ground. */
+const SLACK = 0.8;
+/** A loose end runs down through the pulleys this fast, m/s, as long as there is slack behind them. */
+const RUNS = 3;
 /** Air slows a swing: share of the speed lost in a second. */
 const CALM = 0.08;
 
@@ -266,7 +274,7 @@ function wind(w: World, r: Rope, at: 'a' | 'b', by: number): void {
   const moved = (s: number): number => clamp(at === 'a' ? s - d : s, 0, r.len);
   for (const [id, s] of r.hands) r.hands.set(id, Math.max(0.35, moved(s)));
   for (const v of r.via ?? []) v.s = moved(v.s);
-  if (w.tick % 6 === 0) w.ropesAt++;
+  r.ran = true;
 }
 /** The places that hold a rope, from its first end on, and how far along it each of them is. */
 export function wayOf(w: World, r: Rope): { p: Vec; s: number }[] {
@@ -278,8 +286,8 @@ export function through(w: World, r: Rope, to: Place): number {
   const list = [r.a && endAt(w, r.a), ...(r.via ?? []).map((v) => onPart(w, v)), to].filter((x): x is Place => !!x);
   return list.slice(1).reduce((sum, n, k) => sum + wayLong(list[k].p, bendsOf(w, r, `way${k}`, list[k], n), n.p), 0);
 }
-/** A loose end that nobody holds is pulled out through the pulleys. */
-function runsOut(w: World, r: Rope): void {
+/** A loose end that nobody holds is pulled out through the pulleys, or runs down by its own weight when there is slack behind them. */
+function runsOut(w: World, r: Rope, dt: number): void {
   if (r.b || r.pays !== undefined) return;
   const last = Math.max(0, ...r.hands.values());
   const from = r.a && endAt(w, r.a);
@@ -289,7 +297,9 @@ function runsOut(w: World, r: Rope): void {
     if (at) gone += dist(at, p);
     at = p;
     if (v.s < last) continue;
-    v.s = Math.max(v.s, gone);
+    const was = v.s;
+    v.s = Math.max(gone, r.hands.size ? was : was - RUNS * dt);
+    if (Math.abs(v.s - was) > 1e-3) r.ran = true;
     if (v.s < r.len) continue;
     r.via = r.via!.filter((x) => x.s < r.len);
     w.ropesAt++;
@@ -298,6 +308,32 @@ function runsOut(w: World, r: Rope): void {
 }
 /** Nothing pulls what hangs on the rope any further. */
 const jammed = (w: World, r: Rope): boolean => !!r.via?.length && meets([r.a && endAt(w, r.a), ...r.via.map((v) => onPart(w, v)), r.b && endAt(w, r.b)].filter((x): x is Place => !!x));
+/** The winch at this end has pulled the loose end, or somebody who holds on, up to a pulley. */
+function stuck(r: Rope, at: 'a' | 'b'): boolean {
+  const near = (s: number): boolean => !!r.via?.some((v) => ((d) => d >= 0 && d < TAIL)(at === 'a' ? s - v.s : v.s - s));
+  return r.hands.size ? [...r.hands.values()].some(near) : at === 'a' && !r.b && near(r.len);
+}
+/** So much rope is out at this end already that nothing pulls on it. */
+function slack(w: World, r: Rope, at: 'a' | 'b'): boolean {
+  if (r.pull > TAUT) return false;
+  if (!r.b && !r.hands.size) {
+    const v = r.via?.at(-1);
+    const p = (v ? onPart(w, v) : endAt(w, r.a!))!.p;
+    return r.len - (v?.s ?? 0) > p.y - w.terrain.ground(p.x, p.y, p.z) + SLACK;
+  }
+  const nodes = nodesOf(w, r);
+  if (at === 'b') nodes.reverse();
+  // Up to the next place that has hold of it.
+  const k = nodes.findIndex((n, i) => i > 0 && !n.slides);
+  const way = nodes.slice(1, k + 1).reduce((sum, n, i) => sum + dist(nodes[i].p, n.p), 0);
+  return k > 0 && Math.abs(nodes[k].s - nodes[0].s) > way + SLACK;
+}
+/** Its second end becomes the first one. */
+export function turnRound(r: Rope): void {
+  [r.a, r.b] = [r.b, r.a];
+  for (const [id, s] of r.hands) r.hands.set(id, r.len - s);
+  r.via = r.via?.reverse().map((v) => ({ ...v, s: r.len - v.s }));
+}
 
 /** Looks after ends, hands and length. False when the rope is no more. */
 function tend(w: World, r: Rope, dt: number): boolean {
@@ -311,11 +347,7 @@ function tend(w: World, r: Rope, dt: number): boolean {
     r.via = r.via.filter((v) => onPart(w, v));
     w.ropesAt++;
   }
-  if (!r.a && r.b) {
-    [r.a, r.b] = [r.b, undefined];
-    for (const [id, s] of r.hands) r.hands.set(id, r.len - s);
-    r.via = r.via?.reverse().map((v) => ({ ...v, s: r.len - v.s }));
-  }
+  if (!r.a && r.b) turnRound(r);
   if (!r.a) r.via = undefined;
   for (const id of [...r.hands.keys()]) {
     if (w.players.get(id)?.rope === r.id) continue;
@@ -328,13 +360,17 @@ function tend(w: World, r: Rope, dt: number): boolean {
     w.ropesAt++;
     return false;
   }
-  if (r.via?.length) runsOut(w, r);
+  if (r.via?.length) runsOut(w, r, dt);
   const flow = (r.flow ??= { a: 0, b: 0, all: 0 });
   for (const k of ['a', 'b'] as const) {
     const e = r[k];
     const want = e?.k === 'part' ? winds(w, e.c, e.id, r.pull) : 0;
-    flow[k] = want > 0 && jammed(w, r) ? 0 : ease(flow[k], want, dt);
+    flow[k] = (want > 0 && (jammed(w, r) || stuck(r, k))) || (want < 0 && slack(w, r, k)) ? 0 : ease(flow[k], want, dt);
     if (flow[k]) wind(w, r, k, flow[k] * dt);
+  }
+  if (r.ran && w.tick % 6 === 0) {
+    r.ran = false;
+    w.ropesAt++;
   }
   const by = r.pays === undefined ? undefined : w.players.get(r.pays);
   if (by && r.a) {

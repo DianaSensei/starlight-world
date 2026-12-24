@@ -1,4 +1,4 @@
-import { blueprintCost, blueprintLevel, checkBlueprint, footing, instantiate, MAX_PARTS, turnBlueprint } from './blueprint';
+import { blueprintCost, blueprintLevel, checkBlueprint, footing, instantiate, MAX_PARTS, rig, turnBlueprint } from './blueprint';
 import { addPart, CellMap, cleanWires, gridCentre, hasFoundation, isAligned, newConstruct, nextGroup, pieces, regroup, SUNK, type Construct, type Part, type PlaceSpec, type Pose } from './construct';
 import { mayChange, mayJoin } from './deeds';
 import type { Command, Game } from './game';
@@ -9,6 +9,7 @@ import { bagNames, has, lack } from './materials';
 import { add, rotate, v3, type Vec } from './math';
 import { isJoint, isWheel, partDef, PARTS } from './parts';
 import type { Player } from './players';
+import { foldRopes, ROPES_MOST } from './roping';
 import { layCells, rowCells } from './row';
 import { MAP } from './terrain';
 import { hookUp, twin } from './workshop';
@@ -223,6 +224,7 @@ export function undo(g: Game, pl: Player): string | void {
       return 'Xa quá, lại gần hơn.';
     }
     let n = 0;
+    foldRopes(g, ids);
     for (const { c, parts } of hold) {
       const m = w.machines.get(c.id)!;
       for (const p of parts) {
@@ -286,6 +288,7 @@ export function stamp(g: Game, pl: Player, s: Extract<Command, { c: 'stamp' }>):
   if (!plan) return 'Bản vẽ này không đọc được.';
   const lvl = blueprintLevel(plan);
   if (!g.sandbox && lvl > g.level) return `Bản vẽ cần linh kiện cấp ${lvl}.`;
+  if (plan.ropes && w.ropes.size + plan.ropes.length > ROPES_MOST) return `Phố chỉ treo được ${ROPES_MOST} sợi dây. Gỡ bớt đã.`;
   const cost = blueprintCost(plan);
   if (!g.sandbox && !has(g.bag, cost)) return `Thiếu ${g.missing(cost)}.`;
   const b = turnBlueprint(plan, s.yaw);
@@ -300,13 +303,14 @@ export function stamp(g: Game, pl: Player, s: Extract<Command, { c: 'stamp' }>):
   g.take(cost);
   const con = newConstruct(w.id(), pl.folk, pos);
   con.name = plan.name;
-  instantiate(b, con, () => w.id());
+  const ids = instantiate(b, con, () => w.id());
   const [main, ...rest] = pieces(con.parts);
   if (rest.length) con.parts = main;
   con.live = anchored;
   cleanWires(con);
   regroup(con.parts);
   w.rebuild(con);
+  rig(w, b, con, ids);
   remember(g, pl, con.parts.map((p) => p.id));
   g.stats.placed += con.parts.length;
   w.emit({ t: 'place', at: pos });
