@@ -87,7 +87,7 @@ export class FairView {
           const paint = paints[(j >> 2) % paints.length] === 9 ? 3 : paints[(j >> 2) % paints.length];
           const size = 0.62 * k;
           b.get(j % 8 === 2 ? 't_lantern' : 't_lantern3').add(v3(p.x, p.y - 0.03, p.z), qMul(qAxis(X, Math.sin(time * 1.2 + j) * 0.08), qAxis(Z, Math.cos(time + j * 1.7) * 0.08)), size, size, size, paint, 0.05 + lit * (0.95 + 0.05 * Math.sin(time * 8 + j)));
-          if (lit > 0.05) spots.push({ x: p.x, y: p.y - 0.25, z: p.z, k: 0.62 * lit * k, c: lampColor(paint), r: 9, halo: 0.55, up: 0.2 });
+          if (lit > 0.05) spots.push({ x: p.x, y: p.y - 0.25, z: p.z, k: 1.9 * lit * k, c: lampColor(paint), r: 12, halo: 0.8, up: 0.2 });
         } else {
           // The gale lifts them, a breeze only plays with them.
           const blow = 0.18 * Math.sin(time * 2.3 + j * 1.3 + i) + m.sky.gale * (0.7 + 0.3 * Math.sin(time * 7 + j));
