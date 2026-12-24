@@ -2,6 +2,7 @@ import { cargoDef } from './cargo';
 import { stepElder } from './elder';
 import type { Game } from './game';
 import { legs, PUFFS } from './food';
+import { bounce, fly, steer, stepJellies, type Hop } from './jelly';
 import { clamp, dist, v3, type Vec } from './math';
 import type { Player } from './players';
 import { rawHeight } from './terrain';
@@ -37,6 +38,8 @@ export interface Dive {
   lung: number;
   /** Ran out, and is on its way up. */
   gasp: boolean;
+  /** Thrown from jellyfish to jellyfish. */
+  hop?: Hop;
 }
 export const newDive = (): Dive => ({ under: false, air: BREATH, lung: BREATH, gasp: false });
 
@@ -62,6 +65,7 @@ export function stepDive(w: World, p: Player, dt: number): boolean {
   const down = inp.drive.down > 0;
   breathe(w, p, d, at, dt);
   if (!d.under) {
+    fly(w, p);
     if (!down || !p.swim || d.gasp || d.air < d.lung * 0.2) return false;
     d.under = true;
     // Both hands are for swimming: only what one bean can hold comes along.
@@ -74,14 +78,15 @@ export function stepDive(w: World, p: Player, dt: number): boolean {
     if (d.air < d.lung * 0.35) w.emit({ t: 'gasp', at: { ...at }, who: p.id });
     return false;
   }
+  if (bounce(w, p, d, dt)) return false;
   const look = Math.abs(inp.pitch) < LEVEL ? 0 : inp.pitch - Math.sign(inp.pitch) * LEVEL * 0.6;
   const f = v3(Math.sin(inp.yaw) * Math.cos(look), Math.sin(look), Math.cos(inp.yaw) * Math.cos(look));
   // The way asked for lies flat: along the view it is turned up or down with it, sideways it stays level.
   const along = inp.mx * Math.sin(inp.yaw) + inp.mz * Math.cos(inp.yaw);
   const side = v3(inp.mx - Math.sin(inp.yaw) * along, 0, inp.mz - Math.cos(inp.yaw) * along);
   const load = clamp(1 - (w.carryWeight(p) - (cargoDef(w.items.get(p.carry)?.kind ?? 'crate').wet ?? 0)) / 110, 0.55, 1) * legs(p);
-  const speed = (inp.run ? SPRINT : SWIM) * load;
-  const want = v3((f.x * along + side.x) * speed, f.y * along * speed + ((inp.jump ? RISE : 0) - (down ? RISE : 0)) * load, (f.z * along + side.z) * speed);
+  const speed = (inp.run ? SPRINT : SWIM) * load * steer(d, w.time);
+  const want = v3((f.x * along + side.x) * speed, f.y * along * speed + ((inp.jump ? RISE : 0) * steer(d, w.time) - (down ? RISE : 0)) * load, (f.z * along + side.z) * speed);
   if (d.gasp) want.y = GASP;
   // Water gives way slowly: a bean glides on for a moment, and one that fell from high up is caught softly. It carries its weight, too.
   const v = b.linvel();
@@ -121,6 +126,7 @@ export function breathe(w: World, p: Player, d: Dive, at: Vec, dt: number): void
 export function stepReef(g: Game, dt: number): void {
   const w = g.world;
   stepElder(g);
+  stepJellies(g);
   const lung = BREATH + PEARL_BREATH * g.pearls.size;
   const deep: { p: Player; d: Dive; at: Vec }[] = [];
   for (const p of w.players.values()) {
