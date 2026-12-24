@@ -130,6 +130,8 @@ export class RopeView {
     this.gears.begin();
     for (const id of this.strands.keys()) if (!m.ropes.has(id)) this.strands.delete(id);
     for (const r of m.ropes.values()) {
+      // Whoever draws the kite draws its line.
+      if (r.line) continue;
       const legs = this.legs(m, r, dt);
       if (!legs || legs.every((s) => s.pins.every((p) => gap(p.p, eye) > SIGHT))) continue;
       for (const s of legs) {

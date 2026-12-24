@@ -29,7 +29,8 @@ import { FairView } from './fair';
 import { MarchView } from './march';
 import { holds, TugView } from './tug';
 import { PotsView } from './pots';
-import { KitesView, type KiteView } from './kites';
+import { kitesOf } from './flying';
+import { KitesView } from './kites';
 import { Seasons } from './seasons';
 import { drawBall, flakes } from './snow';
 import { ResidentView } from './residents';
@@ -212,7 +213,7 @@ export class WorldView {
     this.march.draw(dyn, fx, m, eye, own, time, dt, stage.sky.state.night, spots);
     this.tug.draw(dyn, fx, m, time, dt, eye, own);
     this.pots.draw(dyn, fx, m, time, dt, eye, own);
-    this.kites.draw(dyn, m, (m as { kites?: KiteView[] }).kites ?? [], time, dt, eye, own, stage.sky.state.night, spots);
+    this.kites.draw(dyn, m, kitesOf(m), time, dt, eye, own, stage.sky.state.night, spots);
     const blind = !!clothOf(m.pots, m.you) && !!marks.hideMe;
     this.shafts?.frame(stage.sky.state, blind || eye.y < 0 ? 0 : (1 - seasons.weather.gloom) ** 2, dt);
     this.cloth.frame(blind, this.walk.get(m.you)?.speed ?? 0, time, dt);
