@@ -50,8 +50,8 @@ const DRUM = BUILDINGS.find((b) => b.kind === 'drum')!;
 /** The middle of the drum. */
 export const DRUM_AT: Vec = v3(DRUM.x, DRUM.y + 1.12, DRUM.z);
 const LEADER = RESIDENTS.findIndex((r) => r.name === 'Thằng Tí');
-/** Hands reach it from here, m. */
-const NEAR = 3.4;
+/** Hands reach it from here, m: as far as the page offers it, up to 4 m from the bean to the skin. */
+const NEAR = 4.6;
 /** The news of a stroke may be so late, s: what counts is when the player heard it. */
 const TRAVELS = 0.7;
 /** Strokes faster than this are one, and slower than this a new start, s. */
@@ -77,10 +77,14 @@ interface Drummer {
 }
 const bands = new WeakMap<Game, Map<number, Drummer>>();
 
-/** A player strikes the drum, on the skin or on the rim, and heard it at `heard`. Out of time costs nothing but the chain. */
-export function beat(g: Game, p: Player, rim: boolean, heard: number): void {
+/**
+ * A player strikes the drum, on the skin or on the rim, and heard it at `heard`. `ear`: the friend whose stroke it heard
+ * at that very moment; over a slow line that is later than the friend made it. Out of time costs nothing but the chain.
+ */
+export function beat(g: Game, p: Player, rim: boolean, heard: number, ear?: number): void {
   const { time, wish, players } = g.world;
   const at = p.body.translation();
+  if (p.carry || p.haul || p.lift || p.rope || p.seat || p.by) return;
   if (Math.hypot(at.x - DRUM_AT.x, at.z - DRUM_AT.z) > NEAR || Math.abs(at.y - DRUM_AT.y) > 2.5) return;
   const t = clamp(heard, time - TRAVELS, time);
   let band = bands.get(g);
@@ -89,7 +93,7 @@ export function beat(g: Game, p: Player, rim: boolean, heard: number): void {
   const gap = was ? t - was.t : 99;
   if (gap < QUICK) return;
   const friends = [...band].filter(([id, o]) => id !== p.id && players.has(id) && Math.abs(t - o.t) < REST);
-  const close = friends.filter(([, o]) => Math.abs(o.t - t) < BOTH);
+  const close = friends.filter(([id, o]) => Math.abs(o.t - t) < BOTH || (id === ear && Math.abs(o.t - t) < TRAVELS));
   // Whoever of them struck first could not know yet that a friend was with it.
   for (const [, o] of close) o.n = Math.max(o.n, o.before + 1);
   let n = 1;

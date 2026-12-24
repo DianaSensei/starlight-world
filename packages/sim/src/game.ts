@@ -112,8 +112,8 @@ export type Command =
   | { c: 'emote'; e: number }
   /** A picture was taken, and this is worth seeing in it. */
   | { c: 'photo'; of: Snap[] }
-  /** Strikes the drum; `t` is the world time at which the player heard it. */
-  | { c: 'beat'; rim: boolean; t: number }
+  /** Strikes the drum; `t` is the world time at which the player heard it, `ear` the friend it heard at the same moment. */
+  | { c: 'beat'; rim: boolean; t: number; ear?: number }
   | { c: 'hat'; hat: string }
   | { c: 'sandbox'; on: boolean }
   /** Shared towns: who may change what. `who` is a number in the deeds. */
@@ -542,7 +542,7 @@ export class Game {
       case 'photo':
         return photo(this, pl, cmd.of);
       case 'beat':
-        return beat(this, pl, cmd.rim, cmd.t);
+        return beat(this, pl, cmd.rim, cmd.t, cmd.ear);
       case 'emote':
         pl.emote = cmd.e & 7;
         pl.emoteAt = w.time;

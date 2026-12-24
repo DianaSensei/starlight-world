@@ -23,7 +23,7 @@ describe('the festival drum', () => {
 });
 
 /** A town at this hour with beans at the drum. */
-async function band(hour: number, n = 1): Promise<{ g: Game; hit: (who: number, late?: number, rim?: boolean) => Beat | undefined; wait: (s: number) => void }> {
+async function band(hour: number, n = 1): Promise<{ g: Game; hit: (who: number, late?: number, rim?: boolean, ear?: number) => Beat | undefined; wait: (s: number) => void }> {
   await makeWorld();
   const g = new Game(RAPIER);
   g.world.wish = { season: 1, kind: 'clear' };
@@ -37,9 +37,9 @@ async function band(hour: number, n = 1): Promise<{ g: Game; hit: (who: number, 
   };
   return {
     g,
-    hit: (who, late = 0, rim = false) => {
+    hit: (who, late = 0, rim = false, ear) => {
       got = undefined;
-      g.command(who, { c: 'beat', rim, t: g.world.time - late });
+      g.command(who, { c: 'beat', rim, t: g.world.time - late, ear });
       return got;
     },
     wait: (s) => void (g.world.time += s),
@@ -101,6 +101,27 @@ describe('drumming along', () => {
     }
     expect(last?.band).toEqual([[2, 10], [1, 10]]);
     expect(g.found).toContain('drums');
+  });
+  it('two far apart on the wire who play by ear carry each other too', async () => {
+    const { g, hit, wait } = await band(10, 2);
+    let last: Beat | undefined;
+    for (const gap of [0.5, 0.35, 0.9, 0.4, 1, 0.42, 0.7, 0.36, 0.8, 0.5]) {
+      wait(gap);
+      hit(1);
+      wait(0.24);
+      last = hit(2, 0, false, 1);
+    }
+    expect(last?.band).toEqual([[2, 10], [1, 10]]);
+    expect(g.found).toContain('drums');
+  });
+  it('hands that hold something strike nothing', async () => {
+    const { g, hit, wait } = await band(10);
+    const p = g.world.players.get(1)!;
+    p.carry = 7;
+    expect(hit(1)).toBeUndefined();
+    p.carry = 0;
+    wait(1);
+    expect(hit(1)?.band).toEqual([[1, 1]]);
   });
   it('nobody strikes it from afar, twice at once, or in the future', async () => {
     const { g, hit, wait } = await band(10);

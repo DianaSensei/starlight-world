@@ -8,6 +8,8 @@ const GLOWS = 48;
 const DANCES = 30;
 /** Strokes closer together than this keep the lanterns bright instead of making them flicker: three flashes a second are the most that is safe for everybody. */
 const CALM = 0.34;
+/** One strikes together with a friend whose stroke came this long ago at most, s. */
+const AT_ONCE = 0.15;
 
 /** The drum of the night market while players beat it: sticks in their hands, lanterns that flare with it, and people who dance. */
 export class Band {
@@ -16,6 +18,8 @@ export class Band {
   /** Everybody at the drum with strokes in time, as the last stroke found them. */
   private chains: readonly [number, number][] = [];
   private last = -9;
+  /** The last stroke of somebody else, and when it was heard here. */
+  private other = { who: 0, t: -9 };
   private flash = { t: -9, k: 0, hold: 0 };
   private led = 0;
   private leads = false;
@@ -34,8 +38,15 @@ export class Band {
     const was = this.sum(now);
     this.chains = e.band;
     this.last = now;
-    if (e.who !== you) this.strike(e.who, now);
+    if (e.who !== you) {
+      this.strike(e.who, now);
+      this.other = { who: e.who, t: now };
+    }
     return Math.floor(this.sum(now) / MUSIC) > Math.floor(was / MUSIC);
+  }
+  /** The friend whose stroke is heard at this moment. */
+  ear(now = this.now): number | undefined {
+    return now - this.other.t < AT_ONCE ? this.other.who : undefined;
   }
   private sum(now: number): number {
     return now - this.last < RESTS ? this.chains.reduce((s, [, n]) => s + n, 0) : 0;

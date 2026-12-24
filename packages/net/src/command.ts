@@ -98,7 +98,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   sky: { season: optional(whole(0, 3)), kind: optional(oneOf(...WEATHER_KINDS)) },
   emote: { e: whole(0, 7) },
   photo: { of: snaps },
-  beat: { rim: bool, t: near(1e9) },
+  beat: { rim: bool, t: near(1e9), ear: optional(id) },
   hat: { hat: word },
   sandbox: { on: bool },
   law: { own: bool },
