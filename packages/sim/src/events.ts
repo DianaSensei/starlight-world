@@ -28,6 +28,9 @@ export type WorldEvent =
   | { t: 'tug'; at: Vec; side: 0 | 1; what: 'ho' | 'do' | 'won'; k: number; by: number }
   /** Somebody danced through pair number `n` in a row, or was caught between the poles (0). */
   | { t: 'sap'; at: Vec; who: number; n: number }
+  /** The candle in somebody's lantern begins to burn (1) or goes out (0); a light is set on the water. */
+  | { t: 'lamp'; at: Vec; who: number; k: number }
+  | { t: 'float'; at: Vec; to: Vec; who: number }
   /** The carp got dish number `n` of the day; somebody caught the pearl of the dragon. */
   | { t: 'carp'; at: Vec; n: number }
   | { t: 'gem'; at: Vec }

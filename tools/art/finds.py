@@ -8,6 +8,7 @@ import critters
 import dragon as loong_
 import elder as old
 import hats
+import march as walk
 import models
 import places
 import reef
@@ -16,7 +17,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON}
+ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -801,3 +802,67 @@ def heave3(s):
     for i in range(5):
         a = math.pi * (.14 + .18 * i)
         s.ball((math.cos(a) * .8, .12 + math.sin(a) * .62, .1), .075, 'y_sun', (1, 1, .4), 12)
+
+
+def tinted(what, tone):
+    """A model of film in a colour of its own: icons have no paint."""
+    def draw(s):
+        n = len(s.bm.faces)
+        ALL[what](s)
+        s.bm.faces.ensure_lookup_table()
+        swap = {s.keys.index(k): s.keys.index(v) for k, v in {'film': 'y_%s1' % tone, 'film2': 'y_%s2' % tone, 'film3': 'y_%s3' % tone}.items()}
+        for f in s.bm.faces[n:]:
+            f[s.layer] = swap.get(f[s.layer], f[s.layer])
+    return draw
+
+
+SURF.update({'y_wax': ('fff1d6', .5, 0, .1, 0), 'y_smoke': ('e9edf5', .9, 0, .2, 0), 'y_flame': ('ffa52e', .5, 0, .9, 0), 'y_flame2': ('fff0a8', .5, 0, 1, 0)})
+for tone, shades in {'fire': ('ff9a5a', 'ff5f45', 'd93a35'), 'honey': ('ffe489', 'ffc33e', 'e79a2a'), 'ash': ('9aa0ad', '858b99', '6f7584')}.items():
+    for i, shade in enumerate(shades):
+        SURF.setdefault('y_%s%d' % (tone, i + 1), (shade, .55, 0, 0 if tone == 'ash' else (.75, .4, .15)[i], 0))
+
+
+def bearer(s, at, tone, k, yaw, lamp, shade, tip, size, face=0.0, side=1, hat=None):
+    """Holds a lantern up on a stick whose end is at `tip`; `face`: where the lantern looks."""
+    turn = Euler((0, yaw, 0), 'XYZ').to_matrix()
+    bean(s, at, tone, k, (0, yaw, 0), hat, ((-side * .31, .0, .06), (side * .29, .06, .26)))
+    hand = Vector(at) + turn @ Vector((side * .29, .06, .26)) * k
+    tip = Vector(tip)
+    s.rod(tuple(hand - (tip - hand) * .18), tuple(tip), .02, 'bamboo', 8)
+    put(s, tinted(lamp, shade), tuple(tip + (Vector((0, .27 * size, .02)) if lamp == 't_starlamp' else Vector((0, 0, 0)))), size, (0, face, 0))
+
+
+@find
+def march(s):
+    """A star held high, and the flower that takes the candle out to sea."""
+    bearer(s, (-.46, -.3, .1), 'jade', 1.0, .3, 't_starlamp', 'fire', (.14, -.02, .42), 1.5, .15, 1, 'h_flower')
+    put(s, 't_lotuslamp', (.52, -.62, .5), 2.3, (.1, 0, 0))
+
+
+@find
+def ember(s):
+    """A burning candle leans over to one that still smokes."""
+    s.cyl((-.3, -.42, 0), .15, .7, 'y_wax', 'y', 26, .03)
+    s.lathe((-.3, -.07, 0), [(.15, -.05), (.158, .0), (.12, .015), (.0, -.01)], 'y_wax', 26)
+    s.rod((-.3, -.08, 0), (-.29, .04, 0), .012, 'black', 8)
+    # Smoke, thinner and wider the higher it is; the flame reaches for it.
+    for i in range(9):
+        u = i / 8
+        s.ball((-.29 + .07 * math.sin(i * .95), .09 + u * .62, .02), .026 + .034 * u, 'y_smoke', (1, 1.25, .8), 14)
+    turn = Euler((0, 0, .85), 'XYZ').to_matrix()
+    root = Vector((.62, -.08, .06))
+    top = root + turn @ Vector((0, .55, 0))
+    s.rod(tuple(root), tuple(top), .13, 'y_wax', 26)
+    s.rod(tuple(top), tuple(top + turn @ Vector((0, .07, 0))), .012, 'black', 8)
+    at = top + turn @ Vector((0, .05, 0))
+    for r, h, surf, z in ((.1, .42, 'y_flame', 0), (.055, .24, 'y_flame2', .06)):
+        s.lathe(tuple(at + Vector((0, 0, z))), [(0, -.02), (r * .75, h * .14), (r, h * .3), (r * .72, h * .55), (r * .26, h * .82), (0, h)], surf, 20, 0, (0, 0, .28))
+
+
+@find
+def ember2(s):
+    """One lantern burns, the other gets its fire from it."""
+    bearer(s, (-.66, -.3, .0), 'sky', .86, .45, 't_harelamp', 'honey', (-.2, .52, .34), 1.4, .75, 1)
+    bearer(s, (.66, -.3, .0), 'plum', .86, -.45, 't_harelamp', 'ash', (.3, .52, .34), 1.4, -.75, -1)
+    for i, (x, y) in enumerate(((-.04, -.02), (.05, .05), (.14, .06))):
+        s.ball((x, y, .66), .042 - .007 * i, 'y_flame', seg=10)

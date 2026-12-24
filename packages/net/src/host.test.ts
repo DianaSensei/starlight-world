@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { earNames, FAIR, FREE_HATS, newEar, tugSpot, v3 } from '@starlight/sim';
+import { DAY_SECONDS, earNames, FAIR, FREE_HATS, newEar, START_HOUR, tugSpot, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { Host, MAX_PLAYERS } from './host';
 import { Mirror } from './mirror';
@@ -153,4 +153,25 @@ test('a moment that goes wrong does not end the town, and one that never moves a
   expect(told).toBeLessThan(130);
   expect(h.advance(0.05)).toBe(0);
   game.world.dispose();
+});
+
+test('everybody sees whose lantern burns, flickers or is out', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const m = new Mirror();
+  const p = h.join((msg: ServerMsg) => void m.take(JSON.parse(JSON.stringify(msg)) as ServerMsg), 'An', 1);
+  if (typeof p === 'string') throw new Error(p);
+  const w = h.game.world;
+  w.wish = { season: 2, kind: 'clear' };
+  // Early in the first walk of an autumn evening.
+  w.time = (48 + 17.95 - START_HOUR) * (DAY_SECONDS / 24);
+  const seen = (fire?: number): number => {
+    w.lamps.clear();
+    if (fire !== undefined) w.lamps.set(p.id, { fire, near: 0, still: 0, lost: 0 });
+    for (let i = 0; i < 3; i++) h.step();
+    return m.players.get(p.id)!.lamp;
+  };
+  expect([seen(), seen(0), seen(0.3), seen(1)]).toEqual([0, 1, 2, 3]);
+  expect(m.players.get(p.id)!.flies).toBe(false);
+  w.dispose();
 });

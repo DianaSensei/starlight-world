@@ -9,7 +9,7 @@ import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge, type Drive } from './gauge';
 import { Breath } from './dive';
-import { mateTags, Pings } from './mates';
+import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, RaceBox, strayed } from './race';
 import { SkyPill } from './sky';
 import { TugBox } from './tug';
@@ -320,7 +320,7 @@ export class Hud {
       const close = !bad && ((d.min !== undefined && i.temp < d.min + 8) || (d.max !== undefined && d.max < 50 && i.temp > d.max - 4));
       list.push({ cls: bad || close ? 'warn' : '', text: i.broken ? 'Hỏng' : `${i.temp.toFixed(0)} °C`, p: { x: i.track.p.x, y: i.track.p.y + 0.42, z: i.track.p.z } });
     }
-    list.push(...mateTags(m, me), ...this.pings.tags(m, me, dt));
+    list.push(...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me));
     for (const x of this.pays) if (Math.hypot(x.p.x - me.x, x.p.z - me.z) < 40) list.push({ cls: 'pay', text: `+${x.xu} Xu`, p: { x: x.p.x, y: x.p.y + 0.95 + x.t * 0.45, z: x.p.z } });
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;
