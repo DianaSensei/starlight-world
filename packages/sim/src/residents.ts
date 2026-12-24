@@ -11,6 +11,8 @@ interface Place extends Pt {
   doing: Doing;
   /** Height of the seat, m. */
   seat?: number;
+  /** Height of what they stand on, m. */
+  on?: number;
   /** Under the open sky: nobody stays there in the rain. */
   open?: boolean;
   /** Round and round something: its middle, the radius, and the speed, negative the other way round. */
@@ -83,7 +85,7 @@ const bank = (deg: number, doing: Doing = 'sit'): Place => {
   return { x: M.x + Math.sin(a) * 2.3, z: M.z + Math.cos(a) * 2.3, yaw: a, doing, seat: 0.52 };
 };
 const quay = (i: number, doing: Doing = 'watch'): Place => ({ x: 46.4 - (i % 2) * 0.7, z: 46.6 + i * 1.15, yaw: Math.PI / 2, doing, open: true });
-const drum = (): Place => ({ ...beside(DRUM, 0, 1.05), yaw: DRUM.yaw + Math.PI, doing: 'drum', open: true });
+const drum = (): Place => ({ ...beside(DRUM, 0, 1.05), yaw: DRUM.yaw + Math.PI, doing: 'drum', on: 0.34, open: true });
 const show = (deg: number): Place => {
   const a = (deg * Math.PI) / 180;
   return { x: SHOW.x + Math.sin(a) * 1.9, z: SHOW.z + Math.cos(a) * 1.9, yaw: a + Math.PI, doing: 'stand', open: true };
@@ -117,6 +119,8 @@ export interface Stand extends Pt {
   /** Speed over the ground, m/s. */
   speed: number;
   seat: number;
+  /** Height of what they stand on, m. */
+  on: number;
   /** Can be seen and spoken to. */
   out: boolean;
   /** Carries a crate from the quay to the shop. */
@@ -197,14 +201,14 @@ export class Townsfolk {
     while (k > 0 && legs[k].from > h) k--;
     const { pace } = RESIDENTS[i];
     const p = this.spot(legs, k, h, pace);
-    const { doing, loop, seat = 0 } = legs[k].place;
-    return { x: p.x, z: p.z, yaw: p.yaw, doing: p.there ? doing : 'stand', speed: p.there ? Math.abs(loop?.v ?? 0) : pace, seat: p.there ? seat : 0, out: !p.there || doing !== 'in', load: k > 0 && legs[k - 1].place.doing === 'load' && doing === 'sell' && !p.there };
+    const { doing, loop, seat = 0, on = 0 } = legs[k].place;
+    return { x: p.x, z: p.z, yaw: p.yaw, doing: p.there ? doing : 'stand', speed: p.there ? Math.abs(loop?.v ?? 0) : pace, seat: p.there ? seat : 0, on: p.there ? on : 0, out: !p.there || doing !== 'in', load: k > 0 && legs[k - 1].place.doing === 'load' && doing === 'sell' && !p.there };
   }
   /** Where anybody with a name stands, or nothing while they are at home. */
   find(no: number, t: number, wish?: SkyWish): { x: number; y: number; z: number } | undefined {
     if (no < PEOPLE.length) return PEOPLE[no];
     if (!RESIDENTS[no - PEOPLE.length]) return undefined;
     const s = this.at(no - PEOPLE.length, t, wish);
-    return s.out ? { x: s.x, y: this.terrain.at(s.x, s.z) + s.seat, z: s.z } : undefined;
+    return s.out ? { x: s.x, y: this.terrain.at(s.x, s.z) + s.seat + s.on, z: s.z } : undefined;
   }
 }

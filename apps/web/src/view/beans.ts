@@ -36,6 +36,8 @@ export interface BeanPose {
   hang?: Vec;
   /** Holds a rope, with its hands raised this far, m, and pulls it in hand over hand. */
   cord?: { up: number; pull: boolean };
+  /** Drums on something right ahead: how far the left and the right stick are off it, 0..1. */
+  sticks?: readonly [number, number];
 }
 /** From the middle of a hanging bean up to its hands, metres. */
 export const HANG = 0.44;
@@ -149,7 +151,14 @@ export function drawBean(b: Batches, p: BeanPose): void {
     let hx = side * 0.31;
     let hy = -0.02 + Math.sin(t * 2.2) * 0.01;
     let hz = -Math.sin(ph) * 0.16 * walk + 0.03;
-    if (kite > 0.2 && !p.carry) {
+    if (p.sticks) {
+      const up = p.sticks[side > 0 ? 0 : 1];
+      hx = side * (0.17 + 0.09 * up);
+      hy = 0.3 + 0.2 * up;
+      hz = 0.36 - 0.14 * up;
+      // The head comes down on the middle of the skin.
+      b.get('b_stick').add(local(hx, hy, hz, q), qMul(q, qMul(qAxis(X, 1.05 - 1.15 * up), qAxis(Z, side * (0.42 - 0.3 * up)))), s);
+    } else if (kite > 0.2 && !p.carry) {
       hx = side * 0.2;
       hy = 0.54;
       hz = 0.05;

@@ -722,12 +722,11 @@ export class App {
   }
 
   private hear(me: Vec, ride: { con: ConView } | null, dt: number): void {
-    void dt;
     let power = 0;
     if (ride) {
       let n = 0;
       let s = 0;
-      for (const p of ride.con.parts) if ((partDef(p.kind).use ?? 0) > 200) {
+      for (const p of ride.con.parts) if ((partDef(p.kind).use ?? 0) > 200 && p.kind !== 'winch') {
         n++;
         s += Math.abs(ride.con.effort.get(p.id) ?? 0);
       }
@@ -735,6 +734,8 @@ export class App {
     }
     const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
     this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.seatSpeed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.seatSpeed), breath: this.eye.diving ? this.mirror.me.air / this.mirror.me.lung : null, ...this.view.seasons.heard(me) });
+    this.sound.reels(this.mirror, dt);
+    this.sound.drum(this.view.folk.drummer, this.mirror.shown);
   }
 
   private dressed = false;

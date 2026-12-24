@@ -63,7 +63,8 @@ describe('days of the residents', () => {
       for (const { place: p } of folk.legs(i, 2)) {
         if (p.seat || p.doing === 'in') continue;
         const inside = BUILDINGS.filter((b) => {
-          if (!b.half) return false;
+          // What they stand on is just as high as they are lifted.
+          if (!b.half || (p.on && Math.abs(p.on - 2 * b.half[1]) < 1e-6)) return false;
           const x = Math.abs((p.x - b.x) * Math.cos(b.yaw) - (p.z - b.z) * Math.sin(b.yaw));
           const z = Math.abs((p.x - b.x) * Math.sin(b.yaw) + (p.z - b.z) * Math.cos(b.yaw));
           return b.round ? Math.hypot(p.x - b.x, p.z - b.z) < b.half[0] + 0.2 : x < b.half[0] + 0.2 && z < b.half[2] + 0.2;

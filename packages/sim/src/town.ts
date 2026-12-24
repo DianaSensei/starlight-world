@@ -1,7 +1,7 @@
 import { HARBOURS, QUAY_H, rawHeight, roadX, SKY } from './terrain';
 
 export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango' | 'workbench' | 'zoetrope' | 'drum' | 'kumquat' | 'sacks'
-  | 'brazier' | 'obsidian' | 'anvil' | 'minecart' | 'icecrystal' | 'snowbean' | 'campfire' | 'sledge' | 'rack' | 'parasol' | 'net' | 'shells' | 'pool' | 'rill' | 'crane' | 'pagoda' | 'photowall';
+  | 'brazier' | 'obsidian' | 'anvil' | 'minecart' | 'icecrystal' | 'snowbean' | 'campfire' | 'sledge' | 'rack' | 'parasol' | 'net' | 'shells' | 'pool' | 'rill' | 'crane' | 'pagoda' | 'photowall' | 'step';
 export interface Building {
   kind: BuildingKind;
   pad: string;
@@ -18,7 +18,7 @@ export interface Building {
 
 const HALF: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
   house: [2.4, 2, 2], stall: [1.5, 0.55, 0.8], board: [1, 1.1, 0.15], photowall: [3.6, 1.5, 0.16], shrine: [2, 0.25, 2], hut: [1.9, 1.6, 1.7], igloo: [1.8, 1.2, 1.8], smithy: [2.2, 1.8, 1.8], greatlamp: [1.6, 0.6, 1.6], post: [0.14, 1.8, 0.14], crates: [0.8, 0.5, 0.6], portal: [0.3, 1.6, 0.3], bench: [0.9, 0.25, 0.3],
-  banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1], workbench: [1.05, 0.43, 0.4], zoetrope: [0.9, 1.5, 0.9], drum: [0.5, 0.85, 0.45], kumquat: [0.3, 0.7, 0.3], sacks: [0.55, 0.36, 0.45],
+  banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1], workbench: [1.05, 0.43, 0.4], zoetrope: [0.9, 1.5, 0.9], drum: [0.5, 0.85, 0.45], step: [0.36, 0.17, 0.25], kumquat: [0.3, 0.7, 0.3], sacks: [0.55, 0.36, 0.45],
   brazier: [0.42, 0.52, 0.42], obsidian: [0.42, 0.7, 0.42], anvil: [0.36, 0.42, 0.3], minecart: [0.62, 0.45, 0.5], icecrystal: [0.45, 0.9, 0.45], snowbean: [0.5, 0.85, 0.5], campfire: [0.6, 0.12, 0.6], sledge: [0.95, 0.45, 0.45], rack: [1.2, 0.8, 0.3], parasol: [0.08, 1.15, 0.08], net: [1.35, 0.8, 0.08], crane: [0.16, 0.7, 0.16], pagoda: [0.95, 1.5, 0.95],
 };
 const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro', 'zoetrope', 'kumquat', 'brazier', 'obsidian', 'icecrystal', 'snowbean', 'campfire', 'parasol', 'crane', 'pagoda']);
@@ -101,6 +101,8 @@ for (const [x, z] of [[4.6, 57.6], [5.3, 57.2], [24.8, 57], [33.4, 47.4]]) put('
 put('dango', 'market', 3, -5.4, 48.6, 2.2, 0);
 around('market', 3, 14, 38, 10.6, 318, 'zoetrope');
 around('market', 3, 14, 38, 18.4, 8, 'drum', 0, Math.PI);
+// Somebody small beats that drum.
+around('market', 3, 14, 38, 17.35, 8, 'step', 0, Math.PI);
 [23, 69, 111, 201, 243, 293, 339].forEach((d) => around('market', 3, 14, 38, 20.9, d, 'kumquat'));
 [38, 126, 215, 309].forEach((d) => around('market', 3, 14, 38, 21.2, d, 'sacks', 0, Math.PI));
 for (const [x, z] of [[-22.6, 36.6], [-22.6, 43.4], [18.1, 11.6], [25.9, 11.6]]) put('kumquat', 'market', 3, x, z, x, 0);
