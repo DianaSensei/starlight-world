@@ -39,6 +39,7 @@ export * from './races';
 export * from './crags';
 export * from './dive';
 export * from './elder';
+export * from './jelly';
 export * from './wreck';
 export * from './critters';
 export * from './snowball';

@@ -8,6 +8,7 @@ import { below, belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
 import { Elder, shove } from './elder';
+import type { Leap } from './jelly';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
@@ -83,6 +84,8 @@ export class World {
   onLoose: (who: readonly number[], fell: boolean) => void = () => {};
   private radioOn = new Set<number>();
   readonly elder: Elder;
+  /** Beans a jellyfish has just thrown out of the water. */
+  leaps: Leap[] = [];
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
   /** Set by towns in sandbox mode. */
