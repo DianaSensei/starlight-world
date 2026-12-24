@@ -22,43 +22,6 @@ def S(n):
 
 # ------------------------------------------------------------------ frame
 # Walls, decks and frames are in blocks.py.
-@model
-def wedge(s):
-    # Slope rises from the front (+Z) to the back, like the collision shape.
-    t = Shape('x')
-    t.bm.free()
-    s.prism([(-.25, -.25), (.25, -.25), (.25, .25)], -.25, .25, 'wood', .018)
-    # prism slopes along X; turn it so the high side sits at -Z.
-    from mathutils import Matrix
-    s.bm.transform(Matrix.Rotation(PI / 2, 4, 'Y'))
-    for x in (-.17, 0, .17):
-        s.box((x, .012, .012), (.05, .03, .66), 'wood2', .008, (PI / 4, 0, 0))
-
-
-@model
-def float_(s):
-    s.box((0, 0, 0), (.49, .49, .49), 'foam', .09)
-    for x in (-.14, .14):
-        s.box((x, 0, 0), (.05, .505, .505), 'white', .09)
-
-
-@model
-def ice(s):
-    s.box((0, 0, 0), (.496, .496, .496), 'ice', .03)
-    s.box((.05, .02, .03), (.2, .3, .15), 'snow', .05, (.4, .7, .2))
-
-
-@model
-def pad(s):
-    s.box((0, -.16, 0), (.5, .18, .5), 'dark', .03)
-    for x in (-.13, .13):
-        for z in (-.13, .13):
-            for y in (-.05, .02, .09):
-                s.torus((x, y, z), .05, .013, 'steel', 'y', 12, 6)
-    s.box((0, .175, 0), (.48, .12, .48), 'pink', .05)
-    s.torus((0, .232, 0), .13, .02, 'white', 'y', 24, 6)
-
-
 # ----------------------------------------------------------------- motion
 def tyre(s, hub, w=.26):
     s.torus((0, 0, 0), .295, .092, 'rubber', 'y', 24, 7)

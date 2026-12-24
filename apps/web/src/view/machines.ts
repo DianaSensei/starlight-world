@@ -78,7 +78,7 @@ export class MachineView {
   /** `gears`: how pulleys and drums stand that have a rope on them, by part. */
   constructor(private readonly terrain: Terrain, private readonly wake: Ripples | null, private readonly gears: ReadonlyMap<number, GearPose>) {}
 
-  draw(m: Mirror, b: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
+  draw(m: Mirror, b: Batches, clear: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
     this.smoke += dt;
     this.now = m.shown;
     this.sky = m.sky;
@@ -117,7 +117,7 @@ export class MachineView {
           for (const x of g.skin?.get(part.id) ?? []) {
             const d = rotate(body.q, x.p);
             b.over.tint = x.tint;
-            b.get(x.model).add(v3(body.p.x + d.x, body.p.y + d.y + lift, body.p.z + d.z), qMul(body.q, x.q), x.long, 1, 1);
+            (x.model === 'glass.pane' ? clear : b).get(x.model).add(v3(body.p.x + d.x, body.p.y + d.y + lift, body.p.z + d.z), qMul(body.q, x.q));
           }
           b.over.tint = undefined;
           if (part.kind === 'foundation') this.pier(b, at, q);
@@ -127,7 +127,7 @@ export class MachineView {
           this.k = 1.006;
         }
         const thin = pilot?.con === c.id && (part.kind === 'balloon' || part.kind === 'hydro') && hides(add(at, rotate(q, v3(0, 2.4, 0))), pilot);
-        this.part(c, part, at, q, e, raw ?? 0, heat, flash, thin ? pilot.haze : b, dt, time);
+        this.part(c, part, at, q, e, raw ?? 0, heat, flash, thin ? pilot.haze : b, clear, dt, time);
         if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12, halo: 0.8 });
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
@@ -231,7 +231,7 @@ export class MachineView {
     b.get(p.coat === 'soap' ? 'coat.soap' : 'coat.glue').add(p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, qMul(q, qAxis(Y, (p.id % 4) * (Math.PI / 2))), 1, 1, 1, 0, 1, heat, flash);
   }
 
-  private part(c: ConView, p: Part, at: Vec, q: Quat, e: number, raw: number, heat: number, flash: number, b: Batches, dt: number, time: number): void {
+  private part(c: ConView, p: Part, at: Vec, q: Quat, e: number, raw: number, heat: number, flash: number, b: Batches, clear: Batches, dt: number, time: number): void {
     const { k } = this;
     const paint = p.paint;
     let lit = 1;
@@ -244,7 +244,11 @@ export class MachineView {
     const put = (n: string, pp: Vec, qq: Quat, sx = 1, sy = sx, sz = sx): void => b.get(n).add(pp, qq, sx * k, sy * k, sz * k, paint, lit, heat, flash);
     const off = (x: number, y: number, z: number): Vec => add(at, rotate(q, v3(x * k, y * k, z * k)));
     if (p.coat) this.smear(p, at, q, b, heat, flash);
-    if (p.kind === 'ice') return put('ice', at, q, 0.55 + 0.45 * Math.cbrt(p.left ?? 1));
+    if (p.kind === 'ice') {
+      const s = 0.55 + 0.45 * Math.cbrt(p.left ?? 1);
+      put('ice', at, q, s);
+      return clear.get('ice.shell').add(at, q, s * k, s * k, s * k, 0, 1, heat, flash);
+    }
     // A floor level with the ground would share its surface with it: show it a little higher.
     put(p.kind, p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, q);
     switch (p.kind) {

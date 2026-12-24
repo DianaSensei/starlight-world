@@ -116,7 +116,7 @@ if '--icons' in args or opt('--sheet'):
         for n in obs:
             if '.' in n or n[:2] in ('b_', 'g_', 't_', 'p_', 'n_', 'r_', 'l_', 'w_', 'q_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
                 continue
-            group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and k not in ('foundation.leg', 'piston.rod')]
+            group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and (k in (n, 'glass.box', 'ice.shell') or k not in blocks.BLOCKS) and k != 'piston.rod']
             for o in obs.values():
                 o.hide_render = o not in group
             for o in group:

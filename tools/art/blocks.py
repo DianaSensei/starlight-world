@@ -116,6 +116,17 @@ def bracket(s, r=.118, t=.0032, arm=.045, bolts=((.03, .03), (.092, .022), (.022
     s.frame = f
 
 
+def cove(s, n, surf, r=.016):
+    """A strip in an inner corner, where two walls meet: they stand towards +Y and +Z of it. It closes the gap behind their boards."""
+    c = r * .45
+    line = [(-.03, r), (c, r), (r, c), (r, -.03)]
+    a, b = [[(x, y, z) for y, z in line] for x in (-n * H, n * H)]
+    s.faces([[a[j + 1], b[j + 1], b[j], a[j]][::-1] for j in range(3)], surf)
+
+
+many('wood.cove', (1, 2, 3), lambda s, n: cove(s, n, 'plank2'))
+many('brick.cove', (1, 2, 3), lambda s, n: cove(s, n, 'mortar', .002))
+many('foundation.cove', (1, 2, 3), lambda s, n: cove(s, n, 'mortar', .002))
 many('wood.board', (1, 2, 3), board)
 many('wood.plain', (1, 2, 3), lambda s, n: board(s, n, 5))
 many('wood.beam', (1, 2, 3), beam)
@@ -141,6 +152,74 @@ def wood(s):
         beam(s.turn((b + c) * H, a, b, c), 1, k % 3)
     for a, b, c in corners():
         bracket(s.turn((a + b + c) * H, a, b, c))
+    s.frame = None
+
+
+# A ramp: its slope faces +Z, half a cell up in the middle, and x runs across it.
+SLOPE = math.sqrt(.5)
+STEP = SLOPE / 5
+
+
+def tread(s, n, seed, high):
+    """A board across a ramp. Every other one stands up a little, so that feet and wheels find a hold."""
+    rnd = random.Random(seed * 7 + n)
+    l, w, z = n * H - .0016, STEP / 2 - .003, (.004 if high else -.006)
+    line = [(-l + .003, -w), *[(-l + 2 * l * i / (2 * n), -w + rnd.uniform(-.0012, .0018)) for i in range(1, 2 * n)], (l - .003, -w), (l, -w + .004), (l, w - .004), (l - .003, w), *[(l - 2 * l * i / (2 * n), w - rnd.uniform(-.0012, .0018)) for i in range(1, 2 * n)], (-l + .003, w), (-l, w - .004), (-l, -w + .004)]
+    s.slab(line, z, .012 if high else .008, .005, 'plank2' if high else 'plank')
+    s.faces([[(-n * H, -STEP / 2, -.022), (n * H, -STEP / 2, -.022), (n * H, STEP / 2, -.022), (-n * H, STEP / 2, -.022)]], 'plankgap')
+    for i in range(n + 1):
+        x = -l + .024 if i == 0 else l - .024 if i == n else -n * H + i * .5
+        for y in (-.034, .034):
+            s.stud((x + rnd.uniform(-.003, .003), y, z), .0085, .0036, 'nail', 6, rnd.random())
+
+
+many('wedge.board', (1, 2, 3), lambda s, n: tread(s, n, 1, False))
+many('wedge.tread', (1, 2, 3), lambda s, n: tread(s, n, 2, True))
+
+
+def cheek(s, k):
+    """The side of a ramp in its own plane: x runs from the foot (k = 1: to the right) to the back, y up, +Z out of it."""
+    f = lambda pts: [(x * k, y) for x, y in pts][::k]  # noqa: E731
+    s.faces([[(x, y, -.026) for x, y in f([(-H, -H), (H, -H), (H, H)])]], 'plankgap')
+    # Boards stand, the frame runs around them.
+    for i in range(3):
+        a, b = -.215 + i * .14 + .003, -.215 + (i + 1) * .14 - .003
+        s.tone = (.94, 1.06, 1)[i]
+        s.slab(f([(a, -H + .02), (b, -H + .02), (b, b + .02), (a, a + .02)]), -DEEP, .008, .004, 'plank')
+        s.stud((k * (a + b) / 2, -.13, -DEEP), .0085, .0036, 'nail', 6, .4)
+    s.tone = 1
+    t = .06
+    for line in ([(-H + t * 1.2, -H), (H, -H), (H, -H + t), (-H + t * 2.2, -H + t)], [(H - t, -H + t), (H, -H + t), (H, H), (H - t, H - t)], [(-H, -H), (-H + t * 1.4, -H), (H, H - t * 1.4), (H, H)]):
+        s.slab(f(line), 0 if line[0][0] > -H else .001, .014, .005, 'plank2')
+    for x, y in ((H - .03, -H + .03), (H - .028, .1), (-.02, -.055)):
+        s.stud((k * x, y, .001), .0105, .005, 'nail', 6, .3)
+
+
+@model
+def wedge__right(s):
+    cheek(s, 1)
+
+
+@model
+def wedge__left(s):
+    cheek(s, -1)
+
+
+@model
+def wedge(s):
+    X, Y, Z = AXES
+    q = math.sqrt(.5)
+    up, out = Vector((0, q, -q)), Vector((0, q, q))
+    for i in range(5):
+        s.tone = (1, .92, 1.06, .97, 1.03)[i]
+        tread(s.turn(up * (i - 2) * STEP, X, up, out), 1, i, i % 2)
+    s.tone = 1
+    # The foot points along +Z: seen from +X it lies to the left.
+    cheek(s.turn(X * H, -Z, Y, X), 1)
+    cheek(s.turn(-X * H, Z, Y, -X), -1)
+    for i in (-1, 0, 1):
+        board(s.turn(-Z * H + Y * i * WIDE, -X, Y, -Z), 1, i + 1)
+        board(s.turn(-Y * H + Z * i * WIDE, X, Z, -Y), 1, i + 4)
     s.frame = None
 
 
@@ -255,20 +334,20 @@ many('bamboo.cane', (1, 2, 3, 4), lambda s, n: pole(s, n, 3))
 
 @model
 def bamboo__knot(s):
-    """Cord wound around poles that meet: a lump with bands crossed over it, and a loose end."""
-    s.ball((0, 0, 0), .05, 'cord', (1, 1, 1), 8)
-    seg = 9
-    for turn, tilt in ((PI / 4, .5), (-PI / 4, -.5), (PI / 2, PI / 2.6)):
-        c = Vector((math.cos(turn) * math.cos(tilt), math.sin(tilt), math.sin(turn) * math.cos(tilt)))
-        u = c.cross(AXES[1]).normalized()
-        v = c.cross(u)
-        mid = [u * math.cos(j / seg * TAU) - v * math.sin(j / seg * TAU) for j in range(seg)]
-        # Two turns lie side by side.
-        rows = [[p * r + c * d for p in mid] for d, r in ((-.023, .0475), (-.012, .063), (0, .055), (.012, .063), (.023, .0475))]
-        polys = [[a[j], a[(j + 1) % seg], b[(j + 1) % seg], b[j]] for a, b in zip(rows, rows[1:]) for j in range(seg)]
-        nn = (polys[0][1] - polys[0][0]).cross(polys[0][3] - polys[0][0])
-        s.faces([p if nn.dot(mid[0]) > 0 else p[::-1] for p in polys], 'cord')
-    s.rod((.03, -.035, .035), (.045, -.085, .045), .006, 'cord', 4)
+    """Cord wound around poles that meet: turns that cross over a lump, and a loose end."""
+    s.ball((0, 0, 0), .047, 'cord', (1, 1, 1), 9)
+    for turn, tilt in ((PI / 4, .42), (-PI / 4, -.42)):
+        for d in (-.0125, .0125):
+            f = Vector((math.cos(turn), 0, -math.sin(turn)))
+            s.torus(f * d, .0485, .0088, 'cord', 'x', 11, 5, 1, (tilt, turn, 0))
+    s.torus((0, 0, 0), .0495, .0088, 'cord', 'y', 11, 5, 1, (.12, 0, .1))
+    s.rod((.03, -.03, .038), (.05, -.082, .05), .0062, 'cord', 5)
+
+
+@model
+def bamboo__tie(s):
+    """The same knot from afar."""
+    s.ball((0, 0, 0), .058, 'cord', (1, 1, 1), 6)
 
 
 @model
@@ -433,9 +512,19 @@ def glass__corner(s):
 
 @model
 def glass__pane(s):
-    """One pane, seen from both sides; what shines through is up to the shader."""
+    """One pane with a light streak or two; how much shines through is up to the shader."""
     z = -.016
-    s.faces([[(-H, -H, z), (H, -H, z), (H, H, z), (-H, H, z)]], 'glass')
+    s.faces([[(-H, -H, z), (H, -H, z), (H, H, z), (-H, H, z)]], 'pane')
+    for x, w, a, b in ((-.05, .042, -.12, .13), (.022, .014, -.09, .1)):
+        s.faces([[(x + a * .5, a, z + .0012), (x + w + a * .5, a, z + .0012), (x + w + b * .5, b, z + .0012), (x + b * .5, b, z + .0012)]], 'glint')
+
+
+@model
+def glass__box(s):
+    """All six panes, for a cell that is not built yet and for its picture."""
+    for u, v, n in ways():
+        glass__pane(s.turn(n * H, u, v, n))
+    s.frame = None
 
 
 @model
@@ -445,3 +534,83 @@ def glass(s):
     for a, b, c in corners():
         glass__corner(s.turn((a + b + c) * H, a, b, c))
     s.frame = None
+
+
+# ---------------------------------------------------------------- others
+@model
+def float_(s):
+    """A foam block in two halves, strapped together, with a rope to hold on to and a valve."""
+    for y in (-.1235, .1235):
+        s.box((0, y, 0), (.49, .24, .49), 'foam', .05)
+        # Grooves run around each half.
+        s.box((0, y, 0), (.494, .05, .494), 'foam2', .02)
+    for x in (-.14, .14):
+        s.box((x, 0, 0), (.052, .502, .502), 'webbing', .055)
+        s.box((x, .02, .252), (.07, .052, .012), 'steel', .004)
+        s.box((x, .02, .2575), (.042, .024, .006), 'webbing', .002)
+    for k in (-1, 1):
+        pts = [Vector((k * .249, .06 - .05 * math.sin(i / 6 * PI), -.2 + i * .4 / 6)) for i in range(7)]
+        for a, b in zip(pts, pts[1:]):
+            s.rod(a, b, .011, 'rope', 6)
+        for z in (-.2, .2):
+            s.torus((k * .248, .06, z), .02, .006, 'steel', 'x', 10, 5)
+    s.cyl((0, .248, -.12), .03, .014, 'dark', 'y', 12, .004)
+    s.cyl((0, .256, -.12), .014, .014, 'steel', 'y', 8, .003)
+
+
+@model
+def ice(s):
+    """What shows inside a block of ice: white cracks, a cloud in the middle and strings of bubbles."""
+    rnd = random.Random(5)
+    s.rock((.02, -.03, 0), .1, 'icecloud', 2, .8, 1, .12)
+    for _ in range(9):
+        a, h = rnd.uniform(0, TAU), rnd.uniform(-.7, .7)
+        d = Vector((math.cos(a) * math.sqrt(1 - h * h), h, math.sin(a) * math.sqrt(1 - h * h)))
+        side = d.cross(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)))).normalized()
+        p, q = d * rnd.uniform(.04, .1), d * rnd.uniform(.17, .235)
+        w = rnd.uniform(.02, .05)
+        mid = (p + q) / 2 + side * rnd.uniform(-.02, .02)
+        pts = [tuple(p), tuple(mid + side * w), tuple(q), tuple(mid - side * w * .4)]
+        s.faces([pts], 'icecloud')
+        s.faces([pts[::-1]], 'icecloud')
+    for _ in range(16):
+        s.ball((rnd.uniform(-.19, .19), rnd.uniform(-.2, .2), rnd.uniform(-.19, .19)), rnd.uniform(.004, .011), 'icecloud', seg=5)
+
+
+@model
+def ice__shell(s):
+    """The clear block around it, its edges melted round, with chips knocked out of it."""
+    s.box((0, 0, 0), (.496, .496, .496), 'icepane', .035)
+    for x, y, z, r in ((.2, .235, .05, .4), (-.235, -.1, .19, 1.2), (.05, .06, .24, 2.2)):
+        s.rock((x, y, z), .035, 'iceedge', r, .5, 1, .1)
+
+
+@model
+def pad(s):
+    """A sprung cushion: a steel tray, coils in the corners, a quilted top with a welt and buttons."""
+    s.box((0, -.2, 0), (.5, .1, .5), 'dark', .02)
+    s.box((0, -.145, 0), (.44, .02, .44), 'iron2', .006)
+    for x in (-1, 1):
+        for z in (-1, 1):
+            s.cyl((x * .15, -.13, z * .15), .062, .014, 'iron', 'y', 14, .004)
+            pts = [Vector((x * .15 + math.cos(t * 1.1) * .046, -.125 + t * .0098, z * .15 + math.sin(t * 1.1) * .046)) for t in range(23)]
+            for a, b in zip(pts, pts[1:]):
+                s.rod(a, b, .009, 'steel', 5)
+    for k, (u, v, n) in enumerate(ways()):
+        if k < 4:
+            s.turn(n * H + v * -.2, u, v, n)
+            for x in (-.19, .19):
+                s.stud((x, 0, 0), .013, .006, 'steel', 6, .3)
+    s.frame = None
+    s.box((0, .112, 0), (.49, .024, .49), 'iron2', .008)
+    s.box((0, .178, 0), (.492, .118, .492), 'pink', .05)
+    for y in (.128, .226):
+        for a, b in (((-.215, .243), (.215, .243)), ((-.215, -.243), (.215, -.243)), ((.243, -.215), (.243, .215)), ((-.243, -.215), (-.243, .215))):
+            k = 1 if y < .2 else .93
+            s.rod((a[0] * k, y, a[1] * k), (b[0] * k, y, b[1] * k), .008, 'white', 5)
+    # A quilted star of seams around the button in the middle.
+    s.torus((0, .234, 0), .15, .009, 'white', 'y', 28, 5)
+    for i in range(4):
+        a = i / 4 * TAU + PI / 4
+        s.rod((math.cos(a) * .15, .236, math.sin(a) * .15), (math.cos(a) * .27, .232, math.sin(a) * .27), .007, 'white', 5)
+    s.cyl((0, .236, 0), .034, .016, 'white', 'y', 14, .006)
