@@ -13,6 +13,7 @@ import { arrive, dropRope, hangs, pullOff, TAUT } from './rope';
 import { GROUPS, type Controls } from './machine';
 import { sidestep } from './sidestep';
 import { onTug } from './tug';
+import { groping } from './pots';
 import type { World } from './world';
 
 export interface PlayerInput {
@@ -82,6 +83,8 @@ export interface Player {
   flown?: { x: number; z: number; at: number; by: string };
   /** Soap or glue on the feet, seconds left. */
   coat?: { k: Coat; s: number };
+  /** White or black from head to foot, seconds left. */
+  dust?: { k: 'flour' | 'soot'; s: number };
   emote: number;
   emoteAt: number;
   /** Food at work, seconds left of each effect. */
@@ -164,7 +167,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (stepDive(w, p, dt)) return;
   const at = b.translation();
   const v = b.linvel();
-  const inp = p.input;
+  const blind = groping(w, p);
+  const inp = blind ?? p.input;
   p.jumpLock = Math.max(0, p.jumpLock - dt);
   const curl = wantsRoll(p, inp, p.coat?.k === 'glue');
   if (curl && !p.roll) p.curlAt = w.time;
@@ -322,6 +326,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   b.setLinvel(nv, true);
   if (rolling && Math.hypot(nv.x, nv.z) > 1) p.face = Math.atan2(nv.x, nv.z);
   else if (p.haul) p.glide = false;
+  else if (blind) p.face = inp.yaw;
   else if (drive > 0.1 && (ground || p.swim || !p.rope)) {
     const a = Math.atan2(dir.x, dir.z);
     let d = a - p.face;

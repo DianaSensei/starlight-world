@@ -1,11 +1,10 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { freeHold } from './bed';
 import { greet, present, type Bond } from './bonds';
-import type { Blueprint } from './blueprint';
 import { cargoDef, weightOf } from './cargo';
 import { putAt, throwDir, throwSpeed } from './carry';
 import type { Construct, Part } from './construct';
-import { smear, stepCoats, type Coat } from './coat';
+import { smear, stepCoats } from './coat';
 import { briefsFor, finishBrief, newTrek, RULES, stepBriefs, type Brief, type Today, type Trek } from './daily';
 import { stepReef } from './dive';
 import { stepFlames } from './flames';
@@ -15,9 +14,7 @@ import { takeHold } from './haul';
 import { mix } from './lab';
 import { lay, layRow, place, stamp, undo } from './building';
 import { checkOrders } from './goals';
-import type { Cell } from './row';
-import type { Dir } from './grid';
-import { bagText, has, lack, MATS, priceOf, put, type Bag, type MatId } from './materials';
+import { bagText, has, lack, MATS, priceOf, put, type Bag } from './materials';
 import { add, dist, makeRng, scale, v3, type Vec } from './math';
 import { MAX_LEVEL, randomOrder, STORY, type OrderDef } from './orders';
 import { PAINTS, partDef, PARTS, type PartKind } from './parts';
@@ -26,7 +23,7 @@ import { lift, putDown, record, treat } from './friends';
 import type { Player } from './players';
 import { skip, stepElements, untilHour } from './elements';
 import { hourAt, sunlight } from './terrain';
-import { untilSeason, type SkyWish, type WeatherKind } from './weather';
+import { untilSeason, type SkyWish } from './weather';
 import { BUILDINGS, DEPOTS } from './town';
 import { wear } from './hats';
 import { stepAfloat } from './afloat';
@@ -36,16 +33,18 @@ import { CRAGS, cragAt, cragR } from './crags';
 import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
-import { dropRope, type End } from './rope';
+import { dropRope } from './rope';
 import { fixLength, foldRopes, grabRope, passRope, reel, stepRoping, tie, untie } from './roping';
 import { stepSights } from './sights';
 import { beat } from './drum';
-import { photo, type Snap } from './snaps';
+import { photo } from './snaps';
 import { looseNote } from './strain';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepBells, tollBy } from './tolls';
 import { stepStar, type Star } from './star';
 import { heave, stepTug, takeTug } from './tug';
+import { callOut, clothOf, layPots, NO_HANDS, rattle, stepDust, stepPots, takeCloth, whack } from './pots';
+import type { Command } from './command';
 import { hearken, type Answer, type Feast } from './dragon';
 import { layWreck, lifted, stepWreck, type Chest, type ChestSave } from './wreck';
 import { ping, stepMates, visit } from './mates';
@@ -53,83 +52,6 @@ import { loadGame, saveGame, type SaveData } from './save';
 import { findOf } from './journal';
 import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
 import { DT, World } from './world';
-
-export type Command =
-  /** `both` puts the same on the other side of a vehicle too. */
-  | { c: 'place'; kind: PartKind; con: number; x: number; y: number; z: number; dir: Dir; yaw: number; paint: number; on?: number; both?: boolean }
-  /** Many of one kind, from the cell of `place` to the far corner `to`. */
-  | { c: 'row'; kind: PartKind; con: number; x: number; y: number; z: number; dir: Dir; yaw: number; paint: number; on?: number; both?: boolean; to: Cell }
-  | { c: 'remove'; con: number; part: number }
-  | { c: 'undo' }
-  | { c: 'wire'; con: number; a: number; b: number }
-  | { c: 'live'; con: number; on: boolean }
-  | { c: 'cfg'; con: number; part: number; v: number }
-  | { c: 'paint'; con: number; part: number; paint: number }
-  | { c: 'smear'; con: number; part: number; mat: Coat | 'water' }
-  | { c: 'use'; con: number; part: number }
-  | { c: 'pack'; con: number; part: number; mat: 'heatpack' | 'coldpack' }
-  | { c: 'grab'; item: number }
-  /** Sets goods down on a spot within reach, or simply lets go of them. With `yaw` they go over a rim and stand square with that direction. */
-  | { c: 'drop'; at?: Vec; yaw?: number }
-  | { c: 'throw' }
-  | { c: 'lift'; who: number }
-  | { c: 'treat'; who: number; mat: MatId }
-  | { c: 'feed'; item: number; mat: MatId }
-  /** Hands on something heavy, to carry it with others: goods, or a block of a machine. */
-  | { c: 'haul'; item?: number; con?: number; part?: number }
-  /** Starts a rope at a place, or ties the end in hand there. */
-  | { c: 'tie'; to: End }
-  /** Takes hold of a rope, `s` metres along it; `drop` lets go. */
-  | { c: 'rope'; id: number; s: number }
-  /** Stops paying out the rope in hand, to drag what hangs on it. */
-  | { c: 'taut' }
-  /** Throws the loose end in hand to a friend. */
-  | { c: 'pass'; who: number }
-  | { c: 'reel'; id: number; by: number }
-  | { c: 'untie'; id: number; end?: 'a' | 'b' }
-  /** Shows everybody a spot; `what` names what is there. */
-  | { c: 'ping'; at: Vec; what?: string }
-  /** Goes to a friend at once. */
-  | { c: 'visit'; who: number }
-  | { c: 'stand' }
-  | { c: 'mine'; node: number }
-  | { c: 'scoop' }
-  /** Presses a ball out of the snow underfoot. */
-  | { c: 'snow' }
-  | { c: 'buy'; mat: MatId; n: number }
-  /** Several materials at once: what a plan or a row still needs. */
-  | { c: 'shop'; goods: Bag }
-  | { c: 'sell'; mat: MatId; n: number }
-  | { c: 'stock'; con: number; part: number; mat: MatId; n: number }
-  | { c: 'crate'; mat: MatId }
-  | { c: 'unpack'; item: number }
-  | { c: 'mix'; con: number; part: number; mix: Bag; heat: string }
-  | { c: 'eat'; mat: MatId }
-  | { c: 'accept'; id: string }
-  | { c: 'abandon'; id: string }
-  | { c: 'resend'; id: string }
-  | { c: 'stamp'; plan: Blueprint; x: number; y: number; z: number; yaw: number }
-  | { c: 'scrap'; con: number }
-  | { c: 'sleep'; to: 'day' | 'night' | 'season' }
-  /** Sandbox: any season and weather; what is left out follows the calendar. */
-  | { c: 'sky'; season?: number; kind?: WeatherKind }
-  | { c: 'emote'; e: number }
-  /** A picture was taken, and this is worth seeing in it. */
-  | { c: 'photo'; of: Snap[] }
-  /** Strikes the drum; `t` is the world time at which the player heard it, `ear` the friend it heard at the same moment. */
-  | { c: 'beat'; rim: boolean; t: number; ear?: number }
-  /** Takes hold of the rope of the tug of war, or lets go of it; one heave, at the world time `t` on the player's screen. */
-  | { c: 'tug' }
-  | { c: 'heave'; t: number }
-  | { c: 'hat'; hat: string }
-  | { c: 'sandbox'; on: boolean }
-  /** Shared towns: who may change what. `who` is a number in the deeds. */
-  | { c: 'law'; own: boolean }
-  | { c: 'pal'; who: number; on: boolean }
-  /** The first words with somebody of the town, by their number, and something for them. */
-  | { c: 'greet'; who: number }
-  | { c: 'present'; who: number; mat: MatId }
-  | { c: 'unstick' };
 
 export interface ActiveOrder {
   def: OrderDef;
@@ -173,7 +95,7 @@ export interface TownState {
   gem?: boolean;
   /** A bell that the dragon answers. */
   answer?: Answer;
-  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Clay pots broken blindfold, and the quickest one, s. */ pots?: number; potIn?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -257,6 +179,7 @@ export class Game {
     for (const b of BUILDINGS) if (b.half) this.world.addStatic(v3(b.x, b.y + b.half[1], b.z), v3(b.half[0], b.half[1], b.half[2]), b.yaw, b.round);
     for (const c of CRAGS) this.world.addStone(cragAt(c), cragR(c));
     layWreck(this.world);
+    layPots(this.world);
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
     this.world.onToss = (p, by, m) => record(this, p, by, m);
     this.world.onLoose = (who, fell) => who.forEach((id) => this.note(id, fell ? 'bad' : 'info', looseNote(fell)));
@@ -337,6 +260,7 @@ export class Game {
     const part = m && 'part' in cmd && cmd.part !== undefined ? m.byId.get(cmd.part) : undefined;
     const no = con && guarded(this, pl, cmd.c, con.owner);
     if (no) return no;
+    if (NO_HANDS.has(cmd.c) && clothOf(w.pots, pl.id)) return 'Đang cầm gậy, không còn tay nào.';
     switch (cmd.c) {
       case 'place':
         return lay(this, pl, cmd, con, place);
@@ -572,6 +496,14 @@ export class Game {
         return takeTug(this, pl);
       case 'heave':
         return heave(this, pl, cmd.t);
+      case 'cloth':
+        return takeCloth(this, pl);
+      case 'whack':
+        return whack(this, pl, cmd.yaw);
+      case 'call':
+        return callOut(this, pl, cmd.w);
+      case 'rattle':
+        return rattle(this, pl, cmd.i);
       case 'emote':
         pl.emote = cmd.e & 7;
         pl.emoteAt = w.time;
@@ -743,6 +675,7 @@ export class Game {
       hearken(this);
     }
     if (this.world.tick % 3 === 2) stepCritters(this);
+    if (this.world.tick % 3 === 0) stepPots(this);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
     if (this.world.tick % 6 === 1) stepBriefs(this);
     if (this.world.tick % 2 === 0) stepRaces(this);
@@ -750,6 +683,7 @@ export class Game {
     if (this.world.tick % 6 === 3) stepStar(this);
     if (this.world.tick % 6 === 5) stepRoping(this, DT * 6);
     if (this.world.tick % 30 === 7) stepCoats(this);
+    if (this.world.tick % 30 === 9) stepDust(this.world, 0.5);
     if (this.world.tick % 30 === 13) stepElements(this, 0.5);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
     if (this.world.tick % 30 === 23) stepMates(this, 0.5);

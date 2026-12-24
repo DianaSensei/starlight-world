@@ -1,4 +1,4 @@
-import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type Quat, type Run, type TownState, tugAt, type TugState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type PotsState, type Quat, type Run, type TownState, tugAt, type TugState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
 import type { GaugeRow, RopeRow, ServerMsg } from './protocol';
 
 interface Sample {
@@ -130,6 +130,8 @@ export interface PlayerView {
   flies: boolean;
   /** Its paper lantern: 0 none, 1 out, 2 about to go out, 3 burns well. */
   lamp: number;
+  /** White or black from head to foot, out of a clay pot. */
+  dust?: 'flour' | 'soot';
   /** Its legs move it, and not only the floor it stands on. */
   strides: boolean;
   /** Pulls the rope in its hands in. */
@@ -159,6 +161,8 @@ export class Mirror {
   /** The tug of war as told, and how the rope and everybody on it look just now. */
   tug: TugState | null = null;
   pull: ReturnType<typeof tugAt> | null = null;
+  /** The clay pots on the festival ground, and who wears a cloth over the eyes. */
+  pots: PotsState | null = null;
   private cloth = new Track();
   private clothV = 0;
   /** The player's own body, as last reported. */
@@ -277,6 +281,7 @@ export class Mirror {
           v.strides = (p[6] & 32768) > 0;
           v.flies = (p[6] & 65536) > 0;
           v.lamp = (p[6] >> 17) & 3;
+          v.dust = p[6] & 524288 ? 'flour' : p[6] & 1048576 ? 'soot' : undefined;
           v.carry = p[7];
           v.emote = p[8];
           v.emoteAt = p[9];
@@ -305,6 +310,9 @@ export class Mirror {
       case 'tug':
         if (!this.tug) this.cloth = new Track();
         this.tug = m.tug;
+        return;
+      case 'pots':
+        this.pots = m.pots;
         return;
       case 'me':
         this.me = { fx: m.fx, feel: m.feel, air: m.air, lung: m.lung, at: this.time };
