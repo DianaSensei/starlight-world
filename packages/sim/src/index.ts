@@ -57,6 +57,7 @@ export * from './fair';
 export * from './sap';
 export * from './tug';
 export * from './dragon';
+export * from './lava';
 export * from './march';
 export * from './bonds';
 export * from './orders';
