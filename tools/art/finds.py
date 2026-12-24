@@ -3,6 +3,7 @@ import math
 
 from mathutils import Euler, Matrix, Vector
 
+import bells
 import critters
 import elder as old
 import hats
@@ -14,7 +15,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **wreck.WRECK}
+ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -478,6 +479,69 @@ def jellies2(s):
 def koi(s):
     frame_of(s, 1.5, 1.0, 'sea')
     put(s, 'r_koi', (0, 0, .12), 1.1, (0, 1.25, .1))
+
+
+def hung(s, at, k=1, swing=0, small=1, rot=(0, 0, 0)):
+    """A bell in its cot, swung out by `swing`; `small` is the size of the body for its note."""
+    def draw(t):
+        put(t, 'bell')
+        put(t, 'bell.cup', (0, .19, 0), small, (swing, 0, 0))
+        put(t, 'bell.tongue', (0, .19, 0), small, (swing * .4, 0, 0))
+    put(s, draw, at, k, rot)
+
+
+def gust(s, x, y, l, z=0, surf='y_bubble'):
+    """A breath of wind that curls up at its end."""
+    s.limb([(x, y, z), (x + l * .5, y + .02, z), (x + l * .85, y + .03, z), (x + l, y + .1, z), (x + l * .9, y + .16, z), (x + l * .8, y + .11, z)], .018, .01, surf, 7, 5, 0)
+
+
+@find
+def alarm(s):
+    """The wind rings it before the storm is there."""
+    hung(s, (.12, -.12, 0), 1.75, -.55, rot=(0, 1.1, 0))
+    for x, y, l in ((-.78, .34, .5), (-.86, .08, .42), (-.74, -.2, .46)):
+        gust(s, x, y, l, .3)
+
+
+@find
+def chord(s):
+    """Three sizes, 4 to 5 to 6: a chord."""
+    for x, k in ((-.46, 1), (.02, .8), (.4, .66)):
+        put(s, 'bell.cup', (x, -.3 + .385 * k * 1.35, 0), k * 1.35, (0, .3, 0))
+    for x, y in ((-.42, .5), (.06, .42), (.44, .32)):
+        s.ball((x, y, .1), .06, 'y_sun', (1.2, .85, .8), 14, (0, 0, .4))
+        s.rod((x + .058, y + .01, .1), (x + .058, y + .26, .1), .014, 'y_sun')
+        s.limb([(x + .058, y + .26, .1), (x + .12, y + .2, .1), (x + .13, y + .12, .1)], .016, .006, 'y_sun', 6, 3, 0)
+
+
+@find
+def belfry(s):
+    """A bean pulls the rope of a bell over its head."""
+    hung(s, (.2, .36, 0), 1.15, .5, rot=(0, .9, 0))
+    bean(s, (-.24, -.34, .1), 'sky', .85, (0, .7, .08), arms=((.18, .36, .22), (.2, .22, .26)))
+    line(s, [(.02, .36, .16), (-.02, -.02, .3), (-.03, -.42, .32)], .02)
+
+
+@find
+def bullseye(s):
+    """A snowball meets its bell."""
+    hung(s, (.22, -.08, 0), 1.6, -.4, rot=(0, 1.0, 0))
+    s.ball((-.3, .02, .32), .15, 'snow', (1, .96, 1), 22)
+    for x, y, r in ((-.06, .2, .045), (-.04, -.1, .035), (-.12, .32, .03), (-.02, .06, .05)):
+        s.ball((x, y, .36), r, 'snow', seg=10)
+    for d in (-.1, .0, .1):
+        s.rod((-.86, .02 + d * 1.3, .32), (-.54 + abs(d), .02 + d, .32), .014, 'y_bubble', 6)
+
+
+@find
+def pavlov(s):
+    """It rings, and a pig thinks of dinner."""
+    hung(s, (-.42, .3, -.1), 1.05, .45, .8, rot=(0, .5, 0))
+    put(s, 'c_pig', (.16, -.22, .1), 1.75, (0, -.35, 0))
+    for x, y, r in ((.02, -.4, .035), (.0, -.52, .028)):
+        s.ball((x, y, .62), r, 'y_sky', (1, 1.4, 1), 10)
+    s.cyl((-.42, -.5, .34), .17, .09, 'wood', 'y', 18, .012, .14)
+    s.ball((-.42, -.45, .34), .13, 'yellow', (1, .4, 1), 14)
 
 
 FRONT = (0, math.pi / 2, 0)
