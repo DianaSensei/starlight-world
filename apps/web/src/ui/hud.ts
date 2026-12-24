@@ -394,11 +394,12 @@ export class Hud {
       this.waiting.push(el('div.find', pic ? icon(pic) : null, el('b', n.text), el('p', n.more ?? '')));
       return;
     }
-    const line = el(`div.toast.${n.kind}`, n.text, n.kind === 'good' && n.more ? el('span', n.more) : null);
+    const line = el(`div.toast.${n.kind}`, n.text, n.more ? el('span', n.more) : null);
     if (last?.textContent === line.textContent) last?.remove();
     this.toasts.append(line);
     while (this.toasts.children.length > 2) this.toasts.firstElementChild?.remove();
-    setTimeout(() => line.remove(), 3600);
+    // More to read stays longer.
+    setTimeout(() => line.remove(), 3600 + 45 * (n.more?.length ?? 0));
   }
   /** One card at a time, and only when nothing else asks for attention. */
   private stepFinds(playing: boolean, dt: number): void {
