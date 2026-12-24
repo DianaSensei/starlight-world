@@ -589,6 +589,47 @@ def drums(s):
     drummer(s, (.82, -.32, .16), 'rose', .84, -math.pi / 2, -.06)
 
 
+def canes(s, pairs, y=-.62, long=1.05, gap=.27, step=.0):
+    """Pairs of bamboo poles that lie towards the eye, every pair with ends of its own colour."""
+    for x, tone in pairs:
+        for side in (-1, 1):
+            a, b = (x + side * gap, y, -long), (x + side * gap * (1 + step), y, long)
+            s.rod(a, b, .06, 'bamboo', 14)
+            for k in (.2, .5, .8):
+                s.torus(tuple(a[i] + (b[i] - a[i]) * k for i in range(3)), .06, .012, 'bamboo2', 'z', 14, 5)
+            s.rod((b[0], y, long - .26), (b[0], y, long + .01), .066, 'y_' + tone, 14)
+
+
+def note(s, x, y, z=.2, k=1):
+    s.ball((x, y, z), .075 * k, 'y_sun', (1.2, .85, .8), 14, (0, 0, .4))
+    s.rod((x + .07 * k, y + .01, z), (x + .07 * k, y + .32 * k, z), .018 * k, 'y_sun')
+    s.limb([(x + .07 * k, y + .32 * k, z), (x + .15 * k, y + .25 * k, z), (x + .16 * k, y + .15 * k, z)], .02 * k, .008 * k, 'y_sun', 6, 3, 0)
+
+
+@find
+def sap(s):
+    """A bean hops in between two poles."""
+    canes(s, [(0, 'rose')], gap=.36)
+    bean(s, (.04, -.04, .34), 'sun', 1.12, (0, .35, -.14), None, ((-.36, .3, .08), (.36, .34, .08)))
+
+
+@find
+def saps(s):
+    """Two of them, side by side, each in a pair of poles."""
+    canes(s, [(-.46, 'sea'), (.46, 'jade')], gap=.25)
+    bean(s, (-.42, -.08, .34), 'sky', .92, (0, .3, .1), None, ((-.34, .34, .06), (.34, .2, .08)))
+    bean(s, (.44, .04, .34), 'rose', .92, (0, -.3, -.1), None, ((-.34, .16, .08), (.34, .36, .06)))
+
+
+@find
+def song(s):
+    """Quick and high over shut poles: the whole song."""
+    canes(s, [(0, 'plum')], gap=.08)
+    bean(s, (0, .16, .3), 'jade', 1.0, (0, -.25, .16), 'h_flower', ((-.38, .36, .06), (.38, .3, .08)))
+    for x, y, k in ((-.78, .36, 1.1), (.68, .5, 1.25), (-.62, -.22, .85), (.86, .02, .9)):
+        note(s, x, y, .2, k)
+
+
 @find
 def cable(s):
     line(s, [(-.95, .72, 0), (.95, .42, 0)], .034)

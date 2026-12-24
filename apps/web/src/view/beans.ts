@@ -36,6 +36,8 @@ export interface BeanPose {
   hang?: Vec;
   /** Holds a rope, with its hands raised this far, m, and pulls it in hand over hand. */
   cord?: { up: number; pull: boolean };
+  /** Holds two poles right ahead, this far from the middle and this much raised, m. */
+  clap?: { apart: number; up: number };
   /** Drums on something right ahead: how far the left and the right stick are off it, 0..1. */
   sticks?: readonly [number, number];
 }
@@ -158,6 +160,10 @@ export function drawBean(b: Batches, p: BeanPose): void {
       hz = 0.36 - 0.14 * up;
       // The head comes down on the middle of the skin.
       b.get('b_stick').add(local(hx, hy, hz, q), qMul(q, qMul(qAxis(X, 1.05 - 1.15 * up), qAxis(Z, side * (0.42 - 0.3 * up)))), s);
+    } else if (p.clap) {
+      hx = (side * p.clap.apart) / s;
+      hy = (0.24 + p.clap.up - (c.y - p.at.y) - 0.44 * s) / s;
+      hz = 0.42 / s;
     } else if (kite > 0.2 && !p.carry) {
       hx = side * 0.2;
       hy = 0.54;
