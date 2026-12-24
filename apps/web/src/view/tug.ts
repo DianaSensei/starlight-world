@@ -1,9 +1,10 @@
 import type { Mirror } from '@starlight/net';
-import { FAIR, fairAt, fairOf, fairOn, qAxis, qMul, qYaw, SIDE, smoothstep, tugSpot, TUG_B, v3, type Vec } from '@starlight/sim';
+import { FAIR, fairAt, fairOf, fairOn, LINE, lineAt, qAxis, qMul, qYaw, SIDE, smoothstep, tugSpot, TUG_B, v3, wind, type Vec } from '@starlight/sim';
 import { aim } from './aim';
 import type { Batches } from './batches';
 import { drawBean, room, type BeanPose } from './beans';
 import type { Fx } from './fx';
+import { rod } from './town';
 
 /** In the hands it is this high, and this low in the middle when nobody pulls, m. */
 const HELD = 0.62;
@@ -14,9 +15,14 @@ const THICK = 1.5;
 const PIECE = 0.3;
 const TAIL = 1.7;
 const X = v3(1, 0, 0);
+const Z = v3(0, 0, 1);
 /** Looking along the ground, and towards the market. */
 const ALONG = Math.atan2(-0.8, 0.6);
 const FACES = Math.atan2(0.6, 0.8);
+/** The marks: small flags at both ends of a line across the rope, so far from it and so high, m. After a match they go back this fast, m/s. */
+const ASIDE = 1.15;
+const FLAG = 0.74;
+const BACK = 1.1;
 /** On its face this long after the rope went slack, s, and up again. */
 const down = (s: number): number => smoothstep(0, 0.34, s) * (1 - smoothstep(LIES, LIES + 0.5, s));
 const HATS = ['h_band', 'h_cone', 'h_flower', 'h_band', 'h_leaf', 'h_cap', 'h_band', 'h_cone'] as const;
@@ -73,6 +79,8 @@ export class TugView {
   /** Where the cloth is, and how far the rope is up from the ground, 0..1. */
   private x = 0;
   private lift = 0;
+  /** How far from the middle the marks stand, m. */
+  private line = LINE;
   /** Who had each place until it was decided. */
   private who: number[] = [];
   private readonly folk: Folk[] = Array.from({ length: SIDE * 2 }, () => ({ x: 0, z: 0, yaw: 0, out: 0, step: 0 }));
@@ -91,6 +99,7 @@ export class TugView {
     this.was = pull?.x ?? 0;
     const places = pull?.places ?? Array.from({ length: SIDE * 2 }, (_, i) => ({ ...tugSpot(i, this.x), who: 0, lean: 0, heave: 0, breath: 1, slips: false }));
     this.rope(b, { x: this.x, tight: pull?.tight ?? 0, places }, time);
+    this.marks(b, m, time, dt);
     const party = !!fairOf(m.shown, m.town?.wish)?.on;
     places.forEach((p, i) => {
       if (p.slips && since < 0 && Math.random() < dt * 26) {
@@ -168,6 +177,21 @@ export class TugView {
     fx.confetti(v3(e.at.x, e.at.y + 0.9, e.at.z), 46);
     const p = tugSpot(e.side ? 1 : 5, this.x);
     fx.puff(v3(p.x, FAIR.h + 0.1, p.z), 22, 2.4, 0, 0.13, 0.9);
+  }
+
+  /** The flags hop along when the marks close in. */
+  private marks(b: Batches, m: Mirror, time: number, dt: number): void {
+    const to = m.tug ? lineAt(m.tug, m.shown) : LINE;
+    const goes = !m.tug?.won && Math.abs(to - this.line) > 1e-5;
+    this.line = to < this.line ? to : Math.min(to, this.line + BACK * dt);
+    for (const s of [-1, 1]) for (const side of [-1, 1]) {
+      const p = fairAt(s * this.line, TUG_B + side * ASIDE);
+      const hop = goes ? 0.07 * Math.abs(Math.sin(time * 7 + s + side)) : 0;
+      const w = wind(p.x, FAIR.h + 1, p.z, m.shown, m.sky);
+      const yaw = Math.atan2(-w.z, w.x) + 0.28 * Math.sin(time * 5.2 + s * 2 + side) + 0.12 * Math.sin(time * 9.1 + side);
+      rod(b, v3(p.x, FAIR.h - 0.05 + hop, p.z), v3(p.x, FAIR.h + FLAG + hop, p.z), 0.014, 0, 0);
+      b.get('t_pennant').add(v3(p.x, FAIR.h + FLAG - 0.27 + hop, p.z), qMul(qYaw(yaw), qAxis(Z, Math.PI / 2)), 1.05, 1.05, 1.05, 3);
+    }
   }
 
   private rope(b: Batches, t: Tug, time: number): void {

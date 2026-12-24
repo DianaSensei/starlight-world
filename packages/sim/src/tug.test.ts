@@ -4,7 +4,7 @@ import { Game } from './game';
 import { makeRng, v3 } from './math';
 import type { Player } from './players';
 import { DAY_SECONDS, fairOn, START_HOUR } from './terrain';
-import { breath, heave, LINE, placeOf, stepTug, takeTug, TUG_B, tugAt, tugSpot } from './tug';
+import { breath, heave, LINE, lineAt, placeOf, stepTug, takeTug, TUG_B, tugAt, tugSpot } from './tug';
 import { DT } from './world';
 
 beforeAll(() => RAPIER.init());
@@ -141,6 +141,20 @@ describe('tug of war', () => {
     // The last of the five teams is a hard one.
     expect(wins(g, 'beat', 4)).toBeLessThan(0.6);
   }, 30000);
+
+  it('comes to an end by itself: after a while the marks close in on the cloth', () => {
+    const { g } = match([4]);
+    quiet(g);
+    const t = g.world.tug!;
+    // A little ahead is not enough at first.
+    t.x = 0.8;
+    run(g, 17);
+    expect(t.won).toBeUndefined();
+    expect(lineAt(t, t.from + 19)).toBe(LINE);
+    run(g, 30);
+    expect(t.won?.side).toBe(1);
+    expect(t.won!.t - t.from).toBeLessThan(50);
+  });
 
   it('is a slide on ice: the same heave takes the others further there', () => {
     const slide = (season: number): number => {

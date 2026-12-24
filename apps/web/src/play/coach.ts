@@ -2,12 +2,15 @@ import type { Mirror } from '@starlight/net';
 import { CANAL, isMachine, kitOf, MATS, partDef, sells, v3, type MatId, type PartKind, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
+import { BUILD_REACH } from './hands';
 
 /** Words, and keys in brackets of their own. */
 type Line = (string | [string])[];
 
 /** The old bridge stood in the middle of the path, m. */
 const PATH = 40;
+/** So high over a block its sign leaves it free to aim at, m. */
+const HIGH = 1.1;
 /** What stands at the canal: a foot on this bank and on the other one, the front of the deck that starts here, and whether it has come across. */
 interface Crossing {
   near?: Vec;
@@ -37,8 +40,9 @@ function crossing(m: Mirror): Crossing {
 
 /** Short help for the first minutes, chosen by what the player has done so far. */
 export class Coach {
-  /** Places it points at. */
+  /** Places it points at, and the order whose goods can wait, so that nothing leads away from what is to be done first. */
   signs: Tag[] = [];
+  later = '';
   /** Metres walked. */
   moved = 0;
   /** Has been under an open lantern, over the canal while the bridge was asked for, at the wheel, and had a rope in its hands. */
@@ -56,6 +60,7 @@ export class Coach {
   say(m: Mirror, bar: readonly (PartKind | null)[], time: number): Line | null {
     const t = m.town;
     this.signs = [];
+    this.later = '';
     if (!t) return null;
     const { touch } = this.keys;
     const once = (id: string, s: number): boolean => time - (this.since.get(id) ?? this.since.set(id, time).get(id)!) < s;
@@ -79,23 +84,31 @@ export class Coach {
         this.canal = crossing(m);
       }
       const { near, far, tip, over } = this.canal;
+      if (!this.bridged && !over) this.later = 'bridge';
       const drag = touch ? 'giữ nút Đặt rồi kéo' : 'giữ chuột trái rồi kéo';
       const sign = (text: string, x: number, y: number, z: number): void => void (this.signs = [{ cls: 'goal', text, p: v3(x, y, z), edge: true }]);
+      /** Too far off, a click would put the stone wherever the arm ends. */
+      const reaches = (x: number, z: number): boolean => !me || Math.hypot(x - me.track.p.x, z - me.track.p.z) < BUILD_REACH - 0.4;
       // Whoever swims over and starts there, or builds without a foot at all, needs no more words than the last ones.
       if (!this.bridged && !over && (!tip || tip.x < CANAL.x0 + 1.3)) {
         if (!near) {
           sign('Đặt móng ở đây', CANAL.x0 - 0.3, 3.5, PATH);
+          if (!reaches(CANAL.x0, PATH)) return ['Kênh mất cầu rồi. Đi tới mép nước, chỗ có nhãn vàng.'];
           return ['Bấm ', ['1'], ' cầm móng đá, nhìn xuống mép kênh chỗ có nhãn vàng rồi ', ...(touch ? ['chạm Đặt.'] : ['bấm chuột trái.'])];
         }
         if (!far) {
+          if (!reaches(CANAL.x1 + 0.3, near.z)) {
+            sign('Đứng sát mép kênh', CANAL.x0 - 0.8, 3.9, near.z);
+            return ['Lại sát mép kênh đã, từ đây với chưa tới bờ bên kia.'];
+          }
           sign('Móng bờ bên kia', CANAL.x1 + 0.3, 3.5, near.z);
           return ['Đặt thêm một móng ở mép bên kia, chỗ có nhãn vàng. Hai đầu có móng thì cầu mới vững.'];
         }
-        sign('Kéo gỗ từ đây', near.x, near.y + 0.55, near.z);
+        sign('Kéo gỗ từ đây', near.x, near.y + HIGH, near.z);
         return ['Bấm ', ['2'], ` cầm khối gỗ, ngắm cạnh móng, ${drag} sang bờ bên kia. Kéo chéo thì cầu rộng ra.`];
       }
       if (!this.bridged && !over && tip) {
-        sign('Kéo tiếp từ đây', tip.x, tip.y + 0.55, tip.z);
+        sign('Kéo tiếp từ đây', tip.x, tip.y + HIGH, tip.z);
         return ['Sàn chưa tới bờ. Ngắm đầu sàn, ', `${drag} cho chạm bờ bên kia.`];
       }
       return this.bridged ? null : ['Cầu yếu thì cầm móng, ngắm vào giữa sàn để chống từ dưới lên.', ...(touch ? [] : [' ', ['Z'], ' hoàn tác, ', ['T'], ' soi mối nối.'] as Line)];
