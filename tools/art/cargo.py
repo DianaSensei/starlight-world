@@ -120,7 +120,7 @@ def c_pack(s):
         s.limb([tuple(ring(a, wide(v) + .006, -.2 + v * .27)) for v in (0, .5, 1)], .009, .009, 'bamboo', 5, 1, 0)
     # The cloth: its corners hang down over the rim, its folds run together under the knot.
     rnd = random.Random(5)
-    n = 32
+    n = 16 if s.speck else 32
     rows = []
     for w, y, fold, sag in ((.214, .05, .004, .03), (.216, .066, .003, .02), (.207, .1, .003, .004), (.168, .134, .004, 0), (.1, .152, .006, 0), (.04, .158, .006, 0), (.018, .172, .003, 0)):
         row = []
@@ -291,7 +291,7 @@ def c_eggs(s):
     s.lathe((0, 0, 0), [(0, -.2), (.15, -.2), (.153, -.192), (.144, -.186), (.171, -.1), (.186, -.03)], 'weave2', 20)
     # Rope is wound round the rim.
     s.torus((0, -.022, 0), .195, .0125, 'bamboo2', 'y', 26, 6)
-    for a in around(13, .1):
+    for a in () if s.speck else around(13, .1):
         s.torus((math.cos(a) * .195, -.022, math.sin(a) * .195), .0145, .004, 'rope', 'z', 7, 4, 1, (0, -a, 0))
     s.lathe((0, 0, 0), [(.186, -.04), (.13, -.034), (0, -.03)], 'straw2', 20, .03)
     rnd = random.Random(9)

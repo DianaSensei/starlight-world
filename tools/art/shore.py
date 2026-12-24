@@ -25,6 +25,11 @@ def weave(s, at, nu, nv, look, surfs=('cane', 'rope'), lift=.007, back=None):
             p = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]
             mid = (p[0] + p[2]) / 2
             n = look(mid).normalized()
+            if s.speck * 2 > lift:
+                # From afar only its colours tell one strip from the next.
+                q = p if (p[1] - p[0]).cross(p[2] - p[0]).dot(n) > 0 else p[::-1]
+                s._cards([(q, surfs[(i * 7 + j * 3 + i * j) % len(surfs)])], lambda _, m=n: m)
+                continue
             across = (i + j) % 2
             a, b = ((p[0] + p[1]) / 2, (p[3] + p[2]) / 2) if across else ((p[0] + p[3]) / 2, (p[1] + p[2]) / 2)
             a, b = a + n * lift, b + n * lift

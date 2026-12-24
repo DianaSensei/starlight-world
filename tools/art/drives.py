@@ -23,12 +23,12 @@ def tyre(s, words):
     """A tyre with two rows of lugs that reach over its shoulders, and its name on the outer side."""
     half = [(.2, .092), (.215, .113), (.262, .122), (.322, .121), (.352, .102), (.365, .06)]
     prof = [(r, -y) for r, y in half] + [(.365, .06), (.352, .102), (.322, .121), (.274, .1225), (.268, .1275), (.256, .1275), (.25, .121), (.215, .113), (.2, .092)]
-    s.lathe((0, 0, 0), prof, 'm_tyre', 36)
+    s.lathe((0, 0, 0), s.plain(prof), 'm_tyre', 16 if s.speck else 36)
     n = 19
     for side in (1, -1):
         for a in around(n, 0 if side > 0 else TAU / n / 2):
             at = lambda r, y, w: (math.cos(a + .9 * y + w) * r, y * side, math.sin(a + .9 * y + w) * r)  # noqa: B023, E731
-            rows = [(.006, .386, .355, .062), (.074, .384, .355, .074), (.112, .368, .338, .078), (.1255, .338, .322, .07), (.118, .318, .318, .06)]
+            rows = [(.006, .386, .355, .062), (.074, .384, .355, .074), (.112, .368, .338, .078), (.1255, .338, .322, .07), (.118, .318, .318, .06)][::2 if s.speck else 1]
             polys = []
             for (y0, t0, b0, w0), (y1, t1, b1, w1) in zip(rows, rows[1:]):
                 polys += [[at(t0, y0, -w0), at(t0, y0, w0), at(t1, y1, w1), at(t1, y1, -w1)]]

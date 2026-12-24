@@ -90,7 +90,7 @@ def bolt(s, at, to='y', r=.017, surf='m_zinc', washer=True):
     t = math.sin(at[0] * 91 + at[1] * 57 + at[2] * 33) * 3
     with on(s, at, to):
         y = 0
-        if washer:
+        if washer and not s.speck:
             y = r * .3
             s.lathe((0, 0, 0), [(r * 1.6, 0), (r * 1.55, y), (r * .9, y)], surf, 10)
         s.lathe((0, 0, 0), [(r, y), (r, y + r * .72), (r * .78, y + r), (0, y + r)], surf, 6, 0, (0, t, 0))
@@ -215,6 +215,8 @@ def hose(s, pts, r=.016, surf='m_hose', ends='m_zinc', steps=6):
 def fins(s, at, to, r0, r1, h, n, surf='m_cast', seg=24, cap=True):
     """A drum with `n` cooling fins round it."""
     prof = [(0, 0)] if cap else []
+    if h / (n * 2 - 1) < s.speck * 2:
+        n = (n + 1) // 2
     k = h / (n * 2 - 1)
     for i in range(n):
         y = i * 2 * k
@@ -226,6 +228,8 @@ def fins(s, at, to, r0, r1, h, n, surf='m_cast', seg=24, cap=True):
 
 def coil(s, at, to, r, h, turns, surf='m_wire', seg=20):
     """Copper wire wound round a core, turn by turn."""
+    while h / turns < s.speck * 2 and turns > 3:
+        turns = (turns + 1) // 2
     k = h / turns
     prof = []
     for i in range(turns):
@@ -240,7 +244,11 @@ def gear(s, at, to, r, h, n, surf='m_zinc', deep=.18, hole=0):
     line = []
     for a in around(n):
         k = TAU / n
+        if d < s.speck:
+            line += [(math.cos(a) * (r - d / 2), math.sin(a) * (r - d / 2))]
+            continue
         line += [(math.cos(a + k * o) * q, math.sin(a + k * o) * q) for o, q in ((-.3, r - d), (-.16, r), (.16, r), (.3, r - d))]
+    line = s.plain(line, True)
     m = len(line)
     ring = lambda y: [(x, y, -z) for x, z in line]  # noqa: E731
     lo, hi = ring(0), ring(h)

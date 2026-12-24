@@ -267,6 +267,10 @@ def ring_of_bricks(s, y0, y1, r0, r1, n, start, rnd, skip=lambda a: False, gap=.
         am = (a0 + a1) / 2
         c = .006
         rl, rt = low + out, r1 + out
+        surf = rnd.choice(('m_brick', 'm_brick', 'm_brick2', 'm_brick3'))
+        if s.speck > c:
+            s.faces(outward([[p(a, rl, y0), p(b, rl, y0), p(b, rt, y1), p(a, rt, y1)] for a, b in ((a0, am), (am, a1))], (0, y0, 0)), surf)
+            continue
         # Its face is bent round the drum, and its edges are worn.
         turns = (a0, a0 + .02, am, a1 - .02, a1)
         face = [[p(a, r - (c if j in (0, 4) else 0), y) for j, a in enumerate(turns)] for r, y in ((rl, y0 + c), (rt, y1 - c))]
@@ -275,7 +279,7 @@ def ring_of_bricks(s, y0, y1, r0, r1, n, start, rnd, skip=lambda a: False, gap=.
         polys.append([p(a0 + .02, rl, y0 + c), p(am, rl, y0 + c), p(a1 - .02, rl, y0 + c), p(a1, low - deep, y0), p(a0, low - deep, y0)])
         for a, j in ((a0, 0), (a1, 4)):
             polys.append([face[0][j], face[1][j], p(a, r1 - deep, y1 - c), p(a, low - deep, y0 + c)])
-        s.faces(outward(polys, p(am, (low + r1) / 2 - deep, (y0 + y1) / 2)), rnd.choice(('m_brick', 'm_brick', 'm_brick2', 'm_brick3')))
+        s.faces(outward(polys, p(am, (low + r1) / 2 - deep, (y0 + y1) / 2)), surf)
 
 
 @model
@@ -476,9 +480,14 @@ def lamp(s):
         for i in range(n * 3):
             a = i / (n * 3) * TAU
             row.append((math.cos(a) * r * (1 if i % 3 == 0 else 1.045), y, math.sin(a) * r * (1 if i % 3 == 0 else 1.045)))
-        rows.append(row)
+        rows.append([q for i, q in enumerate(row) if i % 3 == 0] if s.speck else row)
     s.loft(rows, 'paper', (False, False))
     for a in around(n):
+        if s.speck:
+            c, d = math.cos(a), math.sin(a)
+            line = s.plain(prof)
+            s._cards([([Vector((c * (r + .006) - d * w, y, d * (r + .006) + c * w)) for r, y, w in ((*p, -.0035), (*p, .0035), (*q, .0035), (*q, -.0035))][::-1], 'm_rib') for p, q in zip(line, line[1:])], lambda _, m=Vector((c, 0, d)): m)
+            continue
         s.limb([(math.cos(a) * (r + .0035), y, math.sin(a) * (r + .0035)) for r, y in prof], .0032, .0032, 'm_rib', 3, 1, 0)
     for y, r in ((-.2, .083), (.2, .083)):
         s.torus((0, y, 0), r, .009, 'brass', 'y', 22, 6)

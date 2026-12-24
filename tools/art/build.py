@@ -90,7 +90,9 @@ for i, (name, fn) in enumerate(todo.items()):
     ob.data.calc_loop_triangles()
     tris += len(ob.data.loop_triangles)
     obs[name] = ob
-# What stands many times in the town, or is very fine, has a light model as well.
+# Machines and what they carry are drawn a second time for eyes far away; the pieces inside a part are too small for anybody to miss.
+TWICE = {**drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO}
+# What else stands many times in the town, or is very fine, has a light model as well.
 FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4,
        # Places and plain things of the town.
        't_shrine': .3, 't_smithy': .3, 't_igloo': .4, 't_portal': .3, 't_toro': .35, 't_dango': .4, 't_post': .4, 't_greatlamp': .25, 't_banyan': .3, 't_curb': .35, 't_sapole': .35, 't_hut': .3, 't_crane': .3, 't_boat': .25, 't_sampan': .22, 't_thung': .2, 't_dock': .25, 't_pagoda': .25, 't_banner': .3,
@@ -100,16 +102,14 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        'p_blossom': .2, 'p_green': .2, 'p_bush': .25, 'p_pine': .2, 'p_palm': .3, 'p_rock': .25, 'p_rockdark': .25, 'p_rocksnow': .25, 'p_cliff': .25, 'p_cliff2': .25, 'p_cliffdark': .3, 'p_cliffsnow': .25, 'p_lily': .25, 'p_mushroom': .25,
        # Lanterns hang by the hundred.
        't_lantern': .24, 't_lantern2': .24, 't_lantern3': .24, 't_lantern4': .24,
-       # Parts and what they carry: the pieces inside a part are too small for anybody to miss.
-       **{n: .24 for n in (*drives.DRIVES, *power.POWER, *chips.CHIPS, *workshop.WORKSHOP, *cargo.CARGO) if n not in fittings.TINY},
        'float': .3, 'pad': .3, 'winch': .25, 'winch.drum': .22, 'winch.rope': .25, 'pulley.block': .3, 'pulley.wheel': .22, 'bell.cup': .16, 'bell.tongue': .3, 'c_hen': .25, 'c_duck': .25, 'c_pig': .22,
        # Beans come in crowds.
        'b_body': .34, 'b_face': .3, 'b_foot': .16, 'b_gui': .16, 'b_eye': .4, **{f'b_{n}.{s}': .22 for n in ('palm', 'rest', 'fist') for s in 'lr'},
        # Woven patterns are painted face by face: with fewer of them they turn into blots.
        'b_sash': .75, 'd_wear_scarf': .6, 'd_wear_shawl': .45, 'h_wool': .55, 'h_cone': .4}
 if not only or '--far' in args:
-    for name in [n for n in obs if n in FAR or n.startswith(('d_', 'h_'))]:
-        ob = obs[name + '.far'] = kit.afar(obs[name], FAR.get(name, .22))
+    for name in [n for n in obs if n in FAR or (n in TWICE and n not in fittings.TINY) or n.startswith(('d_', 'h_'))]:
+        ob = obs[name + '.far'] = kit.light(obs[name], TWICE[name]) if name in TWICE else kit.afar(obs[name], FAR.get(name, .22))
         ob.data.calc_loop_triangles()
         tris += len(ob.data.loop_triangles)
 print('@@ models', len(obs), 'triangles', tris)
