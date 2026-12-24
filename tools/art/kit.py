@@ -713,6 +713,11 @@ class Shape:
         bmesh.ops.recalc_face_normals(t, faces=t.faces)
         return self._add(t, surf, (0, 0, 0), (0, 0, 0), bevel)
 
+    def prism_y(self, pts, y0, y1, surf, bevel=.015):
+        """A plate cut along a polygon in the ground plane, given as (x, z)."""
+        with self.place((0, y0, 0), (-math.pi / 2, 0, 0)):
+            return self.prism([(x, -z) for x, z in pts], 0, y1 - y0, surf, bevel)
+
     def cage(self, surf, t=.07, half=.25, bevel=.014, cross=None):
         """Twelve beams along the edges of a cell; reads as a frame you can see through."""
         k = half - t / 2
