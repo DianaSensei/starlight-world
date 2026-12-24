@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { addScaled, BUILDINGS, clamp, cross, norm, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, BUILDINGS, clamp, cross, dist, norm, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -55,6 +55,9 @@ export class Eye {
   tele = 1;
   /** That camera looks back at whoever holds it. */
   self = false;
+  /** Something else worth seeing, such as the hook of a crane for its driver: the view moves over to have both in it. */
+  heed: Vec | null = null;
+  private readonly lean: Vec = v3();
   private dip = 0;
   private dipV = 0;
   private dist = 4.2;
@@ -100,7 +103,11 @@ export class Eye {
 
   /** `carrier`: construct the bean rides in; `extra`: more distance to see all of it. */
   update(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[], at: Vec, dt: number, extra: number, carrier: number, fast: number, building: boolean): void {
-    const want = v3(at.x, at.y + 0.42, at.z);
+    const { heed, lean } = this;
+    const k1 = Math.min(1, dt * 2.5);
+    const far = heed ? Math.min(0.5, 6 / Math.max(1, dist(heed, at))) : 0;
+    for (const a of ['x', 'y', 'z'] as const) lean[a] += ((heed ? heed[a] - at[a] : 0) * far - lean[a]) * k1;
+    const want = v3(at.x + lean.x, at.y + 0.42 + lean.y, at.z + lean.z);
     if (!this.started || Math.hypot(want.x - this.focus.x, want.y - this.focus.y, want.z - this.focus.z) > 8) {
       Object.assign(this.focus, want);
       this.started = true;

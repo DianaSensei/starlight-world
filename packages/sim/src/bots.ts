@@ -1,12 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { toBlueprint } from './blueprint';
 import type { Construct } from './construct';
 import { CELL } from './grid';
 import { MAT_IDS } from './materials';
 import { clamp, rotate, v3, type Vec } from './math';
 import { Game, type Command } from './game';
 import { STORY } from './orders';
-import { buildPreset, PRESETS, type PresetId } from './presets';
+import { presetPlan, type PresetId } from './presets';
 import { drive, find, makeWorld } from './testkit';
 
 /** Test helper: a player that finishes story orders with the ready-made drawings. */
@@ -56,7 +55,7 @@ export class Bot {
     this.run(0.2);
   }
   stamp(id: PresetId, x: number, y: number, z: number, yaw = 0): Construct {
-    const plan = toBlueprint(buildPreset(id), PRESETS[id].name);
+    const plan = presetPlan(id);
     const cell = (v: number): number => Math.floor(v / CELL + 1e-6);
     this.cmd({ c: 'stamp', plan, x: cell(x), y: cell(y), z: cell(z), yaw });
     return [...this.g.world.constructs.values()].at(-1)!;

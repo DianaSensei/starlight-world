@@ -1,10 +1,14 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { CELL, cargoDef, frontOf, partDef, qConj, rotate, sub, trimOf, wind, type CargoKind, type PartKind, type Vec } from '@starlight/sim';
+import { helm, type Below, type Hook } from '../play/pilot';
 import { partPose } from '../view/machines';
 import { el, fill, icon, kbd, show, text } from './dom';
 
 const FLYERS: readonly PartKind[] = ['fan', 'rocket', 'balloon'];
-const MOVERS: readonly PartKind[] = ['piston', 'hinge', 'rotor', 'clamp'];
+/** A winch can hardly take up more than this, kg. */
+const HEAVY = 145;
+/** What the keys of a machine with moving arms do is shown for so long each time, s. */
+const TOLD = 14;
 /** Goods this close to losing their worth are painted as a warning, °C. */
 const CLOSE = 8;
 
@@ -20,10 +24,20 @@ export function breeze(m: Mirror, c: ConView, me: Vec): { speed: number; to: num
 /** Closer to the wind than this a sail only flaps, radians. */
 export const IRONS = 2.45;
 
+/** The machine somebody drives, and from which seat. */
+export interface Drive {
+  con: ConView;
+  part: number;
+  speed: number;
+  /** The rope on its winch, and the spot below what hangs there. */
+  hook: Hook | null;
+  drop: Below | null;
+}
 /** What stops the driver, most pressing first. */
-function trouble(c: ConView, air: { to: number } | null, speed: number): string {
+function trouble(c: ConView, air: { to: number } | null, speed: number, pull: number): string {
   if (air && Math.abs(air.to) > IRONS && speed < 1.2 && c.parts.some((p) => p.kind === 'sail' && trimOf(c.effort.get(p.id) ?? 0).open > 0.6)) return `Gió thổi ngược mũi. Giữ ${air.to > 0 ? 'A' : 'D'} để quay thuyền, đi xiên rồi vòng lại.`;
   if (c.served < 0.95 && c.demand > 40) return `Thiếu điện, chỉ đủ ${Math.round(c.served * 100)}%`;
+  if (pull >= HEAVY && c.parts.some((p) => p.kind === 'winch' && (c.effort.get(p.id) ?? 0) > 0)) return 'Tời kéo hết sức rồi. Gắn ròng rọc lên món hàng rồi luồn dây về cần thì nhẹ đi một nửa.';
   const props = c.parts.filter((p) => p.kind === 'prop');
   if (props.length && !c.parts.some((p) => p.kind === 'motor' || p.kind === 'fan' || p.kind === 'rocket') && props.every((p) => partPose(c, p).p.y > 0.1)) return 'Chân vịt chưa chạm nước nên chưa đẩy được. Dựng thuyền ngay trên mặt nước.';
   return '';
@@ -66,6 +80,9 @@ export function aboard(m: Mirror, c: ConView): Load[] {
 export class Gauge {
   readonly root = el('div.gauge', { hidden: true });
   private readonly speed = el('span.big.num');
+  private readonly speedBox = el('div.speed', this.speed, el('span.soft', 'km/h'));
+  private readonly hook = el('span.big.num');
+  private readonly hookBox = el('div.speed', this.hook, el('span.soft', 'kg trên dây'));
   private readonly fill = el('i');
   private readonly power = el('span.num');
   private readonly tank = el('div.fuel', el('div.meter', this.fill), this.power);
@@ -83,20 +100,23 @@ export class Gauge {
   private cap = 0;
   private draw = 0;
   private wait = 0;
+  private sat = 0;
+  private pull = 0;
   private loadKey = '';
 
   constructor() {
-    this.root.append(this.alarm, el('div.dash', el('div.speed', this.speed, el('span.soft', 'km/h')), this.tank, this.highBox, this.air, this.load), this.keys);
+    this.root.append(this.alarm, el('div.dash', this.speedBox, this.hookBox, this.tank, this.highBox, this.air, this.load), this.keys);
   }
 
   /** `fresh`: the player has not driven much yet, so the keys are shown. */
-  frame(m: Mirror, seat: { con: ConView; speed: number } | null, me: Vec, ground: number, fresh: boolean, dt: number): void {
+  frame(m: Mirror, seat: Drive | null, me: Vec, ground: number, fresh: boolean, dt: number): void {
     show(this.root, !!seat);
     if (!seat) {
       this.con = -1;
       return;
     }
     const c = seat.con;
+    const wheel = helm(c, seat.part);
     if (c.id !== this.con || c.rev !== this.rev) {
       this.con = c.id;
       this.rev = c.rev;
@@ -104,16 +124,20 @@ export class Gauge {
       this.wait = 0;
       this.cap = c.parts.reduce((s, p) => s + (partDef(p.kind).store ?? 0), 0);
       this.flies = c.parts.some((p) => FLYERS.includes(p.kind));
-      const moves = c.parts.some((p) => MOVERS.includes(p.kind) && c.wires.some((w) => w.b === p.id));
-      const reels = c.parts.some((p) => p.kind === 'winch' && p.cfg === 2 && c.wires.some((w) => w.b === p.id));
-      const sails = c.parts.some((p) => p.kind === 'sail') && !c.parts.some((p) => p.kind === 'prop' || p.kind === 'motor');
-      const keys: [string, string][] = [...(sails ? [['W', 'Căng buồm'], ['A D', 'Bẻ lái']] : [['W A S D', 'Lái']]) as [string, string][], ...(this.flies ? [['Space', 'Lên'], ['C', 'Xuống']] : reels ? [['Space', 'Cuốn dây'], ['C', 'Nhả dây']] : moves ? [['Space', 'Kích máy']] : []) as [string, string][], ['E', 'Rời ghế']];
-      fill(this.keys, ...keys.map(([k, x]) => el('span', kbd(k), x)));
-      show(this.highBox, this.flies);
+      this.sat = 0;
+      fill(this.keys, ...[...wheel.keys, ['E', 'Rời ghế']].map(([k, x]) => el('span', kbd(k), x)));
     }
-    show(this.keys, fresh);
+    show(this.keys, fresh || (wheel.special && (this.sat += dt) < TOLD));
+    show(this.speedBox, !c.anchored);
     text(this.speed, (seat.speed * 3.6).toFixed(0));
-    if (this.flies) text(this.high, Math.max(0, me.y - ground).toFixed(0));
+    const { hook } = seat;
+    show(this.hookBox, !!hook);
+    // A load that swings pulls now more, now less.
+    this.pull += ((hook?.kg ?? 0) - this.pull) * Math.min(1, dt * 2.5);
+    text(this.hook, String(Math.round(this.pull / 5) * 5));
+    const hangs = !!hook && !this.flies;
+    show(this.highBox, this.flies || hangs);
+    text(this.high, hangs ? (seat.drop ? seat.drop.from.y - seat.drop.foot.y : 0).toFixed(1).replace('.', ',') : Math.max(0, me.y - ground).toFixed(0));
     const air = breeze(m, c, me);
     show(this.air, !!air);
     if (air) {
@@ -121,7 +145,7 @@ export class Gauge {
       this.air.classList.toggle('ahead', Math.abs(air.to) > IRONS);
       text(this.blow, `${air.speed.toFixed(0)} m/s`);
     }
-    show(this.tank, !!this.cap || c.demand > 40);
+    show(this.tank, !!this.cap || (c.demand > 40 && !hangs));
     const share = this.cap ? Math.min(1, c.stored / this.cap) : c.served;
     this.fill.style.transform = `scaleX(${share.toFixed(3)})`;
     this.fill.classList.toggle('low', share < 0.2);
@@ -130,10 +154,10 @@ export class Gauge {
     text(this.power, this.cap ? `${Math.round(share * 100)}%${mins < 20 ? `, còn ${Math.max(1, Math.round(mins))} phút` : ''}` : `${Math.round(c.demand)}/${Math.round(c.supply)} W`);
     if ((this.wait -= dt) > 0) return;
     this.wait = 0.25;
-    const bad = trouble(c, air, seat.speed);
+    const bad = trouble(c, air, seat.speed, hook?.kg ?? 0);
     show(this.alarm, !!bad);
     text(this.alarm, bad);
-    const load = aboard(m, c);
+    const load = c.anchored ? [] : aboard(m, c);
     const key = JSON.stringify(load.map((l) => [l.kind, l.n, l.state, l.temp?.toFixed(0)]));
     if (key === this.loadKey) return;
     this.loadKey = key;

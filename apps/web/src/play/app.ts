@@ -15,7 +15,7 @@ import { skyBox } from '../ui/sky';
 import { stallPanel } from '../ui/stall';
 import { Talk } from '../ui/talk';
 import { partPose } from '../view/machines';
-import { below, type Below } from './pilot';
+import { below, helm, hookOf, type Below } from './pilot';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
 import { Eye } from './camera';
@@ -595,6 +595,8 @@ export class App {
     const was = this.lastMe;
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
+    const hook = ride ? hookOf(m, this.terrain, ride.con) : null;
+    eye.heed = hook && ride!.con.anchored ? hook.at : null;
     if (this.mode === 'menu') eye.circle(this.terrain, me, this.time);
     else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
@@ -629,7 +631,7 @@ export class App {
     }
     const wiring = hands.tool.t === 'wire' || (hands.tool.t === 'part' && selfWired(hands.tool.kind));
     const wires = wiring ? hands.nearestMachine(8, (c) => hands.tool.t === 'wire' || !c.anchored) ?? undefined : undefined;
-    this.drop = ride && playing ? below(m, this.terrain, ride.con) : null;
+    this.drop = ride && playing ? below(m, this.terrain, ride.con, hook) : null;
     this.talk.frame(m, me, dt, playing, this.keys.touch);
     const who = this.talk.who?.name ?? '';
     hud.talking = view.folk.talking = who;
@@ -637,13 +639,13 @@ export class App {
     view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: looks ? null : this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : undefined, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, p?.swim && !ride ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : hands.tip?.keys ?? [], !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : p?.swim ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? ['Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time));
       hud.check.frame(playing && !ride ? this.bench() : null);
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
-      hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { con: ride.con, speed: this.seatSpeed } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
+      hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { ...ride, speed: this.seatSpeed, hook, drop: this.drop } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
     }
     this.lens.frame(m, dt);
     this.dress(p?.hat);
@@ -670,7 +672,7 @@ export class App {
   }
 
   /** The machine the player sits in, its size and speed. */
-  private ride(seated: boolean, me: Vec, dt: number): { con: ConView; size: number } | null {
+  private ride(seated: boolean, me: Vec, dt: number): { con: ConView; part: number; size: number } | null {
     const m = this.mirror;
     if (!seated) {
       this.seat = null;
@@ -713,7 +715,7 @@ export class App {
     this.peek(dt);
     let r = 0;
     for (const p of c.parts) r = Math.max(r, Math.hypot(p.x - part.x, p.y - part.y, p.z - part.z) * 0.5);
-    return { con: c, size: clamp(r * 0.8 + 1.2, 1.5, 9) };
+    return { con: c, part: part.id, size: clamp(r * 0.8 + 1.2, 1.5, 9) };
   }
   /** Coming down, the view tips over so the pilot sees what is below, and rights itself afterwards. */
   private peek(dt: number): void {
