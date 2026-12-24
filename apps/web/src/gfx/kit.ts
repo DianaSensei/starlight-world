@@ -1,5 +1,6 @@
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PAINTS, type Quat, type Vec } from '@starlight/sim';
@@ -11,13 +12,13 @@ export interface Model {
   nor: Float32Array;
   col: Float32Array;
   surf: Float32Array;
-  idx: Uint16Array;
+  idx: Uint16Array | Uint32Array;
   size: number;
   /** Farthest point from the origin. */
   reach?: number;
 }
 
-const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
+export const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
 export const PAINT_RGB = PAINTS.map(hex);
 /** Bare timber, iron, cane and brick. */
 export const BARE: Readonly<Record<string, readonly [number, number, number]>> = { wood: hex('#b9814f'), wedge: hex('#b9814f'), iron: hex('#9aa5b4'), bamboo: hex('#d9bd62'), brick: hex('#c9654b'), foundation: [1, 1, 1], glass: [1, 1, 1] };
@@ -25,7 +26,7 @@ export const BARE: Readonly<Record<string, readonly [number, number, number]>> =
 /** What weather does to a model: 0 snow settles on it, 1 it moves and shakes snow off, 2 it loses its leaves in autumn, 3 nothing, 4 it withers like grass, 5 it keeps its leaves all year and only turns gold in places. */
 export type Bare = 0 | 1 | 2 | 3 | 4 | 5;
 const LEAFY = new Set(['p_bush', 'p_bush2', 'p_green', 'p_green2', 'n_wood', 'n_latex']);
-export const bareOf = (name: string): Bare => (LEAFY.has(name) ? 2 : name === 'p_grass' ? 4 : name === 't_banyan' ? 5 : /^(fx_|b_|h_|r_|w_|d_wares|d_cart|t_lantern|t_shade|t_mat|t_curb|t_tug|t_kite)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
+export const bareOf = (name: string): Bare => (LEAFY.has(name) ? 2 : name === 'p_grass' ? 4 : name === 't_banyan' ? 5 : /^(fx_|b_|h_|r_|w_|d_wares|d_cart|d_wear|t_lantern|t_shade|t_mat|t_curb|t_tug|t_kite)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
 /** Stands outside for years: dirt along its foot, streaks below its edges, moss on its stones. */
 const OLD = /^(t_|d_(home|gate|news))/;
 
@@ -38,6 +39,21 @@ interface Held {
   paint: number;
   lit: number;
 }
+
+/** Two models behind each other in the same buffers, so that one list of copies can be drawn as either of them. */
+const join = (a: Model, b: Model): Model => {
+  const both = (k: 'pos' | 'nor' | 'col' | 'surf'): Float32Array => {
+    const r = new Float32Array(a[k].length + b[k].length);
+    r.set(a[k]);
+    r.set(b[k], a[k].length);
+    return r;
+  };
+  const n = a.pos.length / 3;
+  const idx = new (n + b.pos.length / 3 > 65535 ? Uint32Array : Uint16Array)(a.idx.length + b.idx.length);
+  idx.set(a.idx);
+  for (let i = 0; i < b.idx.length; i++) idx[a.idx.length + i] = b.idx[i] + n;
+  return { ...a, pos: both('pos'), nor: both('nor'), col: both('col'), surf: both('surf'), idx };
+};
 
 /** Many copies of one model drawn in a single call. Refilled each frame, or once for scenery. */
 export class Batch {
@@ -70,19 +86,28 @@ export class Batch {
   /** Scenery that makes itself small for an eye nearer than this, m, so that a bush never fills the picture. */
   shy = 0;
   private wary = false;
+  /** The model itself, and the light one that casts its shadows: nobody can tell them apart, and a crowd costs a third fewer triangles. */
+  private readonly parts: readonly [SubMesh[], SubMesh[]] | null = null;
 
-  constructor(scene: Scene, model: Model, material: Material, shadows: boolean) {
+  constructor(scene: Scene, model: Model, material: Material, shadows: boolean, light?: Model) {
     this.reach = model.reach ?? 1;
     this.bare = bareOf(model.name);
     this.old = OLD.test(model.name);
     this.plain = BARE[model.name] ?? PAINT_RGB[0];
     const m = (this.mesh = new Mesh(model.name, scene));
     const e = scene.getEngine();
-    m.setVerticesData(VertexBuffer.PositionKind, model.pos);
-    m.setVerticesData(VertexBuffer.NormalKind, model.nor);
-    m.setVerticesBuffer(new VertexBuffer(e, model.col, 'kCol', false, false, 3));
-    m.setVerticesBuffer(new VertexBuffer(e, model.surf, 'kSurf', false, false, 4));
-    m.setIndices(model.idx);
+    const all = light ? join(model, light) : model;
+    m.setVerticesData(VertexBuffer.PositionKind, all.pos);
+    m.setVerticesData(VertexBuffer.NormalKind, all.nor);
+    m.setVerticesBuffer(new VertexBuffer(e, all.col, 'kCol', false, false, 3));
+    m.setVerticesBuffer(new VertexBuffer(e, all.surf, 'kSurf', false, false, 4));
+    m.setIndices(all.idx);
+    if (light) {
+      const [n, k] = [model.pos.length / 3, model.idx.length];
+      m.releaseSubMeshes();
+      this.parts = [[new SubMesh(0, 0, n, 0, k, m)], [new SubMesh(0, n, light.pos.length / 3, k, light.idx.length, m)]];
+      this.whole();
+    }
     m.material = material;
     m.alwaysSelectAsActiveMesh = true;
     m.isPickable = false;
@@ -140,7 +165,12 @@ export class Batch {
   shade(map: number, last: boolean): boolean {
     const n = last ? this.n : this.upTo[map];
     if (n) this.mesh.thinInstanceCount = n;
+    if (this.parts) this.mesh.subMeshes = this.parts[1];
     return n > 0;
+  }
+  /** Back to the model itself, once all shadow maps are drawn. */
+  whole(): void {
+    if (this.parts) this.mesh.subMeshes = this.parts[0];
   }
   /** Every copy of scenery, in view or not. */
   get copies(): readonly Readonly<Held>[] {

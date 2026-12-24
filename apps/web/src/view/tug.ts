@@ -152,7 +152,7 @@ export class TugView {
     const near = me ? Math.hypot(me.x - f.x, me.z - f.z) : 99;
     const calls = !wanted && there && near < 14 && Math.sin(time * 0.9 + i * 2.2) > 0.35;
     drawBean(b, {
-      at: v3(body.x + tired, body.y - 0.62 * size * (1 - r), body.z), face: f.yaw, speed, phase: f.step, grounded: true, color: 1 + ((i * 4 + 2) % 9), hat: m.sky.season[3] > 0.5 ? 'h_wool' : HATS[i], size: size * r, time: time + i * 0.7,
+      at: v3(body.x + tired, body.y - 0.62 * size * (1 - r), body.z), face: f.yaw, speed, phase: f.step, grounded: true, color: 1 + ((i * 4 + 2) % 9), hat: m.sky.season[3] > 0.5 ? 'h_wool' : HATS[i], sash: i < SIDE ? 1 : 2, size: size * r, time: time + i * 0.7,
       tug: pulls ? { lean: p.lean, heave: p.heave, side: sideOf(p), up: HELD } : undefined, falls: wanted && since >= 0 && !wins ? down(since - i * 0.04) : 0,
       emote: wanted && wins && since > 0.45 ? 2 : calls ? 1 : 0,
     });

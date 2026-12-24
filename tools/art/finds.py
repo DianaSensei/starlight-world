@@ -3,6 +3,7 @@ import math
 
 from mathutils import Euler, Matrix, Vector
 
+import beans
 import bells
 import critters
 import dragon as loong_
@@ -19,7 +20,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR, **paper.KITES}
+ALL = {**models.ALL, **beans.BEANS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR, **paper.KITES}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -34,21 +35,47 @@ def put(s, what, at=(0, 0, 0), k=1, rot=(0, 0, 0)):
     n = len(s.bm.verts)
     (ALL[what] if isinstance(what, str) else what)(s)
     s.bm.verts.ensure_lookup_table()
-    turn = Euler(rot, 'XYZ').to_matrix()
+    turn = rot if isinstance(rot, Matrix) else Euler(rot, 'XYZ').to_matrix()
     m = Matrix.Translation(Vector(at)) @ turn.to_4x4() @ Matrix.Scale(k, 4)
     for v in s.bm.verts[n:]:
         v.co = m @ v.co
         v[s.nrm] = turn @ v[s.nrm]
 
 
-def bean(s, at, tone, k=1, rot=(0, 0, 0), hat=None, arms=((-.3, .02, .1), (.3, .02, .1))):
+def face(mood='smile'):
+    """A face with what it feels, as apps/web/src/view/face.ts puts it together."""
+    def draw(s):
+        put(s, 'b_face')
+        for x in (-1, 1):
+            if mood == 'laugh':
+                put(s, 'b_shut', (x * .068, .121, .2825), 1, (0, x * .295, 0))
+            else:
+                put(s, 'b_eye', (x * .068, .118, .274), 1, (-.11, x * .295, 0))
+        put(s, 'b_' + mood, (0, .061 if mood == 'smile' else .052, .288), 1, (.23, 0, 0))
+    return draw
+
+
+def reach(s, at):
+    """A hand at `at`: up and open when it is raised, hanging otherwise."""
+    x, y, z = at
+    side = 1 if x > 0 else -1
+    if y > .14:
+        f, p = Vector((x * .9, .55 + y * .6, z * .6)), Vector((0, 0, 1))
+    else:
+        f, p = Vector((side * .1, -.9, .3 + z)), Vector((-side, 0, 0))
+    f.normalize()
+    r = f.cross(p).normalized()
+    put(s, 'b_palm' + ('.l' if side > 0 else '.r') if y > .14 else 'b_rest' + ('.l' if side > 0 else '.r'), at, 1, Matrix((r, f, r.cross(f))).transposed())
+
+
+def bean(s, at, tone, k=1, rot=(0, 0, 0), hat=None, arms=((-.3, .02, .1), (.3, .02, .1)), mood='smile'):
     def draw(t):
-        t.lathe((0, 0, 0), [(models.bean(i / 32) if 0 < i < 32 else 0, -.32 + .75 * i / 32) for i in range(33)], 'y_' + tone, 36)
-        put(t, 'b_face')
+        t.lathe((0, 0, 0), [(beans.bean(i / 32) if 0 < i < 32 else 0, -.32 + .75 * i / 32) for i in range(33)], 'y_' + tone, 36)
+        put(t, face(mood))
         for x in (-.11, .11):
             put(t, 'b_foot', (x, -.38, .03))
         for a in arms:
-            put(t, 'b_hand', a)
+            reach(t, a)
         if hat:
             put(t, hat)
     put(s, draw, at, k, rot)
@@ -274,7 +301,7 @@ def wide(s):
 def speed(s):
     s.prism([(-.8, -.5), (.8, -.5), (-.8, .42)], -.24, .24, 'green', .02)
     s.ball((.04, .26, .02), .27, 'y_rose', seg=30)
-    put(s, 'b_face', (.05, .19, .05), 1, (0, .75, 0))
+    put(s, face('laugh'), (.05, .19, .05), 1, (0, .75, 0))
     for y, x in [(.6, -.4), (.5, -.62), (.72, -.66)]:
         s.rod((x - .24, y + .1, .1), (x, y - .02, .1), .016, 'white')
 
@@ -558,7 +585,7 @@ def half(s):
     put(s, 'pulley.wheel', (0, .12, 0), 1.7, FRONT)
     line(s, [(-.238, .84, 0), (-.238, .12, 0)], .036)
     line(s, [(.238, .12, 0), (.3, .8, 0)], .036)
-    put(s, 'b_hand', (.3, .74, .02), 2.1)
+    put(s, 'b_fist.r', (.297, .74, 0), 2.1, (0, 0, math.pi / 2 - .09))
     s.rod((0, .12, .09), (0, -.3, .09), .03, 'iron2')
     s.rod((0, .12, -.09), (0, -.3, -.09), .03, 'iron2')
     put(s, 'c_crate', (0, -.62, 0), 1.15)

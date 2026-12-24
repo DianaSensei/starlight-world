@@ -2,7 +2,8 @@ import type { Mirror } from '@starlight/net';
 import { clapAt, COMING, dancerAt, FAIR, fairAt, fairOf, FIRST, OPEN, pairAt, PAIRS, PITCH, qAxis, qMul, qYaw, smoothstep, v3, wind, type Fair, type FairKind, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Batches } from './batches';
-import { drawBean, room } from './beans';
+import { drawBean, room, sashOf } from './beans';
+import { outfit, passer } from './wear';
 import type { Fx } from './fx';
 import { lampColor, rod } from './town';
 
@@ -142,7 +143,7 @@ export class FairView {
         const face = sits ? inward : ALONG + (want ? -Math.PI / 2 : Math.PI / 2);
         const cold = m.sky.season[3] > 0.5;
         drawBean(b, {
-          at: v3(body.x, body.y - 0.62 * size * (1 - r), body.z), face, speed: sits ? 0 : 4.5, phase: time * 13 + no, grounded: true, seated: sits, color: 1 + ((no * 4) % 9), hat: m.sky.rain > 0.2 ? 'h_leaf' : cold ? 'h_wool' : FOLK[no % FOLK.length],
+          at: v3(body.x, body.y - 0.62 * size * (1 - r), body.z), face, speed: sits ? 0 : 4.5, phase: time * 13 + no, grounded: true, seated: sits, color: 1 + ((no * 4) % 9), hat: m.sky.rain > 0.2 ? 'h_leaf' : cold ? 'h_wool' : FOLK[no % FOLK.length], wears: outfit(passer(no * 2), no, m.sky.rain > 0.2, cold), rests: sits,
           size: size * r, time: time + no * 0.7, clap: sits && c.n >= 0 ? { apart: c.gap, up: lift } : sits ? { apart: OPEN, up: 0 } : undefined,
         });
       }
@@ -156,7 +157,7 @@ export class FairView {
       const body = v3(d.p.x, d.p.y + 0.62 * size + d.hop, d.p.z);
       const r = room(body, eye, me);
       if (r < 0.05) continue;
-      drawBean(b, { at: body, face: d.yaw, speed: 0.6, phase: c.n * Math.PI + c.u * 5, grounded: d.hop < 0.03, color: no ? 8 : 4, hat: no ? 'h_flower' : 'h_band', emote: 0, time, size: size * r, vy: 0 });
+      drawBean(b, { at: body, face: d.yaw, speed: 0.6, phase: c.n * Math.PI + c.u * 5, grounded: d.hop < 0.03, color: no ? 8 : 4, hat: no ? 'h_flower' : 'h_band', sash: sashOf(no ? 8 : 4), emote: 0, time, size: size * r, vy: 0 });
     }
   }
 }

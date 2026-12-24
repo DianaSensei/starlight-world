@@ -15,7 +15,7 @@ import type { Below } from '../play/pilot';
 import { band } from './band';
 import { Batches } from './batches';
 import { Ambient } from './ambient';
-import { drawBean, HANG, inFace } from './beans';
+import { drawBean, HANG, inFace, sashOf } from './beans';
 import { Cover } from './cover';
 import { drawColumn, FlameView, trail } from './flames';
 import { Fx } from './fx';
@@ -149,7 +149,7 @@ export class WorldView {
 
   constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
     this.cover = new Cover(terrain);
-    this.dress = new DressView(stage);
+    this.dress = new DressView(stage, kit);
     this.shoppers = new Shoppers(terrain);
     this.ropes = new RopeView(terrain);
     this.march = new MarchView(terrain);
@@ -157,7 +157,7 @@ export class WorldView {
     this.shafts = stage.tier === 'low' ? undefined : new Shafts(stage.camera);
     this.cloth = new Cloth(stage.camera, stage.tier === 'low' ? 10 : 24);
     this.ambient = new Ambient(terrain);
-    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp' || n.endsWith('.corner') || n === 'bamboo.knot' || n === 'bamboo.tie';
+    const small = (n: string): boolean => n.startsWith('fx_') || /^(b_(face|eye|shut|brow|smile|laugh|oh|grit|sash)|d_wear)/.test(n) || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp' || n.endsWith('.corner') || n === 'bamboo.knot' || n === 'bamboo.tie';
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
     this.reef = new ReefView(terrain);
     this.town.still(this.still, () => {
@@ -215,7 +215,7 @@ export class WorldView {
     const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
     // Best friends put a lantern of their own up.
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
-    this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer);
+    this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer, m.sky.rain > 0.2, m.sky.season[3] > 0.5);
     this.folk.draw(dyn, m, dt, time, eye, own, cheer);
     this.dress.draw(dyn, time, stage.sky.state.night, eye, spots);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
@@ -343,9 +343,11 @@ export class WorldView {
       // Through the eyes, the arms with a load hang low, and the view over it is free.
       const low = i.id === mine ? LOW : 0;
       p.y -= low;
+      this.dyn.mine(i.id);
       this.drawItem(i, held.has(i.id), puff, dt, time, eye, i.id === target);
       p.y += low;
     }
+    this.dyn.mine();
   }
   private drawItem(i: ItemView, held: boolean, puff: boolean, dt: number, time: number, eye: Vec, target: boolean): void {
     if (i.kind === 'star') return this.star.draw(this.dyn, this.fx, i, held, eye, dt, time, this.spots);
@@ -430,7 +432,7 @@ export class WorldView {
       const hang = this.ropes.lead.get(p.id);
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
-      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), spool, flank, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), spool, flank, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined, sash: sashOf(p.color), pack: !p.seated && !p.rides && !p.flies });
       if (p.dive || p.rides) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);

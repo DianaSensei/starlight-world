@@ -4,6 +4,7 @@ import type { LampSpot } from '../gfx/air';
 import { aim } from './aim';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
+import { outfit, passer } from './wear';
 import type { Fx } from './fx';
 import { lampColor } from './town';
 
@@ -88,7 +89,7 @@ export class MarchView {
       const drums = i === 0 && march.phase !== 'ready' && march.phase !== 'shore';
       if (!i) b.get('t_kiddrum').add(addScaled(v3(at.x, at.y - 0.2 * s, at.z), v3(Math.sin(w.yaw), 0, Math.cos(w.yaw)), 0.44 * s), qMul(qYaw(w.yaw), qAxis(X, 0.18)), s);
       drawBean(b, {
-        at, face: w.yaw, speed: w.speed, phase: (march.s - i) * 5.1, grounded: true, color: 1 + ((i * 5 + 1) % 9), hat: m.sky.rain > 0.2 ? 'h_leaf' : HATS[i], time: time + i * 1.7, size: s, emote: glad ? 2 : 0,
+        at, face: w.yaw, speed: w.speed, phase: (march.s - i) * 5.1, grounded: true, color: 1 + ((i * 5 + 1) % 9), hat: m.sky.rain > 0.2 ? 'h_leaf' : HATS[i], wears: outfit(passer(i + 1), i, m.sky.rain > 0.2, m.sky.season[3] > 0.5), time: time + i * 1.7, size: s, emote: glad ? 2 : 0,
         taps: i ? undefined : drums ? [tapping(march.t, 0), tapping(march.t, 1)] : [0.5, 0.5],
         holds: w.lamp ? (hand, turn) => this.hold(-1 - i, kind, paint, hand, qMul(turn, qYaw(i % 2 ? 0.5 : -0.7)), 1, s) : undefined,
       });

@@ -34,6 +34,12 @@ SURF = {
     # Timber, bars, poles and bricks that take their whole colour from each copy: a mask of .96 tells the shader that no wood shows through.
     'plank': ('ffffff', .72, 0, 0, .96), 'plank2': ('ccc4c2', .72, 0, 0, .96), 'plankgap': ('55504d', .72, 0, 0, .96), 'bar': ('ffffff', .42, .5, 0, .96), 'bar2': ('b4b8bf', .5, .5, 0, .96),
     'pole': ('ffffff', .5, 0, 0, .96), 'pole2': ('c0b49a', .55, 0, 0, .96), 'clinker': ('ffffff', .95, 0, 0, .96), 'pane': ('d6f1f6', .06, 0, .1, 0), 'icepane': ('bfe6f7', .1, 0, .4, 0), 'iceedge': ('eef9ff', .3, 0, .6, 0), 'icecloud': ('f1fbff', .5, 0, .1, 0), 'foam2': ('e07f36', .8, 0, 0, 0), 'webbing': ('f1ece2', .85, 0, 0, 0), 'glint': ('ffffff', .2, 0, .34, 0), 'nail': ('4b4a4d', .45, .6, 0, 0), 'bracket': ('4d5463', .45, .6, 0, 0), 'cord': ('ead9b0', .85, 0, 0, 0), 'hole': ('3a2c1a', .95, 0, 0, 0),
+    # What beans are made of and wear. `print` and `crease` are the paper of the body, lighter and darker than its paint.
+    'print': ('ffffff', .85, 0, .55, .52), 'crease': ('b9aeb4', .85, 0, .4, .97), 'glove': ('fbf6ec', .78, 0, .1, 0), 'gloveseam': ('c9bfae', .8, 0, 0, 0), 'leather': ('8a5533', .52, 0, 0, 0), 'leather2': ('5f3822', .56, 0, 0, 0), 'toecap': ('d9a05c', .5, 0, 0, 0), 'sole': ('3a3436', .8, 0, 0, 0), 'welt': ('f2e4c6', .8, 0, 0, 0), 'knit': ('f2f2f2', .9, 0, 0, 1), 'iris': ('6d4636', .3, 0, .1, 0), 'blush': ('ff9a9f', .6, 0, .22, 0), 'lips': ('8f2f37', .4, 0, .1, 0), 'tongue': ('ff7f86', .45, 0, .2, 0),
+    'check0': ('fffaf0', .9, 0, 0, .1), 'check1': ('ffffff', .9, 0, 0, .55), 'check2': ('ffffff', .9, 0, 0, 1), 'weave': ('d3ad62', .62, 0, 0, 0), 'weave2': ('a67c3c', .7, 0, 0, 0), 'inkblue': ('3f74d8', .7, 0, 0, 0),
+    # Clothes of the townspeople. Hair and hides take their whole colour from each copy.
+    'hem': ('c4bcb8', .9, 0, 0, 1), 'hide': ('ffffff', .56, 0, 0, .96), 'hide2': ('a5968f', .6, 0, 0, .96), 'hair': ('ffffff', .76, 0, 0, .96), 'hair2': ('d3ccc8', .76, 0, 0, .96), 'wool': ('ffffff', .92, 0, 0, 1), 'wool2': ('a79ea8', .92, 0, 0, 1), 'woolwhite': ('f7f2e8', .92, 0, 0, 0), 'mother': ('f3ece0', .3, 0, .05, 0), 'flame': ('ffbf5c', .5, 0, .8, 0),
+    'linen': ('fbf8f1', .9, 0, 0, 0), 'straw': ('c7a566', .95, 0, 0, 0), 'straw2': ('9c7c45', .95, 0, 0, 0), 'goggle': ('3f8f96', .1, 0, .05, 0), 'woolred': ('d8413c', .92, 0, 0, 0), 'woolred2': ('a52a30', .92, 0, 0, 0), 'silkink': ('27304c', .89, 0, 0, 0), 'thatch2': ('ae8748', .95, 0, 0, 0),
     'melon': ('4e9a45', .4, 0, 0, 0), 'melon2': ('2d6b36', .4, 0, 0, 0), 'egg': ('fbeedd', .5, 0, 0, 0), 'cloth': ('ffffff', .9, 0, 0, 1), 'flag': ('ffffff', .875, 0, 0, 1), 'flagtrim': ('d9d0c2', .875, 0, 0, 1), 'flagcream': ('f8ecd2', .875, 0, 0, 0), 'flagred': ('d8433a', .875, 0, 0, 0), 'flagink': ('2b2530', .875, 0, 0, 0), 'sailcloth': ('ffffff', .9, 0, .03, 1), 'sailseam': ('c9bba6', .9, 0, .02, 1), 'canopy': ('ffffff', .82, 0, 0, 1), 'canopy2': ('d8d8d8', .82, 0, 0, 1), 'skin': ('ffe9c9', .6, 0, .3, 0), 'plaster': ('f3e4c8', .95, 0, 0, 0), 'steel': ('c9d2dc', .25, .9, 0, 0),
 }
 
@@ -160,6 +166,48 @@ class Shape:
         up = [(*p, top) for p in inner]
         low = [(*p, top - drop) for p in c]
         return self.faces([up] + [[low[i], low[(i + 1) % n], up[(i + 1) % n], up[i]] for i in range(n)], surf)
+
+    def loft(self, rows, surf, ends=(True, True), closed=True):
+        """A skin over rows of points, each row like the one before: shoes, cuffs, baskets. `ends`: is the first, is the last row filled?"""
+        t = bmesh.new()
+        vs = [[t.verts.new(p) for p in row] for row in rows]
+        n = len(vs[0])
+        for a, b in zip(vs, vs[1:]):
+            for i in range(n if closed else n - 1):
+                k = (i + 1) % n
+                t.faces.new((a[i], a[k], b[k], b[i]))
+        for on, row in zip(ends, (vs[0][::-1], vs[-1])):
+            if on and closed:
+                t.faces.new(row)
+        bmesh.ops.recalc_face_normals(t, faces=t.faces)
+        return self._add(t, surf, (0, 0, 0), (0, 0, 0), 0)
+
+    def melt(self, draw, surf, tris=600, voxel=.006, smooth=6):
+        """Grows several shapes into one skin without seams, as if kneaded out of one lump: gloves, shoes, bundles."""
+        t = Shape('melt')
+        draw(t)
+        me = bpy.data.meshes.new('melt')
+        t.bm.to_mesh(me)
+        t.bm.free()
+        ob = bpy.data.objects.new('melt', me)
+        bpy.context.collection.objects.link(ob)
+        re = ob.modifiers.new('one', 'REMESH')
+        re.mode = 'VOXEL'
+        re.voxel_size = voxel
+        sm = ob.modifiers.new('soft', 'SMOOTH')
+        sm.factor = .5
+        sm.iterations = smooth
+        full = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        full.calc_loop_triangles()
+        de = ob.modifiers.new('light', 'DECIMATE')
+        de.ratio = min(1, tris * min(1, self.fine) ** 2 / max(1, len(full.loop_triangles)))
+        out = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        b = bmesh.new()
+        b.from_mesh(out)
+        bpy.data.objects.remove(ob)
+        for m in (me, full, out):
+            bpy.data.meshes.remove(m)
+        return self._add(b, surf, (0, 0, 0), (0, 0, 0), 0)
 
     def stud(self, at, r, h, surf, seg=6, turn=0):
         """The head of a nail, a rivet or a bolt that looks along +Z."""
@@ -786,7 +834,8 @@ def table(ob):
     col = me.color_attributes['Col'].data
     nor = me.corner_normals
     own = me.attributes['nrm'].data
-    size = max(max(abs(c) for c in v.co) for v in me.vertices)
+    # A light model may keep corners that belong to no face any more.
+    size = max(abs(c) for l in me.loops for c in me.vertices[l.vertex_index].co)
     step = max(size / 32767, GRAIN)
     seen = {}
     verts = []

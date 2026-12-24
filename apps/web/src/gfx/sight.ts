@@ -18,7 +18,7 @@ export class Sight {
   /** How deep into the view each shadow map reaches, nearest first; the last one takes everything. */
   bands: readonly number[] = [];
   /** What casts shadows, by mesh. */
-  readonly casters = new Map<unknown, { shade(map: number, last: boolean): boolean }>();
+  readonly casters = new Map<unknown, { shade(map: number, last: boolean): boolean; whole(): void }>();
   /** Changes when still things need sorting again. */
   turn = 0;
   private readonly at = new Vector3(0, -1e4, 0);

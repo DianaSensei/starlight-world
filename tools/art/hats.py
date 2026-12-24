@@ -1,6 +1,11 @@
 """Hats to buy or to earn, the falling star and the race rings. A bean's body ends at y = .43 and is .2 wide at y = .3."""
 import math
 
+from mathutils import Vector
+
+from beans import on, ribbon
+from wear import bow, disc, facing, loop
+
 PI = math.pi
 TAU = math.tau
 HATS = {}
@@ -15,6 +20,173 @@ def ring(n, r, y=0.0, off=0.0):
     return [(math.cos(i / n * TAU + off) * r, y, math.sin(i / n * TAU + off) * r) for i in range(n)]
 
 
+# ------------------------------------------------- those everybody has from the start
+@model
+def h_cone(s):
+    """Strips of palm leaf sewn onto hoops of split bamboo, and a ribbon of silk under the chin."""
+    n, hoops, r0, y0, high = 28, 9, .368, .3, .272
+    at = lambda a, u, lift: (math.sin(a) * (r0 * (1 - u) + lift * .6), y0 + high * u + lift * .8, math.cos(a) * (r0 * (1 - u) + lift * .6))  # noqa: E731
+    cuts = [0]
+    for k in range(1, hoops):
+        cuts += [k / hoops - .009, k / hoops + .009]
+    cuts.append(.985)
+    for i in range(n):
+        a0, a1 = i / n * TAU, (i + 1) / n * TAU
+        # No two strips dried to the same colour. Each lies on the edge of the one before.
+        s.tone = 1 + .1 * math.sin(i * 2.7) + .06 * math.sin(i * 5.3)
+        by = {'thatch': [], 'thatch2': []}
+        for j, (u0, u1) in enumerate(zip(cuts, cuts[1:])):
+            d = -.0016 if j % 2 else 0
+            by['thatch2' if j % 2 else 'thatch'].append([at(a0, u0, d), at(a1, u0, d + .0036), at(a1, u1, d + .0036), at(a0, u1, d)])
+            by['thatch2'].append([at(a1, u1, d + .0036), at(a1, u0, d + .0036), at(a1, u0, -.004), at(a1, u1, -.004)])
+        for surf, polys in by.items():
+            s.faces(polys, surf)
+    s.tone = 1
+    s.faces([[at(i / n * TAU, .97, .004) for i in range(n)]], 'thatch2')
+    s.lathe((0, y0 + high * .955, 0), [(.021, 0), (.018, .012), (.009, .021), (0, .026)], 'cord', 12, .1)
+    # The inner side, seen when the head goes back.
+    m = 28
+    inner = lambda i, u: (math.sin(i / m * TAU) * (r0 * (1 - u) - .004), y0 + (high - .05) * u, math.cos(i / m * TAU) * (r0 * (1 - u) - .004))  # noqa: E731
+    s.faces([[inner(i + 1, u0), inner(i, u0), inner(i, u1), inner(i + 1, u1)] for i in range(m) for u0, u1 in ((0, .2), (.2, .5))], 'thatch')
+    for u in (.12, .26, .4):
+        s.torus((0, y0 + (high - .05) * u - .003, 0), r0 * (1 - u) - .008, .0032, 'bamboo2', 'y', 28, 4)
+    s.torus((0, y0, 0), r0 - .001, .0078, 'cane', 'y', 40, 6)
+    for i in range(26):
+        a = i / 26 * TAU
+        s.rod((math.sin(a) * r0, y0, math.cos(a) * r0), (math.sin(a + .075) * r0, y0, math.cos(a + .075) * r0), .0096, 'cord', 5)
+    for x in (-1, 1):
+        ribbon(s, x, [(x * .205, .318, .075)], [(1.1, .262), (.99, .19), (.885, .11), (.76, .03), (.55, -.036), (.27, -.066), (0, -.075)], [], .0105, .0032, 'silkred')
+    bow(s, on(.88, .098, .006), .62, 'silkred', 'silkred')
+
+
+@model
+def h_cap(s):
+    """A leather cap of eight pieces with goggles pushed up on it."""
+    prof = [(.213, 0), (.219, .022), (.216, .056), (.194, .102), (.143, .143), (.07, .166), (0, .171)]
+    s.lathe((0, .3, 0), prof, 'leather', 32)
+    for i in range(8):
+        a = i / 8 * TAU + PI / 8
+        s.limb([(math.sin(a) * (r + .001), .3 + y + .001, math.cos(a) * (r + .001)) for r, y in prof[1:]], .0042, .003, 'leather2', 5, 2, 0)
+    s.lathe((0, .296, 0), [(.206, -.002), (.2205, .001), (.2235, .012), (.2225, .027), (.214, .033)], 'leather2', 36)
+    s.faces([[(math.sin(a + dx) * .2246, .3085 + dy, math.cos(a + dx) * .2246) for dx, dy in ((-.028, -.0018), (.028, -.0018), (.028, .0018), (-.028, .0018))] for a in (i / 44 * TAU for i in range(44))], 'welt')
+    s.cyl((0, .4745, 0), .017, .014, 'leather2', 'y', 12, .004)
+    # The peak.
+    rows = []
+    for i in range(15):
+        a = (i / 14 - .5) * 2.3
+        k = max(.02, math.cos(a * 1.18)) ** .7
+        p = lambda t, y: (math.sin(a) * (.205 + .115 * k * t), .305 + y - .026 * k * t * t, math.cos(a) * (.205 + .115 * k * t))  # noqa: E731, B023
+        rows.append([p(0, .008), p(.5, .009), p(.93, .0075), p(1, .002), p(.93, -.0045), p(0, -.005)])
+    s.loft(rows, 'leather', (True, True))
+    s.limb([(r[2][0], r[2][1] + .0005, r[2][2]) for r in rows], .0032, .0032, 'welt', 4, 1, 0)
+    # Goggles on a strap.
+    s.torus((0, .362, 0), .2125, .0085, 'leather2', 'y', 34, 5)
+    s.box((-.2, .362, -.085), (.012, .027, .034), 'brass', .003, (0, -1.17, 0))
+    for x in (-1, 1):
+        with facing(s, (x * .064, .371, .213), (x * .17, .36, 1)):
+            s.cyl((0, 0, -.004), .046, .034, 'leather2', 'z', 18, .006, .041)
+            s.torus((0, 0, .0135), .0365, .0078, 'brass', 'z', 20, 6)
+            s.ball((0, 0, .0085), .033, 'goggle', (1, 1, .32), 14)
+            s.faces([[(-.02 + k, -.004, .0202 - abs(k) * .1), (-.02 + k + w, -.007, .0202), (-.004 + k + w, .019, .0172), (-.004 + k, .021, .0165)] for k, w in ((0, .0065), (.0115, .003))], 'glint')
+    with facing(s, (0, .368, .222), (0, .3, 1)):
+        s.box((0, 0, 0), (.036, .012, .01), 'brass', .003)
+
+
+@model
+def h_chef(s):
+    """A cook's tall hat: a pleated band and a cloud of starched linen."""
+    s.lathe((0, .322, 0), [(.176, 0), (.1865, .003), (.188, .05), (.186, .104), (.176, .112)], 'linen', 56, .022)
+    s.lathe((0, .328, 0), [(.187, 0), (.1915, .002), (.1915, .024), (.187, .026)], 'silkred', 40)
+
+    def draw(t):
+        for i in range(8):
+            a = i / 8 * TAU + .2
+            k = 1 + .07 * math.sin(i * 2.3)
+            t.ball((math.sin(a) * .122 * k, .502 + .008 * math.sin(i * 3.1), math.cos(a) * .122 * k), .094, 'linen', (1, .98, 1), 16)
+        t.ball((.012, .565, -.01), .122, 'linen', (1.05, .72, 1), 16)
+        t.cyl((0, .455, 0), .165, .08, 'linen', seg=24)
+    s.melt(draw, 'linen', 1300, .0085, 2)
+    # Folds run up from the band between the puffs.
+    for i in range(16):
+        a = i / 16 * TAU + .1
+        s.limb([(math.sin(a) * .1855, .432, math.cos(a) * .1855), (math.sin(a + .02) * .191, .444, math.cos(a + .02) * .191), (math.sin(a + .03) * .194, .46, math.cos(a + .03) * .194)], .0052, .0022, 'linen', 5, 2, 0)
+    with facing(s, (0, .392, .187)):
+        s.faces([[(x, y, .0035) for x, y in disc(.03, 18, .82)]], 'silkgold')
+        for x in (-1, 1):
+            s.faces([[(x * .0095 + px, .003 + py, .0046) for px, py in disc(.0042, 8, 1.4)]], 'eye')
+        s.limb([(-.0065, -.0065, .005), (0, -.0098, .005), (.0065, -.0065, .005)], .0014, .0014, 'eye', 4, 2, 0)
+
+
+KNIT = ['oooooooo', 'oooooooo', 'wowowowo', 'oooooooo', 'dodooodo', 'wdwwwwdw', 'dodwwdod', 'wdwwwwdw', 'dodooodo', 'oooooooo', 'wowowowo', 'oooooooo', 'dodododo', 'oooooooo']
+
+
+@model
+def h_wool(s):
+    """Knitted, with stars of snow, a rolled brim and a pompom."""
+    n, m = 56, len(KNIT)
+
+    def at(i, j):
+        t = j / m * PI / 2 * .97
+        r = .236 * math.cos(t) ** .8 * (1 + (.013 if i % 2 else 0))
+        return math.sin(i / n * TAU) * r, .265 + .232 * math.sin(t), math.cos(i / n * TAU) * r
+    by = {}
+    for j in range(m):
+        for i in range(n):
+            by.setdefault({'o': 'woolred', 'd': 'woolred2', 'w': 'woolwhite'}[KNIT[j][i % 8]], []).append([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)])
+    for surf, polys in by.items():
+        s.faces(polys, surf)
+    s.lathe((0, .262, 0), [(.222, -.012), (.246, -.009), (.262, .008), (.264, .032), (.252, .052), (.232, .056)], 'woolwhite', 64, .035)
+
+    def draw(t):
+        for i in range(34):
+            y = 1 - 2 * (i + .5) / 34
+            a, q = i * 2.399963, math.sqrt(1 - y * y)
+            k = .05 * (1 + .1 * math.sin(i * 3.7))
+            t.ball((math.cos(a) * q * k, .53 + y * k, math.sin(a) * q * k), .0205, 'woolwhite', seg=7)
+        t.ball((0, .53, 0), .046, 'woolwhite', seg=10)
+    s.melt(draw, 'woolwhite', 560, .0062, 0)
+
+
+@model
+def h_band(s):
+    """A band of twisted cloth with a sun on it, knotted behind."""
+    for k, (d, r) in enumerate(((0, .0225), (.017, .016))):
+        loop(s, lambda a, d=d, k=k: .277 + d + .003 * math.sin(a * 5 + k * 2), r, 'silkred', 44, 7, -.004 + .004 * k, .8, .22)
+    with facing(s, on(0, .287, .0215), (0, .22, 1)):
+        s.faces([[(x, y, .006) for x, y in disc(.0335, 20)]], 'linen')
+        s.limb([(x, y, .006) for x, y in [*disc(.0335, 16), disc(.0335, 16)[0]]], .0026, .0026, 'silkgold', 4, 1, 0)
+        s.faces([[(x, y, .0072) for x, y in disc(.0125, 12)]], 'silkgold')
+        for i in range(8):
+            a = i / 8 * TAU
+            c, d = math.cos(a), math.sin(a)
+            s.faces([[(c * .0155 + d * .0035, d * .0155 - c * .0035, .0072), (c * .0255, d * .0255, .0072), (c * .0155 - d * .0035, d * .0155 + c * .0035, .0072)]], 'silkgold')
+    back = Vector(on(PI, .284, .016))
+    s.melt(lambda t: [t.ball(back, .027, 'silkred', (1, .95, .8), 12), t.ball(back + Vector((.02, .006, 0)), .018, 'silkred', seg=8), t.ball(back - Vector((.02, -.004, 0)), .018, 'silkred', seg=8)], 'silkred', 150, .006, 2)
+    for x, long, out in ((-1, .19, .045), (1, .155, .06)):
+        rows = []
+        for j in range(8):
+            u = j / 7
+            c = back + Vector((x * (.012 + .055 * u), -long * u + .012 * math.sin(u * 7), -.012 - out * math.sin(u * 2.4) - .008 * math.sin(u * 9)))
+            w = .013 + .013 * u ** .7
+            tilt = .35 * math.sin(u * 5 + x)
+            side = Vector((math.cos(tilt) * w, math.sin(tilt) * w * .4, math.sin(tilt) * w))
+            notch = Vector((0, .017 if j == 7 else 0, 0))
+            rows.append([c - side, c + notch + Vector((0, 0, .002)), c + side, c + side - Vector((0, 0, .004)), c + notch - Vector((0, 0, .002)), c - side - Vector((0, 0, .004))])
+        s.loft(rows, 'silkred')
+
+
+@model
+def h_turban(s):
+    """The folded band of scholars: layer upon layer that meet in a point at the front."""
+    for k in range(7):
+        loop(s, lambda a, k=k: .268 + k * .0135 + (.018 - .0035 * k) * math.exp(-((((a + PI) % TAU) - PI) / .34) ** 2), .0118, 'silkink', 44, 6, 0, 1.05, 0, .2265 - .0052 * abs(k - 2.2))
+    s.lathe((0, .262, 0), [(.216, .004), (.206, .05), (.196, .098)], 'silkink', 36)
+    with facing(s, (0, .315, .2275)):
+        s.ball((0, 0, .004), .0125, 'celadon', (1, 1.25, .6), 12)
+        s.torus((0, 0, .003), .0138, .0026, 'gold', 'z', 14, 5)
+
+
+# ---------------------------------------------------------- those to buy or to earn
 @model
 def h_leaf(s):
     # A lotus leaf worn upside down: a wide dish with a wavy edge and ribs.

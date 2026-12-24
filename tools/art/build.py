@@ -12,6 +12,7 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import beans  # noqa: E402
 import bells  # noqa: E402
 import blocks  # noqa: E402
 import fair  # noqa: E402
@@ -33,6 +34,7 @@ import rigging  # noqa: E402
 import ropes  # noqa: E402
 import wall  # noqa: E402
 import wares  # noqa: E402
+import wear  # noqa: E402
 import wreck  # noqa: E402
 import yard  # noqa: E402
 
@@ -57,7 +59,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **ropes.ROPES, **wall.WALL, **wares.WARES, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **ropes.ROPES, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board')
 for i, (name, fn) in enumerate(todo.items()):
@@ -69,7 +71,7 @@ for i, (name, fn) in enumerate(todo.items()):
         continue
     s = kit.Shape(name)
     fn(s)
-    big = name.startswith(('t_', 'd_', 'p_cloud', 'balloon', 'hydro', 'n_', 'w_wreck'))
+    big = name.startswith(('t_', 'd_', 'p_cloud', 'balloon', 'hydro', 'n_', 'w_wreck')) and not name.startswith('d_wear')
     sc.world.light_settings.distance = 1.2 if big else .35
     ob = s.build()
     if name in blocks.BARE:
@@ -78,9 +80,13 @@ for i, (name, fn) in enumerate(todo.items()):
     tris += len(ob.data.loop_triangles)
     obs[name] = ob
 # What stands many times in the town, or is very fine, has a light model as well.
-FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4}
+FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4,
+       # Beans come in crowds.
+       'b_body': .34, 'b_face': .3, 'b_foot': .16, 'b_gui': .16, 'b_eye': .4, **{f'b_{n}.{s}': .22 for n in ('palm', 'rest', 'fist') for s in 'lr'},
+       # Woven patterns are painted face by face: with fewer of them they turn into blots.
+       'b_sash': .75, 'd_wear_scarf': .6, 'd_wear_shawl': .45, 'h_wool': .55, 'h_cone': .4}
 if not only or '--far' in args:
-    for name in [n for n in obs if n in FAR or n.startswith('d_')]:
+    for name in [n for n in obs if n in FAR or n.startswith(('d_', 'h_'))]:
         ob = obs[name + '.far'] = kit.afar(obs[name], FAR.get(name, .22))
         ob.data.calc_loop_triangles()
         tris += len(ob.data.loop_triangles)

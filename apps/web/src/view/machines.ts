@@ -152,6 +152,7 @@ export class MachineView {
         const pop = g.pop.get(part.id);
         this.k = pop === undefined ? 1 : popIn(time - pop);
         if (this.k === 0) continue;
+        b.mine(c.id * 17 + part.id);
         if (pop !== undefined) flash = Math.max(flash, 0.36 * (1 - (time - pop) / POP / 1.6));
         if (pop !== undefined && time - pop > POP * 1.6) {
           g.pop.delete(part.id);
@@ -177,6 +178,7 @@ export class MachineView {
       }
     }
     b.over.bare = undefined;
+    b.mine();
   }
 
   /** Cuts boards, beams and poles for a machine. */

@@ -30,7 +30,7 @@ export const RESIDENTS: readonly Resident[] = ([
   { name: 'Bé Na', color: 8, hat: 'h_cat', home: 0, size: 0.8, pace: 2, idle: 'Bạn chơi đuổi bắt không?' },
   { name: 'Anh Lực', color: 2, hat: 'h_band', home: 2, size: 1.2, pace: 1.7, idle: 'Khiêng gì cứ gọi anh.' },
   { name: 'Dì Út', color: 4, hat: 'h_cone', home: 0, size: 1.08, pace: 1.5, idle: 'Dưa hôm nay ngọt lắm.' },
-  { name: 'Cụ Đồ', color: 9, hat: 'h_cap', home: 3, size: 1.02, pace: 1.05, idle: 'Chữ xấu cũng được, miễn là mình viết.' },
+  { name: 'Cụ Đồ', color: 9, hat: 'h_turban', home: 3, size: 1.02, pace: 1.05, idle: 'Chữ xấu cũng được, miễn là mình viết.' },
   { name: 'Chị Mận', color: 5, hat: 'h_flower', home: 2, size: 1.06, pace: 1.6, idle: 'Vải mới nhuộm, đừng chạm vào nhé.' },
   { name: 'Thằng Tí', color: 7, hat: 'h_propel', home: 1, size: 0.84, pace: 2.2, idle: 'Tớ chạy nhanh nhất phố đấy.' },
   { name: 'Cô Ba', color: 1, hat: 'h_bowl', home: 1, size: 1.12, pace: 1.45, idle: 'Ăn gì chưa cháu?' },
