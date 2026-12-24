@@ -1,4 +1,4 @@
-import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type Quat, type Run, type TownState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type Quat, type Run, type TownState, tugAt, type TugState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
 import type { GaugeRow, RopeRow, ServerMsg } from './protocol';
 
 interface Sample {
@@ -154,6 +154,11 @@ export class Mirror {
   readonly nodeLow = new Map<number, number>();
   /** The race this player is in. */
   run: Run | null = null;
+  /** The tug of war as told, and how the rope and everybody on it look just now. */
+  tug: TugState | null = null;
+  pull: ReturnType<typeof tugAt> | null = null;
+  private cloth = new Track();
+  private clothV = 0;
   /** The player's own body, as last reported. */
   me: { fx: [FxId, number][]; feel: number; air: number; lung: number; at: number } = { fx: [], feel: 0, air: BREATH, lung: BREATH, at: 0 };
   /** World time shown on screen. */
@@ -275,6 +280,7 @@ export class Mirror {
           v.haul = p[10];
         }
         for (const g of m.gauges) this.gauge(g);
+        if (m.tug !== undefined) this.cloth.push(m.time, m.tug, 0, 0, 0, 0, 0, 1, this.gap);
         return;
       }
       case 'town':
@@ -292,6 +298,10 @@ export class Mirror {
         return;
       case 'run':
         this.run = m.run;
+        return;
+      case 'tug':
+        if (!this.tug) this.cloth = new Track();
+        this.tug = m.tug;
         return;
       case 'me':
         this.me = { fx: m.fx, feel: m.feel, air: m.air, lung: m.lung, at: this.time };
@@ -335,6 +345,12 @@ export class Mirror {
     return v;
   }
 
+  private rope(t: number, dt: number): void {
+    const { x } = this.cloth.p;
+    this.cloth.read(t);
+    if (dt > 0) this.clothV += ((this.cloth.p.x - x) / dt - this.clothV) * Math.min(1, dt * 12);
+    this.pull = this.tug && tugAt(this.tug, t, this.cloth.p.x, this.clothV);
+  }
   /** Moves the shown time forward and reads every track. `lag`: how far behind the newest snapshot to stay, seconds. */
   frame(dt: number, lag: number): void {
     const goal = this.time - lag;
@@ -345,6 +361,7 @@ export class Mirror {
     const t = this.shown;
     for (const c of this.cons.values()) for (const b of c.bodies.values()) b.read(t);
     for (const i of this.items.values()) i.track.read(t);
+    this.rope(t, dt);
     for (const p of this.players.values()) {
       p.track.read(t);
       let d = p.face - p.faceNow;

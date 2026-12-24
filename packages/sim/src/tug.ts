@@ -26,9 +26,9 @@ const GATHER = 6;
 const LATER = 2.5;
 /** From HÒ to DÔ, and from one DÔ to the next one of the same side at least, s. */
 export const BEAT = 0.65;
-const REST = 1.05;
+export const REST = 1.05;
 /** One heave lasts so long, s, and counts for the call when it comes this near to it, s. */
-const LONG = 0.5;
+export const HEAVES = 0.5;
 const WINDOW = 0.42;
 /** So old a key press may be when it gets here over a slow line, s. */
 const OLD = 0.45;
@@ -41,7 +41,7 @@ const BEST = 1.4;
 const MISS = 2.6;
 /** What the feet of one bean hold: just after a heave, on the move, and dug in. When these change, s after the heave is over. */
 const FEET = { weak: 1.3, stand: 1.9, dug: 2.2 } as const;
-const WEAK = 0.6;
+export const WEAK = 0.6;
 const DIGS = 1.1;
 /** Feet that slide already hold less. */
 const SLIDE = 0.85;
@@ -107,6 +107,9 @@ export interface Tug extends TugState {
   /** Two beans of this side heaved as one. */
   twins?: 0 | 1;
 }
+const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+/** The part of it that everybody is told. */
+export const tugState = (t: Tug): TugState => ({ at: t.at, from: r3(t.from), call: [r3(t.call[0]), r3(t.call[1])], heaved: t.heaved.map(r3), full: t.full.map(r3), foe: t.foe, won: t.won && { side: t.won.side, t: r3(t.won.t) } });
 export const sideOf = (i: number): 0 | 1 => (i < SIDE ? 0 : 1);
 /** Where a place is, with the cloth at `x`, and which way one looks there. */
 export function tugSpot(i: number, x = 0): { x: number; z: number; yaw: number } {
@@ -134,7 +137,7 @@ export function tugAt(t: TugState, time: number, x: number, v: number): { x: num
   const slips = Math.abs(v) > 0.12 ? (v > 0 ? 0 : 1) : -1;
   const places = t.at.map((who, i) => {
     const u = time - t.heaved[i];
-    const heave = u < 0 || u > LONG + 0.25 ? 0 : u < 0.12 ? u / 0.12 : clamp((LONG + 0.25 - u) / 0.4, 0, 1);
+    const heave = u < 0 || u > HEAVES + 0.25 ? 0 : u < 0.12 ? u / 0.12 : clamp((HEAVES + 0.25 - u) / 0.4, 0, 1);
     const on = time < t.from || t.won ? 0.25 : 1;
     return { ...tugSpot(i, x), who, heave, breath: breath(t, i, time), slips: slips === sideOf(i), lean: on * (0.55 + 0.45 * heave) };
   });
@@ -156,7 +159,7 @@ export function takeTug(g: Game, pl: Player): string | undefined {
   const held = placeOf(w, pl.id);
   if (held >= 0) {
     free(w.tug!, held);
-    w.tugAt = w.tick;
+    w.tugAt++;
     return undefined;
   }
   const at = pl.body.translation();
@@ -175,9 +178,18 @@ export function takeTug(g: Game, pl: Player): string | undefined {
   w.letGo(pl);
   t.at[i] = pl.id;
   t.full[i] = now;
-  if (now < t.from) t.from = Math.max(t.from, now + LATER);
-  w.tugAt = w.tick;
+  if (now < t.from) {
+    t.from = Math.max(t.from, now + LATER);
+    t.foe = foeOf(w, t);
+  }
+  w.tugAt++;
   return undefined;
+}
+/** The folk team that pulls against beans who are all on one side: a better one after every win in a row. */
+function foeOf(w: World, t: Tug): TugState['foe'] {
+  const [l, r] = [beans(t, 0), beans(t, 1)];
+  const row = w.tugRow;
+  return l && r ? undefined : { side: l ? 1 : 0, no: Math.min(FOES.length - 1, row && w.time - row.t < ROW ? row.n : 0) };
 }
 const far = (i: number, x: number, p: Vec): number => Math.hypot(tugSpot(i, x).x - p.x, tugSpot(i, x).z - p.z);
 /** Folk take over at once. */
@@ -205,11 +217,11 @@ function call(g: Game, t: Tug, s: 0 | 1, by: number): void {
   const team = t.foe?.side === s ? FOES[t.foe.no] : MATES;
   for (let i = s * SIDE; i < s * SIDE + SIDE; i++) t.off[i] = (g.whim() + g.whim() - 1) * team.apart;
   w.emit({ t: 'tug', at: middle(s, t.x), side: s, what: 'ho', k: 1, by });
-  w.tugAt = w.tick;
+  w.tugAt++;
   // A sly team heaves just when the feet of the others are weakest.
   const o = s ? 0 : 1;
   if (t.foe?.side === o && g.whim() < FOES[t.foe.no].sly && w.time > t.call[o] + REST) {
-    t.call[o] = t.call[s] + LONG + 0.12;
+    t.call[o] = t.call[s] + HEAVES + 0.12;
     t.gap[o] = 2.1 + g.whim() * 1.1;
     for (let i = o * SIDE; i < o * SIDE + SIDE; i++) t.off[i] = (g.whim() + g.whim() - 1) * FOES[t.foe.no].apart;
   }
@@ -224,13 +236,13 @@ function pull(w: World, t: Tug, i: number, at: number, strong: number): void {
   const b = breath(t, i, now);
   t.did[i] = t.call[sideOf(i)];
   t.heaved[i] = at;
-  t.till[i] = Math.max(at + LONG, now + 0.1);
+  t.till[i] = Math.max(at + HEAVES, now + 0.1);
   const near = Math.max(0.3, BEST - MISS * Math.abs(at - t.call[sideOf(i)]));
-  t.amp[i] = HEAVE * near * strong * clamp(b / COSTS, 0.15, 1) * Math.min(2, LONG / (t.till[i] - now));
+  t.amp[i] = HEAVE * near * strong * clamp(b / COSTS, 0.15, 1) * Math.min(2, HEAVES / (t.till[i] - now));
   t.full[i] = Math.max(t.full[i], now) + COSTS / BREATHES;
   const s = sideOf(i);
   if (t.at[i] && t.at.some((id, j) => id && j !== i && sideOf(j) === s && t.did[j] === t.call[s] && Math.abs(t.heaved[j] - at) < TWINS)) t.twins = s;
-  w.tugAt = w.tick;
+  w.tugAt++;
 }
 
 /** Holds the beans at their places; true while a bean is on the rope. */
@@ -278,7 +290,7 @@ export function stepTug(g: Game, dt: number): void {
     pull(w, t, i, now, t.foe?.side === s ? strong : MATES.strong);
   });
   for (const s of [0, 1] as const) {
-    if (t.told[s] === t.call[s] || now < t.call[s] + LONG / 2) continue;
+    if (t.told[s] === t.call[s] || now < t.call[s] + HEAVES / 2) continue;
     t.told[s] = t.call[s];
     const all = t.at.filter((_, i) => sideOf(i) === s && t.did[i] === t.call[s] && now < t.till[i]).length;
     w.emit({ t: 'tug', at: middle(s, t.x), side: s, what: 'do', k: all / SIDE, by: 0 });
@@ -307,16 +319,14 @@ export function stepTug(g: Game, dt: number): void {
 }
 function begin(g: Game, t: Tug): void {
   const w = g.world;
-  const row = w.tugRow;
-  const lone = beans(t, 0) ? (beans(t, 1) ? undefined : 1) : 0;
-  if (lone !== undefined) t.foe = { side: lone, no: Math.min(FOES.length - 1, row && w.time - row.t < ROW ? row.n : 0) };
+  t.foe = foeOf(w, t);
   t.call = [t.from, t.from];
   t.gap = [1.5 + g.whim() * 0.4, 1.9 + g.whim() * 0.6];
-  w.tugAt = w.tick;
+  w.tugAt++;
 }
 const end = (w: World): void => {
   w.tug = undefined;
-  w.tugAt = w.tick;
+  w.tugAt++;
 };
 
 /** What the town has paid for this evening, by game. */
@@ -325,7 +335,7 @@ function win(g: Game, t: Tug, side: 0 | 1): void {
   const w = g.world;
   t.won = { side, t: w.time };
   t.v = 0;
-  w.tugAt = w.tick;
+  w.tugAt++;
   w.emit({ t: 'tug', at: middle(side, t.x), side, what: 'won', k: 1, by: 0 });
   const way = side ? 1 : -1;
   const beansBefore = [beans(t, 0), beans(t, 1)];

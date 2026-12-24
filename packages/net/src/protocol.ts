@@ -1,7 +1,7 @@
 import { parseCommand } from './command';
-import type { Cargo, Command, Construct, Controls, End, FxId, Note, PlayerInput, Run, TownState, WorldEvent } from '@starlight/sim';
+import type { Cargo, Command, Construct, Controls, End, FxId, Note, PlayerInput, Run, TownState, TugState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 28;
+export const PROTOCOL = 29;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
@@ -35,6 +35,8 @@ export interface Snap {
   items: ItemRow[];
   players: PlayerRow[];
   gauges: GaugeRow[];
+  /** Where the cloth on the rope of the tug of war is along the ground, m. */
+  tug?: number;
 }
 export interface ConMsg {
   t: 'con';
@@ -52,6 +54,8 @@ export type ServerMsg =
   | { t: 'nodes'; low: [number, number][] }
   /** Ropes that changed, and those that are no more. */
   | { t: 'ropes'; ropes: RopeRow[]; gone: number[] }
+  /** Who pulls at the rope of the tug of war, and the calls and heaves so far; nothing when it lies there. */
+  | { t: 'tug'; tug: TugState | null }
   | { t: 'stress'; id: number; ratio: [number, number][] }
   | { t: 'ev'; events: WorldEvent[] }
   | { t: 'note'; note: Note }

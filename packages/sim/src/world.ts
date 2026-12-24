@@ -94,7 +94,7 @@ export class World {
   sap?: Sap;
   /** The dragon of this night. */
   dragon?: Dragon;
-  /** The rope on the festival ground, the tick at which something about it changed last, and wins in a row against folk. */
+  /** The rope on the festival ground, how often something about it has changed, and wins in a row against folk. */
   tug?: Tug;
   tugAt = 0;
   tugRow?: { n: number; t: number };
