@@ -866,3 +866,41 @@ def ember2(s):
     bearer(s, (.66, -.3, .0), 'plum', .86, -.45, 't_harelamp', 'ash', (.3, .52, .34), 1.4, -.75, -1)
     for i, (x, y) in enumerate(((-.04, -.02), (.05, .05), (.14, .06))):
         s.ball((x, y, .66), .042 - .007 * i, 'y_flame', seg=10)
+
+
+SURF.update({'y_lava': ('ff6a14', .5, 0, .9, 0), 'y_lava2': ('ffc23a', .5, 0, 1.2, 0), 'y_crust': ('3a2c2e', .95, 0, 0, 0)})
+
+
+def lava(s, y, wide=.64):
+    """A piece of a stream: a dark bank all around, cracks of light in the skin."""
+    s.lathe((0, y, 0), [(0, -.12), (wide * .9, -.12), (wide, -.02), (wide * .93, .035), (wide * .84, .0), (0, .0)], 'y_crust', 34)
+    s.lathe((0, y + .004, 0), [(0, .012), (wide * .8, .012), (wide * .84, 0), (0, 0)], 'y_lava', 34)
+    for i in range(7):
+        a = i * 2.4
+        r = wide * (.22 + .5 * ((i * .37) % 1))
+        s.ball((math.cos(a) * r, y + .012, math.sin(a) * r), .1 + .05 * ((i * .61) % 1), 'y_crust' if i % 3 else 'y_lava2', (1.4, .16, .8), 14)
+
+
+@find
+def leiden(s):
+    """Runs over it on a skin of steam."""
+    lava(s, -.56)
+    bean(s, (.02, .06, .04), 'sky', .96, (0, .7, -.22), None, ((-.31, .12, .1), (.31, .14, .1)))
+    puffs(s, [(-.2, -.42, .2, .13), (.12, -.44, .26, .12), (-.44, -.4, .12, .1), (-.6, -.3, .02, .075), (.34, -.45, .16, .08)])
+
+
+@find
+def leiden2(s):
+    """One is carried, the steam under the other is pressed flat."""
+    lava(s, -.72)
+    bean(s, (0, -.2, .02), 'sun', .84, (0, .45, -.1), None, ((-.29, .4, .08), (.29, .4, .08)))
+    bean(s, (.03, .5, .0), 'rose', .72, (0, .35, .12), None, ((-.36, .22, .1), (.36, .22, .1)))
+    puffs(s, [(-.22, -.62, .22, .09), (.1, -.63, .28, .09), (.32, -.62, .14, .08), (-.42, -.6, .06, .08)])
+
+
+@find
+def stove(s):
+    """The biggest stove in town."""
+    lava(s, -.5)
+    put(s, 'c_pho', (0, -.2, .02), 1.36)
+    puffs(s, [(-.08, .36, .04, .11), (.08, .54, .0, .14), (-.06, .76, .02, .1)], 'y_smoke')

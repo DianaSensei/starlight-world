@@ -96,7 +96,7 @@ Luật ở `packages/sim/src/tackle.ts`, luồn dây ở `roping.ts`, bánh xe v
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **76 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **79 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
@@ -369,6 +369,15 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Tới biển, cả hàng quay mặt ra khơi rồi lần lượt thả đèn hoa. Đứng yên ở mép nước là đèn của mình cũng xuống theo. Gió đất đẩy đèn ra xa; đèn của người chơi ra tới khơi thì cả phố được 15 Xu.
   - Mỗi lượt rước mỗi người một cây đèn. Bỏ hàng đi quá xa, hay tay bận việc khác, thì đèn được trả lại.
   - Ba khám phá: thả đèn, châm lại nến, xin lửa của bạn.
+
+### Dung nham
+
+Luật ở `packages/sim/src/lava.ts`, hình ở `gfx/lava.ts`, tiếng ở `play/lava.ts`. Năm dòng chảy từ miệng núi lửa theo cùng một công thức ở luật và ở shader, nên chỗ nào trông nóng thì chỗ ấy nóng thật. Hai dòng đổ ra biển, nước bốc hơi trắng.
+
+- Đậu giẫm lên thì bật nảy về bờ mình đứng lúc nãy, người nóng lên một ít, không mất gì cả.
+- Vừa ở biển lên (trong 14 giây) thì lớp hơi dưới chân đỡ được 3,2 giây, đủ chạy qua. Cõng bạn trên đầu thì hơi hết nhanh gần gấp đôi.
+- Không khí sát mặt dung nham nóng 700 °C, nên những luật có sẵn tự chạy: kem chảy, thùng pháo nổ, gạch băng tan, quả tuyết bốc hơi, gà vịt heo nhảy tưng. Nồi phở nguội đặt lên thì nóng lại trong chừng mười giây, sôi ở 100 °C và dừng ở đó.
+- Ba khám phá: chạy qua bằng chân ướt, cõng bạn qua, hâm nồi phở.
 
 ### Cá chép hoá rồng
 
