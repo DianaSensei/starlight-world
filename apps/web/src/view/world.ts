@@ -50,7 +50,7 @@ import { rod, TownView } from './town';
 /** So far below its place a load is drawn for whoever carries it and looks through the eyes of the bean, m. */
 const LOW = 0.3;
 /** What a ghost shows besides the frame of the part: a sail is chosen by its cloth, a rudder by its blade. */
-const MORE: Partial<Record<string, readonly string[]>> = { sail: ['sail.cloth'], rudder: ['rudder.blade'], pulley: ['pulley.block', 'pulley.wheel'], winch: ['winch.drum'], bell: ['bell.cup', 'bell.tongue'] };
+const MORE: Partial<Record<string, readonly string[]>> = { glass: ['glass.box'], ice: ['ice.shell'], sail: ['sail.cloth'], rudder: ['rudder.blade'], pulley: ['pulley.block', 'pulley.wheel'], winch: ['winch.drum'], bell: ['bell.cup', 'bell.tongue'] };
 export interface Ghost {
   model: string;
   p: Vec;
@@ -104,6 +104,8 @@ export class WorldView {
   private readonly ghost: Batches;
   /** Balloons that hang between the lens and their pilot. */
   private readonly haze: Batches;
+  /** Panes of glass. */
+  private readonly clear: Batches;
   private readonly still: Batches;
   private readonly critters = new CritterView();
   readonly town = new TownView();
@@ -152,7 +154,7 @@ export class WorldView {
     this.shafts = stage.tier === 'low' ? undefined : new Shafts(stage.camera);
     this.cloth = new Cloth(stage.camera, stage.tier === 'low' ? 10 : 24);
     this.ambient = new Ambient(terrain);
-    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp';
+    const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp' || n.endsWith('.corner') || n === 'bamboo.knot' || n === 'bamboo.tie';
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
     this.reef = new ReefView(terrain);
     this.town.still(this.still, () => {
@@ -172,6 +174,10 @@ export class WorldView {
     hm.mat.alpha = 0.5;
     hm.thin();
     this.haze = new Batches(stage.scene, kit, hm.mat, null, stage.sight);
+    const cm = kitMaterial(stage.scene, stage.air, null, 'clear');
+    cm.mat.alpha = 0.9;
+    cm.thin();
+    this.clear = new Batches(stage.scene, kit, cm.mat, null, stage.sight);
     this.machines = new MachineView(terrain, wake, this.ropes.gears.poses);
     this.nodes = resourceNodes(terrain);
     this.folk = new ResidentView(terrain, this.nodes);
@@ -200,8 +206,9 @@ export class WorldView {
     dyn.begin();
     this.ghost.begin();
     this.haze.begin();
+    this.clear.begin();
     const own = m.players.get(m.you)?.track.p;
-    this.machines.draw(m, dyn, fx, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
+    this.machines.draw(m, dyn, this.clear, fx, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
     const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
     // Best friends put a lantern of their own up.
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
@@ -276,6 +283,7 @@ export class WorldView {
     dyn.end();
     this.ghost.end();
     this.haze.end();
+    this.clear.end();
     for (const f of fx.flashes) spots.push({ x: f.p.x, y: f.p.y, z: f.p.z, k: f.k * 2, r: 16 });
     stage.lamps(spots);
     stage.drawSmoke();

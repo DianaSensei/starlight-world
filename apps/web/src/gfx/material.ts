@@ -91,7 +91,7 @@ if(abs(vS.x-.72)<.028){ly=${LAYER.wood}.;amt=.85;bmp=.5;tl=.8;
 else{ if(an.x>an.y&&an.x>an.z){q=vL.zy;qx=px.zy;qy=py.zy;}else if(an.y>an.z){q=vL.xz;qx=px.xz;qy=py.xz;}else{q=vL.xy;qx=px.xy;qy=py.xy;}
  if(abs(vS.x-.82)<.006){ly=${LAYER.grass}.;amt=vS.w>.3?.12:.4;bmp=vS.w>.3?.1:.35;tl=.9;}else if(vS.z>.1&&vS.x>.8){ly=${LAYER.cloth}.;amt=.3;bmp=.08;tl=.6;}else if(vS.x>.93){ly=${LAYER.stone}.;amt=1.;bmp=.55;tl=1.1;}else if(vS.x>.84){ly=${LAYER.cloth}.;amt=.8;bmp=.22;tl=.6;}else if(vS.x>.45&&vS.y<.3&&vS.z<.1){ly=${LAYER.stone}.;amt=.35;bmp=.12;tl=1.6;}}
 if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGrad(surfB,vec3(q/tl,ly),qx/tl,qy/tl);
- vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),vS.w*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}`;
+ vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),step(.98,vS.w)*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}`;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${NOISE}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);` : 'float kR=0.;'}float kPap=0.;`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
@@ -118,7 +118,7 @@ if(kB!=vec2(0.)){vec2 dh=-vec2(dot(kB,kQ.xy),dot(kB,kQ.zw));vec3 sx=dFdx(vPositi
 normalW=normalize(abs(det)*normalW-sign(det)*(dh.x*r1+dh.y*r2)*.6);}`,
           }
         : {}),
-      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'if(kitEnv.z>.5){float kv=1.-clamp(dot(viewDirectionW,normalW),0.,1.);finalColor.a*=.06+.94*kv*kv*kv;}',
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'if(kitEnv.z>.5){float kv=1.-clamp(dot(viewDirectionW,normalW),0.,1.);finalColor.a*=max(.06+.94*kv*kv*kv,vS.z);}',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness=vec2(vS.y,clamp(vS.x+kR,.05,1.));',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
 vec3 kc=vK*mix(vec3(1.),vP.rgb,vS.w);

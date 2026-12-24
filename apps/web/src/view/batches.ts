@@ -5,7 +5,7 @@ import { Batch, type Model } from '../gfx/kit';
 import type { Sight } from '../gfx/sight';
 
 /** Models drawn only between two distances, metres: the light one takes over from afar. */
-const SPAN: Record<string, readonly [number, number]> = Object.fromEntries(['p_blossom', 'p_green', 'p_bare'].flatMap((n) => [[n, [0, 24]], [`${n}2`, [24, 1e9]]]));
+const SPAN: Record<string, readonly [number, number]> = { 'bamboo.knot': [0, 15], 'bamboo.tie': [15, 1e9], ...Object.fromEntries(['p_blossom', 'p_green', 'p_bare'].flatMap((n) => [[n, [0, 24]], [`${n}2`, [24, 1e9]]])) };
 /** Corals that have a light model as well, and where it takes over. */
 export const TWINS: ReadonlySet<string> = new Set(['staghorn', 'finger', 'table', 'anemone', 'brain', 'sponge', 'chimney', 'urchin', 'star', 'conch'].map((n) => `r_${n}`));
 const TURN = 14;

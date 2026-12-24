@@ -23,6 +23,9 @@ SURF = {
     'ice': ('bfe6f7', .12, 0, .06, 0), 'snow': ('f3f8ff', .8, 0, 0, 0), 'leaf': ('5fa04a', .82, 0, 0, 0), 'leaf2': ('86bf57', .82, 0, 0, 0), 'pine': ('3f7a5a', .82, 0, 0, 0), 'pinelight': ('5d9a68', .82, 0, 0, 0), 'leafdeep': ('4a8a45', .82, 0, 0, 0), 'bloom': ('fff6f4', .82, 0, 0, .66), 'bloom2': ('f3dfe4', .82, 0, 0, .8), 'pollen': ('ffcf5a', .82, 0, 0, 0), 'leafshade': ('2f6338', .82, 0, 0, 0),
     'ironore': ('b0563a', .8, .25, 0, 0), 'copperore': ('3fae86', .7, .15, 0, 0), 'sulfur': ('f0d63c', .75, 0, 0, 0), 'lime': ('e6e0d0', .95, 0, 0, 0), 'sand': ('e8cf98', .95, 0, 0, 0),
     'black': ('16171d', .5, 0, 0, 0), 'eye': ('1b1a22', .25, 0, 0, 0), 'thatch': ('c9a15a', .95, 0, 0, 0), 'rope': ('dfc083', .95, 0, 0, 0), 'tile': ('8c3d3a', .7, 0, 0, 0), 'tile2': ('3f5f7a', .7, 0, 0, 0),
+    # Timber, bars, poles and bricks that take their whole colour from each copy: a mask of .96 tells the shader that no wood shows through.
+    'plank': ('ffffff', .72, 0, 0, .96), 'plank2': ('ccc4c2', .72, 0, 0, .96), 'plankgap': ('55504d', .72, 0, 0, .96), 'bar': ('ffffff', .42, .5, 0, .96), 'bar2': ('b4b8bf', .5, .5, 0, .96),
+    'pole': ('ffffff', .5, 0, 0, .96), 'pole2': ('c0b49a', .55, 0, 0, .96), 'clinker': ('ffffff', .95, 0, 0, .96), 'pane': ('d6f1f6', .06, 0, .1, 0), 'icepane': ('bfe6f7', .1, 0, .4, 0), 'iceedge': ('eef9ff', .3, 0, .6, 0), 'icecloud': ('f1fbff', .5, 0, .1, 0), 'foam2': ('e07f36', .8, 0, 0, 0), 'webbing': ('f1ece2', .85, 0, 0, 0), 'glint': ('ffffff', .2, 0, .34, 0), 'nail': ('4b4a4d', .45, .6, 0, 0), 'bracket': ('4d5463', .45, .6, 0, 0), 'cord': ('ead9b0', .85, 0, 0, 0), 'hole': ('3a2c1a', .95, 0, 0, 0),
     'melon': ('4e9a45', .4, 0, 0, 0), 'melon2': ('2d6b36', .4, 0, 0, 0), 'egg': ('fbeedd', .5, 0, 0, 0), 'cloth': ('ffffff', .9, 0, 0, 1), 'flag': ('ffffff', .875, 0, 0, 1), 'flagtrim': ('d9d0c2', .875, 0, 0, 1), 'flagcream': ('f8ecd2', .875, 0, 0, 0), 'flagred': ('d8433a', .875, 0, 0, 0), 'flagink': ('2b2530', .875, 0, 0, 0), 'sailcloth': ('ffffff', .9, 0, .03, 1), 'sailseam': ('c9bba6', .9, 0, .02, 1), 'canopy': ('ffffff', .82, 0, 0, 1), 'canopy2': ('d8d8d8', .82, 0, 0, 1), 'skin': ('ffe9c9', .6, 0, .3, 0), 'plaster': ('f3e4c8', .95, 0, 0, 0), 'steel': ('c9d2dc', .25, .9, 0, 0),
 }
 
@@ -52,13 +55,18 @@ class Shape:
         self.axis = self.bm.faces.layers.int.new('axis')
         # Normal in game axes that replaces the one of the face; zero means none.
         self.nrm = self.bm.verts.layers.float_vector.new('nrm')
+        # Where the origin of what is added next lies, and which way it is turned; None is the middle of the model.
+        self.frame = None
+        # What is added next is this much lighter or darker: one number, or one for red, green and blue.
+        self.tone = 1
+        self.tones = self.bm.faces.layers.float_vector.new('tone')
 
     def _add(self, tmp, surf, at, rot, bevel, seg=None):
         if bevel:
             seg = seg or (2 if bevel >= .024 else 1)
             bmesh.ops.bevel(tmp, geom=[e for e in tmp.edges if e.calc_face_angle(0) > .6], offset=bevel, segments=seg, affect='EDGES', profile=.7, clamp_overlap=True)
         m = Matrix.Translation(Vector(at)) @ Euler(rot, 'XYZ').to_matrix().to_4x4()
-        tmp.transform(m)
+        tmp.transform(self.frame @ m if self.frame else m)
         me = bpy.data.meshes.new('t')
         tmp.to_mesh(me)
         tmp.free()
@@ -71,10 +79,56 @@ class Shape:
         pts = [v.co for f in new for v in f.verts]
         span = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)]
         axis = span.index(max(span))
+        tone = Vector(self.tone if isinstance(self.tone, tuple) else (self.tone,) * 3) - Vector((1, 1, 1))
         for f in new:
             f[self.layer] = k
             f[self.axis] = axis
+            f[self.tones] = tone
         return self
+
+    def turn(self, at, x, y, z):
+        """From here on the axes of what is added point along x, y and z, and its origin lies at `at`."""
+        m = Matrix((x, y, z)).transposed().to_4x4()
+        m.translation = Vector(at)
+        self.frame = m
+        return self
+
+    def faces(self, polys, surf):
+        """Polygons that stand as they are given: anticlockwise seen from outside. Corners at the same place are one."""
+        t = bmesh.new()
+        seen = {}
+        for pts in polys:
+            vs = []
+            for p in pts:
+                k = tuple(round(c, 5) for c in p)
+                if k not in seen:
+                    seen[k] = t.verts.new(p)
+                if seen[k] not in vs:
+                    vs.append(seen[k])
+            if len(vs) > 2:
+                t.faces.new(vs)
+        return self._add(t, surf, (0, 0, 0), (0, 0, 0), 0)
+
+    def slab(self, line, top, drop, slope, surf):
+        """A flat piece that looks along +Z: its outline anticlockwise, its face at height `top`, and a rim that falls `drop` over `slope`."""
+        n = len(line)
+        c = [Vector(p) for p in line]
+        inner = []
+        for i in range(n):
+            a, b = (c[i] - c[i - 1]).normalized(), (c[(i + 1) % n] - c[i]).normalized()
+            side = Vector((-a.y - b.y, a.x + b.x))
+            k = side.length_squared
+            # Where both sides moved inwards meet.
+            inner.append(c[i] + side * (2 * slope / k if k > .4 else slope))
+        up = [(*p, top) for p in inner]
+        low = [(*p, top - drop) for p in c]
+        return self.faces([up] + [[low[i], low[(i + 1) % n], up[(i + 1) % n], up[i]] for i in range(n)], surf)
+
+    def stud(self, at, r, h, surf, seg=6, turn=0):
+        """The head of a nail, a rivet or a bolt that looks along +Z."""
+        x, y, z = at
+        ring = [(x + math.cos(turn + i / seg * math.tau) * r, y + math.sin(turn + i / seg * math.tau) * r, z) for i in range(seg)]
+        return self.faces([[ring[i], ring[(i + 1) % seg], (x, y, z + h)] for i in range(seg)], surf)
 
     def box(self, at, size, surf, bevel=.018, rot=(0, 0, 0), taper=None):
         t = bmesh.new()
@@ -538,9 +592,11 @@ class Shape:
             f.smooth = True
         surf = [f[self.layer] for f in self.bm.faces]
         axis = [f[self.axis] for f in self.bm.faces]
+        tones = [f[self.tones].copy() for f in self.bm.faces]
         self.bm.to_mesh(me)
         self.bm.free()
         ob = bpy.data.objects.new(self.name, me)
+        ob.color = (.9, .62, .28, 1)
         bpy.context.collection.objects.link(ob)
         col = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
         shade = [1.0] * len(me.loops)
@@ -571,7 +627,7 @@ class Shape:
         for p in me.polygons:
             hx, _, metal, glow, paint = SURF[self.keys[surf[p.index]]]
             rough = rough_of(self.keys[surf[p.index]], axis[p.index])
-            c = lin(hx)
+            c = [x * (1 + t) for x, t in zip(lin(hx), tones[p.index])]
             for li in p.loop_indices:
                 vi = me.loops[li].vertex_index
                 s = tot[vi] / cnt[vi]
@@ -605,9 +661,8 @@ def material():
     inv2 = nt.nodes.new('ShaderNodeMath')
     inv2.operation = 'SUBTRACT'
     inv2.inputs[0].default_value = 1
-    tint = nt.nodes.new('ShaderNodeRGB')
-    tint.name = 'Tint'
-    tint.outputs[0].default_value = (.9, .62, .28, 1)
+    # What a copy is painted with: here the colour of the object.
+    tint = nt.nodes.new('ShaderNodeObjectInfo')
     L = nt.links.new
     L(u.outputs[0], s.inputs[0])
     L(s.outputs['X'], b.inputs['Roughness'])
@@ -618,7 +673,7 @@ def material():
     L(inv2.outputs[0], mul.inputs['Factor'])
     a, bb = [i for i in mul.inputs if i.type == 'RGBA'][:2]
     L(c.outputs[0], a)
-    L(tint.outputs[0], bb)
+    L(tint.outputs['Color'], bb)
     out = next(o for o in mul.outputs if o.type == 'RGBA')
     L(out, b.inputs['Base Color'])
     L(out, b.inputs['Emission Color'])
@@ -639,7 +694,46 @@ def octa(n):
     return round(x * 127), round(z * 127)
 
 
-def pack(obs):
+def table(ob):
+    """The numbers of one model: a row for every corner, the corners of its triangles, its size and the step of its places."""
+    import numpy as np
+    keys = list(SURF)
+    me = ob.data
+    me.calc_loop_triangles()
+    surf = list(ob['surf'])
+    axis = list(ob['axis'])
+    col = me.color_attributes['Col'].data
+    nor = me.corner_normals
+    own = me.attributes['nrm'].data
+    size = max(max(abs(c) for c in v.co) for v in me.vertices)
+    step = max(size / 32767, GRAIN)
+    seen = {}
+    verts = []
+    idx = []
+    for t in me.loop_triangles:
+        _, _, metal, glow, paint = SURF[keys[surf[t.polygon_index]]]
+        rough = rough_of(keys[surf[t.polygon_index]], axis[t.polygon_index])
+        for li in t.loops:
+            v = me.vertices[me.loops[li].vertex_index].co
+            n = nor[li].vector
+            # Blender Z up -> game Y up.
+            pos = (round(v.x / step), round(v.z / step), round(-v.y / step))
+            nn = (n.x, n.z, -n.y)
+            o = own[me.loops[li].vertex_index].vector
+            if o.length > .5:
+                nn = (o.x, o.y, o.z)
+            rgb = tuple(round(255 * min(1, max(0, x)) ** (1 / 2.2)) for x in col[li].color[:3])
+            key = (*pos, *octa(nn), *(round(255 * x) for x in (rough, metal, glow, paint)), *rgb)
+            i = seen.get(key)
+            if i is None:
+                i = seen[key] = len(verts)
+                verts.append(key)
+            idx.append(i)
+    assert len(verts) < 65536, ob.name
+    return np.array(verts, np.int32), np.array(idx, np.int32), round(size, 5), step
+
+
+def pack(tables):
     """All models in one small file, read by apps/web/src/gfx/pack.ts.
 
     Behind a JSON header the numbers lie sorted by what they mean, each as the step from the one before and with low and
@@ -650,7 +744,6 @@ def pack(obs):
     import numpy as np
     head = []
     planes = [[] for _ in range(19)]
-    keys = list(SURF)
 
     def steps(a):
         return np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), np.int32))
@@ -663,52 +756,55 @@ def pack(obs):
             planes[first + 2 * c].append(z[:, c] & 255)
             planes[first + 2 * c + 1].append(z[:, c] >> 8 & 255)
 
-    for name, ob in obs.items():
-        me = ob.data
-        me.calc_loop_triangles()
-        surf = list(ob['surf'])
-        axis = list(ob['axis'])
-        col = me.color_attributes['Col'].data
-        nor = me.corner_normals
-        own = me.attributes['nrm'].data
-        size = max(max(abs(c) for c in v.co) for v in me.vertices)
-        step = max(size / 32767, GRAIN)
-        seen = {}
-        verts = []
-        idx = []
-        for t in me.loop_triangles:
-            _, _, metal, glow, paint = SURF[keys[surf[t.polygon_index]]]
-            rough = rough_of(keys[surf[t.polygon_index]], axis[t.polygon_index])
-            for li in t.loops:
-                v = me.vertices[me.loops[li].vertex_index].co
-                n = nor[li].vector
-                # Blender Z up -> game Y up.
-                pos = (round(v.x / step), round(v.z / step), round(-v.y / step))
-                nn = (n.x, n.z, -n.y)
-                o = own[me.loops[li].vertex_index].vector
-                if o.length > .5:
-                    nn = (o.x, o.y, o.z)
-                rgb = tuple(round(255 * min(1, max(0, x)) ** (1 / 2.2)) for x in col[li].color[:3])
-                key = (*pos, *octa(nn), *(round(255 * x) for x in (rough, metal, glow, paint)), *rgb)
-                i = seen.get(key)
-                if i is None:
-                    i = seen[key] = len(verts)
-                    verts.append(key)
-                idx.append(i)
-        assert len(verts) < 65536, name
-        a = np.array(verts, np.int32)
-        i = np.array(idx, np.int32)
+    for name, (a, i, size, step) in tables.items():
         halves(0, steps(a[:, :3]))
         turn = steps(a[:, 3:5])
         # Surfaces and colours repeat, so each model has a table of them.
-        table, which = np.unique(a[:, 5:], axis=0, return_inverse=True)
+        tab, which = np.unique(a[:, 5:], axis=0, return_inverse=True)
         halves(8, steps(which.reshape(-1, 1).astype(np.int32)))
-        fade = steps(table)
+        fade = steps(tab)
         # Corners are numbered in the order they are met: 0 is a new one, n the one met n places ago.
         back = np.maximum.accumulate(np.concatenate([[-1], i[:-1]])) + 1 - i
         for k, plane in ((6, turn[:, 0]), (7, turn[:, 1]), (10, back & 255), (11, back >> 8), *((12 + c, fade[:, c]) for c in range(7))):
             planes[k].append(plane & 255)
-        head.append({'n': name, 's': round(size, 5), 'q': step, 'v': len(verts), 'i': len(idx), 'c': len(table)})
+        head.append({'n': name, 's': size, 'q': step, 'v': len(a), 'i': len(i), 'c': len(tab)})
     h = json.dumps(head, separators=(',', ':')).encode()
     body = b''.join(np.concatenate(p).astype(np.uint8).tobytes() for p in planes)
     return gzip.compress(struct.pack('<I', len(h)) + h + body, 9, mtime=0), sum(x['v'] for x in head)
+
+
+def unpack(data):
+    """What `pack` was given, read back from its file."""
+    import gzip
+    import json
+    import struct
+    import numpy as np
+    raw = gzip.decompress(data)
+    n = struct.unpack('<I', raw[:4])[0]
+    head = json.loads(raw[4:4 + n])
+    v, i, c = (sum(h[k] for h in head) for k in 'vic')
+    o = 4 + n
+    planes = []
+    for size in [v] * 10 + [i] * 2 + [c] * 7:
+        planes.append(np.frombuffer(raw, np.uint8, size, o).astype(np.int32))
+        o += size
+    assert o == len(raw)
+
+    def walk(z):
+        return ((np.cumsum((z >> 1) ^ -(z & 1), axis=0) + 32768) & 65535) - 32768
+
+    out = {}
+    v = i = c = 0
+    for h in head:
+        at, ends, tint = slice(v, v + h['v']), slice(i, i + h['i']), slice(c, c + h['c'])
+        a = np.zeros((h['v'], 12), np.int32)
+        for k in range(3):
+            a[:, k] = walk(planes[2 * k][at] | planes[2 * k + 1][at] << 8)
+        for k in range(2):
+            a[:, 3 + k] = ((np.cumsum(planes[6 + k][at]) + 128) & 255) - 128
+        tab = np.stack([np.cumsum(planes[12 + k][tint]) & 255 for k in range(7)], 1)
+        a[:, 5:] = tab[walk(planes[8][at] | planes[9][at] << 8)]
+        back = planes[10][ends] | planes[11][ends] << 8
+        out[h['n']] = (a, (np.cumsum(back == 0) - (back == 0) - back).astype(np.int32), h['s'], h['q'])
+        v, i, c = at.stop, ends.stop, tint.stop
+    return out

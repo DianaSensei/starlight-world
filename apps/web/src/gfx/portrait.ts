@@ -1,5 +1,6 @@
 import { add as plus, addScaled, AXLE, bellSize, CELL, dist, isWheel, partRot, qAxis, QID, qMul, rotate, scale, sub, v3, type Blueprint, type PartKind, type Quat, type Vec } from '@starlight/sim';
 import { aim } from '../view/aim';
+import { dress, grows } from '../view/blocks';
 import { Gears, idle } from '../view/gear';
 import { PAINT_RGB, type Model } from './kit';
 
@@ -25,7 +26,7 @@ layout(location=0) in vec3 at;layout(location=1) in vec3 nor;layout(location=2) 
 uniform mat4 cam;out vec3 w;out vec3 n;out vec3 c;out vec4 s;out vec2 k;out vec3 o;
 void main(){w=at;n=nor;c=col;s=surf;k=seen;o=own;gl_Position=cam*vec4(at,1.);}`;
 const FRAG = `#version 300 es
-precision highp float;in vec3 w;in vec3 n;in vec3 c;in vec4 s;in vec2 k;in vec3 o;uniform vec3 eye;uniform vec3 light;out vec4 px;
+precision highp float;in vec3 w;in vec3 n;in vec3 c;in vec4 s;in vec2 k;in vec3 o;uniform vec3 eye;uniform vec3 light;uniform float veil;out vec4 px;
 float h1(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){if(s.x>1.5){float a=1.-k.x*k.y;px=vec4(0.,0.,0.,a*.62);return;}
@@ -34,7 +35,7 @@ vec3 N=normalize(n);vec3 V=normalize(eye-w);if(dot(N,V)<0.)N=-N;vec3 H=normalize
 float nl=max(dot(N,light),0.)*k.y;float r=clamp(s.x,.08,1.);float p=2./(r*r*r*r+1e-3);float sp=pow(max(dot(N,H),0.),p)*(p+2.)*.05*nl;
 vec3 f0=mix(vec3(.04),a,s.y);vec3 up=mix(vec3(.30,.24,.34),vec3(.62,.70,1.),N.y*.5+.5);float face=1.-max(dot(N,V),0.);
 vec3 l=a*(1.-.75*s.y)*(vec3(1.,.93,.8)*nl*1.55+up*.62*k.x)+f0*(vec3(1.,.93,.8)*sp+up*k.x*(.35+.9*(1.-r)))+up*pow(face,3.)*.22*k.x+c*s.z*1.1;
-l=l/(1.+max(max(l.r,l.g),l.b)*.32);px=vec4(pow(l,vec3(1./2.2)),1.);}`;
+l=l/(1.+max(max(l.r,l.g),l.b)*.32);l=pow(l,vec3(1./2.2));float v=veil<1.?max(veil,.12+.5*pow(face,3.)):1.;px=vec4(l*v,v);}`;
 
 interface Solid {
   at(x: number, y: number, z: number): number;
@@ -174,7 +175,10 @@ export class Portraits {
   private shoot(b: Blueprint): void {
     const { gl } = this;
     const s = solidOf(b);
-    const list: { m: Model; p: Vec; q: Quat; paint: readonly number[]; long?: number; size?: number }[] = [];
+    type Thing = { m: Model; p: Vec; q: Quat; paint: readonly number[]; long?: number; size?: number };
+    const list: Thing[] = [];
+    // Panes and the skin of ice are laid over the rest.
+    const thin: Thing[] = [];
     const gears = new Gears();
     for (const { way, hook } of cordsOf(b, gears)) {
       const [rope, claw] = [this.kit.get('l_rope'), this.kit.get('rope.hook')];
@@ -186,16 +190,23 @@ export class Portraits {
       });
       if (hook && claw) list.push({ m: claw, p: way[way.length - 1], q: QID, paint: PAINT_RGB[1] });
     }
+    for (const pieces of dress(b.parts.map((p, id) => ({ ...p, id }))).values())
+      for (const x of pieces) {
+        const m = this.kit.get(x.model);
+        if (m && x.model !== 'bamboo.tie') (x.model === 'glass.pane' ? thin : list).push({ m, p: v3(x.p.x + CELL / 2, x.p.y + CELL / 2, x.p.z + CELL / 2), q: x.q, paint: x.tint });
+      }
     for (const [i, p] of b.parts.entries()) {
+      if (grows(p.kind)) continue;
       const at = v3((p.x + 0.5) * CELL, (p.y + 0.5) * CELL, (p.z + 0.5) * CELL);
       const q = partRot(p.dir, p.yaw);
       const paint = PAINT_RGB[p.paint] ?? PAINT_RGB[0];
       const add = (name: string, o: Vec, turn?: Quat, size = 1): void => {
         const m = this.kit.get(name);
         const d = rotate(q, o);
-        if (m) list.push({ m, p: v3(at.x + d.x, at.y + d.y, at.z + d.z), q: turn ? qMul(q, turn) : q, paint, size });
+        if (m) (name === 'ice.shell' ? thin : list).push({ m, p: v3(at.x + d.x, at.y + d.y, at.z + d.z), q: turn ? qMul(q, turn) : q, paint, size });
       };
       add(p.kind, v3());
+      if (p.kind === 'ice') add('ice.shell', v3());
       const piece = PIECES[p.kind];
       if (piece) add(...piece);
       const pose = gears.poses.get(i);
@@ -204,13 +215,14 @@ export class Portraits {
       if (p.kind === 'bell') for (const name of ['bell.cup', 'bell.tongue']) add(name, v3(0, AXLE, 0), undefined, bellSize(p.cfg ?? 0));
     }
     const ground = 1600;
-    const v = new Float32Array((list.reduce((n, x) => n + x.m.pos.length / 3, 0) + ground) * WIDE);
-    const idx = new Uint32Array(list.reduce((n, x) => n + x.m.idx.length, 0) + 39 * 39 * 6);
+    const all = [...list, ...thin];
+    const v = new Float32Array((all.reduce((n, x) => n + x.m.pos.length / 3, 0) + ground) * WIDE);
+    const idx = new Uint32Array(all.reduce((n, x) => n + x.m.idx.length, 0) + 39 * 39 * 6);
     let n = 0;
     let i = 0;
     const lo = v3(1e9, 1e9, 1e9);
     const hi = v3(-1e9, -1e9, -1e9);
-    for (const { m, p, q, paint, long = 1, size = 1 } of list) {
+    const mesh = ({ m, p, q, paint, long = 1, size = 1 }: Thing): void => {
       const first = n;
       for (let k = 0; k < m.pos.length / 3; k++, n++) {
         const own = v3(m.pos[k * 3], m.pos[k * 3 + 1], m.pos[k * 3 + 2]);
@@ -227,7 +239,8 @@ export class Portraits {
         }
       }
       for (const x of m.idx) idx[i++] = first + x;
-    }
+    };
+    list.forEach(mesh);
     // The floor only shows the shadow that falls on it.
     const wide = 1.6;
     const g0 = n;
@@ -238,6 +251,8 @@ export class Portraits {
         v.set([at.x, at.y, at.z, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, sky, 0.45 + 0.55 * sun], n * WIDE);
         if (x < 39 && z < 39) for (const o of [0, 1, 40, 40, 1, 41]) idx[i++] = g0 + z * 40 + x + o;
       }
+    const whole = i;
+    thin.forEach(mesh);
     const { cam, eye } = frameOf(lo, hi);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
@@ -260,7 +275,18 @@ export class Portraits {
     const ib = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STREAM_DRAW);
-    gl.drawElements(gl.TRIANGLES, i, gl.UNSIGNED_INT, 0);
+    const veil = gl.getUniformLocation(this.prog, 'veil');
+    gl.disable(gl.BLEND);
+    gl.uniform1f(veil, 1);
+    gl.drawElements(gl.TRIANGLES, whole, gl.UNSIGNED_INT, 0);
+    if (i > whole) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.uniform1f(veil, 0.3);
+      gl.drawElements(gl.TRIANGLES, i - whole, gl.UNSIGNED_INT, whole * 4);
+      gl.depthMask(true);
+    }
     gl.deleteBuffer(vb);
     gl.deleteBuffer(ib);
   }
