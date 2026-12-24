@@ -82,7 +82,6 @@ describe('a bean on lava', () => {
     if (pal) {
       add(2, s.x + 0.6, s.z);
       p.lift = 2;
-      
     }
     go(g, 0.4);
     if (wet) p.wet = g.world.time;
@@ -108,6 +107,12 @@ describe('a bean on lava', () => {
     expect(far).toBeGreaterThan(half(1));
     expect(g.found).toContain('leiden');
     expect(g.found).not.toContain('leiden2');
+  });
+  test('gets a friend across on its head as well, when it does not dawdle', async () => {
+    const { g, top } = await cross(true, true);
+    expect(g.world.players.get(1)!.lift).toBe(2);
+    expect(top).toBeLessThan(1.2);
+    expect(g.found).toContain('leiden2');
   });
   test('stays only as long as the steam does', async () => {
     const { g, add } = await town();
