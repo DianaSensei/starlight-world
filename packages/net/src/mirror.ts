@@ -96,6 +96,8 @@ export interface ItemView {
   face?: boolean;
   /** Notes of a bell an animal comes to, a bit for each. */
   ear: number;
+  /** A kite that is in the air. */
+  up?: boolean;
 }
 export interface PlayerView {
   id: number;
@@ -255,7 +257,8 @@ export class Mirror {
           v.broken = (i[9] & 1) > 0;
           v.boxed = (i[9] & 2) > 0;
           v.face = (i[9] & 4) > 0;
-          v.ear = i[9] >> 3;
+          v.ear = (i[9] >> 3) & 255;
+          v.up = (i[9] & 2048) > 0;
           v.r = i[10] ?? undefined;
         }
         for (const p of m.players) {

@@ -307,7 +307,7 @@ export class Host {
       items: [...w.items.values()].map((i) => {
         const p = w.itemPos(i.id);
         const q = w.itemRot(i.id);
-        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0) | (earBits(this.game.minds.get(i.id)) << 3), i.r && r3(i.r)];
+        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0) | (earBits(this.game.minds.get(i.id)) << 3) | (w.kites.get(i.id)?.up ? 2048 : 0), i.r && r3(i.r)];
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();

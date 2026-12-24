@@ -41,6 +41,8 @@ const SOUNDS = 2.5;
 /** On summer evenings the first kites that stay up high are worth so much, Xu. */
 const PRIZE = 20;
 const PRIZES = 3;
+/** Whoever holds the line of a kite that lightning hits is black in the face for so long, s. */
+const SINGED = 90;
 
 /** Where a kind of kite hangs on the rack. */
 export function rackAt(kind: KiteKind): Vec {
@@ -137,6 +139,26 @@ export function takeLine(g: Game, p: Player, id: number): string | undefined {
   return undefined;
 }
 
+/** Lightning runs down the wet line, as it did for Franklin: into the cells of what that is tied to, or into whoever holds it. Of the kite nothing is left. */
+export function struckKite(g: Game, id: number, wh: number): void {
+  const w = g.world;
+  const k = w.kites.get(id);
+  const r = k && lineOf(w, id);
+  if (!k || !r) return;
+  const m = r.b?.k === 'part' ? w.machines.get(r.b.c) : undefined;
+  const got = m ? m.charge(wh) : 0;
+  if (got > 1) w.dirty.add(m!.con.id);
+  for (const who of [...r.hands.keys()]) {
+    const p = w.players.get(who);
+    if (!p) continue;
+    p.dust = { k: 'soot', s: SINGED };
+    const v = p.body.linvel();
+    p.body.setLinvel(v3(v.x, 6, v.z), true);
+    p.jumpLock = 0.2;
+  }
+  home(w, k);
+  if (!g.discover('kite_bolt', undefined, got > 1 ? `Sét chạy theo dây ướt xuống tận pin và nạp ${Math.round(got)} Wh.` : undefined)) g.note(0, 'bad', 'Sét đánh cháy mất con diều!', got > 1 ? `Pin ở đầu dây được nạp ${Math.round(got)} Wh.` : undefined);
+}
 /** Whoever had it in the arms has let go: the line stays in the hands, or in those of a friend who has walked off with it. */
 function freed(w: World, k: Kite, it: Cargo): void {
   const p = w.players.get(k.by);

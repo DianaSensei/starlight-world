@@ -59,6 +59,8 @@ const LEANS = 0.45;
 /** It fills with wind within a fifth of a second and loses it in half of one, 1/s. */
 const FILLS = 5;
 const SPILLS = 2;
+/** Heavy rain soaks the paper: so much of the lift is gone then. */
+const SOAKED = 0.25;
 /** From this pull on a line is tight, N. */
 const TIGHT = 0.8;
 /** Slower than this it lies still, m/s, and after so long it is no longer in the air, s. */
@@ -118,7 +120,7 @@ export function stepKites(w: World, dt: number): void {
     const m = b.mass();
     // As fast as the air makes it go along: a light thing takes that on within a few steps, so it must not overshoot.
     const soft = (1.2 * d.area * len(air)) / m;
-    b.applyImpulse(scale(airOn(d, air, k.full, from ? norm(sub(at, from)) : v3()), dt / (1 + soft * dt)), true);
+    b.applyImpulse(scale(airOn(d, air, k.full * (1 - SOAKED * w.sky.rain), from ? norm(sub(at, from)) : v3()), dt / (1 + soft * dt)), true);
   }
 }
 
