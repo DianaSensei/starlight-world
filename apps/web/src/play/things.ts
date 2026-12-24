@@ -38,7 +38,7 @@ function aboutGoods(m: Mirror, id: number): Say {
   const lines = [`${kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
   if (it.load) keys.push(['G', 'Mở thùng, cất vào túi']);
   const tip: Tip = { title: it.broken ? `${d.name} (hỏng)` : it.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}, ${it.load.n} phần` : d.name, lines, keys, bad: it.broken ? 'Mở sổ đơn (J) để gọi hàng mới' : undefined };
-  if (heavy) tip.warn = kg <= DRAG && it.kind !== 'snow' ? 'Một mình thì kéo lê được. Hai đậu thì nhấc bổng' : `Cần ${beansToLift(kg)} đậu cùng khiêng. ${it.kind === 'snow' ? 'Không thì đi vào nó mà đẩy' : 'Không thì dùng cần cẩu, tay kẹp, hoặc bôi xà phòng lên sàn mà đẩy'}`;
+  if (heavy) tip.warn = kg <= DRAG && it.kind !== 'snow' ? 'Một mình thì kéo lê được. Hai đậu thì nhấc bổng' : `Cần ${beansToLift(kg)} đậu cùng khiêng. ${it.kind === 'snow' ? 'Không thì đi vào nó mà đẩy' : 'Không thì dùng tời, cần cẩu, tay kẹp, hoặc bôi xà phòng lên sàn mà đẩy'}`;
   return { tip, cmd: { c: heavy ? 'haul' : 'grab', item: id } };
 }
 

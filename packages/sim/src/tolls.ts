@@ -28,7 +28,7 @@ export function tollBy(g: Game, pl: Player, c: number, p: Part): void {
   const m = g.world.machines.get(c)!;
   const at = m.posOf(p);
   m.bells.toll(p, 'hand', 1, Math.sign(dot(sub(at, pl.body.translation()), rotate(m.rotOf(p), SIDE))) || 1, pl.id);
-  if (g.world.players.size > 1) ping(g, pl, at, 'bell');
+  if (g.world.players.size > 1) ping(g, pl, at, 'partbell');
 }
 
 /** Pitch classes of a chord: the bells of Đô, Mi and Sol. */

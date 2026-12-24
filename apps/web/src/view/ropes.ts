@@ -28,12 +28,16 @@ const CLAW = 0.19;
 /** A loaded piece of rope next to a pulley or a drum is straight, although it is this much longer than the way: share, and metres. */
 const EVEN = 0.1;
 const EVENS = 0.4;
+/** With a load on it, the rope between two things that it touches goes this share of the way to the straight line in one step. */
+const TIGHT = 0.5;
 
 interface Bead extends Vec {
   /** Where it was a moment ago. */
   ox: number;
   oy: number;
   oz: number;
+  /** It touches the ground or a block. */
+  on: boolean;
 }
 /** A place that holds the rope, this far along. */
 interface Pin {
@@ -129,7 +133,7 @@ export class RopeView {
       const legs = this.legs(m, r, dt);
       if (!legs || legs.every((s) => s.pins.every((p) => gap(p.p, eye) > SIGHT))) continue;
       for (const s of legs) {
-        if (s.pins.some((p) => gap(p.p, eye) < LIVE + s.len * 0.5)) this.step(s, dt, this.near(m, s));
+        if (s.pins.some((p) => gap(p.p, eye) < LIVE + s.len * 0.5)) this.step(s, dt, this.near(m, s), r.load > 0);
         else this.lay(s);
         this.line(b, s, eye, time, r.load);
       }
@@ -138,7 +142,7 @@ export class RopeView {
     this.gears.end();
     this.torn = this.torn.filter((t) => t.until > time);
     for (const t of this.torn) {
-      this.step(t.s, dt, []);
+      this.step(t.s, dt, [], false);
       this.line(b, t.s, eye, time, 0, Math.min(1, (t.until - time) * 2));
     }
   }
@@ -223,7 +227,7 @@ export class RopeView {
       let s = old?.length === parts.length ? old[k] : undefined;
       if (!s) {
         s = { beads: [], from, len: l, pins: own, dt: 1 / 60, even };
-        for (let i = 0; i < n; i++) s.beads.push({ x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0 });
+        for (let i = 0; i < n; i++) s.beads.push({ x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0, on: false });
         this.lay(s);
       } else if (s.beads.length !== n) s.beads = resample(s.beads, n);
       return Object.assign(s, { from, len: l, pins: own, even });
@@ -349,7 +353,7 @@ export class RopeView {
     return out;
   }
 
-  private step(s: Strand, dt0: number, blocks: readonly Block[]): void {
+  private step(s: Strand, dt0: number, blocks: readonly Block[], loaded: boolean): void {
     const dt = clamp(dt0, 1 / 144, 1 / 30);
     const { beads, pins } = s;
     const h = s.len / (beads.length - 1);
@@ -391,11 +395,30 @@ export class RopeView {
       if (b) within(c, b.p, b.s - d);
       this.rests(c, blocks);
     });
+    if (loaded) this.tighten(s, blocks, h);
+  }
+  /** What carries a load leads straight from one thing that it touches to the next. */
+  private tighten({ beads, pins, from }: Strand, blocks: readonly Block[], h: number): void {
+    const held = pins.map((p) => clamp(Math.round((p.s - from) / h), 0, beads.length - 1));
+    let k = held[0];
+    for (let i = k + 1; i <= held[held.length - 1]; i++) {
+      if (!beads[i].on && !held.includes(i)) continue;
+      for (let j = k + 1; j < i; j++) {
+        const c = beads[j];
+        const p = mix(beads[k], beads[i], (j - k) / (i - k));
+        c.x = c.ox = c.x + (p.x - c.x) * TIGHT;
+        c.y = c.oy = c.y + (p.y - c.y) * TIGHT;
+        c.z = c.oz = c.z + (p.z - c.z) * TIGHT;
+        this.rests(c, blocks);
+      }
+      k = i;
+    }
   }
   /** Keeps a bead out of the ground and out of solid blocks, and slows it down where it touches. */
   private rests(c: Bead, blocks: readonly Block[]): void {
     const low = this.floor(c);
-    if (c.y < low) {
+    c.on = c.y < low;
+    if (c.on) {
       c.y = low;
       c.ox += (c.x - c.ox) * 0.55;
       c.oz += (c.z - c.oz) * 0.55;
@@ -421,6 +444,7 @@ export class RopeView {
           if (deep < least && !solid(i === 0 ? sign : 0, i === 1 ? sign : 0, i === 2 ? sign : 0)) [least, way, up] = [deep, i, sign];
         }
       if (way < 0) continue;
+      c.on = true;
       o[way] = up * (CELL / 2 + R);
       const at = add(k.p, rotate(k.q, v3(x * CELL + o[0], y * CELL + o[1], z * CELL + o[2])));
       c.x = at.x;
@@ -540,6 +564,6 @@ function resample(old: readonly Bead[], n: number): Bead[] {
     const f = (j / (n - 1)) * (old.length - 1);
     const i = Math.min(old.length - 2, Math.floor(f));
     const [a, b, t] = [old[i], old[i + 1], f - i];
-    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, ox: a.ox + (b.ox - a.ox) * t, oy: a.oy + (b.oy - a.oy) * t, oz: a.oz + (b.oz - a.oz) * t };
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, ox: a.ox + (b.ox - a.ox) * t, oy: a.oy + (b.oy - a.oy) * t, oz: a.oz + (b.oz - a.oz) * t, on: a.on && b.on };
   });
 }

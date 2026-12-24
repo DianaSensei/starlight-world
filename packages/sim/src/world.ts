@@ -396,7 +396,7 @@ export class World {
   spawnItem(kind: CargoKind, at: Vec, order = 0): Cargo {
     const { R, phys } = this;
     const d = cargoDef(kind);
-    const body = phys.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(0.05).setAngularDamping(d.shape === 'ball' ? 0.6 : 0.3).setCcdEnabled(true));
+    const body = phys.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinearDamping(0.05).setAngularDamping(d.calm ?? (d.shape === 'ball' ? 0.6 : 0.3)).setCcdEnabled(true));
     const desc = d.shape === 'box' ? R.ColliderDesc.roundCuboid(d.r - 0.03, d.r - 0.03, d.r - 0.03, 0.03) : d.shape === 'ball' ? R.ColliderDesc.ball(d.r) : d.shape === 'cage' ? R.ColliderDesc.convexHull(cage(d.r))! : R.ColliderDesc.roundCylinder(d.r - 0.03, d.r - 0.03, 0.03);
     const collider = phys.createCollider(desc.setMass(d.kg).setFriction(0.75).setRestitution(0.05).setCollisionGroups(GROUPS.item >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8), body);
     // Animals hold on with their feet, not by rubbing their belly.
