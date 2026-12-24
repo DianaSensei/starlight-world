@@ -14,6 +14,8 @@ const WILD = 0.42;
 const WORDS: readonly Shout[] = ['trai', 'phai', 'toi', 'lui', 'quay', 'dap'];
 /** Voices of the two children, Hz: she is small, he is a little rascal. */
 const KIDS = [[372], [268]] as const;
+/** So much louder than they are written, so that all of them are heard above the feast. */
+const PLAIN: Record<PotKind, number> = { xu: 3.2, sweets: 2.8, flour: 3.6, soot: 4, water: 1.3, bell: 2.4, hen: 2.6 };
 const GOOD: ReadonlySet<PotKind> = new Set(['xu', 'sweets', 'hen']);
 
 type PotEvent = Extract<WorldEvent, { t: 'whack' | 'pot' | 'call' }>;
@@ -58,8 +60,8 @@ export class ClaySound {
       }
       if (now < (this.idle[i] ??= now + any(1, 5))) return;
       this.idle[i] = now + (p.k === 'water' ? any(1.6, 2.6) : any(3.5, 7));
-      if (p.k === 'hen') this.voice.around(at, () => this.cluck(0.5 * v));
-      else if (p.k === 'water' && m.sky.cover < 0.3) this.voice.around({ x: at.x, y: FAIR.h, z: at.z }, () => this.voice.tone(any(1300, 1700), 0.05, 0.05 * v, 'sine', 820));
+      if (p.k === 'hen') this.voice.around(at, () => this.cluck(1.3 * v));
+      else if (p.k === 'water' && m.sky.cover < 0.3) this.voice.around({ x: at.x, y: FAIR.h, z: at.z }, () => this.voice.tone(any(1300, 1700), 0.05, 0.12 * v, 'sine', 820));
     });
   }
   /** How far it swings out just now, rad. */
@@ -69,8 +71,9 @@ export class ClaySound {
   }
 
   /** What is in it, for those who listen. */
-  private rattle(k: PotKind, v: number): void {
+  private rattle(k: PotKind, near: number): void {
     const { voice } = this;
+    const v = near * PLAIN[k];
     voice.tone(any(150, 175), 0.1, 0.035 * v, 'sawtooth', 128);
     switch (k) {
       case 'xu': for (let i = 0; i < 4; i++) voice.tone(any(2300, 4100), 0.09, 0.085 * v, 'triangle', undefined, i * 0.035 + any(0, 0.03)); break;
@@ -120,8 +123,9 @@ export class ClaySound {
     });
   }
 
-  private crash(k: PotKind, v: number): void {
+  private crash(k: PotKind, near: number): void {
     const { voice } = this;
+    const v = 0.8 * near;
     voice.tone(250, 0.13, 0.4 * v, 'triangle', 84);
     voice.hiss(3300, 0.13, 0.55 * v, 'bandpass', 1300);
     voice.hiss(1100, 0.24, 0.35 * v, 'lowpass', 260);
