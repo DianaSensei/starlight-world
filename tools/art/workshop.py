@@ -282,6 +282,18 @@ def ring_of_bricks(s, y0, y1, r0, r1, n, start, rnd, skip=lambda a: False, gap=.
         s.faces(outward(polys, p(am, (low + r1) / 2 - deep, (y0 + y1) / 2)), surf)
 
 
+def embers(s, at, wide, tall, n, k=1.0):
+    """A heap of coals against a dark wall that faces the front, and the glow behind it. at: the middle of its foot."""
+    rnd = random.Random(n)
+    x0, y0, z0 = at
+    for surf, w, h, z in (('m_hot', wide, tall, .0012), ('m_hotter', wide * .62, tall * .62, .0024)):
+        tops = [(x0 + w * (1 - i / 4), y0 + h * (.55 + .45 * (i % 2)) * (1 - abs(1 - i / 4) ** 3 * .5)) for i in range(9)]
+        s.prism([(x0 + w, y0), *tops, (x0 - w, y0)], z0, z0 + z, surf, 0)
+    for i in range(n):
+        x = x0 + wide * (-.92 + 1.84 * (i + .5) / n)
+        s.ball((x, y0 + rnd.uniform(.004, .016) * k, z0 + rnd.uniform(.007, .013)), rnd.uniform(.011, .016) * k, ('m_hot', 'm_soot', 'm_hotter', 'm_soot')[i % 4], (1.15, .85, .8), 6)
+
+
 @model
 def furnace(s):
     rnd = random.Random(5)
@@ -296,20 +308,18 @@ def furnace(s):
         band(s, (0, y, 0), 'y', r, .019, 'm_cast2', 30, False, .006, .014)
     s.cyl((-.13, -.108, .205), .012, .03, 'm_zinc', 'x', 8, .002)
     # Mouth: an arch of wedge bricks, an iron door ajar, embers and the light behind.
-    s.box((0, -.13, .19), (.18, .15, .05), 'm_hollow', .01)
-    s.box((0, -.15, .218), (.14, .09, .004), 'm_hot', 0)
-    s.box((0, -.165, .2205), (.1, .05, .003), 'm_hotter', 0)
+    # The kiln bulges and wears a hoop: the dark of the mouth lies in front of both.
+    s.prism([(.083, -.2)] + [(math.cos(i / 8 * PI) * .083, -.1 + math.sin(i / 8 * PI) * .07) for i in range(9)] + [(-.083, -.2)], .19, .2415, 'm_hollow', 0)
+    embers(s, (0, -.2, .2415), .076, .05, 11)
     for i in range(7):
         a = i / 6 * PI
-        s.box((math.cos(a) * .1, -.1 + math.sin(a) * .085, .222), (.034, .042, .05), 'm_brick3' if i % 2 else 'm_brick2', .005, (0, 0, a))
+        s.box((math.cos(a) * .1, -.1 + math.sin(a) * .085, .228), (.034, .042, .054), 'm_brick3' if i % 2 else 'm_brick2', .005, (0, 0, a))
     for x in (-.1, .1):
         for y in (-.185, -.14):
-            s.box((x, y, .222), (.038, .04, .05), 'm_brick2' if y < -.15 else 'm_brick3', .005)
-    s.box((0, -.206, .235), (.25, .018, .05), 'm_cast2', .004)
-    for i in range(6):
-        s.ball((-.06 + i * .024, -.19, .232 + .006 * (i % 2)), .014, 'm_hot' if i % 2 else 'm_soot', (1.1, .8, .9), 6)
+            s.box((x, y, .228), (.038, .04, .054), 'm_brick2' if y < -.15 else 'm_brick3', .005)
+    s.box((0, -.206, .24), (.25, .018, .054), 'm_cast2', .004)
     # The door hangs open at the left, with its hinges and a grip.
-    with s.place((-.112, -.135, .25), (0, -1.15, 0)):
+    with s.place((-.112, -.135, .256), (0, -1.15, 0)):
         s.prism([(-.0, -.062), (.0, .02), (-.02, .05), (-.05, .066), (-.08, .05), (-.1, .02), (-.1, -.062)], -.008, .008, 'm_cast', .004)
         for y in (-.035, .02):
             s.box((-.045, y, .011), (.09, .012, .006), 'm_cast2', .002)
@@ -342,9 +352,9 @@ def stove(s):
     for i, a in enumerate(around(9, .3)):
         s.ball((math.cos(a) * (.06 + .05 * (i % 2)), -.072, math.sin(a) * (.06 + .05 * (i % 2))), .022, ('m_hot', 'm_soot', 'm_hotter')[i % 3], (1.2, .8, 1), 6)
     # The hole where wood goes in: a rim of clay, embers, two billets and what fell out.
-    s.box((0, -.18, .196), (.15, .105, .05), 'm_hollow', .03)
-    s.torus((0, -.182, .214), .07, .013, 'm_clay2', 'z', 20, 6)
-    s.box((0, -.2, .2205), (.1, .04, .004), 'm_hot', 0)
+    s.cyl((0, -.182, .2), .069, .048, 'm_hollow', 'z', 18, 0)
+    s.torus((0, -.182, .216), .07, .013, 'm_clay2', 'z', 20, 6)
+    embers(s, (0, -.24, .224), .05, .046, 8, .7)
     for x, z, t in ((-.022, .27, .12), (.028, .262, -.2)):
         with s.place((x, -.222, z), (PI / 2 - .06, 0, t)):
             s.cyl((0, 0, 0), .0185, .13, 'm_bark', 'y', 9, .003)

@@ -173,7 +173,8 @@ export class WorldView {
     this.veils = new Veils(stage.scene, stage.air);
     this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, false, small);
     const gm = kitMaterial(stage.scene, stage.air, null, 'ghost');
-    gm.mat.alpha = 0.62;
+    gm.mat.alpha = 0.8;
+    gm.mat.needDepthPrePass = true;
     gm.set(1, 0);
     this.ghost = new Batches(stage.scene, kit, gm.mat, null, stage.sight);
     const hm = kitMaterial(stage.scene, stage.air, null, 'haze');
@@ -214,7 +215,7 @@ export class WorldView {
     this.haze.begin();
     this.clear.begin();
     const own = m.players.get(m.you)?.track.p;
-    this.machines.draw(m, dyn, this.clear, fx, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
+    this.machines.draw(m, dyn, this.clear, fx, stage, eye, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
     const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
     // Best friends put a lantern of their own up.
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];

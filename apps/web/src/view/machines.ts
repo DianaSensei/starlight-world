@@ -1,11 +1,14 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { add, CELL, dot, isWheel, len, localCentre, localRot, partDef, qAxis, QID, qMul, rotate, sub, v3, type Part, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
+import type { Fire } from '../gfx/fire';
 import type { Batch } from '../gfx/kit';
 import type { Ripples } from '../gfx/ripple';
+import type { Smoke } from '../gfx/smoke';
 import type { Batches } from './batches';
 import { BellView } from './bells';
 import { dress, grows, type Piece } from './blocks';
+import { drawEmbers } from './embers';
 import type { Fx } from './fx';
 import type { GearPose } from './gear';
 import { POP, popIn, type Pops } from './pops';
@@ -112,7 +115,7 @@ export class MachineView {
     this.works = new Works(terrain, gears, this.bells);
   }
 
-  draw(m: Mirror, b: Batches, clear: Batches, fx: Fx, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
+  draw(m: Mirror, b: Batches, clear: Batches, fx: Fx, stage: { fire: Fire; smoke: Smoke }, eye: Vec, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
     this.smoke += dt;
     Object.assign(this.works, { dt, time, now: m.shown, sky: m.sky });
     const puffNow = this.smoke > 0.09;
@@ -164,6 +167,7 @@ export class MachineView {
         const thin = pilot?.con === c.id && (part.kind === 'balloon' || part.kind === 'hydro') && hides(add(at, rotate(q, v3(0, 2.4, 0))), pilot);
         this.part(c, part, at, q, e, raw ?? 0, heat, flash, thin ? pilot.haze : b, clear);
         if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12, halo: 0.8 });
+        drawEmbers(stage, c, part, at, q, this.glow(c, part, e), eye, time, spots);
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
     }
