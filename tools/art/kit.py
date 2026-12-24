@@ -892,11 +892,12 @@ def table(ob):
     return np.array(verts, np.int32), np.array(idx, np.int32), round(size, 5), step
 
 
-def pack(tables):
+def pack(tables, rest={}):  # noqa: B006
     """All models in one small file, read by apps/web/src/gfx/pack.ts.
 
     Behind a JSON header the numbers lie sorted by what they mean, each as the step from the one before and with low and
-    high bytes apart: that way the final gzip finds five times as much to save as in plain vertices."""
+    high bytes apart: that way the final gzip finds five times as much to save as in plain vertices.
+    rest: where a piece that moves on a part sits while it does not: place, turn, how far it is drawn out; once for every copy."""
     import gzip
     import json
     import struct
@@ -927,6 +928,9 @@ def pack(tables):
         for k, plane in ((6, turn[:, 0]), (7, turn[:, 1]), (10, back & 255), (11, back >> 8), *((12 + c, fade[:, c]) for c in range(7))):
             planes[k].append(plane & 255)
         head.append({'n': name, 's': size, 'q': step, 'v': len(a), 'i': len(i), 'c': len(tab)})
+        if name in rest:
+            turns = [Euler(r, 'XYZ').to_quaternion() for _, r, *_ in rest[name]]
+            head[-1]['r'] = [[round(x, 5) for x in (*p, t.x, t.y, t.z, t.w, *(k or [1]))] for (p, _, *k), t in zip(rest[name], turns)]
     h = json.dumps(head, separators=(',', ':')).encode()
     body = b''.join(np.concatenate(p).astype(np.uint8).tobytes() for p in planes)
     return gzip.compress(struct.pack('<I', len(h)) + h + body, 9, mtime=0), sum(x['v'] for x in head)

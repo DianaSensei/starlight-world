@@ -17,11 +17,15 @@ import bells  # noqa: E402
 import blocks  # noqa: E402
 import fair  # noqa: E402
 import kites  # noqa: E402
+import cargo  # noqa: E402
+import chips  # noqa: E402
 import critters  # noqa: E402
 import dragon  # noqa: E402
 import dress  # noqa: E402
+import drives  # noqa: E402
 import elder  # noqa: E402
 import finds  # noqa: E402
+import fittings  # noqa: E402
 import goods  # noqa: E402
 import hats  # noqa: E402
 import islands  # noqa: E402
@@ -33,6 +37,7 @@ import landmarks  # noqa: E402
 import light  # noqa: E402
 import nature  # noqa: E402
 import places  # noqa: E402
+import power  # noqa: E402
 import reef  # noqa: E402
 import rigging  # noqa: E402
 import ropes  # noqa: E402
@@ -40,6 +45,7 @@ import shore  # noqa: E402
 import wall  # noqa: E402
 import wares  # noqa: E402
 import wear  # noqa: E402
+import workshop  # noqa: E402
 import wreck  # noqa: E402
 import yard  # noqa: E402
 
@@ -64,7 +70,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board', 't_shrine', 't_smithy', 't_igloo', 't_hut', 't_banyan', 't_dock')
 for i, (name, fn) in enumerate(todo.items()):
@@ -94,6 +100,8 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        'p_blossom': .2, 'p_green': .2, 'p_bush': .25, 'p_pine': .2, 'p_palm': .3, 'p_rock': .25, 'p_rockdark': .25, 'p_rocksnow': .25, 'p_cliff': .25, 'p_cliff2': .25, 'p_cliffdark': .3, 'p_cliffsnow': .25, 'p_lily': .25, 'p_mushroom': .25,
        # Lanterns hang by the hundred.
        't_lantern': .24, 't_lantern2': .24, 't_lantern3': .24, 't_lantern4': .24,
+       # Parts and what they carry: the pieces inside a part are too small for anybody to miss.
+       **{n: .24 for n in (*drives.DRIVES, *power.POWER, *chips.CHIPS, *workshop.WORKSHOP, *cargo.CARGO) if n not in fittings.TINY},
        # Beans come in crowds.
        'b_body': .34, 'b_face': .3, 'b_foot': .16, 'b_gui': .16, 'b_eye': .4, **{f'b_{n}.{s}': .22 for n in ('palm', 'rest', 'fist') for s in 'lr'},
        # Woven patterns are painted face by face: with fewer of them they turn into blots.
@@ -122,7 +130,7 @@ elif new:
         # A patch keeps every other model as it lies in the file: a few seconds instead of a minute, for trying things out.
         old = kit.unpack(open(path, 'rb').read()) if only else {}
         names = [n for m in todo for n in (m, m + '.far') if (n in new or n in old) and n.startswith('d_') == mine]
-        data, nv = kit.pack({n: new.get(n) or old[n] for n in names})
+        data, nv = kit.pack({n: new.get(n) or old[n] for n in names}, fittings.REST)
         with open(path, 'wb') as f:
             f.write(data)
         print('@@', file, len(data) // 1024, 'KB', nv, 'vertices', len(names), 'models')
@@ -166,7 +174,7 @@ if '--icons' in args or opt('--sheet'):
         cam.location = mid
         cam.data.ortho_scale = max(hi[0] - lo[0], hi[1] - lo[1]) * 1.06
 
-    pos = {'fan.spin': (0, 0, 0), 'turbine.spin': (0, -.16, .22), 'gyro.spin': (0, 0, .01), 'lever.arm': (0, 0, -.1), 'sail.cloth': (0, 0, .64), 'sail.tell': (0, 0, 3.22), 'elder.head': (0, -1.2, .03), 'elder.fin': (.74, -.78, -.04), 'elder.paddle': (.6, .98, -.06), 'elder.tail': (0, 1.28, -.02), 'elder.bell': (0, -1.42, -.13), 'elder.lamp': (0, 1.5, .98), 'dragon.crest': (0, 0, 0), 'dragon.head': (0, -.3, .05), 'dragon.jaw': (0, -.72, -.07), 'dragon.whisker': (.2, -1.54, .13), 'dragon.leg': (.3, 0, -.15), 'dragon.tail': (0, .4, 0), 'dragon.pearl': (0, -2.4, .5), 'carp.tail': (0, .38, 0), 'bell.cup': (0, 0, .19), 'bell.tongue': (0, 0, .19)}
+    pos = {'elder.head': (0, -1.2, .03), 'elder.fin': (.74, -.78, -.04), 'elder.paddle': (.6, .98, -.06), 'elder.tail': (0, 1.28, -.02), 'elder.bell': (0, -1.42, -.13), 'elder.lamp': (0, 1.5, .98), 'dragon.crest': (0, 0, 0), 'dragon.head': (0, -.3, .05), 'dragon.jaw': (0, -.72, -.07), 'dragon.whisker': (.2, -1.54, .13), 'dragon.leg': (.3, 0, -.15), 'dragon.tail': (0, .4, 0), 'dragon.pearl': (0, -2.4, .5), 'carp.tail': (0, .38, 0), 'bell.cup': (0, 0, .19), 'bell.tongue': (0, 0, .19)}
     if '--icons' in args:
         dst = os.path.join(OUT, 'icons')
         os.makedirs(dst, exist_ok=True)

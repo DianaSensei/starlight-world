@@ -22,8 +22,10 @@ def _lean(x, y):
 
 
 # Where the pieces of a part that move on their own sit while it rests: place, turn and how far they are stretched along Y, once for every copy.
-# The game keeps the same list in apps/web/src/view/pieces.ts; what is missing here sits on the origin.
+# This goes into kit.bin with the models, where the game finds it, and it is how the icons are taken.
 REST = {
+    **{n: [((0, 0, 0), (0, 0, 0))] for n in ('fan.spin', 'prop.spin', 'drill.spin', 'rotor.top', 'belt.top', 'plate.top', 'firework.cap', 'winch.drum', 'rudder.blade')},
+    'sail.cloth': [((0, .64, 0), (0, 0, 0))], 'sail.tell': [((0, 3.22, 0), (0, 0, 0))],
     'hinge.leaf': [((0, .25, 0), (0, 0, 0))], 'rotor.pinion': [((.176, 0, .176), (0, 0, 0))], 'piston.head': [((0, .25, 0), (0, 0, 0))],
     'gyro.spin': [((0, .01, 0), (0, 0, 0))], 'turbine.spin': [((0, .22, .16), (0, 0, 0))], 'lever.arm': [((0, -.11, 0), (-.6, 0, 0))],
     'memory.flap': [((0, -.095, .115), (.5, 0, 0))], 'timer.glass': [((0, .022, 0), (0, 0, 0))], 'pulse.arm': [((0, -.13, .073), (0, 0, .3))],
@@ -34,6 +36,9 @@ REST = {
     'belt.rib': [((0, 0, z), (0, 0, 0)) for z in (-.16, .09)],
     'clamp.jaw': [((math.cos(a) * .195, -.03, math.sin(a) * .195), (0, -a, 0)) for a in (0, PI / 2, PI, PI * 1.5)],
 }
+
+# Pieces of so few triangles that a light model for far away would save nothing.
+TINY = {'rotor.pinion', 'piston.rod', 'belt.rib', 'belt.top', 'memory.flap', 'pulse.arm', 'lever.arm', 'altimeter.hand', 'altimeter.mark', 'thermo.column', 'thermo.mark', 'cooler.spin'}
 
 
 def _euler(x, y, z):
