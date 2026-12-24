@@ -375,6 +375,8 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Bốn khám phá: đập trúng một niêu, đập ngay sau tiếng "Đập!" của bạn, bụi bột nổ, gà trong niêu.
 - **Diều trên trời** (`view/kites.ts`, `tools/art/kites.py`, tiếng ở `play/flute.ts`): chiều hè từ 16 giờ, trời khô, sáu đứa trẻ ở sân hội, Đồi Gió, đảo đầu tiên và Chợ Đêm thả diều tới 22 giờ. Có ba loại: diều sáo mang mặt trời trống đồng và ba ống sáo tre, diều cá chép, diều bướm gắn đèn cho buổi tối.
   - Chỗ của từng con diều suy ra từ đồng hồ và gió (`wind`), nên không phải gửi hay lưu gì. Dây võng theo phần dây thừa, đuôi giấy bay theo gió thổi qua diều.
+  - Giá diều cho người chơi đứng sau sân nhảy sạp, lúc nào cũng treo đủ ba con (`rack` trong `view/kites.ts`). Diều sáo nằm trên xà như tấm biển nên đứng ở chợ đã thấy.
+  - Diều đang cầm được vẽ dựng đứng bên phải người, cá chép đưa mũi ra trước, hai loại kia đưa cánh ra trước, để không che ống kính và không quệt đất. Người giữ dây cầm cuộn dây bằng hai tay và ngả ra sau theo lực kéo. Buông tay thì cuộn dây rơi xuống và bị diều kéo đi.
   - Sáo ngân theo ngũ cung hợp với nhạc của phố: gió dưới 2,6 m/s thì im, càng mạnh càng vang; dây càng dài tiếng càng trầm. Nghe được trong khoảng 200 m, nhưng nhỏ hơn nhạc.
 - **Rước đèn** (`march.ts`): tối mùa thu, lúc 17 giờ 54 và 20 giờ 27, chín đứa trẻ xếp hàng từ sân hội đi vào chợ, vòng quanh cây đa rồi vòng ngoài sân hội ra mép biển, chừng 85 giây. Đứa đi đầu đánh trống con. Chỗ của từng đứa suy ra từ đồng hồ nên không phải gửi. Tối đó có mưa thì nghỉ.
   - Đi sát hàng thì được đưa một cây đèn: ông sao, cá chép hoặc thỏ. Ai chưa rước lần nào thì thấy biển chỉ đường tới hàng, dù vào phố muộn.

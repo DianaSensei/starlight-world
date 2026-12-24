@@ -115,6 +115,8 @@ export class ReelSound {
     let best = { loud: 0, side: 0, v: 0, up: false, share: 0 };
     for (const id of this.ropes.keys()) if (!m.ropes.has(id)) this.ropes.delete(id);
     for (const r of m.ropes.values()) {
+      // The line of a kite tells its pull in percent and makes no sound of its own.
+      if (r.line) continue;
       const share = (r.load * 9.81) / ROPE_BREAK;
       for (const via of r.via ?? []) {
         const p = viaPoint(m, via);

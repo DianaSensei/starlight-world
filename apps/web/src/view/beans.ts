@@ -38,6 +38,8 @@ export interface BeanPose {
   cord?: { up: number; pull: boolean };
   /** A reel with the line of a kite in both hands: how steeply it goes up, rad, and how hard it pulls, 0..1. */
   spool?: { up: number; pull: number };
+  /** Something large hangs at its right side, held with both hands. */
+  flank?: boolean;
   /** Holds two poles right ahead, this far from the middle and this much raised, m. */
   clap?: { apart: number; up: number };
   /** Pulls on a rope beside it: how far it lies back and how hard it heaves just now, 0..1, and on which side of it the rope is, -1 or 1, and how high, m. */
@@ -241,6 +243,10 @@ export function drawBean(b: Batches, p: BeanPose): void {
       hy = 0.04 + 0.16 * Math.sin(p.spool.up) + 0.03 * Math.sin(t * 5) * p.spool.pull;
       hz = 0.37;
       if (side > 0) b.get('t_kitespool').add(local(0, hy, hz, q), qMul(q, qAxis(X, t * 0.4)), s);
+    } else if (p.flank) {
+      hx = side < 0 ? -0.46 : -0.2;
+      hy = side < 0 ? 0.08 : 0.14;
+      hz = side < 0 ? 0.12 : 0.34;
     } else if (p.cord && p.grounded && !p.seated) {
       // One hand behind the other on the rope; each goes ahead in turn when they pull.
       hx = side * 0.05;

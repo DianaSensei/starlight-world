@@ -60,6 +60,9 @@ export class Batch {
   /** What `Bare` this model is, and a stand-in for the time being: machines that drive about shake snow off. */
   private readonly bare: Bare;
   over: { bare?: Bare } = {};
+  /** Scenery that makes itself small for an eye nearer than this, m, so that a bush never fills the picture. */
+  shy = 0;
+  private wary = false;
 
   constructor(scene: Scene, model: Model, material: Material, shadows: boolean) {
     this.reach = model.reach ?? 1;
@@ -94,8 +97,11 @@ export class Batch {
   }
   /** Picks the copies of scenery that are in view now. */
   sort(): void {
-    const { held, sight } = this;
-    if (!held || !sight || this.seen === sight.turn) return;
+    const { held, sight, wary } = this;
+    if (!held || !sight) return;
+    if (this.shy) this.wary = held.some((h) => sight.near(h.p, this.shy));
+    // While the eye is close to one of these the picture changes with every step of it.
+    if (this.seen === sight.turn && !wary && !this.wary) return;
     this.seen = sight.turn;
     this.sorting = true;
     this.begin();
@@ -158,6 +164,13 @@ export class Batch {
     if (this.held && !this.sorting) return void this.held.push({ p, q, sx, sy, sz, paint, lit });
     if (this.sight && !this.sight.sees(p, this.reach * Math.max(sx, sy, sz), this.cast, this.far)) return;
     if (this.from && this.sight?.near(p, this.from)) return;
+    if (this.wary && this.sight) {
+      const k = this.sight.room(p, this.shy);
+      if (k < 0.05) return;
+      sx *= k;
+      sy *= k;
+      sz *= k;
+    }
     if (this.n >= this.cap) this.grow();
     const o = this.n * 16;
     const m = this.mat;

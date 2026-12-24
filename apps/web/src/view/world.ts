@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, AXLE, bellSize, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, partDef, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, AXLE, bellSize, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isKite, len, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -123,6 +123,7 @@ export class WorldView {
   private readonly tug = new TugView();
   readonly pots = new PotsView();
   readonly kites: KitesView;
+  private flown: ReturnType<typeof kitesOf> = [];
   private readonly cloth: Cloth;
   private readonly shafts?: Shafts;
   private readonly flames = new FlameView();
@@ -213,7 +214,8 @@ export class WorldView {
     this.march.draw(dyn, fx, m, eye, own, time, dt, stage.sky.state.night, spots);
     this.tug.draw(dyn, fx, m, time, dt, eye, own);
     this.pots.draw(dyn, fx, m, time, dt, eye, own);
-    this.kites.draw(dyn, m, kitesOf(m), time, dt, eye, own, stage.sky.state.night, spots);
+    this.flown = kitesOf(m);
+    this.kites.draw(dyn, m, this.flown, time, dt, eye, own, stage.sky.state.night, spots, marks.target);
     const blind = !!clothOf(m.pots, m.you) && !!marks.hideMe;
     this.shafts?.frame(stage.sky.state, blind || eye.y < 0 ? 0 : (1 - seasons.weather.gloom) ** 2, dt);
     this.cloth.frame(blind, this.walk.get(m.you)?.speed ?? 0, time, dt);
@@ -243,6 +245,8 @@ export class WorldView {
     const slip = this.glide(marks.ghosts[0]?.p, dt);
     const shine = -0.42 - 0.12 * Math.sin(time * 5);
     for (const g of marks.ghosts) {
+      // A kite is not set down with care.
+      if (g.model.startsWith('c_kite')) continue;
       const worn = g.heat && g.heat > 0.5 ? g.heat : 0;
       this.ghost.get(g.model).add(v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? worn : 1, !g.ok ? 0 : g.model.startsWith('c_') ? -0.7 : shine);
     }
@@ -334,6 +338,8 @@ export class WorldView {
     if (i.kind === 'star') return this.star.draw(this.dyn, this.fx, i, held, eye, dt, time, this.spots);
     if (i.kind === 'snow') return drawBall(this.dyn, i, target ? time : -1);
     if (isCritter(i.kind)) return this.critters.draw(this.dyn, i, held, dt, time);
+    if (isKite(i.kind)) return;
+    if (i.kind === 'spool') return void this.dyn.get('t_kitespool').add(i.track.p, qMul(i.track.q, qAxis(v3(0, 0, 1), Math.PI / 2)), 1.2, 1.2, 1.2, 0, 1, 0, target ? -0.5 : 0);
     const d = cargoDef(i.kind as CargoKind);
     const p = i.track.p;
     if (i.broken) this.dyn.get(`c_${i.kind}`).add(v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
@@ -405,10 +411,13 @@ export class WorldView {
       const sticks = p.seated || p.carry || p.haul || p.rope || p.roll || p.glide ? undefined : band.sticks(p.id, time);
       const shoots = (this.shooting.get(p.id) ?? 0) > time && !p.carry && !p.haul && !p.rope && !p.glide && !p.roll;
       if (shoots) this.dyn.get('b_camera').add(v3(p.track.p.x + Math.sin(face) * 0.36, p.track.p.y + 0.13, p.track.p.z + Math.cos(face) * 0.36), qYaw(face));
+      const flies = p.rope ? this.flown.find((k) => k.who === p.id) : undefined;
+      const spool = flies && { up: Math.atan2(flies.p.y - p.track.p.y, Math.hypot(flies.p.x - p.track.p.x, flies.p.z - p.track.p.z)), pull: flies.pull };
+      const flank = !!p.carry && this.flown.some((k) => k.held === p.id);
       const hang = this.ropes.lead.get(p.id);
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
-      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), spool, flank, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.dive || p.rides) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
