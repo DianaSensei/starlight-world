@@ -181,9 +181,9 @@ export interface Moored {
 export const HULLS: Record<Moored['kind'], readonly [number, number]> = { boat: [0.65, 2.2], sampan: [0.76, 3], thung: [0.95, 0.95] };
 const moor = (kind: Moored['kind'], x: number, z: number, yaw: number, paint: number): Moored => ({ kind, x, z, yaw, paint });
 export const MOORED: readonly Moored[] = [
-  moor('sampan', 52.6, 62.2, -0.7, 1), moor('thung', 53.4, 57.9, 0.6, 0), moor('boat', 47.6, 67, 2.2, 2), moor('thung', 50.2, 66.2, 2.1, 0),
-  moor('boat', 97.6, 60.4, -0.5, 7), moor('thung', 99.3, 57.4, 1.2, 0), moor('thung', 96.6, 63.6, 2.9, 0), moor('sampan', 96.2, 80.6, 0.3, 3),
-  moor('boat', 85.4, -62.2, 0.25, 6), moor('thung', 86.6, -58.4, 0.4, 0),
+  moor('sampan', 52.6, 62.2, -0.7, 1), moor('thung', 53.4, 57.9, 0.6, 0), moor('boat', 47.6, 67, 2.2, 2), moor('thung', 51.2, 68, 2.1, 0),
+  moor('boat', 97.6, 60.4, -0.5, 7), moor('thung', 100, 56.4, 1.2, 0), moor('thung', 95.8, 65, 2.9, 0), moor('sampan', 96.2, 80.6, 0.3, 3),
+  moor('boat', 85.4, -62.2, 0.25, 6), moor('thung', 87, -57.8, 0.4, 0),
 ];
 
 /** Townsfolk who hand out the story orders. */

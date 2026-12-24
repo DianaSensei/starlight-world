@@ -131,6 +131,13 @@ class Hull:
             s.box((x, y, (z0 + z1) / 2), (2 * w / n - .014, .022, z1 - z0), ('wood', 'cane', 'wood')[i % 3], .005)
 
 
+    def lid(self, s, n=16, v=.93):
+        """Closes the open hull right under the gunwale. Never seen, see gfx/dry.ts."""
+        us = [i / n * 2 - 1 for i in range(n + 1)]
+        rim = [[self.at(u, v, side, -.01) for u in us] for side in (-1, 1)]
+        s.faces([[rim[0][i], rim[0][i + 1], rim[1][i + 1], rim[1][i]][::-1] for i in range(n)], 'wood')
+
+
 def oar(s, a, b, blade=.36):
     """An oar from its grip at `a` to the tip of its blade at `b`."""
     a, b = Vector(a), Vector(b)
@@ -184,6 +191,24 @@ def herring(s, x, y, z, l, yaw, surf='fish'):
 BANDS = ('basalt', 'basalt', 'wood', 'paint', 'garlic', 'paint')
 
 
+SAMPAN = (2.3, .66, .44, .34, .24, .6, .34)
+
+
+@model
+def t_boat_lid(s):
+    Hull().lid(s)
+
+
+@model
+def t_sampan_lid(s):
+    Hull(*SAMPAN).lid(s)
+
+
+@model
+def t_thung_lid(s):
+    s.faces([[(math.cos(-i / 24 * TAU) * .8, .42, math.sin(-i / 24 * TAU) * .8) for i in range(24)]], 'wood')
+
+
 @model
 def t_boat(s):
     """A rowing boat: painted planks over tarred ones, two oars, a basket for the catch and a lamp for the night."""
@@ -224,7 +249,7 @@ def t_boat(s):
 @model
 def t_sampan(s):
     """A longer boat that somebody lives on: a roof of woven bamboo, a mat, a stove, washing on a line."""
-    h = Hull(2.3, .66, .44, .34, .24, .6, .34)
+    h = Hull(*SAMPAN)
     h.draw(s, ('basalt', 'basalt', 'paint', 'paint', 'garlic', 'silkred'), 24)
     h.eye(s, .72, .72, .1)
     h.floor(s, -.8, .62, .17, 6)

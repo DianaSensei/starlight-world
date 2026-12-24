@@ -22,6 +22,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { MAP } from '@starlight/sim';
 import { Air, LampField, type LampSpot } from './air';
 import { bakeSurfaces, type Surfaces } from './bake';
+import { DRY } from './dry';
 import { Halos } from './halo';
 import { landMaterial, type LandMaterial } from './ground';
 import { kitMaterial, type KitMaterial } from './material';
@@ -52,7 +53,7 @@ export const TIERS: Record<Tier, Quality> = {
   high: { name: 'Đẹp', ratio: 2, shadow: 2048, ssao: true, msaa: 4, density: 1, lawn: 27, lawnFill: 1, tile: 1024, lamp: 2 },
 };
 
-const ORDER = ['lawn', 'skyisland', 'land', 'sky'];
+const ORDER = ['lawn', 'skyisland', 'land', 'sky', DRY];
 const CREASE = 1.15;
 // Creases are found in the picture of depths, which knows nothing of see-through things: water, clouds and falls would
 // wear the creases of what lies behind them. Those add their cover to the alpha of the picture, above the 1 of solid things.

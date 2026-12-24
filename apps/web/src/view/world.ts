@@ -1,5 +1,6 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
 import { add, addScaled, AXLE, bellSize, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isKite, len, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { Dry } from '../gfx/dry';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -165,6 +166,7 @@ export class WorldView {
       this.reef.still(this.still);
       this.wreck.still(this.still);
     });
+    this.town.dry = new Dry(stage.scene, kit);
     this.seasons = new Seasons(stage, kit, terrain, this.still);
     this.springs = new Springs(stage.scene, stage.air);
     this.veils = new Veils(stage.scene, stage.air);

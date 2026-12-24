@@ -1,6 +1,7 @@
 import { BUILDINGS, clamp, FOLKS, HOMES, HULLS, MOORED, RESIDENTS, qAxis, qMul, qYaw, rotate, SKY, smoothstep, v3, ZONES, type Building, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
+import type { Dry } from '../gfx/dry';
 import type { Ripples } from '../gfx/ripple';
 import { aim } from './aim';
 import { band } from './band';
@@ -58,6 +59,8 @@ export class TownView {
   private readonly hangs: Hang[] = [];
   private readonly ropes: Rope[] = [];
   private wave = 0;
+  /** Keeps the sea out of the moored boats. */
+  dry: Dry | null = null;
   /** Called when a lantern catches fire: where, its paint, and which one of the wave it is. */
   onLight: (at: Vec, paint: number, no: number) => void = () => {};
 
@@ -177,6 +180,7 @@ export class TownView {
       const yaw = m.yaw + (m.kind === 'thung' ? 0.5 * Math.sin(t * 0.13) : 0.04 * Math.sin(t * 0.4));
       const q = qMul(qYaw(yaw), qMul(qAxis(X, 0.03 * k * Math.sin(t * 1.1)), qAxis(v3(0, 0, 1), 0.05 * k * Math.sin(t * 0.8))));
       b.lay(`t_${m.kind}`, at, q, 1.15, 1.15, 1.15, m.paint, 1);
+      this.dry?.over(i, `t_${m.kind}_lid`, at, q, 1.15);
       // Two boxes, one longer and one wider, are near enough to a hull.
       const [w, l] = HULLS[m.kind];
       wake?.box(at, q, w * 0.55, 0.4, l * 0.75);
