@@ -8,7 +8,7 @@ beforeAll(() => RAPIER.init());
 const rnd = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 /** Two crude walkers take the bell up the stairs, each with waypoints, delays and errors of its own. */
-function trial(seed: number, form: 'line' | 'side' | 'same' | 'cross', wild: number): { ok: boolean; t: number; why: string; up?: number } {
+function trial(seed: number, form: 'line' | 'side' | 'same' | 'cross', wild: number): { ok: boolean; t: number; why: string; up?: number; gap?: number } {
   const r = rnd(seed * 7919 + 13);
   const g = new Game(RAPIER);
   g.done = ['first', 'bridge', 'cart', 'pho'];
@@ -31,6 +31,7 @@ function trial(seed: number, form: 'line' | 'side' | 'same' | 'cross', wild: num
   const starts = ps.map((p) => ({ ...p.body.translation() }));
   const fell: string[] = [];
   let up = 0;
+  let gap = 0;
   const ok = run(24, () => {
     t += 1 / 60;
     ps.forEach((p: Player, i) => {
@@ -47,24 +48,24 @@ function trial(seed: number, form: 'line' | 'side' | 'same' | 'cross', wild: num
       const a = Math.atan2(from[0] + (lx / long) * u - q.x, from[1] + (lz / long) * u - q.z) + s.err;
       Object.assign(p.input, s.wait > 0 ? { mx: 0, mz: 0 } : { mx: Math.sin(a), mz: Math.cos(a) });
       if (process.env.TRACE && i === 1 && ps[0].body.translation().z < 38.5 && Math.floor(t * 60) % 9 === 0) { const [A, B, C] = [ps[0].body.translation(), q, w.items.get(bell.id) ? w.itemPos(bell.id) : v3()]; const f = (v: { x: number; y: number; z: number }) => `${v.x.toFixed(2)} ${v.y.toFixed(2)} ${v.z.toFixed(2)}`; process.stdout.write(`@@ ${t.toFixed(2)} 1:${f(A)}${ps[0].haul ? '' : '-'} 2:${f(B)}${p.haul ? '' : '-'} bell ${f(C)} k ${st[0].k}${st[1].k}\n`); }
-      if (!up && w.items.get(bell.id) && w.itemPos(bell.id).y > 7.95) up = t;
+      if (!up && w.items.get(bell.id) && w.itemPos(bell.id).y > 7.95) { up = t; const [A, B, C] = [ps[0].body.translation(), ps[1].body.translation(), w.itemPos(bell.id)]; gap = (C.z - A.z) * (B.z - C.z) > 0 ? 1 : 0; }
       if (!p.haul && !fell[i]) fell[i] = `${i + 1} let go at ${q.x.toFixed(1)} ${q.y.toFixed(1)} ${q.z.toFixed(1)}`;
     });
     return g.done.includes('bell') || ps.every((p) => !p.haul);
   });
   // At the top both let go when it is over the ring
   const q = w.items.get(bell.id) ? w.itemPos(bell.id) : undefined;
-  if (!q) return { ok: true, t, why: '', up };
+  if (!q) return { ok: true, t, why: '', up, gap };
   if (ps.some((p) => p.haul) && q.y > 7.9) { for (const p of ps) g.command(p.id, { c: 'drop' }); run(2.5, () => g.done.includes('bell')); }
-  return { ok: g.done.includes('bell'), t, up, why: ok ? `${fell.filter(Boolean).join(', ')}, bell ${q.x.toFixed(1)} ${q.y.toFixed(1)} ${q.z.toFixed(1)}` : `ends at ${q.x.toFixed(2)} ${q.y.toFixed(1)} ${q.z.toFixed(2)}` };
+  return { ok: g.done.includes('bell'), t, up, gap, why: ok ? `${fell.filter(Boolean).join(', ')}, bell ${q.x.toFixed(1)} ${q.y.toFixed(1)} ${q.z.toFixed(1)}` : `ends at ${q.x.toFixed(2)} ${q.y.toFixed(1)} ${q.z.toFixed(2)}` };
 }
-const [name, mid, slow, wary, front, slide, brake, slip] = (process.env.V ?? 'all,1,1,1,0,0,0,0').split(',');
+const [name, tail] = (process.env.V ?? 'all,0').split(',');
 it(name, () => {
-  (globalThis as unknown as { K: unknown }).K = { mid: mid === '1', slow: slow === '1', wary: wary === '1', front: Number(front), slide: slide === '1', brake: Number(brake), slip: Number(slip) };
+  (globalThis as unknown as { K: unknown }).K = { tail: Number(tail) };
   if (process.env.TRACE) { const [f, w, s] = process.env.TRACE.split(','); const x = trial(Number(s), f as 'line', Number(w)); process.stdout.write(`@@ ${JSON.stringify(x)}\n`); return; }
   for (const form of ['line', 'side', 'same', 'cross'] as const) for (const wild of [0.05, 0.25]) {
     const rs = Array.from({ length: 6 }, (_, i) => trial(i + 1, form, wild));
     const top = rs.filter((x) => x.up).length;
-    process.stdout.write(`@@ ${name} ${form} ${wild} done ${rs.filter((x) => x.ok).length}/6, up ${top}/6, after ${rs.map((x) => (x.up ? x.up.toFixed(0) : '-')).join(' ')} s ${rs.filter((x) => !x.ok).map((x) => x.why).slice(0, 4).join(' | ')}\n`);
+    process.stdout.write(`@@ ${name} ${form} ${wild} done ${rs.filter((x) => x.ok).length}/6, between ${rs.filter((x) => x.gap).length}/6, up ${top}/6, after ${rs.map((x) => (x.up ? x.up.toFixed(0) : '-')).join(' ')} s ${rs.filter((x) => !x.ok).map((x) => x.why).slice(0, 4).join(' | ')}\n`);
   }
 }, 100000);

@@ -1,0 +1,26 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { it } from 'vitest';
+import { Game } from './game';
+import { v3 } from './math';
+import { buildPreset } from './presets';
+import { analyse } from './structure';
+import { kgOf } from './parts';
+import { idleInput } from './players';
+it('keys', async () => {
+  await RAPIER.init();
+  const g = new Game(RAPIER); g.sandbox = true; const w = g.world;
+  const c = buildPreset('keys'); c.pos = v3(-60.25, 2.75, 40.25); c.id = w.id(); c.live = true; w.rebuild(c);
+  const kg = c.parts.filter((p) => p.kind === 'bell').map(kgOf); process.stdout.write(`@@ bells ${kg.map((x) => x.toFixed(0)).join(' ')} total ${kg.reduce((a, b) => a + b, 0).toFixed(0)}\n`);
+  const load = new Map<number, number>(); const s = analyse(c.parts, load); process.stdout.write(`@@ worst ${[...s.ratio].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, r]) => { const p = c.parts.find((q) => q.id === id)!; return `${r.toFixed(2)} ${p.kind}(${p.x},${p.y},${p.z})`; }).join(' ')}\n`);
+  const p = w.addPlayer(1, 'A', 1); const top = w.machines.get(c.id)!.posOf(c.parts.find((q) => q.kind === 'plate' && q.z === 7)!);
+  p.body.setTranslation(v3(top.x + 1.6, 3.7, top.z), true);
+  let t = 0; const log: string[] = [];
+  const run = (s: number, each: () => void) => { for (let i = 0; i < s * 60; i++) { each(); g.tick(); t += 1 / 60; for (const e of w.events) { if (e.t === 'toll') log.push(`${t.toFixed(2)}:${e.note}/${e.k}${e.how[0]}`); if (e.t === 'break') log.push('BREAK'); } w.events = []; } };
+  const say = (tag: string) => { process.stdout.write(`@@ ${tag}: ${log.splice(0).join(' ')} at ${p.body.translation().x.toFixed(2)} ${p.body.translation().y.toFixed(2)} ${p.body.translation().z.toFixed(2)} lamps ${c.parts.filter((q) => q.kind === 'lamp').map((q) => (w.machines.get(c.id)!.effort.get(q.id) ?? 0).toFixed(0)).join('')}\n`); };
+  const go = (mx: number, mz: number, o = {}) => () => { p.input = { ...idleInput(), mx, mz, ...o }; };
+  run(1, go(0, 0)); say('stand');
+  run(0.36, go(-1, 0)); run(0.6, go(0, 0)); say('step on');
+  run(1.1, go(0, -0.9)); say('walk along'); run(1, go(0, 0)); say('after');
+  run(2.0, go(0, 0.4)); say('slowly back'); run(1, go(0, 0)); say('after');
+  let k = 0; run(4, () => { k++; p.input = { ...idleInput(), mz: -0.18, jump: k % 60 < 6 }; }); say('hop'); run(0.6, go(-0, 0.9, { run: true })); say('run back');
+});

@@ -254,6 +254,26 @@ export const PRESETS = {
       for (const x of [0, 2, 4, 6, 8]) b.wire(eye, x === 4 ? b.put('lamp', 4, 4, 0, { dir: 3 }) : b.put('lamp', x, 5, 1, { dir: 4, paint: 1 + x / 2 }));
     },
   },
+  keys: {
+    name: 'Đàn chân',
+    text: 'Tám bàn cân nối với tám quả chuông. Chạy qua là thành một câu nhạc, thêm bạn thì chơi được cả bè. Chuông nào kêu, đèn chuông đó sáng.',
+    build(b) {
+      b.box('foundation', 0, 0, -1, 0, 0, 8);
+      for (const z of [-1, 8]) {
+        b.put('foundation', -1, 0, z);
+        b.box('iron', -1, 1, z, -1, 5, z);
+      }
+      b.box('iron', -1, 5, 0, -1, 5, 7);
+      b.put('charger', -1, 6, -1);
+      // Low notes on the left of whoever stands in front.
+      for (let i = 0; i < 8; i++) {
+        const z = 7 - i;
+        const bell = b.put('bell', -1, 4, z, { yaw: 1, cfg: i, on: b.at(-1, 5, z) });
+        b.wire(b.put('plate', 0, 1, z, { cfg: 5, paint: 1 + i }), bell);
+        b.wire(bell, b.put('lamp', -1, 6, z, { paint: 1 + i }));
+      }
+    },
+  },
   tug: {
     name: 'Xe kẹp',
     text: 'Đi chậm tới cho tay kẹp chạm thùng sắt, nó tự giữ và nhấc lên một chút. Gạch phía sau làm đối trọng.',
