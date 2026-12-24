@@ -363,6 +363,13 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
   - Lúc không ai chơi thì sợi thừng nằm sẵn trên vạch vôi, khăn đỏ ở giữa; giờ hội có ba người phố đứng chờ và vẫy. Có người nắm dây thì họ chạy lại đủ đội trong 6 giây. Phân thắng bại thì bên thua ngã sấp chừng hai giây, bên thắng nhảy, người xem reo.
   - Tiếng HÒ DÔ của hai đội (`play/heaving.ts`, `play/shout.ts`) tính từ nhịp trong luật chứ không từ tin nhắn trên mạng, nên nghe đúng lúc vạch khép lại. Khán giả đứng sau dây không giành phím E của sợi dây.
   - Ba khám phá: thắng một keo, hai bạn cùng đội giật đúng một tiếng DÔ rồi thắng keo ấy, hạ cả năm đội liền nhau.
+- **Đập niêu** (`pots.ts`, hình ở `view/pots.ts` và `gfx/cloth.ts`, tiếng ở `play/clay.ts`): năm niêu đất treo trên xà tre. Lấy khăn và gậy ở cọc, bị xoay 2,4 giây rồi mò đi đập, có ba gậy và 45 giây. Giàn được treo lại theo thứ tự mới ngay lúc bị xoay nên không nhớ trước được.
+  - Bịt mắt thì chỉ thấy nền vải đỏ, bóng đèn mờ xuyên qua vải và một khe hở nhỏ dưới mũi. Muốn thắng phải nghe.
+  - Mọi tiếng của trò này đến từ đúng chỗ của nó quanh đầu (`Sound.around`, HRTF): lệch trái phải khoảng 5,6 dB khi ở ngang tai, sau lưng thì đục hơn nên nghe loa ngoài cũng đoán được. Nhạc nhỏ lại khi đang bịt mắt.
+  - Niêu đung đưa thì đồ bên trong kêu: xu leng keng, kẹo lạo xạo, nước óc ách, chuông ngân, gà cục cục; bột và muội chỉ xào xạc. Đánh sượt cũng làm niêu lắc, nên gậy trượt vẫn cho biết niêu nào ở gần.
+  - Sáu lời hô có đủ dấu thanh (`play/shout.ts`): "trái" và "tới" vút lên ở cuối, "phải" gãy xuống, "lùi" trầm, "quay lại" ngang rồi nặng, "đập" ngắn. Dạng phổ đã so với giọng tiếng Việt của máy.
+  - Không bạn nào hô thì Bống và Tèo chạy ra đứng hai bên. Bống nói thật, Tèo luôn nói sai; hai giọng khác nhau và mỗi đứa một phía.
+  - Người đứng ngoài nhìn kỹ thì đoán được ruột niêu: nước nhỏ giọt (mùa đông có băng rủ), bột hoặc muội rơi lả tả, lông gà thò ra, giấy kẹo ló miệng, xu lấp lánh. Vỡ rồi thì cổ niêu còn treo trên dây.
 - **Rước đèn** (`march.ts`): tối mùa thu, lúc 17 giờ 54 và 20 giờ 27, chín đứa trẻ xếp hàng từ sân hội đi vào chợ, vòng quanh cây đa rồi vòng ngoài sân hội ra mép biển, chừng 85 giây. Đứa đi đầu đánh trống con. Chỗ của từng đứa suy ra từ đồng hồ nên không phải gửi. Tối đó có mưa thì nghỉ.
   - Đi sát hàng thì được đưa một cây đèn: ông sao, cá chép hoặc thỏ. Ai chưa rước lần nào thì thấy biển chỉ đường tới hàng, dù vào phố muộn.
   - Nến sợ không khí thổi qua nó, dù là gió thổi hay do mình chạy. Đi bộ thì cháy tốt, trừ khi đi mãi thẳng ngược gió; chạy thì một đến ba giây là tắt, trừ khi gió thổi từ sau lưng. Có người đứng phía đầu gió thì chỉ còn 35 phần trăm gió.
