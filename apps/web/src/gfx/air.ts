@@ -140,7 +140,13 @@ vec4 airDeep(vec3 v,vec3 eye,float l){float f=1.-exp(-l*.062);vec2 sl=airDir.xz/
 for(int i=0;i<5;i++){vec3 q=eye+v*far*(float(i)+.5)*.2;b+=airBeam(q.xz-sl*q.y)*exp(min(q.y,0.)*.1);}
 return vec4(airSea(v)*(1.-.12*airSun.w)+airSun.rgb*vec3(.16,.34,.30)*b*.42*(1.-exp(-far*.16))*(1.-.85*airSun.w)*(1.-.8*airMood.x)*smoothstep(-.9,.5,v.y),f);}
 vec4 airHaze(vec3 w,vec3 eye){vec3 v=w-eye;float l=length(v);v/=max(l,1e-3);if(airTop.w>.5)return airDeep(v,eye,l);float t=v.y*airFog.y;float o=airFog.x*exp(-airFog.y*max(eye.y,0.));
-o*=abs(t*l)<1e-3?l:(1.-exp(-t*l))/t;float f=1.-exp(-max(o,0.));vec3 h=normalize(vec3(v.x,max(v.y,.012),v.z));return vec4(airSky(h)+airGlow(h),f);}`;
+o*=abs(t*l)<1e-3?l:(1.-exp(-t*l))/t;float f=1.-exp(-max(o,0.));vec3 h=normalize(vec3(v.x,max(v.y,.012),v.z));return vec4(airSky(h)+airGlow(h),f);}
+// Only the sun itself may be brighter than where bloom sets in: any other bright patch would get a glaring edge.
+vec3 airTame(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));float k=max(0.,l-.5);return c*(l>.5?(.5+.14*(1.-exp(-k/.3)))/l:1.);}
+// The open sea far out, seen in the direction d that looks down on it. The water ends 850 m from the eye and the sky goes on with this, so whoever flies high sees no edge.
+vec3 airFar(vec3 d,vec3 eye){float up=max(-d.y,1e-4);vec4 hz=airHaze(eye+d*min(max(eye.y,.5)/up,6000.),eye);float fr=.02+.7*pow(1.-up,5.);
+vec3 light=airMid.rgb*.9+airTop.rgb*.7+vec3(.012,.016,.02)+airSun.rgb*.55*(1.-airSun.w)*(1.-.8*airMood.x);vec3 c=mix(vec3(.006,.075,.155)*light,airSky(normalize(vec3(d.x,up,d.z))),fr);
+return mix(c,airTame(hz.rgb),max(hz.a,1.-smoothstep(.004,.17,up)));}`;
 /** Shade of the clouds that drift over land and sea, 0..1. */
 const SHADE = `
 float airCloud(vec2 p){p+=airDir.w*vec2(1.25,.55);float a=sin(p.x*.041+1.9*sin(p.y*.019+.7))+sin(p.y*.047+1.7*sin(p.x*.023+2.1));float b=sin(p.x*.13+p.y*.07)+sin(p.y*.15-p.x*.06+1.);
