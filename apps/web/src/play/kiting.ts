@@ -13,8 +13,8 @@ const NEAR = 3.9;
 /** A line is tied to what is this near, and a kite picked up that lies this near, m. */
 const TIES = 3.2;
 const LIES = 2.6;
-/** So far off the reticle may be, rad: from a kite on the rack, from a reel that runs over the grass, and from a knot. */
-const [ASIDE, RUNS, KNOT] = [0.42, 0.9, 0.2];
+/** So far off the reticle may be, rad: from a kite on the rack, from a reel that runs over the grass, from a knot, and from a friend with a kite. */
+const [ASIDE, RUNS, KNOT, BESIDE] = [0.42, 0.9, 0.2, 0.5];
 
 const small = (s: string): string => s[0].toLowerCase() + s.slice(1);
 const nameOf = (kind: string): string => cargoDef(kind as CargoKind).name;
@@ -34,9 +34,10 @@ function slotAt(me: Vec, eye: { pos: Vec; dir: Vec }): { kind: KiteKind; at: Vec
 /** For free hands: a kite on the rack, the line of one that flies by itself, or a friend who holds one up.
  *  `near`: what rough aim finds. Unless `open` that is something else, and only a reel that a kite runs away with comes first. */
 export function kiting(m: Mirror, me: Vec, eye: { pos: Vec; dir: Vec }, seen: Hit | null, near: Hit | null = seen, open = true): (Say & { at: Vec }) | null {
-  // Rough aim is enough for a friend with a kite.
+  // Rough aim is enough for a friend with a kite, also past the table or the post in between.
   const who = seen?.t === 'bean' ? seen : near;
-  const mate = who?.t === 'bean' ? m.players.get(who.id) : undefined;
+  const past = !who || who.t === 'ground' || who.t === 'building';
+  const mate = who?.t === 'bean' ? m.players.get(who.id) : past ? [...m.players.values()].find((p) => p.id !== m.you && isKite(m.items.get(p.carry)?.kind ?? '') && off(eye, p.track.p) < BESIDE) : undefined;
   const lent = mate?.carry ?? 0;
   if (mate && isKite(m.items.get(lent)?.kind ?? '') && !lineRow(m, lent)?.hands.length && dist(mate.track.p, me) < NEAR)
     return { tip: { title: nameOf(m.items.get(lent)!.kind), lines: [`${called(m, mate.id)} giữ diều, bạn cầm dây đi ra xa.`], keys: [['E', 'Cầm dây']] }, cmd: { c: 'line', id: lent }, at: mate.track.p };
