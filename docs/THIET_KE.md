@@ -38,7 +38,8 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 - **Đèn lồng bay** (giữ Space khi đang rơi): rơi chậm 1,9 m/s và trôi theo không khí. Chở càng nặng rơi càng nhanh, theo căn bậc hai của khối lượng. Bên dưới trống hơn 2,6 m thì đèn mở ngay khi bấm; thấp hơn thì đợi 0,3 giây, để nhảy tại chỗ vẫn là nhảy.
 - **Không khí thật**: gió đẩy đèn; gió gặp sườn đồi bị hắt lên; máy sưởi, máy phát và miệng núi lửa tạo cột khí nóng; quạt và tên lửa thổi ngược với hướng đẩy, nên quạt gắn úp xuống thành thang máy gió. Luật nằm ở `packages/sim/src/air.ts`.
 - **Đẩy quả tròn**: sườn dưa hấu hay quả tuyết là thứ để đẩy, không phải bậc thềm. Trước đây mặt bóng đang quay hất đậu lên cao mấy mét.
-- **Bơi và trèo**: bơi về phía cầu cảng, sàn thuyền hay bè cao không quá 1,2 m trên mặt nước là đậu tự nhấc mình lên. Vách đá thì không trèo được. Giữ phím đi chậm thì vẫn bơi luồn bên dưới.
+- **Bơi và trèo**: bơi về phía cầu cảng, sàn thuyền hay bè cao không quá 1,2 m trên mặt nước (cả bè chở nặng, sàn ngang mặt nước) là đậu tự nhấc mình lên. Vách đá thì không trèo được. Giữ phím đi chậm thì vẫn bơi luồn bên dưới.
+- **Nhảy lên mép** (`players.ts`, test `edges.test.ts`): nhảy cao đúng 1 m, còn thiếu dưới 40 cm mà vẫn giữ hướng tới thì tay tự kéo lên, nên khối 1 m lần nào cũng lên được, khối 1,5 m thì không. Áp sát tường mà nhảy vẫn đủ cao, đứng đẩy vào tường khối thì chân vẫn yên trên đất. Mép có lan can thì thôi, và không ai trèo lên đầu bạn đang bơi.
 - **Bãi lên bờ**: chín bãi cát nhỏ cắt vào bờ đá quanh các đảo (`COVES`) và hai lối dốc ở mỗi bờ kênh (`SLIPS`), rộng đủ ba đậu đi ngang hoặc một xe thồ. Trước đây hơn nửa bờ biển là vách, rơi xuống là kẹt. Giờ không chỗ nào quanh đảo cách lối lên quá 78 m.
 - **Bến thuyền**: ba bến (Chợ Đêm, Làng Chài, Đảo Lửa) có cầu cảng gỗ cao 1 m (`t_dock`), nước sâu ngay cạnh mép. Đứng trên cầu ráp thuyền thẳng xuống nước rồi chuyền hàng qua.
 - **Đốm lửa**: 70 đốm rải khắp quần đảo, trên mái nhà, giữa biển, dọc đường lăn, trên cột khí núi lửa, trên Đảo Mây, 10 đốm dưới đáy biển. Mỗi đốm 5 Xu. Cứ 10 đốm thì đèn lồng cả phố lên một cấp: rơi chậm hơn 7%, bay nhanh hơn 4,5%, thưởng 80 Xu.
@@ -249,6 +250,8 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 - Thùng giữ nhiệt đã có hàng thì món thứ hai tự vào thùng trống gần nhất của máy. Máy không còn chỗ trên sàn nhưng còn thùng trống thì ngắm vào đâu trên máy cũng cất được. Tay kẹp không nối dây cũng nhận hàng từ tay: ôm thùng, ngắm vào máy, bấm E.
 - Máy lạnh và bếp điện chạy ngay cả khi máy còn đang giữ lại để ráp, nên kem không ấm lên trong lúc xếp hàng.
 - Đi thẳng vào cột đèn, thân cây thì đậu tự lách sang bên gần hơn (`sidestep.ts`). Hàng trên tay mắc sau cột thì được kéo vòng qua, miễn là trước tay còn chỗ.
+- **Ôm hàng đi sát tường** (`carry.ts`): đậu dừng sớm hơn đúng bằng chỗ món hàng cần, quay mặt vào tường thì tự lùi nửa bước, nên hàng không lún vào người. Bóng mờ chỉ hiện ở chỗ còn trống: trước tường thì sát chân, hết chỗ phía trước thì sang bên. Thử trước 43 loại vật trong phố, mỗi loại bốn phía: chỗ nào cũng đặt được, lệch không quá 3 cm.
+- Nhìn qua đầu xe mà không trúng gì thì tay vẫn tìm thùng xe trong khoảng 25° hai bên (`glance`): xếp lên xe từ 88% lên 100% trong `reach.mjs`.
 - Giữ chuột trái thì thấy đường bay, thả ra là ném, chuột phải để thôi. Trên điện thoại giữ nút Ngắm rồi ném và kéo cùng ngón đó để ngắm.
 - Vừa đi vừa nhìn xuống thì hàng vẫn được nâng cao, không kéo lê dưới đất.
 - Nơi giao hàng có viền gỗ sơn và chiếu cói cố định (`places.ts`). Có đơn thì viền sáng lên, từ xa thấy một cột sáng mờ.

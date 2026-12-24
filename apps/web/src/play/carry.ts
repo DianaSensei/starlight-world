@@ -1,5 +1,5 @@
 import type { ItemView, Mirror } from '@starlight/net';
-import { bedSlot, LOB, LOB_FRIEND, norm, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Quat, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import { bedSlot, LOB, LOB_FRIEND, norm, PLAYER_RADIUS, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Quat, type ResourceNode, type Spot, type Terrain, type Vec } from '@starlight/sim';
 import { pick, type Hit } from './pick';
 
 /** Where goods in hand come to rest when set down now. */
@@ -44,9 +44,47 @@ function onBed(m: Mirror, terrain: Terrain, me: Vec, hit: Hit, it: ItemView, r: 
   return s && { at: s.at, foot: v3(s.foot.x, s.foot.y + 0.02, s.foot.z), q: qYaw(s.yaw), r, yaw: s.yaw, home: false };
 }
 
-export function landing(m: Mirror, terrain: Terrain, me: Vec, yaw: number, hit: Hit | null, it: ItemView): Landing | null {
+/** Looking past everything, somebody with goods in their arms may still mean the vehicle a little to the side, radians. */
+const GLANCE = [0, 0.22, -0.22, 0.44, -0.44];
+function glance(m: Mirror, terrain: Terrain, me: Vec, yaw: number, it: ItemView, r: number): Landing | null {
+  for (const turn of GLANCE)
+    for (const down of [0.5, 0.85]) {
+      const h = pick(m, terrain, [], v3(me.x, me.y + 0.6, me.z), v3(Math.sin(yaw + turn) * Math.cos(down), -Math.sin(down), Math.cos(yaw + turn) * Math.cos(down)), { max: 2.4 });
+      const bed = h && onBed(m, terrain, me, h, it, r);
+      if (bed) return bed;
+    }
+  return null;
+}
+/** How far from the bean goods of this size can stand in a direction, before something at their height stops them. */
+function room(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[], me: Vec, y: number, way: Vec, r: number): number {
+  let free = PUT_REACH + r;
+  for (const s of [-0.9, 0, 0.9]) {
+    const h = pick(m, terrain, nodes, v3(me.x + way.z * r * s, y, me.z - way.x * r * s), way, { max: free, things: true });
+    if (h?.t === 'building' || h?.t === 'part' || h?.t === 'node') free = h.d;
+  }
+  return free - r - 0.02;
+}
+/** What goods with their middle there would stand on: the ground, a floor, or other goods, which they are put square on top of. */
+function footing(m: Mirror, terrain: Terrain, me: Vec, x: number, z: number, r: number, skip: number): { p: Vec; on: boolean } | null {
+  const top = me.y + 1.3;
+  const mid = under(m, terrain, x, z, top, skip);
+  if (!mid) return null;
+  let { y } = mid;
+  const p = mid.on ? v3(mid.on.track.p.x, y, mid.on.track.p.z) : v3(x, y, z);
+  if (!mid.on)
+    for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const c = under(m, terrain, x + i * r * 0.8, z + j * r * 0.8, top, skip);
+      if (c && c.y > y && c.y < mid.y + 0.3) y = c.y;
+    }
+  p.y = y;
+  return y > me.y + 1.1 || y < me.y - 2 || Math.hypot(p.x - me.x, y + r - me.y, p.z - me.z) > PUT_REACH + 0.4 ? null : { p, on: !!mid.on };
+}
+/** To either side when there is no room ahead, radians. */
+const ASIDE = [0, 0.7, -0.7, 1.4, -1.4];
+
+export function landing(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[], me: Vec, yaw: number, hit: Hit | null, it: ItemView): Landing | null {
   const r = sizeOf(it);
-  const bed = hit && onBed(m, terrain, me, hit, it, r);
+  const bed = hit ? onBed(m, terrain, me, hit, it, r) : glance(m, terrain, me, yaw, it, r);
   if (bed) return bed;
   let x = hit ? hit.at.x - me.x : Math.sin(yaw) * 1.1;
   let z = hit ? hit.at.z - me.z : Math.cos(yaw) * 1.1;
@@ -59,9 +97,9 @@ export function landing(m: Mirror, terrain: Terrain, me: Vec, yaw: number, hit: 
   }
   let l = Math.hypot(x, z);
   if (l < 0.2) [x, z, l] = [Math.sin(yaw), Math.cos(yaw), 1];
-  const far = Math.min(PUT_REACH - 0.25, Math.max(0.62 + r * 0.5, l));
-  let px = me.x + (x / l) * far;
-  let pz = me.z + (z / l) * far;
+  const near = 0.62 + r * 0.5;
+  let px = me.x + (x / l) * Math.min(PUT_REACH - 0.25, Math.max(near, l));
+  let pz = me.z + (z / l) * Math.min(PUT_REACH - 0.25, Math.max(near, l));
   const ring = ringOf(m, it.id);
   if (ring) {
     // Just beside the ring counts as meant for the ring.
@@ -72,18 +110,20 @@ export function landing(m: Mirror, terrain: Terrain, me: Vec, yaw: number, hit: 
       pz = ring.z + (pz - ring.z) * k;
     }
   }
-  const top = me.y + 1.3;
-  const mid = under(m, terrain, px, pz, top, it.id);
-  if (!mid) return null;
-  let y = mid.y;
-  if (mid.on) [px, pz] = [mid.on.track.p.x, mid.on.track.p.z];
-  else
-    for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const c = under(m, terrain, px + i * r * 0.8, pz + j * r * 0.8, top, it.id);
-      if (c && c.y > y && c.y < mid.y + 0.3) y = c.y;
+  const meant = Math.atan2(px - me.x, pz - me.z);
+  for (const turn of ASIDE) {
+    const way = v3(Math.sin(meant + turn), 0, Math.cos(meant + turn));
+    let far = turn ? near : Math.hypot(px - me.x, pz - me.z);
+    // Closer in, the ground may be another: twice is enough.
+    for (let k = 0; k < 3 && far > PLAYER_RADIUS + r * 0.4; k++) {
+      const s = footing(m, terrain, me, me.x + way.x * far, me.z + way.z * far, r, it.id);
+      const free = !s || s.on ? 9 : room(m, terrain, nodes, me, s.p.y + r, way, r);
+      if (!s) break;
+      if (far <= free + 0.02) return { at: v3(s.p.x, s.p.y + r + 0.01, s.p.z), foot: v3(s.p.x, s.p.y + 0.02, s.p.z), q: qYaw(yaw), r, home: !!ring && Math.hypot(s.p.x - ring.x, s.p.z - ring.z) < ring.r + 0.2 };
+      far = free;
     }
-  if (y > me.y + 1.1 || y < me.y - 2 || Math.hypot(px - me.x, y + r - me.y, pz - me.z) > PUT_REACH + 0.4) return null;
-  return { at: v3(px, y + r + 0.01, pz), foot: v3(px, y + 0.02, pz), q: qYaw(yaw), r, home: !!ring && Math.hypot(px - ring.x, pz - ring.z) < ring.r + 0.2 };
+  }
+  return null;
 }
 
 /** The path something thrown now would take, up to the first thing in its way. */
