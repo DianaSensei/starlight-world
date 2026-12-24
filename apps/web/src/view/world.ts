@@ -497,6 +497,11 @@ export class WorldView {
           if (e.how === 'hum') fx.wave(e.at, 10, 1.4, 7, 0.03);
           else if (e.how !== 'wind') fx.wave(e.at, 26, 2 + 2.6 * e.k, 3, 0.036);
           break;
+        case 'whack':
+        case 'pot':
+        case 'call':
+          this.pots.event(e, fx, m);
+          break;
         case 'chest':
           fx.sparks(e.at, 46, 3.6, 3, 1.3, 5, 0.07);
           fx.sparks(e.at, 20, 2.4, 6, 1.6, 2, 0.05);

@@ -1,19 +1,11 @@
 import type { Mirror } from '@starlight/net';
-import { BEAM, CALLERS, clothOf, cordOf, FAIR, fairAt, knotAt, POTS_A, POTS_B, qAxis, qMul, qYaw, rotate, smoothstep, STANDS, swayOf, v3, wind, type Pot, type PotKind, type PotsState, type Quat, type Vec } from '@starlight/sim';
+import { BEAM, CALLERS, clothOf, cordOf, FAIR, fairAt, knotAt, POTS_A, POTS_B, whole as unbroken, qAxis, qMul, qYaw, rotate, smoothstep, STANDS, swayOf, v3, wind, type Pot, type PotKind, type PotsState, type Quat, type Vec, type WorldEvent } from '@starlight/sim';
 import { aim } from './aim';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
 import type { Fx } from './fx';
 import { rod } from './town';
 
-/** Somebody swings the stick: which pot will break, and which one only gets a push; -1 for none. */
-export interface Whack {
-  who: number;
-  at: Vec;
-  yaw: number;
-  pot: number;
-  near: number;
-}
 const at = (a: number, b: number, y: number): Vec => {
   const p = fairAt(a, b);
   return v3(p.x, FAIR.h + y, p.z);
@@ -21,8 +13,8 @@ const at = (a: number, b: number, y: number): Vec => {
 const X = v3(1, 0, 0);
 const Z = v3(0, 0, 1);
 const ALONG = FAIR.yaw;
-/** A swing takes so long, s. */
-export const SWING = 0.5;
+/** A swing takes so long, s: the stick is down halfway through. */
+const SWING = 0.5;
 /** New pots are pulled up from the ground one after the other, in so many seconds each. */
 const HOISTS = 0.8;
 /** Two children who call come running from here when somebody plays alone, m/s. */
@@ -58,8 +50,10 @@ interface Bit {
 export class PotsView {
   private readonly drips = [0, 0.3, 0.6, 0.9, 1.2];
   private bits: Bit[] = [];
-  /** Swings that are going on, by bean: when each began, by the clock of the page. */
-  private readonly swings = new Map<number, number>();
+  /** The last swing of each bean: when it began, by the clock of the page, and which way it went. */
+  private readonly swings = new Map<number, { t: number; yaw: number }>();
+  /** Pots of this set that have been seen to break: that news is a little ahead of the clock of the picture. */
+  private broken: { hung: number; i: number[] } = { hung: -1, i: [] };
   private readonly kids: Kid[] = FROM.map((p) => ({ x: p.x, z: p.z, yaw: 0, out: 0, step: 0, calls: 0 }));
   private time = 0;
 
@@ -86,11 +80,11 @@ export class PotsView {
   }
 
   private pot(b: Batches, fx: Fx, s: PotsState, pot: Pot, i: number, m: Mirror, time: number, dt: number): void {
-    const whole = !pot.t;
+    const whole = unbroken(pot, m.shown) && !(this.broken.hung === s.hung && this.broken.i.includes(i));
     const knot = knotAt(i);
     const hoist = smoothstep(0, HOISTS, m.shown - s.hung - i * 0.13);
     const cord = cordOf(i) + (BEAM - 0.75 - cordOf(i)) * (1 - hoist);
-    const push = swayOf(pot, m.shown);
+    const push = swayOf(pot, i, m.shown);
     // The wind only plays with a full pot: it hangs where the rules say. What is left of a broken one dances.
     const w = wind(knot.x, knot.y - 0.6, knot.z, m.shown, m.sky);
     const blow = (whole ? 0.0012 : 0.007) * w.speed;
@@ -112,10 +106,10 @@ export class PotsView {
     if (hoist > 0.99) this.hint(b, fx, pot.k, i, top, q, m, dt);
   }
 
-  /** Two children who call the way to somebody without friends in town. */
+  /** Two children who call the way as long as no friend does. */
   private children(b: Batches, m: Mirror, time: number, dt: number, eye: Vec, me: Vec | undefined): void {
     const cloth = m.pots?.cloths[0];
-    const wanted = !!cloth && m.players.size < 2;
+    const wanted = !!cloth;
     const player = cloth && m.players.get(cloth.who)?.track.p;
     this.kids.forEach((f, i) => {
       const goal = wanted ? CALLERS[i] : FROM[i];
@@ -143,10 +137,13 @@ export class PotsView {
       drawBean(b, { at: v3(body.x, body.y - 0.62 * size * (1 - r), body.z), face: f.yaw, speed, phase: f.step, grounded: true, color: k.color, hat: k.hat, size: size * r, time: time + i * 0.7, emote: there && time < f.calls ? 2 : 0 });
     });
   }
-  /** One of the two shouts: 0 or 1. */
-  calls(kid: number): void {
-    const f = this.kids[kid];
-    if (f) f.calls = this.time + 0.9;
+  /** What just happened at the pots. */
+  event(e: Extract<WorldEvent, { t: 'whack' | 'pot' | 'call' }>, fx: Fx, m: Mirror): void {
+    if (e.t === 'whack') this.swings.set(e.who, { t: this.time, yaw: e.yaw });
+    else if (e.t === 'pot') {
+      this.broken = { hung: m.pots?.hung ?? -1, i: this.broken.hung === m.pots?.hung ? [...this.broken.i, e.i] : [e.i] };
+      this.burst(fx, e.k, e.at, this.swings.get(e.who)?.yaw ?? 0, m);
+    } else if (e.who < 0) this.kids[-1 - e.who].calls = this.time + 0.9;
   }
 
   /** What a friend who looks closely can tell from outside. */
@@ -175,13 +172,8 @@ export class PotsView {
     } else if (k === 'xu' && due && Math.random() < 0.6) fx.sparks(on(0, -0.2, 0), 2, 0.35, 3, 0.5, 1, 0.03);
   }
 
-  /** Somebody swings the stick. */
-  whack(e: Whack): void {
-    this.swings.set(e.who, this.time);
-  }
-
   /** A pot breaks and lets go of what is in it. */
-  burst(fx: Fx, k: PotKind, c: Vec, yaw: number, m: Mirror): void {
+  private burst(fx: Fx, k: PotKind, c: Vec, yaw: number, m: Mirror): void {
     const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)];
     const r = (n: number): number => (Math.random() - 0.5) * 2 * n;
     const toss = (model: string, n: number, size: number, o: Partial<Bit> & { up?: number; out?: number } = {}): void => {
@@ -218,11 +210,9 @@ export class PotsView {
   /** How the stick is held: 0 ready, and up to 1 through a swing. */
   stick(m: Mirror, id: number): number | undefined {
     if (!clothOf(m.pots, id)) return undefined;
-    const t = this.swings.get(id);
+    const t = this.swings.get(id)?.t;
     if (t === undefined) return 0;
-    const u = (this.time - t) / SWING;
-    if (u > 1) this.swings.delete(id);
-    return Math.min(1, u);
+    return Math.min(1, (this.time - t) / SWING);
   }
 
   /** Pieces on their way down, and on the ground. */
