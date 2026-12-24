@@ -1,6 +1,9 @@
-import { BUILDINGS, qYaw, rotate, v3, type BuildingKind, type Vec } from '@starlight/sim';
+import { BUILDINGS, qYaw, rotate, v3, type BuildingKind, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
+import { isFree, taken } from '../gfx/land';
+import { Litter, strew } from '../gfx/litter';
 import { readKit } from '../gfx/pack';
+import type { Smoke } from '../gfx/smoke';
 import type { Model } from '../gfx/kit';
 import type { Stage } from '../gfx/stage';
 import { Batches } from './batches';
@@ -20,8 +23,11 @@ const GLOW = [1, 0.62, 0.3] as const;
  *  comes in a file of its own that the page asks for after its first picture. */
 export class DressView {
   private set: Batches | null = null;
+  private litter: Litter | null = null;
+  /** Vents of the island of fire, which breathe. */
+  private vents: readonly Vec[] = [];
   /** `kit`: where the clothes of beans go, for they move about. */
-  constructor(private readonly stage: Stage, private readonly kit: Map<string, Model>) {}
+  constructor(private readonly stage: Stage, private readonly kit: Map<string, Model>, private readonly land: Terrain, private readonly covered: (x: number, z: number) => boolean) {}
 
   async load(): Promise<void> {
     const r = await fetch('./dress.bin');
@@ -43,9 +49,27 @@ export class DressView {
     }
     set.end();
     this.set = set;
+    const low = this.stage.tier === 'low';
+    this.litter = new Litter(scene, models, kit.mat, low ? null : shadow, sight, strew(this.land, (x, z, m) => !taken(x, z, m), isFree(taken), low ? 0.55 : 1));
+    this.vents = this.litter.bits.filter((b) => b.name === 'd_vent0').map((b) => b.at);
+    this.clear();
+  }
+  /** Makes room for what has been built. */
+  clear(): void {
+    this.litter?.clear(this.covered);
   }
   /** Whoever sells in the evening lights a lamp: one after the other as it gets dark. */
-  draw(b: Batches, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
+  draw(b: Batches, smoke: Smoke, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
+    this.vents.forEach((v, k) => {
+      if (Math.hypot(v.x - eye.x, v.z - eye.z) > 75) return;
+      spots.push({ x: v.x, y: v.y + 0.25, z: v.z, k: 0.5 + 0.12 * Math.sin(time * 2.1 + k * 3), c: [1, 0.4, 0.12], r: 3 });
+      // It breathes: a long sigh, then a rest.
+      const sigh = 0.45 + 0.55 * Math.max(0, Math.sin(time * 0.55 + k * 2.4));
+      for (let i = 0; i < 7; i++) {
+        const u = (time * 0.13 + i / 7 + k * 0.29) % 1;
+        smoke.add(v3(v.x + u * u * 1.1 + Math.sin(i * 2.4 + u * 3) * 0.1, v.y + 0.22 + u * 2.6, v.z + u * u * 0.4 + Math.cos(i * 1.7 + u * 3) * 0.1), 0.2 + u * 0.85, [0.93, 0.91, 0.84], 0.34 * sigh * Math.sin(Math.min(1, u * 1.2 + 0.08) * Math.PI), i * 5 + k * 11);
+      }
+    });
     for (const h of HANGING) {
       if (Math.hypot(h.at.x - eye.x, h.at.z - eye.z) > 90) continue;
       const on = Math.min(1, Math.max(0, night * 6 - h.seed * 0.3));
@@ -57,5 +81,6 @@ export class DressView {
   /** Picks what is in view. */
   sort(): void {
     this.set?.sort();
+    this.litter?.sort();
   }
 }

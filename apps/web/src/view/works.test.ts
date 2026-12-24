@@ -71,6 +71,31 @@ test('every part, every load and all goods have a model, and a light one for eye
   for (const n of ['wheel', 'motor', 'generator', 'stall', 'lamp', 'and', 'seat', 'c_crate', 'c_core', 'g_cup']) expect(kit.has(`${n}.far`), n).toBe(true);
 });
 
+/** How much surface a model turns to each side: left, down, back, right, up, front. */
+function sides(m: Model): number[] {
+  const out = [0, 0, 0, 0, 0, 0];
+  const at = (i: number): Vec => v3(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]);
+  for (let t = 0; t < m.idx.length; t += 3) {
+    const [a, b, c] = [at(m.idx[t]), at(m.idx[t + 1]), at(m.idx[t + 2])];
+    const [u, v] = [v3(b.x - a.x, b.y - a.y, b.z - a.z), v3(c.x - a.x, c.y - a.y, c.z - a.z)];
+    [u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x].forEach((n, i) => (out[n < 0 ? i : i + 3] += Math.abs(n) / 2));
+  }
+  return out;
+}
+const far = (m: Model): number[] => [0, 1, 2].flatMap((i) => [Math.min, Math.max].map((f) => m.pos.reduce((w, x, k) => (k % 3 === i ? f(w, x) : w), 0)));
+
+test('from afar a part looks as large as from close by, and none of its sides is missing', () => {
+  const seen = [...kit.keys()].filter((n) => kit.has(`${n}.far`) && (PARTS[n.split('.')[0] as PartKind] || /^[cg]_/.test(n)));
+  expect(seen.length).toBeGreaterThan(80);
+  for (const n of seen) {
+    const [fine, light] = [kit.get(n)!, kit.get(`${n}.far`)!];
+    expect(light.idx.length, n).toBeLessThan(fine.idx.length * 0.9);
+    const [a, b] = [sides(fine), sides(light)];
+    a.forEach((x, i) => expect(b[i] / x, `${n}, side ${i}`).toBeGreaterThan(0.35));
+    far(fine).forEach((x, i) => expect(Math.abs(x - far(light)[i]), `${n}, end ${i}`).toBeLessThan(0.03));
+  }
+});
+
 test('whatever moves on a part knows where it rests', () => {
   const cut = /^(piston\.rod|pulley\.(block|wheel)|bell\.(cup|tongue)|winch\.rope|foundation\.leg)$/;
   for (const n of kit.keys()) {

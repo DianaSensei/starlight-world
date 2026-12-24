@@ -1,5 +1,6 @@
 import { CRATER, FLAMES, qAxis, qMul, qYaw, v3, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
+import type { Fire } from '../gfx/fire';
 import type { Batches } from './batches';
 import type { Fx } from './fx';
 
@@ -12,7 +13,7 @@ export class FlameView {
   private taken = new Set<number>();
   private list: readonly number[] | undefined;
 
-  draw(b: Batches, taken: readonly number[] | undefined, eye: Vec, time: number, night: number, spots: LampSpot[]): void {
+  draw(b: Batches, taken: readonly number[] | undefined, eye: Vec, time: number, night: number, spots: LampSpot[], fire: Fire): void {
     if (taken !== this.list) {
       this.list = taken;
       this.taken = new Set(taken);
@@ -29,6 +30,7 @@ export class FlameView {
         // It grows with the distance, or it would be lost against the sky.
         const s = (1.25 + 0.06 * Math.sin(time * 11 + i * 3)) * Math.max(1, d / 55);
         flame.add(p, qMul(qYaw(time * 1.1 + i), qAxis(X, Math.sin(time * 1.3 + i) * 0.14)), s, s * (1 + 0.05 * Math.sin(time * 17 + i)), s, i % 3 ? 3 : 6, 1.5);
+        fire.add(v3(p.x, p.y - 0.2 * s, p.z), 0.25 * s, 0.64 * s, { x: 0.05 * Math.sin(time * 1.9 + i), z: 0.05 * Math.cos(time * 1.6 + i) }, i * 5 + 2);
         for (let k = 0; k < (d < 60 ? 4 : 0); k++) {
           const u = (time * 0.5 + k / 4 + i * 0.37) % 1;
           const a = u * 5 + k * 1.9 + i;

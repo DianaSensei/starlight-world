@@ -20,6 +20,7 @@ import { drawBean, HANG, inFace, sashOf } from './beans';
 import { Cover } from './cover';
 import { drawColumn, FlameView, trail } from './flames';
 import { Fx } from './fx';
+import { drawHearths } from './hearths';
 import { lookOf } from './goods';
 import { drawFrame, drawSpot, type Frame } from './hologram';
 import { MachineView, partPose, PROUD } from './machines';
@@ -150,7 +151,7 @@ export class WorldView {
 
   constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
     this.cover = new Cover(terrain);
-    this.dress = new DressView(stage, kit);
+    this.dress = new DressView(stage, kit, terrain, this.cover.over);
     this.shoppers = new Shoppers(terrain);
     this.ropes = new RopeView(terrain);
     this.march = new MarchView(terrain);
@@ -218,8 +219,9 @@ export class WorldView {
     // Best friends put a lantern of their own up.
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
     this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer, m.sky.rain > 0.2, m.sky.season[3] > 0.5);
+    drawHearths(dyn, stage, time, stage.sky.state.night, eye, spots);
     this.folk.draw(dyn, m, dt, time, eye, own, cheer);
-    this.dress.draw(dyn, time, stage.sky.state.night, eye, spots);
+    this.dress.draw(dyn, stage.smoke, time, stage.sky.state.night, eye, spots);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
     this.springs.update(stage.camera.position, stage.sky.state, time, dt, m.players.values(), this.dragon.away);
@@ -232,7 +234,7 @@ export class WorldView {
     const blind = !!clothOf(m.pots, m.you) && !!marks.hideMe;
     this.shafts?.frame(stage.sky.state, blind || eye.y < 0 ? 0 : (1 - seasons.weather.gloom) ** 2, dt);
     this.cloth.frame(blind, this.walk.get(m.you)?.speed ?? 0, time, dt);
-    this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
+    this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots, stage.fire);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => this.bubble(p, wild));
     this.dragon.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
@@ -281,6 +283,7 @@ export class WorldView {
     const month = seasons.weather.season.map((v) => Math.round(v * 6)).join();
     if (built || month !== this.month) this.plants.clear(this.cover.over, seasons.weather.season);
     this.month = month;
+    if (built) this.dress.clear();
     this.plants.sort();
     this.still.sort();
     this.dress.sort();
