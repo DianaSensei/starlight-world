@@ -1,5 +1,6 @@
 import type { Mirror } from '@starlight/net';
-import { BREATH, elderAt, STAIR, type Vec } from '@starlight/sim';
+import { BREATH, elderAt, FAIR, fairOn, FIRST, PAIRS, PITCH, STAIR, type Vec } from '@starlight/sim';
+import { steps } from '../view/fair';
 import { el, fill, kbd, show } from './dom';
 
 const KEY = 'phodau.dives';
@@ -34,6 +35,14 @@ export class Breath {
   private stair(m: Mirror, at: Vec): boolean {
     return Math.hypot(at.x - STAIR.x, at.z - STAIR.z) < 9 && !m.town?.found.includes('jelly');
   }
+  /** On the festival ground: how the pole dance goes, and what to do in a town that has not danced it yet. */
+  private dance(m: Mirror, at: Vec): string {
+    if (Math.abs(at.y - FAIR.h - 1) > 1.5) return '';
+    const { a, b } = fairOn(at.x, at.z);
+    if (Math.abs(b) > 3.4 || a < FIRST - 2.6 || a > FIRST + PAIRS * PITCH + 1.6) return '';
+    if (steps.until > performance.now()) return `sap ${steps.n}`;
+    return m.town?.found.includes('sap') ? '' : 'sap';
+  }
   /** `bed`: height of the ground below. */
   frame(m: Mirror, bed: number, playing: boolean, touch: boolean): void {
     const p = m.players.get(m.you);
@@ -46,7 +55,7 @@ export class Breath {
     const share = air / lung;
     const low = under && share < 0.3;
     const teach = this.dives < ENOUGH || (under && this.dives === ENOUGH);
-    const say = p?.rides ? (low ? 'up' : this.rides <= ENOUGH ? 'ride' : '') : !p?.swim || p.seated ? '' : this.rides < ENOUGH && !p.dive && this.near(m, p.track.p) ? 'board' : low ? 'up' : under && this.stair(m, p.track.p) ? 'stair' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
+    const say = p?.rides ? (low ? 'up' : this.rides <= ENOUGH ? 'ride' : '') : !p || p.seated ? '' : !p.swim ? this.dance(m, p.track.p) : this.rides < ENOUGH && !p.dive && this.near(m, p.track.p) ? 'board' : low ? 'up' : under && this.stair(m, p.track.p) ? 'stair' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
     show(this.root, playing && (under || share < 0.98 || !!say));
     if (this.root.hidden) return;
     show(this.row, under || share < 0.98);
@@ -62,6 +71,9 @@ export class Breath {
     else if (say === 'stair') fill(this.line, 'Bơi vào con sứa thấp nhất để nó hất lên. Mỗi lần chạm sứa, bấm ', up, ' một cái thì bật cao hơn.');
     else if (say === 'ride') fill(this.line, 'Đang bám mai Cụ Rùa. Đi hướng nào cũng buông ra được.');
     else if (say === 'board') fill(this.line, 'Bơi sát vào Cụ Rùa là leo được lên mai.');
+    else if (say === 'sap') fill(this.line, 'Bước vào giữa hai sào lúc sào mở, bước ra trước lúc sào chập.');
+    else if (say === 'sap 0') fill(this.line, 'Sào kẹp chân rồi! Đứng ở khoảng trống, chờ sào mở rồi bước vào.');
+    else if (say.startsWith('sap ')) fill(this.line, `Qua liền ${say.slice(4)} cặp sào`);
     else if (say === 'down') fill(this.line, 'Giữ ', touch ? 'nút Lặn' : kbd('C'), ' để lặn xuống.');
   }
 }

@@ -1,0 +1,156 @@
+"""What belongs to the folk festivals beside the market: five-coloured flags, pennants, the bamboo poles of the pole dance
+with their mats, and clay pots to be broken blindfold."""
+import math
+import random
+
+from kit import SURF
+from mathutils import Vector
+
+FAIR = {}
+TAU = math.tau
+# Everything with the roughness of `flag` waves in the wind.
+SURF.update({'y_red': ('d9382c', .875, 0, 0, 0), 'y_yellow': ('f3b92c', .875, 0, 0, 0), 'y_white': ('f7efdc', .875, 0, 0, 0), 'y_green': ('3f9a5e', .875, 0, 0, 0), 'y_blue': ('2f6fb5', .875, 0, 0, 0),
+             'y_clay': ('b5623a', .82, 0, 0, 0), 'y_clay2': ('8a4527', .9, 0, 0, 0), 'y_reed': ('d8b86a', .9, 0, 0, 0), 'y_reed2': ('a9803c', .9, 0, 0, 0)})
+
+
+def fair(f):
+    FAIR[f.__name__.replace('__', '.')] = f
+    return f
+
+
+def bamboo(s, a, b, r, every=.42, seg=9):
+    """A cane with its knots."""
+    a, b = Vector(a), Vector(b)
+    s.rod(a, b, r, 'bamboo', seg)
+    n = max(1, int((b - a).length / every))
+    axis = 'x' if abs((b - a).x) > abs((b - a).y) else 'y'
+    for i in range(1, n):
+        s.torus(a.lerp(b, i / n), r * .98, r * .17, 'bamboo2', axis, seg + 1, 4)
+
+
+@fair
+def t_fairflag(s):
+    """The square flag of village festivals: squares of five colours one inside the other, teeth all round, on a long cane."""
+    s.lathe((0, 0, 0), [(.17, 0), (.17, .07), (.1, .15), (0, .15)], 'stone2', 14)
+    bamboo(s, (0, .05, 0), (0, 3.95, 0), .036)
+    s.ball((0, 4.0, 0), .055, 'brass', seg=12)
+    s.cyl((0, 4.09, 0), .018, .16, 'brass', 'y', 8, 0, .002)
+    n, w = 14, .083
+    x0, y0 = .05, 3.56 - n * w
+    colours = ['y_green', 'y_green', 'y_white', 'y_white', 'y_yellow', 'flag', 'flag']
+    cards = []
+    for i in range(n):
+        for j in range(n):
+            a, b, c, d = x0 + i * w, x0 + (i + 1) * w, y0 + j * w, y0 + (j + 1) * w
+            surf = colours[min(i, j, n - 1 - i, n - 1 - j)]
+            for z, turn in ((.004, 1), (-.004, -1)):
+                cards.append(([Vector((a, c, z)), Vector((b, c, z)), Vector((b, d, z)), Vector((a, d, z))][::turn], surf))
+    x1, y1 = x0 + n * w, y0 + n * w
+    for i in range(n):
+        lo, hi, mid = i * w, (i + 1) * w, (i + .5) * w
+        for tri in ([(x1, y0 + lo), (x1 + .1, y0 + mid), (x1, y0 + hi)], [(x0 + lo, y1), (x0 + hi, y1), (x0 + mid, y1 + .1)], [(x0 + lo, y0), (x0 + mid, y0 - .1), (x0 + hi, y0)]):
+            area = (tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[2][0] - tri[0][0]) * (tri[1][1] - tri[0][1])
+            pts = tri if area > 0 else tri[::-1]
+            for z, turn in ((.004, 1), (-.004, -1)):
+                cards.append(([Vector((x, y, z)) for x, y in pts][::turn], 'y_red'))
+    s._cards(cards, lambda p: Vector((0, 0, p.z)))
+    for y in (y0 + .02, (y0 + y1) / 2, y1 - .02):
+        s.torus((.02, y, 0), .034, .008, 'y_red', 'y', 10, 4)
+
+
+@fair
+def t_pennant(s):
+    """A small swallow-tailed flag that hangs from a string."""
+    cards = []
+    w, h, n = .24, .34, 4
+    for j in range(n):
+        a, b = j / n, (j + 1) / n
+        # It narrows a little and ends in two points.
+        ha, hb = w / 2 * (1 - .15 * a), w / 2 * (1 - .15 * b)
+        for x0, x1, k in ((-1, 0, 1), (0, 1, -1)):
+            cut = .1
+            ya0, ya1 = -h * a, -h * a
+            yb0, yb1 = -h * b - (cut if j == n - 1 and x0 == -1 else 0), -h * b - (cut if j == n - 1 and x1 == 1 else 0)
+            pts = [Vector((x0 * hb + .12, yb0, 0)), Vector((x1 * hb + .12, yb1, 0)), Vector((x1 * ha + .12, ya1, 0)), Vector((x0 * ha + .12, ya0, 0))]
+            for z, turn in ((.003, 1), (-.003, -1)):
+                cards.append(([p + Vector((0, 0, z)) for p in pts][::turn], 'flag' if j else 'y_white'))
+    s._cards(cards, lambda p: Vector((0, 0, p.z)))
+
+
+@fair
+def t_sapole(s):
+    """One pole of a pair, 4.1 m along X, with cloth in the colour of the pair wound round the ends that people hold."""
+    bamboo(s, (-2.05, 0, 0), (2.05, 0, 0), .045, .46, 9)
+    for d in (-1, 1):
+        s.cyl((d * 1.8, 0, 0), .053, .44, 'paint', 'x', 10, .008)
+        s.cyl((d * 1.56, 0, 0), .051, .04, 'cream', 'x', 10, .004)
+        s.cyl((d * .45, 0, 0), .0475, .09, 'paint', 'x', 10, .002)
+        s.ball((d * 2.05, 0, 0), .045, 'bamboo2', (.4, 1, 1), 9)
+
+
+@fair
+def t_sapbeam(s):
+    """The thick cane on the ground that the poles are knocked on: 9 m along X."""
+    bamboo(s, (-4.5, .075, 0), (4.5, .075, 0), .075, .62, 11)
+    for x in (-3.6, 0, 3.6):
+        for z in (-.1, .1):
+            s.rod((x, -.06, z * 1.4), (x, .2, z * .9), .018, 'wood2', 6)
+        s.torus((x, .16, 0), .07, .011, 'rope', 'x', 12, 5)
+
+
+@fair
+def t_sapmat(s):
+    """A woven mat at either end of the poles, with a pair of feet on it."""
+    nx, nz, w = 9, 22, .13
+    for i in range(nx):
+        for j in range(nz):
+            x, z = (i - (nx - 1) / 2) * w, (j - (nz - 1) / 2) * w
+            up = (i + j) % 2
+            edge = i in (0, nx - 1) or j in (0, nz - 1)
+            s.box((x, .012 + .004 * up, z), (w * (1.04 if up else .9), .014, w * (.9 if up else 1.04)), 'red' if edge else 'y_reed' if up else 'y_reed2', 0)
+    for d in (-1, 1):
+        s.ball((d * .05, .022, d * .16), .1, 'cream', (1.5, .12, .82), 14)
+        s.ball((d * .05 + .17, .022, d * .16), .055, 'cream', (1, .16, 1.1), 10)
+
+
+@fair
+def t_claypot(s):
+    """A clay pot in a net of rope, hung up by the origin, with a paper sign on it."""
+    y = -.62
+    s.lathe((0, y, 0), [(0, 0), (.1, 0), (.17, .05), (.215, .14), (.215, .22), (.17, .31), (.115, .35), (.115, .385), (.14, .41), (.128, .42), (.1, .39), (.1, .35), (0, .33)], 'y_clay', 26)
+    s.torus((0, y + .19, 0), .217, .006, 'y_clay2', 'y', 30, 4)
+    s.torus((0, y + .225, 0), .215, .005, 'y_clay2', 'y', 30, 4)
+    s.torus((0, y + .36, 0), .121, .013, 'rope', 'y', 20, 5)
+    for i in range(4):
+        a = i / 4 * TAU + .4
+        s.limb([(math.cos(a) * r, y + h, math.sin(a) * r) for r, h in ((.05, .004), (.175, .05), (.222, .15), (.222, .22), (.176, .31), (.124, .36))], .008, .008, 'rope', 5, 2, 0)
+        s.rod((math.cos(a) * .124, y + .36, math.sin(a) * .124), (0, -.03, 0), .0065, 'rope', 5)
+    s.torus((0, -.02, 0), .024, .008, 'rope', 'z', 12, 5)
+    s.box((0, y + .18, .222), (.15, .15, .006), 'red', 0, (0, 0, TAU / 8))
+    s.ball((0, y + .18, .226), .038, 'yellow', (1, 1, .12), 12)
+
+
+@fair
+def t_shard(s):
+    """A piece of a broken pot."""
+    rnd = random.Random(4)
+    out = [(math.cos(i / 6 * TAU) * rnd.uniform(.055, .095), math.sin(i / 6 * TAU) * rnd.uniform(.055, .095)) for i in range(6)]
+    bow = lambda x, z, d: Vector((x, .05 - (x * x + z * z) * 2.4 + d, z))  # noqa: E731
+    cards = []
+    for d, turn, surf in ((.009, -1, 'y_clay'), (-.009, 1, 'y_clay2')):
+        for i in range(6):
+            a, b = out[i], out[(i + 1) % 6]
+            cards.append(([bow(0, 0, d), bow(*a, d), bow(*b, d)][::turn], surf))
+    for i in range(6):
+        a, b = out[i], out[(i + 1) % 6]
+        cards.append(([bow(*a, -.009), bow(*a, .009), bow(*b, .009), bow(*b, -.009)], 'y_clay2'))
+    s._cards(cards, lambda p: Vector((p.x * 4, 1 if p.y > .03 else -1, p.z * 4)))
+
+
+@fair
+def t_whack(s):
+    """The stick for the blindfolded: held at the origin, pointing up."""
+    bamboo(s, (0, -.22, 0), (0, 1.0, 0), .024, .2, 8)
+    s.cyl((0, -.02, 0), .031, .26, 'red', 'y', 10, .006)
+    s.torus((0, .12, 0), .031, .007, 'yellow', 'y', 12, 4)
+    s.rod((0, -.22, 0), (.05, -.36, .02), .007, 'y_clay2', 5)

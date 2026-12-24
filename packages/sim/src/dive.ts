@@ -2,6 +2,7 @@ import { cargoDef } from './cargo';
 import { stepElder } from './elder';
 import type { Game } from './game';
 import { legs, PUFFS } from './food';
+import { hop, stepSap } from './sap';
 import { bounce, fly, steer, stepJellies, type Hop } from './jelly';
 import { clamp, dist, v3, type Vec } from './math';
 import type { Player } from './players';
@@ -66,6 +67,7 @@ export function stepDive(w: World, p: Player, dt: number): boolean {
   breathe(w, p, d, at, dt);
   if (!d.under) {
     fly(w, p);
+    hop(w, p, dt);
     if (!down || !p.swim || d.gasp || d.air < d.lung * 0.2) return false;
     d.under = true;
     // Both hands are for swimming: only what one bean can hold comes along.
@@ -127,6 +129,7 @@ export function stepReef(g: Game, dt: number): void {
   const w = g.world;
   stepElder(g);
   stepJellies(g);
+  stepSap(g);
   const lung = BREATH + PEARL_BREATH * g.pearls.size;
   const deep: { p: Player; d: Dive; at: Vec }[] = [];
   for (const p of w.players.values()) {
