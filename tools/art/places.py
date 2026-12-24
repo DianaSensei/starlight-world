@@ -160,23 +160,6 @@ def t_step(s):
 
 
 @model
-def t_kumquat(s):
-    """A kumquat tree in a glazed pot, as they stand by every door before Tết."""
-    s.lathe((0, 0, 0), [(0, 0), (.2, 0), (.24, .05), (.33, .3), (.34, .4), (.38, .42), (.38, .47), (.3, .47), (.28, .42), (0, .42)], 'blue', 28)
-    s.torus((0, .2, 0), .296, .014, 'white', 'y', 28, 5)
-    s.rod((0, .4, 0), (.02, .78, .01), .035, 'wood2', 8)
-    s.leafy((0, 1.02, 0), .4, 'leafdeep', 'leaf2', 3, 1.15, 150, .24)
-    for i in range(26):
-        y = 1 - 2 * (i + .5) / 26
-        a = i * 2.399963
-        r = math.sqrt(1 - y * y)
-        s.ball((math.cos(a) * r * .41, 1.02 + y * .47, math.sin(a) * r * .41), .042, 'foam', (1, 1.1, 1), 8)
-    for i in range(3):
-        a = i * 2.1 + .4
-        s.box((math.cos(a) * .4, .8 + i * .1, math.sin(a) * .4), (.05, .12, .012), 'red', .004, (0, -a + PI / 2, .2))
-
-
-@model
 def t_sacks(s):
     """Rice sacks and two baskets of fruit."""
     for x, z, y, r, t in ((-.36, 0, .2, .3, 0), (.2, -.2, .2, .28, .3), (-.1, -.06, .52, .27, -.2)):

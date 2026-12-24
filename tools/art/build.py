@@ -1,7 +1,10 @@
 """Builds apps/web/public/kit.bin and the part icons.
-Run: Blender -b --factory-startup --python-exit-code 1 -P tools/art/build.py -- [--icons] [--only name,name [--patch]] [--sheet out.png]"""
+Run: Blender -b --factory-startup --python-exit-code 1 -P tools/art/build.py -- [--icons] [--late] [--only name,name [--patch]] [--sheet out.png]
+What only dresses the town up (d_*) goes into dress.bin, which the page loads after its first picture; --late builds that alone.
+tools/art/kit.sh does the whole of it in four runs side by side: --share 0/3 --to file builds a third of the models, --join file,file packs them."""
 import math
 import os
+import pickle
 import sys
 
 import bpy
@@ -15,6 +18,7 @@ import fair  # noqa: E402
 import kites  # noqa: E402
 import critters  # noqa: E402
 import dragon  # noqa: E402
+import dress  # noqa: E402
 import elder  # noqa: E402
 import finds  # noqa: E402
 import goods  # noqa: E402
@@ -28,12 +32,17 @@ import reef  # noqa: E402
 import rigging  # noqa: E402
 import ropes  # noqa: E402
 import wall  # noqa: E402
+import wares  # noqa: E402
 import wreck  # noqa: E402
+import yard  # noqa: E402
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 opt = lambda n: args[args.index(n) + 1] if n in args else None  # noqa: E731
 OUT = os.path.join(HERE, '../../apps/web/public')
 only = opt('--only')
+late = '--late' in args
+share = [int(k) for k in opt('--share').split('/')] if opt('--share') else None
+join = opt('--join')
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
@@ -48,13 +57,19 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **ropes.ROPES, **wall.WALL, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
-for name, fn in todo.items():
+todo = {**models.ALL, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **ropes.ROPES, **wall.WALL, **wares.WARES, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+# What d_ models lean on, and are darkened by.
+HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board')
+for i, (name, fn) in enumerate(todo.items()):
+    if join or (share and (name.startswith('d_') or i % share[1] != share[0])):
+        continue
+    if late and not name.startswith('d_') and name not in HOLD:
+        continue
     if only and name.split('.')[0] not in only.split(','):
         continue
     s = kit.Shape(name)
     fn(s)
-    big = name.startswith(('t_', 'p_cloud', 'balloon', 'hydro', 'n_', 'w_wreck'))
+    big = name.startswith(('t_', 'd_', 'p_cloud', 'balloon', 'hydro', 'n_', 'w_wreck'))
     sc.world.light_settings.distance = 1.2 if big else .35
     ob = s.build()
     if name in blocks.BARE:
@@ -62,19 +77,36 @@ for name, fn in todo.items():
     ob.data.calc_loop_triangles()
     tris += len(ob.data.loop_triangles)
     obs[name] = ob
+# What stands many times in the town, or is very fine, has a light model as well.
+FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4}
+if not only or '--far' in args:
+    for name in [n for n in obs if n in FAR or n.startswith('d_')]:
+        ob = obs[name + '.far'] = kit.afar(obs[name], FAR.get(name, .22))
+        ob.data.calc_loop_triangles()
+        tris += len(ob.data.loop_triangles)
 print('@@ models', len(obs), 'triangles', tris)
 print('@@ heavy', sorted(((len(o.data.loop_triangles), n) for n, o in obs.items()), reverse=True)[:12])
 
-if not only or '--patch' in args:
+new = {n: kit.table(o) for n, o in obs.items() if n not in goods.GOODS and n not in finds.FINDS} if not only or '--patch' in args else {}
+for file in join.split(',') if join else ():
+    with open(file, 'rb') as f:
+        new.update(pickle.load(f))
+if share:
+    with open(opt('--to'), 'wb') as f:
+        pickle.dump(new, f)
+elif new:
     os.makedirs(OUT, exist_ok=True)
-    file = os.path.join(OUT, 'kit.bin')
-    # A patch keeps every other model as it lies in the file: a few seconds instead of a minute, for trying things out.
-    old = kit.unpack(open(file, 'rb').read()) if only else {}
-    new = {n: kit.table(o) for n, o in obs.items() if n not in goods.GOODS and n not in finds.FINDS}
-    data, nv = kit.pack({n: new[n] if n in new else old[n] for n in todo if n in new or n in old})
-    with open(file, 'wb') as f:
-        f.write(data)
-    print('@@ kit.bin', len(data) // 1024, 'KB', nv, 'vertices')
+    for file, mine in (('kit.bin', False), ('dress.bin', True)):
+        if not any(n.startswith('d_') == mine for n in new) or (late and not mine):
+            continue
+        path = os.path.join(OUT, file)
+        # A patch keeps every other model as it lies in the file: a few seconds instead of a minute, for trying things out.
+        old = kit.unpack(open(path, 'rb').read()) if only else {}
+        names = [n for m in todo for n in (m, m + '.far') if (n in new or n in old) and n.startswith('d_') == mine]
+        data, nv = kit.pack({n: new.get(n) or old[n] for n in names})
+        with open(path, 'wb') as f:
+            f.write(data)
+        print('@@', file, len(data) // 1024, 'KB', nv, 'vertices', len(names), 'models')
 
 # Panes and the skin of ice, which one looks through.
 CLEAR = ('glass.box', 'ice.shell')
@@ -123,7 +155,7 @@ if '--icons' in args or opt('--sheet'):
         sc.render.image_settings.file_format = 'WEBP'
         sc.render.image_settings.quality = 88
         for n in obs:
-            if '.' in n or n[:2] in ('b_', 'g_', 't_', 'p_', 'n_', 'r_', 'l_', 'w_', 'q_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
+            if '.' in n or n[:2] in ('b_', 'd_', 'g_', 't_', 'p_', 'n_', 'r_', 'l_', 'w_', 'q_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
                 continue
             group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and (k in (n, *CLEAR) or k not in blocks.BLOCKS) and k != 'piston.rod']
             for o in obs.values():
@@ -139,7 +171,7 @@ if '--icons' in args or opt('--sheet'):
             bpy.ops.render.render(write_still=True)
         print('@@ icons done')
     if opt('--sheet'):
-        roots = [n for n in obs if '.' not in n or n.split('.')[0] not in obs]
+        roots = [n for n in obs if '.' not in n or n.endswith('.far') or n.split('.')[0] not in obs]
         cols = math.ceil(math.sqrt(len(roots) * 1.6))
         size = {n: max(max(obs[n].dimensions), .5) for n in roots}
         x = y = 0
@@ -155,7 +187,7 @@ if '--icons' in args or opt('--sheet'):
                 y -= rowh
                 rowh = 0
             for k, o in obs.items():
-                if k == n or k.startswith(n + '.'):
+                if k == n or k.startswith(n + '.') and not k.endswith('.far'):
                     p = Vector(pos.get(k, (0, 0, 0)))
                     o.location = Vector((x + w / 2, y, 0)) + p
                     shown.append(o)

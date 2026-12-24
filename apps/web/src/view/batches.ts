@@ -13,6 +13,10 @@ const TURN = 14;
 const SEA = 48;
 /** The hull is that much longer than a coral. */
 const HULL = 60;
+/** Goods and papers are specks from farther away than this. */
+const DRESS = 100;
+/** What the light model of a thing is called after it, see `afar` in tools/art/kit.py. */
+const FAR = '.far';
 
 /** Every model drawn this frame, one batch each, created on first use. */
 export class Batches {
@@ -36,12 +40,28 @@ export class Batches {
       b = new Batch(this.scene, m, this.mat, this.shadow !== null);
       const cast = !!this.shadow && !this.noCast(name);
       if (cast) this.shadow!.addShadowCaster(b.mesh);
-      const [from, far] = SPAN[name] ?? (TWINS.has(name) ? [0, TURN] : name.startsWith('r_') ? [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA] : [0, name === 'w_wreck' || name === 'w_lamp' ? HULL : 1e9]);
+      const [from, far] = this.span(name, m);
       b.within(this.sight, cast, this.still, far, from);
       b.over = this.over;
       this.map.set(name, b);
     }
     return b;
+  }
+  /** Between which distances a model is drawn. */
+  private span(name: string, m: Model): readonly [number, number] {
+    if (SPAN[name]) return SPAN[name];
+    if (TWINS.has(name)) return [0, TURN];
+    if (name.startsWith('r_')) return [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA];
+    if (name === 'w_wreck' || name === 'w_lamp') return [0, HULL];
+    // The larger it is, the farther its fine model reaches.
+    const near = Math.min(44, Math.max(17, (this.kit.get(name.replace(FAR, ''))?.reach ?? m.size) * 8.5));
+    const last = name.startsWith('d_') ? DRESS : 1e9;
+    return name.endsWith(FAR) ? [near, last] : [0, this.kit.has(name + FAR) ? near : last];
+  }
+  /** A still thing, and its light model for eyes far away if it has one. */
+  lay(name: string, ...at: Parameters<Batch['add']>): void {
+    this.get(name).add(...at);
+    if (this.kit.has(name + FAR)) this.get(name + FAR).add(...at);
   }
   /** Scenery: hands over what is in view now. */
   sort(): void {

@@ -15,8 +15,8 @@ return mix(mix(mix(kh(i),kh(i+vec3(1,0,0)),f.x),mix(kh(i+vec3(0,1,0)),kh(i+vec3(
 
 /** Base of materials that read the baked surface tiles. */
 export abstract class SurfacePlugin extends MaterialPluginBase {
-  constructor(m: PBRMaterial, name: string, private readonly surf: Surfaces | null) {
-    super(m, name, 200, { [name.toUpperCase()]: false });
+  constructor(m: PBRMaterial, name: string, private readonly surf: Surfaces | null, more: Record<string, boolean> = {}) {
+    super(m, name, 200, { [name.toUpperCase()]: false, ...more });
   }
   prepareDefines(d: Record<string, unknown>): void {
     d[this.name.toUpperCase()] = true;
@@ -49,6 +49,23 @@ if(abs(kSurf.x-.785)<.004){vec3 dw=finalWorld[3].xyz;float dt=kitEnv.y;float dy=
  worldPos.xz+=vec2(sin(da-dy*.55)+.3*sin(dt*1.7-dy*1.3+dw.z),.75*cos(da*.83-dy*.5+1.)+.25*sin(dt*1.9-dy*1.1+dw.x))*dy*(.075+.009*dy);vPositionW=worldPos.xyz;}
 if(abs(kSurf.x-.665)<.004){vec3 dw=finalWorld[3].xyz;float dk=clamp(.1-position.z,0.,1.);worldPos.xyz+=mat3(finalWorld)*vec3(sin(kitEnv.y*7.+(dw.x+dw.z)*3.+position.z*8.)*dk*.16,0.,0.);vPositionW=worldPos.xyz;}`;
 
+/** Close by every surface has a finer grain, and edges are rubbed lighter: sharp bends show in how fast the normal turns.
+ *  What stands outside for years (iFx.w past 1) has splashes along its foot, streaks down its walls and moss on its stones. */
+const WORN = `
+#ifdef KITWORN
+float kf=length(fwidth(vL));float kn2=0.;
+if(ly>=0.&&kf<.007){float fk=1.-smoothstep(.0025,.007,kf);vec2 fq=q*4.3/tl+.37;vec4 fa=textureGrad(surfA,vec3(fq,ly),qx*4.3/tl,qy*4.3/tl);vec4 fb=textureGrad(surfB,vec3(fq,ly),qx*4.3/tl,qy*4.3/tl);
+ surfaceAlbedo*=mix(1.,.42+.82*fa.g,fk*min(amt+.15,.7));kB+=(fb.xy*2.-1.)*bmp*.4*fk;}
+if(kf<.02&&vF.z<3.5&&vS.z<.05&&abs(vS.x-.82)>.006){kn2=kn(vL*9.+vF.w*31.);float kc=length(fwidth(vNL))/max(kf,1e-5);
+ float wear=smoothstep(16.,46.,kc)*smoothstep(.36,.66,kn2)*(1.-smoothstep(.008,.02,kf));surfaceAlbedo=mix(surfaceAlbedo,surfaceAlbedo*1.45+.035,wear*(vS.x<.84?.55:.3));}
+if(vF.w>=1.&&vS.z<.05&&abs(vS.x-.82)>.006){float big=kn(vL*1.9+vF.w*17.);float mid=kn(vL*6.7+3.);
+ float low=1.-smoothstep(.0,.62,vL.y+(big-.5)*.5+(mid-.5)*.22);surfaceAlbedo=mix(surfaceAlbedo,surfaceAlbedo*vec3(.46,.40,.33)+vec3(.012,.009,.004),low*.62);
+ float side=1.-abs(vNL.y);float run=smoothstep(.52,.86,kn(vec3(vL.x*7.3,vL.y*.5+vF.w*9.,vL.z*7.3)))*side*smoothstep(.0,.5,big);surfaceAlbedo*=1.-.26*run;
+ surfaceAlbedo*=.9+.2*big;
+ float green=vS.x>.93||abs(vS.x-.70)<.012?smoothstep(.54,.92,big*.55+mid*.35+.16*max(vNL.y,0.)+.14*low):0.;surfaceAlbedo=mix(surfaceAlbedo,vec3(.062,.092,.024)*(.6+.9*mid),green*.7);kR+=.2*green+.12*low;}
+#endif
+`;
+
 /** Surface data travels in vertex attributes, so every model of the game shares this one material. */
 class KitPlugin extends SurfacePlugin {
   glow = 1;
@@ -56,11 +73,17 @@ class KitPlugin extends SurfacePlugin {
   /** Only an outline is left, like a soap bubble. */
   veil = false;
   constructor(m: PBRMaterial, surf: Surfaces | null) {
-    super(m, 'Kit', surf);
+    super(m, 'Kit', surf, { KITWORN: false });
     this.detail = !!surf;
     this._enable(true);
   }
   private readonly detail: boolean;
+  /** Grain, wear and dirt that only show close by. */
+  worn = true;
+  prepareDefines(d: Record<string, unknown>): void {
+    super.prepareDefines(d);
+    d.KITWORN = this.worn;
+  }
   getClassName(): string {
     return 'KitPlugin';
   }
@@ -91,7 +114,7 @@ if(abs(vS.x-.72)<.028){ly=${LAYER.wood}.;amt=.85;bmp=.5;tl=.8;
 else{ if(an.x>an.y&&an.x>an.z){q=vL.zy;qx=px.zy;qy=py.zy;}else if(an.y>an.z){q=vL.xz;qx=px.xz;qy=py.xz;}else{q=vL.xy;qx=px.xy;qy=py.xy;}
  if(abs(vS.x-.82)<.006){ly=${LAYER.grass}.;amt=vS.w>.3?.12:.4;bmp=vS.w>.3?.1:.35;tl=.9;}else if(vS.z>.1&&vS.x>.8){ly=${LAYER.cloth}.;amt=.3;bmp=.08;tl=.6;}else if(vS.x>.93){ly=${LAYER.stone}.;amt=1.;bmp=.55;tl=1.1;}else if(vS.x>.84){ly=${LAYER.cloth}.;amt=.8;bmp=.22;tl=.6;}else if(vS.x>.45&&vS.y<.3&&vS.z<.1){ly=${LAYER.stone}.;amt=.35;bmp=.12;tl=1.6;}}
 if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGrad(surfB,vec3(q/tl,ly),qx/tl,qy/tl);
- vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),step(.98,vS.w)*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}`;
+ vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),step(.98,vS.w)*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}${WORN}`;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${NOISE}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);` : 'float kR=0.;'}float kPap=0.;`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
@@ -140,6 +163,8 @@ export interface KitMaterial {
   set(glow: number, time: number): void;
   /** Leaves only the outline. */
   thin(): void;
+  /** Whether surfaces show grain, wear and dirt to an eye close by. */
+  wear(on: boolean): void;
 }
 export function kitMaterial(scene: Scene, air: Air, surf: Surfaces | null, name = 'kit'): KitMaterial {
   const m = new PBRMaterial(name, scene);
@@ -157,5 +182,9 @@ export function kitMaterial(scene: Scene, air: Air, surf: Surfaces | null, name 
       p.time = time;
     },
     thin: () => void (p.veil = true),
+    wear(on) {
+      p.worn = on;
+      p.markAllDefinesAsDirty();
+    },
   };
 }
