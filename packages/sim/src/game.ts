@@ -44,6 +44,7 @@ import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepBells, tollBy } from './tolls';
 import { stepStar, type Star } from './star';
 import { heave, stepTug, takeTug } from './tug';
+import { IN_LION, layStands, lionOf, snapLion, springLion, stepLions, takeLion } from './lion';
 import { callOut, clothOf, layPots, NO_HANDS, rattle, stepDust, stepPots, takeCloth, whack } from './pots';
 import type { Command } from './command';
 import { hearken, type Answer, type Feast } from './dragon';
@@ -96,7 +97,7 @@ export interface TownState {
   gem?: boolean;
   /** A bell that the dragon answers. */
   answer?: Answer;
-  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Clay pots broken blindfold, and the quickest one, s. */ pots?: number; /** How high a kite has flown above the hands that held it, m. */ kite?: number; potIn?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Clay pots broken blindfold, and the quickest one, s. */ pots?: number; /** Lettuces that lions have eaten. */ luck?: number; /** How high a kite has flown above the hands that held it, m. */ kite?: number; potIn?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -178,6 +179,7 @@ export class Game {
     this.world = new World(R);
     this.folk = new Townsfolk(this.world.terrain, () => this.world.nodes);
     for (const b of BUILDINGS) if (b.half) this.world.addStatic(v3(b.x, b.y + b.half[1], b.z), v3(b.half[0], b.half[1], b.half[2]), b.yaw, b.round);
+    layStands(this.world);
     for (const c of CRAGS) this.world.addStone(cragAt(c), cragR(c));
     layWreck(this.world);
     layPots(this.world);
@@ -263,6 +265,7 @@ export class Game {
     const no = con && guarded(this, pl, cmd.c, con.owner);
     if (no) return no;
     if (NO_HANDS.has(cmd.c) && clothOf(w.pots, pl.id)) return 'Đang cầm gậy, không còn tay nào.';
+    if (IN_LION.has(cmd.c) && lionOf(w.lions, pl.id)) return 'Đang múa lân, không còn tay nào.';
     switch (cmd.c) {
       case 'place':
         return lay(this, pl, cmd, con, place);
@@ -501,6 +504,12 @@ export class Game {
         return beat(this, pl, cmd.rim, cmd.t, cmd.ear);
       case 'tug':
         return takeTug(this, pl);
+      case 'lion':
+        return takeLion(this, pl, cmd.i);
+      case 'snap':
+        return snapLion(this, pl, cmd.t);
+      case 'spring':
+        return springLion(this, pl, cmd.t);
       case 'heave':
         return heave(this, pl, cmd.t);
       case 'cloth':
@@ -683,6 +692,7 @@ export class Game {
     }
     if (this.world.tick % 3 === 2) stepCritters(this);
     if (this.world.tick % 3 === 0) stepPots(this);
+    if (this.world.tick % 3 === 2) stepLions(this, DT * 3);
     if (this.world.tick % 3 === 1) stepKiting(this, DT * 3);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
     if (this.world.tick % 6 === 1) stepBriefs(this);

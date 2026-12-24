@@ -15,6 +15,7 @@ import { lavaHeat } from './lava';
 import type { Float, Lamp } from './march';
 import type { Tug } from './tug';
 import type { Pots } from './pots';
+import { stepPrance, type Lions } from './lion';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
@@ -113,6 +114,9 @@ export class World {
   /** The clay pots on the festival ground, and how often something about them has changed. */
   pots?: Pots;
   potsAt = 0;
+  /** The lions of the festival, the luck that hangs for them, and how often something about them has changed. */
+  lions?: Lions;
+  lionsAt = 0;
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
   /** Set by towns in sandbox mode. */
@@ -702,6 +706,7 @@ export class World {
       stepCarry(this, p, DT);
       stepHaul(this, p, DT);
     }
+    stepPrance(this);
     stepKites(this, DT);
     stepRopes(this, DT);
     this.phys.step(this.queue);

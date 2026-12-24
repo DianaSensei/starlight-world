@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isKite, len, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isKite, len, lionOf, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Dry } from '../gfx/dry';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
@@ -33,6 +33,8 @@ import { holds, TugView } from './tug';
 import { PotsView } from './pots';
 import { kitesOf } from './flying';
 import { KitesView } from './kites';
+import { lionsOf, LionView } from './lion';
+import { LuckView } from './luck';
 import { Seasons } from './seasons';
 import { drawBall, flakes } from './snow';
 import { ResidentView } from './residents';
@@ -52,6 +54,8 @@ import { rod, TownView } from './town';
 
 /** Pieces that lie on or inside their part, where nobody would see the shadow they cast. */
 const INNER = /^(altimeter|thermo|memory|pulse|belt|eye|plate|seat|rotor\.pinion|autopilot)\./;
+/** What sits on the head of a lion, whose own shadow is large enough for all of it. */
+const HAIRY = /^d_lion_(mane|jaw|lid|ear|pom)/;
 /** So far below its place a load is drawn for whoever carries it and looks through the eyes of the bean, m. */
 const LOW = 0.3;
 export interface Ghost {
@@ -128,6 +132,8 @@ export class WorldView {
   private readonly tug = new TugView();
   readonly pots = new PotsView();
   readonly kites: KitesView;
+  private readonly lions = new LionView();
+  private readonly luck = new LuckView();
   private flown: ReturnType<typeof kitesOf> = [];
   private readonly cloth: Cloth;
   private readonly shafts?: Shafts;
@@ -159,7 +165,7 @@ export class WorldView {
     this.shafts = stage.tier === 'low' ? undefined : new Shafts(stage.camera);
     this.cloth = new Cloth(stage.camera, stage.tier === 'low' ? 10 : 24);
     this.ambient = new Ambient(terrain);
-    const small = (n: string): boolean => n.startsWith('fx_') || /^(b_(face|eye|shut|brow|smile|laugh|oh|grit|sash)|d_wear)/.test(n) || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp' || n.endsWith('.corner') || n === 'bamboo.knot' || n === 'bamboo.tie' || INNER.test(n);
+    const small = (n: string): boolean => n.startsWith('fx_') || /^(b_(face|eye|shut|brow|smile|laugh|oh|grit|sash)|d_wear)/.test(n) || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp' || n.endsWith('.corner') || n === 'bamboo.knot' || n === 'bamboo.tie' || INNER.test(n) || HAIRY.test(n);
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
     this.reef = new ReefView(terrain);
     this.town.still(this.still, () => {
@@ -230,6 +236,8 @@ export class WorldView {
     this.march.draw(dyn, fx, m, eye, own, time, dt, stage.sky.state.night, spots);
     this.tug.draw(dyn, fx, m, time, dt, eye, own);
     this.pots.draw(dyn, fx, m, time, dt, eye, own);
+    this.lions.draw(dyn, lionsOf(m, marks.face), m.players.values(), eye, time, dt);
+    this.luck.draw(dyn, fx, m, eye, time, dt);
     this.flown = kitesOf(m);
     this.kites.draw(dyn, m, this.flown, time, dt, eye, own, stage.sky.state.night, spots, marks.target);
     const blind = !!clothOf(m.pots, m.you) && !!marks.hideMe;
@@ -428,7 +436,7 @@ export class WorldView {
       w.turn += ((poses ? 1 : 0) - w.turn) * Math.min(1, dt * 7);
       const to = Math.atan2(eye.x - p.track.p.x, eye.z - p.track.p.z) - p.faceNow;
       // In a picture of yourself you look into the lens, whatever you are doing, except in a seat. With a load the rules turn you.
-      const face = p.id === m.you && marks.face !== undefined && !p.seated && !p.roll && !p.carry && !p.haul ? marks.face : p.faceNow + Math.atan2(Math.sin(to), Math.cos(to)) * w.turn;
+      const face = p.id === m.you && marks.face !== undefined && lionOf(m.lions, p.id)?.tail !== p.id && !p.seated && !p.roll && !p.carry && !p.haul ? marks.face : p.faceNow + Math.atan2(Math.sin(to), Math.cos(to)) * w.turn;
       // Whoever has just taken a picture still has the camera up.
       const sticks = p.seated || p.carry || p.haul || p.rope || p.roll || p.glide ? undefined : band.sticks(p.id, time);
       const shoots = (this.shooting.get(p.id) ?? 0) > time && !p.carry && !p.haul && !p.rope && !p.glide && !p.roll;
@@ -439,7 +447,7 @@ export class WorldView {
       const hang = this.ropes.lead.get(p.id);
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
-      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), spool, flank, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined, sash: sashOf(p.color), pack: !p.seated && !p.rides && !p.flies });
+      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), spool, flank, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots || this.lions.under.has(p.id), holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: this.lions.under.has(p.id) ? undefined : `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined, sash: sashOf(p.color), pack: !this.lions.under.has(p.id) && !p.seated && !p.rides && !p.flies });
       if (p.dive || p.rides) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
@@ -690,6 +698,9 @@ export class WorldView {
         }
         case 'sap':
           this.fair.event(fx, e, m.you);
+          break;
+        case 'luck':
+          this.luck.event(fx, e);
           break;
         case 'lamp':
         case 'float':

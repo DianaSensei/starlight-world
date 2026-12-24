@@ -86,6 +86,11 @@ export type Command =
   | { c: 'whack'; yaw: number }
   | { c: 'call'; w: number }
   | { c: 'rattle'; i: number }
+  /** Gets into lion number `i`, or out of the one it is in; its mouth snaps or its tail wags; both knees are straight again, at the world time `t` on the player's screen. */
+  | { c: 'lion'; i: number }
+  /** `t`: the world time on the screen of whoever does it, here and below. */
+  | { c: 'snap'; t: number }
+  | { c: 'spring'; t: number }
   | { c: 'hat'; hat: string }
   | { c: 'sandbox'; on: boolean }
   /** Shared towns: who may change what. `who` is a number in the deeds. */

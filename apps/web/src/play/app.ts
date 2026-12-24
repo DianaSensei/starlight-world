@@ -37,6 +37,7 @@ import { Shells } from './shells';
 import { meeting } from './meeting';
 import { myPlace, side, STEP_BACK, tugKey } from './tugging';
 import { bare, drum } from './drumming';
+import { myLion, prance } from './lion';
 import { washOf } from './water';
 import { Touch } from './touch';
 import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings, setAside } from './store';
@@ -507,6 +508,7 @@ export class App {
     if (this.finale.skip()) return;
     if (this.lens.on) return this.lens.shoot();
     if (myPlace(this.mirror) >= 0 || myCloth(this.mirror)) return this.heave();
+    if (myLion(this.mirror)) return this.cmd({ c: 'snap', t: this.mirror.shown });
     const me = this.mirror.players.get(this.mirror.you);
     this.hud.did('Giữ chuột trái', this.hands.tip);
     if (me?.rope) return this.hands.tieTo();
@@ -592,6 +594,7 @@ export class App {
       keys.wheel = 0;
     }
     this.sendInput(playing);
+    prance.frame(m, keys, playing, (c) => this.cmd(c));
     // A paused solo world stands still.
     if (this.link.online || this.panel !== 'pause') this.link.advance(dt);
     m.frame(dt, this.link.lag);
@@ -617,7 +620,7 @@ export class App {
     const hook = ride ? hookOf(m, this.terrain, ride.con) : null;
     eye.heed = hook && ride!.con.anchored ? hook.at : meeting.frame(eye, p, this.talk.who, this.mode === 'menu', dt) ?? side.frame(eye, m, this.lookIdle, dt);
     if (this.mode === 'menu') eye.circle(this.terrain, me, this.time, this.menuBox ? this.menuBox.offsetLeft + this.menuBox.offsetWidth : 0);
-    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : meeting.extra ?? (eye.heed ? STEP_BACK : 0), ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
+    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : myLion(m) ? 1.4 : meeting.extra ?? (eye.heed ? STEP_BACK : 0), ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
     eye.borrow(playing && !looks && keys.held('KeyV') ? aloft(m) : null, dt);
     if (dt > 0 && gone < 2) {
@@ -659,7 +662,7 @@ export class App {
     view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: looks ? null : this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : (hands.tip?.keys ?? []).filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : (hands.tip?.keys ?? []).filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time), this.coach);

@@ -26,7 +26,7 @@ export class DressView {
   private litter: Litter | null = null;
   /** Vents of the island of fire, which breathe. */
   private vents: readonly Vec[] = [];
-  /** `kit`: where the clothes of beans go, for they move about. */
+  /** `kit`: where the clothes of beans and the lions go, for they move about. */
   constructor(private readonly stage: Stage, private readonly kit: Map<string, Model>, private readonly land: Terrain, private readonly covered: (x: number, z: number) => boolean) {}
 
   async load(): Promise<void> {
@@ -34,7 +34,7 @@ export class DressView {
     if (!r.ok) throw new Error(`dress.bin: ${r.status}`);
     const { scene, kit, shadow, sight } = this.stage;
     const models = await readKit(await r.arrayBuffer());
-    for (const [n, m] of models) if (n.startsWith('d_wear_')) this.kit.set(n, m);
+    for (const [n, m] of models) if (/^d_(wear|lion|luck)_/.test(n)) this.kit.set(n, m);
     // Goods lie under a roof, and what shades them is painted on them already.
     const set = new Batches(scene, models, kit.mat, shadow, sight, true, (n) => /^d_(wares|cart|news)/.test(n));
     const seen: Partial<Record<BuildingKind, number>> = {};

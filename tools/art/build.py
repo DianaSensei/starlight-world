@@ -19,6 +19,7 @@ import fair  # noqa: E402
 import kites  # noqa: E402
 import cargo  # noqa: E402
 import chips  # noqa: E402
+import lion  # noqa: E402
 import critters  # noqa: E402
 import dragon  # noqa: E402
 import dress  # noqa: E402
@@ -72,7 +73,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **kites.KITES, **lion.LION, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board', 't_shrine', 't_smithy', 't_igloo', 't_hut', 't_banyan', 't_dock')
 for i, (name, fn) in enumerate(todo.items()):
@@ -101,6 +102,8 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        't_zoetrope': .2, 't_shadows': .4, 't_campfire': .22, 't_snowbean': .22, 't_sledge': .22, 't_anvil': .35, 't_minecart': .2, 't_icecrystal': .4, 't_obsidian': .4, 't_rack': .22, 't_net': .3, 't_shells': .2, 't_parasol': .25, 't_sacks': .2, 't_pool': .25, 't_rill': .25,
        # What grows and what is dug.
        'n_stone': .25, 'n_ironore': .22, 'n_copperore': .22, 'n_sulfur': .25, 'n_limestone': .3, 'n_sand': .25, 'n_ice': .5, 'n_rice': .25, 'n_beans': .3, 'n_tea': .3, 'n_chili': .25, 'n_wood': .3, 'n_latex': .3, 'n_bamboo': .35,
+       # The lion is seen from the middle of the ground by everybody.
+       'd_lion_head': .2, **{f'd_lion_{n}': .42 for n in ('mane', 'jaw', 'band', 'tail', 'brush')},
        # Trees, rocks and cliffs.
        'p_blossom': .2, 'p_green': .2, 'p_bush': .25, 'p_pine': .2, 'p_palm': .3, 'p_rock': .25, 'p_rockdark': .25, 'p_rocksnow': .25, 'p_cliff': .25, 'p_cliff2': .25, 'p_cliffdark': .3, 'p_cliffsnow': .25, 'p_lily': .25, 'p_mushroom': .25,
        # Lanterns hang by the hundred.

@@ -1,4 +1,4 @@
-import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type PotsState, type Quat, type Run, type TownState, tugAt, type TugState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type LionsState, type PotsState, type Quat, type Run, type TownState, tugAt, type TugState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
 import type { GaugeRow, RopeRow, ServerMsg } from './protocol';
 
 interface Sample {
@@ -171,6 +171,8 @@ export class Mirror {
   pull: ReturnType<typeof tugAt> | null = null;
   /** The clay pots on the festival ground, and who wears a cloth over the eyes. */
   pots: PotsState | null = null;
+  /** Who is in which lion, and the luck that hangs for them. */
+  lions: LionsState | null = null;
   private cloth = new Track();
   private clothV = 0;
   /** The player's own body, as last reported. */
@@ -319,6 +321,9 @@ export class Mirror {
       case 'tug':
         if (!this.tug) this.cloth = new Track();
         this.tug = m.tug;
+        return;
+      case 'lions':
+        this.lions = m.lions;
         return;
       case 'pots':
         this.pots = m.pots;

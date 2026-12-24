@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BREATH, calendarDay, dress, DT, earBits, enrol, Game, idleInput, KEEPER, potsState, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
+import { BREATH, calendarDay, dress, DT, earBits, enrol, Game, idleInput, KEEPER, lionsState, potsState, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type RopeRow, type ServerMsg, type Snap } from './protocol';
 
 /** How a lantern burns: 1 out, 2 about to go out, 3 well; 0 without one. */
@@ -72,6 +72,7 @@ export class Host {
     send({ t: 'town', town: this.game.state() });
     if (this.game.world.tug) send(this.tugMsg());
     if (this.game.world.pots) send({ t: 'pots', pots: potsState(this.game.world.pots) });
+    if (this.game.world.lions) send({ t: 'lions', lions: lionsState(this.game.world.lions) });
     send(this.snap(true));
     this.who();
     return peer;
@@ -223,6 +224,7 @@ export class Host {
   private known = '';
   private tugAt = 0;
   private potsAt = 0;
+  private lionsAt = 0;
   /** Sends what changed: constructs, goods, town, sounds and notes. */
   sync(): void {
     const { game } = this;
@@ -249,6 +251,10 @@ export class Host {
     if (w.pots && w.potsAt !== this.potsAt) {
       this.potsAt = w.potsAt;
       this.cast({ t: 'pots', pots: potsState(w.pots) });
+    }
+    if (w.lions && w.lionsAt !== this.lionsAt) {
+      this.lionsAt = w.lionsAt;
+      this.cast({ t: 'lions', lions: lionsState(w.lions) });
     }
     if (game.changed) {
       game.changed = false;

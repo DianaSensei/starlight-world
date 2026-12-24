@@ -11,6 +11,7 @@ import elder as old
 import fair as feast
 import hats
 import kites as paper
+import lion as beast
 import march as walk
 import models
 import places
@@ -20,7 +21,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **beans.BEANS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR, **paper.KITES}
+ALL = {**models.ALL, **beans.BEANS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR, **paper.KITES, **beast.LION}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -1000,14 +1001,14 @@ def coop(s):
 SURF.update({'y_soot': ('3b3740', .7, 0, .05, 0), 'y_volt': ('fff3a0', .5, 0, 1, 0), 'y_kjade': ('45b98a', .85, 0, .4, 0), 'y_kplum': ('9a78e0', .85, 0, .4, 0), 'y_ksky': ('4d9bea', .85, 0, .4, 0), 'y_korange': ('ff9440', .85, 0, .4, 0), 'y_kgrass': ('6db04a', .85, 0, .1, 0)})
 
 
-def papered(what, tone):
-    """A paper kite in a colour of its own: icons have no paint."""
+def papered(what, tone, old='paper'):
+    """A paper kite, or cloth, in a colour of its own: icons have no paint."""
     def draw(s):
         n = len(s.bm.faces)
         ALL[what](s)
         s.bm.faces.ensure_lookup_table()
         for f in s.bm.faces[n:]:
-            if s.keys[f[s.layer]] == 'paper':
+            if s.keys[f[s.layer]] == old:
                 f[s.layer] = s.keys.index(tone)
     return draw
 
@@ -1131,3 +1132,92 @@ def kite_bolt(s):
     for i in range(5):
         s.rod((-.52 + i * .06, .0, .06), (-.62 + i * .11, .18 - abs(i - 2) * .03, .06), .016, 'y_soot', 6)
     puffs(s, [(-.78, .02, 0, .08), (-.86, .18, 0, .1), (-.02, -.02, -.1, .07)], 'y_smoke')
+
+
+def dyed(what, tone):
+    """A part of a lion in a colour of its own: icons have no paint."""
+    def draw(s):
+        n = len(s.bm.faces)
+        ALL[what](s)
+        s.bm.faces.ensure_lookup_table()
+        for f in s.bm.faces[n:]:
+            if s.keys[f[s.layer]] in DYED:
+                f[s.layer] = s.keys.index(tone)
+    return draw
+
+
+DYED = ('l_shell', 'l_silk', 'l_silk2', 'l_dye', 'l_dye2')
+
+
+def squeezed(what, k):
+    def draw(s):
+        n = len(s.bm.verts)
+        what(s)
+        s.bm.verts.ensure_lookup_table()
+        for v in s.bm.verts[n:]:
+            v.co.z *= k
+    return draw
+
+
+def lion_head(s, tone, at=(0, 0, 0), k=1, look=0.0, bite=-.1, yaw=0.0):
+    """Head, fur, jaw, ears and pompoms. `look`: how far it looks down, `bite`: how far the jaw is open."""
+    turn = Euler((look, yaw, 0), 'YXZ').to_matrix()
+    on = lambda p: tuple(Vector(at) + turn @ Vector(p) * k)  # noqa: E731
+    way = lambda *r: turn @ Euler(r, 'XYZ').to_matrix()  # noqa: E731
+    for n in ('d_lion_head', 'd_lion_mane'):
+        put(s, dyed(n, tone), at, k, turn)
+    put(s, dyed('d_lion_jaw', tone), on((0, -.08, .04)), k, way(bite, 0, 0))
+    for d in (-1, 1):
+        put(s, dyed('d_lion_ear', tone), on((d * .36, .56, -.04)), k, way(-.1, d * .3, -d * .62))
+        put(s, 'd_lion_pom', on((d * .17, .70, .16)), k, way(.45, 0, -d * .3))
+
+
+def lion_cloth(s, tone, line, k=1, bands=6):
+    """The cloth along a line of points from the nape to the tail, and the end of it. The points lie in the plane x = const."""
+    line = [Vector(p) for p in line]
+    for i in range(bands):
+        at = lambda u: line[min(len(line) - 2, int(u * (len(line) - 1)))].lerp(line[min(len(line) - 1, int(u * (len(line) - 1)) + 1)], u * (len(line) - 1) - min(len(line) - 2, int(u * (len(line) - 1))))  # noqa: E731,B023
+        p, q = at(i / bands), at((i + 1) / bands)
+        d = p - q
+        put(s, squeezed(dyed('d_lion_band', tone), d.length * 1.32 / k), tuple((p + q) / 2), k, (-math.atan2(d.y, d.z), 0, 0))
+    d = line[-2] - line[-1]
+    turn = -math.atan2(d.y, d.z)
+    put(s, dyed('d_lion_tail', tone), tuple(line[-1]), k, (turn, 0, 0))
+    put(s, dyed('d_lion_brush', tone), tuple(line[-1] + Euler((turn, 0, 0), 'XYZ').to_matrix() @ Vector((0, .3, -.33)) * k), k, (turn, 0, 0))
+
+
+SURF.setdefault('y_lred', ('e8432f', .5, .04, .06, 0))
+SURF.setdefault('y_lgold', ('ffb92e', .5, .04, .06, 0))
+
+
+@find
+def lion(s):
+    """Two under one skin, both in the air."""
+    def draw(t):
+        bean(t, (0, 0, 0), 'sky', 1, (0, 0, 0), None, ((-.24, .02, .3), (.24, .02, .3)))
+        bean(t, (0, -.06, -1.25), 'rose', 1, (0, 0, 0), None, ((-.24, .02, .3), (.24, .02, .3)))
+        lion_head(t, 'y_lred', (0, 0, 0), 1, -.16, .1)
+        lion_cloth(t, 'y_lred', [(0, .04, -.16), (0, .14, -.5), (0, .1, -.85), (0, -.04, -1.2)])
+    put(s, draw, (.2, -.2, .42), .74, (0, .78, 0))
+
+
+@find
+def lion_up(s):
+    """The head on the shoulders of the tail, and luck above both."""
+    def draw(t):
+        bean(t, (0, .72, .1), 'sky', .8, (0, 0, 0), None, ((-.24, .02, .3), (.24, .02, .3)))
+        bean(t, (0, -.24, 0), 'rose', .8, (0, 0, 0), None, ((-.2, .4, .05), (.2, .4, .05)))
+        lion_head(t, 'y_lgold', (0, .78, .1), .8, -.42, .2)
+        lion_cloth(t, 'y_lgold', [(0, .86, -.05), (0, .7, -.36), (0, .3, -.42), (0, -.1, -.26)], .8, 6)
+        put(t, 'd_luck_green', (0, 1.66, .5), .95)
+    put(s, draw, (0, -.52, 0), .74, (0, .82, 0))
+
+
+@find
+def lion_all(s):
+    """A lettuce in the mouth, crackers on both sides."""
+    lion_head(s, 'y_lred', (0, -.34, 0), .92, -.05, .12, .32)
+    put(s, 'd_luck_green', (.16, -.17, .5), .62, (.3, .3, .2))
+    for x in (-.62, .64):
+        for i in range(5):
+            put(s, 'd_luck_string', (x + .02 * math.sin(i * 2), .62 - .24 * i, -.05), 1.2, (0, i * .7, .06 * (-1) ** i))
