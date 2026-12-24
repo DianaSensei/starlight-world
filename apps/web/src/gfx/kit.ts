@@ -19,6 +19,8 @@ export interface Model {
 
 const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
 export const PAINT_RGB = PAINTS.map(hex);
+/** Bare timber, iron, cane and brick. */
+export const BARE: Readonly<Record<string, readonly [number, number, number]>> = { wood: hex('#b9814f'), iron: hex('#9aa5b4'), bamboo: hex('#d9bd62'), brick: hex('#c9654b'), foundation: [1, 1, 1], glass: [1, 1, 1] };
 
 /** What weather does to a model: 0 snow settles on it, 1 it moves and shakes snow off, 2 it loses its leaves in autumn, 3 nothing, 4 it withers like grass, 5 it keeps its leaves all year and only turns gold in places. */
 export type Bare = 0 | 1 | 2 | 3 | 4 | 5;
@@ -59,7 +61,9 @@ export class Batch {
   private seen = -1;
   /** What `Bare` this model is, and a stand-in for the time being: machines that drive about shake snow off. */
   private readonly bare: Bare;
-  over: { bare?: Bare } = {};
+  over: { bare?: Bare; tint?: readonly [number, number, number] } = {};
+  /** Colour of copies nobody has painted, for models that take their whole colour from each copy. */
+  private readonly plain: readonly number[];
   /** Scenery that makes itself small for an eye nearer than this, m, so that a bush never fills the picture. */
   shy = 0;
   private wary = false;
@@ -67,6 +71,7 @@ export class Batch {
   constructor(scene: Scene, model: Model, material: Material, shadows: boolean) {
     this.reach = model.reach ?? 1;
     this.bare = bareOf(model.name);
+    this.plain = BARE[model.name] ?? PAINT_RGB[0];
     const m = (this.mesh = new Mesh(model.name, scene));
     const e = scene.getEngine();
     m.setVerticesData(VertexBuffer.PositionKind, model.pos);
@@ -191,7 +196,7 @@ export class Batch {
     m[o + 13] = p.y;
     m[o + 14] = p.z;
     m[o + 15] = 1;
-    const c = PAINT_RGB[paint] ?? PAINT_RGB[0];
+    const c = this.over.tint ?? (paint ? (PAINT_RGB[paint] ?? this.plain) : this.plain);
     const k = this.n * 4;
     this.paint[k] = c[0];
     this.paint[k + 1] = c[1];

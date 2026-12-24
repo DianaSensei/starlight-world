@@ -4,6 +4,7 @@ import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import type { Batches } from './batches';
 import { BellView } from './bells';
+import { dress, grows, type Piece } from './blocks';
 import type { Fx } from './fx';
 import { idle, type GearPose } from './gear';
 import { lookOf } from './goods';
@@ -24,6 +25,8 @@ interface Geo {
   /** When each part was first drawn, and when it is to spring up. */
   seen: Map<number, number>;
   pop: Map<number, number>;
+  /** What walls and frames wear, by part. Undefined while it has to be cut anew. */
+  skin?: Map<number, Piece[]>;
 }
 /** Height of the boom above the middle of the cell a sail stands on, metres. */
 export const BOOM = 0.64;
@@ -85,6 +88,8 @@ export class MachineView {
     for (const c of m.cons.values()) {
       const g = this.geo.get(c.id)!;
       const stress = this.stressOn === c.id && c.anchored;
+      // Cells that are still springing up stand by themselves.
+      g.skin ??= dress(c.parts, g.pop);
       // What drives about shakes the snow off.
       b.over.bare = c.live && !c.anchored ? 1 : undefined;
       for (const part of c.parts) {
@@ -102,7 +107,25 @@ export class MachineView {
         this.k = pop === undefined ? 1 : popIn(time - pop);
         if (this.k === 0) continue;
         if (pop !== undefined) flash = Math.max(flash, 0.36 * (1 - (time - pop) / POP / 1.6));
-        if (pop !== undefined && time - pop > POP * 1.6) g.pop.delete(part.id);
+        if (pop !== undefined && time - pop > POP * 1.6) {
+          g.pop.delete(part.id);
+          g.skin = undefined;
+        }
+        if (!stress && pop === undefined && grows(part.kind)) {
+          // The ground is level with floors: they show a little higher.
+          const lift = part.kind === 'foundation' ? PROUD : 0;
+          for (const x of g.skin?.get(part.id) ?? []) {
+            const d = rotate(body.q, x.p);
+            b.over.tint = x.tint;
+            b.get(x.model).add(v3(body.p.x + d.x, body.p.y + d.y + lift, body.p.z + d.z), qMul(body.q, x.q), x.long, 1, 1);
+          }
+          b.over.tint = undefined;
+          if (part.kind === 'foundation') this.pier(b, at, q);
+          if (part.coat) this.smear(part, at, q, b, 0, 0);
+          // What is chosen lights up as a cell of its own.
+          if (!flash) continue;
+          this.k = 1.006;
+        }
         const thin = pilot?.con === c.id && (part.kind === 'balloon' || part.kind === 'hydro') && hides(add(at, rotate(q, v3(0, 2.4, 0))), pilot);
         this.part(c, part, at, q, e, raw ?? 0, heat, flash, thin ? pilot.haze : b, dt, time);
         if (part.kind === 'lamp' && e > 0.4) spots.push({ x: at.x, y: at.y, z: at.z, k: 1.2, c: lampColor(part.paint || 3), r: 12, halo: 0.8 });
@@ -198,6 +221,16 @@ export class MachineView {
     return a;
   }
 
+  /** The leg of a floor that stands over the ground or in the water, stone upon stone. */
+  private pier(b: Batches, at: Vec, q: Quat, heat = 0, flash = 0): void {
+    const deep = at.y - CELL / 2 - this.terrain.at(at.x, at.z);
+    if (deep > 0.05) for (let y = 0; y < deep + 0.2; y += 0.5) b.get('foundation.leg').add(v3(at.x, at.y - CELL / 2 - y, at.z), q, 1, 1, 1, 0, 1, heat, flash);
+    if (at.y > 0.25 && at.y - CELL / 2 - deep < 0) this.wake?.box(v3(at.x, 0, at.z), q, 0.2, 0.3, 0.2);
+  }
+  private smear(p: Part, at: Vec, q: Quat, b: Batches, heat: number, flash: number): void {
+    b.get(p.coat === 'soap' ? 'coat.soap' : 'coat.glue').add(p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, qMul(q, qAxis(Y, (p.id % 4) * (Math.PI / 2))), 1, 1, 1, 0, 1, heat, flash);
+  }
+
   private part(c: ConView, p: Part, at: Vec, q: Quat, e: number, raw: number, heat: number, flash: number, b: Batches, dt: number, time: number): void {
     const { k } = this;
     const paint = p.paint;
@@ -210,20 +243,13 @@ export class MachineView {
     else if (partDef(p.kind).output) lit = 0.35 + e * 1.8;
     const put = (n: string, pp: Vec, qq: Quat, sx = 1, sy = sx, sz = sx): void => b.get(n).add(pp, qq, sx * k, sy * k, sz * k, paint, lit, heat, flash);
     const off = (x: number, y: number, z: number): Vec => add(at, rotate(q, v3(x * k, y * k, z * k)));
-    if (p.coat) b.get(p.coat === 'soap' ? 'coat.soap' : 'coat.glue').add(p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, qMul(q, qAxis(Y, (p.id % 4) * (Math.PI / 2))), 1, 1, 1, 0, 1, heat, flash);
+    if (p.coat) this.smear(p, at, q, b, heat, flash);
     if (p.kind === 'ice') return put('ice', at, q, 0.55 + 0.45 * Math.cbrt(p.left ?? 1));
     // A floor level with the ground would share its surface with it: show it a little higher.
     put(p.kind, p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, q);
     switch (p.kind) {
-      case 'foundation': {
-        const deep = at.y - CELL / 2 - this.terrain.at(at.x, at.z);
-        if (deep > 0.05) b.get('foundation.leg').add(v3(at.x, at.y - CELL / 2, at.z), q, 1, deep + 0.3, 1, 0, 1, heat, flash);
-        // The leg of a pier stands in the water.
-        if (at.y > 0.25 && at.y - CELL / 2 - deep < 0) this.wake?.box(v3(at.x, 0, at.z), q, 0.2, 0.3, 0.2);
-        break;
-      }
-      case 'glass':
-        put('glass.pane', at, q);
+      case 'foundation':
+        this.pier(b, at, q, heat, flash);
         break;
       case 'belt':
         put('belt.top', at, q);
