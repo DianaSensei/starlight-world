@@ -38,7 +38,6 @@ import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSetti
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const ARCADE = (import.meta.env.VITE_ARCADE_URL as string | undefined) ?? (LOCAL ? 'http://localhost:5199/' : '');
 const SERVER = (import.meta.env.VITE_PHO_SERVER as string | undefined) ?? (LOCAL ? `ws://${location.hostname}:8790` : '');
-const SPOILT = 'Bản lưu của phố không dùng được nữa. Nó được cất riêng, còn đây là một phố mới.';
 const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
 
 type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'pause' | 'ending';
@@ -179,25 +178,37 @@ export class App {
   private solo(fresh: boolean): void {
     this.link?.close();
     if (fresh) clearGame();
-    // Out of the frame first in which it came to a stop.
-    const open = (anew: boolean): Link => new SoloLink(this.R, this.attach(), this.myName, this.settings.color, anew, () => setTimeout(() => this.stuck()));
     try {
-      this.link = open(fresh);
+      this.start(fresh);
     } catch (e) {
       // A save that cannot be read must not keep anybody out.
       console.error('the saved town could not be opened', e);
-      setAside();
-      this.link = open(true);
-      setTimeout(() => this.tell(SPOILT));
+      const why = this.anew();
+      setTimeout(() => this.tell(why));
     }
+  }
+  private start(fresh: boolean, keeps = true): void {
+    this.link = new SoloLink(this.R, this.attach(), this.myName, this.settings.color, fresh, keeps, {
+      // Out of the frame first in which it came to a stop.
+      stuck: () => setTimeout(() => this.stuck()),
+      unsaved: () => this.tell('Trình duyệt không cho lưu phố này (hết chỗ hoặc đang ở chế độ riêng tư). Đóng trang là mất.'),
+    });
+  }
+  /** Opens a new town in place of a saved one that is of no use, and says so. */
+  private anew(): string {
+    const room = setAside();
+    this.start(true, room);
+    return `Bản lưu của phố không dùng được nữa. ${room ? 'Nó được cất riêng, còn đây là một phố mới.' : 'Trình duyệt hết chỗ để cất nó, nên phố mới này sẽ không được lưu.'}`;
   }
   private stuckAt = -Infinity;
   /** The own town does not move any more: back to its last save, and to a new town if that does not help. */
   private stuck(): void {
     const again = this.time - this.stuckAt < 30;
     this.stuckAt = this.time;
-    if (again) setAside();
-    this.backHome(again ? SPOILT : 'Phố vừa trục trặc, đã quay về lần lưu gần nhất.');
+    if (!again) return this.backHome('Phố vừa trục trặc, đã quay về lần lưu gần nhất.');
+    const why = this.anew();
+    this.openMenu();
+    this.tell(why);
   }
   private backHome(why: string): void {
     this.solo(false);
@@ -581,7 +592,7 @@ export class App {
     const was = this.lastMe;
     this.lastMe = { ...me };
     const ride = this.ride(!!p?.seated, me, dt);
-    if (this.mode === 'menu') this.menuCamera(me, dt);
+    if (this.mode === 'menu') eye.circle(this.terrain, me, this.time);
     else (eye.diving = !!p?.dive), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : 0, ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
     if (dt > 0 && gone < 2) {
@@ -719,22 +730,6 @@ export class App {
   private seatLast: Vec | null = null;
   /** Speed under a lantern or as a ball, m/s. */
   private pace = 0;
-
-  private menuCamera(me: Vec, dt: number): void {
-    void dt;
-    const a = 0.55 + Math.sin(this.time * 0.13) * 0.35;
-    const cam = this.stage.camera;
-    const x = me.x + Math.sin(a) * 4.6;
-    const z = me.z + Math.cos(a) * 4.6;
-    this.eye.pos.x = x;
-    this.eye.pos.y = Math.max(me.y + 0.7, this.terrain.ground(x, me.y + 1, z) + 0.4);
-    this.eye.pos.z = z;
-    cam.position.set(x, this.eye.pos.y, z);
-    // The bean stands right of the title.
-    const side = -1.5;
-    cam.setTarget(cam.position.clone().set(me.x - Math.cos(a) * -side, me.y + 0.55, me.z + Math.sin(a) * -side));
-    cam.fov = 0.9;
-  }
 
   private hear(me: Vec, ride: { con: ConView } | null, dt: number): void {
     let power = 0;
