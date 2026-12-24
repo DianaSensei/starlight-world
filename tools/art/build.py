@@ -8,7 +8,7 @@ import pickle
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -102,6 +102,7 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        't_lantern': .24, 't_lantern2': .24, 't_lantern3': .24, 't_lantern4': .24,
        # Parts and what they carry: the pieces inside a part are too small for anybody to miss.
        **{n: .24 for n in (*drives.DRIVES, *power.POWER, *chips.CHIPS, *workshop.WORKSHOP, *cargo.CARGO) if n not in fittings.TINY},
+       'float': .3, 'pad': .3, 'winch': .25, 'winch.drum': .22, 'winch.rope': .25, 'pulley.block': .3, 'pulley.wheel': .22, 'bell.cup': .16, 'bell.tongue': .3, 'c_hen': .25, 'c_duck': .25, 'c_pig': .22,
        # Beans come in crowds.
        'b_body': .34, 'b_face': .3, 'b_foot': .16, 'b_gui': .16, 'b_eye': .4, **{f'b_{n}.{s}': .22 for n in ('palm', 'rest', 'fist') for s in 'lr'},
        # Woven patterns are painted face by face: with fewer of them they turn into blots.
@@ -175,6 +176,28 @@ if '--icons' in args or opt('--sheet'):
         cam.data.ortho_scale = max(hi[0] - lo[0], hi[1] - lo[1]) * 1.06
 
     pos = {'elder.head': (0, -1.2, .03), 'elder.fin': (.74, -.78, -.04), 'elder.paddle': (.6, .98, -.06), 'elder.tail': (0, 1.28, -.02), 'elder.bell': (0, -1.42, -.13), 'elder.lamp': (0, 1.5, .98), 'dragon.crest': (0, 0, 0), 'dragon.head': (0, -.3, .05), 'dragon.jaw': (0, -.72, -.07), 'dragon.whisker': (.2, -1.54, .13), 'dragon.leg': (.3, 0, -.15), 'dragon.tail': (0, .4, 0), 'dragon.pearl': (0, -2.4, .5), 'carp.tail': (0, .38, 0), 'bell.cup': (0, 0, .19), 'bell.tongue': (0, 0, .19)}
+    # Axes of the game, with Y up, to those of Blender.
+    axes = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+
+    def stand(n, at=(0, 0, 0)):
+        """Puts a thing up with everything that belongs to it: what moves lies where it rests, as often as it does. Returns the objects, and which of them were copied for that."""
+        group, more = [], []
+        for k, o in obs.items():
+            # Boards and beams are cut to measure in the game, and a rod shows only when it is pushed out.
+            if k != n and (not k.startswith(n + '.') or k.endswith('.far') or k == 'piston.rod' or (k in blocks.BLOCKS and k not in CLEAR)):
+                continue
+            for i, (p, turn, *long) in enumerate(fittings.REST.get(k) or [((0, 0, 0), (0, 0, 0))]):
+                if i:
+                    o = o.copy()
+                    sc.collection.objects.link(o)
+                    more.append(o)
+                own = Matrix.Translation(p) @ Euler(turn, 'XYZ').to_matrix().to_4x4() @ Matrix.Diagonal((1, *(long or [1]), 1, 1))
+                o.matrix_world = Matrix.Translation(Vector(at) + Vector(pos.get(k, (0, 0, 0)))) @ axes @ own @ axes.inverted()
+                o.hide_render = False
+                group.append(o)
+        bpy.context.view_layer.update()
+        return group, more
+
     if '--icons' in args:
         dst = os.path.join(OUT, 'icons')
         os.makedirs(dst, exist_ok=True)
@@ -184,11 +207,9 @@ if '--icons' in args or opt('--sheet'):
         for n in obs:
             if '.' in n or n[:2] in ('b_', 'd_', 'g_', 't_', 'p_', 'n_', 'r_', 'l_', 'w_', 'q_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
                 continue
-            group = [o for k, o in obs.items() if (k == n or k.startswith(n + '.')) and (k in (n, *CLEAR) or k not in blocks.BLOCKS) and k != 'piston.rod']
+            group, more = stand(n)
             for o in obs.values():
                 o.hide_render = o not in group
-            for o in group:
-                o.location = pos.get(o.name, (0, 0, 0))
             frame(group)
             # What is behind a pane shows through in grains, until there are many samples.
             thin = any(o.name in CLEAR for o in group)
@@ -196,6 +217,8 @@ if '--icons' in args or opt('--sheet'):
             sc.cycles.use_adaptive_sampling = not thin
             sc.render.filepath = os.path.join(dst, n + '.webp')
             bpy.ops.render.render(write_still=True)
+            for o in more:
+                bpy.data.objects.remove(o)
         print('@@ icons done')
     if opt('--sheet'):
         roots = [n for n in obs if '.' not in n or n.endswith('.far') or n.split('.')[0] not in obs]
@@ -213,11 +236,7 @@ if '--icons' in args or opt('--sheet'):
                 x = 0
                 y -= rowh
                 rowh = 0
-            for k, o in obs.items():
-                if k == n or k.startswith(n + '.') and not k.endswith('.far'):
-                    p = Vector(pos.get(k, (0, 0, 0)))
-                    o.location = Vector((x + w / 2, y, 0)) + p
-                    shown.append(o)
+            shown += stand(n, (x + w / 2, y, 0))[0]
             rowh = max(rowh, w)
             x += w
             i += 1
