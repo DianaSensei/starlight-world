@@ -19,12 +19,14 @@ Nhận đơn → nghĩ cách → xây, thử, gãy, sửa → giao → nhận Xu
 | Cấp | Đơn chính | Bài toán |
 | --- | --- | --- |
 | 1 | Chuyến đầu tay, Bắc lại cây cầu, Tám thùng một chuyến | Ôm hàng, kết cấu chịu lực, xe đầu tiên |
-| 2 | Phở phải còn nóng, Đèn đường tự biết giờ, Hàng ra Làng Chài | Giữ nhiệt và leo dốc, mạch cảm biến, lực nổi |
+| 2 | Phở phải còn nóng, Chuông báo bão, Đèn đường tự biết giờ, Hàng ra Làng Chài | Giữ nhiệt và leo dốc, đưa đồ nặng lên cao, mạch cảm biến, lực nổi |
 | 3 | Thùng sắt bảy chục ký, Kem cho Đảo Lửa, Điện cho Đồi Gió | Cẩu kẹp, giữ lạnh, điện gió |
 | 4 | Trứng lên trời, Chuyến xe không người | Bay, tự động hoá |
 | 5 | Thắp Đèn Lớn | Tải 135 kg lên độ cao 46 m |
 
 **Đơn đầu tay** dạy cách đi lại, không chỉ ôm và đặt. Thùng thứ nhất ở kho, thùng thứ hai nằm trên chòi gác cao 5 m bên bờ kênh (`lookout.ts`): leo thang lên, thấy cả đảo, ôm thùng nhảy ra rồi giữ Space là bay về tới vòng giao hàng. Chòi dựng hoàn toàn bằng linh kiện trong game nên tháo, sửa, học theo được. Chỉ phố mới lập mới có chòi. Phố đã lưu từ trước mà chưa xong đơn này thì thùng thứ hai nằm dưới đất ngay chỗ đó.
+
+**Chuông báo bão** quay lại đúng cái chòi đó (`belltower.ts`). Bão giật rơi quả chuông 60 kg xuống bãi cỏ dưới chân chòi, việc là đưa nó lên sàn cao 5 m. Ba cách đều có test chạy thật: hai đậu khiêng lên cầu thang rộng 1 m, tời gắn trên sàn, hoặc bản vẽ **Cột tời** dựng dưới cỏ. Nhận đơn thì bác Mộc dựng lại những khối chòi đã mất và thay khung sắt, để kéo chuông lên mà chòi không sập. Giao xong chuông được treo dưới mái, và từ đó mỗi lần gió bão nổi lên thì nó tự kêu, cả phố nhận tin.
 
 **Cảnh kết** (`play/finale.ts`): Đèn Lớn sáng thì máy quay lượn một vòng quanh đèn rồi lùi lên cao nhìn ra cả quần đảo sáng đèn dưới pháo hoa, 13 giây, bấm phím bất kỳ là bỏ qua. Ai đang ở xa hơn 60 m thì không bị cướp máy quay, vì có thể họ đang lái.
 
@@ -82,18 +84,19 @@ Luật ở `packages/sim/src/tackle.ts`, luồn dây ở `roping.ts`, bánh xe v
 - **Nhẹ một nửa**: gắn ròng rọc lên chính món hàng, một đầu dây buộc chỗ chắc ở trên. Hai nhánh dây cùng đỡ nên chỉ kéo nửa sức, đổi lại phải thu gấp đôi dây.
 - **Đối trọng**: hàng nặng hơn mình ở đầu kia mà mình nhảy lên thì được kéo lên theo. Bám đất thì chân ghì được chừng 42 kg.
 - **Cáp treo**: dây căng giữa hai chỗ chắc chạy qua ròng rọc dưới sàn thì cả cái sàn trượt dọc theo dây.
-- **Tời** 800 W, kéo tối đa 1.500 N, tức treo thẳng được chừng 150 kg. Nối dây tín hiệu với ghế lái thì Space cuốn, C nhả; công tắc, hẹn giờ hay mắt thần cũng điều khiển được. Không có tín hiệu hoặc hết điện thì phanh giữ nguyên, hàng không rơi.
+- **Tời** 800 W, kéo tối đa 1.500 N, tức treo thẳng được chừng 150 kg. Vướng hay quá nặng thì côn trượt chứ tời không giật đứt dây, cũng không kéo sập cột. Nối dây tín hiệu với ghế lái thì Space cuốn, C nhả; công tắc, hẹn giờ hay mắt thần cũng điều khiển được. Không có tín hiệu hoặc hết điện thì phanh giữ nguyên, hàng không rơi.
 - **Không giật**: dây bắt đầu và ngừng chạy từ từ ở mọi chỗ (tay kéo, tay nhả, tời), hàng lên tới sát ròng rọc thì dừng chứ không đập vào.
 - **Móc cẩu**: đầu dây thả lỏng của tời hay ròng rọc có móc. E cầm móc, chuột trái móc vào hàng, chuột phải tháo ra. Tháo thì chỉ rời đúng đầu đó, dây vẫn nằm trên cẩu; bấm hai lần cũng không mất dây. Móc nặng nên dây chùng tự chạy qua ròng rọc xuống phía móc, và tời ngừng nhả khi dây đã chùng 0,8 m, tức hàng đã đứng vững hoặc móc đã chạm đất.
 - **Dây nằm trong bản vẽ**: lưu một máy thì dây buộc trên máy đó vào bản vẽ luôn (hai đầu, các ròng rọc, độ dài). Mã chia sẻ, bốn hướng xoay, ảnh bản vẽ và giá (3 tre mỗi dây) đều có dây; hoàn tác hay tháo máy thì trả dây lại. Đầu dây buộc sang máy khác thì trong bản vẽ thành đầu thả lỏng. Mã cũ không có dây vẫn đọc được.
 - **Cần cẩu tời** là bản vẽ có sẵn: nhấc 70 kg lên hơn 7 m rồi quay một vòng, cột sắt chịu dư sức (`derrick.test.ts`). Một đậu làm được cả việc, hai đậu thì một người lái một người móc hàng.
+- **Cột tời** nhỏ hơn: cột sắt 7,5 m, tay cần thò ra 1 m, công tắc ở chân cột. Dựng sát mép nhà hay mép vách là kéo đồ lên được, vừa đúng đơn Chuông báo bão.
 - **Người lái cẩu nhìn thấy móc**: ống kính nghiêng về phía móc, vòng chấm sáng báo chỗ sẽ hạ xuống (đổi màu khi trúng vòng giao, thùng xe hoặc món hàng), bảng lái ghi số ký trên dây và độ cao còn lại (`pilot.ts`, `ui/gauge.ts`). Tời quá sức thì bảng lái nhắc gắn thêm ròng rọc.
 
 ## Sổ khám phá
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **50 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **64 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
@@ -158,14 +161,14 @@ Gà, vịt, heo là hàng hoá có ý muốn riêng (`critters.ts`): ôm, ném, 
 
 ## Linh kiện
 
-60 món, chia sáu nhóm:
+61 món, chia sáu nhóm:
 
 - **Khung**: móng đá, khung tre, khối gỗ, khung sắt, gạch, kính, dốc gỗ, phao, khối băng.
 - **Chuyển động**: bánh xe, bánh mô-tơ, bản lề, mâm xoay, pít-tông, quạt đẩy, chân vịt, buồm, bánh lái, bóng heli, bóng hydro, tên lửa soda, băng chuyền, tay kẹp, ròng rọc, tời.
 - **Năng lượng**: pin lithium, pin muối, pin mặt trời, tua-bin gió, máy phát than, trạm sạc.
 - **Điện tử, tình báo**: ghế lái, lái tự động, cờ hiệu, con quay, công tắc, bàn cân, mắt thần, mắt sáng, đo độ cao, nhiệt kế, cổng VÀ, HOẶC, KHÔNG, hẹn giờ, nhịp, bộ nhớ, bộ đàm.
 - **Tủ, bếp, chế biến**: thùng giữ nhiệt, bếp nấu, bếp điện, máy lạnh, lò phản ứng, đầu khoan, bàn, quầy hàng.
-- **Vui chơi**: đệm nhún, đèn lồng, loa, ống pháo hoa.
+- **Vui chơi**: đệm nhún, đèn lồng, loa, chuông đồng, ống pháo hoa.
 
 Lưới 0,5 m. Có móng thì công trình đứng yên và được tính độ bền từng mối nối (bấm T để soi). Không móng thì thả ra là một cái máy có vật lý thật (bấm F).
 
@@ -177,6 +180,18 @@ Luật nằm ở `strain.ts`. Máy đang ráp được giữ yên giữa không 
 - **Ván gác** (chỉ gồm khối, không bánh, phao hay khớp): nằm lên hai bờ thì đi qua được, và gãy đúng như dầm thật khi quá tải. Game báo rõ là sàn đang nằm gác hay đã rơi, và vì sao.
 - Kéo sàn ra chỗ trống khi chưa có móng thì khung chuyển vàng, ghi "chưa có móng".
 - Ván thả ra nằm gần thẳng thì khi giữ lại tự khớp vào lưới, nên vẫn nối móng vào được.
+
+### Chuông đồng
+
+Luật ở `packages/sim/src/bell.ts` và `tolls.ts`, hình ở `view/bells.ts`, tiếng ở `play/bronze.ts`. Mỗi quả chuông là một con lắc, bên trong có con lắc nhỏ hơn là cái dùi. Chuông kêu khi hai cái chạm nhau, không có lệnh "phát tiếng" nào khác.
+
+- **Tám nốt** của thang năm âm (Đô Rê Mi Sol La, rồi lên quãng tám). Cao gấp đôi thì nhỏ bằng nửa mọi chiều, nên nhẹ đi tám lần: nốt Đô trầm 60 kg, nốt cao nhất 4 kg. Chuông to ngân lâu và nghe xa hơn.
+- **Kêu bằng gì cũng được**: bấm E, dây điện, kéo dây thừng, ném trúng, gió mạnh, nổ, sét, hay giá treo bị xóc. Kéo đúng nhịp thì một tay đung đưa được cả quả 60 kg.
+- **Chuông cũng là cảm biến**: mỗi tiếng phát ra tín hiệu nửa giây, nối dây là máy khác nghe được. Thêm bộ nhớ ở giữa thì ném trúng chuông là mở cửa, gió to là tự bật đèn báo.
+- **Ngân theo**: quả cùng nốt trong vòng 12 m tự ngân theo, khác nốt thì không. Loa cùng nốt cũng làm chuông ngân.
+- **Đàn chân** là bản vẽ có sẵn: tám bàn cân nối tám quả chuông, chạy qua là thành câu nhạc, hai bạn thì chơi được hai bè.
+- **Gọi nhau**: bạn nào rung chuông bằng tay thì cả phố thấy tên và chỗ đứng của bạn ấy.
+- Chuông đứng yên thì không tính gì cả. Đường truyền chỉ gửi góc nghiêng của quả đang lắc.
 
 ### Gió, buồm và luồng quạt
 
@@ -203,6 +218,7 @@ Sức chịu được tính trước khi đặt, bằng đúng luật làm gãy 
 
 - "Chịu thêm N kg mỗi chỗ": tính ở chỗ yếu nhất. Dưới 27 kg (đậu ôm một thùng) thì cảnh báo.
 - "Xe thồ đầy hàng qua được": lăn thử bốn bánh, mỗi bánh 83 kg, dọc theo mặt cầu ở ba làn. Tải quá 1,00 lần sức chịu thì cầu rụng. Đã so với 17 cây cầu có xe thật chạy qua, dự báo đúng cả 17; bốn cây trong số đó là test (`bridge.test.ts`).
+- Các mối nối kề nhau chia tải cho nhau: tấm sàn rộng ba khối chịu hơn hẳn ba thanh rời, và một khối yếu kẹp giữa hai khối khoẻ không còn bị xé riêng.
 - Cầu còn yếu thì có ô xanh và mũi tên chỉ chỗ cần chống: chỗ xa mọi trụ nhất. Cầu qua kênh rộng 4 m chỉ cần một trụ đúng chỗ đó.
 
 ### Ráp máy
@@ -319,6 +335,12 @@ Mỗi ngày trong phố (24 phút) là một mùa: xuân, hạ, thu, đông, đ�
 - Dân phố treo cờ từ 10 giờ sáng, dỡ xuống lúc khuya. Buổi tối đầu tiên của phố mới chỉ treo dở, như lời hẹn cho hôm sau.
 - Mưa, bão, bão tuyết thì hội tạm nghỉ. Mọi thứ suy ra từ đồng hồ và thời tiết nên không cần gửi hay lưu.
 - Trò chơi trong sân lúc nào cũng chơi được; hội chỉ thêm người, nhạc, đèn và phần thưởng.
+- **Nhảy sạp** (`sap.ts`): sáu cặp sào tre, mỗi cặp một màu đầu sào. Bước tới gần là bà con chạy lại ngồi gõ, chín giây không ai nhảy thì thôi; ngày hội xuân thì gõ suốt buổi. Sào đập nhịp ba: mở, mở, chập. Một bài có 16 nhịp chậm (1,5 giây) rồi 12 nhịp nhanh (1,2 giây).
+  - Bước vào giữa hai sào lúc mở, ra trước lúc chập là qua một cặp. Chỉ tính cặp khác cặp vừa qua, mỗi nhịp một cặp, nên chạy thẳng một mạch không ăn điểm. Bị kẹp thì sào hất sang khoảng trống bên cạnh và đếm lại từ đầu.
+  - Mỗi cái chạm phím là một bước: thả phím thì đậu tự trôi tới giữa cặp sào hoặc khoảng trống đang đi tới. Nhấc chân trễ 0,18 giây sau tiếng chập vẫn thoát. Nhờ vậy mạng trễ 130 ms mỗi chiều vẫn nhảy được trọn hàng.
+  - Cú hất rơi xuống trước nhịp kế tiếp, nên ai cứ bấm đều tay thì vào lại đúng nhịp.
+  - Có một người nhảy mẫu, ngày hội thì hai. Phố giữ kỷ lục số cặp qua liền; ngày hội xuân ai qua liền 12 cặp thì cả phố được 20 Xu, mỗi hội một lần.
+  - Ba khám phá: qua hết một hàng sào, hai bạn cùng nhảy, nhảy trọn một bài.
 
 ## Đồ tiêu dùng: xà phòng và hồ dán
 
@@ -347,7 +369,7 @@ Luật nằm ở `packages/sim/src/residents.ts`, `ways.ts` và `bonds.ts`; lờ
 - **Máy cũng chơi được**: tay kẹp gắp cả đậu, nên cẩu bốc được người, mâm xoay gắn tay kẹp thành máy ném đậu và được tính kỷ lục.
 - **Đặt vào ghế**: đang nhấc bạn mà bấm E vào ghế lái thì bạn ngồi vào đó.
 - **Mời ăn, bôi, rửa**: món ăn, xà phòng, hồ dán, nước ngọt đều dùng được lên bạn hoặc lên chính mình (phím R). Đậu dính xà phòng thì trượt chân và không ai ôm nổi; đậu dính hồ thì đi chậm nhưng không trượt trên băng. Tác dụng 25 giây, xuống biển là trôi.
-- **Khiêng chung**: hàng nặng thì bấm E, máy chưa có móng thì bấm K, bao nhiêu đậu cùng nắm cũng được. Mỗi đậu gánh chừng 35 kg (ăn cơm nắm thì 56 kg), đủ tay thì đồ nhấc khỏi mặt đất. Thùng sắt 70 kg cần hai đậu, máy bay chở hàng cần ba, xe thồ 200 kg cần sáu (ăn cơm nắm thì bốn). Lực đặt đúng chỗ tay nắm nên một người chỉ nhấc được một đầu; đi ngược nhau thì tuột tay. Đứng cách vài bước mà bấm thì đậu tự bước tới.
+- **Khiêng chung**: hàng nặng thì bấm E, máy chưa có móng thì bấm K, bao nhiêu đậu cùng nắm cũng được. Mỗi đậu gánh chừng 35 kg (ăn cơm nắm thì 56 kg), đủ tay thì đồ nhấc khỏi mặt đất. Thùng sắt 70 kg cần hai đậu, máy bay chở hàng cần ba, xe thồ 200 kg cần sáu (ăn cơm nắm thì bốn). Lực đặt đúng chỗ tay nắm nên một người chỉ nhấc được một đầu; đi ngược nhau thì tuột tay. Đứng cách vài bước mà bấm thì đậu tự bước tới. Khiêng đồ nặng thì bước chậm lại, hàng tự xoay về dọc hướng đi nên qua được cầu thang rộng 1 m, và chân không bước hụt khỏi mép trừ khi nhảy. Thử hai đậu đi vụng, không ai nhìn ai, khiêng chuông lên chòi: luật cũ tới nơi 22 trên 48 lượt, luật này gần như lượt nào cũng tới.
 - **Chỉ chỗ** (L, chuột giữa, hoặc nút Chỉ chỗ): cả phố thấy dấu sáng màu của bạn ở nơi đang ngắm, kèm tên món đồ và khoảng cách, trong 8 giây.
 - **Tới chỗ bạn ấy**: trong nút Dừng, chọn tên bạn là tới ngay cạnh, kể cả khi bạn đang trên thuyền. Tay phải trống, đang đua thì không được, mỗi 10 giây một lần. Bạn ở xa hơn 26 m có mũi tên và khoảng cách trên màn hình.
 - **Đứng sát cho ấm**: mỗi bạn trong vòng 1,35 m bớt lạnh 5 °C, tối đa ba bạn; ôm một con vật thì thêm 4 °C.
@@ -447,7 +469,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 
 ## Cách kiểm thử
 
-- `npm test` chơi hết 12 đơn chính bằng bot dùng đúng luật như người chơi, cộng kiểm thử xe, thuyền, máy bay, lưu và tải, máy chủ.
+- `npm test` chơi hết 13 đơn chính bằng bot dùng đúng luật như người chơi, cộng kiểm thử xe, thuyền, máy bay, lưu và tải, máy chủ.
 - `tools/play/reach.mjs` và `tools/play/fit.mjs` đo tỉ lệ dùng được đồ và lắp được linh kiện khi chỉ đứng gần và nhìn đại khái. Sửa cách ngắm thì chạy lại cả hai.
 - `tools/play/drive.mjs` mở Chrome và chơi bằng phím, chuột thật để chụp ảnh và đo tốc độ khung hình.
 

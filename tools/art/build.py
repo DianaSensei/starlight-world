@@ -10,6 +10,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bells  # noqa: E402
+import fair  # noqa: E402
 import critters  # noqa: E402
 import elder  # noqa: E402
 import finds  # noqa: E402
@@ -43,7 +44,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **rigging.RIGGING, **bells.BELLS, **ropes.ROPES, **wall.WALL, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **reef.REEF, **elder.ELDER, **rigging.RIGGING, **bells.BELLS, **fair.FAIR, **ropes.ROPES, **wall.WALL, **wreck.WRECK, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 for name, fn in todo.items():
     if only and name.split('.')[0] not in only.split(','):
         continue

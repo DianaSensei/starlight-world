@@ -5,6 +5,7 @@ import { Bronze } from './bronze';
 import { hall, Music, type Place } from './music';
 import { ReelSound } from './reel';
 import { StormSound, type Skies } from './storm';
+import { FairSound } from './fair';
 import { TurtleSound } from './turtle';
 import { DeepSound, WaterSound, type Wash } from './water';
 
@@ -31,6 +32,7 @@ export class Sound {
   private reel?: ReelSound;
   private bronze?: Bronze;
   private readonly turtle = new TurtleSound(this);
+  private readonly fair = new FairSound(this);
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
   private right = { x: 1, z: 0 };
@@ -202,7 +204,7 @@ export class Sound {
   private drumming(at: Vec, play: (v: number) => void): void {
     const [dx, dz] = [at.x - this.ear.x, at.z - this.ear.z];
     const d = Math.hypot(dx, dz);
-    const v = this.near(at, 85) * Math.min(1, 13 / Math.max(13, d));
+    const v = this.near(at, 85) * Math.min(1, 13 / Math.max(13, d)) * (1 - 0.8 * Math.min(1, this.fair.loud * 1.4));
     if (v > 0.01) this.from((0.7 * (dx * this.right.x + dz * this.right.z)) / Math.max(4, d), () => play(v));
   }
   private stroke(h: Pick<Hit, 'kind'>, v: number, when: number, up = 1): void {
@@ -217,11 +219,13 @@ export class Sound {
     this.tone(212 * f, long * 0.45, 0.15 * v, 'triangle', 128 * f, when);
     this.hiss(900 * f, 0.05, 0.2 * v, 'lowpass', 220, when);
   }
-  /** Pulleys, winches and loaded ropes around the ear of the last frame, and the bell of the old turtle. */
+  /** Pulleys, winches and loaded ropes around the ear of the last frame, the bell of the old turtle, and the pole dance. */
   reels(m: Mirror, dt: number): void {
     if (this.ctx?.state !== 'running') return;
     this.reel!.frame(m, this.ear, this.right, dt);
     this.turtle.frame(m, this.ear, this.right, this.ctx.currentTime);
+    this.fair.frame(m, this.ear, this.right);
+    this.music.gain.setTargetAtTime(this.levels.music * 0.95 * (1 - 0.92 * Math.min(1, this.fair.loud * 2)), this.ctx.currentTime, 0.5);
   }
   /** Runs `f` with every sound it makes coming from one side, -1 left to 1 right. */
   from(side: number, f: () => void): void {
@@ -372,6 +376,7 @@ export class Sound {
       case 'chime':
         for (const [i, n] of [0, 4, 7, 12, 16, 19].slice(0, 3 + e.k * 2).entries()) for (const [f, l, k] of [[1, 2.2, 0.09], [2.76, 1.1, 0.03]] as const) this.tone(hz(12 + 5 * e.k + n) * f, l, k * v, 'sine', hz(12 + 5 * e.k + n) * f, i * 0.07);
         break;
+      case 'sap': this.fair.step(e.n, v); break;
       case 'hit': this.hiss(700 * r, 0.1, 0.2 * v); break;
       case 'smash': this.hiss(2600 * r, 0.22, 0.3 * v, 'bandpass', 900); this.tone(150, 0.12, 0.2 * v, 'triangle', 70); break;
       case 'break': this.hiss(1500, 0.3, 0.45 * v, 'bandpass', 300); this.tone(130 * r, 0.22, 0.35 * v, 'sawtooth', 50); break;

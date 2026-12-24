@@ -9,6 +9,7 @@ import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type Machi
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
 import { Elder, shove } from './elder';
 import type { Leap } from './jelly';
+import type { Sap } from './sap';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
@@ -87,6 +88,8 @@ export class World {
   readonly elder: Elder;
   /** Beans a jellyfish has just thrown out of the water. */
   leaps: Leap[] = [];
+  /** The pole dance, while the poles sound. */
+  sap?: Sap;
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
   /** Set by towns in sandbox mode. */

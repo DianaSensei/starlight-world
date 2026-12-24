@@ -23,6 +23,7 @@ import { drawFrame, drawSpot, type Frame } from './hologram';
 import { BOOM, MachineView, partPose, PROUD } from './machines';
 import { RopeView } from './ropes';
 import { Springs } from '../gfx/springs';
+import { FairView } from './fair';
 import { Seasons } from './seasons';
 import { drawBall, flakes } from './snow';
 import { ResidentView } from './residents';
@@ -105,6 +106,7 @@ export class WorldView {
   private readonly ambient: Ambient;
   readonly seasons: Seasons;
   private readonly springs: Springs;
+  private readonly fair = new FairView();
   private readonly flames = new FlameView();
   private readonly reef: ReefView;
   private readonly elder = new ElderView();
@@ -184,6 +186,7 @@ export class WorldView {
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
     this.springs.update(stage.camera.position, stage.sky.state, time, dt, m.players.values());
+    this.fair.draw(dyn, m, dt, time, stage.sky.state.night, eye, own, spots);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => this.bubble(p, wild));
@@ -609,6 +612,9 @@ export class WorldView {
           if (round) fx.shell(v3(e.at.x, e.at.y + 0.8, e.at.z), v3((Math.random() - 0.5) * 0.3, 1.2, (Math.random() - 0.5) * 0.3), 1 + Math.floor(Math.random() * 8), (p) => this.onBang(p));
           break;
         }
+        case 'sap':
+          this.fair.event(fx, e, m.you);
+          break;
         case 'firework':
           fx.shell(e.at, e.dir, e.paint % PAINTS.length, (p) => this.onBang(p));
           break;

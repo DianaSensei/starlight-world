@@ -53,6 +53,7 @@ export * from './ways';
 export * from './residents';
 export * from './drum';
 export * from './fair';
+export * from './sap';
 export * from './bonds';
 export * from './orders';
 export * from './daily';
