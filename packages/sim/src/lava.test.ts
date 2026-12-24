@@ -75,9 +75,11 @@ describe('the streams of the volcano', () => {
 
 describe('a bean on lava', () => {
   /** Walks across stream 1 where the ground is flat, from 4 m beside it. */
-  const cross = async (wet: boolean, pal: boolean, run = true): Promise<{ g: Game; top: number; far: number }> => {
+  const cross = async (wet: boolean, pal: boolean, run = true, secs = 2.2, side = 1): Promise<{ g: Game; top: number; far: number }> => {
     const { g, add } = await town();
-    const s = beside(1, 32.5, -4);
+    const s = beside(1, 32.5, -4 * side);
+    s.ux *= side;
+    s.uz *= side;
     const p = add(1, s.x, s.z);
     if (pal) {
       add(2, s.x + 0.6, s.z);
@@ -87,7 +89,7 @@ describe('a bean on lava', () => {
     if (wet) p.wet = g.world.time;
     let top = 0;
     let far = -9;
-    go(g, 2.2, () => {
+    go(g, secs, () => {
       Object.assign(p.input, { mx: s.ux, mz: s.uz, run });
       const q = p.body.translation();
       top = Math.max(top, q.y - terrain.at(q.x, q.z));
@@ -100,6 +102,13 @@ describe('a bean on lava', () => {
     expect(top).toBeGreaterThan(2);
     expect(g.world.players.get(1)!.feel).toBeGreaterThan(0.1);
     expect(g.found).not.toContain('leiden');
+  });
+  test('does not get across dry, however long it goes on, from neither bank', async () => {
+    for (const side of [1, -1]) for (const run of [false, true]) {
+      const { g, far } = await cross(false, false, run, 9, side);
+      expect(far, `${run ? 'runs' : 'walks'} from side ${side}`).toBeLessThan(0.6);
+      expect(g.found).not.toContain('leiden');
+    }
   });
   test('runs across on the steam of its wet feet', async () => {
     const { g, top, far } = await cross(true, false);
