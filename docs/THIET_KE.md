@@ -504,6 +504,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Hoa mọc thành từng vạt cùng màu, mép vạt có bụi cây và đá. Hoa xa quá 11 m và bụi cây xa quá 24 m dùng mô hình nhẹ.
 - `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình. Mỗi tầng bóng chỉ vẽ những vật có bóng rơi vào tầng đó.
 - Vùng tính bóng lấy theo cả bản đồ (`shadowCastersBoundingInfo` trong `gfx/stage.ts`). Để Babylon tự đo thì nó không thấy các vật vẽ theo lô, và buổi sáng mọi đảo ở xa phía mặt trời đều mất bóng.
+- Nhìn về phía mặt trời thấp thì có **tia nắng** (`gfx/shafts.ts`): chỗ sáng quanh mặt trời được kéo dài ra khỏi nó trên một ảnh nhỏ bằng một phần tư rồi phủ lên ảnh cuối, nên lá, cột và mái nhà cắt nắng thành vệt. Trưa và đêm trăng chỉ còn thoáng qua; trời âm u, dưới nước, khi bịt mắt và ở mức Nhẹ thì không có. Chỉ tốn 0,2 đến 0,4 ms khi mặt trời nằm trong khung hình, lúc khác không tốn gì.
 - Nắng ban ngày mạnh, ánh sáng trời yếu để khối và bóng rõ; 15 giờ nắng còn trắng, tới 16 giờ 40 mới ngả vàng. Ảnh được làm nét nhẹ ở bước cuối.
 - Không gì được che người chơi: dây đèn treo cao quá tầm mắt, khách đi đường thu nhỏ khi lọt vào giữa ống kính và đậu (`room` trong `view/beans.ts`), dù quán tự cụp rồi bung lại (`shades` trong `view/town.ts`). Sau lưng có vách thì ống kính đổi sang vai bên kia, chật cả hai bên thì nhìn qua mắt đậu (`play/camera.ts`).
 - Dung nham hắt sáng lên đá và lên người đứng gần; ban đêm cả Đảo Lửa ngả ấm (`lava` trong `view/ambient.ts`, `ember` trong `gfx/sky.ts`).
@@ -514,7 +515,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Nước quanh người chơi là **mô phỏng sóng thật** (`gfx/ripple.ts`): lưới 256×256 ô, mỗi ô 17 cm, giải phương trình sóng 60 lần mỗi giây trên card đồ hoạ. Vật nào cắt mặt nước (đậu, thú, hàng, thuyền, trụ) thì chiếm chỗ và đẩy nước đi, nên vòng sóng, sóng mũi, vệt rẽ và bọt tự sinh ra; sóng đi chậm ở chỗ nông và tắt ở bờ. Nước lặng 14 giây thì ngừng tính.
 - Đèn soi xuống biển: từ mỗi điểm trên mặt nước, tia phản xạ được dò tới đúng độ cao treo đèn trên bản đồ ánh đèn của cả quần đảo, nên dãy đèn nào cũng có vệt sáng riêng, kể cả ở xa.
 - Mưa và tuyết (`gfx/fall.ts`) tính hoàn toàn trên card đồ hoạ. `gfx/tops.ts` giữ độ cao của thứ cao nhất ở từng ô 25 cm trên cả bản đồ, gồm cả máy người chơi xây, nên mưa tuyết không xuyên mái, dưới ô dù đất vẫn khô và mái nhà mới đọng tuyết. Khói, sương và quầng sáng cũng dùng bản đồ này để tan dần khi chạm đất.
-- Mùa và thời tiết đi vào mọi vật liệu qua `gfx/air.ts`: tuyết đọng ở mặt hướng lên, đồ ướt thì sẫm và bóng. Lối lát đá chỉ đọng tuyết loang lổ để vẫn thấy đường.
+- Mùa và thời tiết đi vào mọi vật liệu qua `gfx/air.ts`: tuyết đọng ở mặt hướng lên (mặt dưới của lá và của vải dù thì không), đồ ướt thì sẫm và bóng. Lối lát đá chỉ đọng tuyết loang lổ để vẫn thấy đường.
 - Cánh hoa mùa xuân và lá mùa thu nằm thành từng vạt trên cỏ, thưa hơn ở chỗ người đi. Sân lát đá ba sắc, có viên ghép đôi, kẽ có rêu.
 - Đêm giông, đêm bão tuyết và hoàng hôn tím, đỏ vẫn phải nhìn rõ mặt đất. Sửa `gfx/looks.ts` hay `gfx/sky.ts` thì chụp lại các giờ đó.
 - Đêm mưa, 20 đèn gần nhất được tính vệt phản chiếu riêng trên nền đá ướt (`gF` trong `gfx/ground.ts`). Máy để mức Nhẹ thì bỏ phần này.

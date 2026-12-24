@@ -122,3 +122,30 @@ test('a race does not start while goods of an order are on the way', async () =>
   g.world.items.get(id)!.held = 0;
   expect(pass()).toBe(1);
 });
+
+test('whoever leaves the course is no longer in the race, and somebody who only passed the first ring hears nothing of it', async () => {
+  await makeWorld();
+  const g = new Game(RAPIER);
+  const p = g.world.addPlayer(1, 'Đậu', 1);
+  const rings = RACES.find((r) => r.id === 'sea')!.rings;
+  const go = (to: Vec): void => {
+    p.body.setTranslation(to, true);
+    p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    for (let i = 0; i < 4; i++) g.tick();
+  };
+  const told = (): number => g.notes.filter((n) => n.text.includes('rời đường đua')).length;
+  go(rings[0]);
+  expect(g.runs.get(1)?.next).toBe(1);
+  // Some way off is still on the way.
+  go(v3(rings[0].x - 25, rings[0].y, rings[0].z));
+  expect(g.runs.has(1)).toBe(true);
+  go(v3(rings[0].x - 70, 4, rings[0].z));
+  expect(g.runs.has(1)).toBe(false);
+  expect(told()).toBe(0);
+  go(rings[0]);
+  go(rings[1]);
+  expect(g.runs.get(1)?.next).toBe(2);
+  go(v3(rings[1].x - 130, 4, rings[1].z));
+  expect(g.runs.has(1)).toBe(false);
+  expect(told()).toBe(1);
+});

@@ -8,6 +8,7 @@ import type { LampSpot } from '../gfx/air';
 import type { Ripples } from '../gfx/ripple';
 import type { Stage } from '../gfx/stage';
 import { Cloth } from '../gfx/cloth';
+import { Shafts } from '../gfx/shafts';
 import { Veils } from '../gfx/veil';
 import type { Landing } from '../play/carry';
 import type { Below } from '../play/pilot';
@@ -122,6 +123,7 @@ export class WorldView {
   readonly pots = new PotsView();
   readonly kites: KitesView;
   private readonly cloth: Cloth;
+  private readonly shafts?: Shafts;
   private readonly flames = new FlameView();
   private readonly reef: ReefView;
   private readonly elder = new ElderView();
@@ -145,6 +147,7 @@ export class WorldView {
     this.ropes = new RopeView(terrain);
     this.march = new MarchView(terrain);
     this.kites = new KitesView(terrain);
+    this.shafts = stage.tier === 'low' ? undefined : new Shafts(stage.camera);
     this.cloth = new Cloth(stage.camera, stage.tier === 'low' ? 10 : 24);
     this.ambient = new Ambient(terrain);
     const small = (n: string): boolean => n.startsWith('fx_') || n === 'b_face' || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp';
@@ -210,7 +213,9 @@ export class WorldView {
     this.tug.draw(dyn, fx, m, time, dt, eye, own);
     this.pots.draw(dyn, fx, m, time, dt, eye, own);
     this.kites.draw(dyn, m, (m as { kites?: KiteView[] }).kites ?? [], time, dt, eye, own, stage.sky.state.night, spots);
-    this.cloth.frame(!!clothOf(m.pots, m.you) && !!marks.hideMe, this.walk.get(m.you)?.speed ?? 0, time, dt);
+    const blind = !!clothOf(m.pots, m.you) && !!marks.hideMe;
+    this.shafts?.frame(stage.sky.state, blind || eye.y < 0 ? 0 : (1 - seasons.weather.gloom) ** 2, dt);
+    this.cloth.frame(blind, this.walk.get(m.you)?.speed ?? 0, time, dt);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => this.bubble(p, wild));

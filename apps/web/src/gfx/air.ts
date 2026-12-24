@@ -170,10 +170,13 @@ float airIce(vec2 p){return smoothstep(66.,44.,length(p-vec2(-104.,-96.)));}
 float airHot(vec2 p){return smoothstep(64.,42.,length(p-vec2(130.,-74.)));}
 float airGrain(vec3 p){vec3 i=floor(p);vec3 f=fract(p);f=f*f*(3.-2.*f);vec4 a=fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);vec4 b=fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
 vec4 m=mix(a,b,f.x);return mix(mix(m.x,m.y,f.y),mix(m.z,m.w,f.y),f.z);}`;
-/** `bare` is 1 for what moves and shakes snow off, 3 for sparks and other light things that weather does not touch. */
+/**
+ * `bare` is 1 for what moves and shakes snow off, 3 for sparks and other light things that weather does not touch.
+ * Leaves and the cloth of a parasol take their light from above on both sides; `xg` is where a side really looks, and none falls on the lower one.
+ */
 const settle = (bare: string): string => `
-{float cv=max(airWet.y,airIce(vPositionW.xz)*.85)*(1.-airHot(vPositionW.xz));float bare=${bare};if(bare<2.5&&cv+airWet.x>.004){vec3 xn=normalize(vNormalW);float op=airOpen(vPositionW);
-if(cv>.004&&(bare<.5||bare>1.5)&&xn.y>.2){float g=airGrain(vPositionW*3.3)*.65+airGrain(vPositionW*9.)*.35;xS=smoothstep(0.,.14,xn.y-mix(1.16,.44,cv*op)+(g-.5)*.34);surfaceAlbedo=mix(surfaceAlbedo,mix(mix(vec3(.97,.89,.78),vec3(.94,.9,.85),airMood.x),vec3(.86,.885,.93),airSun.w),xS);}
+{vec3 xg=cross(dFdx(vPositionW),dFdy(vPositionW));xg*=sign(dot(xg,vEyePosition.xyz-vPositionW))/max(length(xg),1e-9);float cv=max(airWet.y,airIce(vPositionW.xz)*.85)*(1.-airHot(vPositionW.xz));float bare=${bare};if(bare<2.5&&cv+airWet.x>.004){vec3 xn=normalize(vNormalW);float op=airOpen(vPositionW);
+if(cv>.004&&(bare<.5||bare>1.5)&&xn.y>.2){float g=airGrain(vPositionW*3.3)*.65+airGrain(vPositionW*9.)*.35;xS=smoothstep(0.,.14,xn.y-mix(1.16,.44,cv*op)+(g-.5)*.34)*smoothstep(-.3,.0,xg.y);surfaceAlbedo=mix(surfaceAlbedo,mix(mix(vec3(.97,.89,.78),vec3(.94,.9,.85),airMood.x),vec3(.86,.885,.93),airSun.w),xS);}
 xW=airWet.x*op*(1.-xS)*(.55+.45*xn.y)*(1.-.7*airHot(vPositionW.xz));surfaceAlbedo*=1.-.36*xW;}}`;
 
 export interface Skin {

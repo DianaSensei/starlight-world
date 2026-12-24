@@ -30,6 +30,8 @@ export const MEDALS = ['', 'đồng', 'bạc', 'vàng'] as const;
 export const MEDAL_XU = [0, 40, 60, 100] as const;
 /** A run ends by itself after this long, s. */
 const LIMIT = 150;
+/** So much further from the next ring than the one before it stands, m, and the runner has gone somewhere else. */
+const ASTRAY = 45;
 
 /** One bean on its way: race number, next ring, and when it left the first one. */
 export interface Run {
@@ -73,6 +75,12 @@ export function stepRaces(g: Game): void {
       if (w.time - run.t0 > LIMIT) {
         g.runs.delete(p.id);
         g.note(p.id, 'info', `${race.name}: hết giờ. Quay lại vòng đầu để thử lần nữa.`);
+        continue;
+      }
+      // Many only swim or stroll through a first ring: their clock shall not follow them across the islands.
+      if (dist(at, race.rings[run.next]) > dist(race.rings[run.next - 1], race.rings[run.next]) + race.r + ASTRAY) {
+        g.runs.delete(p.id);
+        if (run.next > 1) g.note(p.id, 'info', `${race.name}: bạn đã rời đường đua. Quay lại vòng đầu để thử lần nữa.`);
         continue;
       }
     }
