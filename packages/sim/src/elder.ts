@@ -206,6 +206,8 @@ function climb(w: World, p: Player): false {
   const o = rotate(qConj(now.q), sub(at, now.p));
   const [dx, dz] = [now.p.x - at.x, now.p.z - at.z];
   const far = Math.hypot(dx, dz);
+  // Over the head one gets up by oneself, too.
+  if (Math.hypot(o.x / (SHELL.x + 1), o.z / (SHELL.z + 1.2)) < 1) p.hauled = true;
   // From the rim it is an arm's length to the middle of a bean in the water.
   if (Math.hypot(o.x / (SHELL.x + 0.5), o.z / (SHELL.z + 0.5)) > 1 || (mx * dx + mz * dz) / (Math.hypot(mx, mz) * far) < 0.2) return false;
   const [sin, cos] = [Math.sin(now.yaw) * now.speed, Math.cos(now.yaw) * now.speed];
@@ -214,6 +216,25 @@ function climb(w: World, p: Player): false {
   p.spent = true;
   w.emit({ t: 'jump', at: { ...at }, who: p.id });
   return false;
+}
+/** This far to the rim, 0..1, the keys that brought a bean up the side still take it. */
+const BRIM = 0.6;
+/** The way for the feet of a bean that has just come up from the water: until its keys were let go once they do not take it down the other side. */
+export function stay(w: World, p: Player, dir: Vec): Vec {
+  const { now, body } = w.elder;
+  const at = p.body.translation();
+  const o = rotate(qConj(now.q), sub(at, now.p));
+  const far = Math.hypot(o.x / SHELL.x, o.z / SHELL.z);
+  if (!(dir.x || dir.z) || p.jumpWas || far > 2.4) {
+    p.hauled = undefined;
+    return dir;
+  }
+  // Still on the way up, or not yet across the middle.
+  if (p.floor !== body.handle || far < BRIM) return dir;
+  const [x, z] = [at.x - now.p.x, at.z - now.p.z];
+  const l = Math.hypot(x, z);
+  const out = (dir.x * x + dir.z * z) / l;
+  return out > 0 ? v3(dir.x - (x / l) * out, 0, dir.z - (z / l) * out) : dir;
 }
 
 /** Moves a bean that holds on to the shell while the turtle dives. Any key lets go, and so does the last bit of air. */

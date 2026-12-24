@@ -5,7 +5,7 @@ import { cargoDef } from './cargo';
 import { add, addScaled, clamp, norm, rotate, scale, sub, v3, type Vec } from './math';
 import type { Coat } from './coat';
 import { stepDive, type Dive } from './dive';
-import { stepRide, type Ride } from './elder';
+import { stay, stepRide, type Ride } from './elder';
 import { legs, PUFFS, type FxId } from './food';
 import { fling, landing, stepHeld, type Grip } from './friends';
 import { haulShare, type Haul } from './haul';
@@ -102,6 +102,8 @@ export interface Player {
   dive?: Dive;
   /** Holds on to the old turtle under water. */
   ride?: Ride;
+  /** Swam up to the turtle, and its keys are still down from that. */
+  hauled?: boolean;
   /** Is at the bell of the wreck, which rings once for every visit. */
   rang?: boolean;
 }
@@ -202,6 +204,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const careful = inp.slow && ground !== null && !inp.jump;
   const speed = (p.swim ? 3 : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
   let dir = norm(v3(inp.mx, 0, inp.mz));
+  if (p.hauled) dir = stay(w, p, dir);
   if (careful && drive > 0) {
     const floorAt = (d: Vec, k: number): boolean => phys.castRay(new R.Ray(v3(at.x + d.x * k, at.y, at.z + d.z * k), { x: 0, y: -1, z: 0 }), PLAYER_STAND + 0.7, true, undefined, GROUPS.bean >>> 0, undefined, b) !== null;
     // Cracks narrower than a block are stepped over.

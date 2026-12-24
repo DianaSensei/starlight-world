@@ -77,6 +77,32 @@ test('a swimmer gets up wherever it meets the shell, also when it does not aim w
   w.dispose();
 }, 20000);
 
+test('keys that are let go late do not take it over the shell and down the other side, a new press does', async () => {
+  const w = await makeWorld();
+  const p = w.addPlayer(1, 'Thử', 1);
+  const on = (): boolean => p.floor === w.elder.body.handle && p.grounded;
+  const wrong: string[] = [];
+  for (let a = 0; a < 12; a++) for (const run_ of [false, true]) {
+    settle(w, ELDER_LAP + 1);
+    const { p: e, yaw } = w.elder.now;
+    const [sin, cos] = [Math.sin(yaw + (a * Math.PI) / 6), Math.cos(yaw + (a * Math.PI) / 6)];
+    p.body.setTranslation(v3(e.x - sin * 3.2, -0.1, e.z - cos * 3.2), true);
+    p.body.setLinvel(v3(), true);
+    Object.assign(p.input, { mx: 0, mz: 0, run: run_ });
+    run(w, 0.4);
+    Object.assign(p.input, { mx: sin, mz: cos });
+    run(w, 4);
+    if (!on()) wrong.push(`${a * 30} degrees, run ${run_}: off after 4 s`);
+    Object.assign(p.input, { mx: 0, mz: 0 });
+    run(w, 0.2);
+    Object.assign(p.input, { mx: sin, mz: cos });
+    run(w, 1.6);
+    if (on()) wrong.push(`${a * 30} degrees, run ${run_}: does not get off`);
+  }
+  expect(wrong).toEqual([]);
+  w.dispose();
+});
+
 test('swimmers climb on, hold on through the dive and get off at the village', async () => {
   await makeWorld();
   const g = new Game(RAPIER);
