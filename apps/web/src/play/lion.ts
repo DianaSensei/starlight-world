@@ -12,6 +12,8 @@ const JOINS = 3.2;
 const ASIDE = 0.75;
 const SURE = 0.4;
 const BESIDE = 1.4;
+/** A metre nearer counts as much as so much less aside, rad: the reticle decides, unless neither is anywhere near it. */
+const NEARER = 0.1;
 
 /** The lion the player is in. */
 export const myLion = (m: Mirror): LionState | undefined => lionOf(m.lions, m.you);
@@ -22,8 +24,8 @@ function off(eye: { pos: Vec; dir: Vec }, p: Vec): number {
   const a = Math.atan2(p.x - eye.pos.x, p.z - eye.pos.z) - Math.atan2(eye.dir.x, eye.dir.z);
   return Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
 }
-/** A lion one could get into, or how to get out of the own one. `sure`: it is this one that is looked at, whatever else is in reach. */
-export function lioning(m: Mirror, me: Vec, eye: { pos: Vec; dir: Vec }): (Say & { at: Vec; sure?: boolean }) | null {
+/** A lion one could get into, or how to get out of the own one. `sure`: it is this one that is looked at, whatever else is in reach; `waits`: nobody is in it yet. */
+export function lioning(m: Mirror, me: Vec, eye: { pos: Vec; dir: Vec }): (Say & { at: Vec; sure?: boolean; waits?: boolean }) | null {
   const mine = myLion(m);
   if (mine) {
     const head = mine.head === m.you;
@@ -31,20 +33,27 @@ export function lioning(m: Mirror, me: Vec, eye: { pos: Vec; dir: Vec }): (Say &
     return { tip: { title: head ? 'Đầu lân' : 'Đuôi lân', lines: [], keys, quiet: true }, cmd: { c: 'lion', i: mine.i }, at: me };
   }
   if (!m.lions || Math.abs(me.y - FAIR.h) > 6) return null;
+  let best: (Say & { at: Vec; sure: boolean; waits: boolean }) | null = null;
+  let least = Infinity;
   for (let i = 0; i < LIONS; i++) {
     const out = m.lions.out.find((l) => l.i === i);
     if (out?.tail) continue;
     const at = out ? m.players.get(out.head)?.track.p : lionStand(i);
     if (!at) continue;
     const d = Math.hypot(at.x - me.x, at.z - me.z);
-    if (d > (out ? JOINS : WAKES) || (d > BESIDE && off(eye, at) > ASIDE)) continue;
-    const sure = off(eye, at) < SURE;
-    const mark = v3(at.x, at.y + (out ? 0.9 : 1.35), at.z);
-    if (out) return { tip: { title: 'Con lân', lines: [`${named(m, out.head)} đang múa đầu, còn thiếu người múa đuôi.`], keys: [['E', 'Vào múa đuôi']] }, cmd: { c: 'lion', i }, at: mark, sure };
+    const turn = off(eye, at);
+    if (d > (out ? JOINS : WAKES) || (d > BESIDE && turn > ASIDE)) continue;
+    // Of two that are in reach the one is meant that is looked at, or else the nearer one.
+    const far = Math.min(turn, ASIDE) + d * NEARER;
+    if (far >= least) continue;
+    least = far;
     const other = m.lions.out.some((l) => l.tail);
-    return { tip: { title: 'Con lân', lines: [m.players.size > 1 ? (other ? 'Đủ đôi nữa thì thi với con kia.' : 'Một bạn múa đầu, một bạn múa đuôi.') : 'Múa một mình thì có bé trong phố múa đuôi giúp.'], keys: [['E', 'Vào múa đầu']] }, cmd: { c: 'lion', i }, at: mark, sure };
+    const tip = out
+      ? { title: 'Con lân', lines: [`${named(m, out.head)} đang múa đầu, còn thiếu người múa đuôi.`], keys: [['E', 'Vào múa đuôi']] as [string, string][] }
+      : { title: 'Con lân', lines: [m.players.size > 1 ? (other ? 'Đủ đôi nữa thì thi với con kia.' : 'Một bạn múa đầu, một bạn múa đuôi.') : 'Múa một mình thì có bé trong phố múa đuôi giúp.'], keys: [['E', 'Vào múa đầu']] as [string, string][] };
+    best = { tip, cmd: { c: 'lion', i }, at: v3(at.x, at.y + (out ? 0.9 : 1.35), at.z), sure: turn < SURE, waits: !out };
   }
-  return null;
+  return best;
 }
 
 /** Bends the knees of the lion while the key is down, and lets it jump when that comes up. */

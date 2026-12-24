@@ -337,6 +337,12 @@ describe('luck', () => {
     run(0.02);
     g.command(1, { c: 'snap', t: g.world.time });
     expect(top(run, ps[2])).toBeGreaterThan(0.15);
-    expect(g.notes.some((n) => n.to === 3 && /đớp trúng/.test(n.text))).toBe(true);
+    const heard = (): number => g.notes.filter((n) => n.to === 3 && /đớp trúng/.test(n.text)).length;
+    expect(heard()).toBe(1);
+    // Again and again is fun, but need not be told every time.
+    ps[2].body.setTranslation(v3(m.x, FLOOR, m.z), true);
+    g.command(1, { c: 'snap', t: g.world.time });
+    expect(top(run, ps[2])).toBeGreaterThan(0.15);
+    expect(heard()).toBe(1);
   });
 });

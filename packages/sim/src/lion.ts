@@ -214,6 +214,9 @@ export function snapLion(g: Game, p: Player, seen: number): void {
   w.lionsAt++;
 }
 const cheer = (l: Lion, by: number): void => void (l.mood = clamp(l.mood + by, 0, 1));
+/** Who has been told of a nip, and when; the same one hears of it again only after so long, s. */
+const told = new WeakMap<Player, number>();
+const TELLS = 4;
 /** Whoever stands before the mouth gets a nip: that brings luck. */
 function nip(g: Game, l: Lion, p: Player): void {
   const w = g.world;
@@ -225,6 +228,8 @@ function nip(g: Game, l: Lion, p: Player): void {
     o.grounded = false;
     o.jumpLock = 0.2;
     w.emit({ t: 'hit', at: { ...o.body.translation() } });
+    if (w.time < (told.get(o) ?? -99) + TELLS) continue;
+    told.set(o, w.time);
     g.note(o.id, 'good', 'Lân đớp trúng bạn!', 'Bị lân đớp là được may mắn cả năm.');
   }
 }
