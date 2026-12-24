@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, DRUM_AT, partDef, PARTS, PEOPLE, RESIDENTS, ZONES, clamp, coldness, fireness, hourAt, isCritter, isMachine, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, ZONES, clamp, coldness, fireness, hourAt, isCritter, isMachine, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -14,7 +14,6 @@ import { plansPanel } from '../ui/plans';
 import { skyBox } from '../ui/sky';
 import { stallPanel } from '../ui/stall';
 import { Talk } from '../ui/talk';
-import { band } from '../view/band';
 import { partPose } from '../view/machines';
 import { below, type Below } from './pilot';
 import type { WorldView } from '../view/world';
@@ -31,6 +30,7 @@ import { NetLink, SoloLink, type Link } from './link';
 import { hanging } from './rope';
 import { placeAt } from './music';
 import { Sound } from './sound';
+import { drum } from './drumming';
 import { washOf } from './water';
 import { Touch } from './touch';
 import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings } from './store';
@@ -390,7 +390,7 @@ export class App {
       case 'KeyZ': return this.cmd({ c: 'undo' });
       case 'KeyG': {
         if (h.cord('g')) return;
-        if (h.hit?.t === 'building' && h.hit.b.kind === 'drum') return this.strike(true);
+        if (h.hit?.t === 'building' && h.hit.b.kind === 'drum') return this.cmd(drum(this, true));
         const it = h.hit?.t === 'item' ? this.mirror.items.get(h.hit.id) : undefined;
         if (it && isCritter(it.kind) && h.tool.t === 'none') return this.cmd({ c: 'feed', item: it.id, mat: 'rice' });
         if (it?.load && h.tool.t === 'none') return this.cmd({ c: 'unpack', item: it.id });
@@ -508,7 +508,7 @@ export class App {
         return this.open('orders');
       }
       if (hit.b.kind === 'stall') return this.open('bag');
-      if (hit.b.kind === 'drum') return this.strike(false);
+      if (hit.b.kind === 'drum') return this.cmd(drum(this, false));
       if (hit.b.kind === 'bench') return this.open('bench');
       if (hit.b.kind === 'portal') {
         if (!ARCADE) return this.hud.note({ kind: 'info', text: 'Cổng sang Arcade chưa mở.' });
@@ -519,13 +519,6 @@ export class App {
     }
     // Nothing else to use: in the snow the hands take snow.
     if ((!hit || hit.t === 'ground') && snowy(this.mirror, this.terrain, me.track.p)) this.cmd({ c: 'snow' });
-  }
-
-  /** One's own stroke is heard and seen at once; the rules hear when that was. */
-  private strike(rim: boolean): void {
-    this.sound.beat(DRUM_AT, rim);
-    band.strike(this.mirror.you, this.time);
-    this.cmd({ c: 'beat', rim, t: this.mirror.shown });
   }
 
   // --------------------------------------------------------------- frame

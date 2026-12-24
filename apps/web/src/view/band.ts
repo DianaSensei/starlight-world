@@ -5,7 +5,7 @@ import { clamp, DRUM_AT, MUSIC, strokes, type Vec, type WorldEvent } from '@star
 const RESTS = 2.6;
 /** Lanterns this near to the drum glow with it, and people this near dance, m. */
 const GLOWS = 48;
-const DANCES = 17;
+const DANCES = 30;
 /** Strokes closer together than this keep the lanterns bright instead of making them flicker: three flashes a second are the most that is safe for everybody. */
 const CALM = 0.34;
 
@@ -22,7 +22,7 @@ export class Band {
   private now = 0;
 
   /** A stroke is seen as soon as it is made, or when the news of it comes. */
-  strike(who: number, now: number): void {
+  strike(who: number, now = this.now): void {
     const a = this.arms.get(who) ?? { t: [-9, -9], hand: 0 };
     a.hand = a.hand ? 0 : 1;
     a.t[a.hand] = now;

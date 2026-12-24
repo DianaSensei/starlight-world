@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DRUM_AT, stick, strokes } from './drum';
 import type { WorldEvent } from './events';
 import { Game } from './game';
+import { makeRng } from './math';
 import { makeWorld } from './testkit';
 
 describe('the festival drum', () => {
@@ -62,6 +63,22 @@ describe('drumming along', () => {
     }
     expect(g.found).toContain('drum');
     expect(g.found).not.toContain('drums');
+  });
+  it('a hand that is no clock keeps its chain, and one that hits anyhow does not', async () => {
+    const { hit, wait } = await band(10);
+    const rng = makeRng(7);
+    const run = (pause: () => number): number => {
+      wait(5);
+      let best = 0;
+      for (let i = 0; i < 60; i++) {
+        best = Math.max(best, hit(1)?.band[0][1] ?? 0);
+        wait(pause());
+      }
+      return best;
+    };
+    // Pauses of 0.4 s that are off by 8 in 100 most of the time, as by somebody who has never drummed.
+    expect(run(() => 0.4 * (1 + 0.08 * (rng() + rng() + rng() + rng() - 2) * 1.73))).toBeGreaterThan(24);
+    expect(run(() => 0.12 + rng() * 1.1)).toBeLessThan(12);
   });
   it('whoever follows Tí is in time however uneven the song is, and also when the news comes late', async () => {
     const { g, hit } = await band(18);

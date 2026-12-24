@@ -60,16 +60,17 @@ const REST = 2.6;
 /** In time with the leader: this much before or after one of his strokes, s. Nobody hears and strikes at once, so late is easier than early. */
 const EARLY = 0.08;
 const LATE = 0.12;
-/** In time with a friend, s, and with oneself: share by which a pause differs from the one before it, or from its half or double. */
+/** In time with a friend, s, and with oneself: share by which a pause may differ from the pace so far, or from its half or double. */
 const BOTH = 0.1;
-const EVEN = 0.18;
+const EVEN = 0.24;
 /** Strokes in time until the town calls it music: alone, and each of two at once. */
 export const MUSIC = 16;
 const DUET = 8;
 
 interface Drummer {
   t: number;
-  gap: number;
+  /** Pause between two strokes that it keeps to, s; 0 before the second one. */
+  pace: number;
   /** Strokes in time without a break, and how many it were before this one. */
   n: number;
   before: number;
@@ -92,12 +93,15 @@ export function beat(g: Game, p: Player, rim: boolean, heard: number): void {
   // Whoever of them struck first could not know yet that a friend was with it.
   for (const [, o] of close) o.n = Math.max(o.n, o.before + 1);
   let n = 1;
+  let pace = 0;
   if (was && gap < REST) {
-    const even = !was.gap || [0.5, 1, 2].some((k) => Math.abs(gap / (was.gap * k) - 1) < EVEN);
+    // No hand is a clock: what counts is the pace over several strokes, which follows the hand a little.
+    const k = was.pace ? [1, 0.5, 2].find((x) => Math.abs(gap / (was.pace * x) - 1) < EVEN) : 1;
+    pace = k ? (was.pace ? was.pace + (gap / k - was.pace) * 0.3 : gap) : gap;
     const led = g.folk.at(LEADER, t, wish).doing === 'drum' && strokes(t - LATE, t + EARLY).length > 0;
-    if (even || led || close.length) n = was.n + 1;
+    if (k || led || close.length) n = was.n + 1;
   }
-  band.set(p.id, { t, gap: gap < REST ? gap : 0, n, before: gap < REST ? was!.n : 0 });
+  band.set(p.id, { t, pace, n, before: gap < REST ? was!.n : 0 });
   g.world.emit({ t: 'beat', at: DRUM_AT, who: p.id, rim, band: [[p.id, n], ...friends.map(([id, o]): [number, number] => [id, o.n])] });
   if (n >= MUSIC) g.discover('drum');
   if (n >= DUET && friends.some(([, o]) => o.n >= DUET)) g.discover('drums');
