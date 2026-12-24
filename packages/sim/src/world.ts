@@ -11,6 +11,7 @@ import { Elder, shove } from './elder';
 import type { Leap } from './jelly';
 import type { Sap } from './sap';
 import type { Dragon } from './dragon';
+import { lavaHeat } from './lava';
 import type { Float, Lamp } from './march';
 import type { Tug } from './tug';
 import { stepBody } from './food';
@@ -405,7 +406,7 @@ export class World {
   // ------------------------------------------------------------------- goods
 
   tempAt(p: Vec): number {
-    return airTemp(p.x, p.y, p.z, hourAt(this.time), this.sky);
+    return lavaHeat(airTemp(p.x, p.y, p.z, hourAt(this.time), this.sky), p, this.terrain);
   }
 
   spawnItem(kind: CargoKind, at: Vec, order = 0): Cargo {
@@ -527,6 +528,8 @@ export class World {
       const at = this.itemPos(it.id);
       const k = 1 - Math.exp((-(d.ua ?? 1) * (at.y < 0 ? 6 : 1) * slow) / d.c);
       it.temp += (this.tempAt(at) - it.temp) * k;
+      // Broth boils, and gets no hotter however hot the stove is.
+      if (it.kind === 'pho') it.temp = Math.min(it.temp, 100);
       if (it.kind === 'boom' && !it.broken && it.temp > (d.max ?? 1e9)) this.blowUp(it);
     }
     // Ice parts melt, hydrogen near lava ignites.

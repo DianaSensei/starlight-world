@@ -37,7 +37,7 @@ const V: Record<string, Voice> = {
   },
   'Chị Than': {
     me: 'chị', you: 'em', hello: 'Chị là Than. Đứng xa lò ra, tóc xém đấy.',
-    say: [['Nóng quá, nóng quá!', 'Sắt đỏ thì dẻo, sắt trắng thì chảy. Nhìn màu là biết.', 'Lò cần quạt. Có gió thì than mới lên tới một nghìn năm trăm độ.'], ['Kem tan nhanh hơn người ta tưởng. Chị thử nhiều lần rồi.'], ['Núi lửa ngáy đấy, nghe không? Quen rồi thì ngủ ngon lắm.'], ['Chị rèn riêng cho em cái móc khoá rồi. Giấu kỹ, đừng khoe.']],
+    say: [['Nóng quá, nóng quá!', 'Sắt đỏ thì dẻo, sắt trắng thì chảy. Nhìn màu là biết.', 'Lò cần quạt. Có gió thì than mới lên tới một nghìn năm trăm độ.', 'Lội biển lên, chân còn ướt thì chạy qua suối lửa được đấy. Chân khô thì chỉ có nhảy tưng.'], ['Kem tan nhanh hơn người ta tưởng. Chị thử nhiều lần rồi.'], ['Núi lửa ngáy đấy, nghe không? Quen rồi thì ngủ ngon lắm.'], ['Chị rèn riêng cho em cái móc khoá rồi. Giấu kỹ, đừng khoe.']],
     go: 'Nhanh nhé, chị chảy ra bây giờ.', love: 'Trà đá! Em cứu mạng chị rồi.', no: 'Đồ nóng? Ở đây? Em đùa chị à?',
   },
   'Sư thầy Mây': {

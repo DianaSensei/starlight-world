@@ -1,4 +1,4 @@
-import { BUILDINGS, coldness, FALLS, fireness, qAxis, qMul, qYaw, SKY, v3, type Terrain, type Vec } from '@starlight/sim';
+import { BUILDINGS, coldness, CRATER, FALLS, fireness, qAxis, qMul, qYaw, reach, shoreOf, SKY, STREAMS, streamAt, v3, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { SkyState } from '../gfx/sky';
 import type { Weather } from '../gfx/weather';
@@ -10,7 +10,6 @@ export const AMBER = [3, 6, 6, 1] as const;
 const X = v3(1, 0, 0);
 const Z = v3(0, 0, 1);
 const TREES = BUILDINGS.filter((b) => b.kind === 'blossom' || b.kind === 'banyan').map((b) => ({ x: b.x, y: b.y, z: b.z, r: b.kind === 'banyan' ? 5 : 2.4, h: b.kind === 'banyan' ? 4.6 : 2.4, paint: b.paint || 4 }));
-const CRATER = { x: 146, z: -86 };
 /** White cloud and spray, which the sun shines through. */
 const WHITE = [1.3, 1.3, 1.3] as const;
 /** Chimneys and pots that steam. */
@@ -41,15 +40,18 @@ export class Ambient {
   private readonly smokeY: number;
   /** Where the five streams of lava light up what stands beside them; the shader of the ground draws the streams. */
   private readonly lava: LampSpot[] = [];
+  /** Where two of them run into the sea. */
+  private readonly mouths: { x: number; z: number }[] = [];
   constructor(private readonly t: Terrain) {
     this.smokeY = t.at(CRATER.x, CRATER.z);
-    for (let arm = -2; arm <= 2; arm++)
-      for (const d of [14, 25, 36]) {
-        const x = CRATER.x + Math.cos(arm / 0.796) * d;
-        const z = CRATER.z + Math.sin(arm / 0.796) * d;
-        const y = t.at(x, z);
-        if (y > 1) this.lava.push({ x, y: y + 1.6, z, k: 0, c: [1, 0.3, 0.07], r: 21 });
+    for (let i = 0; i < STREAMS; i++) {
+      const sea = shoreOf(i, t);
+      if (sea) this.mouths.push(streamAt(i, sea + 0.4));
+      for (const d of [13, 22, 31]) {
+        const { x, z } = streamAt(i, Math.min(d, reach(i) - 5, sea ?? 99));
+        this.lava.push({ x, y: t.at(x, z) + 1.6, z, k: 0, c: [1, 0.3, 0.07], r: 21 });
       }
+    }
   }
 
   draw(b: Batches, soft: Smoke, eye: Vec, time: number, sky: SkyState, w: Weather, spots: LampSpot[]): void {
@@ -196,6 +198,15 @@ export class Ambient {
       const fire = (1 - Math.min(1, u * 5)) * (0.5 + night * 1.5);
       soft.add(v3(CRATER.x + u * u * 46 + Math.sin(i * 2.3 + u * 2) * (0.8 + u * 5), this.smokeY + 1.5 + u * 44, CRATER.z + u * u * 17 + Math.cos(i * 1.7 + u * 2) * (0.8 + u * 5)), grow, [c + fire * 1.4, c * 0.95 + fire * 0.4, c * 0.95 + fire * 0.08], Math.min(1, u * 14) * Math.pow(1 - u, 1.3) * 0.85, id);
     }
+    // Where lava runs into the sea the water goes up in white clouds, again and again.
+    this.mouths.forEach((p, k) => {
+      if (Math.hypot(p.x - eye.x, p.z - eye.z) > 150) return;
+      for (let i = 0; i < 16; i++) {
+        const u = (time * 0.085 + i / 16 + k * 0.37) % 1;
+        const puff = 0.75 + 0.25 * Math.sin(time * 0.6 + k * 2 + i);
+        soft.add(v3(p.x + Math.sin(i * 2.4) * (0.7 + u * 2.4) + u * u * 9, 0.2 + u * 13 * puff, p.z + Math.cos(i * 2.4) * (0.7 + u * 2.4) + u * u * 3.5), 1.1 + u * 4.8, [0.97 + 0.6 * night * (1 - u) ** 3, 0.95, 0.96], Math.min(1, u * 9) * (1 - u) ** 1.2 * 0.85 * puff, 400 + k * 20 + i);
+      }
+    });
     POTS.forEach((p, k) => {
       const far = Math.hypot(p.x - eye.x, p.z - eye.z);
       if (far > 70) return;

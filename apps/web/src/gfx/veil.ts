@@ -13,12 +13,12 @@ const TALL = 26;
 Effect.ShadersStore.pdVeilVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 world;uniform mat4 viewProjection;varying vec3 w;varying float h;varying float a;varying vec2 o;void main(){vec4 p=world*vec4(position,1.);w=p.xyz;o=position.xz;h=(position.y+.5)*length(world[1].xyz);a=atan(position.x,position.z);gl_Position=viewProjection*p;}';
 Effect.ShadersStore.pdVeilFragmentShader = `precision highp float;varying vec3 w;varying float h;varying float a;varying vec2 o;uniform vec3 eye;uniform vec4 tone;${AIR_ALL}
 void main(){float t=airDir.w;float d=length(eye-w);
-// Seen edge-on the curtain would end in a hard line.
-float side=smoothstep(.02,.5,abs(dot(normalize(o),normalize(eye.xz-w.xz))));
+// Seen edge-on the curtain would end in a hard line. The pillar is as bright as it is deep there.
+float face=abs(dot(normalize(o),normalize(eye.xz-w.xz)));float side=smoothstep(.02,.5,face);
 float slow=.5+.5*sin(a*3.+t*.7)*sin(a*5.-t*.43+1.);
 float rim=exp(-h*13.)*.95+exp(-max(0.,h-.02)*48.)*.5;
 float low=exp(-h*2.3)*(.2+.24*slow)*smoothstep(.3,2.4,d)*side;
-float far=smoothstep(14.,46.,d);float high=pow(max(0.,1.-h/${TALL}.),1.7)*.34*far*side;
+float far=smoothstep(14.,46.,d);float high=pow(max(0.,1.-h/${TALL}.),1.7)*.46*far*pow(face,2.6);
 float k=(rim+low+high)*tone.w;if(k<.004)discard;
 vec4 hz=airHaze(w,eye);k*=1.-hz.a*.6;vec3 c=tone.rgb*(1.+rim*1.6);
 gl_FragColor=vec4(c*k,k*.55);}`;
