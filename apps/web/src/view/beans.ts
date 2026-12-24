@@ -36,6 +36,8 @@ export interface BeanPose {
   hang?: Vec;
   /** Holds a rope, with its hands raised this far, m, and pulls it in hand over hand. */
   cord?: { up: number; pull: boolean };
+  /** A reel with the line of a kite in both hands: how steeply it goes up, rad, and how hard it pulls, 0..1. */
+  spool?: { up: number; pull: number };
   /** Holds two poles right ahead, this far from the middle and this much raised, m. */
   clap?: { apart: number; up: number };
   /** Pulls on a rope beside it: how far it lies back and how hard it heaves just now, 0..1, and on which side of it the rope is, -1 or 1, and how high, m. */
@@ -106,7 +108,7 @@ export function drawBean(b: Batches, p: BeanPose): void {
   const hop = e === 2 ? Math.abs(Math.sin(t * 7)) * 0.28 : e === 3 ? Math.abs(Math.sin(t * 6)) * 0.12 : 0;
   const heave = p.cord?.pull && p.grounded ? Math.sin(t * 6.4) : 0;
   const fallen = p.falls ?? 0;
-  const lean = fallen ? 1.42 * fallen : p.tug ? -(0.1 + 0.42 * p.tug.lean + 0.2 * p.tug.heave) : heave ? -0.2 + 0.07 * Math.sin(t * 12.8) : kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.dive ? tip : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
+  const lean = fallen ? 1.42 * fallen : p.spool && p.grounded && walk < 0.3 ? -0.06 - 0.3 * p.spool.pull : p.tug ? -(0.1 + 0.42 * p.tug.lean + 0.2 * p.tug.heave) : heave ? -0.2 + 0.07 * Math.sin(t * 12.8) : kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.dive ? tip : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
   const sway = p.grounded ? Math.sin(p.phase) * 0.09 * walk : p.dive ? 0.1 * Math.sin(t * 5) * go : 0;
   const spin = e === 3 ? Math.sin(t * 6) * 0.6 : 0;
   const yaw = qYaw(p.face + spin);
@@ -234,6 +236,11 @@ export function drawBean(b: Batches, p: BeanPose): void {
       hx = side * 0.2;
       hy = 0.46;
       hz = 0.02;
+    } else if (p.spool) {
+      hx = side * 0.27;
+      hy = 0.04 + 0.16 * Math.sin(p.spool.up) + 0.03 * Math.sin(t * 5) * p.spool.pull;
+      hz = 0.37;
+      if (side > 0) b.get('t_kitespool').add(local(0, hy, hz, q), qMul(q, qAxis(X, t * 0.4)), s);
     } else if (p.cord && p.grounded && !p.seated) {
       // One hand behind the other on the rope; each goes ahead in turn when they pull.
       hx = side * 0.05;
