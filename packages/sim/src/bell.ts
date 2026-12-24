@@ -209,6 +209,10 @@ export class Bells {
     return out;
   }
 }
+/** How far a stroke carries over the sea, m: a large bell reaches all islands, a small one its own yard. */
+export const carries = (note: number, k: number): number => (60 + 200 * bellSize(note) ** 1.5) * (0.4 + 0.6 * k);
+/** Somebody rang it, on purpose and loud enough to mean something: man and beast look up. */
+export const calls = (e: Toll): boolean => e.k >= 0.3 && (e.how === 'hand' || e.how === 'rope' || e.how === 'hit');
 const UP = v3(0, 1, 0);
 /** The way a bell swings when its angle grows: straight across the axle, which lies along X. */
 export const SIDE = v3(0, 0, -1);

@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { feedCarp } from './dragon';
 import { cargoDef, isCritter, sizeOf, type Cargo, type CritterKind } from './cargo';
 import type { Game } from './game';
 import { GROUPS, type Machine } from './machine';
@@ -115,6 +116,7 @@ export function buried(t: Terrain, day: number): Vec[] {
 
 /** Food by hand. An animal that has eaten follows its friend for a while. */
 export function feed(g: Game, pl: Player, item: number, mat: MatId): string | void {
+  if (!item) return feedCarp(g, pl, mat);
   const w = g.world;
   const it = w.items.get(item);
   // One that has only just been handed out has no mind of its own yet.

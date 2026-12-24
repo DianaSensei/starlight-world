@@ -5,6 +5,7 @@ from mathutils import Euler, Matrix, Vector
 
 import bells
 import critters
+import dragon as loong_
 import elder as old
 import hats
 import models
@@ -15,7 +16,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK}
+ALL = {**models.ALL, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -656,3 +657,95 @@ def weight(s):
     line(s, [(.294, .6, 0), (.32, .3, 0)], .036)
     bean(s, (-.36, -.62, 0), 'sky', .95, (0, .3, .06), None, ((-.02, .56, .12), (.1, .47, .14)))
     put(s, 'c_crate', (.34, .02, 0), 1.0)
+
+
+def curve(pts, n=14):
+    """A smooth line through all points but the first and the last."""
+    p = [Vector(q) for q in pts]
+    out = []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        for i in range(n):
+            t = i / n
+            out.append(((b * 2) + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t ** 3) * .5)
+    return [*out, p[-2]]
+
+
+def way(d):
+    d = d.normalized()
+    return (-math.asin(max(-1, min(1, d.y))), math.atan2(d.x, d.z), 0)
+
+
+def winding(s, pts, k=.24, look=(0, 0, 1), big=1.35, bare=(), legs=(.24, .62)):
+    """The dragon along a line from its neck to its tail; `bare`: places without a comb, where somebody sits."""
+    line = curve(pts)
+    run = [0]
+    for a, b in zip(line, line[1:]):
+        run.append(run[-1] + (b - a).length)
+
+    def at(u):
+        d = u * run[-1]
+        i = next((i for i, r in enumerate(run) if r > d), len(run) - 1)
+        f = (d - run[i - 1]) / max(1e-6, run[i] - run[i - 1])
+        return line[i - 1].lerp(line[i], f), line[i - 1] - line[i]
+    u, last = 0, -9
+    while u < .95:
+        p, d = at(u)
+        z = k * (1 if u < .55 else 1 - .72 * ((u - .55) / .4) ** 1.4)
+        put(s, 'dragon', p, z, way(d))
+        if not any(abs(u - b) < .07 for b in bare):
+            put(s, 'dragon.crest', p, z, way(d))
+        u += .47 * z / run[-1]
+    p, d = at(.95)
+    put(s, 'dragon.tail', p, k * .8, way(d))
+    for u in legs:
+        p, d = at(u)
+        put(s, 'dragon.leg', p + Vector((0, -.12 * k, 0)), k, way(d))
+    q = way(Vector(look))
+    big *= k
+    turn = Euler(q, 'XYZ').to_matrix()
+    neck = Vector(line[0])
+    put(s, 'dragon.head', neck, big, q)
+    put(s, 'dragon.jaw', neck + turn @ Vector((0, -.12, .42)) * big, big, (q[0] + .3, q[1], 0))
+    put(s, 'dragon.whisker', neck + turn @ Vector((.2, .08, 1.24)) * big, big, q)
+
+
+def sea(s, y=-.62, r=.95):
+    s.cyl((0, y, 0), r, .1, 'y_sea', 'y', 40, .03)
+    s.torus((0, y + .05, 0), r * .55, .02, 'y_bubble', 'y', 36, 6)
+
+
+@find
+def carp(s):
+    sea(s)
+    put(s, 'carp', (0, .06, .1), 1.75, (-.5, 1.15, 0))
+    put(s, 'carp.tail', (-.55, -.3, -.13), 1.75, (-.7, 1.5, 0))
+    bubbles(s, ((-.62, -.02, .1, .06), (-.36, -.44, .4, .08), (.1, -.4, .4, .06), (.62, -.3, .1, .05), (-.8, -.3, .2, .05)))
+
+
+@find
+def dragon(s):
+    """Up out of the sea after its pearl."""
+    sea(s, -.86, .85)
+    winding(s, [(.5, .5, .5), (.16, .46, .28), (-.3, .42, .0), (-.52, .12, -.1), (-.12, -.12, .0), (.4, -.28, .05), (.3, -.62, -.05), (-.2, -.84, -.1), (-.6, -.9, -.1)], .25, (.62, .12, .8), 1.5)
+    put(s, 'dragon.pearl', (.72, .82, .35), .62, (.3, .5, 0))
+
+
+@find
+def wyrm(s):
+    winding(s, [(-.6, -.1, .6), (-.3, -.12, .3), (.12, -.2, .02), (.55, -.28, -.2), (.9, -.05, -.5), (1.1, .2, -.8)], .46, (-.5, .1, .85), 1.12, (.28, .4), (.5,))
+    bean(s, (.24, .2, .04), 'sun', .95, (0, -.4, 0), None, ((-.34, .24, .1), (.34, .3, .1)))
+
+
+@find
+def wyrm2(s):
+    winding(s, [(-.9, -.1, .5), (-.62, -.02, .32), (-.1, .0, .1), (.4, -.16, -.02), (.78, -.2, -.16), (1.05, .1, -.4)], .34, (-.55, .05, .8), 1.3, (.18, .3, .55, .68), (.42, .86))
+    bean(s, (-.16, .32, .14), 'sun', .78, (0, -.35, 0), None, ((-.34, .3, .1), (.34, .14, .1)))
+    bean(s, (.42, .18, .02), 'rose', .78, (0, -.35, 0), None, ((-.34, .14, .1), (.34, .32, .1)))
+
+
+@find
+def gem(s):
+    """A leap from its head to what it never catches."""
+    winding(s, [(-.3, -.4, .5), (-.42, -.52, .1), (-.7, -.62, -.3), (-1.0, -.5, -.7), (-1.2, -.3, -.9)], .42, (.55, .25, .8), 1.05, (), ())
+    put(s, 'dragon.pearl', (.52, .56, .1), 1.05, (.3, .5, 0))
+    bean(s, (.1, .06, .2), 'jade', .72, (0, .4, -.4), None, ((-.2, .42, .12), (.24, .44, .12)))

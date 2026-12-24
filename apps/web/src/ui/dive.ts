@@ -1,10 +1,11 @@
 import type { Mirror } from '@starlight/net';
-import { BREATH, elderAt, FAIR, fairOn, FIRST, PAIRS, PITCH, STAIR, type Vec } from '@starlight/sim';
+import { BREATH, dragonAt, elderAt, FAIR, fairOn, FIRST, LONG, PAIRS, PITCH, spine, STAIR, type Vec } from '@starlight/sim';
 import { steps } from '../view/fair';
 import { el, fill, kbd, show } from './dom';
 
 const KEY = 'phodau.dives';
 const RODE = 'phodau.rides';
+const FLEW = 'phodau.flights';
 /** Lines about the keys go away after this many dives. */
 const ENOUGH = 3;
 /** This deep there is something to dive for, metres. */
@@ -21,6 +22,8 @@ export class Breath {
   private was = false;
   private rides = Number(localStorage.getItem(RODE)) || 0;
   private rode = false;
+  private flights = Number(localStorage.getItem(FLEW)) || 0;
+  private flew = false;
   private said = '';
 
   constructor() {
@@ -43,6 +46,21 @@ export class Breath {
     if (steps.until > performance.now()) return `sap ${steps.n}`;
     return m.town?.found.includes('sap') ? '' : 'sap';
   }
+  /** On the dragon of this night, or beside it while it rests. */
+  private dragon(m: Mirror, at: Vec, flies: boolean): string {
+    const t0 = m.town?.dragon;
+    const f = t0 === undefined ? undefined : dragonAt(t0, m.shown);
+    if (!f) return '';
+    const off = (back: number): number => {
+      const p = spine(f.s - back, f.end);
+      return Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z);
+    };
+    if (!flies) return this.flights < ENOUGH && f.speed < 1 && Math.min(...[2, 4, 6, 8, 10].map(off)) < 6 ? 'hop' : '';
+    // Near the head the pearl is within a leap.
+    if (!m.town?.gem && f.speed > 4 && f.s > 0 && off(1.2) < 2) return 'gem';
+    if (this.flights <= ENOUGH) return !m.town?.gem && f.speed > 4 && f.s > LONG ? 'front' : 'fly';
+    return '';
+  }
   /** `bed`: height of the ground below. */
   frame(m: Mirror, bed: number, playing: boolean, touch: boolean): void {
     const p = m.players.get(m.you);
@@ -50,12 +68,14 @@ export class Breath {
     const under = !!p && (p.dive || p.rides);
     if (p?.rides && !this.rode) localStorage.setItem(RODE, String(++this.rides));
     this.rode = !!p?.rides;
+    if (p?.flies && !this.flew) localStorage.setItem(FLEW, String(++this.flights));
+    this.flew = !!p?.flies;
     if (under && !this.was) localStorage.setItem(KEY, String(++this.dives));
     this.was = under;
     const share = air / lung;
     const low = under && share < 0.3;
     const teach = this.dives < ENOUGH || (under && this.dives === ENOUGH);
-    const say = p?.rides ? (low ? 'up' : this.rides <= ENOUGH ? 'ride' : '') : !p || p.seated ? '' : !p.swim ? this.dance(m, p.track.p) : this.rides < ENOUGH && !p.dive && this.near(m, p.track.p) ? 'board' : low ? 'up' : under && this.stair(m, p.track.p) ? 'stair' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
+    const say = p?.rides ? (low ? 'up' : this.rides <= ENOUGH ? 'ride' : '') : !p || p.seated ? '' : !p.swim ? this.dragon(m, p.track.p, p.flies) || this.dance(m, p.track.p) : this.rides < ENOUGH && !p.dive && this.near(m, p.track.p) ? 'board' : low ? 'up' : under && this.stair(m, p.track.p) ? 'stair' : under ? (teach ? 'under' : '') : teach && bed < DEEP && share > 0.5 ? 'down' : '';
     show(this.root, playing && (under || share < 0.98 || !!say));
     if (this.root.hidden) return;
     show(this.row, under || share < 0.98);
@@ -71,6 +91,10 @@ export class Breath {
     else if (say === 'stair') fill(this.line, 'Bơi vào con sứa thấp nhất để nó hất lên. Mỗi lần chạm sứa, bấm ', up, ' một cái thì bật cao hơn.');
     else if (say === 'ride') fill(this.line, 'Đang bám mai Cụ Rùa. Đi hướng nào cũng buông ra được.');
     else if (say === 'board') fill(this.line, 'Bơi sát vào Cụ Rùa là leo được lên mai.');
+    else if (say === 'hop') fill(this.line, 'Rồng đang nghỉ. Đi sát vào lưng nó là leo lên được.');
+    else if (say === 'fly') fill(this.line, 'Đi tới đi lui được trên lưng rồng. ', touch ? 'Nút Nhảy' : kbd('Space'), ' để nhảy xuống, bấm lần nữa thì mở đèn lồng.');
+    else if (say === 'front') fill(this.line, 'Đi lên tận đầu rồng xem, viên ngọc bay ngay trước mũi nó.');
+    else if (say === 'gem') fill(this.line, 'Vừa đi về phía viên ngọc vừa bấm ', touch ? 'nút Nhảy' : kbd('Space'), ' để chộp.');
     else if (say === 'sap') fill(this.line, 'Bước vào giữa hai sào lúc sào mở, bước ra trước lúc sào chập.');
     else if (say === 'sap 0') fill(this.line, 'Sào kẹp chân rồi! Đứng ở khoảng trống, chờ sào mở rồi bước vào.');
     else if (say.startsWith('sap ')) fill(this.line, `Qua liền ${say.slice(4)} cặp sào`);

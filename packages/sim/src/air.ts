@@ -143,10 +143,13 @@ export function airAt(w: World, at: Vec): Vec {
 
 /** Over a drop deeper than this the lantern opens at once, metres; over less, only after a moment, so that hops stay hops. */
 const DEEP = 2.6;
+/** What `flown.by` says of a bean that jumped off the dragon. */
+export const DRAGON = 'rồng';
 /** Holding jump in the air opens the lantern: the bean hangs under it and drifts with the air. */
 export function wantsGlide(w: World, p: Player, vy: number): boolean {
   if (!p.input.jump || p.input.roll || p.swim || p.haul || p.rope) return false;
-  if (p.glide || vy >= 1) return p.glide;
+  // A leap off the dragon is a leap first, however long the key is held.
+  if (p.glide || vy >= 1 || (p.flown?.by === DRAGON && w.time - p.flown.at < 0.6)) return p.glide;
   return p.air > 0.3 || !w.phys.castRay(new w.R.Ray(p.body.translation(), { x: 0, y: -1, z: 0 }), DEEP, true, w.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, p.body);
 }
 /** Climb of a lantern on a line for each metre a second of air going past it, and at most, m/s. */

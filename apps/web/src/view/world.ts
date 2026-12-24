@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, AXLE, bellSize, cargoDef, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, partDef, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, AXLE, bellSize, calls, cargoDef, DRUM_AT, fireness, hatOf, hourAt, isCritter, len, PAINTS, partDef, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
 import type { Plants } from '../gfx/land';
@@ -33,6 +33,7 @@ import { StarView } from './star';
 import { CritterView } from './critters';
 import { dotAhead, drawAim, drawBelow, drawPings, drawPlaces, layPlaces, type Pinged } from './places';
 import { Pops, ZIP } from './pops';
+import { DragonView } from './dragon';
 import { ElderView } from './elder';
 import { ReefView } from './reef';
 import { WallView } from './wall';
@@ -110,6 +111,7 @@ export class WorldView {
   private readonly flames = new FlameView();
   private readonly reef: ReefView;
   private readonly elder = new ElderView();
+  private readonly dragon = new DragonView();
   private readonly wreck = new WreckView();
   private readonly star = new StarView();
   private readonly wall = new WallView();
@@ -178,18 +180,19 @@ export class WorldView {
     this.haze.begin();
     const own = m.players.get(m.you)?.track.p;
     this.machines.draw(m, dyn, fx, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
-    const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30);
+    const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
     // Best friends put a lantern of their own up.
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
     this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer);
     this.folk.draw(dyn, m, dt, time, eye, own, cheer);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
-    this.springs.update(stage.camera.position, stage.sky.state, time, dt, m.players.values());
+    this.springs.update(stage.camera.position, stage.sky.state, time, dt, m.players.values(), this.dragon.away);
     this.fair.draw(dyn, m, dt, time, stage.sky.state.night, eye, own, spots);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => this.bubble(p, wild));
+    this.dragon.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.wreck.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, seasons.weather.rain < 0.3 && seasons.weather.gale < 0.6, spots, this.wake);
     this.wall.draw(dyn, fx, m.town ?? undefined, eye, dt, time, stage.sky.state.night, spots);
     drawColumn(dyn, eye, time);
@@ -359,12 +362,12 @@ export class WorldView {
       this.breath(p, dt);
       w.kite = p.glide ? Math.min(1, w.kite + dt * 4.5) : Math.max(0, w.kite - dt * 7);
       w.ball = p.roll ? w.ball + (w.speed * dt) / 0.4 : 0;
-      if (!p.seated && !p.rides) this.wake?.box(p.track.p, QID, 0.22, 0.5, 0.22, p.swim ? Math.min(0.5, w.speed * 0.13) : 0);
+      if (!p.seated && !p.rides && !p.flies) this.wake?.box(p.track.p, QID, 0.22, 0.5, 0.22, p.swim ? Math.min(0.5, w.speed * 0.13) : 0);
       if (p.glide || p.roll) trail(this.fx, p.track.p, v3(dt > 0 ? d.x / dt : 0, w.vy, dt > 0 ? d.z / dt : 0), p.roll, p.grounded, p.color, dt);
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
       if (p.id === m.you ? marks.hideMe : inFace(p.track.p, this.stage.camera.position)) continue;
       const emote = m.shown - p.emoteAt < 3.2 ? p.emote : 0;
-      const still = w.speed < 0.3 && !p.seated && !p.rides && !p.roll;
+      const still = w.speed < 0.3 && !p.seated && !p.rides && !p.flies && !p.roll;
       const eye = this.stage.camera.position;
       const poses = !!marks.posing && still && p.id !== m.you && !p.carry && !p.haul && !p.rope && Math.hypot(eye.x - p.track.p.x, eye.y - p.track.p.y, eye.z - p.track.p.z) < 9;
       w.turn += ((poses ? 1 : 0) - w.turn) * Math.min(1, dt * 7);
@@ -378,7 +381,7 @@ export class WorldView {
       const hang = this.ropes.lead.get(p.id);
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
-      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, pitch: shoots ? 0.2 : p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
+      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : w.speed, phase: w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots, pitch: shoots ? 0.2 : p.pitch, color: p.color, hat: `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined });
       if (p.dive || p.rides) this.bubbles(p, dt);
       else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
@@ -452,6 +455,15 @@ export class WorldView {
           for (let i = 0; i < 20; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.6, e.at.y, e.at.z + (Math.random() - 0.5) * 0.6), 1.2);
           fx.flashes.push({ p: { ...e.at }, k: 1.4 });
           break;
+        case 'carp':
+          this.springs.feed(e.at, this.time);
+          for (let i = 0; i < 22; i++) fx.add({ p: v3(e.at.x + (Math.random() - 0.5) * 1.2, e.at.y + 0.05, e.at.z + (Math.random() - 0.5) * 1.2), v: v3((Math.random() - 0.5) * 1.8, 1.2 + Math.random() * 1.8, (Math.random() - 0.5) * 1.8), size: 0.05, paint: 9, g: 9, life: 0.6, drag: 0.5 });
+          break;
+        case 'gem':
+          fx.sparks(e.at, 70, 5, 9, 1.6, 1, 0.09);
+          fx.sparks(e.at, 40, 3, 3, 2, -0.4, 0.07);
+          fx.flashes.push({ p: { ...e.at }, k: 3 });
+          break;
         case 'photo':
           if (e.who === m.you) break;
           this.shooting.set(e.who, this.time + 1.6);
@@ -463,6 +475,7 @@ export class WorldView {
           break;
         case 'toll':
           this.machines.bells.strike(e.p, e.k, e.how === 'hum');
+          if (calls(e)) this.springs.call(e.at, this.time);
           // The sound can be seen, too.
           if (e.how === 'hum') fx.wave(e.at, 10, 1.4, 7, 0.03);
           else if (e.how !== 'wind') fx.wave(e.at, 26, 2 + 2.6 * e.k, 3, 0.036);

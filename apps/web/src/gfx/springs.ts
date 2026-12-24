@@ -21,6 +21,8 @@ const HALF = 0.5;
 const FISH = 5;
 const FEET = 4;
 const ALL = FISH * 2;
+/** The carp know a bell this near their pond, m. */
+const HEARS = 20;
 
 // `uv` is the way from the middle of the pond towards the edge, and across it, metres. The same for both ponds, which lie opposite each other.
 Effect.ShadersStore.pdSpringVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 viewProjection;varying vec3 w;varying vec2 q;void main(){w=position;q=uv;gl_Position=viewProjection*vec4(position,1.);}';
@@ -87,6 +89,9 @@ export class Springs {
   private readonly shoal = new Float32Array(ALL * 4);
   private readonly feet = new Float32Array(FEET * 4);
   private readonly stir = new Map<number, { x: number; z: number; k: number }>();
+  /** Food on the water, and until when they fight for it. */
+  private food = { x: 0, z: 0, until: -1 };
+  private bell = { x: 0, z: 0, until: -1 };
 
   constructor(scene: Scene, private readonly air: Air) {
     const pos: number[] = [];
@@ -125,13 +130,22 @@ export class Springs {
     m.isPickable = false;
   }
 
-  /** `beans`: everybody who may stand by the water or in it. */
-  update(eye: Vector3, s: SkyState, time: number, dt: number, beans: Iterable<{ id: number; track: { p: Vec } }>): void {
+  /** Something to eat falls into a pond. */
+  feed(at: Vec, time: number): void {
+    this.food = { x: at.x, z: at.z, until: time + 5 };
+  }
+  /** A bell rings near the ponds. Bells mean food, so the carp come to that side of the rim and wait. */
+  call(at: Vec, time: number): void {
+    if (Math.abs(at.y - SKY.h) < 14 && Math.hypot(at.x - SKY.x, at.z - SKY.z) < HEARS + OUT) this.bell = { x: at.x, z: at.z, until: time + 9 };
+  }
+  /** `beans`: everybody who may stand by the water or in it; `away`: the golden carp of the eastern pond is somewhere else. */
+  update(eye: Vector3, s: SkyState, time: number, dt: number, beans: Iterable<{ id: number; track: { p: Vec } }>, away = false): void {
     const close = Math.hypot(eye.x - SKY.x, eye.y - SKY.h, eye.z - SKY.z) < 60;
     const { mesh, mat } = this;
     mesh.setEnabled(eye.y > SKY.h - 1);
     if (!mesh.isEnabled()) return;
     if (close) this.live(time, dt, [...beans].map((b) => ({ id: b.id, at: b.track.p })).filter((b) => Math.abs(b.at.y - SKY.h) < 2.5));
+    if (away) this.shoal.set([0, 0, 1, 0], (FISH + 3) * 4);
     mat.setVector3('eye', eye);
     mat.setVector4('p', { x: time % 3600, y: s.night, z: s.power * 0.4, w: this.air.lamps ? 1.15 * s.night : 0 } as never);
     mat.setVector4('area', { x: MAP.x0, y: MAP.z0, z: MAP_W, w: MAP_D } as never);
@@ -164,6 +178,14 @@ export class Springs {
           to = { x: Math.cos(a) * l, z: Math.sin(a) * l };
         }
       }
+      if (this.bell.until > time) {
+        const o = { x: this.bell.x - mid.x, z: this.bell.z - mid.z };
+        if (Math.hypot(o.x, o.z) < HEARS) {
+          const a = Math.atan2(o.z, o.x) + (k - 2) * 0.2;
+          to = { x: Math.cos(a) * 1.7, z: Math.sin(a) * 1.7 };
+          hurry = 0.3;
+        }
+      }
       for (const b of beans) {
         const o = { x: c.x - (b.at.x - mid.x), z: c.z - (b.at.z - mid.z) };
         const r = Math.hypot(o.x, o.z);
@@ -172,6 +194,13 @@ export class Springs {
         const l = Math.hypot(c.x + (o.x / Math.max(r, 0.05)) * 1.5, c.z + (o.z / Math.max(r, 0.05)) * 1.5);
         const f = Math.min(1, 1.75 / Math.max(l, 0.1));
         to = { x: (c.x + (o.x / Math.max(r, 0.05)) * 1.5) * f, z: (c.z + (o.z / Math.max(r, 0.05)) * 1.5) * f };
+      }
+      const { food } = this;
+      if (food.until > time && Math.hypot(food.x - mid.x, food.z - mid.z) < R) {
+        // Everybody at once, round and round where it fell.
+        const a = time * 2.6 + k * 1.26;
+        to = { x: food.x - mid.x + Math.cos(a) * 0.34, z: food.z - mid.z + Math.sin(a) * 0.34 };
+        hurry = Math.max(hurry, 0.35);
       }
       // They keep a little apart.
       for (let j = side < 0 ? 0 : FISH; j < (side < 0 ? FISH : ALL); j++) {

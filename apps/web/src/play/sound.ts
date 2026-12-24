@@ -1,10 +1,11 @@
 import type { Mirror } from '@starlight/net';
-import { bellSize, strokes, type Hit, type Note, type Toll, type Vec, type WorldEvent } from '@starlight/sim';
+import { carries, strokes, type Hit, type Note, type Toll, type Vec, type WorldEvent } from '@starlight/sim';
 import { ZIP } from '../view/pops';
 import { Bronze } from './bronze';
 import { hall, Music, type Place } from './music';
 import { ReelSound } from './reel';
 import { StormSound, type Skies } from './storm';
+import { DragonSound } from './dragon';
 import { FairSound } from './fair';
 import { TurtleSound } from './turtle';
 import { DeepSound, WaterSound, type Wash } from './water';
@@ -33,6 +34,7 @@ export class Sound {
   private bronze?: Bronze;
   private readonly turtle = new TurtleSound(this);
   private readonly fair = new FairSound(this);
+  private readonly dragon = new DragonSound(this);
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
   private right = { x: 1, z: 0 };
@@ -204,7 +206,7 @@ export class Sound {
   private drumming(at: Vec, play: (v: number) => void): void {
     const [dx, dz] = [at.x - this.ear.x, at.z - this.ear.z];
     const d = Math.hypot(dx, dz);
-    const v = this.near(at, 85) * Math.min(1, 13 / Math.max(13, d)) * (1 - 0.8 * Math.min(1, this.fair.loud * 1.4));
+    const v = this.near(at, 85) * Math.min(1, 13 / Math.max(13, d)) * (1 - 0.8 * Math.min(1, this.show * 1.4));
     if (v > 0.01) this.from((0.7 * (dx * this.right.x + dz * this.right.z)) / Math.max(4, d), () => play(v));
   }
   private stroke(h: Pick<Hit, 'kind'>, v: number, when: number, up = 1): void {
@@ -219,13 +221,18 @@ export class Sound {
     this.tone(212 * f, long * 0.45, 0.15 * v, 'triangle', 128 * f, when);
     this.hiss(900 * f, 0.05, 0.2 * v, 'lowpass', 220, when);
   }
-  /** Pulleys, winches and loaded ropes around the ear of the last frame, the bell of the old turtle, and the pole dance. */
+  /** Pulleys, winches and loaded ropes around the ear of the last frame, the bell of the old turtle, the pole dance and the dragon. */
   reels(m: Mirror, dt: number): void {
     if (this.ctx?.state !== 'running') return;
     this.reel!.frame(m, this.ear, this.right, dt);
     this.turtle.frame(m, this.ear, this.right, this.ctx.currentTime);
     this.fair.frame(m, this.ear, this.right);
-    this.music.gain.setTargetAtTime(this.levels.music * 0.95 * (1 - 0.92 * Math.min(1, this.fair.loud * 2)), this.ctx.currentTime, 0.5);
+    this.dragon.frame(m, this.ear, this.right, this.ctx.currentTime);
+    this.music.gain.setTargetAtTime(this.levels.music * 0.95 * (1 - 0.92 * Math.min(1, this.show * 2)), this.ctx.currentTime, 0.5);
+  }
+  /** Music that belongs to a place or a beast, 0..1: the rest makes way for it. */
+  private get show(): number {
+    return Math.max(this.fair.loud, this.dragon.loud);
   }
   /** Runs `f` with every sound it makes coming from one side, -1 left to 1 right. */
   from(side: number, f: () => void): void {
@@ -306,7 +313,7 @@ export class Sound {
   private toll(e: Toll): void {
     const [dx, dz] = [e.at.x - this.ear.x, e.at.z - this.ear.z];
     const far = Math.hypot(dx, e.at.y - this.ear.y, dz);
-    const v = this.near(e.at, (60 + 200 * bellSize(e.note) ** 1.5) * (0.4 + 0.6 * e.k));
+    const v = this.near(e.at, carries(e.note, e.k));
     if (v < 0.01) return;
     const side = (dx * this.right.x + dz * this.right.z) / Math.max(4, Math.hypot(dx, dz));
     this.from(side * 0.7, () => this.bronze?.strike(this.to, e.p, e.note, e.k, v * (e.how === 'wind' ? 0.6 : 1), far / 343, e.how === 'hum'));
@@ -377,6 +384,15 @@ export class Sound {
         for (const [i, n] of [0, 4, 7, 12, 16, 19].slice(0, 3 + e.k * 2).entries()) for (const [f, l, k] of [[1, 2.2, 0.09], [2.76, 1.1, 0.03]] as const) this.tone(hz(12 + 5 * e.k + n) * f, l, k * v, 'sine', hz(12 + 5 * e.k + n) * f, i * 0.07);
         break;
       case 'sap': this.fair.step(e.n, v); break;
+      case 'carp':
+        // Mouths and tails at the surface, all at once.
+        for (let i = 0; i < 9; i++) this.tone(320 + Math.random() * 520, 0.07, 0.11 * v, 'sine', 900 + Math.random() * 500, i * 0.09 + Math.random() * 0.06);
+        this.hiss(1300, 0.7, 0.22 * v, 'bandpass', 600);
+        break;
+      case 'gem':
+        for (const [i, n] of [0, 7, 12, 16, 19, 24, 28].entries()) this.tone(hz(12 + n), 1.5, 0.09 * v, 'sine', hz(12 + n), i * 0.06);
+        this.hiss(5200, 0.9, 0.07 * v, 'bandpass', 8000);
+        break;
       case 'hit': this.hiss(700 * r, 0.1, 0.2 * v); break;
       case 'smash': this.hiss(2600 * r, 0.22, 0.3 * v, 'bandpass', 900); this.tone(150, 0.12, 0.2 * v, 'triangle', 70); break;
       case 'break': this.hiss(1500, 0.3, 0.45 * v, 'bandpass', 300); this.tone(130 * r, 0.22, 0.35 * v, 'sawtooth', 50); break;

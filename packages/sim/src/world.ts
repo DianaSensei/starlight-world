@@ -10,6 +10,7 @@ import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, s
 import { Elder, shove } from './elder';
 import type { Leap } from './jelly';
 import type { Sap } from './sap';
+import type { Dragon } from './dragon';
 import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
@@ -90,6 +91,8 @@ export class World {
   leaps: Leap[] = [];
   /** The pole dance, while the poles sound. */
   sap?: Sap;
+  /** The dragon of this night. */
+  dragon?: Dragon;
   readonly drillWork = new Map<string, number>();
   private readonly env: MachineEnv;
   /** Set by towns in sandbox mode. */

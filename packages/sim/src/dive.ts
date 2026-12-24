@@ -2,6 +2,7 @@ import { cargoDef } from './cargo';
 import { stepElder } from './elder';
 import type { Game } from './game';
 import { legs, PUFFS } from './food';
+import { mount, stepDragon } from './dragon';
 import { hop, stepSap } from './sap';
 import { bounce, fly, steer, stepJellies, type Hop } from './jelly';
 import { clamp, dist, v3, type Vec } from './math';
@@ -66,6 +67,7 @@ export function stepDive(w: World, p: Player, dt: number): boolean {
   const down = inp.drive.down > 0;
   breathe(w, p, d, at, dt);
   if (!d.under) {
+    if (mount(w, p, dt)) return true;
     fly(w, p);
     hop(w, p, dt);
     if (!down || !p.swim || d.gasp || d.air < d.lung * 0.2) return false;
@@ -130,6 +132,7 @@ export function stepReef(g: Game, dt: number): void {
   stepElder(g);
   stepJellies(g);
   stepSap(g);
+  stepDragon(g);
   const lung = BREATH + PEARL_BREATH * g.pearls.size;
   const deep: { p: Player; d: Dive; at: Vec }[] = [];
   for (const p of w.players.values()) {

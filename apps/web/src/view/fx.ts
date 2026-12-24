@@ -5,6 +5,8 @@ import type { Batches } from './batches';
 
 const X = v3(1, 0, 0);
 
+const SPRAY = [1.25, 1.27, 1.3] as const;
+
 interface Bit {
   model: 'fx_puff' | 'fx_spark' | 'fx_bubble' | 'fx_petal' | 'fx_egg' | 'fx_jar' | 'c_snow';
   p: Vec;
@@ -14,6 +16,7 @@ interface Bit {
   size: number;
   grow: number;
   paint: number;
+  /** Brightness; a puff at 0 is spray or mist. */
   lit: number;
   g: number;
   drag: number;
@@ -126,8 +129,8 @@ export class Fx {
       const s = (x.size + x.grow * (1 - k)) * Math.min(1, k * 2.2);
       if (x.model === 'fx_puff' && x.lit <= 1) {
         const c = PAINT_RGB[x.paint] ?? PAINT_RGB[9];
-        // Never quite white or black, so that light and shade still show on it.
-        soft.add(x.p, s * 2.3, [0.08 + c[0] * 0.78, 0.08 + c[1] * 0.78, 0.08 + c[2] * 0.78], 0.72 * Math.min(1, k * 1.7), x.id);
+        // Never quite white or black, so that light and shade still show on it; spray lets the light through.
+        soft.add(x.p, s * 2.3, x.lit === 0 ? SPRAY : [0.08 + c[0] * 0.78, 0.08 + c[1] * 0.78, 0.08 + c[2] * 0.78], 0.72 * Math.min(1, k * 1.7), x.id);
         continue;
       }
       const q = x.model === 'fx_petal' ? qMul(qYaw(x.life * 5 + x.max * 40), qAxis(X, x.life * 9 + x.max * 70)) : QID;
