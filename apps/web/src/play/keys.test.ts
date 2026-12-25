@@ -41,6 +41,7 @@ beforeEach(() => {
 const mouse = (movementX: number, movementY = 0): void => void page.dispatchEvent(Object.assign(new Event('mousemove'), { movementX, movementY }));
 const key = (type: 'keydown' | 'keyup', code: string): void => void win.dispatchEvent(Object.assign(new Event(type), { code, key: code, repeat: false, ctrlKey: false, metaKey: false }));
 const taken = (): [number, number] => {
+  keys.gather(1e12);
   const at: [number, number] = [keys.dx, keys.dy];
   keys.dx = keys.dy = 0;
   return at;
