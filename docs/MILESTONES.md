@@ -8,7 +8,7 @@ Mọi tính năng, sửa lỗi và điều chỉnh đều thuộc một mileston
 2. **`main` chỉ nhận việc có trong phạm vi.** PR nào cũng ghi số mục của nó. Ý mới hay lỗi nhỏ mới thấy thì vào danh sách của milestone sau. Chỉ hai thứ được chen vào: lỗi chặn (kẹt không chơi tiếp được, mất phố, sập trang, sập máy chủ) và góp ý của người chơi thử về đúng phần đang làm. Chen vào thì phải ghi thêm vào bảng.
 3. **Xong hết thì đóng băng.** Từ lúc đó `main` chỉ nhận bản sửa lỗi cho tới khi cắt.
 4. **Thử trên đúng commit sẽ phát hành**, đủ mọi tiêu chí. Trượt tiêu chí nào thì sửa rồi thử lại tiêu chí đó và mọi thứ nó đụng tới.
-5. **Cắt bản.** Gắn thẻ `vX.Y.0`, viết phần có gì mới và lỗi đã biết, rồi mới đưa lên trang chơi (cổng 5189). Trang chơi chỉ chạy bản đã phát hành.
+5. **Cắt bản.** Bỏ đuôi `-dev` của số trong `package.json` (trang hiện đúng số đó; còn đuôi thì hiện "Bản thử"), gắn thẻ `vX.Y.0`, viết phần có gì mới và lỗi đã biết, rồi mới đưa lên trang chơi (cổng 5189). Trang chơi chỉ chạy bản đã phát hành.
 6. **Bản vá** `vX.Y.1`, `vX.Y.2` chỉ sửa lỗi của bản đã phát hành, tách ra từ thẻ của nó, không kèm tính năng.
 
 Số giữa tăng theo milestone, số cuối tăng theo bản vá. Bản 1.0.0 là khi cả 13 đơn chính chơi trọn được chỉ nhờ chỉ dẫn trong game.
@@ -34,6 +34,8 @@ Số giữa tăng theo milestone, số cuối tăng theo bản vá. Bản 1.0.0 
 | 9 | Sửa lỗi | Điện thoại nhỏ: nút trong Cài đặt bị cắt mép, ô nhanh cuối nằm dưới nút Lăn | Không nút nào bị cắt hay che nhau từ 568 tới 1512 điểm bề ngang | Đang làm |
 | 10 | Điều chỉnh | Kéo một lần được sàn 4 × 6 m, đủ một cây cầu cho xe thồ | Kéo chéo từ mép kênh này sang mép kia ra đủ sàn trong một lần | Xem chéo |
 | 11 | Điều chỉnh | Máy chủ trong nhà giữ máy thức khi còn người chơi | Có người trong phố thì máy không ngủ, phố trống thì ngủ lại như thường | Chưa |
+| 12 | Điều chỉnh | Góp ý khi chơi: điều khiển và camera không làm say, khung nhìn không tự nhấp nhô, tự xoay nhanh hay rung | Nhảy tại chỗ khung nhìn nhích dưới 5 cm; tốc độ hiện trên hình khi đi đều lệch dưới 1 %; khung nhìn tự xoay không quá 1,5 rad/s | Xem chéo |
+| 13 | Điều chỉnh | Góp ý khi chơi: hình mượt hơn ở mức Cao | Giữa chợ, máy M1 Pro, một khung hình tốn card dưới 12 ms ở cỡ hình tự chọn (trước đó 15 ms), hình trông như cũ | Đang làm |
 
 **Tiêu chí đạt**
 

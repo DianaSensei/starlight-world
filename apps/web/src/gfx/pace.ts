@@ -31,6 +31,8 @@ export class Pace {
   took = 0;
   /** From one refresh of the screen to the next, ms. */
   beat = 1000 / 60;
+  /** The time of this picture by the clock of the screen, ms. */
+  now = 0;
   private gaps: number[] = [];
   private at = 0;
   private drawn = -1e9;
@@ -62,7 +64,7 @@ export class Pace {
     const since = t - this.drawn;
     if (since < (this.every - 0.5) * this.beat) return false;
     this.step = since;
-    this.drawn = t;
+    this.drawn = this.now = t;
     // After a pause, such as another tab, there is nothing to learn.
     if (since < 250) this.judge(since);
     return true;
