@@ -1,16 +1,12 @@
 import '@babylonjs/core/Engines/Extensions/engine.rawTexture';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
-import '@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
-import { ColorCurves } from '@babylonjs/core/Materials/colorCurves';
-import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
-import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import { Scene } from '@babylonjs/core/scene';
@@ -19,6 +15,7 @@ import { Air, LampField, type LampSpot } from './air';
 import { bakeSurfaces, type Surfaces } from './bake';
 import { Crease } from './crease';
 import { DRY } from './dry';
+import { Finish } from './finish';
 import { Fire } from './fire';
 import { Halos } from './halo';
 import { landMaterial, type LandMaterial } from './ground';
@@ -26,6 +23,7 @@ import { kitMaterial, type KitMaterial } from './material';
 import { Pace } from './pace';
 import { Sky } from './sky';
 import { Prints } from './prints';
+import { lightShade } from './shade';
 import { Sight } from './sight';
 import { Smoke } from './smoke';
 
@@ -77,7 +75,7 @@ export class Stage {
   private readonly halos: Halos;
   readonly sight = new Sight();
   private readonly lampField: LampField;
-  private readonly pipe: DefaultRenderingPipeline;
+  private readonly finish: Finish;
   private readonly crease?: Crease;
   /** When a picture is drawn, and how many pixels it has. */
   readonly pace: Pace;
@@ -92,6 +90,7 @@ export class Stage {
       const next = (t: number): void => void (this.pace.due(t) ? draw(t) : requestAnimationFrame(next));
       return requestAnimationFrame(next);
     } };
+    lightShade();
     const s = (this.scene = new Scene(this.engine));
     // The game reads the mouse itself. The scene would cancel every press, and without a locked pointer no click would come through.
     s.detachControl();
@@ -152,33 +151,8 @@ export class Stage {
       const k = rank(a);
       return k - rank(b) || (k === LAND ? far(a) - far(b) : 0);
     });
-    // Before all else, on the picture as bright as it was painted: afterwards nothing shows any more how much of it is water.
     if (q.ssao && this.engine.getCaps().textureHalfFloatRender) this.crease = new Crease(this.camera, q.msaa);
-    const p = (this.pipe = new DefaultRenderingPipeline('final', true, s, [this.camera]));
-    p.samples = this.crease ? 1 : q.msaa;
-    p.fxaaEnabled = q.msaa === 1;
-    p.sharpenEnabled = true;
-    p.sharpen.edgeAmount = 0.22;
-    p.sharpen.colorAmount = 1;
-    p.bloomEnabled = true;
-    p.bloomThreshold = 0.82;
-    p.bloomWeight = 0.42;
-    p.bloomKernel = 56;
-    p.bloomScale = 0.5;
-    p.imageProcessingEnabled = true;
-    const ip = p.imageProcessing.imageProcessingConfiguration;
-    ip.toneMappingEnabled = true;
-    ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
-    ip.exposure = 1.15;
-    ip.contrast = 1.12;
-    ip.colorCurves = new ColorCurves();
-    ip.colorCurves.globalSaturation = 22;
-    ip.colorCurvesEnabled = true;
-    ip.vignetteEnabled = true;
-    ip.vignetteWeight = 1.4;
-    ip.vignetteStretch = 0.6;
-    ip.vignetteColor = new Color4(0.05, 0.02, 0.12, 0);
-    ip.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
+    this.finish = new Finish(this.camera, q.msaa, this.crease);
     window.addEventListener('resize', () => this.engine.resize());
   }
 
@@ -186,8 +160,7 @@ export class Stage {
   look(): void {
     this.air.wet = this.camera.position.y < 0;
     // Colours fade a little in the dark, except the lanterns, which are far above grey.
-    const c = this.pipe.imageProcessing.imageProcessingConfiguration.colorCurves!;
-    c.globalSaturation = 20 - 14 * this.sky.state.night;
+    this.finish.colour = 1.2 - 0.14 * this.sky.state.night;
     this.sight.update(this.camera, this.engine.getAspectRatio(this.camera), this.sky.light.direction);
   }
 
@@ -217,6 +190,6 @@ export class Stage {
   }
 
   tint(warm: number): void {
-    this.pipe.imageProcessing.imageProcessingConfiguration.exposure = 1.15 + warm;
+    this.finish.exposure = 1.15 + warm;
   }
 }
