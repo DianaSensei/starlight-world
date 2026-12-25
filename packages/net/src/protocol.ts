@@ -47,7 +47,8 @@ export interface ConMsg {
 }
 export type ServerMsg =
   | { t: 'welcome'; you: number; protocol: number; online: boolean }
-  | { t: 'who'; players: { id: number; name: string; color: number; hat: string; folk: number }[] }
+  /** `away`: the line of that player broke, and the town waits for them. */
+  | { t: 'who'; players: { id: number; name: string; color: number; hat: string; folk: number; away: boolean }[] }
   | { t: 'items'; items: { id: number; kind: string; order: number; load?: Cargo['load'] }[] }
   | ConMsg
   | { t: 'gone'; ids: number[] }
@@ -75,7 +76,7 @@ export type ServerMsg =
   | { t: 'run'; run: Run | null };
 
 export type ClientMsg =
-  | { t: 'hello'; protocol: number; name: string; color: number; /** Secret of this browser: proves on the next visit that it is the same bean. */ key: string }
+  | { t: 'hello'; protocol: number; name: string; color: number; /** Secret of this browser: proves on the next visit that it is the same bean. */ key: string; /** Which page of it: after its line broke, the same page gets its bean back. */ tab?: string }
   | { t: 'input'; input: PlayerInput }
   | { t: 'cmd'; cmd: Command }
   | { t: 'watch'; con: number }
@@ -91,7 +92,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
   if (!isRecord(raw)) return null;
   switch (raw.t) {
     case 'hello':
-      return { t: 'hello', protocol: num(raw.protocol, 0, 1e6), name: cleanText(raw.name, 16) || 'Đậu', color: Math.floor(num(raw.color, 0, 15)), key: typeof raw.key === 'string' && /^[a-z0-9]{16,64}$/.test(raw.key) ? raw.key : '' };
+      return { t: 'hello', protocol: num(raw.protocol, 0, 1e6), name: cleanText(raw.name, 16) || 'Đậu', color: Math.floor(num(raw.color, 0, 15)), key: typeof raw.key === 'string' && /^[a-z0-9]{16,64}$/.test(raw.key) ? raw.key : '', tab: typeof raw.tab === 'string' && /^[a-z0-9]{8,64}$/.test(raw.tab) ? raw.tab : '' };
     case 'input': {
       if (!isRecord(raw.input)) return null;
       const i = raw.input;

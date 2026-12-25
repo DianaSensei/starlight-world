@@ -95,6 +95,7 @@ export class Hud {
   private tipH = 0;
   private readonly bar = el('div.bar');
   private readonly toasts = el('div.toasts');
+  private readonly mends = el('div.toast.bad', { hidden: true }, 'Mất mạng. Đang nối lại với phố…');
   private readonly banners = el('div');
   /** Banners that came while another was up, and how long that one has been there, s. */
   private readonly big: HTMLElement[] = [];
@@ -129,7 +130,7 @@ export class Hud {
     const status = el('div.status',
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.mends, this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -444,6 +445,10 @@ export class Hud {
   /** "+14 Xu" rises from a counter. */
   paid(p: Vec, xu: number): void {
     this.pays.push({ p, xu, t: 0 });
+  }
+  /** The line to a shared town is gone and being mended. */
+  lost(on: boolean): void {
+    this.mends.hidden = !on;
   }
   note(n: Pick<Note, 'kind' | 'text' | 'more'>): void {
     if (n.kind === 'story' || n.kind === 'level') return void this.big.push(el('div.banner', el('strong', n.text), n.more && el('p', n.more)));

@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { DIRS, isJoint, rotate, v3, ZONES, type End, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { DIRS, isJoint, partDef, rotate, v3, ZONES, type End, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { endPoint, viaPoint } from '../view/ropes';
 import { pick } from './pick';
@@ -124,4 +124,9 @@ function readHelm(c: ConView, seat: number): Helm {
     // In the air there is nothing to stand on.
     more: [['E', 'Rời ghế'], ...(c.anchored || has(...LIFTS) ? [] : [['F', 'Dừng hẳn'] as [string, string]])],
   };
+}
+/** How hard the engines of a machine work, 0..1: that is heard. */
+export function strain(con: ConView): number {
+  const big = con.parts.filter((p) => (partDef(p.kind).use ?? 0) > 200 && p.kind !== 'winch');
+  return big.length ? (big.reduce((s, p) => s + Math.abs(con.effort.get(p.id) ?? 0), 0) / big.length) * con.served : 0;
 }

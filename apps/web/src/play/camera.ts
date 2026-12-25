@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Feet, Height, Spring } from './calm';
 import { along, beside, groundOf, lane } from './lane';
 import { pick } from './pick';
@@ -177,6 +177,16 @@ export class Eye {
     else this.zoom = Math.min(held ? Math.max(USUAL, this.zoom) : FURTHEST, this.zoom * STEP ** (d * this.pace));
   }
 
+  /** What happens nearby is felt, and seen in the picture. */
+  feel(events: readonly WorldEvent[], you: number): void {
+    const { pos } = this;
+    for (const e of events) {
+      if (e.t === 'land' && e.who === you) this.land(12);
+      else if (e.t === 'deliver' && e.xu && Math.hypot(e.at.x - pos.x, e.at.z - pos.z) < 30) this.nod = 1;
+      else if (e.t === 'star' && e.landed) this.shake = Math.max(this.shake, clamp(1.1 - Math.hypot(e.at.x - pos.x, e.at.z - pos.z) / 90, 0, 0.9));
+      else if (e.t === 'boom') this.shake = Math.max(this.shake, clamp(1.4 - dist(e.at, pos) / 22, 0, 1));
+    }
+  }
   /** Knees give a little when the feet hit the ground. */
   land(speed: number): void {
     this.dipV -= Math.min(2.6, speed * 0.16) * this.stir;

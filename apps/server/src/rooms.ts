@@ -1,8 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { faultLog, Host, MAX_PLAYERS, type Peer, type ServerMsg } from '@starlight/net';
-import type { SaveData } from '@starlight/sim';
+import { faultLog, Host, MAX_PLAYERS, type Peer, type ServerMsg, type TownSave } from '@starlight/net';
 
 /** World steps between two snapshots: 20 a second. */
 const EVERY = 3;
@@ -39,7 +38,7 @@ export class Rooms {
   private file(code: string): string {
     return path.join(this.dir, `${code}.json`);
   }
-  private read(code: string): SaveData | undefined {
+  private read(code: string): TownSave | undefined {
     let text: string;
     try {
       text = readFileSync(this.file(code), 'utf8');
@@ -47,7 +46,7 @@ export class Rooms {
       return undefined;
     }
     try {
-      return JSON.parse(text) as SaveData;
+      return JSON.parse(text) as TownSave;
     } catch {
       // Keep the damaged file for a look instead of writing over it.
       renameSync(this.file(code), `${this.file(code)}.broken-${Date.now()}`);
@@ -56,7 +55,7 @@ export class Rooms {
     }
   }
 
-  join(code: string, send: (m: ServerMsg) => void, name: string, color: number, mark: string): { room: Room; peer: Peer } | string {
+  join(code: string, send: (m: ServerMsg) => void, name: string, color: number, mark: string, tab = ''): { room: Room; peer: Peer } | string {
     let room = this.open.get(code);
     if (!room) {
       if (this.open.size >= this.max) return 'Máy chủ đang đủ phố, thử lại sau nhé.';
@@ -72,7 +71,7 @@ export class Rooms {
       room = { code, host, sinceSave: 0, empty: 0 };
       this.open.set(code, room);
     }
-    const peer = room.host.join(send, name, color, mark);
+    const peer = room.host.join(send, name, color, mark, tab);
     return typeof peer === 'string' ? peer : { room, peer };
   }
 
@@ -109,7 +108,7 @@ export class Rooms {
     // Written beside the old file first: a crash in the middle never costs the town.
     const tmp = `${this.file(room.code)}.tmp`;
     try {
-      writeFileSync(tmp, JSON.stringify(room.host.game.save()));
+      writeFileSync(tmp, JSON.stringify(room.host.save()));
       renameSync(tmp, this.file(room.code));
     } catch (e) {
       console.error(`room ${room.code}: could not save`, e);

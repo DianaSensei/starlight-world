@@ -46,3 +46,12 @@ test('after a pause of the page the shown time leaps to where it belongs and goe
   expect(least).toBeGreaterThan(0.95);
   expect(behind).toBeLessThan(0.18);
 });
+
+test('a machine in a new copy of the town is never taken for the one of the old copy', () => {
+  const con = { t: 'con', con: { id: 7, parts: [], wires: [], live: true, name: '', owner: 0 }, bodies: [] } as const;
+  const revs = [new Mirror(), new Mirror()].map((m) => {
+    m.take(structuredClone(con) as unknown as Parameters<Mirror['take']>[0]);
+    return m.cons.get(7)!.rev;
+  });
+  expect(revs[0]).not.toBe(revs[1]);
+});

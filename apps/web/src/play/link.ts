@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { faultLog, Host, PROTOCOL, type ClientMsg, type Peer, type ServerMsg } from '@starlight/net';
+import { faultLog, Host, type ClientMsg, type Peer, type ServerMsg } from '@starlight/net';
 import { DT, type SaveData } from '@starlight/sim';
-import { loadGame, myKey, saveGame } from './store';
+import { loadGame, saveGame } from './store';
 
 /** Where messages come from: a world in this page, or a server. */
 export interface Link {
@@ -68,46 +68,5 @@ export class SoloLink implements Link {
   }
   close(): void {
     this.save();
-  }
-}
-
-/** Behind the world as it is on the server, s: snapshots may come so late before anything stands still. After `STALE` without one the time waits. */
-const LAG = 0.135;
-const STALE = 0.1;
-export class NetLink implements Link {
-  readonly online = true;
-  readonly pull = 1.6;
-  /** World time of the newest snapshot, and when it came, ms. */
-  private newest = 0;
-  private came = 0;
-  private readonly ws: WebSocket;
-  constructor(url: string, take: (m: ServerMsg) => void, name: string, color: number, onClose: (why: string) => void) {
-    this.ws = new WebSocket(url);
-    let open = false;
-    this.ws.onopen = () => {
-      open = true;
-      this.send({ t: 'hello', protocol: PROTOCOL, name, color, key: myKey() });
-    };
-    this.ws.onmessage = (e) => {
-      const m = JSON.parse(e.data as string) as ServerMsg;
-      if (m.t === 'snap' && m.time > this.newest) [this.newest, this.came] = [m.time, performance.now()];
-      take(m);
-    };
-    this.ws.onclose = (e) => onClose(e.reason || (open ? 'Mất kết nối với phố.' : 'Không vào được phố chung.'));
-  }
-  /** Snapshots come 20 times a second. In between the time goes on, or everything would move in 20 small jolts. */
-  get lag(): number {
-    return LAG - Math.min(STALE, (performance.now() - this.came) / 1000);
-  }
-  send(m: ClientMsg): void {
-    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
-  }
-  advance(): void {}
-  save(): boolean {
-    return true;
-  }
-  close(): void {
-    this.ws.onclose = null;
-    this.ws.close();
   }
 }
