@@ -111,20 +111,36 @@ it('asks for a mouse without acceleration when that is wanted, and takes the usu
   expect(locks).toEqual([false]);
 });
 
+it('goes near and far with - and =: a step a press, and on and on while they are held', () => {
+  keys.lock();
+  key('keydown', 'Minus');
+  for (let i = 0; i < 12; i++) keys.hold(1 / 60);
+  expect(keys.wheel).toBe(1);
+  for (let i = 0; i < 60; i++) keys.hold(1 / 60);
+  expect(keys.wheel).toBeGreaterThan(7);
+  key('keyup', 'Minus');
+  keys.wheel = 0;
+  key('keydown', 'Equal');
+  keys.hold(1 / 60);
+  key('keyup', 'Equal');
+  keys.hold(1);
+  expect(keys.wheel).toBe(-1);
+});
+
 describe('the arrows', () => {
   const look = { yaw: 0, pitch: 0 };
   it('turn the view on foot: a tap a little, held down quickly', () => {
     keys.lock();
     key('keydown', 'ArrowRight');
-    for (let i = 0; i < 5; i++) keys.spin(1 / 60);
+    for (let i = 0; i < 5; i++) keys.hold(1 / 60);
     const tap = taken()[0];
     expect(tap).toBeGreaterThan(5);
     expect(tap).toBeLessThan(60);
-    for (let i = 0; i < 60; i++) keys.spin(1 / 60);
+    for (let i = 0; i < 60; i++) keys.hold(1 / 60);
     expect(taken()[0]).toBeGreaterThan(700);
     expect(steer(keys, true, look, 'none', false).mx).toBeCloseTo(0);
     key('keyup', 'ArrowRight');
-    keys.spin(1 / 60);
+    keys.hold(1 / 60);
     expect(taken()[0]).toBeCloseTo(0);
   });
   it('steer in a seat, and walk ahead and back as ever', () => {
@@ -132,7 +148,7 @@ describe('the arrows', () => {
     keys.drives = true;
     key('keydown', 'ArrowLeft');
     key('keydown', 'ArrowUp');
-    keys.spin(1 / 60);
+    keys.hold(1 / 60);
     expect(taken()[0]).toBeCloseTo(0);
     expect(steer(keys, true, look, 'none', false).drive).toMatchObject({ fwd: 1, turn: -1 });
   });

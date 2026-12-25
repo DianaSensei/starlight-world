@@ -7,6 +7,10 @@ const LEAP = 400;
 const SMALL = 40;
 /** The arrows turn the view as a mouse would that goes so fast, px a second: slowly at first, to aim, then round quickly. */
 const SPIN = { from: 190, to: 1250, gain: 3.4 };
+/** Keys that do what a wheel does, for hands that have none: a step a press, and held down so many a second after a moment, s. */
+const OUT = ['Minus', 'NumpadSubtract'];
+const IN = ['Equal', 'NumpadAdd'];
+const ZOOM = { after: 0.32, rate: 9 };
 
 /** Keyboard, mouse, trackpad and pointer lock, gathered into one state. */
 export class Keys {
@@ -34,6 +38,7 @@ export class Keys {
   private leap: { x: number; y: number } | null = null;
   private fresh = true;
   private rate = 0;
+  private zooms = 0;
   private ctrl = false;
   /** Runs once per key press. */
   onKey: (code: string, e: KeyboardEvent) => void = () => {};
@@ -56,8 +61,7 @@ export class Keys {
       if (!e.repeat) this.onKey(code, e);
       if (this.blocked()) return;
       this.down.add(e.code);
-      // Not every hand has a wheel.
-      if (this.locked && ['Minus', 'NumpadSubtract', 'Equal', 'NumpadAdd'].includes(e.code)) this.wheel += e.code === 'Minus' || e.code === 'NumpadSubtract' ? 1 : -1;
+      if (this.locked && !e.repeat) this.wheel += Number(OUT.includes(e.code)) - Number(IN.includes(e.code));
     });
     window.addEventListener('keyup', (e) => {
       this.ctrl = e.ctrlKey;
@@ -134,8 +138,11 @@ export class Keys {
     this.dx += x;
     this.dy += y;
   }
-  /** Turns the view for the arrows, once a frame. */
-  spin(dt: number): void {
+  /** What held keys do to the view, once a frame. */
+  hold(dt: number): void {
+    const out = Number(OUT.some((k) => this.down.has(k))) - Number(IN.some((k) => this.down.has(k)));
+    this.zooms = out ? (Math.sign(this.zooms) === out ? this.zooms : 0) + out * dt : 0;
+    if (Math.abs(this.zooms) > ZOOM.after) this.wheel += out * ZOOM.rate * dt;
     const way = this.drives ? 0 : Number(this.down.has('ArrowRight')) - Number(this.down.has('ArrowLeft'));
     if (way && Math.sign(this.rate) === way) this.rate += (way * SPIN.to - this.rate) * Math.min(1, dt * SPIN.gain);
     else this.rate = way * SPIN.from;

@@ -606,7 +606,7 @@ export class App {
     const looks = this.lens.on;
     this.ui.classList.toggle('lensed', looks);
     keys.drives = !!m.players.get(m.you)?.seated;
-    if (playing) keys.spin(dt);
+    if (playing) keys.hold(dt);
     if (keys.dx || keys.dy) {
       eye.look(keys.dx, this.settings.flip ? -keys.dy : keys.dy, this.settings.mouse);
       this.lookIdle = 0;
