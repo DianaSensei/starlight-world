@@ -141,8 +141,9 @@ for(int i=0;i<5;i++){vec3 q=eye+v*far*(float(i)+.5)*.2;b+=airBeam(q.xz-sl*q.y)*e
 return vec4(airSea(v)*(1.-.12*airSun.w)+airSun.rgb*vec3(.16,.34,.30)*b*.42*(1.-exp(-far*.16))*(1.-.85*airSun.w)*(1.-.8*airMood.x)*smoothstep(-.9,.5,v.y),f);}
 vec4 airHaze(vec3 w,vec3 eye){vec3 v=w-eye;float l=length(v);v/=max(l,1e-3);if(airTop.w>.5)return airDeep(v,eye,l);float t=v.y*airFog.y;float o=airFog.x*exp(-airFog.y*max(eye.y,0.));
 o*=abs(t*l)<1e-3?l:(1.-exp(-t*l))/t;float f=1.-exp(-max(o,0.));vec3 h=normalize(vec3(v.x,max(v.y,.012),v.z));return vec4(airSky(h)+airGlow(h),f);}
-// Only the sun itself may be brighter than where bloom sets in: any other bright patch would get a glaring edge.
-vec3 airTame(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));float k=max(0.,l-.5);return c*(l>.5?(.5+.14*(1.-exp(-k/.3)))/l:1.);}
+// Only the sun itself may be brighter than where bloom sets in: any other bright patch would get a glaring edge. Under a closed cover there is no such patch,
+// and the sky has to be as bright as the haze before it, or a snow storm shows a dark band along the horizon.
+vec3 airTame(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));float k=max(0.,l-.5);return c*(l>.5?mix((.5+.14*(1.-exp(-k/.3)))/l,min(1.,.8/l),smoothstep(.3,.9,airMood.x)):1.);}
 // The open sea far out, seen in the direction d that looks down on it. The water ends 850 m from the eye and the sky goes on with this, so whoever flies high sees no edge.
 vec3 airFar(vec3 d,vec3 eye){float up=max(-d.y,1e-4);vec4 hz=airHaze(eye+d*min(max(eye.y,.5)/up,6000.),eye);float fr=.02+.7*pow(1.-up,5.);
 vec3 light=airMid.rgb*.9+airTop.rgb*.7+vec3(.012,.016,.02)+airSun.rgb*.55*(1.-airSun.w)*(1.-.8*airMood.x);vec3 c=mix(vec3(.006,.075,.155)*light,airSky(normalize(vec3(d.x,up,d.z))),fr);
