@@ -43,6 +43,8 @@ export class Touch {
   constructor(private readonly keys: Keys) {
     const walk = el('div.walk', { onpointerdown: (e: PointerEvent) => this.grip(e) });
     const look = el('div.look', { onpointerdown: (e: PointerEvent) => {
+      // The first finger on the glass: whatever else is still remembered was lifted without a word.
+      if (e.isPrimary) this.eye = this.mate = null;
       if (this.eye && !this.down.has(this.eye.id)) this.mate = fingerOf(e);
       else this.eye = fingerOf(e);
     } });
