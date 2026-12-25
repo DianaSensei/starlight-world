@@ -2,7 +2,7 @@ import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
-import { Height, hops, Spring } from './calm';
+import { Feet, Height, Spring } from './calm';
 import { along, beside, groundOf, lane } from './lane';
 import { pick } from './pick';
 
@@ -120,6 +120,7 @@ export class Eye {
   private close = 0;
   private readonly focus: Vec = v3(0, 4, 0);
   private readonly height = new Height();
+  private readonly feet = new Feet();
   private started = false;
   private readonly lift = new Spring(0);
   private readonly side = new Spring(0);
@@ -222,7 +223,7 @@ export class Eye {
     // Sideways the lens goes with the bean at once; up and down it stays calm.
     this.focus.x = want.x;
     this.focus.z = want.z;
-    this.focus.y = this.height.step(want.y, this.dist, hops(m), carrier > 0, dt);
+    this.focus.y = this.height.step(want.y, this.dist, this.feet.now(m), carrier > 0, dt);
     this.dir = v3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = v3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const eyes = this.blind || this.zoom <= 0;

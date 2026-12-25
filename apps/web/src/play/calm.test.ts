@@ -9,10 +9,11 @@ const terrain = new Terrain();
 const STEP = 1 / 60;
 const HOME = v3(-72, terrain.ground(-72, 6, 47) + 0.55, 47);
 const me = { grounded: true };
-const alone = { cons: new Map(), items: new Map(), players: new Map([[1, me]]), you: 1, taken: () => false } as unknown as Mirror;
+const clock = { time: 0, shown: 0 };
+const alone = Object.assign(clock, { cons: new Map(), items: new Map(), players: new Map([[1, me]]), you: 1, taken: () => false }) as unknown as Mirror;
 
-/** Hops on the spot; how far the lens goes up and down, and whether the bean leaves the picture. */
-function hop(zoom: number, stir: number): { lens: number; wide: number; out: number } {
+/** Hops on the spot; how far the lens goes up and down, and whether the bean leaves the picture. News of the feet is `early` pictures ahead. */
+function hop(zoom: number, stir: number, early = 0): { lens: number; wide: number; out: number } {
   const cam = { position: { set: () => {} }, setTarget: () => {}, fov: 1 };
   const e = new Eye(cam as unknown as FreeCamera);
   Object.assign(e, { zoom, stir });
@@ -20,10 +21,17 @@ function hop(zoom: number, stir: number): { lens: number; wide: number; out: num
   const fovs: number[] = [];
   let out = 0;
   for (let i = 0; i < 400; i++) {
-    const t = Math.max(0, i - 200) * STEP;
-    const u = t % 0.9;
-    const y = Math.max(0, 7.4 * u - 0.5 * 24 * u * u);
-    me.grounded = y === 0;
+    const high = (k: number): number => {
+      const u = (Math.max(0, k - 200) * STEP) % 0.9;
+      return Math.max(0, 7.4 * u - 0.5 * 24 * u * u);
+    };
+    const u = (Math.max(0, i - 200) * STEP) % 0.9;
+    // Twenty times a second there is news, and between two pieces of it the picture goes in a straight line.
+    const from = Math.floor(i / 3) * 3;
+    const y = early ? high(from) + ((high(from + 3) - high(from)) * (i - from)) / 3 : high(i);
+    const news = early ? Math.floor((i + early) / 3) * 3 : i;
+    me.grounded = high(news) === 0;
+    Object.assign(clock, { time: news * STEP, shown: i * STEP });
     if (y === 0 && u > 0 && u < 0.7) e.land(8);
     e.update(alone, terrain, [], v3(HOME.x, HOME.y + y, HOME.z), STEP, 0, 0, 9, false);
     if (i < 200) continue;
@@ -33,12 +41,16 @@ function hop(zoom: number, stir: number): { lens: number; wide: number; out: num
     out = Math.max(out, Math.abs(Math.atan2(top, Math.hypot(HOME.x - e.pos.x, HOME.z - e.pos.z)) - e.pitch) / (cam.fov / 2));
   }
   me.grounded = true;
+  Object.assign(clock, { time: 0, shown: 0 });
   return { lens: Math.max(...ys) - Math.min(...ys), wide: Math.max(...fovs) - Math.min(...fovs), out };
 }
 
 test('a hop is the business of the bean, not of the lens', () => {
-  expect(hop(4.6, 0).lens).toBeLessThan(0.12);
+  expect(hop(4.6, 0).lens).toBeLessThan(0.05);
   expect(hop(8, 0).lens).toBeLessThan(0.05);
+  // Together with others the feet are on the ground in the news while the picture still shows them in the air.
+  expect(hop(4.6, 0, 8).lens).toBeLessThan(0.05);
+  expect(hop(8, 0, 8).lens).toBeLessThan(0.05);
   // From close behind the lens has to go along a little, or the bean would leave the picture.
   for (const zoom of [1.8, 2.6, 4.6, 8]) expect(hop(zoom, 0).out, `${zoom}`).toBeLessThan(1);
   // Through the eyes one wants to see over the wall.

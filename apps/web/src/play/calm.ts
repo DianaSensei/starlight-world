@@ -52,7 +52,7 @@ const RIDES = 0.24;
 /** The faster it goes up or down, the closer the lens stays: at so many m/s twice as close. */
 const HASTE = 5;
 /** A bean in the air may rise and fall so far in the picture before the lens goes with it, as shares of how far away the lens is, and at most, m. */
-const RISE = 0.24;
+const RISE = 0.3;
 const SINK = 0.12;
 const MOST = 1.3;
 /** Further off than that nothing is softened, m. */
@@ -67,13 +67,33 @@ export function hops(m: Mirror): 'hop' | 'glide' | null {
   if (!p || p.grounded || p.swim || p.seated || p.dive || p.rides || p.flies || p.rope || p.held) return null;
   return p.glide ? 'glide' : 'hop';
 }
+type Air = ReturnType<typeof hops>;
+
+/**
+ * The same for the moment that is shown. Together, news of the feet is here a tenth of a second before the picture of them, and between two
+ * pieces of news the bean is on its way: it is in the air from the last time it was seen on the ground until it is seen there again.
+ */
+export class Feet {
+  private readonly l: { at: number; air: Air }[] = [];
+  private seen = 0;
+  now(m: Mirror): Air {
+    const { l } = this;
+    if (m.time < this.seen) l.length = 0;
+    const air = hops(m);
+    const last = l[l.length - 1]?.air;
+    if (air !== last) l.push({ at: air && !last ? this.seen : m.time, air });
+    this.seen = m.time;
+    while (l.length > 1 && l[1].at <= m.shown) l.shift();
+    return l[0].air;
+  }
+}
 
 /** How high the lens looks from: steps, bumps and hops of the bean arrive there softly or not at all. */
 export class Height {
   private readonly spring = new Spring(0);
   private stands = NaN;
   /** `y`: where the bean is now; `far`: how far away the lens is, 0 in its eyes; `air`: it is off the ground; `rides`: something carries it. */
-  step(y: number, far: number, air: ReturnType<typeof hops>, rides: boolean, dt: number): number {
+  step(y: number, far: number, air: Air, rides: boolean, dt: number): number {
     const { spring } = this;
     if (!(Math.abs(y - spring.at) < LOST) || Number.isNaN(this.stands)) {
       this.stands = y;
