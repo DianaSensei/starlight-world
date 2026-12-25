@@ -1,4 +1,5 @@
 import type { PlayerInput } from '@starlight/sim';
+import { Hand } from './hand';
 import type { Tool } from './hands';
 import { PINCH, Scroll, type Slide } from './scroll';
 
@@ -38,6 +39,8 @@ export class Keys {
   /** How much of what it does each of them turns the view: mouse, two fingers or a thumb, arrows. */
   readonly speed = { mouse: 1, pad: 1, turn: 1 };
   readonly scroll = new Scroll();
+  /** What mouse and trackpad have done and no picture has shown yet. */
+  private readonly hand = new Hand();
   /** In a seat the arrows steer; on foot they turn the view. */
   drives = false;
   private last = 0;
@@ -78,7 +81,7 @@ export class Keys {
     });
     window.addEventListener('blur', () => this.clear());
     document.addEventListener('mousemove', (e) => {
-      if (this.locked && !this.touch) this.move(e.movementX, e.movementY);
+      if (this.locked && !this.touch) this.move(e.movementX, e.movementY, e.timeStamp);
     });
     document.addEventListener('mousedown', (e) => {
       if (!this.locked || this.touch) return;
@@ -106,8 +109,7 @@ export class Keys {
       if (!this.locked) return;
       const s = this.scroll.read(e, e.timeStamp, this.slide, this.ctrl);
       this.wheel += s.steps;
-      this.dx += s.x * this.speed.pad;
-      this.dy += s.y * this.speed.pad;
+      if (s.x || s.y) this.hand.push(e.timeStamp, s.x * this.speed.pad, s.y * this.speed.pad);
     }, { passive: false });
     // Safari tells of a pinch in its own way: how much larger than at its start.
     let wide = 1;
@@ -135,8 +137,8 @@ export class Keys {
       this.onLock(this.locked);
     });
   }
-  /** The mouse has gone so far, px. */
-  move(x: number, y: number): void {
+  /** The mouse has gone so far, px, and that was known at `t`, ms. */
+  move(x: number, y: number, t = 0): void {
     // Some browsers report one huge leap when the lock starts, others now and then.
     if (this.fresh) return void (this.fresh = false);
     const { leap, last } = this;
@@ -145,12 +147,14 @@ export class Keys {
     this.leap = null;
     if (far > LEAP && last < SMALL && !leap) return void (this.leap = { x, y });
     // After a real flick the hand goes on the same way.
-    if (leap && far > SMALL && x * leap.x + y * leap.y > 0) {
-      this.dx += leap.x * k;
-      this.dy += leap.y * k;
-    }
-    this.dx += x * k;
-    this.dy += y * k;
+    if (leap && far > SMALL && x * leap.x + y * leap.y > 0) this.hand.push(t, leap.x * k, leap.y * k);
+    this.hand.push(t, x * k, y * k);
+  }
+  /** Before a picture of the time `t`, ms: what of it the hand has done by then. */
+  gather(t: number): void {
+    const { x, y } = this.hand.take(t);
+    this.dx += x;
+    this.dy += y;
   }
   /** What held keys do to the view, once a frame. */
   hold(dt: number): void {
@@ -204,6 +208,7 @@ export class Keys {
   }
   clear(): void {
     this.down.clear();
+    this.hand.drop();
     this.left = this.right = this.ctrl = false;
   }
   held(...codes: string[]): boolean {

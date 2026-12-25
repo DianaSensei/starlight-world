@@ -1,5 +1,6 @@
 import type { Mirror } from '@starlight/net';
 import { clamp, FAIR, fairAt, fairOn, nearTug, REST, sideOf, TUG_B, v3, type Command, type Vec } from '@starlight/sim';
+import { Swing, wrap } from './calm';
 import type { Say } from './things';
 
 /** The rope reaches so far to both sides of the middle, m. */
@@ -8,7 +9,7 @@ const HALF = 5.4;
 const ACROSS = Math.atan2(-0.6, -0.8);
 const down = (): number => (innerHeight < 480 ? -0.36 : -0.2);
 /** So long after taking hold the view goes there by itself, s. */
-const TURNS = 1.6;
+const TURNS = 2.2;
 /** This close to the rope it is meant, wherever one looks, even at a friend, m. */
 const OVER = 1;
 /** More distance to have both teams in the picture, m. */
@@ -48,6 +49,8 @@ export function tugKey(m: Mirror, now: number): Command | null {
 /** Taking hold turns the view to the side of the rope, where both teams are to be seen; after that it is the player's own again. */
 class Side {
   private on = 0;
+  private readonly swing = new Swing();
+  private readonly tilt = new Swing();
   /** What the view should have in it as well. */
   frame(eye: { yaw: number; pitch: number; zoom: number }, m: Mirror, idle: number, dt: number): Vec | null {
     const i = myPlace(m);
@@ -59,9 +62,11 @@ class Side {
     if (this.on < TURNS && idle > 0.2) {
       // Through the eyes of the bean one looks along the rope instead.
       const to = eye.zoom > 0 ? ACROSS : m.pull.places[i].yaw;
-      const k = Math.min(1, dt * 4.5);
-      eye.yaw += Math.atan2(Math.sin(to - eye.yaw), Math.cos(to - eye.yaw)) * k;
-      eye.pitch += (down() - eye.pitch) * k;
+      eye.yaw += this.swing.step(wrap(to - eye.yaw), dt, 1.5, 4.5);
+      eye.pitch += this.tilt.step(down() - eye.pitch, dt, 0.8, 4.5);
+    } else {
+      this.swing.rest();
+      this.tilt.rest();
     }
     const p = fairAt(m.pull.x, TUG_B);
     return eye.zoom > 0 ? v3(p.x, FAIR.h + 0.5, p.z) : null;
