@@ -1,4 +1,4 @@
-import { PROTOCOL, type ClientMsg, type ServerMsg } from '@starlight/net';
+import { MENDS, PROTOCOL, type ClientMsg, type ServerMsg } from '@starlight/net';
 import type { Link } from './link';
 import { myKey, myTab } from './store';
 
@@ -77,14 +77,14 @@ export class NetLink implements Link {
     this.newest = 0;
   }
   /** Lets go of this line, whether the other end knows of it or not. */
-  private cut(): void {
+  private cut(code: number): void {
     clearTimeout(this.timer);
     const { ws } = this;
     ws.onopen = ws.onmessage = ws.onclose = null;
-    ws.close();
+    ws.close(code);
   }
   private ended(code: number, why: string): void {
-    this.cut();
+    this.cut(MENDS);
     const again = this.been && (code < 4000 || code === SLOW);
     if (!again || this.tries >= TRIES) {
       this.close();
@@ -123,6 +123,6 @@ export class NetLink implements Link {
   close(): void {
     window.removeEventListener('online', this.now);
     document.removeEventListener('visibilitychange', this.now);
-    this.cut();
+    this.cut(1000);
   }
 }

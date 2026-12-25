@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir, type NetworkInterfaceInfo } from 'node:os';
 import path from 'node:path';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { PROTOCOL, type ClientMsg, type ServerMsg, type Snap } from '@starlight/net';
+import { MENDS, PROTOCOL, type ClientMsg, type ServerMsg, type Snap } from '@starlight/net';
 import { idleInput } from '@starlight/sim';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -166,8 +166,14 @@ test('a page whose line broke gets its bean back, with what it holds', async () 
   await until(() => !!third.snap && again.closed !== '', 'a third line');
   expect([third.you, again.closed]).toEqual([a.you, '4007 Phố này vừa mở ở một trang khác.']);
   expect(peers.has(a.you)).toBe(true);
+  // A page that tries a new line gives the old one up, and that word may be the first to arrive.
+  third.ws.close(MENDS);
+  await until(() => !!seen(), 'waited for');
+  const fourth = page();
+  await until(() => !!fourth.snap, 'a fourth line');
+  expect([fourth.you, game.world.players.get(a.you)!.carry]).toEqual([a.you, crate.id]);
   // Whoever goes on purpose is gone at once.
-  third.ws.close();
+  fourth.ws.close(1000);
   await until(() => !peers.has(a.you), 'gone');
   for (const c of [b, other]) c.ws.close();
 });

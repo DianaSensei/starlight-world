@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { parseClientMsg, PROTOCOL, type Peer, type ServerMsg } from '@starlight/net';
+import { MENDS, parseClientMsg, PROTOCOL, type Peer, type ServerMsg } from '@starlight/net';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import type { Config } from './config';
 import { LOOPBACK, myNumber, sameMachine } from './near';
@@ -16,7 +16,7 @@ const BACKLOG = 3000;
 const HELLO_WITHIN = 8000;
 
 /** How long the bean of a player whose line ended stays as it is, s: it broke, or the page went away and may be loading again. Whoever left on purpose is gone at once. */
-const waits = (code: number): number => (code === 1006 ? 45 : code === 1001 ? 10 : 0);
+const waits = (code: number): number => (code === 1006 || code === MENDS ? 45 : code === 1001 ? 10 : 0);
 
 /** Room files keep only this trace of a browser's secret. */
 const markOf = (key: string): string => createHash('sha256').update(key).digest('hex').slice(0, 24);

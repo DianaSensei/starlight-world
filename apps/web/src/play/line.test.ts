@@ -20,7 +20,9 @@ class Wire {
   send(s: string): void {
     this.sent.push(JSON.parse(s) as ClientMsg);
   }
-  close(): void {
+  closed = 0;
+  close(code = 1005): void {
+    if (this.readyState < 2) this.closed = code;
     this.readyState = 3;
   }
   // What the other end does.
@@ -114,6 +116,8 @@ test('silence is a broken line as well, but not for a page that has just woken u
   expect(s.log).toEqual(['in']);
   frames(s.link, 1500);
   expect(s.log).toEqual(['in', 'lost']);
+  // The town is told that this is no goodbye.
+  expect(last().closed).toBe(4010);
   vi.advanceTimersByTime(500);
   // This try is heard by nobody, the one after it is.
   const mute = last();
@@ -168,6 +172,7 @@ test('some ends are for good', () => {
   last().opens();
   last().says(welcome);
   left.link.close();
+  expect(last().closed).toBe(1000);
   const n = Wire.all.length;
   vi.advanceTimersByTime(60_000);
   expect([left.log, Wire.all.length]).toEqual([['in'], n]);

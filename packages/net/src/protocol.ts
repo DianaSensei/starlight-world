@@ -75,6 +75,9 @@ export type ServerMsg =
   /** The race this player is in. */
   | { t: 'run'; run: Run | null };
 
+/** A page gives a line up that has gone silent, to try a new one. The word may arrive long after, and is no goodbye. */
+export const MENDS = 4010;
+
 export type ClientMsg =
   | { t: 'hello'; protocol: number; name: string; color: number; /** Secret of this browser: proves on the next visit that it is the same bean. */ key: string; /** Which page of it: after its line broke, the same page gets its bean back. */ tab?: string }
   | { t: 'input'; input: PlayerInput }
