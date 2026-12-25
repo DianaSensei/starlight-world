@@ -293,6 +293,7 @@ export function stepBreaks(w: World): void {
     let some = false;
     for (const h of m.partOf.keys()) if ((press.get(h) ?? 0) > 20) some = true;
     // A plank with nobody on it holds itself; a building is looked at again when its load is gone.
+    if (!some && free) over.delete(id);
     if (!some && (free || (w.stress.has(id) && !loaded.has(id)))) continue;
     if (some) loaded.add(id);
     else loaded.delete(id);

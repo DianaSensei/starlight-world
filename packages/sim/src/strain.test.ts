@@ -5,8 +5,8 @@ import { isAligned, type Construct } from './construct';
 import { drawLookout, ON_TOP, raiseLookout } from './lookout';
 import { add, dist, sub, v3, type Vec } from './math';
 import type { PartKind } from './parts';
-import { stepBreaks } from './strain';
-import { analyse, frameOf, spare, WALKER } from './structure';
+import { measure, stepBreaks } from './strain';
+import { analyse, WALKER } from './structure';
 import { drive } from './testkit';
 
 const newest = (b: Bot): Construct => [...b.g.world.constructs.values()].at(-1)!;
@@ -309,18 +309,31 @@ test('a joint gives in to what stays on it, not to jolts that come one by one', 
   row('foundation', -140, 6, -140, 9);
   row('wood', -139, 9, -136);
   const arm = newest(b);
-  const end = arm.parts.find((p) => p.x === Math.max(...arm.parts.map((q) => q.x)))!;
-  const [at] = [...w.machines.get(arm.id)!.partOf].find(([, p]) => p === end)!;
-  const most = spare(frameOf(arm.parts), [end]).kg;
-  const look = (share: number): void => {
-    w.press.set(at, share * most * 9.81);
-    stepBreaks(w);
-  };
-  for (let i = 0; i < 6; i++) for (const share of [1.5, 0.5]) look(share);
-  expect(arm.parts.length).toBe(8);
-  look(1.5);
-  look(1.5);
-  expect(arm.parts.length).toBeLessThan(8);
+  // And boards from bank to bank, let go: those have no foundation.
+  const plank = boards(b, -70, -51);
+  w.setLive(plank, true);
+  b.run(1);
+  for (const [c, press, x] of [[arm, w.press, -67.75], [plank, w.bear, -30.25]] as const) {
+    const n = c.parts.length;
+    const m = w.machines.get(c.id)!;
+    const [[at]] = [...m.partOf].sort(([, p], [, q]) => Math.abs(m.posOf(p).x - x) - Math.abs(m.posOf(q).x - x));
+    const worst = (newtons: number): number => {
+      press.set(at, newtons);
+      return Math.max(...measure(w, c.id)!.ratio.values());
+    };
+    const [a, more] = [worst(200), worst(400)];
+    // Half as much again as the joints can bear.
+    const jolt = 200 + ((1.5 - a) / (more - a)) * 200;
+    const look = (newtons: number): void => {
+      press.set(at, newtons);
+      stepBreaks(w);
+    };
+    for (let i = 0; i < 6; i++) for (const newtons of [jolt, 0]) look(newtons);
+    expect(c.parts.length).toBe(n);
+    look(jolt);
+    look(jolt);
+    expect(c.parts.length).toBeLessThan(n);
+  }
   w.dispose();
 });
 
