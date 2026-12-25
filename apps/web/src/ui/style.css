@@ -366,7 +366,11 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .card .head { display: flex; gap: 11px; align-items: center; }
 .card .head > div:nth-child(2), .card .head > div:only-of-type { flex: 1; }
 .card p { font-size: 14.5px; text-wrap: pretty; }
-.invite .foot > div { min-width: 0; }
+.invite:has(.qr) { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 15px; }
+/* Four px a square for an address of the usual length. */
+.qr { width: 148px; height: 148px; border-radius: 9px; image-rendering: pixelated; }
+.invite .foot > div { min-width: 0; display: grid; gap: 5px; }
+.invite .way { font-weight: 600; }
 .invite p { user-select: text; -webkit-user-select: text; pointer-events: auto; overflow-wrap: anywhere; }
 #ui .invite button { flex: none; }
 .folk .who { display: flex; align-items: center; gap: 9px; }

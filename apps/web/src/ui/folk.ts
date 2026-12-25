@@ -1,6 +1,7 @@
 import type { Mirror } from '@starlight/net';
 import { KEEPER, makerName, PAINTS, type Command } from '@starlight/sim';
 import { copy, el, fill } from './dom';
+import { qrPicture } from './qr';
 
 export interface FolkHost {
   m: Mirror;
@@ -15,10 +16,10 @@ export interface FolkHost {
   out(id: number): void;
 }
 
-/** How a friend gets here. */
+/** How a friend gets here. A phone needs no typing: its camera reads the way in. */
 export const inviteCard = (h: FolkHost): HTMLElement =>
-  el('div.card.invite', el('div.foot',
-    el('div', el('h3', `Rủ bạn vào phố ${h.code}`), el('p.soft', h.link || 'Bạn ấy gõ mã này ở màn hình đầu, rồi bấm Chơi chung.')),
+  el('div.card.invite', h.link && qrPicture(h.link, `Mã QR vào phố ${h.code}`), el('div.foot',
+    el('div', el('h3', `Rủ bạn vào phố ${h.code}`), el('p.soft', h.link ? 'Điện thoại cùng mạng: mở máy ảnh, soi mã này. Máy tính: gửi link.' : 'Bạn ấy gõ mã này ở màn hình đầu, rồi bấm Chơi chung.'), h.link && el('p.way', h.link)),
     h.link && el('button.go', { onclick: () => void copy(h.link).then(() => h.toast('good', 'Đã chép, gửi cho bạn ấy thôi.'), () => h.toast('bad', 'Trình duyệt không cho chép. Đọc địa chỉ này cho bạn ấy nhé.')) }, 'Chép link')));
 
 /** Who is in the shared town, and who may change whose things. */
