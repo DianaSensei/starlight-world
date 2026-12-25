@@ -48,6 +48,38 @@ describe('two fingers on a trackpad', () => {
     expect(Math.abs(play(swipe(-600, 0), { s, from: 5000 + 11 * 12 }).x)).toBe(0);
     expect(play(swipe(-600, 0), { s, from: 9000 }).x).toBeGreaterThan(700);
   });
+  // Fingers that tremble a little over the pad and leave it at full speed; from there on the system lets it run out for a second.
+  const drag = [3, 9, 17, 24, 27, 25, 28, 26, 29, 28];
+  const tail = Array.from({ length: 62 }, (_, i) => Math.round(28 * 0.93 ** (i + 1))).filter((d) => d > 0);
+  const far = (l: readonly number[]): number => l.reduce((a, b) => a + b, 0) * 1.3;
+  it('come to rest soon after they have left the pad', () => {
+    for (const momentum of [true, undefined]) {
+      const s = new Scroll();
+      const tell = (d: number, runs: boolean): Wheel => px(-d, 0, momentum === undefined ? {} : { momentum: runs });
+      expect(play(drag.map((d) => tell(d, false)), { s, gap: 16 }).x).toBeCloseTo(far(drag));
+      const from = 5000 + drag.length * 16;
+      const more = play(tail.map((d) => tell(d, true)), { s, gap: 16, from }).x;
+      expect(more).toBeGreaterThan(far(tail) * 0.1);
+      expect(more).toBeLessThan(far(tail) * (momentum ? 0.35 : 0.65));
+      const s2 = new Scroll();
+      play(drag.map((d) => tell(d, false)), { s: s2, gap: 16 });
+      play(tail.slice(0, 20).map((d) => tell(d, true)), { s: s2, gap: 16, from });
+      expect(play(tail.slice(20).map((d) => tell(d, true)), { s: s2, gap: 16, from: from + 20 * 16 }).x).toBe(0);
+      // Put down again they turn the view at once.
+      expect(play(drag.map((d) => tell(d, false)), { s: s2, gap: 16, from: from + 40 * 16 }).x).toBeGreaterThan(far(drag) * 0.95);
+    }
+  });
+  it('are followed to the last pixel as long as they are there, slow or fast', () => {
+    const slow = [1, 2, 1, 2, 2, 3, 2, 2, 1, 2, 3, 3, 2, 2, 2, 1, 1, 2, 2, 3, 2, 1, 1, 2];
+    const even = [6, 7, 7, 6, 7, 8, 7, 7, 6, 7, 6, 6, 7, 7, 8, 7, 6, 4, 2, 1];
+    for (const l of [slow, even]) expect(play(l.map((d) => px(-d, 0)), { gap: 8 }).x).toBeCloseTo(far(l));
+  });
+  it('that slide on during a click still turn the view', () => {
+    const s = new Scroll();
+    play(drag.map((d) => px(-d, 0, { momentum: false })), { s });
+    s.stop();
+    expect(play(drag.map((d) => px(-d, 0, { momentum: false })), { s, from: 5000 + drag.length * 12 }).x).toBeCloseTo(far(drag));
+  });
   it('zoom by the way they go for those who want that', () => {
     const r = play(swipe(0, 300), { how: 'zoom' });
     expect(r.steps).toBeCloseTo(5, 0);

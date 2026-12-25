@@ -10,7 +10,8 @@ export interface Slid {
 export type Slide = 'auto' | 'zoom' | 'look';
 export const SLIDES: readonly Slide[] = ['auto', 'zoom', 'look'];
 
-export type Wheel = Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaMode' | 'ctrlKey'> & { wheelDeltaY?: number; wheelDeltaX?: number };
+/** `momentum`: the fingers have left, the system lets it run out. Not every browser tells. */
+export type Wheel = Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaMode' | 'ctrlKey'> & { wheelDeltaY?: number; wheelDeltaX?: number; momentum?: boolean };
 
 /** Without an event for so long the next one starts something new, ms; what still runs out of a swipe never pauses that long. */
 const PAUSE = 250;
@@ -20,6 +21,11 @@ const QUICK = 20;
 const MANY = 3;
 /** Two fingers do not go as far as one that sweeps over the whole pad. */
 const GLIDE = 1.3;
+/** A page runs on for a second after a swipe. The view comes softly to rest within this time, ms: where the hand stopped, and not somewhere further on. */
+const RUNS = 180;
+/** Where the browser does not tell: what has only fallen for so long, ms, and is still more than this part of its height, runs out. Fingers tremble, and stop sooner. */
+const FALLS = 90;
+const SLOWLY = 0.35;
 /** A wheel moves a page at least so far at once, px; two fingers start with less. */
 const KNOCK = 50;
 /** Two fingers that make a step of a wheel, px, for those who want to zoom with them; and a pinch, in the units of the browser: 69 is twice as far apart. */
@@ -38,6 +44,12 @@ export class Scroll {
   private last = 0;
   private at = -1e9;
   private hush = false;
+  /** Largest of the last events, when it was, and the one before this, px and ms. */
+  private top = 0;
+  private topAt = 0;
+  private size = 0;
+  /** Since when the fingers have been gone, ms; 0 while they are there. */
+  private gone = 0;
 
   /** Stops what still runs out of a swipe: a click is meant for what is under the reticle now. */
   stop(): void {
@@ -62,10 +74,25 @@ export class Scroll {
       this.pad = e.deltaMode === 0 && Math.abs(d) < KNOCK && !knocks(d) && (turned === 0 || turned % 120 !== 0);
       this.known = true;
     }
-    if (this.hush && this.pad) return { steps: 0, x: 0, y: 0 };
-    if (how === 'look' || (how === 'auto' && this.pad)) return { steps: 0, x: -e.deltaX * GLIDE, y: -e.deltaY * GLIDE };
-    if (this.pad) return { steps: d / STEP, x: 0, y: 0 };
+    const k = this.pad ? this.rest(e, t, since) : 1;
+    if (how === 'look' || (how === 'auto' && this.pad)) return { steps: 0, x: -e.deltaX * GLIDE * k, y: -e.deltaY * GLIDE * k };
+    if (this.pad) return { steps: (d / STEP) * k, x: 0, y: 0 };
     // A wheel that is spun fast puts several knocks into one event.
     return { steps: Math.sign(d) * (e.deltaMode === 0 ? Math.min(4, Math.max(1, Math.round(Math.abs(d) / 100))) : 1), x: 0, y: 0 };
+  }
+  /** How much of an event of two fingers counts, 0..1: all of it as long as they are on the pad. */
+  private rest(e: Wheel, t: number, since: number): number {
+    const size = Math.hypot(e.deltaX, e.deltaY);
+    if (since > STILL || size > this.size * 1.3 + 1) this.gone = this.top = 0;
+    if (size > this.top || size > this.size) [this.top, this.topAt] = [size, t];
+    this.size = size;
+    const runs = e.momentum ?? (this.gone > 0 || (t - this.topAt > FALLS && size < this.top && size > this.top * SLOWLY));
+    if (!runs) {
+      this.gone = 0;
+      // Fingers that are surely there were not meant by the click.
+      if (e.momentum === false) this.hush = false;
+    } else if (!this.gone) this.gone = t;
+    if (this.hush) return 0;
+    return runs ? Math.max(0, 1 - (t - this.gone) / RUNS) ** 2 : 1;
   }
 }

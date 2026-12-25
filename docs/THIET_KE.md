@@ -530,7 +530,7 @@ Luật nằm ở `packages/sim/src/trade.ts`.
 
 ## Điều khiển
 
-Máy tính dùng chuột hoặc trackpad cùng bàn phím. Rê chuột hay vuốt hai ngón là nhìn quanh; lăn chuột hay chụm, xoè hai ngón là gần, xa (lúc xây là nâng, hạ); phím − và = làm việc y như con lăn; ← → xoay người khi đi bộ, bẻ lái khi lái máy. Trang tự nhận ra con lăn hay trackpad từ chính các lần cuộn (`play/scroll.ts`). Nhận nhầm thì chọn tay trong Cài đặt, cùng chỗ với độ nhạy, đảo chiều lên xuống và tắt gia tốc chuột của máy.
+Máy tính dùng chuột hoặc trackpad cùng bàn phím. Rê chuột hay vuốt hai ngón là nhìn quanh, nhấc ngón lên thì khung nhìn dừng êm ngay chỗ đó chứ không trôi tiếp như khi cuộn trang; lăn chuột hay chụm, xoè hai ngón là gần, xa (lúc xây là nâng, hạ); phím − và = làm việc y như con lăn; ← → xoay người khi đi bộ, bẻ lái khi lái máy. Trang tự nhận ra con lăn hay trackpad từ chính các lần cuộn (`play/scroll.ts`). Nhận nhầm thì chọn tay trong Cài đặt, cùng chỗ với độ nhạy, đảo chiều lên xuống và tắt gia tốc chuột của máy.
 
 Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
 
