@@ -2,8 +2,10 @@ import { el, fill, icon, show } from '../ui/dom';
 import type { Keys } from './keys';
 
 /** Keys shown in tips, and the key they stand for. */
-const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', V: 'KeyV', O: 'KeyO', 'Giữ T': 'KeyT', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
-const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Nối'], ['KeyU', 'Thừng'], ['KeyL', 'Chỉ'], ['KeyO', 'Máy ảnh'], ['Escape', 'Dừng']];
+const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', V: 'KeyV', O: 'KeyO', I: 'KeyI', 'Giữ T': 'KeyT', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
+const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Nối'], ['KeyU', 'Thừng'], ['KeyL', 'Chỉ'], ['KeyO', 'Máy ảnh'], ['KeyI', 'Câu cá'], ['Escape', 'Dừng']];
+/** The row is full, so these are pictures. */
+const PICTURES: Record<string, string> = { KeyO: 'j_snap', KeyI: 'c_bob' };
 /** A quick tap still holds the key this long, ms, so the game sees it. */
 const TAP = 90;
 /** How far the thumb moves for a full step, px. */
@@ -30,10 +32,11 @@ export class Touch {
       this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
     } });
     const pads = MENU.map(([code, name]) => this.button(name, () => this.keys.press(code)));
-    // The row is full, so this one is a picture.
-    const cam = pads[MENU.findIndex(([code]) => code === 'KeyO')];
-    cam.title = cam.textContent!;
-    cam.replaceChildren(icon('j_snap'));
+    MENU.forEach(([code, name], i) => {
+      if (!PICTURES[code]) return;
+      pads[i].title = name;
+      pads[i].replaceChildren(icon(PICTURES[code]));
+    });
     this.point = pads[MENU.findIndex(([code]) => code === 'KeyL')];
     this.root.append(look, walk, this.ring, el('div.menu-pads', ...pads), this.acts);
     // No click follows a touch here, or it would land on the panel that just opened.

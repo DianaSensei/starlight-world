@@ -224,7 +224,7 @@ export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
   };
   for (const c of m.cons.values()) if (c.id !== q.skipCon) take(hitConstruct(c, o, d, q.max));
   if (q.items || q.pets) for (const i of m.items.values()) {
-    if (i.id === q.skipItem || i.boxed || (!q.items && !isCritter(i.kind)) || m.taken(i.id)) continue;
+    if (i.id === q.skipItem || i.boxed || i.kind === 'bob' || (!q.items && !isCritter(i.kind)) || m.taken(i.id)) continue;
     const t = sphere(o, d, i.track.p, 0.34);
     if (t < Infinity) take({ t: 'item', d: t, at: addScaled(o, d, t), id: i.id });
   }

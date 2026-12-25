@@ -1,7 +1,7 @@
 import { HARBOURS, QUAY_H, rawHeight, roadX, SKY } from './terrain';
 
 export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango' | 'workbench' | 'zoetrope' | 'drum' | 'kumquat' | 'sacks'
-  | 'brazier' | 'obsidian' | 'anvil' | 'minecart' | 'icecrystal' | 'snowbean' | 'campfire' | 'sledge' | 'rack' | 'parasol' | 'net' | 'shells' | 'pool' | 'rill' | 'crane' | 'pagoda' | 'photowall' | 'step';
+  | 'brazier' | 'obsidian' | 'anvil' | 'minecart' | 'icecrystal' | 'snowbean' | 'campfire' | 'sledge' | 'rack' | 'parasol' | 'net' | 'shells' | 'pool' | 'rill' | 'crane' | 'pagoda' | 'photowall' | 'step' | 'scale';
 export interface Building {
   kind: BuildingKind;
   pad: string;
@@ -19,9 +19,9 @@ export interface Building {
 const HALF: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
   house: [2.4, 2, 2], stall: [1.5, 0.55, 0.8], board: [1, 1.1, 0.15], photowall: [3.6, 1.5, 0.16], shrine: [2, 0.25, 2], hut: [1.9, 1.6, 1.7], igloo: [1.8, 1.2, 1.8], smithy: [2.2, 1.8, 1.8], greatlamp: [1.6, 0.6, 1.6], post: [0.14, 1.8, 0.14], crates: [0.8, 0.5, 0.6], portal: [0.3, 1.6, 0.3], bench: [0.9, 0.25, 0.3],
   banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1], workbench: [1.05, 0.43, 0.4], zoetrope: [0.9, 1.5, 0.9], drum: [0.5, 0.85, 0.45], step: [0.36, 0.17, 0.25], kumquat: [0.3, 0.7, 0.3], sacks: [0.55, 0.36, 0.45],
-  brazier: [0.42, 0.52, 0.42], obsidian: [0.42, 0.7, 0.42], anvil: [0.36, 0.42, 0.3], minecart: [0.62, 0.45, 0.5], icecrystal: [0.45, 0.9, 0.45], snowbean: [0.5, 0.85, 0.5], campfire: [0.6, 0.12, 0.6], sledge: [0.95, 0.45, 0.45], rack: [1.2, 0.8, 0.3], parasol: [0.08, 1.15, 0.08], net: [1.35, 0.8, 0.08], crane: [0.16, 0.7, 0.16], pagoda: [0.95, 1.5, 0.95],
+  brazier: [0.42, 0.52, 0.42], obsidian: [0.42, 0.7, 0.42], anvil: [0.36, 0.42, 0.3], minecart: [0.62, 0.45, 0.5], icecrystal: [0.45, 0.9, 0.45], snowbean: [0.5, 0.85, 0.5], campfire: [0.6, 0.12, 0.6], sledge: [0.95, 0.45, 0.45], rack: [1.2, 0.8, 0.3], parasol: [0.08, 1.15, 0.08], net: [1.35, 0.8, 0.08], crane: [0.16, 0.7, 0.16], pagoda: [0.95, 1.5, 0.95], scale: [0.15, 1.5, 0.15],
 };
-const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro', 'zoetrope', 'kumquat', 'brazier', 'obsidian', 'icecrystal', 'snowbean', 'campfire', 'parasol', 'crane', 'pagoda']);
+const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro', 'zoetrope', 'kumquat', 'brazier', 'obsidian', 'icecrystal', 'snowbean', 'campfire', 'parasol', 'crane', 'pagoda', 'scale']);
 const list: Building[] = [];
 const put = (kind: BuildingKind, pad: string, y: number, x: number, z: number, yaw = 0, paint = 0): void => {
   list.push({ kind, pad, x, z, y, yaw, paint, half: HALF[kind], round: ROUND.has(kind) });
@@ -156,11 +156,6 @@ lay('campfire', 'frost', [[-94.2, -90.6, 0.4, 1]]);
 lay('snowbean', 'frost', [[-92.6, -74.6, 0.2, 1], [-105.4, -86.4, 1.3, 7], [-81.4, -84.2, -1.2, 6]]);
 lay('sledge', 'frost', [[-98.2, -73, 0.7]]);
 lay('icecrystal', 'frost', [[-102.4, -96.2], [-93.4, -96.6], [-109.2, -90.6], [-109.4, -76.4], [-100.4, -68.6], [-84.6, -72.2], [-77.4, -78.6], [-82.6, -93.4]]);
-// Round the frozen pond: lamps on the bank, a fire to thaw at, and two snow beans that watch who falls.
-lay('post', 'frost', [[-83.4, -106.6, 0, 6], [-101.6, -109.6, 0, 1], [-98.6, -123.6, 0, 3], [-82, -118.8, 0, 5]]);
-lay('campfire', 'frost', [[-80.2, -117.4, 1.2, 1]]);
-lay('snowbean', 'frost', [[-95.2, -125, 0.4, 4], [-80.6, -113.2, -1.7, 2]]);
-lay('icecrystal', 'frost', [[-103.6, -114.6], [-101.4, -119.8], [-102.8, -106.4]]);
 // The garden in the clouds: two springs whose water runs over the edge, cranes beside them.
 const cloud = (kind: BuildingKind, dx: number, dz: number, yaw: number, paint = 0): void => put(kind, 'sky', SKY.h, SKY.x + dx, SKY.z + dz, yaw, paint);
 for (const [x, turn] of [[-1, Math.PI], [1, 0]] as const) {
@@ -173,7 +168,22 @@ for (const [x, z, yaw] of [[-7.7, 3.2, 1.9], [-12.1, -3.1, 0.6], [-6.9, -3, 2.6]
 for (const [x, z, paint] of [[7.4, 12, 8], [-6.8, 12.4, 9], [14, 4.8, 6], [-14.2, 5.4, 8], [14.4, -4.6, 9], [-14.2, -4.8, 6]] as const) cloud('blossom', x, z, x, paint);
 /** Where the water of the island in the clouds falls into the sea, and which way it leaves the edge. */
 export const FALLS = [-1, 1].map((side) => ({ x: SKY.x + side * (SKY.r + 0.15), y: SKY.h + 0.05, z: SKY.z, side }));
+/** What the rocks were laid out around. Whatever is put up later keeps clear of them instead: if they made room, all of them would move, in towns that are long built. */
+export const SETTLED: readonly Building[] = [...list];
+// Round the frozen pond: lamps on the bank, a fire to thaw at, and two snow beans that watch who falls.
+lay('post', 'frost', [[-83.4, -106.6, 0, 6], [-101.6, -109.6, 0, 1], [-98.6, -123.6, 0, 3], [-82, -118.8, 0, 5]]);
+lay('campfire', 'frost', [[-80.2, -117.4, 1.2, 1]]);
+lay('snowbean', 'frost', [[-95.2, -125, 0.4, 4], [-80.6, -113.2, -1.7, 2]]);
+lay('icecrystal', 'frost', [[-103.6, -114.6], [-101.4, -119.8], [-102.8, -106.4]]);
+// Dial scales for fish: on both busy quays, and above the cove of the home island. Dials look at the land and at the sea.
+put('scale', 'market', QUAY_H, 48.2, 55, Math.PI / 2, 2);
+put('scale', 'village', QUAY_H, 108.3, 67.6, -Math.PI / 2, 7);
+lay('scale', 'home', [[-80, 77.5, 5.11, 6]]);
 export const BUILDINGS: readonly Building[] = list;
+/** Where the hooks of the scales hang: so far out from their post, so high above its foot. */
+const ARM = 0.8;
+export const HOOK_H = 1.9;
+export const SCALES: readonly { x: number; y: number; z: number; yaw: number }[] = list.filter((b) => b.kind === 'scale').map((b) => ({ x: b.x + Math.cos(b.yaw) * ARM, y: b.y, z: b.z - Math.sin(b.yaw) * ARM, yaw: b.yaw }));
 /** Boats that lie at their moorings. They are only looked at: whoever wants to sail builds a boat. */
 export interface Moored {
   kind: 'boat' | 'sampan' | 'thung';

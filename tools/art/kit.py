@@ -32,7 +32,7 @@ SURF = {
     'glaze': ('eef2ee', .16, 0, 0, 0), 'glazeblue': ('2c58a8', .2, 0, 0, 0), 'celadon': ('8cbf9f', .18, 0, 0, 0), 'glazebrown': ('7b4527', .24, 0, 0, 0),
     'silkred': ('cf3a3c', .89, 0, 0, 0), 'silkblue': ('2f62b5', .89, 0, 0, 0), 'silkgreen': ('3c9a72', .89, 0, 0, 0), 'silkgold': ('eeb23c', .89, 0, 0, 0), 'silkpink': ('f08bb0', .89, 0, 0, 0), 'silkviolet': ('7d56b8', .89, 0, 0, 0), 'sack': ('cdb083', .9, 0, 0, 0),
     'orange': ('ff8c26', .5, 0, 0, 0), 'mango': ('f5b335', .45, 0, 0, 0), 'banana': ('f7d548', .5, 0, 0, 0), 'pitaya': ('e23b78', .45, 0, 0, 0), 'chilli': ('d62d20', .3, 0, 0, 0), 'garlic': ('f1e6dc', .6, 0, 0, 0), 'fish': ('a9bccb', .22, .25, 0, 0), 'fishred': ('e0644e', .28, .1, 0, 0), 'broth': ('b9772f', .12, 0, 0, 0), 'turmeric': ('eba21c', .95, 0, 0, 0), 'pepper': ('4a4038', .95, 0, 0, 0), 'paprika': ('c2371f', .95, 0, 0, 0), 'cane': ('c79a55', .78, 0, 0, 0), 'purple': ('8a4a86', .5, 0, 0, 0),
-    'limewash': ('fbeed8', .8, 0, 0, .36), 'curtain': ('e9896a', .83, 0, .3, 0), 'slate': ('2d3a38', .8, 0, 0, 0), 'water': ('24505a', .06, 0, 0, 0),
+    'limewash': ('fbeed8', .8, 0, 0, .36), 'curtain': ('e9896a', .83, 0, .3, 0), 'slate': ('2d3a38', .8, 0, 0, 0), 'water': ('24505a', .06, 0, 0, 0), 'drop': ('719bab', .1, 0, 1, 0),
     'ironore': ('b0563a', .8, .25, 0, 0), 'copperore': ('3fae86', .7, .15, 0, 0), 'sulfur': ('f0d63c', .75, 0, 0, 0), 'lime': ('e6e0d0', .95, 0, 0, 0), 'sand': ('e8cf98', .95, 0, 0, 0),
     'black': ('16171d', .5, 0, 0, 0), 'eye': ('1b1a22', .25, 0, 0, 0), 'thatch': ('c9a15a', .95, 0, 0, 0), 'rope': ('dfc083', .95, 0, 0, 0), 'tile': ('8c3d3a', .7, 0, 0, 0), 'tile2': ('3f5f7a', .7, 0, 0, 0),
     # Timber, bars, poles and bricks that take their whole colour from each copy: a mask of .96 tells the shader that no wood shows through.
@@ -95,6 +95,8 @@ class Shape:
         self.tones = self.bm.faces.layers.float_vector.new('tone')
         # Faces of round things, which stay smooth however few sides are left of them.
         self.round = self.bm.faces.layers.int.new('round')
+        # What a corner is dyed on top of that, for colours that run into each other.
+        self.dyes = self.bm.verts.layers.float_vector.new('dye')
 
     def _add(self, tmp, surf, at, rot, bevel, seg=None, bent=False):
         if self.speck:
@@ -147,6 +149,15 @@ class Shape:
         to = [max(range(3), key=lambda i, a=a: abs(turn[i][a])) for a in range(3)]
         for f in self.bm.faces[f0:]:
             f[self.axis] = to[f[self.axis]]
+
+    @contextmanager
+    def dyed(self, tint):
+        """What is drawn inside gets its colours corner by corner: `tint(place)` says how much red, green and blue, 1 for as much as its surface has."""
+        n = len(self.bm.verts)
+        yield self
+        self.bm.verts.ensure_lookup_table()
+        for v in self.bm.verts[n:]:
+            v[self.dyes] = Vector(tint(v.co)) - Vector((1, 1, 1))
 
     def turn(self, at, x, y, z):
         """From here on the axes of what is added point along x, y and z, and its origin lies at `at`."""
@@ -875,6 +886,7 @@ class Shape:
         ob['shade'] = [t / max(1e-6, c) for t, c in zip(tot, cnt)]
         ob['surf'] = surf
         ob['axis'] = axis
+        dyes = [d.vector.copy() for d in me.attributes['dye'].data]
         for p in me.polygons:
             hx, _, metal, glow, paint = SURF[self.keys[surf[p.index]]]
             rough = rough_of(self.keys[surf[p.index]], axis[p.index])
@@ -882,7 +894,8 @@ class Shape:
             for li in p.loop_indices:
                 vi = me.loops[li].vertex_index
                 s = tot[vi] / cnt[vi]
-                col.data[li].color = (c[0] * s, c[1] * s, c[2] * s, 1)
+                r, g, b = (x * (1 + d) * s for x, d in zip(c, dyes[vi]))
+                col.data[li].color = (r, g, b, 1)
                 # glTF stores 1 - v, so write the complement.
                 u0.data[li].uv = (rough, 1 - metal)
                 u1.data[li].uv = (glow, 1 - paint)

@@ -92,11 +92,27 @@ Luật ở `packages/sim/src/tackle.ts`, luồn dây ở `roping.ts`, bánh xe v
 - **Cột tời** nhỏ hơn: cột sắt 7,5 m, tay cần thò ra 1 m, công tắc ở chân cột. Dựng sát mép nhà hay mép vách là kéo đồ lên được, vừa đúng đơn Chuông báo bão.
 - **Người lái cẩu nhìn thấy móc**: ống kính nghiêng về phía móc, vòng chấm sáng báo chỗ sẽ hạ xuống (đổi màu khi trúng vòng giao, thùng xe hoặc món hàng), bảng lái ghi số ký trên dây và độ cao còn lại (`pilot.ts`, `ui/gauge.ts`). Tời quá sức thì bảng lái nhắc gắn thêm ròng rọc.
 
+## Câu cá
+
+Bấm I là có cần. Luật ở `packages/sim/src/angling.ts` (quăng, cắn, giằng co), `swim.ts` (cá bơi), `fish.ts` (loài nào ở đâu, lúc nào), `catch.ts` (cân, làm cá, sổ cá), `haul.ts` (móc lên bờ); phím ở `play/rod.ts` và `play/catch.ts`, hình ở `view/angling.ts`, mô hình ở `tools/art/{fishes,tackle,catches}.py`.
+
+- **Không có thanh may rủi**: dây câu là một sợi dây thừng như mọi sợi khác, chỉ mảnh hơn. Cá kéo bằng sức đuôi thật của nó, cần cong và guồng kêu đúng theo lực đó. Quá 60 N, tức treo chừng 6 kg, trong hơn một giây là đứt. Guồng tự nhả ở 42 N, trừ lúc đang quấn: vì vậy nó lao đi thì buông tay, nó nghỉ thì quấn.
+- **Quăng**: giữ chuột lấy đà, trên mặt nước có vòng báo chỗ phao rơi. Mồi lấy trong túi (cơm, trứng, cá, mực, ớt, đốm lửa) hoặc để lưỡi trần. Quăng trúng thùng hàng, trúng bạn hay trúng máy thì lưỡi câu móc vào đó và kéo được thật.
+- **Cắn câu**: rỉa thử thì phao nhấp nháy, nuốt thì phao chìm hẳn. Giật sớm hai lần là nó bỏ đi. Giật trễ 0,6 giây vẫn tính, để chơi qua mạng chậm không thiệt.
+- **Mười một loài và một chiếc dép lẻ**: mỗi loài có chỗ ở, giờ ăn, mùa và món mồi riêng, tính ra từ đồng hồ và thời tiết của phố nên không phải gửi hay lưu gì. Đèn sáng sát mặt nước ban đêm gọi mực tới. Cá đuối điện giật tê tay và sạc luôn pin đặt cạnh nó, cá nóc phồng lên thành quả bóng gai, mực phun đen mặt người ôm nó ra khỏi vùng sáng, cá chuồn bay trên sóng, cá lồng đèn tự soi đường. Mỗi lúc có bảy đàn cá đi quanh vịnh, thả câu vào giữa đàn là cắn ngay.
+- **Con to thì cần cách, không cần may**: con cá ngừ 60 kg kéo hơn 200 N. Để nó chạy cho mệt, rủ bạn quăng dây thứ hai rơi trong vòng 4,5 m quanh nó (cá từ 6 kg trở lên), đứng trên thuyền cho nó kéo cả thuyền đi, hay buộc dây vào thứ gì chắc. Mỏi tay thì đưa cần cho bạn (G) ngay giữa lúc giằng co: bạn nhận cả cần lẫn cá, còn mình rảnh tay đi lấy sào móc.
+- **Để cần đó mà đi**: buộc dây vào linh kiện nào cũng được, cần tự đứng trên cái chạc gỗ. Cá tự mắc câu chừng một nửa số lần, buộc vào chuông thì chuông reo gọi mình về.
+- **Móc cá lên** (`view/gaff.ts`): con đã kiệt sức mà nặng quá sức dây thì bấm E. Sào móc dài 3,6 m nhấc nó thẳng lên dọc thành kênh rồi mới đưa vào qua mép, chân mình vẫn đứng yên trên bờ. Một đậu móc được 35 kg, hai đậu 70 kg; bạn đứng gần rảnh tay thì không cần ngắm trúng con cá. Lên bờ rồi thì khiêng chung thẳng ra cân.
+- **Cân cá** ở hai bến đông người và trên lối lên bờ phía nam đảo nhà: trả theo ký và theo độ tươi. Trời 28 °C thì sau 15 phút là ươn hẳn, mát hơn 10 độ thì giữ được lâu gấp đôi, nên thùng giữ nhiệt và xe đông lạnh có thêm việc. Bán nhiều một loài trong ngày thì giá xuống dần. Con nào nặng nhất thì sổ cá ghi tên người bắt.
+- **Làm cá** ở bếp hay ở bàn: nửa ký ra một miếng, dùng để nấu hoặc làm mồi cho con lớn hơn.
+- **Cá bơi trong shader** (`gfx/swim.ts`): một sóng uốn chạy từ mũi xuống đuôi, từng lát thân luôn vuông góc với đường sống lưng nên chỗ uốn không bị bẹp; nằm trên bờ thì gập người như cánh cung mà quẫy. Độ mạnh và nhịp nằm gọn trong một con số của mỗi con, nên cả đàn chỉ là một lần vẽ. Mực bóp thân để phụt đi, vây lượn sóng, râu trôi phía sau.
+- **Nước bắn** (`fx.splash`, `fx.drop`, `fx.stir` trong `view/fx.ts`): vật rơi xuống nước dựng một vành nước mỏng, mép vành đứt thành giọt, giọt rơi lại xuống mặt nước thành vòng sóng. To nhỏ theo khối lượng và tốc độ thật, dùng chung cho đậu nhảy xuống biển, chân vịt thuyền, rồng và cá quẫy.
+
 ## Sổ khám phá
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **79 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **106 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
@@ -527,6 +543,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 | Buồm | 4,3 m², chừng 120 N khi gió 5 m/s thổi thẳng vào |
 | Thuyền buồm | khoảng 3,5 m/s ngoài khơi |
 | Tời | 800 W, kéo tối đa 1.500 N |
+| Dây câu | guồng nhả ở 42 N, đứt ở 60 N |
 | Pin lithium | 500 Wh mỗi khối, xả tối đa 3.000 W |
 | Tua-bin gió | công suất theo luỹ thừa ba của tốc độ gió |
 | Quá trình chậm (nhiệt, sạc) | chạy nhanh gấp 60 lần |

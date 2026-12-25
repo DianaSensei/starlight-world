@@ -178,7 +178,7 @@ const ROLL_TOP = 23;
 /** Seconds between two kick-offs. */
 const KICK = 0.9;
 
-export const wantsRoll = (p: Player, inp: PlayerInput, glued: boolean): boolean => inp.roll && !p.swim && !p.carry && !p.lift && !p.haul && !p.rope && !glued;
+export const wantsRoll = (p: Player, inp: PlayerInput, glued: boolean): boolean => inp.roll && !p.winds && !p.swim && !p.carry && !p.lift && !p.haul && !p.rope && !glued;
 
 /** A curled bean keeps its speed: slopes drive it, the ground barely slows it, and legs only steer. */
 export function roll(w: World, p: Player, dir: Vec, drive: number, v: Vec, floor: { vel: Vec; n: Vec; slick: boolean }, dt: number): Vec {

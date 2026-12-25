@@ -4,11 +4,11 @@ import type { KiteView } from './kites';
 import { endPoint } from './ropes';
 
 /** The line of a kite, as long as somebody has it or it is tied to something. */
-export const lineRow = (m: Mirror, kite: number): RopeRow | undefined => [...m.ropes.values()].find((r) => r.line && r.a?.k === 'item' && r.a.id === kite);
+export const lineRow = (m: Mirror, kite: number): RopeRow | undefined => [...m.ropes.values()].find((r) => r.line === 'kite' && r.a?.k === 'item' && r.a.id === kite);
 /** The kite whose line somebody has in the hands, 0 for none. */
 export function kiteBy(m: Mirror, who: number): number {
   const r = m.ropes.get(m.players.get(who)?.rope ?? 0);
-  return r?.line && r.a?.k === 'item' ? r.a.id : 0;
+  return r?.line === 'kite' && r.a?.k === 'item' ? r.a.id : 0;
 }
 
 /** Paper kites as the mirror tells them: where each is, who has it or its line, and how hard that pulls. */

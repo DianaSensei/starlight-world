@@ -1,13 +1,13 @@
 import type { Mirror, PlayerView, RopeRow } from '@starlight/net';
-import { add, bagText, cargoDef, dist, dot, gripAt, has, isCritter, len, LIFT_LIMIT, LIFT_STRONG, meets, partDef, qConj, ROPE_BREAK, ROPE_COST, ROPE_MAX, ROPE_THROW, rotate, sameEnd, scale, sizeOf, sub, v3, type CargoKind, type Command, type End, type Vec } from '@starlight/sim';
+import { add, bagText, cargoDef, dist, dot, gripAt, has, isCritter, isFish, len, LIFT_LIMIT, LIFT_STRONG, meets, mouthOf, partDef, qConj, ROPE_BREAK, ROPE_COST, ROPE_MAX, ROPE_THROW, rotate, sameEnd, scale, sizeOf, sub, v3, type CargoKind, type Command, type End, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { endPoint, viaPoint, type RopeSpot, type RopeView } from '../view/ropes';
 import type { Tip } from './hands';
-import type { Hit } from './pick';
+import { pick, type Hit } from './pick';
 import { handy, markOf, seatOf } from './reach';
 
 /** What a rope can be tied to: where, and what to call it. */
-interface Post {
+export interface Post {
   to: End;
   at: Vec;
   name: string;
@@ -56,6 +56,7 @@ export function postAt(m: Mirror, hit: Hit | null): Post | string | null {
       const i = m.items.get(hit.id);
       if (!i) return null;
       const r = sizeOf(i);
+      if (isFish(i.kind)) return { to: { k: 'item', id: i.id, at: mouthOf(r) }, at: add(i.track.p, rotate(i.track.q, mouthOf(r))), name: `miệng ${small(cargoDef(i.kind as CargoKind).name)}` };
       const d = sub(hit.at, i.track.p);
       const own = rotate(qConj(i.track.q), len(d) < 0.05 ? v3(0, 1, 0) : d);
       const box = !isCritter(i.kind) && !i.r && cargoDef(i.kind as CargoKind).shape === 'box';
@@ -81,6 +82,14 @@ export function postAt(m: Mirror, hit: Hit | null): Post | string | null {
       return { to: { k: 'still', at }, at, name: 'cọc', act: 'Đóng cọc xuống đất' };
     }
   }
+}
+/** What is a step ahead of the feet, under them or behind them: good enough for a peg while the eyes are out at sea. */
+export function underfoot(m: Mirror, terrain: Terrain, me: Vec, yaw: number): Hit | null {
+  for (const s of [0.6, 0.25, 0, -0.35]) {
+    const hit = pick(m, terrain, [], v3(me.x + Math.sin(yaw) * s, me.y + 0.3, me.z + Math.cos(yaw) * s), v3(0, -1, 0), { max: 1.3, things: true });
+    if (hit && hit.at.y > 0.05) return hit;
+  }
+  return null;
 }
 /** What an end is tied to, in the middle of a sentence. */
 function endName(m: Mirror, e: End): string {
@@ -221,7 +230,7 @@ function sagging(a: Vec, b: Vec): Vec[] {
 /** The rope round the own waist, for a bean that aims at nothing: whoever tied it there, it comes off at a touch. */
 export function ropeOnMe(m: Mirror, you: PlayerView): RopeWork | null {
   const r = [...m.ropes.values()].find((x) => [x.a, x.b].some((e) => e?.k === 'bean' && e.id === you.id));
-  return r ? { tip: { title: 'Dây buộc quanh mình', lines: [], keys: [['R', 'Gỡ ra']] }, belt: { c: 'untie', id: r.id } } : null;
+  return r ? { tip: { title: r.line ? 'Lưỡi câu móc vào áo' : 'Dây buộc quanh mình', lines: [], keys: [['R', 'Gỡ ra']] }, belt: { c: 'untie', id: r.id } } : null;
 }
 
 /** A rope near the reticle, unless something else is meant more clearly. */

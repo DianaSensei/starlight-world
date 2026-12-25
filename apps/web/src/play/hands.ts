@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  freeHold, grip, dist, isKite, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isMachine, isWheel, keel, lack, layCells, len, localRot, MATS, nearestDir, partDef, priceOf, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, 
+  freeHold, grip, dist, isFish, isKite, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isMachine, isWheel, keel, lack, layCells, len, localRot, MATS, nearestDir, partDef, priceOf, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, 
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -15,11 +15,13 @@ import { BUMPS, parked, pick, taken, type Hit } from './pick';
 import { adrift, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
 import { markOf, Reach } from './reach';
-import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, type RopeWork } from './rope';
+import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, underfoot, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
 import { myCloth, potting } from './pots';
 import { lioning, myLion } from './lion';
 import { bearing, kiteWork, kiting } from './kiting';
+import { BigFish, bringing } from './catch';
+import { leftRod, rodWork } from './rod';
 import { myPlace, tugging } from './tugging';
 import { brushing, feeding } from './treat';
 import { Wiring } from './wiring';
@@ -77,6 +79,7 @@ export class Hands {
   private setLabel = 'Đặt xuống';
   readonly wiring: Wiring;
   private readonly near: Reach;
+  private readonly big = new BigFish();
   /** -1 uses each part's own colour. */
   paint = -1;
   stressOn = 0;
@@ -95,6 +98,9 @@ export class Hands {
   }
 
   setTool(t: Tool): void {
+    // Two hands cannot hold a rod as well.
+    const you = this.m.players.get(this.m.you);
+    if (t.t !== 'none' && you?.rod && !you.rope) this.send({ c: 'rod', on: false });
     this.tool = t;
     this.pull = null;
     this.wiring.reset();
@@ -181,11 +187,12 @@ export class Hands {
     if (myPlace(m) >= 0) return this.say(tugging(m, this.me, eye.dir)!);
     if (myCloth(m)) return this.say(potting(m, this.me, eye)!);
     if (myLion(m)) return this.say(lioning(m, this.me, eye)!);
-    if ((this.tip = hauling(m, you))) return void (this.cmd = { c: 'drop' });
+    const together = hauling(m, you, eye.yaw);
+    if (together) return void Object.assign(this, together);
     const line = m.ropes.get(you.rope);
     if (line || tool.t === 'rope') {
       if (!line?.b) this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, { from: eye.near, max: BUILD_REACH + 0.6, items: true, pets: true, things: true, beans: true, water: true });
-      return this.show(line?.line ? kiteWork(m, you, line, this.hit, eye) : ropeWork(m, you, line, this.hit, eye));
+      return this.show(!line?.line ? ropeWork(m, you, line, this.hit, eye) : line.line === 'kite' ? kiteWork(m, you, line, this.hit, eye) : rodWork(m, you, line, this.hit, eye, () => underfoot(m, this.terrain, this.me, eye.yaw)));
     }
     const reach = tool.t === 'none' ? USE_REACH : BUILD_REACH;
     const how = { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined };
@@ -216,13 +223,16 @@ export class Hands {
       // A lion on its table makes way for a friend under the reticle. One that is out has a friend under it, who is the one to look at.
       const beast = free && (on === 'ground' || folk) ? lioning(m, this.me, eye) : null;
       const lion = beast?.waits && meant ? null : beast;
-      const play = kite ?? (lion?.sure ? lion : null) ?? tug ?? lion ?? (free && !meant && (on === 'ground' || folk) ? potting(m, this.me, eye) : null);
+      const rod = free ? (this.big.find(m, this.me, eye, seen) ?? leftRod(m, this.me, eye, on === 'ground' || folk)) : null;
+      const play = rod ?? kite ?? (lion?.sure ? lion : null) ?? tug ?? lion ?? (free && !meant && (on === 'ground' || folk) ? potting(m, this.me, eye) : null);
       if (play) {
         this.mark = play.at;
         return this.say(play);
       }
       this.aimUse(you.carry);
-      const pond = this.tip || you.carry || you.lifting ? null : ponding(m, this.me, eye.dir);
+      // With a rod in the hands nobody bends down for a handful of water.
+      if (you.rod && (this.cmd as Command | null)?.c === 'scoop') this.tip = this.cmd = null;
+      const pond = this.tip || you.carry || you.lifting || you.rod ? null : ponding(m, this.me, eye.dir);
       if (pond) return this.say(pond);
       const tip = this.tip as Tip | null;
       const mine = tip || you.carry || you.lifting ? null : ropeOnMe(m, you);
@@ -639,6 +649,12 @@ export class Hands {
         this.mark = b.at ?? null;
         return this.say(b);
       }
+      const fish = it && !this.winding ? bringing(m, this.me, this.eye.yaw, hit, it) : null;
+      if (fish) {
+        fish.tip?.keys.push(THROW);
+        this.mark = fish.at ?? null;
+        return this.say(fish);
+      }
       const name = it?.load ? `Thùng ${MATS[it.load.mat].name.toLowerCase()}` : it ? cargoDef(it.kind as CargoKind).name : 'Hàng';
       this.tip = { title: name, lines: [], keys: [['E', 'Đặt xuống'], THROW] };
       if (hit?.t === 'part' && hit.part.kind === 'icebox') {
@@ -668,7 +684,7 @@ export class Hands {
         }
         this.setLabel = this.land.home ? 'Giao hàng' : this.land.yaw !== undefined ? 'Xếp lên xe' : 'Đặt xuống';
         this.tip.keys[0] = ['E', this.setLabel];
-        if (!isCritter(it.kind) && it.kind !== 'star' && it.kind !== 'snow') this.ghosts.push({ model: `c_${it.kind}`, p: this.land.at, q: this.land.q, ok: true, paint: it.load ? lookOf(it.load.mat)[1] : 0 });
+        if (!isCritter(it.kind) && !isFish(it.kind) && it.kind !== 'star' && it.kind !== 'snow') this.ghosts.push({ model: `c_${it.kind}`, p: this.land.at, q: this.land.q, ok: true, paint: it.load ? lookOf(it.load.mat)[1] : 0 });
       }
       return;
     }

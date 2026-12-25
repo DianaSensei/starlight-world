@@ -8,8 +8,8 @@ import { CHILL } from './weather';
 import type { World } from './world';
 
 /** What food does to a bean, each with seconds left. */
-export type FxId = 'strong' | 'gas' | 'warm' | 'cool' | 'fizz' | 'spicy' | 'sugar';
-export const FX_NAMES: Record<FxId, string> = { strong: 'Khoẻ', gas: 'Đầy hơi', warm: 'Ấm bụng', cool: 'Mát người', fizz: 'Sủi bọt', spicy: 'Cay xè', sugar: 'Phấn khích' };
+export type FxId = 'strong' | 'gas' | 'warm' | 'cool' | 'fizz' | 'spicy' | 'sugar' | 'fins';
+export const FX_NAMES: Record<FxId, string> = { strong: 'Khoẻ', gas: 'Đầy hơi', warm: 'Ấm bụng', cool: 'Mát người', fizz: 'Sủi bọt', spicy: 'Cay xè', sugar: 'Phấn khích', fins: 'Bơi như cá' };
 
 export interface FoodDef {
   drink: boolean;
@@ -20,6 +20,8 @@ export interface FoodDef {
 export const FOODS: Partial<Record<MatId, FoodDef>> = {
   riceball: { drink: false, fx: 'strong', secs: 240, text: 'Ôm được hàng tới 48 kg.' },
   friedrice: { drink: false, fx: 'strong', secs: 600, text: 'Khoẻ lâu: ôm được hàng tới 48 kg trong mười phút.' },
+  grilled: { drink: false, fx: 'strong', secs: 480, text: 'Đạm cá vào cơ bắp: ôm được hàng tới 48 kg trong tám phút.' },
+  sour: { drink: false, fx: 'fins', secs: 240, text: 'Bơi nhanh gần gấp đôi, lặn được lâu gấp đôi.' },
   stew: { drink: false, fx: 'gas', secs: 120, text: 'Bấm Space giữa không trung để nhảy tiếp, tối đa ba lần.' },
   hottea: { drink: true, fx: 'warm', secs: 300, text: 'Không sợ lạnh, chân nhanh hơn một chút.' },
   icetea: { drink: true, fx: 'cool', secs: 300, text: 'Không sợ nóng ở Đảo Lửa.' },

@@ -20,6 +20,7 @@ import blocks  # noqa: E402
 import fair  # noqa: E402
 import kites  # noqa: E402
 import cargo  # noqa: E402
+import catches  # noqa: E402
 import chips  # noqa: E402
 import lion  # noqa: E402
 import critters  # noqa: E402
@@ -28,6 +29,7 @@ import dress  # noqa: E402
 import drives  # noqa: E402
 import elder  # noqa: E402
 import finds  # noqa: E402
+import fishes  # noqa: E402
 import fittings  # noqa: E402
 import goods  # noqa: E402
 import hats  # noqa: E402
@@ -47,6 +49,7 @@ import rigging  # noqa: E402
 import rocks  # noqa: E402
 import ropes  # noqa: E402
 import shore  # noqa: E402
+import tackle  # noqa: E402
 import things  # noqa: E402
 import wall  # noqa: E402
 import wares  # noqa: E402
@@ -76,7 +79,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **rocks.ROCKS, **bells.BELLS, **fair.FAIR, **kites.KITES, **lion.LION, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **fishes.FISHES, **tackle.TACKLE, **catches.CATCHES, **aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **rocks.ROCKS, **bells.BELLS, **fair.FAIR, **kites.KITES, **lion.LION, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board', 't_shrine', 't_smithy', 't_igloo', 't_hut', 't_banyan', 't_dock')
 for i, (name, fn) in enumerate(todo.items()):
@@ -97,11 +100,12 @@ for i, (name, fn) in enumerate(todo.items()):
     tris += len(ob.data.loop_triangles)
     obs[name] = ob
 # Machines and what they carry are drawn a second time for eyes far away; the pieces inside a part are too small for anybody to miss.
-TWICE = {**aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **rigging.RIGGING, **bells.BELLS, **{n: blocks.BLOCKS[n] for n in ('float', 'pad')}}
+TWICE = {**fishes.FISHES, **{n: f for n, f in tackle.TACKLE.items() if n in ('c_fish_dep', 'c_bob', 'f_grip', 'f_reel', 'f_gaffpole')}, **catches.CATCHES, **aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **rigging.RIGGING, **bells.BELLS, **{n: blocks.BLOCKS[n] for n in ('float', 'pad')}}
 # What else stands many times in the town, or is very fine, has a light model as well.
 FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4,
        # Places and plain things of the town.
        't_shrine': .3, 't_smithy': .3, 't_igloo': .4, 't_portal': .3, 't_toro': .35, 't_dango': .4, 't_post': .4, 't_greatlamp': .25, 't_banyan': .3, 't_curb': .35, 't_sapole': .35, 't_hut': .3, 't_crane': .3, 't_boat': .25, 't_sampan': .22, 't_thung': .2, 't_dock': .25, 't_pagoda': .25, 't_banner': .3,
+       't_scale': .25, 'f_scale': .3, 'f_gaff': .5,
        't_zoetrope': .2, 't_shadows': .4, 't_campfire': .22, 't_snowbean': .22, 't_sledge': .22, 't_anvil': .35, 't_minecart': .2, 't_icecrystal': .4, 't_obsidian': .4, 't_rack': .22, 't_net': .3, 't_shells': .2, 't_parasol': .25, 't_sacks': .2, 't_pool': .25, 't_rill': .25,
        # What grows and what is dug.
        'n_stone': .25, 'n_ironore': .22, 'n_copperore': .22, 'n_sulfur': .25, 'n_limestone': .3, 'n_sand': .25, 'n_ice': .5, 'n_rice': .25, 'n_beans': .3, 'n_tea': .3, 'n_chili': .25, 'n_wood': .3, 'n_latex': .3, 'n_bamboo': .35,
@@ -218,9 +222,13 @@ if '--icons' in args or opt('--sheet'):
         sc.render.image_settings.file_format = 'WEBP'
         sc.render.image_settings.quality = 88
         for n in obs:
-            if '.' in n or n[:2] in ('b_', 'd_', 'g_', 't_', 'p_', 'n_', 'r_', 'l_', 'w_', 'q_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
+            if '.' in n or n[:2] in ('b_', 'd_', 'f_', 'g_', 't_', 'p_', 'n_', 'r_', 'l_', 'w_', 'q_', 'fx') or n in ('c_wing', 'c_foot', 'c_hoof'):
                 continue
             group, more = stand(n)
+            for o in group if n.startswith('c_fish_') else ():
+                # A fish shows its side.
+                o.matrix_world = Matrix.Rotation(-.75, 4, 'Z') @ o.matrix_world
+            bpy.context.view_layer.update()
             for o in obs.values():
                 o.hide_render = o not in group
             for o in group if n in own else ():

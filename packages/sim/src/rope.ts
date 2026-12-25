@@ -44,7 +44,7 @@ export interface Rope {
   /** When somebody last took hold of it, or it came to pull on other places, and which places those are. */
   caught?: number;
   shape?: string;
-  /** It is the line of a kite, which its first end is tied to. */
+  /** It is a thin line, and its first end is tied to a kite, or to a hook. */
   line?: Line;
   /** Where it bends over edges, by piece, and between which places and when that was looked up. `give`: so much longer all at once was that way than the one before. */
   bends?: Map<string, { at: number; a: Vec; b: Vec; by: Vec[]; give: number }>;
@@ -159,9 +159,13 @@ export function endAt(w: World, e: End): Place | undefined {
   }
   return onPart(w, e, e.at);
 }
-/** Hands in front of a standing bean, above one that hangs; round the waist of one that is tied on. */
-export function gripAt(bean: Pick<Player, 'grounded' | 'swim' | 'face'>, at: Vec, holds: boolean, up = 0): Vec {
+/** The tip of a rod, from the middle of whoever holds it, m, and how much line is always left below it. */
+export const TIP = { ahead: 1.45, up: 1 } as const;
+export const DANGLES = 1;
+/** Hands in front of a standing bean, above one that hangs; round the waist of one that is tied on. The line of a rod begins at its tip. */
+export function gripAt(bean: Pick<Player, 'grounded' | 'swim' | 'face'> & { angles?: boolean }, at: Vec, holds: boolean, up = 0): Vec {
   if (!holds) return add(at, v3(0, -0.05, 0));
+  if (bean.angles) return add(at, v3(Math.sin(bean.face) * TIP.ahead, TIP.up + up * 0.6, Math.cos(bean.face) * TIP.ahead));
   return bean.grounded || bean.swim ? add(at, v3(Math.sin(bean.face) * 0.42, 0.02 + up, Math.cos(bean.face) * 0.42)) : add(at, v3(0, 0.44, 0));
 }
 /** Pulls a rope in from firm ground. */
@@ -203,6 +207,7 @@ export function holdRope(w: World, p: Player, r: Rope, s: number): void {
   w.letGo(p);
   p.rope = r.id;
   p.line = !!r.line;
+  p.angles = !!r.line?.drag;
   p.flow = 0;
   p.flown = undefined;
   r.hands.set(p.id, clamp(s, 0, r.len));
@@ -221,9 +226,10 @@ export function arrive(w: World, p: Player): void {
 export function dropRope(w: World, p: Player, leap = false): void {
   const r = ropeOf(w, p);
   p.rope = p.up = p.flow = 0;
-  p.line = false;
+  p.line = p.angles = false;
   p.tug = undefined;
   if (!r) return;
+  if (r.line && p.input.roll) p.winds = true;
   const s = r.hands.get(p.id) ?? 0;
   r.hands.delete(p.id);
   if (r.pays === p.id) r.pays = undefined;
@@ -385,7 +391,8 @@ function tend(w: World, r: Rope, dt: number): boolean {
   const flow = (r.flow ??= { a: 0, b: 0, all: 0 });
   for (const k of ['a', 'b'] as const) {
     const e = r[k];
-    const want = e?.k === 'part' ? winds(w, e.c, e.id, r.pull) : 0;
+    const reels = e?.k === 'part' ? winds(w, e.c, e.id, r.pull) : 0;
+    const want = r.line ? Math.min(reels, windsIn(r.line, r.pull)) : reels;
     // Whatever is caught somewhere stops the drum at once.
     if (flow[k] > 0 && r.pull > WINCH_PULL) flow[k] = 0;
     flow[k] = (want > 0 && (jammed(w, r) || stuck(r, k))) || (want < 0 && slack(w, r, k)) ? 0 : ease(flow[k], want, dt);
@@ -528,7 +535,7 @@ function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number):
     const stops = hauls && (!strong || jammed(w, r));
     // Nobody pushes the line of a kite out: it runs by itself as soon as hands let it.
     const out = !r.line && (p.input.slow || (load > 0.08 && rings(w, r)));
-    const pace = r.line ? windsIn(r.line, Math.abs(back - ahead)) : HAUL_IN[0] + (HAUL_IN[1] - HAUL_IN[0]) * load;
+    const pace = r.line ? windsIn(r.line, Math.abs(back - ahead)) * (p.angles && hold ? clamp((s - hold.s) / 3, 0.35, 1) : 1) : HAUL_IN[0] + (HAUL_IN[1] - HAUL_IN[0]) * load;
     p.flow = ease(p.flow, stops ? 0 : hauls ? -pace : out ? PAY_OUT : 0, dt);
     if (p.flow > 0) {
       next = Math.min(both ? Math.max(s, r.len) : longest(r), s + p.flow * dt);
@@ -537,7 +544,7 @@ function work(w: World, r: Rope, p: Player, nodes: readonly Node[], dt: number):
     } else if (p.flow < 0 && !stops) {
       // Towards the side that pulls harder.
       const up = i > 0 && (back >= ahead || i === nodes.length - 1);
-      next = up ? Math.max(hold.s + 0.6, s + p.flow * dt) : i < nodes.length - 1 ? Math.min(nodes[i + 1].s - 0.6, s - p.flow * dt) : s;
+      next = up ? Math.max(hold.s + (p.angles ? DANGLES : 0.6), s + p.flow * dt) : i < nodes.length - 1 ? Math.min(nodes[i + 1].s - 0.6, s - p.flow * dt) : s;
     }
   }
   if (next === s) return;
@@ -561,7 +568,7 @@ function runThrough(r: Rope, n: Node, way: number, over: number, l: number, part
 }
 function letsOut(w: World, r: Rope, n: Node, by: number): void {
   n.s = Math.min(longest(r), n.s + by);
-  r.hands.set(n.bean!.id, n.s);
+  if (n.bean) r.hands.set(n.bean.id, n.s);
   if (n.s > r.len) r.len = r.goal = n.s;
   if (w.tick % 6 === 0 && by > 1e-4) w.ropesAt++;
 }
@@ -606,8 +613,9 @@ function runsOf(w: World, r: Rope, nodes: Node[], fresh: boolean, dt: number): R
     const c = inv > 0 ? 2 * DAMPING * Math.sqrt(k / inv) : 0;
     const back = (over * k) / (c + dt * k);
     // A line that is let out is longer at the end of this very step, by as much as it pulls: that keeps it from jerking.
-    const holds = r.line && hands && letting(r.line, l, hands.bean!.input);
-    const lets = holds === undefined ? undefined : { n: hands!, holds: holds * dt, more: 1 / (r.line!.eases * dt) };
+    const reel = hands ?? (r.line?.drag && r.b ? list[list.length - 1] : undefined);
+    const holds = r.line && reel && letting(r.line, l, hands?.bean!.input);
+    const lets = holds === undefined ? undefined : { n: reel!, holds: holds * dt, more: 1 / (r.line!.eases * dt) };
     out.push({ r, nodes: list, crew: i >= crew, g, inv, over, sum: 0, ask: !r.line && (fresh || hands) ? Math.min(TAKE_UP, back) : back, soft: 1 / (dt * (c + dt * k)), most: hands && !r.line ? HANDS * dt : Infinity, lets });
   }
   return out;
@@ -660,7 +668,7 @@ export function stepRopes(w: World, dt: number): void {
   const crews = new Map<Rope, number>();
   for (const run of runs) {
     const pull = run.inv > 0 ? run.sum / dt : springOf(run.r, run.nodes[run.nodes.length - 1].s - run.nodes[0].s) * run.over;
-    if (run.lets) letsOut(w, run.r, run.lets.n, clamp((pull - run.lets.holds / dt) / run.r.line!.eases, 0, LINE_OUT) * dt);
+    if (run.lets) letsOut(w, run.r, run.lets.n, clamp((pull - run.lets.holds / dt) / run.r.line!.eases, 0, run.r.line!.runs ?? LINE_OUT) * dt);
     if (run.crew) crews.set(run.r, (crews.get(run.r) ?? 0) + pull);
     peak.set(run.r, Math.max(peak.get(run.r) ?? 0, run.crew ? crews.get(run.r)! : pull));
     if (pull > TOWS) unbrake(w, run);
@@ -682,7 +690,7 @@ export function stepRopes(w: World, dt: number): void {
     r.pull += ((peak.get(r) ?? 0) - r.pull) * 0.35;
     if (r.pull < 1) r.pull = 0;
     if (r.line) r.slip = r.pull > r.line.tear ? r.slip + dt * (r.pull / r.line.tear) ** 2 : Math.max(0, r.slip - dt);
-    if (r.line ? r.slip > LINE_LASTS : r.pull > ROPE_BREAK) snap(w, r, nodes);
+    if (r.line ? r.slip > (r.line.lasts ?? LINE_LASTS) : r.pull > ROPE_BREAK) snap(w, r, nodes);
     else if (r.line) continue;
     else if (r.hands.size) grips(w, r, dt);
   }

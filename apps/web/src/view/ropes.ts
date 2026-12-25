@@ -115,6 +115,9 @@ export function endPoint(m: Mirror, e: End): Vec | undefined {
   return on && add(partPose(on.c, on.part).p, rotate(on.c.bodies.get(on.part.g)!.q, e.at));
 }
 
+/** Whether an end is held by the ground, and not by something that stands on it. */
+export const pegged = (t: Terrain, e: End | undefined, at: Vec): boolean => e?.k === 'still' && Math.abs(t.ground(at.x, at.y + 0.4, at.z) - at.y) < 0.3;
+
 /** Draws ropes as strings of beads that hang, swing and come to rest on the ground. The rules know only how long they are. */
 export class RopeView {
   /** Each rope in pieces: they meet at the pulleys it runs through. */
@@ -138,7 +141,7 @@ export class RopeView {
       // Whoever draws the kite draws its line, but not what that is tied to.
       if (r.line) {
         const [at, to] = [r.b && r.b.k !== 'item' ? endPoint(m, r.b) : undefined, r.a && endPoint(m, r.a)];
-        if (at && to && gap(at, eye) < SIGHT) this.tied(b, r.b, at, sub(to, at), 0.5);
+        if (at && to && gap(at, eye) < SIGHT && !(r.line === 'rod' && pegged(this.terrain, r.b, at))) this.tied(b, r.b, at, sub(to, at), 0.5);
         continue;
       }
       const legs = this.legs(m, r, dt);
@@ -507,7 +510,7 @@ export class RopeView {
   /** A knot round something, or a peg in the ground that leans away from the pull. `d`: the way the rope leads. */
   private tied(b: Batches, e: End | undefined, at: Vec, d: Vec, size: number): void {
     const u = unit(d);
-    if (e?.k === 'still' && Math.abs(this.terrain.ground(at.x, at.y + 0.4, at.z) - at.y) < 0.3) return b.get('l_peg').add(at, aim(v3(u.x / -3, 0.9, u.z / -3)), 1);
+    if (pegged(this.terrain, e, at)) return b.get('l_peg').add(at, aim(v3(u.x / -3, 0.9, u.z / -3)), 1);
     b.get('l_knot').add(at, aim(u), size);
   }
   private knots(b: Batches, m: Mirror, r: RopeRow, legs: readonly Strand[]): void {

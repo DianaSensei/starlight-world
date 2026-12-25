@@ -35,6 +35,7 @@ REST = {
     'thermo.column': [((0, -.1, .012), (0, 0, 0), .15)], 'thermo.mark': [((0, .06, 0), (0, 0, 0))],
     'cooler.spin': [((-.06, .035, .2), (0, 0, 0))], 'horn.cone': [((0, -.045, 0), (0, 0, 0))],
     **{n: [((side * k * .13 / 3, .2125, z + .025 * (1 - k)), (0, 0, 0)) for z in (-.125, .125) for k in range(3)] for n, side in (('belt.rib', 1), ('belt.rib2', -1))},
+    'c_fish_den.lamp': [((0, .262, .52), (0, 0, 0))],
     'clamp.jaw': [((math.cos(a) * .195, -.03, math.sin(a) * .195), (0, -a, 0)) for a in (0, PI / 2, PI, PI * 1.5)],
 }
 

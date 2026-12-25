@@ -11,7 +11,7 @@ const CALL = 2.9;
 /** Parts that E does something with. */
 const HANDY = new Set<PartKind>(['seat', 'lever', 'bell', 'memory', 'clamp', 'generator', 'icebox', 'furnace', 'stove', 'stall']);
 /** Works of the town that open something. */
-const OPENS = new Set<Building['kind']>(['board', 'bench', 'stall', 'portal', 'photowall', 'drum']);
+const OPENS = new Set<Building['kind']>(['board', 'bench', 'stall', 'portal', 'photowall', 'drum', 'scale']);
 /** What the thing in use is favoured by, so the choice does not flicker between two. */
 const KEEP = 0.22;
 
@@ -167,7 +167,7 @@ export class Reach {
     const close = (x: number, z: number, r: number): boolean => Math.abs(x - me.x) < r && Math.abs(z - me.z) < r;
     for (const i of m.items.values()) {
       const { p } = i.track;
-      if (i.boxed || i.id === skip || !close(p.x, p.z, 3) || m.taken(i.id)) continue;
+      if (i.boxed || i.id === skip || i.kind === 'bob' || !close(p.x, p.z, 3) || m.taken(i.id)) continue;
       offer({ t: 'item', d: len(sub(p, me)), at: { ...p }, id: i.id }, p, isCritter(i.kind) ? 0.3 : sizeOf(i));
     }
     for (const n of this.nodes()) {

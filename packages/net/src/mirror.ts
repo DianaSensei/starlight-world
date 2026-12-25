@@ -1,4 +1,4 @@
-import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type Climate, type Construct, type FxId, type Part, type LionsState, type PotsState, type Quat, type Run, type TownState, tugAt, type TugState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
+import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type CastState, type Climate, type Construct, type FxId, type Part, type LionsState, type PotsState, type Quat, type Run, type TownState, tugAt, type TugState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
 import type { GaugeRow, RopeRow, ServerMsg } from './protocol';
 
 interface Sample {
@@ -97,13 +97,24 @@ export interface ItemView {
   temp: number;
   broken: boolean;
   boxed: boolean;
-  /** Radius of a snowball, and whether it has a face. */
+  /** Radius of a snowball or a fish, and whether it has a face. */
   r?: number;
   face?: boolean;
   /** Notes of a bell an animal comes to, a bit for each. */
   ear: number;
   /** A kite that is in the air. */
   up?: boolean;
+  /** Of a fish: how it is. */
+  fin?: Fin;
+}
+export interface Fin {
+  alive: boolean;
+  puffed: boolean;
+  /** On the run, or with nothing left in it. */
+  runs: boolean;
+  spent: boolean;
+  /** 0..1. */
+  fresh: number;
 }
 export interface PlayerView {
   id: number;
@@ -151,6 +162,8 @@ export interface PlayerView {
   haul: number;
   /** Rope in its hands, 0 for none. */
   rope: number;
+  /** Has a fishing rod out. */
+  rod: boolean;
 }
 
 /** The player's picture of the world, built only from server messages. */
@@ -163,6 +176,8 @@ export class Mirror {
   readonly items = new Map<number, ItemView>();
   readonly players = new Map<number, PlayerView>();
   readonly ropes = new Map<number, RopeRow>();
+  /** Fishing lines, by the number of their rope. */
+  readonly casts = new Map<number, CastState>();
   readonly nodeLow = new Map<number, number>();
   /** The race this player is in. */
   run: Run | null = null;
@@ -268,6 +283,8 @@ export class Mirror {
           v.ear = (i[9] >> 3) & 255;
           v.up = (i[9] & 2048) > 0;
           v.r = i[10] ?? undefined;
+          const fin = i[9] >> 12;
+          v.fin = fin ? { alive: (fin & 1) > 0, puffed: (fin & 2) > 0, runs: (fin & 4) > 0, spent: (fin & 8) > 0, fresh: (fin >> 4) / 15 } : undefined;
         }
         for (const p of m.players) {
           const v = this.player(p[0]);
@@ -293,6 +310,7 @@ export class Mirror {
           v.flies = (p[6] & 65536) > 0;
           v.lamp = (p[6] >> 17) & 3;
           v.dust = p[6] & 524288 ? 'flour' : p[6] & 1048576 ? 'soot' : undefined;
+          v.rod = (p[6] & 2097152) > 0;
           v.carry = p[7];
           v.emote = p[8];
           v.emoteAt = p[9];
@@ -314,6 +332,10 @@ export class Mirror {
         for (const r of m.ropes) this.ropes.set(r.id, r);
         for (const p of this.players.values()) p.rope = 0;
         for (const r of this.ropes.values()) for (const [who] of r.hands) this.player(who).rope = r.id;
+        return;
+      case 'casts':
+        this.casts.clear();
+        for (const c of m.casts) this.casts.set(c.id, c);
         return;
       case 'run':
         this.run = m.run;
@@ -369,7 +391,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, lamp: 0, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0 };
+      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, lamp: 0, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0, rod: false };
       this.players.set(id, v);
     }
     return v;

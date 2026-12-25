@@ -52,6 +52,8 @@ export interface CargoDef {
   open?: boolean;
   /** Water that its solid parts push away all the same, kg: it weighs that much less under water. */
   wet?: number;
+  /** A fish comes in all sizes: how long one of a kilogram is, m. See `lengthOf`. */
+  long?: number;
   text: string;
 }
 export const CARGO = {
@@ -74,11 +76,26 @@ export const CARGO = {
   kite_den: { name: 'Diều đèn', kg: 0.6, shape: 'ball', r: 0.2, text: 'Treo đèn nhỏ, đẹp nhất lúc trời tối.' },
   kite_sao: { name: 'Diều sáo', kg: 1, shape: 'ball', r: 0.2, text: 'To, nặng, cần gió lớn hay một người bạn. Lên cao thì sáo kêu.' },
   spool: { name: 'Cuộn dây diều', kg: 0.35, shape: 'drum', r: 0.12, text: 'Đầu kia của sợi dây là con diều.' },
+  bob: { name: 'Phao câu', kg: 0.12, shape: 'ball', r: 0.07, text: 'Nhấp nhô là cá đang rỉa mồi, chìm hẳn là nó đã ngậm.' },
+  fish_nuc: { name: 'Cá nục', kg: 0.4, shape: 'ball', r: 0.083, long: 0.56, t0: 26, c: 1400, ua: 1, text: 'Đi cả đàn, gặp là câu mỏi tay.' },
+  fish_hong: { name: 'Cá hồng', kg: 2.6, shape: 'ball', r: 0.116, long: 0.42, t0: 26, c: 9000, ua: 2, text: 'Sống quanh rạn, dính câu là chúi đầu xuống.' },
+  fish_thu: { name: 'Cá thu', kg: 5, shape: 'ball', r: 0.188, long: 0.55, t0: 26, c: 17500, ua: 3, text: 'Thân như mũi tên, lao đi là dây réo.' },
+  fish_ngu: { name: 'Cá ngừ', kg: 34, shape: 'ball', r: 0.259, long: 0.4, t0: 28, c: 119000, ua: 9, text: 'Khoẻ nhất biển này. Một mình khó mà kéo nổi.' },
+  fish_mu: { name: 'Cá mú', kg: 8, shape: 'ball', r: 0.156, long: 0.39, t0: 25, c: 28000, ua: 4, text: 'Ở lì trong hốc, thích mồi là cá con.' },
+  fish_noc: { name: 'Cá nóc', kg: 0.9, shape: 'ball', r: 0.07, long: 0.36, t0: 26, c: 3100, ua: 1.2, text: 'Giận là phồng tròn như quả bóng. Có độc, đừng ăn.' },
+  fish_muc: { name: 'Mực lá', kg: 1, shape: 'ball', r: 0.096, long: 0.48, t0: 25, c: 3500, ua: 1.4, text: 'Đêm đêm bơi tới chỗ có đèn. Coi chừng nó phun mực.' },
+  fish_duoi: { name: 'Cá đuối điện', kg: 4.5, shape: 'ball', r: 0.132, long: 0.4, t0: 25, c: 15700, ua: 3, text: 'Nằm vùi dưới cát. Chạm tay không vào là giật tê người.' },
+  fish_den: { name: 'Cá lồng đèn', kg: 2.4, shape: 'ball', r: 0.107, long: 0.4, t0: 8, c: 8400, ua: 2, text: 'Tự thắp đèn trước mõm để rủ mồi tới.' },
+  fish_tuyet: { name: 'Cá tuyết', kg: 4.4, shape: 'ball', r: 0.154, long: 0.47, t0: 2, c: 15400, ua: 2.8, text: 'Chỉ ưa nước lạnh ngắt.' },
+  fish_chuon: { name: 'Cá chuồn', kg: 0.35, shape: 'ball', r: 0.08, long: 0.57, t0: 27, c: 1200, ua: 1, text: 'Xoè vây là bay là là trên ngọn sóng.' },
+  fish_dep: { name: 'Dép tổ ong', kg: 0.18, shape: 'ball', r: 0.066, long: 0.585, text: 'Mỗi lần chỉ dính một chiếc. Chiếc kia vẫn ở đâu đó ngoài biển.' },
   pig: { name: 'Heo đất', kg: 24, shape: 'ball', r: 0.26, text: 'Mũi rất thính. Cho ăn rồi dắt đi dạo, nó đào được hũ Xu.' },
 } as const satisfies Record<string, CargoDef>;
 export type CargoKind = keyof typeof CARGO;
 export type CritterKind = 'hen' | 'duck' | 'pig';
 export type KiteKind = 'kite_ca' | 'kite_den' | 'kite_sao';
+export type FishKind = Extract<CargoKind, `fish_${string}`>;
+export const isFish = (k: string): k is FishKind => k.startsWith('fish_');
 export const isKite = (k: string): k is KiteKind => k.startsWith('kite_');
 export const isCritter = (k: string): k is CritterKind => k === 'hen' || k === 'duck' || k === 'pig';
 export const cargoDef = (k: CargoKind): CargoDef => CARGO[k];
@@ -88,9 +105,15 @@ interface Sized {
   kind: string;
   r?: number;
 }
-/** Radius and weight; snowballs come in all sizes. */
+/** Radius and weight; snowballs and fish come in all sizes. */
 export const sizeOf = (i: Sized): number => i.r ?? CARGO[i.kind as CargoKind].r;
-export const weightOf = (i: Sized): number => (i.r ? SNOW_KG * 4.18879 * i.r ** 3 : CARGO[i.kind as CargoKind].kg);
+export function weightOf(i: Sized): number {
+  const { kg, long }: CargoDef = CARGO[i.kind as CargoKind];
+  return !i.r ? kg : long ? (lengthOf(i) / long) ** 3 : SNOW_KG * 4.18879 * i.r ** 3;
+}
+/** A fish is five times as long as it is thick, whatever its size, m. */
+export const lengthOf = (i: Sized): number => sizeOf(i) * 5;
+export const girthOf = (kind: FishKind, kg: number): number => (CARGO[kind].long * Math.cbrt(kg)) / 5;
 
 export interface Cargo {
   id: number;
@@ -103,9 +126,11 @@ export interface Cargo {
   soaked?: boolean;
   /** What is inside a crate for a stall. */
   load?: { mat: MatId; n: number };
-  /** Radius of a snowball, and whether it is the head of a snow bean. */
+  /** Radius of a snowball or a fish, and whether the ball is the head of a snow bean. */
   r?: number;
   face?: boolean;
+  /** How fresh a fish is: 1 just out of the water, 0 it smells. */
+  fresh?: number;
   /** Player carrying it. */
   held?: number;
   /** Who threw it, from where, and when. */

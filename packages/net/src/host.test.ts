@@ -219,3 +219,51 @@ test('the first one to come to a town sees the lions, on a day without a feast t
   expect(m.lions).toEqual({ out: [], luck: [] });
   h.game.world.dispose();
 });
+
+test('a friend sees the rod, the line, the bite and the fish, also one who comes later', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const [a, b] = [seat(h, 'An'), seat(h, 'Bình')];
+  const w = h.game.world;
+  w.wish = { season: 1, kind: 'clear' };
+  w.addStatic(v3(170, 0.3, 0), v3(3, 0.3, 2));
+  const p = w.players.get(a.id)!;
+  p.body.setTranslation(v3(170, 1.3, 1.4), true);
+  const run = (n: number, each?: () => void): void => {
+    for (let i = 0; i < n; i++) {
+      each?.();
+      h.step();
+    }
+  };
+  run(40);
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'rod', on: true } });
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'cast', k: 0.4 } });
+  run(12);
+  expect(b.m.players.get(a.id)!.rod).toBe(true);
+  expect(b.m.players.get(b.id)!.rod).toBe(false);
+  const [c] = w.casts.values();
+  expect(b.m.casts.get(c.id)).toMatchObject({ by: a.id, bob: c.bob, k: 'air' });
+  expect(b.m.ropes.get(c.id)).toMatchObject({ line: 'rod' });
+  run(180);
+  expect(b.m.casts.get(c.id)!.k).toBe('wait');
+  expect(b.m.items.get(c.bob)!.kind).toBe('bob');
+  c.left = 0;
+  const seen = new Set<string>();
+  run(1500, () => {
+    seen.add(b.m.casts.get(c.id)?.k ?? '');
+    const f = w.fish.get(c.fish);
+    if (f?.mood === 'holds' && w.time > f.since + 0.2) h.receive(a.id, { t: 'cmd', cmd: { c: 'strike', t: w.time } });
+    if (f?.mood === 'hooked') Object.assign(f, { wind: 1, runs: true, until: w.time + 1 });
+    if (!c.fish) c.left = 0;
+  });
+  for (const k of ['wait', 'bite', 'fight']) expect(seen).toContain(k);
+  const fish = b.m.items.get(c.fish)!;
+  expect(fish.fin).toMatchObject({ alive: true, runs: true, spent: false, fresh: 1 });
+  expect(fish.r).toBeCloseTo(w.items.get(c.fish)!.r!, 3);
+  const late = seat(h, 'Chi');
+  expect(late.m.casts.get(c.id)?.fish).toBe(c.fish);
+  h.receive(a.id, { t: 'cmd', cmd: { c: 'rod', on: false } });
+  run(12);
+  for (const { m } of [a, b, late]) expect([m.casts.size, m.ropes.size, m.players.get(a.id)!.rod]).toEqual([0, 0, false]);
+  w.dispose();
+});

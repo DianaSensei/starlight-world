@@ -38,9 +38,14 @@ export type Command =
   | { c: 'tie'; to: End }
   /** Takes hold of a rope, `s` metres along it; `drop` lets go. */
   | { c: 'rope'; id: number; s: number }
-  /** Takes a kite from the rack, or hangs the one in the arms there again; takes the line of a kite, by the number of that. */
+  /** Takes a kite from the rack, or hangs the one in the arms there again; takes the line of a kite, by the number of that, or one for fish that is tied to something. */
   | { c: 'kite'; kind: KiteKind }
   | { c: 'line'; id: number }
+  /** Takes the fishing rod out, or puts it away; throws the hook out with `k` of a full swing; pulls at the bite, at the world time `t` on the player's screen; puts a fish on the scale. */
+  | { c: 'rod'; on: boolean }
+  | { c: 'cast'; k: number; bait?: MatId }
+  | { c: 'strike'; t: number }
+  | { c: 'weigh' }
   /** Stops paying out the rope in hand, to drag what hangs on it. */
   | { c: 'taut' }
   /** Throws the loose end in hand to a friend. */

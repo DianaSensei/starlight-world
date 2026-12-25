@@ -138,11 +138,14 @@ export class Machine {
   private readonly wheelKg: number = 0;
   private readonly lighter: number = 1;
   seatForward: Vec = v3(0, 0, 1);
+  /** When it was put together, s. What its parts are cannot be felt before the step after that. */
+  readonly born: number;
 
   constructor(
     readonly env: MachineEnv,
     readonly con: Construct,
   ) {
+    this.born = env.time;
     const { R, world } = env;
     this.anchored = hasFoundation(con);
     this.cells = new CellMap(con.parts);

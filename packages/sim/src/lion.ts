@@ -80,7 +80,7 @@ const GLAD = { leap: 0.22, bite: 0.08, wag: 0.12, luck: 0.4 } as const;
 const ANSWERS = 0.7;
 const SOBER = 16;
 /** With both hands in the lion there is none left for these. */
-export const IN_LION: ReadonlySet<string> = new Set(['grab', 'throw', 'lift', 'haul', 'rope', 'tie', 'reel', 'use', 'mine', 'scoop', 'snow', 'place', 'row', 'stamp', 'remove', 'beat', 'tug', 'kite', 'line', 'cloth', 'rattle', 'sit']);
+export const IN_LION: ReadonlySet<string> = new Set(['grab', 'throw', 'lift', 'haul', 'rope', 'tie', 'reel', 'use', 'mine', 'scoop', 'snow', 'place', 'row', 'stamp', 'remove', 'beat', 'tug', 'kite', 'line', 'cloth', 'rattle', 'sit', 'rod', 'cast', 'weigh']);
 
 /** Luck hangs so high over the ground, m, and is worth so much, Xu; all of it on one evening is worth something more. */
 const LUCK = [[1.2, 10], [1.35, 10], [2.35, 20], [2.6, 20], [3.5, 40]] as const;

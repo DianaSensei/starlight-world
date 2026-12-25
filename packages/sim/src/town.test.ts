@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
+import { cragR, CRAGS } from './crags';
 import { RACES } from './races';
 import { Terrain } from './terrain';
-import { BUILDINGS, HULLS, MOORED } from './town';
+import { BUILDINGS, HOOK_H, HULLS, MOORED, SCALES } from './town';
 
 /** The ways vehicles take between the yards, as the story orders need them, and the races on the ground. */
 const LANES: readonly (readonly [string, readonly (readonly [number, number])[]])[] = [
@@ -57,4 +58,20 @@ test('moored boats swing without knocking together', () => {
     }),
   );
   expect(close).toEqual([]);
+});
+
+test('a fish that comes ashore has a scale close by, with room for it to hang', () => {
+  const t = new Terrain();
+  expect(SCALES).toHaveLength(3);
+  for (const s of SCALES) {
+    // The largest tuna is as long as the hook is high; it may touch the ground, but not lie on it.
+    expect(Math.abs(t.at(s.x, s.z) - s.y), `ground under ${s.x}, ${s.z}`).toBeLessThan(0.35);
+    const around = Array.from({ length: 48 }, (_, i) => (i / 48) * Math.PI * 2);
+    const wet = [1, 2, 3, 4, 5, 6].find((r) => around.some((a) => t.at(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r) < -0.8));
+    expect(wet, `water near ${s.x}, ${s.z}`).toBeDefined();
+    const near = BUILDINGS.filter((b) => b.half && b.kind !== 'scale' && Math.hypot(b.x - s.x, b.z - s.z) < Math.max(b.half[0], b.half[2]) + 1);
+    expect(near.map((b) => b.kind)).toEqual([]);
+    expect(CRAGS.filter((c) => Math.hypot(c.x - s.x, c.z - s.z) < cragR(c) + 1)).toEqual([]);
+  }
+  expect(HOOK_H).toBeGreaterThan(1.7);
 });

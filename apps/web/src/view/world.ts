@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isKite, len, lionOf, onIce, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type Quat, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isFish, isKite, len, lionOf, onIce, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type Quat, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Dry } from '../gfx/dry';
 import type { Model } from '../gfx/kit';
 import { kitMaterial } from '../gfx/material';
@@ -48,6 +48,8 @@ import { Pops, ZIP } from './pops';
 import { PrintView } from './prints';
 import { DressView } from './dress';
 import { DragonView } from './dragon';
+import { AnglingView } from './angling';
+import type { OwnRod } from './rod';
 import { ElderView } from './elder';
 import { ReefView } from './reef';
 import { WallView } from './wall';
@@ -109,6 +111,8 @@ export interface Marks {
   hideMe: boolean;
   /** Where the eye looks, for what one holds oneself. */
   yaw?: number;
+  /** The own fishing rod, while it is out. */
+  rod?: OwnRod;
 }
 
 /** Draws the whole picture from the mirror, once per frame. */
@@ -156,6 +160,7 @@ export class WorldView {
   private readonly dragon = new DragonView();
   private readonly wreck = new WreckView();
   private readonly star = new StarView();
+  private readonly angling: AnglingView;
   private readonly wall = new WallView();
   private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number; turn: number; slip: number; air: number }>();
   /** Feet of players that came down in this picture: 1 right, -1 left, 0 both after a leap. */
@@ -179,6 +184,7 @@ export class WorldView {
     this.ropes = new RopeView(terrain);
     this.march = new MarchView(terrain);
     this.kites = new KitesView(terrain);
+    this.angling = new AnglingView(terrain, this.pops);
     this.shafts = stage.tier === 'low' ? undefined : new Shafts(stage.camera);
     this.cloth = new Cloth(stage.camera, stage.tier === 'low' ? 10 : 24);
     this.ambient = new Ambient(terrain);
@@ -198,6 +204,8 @@ export class WorldView {
     const gm = kitMaterial(stage.scene, stage.air, null, 'ghost');
     gm.mat.alpha = 0.8;
     gm.mat.needDepthPrePass = true;
+    // While its own shader is being built, the one that only writes depth must not stand in for it: WebGL refuses to draw with that.
+    gm.mat.allowShaderHotSwapping = false;
     gm.set(1, 0);
     this.ghost = new Batches(stage.scene, kit, gm.mat, null, stage.sight);
     const hm = kitMaterial(stage.scene, stage.air, null, 'haze');
@@ -271,7 +279,10 @@ export class WorldView {
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);
     this.drawItems(m, dt, time, eye, marks.target ?? 0, marks.hideMe ? (m.players.get(m.you)?.carry ?? 0) : 0);
+    this.angling.sea(dyn, fx, m, eye, this.wake, time);
+    fx.stir(this.wake);
     this.ropes.draw(dyn, m, eye, dt, time);
+    this.angling.lines(dyn, fx, m, eye, marks.rod, marks.hideMe ? marks.yaw : undefined, time, dt, stage.sky.state.night, spots);
     this.drawPlayers(m, dt, time, marks);
     this.shoppers.draw(dyn, dt, time, eye, own);
     drawPlaces(dyn, this.veils, m, stage.camera.position, time, stage.sky.state.night, spots);
@@ -317,7 +328,7 @@ export class WorldView {
     this.lawn?.update(eye, time, built, this.cover.over);
     const me = m.players.get(m.you)?.track.p;
     this.pops.step(dt, dyn, fx, me ?? null);
-    fx.step(dt, dyn, stage.smoke);
+    fx.step(dt, dyn, stage.smoke, stage.sky.state);
     dyn.end();
     this.prints?.draw(dyn, m, seasons.weather, stage.camera, dt, time, this.walk, this.steps);
     this.ghost.end();
@@ -365,7 +376,7 @@ export class WorldView {
     this.steam += dt;
     const puff = this.steam > 0.22;
     if (puff) this.steam = 0;
-    const held = new Set([...m.players.values()].map((p) => p.carry));
+    const held = new Map([...m.players.values()].map((p) => [p.carry, p]));
     this.critters.keep((id) => m.items.has(id));
     for (const i of m.items.values()) {
       if (i.boxed) continue;
@@ -376,7 +387,8 @@ export class WorldView {
       const low = i.id === mine ? LOW : 0;
       p.y -= low;
       this.dyn.mine(i.id);
-      this.drawItem(i, held.has(i.id), puff, dt, time, eye, i.id === target);
+      if (isFish(i.kind)) this.angling.item(this.dyn, this.fx, m, i, held.get(i.id), eye, time, dt, this.stage.sky.state.night, this.spots, i.id === target, i.id === mine);
+      else this.drawItem(i, held.has(i.id), puff, dt, time, eye, i.id === target);
       p.y += low;
     }
     this.dyn.mine();
@@ -385,7 +397,8 @@ export class WorldView {
     if (i.kind === 'star') return this.star.draw(this.dyn, this.fx, i, held, eye, dt, time, this.spots);
     if (i.kind === 'snow') return drawBall(this.dyn, i, target ? time : -1);
     if (isCritter(i.kind)) return this.critters.draw(this.dyn, i, held, dt, time);
-    if (isKite(i.kind)) return;
+    // Whoever draws the line draws what is at the end of it.
+    if (isKite(i.kind) || i.kind === 'bob') return;
     if (i.kind === 'spool') return void this.dyn.get('t_kitespool').add(i.track.p, qMul(i.track.q, qAxis(v3(0, 0, 1), Math.PI / 2)), 1.2, 1.2, 1.2, 0, 1, 0, target ? -0.5 : 0);
     const d = cargoDef(i.kind as CargoKind);
     const p = i.track.p;
@@ -478,13 +491,14 @@ export class WorldView {
       if (shoots) this.dyn.get('b_camera').add(v3(p.track.p.x + Math.sin(face) * 0.36, p.track.p.y + 0.13, p.track.p.z + Math.cos(face) * 0.36), qYaw(face));
       const flies = p.rope ? this.flown.find((k) => k.who === p.id) : undefined;
       const spool = flies && { up: Math.atan2(flies.p.y - p.track.p.y, Math.hypot(flies.p.x - p.track.p.x, flies.p.z - p.track.p.z)), pull: flies.pull };
+      const rod = this.angling.hands(p);
       const flank = !!p.carry && this.flown.some((k) => k.held === p.id);
       const hang = this.ropes.lead.get(p.id);
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
-      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : Math.max(w.speed, 3.6 * w.slip), phase: w.slip > 0.1 && w.speed < 1 ? 1.15 + 0.4 * Math.sin(time * 2.4) : w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), spool, flank, cord: p.rope > 0 && !p.carry ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots || this.lions.under.has(p.id), holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: this.lions.under.has(p.id) ? undefined : `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined, sash: sashOf(p.color), pack: !this.lions.under.has(p.id) && !p.seated && !p.rides && !p.flies });
+      drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : Math.max(w.speed, 3.6 * w.slip), phase: w.slip > 0.1 && w.speed < 1 ? 1.15 + 0.4 * Math.sin(time * 2.4) : w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), spool, rod, flank, cradle: this.angling.fish.arms.get(p.id), cord: p.rope > 0 && !p.carry && !rod ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots || this.lions.under.has(p.id), holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: this.lions.under.has(p.id) ? undefined : `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined, sash: sashOf(p.color), pack: !this.lions.under.has(p.id) && !p.seated && !p.rides && !p.flies });
       if (p.dive || p.rides) this.bubbles(p, dt);
-      else if (p.swim && w.speed > 0.5 && Math.random() < dt * 14) this.fx.add({ p: v3(p.track.p.x, 0.04, p.track.p.z), v: v3((Math.random() - 0.5) * 1.6, 0.8, (Math.random() - 0.5) * 1.6), size: 0.05, grow: 0.08, paint: 9, g: 3, life: 0.5 });
+      else if (p.swim && w.speed > 0.5) for (let i = 0; i < 3; i++) if (Math.random() < dt * 14) this.fx.drop(v3(p.track.p.x + (Math.random() - 0.5) * 0.5, 0.02, p.track.p.z + (Math.random() - 0.5) * 0.5), v3((Math.random() - 0.5) * 1.8, 0.8 + Math.random() * 1.4, (Math.random() - 0.5) * 1.8), 0.01 + Math.random() * 0.016, 0);
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
     }
   }
@@ -513,6 +527,7 @@ export class WorldView {
   events(list: readonly WorldEvent[], m: Mirror, eye: Vec): void {
     const { fx } = this;
     for (const e of list) {
+      if (this.angling.event(e, m, fx, this.time)) continue;
       switch (e.t) {
         case 'bolt':
           this.seasons.strike(e.at, this.time);
@@ -541,11 +556,11 @@ export class WorldView {
           fx.puff(e.at, 12, 1.8, 3, 0.16, 0.8);
           break;
         case 'splash':
-          for (let i = 0; i < 18; i++) fx.add({ p: v3(e.at.x, 0.05, e.at.z), v: v3((Math.random() - 0.5) * 3.4, 2 + Math.random() * 3, (Math.random() - 0.5) * 3.4), size: 0.07, paint: 9, g: 9, life: 0.8, drag: 0.5 });
+          fx.splash(e.at, 1, 0.38);
           break;
         case 'dive':
           for (let i = 0; i < 26; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.7, Math.min(-0.15, e.at.y) - Math.random() * 0.9, e.at.z + (Math.random() - 0.5) * 0.7), 1.2);
-          for (let i = 0; i < 12; i++) fx.add({ p: v3(e.at.x, 0.05, e.at.z), v: v3((Math.random() - 0.5) * 2.6, 1.2 + Math.random() * 1.8, (Math.random() - 0.5) * 2.6), size: 0.06, paint: 9, g: 9, life: 0.6, drag: 0.5 });
+          fx.splash(e.at, 0.5, 0.3);
           break;
         case 'gasp':
           for (let i = 0; i < 34; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.5, Math.min(-0.2, e.at.y + Math.random() * 0.4), e.at.z + (Math.random() - 0.5) * 0.5), 1.6);
@@ -558,7 +573,7 @@ export class WorldView {
           break;
         case 'carp':
           this.springs.feed(e.at, this.time);
-          for (let i = 0; i < 22; i++) fx.add({ p: v3(e.at.x + (Math.random() - 0.5) * 1.2, e.at.y + 0.05, e.at.z + (Math.random() - 0.5) * 1.2), v: v3((Math.random() - 0.5) * 1.8, 1.2 + Math.random() * 1.8, (Math.random() - 0.5) * 1.8), size: 0.05, paint: 9, g: 9, life: 0.6, drag: 0.5 });
+          for (let i = 0; i < 5; i++) fx.splash(v3(e.at.x + (Math.random() - 0.5) * 1.2, 0, e.at.z + (Math.random() - 0.5) * 1.2), 0.12 + Math.random() * 0.2, undefined, e.at.y);
           break;
         case 'gem':
           fx.sparks(e.at, 70, 5, 9, 1.6, 1, 0.09);

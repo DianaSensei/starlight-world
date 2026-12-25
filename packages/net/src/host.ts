@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BREATH, calendarDay, dress, DT, earBits, enrol, Game, idleInput, KEEPER, lionsState, potsState, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
+import { BREATH, calendarDay, castsState, dress, DT, earBits, enrol, finBits, Game, idleInput, isFish, KEEPER, lionsState, potsState, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type RopeRow, type ServerMsg, type Snap } from './protocol';
 
 /** How a lantern burns: 1 out, 2 about to go out, 3 well; 0 without one. */
@@ -26,7 +26,7 @@ const r4 = (v: number): number => Math.round(v * 10000) / 10000;
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const roundEnd = (e?: End): End | undefined => (!e || e.k === 'bean' ? e : { ...e, at: { x: r3(e.at.x), y: r3(e.at.y), z: r3(e.at.z) } });
-const ropeRow = (r: Rope): RopeRow => ({ id: r.id, len: r2(r.len), a: roundEnd(r.a), b: roundEnd(r.b), via: r.via?.length ? r.via.map((v) => [v.c, v.id, r2(v.s)]) : undefined, hands: [...r.hands].map(([who, s]) => [who, r2(s)]), pays: r.pays, load: r.load, line: r.line && true });
+const ropeRow = (r: Rope): RopeRow => ({ id: r.id, len: r2(r.len), a: roundEnd(r.a), b: roundEnd(r.b), via: r.via?.length ? r.via.map((v) => [v.c, v.id, r2(v.s)]) : undefined, hands: [...r.hands].map(([who, s]) => [who, r2(s)]), pays: r.pays, load: r.load, line: r.line && (r.line.drag ? 'rod' : 'kite') });
 
 /** Runs one world and tells every player about it. The same class serves the solo game in the page and the online server. */
 export class Host {
@@ -73,6 +73,7 @@ export class Host {
     if (this.game.world.tug) send(this.tugMsg());
     if (this.game.world.pots) send({ t: 'pots', pots: potsState(this.game.world.pots) });
     if (this.game.world.lions) send({ t: 'lions', lions: lionsState(this.game.world.lions) });
+    if (this.game.world.casts.size) send({ t: 'casts', casts: castsState(this.game.world) });
     send(this.snap(true));
     this.who();
     return peer;
@@ -225,6 +226,7 @@ export class Host {
   private tugAt = 0;
   private potsAt = 0;
   private lionsAt = 0;
+  private castsAt = 0;
   /** Sends what changed: constructs, goods, town, sounds and notes. */
   sync(): void {
     const { game } = this;
@@ -255,6 +257,10 @@ export class Host {
     if (w.lions && w.lionsAt !== this.lionsAt) {
       this.lionsAt = w.lionsAt;
       this.cast({ t: 'lions', lions: lionsState(w.lions) });
+    }
+    if (w.castsAt !== this.castsAt) {
+      this.castsAt = w.castsAt;
+      this.cast({ t: 'casts', casts: castsState(w) });
     }
     if (game.changed) {
       game.changed = false;
@@ -313,11 +319,11 @@ export class Host {
       items: [...w.items.values()].map((i) => {
         const p = w.itemPos(i.id);
         const q = w.itemRot(i.id);
-        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0) | (earBits(this.game.minds.get(i.id)) << 3) | (w.kites.get(i.id)?.up ? 2048 : 0), i.r && r3(i.r)];
+        return [i.id, r3(p.x), r3(p.y), r3(p.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), Math.round(i.temp * 10) / 10, (i.broken ? 1 : 0) | (i.fixed?.box ? 2 : 0) | (i.face ? 4 : 0) | (earBits(this.game.minds.get(i.id)) << 3) | (w.kites.get(i.id)?.up ? 2048 : 0) | (isFish(i.kind) ? finBits(w.fish.get(i.id), i.fresh) << 12 : 0), i.r && r4(i.r)];
       }),
       players: [...w.players.values()].map((p) => {
         const a = p.body.translation();
-        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0) | (p.dive?.under ? 4096 : 0) | (pulls(p) ? 8192 : 0) | (p.ride ? 16384 : 0) | (w.dragon?.riders.has(p.id) ? 65536 : 0) | (Math.hypot(p.input.mx, p.input.mz) > 0.1 ? 32768 : 0) | (glow(w.lamps.get(p.id)) << 17) | (p.dust ? (p.dust.k === 'flour' ? 524288 : 1048576) : 0), p.carry, p.emote, r3(p.emoteAt), p.haul?.id ?? 0];
+        return [p.id, r3(a.x), r3(a.y), r3(a.z), r3(p.face), r3(p.input.pitch), (p.grounded ? 1 : 0) | (p.swim ? 2 : 0) | (p.seat ? 4 : 0) | (p.feel < -0.6 ? 8 : 0) | (p.feel > 0.6 ? 16 : 0) | (p.fx.spicy ? 32 : 0) | (p.coat ? (p.coat.k === 'soap' ? 64 : 128) : 0) | (p.by ? 256 : 0) | (p.lift ? 512 : 0) | (p.glide ? 1024 : 0) | (p.roll ? 2048 : 0) | (p.dive?.under ? 4096 : 0) | (pulls(p) ? 8192 : 0) | (p.ride ? 16384 : 0) | (w.dragon?.riders.has(p.id) ? 65536 : 0) | (Math.hypot(p.input.mx, p.input.mz) > 0.1 ? 32768 : 0) | (glow(w.lamps.get(p.id)) << 17) | (p.dust ? (p.dust.k === 'flour' ? 524288 : 1048576) : 0) | (p.rod ? 2097152 : 0), p.carry, p.emote, r3(p.emoteAt), p.haul?.id ?? 0];
       }),
     };
   }

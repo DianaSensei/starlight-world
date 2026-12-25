@@ -35,6 +35,8 @@ import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
 import { dropRope } from './rope';
 import { kiteOn, layRack, stepKiting, takeKite, takeLine } from './kiting';
+import { cast, stepAngling, strike, takeCast, takeRod, unhook } from './angling';
+import { gut, seize, stepStale, weigh, type Book } from './catch';
 import { fixLength, foldRopes, grabRope, passRope, reel, stepRoping, tie, untie } from './roping';
 import { stepSights } from './sights';
 import { beat } from './drum';
@@ -89,6 +91,8 @@ export interface TownState {
   best: Record<string, Best>;
   hats: string[];
   bonds: Record<string, Bond>;
+  /** Kinds of fish the town has caught, with the best of each. */
+  book: Book;
   /** World time at which the music of the pole dance began. */
   sap?: number;
   /** What the carp of the island in the clouds had to eat, when the dragon rises or rose, and whether its pearl is caught. */
@@ -164,6 +168,7 @@ export class Game {
   hats: string[] = [];
   /** How well the town knows its people, and where they are. */
   bonds: Record<string, Bond> = {};
+  book: Book = {};
   readonly folk: Townsfolk;
   /** Animals of the islands: goods by their number in the herd, and what each of them has in mind. */
   readonly herd: number[] = [];
@@ -235,7 +240,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, stats: { ...this.stats }, sap: this.world.sap?.at, carp: this.carp, dragon: this.dragon, gem: this.gem, answer: this.world.dragon?.answer,
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, book: { ...this.book }, stats: { ...this.stats }, sap: this.world.sap?.at, carp: this.carp, dragon: this.dragon, gem: this.gem, answer: this.world.dragon?.answer,
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -343,6 +348,9 @@ export class Game {
         const it = w.items.get(cmd.item);
         if (!it || pl.seat) return;
         if (it.kind === 'spool') return takeLine(this, pl, kiteOn(w, it.id));
+        if (it.kind === 'bob') return;
+        const slips = this.near(pl, w.itemPos(it.id), 4) && seize(this, pl, it);
+        if (slips) return slips;
         w.letGo(pl);
         if (it.broken) return 'Món này vỡ rồi. Mở sổ đơn (J) để gọi hàng mới.';
         if (!this.near(pl, w.itemPos(it.id), 4)) return 'Xa quá, lại gần hơn.';
@@ -370,7 +378,8 @@ export class Game {
         if (con) return takeHold(w, pl, con.id, cmd.part);
         if (cmd.item === undefined) return;
         if (this.active.some((a) => a.def.brief?.rule === 'hands' && a.items.includes(cmd.item!))) return `Đề này cấm ôm. ${RULES.hands.text}`;
-        return takeHold(w, pl, cmd.item);
+        const it = w.items.get(cmd.item);
+        return (it && this.near(pl, w.itemPos(it.id), 4) && seize(this, pl, it)) || takeHold(w, pl, cmd.item);
       }
       case 'tie':
         return tie(this, pl, cmd.to);
@@ -379,7 +388,15 @@ export class Game {
       case 'kite':
         return takeKite(this, pl, cmd.kind);
       case 'line':
-        return takeLine(this, pl, cmd.id);
+        return w.casts.has(cmd.id) ? takeCast(this, pl, cmd.id) : takeLine(this, pl, cmd.id);
+      case 'rod':
+        return takeRod(this, pl, cmd.on);
+      case 'cast':
+        return cast(this, pl, cmd.k, cmd.bait);
+      case 'strike':
+        return strike(this, pl, cmd.t);
+      case 'weigh':
+        return weigh(this, pl);
       case 'taut':
         return fixLength(this, pl);
       case 'pass':
@@ -387,7 +404,7 @@ export class Game {
       case 'reel':
         return reel(this, pl, cmd.id, cmd.by);
       case 'untie':
-        return untie(this, pl, cmd.id, cmd.end);
+        return w.casts.has(cmd.id) ? unhook(this, pl, cmd.id) : untie(this, pl, cmd.id, cmd.end);
       case 'ping':
         return ping(this, pl, cmd.at, cmd.what);
       case 'visit':
@@ -606,6 +623,9 @@ export class Game {
         w.dirty.add(con.id);
         w.emit({ t: 'click', at });
         return;
+      case 'stove':
+      case 'table':
+        return gut(this, pl, at);
       case 'stall': {
         const it = pl.carry ? w.items.get(pl.carry) : undefined;
         if (it?.load && !shelve(this, con, part, it)) return 'Quầy không đủ chỗ cho cả thùng.';
@@ -694,6 +714,7 @@ export class Game {
     if (this.world.tick % 3 === 0) stepPots(this);
     if (this.world.tick % 3 === 2) stepLions(this, DT * 3);
     if (this.world.tick % 3 === 1) stepKiting(this, DT * 3);
+    if (this.world.tick % 3 === 0) stepAngling(this, DT * 3);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
     if (this.world.tick % 6 === 1) stepBriefs(this);
     if (this.world.tick % 2 === 0) stepRaces(this);
@@ -705,6 +726,7 @@ export class Game {
     if (this.world.tick % 30 === 13) stepElements(this, 0.5);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
     if (this.world.tick % 30 === 23) stepMates(this, 0.5);
+    if (this.world.tick % 30 === 25) stepStale(this, 0.5);
     if (this.world.tick % 15 === 11) stepSights(this, 0.25);
     if (this.world.tick % 6 === 4) stepReef(this, DT * 6);
     if (this.world.tick % 6 === 5) stepWreck(this, DT * 6);
