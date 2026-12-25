@@ -50,7 +50,7 @@ worldPos.xz+=vec2(.05,.03)*gust*tip*tip*grow*(1.+airWet.z);vPositionW=worldPos.x
 ${GRASS}
 vG=grass*mix(.8,1.55,tip*tip)*(.88+.24*kh(w));vG=mix(vG,vec3(.56,.44,.26)*(.75+.5*tip),smoothstep(.1,.7,airWet.y));vG*=1.-.3*airWet.x;`,
       };
-    return { CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec3 vG;', CUSTOM_FRAGMENT_UPDATE_ALBEDO: 'surfaceAlbedo=vG;' };
+    return { CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec3 vG;', CUSTOM_FRAGMENT_UPDATE_ALBEDO: 'surfaceAlbedo=vG;', CUSTOM_FRAGMENT_MAIN_END: 'gl_FragColor.a=2.-(2.-gl_FragColor.a)*.35;' };
   }
 }
 

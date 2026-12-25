@@ -1,8 +1,6 @@
 import '@babylonjs/core/Engines/Extensions/engine.rawTexture';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
-import '@babylonjs/core/Rendering/prePassRendererSceneComponent';
-import '@babylonjs/core/Rendering/geometryBufferRendererSceneComponent';
 import '@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
@@ -13,15 +11,13 @@ import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
-import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess';
-import { Constants } from '@babylonjs/core/Engines/constants';
-import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import { Scene } from '@babylonjs/core/scene';
 import { MAP } from '@starlight/sim';
 import { Air, LampField, type LampSpot } from './air';
 import { bakeSurfaces, type Surfaces } from './bake';
+import { Crease } from './crease';
 import { DRY } from './dry';
 import { Fire } from './fire';
 import { Halos } from './halo';
@@ -61,18 +57,6 @@ const START = 1.5;
 
 const ORDER = ['lawn', 'skyisland', 'land', 'sky', DRY];
 const LAND = ORDER.indexOf('land');
-const CREASE = 1.15;
-// Creases are found in the picture of depths, which knows nothing of see-through things: water, clouds and falls would
-// wear the creases of what lies behind them. Those add their cover to the alpha of the picture, above the 1 of solid things.
-// Asked for by no name, because the engine makes that one up: it finds its own shader by the text.
-const PLAIN = 'gl_FragColor=sceneColor*ssaoColor';
-PostProcess.RegisterShaderCodeProcessing(null, {
-  processCodeAfterIncludes: (_n, type, code) => {
-    if (type !== 'fragment' || !code.includes('ssaoColor')) return code;
-    if (!code.includes(PLAIN)) console.warn('creases: the shader of the engine has changed, so water wears those of the sea bed');
-    return code.replace(PLAIN, 'gl_FragColor=vec4(sceneColor.rgb*mix(ssaoColor.rgb,vec3(1.),clamp(sceneColor.a-1.,0.,1.)),1.)');
-  },
-});
 const RIGHT = new Vector3(1, 0, 0);
 const UP = new Vector3(0, 1, 0);
 /** Engine, camera, lights, shadows and final image. */
@@ -94,7 +78,7 @@ export class Stage {
   readonly sight = new Sight();
   private readonly lampField: LampField;
   private readonly pipe: DefaultRenderingPipeline;
-  private readonly crease?: SSAO2RenderingPipeline;
+  private readonly crease?: Crease;
   /** When a picture is drawn, and how many pixels it has. */
   readonly pace: Pace;
 
@@ -169,18 +153,7 @@ export class Stage {
       return k - rank(b) || (k === LAND ? far(a) - far(b) : 0);
     });
     // Before all else, on the picture as bright as it was painted: afterwards nothing shows any more how much of it is water.
-    if (q.ssao && SSAO2RenderingPipeline.IsSupported) {
-      const o = (this.crease = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 0.5 }, [this.camera], false, Constants.TEXTURETYPE_HALF_FLOAT));
-      // Edges are smoothed here, where the scene is painted. On a fine screen that costs 5 ms and shows less than fewer pixels would.
-      o.textureSamples = this.pace.most > 1.4 ? 1 : q.msaa;
-      o.radius = 1.1;
-      o.totalStrength = CREASE;
-      // Below 16 Babylon picks random directions, and the shade leans to one side.
-      o.samples = 16;
-      o.maxZ = 90;
-      o.minZAspect = 0.4;
-      o.expensiveBlur = true;
-    }
+    if (q.ssao && this.engine.getCaps().textureHalfFloatRender) this.crease = new Crease(this.camera, q.msaa);
     const p = (this.pipe = new DefaultRenderingPipeline('final', true, s, [this.camera]));
     p.samples = this.crease ? 1 : q.msaa;
     p.fxaaEnabled = q.msaa === 1;
@@ -212,8 +185,6 @@ export class Stage {
   /** Call once the camera stands where the frame is seen from. */
   look(): void {
     this.air.wet = this.camera.position.y < 0;
-    // Its shadows would show things above the surface to an eye below it.
-    if (this.crease) this.crease.totalStrength = this.air.wet ? 0 : CREASE;
     // Colours fade a little in the dark, except the lanterns, which are far above grey.
     const c = this.pipe.imageProcessing.imageProcessingConfiguration.colorCurves!;
     c.globalSaturation = 20 - 14 * this.sky.state.night;
