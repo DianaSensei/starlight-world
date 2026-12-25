@@ -275,6 +275,7 @@ Luật ở `lying` và `frameOf` trong `structure.ts`. Khối nào nằm trên �
 - Sàn trải trên cỏ chỉ cần một viên móng là đứng góc nào cũng vững. Trước đây sàn mười khối vuông gãy khi có người và két sắt đứng ở góc xa.
 - Cột gỗ dựng từ mặt đất lên là trụ thật, không cần viên móng ở chân.
 - Cầu gác lên hai bờ thì cả hai bờ cùng đỡ: gỗ rộng hai hàng qua kênh là ôm thùng đi được, một hàng thì vẫn cần trụ, còn cầu 4 m cho xe thồ thì cần đúng một trụ.
+- **Lái qua cầu hẹp**: cầu 4 m mà xe rộng 3,5 m, phím thì chỉ có trái với phải. Vì vậy xe có bánh tự nắn tay lái chút ít (`packages/sim/src/keep.ts`): nó dò mặt đường phía trước, thấy mép cầu hay mép vực gần bánh thì né vào, chỗ trống hai bên thì không đụng gì tới tay lái. Người lái luôn thắng: gõ phím nặng hơn phần xe tự nắn, giữ phím quá 0,4 giây thì xe thôi nắn hẳn, muốn lao xuống nước vẫn được. Thả tay hoàn toàn, xe lệch tới 1,2 m vẫn qua cầu 36/36 lần. Xe chạy càng nhanh thì bánh bẻ càng ít, để không văng ngang (tối đa 4 m/s²).
 - Đất ở đây là đảo, sườn dốc, đáy kênh, đáy biển và Đảo Mây. Đá tảng, bến tàu, nhà và mặt băng thì không tính. Vẫn phải có ít nhất một viên móng thì công trình mới đứng yên.
 - Đất không bao giờ làm công trình yếu đi. Mỗi lần tính, lực được thử đi cả hai đường, xuống cả đất lẫn móng hoặc chỉ xuống móng, rồi lấy đường nhẹ hơn cho các khớp: một công trình còn đứng chừng nào còn một cách truyền lực mà khớp nào cũng chịu nổi. Đã thử 48.000 tải trên công trình ngẫu nhiên, không khớp nào phải chịu nhiều hơn trước, nên phố đã lưu không tự gãy.
 

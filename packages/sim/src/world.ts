@@ -4,6 +4,7 @@ import { cleanWires, hasFoundation, pieces, regroup, worldCentre, type Construct
 import type { WorldEvent } from './events';
 import { jetsOf, type Jet } from './air';
 import { layGround } from './ground';
+import { keepOn } from './keep';
 import { layIce } from './ice';
 import { below, belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
@@ -351,7 +352,7 @@ export class World {
   }
 
   private driver(c: number, p: number): Controls | null {
-    for (const pl of this.players.values()) if (pl.seat?.c === c && pl.seat.p === p) return pl.input.drive;
+    for (const pl of this.players.values()) if (pl.seat?.c === c && pl.seat.p === p) return { ...pl.input.drive, keep: keepOn(this, this.machines.get(c), pl.input.drive) };
     return null;
   }
   private beacon(channel: number, from: Vec): Vec | null {
