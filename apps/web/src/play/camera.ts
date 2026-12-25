@@ -3,7 +3,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { Feet, Height, Spring } from './calm';
-import { along, beside, groundOf, lane } from './lane';
+import { along, beside, duck, groundOf, lane } from './lane';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -67,6 +67,8 @@ const OVER = 0.42;
 const SHIFTS = 0.2;
 /** Ground that lifts the lens and lets it go again does so in about this time, s; meanwhile the lens may come so much closer to it than usual, m. */
 const BUMPS = 0.16;
+/** From this speed on a gate is behind the lens before anybody sees what it goes through, m/s: to dodge it would be a jolt. */
+const RACES = [6, 9] as const;
 const BRUSHES = 0.2;
 
 const lerpV = (a: Vec, b: Vec, t: number): Vec => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
@@ -126,6 +128,8 @@ export class Eye {
   private readonly side = new Spring(0);
   /** How far the ground lifts the lens off its line. */
   private readonly raise = new Spring(0);
+  /** And how far it goes up or down to pass the beams of a gate, m. */
+  private readonly dodge = new Spring(0);
   /** How much of the shoulder walls leave room for, 0..1. */
   private room = 1;
   /** How fast the view turns, rad/s. */
@@ -278,7 +282,7 @@ export class Eye {
     // A bank or a rock under the lens is a slope for it, not a kerb.
     if (this.dist < 0.3) this.raise.put(Math.max(0, need));
     else if (this.raise.to(Math.max(0, need), BUMPS, dt) < need - BRUSHES) this.raise.at = need - BRUSHES;
-    p.y += this.raise.at;
+    p.y += this.raise.at + this.dodge.to(duck(p) * (1 - smoothstep(...RACES, Math.abs(fast))), BUMPS, dt);
     if (this.diving) p.y = Math.min(p.y, at.y < -0.7 ? -0.25 : p.y);
     else if (!swims && Math.abs(p.y) < 0.2) p.y = p.y > 0 ? 0.2 : -0.2;
     this.shake = Math.max(0, this.shake - dt * 1.6);

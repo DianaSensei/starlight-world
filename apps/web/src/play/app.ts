@@ -670,7 +670,6 @@ export class App {
     const was = this.lastMe;
     this.lastMe = { ...me };
     const ride = this.riding.frame(m, !!p?.seated, me, this.lookIdle, keys.held('KeyC'), dt);
-    if (ride) this.coach.drove = true;
     const hook = ride ? hookOf(m, this.terrain, ride.con) : null;
     eye.heed = hook && ride!.con.anchored ? hook.at : meeting.frame(eye, p, this.talk.who, this.mode === 'menu', dt) ?? side.frame(eye, m, this.lookIdle, dt);
     if (this.mode === 'menu') eye.circle(this.terrain, me, this.time, this.menuBox ? this.menuBox.offsetLeft + this.menuBox.offsetWidth : 0);
@@ -720,7 +719,8 @@ export class App {
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : ride ? helm(ride.con, ride.part).more : who && !tip ? [['E', this.talk.label]] : [...this.rod.pads, ...(this.hands.tip?.keys ?? [])].filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
-      hud.coach(this.coach.say(m, this.bar, this.time), this.coach);
+      hud.coach(this.coach.say(m, this.bar, this.time, { tool: hands.tool, pulls: !!hands.pull, ride: ride?.con }), this.coach);
+      hands.lead = this.coach.lead;
       hud.check.frame(playing && !ride ? hands.bench() : null, t.orders.some((o) => o.from));
       hud.angling = this.rod.info;
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);

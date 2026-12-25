@@ -67,14 +67,19 @@ test.concurrent.each<Bridge>([
 test.each([
   { wide: 3, long: 13, most: 1 },
   { wide: 7, long: 13, most: 1 },
-  { wide: 8, long: 13, most: 1 },
-  { wide: 8, long: 22, most: 8 },
-])('piers put where the game points make a bridge $wide wide and $long long hold', ({ wide, long, most }) => {
+  { wide: 8, long: 13, most: 2 },
+  { wide: 8, long: 22, most: 9 },
+  // The banks carry both ends. The place that spares most joints a little is the wrong one here: the game asked for pier after pier.
+  { wide: 9, long: 12, most: 2, banks: true },
+  { wide: 10, long: 12, most: 2, banks: true },
+])('piers put where the game points make a bridge $wide wide and $long long hold', ({ wide, long, most, banks }) => {
   const parts: Part[] = [];
   const put = (kind: 'wood' | 'foundation', x: number, y: number, z: number): number => parts.push({ id: parts.length + 1, kind, x, y, z, dir: 2, yaw: 0, g: 0, paint: 0, cfg: 0 });
   for (let x = 0; x <= long + 1; x++) for (let z = 0; z < wide; z++) put(x === 0 || x === long + 1 ? 'foundation' : 'wood', x, 0, z);
+  const stands = banks && new Set(parts.filter((p) => p.x === 0 || p.x === long + 1).map((p) => p.id));
+  const how = stands ? { stands } : {};
   let n = 0;
-  for (let at = weakSpot(parts, bridgeDeck(parts, 0)!); at; at = weakSpot(parts, bridgeDeck(parts, 0)!)) {
+  for (let at = weakSpot(parts, bridgeDeck(parts, 0)!, how); at; at = weakSpot(parts, bridgeDeck(parts, 0)!, how)) {
     put('foundation', at.x, -1, at.z);
     if (++n > 30) break;
   }

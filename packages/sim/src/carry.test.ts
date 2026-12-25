@@ -194,7 +194,10 @@ test.each([
     const s = bedSlot(c.parts, rail.g, pose(), goods, m.posOf(rail), me.body.translation(), 0.21);
     if (!s) break;
     b.cmd({ c: 'drop', at: s.at, yaw: s.yaw });
-    b.run(1.6);
+    b.run(0.3);
+    // Asked for once more by somebody in a hurry, a little beside it: the hands go on with what they are at.
+    b.cmd({ c: 'drop', at: v3(s.at.x + 0.3, s.at.y, s.at.z), yaw: s.yaw });
+    b.run(1.3);
     expect(dist(w.itemPos(id), s.at)).toBeLessThan(0.09);
     set++;
   }

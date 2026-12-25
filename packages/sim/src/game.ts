@@ -416,6 +416,8 @@ export class Game {
         if (pl.rope) return dropRope(w, pl, true);
         if (pl.lift) return putDown(w, pl, false);
         if (pl.carry) {
+          // The hands are at it already: asked for once more, they would only begin again.
+          if (cmd.at && pl.put) return;
           if (cmd.at && putAt(w, pl, cmd.at, cmd.yaw)) return;
           w.emit({ t: 'drop', at: w.itemPos(pl.carry) });
           w.letGo(pl);
