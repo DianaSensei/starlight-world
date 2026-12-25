@@ -1,11 +1,12 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  freeHold, grip, dist, isFish, isKite, add, cargoDef, CELL, defaultPaint, DIRS, gridCentre, headway, hooked, isCritter, isJoint, isMachine, isWheel, keel, layCells, len, MATS, nearestDir, partDef, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, twin, v3, WALKER,
+  freeHold, grip, dist, FIRM, isFish, isKite, add, cargoDef, CELL, defaultPaint, DIRS, dot, gridCentre, headway, hooked, isCritter, isJoint, isMachine, isPlank, isWheel, keel, layCells, len, MATS, nearestDir, partDef, partRot, qConj, qMul, rotate, rowCells, scale, sizeOf, sub, SUNK, times, twin, v3, WALKER,
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
+import type { Lead } from './bridge';
 import type { Eye } from './camera';
 import { aboutMachine } from './about';
 import { flight, landing, type Landing } from './carry';
@@ -62,6 +63,9 @@ const USE_REACH = 3.4;
 const ARM = 11.5;
 /** Legs of a foundation reach so far down, metres. */
 const PILE = 6;
+/** What the coach points at draws the reticle from so far, m, and the far end of a pull from so many cells. */
+const DRAWS = 0.9;
+const DRAWS_END = 2;
 
 export class Hands {
   tool: Tool = { t: 'none' };
@@ -75,6 +79,8 @@ export class Hands {
   /** Top of the part of a bridge that needs a pier most, shown while a foundation is in hand. */
   spot: Vec | null = null;
   pull: Pull | null = null;
+  /** The pull the coach asks for: near enough to its corners is as good as on them. */
+  lead: Lead | null = null;
   arrow: { p: Vec; d: Vec } | null = null;
   /** Where the goods in hand would be set down, or the path of a throw while the button is held. */
   land: Landing | null = null;
@@ -349,6 +355,7 @@ export class Hands {
       if (hit?.t === 'part' && hit.face === 2 && def.cat === 'frame') hit = { ...hit, face: this.overEdge(hit) };
     }
     if (hit?.t === 'part') hit = fit(hit, kind, this.terrain, this.aim !== null);
+    hit = this.led(kind) ?? hit;
     const slid = hit?.t === 'part' && (this.hit?.t !== 'part' || this.hit.part !== hit.part);
     if (!hit) {
       this.tip = { title: def.name, lines: ['Nhìn xuống đất hoặc vào một linh kiện để đặt.'], keys: [] };
@@ -442,6 +449,16 @@ export class Hands {
     if (c && !this.tip.warn) this.tip.warn = adrift(this.terrain, hit.t === 'part' ? hit.con : undefined, kind, [c], (q) => v3(p.x, p.y + (q.y - c.y) * CELL, p.z));
     if (hit.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);
   }
+  /** The corner the coach points at, when the reticle is close to it. */
+  private led(kind: PartKind): Extract<Hit, { t: 'part' }> | null {
+    const { lead, m } = this;
+    const con = lead && m.cons.get(lead.con);
+    const part = con?.byId.get(lead!.on);
+    if (!part || !isPlank([{ kind }]) || partDef(kind).cat !== 'frame' || kind === 'foundation') return null;
+    const to = sub(lead!.from, this.eye.pos);
+    const far = dot(to, this.eye.dir);
+    return far > 0 && dist(lead!.from, this.me) < BUILD_REACH && len(sub(to, scale(this.eye.dir, far))) < DRAWS ? { t: 'part', con: con!, part, face: lead!.face, at: lead!.from, d: far } : null;
+  }
   /** Where the part under the reticle would stand: a pull starts from there. */
   private start: Pick<Pull, 'p' | 'grid' | 'q'> | null = null;
 
@@ -485,7 +502,8 @@ export class Hands {
       tip.lines.push(s.kg > 999 ? 'Rất vững' : `Chịu thêm ${Math.floor(s.kg)} kg mỗi chỗ, đậu ôm thùng đi được`);
       const cart = this.m.town?.orders.some((o) => o.id === 'cart');
       if (s.over === undefined || (s.over === Infinity && !cart)) return;
-      if (s.over < 1) tip.lines.push('Xe thồ đầy hàng qua được');
+      if (s.over < FIRM) tip.lines.push('Xe thồ đầy hàng qua được');
+      else if (s.over < 1) tip.warn = 'Xe thồ đầy hàng qua thì sát sức chịu, xóc là rụng. Chống thêm vào ô sáng.';
       else if (s.over < Infinity) tip.warn = 'Xe thồ đầy hàng thì chưa qua được, chống thêm vào ô sáng.';
       else tip.warn = 'Xe thồ rộng 3,5 m, cầu còn hẹp. Kéo thêm sàn bên cạnh.';
     }
@@ -503,6 +521,8 @@ export class Hands {
     const free = !!town?.sandbox;
     const to = spanOf(u, this.eye.pos, this.eye.dir);
     const world = (c: Cell): Vec => add(u.p, rotate(u.grid, v3(c.x * CELL, c.y * CELL, c.z * CELL)));
+    const end = this.lead && !u.stand && u.moved ? rotate(qConj(u.grid), scale(sub(this.lead.to, u.p), 1 / CELL)) : null;
+    if (end && Math.max(Math.abs(end.x - to.x), Math.abs(end.z - to.z)) <= DRAWS_END && Math.abs(end.y - to.y) < 0.5) Object.assign(to, { x: Math.round(end.x), z: Math.round(end.z) });
     // The far corner stays within reach.
     const long = (['x', 'y', 'z'] as const).slice().sort((a, b) => Math.abs(to[b]) - Math.abs(to[a]))[0];
     while (!free && to[long] && len(sub(world(to), this.me)) > ARM) to[long] -= Math.sign(to[long]);
@@ -548,8 +568,9 @@ export class Hands {
       if (this.tip.warn) this.tip.lines.push(lacks);
       else this.tip[n ? 'warn' : 'bad'] = lacks;
       offer(m, this.tip, cost);
-    } else if (n && row.why && !met) this.tip.warn = row.why;
-    else {
+    } else {
+      // Some blocks in the way of something else do not change what the others can carry.
+      if (n && row.why && !met) this.tip.lines.push(`${row.stopped.length} khối bỏ qua: ${row.why.toLowerCase()}`);
       if (met) this.tip.lines.push('Chạm tới khối bên kia rồi');
       this.tellStrength(this.tip, s, cells.length > 1 ? Infinity : WALKER);
     }

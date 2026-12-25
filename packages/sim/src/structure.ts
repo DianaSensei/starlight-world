@@ -249,6 +249,8 @@ export const analyse = (parts: readonly Part[], load?: ReadonlyMap<number, numbe
 export const WALKER = 27;
 /** The cart of the plans with eight crates and a driver: kilos on each wheel, and cells between the wheels, along and across. */
 export const CART = { kg: 83, along: 4, across: 6 } as const;
+/** A real cart jolts and leans on one wheel more than on the others: a way that would be loaded further than this without that may lose blocks. */
+export const FIRM = 0.85;
 const PROBE = 100;
 /** Places on a deck that are tried when nobody says how many. */
 const LOOKS = 160;
@@ -365,17 +367,18 @@ interface Search {
 }
 /**
  * The part of a bridge that should get a pier next: the one where that helps most.
- * Null when a bean with a crate gets over, and a loaded cart too where the bridge is wide enough and `cart` asks for it.
+ * Null when a bean with a crate gets over, and a loaded cart too, with a little to spare, where the bridge is wide enough and `cart` asks for it.
  * `fits`: whether a pier can stand under this part, the lowest one there. `stands`: parts that lie on something.
  * On a large bridge that takes longer than one picture may, so it goes step by step.
  */
 export function* seekSpot(parts: readonly Part[], deck: readonly Part[], { looks = LOOKS, cart = true, fits = () => true, stands }: Search = {}): Generator<void, Part | null> {
-  const trials = (cart && cartOn(parts, deck, looks)) || walkOn(parts, some(deck, looks));
+  const rolls = cart ? cartOn(parts, deck, looks) : null;
+  const trials = rolls ?? walkOn(parts, some(deck, looks));
   const known: Known = new Map();
   const now = frameOf(parts, stands);
   let weak = false;
   for (const t of trials) {
-    weak = bear(now, t, known) >= 1;
+    weak = bear(now, t, known) >= (rolls ? FIRM : 1);
     if (weak) break;
     yield;
   }
