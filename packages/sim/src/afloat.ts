@@ -34,6 +34,20 @@ export function stepAfloat(w: World, dt: number): void {
   }
 }
 
+/** How far a thing has to go up from where its cells are now until the water just carries it; nothing when it would sink. */
+export function floatsBy(cells: readonly { y: number; vol: number }[], kg: number): number | undefined {
+  const room = kg / SEA_KG;
+  if (cells.reduce((v, c) => v + c.vol, 0) <= room) return undefined;
+  let lo = -CELL / 2 - Math.max(...cells.map((c) => c.y));
+  let hi = CELL / 2 - Math.min(...cells.map((c) => c.y));
+  for (let i = 0; i < 16; i++) {
+    const by = (lo + hi) / 2;
+    if (cells.reduce((v, c) => v + c.vol * clamp(0.5 - (c.y + by) / CELL, 0, 1), 0) > room) lo = by;
+    else hi = by;
+  }
+  return hi;
+}
+
 /** How easily a body gives way at a point in a direction, 1/kg. */
 export function givesWay(b: RAPIER.RigidBody, at: Vec, way: Vec): number {
   const arm = cross(sub(at, b.worldCom()), way);

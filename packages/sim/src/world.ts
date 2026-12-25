@@ -280,7 +280,7 @@ export class World {
     const m = this.machines.get(c.id);
     if (!m || c.live === live) return;
     if (!live) {
-      const pose = heldPose(m, (x, y, z) => Math.max(-0.35, this.terrain.ground(x, y, z)));
+      const pose = heldPose(m, (x, y, z) => this.terrain.ground(x, y, z));
       c.pos = pose.p;
       c.rot = pose.q;
       delete c.poses;

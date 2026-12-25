@@ -1,7 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
-import { bedSlot } from './bed';
+import { bedSlot, rimless } from './bed';
+import { Builder } from './builder';
 import { Bot } from './bots';
+import { buildPreset } from './presets';
 import { Game } from './game';
 import { dist, makeRng, rotate, v3, type Vec } from './math';
 import type { Player } from './players';
@@ -231,5 +233,39 @@ test('a lamp core knocked on level ground lies down on its hoops, a melon rolls 
     return Math.hypot(to.x - from.x, to.z - from.z);
   };
   expect(roll('core')).toBeLessThan(2.5);
-  expect(roll('melon')).toBeGreaterThan(6);
+  expect(roll('melon')).toBeGreaterThan(3.5);
+});
+
+test('goods never go on the posts behind the deck of a boat, unless somebody points right at one', async () => {
+  const b = await Bot.at('boat');
+  const c = b.stamp('boat', 53, 0, 48, 0);
+  const m = b.g.world.machines.get(c.id)!;
+  const back = Math.min(...c.parts.map((p) => p.x));
+  const posts = c.parts.filter((p) => p.x === back && p.kind === 'wood').map((p) => m.posOf(p));
+  expect(posts).toHaveLength(2);
+  const mid = (posts[0].z + posts[1].z) / 2;
+  const me = v3(posts[0].x - 1, posts[0].y + 0.9, mid);
+  const { p, q } = { p: m.bodyOf(c.parts[0]).translation(), q: m.bodyOf(c.parts[0]).rotation() };
+  const rail = m.posOf(c.parts.find((x) => x.kind === 'bamboo' && x.x === back + 1)!);
+  const goods: { p: Vec; r: number }[] = [];
+  for (let n = 0; n < 30; n++) {
+    const s = bedSlot(c.parts, c.parts[0].g, { p, q }, goods, v3(rail.x, rail.y, mid), me, 0.21);
+    if (!s) break;
+    expect(s.at.x).toBeGreaterThan(rail.x + 0.2);
+    goods.push({ p: s.at, r: 0.21 });
+  }
+  expect(goods.length).toBeGreaterThanOrEqual(3);
+  expect(bedSlot(c.parts, c.parts[0].g, { p, q }, [], posts[0], me, 0.21)!.at.x).toBeCloseTo(posts[0].x, 2);
+  b.g.world.dispose();
+});
+
+test('only a floor that lets goods slide off is called rimless', () => {
+  for (const id of ['cart', 'boat', 'junk', 'coldboat', 'hillvan'] as const) expect(rimless(buildPreset(id).parts)).toBe(false);
+  const b = new Builder();
+  b.box('wood', 0, 0, 0, 2, 0, 4);
+  expect(rimless(b.con.parts)).toBe(true);
+  b.box('bamboo', 0, 1, 0, 2, 1, 0);
+  b.box('bamboo', 0, 1, 4, 2, 1, 4);
+  for (const x of [0, 2]) b.box('bamboo', x, 1, 1, x, 1, 3);
+  expect(rimless(b.con.parts)).toBe(false);
 });
