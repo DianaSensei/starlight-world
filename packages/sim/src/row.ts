@@ -1,7 +1,7 @@
 import { DIRS } from './grid';
 
-/** Most parts one pull can lay, and the most cells it reaches along one axis. */
-export const ROW_MAX = 64;
+/** Most parts one pull can lay, a floor over the canal wide enough for a cart, and the most cells it reaches along one axis. */
+export const ROW_MAX = 112;
 export const ROW_SPAN = 24;
 
 export interface Cell {

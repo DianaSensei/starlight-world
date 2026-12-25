@@ -78,4 +78,4 @@ export * from './blueprint';
 export * from './game';
 export * from './deeds';
 export * from './save';
-export { PARKED } from './building';
+export { blocked, PARKED } from './building';
