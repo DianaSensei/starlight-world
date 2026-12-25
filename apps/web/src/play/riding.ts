@@ -26,6 +26,8 @@ export class Riding {
   private seat: { con: number; part: number } | null = null;
   private last: Vec | null = null;
   private peeking = false;
+  /** Since sitting down, s. */
+  private sat = 0;
 
   constructor(private readonly eye: Eye) {}
 
@@ -35,6 +37,7 @@ export class Riding {
 
   /** `idle`: the mouse has rested for so long, s; `down`: coming down is asked for. */
   frame(m: Mirror, seated: boolean, me: Vec, idle: number, down: boolean, dt: number): Ride | null {
+    this.sat = seated ? this.sat + dt : 0;
     if (!seated) {
       this.seat = null;
       this.speed = 0;
@@ -62,12 +65,13 @@ export class Riding {
     this.last = pose.p;
     if (v < 90) this.speed += (v - this.speed) * Math.min(1, dt * 5);
     // The view swings behind the machine when the mouse has rested for a good while: whoever looks aside on purpose is left alone.
-    const eager = ease(idle);
-    if (eager > 0 && this.speed > 1.6) {
+    const eager = ease(idle) * smoothstep(1, 4.5, this.speed);
+    if (eager > 0) {
       const f = rotate(pose.q, v3(0, 0, 1));
       let d = Math.atan2(f.x, f.z) - eye.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      if (Math.abs(d) < 2.4) {
+      // Somebody who looks back on purpose goes on doing so. Who got in from the front and has not touched the mouse since does not mean to.
+      if (Math.abs(d) < 2.4 || idle > this.sat) {
         eye.yaw += d * Math.min(1, dt * 1.7 * eager);
         // Up and down stays as the player has it, unless the way ahead is out of the picture.
         eye.pitch += (clamp(eye.pitch, -0.55, -0.08) - eye.pitch) * Math.min(1, dt * 1.2 * eager);
