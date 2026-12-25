@@ -235,7 +235,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .lionbox .foot .meter { width: 92px; }
 .tugbox .wind { grid-area: wind; display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; }
 .tugbox .wind .meter { width: 104px; }
-.check { position: absolute; left: 18px; bottom: 18px; width: 268px; background: var(--glass); border-radius: var(--r); padding: 9px 13px 11px; display: grid; gap: 3px; font-size: 13.5px; animation: rise .22s ease-out; }
+.check { position: fixed; left: 18px; bottom: 18px; width: 268px; background: var(--glass); border-radius: var(--r); padding: 9px 13px 11px; display: grid; gap: 3px; font-size: 13.5px; animation: rise .22s ease-out; }
 .check .line { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 1px; }
 .check > :not(.line) { padding-left: 15px; position: relative; text-wrap: pretty; }
 .check > :not(.line)::before { content: ''; position: absolute; left: 1px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: #cfd3f4; opacity: .55; }
@@ -624,6 +624,10 @@ h2 .edition { margin-left: 10px; }
 /* The buttons are below on the right, so words go above. */
 .touch .tip { transform: translateY(-100%); }
 .touch .tip:not(:empty) { max-width: min(280px, calc(50vw - 40px)); }
+/* Beside a sign that hangs over the same thing: half of one is up to 70 px wide. */
+.touch .tip { left: calc(50% + 72px); }
+.touch .tip.hung { left: calc(50% + 54px); }
+.touch .tip:not(.hung, :empty) { max-width: min(280px, calc(50vw - 82px)); }
 .touch.hud:has(.find) .tip { transform: translateY(-14px); }
 .touch .slot { width: 44px; height: 44px; pointer-events: auto; z-index: 2; }
 .touch .slot .ico { width: 32px; height: 32px; }
@@ -685,7 +689,8 @@ h2 .edition { margin-left: 10px; }
 .touch .dash .speed { min-width: 78px; }
 .touch .dash .fuel { width: 96px; font-size: 12px; }
 .touch .load .ico { width: 26px; height: 26px; }
-.touch .check { left: max(10px, env(safe-area-inset-left)); bottom: auto; top: 118px; width: 210px; padding: 5px 11px 7px; font-size: 12px; }
+.touch .check { position: static; width: auto; padding: 5px 11px 7px; font-size: 12px; }
+.touch .orders:has(.check:not([hidden])) .order p { display: none; }
 .touch .check .line { font-size: 13px; }
 .touch .check > :not(.line)::before { top: 5px; }
 .touch .check .can, .touch .desk { display: none; }
