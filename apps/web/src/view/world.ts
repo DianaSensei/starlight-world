@@ -225,7 +225,7 @@ export class WorldView {
 
   /** Where a model that moves about is drawn right now. */
   places(model: string): (Vec & { k: number })[] {
-    return this.dyn.get(model).spots();
+    return this.dyn.spots(model);
   }
 
   frame(m: Mirror, dt: number, time: number, eye: Vec, marks: Marks): void {

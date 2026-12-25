@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import type { Model } from '../gfx/kit';
@@ -116,3 +116,18 @@ test('plants keep their shape, their fullness and their colour from afar', async
   }
   expect(torn).toEqual([]);
 }, 60_000);
+
+test('nothing is drawn with its fine model alone when it has a light one: it would be gone from afar', async () => {
+  const kits = await Promise.all(['kit.bin', 'dress.bin'].map(read));
+  const gone: string[] = [];
+  for (const dir of ['.', '../gfx'])
+    for (const f of readdirSync(path.join(import.meta.dirname, dir)).filter((n) => n.endsWith('.ts') && !n.includes('.test.'))) {
+      const code = readFileSync(path.join(import.meta.dirname, dir, f), 'utf8');
+      const asked = [...code.matchAll(/\.get\('([\w.]+)'\)(?!!|\?)/g)].map((m) => m[1]);
+      for (const n of asked) if (kits.some((k) => k.has(`${n}.far`))) gone.push(`${f}: ${n}`);
+      // A name that is worked out can be any: only what goes through the levels itself, or names sparks and petals, asks for one so.
+      if (!/^(seasons|reef|fx)\.ts$/.test(f)) gone.push(...[...code.matchAll(/\bb\.get\((?!')[^)]*\)\.(add|spots)/g)].map((m) => `${f}: ${m[0]}`));
+    }
+  // The claw of a crane on its picture is a mesh of its own.
+  expect(gone).toEqual(['portrait.ts: rope.hook']);
+});

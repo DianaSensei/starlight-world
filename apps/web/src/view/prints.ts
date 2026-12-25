@@ -157,12 +157,12 @@ export class PrintView {
     }
     const near = (p: Vec): boolean => Math.hypot(p.x - eye.position.x, p.z - eye.position.z) < 34;
     for (const [name, [shape, long, wide, deep, up, apart]] of Object.entries(FEET))
-      for (const f of b.get(name).spots())
+      for (const f of b.spots(name))
         // A shoe presses when it comes down in front, heel first; after that it only rolls over its print.
         if (near(f) && f.y - up * f.k - t.at(f.x, f.z) < 0.035 && (shape !== SHAPE.shoe || f.up.x * Math.sin(f.yaw) + f.up.z * Math.cos(f.yaw) > 0.12))
           this.press({ shape, x: f.x, z: f.z, yaw: f.yaw, long: long * f.k, wide: wide * f.k, deep }, apart * f.k, time, w.cover);
     for (const name of WHEELS)
-      for (const f of b.get(name).spots()) {
+      for (const f of b.spots(name)) {
         // The axle is the y axis of the model: it lies level while the wheel runs.
         const flat = Math.hypot(f.up.x, f.up.z);
         if (near(f) && flat > 0.8 && f.y - WHEEL_RADIUS - t.at(f.x, f.z) < 0.05) this.press({ shape: SHAPE.tyre, x: f.x, z: f.z, yaw: Math.atan2(f.up.z, -f.up.x), long: 0.14, wide: 0.1, deep: 0.85 }, 0.1, time, w.cover);

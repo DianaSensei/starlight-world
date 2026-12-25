@@ -79,7 +79,7 @@ export class WallView {
       const hang = 0.36;
       const c = at(x + Math.sin(a) * hang, y + hang - Math.cos(a) * hang, 0.3);
       const s = SIZE * (u > 0 && u < 1 ? 0.7 + 0.3 * Math.min(1, u * 3) : 1);
-      b.get(have ? `q_${k}` : 'q_none').add(c, qMul(qYaw(WALL.yaw), qAxis(Z, a)), s, s, s, PAINT[k] ?? 0, 1);
+      b.lay(have ? `q_${k}` : 'q_none', c, qMul(qYaw(WALL.yaw), qAxis(Z, a)), s, s, s, PAINT[k] ?? 0, 1);
       const peg = at(x, y + 0.36, 0.13);
       b.get('fx_spark').add(peg, qYaw(0), 0.05, 0.075, 0.05, 1, 0.15);
     });

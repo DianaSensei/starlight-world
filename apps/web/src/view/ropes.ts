@@ -526,7 +526,7 @@ export class RopeView {
         return;
       }
       const small = e?.k === 'item' && isCritter(m.items.get(e.id)?.kind ?? '');
-      if (!e && (r.via?.length || winch(r.a))) return b.get('rope.hook').add(at, this.hangs(at, unit(d)), 1);
+      if (!e && (r.via?.length || winch(r.a))) return b.lay('rope.hook', at, this.hangs(at, unit(d)), 1);
       this.tied(b, e, at, d, e ? (small ? 0.8 : 1) : 0.62);
     };
     knot(r.a, beads[0], beads[1]);

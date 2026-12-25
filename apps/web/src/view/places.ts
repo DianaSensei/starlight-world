@@ -26,7 +26,7 @@ export function layPlaces(b: Batches, t: Terrain): void {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const at = v3(z.x + Math.sin(a) * z.r, z.y, z.z + Math.cos(a) * z.r);
-      if (paved(t, at.x, z.y, at.z)) b.get('t_curb').add(at, qYaw(a), s, 1, 1, i % 2 ? 1 : 3);
+      if (paved(t, at.x, z.y, at.z)) b.lay('t_curb', at, qYaw(a), s, 1, 1, i % 2 ? 1 : 3);
     }
     if (paved(t, z.x, z.y, z.z)) b.lay('t_mat', v3(z.x, z.y, z.z), qYaw(0.4 + k), 1, 1, 1, [9, 3, 7, 2, 7, 6, 3, 9][k % 8]);
   });

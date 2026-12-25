@@ -123,7 +123,7 @@ export class MarchView {
     const flame = w.fire * (1 - wild * (0.5 + 0.5 * Math.sin(time * 13 + id * 2.1) * Math.sin(time * 21.7 + id)));
     const l = Math.hypot(w.x, 1, w.z);
     const q = hangs ? qMul(aim(v3(-w.x / l, 1 / l, -w.z / l)), turn) : qMul(lean, qAxis(X, -0.36));
-    b.get(model).add(tip, q, s, s, s, paint, 0.04 + 1.5 * flame);
+    b.lay(model, tip, q, s, s, s, paint, 0.04 + 1.5 * flame);
     if (flame < 0.03) return;
     const at = hangs ? addScaled(tip, rotate(q, v3(0, -1, 0)), hangs * s) : tip;
     spots.push({ x: at.x, y: at.y, z: at.z, k: 1.5 * flame * dark * s, c: lampColor(paint), r: 7.5 * (0.6 + 0.4 * w.fire), halo: 0.75 * flame * dark * s, up: 0 });

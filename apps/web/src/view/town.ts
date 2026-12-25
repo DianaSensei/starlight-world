@@ -140,7 +140,7 @@ export class TownView {
       const open = smoothstep(1.35, 1.9, Math.hypot(e.x + w.x * u, e.y + w.y * u, e.z + w.z * u));
       s.k += (open - s.k) * Math.min(1, dt * 9);
       const wide = 0.13 + 0.87 * s.k;
-      b.get(`t_${s.b.kind}_shade`).add(v3(s.b.x, s.b.y - 0.1 * (1 - s.k), s.b.z), qYaw(s.b.yaw), wide, 1, wide, s.b.paint, 1);
+      b.lay(`t_${s.b.kind}_shade`, v3(s.b.x, s.b.y - 0.1 * (1 - s.k), s.b.z), qYaw(s.b.yaw), wide, 1, wide, s.b.paint, 1);
     }
   }
 

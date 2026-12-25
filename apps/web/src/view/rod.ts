@@ -267,10 +267,10 @@ export class RodView {
     if (!bait) return;
     if (bait === 'fish' || bait === 'squid') {
       const p = plus(at, rotate(q, v3(0, -0.12, 0.026)));
-      b.get(bait === 'fish' ? 'c_fish_nuc' : 'c_fish_muc').add(p, qMul(q, qAxis(X, -1.4)), 0.13, 0.13, 0.13, 0, swims(0.25, time * 0.8));
+      b.lay(bait === 'fish' ? 'c_fish_nuc' : 'c_fish_muc', p, qMul(q, qAxis(X, -1.4)), 0.13, 0.13, 0.13, 0, swims(0.25, time * 0.8));
       return;
     }
-    b.get(`f_bait_${bait}`).add(at, q, 1, 1, 1, 0, 1);
+    b.lay(`f_bait_${bait}`, at, q, 1, 1, 1, 0, 1);
     if (bait === 'spark') spots.push({ x: at.x, y: at.y - 0.08, z: at.z, k: 0.4 * Math.max(night, 0.2), c: [1, 0.78, 0.36], r: 3.5, halo: 0.25 * night });
   }
 

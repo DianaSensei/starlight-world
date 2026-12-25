@@ -68,6 +68,7 @@ export class Batches {
     const seed = Math.abs(((n ?? 0) * 0.618034) % 1);
     this.over.seed = n === undefined ? this.loose : part ? -1 - seed : seed;
   }
+  /** One model of the kit by itself. What has a light model too is laid with `lay`, or it is gone from afar. */
   get(name: string): Batch {
     let b = this.map.get(name);
     if (!b) {
@@ -96,6 +97,10 @@ export class Batches {
       this.all.set(name, l);
     }
     return l;
+  }
+  /** Where the copies of a thing drawn now are, whichever of its models shows them. */
+  spots(name: string): ReturnType<Batch['spots']> {
+    return this.levels(name).flatMap((b) => b.spots());
   }
   /** Scenery: hands over what is in view now. */
   sort(): void {
