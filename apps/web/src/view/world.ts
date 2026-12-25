@@ -44,6 +44,7 @@ import { StarView } from './star';
 import { CritterView } from './critters';
 import { dotAhead, drawAim, drawBelow, drawPings, drawPlaces, layPlaces, type Pinged } from './places';
 import { Pops, ZIP } from './pops';
+import { PrintView } from './prints';
 import { DressView } from './dress';
 import { DragonView } from './dragon';
 import { ElderView } from './elder';
@@ -158,6 +159,7 @@ export class WorldView {
   private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number; turn: number }>();
   private readonly spots: LampSpot[] = [];
   private readonly cover: Cover;
+  private readonly prints?: PrintView;
   private readonly veils: Veils;
   private steam = 0;
   private month = '';
@@ -168,6 +170,7 @@ export class WorldView {
 
   constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
     this.cover = new Cover(terrain);
+    this.prints = stage.prints ? new PrintView(terrain, stage.prints) : undefined;
     this.dress = new DressView(stage, kit, terrain, this.cover.over, (n) => void (this.dyn.get(n), kit.has(`${n}.far`) && this.dyn.get(`${n}.far`)));
     this.shoppers = new Shoppers(terrain);
     this.ropes = new RopeView(terrain);
@@ -313,6 +316,7 @@ export class WorldView {
     this.pops.step(dt, dyn, fx, me ?? null);
     fx.step(dt, dyn, stage.smoke);
     dyn.end();
+    this.prints?.draw(dyn, m, seasons.weather, stage.camera, dt, time, this.walk);
     this.ghost.end();
     this.haze.end();
     this.clear.end();

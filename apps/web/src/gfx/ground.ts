@@ -1,4 +1,5 @@
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
@@ -7,6 +8,7 @@ import { breathe, type Air, type LampSpot } from './air';
 import { LAYER, TILE, type Surfaces } from './bake';
 import { LAVA } from './lava';
 import { NOISE, SURFACES, SurfacePlugin } from './material';
+import { PRESSED, type Prints } from './prints';
 
 /** Colour of meadow at world point `w`; the lawn and the ground below it share this. */
 export const GRASS = `
@@ -33,20 +35,35 @@ class LandPlugin extends SurfacePlugin {
   /** Where they hang and how strong they are; then their colour. */
   readonly gleamAt: number[] = Array(GLEAMS * 4).fill(0);
   readonly gleamC: number[] = Array(GLEAMS * 4).fill(0);
-  constructor(m: PBRMaterial, surf: Surfaces) {
-    super(m, 'Land', surf);
+  constructor(m: PBRMaterial, surf: Surfaces, private readonly prints: Prints | null) {
+    super(m, 'Land', surf, { PRINTS: false });
     this._enable(true);
   }
   getClassName(): string {
     return 'LandPlugin';
   }
+  prepareDefines(d: Record<string, unknown>): void {
+    super.prepareDefines(d);
+    d.PRINTS = !!this.prints;
+  }
+  getSamplers(s: string[]): void {
+    super.getSamplers(s);
+    if (this.prints) s.push('printMap');
+  }
+  hasTexture(t: BaseTexture): boolean {
+    return super.hasTexture(t) || (!!this.prints && t === this.prints.map);
+  }
   getUniforms(): { ubo: { name: string; size: number; type: string; arraySize?: number }[]; fragment: string } {
     const row = { size: 4, type: 'vec4', arraySize: GLEAMS };
-    return { ubo: [{ name: 'landEnv', size: 4, type: 'vec4' }, { name: 'gleamAt', ...row }, { name: 'gleamC', ...row }], fragment: `uniform vec4 landEnv;uniform vec4 gleamAt[${GLEAMS}];uniform vec4 gleamC[${GLEAMS}];` };
+    return { ubo: [{ name: 'landEnv', size: 4, type: 'vec4' }, { name: 'printAt', size: 4, type: 'vec4' }, { name: 'gleamAt', ...row }, { name: 'gleamC', ...row }], fragment: `uniform vec4 landEnv;uniform vec4 printAt;uniform vec4 gleamAt[${GLEAMS}];uniform vec4 gleamC[${GLEAMS}];` };
   }
   bindForSubMesh(u: UniformBuffer, _scene?: Scene, _engine?: AbstractEngine, part?: SubMesh): void {
     super.bindForSubMesh(u);
     u.updateFloat4('landEnv', this.time, this.gleams, this.fine ? 1 : 0, 0);
+    if (this.prints) {
+      u.setTexture('printMap', this.prints.map);
+      u.updateFloat4('printAt', ...(this.prints.area as [number, number, number, number]));
+    }
     if (!this.gleams) return;
     const { gleamAt, gleamC } = this;
     for (const [name, v] of Object.entries({ gleamAt, gleamC })) {
@@ -58,7 +75,10 @@ class LandPlugin extends SurfacePlugin {
     if (type === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: 'varying vec3 vW;varying vec3 vN;', CUSTOM_VERTEX_MAIN_END: 'vW=position;vN=normal;' };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `varying vec3 vW;varying vec3 vN;${NOISE}${SURFACES}
-vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;float gP=0.;float gT=0.;float gF=0.;float gL=1.;float gI=0.;
+vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;float gP=0.;float gT=0.;float gF=0.;float gL=1.;float gI=0.;float gD=0.;
+#ifdef PRINTS
+${PRESSED}
+#endif
 ${WIDE}${LAVA}
 void lay(float l,float k,vec2 p,vec2 dx,vec2 dy,float tile,float bump,vec3 tint,vec3 U,vec3 V){if(k<.004)return;
 vec4 a=textureGrad(surfA,vec3(p/tile,l),dx/tile,dy/tile);vec4 b=textureGrad(surfB,vec3(p/tile,l),dx/tile,dy/tile);if(l>4.5&&l<5.5)gAsh=a.a;
@@ -134,7 +154,7 @@ float rc=ra.g*ra.g;gC*=mix(1.,rc*1.5*mix(.86,1.1,sst(.2,.8,rg.b*.6+rg.g*.4)),rn)
 float rx=abs(g.x-22.-2.*sin(g.y*.08)*sst(13.,-3.,g.y));float road=(1.-sst(1.7,2.35,rx+wob*.7))*sst(-62.,-58.,g.y)*step(g.y,16.);
 road=max(road,(1.-sst(1.6,2.25,abs(g.y-40.)+wob*.7))*sst(-54.,-51.,g.x)*(1.-sst(-10.,-8.,g.x)));
 road*=sst(2.4,2.9,w.y)*sst(.6,.78,up);
-gT=road;
+gT=road;gD=(1.-gr)*(1.-cl)*(1.-.45*as)*(1.-road)*(1.-max(mk,max(hm,max(hp,mf))));
 // Flagstones; along the edges some are missing.
 if(road>.004){float side=g.y<16.&&g.y>-62.?rx:99.;side=min(side,g.x>-56.&&g.x<-8.?abs(g.y-40.):99.);
 vec4 s=slabs(g*.92+vec2(.3,.17));float keep=step(side+.5*s.y,2.02);
@@ -177,10 +197,16 @@ vec3 lc=airYear.x>.5?mix(vec3(.82,.34,.46),vec3(.86,.55,.62),pick):pick<.4?vec3(
 lc*=.82+.3*sst(.0,.03,abs(lp.y));in0*=1.-sst(.035,.07,lf);gC=mix(gC,lc,in0);gR=mix(gR,.75,in0);gH=mix(gH,.7,in0);gO=mix(gO,1.,in0);}}
 // Weather: snow settles where the sky is open, thinner on trodden stone; water darkens the ground and stands in hollows.
 if(airWet.x+airWet.y>.004){float op=airOpen(vPositionW);float trod=max(gT,max(mk,max(hm,hp)));float cv=airWet.y*op*(1.-hot)*(1.-cold)*sst(.25,.8,w.y+n3*.25);
-float sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n2-.3*n3-.18*kh(floor(vec3(g*.9,2.)))),0.,1.);if(sk>.004){${lay('snow', 'sk', 'mix(mix(vec3(.94,.90,.845),vec3(.93,.895,.85),airMood.x),vec3(.84,.865,.91),airSun.w)', 1.5)}drifts(g,gx,gy,sk*(1.-.7*trod));gO=mix(gO,1.,sk);}
+float sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n2-.3*n3-.18*kh(floor(vec3(g*.9,2.)))),0.,1.);if(sk>.004){${lay('snow', 'sk', 'mix(mix(vec3(.94,.90,.845),vec3(.93,.895,.85),airMood.x),vec3(.84,.865,.91),airSun.w)', 1.5)}drifts(g,gx,gy,sk*(1.-.7*trod));gO=mix(gO,1.,sk);gD=max(gD,sk*(1.-.7*trod));}
 float wt=airWet.x*op*(1.-sk)*(1.-.65*hot)*step(0.,w.y);float dip=na.g*.45+nb.r*.55+.12*(n3-.5);gP=sst(.60,.67,dip+.07*trod)*sst(.975,.992,up)*sst(.35,1.,wt)*sst(1.2,1.7,w.y);
 gC*=mix(1.,.6,wt);gR=mix(gR,min(gR,mix(.5,.3,trod)),wt*.8);gC*=mix(1.,.62,gP);gR=mix(gR,.06+.2*airMood.x,gP);gS*=1.-.94*gP;gO=mix(gO,1.,gP);gF=max(gP,wt*trod*.6);gL=1.-.34*gF;gP=max(gP,wt*trod*.35);
 if(airWet.w>.03&&gP>.02&&length(gx)+length(gy)<.03){for(int k=0;k<3;k++){vec2 rq=g*(2.1+.5*float(k))+float(k)*3.7;vec2 ri=floor(rq);float rh=kh(vec3(ri,float(k)));float rt=fract(landEnv.x*1.15+rh*7.);if(rh>airWet.w)continue;vec2 rf=rq-ri-.5-.3*vec2(fract(rh*17.)-.5,fract(rh*31.)-.5);float rr=length(rf);float rw=(rr-rt*.42)*26.;gS.xz+=rf/max(rr,.02)*sin(rw)*exp(-rw*rw*.16)*(1.-rt)*.5*gP;}}}
+#ifdef PRINTS
+// What has walked and rolled here: pressed into snow, sand and ash. Waves wash it away.
+{float pk=gD*sst(.3,.62,w.y)*sst(printAt.z,printAt.z*.7,max(abs(g.x-printAt.x),abs(g.y-printAt.y)));if(pk>.01){vec2 pq=g*printAt.w;float pe=1./float(textureSize(printMap,0).x);float p0=pressed(pq);
+vec3 ps=vec3(p0-pressed(pq+vec2(pe,0.)),0.,p0-pressed(pq+vec2(0.,pe)));float pd=clamp(-p0,0.,1.)*pk;gS=gS*(1.-.6*pd)+ps*.05*printAt.w/pe*pk;
+gC*=mix(vec3(1.),mix(vec3(.62,.58,.55),vec3(.66,.79,.96),clamp(gI,0.,1.)),pd);gO*=1.-.25*pd;}}
+#endif
 gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp*(1.-airTop.w));
 // From above the deep swallows the bed; whoever is down there sees it as it is.
 if(airTop.w<.5){gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));}else gC*=mix(vec3(1.),vec3(.86,.82,.74),sst(.2,-.9,w.y));
@@ -209,13 +235,13 @@ export interface LandMaterial {
   /** `wet`: how much of the lantern light shines back from wet ground, 0 by day and on dry ground. */
   set(time: number, spots: readonly LampSpot[], eye: { x: number; y: number; z: number }, wet: number): void;
 }
-export function landMaterial(scene: Scene, air: Air, surf: Surfaces, fine: boolean): LandMaterial {
+export function landMaterial(scene: Scene, air: Air, surf: Surfaces, fine: boolean, prints: Prints | null): LandMaterial {
   const m = new PBRMaterial('land', scene);
   m.metallic = 0;
   m.roughness = 0.94;
   m.specularIntensity = 0.5;
   m.maxSimultaneousLights = 2;
-  const p = new LandPlugin(m, surf);
+  const p = new LandPlugin(m, surf, prints);
   p.fine = fine;
   breathe(m, air, { lit: 'gO*gL' });
   const near: { s: LampSpot; d: number }[] = [];

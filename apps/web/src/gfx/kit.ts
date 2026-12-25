@@ -187,10 +187,14 @@ export class Batch {
   get count(): number {
     return this.n;
   }
-  /** Where the copies drawn now are, and how large. */
-  spots(): (Vec & { k: number })[] {
+  /** Where the copies drawn now are, how large, which way they face, and where their top points. */
+  spots(): (Vec & { k: number; yaw: number; up: Vec })[] {
     const m = this.mat;
-    return Array.from({ length: this.n }, (_, i) => ({ x: m[i * 16 + 12], y: m[i * 16 + 13], z: m[i * 16 + 14], k: Math.hypot(m[i * 16], m[i * 16 + 1], m[i * 16 + 2]) }));
+    return Array.from({ length: this.n }, (_, i) => {
+      const o = i * 16;
+      const k = Math.hypot(m[o], m[o + 1], m[o + 2]);
+      return { x: m[o + 12], y: m[o + 13], z: m[o + 14], k, yaw: Math.atan2(m[o + 8], m[o + 10]), up: { x: m[o + 4] / k, y: m[o + 5] / k, z: m[o + 6] / k } };
+    });
   }
   private grow(): void {
     this.cap *= 2;
