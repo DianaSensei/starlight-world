@@ -553,7 +553,7 @@ export class Sound {
   }
   /** A foot comes down somewhere near. */
   step(s: Step, land: Terrain, w: { cover: number; wet: number }): void {
-    if (this.ctx?.state === 'running' && this.ear.y > 0) this.steps.step(s, groundAt(land, s.at, w.cover), w.wet, this.ear, this.right);
+    if (this.ctx?.state === 'running' && this.ear.y > 0) this.steps.step(s, groundAt(land, s.at, w.cover, s.on), w.wet, this.ear, this.right);
   }
   bang(at: Vec): void {
     if (this.ctx?.state !== 'running') return;
