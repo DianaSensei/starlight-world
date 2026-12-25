@@ -70,7 +70,6 @@ void main(){
 }`;
 
 const SOFT = Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
-const HALF = Constants.TEXTURETYPE_HALF_FLOAT;
 export class Finish {
   exposure = 1.15;
   /** 1 leaves colours as they are. */
@@ -78,8 +77,12 @@ export class Finish {
 
   /** `samples`: of every pixel, when no soft shade has painted the picture; with 1 of them edges are smoothed at the end. */
   constructor(camera: Camera, samples: number, crease?: Crease) {
+    const engine = camera.getEngine();
+    const { textureHalfFloatRender, textureFloatRender } = engine.getCaps();
+    // Some phones paint only into bytes. Then nothing is brighter than white, but there is a picture.
+    const type = textureHalfFloatRender ? Constants.TEXTURETYPE_HALF_FLOAT : textureFloatRender ? Constants.TEXTURETYPE_FLOAT : Constants.TEXTURETYPE_UNSIGNED_BYTE;
     const make = (name: string, code: string, size: number, uniforms: string[], samplers: string[], defines: string | null = null): PostProcess =>
-      new PostProcess(`finish ${name}`, code, uniforms, samplers, size, camera, SOFT, camera.getEngine(), false, defines, HALF);
+      new PostProcess(`finish ${name}`, code, uniforms, samplers, size, camera, SOFT, engine, false, defines, type);
     const glow = make('glow', 'pdGlow', crease ? 0.5 : 1, [], ['sceneSampler']);
     const painted = crease?.painted ?? glow;
     if (!crease) glow.samples = samples;
