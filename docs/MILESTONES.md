@@ -24,15 +24,15 @@ Số giữa tăng theo milestone, số cuối tăng theo bản vá. Bản 1.0.0 
 | # | Loại | Việc | Xong khi | Tình trạng |
 | --- | --- | --- | --- | --- |
 | 1 | Tính năng | Đơn xe thồ có nhãn dẫn từng bước: nới cầu, chống trụ, ráp xe, xếp hàng, lái qua, giao | Kịch bản chỉ làm theo nhãn đi từ lúc nhận đơn tới lúc giao đủ tám thùng | Đang làm |
-| 2 | Tính năng | Bản vẽ tự tìm chỗ trống gần nhất để dựng | Ngắm vào chỗ có đậu, thùng hay cây thì bản vẽ Xe thồ vẫn dựng được bằng một cú bấm | Chưa |
+| 2 | Tính năng | Bản vẽ tự tìm chỗ trống gần nhất để dựng | Ngắm vào chỗ có đậu, thùng hay cây thì bản vẽ Xe thồ vẫn dựng được bằng một cú bấm | Xem chéo |
 | 3 | Tính năng | Điện thoại: phố của bạn hiện ngay ở màn hình đầu, chụm hai ngón để xa, gần | Thấy phố của bạn ở màn hình 667 × 331 mà không phải cuộn; hai ngón không làm khối đang cầm nhích lên xuống | Xong (#516) |
 | 4 | Tính năng | Rớt mạng hay tắt màn hình điện thoại thì tự vào lại đúng phố, đúng chỗ | Ngắt mạng 20 giây giữa lúc ôm thùng, và khởi động lại máy chủ: cả hai lần trang tự vào lại, phố và hàng còn nguyên | Chưa |
 | 5 | Tính năng | Mã QR trong bảng rủ bạn, điện thoại vào phố không phải gõ địa chỉ | Máy ảnh đọc ra đúng đường dẫn của phố; bộ mã hoá có bài kiểm tra riêng, không gọi dịch vụ ngoài | Đang làm |
 | 6 | Tính năng | Số phiên bản ở màn hình đầu và bảng Tạm dừng | Cả hai chỗ hiện đúng số của bản đang chạy | Chưa |
-| 7 | Sửa lỗi | Sàn nằm trên đất vẫn gãy vì chỉ móng mới được tính là đỡ | Sàn 5 × 5 m một viên móng đứng vững khi người và két sắt ở góc xa; 48.000 tải ngẫu nhiên, không công trình nào yếu đi | Xem chéo (#517) |
-| 8 | Sửa lỗi | Hai cú giật cách xa nhau bị cộng dồn thành gãy | Giật lẻ nhiều lần không gãy, tải nằm lại thì gãy, với cả nhà có móng lẫn ván gác | Xem chéo (#517) |
+| 7 | Sửa lỗi | Sàn nằm trên đất vẫn gãy vì chỉ móng mới được tính là đỡ | Sàn 5 × 5 m một viên móng đứng vững khi người và két sắt ở góc xa; 48.000 tải ngẫu nhiên, không công trình nào yếu đi | Xong (#517) |
+| 8 | Sửa lỗi | Hai cú giật cách xa nhau bị cộng dồn thành gãy | Giật lẻ nhiều lần không gãy, tải nằm lại thì gãy, với cả nhà có móng lẫn ván gác | Xong (#517) |
 | 9 | Sửa lỗi | Điện thoại nhỏ: nút trong Cài đặt bị cắt mép, ô nhanh cuối nằm dưới nút Lăn | Không nút nào bị cắt hay che nhau từ 568 tới 1512 điểm bề ngang | Đang làm |
-| 10 | Điều chỉnh | Kéo một lần được sàn 4 × 6 m, đủ một cây cầu cho xe thồ | Kéo chéo từ mép kênh này sang mép kia ra đủ sàn trong một lần | Chưa |
+| 10 | Điều chỉnh | Kéo một lần được sàn 4 × 6 m, đủ một cây cầu cho xe thồ | Kéo chéo từ mép kênh này sang mép kia ra đủ sàn trong một lần | Xem chéo |
 | 11 | Điều chỉnh | Máy chủ trong nhà giữ máy thức khi còn người chơi | Có người trong phố thì máy không ngủ, phố trống thì ngủ lại như thường | Chưa |
 
 **Tiêu chí đạt**

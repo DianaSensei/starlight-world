@@ -1,5 +1,5 @@
-import type { ConView, Mirror } from '@starlight/net';
-import { add, addScaled, BUILDINGS, CELL, cragR, CRAGS, DIRS, dot, isCritter, len, PARKED, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, type Building, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
+import { add, addScaled, BUILDINGS, cargoDef, CELL, cragR, CRAGS, DIRS, dot, isCritter, isWheel, len, localCentre, localRot, PARKED, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, WHEEL_HALF_WIDTH, WHEEL_RADIUS, type Building, type CargoKind, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { FOLK } from '../view/residents';
 
@@ -32,7 +32,7 @@ export function parked(m: Mirror, c: ConView): boolean {
 
 interface Bounds {
   rev: number;
-  groups: Map<number, { c: Vec; r: number }>;
+  groups: Map<number, { c: Vec; r: number; wheels: Part[] }>;
 }
 const bounds = new WeakMap<ConView, Bounds>();
 export function groupBounds(c: ConView): Bounds['groups'] {
@@ -47,7 +47,7 @@ export function groupBounds(c: ConView): Bounds['groups'] {
         e[1] = v3(Math.max(e[1].x, p.x), Math.max(e[1].y, p.y), Math.max(e[1].z, p.z));
       }
     }
-    b = { rev: c.rev, groups: new Map([...box].map(([g, [lo, hi]]) => [g, { c: v3(((lo.x + hi.x) / 2) * CELL, ((lo.y + hi.y) / 2) * CELL, ((lo.z + hi.z) / 2) * CELL), r: (len(sub(hi, lo)) / 2) * CELL + 0.5 }])) };
+    b = { rev: c.rev, groups: new Map([...box].map(([g, [lo, hi]]) => [g, { c: v3(((lo.x + hi.x) / 2) * CELL, ((lo.y + hi.y) / 2) * CELL, ((lo.z + hi.z) / 2) * CELL), r: (len(sub(hi, lo)) / 2) * CELL + 0.5, wheels: c.parts.filter((p) => p.g === g && isWheel(p.kind)) }])) };
     bounds.set(c, b);
   }
   return b.groups;
@@ -119,16 +119,44 @@ export function pickPart(cons: readonly ConView[], o0: Vec, d: Vec, from: number
 
 /** Half of what a part needs free around its centre; the rules use the same. */
 const ROOM = 0.2;
+const UP = v3(0, 1, 0);
 const CORNERS: readonly Vec[] = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => v3(x * ROOM, y * ROOM, z * ROOM))));
 
+/** From a part's box at `at` to a point, along each axis. */
+const off = (at: Vec, x: number, y: number, z: number): [number, number, number] => [Math.max(0, Math.abs(x - at.x) - ROOM), Math.max(0, Math.abs(y - at.y) - ROOM), Math.max(0, Math.abs(z - at.z) - ROOM)];
 /** Distance on the ground from a part's box to an upright axis. */
 const beside = (dx: number, dz: number): number => Math.hypot(Math.max(0, Math.abs(dx) - ROOM), Math.max(0, Math.abs(dz) - ROOM));
 
 /** Something else that is built is in the way. */
 export const BUMPS = 'Vướng linh kiện khác';
+/** Whatever could stand in the way of new parts. */
+export interface Clutter {
+  cons: Iterable<ConView>;
+  buildings: readonly Building[];
+  crags: typeof CRAGS;
+  nodes: readonly ResourceNode[];
+  items: Iterable<ItemView>;
+  players: Iterable<PlayerView>;
+}
+/** All there is of that within `r` metres of a place: looked up once, it answers for many parts there. */
+export function clutterAt(m: Mirror, nodes: readonly ResourceNode[], at: Vec, r: number): Clutter {
+  const near = (p: { x: number; z: number }, own: number): boolean => Math.hypot(p.x - at.x, p.z - at.z) < r + own;
+  return {
+    cons: [...m.cons.values()].filter((c) => [...groupBounds(c)].some(([g, b]) => {
+      const body = c.bodies.get(g);
+      return body && near(add(body.p, rotate(body.q, b.c)), b.r + 1);
+    })),
+    buildings: BUILDINGS.filter((b) => b.half && near(b, Math.hypot(b.half[0], b.half[2]) + 1)),
+    crags: CRAGS.filter((c) => near(c, cragR(c) + 1)),
+    nodes: nodes.filter((n) => near(n, 2)),
+    items: [...m.items.values()].filter((i) => near(i.track.p, 1)),
+    players: [...m.players.values()].filter((p) => near(p.track.p, 1)),
+  };
+}
 /** What stands in the way of a new part, so the preview can say it before the rules do. */
-export function taken(m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCon = 0): string | undefined {
-  for (const c of m.cons.values()) {
+export const taken = (m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCon = 0): string | undefined => bumps({ cons: m.cons.values(), buildings: BUILDINGS, crags: CRAGS, nodes, items: m.items.values(), players: m.players.values() }, at, skipCon);
+export function bumps({ cons, buildings, crags, nodes, items, players }: Clutter, at: Vec, skipCon = 0): string | undefined {
+  for (const c of cons) {
     if (c.id === skipCon) continue;
     for (const [g, b] of groupBounds(c)) {
       const body = c.bodies.get(g);
@@ -137,25 +165,42 @@ export function taken(m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCo
       const lo = rotate(inv, sub(at, body.p));
       const cell = (v: number): number => Math.floor(v / CELL + 0.5);
       for (const k of CORNERS) if (c.cells.get(cell(lo.x + k.x), cell(lo.y + k.y), cell(lo.z + k.z))?.g === g) return BUMPS;
+      // A wheel is wider than its cell.
+      for (const w of b.wheels) {
+        const by = sub(lo, localCentre(w));
+        const out = dot(by, rotate(localRot(w), UP));
+        if (Math.abs(out) < WHEEL_HALF_WIDTH + ROOM && Math.hypot(...off(by, 0, 0, 0)) < WHEEL_RADIUS) return BUMPS;
+      }
     }
   }
-  for (const b of BUILDINGS) {
+  for (const b of buildings) {
     if (!b.half) continue;
     const dx = at.x - b.x;
     const dz = at.z - b.z;
-    if (Math.abs(at.y - b.y - b.half[1]) > b.half[1] + ROOM) continue;
+    // Boxes that just touch are in each other's way for the rules, too.
+    if (Math.abs(at.y - b.y - b.half[1]) > b.half[1] + ROOM + 1e-3) continue;
     const cs = Math.cos(b.yaw);
     const sn = Math.sin(b.yaw);
-    if (b.round ? beside(dx, dz) < b.half[0] : Math.abs(dx * cs - dz * sn) < b.half[0] + ROOM && Math.abs(dx * sn + dz * cs) < b.half[2] + ROOM) return 'Vướng công trình của phố';
+    // Two boxes turned against each other: they are apart as soon as one side of either has the other one in front of it.
+    const [c, n] = [Math.abs(cs), Math.abs(sn)];
+    const wide = ROOM * (c + n);
+    if (b.round ? beside(dx, dz) < b.half[0] : Math.abs(dx * cs - dz * sn) < b.half[0] + wide && Math.abs(dx * sn + dz * cs) < b.half[2] + wide && Math.abs(dx) < ROOM + b.half[0] * c + b.half[2] * n && Math.abs(dz) < ROOM + b.half[0] * n + b.half[2] * c) return 'Vướng công trình của phố';
   }
-  for (const c of CRAGS) if (Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z) < cragR(c) + ROOM) return 'Vướng tảng đá';
+  for (const c of crags) if (Math.hypot(...off(at, c.x, c.y, c.z)) < cragR(c)) return 'Vướng tảng đá';
   for (const n of nodes) {
     const tall = n.mat === 'bamboo' || n.mat === 'wood' || n.mat === 'latex';
     const r = n.mat === 'bamboo' ? 0.35 : tall ? 0.4 : 0.7 * n.s;
-    if (beside(at.x - n.x, at.z - n.z) < r && Math.abs(at.y - n.y - (tall ? 1.4 : 0.25)) < (tall ? 1.6 : r) + ROOM) return 'Vướng cây hoặc đá';
+    if (tall ? beside(at.x - n.x, at.z - n.z) < r && Math.abs(at.y - n.y - 1.4) < 1.6 + ROOM : Math.hypot(...off(at, n.x, n.y + 0.25, n.z)) < r) return 'Vướng cây hoặc đá';
   }
-  for (const i of m.items.values()) if (!i.boxed && len(sub(i.track.p, at)) < 0.4) return 'Có món hàng đang chắn';
-  for (const p of m.players.values()) if (!p.seated && !p.held && beside(p.track.p.x - at.x, p.track.p.z - at.z) < PLAYER_RADIUS && Math.abs(p.track.p.y - at.y) < 0.6) return 'Có đậu đang đứng ở đây';
+  for (const i of items) {
+    const { shape, r: half } = cargoDef(i.kind as CargoKind);
+    const { x: qx, y: qy, z: qz, w } = i.track.q;
+    // A crate that stands askew reaches further.
+    const r = shape === 'box' ? half * (Math.abs(1 - 2 * (qy * qy + qz * qz)) + Math.abs(2 * (w * qy + qx * qz))) : half;
+    const [x, y, z] = off(at, i.track.p.x, i.track.p.y, i.track.p.z);
+    if (!i.boxed && (shape === 'ball' || shape === 'cage' ? Math.hypot(x, y, z) : Math.max(x, y, z)) < r) return 'Có món hàng đang chắn';
+  }
+  for (const p of players) if (!p.seated && !p.held && beside(p.track.p.x - at.x, p.track.p.z - at.z) < PLAYER_RADIUS && Math.abs(p.track.p.y - at.y) < 0.6) return 'Có đậu đang đứng ở đây';
 }
 
 export interface PickOptions {
