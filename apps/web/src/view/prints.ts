@@ -181,7 +181,7 @@ export class PrintView {
       const p = i.track.p;
       if (p.y - r - t.at(p.x, p.z) < 0.06) this.press({ shape: SHAPE.bowl, x: p.x, z: p.z, yaw: 0, long: r * 0.72, wide: r * 0.72, deep: Math.min(1, 0.35 + r) }, r * 0.3, time, w.cover);
     }
-    // Wind and what falls fill them in.
-    this.map.run(eye.position, eye.getDirection(AHEAD), dt, LASTS / (1 + 7 * w.snow + 4 * w.rain + 2 * w.gale));
+    // Wind and what falls fill them in; the few flakes that always fall on the frost island hardly do.
+    this.map.run(eye.position, eye.getDirection(AHEAD), dt, LASTS / (1 + 7 * w.snow ** 2 + 4 * w.rain ** 2 + 2 * w.gale));
   }
 }
