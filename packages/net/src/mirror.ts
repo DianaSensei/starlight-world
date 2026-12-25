@@ -22,7 +22,8 @@ export class Track {
     // Asleep things send nothing: hold the last pose until just before the new one.
     else if (last && t - last.t > gap * 1.8) this.s.push({ ...last, t: t - gap });
     this.s.push({ t, x, y, z, qx, qy, qz, qw });
-    if (this.s.length > 10) this.s.shift();
+    // Two may have come at once: taking one away each time would let the list grow for as long as the game runs.
+    while (this.s.length > 10) this.s.shift();
   }
   /** Speed at a moment, m/s; asleep things have none. */
   pace(t: number): number {
