@@ -185,6 +185,25 @@ describe('the wheel', () => {
     expect(through - at).toBeGreaterThan(0.5);
     expect(through).toBeGreaterThan(0);
   });
+  test('goes as far as the player has set, and never past the nearest place without being asked', () => {
+    for (const pace of [0.2, 1, 5]) {
+      const e = lens();
+      e.pace = pace;
+      e.wheel(1);
+      expect(e.zoom / 4.6).toBeCloseTo(1.17 ** pace);
+      // However far a step goes: a wheel spun hard ends behind the bean, and one more turn goes on.
+      turn(e, 80, -1);
+      expect(e.zoom, `${pace}`).toBe(1.8);
+      const far = rest(e, 0.5);
+      for (let i = 1; i < far.length; i++) expect(far[i - 1] - far[i], `${pace}`).toBeLessThan(0.8);
+      expect(e.inside).toBe(false);
+      e.wheel(-1);
+      expect(e.zoom, `${pace}`).toBe(0);
+      rest(e, 0.5);
+      e.wheel(1);
+      expect(e.zoom, `${pace}`).toBe(1.8);
+    }
+  });
   test('counts from what the player sees when a wall holds the lens', () => {
     const house = BUILDINGS.find((b) => b.kind === 'house')!;
     const at = beside(house, 0, house.half![2] + 3);
@@ -201,4 +220,31 @@ describe('the wheel', () => {
     }
     expect(e.zoom).toBeLessThan(5);
   });
+});
+
+test('the view follows the hand at once, or softly for those who like it: as far, and no further', () => {
+  const at = v3(-72, 3.55, 47);
+  const e = lens();
+  const yaw = e.yaw;
+  e.look(200, 0);
+  expect(yaw - e.yaw).toBeCloseTo(0.46);
+  e.yaw = yaw;
+  e.soft = 1;
+  e.look(200, 0);
+  expect(e.yaw).toBe(yaw);
+  const gone: number[] = [];
+  for (let i = 0; i < 90; i++) {
+    e.update(nobody, terrain, [], at, STEP, 0, 0, 0, false);
+    gone.push(yaw - e.yaw);
+  }
+  // It answers in the next picture all the same.
+  expect(gone[0]).toBeGreaterThan(0.02);
+  expect(gone[0]).toBeLessThan(0.1);
+  for (let i = 1; i < gone.length; i++) expect(gone[i]).toBeGreaterThanOrEqual(gone[i - 1]);
+  expect(gone.at(-1)).toBeCloseTo(0.46, 3);
+  // Set back to at once, nothing is left over.
+  e.look(200, 0);
+  e.soft = 0;
+  e.update(nobody, terrain, [], at, STEP, 0, 0, 0, false);
+  expect(yaw - e.yaw).toBeCloseTo(0.92, 3);
 });

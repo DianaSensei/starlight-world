@@ -292,7 +292,8 @@ export class App {
   private tune(): void {
     const { keys, settings: s } = this;
     this.sound.volume(s.music, s.sound);
-    this.eye.wide = s.wide;
+    Object.assign(this.eye, { wide: s.wide, pace: s.zoom, soft: s.soft });
+    Object.assign(keys.speed, { mouse: s.mouse, pad: s.pad, turn: s.turn });
     keys.raw = s.raw;
     keys.slide = s.slide;
   }
@@ -611,7 +612,7 @@ export class App {
     keys.drives = !!m.players.get(m.you)?.seated;
     if (playing) keys.hold(dt);
     if (keys.dx || keys.dy) {
-      eye.look(keys.dx, this.settings.flip ? -keys.dy : keys.dy, this.settings.mouse);
+      eye.look(keys.dx, keys.dy * this.settings.tall * (this.settings.flip ? -1 : 1));
       this.lookIdle = 0;
     } else this.lookIdle += dt;
     keys.dx = keys.dy = 0;

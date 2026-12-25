@@ -33,6 +33,8 @@ export class Keys {
   raw = false;
   /** What a wheel and two fingers on a trackpad do. */
   slide: Slide = 'auto';
+  /** How much of what it does each of them turns the view: mouse, two fingers or a thumb, arrows. */
+  readonly speed = { mouse: 1, pad: 1, turn: 1 };
   readonly scroll = new Scroll();
   /** In a seat the arrows steer; on foot they turn the view. */
   drives = false;
@@ -102,8 +104,8 @@ export class Keys {
       if (!this.locked) return;
       const s = this.scroll.read(e, e.timeStamp, this.slide, this.ctrl);
       this.wheel += s.steps;
-      this.dx += s.x;
-      this.dy += s.y;
+      this.dx += s.x * this.speed.pad;
+      this.dy += s.y * this.speed.pad;
     }, { passive: false });
     // Safari tells of a pinch in its own way: how much larger than at its start.
     let wide = 1;
@@ -136,16 +138,17 @@ export class Keys {
     // Some browsers report one huge leap when the lock starts, others now and then.
     if (this.fresh) return void (this.fresh = false);
     const { leap, last } = this;
+    const k = this.speed.mouse;
     const far = (this.last = Math.hypot(x, y));
     this.leap = null;
     if (far > LEAP && last < SMALL && !leap) return void (this.leap = { x, y });
     // After a real flick the hand goes on the same way.
     if (leap && far > SMALL && x * leap.x + y * leap.y > 0) {
-      this.dx += leap.x;
-      this.dy += leap.y;
+      this.dx += leap.x * k;
+      this.dy += leap.y * k;
     }
-    this.dx += x;
-    this.dy += y;
+    this.dx += x * k;
+    this.dy += y * k;
   }
   /** What held keys do to the view, once a frame. */
   hold(dt: number): void {
@@ -155,7 +158,7 @@ export class Keys {
     const way = this.drives ? 0 : Number(this.down.has('ArrowRight')) - Number(this.down.has('ArrowLeft'));
     if (way && Math.sign(this.rate) === way) this.rate += (way * SPIN.to - this.rate) * Math.min(1, dt * SPIN.gain);
     else this.rate = way * SPIN.from;
-    this.dx += this.rate * dt;
+    this.dx += this.rate * dt * this.speed.turn;
   }
   /** A key pressed by a button on the screen. */
   press(code: string, shift = false): void {
