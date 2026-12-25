@@ -97,7 +97,7 @@ export class App {
     this.lens.onShot = (of) => this.cmd({ c: 'photo', of });
     this.lens.onTrouble = (text) => this.hud.note({ kind: 'bad', text });
     this.keys = new Keys(canvas);
-    this.coach = new Coach(this.keys, new Ashore(terrain));
+    this.coach = new Coach(this.keys, new Ashore(terrain), terrain);
     this.keys.blocked = () => this.panel !== null || this.mode === 'menu' || document.activeElement === this.hud.chatInput;
     this.keys.onKey = (c, e) => this.key(c, e);
     this.keys.onLeft = () => this.leftClick();

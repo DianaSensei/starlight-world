@@ -563,8 +563,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .menu.tuning .tune { display: grid; gap: 16px; padding: 6px; }
 .tune h2 { font-size: 34px; line-height: 1.1; color: var(--lamp); }
 #ui .tune .go { flex: none; text-shadow: none; }
-.tune .set { gap: 10px 14px; grid-template-columns: 150px 1fr; }
-.set { display: grid; grid-template-columns: 170px 1fr; gap: 12px 18px; align-items: center; }
+.tune .set { gap: 10px 14px; grid-template-columns: 150px minmax(0, 1fr); }
+.set { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px 18px; align-items: center; }
 .set[hidden] { display: none; }
 .sets { display: grid; gap: 16px; }
 .sets .again { margin-left: auto; }
@@ -624,8 +624,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .slot .ico { width: 32px; height: 32px; }
 .touch .veil { z-index: 3; }
 .touch .bar { z-index: 2; bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; }
-/* On a small phone its last slot would lie under the button that rolls. */
-@media (max-width: 700px) { .touch .bar { left: calc(50% - 46px); } }
+/* On a small phone its last slot would lie under the button that rolls: there it ends beside that button, with a rope or a wire in hand, too. */
+@media (max-width: 810px) { .touch .bar { left: auto; right: calc(max(12px, env(safe-area-inset-right)) + 155px); transform: none; } }
 .touch.hud { font-size: 13px; }
 .touch .orders { width: 210px; left: max(10px, env(safe-area-inset-left)); top: 8px; }
 .touch .order p:last-child:not(:nth-child(2)) { display: none; }
@@ -722,6 +722,14 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .menu { width: min(390px, 48vw); gap: 8px; max-height: 100dvh; overflow: auto; }
 .touch .menu h1 { font-size: 46px; }
 .touch .menu.tuning { width: min(470px, 60vw); }
+/* The smallest phones: narrower slots, and room for all buttons at the top in two rows. */
+@media (max-width: 640px) {
+  .touch .bar { gap: 3px; }
+  .touch .slot { width: 36px; }
+  .touch .orders, #ui.touch .coach { width: 172px; }
+  .touch .menu-pads { left: calc(max(10px, env(safe-area-inset-left)) + 179px); max-width: calc(100vw - 354px); }
+  .touch .tip:not(:empty) { font-size: 12px; padding-bottom: 6px; }
+}
 .touch .menu .lead { font-size: 14px; }
 .touch .menu .near { position: static; width: auto; }
 /* A phone held sideways is not high enough for all of it. Where friends are playing comes before what one does alone, and that shares a row with the settings. */
