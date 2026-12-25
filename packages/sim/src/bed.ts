@@ -32,8 +32,9 @@ export interface Slot {
 export const isBed = (k: PartKind): boolean => k !== 'bamboo' && FLAT.has(k);
 /** On how many sides goods on this cell could slide over an edge: neither a wall there nor more floor. */
 const brinks = (at: ReadonlySet<string>, p: Vec): number => [0, 1, 4, 5].filter((d) => !at.has(cellKey(p.x + DIRS[d].x, p.y + 1, p.z + DIRS[d].z)) && !at.has(cellKey(p.x + DIRS[d].x, p.y, p.z + DIRS[d].z))).length;
-/** A floor for goods with nothing round it: they slide off as soon as it moves. */
+/** A floor for goods with nothing round it: they slide off as soon as it moves, unless clamps or boxes hold them. */
 export function rimless(parts: readonly Pick<Part, 'kind' | 'x' | 'y' | 'z'>[]): boolean {
+  if (parts.some((p) => p.kind === 'clamp' || p.kind === 'icebox')) return false;
   const at = new Set(parts.map((p) => cellKey(p.x, p.y, p.z)));
   const free = parts.filter((p) => isBed(p.kind) && !at.has(cellKey(p.x, p.y + 1, p.z)));
   return free.length >= 4 && free.filter((p) => brinks(at, p) > 0).length > free.length * 0.4;

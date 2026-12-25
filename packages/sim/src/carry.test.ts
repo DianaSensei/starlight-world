@@ -1,7 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
-import { bedSlot } from './bed';
+import { bedSlot, rimless } from './bed';
+import { Builder } from './builder';
 import { Bot } from './bots';
+import { buildPreset } from './presets';
 import { Game } from './game';
 import { dist, makeRng, rotate, v3, type Vec } from './math';
 import type { Player } from './players';
@@ -255,4 +257,15 @@ test('goods never go on the posts behind the deck of a boat, unless somebody poi
   expect(goods.length).toBeGreaterThanOrEqual(3);
   expect(bedSlot(c.parts, c.parts[0].g, { p, q }, [], posts[0], me, 0.21)!.at.x).toBeCloseTo(posts[0].x, 2);
   b.g.world.dispose();
+});
+
+test('only a floor that lets goods slide off is called rimless', () => {
+  for (const id of ['cart', 'boat', 'junk', 'coldboat', 'hillvan'] as const) expect(rimless(buildPreset(id).parts)).toBe(false);
+  const b = new Builder();
+  b.box('wood', 0, 0, 0, 2, 0, 4);
+  expect(rimless(b.con.parts)).toBe(true);
+  b.box('bamboo', 0, 1, 0, 2, 1, 0);
+  b.box('bamboo', 0, 1, 4, 2, 1, 4);
+  for (const x of [0, 2]) b.box('bamboo', x, 1, 1, x, 1, 3);
+  expect(rimless(b.con.parts)).toBe(false);
 });
