@@ -14,6 +14,9 @@ test('feet know what they walk on', () => {
   expect(on(-90, -72)).toBe('snow');
   expect(on(128, 60)).toBe('sand');
   expect(on(-92, -114)).toBe('ice');
+  // The walk of boards in the fishing village, and the sand beside it.
+  expect(on(117, 72.3)).toBe('wood');
+  expect(on(117, 74.4)).toBe('sand');
   // Whoever stands above the ground stands on boards.
   expect(on(-45, 20, 0, 1)).toBe('wood');
   expect(on(14, 35.8, 0, 0.5)).toBe('stone');

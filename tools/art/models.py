@@ -302,29 +302,6 @@ def p_grass(s):
 
 
 @model
-def p_flower(s):
-    for i in range(3):
-        a = i * 2.1
-        x, z = math.cos(a) * .13, math.sin(a) * .13
-        s.rod((x, 0, z), (x * 1.3, .26 + i * .05, z * 1.3), .008, 'leaf', 3)
-        for k in range(5):
-            b = k / 5 * math.tau
-            s.ball((x * 1.3 + math.cos(b) * .04, .27 + i * .05, z * 1.3 + math.sin(b) * .04), .03, 'paint', (1, .5, 1), 4)
-        s.ball((x * 1.3, .28 + i * .05, z * 1.3), .022, 'yellow', seg=5)
-
-
-@model
-def p_flower2(s):
-    """The same flowers from afar."""
-    for i in range(3):
-        a = i * 2.1
-        x, z = math.cos(a) * .13, math.sin(a) * .13
-        s.rod((x, 0, z), (x * 1.3, .26 + i * .05, z * 1.3), .01, 'leaf', 3)
-        s.lathe((x * 1.3, .27 + i * .05, z * 1.3), [(0, -.012), (.068, .004), (.024, .022)], 'paint', 5)
-        s.lathe((x * 1.3, .27 + i * .05, z * 1.3), [(.026, .02), (0, .038)], 'yellow', 5)
-
-
-@model
 def p_bush(s, fill=1, leaf=.32):
     crown(s, [(0, .3, 0, .42), (.37, .22, .1, .3), (-.33, .22, .15, .32), (.05, .2, -.34, .3), (.12, .5, .06, .26), (-.18, .2, .36, .22)], 'leaf', 'leaf2', 0, fill, leaf)
 

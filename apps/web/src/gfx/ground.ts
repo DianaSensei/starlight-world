@@ -12,6 +12,7 @@ import { AURORA } from './aurora';
 import { NOISE, SURFACES, SurfacePlugin } from './material';
 import { POND_ICE } from './pond';
 import { PRESSED, type Prints } from './prints';
+import { REACH, SWASH } from './swash';
 
 /** Colour of meadow at world point `w`; the lawn and the ground below it share this. */
 export const GRASS = `
@@ -82,7 +83,7 @@ vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO
 #ifdef PRINTS
 ${PRESSED}
 #endif
-${WIDE}${LAVA}
+${WIDE}${LAVA}${SWASH}
 void lay(float l,float k,vec2 p,vec2 dx,vec2 dy,float tile,float bump,vec3 tint,vec3 U,vec3 V){if(k<.004)return;
 vec4 a=textureGrad(surfA,vec3(p/tile,l),dx/tile,dy/tile);vec4 b=textureGrad(surfB,vec3(p/tile,l),dx/tile,dy/tile);if(l>4.5&&l<5.5)gAsh=a.a;
 k=smoothstep(.26,.74,k+(a.a-gH)*2.6*k*(1.-k));vec2 s=b.xy*2.-1.;gC=mix(gC,a.rgb*a.rgb*tint,k);gS=mix(gS,(U*s.x+V*s.y)*bump,k);gH=mix(gH,a.a,k);gR=mix(gR,b.z,k);}
@@ -214,6 +215,17 @@ gC*=mix(vec3(1.),mix(vec3(.62,.58,.55),vec3(.66,.79,.96),clamp(gI,0.,1.)),pd);gO
 #endif
 if(po<.6){float pk=1.-sst(-.12,.10,po+.5*(n3-.5));if(pk>.004)pondIce(g,gx,gy,vEyePosition.xyz,pk,po);}
 gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp*(1.-airTop.w));
+// The end of each wave: a sheet of water runs up, white at its rim, and slides back. It leaves a thread of froth where it turned, and a sheen on what it wetted.
+if(airTop.w<.5&&w.y<.62&&w.y>-.06){float run=swashRun(g,0.,landEnv.x)-.09;float age=fract(run);float gale=1.+.7*airWet.z;float size=swashSize(floor(run));float fw=length(gx)+length(gy);vec4 z=wide(textureGrad(surfA,vec3(g*.62+.3,${LAYER.noise}.),gx*.62,gy*.62));
+float lip=(z.g-.5)*.09+(z.b-.5)*.05*up;float comes=sst(.9,1.,age)*swashSize(floor(run)+1.);float most=${REACH}*gale*size+lip;float edge=.012+${REACH}*gale*size*swashUp(age)+lip*(.45+.55*swashUp(age))+.03*max(comes,size*sst(.2,.0,age));float wide1=.012+fw*.5*(1.-up);
+float film=sst(wide1,-wide1,w.y-edge)*step(.02,age+.02);float wetted=sst(.03,-.03,w.y-most)*step(.2,age)*(1.-sst(.3,1.,age));
+float white=0.;if(max(film,wetted)>.01){vec2 lq=swashAt(g+w.y*2.*(1.-up));float big=holes(lq,landEnv.x);float small=holes(lq*2.7+3.7,landEnv.x);float fresh=max(sst(.75,.05,age)*size,comes);float lift=clamp(w.y/max(edge,.02),0.,1.);
+// The same froth as on the sea beside it, thickest at the rim that runs up.
+float k=(.34+.5*fresh)*.925*mix(1.,.8,lift)+.5*sst(.045,.006,edge-w.y)*(1.-sst(.2,.55,age));white=film*frothOf(k,big,small,fw*2.)*sst(.04,.4,k);
+// What stays behind where it turned.
+float tide=sst(.02+fw*.2,.004,abs(w.y-most))*step(.24,age)*(1.-sst(.3,.95,age));white=max(white,tide*sst(.3,.6,max(big,small*.9))*.8);}
+float shine=max(film,wetted*.8);
+gC*=mix(1.,.72,shine);gC=mix(gC,vec3(.80,.87,.92),white*.9);gR=mix(mix(gR,.1,shine),.8,white);gS*=1.-.9*shine;gP=max(gP,shine*(1.-white)*.75*step(.5,up));gH=mix(gH,.7,shine);}
 // From above the deep swallows the bed; whoever is down there sees it as it is.
 if(airTop.w<.5){gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));}else gC*=mix(vec3(1.),vec3(.86,.82,.74),sst(.2,-.9,w.y));
 if(hot>.01)lava(w,wx,wy,N0);

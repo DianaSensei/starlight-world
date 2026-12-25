@@ -36,10 +36,12 @@ import hats  # noqa: E402
 import islands  # noqa: E402
 import isles  # noqa: E402
 import march  # noqa: E402
+import meadow  # noqa: E402
 import kit  # noqa: E402
 import models  # noqa: E402
 import landmarks  # noqa: E402
 import light  # noqa: E402
+import beach  # noqa: E402
 import litter  # noqa: E402
 import nature  # noqa: E402
 import places  # noqa: E402
@@ -47,6 +49,7 @@ import power  # noqa: E402
 import reef  # noqa: E402
 import rigging  # noqa: E402
 import rocks  # noqa: E402
+import shrubs  # noqa: E402
 import ropes  # noqa: E402
 import shore  # noqa: E402
 import tackle  # noqa: E402
@@ -79,7 +82,7 @@ kit.material()
 obs = {}
 tris = 0
 # Goods and discoveries are drawn for icons alone.
-todo = {**models.ALL, **fishes.FISHES, **tackle.TACKLE, **catches.CATCHES, **aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **rocks.ROCKS, **bells.BELLS, **fair.FAIR, **kites.KITES, **lion.LION, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {})}
+todo = {**models.ALL, **fishes.FISHES, **tackle.TACKLE, **catches.CATCHES, **aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **beans.BEANS, **blocks.BLOCKS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **islands.ISLANDS, **isles.ISLES, **reef.REEF, **elder.ELDER, **dragon.DRAGON, **dress.DRESS, **rigging.RIGGING, **rocks.ROCKS, **bells.BELLS, **fair.FAIR, **kites.KITES, **lion.LION, **march.MARCH, **nature.NATURE, **light.LIGHT, **landmarks.LANDMARKS, **ropes.ROPES, **shore.SHORE, **things.THINGS, **litter.LITTER, **wall.WALL, **wares.WARES, **wear.WEAR, **wreck.WRECK, **yard.YARD, **({**goods.GOODS, **finds.FINDS} if '--icons' in args or opt('--sheet') else {}), **shrubs.SHRUBS, **meadow.MEADOW, **beach.BEACH}
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board', 't_shrine', 't_smithy', 't_igloo', 't_hut', 't_banyan', 't_dock')
 for i, (name, fn) in enumerate(todo.items()):
@@ -113,6 +116,8 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        'd_lion_head': .2, **{f'd_lion_{n}': .42 for n in ('mane', 'jaw', 'band', 'tail', 'brush')},
        # Trees, rocks and cliffs.
        'p_blossom': .2, 'p_green': .2, 'p_bush': .25, 'p_pine': .2, 'p_palm': .3, 'p_rock': .25, 'p_rockdark': .25, 'p_rocksnow': .25, 'p_cliff': .25, 'p_cliff2': .25, 'p_cliffdark': .3, 'p_cliffsnow': .25, 'p_lily': .25, 'p_mushroom': .25,
+       # These cast the shadows of the plants alone.
+       'p_hibis': .25, 'p_taro': .35, 'p_ti': .3, 'p_bush2': .35, 'p_hibis2': .35, 'p_pine2': .4, 'p_palm2': .45,
        # Lanterns hang by the hundred.
        't_lantern': .24, 't_lantern2': .24, 't_lantern3': .24, 't_lantern4': .24,
        'c_hen': .25, 'c_duck': .25, 'c_pig': .22,
@@ -120,11 +125,15 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        'b_body': .34, 'b_face': .3, 'b_foot': .16, 'b_gui': .16, 'b_eye': .4, **{f'b_{n}.{s}': .22 for n in ('palm', 'rest', 'fist') for s in 'lr'},
        # Woven patterns are painted face by face: with fewer of them they turn into blots.
        'b_sash': .75, 'd_wear_scarf': .6, 'd_wear_shawl': .45, 'h_wool': .55, 'h_cone': .4}
+# Rocks and cliffs stand in every view by the hundred: from here on (`LOW` in apps/web/src/gfx/land.ts) a third model takes over, which also casts the shadow of the second.
+LOW = ('p_rock', 'p_rockdark', 'p_rocksnow', 'p_cliff', 'p_cliff2', 'p_cliffdark', 'p_cliffsnow')
 if not only or '--far' in args:
     for name in [n for n in obs if n in FAR or (n in TWICE and n not in fittings.TINY) or n.startswith(('d_', 'h_'))]:
         ob = obs[name + '.far'] = kit.light(obs[name], TWICE[name]) if name in TWICE else kit.afar(obs[name], FAR.get(name, .22))
         ob.data.calc_loop_triangles()
         tris += len(ob.data.loop_triangles)
+        if name in LOW:
+            obs[name + '.far.far'] = kit.afar(ob, .25)
 print('@@ models', len(obs), 'triangles', tris)
 print('@@ heavy', sorted(((len(o.data.loop_triangles), n) for n, o in obs.items()), reverse=True)[:12])
 
@@ -143,7 +152,7 @@ elif new:
         path = os.path.join(OUT, file)
         # A patch keeps every other model as it lies in the file: a few seconds instead of a minute, for trying things out.
         old = kit.unpack(open(path, 'rb').read()) if only else {}
-        names = [n for m in todo for n in (m, m + '.far') if (n in new or n in old) and n.startswith('d_') == mine]
+        names = [n for m in todo for n in (m, m + '.far', m + '.far.far') if (n in new or n in old) and n.startswith('d_') == mine]
         data, nv = kit.pack({n: new.get(n) or old[n] for n in names}, fittings.REST)
         with open(path, 'wb') as f:
             f.write(data)

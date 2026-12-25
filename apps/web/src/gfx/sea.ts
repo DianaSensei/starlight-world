@@ -9,6 +9,7 @@ import { MAP, MAP_D, MAP_W, type Terrain } from '@starlight/sim';
 import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
 import { RIP, Ripples } from './ripple';
 import type { SkyState } from './sky';
+import { SWASH } from './swash';
 
 /** Each wave: direction, waves per metre (radians) and height. Most run with the wind, some across it. */
 const WAVES = Array.from({ length: 17 }, (_, i) => {
@@ -17,7 +18,7 @@ const WAVES = Array.from({ length: 17 }, (_, i) => {
 });
 const table = WAVES.map((w) => `vec4(${w.map((v) => v.toFixed(5)).join()})`).join();
 Effect.ShadersStore.pdSeaVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 viewProjection;uniform vec3 eye;varying vec3 vW;void main(){vec3 w=position;w.xz+=floor(eye.xz/8.)*8.;vW=w;gl_Position=viewProjection*vec4(w,1.);}';
-Effect.ShadersStore.pdSeaFragmentShader = `precision highp float;varying vec3 vW;uniform sampler2D bed;uniform vec3 eye;uniform vec4 p;uniform vec4 area;uniform sampler2D lampMap;uniform sampler2D rip;uniform sampler2D grain;uniform vec4 ripAt;${AIR_ALL}
+Effect.ShadersStore.pdSeaFragmentShader = `precision highp float;varying vec3 vW;uniform sampler2D bed;uniform vec3 eye;uniform vec4 p;uniform vec4 area;uniform sampler2D lampMap;uniform sampler2D rip;uniform sampler2D grain;uniform vec4 ripAt;${AIR_ALL}${SWASH}
 float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 q){vec2 i=floor(q);vec2 f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 // The same out of a picture of random dots, a quarter of the work. It moves in steps of 1/256: too coarse to bend the short waves with, fine for everything else.
@@ -43,8 +44,6 @@ vec2 s=(vec2(a,b)-.5)*.34*rough+vec2(sin(t*1.7),cos(t*1.3))*.05;float hit=dot(re
 sum+=smoothstep(.970,.997,hit)*smoothstep(.31,.1,length(f))*(j==0?1.-fract(o):fract(o));}return sum;}
 /** Rings of falling drops. */
 vec2 drops(vec2 q){vec2 g=vec2(0.);for(int k=0;k<3;k++){vec2 c=q*(1.5+.45*float(k))+float(k)*3.7;vec2 i=floor(c);float h=h2(i+float(k)*9.1);if(h>airWet.w)continue;float t=fract(p.x*1.05+h*7.);vec2 f=c-i-.5-.3*vec2(fract(h*17.)-.5,fract(h*31.)-.5);float r=length(f);float w=(r-t*.42)*24.;g+=f/max(r,.02)*sin(w)*exp(-w*w*.16)*(1.-t);}return g;}
-// How far it is to the middle of the nearest bubble.
-float holes(vec2 q){vec2 i=floor(q);vec2 f=fract(q);float a=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y));vec2 c=o+.5+.4*sin(p.x*.5+6.28*vec2(h2(i+o),h2(i+o+7.3)))-f;a=min(a,dot(c,c));}return sqrt(a);}
 void main(){vec3 sunDir=airDir.xyz;float shade=airCloud(vW.xz);vec3 sunCol=airSun.rgb*p.z*(1.-.7*shade);vec3 v=eye-vW;float dist=length(v);v/=dist;
 float up=abs(v.y);float foot=dist*.0016/sqrt(max(up,.02));
 // Wind lies unevenly on the water: long smooth lanes, lighter than the rest, and dark patches where a breath of it raises ripples and runs on.
@@ -83,16 +82,20 @@ float foam=0.;float froth=wake.z;
 if(gale>.15){vec2 q=mat2(.8,.6,-.6,.8)*vW.xz;float set=n1(q*.021+p.x*.02)*.65+n1(q.yx*.05-p.x*.03+9.)*.35;float torn=n1(q*.095+p.x*.06)*.6+n1(q*.33-p.x*.1)*.4;float lim=mix(.80,.53,gale)+(.5-set)*.36;
 float cap=max(capOf(spill.x,smoothstep(lim-.05,lim+.24,torn),foot),capOf(spill.y,smoothstep(lim+.08,lim+.34,1.-torn),foot)*.45);
 float lane=n1(vec2(dot(vW.xz,vec2(.765,-.644))*.62+n1(q*.045)*4.+n1(q*.19+5.)*1.5,dot(vW.xz,vec2(.644,.765))*.07+p.x*.03));cap=max(cap,smoothstep(.70,.98,lane)*smoothstep(.45,.95,gale)*smoothstep(.35,.75,torn)*set*.6);
-froth=max(froth,cap*smoothstep(.15,.5,gale)*.92*smoothstep(.4,2.,depth));}float rag=n1(vW.xz*3.1+7.);float wob=n1(vW.xz*.55);if(inside>.5&&depth<3.){vec2 px=vec2(1.2)/area.zw;vec2 sg=vec2(bedAt(uv+vec2(px.x,0.))-bedAt(uv-vec2(px.x,0.)),bedAt(uv+vec2(0.,px.y))-bedAt(uv-vec2(0.,px.y)))/2.4;float shore=depth/max(length(sg),.1);
+froth=max(froth,cap*smoothstep(.15,.5,gale)*.92*smoothstep(.4,2.,depth));}float rag=n1(vW.xz*3.1+7.);float coast=0.;if(inside>.5&&depth<3.){vec2 px=vec2(1.2)/area.zw;vec2 sg=vec2(bedAt(uv+vec2(px.x,0.))-bedAt(uv-vec2(px.x,0.)),bedAt(uv+vec2(0.,px.y))-bedAt(uv-vec2(0.,px.y)))/2.4;float shore=depth/max(length(sg),.1);
 if(shore<4.5){float grit=n1(vW.xz*4.3+p.x*.15);float wide=.05+foot*2.;
 // Waves run in, each with a crisp front and froth that thins out behind it.
-float ph=fract((shore+p.x*.42+wob*1.7)/2.4);float near=smoothstep(4.2,1.,shore)*smoothstep(2.4,.9,depth);float front=smoothstep(wide,0.,abs(ph-.09)-.03*grit*near)*smoothstep(.18,.5,grit+near*.3);
-foam=max(front*near*.9,smoothstep(.05,-.03,shore-.17-.16*grit-.07*sin(p.x*.9+wob*9.)));froth=max(froth,max(smoothstep(.8,.1,ph)*step(.09,ph)*near*.62,smoothstep(1.2,.2,shore)*smoothstep(2.4,.9,depth)*.8));}}
-// Froth: dense where it is fresh, then round holes open in it until only threads and dots are left.
-vec3 white=vec3(.93,.96,.97);if(froth>.03){vec2 lq=vW.xz*2.7+sl*.9+vec2(n1(vW.xz*1.3),rag)*.8;float big=holes(lq);float fine=holes(lq*2.7+3.7);float thick=froth*(.5+.85*rag);
-foam=max(foam,smoothstep(.8-thick*.72,.95-thick*.72+foot*3.,max(big,fine*.9))*smoothstep(.04,.4,froth)*mix(.72+.28*fine,.9,lost));white*=.86+.2*mix(fine,.5,lost);
+float bent=.12*(n1(vW.xz*.9)-.5);float run=swashRun(vW.xz,shore,p.x)+bent;float ph=fract(run);float size=swashSize(floor(run+.2));float near=smoothstep(4.2,1.,shore)*smoothstep(2.4,.9,depth);float front=smoothstep(wide,0.,abs(ph-.09)-.03*grit*near)*smoothstep(.18,.5,grit+near*.3);
+// At the edge it is white while a wave breaks there. Then the froth thins out until the next one comes.
+float age=fract(swashRun(vW.xz,0.,p.x)+bent-.09);float fresh=max(smoothstep(.75,.05,age),smoothstep(.9,1.,age))*size;
+coast=smoothstep(1.6,.5,shore);
+foam=front*near*.9*min(1.,size*1.3)*smoothstep(.05,.6,shore);froth=max(froth,max(smoothstep(.8,.1,ph)*step(.09,ph)*near*.62*size,max(smoothstep(1.3,.1,shore)*(.26+.4*fresh),smoothstep(.5,.0,shore)*(.34+.5*fresh))*smoothstep(2.4,.9,depth)));}}
+// Froth: dense where it is fresh, then full of holes.
+vec3 white=vec3(.93,.96,.97);if(froth>.03){vec2 lq=mix(vW.xz*2.7+sl*.9+vec2(n1(vW.xz*1.3),rag)*.8,swashAt(vW.xz),coast);float big=holes(lq,p.x);float fine=holes(lq*2.7+3.7,p.x);float thick=froth*(.5+.85*mix(rag,.5,coast*.8));
+foam=max(foam,frothOf(thick,big,fine,foot*3.)*smoothstep(.04,.4,froth)*mix(.72+.28*fine,.9,lost));white*=.86+.2*mix(fine,.5,lost);
 c+=vec3(.05,.2,.2)*light*min(froth,1.)*(1.-foam);}
-c=mix(c,white*(light*.92+.03),foam*.88);
+// The moon lights froth as it lights the sand beside it.
+c=mix(c,white*((light+sunCol*1.15*p.y)*.92+.03),foam*.88);
 float alpha=max(max(1.-see,fr),foam);
 vec4 hz=airHaze(vW,eye);float f=smoothstep(260.,800.,dist);c=mix(mix(c,hz.rgb,hz.a),airFar(-v,eye),f);alpha=mix(alpha,1.,max(hz.a,f));
 gl_FragColor=vec4(c,alpha);}`;

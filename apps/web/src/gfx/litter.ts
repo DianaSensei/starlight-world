@@ -1,7 +1,8 @@
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { Scene } from '@babylonjs/core/scene';
-import { CELL, coldness, fireness, flowAt, MAP, MAP_D, MAP_W, onCove, qAxis, qMul, qYaw, resourceNodes, v3, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { CELL, coldness, fireness, flowAt, MAP, MAP_D, MAP_W, onCove, resourceNodes, v3, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { hamlet, laidOut, lie } from './hamlet';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
 
@@ -22,14 +23,6 @@ const VILLAGE = { x: 126, z: 72, r: 44 };
 const TIDE = [0.36, 0.62] as const;
 /** The wind has blown from here for as long as anybody can remember; ridges of snow lie across it. */
 const WIND = 0.35;
-
-/** Steepest way up, and the turn that lays a thing on the slope. */
-function lie(t: Terrain, x: number, z: number, yaw: number): Quat {
-  const dx = (t.at(x + 0.5, z) - t.at(x - 0.5, z)) / 1;
-  const dz = (t.at(x, z + 0.5) - t.at(x, z - 0.5)) / 1;
-  const l = Math.hypot(dx, dz);
-  return l < 0.01 ? qYaw(yaw) : qMul(qAxis(v3(-dz / l, 0, dx / l), Math.atan(l)), qYaw(yaw));
-}
 
 /** Everything that lies about, the same every time. `clear`: neither a building nor a court; `open`: a meadow. */
 export function strew(...a: Parameters<typeof strewing>): Bit[] {
@@ -105,13 +98,13 @@ export function* strewing(t: Terrain, clear: Clear, open: Clear, share = 1): Gen
   const green = (m: number) => (x: number, z: number, y: number): boolean => y > 1.5 && t.slope(x, z) < 0.45 && coldness(x, z) < 0.1 && fireness(x, z) < 0.1 && Math.hypot(x - VILLAGE.x, z - VILLAGE.z) > VILLAGE.r && !onCove(x, z, 1) && open(x, z, m);
   yield* scatter(['d_stump0'], 16, 6, meadow, green(1.2), [0.85, 1.2]);
   yield* scatter(['d_twig0'], 30, 3, meadow, green(0.8), [0.8, 1.3]);
-  return bits;
+  return [...bits.filter((b) => !laidOut(b.at.x, b.at.z)), ...hamlet(t)];
 }
 
 /** Too small to be seen from farther away than this many times their own width. */
 const SPECK = 52;
 /** Things that stand up enough to throw a shadow worth its price. */
-const CASTS = /^d_(wood|vent|slab|balls|block|stump|twig|tussock|dune|frond)/;
+const CASTS = /^d_(wood|vent|slab|balls|block|stump|twig|tussock|dune|frond|tray|floats|coco|catch|castle)/;
 
 /** Is any place covered that is no farther than `wide` from there? Looks at the middle and at rings round it, no wider apart than a floor is. */
 export function touches(at: Vec, wide: number, covered: (x: number, z: number) => boolean): boolean {
