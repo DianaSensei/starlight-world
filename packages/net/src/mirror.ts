@@ -124,6 +124,8 @@ export interface PlayerView {
   hat: string;
   /** Number in the deeds of the town. */
   folk: number;
+  /** Has lost the line; the town waits for them. */
+  away: boolean;
   track: Track;
   face: number;
   faceNow: number;
@@ -166,6 +168,9 @@ export interface PlayerView {
   /** Has a fishing rod out. */
   rod: boolean;
 }
+
+/** Never the same number twice, not in another copy of the town either: what is drawn goes by it. */
+let revs = 0;
 
 /** The player's picture of the world, built only from server messages. */
 export class Mirror {
@@ -236,6 +241,7 @@ export class Mirror {
           v.color = p.color;
           v.hat = p.hat;
           v.folk = p.folk;
+          v.away = p.away;
         }
         if (this.town) this.onTown(this.town);
         return;
@@ -251,7 +257,7 @@ export class Mirror {
         const parts = m.con.parts;
         const v: ConView = {
           id: m.con.id, parts, byId: new Map(parts.map((p) => [p.id, p])), cells: new CellMap(parts), wires: m.con.wires, live: m.con.live, name: m.con.name, owner: m.con.owner, anchored: parts.some((p) => p.kind === 'foundation'),
-          bodies: new Map(), effort: old?.effort ?? new Map(), served: old?.served ?? 1, stored: old?.stored ?? 0, demand: old?.demand ?? 0, supply: old?.supply ?? 0, stress: old?.stress ?? new Map(), rev: (old?.rev ?? 0) + 1,
+          bodies: new Map(), effort: old?.effort ?? new Map(), served: old?.served ?? 1, stored: old?.stored ?? 0, demand: old?.demand ?? 0, supply: old?.supply ?? 0, stress: old?.stress ?? new Map(), rev: ++revs,
         };
         for (const b of m.bodies) {
           const t = old?.bodies.get(b[1]) ?? new Track();
@@ -392,7 +398,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', folk: 0, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, lamp: 0, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0, rod: false };
+      v = { id, name: '', color: 0, hat: '', folk: 0, away: false, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, lamp: 0, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0, rod: false };
       this.players.set(id, v);
     }
     return v;

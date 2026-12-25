@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { parseClientMsg, PROTOCOL, type Peer, type ServerMsg } from '@starlight/net';
+import { MENDS, parseClientMsg, PROTOCOL, type Peer, type ServerMsg } from '@starlight/net';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import type { Config } from './config';
 import { LOOPBACK, myNumber, sameMachine } from './near';
@@ -14,6 +14,9 @@ const RATE = 150;
 /** What may come in at once: when a line or this server stood still, two minutes of messages arrive together. */
 const BACKLOG = 3000;
 const HELLO_WITHIN = 8000;
+
+/** How long the bean of a player whose line ended stays as it is, s: it broke, or the page went away and may be loading again. Whoever left on purpose is gone at once. */
+const waits = (code: number): number => (code === 1006 || code === MENDS ? 45 : code === 1001 ? 10 : 0);
 
 /** Room files keep only this trace of a browser's secret. */
 const markOf = (key: string): string => createHash('sha256').update(key).digest('hex').slice(0, 24);
@@ -76,12 +79,12 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
     alive.add(ws);
     ws.on('pong', () => alive.add(ws));
     ws.on('error', () => ws.terminate());
-    ws.on('close', () => {
+    ws.on('close', (code) => {
       clearTimeout(hello);
       heard.delete(ws);
       const at = seats.get(ws);
       seats.delete(ws);
-      if (at) guard(`room ${at.room.code}: leaving`, () => at.room.host.leave(at.peer.id));
+      if (at) guard(`room ${at.room.code}: leaving`, () => at.room.host.lost(at.peer.id, waits(code)));
     });
     const send = (m: ServerMsg): void => {
       if (ws.readyState !== ws.OPEN) return;
@@ -113,8 +116,14 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
       if (m.t !== 'hello') return;
       clearTimeout(hello);
       if (m.protocol !== PROTOCOL) return ws.close(4003, 'Bản game đã cũ, tải lại trang nhé.');
-      const got = guard(`room ${code}: joining`, () => rooms.join(code, send, m.name, m.color, m.key && markOf(m.key))) ?? 'Chưa vào được phố này. Thử lại sau nhé.';
+      const got = guard(`room ${code}: joining`, () => rooms.join(code, send, m.name, m.color, m.key && markOf(m.key), m.tab)) ?? 'Chưa vào được phố này. Thử lại sau nhé.';
       if (typeof got === 'string') return ws.close(4004, got);
+      // The page has a new line; what is left of the old one must not take the bean along when it ends.
+      for (const [s, at] of [...seats]) {
+        if (at.peer !== got.peer) continue;
+        seats.delete(s);
+        s.close(4007, 'Phố này vừa mở ở một trang khác.');
+      }
       seats.set(ws, got);
       got.room.host.onOut = (id) => {
         for (const [s, at] of seats) if (at.room === got.room && at.peer.id === id) s.close(4005, 'Chủ phố đã mời bạn ra.');

@@ -14,12 +14,25 @@ export interface Peer {
   /** Last body report sent. */
   body: string;
   run: string;
+  /** Which bean it is, and in which page of that player. */
+  mark: string;
+  tab: string;
+  /** Its line broke; the town waits for it so long yet, s. */
+  away?: number;
+}
+/** Whose bean stood where when it was seen last, and when that was, ms. */
+type Spot = [mark: string, x: number, y: number, z: number, at: number];
+/** A town as a server saves it. */
+export interface TownSave extends SaveData {
+  spots?: Spot[];
 }
 export const MAX_PLAYERS = 8;
 /** How long somebody shown out has to wait, ms. */
 const BAR_MS = 10 * 60_000;
 /** After so many failed steps in a row a world does not come round by itself any more: two seconds. */
 const STUCK = 120;
+/** Whoever fell out of a town goes on where they were when they are back within this time, ms. */
+const SPOT_MS = 30 * 60_000;
 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 const r4 = (v: number): number => Math.round(v * 10000) / 10000;
@@ -38,6 +51,7 @@ export class Host {
 
   /** Players shown out by the keeper, by mark, and when they may come back, ms. */
   private readonly barred = new Map<string, number>();
+  private readonly spots = new Map<string, Spot>();
   /** Called when the keeper shows somebody out; whoever holds the line must cut it. */
   onOut: (id: number) => void = () => {};
   /**
@@ -49,22 +63,51 @@ export class Host {
   private faults = 0;
 
   /** `every`: world steps between two snapshots. */
-  constructor(R: typeof RAPIER, private readonly every: number, private readonly online: boolean, save?: SaveData) {
+  constructor(R: typeof RAPIER, private readonly every: number, private readonly online: boolean, save?: TownSave) {
     this.game = new Game(R);
     if (save) this.game.load(save);
     else raiseLookout(this.game);
     this.game.setDay(calendarDay(Date.now()));
+    for (const s of save?.spots ?? []) this.spots.set(s[0], s);
   }
 
-  /** `mark`: tells a returning bean from a new one; empty for a guest. Resolves to the reason when there is no way in. */
-  join(send: (m: ServerMsg) => void, name: string, color: number, mark = ''): Peer | string {
+  /**
+   * `mark`: tells a returning bean from a new one; empty for a guest. `tab`: tells a page whose line broke from another one of the same
+   * player. Resolves to the reason when there is no way in.
+   */
+  join(send: (m: ServerMsg) => void, name: string, color: number, mark = '', tab = ''): Peer | string {
     if (mark && (this.barred.get(mark) ?? 0) > Date.now()) return 'Chủ phố đã mời bạn ra. Lát nữa hãy quay lại.';
+    const old = tab && [...this.peers.values()].find((p) => p.tab === tab && p.mark === mark);
+    if (old) return this.back(old, send);
     if (this.peers.size >= MAX_PLAYERS) return `Phố này đã đủ ${MAX_PLAYERS} đậu.`;
-    const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0, body: '|0', run: '' };
+    const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0, body: '|0', run: '', mark, tab };
     this.peers.set(peer.id, peer);
     const bean = this.game.world.addPlayer(peer.id, name, color);
     enrol(this.game, bean, mark);
     dress(this.game, bean);
+    const spot = this.spots.get(mark);
+    this.spots.delete(mark);
+    if (spot && Date.now() - spot[4] < SPOT_MS) bean.body.setTranslation({ x: spot[1], y: spot[2] + 0.05, z: spot[3] }, true);
+    this.greet(peer);
+    for (const p of this.peers.values()) if (p !== peer) p.send({ t: 'note', note: { to: p.id, kind: 'info', text: `${bean.name} vừa vào phố.` } });
+    return peer;
+  }
+  /** The same page on a new line. Its bean is still here, with all it holds. */
+  private back(peer: Peer, send: (m: ServerMsg) => void): Peer {
+    const { away } = peer;
+    Object.assign(peer, { send, away: undefined, watch: 0, body: '|0', run: '' });
+    this.greet(peer);
+    if (away !== undefined) this.tell(peer, 'đã nối lại.');
+    return peer;
+  }
+  /** Something about one player for the others. */
+  private tell(peer: Peer, what: string): void {
+    const name = this.game.world.players.get(peer.id)?.name;
+    for (const p of this.peers.values()) if (p !== peer) p.send({ t: 'note', note: { to: p.id, kind: 'info', text: `${name} ${what}` } });
+  }
+  /** All there is to know about the town, for somebody who knows nothing of it. */
+  private greet(peer: Peer): void {
+    const { send } = peer;
     send({ t: 'welcome', you: peer.id, protocol: PROTOCOL, online: this.online });
     for (const id of this.game.world.constructs.keys()) send(this.conMsg(id));
     send(this.itemsMsg());
@@ -76,18 +119,42 @@ export class Host {
     if (this.game.world.casts.size) send({ t: 'casts', casts: castsState(this.game.world) });
     send(this.snap(true));
     this.who();
-    for (const p of this.peers.values()) if (p !== peer) p.send({ t: 'note', note: { to: p.id, kind: 'info', text: `${bean.name} vừa vào phố.` } });
-    return peer;
+  }
+  /** The line of a player broke. The bean stays as it is for so many seconds, so that the page finds it again. */
+  lost(id: number, seconds: number): void {
+    const peer = this.peers.get(id);
+    if (!peer) return;
+    if (!peer.tab || seconds <= 0) return this.leave(id);
+    Object.assign(peer, { away: seconds, send: () => {} });
+    this.idle(id);
+    this.who();
+    this.tell(peer, 'mất mạng, phố đang chờ.');
+  }
+  private spotOf({ id, mark }: Peer): Spot | undefined {
+    const bean = mark && this.game.world.players.get(id);
+    if (!bean) return undefined;
+    const { x, y, z } = bean.body.translation();
+    return [mark, r2(x), r2(y), r2(z), Date.now()];
+  }
+  /** The town, and where everybody is who may soon come back. */
+  save(): TownSave {
+    const now = Date.now();
+    const here = [...this.peers.values()].map((p) => this.spotOf(p)).filter((s) => !!s);
+    return { ...this.game.save(), spots: [...[...this.spots.values()].filter((s) => now - s[4] < SPOT_MS), ...here] };
   }
   leave(id: number): void {
-    if (!this.peers.delete(id)) return;
+    const peer = this.peers.get(id);
+    if (!peer) return;
+    const spot = peer.away === undefined ? undefined : this.spotOf(peer);
+    if (spot) this.spots.set(spot[0], spot);
+    this.peers.delete(id);
     const name = this.game.world.players.get(id)?.name;
     this.game.world.removePlayer(id);
     this.who();
     if (name) this.cast({ t: 'note', note: { to: 0, kind: 'info', text: `${name} vừa rời phố.` } });
   }
   private who(): void {
-    this.cast({ t: 'who', players: [...this.game.world.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, hat: p.hat, folk: p.folk })) });
+    this.cast({ t: 'who', players: [...this.game.world.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, hat: p.hat, folk: p.folk, away: this.peers.get(p.id)?.away !== undefined })) });
   }
   private cast(m: ServerMsg): void {
     for (const p of this.peers.values()) p.send(m);
@@ -129,6 +196,7 @@ export class Host {
 
   /** Advances by real time; at most a few steps so a slow machine slows down instead of freezing. */
   advance(seconds: number): number {
+    for (const p of [...this.peers.values()]) if (p.away !== undefined && (p.away -= seconds) <= 0) this.leave(p.id);
     this.acc = Math.min(this.acc + seconds, DT * 5);
     let n = 0;
     while (this.acc >= DT && !this.stuck) {

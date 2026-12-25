@@ -35,7 +35,7 @@ export function folkCard(h: FolkHost): HTMLElement {
       const mine = d.folk[me - 1]?.pals.includes(p.folk);
       const you = p.id === h.m.you;
       return el('div.foot',
-        el('div.who', el('i', { style: { background: PAINTS[p.color] ?? PAINTS[0] } }), el('b', p.name), el('span.soft', [you && 'bạn', p.folk === KEEPER && 'chủ phố', !p.folk && 'khách'].filter(Boolean).join(', '))),
+        el('div.who', el('i', { style: { background: PAINTS[p.color] ?? PAINTS[0] } }), el('b', p.name), el('span.soft', [you && 'bạn', p.folk === KEEPER && 'chủ phố', !p.folk && 'khách', p.away && 'mất mạng'].filter(Boolean).join(', '))),
         !you && el('div.rowb',
           el('button.go', { onclick: () => h.visit(p.id) }, 'Tới chỗ bạn ấy'),
           d.own && me > 0 && p.folk > 0 && el(`button${mine ? '.on' : ''}`, { onclick: () => h.send({ c: 'pal', who: p.folk, on: !mine }) }, mine ? 'Đang sửa chung' : 'Cho sửa đồ của tôi'),

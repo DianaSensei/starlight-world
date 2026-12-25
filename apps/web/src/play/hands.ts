@@ -88,7 +88,7 @@ export class Hands {
   winding = false;
   private setLabel = 'Đặt xuống';
   readonly wiring: Wiring;
-  private readonly near: Reach;
+  readonly near: Reach;
   private readonly big = new BigFish();
   /** -1 uses each part's own colour. */
   paint = -1;

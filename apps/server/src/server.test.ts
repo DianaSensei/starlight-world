@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir, type NetworkInterfaceInfo } from 'node:os';
 import path from 'node:path';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { PROTOCOL, type ClientMsg, type ServerMsg, type Snap } from '@starlight/net';
+import { MENDS, PROTOCOL, type ClientMsg, type ServerMsg, type Snap } from '@starlight/net';
 import { idleInput } from '@starlight/sim';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -24,9 +24,9 @@ class Client {
   closed = '';
   you = 0;
   readonly ws: WebSocket;
-  constructor(port: number, room: string, name: string, origin = 'http://localhost:5188', key = '') {
+  constructor(port: number, room: string, name: string, origin = 'http://localhost:5188', key = '', tab = '') {
     this.ws = new WebSocket(`ws://127.0.0.1:${port}/?room=${room}`, { origin });
-    this.ws.on('open', () => this.send({ t: 'hello', protocol: PROTOCOL, name, color: 1, key }));
+    this.ws.on('open', () => this.send({ t: 'hello', protocol: PROTOCOL, name, color: 1, key, tab }));
     this.ws.on('message', (d) => {
       const m = JSON.parse(String(d)) as ServerMsg;
       if (m.t === 'welcome') this.you = m.you;
@@ -133,6 +133,85 @@ test('a flood is cut off and a damaged save is put aside', async () => {
   expect(readdirSync(dir).some((f) => f.startsWith('BAD.json.broken'))).toBe(true);
   for (let i = 0; i < 4000; i++) a.send({ t: 'watch', con: 1 });
   await until(() => a.closed.startsWith('4002'));
+});
+
+test('a page whose line broke gets its bean back, with what it holds', async () => {
+  const s = await start();
+  const [key, tab] = ['c'.repeat(20), 'd'.repeat(16)];
+  const page = (t = tab): Client => new Client(s.port, 'LINE1', 'An', undefined, key, t);
+  const b = new Client(s.port, 'LINE1', 'Bình');
+  const a = page();
+  await until(() => a.you > 0 && b.you > 0 && !!b.snap, 'both in');
+  const { game, peers } = s.rooms.open.get('LINE1')!.host;
+  const bean = game.world.players.get(a.you)!;
+  const crate = game.world.spawnItem('crate', bean.body.translation());
+  game.world.hold(bean, crate.id);
+  const told = (c: Client): string[] => c.got.flatMap((m) => (m.t === 'note' ? [m.note.text] : []));
+  const seen = (): boolean | undefined => b.got.flatMap((m) => (m.t === 'who' ? [m] : [])).at(-1)!.players.find((p) => p.id === a.you)?.away;
+  a.ws.terminate();
+  await until(() => !!seen(), 'the others see it');
+  expect(told(b)).toContain('An mất mạng, phố đang chờ.');
+  // Another page of the same player is somebody else, and the first one finds its bean.
+  const other = page('e'.repeat(16));
+  await until(() => other.you > 0, 'the other page');
+  expect(other.you).not.toBe(a.you);
+  const again = page();
+  await until(() => !!again.snap, 'back in');
+  expect(again.you).toBe(a.you);
+  expect(game.world.players.get(a.you)!.carry).toBe(crate.id);
+  expect(seen()).toBe(false);
+  expect(told(b)).toContain('An đã nối lại.');
+  // The old line may still seem to be there. It goes, and does not take the bean along.
+  const third = page();
+  await until(() => !!third.snap && again.closed !== '', 'a third line');
+  expect([third.you, again.closed]).toEqual([a.you, '4007 Phố này vừa mở ở một trang khác.']);
+  expect(peers.has(a.you)).toBe(true);
+  // A page that tries a new line gives the old one up, and that word may be the first to arrive.
+  third.ws.close(MENDS);
+  await until(() => !!seen(), 'waited for');
+  const fourth = page();
+  await until(() => !!fourth.snap, 'a fourth line');
+  expect([fourth.you, game.world.players.get(a.you)!.carry]).toEqual([a.you, crate.id]);
+  // Whoever goes on purpose is gone at once.
+  fourth.ws.close(1000);
+  await until(() => !peers.has(a.you), 'gone');
+  for (const c of [b, other]) c.ws.close();
+});
+
+test('a bean is back where it stood when the server starts again, and soon after its line broke for good', async () => {
+  let s = await start();
+  const [key, tab] = ['f'.repeat(20), 'a'.repeat(16)];
+  const page = (): Client => new Client(s.port, 'SPOT1', 'An', undefined, key, tab);
+  const where = (c: Client): number[] => c.snap!.players.find((p) => p[0] === c.you)!.slice(1, 4) as number[];
+  const put = (c: Client, x: number, z: number): void => {
+    const { world } = s.rooms.open.get('SPOT1')!.host.game;
+    world.players.get(c.you)!.body.setTranslation({ x, y: world.terrain.ground(x, 9, z) + 0.7, z }, true);
+  };
+  const a = page();
+  await until(() => !!a.snap, 'in');
+  put(a, -60, 38);
+  await until(() => Math.abs(where(a)[0] + 60) < 0.2, 'walks');
+  await server!.close();
+  s = await start();
+  const b = page();
+  await until(() => !!b.snap, 'in again');
+  expect(Math.hypot(where(b)[0] + 60, where(b)[2] - 38)).toBeLessThan(0.5);
+  put(b, -50, 36);
+  const { host } = s.rooms.open.get('SPOT1')!;
+  b.ws.terminate();
+  await until(() => host.peers.get(b.you)?.away !== undefined, 'the line is gone');
+  host.peers.get(b.you)!.away = 0.05;
+  await until(() => !host.peers.size, 'waited for long enough');
+  const c = page();
+  await until(() => !!c.snap, 'back later');
+  expect(Math.hypot(where(c)[0] + 50, where(c)[2] - 36)).toBeLessThan(0.5);
+  // On purpose is on purpose: then a visit begins where all of them do.
+  c.ws.close();
+  await until(() => !host.peers.size, 'gone');
+  const d = page();
+  await until(() => !!d.snap, 'a new visit');
+  expect(Math.hypot(where(d)[0] + 50, where(d)[2] - 36)).toBeGreaterThan(5);
+  d.ws.close();
 });
 
 test('whoever comes back after half a minute without a signal stays in the town', async () => {
