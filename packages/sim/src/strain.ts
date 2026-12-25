@@ -23,6 +23,8 @@ const LEVEL = 0.85;
 /** A boat that leans more than this lies on its side or on its back, cosine. */
 const TIPPED = 0.9;
 const UP: Vec = { x: 0, y: 1, z: 0 };
+/** Ground below this is under the sea, m. What cannot swim is pulled up to here for the work: its lowest part just above the water. */
+const DRY = -0.35;
 /** Uneven ground still holds a block up that is this far above it, metres. */
 const SINK = 0.15;
 
@@ -74,8 +76,10 @@ export interface Worn {
   /** Held machines with weight over nothing, and those just let go: how high and how big they were, since when, and who was on them. */
   doubt: Map<number, number>;
   loose: Map<number, { y: number; n: number; since: number; who: number[] }>;
+  /** Machines that somebody stopped by hand: who, and whether their driver has let go of the controls since. */
+  kept: Map<number, { by: number; idle: boolean }>;
 }
-export const newWorn = (): Worn => ({ loaded: new Set(), over: new Map(), doubt: new Map(), loose: new Map() });
+export const newWorn = (): Worn => ({ loaded: new Set(), over: new Map(), doubt: new Map(), loose: new Map(), kept: new Map() });
 
 /** Whether props stand under this part of a held machine. */
 export function propped(w: World, m: Machine, p: Part): boolean {
@@ -83,9 +87,57 @@ export function propped(w: World, m: Machine, p: Part): boolean {
   for (let n = m.cells.next(low, 3); n; n = m.cells.next(low, 3)) low = n;
   return under(w, m, low, m.posOf(low), CELL / 2 + PROP, false);
 }
+/** Whether any of these cells dips into the sea, or is no more than `above` it, m. */
+export const inSea = (cells: readonly Vec[], ground: (x: number, y: number, z: number) => number, above = 0): boolean => cells.some((o) => o.y < CELL / 2 + above && ground(o.x, o.y + 1, o.z) < DRY);
+const NOTHING_BELOW = 'Bên dưới không có gì đỡ nên không giữ yên máy được.';
+const TOO_HEAVY = 'Chở nặng quá, nước không đỡ nổi. Bớt hàng hoặc thêm phao.';
+/** Why the sea does not carry a held machine with all that rests on it. Nothing when it does: then it lies at anchor. */
+function sinks(w: World, m: Machine): string | undefined {
+  const cells = m.con.parts.map((p) => ({ ...m.posOf(p), vol: volOf(p) }));
+  // Built just above the water, it is as good as in it.
+  const by = inSea(cells, (x, y, z) => w.terrain.ground(x, y, z), CELL / 2) ? floatsBy(cells, m.totalMass) : undefined;
+  if (by === undefined || by < -CELL / 2) return NOTHING_BELOW;
+  let kg = m.totalMass;
+  for (const h of m.partOf.keys()) kg += (w.bear.get(h) ?? 0) / 9.81;
+  return floatsBy(cells, kg) === undefined ? TOO_HEAVY : undefined;
+}
+/** Goods and beans that stand on a machine, and what stands on those. */
+function carried(w: World, m: Machine): RAPIER.RigidBody[] {
+  const out = new Map<number, RAPIER.RigidBody>();
+  // Floors, too, that several blocks make together.
+  const floors = [...m.bodies.values()].flatMap((b) => Array.from({ length: b.numColliders() }, (_, i) => b.collider(i)));
+  for (const f of floors) w.phys.contactPairsWith(f, (o) => {
+    const b = o.parent();
+    if (!b?.isDynamic() || out.has(b.handle) || w.ownerAt(o.handle) !== undefined || o.translation().y < f.translation().y) return;
+    out.set(b.handle, b);
+    floors.push(o);
+  });
+  return [...out.values()];
+}
+/** Somebody stops a machine by hand. What stands on it stops with it, or it would be thrown overboard. */
+export function keep(w: World, c: Construct, by: number): void {
+  const m = w.machines.get(c.id);
+  const b = m?.bodies.get(m.mainGroup());
+  if (m && b?.isDynamic()) for (const o of carried(w, m)) {
+    o.setLinvel(sub(o.linvel(), b.velocityAtPoint(o.translation())), true);
+    o.setAngvel(sub(o.angvel(), b.angvel()), true);
+  }
+  w.setLive(c, false);
+  w.worn.kept.set(c.id, { by, idle: false });
+}
+/** A driver who takes the controls of a machine that was stopped by hand means to go on. */
+function stepKept(w: World): void {
+  for (const [c, k] of w.worn.kept) {
+    const con = w.constructs.get(c);
+    if (!con || con.live) w.worn.kept.delete(c);
+    else if (![...w.players.values()].some((p) => p.seat?.c === c && Object.values(p.input.drive).some(Boolean))) k.idle = true;
+    else if (k.idle) w.setLive(con, true);
+  }
+}
 /** Lets go of held machines that somebody or something rests on where nothing holds them up. */
 export function stepHolds(w: World): void {
-  const { doubt, loose } = w.worn;
+  stepKept(w);
+  const { doubt, loose, kept } = w.worn;
   const over = new Set<number>();
   for (const [h, f] of w.bear) {
     const c = w.ownerAt(h);
@@ -93,30 +145,33 @@ export function stepHolds(w: World): void {
     if (c === undefined || !m || f < LIGHT || m.con.live || over.has(c)) continue;
     if (!propped(w, m, m.partOf.get(h)!)) over.add(c);
   }
+  for (const c of over) if (kept.has(c) && !sinks(w, w.machines.get(c)!)) over.delete(c);
   for (const c of doubt.keys()) if (!over.has(c)) doubt.delete(c);
   for (const c of over) {
     const n = (doubt.get(c) ?? 0) + 1;
     doubt.set(c, n);
     if (n < LOOKS) continue;
     const m = w.machines.get(c)!;
+    const by = kept.get(c)?.by;
+    const why = by !== undefined && sinks(w, m);
     if (isPlank(m.con.parts)) loose.set(c, { y: middle(m).y, n: m.con.parts.length, since: w.time, who: near(w, m) });
+    else if (why) w.onLoose([...new Set([by, ...near(w, m)])], 'bad', why);
     w.setLive(m.con, true);
   }
   for (const [c, l] of loose) {
     if (w.time - l.since < 0.8) continue;
     loose.delete(c);
     const m = w.machines.get(c);
-    w.onLoose(l.who, !m || m.con.parts.length < l.n || middle(m).y < l.y - 0.4);
+    const fell = !m || m.con.parts.length < l.n || middle(m).y < l.y - 0.4;
+    w.onLoose(l.who, fell ? 'bad' : 'info', looseNote(fell));
   }
 }
 const middle = (m: Machine): Vec => scale(m.con.parts.reduce((v, p) => add(v, m.posOf(p)), v3()), 1 / m.con.parts.length);
 const near = (w: World, m: Machine): number[] => [...w.players.values()].filter((p) => m.con.parts.some((q) => dist(m.posOf(q), p.body.translation()) < 1.6)).map((p) => p.id);
 /** Why the floor went, or how it lies now. */
-export const looseNote = (fell: boolean): string =>
+const looseNote = (fell: boolean): string =>
   fell ? 'Sàn chưa có móng, chỉ được giữ tạm nên không đỡ nổi ai. Đặt móng đá ở hai bờ rồi kéo sàn từ móng ra.' : 'Sàn chưa có móng nên chỉ nằm gác lên hai đầu: đi được, nhưng dễ trượt. Muốn chắc thì đóng móng.';
 
-/** What cannot swim is pulled up to here for the work, m: its lowest part just above the sea. */
-const DRY = -0.35;
 /**
  * Where a machine is held for the work: upright, clear of the ground. A thing of blocks that lies nearly straight
  * goes back into the grid of the town, so that foundations and other buildings can still be joined to it.
@@ -135,7 +190,7 @@ export function heldPose(m: Machine, ground: (x: number, y: number, z: number) =
   const p = grid ? v3(cell(at.x), at.y, cell(at.z)) : at;
   const cells = m.con.parts.map((part) => ({ part, ...add(p, rotate(q, localCentre(part))), vol: volOf(part) }));
   // A boat stays as deep in the water as it lies there. Lifted out, it would fall back in when it is let go, and a loaded one goes over.
-  const swims = !grid && cells.some((o) => o.y < CELL / 2 && ground(o.x, o.y + 1, o.z) < DRY) ? floatsBy(cells, m.totalMass) : undefined;
+  const swims = !grid && inSea(cells, ground) ? floatsBy(cells, m.totalMass) : undefined;
   // One on its back, or pushed far down, is brought to where it floats.
   const least = swims === undefined || (rotate(b.rotation(), UP).y > TIPPED && swims < CELL) ? 0 : swims;
   let lift = -1e9;

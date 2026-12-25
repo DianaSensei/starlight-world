@@ -3,8 +3,9 @@ import { Bot } from './bots';
 import { Builder } from './builder';
 import { isAligned, type Construct } from './construct';
 import { drawLookout, ON_TOP, raiseLookout } from './lookout';
-import { v3 } from './math';
+import { dist, v3, type Vec } from './math';
 import { analyse, WALKER } from './structure';
+import { drive } from './testkit';
 
 const newest = (b: Bot): Construct => [...b.g.world.constructs.values()].at(-1)!;
 /** Wooden boards laid by dragging, level with both banks of the canal. */
@@ -108,6 +109,70 @@ test('whoever stands on a floating raft builds on without lifting it out of the 
   expect(up - y).toBeLessThan(0.1);
   w.dispose();
 });
+
+/** The boat of the story on the open sea, its driver in the seat and the goods on the deck. */
+async function loadedBoat(): Promise<{ b: Bot; c: Construct }> {
+  const b = await Bot.at('boat');
+  const c = b.stamp('boat', 60, 0, 48);
+  b.sit(c);
+  b.run(1.5);
+  const m = b.g.world.machines.get(c.id)!;
+  const deck = c.parts.filter((p) => p.kind === 'wood');
+  for (const [i, id] of b.items().entries()) {
+    const at = m.posOf(deck.find((p) => p.x === deck[0].x + (i % 3) && p.z === deck[0].z + 1 + Math.floor(i / 3))!);
+    b.load(id, v3(at.x, at.y + 0.6, at.z));
+  }
+  b.run(1.5);
+  return { b, c };
+}
+
+test('a loaded boat that is stopped by hand lies at anchor until its driver gives gas again', async () => {
+  const { b, c } = await loadedBoat();
+  const w = b.g.world;
+  const at = (): Vec => w.machines.get(c.id)!.posOf(c.parts[0]);
+  drive(b.me, { fwd: 1 });
+  b.run(2);
+  b.cmd({ c: 'live', con: c.id, on: false });
+  const [there, high] = [at(), b.items().map((id) => w.itemPos(id).y)];
+  // The key for gas is still down: that does not count as wanting to go on.
+  b.run(3);
+  expect(c.live).toBe(false);
+  expect(dist(at(), there)).toBeLessThan(0.01);
+  expect(b.items().map((id, i) => Math.abs(w.itemPos(id).y - high[i]) < 0.1)).toEqual([true, true, true, true, true, true]);
+  drive(b.me, {});
+  b.run(1);
+  expect(c.live).toBe(false);
+  drive(b.me, { fwd: 1 });
+  b.run(2);
+  expect(c.live).toBe(true);
+  expect(dist(at(), there)).toBeGreaterThan(1);
+  w.dispose();
+}, 20000);
+
+test('what neither water nor ground carries does not stay where it was stopped, and whoever stopped it is told', async () => {
+  for (const [y, word] of [[0, 'nước không đỡ nổi'], [6, 'không có gì đỡ']] as const) {
+    const b = await Bot.at('great');
+    const w = b.g.world;
+    b.go(58, 1, 47);
+    // Six floats carry some 720 kg.
+    b.cmd({ c: 'row', kind: 'float', con: 0, x: 120, y, z: 97, dir: 2, yaw: 0, paint: 0, to: { x: 122, y, z: 98 } });
+    const c = newest(b);
+    b.cmd({ c: 'live', con: c.id, on: false });
+    b.g.notes = [];
+    const at = w.machines.get(c.id)!.posOf(c.parts[0]);
+    for (let i = 0; i < 12; i++) w.spawnItem('heavy', v3(at.x + (i % 3) * 0.5, at.y + 0.5 + Math.floor(i / 6) * 0.48, at.z + (Math.floor(i / 3) % 2) * 0.5));
+    const said: string[] = [];
+    b.run(2, () => {
+      for (const n of b.g.notes.splice(0)) said.push(n.text);
+      return c.live;
+    });
+    b.run(0.2);
+    for (const n of b.g.notes.splice(0)) said.push(n.text);
+    expect(c.live).toBe(true);
+    expect(said.join()).toContain(word);
+    w.dispose();
+  }
+}, 20000);
 
 test('boards that settled a little go back into the grid, so a foundation still joins them', async () => {
   const b = await Bot.at('bridge');

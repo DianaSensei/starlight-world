@@ -473,7 +473,8 @@ export class App {
       case 'KeyF': {
         const c = h.nearestMachine(7, (x) => !x.anchored);
         if (!c) return this.hud.note({ kind: 'info', text: 'Không có máy nào gần đây.' });
-        this.hud.note({ kind: 'info', text: c.live ? 'Đã giữ máy lại, sửa thoải mái.' : 'Máy được thả ra.' });
+        const drives = this.mirror.players.get(this.mirror.you)?.seated;
+        this.hud.note({ kind: 'info', text: !c.live ? 'Máy được thả ra.' : drives ? 'Đã giữ máy đứng yên. Nhấn ga là chạy tiếp.' : 'Đã giữ máy lại, sửa thoải mái.' });
         return this.cmd({ c: 'live', con: c.id, on: !c.live });
       }
       case 'KeyK': {
