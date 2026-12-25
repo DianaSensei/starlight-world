@@ -15,10 +15,16 @@ const configFile = path.join(root, 'apps/web/vite.config.ts');
 const outDir = path.join(root, 'dist/lan');
 const server = path.join(root, 'dist/server-lan.mjs');
 
-const free = (n) => new Promise((done) => {
-  const s = createServer().once('error', () => done(false)).once('listening', () => s.close(() => done(true)));
-  s.listen(n, '0.0.0.0');
+const tryPort = (n, host) => new Promise((done) => {
+  const s = createServer().once('error', (e) => done(e.code)).once('listening', () => s.close(() => done('free')));
+  s.listen(n, host);
 });
+// One after another: what listens on localhost alone does not keep us from the port, but browsers on this machine would reach it in our place.
+async function free(n) {
+  if ((await tryPort(n, '0.0.0.0')) !== 'free') return false;
+  for (const own of ['127.0.0.1', '::1']) if ((await tryPort(n, own)) === 'EADDRINUSE') return false;
+  return true;
+}
 // Asked first, so that nothing is built over a game that is running.
 for (const [name, n] of [['PAGE', page], ['PORT', port]]) if (!(await free(n))) {
   console.error(`Port ${n} is taken, so the game may be running already: look at http://localhost:${page}/. Otherwise choose another port with ${name}=.`);

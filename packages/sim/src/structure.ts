@@ -1,4 +1,5 @@
-import { CELL, cellKey, DIRS, type Dir } from './grid';
+import { CELL, DIRS, type Dir } from './grid';
+import type { Vec } from './math';
 import { kgOf, partDef } from './parts';
 import type { Part } from './construct';
 
@@ -11,174 +12,259 @@ export interface Stress {
   parent: Map<number, number>;
 }
 
+/** Joints that bend together: the parts they hold, by index, and what they take between them, N·m. */
+interface Cut {
+  with: number[];
+  hold: number;
+}
+/** How one rigid body hangs together. That does not depend on what stands on it, so one frame answers for many loads. */
+export interface Frame {
+  parts: readonly Part[];
+  /** The part each one hangs from, by index: -1 for what stands by itself, -2 for what hangs in the air. */
+  up: Int32Array;
+  /** From the foundations outwards. */
+  order: Int32Array;
+  /** Weight and place of each part, and the middle of the joint that holds it, in cells. */
+  own: { kg: Float64Array; x: Float64Array; z: Float64Array; jx: Float64Array; jz: Float64Array };
+  /** The joint that holds each part. One that stands upright bends along x or along z, and has others beside it for each. */
+  cuts: (Cut | { x: Cut; z: Cut } | null)[];
+}
+
 /**
- * Bending analysis of one rigid body that stands on foundations. Every part finds the shortest way to a foundation;
- * weights and live loads add up along that tree, and each sideways joint carries the bending moment of what hangs on it.
- * Joints stacked on top of each other work as one deeper beam, whose strength grows with the square of its depth.
+ * Every part finds the shortest way to a foundation; weights and live loads add up along that tree, and each sideways joint
+ * carries the bending moment of what hangs on it. Joints stacked on top of each other work as one deeper beam, whose strength
+ * grows with the square of its depth.
  * `stands`: parts that lie on something, for a body without foundations.
  */
-export function analyse(parts: readonly Part[], load?: ReadonlyMap<number, number>, stands?: ReadonlySet<number>): Stress {
-  const at = new Map(parts.map((p) => [cellKey(p.x, p.y, p.z), p]));
-  const cost = new Map<Part, number>();
-  const parent = new Map<Part, Part>();
-  const heap: Part[] = [];
-  for (const p of parts) {
-    if (p.kind !== 'foundation' && !stands?.has(p.id)) continue;
-    cost.set(p, 0);
-    heap.push(p);
+export function frameOf(parts: readonly Part[], stands?: ReadonlySet<number>): Frame {
+  const low = { x: Infinity, y: Infinity, z: Infinity };
+  const top = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (const p of parts) for (const k of ['x', 'y', 'z'] as const) {
+    low[k] = Math.min(low[k], p[k]);
+    top[k] = Math.max(top[k], p[k]);
   }
+  // Numbers one free cell around everything, so that a neighbour never wraps round to the other side.
+  const [ny, nz] = [top.y - low.y + 21, top.z - low.z + 21];
+  const key = (x: number, y: number, z: number): number => ((x - low.x + 10) * ny + (y - low.y + 10)) * nz + (z - low.z + 10);
+  const cells = new Map<number, number>();
+  parts.forEach((p, i) => cells.set(key(p.x, p.y, p.z), i));
+  const at = (x: number, y: number, z: number): number => cells.get(key(x, y, z)) ?? -1;
+  const up = new Int32Array(parts.length).fill(-2);
+  const cost = new Float64Array(parts.length).fill(Infinity);
+  const done = new Uint8Array(parts.length);
   // Small bucket queue: costs are multiples of 0.1.
-  const buckets: Part[][] = [heap];
-  const push = (p: Part, c: number): void => {
-    const i = Math.round(c * 10);
-    (buckets[i] ??= []).push(p);
-  };
-  const order: Part[] = [];
-  const done = new Set<Part>();
+  const buckets: number[][] = [[]];
+  parts.forEach((p, i) => {
+    if (p.kind !== 'foundation' && !stands?.has(p.id)) return;
+    cost[i] = 0;
+    up[i] = -1;
+    buckets[0].push(i);
+  });
+  const order: number[] = [];
   for (let i = 0; i < buckets.length; i++) {
     const b = buckets[i];
     if (!b) continue;
     for (let j = 0; j < b.length; j++) {
       const p = b[j];
-      if (done.has(p)) continue;
-      done.add(p);
+      if (done[p]) continue;
+      done[p] = 1;
       order.push(p);
+      const { x, y, z } = parts[p];
       for (let d = 0; d < 6; d++) {
         const v = DIRS[d];
-        const n = at.get(cellKey(p.x + v.x, p.y + v.y, p.z + v.z));
-        if (!n || done.has(n)) continue;
-        const c = (cost.get(p) ?? 0) + (d === 2 ? 1 : d === 3 ? 2.5 : 2.2);
-        if (c < (cost.get(n) ?? Infinity) - 1e-9) {
-          cost.set(n, c);
-          parent.set(n, p);
-          push(n, c);
-        }
+        const n = at(x + v.x, y + v.y, z + v.z);
+        if (n < 0 || done[n]) continue;
+        const c = cost[p] + (d === 2 ? 1 : d === 3 ? 2.5 : 2.2);
+        if (c >= cost[n] - 1e-9) continue;
+        cost[n] = c;
+        up[n] = p;
+        (buckets[Math.round(c * 10)] ??= []).push(n);
       }
     }
   }
-  const sum = new Map<Part, { m: number; x: number; z: number }>();
-  for (const p of parts) {
-    const m = kgOf(p) + (load?.get(p.id) ?? 0);
-    sum.set(p, { m, x: m * p.x, z: m * p.z });
-  }
-  const moment = new Map<Part, number>();
-  for (let i = order.length - 1; i >= 0; i--) {
-    const p = order[i];
-    const up = parent.get(p);
-    if (!up) continue;
-    const s = sum.get(p)!;
-    const jx = (p.x + up.x) / 2;
-    const jz = (p.z + up.z) / 2;
-    moment.set(p, Math.hypot(s.x - s.m * jx, s.z - s.m * jz) * CELL * G);
-    const q = sum.get(up)!;
-    q.m += s.m;
-    q.x += s.x;
-    q.z += s.z;
-  }
-  const holds = (a: Part, b: Part): number => Math.min(partDef(a.kind).strength, partDef(b.kind).strength);
-  const ratio = new Map<number, number>();
-  const parentId = new Map<number, number>();
-  for (const p of parts) {
-    const up = parent.get(p);
-    if (!up) {
-      ratio.set(p.id, done.has(p) ? 0 : 9);
-      continue;
-    }
-    parentId.set(p.id, up.id);
+  const strong = parts.map((p) => partDef(p.kind).strength);
+  /** The joints beside that of `p`, step by step along `v` and back, for as long as there are parts on both sides. */
+  const beside = (p: Part, q: Part, v: Vec, most: number, each: (hold: number, a: number, hangs: boolean) => void): void => {
+    for (const s of [1, -1])
+      for (let j = s; Math.abs(j) < most; j += s) {
+        const a = at(p.x + j * v.x, p.y + j * v.y, p.z + j * v.z);
+        const b = at(q.x + j * v.x, q.y + j * v.y, q.z + j * v.z);
+        if (a < 0 || b < 0) break;
+        each(Math.min(strong[a], strong[b]), a, up[a] === b);
+      }
+  };
+  const cuts = parts.map((p, i): Frame['cuts'][number] => {
+    if (up[i] < 0) return null;
+    const q = parts[up[i]];
     // Joints side by side take as much each as they are strong: n equal ones hold n² times what one does, and a weak one beside a strong one is not torn off alone.
-    const cap = holds(p, up);
-    let root = Math.sqrt(cap);
-    let total = moment.get(p)!;
-    if (up.y !== p.y) {
+    const cap = Math.min(strong[i], strong[up[i]]);
+    if (q.y !== p.y) {
       // Standing joints: every touching pair along the bending direction resists together.
-      const w = sum.get(p)!;
-      const alongX = Math.abs(w.x - w.m * p.x) >= Math.abs(w.z - w.m * p.z);
-      let best = cap;
-      for (const s of [1, -1])
-        for (let j = 1; j < 10; j++) {
-          const ox = alongX ? s * j : 0;
-          const oz = alongX ? 0 : s * j;
-          const a = at.get(cellKey(p.x + ox, p.y, p.z + oz));
-          const b = at.get(cellKey(up.x + ox, up.y, up.z + oz));
-          if (!a || !b) break;
-          const c = holds(a, b);
+      const along = (v: Vec): Cut => {
+        const cut: Cut = { with: [i], hold: 0 };
+        let [root, best] = [Math.sqrt(cap), cap];
+        beside(p, q, v, 10, (c, a, hangs) => {
           best = Math.max(best, c);
           root += Math.sqrt(c);
-          if (parent.get(a) === b) total += moment.get(a)!;
-        }
-      ratio.set(p.id, total / Math.max(2 * best, root * root));
-      continue;
+          if (hangs) cut.with.push(a);
+        });
+        cut.hold = Math.max(2 * best, root * root);
+        return cut;
+      };
+      return { x: along(DIRS[0]), z: along(DIRS[4]) };
     }
     // Neighbouring joints in the same cut share the load: depth counts squared, width counts once.
-    const dx = p.x - up.x;
-    const dz = p.z - up.z;
-    let shared = 0;
-    for (const s of [1, -1])
-      for (let j = 1; j < 10; j++) {
-        const a = at.get(cellKey(p.x, p.y + s * j, p.z));
-        const b = at.get(cellKey(up.x, up.y + s * j, up.z));
-        if (!a || !b) break;
-        root += Math.sqrt(holds(a, b));
-        if (parent.get(a) === b) total += moment.get(a)!;
-      }
-    let wide = cap;
-    for (const s of [1, -1])
-      for (let j = 1; j < 4; j++) {
-        const a = at.get(cellKey(p.x + s * j * dz, p.y, p.z + s * j * dx));
-        const b = at.get(cellKey(up.x + s * j * dz, up.y, up.z + s * j * dx));
-        if (!a || !b) break;
-        wide += holds(a, b);
-        if (parent.get(a) === b) shared += moment.get(a)!;
-      }
-    ratio.set(p.id, (total + shared) / (root * root * (wide / cap)));
-  }
-  return { ratio, parent: parentId };
+    const cut: Cut = { with: [i], hold: 0 };
+    let [root, wide] = [Math.sqrt(cap), cap];
+    beside(p, q, DIRS[2], 10, (c, a, hangs) => {
+      root += Math.sqrt(c);
+      if (hangs) cut.with.push(a);
+    });
+    beside(p, q, p.x === q.x ? DIRS[0] : DIRS[4], 4, (c, a, hangs) => {
+      wide += c;
+      if (hangs) cut.with.push(a);
+    });
+    cut.hold = root * root * (wide / cap);
+    return cut;
+  });
+  const own = { kg: new Float64Array(parts.length), x: new Float64Array(parts.length), z: new Float64Array(parts.length), jx: new Float64Array(parts.length), jz: new Float64Array(parts.length) };
+  parts.forEach((p, i) => {
+    const q = parts[up[i]] ?? p;
+    [own.kg[i], own.x[i], own.z[i], own.jx[i], own.jz[i]] = [kgOf(p), p.x, p.z, (p.x + q.x) / 2, (p.z + q.z) / 2];
+  });
+  return { parts, up, order: Int32Array.from(order), own, cuts };
 }
+
+/** Kilos on parts, by index. */
+type Load = ReadonlyMap<number, number>;
+/** Room to work in, kept from one load to the next: what hangs on each joint, and how much it bends there. */
+let room = { m: new Float64Array(0), x: new Float64Array(0), z: new Float64Array(0), bend: new Float64Array(0) };
+/** Load over capacity at the joint that holds each part, by index, 9 for what hangs in the air. */
+function bend({ up, order, own, cuts }: Frame, load: Load): Float64Array {
+  const n = up.length;
+  if (room.m.length < n) room = { m: new Float64Array(n * 2), x: new Float64Array(n * 2), z: new Float64Array(n * 2), bend: new Float64Array(n * 2) };
+  const { m, x, z, bend: moment } = room;
+  for (let i = 0; i < n; i++) {
+    m[i] = own.kg[i];
+    x[i] = own.kg[i] * own.x[i];
+    z[i] = own.kg[i] * own.z[i];
+  }
+  for (const [i, kg] of load) {
+    m[i] += kg;
+    x[i] += kg * own.x[i];
+    z[i] += kg * own.z[i];
+  }
+  for (let k = order.length - 1; k >= 0; k--) {
+    const i = order[k];
+    const u = up[i];
+    if (u < 0) continue;
+    const dx = x[i] - m[i] * own.jx[i];
+    const dz = z[i] - m[i] * own.jz[i];
+    moment[i] = Math.sqrt(dx * dx + dz * dz) * CELL * G;
+    m[u] += m[i];
+    x[u] += x[i];
+    z[u] += z[i];
+  }
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let cut = cuts[i];
+    if (!cut) {
+      out[i] = up[i] === -1 ? 0 : 9;
+      continue;
+    }
+    // What bends neither way must not be sent one way or the other by the last digit.
+    if ('x' in cut) cut = Math.abs(x[i] - m[i] * own.x[i]) >= Math.abs(z[i] - m[i] * own.z[i]) - 1e-6 ? cut.x : cut.z;
+    let sum = 0;
+    for (const j of cut.with) sum += moment[j];
+    out[i] = sum / cut.hold;
+  }
+  return out;
+}
+const NOTHING: Load = new Map();
+
+/** How loaded a frame is with so many kilos on parts, by id. */
+export function stressOf(f: Frame, load: ReadonlyMap<number, number> = NOTHING): Stress {
+  const on = new Map<number, number>();
+  if (load.size) f.parts.forEach((p, i) => load.has(p.id) && on.set(i, load.get(p.id)!));
+  const r = bend(f, on);
+  const out: Stress = { ratio: new Map(), parent: new Map() };
+  f.parts.forEach((p, i) => {
+    out.ratio.set(p.id, r[i]);
+    if (f.up[i] >= 0) out.parent.set(p.id, f.parts[f.up[i]].id);
+  });
+  return out;
+}
+/** Both in one go, for a body that is looked at once. */
+export const analyse = (parts: readonly Part[], load?: ReadonlyMap<number, number>, stands?: ReadonlySet<number>): Stress => stressOf(frameOf(parts, stands), load);
 
 /** A bean with a crate in its arms, kg. */
 export const WALKER = 27;
 /** The cart of the plans with eight crates and a driver: kilos on each wheel, and cells between the wheels, along and across. */
 export const CART = { kg: 83, along: 4, across: 6 } as const;
 const PROBE = 100;
+/** Places on a deck that are tried when nobody says how many. */
+const LOOKS = 160;
+/** Not more than so many of them, spread evenly. */
+export const some = <T>(all: readonly T[], most: number): T[] => {
+  const every = Math.max(1, Math.ceil(all.length / most));
+  return all.filter((_, i) => i % every === 0);
+};
 
 /**
  * What a frame can take on top of its own weight. `stand` are the parts somebody may stand on, tried one by one.
  * `kg` is for the weakest spot, 0 when the frame cannot even hold itself; `ratio` says how loaded a joint is at worst with so many kilos.
  */
-export function spare(parts: readonly Part[], stand: readonly Part[]): { kg: number; ratio: (id: number, kg: number) => number } {
-  const own = analyse(parts).ratio;
-  const rise = new Map<number, number>();
+export function spare(f: Frame, stand: readonly Part[]): { kg: number; ratio: (id: number, kg: number) => number } {
+  const at = new Map(f.parts.map((p, i) => [p.id, i]));
+  const own = bend(f, NOTHING);
+  const rise = new Float64Array(own.length);
   let kg = Infinity;
   for (const on of stand) {
-    for (const [id, v] of analyse(parts, new Map([[on.id, PROBE]])).ratio) {
-      const a = own.get(id) ?? 0;
-      // Nine means that it hangs in the air.
-      if (v >= 9 || a >= 9) continue;
-      const up = (v - a) / PROBE;
-      if (up > (rise.get(id) ?? 0)) rise.set(id, up);
-      if (a >= 1) kg = 0;
-      else if (up > 0) kg = Math.min(kg, (1 - a) / up);
+    const r = bend(f, new Map([[at.get(on.id)!, PROBE]]));
+    for (let i = 0; i < r.length; i++) {
+      if (f.up[i] < 0) continue;
+      const up = (r[i] - own[i]) / PROBE;
+      if (up > rise[i]) rise[i] = up;
+      if (own[i] >= 1) kg = 0;
+      else if (up > 0) kg = Math.min(kg, (1 - own[i]) / up);
     }
   }
-  return { kg, ratio: (id, k) => (own.get(id) ?? 0) + (rise.get(id) ?? 0) * k };
+  const ratio = (id: number, k: number): number => {
+    const i = at.get(id);
+    return i === undefined ? 0 : own[i] + rise[i] * k;
+  };
+  return { kg, ratio };
 }
 
-/**
- * Rolls a loaded cart along the longer side of a deck and gives the highest load over capacity on the way (1 = something breaks).
- * Infinity when the deck is too narrow for its wheels. `looks` is how many places it may try.
- */
-export function cartOver(parts: readonly Part[], deck: readonly Part[], looks = 24): number {
-  const at = new Map(deck.map((p) => [`${p.x},${p.z}`, p]));
+/** What a frame has to bear, one load after the other. Joints need a moment to give in: what breaks them is too much in all of these. */
+type Trial = readonly Load[];
+/** Load over capacity at each joint in a trial. What a load does is worked out once for a frame. */
+function bear(f: Frame, trial: Trial, known: Map<Load, Float64Array>): Float64Array {
+  const [a, b] = trial.map((l) => known.get(l) ?? known.set(l, bend(f, l)).get(l)!);
+  return b ? a.map((v, i) => Math.min(v, b[i])) : a;
+}
+/** The worst of it. */
+function worst(f: Frame, trials: readonly Trial[]): number {
+  const known = new Map<Load, Float64Array>();
+  let top = 0;
+  for (const t of trials) bear(f, t, known).forEach((r, i) => void (f.up[i] >= 0 && r > top && (top = r)));
+  return top;
+}
+/** A full cart rolls along the longer side of a deck, half a metre at a time; nothing when that is too narrow for its wheels. */
+function cartOn(parts: readonly Part[], deck: readonly Part[], looks: number): Trial[] | null {
+  const on = new Set(deck);
+  const at = new Map<string, number>();
+  parts.forEach((p, i) => on.has(p) && at.set(`${p.x},${p.z}`, i));
   const span = (k: 'x' | 'z'): [number, number] => [Math.min(...deck.map((p) => p[k])), Math.max(...deck.map((p) => p[k]))];
   const sides = { x: span('x'), z: span('z') };
   const [u, v] = sides.x[1] - sides.x[0] >= sides.z[1] - sides.z[0] ? (['x', 'z'] as const) : (['z', 'x'] as const);
   const room = sides[v][1] - sides[v][0] - CART.across;
-  if (room < 0) return Infinity;
+  if (room < 0) return null;
   const lanes = [...new Set([0, room >> 1, room])];
   const way = sides[u][1] - sides[u][0] + CART.along;
   const step = Math.max(1, Math.ceil((way * lanes.length) / looks));
-  let worst = 0;
-  for (const lane of lanes)
+  return lanes.flatMap((lane) => {
+    const run: Load[] = [];
     for (let i = step >> 1; i <= way; i += step) {
       const load = new Map<number, number>();
       for (const du of [0, -CART.along])
@@ -186,11 +272,26 @@ export function cartOver(parts: readonly Part[], deck: readonly Part[], looks = 
           const a = sides[u][0] + i + du;
           const b = sides[v][0] + lane + dv;
           const p = at.get(u === 'x' ? `${a},${b}` : `${b},${a}`);
-          if (p) load.set(p.id, CART.kg);
+          if (p !== undefined) load.set(p, CART.kg);
         }
-      if (load.size) for (const r of analyse(parts, load).ratio.values()) if (r < 9) worst = Math.max(worst, r);
+      run.push(load);
     }
-  return worst;
+    return step > 1 ? run.map((l) => [l]) : run.slice(1).map((l, i) => [run[i], l]);
+  });
+}
+/** A bean with a crate stands on each of these parts in turn, for as long as it likes. */
+function walkOn(parts: readonly Part[], deck: readonly Part[]): Trial[] {
+  const on = new Set(deck);
+  return parts.flatMap((p, i) => (on.has(p) ? [[new Map([[i, WALKER]])]] : []));
+}
+
+/**
+ * Rolls a loaded cart along a deck and gives the highest load over capacity on the way (1 = something breaks).
+ * Infinity when the deck is too narrow for it. `looks` is how many places it may try.
+ */
+export function cartOver(f: Frame, deck: readonly Part[], looks = LOOKS): number {
+  const trials = cartOn(f.parts, deck, looks);
+  return trials ? worst(f, trials) : Infinity;
 }
 
 /** A deck level with the foundations at its ends, long enough to be a way across something. */
@@ -201,27 +302,47 @@ export function bridgeDeck(parts: readonly Part[], y: number): Part[] | null {
   return Math.max(long('x'), long('z')) < 7 ? null : deck;
 }
 
+/** So many places for a pier are tried all over a deck, fewer for a large bridge, then all around the best of them, each with so many loads. */
+const PLACES = { least: 24, most: 64, work: 4000 };
+const TRIES = 48;
+/** From this much of what it can take a joint counts when places for a pier are compared: it is not yet too much, but near it. */
+const NEAR = 0.6;
 /**
- * The part of a bridge that should get a pier next: the one farthest from everything that holds it up.
- * Null when a bean with a crate gets over, and a loaded cart too where the bridge is wide enough.
+ * The part of a bridge that should get a pier next: the one where that helps most.
+ * Null when a bean with a crate gets over, and a loaded cart too where the bridge is wide enough and `cart` asks for it.
+ * `fits`: whether a pier can stand under this part, the lowest one there.
  */
-export function weakSpot(parts: readonly Part[], deck: readonly Part[], looks = 24): Part | null {
-  const over = cartOver(parts, deck, looks);
-  const every = Math.max(1, Math.ceil(deck.length / looks));
-  if (over < Infinity ? over < 1 : spare(parts, deck.filter((_, i) => i % every === 0)).kg >= WALKER) return null;
-  const held = parts.filter((p) => p.kind === 'foundation');
+export function weakSpot(parts: readonly Part[], deck: readonly Part[], { looks = LOOKS, cart = true, fits = () => true }: { looks?: number; cart?: boolean; fits?: (p: Part) => boolean } = {}): Part | null {
+  const trials = (cart && cartOn(parts, deck, looks)) || walkOn(parts, some(deck, looks));
+  if (worst(frameOf(parts), trials) < 1) return null;
+  const low = new Map<string, Part>();
+  for (const p of parts) if (p.y < (low.get(`${p.x},${p.z}`)?.y ?? Infinity)) low.set(`${p.x},${p.z}`, p);
+  const foot = (p: Part): Part => low.get(`${p.x},${p.z}`)!;
+  const free = deck.filter((p) => foot(p).kind !== 'foundation' && fits(foot(p)));
   const mid = (k: 'x' | 'z'): number => deck.reduce((n, p) => n + p[k], 0) / deck.length;
   const c = { x: mid('x'), z: mid('z') };
-  // Of equal ones the nearest to the middle.
-  const far = (p: Part): number => held.reduce((m, f) => Math.min(m, Math.hypot(f.x - p.x, f.z - p.z)), Infinity) - 0.01 * Math.hypot(p.x - c.x, p.z - c.z);
+  const loads = some(trials, TRIES).map(([l]) => l);
   let best: Part | null = null;
-  let top = 0.5;
-  for (const p of deck) {
-    const v = far(p);
-    if (v <= top) continue;
-    top = v;
+  let least = Infinity;
+  const look = (p: Part): void => {
+    const f = frameOf([...parts, { ...p, id: Infinity, kind: 'foundation', y: foot(p).y - 1 }]);
+    // Of equal ones the nearest to the middle.
+    let much = 0.002 * Math.hypot(p.x - c.x, p.z - c.z);
+    for (let k = 0; k < loads.length; k++) {
+      const r = bend(f, loads[k]);
+      for (let i = 0; i < r.length; i++) if (f.up[i] >= 0 && r[i] > NEAR) much += r[i] - NEAR;
+      if (much < least) continue;
+      // What was too much here is likely too much for the next place as well, so that comes first.
+      loads.unshift(...loads.splice(k, 1));
+      return;
+    }
+    least = much;
     best = p;
-  }
+  };
+  const wide = some(free, Math.max(PLACES.least, Math.min(PLACES.most, PLACES.work / parts.length)));
+  wide.forEach(look);
+  const at = best as Part | null;
+  if (at && wide.length < free.length) for (const p of free) if (Math.abs(p.x - at.x) < 3 && Math.abs(p.z - at.z) < 3 && !wide.includes(p)) look(p);
   return best;
 }
 

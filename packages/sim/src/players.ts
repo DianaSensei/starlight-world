@@ -11,7 +11,7 @@ import { fling, landing, stepHeld, type Grip } from './friends';
 import { haulShare, type Haul } from './haul';
 import { arrive, bound, dropRope, hangs, pullOff } from './rope';
 import { GROUPS, type Controls } from './machine';
-import { sidestep } from './sidestep';
+import { sidestep, surefoot } from './sidestep';
 import { onTug } from './tug';
 import { groping } from './pots';
 import { onChild, onShoulders, prancing } from './lion';
@@ -248,7 +248,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       const d = ALONG.map((a) => scale(v3(dir.x * Math.cos(a) + dir.z * Math.sin(a), 0, dir.z * Math.cos(a) - dir.x * Math.sin(a)), Math.cos(a))).find(safe);
       dir = d ?? v3();
     }
-  }
+  } else if (ground && !curl && !inp.jump && !p.hauled && drive > 0.3) dir = surefoot(w, p, dir);
   const base = ground?.vel ?? v3();
   // Held up although the legs push.
   if (ground && !careful && !curl && !p.yank && drive > 0.3 && (v.x - base.x) * dir.x + (v.z - base.z) * dir.z < speed * 0.6) dir = sidestep(w, p, dir);

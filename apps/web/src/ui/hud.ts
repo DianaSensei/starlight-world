@@ -50,6 +50,7 @@ export class Hud {
   private signs: Tag[] = [];
   /** Order whose goods can wait. */
   private later = '';
+  private alone = false;
   /** Who the player is speaking with: their sign is out of the way. */
   talking = '';
   readonly check = new CheckCard();
@@ -281,9 +282,10 @@ export class Hud {
     }), tool.t === 'wire' && el('div.slot.tool.on', 'Nối dây'), tool.t === 'rope' && el('div.slot.tool.on', 'Dây thừng'), tool.t === 'stamp' && el('div.slot.tool.on', 'Bản vẽ'), tool.t === 'feed' && el('div.slot.tool.on', 'Mời'), tool.t === 'brush' && el('div.slot.tool.on', { soap: 'Xà phòng', glue: 'Hồ', water: 'Rửa', paint: 'Cọ' }[tool.what]));
   }
 
-  coach(parts: (string | [string])[] | null, { signs, later }: { signs: Tag[]; later: string }): void {
+  coach(parts: (string | [string])[] | null, { signs, later, alone }: { signs: Tag[]; later: string; alone: boolean }): void {
     this.signs = signs;
     this.later = later;
+    this.alone = alone;
     const key = JSON.stringify(parts);
     if (key === this.coachKey) return;
     this.coachKey = key;
@@ -316,15 +318,16 @@ export class Hud {
     for (const x of this.pays) x.t += dt;
     this.pays = this.pays.filter((x) => x.t < 1.6);
     const seen = new Set<string>();
-    // A race has the screen to itself.
-    for (const o of m.run ? [] : m.town?.orders ?? []) {
+    // A race has the screen to itself, and so has the way out of the water.
+    for (const o of m.run || this.alone ? [] : m.town?.orders ?? []) {
+      if (o.id === this.later) continue;
       const z = ZONES[o.to];
       if (!seen.has(o.to)) {
         seen.add(o.to);
         const d = Math.hypot(z.x - me.x, z.z - me.z);
         if (d > z.r) list.push({ cls: 'goal', text: `${PLACE_NAMES[o.to][0].toUpperCase()}${PLACE_NAMES[o.to].slice(1)} ${d.toFixed(0)} m`, p: { x: z.x, y: z.y + 3, z: z.z }, edge: true });
       }
-      if (o.from && o.items.length && o.id !== this.later) {
+      if (o.from && o.items.length) {
         // Goods still waiting where they were handed out.
         const s = DEPOTS[o.from];
         const d = Math.hypot(s.x - me.x, s.z - me.z);

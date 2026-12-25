@@ -141,3 +141,27 @@ test('a floor that somebody goes on building on carries whoever stands on it, an
   g.tick();
   expect(p.body.linvel().y).toBeGreaterThan(5);
 });
+
+test('nobody slips off the side of a bridge one block wide, but whoever turns to its edge goes over it', async () => {
+  // Walls two metres high as bridges, side by side; every bean walks along its own, some degrees askew.
+  const askew = [0, 6, -6, 12, -12, 20, -20, 50, -50, 90];
+  const { team, run } = await scene(v3(-80, YARD + 2.8, 38), askew.map((_, i) => (i % 2 ? 'crate' : null)), [-162, YARD * 2, 74], (b) => {
+    b.box('foundation', 0, 0, 0, askew.length * 4 - 4, 0, 0);
+    for (let i = 0; i < askew.length; i++) b.box('foundation', i * 4, 0, 0, i * 4, 3, 24);
+  });
+  const middle = (i: number): number => (-162 + i * 4) * 0.5 + 0.25;
+  team.forEach((p, i) => p.body.setTranslation(v3(middle(i), YARD + 2.7, 38), true));
+  run(0.4);
+  const from = team.map((p) => p.body.translation().z);
+  const least = team.map(() => Infinity);
+  // The runners are at the far end by then.
+  run(1.5, () => team.forEach((p, i) => {
+    const a = (askew[i] * Math.PI) / 180;
+    Object.assign(p.input, { mx: Math.sin(a), mz: Math.cos(a), run: i % 3 === 0 });
+    least[i] = Math.min(least[i], y(p));
+  }));
+  const kept = team.map((p, i) => least[i] > YARD + 2.4 && p.body.translation().z - from[i] > 5);
+  expect(kept).toEqual(askew.map((a) => Math.abs(a) < 30));
+  // They do not walk on the very rim either.
+  team.forEach((p, i) => kept[i] && expect(Math.abs(p.body.translation().x - middle(i))).toBeLessThan(0.24));
+});

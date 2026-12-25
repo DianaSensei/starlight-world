@@ -12,7 +12,7 @@ import { flight, landing, type Landing } from './carry';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
 import { BUMPS, parked, pick, taken, type Hit } from './pick';
-import { adrift, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
+import { adrift, belly, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
 import { markOf, Reach } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, underfoot, type RopeWork } from './rope';
@@ -58,6 +58,8 @@ export const BUILD_REACH = 9;
 const USE_REACH = 3.4;
 /** How far from the bean parts can be put, metres. */
 const ARM = 11.5;
+/** Legs of a foundation reach so far down, metres. */
+const PILE = 6;
 
 export class Hands {
   tool: Tool = { t: 'none' };
@@ -317,14 +319,6 @@ export class Hands {
     return { dir, yaw: (look + this.yaw) & 3 };
   }
 
-  /** A deck with open air below: a foundation goes under it, as a pier. */
-  private hollow(hit: Extract<Hit, { t: 'part' }>): boolean {
-    const body = hit.con.bodies.get(hit.part.g);
-    if (!body || body.q.w < 0.9999 || hit.part.kind === 'foundation' || hit.con.cells.get(hit.part.x, hit.part.y - 1, hit.part.z)) return false;
-    const w = add(body.p, v3(hit.part.x * CELL, (hit.part.y - 1) * CELL, hit.part.z * CELL));
-    return w.y - this.terrain.ground(w.x, w.y, w.z) > 0.1;
-  }
-
   /** Pointing at a boat from above: its propeller belongs below the water line, under the block pointed at. */
   private under(hit: Extract<Hit, { t: 'part' }>, cell: Vec, body: { p: Vec; q: Quat }): (Vec & { on: number }) | null {
     if (hit.con.anchored || rotate(body.q, v3(0, 1, 0)).y < 0.95) return null;
@@ -358,8 +352,10 @@ export class Hands {
     const town = this.m.town;
     const paint = this.paint < 0 ? defaultPaint(kind) : this.paint;
     let hit = this.hit;
-    if (hit?.t === 'part' && hit.face === 2 && !isJoint(hit.part.kind)) hit = { ...hit, face: kind === 'foundation' && this.hollow(hit) ? 3 : this.overEdge(hit) };
-    else if (hit?.t !== 'part') {
+    if (hit?.t === 'part' && hit.face === 2 && !isJoint(hit.part.kind)) {
+      const low = kind === 'foundation' ? belly(this.terrain, hit.con, this.drawn(hit.con, hit.part)) : null;
+      hit = low ? { ...hit, part: low.part, face: 3 } : { ...hit, face: this.overEdge(hit) };
+    } else if (hit?.t !== 'part') {
       hit = seek(this.m, this.terrain, this.eye, this.me, kind, hit) ?? hit;
       if (hit?.t === 'part' && hit.face === 2 && def.cat === 'frame') hit = { ...hit, face: this.overEdge(hit) };
     }
@@ -411,9 +407,9 @@ export class Hands {
       this.cmd = { c: 'place', kind, con: 0, x: gx, y: gy, z: gz, ...o, paint };
     }
     if (kind === 'foundation') {
-      if (hit.t === 'part') this.spot = this.spotFor(hit.con, hit.part);
+      if (hit.t === 'part') this.spot = this.spotFor(hit.con, this.hit?.t === 'part' && this.hit.con === hit.con ? this.hit.part : hit.part);
       const under = hit.t === 'part' && hit.face === 2 && hit.con.parts.some((f) => f.kind === 'foundation' && f.x === hit.part.x && f.z === hit.part.z && f.y <= hit.part.y);
-      if (p.y - CELL / 2 - this.terrain.ground(p.x, p.y + 0.6, p.z) > 6) bad ??= under ? 'Ô này có móng rồi' : 'Sâu quá, cọc móng chỉ dài 6 m';
+      if (p.y - CELL / 2 - this.terrain.ground(p.x, p.y + 0.6, p.z) > PILE) bad ??= under ? 'Ô này có móng rồi' : 'Sâu quá, cọc móng chỉ dài 6 m';
     }
     bad ??= this.away(p) ?? taken(this.m, this.view.nodes, p, this.cmd?.c === 'place' ? this.cmd.con : 0);
     if (bad) this.cmd = null;
@@ -477,16 +473,26 @@ export class Hands {
   }
   private weak: { key: string; at: Cell | null } = { key: '', at: null };
   private spotFor(c: ConView, on: Part): Vec | null {
-    const key = `${c.id}:${c.rev}:${on.y}:${this.m.cons.size}`;
-    if (key !== this.weak.key) this.weak = { key, at: pierSpot(c, this.m.cons.values(), on) };
+    // What the coach asks for first is a way across for beans.
+    const cart = !this.m.town?.orders.some((o) => o.id === 'bridge');
+    const key = `${c.id}:${c.rev}:${on.y}:${this.m.cons.size}:${cart}`;
+    if (key !== this.weak.key) this.weak = { key, at: pierSpot(c, this.m.cons.values(), on, cart, (p) => (belly(this.terrain, c, p)?.air ?? 99) < PILE) };
     const { at } = this.weak;
     const body = c.bodies.get(on.g);
     return at && body ? add(body.p, rotate(body.q, v3(at.x * CELL, (at.y + 0.5) * CELL, at.z * CELL))) : null;
   }
+  /** The bright cell draws a pier over from the cells around it: rough aim is enough. */
+  private drawn(c: ConView, on: Part): Part {
+    this.spotFor(c, on);
+    const { at } = this.weak;
+    return (at && Math.abs(at.x - on.x) < 2 && Math.abs(at.z - on.z) < 2 && c.cells.get(at.x, at.y, at.z)) || on;
+  }
   /** Says who can walk or drive there. `upTo`: stay quiet above this many kilos. */
   private tellStrength(tip: Tip, s: Strength | null, upTo: number): void {
     if (!s || tip.bad || s.kg > upTo) return;
-    const how = 'Cầm móng đá ngắm vào sàn: ô sáng là chỗ cần chống từ dưới lên.';
+    const at = this.spot && this.start?.p;
+    const there = !!at && Math.hypot(at.x - this.spot!.x, at.z - this.spot!.z) < CELL / 2;
+    const how = at ? (there ? 'Đúng chỗ rồi, đặt xong chống thêm móng nữa.' : 'Dời tới ô sáng thì vững hơn.') : `${this.pull ? 'Cứ đặt, rồi cầm' : 'Cầm'} móng đá ngắm vào sàn: ô sáng là chỗ cần chống từ dưới lên.`;
     if (s.kg <= 0) tip.warn = `Tự nặng quá, đứng lên là gãy. ${how}`;
     else if (s.kg < WALKER) tip.warn = `Chỉ chịu thêm ${Math.floor(s.kg)} kg, đậu ôm thùng nặng ${WALKER} kg. ${how}`;
     else {
@@ -526,7 +532,7 @@ export class Hands {
       if (isWheel(kind) && !own({ x: c.x - out.x, y: c.y - out.y, z: c.z - out.z })) return 'Bánh xe phải gắn vào một khối khung';
       const floor = this.terrain.ground(p.x, p.y + 0.6, p.z);
       if (kind === 'foundation' ? p.y < floor - 1 : p.y < floor - (con?.anchored ? SUNK : 0.1)) return 'Chỗ này nằm trong lòng đất';
-      if (kind === 'foundation' && p.y - CELL / 2 - floor > 6) return 'Sâu quá, cọc móng chỉ dài 6 m';
+      if (kind === 'foundation' && p.y - CELL / 2 - floor > PILE) return 'Sâu quá, cọc móng chỉ dài 6 m';
       return this.away(p) ?? taken(m, this.view.nodes, p, cmd.con);
     });
     const laid = row.laid.slice(0, left);
@@ -550,7 +556,11 @@ export class Hands {
     this.tip = { title: cells.length * sides > 1 ? `${def.name} × ${n}` : def.name, lines: metres.length ? [`${metres.length > 1 ? 'Cỡ' : 'Dài'} ${metres.join(' × ')} m`] : [], bad: n ? undefined : row.why, keys: [['Thả chuột', n > 1 ? `Đặt ${n} khối` : 'Đặt'], ['Chuột phải', 'Thôi'], ['R', u.stand ? 'Trải ngang' : 'Dựng đứng']] };
     if (unpaid.length) {
       const cost = times(def.cost, row.laid.length * sides);
-      this.tip[n ? 'warn' : 'bad'] = `Thiếu ${this.missing(cost)}`;
+      const lacks = `Thiếu ${this.missing(cost)}`;
+      if (s && s.kg < WALKER) this.tellStrength(this.tip, s, WALKER);
+      // What breaks under the first step matters more than how much longer it could be.
+      if (this.tip.warn) this.tip.lines.push(lacks);
+      else this.tip[n ? 'warn' : 'bad'] = lacks;
       this.offer(this.tip, cost);
     } else if (n && row.why && !met) this.tip.warn = row.why;
     else {

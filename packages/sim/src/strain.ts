@@ -5,7 +5,7 @@ import { CELL } from './grid';
 import { GROUPS, type Machine } from './machine';
 import { add, dist, qConj, rotate, scale, sub, v3, yawOf, type Quat, type Vec } from './math';
 import { isJoint, isWheel, volOf, WHEEL_RADIUS, type PartKind } from './parts';
-import { analyse, hangingFrom, type Stress } from './structure';
+import { analyse, frameOf, hangingFrom, stressOf, type Frame, type Stress } from './structure';
 import type { World } from './world';
 
 // What carries what. Buildings hang from their foundations, planks lie on whatever is under them, and machines held still
@@ -249,6 +249,14 @@ function plank(w: World, m: Machine): Stress | undefined {
   }
   return analyse(parts, load, on);
 }
+/** How the parts of a building hang together. Kept for as long as it stays as it is: one that changes becomes another machine. */
+const frames = new WeakMap<Machine, Frame[]>();
+function framesOf(m: Machine): Frame[] {
+  const { parts } = m.con;
+  const made = frames.get(m) ?? [...new Set(parts.filter((p) => p.kind === 'foundation').map((p) => p.g))].map((g) => frameOf(parts.filter((p) => p.g === g)));
+  frames.set(m, made);
+  return made;
+}
 function building(w: World, m: Machine): Stress {
   const load = new Map<number, number>();
   for (const [h, p] of m.partOf) {
@@ -258,9 +266,8 @@ function building(w: World, m: Machine): Stress {
   // Moving parts hang their weight on the joint that carries them.
   for (const j of m.joints) if (!j.a.isDynamic()) load.set(j.part.id, (load.get(j.part.id) ?? 0) + j.b.mass());
   const out: Stress = { ratio: new Map(), parent: new Map() };
-  const { parts } = m.con;
-  for (const g of new Set(parts.filter((p) => p.kind === 'foundation').map((p) => p.g))) {
-    const s = analyse(parts.filter((p) => p.g === g), load);
+  for (const f of framesOf(m)) {
+    const s = stressOf(f, load);
     for (const [k, v] of s.ratio) out.ratio.set(k, v);
     for (const [k, v] of s.parent) out.parent.set(k, v);
   }
