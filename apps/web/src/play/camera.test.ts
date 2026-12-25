@@ -3,7 +3,7 @@ import type { Mirror } from '@starlight/net';
 import { BUILDINGS, Terrain, v3, type Building, type Vec } from '@starlight/sim';
 import { describe, expect, test } from 'vitest';
 import { Eye } from './camera';
-import { WALLS } from './lane';
+import { duck, WALLS } from './lane';
 
 const terrain = new Terrain();
 const nobody = { cons: new Map(), items: new Map(), players: new Map(), you: 0, taken: () => false } as unknown as Mirror;
@@ -92,6 +92,34 @@ test('walking along a house and past its corner the lens never jumps', () => {
         was = d;
       }
     }
+});
+
+test('the lens goes round the beams of a gate, evenly, and stays as it is when it passes below them', () => {
+  const gates = BUILDINGS.filter((b) => b.kind === 'gate');
+  // The beams with the sign, and the roof.
+  const parts = gates.flatMap((b) => [{ ...b, y: b.y + 3.1, half: [2.7, 0.38, 0.17] as const }, { ...b, y: b.y + 3.86, half: [2.85, 0.36, 0.68] as const }]);
+  const within = (b: Building, p: Vec): number => Math.min(inside(b, p), p.y - b.y);
+  let most = 0;
+  for (const b of gates) for (const to of [1, -1]) for (const pitch of [-0.16, -0.25, -0.35, -0.45, -0.55, -0.7]) for (const speed of [2, 5]) {
+    const e = lens();
+    const way = v3(Math.sin(b.yaw) * to, 0, Math.cos(b.yaw) * to);
+    [e.yaw, e.pitch] = [b.yaw + (to > 0 ? 0 : Math.PI), pitch];
+    let was = 0;
+    const seen: number[] = [];
+    for (let i = 0; i < 60 + (15 / speed) * 60; i++) {
+      const s = -4 + (Math.max(0, i - 60) / 60) * speed;
+      const at = v3(b.x + way.x * s, b.y + 0.55, b.z + way.z * s);
+      e.update(nobody, terrain, [], at, STEP, 0, 0, speed, pitch < -0.2);
+      const y = e.pos.y - at.y;
+      if (i > 60) most = Math.max(most, Math.abs(y - was) / STEP);
+      if (i > 60) seen.push(y);
+      was = y;
+      for (const g of parts) expect(within(g, e.pos), `${b.x} ${to} ${pitch} at ${s.toFixed(1)}, ${speed} m/s`).toBeLessThan(0);
+    }
+    if (pitch === -0.16) expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(0.05);
+  }
+  expect(most).toBeLessThan(3);
+  expect(duck(v3(gates[0].x, gates[0].y + 2, gates[0].z))).toBe(0);
 });
 
 test('looking up the lens keeps above the ground and the head of the bean in the picture', () => {
