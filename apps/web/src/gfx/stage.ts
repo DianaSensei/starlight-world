@@ -27,6 +27,7 @@ import { Fire } from './fire';
 import { Halos } from './halo';
 import { landMaterial, type LandMaterial } from './ground';
 import { kitMaterial, type KitMaterial } from './material';
+import { Pace } from './pace';
 import { Sky } from './sky';
 import { Prints } from './prints';
 import { Sight } from './sight';
@@ -54,6 +55,9 @@ export const TIERS: Record<Tier, Quality> = {
   mid: { name: 'Vừa', ratio: 2, shadow: 1536, ssao: false, msaa: 4, density: 0.7, lawn: 17, lawnFill: 0.7, tile: 1024, lamp: 2 },
   high: { name: 'Đẹp', ratio: 2, shadow: 2048, ssao: true, msaa: 4, density: 1, lawn: 27, lawnFill: 1, tile: 1024, lamp: 2 },
 };
+
+/** Most cards cannot fill a fine screen in time with everything on it: rather begin small and grow. */
+const START = 1.5;
 
 const ORDER = ['lawn', 'skyisland', 'land', 'sky', DRY];
 const LAND = ORDER.indexOf('land');
@@ -91,14 +95,19 @@ export class Stage {
   private readonly lampField: LampField;
   private readonly pipe: DefaultRenderingPipeline;
   private readonly crease?: SSAO2RenderingPipeline;
-  /** Frame times decide how many pixels are drawn. */
-  private readonly pace = { ratio: 1, most: 1, slow: 0, fast: 0, wait: 4 };
+  /** When a picture is drawn, and how many pixels it has. */
+  readonly pace: Pace;
 
-  constructor(canvas: HTMLCanvasElement, readonly tier: Tier) {
+  /** `ratio`: the size of the picture that this screen came to the last time. */
+  constructor(canvas: HTMLCanvasElement, readonly tier: Tier, ratio = START) {
     const q = TIERS[tier];
     this.engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance', adaptToDeviceRatio: false, audioEngine: false });
-    this.pace.ratio = this.pace.most = Math.min(window.devicePixelRatio || 1, q.ratio);
+    this.pace = new Pace(Math.min(window.devicePixelRatio || 1, q.ratio), ratio, tier === 'low');
     this.engine.setHardwareScalingLevel(1 / this.pace.ratio);
+    this.engine.customAnimationFrameRequester = { requestAnimationFrame: (draw: (t: number) => void) => {
+      const next = (t: number): void => void (this.pace.due(t) ? draw(t) : requestAnimationFrame(next));
+      return requestAnimationFrame(next);
+    } };
     const s = (this.scene = new Scene(this.engine));
     // The game reads the mouse itself. The scene would cancel every press, and without a locked pointer no click would come through.
     s.detachControl();
@@ -227,21 +236,13 @@ export class Stage {
     this.fire.flush(c.position, c.getDirection(RIGHT), c.getDirection(UP));
   }
 
-  /** Draws fewer pixels when frames come late, and more again after a long smooth stretch. */
-  keepPace(ms: number): void {
-    const p = this.pace;
-    if (ms > 250 || document.hidden) return;
-    p.wait -= ms / 1000;
-    p.slow += (Number(ms > 21.5) - p.slow) * 0.02;
-    p.fast += (Number(ms < 17.6) - p.fast) * 0.006;
-    if (p.wait > 0) return;
-    const goal = p.slow > 0.5 ? Math.max(Math.min(1, p.most), p.ratio * 0.86) : p.fast > 0.985 ? Math.min(p.most, p.ratio * 1.08) : p.ratio;
-    if (Math.abs(goal - p.ratio) < 0.01) return;
-    // A size that proved too heavy is not tried again right away.
-    p.wait = goal < p.ratio ? 2.5 : 25;
-    p.ratio = goal;
-    p.slow = p.fast = 0;
-    this.engine.setHardwareScalingLevel(1 / goal);
+  onSize: (ratio: number) => void = () => {};
+  /** Before a picture: gives it the size that the card has time for. */
+  begin(): void {
+    const by = 1 / this.pace.ratio;
+    if (Math.abs(this.engine.getHardwareScalingLevel() - by) < 1e-4) return;
+    this.engine.setHardwareScalingLevel(by);
+    this.onSize(this.pace.ratio);
   }
 
   tint(warm: number): void {
