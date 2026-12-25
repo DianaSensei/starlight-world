@@ -76,12 +76,12 @@ def inside(blobs, me, k=.8):
 
 
 def crown(s, blobs, a, b, seed=0, fill=1, leaf=.32):
-    """Leafy balls that overlap, light ones on top. fill: share of the leaves; a full crown has many small ones over a dark heart."""
+    """Leafy balls that overlap, light ones on top. fill: share of the leaves; those of a thinner crown are kites. Below them lies a dark heart, for eyes far away as well: without it the crown turns brighter from afar."""
     for i, (x, y, z, r) in enumerate(blobs):
         if fill >= 1:
             s.leafy((x, y, z), r, a, b, seed + i * 1.7, .84, int((130 + 270 * min(1.5, r)) * fill), leaf * .8, hid=inside(blobs, i), core='leafshade')
         else:
-            s.leafy((x, y, z), r, a, b, seed + i * 1.7, .84, int((80 + 130 * min(1.5, r)) * fill), leaf, oval=False)
+            s.leafy((x, y, z), r, a, b, seed + i * 1.7, .84, int((130 + 270 * min(1.5, r)) * fill), leaf, oval=False, hid=inside(blobs, i), core='leafshade')
 
 
 def bole(s, h, r, surf, roots=5, seed=0, m=26):
@@ -309,7 +309,7 @@ def p_bush(s, fill=1, leaf=.32):
 @model
 def p_bush2(s):
     """The same bush from afar: fewer, larger leaves."""
-    p_bush(s, .3, .56)
+    p_bush(s, .28, .41)
 
 
 CHERRY = [(.3, 2.6, 0, .84), (1.22, 2.25, .3, .6), (-.62, 2.4, .72, .64), (-.24, 2.2, -.9, .62), (.8, 2.32, -.74, .5), (.62, 2.34, .84, .52), (.18, 3.2, .1, .58), (-.72, 2.65, -.12, .5)]
@@ -364,7 +364,7 @@ def p_blossom(s):
 @model
 def p_blossom2(s):
     """The same tree from afar: fewer, larger flowers."""
-    blossom(s, .42, .27, 6, 2)
+    blossom(s, .8, .195, 6, 2)
 
 
 @model
@@ -372,12 +372,12 @@ def p_green(s, share=1, leaf=.25):
     """The cherry tree in summer and autumn: the shader turns its leaves."""
     cherry(s, 9 if share == 1 else 6, 5 if share == 1 else 2)
     for i, (x, y, z, r) in enumerate(CHERRY):
-        s.leafy((x, y, z), r, 'leaf', 'leaf2', i * 1.7, .86, int((460 if share == 1 else 300) * r * share), leaf, oval=share == 1, hid=in_rest(x, y, z), core='leafshade' if share == 1 else None)
+        s.leafy((x, y, z), r, 'leaf', 'leaf2', i * 1.7, .86, int(460 * r * share), leaf, oval=share == 1, hid=in_rest(x, y, z), core='leafshade')
 
 
 @model
 def p_green2(s):
-    p_green(s, .36, .52)
+    p_green(s, .5, .35)
 
 
 @model
@@ -412,8 +412,8 @@ def n_wood_bare(s):
         twigs(s, tuple(o), (math.cos(a) * .72, o.y + .62, math.sin(a) * .72), .06, 2, rnd)
 
 
-def pine(s, tiers, arms, fingers, wide=.36):
-    """A fir under snow: rings of drooping branches that get shorter and stand up more towards the top."""
+def pine(s, tiers, arms, fingers, wide=.36, few=1):
+    """A fir under snow: rings of drooping branches that get shorter and stand up more towards the top. `few`: see `Shape.bough`."""
     rnd = random.Random(5)
     top = 3.75
     for i in range(6):
@@ -430,7 +430,7 @@ def pine(s, tiers, arms, fingers, wide=.36):
         k = max(5, round(arms * (1 - .45 * u)))
         for j in range(k):
             a = (j + .5 * (i % 2)) / k * math.tau + rnd.uniform(-.16, .16)
-            s.bough((0, y + rnd.uniform(-.05, .05), 0), a, l * rnd.uniform(.88, 1.1), .1 + .55 * u * u, .42 - .1 * u, wide * (1 + .35 * u), 'pine', 'pinelight', 'snow', fingers, rnd)
+            s.bough((0, y + rnd.uniform(-.05, .05), 0), a, l * rnd.uniform(.88, 1.1), .1 + .55 * u * u, .42 - .1 * u, wide * (1 + .35 * u), 'pine', 'pinelight', 'snow', fingers, rnd, few)
     for j in range(5):
         a = j / 5 * math.tau
         s.bough((0, top - .36, 0), a, .27, 1.5, .5, .42, 'pine', 'pinelight', 'snow', 2, rnd)
@@ -450,10 +450,10 @@ def p_pine(s):
 @model
 def p_pine2(s):
     """The same fir from afar."""
-    pine(s, 9, 7, 2, .5)
+    pine(s, 13, 10, 7, .33, 2)
 
 
-def palm(s, h, fronds, leaflets, lean=.018, l=1.75, seed=3, w=.055, far=False):
+def palm(s, h, fronds, leaflets, lean=.018, l=1.75, seed=3, w=.055, far=0):
     rnd = random.Random(seed)
     n = round(h / .2)
     at = lambda i: (lean * (i * .2 / .5) ** 2, .02 + i * .2, 0)  # noqa: E731
@@ -487,7 +487,7 @@ def palm(s, h, fronds, leaflets, lean=.018, l=1.75, seed=3, w=.055, far=False):
     for i in range(fronds):
         # Young leaves stand in the middle, old ones hang.
         old = (i * .618) % 1
-        s.plume((x, y + .1, 0), i / fronds * math.tau + rnd.uniform(-.12, .12), l * rnd.uniform(.88, 1.08), 1.0 - 1.0 * old, .95 + .2 * old, 'leaf' if i % 2 else 'leafdeep', 'leaf2', leaflets, w, .36, rnd)
+        s.plume((x, y + .1, 0), i / fronds * math.tau + rnd.uniform(-.12, .12), l * rnd.uniform(.88, 1.08), 1.0 - 1.0 * old, .95 + .2 * old, 'leaf' if i % 2 else 'leafdeep', 'leaf2', leaflets, w, .36, rnd, far)
     for i in range(4 if far else 7):
         a = i * 1.7
         q = (x + math.cos(a) * .17, y - .12 - (i % 3) * .07, math.sin(a) * .17)
@@ -505,7 +505,7 @@ def p_palm(s):
 @model
 def p_palm2(s):
     """The same palm from afar."""
-    palm(s, 3.4, 9, 5, w=.14, far=True)
+    palm(s, 3.4, 11, 13, far=2)
 
 
 @model

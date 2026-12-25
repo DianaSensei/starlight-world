@@ -428,10 +428,10 @@ class Shape:
 
     def bloom(self, at, r, n, size, seed=0, squash=.84, hid=None, near=True):
         """A ball of five-petalled flowers, each looking its own way outwards, over a darker core of the same colour.
-        near: with broad petals and a yellow heart."""
+        near: with broad petals and a yellow heart. The others keep the leaves and the dark between the flowers, or the tree is paler from afar."""
         rnd = random.Random(repr((at, r, seed)))
         c = Vector(at)
-        self.rock(at, r * (.7 if near else .88), 'bloomcore' if near else 'bloom2', seed, squash, 2, .05)
+        self.rock(at, r * (.7 if near else .82), 'bloomcore', seed, squash, 2, .05)
         cards = []
         for i in range(n * 2 // 5 if near else 0):
             # Broad flowers lie flat round the core, so that every gap between the open ones shows petals.
@@ -462,11 +462,11 @@ class Shape:
             u = up.cross(Vector((.3, 1, .2))).normalized()
             v = up.cross(u)
             l = size * rnd.uniform(.72, 1.15) * (.74 if small else 1)
-            if near and i % 13 == 6:
+            if i % 13 == 6:
                 w = v * l * .32
                 cards.append(([p, p + u * l * .5 + w + up * l * .2, p + u * l * 1.25 + up * l * .5, p + u * l * .5 - w + up * l * .2], 'leaf2'))
                 continue
-            tone = 'bloom' if rnd.random() < .72 else 'bloom2'
+            tone = 'bloom' if rnd.random() < (.72 if near else .5) else 'bloom2'
             turn = rnd.uniform(0, 6)
             at2 = lambda t, k, h: p + (u * math.cos(t) + v * math.sin(t)) * l * k + up * l * h  # noqa: E731, B023
             for j in range(5):
@@ -504,23 +504,29 @@ class Shape:
                 cards.append(([v.copy() for v in pts[::-1]], s))
         return self._cards(cards, lambda q: Vector((q.x * .7, 1, q.z * .7)))
 
-    def bough(self, at, a, l, rise, droop, wide, surf, light, snow=None, n=5, rnd=random):
-        """A branch of needles that grows towards angle `a`: pointed fingers on both sides of a stem that bends down. Snow lies on it."""
+    def bough(self, at, a, l, rise, droop, wide, surf, light, snow=None, n=5, rnd=random, few=1):
+        """A branch of needles that grows towards angle `a`: pointed fingers on both sides of a stem that bends down. Snow lies on it.
+        `few`: so many fingers are one, for eyes far away; it covers what they would."""
         o = Vector(at)
         out = Vector((math.cos(a), 0, math.sin(a)))
         side = Vector((-out.z, 0, out.x))
         stem = lambda t: o + out * l * t + Vector((0, l * (rise * t - droop * t * t), 0))  # noqa: E731
         leaves, white = [], []
         for sign in (1, -1):
+            made = []
             for i in range(n):
                 t0, t1 = i / n * .86, (i + 1) / n * .86
                 k = math.sin(math.pi * (.2 + .72 * (i + .5) / n)) * rnd.uniform(.82, 1.12)
                 tip = stem(min(1.04, t1 + .2)) + side * sign * l * wide * k - Vector((0, l * (.07 + .1 * k), 0))
+                made.append((t0, t1, tip, rnd.uniform(.5, .74) if snow else 0))
+            for g in (made[i:i + few] for i in range(0, n, few)):
+                i, t0, t1 = made.index(g[-1]), g[0][0], g[-1][1]
+                tip, deep = sum((f[2] for f in g), Vector()) / len(g), sum(f[3] for f in g) / len(g)
                 pts = [stem(t0), stem(t1), tip]
                 leaves.append((pts if sign < 0 else pts[::-1], light if i >= n - 2 else surf))
                 if snow:
                     up = Vector((0, .035 + l * .012, 0))
-                    q = [stem(t0) + up, stem(t1) + up, stem(t1).lerp(tip, rnd.uniform(.5, .74)) + up * .5]
+                    q = [stem(t0) + up, stem(t1) + up, stem(t1).lerp(tip, deep) + up * .5]
                     white.append((q if sign < 0 else q[::-1], snow))
         end = [stem(.78) + side * l * .05, stem(1.12) - Vector((0, l * .05, 0)), stem(.78) - side * l * .05]
         leaves.append((end[::-1], light))
@@ -528,20 +534,24 @@ class Shape:
         self._cards(leaves + [([v.copy() for v in pts[::-1]], surf) for pts, _ in leaves], lambda p: (p - c).normalized() + out * .25)
         return self._cards(white, lambda p: (p - c).normalized() * .45 + Vector((0, 1, 0)))
 
-    def plume(self, at, a, l, rise, droop, surf, light, n=13, w=.05, leaf=.42, rnd=random):
-        """A palm leaf: a bent rib with narrow leaflets hanging from both sides, longest in the middle."""
+    def plume(self, at, a, l, rise, droop, surf, light, n=13, w=.05, leaf=.42, rnd=random, few=0):
+        """A palm leaf: a bent rib with narrow leaflets hanging from both sides, longest in the middle. `few`: so many of them are one, for eyes far away; 0: as the model needs it."""
+        few = few or (2 if self.speck else 1)
         o = Vector(at)
         out = Vector((math.cos(a), 0, math.sin(a)))
         side = Vector((-out.z, 0, out.x))
         rib = lambda t: o + out * l * (t - .16 * t * t) + Vector((0, l * (rise * t - droop * t * t), 0))  # noqa: E731
         cards = []
-        for i in range(5):
-            p, q = rib(i / 5), rib((i + 1) / 5)
-            self.rod(p, q, .026 * (1 - .15 * i), light, 5)
+        parts = 5 if few == 1 else 3
+        for i in range(parts):
+            p, q = rib(i / parts), rib((i + 1) / parts)
+            self.rod(p, q, .026 * (1 - .75 * i / parts), light, 5 if few == 1 else 3)
         for sign in (1, -1):
-            for i in range(n):
+            sizes = [rnd.uniform(.88, 1.1) for _ in range(n)]
+            for g in (range(i, min(n, i + few)) for i in range(0, n, few)):
+                i = sum(g) / len(g)
                 t = .1 + .88 * i / (n - 1)
-                k = l * leaf * (.45 + .75 * math.sin(math.pi * min(1, .12 + .86 * t))) * rnd.uniform(.88, 1.1)
+                k = l * leaf * (.45 + .75 * math.sin(math.pi * min(1, .12 + .86 * t))) * sum(sizes[j] for j in g) / len(g)
                 p = rib(t)
                 d = (rib(min(1.02, t + .05)) - rib(t - .05)).normalized()
                 go = (side * sign * (1 - .45 * t) + d * (.45 + .6 * t)).normalized()
@@ -549,7 +559,7 @@ class Shape:
                 mid = p + go * k * .5 + hang * k * .06
                 tip = p + go * k * .92 + hang * k * (.34 + .16 * t)
                 # Each leaflet is folded along its middle, which catches the light on one half.
-                e = d * w * (1.25 - .5 * t)
+                e = d * w * (1.25 - .5 * t) * len(g)
                 fold = Vector((0, w * .35, 0))
                 for x, y, s in ((mid - e, mid + fold, surf), (mid + fold, mid + e, light)):
                     pts = [p, x, tip, y]
