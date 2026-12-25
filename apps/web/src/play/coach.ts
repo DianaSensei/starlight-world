@@ -1,9 +1,9 @@
 import type { ConView, Mirror, PlayerView } from '@starlight/net';
-import { CANAL, HARBOURS, isMachine, isPlank, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type PartKind, type Vec } from '@starlight/sim';
+import { CANAL, HARBOURS, isMachine, isPlank, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type Part, type PartKind, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { BUILD_REACH } from './hands';
-import { sagOf } from './pull';
+import { sagOf, Slowly } from './pull';
 
 /** Words, and keys in brackets of their own. */
 type Line = (string | [string])[];
@@ -79,12 +79,12 @@ export class Coach {
   roped = false;
   private canal: Crossing = { over: false, loose: 0 };
   private lookAt = 0;
-  /** When the bridge last stood, since when it has been lying in the canal, and where the one that stands gives in, looked up once for each change to it. */
+  /** When the bridge last stood, since when it has been lying in the canal, and what gives in on the one that stands, looked up once for each change to it. */
   private whole = -9;
   private fell = 0;
   /** It broke, so whoever has been over it needs to hear about it once more. */
   private again = false;
-  private sag: { key: string; at: Vec | null } = { key: '', at: null };
+  private sag = new Slowly<Part | null>();
   /** Since when it swims and last stood on its feet, how often it has come out by the sign, and where that points. */
   private wet = 0;
   private stood = 0;
@@ -135,15 +135,17 @@ export class Coach {
       this.again = true;
       this.since.delete('firm');
     }
-    const { con } = now;
-    if (!now.over || !con) return;
-    const key = `${con.id}:${con.rev}`;
-    if (key === this.sag.key) return;
-    const weak = sagOf(con, (p) => {
-      const { x } = partPose(con, p).p;
-      return x > CANAL.x0 && x < CANAL.x1;
-    });
-    this.sag = { key, at: weak && partPose(con, weak).p };
+  }
+  /** Where the way across needs a pier, null for nowhere, undefined while that is not known. */
+  private weak(): Vec | null | undefined {
+    const { over, con } = this.canal;
+    if (!over || !con) return undefined;
+    const p = this.sag.ask(`${con.id}:${con.rev}`, () =>
+      sagOf(con, (q) => {
+        const { x } = partPose(con, q).p;
+        return x > CANAL.x0 && x < CANAL.x1;
+      }));
+    return p && partPose(con, p).p;
   }
   private words(m: Mirror, bar: readonly (PartKind | null)[], time: number): Line | null {
     const t = m.town;
@@ -170,10 +172,10 @@ export class Coach {
       if (time > this.lookAt) this.look(m, time);
       const { near, far, tip, over } = this.canal;
       // What a crate has been carried over is good enough.
-      const weak = over && !t.orders.find((o) => o.id === 'bridge')!.done ? this.sag.at : null;
+      const weak = t.orders.find((o) => o.id === 'bridge')!.done ? null : this.weak();
       const key = (k: PartKind): string => (bar.includes(k) ? `${bar.indexOf(k) + 1}` : 'Q');
       const been = this.bridged && !this.again;
-      if ((!been && !over) || weak || this.fell) this.later = 'bridge';
+      if ((!been && !over) || (over && weak !== null) || this.fell) this.later = 'bridge';
       const drag = touch ? 'giữ nút Đặt rồi kéo' : 'giữ chuột trái rồi kéo';
       const sign = (text: string, x: number, y: number, z: number): void => void (this.signs = [{ cls: 'goal', text, p: v3(x, y, z), edge: true }]);
       /** Too far off, a click would put the stone wherever the arm ends. */
@@ -209,7 +211,7 @@ export class Coach {
         sign('Kéo tiếp từ đây', tip.x, tip.y + HIGH, tip.z);
         return ['Sàn chưa tới bờ. Ngắm đầu sàn, ', `${drag} cho chạm bờ bên kia.`];
       }
-      return over && !been && !me?.carry && once('firm', 30) ? ['Cầu vững rồi. Về ôm thùng hàng mang sang Chợ Đêm.'] : null;
+      return over && weak === null && !been && !me?.carry && once('firm', 30) ? ['Cầu vững rồi. Về ôm thùng hàng mang sang Chợ Đêm.'] : null;
     }
     if (t.done.includes('first') && !t.orders.length && !this.flew && t.level < 3 && once('fly', 18)) return touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
     // Until the first cart has been driven, the next to ask for something is all there is to do.

@@ -37,8 +37,8 @@ const DROP = 0.7;
 const BACK = [0.2, -0.2, 0.42, -0.42];
 
 /**
- * Direction for the feet along an edge: a step that only just misses the floor is not meant, so nobody slips off the side of a
- * narrow bridge. Whoever turns towards the edge goes over it.
+ * Direction for the feet along the edge of something built: a step that only just misses the floor is not meant, so nobody slips
+ * off the side of a narrow bridge. Whoever turns towards the edge goes over it. A hillside is no edge: there one goes where one looks.
  */
 export function surefoot(w: World, p: Player, dir: Vec): Vec {
   const { R, phys } = w;

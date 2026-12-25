@@ -165,3 +165,21 @@ test('nobody slips off the side of a bridge one block wide, but whoever turns to
   // They do not walk on the very rim either.
   team.forEach((p, i) => kept[i] && expect(Math.abs(p.body.translation().x - middle(i))).toBeLessThan(0.24));
 });
+
+test('nothing turns the feet on a hillside, however steep: there one goes where one looks', async () => {
+  await makeWorld();
+  const g = new Game(RAPIER);
+  const p = g.world.addPlayer(1, 'Đậu', 1);
+  p.body.setTranslation(v3(92, g.world.terrain.at(92, -61) + 0.75, -61), true);
+  for (let i = 0; i < 30; i++) g.tick();
+  const from = p.body.translation();
+  const way = v3(Math.sin(4), 0, Math.cos(4));
+  Object.assign(p.input, { mx: way.x, mz: way.z });
+  for (let i = 0; i < 40; i++) g.tick();
+  const at = p.body.translation();
+  const [dx, dz] = [at.x - from.x, at.z - from.z];
+  // It has run down a metre and more on the way.
+  expect(from.y - at.y).toBeGreaterThan(1);
+  expect(Math.hypot(dx, dz)).toBeGreaterThan(2);
+  expect(Math.abs(dx * way.z - dz * way.x) / Math.hypot(dx, dz)).toBeLessThan(0.01);
+});

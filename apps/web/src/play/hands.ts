@@ -12,7 +12,7 @@ import { flight, landing, type Landing } from './carry';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
 import { BUMPS, parked, pick, taken, type Hit } from './pick';
-import { adrift, belly, pierSpot, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
+import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
 import { markOf, Reach } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, underfoot, type RopeWork } from './rope';
@@ -471,20 +471,18 @@ export class Hands {
     if (key !== this.joints.key) this.joints = { key, s: strengthOf(c, this.m.cons.values(), cmd.on, cmd.kind, cells) };
     return this.joints.s;
   }
-  private weak: { key: string; at: Cell | null } = { key: '', at: null };
+  private weak = new Slowly<Cell | null>();
   private spotFor(c: ConView, on: Part): Vec | null {
     // What the coach asks for first is a way across for beans.
     const cart = !this.m.town?.orders.some((o) => o.id === 'bridge');
-    const key = `${c.id}:${c.rev}:${on.y}:${this.m.cons.size}:${cart}`;
-    if (key !== this.weak.key) this.weak = { key, at: pierSpot(c, this.m.cons.values(), on, cart, (p) => (belly(this.terrain, c, p)?.air ?? 99) < PILE) };
-    const { at } = this.weak;
+    const at = this.weak.ask(`${c.id}:${c.rev}:${on.y}:${this.m.cons.size}:${cart}`, () => pierSpot(c, this.m.cons.values(), on, cart, (p) => (belly(this.terrain, c, p)?.air ?? 99) < PILE));
     const body = c.bodies.get(on.g);
     return at && body ? add(body.p, rotate(body.q, v3(at.x * CELL, (at.y + 0.5) * CELL, at.z * CELL))) : null;
   }
   /** The bright cell draws a pier over from the cells around it: rough aim is enough. */
   private drawn(c: ConView, on: Part): Part {
     this.spotFor(c, on);
-    const { at } = this.weak;
+    const at = this.weak.value;
     return (at && Math.abs(at.x - on.x) < 2 && Math.abs(at.z - on.z) < 2 && c.cells.get(at.x, at.y, at.z)) || on;
   }
   /** Says who can walk or drive there. `upTo`: stay quiet above this many kilos. */

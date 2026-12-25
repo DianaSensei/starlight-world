@@ -307,14 +307,28 @@ const PLACES = { least: 24, most: 64, work: 4000 };
 const TRIES = 48;
 /** From this much of what it can take a joint counts when places for a pier are compared: it is not yet too much, but near it. */
 const NEAR = 0.6;
+interface Search {
+  looks?: number;
+  cart?: boolean;
+  fits?: (p: Part) => boolean;
+}
 /**
  * The part of a bridge that should get a pier next: the one where that helps most.
  * Null when a bean with a crate gets over, and a loaded cart too where the bridge is wide enough and `cart` asks for it.
  * `fits`: whether a pier can stand under this part, the lowest one there.
+ * On a large bridge that takes longer than one picture may, so it goes step by step.
  */
-export function weakSpot(parts: readonly Part[], deck: readonly Part[], { looks = LOOKS, cart = true, fits = () => true }: { looks?: number; cart?: boolean; fits?: (p: Part) => boolean } = {}): Part | null {
+export function* seekSpot(parts: readonly Part[], deck: readonly Part[], { looks = LOOKS, cart = true, fits = () => true }: Search = {}): Generator<void, Part | null> {
   const trials = (cart && cartOn(parts, deck, looks)) || walkOn(parts, some(deck, looks));
-  if (worst(frameOf(parts), trials) < 1) return null;
+  const known = new Map<Load, Float64Array>();
+  const now = frameOf(parts);
+  let weak = false;
+  for (const t of trials) {
+    weak = bear(now, t, known).some((r, i) => now.up[i] >= 0 && r >= 1);
+    if (weak) break;
+    yield;
+  }
+  if (!weak) return null;
   const low = new Map<string, Part>();
   for (const p of parts) if (p.y < (low.get(`${p.x},${p.z}`)?.y ?? Infinity)) low.set(`${p.x},${p.z}`, p);
   const foot = (p: Part): Part => low.get(`${p.x},${p.z}`)!;
@@ -340,10 +354,17 @@ export function weakSpot(parts: readonly Part[], deck: readonly Part[], { looks 
     best = p;
   };
   const wide = some(free, Math.max(PLACES.least, Math.min(PLACES.most, PLACES.work / parts.length)));
-  wide.forEach(look);
+  for (const p of wide) yield look(p);
   const at = best as Part | null;
-  if (at && wide.length < free.length) for (const p of free) if (Math.abs(p.x - at.x) < 3 && Math.abs(p.z - at.z) < 3 && !wide.includes(p)) look(p);
+  if (at && wide.length < free.length) for (const p of free) if (Math.abs(p.x - at.x) < 3 && Math.abs(p.z - at.z) < 3 && !wide.includes(p)) yield look(p);
   return best;
+}
+/** The same in one go. */
+export function weakSpot(parts: readonly Part[], deck: readonly Part[], how?: Search): Part | null {
+  const search = seekSpot(parts, deck, how);
+  let step = search.next();
+  while (!step.done) step = search.next();
+  return step.value;
 }
 
 /** Ids of the parts that fall when the joint above `id` breaks. */

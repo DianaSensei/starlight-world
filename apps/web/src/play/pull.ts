@@ -1,5 +1,5 @@
 import type { ConView } from '@starlight/net';
-import { bridgeDeck, cartOver, CELL, cellKey, clamp, DIRS, frameOf, isJoint, isPlank, isWheel, PROP, qConj, rotate, ROW_MAX, ROW_SPAN, some, spare, sub, WALKER, weakSpot, type Cell, type Command, type Frame, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { bridgeDeck, cartOver, CELL, cellKey, clamp, DIRS, frameOf, isJoint, isPlank, isWheel, PROP, qConj, rotate, ROW_MAX, ROW_SPAN, some, spare, seekSpot, sub, WALKER, type Cell, type Command, type Frame, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
 
 export type PlaceCmd = Extract<Command, { c: 'place' }>;
 /** The button went down on one cell; until it is let go, the reticle spans a row, a floor or a wall from there. */
@@ -21,6 +21,8 @@ export interface Pull {
 const ARM_DIR = 0.035;
 const ARM_STEP = 0.35;
 
+/** Milliseconds of each picture for what is looked for a little at a time. */
+const SHARE = 2;
 /** Blocks below the top one that still make a deck and not a wall. */
 const THICK = 2;
 
@@ -133,23 +135,41 @@ export function belly(terrain: Terrain, c: ConView, on: Part): { part: Part; air
 }
 
 /** Where the bridge that `on` belongs to needs its next pier, in the cells of `c`. `cart`: it is meant for one, too. `fits`: whether a pier can stand under a part. */
-export function pierSpot(c: ConView, others: Iterable<ConView>, on: Part, cart: boolean, fits: (p: Part) => boolean): Cell | null {
+export function* pierSpot(c: ConView, others: Iterable<ConView>, on: Part, cart: boolean, fits: (p: Part) => boolean): Generator<void, Cell | null> {
   if (!c.anchored || c.parts.find((p) => p.kind === 'foundation')?.g !== on.g) return null;
   const parts = frameWith(c, others, []);
   const deck = bridgeDeck(parts, on.y);
-  return deck && weakSpot(parts, deck, { looks: looksFor(parts), cart, fits });
+  return deck && (yield* seekSpot(parts, deck, { looks: looksFor(parts), cart, fits }));
 }
 
 /**
  * Which part of a way across wants a pier under it, or a bean with a crate goes down with it. Null when it holds.
  * `hangs`: whether a part is over the gap; the deck is where most of those lie, the upper one of two.
  */
-export function sagOf(c: ConView, hangs: (p: Part) => boolean): Part | null {
+export function* sagOf(c: ConView, hangs: (p: Part) => boolean): Generator<void, Part | null> {
   const parts = frameWith(c, [], []);
   const level = new Map<number, number>();
   for (const p of parts) if (p.kind !== 'foundation' && hangs(p)) level.set(p.y, (level.get(p.y) ?? 0) + 1);
   const [top] = [...level].sort(([a, n], [b, k]) => k - n || b - a);
-  return top ? weakSpot(parts, parts.filter((p) => p.y === top[0] && p.kind !== 'foundation'), { looks: looksFor(parts), cart: false, fits: hangs }) : null;
+  return top ? yield* seekSpot(parts, parts.filter((p) => p.y === top[0] && p.kind !== 'foundation'), { looks: looksFor(parts), cart: false, fits: hangs }) : null;
+}
+
+/** An answer that takes longer to find than one picture may: it is looked for a little at a time. */
+export class Slowly<T> {
+  /** Undefined until it is known. */
+  value: T | undefined;
+  private key = '';
+  private search: Generator<void, T> | null = null;
+  /** Goes on with it for a moment, or starts again when the question is another one. */
+  ask(key: string, start: () => Generator<void, T>): T | undefined {
+    if (key !== this.key) [this.key, this.value, this.search] = [key, undefined, start()];
+    for (const until = performance.now() + SHARE; this.search; ) {
+      const step = this.search.next();
+      if (step.done) [this.value, this.search] = [step.value, null];
+      else if (performance.now() > until) break;
+    }
+    return this.value;
+  }
 }
 
 /**
