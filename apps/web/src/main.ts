@@ -10,9 +10,10 @@ import { readKit } from './gfx/pack';
 import { Falls } from './gfx/falls';
 import { Sea } from './gfx/sea';
 import { Lawn } from './gfx/lawn';
+import { refresh } from './gfx/pace';
 import { Stage, TIERS } from './gfx/stage';
 import { App } from './play/app';
-import { loadSettings } from './play/store';
+import { loadSettings, loadSize, saveSize } from './play/store';
 import './ui/style.css';
 import { WorldView } from './view/world';
 
@@ -42,10 +43,13 @@ async function fetchKit(): Promise<ArrayBuffer> {
 }
 
 async function boot(): Promise<void> {
+  const beat = refresh();
   const [, file] = await Promise.all([RAPIER.init(), fetchKit(), document.fonts.load('600 16px "Baloo 2"', 'Phố Đậu ộ').catch(() => null)]);
   const canvas = document.getElementById('c') as HTMLCanvasElement;
   const tier = loadSettings().tier;
-  const stage = new Stage(canvas, tier);
+  const stage = new Stage(canvas, tier, loadSize(tier));
+  stage.pace.beat = await beat;
+  stage.onSize = (r) => saveSize(tier, r);
   const kit = await readKit(file);
   await light(0.8);
   const terrain = new Terrain();
@@ -67,10 +71,12 @@ async function boot(): Promise<void> {
   const fault = faultLog('a frame failed');
   stage.engine.runRenderLoop(() => {
     try {
-      stage.keepPace(stage.engine.getDeltaTime());
-      app.frame(Math.min(0.1, stage.engine.getDeltaTime() / 1000));
+      const from = performance.now();
+      stage.begin();
+      app.frame(Math.min(0.1, stage.pace.step / 1000));
       falls.update(stage.camera.position, stage.sky.state);
       app.render();
+      stage.pace.took = performance.now() - from;
     } catch (e) {
       // The engine asks for the next frame only after a good one: without this the picture would stand still for ever.
       fault(e);

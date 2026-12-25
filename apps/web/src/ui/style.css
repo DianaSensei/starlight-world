@@ -546,7 +546,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .set { display: grid; grid-template-columns: 170px 1fr; gap: 12px 18px; align-items: center; }
 .set input[type=range] { width: 100%; accent-color: var(--lamp); padding: 0; border: 0; background: none; }
 .keysgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 26px; font-size: 14.5px; }
-.keysgrid div { display: flex; justify-content: space-between; gap: 12px; }
+.keysgrid div { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.keysgrid kbd { flex: none; }
 .ending { text-align: center; justify-items: center; }
 .ending h2 { font-size: 46px; color: var(--lamp); }
 .stats { display: flex; gap: 34px; justify-content: center; }

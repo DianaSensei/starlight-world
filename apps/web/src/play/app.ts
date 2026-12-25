@@ -70,6 +70,8 @@ export class App {
   private time = 0;
   private mode: 'menu' | 'play' = 'menu';
   private lookIdle = 0;
+  /** Part of a step of the wheel that a pinch has made. */
+  private notch = 0;
   private lastMe: Vec = v3();
   private emoteNo = 0;
   private emoteAt = -9;
@@ -116,8 +118,7 @@ export class App {
     this.hud.root.hidden = true;
     const saved = loadBar();
     if (Array.isArray(saved) && saved.length === 9) this.bar = saved.map((k) => (typeof k === 'string' && Object.hasOwn(PARTS, k) ? (k as PartKind) : null));
-    this.sound.volume(this.settings.music, this.settings.sound);
-    this.eye.wide = this.settings.wide;
+    this.tune();
     [view.onBang, view.onStep] = [(p) => this.sound.bang(p), (s) => this.sound.step(s, terrain, view.seasons.weather)];
     view.seasons.onRumble = (far) => this.sound.thunder(far);
     view.pops.onCoin = (_, no) => {
@@ -288,10 +289,16 @@ export class App {
     this.eye.pitch = -0.1;
     this.facing = true;
   }
+  private tune(): void {
+    const { keys, settings: s } = this;
+    this.sound.volume(s.music, s.sound);
+    this.eye.wide = s.wide;
+    keys.raw = s.raw;
+    keys.slide = s.slide;
+  }
   private apply(): void {
     saveSettings(this.settings);
-    this.eye.wide = this.settings.wide;
-    this.sound.volume(this.settings.music, this.settings.sound);
+    this.tune();
     const me = this.mirror.players.get(this.mirror.you);
     // Behind the menu the bean is glad of its new colour.
     if (me && me.color !== this.settings.color && this.mode === 'menu') this.cmd({ c: 'emote', e: 2 });
@@ -598,17 +605,27 @@ export class App {
     if (filming) this.lens.close();
     const looks = this.lens.on;
     this.ui.classList.toggle('lensed', looks);
+    keys.drives = !!m.players.get(m.you)?.seated;
+    if (playing) keys.hold(dt);
     if (keys.dx || keys.dy) {
-      eye.look(keys.dx, keys.dy, this.settings.mouse);
+      eye.look(keys.dx, this.settings.flip ? -keys.dy : keys.dy, this.settings.mouse);
       this.lookIdle = 0;
     } else this.lookIdle += dt;
     keys.dx = keys.dy = 0;
     if (keys.wheel) {
       if (looks) this.lens.wheel(keys.wheel);
-      else if (hands.raise(-Math.sign(keys.wheel))) hud.did('Lăn chuột', hands.tip);
-      else eye.wheel(keys.wheel * 0.7);
+      else if (hands.raises) {
+        // A knock or a key is a step of its own, whatever a pinch has left over.
+        const whole = Math.trunc((this.notch = Number.isInteger(keys.wheel) ? keys.wheel : this.notch + keys.wheel));
+        if (whole) {
+          this.notch -= whole;
+          hands.raise(-whole);
+          hud.did('Lăn chuột', hands.tip);
+        }
+      } else eye.wheel(keys.wheel);
       keys.wheel = 0;
     }
+    hud.root.classList.toggle('pad', keys.scroll.pad && keys.slide !== 'zoom');
     this.sendInput(playing);
     prance.frame(m, keys, playing, (c) => this.cmd(c));
     // A paused solo world stands still.
