@@ -3,7 +3,7 @@ import { Bot } from './bots';
 import { Builder } from './builder';
 import { isAligned, type Construct } from './construct';
 import { drawLookout, ON_TOP, raiseLookout } from './lookout';
-import { dist, v3, type Vec } from './math';
+import { add, dist, sub, v3, type Vec } from './math';
 import { analyse, WALKER } from './structure';
 import { drive } from './testkit';
 
@@ -146,6 +146,31 @@ test('a loaded boat that is stopped by hand lies at anchor until its driver give
   b.run(2);
   expect(c.live).toBe(true);
   expect(dist(at(), there)).toBeGreaterThan(1);
+  w.dispose();
+}, 20000);
+
+test('a cart on a ferry stops with the ferry, and so do the goods in the cart', async () => {
+  const b = await Bot.at('boat');
+  const w = b.g.world;
+  b.go(58, 1, 47);
+  b.cmd({ c: 'row', kind: 'float', con: 0, x: 120, y: 0, z: 90, dir: 2, yaw: 0, paint: 0, to: { x: 127, y: 0, z: 97 } });
+  const ferry = newest(b);
+  const cart = b.stamp('cart', 62, 1, 47);
+  for (const c of [ferry, cart]) b.cmd({ c: 'live', con: c.id, on: true });
+  b.run(1.5);
+  const pos = (c: Construct, p = c.parts[0]): Vec => w.machines.get(c.id)!.posOf(p);
+  const deck = cart.parts.find((p) => p.kind === 'wood')!;
+  const crate = w.spawnItem('crate', add(pos(cart, deck), v3(0, 0.7, 0))).id;
+  b.run(1);
+  const goods = w.itemBody(crate)!;
+  for (const o of [ferry, cart].flatMap((c) => [...w.machines.get(c.id)!.bodies.values()]).concat(goods)) o.setLinvel({ x: 4, y: 0, z: 0 }, true);
+  b.run(0.1);
+  const at = (): Vec[] => [pos(cart, deck), goods.translation()].map((p) => sub(p, pos(ferry)));
+  const was = at();
+  b.cmd({ c: 'live', con: ferry.id, on: false });
+  b.run(1.5);
+  expect(ferry.live).toBe(false);
+  at().forEach((p, i) => expect(dist(p, was[i])).toBeLessThan(0.12));
   w.dispose();
 }, 20000);
 

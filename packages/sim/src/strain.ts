@@ -101,18 +101,25 @@ function sinks(w: World, m: Machine): string | undefined {
   for (const h of m.partOf.keys()) kg += (w.bear.get(h) ?? 0) / 9.81;
   return floatsBy(cells, kg) === undefined ? TOO_HEAVY : undefined;
 }
-/** Goods and beans that stand on a machine, and what stands on those. */
+/** Goods, beans and other machines that stand on this one, and what stands on those. */
 function carried(w: World, m: Machine): RAPIER.RigidBody[] {
   const out = new Map<number, RAPIER.RigidBody>();
+  const shapes = (l: Iterable<RAPIER.RigidBody>): RAPIER.Collider[] => [...l].flatMap((b) => Array.from({ length: b.numColliders() }, (_, i) => b.collider(i)));
+  const made = [...w.machines.values()].map((x) => [...x.bodies.values()]);
   // Floors, too, that several blocks make together.
-  const floors = [...m.bodies.values()].flatMap((b) => Array.from({ length: b.numColliders() }, (_, i) => b.collider(i)));
+  const floors = shapes(m.bodies.values());
   for (const f of floors) w.phys.contactPairsWith(f, (o) => {
     const b = o.parent();
-    if (!b?.isDynamic() || out.has(b.handle) || w.ownerAt(o.handle) !== undefined || o.translation().y < f.translation().y) return;
-    out.set(b.handle, b);
-    floors.push(o);
+    if (!b?.isDynamic() || out.has(b.handle) || o.translation().y < f.translation().y) return;
+    let rests = false;
+    w.phys.contactPair(f, o, (c) => void (rests ||= c.numContacts() > 0 && Math.abs(c.normal().y) > 0.5));
+    if (!rests) return;
+    // A cart on a ferry comes along whole, with its wheels.
+    const whole = made.find((l) => l.some((x) => x.handle === b.handle)) ?? [b];
+    for (const x of whole) out.set(x.handle, x);
+    floors.push(...shapes(whole));
   });
-  return [...out.values()];
+  return [...out.values()].filter((b) => ![...m.bodies.values()].some((x) => x.handle === b.handle));
 }
 /** Somebody stops a machine by hand. What stands on it stops with it, or it would be thrown overboard. */
 export function keep(w: World, c: Construct, by: number): void {
