@@ -24,6 +24,24 @@ const ENOUGH = 90;
 /** Eyes, brows and mouths are specks from farther away than this. */
 const FACE = 48;
 
+/** Between which distances a model of the kit is drawn. */
+export function spanOf(kit: ReadonlyMap<string, Model>, name: string, m: Model): readonly [number, number] {
+  if (SPAN[name]) return SPAN[name];
+  if (TWINS.has(name)) return [0, TURN];
+  if (name.startsWith('r_')) return [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA];
+  if (name === 'w_wreck' || name === 'w_lamp') return [0, HULL];
+  // The larger it is, the farther its fine model reaches, unless its triangles have shrunk to a pixel or two by then.
+  const own = name.replaceAll(FAR, '');
+  const fine = kit.get(own) ?? m;
+  const wide = fine.reach ?? fine.size;
+  const small = (x: Model): number => (1500 * wide) / Math.sqrt(x.idx.length / 3);
+  const near = Math.min(44, Math.max(17, wide * 8.5), Math.max(8, small(fine)));
+  const last = /^b_(eye|shut|brow|smile|laugh|oh|grit)/.test(name) ? FACE : name.startsWith('d_') ? DRESS : 1e9;
+  if (name === own) return [0, kit.has(own + FAR) ? near : last];
+  const next = kit.has(own + LAST) ? Math.min(ENOUGH, Math.max(near * AGAIN, small(kit.get(own + FAR)!))) : last;
+  return name === own + FAR ? [near, next] : [next, last];
+}
+
 /** Every model drawn this frame, one batch each, created on first use. */
 export class Batches {
   private readonly map = new Map<string, Batch>();
@@ -56,29 +74,12 @@ export class Batches {
       const cast = !!this.shadow && !this.noCast(name);
       b = new Batch(this.scene, m, this.mat, this.shadow !== null, cast ? this.kit.get(name + FAR) : undefined);
       if (cast) this.shadow!.addShadowCaster(b.mesh);
-      const [from, far] = this.span(name, m);
+      const [from, far] = spanOf(this.kit, name, m);
       b.within(this.sight, cast, this.still, far, from);
       b.over = this.over;
       this.map.set(name, b);
     }
     return b;
-  }
-  /** Between which distances a model is drawn. */
-  private span(name: string, m: Model): readonly [number, number] {
-    if (SPAN[name]) return SPAN[name];
-    if (TWINS.has(name)) return [0, TURN];
-    if (name.startsWith('r_')) return [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA];
-    if (name === 'w_wreck' || name === 'w_lamp') return [0, HULL];
-    // The larger it is, the farther its fine model reaches, unless its triangles have shrunk to a pixel or two by then.
-    const own = name.replaceAll(FAR, '');
-    const fine = this.kit.get(own) ?? m;
-    const wide = fine.reach ?? fine.size;
-    const small = (x: Model): number => (1500 * wide) / Math.sqrt(x.idx.length / 3);
-    const near = Math.min(44, Math.max(17, wide * 8.5), Math.max(8, small(fine)));
-    const last = /^b_(eye|shut|brow|smile|laugh|oh|grit)/.test(name) ? FACE : name.startsWith('d_') ? DRESS : 1e9;
-    if (name === own) return [0, this.kit.has(own + FAR) ? near : last];
-    const next = this.kit.has(own + LAST) ? Math.min(ENOUGH, Math.max(near * AGAIN, small(this.kit.get(own + FAR)!))) : last;
-    return name === own + FAR ? [near, next] : [next, last];
   }
   /** A thing, and its light models for eyes far away if it has any. */
   lay(name: string, ...at: Parameters<Batch['add']>): void {

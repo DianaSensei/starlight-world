@@ -959,63 +959,96 @@ def light(ob, draw, near=None):
     return s.build(False, ob)
 
 
-def _seen(ob, away, half, n):
-    """What an eye `away` in that direction sees of a model: `n` by `n` spots with how much of each it covers, and its colour there."""
-    me = ob.data
-    me.calc_loop_triangles()
-    col = me.color_attributes['Col'].data
-    tris = [tuple(t.vertices) for t in me.loop_triangles]
-    dyes = [[sum(col[i].color[k] for i in t.loops) / 3 for k in range(3)] for t in me.loop_triangles]
-    tree = BVHTree.FromPolygons([v.co for v in me.vertices], tris)
-    side = away.cross(Vector((0, 0, 1))).normalized()
-    up = side.cross(away)
-    fine = 3
-    step = 2 * half[0] / (n * fine)
-    out = []
-    for j in range(n):
-        for i in range(n):
-            c, r, g, b = 0, 0, 0, 0
-            for k in range(fine * fine):
-                p = half[1] + away * half[0] * 3 + side * ((i * fine + k % fine + .5) * step - half[0]) + up * ((j * fine + k // fine + .5) * step - half[0])
-                hit = tree.ray_cast(p, -away)
-                if hit[0] is not None:
-                    d = dyes[hit[2]]
-                    c, r, g, b = c + 1, r + d[0], g + d[1], b + d[2]
-            out.append((c / 9, *((x / c) ** (1 / 2.2) if c else 0 for x in (r, g, b))))
-    return out
+# What stands behind most things, where a hole shows it, and where the light comes from.
+_GROUND = (.42, .55, .35)
+_SUN = Vector((.45, -.4, .8)).normalized()
+# From all round, and from above.
+_SIDES = [Vector((math.sin(a) * math.cos(up), -math.cos(a) * math.cos(up), math.sin(up))) for a, up in [*((.2 + k * math.tau / 7, .22) for k in range(7)), (.2, 1.35)]]
 
 
-def unlike(ob, near, others):
-    """How much worse than `ob` each of the `others` looks from `near` metres on: the share of its picture that is missing, new or of another colour. And how many dots `ob` covers from there."""
-    vs = [v.co for v in ob.data.vertices]
-    low, high = (Vector([f(v[i] for v in vs) for i in range(3)]) for f in (min, max))
-    half = ((high - low).length / 2, (low + high) / 2)
-    # A spot is three dots wide on a screen 1080 dots high.
-    n = min(36, max(8, round(2 * half[0] / (near * .0027))))
-    all_, bad = 0, [0] * len(others)
-    for turn in (.3, 1.3, 2.7):
-        away = Vector((math.sin(turn) * .97, -math.cos(turn) * .97, .24)).normalized()
-        own = _seen(ob, away, half, n)
-        all_ += sum(a[0] for a in own)
-        for i, o in enumerate(others):
-            bad[i] += sum(abs(a[0] - b[0]) + min(a[0], b[0]) * sum(abs(x - y) for x, y in zip(a[1:], b[1:])) / 3 for a, b in zip(own, _seen(o, away, half, n)))
-    return [b / max(1e-6, all_) for b in bad], all_ / 3 * (2 * half[0] / (near * .0009) / n) ** 2
+class _Look:
+    """What eyes see of a model from every side, in `n` by `n` spots of a picture that is `half` as wide on both sides of its middle."""
+
+    def __init__(self, ob, half, n):
+        me = ob.data
+        me.calc_loop_triangles()
+        col, up = me.color_attributes['Col'].data, me.corner_normals
+        self.half, self.n = half, n
+        self.at = [v.co.copy() for v in me.vertices]
+        self.tris = [tuple(t.vertices) for t in me.loop_triangles]
+        lit = lambda i: .4 + .6 * max(0, up[i].vector.dot(_SUN))  # noqa: E731
+        self.dyes = [[Vector(col[i].color[:3]) * lit(i) for i in t.loops] for t in me.loop_triangles]
+        self.flat = [(a + b + c) / 3 for a, b, c in self.dyes]
+        self.ray = BVHTree.FromPolygons(self.at, self.tris).ray_cast
+        self.views = [[self.spot(k, i, 3) for i in range(n * n)] for k in range(len(_SIDES))]
+
+    def spot(self, k, i, fine, exact=False):
+        """How much the model covers of a spot, and the colour there, from `fine` by `fine` rays."""
+        ray, away = self.ray, _SIDES[k]
+        side = away.cross(Vector((0, 0, 1))).normalized()
+        up, to = side.cross(away), -away
+        step = 2 * self.half[0] / (self.n * fine)
+        start = self.half[1] + away * self.half[0] * 3 + side * ((i % self.n * fine + .5) * step - self.half[0]) + up * ((i // self.n * fine + .5) * step - self.half[0])
+        out = [0, 0, 0, 0]
+        for j in range(fine * fine):
+            p, n, t, _ = ray(start + side * (j % fine * step) + up * (j // fine * step), to)
+            # Nobody sees a face from behind: through a hole in the front one looks out at the back.
+            while p is not None and n.dot(away) <= 0:
+                p, n, t, _ = ray(p + to * 1e-4, to)
+            if p is None:
+                dye = _GROUND
+            else:
+                out[0] += 1 / fine ** 2
+                c = self.flat[t]
+                if exact:
+                    a = self.dyes[t]
+                    w = poly_3d_calc([self.at[v] for v in self.tris[t]], p)
+                    c = a[0] * w[0] + a[1] * w[1] + a[2] * w[2]
+                dye = [x ** (1 / 2.2) for x in c]
+            for q in range(3):
+                out[q + 1] += dye[q] / fine ** 2
+        return out
+
+    def unlike(self, other):
+        """How another model looks next to this one: the share of the picture that is different, on how many spots a side one sees that at once, holes counted for four, and how many there are."""
+        differ = lambda a, b: (abs(a[1] - b[1]) + abs(a[2] - b[2]) + abs(a[3] - b[3])) / 3  # noqa: E731
+        all_, off, bad = 0, 0, 0
+        for k, (one, two) in enumerate(zip(self.views, other.views)):
+            for i, (a, b) in enumerate(zip(one, two)):
+                if a[0] or b[0]:
+                    d = differ(a, b)
+                    # A few rays often miss what is thin: where it matters every dot is looked at.
+                    if d > .06:
+                        d = differ(self.spot(k, i, 6, True), other.spot(k, i, 6, True))
+                    all_, off, bad = all_ + max(a[0], b[0]), off + d, bad + (d > .1) + 3 * (d > .18)
+        return off / max(1e-6, all_), bad / len(_SIDES), all_ / len(_SIDES)
 
 
 def lean(ob, near, tries, first=False):
-    """Of the light models `tries` the leanest that nobody tells from `ob` from `near` metres on: no more than some hundred dots of it are
-    different. `first`: the first of them is good enough in any case. When none is, the one most like it. Then whether it is, and its triangles."""
-    tris = lambda o: (o.data.calc_loop_triangles(), len(o.data.loop_triangles))[1]  # noqa: E731
-    off, dots = unlike(ob, near, tries)
-    worst = max(min(.25, max(.04, 120 / dots)), off[0] if first else 0)
-    rows = sorted(zip(off, map(tris, tries), range(len(tries))))
-    good = [r for r in rows if r[0] <= worst]
-    off, n, i = min(good, key=lambda r: r[1]) if good else rows[0]
+    """Of the light models `tries` the leanest that nobody tells from `ob` from `near` metres on. When there is none, the one most like it,
+    or with `first` the leanest that is no worse than the first of them. Then whether it is, its triangles, and a line about it."""
+    vs = [v.co for v in ob.data.vertices]
+    low, high = (Vector([f(v[i] for v in vs) for i in range(3)]) for f in (min, max))
+    half = ((high - low).length / 2 * 1.02, (low + high) / 2)
+    # A spot is six dots wide on a screen 1080 dots high.
+    n = min(40, max(4, round(2 * half[0] / (near * .0054))))
+    own = _Look(ob, half, n)
+    count = lambda o: (o.data.calc_loop_triangles(), len(o.data.loop_triangles))[1]  # noqa: E731
+    looks = {}
+    look = lambda i: looks.setdefault(i, None) or looks.__setitem__(i, own.unlike(_Look(tries[i], half, n))) or looks[i]  # noqa: E731
+    order = sorted(range(len(tries)), key=lambda i: count(tries[i]))
+    # However little of the picture it is, a hole of some spots catches the eye.
+    fine = next((i for i in order if (lambda off, bad, all_: off <= .07 and bad <= max(.5, .013 * (all_ - 70)))(*look(i))), None)
+    if fine is None and first:
+        fine = next(i for i in order if looks[i][0] <= looks[0][0] and looks[i][1] <= looks[0][1])
+    i = min(looks, key=lambda i: looks[i][1] + looks[i][0] * looks[i][2]) if fine is None else fine
+    off, bad, all_ = looks[i]
+    n = count(tries[i])
     for o in tries:
         if o is not tries[i]:
             bpy.data.objects.remove(o)
     tries[i].name = ob.name + '.far'
-    return tries[i], bool(good), n, f'{n} at {near:.0f} m, {off:.2f} of {dots:.0f}'
+    return tries[i], fine is not None, n, f'{n} at {near:.0f} m, {off:.3f}, {bad:.1f} of {all_:.0f}'
 
 
 def material():

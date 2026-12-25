@@ -139,7 +139,7 @@ THIRD_AT = lambda r, n, near: min(90, max(near * 1.6, 1500 * r / math.sqrt(n))) 
 def tries(name, base, near, shares):
     """Light models of a thing of the town: `base` with a share of its triangles, and the thing drawn anew without what is too small, with all of them or a share."""
     new = kit.light(obs[name], todo[name], near)
-    return [*(kit.afar(base, k) for k in shares), new, kit.afar(new, .6), kit.afar(new, .35)]
+    return [*(kit.afar(base, k) for k in shares), new, *(kit.afar(new, k) for k in (.75, .6, .45, .35))]
 
 
 LOW = ('p_rock', 'p_rockdark', 'p_rocksnow', 'p_cliff', 'p_cliff2', 'p_cliffdark', 'p_cliffsnow')
@@ -150,7 +150,7 @@ if not only or '--far' in args:
         r, plain = kit.reach_of(fine), name in FAR and name.startswith(('t_', 'n_', 'fx_'))
         near = SECOND_AT(r, len(fine.data.loop_triangles))
         if plain:
-            ob, _, n, row = kit.lean(fine, near, tries(name, fine, near, (FAR[name],)), True)
+            ob, _, n, row = kit.lean(fine, near, tries(name, fine, near, (FAR[name], FAR[name] * 1.5)), True)
             row = f'{name} {len(fine.data.loop_triangles)} > {row}'
             if n > THIRD:
                 near = THIRD_AT(r, n, near)
