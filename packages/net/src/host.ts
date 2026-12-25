@@ -76,12 +76,15 @@ export class Host {
     if (this.game.world.casts.size) send({ t: 'casts', casts: castsState(this.game.world) });
     send(this.snap(true));
     this.who();
+    for (const p of this.peers.values()) if (p !== peer) p.send({ t: 'note', note: { to: p.id, kind: 'info', text: `${bean.name} vừa vào phố.` } });
     return peer;
   }
   leave(id: number): void {
     if (!this.peers.delete(id)) return;
+    const name = this.game.world.players.get(id)?.name;
     this.game.world.removePlayer(id);
     this.who();
+    if (name) this.cast({ t: 'note', note: { to: 0, kind: 'info', text: `${name} vừa rời phố.` } });
   }
   private who(): void {
     this.cast({ t: 'who', players: [...this.game.world.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, hat: p.hat, folk: p.folk })) });

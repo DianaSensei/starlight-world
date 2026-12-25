@@ -1,15 +1,25 @@
 import type { Mirror } from '@starlight/net';
 import { KEEPER, makerName, PAINTS, type Command } from '@starlight/sim';
-import { el, fill } from './dom';
+import { copy, el, fill } from './dom';
 
 export interface FolkHost {
   m: Mirror;
+  /** What the town is called in its address, and the way in for a friend, '' when there is none from another machine. */
+  code: string;
+  link: string;
+  toast(kind: 'good' | 'bad', text: string): void;
   send(c: Command): void;
   /** Goes to a friend at once. */
   visit(id: number): void;
   /** Shows a player out of the town. */
   out(id: number): void;
 }
+
+/** How a friend gets here. */
+export const inviteCard = (h: FolkHost): HTMLElement =>
+  el('div.card.invite', el('div.foot',
+    el('div', el('h3', `Rủ bạn vào phố ${h.code}`), el('p.soft', h.link || 'Bạn ấy gõ mã này ở màn hình đầu, rồi bấm Chơi chung.')),
+    h.link && el('button.go', { onclick: () => void copy(h.link).then(() => h.toast('good', 'Đã chép, gửi cho bạn ấy thôi.'), () => h.toast('bad', 'Trình duyệt không cho chép. Đọc địa chỉ này cho bạn ấy nhé.')) }, 'Chép link')));
 
 /** Who is in the shared town, and who may change whose things. */
 export function folkCard(h: FolkHost): HTMLElement {

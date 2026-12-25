@@ -26,5 +26,7 @@ export default defineConfig({
   root: dir,
   base: './',
   resolve: { alias: { '@starlight/sim': pkg('sim'), '@starlight/net': pkg('net') } },
+  // A machine may be called by its name on its own network, too.
+  preview: { allowedHosts: ['.local'] },
   build: { outDir: path.join(dir, 'dist'), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 4000 },
 });

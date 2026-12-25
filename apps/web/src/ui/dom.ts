@@ -28,6 +28,18 @@ export function text(e: HTMLElement, s: string): void {
 export function show(e: HTMLElement, on: boolean): void {
   if (e.hidden === on) e.hidden = !on;
 }
+/** Puts words on the clipboard. A page that came over plain http from another machine has only the old way to do it. */
+export async function copy(words: string): Promise<void> {
+  if (navigator.clipboard) return navigator.clipboard.writeText(words);
+  const was = document.activeElement;
+  const box = el<'textarea'>('textarea', { value: words, readOnly: true, style: { position: 'fixed', top: '0', opacity: '0' } });
+  document.body.append(box);
+  box.select();
+  const done = document.execCommand('copy');
+  box.remove();
+  if (was instanceof HTMLElement) was.focus();
+  if (!done) throw new Error('the browser does not copy');
+}
 export const icon = (name: string, cls = 'ico'): HTMLImageElement => el<'img'>(`img.${cls}`, { src: `./icons/${name}.webp`, alt: '', draggable: false });
 export const kbd = (k: string): HTMLElement => el('kbd', k);
 /** A small lantern bean drawn with styles only. */

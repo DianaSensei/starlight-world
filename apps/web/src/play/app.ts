@@ -41,12 +41,13 @@ import { bare, drum } from './drumming';
 import { myLion, prance } from './lion';
 import { washOf } from './water';
 import { Touch } from './touch';
-import { clearGame, FINGERS, loadBar, loadGame, loadSettings, saveBar, saveSettings, setAside } from './store';
+import { clearGame, FINGERS, lastTown, loadBar, loadGame, loadSettings, saveBar, saveSettings, saveTown, setAside } from './store';
+import { atHome, codeOf, linkTo, Neighbours, serverAt } from './where';
 
 /** Neighbours on this machine while developing; on a real site their addresses come from the build. */
-const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
-const ARCADE = (import.meta.env.VITE_ARCADE_URL as string | undefined) ?? (LOCAL ? 'http://localhost:5199/' : '');
-const SERVER = (import.meta.env.VITE_PHO_SERVER as string | undefined) ?? (LOCAL ? `ws://${location.hostname}:8790` : '');
+const ARCADE = (import.meta.env.VITE_ARCADE_URL as string | undefined) ?? (atHome(location) ? 'http://localhost:5199/' : '');
+const GIVEN = import.meta.env.VITE_PHO_SERVER as string | undefined;
+const SERVER = serverAt(GIVEN, location);
 const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
 
 type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'pause' | 'ending';
@@ -235,10 +236,17 @@ export class App {
     this.hud.root.hidden = false;
     this.hud.note({ kind: 'bad', text: why });
   }
-  private online(room: string): void {
+  /** Code of the shared town. */
+  private town = '';
+  private readonly near = new Neighbours(GIVEN, location);
+  private online(code: string): void {
     this.link.close();
     const take = this.attach();
-    this.link = new NetLink(`${SERVER}/?room=${encodeURIComponent(room)}`, take, this.myName, this.settings.color, (why) => this.backHome(why));
+    this.town = code;
+    if (codeOf(code) === code) saveTown(code);
+    // For the link in the pause menu; whoever came by a link has not asked yet.
+    void this.near.ask();
+    this.link = new NetLink(`${SERVER}/?room=${encodeURIComponent(code)}`, take, this.myName, this.settings.color, (why) => this.backHome(why));
     this.play();
   }
   cmd(c: Command): void {
@@ -262,7 +270,10 @@ export class App {
         this.solo(true);
         this.play();
       },
-      online: SERVER ? (room) => this.online(room) : null,
+      online: SERVER ? (code) => this.online(code) : null,
+      asked: codeOf(new URLSearchParams(location.search).get('pho') ?? ''),
+      last: lastTown(),
+      near: async () => ({ towns: await this.near.ask(), door: atHome(location) && this.near.at ? `${this.near.at}${location.port && `:${location.port}`}` : '' }),
     });
     this.ui.append(this.menuBox);
   }
@@ -332,7 +343,7 @@ export class App {
     this.talk.close();
     this.lens.close();
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
-      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, sky: this.mirror.town.sandbox ? skyBox(this.mirror.town, (c) => this.cmd(c)) : null, folk: this.link.online ? { m: this.mirror, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
+      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, sky: this.mirror.town.sandbox ? skyBox(this.mirror.town, (c) => this.cmd(c)) : null, folk: this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
       more: this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
         this.closePanel(true);
         this.keys.press(code);

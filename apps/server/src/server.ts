@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { parseClientMsg, PROTOCOL, type Peer, type ServerMsg } from '@starlight/net';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import type { Config } from './config';
+import { LOOPBACK, myNumber, sameMachine } from './near';
 import { Rooms, type Room } from './rooms';
 
 const MAX_MESSAGE = 96 * 1024;
@@ -27,6 +28,9 @@ function guard<T>(what: string, run: () => T): T | undefined {
   }
 }
 
+/** Whether a page from there may connect. */
+const lets = ({ origins }: Config, origin: string | undefined, host: string | undefined): boolean => !origins || (!!origin && (origins === 'near' ? sameMachine(origin, host) : origins.includes(origin)));
+
 export interface PhoServer {
   readonly port: number;
   readonly rooms: Rooms;
@@ -35,7 +39,14 @@ export interface PhoServer {
 
 export async function startServer(R: typeof RAPIER, config: Config): Promise<PhoServer> {
   const rooms = new Rooms(R, config.data, config.maxRooms);
+  const alone = LOOPBACK.has(config.host);
   const http: Server = createServer((req, res) => {
+    const { origin, host } = req.headers;
+    // Who plays where is for friends in one house. A server for the whole world keeps the codes of its towns to itself.
+    if (req.url === '/towns' && origin && (alone || config.origins === 'near') && sameMachine(origin, host)) {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': origin });
+      return void res.end(JSON.stringify({ at: alone ? '' : myNumber(), towns: rooms.list() }));
+    }
     const ok = req.url === '/health';
     res.writeHead(ok ? 200 : 404, { 'content-type': 'application/json' });
     res.end(ok ? JSON.stringify({ ok, protocol: PROTOCOL, rooms: rooms.open.size, players: [...rooms.open.values()].reduce((n, r) => n + r.host.peers.size, 0) }) : '{}');
@@ -43,7 +54,7 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
   const wss = new WebSocketServer({
     server: http,
     maxPayload: MAX_MESSAGE,
-    verifyClient: ({ origin }: { origin?: string }) => !config.origins || (!!origin && config.origins.includes(origin)),
+    verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) => lets(config, origin, req.headers.host),
   });
   const alive = new WeakSet<WebSocket>();
   const heard = new Map<WebSocket, number>();

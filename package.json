@@ -14,6 +14,7 @@
     "dev": "vite --config apps/web/vite.config.ts --port 5188 --strictPort",
     "build": "vite build --config apps/web/vite.config.ts",
     "preview": "vite preview --config apps/web/vite.config.ts --port 5189 --strictPort",
+    "lan": "node tools/lan.mjs",
     "server": "esbuild apps/server/src/main.ts --bundle --platform=node --format=esm --external:ws --external:@dimforge/rapier3d-compat --tsconfig=tsconfig.json --outfile=dist/server.mjs --log-level=error && node dist/server.mjs"
   },
   "devDependencies": {

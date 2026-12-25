@@ -55,6 +55,7 @@ const PLANS = 'phodau.plans';
 const BAR = 'phodau.bar';
 const USED = 'phodau.used';
 const KEY = 'phodau.key';
+const LAST = 'phodau.town';
 
 /** Speeds go from this many times slower to as many times faster. */
 export const SPEED = 5;
@@ -88,6 +89,12 @@ export const myKey = (): string => {
   write(KEY, key);
   return key;
 };
+/** Code of the town that was shared last from here. */
+export const lastTown = (): string => {
+  const c = read(LAST);
+  return typeof c === 'string' ? c.slice(0, 10) : '';
+};
+export const saveTown = (code: string): boolean => write(LAST, code);
 export const saveSettings = (s: Settings): boolean => write(SETTINGS, s);
 export const loadGame = (): SaveData | null => {
   const s = read(SAVE) as SaveData | null;

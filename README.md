@@ -31,6 +31,14 @@ npm run server    # shared towns on ws://127.0.0.1:8790 (optional)
 
 `npm run build` writes the static site to `apps/web/dist`; `npm run preview` serves it on port 5189.
 
+### With friends on the same network
+
+```bash
+npm run lan       # builds the game and runs it for this machine and everybody on its network
+```
+
+It prints two addresses: one for this machine (`http://localhost:5189`) and one for the others (such as `http://192.168.1.20:5189`). Their start screen lists the towns that are being played, and the pause menu of a shared town has a link that leads straight into it. Two ports are open while it runs: 5189 for the page (`PAGE`) and 8791 for the towns (`PORT`). Anybody on the network who knows the address can come in; there is no password. If the page does not open on another machine, look at the firewall of this one, and whether the Wi-Fi keeps guests apart.
+
 Checks: `npm run typecheck`, `npm test`.
 
 ## Layout
@@ -43,6 +51,7 @@ Checks: `npm run typecheck`, `npm test`.
 | `apps/server` | WebSocket rooms with autosave. |
 | `tools/art` | Blender scripts that build every model (`apps/web/public/kit.bin`, packed; `apps/web/src/gfx/pack.ts` reads it). What only dresses the town up (`d_*`) lies in `dress.bin`, loaded after the first picture; `--late` builds that alone and `kit.sh` builds both. |
 | `tools/play` | A scripted player that drives the game in Chrome. |
+| `tools/lan.mjs` | Builds the game and runs it for a whole network. |
 | `docs` | Design notes, in Vietnamese. |
 
 ## Server settings
@@ -51,11 +60,11 @@ Checks: `npm run typecheck`, `npm test`.
 | --- | --- | --- |
 | `PORT` | `8790` | Port to listen on. |
 | `HOST` | `127.0.0.1` | Address to listen on. |
-| `ALLOWED_ORIGINS` | none | Comma-separated page origins. Required when `HOST` is open to a network. |
+| `ALLOWED_ORIGINS` | none | Pages that may connect: comma-separated origins, or `near` for those that come from the machine the server runs on. Required when `HOST` is open to a network. |
 | `MAX_ROOMS` | `12` | Towns running at the same time. |
 | `DATA_DIR` | `data/rooms` | Where towns are saved. |
 
-The client reads two addresses at build time: `VITE_PHO_SERVER` (for example `wss://pho.example.com`) and `VITE_ARCADE_URL` (Starlight Arcade). On localhost both fall back to the local servers; elsewhere the feature stays off until its address is set.
+The client reads two addresses at build time: `VITE_PHO_SERVER` and `VITE_ARCADE_URL` (Starlight Arcade). The first is a whole address (`wss://pho.example.com`), or only a port (`:8791`) when the server runs on the machine the page comes from: then the same build works under every name and number that machine has. On localhost both fall back to the local servers; elsewhere the feature stays off until its address is set.
 
 ## Earlier work
 

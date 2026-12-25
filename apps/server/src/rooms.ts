@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { faultLog, Host, type Peer, type ServerMsg } from '@starlight/net';
+import { faultLog, Host, MAX_PLAYERS, type Peer, type ServerMsg } from '@starlight/net';
 import type { SaveData } from '@starlight/sim';
 
 /** World steps between two snapshots: 20 a second. */
@@ -31,6 +31,10 @@ export class Rooms {
   static code(raw: string | null): string | null {
     const c = (raw ?? '').toUpperCase();
     return /^[A-Z0-9]{3,10}$/.test(c) ? c : null;
+  }
+  /** The towns somebody is in, and who. */
+  list(): { code: string; folk: string[]; full: boolean }[] {
+    return [...this.open.values()].filter((r) => r.host.peers.size).map((r) => ({ code: r.code, folk: [...r.host.game.world.players.values()].map((p) => p.name), full: r.host.peers.size >= MAX_PLAYERS }));
   }
   private file(code: string): string {
     return path.join(this.dir, `${code}.json`);
