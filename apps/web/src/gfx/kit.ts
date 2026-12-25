@@ -93,6 +93,8 @@ export class Batch {
   private readonly plain: readonly number[];
   /** Scenery that makes itself small for an eye nearer than this, m, so that a bush never fills the picture. */
   shy = 0;
+  /** It gives way as a pole does: thinner and thinner, as high as before. */
+  slim = false;
   private wary = false;
   /** The model itself, and the light one that casts its shadows: nobody can tell them apart, and a crowd costs a third fewer triangles. */
   private readonly parts: readonly [SubMesh[], SubMesh[]] | null = null;
@@ -141,7 +143,7 @@ export class Batch {
   sort(): void {
     const { held, sight, wary } = this;
     if (!held || !sight) return;
-    if (this.shy) this.wary = held.some((h) => sight.near(h.p, this.shy));
+    if (this.shy) this.wary = held.some((h) => sight.near(h.p, this.shy, this.slim));
     // While the eye is close to one of these the picture changes with every step of it.
     if (this.seen === sight.turn && !wary && !this.wary) return;
     this.seen = sight.turn;
@@ -216,10 +218,10 @@ export class Batch {
     if (this.sight && !this.sight.sees(p, this.reach * Math.max(sx, sy, sz), this.cast, this.far)) return;
     if (this.from && this.sight?.near(p, this.from)) return;
     if (this.wary && this.sight) {
-      const k = this.sight.room(p, this.shy);
+      const k = this.sight.near(p, this.shy, this.slim) ? this.sight.room(p, this.shy, this.slim) : 1;
       if (k < 0.05) return;
       sx *= k;
-      sy *= k;
+      if (!this.slim) sy *= k;
       sz *= k;
     }
     if (this.n >= this.cap) this.grow();

@@ -9,6 +9,8 @@ const TURN = 0.06;
 const DOT = 0.0012;
 /** Shadows are drawn up to here. */
 const SHADE = 115;
+/** Nothing that gives way as a pole does is higher, m. */
+const HIGHEST = 5;
 
 /** Asked for thousands of things in every picture, where `Math.hypot` takes several times as long. */
 const far = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
@@ -83,14 +85,14 @@ export class Sight {
     return i;
   }
 
-  /** How much of its size something has that gives way from `d` metres on: 1 out there, 0 where the eye is almost inside. */
-  room(p: Vec, d: number): number {
-    const k = Math.min(1, Math.max(0, (Math.hypot(p.x - this.at.x, p.y - this.at.y, p.z - this.at.z) / d - 0.3) / 0.7));
+  /** How much of its size something has that gives way from `d` metres on: 1 out there, 0 where the eye is almost inside. `tall`: what counts is how far its middle line is. */
+  room(p: Vec, d: number, tall = false): number {
+    const k = Math.min(1, Math.max(0, (Math.hypot(p.x - this.at.x, tall ? 0 : p.y - this.at.y, p.z - this.at.z) / d - 0.3) / 0.7));
     return k * k * (3 - 2 * k);
   }
 
-  near(p: Vec, d: number): boolean {
-    return (p.x - this.at.x) ** 2 + (p.y - this.at.y) ** 2 + (p.z - this.at.z) ** 2 < d * d;
+  near(p: Vec, d: number, tall = false): boolean {
+    return (p.x - this.at.x) ** 2 + (tall ? Math.max(0, Math.abs(p.y - this.at.y) - HIGHEST) : p.y - this.at.y) ** 2 + (p.z - this.at.z) ** 2 < d * d;
   }
 
   /** A ball around the thing, `limit` the distance where it may be left out. */

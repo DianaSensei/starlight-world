@@ -12,6 +12,8 @@ export interface Settings {
   /** Which set of quality levels `tier` was chosen from. */
   look?: number;
   mouse: number;
+  /** How much more than usual the view shows to all sides. */
+  wide: number;
   /** Up and down the other way round. */
   flip: boolean;
   /** No acceleration by the system. */
@@ -50,7 +52,7 @@ const LOOK = 2;
 export const loadSettings = (): Settings => {
   const s = (read(SETTINGS) ?? {}) as Partial<Settings>;
   const n = (v: unknown, d: number, lo: number, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
-  return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.look === LOOK && (s.tier === 'low' || s.tier === 'mid' || s.tier === 'high') ? s.tier : FINGERS ? 'low' : 'high', look: LOOK, mouse: n(s.mouse, 1, 0.2, 3), flip: s.flip === true, raw: s.raw === true, slide: SLIDES.find((x) => x === s.slide) ?? 'auto', music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1), hat: typeof s.hat === 'string' ? s.hat.slice(0, 20) : '' };
+  return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.look === LOOK && (s.tier === 'low' || s.tier === 'mid' || s.tier === 'high') ? s.tier : FINGERS ? 'low' : 'high', look: LOOK, mouse: n(s.mouse, 1, 0.2, 3), wide: n(s.wide, 1, 0.85, 1.3), flip: s.flip === true, raw: s.raw === true, slide: SLIDES.find((x) => x === s.slide) ?? 'auto', music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1), hat: typeof s.hat === 'string' ? s.hat.slice(0, 20) : '' };
 };
 /** Size of the picture that this screen came to with these looks. */
 const sizeKey = (tier: Tier): string => `phodau.size.${tier}.${screen.width}x${screen.height}`;

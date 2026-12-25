@@ -16,7 +16,7 @@ export interface MenuHost {
 
 export function settingsRows(h: Pick<MenuHost, 'settings' | 'apply'>): HTMLElement {
   const s = h.settings;
-  const range = (label: string, k: 'mouse' | 'music' | 'sound', lo: number, hi: number): Node[] => [
+  const range = (label: string, k: 'mouse' | 'wide' | 'music' | 'sound', lo: number, hi: number): Node[] => [
     el('label', { htmlFor: `set-${k}` }, label),
     el<'input'>('input', { id: `set-${k}`, type: 'range', min: String(lo), max: String(hi), step: '0.05', value: String(s[k]), oninput: (e: Event) => { s[k] = Number((e.target as HTMLInputElement).value); h.apply(); } }),
   ];
@@ -33,7 +33,7 @@ export function settingsRows(h: Pick<MenuHost, 'settings' | 'apply'>): HTMLEleme
     fill(tiers, ...(Object.keys(TIERS) as Tier[]).map((t) => el(`button${s.tier === t ? '.on' : ''}`, { onclick: () => { s.tier = t; h.apply(); note.textContent = t === first ? '' : 'Tải lại trang để áp dụng.'; draw(); } }, TIERS[t].name)));
   };
   draw();
-  const look = [...range('Độ nhạy nhìn', 'mouse', 0.2, 3), ...choice('Nhìn lên, xuống', 'flip', [[false, 'Thuận'], [true, 'Đảo ngược']])];
+  const look = [...range('Độ nhạy nhìn', 'mouse', 0.2, 3), ...range('Góc nhìn rộng', 'wide', 0.85, 1.3), ...choice('Nhìn lên, xuống', 'flip', [[false, 'Thuận'], [true, 'Đảo ngược']])];
   // Fingers on glass have neither a wheel nor a pointer.
   const hand = FINGERS ? [] : [...choice('Lăn, vuốt hai ngón', 'slide', [['auto', 'Tự nhận'], ['zoom', 'Xa, gần'], ['look', 'Xoay nhìn']]), ...choice('Gia tốc chuột', 'raw', [[false, 'Theo máy'], [true, 'Tắt']])];
   return el('div.set', el('span', 'Hình ảnh'), el('div', tiers, note), ...look, ...hand, ...range('Nhạc', 'music', 0, 1), ...range('Âm thanh', 'sound', 0, 1));

@@ -292,6 +292,7 @@ export class App {
   private tune(): void {
     const { keys, settings: s } = this;
     this.sound.volume(s.music, s.sound);
+    this.eye.wide = s.wide;
     keys.raw = s.raw;
     keys.slide = s.slide;
   }
