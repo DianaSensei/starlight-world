@@ -11,6 +11,8 @@ export interface Settings {
   tier: Tier;
   /** Which set of quality levels `tier` was chosen from. */
   look?: number;
+  /** A picture at every refresh of a fast screen, not an even 60 a second; until somebody chooses, only the lightest looks have it. */
+  fast?: boolean;
   /** How quickly the view turns, each for itself: with a mouse, with two fingers on a trackpad or one on a screen, and with the arrows. */
   mouse: number;
   pad: number;
@@ -78,15 +80,15 @@ export const loadSettings = (): Settings => {
   // There was one speed for all of them once: nobody who had set it finds the others changed.
   const mouse = speed(s.mouse, FEEL.mouse);
   const feel = { mouse, pad: speed(s.pad, mouse), turn: speed(s.turn, mouse), tall: speed(s.tall, FEEL.tall), zoom: speed(s.zoom, FEEL.zoom), soft: n(s.soft, FEEL.soft, 0, 1), wide: n(s.wide, FEEL.wide, ...WIDE), stir: n(s.stir, FEEL.stir, 0, 1) };
-  return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.look === LOOK && (s.tier === 'low' || s.tier === 'mid' || s.tier === 'high') ? s.tier : FINGERS ? 'low' : 'high', look: LOOK, ...feel, flip: s.flip === true, raw: s.raw === true, slide: SLIDES.find((x) => x === s.slide) ?? 'auto', music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1), hat: typeof s.hat === 'string' ? s.hat.slice(0, 20) : '' };
+  return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.look === LOOK && (s.tier === 'low' || s.tier === 'mid' || s.tier === 'high') ? s.tier : FINGERS ? 'low' : 'high', look: LOOK, fast: typeof s.fast === 'boolean' ? s.fast : undefined, ...feel, flip: s.flip === true, raw: s.raw === true, slide: SLIDES.find((x) => x === s.slide) ?? 'auto', music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1), hat: typeof s.hat === 'string' ? s.hat.slice(0, 20) : '' };
 };
-/** Size of the picture that this screen came to with these looks. */
-const sizeKey = (tier: Tier): string => `phodau.size.${tier}.${screen.width}x${screen.height}`;
-export const loadSize = (tier: Tier): number | undefined => {
-  const r = read(sizeKey(tier));
+/** Size of the picture that this screen came to with these looks; `swift`: with a picture at every refresh. */
+const sizeKey = (tier: Tier, swift: boolean): string => `phodau.size.${tier}.${swift ? 'fast.' : ''}${screen.width}x${screen.height}`;
+export const loadSize = (tier: Tier, swift = false): number | undefined => {
+  const r = read(sizeKey(tier, swift));
   return typeof r === 'number' && r >= 0.5 && r <= 4 ? r : undefined;
 };
-export const saveSize = (tier: Tier, ratio: number): boolean => write(sizeKey(tier), Math.round(ratio * 100) / 100);
+export const saveSize = (tier: Tier, ratio: number, swift = false): boolean => write(sizeKey(tier, swift), Math.round(ratio * 100) / 100);
 const fresh = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 let secret = '';
 /** Secret of this browser, so that a shared town knows its beans again. */

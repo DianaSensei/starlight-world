@@ -111,13 +111,11 @@ export class Crease {
   strength = 1;
   readonly painted: PostProcess;
 
-  /** `samples`: of every pixel of the picture, for smooth edges. */
-  constructor(private readonly camera: Camera, samples: number) {
+  constructor(private readonly camera: Camera) {
     const make = (name: string, code: string, size: number, format: number, uniforms: string[], samplers: string[], kind = PostProcess, mode = NEAREST): PostProcess =>
       new kind(`crease ${name}`, code, ['lens', ...uniforms], samplers, size, camera, mode, camera.getEngine(), false, null, HALF, undefined, undefined, false, format);
     const { TEXTUREFORMAT_RGBA: RGBA, TEXTUREFORMAT_RG: RG } = Constants;
     const painted = (this.painted = make('look', 'pdCreaseLook', 1, RGBA, [], ['depthSampler'], Painted, Constants.TEXTURE_BILINEAR_SAMPLINGMODE));
-    painted.samples = samples;
     const look = make('shade', 'pdCreaseShade', 0.5, RGBA, ['size', 'much'], []);
     const [across, along] = ['across', 'along'].map((name) => make(name, 'pdCreaseBlur', 0.5, RG, ['size', 'way'], ['lookSampler']));
     for (const p of [painted, look, across, along]) p.onApplyObservable.add((e) => this.lens(e));

@@ -52,6 +52,8 @@ export const TIERS: Record<Tier, Quality> = {
 
 /** Most cards cannot fill a fine screen in time with everything on it: rather begin small and grow. */
 const START = 1.5;
+/** The same with twice the pictures. */
+const SWIFT = 1.1;
 
 const ORDER = ['lawn', 'skyisland', 'land', 'sky', DRY];
 const LAND = ORDER.indexOf('land');
@@ -80,11 +82,11 @@ export class Stage {
   /** When a picture is drawn, and how many pixels it has. */
   readonly pace: Pace;
 
-  /** `ratio`: the size of the picture that this screen came to the last time. */
-  constructor(canvas: HTMLCanvasElement, readonly tier: Tier, ratio = START) {
+  /** `even`, `swift`: the size of the picture that this screen came to the last time, at 60 a second and at one for every refresh. */
+  constructor(canvas: HTMLCanvasElement, readonly tier: Tier, even = START, swift = SWIFT) {
     const q = TIERS[tier];
     this.engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance', adaptToDeviceRatio: false, audioEngine: false });
-    this.pace = new Pace(Math.min(window.devicePixelRatio || 1, q.ratio), ratio, tier === 'low');
+    this.pace = new Pace(Math.min(window.devicePixelRatio || 1, q.ratio), even, swift);
     this.engine.setHardwareScalingLevel(1 / this.pace.ratio);
     this.engine.customAnimationFrameRequester = { requestAnimationFrame: (draw: (t: number) => void) => {
       const next = (t: number): void => void (this.pace.due(t) ? draw(t) : requestAnimationFrame(next));
@@ -151,7 +153,7 @@ export class Stage {
       const k = rank(a);
       return k - rank(b) || (k === LAND ? far(a) - far(b) : 0);
     });
-    if (q.ssao && this.engine.getCaps().textureHalfFloatRender) this.crease = new Crease(this.camera, q.msaa);
+    if (q.ssao && this.engine.getCaps().textureHalfFloatRender) this.crease = new Crease(this.camera);
     this.finish = new Finish(this.camera, q.msaa, this.crease);
     window.addEventListener('resize', () => this.engine.resize());
   }
@@ -180,13 +182,14 @@ export class Stage {
     this.fire.flush(c.position, c.getDirection(RIGHT), c.getDirection(UP));
   }
 
-  onSize: (ratio: number) => void = () => {};
+  onSize: (ratio: number, swift: boolean) => void = () => {};
   /** Before a picture: gives it the size that the card has time for. */
   begin(): void {
+    this.finish.samples = Math.min(TIERS[this.tier].msaa, this.pace.lean ? 2 : 4);
     const by = 1 / this.pace.ratio;
     if (Math.abs(this.engine.getHardwareScalingLevel() - by) < 1e-4) return;
     this.engine.setHardwareScalingLevel(by);
-    this.onSize(this.pace.ratio);
+    this.onSize(this.pace.ratio, this.pace.quick);
   }
 
   tint(warm: number): void {
