@@ -695,7 +695,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .find p { font-size: 12px; }
 .touch .toasts { max-width: 40vw; font-size: 13px; }
 .touch .chat { bottom: 60px; width: 240px; }
-.touch .panel { padding: 12px 14px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); gap: 9px; }
+/* The column is told how wide it may be: a long row of tabs would else push the close button off the screen. */
+.touch .panel { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); gap: 9px; }
 .touch .esc { display: none; }
 #ui.touch .panel h2 { font-size: 19px; white-space: nowrap; }
 .touch .panel > header { gap: 10px; }

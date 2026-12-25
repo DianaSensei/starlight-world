@@ -1,5 +1,6 @@
 import { el, fill, icon, show } from '../ui/dom';
 import type { Keys } from './keys';
+import { PINCH } from './scroll';
 
 /** Keys shown in tips, and the key they stand for. */
 const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', V: 'KeyV', O: 'KeyO', I: 'KeyI', 'Giữ T': 'KeyT', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
@@ -12,6 +13,15 @@ const TAP = 90;
 const THROW = 52;
 /** A thumb has less room than a mouse. */
 const SWEEP = 2.3;
+/** Fingers closer than this do not tell how far apart they are, px. */
+const CLOSE = 24;
+
+interface Finger {
+  id: number;
+  x: number;
+  y: number;
+}
+const fingerOf = (e: PointerEvent): Finger => ({ id: e.pointerId, x: e.clientX, y: e.clientY });
 
 /** Thumbs instead of keys: a stick on the left, looking on the right, and a button for every hint on screen. */
 export class Touch {
@@ -19,8 +29,10 @@ export class Touch {
   private readonly knob = el('i');
   private readonly ring = el('div.stick', { hidden: true }, this.knob);
   private readonly acts = el('div.acts');
-  private stick: { id: number; x: number; y: number } | null = null;
-  private eye: { id: number; x: number; y: number } | null = null;
+  private stick: Finger | null = null;
+  private eye: Finger | null = null;
+  /** A second finger beside the one that looks: the two zoom. */
+  private mate: Finger | null = null;
   private readonly down = new Map<number, () => void>();
   /** What is written on the buttons that thumbs are on. */
   private readonly names = new Map<number, string>();
@@ -31,7 +43,8 @@ export class Touch {
   constructor(private readonly keys: Keys) {
     const walk = el('div.walk', { onpointerdown: (e: PointerEvent) => this.grip(e) });
     const look = el('div.look', { onpointerdown: (e: PointerEvent) => {
-      this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      if (this.eye && !this.down.has(this.eye.id)) this.mate = fingerOf(e);
+      else this.eye = fingerOf(e);
     } });
     const pads = MENU.map(([code, name]) => this.button(name, () => this.keys.press(code)));
     MENU.forEach(([code, name], i) => {
@@ -48,13 +61,20 @@ export class Touch {
   }
 
   private grip(e: PointerEvent): void {
-    this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    this.stick = fingerOf(e);
     this.ring.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
     this.knob.style.transform = '';
     show(this.ring, true);
   }
   private move(e: PointerEvent): void {
-    if (this.eye?.id === e.pointerId) {
+    const { eye, mate } = this;
+    const one = eye && mate && [eye, mate].find((f) => f.id === e.pointerId);
+    if (one) {
+      const apart = (): number => Math.max(CLOSE, Math.hypot(eye.x - mate.x, eye.y - mate.y));
+      const was = apart();
+      Object.assign(one, fingerOf(e));
+      this.keys.pinch -= (Math.log(apart() / was) * 100) / PINCH;
+    } else if (this.eye?.id === e.pointerId) {
       const k = SWEEP * this.keys.speed.pad;
       this.keys.dx += (e.clientX - this.eye.x) * k;
       this.keys.dy += (e.clientY - this.eye.y) * k;
@@ -72,7 +92,9 @@ export class Touch {
   private up(e: PointerEvent): void {
     this.down.get(e.pointerId)?.();
     this.down.delete(e.pointerId);
-    if (this.eye?.id === e.pointerId) this.eye = null;
+    // The finger that stays goes on looking from where it is.
+    if (this.eye?.id === e.pointerId) [this.eye, this.mate] = [this.mate, null];
+    if (this.mate?.id === e.pointerId) this.mate = null;
     if (this.stick?.id === e.pointerId) this.drop();
   }
   private drop(): void {
@@ -99,7 +121,7 @@ export class Touch {
     }
     if (key === 'Chuột trái' || key === 'Giữ chuột trái') return [this.button(name, (e) => {
       // The same thumb goes on aiming while it holds the button.
-      this.eye = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      [this.eye, this.mate] = [fingerOf(e), null];
       keys.left = true;
       keys.onLeft();
       return () => (keys.left = false);
@@ -123,7 +145,7 @@ export class Touch {
     show(this.point, mates);
     if (!on) {
       if (this.stick) this.drop();
-      this.eye = null;
+      this.eye = this.mate = null;
       return;
     }
     const key = JSON.stringify([seated, hints, big]);

@@ -22,6 +22,8 @@ export class Keys {
   dy = 0;
   /** Steps of a wheel, above 0 towards the player; a pinch gives fractions. */
   wheel = 0;
+  /** The same from two fingers on glass, which have buttons for everything else a wheel does. */
+  pinch = 0;
   left = false;
   right = false;
   locked = false;
