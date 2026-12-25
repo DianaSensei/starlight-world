@@ -252,7 +252,8 @@ Bản vẽ **Thuyền buồm** mở ở cấp 2, cùng đơn Hàng ra Làng Chà
 
 ### Kéo để xây
 
-- Giữ chuột trái rồi kéo là đặt cả dãy, cả sàn hay cả bức tường, tối đa 64 khối một lần (`packages/sim/src/row.ts`, `building.ts`). R đổi giữa trải ngang và dựng đứng, chuột phải để thôi, Z gỡ cả lần kéo. Trên điện thoại giữ nút Đặt và kéo cùng ngón đó.
+- **Bản vẽ tự tìm chỗ** (`play/planning.ts`, test cùng tên): ngắm trúng chính mình, thùng hàng, cây hay máy khác thì bản vẽ dời sang chỗ trống gần nhất trong vòng 4,5 m, ưu tiên phía trước mặt, và nói là đã dời. Không tụt xuống kênh, không leo lên mái, không thò nửa thân ra ngoài mép. Hết chỗ thì đứng yên tại điểm ngắm và báo lý do. Bóng mờ báo đỏ đúng những ô mà luật sẽ từ chối (`pick.test.ts` so từng ô quanh công trình, cây, đá, xe và hàng).
+- Giữ chuột trái rồi kéo là đặt cả dãy, cả sàn hay cả bức tường, tối đa 112 khối một lần (sàn 4 × 7 m, đủ bắc qua kênh cho xe thồ) (`packages/sim/src/row.ts`, `building.ts`). R đổi giữa trải ngang và dựng đứng, chuột phải để thôi, Z gỡ cả lần kéo. Trên điện thoại giữ nút Đặt và kéo cùng ngón đó.
 - Khung sáng quanh phần sắp xây: vàng là được, cam là có điều cần xem, đỏ là không đặt được. Thiếu vật liệu thì các ô không đủ hiện đỏ, bấm M mua đủ cả phần còn thiếu một lần.
 - Kéo sang bờ bên kia thì hai công trình nối làm một.
 - Cầm móng ngắm vào mặt sàn đang treo thì móng chui xuống dưới, chống từ dưới lên.

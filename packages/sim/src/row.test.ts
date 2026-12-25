@@ -30,7 +30,9 @@ test('cells spread from the first corner, and too many are refused', () => {
   expect(c).toHaveLength(6);
   expect(c[0]).toEqual({ x: 0, y: 0, z: 0 });
   expect(c.at(-1)).toEqual({ x: -2, y: 0, z: 1 });
-  expect(rowCells({ x: 0, y: 0, z: 0 }, { x: 8, y: 0, z: 8 })).toEqual([]);
+  // As wide as a cart needs it, and over both edges of the canal.
+  expect(rowCells({ x: 0, y: 0, z: 0 }, { x: 13, y: 0, z: -7 })).toHaveLength(ROW_MAX);
+  expect(rowCells({ x: 0, y: 0, z: 0 }, { x: 13, y: 0, z: 8 })).toEqual([]);
   expect(rowCells({ x: 0, y: 0, z: 0 }, { x: 1e9, y: 0, z: 0 })).toEqual([]);
   // A cell in the way is walked around; behind a full barrier nothing is laid.
   const wall = layCells(rowCells({ x: 0, y: 0, z: 0 }, { x: 4, y: 0, z: 0 }), () => false, (p) => (p.x === 2 ? 'no' : undefined));
@@ -94,10 +96,10 @@ test('a full pull on a large building stays quick', async () => {
   g.sandbox = true;
   const a = { x: cell(-76), y: 6, z: cell(41) };
   send(g, { c: 'place', kind: 'foundation', con: 0, ...a, dir: 2, yaw: 0, paint: 0 });
-  for (let k = 1; k <= 6; k++) send(g, row('wood', { ...a, y: a.y + k }, { x: a.x + 7, y: a.y + k, z: a.z + 7 }));
-  expect(all(g).length).toBe(1 + 6 * ROW_MAX);
-  // About 13 ms on a laptop: the building is put together once, not once for each part.
+  for (let k = 1; k <= 4; k++) send(g, row('wood', { ...a, y: a.y + k }, { x: a.x + 7, y: a.y + k, z: a.z + 13 }));
+  expect(all(g).length).toBe(1 + 4 * ROW_MAX);
+  // About 20 ms on a laptop: the building is put together once, not once for each part.
   const t = performance.now();
-  send(g, row('wood', { ...a, y: a.y + 7 }, { x: a.x + 7, y: a.y + 7, z: a.z + 7 }));
+  send(g, row('wood', { ...a, y: a.y + 5 }, { x: a.x + 7, y: a.y + 5, z: a.z + 13 }));
   expect(performance.now() - t).toBeLessThan(400);
 }, 20000);

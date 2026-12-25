@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  freeHold, grip, dist, isFish, isKite, add, bagText, blueprintCost, blueprintLevel, cargoDef, CELL, defaultPaint, DIRS, footing, gridCentre, has, headway, hooked, isCritter, isJoint, isMachine, isWheel, keel, lack, layCells, len, localRot, MATS, nearestDir, partDef, priceOf, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, turnBlueprint, twin, v3, WALKER, 
+  freeHold, grip, dist, isFish, isKite, add, cargoDef, CELL, defaultPaint, DIRS, gridCentre, headway, hooked, isCritter, isJoint, isMachine, isWheel, keel, layCells, len, MATS, nearestDir, partDef, partRot, qConj, qMul, rotate, rowCells, sizeOf, sub, SUNK, times, twin, v3, WALKER,
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
@@ -9,9 +9,11 @@ import { partPose } from '../view/machines';
 import type { Eye } from './camera';
 import { aboutMachine } from './about';
 import { flight, landing, type Landing } from './carry';
+import { lacking, offer } from './cost';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
 import { BUMPS, parked, pick, taken, type Hit } from './pick';
+import { Planning } from './planning';
 import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
 import { markOf, Reach } from './reach';
@@ -92,11 +94,12 @@ export class Hands {
   private lastPlace = 0;
   private lastCell = '';
   private joints: { key: string; s: Strength | null } = { key: '', s: null };
-  private turned: { plan: Blueprint; yaw: number; out: Blueprint } | null = null;
+  private readonly planning: Planning;
 
   constructor(private readonly m: Mirror, private readonly view: WorldView, private readonly terrain: Terrain, private readonly eye: Eye, private readonly send: (c: Command) => void) {
     this.wiring = new Wiring(m, eye, send);
     this.near = new Reach(m, terrain, () => view.nodes);
+    this.planning = new Planning(m, () => view.nodes, terrain);
   }
 
   setTool(t: Tool): void {
@@ -203,7 +206,7 @@ export class Hands {
     // Over the top of everything near: whatever lies below the reticle is meant.
     if (tool.t === 'part' || tool.t === 'stamp') for (let k = 1; !this.hit && k < 12; k++) this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, headed(eye.yaw, eye.pitch - k * 0.07), { ...how, max: 5.5 });
     if (tool.t === 'part') this.aimPart(tool.kind);
-    else if (tool.t === 'stamp') this.aimStamp(tool.plan);
+    else if (tool.t === 'stamp') Object.assign(this, this.planning.aim(tool.plan, this.yaw, this.hit, this.lift));
     else if (tool.t === 'wire') this.tip = this.wiring.aim(this.target(), this.me);
     else if (tool.t === 'brush') this.aimBrush(tool.what);
     else if (tool.t === 'feed') this.say(feeding(m, this.hit, tool.mat));
@@ -282,20 +285,6 @@ export class Hands {
 
   // ------------------------------------------------------------- placing
 
-  private missing(cost: Bag): string {
-    return bagText(lack(this.m.town?.bag ?? {}, cost));
-  }
-  /** Offers to buy what is missing, so nobody has to remember numbers on the way to a stall. */
-  private offer(tip: Tip, cost: Bag): void {
-    const t = this.m.town;
-    if (!t || t.sandbox) return;
-    const short = lack(t.bag, cost);
-    const price = priceOf(short);
-    if (!price) return;
-    if (price > t.xu) return void tip.lines.push(`Mua đủ hết ${price} Xu, bạn có ${Math.floor(t.xu)}`);
-    tip.short = short;
-    tip.keys.unshift(['M', `Mua đủ, ${price} Xu`]);
-  }
   private facing(q: { x: number; y: number; z: number; w: number }): number {
     const l = rotate(qConj(q), this.eye.dir);
     return Math.round(Math.atan2(l.x, l.z) / (Math.PI / 2)) & 3;
@@ -365,10 +354,9 @@ export class Hands {
       this.tip = { title: def.name, lines: ['Nhìn xuống đất hoặc vào một linh kiện để đặt.'], keys: [] };
       return;
     }
-    const bag = town?.bag ?? {};
     let bad: string | undefined;
     if (!town?.sandbox && def.level > (town?.level ?? 1)) bad = `Mở ở cấp ${def.level}`;
-    else if (!town?.sandbox && !has(bag, def.cost)) bad = `Thiếu ${this.missing(def.cost)}`;
+    else bad = lacking(this.m, def.cost);
     let p: Vec;
     let q;
     let o;
@@ -423,7 +411,7 @@ export class Hands {
       const two = times(def.cost, 2);
       const stop = this.away(at) ?? taken(this.m, this.view.nodes, at, con.id);
       if (stop) alone = `Bên kia: ${stop.toLowerCase()}`;
-      else if (!town?.sandbox && !has(bag, two)) alone = `Thiếu ${this.missing(two)} cho bên kia`;
+      else if (lacking(this.m, two)) alone = `${lacking(this.m, two)} cho bên kia`;
       else {
         this.cmd = { ...c!, both: true };
         this.ghosts.push({ model: kind, p: at, q: qMul(body.q, partRot(other.dir, other.yaw)), ok: true, paint });
@@ -440,11 +428,11 @@ export class Hands {
       this.mark = p;
       this.tip.block = true;
     }
-    if (bad?.startsWith('Thiếu')) this.offer(this.tip, def.cost);
+    if (bad?.startsWith('Thiếu')) offer(this.m, this.tip, def.cost);
     if (other) this.tip.keys.push(['Y', this.paired(kind) ? 'Chỉ một bên' : 'Cả hai bên']);
     if (alone) {
       this.tip.warn = alone;
-      if (alone.startsWith('Thiếu')) this.offer(this.tip, times(def.cost, 2));
+      if (alone.startsWith('Thiếu')) offer(this.m, this.tip, times(def.cost, 2));
     }
     const ends = con ? hooked(con, kind) : [];
     if (ends.length) this.tip.lines.push(kind === 'seat' || kind === 'autopilot' ? `Tự nối dây tới ${ends.length} món` : 'Tự nối dây với ghế lái');
@@ -554,12 +542,12 @@ export class Hands {
     this.tip = { title: cells.length * sides > 1 ? `${def.name} × ${n}` : def.name, lines: metres.length ? [`${metres.length > 1 ? 'Cỡ' : 'Dài'} ${metres.join(' × ')} m`] : [], bad: n ? undefined : row.why, keys: [['Thả chuột', n > 1 ? `Đặt ${n} khối` : 'Đặt'], ['Chuột phải', 'Thôi'], ['R', u.stand ? 'Trải ngang' : 'Dựng đứng']] };
     if (unpaid.length) {
       const cost = times(def.cost, row.laid.length * sides);
-      const lacks = `Thiếu ${this.missing(cost)}`;
+      const lacks = lacking(m, cost) ?? '';
       if (s && s.kg < WALKER) this.tellStrength(this.tip, s, WALKER);
       // What breaks under the first step matters more than how much longer it could be.
       if (this.tip.warn) this.tip.lines.push(lacks);
       else this.tip[n ? 'warn' : 'bad'] = lacks;
-      this.offer(this.tip, cost);
+      offer(m, this.tip, cost);
     } else if (n && row.why && !met) this.tip.warn = row.why;
     else {
       if (met) this.tip.lines.push('Chạm tới khối bên kia rồi');
@@ -573,42 +561,6 @@ export class Hands {
   letGo(): void {
     this.pull = null;
     if (this.cmd?.c === 'place' || this.cmd?.c === 'row') this.send(this.cmd);
-  }
-
-  private aimStamp(plan: Blueprint): void {
-    if (!this.turned || this.turned.plan !== plan || this.turned.yaw !== this.yaw) this.turned = { plan, yaw: this.yaw, out: turnBlueprint(plan, this.yaw) };
-    const b = this.turned.out;
-    const hit = this.hit;
-    const town = this.m.town;
-    this.tip = { title: plan.name, lines: [], keys: [['Chuột trái', 'Dựng'], ['R', 'Xoay'], ['Lăn chuột', 'Nâng, hạ'], ['Chuột phải', 'Thôi']] };
-    if (!hit) {
-      this.tip.lines.push('Nhìn xuống chỗ trống để dựng.');
-      return;
-    }
-    let bad: string | undefined;
-    const lvl = blueprintLevel(b);
-    const cost = blueprintCost(b);
-    if (!town?.sandbox && lvl > (town?.level ?? 1)) bad = `Cần cấp ${lvl}`;
-    else if (!town?.sandbox && !has(town?.bag ?? {}, cost)) bad = `Thiếu ${this.missing(cost)}`;
-    const gx = Math.floor(hit.at.x / CELL);
-    const gz = Math.floor(hit.at.z / CELL);
-    let h = hit.t === 'ground' && hit.water ? 0 : hit.at.y;
-    for (const p of b.parts) if (p.y === 0) h = Math.max(h, this.terrain.ground((gx + p.x + 0.5) * CELL, hit.at.y + 1, (gz + p.z + 0.5) * CELL));
-    const flush = b.parts.some((p) => p.y === 0 && p.kind === 'foundation');
-    const gy = Math.ceil((h - 0.12) / CELL) - (flush ? 1 : 0) + this.lift + (hit.t === 'part' ? 1 : 0);
-    const o = gridCentre(gx, gy, gz);
-    bad ??= footing(this.terrain, b, o);
-    const all = !bad;
-    for (const p of b.parts) {
-      const at = add(o, v3(p.x * CELL, p.y * CELL, p.z * CELL));
-      // Only the parts in the way turn red, so one sees which side to move.
-      const stop = all ? taken(this.m, this.view.nodes, at) : undefined;
-      bad ??= stop;
-      this.ghosts.push({ model: p.kind, p: at, q: localRot(p as Part), ok: all && !stop, paint: p.paint });
-    }
-    this.tip.bad = bad;
-    if (bad?.startsWith('Thiếu')) this.offer(this.tip, cost);
-    if (!bad) this.cmd = { c: 'stamp', plan, x: gx, y: gy, z: gz, yaw: this.yaw };
   }
 
   private aimBrush(what: Smear): void {
