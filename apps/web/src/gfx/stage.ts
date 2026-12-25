@@ -132,14 +132,14 @@ export class Stage {
     const map = g.getShadowMap()!;
     const list: AbstractMesh[] = [];
     const { casters } = this.sight;
-    this.sight.bands = Array.from({ length: g.numCascades - 1 }, (_, i) => {
+    this.sight.bands = Array.from({ length: g.numCascades }, (_, i) => {
       const [near, far, p] = [this.camera.minZ, g.shadowMaxZ, (i + 1) / g.numCascades];
       const even = near + (far - near) * p;
       return (even + g.lambda * (near * (far / near) ** p - even)) * (1 + g.cascadeBlendPercentage);
     });
     map.getCustomRenderList = (i, all, n) => {
       list.length = 0;
-      for (let k = 0; k < n; k++) if (casters.get(all![k])?.shade(i, i === g.numCascades - 1) ?? true) list.push(all![k]);
+      for (let k = 0; k < n; k++) if (casters.get(all![k])?.shade(i) ?? true) list.push(all![k]);
       return list;
     };
     map.onAfterUnbindObservable.add(() => {

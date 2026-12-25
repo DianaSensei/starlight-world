@@ -82,7 +82,7 @@ export function settingsRows(h: SettingsHost): HTMLElement {
   // Fingers on glass have neither a wheel nor a pointer.
   const speeds = FINGERS
     ? range('Vuốt để nhìn', 'pad', SPEEDS)
-    : [...range('Độ nhạy chuột', 'mouse', SPEEDS), ...range('Vuốt hai ngón', 'pad', SPEEDS, 'Hai ngón trên trackpad'), ...range('Phím ← →', 'turn', SPEEDS)];
+    : [...range('Chuột, rê một ngón', 'mouse', SPEEDS, 'Chuột, hoặc một ngón rê trên trackpad'), ...range('Vuốt hai ngón', 'pad', SPEEDS, 'Hai ngón trên trackpad'), ...range('Phím ← →', 'turn', SPEEDS)];
   const pages: Record<Page, HTMLElement> = {
     hand: el('div.set', ...speeds,
       ...range('Nhìn lên, xuống', 'tall', SPEEDS, 'So với nhìn ngang'),

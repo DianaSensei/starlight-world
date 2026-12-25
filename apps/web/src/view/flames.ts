@@ -18,7 +18,6 @@ export class FlameView {
       this.list = taken;
       this.taken = new Set(taken);
     }
-    const flame = b.get('fx_flame');
     const spark = b.get('fx_spark');
     for (let i = 0; i < FLAMES.length; i++) {
       if (this.taken.has(i)) continue;
@@ -29,7 +28,7 @@ export class FlameView {
       if (d < GLINT) {
         // It grows with the distance, or it would be lost against the sky.
         const s = (1.25 + 0.06 * Math.sin(time * 11 + i * 3)) * Math.max(1, d / 55);
-        flame.add(p, qMul(qYaw(time * 1.1 + i), qAxis(X, Math.sin(time * 1.3 + i) * 0.14)), s, s * (1 + 0.05 * Math.sin(time * 17 + i)), s, i % 3 ? 3 : 6, 1.5);
+        b.lay('fx_flame', p, qMul(qYaw(time * 1.1 + i), qAxis(X, Math.sin(time * 1.3 + i) * 0.14)), s, s * (1 + 0.05 * Math.sin(time * 17 + i)), s, i % 3 ? 3 : 6, 1.5);
         fire.add(v3(p.x, p.y - 0.2 * s, p.z), 0.25 * s, 0.64 * s, { x: 0.05 * Math.sin(time * 1.9 + i), z: 0.05 * Math.cos(time * 1.6 + i) }, i * 5 + 2);
         for (let k = 0; k < (d < 60 ? 4 : 0); k++) {
           const u = (time * 0.5 + k / 4 + i * 0.37) % 1;

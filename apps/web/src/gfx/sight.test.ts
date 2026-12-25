@@ -1,0 +1,65 @@
+import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { expect, test } from 'vitest';
+import { Sight } from './sight';
+
+const FOV = 0.95;
+const ASPECT = 1.76;
+/** Where one shadow map ends and the next begins, m, and how far they run into each other. */
+const SPLIT = [7.6, 21.9, 110];
+const BLEND = 0.08;
+
+/** An eye at `at` that looks along `yaw` and `pitch`, with the sun `low` over the horizon. */
+function look(at: Vector3, yaw: number, pitch: number, sun: Vector3): { s: Sight; f: Vector3; r: Vector3; u: Vector3 } {
+  const f = new Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  const r = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const u = Vector3.Cross(r, f);
+  const s = new Sight();
+  s.bands = SPLIT.map((x) => x * (1 + BLEND));
+  const c = { position: at, fov: FOV, getDirectionToRef: (l: Vector3, out: Vector3) => out.copyFrom(l.x ? r : l.y ? u : f) };
+  s.update(c as unknown as FreeCamera, ASPECT, sun);
+  return { s, f, r, u };
+}
+
+test('whatever lies in the shadow of something finds it in the shadow map it looks into', () => {
+  let seed = 7;
+  const rnd = (a: number, b: number): number => a + (b - a) * ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let seen = 0;
+  let spared = 0;
+  for (let i = 0; i < 6000; i++) {
+    const at = new Vector3(0, rnd(1, 14), 0);
+    const h = rnd(0.35, 1.4);
+    const a = rnd(0, 7);
+    const sun = new Vector3(Math.cos(a) * Math.cos(h), -Math.sin(h), Math.sin(a) * Math.cos(h));
+    const { s, f, r, u } = look(at, rnd(0, 7), rnd(-1, 0.3), sun);
+    const far = rnd(2, 90);
+    const b = rnd(0, 7);
+    const size = rnd(0.2, 3);
+    const p = { x: Math.cos(b) * far, y: rnd(0, 18), z: Math.sin(b) * far };
+    const first = s.band(p, size, Math.max(3, p.y));
+    if (first > 0) spared++;
+    // Its middle and its rim, down along the light to the ground.
+    for (const [x, y, z] of [[0, 0, 0], [size, 0, 0], [0, 0, size], [0, -size, 0]]) {
+      const t = (p.y + y) / -sun.y;
+      if (t < 0) continue;
+      const g = new Vector3(p.x + x + sun.x * t, 0, p.z + z + sun.z * t).subtractInPlace(at);
+      const deep = Vector3.Dot(g, f);
+      if (deep < 0.1 || deep > SPLIT[2] || Math.abs(Vector3.Dot(g, r)) > deep * Math.tan(FOV / 2) * ASPECT || Math.abs(Vector3.Dot(g, u)) > deep * Math.tan(FOV / 2)) continue;
+      seen++;
+      expect(s.sees(p, size, true, 1e9, Math.max(3, p.y))).toBe(true);
+      if (size < Math.hypot(p.x, p.y - at.y, p.z) * 0.004) continue;
+      expect(first).toBeLessThanOrEqual(SPLIT.findIndex((x) => deep <= x));
+    }
+  }
+  expect(seen).toBeGreaterThan(1500);
+  expect(spared).toBeGreaterThan(1500);
+});
+
+test('what flies high over the street has a shadow there, for somebody who looks at the ground', () => {
+  const { s } = look(new Vector3(0, 2, 0), 0, -0.6, new Vector3(0.5, -0.8, 0).normalize());
+  // Its shadow falls three metres in front of the eye.
+  const p = { x: -12.5, y: 20, z: -3 };
+  expect(s.sees(p, 1.5, true, 1e9)).toBe(false);
+  expect(s.sees(p, 1.5, true, 1e9, p.y)).toBe(true);
+  expect(s.band(p, 1.5, p.y)).toBe(0);
+});

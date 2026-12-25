@@ -166,7 +166,7 @@ export class KitesView {
       const q = qMul(turn, qMul(qAxis(v3(1, 0, 0), stir - lean), qAxis(v3(0, 0, 1), tip)));
       const p = v3(o.x + at.x, o.y + at.y, o.z + at.z);
       const lamps = kind === 'kite_den';
-      b.get(model).add(p, q, size, size, size, paint, lamps ? 0.8 + 1.1 * night : 0.8 - 0.62 * night, 0, this.aim === kind ? glint(time) : 0);
+      b.lay(model, p, q, size, size, size, paint, lamps ? 0.8 + 1.1 * night : 0.8 - 0.62 * night, 0, this.aim === kind ? glint(time) : 0);
       if (lamps && night > 0.1) spots.push({ x: p.x, y: p.y, z: p.z, k: 1.1 * night, c: lampColor(3), r: 9, halo: 0.8 });
     });
   }
@@ -204,7 +204,7 @@ export class KitesView {
     const lamps = k.kind === 'kite_den';
     const lit = lamps ? 0.8 + 1.1 * night : 0.8 - 0.62 * night;
     // The eye may ride on it.
-    if (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) > 0.8) b.get(look.model).add(p, q, size, size, size, paint, lit, 0, target ? glint(time) : 0);
+    if (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) > 0.8) b.lay(look.model, p, q, size, size, size, paint, lit, 0, target ? glint(time) : 0);
     if (lamps && night > 0.1) spots.push({ x: p.x, y: p.y, z: p.z, k: 1.3 * night, c: lampColor(3), r: 12, halo: 1.1 });
     const on = (o: Vec): Vec => {
       const r = rotate(q, o);
