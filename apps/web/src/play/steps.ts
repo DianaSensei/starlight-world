@@ -1,7 +1,7 @@
-import { coldness, fireness, inFair, roadX, type Terrain, type Vec } from '@starlight/sim';
+import { coldness, fireness, inFair, onIce, roadX, type Terrain, type Vec } from '@starlight/sim';
 import type { Voice } from './reel';
 
-export type Ground = 'grass' | 'stone' | 'snow' | 'sand' | 'ash' | 'wood' | 'water';
+export type Ground = 'grass' | 'stone' | 'snow' | 'sand' | 'ash' | 'wood' | 'water' | 'ice';
 /** A foot that has just come down. `at`: middle of the bean. */
 export interface Step {
   at: Vec;
@@ -23,7 +23,7 @@ export function groundAt(t: Terrain, p: Vec, cover: number): Ground {
   if (lift < 0.7 && Math.hypot(p.x - 14, p.z - 38) < 4) return 'stone';
   if (lift > 0.16 + 0.35 * Math.hypot(sx, sz)) return 'wood';
   if (y < 0.12) return 'water';
-  if (coldness(p.x, p.z) > 0.4) return 'snow';
+  if (coldness(p.x, p.z) > 0.4) return onIce(p.x, p.z) ? 'ice' : 'snow';
   if (fireness(p.x, p.z) > 0.5) return 'ash';
   const [hx, hz] = [Math.abs(p.x + 72), Math.abs(p.z - 40)];
   const home = Math.hypot(hx, hz);
@@ -74,6 +74,10 @@ export class StepSound {
       case 'stone':
         voice.tone(235 * f, 0.03, 0.05 * v, 'triangle', 150 * f);
         voice.hiss(3000 * f, 0.022, 0.045 * v, 'bandpass', 1900);
+        break;
+      case 'ice':
+        voice.tone(1650 * f, 0.035, 0.022 * v, 'sine', 1250 * f);
+        voice.hiss(4600 * f, 0.09, 0.03 * v, 'bandpass', 3100 * f, 0.004);
         break;
       case 'wood':
         voice.tone(172 * f, 0.075, 0.09 * v, 'triangle', 112 * f);

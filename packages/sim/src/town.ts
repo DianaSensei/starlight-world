@@ -156,6 +156,11 @@ lay('campfire', 'frost', [[-94.2, -90.6, 0.4, 1]]);
 lay('snowbean', 'frost', [[-92.6, -74.6, 0.2, 1], [-105.4, -86.4, 1.3, 7], [-81.4, -84.2, -1.2, 6]]);
 lay('sledge', 'frost', [[-98.2, -73, 0.7]]);
 lay('icecrystal', 'frost', [[-102.4, -96.2], [-93.4, -96.6], [-109.2, -90.6], [-109.4, -76.4], [-100.4, -68.6], [-84.6, -72.2], [-77.4, -78.6], [-82.6, -93.4]]);
+// Round the frozen pond: lamps on the bank, a fire to thaw at, and two snow beans that watch who falls.
+lay('post', 'frost', [[-83.4, -106.6, 0, 6], [-101.6, -109.6, 0, 1], [-98.6, -123.6, 0, 3], [-82, -118.8, 0, 5]]);
+lay('campfire', 'frost', [[-80.2, -117.4, 1.2, 1]]);
+lay('snowbean', 'frost', [[-95.2, -125, 0.4, 4], [-80.6, -113.2, -1.7, 2]]);
+lay('icecrystal', 'frost', [[-103.6, -114.6], [-101.4, -119.8], [-102.8, -106.4]]);
 // The garden in the clouds: two springs whose water runs over the edge, cranes beside them.
 const cloud = (kind: BuildingKind, dx: number, dz: number, yaw: number, paint = 0): void => put(kind, 'sky', SKY.h, SKY.x + dx, SKY.z + dz, yaw, paint);
 for (const [x, turn] of [[-1, Math.PI], [1, 0]] as const) {

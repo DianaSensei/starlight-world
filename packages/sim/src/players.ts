@@ -191,7 +191,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
     const point = v3(at.x, at.y - hit.time_of_impact - 0.18, at.z);
     const part = w.partAt(hit.collider.handle);
     const ny = Math.abs(n.y);
-    if (ny > 0.55) ground = { vel: !gb || gb.isFixed() ? v3() : w.itemAt(hit.collider.handle) ? { ...gb.linvel() } : gb.velocityAtPoint(point), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), pad: part?.kind === 'pad' && part.coat !== 'glue', skin: p.coat?.k ?? part?.coat ?? (part?.kind === 'ice' ? 'ice' : undefined) };
+    if (ny > 0.55) ground = { vel: !gb || gb.isFixed() ? v3() : w.itemAt(hit.collider.handle) ? { ...gb.linvel() } : gb.velocityAtPoint(point), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), pad: part?.kind === 'pad' && part.coat !== 'glue', skin: p.coat?.k ?? part?.coat ?? (part?.kind === 'ice' || hit.collider.handle === w.ice.handle ? 'ice' : undefined) };
   }
   // Walking into a low ledge: treat its top as the ground, so the spring lifts the bean onto it.
   if (ground && !curl && Math.hypot(inp.mx, inp.mz) > 0.3) {

@@ -11,12 +11,13 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Scene } from '@babylonjs/core/scene';
 import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
+import { AURORA } from './aurora';
 import { LAYER, type Surfaces } from './bake';
 import { lookAt, mix, type Look, type RGB } from './looks';
 import { fairWeather, type Weather } from './weather';
 
 Effect.ShadersStore.pdSkyVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 worldViewProjection;varying vec3 vD;void main(){vD=position;vec4 p=worldViewProjection*vec4(position,1.);gl_Position=p;}';
-Effect.ShadersStore.pdSkyFragmentShader = `precision highp float;precision highp sampler2DArray;varying vec3 vD;uniform sampler2DArray surfA;uniform sampler2D cloudA;uniform sampler2D cloudB;${AIR_ALL}
+Effect.ShadersStore.pdSkyFragmentShader = `precision highp float;precision highp sampler2DArray;varying vec3 vD;uniform sampler2DArray surfA;uniform sampler2D cloudA;uniform sampler2D cloudB;${AIR_ALL}${AURORA}
 float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 vec4 nz(vec2 q){return texture(surfA,vec3(q,${LAYER.noise}.));}
 #define tame airTame
@@ -66,8 +67,7 @@ vec3 u=normalize(cross(sd,vec3(0.,1.,0.)));vec2 mp=vec2(dot(d,u),dot(d,cross(u,s
 float band=exp(-pow(dot(d,normalize(vec3(.55,.45,-.7)))*3.2,2.));vec4 mw=nz(d.xz*.34/(d.y+.75)+.3);c+=mix(vec3(.05,.07,.16),vec3(.17,.12,.17),mw.g)*band*smoothstep(.38,.72,mw.r)*nk*up*.75;
 for(int k=0;k<2;k++){vec3 p=d*(k==0?64.:120.);vec3 i=floor(p);float r=h3(i+float(k)*9.);vec3 f=fract(p)-.5-(vec3(h3(i+3.),h3(i+5.),h3(i+8.))-.5)*.5;float w=k==0?.11:.13;float tw=.65+.35*sin(airDir.w*(1.+r*4.)+r*90.);
 c+=mix(vec3(.75,.86,1.25),vec3(1.25,1.,.75),h3(i+1.))*smoothstep(w,0.,length(f))*step(k==0?.93:.86-.1*band,r)*tw*(k==0?1.7:.75)*nk*up*(1.-disc);}
-float north=smoothstep(-.1,.75,dot(normalize(d.xz+1e-4),vec2(-.66,-.75)));if(north>.01&&d.y>.02){vec3 au=vec3(0.);for(int i=0;i<12;i++){float h=.9+float(i)*.09;vec2 q=d.xz/(d.y+.16)*h;vec4 t=nz(q*vec2(.05,.05)+vec2(airDir.w*.0016,airDir.w*.0009));float cur=pow(1.-min(1.,abs(t.r-.5)*9.),3.)*(.35+.65*t.b);au+=mix(vec3(.05,.9,.5),vec3(.45,.2,.9),float(i)/11.)*cur*exp(-float(i)*.22);}
-c+=au*north*nk*smoothstep(.03,.2,d.y)*smoothstep(.95,.4,d.y)*.22;}
+c+=aurora(d)*nk;
 float cr=.78+.34*nz(mp*.16+.3).r;c=mix(c,vec3(1.35,1.36,1.28)*cr*(1.-.25*smoothstep(.5,1.,length(mp))),disc*nk);c+=airSun.rgb*exp(-max(length(mp)-1.,0.)*1.1)*.16*nk*(1.-disc);}
 if(d.y>.004){vec2 q=d.xz/(d.y+.11);float burn=airMood.y;float k=puff(q)+burn*(.075+.13*(nz(q*.47+airDir.w*.0007).g-.5));float cov=mix(.575,.565,night);float cl=smoothstep(cov,cov+.13,k)*smoothstep(.01,.13,d.y);
 if(cl>.002){vec2 to=normalize(sd.xz+1e-4)*.55*(1.-sd.y*.5);float shade=clamp((k-puff(q+to))*3.4+.55,0.,1.);float thick=smoothstep(cov+.04,cov+.3,k);
