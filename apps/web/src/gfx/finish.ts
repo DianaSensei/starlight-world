@@ -11,8 +11,8 @@ import { CREASED, type Crease } from './crease';
  * things, exposure, darker corners, tones, contrast, colour, sharpness.
  */
 
-/** What is brighter than this glows, and how strongly. */
-const BRIGHT = 0.646;
+/** What is brighter than this once it is exposed glows, and how strongly. */
+const BRIGHT = 0.914;
 const GLOW = 0.42;
 /** The glow is found on a picture this much smaller, and spreads so far there, pixels: as standard deviation, and at most. */
 const SMALL = 0.25;
@@ -26,10 +26,15 @@ const DUSK = 'vec3(.05,.02,.12)';
 const ROUND = 0.6;
 
 const HEAD = 'precision highp float;precision highp int;varying vec2 vUV;uniform sampler2D textureSampler;';
-// Each of the four taps lies between four pixels, so all sixteen of them have their say.
-Effect.ShadersStore.pdGlowFragmentShader = `${HEAD}uniform sampler2D sceneSampler;
-vec3 lit(vec2 uv){vec3 c=texture2D(sceneSampler,uv).rgb;return c*step(${BRIGHT},dot(c,vec3(.2126,.7152,.0722)));}
-void main(){vec2 o=1./vec2(textureSize(sceneSampler,0));gl_FragColor=vec4(.25*(lit(vUV+o)+lit(vUV-o)+lit(vUV+vec2(o.x,-o.y))+lit(vUV+vec2(-o.x,o.y))),1.);}`;
+// Each of the four taps lies between four pixels, so all sixteen of them have their say. Bright is what still is with the soft shade on it.
+Effect.ShadersStore.pdGlowFragmentShader = `${HEAD}uniform sampler2D sceneSampler;uniform float bright;float shade=1.;
+vec3 lit(vec2 uv){vec4 c=texture2D(sceneSampler,uv);c.rgb*=mix(shade,1.,clamp(c.a-1.,0.,1.));return c.rgb*step(bright,dot(c.rgb,vec3(.2126,.7152,.0722)));}
+void main(){
+#ifdef CREASE
+  shade=texture2D(textureSampler,vUV).r;
+#endif
+  vec2 o=1./vec2(textureSize(sceneSampler,0));gl_FragColor=vec4(.25*(lit(vUV+o)+lit(vUV-o)+lit(vUV+vec2(o.x,-o.y))+lit(vUV+vec2(-o.x,o.y))),1.);
+}`;
 
 /** Two neighbours are read at once, from between them. */
 const TAPS = ((): readonly (readonly [at: number, much: number])[] => {
@@ -81,14 +86,16 @@ export class Finish {
     const { textureHalfFloatRender, textureFloatRender } = engine.getCaps();
     // Some phones paint only into bytes. Then nothing is brighter than white, but there is a picture.
     const type = textureHalfFloatRender ? Constants.TEXTURETYPE_HALF_FLOAT : textureFloatRender ? Constants.TEXTURETYPE_FLOAT : Constants.TEXTURETYPE_UNSIGNED_BYTE;
-    const make = (name: string, code: string, size: number, uniforms: string[], samplers: string[], defines: string | null = null): PostProcess =>
+    const defines = crease ? '#define CREASE\n' : null;
+    const make = (name: string, code: string, size: number, uniforms: string[], samplers: string[]): PostProcess =>
       new PostProcess(`finish ${name}`, code, uniforms, samplers, size, camera, SOFT, engine, false, defines, type);
-    const glow = make('glow', 'pdGlow', crease ? 0.5 : 1, [], ['sceneSampler']);
+    const glow = make('glow', 'pdGlow', crease ? 0.5 : 1, ['bright'], ['sceneSampler']);
     const painted = crease?.painted ?? glow;
     if (!crease) glow.samples = samples;
     const [across, along] = ['across', 'along'].map((n) => make(n, 'pdGlowOut', SMALL, ['way'], []));
-    const last = make('all', 'pdFinish', SMALL, ['tone', 'lens'], ['sceneSampler', 'shadeSampler', 'depthSampler'], crease ? '#define CREASE\n' : null);
+    const last = make('all', 'pdFinish', SMALL, ['tone', 'lens'], ['sceneSampler', 'shadeSampler', 'depthSampler']);
     for (const p of [glow, last]) p.onApplyObservable.add((e) => e.setTextureFromPostProcess('sceneSampler', painted));
+    glow.onApplyObservable.add((e) => e.setFloat('bright', BRIGHT / this.exposure));
     across.onApplyObservable.add((e) => e.setFloat2('way', 1 / across.width, 0));
     along.onApplyObservable.add((e) => e.setFloat2('way', 0, 1 / along.height));
     last.onApplyObservable.add((e) => {
