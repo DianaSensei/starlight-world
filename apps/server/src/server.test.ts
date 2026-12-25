@@ -310,6 +310,7 @@ test('the number given to friends is the one of a real adapter', () => {
 
 test('settings are checked at the start', () => {
   expect(readConfig({}).port).toBe(8790);
+  expect([readConfig({}).awake, readConfig({ AWAKE: '1' }).awake]).toEqual([false, true]);
   expect(() => readConfig({ PORT: 'x' })).toThrow('PORT');
   expect(() => readConfig({ HOST: '0.0.0.0' })).toThrow('ALLOWED_ORIGINS');
   expect(readConfig({ HOST: '0.0.0.0', ALLOWED_ORIGINS: 'http://a.b:1/' }).origins).toEqual(['http://a.b:1']);

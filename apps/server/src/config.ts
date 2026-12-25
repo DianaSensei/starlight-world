@@ -9,6 +9,8 @@ export interface Config {
   maxRooms: number;
   /** Folder with one save file per room. */
   data: string;
+  /** Keeps the machine from falling asleep while somebody plays: for a server at home. */
+  awake?: boolean;
 }
 
 function int(name: string, raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -30,5 +32,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     // Open to the network without naming the pages that may connect: a stranger's page could drive this server.
     throw new Error(`HOST=${host} opens the server to the network, so set ALLOWED_ORIGINS=near for pages that come from this machine, name them (for example https://play.example.com), or use * to accept any page on purpose`);
   }
-  return { port: int('PORT', env.PORT, 8790, 1, 65535), host, origins, maxRooms: int('MAX_ROOMS', env.MAX_ROOMS, 12, 1, 200), data: env.DATA_DIR || 'data/rooms' };
+  return { port: int('PORT', env.PORT, 8790, 1, 65535), host, origins, maxRooms: int('MAX_ROOMS', env.MAX_ROOMS, 12, 1, 200), data: env.DATA_DIR || 'data/rooms', awake: env.AWAKE === '1' };
 }

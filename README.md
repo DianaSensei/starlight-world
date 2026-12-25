@@ -37,7 +37,7 @@ npm run server    # shared towns on ws://127.0.0.1:8790 (optional)
 npm run lan       # builds the game and runs it for this machine and everybody on its network
 ```
 
-It prints two addresses: one for this machine (`http://localhost:5189`) and one for the others (such as `http://192.168.1.20:5189`). Their start screen lists the towns that are being played, and the pause menu of a shared town has a link that leads straight into it. Two ports are open while it runs: 5189 for the page (`PAGE`) and 8791 for the towns (`PORT`). Anybody on the network who knows the address can come in; there is no password. Every start keeps a copy of the towns beside them (`data/rooms-play-before-…`), so a town that was taken apart can be put back. If the page does not open on another machine, look at the firewall of this one, and whether the Wi-Fi keeps guests apart.
+It prints two addresses: one for this machine (`http://localhost:5189`) and one for the others (such as `http://192.168.1.20:5189`). Their start screen lists the towns that are being played, and the pause menu of a shared town has a link that leads straight into it. Two ports are open while it runs: 5189 for the page (`PAGE`) and 8791 for the towns (`PORT`). Anybody on the network who knows the address can come in; there is no password. Every start keeps a copy of the towns beside them (`data/rooms-play-before-…`), so a town that was taken apart can be put back. While somebody plays, a Mac does not fall asleep by itself (its screen may go dark; closing the lid still ends the game for all). A server that goes away is started again, and its log says when and why. Pages that lose it, or their network, find their way back into the town by themselves. If the page does not open on another machine, look at the firewall of this one, and whether the Wi-Fi keeps guests apart.
 
 Checks: `npm run typecheck`, `npm test`.
 
@@ -63,6 +63,7 @@ Checks: `npm run typecheck`, `npm test`.
 | `ALLOWED_ORIGINS` | none | Pages that may connect: comma-separated origins, or `near` for those that come from the machine the server runs on. Required when `HOST` is open to a network. |
 | `MAX_ROOMS` | `12` | Towns running at the same time. |
 | `DATA_DIR` | `data/rooms` | Where towns are saved. |
+| `AWAKE` | none | `1` keeps the machine from falling asleep while somebody plays, and ten minutes longer (macOS). `npm run lan` sets it. |
 
 The client reads two addresses at build time: `VITE_PHO_SERVER` and `VITE_ARCADE_URL` (Starlight Arcade). The first is a whole address (`wss://pho.example.com`), or only a port (`:8791`) when the server runs on the machine the page comes from: then the same build works under every name and number that machine has. On localhost both fall back to the local servers; elsewhere the feature stays off until its address is set.
 
