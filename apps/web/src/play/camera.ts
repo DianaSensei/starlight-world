@@ -44,8 +44,9 @@ const STEP = 1.17;
 /** Going on through the eyes takes a turn of the wheel of its own: so long after the last one, s, and so much of a step, as fingers tremble. */
 const RESTS = 0.35;
 const PUSH = 0.5;
-/** Or going on and on: so many steps more, when the lens has been at the nearest place for that long. */
+/** Or going on and on: so many steps more, when the lens has been at the nearest place for so long, s. Whoever holds a key down has time to let go. */
 const INSIST = 3;
+const LINGERS = 0.6;
 /** The lens glides after the wheel, in and out alike, and after what a machine asks for, 1/s. */
 const GLIDES = 15;
 const EASES = 6;
@@ -136,7 +137,7 @@ export class Eye {
     if (this.zoom <= 0) {
       if (this.from <= 0 && this.push >= PUSH) this.zoom = NEAREST;
     } else if (d < 0) {
-      const on = this.zoom <= NEAREST && (this.from <= NEAREST ? this.push <= -PUSH : this.push <= -INSIST && this.close > RESTS);
+      const on = this.zoom <= NEAREST && (this.from <= NEAREST ? this.push <= -PUSH : this.push <= -INSIST && this.close > LINGERS);
       this.zoom = on || (held && this.from <= NEAREST && this.push <= -PUSH) ? 0 : Math.max(NEAREST, seen * STEP ** d);
       // What it took to get here does not count for the way on.
       if (this.zoom === NEAREST && this.close === 0) [this.push, this.close] = [0, 1e-3];

@@ -181,7 +181,8 @@ describe('the wheel', () => {
       if (!at && e.zoom <= 1.8) at = t;
       if (at && e.zoom === 0) through = t;
     }
-    expect(through - at).toBeGreaterThan(0.2);
+    // Whoever holds a key down until it stops has time to let go.
+    expect(through - at).toBeGreaterThan(0.5);
     expect(through).toBeGreaterThan(0);
   });
   test('counts from what the player sees when a wall holds the lens', () => {
