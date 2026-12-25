@@ -34,6 +34,10 @@ export class Riding {
   forget(): void {
     this.seat = null;
   }
+  /** Id of that machine, below 0 on foot. */
+  get on(): number {
+    return this.seat?.con ?? -1;
+  }
 
   /** `idle`: the mouse has rested for so long, s; `down`: coming down is asked for. */
   frame(m: Mirror, seated: boolean, me: Vec, idle: number, down: boolean, dt: number): Ride | null {
