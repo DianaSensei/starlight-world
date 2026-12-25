@@ -38,7 +38,7 @@ export class DressView {
     const models = await readKit(await r.arrayBuffer(), pause);
     const moves = [...models].filter(([n]) => /^d_(wear|lion|luck)_/.test(n));
     for (const [n] of moves) if (!n.endsWith('.far')) {
-      const pair = moves.filter(([k]) => k === n || k === `${n}.far`);
+      const pair = moves.filter(([k]) => k === n || k.startsWith(`${n}.far`));
       for (const [k, m] of pair) this.kit.set(k, m);
       this.wake(n);
       // Whoever draws takes it that all of them are there as soon as one is.

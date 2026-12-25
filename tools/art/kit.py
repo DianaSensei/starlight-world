@@ -428,10 +428,10 @@ class Shape:
 
     def bloom(self, at, r, n, size, seed=0, squash=.84, hid=None, near=True):
         """A ball of five-petalled flowers, each looking its own way outwards, over a darker core of the same colour.
-        near: with broad petals and a yellow heart."""
+        near: with broad petals and a yellow heart. The others keep the leaves and the dark between the flowers, or the tree is paler from afar."""
         rnd = random.Random(repr((at, r, seed)))
         c = Vector(at)
-        self.rock(at, r * (.7 if near else .88), 'bloomcore' if near else 'bloom2', seed, squash, 2, .05)
+        self.rock(at, r * (.7 if near else .82), 'bloomcore', seed, squash, 2, .05)
         cards = []
         for i in range(n * 2 // 5 if near else 0):
             # Broad flowers lie flat round the core, so that every gap between the open ones shows petals.
@@ -462,11 +462,11 @@ class Shape:
             u = up.cross(Vector((.3, 1, .2))).normalized()
             v = up.cross(u)
             l = size * rnd.uniform(.72, 1.15) * (.74 if small else 1)
-            if near and i % 13 == 6:
+            if i % 13 == 6:
                 w = v * l * .32
                 cards.append(([p, p + u * l * .5 + w + up * l * .2, p + u * l * 1.25 + up * l * .5, p + u * l * .5 - w + up * l * .2], 'leaf2'))
                 continue
-            tone = 'bloom' if rnd.random() < .72 else 'bloom2'
+            tone = 'bloom' if rnd.random() < (.72 if near else .5) else 'bloom2'
             turn = rnd.uniform(0, 6)
             at2 = lambda t, k, h: p + (u * math.cos(t) + v * math.sin(t)) * l * k + up * l * h  # noqa: E731, B023
             for j in range(5):
@@ -504,23 +504,29 @@ class Shape:
                 cards.append(([v.copy() for v in pts[::-1]], s))
         return self._cards(cards, lambda q: Vector((q.x * .7, 1, q.z * .7)))
 
-    def bough(self, at, a, l, rise, droop, wide, surf, light, snow=None, n=5, rnd=random):
-        """A branch of needles that grows towards angle `a`: pointed fingers on both sides of a stem that bends down. Snow lies on it."""
+    def bough(self, at, a, l, rise, droop, wide, surf, light, snow=None, n=5, rnd=random, few=1):
+        """A branch of needles that grows towards angle `a`: pointed fingers on both sides of a stem that bends down. Snow lies on it.
+        `few`: so many fingers are one, for eyes far away; it covers what they would."""
         o = Vector(at)
         out = Vector((math.cos(a), 0, math.sin(a)))
         side = Vector((-out.z, 0, out.x))
         stem = lambda t: o + out * l * t + Vector((0, l * (rise * t - droop * t * t), 0))  # noqa: E731
         leaves, white = [], []
         for sign in (1, -1):
+            made = []
             for i in range(n):
                 t0, t1 = i / n * .86, (i + 1) / n * .86
                 k = math.sin(math.pi * (.2 + .72 * (i + .5) / n)) * rnd.uniform(.82, 1.12)
                 tip = stem(min(1.04, t1 + .2)) + side * sign * l * wide * k - Vector((0, l * (.07 + .1 * k), 0))
+                made.append((t0, t1, tip, rnd.uniform(.5, .74) if snow else 0))
+            for g in (made[i:i + few] for i in range(0, n, few)):
+                i, t0, t1 = made.index(g[-1]), g[0][0], g[-1][1]
+                tip, deep = sum((f[2] for f in g), Vector()) / len(g), sum(f[3] for f in g) / len(g)
                 pts = [stem(t0), stem(t1), tip]
                 leaves.append((pts if sign < 0 else pts[::-1], light if i >= n - 2 else surf))
                 if snow:
                     up = Vector((0, .035 + l * .012, 0))
-                    q = [stem(t0) + up, stem(t1) + up, stem(t1).lerp(tip, rnd.uniform(.5, .74)) + up * .5]
+                    q = [stem(t0) + up, stem(t1) + up, stem(t1).lerp(tip, deep) + up * .5]
                     white.append((q if sign < 0 else q[::-1], snow))
         end = [stem(.78) + side * l * .05, stem(1.12) - Vector((0, l * .05, 0)), stem(.78) - side * l * .05]
         leaves.append((end[::-1], light))
@@ -528,20 +534,24 @@ class Shape:
         self._cards(leaves + [([v.copy() for v in pts[::-1]], surf) for pts, _ in leaves], lambda p: (p - c).normalized() + out * .25)
         return self._cards(white, lambda p: (p - c).normalized() * .45 + Vector((0, 1, 0)))
 
-    def plume(self, at, a, l, rise, droop, surf, light, n=13, w=.05, leaf=.42, rnd=random):
-        """A palm leaf: a bent rib with narrow leaflets hanging from both sides, longest in the middle."""
+    def plume(self, at, a, l, rise, droop, surf, light, n=13, w=.05, leaf=.42, rnd=random, few=0):
+        """A palm leaf: a bent rib with narrow leaflets hanging from both sides, longest in the middle. `few`: so many of them are one, for eyes far away; 0: as the model needs it."""
+        few = few or (2 if self.speck else 1)
         o = Vector(at)
         out = Vector((math.cos(a), 0, math.sin(a)))
         side = Vector((-out.z, 0, out.x))
         rib = lambda t: o + out * l * (t - .16 * t * t) + Vector((0, l * (rise * t - droop * t * t), 0))  # noqa: E731
         cards = []
-        for i in range(5):
-            p, q = rib(i / 5), rib((i + 1) / 5)
-            self.rod(p, q, .026 * (1 - .15 * i), light, 5)
+        parts = 5 if few == 1 else 3
+        for i in range(parts):
+            p, q = rib(i / parts), rib((i + 1) / parts)
+            self.rod(p, q, .026 * (1 - .75 * i / parts), light, 5 if few == 1 else 3)
         for sign in (1, -1):
-            for i in range(n):
+            sizes = [rnd.uniform(.88, 1.1) for _ in range(n)]
+            for g in (range(i, min(n, i + few)) for i in range(0, n, few)):
+                i = sum(g) / len(g)
                 t = .1 + .88 * i / (n - 1)
-                k = l * leaf * (.45 + .75 * math.sin(math.pi * min(1, .12 + .86 * t))) * rnd.uniform(.88, 1.1)
+                k = l * leaf * (.45 + .75 * math.sin(math.pi * min(1, .12 + .86 * t))) * sum(sizes[j] for j in g) / len(g)
                 p = rib(t)
                 d = (rib(min(1.02, t + .05)) - rib(t - .05)).normalized()
                 go = (side * sign * (1 - .45 * t) + d * (.45 + .6 * t)).normalized()
@@ -549,7 +559,7 @@ class Shape:
                 mid = p + go * k * .5 + hang * k * .06
                 tip = p + go * k * .92 + hang * k * (.34 + .16 * t)
                 # Each leaflet is folded along its middle, which catches the light on one half.
-                e = d * w * (1.25 - .5 * t)
+                e = d * w * (1.25 - .5 * t) * len(g)
                 fold = Vector((0, w * .35, 0))
                 for x, y, s in ((mid - e, mid + fold, surf), (mid + fold, mid + e, light)):
                     pts = [p, x, tip, y]
@@ -966,21 +976,37 @@ _SUN = Vector((.45, -.4, .8)).normalized()
 _SIDES = [Vector((math.sin(a) * math.cos(up), -math.cos(a) * math.cos(up), math.sin(up))) for a, up in [*((.2 + k * math.tau / 7, .22) for k in range(7)), (.2, 1.35)]]
 
 
+def normals(ob):
+    """Which way the corners of each triangle look, by Blender's axes. Where a light model has lost the faces round a corner, what is left there would keep their normal and take the light of another side."""
+    me = ob.data
+    me.calc_loop_triangles()
+    own, nor, light = me.attributes['nrm'].data, me.corner_normals, '.far' in ob.name
+    out = []
+    for t in me.loop_triangles:
+        row = []
+        for li, v in zip(t.loops, t.vertices):
+            o, n = own[v].vector, nor[li].vector
+            row.append(Vector((o.x, -o.z, o.y)).normalized() if o.length > .5 else t.normal.copy() if light and n.dot(t.normal) < .55 else n.copy())
+        out.append(row)
+    return out
+
+
 class _Look:
     """What eyes see of a model from every side, in `n` by `n` spots of a picture that is `half` as wide on both sides of its middle."""
 
     def __init__(self, ob, half, n):
         me = ob.data
         me.calc_loop_triangles()
-        col, up = me.color_attributes['Col'].data, me.corner_normals
+        col = me.color_attributes['Col'].data
         self.half, self.n = half, n
         self.at = [v.co.copy() for v in me.vertices]
         self.tris = [tuple(t.vertices) for t in me.loop_triangles]
-        lit = lambda i: .4 + .6 * max(0, up[i].vector.dot(_SUN))  # noqa: E731
-        self.dyes = [[Vector(col[i].color[:3]) * lit(i) for i in t.loops] for t in me.loop_triangles]
+        # The sun, and the sky, which gives nothing to what looks down.
+        lit = lambda n: .22 + .19 * (1 + n.z) + .5 * max(0, n.dot(_SUN))  # noqa: E731
+        self.dyes = [[Vector(col[i].color[:3]) * lit(n) for i, n in zip(t.loops, row)] for t, row in zip(me.loop_triangles, normals(ob))]
         self.flat = [(a + b + c) / 3 for a, b, c in self.dyes]
         self.ray = BVHTree.FromPolygons(self.at, self.tris).ray_cast
-        self.views = [[self.spot(k, i, 3) for i in range(n * n)] for k in range(len(_SIDES))]
+        self.views = {}
 
     def spot(self, k, i, fine, exact=False):
         """How much the model covers of a spot, and the colour there, from `fine` by `fine` rays."""
@@ -1009,19 +1035,40 @@ class _Look:
                 out[q + 1] += dye[q] / fine ** 2
         return out
 
-    def unlike(self, other):
-        """How another model looks next to this one: the share of the picture that is different, on how many spots a side one sees that at once, holes counted for four, and how many there are."""
-        differ = lambda a, b: (abs(a[1] - b[1]) + abs(a[2] - b[2]) + abs(a[3] - b[3])) / 3  # noqa: E731
-        all_, off, bad = 0, 0, 0
-        for k, (one, two) in enumerate(zip(self.views, other.views)):
-            for i, (a, b) in enumerate(zip(one, two)):
+    def view(self, k):
+        """The picture from side `k`, taken once it is asked for."""
+        if k not in self.views:
+            self.views[k] = [self.spot(k, i, 3) for i in range(self.n ** 2)]
+        return self.views[k]
+
+    def unlike(self, other, strict=False):
+        """How another model looks next to this one: the share of the picture that is different, on how many spots a side one sees that at once, holes counted for four, how many there are,
+        and on how many one sees it from the worst side. `strict`: None as soon as somebody would tell the two apart, which is mostly after a side or two."""
+        # On sand or snow a hole shows even where it looks like grass.
+        differ = lambda a, b: max((abs(a[1] - b[1]) + abs(a[2] - b[2]) + abs(a[3] - b[3])) / 3, .22 * abs(a[0] - b[0]))  # noqa: E731
+        sides = len(_SIDES)
+        if strict:
+            most = 1.3 * sum(a[0] for k in range(sides) for a in self.view(k)) / sides
+        all_, off, bad, worst = 0, 0, 0, 0
+        for k in range(sides):
+            here = 0
+            for i, (a, b) in enumerate(zip(self.view(k), other.view(k))):
                 if a[0] or b[0]:
                     d = differ(a, b)
                     # A few rays often miss what is thin: where it matters every dot is looked at.
                     if d > .06:
                         d = differ(self.spot(k, i, 6, True), other.spot(k, i, 6, True))
-                    all_, off, bad = all_ + max(a[0], b[0]), off + d, bad + (d > .1) + 3 * (d > .18)
-        return off / max(1e-6, all_), bad / len(_SIDES), all_ / len(_SIDES)
+                    all_, off, here = all_ + max(a[0], b[0]), off + d, here + (d > .1) + 3 * (d > .18)
+            bad, worst = bad + here, max(worst, here)
+            if strict and not alike(0, bad / sides, most, worst):
+                return None
+        look = off / max(1e-6, all_), bad / sides, all_ / sides, worst
+        return look if not strict or alike(*look) else None
+
+
+def alike(off, bad, all_, worst):
+    """Whether nobody tells two models apart that look so to `_Look.unlike`. However little of the picture it is, a hole of some spots catches the eye, and from one side is enough."""
+    return off <= .07 and bad <= max(.5, .013 * (all_ - 70)) and worst <= max(3, .05 * all_)
 
 
 def lean(ob, near, tries, first=False):
@@ -1033,22 +1080,24 @@ def lean(ob, near, tries, first=False):
     # A spot is six dots wide on a screen 1080 dots high.
     n = min(40, max(4, round(2 * half[0] / (near * .0054))))
     own = _Look(ob, half, n)
+    others = {}
+    other = lambda i: others.get(i) or others.setdefault(i, _Look(tries[i], half, n))  # noqa: E731
     count = lambda o: (o.data.calc_loop_triangles(), len(o.data.loop_triangles))[1]  # noqa: E731
-    looks = {}
-    look = lambda i: looks.setdefault(i, None) or looks.__setitem__(i, own.unlike(_Look(tries[i], half, n))) or looks[i]  # noqa: E731
     order = sorted(range(len(tries)), key=lambda i: count(tries[i]))
-    # However little of the picture it is, a hole of some spots catches the eye.
-    fine = next((i for i in order if (lambda off, bad, all_: off <= .07 and bad <= max(.5, .013 * (all_ - 70)))(*look(i))), None)
-    if fine is None and first:
-        fine = next(i for i in order if looks[i][0] <= looks[0][0] and looks[i][1] <= looks[0][1])
+    looks = {}
+    fine = next((i for i in order if looks.setdefault(i, own.unlike(other(i), True))), None)
+    if fine is None:
+        looks = {i: own.unlike(other(i)) for i in range(len(tries))}
+        if first:
+            fine = next(i for i in order if all(looks[i][q] <= looks[0][q] for q in (0, 1, 3)))
     i = min(looks, key=lambda i: looks[i][1] + looks[i][0] * looks[i][2]) if fine is None else fine
-    off, bad, all_ = looks[i]
+    off, bad, all_, worst = looks[i]
     n = count(tries[i])
     for o in tries:
         if o is not tries[i]:
             bpy.data.objects.remove(o)
     tries[i].name = ob.name + '.far'
-    return tries[i], fine is not None, n, f'{n} at {near:.0f} m, {off:.3f}, {bad:.1f} of {all_:.0f}'
+    return tries[i], fine is not None, n, f'{n} at {near:.0f} m, {off:.3f}, {bad:.1f} of {all_:.0f}, {worst} from one side'
 
 
 def material():
@@ -1116,26 +1165,20 @@ def table(ob):
     surf = list(ob['surf'])
     axis = list(ob['axis'])
     col = me.color_attributes['Col'].data
-    nor = me.corner_normals
-    own = me.attributes['nrm'].data
     # A light model may keep corners that belong to no face any more.
     size = max(abs(c) for l in me.loops for c in me.vertices[l.vertex_index].co)
     step = max(size / 32767, GRAIN)
     seen = {}
     verts = []
     idx = []
-    for t in me.loop_triangles:
+    for t, row in zip(me.loop_triangles, normals(ob)):
         _, _, metal, glow, paint = SURF[keys[surf[t.polygon_index]]]
         rough = rough_of(keys[surf[t.polygon_index]], axis[t.polygon_index])
-        for li in t.loops:
+        for li, n in zip(t.loops, row):
             v = me.vertices[me.loops[li].vertex_index].co
-            n = nor[li].vector
             # Blender Z up -> game Y up.
             pos = (round(v.x / step), round(v.z / step), round(-v.y / step))
             nn = (n.x, n.z, -n.y)
-            o = own[me.loops[li].vertex_index].vector
-            if o.length > .5:
-                nn = (o.x, o.y, o.z)
             rgb = tuple(round(255 * min(1, max(0, x)) ** (1 / 2.2)) for x in col[li].color[:3])
             key = (*pos, *octa(nn), *(round(255 * x) for x in (rough, metal, glow, paint)), *rgb)
             i = seen.get(key)

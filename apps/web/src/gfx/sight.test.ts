@@ -46,7 +46,7 @@ test('whatever lies in the shadow of something finds it in the shadow map it loo
       const deep = Vector3.Dot(g, f);
       if (deep < 0.1 || deep > SPLIT[2] || Math.abs(Vector3.Dot(g, r)) > deep * Math.tan(FOV / 2) * ASPECT || Math.abs(Vector3.Dot(g, u)) > deep * Math.tan(FOV / 2)) continue;
       seen++;
-      expect(s.sees(p, size, true, 1e9, Math.max(3, p.y))).toBe(true);
+      expect(s.sees(p, size, true, Math.max(3, p.y))).toBe(true);
       if (size < Math.hypot(p.x, p.y - at.y, p.z) * 0.004) continue;
       expect(first).toBeLessThanOrEqual(SPLIT.findIndex((x) => deep <= x));
     }
@@ -59,7 +59,20 @@ test('what flies high over the street has a shadow there, for somebody who looks
   const { s } = look(new Vector3(0, 2, 0), 0, -0.6, new Vector3(0.5, -0.8, 0).normalize());
   // Its shadow falls three metres in front of the eye.
   const p = { x: -12.5, y: 20, z: -3 };
-  expect(s.sees(p, 1.5, true, 1e9)).toBe(false);
-  expect(s.sees(p, 1.5, true, 1e9, p.y)).toBe(true);
+  expect(s.sees(p, 1.5, true)).toBe(false);
+  expect(s.sees(p, 1.5, true, p.y)).toBe(true);
   expect(s.band(p, 1.5, p.y)).toBe(0);
+});
+
+test('a thing is shown by one of its models at a time, never by two and never by none, however the eye goes', () => {
+  const sun = new Vector3(0.5, -0.8, 0).normalize();
+  const { s } = look(new Vector3(0, 6, 0), 0, 0, sun);
+  const c = { position: new Vector3(0, 6, 0), fov: FOV, getDirectionToRef: (l: Vector3, out: Vector3) => out.copyFrom(l.x ? new Vector3(1, 0, 0) : l.y ? new Vector3(0, 1, 0) : new Vector3(0, 0, -1)) };
+  const steps = [[0, 24], [24, 62], [62, 1e9]] as const;
+  for (let i = 0; i < 400; i++) {
+    // It walks backwards, and one of the models is sorted again in the middle of a step.
+    c.position.z += 0.31;
+    s.update(c as unknown as FreeCamera, ASPECT, sun);
+    for (const still of [true, false]) expect(steps.filter(([from, far]) => s.level({ x: 3, y: 1, z: -2 }, 3.3, from, far, still))).toHaveLength(1);
+  }
 });
