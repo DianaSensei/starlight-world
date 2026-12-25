@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import type { Mirror } from '@starlight/net';
 import { BUILDINGS, Terrain, v3, type Building, type Vec } from '@starlight/sim';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { Eye } from './camera';
 import { WALLS } from './lane';
 
@@ -110,26 +110,94 @@ test('looking up the lens keeps above the ground and the head of the bean in the
   }
 });
 
-test('the wheel goes in small steps near the bean, and into its eyes only when asked once more', () => {
-  const e = lens();
-  const rest = (s: number): void => {
-    for (let t = 0; t < s; t += STEP) e.update(nobody, terrain, [], v3(-72, 3.55, 47), STEP, 0, 0, 0, false);
+describe('the wheel', () => {
+  const open = v3(-72, 3.55, 47);
+  /** Lets time pass; tells how far the lens is from the bean after each picture. */
+  const rest = (e: Eye, s: number, at = open): number[] => {
+    const far: number[] = [];
+    for (let t = 0; t < s; t += STEP) {
+      e.update(nobody, terrain, [], at, STEP, 0, 0, 0, false);
+      far.push(Math.hypot(e.pos.x - at.x, e.pos.y - at.y - 0.42, e.pos.z - at.z));
+    }
+    return far;
   };
-  const from = e.zoom;
-  e.wheel(1);
-  expect(e.zoom - from).toBeLessThan(1);
-  for (let i = 0; i < 40; i++) e.wheel(-1);
-  expect(e.zoom).toBeGreaterThan(1.5);
-  rest(0.5);
-  e.wheel(-1);
-  expect(e.zoom).toBe(0);
-  for (let i = 0; i < 5; i++) e.wheel(1);
-  expect(e.zoom).toBe(0);
-  rest(0.5);
-  for (let i = 0; i < 60; i++) e.wheel(0.5);
-  expect(e.zoom).toBe(16);
-  // Four steps halve the distance, as fingers do that come together by half.
-  for (let i = 0; i < 4; i++) e.wheel(-1);
-  expect(e.zoom).toBeGreaterThan(7);
-  expect(e.zoom).toBeLessThan(9);
+  const turn = (e: Eye, n: number, d: number): void => {
+    for (let i = 0; i < n; i++) e.wheel(d);
+  };
+
+  test('goes in small steps near the bean, and into its eyes only when asked once more', () => {
+    const e = lens();
+    const from = e.zoom;
+    e.wheel(1);
+    expect(e.zoom - from).toBeLessThan(1);
+    turn(e, 40, -1);
+    expect(e.zoom).toBeGreaterThan(1.5);
+    rest(e, 0.5);
+    e.wheel(-1);
+    expect(e.zoom).toBe(0);
+    turn(e, 5, 1);
+    expect(e.zoom).toBe(0);
+    rest(e, 0.5);
+    turn(e, 60, 0.5);
+    expect(e.zoom).toBe(16);
+    // Four steps halve the distance, as fingers do that come together by half.
+    rest(e, 1);
+    turn(e, 4, -1);
+    expect(e.zoom).toBeGreaterThan(7);
+    expect(e.zoom).toBeLessThan(9);
+  });
+  test('moves the lens as fast in as out, at once and never in one leap', () => {
+    for (const [from, d] of [[4.6, -1], [4.6, 1], [9, -5], [4.6, 5], [1.8, -1], [0, 1]] as const) {
+      const e = lens();
+      e.zoom = from;
+      const was = rest(e, 2).at(-1)!;
+      turn(e, Math.abs(d), Math.sign(d));
+      const far = rest(e, 1.5);
+      const way = Math.abs(far.at(-1)! - was);
+      const gone = far.map((f) => Math.abs(f - was) / way);
+      const name = `${from} by ${d}`;
+      // It answers in the next picture, and is there after a fifth of a second.
+      expect(gone[1], name).toBeGreaterThan(0.15);
+      expect(gone.findIndex((g) => g > 0.9), name).toBeLessThan(13);
+      for (let i = 1; i < gone.length; i++) expect(gone[i] - gone[i - 1], name).toBeLessThan(0.35);
+    }
+  });
+  test('does not mind a trembling finger at the nearest place, but one that goes on and on', () => {
+    const e = lens();
+    turn(e, 12, -1);
+    expect(e.zoom).toBe(1.8);
+    rest(e, 0.5);
+    turn(e, 3, -0.1);
+    expect(e.zoom).toBe(1.8);
+    rest(e, 0.5);
+    turn(e, 10, 0.5);
+    rest(e, 0.5);
+    // A pinch that never stops: first it comes to the nearest place, and a while later through the eyes.
+    let at = 0;
+    let through = 0;
+    for (let t = 0; t < 3 && !through; t += STEP) {
+      e.wheel(-0.2);
+      rest(e, STEP / 2);
+      if (!at && e.zoom <= 1.8) at = t;
+      if (at && e.zoom === 0) through = t;
+    }
+    expect(through - at).toBeGreaterThan(0.2);
+    expect(through).toBeGreaterThan(0);
+  });
+  test('counts from what the player sees when a wall holds the lens', () => {
+    const house = BUILDINGS.find((b) => b.kind === 'house')!;
+    const at = beside(house, 0, house.half![2] + 3);
+    const e = lens();
+    e.yaw = house.yaw;
+    const held = rest(e, 2, at).at(-1)!;
+    expect(held).toBeLessThan(3.4);
+    e.wheel(-1);
+    expect(rest(e, 0.6, at).at(-1)!).toBeLessThan(held - 0.25);
+    // Steps out that nobody sees are not saved up for the end of the wall.
+    for (let i = 0; i < 12; i++) {
+      e.wheel(1);
+      rest(e, 0.05, at);
+    }
+    expect(e.zoom).toBeLessThan(5);
+  });
 });
