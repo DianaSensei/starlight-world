@@ -682,7 +682,7 @@ export class App {
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time), this.coach);
-      hud.check.frame(playing && !ride ? hands.bench() : null);
+      hud.check.frame(playing && !ride ? hands.bench() : null, t.orders.some((o) => o.from));
       hud.angling = this.rod.info;
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
       hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { ...ride, speed: this.riding.speed, hook, drop: this.riding.drop } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);

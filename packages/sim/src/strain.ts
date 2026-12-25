@@ -1,9 +1,10 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { floatsBy } from './afloat';
 import { hasFoundation, localCentre, type Construct, type Part, type Pose } from './construct';
 import { CELL } from './grid';
 import { GROUPS, type Machine } from './machine';
 import { add, dist, qConj, rotate, scale, sub, v3, yawOf, type Quat, type Vec } from './math';
-import { isJoint, isWheel, WHEEL_RADIUS, type PartKind } from './parts';
+import { isJoint, isWheel, volOf, WHEEL_RADIUS, type PartKind } from './parts';
 import { analyse, hangingFrom, type Stress } from './structure';
 import type { World } from './world';
 
@@ -19,6 +20,9 @@ const LOOKS = 4;
 /** A plank has settled when it is slower than this, m/s, and may lean this much: cosine. */
 const STILL = 0.6;
 const LEVEL = 0.85;
+/** A boat that leans more than this lies on its side or on its back, cosine. */
+const TIPPED = 0.9;
+const UP: Vec = { x: 0, y: 1, z: 0 };
 /** Uneven ground still holds a block up that is this far above it, metres. */
 const SINK = 0.15;
 
@@ -111,6 +115,8 @@ const near = (w: World, m: Machine): number[] => [...w.players.values()].filter(
 export const looseNote = (fell: boolean): string =>
   fell ? 'Sàn chưa có móng, chỉ được giữ tạm nên không đỡ nổi ai. Đặt móng đá ở hai bờ rồi kéo sàn từ móng ra.' : 'Sàn chưa có móng nên chỉ nằm gác lên hai đầu: đi được, nhưng dễ trượt. Muốn chắc thì đóng móng.';
 
+/** What cannot swim is pulled up to here for the work, m: its lowest part just above the sea. */
+const DRY = -0.35;
 /**
  * Where a machine is held for the work: upright, clear of the ground. A thing of blocks that lies nearly straight
  * goes back into the grid of the town, so that foundations and other buildings can still be joined to it.
@@ -127,13 +133,17 @@ export function heldPose(m: Machine, ground: (x: number, y: number, z: number) =
   const at = sub(c, rotate(q, lc));
   const cell = (v: number): number => (Math.round(v / CELL - 0.5) + 0.5) * CELL;
   const p = grid ? v3(cell(at.x), at.y, cell(at.z)) : at;
+  const cells = m.con.parts.map((part) => ({ part, ...add(p, rotate(q, localCentre(part))), vol: volOf(part) }));
+  // A boat stays as deep in the water as it lies there. Lifted out, it would fall back in when it is let go, and a loaded one goes over.
+  const swims = !grid && cells.some((o) => o.y < CELL / 2 && ground(o.x, o.y + 1, o.z) < DRY) ? floatsBy(cells, m.totalMass) : undefined;
+  // One on its back, or pushed far down, is brought to where it floats.
+  const least = swims === undefined || (rotate(b.rotation(), UP).y > TIPPED && swims < CELL) ? 0 : swims;
   let lift = -1e9;
-  for (const part of m.con.parts) {
-    const o = add(p, rotate(q, localCentre(part)));
-    const r = isWheel(part.kind) ? WHEEL_RADIUS : CELL / 2;
-    lift = Math.max(lift, ground(o.x, o.y + 1, o.z) + r + (grid ? 0 : 0.12) - o.y);
+  for (const o of cells) {
+    const r = isWheel(o.part.kind) ? WHEEL_RADIUS : CELL / 2;
+    lift = Math.max(lift, Math.max(ground(o.x, o.y + 1, o.z), swims === undefined ? DRY : -1e9) + r + (grid ? 0 : 0.12) - o.y);
   }
-  const y = p.y + Math.max(lift, 0);
+  const y = p.y + Math.max(lift, least);
   // Blocks may sit a hand's breadth in the ground, as those that are laid on it do.
   return { p: v3(p.x, grid ? (Math.ceil((y - 0.1) / CELL - 0.5) + 0.5) * CELL : y, p.z), q };
 }

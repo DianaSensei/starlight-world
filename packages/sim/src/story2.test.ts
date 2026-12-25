@@ -27,8 +27,9 @@ test('boat: crates and melons reach the fishing village whole', async () => {
   b.run(1.5);
   const m = b.g.world.machines.get(c.id)!;
   for (const [k, id] of b.items().entries()) {
-    const bed = m.posOf(c.parts.find((p) => p.kind === 'wood' && p.x === c.parts[0].x + 1 + (k % 3) && p.y === c.parts[0].y && p.z === c.parts[0].z + 1)!);
-    b.load(id, v3(bed.x, bed.y + 0.6 + Math.floor(k / 3) * 0.55, bed.z));
+    // All of them on the floor, as hands put them down: a melon on top of a crate would fall off on the way.
+    const bed = m.posOf(c.parts.find((p) => p.kind === 'wood' && p.x === c.parts[0].x + 1 + (k % 3) && p.y === c.parts[0].y && p.z === c.parts[0].z + 1 + Math.floor(k / 3))!);
+    b.load(id, v3(bed.x, bed.y + 0.6, bed.z));
   }
   b.run(1);
   b.steer(c, [[66, 50], [88, 67], [98, 71], [104, 71]], { near: 1.5, limit: 50, wide: 6 });

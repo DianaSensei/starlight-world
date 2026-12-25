@@ -48,6 +48,8 @@ export interface CargoDef {
   fragile?: number;
   /** How soon it stops turning, 1/s. */
   calm?: number;
+  /** Round, but not quite: so much of its weight holds it back when it rolls. It lies still on a slope up to that steep. */
+  stiff?: number;
   /** Lets water in, so it sinks. */
   open?: boolean;
   /** Water that its solid parts push away all the same, kg: it weighs that much less under water. */
@@ -62,11 +64,11 @@ export const CARGO = {
   pho: { name: 'Nồi phở', kg: 8, shape: 'drum', r: 0.21, t0: 95, c: 30400, ua: 5.5, min: 60, text: 'Phải còn từ 60 °C khi tới nơi.' },
   cream: { name: 'Thùng kem', kg: 8, shape: 'box', r: 0.2, t0: -18, c: 48000, ua: 4.5, max: -5, text: 'Phải lạnh hơn −5 °C khi tới nơi.' },
   eggs: { name: 'Giỏ trứng', kg: 5, shape: 'drum', r: 0.2, fragile: 1500, text: 'Va mạnh là vỡ.' },
-  melon: { name: 'Dưa hấu', kg: 9, shape: 'ball', r: 0.22, fragile: 6500, text: 'Tròn nên lăn đi khắp nơi.' },
+  melon: { name: 'Dưa hấu', kg: 9, shape: 'ball', r: 0.22, calm: 0.2, stiff: 0.06, fragile: 6500, text: 'Tròn nên lăn đi khắp nơi.' },
   boom: { name: 'Thùng pháo', kg: 10, shape: 'drum', r: 0.21, t0: 28, c: 9000, ua: 3, max: 120, fragile: 9000, text: 'Nóng quá hoặc va mạnh là nổ.' },
   core: { name: 'Lõi đèn', kg: 45, shape: 'cage', r: 0.24, open: true, text: 'Trái tim của Đèn Lớn. Nặng 45 kg.' },
   pack: { name: 'Thùng hàng bán', kg: 12, shape: 'box', r: 0.21, text: 'Đặt sát một quầy hàng là tự xếp lên quầy.' },
-  star: { name: 'Sao rơi', kg: 22, shape: 'ball', r: 0.24, t0: 900, c: 24000, ua: 4, open: true, text: 'Nóng bỏng tay. Nhúng nước biển thì nguội nhanh.' },
+  star: { name: 'Sao rơi', kg: 22, shape: 'ball', r: 0.24, stiff: 0.06, t0: 900, c: 24000, ua: 4, open: true, text: 'Nóng bỏng tay. Nhúng nước biển thì nguội nhanh.' },
   chest: { name: 'Hòm chìm', kg: 45, shape: 'box', r: 0.24, open: true, wet: 25, text: 'Dưới nước nhẹ, lên bờ nặng 45 kg. Để khô ráo là mở được.' },
   bell: { name: 'Chuông bão', kg: 60, shape: 'drum', r: 0.23, open: true, calm: 2.2, text: 'Đồng đúc đặc, một đậu kéo thẳng lên không nổi.' },
   snow: { name: 'Quả tuyết', kg: 4, shape: 'ball', r: 0.14, t0: -2, c: 8000, ua: 0, text: 'Lăn trên tuyết thì to dần. Ném trúng thì vỡ tung.' },

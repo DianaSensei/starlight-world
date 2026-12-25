@@ -42,6 +42,7 @@ import { stepSights } from './sights';
 import { beat } from './drum';
 import { photo } from './snaps';
 import { looseNote } from './strain';
+import { stepRoll } from './roll';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepBells, tollBy } from './tolls';
 import { stepStar, type Star } from './star';
@@ -702,6 +703,7 @@ export class Game {
   tick(): void {
     this.world.step();
     stepAfloat(this.world, DT);
+    stepRoll(this.world, DT);
     stepBlow(this.world, DT, (id, from) => blownAt(this, id, from));
     stepTug(this, DT);
     if (this.world.tick % 2 === 1) stepSnow(this, DT * 2);

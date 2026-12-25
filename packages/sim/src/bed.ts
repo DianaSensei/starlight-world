@@ -30,6 +30,14 @@ export interface Slot {
 
 /** Goods stand on it; rails are never chosen, whatever is put there falls off. */
 export const isBed = (k: PartKind): boolean => k !== 'bamboo' && FLAT.has(k);
+/** On how many sides goods on this cell could slide over an edge: neither a wall there nor more floor. */
+const brinks = (at: ReadonlySet<string>, p: Vec): number => [0, 1, 4, 5].filter((d) => !at.has(cellKey(p.x + DIRS[d].x, p.y + 1, p.z + DIRS[d].z)) && !at.has(cellKey(p.x + DIRS[d].x, p.y, p.z + DIRS[d].z))).length;
+/** A floor for goods with nothing round it: they slide off as soon as it moves. */
+export function rimless(parts: readonly Pick<Part, 'kind' | 'x' | 'y' | 'z'>[]): boolean {
+  const at = new Set(parts.map((p) => cellKey(p.x, p.y, p.z)));
+  const free = parts.filter((p) => isBed(p.kind) && !at.has(cellKey(p.x, p.y + 1, p.z)));
+  return free.length >= 4 && free.filter((p) => brinks(at, p) > 0).length > free.length * 0.4;
+}
 
 /**
  * Finds room on the bed of a vehicle for goods in hand: the free cell nearest to `aim`, with walls round it rather than at an open edge.
@@ -39,14 +47,16 @@ export function bedSlot(parts: readonly Part[], g: number, pose: Pose, goods: It
   if (r > FITS) return null;
   const at = new Set(parts.map((p) => cellKey(p.x, p.y, p.z)));
   const near = [...goods].filter((i) => dist(i.p, me) < BED_REACH + 1);
+  const free = parts.filter((p) => p.g === g && isBed(p.kind) && !at.has(cellKey(p.x, p.y + 1, p.z))).map((p) => ({ p, open: brinks(at, p) }));
+  const deck = free.some((f) => f.open < 3);
   let best: Slot | null = null;
   let low = Infinity;
-  for (const p of parts) {
-    if (p.g !== g || !isBed(p.kind) || at.has(cellKey(p.x, p.y + 1, p.z))) continue;
+  for (const { p, open } of free) {
     let foot = add(pose.p, rotate(pose.q, v3(p.x * CELL, (p.y + 0.5) * CELL, p.z * CELL)));
-    if (Math.hypot(foot.x - aim.x, foot.z - aim.z) > STRAY) continue;
-    let cost = Math.hypot(foot.x - aim.x, foot.z - aim.z);
-    for (const d of [0, 1, 4, 5]) if (!at.has(cellKey(p.x + DIRS[d].x, p.y + 1, p.z + DIRS[d].z)) && !at.has(cellKey(p.x + DIRS[d].x, p.y, p.z + DIRS[d].z))) cost += 0.35;
+    const off = Math.hypot(foot.x - aim.x, foot.z - aim.z);
+    // The post of a propeller beside the deck is no place for goods, unless somebody points right at it.
+    if (off > (deck && open > 2 ? CELL * 0.8 : STRAY)) continue;
+    let cost = off + 0.35 * open;
     // Goods in the way: once on top of them, but no higher.
     const over = (y: number): { p: Vec; r: number } | undefined => near.find((i) => Math.hypot(i.p.x - foot.x, i.p.z - foot.z) < i.r + r - 0.05 && i.p.y + i.r > y + 0.03 && i.p.y - i.r < y + 2 * r - 0.03);
     const below = over(foot.y);

@@ -1,5 +1,5 @@
 import type { ConView } from '@starlight/net';
-import { forecast, HILL, type Forecast, type PartKind, type Side } from '@starlight/sim';
+import { forecast, HILL, rimless, type Forecast, type PartKind, type Side } from '@starlight/sim';
 import { el, fill, num, show } from './dom';
 
 const LEANS: Record<Side, string> = { front: 'phía trước', back: 'phía sau', left: 'bên trái', right: 'bên phải' };
@@ -49,10 +49,11 @@ export class CheckCard {
   readonly root = el('div.check', { hidden: true });
   private key = '';
 
-  frame(c: ConView | null): void {
+  /** `goods`: somebody waits for goods, so what they stand on matters. */
+  frame(c: ConView | null, goods: boolean): void {
     show(this.root, !!c);
     if (!c) return;
-    const key = `${c.id}:${c.live}:${c.rev}:${Math.round(c.stored / 20)}`;
+    const key = `${c.id}:${c.live}:${c.rev}:${Math.round(c.stored / 20)}:${goods}`;
     if (key === this.key) return;
     this.key = key;
     const f = forecast(c);
@@ -61,6 +62,7 @@ export class CheckCard {
     fill(this.root,
       el('div.line', el('b', c.name ?? 'Khám máy'), el('span.num', `${num(Math.round(f.kg))} kg`)),
       ...bad.slice(0, 3).map((t) => el('div.no', t)),
+      goods && f.driver && rimless(c.parts) && el('div.no', 'Sàn trống mép, chạy là hàng trượt xuống: dựng thành quanh sàn'),
       ...skills(f, c).map((t) => el('div.can', t)),
       !bad.length && !c.live && el('div.yes', 'Sẵn sàng chạy', el('span.desk', ', bấm F')));
   }
