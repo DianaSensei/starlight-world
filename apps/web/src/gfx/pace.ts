@@ -65,6 +65,8 @@ export class Pace {
   /** How long it still rests from that, ms, and how long the next time. */
   private rests = 0;
   private rest = REST;
+  /** Looks in a row at a slower screen with a page that has time to spare. */
+  private slower = 0;
 
   /** `most`: pixels that the screen can show; `even`, `swift`: what to begin with at 60 pictures a second, and at one for every refresh of a faster screen. */
   constructor(readonly most: number, even = most, swift = even) {
@@ -151,6 +153,12 @@ export class Pace {
       // With a picture at every refresh it may as well be a page that misses every second one. Without them the screen can be heard.
       if (this.swift) this.giveUp();
       else this.beat = l[0];
+    }
+    // It was the screen after all, some ten seconds say so: then there is nothing to rest from.
+    this.slower = this.tired && this.screen * 2 > STEP && this.took < this.screen * 0.4 ? this.slower + 1 : 0;
+    if (this.slower >= 10) {
+      this.rests = 0;
+      this.rest = REST;
     }
   }
   private judge(since: number): void {

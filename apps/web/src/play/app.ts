@@ -262,8 +262,7 @@ export class App {
     this.hud.root.hidden = true;
     this.menuBox?.remove();
     this.menuBox = startMenu({
-      settings: this.settings,
-      pace: this.stage.pace,
+      settings: this.settings, pace: this.stage.pace,
       apply: () => this.apply(),
       hasSave: loadGame() !== null,
       play: () => this.play(),
@@ -305,9 +304,8 @@ export class App {
     const { keys, settings: s } = this;
     this.sound.volume(s.music, s.sound);
     Object.assign(this.eye, { wide: s.wide, pace: s.zoom, soft: s.soft, stir: s.stir });
+    Object.assign(keys, { raw: s.raw, slide: s.slide });
     Object.assign(keys.speed, { mouse: s.mouse, pad: s.pad, turn: s.turn });
-    keys.raw = s.raw;
-    keys.slide = s.slide;
     this.stage.pace.all = s.fast ?? this.stage.tier === 'low';
   }
   private apply(): void {

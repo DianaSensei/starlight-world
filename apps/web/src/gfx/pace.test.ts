@@ -146,6 +146,22 @@ describe('the pace of pictures', () => {
     expect(p.beat).toBeCloseTo(1000 / 144);
     expect(p.every).toBe(2);
   });
+  it('does not blame the machine for a slower screen', () => {
+    const p = quick(new Pace(2, 1.5, 1.1));
+    let t = 0;
+    const on = (hz: number, seconds: number): void => {
+      for (let i = 0; i < hz * seconds; i++) {
+        p.due((t += 1000 / hz));
+        p.took = 4;
+      }
+    };
+    on(120, 10);
+    expect([p.quick, p.choice]).toEqual([true, true]);
+    on(60, 20);
+    expect([p.quick, p.choice, p.tired]).toEqual([false, false, false]);
+    on(120, 3);
+    expect([p.quick, p.choice]).toEqual([true, true]);
+  });
   it('makes nothing of a pause, nor of a page that is slow itself', () => {
     const p = new Pace(2);
     for (let i = 1; i < 600; i++) p.due(i * SIXTY);
