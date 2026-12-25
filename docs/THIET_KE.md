@@ -530,7 +530,9 @@ Luật nằm ở `packages/sim/src/trade.ts`.
 
 ## Điều khiển
 
-Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
+Máy tính dùng chuột hoặc trackpad cùng bàn phím. Rê chuột hay vuốt hai ngón là nhìn quanh; lăn chuột hay chụm, xoè hai ngón là gần, xa (lúc xây là nâng, hạ); phím − và = làm việc y như con lăn; ← → xoay người khi đi bộ, bẻ lái khi lái máy. Trang tự nhận ra con lăn hay trackpad từ chính các lần cuộn (`play/scroll.ts`). Nhận nhầm thì chọn tay trong Cài đặt, cùng chỗ với độ nhạy, đảo chiều lên xuống và tắt gia tốc chuột của máy.
+
+Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
 
 ## Số thật đang dùng
 
@@ -594,6 +596,7 @@ Máy tính dùng chuột và bàn phím. Điện thoại, máy tính bảng thì
 - Mây cụm là khối hơi nước 3D dựng sẵn bằng `tools/art/clouds.py`: ánh sáng được cho đi xuyên khối từ nhiều hướng rồi lưu vào hai ảnh, nhờ vậy trong game mây đổ sáng tối đúng theo mặt trời ở mọi giờ (`gfx/sky.ts`). Trừ chính mặt trời, không vùng trời nào sáng quá ngưỡng loé; bóng của mây lướt trên đất và mặt biển (`airCloud` trong `gfx/air.ts`).
 - Hoa mọc thành từng vạt cùng màu, mép vạt có bụi cây và đá. Hoa xa quá 11 m và bụi cây xa quá 24 m dùng mô hình nhẹ.
 - `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình. Mỗi tầng bóng chỉ vẽ những vật có bóng rơi vào tầng đó.
+- **Nhịp hình** (`gfx/pace.ts`): hai hình liền nhau luôn cách nhau đúng một số lần quét của màn hình (60 hình một giây, trên màn 120 Hz cũng vậy), và cỡ ảnh tự chỉnh để card đồ hoạ luôn vẽ kịp. Hình đều và không phải xếp hàng chờ vẽ thì tay rê chuột mới thấy chính xác. Vấp lẻ vài hình không làm ảnh nhỏ đi; cỡ hợp với máy được nhớ cho lần sau. Máy yếu quá thì chuyển hẳn sang 30 hình đều thay vì lúc nhanh lúc chậm.
 - Vùng tính bóng lấy theo cả bản đồ (`shadowCastersBoundingInfo` trong `gfx/stage.ts`). Để Babylon tự đo thì nó không thấy các vật vẽ theo lô, và buổi sáng mọi đảo ở xa phía mặt trời đều mất bóng.
 - Nhìn về phía mặt trời thấp thì có **tia nắng** (`gfx/shafts.ts`): chỗ sáng quanh mặt trời được kéo dài ra khỏi nó trên một ảnh nhỏ bằng một phần tư rồi phủ lên ảnh cuối, nên lá, cột và mái nhà cắt nắng thành vệt. Trưa và đêm trăng chỉ còn thoáng qua; trời âm u, dưới nước, khi bịt mắt và ở mức Nhẹ thì không có. Chỉ tốn 0,2 đến 0,4 ms khi mặt trời nằm trong khung hình, lúc khác không tốn gì.
 - Nắng ban ngày mạnh, ánh sáng trời yếu để khối và bóng rõ; 15 giờ nắng còn trắng, tới 16 giờ 40 mới ngả vàng. Ảnh được làm nét nhẹ ở bước cuối.

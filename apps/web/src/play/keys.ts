@@ -1,11 +1,20 @@
 import type { PlayerInput } from '@starlight/sim';
 import type { Tool } from './hands';
+import { Scroll, type Slide } from './scroll';
 
-/** Keyboard, mouse and pointer lock, gathered into one state. */
+/** So far in one event between small ones is a fault of the browser and not of the hand, px. */
+const LEAP = 400;
+const SMALL = 40;
+/** The arrows turn the view as a mouse would that goes so fast, px a second: slowly at first, to aim, then round quickly. */
+const SPIN = { from: 190, to: 1250, gain: 3.4 };
+
+/** Keyboard, mouse, trackpad and pointer lock, gathered into one state. */
 export class Keys {
   readonly down = new Set<string>();
+  /** How far the view is to turn, px of a mouse. */
   dx = 0;
   dy = 0;
+  /** Steps of a wheel, above 0 towards the player; a pinch gives fractions. */
   wheel = 0;
   left = false;
   right = false;
@@ -14,6 +23,18 @@ export class Keys {
   readonly stick = { x: 0, y: 0 };
   /** Played with fingers, so there is no mouse to lock. */
   touch = false;
+  /** A mouse without the acceleration the system adds, from the next lock on. */
+  raw = false;
+  /** What a wheel and two fingers on a trackpad do. */
+  slide: Slide = 'auto';
+  readonly scroll = new Scroll();
+  /** In a seat the arrows steer; on foot they turn the view. */
+  drives = false;
+  private last = 0;
+  private leap: { x: number; y: number } | null = null;
+  private fresh = true;
+  private rate = 0;
+  private ctrl = false;
   /** Runs once per key press. */
   onKey: (code: string, e: KeyboardEvent) => void = () => {};
   onLeft: () => void = () => {};
@@ -25,26 +46,30 @@ export class Keys {
 
   constructor(private readonly canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      this.ctrl = e.ctrlKey;
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       // Keyboards on glass name the key but not its place.
       const code = e.code || e.key;
       if (typing && code !== 'Escape' && code !== 'Enter') return;
-      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !typing) e.preventDefault();
+      if ((['Tab', 'Space'].includes(e.code) || e.code.startsWith('Arrow')) && !typing) e.preventDefault();
       if ((e.ctrlKey || e.metaKey) && e.code !== 'KeyC') return;
       if (!e.repeat) this.onKey(code, e);
-      if (!this.blocked()) this.down.add(e.code);
+      if (this.blocked()) return;
+      this.down.add(e.code);
+      // Not every hand has a wheel.
+      if (this.locked && ['Minus', 'NumpadSubtract', 'Equal', 'NumpadAdd'].includes(e.code)) this.wheel += e.code === 'Minus' || e.code === 'NumpadSubtract' ? 1 : -1;
     });
-    window.addEventListener('keyup', (e) => this.down.delete(e.code));
+    window.addEventListener('keyup', (e) => {
+      this.ctrl = e.ctrlKey;
+      this.down.delete(e.code);
+    });
     window.addEventListener('blur', () => this.clear());
     document.addEventListener('mousemove', (e) => {
-      if (!this.locked || this.touch) return;
-      // Some browsers report one huge jump when the lock starts.
-      if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
-      this.dx += e.movementX;
-      this.dy += e.movementY;
+      if (this.locked && !this.touch) this.move(e.movementX, e.movementY);
     });
     document.addEventListener('mousedown', (e) => {
       if (!this.locked || this.touch) return;
+      this.scroll.stop();
       if (e.button === 0) {
         this.left = true;
         this.onLeft();
@@ -63,13 +88,46 @@ export class Keys {
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('wheel', (e) => {
-      if (this.locked) this.wheel += Math.sign(e.deltaY);
-    }, { passive: true });
+      // Else a pinch would enlarge the page, and two fingers sideways would leave it.
+      if (this.locked || e.ctrlKey) e.preventDefault();
+      if (!this.locked) return;
+      const s = this.scroll.read(e, e.timeStamp, this.slide, this.ctrl);
+      this.wheel += s.steps;
+      this.dx += s.x;
+      this.dy += s.y;
+    }, { passive: false });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
       if (!this.locked) this.clear();
+      this.fresh = true;
+      this.leap = null;
+      // A list that was swiped through still runs out.
+      this.scroll.stop();
       this.onLock(this.locked);
     });
+  }
+  /** The mouse has gone so far, px. */
+  move(x: number, y: number): void {
+    // Some browsers report one huge leap when the lock starts, others now and then.
+    if (this.fresh) return void (this.fresh = false);
+    const { leap, last } = this;
+    const far = (this.last = Math.hypot(x, y));
+    this.leap = null;
+    if (far > LEAP && last < SMALL && !leap) return void (this.leap = { x, y });
+    // After a real flick the hand goes on the same way.
+    if (leap && far > SMALL && x * leap.x + y * leap.y > 0) {
+      this.dx += leap.x;
+      this.dy += leap.y;
+    }
+    this.dx += x;
+    this.dy += y;
+  }
+  /** Turns the view for the arrows, once a frame. */
+  spin(dt: number): void {
+    const way = this.drives ? 0 : Number(this.down.has('ArrowRight')) - Number(this.down.has('ArrowLeft'));
+    if (way && Math.sign(this.rate) === way) this.rate += (way * SPIN.to - this.rate) * Math.min(1, dt * SPIN.gain);
+    else this.rate = way * SPIN.from;
+    this.dx += this.rate * dt;
   }
   /** A key pressed by a button on the screen. */
   press(code: string, shift = false): void {
@@ -81,8 +139,9 @@ export class Keys {
       this.locked = true;
       return this.onLock(true);
     }
+    const ask = (o?: { unadjustedMovement: boolean }): Promise<void> | undefined => this.canvas.requestPointerLock(o) as unknown as Promise<void> | undefined;
+    const r = this.raw ? ask({ unadjustedMovement: true })?.catch?.((e: DOMException) => (e.name === 'NotSupportedError' ? ask() : Promise.reject(e))) : ask();
     // Chrome refuses a new lock for about a second after Esc; the pause screen stays up in that case.
-    const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
     r?.catch?.(() => this.onLock(false));
   }
   unlock(): void {
@@ -95,7 +154,7 @@ export class Keys {
   }
   clear(): void {
     this.down.clear();
-    this.left = this.right = false;
+    this.left = this.right = this.ctrl = false;
   }
   held(...codes: string[]): boolean {
     return codes.some((c) => this.down.has(c));
@@ -105,7 +164,8 @@ export class Keys {
 /** What keys and stick ask of the body, for a look that way. Nothing but the look counts while something else has the focus. */
 export function steer(k: Keys, on: boolean, look: { yaw: number; pitch: number }, tool: Tool['t'], roped: boolean | 'line', lamp = false): PlayerInput {
   const f = on ? (k.held('KeyW', 'ArrowUp') ? 1 : 0) - (k.held('KeyS', 'ArrowDown') ? 1 : 0) || k.stick.y : 0;
-  const r = on ? (k.held('KeyD', 'ArrowRight') ? 1 : 0) - (k.held('KeyA', 'ArrowLeft') ? 1 : 0) || k.stick.x : 0;
+  const side = (key: string, arrow: string): number => Number(k.held(key) || (k.drives && k.held(arrow)));
+  const r = on ? side('KeyD', 'ArrowRight') - side('KeyA', 'ArrowLeft') || k.stick.x : 0;
   const l = Math.max(1, Math.hypot(f, r));
   const { yaw, pitch } = look;
   const jump = on && k.held('Space');

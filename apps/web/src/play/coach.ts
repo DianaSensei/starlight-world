@@ -40,6 +40,8 @@ function crossing(m: Mirror): Crossing {
   return now;
 }
 
+/** Most of them have a trackpad, where two fingers turn the view best. */
+const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
 /** Short help for the first minutes, chosen by what the player has done so far. */
 export class Coach {
   /** Places it points at, and the order whose goods can wait, so that nothing leads away from what is to be done first. */
@@ -69,7 +71,7 @@ export class Coach {
     const has = (id: string): boolean => t.orders.some((o) => o.id === id);
     const me = m.players.get(m.you);
     if (t.sandbox) return null;
-    if (this.moved < 6 && !t.done.length) return touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : ['Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
+    if (this.moved < 6 && !t.done.length) return touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : [MAC ? 'Rê chuột hoặc vuốt hai ngón để nhìn, ' : 'Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
     if (!t.orders.length && !t.done.length) return touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
     if (has('first')) {
       const o = t.orders.find((x) => x.id === 'first')!;

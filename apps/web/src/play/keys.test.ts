@@ -1,0 +1,121 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Keys, steer } from './keys';
+
+/** Pages as far as the keys know them. */
+class Page extends EventTarget {
+  pointerLockElement: unknown = null;
+}
+let page: Page;
+let win: EventTarget;
+let asked: unknown[];
+let refuse: string | null;
+let keys: Keys;
+const canvas = (): HTMLElement =>
+  Object.assign(new EventTarget(), {
+    requestPointerLock: (o?: unknown) => {
+      asked.push(o);
+      if (o && refuse) return Promise.reject(Object.assign(new Error('no'), { name: refuse }));
+      page.pointerLockElement = box;
+      page.dispatchEvent(new Event('pointerlockchange'));
+      return Promise.resolve();
+    },
+  }) as unknown as HTMLElement;
+let box: HTMLElement;
+const tick = (): Promise<void> => new Promise((r) => setTimeout(r));
+beforeEach(() => {
+  page = new Page();
+  win = new EventTarget();
+  asked = [];
+  refuse = null;
+  vi.stubGlobal('document', page);
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('HTMLInputElement', class {});
+  vi.stubGlobal('HTMLTextAreaElement', class {});
+  box = canvas();
+  keys = new Keys(box);
+});
+const mouse = (movementX: number, movementY = 0): void => void page.dispatchEvent(Object.assign(new Event('mousemove'), { movementX, movementY }));
+const key = (type: 'keydown' | 'keyup', code: string): void => void win.dispatchEvent(Object.assign(new Event(type), { code, key: code, repeat: false, ctrlKey: false, metaKey: false }));
+const taken = (): [number, number] => {
+  const at: [number, number] = [keys.dx, keys.dy];
+  keys.dx = keys.dy = 0;
+  return at;
+};
+
+describe('the mouse', () => {
+  beforeEach(() => {
+    keys.lock();
+    mouse(2);
+    taken();
+  });
+  it('loses nothing of a quick flick, however far one event of it goes', () => {
+    for (const x of [12, 160, 620, 900, 410, 30]) mouse(x);
+    expect(taken()).toEqual([2132, 0]);
+    // On a slow page the flick is all there is in two events.
+    mouse(3);
+    mouse(-700, 90);
+    mouse(-520, 60);
+    expect(taken()).toEqual([-1217, 150]);
+  });
+  it('ignores one lone leap that the browser made up', () => {
+    for (const x of [4, 5]) mouse(x);
+    mouse(-960);
+    for (const x of [6, 5]) mouse(x);
+    expect(taken()).toEqual([20, 0]);
+  });
+  it('ignores the leap at the start of a lock', () => {
+    keys.lock();
+    mouse(300, 200);
+    mouse(3, 1);
+    expect(taken()).toEqual([3, 1]);
+  });
+});
+
+it('asks for a mouse without acceleration when that is wanted, and takes the usual one where there is none', async () => {
+  keys.raw = true;
+  keys.lock();
+  await tick();
+  expect(asked).toEqual([{ unadjustedMovement: true }]);
+  asked = [];
+  refuse = 'NotSupportedError';
+  keys.lock();
+  await tick();
+  expect(asked).toEqual([{ unadjustedMovement: true }, undefined]);
+  expect(keys.locked).toBe(true);
+  // Refused for another reason, it is not asked again: the pause screen comes back.
+  asked = [];
+  refuse = 'SecurityError';
+  const locks: boolean[] = [];
+  keys.onLock = (on) => locks.push(on);
+  keys.lock();
+  await tick();
+  expect(asked).toHaveLength(1);
+  expect(locks).toEqual([false]);
+});
+
+describe('the arrows', () => {
+  const look = { yaw: 0, pitch: 0 };
+  it('turn the view on foot: a tap a little, held down quickly', () => {
+    keys.lock();
+    key('keydown', 'ArrowRight');
+    for (let i = 0; i < 5; i++) keys.spin(1 / 60);
+    const tap = taken()[0];
+    expect(tap).toBeGreaterThan(5);
+    expect(tap).toBeLessThan(60);
+    for (let i = 0; i < 60; i++) keys.spin(1 / 60);
+    expect(taken()[0]).toBeGreaterThan(700);
+    expect(steer(keys, true, look, 'none', false).mx).toBeCloseTo(0);
+    key('keyup', 'ArrowRight');
+    keys.spin(1 / 60);
+    expect(taken()[0]).toBeCloseTo(0);
+  });
+  it('steer in a seat, and walk ahead and back as ever', () => {
+    keys.lock();
+    keys.drives = true;
+    key('keydown', 'ArrowLeft');
+    key('keydown', 'ArrowUp');
+    keys.spin(1 / 60);
+    expect(taken()[0]).toBeCloseTo(0);
+    expect(steer(keys, true, look, 'none', false).drive).toMatchObject({ fwd: 1, turn: -1 });
+  });
+});

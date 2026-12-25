@@ -20,6 +20,8 @@ import { RodBox } from './rod';
 import type { Angling } from '../play/rod';
 
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyO', 'O', 'Máy ảnh'], ['KeyH', 'H', 'Trợ giúp']] as const;
+/** Two fingers on a trackpad do what a wheel does by going apart. */
+const PINCH: Record<string, string> = { 'Lăn chuột': 'Chụm ngón' };
 /** What the buttons are called where there are no keys. */
 const THUMB: Record<string, string> = { E: 'nút vàng', B: 'Bản vẽ', Q: 'Linh kiện', J: 'Đơn', M: 'Mua đủ', X: 'Nối', U: 'Thừng', Tab: 'Túi', Space: 'Nhảy', C: 'Lăn', 1: 'ô 1', 2: 'ô 2' };
 
@@ -257,7 +259,7 @@ export class Hud {
     this.tip.classList.toggle('block', !!t?.block);
     if (!t) return fill(this.tip);
     const keys = this.unknown(t);
-    fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd(k), x))));
+    fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd((this.root.classList.contains('pad') && PINCH[k]) || k), x))));
     this.tipH = this.tip.offsetHeight;
   }
 

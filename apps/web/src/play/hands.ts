@@ -143,10 +143,11 @@ export class Hands {
     return this.paired(kind) ? `${partDef(kind).name}: đặt cả hai bên` : `${partDef(kind).name}: đặt từng bên`;
   }
   /** Mouse wheel while building: raises or lowers what stands on open ground. */
-  raise(d: number): boolean {
-    if ((this.tool.t !== 'part' && this.tool.t !== 'stamp') || !this.hit || this.hit.t !== 'ground' || (this.cmd?.c === 'place' && this.cmd.con)) return false;
+  raise(d: number): void {
     this.lift = Math.max(-1, Math.min(12, this.lift + d));
-    return true;
+  }
+  get raises(): boolean {
+    return (this.tool.t === 'part' || this.tool.t === 'stamp') && this.hit?.t === 'ground' && !(this.cmd?.c === 'place' && this.cmd.con);
   }
 
   /** Own speed over the ground, which a throw takes along. */
