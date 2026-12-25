@@ -34,7 +34,7 @@ interface Word {
 /** What somebody with a cloth over the eyes goes by: words from where they are called, and the swings and the time that are left. */
 export class BlindBox {
   readonly root = el('div.blindbox', { hidden: true });
-  private readonly field = el('div.words');
+  private readonly field = el('div.calls');
   private words: Word[] = [];
   private readonly big = el('b.shout');
   private readonly sticks = Array.from({ length: SWINGS }, () => el('i'));
