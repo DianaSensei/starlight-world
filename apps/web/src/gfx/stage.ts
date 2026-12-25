@@ -172,7 +172,7 @@ export class Stage {
     if (q.ssao && SSAO2RenderingPipeline.IsSupported) {
       const o = (this.crease = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 0.5 }, [this.camera], false, Constants.TEXTURETYPE_HALF_FLOAT));
       // Edges are smoothed here, where the scene is painted. On a fine screen that costs 5 ms and shows less than fewer pixels would.
-      o.textureSamples = this.pace.ratio > 1.4 ? 1 : q.msaa;
+      o.textureSamples = this.pace.most > 1.4 ? 1 : q.msaa;
       o.radius = 1.1;
       o.totalStrength = CREASE;
       // Below 16 Babylon picks random directions, and the shade leans to one side.
