@@ -3,7 +3,8 @@ import { Ashore, CellMap, Terrain, v3, type Part, type PartKind } from '@starlig
 import { expect, test } from 'vitest';
 import { Coach } from './coach';
 
-const way = new Ashore(new Terrain());
+const terrain = new Terrain();
+const way = new Ashore(terrain);
 /** A town with one bean in it, as much of it as the coach looks at. */
 function town(): { m: Mirror; me: { swim: boolean; dive: boolean; track: { p: ReturnType<typeof v3> } } } {
   const me = { swim: false, dive: false, track: { p: v3(-40, 3.7, 40) } };
@@ -13,7 +14,7 @@ function town(): { m: Mirror; me: { swim: boolean; dive: boolean; track: { p: Re
 
 test('whoever falls into the canal is shown the ramp, and only until it knows the way', () => {
   const { m, me } = town();
-  const c = new Coach({ touch: false }, way);
+  const c = new Coach({ touch: false }, way, terrain);
   let now = 100;
   /** Lets some seconds go by and tells which signs there are. */
   const pass = (s: number): string[] => {
@@ -44,7 +45,7 @@ test('whoever falls into the canal is shown the ramp, and only until it knows th
 
 test('far out at sea it says nothing: there one swims back to the boat', () => {
   const { m, me } = town();
-  const c = new Coach({ touch: false }, way);
+  const c = new Coach({ touch: false }, way, terrain);
   [me.swim, me.track.p] = [true, v3(185, 0, 120)];
   for (let now = 10; now < 14; now += 0.1) c.say(m, [], now);
   expect(c.signs).toEqual([]);
@@ -61,7 +62,7 @@ test('a bridge gets its pier before anything is carried over it, and one that br
   me.track.p = v3(-35, 3.7, 40);
   const order = { id: 'bridge', done: 0 };
   Object.assign(m.town!, { orders: [order], done: ['first'], bag: { wood: 38 } });
-  const c = new Coach({ touch: false }, way);
+  const c = new Coach({ touch: false }, way, terrain);
   c.moved = 99;
   let now = 100;
   /** What it says and points at a moment after this was built. */

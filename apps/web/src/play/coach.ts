@@ -1,5 +1,5 @@
 import type { ConView, Mirror, PlayerView } from '@starlight/net';
-import { CANAL, HARBOURS, isMachine, isPlank, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type Part, type PartKind, type Vec } from '@starlight/sim';
+import { CANAL, HARBOURS, isMachine, isPlank, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type Part, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { BUILD_REACH } from './hands';
@@ -94,7 +94,7 @@ export class Coach {
   /** When each hint that goes away by itself was first said. */
   private readonly since = new Map<string, number>();
 
-  constructor(private readonly keys: { readonly touch: boolean }, private readonly way: Ashore) {}
+  constructor(private readonly keys: { readonly touch: boolean }, private readonly way: Ashore, private readonly terrain: Terrain) {}
 
   say(m: Mirror, bar: readonly (PartKind | null)[], time: number): Line | null {
     const line = this.words(m, bar, time);
@@ -141,7 +141,7 @@ export class Coach {
     const { over, con } = this.canal;
     if (!over || !con) return undefined;
     const p = this.sag.ask(`${con.id}:${con.rev}`, () =>
-      sagOf(con, (q) => {
+      sagOf(this.terrain, con, (q) => {
         const { x } = partPose(con, q).p;
         return x > CANAL.x0 && x < CANAL.x1;
       }));
@@ -157,7 +157,7 @@ export class Coach {
     const has = (id: string): boolean => t.orders.some((o) => o.id === id);
     const me = m.players.get(m.you);
     if (t.sandbox) return null;
-    if (this.moved < 6 && !t.done.length) return touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn.'] : [MAC ? 'Rê chuột hoặc vuốt hai ngón để nhìn, ' : 'Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
+    if (this.moved < 6 && !t.done.length) return touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn, chụm hay xoè hai ngón để xa, gần.'] : [MAC ? 'Rê chuột hoặc vuốt hai ngón để nhìn, ' : 'Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
     if (!t.orders.length && !t.done.length) return touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
     if (has('first')) {
       const o = t.orders.find((x) => x.id === 'first')!;

@@ -81,13 +81,13 @@ test('first order: carry two crates by hand', async () => {
   expect(g.xu).toBe(180 + g.flames.size * FLAME_XU);
 });
 
-test('a one-layer wooden bridge over the canal breaks under a bean with a crate, a two-layer one holds', async () => {
-  for (const [layers, holds] of [[1, false], [2, true]] as const) {
+test('a wooden bridge over the canal, one block wide, breaks under a bean with a crate; two blocks thick or wide it holds', async () => {
+  for (const [layers, wide, holds] of [[1, 1, false], [2, 1, true], [1, 2, true]] as const) {
     const g = await game();
     g.sandbox = true;
     const z = 80;
     // Banks are at x = -33 and x = -27, ground at y = 3 (cell 6).
-    for (const zz of [z, z + 1]) {
+    for (let zz = z; zz < z + wide; zz++) {
       for (const x of [-68, -67, -53, -52]) expect(place(g, 'foundation', x, 5, zz)).toEqual([]);
       for (let l = 0; l < layers; l++) for (let x = l ? -68 : -66; x <= (l ? -52 : -54); x++) place(g, 'wood', x, 5 + l, zz);
     }
@@ -95,9 +95,10 @@ test('a one-layer wooden bridge over the canal breaks under a bean with a crate,
     expect(c.length).toBe(1);
     ticks(g, 1);
     const p = g.world.players.get(1)!;
-    go(g, v3(-37, 3.8, 40.5));
+    const middle = z / 2 + wide / 4;
+    go(g, v3(-37, 3.8, middle));
     // The bean carries a 15 kg crate.
-    const crate = g.world.spawnItem('crate', v3(-36.4, 4, 40.5));
+    const crate = g.world.spawnItem('crate', v3(-36.4, 4, middle));
     g.command(1, { c: 'grab', item: crate.id });
     p.input = { ...p.input, mx: 0.8, yaw: Math.PI / 2 };
     let broke = 0;

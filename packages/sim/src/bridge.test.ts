@@ -2,35 +2,48 @@ import { expect, test } from 'vitest';
 import { Bot } from './bots';
 import { hasFoundation, type Part } from './construct';
 import { v3 } from './math';
-import { bridgeDeck, cartOver, frameOf, spare, WALKER, weakSpot } from './structure';
+import { bridgeDeck, cartOver, frameOf, lying, spare, WALKER, weakSpot } from './structure';
 
 const across = [77, 78, 79, 80, 81, 82, 83, 84];
 
+/** Columns of foundations at both ends and under the deck. */
+interface Bridge {
+  name: string;
+  kind?: 'wood' | 'bamboo';
+  feet?: number[];
+  piers: number[][];
+  holds: boolean;
+}
+
 // The forecast shown while building has to agree with a real cart: 1 is where joints begin to break.
-test.concurrent.each([
-  { name: 'no pier', piers: [], holds: false },
+test.concurrent.each<Bridge>([
+  // Of wood it would only just hold or only just not: the ground under both ends does that much.
+  { name: 'no pier, of bamboo', kind: 'bamboo', piers: [], holds: false },
   { name: 'one pier in the middle', piers: [[-61, 80]], holds: true },
-  // The forecast is a little stricter than a cart on its way: two cells further in it would warn, and the bridge just hold.
+  // The forecast is for a cart that takes its time. At full speed this one just holds.
   { name: 'a wall of piers off the middle', piers: across.map((z) => [-57, z]), holds: false },
   { name: 'two rows of three', piers: [-64, -58].flatMap((x) => [78, 80, 83].map((z) => [x, z])), holds: true },
-])('a loaded cart on a bridge with $name', async ({ piers, holds }) => {
+  // As somebody leaves it who has pulled the bridge of the order before wider: the banks carry its ends.
+  { name: 'a single foot at each end and one pier', feet: [77], piers: [[-61, 80]], holds: true },
+])('a loaded cart on a bridge with $name', async ({ kind = 'wood', feet = across, piers, holds }) => {
   const b = await Bot.at('cart');
   b.go(-34, 3.8, 41);
   b.g.sandbox = true;
-  const row = (kind: 'wood' | 'foundation', y: number, x0: number, z0: number, x1: number, z1: number): void => b.cmd({ c: 'row', kind, con: 0, x: x0, y, z: z0, dir: 2, yaw: 0, paint: 0, to: { x: x1, y, z: z1 } });
-  row('foundation', 5, -68, 77, -68, 84);
-  row('foundation', 5, -54, 77, -54, 84);
-  row('wood', 5, -67, 77, -61, 84);
-  row('wood', 5, -60, 77, -55, 84);
+  const row = (kind: 'wood' | 'bamboo' | 'foundation', y: number, x0: number, z0: number, x1: number, z1: number): void => b.cmd({ c: 'row', kind, con: 0, x: x0, y, z: z0, dir: 2, yaw: 0, paint: 0, to: { x: x1, y, z: z1 } });
+  for (const x of [-68, -54]) row('foundation', 5, x, Math.min(...feet), x, Math.max(...feet));
+  row(kind, 5, -67, 77, -61, 84);
+  row(kind, 5, -60, 77, -55, 84);
   for (const [x, z] of piers) row('foundation', 4, x, z, x, z);
   b.g.sandbox = false;
   const con = [...b.g.world.constructs.values()].find(hasFoundation)!;
   const deck = con.parts.filter((p) => p.kind !== 'foundation');
   const n = con.parts.length;
-  expect(n).toBe(120 + piers.length);
-  const f = frameOf(con.parts);
+  expect(n).toBe(104 + feet.length * 2 + piers.length);
+  const built = b.g.world.machines.get(con.id)!;
+  const stands = lying(con.parts, (p) => built.posOf(p), (x, y, z) => b.g.world.terrain.ground(x, y, z));
+  const f = frameOf(con.parts, stands);
   expect(cartOver(f, deck) < 1).toBe(holds);
-  expect(weakSpot(con.parts, deck) === null).toBe(holds);
+  expect(weakSpot(con.parts, deck, { stands }) === null).toBe(holds);
   if (holds) expect(spare(f, deck).kg).toBeGreaterThan(WALKER);
   // Three metres are too narrow for its wheels.
   const side = Math.min(...deck.map((p) => p.z));
@@ -44,7 +57,8 @@ test.concurrent.each([
     b.load(id, v3(bed.x, bed.y + 0.55, bed.z));
   }
   b.run(1);
-  b.steer(c, [[-60, 40.7], [-36, 40.7], [-20, 40.7]], { top: 5, near: 0.8 });
+  // Not in a hurry: at full speed it is off a joint before that gives in.
+  b.steer(c, [[-60, 40.7], [-36, 40.7], [-20, 40.7]], { top: 2.5, near: 0.8 });
   const left = b.g.world.constructs.get(con.id)?.parts.length ?? 0;
   if (holds) expect(left).toBe(n);
   else expect(left).toBeLessThan(n);
