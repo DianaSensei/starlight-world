@@ -57,6 +57,7 @@ export * from './ways';
 export * from './residents';
 export * from './drum';
 export * from './fair';
+export { offPond, onIce, POND } from './ice';
 export * from './sap';
 export * from './tug';
 export * from './pots';

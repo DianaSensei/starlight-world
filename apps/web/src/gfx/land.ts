@@ -3,7 +3,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { BUILDINGS, byRack, coldness, CRAGS, DEPOTS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, onCove, PADS, qYaw, qAxis, qMul, resourceNodes, roadX, SKY, Terrain, v3, type Quat, type Vec, ZONES } from '@starlight/sim';
+import { BUILDINGS, byRack, coldness, CRAGS, DEPOTS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, offPond, onCove, PADS, qYaw, qAxis, qMul, resourceNodes, roadX, SKY, Terrain, v3, type Quat, type Vec, ZONES } from '@starlight/sim';
 import { hangings } from './isle';
 import { Batch, type Model } from './kit';
 import type { Sight } from './sight';
@@ -84,7 +84,7 @@ function yardLawn(x: number, z: number): boolean {
 
 const TAKEN = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS), ...Object.values(ZONES).map((z) => ({ ...z, r: z.r + 0.4 }))];
 /** On or right beside a building, a store or a court. */
-export const taken = (x: number, z: number, m = 0): boolean => TAKEN.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + m);
+export const taken = (x: number, z: number, m = 0): boolean => TAKEN.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + m) || (z < -98 && x < -76 && offPond(x, z) < m + 0.3);
 
 /** Open meadow: not a pad, a road or a building. `verge`: how much closer to the road it may come, m. */
 export const isFree = (avoid: (x: number, z: number) => boolean, verge = 0) => (x: number, z: number, m = 0): boolean =>

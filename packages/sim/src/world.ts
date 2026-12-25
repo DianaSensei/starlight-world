@@ -4,6 +4,7 @@ import { cleanWires, hasFoundation, pieces, regroup, worldCentre, type Construct
 import type { WorldEvent } from './events';
 import { jetsOf, type Jet } from './air';
 import { layGround } from './ground';
+import { layIce } from './ice';
 import { below, belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
@@ -54,6 +55,8 @@ export class World {
   readonly nodes: ResourceNode[];
   /** The ground, and how well things hold on to it now. */
   readonly soil: RAPIER.Collider[];
+  /** The ice of the pond. */
+  readonly ice: RAPIER.Collider;
   traction = 0.9;
   readonly nodeLeft = new Map<number, number>();
   readonly constructs = new Map<number, Construct>();
@@ -136,6 +139,7 @@ export class World {
     this.queue = new R.EventQueue(true);
     this.nodes = resourceNodes(this.terrain);
     this.soil = layGround(this);
+    this.ice = layIce(this);
     this.elder = new Elder(R, this.phys, this.time);
     this.env = {
       R,

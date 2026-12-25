@@ -7,7 +7,10 @@ import type { Scene } from '@babylonjs/core/scene';
 import { breathe, type Air, type LampSpot } from './air';
 import { LAYER, TILE, type Surfaces } from './bake';
 import { LAVA } from './lava';
+import { POND } from '@starlight/sim';
+import { AURORA } from './aurora';
 import { NOISE, SURFACES, SurfacePlugin } from './material';
+import { POND_ICE } from './pond';
 import { PRESSED, type Prints } from './prints';
 
 /** Colour of meadow at world point `w`; the lawn and the ground below it share this. */
@@ -75,7 +78,7 @@ class LandPlugin extends SurfacePlugin {
     if (type === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: 'varying vec3 vW;varying vec3 vN;', CUSTOM_VERTEX_MAIN_END: 'vW=position;vN=normal;' };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `varying vec3 vW;varying vec3 vN;${NOISE}${SURFACES}
-vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;float gP=0.;float gT=0.;float gF=0.;float gL=1.;float gI=0.;float gD=0.;
+vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO=1.;float gN=.5;float gP=0.;float gT=0.;float gF=0.;float gL=1.;float gI=0.;float gD=0.;float gM=0.;
 #ifdef PRINTS
 ${PRESSED}
 #endif
@@ -97,7 +100,7 @@ vec4 rings(vec2 d){float r=length(d);vec2 R=d/max(r,1e-3);vec2 T=vec2(-R.y,R.x);
 // Some stones are laid in two pieces, side by side or one behind the other.
 if(h>.74){b*=2.;part=1.+floor(b);b=fract(b);rb*=.5;}else if(h>.5&&k>2.5){a*=2.;part=3.+floor(a);a=fract(a);ra*=.5;}float er=min(a,1.-a)*ra;float es=min(b,1.-b)*rb;
 return vec4(min(er,es),fract(h*5.+part*.382),er<es?R*(a<.5?-1.:1.):T*(b<.5?-1.:1.));}
-vec4 slabs(vec2 p){vec2 c=floor(p);vec2 f=p-c;float h=kh(vec3(c,7.));vec2 z=h<.5?vec2(1.):h<.7?vec2(.5,1.):h<.9?vec2(1.,.5):vec2(.5);vec2 i=floor(f/z);vec2 q=f-i*z;vec2 e=min(q,z-q);
+${AURORA}${POND_ICE}vec4 slabs(vec2 p){vec2 c=floor(p);vec2 f=p-c;float h=kh(vec3(c,7.));vec2 z=h<.5?vec2(1.):h<.7?vec2(.5,1.):h<.9?vec2(1.,.5):vec2(.5);vec2 i=floor(f/z);vec2 q=f-i*z;vec2 e=min(q,z-q);
 return vec4(min(e.x,e.y),kh(vec3(c*2.+i,5.)),e.x<e.y?vec2(q.x<z.x*.5?-1.:1.,0.):vec2(0.,q.y<z.y*.5?-1.:1.));}
 void pave(vec4 s,float k,vec2 g,vec2 gx,vec2 gy,vec3 col,vec3 joint,float wide,float glaze){if(k<.004)return;float fw=length(gx)+length(gy);vec2 p=g+floor(s.y*64.)*vec2(.37,.61);
 // Blades from the side lean over the first stones.
@@ -124,7 +127,9 @@ float wob=(nc.r-.5)*.55+(n3-.5)*.2;
 float flat1=step(2.6,w.y)*step(.8,up);float mk=(1.-sst(25.3,25.65,length(g-vec2(14.,38.))+wob*.25))*flat1;vec2 hd=g-vec2(-72.,40.);float hr=length(hd);float hs=min(hr-8.6,max(min(min(abs(hd.x),abs(hd.y))-1.5,17.6-hr),hr-20.4));float hm=(1.-sst(-.17,.17,hs+wob*.4))*flat1;float hp=(1.-sst(13.3,13.7,length(g-vec2(24.,-62.))+wob*.3))*sst(23.,23.8,w.y);
 // The festival ground: the same place as FAIR of the rules.
 vec2 fd=g-vec2(-6.,11.4);vec2 fe=vec2(.8*fd.x-.6*fd.y,.6*fd.x+.8*fd.y);float fo=max(abs(fe.x)-12.,abs(fe.y)-8.);float mf=(1.-sst(-.07,.07,fo+wob*.08))*flat1*(1.-mk);
-if(max(mk,max(hm,max(hp,mf)))<.999){
+// Nobody sees the snow under the ice.
+float po=abs(g.x-(${POND.x}.))<14.&&abs(g.y-(${POND.z}.))<14.?offPond(g):99.;
+if(po>-1.6&&max(mk,max(hm,max(hp,mf)))<.999){
 ${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}
 float gr=sst(.8,1.75,w.y+n2*.8-.4)*(1.-dry*.93)*(1.-sst(.05,.6,cold))*(1.-sst(.05,.6,hot));
 if(gr>.003){vec3 tn=tnR;mat2 r2=mat2(.8,.6,-.6,.8);float sw=sst(.35,.65,nb.a*1.2-.2);
@@ -207,6 +212,7 @@ if(airWet.w>.03&&gP>.02&&length(gx)+length(gy)<.03){for(int k=0;k<3;k++){vec2 rq
 vec3 ps=vec3(p0-pressed(pq+vec2(pe,0.)),0.,p0-pressed(pq+vec2(0.,pe)));float pd=clamp(-p0,0.,1.)*pk;gS=gS*(1.-.6*pd)+ps*.05*printAt.w/pe*pk;
 gC*=mix(vec3(1.),mix(vec3(.62,.58,.55),vec3(.66,.79,.96),clamp(gI,0.,1.)),pd);gO*=1.-.25*pd;}}
 #endif
+if(po<.6){float pk=1.-sst(-.12,.10,po+.5*(n3-.5));if(pk>.004)pondIce(g,gx,gy,vEyePosition.xyz,pk,po);}
 gR=mix(gR,.34,damp*.8);gC*=mix(1.,.55,damp*(1.-airTop.w));
 // From above the deep swallows the bed; whoever is down there sees it as it is.
 if(airTop.w<.5){gC=mix(gC,gC*vec3(.5,.72,.74),sst(.2,-.9,w.y));gC=mix(gC,vec3(.03,.09,.13),sst(-1.4,-9.,w.y));}else gC*=mix(vec3(1.),vec3(.86,.82,.74),sst(.2,-.9,w.y));
@@ -216,7 +222,7 @@ surfaceAlbedo=gC;`,
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness.g=clamp(gR,.2,1.);',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
 // Standing water shows the sky, the low sun and the lanterns along the street.
-if(gP>.01){vec3 pv=normalize(vPositionW-vEyePosition.xyz);vec3 pr=reflect(pv,normalW);pr.y=abs(pr.y)+.01;float pf=.03+.97*pow(1.-max(dot(-pv,normalW),0.),5.);vec3 pc=(airSky(pr)+airGlow(pr))*mix(1.,.5,airMood.x*.5);
+if(gP>.01){vec3 pv=normalize(vPositionW-vEyePosition.xyz);vec3 pr=reflect(pv,normalW);pr.y=abs(pr.y)+.01;float pf=.03+.97*pow(1.-max(dot(-pv,normalW),0.),5.);vec3 pc=(airSky(pr)+airGlow(pr))*mix(1.,.5,airMood.x*.5);if(gM>.01&&airSun.w>.05)pc+=aurora(pr)*airSun.w*(1.-.97*airMood.x)*1.6*gM;
 finalEmissive+=pc*pf*gP;}
 // Each lantern draws a long streak towards the eye on wet stone, and a clear picture of itself in a puddle.
 if(gF>.02&&landEnv.y>.5){vec3 pv=normalize(vPositionW-vEyePosition.xyz);vec3 pr=reflect(pv,normalize(vec3(gS.x*.3,1.,gS.z*.3)));vec2 ph=normalize(pr.xz+1e-4);float pe=pr.y/max(length(pr.xz),.05);float still=sst(.75,1.,gF);float ps=mix(34.,130.,still);float pt=mix(1.3,9.,still);vec3 glim=vec3(0.);

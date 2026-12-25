@@ -1,4 +1,5 @@
 import { clamp, lerp, noise2, smoothstep } from './math';
+import { pondHeight } from './ice';
 import type { Climate } from './weather';
 
 /** Map edges, metres. Sea level is y = 0. */
@@ -173,7 +174,7 @@ export const inFair = (x: number, z: number, m = 0): boolean => offFair(x, z) < 
 export const roadX = (z: number): number => 22 + 2 * Math.sin(z * 0.08) * smoothstep(13, -3, z);
 
 /** Exact ground height; the grid in `Terrain` samples this. */
-export function rawHeight(x: number, z: number): number {
+export function rawHeight(x: number, z: number, pond = true): number {
   let h = SEA_FLOOR + 2 * noise2(x * 0.03, z * 0.03, 5);
   for (const s of ISLANDS) {
     const wob = 1 + 0.1 * noise2(x * 0.045, z * 0.045, 3);
@@ -218,7 +219,7 @@ export function rawHeight(x: number, z: number): number {
     if (t > 0) h = lerp(h, p.h, t);
   }
   if (Math.abs(x - FAIR.x) < 20 && Math.abs(z - FAIR.z) < 20) h = lerp(h, FAIR.h, smoothstep(4.4, 1.5, offFair(x, z)));
-  return harbourHeight(h, x, z);
+  return harbourHeight(pond ? pondHeight(h, x, z) : h, x, z);
 }
 
 /** Height samples on a 1 m grid, shared by physics, rules and the picture. */

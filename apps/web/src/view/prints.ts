@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { coldness, fireness, HARBOURS, PADS, sizeOf, WHEEL_RADIUS, type Terrain, type Vec } from '@starlight/sim';
+import { coldness, fireness, HARBOURS, onIce, PADS, POND, sizeOf, WHEEL_RADIUS, type Terrain, type Vec } from '@starlight/sim';
 import { SHAPE, type Print, type Prints } from '../gfx/prints';
 import type { Weather } from '../gfx/weather';
 import type { Batches } from './batches';
@@ -22,7 +22,7 @@ const LASTS = 260;
 export function softness(t: Terrain, x: number, z: number, cover: number): number {
   const y = t.at(x, z);
   if (y < 0.35) return 0;
-  if (coldness(x, z) > 0.35) return 1;
+  if (coldness(x, z) > 0.35) return onIce(x, z) ? 0 : 1;
   if (fireness(x, z) > 0.5) return 0.6;
   if (y < 1.5 || Math.hypot(x - 128, z - 72) < 38) return 0.9;
   // Nobody trudges through snow on a swept court.
@@ -117,6 +117,8 @@ export class PrintView {
   /** How fast each player has fallen. */
   private readonly air = new Map<number, number>();
   private sweep = 0;
+  /** Where players (their number) and things (minus theirs) last scratched the ice. */
+  private readonly cuts = new Map<number, Vec>();
 
   constructor(private readonly t: Terrain, private readonly map: Prints) {
     for (const p of oldTracks(t)) if (softness(t, p.x, p.z, 0) > 0.5) map.add(p, true);
@@ -132,6 +134,19 @@ export class PrintView {
     cell.push({ x: p.x, z: p.z, shape: p.shape, until: time + 1.6 });
     this.now.set(key, cell);
     this.map.add({ ...p, deep: p.deep * soft });
+  }
+
+  /** Ice takes no prints, but whatever slides over it leaves scratches: `apart` from each other, `wide` each. */
+  private scratch(id: number, p: Vec, low: number, apart: number, wide: number, deep: number): void {
+    const was = this.cuts.get(id);
+    if (low > 0.1 || !onIce(p.x, p.z)) return void (was && this.cuts.delete(id));
+    const [dx, dz] = was ? [p.x - was.x, p.z - was.z] : [0, 0];
+    const far = Math.hypot(dx, dz);
+    if (was && far < 0.16) return;
+    this.cuts.set(id, { ...p });
+    if (!was || far > 2) return;
+    const yaw = Math.atan2(dx, dz);
+    for (const o of apart ? [apart, -apart] : [0]) this.map.add({ shape: SHAPE.groove, x: p.x - dx / 2 + Math.cos(yaw) * o, z: p.z - dz / 2 - Math.sin(yaw) * o, yaw, long: far / 2 + 0.03, wide, deep });
   }
 
   draw(b: Batches, m: Mirror, w: Weather, eye: FreeCamera, dt: number, time: number, walk: ReadonlyMap<number, { vy: number }>, steps: readonly { id: number; side: number }[]): void {
@@ -156,6 +171,7 @@ export class PrintView {
       const at = p.track.p;
       const s = walk.get(p.id);
       const high = at.y - t.at(at.x, at.z);
+      if (near(at)) this.scratch(p.id, at, p.grounded ? high - 0.65 : 9, p.roll ? 0 : 0.11, p.roll ? 0.12 : 0.028, p.roll ? 0.45 : 0.75);
       const fell = this.air.get(p.id) ?? 0;
       this.air.set(p.id, p.grounded ? 0 : Math.min(fell, s?.vy ?? 0));
       if (!s || !near(at) || !p.grounded || p.seated || p.swim || high > 0.75) continue;
@@ -175,6 +191,7 @@ export class PrintView {
       }
     }
     for (const i of m.items.values()) {
+      if (!i.boxed && near(i.track.p)) this.scratch(-i.id, i.track.p, i.track.p.y - sizeOf(i) - POND.h - 0.06, sizeOf(i) * 0.6, 0.06, 0.5);
       if (i.kind !== 'snow' || i.boxed || !near(i.track.p)) continue;
       const r = sizeOf(i);
       const p = i.track.p;

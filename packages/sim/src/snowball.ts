@@ -4,6 +4,7 @@ import { outside } from './elements';
 import type { Game } from './game';
 import { clamp, dist, len, qConj, qMul, qYaw, rotate, sub, v3, type Vec } from './math';
 import type { Player } from './players';
+import { onIce } from './ice';
 import { coldness, fireness, SLOW_CLOCK, type Terrain } from './terrain';
 import type { Climate } from './weather';
 
@@ -40,7 +41,7 @@ export interface Ball {
 
 /** How deep in snow a spot of open ground is, 0..1. */
 export function snowAt(c: Climate, t: Terrain, x: number, z: number): number {
-  if (t.at(x, z) < 0.8) return 0;
+  if (t.at(x, z) < 0.8 || onIce(x, z)) return 0;
   return Math.max(c.cover, coldness(x, z) > 0.5 ? 1 : 0) * (1 - fireness(x, z));
 }
 
