@@ -11,7 +11,16 @@ export interface Settings {
   tier: Tier;
   /** Which set of quality levels `tier` was chosen from. */
   look?: number;
+  /** How quickly the view turns, each for itself: with a mouse, with two fingers on a trackpad or one on a screen, and with the arrows. */
   mouse: number;
+  pad: number;
+  turn: number;
+  /** Up and down, next to left and right. */
+  tall: number;
+  /** How far a step of the wheel, a pinch and the keys for it go. */
+  zoom: number;
+  /** How softly the view follows the hand, 0..1: 0 is at once. */
+  soft: number;
   /** How much more than usual the view shows to all sides. */
   wide: number;
   /** Up and down the other way round. */
@@ -47,12 +56,22 @@ const BAR = 'phodau.bar';
 const USED = 'phodau.used';
 const KEY = 'phodau.key';
 
+/** Speeds go from this many times slower to as many times faster. */
+export const SPEED = 5;
+/** How it feels before anybody has changed anything. */
+export const FEEL = { mouse: 1, pad: 1, turn: 1, tall: 1, zoom: 1, soft: 0, wide: 1 } as const;
+export const WIDE = [0.85, 1.3] as const;
+
 /** Goes up when the levels mean something new, so that old choices are forgotten. */
 const LOOK = 2;
 export const loadSettings = (): Settings => {
   const s = (read(SETTINGS) ?? {}) as Partial<Settings>;
   const n = (v: unknown, d: number, lo: number, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
-  return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.look === LOOK && (s.tier === 'low' || s.tier === 'mid' || s.tier === 'high') ? s.tier : FINGERS ? 'low' : 'high', look: LOOK, mouse: n(s.mouse, 1, 0.2, 3), wide: n(s.wide, 1, 0.85, 1.3), flip: s.flip === true, raw: s.raw === true, slide: SLIDES.find((x) => x === s.slide) ?? 'auto', music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1), hat: typeof s.hat === 'string' ? s.hat.slice(0, 20) : '' };
+  const speed = (v: unknown, d: number): number => n(v, d, 1 / SPEED, SPEED);
+  // There was one speed for all of them once: nobody who had set it finds the others changed.
+  const mouse = speed(s.mouse, FEEL.mouse);
+  const feel = { mouse, pad: speed(s.pad, mouse), turn: speed(s.turn, mouse), tall: speed(s.tall, FEEL.tall), zoom: speed(s.zoom, FEEL.zoom), soft: n(s.soft, FEEL.soft, 0, 1), wide: n(s.wide, FEEL.wide, ...WIDE) };
+  return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.look === LOOK && (s.tier === 'low' || s.tier === 'mid' || s.tier === 'high') ? s.tier : FINGERS ? 'low' : 'high', look: LOOK, ...feel, flip: s.flip === true, raw: s.raw === true, slide: SLIDES.find((x) => x === s.slide) ?? 'auto', music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1), hat: typeof s.hat === 'string' ? s.hat.slice(0, 20) : '' };
 };
 /** Size of the picture that this screen came to with these looks. */
 const sizeKey = (tier: Tier): string => `phodau.size.${tier}.${screen.width}x${screen.height}`;

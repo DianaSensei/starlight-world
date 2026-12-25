@@ -62,3 +62,15 @@ test('after five of them the next one is not put away over an old one', () => {
   expect(shelf.getItem(SAVE)).toBe(town);
   expect([...shelf.all.values()]).toContain('town 0');
 });
+
+test('one speed for everything, as it was set once, is the speed of each now', () => {
+  const load = (s: object): Record<string, unknown> => {
+    shelf.setItem('phodau.settings', JSON.stringify(s));
+    return store.loadSettings() as unknown as Record<string, unknown>;
+  };
+  expect(load({})).toMatchObject(store.FEEL);
+  expect(load({ mouse: 1.6 })).toMatchObject({ mouse: 1.6, pad: 1.6, turn: 1.6, tall: 1, zoom: 1, soft: 0 });
+  expect(load({ mouse: 1.6, pad: 0.7, turn: 2, tall: 0.8, zoom: 3, soft: 0.4 })).toMatchObject({ mouse: 1.6, pad: 0.7, turn: 2, tall: 0.8, zoom: 3, soft: 0.4 });
+  // What cannot be is not.
+  expect(load({ mouse: 'x', pad: 99, turn: 0, zoom: null, soft: -1 })).toMatchObject({ mouse: 1, pad: 5, turn: 0.2, zoom: 1, soft: 0 });
+});

@@ -76,8 +76,8 @@ export class Lens {
   }
   wheel(d: number): void {
     // Held at arm's length it only gets a longer arm.
-    if (this.self) this.eye.zoom = clamp(this.eye.zoom + d * 0.35, 1.5, 5);
-    else this.eye.tele = clamp(this.eye.tele * Math.pow(1.22, -d), 0.8, 7);
+    if (this.self) this.eye.zoom = clamp(this.eye.zoom + d * this.eye.pace * 0.35, 1.5, 5);
+    else this.eye.tele = clamp(this.eye.tele * Math.pow(1.22, -d * this.eye.pace), 0.8, 7);
   }
   shoot(): void {
     if (this.on && this.rest <= 0) this.want = true;
