@@ -16,10 +16,16 @@ export interface Lead {
   to: Vec;
 }
 /** What to do next, where, and the pull that does it. */
+/** A cart that is asked to be driven: what lies on it gives way to its seat. */
+export interface Board {
+  con: number;
+  load: ReadonlySet<number>;
+}
 export interface Aid {
   line: Line;
   sign?: Tag;
   lead?: Lead;
+  board?: Board;
 }
 export const signAt = (text: string, x: number, y: number, z: number): Tag => ({ cls: 'goal', text, p: v3(x, y, z), edge: true });
 

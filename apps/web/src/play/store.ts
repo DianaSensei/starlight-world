@@ -60,6 +60,10 @@ const BAR = 'phodau.bar';
 const USED = 'phodau.used';
 const KEY = 'phodau.key';
 const LAST = 'phodau.town';
+const TAB = 'phodau.tab';
+const IN = 'phodau.in';
+/** A tab that is loaded again within this time goes on where it was, ms. */
+const BACK_MS = 30 * 60_000;
 
 /** Speeds go from this many times slower to as many times faster. */
 export const SPEED = 5;
@@ -85,13 +89,34 @@ export const loadSize = (tier: Tier, swift = false): number | undefined => {
   return typeof r === 'number' && r >= 0.5 && r <= 4 ? r : undefined;
 };
 export const saveSize = (tier: Tier, ratio: number, swift = false): boolean => write(sizeKey(tier, swift), Math.round(ratio * 100) / 100);
+const fresh = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+let secret = '';
 /** Secret of this browser, so that a shared town knows its beans again. */
 export const myKey = (): string => {
   const old = read(KEY);
   if (typeof old === 'string' && /^[a-z0-9]{16,64}$/.test(old)) return old;
-  const key = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  write(KEY, key);
-  return key;
+  // A browser that keeps nothing is the same one at least until the page is closed.
+  write(KEY, (secret ||= fresh(20)));
+  return secret;
+};
+/** What this one tab remembers, also over being loaded again: a phone throws pages away that nobody looks at. */
+const tab = (key: string, v?: string): string => {
+  try {
+    if (v !== undefined) sessionStorage.setItem(key, v);
+    return sessionStorage.getItem(key) ?? '';
+  } catch {
+    return v ?? '';
+  }
+};
+let mine = '';
+/** Which tab this is, so that a shared town gives it its bean back after the line broke. */
+export const myTab = (): string => (mine ||= tab(TAB) || tab(TAB, fresh(8)));
+/** The shared town this tab is in, empty for none. */
+export const stayIn = (code: string): void => void tab(IN, code && `${code} ${Date.now()}`);
+/** The one it was in a short while ago. */
+export const stayedIn = (): string => {
+  const [code, at] = tab(IN).split(' ');
+  return code && Date.now() - Number(at) < BACK_MS ? code : '';
 };
 /** Code of the town that was shared last from here. */
 export const lastTown = (): string => {

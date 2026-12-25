@@ -1,10 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type Peer } from '@starlight/net';
-import { bedSlot, DIRS, MAT_IDS, presetPlan, STORY, v3, type Command, type Part, type Vec } from '@starlight/sim';
+import { bedSlot, DIRS, dist, MAT_IDS, norm, presetPlan, STORY, sub, v3, type Command, type Part, type Vec } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
 import { Widening, type Aid } from './bridge';
 import { Carting, type Hold } from './carting';
+import { Reach } from './reach';
 
 beforeAll(() => RAPIER.init());
 
@@ -132,6 +133,28 @@ test('whoever only does what the signs say has the third order delivered', () =>
       expect(bean.carry).toBe(0);
     } else if (text === 'Lên lái') {
       expect(cart!.parts.length).toBeGreaterThan(40);
+      // The goods lie between the eyes and the seat. From wherever that can be reached, E means the seat.
+      const { board } = next()!;
+      expect(board!.load.size).toBe(8);
+      const seat = v3(p.x, p.y - 1.3, p.z);
+      const meant = (asked: typeof board | null): string[] => {
+        const reach = new Reach(m, w.terrain, () => []);
+        reach.board = asked ?? null;
+        const out: string[] = [];
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * 2 * Math.PI;
+          go(p.x + Math.sin(a) * 1.7, p.z + Math.cos(a) * 1.7);
+          const at = m.players.get(me.id)!.track.p;
+          const pos = v3(at.x + Math.sin(a) * 2, at.y + 1.5, at.z + Math.cos(a) * 2);
+          const eye = { pos, dir: norm(sub(seat, pos)), yaw: a + Math.PI };
+          const id = [...board!.load].sort((x, y) => dist(m.items.get(x)!.track.p, seat) - dist(m.items.get(y)!.track.p, seat))[0];
+          const hit = reach.find({ t: 'item', d: 2, at: m.items.get(id)!.track.p, id }, 'use', eye);
+          out.push(hit?.t === 'part' ? hit.part.kind : hit?.t ?? '');
+        }
+        return out;
+      };
+      expect(new Set(meant(null))).toEqual(new Set(['item']));
+      expect(new Set(meant(board))).toEqual(new Set(['seat']));
       go(p.x + 1.6, p.z);
       cmd({ c: 'use', con: cart!.id, part: cart!.parts.find((x) => x.kind === 'seat')!.id });
       hold.ride = m.cons.get(bean.seat!.c);
