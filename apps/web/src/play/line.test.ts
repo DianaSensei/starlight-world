@@ -151,6 +151,27 @@ test('nobody waits when the network is back or the page is looked at again', () 
   expect(Wire.all.length).toBe(n + 1);
 });
 
+test('a phone that sleeps for an hour is not sent away', () => {
+  const s = stay();
+  last().opens();
+  last().says(welcome);
+  page.visibilityState = 'hidden';
+  last().breaks();
+  const n = Wire.all.length;
+  for (let i = 0; i < 720; i++) {
+    vi.advanceTimersByTime(5000);
+    last().breaks();
+  }
+  expect(s.log).toEqual(['in', 'lost']);
+  // Out of sight it does not hurry either.
+  expect(Wire.all.length - n).toBeLessThanOrEqual(720);
+  page.visibilityState = 'visible';
+  page.on.get('visibilitychange')!();
+  last().opens();
+  last().says(welcome);
+  expect(s.log).toEqual(['in', 'lost', 'back']);
+});
+
 test('a page that was loaded anew while nobody answers goes on asking', () => {
   const s = stay(true);
   last().breaks();

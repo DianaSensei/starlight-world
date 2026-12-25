@@ -179,6 +179,9 @@ export class App {
     };
     m.onChat = (from, text) => this.hud.chat(m.players.get(from)?.name ?? 'Đậu', text);
     m.onTown = (t) => {
+      this.panels.m = m;
+      // Opened before the town answered, or while its line was gone.
+      if (this.wasDone < 0 && this.panel === 'pause') this.open('pause');
       if (this.wasDone >= 0 && t.done.length > this.wasDone && t.done.includes('great')) this.finale.start(this.lastMe);
       this.wasDone = t.done.length;
       this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
@@ -254,7 +257,7 @@ export class App {
         this.hud.lost(false);
         return again ? this.attach() : first;
       },
-      lost: () => this.hud.lost(true),
+      lost: () => this.hud.lost(true, !!this.mirror.town),
       // Loaded anew, this tab goes back in by itself.
       over: (why, old) => (old ? location.reload() : this.backHome(why)),
     }, again);
@@ -350,12 +353,14 @@ export class App {
   };
   private open(p: Panel, con = 0, part = 0): void {
     const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch });
-    if (!this.mirror.town) return;
+    const t = this.mirror.town;
+    // Before the town has answered there is nothing to look up, but there is a way out.
+    if (!t && p !== 'pause') return;
     this.talk.close();
     this.lens.close();
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
-      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, sky: this.mirror.town.sandbox ? skyBox(this.mirror.town, (c) => this.cmd(c)) : null, folk: this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
-      more: this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
+      settings: this.settings, apply: () => this.apply(), known: !!t, sandbox: !!t?.sandbox, sky: t?.sandbox ? skyBox(t, (c) => this.cmd(c)) : null, folk: t && this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
+      more: t && this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
         this.closePanel(true);
         this.keys.press(code);
         this.keys.down.delete(code);

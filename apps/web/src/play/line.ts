@@ -38,6 +38,7 @@ export class NetLink implements Link {
   /** Set while the line holds. */
   private take: ((m: ServerMsg) => void) | null = null;
   private been = false;
+  private gone = false;
   private tries = 0;
   /** Until the next try, or for the answer to this one. */
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -76,6 +77,7 @@ export class NetLink implements Link {
     clearTimeout(this.timer);
     this.take = this.stay.enter(this.been);
     this.been = true;
+    this.gone = false;
     this.tries = 0;
     // A town that started again goes on from its last save, so its clock may have gone back.
     this.newest = 0;
@@ -90,14 +92,17 @@ export class NetLink implements Link {
   private ended(code: number, why: string): void {
     this.cut(MENDS);
     const again = this.belongs && (code < 4000 || code === SLOW);
-    if (!again || this.tries >= TRIES) {
+    // Nobody gives up while the page is out of sight: a phone may sleep for hours.
+    const asleep = document.visibilityState === 'hidden';
+    if (!again || (!asleep && this.tries >= TRIES)) {
       this.close();
       return this.stay.over(again ? 'Mất kết nối với phố, thử mãi chưa nối lại được.' : why, this.been && code === OLD);
     }
-    if (!this.tries) this.stay.lost();
+    if (!this.gone) this.stay.lost();
+    this.gone = true;
     this.take = null;
     this.rests = true;
-    this.timer = setTimeout(() => this.open(), WAITS[Math.min(this.tries++, WAITS.length - 1)]);
+    this.timer = setTimeout(() => this.open(), WAITS[asleep ? WAITS.length - 1 : Math.min(this.tries++, WAITS.length - 1)]);
   }
   /** The network is back, or somebody looks at the page again: no need to wait any longer. */
   private readonly now = (): void => {

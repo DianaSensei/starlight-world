@@ -95,7 +95,7 @@ export class Hud {
   private tipH = 0;
   private readonly bar = el('div.bar');
   private readonly toasts = el('div.toasts');
-  private readonly mends = el('div.toast.bad', { hidden: true }, 'Mất mạng. Đang nối lại với phố…');
+  private readonly mends = el('div.toast.bad', { hidden: true });
   private readonly banners = el('div');
   /** Banners that came while another was up, and how long that one has been there, s. */
   private readonly big: HTMLElement[] = [];
@@ -124,7 +124,8 @@ export class Hud {
   private orderKey = '';
   private coachKey = '';
 
-  private readonly status = el('div.status');
+  /** Nothing to say before the town is known. */
+  private readonly status = el('div.status', { hidden: true });
 
   constructor() {
     this.orders.append(this.coachBox, this.orderList);
@@ -449,9 +450,10 @@ export class Hud {
   paid(p: Vec, xu: number): void {
     this.pays.push({ p, xu, t: 0 });
   }
-  /** The line to a shared town is gone and being mended. */
-  lost(on: boolean): void {
+  /** The line to a shared town is gone and being mended. `known`: the town has been seen on this page. */
+  lost(on: boolean, known = true): void {
     this.mends.hidden = !on;
+    this.mends.textContent = known ? 'Mất mạng. Đang nối lại với phố…' : `Phố chưa trả lời, đang thử lại. Bấm ${this.root.classList.contains('touch') ? 'Dừng' : 'Esc'} nếu muốn ra.`;
   }
   note(n: Pick<Note, 'kind' | 'text' | 'more'>): void {
     if (n.kind === 'story' || n.kind === 'level') return void this.big.push(el('div.banner', el('strong', n.text), n.more && el('p', n.more)));
