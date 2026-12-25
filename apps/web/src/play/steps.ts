@@ -1,21 +1,44 @@
-import { coldness, fireness, inFair, onIce, roadX, type Terrain, type Vec } from '@starlight/sim';
+import type { Mirror } from '@starlight/net';
+import { CELL, coldness, fireness, inFair, onIce, partDef, roadX, rotate, sub, v3, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Voice } from './reel';
 
-export type Ground = 'grass' | 'stone' | 'snow' | 'sand' | 'ash' | 'wood' | 'water' | 'ice';
+export type Ground = 'grass' | 'stone' | 'snow' | 'sand' | 'ash' | 'wood' | 'water' | 'ice' | 'iron';
 /** A foot that has just come down. `at`: middle of the bean. */
 export interface Step {
   at: Vec;
   speed: number;
   /** The one whose ears these are. */
   own: boolean;
+  /** The part of a building or a machine under it. */
+  on?: PartKind;
 }
 /** Steps of others are heard this far, m. */
 const REACH = 15;
 /** How high the middle of a bean is above its soles, m. */
 const MIDDLE = 0.56;
 
+/** A floor that people have built sounds like what it is made of. */
+function floorOf(on: PartKind): Ground {
+  const made: Partial<Record<string, number>> = partDef(on).cost;
+  return made.stone || made.glass ? 'stone' : made.ice ? 'ice' : made.iron ? 'iron' : 'wood';
+}
+/** Where a foot looks for a floor, m from the soles: right under it, then lower for one that is stepping down, then around it for one at an edge. */
+const FEEL = [[0, -0.2, 0], [0, -0.45, 0], [0.27, -0.2, 0], [-0.27, -0.2, 0], [0, -0.2, 0.27], [0, -0.2, -0.27]];
+/** The part somebody at `at` stands on. */
+export function partUnder(m: Mirror, at: Vec): PartKind | undefined {
+  for (const [x, y, z] of FEEL)
+    for (const c of m.cons.values())
+      for (const [g, b] of c.bodies) {
+        const l = rotate({ x: -b.q.x, y: -b.q.y, z: -b.q.z, w: b.q.w }, sub(v3(at.x + x, at.y - MIDDLE + y, at.z + z), b.p));
+        const part = c.cells.get(Math.round(l.x / CELL), Math.round(l.y / CELL), Math.round(l.z / CELL));
+        if (part?.g === g) return part.kind;
+      }
+  return undefined;
+}
+
 /** What lies under a foot. `cover`: snow on the ground, 0..1. */
-export function groundAt(t: Terrain, p: Vec, cover: number): Ground {
+export function groundAt(t: Terrain, p: Vec, cover: number, on?: PartKind): Ground {
+  if (on) return floorOf(on);
   const y = t.at(p.x, p.z);
   const [sx, sz] = [t.at(p.x + 0.4, p.z) - t.at(p.x - 0.4, p.z), t.at(p.x, p.z + 0.4) - t.at(p.x, p.z - 0.4)];
   const lift = p.y - MIDDLE - y;
@@ -78,6 +101,11 @@ export class StepSound {
       case 'ice':
         voice.tone(1650 * f, 0.035, 0.022 * v, 'sine', 1250 * f);
         voice.hiss(4600 * f, 0.09, 0.03 * v, 'bandpass', 3100 * f, 0.004);
+        break;
+      case 'iron':
+        voice.tone(610 * f, 0.13, 0.026 * v, 'triangle', 590 * f);
+        voice.tone(1580 * f, 0.07, 0.012 * v, 'sine', 1540 * f);
+        voice.hiss(2600 * f, 0.02, 0.05 * v, 'bandpass', 1700);
         break;
       case 'wood':
         voice.tone(172 * f, 0.075, 0.09 * v, 'triangle', 112 * f);
