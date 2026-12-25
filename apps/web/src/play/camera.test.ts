@@ -68,11 +68,12 @@ test('the lens stays out of a house and glides in before its wall', () => {
 test('walking along a house and past its corner the lens never jumps', () => {
   const house = BUILDINGS.find((b) => b.kind === 'house')!;
   const [hx, , hz] = house.half!;
-  for (const to of [1, -1])
-    for (const turns of [0, 0.4]) {
+  // With some room, and pressed against the wall.
+  for (const [gap, most] of [[0.55, 0.4], [0.21, 0.7]] as const) for (const to of [1, -1])
+    for (const turns of [0, 0.4, -0.4]) {
       const e = lens();
-      const at = beside(house, -to * (hx + 4), hz + 0.55);
-      const end = beside(house, to * (hx + 4), hz + 0.55);
+      const at = beside(house, -to * (hx + 4), hz + gap);
+      const end = beside(house, to * (hx + 4), hz + gap);
       const long = Math.hypot(end.x - at.x, end.z - at.z);
       const way = v3((end.x - at.x) / long, 0, (end.z - at.z) / long);
       e.yaw = Math.atan2(way.x, way.z);
@@ -86,8 +87,8 @@ test('walking along a house and past its corner the lens never jumps', () => {
         }
         e.update(nobody, terrain, [], at, STEP, 0, 0, 4, false);
         const d = Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
-        if (i > 60) expect(Math.abs(d - was), `${to} ${turns} ${i}`).toBeLessThan(0.4);
-        expect(inside(house, e.pos)).toBeLessThan(0.05);
+        if (i > 60) expect(Math.abs(d - was), `${gap} ${to} ${turns} ${i}`).toBeLessThan(most);
+        expect(inside(house, e.pos)).toBeLessThan(0.01);
         was = d;
       }
     }

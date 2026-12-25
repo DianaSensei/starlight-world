@@ -8,6 +8,8 @@ const HIGH = 1.6;
 export const WALLS: readonly Building[] = BUILDINGS.filter((b) => b.half && b.kind !== 'net' && Math.max(b.half[0], b.half[2]) * 2 >= WIDE && b.half[1] * 2 > HIGH);
 /** The lens keeps this far from walls, m, or their near side is cut open. */
 const OFF = 0.24;
+/** Beside a bean that is nearer to a wall than that, the lens may come so much nearer itself, as a share of what the bean has. */
+const SHARE = 0.6;
 /** A wall of blocks reaches this far to every side of the line, m. */
 const BROAD = 0.42;
 /** How far to either side the lens feels ahead, rad, and the part of its way it gives up per rad on the way to a wall there. */
@@ -16,37 +18,55 @@ const GIVES = 1.45;
 /** It also feels where the bean will be in so many seconds, and the part of its way it gives up until then. */
 const SOON: readonly (readonly [number, number])[] = [[0.1, 0], [0.22, 0.22], [0.38, 0.5]];
 
+/** Seen from a thing: along its width, height and depth. */
+function local(b: Building, p: Vec): [number, number, number] {
+  const [cs, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+  const [x, z] = [p.x - b.x, p.z - b.z];
+  return [x * cs - z * sn, p.y - b.y - b.half![1], x * sn + z * cs];
+}
+/**
+ * Half its size with the room the lens keeps from it, for a way that begins at `from`; none when that is in it.
+ * A bean that touches a wall is nearer than that itself: the lens then keeps a share of the room the head has, or the way along the wall would end where it begins.
+ */
+function hull(b: Building, from: Vec): [number, number, number] | null {
+  const gaps = local(b, from).map((v, i) => Math.abs(v) - b.half![i]);
+  if (Math.max(...gaps) <= 0) return null;
+  return gaps.map((g, i) => b.half![i] + (g > 0 ? Math.min(OFF, g * SHARE) : OFF)) as [number, number, number];
+}
+
 /** Part of the way from `a` along `way` that is free of one thing of the town, 1 for all of it. A wall somebody stands in already does not count. */
 function wall(b: Building, a: Vec, way: Vec): number {
+  const h = hull(b, a);
+  if (!h) return 1;
   const [cs, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
-  const half = b.half!;
-  const [rx, ry, rz] = [a.x - b.x, a.y - b.y - half[1], a.z - b.z];
-  const lo = [rx * cs - rz * sn, ry, rx * sn + rz * cs];
+  const lo = local(b, a);
   const go = [way.x * cs - way.z * sn, way.y, way.x * sn + way.z * cs];
   let near = -Infinity;
   let far = Infinity;
   for (let i = 0; i < 3; i++) {
-    const h = half[i] + OFF;
     if (Math.abs(go[i]) < 1e-6) {
-      if (Math.abs(lo[i]) > h) return 1;
+      if (Math.abs(lo[i]) > h[i]) return 1;
       continue;
     }
-    const [t0, t1] = [(-h - lo[i]) / go[i], (h - lo[i]) / go[i]];
+    const [t0, t1] = [(-h[i] - lo[i]) / go[i], (h[i] - lo[i]) / go[i]];
     near = Math.max(near, Math.min(t0, t1));
     far = Math.min(far, Math.max(t0, t1));
   }
   return near < far && near > 0 && near < 1 ? near : 1;
 }
 
-/** How deep a place lies in a wall, with the room the lens keeps from it, m; below 0 outside. Walls that `head` is in already do not count. */
+/** How deep a place lies in a wall, with the room the lens keeps from it, m; below 0 outside. */
 function within(head: Vec, reach: number): ((p: Vec) => number) | null {
-  const deep = (b: Building, p: Vec): number => {
-    const [cs, sn, h] = [Math.cos(b.yaw), Math.sin(b.yaw), b.half!];
-    const [x, y, z] = [p.x - b.x, p.y - b.y - h[1], p.z - b.z];
-    return OFF + Math.min(h[0] - Math.abs(x * cs - z * sn), h[1] - Math.abs(y), h[2] - Math.abs(x * sn + z * cs));
-  };
-  const near = WALLS.filter((b) => Math.hypot(b.x - head.x, b.z - head.z) < reach + Math.hypot(b.half![0], b.half![2]) && deep(b, head) <= 0);
-  return near.length ? (p) => near.reduce((d, b) => Math.max(d, deep(b, p)), -1) : null;
+  const near = WALLS.flatMap((b) => {
+    if (Math.hypot(b.x - head.x, b.z - head.z) > reach + Math.hypot(b.half![0], b.half![2])) return [];
+    const h = hull(b, head);
+    return h ? [{ b, h }] : [];
+  });
+  if (!near.length) return null;
+  return (p) => near.reduce((d, { b, h }) => {
+    const q = local(b, p);
+    return Math.max(d, Math.min(h[0] - Math.abs(q[0]), h[1] - Math.abs(q[1]), h[2] - Math.abs(q[2])));
+  }, -1);
 }
 
 /** Part of the way from `a` along `way` that is free of blocks. A single post or a rail lets the lens pass. */
@@ -81,7 +101,7 @@ function free(m: Mirror, head: Vec, lens: Vec, skip = 0): number {
  * `at`: where it is after so many metres; `lead`: how far the view turns before the lens can follow, rad; `goes`, `turns`: how fast the bean walks, m/s, and the view turns, rad/s.
  */
 export function lane(m: Mirror, head: Vec, at: (d: number) => Vec, back: number, skip: number, lead: number, goes: Vec, turns: number): { now: number; soon: number } {
-  const deep = within(head, back + 1);
+  const here = within(head, back + 1);
   const reach = (turn: number, dx = 0, dz = 0): number => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     const p = (d: number): Vec => {
@@ -90,15 +110,14 @@ export function lane(m: Mirror, head: Vec, at: (d: number) => Vec, back: number,
       return v3(head.x + dx + x * c + z * s, q.y, head.z + dz + z * c - x * s);
     };
     const from = v3(head.x + dx, head.y, head.z + dz);
-    // Whoever walks up to a wall is not in it a moment later.
-    if (deep && deep(from) > 0) return back;
+    const deep = dx || dz ? within(from, back + 1) : here;
     const way = sub(p(back), from);
     const open = back * blocks(m, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)), skip);
     return deep ? along(p, deep, open) : open;
   };
   const now = reach(0);
   let soon = now;
-  if (!deep && m.cons.size === 0) return { now, soon };
+  if (!here && m.cons.size === 0) return { now, soon };
   for (const far of FEELS)
     for (const to of [1, -1]) {
       const spare = back * GIVES * Math.max(0, far - Math.max(0, lead * to));
