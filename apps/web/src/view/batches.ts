@@ -1,7 +1,7 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import type { Scene } from '@babylonjs/core/scene';
-import { Batch, type Model } from '../gfx/kit';
+import { Batch, finest, lightFrom, type Model } from '../gfx/kit';
 import type { Sight } from '../gfx/sight';
 
 /** Models drawn only between two distances, metres: the light one takes over from afar. */
@@ -30,15 +30,12 @@ export function spanOf(kit: ReadonlyMap<string, Model>, name: string, m: Model):
   if (TWINS.has(name)) return [0, TURN];
   if (name.startsWith('r_')) return [TWINS.has(name.slice(0, -1)) ? TURN : 0, SEA];
   if (name === 'w_wreck' || name === 'w_lamp') return [0, HULL];
-  // The larger it is, the farther its fine model reaches, unless its triangles have shrunk to a pixel or two by then.
   const own = name.replaceAll(FAR, '');
   const fine = kit.get(own) ?? m;
-  const wide = fine.reach ?? fine.size;
-  const small = (x: Model): number => (1500 * wide) / Math.sqrt(x.idx.length / 3);
-  const near = Math.min(44, Math.max(17, wide * 8.5), Math.max(8, small(fine)));
+  const near = lightFrom(fine);
   const last = /^b_(eye|shut|brow|smile|laugh|oh|grit)/.test(name) ? FACE : name.startsWith('d_') ? DRESS : 1e9;
   if (name === own) return [0, kit.has(own + FAR) ? near : last];
-  const next = kit.has(own + LAST) ? Math.min(ENOUGH, Math.max(near * AGAIN, small(kit.get(own + FAR)!))) : last;
+  const next = kit.has(own + LAST) ? Math.min(ENOUGH, Math.max(near * AGAIN, finest(kit.get(own + FAR)!, fine.reach ?? fine.size))) : last;
   return name === own + FAR ? [near, next] : [next, last];
 }
 

@@ -111,17 +111,18 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        't_shrine': .3, 't_smithy': .3, 't_igloo': .4, 't_portal': .3, 't_toro': .35, 't_dango': .4, 't_post': .4, 't_greatlamp': .25, 't_banyan': .3, 't_curb': .35, 't_sapole': .35, 't_hut': .3, 't_crane': .3, 't_boat': .25, 't_sampan': .22, 't_thung': .2, 't_dock': .25, 't_pagoda': .25, 't_banner': .3,
        't_brazier': .16, 't_mat': .25, 't_photowall': .2, 't_potframe': .25, 't_claypot': .3, 't_kiteden': .25, 't_greatlamp.paper': .45, 'fx_flame': .36,
        't_scale': .25, 'f_scale': .3, 'f_gaff': .5,
-       't_zoetrope': .2, 't_shadows': .4, 't_campfire': .22, 't_snowbean': .22, 't_sledge': .22, 't_anvil': .35, 't_minecart': .2, 't_icecrystal': .4, 't_obsidian': .4, 't_rack': .22, 't_net': .3, 't_shells': .2, 't_parasol': .25, 't_sacks': .2, 't_pool': .25, 't_rill': .25,
+       't_zoetrope': .2, 't_campfire': .22, 't_snowbean': .22, 't_sledge': .22, 't_anvil': .35, 't_minecart': .2, 't_icecrystal': .4, 't_obsidian': .4, 't_rack': .22, 't_net': .3, 't_shells': .2, 't_parasol': .25, 't_sacks': .2, 't_pool': .25, 't_rill': .25,
+       # The figures on the lantern (t_shadows) have none: with fewer corners they sink into its paper.
        # What grows and what is dug.
        'n_stone': .25, 'n_ironore': .22, 'n_copperore': .22, 'n_sulfur': .25, 'n_limestone': .3, 'n_sand': .25, 'n_ice': .5, 'n_rice': .25, 'n_beans': .3, 'n_tea': .3, 'n_chili': .25, 'n_wood': .3, 'n_latex': .3, 'n_bamboo': .35, 'n_coconut': .6,
        # The lion is seen from the middle of the ground by everybody.
-       'd_lion_head': .2, **{f'd_lion_{n}': .42 for n in ('mane', 'jaw', 'band', 'tail', 'brush')},
+       'd_wares4': .35, 'd_home2': .4, 'd_lion_head': .2, **{f'd_lion_{n}': .42 for n in ('mane', 'jaw', 'band', 'tail', 'brush')},
        # Trees, rocks and cliffs.
        'p_blossom': .2, 'p_green': .2, 'p_bush': .25, 'p_pine': .2, 'p_palm': .3, 'p_rock': .25, 'p_rockdark': .25, 'p_rocksnow': .25, 'p_cliff': .25, 'p_cliff2': .25, 'p_cliffdark': .3, 'p_cliffsnow': .25, 'p_lily': .25, 'p_mushroom': .25,
        # These cast the shadows of the plants alone.
-       'p_hibis': .25, 'p_taro': .35, 'p_ti': .3, 'p_bush2': .35, 'p_hibis2': .45, 'p_pine2': .5, 'p_palm2': .5, 'p_taro2': .5, 'p_ti2': .5,
+       'p_hibis': .25, 'p_taro': .35, 'p_ti': .3, 'p_bush2': .35, 'p_hibis2': .45, 'p_pine2': .35, 'p_palm2': .5, 'p_taro2': .5, 'p_ti2': .4,
        # The same trees from across the town.
-       'p_blossom2': .4, 'p_green2': .4, 'p_bare2': .4,
+       'p_blossom2': .27, 'p_green2': .3, 'p_bare2': .4,
        # Lanterns hang by the hundred.
        't_lantern': .24, 't_lantern2': .24, 't_lantern3': .24, 't_lantern4': .24,
        'c_hen': .25, 'c_duck': .25, 'c_pig': .22,

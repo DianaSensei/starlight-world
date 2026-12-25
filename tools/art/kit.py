@@ -976,18 +976,34 @@ _SUN = Vector((.45, -.4, .8)).normalized()
 _SIDES = [Vector((math.sin(a) * math.cos(up), -math.cos(a) * math.cos(up), math.sin(up))) for a, up in [*((.2 + k * math.tau / 7, .22) for k in range(7)), (.2, 1.35)]]
 
 
+def normals(ob):
+    """Which way the corners of each triangle look, by Blender's axes. Where a light model has lost the faces round a corner, what is left there would keep their normal and take the light of another side."""
+    me = ob.data
+    me.calc_loop_triangles()
+    own, nor, light = me.attributes['nrm'].data, me.corner_normals, '.far' in ob.name
+    out = []
+    for t in me.loop_triangles:
+        row = []
+        for li, v in zip(t.loops, t.vertices):
+            o, n = own[v].vector, nor[li].vector
+            row.append(Vector((o.x, -o.z, o.y)).normalized() if o.length > .5 else t.normal.copy() if light and n.dot(t.normal) < .55 else n.copy())
+        out.append(row)
+    return out
+
+
 class _Look:
     """What eyes see of a model from every side, in `n` by `n` spots of a picture that is `half` as wide on both sides of its middle."""
 
     def __init__(self, ob, half, n):
         me = ob.data
         me.calc_loop_triangles()
-        col, up = me.color_attributes['Col'].data, me.corner_normals
+        col = me.color_attributes['Col'].data
         self.half, self.n = half, n
         self.at = [v.co.copy() for v in me.vertices]
         self.tris = [tuple(t.vertices) for t in me.loop_triangles]
-        lit = lambda i: .4 + .6 * max(0, up[i].vector.dot(_SUN))  # noqa: E731
-        self.dyes = [[Vector(col[i].color[:3]) * lit(i) for i in t.loops] for t in me.loop_triangles]
+        # The sun, and the sky, which gives nothing to what looks down.
+        lit = lambda n: .22 + .19 * (1 + n.z) + .5 * max(0, n.dot(_SUN))  # noqa: E731
+        self.dyes = [[Vector(col[i].color[:3]) * lit(n) for i, n in zip(t.loops, row)] for t, row in zip(me.loop_triangles, normals(ob))]
         self.flat = [(a + b + c) / 3 for a, b, c in self.dyes]
         self.ray = BVHTree.FromPolygons(self.at, self.tris).ray_cast
         self.views = {}
@@ -1028,7 +1044,8 @@ class _Look:
     def unlike(self, other, strict=False):
         """How another model looks next to this one: the share of the picture that is different, on how many spots a side one sees that at once, holes counted for four, how many there are,
         and on how many one sees it from the worst side. `strict`: None as soon as somebody would tell the two apart, which is mostly after a side or two."""
-        differ = lambda a, b: (abs(a[1] - b[1]) + abs(a[2] - b[2]) + abs(a[3] - b[3])) / 3  # noqa: E731
+        # On sand or snow a hole shows even where it looks like grass.
+        differ = lambda a, b: max((abs(a[1] - b[1]) + abs(a[2] - b[2]) + abs(a[3] - b[3])) / 3, .22 * abs(a[0] - b[0]))  # noqa: E731
         sides = len(_SIDES)
         if strict:
             most = 1.3 * sum(a[0] for k in range(sides) for a in self.view(k)) / sides
@@ -1148,26 +1165,20 @@ def table(ob):
     surf = list(ob['surf'])
     axis = list(ob['axis'])
     col = me.color_attributes['Col'].data
-    nor = me.corner_normals
-    own = me.attributes['nrm'].data
     # A light model may keep corners that belong to no face any more.
     size = max(abs(c) for l in me.loops for c in me.vertices[l.vertex_index].co)
     step = max(size / 32767, GRAIN)
     seen = {}
     verts = []
     idx = []
-    for t in me.loop_triangles:
+    for t, row in zip(me.loop_triangles, normals(ob)):
         _, _, metal, glow, paint = SURF[keys[surf[t.polygon_index]]]
         rough = rough_of(keys[surf[t.polygon_index]], axis[t.polygon_index])
-        for li in t.loops:
+        for li, n in zip(t.loops, row):
             v = me.vertices[me.loops[li].vertex_index].co
-            n = nor[li].vector
             # Blender Z up -> game Y up.
             pos = (round(v.x / step), round(v.z / step), round(-v.y / step))
             nn = (n.x, n.z, -n.y)
-            o = own[me.loops[li].vertex_index].vector
-            if o.length > .5:
-                nn = (o.x, o.y, o.z)
             rgb = tuple(round(255 * min(1, max(0, x)) ** (1 / 2.2)) for x in col[li].color[:3])
             key = (*pos, *octa(nn), *(round(255 * x) for x in (rough, metal, glow, paint)), *rgb)
             i = seen.get(key)

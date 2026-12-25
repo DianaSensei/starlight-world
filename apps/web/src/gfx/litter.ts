@@ -3,7 +3,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { Scene } from '@babylonjs/core/scene';
 import { CELL, coldness, fireness, flowAt, MAP, MAP_D, MAP_W, onCove, resourceNodes, v3, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import { hamlet, laidOut, lie } from './hamlet';
-import { Batch, type Model } from './kit';
+import { Batch, lightFrom, type Model } from './kit';
 import type { Sight } from './sight';
 
 /*
@@ -135,7 +135,7 @@ export class Litter {
       const wide = m.reach ?? m.size;
       this.wide.set(name, wide);
       const last = Math.min(90, Math.max(26, wide * SPECK));
-      const near = light ? Math.min(last, Math.max(7, wide * 7)) : last;
+      const near = light ? Math.min(last, lightFrom(m)) : last;
       const cast = !!shadow && CASTS.test(name);
       const make = (model: Model, from: number, far: number): Batch => {
         const b = new Batch(scene, model, mat, true, cast ? light : undefined);

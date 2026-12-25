@@ -26,6 +26,11 @@ export interface Model {
   rest?: readonly Rest[];
 }
 
+/** Its triangles have shrunk to a pixel or two from here on, m. */
+export const finest = (m: Model, wide = m.reach ?? m.size): number => (1500 * wide) / Math.sqrt(m.idx.length / 3);
+/** From how far away on the light model of a thing stands for the fine one `m`, metres; tools/art/build.py makes it for eyes there (`SECOND_AT`). The larger it is, the farther, unless it is finer than anybody sees by then. */
+export const lightFrom = (m: Model): number => Math.min(44, Math.max(17, (m.reach ?? m.size) * 8.5), Math.max(8, finest(m)));
+
 export const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
 export const PAINT_RGB = PAINTS.map(hex);
 /** Bare timber, iron, cane and brick. */
