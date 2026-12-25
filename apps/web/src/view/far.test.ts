@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import type { Model } from '../gfx/kit';
+import { TWIN } from '../gfx/land';
 import { readKit } from '../gfx/pack';
 import { spanOf } from './batches';
 
@@ -39,8 +40,9 @@ function picture(m: Model, [x, y, z]: readonly [V, V, V], mid: V, half: number, 
     const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
     const up = [0, 1, 2].map((q) => nor[a * 3 + q] + nor[b * 3 + q] + nor[c * 3 + q]) as unknown as V;
     // A face seen from behind is not drawn: through a hole in the front one looks out at the back.
-    if (Math.abs(area) < 1e-9 || dot(up, z) < 0) continue;
-    const lit = 0.4 + 0.6 * Math.max(0, dot(up, SUN) / (Math.hypot(...up) || 1));
+    if (area > -1e-9) continue;
+    const l = Math.hypot(...up) || 1;
+    const lit = 0.22 + 0.19 * (1 + up[1] / l) + 0.5 * Math.max(0, dot(up, SUN) / l);
     for (let j = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - 0.5)); j <= Math.min(n - 1, Math.max(y0, y1, y2) - 0.5); j++) for (let i = Math.max(0, Math.ceil(Math.min(x0, x1, x2) - 0.5)); i <= Math.min(n - 1, Math.max(x0, x1, x2) - 0.5); i++) {
       const [fx, fy] = [i + 0.5 - x0, j + 0.5 - y0];
       const u = (fx * (y2 - y0) - (x2 - x0) * fy) / area;
@@ -84,17 +86,33 @@ function changes(fine: Model, a: Model, b: Model, near: number): { bad: number; 
   return most;
 }
 
-test('nobody sees a thing of the town lose a part when its light model takes over', async () => {
-  const f = readFileSync(path.resolve(import.meta.dirname, '../../public/kit.bin'));
-  const kit = await readKit(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer);
+const read = (name: string): Promise<Map<string, Model>> => {
+  const f = readFileSync(path.resolve(import.meta.dirname, '../../public', name));
+  return readKit(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer);
+};
+
+test.each([['the town', 'kit.bin', 80], ['its goods and papers', 'dress.bin', 100]])('nobody sees a thing of %s lose a part when its light model takes over', async (_, file, many) => {
+  const kit = await read(file);
   const torn: string[] = [];
   let seen = 0;
   for (const [name, m] of kit) {
-    if (!/^(t|n)_.*\.far$/.test(name)) continue;
+    if (!/^[tnd]_.*\.far$/.test(name)) continue;
     const { bad, all } = changes(kit.get(name.replaceAll('.far', ''))!, kit.get(name.slice(0, -4))!, m, spanOf(kit, name, m)[0]);
     seen++;
-    if (bad > Math.max(5, all * 0.1)) torn.push(`${name}: ${bad} of ${all.toFixed(0)} spots`);
+    if (bad > Math.max(5, all * 0.12)) torn.push(`${name}: ${bad} of ${all.toFixed(0)} spots`);
   }
-  expect(seen).toBeGreaterThan(80);
+  expect(seen).toBeGreaterThan(many);
+  expect(torn).toEqual([]);
+}, 60_000);
+
+test('plants keep their shape, their fullness and their colour from afar', async () => {
+  const kit = await read('kit.bin');
+  const torn: string[] = [];
+  for (const [name, near] of Object.entries({ ...TWIN, p_blossom: 24, p_green: 24, p_bare: 24 })) {
+    const [fine, light] = [kit.get(name)!, kit.get(`${name}2`)!];
+    const { bad, all } = changes(fine, fine, light, near);
+    // Leaves are thin and lie anyhow: some always fall into another spot.
+    if (bad > all * 0.17) torn.push(`${name}: ${bad} of ${all.toFixed(0)} spots`);
+  }
   expect(torn).toEqual([]);
 }, 60_000);

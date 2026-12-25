@@ -51,14 +51,14 @@ def p_ti(s, far=False):
             s.rod((x, -.05, z), tuple(top), .03, 'wood2', 4)
         else:
             s.limb([(x, -.08, z), (x + lean * .3 * math.cos(turn), h * .5, z + lean * .3 * math.sin(turn)), tuple(top)], .036, .026, 'wood2', 7, 4, .16)
-        m = (7 if far else 17) if h > .3 else (5 if far else 11)
+        m = 17 if h > .3 else 11
         for i in range(m):
             u = i / m
             a = i * 2.399963 + turn
             # Old leaves below hang, young ones in the middle stand.
             l = (.40 + .16 * math.sin(PI * min(1, .2 + u))) * rnd.uniform(.88, 1.1)
             surf, edge = ('tidark', 'ti') if u < .3 else ('ti', 'ti2') if u < .8 else ('ti2', 'ti2')
-            sword(cards, top - Vector((0, .10 * (1 - u), 0)), a, l, (.085 if far else .062) * (1.1 - .3 * u), .25 + 1.35 * u, 1.05 - .55 * u, surf, edge, 2 if far else 4)
+            sword(cards, top - Vector((0, .10 * (1 - u), 0)), a, l, .062 * (1.1 - .3 * u), .25 + 1.35 * u, 1.05 - .55 * u, surf, edge, 2 if far else 4)
     s._cards(cards, lambda p: Vector((p.x * .9, .55 + p.y * .25, p.z * .9)))
 
 
@@ -100,7 +100,7 @@ def p_taro(s, far=False):
     """Giant taro: big hearts on long stalks that lean out of one foot, the oldest low and wide, the youngest upright."""
     rnd = random.Random(3)
     cards = []
-    n = 8 if far else 11
+    n = 11
     for i in range(n):
         u = i / (n - 1)
         a = i * 2.399963 + .5
@@ -131,9 +131,8 @@ def hibiscus(s, cards, at, d, r, rnd, far):
     ray = lambda b: u * math.cos(b) + v * math.sin(b)  # noqa: E731
     for k in range(5):
         b = turn + k / 5 * TAU
-        e, f = ray(b), ray(b + .6)
-        p = [at, at + (ray(b - .52) * .72 + d * .42) * r, at + (e * 1.04 + d * (.40 + .1 * (k % 2))) * r, at + (ray(b + .52) * .74 + d * .36) * r]
         if far:
+            p = [at, at + (ray(b - .54) * .76 + d * .42) * r, at + (ray(b - .24) * 1.02 + d * .36) * r, at + (ray(b + .24) * 1.02 + d * .36) * r, at + (ray(b + .56) * .76 + d * .36) * r]
             both(cards, p, 'hibis')
             continue
         inner = [at, at + (ray(b - .42) * .34 + d * .24) * r, at + (ray(b + .42) * .34 + d * .22) * r]
@@ -155,18 +154,20 @@ def hibiscus(s, cards, at, d, r, rnd, far):
 def p_hibis(s, far=False):
     """Hibiscus: thin stems out of one foot, a loose crown of dark leaves, and large flowers that take the colour of each copy."""
     rnd = random.Random(12)
-    for i in range(3 if far else 6):
+    for i in range(6):
         a = i * 2.4 + .3
         r = .1 + .16 * rnd.random()
+        if far and i > 2:
+            continue
         p = [(math.cos(a) * .06, -.08, math.sin(a) * .06), (math.cos(a) * r, .28, math.sin(a) * r), (math.cos(a) * (r + .14), .62, math.sin(a) * (r + .14))]
         s.limb(p, .024, .012, 'wood2', 3 if far else 6, 1 if far else 3)
     for i, (x, y, z, r) in enumerate(BOUGHS):
         if far:
-            s.leafy((x, y, z), r, 'leafdeep', 'leaf', i * 1.7, .84, 34, .46, oval=False)
+            s.leafy((x, y, z), r, 'leafdeep', 'leaf', i * 1.7, .84, int(28 + 102 * r), .42, oval=False, hid=models.inside(BOUGHS, i), core='leafshade')
         else:
             s.leafy((x, y, z), r, 'leafdeep', 'leaf', i * 1.7, .84, int(46 + 170 * r), .33, hid=models.inside(BOUGHS, i), core='leafshade')
     cards = []
-    n = 10 if far else 14
+    n = 14
     heart_of = Vector((0, .55, 0))
     for i in range(n):
         # Evenly round the bush, more of them above than below, each on the outermost leaves.

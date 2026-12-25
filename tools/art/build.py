@@ -1,7 +1,7 @@
 """Builds apps/web/public/kit.bin and the part icons.
 Run: Blender -b --factory-startup --python-exit-code 1 -P tools/art/build.py -- [--icons] [--late] [--only name,name [--patch]] [--sheet out.png]
 What only dresses the town up (d_*) goes into dress.bin, which the page loads after its first picture; --late builds that alone.
-tools/art/kit.sh does the whole of it in four runs side by side: --share 0/3 --to file builds a third of the models, --join file,file packs them."""
+tools/art/kit.sh does the whole of it in six runs side by side: --share 0/3 --to file builds a third of the models, --join file,file packs them."""
 import math
 import os
 import pickle
@@ -86,9 +86,10 @@ todo = {**models.ALL, **fishes.FISHES, **tackle.TACKLE, **catches.CATCHES, **alo
 # What d_ models lean on, and are darkened by.
 HOLD = ('t_stall', 't_cart', 't_house', 't_gate', 't_board', 't_shrine', 't_smithy', 't_igloo', 't_hut', 't_banyan', 't_dock')
 for i, (name, fn) in enumerate(todo.items()):
-    if join or (share and (name.startswith('d_') or i % share[1] != share[0])):
+    if join or (name.startswith('d_') != late and not (late and name in HOLD)) and (share or late):
         continue
-    if late and not name.startswith('d_') and name not in HOLD:
+    # Every share of the late ones needs all that they lean on.
+    if share and i % share[1] != share[0] and not (late and name in HOLD):
         continue
     if only and name.split('.')[0] not in only.split(','):
         continue
@@ -110,17 +111,18 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        't_shrine': .3, 't_smithy': .3, 't_igloo': .4, 't_portal': .3, 't_toro': .35, 't_dango': .4, 't_post': .4, 't_greatlamp': .25, 't_banyan': .3, 't_curb': .35, 't_sapole': .35, 't_hut': .3, 't_crane': .3, 't_boat': .25, 't_sampan': .22, 't_thung': .2, 't_dock': .25, 't_pagoda': .25, 't_banner': .3,
        't_brazier': .16, 't_mat': .25, 't_photowall': .2, 't_potframe': .25, 't_claypot': .3, 't_kiteden': .25, 't_greatlamp.paper': .45, 'fx_flame': .36,
        't_scale': .25, 'f_scale': .3, 'f_gaff': .5,
-       't_zoetrope': .2, 't_shadows': .4, 't_campfire': .22, 't_snowbean': .22, 't_sledge': .22, 't_anvil': .35, 't_minecart': .2, 't_icecrystal': .4, 't_obsidian': .4, 't_rack': .22, 't_net': .3, 't_shells': .2, 't_parasol': .25, 't_sacks': .2, 't_pool': .25, 't_rill': .25,
+       't_zoetrope': .2, 't_campfire': .22, 't_snowbean': .22, 't_sledge': .22, 't_anvil': .35, 't_minecart': .2, 't_icecrystal': .4, 't_obsidian': .4, 't_rack': .22, 't_net': .3, 't_shells': .2, 't_parasol': .25, 't_sacks': .2, 't_pool': .25, 't_rill': .25,
+       # The figures on the lantern (t_shadows) have none: with fewer corners they sink into its paper.
        # What grows and what is dug.
        'n_stone': .25, 'n_ironore': .22, 'n_copperore': .22, 'n_sulfur': .25, 'n_limestone': .3, 'n_sand': .25, 'n_ice': .5, 'n_rice': .25, 'n_beans': .3, 'n_tea': .3, 'n_chili': .25, 'n_wood': .3, 'n_latex': .3, 'n_bamboo': .35, 'n_coconut': .6,
        # The lion is seen from the middle of the ground by everybody.
-       'd_lion_head': .2, **{f'd_lion_{n}': .42 for n in ('mane', 'jaw', 'band', 'tail', 'brush')},
+       'd_wares4': .35, 'd_home2': .4, 'd_lion_head': .2, **{f'd_lion_{n}': .42 for n in ('mane', 'jaw', 'band', 'tail', 'brush')},
        # Trees, rocks and cliffs.
        'p_blossom': .2, 'p_green': .2, 'p_bush': .25, 'p_pine': .2, 'p_palm': .3, 'p_rock': .25, 'p_rockdark': .25, 'p_rocksnow': .25, 'p_cliff': .25, 'p_cliff2': .25, 'p_cliffdark': .3, 'p_cliffsnow': .25, 'p_lily': .25, 'p_mushroom': .25,
        # These cast the shadows of the plants alone.
-       'p_hibis': .25, 'p_taro': .35, 'p_ti': .3, 'p_bush2': .35, 'p_hibis2': .45, 'p_pine2': .5, 'p_palm2': .5, 'p_taro2': .5,
+       'p_hibis': .25, 'p_taro': .35, 'p_ti': .3, 'p_bush2': .35, 'p_hibis2': .45, 'p_pine2': .35, 'p_palm2': .5, 'p_taro2': .5, 'p_ti2': .4,
        # The same trees from across the town.
-       'p_blossom2': .4, 'p_green2': .4, 'p_bare2': .4,
+       'p_blossom2': .27, 'p_green2': .3, 'p_bare2': .4,
        # Lanterns hang by the hundred.
        't_lantern': .24, 't_lantern2': .24, 't_lantern3': .24, 't_lantern4': .24,
        'c_hen': .25, 'c_duck': .25, 'c_pig': .22,
@@ -128,6 +130,8 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        'b_body': .34, 'b_face': .3, 'b_foot': .16, 'b_gui': .16, 'b_eye': .4, **{f'b_{n}.{s}': .22 for n in ('palm', 'rest', 'fist') for s in 'lr'},
        # Woven patterns are painted face by face: with fewer of them they turn into blots.
        'b_sash': .75, 'd_wear_scarf': .6, 'd_wear_shawl': .45, 'h_wool': .55, 'h_cone': .4}
+# A face, a name or stripes are painted on these: drawn anew for eyes far away they lose them. What to try besides.
+PAINTED = dict.fromkeys(('balloon.bag', 'sail.cloth', 'icebox'), (.3, .45, .6))
 # Rocks and cliffs stand in every view by the hundred: from here on (`LOW` in apps/web/src/gfx/land.ts) a third model takes over, which also casts the shadow of the second.
 # So it does for what is still fine in its light model, see `span` in apps/web/src/view/batches.ts.
 THIRD = 900
@@ -145,12 +149,14 @@ def tries(name, base, near, shares):
 LOW = ('p_rock', 'p_rockdark', 'p_rocksnow', 'p_cliff', 'p_cliff2', 'p_cliffdark', 'p_cliffsnow')
 if not only or '--far' in args:
     for name in [n for n in obs if n in FAR or (n in TWICE and n not in fittings.TINY) or n.startswith(('d_', 'h_'))]:
+        if late and not name.startswith('d_'):
+            continue
         fine = obs[name]
         fine.data.calc_loop_triangles()
-        r, plain = kit.reach_of(fine), name in FAR and name.startswith(('t_', 'n_', 'fx_'))
+        r, plain = kit.reach_of(fine), name.startswith('d_') or name in PAINTED or (name in FAR and name.startswith(('t_', 'n_', 'fx_')))
         near = SECOND_AT(r, len(fine.data.loop_triangles))
         if plain:
-            ob, _, n, row = kit.lean(fine, near, tries(name, fine, near, (FAR[name], FAR[name] * 1.5)), True)
+            ob, _, n, row = kit.lean(fine, near, tries(name, fine, near, PAINTED.get(name) or (FAR.get(name, .22), FAR.get(name, .22) * 1.5)), True)
             row = f'{name} {len(fine.data.loop_triangles)} > {row}'
             if n > THIRD:
                 near = THIRD_AT(r, n, near)
@@ -173,7 +179,7 @@ if not only or '--far' in args:
 print('@@ models', len(obs), 'triangles', tris)
 print('@@ heavy', sorted(((len(o.data.loop_triangles), n) for n, o in obs.items()), reverse=True)[:12])
 
-new = {n: kit.table(o) for n, o in obs.items() if n not in goods.GOODS and n not in finds.FINDS} if not only or '--patch' in args else {}
+new = {n: kit.table(o) for n, o in obs.items() if n not in goods.GOODS and n not in finds.FINDS and (n.startswith('d_') or not late)} if not only or '--patch' in args else {}
 for file in join.split(',') if join else ():
     with open(file, 'rb') as f:
         new.update(pickle.load(f))
