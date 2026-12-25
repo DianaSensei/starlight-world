@@ -60,6 +60,8 @@ export class Ripples {
     this.flow = new EffectWrapper({ engine, name: 'ripple', fragmentShader: FLOW, uniformNames: ['at', 'area'], samplerNames: ['was', 'body', 'bed'] });
     this.flow.onApplyObservable.add(() => {
       const { effect } = this.flow;
+      // The pass keeps the blending of whatever was drawn last. A step laid over an older one adds up, and the sea boils.
+      engine.setAlphaMode(Constants.ALPHA_DISABLE);
       effect.setTexture('was', this.pool[this.now]);
       effect.setTexture('body', this.body);
       effect.setTexture('bed', this.bed);

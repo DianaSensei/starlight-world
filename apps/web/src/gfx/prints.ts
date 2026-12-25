@@ -1,3 +1,4 @@
+import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.alpha';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import { EffectRenderer, EffectWrapper } from '@babylonjs/core/Materials/effectRenderer';
@@ -119,13 +120,16 @@ export class Prints {
     engine.bindFramebuffer(this.map.renderTarget!);
     this.pass.setViewport();
     this.pass.applyEffectWrapper(this.flow);
+    // Blending only by way of the engine: it remembers what it last asked for, and what is switched behind its back stays on for whoever draws next.
     if (fill) {
       this.owed -= fill;
       this.filled += fill / 255;
       engine.setAlphaMode(Constants.ALPHA_ONEONE);
-      gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
+      engine.setAlphaEquation(Constants.ALPHA_EQUATION_REVERSE_SUBTRACT);
       e.setFloat4('o', -1, fill / 255, 0, 0);
       this.pass.draw();
+      // A change of mode puts the sum back without a word to this, and the next call would do nothing.
+      engine.setAlphaEquation(Constants.ALPHA_EQUATION_ADD);
       this.kept = this.kept.filter((k) => k.still || this.filled - k.born < 1);
     }
     if (turned.length) {
@@ -133,12 +137,11 @@ export class Prints {
       const s = this.n / CUT;
       for (const [i, j, wx, wz] of turned) {
         gl.scissor(i * s, j * s, s, s);
-        gl.disable(gl.BLEND);
+        engine.setAlphaMode(Constants.ALPHA_DISABLE);
         this.pass.setViewport();
         e.setFloat4('o', -1, 0, 0, 0);
         this.pass.draw();
-        gl.enable(gl.BLEND);
-        this.press(gl, engine, this.kept.filter((k) => {
+        this.press(engine, this.kept.filter((k) => {
           const r = Math.hypot(k.long, k.wide);
           return k.x + r > wx * tile && k.x - r < (wx + 1) * tile && k.z + r > wz * tile && k.z - r < (wz + 1) * tile;
         }), i, j);
@@ -146,9 +149,8 @@ export class Prints {
       gl.disable(gl.SCISSOR_TEST);
     }
     // What was not drawn along with a new square.
-    if (this.fresh.length) this.press(gl, engine, this.fresh.filter((k) => Math.max(Math.abs(k.x - area[0]), Math.abs(k.z - area[1])) < this.span / 2));
+    if (this.fresh.length) this.press(engine, this.fresh.filter((k) => Math.max(Math.abs(k.x - area[0]), Math.abs(k.z - area[1])) < this.span / 2));
     this.fresh = [];
-    gl.blendEquation(gl.FUNC_ADD);
     engine.setAlphaMode(Constants.ALPHA_DISABLE);
     engine.unBindFramebuffer(this.map.renderTarget!);
     this.pass.setViewport();
@@ -156,12 +158,11 @@ export class Prints {
   }
 
   /** Draws stamps, each into its own small window; those over the edge of the map show on its other side as well. */
-  private press(gl: WebGL2RenderingContext, engine: Engine, all: readonly Kept[], i?: number, j?: number): void {
+  private press(engine: Engine, all: readonly Kept[], i?: number, j?: number): void {
     if (!all.length) return;
     const { span, view } = this;
     const e = this.flow.effect;
-    engine.setAlphaMode(Constants.ALPHA_ONEONE);
-    gl.blendEquation(gl.MAX);
+    engine.setAlphaMode(Constants.ALPHA_MAX);
     const wrap = (v: number): number => ((v % span) + span) % span;
     for (const k of all) {
       const left = k.still ? 1 : 1 - (this.filled - k.born);
