@@ -1,6 +1,6 @@
 import { PAINTS } from '@starlight/sim';
 import { TIERS, type Tier } from '../gfx/stage';
-import type { Settings } from '../play/store';
+import { FINGERS, type Settings } from '../play/store';
 import { el, fill } from './dom';
 import { folkCard, type FolkHost } from './folk';
 
@@ -20,6 +20,12 @@ export function settingsRows(h: Pick<MenuHost, 'settings' | 'apply'>): HTMLEleme
     el('label', { htmlFor: `set-${k}` }, label),
     el<'input'>('input', { id: `set-${k}`, type: 'range', min: String(lo), max: String(hi), step: '0.05', value: String(s[k]), oninput: (e: Event) => { s[k] = Number((e.target as HTMLInputElement).value); h.apply(); } }),
   ];
+  const choice = <K extends 'flip' | 'raw' | 'slide'>(label: string, k: K, of: readonly (readonly [Settings[K], string])[]): Node[] => {
+    const row = el('div.tabs');
+    const draw = (): void => fill(row, ...of.map(([v, name]) => el(`button${s[k] === v ? '.on' : ''}`, { onclick: () => { s[k] = v; h.apply(); draw(); } }, name)));
+    draw();
+    return [el('span', label), row];
+  };
   const tiers = el('div.tabs');
   const note = el('span.soft');
   const first = s.tier;
@@ -27,7 +33,10 @@ export function settingsRows(h: Pick<MenuHost, 'settings' | 'apply'>): HTMLEleme
     fill(tiers, ...(Object.keys(TIERS) as Tier[]).map((t) => el(`button${s.tier === t ? '.on' : ''}`, { onclick: () => { s.tier = t; h.apply(); note.textContent = t === first ? '' : 'Tải lại trang để áp dụng.'; draw(); } }, TIERS[t].name)));
   };
   draw();
-  return el('div.set', el('span', 'Hình ảnh'), el('div', tiers, note), ...range('Độ nhạy nhìn', 'mouse', 0.2, 3), ...range('Góc nhìn rộng', 'wide', 0.85, 1.3), ...range('Nhạc', 'music', 0, 1), ...range('Âm thanh', 'sound', 0, 1));
+  const look = [...range('Độ nhạy nhìn', 'mouse', 0.2, 3), ...range('Góc nhìn rộng', 'wide', 0.85, 1.3), ...choice('Nhìn lên, xuống', 'flip', [[false, 'Thuận'], [true, 'Đảo ngược']])];
+  // Fingers on glass have neither a wheel nor a pointer.
+  const hand = FINGERS ? [] : [...choice('Lăn, vuốt hai ngón', 'slide', [['auto', 'Tự nhận'], ['zoom', 'Xa, gần'], ['look', 'Xoay nhìn']]), ...choice('Gia tốc chuột', 'raw', [[false, 'Theo máy'], [true, 'Tắt']])];
+  return el('div.set', el('span', 'Hình ảnh'), el('div', tiers, note), ...look, ...hand, ...range('Nhạc', 'music', 0, 1), ...range('Âm thanh', 'sound', 0, 1));
 }
 
 export function startMenu(h: MenuHost): HTMLElement {
