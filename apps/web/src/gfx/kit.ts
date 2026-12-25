@@ -4,7 +4,7 @@ import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PAINTS, type Quat, type Vec } from '@starlight/sim';
-import type { Sight } from './sight';
+import { LOW, type Sight } from './sight';
 
 /** Where a piece that moves lies while nothing does: place and turn on the thing it belongs to, and how much it is drawn out along its own Y. */
 export interface Rest {
@@ -70,8 +70,8 @@ export class Batch {
   private paint = new Float32Array(16 * 4);
   private fx = new Float32Array(16 * 4);
   private band = new Uint8Array(16);
-  /** Copies whose shadow falls into the first shadow map, and into the first two. They come first in the lists. */
-  private readonly upTo = [0, 0];
+  /** Copies whose shadow falls into the first shadow map, into the first two, into any. They come first in the lists. */
+  private readonly upTo = [0, 0, 0];
   private n = 0;
   private cap = 16;
   private bound = 0;
@@ -103,7 +103,7 @@ export class Batch {
     this.reach = model.reach ?? 1;
     this.bare = bareOf(model.name);
     this.old = OLD.test(model.name);
-    this.plain = BARE[model.name] ?? PAINT_RGB[0];
+    this.plain = BARE[model.name.replaceAll('.far', '')] ?? PAINT_RGB[0];
     const m = (this.mesh = new Mesh(model.name, scene));
     const e = scene.getEngine();
     const all = light ? join(model, light) : model;
@@ -156,7 +156,7 @@ export class Batch {
   /** Brings copies with near shadows to the front, so that each shadow map can stop early. */
   private order(): void {
     let to = 0;
-    for (let b = 0; b < 2; b++) {
+    for (let b = 0; b < this.upTo.length; b++) {
       for (let i = to; i < this.n; i++) if (this.band[i] === b) this.swap(i, to++);
       this.upTo[b] = to;
     }
@@ -171,15 +171,16 @@ export class Batch {
         a[j * w + k] = v;
       }
   }
-  /** Draws only what matters to one shadow map; false when that is nothing. The last map puts all copies back. */
-  shade(map: number, last: boolean): boolean {
-    const n = last ? this.n : this.upTo[map];
+  /** Draws only what matters to one shadow map; false when that is nothing. */
+  shade(map: number): boolean {
+    const n = this.upTo[map];
     if (n) this.mesh.thinInstanceCount = n;
     if (this.parts) this.mesh.subMeshes = this.parts[1];
     return n > 0;
   }
-  /** Back to the model itself, once all shadow maps are drawn. */
+  /** Back to all copies of the model itself, once all shadow maps are drawn. */
   whole(): void {
+    if (this.n) this.mesh.thinInstanceCount = this.n;
     if (this.parts) this.mesh.subMeshes = this.parts[0];
   }
   /** Every copy of scenery, in view or not. */
@@ -215,7 +216,9 @@ export class Batch {
   /** `lit` scales the glow, `heat` tints by load (0..1), `flash` whitens, or below zero lights the edges of what is chosen. */
   add(p: Vec, q: Quat, sx = 1, sy = sx, sz = sx, paint = 0, lit = 1, heat = 0, flash = 0): void {
     if (this.held && !this.sorting) return void this.held.push({ p, q, sx, sy, sz, paint, lit });
-    if (this.sight && !this.sight.sees(p, this.reach * Math.max(sx, sy, sz), this.cast, this.far)) return;
+    // What moves may fly, and has a shadow all the same.
+    const high = this.held ? LOW : Math.max(LOW, p.y);
+    if (this.sight && !this.sight.sees(p, this.reach * Math.max(sx, sy, sz), this.cast, this.far, high)) return;
     if (this.from && this.sight?.near(p, this.from)) return;
     if (this.wary && this.sight) {
       const k = this.sight.near(p, this.shy, this.slim) ? this.sight.room(p, this.shy, this.slim) : 1;
@@ -255,7 +258,7 @@ export class Batch {
     this.fx[k + 2] = this.over.bare ?? this.bare;
     // A number of its own for every copy, from where it stands unless it is told; past 1 for what weather has worn for years.
     this.fx[k + 3] = (this.over.seed ?? Math.abs((p.x * 0.731 + p.z * 0.417) % 1)) * 0.999 + (this.old ? 1 : 0);
-    if (this.cast) this.band[this.n] = this.sight!.band(p, this.reach * Math.max(sx, sy, sz));
+    if (this.cast) this.band[this.n] = this.sight!.band(p, this.reach * Math.max(sx, sy, sz), high);
     this.n++;
   }
   end(): void {

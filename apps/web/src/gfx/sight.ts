@@ -9,18 +9,23 @@ const TURN = 0.06;
 const DOT = 0.0012;
 /** Shadows are drawn up to here. */
 const SHADE = 115;
+/** What is smaller than this for its distance has a shadow of a few pixels, which nobody misses. */
+const SPECK = 0.004;
 /** Nothing that gives way as a pole does is higher, m. */
 const HIGHEST = 5;
+
+/** Scenery stands on the ground, or at most this high above it, m. */
+export const LOW = 3;
 
 /** Asked for thousands of things in every picture, where `Math.hypot` takes several times as long. */
 const far = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 
 /** What the camera can see. Models outside are not sent to the graphics card, unless their shadow falls into the view. */
 export class Sight {
-  /** How deep into the view each shadow map reaches, nearest first; the last one takes everything. */
+  /** How deep into the view each shadow map reaches, nearest first. */
   bands: readonly number[] = [];
   /** What casts shadows, by mesh. */
-  readonly casters = new Map<unknown, { shade(map: number, last: boolean): boolean; whole(): void }>();
+  readonly casters = new Map<unknown, { shade(map: number): boolean; whole(): void }>();
   /** Changes when still things need sorting again. */
   turn = 0;
   private readonly at = new Vector3(0, -1e4, 0);
@@ -72,14 +77,19 @@ export class Sight {
     return Math.abs(x * s.x + y * s.y + z * s.z) < w * this.tx + r * this.kx && Math.abs(x * u.x + y * u.y + z * u.z) < w * this.ty + r * this.ky;
   }
 
-  /** The nearest shadow map that the shadow of a ball falls into. */
-  band(p: Vec, r: number): number {
+  /** How far from a ball its shadow may lie, when there is ground no more than `high` metres below it. */
+  private trail(r: number, high: number): number {
+    return Math.min(high > LOW ? 45 : 28, (r * 2 + high) * this.long);
+  }
+  /** The nearest shadow map that the shadow of a ball falls into: one more than there are for none. */
+  band(p: Vec, r: number, high = LOW): number {
     const { at, sun, bands } = this;
     const x = p.x - at.x;
     const y = p.y - at.y;
     const z = p.z - at.z;
-    const t = Math.min(Math.max(0, -(x * sun.x + y * sun.y + z * sun.z)), Math.min(28, (r * 2 + 3) * this.long));
+    const t = Math.min(Math.max(0, -(x * sun.x + y * sun.y + z * sun.z)), this.trail(r, high));
     const d = far(x + sun.x * t, y + sun.y * t, z + sun.z * t) - r - STEP;
+    if (r < d * SPECK) return bands.length;
     let i = 0;
     while (i < bands.length && d > bands[i] * this.corner) i++;
     return i;
@@ -96,7 +106,7 @@ export class Sight {
   }
 
   /** A ball around the thing, `limit` the distance where it may be left out. */
-  sees(p: Vec, r: number, cast: boolean, limit: number): boolean {
+  sees(p: Vec, r: number, cast: boolean, limit: number, high = LOW): boolean {
     const x = p.x - this.at.x;
     const y = p.y - this.at.y;
     const z = p.z - this.at.z;
@@ -107,7 +117,7 @@ export class Sight {
     if (this.ball(x, y, z, wide)) return true;
     if (!cast || d - r > SHADE) return false;
     // The shadow lies along the light, from the thing down to the ground.
-    const half = Math.min(28, (r * 2 + 3) * this.long) / 2;
+    const half = this.trail(r, high) / 2;
     return this.ball(x + this.sun.x * half, y + this.sun.y * half, z + this.sun.z * half, wide + half);
   }
 }

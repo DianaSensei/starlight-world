@@ -103,21 +103,24 @@ for i, (name, fn) in enumerate(todo.items()):
     tris += len(ob.data.loop_triangles)
     obs[name] = ob
 # Machines and what they carry are drawn a second time for eyes far away; the pieces inside a part are too small for anybody to miss.
-TWICE = {**fishes.FISHES, **{n: f for n, f in tackle.TACKLE.items() if n in ('c_fish_dep', 'c_bob', 'f_grip', 'f_reel', 'f_gaffpole')}, **catches.CATCHES, **aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **rigging.RIGGING, **bells.BELLS, **{n: blocks.BLOCKS[n] for n in ('float', 'pad')}}
+TWICE = {**fishes.FISHES, **{n: f for n, f in tackle.TACKLE.items() if n in ('c_fish_dep', 'c_bob', 'f_grip', 'f_reel', 'f_gaffpole')}, **catches.CATCHES, **aloft.ALOFT, **drives.DRIVES, **power.POWER, **chips.CHIPS, **workshop.WORKSHOP, **cargo.CARGO, **rigging.RIGGING, **bells.BELLS, **{n: f for n, f in blocks.BLOCKS.items() if n in ('float', 'pad') or (n.split('.')[0] in blocks.BARE and n not in blocks.PLAIN)}}
 # What else stands many times in the town, or is very fine, has a light model as well.
 FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4,
        # Places and plain things of the town.
        't_shrine': .3, 't_smithy': .3, 't_igloo': .4, 't_portal': .3, 't_toro': .35, 't_dango': .4, 't_post': .4, 't_greatlamp': .25, 't_banyan': .3, 't_curb': .35, 't_sapole': .35, 't_hut': .3, 't_crane': .3, 't_boat': .25, 't_sampan': .22, 't_thung': .2, 't_dock': .25, 't_pagoda': .25, 't_banner': .3,
+       't_brazier': .16, 't_mat': .25, 't_photowall': .2, 't_potframe': .25, 't_claypot': .3, 't_kiteden': .25, 't_greatlamp.paper': .45, 'fx_flame': .36,
        't_scale': .25, 'f_scale': .3, 'f_gaff': .5,
        't_zoetrope': .2, 't_shadows': .4, 't_campfire': .22, 't_snowbean': .22, 't_sledge': .22, 't_anvil': .35, 't_minecart': .2, 't_icecrystal': .4, 't_obsidian': .4, 't_rack': .22, 't_net': .3, 't_shells': .2, 't_parasol': .25, 't_sacks': .2, 't_pool': .25, 't_rill': .25,
        # What grows and what is dug.
-       'n_stone': .25, 'n_ironore': .22, 'n_copperore': .22, 'n_sulfur': .25, 'n_limestone': .3, 'n_sand': .25, 'n_ice': .5, 'n_rice': .25, 'n_beans': .3, 'n_tea': .3, 'n_chili': .25, 'n_wood': .3, 'n_latex': .3, 'n_bamboo': .35,
+       'n_stone': .25, 'n_ironore': .22, 'n_copperore': .22, 'n_sulfur': .25, 'n_limestone': .3, 'n_sand': .25, 'n_ice': .5, 'n_rice': .25, 'n_beans': .3, 'n_tea': .3, 'n_chili': .25, 'n_wood': .3, 'n_latex': .3, 'n_bamboo': .35, 'n_coconut': .6,
        # The lion is seen from the middle of the ground by everybody.
        'd_lion_head': .2, **{f'd_lion_{n}': .42 for n in ('mane', 'jaw', 'band', 'tail', 'brush')},
        # Trees, rocks and cliffs.
        'p_blossom': .2, 'p_green': .2, 'p_bush': .25, 'p_pine': .2, 'p_palm': .3, 'p_rock': .25, 'p_rockdark': .25, 'p_rocksnow': .25, 'p_cliff': .25, 'p_cliff2': .25, 'p_cliffdark': .3, 'p_cliffsnow': .25, 'p_lily': .25, 'p_mushroom': .25,
        # These cast the shadows of the plants alone.
-       'p_hibis': .25, 'p_taro': .35, 'p_ti': .3, 'p_bush2': .35, 'p_hibis2': .35, 'p_pine2': .4, 'p_palm2': .45,
+       'p_hibis': .25, 'p_taro': .35, 'p_ti': .3, 'p_bush2': .35, 'p_hibis2': .45, 'p_pine2': .5, 'p_palm2': .5, 'p_taro2': .5,
+       # The same trees from across the town.
+       'p_blossom2': .4, 'p_green2': .4, 'p_bare2': .4,
        # Lanterns hang by the hundred.
        't_lantern': .24, 't_lantern2': .24, 't_lantern3': .24, 't_lantern4': .24,
        'c_hen': .25, 'c_duck': .25, 'c_pig': .22,
@@ -126,14 +129,47 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        # Woven patterns are painted face by face: with fewer of them they turn into blots.
        'b_sash': .75, 'd_wear_scarf': .6, 'd_wear_shawl': .45, 'h_wool': .55, 'h_cone': .4}
 # Rocks and cliffs stand in every view by the hundred: from here on (`LOW` in apps/web/src/gfx/land.ts) a third model takes over, which also casts the shadow of the second.
+# So it does for what is still fine in its light model, see `span` in apps/web/src/view/batches.ts.
+THIRD = 900
+# Eyes see the second model from this near on, and the third.
+SECOND_AT = lambda r, n: min(44, max(17, r * 8.5), max(8, 1500 * r / math.sqrt(n)))  # noqa: E731
+THIRD_AT = lambda r, n, near: min(90, max(near * 1.6, 1500 * r / math.sqrt(n)))  # noqa: E731
+
+
+def tries(name, base, near, shares):
+    """Light models of a thing of the town: `base` with a share of its triangles, and the thing drawn anew without what is too small, with all of them or a share."""
+    new = kit.light(obs[name], todo[name], near)
+    return [*(kit.afar(base, k) for k in shares), new, *(kit.afar(new, k) for k in (.75, .6, .45, .35))]
+
+
 LOW = ('p_rock', 'p_rockdark', 'p_rocksnow', 'p_cliff', 'p_cliff2', 'p_cliffdark', 'p_cliffsnow')
 if not only or '--far' in args:
     for name in [n for n in obs if n in FAR or (n in TWICE and n not in fittings.TINY) or n.startswith(('d_', 'h_'))]:
-        ob = obs[name + '.far'] = kit.light(obs[name], TWICE[name]) if name in TWICE else kit.afar(obs[name], FAR.get(name, .22))
+        fine = obs[name]
+        fine.data.calc_loop_triangles()
+        r, plain = kit.reach_of(fine), name in FAR and name.startswith(('t_', 'n_', 'fx_'))
+        near = SECOND_AT(r, len(fine.data.loop_triangles))
+        if plain:
+            ob, _, n, row = kit.lean(fine, near, tries(name, fine, near, (FAR[name], FAR[name] * 1.5)), True)
+            row = f'{name} {len(fine.data.loop_triangles)} > {row}'
+            if n > THIRD:
+                near = THIRD_AT(r, n, near)
+                far, alike, k, last = kit.lean(fine, near, tries(name, ob, near, (.25, .4, .6)))
+                row += f' > {last}'
+                if alike and k < n * .7:
+                    obs[name + '.far.far'] = far
+                    far.name = name + '.far.far'
+                else:
+                    row += ' no'
+                    bpy.data.objects.remove(far)
+            print('@@', row)
+        else:
+            ob = kit.light(fine, TWICE[name]) if name in TWICE else kit.afar(fine, FAR.get(name, .22))
+            if name in LOW:
+                obs[name + '.far.far'] = kit.afar(ob, .25)
+        obs[name + '.far'] = ob
         ob.data.calc_loop_triangles()
         tris += len(ob.data.loop_triangles)
-        if name in LOW:
-            obs[name + '.far.far'] = kit.afar(ob, .25)
 print('@@ models', len(obs), 'triangles', tris)
 print('@@ heavy', sorted(((len(o.data.loop_triangles), n) for n, o in obs.items()), reverse=True)[:12])
 

@@ -62,7 +62,7 @@ export class PotsView {
     this.time = time;
     if (Math.hypot(eye.x - FAIR.x, eye.z - FAIR.z) > 130) return;
     const s = m.pots;
-    b.get('t_potframe').add(at(POTS_A, POTS_B, 0), qYaw(ALONG));
+    b.lay('t_potframe', at(POTS_A, POTS_B, 0), qYaw(ALONG));
     // Cloth and stick wait by their posts; whoever plays has them.
     STANDS.forEach((p, i) => {
       b.get('t_potstand').add(p, qYaw(ALONG));
@@ -103,7 +103,7 @@ export class PotsView {
     const l = Math.hypot(d.x, d.y, d.z);
     const q = qMul(aim(v3(d.x / l, d.y / l, d.z / l)), qYaw(i * 2.3 + 0.35 * Math.sin(time * 0.31 + i * 2.1)));
     if (!whole) return b.get('t_potneck').add(top, q);
-    b.get('t_claypot').add(top, q);
+    b.lay('t_claypot', top, q);
     if (hoist > 0.99) this.hint(b, fx, pot.k, i, top, q, m, dt);
   }
 
