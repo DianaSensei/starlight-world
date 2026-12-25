@@ -70,7 +70,8 @@ body*=1.+vec3(.21,.24,.18)*calm-.22*paw;body+=body*texture2D(lampMap,uv).rgb*ins
 float lost=1.-1./(1.+foot*foot*30.);float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.)*mix(1.,.72,lost);vec3 r=reflect(-v,n);r.y=abs(r.y)+.02*lost;
 vec3 c=mix(body,airSky(r),fr);
 float g=max(dot(normalize(r),sunDir),0.);float close=smoothstep(.13,.05,foot);float disc=pow(g,mix(900.,150.,lost))*mix(6.,4.,lost);
-if(close>0.&&g>.7){vec2 f=fine(vW.xz*7.)*.13*gust;vec3 rs=reflect(-v,normalize(vec3(-sl.x-f.x,1.,-sl.y-f.y)));disc=mix(disc,smoothstep(.9978,.9995,dot(rs,sunDir))*9.,close);}
+if(close>0.&&g>.7){vec2 f=fine(vW.xz*7.)*.13*gust;vec3 rs=reflect(-v,normalize(vec3(-sl.x-f.x,1.,-sl.y-f.y)));// The moon is soft: slivers with a bright heart, no white scraps.
+float hit=dot(rs,sunDir);float moon=smoothstep(.986,.9998,hit);disc=mix(disc,mix(smoothstep(.9978,.9995,hit)*9.,moon*moon*moon*1.5,p.y),close);}
 if(close<1.&&g>.75&&airMood.x<.7)disc=mix(disc*.07+min(2.4,glitter(vW.xz,foot,v,sl,sunDir,.5+.5*gust)*7.),disc,close);
 float dull=smoothstep(.1,.7,airMood.x);c+=sunCol*(disc*(1.-dull)+pow(g,48.)*mix(.15,.06,close)*(1.-.7*dull))*mix(1.,.55,p.y);
 // Lanterns in the water: the mirrored line of sight is followed to the height at which lamps hang, and the picture of all lamps read there.

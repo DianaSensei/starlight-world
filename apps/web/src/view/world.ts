@@ -12,6 +12,7 @@ import { Cloth } from '../gfx/cloth';
 import { Shafts } from '../gfx/shafts';
 import { Veils } from '../gfx/veil';
 import type { Landing } from '../play/carry';
+import type { Step } from '../play/steps';
 import type { Below } from '../play/pilot';
 import { band } from './band';
 import { Batches } from './batches';
@@ -156,7 +157,9 @@ export class WorldView {
   private readonly wreck = new WreckView();
   private readonly star = new StarView();
   private readonly wall = new WallView();
-  private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number; turn: number }>();
+  private readonly walk = new Map<number, { phase: number; last: Vec; speed: number; vy: number; kite: number; ball: number; turn: number; air: boolean }>();
+  /** Feet of players that came down in this picture: 1 right, -1 left, 0 both after a leap. */
+  private readonly steps: { id: number; side: number }[] = [];
   private readonly spots: LampSpot[] = [];
   private readonly cover: Cover;
   private readonly prints?: PrintView;
@@ -316,7 +319,7 @@ export class WorldView {
     this.pops.step(dt, dyn, fx, me ?? null);
     fx.step(dt, dyn, stage.smoke);
     dyn.end();
-    this.prints?.draw(dyn, m, seasons.weather, stage.camera, dt, time, this.walk);
+    this.prints?.draw(dyn, m, seasons.weather, stage.camera, dt, time, this.walk, this.steps);
     this.ghost.end();
     this.haze.end();
     this.clear.end();
@@ -425,10 +428,22 @@ export class WorldView {
     this.fx.add({ model: 'fx_bubble', p, v: v3((Math.random() - 0.5) * wild, up, (Math.random() - 0.5) * wild), size: 0.022 + Math.random() ** 2 * 0.06, grow: 0.012, paint: 9, life: Math.min(3.2, Math.max(0.1, -p.y / (up + 0.5))), g: -1.1, drag: 0.7 });
   }
 
+  /** A foot comes down where its swing ends, a quarter turn into its phase; after a leap both do. */
+  private tread(m: Mirror, p: PlayerView, w: { phase: number; speed: number; air: boolean }, was: number): void {
+    const stands = p.grounded && !p.seated && !p.rides && !p.flies && !p.roll && !p.swim;
+    const down = stands && w.air ? [0] : stands && w.speed > 0.4 ? [1, -1].filter((s) => Math.floor((w.phase + (s - 2) * (Math.PI / 2)) / (2 * Math.PI)) !== Math.floor((was + (s - 2) * (Math.PI / 2)) / (2 * Math.PI))) : [];
+    w.air = !p.grounded && !p.swim;
+    for (const side of down) {
+      this.steps.push({ id: p.id, side });
+      this.onStep({ at: p.track.p, speed: side ? w.speed : 7, own: p.id === m.you });
+    }
+  }
+
   private drawPlayers(m: Mirror, dt: number, time: number, marks: Marks): void {
+    this.steps.length = 0;
     for (const p of m.players.values()) {
       let w = this.walk.get(p.id);
-      if (!w) this.walk.set(p.id, (w = { phase: 0, last: { ...p.track.p }, speed: 0, vy: 0, kite: 0, ball: 0, turn: 0 }));
+      if (!w) this.walk.set(p.id, (w = { phase: 0, last: { ...p.track.p }, speed: 0, vy: 0, kite: 0, ball: 0, turn: 0, air: false }));
       const d = sub(p.track.p, w.last);
       // Whoever only stands on something that moves does not walk.
       const sp = dt > 0 && (p.strides || !p.grounded || p.roll) ? Math.min(26, Math.hypot(d.x, d.z) / dt) : 0;
@@ -440,7 +455,9 @@ export class WorldView {
       w.ball = p.roll ? w.ball + (w.speed * dt) / 0.4 : 0;
       if (!p.seated && !p.rides && !p.flies) this.wake?.box(p.track.p, QID, 0.22, 0.5, 0.22, p.swim ? Math.min(0.5, w.speed * 0.13) : 0);
       if (p.glide || p.roll) trail(this.fx, p.track.p, v3(dt > 0 ? d.x / dt : 0, w.vy, dt > 0 ? d.z / dt : 0), p.roll, p.grounded, p.color, dt);
+      const was = w.phase;
       w.phase += Math.min(w.speed, 9) * dt * 2.9 + (w.speed > 0.4 ? dt * 3 : 0);
+      this.tread(m, p, w, was);
       if (p.id === m.you && marks.hideMe && p.lamp && marks.yaw !== undefined) this.march.own(p, this.stage.camera.position, marks.yaw);
       if (p.id === m.you ? marks.hideMe : inFace(p.track.p, this.stage.camera.position)) continue;
       const still = w.speed < 0.3 && !p.seated && !p.rides && !p.flies && !p.roll;
@@ -731,6 +748,7 @@ export class WorldView {
     }
   }
   onBang: (p: Vec) => void = () => {};
+  onStep: (s: Step) => void = () => {};
   itemPoint(i: ItemView): Vec {
     return addScaled(i.track.p, v3(0, 1, 0), 0.45);
   }

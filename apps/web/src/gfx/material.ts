@@ -152,7 +152,7 @@ normalW=normalize(abs(det)*normalW-sign(det)*(dh.x*r1+dh.y*r2)*.6);}`,
 vec3 kc=vK*mix(vec3(1.),vP.rgb,vS.w);
 // Paper is brightest where the flame is right behind it.
 float face=clamp(dot(viewDirectionW,normalW),0.,1.);finalEmissive+=kc*vS.z*vP.w*kitEnv.x*(vS.x>.8?mix(.55,1.25,face*face)*(1.-.45*kPap):1.);
-float rim=pow(1.-face,3.);finalEmissive+=surfaceAlbedo*airMid.rgb*rim*.55*clamp(normalW.y*.5+.6,0.,1.);
+float rim=pow(1.-face,3.);finalEmissive+=surfaceAlbedo*airMid.rgb*rim*(.55-.42*xS)*clamp(normalW.y*.5+.6,0.,1.);
 // Sun comes through leaves and petals: the side turned away glows, most of all when we look towards the sun.
 if((abs(vS.x-.82)<.006||abs(vS.x-.785)<.004)&&vS.z<.05){float nl=dot(normalW,airDir.xyz);float into=max(0.,-dot(viewDirectionW,airDir.xyz));
 finalEmissive+=(1.-xS)*(1.-.7*airMood.x)*surfaceAlbedo*airSun.rgb*mix(vec3(1.25,1.12,.55),vec3(1.1,.95,.95),step(.3,vS.w))*(.3+.7*into*into)*smoothstep(-1.1,.3,nl)*(1.-.75*max(nl,0.))*(1.-airSun.w)*.95;}

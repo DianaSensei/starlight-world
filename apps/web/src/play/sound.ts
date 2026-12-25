@@ -14,6 +14,7 @@ import { TugSound } from './heaving';
 import { ClaySound } from './clay';
 import { FluteSound, type Singer } from './flute';
 import { shout, type Shout } from './shout';
+import { groundAt, StepSound, type Step } from './steps';
 import { TurtleSound } from './turtle';
 import { DeepSound, WaterSound, type Wash } from './water';
 
@@ -40,6 +41,7 @@ export class Sound {
   private reel?: ReelSound;
   private bronze?: Bronze;
   private flute?: FluteSound;
+  private readonly steps = new StepSound(this);
   private readonly turtle = new TurtleSound(this);
   private readonly fair = new FairSound(this);
   private readonly march = new MarchSound(this);
@@ -548,6 +550,10 @@ export class Sound {
     this.tone(f, 1.1, 0.06 * v, 'sine');
     this.tone(f * 2.76, 0.4, 0.016 * v, 'sine');
     this.hiss(3000, 0.12, 0.05 * v, 'bandpass', 5200);
+  }
+  /** A foot comes down somewhere near. */
+  step(s: Step, land: Terrain, w: { cover: number; wet: number }): void {
+    if (this.ctx?.state === 'running' && this.ear.y > 0) this.steps.step(s, groundAt(land, s.at, w.cover), w.wet, this.ear, this.right);
   }
   bang(at: Vec): void {
     if (this.ctx?.state !== 'running') return;

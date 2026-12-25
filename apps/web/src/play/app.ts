@@ -115,7 +115,7 @@ export class App {
     const saved = loadBar();
     if (Array.isArray(saved) && saved.length === 9) this.bar = saved.map((k) => (typeof k === 'string' && Object.hasOwn(PARTS, k) ? (k as PartKind) : null));
     this.sound.volume(this.settings.music, this.settings.sound);
-    view.onBang = (p) => this.sound.bang(p);
+    [view.onBang, view.onStep] = [(p) => this.sound.bang(p), (s) => this.sound.step(s, terrain, view.seasons.weather)];
     view.seasons.onRumble = (far) => this.sound.thunder(far);
     view.pops.onCoin = (_, no) => {
       this.sound.earn(no);
