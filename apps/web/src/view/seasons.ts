@@ -90,7 +90,7 @@ export class Seasons {
     TREES.forEach((x, i) => {
       const s = state[i];
       const model = s === 'fall' ? 'p_green' : s;
-      for (const n of [model, `${model}2`]) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.paint);
+      for (const n of [model, `${model}2`, `${model}2.far`]) b.get(n).add(v3(x.x, x.y, x.z), qYaw(x.yaw), 1, 1, 1, x.paint);
       if (s !== 'fall' && s !== 'p_blossom') return;
       for (let k = 0; k < LITTER; k++) {
         const id = i * 97 + k;

@@ -17,6 +17,8 @@ BLOCKS = {}
 H = .25
 AXES = [Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))]
 # Bare timber, cane, iron, brick: the colour of cells nobody has painted, as in apps/web/src/gfx/kit.ts. Here for the icons.
+# These are as simple as they can be, or have a model of their own for afar.
+PLAIN = {'bamboo.knot', 'bamboo.tie', 'glass.pane', 'glass.box', *(f'{k}.cove{n}' for k in ('wood', 'brick', 'foundation') for n in (1, 2, 3)), *(f'glass.{k}{n}' for k in ('bar', 'sill') for n in (1, 2, 3))}
 BARE = {'wood': 'b9814f', 'wedge': 'b9814f', 'iron': '9aa5b4', 'bamboo': 'd9bd62', 'brick': 'c9654b', 'foundation': 'ffffff', 'glass': 'ffffff'}
 
 
@@ -60,6 +62,13 @@ def wobble(line, rnd, k):
     return [(x + rnd.uniform(-k, k), y + rnd.uniform(-k, k)) for x, y in line]
 
 
+def flat(s, line, top, drop, slope, surf):
+    """A board, a brick or a plate. From afar nobody sees its rim."""
+    if not s.speck:
+        return s.slab(line, top, drop, slope, surf)
+    return s.faces([[(x, y, top) for x, y in s.plain(line, True)]], surf)
+
+
 # ------------------------------------------------------------------- wood
 WIDE = 1 / 6
 DEEP = .013
@@ -72,7 +81,7 @@ def board(s, n, seed=0, surf='plank', under='plankgap', nail='nail'):
     cut = [rnd.uniform(.002, .008) for _ in range(4)]
     low = [(-l + cut[0], -w), *[(-l + 2 * l * i / (2 * n), -w + rnd.uniform(-.0014, .0022)) for i in range(1, 2 * n)], (l - cut[1], -w), (l, -w + cut[1])]
     high = [(l, w - cut[2]), (l - cut[2], w), *[(l - 2 * l * i / (2 * n), w - rnd.uniform(-.0014, .0022)) for i in range(1, 2 * n)], (-l + cut[3], w), (-l, w - cut[3]), (-l, -w + cut[0])]
-    s.slab(low + high, -DEEP, .008, .0042, surf)
+    flat(s, low + high, -DEEP, .008, .0042, surf)
     s.faces([[(-n * H, -WIDE / 2, -.026), (n * H, -WIDE / 2, -.026), (n * H, WIDE / 2, -.026), (-n * H, WIDE / 2, -.026)]], under)
     for i in range(n + 1):
         for x in ([-l + .024] if i == 0 else [l - .024] if i == n else [-n * H + i * .5]):
@@ -93,7 +102,8 @@ def beam(s, n, seed=0, surf='plank2', peg='plank'):
         x = -n * H + i * H
         k = .0016 if 0 < i < 2 * n else 0
         rows.append([(x, y + rnd.uniform(-k, k), z + rnd.uniform(-k, k)) for y, z in line])
-    s.faces([[a[j], b[j], b[j + 1], a[j + 1]] for a, b in zip(rows, rows[1:]) for j in range(len(line) - 1)] + [rows[0], rows[-1][::-1]], surf)
+    rows = list(zip(*s.plain(list(zip(*s.plain(rows))))))
+    s.faces([[a[j], b[j], b[j + 1], a[j + 1]] for a, b in zip(rows, rows[1:]) for j in range(len(rows[0]) - 1)] + [rows[0], rows[-1][::-1]], surf)
     for i in range(n):
         x = -n * H + (i + .5) * .5 + rnd.uniform(-.03, .03)
         for j, d in enumerate((.013, -.013)):
@@ -112,7 +122,7 @@ def bracket(s, r=.118, t=.0032, arm=.045, bolts=((.03, .03), (.092, .022), (.022
         a, b, c = AXES[(i + 1) % 3], AXES[(i + 2) % 3], AXES[i]
         m = Shape.turn(s, (0, 0, 0), a, b, c).frame
         s.frame = f @ m if f else m
-        s.slab([(t, t), (-r, t), (-r, -arm), (-arm, -r), (t, -r)], t, .0044, .003, surf)
+        flat(s, [(t, t), (-r, t), (-r, -arm), (-arm, -r), (t, -r)], t, .0044, .003, surf)
         for x, y in bolts:
             s.stud((-x, -y, t), size, .0055, head, 6, .3)
     s.frame = f
@@ -167,7 +177,7 @@ def tread(s, n, seed, high):
     rnd = random.Random(seed * 7 + n)
     l, w, z = n * H - .0016, STEP / 2 - .003, (.004 if high else -.006)
     line = [(-l + .003, -w), *[(-l + 2 * l * i / (2 * n), -w + rnd.uniform(-.0012, .0018)) for i in range(1, 2 * n)], (l - .003, -w), (l, -w + .004), (l, w - .004), (l - .003, w), *[(l - 2 * l * i / (2 * n), w - rnd.uniform(-.0012, .0018)) for i in range(1, 2 * n)], (-l + .003, w), (-l, w - .004), (-l, -w + .004)]
-    s.slab(line, z, .012 if high else .008, .005, 'plank2' if high else 'plank')
+    flat(s, line, z, .012 if high else .008, .005, 'plank2' if high else 'plank')
     s.faces([[(-n * H, -STEP / 2, -.022), (n * H, -STEP / 2, -.022), (n * H, STEP / 2, -.022), (-n * H, STEP / 2, -.022)]], 'plankgap')
     for i in range(n + 1):
         x = -l + .024 if i == 0 else l - .024 if i == n else -n * H + i * .5
@@ -187,12 +197,12 @@ def cheek(s, k):
     for i in range(3):
         a, b = -.215 + i * .14 + .003, -.215 + (i + 1) * .14 - .003
         s.tone = (.94, 1.06, 1)[i]
-        s.slab(f([(a, -H + .02), (b, -H + .02), (b, b + .02), (a, a + .02)]), -DEEP, .008, .004, 'plank')
+        flat(s, f([(a, -H + .02), (b, -H + .02), (b, b + .02), (a, a + .02)]), -DEEP, .008, .004, 'plank')
         s.stud((k * (a + b) / 2, -.13, -DEEP), .0085, .0036, 'nail', 6, .4)
     s.tone = 1
     t = .06
     for line in ([(-H + t * 1.2, -H), (H, -H), (H, -H + t), (-H + t * 2.2, -H + t)], [(H - t, -H + t), (H, -H + t), (H, H), (H - t, H - t)], [(-H, -H), (-H + t * 1.4, -H), (H, H - t * 1.4), (H, H)]):
-        s.slab(f(line), 0 if line[0][0] > -H else .001, .014, .005, 'plank2')
+        flat(s, f(line), 0 if line[0][0] > -H else .001, .014, .005, 'plank2')
     for x, y in ((H - .03, -H + .03), (H - .028, .1), (-.02, -.055)):
         s.stud((k * x, y, .001), .0105, .005, 'nail', 6, .3)
 
@@ -265,7 +275,7 @@ def iron__brace(s, surf='bar', head='bar2'):
     z = -.0125
     for k in (-1, 1):
         a, r = k * .246, k * .108
-        s.slab([(a, a), (a - r, a), (a - r, a - r * .28), (a - r * .28, a - r), (a, a - r)], z, .006, .002, head)
+        flat(s, [(a, a), (a - r, a), (a - r, a - r * .28), (a - r * .28, a - r), (a, a - r)], z, .006, .002, head)
         for x, y in ((.045, .09), (.09, .045), (.052, .052)):
             s.stud((a - k * x, a - k * y, z), .0085, .005, surf, 6, .2)
     f = s.frame
@@ -316,15 +326,24 @@ def pole(s, n, seed=0, out=.035, seg=7):
         rows += [(at - .009, CANE * .97), (at, CANE * 1.14), (at + .011, CANE)]
         at += rnd.uniform(.17, .25)
     rows.append((l, CANE * .96))
+    if s.speck:
+        # Rings are no more than painted on, and the holes are too small to be seen.
+        seg = s.sides(seg, CANE)
+        thick = CANE * s.wide(seg)
+        rows = [(x, thick) for x, r in rows if r != CANE * 1.14]
     ring = lambda x, r: [(x, math.cos(j / seg * TAU) * r, math.sin(j / seg * TAU) * r) for j in range(seg)]  # noqa: E731
     parts = {'pole': [], 'pole2': []}
     for (x0, r0), (x1, r1) in zip(rows, rows[1:]):
         a, b = ring(x0, r0), ring(x1, r1)
-        parts['pole2' if r1 > r0 and x1 - x0 < .01 else 'pole'] += [[a[j], b[j], b[(j + 1) % seg], a[(j + 1) % seg]][::-1] for j in range(seg)]
+        parts['pole2' if (abs(x1 - x0 - .02) < 1e-4 if s.speck else r1 > r0 and x1 - x0 < .01) else 'pole'] += [[a[j], b[j], b[(j + 1) % seg], a[(j + 1) % seg]][::-1] for j in range(seg)]
     for surf, polys in parts.items():
-        s.faces(polys, surf)
+        if polys:
+            s.faces(polys, surf)
     for x, k in ((-l, -1), (l, 1)):
         a, b = ring(x, CANE * .96), ring(x - k * .004, CANE * .62)
+        if s.speck:
+            s.faces([ring(x, rows[0][1])[::k]], 'pole2')
+            continue
         s.faces([[a[j], a[(j + 1) % seg], b[(j + 1) % seg], b[j]][::k] for j in range(seg)], 'pole2')
         s.faces([b[::k]], 'hole')
     return s
@@ -376,7 +395,7 @@ def bricks(s, odd, seed):
             a, b = x0 + (0 if half and x0 == -H else .005), x1 - (0 if half and x1 == H else .005)
             s.tone = rnd.choice((1, .92, 1.08, .84, 1.02, .95, 1.12 if seed % 2 else .74))
             z = -.0015 - rnd.uniform(0, .003)
-            s.slab([(a, y0), (b, y0), (b, y1), (a, y1)], z, .009, .0035 if a > -H and b < H else .0025, 'clinker')
+            flat(s, [(a, y0), (b, y0), (b, y1), (a, y1)], z, .009, .0035 if a > -H and b < H else .0025, 'clinker')
     s.tone = 1
 
 
@@ -390,7 +409,7 @@ def paved(s, seed):
         for x0, x1 in ([(-H, -.125), (-.125, .125), (.125, H)] if half else [(-H, 0), (0, H)]):
             a, b = x0 + (0 if half and x0 == -H else .005), x1 - (0 if half and x1 == H else .005)
             s.tone = rnd.choice((1, .92, 1.06, .86, 1.02, .96))
-            s.slab([(a, y0), (b, y0), (b, y1), (a, y1)], -.0015 - rnd.uniform(0, .002), .009, .0035, 'clinker')
+            flat(s, [(a, y0), (b, y0), (b, y1), (a, y1)], -.0015 - rnd.uniform(0, .002), .009, .0035, 'clinker')
     s.tone = 1
 
 
@@ -424,6 +443,9 @@ def hewn(s, x0, y0, x1, y1, rnd, top=0, surf='stone', deep=.016, nx=3, ny=2, rou
             next_ = not rim and (i in (1, len(xs) - 2) or j in (1, len(ys) - 2))
             row.append((x + (0 if rim else rnd.uniform(-.004, .004)), y + (0 if rim else rnd.uniform(-.004, .004)), top - deep if rim else top - rnd.uniform(0, rough * (.5 if next_ else 1)) - (0 if not next_ else .002)))
         pts.append(row)
+    # From afar it is flat.
+    if s.speck:
+        return s.faces([[(x, y, top - rough) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]], surf)
     s.faces([[pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]] for j in range(len(ys) - 1) for i in range(len(xs) - 1)], surf)
 
 
@@ -476,6 +498,7 @@ def foundation__leg(s):
         line = [(r, -r + c), (r, r - c), (r - c, r), (-r + c, r), (-r, r - c), (-r, -r + c), (-r + c, -r), (r - c, -r)]
         a, b = -.5 + y * .25 + .006, -.5 + (y + 1) * .25 - .006
         rows = [[(x * k, h, z * k) for x, z in line] for h, k in ((a - .006, .955), (a, .965), (a + .012, 1), ((a + b) / 2, 1.012 + rnd.uniform(0, .012)), (b - .012, 1), (b, .965), (b + .006, .955))]
+        rows = s.plain(rows)
         s.faces([[p[j], q[j], q[(j + 1) % 8], p[(j + 1) % 8]] for p, q in zip(rows, rows[1:]) for j in range(8)], 'stone2' if y else 'stone')
     s.tone = 1
 
@@ -485,8 +508,9 @@ def sash(s, n):
     """The frame along a free edge of a glass wall: painted wood with a fillet that holds the pane."""
     t, c = .042, .006
     line = [(-t - .01, -.03), (-t - .01, -.016), (-t, -.016), (-t, -c * .5), (-t + c * .5, 0), (-c, 0), (0, -c), (0, -t + c * .5), (-c * .5, -t), (-.016, -t), (-.016, -t - .01), (-.03, -t - .01)]
+    line = s.plain(line)
     a, b = [[(x, y, z) for y, z in line] for x in (-n * H, n * H)]
-    s.faces([[a[j], b[j], b[j + 1], a[j + 1]] for j in range(11)] + [a, b[::-1]], 'white')
+    s.faces([[a[j], b[j], b[j + 1], a[j + 1]] for j in range(len(line) - 1)] + [a, b[::-1]], 'white')
 
 
 def muntin(s, n, deep=.003):
@@ -507,7 +531,7 @@ def glass__corner(s):
     for i in range(3):
         m = Shape.turn(s, (0, 0, 0), AXES[(i + 1) % 3], AXES[(i + 2) % 3], AXES[i]).frame
         s.frame = f @ m if f else m
-        s.slab([(.002, .002), (-.046, .002), (-.046, -.046), (.002, -.046)], .002, .004, .003, 'white')
+        flat(s, [(.002, .002), (-.046, .002), (-.046, -.046), (.002, -.046)], .002, .004, .003, 'white')
         s.stud((-.022, -.022, .002), .008, .003, 'brass', 7)
     s.frame = f
 

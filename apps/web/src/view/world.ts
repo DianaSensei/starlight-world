@@ -301,14 +301,14 @@ export class WorldView {
       // A kite is not set down with care.
       if (g.model.startsWith('c_kite')) continue;
       const worn = g.heat && g.heat > 0.5 ? g.heat : 0;
-      this.ghost.get(g.model).add(v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? worn : 1, !g.ok ? 0 : g.model.startsWith('c_') ? -0.7 : shine);
+      this.ghost.lay(g.model, v3(g.p.x + slip.x, g.p.y + slip.y + (g.model === 'foundation' ? PROUD : 0), g.p.z + slip.z), g.q, 1.015, 1.015, 1.015, g.paint, 0.6, g.ok ? worn : 1, !g.ok ? 0 : g.model.startsWith('c_') ? -0.7 : shine);
     }
     for (const g of marks.ghosts) {
       // A sail is chosen by its cloth, a rudder by its blade.
       const shell = SHELL[g.model];
       const all = fittings(this.kit, g.model, g.q, partDef('bell').cfg!.start);
       for (const f of shell ? [{ model: shell, p: v3(), q: QID, size: 1, long: 1 }] : all)
-        this.ghost.get(f.model).add(add(add(g.p, slip), rotate(g.q, f.p)), qMul(g.q, f.q), f.size, f.size * f.long, f.size, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? shine : 0);
+        this.ghost.lay(f.model, add(add(g.p, slip), rotate(g.q, f.p)), qMul(g.q, f.q), f.size, f.size * f.long, f.size, g.paint, 0.6, g.ok ? 0 : 1, g.ok ? shine : 0);
     }
     if (marks.frame) drawFrame(dyn, marks.frame, slip, time);
     if (marks.spot) drawSpot(dyn, marks.spot, time);

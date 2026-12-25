@@ -96,7 +96,9 @@ test('from afar a part looks as large as from close by, and none of its sides is
     expect(light.idx.length, n).toBeLessThan(fine.idx.length * 0.9);
     const [a, b] = [sides(fine), sides(light)];
     // Wings are sheets in pleats: what of them faces forwards or back is only the pleats, which the light model leaves out.
-    a.forEach((x, i) => n.endsWith('.wings') && i % 3 === 2 || expect(b[i] / x, `${n}, side ${i}`).toBeGreaterThan(0.35));
+    // Boards, bricks and plates are sheets from afar, and nobody sees their rims.
+    const rim = n.includes('.') && grows(n.split('.')[0] as PartKind) ? 0.2 * Math.max(...a) : 0;
+    a.forEach((x, i) => (n.endsWith('.wings') && i % 3 === 2) || x < rim || expect(b[i] / x, `${n}, side ${i}`).toBeGreaterThan(0.35));
     far(fine).forEach((x, i) => expect(Math.abs(x - far(light)[i]), `${n}, end ${i}`).toBeLessThan(0.03));
   }
 });

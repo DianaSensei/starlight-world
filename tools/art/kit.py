@@ -943,16 +943,79 @@ def _shades(me, fine):
     return tot, cnt
 
 
-def light(ob, draw):
+def reach_of(ob):
+    return max(v.co.length for v in ob.data.vertices)
+
+
+def light(ob, draw, near=None):
     """The same model for eyes far away, drawn once more by its own function `draw` without anything too small to be seen from there.
-    Machines and goods are made of thin layers, which `afar` tears."""
+    Machines and goods are made of thin layers, which `afar` tears. `near`: how far away the nearest of those eyes is, m."""
     ob.data.calc_loop_triangles()
-    reach = max(v.co.length for v in ob.data.vertices)
+    reach = reach_of(ob)
     # Where the light model takes over, as `span` in apps/web/src/view/batches.ts has it; seen from there a dot is this large on a screen 1080 dots high.
-    near = min(44, max(17, reach * 8.5), max(8, 1500 * reach / math.sqrt(len(ob.data.loop_triangles))))
+    near = near or min(44, max(17, reach * 8.5), max(8, 1500 * reach / math.sqrt(len(ob.data.loop_triangles))))
     s = Shape(ob.name + '.far', near * .0009)
     draw(s)
     return s.build(False, ob)
+
+
+def _seen(ob, away, half, n):
+    """What an eye `away` in that direction sees of a model: `n` by `n` spots with how much of each it covers, and its colour there."""
+    me = ob.data
+    me.calc_loop_triangles()
+    col = me.color_attributes['Col'].data
+    tris = [tuple(t.vertices) for t in me.loop_triangles]
+    dyes = [[sum(col[i].color[k] for i in t.loops) / 3 for k in range(3)] for t in me.loop_triangles]
+    tree = BVHTree.FromPolygons([v.co for v in me.vertices], tris)
+    side = away.cross(Vector((0, 0, 1))).normalized()
+    up = side.cross(away)
+    fine = 3
+    step = 2 * half[0] / (n * fine)
+    out = []
+    for j in range(n):
+        for i in range(n):
+            c, r, g, b = 0, 0, 0, 0
+            for k in range(fine * fine):
+                p = half[1] + away * half[0] * 3 + side * ((i * fine + k % fine + .5) * step - half[0]) + up * ((j * fine + k // fine + .5) * step - half[0])
+                hit = tree.ray_cast(p, -away)
+                if hit[0] is not None:
+                    d = dyes[hit[2]]
+                    c, r, g, b = c + 1, r + d[0], g + d[1], b + d[2]
+            out.append((c / 9, *((x / c) ** (1 / 2.2) if c else 0 for x in (r, g, b))))
+    return out
+
+
+def unlike(ob, near, others):
+    """How much worse than `ob` each of the `others` looks from `near` metres on: the share of its picture that is missing, new or of another colour. And how many dots `ob` covers from there."""
+    vs = [v.co for v in ob.data.vertices]
+    low, high = (Vector([f(v[i] for v in vs) for i in range(3)]) for f in (min, max))
+    half = ((high - low).length / 2, (low + high) / 2)
+    # A spot is three dots wide on a screen 1080 dots high.
+    n = min(36, max(8, round(2 * half[0] / (near * .0027))))
+    all_, bad = 0, [0] * len(others)
+    for turn in (.3, 1.3, 2.7):
+        away = Vector((math.sin(turn) * .97, -math.cos(turn) * .97, .24)).normalized()
+        own = _seen(ob, away, half, n)
+        all_ += sum(a[0] for a in own)
+        for i, o in enumerate(others):
+            bad[i] += sum(abs(a[0] - b[0]) + min(a[0], b[0]) * sum(abs(x - y) for x, y in zip(a[1:], b[1:])) / 3 for a, b in zip(own, _seen(o, away, half, n)))
+    return [b / max(1e-6, all_) for b in bad], all_ / 3 * (2 * half[0] / (near * .0009) / n) ** 2
+
+
+def lean(ob, near, tries, first=False):
+    """Of the light models `tries` the leanest that nobody tells from `ob` from `near` metres on: no more than some hundred dots of it are
+    different. `first`: the first of them is good enough in any case. When none is, the one most like it. Then whether it is, and its triangles."""
+    tris = lambda o: (o.data.calc_loop_triangles(), len(o.data.loop_triangles))[1]  # noqa: E731
+    off, dots = unlike(ob, near, tries)
+    worst = max(min(.25, max(.04, 120 / dots)), off[0] if first else 0)
+    rows = sorted(zip(off, map(tris, tries), range(len(tries))))
+    good = [r for r in rows if r[0] <= worst]
+    off, n, i = min(good, key=lambda r: r[1]) if good else rows[0]
+    for o in tries:
+        if o is not tries[i]:
+            bpy.data.objects.remove(o)
+    tries[i].name = ob.name + '.far'
+    return tries[i], bool(good), n, f'{n} at {near:.0f} m, {off:.2f} of {dots:.0f}'
 
 
 def material():

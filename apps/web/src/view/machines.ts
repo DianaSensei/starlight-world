@@ -27,7 +27,8 @@ interface Spot {
 }
 interface Worn extends Spot {
   tint: Piece['tint'];
-  batch: Batch;
+  /** The model and its light twins. */
+  batches: readonly Batch[];
 }
 interface Geo {
   rev: number;
@@ -161,7 +162,7 @@ export class MachineView {
           for (const x of g.skin?.get(part.id) ?? []) {
             if (moved || anew) carry(body, x);
             b.over.tint = x.tint;
-            x.batch.add(x.at, x.turn);
+            for (const l of x.batches) l.add(x.at, x.turn);
           }
           b.over.tint = undefined;
           if (part.kind === 'foundation') this.pier(b, at, q);
@@ -192,7 +193,7 @@ export class MachineView {
     for (const [id, list] of dress(c.parts, g.pop)) {
       // The ground is level with floors: they show a little higher.
       const lift = g.parts.get(id)?.kind === 'foundation' ? PROUD : 0;
-      all.set(id, list.map((x) => ({ ...spot(v3(x.p.x, x.p.y + lift, x.p.z), x.q), tint: x.tint, batch: (x.model === 'glass.pane' ? clear : b).get(x.model) })));
+      all.set(id, list.map((x) => ({ ...spot(v3(x.p.x, x.p.y + lift, x.p.z), x.q), tint: x.tint, batches: (x.model === 'glass.pane' ? clear : b).levels(x.model) })));
     }
     return all;
   }
@@ -282,7 +283,7 @@ export class MachineView {
   /** The leg of a floor that stands over the ground or in the water, stone upon stone. */
   private pier(b: Batches, at: Vec, q: Quat, heat = 0, flash = 0): void {
     const deep = at.y - CELL / 2 - this.terrain.at(at.x, at.z);
-    if (deep > 0.05) for (let y = 0; y < deep + 0.2; y += 0.5) b.get('foundation.leg').add(v3(at.x, at.y - CELL / 2 - y, at.z), q, 1, 1, 1, 0, 1, heat, flash);
+    if (deep > 0.05) for (let y = 0; y < deep + 0.2; y += 0.5) b.lay('foundation.leg', v3(at.x, at.y - CELL / 2 - y, at.z), q, 1, 1, 1, 0, 1, heat, flash);
     if (at.y > 0.25 && at.y - CELL / 2 - deep < 0) this.wake?.box(v3(at.x, 0, at.z), q, 0.2, 0.3, 0.2);
   }
   private smear(p: Part, at: Vec, q: Quat, b: Batches, heat: number, flash: number): void {
