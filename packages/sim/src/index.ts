@@ -11,6 +11,7 @@ export * from './row';
 export * from './workshop';
 export * from './forecast';
 export * from './terrain';
+export { Ashore } from './ashore';
 export * from './weather';
 export * from './elements';
 export * from './cargo';

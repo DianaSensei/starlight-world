@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, WORDS, ZONES, clamp, coldness, fireness, hourAt, isCritter, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { Ashore, CANAL, partDef, PARTS, PEOPLE, RESIDENTS, WORDS, ZONES, clamp, coldness, fireness, hourAt, isCritter, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -96,7 +96,7 @@ export class App {
     this.lens.onShot = (of) => this.cmd({ c: 'photo', of });
     this.lens.onTrouble = (text) => this.hud.note({ kind: 'bad', text });
     this.keys = new Keys(canvas);
-    this.coach = new Coach(this.keys);
+    this.coach = new Coach(this.keys, new Ashore(terrain));
     this.keys.blocked = () => this.panel !== null || this.mode === 'menu' || document.activeElement === this.hud.chatInput;
     this.keys.onKey = (c, e) => this.key(c, e);
     this.keys.onLeft = () => this.leftClick();

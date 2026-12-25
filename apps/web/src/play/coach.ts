@@ -1,5 +1,5 @@
-import type { Mirror } from '@starlight/net';
-import { CANAL, HARBOURS, isMachine, kitOf, MATS, partDef, sells, v3, type MatId, type PartKind, type Vec } from '@starlight/sim';
+import type { Mirror, PlayerView } from '@starlight/net';
+import { CANAL, HARBOURS, isMachine, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type PartKind, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { BUILD_REACH } from './hands';
@@ -13,6 +13,10 @@ const PATH = 40;
 const QUAY = 15;
 /** So high over a block its sign leaves it free to aim at, m. */
 const HIGH = 1.1;
+/** Whoever swims for so long is shown the way out, s, but nobody who has found it so often, or is this far out and has a boat to go back to, m. */
+const SWIMS = 1.4;
+const OFTEN = 4;
+const OUT = 60;
 /** What stands at the canal: a foot on this bank and on the other one, the front of the deck that starts here, and whether it has come across. */
 interface Crossing {
   near?: Vec;
@@ -56,12 +60,44 @@ export class Coach {
   roped = false;
   private canal: Crossing = { over: false };
   private lookAt = 0;
+  /** Since when it swims and last stood on its feet, how often it has come out by the sign, and where that points. */
+  private wet = 0;
+  private stood = 0;
+  private landed = 0;
+  private shore?: ReturnType<Ashore['from']>;
+  private shoreAt = 0;
   /** When each hint that goes away by itself was first said. */
   private readonly since = new Map<string, number>();
 
-  constructor(private readonly keys: { readonly touch: boolean }) {}
+  constructor(private readonly keys: { readonly touch: boolean }, private readonly way: Ashore) {}
 
   say(m: Mirror, bar: readonly (PartKind | null)[], time: number): Line | null {
+    const line = this.words(m, bar, time);
+    const me = m.players.get(m.you);
+    return (me && this.ashore(me, time)) ?? line;
+  }
+  /** Most coasts are walls that nobody climbs, and from the water one does not see where the beaches are. */
+  private ashore(me: PlayerView, time: number): Line | null {
+    const { p } = me.track;
+    if (me.swim) {
+      this.wet ||= time;
+      this.stood = time;
+    } else if (this.wet && !me.dive && time - this.stood > 1) {
+      if (this.shore) this.landed++;
+      this.wet = 0;
+      this.shore = undefined;
+    }
+    if (!me.swim || time - this.wet < SWIMS || this.landed >= OFTEN) return null;
+    if (time > this.shoreAt) {
+      this.shoreAt = time + 0.3;
+      this.shore = this.way.from(p);
+    }
+    if (!this.shore || this.shore.far > OUT) return null;
+    const { at, far } = this.shore;
+    this.signs = [{ cls: 'goal', text: `Lên bờ ${far.toFixed(0)} m`, p: v3(at.x, at.y + 1.5, at.z), edge: true }];
+    return ['Bơi theo nhãn Lên bờ: chỗ đó thoai thoải, đi bộ lên được. Vách cao thì không leo nổi.'];
+  }
+  private words(m: Mirror, bar: readonly (PartKind | null)[], time: number): Line | null {
     const t = m.town;
     this.signs = [];
     this.later = '';
