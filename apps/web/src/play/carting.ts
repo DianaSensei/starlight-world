@@ -1,7 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { CANAL, CELL, DEPOTS, dot, forecast, isMachine, isWheel, partDef, qConj, rotate, sub, v3, type Forecast, type Part, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
-import { crossing, dragOf, HIGH, signAt, span, take, Widening, type Aid, type Asked, type Way } from './bridge';
+import { crossing, dragOf, footAt, HIGH, signAt, span, take, Widening, type Aid, type Asked, type Way } from './bridge';
 import type { Tool } from './hands';
 import { belly, pierSpot, Slowly } from './pull';
 
@@ -76,7 +76,7 @@ export class Carting {
     if (way.missing) {
       const wood = m.town?.bag.wood ?? 0;
       const cut = wood < Math.min(6, way.missing) ? ' Hết gỗ thì chặt cây, hoặc cầm khối gỗ rồi mua thêm.' : '';
-      if (!lead) return { sign: signAt('Đặt móng ở đây', CANAL.x0 - 0.3, 3.5, way.z), line: ['Xe không leo được bậc. Đặt móng ở mép kênh cho ngang mặt bờ, rồi kéo sàn từ móng ra.'] };
+      if (!lead) return { sign: signAt('Đặt móng ở đây', CANAL.x0 - 0.3, 3.5, way.z), foot: footAt(CANAL.x0 - 0.3, way.z), line: ['Xe không leo được bậc. Đặt móng ở mép kênh cho ngang mặt bờ, rồi kéo sàn từ móng ra.'] };
       if (hold.pulls) return { lead, sign: signAt('Kéo tới đây', lead.to.x, lead.to.y + HIGH, lead.to.z), line: [`Kéo chéo tới nhãn vàng ở góc bên kia rồi thả.${cut}`] };
       return { lead, sign: signAt('Nới cầu từ đây', lead.from.x, lead.from.y + HIGH, lead.from.z), line: [`Xe thồ rộng 3,5 m, cầu mới rộng ${metres(way.rows)}. `, ...take(asked, 'wood'), `Ngắm nhãn vàng, ${dragOf(asked.touch)} chéo sang góc bên kia.${cut}`] };
     }

@@ -76,7 +76,17 @@ test('a bridge gets its pier before anything is carried over it, and one that br
   const feet: [PartKind, number, number][] = [['foundation', 0, 0], ['foundation', 13, 0]];
   const deck = Array.from({ length: 12 }, (_, i): [PartKind, number, number] => ['wood', i + 1, 0]);
   expect(sees()).toMatchObject({ sign: 'Đặt móng ở đây', later: 'bridge' });
+  expect(c.foot).toMatchObject({ x: expect.closeTo(-33.3), z: 40 });
+  // From too far back a click would put the stone wherever the arm ends.
+  me.track.p = v3(-36, 3.7, 40);
+  expect(sees(made(1, 1, [feet[0]]))).toMatchObject({ sign: 'Đứng sát mép kênh' });
+  expect(c.foot).toBeNull();
+  me.track.p = v3(-33.8, 3.7, 40);
+  expect(sees(made(1, 1, [feet[0]]))).toMatchObject({ sign: 'Móng bờ bên kia' });
+  expect(c.foot).toMatchObject({ x: expect.closeTo(-26.7), z: 39.75 });
+  me.track.p = v3(-35, 3.7, 40);
   expect(sees(made(1, 1, [feet[0]]), made(2, 1, [['foundation', 13, 0]]))).toMatchObject({ sign: 'Kéo gỗ từ đây', later: 'bridge' });
+  expect(c.foot).toBeNull();
   const weak = sees(made(1, 2, [...feet, ...deck]));
   expect(weak).toMatchObject({ sign: 'Chống móng ở đây', later: 'bridge' });
   expect(weak.line).toMatch(/Bấm 1 cầm móng đá/);

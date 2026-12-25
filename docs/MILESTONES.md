@@ -39,6 +39,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 12 | Điều chỉnh | Góp ý khi chơi: điều khiển và camera không làm say, khung nhìn không tự nhấp nhô, tự xoay nhanh hay rung | Nhảy tại chỗ khung nhìn nhích dưới 5 cm; tốc độ hiện trên hình khi đi đều lệch dưới 1 %; khung nhìn tự xoay không quá 1,5 rad/s | Xong (#522) |
 | 13 | Điều chỉnh | Góp ý khi chơi: hình mượt hơn ở mức Cao | Giữa chợ, máy M1 Pro, cỡ hình 1,4: một khung hình tốn card dưới 12,5 ms theo `meter.mjs` (trước đó 14,8 ms), hình trông như cũ; màn 120 Hz có lựa chọn vẽ tới 120 hình mỗi giây: mức Vừa giữ trên 110 khi chạy giữa chợ, máy không kịp thì trong 15 giây tự về 60 đều | Xong (#530) |
 | 14 | Sửa lỗi | Lời nói dài tràn ra ngoài bảng trò chuyện; bản 0.1.1 đã vá | Mọi lời nói trong game nằm gọn trong bảng, từ điện thoại nhỏ tới màn hình rộng | Xong (#525) |
+| 15 | Sửa lỗi | Móng bờ bên kia của cây cầu rơi về cạnh viên đầu khi ngắm hơi cao | Đứng ở mép kênh, ngắm lệch từ 4° dưới tới 2° trên nhãn vàng thì móng vẫn vào đúng bờ bên kia | Đang làm |
 
 **Tiêu chí đạt**
 
