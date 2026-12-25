@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import path from 'node:path';
 import { build as bundle } from 'esbuild';
 import { build, preview } from 'vite';
+import { keep } from './keep.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 process.chdir(root);
@@ -38,9 +39,10 @@ await Promise.all([
   build({ configFile, logLevel: 'error', build: { outDir, emptyOutDir: true } }),
   bundle({ entryPoints: ['apps/server/src/main.ts'], bundle: true, platform: 'node', format: 'esm', external: ['ws', '@dimforge/rapier3d-compat'], tsconfig: 'tsconfig.json', outfile: server, logLevel: 'error' }),
 ]);
-Object.assign(env, { HOST: '0.0.0.0', PORT: String(port), ALLOWED_ORIGINS: 'near', DATA_DIR: env.DATA_DIR || 'data/rooms-play' });
+Object.assign(env, { HOST: '0.0.0.0', PORT: String(port), ALLOWED_ORIGINS: 'near', DATA_DIR: env.DATA_DIR || 'data/rooms-play', AWAKE: env.AWAKE || '1' });
 // Anybody on the network can take a town apart; this brings it back as it was.
 if (existsSync(env.DATA_DIR)) cpSync(env.DATA_DIR, `${env.DATA_DIR}-before-${new Date().toLocaleString('sv-SE').replace(' ', '-').replaceAll(':', '')}`, { recursive: true });
-await import(server);
+const game = keep([process.execPath, server]);
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => void game.stop().then(() => process.exit(0)));
 const web = await preview({ configFile, build: { outDir }, preview: { host: '0.0.0.0', port: page, strictPort: true } });
 web.printUrls();
