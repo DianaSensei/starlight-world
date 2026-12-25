@@ -1,5 +1,5 @@
 import type { ConView } from '@starlight/net';
-import { bridgeDeck, cartOver, CELL, cellKey, clamp, DIRS, frameOf, isJoint, isPlank, isWheel, PROP, qConj, rotate, ROW_MAX, ROW_SPAN, some, spare, seekSpot, sub, WALKER, type Cell, type Command, type Frame, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, bridgeDeck, cartOver, CELL, cellKey, clamp, DIRS, frameOf, isJoint, isPlank, isWheel, lying, PROP, qConj, rotate, ROW_MAX, ROW_SPAN, seekSpot, some, spare, sub, v3, WALKER, type Cell, type Command, type Frame, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
 
 export type PlaceCmd = Extract<Command, { c: 'place' }>;
 /** The button went down on one cell; until it is let go, the reticle spans a row, a floor or a wall from there. */
@@ -84,6 +84,12 @@ function frameWith(c: ConView, others: Iterable<ConView>, cells: readonly Cell[]
   return out;
 }
 
+/** Which of these parts, in the cells of `c`, the ground carries. */
+function grounded(terrain: Terrain, c: ConView, parts: readonly Part[]): Set<number> {
+  const b = c.bodies.get(parts[0]?.g);
+  return b ? lying(parts, (p) => add(b.p, rotate(b.q, v3(p.x * CELL, p.y * CELL, p.z * CELL))), (x, y, z) => terrain.ground(x, y, z)) : new Set();
+}
+
 export interface Strength {
   /** What the weakest spot can take on top of its own weight, kg; 0 when it cannot even hold itself. */
   kg: number;
@@ -93,7 +99,7 @@ export interface Strength {
   over?: number;
 }
 /** What the joints will carry if these parts are added to a building with foundations. */
-export function strengthOf(c: ConView, others: Iterable<ConView>, on: number | undefined, kind: PartKind, cells: readonly Cell[]): Strength | null {
+export function strengthOf(terrain: Terrain, c: ConView, others: Iterable<ConView>, on: number | undefined, kind: PartKind, cells: readonly Cell[]): Strength | null {
   if (!c.anchored || !cells.length || isWheel(kind) || isJoint(kind)) return null;
   const base = c.parts.find((p) => p.kind === 'foundation');
   if (!base || c.byId.get(on ?? -1)?.g !== base.g) return null;
@@ -102,7 +108,7 @@ export function strengthOf(c: ConView, others: Iterable<ConView>, on: number | u
   // A new pier is judged by what it does for the deck.
   const deck = kind === 'foundation' ? parts.filter((p) => p.kind !== 'foundation' && !c.cells.get(p.x, p.y + 1, p.z)) : mine;
   if (!deck.length) return null;
-  const f = frameOf(parts);
+  const f = frameOf(parts, grounded(terrain, c, parts));
   const { kg, ratio } = spare(f, some(deck, looksFor(parts)));
   return { kg, each: mine.map((p) => clamp(ratio(p.id, WALKER), 0, 1)), over: rolls(f, mine) };
 }
@@ -135,23 +141,23 @@ export function belly(terrain: Terrain, c: ConView, on: Part): { part: Part; air
 }
 
 /** Where the bridge that `on` belongs to needs its next pier, in the cells of `c`. `cart`: it is meant for one, too. `fits`: whether a pier can stand under a part. */
-export function* pierSpot(c: ConView, others: Iterable<ConView>, on: Part, cart: boolean, fits: (p: Part) => boolean): Generator<void, Cell | null> {
+export function* pierSpot(terrain: Terrain, c: ConView, others: Iterable<ConView>, on: Part, cart: boolean, fits: (p: Part) => boolean): Generator<void, Cell | null> {
   if (!c.anchored || c.parts.find((p) => p.kind === 'foundation')?.g !== on.g) return null;
   const parts = frameWith(c, others, []);
   const deck = bridgeDeck(parts, on.y);
-  return deck && (yield* seekSpot(parts, deck, { looks: looksFor(parts), cart, fits }));
+  return deck && (yield* seekSpot(parts, deck, { looks: looksFor(parts), cart, fits, stands: grounded(terrain, c, parts) }));
 }
 
 /**
  * Which part of a way across wants a pier under it, or a bean with a crate goes down with it. Null when it holds.
  * `hangs`: whether a part is over the gap; the deck is where most of those lie, the upper one of two.
  */
-export function* sagOf(c: ConView, hangs: (p: Part) => boolean): Generator<void, Part | null> {
+export function* sagOf(terrain: Terrain, c: ConView, hangs: (p: Part) => boolean): Generator<void, Part | null> {
   const parts = frameWith(c, [], []);
   const level = new Map<number, number>();
   for (const p of parts) if (p.kind !== 'foundation' && hangs(p)) level.set(p.y, (level.get(p.y) ?? 0) + 1);
   const [top] = [...level].sort(([a, n], [b, k]) => k - n || b - a);
-  return top ? yield* seekSpot(parts, parts.filter((p) => p.y === top[0] && p.kind !== 'foundation'), { looks: looksFor(parts), cart: false, fits: hangs }) : null;
+  return top ? yield* seekSpot(parts, parts.filter((p) => p.y === top[0] && p.kind !== 'foundation'), { looks: looksFor(parts), cart: false, fits: hangs, stands: grounded(terrain, c, parts) }) : null;
 }
 
 /** An answer that takes longer to find than one picture may: it is looked for a little at a time. */
