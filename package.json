@@ -1,7 +1,7 @@
 {
   "name": "starlight-world",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Phố Đậu: a 3D world of lantern islands where players build anything from working parts (Babylon.js client, Rapier physics, WebSocket server).",
   "workspaces": [
