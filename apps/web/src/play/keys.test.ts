@@ -131,6 +131,31 @@ it('goes near and far with - and =: a step a press, and on and on while they are
   expect(keys.wheel).toBe(-1);
 });
 
+it('turns the view as quickly as was set for each of them, and leaves the others alone', () => {
+  keys.lock();
+  mouse(2);
+  taken();
+  const wheel = (deltaX: number): void => void win.dispatchEvent(Object.assign(new Event('wheel', { cancelable: true }), { deltaX, deltaY: 0, deltaMode: 0, ctrlKey: false, wheelDeltaX: -3 * deltaX, wheelDeltaY: 0 }));
+  const all = (): number[] => {
+    mouse(10, 4);
+    const by = [...taken()];
+    // Each time as a new swipe.
+    keys.scroll.pad = true;
+    wheel(-10);
+    by.push(taken()[0]);
+    key('keydown', 'ArrowRight');
+    keys.hold(1 / 60);
+    key('keyup', 'ArrowRight');
+    by.push(taken()[0]);
+    keys.hold(1 / 60);
+    return by;
+  };
+  const usual = all();
+  for (const x of usual) expect(x).toBeGreaterThan(0);
+  Object.assign(keys.speed, { mouse: 2, pad: 0.5, turn: 3 });
+  all().forEach((x, i) => expect(x).toBeCloseTo(usual[i] * [2, 2, 0.5, 3][i]));
+});
+
 describe('the arrows', () => {
   const look = { yaw: 0, pitch: 0 };
   it('turn the view on foot: a tap a little, held down quickly', () => {

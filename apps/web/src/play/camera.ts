@@ -50,6 +50,9 @@ const LINGERS = 0.6;
 /** The lens glides after the wheel, in and out alike, and after what a machine asks for, 1/s. */
 const GLIDES = 15;
 const EASES = 6;
+/** As soft as it gets, the view comes so much later than the hand, and the zoom than the wheel, s. */
+const DRIFTS = 0.14;
+const FLOATS = 0.2;
 /** Something holds the lens so much nearer than it is wanted before the wheel counts from where it is, m. */
 const HELD = 0.15;
 /** The ground may lift the lens so far off the line of sight, m, before it has to come nearer: the head of the bean stays in the picture. */
@@ -71,6 +74,9 @@ export class Eye {
   zoom = USUAL;
   /** How much more than usual the player wants to see to all sides. */
   wide = 1;
+  /** How much further than usual a step of the wheel goes, and how softly the view follows, 0..1. */
+  pace = 1;
+  soft = 0;
   readonly pos: Vec = v3(0, 5, 0);
   dir: Vec = v3(0, 0, 1);
   /** Distance along the ray to the bean, so tools skip what is behind it. */
@@ -88,6 +94,8 @@ export class Eye {
   self = false;
   /** Something else worth seeing, such as the hook of a crane for its driver: the view moves over to have both in it. */
   heed: Vec | null = null;
+  /** What the hand has turned and the view has not yet, rad. */
+  private readonly owed = { yaw: 0, pitch: 0 };
   private readonly lean: Vec = v3();
   private dip = 0;
   private dipV = 0;
@@ -120,10 +128,20 @@ export class Eye {
 
   constructor(private readonly cam: FreeCamera) {}
 
-  look(dx: number, dy: number, speed: number): void {
-    const k = (0.0023 * speed) / Math.max(1, this.tele);
-    this.yaw -= dx * k;
-    this.pitch = clamp(this.pitch - dy * k, -1.45, 1.4);
+  /** The hand has gone so far, px of a mouse. */
+  look(dx: number, dy: number): void {
+    const k = 0.0023 / Math.max(1, this.tele);
+    this.owed.yaw -= dx * k;
+    this.owed.pitch -= dy * k;
+    if (!this.soft) this.follow(1);
+  }
+  /** Turns the view by this part of what it owes the hand. */
+  private follow(part: number): void {
+    const { owed } = this;
+    this.yaw += owed.yaw * part;
+    this.pitch = clamp(this.pitch + owed.pitch * part, -1.45, 1.4);
+    owed.yaw *= 1 - part;
+    owed.pitch *= 1 - part;
   }
   /** `d`: steps of the wheel, out above 0; parts of one are fine. A step is small near the bean and large far away. */
   wheel(d: number): void {
@@ -138,12 +156,12 @@ export class Eye {
       if (this.from <= 0 && this.push >= PUSH) this.zoom = NEAREST;
     } else if (d < 0) {
       const on = this.zoom <= NEAREST && (this.from <= NEAREST ? this.push <= -PUSH : this.push <= -INSIST && this.close > LINGERS);
-      this.zoom = on || (held && this.from <= NEAREST && this.push <= -PUSH) ? 0 : Math.max(NEAREST, seen * STEP ** d);
+      this.zoom = on || (held && this.from <= NEAREST && this.push <= -PUSH) ? 0 : Math.max(NEAREST, seen * STEP ** (d * this.pace));
       // What it took to get here does not count for the way on.
       if (this.zoom === NEAREST && this.close === 0) [this.push, this.close] = [0, 1e-3];
     }
     // Nor does it run up steps there that nobody sees, to leap out when the wall ends.
-    else this.zoom = Math.min(held ? Math.max(USUAL, this.zoom) : FURTHEST, this.zoom * STEP ** d);
+    else this.zoom = Math.min(held ? Math.max(USUAL, this.zoom) : FURTHEST, this.zoom * STEP ** (d * this.pace));
   }
 
   /** Knees give a little when the feet hit the ground. */
@@ -175,6 +193,7 @@ export class Eye {
       const hit = pick(m, terrain, nodes, a, norm(sub(b, a)), { max: dist(a, b) - 0.3, things: true });
       return !hit || hit.t === 'person';
     };
+    this.follow(this.soft ? 1 - Math.exp(-dt / (this.soft * DRIFTS)) : 1);
     this.rests += dt;
     this.close = this.zoom > 0 && this.zoom <= NEAREST ? this.close + dt : 0;
     this.turns += ((this.yaw - this.yaw0) / Math.max(dt, 0.004) - this.turns) * Math.min(1, dt * 20);
@@ -195,7 +214,7 @@ export class Eye {
     this.dir = v3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = v3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const eyes = this.blind || this.zoom <= 0;
-    this.far += ((eyes ? 0 : this.zoom) - this.far) * (1 - Math.exp(-dt * GLIDES));
+    this.far += ((eyes ? 0 : this.zoom) - this.far) * (1 - Math.exp(-dt / (1 / GLIDES + this.soft * FLOATS)));
     this.more += ((eyes ? 0 : extra) - this.more) * (1 - Math.exp(-dt * (eyes ? GLIDES : EASES)));
     const goal = this.far + this.more < 0.03 ? 0 : this.far + this.more;
     const grown = Math.max(0, goal - this.goal);

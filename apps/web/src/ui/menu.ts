@@ -1,42 +1,13 @@
 import { PAINTS } from '@starlight/sim';
-import { TIERS, type Tier } from '../gfx/stage';
-import { FINGERS, type Settings } from '../play/store';
 import { el, fill } from './dom';
 import { folkCard, type FolkHost } from './folk';
+import { settingsRows, type SettingsHost } from './settings';
 
-export interface MenuHost {
-  settings: Settings;
-  /** Saves settings and applies what can change at once. */
-  apply(): void;
+export interface MenuHost extends SettingsHost {
   hasSave: boolean;
   play(): void;
   fresh(): void;
   online: ((room: string) => void) | null;
-}
-
-export function settingsRows(h: Pick<MenuHost, 'settings' | 'apply'>): HTMLElement {
-  const s = h.settings;
-  const range = (label: string, k: 'mouse' | 'wide' | 'music' | 'sound', lo: number, hi: number): Node[] => [
-    el('label', { htmlFor: `set-${k}` }, label),
-    el<'input'>('input', { id: `set-${k}`, type: 'range', min: String(lo), max: String(hi), step: '0.05', value: String(s[k]), oninput: (e: Event) => { s[k] = Number((e.target as HTMLInputElement).value); h.apply(); } }),
-  ];
-  const choice = <K extends 'flip' | 'raw' | 'slide'>(label: string, k: K, of: readonly (readonly [Settings[K], string])[]): Node[] => {
-    const row = el('div.tabs');
-    const draw = (): void => fill(row, ...of.map(([v, name]) => el(`button${s[k] === v ? '.on' : ''}`, { onclick: () => { s[k] = v; h.apply(); draw(); } }, name)));
-    draw();
-    return [el('span', label), row];
-  };
-  const tiers = el('div.tabs');
-  const note = el('span.soft');
-  const first = s.tier;
-  const draw = (): void => {
-    fill(tiers, ...(Object.keys(TIERS) as Tier[]).map((t) => el(`button${s.tier === t ? '.on' : ''}`, { onclick: () => { s.tier = t; h.apply(); note.textContent = t === first ? '' : 'Tải lại trang để áp dụng.'; draw(); } }, TIERS[t].name)));
-  };
-  draw();
-  const look = [...range('Độ nhạy nhìn', 'mouse', 0.2, 3), ...range('Góc nhìn rộng', 'wide', 0.85, 1.3), ...choice('Nhìn lên, xuống', 'flip', [[false, 'Thuận'], [true, 'Đảo ngược']])];
-  // Fingers on glass have neither a wheel nor a pointer.
-  const hand = FINGERS ? [] : [...choice('Lăn, vuốt hai ngón', 'slide', [['auto', 'Tự nhận'], ['zoom', 'Xa, gần'], ['look', 'Xoay nhìn']]), ...choice('Gia tốc chuột', 'raw', [[false, 'Theo máy'], [true, 'Tắt']])];
-  return el('div.set', el('span', 'Hình ảnh'), el('div', tiers, note), ...look, ...hand, ...range('Nhạc', 'music', 0, 1), ...range('Âm thanh', 'sound', 0, 1));
 }
 
 export function startMenu(h: MenuHost): HTMLElement {
@@ -45,7 +16,9 @@ export function startMenu(h: MenuHost): HTMLElement {
   const colors = el('div.paints');
   const drawColors = (): void => fill(colors, ...PAINTS.slice(1, 10).map((c, i) => el(`button${s.color === i + 1 ? '.on' : ''}`, { style: { background: c }, 'aria-label': `Màu ${i + 1}`, onclick: () => { s.color = i + 1; h.apply(); drawColors(); } })));
   drawColors();
-  const set = el('div', { hidden: true }, settingsRows(h));
+  // The settings take the place of everything else here, or the two of them would not fit on the screen.
+  const tune = (on: boolean): void => void menu.classList.toggle('tuning', on);
+  const set = el('div.tune', el('div.rowb', el('h2', 'Cài đặt'), el('button.go', { onclick: () => tune(false) }, 'Xong')), settingsRows(h));
   let sure = false;
   const again = el<'button'>('button', { onclick: () => {
     if (!sure && h.hasSave) {
@@ -56,17 +29,18 @@ export function startMenu(h: MenuHost): HTMLElement {
     h.fresh();
   } }, 'Phố mới');
   const room = el<'input'>('input', { maxLength: 12, placeholder: 'Mã phòng', style: { minWidth: '0' } });
-  return el('div.menu',
+  const menu = el('div.menu',
     el('h1', 'Phố Đậu'),
     el('p.lead', 'Bão thổi tắt hết đèn trên quần đảo. Hãy xây bất cứ thứ gì đi được, bay được, nổi được, rồi thắp sáng lại từng con phố.'),
     el('label', 'Tên đậu', name), colors,
     el('button.go.big', { onclick: h.play }, h.hasSave ? 'Chơi tiếp' : 'Vào phố'),
-    el('div.rowb', h.hasSave && again, el('button', { onclick: () => { set.hidden = !set.hidden; } }, 'Cài đặt')),
+    el('div.rowb', h.hasSave && again, el('button', { onclick: () => tune(true) }, 'Cài đặt')),
     h.online && el('div.rowb', room, el('button', { onclick: () => h.online!(room.value.trim().toUpperCase() || 'PHO') }, 'Chơi chung')),
     set);
+  return menu;
 }
 
-export interface PauseHost extends Pick<MenuHost, 'settings' | 'apply'> {
+export interface PauseHost extends SettingsHost {
   sandbox: boolean;
   /** Buttons that call seasons and weather; sandbox only. */
   sky: HTMLElement | null;

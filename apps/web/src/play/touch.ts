@@ -10,6 +10,8 @@ const PICTURES: Record<string, string> = { KeyO: 'j_snap', KeyI: 'c_bob' };
 const TAP = 90;
 /** How far the thumb moves for a full step, px. */
 const THROW = 52;
+/** A thumb has less room than a mouse. */
+const SWEEP = 2.3;
 
 /** Thumbs instead of keys: a stick on the left, looking on the right, and a button for every hint on screen. */
 export class Touch {
@@ -53,8 +55,9 @@ export class Touch {
   }
   private move(e: PointerEvent): void {
     if (this.eye?.id === e.pointerId) {
-      this.keys.dx += (e.clientX - this.eye.x) * 2.3;
-      this.keys.dy += (e.clientY - this.eye.y) * 2.3;
+      const k = SWEEP * this.keys.speed.pad;
+      this.keys.dx += (e.clientX - this.eye.x) * k;
+      this.keys.dy += (e.clientY - this.eye.y) * k;
       this.eye.x = e.clientX;
       this.eye.y = e.clientY;
     } else if (this.stick?.id === e.pointerId) {
