@@ -6,6 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { BUILDINGS, byRack, coldness, CRAGS, DEPOTS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, offPond, onCove, PADS, qYaw, qAxis, qMul, resourceNodes, roadX, SKY, Terrain, v3, type Quat, type Vec, ZONES } from '@starlight/sim';
 import { hangings } from './isle';
 import { Batch, type Model } from './kit';
+import { shrubAt } from './shrubs';
 import type { Sight } from './sight';
 import { slopes } from './slopes';
 
@@ -98,10 +99,16 @@ export const isFree = (avoid: (x: number, z: number) => boolean, verge = 0) => (
 
 /** From here on flowers are drawn with a lighter model, metres. */
 const NEAR = 11;
+/** Rocks and cliffs are drawn with their lightest model from here on. */
+const LOW = 58;
 /** And vines from here on. */
 const VINE = 20;
 /** Paints of whole drifts of flowers. */
 const DRIFTS = [9, 9, 8, 5, 3, 1, 6, 8] as const;
+/** Paints of single flowers in between: every one but the greens. */
+const STRAYS = [1, 2, 3, 5, 6, 8, 9] as const;
+/** Drifts of these paints, red and violet, are salvia with upright spikes; the others are daisies. */
+const SPIKES: readonly number[] = [1, 5];
 
 interface Sprig {
   /** Flowers and mushrooms have their season; grass is there all year. */
@@ -129,13 +136,15 @@ export class Plants {
       this.all.push(b);
       return b;
     };
-    /** Fine from close by, light from `near` metres on. */
-    const duo = (n: string, near: number, cast = true): Pick<Batch, 'add' | 'end'> => {
-      const two = [make(n, cast, near), make(`${n}.far`, cast, undefined, near)];
-      return { add: (...at) => two.forEach((b) => b.add(...at)), end: () => two.forEach((b) => b.end()) };
+    /** Fine from close by, light from `near` metres on, and a mere block from `LOW` metres on where there is such a model. */
+    const steps = (n: string, near: number, cast = true): Pick<Batch, 'add' | 'end'> => {
+      const low = kit.has(`${n}.far.far`);
+      const all = [make(n, cast, near), make(`${n}.far`, cast, low ? LOW : undefined, near)];
+      if (low) all.push(make(`${n}.far.far`, cast, undefined, LOW));
+      return { add: (...at) => all.forEach((b) => b.add(...at)), end: () => all.forEach((b) => b.end()) };
     };
-    const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true, 21), pine2: make('p_pine2', true, undefined, 21), palm: make('p_palm', true, 26), palm2: make('p_palm2', true, undefined, 26), rock: duo('p_rock', 22), rockdark: duo('p_rockdark', 22), rocksnow: duo('p_rocksnow', 22), lily: duo('p_lily', 16, false), moss: duo('p_cliff', 24), bare: duo('p_cliff2', 24), dark: duo('p_cliffdark', 24), snow: duo('p_cliffsnow', 24), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
-    tall.bush.shy = 2.6;
+    const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), hibis: make('p_hibis', true, 20), hibis2: make('p_hibis2', true, undefined, 20), taro: make('p_taro', true, 24), taro2: make('p_taro2', true, undefined, 24), ti: make('p_ti', true, 20), ti2: make('p_ti2', true, undefined, 20), pine: make('p_pine', true, 21), pine2: make('p_pine2', true, undefined, 21), palm: make('p_palm', true, 26), palm2: make('p_palm2', true, undefined, 26), rock: steps('p_rock', 22), rockdark: steps('p_rockdark', 22), rocksnow: steps('p_rocksnow', 22), lily: steps('p_lily', 16, false), moss: steps('p_cliff', 24), bare: steps('p_cliff2', 24), dark: steps('p_cliffdark', 24), snow: steps('p_cliffsnow', 24), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
+    for (const b of [tall.bush, tall.hibis, tall.taro, tall.ti]) b.shy = 2.6;
     // What can be dug or picked stands clear of bushes and boulders.
     const nodes = resourceNodes(t);
     const clear = (p: Vec, m: number): boolean => nodes.every((n) => Math.hypot(n.x - p.x, n.z - p.z) > m);
@@ -144,15 +153,18 @@ export class Plants {
     };
     const plant = (kind: 'bush' | 'pine' | 'palm', p: Vec, q: Quat, size: number): void => {
       if (!clear(p, 1.1 + 0.6 * size)) return;
-      tall[kind].add(p, q, size);
-      tall[`${kind}2`].add(p, q, size);
+      const a = kind === 'bush' ? shrubAt(p) : { kind, size: 1, paint: 0 };
+      const k = size * a.size;
+      tall[a.kind].add(p, q, k, k, k, a.paint);
+      tall[`${a.kind}2`].add(p, q, k, k, k, a.paint);
     };
     for (const c of CRAGS) for (const k of c.kind === 'reef' ? (['reef', 'reef2'] as const) : [c.kind]) tall[k].add(v3(c.x, c.y - 0.1 * c.s, c.z), qMul(qYaw(c.yaw), qAxis(v3(1, 0, 0), c.tilt)), c.s);
-    const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, NEAR), flower2: make('p_flower2', false, 75, NEAR), shroom: make('p_mushroom', false, 13), shroom2: make('p_mushroom.far', false, 80, 13) };
+    const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, NEAR), flower2: make('p_flower2', false, 75, NEAR), spike: make('p_spike', false, NEAR), spike2: make('p_spike2', false, 75, NEAR), shroom: make('p_mushroom', false, 13), shroom2: make('p_mushroom.far', false, 80, 13) };
     this.lowBatches = Object.values(low);
     const flower = [low.flower, low.flower2];
+    const spike = [low.spike, low.spike2];
     const shroom = [low.shroom, low.shroom2];
-    const sprig = (batch: Batch | Batch[], at: Vec, yaw: number, size: number, paint = 0): void => void this.low.push({ kind: batch === flower ? 'flower' : batch === shroom ? 'shroom' : 'grass', batches: Array.isArray(batch) ? batch : [batch], at, yaw, size, paint });
+    const sprig = (batch: Batch | Batch[], at: Vec, yaw: number, size: number, paint = 0): void => void this.low.push({ kind: batch === flower || batch === spike ? 'flower' : batch === shroom ? 'shroom' : 'grass', batches: Array.isArray(batch) ? batch : [batch], at, yaw, size, paint });
     let s = 7;
     const r = (): number => {
       s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
@@ -196,7 +208,7 @@ export class Plants {
     for (let i = 0; i < 800; i++) {
       const cx = MAP.x0 + r() * MAP_W;
       const cz = MAP.z0 + r() * MAP_D;
-      const [wide, turn, tint, other] = [2.2 + r() * 3.4, r() * 3.14, DRIFTS[Math.floor(r() * DRIFTS.length)], 1 + Math.floor(r() * 8)];
+      const [wide, turn, tint, other] = [2.2 + r() * 3.4, r() * 3.14, DRIFTS[Math.floor(r() * DRIFTS.length)], STRAYS[Math.floor(r() * STRAYS.length)]];
       const meadow = (x: number, z: number): boolean => t.at(x, z) > 1.5 && t.slope(x, z) < 0.6 && coldness(x, z) < 0.1 && fireness(x, z) < 0.1 && Math.hypot(x - 128, z - 72) > 42;
       if (!meadow(cx, cz) || !free(cx, cz, 0.5)) continue;
       const spot = (d: number, a: number): [number, number] => {
@@ -206,7 +218,9 @@ export class Plants {
       for (let j = 0; j < wide * wide * 3.2 * density; j++) {
         const d = Math.sqrt(r());
         const [x, z] = spot(d, r() * 6.28);
-        if (meadow(x, z) && free(x, z)) sprig(flower, v3(x, t.at(x, z) - 0.03, z), r() * 6.28, (1.25 - 0.45 * d) * (0.8 + r() * 0.5), r() < 0.86 ? tint : other);
+        if (!meadow(x, z) || !free(x, z)) continue;
+        const [yaw, size, own] = [r() * 6.28, (1.25 - 0.45 * d) * (0.8 + r() * 0.5), r() < 0.86];
+        sprig(own && SPIKES.includes(tint) ? spike : flower, v3(x, t.at(x, z) - 0.03, z), yaw, size, own ? tint : other);
       }
       const side = r() * 6.28;
       for (let j = 0; j < 4; j++) {
@@ -226,7 +240,7 @@ export class Plants {
       if (Math.hypot(x, z - 7) < 5 || Math.hypot(x, z + 6) < 4) continue;
       const at = v3(SKY.x + x, SKY.h - 0.02, SKY.z + z);
       if (r() < 0.7) sprig(low.grass, at, a * 3, 0.8 + r() * 0.6);
-      else sprig(flower, at, a * 3, 1, 1 + Math.floor(r() * 8));
+      else sprig(flower, at, a * 3, 1, STRAYS[Math.floor(r() * STRAYS.length)]);
     }
     const steep = { fern: make('p_fern', false, 55), vine: make('p_vine', false, VINE), vine2: make('p_vine2', false, 70, VINE), scree: make('p_scree', false, 60), screedark: make('p_screedark', false, 60), rocksnow: tall.rocksnow };
     const lay = (kind: Exclude<keyof typeof steep, 'vine2'>, at: Vec, q: Quat, size: number): void => {

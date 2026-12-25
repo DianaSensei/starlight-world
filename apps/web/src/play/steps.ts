@@ -1,5 +1,6 @@
 import type { Mirror } from '@starlight/net';
 import { CELL, coldness, fireness, inFair, onIce, partDef, roadX, rotate, sub, v3, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { onWalk } from '../gfx/hamlet';
 import type { Voice } from './reel';
 
 export type Ground = 'grass' | 'stone' | 'snow' | 'sand' | 'ash' | 'wood' | 'water' | 'ice' | 'iron';
@@ -53,6 +54,7 @@ export function groundAt(t: Terrain, p: Vec, cover: number, on?: PartKind): Grou
   const road = (Math.abs(p.x - roadX(p.z)) < 1.9 && p.z > -60 && p.z < 16) || (Math.abs(p.z - 40) < 1.8 && p.x > -54 && p.x < -9);
   if (road || Math.hypot(p.x - 14, p.z - 38) < 25.5 || home < 8.6 || (home < 20.4 && (home > 17.6 || Math.min(hx, hz) < 1.5)) || (Math.hypot(p.x - 24, p.z + 62) < 13.5 && y > 23)) return 'stone';
   if (cover > 0.3) return 'snow';
+  if (onWalk(p.x, p.z)) return 'wood';
   if (y < 1.45 || Math.hypot(p.x - 128, p.z - 72) < 38 || inFair(p.x, p.z)) return 'sand';
   return 'grass';
 }
