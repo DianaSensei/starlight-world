@@ -228,7 +228,7 @@ export class KitesView {
     if (own) {
       const q = qYaw(p.faceNow);
       b.get('t_kitespool').add(hold, qMul(q, qAxis(v3(1, 0, 0), time * 0.4)), 0.9);
-      for (const side of [-1, 1]) b.get(side > 0 ? 'b_fist.l' : 'b_fist.r').add(v3(hold.x + c * 0.24 * side, hold.y, hold.z - s * 0.24 * side), q, 0.95, 0.95, 0.95, p.color);
+      for (const side of [-1, 1]) b.lay(side > 0 ? 'b_fist.l' : 'b_fist.r', v3(hold.x + c * 0.24 * side, hold.y, hold.z - s * 0.24 * side), q, 0.95, 0.95, 0.95, p.color);
     }
     return hold;
   }

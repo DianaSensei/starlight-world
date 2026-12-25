@@ -108,8 +108,8 @@ export class FairView {
     const beat = c.u * 3;
     const lift = c.n < 0 ? 0 : beat < 1 ? 0.08 * Math.sin(Math.PI * beat) : beat < 1.9 ? 0.1 * Math.sin((Math.PI * (beat - 1)) / 1.9) : 0.1 * Math.sin((Math.PI * (beat - 1)) / 2);
     for (const side of [-1, 1]) {
-      b.get('t_sapbeam').add(at(FIRST + ((PAIRS - 1) / 2) * PITCH, side * 1.74), qYaw(ALONG));
-      b.get('t_sapmat').add(at(FIRST + (side < 0 ? -1.42 : (PAIRS - 1) * PITCH + 1.42), 0), qYaw(ALONG));
+      b.lay('t_sapbeam', at(FIRST + ((PAIRS - 1) / 2) * PITCH, side * 1.74), qYaw(ALONG));
+      b.lay('t_sapmat', at(FIRST + (side < 0 ? -1.42 : (PAIRS - 1) * PITCH + 1.42), 0), qYaw(ALONG));
     }
     for (let i = 0; i < PAIRS; i++) {
       const mid = pairAt(i);
@@ -119,7 +119,7 @@ export class FairView {
         const off = side * (held ? c.gap : OPEN);
         // The whole row rings: a pole just after the clap still trembles.
         const shiver = held && c.u > 0.667 && c.u < 0.8 ? Math.sin(time * 90) * 0.006 : 0;
-        b.get('t_sapole').add(v3(mid.x + 0.8 * off, FAIR.h + 0.195 + lift * held + shiver, mid.z - 0.6 * off), qYaw(ACROSS), 1, 1, 1, ENDS[i]);
+        b.lay('t_sapole', v3(mid.x + 0.8 * off, FAIR.h + 0.195 + lift * held + shiver, mid.z - 0.6 * off), qYaw(ACROSS), 1, 1, 1, ENDS[i]);
       }
       for (const side of [-1, 1]) {
         const no = i * 2 + (side > 0 ? 1 : 0);

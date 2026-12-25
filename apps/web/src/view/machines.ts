@@ -287,7 +287,7 @@ export class MachineView {
     if (at.y > 0.25 && at.y - CELL / 2 - deep < 0) this.wake?.box(v3(at.x, 0, at.z), q, 0.2, 0.3, 0.2);
   }
   private smear(p: Part, at: Vec, q: Quat, b: Batches, heat: number, flash: number): void {
-    b.get(p.coat === 'soap' ? 'coat.soap' : 'coat.glue').add(p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, qMul(q, qAxis(Y, (p.id % 4) * (Math.PI / 2))), 1, 1, 1, 0, 1, heat, flash);
+    b.lay(p.coat === 'soap' ? 'coat.soap' : 'coat.glue', p.kind === 'foundation' ? v3(at.x, at.y + PROUD, at.z) : at, qMul(q, qAxis(Y, (p.id % 4) * (Math.PI / 2))), 1, 1, 1, 0, 1, heat, flash);
   }
 
   private part(c: ConView, p: Part, at: Vec, q: Quat, e: number, raw: number, heat: number, flash: number, b: Batches, clear: Batches): void {

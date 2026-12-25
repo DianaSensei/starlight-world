@@ -71,20 +71,25 @@ def p_flower(s, far=False):
         look = Vector((math.cos(a + .5) * lean, 1, math.sin(a + .5) * lean))
         r = .078 if h > .22 else .06
         if far:
-            s.rod(tuple(foot), tuple(top), .009, 'leaf', 3)
+            s.rod(tuple(foot), tuple(top), .007, 'leaf', 3)
+            blade(cards, foot.lerp(top, .22), a + 1.4 + k, .11, .02, .55, 'leafdeep')
             u = look.normalized()
             e = u.cross(Vector((.3, .2, 1))).normalized()
             g = u.cross(e)
-            ring = [top + (e * math.cos(i / 6 * TAU) + g * math.sin(i / 6 * TAU)) * r for i in range(6)]
-            facing(cards, ring, u, 'bud', 'bud2')
-            facing(cards, [top + (e * math.cos(i / 4 * TAU) + g * math.sin(i / 4 * TAU)) * r * .34 + u * .012 for i in range(4)], u, 'seed')
+            ray = lambda b: e * math.cos(b) + g * math.sin(b)  # noqa: B023, E731
+            # The same petals, each a single wedge: a plain disc turned into a flower at a step.
+            for i in range(9):
+                b = k * 1.3 + i / 9 * TAU
+                tip, w = top + ray(b) * r * (.95 + .076 * math.sin(i * 4.1 + k)) + u * r * .1, ray(b + TAU / 4) * r * .28
+                facing(cards, [top + u * r * .02, tip - w, tip + w], u, 'bud', 'bud2')
+            facing(cards, [top + ray(i / 4 * TAU) * r * .32 + u * r * .17 for i in range(4)], u, 'seed')
             continue
         s.limb([tuple(foot), tuple(foot.lerp(top, .5) + Vector((math.cos(a + 2) * .02, 0, math.sin(a + 2) * .02))), tuple(top)], .0075, .005, 'leaf', 4, 2, 0)
         daisy(s, cards, top, look, r, k * 1.3, k)
         for j in range(2):
             blade(cards, foot.lerp(top, .22 + .26 * j), a + 1.4 + j * 2.5 + k, .10 - .03 * j, .012, .55, 'leaf' if j else 'leafdeep')
-    for i in range(3 if far else 7):
-        blade(cards, Vector((0, 0, 0)), i * TAU / (3 if far else 7) + rnd.uniform(-.2, .2), rnd.uniform(.13, .19), .03 if far else .017, .5, 'leafdeep' if i % 2 else 'leaf')
+    for i in range(5 if far else 7):
+        blade(cards, Vector((0, 0, 0)), i * TAU / (5 if far else 7) + rnd.uniform(-.2, .2), rnd.uniform(.13, .19), .022 if far else .017, .5, 'leafdeep' if i % 2 else 'leaf')
     s._cards(cards, lambda p: Vector((p.x * .8, .5, p.z * .8)))
 
 
@@ -96,11 +101,16 @@ def p_spike(s, far=False):
         foot = Vector((math.cos(a) * out, -.02, math.sin(a) * out))
         top = foot + Vector((math.cos(a) * .03, h, math.sin(a) * .03))
         if far:
-            s.rod(tuple(foot), tuple(foot.lerp(top, .5)), .01, 'leaf', 3)
-            low = foot.lerp(top, .36)
-            for j in range(4):
-                p, q = [low + Vector((math.cos(b) * .042, 0, math.sin(b) * .042)) for b in (j / 4 * TAU, (j + 1) / 4 * TAU)]
-                facing(cards, [p, q, top], (p + q) / 2 - foot, 'bud' if j % 2 else 'bud2')
+            # As many whorls as one can still tell apart, each flower one lip up and one down.
+            s.rod(tuple(foot), tuple(foot.lerp(top, .95)), .008, 'leaf', 3)
+            for i in range(5):
+                at, z = foot.lerp(top, .36 + .15 * i), .052 * (1.12 - .8 * (i / 4) ** 1.4)
+                for j in range(4 if i < 4 else 3):
+                    b = j / (4 if i < 4 else 3) * TAU + i * .63 + k
+                    e, w = Vector((math.cos(b), 0, math.sin(b))), Vector((-math.sin(b), 0, math.cos(b))) * z
+                    mouth = at + e * z + Vector((0, z * .55, 0))
+                    facing(cards, [at, mouth + w * .62, mouth - w * .62], Vector((0, 1, 0)), 'bud', 'bud2')
+                    facing(cards, [mouth + w * .56, mouth + e * z * .25 - Vector((0, z * .8, 0)), mouth - w * .56], e, 'bud')
             continue
         s.limb([tuple(foot), tuple(foot.lerp(top, .5)), tuple(top)], .008, .004, 'leaf', 4, 1, 0)
         for i in range(7):
@@ -117,8 +127,8 @@ def p_spike(s, far=False):
             for d in (0, math.pi):
                 blade(cards, foot.lerp(top, .06 + .12 * j), a + j * 1.57 + d, .13 - .025 * j, .030 - .004 * j, .35, 'leafdeep' if j < 2 else 'leaf')
     if far:
-        for i in range(4):
-            blade(cards, Vector((0, .02, 0)), i * TAU / 4 + .4, .2, .05, .35, 'leafdeep')
+        for i in range(6):
+            blade(cards, Vector((0, .02, 0)), i * TAU / 6 + .4, .17, .045, .35, 'leafdeep')
     s._cards(cards, lambda p: Vector((p.x, .28, p.z)))
 
 

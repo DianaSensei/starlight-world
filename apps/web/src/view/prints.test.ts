@@ -38,7 +38,7 @@ test('a shoe presses once where it comes down, and not while it is lifted or sta
   const map = { add: (p: Print, still = false) => void (still || made.push(p)), run: () => undefined } as unknown as Prints;
   const v = new PrintView(t, map);
   let foot = { x: 0, y: 0, z: 0, k: 1, yaw: 0, up: { x: 0, y: 1, z: 0 } };
-  const b = { get: (n: string) => ({ spots: () => (n === 'b_foot' ? [foot] : []) }) } as unknown as Batches;
+  const b = { spots: (n: string) => (n === 'b_foot' ? [foot] : []) } as unknown as Batches;
   const eye = { position: { x: FROST[0], y: 6, z: FROST[1] }, getDirection: () => ({ x: 0, y: 0, z: 1 }) } as unknown as FreeCamera;
   const draw = (time: number): void => v.draw(b, { players: new Map(), items: new Map() } as unknown as Mirror, { cover: 0, snow: 0, rain: 0, gale: 0 } as Weather, eye, 0.016, time, new Map(), []);
   const at = (dz: number, up: number, lean: number): void => {

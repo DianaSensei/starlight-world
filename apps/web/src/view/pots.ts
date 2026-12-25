@@ -249,7 +249,7 @@ export class PotsView {
         }
       }
       const s = x.size * smoothstep(0, 0.8, x.life);
-      b.get(x.model).add(x.p, qMul(qYaw(x.axis), qAxis(X, x.turn)), s, s, s, x.paint, 1);
+      b.lay(x.model, x.p, qMul(qYaw(x.axis), qAxis(X, x.turn)), s, s, s, x.paint, 1);
     }
     this.bits.length = n;
   }
