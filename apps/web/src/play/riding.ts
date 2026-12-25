@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { clamp, rotate, v3, type Vec } from '@starlight/sim';
+import { clamp, rotate, smoothstep, v3, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
 import type { Below } from './pilot';
@@ -10,6 +10,12 @@ export interface Ride {
   /** How far the camera keeps away, m. */
   size: number;
 }
+
+/** The mouse has to rest so long before the view turns by itself, s, and it takes so long to get going. */
+const RESTS = 2.4;
+const EASES = 1.2;
+/** How strongly the view may turn by itself after the mouse has rested for so long, 0..1. */
+export const ease = (idle: number): number => smoothstep(RESTS, RESTS + EASES, idle);
 
 /** The machine this player sits in: which one it is, how fast it goes, and the view from its seat. */
 export class Riding {
@@ -55,15 +61,16 @@ export class Riding {
     const v = last && dt > 0 ? Math.hypot(pose.p.x - last.x, pose.p.y - last.y, pose.p.z - last.z) / dt : 0;
     this.last = pose.p;
     if (v < 90) this.speed += (v - this.speed) * Math.min(1, dt * 5);
-    // The view swings behind the machine when the mouse rests.
-    if (idle > 1.1 && this.speed > 1.6) {
+    // The view swings behind the machine when the mouse has rested for a good while: whoever looks aside on purpose is left alone.
+    const eager = ease(idle);
+    if (eager > 0 && this.speed > 1.6) {
       const f = rotate(pose.q, v3(0, 0, 1));
       let d = Math.atan2(f.x, f.z) - eye.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       if (Math.abs(d) < 2.4) {
-        eye.yaw += d * Math.min(1, dt * 1.7);
-        // Look down over the machine, so its load and the way ahead are both in view.
-        eye.pitch += (-0.3 - eye.pitch) * Math.min(1, dt * 1.2);
+        eye.yaw += d * Math.min(1, dt * 1.7 * eager);
+        // Up and down stays as the player has it, unless the way ahead is out of the picture.
+        eye.pitch += (clamp(eye.pitch, -0.55, -0.08) - eye.pitch) * Math.min(1, dt * 1.2 * eager);
       }
     }
     this.peek(idle, down, dt);
