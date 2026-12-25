@@ -404,13 +404,16 @@ export class Mirror {
     if (dt > 0) this.clothV += ((this.cloth.p.x - x) / dt - this.clothV) * Math.min(1, dt * 12);
     this.pull = this.tug && tugAt(this.tug, t, this.cloth.p.x, this.clothV);
   }
-  /** Moves the shown time forward and reads every track. `lag`: how far behind the newest snapshot to stay, seconds. */
-  frame(dt: number, lag: number): void {
+  /**
+   * Moves the shown time forward and reads every track. `lag`: how far behind the newest snapshot to stay, seconds; `pull`: how quickly the shown time
+   * makes up what it is off, 1/s. It has to be gentle where snapshots come unevenly: each correction is a small jolt of the whole world.
+   */
+  frame(dt: number, lag: number, pull = 1.6): void {
     const goal = this.time - lag;
     this.shown += dt;
     const off = goal - this.shown;
     if (Math.abs(off) > 0.35) this.shown = goal;
-    else this.shown += off * Math.min(1, dt * 6);
+    else this.shown += off * Math.min(1, dt * pull);
     const t = this.shown;
     for (const c of this.cons.values()) for (const b of c.bodies.values()) b.read(t);
     for (const i of this.items.values()) i.track.read(t);

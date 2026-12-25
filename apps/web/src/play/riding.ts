@@ -1,6 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { clamp, rotate, smoothstep, v3, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
+import { Swing } from './calm';
 import type { Eye } from './camera';
 import type { Below } from './pilot';
 
@@ -14,6 +15,10 @@ export interface Ride {
 /** The mouse has to rest so long before the view turns by itself, s, and it takes so long to get going. */
 const RESTS = 2.4;
 const EASES = 1.2;
+/** The view turns behind a machine no faster than this, rad/s, and not at all for less than so much, rad; down to look below at this speed. */
+const TURNS = 0.9;
+const SWERVES = 0.08;
+const TILTS = 0.8;
 /** How strongly the view may turn by itself after the mouse has rested for so long, 0..1. */
 export const ease = (idle: number): number => smoothstep(RESTS, RESTS + EASES, idle);
 
@@ -28,6 +33,8 @@ export class Riding {
   private peeking = false;
   /** Since sitting down, s. */
   private sat = 0;
+  private readonly swing = new Swing();
+  private readonly tilt = new Swing();
 
   constructor(private readonly eye: Eye) {}
 
@@ -76,11 +83,12 @@ export class Riding {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       // Somebody who looks back on purpose goes on doing so. Who got in from the front and has not touched the mouse since does not mean to.
       if (Math.abs(d) < 2.4 || idle > this.sat) {
-        eye.yaw += d * Math.min(1, dt * 1.7 * eager);
+        // Small swerves are not worth a turn.
+        eye.yaw += this.swing.step(Math.sign(d) * Math.max(0, Math.abs(d) - SWERVES), dt, TURNS * eager, 1.7);
         // Up and down stays as the player has it, unless the way ahead is out of the picture.
         eye.pitch += (clamp(eye.pitch, -0.55, -0.08) - eye.pitch) * Math.min(1, dt * 1.2 * eager);
-      }
-    }
+      } else this.swing.rest();
+    } else this.swing.rest();
     this.peek(idle, down, dt);
     let r = 0;
     for (const p of c.parts) r = Math.max(r, Math.hypot(p.x - part.x, p.y - part.y, p.z - part.z) * 0.5);
@@ -89,12 +97,13 @@ export class Riding {
   /** Coming down, the view tips over so the pilot sees what is below, and rights itself afterwards. */
   private peek(idle: number, down: boolean, dt: number): void {
     const { eye } = this;
+    if (idle < 0.4 || !(this.peeking || (this.drop && down))) this.tilt.rest();
     if (idle < 0.4) this.peeking = false;
     else if (this.drop && down) {
       this.peeking = true;
-      eye.pitch += (-1.12 - eye.pitch) * Math.min(1, dt * 1.9);
+      eye.pitch += this.tilt.step(-1.12 - eye.pitch, dt, TILTS, 2.4);
     } else if (this.peeking) {
-      eye.pitch += (-0.3 - eye.pitch) * Math.min(1, dt * 1.6);
+      eye.pitch += this.tilt.step(-0.3 - eye.pitch, dt, TILTS, 2.4);
       this.peeking = eye.pitch < -0.36;
     }
   }

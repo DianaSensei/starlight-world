@@ -2,6 +2,7 @@ import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { Feet, Height, Spring } from './calm';
 import { along, beside, groundOf, lane } from './lane';
 import { pick } from './pick';
 
@@ -62,6 +63,12 @@ const LAGS = 0.09;
 /** From close behind the lens looks over the head, so much higher, m. */
 const OVER = 0.42;
 
+/** Over the shoulder and over the head the lens goes from one place to the other in about this time, s. */
+const SHIFTS = 0.2;
+/** Ground that lifts the lens and lets it go again does so in about this time, s; meanwhile the lens may come so much closer to it than usual, m. */
+const BUMPS = 0.16;
+const BRUSHES = 0.2;
+
 const lerpV = (a: Vec, b: Vec, t: number): Vec => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
 /** It takes the lens so long up to a kite, s. */
 const RISES = 0.8;
@@ -77,6 +84,8 @@ export class Eye {
   /** How much further than usual a step of the wheel goes, and how softly the view follows, 0..1. */
   pace = 1;
   soft = 0;
+  /** How much of what shakes and stretches the picture is shown, 0..1: blasts, landings, a wider view at speed. */
+  stir = 0;
   readonly pos: Vec = v3(0, 5, 0);
   dir: Vec = v3(0, 0, 1);
   /** Distance along the ray to the bean, so tools skip what is behind it. */
@@ -110,9 +119,13 @@ export class Eye {
   /** How long the zoom has been at the nearest place, s. */
   private close = 0;
   private readonly focus: Vec = v3(0, 4, 0);
+  private readonly height = new Height();
+  private readonly feet = new Feet();
   private started = false;
-  private lift = 0;
-  private side = 0;
+  private readonly lift = new Spring(0);
+  private readonly side = new Spring(0);
+  /** How far the ground lifts the lens off its line. */
+  private readonly raise = new Spring(0);
   /** How much of the shoulder walls leave room for, 0..1. */
   private room = 1;
   /** How fast the view turns, rad/s. */
@@ -166,7 +179,7 @@ export class Eye {
 
   /** Knees give a little when the feet hit the ground. */
   land(speed: number): void {
-    this.dipV -= Math.min(2.6, speed * 0.16);
+    this.dipV -= Math.min(2.6, speed * 0.16) * this.stir;
   }
 
   /** Behind the menu: swings to and fro before a bean, which stands in the free part of the screen, right of the menu that ends at `edge`, px. */
@@ -207,10 +220,10 @@ export class Eye {
       this.started = true;
     }
     for (const a of ['x', 'z'] as const) this.goes[a] += (clamp((want[a] - this.focus[a]) / Math.max(dt, 0.004), -12, 12) - this.goes[a]) * Math.min(1, dt * 12);
-    // Sideways follow is immediate; steps up and down are softened.
+    // Sideways the lens goes with the bean at once; up and down it stays calm.
     this.focus.x = want.x;
     this.focus.z = want.z;
-    this.focus.y += (want.y - this.focus.y) * Math.min(1, dt * (Math.abs(want.y - this.focus.y) > 0.8 ? 30 : 14));
+    this.focus.y = this.height.step(want.y, this.dist, this.feet.now(m), carrier > 0, dt);
     this.dir = v3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = v3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const eyes = this.blind || this.zoom <= 0;
@@ -222,22 +235,22 @@ export class Eye {
     const wide = Math.max(goal, NEAREST);
     // Over the head while building, so floors run straight ahead of the feet; over the shoulder otherwise.
     const side = !carrier && !this.self ? (building ? 0.12 : clamp(wide * 0.13, 0.25, 0.55)) : 0;
-    this.side += (side - this.side) * Math.min(1, dt * 8);
+    this.side.to(side, SHIFTS, dt);
     const up = this.self ? -0.42 : clamp(wide * 0.1, 0.12, 0.5) + (carrier ? 0.6 + extra * 0.05 : building ? 0.35 : 0);
-    this.lift += (up - this.lift) * Math.min(1, dt * 8);
+    this.lift.to(up, SHIFTS, dt);
     const step = Math.min(dt, 0.03);
     this.dipV += (-this.dip * 260 - this.dipV * 24) * step;
     this.dip += this.dipV * step;
     const head = v3(this.focus.x, this.focus.y + 0.15, this.focus.z);
-    const room = this.side ? beside(m, head, this.dir, scale(right, this.side), Math.max(this.dist, 1), carrier) : 1;
+    const room = Math.abs(this.side.at) > 1e-3 ? beside(m, head, this.dir, scale(right, this.side.at), Math.max(this.dist, 1), carrier) : 1;
     this.room += (room - this.room) * (1 - Math.exp(-dt * (room < this.room ? 16 : 3)));
-    const out1 = this.side * this.room;
+    const out1 = this.side.at * this.room;
     // The way of the lens, from the head back over the shoulder. All of it hangs on how far back the lens is, so there is nothing to jump to.
     const { focus, dir, dip } = this;
     const pivot = (d: number): Vec => {
       const out = smoothstep(0, 1.7, d);
       const over = this.self || carrier ? 0 : OVER * smoothstep(0, 0.7, d) * (1 - smoothstep(1.1, 2.6, d));
-      return v3(focus.x + right.x * out1 * out, focus.y + dip + this.lift * out + over, focus.z + right.z * out1 * out);
+      return v3(focus.x + right.x * out1 * out, focus.y + dip + this.lift.at * out + over, focus.z + right.z * out1 * out);
     };
     const at0 = (d: number): Vec => addScaled(pivot(d), dir, -d);
     const swims = !this.diving && at.y > -1.8;
@@ -261,11 +274,15 @@ export class Eye {
     this.dist += (soon - this.dist) * (1 - Math.exp(-dt * (soon < this.dist ? 1 / LAGS : 4.5)));
     this.dist = Math.min(this.dist, now);
     const p = at0(this.dist);
-    p.y = Math.max(p.y, floor(p));
+    const need = floor(p) - p.y;
+    // A bank or a rock under the lens is a slope for it, not a kerb.
+    if (this.dist < 0.3) this.raise.put(Math.max(0, need));
+    else if (this.raise.to(Math.max(0, need), BUMPS, dt) < need - BRUSHES) this.raise.at = need - BRUSHES;
+    p.y += this.raise.at;
     if (this.diving) p.y = Math.min(p.y, at.y < -0.7 ? -0.25 : p.y);
     else if (!swims && Math.abs(p.y) < 0.2) p.y = p.y > 0 ? 0.2 : -0.2;
     this.shake = Math.max(0, this.shake - dt * 1.6);
-    const k = this.shake * this.shake * 0.35;
+    const k = this.shake * this.shake * 0.35 * this.stir;
     this.pos.x = p.x + (Math.random() - 0.5) * k;
     this.pos.y = p.y + (Math.random() - 0.5) * k;
     this.pos.z = p.z + (Math.random() - 0.5) * k;
@@ -273,7 +290,7 @@ export class Eye {
     this.cam.position.set(this.pos.x, this.pos.y, this.pos.z);
     this.cam.setTarget(new Vector3(this.pos.x + this.dir.x, this.pos.y + this.dir.y, this.pos.z + this.dir.z));
     this.nod = Math.max(0, this.nod - dt * 1.1);
-    const fov = FOV * this.wide + clamp(fast / 60, 0, 0.22) - 0.13 * Math.sin(Math.min(1, this.nod) * Math.PI);
+    const fov = FOV * this.wide + this.stir * (clamp(fast / 60, 0, 0.22) - 0.13 * Math.sin(Math.min(1, this.nod) * Math.PI));
     this.near1 += (this.tele - this.near1) * Math.min(1, dt * 14);
     this.base += (fov - this.base) * Math.min(1, dt * 4);
     this.cam.fov = 2 * Math.atan(Math.tan(this.base / 2) / this.near1);

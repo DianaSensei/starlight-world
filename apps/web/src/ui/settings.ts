@@ -90,6 +90,7 @@ export function settingsRows(h: SettingsHost): HTMLElement {
       ...range('Độ nhạy zoom', 'zoom', SPEEDS, 'Con lăn, chụm hai ngón, phím − và ='),
       ...range('Độ êm khung nhìn', 'soft', PART, '0 là theo tay ngay; càng cao càng lướt êm và trễ hơn'),
       ...range('Góc nhìn rộng', 'wide', even(...WIDE)),
+      ...range('Rung, giật khung hình', 'stir', PART, '0 là đứng yên: nổ không rung, chạm đất không nhún, chạy nhanh không giãn hình. Ai dễ say thì để 0'),
       ...(FINGERS ? [] : [...choice('Lăn, vuốt hai ngón', 'slide', [['auto', 'Tự nhận'], ['zoom', 'Xa, gần'], ['look', 'Xoay nhìn']]), ...choice('Gia tốc chuột', 'raw', [[false, 'Theo máy'], [true, 'Tắt']])])),
     rest: el('div.set', el('span', 'Hình ảnh'), el('div', tiers, note), ...range('Nhạc', 'music', PART), ...range('Âm thanh', 'sound', PART)),
   };

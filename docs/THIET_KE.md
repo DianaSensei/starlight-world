@@ -551,6 +551,16 @@ Máy tính dùng chuột hoặc trackpad cùng bàn phím. Rê chuột hay vuố
 
 Cảm giác tay mỗi người một khác, nên trang "Chuột, camera, zoom" trong Cài đặt có thanh trượt riêng cho từng thứ: chuột, vuốt hai ngón, phím ← →, nhìn lên xuống so với nhìn ngang, zoom, độ êm khung nhìn và góc nhìn rộng. Các độ nhạy đi từ 20% đến 500%, 100% nằm giữa, mỗi nấc nhanh hơn nấc trước 2%; gõ thẳng con số cũng được, và "Đặt lại" đưa tất cả về như ban đầu. Độ êm 0% là khung nhìn theo tay ngay, càng cao càng lướt êm và trễ hơn, nhưng luôn đi đúng quãng tay đã đi. Zoom nhanh đến mấy cũng dừng sau lưng đậu, lăn thêm một lần nữa mới vào mắt. Lúc xây, một nấc lăn vẫn là một nấc nâng hạ, dù zoom chỉnh thế nào.
 
+**Khung nhìn không làm ai say.** Say là khi hình tự chuyển động mà tay không làm gì, nên mọi thứ tự đẩy khung nhìn đều phải khởi hành êm, tới nơi êm và không bao giờ nhanh; cái gì chỉ là việc của con đậu thì khung nhìn không theo:
+
+- Đậu nhảy, lên bậc hay xóc trên xe thì đậu nhấp nhô trong hình, còn khung nhìn gần như đứng yên (nhảy 1 m, khung nhìn nhích 2 cm; bung đèn thì theo từ từ). Nhìn từ mắt đậu thì theo đúng như thật, để nhảy lên còn ngó được qua tường.
+- Bờ đất, tảng đá đội khung nhìn lên thành một con dốc thoải chứ không thành bậc.
+- Lúc trò chuyện, lái xe, cưỡi rồng, kéo co, khung nhìn tự xoay thì tăng tốc và dừng dần, không quá 1,5 rad/s, xe lắc nhẹ thì bỏ qua.
+- Nổ rung, chạm đất nhún, chạy nhanh giãn hình đều nằm ở thanh "Rung, giật khung hình" và mặc định là 0; ai thích mạnh thì kéo lên.
+- Hình đi đều theo đồng hồ: thế giới bước 60 lần mỗi giây, mỗi khung hình chiếu đúng thời điểm của nó giữa hai bước (chơi mạng: giữa hai bản tin). Chuột và trackpad báo lệch nhịp với màn hình, nên mỗi khung hình nhận phần tay đã đi trong đúng quãng thời gian của nó, chậm hơn tay nhiều nhất 14 ms, không mất và không thêm chút nào.
+
+Phần này nằm ở `play/calm.ts`, `play/hand.ts` và `packages/net/src/mirror.ts`.
+
 Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
 
 ## Số thật đang dùng
