@@ -11,7 +11,7 @@ import { TOPS } from './tops';
 const MOST = 256;
 Effect.ShadersStore.pdHaloVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;uniform mat4 viewProjection;uniform vec3 right;uniform vec3 up;varying vec2 q;varying vec3 k;varying vec4 w;void main(){q=uv;k=color.rgb;w=vec4(position+(right*uv.x+up*uv.y)*color.a,color.a);gl_Position=viewProjection*vec4(w.xyz,1.);}';
 Effect.ShadersStore.pdHaloFragmentShader = `precision highp float;varying vec2 q;varying vec3 k;varying vec4 w;${TOPS}
-void main(){float d=length(q);if(d>=1.)discard;float e=1.-d;float f=e*e*(.16+.84*exp(-d*7.));if(w.w>2.5)f*=airSoft(w.xyz,w.w*.3);gl_FragColor=vec4(k*f,1.);}`;
+void main(){float d=length(q);if(d>=1.)discard;float e=1.-d;float f=e*e*(.16+.84*exp(-d*7.));if(w.w>2.5)f*=airSoft(w.xyz,w.w*.3);gl_FragColor=vec4(k*f,f);}`;
 
 /** Light that hangs in the evening air around every lantern. One draw call for all of them. */
 export class Halos {

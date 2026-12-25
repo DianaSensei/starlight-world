@@ -250,7 +250,12 @@ else{vec3 ab=exp(-sd*vec3(.11,.02,.018));finalDiffuse*=ab*1.65;finalIrradiance*=
 {float lu=dot(finalDiffuse+finalIrradiance,vec3(.2126,.7152,.0722));if(lu>.5){float to=(.5+.31*(1.-exp((.5-lu)/.42)))/lu;finalDiffuse*=to;finalIrradiance*=to;}}
 finalDiffuse*=xL;finalIrradiance*=xL;
 finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${lit};`,
-      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'vec4 az=airHaze(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);',
+      // How much of the mist lies before a thing also tells how much of its creases can be seen, see crease.ts.
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `vec4 az=airHaze(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);
+#ifndef ALPHABLEND
+finalColor.a+=az.a;
+#endif
+`,
     };
   }
 }
