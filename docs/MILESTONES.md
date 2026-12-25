@@ -33,7 +33,7 @@ Số giữa tăng theo milestone, số cuối tăng theo bản vá. Bản 1.0.0 
 | 8 | Sửa lỗi | Hai cú giật cách xa nhau bị cộng dồn thành gãy | Giật lẻ nhiều lần không gãy, tải nằm lại thì gãy, với cả nhà có móng lẫn ván gác | Xong (#517) |
 | 9 | Sửa lỗi | Điện thoại nhỏ: nút trong Cài đặt bị cắt mép, ô nhanh cuối nằm dưới nút Lăn | Không nút nào bị cắt hay che nhau từ 568 tới 1512 điểm bề ngang | Đang làm |
 | 10 | Điều chỉnh | Kéo một lần được sàn 4 × 6 m, đủ một cây cầu cho xe thồ | Kéo chéo từ mép kênh này sang mép kia ra đủ sàn trong một lần | Xem chéo |
-| 11 | Điều chỉnh | Máy chủ trong nhà giữ máy thức khi còn người chơi | Có người trong phố thì máy không ngủ, phố trống thì ngủ lại như thường | Chưa |
+| 11 | Điều chỉnh | Máy chủ trong nhà giữ máy thức khi còn người chơi, tắt thì ghi lý do rồi tự chạy lại | Có người trong phố thì máy không ngủ, phố trống thì ngủ lại như thường | Xem chéo |
 
 **Tiêu chí đạt**
 
