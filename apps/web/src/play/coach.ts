@@ -2,7 +2,7 @@ import type { Mirror, PlayerView } from '@starlight/net';
 import { CANAL, HARBOURS, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type Part, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
-import { crossing, HIGH, ROW, signAt, span, take, type Asked, type Crossing, type Lead, type Line } from './bridge';
+import { crossing, HIGH, ROW, signAt, span, take, type Asked, type Board, type Crossing, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
 import { sagOf, Slowly } from './pull';
 
@@ -22,6 +22,8 @@ export class Coach {
   signs: Tag[] = [];
   /** The pull it asks for: rough aim is enough for that one. */
   lead: Lead | null = null;
+  /** The loaded cart it asks to be driven. */
+  board: Board | null = null;
   later = '';
   alone = false;
   /** Metres walked. */
@@ -106,7 +108,7 @@ export class Coach {
   private words(m: Mirror, bar: readonly (PartKind | null)[], time: number, hold: Hold): Line | null {
     const t = m.town;
     this.signs = [];
-    this.lead = null;
+    this.lead = this.board = null;
     this.later = '';
     if (!t) return null;
     const { touch } = this.keys;
@@ -148,7 +150,7 @@ export class Coach {
       }
       return over && weak === null && !been && !me?.carry && once('firm', 30) ? ['Cầu vững rồi. Về ôm thùng hàng mang sang Chợ Đêm.'] : null;
     }
-    if (t.done.includes('first') && !t.orders.length && !this.flew && t.level < 3 && once('fly', 18)) return touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
+    if (t.done.includes('first') && !t.orders.length && !this.flew && !hold.ride && t.level < 3 && once('fly', 18)) return touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
     // Until the first cart has been driven, the next to ask for something is all there is to do.
     const ask = !t.orders.length && !t.done.includes('cart') && t.offers.find((o) => o.story);
     if (ask) return [`${ask.who} có việc cho bạn. Đi theo nhãn trắng tới gặp, hoặc bấm `, ['J'], ' mở sổ đơn.'];
@@ -159,6 +161,7 @@ export class Coach {
     if (aid) {
       if (aid.sign) [this.signs, this.later] = [[aid.sign], 'cart'];
       this.lead = aid.lead ?? null;
+      this.board = aid.board ?? null;
       return aid.line;
     }
     const job = t.orders.find((o) => o.story && o.id !== 'bridge' && o.id !== 'cart' && !kitOf(o.id).every((k) => bar.includes(k) || partDef(k).level > t.level));

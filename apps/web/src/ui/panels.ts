@@ -50,7 +50,6 @@ const costRow = (cost: Bag, bag: Bag, free: boolean): HTMLElement => el('div.cos
 
 let category: Category = 'frame';
 export function palettePanel(h: PanelHost): HTMLElement {
-  const town = h.m.town!;
   const info = el('div.info');
   const grid = el('div.grid.scroll');
   const tabs = el('div.tabs');
@@ -59,7 +58,7 @@ export function palettePanel(h: PanelHost): HTMLElement {
   const tell = (k: PartKind): void => {
     over = k;
     const d = partDef(k);
-    const locked = d.level > town.level && !town.sandbox;
+    const locked = d.level > h.m.town!.level && !h.m.town!.sandbox;
     const kg = (d.cfg?.values ?? [0]).map((cfg) => kgOf({ kind: k, cfg }));
     const [least, most] = [Math.min(...kg), Math.max(...kg)].map((n) => (Math.round(n * 10) / 10).toLocaleString('vi-VN'));
     const rows: [string, string][] = [['Khối lượng', least === most ? `${most} kg` : `${least} tới ${most} kg`], ['Mối nối chịu', `${num(d.strength)} N·m`]];
@@ -67,14 +66,14 @@ export function palettePanel(h: PanelHost): HTMLElement {
     if (d.supply) rows.push(['Cấp điện', `${num(d.supply)} W`]);
     if (d.store) rows.push(['Chứa', `${num(d.store)} Wh`]);
     if (d.vol * 1000 > d.kg * 2) rows.push(['Sức nổi', `${num(d.vol * 1000 - d.kg)} kg`]);
-    fill(info, icon(k), el('h3', d.name), el('p.soft', d.text), el('dl', ...rows.flatMap(([a, b]) => [el('dt', a), el('dd.num', b)])), costRow(d.cost, h.m.town!.bag, town.sandbox), !locked && buyRest(h, d.cost), h.touch && !locked && el('button.go', { onclick: () => { h.pickPart(k); h.close(); } }, 'Cầm lên'), locked && el('p', { style: { color: 'var(--lamp)' } }, `Mở ở phố cấp ${d.level}`), !h.touch && el('p.soft', { style: { fontSize: '13px' } }, 'Bấm phím 1 tới 9 khi đang rê chuột để đặt vào ô nhanh.'));
+    fill(info, icon(k), el('h3', d.name), el('p.soft', d.text), el('dl', ...rows.flatMap(([a, b]) => [el('dt', a), el('dd.num', b)])), costRow(d.cost, h.m.town!.bag, h.m.town!.sandbox), !locked && buyRest(h, d.cost), h.touch && !locked && el('button.go', { onclick: () => { h.pickPart(k); h.close(); } }, 'Cầm lên'), locked && el('p', { style: { color: 'var(--lamp)' } }, `Mở ở phố cấp ${d.level}`), !h.touch && el('p.soft', { style: { fontSize: '13px' } }, 'Bấm phím 1 tới 9 khi đang rê chuột để đặt vào ô nhanh.'));
   };
   const draw = (): void => {
     fill(tabs, ...(Object.keys(CATEGORY_NAMES) as Category[]).map((c) => el(`button${c === category ? '.on' : ''}`, { onclick: () => { category = c; draw(); } }, CATEGORY_NAMES[c])));
     const list = PART_KINDS.filter((k) => partDef(k).cat === category).sort((a, b) => partDef(a).level - partDef(b).level);
     fill(grid, ...list.map((k) => {
       const d = partDef(k);
-      const locked = !town.sandbox && d.level > town.level;
+      const locked = !h.m.town!.sandbox && d.level > h.m.town!.level;
       return el(`button.cell${locked ? '.off' : ''}`, { onpointerenter: () => !h.touch && tell(k), onfocus: () => !h.touch && tell(k), onclick: () => (h.touch && over !== k ? tell(k) : locked ? h.toast('bad', `${d.name} mở ở phố cấp ${d.level}. Làm thêm đơn chính để lên cấp.`) : (h.pickPart(k), h.close())) }, icon(k), d.name, locked && el('span.lock', `Cấp ${d.level}`));
     }));
     tell(list[0]);
@@ -85,7 +84,7 @@ export function palettePanel(h: PanelHost): HTMLElement {
   const p = frame('Linh kiện', tabs, el('div.parts', el('div.scroll', { style: { display: 'grid', gap: '14px', alignContent: 'start' } }, grid, paints), info), h.close);
   p.addEventListener('phodau-town', () => over && tell(over));
   p.addEventListener('phodau-digit', (e) => {
-    if (over && (town.sandbox || partDef(over).level <= town.level)) {
+    if (over && (h.m.town!.sandbox || partDef(over).level <= h.m.town!.level)) {
       h.pickPart(over, (e as CustomEvent<number>).detail);
       h.toast('info', `${partDef(over).name} vào ô ${(e as CustomEvent<number>).detail + 1}`);
     }

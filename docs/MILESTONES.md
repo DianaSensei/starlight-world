@@ -28,7 +28,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 1 | Tính năng | Đơn xe thồ có nhãn dẫn từng bước: nới cầu, chống trụ, ráp xe, xếp hàng, lái qua, giao | Kịch bản chỉ làm theo nhãn đi từ lúc nhận đơn tới lúc giao đủ tám thùng | Xong (#528) |
 | 2 | Tính năng | Bản vẽ tự tìm chỗ trống gần nhất để dựng | Ngắm vào chỗ có đậu, thùng hay cây thì bản vẽ Xe thồ vẫn dựng được bằng một cú bấm | Xong (#521) |
 | 3 | Tính năng | Điện thoại: phố của bạn hiện ngay ở màn hình đầu, chụm hai ngón để xa, gần | Thấy phố của bạn ở màn hình 667 × 331 mà không phải cuộn; hai ngón không làm khối đang cầm nhích lên xuống | Xong (#516) |
-| 4 | Tính năng | Rớt mạng hay tắt màn hình điện thoại thì tự vào lại đúng phố, đúng chỗ | Ngắt mạng 20 giây giữa lúc ôm thùng, và khởi động lại máy chủ: cả hai lần trang tự vào lại, phố và hàng còn nguyên | Chưa |
+| 4 | Tính năng | Rớt mạng hay tắt màn hình điện thoại thì tự vào lại đúng phố, đúng chỗ | Ngắt mạng 20 giây giữa lúc ôm thùng, và khởi động lại máy chủ: cả hai lần trang tự vào lại, phố và hàng còn nguyên | Xong (#529) |
 | 5 | Tính năng | Mã QR trong bảng rủ bạn, điện thoại vào phố không phải gõ địa chỉ | Máy ảnh đọc ra đúng đường dẫn của phố; bộ mã hoá có bài kiểm tra riêng, không gọi dịch vụ ngoài | Xong (#520) |
 | 6 | Tính năng | Số phiên bản ở màn hình đầu và bảng Tạm dừng | Cả hai chỗ hiện đúng số của bản đang chạy | Xong (#523) |
 | 7 | Sửa lỗi | Sàn nằm trên đất vẫn gãy vì chỉ móng mới được tính là đỡ | Sàn 5 × 5 m một viên móng đứng vững khi người và két sắt ở góc xa; 48.000 tải ngẫu nhiên, không công trình nào yếu đi | Xong (#517) |

@@ -95,6 +95,7 @@ export class Hud {
   private tipH = 0;
   private readonly bar = el('div.bar');
   private readonly toasts = el('div.toasts');
+  private readonly mends = el('div.toast.bad', { hidden: true });
   private readonly banners = el('div');
   /** Banners that came while another was up, and how long that one has been there, s. */
   private readonly big: HTMLElement[] = [];
@@ -123,14 +124,17 @@ export class Hud {
   private orderKey = '';
   private coachKey = '';
 
+  /** Nothing to say before the town is known. */
+  private readonly status = el('div.status', { hidden: true });
+
   constructor() {
     // On a phone the card of a machine stands in one column with them; elsewhere it has a corner of its own.
     this.orders.append(this.coachBox, this.orderList, this.check.root);
     this.skies.onNote = (kind, line, more) => this.note({ kind, text: line, more });
-    const status = el('div.status',
+    this.status.append(
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, this.status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.mends, this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -160,6 +164,7 @@ export class Hud {
 
   frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: Drive | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
+    show(this.status, !!t);
     const pulls = this.tug.frame(m, cam, playing, performance.now() / 1000);
     this.root.classList.toggle('blind', this.blind.frame(m, cam, playing, dt));
     const look = cam.getDirection(Vector3.Backward());
@@ -445,6 +450,11 @@ export class Hud {
   /** "+14 Xu" rises from a counter. */
   paid(p: Vec, xu: number): void {
     this.pays.push({ p, xu, t: 0 });
+  }
+  /** The line to a shared town is gone and being mended. `known`: the town has been seen on this page. */
+  lost(on: boolean, known = true): void {
+    this.mends.hidden = !on;
+    this.mends.textContent = known ? 'Mất mạng. Đang nối lại với phố…' : `Phố chưa trả lời, đang thử lại. Bấm ${this.root.classList.contains('touch') ? 'Dừng' : 'Esc'} nếu muốn ra.`;
   }
   note(n: Pick<Note, 'kind' | 'text' | 'more'>): void {
     if (n.kind === 'story' || n.kind === 'level') return void this.big.push(el('div.banner', el('strong', n.text), n.more && el('p', n.more)));

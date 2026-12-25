@@ -64,7 +64,8 @@ export function mateTags(m: Mirror, me: Vec): Tag[] {
     const at = p.track.p;
     const far = Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z);
     const away = far > AWAY;
-    out.push({ cls: away ? 'mate' : '', text: away ? `${p.name} ${far.toFixed(0)} m` : p.name, p: { x: at.x, y: at.y + 0.95, z: at.z }, edge: away });
+    const name = p.away ? `${p.name} (mất mạng)` : p.name;
+    out.push({ cls: away ? 'mate' : '', text: away ? `${name} ${far.toFixed(0)} m` : name, p: { x: at.x, y: at.y + 0.95, z: at.z }, edge: away });
   }
   return out;
 }

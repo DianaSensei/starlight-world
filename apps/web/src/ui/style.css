@@ -696,6 +696,8 @@ h2 .edition { margin-left: 10px; }
 .touch .check .can, .touch .desk { display: none; }
 .touch .dash .big { font-size: 25px; }
 .touch .says, .touch.hud:has(.race:not([hidden])) .says { top: 48px; }
+/* Here the buttons at the top take two rows. */
+@media (max-width: 860px) { .touch .says, .touch.hud:has(.race:not([hidden])) .says { top: 80px; } }
 .touch .banner { padding: 8px 18px 10px; border-radius: 16px; }
 .touch .banner strong { font-size: 22px; }
 .touch .banner p { font-size: 13.5px; }

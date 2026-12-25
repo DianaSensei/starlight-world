@@ -14,7 +14,8 @@ import { plansPanel } from '../ui/plans';
 import { skyBox } from '../ui/sky';
 import { stallPanel } from '../ui/stall';
 import { Talk } from '../ui/talk';
-import { below, helm, hookOf } from './pilot';
+import { ARCADE, asked, GIVEN, SERVER } from './doors';
+import { below, helm, hookOf, strain } from './pilot';
 import { Riding } from './riding';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
@@ -29,7 +30,8 @@ import { pointed } from './pointing';
 import { blindfold, callee, myCloth, strike } from './pots';
 import { aloft } from './kiting';
 import { kiteBy } from '../view/flying';
-import { NetLink, SoloLink, type Link } from './link';
+import { NetLink } from './line';
+import { SoloLink, type Link } from './link';
 import { lineOf, Rod } from './rod';
 import { hanging } from './rope';
 import { placeAt } from './music';
@@ -41,13 +43,9 @@ import { bare, drum } from './drumming';
 import { myLion, prance } from './lion';
 import { washOf } from './water';
 import { Touch } from './touch';
-import { clearGame, FINGERS, lastTown, loadBar, loadGame, loadSettings, saveBar, saveSettings, saveTown, setAside } from './store';
-import { atHome, codeOf, linkTo, Neighbours, serverAt } from './where';
+import { clearGame, FINGERS, lastTown, loadBar, loadGame, loadSettings, saveBar, saveSettings, saveTown, setAside, stayedIn, stayIn } from './store';
+import { atHome, codeOf, linkTo, Neighbours } from './where';
 
-/** Neighbours on this machine while developing; on a real site their addresses come from the build. */
-const ARCADE = (import.meta.env.VITE_ARCADE_URL as string | undefined) ?? (atHome(location) ? 'http://localhost:5199/' : '');
-const GIVEN = import.meta.env.VITE_PHO_SERVER as string | undefined;
-const SERVER = serverAt(GIVEN, location);
 const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
 
 type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'pause' | 'ending';
@@ -141,8 +139,14 @@ export class App {
       view.fx.sparks(v3(p.x, p.y + 0.5, p.z), 5, 1.6, 3, 0.5, 3);
     };
     window.addEventListener('beforeunload', () => this.link.save());
+    // No sound before the first touch, and a phone that slept has stopped it.
+    window.addEventListener('pointerdown', () => this.mode === 'play' && this.sound.start());
+    document.addEventListener('visibilitychange', () => this.link.online && stayIn(this.town));
+    const was = stayedIn();
     this.solo(false);
     this.openMenu();
+    // Loaded again in the middle of a shared town. A link to another one goes first.
+    if (SERVER && was && [was, ''].includes(asked())) this.online(was, true);
   }
 
   /** From now on the game is played on the glass. */
@@ -164,14 +168,9 @@ export class App {
     m.onEvents = (e) => {
       this.view.events(e, m, this.eye.pos);
       this.sound.events(e.filter((x) => x.t !== 'beat' || x.who !== m.you));
-      for (const x of e) if (x.t === 'star' && x.landed) this.eye.shake = Math.max(this.eye.shake, clamp(1.1 - Math.hypot(x.at.x - this.eye.pos.x, x.at.z - this.eye.pos.z) / 90, 0, 0.9));
-      for (const x of e) {
-        if (x.t === 'land' && x.who === m.you) this.eye.land(12);
-        if (x.t === 'deliver' && x.xu && Math.hypot(x.at.x - this.eye.pos.x, x.at.z - this.eye.pos.z) < 30) this.eye.nod = 1;
-      }
+      this.eye.feel(e, m.you);
       for (const x of e) if (x.t === 'ping') this.hud.pings.add(x.at, x.who, x.what);
       for (const x of e) if (x.t === 'call' || x.t === 'whack') this.hud.atPots(x, m);
-      for (const x of e) if (x.t === 'boom') this.eye.shake = Math.max(this.eye.shake, clamp(1.4 - Math.hypot(x.at.x - this.eye.pos.x, x.at.y - this.eye.pos.y, x.at.z - this.eye.pos.z) / 22, 0, 1));
     };
     m.onNote = (n) => {
       this.hud.note(n);
@@ -180,6 +179,9 @@ export class App {
     };
     m.onChat = (from, text) => this.hud.chat(m.players.get(from)?.name ?? 'Đậu', text);
     m.onTown = (t) => {
+      this.panels.m = m;
+      // Opened before the town answered, or while its line was gone.
+      if (this.wasDone < 0 && this.panel === 'pause') this.open('pause');
       if (this.wasDone >= 0 && t.done.length > this.wasDone && t.done.includes('great')) this.finale.start(this.lastMe);
       this.wasDone = t.done.length;
       this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
@@ -193,6 +195,8 @@ export class App {
   }
   private solo(fresh: boolean): void {
     this.link?.close();
+    this.hud.lost(false);
+    stayIn('');
     if (fresh) clearGame();
     try {
       this.start(fresh);
@@ -239,14 +243,24 @@ export class App {
   /** Code of the shared town. */
   private town = '';
   private readonly near = new Neighbours(GIVEN, location);
-  private online(code: string): void {
+  private online(code: string, again = false): void {
     this.link.close();
-    const take = this.attach();
+    if (again) stayIn(code);
+    const first = this.attach();
     this.town = code;
     if (codeOf(code) === code) saveTown(code);
     // For the link in the pause menu; whoever came by a link has not asked yet.
     void this.near.ask();
-    this.link = new NetLink(`${SERVER}/?room=${encodeURIComponent(code)}`, take, this.myName, this.settings.color, (why) => this.backHome(why));
+    this.link = new NetLink(`${SERVER}/?room=${encodeURIComponent(code)}`, this.myName, this.settings.color, {
+      enter: (again) => {
+        stayIn(code);
+        this.hud.lost(false);
+        return again ? this.attach() : first;
+      },
+      lost: () => this.hud.lost(true, !!this.mirror.town),
+      // Loaded anew, this tab goes back in by itself.
+      over: (why, old) => (old ? location.reload() : this.backHome(why)),
+    }, again);
     this.play();
   }
   cmd(c: Command): void {
@@ -271,7 +285,7 @@ export class App {
         this.play();
       },
       online: SERVER ? (code) => this.online(code) : null,
-      asked: codeOf(new URLSearchParams(location.search).get('pho') ?? ''),
+      asked: asked(),
       last: lastTown(),
       near: async () => ({ towns: await this.near.ask(), door: atHome(location) && this.near.at ? `${this.near.at}${location.port && `:${location.port}`}` : '' }),
     });
@@ -339,12 +353,14 @@ export class App {
   };
   private open(p: Panel, con = 0, part = 0): void {
     const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch });
-    if (!this.mirror.town) return;
+    const t = this.mirror.town;
+    // Before the town has answered there is nothing to look up, but there is a way out.
+    if (!t && p !== 'pause') return;
     this.talk.close();
     this.lens.close();
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
-      settings: this.settings, apply: () => this.apply(), sandbox: this.mirror.town.sandbox, sky: this.mirror.town.sandbox ? skyBox(this.mirror.town, (c) => this.cmd(c)) : null, folk: this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
-      more: this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
+      settings: this.settings, apply: () => this.apply(), known: !!t, sandbox: !!t?.sandbox, sky: t?.sandbox ? skyBox(t, (c) => this.cmd(c)) : null, folk: t && this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
+      more: t && this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
         this.closePanel(true);
         this.keys.press(code);
         this.keys.down.delete(code);
@@ -719,6 +735,7 @@ export class App {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time, { tool: hands.tool, pulls: !!hands.pull, ride: ride?.con }), this.coach);
       hands.lead = this.coach.lead;
+      hands.near.board = this.coach.board;
       hud.check.frame(playing && !ride ? hands.bench() : null, t.orders.some((o) => o.from));
       hud.angling = this.rod.info;
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
@@ -743,16 +760,7 @@ export class App {
   private pace = 0;
 
   private hear(me: Vec, ride: { con: ConView } | null, dt: number): void {
-    let power = 0;
-    if (ride) {
-      let n = 0;
-      let s = 0;
-      for (const p of ride.con.parts) if ((partDef(p.kind).use ?? 0) > 200 && p.kind !== 'winch') {
-        n++;
-        s += Math.abs(ride.con.effort.get(p.id) ?? 0);
-      }
-      power = n ? (s / n) * ride.con.served : 0;
-    }
+    const power = ride ? strain(ride.con) : 0;
     const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
     this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.riding.speed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.riding.speed), breath: this.eye.diving ? this.mirror.me.air / this.mirror.me.lung : null, ...this.view.seasons.heard(me), land: this.terrain });
     this.sound.reels(this.mirror, dt, this.view.kites.singing);
