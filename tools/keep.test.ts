@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -24,7 +24,10 @@ if (!again) process.exit(1);
 process.on('SIGTERM', () => { say('asked'); process.exit(0); });
 setInterval(() => {}, 1000);`);
   let out = '';
-  const k = spawn(process.execPath, [path.join(import.meta.dirname, 'keep.mjs'), process.execPath, child]);
+  // Called through a link, as from /tmp on a Mac.
+  const link = path.join(dir, 'link.mjs');
+  symlinkSync(path.join(import.meta.dirname, 'keep.mjs'), link);
+  const k = spawn(process.execPath, [link, process.execPath, child]);
   k.stdout.on('data', (d) => (out += d));
   const ended = new Promise((done) => k.on('exit', (code) => done(code)));
   await until(() => read().length === 2);

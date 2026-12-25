@@ -1,6 +1,7 @@
 // node tools/keep.mjs <command …> : runs a program and starts it again whenever it goes away, until this one is told to stop.
 import { spawn } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const time = () => new Date().toLocaleString('sv-SE');
 /** Waits so long before the next try, ms: longer each time, and short again after it has run for a while. */
@@ -47,7 +48,8 @@ export function keep(command, { env = process.env, say = (s) => console.log(`${t
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Called by its name and not taken in by another script; the name may lead here through a link.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const it = keep(process.argv.slice(2));
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => void it.stop().then(() => {
     console.log(`${time()} stopped (${s})`);
