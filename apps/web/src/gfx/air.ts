@@ -183,7 +183,7 @@ vec4 m=mix(a,b,f.x);return mix(mix(m.x,m.y,f.y),mix(m.z,m.w,f.y),f.z);}`;
  */
 const settle = (bare: string): string => `
 {vec3 xg=cross(dFdx(vPositionW),dFdy(vPositionW));xg*=sign(dot(xg,vEyePosition.xyz-vPositionW))/max(length(xg),1e-9);float cv=max(airWet.y,airIce(vPositionW.xz)*.85)*(1.-airHot(vPositionW.xz));float bare=${bare};if(bare<2.5&&cv+airWet.x>.004){vec3 xn=normalize(vNormalW);float op=airOpen(vPositionW);
-if(cv>.004&&(bare<.5||bare>1.5)&&xn.y>.2){float g=airGrain(vPositionW*3.3)*.65+airGrain(vPositionW*9.)*.35;xS=smoothstep(0.,.14,xn.y-mix(1.16,.44,cv*op)+(g-.5)*.34)*smoothstep(-.3,.0,xg.y);surfaceAlbedo=mix(surfaceAlbedo,mix(mix(vec3(.97,.89,.78),vec3(.94,.9,.85),airMood.x),vec3(.86,.885,.93),airSun.w),xS);}
+if(cv>.004&&(bare<.5||bare>1.5)&&xn.y>.2){float g=airGrain(vPositionW*3.3)*.65+airGrain(vPositionW*9.)*.35;xS=smoothstep(0.,.14,xn.y-mix(1.16,.44,cv*op)+(g-.5)*.34)*smoothstep(-.3,.0,xg.y);surfaceAlbedo=mix(surfaceAlbedo,mix(mix(vec3(.95,.915,.865),vec3(.94,.905,.86),airMood.x),vec3(.86,.885,.93),airSun.w),xS);}
 xW=airWet.x*op*(1.-xS)*(.55+.45*xn.y)*(1.-.7*airHot(vPositionW.xz));surfaceAlbedo*=1.-.36*xW;}}`;
 
 export interface Skin {
@@ -238,6 +238,8 @@ if(vPositionW.y<0.){float sd=-vPositionW.y;float net=airNet(vPositionW.xz+airDir
 if(airTop.w>.5){vec3 ab=exp(-sd*vec3(.055,.016,.008));finalDiffuse*=ab*1.45;finalIrradiance*=ab*1.5;}
 // So it does for whoever looks down into it.
 else{vec3 ab=exp(-sd*vec3(.11,.02,.018));finalDiffuse*=ab*1.65;finalIrradiance*=ab*1.65;}}
+// Snow and sand that face the sun would leave the picture as one white patch, with a glare around it: they come close to white and keep their folds.
+{float lu=dot(finalDiffuse+finalIrradiance,vec3(.2126,.7152,.0722));if(lu>.5){float to=(.5+.31*(1.-exp((.5-lu)/.42)))/lu;finalDiffuse*=to;finalIrradiance*=to;}}
 finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${lit};`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'vec4 az=airHaze(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);',
     };
