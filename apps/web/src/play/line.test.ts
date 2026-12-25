@@ -44,7 +44,7 @@ const last = (): Wire => Wire.all.at(-1)!;
 const page = { visibilityState: 'visible', on: new Map<string, () => void>() };
 const add = (t: string, f: () => void): void => void page.on.set(t, f);
 
-function stay() {
+function stay(again = false) {
   const s = { log: [] as string[], got: [] as string[], link: undefined as unknown as Line };
   let n = 0;
   s.link = new NetLink('ws://town', 'An', 1, {
@@ -55,7 +55,7 @@ function stay() {
     },
     lost: () => s.log.push('lost'),
     over: (why, old) => s.log.push(old ? 'load anew' : `over: ${why}`),
-  });
+  }, again);
   return s;
 }
 const frames = (link: Line, ms: number): void => {
@@ -149,6 +149,24 @@ test('nobody waits when the network is back or the page is looked at again', () 
   // One try at a time.
   page.on.get('visibilitychange')!();
   expect(Wire.all.length).toBe(n + 1);
+});
+
+test('a page that was loaded anew while nobody answers goes on asking', () => {
+  const s = stay(true);
+  last().breaks();
+  expect(s.log).toEqual(['lost']);
+  vi.advanceTimersByTime(500);
+  // Not a word this time.
+  vi.advanceTimersByTime(6000 + 1000);
+  expect(Wire.all.length).toBe(3);
+  last().opens();
+  last().says(welcome);
+  expect(s.log).toEqual(['lost', 'in']);
+  // Loading it once more would not make it any newer.
+  const old = stay(true);
+  last().opens();
+  last().breaks(4003, 'Bản game đã cũ, tải lại trang nhé.');
+  expect(old.log).toEqual(['over: Bản game đã cũ, tải lại trang nhé.']);
 });
 
 test('some ends are for good', () => {

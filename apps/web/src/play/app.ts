@@ -146,7 +146,7 @@ export class App {
     this.solo(false);
     this.openMenu();
     // Loaded again in the middle of a shared town. A link to another one goes first.
-    if (SERVER && was && [was, ''].includes(asked())) this.online(was);
+    if (SERVER && was && [was, ''].includes(asked())) this.online(was, true);
   }
 
   /** From now on the game is played on the glass. */
@@ -240,8 +240,9 @@ export class App {
   /** Code of the shared town. */
   private town = '';
   private readonly near = new Neighbours(GIVEN, location);
-  private online(code: string): void {
+  private online(code: string, again = false): void {
     this.link.close();
+    if (again) stayIn(code);
     const first = this.attach();
     this.town = code;
     if (codeOf(code) === code) saveTown(code);
@@ -256,7 +257,7 @@ export class App {
       lost: () => this.hud.lost(true),
       // Loaded anew, this tab goes back in by itself.
       over: (why, old) => (old ? location.reload() : this.backHome(why)),
-    });
+    }, again);
     this.play();
   }
   cmd(c: Command): void {

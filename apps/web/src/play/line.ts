@@ -45,10 +45,14 @@ export class NetLink implements Link {
   private heard = 0;
   private seen = 0;
 
-  constructor(private readonly url: string, private readonly name: string, private readonly color: number, private readonly stay: Stay) {
+  /** `again`: this page was in the town before it was loaded anew, so it does not give up when nobody answers at first. */
+  constructor(private readonly url: string, private readonly name: string, private readonly color: number, private readonly stay: Stay, private readonly again = false) {
     window.addEventListener('online', this.now);
     document.addEventListener('visibilitychange', this.now);
     this.open();
+  }
+  private get belongs(): boolean {
+    return this.been || this.again;
   }
   private open(): void {
     this.rests = false;
@@ -66,7 +70,7 @@ export class NetLink implements Link {
       this.take?.(m);
     };
     ws.onclose = (e) => this.ended(e.code, e.reason || (open ? 'Mất kết nối với phố.' : 'Không vào được phố chung.'));
-    if (this.been) this.timer = setTimeout(() => this.ended(0, ''), ANSWERS);
+    if (this.belongs) this.timer = setTimeout(() => this.ended(0, ''), ANSWERS);
   }
   private welcome(): void {
     clearTimeout(this.timer);
@@ -85,19 +89,19 @@ export class NetLink implements Link {
   }
   private ended(code: number, why: string): void {
     this.cut(MENDS);
-    const again = this.been && (code < 4000 || code === SLOW);
+    const again = this.belongs && (code < 4000 || code === SLOW);
     if (!again || this.tries >= TRIES) {
       this.close();
       return this.stay.over(again ? 'Mất kết nối với phố, thử mãi chưa nối lại được.' : why, this.been && code === OLD);
     }
-    if (this.take) this.stay.lost();
+    if (!this.tries) this.stay.lost();
     this.take = null;
     this.rests = true;
     this.timer = setTimeout(() => this.open(), WAITS[Math.min(this.tries++, WAITS.length - 1)]);
   }
   /** The network is back, or somebody looks at the page again: no need to wait any longer. */
   private readonly now = (): void => {
-    if (this.take || !this.been || document.visibilityState === 'hidden') return;
+    if (this.take || !this.belongs || document.visibilityState === 'hidden') return;
     this.tries = 0;
     if (!this.rests) return;
     clearTimeout(this.timer);

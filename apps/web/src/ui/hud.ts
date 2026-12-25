@@ -124,13 +124,15 @@ export class Hud {
   private orderKey = '';
   private coachKey = '';
 
+  private readonly status = el('div.status');
+
   constructor() {
     this.orders.append(this.coachBox, this.orderList);
     this.skies.onNote = (kind, line, more) => this.note({ kind, text: line, more });
-    const status = el('div.status',
+    this.status.append(
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.mends, this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, this.status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.mends, this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -160,6 +162,7 @@ export class Hud {
 
   frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: Drive | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
+    show(this.status, !!t);
     const pulls = this.tug.frame(m, cam, playing, performance.now() / 1000);
     this.root.classList.toggle('blind', this.blind.frame(m, cam, playing, dt));
     const look = cam.getDirection(Vector3.Backward());
