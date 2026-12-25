@@ -119,7 +119,8 @@ for (const [x, z, y] of [[-63.4, 20.6, -0.4], [-68.6, 19.6, -0.1]]) put('planter
 put('workbench', 'home', 3, -56.9, 34.1, -2.18, 0);
 put('barrel', 'home', 3, -57.6, 35.9, 0.6, 0);
 for (const [z, c] of [[36.6, 6], [43.4, 3]] as const) put('banner', 'home', 3, -43.4, z, 0.3, c);
-for (const x of [-37, -31, -26]) for (const z of [37.2, 42.8]) put('toro', 'road', rawHeight(x, z) - 0.05, x, z, 0, 0);
+// So far apart that a cart gets between them, also onto a bridge that somebody has widened to one side only.
+for (const x of [-37, -31, -26]) for (const z of [36.4, 43.6]) put('toro', 'road', rawHeight(x, z) - 0.05, x, z, 0, 0);
 for (const [x, z, c] of [[14.5, -68, 8], [33, -69.6, 9], [35.5, -59, 8]] as const) put('blossom', 'hill', 24, x, z, x, c);
 for (const [x, z] of [[21, -65.2], [27, -65.2]]) put('toro', 'hill', 24, x, z, 0, 0);
 for (const [x, z] of [[129.4, 61.6], [130.1, 61.2], [138.6, 79]]) put('barrel', 'village', 2, x, z, x, 0);
