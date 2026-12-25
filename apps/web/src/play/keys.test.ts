@@ -71,6 +71,24 @@ describe('the mouse', () => {
   });
 });
 
+it('takes a pinch in Safari, which has an event of its own for it, and never lets it enlarge the page', () => {
+  const pinch = (type: string, scale: number): Event => {
+    const e = Object.assign(new Event(type, { cancelable: true }), { scale });
+    win.dispatchEvent(e);
+    return e;
+  };
+  expect(pinch('gesturestart', 1).defaultPrevented).toBe(true);
+  pinch('gesturechange', 1.4);
+  expect(keys.wheel).toBe(0);
+  // Twice as far apart, in two gestures: some four steps nearer each time.
+  keys.lock();
+  for (let i = 0; i < 2; i++) {
+    pinch('gesturestart', 1);
+    for (const x of [1.2, 1.5, 1.7, 2]) pinch('gesturechange', x);
+  }
+  expect(keys.wheel).toBeCloseTo((-2 * Math.log(2) * 100) / 17);
+});
+
 it('asks for a mouse without acceleration when that is wanted, and takes the usual one where there is none', async () => {
   keys.raw = true;
   keys.lock();

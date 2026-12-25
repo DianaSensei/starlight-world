@@ -1,6 +1,6 @@
 import type { PlayerInput } from '@starlight/sim';
 import type { Tool } from './hands';
-import { Scroll, type Slide } from './scroll';
+import { PINCH, Scroll, type Slide } from './scroll';
 
 /** So far in one event between small ones is a fault of the browser and not of the hand, px. */
 const LEAP = 400;
@@ -96,6 +96,18 @@ export class Keys {
       this.dx += s.x;
       this.dy += s.y;
     }, { passive: false });
+    // Safari tells of a pinch in its own way: how much larger than at its start.
+    let wide = 1;
+    window.addEventListener('gesturestart', (e) => {
+      e.preventDefault();
+      wide = 1;
+    });
+    window.addEventListener('gesturechange', (e) => {
+      e.preventDefault();
+      const { scale } = e as Event & { scale: number };
+      if (this.locked && scale > 0) this.wheel -= (Math.log(scale / wide) * 100) / PINCH;
+      wide = scale;
+    });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
       if (!this.locked) this.clear();

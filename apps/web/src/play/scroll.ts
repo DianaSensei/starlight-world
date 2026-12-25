@@ -30,7 +30,7 @@ const SLOWLY = 0.35;
 const KNOCK = 50;
 /** Two fingers that make a step of a wheel, px, for those who want to zoom with them; and a pinch, in the units of the browser: 69 is twice as far apart. */
 const STEP = 60;
-const PINCH = 17;
+export const PINCH = 17;
 
 /** A slowly turned wheel on a Mac: a tenth of a line in 65536ths of it, 40 px a line. Fingers give whole pixels. */
 const knocks = (d: number): boolean => !Number.isInteger(d * 8) && Math.abs((d / 40) * 65536 - Math.round((d / 40) * 65536)) < 1e-6;
