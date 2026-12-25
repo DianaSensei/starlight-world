@@ -125,8 +125,9 @@ def p_fern(s):
     s.crag((0, -.03, -.03), (.16, .07, .1), 'rock', 9, 8, 1)
 
 
-def vines(s, n=7, seed=8):
-    """Strands of ivy that wander down from a ledge, fork, and hold their leaves out every way: from below as from above some of them show their face."""
+def vines(s, n=7, seed=8, far=False):
+    """Strands of ivy that wander down from a ledge, fork, and hold their leaves out every way: from below as from above some of them show their face.
+    far: the same strands for eyes far away, as flat bands with every second leaf, larger and plain."""
     rnd = random.Random(seed)
     cards = []
 
@@ -139,18 +140,32 @@ def vines(s, n=7, seed=8):
         root, tip = p + look * .012, p + e * w * 2.1 - look * w * .25
         rib = root + e * w * .9 + look * w * .16
         c = ('leaf', 'leafdeep', 'leaf2', 'leaf')[rnd.randrange(4)]
+        if far:
+            q = [root, root + e * w * .7 + g * .8, tip, root + e * w * .7 - g * .8]
+            cards.append((q if (q[1] - q[0]).cross(q[2] - q[0]).dot(look) > 0 else q[::-1], c))
+            return
         for d in (-1, 1):
             q = [root, rib, tip, root + e * w * .95 + g * d * .62, root + e * w * .1 + g * d * .78]
             nn = (q[2] - q[1]).cross(q[3] - q[1])
             cards.append((q if nn.dot(look) > 0 else q[::-1], c))
 
     def strand(way, l, r, w, fork):
-        s.limb([tuple(p) for p in way], r, r * .45, 'leafdeep', 3, 1, 0)
+        if far:
+            half = Vector((r * 1.2, 0, 0))
+            line = way[::2] if len(way) > 3 else [way[0], way[-1]]
+            cards.extend(([a - half, b - half, b + half, a + half], 'leafdeep') for a, b in zip(line, line[1:]))
+        else:
+            s.limb([tuple(p) for p in way], r, r * .45, 'leafdeep', 3, 1, 0)
         k = max(3, int(l * 10))
         for i in range(k):
             u = .35 + (len(way) - 1.36) * i / k
             p = way[int(u)].lerp(way[int(u) + 1], u % 1)
-            leaf(p, w * rnd.uniform(.8, 1.2) * (1.1 - .55 * i / k), 1 if i % 2 else -1)
+            was = rnd.getstate()
+            if not far or i % 4 in (0, 3):
+                leaf(p, (1.4 if far else 1) * w * rnd.uniform(.8, 1.2) * (1.1 - .55 * i / k), 1 if i % 2 else -1)
+            # Both have their strands in the same places.
+            rnd.setstate(was)
+            rnd.random()
         for _ in range(fork):
             u = rnd.uniform(1.2, len(way) - 1.8)
             p = way[int(u)].lerp(way[int(u) + 1], u % 1)
@@ -172,3 +187,9 @@ def vines(s, n=7, seed=8):
 def p_vine(s):
     """Vines that hang down over a ledge. +Z looks down the slope."""
     vines(s)
+
+
+@model
+def p_vine2(s):
+    """The same vines from far away."""
+    vines(s, far=True)

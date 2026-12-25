@@ -17,7 +17,7 @@ interface Spire {
   seg: number;
   seed: number;
 }
-const BODY: Spire = { x: 0, y: -0.7, z: 0, r: SKY.r * 0.985, deep: 22, seg: 104, seed: 1 };
+const BODY: Spire = { x: 0, y: -0.7, z: 0, r: SKY.r * 0.985, deep: 22, seg: 72, seed: 1 };
 /** Smaller ones around the big one: which way, how far out, width, depth. */
 const PEAKS: readonly Spire[] = [
   [0.5, 9.5, 5.6, 12.5],
@@ -27,7 +27,7 @@ const PEAKS: readonly Spire[] = [
   [4.1, 9.8, 5.2, 13.2],
   [5.0, 12.4, 4.3, 7.8],
   [5.75, 8.4, 5.4, 11.4],
-].map(([a, out, r, deep], i) => ({ x: Math.cos(a) * out, y: -3.4, z: Math.sin(a) * out, r, deep, seg: 30, seed: 11 + i * 7 }));
+].map(([a, out, r, deep], i) => ({ x: Math.cos(a) * out, y: -3.4, z: Math.sin(a) * out, r, deep, seg: 20, seed: 11 + i * 7 }));
 
 /** Beds of rock, one under the other: how far down each begins, as a share of the whole, thin ones among thick ones. */
 function beds(s: Spire): number[] {
@@ -116,7 +116,26 @@ export function islandShape(): { pos: number[]; nor: number[]; idx: number[] } {
   shape.band([round(0, 0), round(8, 0), round(SKY.r - 1, 0)], 'top');
   shape.band([round(SKY.r - 1, 0), round(SKY.r - 0.35, -0.06), round(SKY.r, -0.32), round(BODY.r * 0.985, BODY.y)]);
   for (const s of [BODY, ...PEAKS]) spire(shape, s);
-  return shape;
+  return { ...shape, idx: seen(shape) };
+}
+/** The triangles anybody can see, without those deep inside another spire, and the outermost first: what they hide is then never painted. */
+function seen({ pos, nor, idx }: Shape): number[] {
+  const buried = (i: number): boolean =>
+    [BODY, ...PEAKS].some((s) => {
+      const t = (SKY.h + s.y - pos[i * 3 + 1]) / s.deep;
+      // Folds and faults move a bed by up to 2.6 m, and no gully is deeper than three tenths.
+      const [up, down] = [t - 2.6 / s.deep, t + 2.6 / s.deep];
+      return up > 0 && down < 1 && Math.hypot(pos[i * 3] - SKY.x - s.x, pos[i * 3 + 2] - SKY.z - s.z) < s.r * wide(down) * 0.66;
+    });
+  const tris: { at: number; out: number }[] = [];
+  for (let at = 0; at < idx.length; at += 3) {
+    const own = [idx[at], idx[at + 1], idx[at + 2]];
+    if (own.every(buried)) continue;
+    let out = 0;
+    for (const i of own) out += (pos[i * 3] - SKY.x) * nor[i * 3] + (pos[i * 3 + 1] - SKY.h + 6) * nor[i * 3 + 1] + (pos[i * 3 + 2] - SKY.z) * nor[i * 3 + 2];
+    tris.push({ at, out });
+  }
+  return tris.sort((a, b) => b.out - a.out).flatMap(({ at }) => [idx[at], idx[at + 1], idx[at + 2]]);
 }
 export function skyIsland(scene: Scene, mat: Material): Mesh {
   const shape = islandShape();

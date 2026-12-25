@@ -55,6 +55,7 @@ export const TIERS: Record<Tier, Quality> = {
 };
 
 const ORDER = ['lawn', 'skyisland', 'land', 'sky', DRY];
+const LAND = ORDER.indexOf('land');
 const CREASE = 1.15;
 // Creases are found in the picture of depths, which knows nothing of see-through things: water, clouds and falls would
 // wear the creases of what lies behind them. Those add their cover to the alpha of the picture, above the 1 of solid things.
@@ -149,7 +150,11 @@ export class Stage {
     });
     // Near things first, then grass, ground and sky, so that covered pixels are skipped.
     const rank = (m: SubMesh): number => ORDER.indexOf(m.getMesh().name);
-    s.setRenderingOrder(0, (a, b) => rank(a) - rank(b));
+    const far = (m: SubMesh): number => Vector3.DistanceSquared(m.getBoundingInfo().boundingSphere.centerWorld, this.camera.position);
+    s.setRenderingOrder(0, (a, b) => {
+      const k = rank(a);
+      return k - rank(b) || (k === LAND ? far(a) - far(b) : 0);
+    });
     // Before all else, on the picture as bright as it was painted: afterwards nothing shows any more how much of it is water.
     if (q.ssao && SSAO2RenderingPipeline.IsSupported) {
       const o = (this.crease = new SSAO2RenderingPipeline('ssao', s, { ssaoRatio: 0.5, blurRatio: 0.5 }, [this.camera], false, Constants.TEXTURETYPE_HALF_FLOAT));

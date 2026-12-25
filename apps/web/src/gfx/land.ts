@@ -11,59 +11,67 @@ import { slopes } from './slopes';
 
 /** The bed goes on this far behind the end of the map, metres: clear water would show that there is nothing. */
 const BEYOND = 260;
-/** Ground of the whole map, and the bed around it. */
-export function landMesh(scene: Scene, t: Terrain, mat: Material): Mesh {
-  const [n, rim] = [t.w * t.d, 2 * (t.w + t.d) - 4];
-  const pos = new Float32Array((n + rim) * 3);
-  const nor = new Float32Array((n + rim) * 3);
-  const idx = new Uint32Array(((t.w - 1) * (t.d - 1) + rim) * 6);
+/** The ground is cut into squares this wide, metres: only those in sight are drawn. */
+const TILE = 45;
+interface Ground {
+  pos: Float32Array;
+  nor: Float32Array;
+  idx: Uint32Array;
+}
+/** The squares of the ground, and last of all the bed around the map. */
+export function landTiles(t: Terrain): Ground[] {
   const h = (i: number, j: number): number => t.heights[Math.min(t.d - 1, Math.max(0, j)) * t.w + Math.min(t.w - 1, Math.max(0, i))];
-  let o = 0;
-  for (let j = 0; j < t.d; j++)
-    for (let i = 0; i < t.w; i++) {
-      const k = (j * t.w + i) * 3;
-      pos[k] = MAP.x0 + i;
-      pos[k + 1] = h(i, j);
-      pos[k + 2] = MAP.z0 + j;
-      const dx = h(i - 1, j) - h(i + 1, j);
-      const dz = h(i, j - 1) - h(i, j + 1);
-      const l = Math.hypot(dx, 2, dz);
-      nor[k] = dx / l;
-      nor[k + 1] = 2 / l;
-      nor[k + 2] = dz / l;
-      if (i < t.w - 1 && j < t.d - 1) {
-        const a = j * t.w + i;
-        // Winding for a right-handed scene; the diagonal matches the physics height field.
-        idx.set([a, a + 1, a + t.w, a + 1, a + t.w + 1, a + t.w], o);
-        o += 6;
-      }
+  const out: Ground[] = [];
+  for (let j0 = 0; j0 < t.d - 1; j0 += TILE)
+    for (let i0 = 0; i0 < t.w - 1; i0 += TILE) {
+      const [w, d] = [Math.min(TILE, t.w - 1 - i0) + 1, Math.min(TILE, t.d - 1 - j0) + 1];
+      const g = { pos: new Float32Array(w * d * 3), nor: new Float32Array(w * d * 3), idx: new Uint32Array((w - 1) * (d - 1) * 6) };
+      let o = 0;
+      for (let v = 0; v < d; v++)
+        for (let u = 0; u < w; u++) {
+          const [a, i, j] = [v * w + u, i0 + u, j0 + v];
+          g.pos.set([MAP.x0 + i, h(i, j), MAP.z0 + j], a * 3);
+          const dx = h(i - 1, j) - h(i + 1, j);
+          const dz = h(i, j - 1) - h(i, j + 1);
+          const l = Math.hypot(dx, 2, dz);
+          g.nor.set([dx / l, 2 / l, dz / l], a * 3);
+          if (u === w - 1 || v === d - 1) continue;
+          // Winding for a right-handed scene; the diagonal matches the physics height field.
+          g.idx.set([a, a + 1, a + w, a + 1, a + w + 1, a + w], o);
+          o += 6;
+        }
+      out.push(g);
     }
-  const edge = (r: number): [number, number] => (r < t.w ? [r, 0] : r < t.w + t.d - 1 ? [t.w - 1, r - t.w + 1] : r < 2 * t.w + t.d - 2 ? [2 * t.w + t.d - 3 - r, t.d - 1] : [0, rim - r]);
   // Once round the edge, and every point of it again far outside.
+  const rim = 2 * (t.w + t.d) - 4;
+  const g = { pos: new Float32Array(rim * 6), nor: new Float32Array(rim * 6), idx: new Uint32Array(rim * 6) };
+  const edge = (r: number): [number, number] => (r < t.w ? [r, 0] : r < t.w + t.d - 1 ? [t.w - 1, r - t.w + 1] : r < 2 * t.w + t.d - 2 ? [2 * t.w + t.d - 3 - r, t.d - 1] : [0, rim - r]);
   for (let r = 0; r < rim; r++) {
     const [i, j] = edge(r);
-    const [a, k] = [j * t.w + i, (n + r) * 3];
-    pos[k] = pos[a * 3] + BEYOND * (i ? (i < t.w - 1 ? 0 : 1) : -1);
-    pos[k + 1] = pos[a * 3 + 1] - 2;
-    pos[k + 2] = pos[a * 3 + 2] + BEYOND * (j ? (j < t.d - 1 ? 0 : 1) : -1);
-    nor[k + 1] = 1;
+    const [x, y, z] = [MAP.x0 + i, h(i, j), MAP.z0 + j];
+    g.pos.set([x, y, z], r * 3);
+    g.pos.set([x + BEYOND * (i ? (i < t.w - 1 ? 0 : 1) : -1), y - 2, z + BEYOND * (j ? (j < t.d - 1 ? 0 : 1) : -1)], (rim + r) * 3);
+    g.nor[r * 3 + 1] = g.nor[(rim + r) * 3 + 1] = 1;
     const e = (r + 1) % rim;
-    const [i1, j1] = edge(e);
-    const b = j1 * t.w + i1;
-    idx.set([a, n + r, b, b, n + r, n + e], o);
-    o += 6;
+    g.idx.set([r, rim + r, e, e, rim + r, rim + e], r * 6);
   }
-  const d = new VertexData();
-  d.positions = pos;
-  d.normals = nor;
-  d.indices = idx;
-  const m = new Mesh('land', scene);
-  d.applyToMesh(m);
-  m.material = mat;
-  m.receiveShadows = true;
-  m.isPickable = false;
-  m.freezeWorldMatrix();
-  return m;
+  out.push(g);
+  return out;
+}
+/** Ground of the whole map, and the bed around it. */
+export function landMesh(scene: Scene, t: Terrain, mat: Material): void {
+  for (const g of landTiles(t)) {
+    const d = new VertexData();
+    d.positions = g.pos;
+    d.normals = g.nor;
+    d.indices = g.idx;
+    const m = new Mesh('land', scene);
+    d.applyToMesh(m);
+    m.material = mat;
+    m.receiveShadows = true;
+    m.isPickable = false;
+    m.freezeWorldMatrix();
+  }
 }
 
 /** The four lawns of the home yard, between the paved court, the paths and the ring walk; the ground shader draws the same shape. */
@@ -90,6 +98,8 @@ export const isFree = (avoid: (x: number, z: number) => boolean, verge = 0) => (
 
 /** From here on flowers are drawn with a lighter model, metres. */
 const NEAR = 11;
+/** And vines from here on. */
+const VINE = 20;
 /** Paints of whole drifts of flowers. */
 const DRIFTS = [9, 9, 8, 5, 3, 1, 6, 8] as const;
 
@@ -124,7 +134,7 @@ export class Plants {
       const two = [make(n, cast, near), make(`${n}.far`, cast, undefined, near)];
       return { add: (...at) => two.forEach((b) => b.add(...at)), end: () => two.forEach((b) => b.end()) };
     };
-    const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true, 21), pine2: make('p_pine2', true, undefined, 21), palm: make('p_palm', true, 26), palm2: make('p_palm2', true, undefined, 26), rock: duo('p_rock', 22), rockdark: duo('p_rockdark', 22), rocksnow: duo('p_rocksnow', 22), lily: duo('p_lily', 16, false), moss: duo('p_cliff', 40), bare: duo('p_cliff2', 40), dark: duo('p_cliffdark', 40), snow: duo('p_cliffsnow', 40), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
+    const tall = { bush: make('p_bush', true, 24), bush2: make('p_bush2', true, undefined, 24), pine: make('p_pine', true, 21), pine2: make('p_pine2', true, undefined, 21), palm: make('p_palm', true, 26), palm2: make('p_palm2', true, undefined, 26), rock: duo('p_rock', 22), rockdark: duo('p_rockdark', 22), rocksnow: duo('p_rocksnow', 22), lily: duo('p_lily', 16, false), moss: duo('p_cliff', 24), bare: duo('p_cliff2', 24), dark: duo('p_cliffdark', 24), snow: duo('p_cliffsnow', 24), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
     tall.bush.shy = 2.6;
     // What can be dug or picked stands clear of bushes and boulders.
     const nodes = resourceNodes(t);
@@ -218,9 +228,13 @@ export class Plants {
       if (r() < 0.7) sprig(low.grass, at, a * 3, 0.8 + r() * 0.6);
       else sprig(flower, at, a * 3, 1, 1 + Math.floor(r() * 8));
     }
-    const steep = { fern: make('p_fern', false, 55), vine: make('p_vine', false, 70), scree: make('p_scree', false, 60), screedark: make('p_screedark', false, 60), rocksnow: tall.rocksnow };
-    slopes(t, density, free, (kind, at, q, size, yaw) => (kind === 'grass' ? sprig(low.grass, at, yaw, size) : void steep[kind].add(at, q, size)));
-    hangings((kind, at, q, size) => (kind === 'fern' || kind === 'vine' ? steep[kind] : tall[kind]).add(at, q, size));
+    const steep = { fern: make('p_fern', false, 55), vine: make('p_vine', false, VINE), vine2: make('p_vine2', false, 70, VINE), scree: make('p_scree', false, 60), screedark: make('p_screedark', false, 60), rocksnow: tall.rocksnow };
+    const lay = (kind: Exclude<keyof typeof steep, 'vine2'>, at: Vec, q: Quat, size: number): void => {
+      steep[kind].add(at, q, size);
+      if (kind === 'vine') steep.vine2.add(at, q, size);
+    };
+    slopes(t, density, free, (kind, at, q, size, yaw) => (kind === 'grass' ? sprig(low.grass, at, yaw, size) : lay(kind, at, q, size)));
+    hangings((kind, at, q, size) => (kind === 'fern' || kind === 'vine' ? lay(kind, at, q, size) : void tall[kind].add(at, q, size)));
     for (const x of [...Object.values(tall), ...Object.values(steep)]) x.end();
     this.clear(() => false);
   }
