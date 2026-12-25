@@ -64,9 +64,12 @@ void lay(float l,float k,vec2 p,vec2 dx,vec2 dy,float tile,float bump,vec3 tint,
 vec4 a=textureGrad(surfA,vec3(p/tile,l),dx/tile,dy/tile);vec4 b=textureGrad(surfB,vec3(p/tile,l),dx/tile,dy/tile);if(l>4.5&&l<5.5)gAsh=a.a;
 k=smoothstep(.26,.74,k+(a.a-gH)*2.6*k*(1.-k));vec2 s=b.xy*2.-1.;gC=mix(gC,a.rgb*a.rgb*tint,k);gS=mix(gS,(U*s.x+V*s.y)*bump,k);gH=mix(gH,a.a,k);gR=mix(gR,b.z,k);}
 // Wind has combed the snow into long low ridges, blue in their lee, and loose grains lie on top.
-void drifts(vec2 g,vec2 gx,vec2 gy,float k){float fw=length(gx)+length(gy);float by=k*landEnv.z*(1.-sst(.03,.12,fw));gI=max(gI,k);if(by<.01)return;
-mat2 m=mat2(.33,.36,-.16,.74);vec2 q=m*g+.11*sin(g.yx*vec2(.9,1.3)+1.7*sin(g*.37));vec4 r=textureGrad(surfA,vec3(q*.42,${LAYER.noise}.),m*gx*.42,m*gy*.42);vec2 s=(textureGrad(surfB,vec3(q*.42,${LAYER.noise}.),m*gx*.42,m*gy*.42).xy*2.-1.)*m;
-gS+=vec3(s.x,0.,s.y)*1.1*by;gC*=mix(vec3(1.),mix(vec3(.84,.90,1.),vec3(1.05,1.04,1.02),sst(.25,.8,r.a*.7+r.r*.3)),by*.7);
+void drifts(vec2 g,vec2 gx,vec2 gy,float k){float fw=length(gx)+length(gy);float by=k*landEnv.z*(1.-sst(.03,.12,fw));gI=max(gI,k);mat2 m=mat2(.33,.36,-.16,.74);
+// Broad banks, which carry from far off: shaded on the side away from the sun, and blue where they are low.
+float bank=k*(1.-sst(.12,.45,fw));if(bank>.01){vec4 b=textureGrad(surfA,vec3(m*g*.09,${LAYER.noise}.),m*gx*.09,m*gy*.09);vec2 bs=(textureGrad(surfB,vec3(m*g*.09,${LAYER.noise}.),m*gx*.09,m*gy*.09).xy*2.-1.)*m;
+gS+=vec3(bs.x,0.,bs.y)*.8*bank;gC*=mix(vec3(1.),mix(vec3(.86,.915,.99),vec3(1.03,1.02,1.),sst(.3,.7,b.r)),bank*.8);}if(by<.01)return;
+vec2 q=m*g+.11*sin(g.yx*vec2(.9,1.3)+1.7*sin(g*.37));vec4 r=textureGrad(surfA,vec3(q*.42,${LAYER.noise}.),m*gx*.42,m*gy*.42);vec2 s=(textureGrad(surfB,vec3(q*.42,${LAYER.noise}.),m*gx*.42,m*gy*.42).xy*2.-1.)*m;
+gS+=vec3(s.x,0.,s.y)*1.1*by;gC*=mix(vec3(1.),mix(vec3(.76,.85,.97),vec3(1.07,1.05,1.02),sst(.25,.8,r.a*.7+r.r*.3)),by*.85);
 float fin=by*(1.-sst(.004,.014,fw));if(fin>.01){vec4 z=textureGrad(surfA,vec3(g*3.1,${LAYER.noise}.),gx*3.1,gy*3.1);vec2 zs=textureGrad(surfB,vec3(g*3.1,${LAYER.noise}.),gx*3.1,gy*3.1).xy*2.-1.;gC*=1.+.2*(z.b-.5)*fin;gS+=vec3(zs.x,0.,zs.y)*.35*fin;}}
 float disc(vec2 p,vec2 c,float r,float w){return 1.-sst(r-w,r+w,length(p-c));}
 /** Stones of a pavement: x distance to the joint, y a number for the stone, zw which way its edge leans. */
@@ -174,7 +177,7 @@ vec3 lc=airYear.x>.5?mix(vec3(.82,.34,.46),vec3(.86,.55,.62),pick):pick<.4?vec3(
 lc*=.82+.3*sst(.0,.03,abs(lp.y));in0*=1.-sst(.035,.07,lf);gC=mix(gC,lc,in0);gR=mix(gR,.75,in0);gH=mix(gH,.7,in0);gO=mix(gO,1.,in0);}}
 // Weather: snow settles where the sky is open, thinner on trodden stone; water darkens the ground and stands in hollows.
 if(airWet.x+airWet.y>.004){float op=airOpen(vPositionW);float trod=max(gT,max(mk,max(hm,hp)));float cv=airWet.y*op*(1.-hot)*(1.-cold)*sst(.25,.8,w.y+n3*.25);
-float sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n2-.3*n3-.18*kh(floor(vec3(g*.9,2.)))),0.,1.);if(sk>.004){${lay('snow', 'sk', 'mix(mix(vec3(.96,.87,.75),vec3(.93,.885,.83),airMood.x),vec3(.84,.865,.91),airSun.w)', 1.5)}drifts(g,gx,gy,sk*(1.-.7*trod));gO=mix(gO,1.,sk);}
+float sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n2-.3*n3-.18*kh(floor(vec3(g*.9,2.)))),0.,1.);if(sk>.004){${lay('snow', 'sk', 'mix(mix(vec3(.94,.90,.845),vec3(.93,.895,.85),airMood.x),vec3(.84,.865,.91),airSun.w)', 1.5)}drifts(g,gx,gy,sk*(1.-.7*trod));gO=mix(gO,1.,sk);}
 float wt=airWet.x*op*(1.-sk)*(1.-.65*hot)*step(0.,w.y);float dip=na.g*.45+nb.r*.55+.12*(n3-.5);gP=sst(.60,.67,dip+.07*trod)*sst(.975,.992,up)*sst(.35,1.,wt)*sst(1.2,1.7,w.y);
 gC*=mix(1.,.6,wt);gR=mix(gR,min(gR,mix(.5,.3,trod)),wt*.8);gC*=mix(1.,.62,gP);gR=mix(gR,.06+.2*airMood.x,gP);gS*=1.-.94*gP;gO=mix(gO,1.,gP);gF=max(gP,wt*trod*.6);gL=1.-.34*gF;gP=max(gP,wt*trod*.35);
 if(airWet.w>.03&&gP>.02&&length(gx)+length(gy)<.03){for(int k=0;k<3;k++){vec2 rq=g*(2.1+.5*float(k))+float(k)*3.7;vec2 ri=floor(rq);float rh=kh(vec3(ri,float(k)));float rt=fract(landEnv.x*1.15+rh*7.);if(rh>airWet.w)continue;vec2 rf=rq-ri-.5-.3*vec2(fract(rh*17.)-.5,fract(rh*31.)-.5);float rr=length(rf);float rw=(rr-rt*.42)*26.;gS.xz+=rf/max(rr,.02)*sin(rw)*exp(-rw*rw*.16)*(1.-rt)*.5*gP;}}}
