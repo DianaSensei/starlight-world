@@ -10,9 +10,9 @@ import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
 
 /** Height of the light when it has to be found from far away, metres. */
 const TALL = 26;
-Effect.ShadersStore.pdVeilVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 world;uniform mat4 viewProjection;varying vec3 w;varying float h;varying float a;varying vec2 o;void main(){vec4 p=world*vec4(position,1.);w=p.xyz;o=position.xz;h=(position.y+.5)*length(world[1].xyz);a=atan(position.x,position.z);gl_Position=viewProjection*p;}';
-Effect.ShadersStore.pdVeilFragmentShader = `precision highp float;varying vec3 w;varying float h;varying float a;varying vec2 o;uniform vec3 eye;uniform vec4 tone;${AIR_ALL}
-void main(){float t=airDir.w;float d=length(eye-w);
+Effect.ShadersStore.pdVeilVertexShader = 'precision highp float;attribute vec3 position;uniform mat4 world;uniform mat4 viewProjection;varying vec3 w;varying float tall;varying float a;varying vec2 o;void main(){vec4 p=world*vec4(position,1.);w=p.xyz;o=position.xz;tall=(position.y+.5)*length(world[1].xyz);a=atan(position.x,position.z);gl_Position=viewProjection*p;}';
+Effect.ShadersStore.pdVeilFragmentShader = `precision highp float;varying vec3 w;varying float tall;varying float a;varying vec2 o;uniform vec3 eye;uniform vec4 tone;${AIR_ALL}
+void main(){float t=airDir.w;float d=length(eye-w);float h=max(tall,0.);// At an edge seen from above the height runs on below nothing, and the light of it would have no end.
 // Seen edge-on the curtain would end in a hard line. The pillar is as bright as it is deep there.
 float face=abs(dot(normalize(o),normalize(eye.xz-w.xz)));float side=smoothstep(.02,.5,face);
 float slow=.5+.5*sin(a*3.+t*.7)*sin(a*5.-t*.43+1.);

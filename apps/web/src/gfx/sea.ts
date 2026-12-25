@@ -36,11 +36,11 @@ return vec3(g,top);}
 // The finest ripples, a hand wide and less. They hardly move the picture of the sky, but break the sun into sparks.
 vec2 fine(vec2 q){vec2 g=vec2(0.);float a=1.;for(int k=0;k<3;k++){vec2 o=q+vec2(p.x*(.5+.3*float(k)),-p.x*.37);vec2 i=floor(o);vec2 f=o-i;vec2 u=f*f*(3.-2.*f);vec2 d=6.*f*(1.-f);float A=h2(i),B=h2(i+vec2(1,0)),C=h2(i+vec2(0,1)),D=h2(i+vec2(1,1));
 g+=a*d*vec2(mix(B-A,D-C,u.y),mix(C-A,D-B,u.x));q=mat2(.8,.6,-.6,.8)*q*1.9;a*=.8;}return g;}
-// From afar the waves that throw the sun back are smaller than a pixel: here one flashes and there one, each a few pixels wide.
-float glitter(vec2 w,float foot,vec3 v,vec2 sl,vec3 sunDir,float rough){float o=log2(max(foot,.01)*3.1);float k=floor(o);float sum=0.;
-for(int j=0;j<2;j++){vec2 q=w*exp2(-k-float(j));vec2 i=floor(q);float a=h2(i+k*7.+float(j)*7.);float b=h2(i.yx+31.7+k*3.+float(j)*3.);float t=p.x*(.5+.5*a)+b*9.;
-vec2 s=(vec2(a,b)-.5)*.34*rough+vec2(sin(t*1.7),cos(t*1.3))*.05;float hit=dot(reflect(-v,normalize(vec3(-sl.x-s.x,1.,-sl.y-s.y))),sunDir);vec2 f=q-i-.5;
-sum+=smoothstep(.975,.998,hit)*smoothstep(.5,.12,length(f))*(j==0?1.-fract(o):fract(o));}return sum;}
+// From afar the waves that throw the sun back are smaller than a pixel: here one flashes and there one, each a few pixels wide. Each lies somewhere else in its square, and the squares are turned, or they would stand in rows.
+float glitter(vec2 w,float foot,vec3 v,vec2 sl,vec3 sunDir,float rough){float o=log2(max(foot,.01)*3.8);float k=floor(o);float sum=0.;
+for(int j=0;j<2;j++){float m=k+float(j);float turn=m*2.4+.5;vec2 q=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*w*exp2(-m);vec2 i=floor(q);float a=h2(i+m*7.);float b=h2(i.yx+31.7+m*3.);float t=p.x*(.5+.5*a)+b*9.;
+vec2 s=(vec2(a,b)-.5)*.34*rough+vec2(sin(t*1.7),cos(t*1.3))*.05;float hit=dot(reflect(-v,normalize(vec3(-sl.x-s.x,1.,-sl.y-s.y))),sunDir);vec2 f=q-i-.5-.4*(fract(vec2(a,b)*vec2(17.,23.))-.5);
+sum+=smoothstep(.970,.997,hit)*smoothstep(.31,.1,length(f))*(j==0?1.-fract(o):fract(o));}return sum;}
 /** Rings of falling drops. */
 vec2 drops(vec2 q){vec2 g=vec2(0.);for(int k=0;k<3;k++){vec2 c=q*(1.5+.45*float(k))+float(k)*3.7;vec2 i=floor(c);float h=h2(i+float(k)*9.1);if(h>airWet.w)continue;float t=fract(p.x*1.05+h*7.);vec2 f=c-i-.5-.3*vec2(fract(h*17.)-.5,fract(h*31.)-.5);float r=length(f);float w=(r-t*.42)*24.;g+=f/max(r,.02)*sin(w)*exp(-w*w*.16)*(1.-t);}return g;}
 // How far it is to the middle of the nearest bubble.
