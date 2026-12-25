@@ -640,6 +640,8 @@ export class App {
       } else eye.wheel(keys.wheel);
       keys.wheel = 0;
     }
+    if (keys.pinch) (looks ? this.lens : eye).wheel(keys.pinch);
+    keys.pinch = 0;
     hud.root.classList.toggle('pad', keys.scroll.pad && keys.slide !== 'zoom');
     this.sendInput(playing);
     prance.frame(m, keys, playing, (c) => this.cmd(c));
