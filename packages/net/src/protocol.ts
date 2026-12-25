@@ -1,13 +1,13 @@
 import { parseCommand } from './command';
-import type { Cargo, Command, Construct, Controls, End, FxId, LionsState, Note, PlayerInput, PotsState, Run, TownState, TugState, WorldEvent } from '@starlight/sim';
+import type { Cargo, CastState, Command, Construct, Controls, End, FxId, LionsState, Note, PlayerInput, PotsState, Run, TownState, TugState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 33;
+export const PROTOCOL = 34;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
-/** Loose item: id, position, rotation, temperature, flags (1 broken, 2 boxed, 4 has a face, 8 to 1024 for each note of a bell an animal comes to, 2048 a kite in the air), radius of a snowball. */
+/** Loose item: id, position, rotation, temperature, flags (1 broken, 2 boxed, 4 has a face, 8 to 1024 for each note of a bell an animal comes to, 2048 a kite in the air, and from 4096 on what `finBits` tells of a fish), radius of a snowball or a fish. */
 export type ItemRow = [id: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, temp: number, flags: number, r: number | undefined];
-/** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated, 8 freezing, 16 too hot, 32 spicy, 64 soapy, 128 sticky, 256 held up, 512 holds a friend, 1024 under a lantern, 2048 rolls, 4096 dives, 8192 pulls a rope in, 16384 holds on to the old turtle, 32768 walks, 65536 rides the dragon, 131072 and 262144 as a number: its paper lantern is out, about to go out, or burns well, 524288 white with flour, 1048576 black with soot), carried item, emote, emote time, what it helps to carry. */
+/** Player: id, position, facing, look pitch, flags (1 grounded, 2 swimming, 4 seated, 8 freezing, 16 too hot, 32 spicy, 64 soapy, 128 sticky, 256 held up, 512 holds a friend, 1024 under a lantern, 2048 rolls, 4096 dives, 8192 pulls a rope in, 16384 holds on to the old turtle, 32768 walks, 65536 rides the dragon, 131072 and 262144 as a number: its paper lantern is out, about to go out, or burns well, 524288 white with flour, 1048576 black with soot, 2097152 has a fishing rod out), carried item, emote, emote time, what it helps to carry. */
 export type PlayerRow = [id: number, x: number, y: number, z: number, face: number, pitch: number, flags: number, carry: number, emote: number, emoteAt: number, haul: number];
 /** Working machine: id, share of power served, stored Wh, demand W, supply W, then part id and effort pairs. */
 export type GaugeRow = [c: number, served: number, stored: number, demand: number, supply: number, ...efforts: number[]];
@@ -25,8 +25,8 @@ export interface RopeRow {
   pays?: number;
   /** Pull: the weight of so many kg, in steps of five; for the line of a kite the share of what tears it, percent. */
   load: number;
-  /** It is the line of a kite, which its first end is tied to. */
-  line?: true;
+  /** It is the line of a kite, or one from a rod; its first end is tied to what it is after. */
+  line?: 'kite' | 'rod';
 }
 
 export interface Snap {
@@ -62,6 +62,8 @@ export type ServerMsg =
   | { t: 'pots'; pots: PotsState }
   /** Who is in which lion and what they do in it, and the luck that hangs for them. */
   | { t: 'lions'; lions: LionsState }
+  /** All fishing lines that are out. */
+  | { t: 'casts'; casts: CastState[] }
   | { t: 'stress'; id: number; ratio: [number, number][] }
   | { t: 'ev'; events: WorldEvent[] }
   | { t: 'note'; note: Note }

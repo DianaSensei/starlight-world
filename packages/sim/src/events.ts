@@ -1,4 +1,4 @@
-import type { CargoKind, CritterKind } from './cargo';
+import type { CargoKind, CritterKind, FishKind } from './cargo';
 import type { MachineEvent } from './machine';
 import type { MatId } from './materials';
 import type { Vec } from './math';
@@ -49,6 +49,16 @@ export type WorldEvent =
   /** A rope is tied, or tears. */
   | { t: 'tie'; at: Vec }
   | { t: 'snap'; at: Vec; rope: number }
+  /** Fishing: somebody throws the hook out with `k` of a full swing; it falls into the water; something nibbles at it; the float goes under; somebody pulls; a fish hangs on it, or is off with the bait; something else is caught. */
+  | { t: 'cast' | 'nib'; at: Vec; who: number; k: number }
+  | { t: 'plop' | 'bite' | 'strike' | 'hook' | 'missed' | 'snag'; at: Vec; who: number }
+  /** Somebody has a fish in the arms; it slaps the ground; a puffer fills with air; a squid squirts; a ray gives a shock. */
+  | { t: 'catch'; at: Vec; who: number; kind: FishKind; kg: number; best: boolean }
+  | { t: 'flop'; at: Vec; k: number }
+  | { t: 'puffs' | 'ink' | 'zap'; at: Vec }
+  /** One is weighed and paid, or cut up. */
+  | { t: 'weigh'; at: Vec; who: number; kind: FishKind; kg: number; r: number; xu: number }
+  | { t: 'gut'; at: Vec; mat: MatId; n: number }
   /** Somebody points at a spot. */
   | { t: 'ping'; at: Vec; who: number; what: string }
   | { t: 'sale'; at: Vec; con: number; part: number; mat: MatId; left: number; earned: number; xu: number }

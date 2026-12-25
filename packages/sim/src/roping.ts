@@ -1,10 +1,11 @@
-import { cargoDef, isCritter } from './cargo';
+import { cargoDef, isCritter, isFish, sizeOf } from './cargo';
 import { guarded } from './deeds';
 import type { Game } from './game';
 import { add, clamp, dist, len, sub, v3, type Vec } from './math';
 import { bagText, type Bag } from './materials';
 import type { Player } from './players';
 import { dropRope, endAt, gripAt, hangs, holdRope, longest, onPart, ROPE_MAX, ROPE_MIN, ropeOf, TAIL, TAUT, through, turnRound, wayOf, type End, type Rope } from './rope';
+import { mouthOf } from './swim';
 import { VIAS } from './tackle';
 import type { World } from './world';
 
@@ -30,7 +31,7 @@ function unfit(g: Game, p: Player, e: End): string | undefined {
   if (e.k === 'still') return firm(w, e.at) ? undefined : 'Chỗ này không có gì để buộc.';
   if (e.k === 'bean') return w.players.has(e.id) ? undefined : 'Không thấy bạn ấy đâu.';
   if (len(e.at) > 0.9) return 'Không buộc vào đó được.';
-  if (e.k === 'item') return w.items.get(e.id) ? undefined : 'Món này không còn ở đây.';
+  if (e.k === 'item') return w.items.has(e.id) && w.items.get(e.id)!.kind !== 'bob' ? undefined : 'Không buộc vào đó được.';
   const con = w.constructs.get(e.c);
   if (!con || !w.machines.get(e.c)?.byId.has(e.id)) return 'Linh kiện này không còn ở đây.';
   // A rope can drag a thing away.
@@ -71,6 +72,11 @@ export function tie(g: Game, p: Player, to: End): string | undefined {
   if (no) return no;
   // Rope is wound up round the middle of a drum.
   if (to.k === 'part' && kindAt(w, to) === 'winch') to = { ...to, at: v3() };
+  // And a fish hangs by its mouth.
+  if (to.k === 'item') {
+    const it = w.items.get(to.id);
+    if (it && isFish(it.kind)) to = { ...to, at: mouthOf(sizeOf(it)) };
+  }
   const at = endAt(w, to)!.p;
   if (!g.near(p, at, ROPE_THROW)) return 'Xa quá, lại gần hơn.';
   const r = ropeOf(w, p);
@@ -125,6 +131,14 @@ export function passRope(g: Game, p: Player, who: number): string | undefined {
   r.len = r.goal = l;
   holdRope(w, q, r, l);
   if (paying) r.pays = q.id;
+  // The rod goes along with its line, and so does the fish: whoever gave it away has both hands free for the gaff.
+  const c = w.casts.get(r.id);
+  if (c) {
+    p.rod = false;
+    q.rod = true;
+    c.by = q.id;
+    w.castsAt++;
+  }
   return undefined;
 }
 /** The rope in hand keeps its length from now on, so that whatever hangs on it comes along. */

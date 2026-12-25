@@ -70,6 +70,9 @@ export interface Player {
   /** Rope in its hands, 0 for none, whether that is the line of a kite, and the pull on either side of them, N. */
   rope: number;
   line: boolean;
+  /** It has its rod out, and that line runs over it. */
+  rod: boolean;
+  angles: boolean;
   tug?: [number, number];
   /** How far the hands are raised with it, m, and how fast it runs out through them, m/s; below zero it comes in. */
   up: number;
@@ -109,6 +112,8 @@ export interface Player {
   roll: boolean;
   curlAt: number;
   rollAt: number;
+  /** The button that has just wound up a line to its end is still held. It must not make the bean roll off the quay now. */
+  winds?: boolean;
   dive?: Dive;
   /** Holds on to the old turtle under water. */
   ride?: Ride;
@@ -128,6 +133,8 @@ export const PLAYER_STAND = 0.62;
 export const WALK = 4.4;
 export const RUN = 7.2;
 const SLOW = 2.2;
+/** With a bowl of sour soup inside a bean swims like a fish, m/s. */
+const FINS = 5.4;
 const JUMP = 7.4;
 /** Highest ledge a bean walks up without jumping, metres. */
 const STEP_UP = 0.56;
@@ -146,7 +153,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, wet: -9, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, line: false, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, wet: -9, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, line: false, rod: false, angles: false, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -175,12 +182,15 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const blind = groping(w, p);
   const inp = blind ?? prancing(w, p) ?? p.input;
   p.jumpLock = Math.max(0, p.jumpLock - dt);
+  if (!p.input.roll) p.winds = false;
   const curl = wantsRoll(p, inp, p.coat?.k === 'glue');
   if (curl && !p.roll) p.curlAt = w.time;
   const stand = curl ? BALL_STAND : PLAYER_STAND + onChild(w, p);
   const reach = stand + (p.grounded ? 0.3 : 0.05);
   const feel = (skip?: number): RAPIER.ColliderShapeCastHit | null => phys.castShape(at, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new R.Ball(0.18), 0, reach - 0.18, false, undefined, GROUPS.bean >>> 0, undefined, b, skip === undefined ? undefined : (c) => c.handle !== skip);
   let hit = feel();
+  // Somebody has just built on this floor, and it is there again in a moment: nobody falls, and no jump is lost.
+  if (!hit && p.grounded && p.jumpLock <= 0 && [...w.machines.values()].some((m) => w.time - m.born < 1.5 * dt)) return;
   // The flank of a ball is something to push along, not a step up: only its top carries a bean.
   const round = hit && w.items.get(w.itemAt(hit.collider.handle) ?? 0);
   if (hit && round && cargoDef(round.kind).shape === 'ball' && Math.abs(hit.normal1.y) < 0.93) hit = feel(hit.collider.handle);
@@ -225,7 +235,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   else if (ground && (p.glide || (p.rope && !p.line && wasAir))) p.spent = true;
   // With the line of a kite in the hands that key lets it out.
   const careful = inp.slow && !p.line && ground !== null && !inp.jump;
-  const speed = (p.swim ? 3 : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
+  const speed = (p.swim ? (p.fx.fins ? FINS : 3) : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
   let dir = norm(v3(inp.mx, 0, inp.mz));
   if (p.hauled) dir = stay(w, p, dir);
   // Hands on something heavy, nobody steps off an edge either, except with a jump.
@@ -333,7 +343,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (rolling && Math.hypot(nv.x, nv.z) > 1) p.face = Math.atan2(nv.x, nv.z);
   else if (p.haul) p.glide = false;
   else if (blind) p.face = inp.yaw;
-  else if (drive > 0.1 && (ground || p.swim || !p.rope)) {
+  else if (drive > 0.1 && !p.angles && (ground || p.swim || !p.rope)) {
     const a = Math.atan2(dir.x, dir.z);
     let d = a - p.face;
     d = Math.atan2(Math.sin(d), Math.cos(d));

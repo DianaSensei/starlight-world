@@ -1,11 +1,11 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { brace } from './brace';
-import { cargoDef, weightOf } from './cargo';
+import { cargoDef, isFish, sizeOf, weightOf } from './cargo';
 import { square } from './carry';
 import { LIFT_LIMIT, liftLimit } from './food';
 import { add, clamp, dist, len, qConj, rotate, scale, sub, v3, yawOf, type Vec } from './math';
 import { isWheel } from './parts';
-import type { Player } from './players';
+import { PLAYER_STAND, type Player } from './players';
 import type { World } from './world';
 
 /** Hands on something too heavy for one bean: loose goods, or a block of a machine. Any number of beans can hold on to the same thing. */
@@ -18,6 +18,10 @@ export interface Haul {
   grip: Vec;
   /** The side of a machine that was on top when it was taken: two hands keep it there. */
   top: Vec;
+  /** It still hangs on a gaff, a hook on a long pole, and is on its way up. */
+  gaff?: boolean;
+  /** It has come up through the surface. */
+  rose?: boolean;
 }
 
 /** From the middle of a bean to its hands, metres. */
@@ -41,6 +45,14 @@ const STEADY = 60;
 const TWIST = 90;
 /** Looking up lifts the load by up to this much, metres. */
 const RAISE = 1;
+
+/** A fish in the water further away than this is taken with a gaff, which reaches so far down or out, m, and is there after so long, s. */
+const HANDY = 1.3;
+const GAFF = 3.8;
+const STRIKES = 0.22;
+/** It brings a fish up so fast, and in over the edge so fast, m/s. */
+const HOIST = 1.3;
+const SWING = 1.7;
 
 const UP = v3(0, 1, 0);
 
@@ -78,7 +90,7 @@ export function takeHold(w: World, p: Player, id: number, part?: number): string
   if (p.seat || p.by) return undefined;
   if (part === undefined) {
     const it = w.items.get(id);
-    if (!it) return undefined;
+    if (!it || it.kind === 'bob') return undefined;
     if (it.held) return 'Bạn khác đang ôm món này.';
     if (it.fixed) return 'Món này đang được máy giữ.';
   } else {
@@ -110,6 +122,8 @@ export function takeHold(w: World, p: Player, id: number, part?: number): string
   const up = rotate(qConj(t.body.rotation()), UP);
   const most = Math.max(Math.abs(up.x), Math.abs(up.y), Math.abs(up.z));
   h.top = Math.abs(up.y) === most ? v3(0, Math.sign(up.y), 0) : Math.abs(up.x) === most ? v3(Math.sign(up.x), 0, 0) : v3(0, 0, Math.sign(up.z));
+  const it = part === undefined ? w.items.get(id) : undefined;
+  if (it && isFish(it.kind) && !p.swim && !p.dive?.under && dist(me, c) > HANDY && c.y < sizeOf(it) && w.terrain.at(c.x, c.z) < -0.15) h.gaff = true;
   w.letGo(p);
   p.haul = h;
   p.since = w.time;
@@ -133,6 +147,38 @@ function inLine(p: Player, to: Vec): Vec {
   return v3(Math.sin(a), 0, Math.cos(a));
 }
 
+/** Out of the water at the end of a pole, by whoever stands on the shore: first straight up, along the wall of a quay, and in over its edge once it is high enough. */
+function hoist(w: World, p: Player, h: Haul, body: RAPIER.RigidBody, kg: number, dt: number): void {
+  const c = body.translation();
+  const me = p.body.translation();
+  const flat = v3(c.x - me.x, 0, c.z - me.z);
+  const far = len(flat);
+  if (p.swim || far > GAFF || me.y - c.y > GAFF) {
+    p.haul = undefined;
+    return w.emit({ t: 'drop', at: c });
+  }
+  const to = far > 0.05 ? scale(flat, 1 / far) : v3(Math.sin(p.face), 0, Math.cos(p.face));
+  const turn = Math.atan2(to.x, to.z) - p.face;
+  p.face += Math.atan2(Math.sin(turn), Math.cos(turn)) * clamp(12 * dt, 0, 1);
+  if (far < REACH && me.y - c.y < 0.5) return void (h.gaff = undefined);
+  if (w.time - p.since < STRIKES) return;
+  if (!h.rose && c.y > 0) {
+    // Heard once, however many hold on. One that is alive makes that noise by itself.
+    const known = [...w.players.values()].some((q) => q.haul?.id === h.id && q.haul.rose);
+    h.rose = true;
+    if (!known && !w.fish.has(h.id)) w.emit({ t: 'splash', at: v3(c.x, 0, c.z), k: clamp(Math.cbrt(kg) * 0.2, 0.15, 1) });
+  }
+  const clears = c.y > me.y - PLAYER_STAND + sizeOf(w.items.get(h.id)!) + 0.08;
+  const pv = p.body.linvel();
+  const v = body.linvel();
+  const m = kg / crew(w, h.id);
+  const most = liftLimit(p) * SPARE * 9.81;
+  const f = scale(v3((clears ? -to.x * SWING : 0) + pv.x - v.x, clamp((me.y - 0.08 - c.y) * 5, -1, HOIST) - v.y, (clears ? -to.z * SWING : 0) + pv.z - v.z), Math.min(m, liftLimit(p)) * 14);
+  const imp = scale(v3(f.x, clamp(m * 9.81 + f.y, 0, most * LIFT), f.z), dt);
+  brace(w, p, imp);
+  body.applyImpulse(imp, true);
+}
+
 /** Everybody who holds on pulls towards their own hands, with no more than one bean can: enough of them, and it lifts off. */
 export function stepHaul(w: World, p: Player, dt: number): void {
   const h = p.haul;
@@ -140,6 +186,7 @@ export function stepHaul(w: World, p: Player, dt: number): void {
   const t = hauled(w, h);
   if (!t || p.seat || p.by || p.carry || p.lift || (h.part !== undefined && aboard(w, p, h.id))) return void (p.haul = undefined);
   const { body, kg } = t;
+  if (h.gaff) return hoist(w, p, h, body, kg, dt);
   const c = body.translation();
   const me = p.body.translation();
   const g = add(c, rotate(body.rotation(), h.grip));

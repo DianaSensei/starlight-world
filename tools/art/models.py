@@ -549,6 +549,49 @@ def fx_spark(s):
 
 
 @model
+def fx_drop(s):
+    """Water on its way through the air, drawn out along its way by the client."""
+    s.ball((0, 0, 0), .5, 'drop', seg=10)
+
+
+@model
+def fx_crown(s):
+    """The sheet of water around a hole in the sea, a unit wide and high: dark and thick at its foot, thin and white where it tears into points that let drops go."""
+    n, up, rnd = 72, 6, random.Random(5)
+    tips = [(2 * math.pi * (j + rnd.uniform(-.3, .3)) / 13, rnd.uniform(.25, 1) ** 1.3, rnd.uniform(.085, .15)) for j in range(13)]
+
+    def high(a):
+        """How far up the sheet goes at this angle, and how much of that is a point."""
+        top = max(h * math.exp(-(math.remainder(a - at, 2 * math.pi) / w) ** 2) for at, h, w in tips)
+        return .5 + .09 * math.sin(2 * a + 1) + .05 * math.sin(5 * a) + .46 * top, top
+
+    def wall(t, thick):
+        row = []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            h, top = high(a)
+            r = .5 + .1 * t + (.3 + .16 * h) * t ** 2.4 + .02 * math.sin(3 * a + 5 * t) - thick * (1 - .75 * t)
+            row.append(Vector((math.cos(a) * r, -.06 + (h + .06) * t, math.sin(a) * r)))
+        return row
+
+    def tint(p):
+        t = max(0, min(1, p.y / .62))
+        a = math.atan2(p.z, p.x)
+        # Where the sheet is thick the sea shows through, in streaks that run up it.
+        t = max(0, min(1, t + (.16 * math.sin(17 * a) + .1 * math.sin(29 * a + 2)) * (1 - t))) ** 1.5
+        return tuple(lo + (hi - lo) * t for lo, hi in ((.03, 1.45), (.36, 1.2), (.62, 1.12)))
+
+    with s.dyed(tint):
+        s.loft([wall(k / up, 0) for k in range(up + 1)] + [wall(1 - k / up, .05) for k in range(up + 1)], 'drop', ends=(False, False))
+    for at, h, w in tips:
+        y, top = high(at)
+        r = .5 + .1 + .3 + .16 * y - .01
+        s.ball((math.cos(at) * r, y + .01, math.sin(at) * r), .024 + .02 * h, 'drop', (1, 1.3, 1), 8)
+        if h > .5:
+            s.ball((math.cos(at) * (r + .07), y + .1, math.sin(at) * (r + .07)), .016 + .012 * h, 'drop', (1, 1.2, 1), 6)
+
+
+@model
 def fx_petal(s):
     """One petal of the cherry tree: a cup with a notch at its broad end."""
     line = [(0, .0, -.05), (.024, .008, -.03), (.043, .018, .004), (.036, .022, .036), (.012, .017, .046), (0, .012, .034), (-.012, .017, .046), (-.036, .022, .036), (-.043, .018, .004), (-.024, .008, -.03)]

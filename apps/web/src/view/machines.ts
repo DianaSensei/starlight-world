@@ -271,7 +271,9 @@ export class MachineView {
     } else if (p.kind === 'rocket' && e > 0.1) {
       for (let i = 0; i < 4; i++) fx.add({ p: add(at, v3(-dir.x * 0.3, -dir.y * 0.3, -dir.z * 0.3)), v: v3(-dir.x * 9 + (Math.random() - 0.5) * 2, -dir.y * 9 + (Math.random() - 0.5) * 2, -dir.z * 9 + (Math.random() - 0.5) * 2), size: 0.16, grow: 0.5, paint: 9, life: 0.8 });
     } else if (p.kind === 'prop' && e > 0.1 && at.y < 0.15) {
-      fx.add({ p: v3(at.x, Math.min(0.05, at.y + 0.15), at.z), v: v3(-dir.x * 2.4, 0.7, -dir.z * 2.4), size: 0.09, grow: 0.12, paint: 9, life: 0.6, g: 3 });
+      const from = v3(at.x - dir.x * 0.2, 0.02, at.z - dir.z * 0.2);
+      for (let i = 0; i < 5; i++) fx.drop(v3(from.x + (Math.random() - 0.5) * 0.4, 0.02, from.z + (Math.random() - 0.5) * 0.4), v3(-dir.x * (1.4 + Math.random() * 2.6) + Math.random() - 0.5, 0.7 + Math.random() * 1.9, -dir.z * (1.4 + Math.random() * 2.6) + Math.random() - 0.5), 0.012 + Math.random() ** 2 * 0.026, 0);
+      fx.add({ p: from, v: v3(-dir.x * 2.2, 0.5, -dir.z * 2.2), size: 0.1, grow: 0.3, lit: 0, thin: 0.4, life: 0.7, g: 1.2 });
     } else if (p.kind === 'drill' && e > 0.3) {
       fx.add({ p: add(at, v3(dir.x * 0.6, dir.y * 0.6, dir.z * 0.6)), v: v3((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), size: 0.06, paint: 0, life: 0.5, g: 7 });
     }

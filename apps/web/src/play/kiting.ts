@@ -20,7 +20,7 @@ const small = (s: string): string => s[0].toLowerCase() + s.slice(1);
 const nameOf = (kind: string): string => cargoDef(kind as CargoKind).name;
 const called = (m: Mirror, id: number): string => m.players.get(id)?.name || 'bạn';
 /** How far the reticle is from a place, rad. */
-function off(eye: { pos: Vec; dir: Vec }, p: Vec): number {
+export function off(eye: { pos: Vec; dir: Vec }, p: Vec): number {
   const d = sub(p, eye.pos);
   return Math.acos(clamp((d.x * eye.dir.x + d.y * eye.dir.y + d.z * eye.dir.z) / (len(d) || 1), -1, 1));
 }
@@ -43,7 +43,7 @@ export function kiting(m: Mirror, me: Vec, eye: { pos: Vec; dir: Vec }, seen: Hi
     return { tip: { title: nameOf(m.items.get(lent)!.kind), lines: [`${called(m, mate.id)} giữ diều, bạn cầm dây đi ra xa.`], keys: [['E', 'Cầm dây']] }, cmd: { c: 'line', id: lent }, at: mate.track.p };
   if (seen?.t === 'bean' || seen?.t === 'person') return null;
   for (const r of m.ropes.values()) {
-    if (!r.line || !r.b || r.a?.k !== 'item' || r.hands.length) continue;
+    if (r.line !== 'kite' || !r.b || r.a?.k !== 'item' || r.hands.length) continue;
     const at = endPoint(m, r.b);
     const reel = r.b.k === 'item' && m.items.get(r.b.id)?.kind === 'spool';
     if (!at || dist(at, me) > NEAR || off(eye, at) > (reel ? RUNS : KNOT)) continue;

@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, WORDS, ZONES, clamp, coldness, fireness, hourAt, isCritter, rotate, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { CANAL, partDef, PARTS, PEOPLE, RESIDENTS, WORDS, ZONES, clamp, coldness, fireness, hourAt, isCritter, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -14,15 +14,15 @@ import { plansPanel } from '../ui/plans';
 import { skyBox } from '../ui/sky';
 import { stallPanel } from '../ui/stall';
 import { Talk } from '../ui/talk';
-import { partPose } from '../view/machines';
-import { below, helm, hookOf, type Below } from './pilot';
+import { below, helm, hookOf } from './pilot';
+import { Riding } from './riding';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
 import { Eye } from './camera';
 import { Coach } from './coach';
 import { snowy } from './carry';
 import { outlook } from './dragon';
-import { Hands } from './hands';
+import { Hands, type Tip } from './hands';
 import { Lens } from './lens';
 import { Keys, steer } from './keys';
 import { pointed } from './pointing';
@@ -30,6 +30,7 @@ import { blindfold, callee, myCloth, strike } from './pots';
 import { aloft } from './kiting';
 import { kiteBy } from '../view/flying';
 import { NetLink, SoloLink, type Link } from './link';
+import { lineOf, Rod } from './rod';
 import { hanging } from './rope';
 import { placeAt } from './music';
 import { Sound } from './sound';
@@ -58,6 +59,7 @@ export class App {
   readonly settings = loadSettings();
   mirror!: Mirror;
   hands!: Hands;
+  rod!: Rod;
   link!: Link;
   private readonly keys: Keys;
   private readonly touch: Touch;
@@ -67,8 +69,6 @@ export class App {
   private bar: (PartKind | null)[] = START_BAR;
   private time = 0;
   private mode: 'menu' | 'play' = 'menu';
-  private seat: { con: number; part: number } | null = null;
-  private seatSpeed = 0;
   private lookIdle = 0;
   private lastMe: Vec = v3();
   private emoteNo = 0;
@@ -79,6 +79,7 @@ export class App {
   private readonly finale = new Finale();
   private readonly shells = new Shells();
   readonly lens: Lens;
+  private readonly riding: Riding;
   private readonly coach: Coach;
   private readonly talk = new Talk((c) => this.cmd(c), (code) => {
     this.keys.press(code);
@@ -88,6 +89,7 @@ export class App {
 
   constructor(private readonly R: typeof RAPIER, private readonly stage: Stage, private readonly view: WorldView, private readonly sea: Sea, private readonly terrain: Terrain, canvas: HTMLCanvasElement, private readonly ui: HTMLElement) {
     this.eye = new Eye(stage.camera);
+    this.riding = new Riding(this.eye);
     this.lens = new Lens(this.eye, stage, view, terrain);
     this.lens.onShot = (of) => this.cmd({ c: 'photo', of });
     this.lens.onTrouble = (text) => this.hud.note({ kind: 'bad', text });
@@ -98,8 +100,8 @@ export class App {
     this.keys.onLeft = () => this.leftClick();
     this.keys.onRight = () => {
       if (this.lens.on) return this.lens.flip();
-      for (const k of ['Chuột phải', 'Giữ chuột phải']) this.hud.did(k, this.hands.tip);
-      this.hands.clickRight();
+      for (const k of ['Chuột phải', 'Giữ chuột phải']) this.hud.did(k, this.offers);
+      if (!this.rod.cancel()) this.hands.clickRight();
     };
     this.keys.onMiddle = () => this.mode === 'play' && !this.panel && !this.lens.on && this.point();
     this.keys.onLock = (on) => this.locked(on);
@@ -155,7 +157,7 @@ export class App {
     this.view.town.forget();
     this.wasDone = -1;
     this.dressed = false;
-    this.seat = null;
+    this.riding.forget();
     m.onEvents = (e) => {
       this.view.events(e, m, this.eye.pos);
       this.sound.events(e.filter((x) => x.t !== 'beat' || x.who !== m.you));
@@ -180,6 +182,7 @@ export class App {
       this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
     };
     this.hands = new Hands(m, this.view, this.terrain, this.eye, (c) => this.cmd(c));
+    this.rod = new Rod(m, this.terrain, this.eye, (c) => this.cmd(c));
     return (x) => m.take(x);
   }
   private get myName(): string {
@@ -410,7 +413,7 @@ export class App {
       return;
     }
     this.hud.learned(code);
-    this.hud.did(`${e.shiftKey ? 'Shift ' : ''}${code.replace('Key', '')}`, h.tip);
+    this.hud.did(`${e.shiftKey ? 'Shift ' : ''}${code.replace('Key', '')}`, this.offers);
     switch (code) {
       case 'KeyQ': return this.open('parts');
       case 'KeyJ': return this.open('orders');
@@ -420,6 +423,7 @@ export class App {
       case 'KeyE': return this.use();
       case 'KeyR': {
         if (h.tool.t === 'brush' && h.tool.what !== 'paint') return this.cmd({ c: 'treat', who: this.mirror.you, mat: h.tool.what });
+        if (this.rod.on && !this.roped) return this.rod.swap();
         const s = h.turn(e.shiftKey);
         if (s) this.hud.note({ kind: 'info', text: s });
         return;
@@ -430,7 +434,10 @@ export class App {
         if (s) this.hud.note({ kind: 'info', text: s });
         return;
       }
-      case 'KeyX': return h.setTool(h.tool.t === 'wire' ? { t: 'none' } : { t: 'wire' });
+      case 'KeyX': return lineOf(this.mirror) ? this.cmd({ c: 'drop' }) : this.rod.on ? undefined : h.setTool(h.tool.t === 'wire' ? { t: 'none' } : { t: 'wire' });
+      case 'KeyI':
+        h.setTool({ t: 'none' });
+        return this.rod.toggle();
       case 'KeyU': return h.setTool(h.tool.t === 'rope' || this.roped ? { t: 'none' } : { t: 'rope' });
       case 'KeyM':
         if (h.tip?.short) this.cmd({ c: 'shop', goods: h.tip.short });
@@ -484,7 +491,7 @@ export class App {
         return this.lens.open();
       case 'KeyV':
         // Held down, it looks from the kite.
-        if (this.roped === 'line') return;
+        if (kiteBy(this.mirror, this.mirror.you)) return;
         this.emoteNo = this.time - this.emoteAt < 3 ? (this.emoteNo % 4) + 1 : 1;
         this.emoteAt = this.time;
         return this.cmd({ c: 'emote', e: this.emoteNo });
@@ -510,7 +517,8 @@ export class App {
     if (myPlace(this.mirror) >= 0 || myCloth(this.mirror)) return this.heave();
     if (myLion(this.mirror)) return this.cmd({ c: 'snap', t: this.mirror.shown });
     const me = this.mirror.players.get(this.mirror.you);
-    this.hud.did('Giữ chuột trái', this.hands.tip);
+    this.hud.did('Giữ chuột trái', this.offers);
+    if (this.rod.press(this.time)) return this.hud.did('Chuột trái', this.offers);
     if (me?.rope) return this.hands.tieTo();
     if (this.hands.building) {
       this.hud.did('Chuột trái', this.hands.tip);
@@ -525,7 +533,13 @@ export class App {
     if (c) this.cmd(c);
   }
   private get roped(): boolean | 'line' {
-    return kiteBy(this.mirror, this.mirror.you) ? 'line' : !!this.mirror.players.get(this.mirror.you)?.rope;
+    const rope = this.mirror.players.get(this.mirror.you)?.rope ?? 0;
+    return this.mirror.ropes.get(rope)?.line ? 'line' : !!rope;
+  }
+  /** All keys on offer: those of the rod in the hands, and those of what is under the reticle. */
+  private get offers(): Tip | null {
+    const { info } = this.rod;
+    return info ? { title: '', lines: [], keys: [...info.keys, ...(this.hands.tip?.keys ?? [])] } : this.hands.tip;
   }
   private early = 0;
   private use(): void {
@@ -616,11 +630,12 @@ export class App {
     if (p?.rope) this.coach.roped = true;
     const was = this.lastMe;
     this.lastMe = { ...me };
-    const ride = this.ride(!!p?.seated, me, dt);
+    const ride = this.riding.frame(m, !!p?.seated, me, this.lookIdle, keys.held('KeyC'), dt);
+    if (ride) this.coach.drove = true;
     const hook = ride ? hookOf(m, this.terrain, ride.con) : null;
     eye.heed = hook && ride!.con.anchored ? hook.at : meeting.frame(eye, p, this.talk.who, this.mode === 'menu', dt) ?? side.frame(eye, m, this.lookIdle, dt);
     if (this.mode === 'menu') eye.circle(this.terrain, me, this.time, this.menuBox ? this.menuBox.offsetLeft + this.menuBox.offsetWidth : 0);
-    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : myLion(m) ? 1.4 : meeting.extra ?? (eye.heed ? STEP_BACK : 0), ride?.con.id ?? 0, ride ? this.seatSpeed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
+    else (eye.diving = !!p && (p.dive || p.rides)), eye.update(m, this.terrain, view.nodes, me, dt, ride ? ride.size : p?.flies ? 3.2 : myLion(m) ? 1.4 : meeting.extra ?? (eye.heed ? STEP_BACK : 0), ride?.con.id ?? 0, ride ? this.riding.speed : this.pace * 1.25, hands.building && hands.tool.t !== 'rope');
     if (filming) this.finale.film(stage.camera, eye);
     eye.borrow(playing && !looks && keys.held('KeyV') ? aloft(m) : null, dt);
     if (dt > 0 && gone < 2) {
@@ -641,7 +656,7 @@ export class App {
       if (keys.left && hands.building) hands.click(true, this.time);
       const a = hands.action;
       if (this.early > this.time && hands.mark) this.use();
-      if ((keys.held('KeyE') || (keys.left && !hands.building)) && a && (a.c === 'mine' || a.c === 'scoop') && this.time - this.useAt > 0.34) {
+      if ((keys.held('KeyE') || (keys.left && !hands.building && !this.rod.on)) && a && (a.c === 'mine' || a.c === 'scoop') && this.time - this.useAt > 0.34) {
         this.useAt = this.time;
         this.cmd(a);
       }
@@ -652,23 +667,25 @@ export class App {
       hands.frame = hands.pull = hands.spot = null;
       hands.winding = false;
     }
+    this.rod.frame(playing && !looks, keys.left, hands.own, this.time, dt);
     const wiring = hands.tool.t === 'wire' || (hands.tool.t === 'part' && selfWired(hands.tool.kind));
     const wires = wiring ? hands.nearestMachine(8, (c) => hands.tool.t === 'wire' || !c.anchored) ?? undefined : undefined;
-    this.drop = ride && playing ? below(m, this.terrain, ride.con, hook) : null;
+    this.riding.drop = ride && playing ? below(m, this.terrain, ride.con, hook) : null;
     this.talk.frame(m, me, dt, playing, this.keys.touch);
     const who = this.talk.who?.name ?? '';
     hud.talking = view.folk.talking = who;
     const tip = !playing || looks || (who && (meeting.leads || !hands.hit || hands.hit.t === 'person' || hands.hit.t === 'ground')) ? null : hands.tip;
-    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: hands.arc, ride: ride?.con.id, below: looks ? null : this.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
+    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: this.rod.path.length ? this.rod.path : hands.arc, rod: this.rod.own, ride: ride?.con.id, below: looks ? null : this.riding.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : (hands.tip?.keys ?? []).filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : [...this.rod.pads, ...(this.hands.tip?.keys ?? [])].filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time), this.coach);
       hud.check.frame(playing && !ride ? hands.bench() : null);
+      hud.angling = this.rod.info;
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
-      hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { ...ride, speed: this.seatSpeed, hook, drop: this.drop } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
+      hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { ...ride, speed: this.riding.speed, hook, drop: this.riding.drop } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
     }
     this.lens.frame(m, dt);
     this.dress(p?.hat);
@@ -685,68 +702,6 @@ export class App {
     this.link.send({ t: 'input', input: steer(this.keys, playing, { yaw, pitch: this.eye.pitch }, this.hands.tool.t, this.roped, !!this.mirror.players.get(this.mirror.you)?.lamp) });
   }
 
-  /** The machine the player sits in, its size and speed. */
-  private ride(seated: boolean, me: Vec, dt: number): { con: ConView; part: number; size: number } | null {
-    const m = this.mirror;
-    if (!seated) {
-      this.seat = null;
-      this.seatSpeed = 0;
-      return null;
-    }
-    let c = this.seat ? m.cons.get(this.seat.con) : undefined;
-    let part = c?.byId.get(this.seat?.part ?? 0);
-    if (!c || !part) {
-      let best = 1.4;
-      for (const x of m.cons.values()) for (const p of x.parts) if (p.kind === 'seat') {
-        const a = partPose(x, p).p;
-        const d = Math.hypot(a.x - me.x, a.y - me.y, a.z - me.z);
-        if (d < best) {
-          best = d;
-          c = x;
-          part = p;
-        }
-      }
-      if (!c || !part) return null;
-      this.seat = { con: c.id, part: part.id };
-      this.coach.drove = true;
-    }
-    const pose = partPose(c, part);
-    const last = this.seatLast;
-    const v = last && dt > 0 ? Math.hypot(pose.p.x - last.x, pose.p.y - last.y, pose.p.z - last.z) / dt : 0;
-    this.seatLast = pose.p;
-    if (v < 90) this.seatSpeed += (v - this.seatSpeed) * Math.min(1, dt * 5);
-    // The view swings behind the machine when the mouse rests.
-    if (this.lookIdle > 1.1 && this.seatSpeed > 1.6) {
-      const f = rotate(pose.q, v3(0, 0, 1));
-      let d = Math.atan2(f.x, f.z) - this.eye.yaw;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      if (Math.abs(d) < 2.4) {
-        this.eye.yaw += d * Math.min(1, dt * 1.7);
-        // Look down over the machine, so its load and the way ahead are both in view.
-        this.eye.pitch += (-0.3 - this.eye.pitch) * Math.min(1, dt * 1.2);
-      }
-    }
-    this.peek(dt);
-    let r = 0;
-    for (const p of c.parts) r = Math.max(r, Math.hypot(p.x - part.x, p.y - part.y, p.z - part.z) * 0.5);
-    return { con: c, part: part.id, size: clamp(r * 0.8 + 1.2, 1.5, 9) };
-  }
-  /** Coming down, the view tips over so the pilot sees what is below, and rights itself afterwards. */
-  private peek(dt: number): void {
-    const { eye } = this;
-    if (this.lookIdle < 0.4) this.peeking = false;
-    else if (this.drop && this.keys.held('KeyC')) {
-      this.peeking = true;
-      eye.pitch += (-1.12 - eye.pitch) * Math.min(1, dt * 1.9);
-    } else if (this.peeking) {
-      eye.pitch += (-0.3 - eye.pitch) * Math.min(1, dt * 1.6);
-      this.peeking = eye.pitch < -0.36;
-    }
-  }
-  private peeking = false;
-  /** Where the flying machine would come down. */
-  private drop: Below | null = null;
-  private seatLast: Vec | null = null;
   /** Speed under a lantern or as a ball, m/s. */
   private pace = 0;
 
@@ -762,7 +717,7 @@ export class App {
       power = n ? (s / n) * ride.con.served : 0;
     }
     const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
-    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.seatSpeed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.seatSpeed), breath: this.eye.diving ? this.mirror.me.air / this.mirror.me.lung : null, ...this.view.seasons.heard(me), land: this.terrain });
+    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.riding.speed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.riding.speed), breath: this.eye.diving ? this.mirror.me.air / this.mirror.me.lung : null, ...this.view.seasons.heard(me), land: this.terrain });
     this.sound.reels(this.mirror, dt, this.view.kites.singing);
     this.sound.drum(this.view.folk.drummer, this.mirror.shown);
   }

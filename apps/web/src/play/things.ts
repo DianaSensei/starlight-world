@@ -1,9 +1,10 @@
 import type { ItemView, Mirror } from '@starlight/net';
-import { beansToLift, cargoDef, earNames, isCritter, lifted, LIFT_LIMIT, LIFT_STRONG, MATS, weightOf, type CargoKind, type Command, type Terrain } from '@starlight/sim';
+import { beansToLift, cargoDef, earNames, isCritter, isFish, lifted, LIFT_LIMIT, LIFT_STRONG, MATS, weightOf, type CargoKind, type Command, type Terrain } from '@starlight/sim';
 import { band } from '../view/band';
 import { wallTip } from '../view/wall';
 import type { Eye } from './camera';
 import { snowy } from './carry';
+import { aboutFish, aboutScale } from './catch';
 import type { Tip } from './hands';
 import type { Hit } from './pick';
 
@@ -32,6 +33,7 @@ function aboutGoods(m: Mirror, id: number): Say {
     const rice = m.town?.sandbox || !!m.town?.bag.rice;
     return { tip: { title: d.name, lines: it.ear ? [d.text, `Quen chuông ${earNames(it.ear)}.`] : [d.text], keys: [['E', 'Bế lên'], ['G', rice ? 'Cho ăn gạo' : 'Cho ăn (hết gạo)']] }, cmd: { c: 'grab', item: id } };
   }
+  if (isFish(it.kind)) return aboutFish(m, it);
   const kg = Math.round(weightOf(it) - lifted(it, it.track.p.y));
   const heavy = kg > (strong(m) ? LIFT_STRONG : LIFT_LIMIT);
   const keys: [string, string][] = [['E', heavy ? 'Khiêng chung' : 'Ôm']];
@@ -76,7 +78,7 @@ export function aboutThing(m: Mirror, terrain: Terrain, eye: Eye, hit: Exclude<H
     case 'person':
       return { tip: { title: hit.person.name, lines: [hit.person.idle], keys: [['E', 'Nói chuyện']] }, cmd: null };
     case 'building':
-      return { tip: aboutPlace(m, hit), cmd: null };
+      return hit.b.kind === 'scale' ? aboutScale(m, hit.at) : { tip: aboutPlace(m, hit), cmd: null };
     case 'ground':
       // A swimmer has water on every side: E still takes some, but no label about it stands in the view.
       if (hit.at.y < 0.7 || hit.water) return { tip: me?.swim ? null : { title: 'Nước biển', lines: ['Nguyên liệu làm muối, hydro, gói tự nóng.'], keys: [['Giữ E', 'Múc']] }, cmd: { c: 'scoop' } };

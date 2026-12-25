@@ -4,7 +4,7 @@ import { v3, type Vec } from './math';
 import { RACES } from './races';
 import { offPond } from './ice';
 import { CANAL, coldness, fireness, HARBOURS, MAP, MAP_D, MAP_W, NODES, onCove, PADS, rawHeight, REEFS, roadX } from './terrain';
-import { BUILDINGS } from './town';
+import { BUILDINGS, SETTLED } from './town';
 import { CHESTS } from './wreck';
 
 /** A block of broken rock on a steep slope or a shore. Solid, like the houses. */
@@ -25,12 +25,11 @@ const ROOM = 1.05;
 
 /**
  * One chain of chance places them all, so whatever moves one rock moves every rock after it.
- * They are laid as if the pond and what stands round it were not there; those in its way are left out at the end.
+ * They are laid as if the pond and whatever has been put up since were not there; those in its way are left out at the end.
  */
 function place(): Crag[] {
   const high = (x: number, z: number): number => rawHeight(x, z, false);
-  const round = BUILDINGS.filter((b) => b.pad === 'frost' && offPond(b.x, b.z) < 6);
-  const old = BUILDINGS.filter((b) => !round.includes(b));
+  const since = BUILDINGS.slice(SETTLED.length);
   const out: Crag[] = [];
   let seed = 29;
   const r = (): number => {
@@ -46,7 +45,7 @@ function place(): Crag[] {
     if (HARBOURS.some((h) => Math.abs(z - h.z) < 15 + m && (x - h.x) * h.dir > -14 - m && (x - h.x) * h.dir < 30)) return false;
     if (onCove(x, z, 0.6 + m)) return false;
     if (NODES.some((n) => Math.hypot(x - n.x, z - n.z) < n.spread + m)) return false;
-    if (old.some((b) => Math.hypot(x - b.x, z - b.z) < 3 + m)) return false;
+    if (SETTLED.some((b) => Math.hypot(x - b.x, z - b.z) < 3 + m)) return false;
     const far = (p: Vec, d: number): boolean => Math.hypot(x - p.x, y - p.y, z - p.z) > d + m;
     return FLAMES.every((f) => far(f, 1.6)) && RACES.every((q) => q.rings.every((p, i) => far(p, q.r + 0.6) && clear(q.rings[i + 1], p, x, z, m)));
   };
@@ -84,7 +83,7 @@ function place(): Crag[] {
     out.push({ x, y: y + 0.15 * s, z, s, yaw: r() * 6.283, tilt: 0, kind: 'reef' });
     n++;
   }
-  return out.filter((c) => offPond(c.x, c.z) > c.s + 1 && round.every((b) => Math.hypot(c.x - b.x, c.z - b.z) > 1.4 + c.s)).map((c) => ({ ...c, y: c.y + rawHeight(c.x, c.z) - high(c.x, c.z) }));
+  return out.filter((c) => offPond(c.x, c.z) > c.s + 1 && since.every((b) => Math.hypot(c.x - b.x, c.z - b.z) > 1.4 + c.s)).map((c) => ({ ...c, y: c.y + rawHeight(c.x, c.z) - high(c.x, c.z) }));
 }
 export const CRAGS: readonly Crag[] = place();
 export const cragAt = (c: Crag): Vec => v3(c.x, c.y, c.z);

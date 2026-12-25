@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { CANAL, isMachine, kitOf, MATS, partDef, sells, v3, type MatId, type PartKind, type Vec } from '@starlight/sim';
+import { CANAL, HARBOURS, isMachine, kitOf, MATS, partDef, sells, v3, type MatId, type PartKind, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { BUILD_REACH } from './hands';
@@ -9,6 +9,8 @@ type Line = (string | [string])[];
 
 /** The old bridge stood in the middle of the path, m. */
 const PATH = 40;
+/** So near a harbour somebody may like to hear of fishing, m. */
+const QUAY = 15;
 /** So high over a block its sign leaves it free to aim at, m. */
 const HIGH = 1.1;
 /** What stands at the canal: a foot on this bank and on the other one, the front of the deck that starts here, and whether it has come across. */
@@ -128,6 +130,8 @@ export class Coach {
     const job = t.orders.find((o) => o.story && o.id !== 'bridge' && o.id !== 'cart' && !kitOf(o.id).every((k) => bar.includes(k) || partDef(k).level > t.level));
     if (job && once(job.id, 25)) return ['Bấm ', ['J'], ' rồi chọn Xếp vào ô nhanh để có sẵn linh kiện cho đơn này.'];
     if (!t.orders.length && t.done.includes('bridge') && !this.roped && !t.found.includes('zipline') && once('rope', 24)) return touch ? ['Chạm Dây thừng rồi buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'] : ['Bấm ', ['U'], ' cầm dây thừng, buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'];
+    const by = me && HARBOURS.some((h) => Math.hypot(h.x - me.track.p.x, h.z - me.track.p.z) < QUAY);
+    if (by && !me.rod && !t.orders.length && !Object.keys(t.book ?? {}).length && once('fish', 24)) return touch ? ['Đang đứng ở bến: chạm hình phao câu để lấy cần. Giữ Quăng câu lấy đà rồi thả, phao chìm hẳn thì giật.'] : ['Đang đứng ở bến: bấm ', ['I'], ' lấy cần câu. Giữ chuột trái lấy đà rồi thả, phao chìm hẳn thì giật.'];
     return null;
   }
 }

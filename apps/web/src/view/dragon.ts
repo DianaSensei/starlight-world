@@ -151,7 +151,7 @@ export class DragonView {
     b.get('carp.tail').add(add(c.p, rotate(q, v3(0, 0, -0.38 * size))), qMul(q, qAxis(Y, -0.6 * wag)), size, size, size, 0, 1.5 + night);
     spots.push({ x: c.p.x, y: c.p.y, z: c.p.z, k: 2.4, c: [1, 0.72, 0.3], r: 9, halo: 0.8 + night });
     if (Math.random() < dt * 60) fx.add({ model: 'fx_spark', p: v3(c.p.x + some(0.4), c.p.y + some(0.4), c.p.z + some(0.4)), v: v3(some(0.8), 0.4, some(0.8)), size: 0.07, paint: 3, lit: 4, life: 1.1, g: 0.6 });
-    if (Math.abs(c.p.y - 46) < 0.5 && Math.random() < dt * 40) fx.add({ p: { ...c.p }, v: v3(some(2), 1.5 + Math.random() * 1.5, some(2)), size: 0.06, paint: 9, g: 9, life: 0.5, drag: 0.5 });
+    if (Math.abs(c.p.y - 46) < 0.5 && Math.random() < dt * 40) fx.drop({ ...c.p }, v3(some(2), 1.5 + Math.random() * 1.5, some(2)), 0.03, undefined, 0.5);
   }
   private last = v3();
 
@@ -162,7 +162,7 @@ export class DragonView {
       const r = 0.6 + Math.random() * 3.4;
       const from = v3(at.x + Math.cos(a) * 0.7, 0.1, at.z + Math.sin(a) * 0.7);
       const v = v3(Math.cos(a) * r, (4 + Math.random() * 9) * k, Math.sin(a) * r);
-      if (i % 5) fx.add({ model: 'fx_spark', p: from, v, size: 0.05 + Math.random() * 0.09, paint: 9, lit: 1.1, life: 1.2 + Math.random() * 0.8, g: 9.5, drag: 0.3 });
+      if (i % 5) fx.drop(from, v, 0.016 + Math.random() ** 3 * 0.05, 0, 2.6);
       else fx.add({ p: from, v, size: 0.16 + Math.random() * 0.2, grow: 0.5, paint: 9, lit: 0, life: 0.9 + Math.random() * 0.8, g: 8, drag: 0.9 });
     }
     fx.sparks(v3(at.x, 0.6, at.z), Math.round(60 * k), 7, 3, 1.6, 4, 0.1);

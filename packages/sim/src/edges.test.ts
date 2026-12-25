@@ -119,3 +119,25 @@ test('no hopping at an edge with a rail on it, nor onto the head of a friend who
   sea.run(2, () => (top = Math.max(top, y(me))));
   expect(top).toBeLessThan(0.2);
 });
+
+test('a floor that somebody goes on building on carries whoever stands on it, and swallows no leap', async () => {
+  const { g, team: [p], run } = await scene(v3(-68, YARD + 2.2, 42.5), [null], [-140, 6, 82], block(1));
+  const w = g.world;
+  expect(p.grounded).toBe(true);
+  const floor = [...w.constructs.values()].find((c) => c.parts.every((q) => q.kind === 'foundation'))!;
+  const [high, off] = [y(p), { n: 0, low: 9 }];
+  // A new coat of paint every tenth of a second puts the whole of it together again.
+  run(3, (t) => {
+    if (Math.round(t * 60) % 6 === 0) w.rebuild(floor);
+    if (!p.grounded) off.n++;
+    off.low = Math.min(off.low, y(p));
+  });
+  expect(off.n).toBe(0);
+  expect(off.low).toBeGreaterThan(high - 0.03);
+  // The key goes down in the very moment the floor is made anew.
+  w.rebuild(floor);
+  p.input = { ...p.input, jump: true };
+  g.tick();
+  g.tick();
+  expect(p.body.linvel().y).toBeGreaterThan(5);
+});

@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { cargoDef } from './cargo';
+import { cargoDef, isFish, sizeOf, weightOf } from './cargo';
 import type { Construct, Part } from './construct';
 import { CELL } from './grid';
 import { clamp, cross, dot, len, rotate, sub, v3, type Vec } from './math';
@@ -11,8 +11,9 @@ const UP = v3(0, 1, 0);
 /** Goods that keep water out are pushed up by the weight of the water they take the place of. */
 export function stepAfloat(w: World, dt: number): void {
   for (const it of w.items.values()) {
-    if (it.held || it.fixed) continue;
-    const d = cargoDef(it.kind);
+    // A fish that is alive swims by itself.
+    if (it.held || it.fixed || w.fish.has(it.id)) continue;
+    const d = isFish(it.kind) ? { ...cargoDef(it.kind), r: sizeOf(it), kg: weightOf(it) } : cargoDef(it.kind);
     const b = w.itemBody(it.id)!;
     const p = b.translation();
     if (p.y > d.r || w.terrain.at(p.x, p.z) > 0) continue;
@@ -21,7 +22,7 @@ export function stepAfloat(w: World, dt: number): void {
     const a = b.angvel();
     const room = d.shape === 'ball' || d.shape === 'cage' ? (4 / 3) * Math.PI * d.r ** 3 : d.shape === 'drum' ? 2 * Math.PI * d.r ** 3 : 8 * d.r ** 3;
     // An open or cracked thing fills up and sinks.
-    const push = d.open || it.broken || it.soaked ? (d.wet ?? 0) * under : SEA_KG * room * under;
+    const push = d.long ? d.kg * 1.12 * under : d.open || it.broken || it.soaked ? (d.wet ?? 0) * under : SEA_KG * room * under;
     // Whatever moves through water has to move water, about half of what it takes the place of. Without that a light
     // thing let go of deep down would shoot out of the sea like a rocket.
     const heft = d.kg + push / 2;

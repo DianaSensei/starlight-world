@@ -91,7 +91,7 @@ export function stepDive(w: World, p: Player, dt: number): boolean {
   const along = inp.mx * Math.sin(inp.yaw) + inp.mz * Math.cos(inp.yaw);
   const side = v3(inp.mx - Math.sin(inp.yaw) * along, 0, inp.mz - Math.cos(inp.yaw) * along);
   const load = clamp(1 - (w.carryWeight(p) - (cargoDef(w.items.get(p.carry)?.kind ?? 'crate').wet ?? 0)) / 110, 0.55, 1) * legs(p);
-  const speed = (inp.run ? SPRINT : SWIM) * load * steer(d, w.time);
+  const speed = (inp.run ? SPRINT : SWIM) * (p.fx.fins ? 1.65 : 1) * load * steer(d, w.time);
   const want = v3((f.x * along + side.x) * speed, f.y * along * speed + ((inp.jump ? RISE : 0) * steer(d, w.time) - (down ? RISE : 0)) * load, (f.z * along + side.z) * speed);
   if (d.gasp) want.y = GASP;
   // Water gives way slowly: a bean glides on for a moment, and one that fell from high up is caught softly. It carries its weight, too.
@@ -121,7 +121,7 @@ export function breathe(w: World, p: Player, d: Dive, at: Vec, dt: number): void
   }
   const hard = p.input.run && Math.hypot(p.input.mx, p.input.mz) > 0.3;
   // The gas in a fizzy drink is not air, but it keeps the chest full.
-  d.air = Math.max(0, d.air - dt * (hard ? 1.6 : 1) * (p.fx.fizz ? 0.5 : 1));
+  d.air = Math.max(0, d.air - dt * (hard ? 1.6 : 1) * (p.fx.fizz ? 0.5 : 1) * (p.fx.fins ? 0.5 : 1));
   if (d.air > 0 || d.gasp || !d.under) return;
   d.gasp = true;
   w.letGo(p);

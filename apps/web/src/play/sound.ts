@@ -11,6 +11,7 @@ import { LavaSound } from './lava';
 import { LionSound } from './lion';
 import { MarchSound } from './march';
 import { TugSound } from './heaving';
+import { TackleSound } from './tackle';
 import { ClaySound } from './clay';
 import { FluteSound, type Singer } from './flute';
 import { shout, type Shout } from './shout';
@@ -50,6 +51,7 @@ export class Sound {
   private readonly tug = new TugSound(this, (word, voices, v) => this.say(word, voices, v));
   private readonly clay = new ClaySound(this, (word, voices, v) => this.say(word, voices, v));
   private readonly dragon = new DragonSound(this);
+  private readonly tackle = new TackleSound(this);
   private ear: Vec = { x: 0, y: 0, z: 0 };
   /** Direction of the right ear on the ground. */
   private right = { x: 1, z: 0 };
@@ -238,7 +240,7 @@ export class Sound {
     this.tone(212 * f, long * 0.45, 0.15 * v, 'triangle', 128 * f, when);
     this.hiss(900 * f, 0.05, 0.2 * v, 'lowpass', 220, when);
   }
-  /** Pulleys, winches and loaded ropes around the ear of the last frame, the bell of the old turtle, the pole dance, the dragon, and kites that sing. */
+  /** Pulleys, winches and loaded ropes around the ear of the last frame, the bell of the old turtle, the pole dance, the dragon, kites that sing, and fishing. */
   reels(m: Mirror, dt: number, kites: readonly Singer[]): void {
     if (this.ctx?.state !== 'running') return;
     this.flute!.frame(kites, this.ear, this.right);
@@ -250,6 +252,7 @@ export class Sound {
     this.tug.frame(m, this.ear, this.right, this.ctx.currentTime);
     this.clay.frame(m, this.ear, this.ctx.currentTime);
     this.dragon.frame(m, this.ear, this.right, this.ctx.currentTime);
+    this.tackle.frame(m, this.ear, this.right, this.ctx.currentTime, dt);
     this.music.gain.setTargetAtTime(this.levels.music * 0.95 * (1 - 0.92 * Math.min(1, this.show * 2)), this.ctx.currentTime, 0.5);
   }
   /** Music that belongs to a place or a beast, 0..1: the rest makes way for it. */
@@ -374,6 +377,7 @@ export class Sound {
     if (this.ctx?.state === 'running') this.storm?.thunder(far, Math.random() * 2 - 1);
   }
   private play(e: WorldEvent, v: number, now: number): void {
+    if (this.tackle.event(e, v)) return;
     const r = 0.94 + Math.random() * 0.12;
     switch (e.t) {
       case 'place': {

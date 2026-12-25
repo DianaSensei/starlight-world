@@ -43,7 +43,7 @@ export function below(w: World, m: Machine): Vec | undefined {
     if (dir.y > -0.7 || gripped(w, m.con.id, p.id)) continue;
     const at = addScaled(m.posOf(p), dir, CELL);
     for (const it of w.items.values()) {
-      if (it.fixed || it.held) continue;
+      if (it.fixed || it.held || it.kind === 'bob') continue;
       const d = sub(w.itemPos(it.id), at);
       if (d.y > 0.3 || d.y < -SEES || Math.hypot(d.x, d.z) > (best ? Math.hypot(best.x, best.z) : SLIDE)) continue;
       best = d;
@@ -70,7 +70,7 @@ export function clamps(w: World): void {
         const at = addScaled(m.posOf(p), m.dirOf(p, DIRS[p.dir]), CELL);
         let got = false;
         for (const it of w.items.values()) {
-          if (it.fixed || it.held || dist(w.itemPos(it.id), at) > 0.42) continue;
+          if (it.fixed || it.held || it.kind === 'bob' || dist(w.itemPos(it.id), at) > 0.42) continue;
           const dir = m.dirOf(p, DIRS[p.dir]);
           // From below they are drawn up tight against the clamp.
           if (dir.y < -0.7) w.itemBody(it.id)?.setTranslation(grip(m.posOf(p), dir, sizeOf(it)), true);

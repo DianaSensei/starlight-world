@@ -21,6 +21,8 @@ import { stepBody } from './food';
 import { burden, free, putDown } from './friends';
 import { stepCarry } from './carry';
 import { stepHaul } from './haul';
+import type { Cast } from './angling';
+import { stepSwim, type Fish } from './swim';
 import { rig, stepKites, type Kite } from './kite';
 import { dropRope, loosen, stepRopes, type Rope } from './rope';
 import { struck } from './tolls';
@@ -53,10 +55,9 @@ export class World {
   readonly phys: RAPIER.World;
   readonly terrain = new Terrain();
   readonly nodes: ResourceNode[];
-  /** The ground, and how well things hold on to it now. */
-  readonly soil: RAPIER.Collider[];
-  /** The ice of the pond. */
+  /** The ice of the pond, the ground, and how well things hold on to that now. */
   readonly ice: RAPIER.Collider;
+  readonly soil: RAPIER.Collider[];
   traction = 0.9;
   readonly nodeLeft = new Map<number, number>();
   readonly constructs = new Map<number, Construct>();
@@ -70,6 +71,10 @@ export class World {
   ropesAt = 0;
   /** Paper kites, by the number of the goods. */
   readonly kites = new Map<number, Kite>();
+  /** Lines that are out for fish, by the number of their rope, how often something about them has changed, and fish that are alive, by the number of the goods. */
+  readonly casts = new Map<number, Cast>();
+  castsAt = 0;
+  readonly fish = new Map<number, Fish>();
   events: WorldEvent[] = [];
   /** Constructs whose parts, wires or running state changed since the last read. */
   readonly dirty = new Set<number>();
@@ -712,6 +717,7 @@ export class World {
     }
     stepPrance(this);
     stepKites(this, DT);
+    if (this.fish.size) stepSwim(this, DT);
     stepRopes(this, DT);
     this.phys.step(this.queue);
     this.contacts();

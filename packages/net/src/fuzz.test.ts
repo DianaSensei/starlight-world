@@ -4,8 +4,8 @@ import { expect, test } from 'vitest';
 import { Host, type Peer } from './host';
 import { parseClientMsg, type ServerMsg } from './protocol';
 
-const COMMANDS = ['place', 'row', 'remove', 'undo', 'wire', 'live', 'cfg', 'paint', 'smear', 'use', 'pack', 'grab', 'drop', 'throw', 'lift', 'treat', 'feed', 'haul', 'tie', 'rope', 'taut', 'pass', 'kite', 'line', 'reel', 'untie', 'ping', 'visit', 'snow', 'stand', 'mine', 'scoop', 'buy', 'shop', 'sell', 'stock', 'crate', 'unpack', 'mix', 'eat', 'accept', 'abandon', 'resend', 'stamp', 'scrap', 'sleep', 'emote', 'photo', 'beat', 'hat', 'sandbox', 'unstick', 'cloth', 'whack', 'call', 'rattle', 'lion', 'snap', 'spring'];
-const FIELDS = ['who', 'con', 'part', 'kind', 'x', 'y', 'z', 'dir', 'yaw', 'paint', 'on', 'a', 'b', 'v', 'mat', 'n', 'node', 'item', 'id', 'plan', 'to', 'e', 'heat', 'mix', 'bag', 'amount', 'power', 'hat', 's', 'by', 'w', 'i'];
+const COMMANDS = ['place', 'row', 'remove', 'undo', 'wire', 'live', 'cfg', 'paint', 'smear', 'use', 'pack', 'grab', 'drop', 'throw', 'lift', 'treat', 'feed', 'haul', 'tie', 'rope', 'taut', 'pass', 'kite', 'line', 'reel', 'untie', 'ping', 'visit', 'snow', 'stand', 'mine', 'scoop', 'buy', 'shop', 'sell', 'stock', 'crate', 'unpack', 'mix', 'eat', 'accept', 'abandon', 'resend', 'stamp', 'scrap', 'sleep', 'emote', 'photo', 'beat', 'hat', 'sandbox', 'unstick', 'cloth', 'whack', 'call', 'rattle', 'lion', 'snap', 'spring', 'rod', 'cast', 'strike', 'weigh'];
+const FIELDS = ['who', 'con', 'part', 'kind', 'x', 'y', 'z', 'dir', 'yaw', 'paint', 'on', 'a', 'b', 'v', 'mat', 'n', 'node', 'item', 'id', 'plan', 'to', 'e', 'heat', 'mix', 'bag', 'amount', 'power', 'hat', 's', 'by', 'w', 'i', 'k', 't', 'bait'];
 
 /** Nothing a client can send may crash the town, poison it with NaN, or make free goods. */
 test('random commands never break the world', async () => {

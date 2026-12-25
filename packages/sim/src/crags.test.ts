@@ -15,6 +15,13 @@ test('crags stand clear of floors, orders and race rings', () => {
   }
 });
 
+test('crags stay where they are, whatever is built after them: towns have houses between them', () => {
+  // Only a change that means to move them may change this number.
+  let sum = 0;
+  for (const c of CRAGS) for (const v of [c.x, c.y, c.z, c.s]) sum = (Math.imul(sum, 31) + Math.round(v * 1000)) | 0;
+  expect([CRAGS.length, sum]).toEqual([297, -2069402030]);
+});
+
 test('a bean lands on top of a crag, not inside it', async () => {
   const b = await Bot.at('first');
   const c = CRAGS.filter((x) => x.kind === 'moss').sort((x, y) => y.s - x.s)[0];

@@ -1,4 +1,4 @@
-import { addScaled, cross, norm, QID, qAxis, qMul, qYaw, rotate, scale, smoothstep, v3, type Quat, type Vec } from '@starlight/sim';
+import { addScaled, cross, norm, qConj, QID, qAxis, qMul, qYaw, rotate, scale, smoothstep, v3, type Quat, type Vec } from '@starlight/sim';
 import { aim } from './aim';
 import type { Batches } from './batches';
 import { basis } from './blocks';
@@ -41,8 +41,12 @@ export interface BeanPose {
   cord?: { up: number; pull: boolean };
   /** A reel with the line of a kite in both hands: how steeply it goes up, rad, and how hard it pulls, 0..1. */
   spool?: { up: number; pull: number };
+  /** A fishing rod in both hands: how steeply it goes up, rad, how hard it pulls, 0..1, where the crank of its reel is, rad, and whether that turns. */
+  rod?: { up: number; pull: number; crank: number; winds: boolean };
   /** Something large hangs at its right side, held with both hands. */
   flank?: boolean;
+  /** Something long lies across both hands: the middle of it from below, and how far from there each hand is, m. */
+  cradle?: { at: Vec; wide: number };
   /** Holds two poles right ahead, this far from the middle and this much raised, m. */
   clap?: { apart: number; up: number };
   /** Pulls on a rope beside it: how far it lies back and how hard it heaves just now, 0..1, and on which side of it the rope is, -1 or 1, and how high, m. */
@@ -147,7 +151,7 @@ function moodOf(p: BeanPose, vy: number, kite: number): Mood {
   }
   if (e === 2 || e === 3) return { eyes: 'glad', mouth: 'laugh' };
   if (e === 1) return { eyes: 'open', mouth: 'laugh', brow: 0.6 };
-  if (p.tug || p.lifting || p.cord?.pull || (p.spool?.pull ?? 0) > 0.45) return { eyes: 'open', lids: 0.6, mouth: 'grit', brow: -1 };
+  if (p.tug || p.lifting || p.cord?.pull || (p.spool?.pull ?? 0) > 0.45 || (p.rod?.pull ?? 0) > 0.42) return { eyes: 'open', lids: 0.6, mouth: 'grit', brow: -1 };
   if (!p.grounded && !p.swim && !p.dive && !p.hang && !p.seated && kite < 0.3 && vy < -7) return { eyes: 'open', lids: 1.14, mouth: 'oh', brow: 1.1, k: 1.25 };
   if (kite > 0.5) return { eyes: 'open', mouth: 'laugh' };
   if (p.dive) return { eyes: 'open', mouth: 'oh', k: 0.72 };
@@ -186,7 +190,7 @@ function pose(b: Batches, p: BeanPose): void {
   const hop = e === 2 ? Math.abs(Math.sin(t * 7)) * 0.28 : e === 3 ? Math.abs(Math.sin(t * 6)) * 0.12 : 0;
   const heave = p.cord?.pull && p.grounded ? Math.sin(t * 6.4) : 0;
   const fallen = p.falls ?? 0;
-  const lean = fallen ? 1.42 * fallen : p.spool && p.grounded && walk < 0.3 ? -0.06 - 0.3 * p.spool.pull : p.tug ? -(0.1 + 0.42 * p.tug.lean + 0.2 * p.tug.heave) : heave ? -0.2 + 0.07 * Math.sin(t * 12.8) : kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.dive ? tip : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
+  const lean = fallen ? 1.42 * fallen : p.spool && p.grounded && walk < 0.3 ? -0.06 - 0.3 * p.spool.pull : p.rod && p.grounded && walk < 0.3 ? -0.03 - 0.42 * p.rod.pull : p.tug ? -(0.1 + 0.42 * p.tug.lean + 0.2 * p.tug.heave) : heave ? -0.2 + 0.07 * Math.sin(t * 12.8) : kite ? Math.min(0.62, p.speed * 0.055) * kite : p.seated ? 0 : p.dive ? tip : p.swim ? 0.7 : walk * 0.14 + (p.speed > 5.5 ? 0.1 : 0);
   const sway = p.grounded ? Math.sin(p.phase) * 0.09 * walk : p.dive ? 0.1 * Math.sin(t * 5) * go : 0;
   const spin = e === 3 ? Math.sin(t * 6) * 0.6 : 0;
   const yaw = qYaw(p.face + spin);
@@ -345,12 +349,29 @@ function pose(b: Batches, p: BeanPose): void {
       if (side > 0) b.get('t_kitespool').add(local(0, hy, hz, q), qMul(q, qAxis(X, t * 0.4)), s);
       shape = 'fist';
       turn = QID;
+    } else if (p.rod) {
+      // One hand on the cork, the other one ahead of it on the cane, or on the crank under it.
+      const [sn, cs] = [Math.sin(p.rod.up), Math.cos(p.rod.up)];
+      const winds = side > 0 && p.rod.winds;
+      const [along, below] = side < 0 ? [-0.05, 0] : winds ? [0.06 + 0.03 * Math.cos(p.rod.crank), 0.09 + 0.03 * Math.sin(p.rod.crank)] : [0.2, 0];
+      hx = 0.03 + (winds ? 0.08 : 0);
+      hy = 0.04 + along * sn - below * cs;
+      hz = 0.36 + along * cs + below * sn;
+      shape = 'fist';
+      turn = grip(side, v3(0, sn, cs), v3(-side, 0, 0));
     } else if (p.flank) {
       hx = side < 0 ? -0.46 : -0.2;
       hy = side < 0 ? 0.08 : 0.14;
       hz = side < 0 ? 0.12 : 0.34;
       shape = 'palm';
       turn = turns.side;
+    } else if (p.cradle) {
+      const o = rotate(qConj(q), v3(p.cradle.at.x - c.x, p.cradle.at.y - c.y, p.cradle.at.z - c.z));
+      hx = o.x / s + (side * p.cradle.wide) / s;
+      hy = o.y / s;
+      hz = o.z / s;
+      shape = 'palm';
+      turn = turns.lift;
     } else if (p.cord && p.grounded && !p.seated) {
       // One hand behind the other on the rope; each goes ahead in turn when they pull.
       hx = side * 0.05;
