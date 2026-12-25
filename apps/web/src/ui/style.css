@@ -620,6 +620,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .slot .ico { width: 32px; height: 32px; }
 .touch .veil { z-index: 3; }
 .touch .bar { z-index: 2; bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; }
+/* On a small phone its last slot would lie under the button that rolls. */
+@media (max-width: 700px) { .touch .bar { left: calc(50% - 46px); } }
 .touch.hud { font-size: 13px; }
 .touch .orders { width: 210px; left: max(10px, env(safe-area-inset-left)); top: 8px; }
 .touch .order p:last-child:not(:nth-child(2)) { display: none; }
@@ -717,6 +719,14 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .menu.tuning { width: min(470px, 60vw); }
 .touch .menu .lead { font-size: 14px; }
 .touch .menu .near { position: static; width: auto; }
+/* A phone held sideways is not high enough for all of it. Where friends are playing comes before what one does alone, and that shares a row with the settings. */
+.touch .menu:has(> .near:not([hidden])) { grid-template-columns: 1fr 1fr; }
+.touch .menu:has(> .near:not([hidden])) > * { grid-column: 1 / -1; order: 2; }
+.touch .menu:has(> .near:not([hidden])) > :is(h1, label, .paints) { order: 0; }
+.touch .menu:has(> .near:not([hidden])) > .near { order: 1; }
+.touch .menu:has(> .near:not([hidden])) > .lead { display: none; }
+.touch .menu:has(> .near:not([hidden])) > :is(.big, .big + .rowb) { grid-column: auto; }
+.touch .menu:has(> .near:not([hidden])) .sure + button { display: none; }
 @media (max-height: 380px) { .touch .menu .lead { display: none; } }
 .turn { display: none; }
 @media (orientation: portrait) {

@@ -49,16 +49,22 @@ export function startMenu(h: MenuHost): HTMLElement {
   const drawColors = (): void => fill(colors, ...PAINTS.slice(1, 10).map((c, i) => el(`button${s.color === i + 1 ? '.on' : ''}`, { style: { background: c }, 'aria-label': `Màu ${i + 1}`, onclick: () => { s.color = i + 1; h.apply(); drawColors(); } })));
   drawColors();
   // The settings take the place of everything else here, or the two of them would not fit on the screen.
-  const tune = (on: boolean): void => void menu.classList.toggle('tuning', on);
+  const tune = (on: boolean): void => {
+    menu.classList.toggle('tuning', on);
+    menu.scrollTop = 0;
+  };
   const set = el('div.tune', el('div.rowb', el('h2', 'Cài đặt'), el('button.go', { onclick: () => tune(false) }, 'Xong')), settingsRows(h));
+  // The question goes away by itself, or a button that wipes the town would lie there waiting for a slip of the finger.
   let sure = false;
+  const ask = (on: boolean): void => {
+    sure = on;
+    again.textContent = on ? 'Xoá phố cũ, chắc chưa?' : 'Phố mới';
+    again.classList.toggle('sure', on);
+  };
   const again = el<'button'>('button', { onclick: () => {
-    if (!sure && h.hasSave) {
-      sure = true;
-      again.textContent = 'Xoá phố cũ, chắc chưa?';
-      return;
-    }
-    h.fresh();
+    if (sure || !h.hasSave) return h.fresh();
+    ask(true);
+    setTimeout(ask, 6000, false);
   } }, 'Phố mới');
   const join = (): void => h.online!(codeOf(room.value) || (room.value.trim() ? room.value : 'PHO'));
   const room = el<'input'>('input', { value: h.last, maxLength: 24, placeholder: 'Mã phố', style: { minWidth: '0' }, onkeydown: enter(join) });
