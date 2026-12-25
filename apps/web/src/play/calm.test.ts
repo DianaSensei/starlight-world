@@ -3,7 +3,7 @@ import type { Mirror } from '@starlight/net';
 import { Terrain, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { Eye } from './camera';
-import { Spring, Swing } from './calm';
+import { Height, Spring, Swing } from './calm';
 
 const terrain = new Terrain();
 const STEP = 1 / 60;
@@ -95,6 +95,30 @@ test('stairs, kerbs and drops reach the lens without a jerk', () => {
     expect(push / Math.abs(rise), `${rise}`).toBeLessThan(150);
     expect(e.pos.y).toBeCloseTo(y, 3);
   }
+});
+
+test('up on a block and down again the lens does not shoot after the bean, but stays with one that falls', () => {
+  for (const rise of [1, -1]) {
+    const h = new Height();
+    h.step(0, 4.6, null, false, STEP);
+    let [at, fast] = [0, 0];
+    for (let i = 0; i < 90; i++) {
+      const y = h.step(rise, 4.6, null, false, STEP);
+      fast = Math.max(fast, Math.abs(y - at) / STEP);
+      at = y;
+    }
+    expect(fast, `${rise}`).toBeLessThan(6);
+    expect(at).toBeCloseTo(rise, 2);
+  }
+  const h = new Height();
+  h.step(0, 4.6, null, false, STEP);
+  let off = 0;
+  for (let i = 0, y = 0, v = 0; i < 90; i++) {
+    v -= 20 * STEP;
+    y += v * STEP;
+    off = Math.max(off, Math.abs(h.step(y, 4.6, 'hop', false, STEP) - y));
+  }
+  expect(off).toBeLessThan(3);
 });
 
 test('the view turns by itself softly and never fast', () => {

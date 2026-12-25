@@ -49,7 +49,7 @@ export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** On foot the lens comes so much later than the bean up and down, on something that rolls or floats later still, s. */
 const FOOT = 0.17;
 const RIDES = 0.24;
-/** The faster it goes up or down, the closer the lens stays: at so many m/s twice as close. */
+/** The faster both go up or down, the closer the lens stays: at so many m/s twice as close. It must not chase a bean that stands already. */
 const HASTE = 5;
 /** A bean in the air may rise and fall so far in the picture before the lens goes with it, as shares of how far away the lens is, and at most, m. */
 const RISE = 0.3;
@@ -92,9 +92,12 @@ export class Feet {
 export class Height {
   private readonly spring = new Spring(0);
   private stands = NaN;
+  private was = 0;
   /** `y`: where the bean is now; `far`: how far away the lens is, 0 in its eyes; `air`: it is off the ground; `rides`: something carries it. */
   step(y: number, far: number, air: Air, rides: boolean, dt: number): number {
     const { spring } = this;
+    const goes = Math.abs(y - this.was) / Math.max(dt, 0.004);
+    this.was = y;
     if (!(Math.abs(y - spring.at) < LOST) || Number.isNaN(this.stands)) {
       this.stands = y;
       spring.put(y);
@@ -103,6 +106,6 @@ export class Height {
     if (air === 'glide') this.stands += (y - this.stands) * (1 - Math.exp(-dt / CATCHES));
     // Through the eyes a hop is a hop: whoever looks along a wall wants to see over it.
     this.stands = air ? clamp(this.stands, y - Math.min(MOST, far * RISE), y + Math.min(MOST, far * SINK)) : y;
-    return spring.to(this.stands, (rides ? RIDES : FOOT) / (1 + Math.abs(spring.v) / HASTE), dt);
+    return spring.to(this.stands, (rides ? RIDES : FOOT) / (1 + Math.min(goes, Math.abs(spring.v)) / HASTE), dt);
   }
 }
