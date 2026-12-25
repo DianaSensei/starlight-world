@@ -65,6 +65,34 @@ test('the lens stays out of a house and glides in before its wall', () => {
   }
 });
 
+test('walking along a house and past its corner the lens never jumps', () => {
+  const house = BUILDINGS.find((b) => b.kind === 'house')!;
+  const [hx, , hz] = house.half!;
+  for (const to of [1, -1])
+    for (const turns of [0, 0.4]) {
+      const e = lens();
+      const at = beside(house, -to * (hx + 4), hz + 0.55);
+      const end = beside(house, to * (hx + 4), hz + 0.55);
+      const long = Math.hypot(end.x - at.x, end.z - at.z);
+      const way = v3((end.x - at.x) / long, 0, (end.z - at.z) / long);
+      e.yaw = Math.atan2(way.x, way.z);
+      let was = 0;
+      for (let i = 0; i < 60 + long * 15; i++) {
+        if (i > 60) {
+          at.x += way.x / 15;
+          at.z += way.z / 15;
+          at.y = terrain.ground(at.x, 6, at.z) + 0.55;
+          e.yaw += turns * STEP;
+        }
+        e.update(nobody, terrain, [], at, STEP, 0, 0, 4, false);
+        const d = Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
+        if (i > 60) expect(Math.abs(d - was), `${to} ${turns} ${i}`).toBeLessThan(0.4);
+        expect(inside(house, e.pos)).toBeLessThan(0.05);
+        was = d;
+      }
+    }
+});
+
 test('looking up the lens keeps above the ground and the head of the bean in the picture', () => {
   const at = v3(-72, terrain.ground(-72, 6, 47) + 0.55, 47);
   for (const pitch of [0.2, 0.5, 0.8, 1.1, 1.4]) {

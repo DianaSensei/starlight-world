@@ -2,7 +2,7 @@ import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
-import { along, free, groundOf, lane } from './lane';
+import { along, beside, groundOf, lane } from './lane';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -86,9 +86,13 @@ export class Eye {
   private started = false;
   private lift = 0;
   private side = 0;
+  /** How much of the shoulder walls leave room for, 0..1. */
+  private room = 1;
   /** How fast the view turns, rad/s. */
   private turns = 0;
   private yaw0 = 2.6;
+  /** How fast the bean goes, m/s. */
+  private readonly goes: Vec = v3();
   /** Since the wheel was last turned, s. */
   private rests = 9;
   /** Field of view without the pocket camera, and how far its lens has come. */
@@ -152,6 +156,7 @@ export class Eye {
       Object.assign(this.focus, want);
       this.started = true;
     }
+    for (const a of ['x', 'z'] as const) this.goes[a] += (clamp((want[a] - this.focus[a]) / Math.max(dt, 0.004), -12, 12) - this.goes[a]) * Math.min(1, dt * 12);
     // Sideways follow is immediate; steps up and down are softened.
     this.focus.x = want.x;
     this.focus.z = want.z;
@@ -167,9 +172,10 @@ export class Eye {
     const step = Math.min(dt, 0.03);
     this.dipV += (-this.dip * 260 - this.dipV * 24) * step;
     this.dip += this.dipV * step;
-    // A wall right beside the bean leaves less room for the shoulder: no more than half of it, or the least turn that way would push the lens in.
     const head = v3(this.focus.x, this.focus.y + 0.15, this.focus.z);
-    const out1 = this.side ? this.side * free(m, head, addScaled(head, right, this.side * 2), carrier) : 0;
+    const room = this.side ? beside(m, head, this.dir, scale(right, this.side), Math.max(this.dist, 1), carrier) : 1;
+    this.room += (room - this.room) * (1 - Math.exp(-dt * (room < this.room ? 16 : 3)));
+    const out1 = this.side * this.room;
     // The way of the lens, from the head back over the shoulder. All of it hangs on how far back the lens is, so there is nothing to jump to.
     const { focus, dir, dip } = this;
     const pivot = (d: number): Vec => {
@@ -187,7 +193,7 @@ export class Eye {
     if (goal > 0) {
       // The ground lifts the lens a little; further back the bean would leave the picture.
       const back = along(at0, (p) => floor(p) - p.y - LIFTS, goal);
-      const l = lane(m, head, at0, back, carrier, clamp(this.turns * LAGS, -0.4, 0.4));
+      const l = lane(m, head, at0, back, carrier, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns);
       const crown = leaves(nodes, head, scale(dir, -1), back);
       // Only walls stop it at once: where the ground rises all of a sudden it goes up over that first.
       now = l.now < back ? l.now : goal;

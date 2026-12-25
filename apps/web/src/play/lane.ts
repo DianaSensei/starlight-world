@@ -13,6 +13,8 @@ const BROAD = 0.42;
 /** How far to either side the lens feels ahead, rad, and the part of its way it gives up per rad on the way to a wall there. */
 const FEELS = [0.06, 0.13, 0.22, 0.34, 0.48, 0.66];
 const GIVES = 1.45;
+/** It also feels where the bean will be in so many seconds, and the part of its way it gives up until then. */
+const SOON: readonly (readonly [number, number])[] = [[0.1, 0], [0.22, 0.22], [0.38, 0.5]];
 
 /** Part of the way from `a` along `way` that is free of one thing of the town, 1 for all of it. A wall somebody stands in already does not count. */
 function wall(b: Building, a: Vec, way: Vec): number {
@@ -65,7 +67,7 @@ function blocks(m: Mirror, a: Vec, way: Vec, long: number, skip: number): number
 }
 
 /** Part of the straight way from the head to where the lens wants to be that no wall cuts off. */
-export function free(m: Mirror, head: Vec, lens: Vec, skip = 0): number {
+function free(m: Mirror, head: Vec, lens: Vec, skip = 0): number {
   const way = sub(lens, head);
   const long = Math.hypot(way.x, way.y, way.z);
   if (long < 0.05) return 1;
@@ -76,19 +78,22 @@ export function free(m: Mirror, head: Vec, lens: Vec, skip = 0): number {
 
 /**
  * How far back the lens may go, m, up to `back`: `now` as things are, and `soon` with what the sides feel, so that beside a wall it has come in before it gets there.
- * `at`: where it is after so many metres; `lead`: how far the view turns before the lens can follow, rad.
+ * `at`: where it is after so many metres; `lead`: how far the view turns before the lens can follow, rad; `goes`, `turns`: how fast the bean walks, m/s, and the view turns, rad/s.
  */
-export function lane(m: Mirror, head: Vec, at: (d: number) => Vec, back: number, skip: number, lead: number): { now: number; soon: number } {
+export function lane(m: Mirror, head: Vec, at: (d: number) => Vec, back: number, skip: number, lead: number, goes: Vec, turns: number): { now: number; soon: number } {
   const deep = within(head, back + 1);
-  const reach = (turn: number): number => {
+  const reach = (turn: number, dx = 0, dz = 0): number => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     const p = (d: number): Vec => {
       const q = at(d);
       const [x, z] = [q.x - head.x, q.z - head.z];
-      return v3(head.x + x * c + z * s, q.y, head.z + z * c - x * s);
+      return v3(head.x + dx + x * c + z * s, q.y, head.z + dz + z * c - x * s);
     };
-    const way = sub(p(back), head);
-    const open = back * blocks(m, head, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)), skip);
+    const from = v3(head.x + dx, head.y, head.z + dz);
+    // Whoever walks up to a wall is not in it a moment later.
+    if (deep && deep(from) > 0) return back;
+    const way = sub(p(back), from);
+    const open = back * blocks(m, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)), skip);
     return deep ? along(p, deep, open) : open;
   };
   const now = reach(0);
@@ -99,7 +104,24 @@ export function lane(m: Mirror, head: Vec, at: (d: number) => Vec, back: number,
       const spare = back * GIVES * Math.max(0, far - Math.max(0, lead * to));
       if (spare < soon) soon = Math.min(soon, spare + reach(far * to));
     }
+  if (Math.abs(goes.x) + Math.abs(goes.z) > 0.5) for (const [t, k] of SOON) if (k * back < soon) soon = Math.min(soon, k * back + reach(clamp(turns * t, -0.6, 0.6), goes.x * t, goes.z * t));
   return { now, soon };
+}
+
+/** Where it is asked whether there is room beside the way of the lens: a bit ahead of the bean, and in steps back to the lens, m. */
+const ASKS = [-0.9, -0.3, 0.3, 1, 1.8, 2.8, 4, 5.5];
+/**
+ * How much of the shoulder walls leave room for, 0..1: no more than half of what is free there, or the least turn that way would push the lens in.
+ * The whole way counts: past the end of a wall the lens stays narrow until the wall is behind it, too.
+ */
+export function beside(m: Mirror, head: Vec, dir: Vec, side: Vec, back: number, skip: number): number {
+  let room = 1;
+  for (const d of ASKS) {
+    if (d > back + 0.5 || room <= 0) break;
+    const a = addScaled(head, dir, -d);
+    room = Math.min(room, free(m, a, addScaled(a, side, 2), skip));
+  }
+  return room;
 }
 
 /** The lens keeps this far above the ground, m. */
