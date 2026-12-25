@@ -262,9 +262,20 @@ Bản vẽ **Thuyền buồm** mở ở cấp 2, cùng đơn Hàng ra Làng Chà
 Sức chịu được tính trước khi đặt, bằng đúng luật làm gãy cầu (`packages/sim/src/structure.ts`):
 
 - "Chịu thêm N kg mỗi chỗ": tính ở chỗ yếu nhất, thử khắp mặt cầu chứ không chỉ vài điểm (công trình lớn thì thử thưa hơn). Dưới 27 kg (đậu ôm một thùng) thì cảnh báo.
-- "Xe thồ đầy hàng qua được": lăn thử bốn bánh, mỗi bánh 83 kg, dọc theo mặt cầu ở ba làn. Tải quá 1,00 lần sức chịu thì cầu rụng. Đã so với 17 cây cầu có xe thật chạy qua, dự báo đúng cả 17; bốn cây trong số đó là test (`bridge.test.ts`).
+- "Xe thồ đầy hàng qua được": lăn thử bốn bánh, mỗi bánh 83 kg, dọc theo mặt cầu ở ba làn. Tải quá 1,00 lần sức chịu thì cầu rụng. Đã so với 17 cây cầu có xe thật chạy qua, dự báo đúng cả 17; năm cây là test (`bridge.test.ts`).
+- Khớp chỉ gãy khi chính nó quá tải ở hai lần xem liền nhau, cách nhau 0,2 giây, hoặc quá gấp ba. Vì vậy cú nhún hay cú nhảy lẻ tẻ không làm sập nhà, và xe phóng thật nhanh có khi lọt qua cây cầu mà đi chậm thì sập. Dự báo tính cho xe đi chậm.
 - Các mối nối kề nhau chia tải cho nhau: tấm sàn rộng ba khối chịu hơn hẳn ba thanh rời, và một khối yếu kẹp giữa hai khối khoẻ không còn bị xé riêng.
 - Cầu còn yếu thì có ô xanh và mũi tên chỉ chỗ cần chống. Đó là chỗ mà một trụ giúp được nhiều nhất: game đặt thử trụ ở từng nơi rồi cho đậu ôm thùng, hoặc xe thồ, đi hết mặt cầu (`weakSpot`). Ngắm gần ô xanh là móng tự hút vào đó. Kéo gỗ kiểu nào từ móng bờ này sang móng bờ kia cũng chỉ cần một trụ là ôm thùng qua được (`bridge.test.ts` thử hơn năm mươi kiểu); cầu rộng 4 m cho xe thồ cũng một trụ.
+
+### Đất đỡ những gì nằm trên nó
+
+Luật ở `lying` và `frameOf` trong `structure.ts`. Khối nào nằm trên đất, chìm trong đất, hay cách đất không quá 15 cm thì được đất đỡ như móng đỡ:
+
+- Sàn trải trên cỏ chỉ cần một viên móng là đứng góc nào cũng vững. Trước đây sàn mười khối vuông gãy khi có người và két sắt đứng ở góc xa.
+- Cột gỗ dựng từ mặt đất lên là trụ thật, không cần viên móng ở chân.
+- Cầu gác lên hai bờ thì cả hai bờ cùng đỡ: gỗ rộng hai hàng qua kênh là ôm thùng đi được, một hàng thì vẫn cần trụ, còn cầu 4 m cho xe thồ thì cần đúng một trụ.
+- Đất ở đây là đảo, sườn dốc, đáy kênh, đáy biển và Đảo Mây. Đá tảng, bến tàu, nhà và mặt băng thì không tính. Vẫn phải có ít nhất một viên móng thì công trình mới đứng yên.
+- Đất không bao giờ làm công trình yếu đi. Mỗi lần tính, lực được thử đi cả hai đường, xuống cả đất lẫn móng hoặc chỉ xuống móng, rồi lấy đường nhẹ hơn cho các khớp: một công trình còn đứng chừng nào còn một cách truyền lực mà khớp nào cũng chịu nổi. Đã thử 48.000 tải trên công trình ngẫu nhiên, không khớp nào phải chịu nhiều hơn trước, nên phố đã lưu không tự gãy.
 
 ### Ráp máy
 

@@ -4,7 +4,9 @@ import { Builder } from './builder';
 import { isAligned, type Construct } from './construct';
 import { drawLookout, ON_TOP, raiseLookout } from './lookout';
 import { add, dist, sub, v3, type Vec } from './math';
-import { analyse, WALKER } from './structure';
+import type { PartKind } from './parts';
+import { stepBreaks } from './strain';
+import { analyse, frameOf, spare, WALKER } from './structure';
 import { drive } from './testkit';
 
 const newest = (b: Bot): Construct => [...b.g.world.constructs.values()].at(-1)!;
@@ -241,6 +243,86 @@ test('the lookout stands, can be climbed, and an open lantern carries its crate 
   expect(Math.hypot(p.x + 60, p.z - 32)).toBeLessThan(2.5);
   b.g.world.dispose();
 }, 20000);
+
+test('the ground carries what lies on it and what stands on it: one foundation is enough for a floor, and a post is a pillar', async () => {
+  const b = await Bot.at('bridge');
+  const w = b.g.world;
+  b.g.sandbox = true;
+  const box = (kind: PartKind, x: number, y: number, z: number, x1 = x, z1 = z, y1 = y): void => b.cmd({ c: 'row', kind, con: 0, x, y, z, dir: 2, yaw: 0, paint: 0, to: { x: x1, y: y1, z: z1 } });
+  // On the grass: ten blocks square, fixed at one corner, and at the other one a bean and a safe.
+  b.go(-69, 4.6, 43);
+  box('foundation', -140, 6, 84);
+  box('wood', -139, 6, 84, -131);
+  for (let z = 85; z < 94; z++) box('wood', -140, 6, z, -131, z);
+  const floor = newest(b);
+  // Beside it a gallery two metres up: held by a foundation at one end, by a post on the grass at the other. Its twin lacks the post.
+  const gallery = (z: number, post: boolean): Construct => {
+    box('foundation', -140, 6, z, -140, z, 9);
+    box('wood', -139, 9, z, -130, z);
+    if (post) box('wood', -130, 8, z, -130, z, 6);
+    return newest(b);
+  };
+  const [held, bare] = [gallery(97, true), gallery(100, false)];
+  expect([floor, held, bare].map((c) => c.parts.length)).toEqual([100, 17, 14]);
+  b.go(-65.3, 4.4, 46.8);
+  w.spawnItem('heavy', v3(-66, 4.2, 46.6));
+  for (const z of [48.75, 50.25]) w.spawnItem('crate', v3(-65.25, 5.6, z));
+  b.run(3);
+  expect(floor.parts.length).toBe(100);
+  expect(held.parts.length).toBe(17);
+  expect(bare.parts.length).toBeLessThan(14);
+  w.dispose();
+});
+
+test('a building is never weaker for the ground that it lies on', () => {
+  // Rows of columns of different heights on a stone, some of which reach the ground: any load, any place.
+  let seed = 5;
+  const rnd = (n: number): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor((seed / 4294967296) * n);
+  };
+  let [weaker, firmer] = [0, 0];
+  for (let k = 0; k < 400; k++) {
+    const b = new Builder();
+    const [long, wide, high] = [3 + rnd(9), 1 + rnd(4), 1 + rnd(3)];
+    const kind = (['wood', 'bamboo', 'iron'] as const)[rnd(3)];
+    b.box('foundation', 0, 0, 0, 0, high, 0);
+    b.box(kind, 1, high, 0, long, high, wide - 1);
+    for (let x = 1; x <= long; x++) for (let z = 0; z < wide; z++) if (!rnd(6)) b.box(kind, x, rnd(high + 1), z, x, high, z);
+    const { parts } = b.con;
+    const lies = new Set(parts.filter((p) => p.y === 0).map((p) => p.id));
+    const load = new Map([0, 1, 2].map(() => [parts[rnd(parts.length)].id, 20 + rnd(150)]));
+    const [stones, both] = [undefined, lies].map((on) => Math.max(...analyse(parts, load, on).ratio.values()));
+    if (both > stones + 1e-6) weaker++;
+    if (both < stones - 1e-6) firmer++;
+  }
+  expect(weaker).toBe(0);
+  expect(firmer).toBeGreaterThan(100);
+});
+
+test('a joint gives in to what stays on it, not to jolts that come one by one', async () => {
+  const b = await Bot.at('bridge');
+  const w = b.g.world;
+  b.go(-69, 4.6, 43);
+  b.g.sandbox = true;
+  const row = (kind: PartKind, x: number, y: number, x1 = x, y1 = y): void => b.cmd({ c: 'row', kind, con: 0, x, y, z: 97, dir: 2, yaw: 0, paint: 0, to: { x: x1, y: y1, z: 97 } });
+  row('foundation', -140, 6, -140, 9);
+  row('wood', -139, 9, -136);
+  const arm = newest(b);
+  const end = arm.parts.find((p) => p.x === Math.max(...arm.parts.map((q) => q.x)))!;
+  const [at] = [...w.machines.get(arm.id)!.partOf].find(([, p]) => p === end)!;
+  const most = spare(frameOf(arm.parts), [end]).kg;
+  const look = (share: number): void => {
+    w.press.set(at, share * most * 9.81);
+    stepBreaks(w);
+  };
+  for (let i = 0; i < 6; i++) for (const share of [1.5, 0.5]) look(share);
+  expect(arm.parts.length).toBe(8);
+  look(1.5);
+  look(1.5);
+  expect(arm.parts.length).toBeLessThan(8);
+  w.dispose();
+});
 
 test('a weak block between strong ones is not torn off alone', () => {
   // A seat at the foot of an iron mast: what bends the mast passes it by.

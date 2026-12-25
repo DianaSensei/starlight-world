@@ -5,10 +5,10 @@ import { CELL } from './grid';
 import { GROUPS, type Machine } from './machine';
 import { add, dist, qConj, rotate, scale, sub, v3, yawOf, type Quat, type Vec } from './math';
 import { isJoint, isWheel, volOf, WHEEL_RADIUS, type PartKind } from './parts';
-import { analyse, frameOf, hangingFrom, stressOf, type Frame, type Stress } from './structure';
+import { analyse, frameOf, hangingFrom, lying, SINK, stressOf, type Frame, type Stress } from './structure';
 import type { World } from './world';
 
-// What carries what. Buildings hang from their foundations, planks lie on whatever is under them, and machines held still
+// What carries what. Buildings hang from their foundations and from the ground they lie on, planks lie on whatever is under them, and machines held still
 // for the work stand on props: those reach a little way down, so nobody walks out over a gap on something that only floats there.
 
 /** Less than this on a part does not count, N: lighter than any goods. */
@@ -25,8 +25,6 @@ const TIPPED = 0.9;
 const UP: Vec = { x: 0, y: 1, z: 0 };
 /** Ground below this is under the sea, m. What cannot swim is pulled up to here for the work: its lowest part just above the water. */
 const DRY = -0.35;
-/** Uneven ground still holds a block up that is this far above it, metres. */
-const SINK = 0.15;
 
 const MOVES: ReadonlySet<PartKind> = new Set(['float', 'balloon', 'hydro', 'fan', 'prop', 'sail', 'rocket']);
 /** Blocks and nothing that rolls, floats, flies or turns: such a thing lies where it is and works as a beam. */
@@ -70,9 +68,9 @@ function under(w: World, m: Machine, p: Part, from: Vec, reach: number, held: bo
 
 /** What the world remembers between two looks. */
 export interface Worn {
-  /** Buildings that carried something at the last look, and how often in a row a joint was overloaded. */
+  /** Buildings that carried something at the last look, and the joints that were overloaded then. */
   loaded: Set<number>;
-  over: Map<number, number>;
+  over: Map<number, ReadonlySet<number>>;
   /** Held machines with weight over nothing, and those just let go: how high and how big they were, since when, and who was on them. */
   doubt: Map<number, number>;
   loose: Map<number, { y: number; n: number; since: number; who: number[] }>;
@@ -251,9 +249,12 @@ function plank(w: World, m: Machine): Stress | undefined {
 }
 /** How the parts of a building hang together. Kept for as long as it stays as it is: one that changes becomes another machine. */
 const frames = new WeakMap<Machine, Frame[]>();
-function framesOf(m: Machine): Frame[] {
+function framesOf(w: World, m: Machine): Frame[] {
   const { parts } = m.con;
-  const made = frames.get(m) ?? [...new Set(parts.filter((p) => p.kind === 'foundation').map((p) => p.g))].map((g) => frameOf(parts.filter((p) => p.g === g)));
+  const made = frames.get(m) ?? [...new Set(parts.filter((p) => p.kind === 'foundation').map((p) => p.g))].map((g) => {
+    const own = parts.filter((p) => p.g === g);
+    return frameOf(own, lying(own, (p) => m.posOf(p), (x, y, z) => w.terrain.ground(x, y, z)));
+  });
   frames.set(m, made);
   return made;
 }
@@ -266,7 +267,7 @@ function building(w: World, m: Machine): Stress {
   // Moving parts hang their weight on the joint that carries them.
   for (const j of m.joints) if (!j.a.isDynamic()) load.set(j.part.id, (load.get(j.part.id) ?? 0) + j.b.mass());
   const out: Stress = { ratio: new Map(), parent: new Map() };
-  for (const f of framesOf(m)) {
+  for (const f of framesOf(w, m)) {
     const s = stressOf(f, load);
     for (const [k, v] of s.ratio) out.ratio.set(k, v);
     for (const [k, v] of s.parent) out.parent.set(k, v);
@@ -296,20 +297,18 @@ export function stepBreaks(w: World): void {
     if (some) loaded.add(id);
     else loaded.delete(id);
     const s = measure(w, id);
+    const before = over.get(id);
+    const now = new Set<number>();
     let worst = 0;
     let top = 1;
-    for (const [p, r] of s?.ratio ?? []) if (r > top && r < 9) {
-      top = r;
-      worst = p;
+    for (const [p, r] of s?.ratio ?? []) if (r > 1 && r < 9) {
+      now.add(p);
+      // A short spike is not enough: the joint must still be overloaded at the next look, a fifth of a second later.
+      if (r > top && (r >= 3 || before?.has(p))) [top, worst] = [r, p];
     }
+    if (now.size && !worst) over.set(id, now);
+    else over.delete(id);
     if (!s || !worst) continue;
-    const n = (over.get(id) ?? 0) + 1;
-    // A short spike is not enough: the joint must stay overloaded for about a quarter of a second.
-    if (n < 2 && top < 3) {
-      over.set(id, n);
-      continue;
-    }
-    over.delete(id);
     const c = w.constructs.get(id)!;
     const fall = hangingFrom(worst, s, c.parts.filter((p) => m.byId.get(worst)!.g === p.g));
     w.emit({ t: 'break', at: m.posOf(m.byId.get(worst)!), n: fall.size, c: id });
