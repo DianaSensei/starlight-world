@@ -103,7 +103,7 @@ export class World {
   private readonly atop = new Map<number, number>();
   readonly worn = newWorn();
   /** A floor that was only held gave way under these beans, and fell or came to lie on something. */
-  onLoose: (who: readonly number[], fell: boolean) => void = () => {};
+  onLoose: (who: readonly number[], kind: 'bad' | 'info', text: string) => void = () => {};
   private radioOn = new Set<number>();
   readonly elder: Elder;
   /** Beans a jellyfish has just thrown out of the water. */

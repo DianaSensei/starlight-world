@@ -41,8 +41,8 @@ import { fixLength, foldRopes, grabRope, passRope, reel, stepRoping, tie, untie 
 import { stepSights } from './sights';
 import { beat } from './drum';
 import { photo } from './snaps';
-import { looseNote } from './strain';
 import { stepRoll } from './roll';
+import { keep } from './strain';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepBells, tollBy } from './tolls';
 import { stepStar, type Star } from './star';
@@ -192,7 +192,7 @@ export class Game {
     layRack(this.world);
     this.world.onMine = (mat, n) => this.give({ [mat]: n });
     this.world.onToss = (p, by, m) => record(this, p, by, m);
-    this.world.onLoose = (who, fell) => who.forEach((id) => this.note(id, fell ? 'bad' : 'info', looseNote(fell)));
+    this.world.onLoose = (who, kind, text) => who.forEach((id) => this.note(id, kind, text));
     this.fillOffers();
     settleHerd(this);
   }
@@ -311,7 +311,8 @@ export class Game {
         return this.refresh(con);
       }
       case 'live':
-        if (con) w.setLive(con, cmd.on);
+        if (con && cmd.on) w.setLive(con, true);
+        else if (con) keep(w, con, pl.id);
         return;
       case 'cfg': {
         const def = part && partDef(part.kind).cfg;

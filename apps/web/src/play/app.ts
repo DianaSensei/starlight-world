@@ -471,9 +471,12 @@ export class App {
         return;
       }
       case 'KeyF': {
-        const c = h.nearestMachine(7, (x) => !x.anchored);
+        // Whoever drives means the machine under them, wherever they look.
+        const own = this.mirror.cons.get(this.riding.on);
+        if (own?.anchored) return this.hud.note({ kind: 'info', text: 'Máy này gắn với móng nên lúc nào cũng đứng yên.' });
+        const c = own ?? h.nearestMachine(7, (x) => !x.anchored);
         if (!c) return this.hud.note({ kind: 'info', text: 'Không có máy nào gần đây.' });
-        this.hud.note({ kind: 'info', text: c.live ? 'Đã giữ máy lại, sửa thoải mái.' : 'Máy được thả ra.' });
+        this.hud.note({ kind: 'info', text: !c.live ? 'Máy được thả ra.' : own ? 'Đã giữ máy đứng yên. Nhấn ga là chạy tiếp.' : 'Đã giữ máy lại, sửa thoải mái.' });
         return this.cmd({ c: 'live', con: c.id, on: !c.live });
       }
       case 'KeyK': {
@@ -697,7 +700,7 @@ export class App {
     view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: this.rod.path.length ? this.rod.path : hands.arc, rod: this.rod.own, ride: ride?.con.id, below: looks ? null : this.riding.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : who && !tip ? [['E', this.talk.label]] : [...this.rod.pads, ...(this.hands.tip?.keys ?? [])].filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
+    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : ride ? helm(ride.con, ride.part).more : who && !tip ? [['E', this.talk.label]] : [...this.rod.pads, ...(this.hands.tip?.keys ?? [])].filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time), this.coach);

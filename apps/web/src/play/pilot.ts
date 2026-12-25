@@ -84,6 +84,8 @@ export interface Helm {
   pads: [string, string];
   /** There is more to it than driving. */
   special: boolean;
+  /** What else one can do from the seat. */
+  more: [string, string][];
 }
 const known = new WeakMap<ConView, { rev: number; seat: number; helm: Helm }>();
 /** What the keys do in a seat, from the wires that leave it: an arm that somebody built explains itself. */
@@ -115,5 +117,11 @@ function readHelm(c: ConView, seat: number): Helm {
     } else if (p.kind === 'clamp') says('Space', 'Kẹp');
   }
   const pad = (key: string, other: string): string => by.get(key)?.[0] ?? other;
-  return { keys: [...by].map(([k, l]) => [k, l.join(', ').replace(/, (.)/g, (_, x: string) => `, ${x.toLowerCase()}`)]), pads: [pad('C', 'Xuống'), pad('Space', 'Lên')], special };
+  return {
+    keys: [...by].map(([k, l]) => [k, l.join(', ').replace(/, (.)/g, (_, x: string) => `, ${x.toLowerCase()}`)]),
+    pads: [pad('C', 'Xuống'), pad('Space', 'Lên')],
+    special,
+    // In the air there is nothing to stand on.
+    more: [['E', 'Rời ghế'], ...(c.anchored || has(...LIFTS) ? [] : [['F', 'Dừng hẳn'] as [string, string]])],
+  };
 }

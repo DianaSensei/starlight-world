@@ -220,6 +220,7 @@ Mỗi bộ phận có cơ cấu của máy thật, và phần động chạy the
 Luật nằm ở `strain.ts`. Máy đang ráp được giữ yên giữa không trung cho dễ làm, nhưng không ai đi nhờ được chỗ giữ đó:
 
 - Giữ tạm là như có cọc chống dài 1 m ở dưới. Chỗ nào bên dưới 1 m không có gì thì không đỡ được người hay hàng: đứng lên chừng nửa giây là cả món được thả ra.
+- **Bấm F lúc đang chạy** là cho máy đứng yên, trên nước là neo thuyền. Hàng và người trên đó dừng theo chứ không văng ra trước. Nước đỡ nổi cả thuyền lẫn hàng thì thuyền nằm yên tại chỗ; chở quá nặng thì game báo và thuyền vẫn được thả ra. Người lái buông phím rồi nhấn ga lại là chạy tiếp.
 - **Ván gác** (chỉ gồm khối, không bánh, phao hay khớp): nằm lên hai bờ thì đi qua được, và gãy đúng như dầm thật khi quá tải. Game báo rõ là sàn đang nằm gác hay đã rơi, và vì sao.
 - Kéo sàn ra chỗ trống khi chưa có móng thì khung chuyển vàng, ghi "chưa có móng".
 - Ván thả ra nằm gần thẳng thì khi giữ lại tự khớp vào lưới, nên vẫn nối móng vào được.

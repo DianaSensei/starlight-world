@@ -123,13 +123,12 @@ export class Touch {
       this.eye = null;
       return;
     }
-    const list: readonly [string, string][] = seated ? [['E', 'Rời ghế']] : hints;
-    const key = JSON.stringify([seated, list, big]);
+    const key = JSON.stringify([seated, hints, big]);
     if (key === this.actKey) return;
     // Nor does the button under an aiming thumb change its name.
     if (this.eye && this.down.has(this.eye.id)) return;
     // And one that is held and still there stays held: the others wait for the thumb to lift.
-    const still = (name = ''): boolean => big.includes(name) || list.some(([, n]) => n === name);
+    const still = (name = ''): boolean => big.includes(name) || hints.some(([, n]) => n === name);
     if (this.down.size && [...this.down.keys()].every((id) => still(this.names.get(id)))) return;
     this.actKey = key;
     // With a single thing to do its button is the one that stands out.
@@ -141,6 +140,6 @@ export class Touch {
       this.keys.press(code);
       return () => this.keys.down.delete(code);
     }, '.jump');
-    fill(this.acts, el('div.hints', ...list.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', big[0] ? hold(big[0], 'KeyC') : null, hold(big[1], 'Space')));
+    fill(this.acts, el('div.hints', ...hints.flatMap(([k, n], i) => this.forKey(k, n, i ? '' : '.main'))), el('div.big', big[0] ? hold(big[0], 'KeyC') : null, hold(big[1], 'Space')));
   }
 }

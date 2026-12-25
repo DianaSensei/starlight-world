@@ -5,7 +5,7 @@ export * from './materials';
 export * from './parts';
 export * from './construct';
 export * from './structure';
-export { isPlank, PROP } from './strain';
+export { inSea, isPlank, PROP } from './strain';
 export * from './bed';
 export * from './row';
 export * from './workshop';

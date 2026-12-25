@@ -125,7 +125,7 @@ export class Gauge {
       this.cap = c.parts.reduce((s, p) => s + (partDef(p.kind).store ?? 0), 0);
       this.flies = c.parts.some((p) => FLYERS.includes(p.kind));
       this.sat = 0;
-      fill(this.keys, ...[...wheel.keys, ['E', 'Rời ghế']].map(([k, x]) => el('span', kbd(k), x)));
+      fill(this.keys, ...[...wheel.keys, ...wheel.more].map(([k, x]) => el('span', kbd(k), x)));
     }
     show(this.keys, fresh || (wheel.special && (this.sat += dt) < TOLD));
     show(this.speedBox, !c.anchored);
