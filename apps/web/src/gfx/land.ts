@@ -99,6 +99,8 @@ export const isFree = (avoid: (x: number, z: number) => boolean, verge = 0) => (
 
 /** From here on flowers are drawn with a lighter model, metres. */
 const NEAR = 11;
+/** Plants with a light twin, their name + 2, and from how far away on it stands for them, metres. */
+export const TWIN = { p_bush: 24, p_hibis: 20, p_taro: 24, p_ti: 20, p_pine: 21, p_palm: 26 } as const;
 /** Rocks and cliffs are drawn with their lightest model from here on. */
 const LOW = 58;
 /** Bushes and palms, too. */
@@ -150,7 +152,7 @@ export class Plants {
       const all = [make(n, true, FAINT, near), make(`${n}.far`, true, undefined, FAINT)];
       return { add: (...at) => all.forEach((b) => b.add(...at)), end: () => all.forEach((b) => b.end()) };
     };
-    const tall = { bush: make('p_bush', true, 24), bush2: light('p_bush2', 24), hibis: make('p_hibis', true, 20), hibis2: light('p_hibis2', 20), taro: make('p_taro', true, 24), taro2: light('p_taro2', 24), ti: make('p_ti', true, 20), ti2: make('p_ti2', true, undefined, 20), pine: make('p_pine', true, 21), pine2: light('p_pine2', 21), palm: make('p_palm', true, 26), palm2: light('p_palm2', 26), rock: steps('p_rock', 22), rockdark: steps('p_rockdark', 22), rocksnow: steps('p_rocksnow', 22), lily: steps('p_lily', 16, false), moss: steps('p_cliff', 24), bare: steps('p_cliff2', 24), dark: steps('p_cliffdark', 24), snow: steps('p_cliffsnow', 24), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
+    const tall = { bush: make('p_bush', true, TWIN.p_bush), bush2: light('p_bush2', TWIN.p_bush), hibis: make('p_hibis', true, TWIN.p_hibis), hibis2: light('p_hibis2', TWIN.p_hibis), taro: make('p_taro', true, TWIN.p_taro), taro2: light('p_taro2', TWIN.p_taro), ti: make('p_ti', true, TWIN.p_ti), ti2: light('p_ti2', TWIN.p_ti), pine: make('p_pine', true, TWIN.p_pine), pine2: light('p_pine2', TWIN.p_pine), palm: make('p_palm', true, TWIN.p_palm), palm2: light('p_palm2', TWIN.p_palm), rock: steps('p_rock', 22), rockdark: steps('p_rockdark', 22), rocksnow: steps('p_rocksnow', 22), lily: steps('p_lily', 16, false), moss: steps('p_cliff', 24), bare: steps('p_cliff2', 24), dark: steps('p_cliffdark', 24), snow: steps('p_cliffsnow', 24), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
     for (const b of [tall.bush, tall.hibis, tall.taro, tall.ti]) b.shy = 2.6;
     // What can be dug or picked stands clear of bushes and boulders.
     const nodes = resourceNodes(t);

@@ -119,7 +119,7 @@ FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25
        # Trees, rocks and cliffs.
        'p_blossom': .2, 'p_green': .2, 'p_bush': .25, 'p_pine': .2, 'p_palm': .3, 'p_rock': .25, 'p_rockdark': .25, 'p_rocksnow': .25, 'p_cliff': .25, 'p_cliff2': .25, 'p_cliffdark': .3, 'p_cliffsnow': .25, 'p_lily': .25, 'p_mushroom': .25,
        # These cast the shadows of the plants alone.
-       'p_hibis': .25, 'p_taro': .35, 'p_ti': .3, 'p_bush2': .35, 'p_hibis2': .45, 'p_pine2': .5, 'p_palm2': .5, 'p_taro2': .5,
+       'p_hibis': .25, 'p_taro': .35, 'p_ti': .3, 'p_bush2': .35, 'p_hibis2': .45, 'p_pine2': .5, 'p_palm2': .5, 'p_taro2': .5, 'p_ti2': .5,
        # The same trees from across the town.
        'p_blossom2': .4, 'p_green2': .4, 'p_bare2': .4,
        # Lanterns hang by the hundred.

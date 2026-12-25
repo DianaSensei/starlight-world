@@ -990,7 +990,7 @@ class _Look:
         self.dyes = [[Vector(col[i].color[:3]) * lit(i) for i in t.loops] for t in me.loop_triangles]
         self.flat = [(a + b + c) / 3 for a, b, c in self.dyes]
         self.ray = BVHTree.FromPolygons(self.at, self.tris).ray_cast
-        self.views = [[self.spot(k, i, 3) for i in range(n * n)] for k in range(len(_SIDES))]
+        self.views = {}
 
     def spot(self, k, i, fine, exact=False):
         """How much the model covers of a spot, and the colour there, from `fine` by `fine` rays."""
@@ -1019,19 +1019,39 @@ class _Look:
                 out[q + 1] += dye[q] / fine ** 2
         return out
 
-    def unlike(self, other):
-        """How another model looks next to this one: the share of the picture that is different, on how many spots a side one sees that at once, holes counted for four, and how many there are."""
+    def view(self, k):
+        """The picture from side `k`, taken once it is asked for."""
+        if k not in self.views:
+            self.views[k] = [self.spot(k, i, 3) for i in range(self.n ** 2)]
+        return self.views[k]
+
+    def unlike(self, other, strict=False):
+        """How another model looks next to this one: the share of the picture that is different, on how many spots a side one sees that at once, holes counted for four, how many there are,
+        and on how many one sees it from the worst side. `strict`: None as soon as somebody would tell the two apart, which is mostly after a side or two."""
         differ = lambda a, b: (abs(a[1] - b[1]) + abs(a[2] - b[2]) + abs(a[3] - b[3])) / 3  # noqa: E731
-        all_, off, bad = 0, 0, 0
-        for k, (one, two) in enumerate(zip(self.views, other.views)):
-            for i, (a, b) in enumerate(zip(one, two)):
+        sides = len(_SIDES)
+        if strict:
+            most = 1.3 * sum(a[0] for k in range(sides) for a in self.view(k)) / sides
+        all_, off, bad, worst = 0, 0, 0, 0
+        for k in range(sides):
+            here = 0
+            for i, (a, b) in enumerate(zip(self.view(k), other.view(k))):
                 if a[0] or b[0]:
                     d = differ(a, b)
                     # A few rays often miss what is thin: where it matters every dot is looked at.
                     if d > .06:
                         d = differ(self.spot(k, i, 6, True), other.spot(k, i, 6, True))
-                    all_, off, bad = all_ + max(a[0], b[0]), off + d, bad + (d > .1) + 3 * (d > .18)
-        return off / max(1e-6, all_), bad / len(_SIDES), all_ / len(_SIDES)
+                    all_, off, here = all_ + max(a[0], b[0]), off + d, here + (d > .1) + 3 * (d > .18)
+            bad, worst = bad + here, max(worst, here)
+            if strict and not alike(0, bad / sides, most, worst):
+                return None
+        look = off / max(1e-6, all_), bad / sides, all_ / sides, worst
+        return look if not strict or alike(*look) else None
+
+
+def alike(off, bad, all_, worst):
+    """Whether nobody tells two models apart that look so to `_Look.unlike`. However little of the picture it is, a hole of some spots catches the eye, and from one side is enough."""
+    return off <= .07 and bad <= max(.5, .013 * (all_ - 70)) and worst <= max(3, .05 * all_)
 
 
 def lean(ob, near, tries, first=False):
@@ -1043,22 +1063,24 @@ def lean(ob, near, tries, first=False):
     # A spot is six dots wide on a screen 1080 dots high.
     n = min(40, max(4, round(2 * half[0] / (near * .0054))))
     own = _Look(ob, half, n)
+    others = {}
+    other = lambda i: others.get(i) or others.setdefault(i, _Look(tries[i], half, n))  # noqa: E731
     count = lambda o: (o.data.calc_loop_triangles(), len(o.data.loop_triangles))[1]  # noqa: E731
-    looks = {}
-    look = lambda i: looks.setdefault(i, None) or looks.__setitem__(i, own.unlike(_Look(tries[i], half, n))) or looks[i]  # noqa: E731
     order = sorted(range(len(tries)), key=lambda i: count(tries[i]))
-    # However little of the picture it is, a hole of some spots catches the eye.
-    fine = next((i for i in order if (lambda off, bad, all_: off <= .07 and bad <= max(.5, .013 * (all_ - 70)))(*look(i))), None)
-    if fine is None and first:
-        fine = next(i for i in order if looks[i][0] <= looks[0][0] and looks[i][1] <= looks[0][1])
+    looks = {}
+    fine = next((i for i in order if looks.setdefault(i, own.unlike(other(i), True))), None)
+    if fine is None:
+        looks = {i: own.unlike(other(i)) for i in range(len(tries))}
+        if first:
+            fine = next(i for i in order if all(looks[i][q] <= looks[0][q] for q in (0, 1, 3)))
     i = min(looks, key=lambda i: looks[i][1] + looks[i][0] * looks[i][2]) if fine is None else fine
-    off, bad, all_ = looks[i]
+    off, bad, all_, worst = looks[i]
     n = count(tries[i])
     for o in tries:
         if o is not tries[i]:
             bpy.data.objects.remove(o)
     tries[i].name = ob.name + '.far'
-    return tries[i], fine is not None, n, f'{n} at {near:.0f} m, {off:.3f}, {bad:.1f} of {all_:.0f}'
+    return tries[i], fine is not None, n, f'{n} at {near:.0f} m, {off:.3f}, {bad:.1f} of {all_:.0f}, {worst} from one side'
 
 
 def material():
