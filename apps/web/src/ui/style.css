@@ -730,6 +730,10 @@ h2 .edition { margin-left: 10px; }
 .touch .brief p, .touch .daily p { font-size: 13px; }
 .touch .info:not(.toast) { overflow: auto; padding: 10px; gap: 5px; font-size: 13.5px; }
 .touch .info .ico { width: 48px; height: 48px; }
+/* What takes the part into the hand stays in sight, and colours lie in one row that slides, so that more parts fit above it. */
+.touch .info > .go { position: sticky; bottom: 0; }
+.touch .parts .paints { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.touch .parts .paints > * { flex: none; }
 .touch .panel .scroll { overscroll-behavior: contain; }
 .touch .menu { width: min(390px, 48vw); gap: 8px; max-height: 100dvh; overflow: auto; }
 .touch .menu h1 { font-size: 46px; }
