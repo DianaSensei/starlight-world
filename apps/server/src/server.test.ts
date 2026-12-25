@@ -1,5 +1,5 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, type NetworkInterfaceInfo } from 'node:os';
 import path from 'node:path';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PROTOCOL, type ClientMsg, type ServerMsg, type Snap } from '@starlight/net';
@@ -7,6 +7,7 @@ import { idleInput } from '@starlight/sim';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { readConfig } from './config';
+import { myNumber, sameMachine } from './near';
 import { startServer, type PhoServer } from './server';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'pho-'));
@@ -180,10 +181,59 @@ test('one town in trouble leaves the others alone and comes back as it was saved
   quiet.mockRestore();
 });
 
+test('on a network only pages from this machine get in, and they are told who plays where', async () => {
+  const s = (server = await startServer(RAPIER, { port: 0, host: '127.0.0.1', origins: 'near', maxRooms: 3, data: dir }));
+  const an = new Client(s.port, 'NHA1', 'An', 'http://127.0.0.1:5189');
+  await until(() => an.you > 0, 'a page from here');
+  const others = ['http://192.168.1.99:5189', 'http://localhost:5189', 'https://evil.example', 'null'].map((o) => new Client(s.port, 'NHA1', 'x', o));
+  await until(() => others.every((c) => !!c.closed), 'pages from elsewhere');
+  expect(others.map((c) => c.you)).toEqual([0, 0, 0, 0]);
+  const towns = (origin?: string): Promise<Response> => fetch(`http://127.0.0.1:${s.port}/towns`, origin ? { headers: { origin } } : {});
+  const told = await towns('http://127.0.0.1:5189');
+  expect(told.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5189');
+  // Nobody else reaches a server that listens to its own machine only, so there is no number to give away.
+  expect(await told.json()).toEqual({ at: '', towns: [{ code: 'NHA1', folk: ['An'], full: false }] });
+  for (const o of ['https://evil.example', undefined]) expect((await towns(o)).status).toBe(404);
+  // Friends are announced, and missed.
+  const bi = new Client(s.port, 'NHA1', 'Bi', 'http://127.0.0.1:5189');
+  const heard = (text: string): boolean => an.got.some((m) => m.t === 'note' && m.note.text === text);
+  await until(() => heard('Bi vừa vào phố.'), 'arrival');
+  bi.ws.close();
+  await until(() => heard('Bi vừa rời phố.'), 'leaving');
+});
+
+test('a server for the whole world does not tell the codes of its towns', async () => {
+  const s = (server = await startServer(RAPIER, { port: 0, host: '0.0.0.0', origins: ['http://127.0.0.1:5189'], maxRooms: 2, data: dir }));
+  const an = new Client(s.port, 'NHA1', 'An', 'http://127.0.0.1:5189');
+  await until(() => an.you > 0);
+  expect((await fetch(`http://127.0.0.1:${s.port}/towns`, { headers: { origin: 'http://127.0.0.1:5189' } })).status).toBe(404);
+});
+
+test('a page counts as one from this machine by its number or a name that only its own network gives', () => {
+  expect(sameMachine('http://192.168.1.74:5189', '192.168.1.74:8791')).toBe(true);
+  expect(sameMachine('http://localhost:5189', 'localhost:8791')).toBe(true);
+  expect(sameMachine('http://my-mac.local:5189', 'My-Mac.local:8791')).toBe(true);
+  expect(sameMachine('http://[::1]:5189', '[::1]:8791')).toBe(true);
+  expect(sameMachine('http://192.168.1.75:5189', '192.168.1.74:8791')).toBe(false);
+  // A stranger's name that was made to point at this machine.
+  expect(sameMachine('http://evil.example', 'evil.example:8791')).toBe(false);
+  expect(sameMachine('null', 'localhost:8791')).toBe(false);
+  expect(sameMachine('http://localhost', undefined)).toBe(false);
+});
+
+test('the number given to friends is the one of a real adapter', () => {
+  const card = (address: string, internal = false): NetworkInterfaceInfo => ({ address, internal, family: 'IPv4', netmask: '255.255.255.0', mac: '', cidr: null });
+  expect(myNumber({ lo0: [card('127.0.0.1', true)], utun4: [card('10.8.0.2')], bridge100: [card('192.168.64.1')], en0: [card('192.168.1.74')] })).toBe('192.168.1.74');
+  expect(myNumber({ 'vEthernet (WSL)': [card('172.20.0.1')], 'Wi-Fi': [card('10.0.0.7')] })).toBe('10.0.0.7');
+  expect(myNumber({ en0: [card('169.254.3.4')] })).toBe('');
+  expect(myNumber({})).toBe('');
+});
+
 test('settings are checked at the start', () => {
   expect(readConfig({}).port).toBe(8790);
   expect(() => readConfig({ PORT: 'x' })).toThrow('PORT');
   expect(() => readConfig({ HOST: '0.0.0.0' })).toThrow('ALLOWED_ORIGINS');
   expect(readConfig({ HOST: '0.0.0.0', ALLOWED_ORIGINS: 'http://a.b:1/' }).origins).toEqual(['http://a.b:1']);
+  expect(readConfig({ HOST: '0.0.0.0', ALLOWED_ORIGINS: 'near' }).origins).toBe('near');
   rmSync(dir, { recursive: true, force: true });
 });

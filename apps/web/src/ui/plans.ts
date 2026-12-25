@@ -3,7 +3,7 @@ import {
   type Blueprint, type Construct, type MatId, type PresetId,
 } from '@starlight/sim';
 import { loadPlans, savePlans } from '../play/store';
-import { el, fill, icon } from './dom';
+import { copy, el, fill, icon } from './dom';
 import { buyRest, frame, type PanelHost } from './panels';
 
 const READY = (Object.keys(PRESETS) as PresetId[]).map((id) => ({ id, text: PRESETS[id].text, plan: presetPlan(id) }));
@@ -65,8 +65,8 @@ export function plansPanel(h: PanelHost): HTMLElement {
       code.value = '';
       draw();
     } }, 'Thêm')));
-    const copy = (b: Blueprint) => (): void => void navigator.clipboard.writeText(encodeBlueprint(b)).then(() => h.toast('good', 'Đã chép mã chia sẻ.'), () => h.toast('bad', 'Trình duyệt không cho chép.'));
-    return [save, paste, ...mine.map((b, i) => card(b, '', [el('button.quiet', { onclick: copy(b) }, 'Chép mã'), el('button.quiet', { onclick: () => { savePlans(mine.filter((_, j) => j !== i)); draw(); } }, 'Xoá')]))];
+    const share = (b: Blueprint) => (): void => void copy(encodeBlueprint(b)).then(() => h.toast('good', 'Đã chép mã chia sẻ.'), () => h.toast('bad', 'Trình duyệt không cho chép.'));
+    return [save, paste, ...mine.map((b, i) => card(b, '', [el('button.quiet', { onclick: share(b) }, 'Chép mã'), el('button.quiet', { onclick: () => { savePlans(mine.filter((_, j) => j !== i)); draw(); } }, 'Xoá')]))];
   };
   const draw = (): void => {
     const n = loadPlans().length;

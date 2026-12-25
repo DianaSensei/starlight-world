@@ -493,6 +493,7 @@ Luật nằm ở `packages/sim/src/residents.ts`, `ways.ts` và `bonds.ts`; lờ
 
 ## Chơi cùng bạn
 
+- **Rủ bạn cùng mạng**: chạy `npm run lan` trên một máy, các máy khác mở địa chỉ mà lệnh in ra (cũng hiện ở màn hình đầu của máy đó). Màn hình đầu liệt kê các phố đang có người, bấm tên phố là vào, khỏi gõ mã. Trong phố chung, nút Dừng có link dẫn thẳng tới phố ấy để chép gửi bạn. Mã phố gõ kiểu nào cũng nhận ("Nhà Đậu" thành NHADAU), và máy nhớ mã phố vào lần trước. Ai vào, ai rời phố thì cả phố được báo.
 - **Nhấc và ném**: ngắm bạn, bấm E để nhấc lên đầu, chuột trái để ném. Đậu bị ném bay theo trọng lực thật; phố giữ kỷ lục ném xa. Ăn cơm nắm thì ném mạnh hơn. Đậu chồng được thành tháp.
 - **Không ai bị giữ ép**: đang bị nhấc thì bấm Space là nhảy ra.
 - **Máy cũng chơi được**: tay kẹp gắp cả đậu, nên cẩu bốc được người, mâm xoay gắn tay kẹp thành máy ném đậu và được tính kỷ lục.
@@ -564,6 +565,7 @@ Cảm giác tay mỗi người một khác, nên trang "Chuột, camera, zoom" t
 
 - `packages/sim` là luật chơi duy nhất, chạy giống nhau ở trình duyệt, máy chủ và kiểm thử.
 - Chơi một mình: `Host` chạy ngay trong trang. Chơi chung: `Host` chạy ở máy chủ, 20 ảnh chụp trạng thái mỗi giây, trình duyệt nội suy trễ 0,11 giây.
+- Trang tự tìm máy chủ ở đúng máy đã mở trang, nên một bản dựng chạy được dưới mọi tên và số của máy ấy (`play/where.ts`). Máy chủ mở ra mạng nội bộ chỉ nhận trang lấy từ chính nó (`ALLOWED_ORIGINS=near`): trang web lạ mà ai đó trong mạng đang xem không chen vào phố được. Danh sách phố đang chơi cũng chỉ kể trong mạng nội bộ; máy chủ mở cho cả thế giới thì giữ kín mã phố.
 - Mọi lệnh từ trình duyệt đi qua `parseClientMsg` và `parseCommand`; có kiểm thử bắn 40.000 lệnh ngẫu nhiên.
 - Mô hình dựng hoàn toàn bằng kịch bản Blender trong `tools/art`, không dùng `game_assets`, không tốn credit dịch vụ ngoài.
 - **Đồ bày biện của phố** nằm riêng trong `dress.bin`, tải sau khung hình đầu nên vào game không chậm thêm: tám sạp là tám nghề (trái cây, hải sản, vải lụa, đồ chơi, phở, gia vị, hoa tươi, gốm sứ), bốn xe đẩy bán chè, bánh mì, trà đá, kẹo bông; mỗi nhà một chủ với câu đối, số nhà, chiếu chùi chân và đồ nghề riêng; bảng tin có tin để đọc; cổng có tên. Người chơi không chạm được vào chúng nên máy chủ không cần biết.
@@ -652,4 +654,4 @@ Cảm giác tay mỗi người một khác, nên trang "Chuột, camera, zoom" t
 - Chơi thử trên điện thoại thật. Cảm ứng mới chỉ kiểm bằng trình giả lập.
 - Tài khoản và nối Credit, quota, shop, auction.
 - Tài khoản thật cho phòng chung: khoá nằm trong trình duyệt, xoá dữ liệu trang là mất quyền chủ phố. Xu và nguyên liệu của phố vẫn là của chung, ai trong phòng cũng tiêu được.
-- Máy chủ công khai. Hiện chỉ chạy trên máy phát triển.
+- Máy chủ công khai. Hiện chỉ mở được trong mạng nội bộ, và ai trong mạng cũng vào được, chưa có mật khẩu.
