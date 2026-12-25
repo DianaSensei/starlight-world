@@ -95,9 +95,9 @@ export class Carting {
   private build(m: Mirror, cart: Cart | null, { touch }: Asked, hold: Hold): Aid | null {
     if (cart && this.sunk(cart)) return { sign: signAt('Xe ở dưới này', cart.p.x, cart.p.y + 1.6, cart.p.z), line: ['Xe rơi xuống nước rồi. ', ...(hold.ride === cart.con ? ['Bấm ', ['E'], ' xuống xe, nhìn vào xe rồi bấm '] : ['Nhìn vào xe, bấm ']), ['B'], ', chọn Tháo cả máy để lấy lại hết linh kiện, rồi ráp lại trên bờ.'] as Aid['line'] };
     if (cart?.seat && cart.able.driven && cart.able.served > 0) return null;
-    if (cart) return { line: ['Thẻ Khám máy cho biết xe còn thiếu gì. Thiếu linh kiện thì bấm ', ['M'], ' mua.'] };
+    if (cart) return { line: ['Thẻ Khám máy cho biết xe còn thiếu gì. Thiếu linh kiện thì bấm ', ['M'], touch ? '.' : ' mua.'] };
     const sign = signAt('Ráp xe ở đây', YARD.x, YARD.y + HIGH, YARD.z);
-    if (hold.tool.t === 'stamp') return { sign, line: ['Nhìn xuống chỗ có nhãn vàng rồi ', touch ? 'chạm Dựng.' : 'bấm chuột trái.', ' Thiếu gì thì bấm ', ['M'], ' mua đủ.'] };
+    if (hold.tool.t === 'stamp') return { sign, line: ['Nhìn xuống chỗ có nhãn vàng rồi ', touch ? 'chạm Dựng.' : 'bấm chuột trái.', ' Thiếu gì thì bấm ', ['M'], touch ? '.' : ' mua đủ.'] };
     return { sign, line: ['Bấm ', ['B'], ', chọn Xe thồ rồi dựng ở chỗ có nhãn vàng. Muốn tự ráp thì cần sàn gỗ, bánh mô-tơ, ghế lái và pin.'] };
   }
 
@@ -126,7 +126,7 @@ export class Carting {
     const seat = partPose(cart.con, cart.seat!).p;
     const board = signAt('Lên lái', seat.x, seat.y + 1.3, seat.z);
     if (next) return { sign: signAt('Ôm thùng này', next.x, next.y + 0.8, next.z), line: [`Xếp thùng lên sàn xe: ${n}/${all}. `, ...(hold.ride ? ['Bấm ', ['E'], ' xuống xe trước đã.'] : ['Bấm ', ['E'], ' để ôm từng thùng.'])] as Aid['line'] };
-    if (n) return { sign: board, line: [left ? `Trên xe có ${n} thùng, còn ${left} thùng chở chuyến sau. ` : 'Đủ hàng rồi. ', 'Tới ghế lái bấm ', ['E'], '.'] };
+    if (n) return { sign: board, board: { con: cart.con.id, load: cart.load }, line: [left ? `Trên xe có ${n} thùng, còn ${left} thùng chở chuyến sau. ` : 'Đủ hàng rồi. ', 'Tới ghế lái bấm ', ['E'], '.'] };
     if (!left) return { line: ['Thùng hàng rơi mất rồi. Bấm ', ['J'], ' mở sổ đơn để xin lại hàng.'] };
     const yard = DEPOTS.home;
     return hold.ride ? { sign: signAt('Bãi hàng', yard.x + 5, yard.y + 1.6, yard.z + 4), line: [`Còn ${left} thùng ở bãi. Lái xe lại gần rồi xếp hàng lên.`] } : { sign: board, line: [`Còn ${left} thùng ở bãi. Tới ghế lái bấm `, ['E'], ', lái xe lại gần hàng.'] };

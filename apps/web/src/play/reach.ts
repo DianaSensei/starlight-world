@@ -2,6 +2,7 @@ import type { ConView, Mirror } from '@starlight/net';
 import { add, BED_REACH, BUILDINGS, CELL, clamp, dot, isBed, isCritter, len, lifted, LIFT_LIMIT, norm, partDef, qConj, rotate, sizeOf, sub, v3, weightOf, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { FOLK } from '../view/residents';
+import type { Board } from './bridge';
 import { groupBounds, pick, type Hit } from './pick';
 
 /** How far hands reach from the middle of the bean to the skin of a thing, metres. */
@@ -50,6 +51,8 @@ export class Reach {
   private held: { key: string; yaw: number } | null = null;
   /** Everything that could be meant right now, best first. */
   private list: Near[] = [];
+  /** The cart whose driver is waited for. */
+  board: Board | null = null;
 
   constructor(private readonly m: Mirror, private readonly terrain: Terrain, private readonly nodes: () => readonly ResourceNode[]) {}
 
@@ -81,6 +84,13 @@ export class Reach {
       const n = turn(this.held.yaw - eye.yaw) < 0.5 && list.find((x) => x.key === this.held!.key);
       if (n) return this.keep(n.hit);
       this.held = null;
+    }
+    // Its goods are where they belong: whoever looks over them at the seat means the seat.
+    const { board } = this;
+    const lies = (h?: Hit | null): boolean => h?.t === 'item' && !!board?.load.has(h.id);
+    if (want === 'use' && (lies(direct) || lies(list[0]?.hit))) {
+      const seat = list.find((n) => n.hit.t === 'part' && n.hit.con.id === board!.con && n.hit.part.kind === 'seat');
+      if (seat) return this.keep(seat.hit);
     }
     // A friend beside a load for several is there to help, not to be picked up.
     const load = direct?.t === 'bean' && list.find((n) => n.score < 1.3 && n.hit.t === 'item' && this.heavy(n.hit.id));
