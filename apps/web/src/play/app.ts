@@ -614,7 +614,8 @@ export class App {
     if (keys.wheel) {
       if (looks) this.lens.wheel(keys.wheel);
       else if (hands.raises) {
-        const whole = Math.trunc((this.notch += keys.wheel));
+        // A knock or a key is a step of its own, whatever a pinch has left over.
+        const whole = Math.trunc((this.notch = Number.isInteger(keys.wheel) ? keys.wheel : this.notch + keys.wheel));
         if (whole) {
           this.notch -= whole;
           hands.raise(-whole);

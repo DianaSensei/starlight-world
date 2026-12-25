@@ -68,10 +68,12 @@ export class Scroll {
     else if (e.deltaMode === 0 && Number.isInteger(d) && d % 20 !== 0 && d !== this.last) this.quick++;
     this.last = d;
     if (e.ctrlKey && !ctrl && e.deltaMode === 0) return { steps: d / PINCH, x: 0, y: 0 };
-    if ((e.deltaMode === 0 && e.deltaX && e.deltaY) || this.quick >= MANY) this.pad = this.known = true;
+    if (e.momentum || (e.deltaMode === 0 && e.deltaX && e.deltaY) || this.quick >= MANY) this.pad = this.known = true;
     else if (!this.known) {
       const turned = (e.deltaY ? e.wheelDeltaY : e.wheelDeltaX) ?? 0;
-      this.pad = e.deltaMode === 0 && Math.abs(d) < KNOCK && !knocks(d) && (turned === 0 || turned % 120 !== 0);
+      // On a Mac fingers give whole pixels, and three times as much in the old measure of wheels.
+      const fingers = Number.isInteger(d) && turned === -3 * d;
+      this.pad = e.deltaMode === 0 && (fingers || Math.abs(d) < KNOCK) && !knocks(d) && (turned === 0 || turned % 120 !== 0);
       this.known = true;
     }
     const k = this.pad ? this.rest(e, t, since) : 1;

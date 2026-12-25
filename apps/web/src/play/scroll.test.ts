@@ -41,6 +41,11 @@ describe('two fingers on a trackpad', () => {
     expect(Math.abs(r.steps)).toBeLessThanOrEqual(7);
     expect(r.y).toBeLessThan(-200);
   });
+  it('are known at once on a Mac, however fast they set out', () => {
+    const r = play([px(-84, 0), px(-91, 0), px(-70, 0)]);
+    expect(r.steps).toBe(0);
+    expect(r.x).toBeCloseTo(245 * 1.3);
+  });
   it('stop gliding at a click, and turn the view again with the next swipe', () => {
     const s = new Scroll();
     play(swipe(-600, 0), { s });
