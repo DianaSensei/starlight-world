@@ -17,25 +17,28 @@ Số giữa tăng theo milestone, số cuối tăng theo bản vá. Bản 1.0.0 
 
 Đã phát hành ngày 25/12/2026, commit `cece67de`. Đủ 13 đơn chính, 61 linh kiện, 18 bản vẽ, chơi chung tới 8 đậu trong cùng mạng. Hai đơn đầu đã chơi trọn được chỉ nhờ chỉ dẫn; các đơn sau có lời giải chạy trong bộ kiểm tra nhưng chưa ai đi thử từng bước như người mới.
 
+Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn tràn ra ngoài bảng trò chuyện.
+
 ## 0.2.0: Chuyến xe đầu tiên (đang làm)
 
 **Mục tiêu:** người mới, một mình hay cùng bạn trong nhà, máy tính hay điện thoại, chơi trọn ba đơn đầu của phố cấp 1 mà chỉ cần nhìn chỉ dẫn trên màn hình.
 
 | # | Loại | Việc | Xong khi | Tình trạng |
 | --- | --- | --- | --- | --- |
-| 1 | Tính năng | Đơn xe thồ có nhãn dẫn từng bước: nới cầu, chống trụ, ráp xe, xếp hàng, lái qua, giao | Kịch bản chỉ làm theo nhãn đi từ lúc nhận đơn tới lúc giao đủ tám thùng | Đang làm |
-| 2 | Tính năng | Bản vẽ tự tìm chỗ trống gần nhất để dựng | Ngắm vào chỗ có đậu, thùng hay cây thì bản vẽ Xe thồ vẫn dựng được bằng một cú bấm | Xem chéo |
+| 1 | Tính năng | Đơn xe thồ có nhãn dẫn từng bước: nới cầu, chống trụ, ráp xe, xếp hàng, lái qua, giao | Kịch bản chỉ làm theo nhãn đi từ lúc nhận đơn tới lúc giao đủ tám thùng | Xong (#528) |
+| 2 | Tính năng | Bản vẽ tự tìm chỗ trống gần nhất để dựng | Ngắm vào chỗ có đậu, thùng hay cây thì bản vẽ Xe thồ vẫn dựng được bằng một cú bấm | Xong (#521) |
 | 3 | Tính năng | Điện thoại: phố của bạn hiện ngay ở màn hình đầu, chụm hai ngón để xa, gần | Thấy phố của bạn ở màn hình 667 × 331 mà không phải cuộn; hai ngón không làm khối đang cầm nhích lên xuống | Xong (#516) |
 | 4 | Tính năng | Rớt mạng hay tắt màn hình điện thoại thì tự vào lại đúng phố, đúng chỗ | Ngắt mạng 20 giây giữa lúc ôm thùng, và khởi động lại máy chủ: cả hai lần trang tự vào lại, phố và hàng còn nguyên | Xem chéo |
-| 5 | Tính năng | Mã QR trong bảng rủ bạn, điện thoại vào phố không phải gõ địa chỉ | Máy ảnh đọc ra đúng đường dẫn của phố; bộ mã hoá có bài kiểm tra riêng, không gọi dịch vụ ngoài | Đang làm |
-| 6 | Tính năng | Số phiên bản ở màn hình đầu và bảng Tạm dừng | Cả hai chỗ hiện đúng số của bản đang chạy | Chưa |
+| 5 | Tính năng | Mã QR trong bảng rủ bạn, điện thoại vào phố không phải gõ địa chỉ | Máy ảnh đọc ra đúng đường dẫn của phố; bộ mã hoá có bài kiểm tra riêng, không gọi dịch vụ ngoài | Xong (#520) |
+| 6 | Tính năng | Số phiên bản ở màn hình đầu và bảng Tạm dừng | Cả hai chỗ hiện đúng số của bản đang chạy | Xong (#523) |
 | 7 | Sửa lỗi | Sàn nằm trên đất vẫn gãy vì chỉ móng mới được tính là đỡ | Sàn 5 × 5 m một viên móng đứng vững khi người và két sắt ở góc xa; 48.000 tải ngẫu nhiên, không công trình nào yếu đi | Xong (#517) |
 | 8 | Sửa lỗi | Hai cú giật cách xa nhau bị cộng dồn thành gãy | Giật lẻ nhiều lần không gãy, tải nằm lại thì gãy, với cả nhà có móng lẫn ván gác | Xong (#517) |
-| 9 | Sửa lỗi | Điện thoại nhỏ: nút trong Cài đặt bị cắt mép, ô nhanh cuối nằm dưới nút Lăn | Không nút nào bị cắt hay che nhau từ 568 tới 1512 điểm bề ngang | Đang làm |
-| 10 | Điều chỉnh | Kéo một lần được sàn 4 × 6 m, đủ một cây cầu cho xe thồ | Kéo chéo từ mép kênh này sang mép kia ra đủ sàn trong một lần | Xem chéo |
-| 11 | Điều chỉnh | Máy chủ trong nhà giữ máy thức khi còn người chơi, tắt thì ghi lý do rồi tự chạy lại | Có người trong phố thì máy không ngủ, phố trống thì ngủ lại như thường | Xem chéo |
-| 12 | Điều chỉnh | Góp ý khi chơi: điều khiển và camera không làm say, khung nhìn không tự nhấp nhô, tự xoay nhanh hay rung | Nhảy tại chỗ khung nhìn nhích dưới 5 cm; tốc độ hiện trên hình khi đi đều lệch dưới 1 %; khung nhìn tự xoay không quá 1,5 rad/s | Xem chéo |
-| 13 | Điều chỉnh | Góp ý khi chơi: hình mượt hơn ở mức Cao | Giữa chợ, máy M1 Pro, một khung hình tốn card dưới 12 ms ở cỡ hình tự chọn (trước đó 15 ms), hình trông như cũ | Đang làm |
+| 9 | Sửa lỗi | Điện thoại nhỏ: nút trong Cài đặt bị cắt mép, ô nhanh cuối nằm dưới nút Lăn | Không nút nào bị cắt hay che nhau từ 568 tới 1512 điểm bề ngang | Đang làm: nút và ô nhanh xong (#519), còn thẻ khám máy và ô mô tả đè nhau ở 667 điểm |
+| 10 | Điều chỉnh | Kéo một lần được sàn 4 × 6 m, đủ một cây cầu cho xe thồ | Kéo chéo từ mép kênh này sang mép kia ra đủ sàn trong một lần | Xong (#521) |
+| 11 | Điều chỉnh | Máy chủ trong nhà giữ máy thức khi còn người chơi, tắt thì ghi lý do rồi tự chạy lại | Có người trong phố thì máy không ngủ, phố trống thì ngủ lại như thường | Xong (#526) |
+| 12 | Điều chỉnh | Góp ý khi chơi: điều khiển và camera không làm say, khung nhìn không tự nhấp nhô, tự xoay nhanh hay rung | Nhảy tại chỗ khung nhìn nhích dưới 5 cm; tốc độ hiện trên hình khi đi đều lệch dưới 1 %; khung nhìn tự xoay không quá 1,5 rad/s | Xong (#522) |
+| 13 | Điều chỉnh | Góp ý khi chơi: hình mượt hơn ở mức Cao | Giữa chợ, máy M1 Pro, cỡ hình 1,4: một khung hình tốn card dưới 12,5 ms theo `meter.mjs` (trước đó 14,8 ms), hình trông như cũ; màn 120 Hz có lựa chọn vẽ tới 120 hình mỗi giây | Đang làm: card xong, lựa chọn 120 hình chưa |
+| 14 | Sửa lỗi | Lời nói dài tràn ra ngoài bảng trò chuyện; bản 0.1.1 đã vá | Mọi lời nói trong game nằm gọn trong bảng, từ điện thoại nhỏ tới màn hình rộng | Xong (#525) |
 
 **Tiêu chí đạt**
 

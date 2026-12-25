@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { addScaled, BUILDINGS, clamp, cross, norm, scale, sub, v3, type Building, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, BUILDINGS, clamp, cross, norm, scale, smoothstep, sub, v3, type Building, type Terrain, type Vec } from '@starlight/sim';
 import { pickPart } from './pick';
 
 /** A thing of the town stops the lens from this width and height on, m. Posts, rails, trunks, crates and people do not: turning round beside them must not move the lens. */
@@ -141,6 +141,24 @@ export function beside(m: Mirror, head: Vec, dir: Vec, side: Vec, back: number, 
     room = Math.min(room, free(m, a, addScaled(a, side, 2), skip));
   }
   return room;
+}
+
+const GATES = BUILDINGS.filter((b) => b.kind === 'gate');
+/** What a gate has above those who go through, its beams, its sign and its roof: from where to where, how far to the sides and before and behind, m. */
+const BEAMS = { low: 3, high: 4.9, wide: 3.1, deep: 0.9 };
+/** The lens makes way for that from so much further off, m. */
+const EARLY = 2.4;
+/** How much higher, or below 0 lower, the lens goes to pass a gate, m. To come nearer to the bean instead would be a leap, again at every step to and fro. */
+export function duck(p: Vec): number {
+  for (const b of GATES) {
+    const [up, x, z] = [p.y - b.y, p.x - b.x, p.z - b.z];
+    if (up < BEAMS.low || up > BEAMS.high || Math.hypot(x, z) > 6) continue;
+    const [cs, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+    const off = Math.max(Math.abs(x * cs - z * sn) - BEAMS.wide, Math.abs(x * sn + z * cs) - BEAMS.deep);
+    const over = up > (BEAMS.low + BEAMS.high) / 2;
+    return (1 - smoothstep(0, EARLY, off)) * ((over ? BEAMS.high : BEAMS.low) - up);
+  }
+  return 0;
 }
 
 /** The lens keeps this far above the ground, m. */

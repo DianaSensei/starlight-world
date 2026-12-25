@@ -4,6 +4,7 @@ import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PAINTS, type Quat, type Vec } from '@starlight/sim';
+import { tellTraits, traitsOf } from './material';
 import { LOW, type Sight } from './sight';
 
 /** Where a piece that moves lies while nothing does: place and turn on the thing it belongs to, and how much it is drawn out along its own Y. */
@@ -119,6 +120,7 @@ export class Batch {
     m.setVerticesBuffer(new VertexBuffer(e, all.col, 'kCol', false, false, 3));
     m.setVerticesBuffer(new VertexBuffer(e, all.surf, 'kSurf', false, false, 4));
     m.setIndices(all.idx);
+    tellTraits(m, traitsOf(all.surf, this.bare === 4));
     if (light) {
       const [n, k] = [model.pos.length / 3, model.idx.length];
       m.releaseSubMeshes();
