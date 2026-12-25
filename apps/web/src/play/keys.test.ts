@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Keys, steer } from './keys';
 
 /** Pages as far as the keys know them. */
@@ -9,12 +9,15 @@ let page: Page;
 let win: EventTarget;
 let asked: unknown[];
 let refuse: string | null;
+/** Not for the moment, as after Esc. */
+let shut: boolean;
 let keys: Keys;
 const canvas = (): HTMLElement =>
   Object.assign(new EventTarget(), {
+    style: {},
     requestPointerLock: (o?: unknown) => {
       asked.push(o);
-      if (o && refuse) return Promise.reject(Object.assign(new Error('no'), { name: refuse }));
+      if ((o && refuse) || shut) return Promise.reject(Object.assign(new Error('no'), { name: refuse ?? 'SecurityError' }));
       page.pointerLockElement = box;
       page.dispatchEvent(new Event('pointerlockchange'));
       return Promise.resolve();
@@ -27,6 +30,7 @@ beforeEach(() => {
   win = new EventTarget();
   asked = [];
   refuse = null;
+  shut = false;
   vi.stubGlobal('document', page);
   vi.stubGlobal('window', win);
   vi.stubGlobal('HTMLInputElement', class {});
@@ -151,5 +155,51 @@ describe('the arrows', () => {
     keys.hold(1 / 60);
     expect(taken()[0]).toBeCloseTo(0);
     expect(steer(keys, true, look, 'none', false).drive).toMatchObject({ fwd: 1, turn: -1 });
+  });
+});
+
+describe('a click right after Esc', () => {
+  let locks: boolean[];
+  /** Esc, and before a second is over a click on the button to go on. */
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    keys.lock();
+    page.pointerLockElement = null;
+    page.dispatchEvent(new Event('pointerlockchange'));
+    locks = [];
+    keys.onLock = (on) => locks.push(on);
+    [shut, asked] = [true, []];
+    await vi.advanceTimersByTimeAsync(400);
+    keys.lock();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it('goes on at once, and the lock follows', async () => {
+    expect(locks).toEqual([true]);
+    mouse(1);
+    taken();
+    mouse(5);
+    expect(taken()).toEqual([5, 0]);
+    expect(box.style.cursor).toBe('none');
+    shut = false;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(asked).toHaveLength(2);
+    expect(page.pointerLockElement).toBe(box);
+    expect(locks).toEqual([true, true]);
+    expect(box.style.cursor).toBe('');
+  });
+  it('comes back to the pause screen when the browser still says no', async () => {
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(asked).toHaveLength(2);
+    expect(locks).toEqual([true, false]);
+    expect(keys.locked).toBe(false);
+  });
+  it('is forgotten when somebody opens a panel meanwhile', async () => {
+    keys.unlock();
+    shut = false;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(asked).toHaveLength(1);
+    expect(locks).toEqual([true, false]);
   });
 });

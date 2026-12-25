@@ -11,6 +11,8 @@ const SPIN = { from: 190, to: 1250, gain: 3.4 };
 const OUT = ['Minus', 'NumpadSubtract'];
 const IN = ['Equal', 'NumpadAdd'];
 const ZOOM = { after: 0.32, rate: 9 };
+/** Once Esc has given the mouse back, Chrome does not take it again for 1.25 s, ms. */
+const AGAIN = 1300;
 
 /** Keyboard, mouse, trackpad and pointer lock, gathered into one state. */
 export class Keys {
@@ -40,6 +42,9 @@ export class Keys {
   private rate = 0;
   private zooms = 0;
   private ctrl = false;
+  /** When the mouse was last given back, ms, and the wait until it can be asked for again. */
+  private freed = -AGAIN;
+  private waits: ReturnType<typeof setTimeout> | undefined;
   /** Runs once per key press. */
   onKey: (code: string, e: KeyboardEvent) => void = () => {};
   onLeft: () => void = () => {};
@@ -114,7 +119,11 @@ export class Keys {
     });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
-      if (!this.locked) this.clear();
+      this.settle();
+      if (!this.locked) {
+        this.freed = performance.now();
+        this.clear();
+      }
       this.fresh = true;
       this.leap = null;
       // A list that was swiped through still runs out.
@@ -153,23 +162,40 @@ export class Keys {
     this.onKey(code, new KeyboardEvent('keydown', { code, shiftKey: shift }));
     if (!this.blocked()) this.down.add(code);
   }
-  lock(): void {
+  /** `last`: refused once more, the pause screen comes back. */
+  lock(last = false): void {
     if (this.touch) {
       this.locked = true;
       return this.onLock(true);
     }
     const ask = (o?: { unadjustedMovement: boolean }): Promise<void> | undefined => this.canvas.requestPointerLock(o) as unknown as Promise<void> | undefined;
     const r = this.raw ? ask({ unadjustedMovement: true })?.catch?.((e: DOMException) => (e.name === 'NotSupportedError' ? ask() : Promise.reject(e))) : ask();
-    // Chrome refuses a new lock for about a second after Esc; the pause screen stays up in that case.
-    r?.catch?.(() => this.onLock(false));
+    r?.catch?.(() => {
+      const rest = this.freed + AGAIN - performance.now();
+      if (last || rest <= 0 || navigator.userActivation?.isActive === false) return this.free();
+      // Somebody who clicks right after Esc plays on at once, with the mouse as it is. The lock follows when it is to be had.
+      this.settle();
+      this.waits = setTimeout(() => this.lock(true), rest);
+      this.canvas.style.cursor = 'none';
+      this.locked = true;
+      this.onLock(true);
+    });
   }
   unlock(): void {
-    if (this.touch) {
-      this.locked = false;
-      this.clear();
-      return this.onLock(false);
-    }
+    if (this.touch || this.waits) return this.free();
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+  /** Gives back a mouse that was never locked. */
+  private free(): void {
+    this.settle();
+    this.locked = false;
+    this.clear();
+    this.onLock(false);
+  }
+  private settle(): void {
+    clearTimeout(this.waits);
+    this.waits = undefined;
+    this.canvas.style.cursor = '';
   }
   clear(): void {
     this.down.clear();
