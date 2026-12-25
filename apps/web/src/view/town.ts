@@ -37,6 +37,9 @@ export function lampColor(paint: number): [number, number, number] {
 }
 /** Posts are drawn this much taller than their model, so that lanterns hang over heads and out of the view ahead. */
 const TALL = 1.32;
+/** From so near to the lens on, m, a slender thing gives way to it: a pole gets thinner, a potted tree smaller. Nothing ever stands right before the picture. */
+const SLIM: Readonly<Record<string, number>> = { post: 1.1, banner: 1.2, toro: 1.3, scale: 1.1, crane: 1.2, obsidian: 1.5, icecrystal: 1.5, dango: 1.6 };
+const SHY: Readonly<Record<string, number>> = { kumquat: 2.7, barrel: 2.1, snowbean: 2.4 };
 const SHAPES = ['t_lantern', 't_lantern2', 't_lantern3', 't_lantern4'] as const;
 const X = v3(1, 0, 0);
 const Y = v3(0, 1, 0);
@@ -179,6 +182,7 @@ export class TownView {
     b.begin();
     for (const x of BUILDINGS) {
       const n = `t_${x.kind}`;
+      if (b.has(n) && (x.kind in SLIM || x.kind in SHY)) Object.assign(b.get(n), { shy: SLIM[x.kind] ?? SHY[x.kind], slim: x.kind in SLIM });
       if (b.has(n)) b.lay(n, v3(x.x, x.y, x.z), qYaw(x.yaw), 1, x.kind === 'post' ? TALL : 1, 1, x.kind === 'zoetrope' ? 3 : x.paint, x.kind === 'zoetrope' ? 1.9 : 1);
     }
     for (const r of this.ropes) rod(b, r.a, r.b, 0.012, 10, 0);

@@ -117,6 +117,7 @@ export class App {
     const saved = loadBar();
     if (Array.isArray(saved) && saved.length === 9) this.bar = saved.map((k) => (typeof k === 'string' && Object.hasOwn(PARTS, k) ? (k as PartKind) : null));
     this.sound.volume(this.settings.music, this.settings.sound);
+    this.eye.wide = this.settings.wide;
     [view.onBang, view.onStep] = [(p) => this.sound.bang(p), (s) => this.sound.step(s, terrain, view.seasons.weather)];
     view.seasons.onRumble = (far) => this.sound.thunder(far);
     view.pops.onCoin = (_, no) => {
@@ -289,6 +290,7 @@ export class App {
   }
   private apply(): void {
     saveSettings(this.settings);
+    this.eye.wide = this.settings.wide;
     this.sound.volume(this.settings.music, this.settings.sound);
     const me = this.mirror.players.get(this.mirror.you);
     // Behind the menu the bean is glad of its new colour.

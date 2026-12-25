@@ -1,6 +1,7 @@
 import type { Mirror } from '@starlight/net';
 import { dragonAt, LONG, sinceRoar, spine, type Vec } from '@starlight/sim';
 import type { Voice } from './reel';
+import { ease } from './riding';
 
 /** Its voice reaches every island, m; its flute only those who fly with it or stand by. */
 const ROARS = 330;
@@ -18,9 +19,10 @@ class Outlook {
   private on = 0;
   frame(eye: { yaw: number }, p: { flies: boolean; faceNow: number } | undefined, idle: number, dt: number): void {
     this.on = p?.flies ? this.on + dt : 0;
-    if (!p?.flies || idle < (this.on < TURNS ? 0.25 : 1.1)) return;
+    const eager = this.on < TURNS ? Number(idle > 0.25) : ease(idle);
+    if (!p?.flies || !eager) return;
     const d = Math.atan2(Math.sin(p.faceNow - eye.yaw), Math.cos(p.faceNow - eye.yaw));
-    if (this.on < TURNS || Math.abs(d) < 2.4) eye.yaw += d * Math.min(1, dt * 1.7);
+    if (this.on < TURNS || Math.abs(d) < 2.4) eye.yaw += d * Math.min(1, dt * 1.7 * eager);
   }
 }
 export const outlook = new Outlook();
