@@ -1,0 +1,59 @@
+# Milestone và phát hành
+
+Mọi tính năng, sửa lỗi và điều chỉnh đều thuộc một milestone. Phạm vi chốt trước khi làm, đạt mục tiêu thì cắt bản phát hành, nên lúc nào cũng có một bản ổn định để chơi.
+
+## Cách làm
+
+1. **Chốt phạm vi trước.** Mỗi milestone ghi mục tiêu, danh sách tính năng, lỗi phải sửa, điều chỉnh, tiêu chí đạt đo được, và những gì cố ý không làm. Mục nào cũng ghi "xong khi" nào. Chủ dự án xem danh sách và đổi được bất cứ lúc nào.
+2. **`main` chỉ nhận việc có trong phạm vi.** PR nào cũng ghi số mục của nó. Ý mới hay lỗi nhỏ mới thấy thì vào danh sách của milestone sau. Chỉ hai thứ được chen vào: lỗi chặn (kẹt không chơi tiếp được, mất phố, sập trang, sập máy chủ) và góp ý của người chơi thử về đúng phần đang làm. Chen vào thì phải ghi thêm vào bảng.
+3. **Xong hết thì đóng băng.** Từ lúc đó `main` chỉ nhận bản sửa lỗi cho tới khi cắt.
+4. **Thử trên đúng commit sẽ phát hành**, đủ mọi tiêu chí. Trượt tiêu chí nào thì sửa rồi thử lại tiêu chí đó và mọi thứ nó đụng tới.
+5. **Cắt bản.** Gắn thẻ `vX.Y.0`, viết phần có gì mới và lỗi đã biết, rồi mới đưa lên trang chơi (cổng 5189). Trang chơi chỉ chạy bản đã phát hành.
+6. **Bản vá** `vX.Y.1`, `vX.Y.2` chỉ sửa lỗi của bản đã phát hành, tách ra từ thẻ của nó, không kèm tính năng.
+
+Số giữa tăng theo milestone, số cuối tăng theo bản vá. Bản 1.0.0 là khi cả 13 đơn chính chơi trọn được chỉ nhờ chỉ dẫn trong game.
+
+## 0.1.0: bản chơi thử đầu tiên
+
+Đã phát hành ngày 25/12/2026, commit `cece67de`. Đủ 13 đơn chính, 61 linh kiện, 18 bản vẽ, chơi chung tới 8 đậu trong cùng mạng. Hai đơn đầu đã chơi trọn được chỉ nhờ chỉ dẫn; các đơn sau có lời giải chạy trong bộ kiểm tra nhưng chưa ai đi thử từng bước như người mới.
+
+## 0.2.0: Chuyến xe đầu tiên (đang làm)
+
+**Mục tiêu:** người mới, một mình hay cùng bạn trong nhà, máy tính hay điện thoại, chơi trọn ba đơn đầu của phố cấp 1 mà chỉ cần nhìn chỉ dẫn trên màn hình.
+
+| # | Loại | Việc | Xong khi | Tình trạng |
+| --- | --- | --- | --- | --- |
+| 1 | Tính năng | Đơn xe thồ có nhãn dẫn từng bước: nới cầu, chống trụ, ráp xe, xếp hàng, lái qua, giao | Kịch bản chỉ làm theo nhãn đi từ lúc nhận đơn tới lúc giao đủ tám thùng | Đang làm |
+| 2 | Tính năng | Bản vẽ tự tìm chỗ trống gần nhất để dựng | Ngắm vào chỗ có đậu, thùng hay cây thì bản vẽ Xe thồ vẫn dựng được bằng một cú bấm | Chưa |
+| 3 | Tính năng | Điện thoại: phố của bạn hiện ngay ở màn hình đầu, chụm hai ngón để xa, gần | Thấy phố của bạn ở màn hình 667 × 331 mà không phải cuộn; hai ngón không làm khối đang cầm nhích lên xuống | Xong (#516) |
+| 4 | Tính năng | Rớt mạng hay tắt màn hình điện thoại thì tự vào lại đúng phố, đúng chỗ | Ngắt mạng 20 giây giữa lúc ôm thùng, và khởi động lại máy chủ: cả hai lần trang tự vào lại, phố và hàng còn nguyên | Chưa |
+| 5 | Tính năng | Mã QR trong bảng rủ bạn, điện thoại vào phố không phải gõ địa chỉ | Máy ảnh đọc ra đúng đường dẫn của phố; bộ mã hoá có bài kiểm tra riêng, không gọi dịch vụ ngoài | Đang làm |
+| 6 | Tính năng | Số phiên bản ở màn hình đầu và bảng Tạm dừng | Cả hai chỗ hiện đúng số của bản đang chạy | Chưa |
+| 7 | Sửa lỗi | Sàn nằm trên đất vẫn gãy vì chỉ móng mới được tính là đỡ | Sàn 5 × 5 m một viên móng đứng vững khi người và két sắt ở góc xa; 48.000 tải ngẫu nhiên, không công trình nào yếu đi | Xem chéo (#517) |
+| 8 | Sửa lỗi | Hai cú giật cách xa nhau bị cộng dồn thành gãy | Giật lẻ nhiều lần không gãy, tải nằm lại thì gãy, với cả nhà có móng lẫn ván gác | Xem chéo (#517) |
+| 9 | Sửa lỗi | Điện thoại nhỏ: nút trong Cài đặt bị cắt mép, ô nhanh cuối nằm dưới nút Lăn | Không nút nào bị cắt hay che nhau từ 568 tới 1512 điểm bề ngang | Đang làm |
+| 10 | Điều chỉnh | Kéo một lần được sàn 4 × 6 m, đủ một cây cầu cho xe thồ | Kéo chéo từ mép kênh này sang mép kia ra đủ sàn trong một lần | Chưa |
+| 11 | Điều chỉnh | Máy chủ trong nhà giữ máy thức khi còn người chơi | Có người trong phố thì máy không ngủ, phố trống thì ngủ lại như thường | Chưa |
+
+**Tiêu chí đạt**
+
+1. Từ phố trống, một kịch bản chỉ làm theo chỉ dẫn trên màn hình, tay ngắm lệch như người thật, xong cả ba đơn ba lần liền, không kẹt, không lỗi trang.
+2. Trên khung điện thoại 667 × 331 và 844 × 390: ôm, giao, đặt, kéo sàn, dựng bản vẽ và lái xe đều làm được bằng ngón tay, không nút nào nằm ngoài màn hình.
+3. Ba máy chung một phố qua mạng trong 10 phút; một máy rớt mạng rồi tự vào lại, phố và hàng còn nguyên.
+4. Phố lưu từ bản 0.1.0 mở ra vẫn đứng nguyên và chơi tiếp được.
+5. Ngắm lệch vẫn dùng được đồ: `reach.mjs` từ 98 %, `fit.mjs` 100 %.
+6. Vào phố dưới 10 giây, khung hình giữa không quá 16,7 ms ở mức Cao trên máy M1 Pro.
+7. Máy chủ chạy 30 phút có người chơi, bộ nhớ không tăng dần.
+8. Kiểm tra tự động, kiểu và bản dựng đều đạt trên đúng commit phát hành.
+9. Máy thật: một điện thoại và một máy thứ hai vào được phố và làm xong đơn đầu. Việc này cần người cầm máy; tới lúc cắt mà chưa ai thử thì ghi rõ trong phần lỗi đã biết.
+
+**Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 2, mang phố riêng vào phố chung, mật khẩu phố, máy chủ ngoài internet.
+
+## Các bản sau
+
+Mới là phác thảo. Phạm vi từng bản chốt khi bản trước cắt xong, sau khi có góp ý từ người chơi.
+
+- **0.3.0, Phố lên đèn:** bốn đơn cấp 2 (phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài) có chỉ dẫn từng bước; mang phố riêng vào phố chung.
+- **0.4.0, Đi xa:** ba đơn cấp 3 (thùng sắt, kem lạnh, điện gió) và đường đi giữa các đảo.
+- **0.5.0, Thắp Đèn Lớn:** ba đơn cuối, cảnh kết, và những gì giữ người chơi ở lại sau đó.
+- **1.0.0:** cả 13 đơn đã chơi trọn, nối với tài khoản và cửa hàng của Starlight.
