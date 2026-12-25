@@ -77,25 +77,24 @@ void main(){
 // Onto the picture. Every pixel asks those of the four around it that are as far away as itself.
 // Creases are found in depths, which know nothing of see-through things: water, clouds and falls would wear the creases of what
 // lies behind them. Those add their cover to the alpha of the picture, above the 1 of solid things, and so does the mist before a thing.
-Effect.ShadersStore.pdCreaseOnFragmentShader = `${HEAD}${VIEW}${AHEAD}uniform sampler2D sceneSampler;
-void main(){
-  ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(sceneSampler,p,0);float z=ahead(p);float shade=1.;
-  if(z<${FAR.toFixed(1)}){
-    ivec2 end=textureSize(textureSampler,0)-1;vec2 at=vUV*vec2(end+1)-.5;ivec2 b=ivec2(floor(at));vec2 f=at-vec2(b);float sum=0.,all=0.;
-    for(int i=0;i<4;i++){
-      ivec2 k=ivec2(i&1,i>>1);vec2 o=texelFetch(textureSampler,clamp(b+k,ivec2(0),end),0).rg;vec2 e=mix(1.-f,f,vec2(k));
-      float w=(e.x*e.y+.02)/(.02+.01*z+abs(o.g-z));sum+=o.r*w;all+=w;
-    }
-    shade=mix(sum/all,1.,clamp(c.a-1.,0.,1.));
+/** `crease(p, uv, c)`: what the colour `c` of the pixel `p` is to be multiplied with. */
+export const CREASED = `${VIEW}${AHEAD}uniform sampler2D shadeSampler;
+vec3 crease(ivec2 p,vec2 uv,vec4 c){
+  float z=ahead(p);if(z>=${FAR.toFixed(1)})return vec3(1.);
+  ivec2 end=textureSize(shadeSampler,0)-1;vec2 at=uv*vec2(end+1)-.5;ivec2 b=ivec2(floor(at));vec2 f=at-vec2(b);float sum=0.,all=0.;
+  for(int i=0;i<4;i++){
+    ivec2 k=ivec2(i&1,i>>1);vec2 o=texelFetch(shadeSampler,clamp(b+k,ivec2(0),end),0).rg;vec2 e=mix(1.-f,f,vec2(k));
+    float w=(e.x*e.y+.02)/(.02+.01*z+abs(o.g-z));sum+=o.r*w;all+=w;
   }
+  float shade=mix(sum/all,1.,clamp(c.a-1.,0.,1.));
   // Light that has found its way in goes from side to side and takes on their colour: creases are deeper in colour, not grey (Jimenez et al. 2016).
   vec3 hue=c.rgb*.65/max(max(c.r,c.g),max(c.b,1e-4));
-  gl_FragColor=vec4(c.rgb*max(vec3(shade),((shade*(2.0404*hue-.3324)-4.7951*hue+.6417)*shade+2.7552*hue+.6903)*shade),1.);
+  return max(vec3(shade),((shade*(2.0404*hue-.3324)-4.7951*hue+.6417)*shade+2.7552*hue+.6903)*shade);
 }`;
 
 const HALF = Constants.TEXTURETYPE_HALF_FLOAT;
 const NEAREST = Constants.TEXTURE_NEAREST_SAMPLINGMODE;
-/** The first of them holds the picture as it is painted, with the depth of everything in it. */
+/** Holds the picture as it is painted, with the depth of everything in it. */
 class Painted extends PostProcess {
   override resize(...a: Parameters<PostProcess['resize']>): void {
     super.resize(...a);
@@ -106,30 +105,38 @@ class Painted extends PostProcess {
   }
 }
 
-/** Soft shade where things meet, found in nothing but the depth of the picture: nothing is drawn a second time for it. */
+/** Soft shade where things meet, found in nothing but the depth of the picture: nothing is drawn a second time for it. The last pass lays it on. */
 export class Crease {
   /** 0 leaves it out. */
   strength = 1;
+  readonly painted: PostProcess;
 
   /** `samples`: of every pixel of the picture, for smooth edges. */
   constructor(private readonly camera: Camera, samples: number) {
-    const make = (name: string, code: string, size: number, format: number, uniforms: string[], samplers: string[], kind = PostProcess): PostProcess =>
-      new kind(`crease ${name}`, code, ['lens', ...uniforms], samplers, size, camera, NEAREST, camera.getEngine(), false, null, HALF, undefined, undefined, false, format);
+    const make = (name: string, code: string, size: number, format: number, uniforms: string[], samplers: string[], kind = PostProcess, mode = NEAREST): PostProcess =>
+      new kind(`crease ${name}`, code, ['lens', ...uniforms], samplers, size, camera, mode, camera.getEngine(), false, null, HALF, undefined, undefined, false, format);
     const { TEXTUREFORMAT_RGBA: RGBA, TEXTUREFORMAT_RG: RG } = Constants;
-    const painted = make('look', 'pdCreaseLook', 1, RGBA, [], ['depthSampler'], Painted);
+    const painted = (this.painted = make('look', 'pdCreaseLook', 1, RGBA, [], ['depthSampler'], Painted, Constants.TEXTURE_BILINEAR_SAMPLINGMODE));
     painted.samples = samples;
     const look = make('shade', 'pdCreaseShade', 0.5, RGBA, ['size', 'much'], []);
     const [across, along] = ['across', 'along'].map((name) => make(name, 'pdCreaseBlur', 0.5, RG, ['size', 'way'], ['lookSampler']));
-    const on = make('on', 'pdCreaseOn', 0.5, RG, [], ['depthSampler', 'sceneSampler']);
-    for (const p of [painted, look, across, along, on]) p.onApplyObservable.add((e) => this.lens(e));
-    for (const p of [painted, on]) p.onApplyObservable.add((e) => e._bindTexture('depthSampler', painted.inputTexture._depthStencilTexture));
+    for (const p of [painted, look, across, along]) p.onApplyObservable.add((e) => this.lens(e));
+    painted.onApplyObservable.add((e) => this.depth(e));
     for (const p of [look, across, along]) p.onApplyObservable.add((e) => e.setFloat4('size', p.width, p.height, 1 / p.width, 1 / p.height));
     look.onApplyObservable.add((e) => e.setFloat2('much', this.strength, look.height / 2 / Math.tan(camera.fov / 2)));
     for (const [p, x, y] of [[across, 1, 0], [along, 0, 1]] as const) p.onApplyObservable.add((e) => {
       e.setFloat2('way', x, y);
       e.setTextureFromPostProcess('lookSampler', look);
     });
-    on.onApplyObservable.add((e) => e.setTextureFromPostProcess('sceneSampler', painted));
+  }
+  /** Gives a pass what `CREASED` asks for; `after`: the pass that comes right behind these, and so holds the finished shade. */
+  lay(e: Effect, after: PostProcess): void {
+    this.lens(e);
+    this.depth(e);
+    e.setTextureFromPostProcess('shadeSampler', after);
+  }
+  private depth(e: Effect): void {
+    e._bindTexture('depthSampler', this.painted.inputTexture._depthStencilTexture);
   }
   private lens(e: Effect): void {
     const { camera: c } = this;

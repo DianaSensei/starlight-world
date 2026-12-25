@@ -628,6 +628,8 @@ Phần này nằm ở `play/calm.ts`, `play/hand.ts` và `packages/net/src/mirro
 - Hoa mọc thành từng vạt cùng màu, mép vạt có bụi cây và đá. Hoa xa quá 11 m và bụi cây xa quá 24 m dùng mô hình nhẹ.
 - `gfx/sight.ts` chỉ gửi cho card đồ hoạ những vật camera thấy được hoặc có bóng đổ lọt vào khung hình. Mỗi tầng bóng chỉ vẽ những vật có bóng rơi vào tầng đó.
 - **Nhịp hình** (`gfx/pace.ts`): hai hình liền nhau luôn cách nhau đúng một số lần quét của màn hình (60 hình một giây, trên màn 120 Hz cũng vậy), và cỡ ảnh tự chỉnh để card đồ hoạ luôn vẽ kịp. Hình đều và không phải xếp hàng chờ vẽ thì tay rê chuột mới thấy chính xác. Vấp lẻ vài hình không làm ảnh nhỏ đi; cỡ hợp với máy được nhớ cho lần sau. Máy yếu quá thì chuyển hẳn sang 30 hình đều thay vì lúc nhanh lúc chậm.
+- **Một lượt vẽ cuối** (`gfx/finish.ts`): bóng mềm ở khe, quầng sáng, phơi sáng, góc tối, tông màu và độ nét được tính trong một lượt phủ màn hình duy nhất. Card tốn thời gian chở cả bức hình qua lại hơn là tính toán, nên bốn lượt riêng như trước chậm hơn 1 đến 2 ms.
+- **Shader chỉ mang thứ mô hình có** (`traitsOf` trong `gfx/material.ts`): đoạn vẽ vân đá núi và lá theo mùa chỉ nằm trong shader của mô hình có đá, có lá. Đoạn mã dài làm chậm cả những điểm ảnh bỏ qua nó. `gfx/shade.ts` để mỗi điểm ảnh tự tính chỗ của nó trong tầng bóng cần xem, thay vì nhận sẵn số của cả ba tầng.
 - Vùng tính bóng lấy theo cả bản đồ (`shadowCastersBoundingInfo` trong `gfx/stage.ts`). Để Babylon tự đo thì nó không thấy các vật vẽ theo lô, và buổi sáng mọi đảo ở xa phía mặt trời đều mất bóng.
 - Nhìn về phía mặt trời thấp thì có **tia nắng** (`gfx/shafts.ts`): chỗ sáng quanh mặt trời được kéo dài ra khỏi nó trên một ảnh nhỏ bằng một phần tư rồi phủ lên ảnh cuối, nên lá, cột và mái nhà cắt nắng thành vệt. Trưa và đêm trăng chỉ còn thoáng qua; trời âm u, dưới nước, khi bịt mắt và ở mức Nhẹ thì không có. Chỉ tốn 0,2 đến 0,4 ms khi mặt trời nằm trong khung hình, lúc khác không tốn gì.
 - Nắng ban ngày mạnh, ánh sáng trời yếu để khối và bóng rõ; 15 giờ nắng còn trắng, tới 16 giờ 40 mới ngả vàng. Ảnh được làm nét nhẹ ở bước cuối.
@@ -673,6 +675,7 @@ Phần này nằm ở `play/calm.ts`, `play/hand.ts` và `packages/net/src/mirro
 
 - `npm test` chơi hết 13 đơn chính bằng bot dùng đúng luật như người chơi, cộng kiểm thử xe, thuyền, máy bay, lưu và tải, máy chủ.
 - `tools/play/reach.mjs` và `tools/play/fit.mjs` đo tỉ lệ dùng được đồ và lắp được linh kiện khi chỉ đứng gần và nhìn đại khái. Sửa cách ngắm thì chạy lại cả hai.
+- `tools/play/meter.mjs` đo card cần bao lâu cho một khung hình, chính xác tới khoảng 0,1 ms, và so được nhiều trang với nhau. Sửa shader hay mô hình thì đo lại chợ và rừng.
 - `tools/play/drive.mjs` mở Chrome và chơi bằng phím, chuột thật để chụp ảnh và đo tốc độ khung hình.
 
 ## Chưa có
