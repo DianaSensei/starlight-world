@@ -28,6 +28,7 @@ import { Halos } from './halo';
 import { landMaterial, type LandMaterial } from './ground';
 import { kitMaterial, type KitMaterial } from './material';
 import { Sky } from './sky';
+import { Prints } from './prints';
 import { Sight } from './sight';
 import { Smoke } from './smoke';
 
@@ -79,6 +80,8 @@ export class Stage {
   readonly shadow: CascadedShadowGenerator;
   readonly kit: KitMaterial;
   readonly land: LandMaterial;
+  /** Tracks in snow and sand; not on the lowest tier. */
+  readonly prints: Prints | null;
   readonly air = new Air();
   readonly surfaces: Surfaces;
   readonly smoke: Smoke;
@@ -116,7 +119,8 @@ export class Stage {
     this.halos = new Halos(s, this.air);
     this.kit = kitMaterial(s, this.air, this.surfaces);
     if (tier === 'low') this.kit.wear(false);
-    this.land = landMaterial(s, this.air, this.surfaces, tier !== 'low');
+    this.prints = tier === 'low' ? null : tier === 'mid' ? new Prints(s, 1024, 32) : new Prints(s, 2048, 48);
+    this.land = landMaterial(s, this.air, this.surfaces, tier !== 'low', this.prints);
     const g = (this.shadow = new CascadedShadowGenerator(q.shadow, this.sky.light));
     g.numCascades = tier === 'low' ? 2 : 3;
     g.lambda = 0.82;
