@@ -24,6 +24,8 @@ const MOST = 0.5;
 const HASTE = 2.4;
 /** A key that is held for so many ticks is meant: from then on nobody else steers. */
 const HELD = 24;
+/** A thumb on a screen seldom pushes straight ahead: less to the side than this is not meant, share of the whole way. */
+const MEANT = 0.4;
 
 interface Shape {
   /** The middle between its wheels, seen from the machine, and from there to the front and to the outside of a wheel, m. */
@@ -60,7 +62,7 @@ const last = new WeakMap<Machine, { tick: number; turn: number; key: number; sin
  */
 export function keepOn(w: World, m: Machine | undefined, c: Controls): number {
   if (!m) return 0;
-  const key = Math.sign(c.turn);
+  const key = Math.abs(c.turn) < MEANT ? 0 : Math.sign(c.turn);
   let was = last.get(m);
   if (!was) last.set(m, (was = { tick: -EVERY, turn: 0, key, since: w.tick }));
   if (was.key !== key) [was.key, was.since] = [key, w.tick];

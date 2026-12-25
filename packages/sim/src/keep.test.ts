@@ -26,11 +26,11 @@ async function ready(z: number): Promise<{ b: Bot; c: Construct; at: () => { x: 
 }
 
 test('a cart that is a little off finds its way over a bridge by itself', async () => {
-  for (const [off, top] of [[-1, 3.5], [1.2, 3.5], [0.8, 6]]) {
+  // Nobody touches the wheel; the last two hold a thumb a little crooked on the screen all the way over.
+  for (const [off, top, thumb] of [[-1, 3.5, 0], [1.2, 3.5, 0], [0.8, 6, 0], [0, 3.5, 0.3], [0, 3.5, -0.3]]) {
     const { b, at } = await ready(39.75 + off);
-    // Nobody touches the wheel.
     b.run(20, () => {
-      drive(b.me, { fwd: b.g.world.speedOf(b.me.seat!.c) > top ? 0 : 1 });
+      drive(b.me, { fwd: b.g.world.speedOf(b.me.seat!.c) > top ? 0 : 1, turn: at().x > -36 ? thumb : 0 });
       return at().x > -24 || at().y < 2.6;
     });
     expect(at().x).toBeGreaterThan(-24);
