@@ -619,6 +619,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .touch .menu-keys, .touch .tip .keys { display: none; }
 /* The buttons are below on the right, so words go above. */
 .touch .tip { transform: translateY(-100%); }
+.touch .tip:not(:empty) { max-width: min(280px, calc(50vw - 40px)); }
 .touch.hud:has(.find) .tip { transform: translateY(-14px); }
 .touch .slot { width: 44px; height: 44px; pointer-events: auto; z-index: 2; }
 .touch .slot .ico { width: 32px; height: 32px; }
