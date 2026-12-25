@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { Bot } from './bots';
 import { hasFoundation, type Part } from './construct';
 import { v3 } from './math';
-import { bridgeDeck, cartOver, spare, WALKER, weakSpot } from './structure';
+import { bridgeDeck, cartOver, frameOf, spare, WALKER, weakSpot } from './structure';
 
 const across = [77, 78, 79, 80, 81, 82, 83, 84];
 
@@ -28,12 +28,13 @@ test.concurrent.each([
   const deck = con.parts.filter((p) => p.kind !== 'foundation');
   const n = con.parts.length;
   expect(n).toBe(120 + piers.length);
-  expect(cartOver(con.parts, deck) < 1).toBe(holds);
+  const f = frameOf(con.parts);
+  expect(cartOver(f, deck) < 1).toBe(holds);
   expect(weakSpot(con.parts, deck) === null).toBe(holds);
-  if (holds) expect(spare(con.parts, deck).kg).toBeGreaterThan(WALKER);
+  if (holds) expect(spare(f, deck).kg).toBeGreaterThan(WALKER);
   // Three metres are too narrow for its wheels.
   const side = Math.min(...deck.map((p) => p.z));
-  expect(cartOver(con.parts, deck.filter((p) => p.z < side + 6))).toBe(Infinity);
+  expect(cartOver(f, deck.filter((p) => p.z < side + 6))).toBe(Infinity);
 
   const c = b.stamp('cart', -73, 3, 36, 0);
   b.sit(c);
@@ -51,9 +52,9 @@ test.concurrent.each([
 
 test.each([
   { wide: 3, long: 13, most: 1 },
-  { wide: 7, long: 13, most: 5 },
+  { wide: 7, long: 13, most: 1 },
   { wide: 8, long: 13, most: 1 },
-  { wide: 8, long: 22, most: 12 },
+  { wide: 8, long: 22, most: 8 },
 ])('piers put where the game points make a bridge $wide wide and $long long hold', ({ wide, long, most }) => {
   const parts: Part[] = [];
   const put = (kind: 'wood' | 'foundation', x: number, y: number, z: number): number => parts.push({ id: parts.length + 1, kind, x, y, z, dir: 2, yaw: 0, g: 0, paint: 0, cfg: 0 });
@@ -65,4 +66,21 @@ test.each([
   }
   expect(n).toBeGreaterThan(0);
   expect(n).toBeLessThanOrEqual(most);
+});
+
+test('whatever is dragged over the canal from one foot to another, one pier where the game points makes it bear a bean with a crate', () => {
+  const part = (id: number, kind: 'wood' | 'foundation', x: number, y: number, z: number): Part => ({ id, kind, x, y, z, dir: 2, yaw: 0, g: 0, paint: 0, cfg: 0 });
+  const left: string[] = [];
+  let seen = 0;
+  for (const wide of [2, 3, 4]) for (const long of [12, 13]) for (const near of new Set([0, wide >> 1, wide - 1])) for (const far of [0, wide - 1]) for (const lengthwise of [true, false]) {
+    const cells = Array.from({ length: wide * long }, (_, i): [number, number] => (lengthwise ? [1 + (i % long), Math.floor(i / long)] : [1 + Math.floor(i / wide), i % wide]));
+    const parts = [part(1, 'foundation', 0, 0, near), part(2, 'foundation', long, 0, far)];
+    for (const [x, z] of cells) if (x !== long || z !== far) parts.push(part(parts.length + 1, 'wood', x, 0, z));
+    const at = weakSpot(parts, bridgeDeck(parts, 0)!, { cart: false });
+    const firm = at ? [...parts, part(999, 'foundation', at.x, -1, at.z)] : parts;
+    if (!at || weakSpot(firm, bridgeDeck(firm, 0)!, { cart: false }) || spare(frameOf(firm), bridgeDeck(firm, 0)!).kg < WALKER) left.push(`${wide} wide, ${long} long, feet at ${near} and ${far}${lengthwise ? ', lengthwise' : ''}`);
+    seen++;
+  }
+  expect(seen).toBeGreaterThan(50);
+  expect(left).toEqual([]);
 });

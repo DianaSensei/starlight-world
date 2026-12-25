@@ -42,6 +42,7 @@ Sau đơn cuối phố vẫn mở: việc vặt không hết, chế độ sáng 
 - **Đẩy quả tròn**: sườn dưa hấu hay quả tuyết là thứ để đẩy, không phải bậc thềm. Trước đây mặt bóng đang quay hất đậu lên cao mấy mét.
 - **Bơi và trèo**: bơi về phía cầu cảng, sàn thuyền hay bè cao không quá 1,2 m trên mặt nước (cả bè chở nặng, sàn ngang mặt nước) là đậu tự nhấc mình lên. Vách đá thì không trèo được. Giữ phím đi chậm thì vẫn bơi luồn bên dưới.
 - **Nhảy lên mép** (`players.ts`, test `edges.test.ts`): nhảy cao đúng 1 m, còn thiếu dưới 40 cm mà vẫn giữ hướng tới thì tay tự kéo lên, nên khối 1 m lần nào cũng lên được, khối 1,5 m thì không. Áp sát tường mà nhảy vẫn đủ cao, đứng đẩy vào tường khối thì chân vẫn yên trên đất. Mép có lan can thì thôi, và không ai trèo lên đầu bạn đang bơi.
+- **Đi trên cầu hẹp** (`surefoot` trong `sidestep.ts`): trên thứ do người xây, bước lệch tới chừng 20° mà sắp hụt chân thì chân tự nắn theo mép, nên cầu rộng một khối vẫn chạy qua được. Quay hẳn ra phía mép thì vẫn bước xuống như thường. Đất đá tự nhiên thì không nắn gì cả, nhìn đâu đi đó.
 - **Bãi lên bờ**: chín bãi cát nhỏ cắt vào bờ đá quanh các đảo (`COVES`) và hai lối dốc ở mỗi bờ kênh (`SLIPS`), rộng đủ ba đậu đi ngang hoặc một xe thồ. Trước đây hơn nửa bờ biển là vách, rơi xuống là kẹt. Giờ không chỗ nào quanh đảo cách lối lên quá 78 m. Người đang bơi thì không thấy bãi nằm đâu, nên sau 1,4 giây dưới nước hiện nhãn "Lên bờ" chỉ tới chỗ gần nhất tính theo đường bơi (`ashore.ts` tính một lần từ địa hình lúc tải game). Lên được bốn lần rồi thì nhãn thôi hiện. `ashore.test.ts` thả một trăm đậu quanh mọi bờ và bắt cả trăm phải lên được.
 - **Bến thuyền**: ba bến (Chợ Đêm, Làng Chài, Đảo Lửa) có cầu cảng gỗ cao 1 m (`t_dock`), nước sâu ngay cạnh mép. Đứng trên cầu ráp thuyền thẳng xuống nước rồi chuyền hàng qua.
 - **Đốm lửa**: 70 đốm rải khắp quần đảo, trên mái nhà, giữa biển, dọc đường lăn, trên cột khí núi lửa, trên Đảo Mây, 10 đốm dưới đáy biển. Mỗi đốm 5 Xu. Cứ 10 đốm thì đèn lồng cả phố lên một cấp: rơi chậm hơn 7%, bay nhanh hơn 4,5%, thưởng 80 Xu.
@@ -260,10 +261,10 @@ Bản vẽ **Thuyền buồm** mở ở cấp 2, cùng đơn Hàng ra Làng Chà
 
 Sức chịu được tính trước khi đặt, bằng đúng luật làm gãy cầu (`packages/sim/src/structure.ts`):
 
-- "Chịu thêm N kg mỗi chỗ": tính ở chỗ yếu nhất. Dưới 27 kg (đậu ôm một thùng) thì cảnh báo.
+- "Chịu thêm N kg mỗi chỗ": tính ở chỗ yếu nhất, thử khắp mặt cầu chứ không chỉ vài điểm (công trình lớn thì thử thưa hơn). Dưới 27 kg (đậu ôm một thùng) thì cảnh báo.
 - "Xe thồ đầy hàng qua được": lăn thử bốn bánh, mỗi bánh 83 kg, dọc theo mặt cầu ở ba làn. Tải quá 1,00 lần sức chịu thì cầu rụng. Đã so với 17 cây cầu có xe thật chạy qua, dự báo đúng cả 17; bốn cây trong số đó là test (`bridge.test.ts`).
 - Các mối nối kề nhau chia tải cho nhau: tấm sàn rộng ba khối chịu hơn hẳn ba thanh rời, và một khối yếu kẹp giữa hai khối khoẻ không còn bị xé riêng.
-- Cầu còn yếu thì có ô xanh và mũi tên chỉ chỗ cần chống: chỗ xa mọi trụ nhất. Cầu qua kênh rộng 4 m chỉ cần một trụ đúng chỗ đó.
+- Cầu còn yếu thì có ô xanh và mũi tên chỉ chỗ cần chống. Đó là chỗ mà một trụ giúp được nhiều nhất: game đặt thử trụ ở từng nơi rồi cho đậu ôm thùng, hoặc xe thồ, đi hết mặt cầu (`weakSpot`). Ngắm gần ô xanh là móng tự hút vào đó. Kéo gỗ kiểu nào từ móng bờ này sang móng bờ kia cũng chỉ cần một trụ là ôm thùng qua được (`bridge.test.ts` thử hơn năm mươi kiểu); cầu rộng 4 m cho xe thồ cũng một trụ.
 
 ### Ráp máy
 
@@ -338,6 +339,8 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 
 - Lời dặn ở góc trái đổi theo việc đã làm được: nhìn và đi, tìm bác Mộc, ôm thùng, giao, rồi xây cầu. Mỗi lúc chỉ có một việc. Chưa xong chuyến xe đầu tiên thì lời dặn luôn chỉ tới người đang có việc, còn đề hôm nay và dây thừng để sau.
 - Đơn xây cầu có nhãn vàng ngay tại chỗ: đặt móng ở đây, móng bờ bên kia, kéo gỗ từ đây, kéo tiếp từ đây. Lời dặn nhìn vào thứ đang đứng ở kênh (`crossing` trong `play/coach.ts`), không đếm số khối đã đặt, nên gỡ ra xây lại vẫn đúng. Đứng xa quá tầm tay thì lời dặn bảo lại sát mép kênh trước, nếu không móng thứ hai sẽ rơi cạnh móng thứ nhất. Chưa có cầu thì chưa hiện nhãn đi lấy hàng.
+- Sàn sang tới bờ rồi mà ôm thùng ra giữa còn gãy thì nhãn "Chống móng ở đây" nằm đúng chỗ cần trụ, và vẫn chưa bảo đi lấy hàng. Cầu gãy thì lời dặn nói gỗ còn nguyên: Z lấy lại cả dãy, kéo lại rồi chống thêm. Đã mang lọt một thùng qua thì thôi dặn.
+- Đang bơi thì trên màn hình chỉ còn nhãn "Lên bờ", nhãn của các đơn tạm ẩn.
 - Hàng đang chờ ở gần chân cũng có nhãn, ghi tên món. Hàng đã nằm trên xe thì thôi.
 - Nhìn qua mắt của đậu thì món đang ôm nằm thấp xuống, không che đường và chỗ đặt.
 - Ở màn hình đầu, đậu đứng ở phần trống bên cạnh khung chọn, nhìn về phía người chơi và nhảy lên khi đổi màu.

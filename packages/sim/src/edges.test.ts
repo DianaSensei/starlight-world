@@ -141,3 +141,45 @@ test('a floor that somebody goes on building on carries whoever stands on it, an
   g.tick();
   expect(p.body.linvel().y).toBeGreaterThan(5);
 });
+
+test('nobody slips off the side of a bridge one block wide, but whoever turns to its edge goes over it', async () => {
+  // Walls two metres high as bridges, side by side; every bean walks along its own, some degrees askew.
+  const askew = [0, 6, -6, 12, -12, 20, -20, 50, -50, 90];
+  const { team, run } = await scene(v3(-80, YARD + 2.8, 38), askew.map((_, i) => (i % 2 ? 'crate' : null)), [-162, YARD * 2, 74], (b) => {
+    b.box('foundation', 0, 0, 0, askew.length * 4 - 4, 0, 0);
+    for (let i = 0; i < askew.length; i++) b.box('foundation', i * 4, 0, 0, i * 4, 3, 24);
+  });
+  const middle = (i: number): number => (-162 + i * 4) * 0.5 + 0.25;
+  team.forEach((p, i) => p.body.setTranslation(v3(middle(i), YARD + 2.7, 38), true));
+  run(0.4);
+  const from = team.map((p) => p.body.translation().z);
+  const least = team.map(() => Infinity);
+  // The runners are at the far end by then.
+  run(1.5, () => team.forEach((p, i) => {
+    const a = (askew[i] * Math.PI) / 180;
+    Object.assign(p.input, { mx: Math.sin(a), mz: Math.cos(a), run: i % 3 === 0 });
+    least[i] = Math.min(least[i], y(p));
+  }));
+  const kept = team.map((p, i) => least[i] > YARD + 2.4 && p.body.translation().z - from[i] > 5);
+  expect(kept).toEqual(askew.map((a) => Math.abs(a) < 30));
+  // They do not walk on the very rim either.
+  team.forEach((p, i) => kept[i] && expect(Math.abs(p.body.translation().x - middle(i))).toBeLessThan(0.24));
+});
+
+test('nothing turns the feet on a hillside, however steep: there one goes where one looks', async () => {
+  await makeWorld();
+  const g = new Game(RAPIER);
+  const p = g.world.addPlayer(1, 'Đậu', 1);
+  p.body.setTranslation(v3(92, g.world.terrain.at(92, -61) + 0.75, -61), true);
+  for (let i = 0; i < 30; i++) g.tick();
+  const from = p.body.translation();
+  const way = v3(Math.sin(4), 0, Math.cos(4));
+  Object.assign(p.input, { mx: way.x, mz: way.z });
+  for (let i = 0; i < 40; i++) g.tick();
+  const at = p.body.translation();
+  const [dx, dz] = [at.x - from.x, at.z - from.z];
+  // It has run down a metre and more on the way.
+  expect(from.y - at.y).toBeGreaterThan(1);
+  expect(Math.hypot(dx, dz)).toBeGreaterThan(2);
+  expect(Math.abs(dx * way.z - dz * way.x) / Math.hypot(dx, dz)).toBeLessThan(0.01);
+});

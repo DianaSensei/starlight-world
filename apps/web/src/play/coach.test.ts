@@ -1,5 +1,5 @@
-import type { Mirror } from '@starlight/net';
-import { Ashore, Terrain, v3 } from '@starlight/sim';
+import type { ConView, Mirror } from '@starlight/net';
+import { Ashore, CellMap, Terrain, v3, type Part, type PartKind } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { Coach } from './coach';
 
@@ -48,4 +48,59 @@ test('far out at sea it says nothing: there one swims back to the boat', () => {
   [me.swim, me.track.p] = [true, v3(185, 0, 120)];
   for (let now = 10; now < 14; now += 0.1) c.say(m, [], now);
   expect(c.signs).toEqual([]);
+});
+
+/** A building on the bank of the canal, or a loose piece of one. The first cell sits in the edge of the near bank. */
+function made(id: number, rev: number, cells: [PartKind, number, number][], fixed = true): ConView {
+  const parts = cells.map(([kind, x, y], i) => ({ id: id * 100 + i, kind, x, y, z: 0, dir: 2, yaw: 0, g: 0, paint: 0, cfg: 0 }) as Part);
+  return { id, rev, parts, cells: new CellMap(parts), live: true, anchored: fixed, bodies: new Map([[0, { p: v3(-33.25, fixed ? 2.75 : 0, 39.75), q: { x: 0, y: 0, z: 0, w: 1 } }]]) } as unknown as ConView;
+}
+
+test('a bridge gets its pier before anything is carried over it, and one that broke gives its wood back', () => {
+  const { m, me } = town();
+  me.track.p = v3(-35, 3.7, 40);
+  const order = { id: 'bridge', done: 0 };
+  Object.assign(m.town!, { orders: [order], done: ['first'], bag: { wood: 38 } });
+  const c = new Coach({ touch: false }, way);
+  c.moved = 99;
+  let now = 100;
+  /** What it says and points at a moment after this was built. */
+  const sees = (...cons: ConView[]): { line: string; sign: string; x?: number; later: string } => {
+    m.cons.clear();
+    for (const x of cons) m.cons.set(x.id, x);
+    let line: string | undefined;
+    for (const end = now + 1; now < end; now += 0.1) line = c.say(m, ['foundation', 'wood'], now)?.flat().join('');
+    return { line: line ?? '', sign: c.signs[0]?.text ?? '', x: c.signs[0]?.p.x, later: c.later };
+  };
+  const feet: [PartKind, number, number][] = [['foundation', 0, 0], ['foundation', 13, 0]];
+  const deck = Array.from({ length: 12 }, (_, i): [PartKind, number, number] => ['wood', i + 1, 0]);
+  expect(sees()).toMatchObject({ sign: 'Đặt móng ở đây', later: 'bridge' });
+  expect(sees(made(1, 1, [feet[0]]), made(2, 1, [['foundation', 13, 0]]))).toMatchObject({ sign: 'Kéo gỗ từ đây', later: 'bridge' });
+  const weak = sees(made(1, 2, [...feet, ...deck]));
+  expect(weak).toMatchObject({ sign: 'Chống móng ở đây', later: 'bridge' });
+  expect(weak.line).toMatch(/Bấm 1 cầm móng đá/);
+  expect(Math.abs(weak.x! + 30)).toBeLessThan(0.6);
+  const firm = made(1, 3, [...feet, ...deck, ['foundation', Math.round((weak.x! + 33.25) * 2), -1]]);
+  expect(sees(firm)).toMatchObject({ sign: '', later: '' });
+  expect(sees(firm).line).toMatch(/Cầu vững rồi/);
+  // It comes down: eight blocks lie in the water.
+  const other = made(2, 2, [feet[1]]);
+  const wreck = [made(1, 4, [feet[0], ...deck.slice(0, 4)]), other, made(5, 1, deck.slice(4), false)];
+  expect(sees(...wreck)).toMatchObject({ sign: 'Kéo lại từ đây', later: 'bridge' });
+  expect(sees(...wreck).line).toMatch(/Bấm Z/);
+  // With wood enough for another row it stops after a while, without any it goes on.
+  now += 30;
+  expect(sees(...wreck).line).not.toMatch(/Bấm Z/);
+  m.town!.bag.wood = 3;
+  expect(sees(...wreck).line).toMatch(/Bấm Z/);
+  expect(sees(made(1, 5, [feet[0]]), other)).toMatchObject({ sign: 'Kéo gỗ từ đây', later: 'bridge' });
+  // Somebody who had gone over it stands on the other bank now, and starts from there.
+  c.bridged = true;
+  me.track.p = v3(-25, 3.7, 40);
+  const back = sees(made(1, 5, [feet[0]]), other);
+  expect(back).toMatchObject({ sign: 'Kéo gỗ từ đây', later: 'bridge' });
+  expect(back.x!).toBeGreaterThan(-28);
+  // Taken over once, it is good enough whatever the numbers say.
+  order.done = 1;
+  expect(sees(made(1, 6, [...feet, ...deck]))).toMatchObject({ sign: '', later: '' });
 });

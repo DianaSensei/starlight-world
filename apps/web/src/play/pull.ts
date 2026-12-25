@@ -1,5 +1,5 @@
 import type { ConView } from '@starlight/net';
-import { bridgeDeck, cartOver, CELL, cellKey, clamp, DIRS, isJoint, isPlank, isWheel, PROP, qConj, rotate, ROW_MAX, ROW_SPAN, spare, sub, WALKER, weakSpot, type Cell, type Command, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { bridgeDeck, cartOver, CELL, cellKey, clamp, DIRS, frameOf, isJoint, isPlank, isWheel, PROP, qConj, rotate, ROW_MAX, ROW_SPAN, some, spare, seekSpot, sub, WALKER, type Cell, type Command, type Frame, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
 
 export type PlaceCmd = Extract<Command, { c: 'place' }>;
 /** The button went down on one cell; until it is let go, the reticle spans a row, a floor or a wall from there. */
@@ -20,6 +20,11 @@ export interface Pull {
 /** Aim that has to change before a click becomes a pull: about two degrees, or a step to the side. */
 const ARM_DIR = 0.035;
 const ARM_STEP = 0.35;
+
+/** Milliseconds of each picture for what is looked for a little at a time. */
+const SHARE = 2;
+/** Blocks below the top one that still make a deck and not a wall. */
+const THICK = 2;
 
 /** Cells from the first one to the far corner. */
 export function spanOf(u: Pull, eye: Vec, dir: Vec): Cell {
@@ -94,32 +99,77 @@ export function strengthOf(c: ConView, others: Iterable<ConView>, on: number | u
   if (!base || c.byId.get(on ?? -1)?.g !== base.g) return null;
   const mine: Part[] = cells.map((q, i) => ({ id: -1 - i, kind, x: q.x, y: q.y, z: q.z, dir: 2, yaw: 0, g: base.g, paint: 0, cfg: 0 }));
   const parts = [...frameWith(c, others, cells), ...mine];
-  // The worst place to stand is not always halfway: a pier moves it. Large buildings get fewer looks.
-  const share = parts.length > 260 ? [0.5, 1] : [0.25, 0.5, 0.75, 1];
   // A new pier is judged by what it does for the deck.
   const deck = kind === 'foundation' ? parts.filter((p) => p.kind !== 'foundation' && !c.cells.get(p.x, p.y + 1, p.z)) : mine;
   if (!deck.length) return null;
-  const looks = new Set((deck === mine ? share : [0, 0.12, ...share, 0.38, 0.62, 0.88]).map((k) => Math.round((deck.length - 1) * k)));
-  const { kg, ratio } = spare(parts, [...looks].map((i) => deck[i]));
-  return { kg, each: mine.map((p) => clamp(ratio(p.id, WALKER), 0, 1)), over: rolls(parts, mine) };
+  const f = frameOf(parts);
+  const { kg, ratio } = spare(f, some(deck, looksFor(parts)));
+  return { kg, each: mine.map((p) => clamp(ratio(p.id, WALKER), 0, 1)), over: rolls(f, mine) };
 }
 
-const looksFor = (parts: readonly Part[]): number => clamp(Math.round(4000 / parts.length), 6, 24);
+/** Every place on a bridge is tried, fewer in a large building. */
+const looksFor = (parts: readonly Part[]): number => clamp(Math.round(60000 / parts.length), 12, 160);
 
 /** Tries a cart on the deck that the new cells belong to or hold up. */
-function rolls(parts: readonly Part[], mine: readonly Part[]): number | undefined {
+function rolls(f: Frame, mine: readonly Part[]): number | undefined {
+  const { parts } = f;
   const [a] = mine;
   if (mine.some((p) => p.y !== a.y)) return undefined;
   const deck = bridgeDeck(parts, Math.max(...parts.filter((p) => p.x === a.x && p.z === a.z).map((p) => p.y)));
-  return deck ? cartOver(parts, deck, looksFor(parts)) : undefined;
+  return deck ? cartOver(f, deck, looksFor(parts)) : undefined;
 }
 
-/** Where the bridge that `on` belongs to needs its next pier, in the cells of `c`. */
-export function pierSpot(c: ConView, others: Iterable<ConView>, on: Part): Cell | null {
+/**
+ * A deck with open air below: a foundation goes under it, as a pier. Gives the lowest block there, for a deck may be a few thick,
+ * and how high that hangs, m.
+ */
+export function belly(terrain: Terrain, c: ConView, on: Part): { part: Part; air: number } | null {
+  const body = c.bodies.get(on.g);
+  if (!body || body.q.w < 0.9999) return null;
+  let part = on;
+  for (let n = c.cells.get(on.x, on.y - 1, on.z); n; n = c.cells.get(n.x, n.y - 1, n.z)) part = n;
+  if (part.kind === 'foundation' || on.y - part.y > THICK) return null;
+  const w = { x: body.p.x + part.x * CELL, y: body.p.y + (part.y - 1) * CELL, z: body.p.z + part.z * CELL };
+  const air = w.y - terrain.ground(w.x, w.y, w.z);
+  return air > 0.1 ? { part, air } : null;
+}
+
+/** Where the bridge that `on` belongs to needs its next pier, in the cells of `c`. `cart`: it is meant for one, too. `fits`: whether a pier can stand under a part. */
+export function* pierSpot(c: ConView, others: Iterable<ConView>, on: Part, cart: boolean, fits: (p: Part) => boolean): Generator<void, Cell | null> {
   if (!c.anchored || c.parts.find((p) => p.kind === 'foundation')?.g !== on.g) return null;
   const parts = frameWith(c, others, []);
   const deck = bridgeDeck(parts, on.y);
-  return deck && weakSpot(parts, deck, looksFor(parts));
+  return deck && (yield* seekSpot(parts, deck, { looks: looksFor(parts), cart, fits }));
+}
+
+/**
+ * Which part of a way across wants a pier under it, or a bean with a crate goes down with it. Null when it holds.
+ * `hangs`: whether a part is over the gap; the deck is where most of those lie, the upper one of two.
+ */
+export function* sagOf(c: ConView, hangs: (p: Part) => boolean): Generator<void, Part | null> {
+  const parts = frameWith(c, [], []);
+  const level = new Map<number, number>();
+  for (const p of parts) if (p.kind !== 'foundation' && hangs(p)) level.set(p.y, (level.get(p.y) ?? 0) + 1);
+  const [top] = [...level].sort(([a, n], [b, k]) => k - n || b - a);
+  return top ? yield* seekSpot(parts, parts.filter((p) => p.y === top[0] && p.kind !== 'foundation'), { looks: looksFor(parts), cart: false, fits: hangs }) : null;
+}
+
+/** An answer that takes longer to find than one picture may: it is looked for a little at a time. */
+export class Slowly<T> {
+  /** Undefined until it is known. */
+  value: T | undefined;
+  private key = '';
+  private search: Generator<void, T> | null = null;
+  /** Goes on with it for a moment, or starts again when the question is another one. */
+  ask(key: string, start: () => Generator<void, T>): T | undefined {
+    if (key !== this.key) [this.key, this.value, this.search] = [key, undefined, start()];
+    for (const until = performance.now() + SHARE; this.search; ) {
+      const step = this.search.next();
+      if (step.done) [this.value, this.search] = [step.value, null];
+      else if (performance.now() > until) break;
+    }
+    return this.value;
+  }
 }
 
 /**

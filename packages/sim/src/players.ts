@@ -11,7 +11,7 @@ import { fling, landing, stepHeld, type Grip } from './friends';
 import { haulShare, type Haul } from './haul';
 import { arrive, bound, dropRope, hangs, pullOff } from './rope';
 import { GROUPS, type Controls } from './machine';
-import { sidestep } from './sidestep';
+import { sidestep, surefoot } from './sidestep';
 import { onTug } from './tug';
 import { groping } from './pots';
 import { onChild, onShoulders, prancing } from './lion';
@@ -194,14 +194,14 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   // The flank of a ball is something to push along, not a step up: only its top carries a bean.
   const round = hit && w.items.get(w.itemAt(hit.collider.handle) ?? 0);
   if (hit && round && cargoDef(round.kind).shape === 'ball' && Math.abs(hit.normal1.y) < 0.93) hit = feel(hit.collider.handle);
-  let ground: { vel: Vec; body: RAPIER.RigidBody | null; dist: number; n: Vec; pad: boolean; skin: 'ice' | Coat | undefined } | null = null;
+  let ground: { vel: Vec; body: RAPIER.RigidBody | null; dist: number; n: Vec; built: boolean; pad: boolean; skin: 'ice' | Coat | undefined } | null = null;
   if (hit && p.jumpLock <= 0) {
     const n = hit.normal1;
     const gb = hit.collider.parent();
     const point = v3(at.x, at.y - hit.time_of_impact - 0.18, at.z);
     const part = w.partAt(hit.collider.handle);
     const ny = Math.abs(n.y);
-    if (ny > 0.55) ground = { vel: !gb || gb.isFixed() ? v3() : w.itemAt(hit.collider.handle) ? { ...gb.linvel() } : gb.velocityAtPoint(point), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), pad: part?.kind === 'pad' && part.coat !== 'glue', skin: p.coat?.k ?? part?.coat ?? (part?.kind === 'ice' || hit.collider.handle === w.ice.handle ? 'ice' : undefined) };
+    if (ny > 0.55) ground = { vel: !gb || gb.isFixed() ? v3() : w.itemAt(hit.collider.handle) ? { ...gb.linvel() } : gb.velocityAtPoint(point), body: gb, dist: hit.time_of_impact + 0.18, n: n.y < 0 ? scale(n, -1) : v3(n.x, n.y, n.z), built: !!part, pad: part?.kind === 'pad' && part.coat !== 'glue', skin: p.coat?.k ?? part?.coat ?? (part?.kind === 'ice' || hit.collider.handle === w.ice.handle ? 'ice' : undefined) };
   }
   // Walking into a low ledge: treat its top as the ground, so the spring lifts the bean onto it.
   if (ground && !curl && Math.hypot(inp.mx, inp.mz) > 0.3) {
@@ -248,7 +248,7 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       const d = ALONG.map((a) => scale(v3(dir.x * Math.cos(a) + dir.z * Math.sin(a), 0, dir.z * Math.cos(a) - dir.x * Math.sin(a)), Math.cos(a))).find(safe);
       dir = d ?? v3();
     }
-  }
+  } else if (ground?.built && !curl && !inp.jump && !p.hauled && drive > 0.3) dir = surefoot(w, p, dir);
   const base = ground?.vel ?? v3();
   // Held up although the legs push.
   if (ground && !careful && !curl && !p.yank && drive > 0.3 && (v.x - base.x) * dir.x + (v.z - base.z) * dir.z < speed * 0.6) dir = sidestep(w, p, dir);
