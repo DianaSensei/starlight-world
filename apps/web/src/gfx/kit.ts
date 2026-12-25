@@ -86,6 +86,8 @@ export class Batch {
   private cast = false;
   private far = 1e9;
   private from = 0;
+  /** How large the fine model of the same thing is, which all its models are told apart by. */
+  private wide = 0;
   /** Scenery: all copies are remembered, and those in view are picked when the view changes. */
   private held: Held[] | null = null;
   private sorting = false;
@@ -130,13 +132,14 @@ export class Batch {
     m.doNotSyncBoundingInfo = true;
     m.setEnabled(false);
   }
-  /** Leaves out copies that `sight` does not see, or that are over `far` metres away or nearer than `from`. */
-  within(sight: Sight, cast: boolean, still = false, far = 1e9, from = 0): this {
+  /** Leaves out copies that `sight` does not see, or that are over `far` metres away or no farther than `from`, both from the rim of the fine model, which reaches `wide` metres. */
+  within(sight: Sight, cast: boolean, still = false, far = 1e9, from = 0, wide = this.reach): this {
     this.sight = sight;
     this.cast = cast;
     if (cast) sight.casters.set(this.mesh, this);
     this.far = far;
     this.from = from;
+    this.wide = wide;
     if (still) this.held = [];
     return this;
   }
@@ -223,8 +226,8 @@ export class Batch {
     if (this.held && !this.sorting) return void this.held.push({ p, q, sx, sy, sz, paint, lit });
     // What moves may fly, and has a shadow all the same.
     const high = this.held ? LOW : Math.max(LOW, p.y);
-    if (this.sight && !this.sight.sees(p, this.reach * Math.max(sx, sy, sz), this.cast, this.far, high)) return;
-    if (this.from && this.sight?.near(p, this.from)) return;
+    const size = Math.max(sx, sy, sz);
+    if (this.sight && (!this.sight.level(p, this.wide * size, this.from, this.far, this.held !== null) || !this.sight.sees(p, this.reach * size, this.cast, high))) return;
     if (this.wary && this.sight) {
       const k = this.sight.near(p, this.shy, this.slim) ? this.sight.room(p, this.shy, this.slim) : 1;
       if (k < 0.05) return;
@@ -263,7 +266,7 @@ export class Batch {
     this.fx[k + 2] = this.over.bare ?? this.bare;
     // A number of its own for every copy, from where it stands unless it is told; past 1 for what weather has worn for years.
     this.fx[k + 3] = (this.over.seed ?? Math.abs((p.x * 0.731 + p.z * 0.417) % 1)) * 0.999 + (this.old ? 1 : 0);
-    if (this.cast) this.band[this.n] = this.sight!.band(p, this.reach * Math.max(sx, sy, sz), high);
+    if (this.cast) this.band[this.n] = this.sight!.band(p, this.reach * size, high);
     this.n++;
   }
   end(): void {

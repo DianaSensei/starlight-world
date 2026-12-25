@@ -133,10 +133,11 @@ export class Plants {
   private readonly all: Batch[] = [];
 
   constructor(scene: Scene, t: Terrain, kit: Map<string, Model>, mat: Material, density: number, shadow: ShadowGenerator | null, sight: Sight, free: (x: number, z: number, m?: number) => boolean) {
-    const make = (n: string, cast = false, far?: number, from?: number): Batch => {
+    /** `of`: the fine model of the same thing. */
+    const make = (n: string, cast = false, far?: number, from?: number, of = n.replaceAll('.far', '')): Batch => {
       const b = new Batch(scene, kit.get(n)!, mat, !cast, cast && shadow ? kit.get(`${n}.far`) : undefined);
       if (cast && shadow) shadow.addShadowCaster(b.mesh);
-      b.within(sight, cast && !!shadow, true, far, from).begin();
+      b.within(sight, cast && !!shadow, true, far, from, kit.get(of)!.reach).begin();
       this.all.push(b);
       return b;
     };
@@ -149,10 +150,10 @@ export class Plants {
     };
     /** What a plant is from `near` metres on, and its lightest model, which casts the shadows of both. */
     const light = (n: string, near: number): Pick<Batch, 'add' | 'end'> => {
-      const all = [make(n, true, FAINT, near), make(`${n}.far`, true, undefined, FAINT)];
+      const all = [make(n, true, FAINT, near, n.slice(0, -1)), make(`${n}.far`, true, undefined, FAINT, n.slice(0, -1))];
       return { add: (...at) => all.forEach((b) => b.add(...at)), end: () => all.forEach((b) => b.end()) };
     };
-    const tall = { bush: make('p_bush', true, TWIN.p_bush), bush2: light('p_bush2', TWIN.p_bush), hibis: make('p_hibis', true, TWIN.p_hibis), hibis2: light('p_hibis2', TWIN.p_hibis), taro: make('p_taro', true, TWIN.p_taro), taro2: light('p_taro2', TWIN.p_taro), ti: make('p_ti', true, TWIN.p_ti), ti2: light('p_ti2', TWIN.p_ti), pine: make('p_pine', true, TWIN.p_pine), pine2: light('p_pine2', TWIN.p_pine), palm: make('p_palm', true, TWIN.p_palm), palm2: light('p_palm2', TWIN.p_palm), rock: steps('p_rock', 22), rockdark: steps('p_rockdark', 22), rocksnow: steps('p_rocksnow', 22), lily: steps('p_lily', 16, false), moss: steps('p_cliff', 24), bare: steps('p_cliff2', 24), dark: steps('p_cliffdark', 24), snow: steps('p_cliffsnow', 24), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14) };
+    const tall = { bush: make('p_bush', true, TWIN.p_bush), bush2: light('p_bush2', TWIN.p_bush), hibis: make('p_hibis', true, TWIN.p_hibis), hibis2: light('p_hibis2', TWIN.p_hibis), taro: make('p_taro', true, TWIN.p_taro), taro2: light('p_taro2', TWIN.p_taro), ti: make('p_ti', true, TWIN.p_ti), ti2: light('p_ti2', TWIN.p_ti), pine: make('p_pine', true, TWIN.p_pine), pine2: light('p_pine2', TWIN.p_pine), palm: make('p_palm', true, TWIN.p_palm), palm2: light('p_palm2', TWIN.p_palm), rock: steps('p_rock', 22), rockdark: steps('p_rockdark', 22), rocksnow: steps('p_rocksnow', 22), lily: steps('p_lily', 16, false), moss: steps('p_cliff', 24), bare: steps('p_cliff2', 24), dark: steps('p_cliffdark', 24), snow: steps('p_cliffsnow', 24), reef: make('r_rock', false, 14), reef2: make('r_rock2', false, 60, 14, 'r_rock') };
     for (const b of [tall.bush, tall.hibis, tall.taro, tall.ti]) b.shy = 2.6;
     // What can be dug or picked stands clear of bushes and boulders.
     const nodes = resourceNodes(t);
@@ -168,7 +169,7 @@ export class Plants {
       tall[`${a.kind}2`].add(p, q, k, k, k, a.paint);
     };
     for (const c of CRAGS) for (const k of c.kind === 'reef' ? (['reef', 'reef2'] as const) : [c.kind]) tall[k].add(v3(c.x, c.y - 0.1 * c.s, c.z), qMul(qYaw(c.yaw), qAxis(v3(1, 0, 0), c.tilt)), c.s);
-    const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, NEAR), flower2: make('p_flower2', false, 75, NEAR), spike: make('p_spike', false, NEAR), spike2: make('p_spike2', false, 75, NEAR), shroom: make('p_mushroom', false, 13), shroom2: make('p_mushroom.far', false, 80, 13) };
+    const low = { grass: make('p_grass', false, 90), flower: make('p_flower', false, NEAR), flower2: make('p_flower2', false, 75, NEAR, 'p_flower'), spike: make('p_spike', false, NEAR), spike2: make('p_spike2', false, 75, NEAR, 'p_spike'), shroom: make('p_mushroom', false, 13), shroom2: make('p_mushroom.far', false, 80, 13) };
     this.lowBatches = Object.values(low);
     const flower = [low.flower, low.flower2];
     const spike = [low.spike, low.spike2];
@@ -251,7 +252,7 @@ export class Plants {
       if (r() < 0.7) sprig(low.grass, at, a * 3, 0.8 + r() * 0.6);
       else sprig(flower, at, a * 3, 1, STRAYS[Math.floor(r() * STRAYS.length)]);
     }
-    const steep = { fern: make('p_fern', false, 55), vine: make('p_vine', false, VINE), vine2: make('p_vine2', false, 70, VINE), scree: make('p_scree', false, 60), screedark: make('p_screedark', false, 60), rocksnow: tall.rocksnow };
+    const steep = { fern: make('p_fern', false, 55), vine: make('p_vine', false, VINE), vine2: make('p_vine2', false, 70, VINE, 'p_vine'), scree: make('p_scree', false, 60), screedark: make('p_screedark', false, 60), rocksnow: tall.rocksnow };
     const lay = (kind: Exclude<keyof typeof steep, 'vine2'>, at: Vec, q: Quat, size: number): void => {
       steep[kind].add(at, q, size);
       if (kind === 'vine') steep.vine2.add(at, q, size);

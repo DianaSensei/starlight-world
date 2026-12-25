@@ -21,6 +21,8 @@ export abstract class SurfacePlugin extends MaterialPluginBase {
     super(m, name, 200, { [name.toUpperCase()]: false, ...more });
   }
   prepareDefines(d: Record<string, unknown>): void {
+    // Told by the engine for a way of drawing not used here. A model with many corners would wait for a shader of its own, unseen, when it first comes near.
+    d.VERTEX_PULLING_INDEX_BUFFER_32BITS = false;
     d[this.name.toUpperCase()] = true;
   }
   getSamplers(s: string[]): void {

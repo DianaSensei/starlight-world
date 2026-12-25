@@ -140,7 +140,7 @@ export class Litter {
       const make = (model: Model, from: number, far: number): Batch => {
         const b = new Batch(scene, model, mat, true, cast ? light : undefined);
         if (cast) shadow.addShadowCaster(b.mesh);
-        b.within(sight, cast, true, far, from);
+        b.within(sight, cast, true, far, from, wide);
         return b;
       };
       this.sets.set(name, light ? [make(m, 0, near), make(light, near, last)] : [make(m, 0, last)]);

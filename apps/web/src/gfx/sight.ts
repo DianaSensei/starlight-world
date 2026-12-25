@@ -18,7 +18,7 @@ const HIGHEST = 5;
 export const LOW = 3;
 
 /** Asked for thousands of things in every picture, where `Math.hypot` takes several times as long. */
-const far = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
+const span = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 
 /** What the camera can see. Models outside are not sent to the graphics card, unless their shadow falls into the view. */
 export class Sight {
@@ -88,7 +88,7 @@ export class Sight {
     const y = p.y - at.y;
     const z = p.z - at.z;
     const t = Math.min(Math.max(0, -(x * sun.x + y * sun.y + z * sun.z)), this.trail(r, high));
-    const d = far(x + sun.x * t, y + sun.y * t, z + sun.z * t) - r - STEP;
+    const d = span(x + sun.x * t, y + sun.y * t, z + sun.z * t) - r - STEP;
     if (r < d * SPECK) return bands.length;
     let i = 0;
     while (i < bands.length && d > bands[i] * this.corner) i++;
@@ -105,14 +105,22 @@ export class Sight {
     return (p.x - this.at.x) ** 2 + (tall ? Math.max(0, Math.abs(p.y - this.at.y) - HIGHEST) : p.y - this.at.y) ** 2 + (p.z - this.at.z) ** 2 < d * d;
   }
 
-  /** A ball around the thing, `limit` the distance where it may be left out. */
-  sees(p: Vec, r: number, cast: boolean, limit: number, high = LOW): boolean {
+  /** Whether a thing `wide` metres large is shown by the model for eyes `from` to `far` metres away: one of its models at any time, never two and never none.
+   * Still things keep to where the eye was when they were last sorted, for not all of them are sorted in the same picture. */
+  level(p: Vec, wide: number, from: number, far: number, still: boolean): boolean {
+    const eye = still ? this.lastAt : this.at;
+    const d = span(p.x - eye.x, p.y - eye.y, p.z - eye.z) - wide;
+    return d <= far && (!from || d > from);
+  }
+
+  /** A ball around the thing. */
+  sees(p: Vec, r: number, cast: boolean, high = LOW): boolean {
     const x = p.x - this.at.x;
     const y = p.y - this.at.y;
     const z = p.z - this.at.z;
-    const d = far(x, y, z);
+    const d = span(x, y, z);
     if (d < r + 4) return true;
-    if (d - r > limit || r < d * DOT) return false;
+    if (r < d * DOT) return false;
     const wide = r + STEP;
     if (this.ball(x, y, z, wide)) return true;
     if (!cast || d - r > SHADE) return false;

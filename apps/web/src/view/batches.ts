@@ -24,6 +24,11 @@ const ENOUGH = 90;
 /** Eyes, brows and mouths are specks from farther away than this. */
 const FACE = 48;
 
+/** The fine model of the thing that a model stands for from afar. */
+function fineOf(name: string): string {
+  const own = name.replaceAll(FAR, '');
+  return own === 'bamboo.tie' ? 'bamboo.knot' : /^p_(blossom|green|bare)2$/.test(own) || TWINS.has(own.slice(0, -1)) ? own.slice(0, -1) : own;
+}
 /** Between which distances a model of the kit is drawn. */
 export function spanOf(kit: ReadonlyMap<string, Model>, name: string, m: Model): readonly [number, number] {
   if (SPAN[name]) return SPAN[name];
@@ -72,7 +77,7 @@ export class Batches {
       b = new Batch(this.scene, m, this.mat, this.shadow !== null, cast ? this.kit.get(name + FAR) : undefined);
       if (cast) this.shadow!.addShadowCaster(b.mesh);
       const [from, far] = spanOf(this.kit, name, m);
-      b.within(this.sight, cast, this.still, far, from);
+      b.within(this.sight, cast, this.still, far, from, this.kit.get(fineOf(name))?.reach);
       b.over = this.over;
       this.map.set(name, b);
     }
