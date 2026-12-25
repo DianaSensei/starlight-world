@@ -74,3 +74,14 @@ test('one speed for everything, as it was set once, is the speed of each now', (
   // What cannot be is not.
   expect(load({ mouse: 'x', pad: 99, turn: 0, zoom: null, soft: -1 })).toMatchObject({ mouse: 1, pad: 5, turn: 0.2, zoom: 1, soft: 0 });
 });
+
+test('the pace of pictures is that of the looks until somebody chooses, and each pace has its own size', () => {
+  vi.stubGlobal('screen', { width: 1512, height: 982 });
+  expect(store.loadSettings().fast).toBeUndefined();
+  store.saveSettings({ ...store.loadSettings(), fast: false });
+  expect(store.loadSettings().fast).toBe(false);
+  store.saveSize('mid', 1.7);
+  expect(store.loadSize('mid', true)).toBeUndefined();
+  store.saveSize('mid', 1.12, true);
+  expect([store.loadSize('mid'), store.loadSize('mid', true)]).toEqual([1.7, 1.12]);
+});

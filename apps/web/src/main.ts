@@ -47,9 +47,9 @@ async function boot(): Promise<void> {
   const [, file] = await Promise.all([RAPIER.init(), fetchKit(), document.fonts.load('600 16px "Baloo 2"', 'Phố Đậu ộ').catch(() => null)]);
   const canvas = document.getElementById('c') as HTMLCanvasElement;
   const tier = loadSettings().tier;
-  const stage = new Stage(canvas, tier, loadSize(tier));
+  const stage = new Stage(canvas, tier, loadSize(tier), loadSize(tier, true));
   stage.pace.beat = await beat;
-  stage.onSize = (r) => saveSize(tier, r);
+  stage.onSize = (r, swift) => saveSize(tier, r, swift);
   const kit = await readKit(file);
   await light(0.8);
   const terrain = new Terrain();

@@ -35,7 +35,7 @@ Số giữa tăng theo milestone, số cuối tăng theo bản vá. Bản 1.0.0 
 | 10 | Điều chỉnh | Kéo một lần được sàn 4 × 6 m, đủ một cây cầu cho xe thồ | Kéo chéo từ mép kênh này sang mép kia ra đủ sàn trong một lần | Xem chéo |
 | 11 | Điều chỉnh | Máy chủ trong nhà giữ máy thức khi còn người chơi, tắt thì ghi lý do rồi tự chạy lại | Có người trong phố thì máy không ngủ, phố trống thì ngủ lại như thường | Xem chéo |
 | 12 | Điều chỉnh | Góp ý khi chơi: điều khiển và camera không làm say, khung nhìn không tự nhấp nhô, tự xoay nhanh hay rung | Nhảy tại chỗ khung nhìn nhích dưới 5 cm; tốc độ hiện trên hình khi đi đều lệch dưới 1 %; khung nhìn tự xoay không quá 1,5 rad/s | Xong (#522) |
-| 13 | Điều chỉnh | Góp ý khi chơi: hình mượt hơn ở mức Cao | Giữa chợ, máy M1 Pro, cỡ hình 1,4: một khung hình tốn card dưới 12,5 ms theo `meter.mjs` (trước đó 14,8 ms), hình trông như cũ; màn 120 Hz có lựa chọn vẽ tới 120 hình mỗi giây | Đang làm: card xong, lựa chọn 120 hình chưa |
+| 13 | Điều chỉnh | Góp ý khi chơi: hình mượt hơn ở mức Cao | Giữa chợ, máy M1 Pro, cỡ hình 1,4: một khung hình tốn card dưới 12,5 ms theo `meter.mjs` (trước đó 14,8 ms), hình trông như cũ; màn 120 Hz có lựa chọn vẽ tới 120 hình mỗi giây: mức Vừa giữ trên 110 khi chạy giữa chợ, máy không kịp thì trong 15 giây tự về 60 đều | Xem chéo |
 
 **Tiêu chí đạt**
 

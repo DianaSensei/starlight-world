@@ -13,21 +13,23 @@ interface Run {
  * A screen of so many refreshes a second, and a card that needs `cost` ms for a picture of a size, one after the other.
  * The browser asks for no new picture as long as `queue` of them wait.
  */
-function play(pace: Pace, hz: number, cost: (ratio: number, t: number) => number, seconds: number, queue = 3): Run {
+function play(pace: Pace, hz: number, cost: (ratio: number, t: number) => number, seconds: number, queue = 3, took = 4): Run {
   const beat = (pace.beat = 1000 / hz);
   const out: Run = { gaps: [], lag: [], sizes: [[pace.ratio, 0]] };
   let free = 0;
   let last = 0;
+  let busy = 0;
   let on: number[] = [];
   for (let n = 1; n * beat < seconds * 1000; n++) {
     const t = n * beat;
     on = on.filter((end) => end > t);
-    if (on.length >= queue || !pace.due(t)) continue;
+    if (on.length >= queue || busy > t || !pace.due(t)) continue;
     if (last) out.gaps.push(t - last);
     last = t;
-    // The page needs 4 ms to say what is to be drawn.
-    pace.took = 4;
-    free = Math.max(free, t + 4) + cost(pace.ratio, t);
+    // So long the page needs to say what is to be drawn. What it cannot do in time comes at a later refresh.
+    pace.took = took;
+    busy = t + took;
+    free = Math.max(free, busy) + cost(pace.ratio, t);
     on.push(free);
     out.lag.push(free - t);
     if (pace.ratio !== out.sizes.at(-1)![0]) out.sizes.push([pace.ratio, t]);
@@ -39,6 +41,8 @@ const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / l.length;
 /** So long a Mac with a fine screen needed for the best looks: 21 ms at two pixels for one, 8 at one for one. */
 const mac = (r: number): number => 3.5 + 4.4 * r * r;
 const SIXTY = 1000 / 60;
+const FAST = 1000 / 120;
+const quick = (p: Pace): Pace => Object.assign(p, { all: true });
 
 describe('the pace of pictures', () => {
   it('finds a size that comes in even steps on a fine screen within seconds, and stays there', () => {
@@ -89,9 +93,50 @@ describe('the pace of pictures', () => {
     const back = play(new Pace(1), 60, (_, t) => (t < 30000 ? 27 : 6), 600);
     expect(share(back.gaps.slice(-300), (g) => Math.abs(g - SIXTY) < 1)).toBe(1);
   });
-  it('draws at every refresh for light looks', () => {
-    const run = play(new Pace(1.5, 1.5, true), 120, () => 4, 20);
-    expect(share(run.gaps, (g) => Math.abs(g - 1000 / 120) < 0.5)).toBe(1);
+  it('draws at every refresh where that is wanted, with a size of its own', () => {
+    const p = quick(new Pace(1.5));
+    expect(share(play(p, 120, () => 4, 20).gaps, (g) => Math.abs(g - FAST) < 0.5)).toBe(1);
+    // As heavy as the middle looks: fewer pixels, though in time.
+    const run = play(quick(new Pace(2, 1.5, 1.1)), 120, (r) => 3 + 3.4 * r * r, 120);
+    expect(share(run.gaps.slice(1500), (g) => Math.abs(g - FAST) < 0.5)).toBeGreaterThan(0.98);
+    expect(run.sizes.at(-1)![0]).toBeGreaterThan(1.05);
+    expect(run.sizes.at(-1)![0]).toBeLessThan(1.4);
+  });
+  it('goes back to an even 60 with its sharp picture within seconds when there is no time for more, and seldom tries again', () => {
+    // Too much for the card even with the fewest pixels, and too much for the page itself.
+    for (const [cost, took] of [[(r: number) => 5.5 + 4.5 * r * r, 4], [() => 3, 9]] as const) {
+      const p = quick(new Pace(2, 1.45, 1.1));
+      const run = play(p, 120, cost, 3600, 3, took);
+      let at = 0;
+      const swift = run.gaps.map((g) => [(at += g), g]).filter(([, g]) => g < FAST + 1).map(([t]) => t);
+      // It tries at the start and after 15 and 30 minutes more, and each time it knows within 15 seconds.
+      expect(swift.filter((t) => t > 15000 && t < 900000).length).toBeLessThan(30);
+      expect(swift.length * FAST).toBeLessThan(45000);
+      expect(share(run.gaps, (g) => Math.abs(g - SIXTY) < 1)).toBeGreaterThan(0.97);
+      expect(p.quick).toBe(false);
+      expect(p.ratio).toBeGreaterThan(1.3);
+    }
+  });
+  it('takes less care of edges before it gives up', () => {
+    const p = quick(new Pace(2, 1.5, 1.1));
+    const run = play(p, 120, (r) => (p.lean ? 3.4 : 5.4) + 4.4 * r * r, 60);
+    expect([p.quick, p.lean, p.ratio]).toEqual([true, true, 1]);
+    expect(share(run.gaps.slice(-3000), (g) => Math.abs(g - FAST) < 0.5)).toBeGreaterThan(0.98);
+    p.all = false;
+    expect(p.lean).toBe(false);
+  });
+  it('takes the choice back at once, and finds the size it had before', () => {
+    const p = quick(new Pace(2, 1.5, 1.1));
+    play(p, 120, () => 3, 2);
+    expect([p.quick, p.every, p.ratio]).toEqual([true, 1, 1.1]);
+    p.all = false;
+    expect([p.quick, p.every, p.ratio]).toEqual([false, 2, 1.5]);
+  });
+  it('has nothing to choose on a usual screen, and notices a faster one', () => {
+    const p = quick(new Pace(2, 1.5, 1.1));
+    expect([p.choice, p.quick, p.every, p.ratio]).toEqual([false, false, 1, 1.5]);
+    p.beat = 1000 / 144;
+    expect([p.choice, p.quick, p.every, p.ratio]).toEqual([true, true, 1, 1.1]);
   });
   it('notices when the window goes to another screen', () => {
     const p = new Pace(1);

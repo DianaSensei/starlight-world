@@ -79,8 +79,9 @@ export class Finish {
   exposure = 1.15;
   /** 1 leaves colours as they are. */
   colour = 1.2;
+  private readonly painted: PostProcess;
 
-  /** `samples`: of every pixel, when no soft shade has painted the picture; with 1 of them edges are smoothed at the end. */
+  /** `samples`: of every pixel, for smooth edges; with 1 of them they are smoothed at the end instead. */
   constructor(camera: Camera, samples: number, crease?: Crease) {
     const engine = camera.getEngine();
     const { textureHalfFloatRender, textureFloatRender } = engine.getCaps();
@@ -90,8 +91,8 @@ export class Finish {
     const make = (name: string, code: string, size: number, uniforms: string[], samplers: string[]): PostProcess =>
       new PostProcess(`finish ${name}`, code, uniforms, samplers, size, camera, SOFT, engine, false, defines, type);
     const glow = make('glow', 'pdGlow', crease ? 0.5 : 1, ['bright'], ['sceneSampler']);
-    const painted = crease?.painted ?? glow;
-    if (!crease) glow.samples = samples;
+    const painted = (this.painted = crease?.painted ?? glow);
+    this.samples = samples;
     const [across, along] = ['across', 'along'].map((n) => make(n, 'pdGlowOut', SMALL, ['way'], []));
     const last = make('all', 'pdFinish', SMALL, ['tone', 'lens'], ['sceneSampler', 'shadeSampler', 'depthSampler']);
     for (const p of [glow, last]) p.onApplyObservable.add((e) => e.setTextureFromPostProcess('sceneSampler', painted));
@@ -108,5 +109,8 @@ export class Finish {
     if (samples === 1 && !crease) new FxaaPostProcess('finish edges', 1, camera, SOFT);
     // The materials leave all of this to the passes here.
     camera.getScene().imageProcessingConfiguration.applyByPostProcess = true;
+  }
+  set samples(n: number) {
+    if (this.painted.samples !== n) this.painted.samples = n;
   }
 }
