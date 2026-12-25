@@ -1,7 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { CANAL, CELL, DEPOTS, dot, forecast, isMachine, isWheel, partDef, qConj, rotate, sub, v3, type Forecast, type Part, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
-import { crossing, dragOf, HIGH, signAt, span, Widening, type Aid, type Asked, type Way } from './bridge';
+import { crossing, dragOf, HIGH, signAt, span, take, Widening, type Aid, type Asked, type Way } from './bridge';
 import type { Tool } from './hands';
 import { belly, pierSpot, Slowly } from './pull';
 
@@ -57,7 +57,9 @@ export class Carting {
     const cart = this.cart(m, goods, me);
     const carry = m.players.get(m.you)?.carry ?? 0;
     // On the way with goods nobody stops to build.
-    if (cart?.load.size && hold.ride === cart.con) return this.drive(m, cart, goods);
+    if (cart?.load.size && hold.ride === cart.con && !this.sunk(cart)) return this.drive(m, cart, goods);
+    // First out of the water, then the bridge.
+    if (cart && hold.ride === cart.con && this.sunk(cart)) return this.build(m, cart, asked, hold);
     return this.floor(m, cart, time, asked, hold) ?? this.build(m, cart, asked, hold) ?? this.stow(m, cart!, goods, carry, me, hold);
   }
 
@@ -76,14 +78,14 @@ export class Carting {
       const cut = wood < Math.min(6, way.missing) ? ' Hết gỗ thì chặt cây, hoặc cầm khối gỗ rồi mua thêm.' : '';
       if (!lead) return { sign: signAt('Đặt móng ở đây', CANAL.x0 - 0.3, 3.5, way.z), line: ['Xe không leo được bậc. Đặt móng ở mép kênh cho ngang mặt bờ, rồi kéo sàn từ móng ra.'] };
       if (hold.pulls) return { lead, sign: signAt('Kéo tới đây', lead.to.x, lead.to.y + HIGH, lead.to.z), line: [`Kéo chéo tới nhãn vàng ở góc bên kia rồi thả.${cut}`] };
-      return { lead, sign: signAt('Nới cầu từ đây', lead.from.x, lead.from.y + HIGH, lead.from.z), line: [`Xe thồ rộng 3,5 m, cầu mới rộng ${metres(way.rows)}. Bấm `, [asked.key('wood')], ` cầm khối gỗ, ngắm nhãn vàng, ${dragOf(asked.touch)} chéo sang góc bên kia.${cut}`] };
+      return { lead, sign: signAt('Nới cầu từ đây', lead.from.x, lead.from.y + HIGH, lead.from.z), line: [`Xe thồ rộng 3,5 m, cầu mới rộng ${metres(way.rows)}. `, ...take(asked, 'wood'), `Ngắm nhãn vàng, ${dragOf(asked.touch)} chéo sang góc bên kia.${cut}`] };
     }
     if (on) {
       const spot = this.pier.ask(`${on.con.id}:${on.con.rev}:${m.cons.size}`, () => this.weakest(m, on.con, on.part));
       if (spot !== undefined) this.weak = spot;
     }
     if (!this.weak) return null;
-    return { sign: signAt('Chống móng ở đây', this.weak.x, this.weak.y + HIGH, this.weak.z), line: ['Xe đầy hàng nặng hơn 300 kg, cầu này chưa chịu nổi. Bấm ', [asked.key('foundation')], ' cầm móng đá, ngắm vào mặt sàn chỗ có nhãn vàng để chống từ dưới lên.'] };
+    return { sign: signAt('Chống móng ở đây', this.weak.x, this.weak.y + HIGH, this.weak.z), line: ['Xe đầy hàng nặng hơn 300 kg, cầu này chưa chịu nổi. ', ...take(asked, 'foundation'), 'Ngắm vào mặt sàn chỗ có nhãn vàng để chống từ dưới lên.'] };
   }
   private *weakest(m: Mirror, con: ConView, on: Part): Generator<void, Vec | null> {
     const at = yield* pierSpot(this.terrain, con, m.cons.values(), on, true, (p) => (belly(this.terrain, con, p)?.air ?? 99) < PILE);
@@ -91,12 +93,16 @@ export class Carting {
   }
 
   private build(m: Mirror, cart: Cart | null, { touch }: Asked, hold: Hold): Aid | null {
-    if (cart && cart.p.y < 1.4 && this.terrain.ground(cart.p.x, 4, cart.p.z) < 1) return { sign: signAt('Xe ở dưới này', cart.p.x, cart.p.y + 1.6, cart.p.z), line: ['Xe rơi xuống nước rồi. Nhìn vào xe, bấm ', ['B'], ', chọn Tháo cả máy để lấy lại hết linh kiện, rồi ráp lại trên bờ.'] };
+    if (cart && this.sunk(cart)) return { sign: signAt('Xe ở dưới này', cart.p.x, cart.p.y + 1.6, cart.p.z), line: ['Xe rơi xuống nước rồi. ', ...(hold.ride === cart.con ? ['Bấm ', ['E'], ' xuống xe, nhìn vào xe rồi bấm '] : ['Nhìn vào xe, bấm ']), ['B'], ', chọn Tháo cả máy để lấy lại hết linh kiện, rồi ráp lại trên bờ.'] as Aid['line'] };
     if (cart?.seat && cart.able.driven && cart.able.served > 0) return null;
     if (cart) return { line: ['Thẻ Khám máy cho biết xe còn thiếu gì. Thiếu linh kiện thì bấm ', ['M'], ' mua.'] };
     const sign = signAt('Ráp xe ở đây', YARD.x, YARD.y + HIGH, YARD.z);
     if (hold.tool.t === 'stamp') return { sign, line: ['Nhìn xuống chỗ có nhãn vàng rồi ', touch ? 'chạm Dựng.' : 'bấm chuột trái.', ' Thiếu gì thì bấm ', ['M'], ' mua đủ.'] };
     return { sign, line: ['Bấm ', ['B'], ', chọn Xe thồ rồi dựng ở chỗ có nhãn vàng. Muốn tự ráp thì cần sàn gỗ, bánh mô-tơ, ghế lái và pin.'] };
+  }
+
+  private sunk({ p }: Cart): boolean {
+    return p.y < 1.4 && this.terrain.ground(p.x, 4, p.z) < 1;
   }
 
   private stow(m: Mirror, cart: Cart, goods: readonly number[], carry: number, me: Vec, hold: Hold): Aid {

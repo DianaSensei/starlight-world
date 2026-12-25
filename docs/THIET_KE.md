@@ -263,7 +263,7 @@ Bản vẽ **Thuyền buồm** mở ở cấp 2, cùng đơn Hàng ra Làng Chà
 Sức chịu được tính trước khi đặt, bằng đúng luật làm gãy cầu (`packages/sim/src/structure.ts`):
 
 - "Chịu thêm N kg mỗi chỗ": tính ở chỗ yếu nhất, thử khắp mặt cầu chứ không chỉ vài điểm (công trình lớn thì thử thưa hơn). Dưới 27 kg (đậu ôm một thùng) thì cảnh báo.
-- "Xe thồ đầy hàng qua được": lăn thử bốn bánh, mỗi bánh 83 kg, dọc theo mặt cầu ở ba làn. Tải quá 1,00 lần sức chịu thì cầu rụng. Đã so với 17 cây cầu có xe thật chạy qua, dự báo đúng cả 17; năm cây là test (`bridge.test.ts`).
+- "Xe thồ đầy hàng qua được": lăn thử bốn bánh, mỗi bánh 83 kg, dọc theo mặt cầu ở ba làn. Tải quá 1,00 lần sức chịu thì cầu rụng, nhưng từ 0,85 trở lên game đã báo "sát sức chịu, xóc là rụng" và chỉ chỗ chống thêm (`FIRM`): cầu ở mức 0,95 mà lái thật với tốc độ 3,6 tới 9 m/s thì 5 trong 42 chuyến làm rụng ván, chống thêm một trụ thì 42 chuyến đều nguyên. Đã so với 17 cây cầu có xe thật chạy qua, dự báo đúng cả 17; năm cây là test (`bridge.test.ts`).
 - Khớp chỉ gãy khi chính nó quá tải ở hai lần xem liền nhau, cách nhau 0,2 giây, hoặc quá gấp ba. Vì vậy cú nhún hay cú nhảy lẻ tẻ không làm sập nhà, và xe phóng thật nhanh có khi lọt qua cây cầu mà đi chậm thì sập. Dự báo tính cho xe đi chậm.
 - Các mối nối kề nhau chia tải cho nhau: tấm sàn rộng ba khối chịu hơn hẳn ba thanh rời, và một khối yếu kẹp giữa hai khối khoẻ không còn bị xé riêng.
 - Cầu còn yếu thì có ô xanh và mũi tên chỉ chỗ cần chống. Đó là chỗ mà một trụ giúp được nhiều nhất: game đặt thử trụ ở từng nơi rồi cho đậu ôm thùng, hoặc xe thồ, đi hết mặt cầu (`weakSpot`). Ngắm gần ô xanh là móng tự hút vào đó. Kéo gỗ kiểu nào từ móng bờ này sang móng bờ kia cũng chỉ cần một trụ là ôm thùng qua được (`bridge.test.ts` thử hơn năm mươi kiểu); cầu rộng 4 m cho xe thồ cũng một trụ.
@@ -351,8 +351,13 @@ Bản đầu chỉ nhận vật nằm đúng trên tia giữa màn hình. Tia đ
 ### Mười phút đầu
 
 - Lời dặn ở góc trái đổi theo việc đã làm được: nhìn và đi, tìm bác Mộc, ôm thùng, giao, rồi xây cầu. Mỗi lúc chỉ có một việc. Chưa xong chuyến xe đầu tiên thì lời dặn luôn chỉ tới người đang có việc, còn đề hôm nay và dây thừng để sau.
-- Đơn xây cầu có nhãn vàng ngay tại chỗ: đặt móng ở đây, móng bờ bên kia, kéo gỗ từ đây, kéo tiếp từ đây. Lời dặn nhìn vào thứ đang đứng ở kênh (`crossing` trong `play/coach.ts`), không đếm số khối đã đặt, nên gỡ ra xây lại vẫn đúng. Đứng xa quá tầm tay thì lời dặn bảo lại sát mép kênh trước, nếu không móng thứ hai sẽ rơi cạnh móng thứ nhất. Chưa có cầu thì chưa hiện nhãn đi lấy hàng.
+- Đơn xây cầu có nhãn vàng ngay tại chỗ: đặt móng ở đây, móng bờ bên kia, kéo gỗ từ đây, kéo tiếp từ đây. Lời dặn nhìn vào thứ đang đứng ở kênh (`crossing` trong `play/bridge.ts`), không đếm số khối đã đặt, nên gỡ ra xây lại vẫn đúng. Đứng xa quá tầm tay thì lời dặn bảo lại sát mép kênh trước, nếu không móng thứ hai sẽ rơi cạnh móng thứ nhất. Chưa có cầu thì chưa hiện nhãn đi lấy hàng.
 - Sàn sang tới bờ rồi mà ôm thùng ra giữa còn gãy thì nhãn "Chống móng ở đây" nằm đúng chỗ cần trụ, và vẫn chưa bảo đi lấy hàng. Cầu gãy thì lời dặn nói gỗ còn nguyên: Z lấy lại cả dãy, kéo lại rồi chống thêm. Đã mang lọt một thùng qua thì thôi dặn.
+- Đơn xe thồ cũng có nhãn cho từng bước (`play/carting.ts`): nới cầu, chống trụ, ráp xe, ôm thùng, đặt lên xe, lên lái, vào cầu, đi thẳng. Bước kế tiếp suy ra từ những gì đang có trong phố, nên làm ngược thứ tự, bạn làm giúp hay tự ráp xe kiểu khác thì nhãn vẫn đúng.
+  - Nới cầu: game tìm dải kênh đủ rộng cho xe mà cần thêm ít gỗ nhất, đếm cả bánh thò ra hai bên và chừa 0,3 m. Chỉ gỗ nằm ngang mặt bờ mới tính, vì xe không leo được bậc. Kéo từ nhãn này sang nhãn kia là đủ sàn; ngắm lệch trong tầm 0,9 m vẫn hút đúng ô, và gỗ có sẵn thì kéo đè lên được, chỉ ô trống nhận gỗ mới.
+  - Đếm thùng: thùng nằm trên sàn xe mới tính là đã xếp. Nhãn ghi 3/8, và chỉ thùng gần chân người chơi nhất trong những thùng ở quanh xe. Thùng lỡ rơi xuống nước thì lời dặn chỉ chỗ xin lại hàng.
+  - Lái: nhãn đi trước đầu xe 5 m và nằm giữa làn cầu, để người lái ngắm vào đó mà thẳng xe trước khi lên cầu.
+  - Vội bấm E hai lần khi đặt thùng lên xe thì lần thứ hai không làm rơi thùng.
 - Đang bơi thì trên màn hình chỉ còn nhãn "Lên bờ", nhãn của các đơn tạm ẩn.
 - Hàng đang chờ ở gần chân cũng có nhãn, ghi tên món. Hàng đã nằm trên xe thì thôi.
 - Nhìn qua mắt của đậu thì món đang ôm nằm thấp xuống, không che đường và chỗ đặt.

@@ -70,16 +70,20 @@ export function crossing(m: Mirror): Crossing {
   return now;
 }
 
-/** What the words depend on: where the player stands, which key takes a part, and what a pull is called. */
+/** What the words depend on: where the player stands, which key takes a part, which one is in the hand, and what a pull is called. */
 export interface Asked {
   me?: Vec;
   key: (k: PartKind) => string;
+  held?: PartKind;
   touch: boolean;
 }
+/** How to get it into the hand. Not a word when it is there already: the same key puts it away again. */
+export const take = ({ key, held }: Asked, k: 'wood' | 'foundation'): Line => (held === k ? [] : ['Bấm ', [key(k)], k === 'wood' ? ' cầm khối gỗ. ' : ' cầm móng đá. ']);
 export const dragOf = (touch: boolean): string => (touch ? 'giữ nút Đặt rồi kéo' : 'giữ chuột trái rồi kéo');
 
 /** The way to a first bridge: a foot on either bank, and a floor from one to the other. */
-export function span({ near, far, tip }: Crossing, { me, key, touch }: Asked): Aid {
+export function span({ near, far, tip }: Crossing, asked: Asked): Aid {
+  const { me, touch } = asked;
   /** Too far off, a click would put the stone wherever the arm ends. */
   const reaches = (x: number, z: number): boolean => !me || Math.hypot(x - me.x, z - me.z) < BUILD_REACH - 0.4;
   const drag = dragOf(touch);
@@ -87,14 +91,14 @@ export function span({ near, far, tip }: Crossing, { me, key, touch }: Asked): A
   if (!near) {
     const sign = signAt('Đặt móng ở đây', CANAL.x0 - 0.3, 3.5, PATH);
     if (!reaches(CANAL.x0, PATH)) return { sign, line: ['Kênh mất cầu rồi. Đi tới mép nước, chỗ có nhãn vàng.'] };
-    return { sign, line: ['Bấm ', [key('foundation')], ' cầm móng đá, nhìn xuống mép kênh chỗ có nhãn vàng rồi ', ...(touch ? ['chạm Đặt.'] : ['bấm chuột trái.'])] };
+    return { sign, line: [...take(asked, 'foundation'), 'Nhìn xuống mép kênh chỗ có nhãn vàng rồi ', ...(touch ? ['chạm Đặt.'] : ['bấm chuột trái.'])] };
   }
   if (!far) {
     if (!reaches(CANAL.x1 + 0.3, near.z)) return { sign: signAt('Đứng sát mép kênh', CANAL.x0 - 0.8, 3.9, near.z), line: ['Lại sát mép kênh đã, từ đây với chưa tới bờ bên kia.'] };
     return { sign: signAt('Móng bờ bên kia', CANAL.x1 + 0.3, 3.5, near.z), line: ['Đặt thêm một móng ở mép bên kia, chỗ có nhãn vàng. Hai đầu có móng thì cầu mới vững.'] };
   }
   const foot = me && me.x > (CANAL.x0 + CANAL.x1) / 2 ? far : near;
-  return { sign: signAt('Kéo gỗ từ đây', foot.x, foot.y + HIGH, foot.z), line: ['Bấm ', [key('wood')], ` cầm khối gỗ, ngắm cạnh móng, ${drag} sang bờ bên kia. Kéo chéo thì cầu rộng ra.`] };
+  return { sign: signAt('Kéo gỗ từ đây', foot.x, foot.y + HIGH, foot.z), line: [...take(asked, 'wood'), `Ngắm cạnh móng, ${drag} sang bờ bên kia. Kéo chéo thì cầu rộng ra.`] };
 }
 
 // ------------------------------------------------------------- wide enough for wheels

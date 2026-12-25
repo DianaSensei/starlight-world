@@ -163,6 +163,38 @@ test('whoever only does what the signs say has the third order delivered', () =>
   expect(entry).toBeCloseTo(way.z);
 }, 60000);
 
+test('nobody is told to press the key that puts away what they hold', () => {
+  const { w, m } = town();
+  const say = (held?: 'wood'): string => new Carting(w.terrain).next(m, [], 1, { me: v3(-24, 3, 40), key: () => '2', held, touch: false }, { tool: { t: 'none' }, pulls: false })!.line.flat().join('');
+  expect(say()).toContain('Bấm 2 cầm khối gỗ. Ngắm nhãn vàng');
+  expect(say('wood')).toContain('. Ngắm nhãn vàng');
+  expect(say('wood')).not.toContain('Bấm');
+});
+
+test('a cart that fell into the canal is found again, also by whoever still sits in it', () => {
+  const { w, m, bean, wait, cmd, go } = town();
+  go(-66, 34);
+  cmd({ c: 'stamp', plan: presetPlan('cart'), x: -140, y: 6, z: 78, yaw: 0 });
+  wait(30);
+  const cart = [...m.cons.values()].find((c) => !c.anchored && c.parts.some((x) => x.kind === 'motor'))!;
+  const seat = cart.parts.find((x) => x.kind === 'seat')!;
+  const p = partPose(cart, seat).p;
+  go(p.x + 1.6, p.z);
+  cmd({ c: 'use', con: cart.id, part: seat.id });
+  expect(bean.seat).toBeTruthy();
+  const from = v3(p.x, 0, p.z);
+  for (const body of w.machines.get(cart.id)!.bodies.values()) {
+    const at = body.translation();
+    body.setTranslation(v3(at.x - from.x - 30, at.y - 2.6, at.z - from.z + 55), true);
+  }
+  wait(60);
+  const say = (ride?: Hold['ride']): string => {
+    const aid = new Carting(w.terrain).next(m, [], 1, { me: v3(-24, 3, 40), key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false, ride })!;
+    return `${aid.sign?.text}: ${aid.line.flat().join('')}`;
+  };
+  expect(say(m.cons.get(cart.id))).toMatch(/^Xe ở dưới này: .*Bấm E xuống xe, nhìn vào xe rồi bấm B/);
+});
+
 const gap = (c: Parameters<typeof partPose>[0], q: Part, p: Vec): number => {
   const at = partPose(c, q).p;
   return Math.hypot(at.x - p.x, at.z - p.z) + (q.kind === 'foundation' ? 99 : 0);

@@ -65,7 +65,7 @@ const ARM = 11.5;
 const PILE = 6;
 /** What the coach points at draws the reticle from so far, m, and the far end of a pull from so many cells. */
 const DRAWS = 0.9;
-const DRAWS_END = 2;
+const DRAWS_END = 4;
 
 export class Hands {
   tool: Tool = { t: 'none' };

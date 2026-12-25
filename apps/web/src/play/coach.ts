@@ -2,7 +2,7 @@ import type { Mirror, PlayerView } from '@starlight/net';
 import { CANAL, HARBOURS, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type Part, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
-import { crossing, HIGH, ROW, signAt, span, type Asked, type Crossing, type Lead, type Line } from './bridge';
+import { crossing, HIGH, ROW, signAt, span, take, type Asked, type Crossing, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
 import { sagOf, Slowly } from './pull';
 
@@ -114,7 +114,7 @@ export class Coach {
     const has = (id: string): boolean => t.orders.some((o) => o.id === id);
     const me = m.players.get(m.you);
     if (t.sandbox) return null;
-    const asked: Asked = { me: me?.track.p, touch, key: (k) => (bar.includes(k) ? `${bar.indexOf(k) + 1}` : 'Q') };
+    const asked: Asked = { me: me?.track.p, touch, key: (k) => (bar.includes(k) ? `${bar.indexOf(k) + 1}` : 'Q'), held: hold.tool.t === 'part' ? hold.tool.kind : undefined };
     if (this.moved < 6 && !t.done.length) return touch ? ['Ngón trái kéo để đi, kéo hết cỡ để chạy. Ngón phải kéo để nhìn, chụm hay xoè hai ngón để xa, gần.'] : [MAC ? 'Rê chuột hoặc vuốt hai ngón để nhìn, ' : 'Rê chuột để nhìn, ', ['W'], ' ', ['A'], ' ', ['S'], ' ', ['D'], ' để đi, ', ['Shift'], ' để chạy.'];
     if (!t.orders.length && !t.done.length) return touch ? ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi chạm nút hiện ra.'] : ['Bác Mộc đứng cạnh bảng tin có việc cho bạn. Tới gần rồi bấm ', ['E'], '.'];
     if (has('first')) {
@@ -135,7 +135,7 @@ export class Coach {
       if ((!been && !over) || (over && weak !== null) || this.fell) this.later = 'bridge';
       if (weak) {
         this.signs = [signAt('Chống móng ở đây', weak.x, weak.y + HIGH, weak.z)];
-        return ['Cầu còn yếu, ôm thùng ra giữa là gãy. Bấm ', [asked.key('foundation')], ' cầm móng đá, ngắm vào mặt sàn chỗ có nhãn vàng để chống từ dưới lên.'];
+        return ['Cầu còn yếu, ôm thùng ra giữa là gãy. ', ...take(asked, 'foundation'), 'Ngắm vào mặt sàn chỗ có nhãn vàng để chống từ dưới lên.'];
       }
       if (this.fell && (time - this.fell < FELL || (t.bag.wood ?? 0) < ROW)) {
         if (tip) this.signs = [signAt('Kéo lại từ đây', tip.x, tip.y + HIGH, tip.z)];
