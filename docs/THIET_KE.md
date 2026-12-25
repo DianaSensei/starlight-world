@@ -509,7 +509,7 @@ Luật nằm ở `packages/sim/src/residents.ts`, `ways.ts` và `bonds.ts`; lờ
 
 ## Chơi cùng bạn
 
-- **Rủ bạn cùng mạng**: chạy `npm run lan` trên một máy, các máy khác mở địa chỉ mà lệnh in ra (cũng hiện ở màn hình đầu của máy đó). Màn hình đầu liệt kê các phố đang có người, bấm tên phố là vào, khỏi gõ mã. Trong phố chung, nút Dừng có link dẫn thẳng tới phố ấy để chép gửi bạn. Mã phố gõ kiểu nào cũng nhận ("Nhà Đậu" thành NHADAU), và máy nhớ mã phố vào lần trước. Ai vào, ai rời phố thì cả phố được báo.
+- **Rủ bạn cùng mạng**: chạy `npm run lan` trên một máy, các máy khác mở địa chỉ mà lệnh in ra (cũng hiện ở màn hình đầu của máy đó). Màn hình đầu liệt kê các phố đang có người, bấm tên phố là vào, khỏi gõ mã. Trong phố chung, nút Dừng có link dẫn thẳng tới phố ấy để chép gửi bạn. Mã phố gõ kiểu nào cũng nhận ("Nhà Đậu" thành NHADAU), và máy nhớ mã phố vào lần trước. Ai vào, ai rời phố thì cả phố được báo. Còn người trong phố thì máy Mac chạy máy chủ không tự ngủ, người cuối ra được mười phút thì thôi giữ; gập máy thì vẫn ngủ. Máy chủ tắt vì lý do gì cũng được ghi lại rồi chạy lại ngay, phố còn như lần lưu cuối.
 - **Nhấc và ném**: ngắm bạn, bấm E để nhấc lên đầu, chuột trái để ném. Đậu bị ném bay theo trọng lực thật; phố giữ kỷ lục ném xa. Ăn cơm nắm thì ném mạnh hơn. Đậu chồng được thành tháp.
 - **Không ai bị giữ ép**: đang bị nhấc thì bấm Space là nhảy ra.
 - **Máy cũng chơi được**: tay kẹp gắp cả đậu, nên cẩu bốc được người, mâm xoay gắn tay kẹp thành máy ném đậu và được tính kỷ lục.
