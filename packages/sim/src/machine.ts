@@ -33,7 +33,15 @@ export interface Controls {
   turn: number;
   act: number;
   down: number;
+  /** What a machine on wheels adds by itself to stay on a deck (`keep.ts`). */
+  keep?: number;
 }
+/** How far wheels turn at most, rad. */
+export const LOCK = 0.42;
+/** So hard a bend may push whoever drives to the side, m/s². */
+const SWAY = 4;
+/** Close to an edge a tap on a key counts that much, and the machine steers with it. */
+const KEYS = 0.6;
 export const NO_CONTROLS: Controls = { fwd: 0, turn: 0, act: 0, down: 0 };
 
 /** What a machine needs to know about the world around it. */
@@ -388,6 +396,11 @@ export class Machine {
     return { v: clamp(v, -1, 1), wired: true };
   }
 
+  /** The faster it goes, the less its wheels turn: at full speed the whole lock would throw the driver from one side to the other. */
+  private lock(): number {
+    const v = this.bodies.get(this.mainGroup())?.linvel();
+    return v ? Math.min(1, SWAY / LOCK / Math.max(0.1, v.x * v.x + v.z * v.z)) : 1;
+  }
   /** Turns "forward" and "turn" into the push a moving part should give, from where it sits on the machine. */
   private steer(p: Part, c: Controls): number {
     if (isJoint(p.kind) || p.kind === 'winch') return p.cfg === 1 ? c.fwd : p.cfg === 2 ? c.act - c.down : c.turn;
@@ -407,8 +420,9 @@ export class Machine {
     // Driven wheels also steer: the front ones into the turn, the rear ones out of it.
     const long = dot(r, f);
     if (Math.abs(c.fwd) > 0.1) {
-      this.aim.set(p.id, -c.turn * clamp(long / 0.8, -1, 1) * 0.42);
-      return clamp(c.fwd * dot(t, f) + c.turn * turn * 0.15, -1, 1);
+      const way = this.lock() * (c.keep ? clamp(c.turn * KEYS + c.keep, -1, 1) : c.turn);
+      this.aim.set(p.id, -way * clamp(long / 0.8, -1, 1) * LOCK);
+      return clamp(c.fwd * dot(t, f) + way * turn * 0.15, -1, 1);
     }
     // Turning on the spot: every wheel lines up with the circle round the middle.
     const side = Math.abs(r.x * f.z - r.z * f.x);
