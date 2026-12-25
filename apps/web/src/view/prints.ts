@@ -9,12 +9,11 @@ import type { Batches } from './batches';
 /** Feet and hooves as they are drawn, by model: their shape in the ground, half their length and width, how deep, how high their middle is above the sole, m, and how far apart two prints of one foot are at least. */
 const FEET: Readonly<Record<string, readonly [number, number, number, number, number, number]>> = {
   b_foot: [SHAPE.shoe, 0.13, 0.085, 0.85, 0.1, 0.26],
-  'b_foot.far': [SHAPE.shoe, 0.13, 0.085, 0.85, 0.1, 0.26],
   c_foot: [SHAPE.bird, 0.075, 0.06, 0.7, 0.05, 0.15],
   c_hoof: [SHAPE.hoof, 0.05, 0.045, 0.7, 0.06, 0.14],
 };
 const AHEAD = Vector3.Backward();
-const WHEELS = ['wheel', 'wheel.far', 'motor', 'motor.far'] as const;
+const WHEELS = ['wheel', 'motor'] as const;
 /** Seconds until a print is filled in, on a quiet day; snow and rain are quicker, and so is a gale. */
 const LASTS = 260;
 
