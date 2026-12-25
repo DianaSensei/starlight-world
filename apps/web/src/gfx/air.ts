@@ -172,18 +172,25 @@ if(w.y<0.&&m.a>0.)c*=exp(w.y*.9);return c*clamp(dot(n,d)*.62+.38,0.,1.)/(1.+dy*d
 
 /** What the weather leaves on a surface: `xS` snow, `xW` water. Things on the frozen island are always snowed in. */
 const WEATHER = `
-float xS=0.;float xW=0.;
+float xS=0.;float xW=0.;vec2 xB=vec2(0.);vec3 xL=vec3(1.);
 float airIce(vec2 p){return smoothstep(66.,44.,length(p-vec2(-104.,-96.)));}
 float airHot(vec2 p){return smoothstep(64.,42.,length(p-vec2(130.,-74.)));}
 float airGrain(vec3 p){vec3 i=floor(p);vec3 f=fract(p);f=f*f*(3.-2.*f);vec4 a=fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);vec4 b=fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
-vec4 m=mix(a,b,f.x);return mix(mix(m.x,m.y,f.y),mix(m.z,m.w,f.y),f.z);}`;
+vec4 m=mix(a,b,f.x);return mix(mix(m.x,m.y,f.y),mix(m.z,m.w,f.y),f.z);}
+// The same with its slope: x and z of it, then the height.
+vec3 airHeap(vec3 p){vec3 i=floor(p);vec3 f=fract(p);vec3 u=f*f*(3.-2.*f);vec4 a=fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);vec4 d=fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453)-a;
+vec4 m=a+d*u.x;vec2 lo=mix(vec2(m.x,d.x),vec2(m.y,d.y),u.y);vec2 hi=mix(vec2(m.z,d.z),vec2(m.w,d.w),u.y);vec2 r=mix(lo,hi,u.z);return vec3(vec2(r.y,hi.x-lo.x)*6.*f.xz*(1.-f.xz),r.x);}`;
 /**
  * `bare` is 1 for what moves and shakes snow off, 3 for sparks and other light things that weather does not touch.
  * Leaves and the cloth of a parasol take their light from above on both sides; `xg` is where a side really looks, and none falls on the lower one.
  */
 const settle = (bare: string): string => `
 {vec3 xg=cross(dFdx(vPositionW),dFdy(vPositionW));xg*=sign(dot(xg,vEyePosition.xyz-vPositionW))/max(length(xg),1e-9);float cv=max(airWet.y,airIce(vPositionW.xz)*.85)*(1.-airHot(vPositionW.xz));float bare=${bare};if(bare<2.5&&cv+airWet.x>.004){vec3 xn=normalize(vNormalW);float op=airOpen(vPositionW);
-if(cv>.004&&(bare<.5||bare>1.5)&&xn.y>.2){float g=airGrain(vPositionW*3.3)*.65+airGrain(vPositionW*9.)*.35;xS=smoothstep(0.,.14,xn.y-mix(1.16,.44,cv*op)+(g-.5)*.34)*smoothstep(-.3,.0,xg.y);surfaceAlbedo=mix(surfaceAlbedo,mix(mix(vec3(.95,.915,.865),vec3(.94,.905,.86),airMood.x),vec3(.86,.885,.93),airSun.w),xS);}
+if(cv>.004&&(bare<.5||bare>1.5)&&xn.y>.2){vec3 q=airHeap(vPositionW*3.3);float g=q.z*.65+airGrain(vPositionW*9.)*.35;xS=smoothstep(0.,.14,xn.y-mix(1.16,.44,cv*op)+(g-.5)*.34)*smoothstep(-.3,.0,xg.y);surfaceAlbedo=mix(surfaceAlbedo,mix(mix(vec3(.95,.915,.865),vec3(.94,.905,.86),airMood.x),vec3(.86,.885,.93),airSun.w),xS);
+// It lies in soft heaps, blue where they are low, and rounds off towards its edge.
+if(xS>.02){vec2 k=q.xy*.35;float px=length(fwidth(vPositionW));float fine=1.-smoothstep(.05,.2,px);xB=k*1.15*xS*fine;float low=g;
+if(px<.016)low+=(airGrain(vec3(vPositionW.x*.8+vPositionW.z*.6,vPositionW.y,vPositionW.z*.8-vPositionW.x*.6)*27.+q.z*3.)-.5)*.2*(1.-smoothstep(.004,.016,px));
+xL=mix(vec3(.67,.77,.915),vec3(.97,.965,.955),smoothstep(.2,.62,low))*(1.+clamp(dot(k,-airDir.xz)*1.3,-.16,.04));xL=mix(vec3(1.),xL*mix(vec3(1.),vec3(.7,.81,.95),xS*(1.-xS)*2.6),xS*fine);}}
 xW=airWet.x*op*(1.-xS)*(.55+.45*xn.y)*(1.-.7*airHot(vPositionW.xz));surfaceAlbedo*=1.-.36*xW;}}`;
 
 export interface Skin {
@@ -228,6 +235,7 @@ class AirPlugin extends MaterialPluginBase {
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: AIR + SHADE + NET + LAMP + TOPS + WEATHER,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: bare && settle(bare),
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: 'if(xS>.02)normalW=normalize(normalW-vec3(xB.x,0.,xB.y));',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness.g=mix(mix(metallicRoughness.g,min(metallicRoughness.g,.2),xW*.72),.7,xS);',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `float cloudy=1.-.5*airCloud(vPositionW.xz);finalDiffuse*=cloudy;
 #ifdef SPECULARTERM
@@ -240,6 +248,7 @@ if(airTop.w>.5){vec3 ab=exp(-sd*vec3(.055,.016,.008));finalDiffuse*=ab*1.45;fina
 else{vec3 ab=exp(-sd*vec3(.11,.02,.018));finalDiffuse*=ab*1.65;finalIrradiance*=ab*1.65;}}
 // Snow and sand that face the sun would leave the picture as one white patch, with a glare around it: they come close to white and keep their folds.
 {float lu=dot(finalDiffuse+finalIrradiance,vec3(.2126,.7152,.0722));if(lu>.5){float to=(.5+.31*(1.-exp((.5-lu)/.42)))/lu;finalDiffuse*=to;finalIrradiance*=to;}}
+finalDiffuse*=xL;finalIrradiance*=xL;
 finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${lit};`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'vec4 az=airHaze(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);',
     };

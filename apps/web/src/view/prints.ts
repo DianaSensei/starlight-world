@@ -114,9 +114,8 @@ export function* oldTracks(t: Terrain): Generator<Print> {
 export class PrintView {
   /** Prints made a moment ago, by cells of a quarter of a metre: a foot that stands does not press again and again. */
   private readonly now = new Map<string, { x: number; z: number; shape: number; until: number }[]>();
-  /** How fast each player has fallen, and the phase of their steps in the picture before. */
+  /** How fast each player has fallen. */
   private readonly air = new Map<number, number>();
-  private readonly stride = new Map<number, number>();
   private sweep = 0;
 
   constructor(private readonly t: Terrain, private readonly map: Prints) {
@@ -135,7 +134,7 @@ export class PrintView {
     this.map.add({ ...p, deep: p.deep * soft });
   }
 
-  draw(b: Batches, m: Mirror, w: Weather, eye: FreeCamera, dt: number, time: number, walk: ReadonlyMap<number, { phase: number; speed: number; vy: number }>): void {
+  draw(b: Batches, m: Mirror, w: Weather, eye: FreeCamera, dt: number, time: number, walk: ReadonlyMap<number, { vy: number }>, steps: readonly { id: number; side: number }[]): void {
     const { t } = this;
     if (time > this.sweep) {
       this.sweep = time + 2;
@@ -159,21 +158,21 @@ export class PrintView {
       const high = at.y - t.at(at.x, at.z);
       const fell = this.air.get(p.id) ?? 0;
       this.air.set(p.id, p.grounded ? 0 : Math.min(fell, s?.vy ?? 0));
-      const before = this.stride.get(p.id);
-      if (s) this.stride.set(p.id, s.phase);
       if (!s || !near(at) || !p.grounded || p.seated || p.swim || high > 0.75) continue;
       // Whoever comes down hard sinks in.
       if (fell < -6) this.press({ shape: SHAPE.bowl, x: at.x, z: at.z, yaw: 0, long: 0.42, wide: 0.42, deep: Math.min(1, -fell / 14) }, 0.3, time, w.cover);
       if (p.roll) this.press({ shape: SHAPE.bowl, x: at.x, z: at.z, yaw: 0, long: 0.3, wide: 0.3, deep: 0.8 }, 0.12, time, w.cover);
-      else if (s.speed > 0.4)
-        // Their own feet are not drawn for those who look through their own eyes, nor for friends behind one's back.
-        for (const side of [1, -1]) {
-          // A foot comes down where its swing ends, a quarter turn into its phase.
-          const beat = (v: number): number => Math.floor((v + (side > 0 ? 0 : Math.PI) - Math.PI / 2) / (2 * Math.PI));
-          if (beat(s.phase) === beat(before ?? s.phase)) continue;
-          const [sin, cos] = [Math.sin(p.faceNow), Math.cos(p.faceNow)];
-          this.press({ shape: SHAPE.shoe, x: at.x + cos * side * 0.115 + sin * 0.16, z: at.z - sin * side * 0.115 + cos * 0.16, yaw: p.faceNow + side * 0.13, long: 0.13, wide: 0.085, deep: 0.85 }, 0.26, time, w.cover);
-        }
+    }
+    // Their own feet are not drawn for those who look through their own eyes, nor for friends behind one's back.
+    for (const { id, side } of steps) {
+      const p = m.players.get(id);
+      if (!p || !near(p.track.p) || p.track.p.y - t.at(p.track.p.x, p.track.p.z) > 0.75) continue;
+      const at = p.track.p;
+      const [sin, cos] = [Math.sin(p.faceNow), Math.cos(p.faceNow)];
+      for (const o of side ? [side] : [1, -1]) {
+        const ahead = side ? 0.16 : 0;
+        this.press({ shape: SHAPE.shoe, x: at.x + cos * o * 0.115 + sin * ahead, z: at.z - sin * o * 0.115 + cos * ahead, yaw: p.faceNow + o * 0.13, long: 0.13, wide: 0.085, deep: 0.85 }, side ? 0.26 : 0.15, time, w.cover);
+      }
     }
     for (const i of m.items.values()) {
       if (i.kind !== 'snow' || i.boxed || !near(i.track.p)) continue;
