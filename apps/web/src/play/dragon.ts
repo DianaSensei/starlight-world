@@ -1,5 +1,6 @@
 import type { Mirror } from '@starlight/net';
 import { dragonAt, LONG, sinceRoar, spine, type Vec } from '@starlight/sim';
+import { Swing } from './calm';
 import type { Voice } from './reel';
 import { ease } from './riding';
 
@@ -17,12 +18,13 @@ const TUNE = '4---5-7-|9-----7-|5---7-5-|4-----..|2---4-5-|7-5-4-2-|4-------|...
 /** Turns the view to where the flight goes: at once after climbing on, later only when the mouse rests and nobody looks back on purpose. */
 class Outlook {
   private on = 0;
+  private readonly swing = new Swing();
   frame(eye: { yaw: number }, p: { flies: boolean; faceNow: number } | undefined, idle: number, dt: number): void {
     this.on = p?.flies ? this.on + dt : 0;
     const eager = this.on < TURNS ? Number(idle > 0.25) : ease(idle);
-    if (!p?.flies || !eager) return;
+    if (!p?.flies || !eager) return this.swing.rest();
     const d = Math.atan2(Math.sin(p.faceNow - eye.yaw), Math.cos(p.faceNow - eye.yaw));
-    if (this.on < TURNS || Math.abs(d) < 2.4) eye.yaw += d * Math.min(1, dt * 1.7 * eager);
+    if (this.on < TURNS || Math.abs(d) < 2.4) eye.yaw += this.swing.step(d, dt, 1.1 * eager, 1.7);
   }
 }
 export const outlook = new Outlook();

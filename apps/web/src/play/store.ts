@@ -23,6 +23,8 @@ export interface Settings {
   soft: number;
   /** How much more than usual the view shows to all sides. */
   wide: number;
+  /** How much blasts, landings and speed shake and stretch the view, 0..1. */
+  stir: number;
   /** Up and down the other way round. */
   flip: boolean;
   /** No acceleration by the system. */
@@ -60,7 +62,7 @@ const LAST = 'phodau.town';
 /** Speeds go from this many times slower to as many times faster. */
 export const SPEED = 5;
 /** How it feels before anybody has changed anything. */
-export const FEEL = { mouse: 1, pad: 1, turn: 1, tall: 1, zoom: 1, soft: 0, wide: 1 } as const;
+export const FEEL = { mouse: 1, pad: 1, turn: 1, tall: 1, zoom: 1, soft: 0, wide: 1, stir: 0 } as const;
 export const WIDE = [0.85, 1.3] as const;
 
 /** Goes up when the levels mean something new, so that old choices are forgotten. */
@@ -71,7 +73,7 @@ export const loadSettings = (): Settings => {
   const speed = (v: unknown, d: number): number => n(v, d, 1 / SPEED, SPEED);
   // There was one speed for all of them once: nobody who had set it finds the others changed.
   const mouse = speed(s.mouse, FEEL.mouse);
-  const feel = { mouse, pad: speed(s.pad, mouse), turn: speed(s.turn, mouse), tall: speed(s.tall, FEEL.tall), zoom: speed(s.zoom, FEEL.zoom), soft: n(s.soft, FEEL.soft, 0, 1), wide: n(s.wide, FEEL.wide, ...WIDE) };
+  const feel = { mouse, pad: speed(s.pad, mouse), turn: speed(s.turn, mouse), tall: speed(s.tall, FEEL.tall), zoom: speed(s.zoom, FEEL.zoom), soft: n(s.soft, FEEL.soft, 0, 1), wide: n(s.wide, FEEL.wide, ...WIDE), stir: n(s.stir, FEEL.stir, 0, 1) };
   return { name: typeof s.name === 'string' ? s.name.slice(0, 16) : '', color: Math.floor(n(s.color, 3, 1, 9)), tier: s.look === LOOK && (s.tier === 'low' || s.tier === 'mid' || s.tier === 'high') ? s.tier : FINGERS ? 'low' : 'high', look: LOOK, ...feel, flip: s.flip === true, raw: s.raw === true, slide: SLIDES.find((x) => x === s.slide) ?? 'auto', music: n(s.music, 0.5, 0, 1), sound: n(s.sound, 0.8, 0, 1), hat: typeof s.hat === 'string' ? s.hat.slice(0, 20) : '' };
 };
 /** Size of the picture that this screen came to with these looks. */

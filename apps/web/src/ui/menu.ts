@@ -3,6 +3,7 @@ import { codeOf, type OpenTown } from '../play/where';
 import { el, fill } from './dom';
 import { folkCard, inviteCard, type FolkHost } from './folk';
 import { settingsRows, type SettingsHost } from './settings';
+import { EDITION } from './version';
 
 export interface MenuHost extends SettingsHost {
   hasSave: boolean;
@@ -76,7 +77,7 @@ export function startMenu(h: MenuHost): HTMLElement {
     ...(asked
       ? [el('button.go.big', { onclick: () => h.online!(asked) }, `Vào phố ${asked}`), el('div.rowb', el('button', { onclick: h.play }, 'Chơi một mình'), tuning)]
       : [el('button.go.big', { onclick: h.play }, h.hasSave ? 'Chơi tiếp' : 'Vào phố'), el('div.rowb', h.hasSave && again, tuning), h.online && el('div.rowb', room, el('button', { onclick: join }, 'Chơi chung')), h.online && nearBox(h, () => menu.isConnected, (some) => menu.classList.toggle('company', some))]),
-    set);
+    el('p.edition', EDITION), set);
   return menu;
 }
 
@@ -95,7 +96,7 @@ export interface PauseHost extends SettingsHost {
 }
 export function pausePanel(h: PauseHost): HTMLElement {
   const folk = h.folk && folkCard(h.folk);
-  const p = el('div.panel', { style: { width: 'min(560px, calc(100vw - 48px))' } }, el('header', el('h2', h.folk ? 'Phố vẫn đang chạy' : 'Tạm dừng'), el('button.go', { onclick: h.resume }, 'Chơi tiếp')),
+  const p = el('div.panel', { style: { width: 'min(560px, calc(100vw - 48px))' } }, el('header', el('h2', h.folk ? 'Phố vẫn đang chạy' : 'Tạm dừng', el('small.edition', EDITION)), el('button.go', { onclick: h.resume }, 'Chơi tiếp')),
     el('div.list.scroll', { style: { gap: '18px' } }, h.folk && inviteCard(h.folk), h.more.length > 0 && el('div.tabs', ...h.more.map(([n, run]) => el('button', { onclick: run }, n))), settingsRows(h), folk,
       el('div.card', el('div.foot', el('div', el('h3', 'Chế độ sáng tạo'), el('p.soft', 'Linh kiện miễn phí và mở hết, để thử nghiệm thoải mái.')), el('button', { onclick: () => { h.setSandbox(!h.sandbox); h.resume(); } }, h.sandbox ? 'Tắt' : 'Bật'))), h.sky,
       el('div.foot', { style: { display: 'flex', gap: '8px' } }, el('button', { onclick: () => { h.unstick(); h.resume(); } }, 'Kẹt? Về chỗ đất phẳng'), el('button', { onclick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) }, 'Toàn màn hình'), el('button.quiet', { onclick: h.leave }, 'Về màn hình đầu'))));

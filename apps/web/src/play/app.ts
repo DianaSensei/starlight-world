@@ -303,7 +303,7 @@ export class App {
   private tune(): void {
     const { keys, settings: s } = this;
     this.sound.volume(s.music, s.sound);
-    Object.assign(this.eye, { wide: s.wide, pace: s.zoom, soft: s.soft });
+    Object.assign(this.eye, { wide: s.wide, pace: s.zoom, soft: s.soft, stir: s.stir });
     Object.assign(keys.speed, { mouse: s.mouse, pad: s.pad, turn: s.turn });
     keys.raw = s.raw;
     keys.slide = s.slide;
@@ -621,6 +621,7 @@ export class App {
     const looks = this.lens.on;
     this.ui.classList.toggle('lensed', looks);
     keys.drives = !!m.players.get(m.you)?.seated;
+    keys.gather(stage.pace.now);
     if (playing) keys.hold(dt);
     if (keys.dx || keys.dy) {
       eye.look(keys.dx, keys.dy * this.settings.tall * (this.settings.flip ? -1 : 1));
@@ -647,7 +648,7 @@ export class App {
     prance.frame(m, keys, playing, (c) => this.cmd(c));
     // A paused solo world stands still.
     if (this.link.online || this.panel !== 'pause') this.link.advance(dt);
-    m.frame(dt, this.link.lag);
+    m.frame(dt, this.link.lag, this.link.pull);
     if (playing && !this.facing) this.lookAhead();
     const p = m.players.get(m.you);
     const me = p?.track.p ?? v3(ZONES.home.x, 4, ZONES.home.z);

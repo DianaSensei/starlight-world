@@ -1,5 +1,6 @@
 import type { PlayerView } from '@starlight/net';
 import { v3, type Person, type Vec } from '@starlight/sim';
+import { Swing, wrap } from './calm';
 
 /** Two who talk are seen from beside the line between them, so far round, rad, a little from above, and from this near, m. */
 const BESIDE = 0.62;
@@ -12,10 +13,10 @@ const LEFT = 0.9;
 /** Half of what has to be seen of either of them, m. */
 const WIDE = 0.36;
 /** The view goes there by itself, s, until the player takes it elsewhere, by a turn of so much in all, rad. */
-const TURNS = 1.1;
+const TURNS = 1.8;
+/** No faster than so much, rad/s. */
+const SPEED = 1.3;
 const TAKES = 0.06;
-
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The view while the player talks with somebody, and which way their bean looks then or behind the menu. */
 class Meeting {
@@ -33,6 +34,8 @@ class Meeting {
   private pitch = 0;
   private to = 0;
   private turn = 0;
+  private readonly swing = new Swing();
+  private readonly tilt = new Swing();
 
   /** Turns the look and names the place that has to be in the picture as well. */
   frame(eye: { yaw: number; pitch: number; zoom: number; pos: Vec; sees: (a: Vec, b: Vec) => boolean }, p: PlayerView | undefined, who: Person | null, menu: boolean, dt: number): Vec | null {
@@ -64,9 +67,11 @@ class Meeting {
     } else this.turned += Math.abs(wrap(eye.yaw - this.yaw)) + Math.abs(eye.pitch - this.pitch);
     if (this.turned > TAKES) this.leads = false;
     if (this.leads && this.t < TURNS) {
-      const k = Math.min(1, dt * 5);
-      eye.yaw += wrap(this.to + this.side * BESIDE - eye.yaw) * k;
-      eye.pitch += (DOWN - eye.pitch) * k;
+      eye.yaw += this.swing.step(wrap(this.to + this.side * BESIDE - eye.yaw), dt, SPEED, 5);
+      eye.pitch += this.tilt.step(DOWN - eye.pitch, dt, SPEED / 2, 5);
+    } else {
+      this.swing.rest();
+      this.tilt.rest();
     }
     this.t += dt;
     this.yaw = eye.yaw;
