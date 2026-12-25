@@ -276,7 +276,7 @@ export class App {
     this.hud.root.hidden = true;
     this.menuBox?.remove();
     this.menuBox = startMenu({
-      settings: this.settings,
+      settings: this.settings, pace: this.stage.pace,
       apply: () => this.apply(),
       hasSave: loadGame() !== null,
       play: () => this.play(),
@@ -318,9 +318,9 @@ export class App {
     const { keys, settings: s } = this;
     this.sound.volume(s.music, s.sound);
     Object.assign(this.eye, { wide: s.wide, pace: s.zoom, soft: s.soft, stir: s.stir });
+    Object.assign(keys, { raw: s.raw, slide: s.slide });
     Object.assign(keys.speed, { mouse: s.mouse, pad: s.pad, turn: s.turn });
-    keys.raw = s.raw;
-    keys.slide = s.slide;
+    this.stage.pace.all = s.fast ?? this.stage.tier === 'low';
   }
   private apply(): void {
     saveSettings(this.settings);
@@ -359,7 +359,7 @@ export class App {
     this.talk.close();
     this.lens.close();
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
-      settings: this.settings, apply: () => this.apply(), known: !!t, sandbox: !!t?.sandbox, sky: t?.sandbox ? skyBox(t, (c) => this.cmd(c)) : null, folk: t && this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
+      settings: this.settings, pace: this.stage.pace, apply: () => this.apply(), known: !!t, sandbox: !!t?.sandbox, sky: t?.sandbox ? skyBox(t, (c) => this.cmd(c)) : null, folk: t && this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
       more: t && this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
         this.closePanel(true);
         this.keys.press(code);

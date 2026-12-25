@@ -16,6 +16,11 @@ const AGAIN = 60000;
 const NEVER = 900000;
 /** When even the smallest size comes late: slower steps, as long as they cost no more than this share of the pictures. */
 const CALM = 1.3;
+/** With a picture at every refresh of a fast screen a late one is half as late: so many times more of them are forgiven in the long run. After so many bad looks at the smallest size edges are drawn with less care, and after as many more the pictures come at an even 60 again. */
+const EASY = 3;
+const STRAIN = 3;
+/** So long, ms, until a picture at every refresh is tried again; each time it fails, twice as long. */
+const REST = 900000;
 
 /**
  * Decides at every refresh of the screen whether a picture is drawn, and how large. A picture that comes after one refresh
@@ -29,8 +34,6 @@ export class Pace {
   step = 0;
   /** How long the page itself needed for the last one, ms. */
   took = 0;
-  /** From one refresh of the screen to the next, ms. */
-  beat = 1000 / 60;
   /** The time of this picture by the clock of the screen, ms. */
   now = 0;
   private gaps: number[] = [];
@@ -51,10 +54,74 @@ export class Pace {
   private good = 0;
   /** Refreshes for a picture on a card that cannot keep up; 0 as long as it can. */
   private calm = 0;
+  private screen = 1000 / 60;
+  private wish = false;
+  /** Whether a picture comes at every refresh of a fast screen right now, and the size for each of the two ways. */
+  private swift = false;
+  private readonly sizes: [even: number, swift: number];
+  private strain = 0;
+  /** Edges have to do with less care. */
+  lean = false;
+  /** How long it still rests from that, ms, and how long the next time. */
+  private rests = 0;
+  private rest = REST;
+  /** Looks in a row at a slower screen with a page that has time to spare. */
+  private slower = 0;
 
-  /** `most`: pixels that the screen can show; `start`: what to begin with; `all`: a picture at every refresh, for looks that are light enough. */
-  constructor(readonly most: number, start = most, private readonly all = false) {
-    this.ratio = clamp(start, Math.min(1, most), most);
+  /** `most`: pixels that the screen can show; `even`, `swift`: what to begin with at 60 pictures a second, and at one for every refresh of a faster screen. */
+  constructor(readonly most: number, even = most, swift = even) {
+    this.sizes = [even, swift].map((r) => clamp(r, Math.min(1, most), most)) as [number, number];
+    this.ratio = this.sizes[0];
+  }
+
+  /** From one refresh of the screen to the next, ms. */
+  get beat(): number {
+    return this.screen;
+  }
+  set beat(ms: number) {
+    this.screen = ms;
+    this.turn();
+  }
+  /** Is this screen so fast that one can choose between even 60 pictures a second and one at every refresh? */
+  get choice(): boolean {
+    return this.tired || this.screen * 2 <= STEP;
+  }
+  /** A picture at every refresh is wanted. */
+  get all(): boolean {
+    return this.wish;
+  }
+  set all(on: boolean) {
+    if (on === this.wish) return;
+    this.wish = on;
+    this.rests = 0;
+    this.rest = REST;
+    this.turn();
+  }
+  /** It gets one, too. */
+  get quick(): boolean {
+    return this.swift;
+  }
+  /** It would, but the card or the page cannot keep up. */
+  get tired(): boolean {
+    return this.rests > 0;
+  }
+  private giveUp(): void {
+    this.rests = this.rest;
+    this.rest *= 2;
+    this.turn();
+  }
+  /** Goes over to the other way when it is time, with the size that has proved itself there. */
+  private turn(): void {
+    const on = this.wish && !this.tired && this.choice;
+    if (on === this.swift) return;
+    this.sizes[Number(this.swift)] = this.ratio;
+    this.swift = on;
+    this.good = this.sizes[Number(on)];
+    this.heavy = this.grown = Infinity;
+    this.heavyFor = this.calm = this.strain = this.seen = this.sum = this.late = 0;
+    this.again = AGAIN;
+    this.lean = false;
+    this.resize(this.good, Math.max(this.wait, 700));
   }
 
   /** At every refresh, with its time in ms: is it time for the next picture? */
@@ -71,7 +138,7 @@ export class Pace {
   }
   /** Refreshes from one picture to the next. */
   get every(): number {
-    return this.calm || (this.all ? 1 : Math.max(1, Math.floor(STEP / this.beat)));
+    return this.calm || (this.swift ? 1 : Math.max(1, Math.floor(STEP / this.beat)));
   }
 
   /** The window may go to another screen. A busy page misses some refreshes, so long gaps prove little: only when all of them fit a slower screen. */
@@ -81,32 +148,51 @@ export class Pace {
     if (this.gaps.length < 60) return;
     const l = this.gaps.sort((a, b) => a - b).slice(2, -2);
     this.gaps = [];
-    if (l[0] < this.beat * 0.9 || (l[0] > this.beat * 1.1 && l.every((g) => Math.abs(g / l[0] - Math.round(g / l[0])) < 0.1))) this.beat = l[0];
+    if (l[0] < this.beat * 0.9) this.beat = l[0];
+    else if (l[0] > this.beat * 1.1 && l.every((g) => Math.abs(g / l[0] - Math.round(g / l[0])) < 0.1)) {
+      // With a picture at every refresh it may as well be a page that misses every second one. Without them the screen can be heard.
+      if (this.swift) this.giveUp();
+      else this.beat = l[0];
+    }
+    // It was the screen after all, some ten seconds say so: then there is nothing to rest from.
+    this.slower = this.tired && this.screen * 2 > STEP && this.took < this.screen * 0.4 ? this.slower + 1 : 0;
+    if (this.slower >= 10) {
+      this.rests = 0;
+      this.rest = REST;
+    }
   }
   private judge(since: number): void {
     this.heavyFor -= since;
     this.grown += since;
+    if (this.rests > 0 && (this.rests -= since) <= 0) this.turn();
     if ((this.wait -= since) > 0) return;
     const plan = this.every * this.beat;
-    // What the page itself made late does not get better by fewer pixels.
-    const slow = since > plan + this.beat / 2 && this.took < plan * 0.8;
+    // What the page itself made late does not get better by fewer pixels. With half the time for each it often only waits for the card.
+    const tardy = since > plan + this.beat / 2;
+    const slow = tardy && (this.swift || this.took < plan * 0.8);
     this.seen++;
     this.sum += slow || since < plan ? since : plan;
     this.late += Number(slow);
-    if (this.seen < LOOK) return;
+    if (this.seen < (this.swift ? 2 * LOOK : LOOK)) return;
     const [share, mean] = [this.late / this.seen, this.sum / this.seen];
     this.seen = this.sum = this.late = 0;
     this.often += (share - this.often) * 0.12;
     this.smooth = share > 0.03 ? 0 : this.smooth + 1;
     const least = Math.min(1, this.most);
-    if ((share > LATE || this.often > (this.grown < SOON ? FIRST : OFTEN)) && this.ratio > least) {
+    if (this.swift && (this.strain = Math.max(0, this.strain + (share > LATE && this.ratio <= least ? 1 : -0.5))) >= STRAIN) {
+      if (this.lean) return this.giveUp();
+      this.lean = true;
+      this.strain = 0;
+      return this.resize(this.ratio, 700);
+    }
+    if ((share > LATE || this.often > (this.grown < SOON ? FIRST : OFTEN) * (this.swift ? EASY : 1)) && this.ratio > least) {
       const tried = this.grown < SOON;
       this.heavy = this.ratio;
       this.heavyFor = this.again = tried ? Math.min(NEVER, this.again * 2) : AGAIN;
       // Twice the time for a picture means twice too many pixels. A little less again leaves room for a busier view.
       const to = this.ratio * clamp(Math.sqrt(plan / mean) * 0.96, 0.6, 0.94);
       this.resize(Math.max(least, tried ? Math.min(to, this.good) : to), 700);
-    } else if (share > 0.15 && !this.calm) {
+    } else if (share > 0.15 && !this.calm && !this.swift) {
       // Nothing smaller is left. One step slower and even is better than now this and now that, unless it costs too much.
       const n = Math.ceil(mean / this.beat - 0.1);
       if (n > this.every && n * this.beat < mean * CALM) this.calm = n;
