@@ -35,11 +35,23 @@ function leaves(nodes: readonly ResourceNode[], from: Vec, dir: Vec, max: number
 
 /** Usual width of the view up and down, rad. */
 const FOV = 1.08;
-/** Nearest place behind the bean, and the furthest one, m. */
+/** Nearest place behind the bean, the usual and the furthest one, m. */
 const NEAREST = 1.8;
+const USUAL = 4.6;
 const FURTHEST = 16;
-/** Going on through the eyes takes a turn of the wheel of its own: so long after the last one, s. */
+/** A step of the wheel makes the way so much longer. */
+const STEP = 1.17;
+/** Going on through the eyes takes a turn of the wheel of its own: so long after the last one, s, and so much of a step, as fingers tremble. */
 const RESTS = 0.35;
+const PUSH = 0.5;
+/** Or going on and on: so many steps more, when the lens has been at the nearest place for so long, s. Whoever holds a key down has time to let go. */
+const INSIST = 3;
+const LINGERS = 0.6;
+/** The lens glides after the wheel, in and out alike, and after what a machine asks for, 1/s. */
+const GLIDES = 15;
+const EASES = 6;
+/** Something holds the lens so much nearer than it is wanted before the wheel counts from where it is, m. */
+const HELD = 0.15;
 /** The ground may lift the lens so far off the line of sight, m, before it has to come nearer: the head of the bean stays in the picture. */
 const LIFTS = 0.5;
 /** The lens comes in this much later than it is told to, s. */
@@ -50,15 +62,13 @@ const OVER = 0.42;
 const lerpV = (a: Vec, b: Vec, t: number): Vec => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
 /** It takes the lens so long up to a kite, s. */
 const RISES = 0.8;
-/** The lens moves in behind a cloth that is being tied so fast, m/s. */
-const GOES_IN = 15;
 
 /** Camera behind the shoulder: the reticle is where hands and tools point. */
 export class Eye {
   yaw = 2.6;
   pitch = -0.16;
   /** Wanted distance behind the bean; 0 looks through its eyes. */
-  zoom = 4.6;
+  zoom = USUAL;
   /** How much more than usual the player wants to see to all sides. */
   wide = 1;
   readonly pos: Vec = v3(0, 5, 0);
@@ -81,7 +91,16 @@ export class Eye {
   private readonly lean: Vec = v3();
   private dip = 0;
   private dipV = 0;
-  private dist = 4.6;
+  private dist = USUAL;
+  /** How far out the zoom and what is added to it have come, and both of them, m. */
+  private far = USUAL;
+  private more = 0;
+  private goal = USUAL;
+  /** Since the wheel rested: steps, and the zoom it began with. */
+  private push = 0;
+  private from = USUAL;
+  /** How long the zoom has been at the nearest place, s. */
+  private close = 0;
   private readonly focus: Vec = v3(0, 4, 0);
   private started = false;
   private lift = 0;
@@ -109,11 +128,22 @@ export class Eye {
   /** `d`: steps of the wheel, out above 0; parts of one are fine. A step is small near the bean and large far away. */
   wheel(d: number): void {
     if (this.blind || !d) return;
-    const again = this.rests < RESTS;
+    // With a wall behind the bean the lens is nearer than asked for: what counts is what the player sees.
+    const held = this.zoom > 0 && this.goal - this.dist > HELD;
+    const seen = held ? clamp(this.dist - this.more, NEAREST, this.zoom) : this.zoom;
+    if (this.rests >= RESTS) [this.push, this.from] = [0, seen];
     this.rests = 0;
-    if (this.zoom <= 0) this.zoom = d > 0 && !again ? NEAREST : 0;
-    else if (d < 0 && !again && this.zoom <= NEAREST) this.zoom = 0;
-    else this.zoom = clamp(this.zoom * 1.17 ** d, NEAREST, FURTHEST);
+    this.push += d;
+    if (this.zoom <= 0) {
+      if (this.from <= 0 && this.push >= PUSH) this.zoom = NEAREST;
+    } else if (d < 0) {
+      const on = this.zoom <= NEAREST && (this.from <= NEAREST ? this.push <= -PUSH : this.push <= -INSIST && this.close > LINGERS);
+      this.zoom = on || (held && this.from <= NEAREST && this.push <= -PUSH) ? 0 : Math.max(NEAREST, seen * STEP ** d);
+      // What it took to get here does not count for the way on.
+      if (this.zoom === NEAREST && this.close === 0) [this.push, this.close] = [0, 1e-3];
+    }
+    // Nor does it run up steps there that nobody sees, to leap out when the wall ends.
+    else this.zoom = Math.min(held ? Math.max(USUAL, this.zoom) : FURTHEST, this.zoom * STEP ** d);
   }
 
   /** Knees give a little when the feet hit the ground. */
@@ -146,6 +176,7 @@ export class Eye {
       return !hit || hit.t === 'person';
     };
     this.rests += dt;
+    this.close = this.zoom > 0 && this.zoom <= NEAREST ? this.close + dt : 0;
     this.turns += ((this.yaw - this.yaw0) / Math.max(dt, 0.004) - this.turns) * Math.min(1, dt * 20);
     this.yaw0 = this.yaw;
     const k1 = Math.min(1, dt * 2.5);
@@ -163,11 +194,17 @@ export class Eye {
     this.focus.y += (want.y - this.focus.y) * Math.min(1, dt * (Math.abs(want.y - this.focus.y) > 0.8 ? 30 : 14));
     this.dir = v3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = v3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
-    const goal = this.blind || this.zoom <= 0 ? 0 : this.zoom + extra;
+    const eyes = this.blind || this.zoom <= 0;
+    this.far += ((eyes ? 0 : this.zoom) - this.far) * (1 - Math.exp(-dt * GLIDES));
+    this.more += ((eyes ? 0 : extra) - this.more) * (1 - Math.exp(-dt * (eyes ? GLIDES : EASES)));
+    const goal = this.far + this.more < 0.03 ? 0 : this.far + this.more;
+    const grown = Math.max(0, goal - this.goal);
+    this.goal = goal;
+    const wide = Math.max(goal, NEAREST);
     // Over the head while building, so floors run straight ahead of the feet; over the shoulder otherwise.
-    const side = goal > 0 && !carrier && !this.self ? (building ? 0.12 : clamp(goal * 0.13, 0.25, 0.55)) : 0;
+    const side = !carrier && !this.self ? (building ? 0.12 : clamp(wide * 0.13, 0.25, 0.55)) : 0;
     this.side += (side - this.side) * Math.min(1, dt * 8);
-    const up = this.self ? -0.42 : goal > 0 ? clamp(goal * 0.1, 0.12, 0.5) + (carrier ? 0.6 + extra * 0.05 : building ? 0.35 : 0) : -0.02;
+    const up = this.self ? -0.42 : clamp(wide * 0.1, 0.12, 0.5) + (carrier ? 0.6 + extra * 0.05 : building ? 0.35 : 0);
     this.lift += (up - this.lift) * Math.min(1, dt * 8);
     const step = Math.min(dt, 0.03);
     this.dipV += (-this.dip * 260 - this.dipV * 24) * step;
@@ -181,7 +218,7 @@ export class Eye {
     const pivot = (d: number): Vec => {
       const out = smoothstep(0, 1.7, d);
       const over = this.self || carrier ? 0 : OVER * smoothstep(0, 0.7, d) * (1 - smoothstep(1.1, 2.6, d));
-      return v3(focus.x + right.x * out1 * out, focus.y + dip + this.lift * (goal > 0 ? out : 1) + over, focus.z + right.z * out1 * out);
+      return v3(focus.x + right.x * out1 * out, focus.y + dip + this.lift * out + over, focus.z + right.z * out1 * out);
     };
     const at0 = (d: number): Vec => addScaled(pivot(d), dir, -d);
     const swims = !this.diving && at.y > -1.8;
@@ -199,10 +236,11 @@ export class Eye {
       now = l.now < back ? l.now : goal;
       soon = Math.min(l.soon, crown);
     }
+    // Where there is room the lens goes out as fast as the wheel, and never lags behind it.
+    this.dist += clamp(soon - this.dist, 0, grown);
     // For what comes nearer there is time to make room, but never does the lens stand in a wall.
     this.dist += (soon - this.dist) * (1 - Math.exp(-dt * (soon < this.dist ? 1 / LAGS : 4.5)));
     this.dist = Math.min(this.dist, now);
-    if (goal <= 0) this.dist = this.blind ? Math.max(0, this.dist - dt * GOES_IN) : 0;
     const p = at0(this.dist);
     p.y = Math.max(p.y, floor(p));
     if (this.diving) p.y = Math.min(p.y, at.y < -0.7 ? -0.25 : p.y);
