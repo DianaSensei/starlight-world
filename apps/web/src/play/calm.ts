@@ -88,11 +88,12 @@ export class Feet {
   }
 }
 
-/** The lens finds the middle of a swing in about this time, and goes over to it and back in that, s; the bean may swing so far out of the middle of the picture, as a share of how far away the lens is, which stands so much further off, m. */
+/** The lens finds the middle of a swing in about this time, and goes over to it and back in that, s; the bean may swing so far out of the middle of the picture, as a share of how far away the lens is. That stands so much further off, m, and never nearer than so far, or the bean would swing out of the picture. */
 const MIDDLE = 3;
 const LETS = 0.7;
 const OUT = 0.4;
 const ROOM = 3;
+const FULL = 7.6;
 /** What is left of the swing comes to the lens softened over so long, s; not through the eyes, and hardly any more for a bean that has let go and falls. */
 const SOFTENS = 0.17;
 /** With a wall anywhere in its way over so much of the swing to either side, m, the lens goes with the bean instead, and for so long after, s: a bean that swings out of sight would pull it in with a leap, the longer the further off it is. */
@@ -113,9 +114,10 @@ export class Hang {
   private way = v3(1, 0, 0);
   private on = false;
   private wary = 0;
+  private room = ROOM;
   /** How much further off the lens stands, m. */
   get more(): number {
-    return this.share.at * ROOM;
+    return this.share.at * this.room;
   }
   /** `at`: the bean; `far`: how far away the lens is, 0 in its eyes; `back`: from the bean to where the lens wants to be; `free`: no wall stands between two places. Tells where the lens looks instead, seen from the bean. */
   step(at: Vec, m: Mirror, far: number, back: Vec, dt: number, free: (a: Vec, b: Vec) => boolean): Vec {
@@ -131,7 +133,8 @@ export class Hang {
     if (flat > 0.5) this.way = v3(off.x / flat, 0, off.z / flat);
     const most = far * OUT;
     const part = len > 1e-4 && most > 0 ? (most * Math.tanh(len / most)) / len : 0;
-    const lens = addScaled(add(mid, back), norm(back), ROOM);
+    this.room = Math.max(ROOM, FULL - Math.hypot(back.x, back.y, back.z));
+    const lens = addScaled(add(mid, back), norm(back), this.room);
     const open = [-1, -0.5, 0, 0.5, 1].every((k) => free(addScaled(mid, this.way, k * SWEEP), lens)) && free(at, lens) && free(at, addScaled(at, off, part));
     this.wary = open ? this.wary - dt : WARY;
     const share = this.share.to(Number(this.on && this.wary <= 0), LETS, dt);

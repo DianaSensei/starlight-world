@@ -40,7 +40,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 13 | Điều chỉnh | Góp ý khi chơi: hình mượt hơn ở mức Cao | Giữa chợ, máy M1 Pro, cỡ hình 1,4: một khung hình tốn card dưới 12,5 ms theo `meter.mjs` (trước đó 14,8 ms), hình trông như cũ; màn 120 Hz có lựa chọn vẽ tới 120 hình mỗi giây: mức Vừa giữ trên 110 khi chạy giữa chợ, máy không kịp thì trong 15 giây tự về 60 đều | Xong (#530) |
 | 14 | Sửa lỗi | Lời nói dài tràn ra ngoài bảng trò chuyện; bản 0.1.1 đã vá | Mọi lời nói trong game nằm gọn trong bảng, từ điện thoại nhỏ tới màn hình rộng | Xong (#525) |
 | 15 | Sửa lỗi | Móng bờ bên kia của cây cầu rơi về cạnh viên đầu khi ngắm hơi cao | Đứng ở mép kênh, ngắm lệch từ 4° dưới tới 2° trên nhãn vàng thì móng vẫn vào đúng bờ bên kia | Xong (#531) |
-| 16 | Điều chỉnh | Góp ý khi chơi: đu dây không làm say | Đu trên dây buông, một mình và trong phố chung: khung nhìn lên xuống dưới 1,5 m (trước đó 4,6 m), gia tốc không quá 10 m/s² (trước đó 30 lên xuống, 47 dọc nhịp đu); sau tường không nhảy xa hơn bản 0.1.1 | Đang làm |
+| 16 | Điều chỉnh | Góp ý khi chơi: đu dây không làm say | Đu trên dây buông, một mình và trong phố chung: khung nhìn lên xuống dưới 1,5 m (trước đó 4,6 m), gia tốc không quá 10 m/s² (trước đó 30 lên xuống, 47 dọc nhịp đu); sau tường không nhảy xa hơn bản 0.1.1 | Xong (#532) |
 
 **Tiêu chí đạt**
 

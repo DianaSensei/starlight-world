@@ -178,7 +178,8 @@ test('a bean on a loose rope swings in the picture, and the lens hardly at all',
   expect(s.bean).toBeGreaterThan(8);
   expect(s.lens).toBeLessThan(s.bean * 0.5);
   expect(s.push).toBeLessThan(25);
-  expect(s.out).toBeLessThan(0.8);
+  // From close behind, too, the bean stays in the picture to the end of a swing.
+  for (const zoom of [1.8, 2.2, 3.2, 4.6, 8]) expect(swinging({}, zoom).out, `${zoom}`).toBeLessThan(0.8);
 });
 test('beside a house the lens goes with a bean on a rope as before: out of sight behind a wall, it would be pulled in with a leap', () => {
   const b = WALLS.find((w) => w.kind === 'house') ?? WALLS[0];
