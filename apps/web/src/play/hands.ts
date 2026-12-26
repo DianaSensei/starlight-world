@@ -81,6 +81,8 @@ export class Hands {
   pull: Pull | null = null;
   /** The pull the coach asks for: near enough to its corners is as good as on them. */
   lead: Lead | null = null;
+  /** And the place on the ground where it asks for a foundation. */
+  foot: Vec | null = null;
   arrow: { p: Vec; d: Vec } | null = null;
   /** Where the goods in hand would be set down, or the path of a throw while the button is held. */
   land: Landing | null = null;
@@ -355,8 +357,9 @@ export class Hands {
       if (hit?.t === 'part' && hit.face === 2 && def.cat === 'frame') hit = { ...hit, face: this.overEdge(hit) };
     }
     if (hit?.t === 'part') hit = fit(hit, kind, this.terrain, this.aim !== null);
-    hit = this.led(kind) ?? hit;
-    const slid = hit?.t === 'part' && (this.hit?.t !== 'part' || this.hit.part !== hit.part);
+    const foot = this.footed(kind);
+    hit = foot ?? this.led(kind) ?? hit;
+    const slid = foot ? !this.hit || dist(this.hit.at, foot.at) > CELL : hit?.t === 'part' && (this.hit?.t !== 'part' || this.hit.part !== hit.part);
     if (!hit) {
       this.tip = { title: def.name, lines: ['Nhìn xuống đất hoặc vào một linh kiện để đặt.'], keys: [] };
       return;
@@ -449,15 +452,28 @@ export class Hands {
     if (c && !this.tip.warn) this.tip.warn = adrift(this.terrain, hit.t === 'part' ? hit.con : undefined, kind, [c], (q) => v3(p.x, p.y + (q.y - c.y) * CELL, p.z));
     if (hit.t === 'ground') this.tip.keys.push(['Lăn chuột', 'Nâng, hạ']);
   }
+  /** How far along the look a place is when the reticle is close to it, or nothing. */
+  private by(at: Vec): number | null {
+    const to = sub(at, this.eye.pos);
+    const far = dot(to, this.eye.dir);
+    return far > 0 && dist(at, this.me) < BUILD_REACH && len(sub(to, scale(this.eye.dir, far))) < DRAWS ? far : null;
+  }
+  /** The place on a bank the coach points at. A touch above it the look ends out of reach, and the stone would come down at the feet, beside the first one. */
+  private footed(kind: PartKind): Extract<Hit, { t: 'ground' }> | null {
+    const { foot: at } = this;
+    const d = at && kind === 'foundation' && !this.lift ? this.by(at) : null;
+    if (!at || d === null) return null;
+    const p = gridCentre(Math.floor(at.x / CELL), Math.round(at.y / CELL) - 1, Math.floor(at.z / CELL));
+    return this.away(p) ?? taken(this.m, this.view.nodes, p) ? null : { t: 'ground', d, at, water: false };
+  }
   /** The corner the coach points at, when the reticle is close to it. */
   private led(kind: PartKind): Extract<Hit, { t: 'part' }> | null {
     const { lead, m } = this;
     const con = lead && m.cons.get(lead.con);
     const part = con?.byId.get(lead!.on);
     if (!part || !isPlank([{ kind }]) || partDef(kind).cat !== 'frame' || kind === 'foundation') return null;
-    const to = sub(lead!.from, this.eye.pos);
-    const far = dot(to, this.eye.dir);
-    return far > 0 && dist(lead!.from, this.me) < BUILD_REACH && len(sub(to, scale(this.eye.dir, far))) < DRAWS ? { t: 'part', con: con!, part, face: lead!.face, at: lead!.from, d: far } : null;
+    const d = this.by(lead!.from);
+    return d === null ? null : { t: 'part', con: con!, part, face: lead!.face, at: lead!.from, d };
   }
   /** Where the part under the reticle would stand: a pull starts from there. */
   private start: Pick<Pull, 'p' | 'grid' | 'q'> | null = null;
