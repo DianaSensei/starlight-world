@@ -112,6 +112,8 @@ export class Hud {
   private readonly tags = el('div.tags');
   /** Right and lower edge of the orders, px, measured now and then. */
   private card: [number, number] = [0, 0];
+  /** The buttons along the top, on a phone. */
+  private pads: DOMRect | undefined;
   private cardT = 0;
   private readonly pool: HTMLElement[] = [];
   private pays: { p: Vec; xu: number; t: number }[] = [];
@@ -128,12 +130,13 @@ export class Hud {
   private readonly status = el('div.status', { hidden: true });
 
   constructor() {
-    this.orders.append(this.coachBox, this.orderList);
+    // On a phone the card of a machine stands in one column with them; elsewhere it has a corner of its own.
+    this.orders.append(this.coachBox, this.orderList, this.check.root);
     this.skies.onNote = (kind, line, more) => this.note({ kind, text: line, more });
     this.status.append(
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, this.status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.check.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.mends, this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.orders, this.status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.mends, this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
@@ -390,8 +393,10 @@ export class Hud {
     if (this.cardT < 0) {
       this.cardT = 0.4;
       this.card = [this.orders.offsetLeft + this.orders.offsetWidth, this.orders.offsetTop + this.orders.offsetHeight];
+      this.pads = this.root.classList.contains('touch') ? this.root.parentElement?.querySelector('.menu-pads')?.getBoundingClientRect() : undefined;
     }
     const [right, below] = this.card;
+    const { pads } = this;
     list.forEach((t, i) => {
       let e = this.pool[i];
       if (!e) {
@@ -421,6 +426,8 @@ export class Hud {
         while (edge.some(([a, b]) => Math.abs(a - x) < 170 && Math.abs(b - y) < 30)) y += step;
         edge.push([x, y]);
       } else if (x < right + 60 && y < below + 26) [x, y] = right + 60 - x < below + 26 - y ? [right + 60, y] : [x, below + 26];
+      // Nor does a goal hang behind the buttons at the top of a phone.
+      if (pads && t.edge && x > pads.left - 50 && x < pads.right + 50) y = Math.max(y, pads.bottom + 27);
       show(e, !out || !!t.edge);
       const cls = `tag ${t.cls}${out ? ' off' : ''}`;
       if (e.className !== cls) e.className = cls;

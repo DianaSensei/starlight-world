@@ -235,7 +235,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .lionbox .foot .meter { width: 92px; }
 .tugbox .wind { grid-area: wind; display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; }
 .tugbox .wind .meter { width: 104px; }
-.check { position: absolute; left: 18px; bottom: 18px; width: 268px; background: var(--glass); border-radius: var(--r); padding: 9px 13px 11px; display: grid; gap: 3px; font-size: 13.5px; animation: rise .22s ease-out; }
+.check { position: fixed; left: 18px; bottom: 18px; width: 268px; background: var(--glass); border-radius: var(--r); padding: 9px 13px 11px; display: grid; gap: 3px; font-size: 13.5px; animation: rise .22s ease-out; }
 .check .line { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 1px; }
 .check > :not(.line) { padding-left: 15px; position: relative; text-wrap: pretty; }
 .check > :not(.line)::before { content: ''; position: absolute; left: 1px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: #cfd3f4; opacity: .55; }
@@ -624,6 +624,10 @@ h2 .edition { margin-left: 10px; }
 /* The buttons are below on the right, so words go above. */
 .touch .tip { transform: translateY(-100%); }
 .touch .tip:not(:empty) { max-width: min(280px, calc(50vw - 40px)); }
+/* Beside a sign that hangs over the same thing: half of one is up to 70 px wide. */
+.touch .tip { left: calc(50% + 72px); }
+.touch .tip.hung { left: calc(50% + 54px); }
+.touch .tip:not(.hung, :empty) { max-width: min(280px, calc(50vw - 82px)); }
 .touch.hud:has(.find) .tip { transform: translateY(-14px); }
 .touch .slot { width: 44px; height: 44px; pointer-events: auto; z-index: 2; }
 .touch .slot .ico { width: 32px; height: 32px; }
@@ -685,7 +689,8 @@ h2 .edition { margin-left: 10px; }
 .touch .dash .speed { min-width: 78px; }
 .touch .dash .fuel { width: 96px; font-size: 12px; }
 .touch .load .ico { width: 26px; height: 26px; }
-.touch .check { left: max(10px, env(safe-area-inset-left)); bottom: auto; top: 118px; width: 210px; padding: 5px 11px 7px; font-size: 12px; }
+.touch .check { position: static; width: auto; padding: 5px 11px 7px; font-size: 12px; }
+.touch .orders:has(.check:not([hidden])) .order p { display: none; }
 .touch .check .line { font-size: 13px; }
 .touch .check > :not(.line)::before { top: 5px; }
 .touch .check .can, .touch .desk { display: none; }
@@ -725,6 +730,13 @@ h2 .edition { margin-left: 10px; }
 .touch .brief p, .touch .daily p { font-size: 13px; }
 .touch .info:not(.toast) { overflow: auto; padding: 10px; gap: 5px; font-size: 13.5px; }
 .touch .info .ico { width: 48px; height: 48px; }
+/* What takes the part into the hand stays in sight. On a low screen colours lie in one row that slides, so that two rows of parts fit above it, and the picture of the part, seen on its button already, makes room for its price. */
+.touch .info > .go { position: sticky; bottom: 0; }
+@media (max-height: 380px) {
+  .touch .parts .paints { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .touch .parts .paints > * { flex: none; }
+  .touch .parts .info > .ico { display: none; }
+}
 .touch .panel .scroll { overscroll-behavior: contain; }
 .touch .menu { width: min(390px, 48vw); gap: 8px; max-height: 100dvh; overflow: auto; }
 .touch .menu h1 { font-size: 46px; }
@@ -737,6 +749,10 @@ h2 .edition { margin-left: 10px; }
   .touch .orders, #ui.touch .coach { width: 172px; }
   .touch .menu-pads { left: calc(max(10px, env(safe-area-inset-left)) + 179px); max-width: calc(100vw - 354px); }
   .touch .tip:not(:empty) { font-size: 12px; padding-bottom: 6px; }
+  /* A size stands beside its name, and where somebody is told what to do next the order needs no words of its own: else one reaches up to the buttons and the other down to the slots. */
+  .touch .tip:has(.warn) { grid-template-columns: auto 1fr; align-items: baseline; column-gap: 7px; }
+  .touch .tip:has(.warn) > :not(b, b + div:not(.warn, .bad)) { grid-column: 1 / -1; }
+  .touch .orders:has(.coach:not([hidden])) .order p { display: none; }
 }
 .touch .menu .lead { font-size: 14px; }
 .touch .menu .near { position: static; width: auto; }

@@ -515,12 +515,15 @@ export class Hands {
     if (s.kg <= 0) tip.warn = `Tự nặng quá, đứng lên là gãy. ${how}`;
     else if (s.kg < WALKER) tip.warn = `Chỉ chịu thêm ${Math.floor(s.kg)} kg, đậu ôm thùng nặng ${WALKER} kg. ${how}`;
     else {
-      tip.lines.push(s.kg > 999 ? 'Rất vững' : `Chịu thêm ${Math.floor(s.kg)} kg mỗi chỗ, đậu ôm thùng đi được`);
+      const { over } = s;
       const cart = this.m.town?.orders.some((o) => o.id === 'cart');
-      if (s.over === undefined || (s.over === Infinity && !cart)) return;
-      if (s.over < FIRM) tip.lines.push('Xe thồ đầy hàng qua được');
-      else if (s.over < 1) tip.warn = 'Xe thồ đầy hàng qua thì sát sức chịu, xóc là rụng. Chống thêm vào ô sáng.';
-      else if (s.over < Infinity) tip.warn = 'Xe thồ đầy hàng thì chưa qua được, chống thêm vào ô sáng.';
+      const rolls = over !== undefined && (over < Infinity || cart);
+      // While the cart is what it is for, only that counts: where it gets over everybody does.
+      if (!rolls || !cart) tip.lines.push(s.kg > 999 ? 'Rất vững' : `Chịu thêm ${Math.floor(s.kg)} kg mỗi chỗ, đậu ôm thùng đi được`);
+      if (!rolls) return;
+      if (over < FIRM) tip.lines.push('Xe thồ đầy hàng qua được');
+      else if (over < 1) tip.warn = 'Xe thồ đầy hàng qua thì sát sức chịu, xóc là rụng. Chống thêm vào ô sáng.';
+      else if (over < Infinity) tip.warn = 'Xe thồ đầy hàng thì chưa qua được, chống thêm vào ô sáng.';
       else tip.warn = 'Xe thồ rộng 3,5 m, cầu còn hẹp. Kéo thêm sàn bên cạnh.';
     }
   }

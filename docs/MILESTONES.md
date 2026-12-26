@@ -33,7 +33,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 6 | Tính năng | Số phiên bản ở màn hình đầu và bảng Tạm dừng | Cả hai chỗ hiện đúng số của bản đang chạy | Xong (#523) |
 | 7 | Sửa lỗi | Sàn nằm trên đất vẫn gãy vì chỉ móng mới được tính là đỡ | Sàn 5 × 5 m một viên móng đứng vững khi người và két sắt ở góc xa; 48.000 tải ngẫu nhiên, không công trình nào yếu đi | Xong (#517) |
 | 8 | Sửa lỗi | Hai cú giật cách xa nhau bị cộng dồn thành gãy | Giật lẻ nhiều lần không gãy, tải nằm lại thì gãy, với cả nhà có móng lẫn ván gác | Xong (#517) |
-| 9 | Sửa lỗi | Điện thoại nhỏ: nút trong Cài đặt bị cắt mép, ô nhanh cuối nằm dưới nút Lăn | Không nút nào bị cắt hay che nhau từ 568 tới 1512 điểm bề ngang | Đang làm: nút và ô nhanh xong (#519), còn thẻ khám máy và ô mô tả đè nhau ở 667 điểm |
+| 9 | Sửa lỗi | Điện thoại nhỏ: nút trong Cài đặt bị cắt mép, ô nhanh cuối nằm dưới nút Lăn | Không nút nào bị cắt hay che nhau từ 568 tới 1512 điểm bề ngang | Xong (#519, #533) |
 | 10 | Điều chỉnh | Kéo một lần được sàn 4 × 6 m, đủ một cây cầu cho xe thồ | Kéo chéo từ mép kênh này sang mép kia ra đủ sàn trong một lần | Xong (#521) |
 | 11 | Điều chỉnh | Máy chủ trong nhà giữ máy thức khi còn người chơi, tắt thì ghi lý do rồi tự chạy lại | Có người trong phố thì máy không ngủ, phố trống thì ngủ lại như thường | Xong (#526) |
 | 12 | Điều chỉnh | Góp ý khi chơi: điều khiển và camera không làm say, khung nhìn không tự nhấp nhô, tự xoay nhanh hay rung | Nhảy tại chỗ khung nhìn nhích dưới 5 cm; tốc độ hiện trên hình khi đi đều lệch dưới 1 %; khung nhìn tự xoay không quá 1,5 rad/s | Xong (#522) |

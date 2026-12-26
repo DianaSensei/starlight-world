@@ -570,7 +570,7 @@ Cảm giác tay mỗi người một khác, nên trang "Chuột, camera, zoom" t
 
 Phần này nằm ở `play/calm.ts`, `play/hand.ts` và `packages/net/src/mirror.ts`.
 
-Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng.
+Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng. Màn hình thấp (dưới 380 điểm) thì bảng Linh kiện xếp màu sơn thành một hàng vuốt ngang để thấy đủ hai hàng linh kiện, nút "Cầm lên" luôn nằm trong tầm mắt; thẻ khám máy đứng chung cột với đơn đang làm, và nhãn vàng không chui xuống dưới hàng nút trên cùng.
 
 ## Số thật đang dùng
 
