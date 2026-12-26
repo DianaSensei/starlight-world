@@ -239,7 +239,7 @@ export class Eye {
     // Sideways the lens goes with the bean at once; up and down it stays calm.
     this.focus.x = want.x;
     this.focus.z = want.z;
-    this.focus.y = this.height.step(want.y, this.dist, this.feet.now(m), carrier > 0, dt);
+    this.focus.y = this.height.step(want.y, this.dist, this.feet.now(m), carrier > 0, dt, at.y);
     this.dir = v3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = v3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const eyes = this.blind || this.zoom <= 0;
