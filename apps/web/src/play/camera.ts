@@ -2,8 +2,8 @@ import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
-import { Feet, Height, Spring } from './calm';
-import { along, beside, duck, groundOf, lane } from './lane';
+import { Feet, Hang, Height, Spring } from './calm';
+import { along, beside, duck, free, groundOf, indoors, lane } from './lane';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -123,6 +123,7 @@ export class Eye {
   private readonly focus: Vec = v3(0, 4, 0);
   private readonly height = new Height();
   private readonly feet = new Feet();
+  private readonly hang = new Hang();
   private started = false;
   private readonly lift = new Spring(0);
   private readonly side = new Spring(0);
@@ -228,7 +229,8 @@ export class Eye {
     const k1 = Math.min(1, dt * 2.5);
     const far = heed ? Math.min(0.5, 6 / Math.max(1, dist(heed, at))) : 0;
     for (const a of ['x', 'y', 'z'] as const) lean[a] += ((heed ? heed[a] - at[a] : 0) * far - lean[a]) * k1;
-    const want = v3(at.x + lean.x, at.y + 0.42 + lean.y, at.z + lean.z);
+    const aside = this.hang.step(at, m, this.dist, scale(this.dir, -Math.max(this.far, NEAREST)), dt, (a, b) => !indoors(a) && free(m, a, b) === 1);
+    const want = v3(at.x + lean.x + aside.x, at.y + 0.42 + lean.y + aside.y, at.z + lean.z + aside.z);
     if (!this.started || Math.hypot(want.x - this.focus.x, want.y - this.focus.y, want.z - this.focus.z) > 8) {
       Object.assign(this.focus, want);
       this.started = true;
@@ -242,7 +244,7 @@ export class Eye {
     const right = v3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const eyes = this.blind || this.zoom <= 0;
     this.far += ((eyes ? 0 : this.zoom) - this.far) * (1 - Math.exp(-dt / (1 / GLIDES + this.soft * FLOATS)));
-    this.more += ((eyes ? 0 : extra) - this.more) * (1 - Math.exp(-dt * (eyes ? GLIDES : EASES)));
+    this.more += ((eyes ? 0 : extra + this.hang.more) - this.more) * (1 - Math.exp(-dt * (eyes ? GLIDES : EASES)));
     const goal = this.far + this.more < 0.03 ? 0 : this.far + this.more;
     const grown = Math.max(0, goal - this.goal);
     this.goal = goal;

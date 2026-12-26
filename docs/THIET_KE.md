@@ -562,6 +562,7 @@ Cảm giác tay mỗi người một khác, nên trang "Chuột, camera, zoom" t
 **Khung nhìn không làm ai say.** Say là khi hình tự chuyển động mà tay không làm gì, nên mọi thứ tự đẩy khung nhìn đều phải khởi hành êm, tới nơi êm và không bao giờ nhanh; cái gì chỉ là việc của con đậu thì khung nhìn không theo:
 
 - Đậu nhảy, lên bậc hay xóc trên xe thì đậu nhấp nhô trong hình, còn khung nhìn gần như đứng yên (nhảy 1 m, khung nhìn nhích 2 cm; bung đèn thì theo từ từ). Nhìn từ mắt đậu thì theo đúng như thật, để nhảy lên còn ngó được qua tường.
+- Đu trên một sợi dây buông thì đậu đu trong hình, còn khung nhìn lùi ra thêm 3 m, đang zoom gần thì lùi tới 7,6 m, và ở lại gần giữa nhịp đu: đậu lên xuống 4,7 m thì khung nhìn lên xuống 1,3 m, gia tốc dưới 10 m/s². Buông tay hay chạm đất thì khung nhìn về lại sau lưng đậu trong khoảng một giây. Có tường chắn giữa nhịp đu và khung nhìn thì khung nhìn đi theo sát như thường, vì đứng xa mà đậu khuất sau tường thì phải nhảy một bước dài.
 - Bờ đất, tảng đá đội khung nhìn lên thành một con dốc thoải chứ không thành bậc.
 - Lúc trò chuyện, lái xe, cưỡi rồng, kéo co, khung nhìn tự xoay thì tăng tốc và dừng dần, không quá 1,5 rad/s, xe lắc nhẹ thì bỏ qua.
 - Nổ rung, chạm đất nhún, chạy nhanh giãn hình đều nằm ở thanh "Rung, giật khung hình" và mặc định là 0; ai thích mạnh thì kéo lên.
