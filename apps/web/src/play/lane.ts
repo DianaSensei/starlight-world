@@ -86,8 +86,11 @@ function blocks(m: Mirror, a: Vec, way: Vec, long: number, skip: number): number
   return round >= 3 ? clamp((hit.d - OFF) / long, 0, 1) : 1;
 }
 
+/** Whether a place lies in a house or another big thing of the town. */
+export const indoors = (p: Vec): boolean => WALLS.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(b.half![0], b.half![2]) && !hull(b, p));
+
 /** Part of the straight way from the head to where the lens wants to be that no wall cuts off. */
-function free(m: Mirror, head: Vec, lens: Vec, skip = 0): number {
+export function free(m: Mirror, head: Vec, lens: Vec, skip = 0): number {
   const way = sub(lens, head);
   const long = Math.hypot(way.x, way.y, way.z);
   if (long < 0.05) return 1;
