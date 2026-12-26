@@ -21,6 +21,9 @@ const EASY = 3;
 const STRAIN = 3;
 /** So long, ms, until a picture at every refresh is tried again; each time it fails, twice as long. */
 const REST = 900000;
+/** What is told about the last pictures goes back so far, ms, with room for so many of them. */
+const BACK = 10000;
+const MANY = 4096;
 
 /**
  * Decides at every refresh of the screen whether a picture is drawn, and how large. A picture that comes after one refresh
@@ -67,6 +70,9 @@ export class Pace {
   private rest = REST;
   /** Looks in a row at a slower screen with a page that has time to spare. */
   private slower = 0;
+  /** The last pictures: how long after the one before each came, ms, below 0 when that was later than it should. */
+  private readonly past = new Float32Array(MANY);
+  private count = 0;
 
   /** `most`: pixels that the screen can show; `even`, `swift`: what to begin with at 60 pictures a second, and at one for every refresh of a faster screen. */
   constructor(readonly most: number, even = most, swift = even) {
@@ -133,8 +139,24 @@ export class Pace {
     this.step = since;
     this.drawn = this.now = t;
     // After a pause, such as another tab, there is nothing to learn.
-    if (since < 250) this.judge(since);
+    if (since < 250) {
+      this.past[this.count++ % MANY] = this.tardy(since) ? -since : since;
+      this.judge(since);
+    }
     return true;
+  }
+  private tardy(since: number): boolean {
+    return since > (this.every + 0.5) * this.beat;
+  }
+  /** How the last ten seconds looked: pictures a second, and the share of them that came late; nothing before there is a second of them. */
+  get lately(): { rate: number; late: number } | null {
+    let [n, late, sum] = [0, 0, 0];
+    while (n < Math.min(this.count, MANY) && sum < BACK) {
+      const gap = this.past[(this.count - ++n) % MANY];
+      sum += Math.abs(gap);
+      late += Number(gap < 0);
+    }
+    return sum < 1000 ? null : { rate: (1000 * n) / sum, late: late / n };
   }
   /** Refreshes from one picture to the next. */
   get every(): number {
@@ -168,8 +190,7 @@ export class Pace {
     if ((this.wait -= since) > 0) return;
     const plan = this.every * this.beat;
     // What the page itself made late does not get better by fewer pixels. With half the time for each it often only waits for the card.
-    const tardy = since > plan + this.beat / 2;
-    const slow = tardy && (this.swift || this.took < plan * 0.8);
+    const slow = this.tardy(since) && (this.swift || this.took < plan * 0.8);
     this.seen++;
     this.sum += slow || since < plan ? since : plan;
     this.late += Number(slow);

@@ -173,4 +173,19 @@ describe('the pace of pictures', () => {
     }
     expect(p.ratio).toBe(2);
   });
+
+  it('tells how the last ten seconds looked', () => {
+    const p = new Pace(1);
+    expect(p.lately).toBeNull();
+    play(p, 60, () => 7, 30);
+    expect(p.lately!.rate).toBeCloseTo(60, 0);
+    expect(p.lately!.late).toBe(0);
+    // One picture a second comes a refresh late.
+    const q = quick(new Pace(1));
+    play(q, 120, (_r, t) => (t % 1000 < 8.4 ? 14 : 2), 30, 1);
+    expect(q.lately!.rate).toBeGreaterThan(110);
+    expect(q.lately!.rate).toBeLessThan(120);
+    expect(q.lately!.late).toBeGreaterThan(0.004);
+    expect(q.lately!.late).toBeLessThan(0.02);
+  });
 });

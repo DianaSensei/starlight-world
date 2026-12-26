@@ -5,7 +5,7 @@ import { el, fill } from './dom';
 export interface SettingsHost {
   settings: Settings;
   /** How the pictures come right now. */
-  readonly pace: { readonly choice: boolean; readonly all: boolean; readonly tired: boolean; readonly beat: number };
+  readonly pace: { readonly choice: boolean; readonly all: boolean; readonly tired: boolean; readonly beat: number; readonly ratio: number; readonly most: number; readonly lately: { rate: number; late: number } | null };
   /** Saves settings and applies what can change at once. */
   apply(): void;
 }
@@ -92,6 +92,10 @@ export function settingsRows(h: SettingsHost): HTMLElement {
     fill(beats, ...([[false, 'Nét, 60 hình/giây'], [true, `Mượt, ${hertz} hình/giây`]] as const).map(([v, name]) => el(`button${all === v ? '.on' : ''}`, { onclick: () => { s.fast = v; h.apply(); drawBeat(); } }, name)));
     why.textContent = !all ? '' : tired ? `Máy vẽ không kịp ${hertz} hình nên đang giữ 60. ${first === 'low' ? 'Cửa sổ nhỏ lại thì kịp hơn.' : 'Mức hình nhẹ hơn thì kịp.'}` : 'Hình bớt nét và tốn pin hơn. Vẽ không kịp thì tự về 60.';
   };
+  /** From before this page was opened: while it is, the town stands still and is quickly drawn. */
+  const { lately } = h.pace;
+  const tell = (x: number, by = 0): string => x.toLocaleString('vi', { maximumFractionDigits: by });
+  const seen = lately ? [el('span', 'Vừa rồi'), el('span.soft', `${tell(lately.rate)} hình/giây, ${tell(100 * lately.late, 1)} % đến trễ, độ nét ${tell((100 * h.pace.ratio) / h.pace.most)} %`)] : [];
   // Fingers on glass have neither a wheel nor a pointer.
   const speeds = FINGERS
     ? range('Vuốt để nhìn', 'pad', SPEEDS)
@@ -105,7 +109,7 @@ export function settingsRows(h: SettingsHost): HTMLElement {
       ...range('Góc nhìn rộng', 'wide', even(...WIDE)),
       ...range('Rung, giật khung hình', 'stir', PART, '0 là đứng yên: nổ không rung, chạm đất không nhún, chạy nhanh không giãn hình. Ai dễ say thì để 0'),
       ...(FINGERS ? [] : [...choice('Lăn, vuốt hai ngón', 'slide', [['auto', 'Tự nhận'], ['zoom', 'Xa, gần'], ['look', 'Xoay nhìn']]), ...choice('Gia tốc chuột', 'raw', [[false, 'Theo máy'], [true, 'Tắt']])])),
-    rest: el('div.set', el('span', 'Hình ảnh'), el('div', tiers, note), ...beat, ...range('Nhạc', 'music', PART), ...range('Âm thanh', 'sound', PART)),
+    rest: el('div.set', el('span', 'Hình ảnh'), el('div', tiers, note), ...beat, ...seen, ...range('Nhạc', 'music', PART), ...range('Âm thanh', 'sound', PART)),
   };
   const tabs = el('div.tabs');
   const turn = (to: Page): void => {
