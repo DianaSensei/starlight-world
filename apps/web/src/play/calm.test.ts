@@ -4,6 +4,7 @@ import { Terrain, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { Eye } from './camera';
 import { Height, Spring, Swing } from './calm';
+import { WALLS } from './lane';
 
 const terrain = new Terrain();
 const STEP = 1 / 60;
@@ -143,4 +144,46 @@ test('a spring comes to rest where it is sent, at any rate of pictures', () => {
     for (let i = 0; i < hz; i++) expect(s.to(1, 0.2, 1 / hz)).toBeLessThan(1 + 1e-9);
     expect(s.at).toBeCloseTo(1, 2);
   }
+});
+
+/** Swings on a rope of 5 m for `secs`, then lets go and stands; tells how far bean and lens go to and fro and up and down, how hard the lens is pushed at most, m/s², and how far up or down in the picture the bean gets, 1 at its edge. */
+function swinging(rope: object, zoom: number, grounded = false, home = HOME): { bean: number; lens: number; push: number; out: number } {
+  const e = new Eye({ position: { set: () => {} }, setTarget: () => {}, fov: 1 } as unknown as FreeCamera);
+  Object.assign(e, { zoom, yaw: 0 });
+  const you = { grounded, rope: 7 };
+  const m = { ...alone, players: new Map([[1, you]]), ropes: new Map([[7, { id: 7, len: 5, hands: [[1, 5]], load: 60, a: {}, ...rope }]]) } as unknown as Mirror;
+  const all: { lens: { x: number; y: number }; bean: { x: number; y: number } }[] = [];
+  let out = 0;
+  for (let i = 0; i < 1500; i++) {
+    // It lets go where it stands still, at the end of a swing.
+    const on = i < 1224;
+    if (!on) Object.assign(you, { rope: 0, grounded: true });
+    const a = Math.sin((Math.min(i, 1224) * STEP * Math.PI) / 2.4) * 1.1;
+    const at = v3(home.x + 5 * Math.sin(a), home.y + 14 - 5 * Math.cos(a), home.z);
+    e.update(m, terrain, [], at, STEP, 0, 0, 0, false);
+    all.push({ lens: { x: e.pos.x, y: e.pos.y }, bean: { x: at.x, y: at.y } });
+    if (i > 300 && on) out = Math.max(out, Math.abs(Math.atan2(at.y - e.pos.y, Math.hypot(at.x - e.pos.x, at.z - e.pos.z)) - e.pitch) / 0.45);
+  }
+  const wide = (k: 'lens' | 'bean'): number => {
+    const l = all.slice(300, 1200).map((o) => o[k]);
+    return Math.max(...(['x', 'y'] as const).map((a) => Math.max(...l.map((o) => o[a])) - Math.min(...l.map((o) => o[a]))));
+  };
+  let push = 0;
+  for (let i = 302; i < all.length; i++) for (const a of ['x', 'y'] as const) push = Math.max(push, Math.abs(all[i].lens[a] - 2 * all[i - 1].lens[a] + all[i - 2].lens[a]) / STEP ** 2);
+  return { bean: wide('bean'), lens: wide('lens'), push, out };
+}
+
+test('a bean on a loose rope swings in the picture, and the lens hardly at all', () => {
+  const s = swinging({}, 4.6);
+  expect(s.bean).toBeGreaterThan(8);
+  expect(s.lens).toBeLessThan(s.bean * 0.5);
+  expect(s.push).toBeLessThan(25);
+  expect(s.out).toBeLessThan(0.8);
+});
+test('beside a house the lens goes with a bean on a rope as before: out of sight behind a wall, it would be pulled in with a leap', () => {
+  const b = WALLS.find((w) => w.kind === 'house') ?? WALLS[0];
+  expect(swinging({}, 4.6, false, v3(b.x, b.y - 9, b.z)).lens).toBeGreaterThan(6);
+});
+test('the lens stays with a bean that slides down a rope tied at both ends, flies a kite, walks with a rope in its hand, or looks through its eyes', () => {
+  for (const l of [swinging({ b: {} }, 4.6), swinging({ line: 'kite' }, 4.6), swinging({}, 4.6, true), swinging({}, 0)]) expect(l.lens).toBeCloseTo(l.bean, 1);
 });
