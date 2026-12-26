@@ -19,7 +19,9 @@ Số giữa tăng theo milestone, số cuối tăng theo bản vá. Bản 1.0.0 
 
 Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn tràn ra ngoài bảng trò chuyện.
 
-## 0.2.0: Chuyến xe đầu tiên (đang làm)
+## 0.2.0: Chuyến xe đầu tiên
+
+Đã phát hành ngày 26/12/2026, thẻ `v0.2.0`.
 
 **Mục tiêu:** người mới, một mình hay cùng bạn trong nhà, máy tính hay điện thoại, chơi trọn ba đơn đầu của phố cấp 1 mà chỉ cần nhìn chỉ dẫn trên màn hình.
 
