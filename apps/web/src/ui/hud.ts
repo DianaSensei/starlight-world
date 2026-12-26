@@ -112,6 +112,8 @@ export class Hud {
   private readonly tags = el('div.tags');
   /** Right and lower edge of the orders, px, measured now and then. */
   private card: [number, number] = [0, 0];
+  /** The buttons along the top, on a phone. */
+  private pads: DOMRect | undefined;
   private cardT = 0;
   private readonly pool: HTMLElement[] = [];
   private pays: { p: Vec; xu: number; t: number }[] = [];
@@ -391,8 +393,10 @@ export class Hud {
     if (this.cardT < 0) {
       this.cardT = 0.4;
       this.card = [this.orders.offsetLeft + this.orders.offsetWidth, this.orders.offsetTop + this.orders.offsetHeight];
+      this.pads = this.root.classList.contains('touch') ? this.root.parentElement?.querySelector('.menu-pads')?.getBoundingClientRect() : undefined;
     }
     const [right, below] = this.card;
+    const { pads } = this;
     list.forEach((t, i) => {
       let e = this.pool[i];
       if (!e) {
@@ -422,6 +426,8 @@ export class Hud {
         while (edge.some(([a, b]) => Math.abs(a - x) < 170 && Math.abs(b - y) < 30)) y += step;
         edge.push([x, y]);
       } else if (x < right + 60 && y < below + 26) [x, y] = right + 60 - x < below + 26 - y ? [right + 60, y] : [x, below + 26];
+      // Nor does a goal hang behind the buttons at the top of a phone.
+      if (pads && t.edge && x > pads.left - 50 && x < pads.right + 50) y = Math.max(y, pads.bottom + 27);
       show(e, !out || !!t.edge);
       const cls = `tag ${t.cls}${out ? ' off' : ''}`;
       if (e.className !== cls) e.className = cls;
