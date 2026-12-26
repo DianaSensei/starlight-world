@@ -22,6 +22,8 @@ export class Coach {
   signs: Tag[] = [];
   /** The pull it asks for: rough aim is enough for that one. */
   lead: Lead | null = null;
+  /** Where it wants a foundation on the ground. */
+  foot: Vec | null = null;
   /** The loaded cart it asks to be driven. */
   board: Board | null = null;
   later = '';
@@ -108,7 +110,7 @@ export class Coach {
   private words(m: Mirror, bar: readonly (PartKind | null)[], time: number, hold: Hold): Line | null {
     const t = m.town;
     this.signs = [];
-    this.lead = this.board = null;
+    this.lead = this.foot = this.board = null;
     this.later = '';
     if (!t) return null;
     const { touch } = this.keys;
@@ -144,8 +146,9 @@ export class Coach {
         return ['Cầu gãy rồi, nhưng gỗ còn nguyên. ', ...(touch ? ['Chạm Dừng, chọn Hoàn tác'] : ['Bấm ', ['Z']] as Line), ' để lấy lại cả dãy, kéo lại rồi chống thêm móng ở giữa.'];
       }
       if (!been && !over) {
-        const { line, sign } = span(this.canal, asked);
+        const { line, sign, foot } = span(this.canal, asked);
         this.signs = [sign!];
+        this.foot = foot ?? null;
         return line;
       }
       return over && weak === null && !been && !me?.carry && once('firm', 30) ? ['Cầu vững rồi. Về ôm thùng hàng mang sang Chợ Đêm.'] : null;
@@ -161,6 +164,7 @@ export class Coach {
     if (aid) {
       if (aid.sign) [this.signs, this.later] = [[aid.sign], 'cart'];
       this.lead = aid.lead ?? null;
+      this.foot = aid.foot ?? null;
       this.board = aid.board ?? null;
       return aid.line;
     }

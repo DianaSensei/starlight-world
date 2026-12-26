@@ -15,16 +15,18 @@ export interface Lead {
   from: Vec;
   to: Vec;
 }
-/** What to do next, where, and the pull that does it. */
 /** A cart that is asked to be driven: what lies on it gives way to its seat. */
 export interface Board {
   con: number;
   load: ReadonlySet<number>;
 }
+/** What to do next, where, and the pull that does it. */
 export interface Aid {
   line: Line;
   sign?: Tag;
   lead?: Lead;
+  /** Ground that a foundation is asked for. */
+  foot?: Vec;
   board?: Board;
 }
 export const signAt = (text: string, x: number, y: number, z: number): Tag => ({ cls: 'goal', text, p: v3(x, y, z), edge: true });
@@ -87,6 +89,8 @@ export interface Asked {
 export const take = ({ key, held }: Asked, k: 'wood' | 'foundation'): Line => (held === k ? [] : ['Bấm ', [key(k)], k === 'wood' ? ' cầm khối gỗ. ' : ' cầm móng đá. ']);
 export const dragOf = (touch: boolean): string => (touch ? 'giữ nút Đặt rồi kéo' : 'giữ chuột trái rồi kéo');
 
+/** Where a foundation goes for that sign: on the ground at the edge of the bank. */
+export const footAt = (x: number, z: number): Vec => v3(x, 3, z);
 /** The way to a first bridge: a foot on either bank, and a floor from one to the other. */
 export function span({ near, far, tip }: Crossing, asked: Asked): Aid {
   const { me, touch } = asked;
@@ -97,11 +101,11 @@ export function span({ near, far, tip }: Crossing, asked: Asked): Aid {
   if (!near) {
     const sign = signAt('Đặt móng ở đây', CANAL.x0 - 0.3, 3.5, PATH);
     if (!reaches(CANAL.x0, PATH)) return { sign, line: ['Kênh mất cầu rồi. Đi tới mép nước, chỗ có nhãn vàng.'] };
-    return { sign, line: [...take(asked, 'foundation'), 'Nhìn xuống mép kênh chỗ có nhãn vàng rồi ', ...(touch ? ['chạm Đặt.'] : ['bấm chuột trái.'])] };
+    return { sign, foot: footAt(sign.p.x, PATH), line: [...take(asked, 'foundation'), 'Nhìn xuống mép kênh chỗ có nhãn vàng rồi ', ...(touch ? ['chạm Đặt.'] : ['bấm chuột trái.'])] };
   }
   if (!far) {
     if (!reaches(CANAL.x1 + 0.3, near.z)) return { sign: signAt('Đứng sát mép kênh', CANAL.x0 - 0.8, 3.9, near.z), line: ['Lại sát mép kênh đã, từ đây với chưa tới bờ bên kia.'] };
-    return { sign: signAt('Móng bờ bên kia', CANAL.x1 + 0.3, 3.5, near.z), line: ['Đặt thêm một móng ở mép bên kia, chỗ có nhãn vàng. Hai đầu có móng thì cầu mới vững.'] };
+    return { sign: signAt('Móng bờ bên kia', CANAL.x1 + 0.3, 3.5, near.z), foot: footAt(CANAL.x1 + 0.3, near.z), line: ['Đặt thêm một móng ở mép bên kia, chỗ có nhãn vàng. Hai đầu có móng thì cầu mới vững.'] };
   }
   const foot = me && me.x > (CANAL.x0 + CANAL.x1) / 2 ? far : near;
   return { sign: signAt('Kéo gỗ từ đây', foot.x, foot.y + HIGH, foot.z), line: [...take(asked, 'wood'), `Ngắm cạnh móng, ${drag} sang bờ bên kia. Kéo chéo thì cầu rộng ra.`] };
