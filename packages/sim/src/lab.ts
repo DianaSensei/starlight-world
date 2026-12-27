@@ -4,6 +4,7 @@ import type { Game } from './game';
 import { add, v3 } from './math';
 import { has, MATS, put, type Bag, type MatId } from './materials';
 import type { Player } from './players';
+import { PER_FUEL } from './shop';
 
 /** Runs the reactor or the stove once: checks fuel, then lets `react` decide. */
 export function mix(g: Game, pl: Player, con: Construct | undefined, part: Part | undefined, raw: Bag, heatId: string): string | void {
@@ -38,13 +39,13 @@ export function mix(g: Game, pl: Player, con: Construct | undefined, part: Part 
   if (!has(g.bag, all) && !g.sandbox) return `Thiếu ${g.missing(all)}.`;
   if (heat.fan && !m.neighbours(part).some((n) => n.kind === 'fan' && (m.effort.get(n.id) ?? 0) * m.served > 0.4)) return 'Cần một quạt đẩy đang chạy, đặt sát lò.';
   const fuel: Bag = {};
-  if (heat.fuel) put(fuel, heat.fuel, Math.ceil(batch / 3));
+  if (heat.fuel) put(fuel, heat.fuel, Math.ceil(batch / PER_FUEL));
   const total: Bag = {};
   put(total, all);
   put(total, fuel);
   if (!has(g.bag, total) && !g.sandbox) return `Thiếu ${g.missing(total)} (tính cả nhiên liệu).`;
   if (heat.wh) {
-    const need = heat.wh * Math.ceil(batch / 3);
+    const need = heat.wh * Math.ceil(batch / PER_FUEL);
     const grid = con.parts.some((p) => p.kind === 'charger') && hasFoundation(con);
     if (!grid && !g.sandbox) {
       if (m.stored < need) return `Cần ${need} Wh trong pin gắn cùng lò, hoặc một trạm sạc.`;
