@@ -44,6 +44,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 17 | Sửa lỗi | Lỗi chặn: một địa chỉ vô nghĩa (`//`) làm sập máy chủ phố chung; file phố đọc hỏng một lần thì bị phố mới ghi đè | Địa chỉ nào không có mã phố cũng chỉ bị từ chối, phố đang mở vẫn chạy; file chưa đọc được thì phố báo trục trặc và file còn nguyên | Xong (#535) |
 | 18 | Sửa lỗi | Chủ dự án chọn sửa ngày 27/12: tải lại thì đơn đèn đường mất nửa đã xong, sao rơi biến mất; nối hai công trình thì hàng trong thùng lạnh rơi ra và ấm lên | Lưu rồi mở lại: đơn đèn, món đã thả từ trên trời và sao rơi (đang rơi, nằm đất, trong thùng) còn y nguyên; nối công trình xong hàng vẫn ở trong thùng và vẫn lạnh; phố lưu từ trước vẫn mở được | Xong (#536) |
 | 19 | Sửa lỗi | Lỗi chặn: phố riêng mở ở hai tab thì tab cũ ghi đè, mất tiến độ của tab kia | Tab đứng ở màn hình đầu không bao giờ lưu; tab mở sau được chơi tiếp, tab trước dừng lại và nói vì sao; phố lưu từ trước vẫn mở và lưu được | Xong (#537) |
+| 20 | Điều chỉnh | Chủ dự án chọn sửa ngày 27/12: mua nguyên liệu ở sạp, chế rồi bán lại ngay cho sạp ra Xu vô hạn (rõ nhất là hydro) | Thử mọi công thức, mọi cỡ mẻ, mọi cách nung và nhiều bước nối nhau: không cách nào bán lại được hơn tiền đã mua; đồ thô và giá ở quầy tự mở giữ nguyên | Xong (#538) |
 
 **Tiêu chí đạt**
 

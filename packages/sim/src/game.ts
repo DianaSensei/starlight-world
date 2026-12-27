@@ -15,6 +15,7 @@ import { mix } from './lab';
 import { lay, layRow, place, stamp, undo } from './building';
 import { checkOrders } from './goals';
 import { bagText, has, lack, MATS, priceOf, put, type Bag } from './materials';
+import { pays } from './shop';
 import { add, dist, makeRng, scale, v3, type Vec } from './math';
 import { MAX_LEVEL, randomOrder, STORY, type OrderDef } from './orders';
 import { PAINTS, partDef, PARTS, type PartKind } from './parts';
@@ -479,7 +480,9 @@ export class Game {
       case 'sell': {
         const n = Math.min(this.bag[cmd.mat] ?? 0, Math.max(1, Math.floor(cmd.n)));
         if (n <= 0) return;
-        this.xu += Math.floor(MATS[cmd.mat].price * n * 0.5);
+        const xu = pays(cmd.mat, n);
+        if (!xu) return `Sạp không trả được đồng nào cho ${bagText({ [cmd.mat]: n })}.`;
+        this.xu += xu;
         this.give({ [cmd.mat]: -n });
         return;
       }

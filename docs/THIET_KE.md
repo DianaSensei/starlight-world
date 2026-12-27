@@ -542,7 +542,7 @@ Luật nằm ở `packages/sim/src/deeds.ts`.
 
 ## Buôn bán: quầy hàng của người chơi
 
-Bán thẳng ở sạp chỉ được 50% giá. Muốn lời thì tự mở **quầy hàng**: xây ở đâu cũng được, gắn lên xe thì thành xe bán rong (có sẵn bản vẽ).
+Bán thẳng ở sạp chỉ được 50% giá, và không bao giờ quá tiền nguyên liệu rẻ nhất để làm ra món đó (`shop.ts`), nên mua đồ về chế rồi bán lại ngay cho sạp thì không lời. Muốn lời thì tự mở **quầy hàng**: xây ở đâu cũng được, gắn lên xe thì thành xe bán rong (có sẵn bản vẽ).
 
 - **Khách mua theo nhu cầu lúc đó**: nhiệt độ không khí thật quyết định trà đá hay trà nóng, giờ ăn quyết định cơm và mì, thợ rèn cần xà phòng, pháo màu chỉ bán được ban đêm.
 - **Càng xa trả càng cao**: Bến Xưởng, Chợ Đêm ×1; Đồi Gió ×1,4; Làng Chài ×1,5; Đảo Lửa ×1,9; Đảo Băng ×2,1; Đảo Mây ×2,8. Mua ở sạp rồi bán lại ngay tại chỗ với giá Vừa thì không lời.
