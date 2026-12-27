@@ -42,8 +42,10 @@ export class Rooms {
     let text: string;
     try {
       text = readFileSync(this.file(code), 'utf8');
-    } catch {
-      return undefined;
+    } catch (e) {
+      // Only a file that is not there means a new town. One that cannot be read just now must not be written over.
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw e;
     }
     try {
       return JSON.parse(text) as TownSave;

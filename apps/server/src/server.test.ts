@@ -1,4 +1,5 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type { Socket } from 'node:net';
 import { tmpdir, type NetworkInterfaceInfo } from 'node:os';
 import path from 'node:path';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -123,6 +124,53 @@ test('strangers, bad codes, old versions and a full server are turned away', asy
   const three = new Client(s.port, 'CCC', 'x');
   await until(() => !!three.closed);
   expect(three.closed).toContain('4004');
+});
+
+test('an address that makes no sense, or nonsense on a line that is turned away, does not stop the server', async () => {
+  const s = await start();
+  const a = new Client(s.port, 'CALM', 'An');
+  await until(() => a.you > 0);
+  for (const at of ['//', '//?room=CALM', '///', '/?room=%']) {
+    const odd = new WebSocket(`ws://127.0.0.1:${s.port}${at}`, { origin: 'http://localhost:5188' });
+    let why = 0;
+    odd.on('close', (c) => (why = c));
+    odd.on('error', () => (why ||= -1));
+    await until(() => why !== 0, at);
+    expect(why, at).toBe(4000);
+  }
+  const rude = new WebSocket(`ws://127.0.0.1:${s.port}/?room=x`, { origin: 'http://localhost:5188' });
+  let gone = false;
+  rude.on('open', () => (rude as unknown as { _socket: Socket })._socket.write(Buffer.alloc(64, 0xff)));
+  rude.on('error', () => {});
+  rude.on('close', () => (gone = true));
+  await until(() => gone, 'the rude one is out');
+  const seen = a.got.length;
+  await until(() => a.got.length > seen + 10, 'the town goes on');
+  expect(a.closed).toBe('');
+});
+
+test('a save that cannot be read just now is not taken for no save', async () => {
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const file = path.join(dir, 'SHUT.json');
+  let s = await start();
+  const a = new Client(s.port, 'SHUT', 'An');
+  await until(() => a.you > 0);
+  s.rooms.open.get('SHUT')!.host.game.xu = 9999;
+  await s.close();
+  s = await start();
+  // A folder in its place stands for a disk that is busy, a file without rights, too many open files.
+  const text = readFileSync(file, 'utf8');
+  rmSync(file);
+  mkdirSync(file);
+  const b = new Client(s.port, 'SHUT', 'An');
+  await until(() => b.closed.startsWith('4004'), 'not let in');
+  expect(s.rooms.open.has('SHUT')).toBe(false);
+  rmSync(file, { recursive: true });
+  writeFileSync(file, text);
+  const c = new Client(s.port, 'SHUT', 'An');
+  await until(() => c.got.some((m) => m.t === 'town'), 'back in');
+  expect(c.got.flatMap((m) => (m.t === 'town' ? [m.town.xu] : []))[0]).toBe(9999);
+  quiet.mockRestore();
 });
 
 test('a flood is cut off and a damaged save is put aside', async () => {

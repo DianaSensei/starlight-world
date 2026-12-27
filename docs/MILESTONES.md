@@ -41,6 +41,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 14 | Sửa lỗi | Lời nói dài tràn ra ngoài bảng trò chuyện; bản 0.1.1 đã vá | Mọi lời nói trong game nằm gọn trong bảng, từ điện thoại nhỏ tới màn hình rộng | Xong (#525) |
 | 15 | Sửa lỗi | Móng bờ bên kia của cây cầu rơi về cạnh viên đầu khi ngắm hơi cao | Đứng ở mép kênh, ngắm lệch từ 4° dưới tới 2° trên nhãn vàng thì móng vẫn vào đúng bờ bên kia | Xong (#531) |
 | 16 | Điều chỉnh | Góp ý khi chơi: đu dây không làm say | Đu trên dây buông, một mình và trong phố chung: khung nhìn lên xuống dưới 1,5 m (trước đó 4,6 m), gia tốc không quá 10 m/s² (trước đó 30 lên xuống, 47 dọc nhịp đu); sau tường không nhảy xa hơn bản 0.1.1 | Xong (#532) |
+| 17 | Sửa lỗi | Lỗi chặn: một địa chỉ vô nghĩa (`//`) làm sập máy chủ phố chung; file phố đọc hỏng một lần thì bị phố mới ghi đè | Địa chỉ nào không có mã phố cũng chỉ bị từ chối, phố đang mở vẫn chạy; file chưa đọc được thì phố báo trục trặc và file còn nguyên | Xong (#535) |
 
 **Tiêu chí đạt**
 
