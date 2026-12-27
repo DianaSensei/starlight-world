@@ -1,12 +1,13 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
+import { Builder } from './builder';
 import { Game } from './game';
 import { findOf } from './journal';
 import { HATS, hatById } from './hats';
-import { len, v3 } from './math';
+import { len, sub, v3 } from './math';
 import type { Player } from './players';
 import { dropStar, STAR_GOAL, STAR_HOT_XU, STAR_XU } from './star';
-import { makeWorld } from './testkit';
+import { drop, makeWorld } from './testkit';
 
 /** Seconds into the first day for an hour of the clock. */
 const at = (h: number): number => ((h - 17.2 + 24) % 24) * 60;
@@ -137,19 +138,60 @@ test('hats are bought once for the whole town, earned ones wait for the deed', a
   expect(new Set(HATS.map((h) => h.id)).size).toBe(HATS.length);
 });
 
-test('records, hats and the nights that had a star survive a save; a star on the ground does not', async () => {
+test('records, hats and the nights that had a star survive a save', async () => {
   const { g } = await start();
   g.xu = 500;
   g.command(1, { c: 'hat', hat: 'cat' });
   g.best.snow = { t: 7.5, by: 'Đậu', medal: 3 };
   g.stats.stars = 2;
-  dropStar(g);
-  g.starNight = g.star!.night;
+  g.starNight = 0;
   const h = new Game(RAPIER);
   h.load(JSON.parse(JSON.stringify(g.save())));
   expect(h.hats).toEqual(['cat']);
   expect(h.best).toEqual(g.best);
   expect(h.stats.stars).toBe(2);
   expect(h.starNight).toBe(g.starNight);
-  expect([...h.world.items.values()].some((i) => i.kind === 'star')).toBe(false);
+  expect(h.star).toBeUndefined();
 });
+
+test('the star of the night survives a save on the ground, in the air and in a box, and still pays', async () => {
+  const again = (g: Game): Game => {
+    const h = new Game(RAPIER);
+    h.load(JSON.parse(JSON.stringify(g.save())));
+    h.world.addPlayer(1, 'Đậu', 1);
+    return h;
+  };
+  const { g } = await start();
+  const s = dropStar(g, v3(-60, 3, 56));
+  g.starNight = s.night;
+  wait(g, 1.5);
+  // Saved on its way down, it comes down in the same place.
+  const air = again(g);
+  expect(air.star).toMatchObject({ landed: false, night: s.night });
+  wait(air, 12, () => air.star!.landed);
+  wait(air, 3);
+  wait(g, 12, () => s.landed);
+  wait(g, 3);
+  const [a, b] = [air.world.itemPos(air.star!.item), g.world.itemPos(s.item)];
+  expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(6);
+  // Saved on the ground, it lies there as hot as it was.
+  const h = again(g);
+  expect(h.star).toMatchObject({ landed: true, night: s.night });
+  expect(len(sub(h.world.itemPos(h.star!.item), b))).toBeLessThan(0.01);
+  expect(h.world.items.get(h.star!.item)!.temp).toBe(g.world.items.get(s.item)!.temp);
+  // Shut in a box of a machine, it stays in there.
+  const build = new Builder();
+  build.put('icebox', 0, 0, 0);
+  const { con } = build;
+  drop(h.world, con, -120, 7, 100, false);
+  h.world.fix(h.star!.item, con.id, con.parts[0].id, true);
+  const boxed = again(h);
+  expect(boxed.world.items.get(boxed.star!.item)!.fixed).toMatchObject({ p: con.parts[0].id, box: true });
+  // It is the same star: brought home, it pays once, and no second one falls that night.
+  const body = h.world.itemBody(h.star!.item)!;
+  h.world.unfix(h.star!.item);
+  body.setTranslation(v3(STAR_GOAL.x + 2, STAR_GOAL.y + 0.6, STAR_GOAL.z + 1), true);
+  body.setLinvel(v3(), true);
+  wait(h, 5, () => !h.star);
+  expect(h.stats.stars).toBe(1);
+}, 60000);

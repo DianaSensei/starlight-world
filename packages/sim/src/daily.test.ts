@@ -141,6 +141,21 @@ test('from the sky: laid down is refused, dropped from high up is taken', async 
   expect(b.g.today.best[def.id].medal).toBe(3);
 });
 
+test('from the sky: what has come down already still counts after a save', async () => {
+  const { b, def } = await onDay('sky', 'duck');
+  const [a, ...rest] = mine(b, def);
+  // Only the first one falls, beside the ring: it is pushed in later.
+  put(b, a, { ...ring(def, 0, 9), x: ring(def).x + ZONES[def.to].r + 2 });
+  b.run(3);
+  const old = b.g.active.find((x) => x.def.id === def.id)!;
+  expect(old.trek!.fell.size).toBe(1);
+  const h = new Game(RAPIER);
+  h.load(JSON.parse(JSON.stringify(b.g.save())));
+  const now = h.active.find((x) => x.def.id === def.id)!;
+  expect([...now.trek!.fell]).toEqual([now.items[0]]);
+  expect(now.items).toHaveLength(1 + rest.length);
+});
+
 test('a brief survives a save, a night on the bench and midnight', async () => {
   const { b, def } = await onDay('trip', 'crate');
   mine(b, def).slice(1).forEach((id, i) => put(b, id, ring(def, i)));

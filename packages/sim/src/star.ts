@@ -1,3 +1,4 @@
+import { berth, type Berth } from './cargo';
 import type { Game } from './game';
 import { v3, type Vec } from './math';
 import { DAY_SECONDS, hourAt, ISLANDS, MAP, PADS, START_HOUR } from './terrain';
@@ -51,6 +52,32 @@ export function dropStar(g: Game, at = landing(g)): Star {
   w.emit({ t: 'star', at: from, landed: false });
   g.note(0, 'level', 'Sao rơi!', `Nó rớt gần ${near.name}. Mang về gốc đa Chợ Đêm trước khi trời sáng, còn nóng thì được thưởng thêm.`);
   return g.star;
+}
+
+export interface StarSave {
+  p: Vec;
+  temp: number;
+  night: number;
+  /** How it was falling; nothing once it lies on the ground. */
+  v?: Vec;
+  in?: Berth;
+}
+export function saveStar(g: Game): StarSave | undefined {
+  const it = g.star && g.world.items.get(g.star.item);
+  return it && { p: { ...g.world.itemPos(it.id) }, temp: it.temp, night: g.star!.night, v: g.star!.landed ? undefined : { ...g.world.itemBody(it.id)!.linvel() }, in: berth(g.world, it) };
+}
+/** `cons`: the numbers that the machines have got now, in the order of the save. */
+export function loadStar(g: Game, s: StarSave, cons: readonly number[]): void {
+  const w = g.world;
+  const it = w.spawnItem('star', s.p);
+  it.temp = s.temp;
+  g.star = { item: it.id, landed: !s.v, night: s.night };
+  if (s.v) {
+    const body = w.itemBody(it.id)!;
+    body.setLinearDamping(0);
+    body.setLinvel(s.v, true);
+  }
+  if (s.in && cons[s.in.c]) w.fix(it.id, cons[s.in.c], s.in.p, s.in.box);
 }
 
 /** A town that has just finished an order is left alone with that for so long, s. */
