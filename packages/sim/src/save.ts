@@ -1,4 +1,4 @@
-import type { CargoKind } from './cargo';
+import { berth, type Berth, type CargoKind } from './cargo';
 import { loadCatch, saveCatch, type Book, type CatchSave } from './catch';
 import type { Construct, Part, Pose } from './construct';
 import type { Bond } from './bonds';
@@ -16,6 +16,7 @@ import type { OrderDef } from './orders';
 import { earSave, newEar, type EarSave } from './pavlov';
 import type { Best } from './races';
 import { loadRopes, saveRopes, type RopeSave } from './roping';
+import { loadStar, saveStar, type StarSave } from './star';
 import type { SkyWish } from './weather';
 
 export interface SaveData {
@@ -38,6 +39,8 @@ export interface SaveData {
   dragon?: number;
   gem?: boolean;
   starNight?: number;
+  /** The star of this night that nobody has brought home yet. */
+  star?: StarSave;
   /** Where the animals were, and the bells they know. */
   herd?: Vec[];
   ears?: EarSave[];
@@ -53,10 +56,10 @@ export interface SaveData {
   book?: Book;
   catch?: CatchSave[];
   offers: OrderDef[];
-  active: { def: OrderDef; done: number; /** World time a brief started at. */ t0?: number; items: { kind: CargoKind; temp: number; p: Vec; broken?: boolean; in?: { c: number; p: number; box: boolean } }[] }[];
+  active: { def: OrderDef; done: number; /** World time a brief started at. */ t0?: number; /** Halves of a lamp order that are done. */ night?: boolean; day?: boolean; items: { kind: CargoKind; temp: number; p: Vec; broken?: boolean; /** Came down from high enough for a brief that asks for it. */ fell?: boolean; in?: Berth }[] }[];
   ropes?: RopeSave[];
   /** Crates of goods for a stall, wherever they were left. */
-  packs?: { load: { mat: MatId; n: number }; p: Vec; in?: { c: number; p: number; box: boolean } }[];
+  packs?: { load: { mat: MatId; n: number }; p: Vec; in?: Berth }[];
   constructs: { parts: Part[]; wires: Construct['wires']; pos: Vec; rot: Pose['q']; live: boolean; owner?: number; poses?: Construct['poses']; name?: string; /** Temperature inside each icebox, by part id. */ boxes?: [number, number][] }[];
 }
 
@@ -64,13 +67,13 @@ export function saveGame(g: Game): SaveData {
   const w = g.world;
   for (const m of w.machines.values()) if (m.con.live) m.savePoses();
   return {
-    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, taken: g.taken, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], sunk: g.sunk, best: g.best, hats: g.hats, carp: g.carp, dragon: g.dragon, gem: g.gem, starNight: g.starNight, herd: g.herd.map((i) => w.itemPos(i)), ears: g.herd.map((i) => earSave(g.minds.get(i)?.ear)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
+    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, taken: g.taken, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], sunk: g.sunk, best: g.best, hats: g.hats, carp: g.carp, dragon: g.dragon, gem: g.gem, starNight: g.starNight, star: saveStar(g), herd: g.herd.map((i) => w.itemPos(i)), ears: g.herd.map((i) => earSave(g.minds.get(i)?.ear)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
     today: g.today, deeds: g.deeds, marks: g.marks, bonds: g.bonds, book: g.book, catch: saveCatch(g), ropes: saveRopes(w),
-    active: g.active.map((a) => ({ def: a.def, done: a.done, t0: a.trek?.t0, items: a.items.flatMap((i) => {
+    active: g.active.map((a) => ({ def: a.def, done: a.done, t0: a.trek?.t0, night: a.night, day: a.day, items: a.items.flatMap((i) => {
       const it = w.items.get(i);
-      return it ? [{ kind: it.kind, temp: it.temp, p: w.itemPos(i), broken: it.broken, in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [];
+      return it ? [{ kind: it.kind, temp: it.temp, p: w.itemPos(i), broken: it.broken, fell: a.trek?.fell.has(i) || undefined, in: berth(w, it) }] : [];
     }) })),
-    packs: [...w.items.values()].flatMap((it) => (it.load ? [{ load: it.load, p: w.itemPos(it.id), in: it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box } }] : [])),
+    packs: [...w.items.values()].flatMap((it) => (it.load ? [{ load: it.load, p: w.itemPos(it.id), in: berth(w, it) }] : [])),
     constructs: [...w.constructs.values()].map((c) => ({ parts: c.parts, wires: c.wires, pos: c.pos, rot: c.rot, live: c.live, owner: c.owner || undefined, poses: c.poses, name: c.name, boxes: c.parts.flatMap((p): [number, number][] => (p.kind === 'icebox' ? [[p.id, w.boxes.get(`${c.id}:${p.id}`)?.temp ?? 28]] : [])) })),
   };
 }
@@ -94,12 +97,13 @@ export function loadGame(g: Game, s: SaveData): void {
   }
   loadRopes(w, s.ropes ?? []);
   for (const a of s.active) {
-    const o: ActiveOrder = { def: a.def, done: a.done, items: [], since: s.time, trek: a.def.brief && { ...newTrek(), t0: a.t0 } };
+    const o: ActiveOrder = { def: a.def, done: a.done, items: [], since: s.time, night: a.night, day: a.day, trek: a.def.brief && { ...newTrek(), t0: a.t0 } };
     for (const i of a.items) {
       const it = w.spawnItem(i.kind, i.p, 1);
       it.temp = i.temp;
       it.broken = i.broken;
       if (i.in && ids[i.in.c]) w.fix(it.id, ids[i.in.c], i.in.p, i.in.box);
+      if (i.fell) o.trek?.fell.add(it.id);
       o.items.push(it.id);
     }
     g.active.push(o);
@@ -110,6 +114,7 @@ export function loadGame(g: Game, s: SaveData): void {
     if (k.in && ids[k.in.c]) w.fix(it.id, ids[k.in.c], k.in.p, k.in.box);
   }
   loadCatch(g, s.catch ?? [], ids);
+  if (s.star) loadStar(g, s.star, ids);
   if (s.herd) settleHerd(g, s.herd);
   s.ears?.forEach((e, n) => Object.assign(g.minds.get(g.herd[n]) ?? {}, { ear: newEar(e) }));
   if (s.dug) g.dug = { day: s.dug.day, got: [...s.dug.got], at: buried(w.terrain, s.dug.day) };

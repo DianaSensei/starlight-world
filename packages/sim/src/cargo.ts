@@ -1,5 +1,6 @@
 import type { MatId } from './materials';
 import type { Vec } from './math';
+import type { World } from './world';
 
 /** Corners of a cage around the origin: a small square foot on each of the six sides, and the twelve crossings of its hoops. */
 export function cage(r: number): Float32Array {
@@ -140,3 +141,12 @@ export interface Cargo {
   /** Clamp or icebox holding it. */
   fixed?: { c: number; p: number; box: boolean };
 }
+
+/** The part that holds goods: number of the building in the save, and number of the part. */
+export interface Berth {
+  c: number;
+  p: number;
+  box: boolean;
+}
+/** Where goods sit, as a save writes it down. */
+export const berth = (w: World, it: Cargo): Berth | undefined => it.fixed && { c: [...w.constructs.keys()].indexOf(it.fixed.c), p: it.fixed.p, box: it.fixed.box };

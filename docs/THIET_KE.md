@@ -142,7 +142,7 @@ Ba thứ để lúc nào quần đảo cũng có việc chơi ngoài chở hàng
 | Dốc tuyết | Lăn | 8; 11; 18 |
 | Đường lên Đảo Mây | Cột khí nóng núi lửa rồi thả đèn lồng | 44; 50; 65 |
 
-- **Sao rơi**: mỗi đêm một ngôi, trong khoảng 20 tới 22 giờ 36, rớt xuống một đảo bất kỳ, nặng 22 kg, nóng 900 °C. Mang về gốc đa Chợ Đêm trước 6 giờ sáng được 120 Xu, còn trên 300 °C thêm 80 Xu. Ôm vật trên 120 °C thì nóng dần rồi phải buông; trà đá chịu được. Rơi xuống biển thì nguội nhanh. Gốc đa ở bên kia kênh, nên sao chỉ rơi khi đã bắc được cầu, và không rơi ngay lúc phố vừa xong một đơn.
+- **Sao rơi**: mỗi đêm một ngôi, trong khoảng 20 tới 22 giờ 36, rớt xuống một đảo bất kỳ, nặng 22 kg, nóng 900 °C. Mang về gốc đa Chợ Đêm trước 6 giờ sáng được 120 Xu, còn trên 300 °C thêm 80 Xu. Ôm vật trên 120 °C thì nóng dần rồi phải buông; trà đá chịu được. Rơi xuống biển thì nguội nhanh. Tắt game rồi mở lại trong đêm đó, sao vẫn ở chỗ cũ và nóng như cũ. Gốc đa ở bên kia kênh, nên sao chỉ rơi khi đã bắc được cầu, và không rơi ngay lúc phố vừa xong một đơn.
 - **Mũ**: 18 chiếc, mua bằng Xu hoặc nhận khi xong thử thách (đốm lửa, huy chương vàng, sao). Chỉ để đẹp, cả phố dùng chung. Đậu mới tới được phát một chiếc miễn phí mà chưa ai trong phố đội, để nhìn sau lưng vẫn nhận ra nhau.
 - **Pháo hoa Chợ Đêm**: 20 giờ tới 20 giờ 45 mỗi tối, chỉ để ngắm.
 
