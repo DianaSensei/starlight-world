@@ -141,7 +141,9 @@ export class App {
     window.addEventListener('beforeunload', () => this.link.save());
     // No sound before the first touch, and a phone that slept has stopped it.
     window.addEventListener('pointerdown', () => this.mode === 'play' && this.sound.start());
-    document.addEventListener('visibilitychange', () => this.link.online && stayIn(this.town));
+    // Another tab may be opened next: it finds the town as it is now.
+    document.addEventListener('visibilitychange', () => (this.link.online ? stayIn(this.town) : this.link.save()));
+    window.addEventListener('storage', () => this.link.check());
     const was = stayedIn();
     this.solo(false);
     this.openMenu();
@@ -208,11 +210,12 @@ export class App {
     }
   }
   private start(fresh: boolean, keeps = true): void {
-    this.link = new SoloLink(this.R, this.attach(), this.myName, this.settings.color, fresh, keeps, {
+    const link: Link = (this.link = new SoloLink(this.R, this.attach(), this.myName, this.settings.color, fresh, keeps, {
       // Out of the frame first in which it came to a stop.
       stuck: () => setTimeout(() => this.stuck()),
       unsaved: () => this.tell('Trình duyệt không cho lưu phố này (hết chỗ hoặc đang ở chế độ riêng tư). Đóng trang là mất.'),
-    });
+      taken: () => setTimeout(() => link === this.link && this.backHome('Phố này vừa mở ở một tab khác nên tab này dừng lại. Muốn chơi ở đây thì bấm Chơi tiếp, phố mở lại đúng bản mới nhất.')),
+    }));
   }
   /** Opens a new town in place of a saved one that is of no use, and says so. */
   private anew(): string {
@@ -269,6 +272,7 @@ export class App {
 
   private openMenu(): void {
     this.mode = 'menu';
+    this.link.play(false);
     this.lens.close();
     this.talk.close();
     this.closePanel(false);
@@ -292,6 +296,10 @@ export class App {
     this.ui.append(this.menuBox);
   }
   private play(): void {
+    if (!this.link.play(true)) {
+      this.solo(false);
+      this.link.play(true);
+    }
     this.mode = 'play';
     this.menuBox?.remove();
     this.menuBox = null;

@@ -129,6 +129,11 @@ export class NetLink implements Link {
   save(): boolean {
     return true;
   }
+  /** The server keeps the town, and sees to it that one page plays at a time. */
+  play(): boolean {
+    return true;
+  }
+  check(): void {}
   close(): void {
     window.removeEventListener('online', this.now);
     document.removeEventListener('visibilitychange', this.now);
