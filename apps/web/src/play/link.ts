@@ -62,7 +62,8 @@ export class SoloLink implements Link {
     this.clock += seconds;
     if (this.clock > 20 && this.host.well) {
       this.clock = 0;
-      if (this.save() || !this.keeps || this.told || this.stale) return;
+      // Behind the menu nothing is meant to be saved, so nothing has been refused.
+      if (this.save() || this.idle || !this.keeps || this.told || this.stale) return;
       this.told = true;
       this.say.unsaved();
     }
