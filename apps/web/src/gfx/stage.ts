@@ -82,11 +82,11 @@ export class Stage {
   /** When a picture is drawn, and how many pixels it has. */
   readonly pace: Pace;
 
-  /** `even`, `swift`: the size of the picture that this screen came to the last time, at 60 a second and at one for every refresh. */
-  constructor(canvas: HTMLCanvasElement, readonly tier: Tier, even = START, swift = SWIFT) {
+  /** `even`, `swift`: the size of the picture that this screen came to the last time, at 60 a second and at one for every refresh; `tops`: what was too heavy then. */
+  constructor(canvas: HTMLCanvasElement, readonly tier: Tier, even = START, swift = SWIFT, tops: readonly [even?: number, swift?: number] = []) {
     const q = TIERS[tier];
     this.engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance', adaptToDeviceRatio: false, audioEngine: false });
-    this.pace = new Pace(Math.min(window.devicePixelRatio || 1, q.ratio), even, swift);
+    this.pace = new Pace(Math.min(window.devicePixelRatio || 1, q.ratio), even, swift, tops);
     this.engine.setHardwareScalingLevel(1 / this.pace.ratio);
     this.engine.customAnimationFrameRequester = { requestAnimationFrame: (draw: (t: number) => void) => {
       const next = (t: number): void => void (this.pace.due(t) ? draw(t) : requestAnimationFrame(next));
@@ -182,14 +182,16 @@ export class Stage {
     this.fire.flush(c.position, c.getDirection(RIGHT), c.getDirection(UP));
   }
 
-  onSize: (ratio: number, swift: boolean) => void = () => {};
+  /** The picture has another size now: `ratio` has proved itself, `heavy` was too much. */
+  onSize: (ratio: number, heavy: number | undefined, swift: boolean) => void = () => {};
   /** Before a picture: gives it the size that the card has time for. */
   begin(): void {
     this.finish.samples = Math.min(TIERS[this.tier].msaa, this.pace.lean ? 2 : 4);
     const by = 1 / this.pace.ratio;
     if (Math.abs(this.engine.getHardwareScalingLevel() - by) < 1e-4) return;
     this.engine.setHardwareScalingLevel(by);
-    this.onSize(this.pace.ratio, this.pace.quick);
+    const { ratio, heavy } = this.pace.proven;
+    this.onSize(ratio, heavy, this.pace.quick);
   }
 
   tint(warm: number): void {

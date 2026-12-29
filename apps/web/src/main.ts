@@ -13,7 +13,7 @@ import { Lawn } from './gfx/lawn';
 import { refresh } from './gfx/pace';
 import { Stage, TIERS } from './gfx/stage';
 import { App } from './play/app';
-import { loadSettings, loadSize, saveSize } from './play/store';
+import { loadSettings, loadSize, loadTop, saveSize, saveTop } from './play/store';
 import './ui/style.css';
 import { WorldView } from './view/world';
 
@@ -47,9 +47,9 @@ async function boot(): Promise<void> {
   const [, file] = await Promise.all([RAPIER.init(), fetchKit(), document.fonts.load('600 16px "Baloo 2"', 'Phố Đậu ộ').catch(() => null)]);
   const canvas = document.getElementById('c') as HTMLCanvasElement;
   const tier = loadSettings().tier;
-  const stage = new Stage(canvas, tier, loadSize(tier), loadSize(tier, true));
+  const stage = new Stage(canvas, tier, loadSize(tier), loadSize(tier, true), [loadTop(tier), loadTop(tier, true)]);
   stage.pace.beat = await beat;
-  stage.onSize = (r, swift) => saveSize(tier, r, swift);
+  stage.onSize = (r, heavy, swift) => void (saveSize(tier, r, swift), saveTop(tier, heavy, swift));
   const kit = await readKit(file);
   await light(0.8);
   const terrain = new Terrain();
