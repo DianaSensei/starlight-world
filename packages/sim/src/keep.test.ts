@@ -105,3 +105,25 @@ test('a cart that comes onto a bridge too fast and lets go stays on it', async (
     b.g.world.dispose();
   }
 }, 30000);
+
+test('backing up on a bridge a little askew and letting go does not turn it any further', async () => {
+  for (const turn of [1, -1]) {
+    const { b, c, at } = await ready(39.75);
+    const v = (): number => b.g.world.speedOf(c.id);
+    const go = (secs: number, fwd: () => number, side: number, end: () => boolean): void => {
+      b.run(secs, () => {
+        drive(b.me, { fwd: fwd(), turn: side });
+        return end();
+      });
+    };
+    go(12, () => (v() > 3.5 ? 0 : 1), 0, () => at().x > -25.5);
+    go(3, () => 0, 0, () => v() < 0.2);
+    go(1, () => -1, 0, () => false);
+    go(0.35, () => -1, turn, () => false);
+    const before = at().turned;
+    go(3, () => 0, 0, () => v() < 0.2);
+    expect(Math.abs(at().turned - before)).toBeLessThan(0.12);
+    expect(at().y).toBeGreaterThan(2.8);
+    b.g.world.dispose();
+  }
+}, 30000);

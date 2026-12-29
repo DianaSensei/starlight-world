@@ -786,6 +786,11 @@ export class Machine {
     }
   }
 
+  /** How fast it goes the way its driver looks, below 0 backwards, m/s. */
+  get onward(): number {
+    const b = this.bodies.get(this.mainGroup());
+    return b && b.isDynamic() ? dot(b.linvel(), rotate(b.rotation(), this.seatForward)) : 0;
+  }
   get speed(): number {
     const b = this.bodies.get(this.mainGroup());
     return b && b.isDynamic() ? len(b.linvel()) : 0;

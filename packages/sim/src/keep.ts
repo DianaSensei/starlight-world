@@ -66,8 +66,8 @@ export function keepOn(w: World, m: Machine | undefined, c: Controls): number {
   let was = last.get(m);
   if (!was) last.set(m, (was = { tick: -EVERY, turn: 0, key, since: w.tick }));
   if (was.key !== key) [was.key, was.since] = [key, w.tick];
-  // Also while it rolls on by itself: just before a bridge most drivers let go of the pedal.
-  if (c.fwd < (m.speed > ROLLS ? -0.1 : 0.1) || (key && w.tick - was.since > HELD)) return 0;
+  // Also while it rolls on by itself: just before a bridge most drivers let go of the pedal. Backwards the same wheels would turn it the wrong way.
+  if (c.fwd < (m.onward > ROLLS ? -0.1 : 0.1) || (key && w.tick - was.since > HELD)) return 0;
   if (w.tick - was.tick >= EVERY) [was.tick, was.turn] = [w.tick, feel(w, m)];
   return was.turn;
 }
