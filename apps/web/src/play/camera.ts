@@ -105,6 +105,8 @@ export class Eye {
   self = false;
   /** Something else worth seeing, such as the hook of a crane for its driver: the view moves over to have both in it. */
   heed: Vec | null = null;
+  /** From the bean to what stands still while it goes round in circles, m. */
+  hub: Vec = v3();
   /** What the hand has turned and the view has not yet, rad. */
   private readonly owed = { yaw: 0, pitch: 0 };
   private readonly lean: Vec = v3();
@@ -230,7 +232,8 @@ export class Eye {
     const far = heed ? Math.min(0.5, 6 / Math.max(1, dist(heed, at))) : 0;
     for (const a of ['x', 'y', 'z'] as const) lean[a] += ((heed ? heed[a] - at[a] : 0) * far - lean[a]) * k1;
     const aside = this.hang.step(at, m, this.dist, scale(this.dir, -Math.max(this.far, NEAREST)), dt, (a, b) => !indoors(a) && free(m, a, b) === 1);
-    const want = v3(at.x + lean.x + aside.x, at.y + 0.42 + lean.y + aside.y, at.z + lean.z + aside.z);
+    const hub = scale(this.hub, smoothstep(0, NEAREST, this.dist));
+    const want = v3(at.x + lean.x + aside.x + hub.x, at.y + 0.42 + lean.y + aside.y, at.z + lean.z + aside.z + hub.z);
     if (!this.started || Math.hypot(want.x - this.focus.x, want.y - this.focus.y, want.z - this.focus.z) > 8) {
       Object.assign(this.focus, want);
       this.started = true;
