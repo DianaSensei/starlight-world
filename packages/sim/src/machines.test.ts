@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { Builder } from './builder';
 import { buildPreset } from './presets';
 import { analyse } from './structure';
-import { rotate } from './math';
+import { rotate, type Vec } from './math';
 import { drive, drop, find, makeWorld, pilot, run } from './testkit';
 
 test('a cantilever breaks where hand calculation says', () => {
@@ -107,4 +107,28 @@ test('boat floats level, carries a load and moves', async () => {
   expect(up.y).toBeGreaterThan(0.97);
   expect(a.y).toBeGreaterThan(0.2);
   expect(b.x - a.x).toBeGreaterThan(8);
+});
+
+test('a boat without a driver lies at anchor: a nudge does not send it off, a strong pull does, and it goes again for its driver', async () => {
+  const w = await makeWorld();
+  const c = drop(w, buildPreset('boat'), -60, 1, -330);
+  run(w, 3);
+  const s = find(c, 'seat');
+  const at = (): Vec => w.machines.get(c.id)!.posOf(s);
+  const push = (n: number, secs: number): number => {
+    const a = at();
+    for (let i = 0; i < secs * 60; i++) {
+      w.machines.get(c.id)!.bodyOf(s).applyImpulse({ x: 0, y: 0, z: n / 60 }, true);
+      run(w, 1 / 60);
+    }
+    return Math.hypot(at().x - a.x, at().z - a.z);
+  };
+  expect(push(150, 10)).toBeLessThan(0.5);
+  run(w, 5);
+  expect(push(700, 10)).toBeGreaterThan(3);
+  const p = pilot(w, c);
+  const b = at();
+  drive(p, { fwd: 1 });
+  run(w, 5);
+  expect(at().x - b.x).toBeGreaterThan(8);
 });

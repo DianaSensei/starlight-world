@@ -124,6 +124,8 @@ export interface Cargo {
   /** Order this item belongs to; 0 for free goods. */
   order: number;
   temp: number;
+  /** Still on the stove or in the freezer of whoever sends it: neither cools nor thaws until somebody takes it. */
+  kept?: boolean;
   broken?: boolean;
   /** Water got in, so it no longer floats. */
   soaked?: boolean;

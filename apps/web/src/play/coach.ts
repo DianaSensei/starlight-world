@@ -2,8 +2,11 @@ import type { Mirror, PlayerView } from '@starlight/net';
 import { CANAL, HARBOURS, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type Part, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
-import { crossing, HIGH, ROW, signAt, span, take, type Asked, type Board, type Crossing, type Lead, type Line } from './bridge';
+import { crossing, HIGH, ROW, signAt, span, take, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
+import { hoisting } from './hoisting';
+import { lighting } from './lighting';
+import { TRIPS } from './trips';
 import { sagOf, Slowly } from './pull';
 
 /** So near a harbour somebody may like to hear of fishing, m. */
@@ -22,8 +25,8 @@ export class Coach {
   signs: Tag[] = [];
   /** The pull it asks for: rough aim is enough for that one. */
   lead: Lead | null = null;
-  /** Where it wants a foundation on the ground. */
-  foot: Vec | null = null;
+  /** Where it wants a foundation, or a drawing, on the ground. */
+  foot: Foot | null = null;
   /** The loaded cart it asks to be driven. */
   board: Board | null = null;
   later = '';
@@ -42,7 +45,7 @@ export class Coach {
   /** It broke, so whoever has been over it needs to hear about it once more. */
   private again = false;
   private sag = new Slowly<Part | null>();
-  private readonly carting: Carting;
+  private readonly trips: readonly (readonly [string, Carting])[];
   /** Since when it swims and last stood on its feet, how often it has come out by the sign, and where that points. */
   private wet = 0;
   private stood = 0;
@@ -53,7 +56,7 @@ export class Coach {
   private readonly since = new Map<string, number>();
 
   constructor(private readonly keys: { readonly touch: boolean }, private readonly way: Ashore, private readonly terrain: Terrain) {
-    this.carting = new Carting(terrain);
+    this.trips = TRIPS.map((t) => [t.order, new Carting(terrain, t)]);
   }
 
   say(m: Mirror, bar: readonly (PartKind | null)[], time: number, hold: Hold = { tool: { t: 'none' }, pulls: false }): Line | null {
@@ -159,10 +162,10 @@ export class Coach {
     if (ask) return [`${ask.who} có việc cho bạn. Đi theo nhãn trắng tới gặp, hoặc bấm `, ['J'], ' mở sổ đơn.'];
     if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
     if (!t.orders.length && t.done.includes('cart') && !t.stats.briefs && once('brief', 20)) return ['Hôm nay có ba đề ráp máy, mỗi đề một luật riêng. Bấm ', ['J'], ', chọn Đề hôm nay.'];
-    const cart = t.orders.find((o) => o.id === 'cart');
-    const aid = cart && this.carting.next(m, cart.items, time, asked, hold);
+    const [id, by] = this.trips.find(([x]) => has(x)) ?? [];
+    const aid = by?.next(m, t.orders.find((o) => o.id === id)!.items, time, asked, hold) ?? hoisting(m, this.terrain, asked, hold) ?? lighting(m, asked, hold);
     if (aid) {
-      if (aid.sign) [this.signs, this.later] = [[aid.sign], 'cart'];
+      if (aid.sign) [this.signs, this.later] = [[aid.sign], id ?? (has('bell') ? 'bell' : 'lamps')];
       this.lead = aid.lead ?? null;
       this.foot = aid.foot ?? null;
       this.board = aid.board ?? null;
@@ -171,8 +174,8 @@ export class Coach {
     const job = t.orders.find((o) => o.story && o.id !== 'bridge' && o.id !== 'cart' && !kitOf(o.id).every((k) => bar.includes(k) || partDef(k).level > t.level));
     if (job && once(job.id, 25)) return ['Bấm ', ['J'], ' rồi chọn Xếp vào ô nhanh để có sẵn linh kiện cho đơn này.'];
     if (!t.orders.length && t.done.includes('bridge') && !this.roped && !t.found.includes('zipline') && once('rope', 24)) return touch ? ['Chạm Dây thừng rồi buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'] : ['Bấm ', ['U'], ' cầm dây thừng, buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'];
-    const by = me && HARBOURS.some((h) => Math.hypot(h.x - me.track.p.x, h.z - me.track.p.z) < QUAY);
-    if (by && !me.rod && !t.orders.length && !Object.keys(t.book ?? {}).length && once('fish', 24)) return touch ? ['Đang đứng ở bến: chạm hình phao câu để lấy cần. Giữ Quăng câu lấy đà rồi thả, phao chìm hẳn thì giật.'] : ['Đang đứng ở bến: bấm ', ['I'], ' lấy cần câu. Giữ chuột trái lấy đà rồi thả, phao chìm hẳn thì giật.'];
+    const quay = me && HARBOURS.some((h) => Math.hypot(h.x - me.track.p.x, h.z - me.track.p.z) < QUAY);
+    if (quay && !me.rod && !t.orders.length && !Object.keys(t.book ?? {}).length && once('fish', 24)) return touch ? ['Đang đứng ở bến: chạm hình phao câu để lấy cần. Giữ Quăng câu lấy đà rồi thả, phao chìm hẳn thì giật.'] : ['Đang đứng ở bến: bấm ', ['I'], ' lấy cần câu. Giữ chuột trái lấy đà rồi thả, phao chìm hẳn thì giật.'];
     return null;
   }
 }

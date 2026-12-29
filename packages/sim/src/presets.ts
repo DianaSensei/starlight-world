@@ -42,7 +42,7 @@ export const PRESETS = {
   },
   boat: {
     name: 'Thuyền phao',
-    text: 'Phao hai bên, hai chân vịt đuôi, khoang hàng rộng ba ô có thành. Chở được khoảng 800 kg.',
+    text: 'Phao hai bên, hai chân vịt đuôi, khoang hàng rộng ba ô có thành. Chở được khoảng 800 kg. Không ai lái thì tự thả neo.',
     build(b) {
       b.box('wood', 0, 0, -2, 5, 0, 2);
       b.box('wood', 6, 0, -1, 7, 0, 1);
