@@ -47,6 +47,8 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 18 | Sửa lỗi | Chủ dự án chọn sửa ngày 27/12: tải lại thì đơn đèn đường mất nửa đã xong, sao rơi biến mất; nối hai công trình thì hàng trong thùng lạnh rơi ra và ấm lên | Lưu rồi mở lại: đơn đèn, món đã thả từ trên trời và sao rơi (đang rơi, nằm đất, trong thùng) còn y nguyên; nối công trình xong hàng vẫn ở trong thùng và vẫn lạnh; phố lưu từ trước vẫn mở được | Xong (#536) |
 | 19 | Sửa lỗi | Lỗi chặn: phố riêng mở ở hai tab thì tab cũ ghi đè, mất tiến độ của tab kia | Tab đứng ở màn hình đầu không bao giờ lưu; tab mở sau được chơi tiếp, tab trước dừng lại và nói vì sao; phố lưu từ trước vẫn mở và lưu được | Xong (#537) |
 | 20 | Điều chỉnh | Chủ dự án chọn sửa ngày 27/12: mua nguyên liệu ở sạp, chế rồi bán lại ngay cho sạp ra Xu vô hạn (rõ nhất là hydro) | Thử mọi công thức, mọi cỡ mẻ, mọi cách nung và nhiều bước nối nhau: không cách nào bán lại được hơn tiền đã mua; đồ thô và giá ở quầy tự mở giữ nguyên | Xong (#538) |
+| 21 | Sửa lỗi | Đơn xe thồ: hàng đã đủ trên xe, đứng cuối xe nhìn về ghế lái thì nút vàng lại là "Ôm" và nhấc thùng xuống | Từ mọi phía với tới được xe, nút vàng đều là lên ghế lái; muốn lấy thùng xuống thì bấm Món khác | Xong (#540) |
+| 22 | Sửa lỗi | Nhả ga lúc xe còn chạy thì mất lái: giữ trái hay phải xe cũng lệch cùng một phía, dễ tụt bánh khỏi mép cầu | Nhả ga ở 6 m/s thì xe vẫn rẽ đúng phía phím đang giữ và vẫn hãm; vào cầu nhanh rồi nhả ga vẫn ở trên cầu; đơn xe thồ giao đủ hàng với 25 nhịp lên xe khác nhau | Xong (#540) |
 
 **Tiêu chí đạt**
 
