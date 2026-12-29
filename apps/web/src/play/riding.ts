@@ -1,7 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { clamp, rotate, smoothstep, v3, type Vec } from '@starlight/sim';
+import { add, clamp, dot, localCentre, rotate, scale, smoothstep, sub, v3, type Part, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
-import { Swing } from './calm';
+import { Spring, Swing, wrap } from './calm';
 import type { Eye } from './camera';
 import type { Below } from './pilot';
 
@@ -19,6 +19,10 @@ const EASES = 1.2;
 const TURNS = 0.9;
 const SWERVES = 0.08;
 const TILTS = 0.8;
+/** A machine that turns so fast, rad/s, and gets ahead no faster than this, m/s, turns on the spot; the lens goes over to its middle in about this time, s. */
+const SPINS = [0.5, 1.2] as const;
+const STAYS = [0.6, 2] as const;
+const SETTLES = 0.5;
 /** How strongly the view may turn by itself after the mouse has rested for so long, 0..1. */
 export const ease = (idle: number): number => smoothstep(RESTS, RESTS + EASES, idle);
 
@@ -26,6 +30,12 @@ export const ease = (idle: number): number => smoothstep(RESTS, RESTS + EASES, i
 export class Riding {
   /** Of the seat, m/s. */
   speed = 0;
+  /** How much of that goes the way the seat looks or back: on a cart that turns on the spot the seat goes round fast, and yet nowhere. */
+  private going = 0;
+  /** Where the seat looks to, rad, how fast that turns, rad/s, and how much of a turn on the spot it is, 0..1. */
+  private heading = 0;
+  private spin = 0;
+  private readonly round = new Spring(0);
   /** Where the flying machine would come down. */
   drop: Below | null = null;
   private seat: { con: number; part: number } | null = null;
@@ -51,7 +61,9 @@ export class Riding {
     this.sat = seated ? this.sat + dt : 0;
     if (!seated) {
       this.seat = null;
-      this.speed = 0;
+      this.speed = this.going = this.spin = 0;
+      this.round.put(0);
+      this.eye.hub = scale(this.eye.hub, Math.exp((-3 * dt) / SETTLES));
       return null;
     }
     let c = this.seat ? m.cons.get(this.seat.con) : undefined;
@@ -73,12 +85,24 @@ export class Riding {
     const pose = partPose(c, part);
     const { last, eye } = this;
     const v = last && dt > 0 ? Math.hypot(pose.p.x - last.x, pose.p.y - last.y, pose.p.z - last.z) / dt : 0;
+    const f = rotate(pose.q, v3(0, 0, 1));
+    if (v < 90) {
+      const soon = Math.min(1, dt * 5);
+      this.speed += (v - this.speed) * soon;
+      this.going += ((last && dt > 0 ? Math.abs(dot(sub(pose.p, last), f)) / dt : 0) - this.going) * soon;
+      const to = Math.atan2(f.x, f.z);
+      this.spin += ((last && dt > 0 ? Math.abs(wrap(to - this.heading)) / dt : 0) - this.spin) * soon;
+      this.heading = to;
+    }
+    // Round and round with the seat the lens would go in circles: it stays over the middle of the machine instead.
+    const round = this.round.to(smoothstep(...SPINS, this.spin) * (1 - smoothstep(...STAYS, this.going)), SETTLES, dt);
+    const off = round > 1e-3 ? sub(this.middle(c, part), pose.p) : v3();
+    eye.hub = v3(off.x * round, 0, off.z * round);
     this.last = pose.p;
-    if (v < 90) this.speed += (v - this.speed) * Math.min(1, dt * 5);
     // The view swings behind the machine when the mouse has rested for a good while: whoever looks aside on purpose is left alone.
-    const eager = ease(idle) * smoothstep(1, 4.5, this.speed);
+    // Nor does it run after a machine that turns on the spot: that goes round faster than the view may, which would sway to and fro.
+    const eager = ease(idle) * smoothstep(1, 4.5, this.going);
     if (eager > 0) {
-      const f = rotate(pose.q, v3(0, 0, 1));
       let d = Math.atan2(f.x, f.z) - eye.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       // Somebody who looks back on purpose goes on doing so. Who got in from the front and has not touched the mouse since does not mean to.
@@ -93,6 +117,13 @@ export class Riding {
     let r = 0;
     for (const p of c.parts) r = Math.max(r, Math.hypot(p.x - part.x, p.y - part.y, p.z - part.z) * 0.5);
     return { con: c, part: part.id, size: clamp(r * 0.8 + 1.2, 1.5, 9) };
+  }
+  /** The middle of the part of the machine that the seat is fixed to. */
+  private middle(c: ConView, seat: Part): Vec {
+    const body = c.bodies.get(seat.g);
+    if (!body) return partPose(c, seat).p;
+    const own = c.parts.filter((p) => p.g === seat.g);
+    return add(body.p, rotate(body.q, scale(own.reduce((a, p) => add(a, localCentre(p)), v3()), 1 / own.length)));
   }
   /** Coming down, the view tips over so the pilot sees what is below, and rights itself afterwards. */
   private peek(idle: number, down: boolean, dt: number): void {

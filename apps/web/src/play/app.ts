@@ -385,6 +385,8 @@ export class App {
     this.veil.hidden = false;
     this.keys.clear();
     this.keys.unlock();
+    // The town stands still from here on, and whoever opens it in another window now is to find it as it is.
+    if (p === 'pause') this.link?.save();
   }
   private closePanel(relock: boolean): void {
     if (this.panel && this.panel !== 'pause') this.link?.save();

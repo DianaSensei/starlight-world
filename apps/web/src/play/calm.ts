@@ -152,10 +152,10 @@ export class Height {
   private stands = NaN;
   private was = 0;
   /** `y`: where the bean is now; `far`: how far away the lens is, 0 in its eyes; `air`: it is off the ground; `rides`: something carries it. */
-  step(y: number, far: number, air: Air, rides: boolean, dt: number): number {
+  step(y: number, far: number, air: Air, rides: boolean, dt: number, bean = y): number {
     const { spring } = this;
-    const goes = Math.abs(y - this.was) / Math.max(dt, 0.004);
-    this.was = y;
+    const goes = Math.abs(bean - this.was) / Math.max(dt, 0.004);
+    this.was = bean;
     if (!(Math.abs(y - spring.at) < LOST) || Number.isNaN(this.stands)) {
       this.stands = y;
       spring.put(y);

@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { v3 } from '@starlight/sim';
+import { add, addScaled, rotate, sub, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import type { Eye } from './camera';
 import { Riding } from './riding';
@@ -11,7 +11,7 @@ function drive(yaw: number, seconds: number, mouse: (t: number) => number | null
   const body = { p: v3(), q: { x: 0, y: 0, z: 0, w: 1 } };
   const con = { id: 5, parts: [seat], byId: new Map([[1, seat]]), bodies: new Map([[0, body]]) };
   const m = { cons: new Map([[5, con]]) } as unknown as Mirror;
-  const eye = { yaw, pitch: 0.3 };
+  const eye = { yaw, pitch: 0.3, hub: v3() };
   const riding = new Riding(eye as unknown as Eye);
   // The mouse has rested for long before somebody sits down.
   let idle = 5;
@@ -39,4 +39,44 @@ test('whoever looks aside or up is left alone for a good while', () => {
 });
 test('whoever looks back on purpose goes on doing so', () => {
   expect(drive(AHEAD, 12, (t) => (t < 3 ? AHEAD + 3 : null)).yaw).toBeCloseTo(AHEAD + 3, 5);
+});
+
+/** A cart of three metres, its seat at the front end, that turns on the spot by `rate`, rad/s, or drives in a circle at `ahead`, m/s. */
+function round(rate: number, ahead: number, seconds: number): { turned: number; sways: number; bean: number } {
+  const part = (id: number, kind: string, x: number) => ({ id, kind, x, y: 0, z: 0, g: 0, dir: 2, yaw: 1, cfg: {} });
+  const parts = [...Array.from({ length: 5 }, (_, i) => part(2 + i, 'wood', i)), part(1, 'seat', 5)];
+  const body = { p: v3(), q: { x: 0, y: 0, z: 0, w: 1 } };
+  const con = { id: 5, parts, byId: new Map(parts.map((p) => [p.id, p])), bodies: new Map([[0, body]]) };
+  const m = { cons: new Map([[5, con]]) } as unknown as Mirror;
+  const eye = { yaw: Math.PI / 2, pitch: -0.2, hub: v3() };
+  const riding = new Riding(eye as unknown as Eye);
+  const middle = v3(1.25, 0, 0);
+  const at = v3();
+  let turned = 0;
+  const lens: number[] = [];
+  const bean: number[] = [];
+  for (let t = 0; t < seconds; t += STEP) {
+    const a = rate * t;
+    body.q = { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) };
+    const nose = rotate(body.q, v3(1, 0, 0));
+    Object.assign(at, addScaled(at, nose, ahead * STEP));
+    body.p = sub(at, rotate(body.q, middle));
+    const seat = add(body.p, rotate(body.q, v3(2.5, 0, 0)));
+    const was = eye.yaw;
+    riding.frame(m, true, seat, 9, false, STEP);
+    turned = Math.max(turned, Math.abs(eye.yaw - was) / STEP);
+    if (t > seconds - 3) lens.push(seat.x + eye.hub.x), bean.push(seat.x);
+  }
+  const wide = (a: number[]): number => Math.max(...a) - Math.min(...a);
+  return { turned, sways: wide(lens), bean: wide(bean) };
+}
+test('while a machine turns on the spot the view stands still, and only the bean goes round in it', () => {
+  for (const rate of [2.7, -1.6]) {
+    const r = round(rate, 0, 8);
+    expect(r.bean).toBeGreaterThan(2);
+    expect(r.turned).toBe(0);
+    expect(r.sways).toBeLessThan(0.15);
+  }
+  // In a bend it still comes along behind the machine.
+  expect(round(0.6, 5, 8).turned).toBeGreaterThan(0.5);
 });
