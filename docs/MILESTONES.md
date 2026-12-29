@@ -64,11 +64,46 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 **Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 2, mang phố riêng vào phố chung, mật khẩu phố, máy chủ ngoài internet.
 
+## 0.3.0: Phố lên đèn (đang làm)
+
+**Mục tiêu:** từ phố cấp 2, người mới, một mình hay cùng bạn trong nhà, chơi trọn bốn đơn cấp 2 chỉ nhờ chỉ dẫn trên màn hình. Chơi chung thấy nhẹ tay như chơi một mình, và chơi lâu không say.
+
+| # | Loại | Việc | Xong khi | Tình trạng |
+| --- | --- | --- | --- | --- |
+| 1 | Tính năng | Nhãn dẫn từng bước cho bốn đơn cấp 2: phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả bốn đơn | Đã viết, đang chơi thử |
+| 2 | Tính năng | Làm xong đơn đèn đường thì cả phố tối sáng lên thật | Ảnh 21 giờ trước và sau đơn: mặt đường sáng hơn ít nhất 25 %, đèn soi lên đường ướt và mặt kênh, mức Thấp cũng thấy khác; card tốn thêm không quá 0,4 ms | Chưa làm |
+| 3 | Tính năng | Mang phố riêng vào phố chung để bạn bè cùng xây tiếp | Mở phố riêng thành phố chung bằng một nút; công trình, hàng, Xu và đơn còn nguyên; phố riêng không mất | Chưa làm |
+| 4 | Điều chỉnh | Phố chung: đậu của mình đáp phím ngay | Bước đầu dưới 80 ms, đứng lại dưới 90 ms, kể cả khi đường truyền chậm 40 ms mỗi chiều (trước đó 200 và 247 ms); không lấn vào tường, không giật khi máy chủ trả lời | Đã viết, đang chơi thử |
+| 5 | Điều chỉnh | Phím nhảy dễ hơn | Chạm nhanh cỡ nào cũng tính; sớm 120 ms trước khi chạm đất hay muộn 100 ms sau mép vẫn nhảy; nhấn sát đất không bung đèn lồng | Đã viết, đang chơi thử |
+| 6 | Điều chỉnh | Lái xe không say: xe xoay tại chỗ thì khung nhìn không đảo qua đảo lại | Giữ trái hay phải 9 giây với cả bốn xe mẫu: khung nhìn không tự xoay (trước đó đảo qua lại 43 độ mỗi giây), thả phím mới từ từ về sau xe | Đã viết, đang chơi thử |
+| 7 | Điều chỉnh | Chạm đất sau khi buông dây êm hơn; ngồi ghế mà lưng sát tường thì khung nhìn quay về phía trống | Buông dây ở độ cao 10 m: khung nhìn không khựng quá 310 m/s² (trước đó 351); ghế tời ở chòi gác nhìn thấy cả móc lẫn chuông | Đã viết, đang chơi thử |
+| 8 | Điều chỉnh | Mùa đông và bão không nặng hơn trời đẹp | Mức Cao, máy M1 Pro, cỡ hình 1,4: chỗ nào và thời tiết nào một khung hình cũng tốn card không quá 13 ms (trước đó tới 14,9), hình trông như cũ | Đã viết một phần |
+| 9 | Tính năng | Cài đặt cho biết hình có mượt trên máy đang chơi hay không | Một dòng ghi số hình mỗi giây, phần trăm hình trễ và cỡ hình trong 10 giây vừa rồi | Đã viết, chờ gộp |
+| 10 | Điều chỉnh | Phố chung lưu dày hơn, và mở bảng Tạm dừng là lưu | Máy chủ mất điện thì phố lùi lại không quá 10 giây (trước đó 60); mở Tạm dừng xong thì cửa sổ khác thấy phố mới nhất | Đã viết một phần |
+| 11 | Sửa lỗi | Phở, kem nguội hay chảy ngay lúc còn nằm trong kho | Nhấc lên mới bắt đầu tính; hỏng thì lời dẫn nói cách gọi lại hàng | Đã viết, đang chơi thử |
+| 12 | Sửa lỗi | Cầm linh kiện ngắm quá tầm thì nó nhảy về sát chân | Ngắm xa cỡ nào linh kiện cũng dừng ở chỗ xa nhất còn với tới, không nhảy | Chưa làm |
+| 13 | Sửa lỗi | Điện thoại nhỏ: thẻ tên món khuất sau nút vàng, nhãn dẫn đè nhãn khác, thông báo đè thẻ đơn | Chơi bốn đơn cấp 2 bằng ngón tay ở bề ngang 568, 667 và 844: không chữ nào bị chữ hay nút khác che quá 3 giây | Chưa làm |
+| 14 | Điều chỉnh | Góp ý khi chơi: thêm chi tiết nhìn gần, ở đúng những chỗ của bốn đơn: nồi phở, chuông trên chòi gác, cột đèn chợ, bến Làng Chài | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; nồi phở nóng nhìn khác nồi nguội; chợ tốn thêm không quá 0,3 ms | Chưa làm |
+| 15 | Điều chỉnh | Góp ý khi chơi: mở lại trang thì hình không vấp vì thử lại cỡ hình quá nặng | Mở trang lần hai rồi chơi 5 phút: dưới 0,3 % hình trễ | Chưa làm |
+
+**Tiêu chí đạt**
+
+1. Từ một phố vừa lên cấp 2, một kịch bản chỉ làm theo chỉ dẫn, tay ngắm lệch như người thật, xong cả bốn đơn ba lần liền, không kẹt, không lỗi trang. Ba đơn cấp 1 vẫn chạy trọn như ở 0.2.0.
+2. Hai người chung một phố làm xong đơn phở và đơn đèn đường.
+3. Khung điện thoại 667 × 331 và 844 × 390: làm trọn đơn phở và đơn chuông bằng ngón tay.
+4. Ba máy chung một phố trong 10 phút, một máy rớt mạng rồi tự vào lại; đậu của mình đáp phím đúng mục 4 suốt thời gian đó.
+5. Đi, chạy, nhảy, bơi, lái, đu dây, xoay tại chỗ: khung nhìn không nhảy, không rung, không tự xoay quá 1,5 rad/s.
+6. Phố lưu từ 0.1.0, 0.1.1 và 0.2.0 mở ra vẫn đứng nguyên và chơi tiếp được.
+7. `reach.mjs` từ 98 %, `fit.mjs` 100 %; vào phố dưới 10 giây; khung hình giữa không quá 16,7 ms ở mức Cao trên máy M1 Pro; máy chủ chạy 30 phút bộ nhớ không tăng dần.
+8. Kiểm tra tự động, kiểu và bản dựng đều đạt trên đúng commit phát hành.
+9. Máy thật: một điện thoại và một máy thứ hai. Chưa ai thử thì ghi trong phần lỗi đã biết.
+
+**Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 3, mật khẩu phố, máy chủ ngoài internet, nối tài khoản Starlight, chỗ mới trên đảo.
+
 ## Các bản sau
 
 Mới là phác thảo. Phạm vi từng bản chốt khi bản trước cắt xong, sau khi có góp ý từ người chơi.
 
-- **0.3.0, Phố lên đèn:** bốn đơn cấp 2 (phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài) có chỉ dẫn từng bước; mang phố riêng vào phố chung.
 - **0.4.0, Đi xa:** ba đơn cấp 3 (thùng sắt, kem lạnh, điện gió) và đường đi giữa các đảo.
 - **0.5.0, Thắp Đèn Lớn:** ba đơn cuối, cảnh kết, và những gì giữ người chơi ở lại sau đó.
 - **1.0.0:** cả 13 đơn đã chơi trọn, nối với tài khoản và cửa hàng của Starlight.
