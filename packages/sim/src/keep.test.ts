@@ -60,3 +60,70 @@ test('in the open it leaves the wheel alone, and near an edge a key still has th
   expect(Math.abs(at().turned)).toBeGreaterThan(0.5);
   b.g.world.dispose();
 }, 30000);
+
+test('whoever lets go of the pedal still steers, to the side of the key', async () => {
+  const turned: number[] = [];
+  for (const turn of [1, -1]) {
+    const b = await Bot.at('cart');
+    b.g.sandbox = true;
+    b.go(-90, 4, 40);
+    const c = b.stamp('cart', -88, 3, 40, 0);
+    b.sit(c);
+    const m = b.g.world.machines.get(c.id)!;
+    const seat = c.parts.find((p) => p.kind === 'seat')!;
+    b.run(3, () => {
+      drive(b.me, { fwd: 1 });
+      return b.g.world.speedOf(c.id) > 6;
+    });
+    b.run(1, () => {
+      drive(b.me, { fwd: 0, turn });
+      return false;
+    });
+    const f = rotate(m.rotOf(seat), v3(0, 0, 1));
+    turned.push(Math.atan2(f.x, f.z) - Math.PI / 2);
+    // Letting go still brakes.
+    expect(b.g.world.speedOf(c.id)).toBeLessThan(3);
+    b.g.world.dispose();
+  }
+  expect(turned[0]).toBeLessThan(-0.4);
+  expect(turned[1]).toBeGreaterThan(0.4);
+  expect(turned[0] + turned[1]).toBeCloseTo(0, 1);
+}, 30000);
+
+test('a cart that comes onto a bridge too fast and lets go stays on it', async () => {
+  for (const off of [-1, 0.8, 1.2]) {
+    const { b, at } = await ready(39.75 + off);
+    let slows = false;
+    b.run(20, () => {
+      const v = b.g.world.speedOf(b.me.seat!.c);
+      slows ||= at().x > -35;
+      drive(b.me, { fwd: slows && v > 2.5 ? 0 : 1 });
+      return at().x > -24 || at().y < 2.6;
+    });
+    expect(at().x).toBeGreaterThan(-24);
+    expect(at().y).toBeGreaterThan(2.8);
+    b.g.world.dispose();
+  }
+}, 30000);
+
+test('backing up on a bridge a little askew and letting go does not turn it any further', async () => {
+  for (const turn of [1, -1]) {
+    const { b, c, at } = await ready(39.75);
+    const v = (): number => b.g.world.speedOf(c.id);
+    const go = (secs: number, fwd: () => number, side: number, end: () => boolean): void => {
+      b.run(secs, () => {
+        drive(b.me, { fwd: fwd(), turn: side });
+        return end();
+      });
+    };
+    go(12, () => (v() > 3.5 ? 0 : 1), 0, () => at().x > -25.5);
+    go(3, () => 0, 0, () => v() < 0.2);
+    go(1, () => -1, 0, () => false);
+    go(0.35, () => -1, turn, () => false);
+    const before = at().turned;
+    go(3, () => 0, 0, () => v() < 0.2);
+    expect(Math.abs(at().turned - before)).toBeLessThan(0.12);
+    expect(at().y).toBeGreaterThan(2.8);
+    b.g.world.dispose();
+  }
+}, 30000);

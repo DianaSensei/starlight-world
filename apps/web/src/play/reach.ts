@@ -53,6 +53,8 @@ export class Reach {
   private list: Near[] = [];
   /** The cart whose driver is waited for. */
   board: Board | null = null;
+  /** Its nearest part in reach that leads to the seat: from the far end the seat itself is too far away. */
+  private side: Hit | null = null;
 
   constructor(private readonly m: Mirror, private readonly terrain: Terrain, private readonly nodes: () => readonly ResourceNode[]) {}
 
@@ -63,6 +65,7 @@ export class Reach {
     const sure = this.worth(direct, want);
     const me = you.track.p;
     const list: Near[] = (this.list = []);
+    this.side = null;
     const offer = (hit: Hit, at: Vec, r: number, less = 0, arms = ARMS): void => {
       const d = sub(at, me);
       const gap = Math.max(0, len(d) - r);
@@ -89,8 +92,8 @@ export class Reach {
     const { board } = this;
     const lies = (h?: Hit | null): boolean => h?.t === 'item' && !!board?.load.has(h.id);
     if (want === 'use' && (lies(direct) || lies(list[0]?.hit))) {
-      const seat = list.find((n) => n.hit.t === 'part' && n.hit.con.id === board!.con && n.hit.part.kind === 'seat');
-      if (seat) return this.keep(seat.hit);
+      const seat = list.find((n) => n.hit.t === 'part' && n.hit.con.id === board!.con && n.hit.part.kind === 'seat')?.hit ?? this.side;
+      if (seat) return this.keep(seat);
     }
     // A friend beside a load for several is there to help, not to be picked up.
     const load = direct?.t === 'bean' && list.find((n) => n.score < 1.3 && n.hit.t === 'item' && this.heavy(n.hit.id));
@@ -223,6 +226,7 @@ export class Reach {
           const at = add(body.p, rotate(body.q, v3(p.x * CELL, p.y * CELL, p.z * CELL)));
           if (good) offer({ t: 'part', d, at, con: c, part: p, face: 2 as Dir }, at, 0.3);
           if (seat && d < (near?.d ?? 9)) near = { d, p, at };
+          if (seat && c.id === this.board?.con && (p === seat || !handy(p)) && d < (this.side?.d ?? 9)) this.side = { t: 'part', d, at, con: c, part: p, face: 2 as Dir };
         }
       }
       // Any side of a vehicle leads to its seat.
