@@ -5,7 +5,7 @@ import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
 import { Widening, type Aid } from './bridge';
 import { Carting, type Hold } from './carting';
-import { Reach } from './reach';
+import { handy, Reach } from './reach';
 
 beforeAll(() => RAPIER.init());
 
@@ -155,10 +155,36 @@ test('whoever only does what the signs say has the third order delivered', () =>
       };
       expect(new Set(meant(null))).toEqual(new Set(['item']));
       expect(new Set(meant(board))).toEqual(new Set(['seat']));
+      // The far end of the cart is too long a way from the seat for the arms. There its nearest side does it.
+      const own = cart!.parts.filter((x) => x.kind !== 'seat').map((x) => partPose(cart!, x).p);
+      const [x0, x1, z0, z1] = [Math.min(...own.map((q) => q.x)), Math.max(...own.map((q) => q.x)), Math.min(...own.map((q) => q.z)), Math.max(...own.map((q) => q.z))];
+      // Clear of the wheels, or the cart is pushed off its way.
+      const ROOM = 1.1;
+      const round = (asked: typeof board | null): string[] => {
+        const reach = new Reach(m, w.terrain, () => []);
+        reach.board = asked ?? null;
+        const out: string[] = [];
+        for (let i = 0; i < 28; i++) {
+          const k = (i % 7) / 6;
+          const [x, z] = [[x0 + (x1 - x0) * k, z0 - ROOM], [x0 + (x1 - x0) * k, z1 + ROOM], [x0 - ROOM, z0 + (z1 - z0) * k], [x1 + ROOM, z0 + (z1 - z0) * k]][Math.floor(i / 7)];
+          go(x, z);
+          const at = m.players.get(me.id)!.track.p;
+          const flat = Math.hypot(seat.x - at.x, seat.z - at.z);
+          const pos = v3(at.x - ((seat.x - at.x) / flat) * 2.5, at.y + 1.5, at.z - ((seat.z - at.z) / flat) * 2.5);
+          const eye = { pos, dir: norm(sub(seat, pos)), yaw: Math.atan2(seat.x - at.x, seat.z - at.z) };
+          const id = [...board!.load].sort((a, b) => dist(m.items.get(a)!.track.p, at) - dist(m.items.get(b)!.track.p, at))[0];
+          const hit = reach.find({ t: 'item', d: 2, at: m.items.get(id)!.track.p, id }, 'use', eye);
+          out.push(hit?.t === 'part' && hit.con.id === cart!.id && (hit.part.kind === 'seat' || !handy(hit.part)) ? 'seat' : `${hit?.t} at ${x.toFixed(1)} ${z.toFixed(1)}`);
+        }
+        return out;
+      };
+      expect(round(null).filter((k) => k.startsWith('item')).length).toBeGreaterThan(20);
+      expect(new Set(round(board))).toEqual(new Set(['seat']));
       go(p.x + 1.6, p.z);
       cmd({ c: 'use', con: cart!.id, part: cart!.parts.find((x) => x.kind === 'seat')!.id });
       hold.ride = m.cons.get(bean.seat!.c);
       let to: Aid['sign'] | undefined = sign;
+      let near = false;
       expect(wait(3600, () => {
         const c = m.cons.get(hold.ride!.id)!;
         const seat = partPose(c, c.parts.find((x) => x.kind === 'seat')!);
@@ -172,7 +198,8 @@ test('whoever only does what the signs say has the third order delivered', () =>
         const q = c.bodies.get(c.parts[0].g)!.q;
         const ahead = Math.atan2(1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.z - q.w * q.y));
         const off = Math.atan2(goal.x - seat.p.x, goal.z - seat.p.z) - ahead;
-        const near = !to && Math.hypot(goal.x - seat.p.x, goal.z - seat.p.z) < 1.5;
+        // Once there it is held still, also when it rolls on a little.
+        near ||= !to && Math.hypot(goal.x - seat.p.x, goal.z - seat.p.z) < 1.5;
         bean.input.drive = { fwd: near || w.speedOf(c.id) > (seat.p.x < -48 ? 7 : 3.5) ? 0 : 1, turn: near ? 0 : Math.max(-1, Math.min(1, -Math.atan2(Math.sin(off), Math.cos(off)) * 2)), act: 0, down: 0 };
         expect(seat.p.y).toBeGreaterThan(2.5);
         return game.done.includes('cart');

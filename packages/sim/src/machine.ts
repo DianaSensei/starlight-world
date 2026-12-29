@@ -42,6 +42,8 @@ export const LOCK = 0.42;
 const SWAY = 4;
 /** Close to an edge a tap on a key counts that much, and the machine steers with it. */
 const KEYS = 0.6;
+/** Rolling faster than this it steers like a vehicle on the move, also for whoever has let go of the pedal; slower it turns on the spot, m/s. */
+export const ROLLS = 1.5;
 export const NO_CONTROLS: Controls = { fwd: 0, turn: 0, act: 0, down: 0 };
 
 /** What a machine needs to know about the world around it. */
@@ -419,10 +421,11 @@ export class Machine {
     if (!motor) return clamp(c.fwd * dot(t, f) + c.turn * turn, -1, 1);
     // Driven wheels also steer: the front ones into the turn, the rear ones out of it.
     const long = dot(r, f);
-    if (Math.abs(c.fwd) > 0.1) {
+    const goes = Math.abs(c.fwd) > 0.1;
+    if (goes || this.speed > ROLLS) {
       const way = this.lock() * (c.keep ? clamp(c.turn * KEYS + c.keep, -1, 1) : c.turn);
       this.aim.set(p.id, -way * clamp(long / 0.8, -1, 1) * LOCK);
-      return clamp(c.fwd * dot(t, f) + way * turn * 0.15, -1, 1);
+      return goes ? clamp(c.fwd * dot(t, f) + way * turn * 0.15, -1, 1) : 0;
     }
     // Turning on the spot: every wheel lines up with the circle round the middle.
     const side = Math.abs(r.x * f.z - r.z * f.x);
