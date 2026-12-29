@@ -146,3 +146,17 @@ test('a browser without room says so once, and the old save stays', () => {
   expect(a.link.save()).toBe(true);
   expect(kept().xu).toBe(5000);
 });
+test('nothing is said about saving at the menu, before and after playing, and a refusal is still told later', () => {
+  const a = open();
+  run(a, 45);
+  expect(a.link.play(true)).toBe(true);
+  run(a, 21);
+  a.link.save();
+  a.link.play(false);
+  run(a, 45);
+  expect(a.unsaved).toBe(0);
+  a.link.play(true);
+  full = true;
+  run(a, 45);
+  expect(a.unsaved).toBe(1);
+});
