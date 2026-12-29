@@ -72,6 +72,29 @@ describe('the pace of pictures', () => {
     expect(run.sizes.length).toBeLessThan(24);
     expect(share(run.gaps, (g) => Math.abs(g - SIXTY) < 1)).toBeGreaterThan(0.995);
   });
+  it('does not try again on the next visit what was too heavy on the last one', () => {
+    for (const [hz, all] of [[60, false], [120, false], [120, true]] as const) {
+      const cost = all ? (r: number): number => 2.4 + 3.4 * r * r : mac;
+      const visit = (sizes: readonly [number, number], tops: readonly [number?, number?]): [Run, Pace] => {
+        const p = Object.assign(new Pace(2, ...sizes, tops), { all });
+        return [play(p, hz, cost, 300), p];
+      };
+      const [first, p] = visit([1.5, 1.1], []);
+      expect(first.sizes.length).toBeGreaterThan(3);
+      const { ratio, heavy } = p.proven;
+      expect(heavy).toBeGreaterThan(ratio);
+      const [again, q] = visit([ratio, ratio], [heavy, heavy]);
+      expect(again.sizes).toEqual([[ratio, 0]]);
+      expect(q.proven).toEqual({ ratio, heavy });
+      // Closed in the middle of a try, it does not begin with that size either.
+      expect(visit([heavy!, heavy!], [heavy, heavy])[0].sizes[0][0]).toBeLessThan(heavy! * 0.95);
+    }
+  });
+  it('forgets that a size was too heavy once it is not any more', () => {
+    const p = new Pace(2, 1.5, 1.5, [1.6]);
+    play(p, 60, () => 5, 1500);
+    expect(p.proven).toEqual({ ratio: 2, heavy: undefined });
+  });
   it('leaves room for views that are heavier than others: the hand never pulls at a queue for long', () => {
     const run = play(new Pace(2, 1.5), 120, (r, t) => mac(r) * (1 + 0.2 * Math.sin(t / 1300)), 600);
     expect(share(run.lag, (l) => l < 30)).toBeGreaterThan(0.96);

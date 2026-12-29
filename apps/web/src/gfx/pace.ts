@@ -14,6 +14,8 @@ const SMOOTH = 15;
 /** A size that proved too heavy is not tried again for so long, ms; if it fails again soon after it was, twice as long, up to the last. */
 const AGAIN = 60000;
 const NEVER = 900000;
+/** So much smaller than one that was too heavy a size has to be, to be tried without waiting. */
+const ROOM = 0.9;
 /** When even the smallest size comes late: slower steps, as long as they cost no more than this share of the pictures. */
 const CALM = 1.3;
 /** With a picture at every refresh of a fast screen a late one is half as late: so many times more of them are forgiven in the long run. After so many bad looks at the smallest size edges are drawn with less care, and after as many more the pictures come at an even 60 again. */
@@ -62,6 +64,8 @@ export class Pace {
   /** Whether a picture comes at every refresh of a fast screen right now, and the size for each of the two ways. */
   private swift = false;
   private readonly sizes: [even: number, swift: number];
+  /** The sizes that proved too heavy in each of them, now or on an earlier visit. */
+  private readonly tops: [even: number, swift: number];
   private strain = 0;
   /** Edges have to do with less care. */
   lean = false;
@@ -74,10 +78,23 @@ export class Pace {
   private readonly past = new Float32Array(MANY);
   private count = 0;
 
-  /** `most`: pixels that the screen can show; `even`, `swift`: what to begin with at 60 pictures a second, and at one for every refresh of a faster screen. */
-  constructor(readonly most: number, even = most, swift = even) {
-    this.sizes = [even, swift].map((r) => clamp(r, Math.min(1, most), most)) as [number, number];
+  /** `most`: pixels that the screen can show; `even`, `swift`: what to begin with at 60 pictures a second, and at one for every refresh of a faster screen; `tops`: what was too heavy there. */
+  constructor(readonly most: number, even = most, swift = even, tops: readonly [even?: number, swift?: number] = []) {
+    this.tops = [tops[0] ?? Infinity, tops[1] ?? Infinity];
+    this.sizes = [even, swift].map((r, i) => clamp(r < this.tops[i] ? r : this.tops[i] * ROOM, Math.min(1, most), most)) as [number, number];
     this.ratio = this.sizes[0];
+    this.recall();
+  }
+  /** What was too heavy the last time is so now: to find it out again would cost a few seconds of stumbling at every visit. */
+  private recall(): void {
+    this.heavy = this.tops[Number(this.swift)];
+    this.heavyFor = this.again = this.heavy === Infinity ? 0 : NEVER;
+    this.again ||= AGAIN;
+  }
+  /** The size that has proved itself, and the one that was too heavy, if any: both are worth keeping for the next visit. */
+  get proven(): { ratio: number; heavy: number | undefined } {
+    const top = this.tops[Number(this.swift)];
+    return { ratio: this.grown < SOON ? this.good : this.ratio, heavy: top === Infinity ? undefined : top };
   }
 
   /** From one refresh of the screen to the next, ms. */
@@ -123,9 +140,9 @@ export class Pace {
     this.sizes[Number(this.swift)] = this.ratio;
     this.swift = on;
     this.good = this.sizes[Number(on)];
-    this.heavy = this.grown = Infinity;
-    this.heavyFor = this.calm = this.strain = this.seen = this.sum = this.late = 0;
-    this.again = AGAIN;
+    this.grown = Infinity;
+    this.calm = this.strain = this.seen = this.sum = this.late = 0;
+    this.recall();
     this.lean = false;
     this.resize(this.good, Math.max(this.wait, 700));
   }
@@ -208,7 +225,7 @@ export class Pace {
     }
     if ((share > LATE || this.often > (this.grown < SOON ? FIRST : OFTEN) * (this.swift ? EASY : 1)) && this.ratio > least) {
       const tried = this.grown < SOON;
-      this.heavy = this.ratio;
+      this.heavy = this.tops[Number(this.swift)] = this.ratio;
       this.heavyFor = this.again = tried ? Math.min(NEVER, this.again * 2) : AGAIN;
       // Twice the time for a picture means twice too many pixels. A little less again leaves room for a busier view.
       const to = this.ratio * clamp(Math.sqrt(plan / mean) * 0.96, 0.6, 0.94);
@@ -223,7 +240,9 @@ export class Pace {
       const next = Math.min(this.most, this.ratio * (this.heavy === Infinity ? 1.12 : 1.06));
       if (this.calm) {
         if (this.heavyFor <= 0) this.calm = 0;
-      } else if (next > this.ratio && (next < this.heavy * 0.9 || this.heavyFor <= 0)) {
+      } else if (next > this.ratio && (next < this.heavy * ROOM || this.heavyFor <= 0)) {
+        // It has gone past that size and stayed there: it is not too heavy any more.
+        if (this.ratio >= this.heavy) this.heavy = this.tops[Number(this.swift)] = Infinity;
         this.good = this.ratio;
         this.grown = 0;
         this.resize(next, 700);

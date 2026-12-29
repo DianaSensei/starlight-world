@@ -85,3 +85,20 @@ test('the pace of pictures is that of the looks until somebody chooses, and each
   store.saveSize('mid', 1.12, true);
   expect([store.loadSize('mid'), store.loadSize('mid', true)]).toEqual([1.7, 1.12]);
 });
+test('a size that was too heavy is remembered for two days, and no longer', () => {
+  vi.stubGlobal('screen', { width: 1512, height: 982 });
+  vi.useFakeTimers({ now: 1e12 });
+  expect(store.loadTop('high')).toBeUndefined();
+  store.saveTop('high', 1.782);
+  store.saveTop('high', 1.4, true);
+  expect([store.loadTop('high'), store.loadTop('high', true), store.loadTop('mid')]).toEqual([1.78, 1.4, undefined]);
+  // To hear of it again does not make it newer, to run into it again does.
+  vi.setSystemTime(1e12 + 1.5 * 86400000);
+  store.saveTop('high', 1.782);
+  store.saveTop('high', 1.33, true);
+  vi.setSystemTime(1e12 + 2.1 * 86400000);
+  expect([store.loadTop('high'), store.loadTop('high', true)]).toEqual([undefined, 1.33]);
+  store.saveTop('high', undefined, true);
+  expect(store.loadTop('high', true)).toBeUndefined();
+  vi.useRealTimers();
+});

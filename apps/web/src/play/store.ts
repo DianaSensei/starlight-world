@@ -84,11 +84,25 @@ export const loadSettings = (): Settings => {
 };
 /** Size of the picture that this screen came to with these looks; `swift`: with a picture at every refresh. */
 const sizeKey = (tier: Tier, swift: boolean): string => `phodau.size.${tier}.${swift ? 'fast.' : ''}${screen.width}x${screen.height}`;
-export const loadSize = (tier: Tier, swift = false): number | undefined => {
-  const r = read(sizeKey(tier, swift));
-  return typeof r === 'number' && r >= 0.5 && r <= 4 ? r : undefined;
+const sizeOf = (r: unknown): number | undefined => (typeof r === 'number' && r >= 0.5 && r <= 4 ? r : undefined);
+const round = (ratio: number): number => Math.round(ratio * 100) / 100;
+export const loadSize = (tier: Tier, swift = false): number | undefined => sizeOf(read(sizeKey(tier, swift)));
+export const saveSize = (tier: Tier, ratio: number, swift = false): boolean => write(sizeKey(tier, swift), round(ratio));
+/** For so long, ms, it is remembered that a size was too heavy. The computer may have been busy with something else that day. */
+const REMEMBERS = 2 * 86400000;
+const topOf = (tier: Tier, swift: boolean): { r: number; at: number } | null => {
+  const t = read(`${sizeKey(tier, swift)}.top`) as { r?: unknown; at?: unknown } | null;
+  const [r, at] = [sizeOf(t?.r), Number(t?.at)];
+  return r && Math.abs(Date.now() - at) < REMEMBERS ? { r, at } : null;
 };
-export const saveSize = (tier: Tier, ratio: number, swift = false): boolean => write(sizeKey(tier, swift), Math.round(ratio * 100) / 100);
+/** And the size that was too heavy for it lately; nothing when there is none. */
+export const loadTop = (tier: Tier, swift = false): number | undefined => topOf(tier, swift)?.r;
+export const saveTop = (tier: Tier, ratio: number | undefined, swift = false): boolean => {
+  const old = topOf(tier, swift);
+  const r = ratio && round(ratio);
+  // Still the same one: that does not make it any newer.
+  return r === old?.r || write(`${sizeKey(tier, swift)}.top`, r ? { r, at: Date.now() } : null);
+};
 const fresh = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 let secret = '';
 /** Secret of this browser, so that a shared town knows its beans again. */
