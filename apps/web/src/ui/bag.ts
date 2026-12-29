@@ -1,4 +1,4 @@
-import { COATS, eats, FOODS, isBrush, MAT_IDS, MATS, PACK, REACTIONS, sells, type MatId, type TownState } from '@starlight/sim';
+import { COATS, eats, FOODS, isBrush, MAT_IDS, MATS, PACK, pays, REACTIONS, sells, type MatId, type TownState } from '@starlight/sim';
 import { el, fill, icon, num } from './dom';
 import { hatShelf } from './hats';
 import { frame, type PanelHost } from './panels';
@@ -58,7 +58,7 @@ export function bagPanel(h: PanelHost): HTMLElement {
         (eats(k) || (food && h.m.players.size > 1)) && el('button', { disabled: none, onclick: () => { h.feed(k); h.close(); } }, h.m.players.size > 1 && food ? 'Mời bạn' : 'Cho thú ăn'),
         coat && el('button.go', { disabled: none, onclick: () => { h.brush(coat); h.close(); } }, coat === 'water' ? 'Rửa' : 'Bôi lên đồ')),
       el('div.row2', el('span.soft', 'Mua'), ...[1, 10].map((q) => el('button', { disabled: !t.sandbox && t.xu < d.price * q, onclick: () => h.send({ c: 'buy', mat: k, n: q }) }, `${q}`, el('span.xu', ` ${num(d.price * q)} Xu`)))),
-      el('div.row2', el('span.soft', 'Bán'), ...[1, 5].map((q) => el('button', { disabled: n < q, onclick: () => h.send({ c: 'sell', mat: k, n: q }) }, `${q}`)), pack && el('button', { title: 'Để chở tới quầy hàng ở đảo khác', onclick: () => h.send({ c: 'crate', mat: k }) }, `Đóng thùng ${PACK}`)));
+      el('div.row2', el('span.soft', 'Bán'), ...[1, 5].map((q) => el('button', { disabled: n < q || !pays(k, q), onclick: () => h.send({ c: 'sell', mat: k, n: q }) }, `${q}`, el('span.xu', ` ${num(pays(k, q))} Xu`))), pack && el('button', { title: 'Để chở tới quầy hàng ở đảo khác', onclick: () => h.send({ c: 'crate', mat: k }) }, `Đóng thùng ${PACK}`)));
   };
   draw(h.m.town!);
   const p = frame('Túi', tabs, el('div.parts.bag', grid, info), h.close);

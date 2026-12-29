@@ -56,6 +56,7 @@ export * from './star';
 export * from './hats';
 export * from './line';
 export * from './lookout';
+export * from './shop';
 export * from './trade';
 export * from './town';
 export * from './ways';

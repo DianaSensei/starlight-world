@@ -40,6 +40,9 @@ export interface PhoServer {
   close(): Promise<void>;
 }
 
+/** The town a page asks for in its address. An address that makes no sense, such as `//`, asks for none. */
+const asked = (url = '/'): string | null => (URL.canParse(url, 'http://x') ? Rooms.code(new URL(url, 'http://x').searchParams.get('room')) : null);
+
 export async function startServer(R: typeof RAPIER, config: Config): Promise<PhoServer> {
   const rooms = new Rooms(R, config.data, config.maxRooms);
   const alone = LOOPBACK.has(config.host);
@@ -71,14 +74,15 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
   };
 
   wss.on('connection', (ws, req) => {
-    const code = Rooms.code(new URL(req.url ?? '/', 'http://x').searchParams.get('room'));
+    // First of all: trouble on a line that nobody listens to would end the whole server.
+    ws.on('error', () => ws.terminate());
+    const code = asked(req.url);
     if (!code) return ws.close(4000, 'Mã phố gồm 3 tới 10 chữ hoặc số.');
     let budget = BACKLOG;
     let filled = performance.now();
     const hello = setTimeout(() => ws.close(4001, 'Chờ lâu quá.'), HELLO_WITHIN);
     alive.add(ws);
     ws.on('pong', () => alive.add(ws));
-    ws.on('error', () => ws.terminate());
     ws.on('close', (code) => {
       clearTimeout(hello);
       heard.delete(ws);

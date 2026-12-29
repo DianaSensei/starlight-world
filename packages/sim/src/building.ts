@@ -277,7 +277,11 @@ function mergeAround(g: Game, c: Construct, p: Part): void {
       }
     }
     for (const pl of w.players.values()) if (pl.seat?.c === other.id) pl.seat.c = c.id;
-    for (const it of w.items.values()) if (it.fixed?.c === c.id && moved.some((q) => q.id === it.fixed!.p)) w.unfix(it.id);
+    // The cold in its iceboxes comes along.
+    for (const q of moved) {
+      const box = w.boxes.get(`${other.id}:${q.id}`);
+      if (box) w.boxes.set(`${c.id}:${q.id}`, box);
+    }
     other.parts = [];
     w.rebuild(other);
   }

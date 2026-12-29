@@ -142,7 +142,7 @@ Ba thứ để lúc nào quần đảo cũng có việc chơi ngoài chở hàng
 | Dốc tuyết | Lăn | 8; 11; 18 |
 | Đường lên Đảo Mây | Cột khí nóng núi lửa rồi thả đèn lồng | 44; 50; 65 |
 
-- **Sao rơi**: mỗi đêm một ngôi, trong khoảng 20 tới 22 giờ 36, rớt xuống một đảo bất kỳ, nặng 22 kg, nóng 900 °C. Mang về gốc đa Chợ Đêm trước 6 giờ sáng được 120 Xu, còn trên 300 °C thêm 80 Xu. Ôm vật trên 120 °C thì nóng dần rồi phải buông; trà đá chịu được. Rơi xuống biển thì nguội nhanh. Gốc đa ở bên kia kênh, nên sao chỉ rơi khi đã bắc được cầu, và không rơi ngay lúc phố vừa xong một đơn.
+- **Sao rơi**: mỗi đêm một ngôi, trong khoảng 20 tới 22 giờ 36, rớt xuống một đảo bất kỳ, nặng 22 kg, nóng 900 °C. Mang về gốc đa Chợ Đêm trước 6 giờ sáng được 120 Xu, còn trên 300 °C thêm 80 Xu. Ôm vật trên 120 °C thì nóng dần rồi phải buông; trà đá chịu được. Rơi xuống biển thì nguội nhanh. Tắt game rồi mở lại trong đêm đó, sao vẫn ở chỗ cũ và nóng như cũ. Gốc đa ở bên kia kênh, nên sao chỉ rơi khi đã bắc được cầu, và không rơi ngay lúc phố vừa xong một đơn.
 - **Mũ**: 18 chiếc, mua bằng Xu hoặc nhận khi xong thử thách (đốm lửa, huy chương vàng, sao). Chỉ để đẹp, cả phố dùng chung. Đậu mới tới được phát một chiếc miễn phí mà chưa ai trong phố đội, để nhìn sau lưng vẫn nhận ra nhau.
 - **Pháo hoa Chợ Đêm**: 20 giờ tới 20 giờ 45 mỗi tối, chỉ để ngắm.
 
@@ -517,6 +517,7 @@ Luật nằm ở `packages/sim/src/residents.ts`, `ways.ts` và `bonds.ts`; lờ
 
 - **Rủ bạn cùng mạng**: chạy `npm run lan` trên một máy, các máy khác mở địa chỉ mà lệnh in ra (cũng hiện ở màn hình đầu của máy đó). Màn hình đầu liệt kê các phố đang có người, bấm tên phố là vào, khỏi gõ mã. Trong phố chung, nút Dừng có link dẫn thẳng tới phố ấy để chép gửi bạn. Mã phố gõ kiểu nào cũng nhận ("Nhà Đậu" thành NHADAU), và máy nhớ mã phố vào lần trước. Ai vào, ai rời phố thì cả phố được báo. Còn người trong phố thì máy Mac chạy máy chủ không tự ngủ, người cuối ra được mười phút thì thôi giữ; gập máy thì vẫn ngủ. Máy chủ tắt vì lý do gì cũng được ghi lại rồi chạy lại ngay, phố còn như lần lưu cuối.
 - **Rớt mạng thì tự vào lại** (`play/line.ts`, `packages/net/src/host.ts`): trang im tiếng 5 giây hay đứt hẳn thì hiện "Mất mạng. Đang nối lại với phố…", thử lại sau 0,5 giây rồi thưa dần tới 5 giây một lần, và thử ngay khi có mạng trở lại hoặc khi mở lại màn hình điện thoại. Trang đang ẩn thì chờ bao lâu cũng được; trang đang mở thì thôi sau 40 lần. Lúc chưa thấy phố, nút Dừng (phím Esc) vẫn mở được và chỉ còn cài đặt với "Về màn hình đầu". Phố giữ nguyên đậu ấy 45 giây, cả thùng đang ôm lẫn ghế đang ngồi, bạn bè thấy "(mất mạng)" cạnh tên. Về trễ hơn, hay máy chủ vừa khởi động lại, thì đậu đứng đúng chỗ cũ trong vòng 30 phút, còn thùng nằm dưới chân. Tải lại trang hay điện thoại tự đóng trang giữa chừng cũng vào thẳng phố cũ; bấm "Về màn hình đầu" mới là rời hẳn. Cùng một phố mở ở hai thẻ là hai đậu.
+- **Phố riêng chơi ở một tab**: mỗi lần lưu có một dấu riêng (`play/link.ts`), tab nào thấy bản lưu mang dấu lạ thì không ghi đè. Mở phố ở tab thứ hai rồi bấm chơi thì tab trước dừng, về màn hình đầu và nói vì sao; bấm Chơi tiếp ở đó là mở lại bản mới nhất. Tab ẩn đi thì lưu ngay, còn đứng ở màn hình đầu thì không lưu gì.
 - **Nhấc và ném**: ngắm bạn, bấm E để nhấc lên đầu, chuột trái để ném. Đậu bị ném bay theo trọng lực thật; phố giữ kỷ lục ném xa. Ăn cơm nắm thì ném mạnh hơn. Đậu chồng được thành tháp.
 - **Không ai bị giữ ép**: đang bị nhấc thì bấm Space là nhảy ra.
 - **Máy cũng chơi được**: tay kẹp gắp cả đậu, nên cẩu bốc được người, mâm xoay gắn tay kẹp thành máy ném đậu và được tính kỷ lục.
@@ -541,7 +542,7 @@ Luật nằm ở `packages/sim/src/deeds.ts`.
 
 ## Buôn bán: quầy hàng của người chơi
 
-Bán thẳng ở sạp chỉ được 50% giá. Muốn lời thì tự mở **quầy hàng**: xây ở đâu cũng được, gắn lên xe thì thành xe bán rong (có sẵn bản vẽ).
+Bán thẳng ở sạp chỉ được 50% giá, và không bao giờ quá tiền nguyên liệu rẻ nhất để làm ra món đó (`shop.ts`), nên mua đồ về chế rồi bán lại ngay cho sạp thì không lời. Muốn lời thì tự mở **quầy hàng**: xây ở đâu cũng được, gắn lên xe thì thành xe bán rong (có sẵn bản vẽ).
 
 - **Khách mua theo nhu cầu lúc đó**: nhiệt độ không khí thật quyết định trà đá hay trà nóng, giờ ăn quyết định cơm và mì, thợ rèn cần xà phòng, pháo màu chỉ bán được ban đêm.
 - **Càng xa trả càng cao**: Bến Xưởng, Chợ Đêm ×1; Đồi Gió ×1,4; Làng Chài ×1,5; Đảo Lửa ×1,9; Đảo Băng ×2,1; Đảo Mây ×2,8. Mua ở sạp rồi bán lại ngay tại chỗ với giá Vừa thì không lời.

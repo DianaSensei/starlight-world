@@ -129,7 +129,21 @@ export const loadGame = (): SaveData | null => {
   const s = read(SAVE) as SaveData | null;
   return s && s.v === 1 && Array.isArray(s.constructs) ? s : null;
 };
-export const saveGame = (s: SaveData): boolean => write(SAVE, s);
+/** Mark of the save that is kept now, another one each time it is written: empty for one from before there were marks, null for none. */
+export const markOfSave = (): string | null => {
+  try {
+    if (localStorage.getItem(SAVE) === null) return null;
+  } catch {
+    return null;
+  }
+  const { mark } = (read(SAVE) ?? {}) as { mark?: unknown };
+  return typeof mark === 'string' ? mark : '';
+};
+/** Gives the mark it was saved with, or null when the browser refuses. */
+export const saveGame = (s: SaveData): string | null => {
+  const mark = fresh(6);
+  return write(SAVE, { mark, ...s }) ? mark : null;
+};
 export const clearGame = (): void => localStorage.removeItem(SAVE);
 /** So many saves that could not be played any more are kept. */
 const ASIDE = 5;

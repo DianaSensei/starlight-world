@@ -210,12 +210,13 @@ export class World {
   /** Compiles a construct again after any change to its parts, wires or running state. */
   rebuild(c: Construct): void {
     const old = this.machines.get(c.id);
-    const held: { item: number; part: number; box: boolean; at: Vec; q: Quat }[] = [];
+    const held: { item: number; part: number; box: boolean; was?: { at: Vec; q: Quat } }[] = [];
     for (const it of this.items.values()) {
       if (it.fixed?.c !== c.id) continue;
       const p = old?.byId.get(it.fixed.p);
       const back = old && p && qConj(old.rotOf(p));
-      if (back) held.push({ item: it.id, part: p.id, box: it.fixed.box, at: rotate(back, sub(this.itemPos(it.id), old.posOf(p))), q: qMul(back, this.itemRot(it.id)) });
+      // A part the old machine did not have came with the building that joined it, and stands where it stood.
+      held.push({ item: it.id, part: it.fixed.p, box: it.fixed.box, was: back && { at: rotate(back, sub(this.itemPos(it.id), old.posOf(p))), q: qMul(back, this.itemRot(it.id)) } });
       this.unfix(it.id);
     }
     let vel: Map<number, { l: Vec; a: Vec }> | undefined;
@@ -256,9 +257,11 @@ export class World {
       const p = m.byId.get(h.part);
       if (!p) continue;
       // Goods come along when the machine is put somewhere else, as when it is stood up for repairs.
-      const b = this.itemBodies.get(h.item)!.body;
-      b.setTranslation(add(m.posOf(p), rotate(m.rotOf(p), h.at)), true);
-      b.setRotation(qMul(m.rotOf(p), h.q), true);
+      if (h.was) {
+        const b = this.itemBodies.get(h.item)!.body;
+        b.setTranslation(add(m.posOf(p), rotate(m.rotOf(p), h.was.at)), true);
+        b.setRotation(qMul(m.rotOf(p), h.was.q), true);
+      }
       this.fix(h.item, c.id, h.part, h.box);
     }
     for (const p of c.parts) if (p.kind === 'icebox' && !this.boxes.has(`${c.id}:${p.id}`)) this.boxes.set(`${c.id}:${p.id}`, { temp: this.tempAt(m.posOf(p)) });
