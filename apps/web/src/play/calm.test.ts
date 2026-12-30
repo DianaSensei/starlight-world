@@ -122,6 +122,22 @@ test('up on a block and down again the lens does not shoot after the bean, but s
   expect(off).toBeLessThan(3);
 });
 
+test('after a bean that falls from high up the lens sets off softly', () => {
+  const h = new Height();
+  h.step(0, 7.5, null, false, STEP);
+  let [at, v, push] = [0, 0, 0];
+  // The bean falls already when the lens has to go after it, as after letting go of a rope.
+  for (let i = 0, y = 0, fall = 9; i < 60; i++) {
+    fall += 26 * STEP;
+    y -= fall * STEP;
+    const to = h.step(y, 7.5, 'hop', false, STEP);
+    const go = (to - at) / STEP;
+    push = Math.max(push, Math.abs(go - v) / STEP);
+    [at, v] = [to, go];
+  }
+  expect(push).toBeLessThan(160);
+});
+
 test('the view turns by itself softly and never fast', () => {
   for (const far of [0.3, 1.2, 3.1]) {
     const s = new Swing();

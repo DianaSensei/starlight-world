@@ -78,12 +78,21 @@ const FALLS = 26;
 const SINKS = -2;
 /** What brings the lens in sets off no faster than this, m/s². */
 const STARTS = 250;
+/** Where a wall gives the way free the lens goes back out, and gathers speed for that no faster than this, m/s². */
+const LEAVES = 60;
 /** What the lens asks of the sides of its way lies no further off that way than this, m. */
 const ROOMY = 3;
 /** The lens looks so far ahead of a bean in the air, s, and goes down after it by so much later. */
 const TRAILS = 0.03;
 const AHEAD = [0.04, 0.08, 0.12, 0.17, 0.23, 0.3, 0.38, 0.47, 0.57, 0.68];
 const BRUSHES = 0.2;
+/** While the hand turns the view the lens sees walls coming so long before, s, up to so far round, rad, and looks every so many rad; it comes in fast at first and arrives slowly, the more so above 1. */
+const SEES = 0.33;
+const ROUND = 1.6;
+const EVERY = 0.2;
+const ARRIVES = 1.5;
+/** A view that turns more slowly than that, rad/s, has time enough. */
+const TURNING = 0.3;
 /** Leaves come behind the bean all of a sudden and stop nobody: the lens leaves them in about this time, s. */
 const RUSTLES = 0.3;
 
@@ -158,8 +167,10 @@ export class Eye {
   /** How fast the bean goes, m/s, and how high it was. */
   private readonly goes: Vec = v3();
   private high = 0;
-  /** How fast the lens comes in before a fall takes the bean out of sight, m/s; below 0 so fast it may go out. */
+  /** How fast the lens comes in before a fall takes the bean out of sight, or a turn brings a wall, m/s; below 0 so fast it may go out. */
   private hasty = 0;
+  /** How fast it goes out by itself, or in, below 0, m/s. */
+  private outs = 0;
   /** Since the wheel was last turned, s. */
   private rests = 9;
   /** Field of view without the pocket camera, and how far its lens has come. */
@@ -253,7 +264,7 @@ export class Eye {
     for (const a of ['x', 'y', 'z'] as const) lean[a] += ((heed ? heed[a] - at[a] : 0) * far - lean[a]) * k1;
     const aside = this.hang.step(at, m, this.dist, scale(this.dir, -Math.max(this.far, NEAREST)), dt, (a, b) => !indoors(a) && free([...m.cons.values()], a, b) === 1);
     const hub = scale(this.hub, smoothstep(0, NEAREST, this.dist));
-    const slow = this.after.step(at, dt);
+    const slow = this.after.step(at, dt, carrier > 0);
     const want = v3(at.x + lean.x + aside.x + hub.x + slow.x, at.y + 0.42 + lean.y + aside.y, at.z + lean.z + aside.z + hub.z + slow.z);
     if (!this.started || Math.hypot(want.x - this.focus.x, want.y - this.focus.y, want.z - this.focus.z) > 8) {
       Object.assign(this.focus, want);
@@ -321,6 +332,16 @@ export class Eye {
         by.y = Math.min(0, Math.max(at.y + this.goes.y * s - (FALLS * s * s) / 2, lands) + 0.42 - this.focus.y);
         haste = Math.max(haste, (this.dist - l.ahead(by, along((d) => add(at0(d), by), into, goal))) / t);
       }
+      const spins = Math.abs(this.turns);
+      if (spins > TURNING) {
+        const most = Math.min(SEES, ROUND / spins);
+        const n = Math.max(4, Math.ceil((most * spins) / EVERY));
+        for (let i = 1; i <= n; i++) {
+          const t = most * (i / n) ** (n > 5 ? 1 : 1.5);
+          const by = v3(this.goes.x * Math.min(t, halts), 0, this.goes.z * Math.min(t, halts));
+          haste = Math.max(haste, (ARRIVES * (this.dist - l.ahead(by, back, this.turns * t))) / t);
+        }
+      }
       const crown = leaves(nodes, head, scale(dir, -1), back);
       // Only walls stop it at once: where the ground rises all of a sudden it goes up over that first.
       now = l.now < back ? l.now : goal;
@@ -330,8 +351,12 @@ export class Eye {
     this.dist += clamp(soon - this.dist, 0, grown);
     // For what comes nearer there is time to make room, but never does the lens stand in a wall.
     this.hasty = Math.min(haste, Math.max(0, this.hasty) + STARTS * dt);
-    this.dist += Math.min(-this.hasty * dt, (soon - this.dist) * (1 - Math.exp(-dt * (soon < this.dist ? 1 / LAGS : 4.5))));
+    const was = this.dist;
+    // What only the sides feel is no reason to set off with a jerk either: the wall itself is not there yet.
+    const wants = (soon - was) * (1 - Math.exp(-dt * (soon < was ? 1 / LAGS : 4.5)));
+    this.dist += Math.min(-this.hasty * dt, clamp(wants, (Math.min(0, this.outs) - STARTS * dt) * dt, (Math.max(0, this.outs) + LEAVES * dt) * dt));
     this.dist = Math.min(this.dist, now);
+    this.outs = (this.dist - was) / Math.max(dt, 0.004);
     const p = at0(this.dist);
     const need = floor(p) - p.y;
     // A bank or a rock under the lens is a slope for it, not a kerb.

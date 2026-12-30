@@ -348,13 +348,13 @@ test('the view follows the hand at once, or softly for those who like it: as far
 });
 
 /** Follows a bean along a path; the most that the lens gets faster or slower from one picture to the next, m/s, and where it ends. */
-function follow(path: (t: number) => Vec, secs: number, yaw: number): { jolt: number; e: Eye } {
+function follow(path: (t: number) => Vec, secs: number, yaw: number, carrier = 0): { jolt: number; e: Eye } {
   const e = lens();
   e.yaw = yaw;
   let [was, v] = [v3(), v3()];
   let jolt = 0;
   for (let i = -90; i < secs / STEP; i++) {
-    e.update(nobody, terrain, [], path(Math.max(0, i * STEP)), STEP, 0, 0, 0, false);
+    e.update(nobody, terrain, [], path(Math.max(0, i * STEP)), STEP, 0, carrier, 0, false);
     const go = v3((e.pos.x - was.x) / STEP, (e.pos.y - was.y) / STEP, (e.pos.z - was.z) / STEP);
     if (i > -30) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
     [was, v] = [{ ...e.pos }, go];
@@ -379,6 +379,14 @@ describe('nothing that happens to the bean takes the lens along with a leap', ()
     expect(z - e.pos.z).toBeGreaterThan(4);
     expect(z - e.pos.z).toBeLessThan(4.7);
   });
+  test('a cart that runs into something: the lens glides on for a moment, and comes back', () => {
+    for (const pace of [3, 7]) {
+      const { jolt, e } = follow((t) => v3(-90, 3.6, 20 + pace * Math.min(t, 1.5)), 3.5, 0, 1);
+      // Of a stop from this pace in one picture.
+      expect(jolt, `${pace}`).toBeLessThan(1.5);
+      expect(20 + pace * 1.5 - e.pos.z).toBeCloseTo(4.6 * Math.cos(e.pitch), 1);
+    }
+  });
   test('water that it jumps into from the quay', () => {
     // Off the edge, under the surface and up again.
     const path = (t: number): Vec => v3(-26 - 3 * t, t < 0.2 ? 3.6 : t < 0.86 ? Math.max(-1.9, 3.6 - 13 * (t - 0.2) ** 2) : -1.9 + 1.6 * Math.min(1, (t - 0.86) / 0.6), 24);
@@ -387,8 +395,60 @@ describe('nothing that happens to the bean takes the lens along with a leap', ()
     expect(e.pos.y).toBeGreaterThan(0.3);
   });
 });
+test('turned by hand beside a wall the lens comes in before it, and is never pushed', () => {
+  const seen = new Set<string>();
+  for (const b of WALLS.filter((w) => !seen.has(w.kind) && seen.add(w.kind))) for (const off of [0.5, 1, 3]) for (const rate of [1.5, 4, 8]) {
+    const at = beside(b, 0, b.half![2] + off);
+    if (Math.abs(at.y - b.y) > 2) continue;
+    const e = lens();
+    [e.yaw, e.pitch] = [b.yaw, -0.1];
+    let [was, v] = [0, 0];
+    let jolt = 0;
+    for (let i = 0; i < 120 + ((2 * Math.PI) / rate) * 120; i++) {
+      if (i > 120) e.yaw += (rate * Math.min(1, (i - 120) / 12)) / 120;
+      e.update(nobody, terrain, [], at, 1 / 120, 0, 0, 0, false);
+      const d = Math.hypot(e.pos.x - at.x, e.pos.y - at.y - 0.42, e.pos.z - at.z);
+      const go = (d - was) * 120;
+      if (i > 120) jolt = Math.max(jolt, Math.abs(go - v));
+      [was, v] = [d, go];
+      expect(inside(b, e.pos)).toBeLessThan(0.01);
+    }
+    expect(jolt, `${b.kind} ${off} ${rate}`).toBeLessThan(16);
+  }
+});
+
 describe('with walls that somebody has built', () => {
   beforeAll(() => RAPIER.init());
+  test('the lens follows a bean calmly that squeezes between two of them', () => {
+    const m = new Mirror();
+    const host = new Host(RAPIER, 1, false);
+    host.join((x) => m.take(JSON.parse(JSON.stringify(x))), 'a', 1);
+    const w = host.game.world;
+    for (const x of [0, 7]) {
+      const b = new Builder();
+      b.box('wood', 0, 0, 0, 5, 2, 1);
+      b.con.id = w.id();
+      b.con.pos = gridCentre(-126 + x, 6, 76);
+      w.rebuild(b.con);
+      w.setLive(b.con, false);
+    }
+    for (let i = 0; i < 20; i++) {
+      host.advance(STEP);
+      m.frame(STEP, STEP * (1 - host.rest), 1e9);
+    }
+    expect(m.cons.size).toBeGreaterThan(1);
+    const e = lens();
+    [e.yaw, e.pitch] = [Math.PI, -0.25];
+    let [was, v] = [v3(), v3()];
+    let jolt = 0;
+    for (let i = -60; i < 210; i++) {
+      e.update(m, terrain, [], v3(-59.75, 3.62, 41 - Math.max(0, i * STEP) * 2), STEP, 0, 0, 0, false);
+      const go = v3((e.pos.x - was.x) / STEP, (e.pos.y - was.y) / STEP, (e.pos.z - was.z) / STEP);
+      if (i > 0) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
+      [was, v] = [{ ...e.pos }, go];
+    }
+    expect(jolt).toBeLessThan(10);
+  });
   test('the lens has come in before a bean that jumps off one is behind it', () => {
     for (const steps of [5, 9]) for (const pitch of [-0.05, -0.25]) {
       const m = new Mirror();
