@@ -149,6 +149,7 @@ export class Fx {
     // Water has little colour of its own: most of what we see of it is the sky that shines through, by night the moon.
     const [red, green, blue] = sky.mid;
     const clear = (2.1 * Math.max(MOONLIT, 0.3 * red + 0.6 * green + 0.1 * blue)) / sky.glow;
+    const burst: typeof this.shells = [];
     for (const s of this.shells) {
       s.t -= dt;
       s.v.y -= 9 * dt;
@@ -163,10 +164,12 @@ export class Fx {
           this.sparks(s.p, 26, 4.5, 3, 1.1, 4);
         }
         this.flashes.push({ p: { ...s.p }, k: 3 });
-        s.bang(s.p);
+        burst.push(s);
       }
     }
+    // Gone before anybody is told: trouble with one of them must not come back with every picture.
     this.shells = this.shells.filter((s) => s.t > 0);
+    for (const s of burst) s.bang(s.p);
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       this.flashes[i].k -= dt * 5;
       if (this.flashes[i].k <= 0) this.flashes.splice(i, 1);
