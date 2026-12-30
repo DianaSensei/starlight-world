@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { faultLog, Host, MAX_PLAYERS, type Peer, type ServerMsg, type TownSave } from '@starlight/net';
@@ -7,6 +7,8 @@ import { faultLog, Host, MAX_PLAYERS, type Peer, type ServerMsg, type TownSave }
 const EVERY = 3;
 /** Seconds a town may lose when the machine goes down at once. Writing one with five thousand parts takes 2 ms. */
 const SAVE_EVERY = 10;
+/** World steps a town that somebody brings along has to get through before it is taken. */
+const TRIAL = 60;
 /** An empty room stays in memory this long, so a reload does not restart it. */
 const LINGER = 45;
 
@@ -58,6 +60,31 @@ export class Rooms {
     }
   }
 
+  /** Opens a town that somebody brings along under a code nobody uses yet. Tells why not, when there is a reason. */
+  bring(code: string, save: TownSave): string | undefined {
+    if (this.open.has(code) || existsSync(this.file(code))) return 'Mã này đã có phố rồi. Chọn mã khác nhé.';
+    if (this.open.size >= this.max) return 'Máy chủ đang đủ phố, thử lại sau nhé.';
+    let host: Host | undefined;
+    try {
+      host = new Host(this.R, EVERY, true, save);
+      // Without anybody to hear of it a step that fails ends this trial.
+      for (let i = 0; i < TRIAL; i++) host.step();
+    } catch (e) {
+      console.error(`room ${code}: the town brought along does not work`, e);
+      host?.game.world.dispose();
+      return 'Máy chủ chưa mở được phố này.';
+    }
+    const room = this.enter(code, host);
+    this.save(room);
+    return undefined;
+  }
+  private enter(code: string, host: Host): Room {
+    host.onFault = faultLog(`room ${code}: a step failed`);
+    const room = { code, host, sinceSave: 0, empty: 0 };
+    this.open.set(code, room);
+    return room;
+  }
+
   join(code: string, send: (m: ServerMsg) => void, name: string, color: number, mark: string, tab = ''): { room: Room; peer: Peer } | string {
     let room = this.open.get(code);
     if (!room) {
@@ -70,9 +97,7 @@ export class Rooms {
         console.error(`room ${code}: could not be opened`, e);
         return 'Phố này đang trục trặc, chưa mở được. Thử lại sau nhé.';
       }
-      host.onFault = faultLog(`room ${code}: a step failed`);
-      room = { code, host, sinceSave: 0, empty: 0 };
-      this.open.set(code, room);
+      room = this.enter(code, host);
     }
     const peer = room.host.join(send, name, color, mark, tab);
     return typeof peer === 'string' ? peer : { room, peer };

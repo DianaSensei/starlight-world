@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { MENDS, parseClientMsg, PROTOCOL, type Peer, type ServerMsg } from '@starlight/net';
+import { Bringing } from './bring';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import type { Config } from './config';
 import { LOOPBACK, myNumber, sameMachine } from './near';
@@ -46,6 +47,7 @@ const asked = (url = '/'): string | null => (URL.canParse(url, 'http://x') ? Roo
 export async function startServer(R: typeof RAPIER, config: Config): Promise<PhoServer> {
   const rooms = new Rooms(R, config.data, config.maxRooms);
   const alone = LOOPBACK.has(config.host);
+  const bringing = new Bringing(rooms, markOf);
   const http: Server = createServer((req, res) => {
     const { origin, host } = req.headers;
     // Who plays where is for friends in one house. A server for the whole world keeps the codes of its towns to itself.
@@ -53,6 +55,8 @@ export async function startServer(R: typeof RAPIER, config: Config): Promise<Pho
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': origin });
       return void res.end(JSON.stringify({ at: alone ? '' : myNumber(), towns: rooms.list() }));
     }
+    const code = req.method === 'POST' && /^\/towns\/([A-Za-z0-9]{3,10})$/.exec(req.url ?? '')?.[1];
+    if (code && origin && lets(config, origin, host)) return bringing.take(code.toUpperCase(), req, res, origin);
     const ok = req.url === '/health';
     res.writeHead(ok ? 200 : 404, { 'content-type': 'application/json' });
     res.end(ok ? JSON.stringify({ ok, protocol: PROTOCOL, rooms: rooms.open.size, players: [...rooms.open.values()].reduce((n, r) => n + r.host.peers.size, 0) }) : '{}');
