@@ -163,7 +163,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 16 | Sửa lỗi | Hai danh sách khác còn gọi ra ngoài trước khi dọn (đồng xu bay ở `view/pops.ts`, việc hẹn giờ ở `view/world.ts`): một lỗi ở đó sẽ lặp lại mỗi khung hình | Bài kiểm tra: hàm được gọi ném lỗi thì chỉ hỏng một khung hình | Xong, chờ vào main |
 | 17 | Tính năng | Trò chuyện với bạn trong phố: bong bóng lời nói trên đầu đậu, khung tin cuộn được, câu nhanh một chạm, chỉ chỗ mình để bạn cắm cờ tới, ẩn tin của ai đó | Hai trang thật nhắn qua lại bằng phím và bằng ngón tay ở 667 × 331; gõ Telex một lần Enter là gửi trọn chữ; gửi xong chơi tiếp ngay; nhắn dồn thì bị giữ lại; vào sau vẫn đọc được mấy câu vừa nói | Đang làm |
 | 18 | Điều chỉnh | Game mượt hơn mà hình không đổi: bớt việc thừa của trang và của card ở mỗi khung hình | Ảnh cùng góc, cùng giờ trước và sau không khác nhau; bớt ít nhất một nửa rác và một phần tư thời gian của trang ở chợ đêm; không bớt chi tiết, vật thể hay cỡ hình | Đang làm |
-| 19 | Điều chỉnh | Card không còn chép qua chép lại những thứ không ai nhìn: bộ đệm chiều sâu và khử răng cưa của khung vẽ cuối, phần màu của bản đồ bóng, hai lần xóa thừa | Bốn cảnh ở mức Cao: ảnh trước và sau không lệch một điểm nào; mỗi khung hình nhẹ đi ít nhất 1 ms ở chợ, nhà và bờ biển | Xong, chờ vào main |
+| 19 | Điều chỉnh | Card không còn chép qua chép lại những thứ không ai nhìn: bộ đệm chiều sâu của khung vẽ cuối, phần màu của bản đồ bóng, hai lần xóa thừa | Bốn cảnh ở mức Cao: ảnh trước và sau không lệch một điểm nào; mỗi khung hình nhẹ đi ít nhất 1 ms ở chợ, nhà và bờ biển | Xong, chờ vào main |
 
 **Tiêu chí đạt**
 
