@@ -1,5 +1,6 @@
 import { PAINTS } from '@starlight/sim';
 import { codeOf, type OpenTown } from '../play/where';
+import { bringCard, type BringHost } from './bring';
 import { el, fill } from './dom';
 import { folkCard, inviteCard, type FolkHost } from './folk';
 import { settingsRows, type SettingsHost } from './settings';
@@ -89,6 +90,8 @@ export interface PauseHost extends SettingsHost {
   sky: HTMLElement | null;
   /** Shared towns only. */
   folk: FolkHost | null;
+  /** The own town only, where there is a server to take it to. */
+  bring: BringHost | null;
   resume(): void;
   setSandbox(on: boolean): void;
   unstick(): void;
@@ -100,7 +103,7 @@ export function pausePanel(h: PauseHost): HTMLElement {
   const folk = h.folk && folkCard(h.folk);
   const leave = el(`button${h.known ? '.quiet' : ''}`, { onclick: h.leave }, 'Về màn hình đầu');
   const p = el('div.panel', { style: { width: 'min(560px, calc(100vw - 48px))' } }, el('header', el('h2', !h.known ? 'Phố chưa trả lời' : h.folk ? 'Phố vẫn đang chạy' : 'Tạm dừng', el('small.edition', EDITION)), el('button.go', { onclick: h.resume }, h.known ? 'Chơi tiếp' : 'Chờ tiếp')),
-    el('div.list.scroll', { style: { gap: '18px' } }, !h.known && el('div.card', el('div.foot', el('p.soft', 'Máy giữ phố đang tắt hay mất mạng. Trang vẫn tự thử lại, phố trả lời là vào ngay.'), leave)), h.folk && inviteCard(h.folk), h.more.length > 0 && el('div.tabs', ...h.more.map(([n, run]) => el('button', { onclick: run }, n))), settingsRows(h), folk,
+    el('div.list.scroll', { style: { gap: '18px' } }, !h.known && el('div.card', el('div.foot', el('p.soft', 'Máy giữ phố đang tắt hay mất mạng. Trang vẫn tự thử lại, phố trả lời là vào ngay.'), leave)), h.folk && inviteCard(h.folk), h.bring && bringCard(h.bring), h.more.length > 0 && el('div.tabs', ...h.more.map(([n, run]) => el('button', { onclick: run }, n))), settingsRows(h), folk,
       h.known && el('div.card', el('div.foot', el('div', el('h3', 'Chế độ sáng tạo'), el('p.soft', 'Linh kiện miễn phí và mở hết, để thử nghiệm thoải mái.')), el('button', { onclick: () => { h.setSandbox(!h.sandbox); h.resume(); } }, h.sandbox ? 'Tắt' : 'Bật'))), h.sky,
       el('div.foot', { style: { display: 'flex', gap: '8px' } }, h.known && el('button', { onclick: () => { h.unstick(); h.resume(); } }, 'Kẹt? Về chỗ đất phẳng'), el('button', { onclick: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) }, 'Toàn màn hình'), h.known && leave)));
   p.addEventListener('phodau-town', () => folk?.dispatchEvent(new CustomEvent('phodau-town')));
