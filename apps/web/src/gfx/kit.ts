@@ -45,6 +45,8 @@ export const bareOf = (name: string): Bare => (LEAFY.has(name.replace('.far', ''
 /** Stands outside for years: dirt along its foot, streaks below its edges, moss on its stones. Not what lies on a box of ice cream, or folded paper. */
 export const OLD = /^(t_(?!cream|whirl$)|d_(home|gate|news))/;
 const GATE = /^[td]_gate/;
+/** The lens looks through these, wide as they are. */
+const SEEN = /^t_(board|zoetrope|pagoda)/;
 
 interface Held {
   p: Vec;
@@ -128,6 +130,7 @@ export class Batch {
     m.setIndices(all.idx);
     const traits = traitsOf(all.surf, this.bare === 4);
     if (GATE.test(model.name)) traits.add('KITGATE');
+    if (SEEN.test(model.name)) traits.add('KITSEE');
     tellTraits(m, traits);
     if (light) {
       const [n, k] = [model.pos.length / 3, model.idx.length];
@@ -287,6 +290,13 @@ export class Batch {
     if (this.cast) this.band[this.n] = this.sight!.band(p, this.reach * size, high);
     if (this.sight) this.near = Math.min(this.near, this.sight.off(p, this.held !== null) / size - this.reach);
     this.n++;
+  }
+  /** Its shader is made ready now, before the first copy is there. */
+  ready(): void {
+    this.bound = this.cap;
+    this.mesh.thinInstanceSetBuffer('matrix', this.mat, 16, false);
+    this.mesh.thinInstanceSetBuffer('iPaint', this.paint, 4, false);
+    this.mesh.thinInstanceSetBuffer('iFx', this.fx, 4, false);
   }
   end(): void {
     if (this.held && !this.sorting) return void (this.seen = -1);

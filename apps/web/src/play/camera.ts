@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { add, addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, BUILDINGS, clamp, dist, dot, isMachine, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Feet, Follow, Hang, Height, Spring } from './calm';
 import { along, around, beside, floorUnder, free, groundOf, halt, indoors, lane, slides } from './lane';
 import { pick } from './pick';
@@ -147,6 +147,7 @@ export class Eye {
   private dip = 0;
   private dipV = 0;
   private dist = USUAL;
+  private mid = v3();
   /** How far out the zoom and what is added to it have come, and both of them, m. */
   private far = USUAL;
   private readonly more = new Spring(0);
@@ -333,7 +334,7 @@ export class Eye {
       const into = (p: Vec): number => ground(p) - (swims ? Math.max(p.y, AFLOAT) : p.y) - LIFTS;
       const back = along(at0, into, goal);
       const halts = halt(near, head, this.goes, last);
-      const l = lane(near, head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns, halts);
+      const l = lane(near.filter((c) => c.anchored || !isMachine(c.parts)), head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns, halts);
       // Whoever has gone over the edge of a wall is behind it soon. The lens has to have come in by then, and does so as slowly as the time allows.
       if (falls) for (const t of AHEAD) {
         const by = v3(this.goes.x * Math.min(t, halts), 0, this.goes.z * Math.min(t, halts));
@@ -376,6 +377,7 @@ export class Eye {
     this.dist = Math.max(0, Math.min(this.dist, now));
     this.outs = (this.dist - was) / Math.max(dt, 0.004);
     const p = at0(this.dist);
+    this.mid = lerpV(focus, pivot(this.dist), 0.5);
     const need = floor(p) - p.y;
     // A bank or a rock under the lens is a slope for it, not a kerb.
     if (this.dist < 0.3) this.raise.put(Math.max(0, need));
@@ -417,6 +419,10 @@ export class Eye {
   /** How much a wall behind the bean takes of the room that the lens asks for: 0 when more than half of it is left, 1 below a third. */
   get squeezed(): number {
     return this.goal > 0 ? 1 - smoothstep(0.33, 0.55, this.dist / this.goal) : 0;
+  }
+  /** What the lens looks at, halfway between the bean and the middle of the picture beside it, and how much it looks through what is in between. */
+  get through(): { at: Vec; k: number } {
+    return { at: this.mid, k: this.aloft ? 0 : smoothstep(0.75, 1.5, this.dist) };
   }
   get inside(): boolean {
     return this.dist < 0.75 && !this.aloft;

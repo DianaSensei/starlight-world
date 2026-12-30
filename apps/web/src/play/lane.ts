@@ -5,7 +5,9 @@ import { groupBounds, pickPart } from './pick';
 /** A thing of the town stops the lens from this width and height on, m. Posts, rails, trunks, crates and people do not: turning round beside them must not move the lens. */
 const WIDE = 1.3;
 const HIGH = 1.6;
-export const WALLS: readonly Building[] = BUILDINGS.filter((b) => b.half && b.kind !== 'net' && Math.max(b.half[0], b.half[2]) * 2 >= WIDE && b.half[1] * 2 > HIGH);
+/** And it looks through these, which are hardly wider than that (`KITSEE`). */
+const THIN: ReadonlySet<string> = new Set(['board', 'zoetrope', 'pagoda']);
+export const WALLS: readonly Building[] = BUILDINGS.filter((b) => b.half && b.kind !== 'net' && !THIN.has(b.kind) && Math.max(b.half[0], b.half[2]) * 2 >= WIDE && b.half[1] * 2 > HIGH);
 /** The lens keeps this far from walls, m, or their near side is cut open. */
 const OFF = 0.24;
 /** Beside a bean that is nearer to a wall than that, the lens may come so much nearer itself, as a share of what the bean has. */
@@ -179,7 +181,7 @@ function beyond(b: Building, p: Vec): void {
  */
 export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec, back: number, lead: number, goes: Vec, turns: number, halts: number): { now: number; soon: number; ahead: (by: Vec, back: number, turn?: number) => number } {
   const here = within(head, back + 1);
-  const reach = (turn: number, dx = 0, dz = 0, dy = 0, most = back): number => {
+  const reach = (turn: number, dx = 0, dz = 0, dy = 0, most = back, soft = true): number => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     const p = (d: number): Vec => {
       const q = at(d);
@@ -189,12 +191,12 @@ export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec
     const from = v3(head.x + dx, head.y + dy, head.z + dz);
     const deep = dx || dz || dy ? within(from, back + 1) : here;
     const way = sub(p(most), from);
-    const open = most * blocks(cons, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)));
+    const open = soft ? most * blocks(cons, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z))) : most;
     return deep ? along(p, deep, open) : open;
   };
-  const now = reach(0);
-  let soon = now;
-  const ahead = (by: Vec, most: number, turn = 0): number => reach(turn, by.x, by.z, by.y, most);
+  const now = reach(0, 0, 0, 0, back, false);
+  let soon = reach(0);
+  const ahead = (by: Vec, most: number, turn = 0): number => reach(turn, by.x, by.z, by.y, most, false);
   if (!here && !cons.length) return { now, soon, ahead };
   for (const far of FEELS)
     for (const to of [1, -1]) {

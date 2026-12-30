@@ -102,6 +102,8 @@ export interface Marks {
   /** The machine this player sits in, and where it would come down. */
   ride?: number;
   below?: Below | null;
+  /** What the lens looks at, and how much it looks through what is in between, 0..1. */
+  through?: { at: Vec; k: number };
   /** Signs put up by players. */
   pings?: readonly Pinged[];
   target?: number;
@@ -130,6 +132,8 @@ export class WorldView {
   private readonly ghost: Batches;
   /** Balloons that hang between the lens and their pilot. */
   private readonly haze: Batches;
+  /** Parts of machines that the lens looks through. */
+  private readonly parts: Batches;
   /** Panes of glass. */
   private readonly clear: Batches;
   private readonly still: Batches;
@@ -205,6 +209,8 @@ export class WorldView {
     this.springs = new Springs(stage.scene, stage.air);
     this.veils = new Veils(stage.scene, stage.air);
     this.dyn = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, false, small);
+    this.parts = new Batches(stage.scene, kit, stage.parts.mat, stage.shadow, stage.sight, false, small);
+    for (const b of this.parts.levels('wood')) b.ready();
     const gm = kitMaterial(stage.scene, stage.air, null, 'ghost');
     gm.mat.alpha = 0.8;
     gm.mat.needDepthPrePass = true;
@@ -244,14 +250,18 @@ export class WorldView {
     seasons.step(m, eye, dt);
     stage.sky.update(hour, time, seasons.weather, fireness(eye.x, eye.z));
     stage.look();
-    stage.kit.set(stage.sky.state.glow, time);
+    for (const k of [stage.kit, stage.parts]) {
+      k.set(stage.sky.state.glow, time);
+      k.see(marks.through?.at ?? eye, marks.through?.k ?? 0);
+    }
     this.wake?.begin(eye);
     dyn.begin();
+    this.parts.begin();
     this.ghost.begin();
     this.haze.begin();
     this.clear.begin();
     const own = m.players.get(m.you)?.track.p;
-    this.machines.draw(m, dyn, this.clear, fx, stage, eye, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined);
+    this.machines.draw(m, dyn, this.clear, fx, stage, eye, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined, marks.through && { ...marks.through, parts: this.parts });
     const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
     // Best friends put a lantern of their own up.
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
@@ -335,6 +345,7 @@ export class WorldView {
     this.pops.step(dt, dyn, fx, me ?? null);
     fx.step(dt, dyn, stage.smoke, stage.sky.state);
     dyn.end();
+    this.parts.end();
     this.prints?.draw(dyn, m, seasons.weather, stage.camera, dt, time, this.walk, this.steps);
     this.ghost.end();
     this.haze.end();
