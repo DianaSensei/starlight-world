@@ -177,7 +177,7 @@ export class WorldView {
   readonly folk: ResidentView;
   readonly dress: DressView;
 
-  constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
+  constructor(private readonly stage: Stage, readonly kit: Map<string, Model>, private readonly terrain: Terrain, private readonly plants: Plants, private readonly lawn: Lawn | null, private readonly wake: Ripples | null) {
     this.cover = new Cover(terrain);
     this.prints = stage.prints ? new PrintView(terrain, stage.prints) : undefined;
     this.dress = new DressView(stage, kit, terrain, this.cover.over, (n) => void this.dyn.levels(n));
@@ -287,7 +287,7 @@ export class WorldView {
     this.angling.lines(dyn, fx, m, eye, marks.rod, marks.hideMe ? marks.yaw : undefined, time, dt, stage.sky.state.night, spots);
     this.drawPlayers(m, dt, time, marks);
     this.shoppers.draw(dyn, dt, time, eye, own);
-    drawPlaces(dyn, this.veils, m, stage.camera.position, time, stage.sky.state.night, spots);
+    drawPlaces(dyn, this.veils, this.terrain, m, stage.camera.position, time, stage.sky.state.night, spots);
     drawAim(dyn, marks.land ?? null, marks.arc ?? [], time);
     if (marks.below) drawBelow(dyn, marks.below, eye, time);
     if (marks.pings) drawPings(dyn, marks.pings, eye, time);

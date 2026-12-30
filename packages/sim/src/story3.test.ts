@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import { Bot } from './bots';
+import { DIRS } from './grid';
+import { grip } from './handling';
 import { v3 } from './math';
 import { drive } from './testkit';
 
@@ -17,6 +19,28 @@ test('heavy: a clamp truck takes 70 kg boxes over the bridge', async () => {
   b.run(3);
   expect(b.g.done).toContain('heavy');
 }, 30000);
+
+test('heavy: with one box held, driving straight at the other one is near enough for the clamp beside it', async () => {
+  for (const which of [0, 1]) for (const off of [-0.6, -0.3, 0, 0.3, 0.6]) {
+    const b = await Bot.at('heavy');
+    const w = b.g.world;
+    const [one, other] = b.items();
+    const c = b.stamp('tug', -77.5, 3, 22, 3);
+    b.sit(c);
+    const m = w.machines.get(c.id)!;
+    const clamp = c.parts.filter((p) => p.kind === 'clamp')[which];
+    w.itemBody(one)!.setTranslation(grip(m.posOf(clamp), m.dirOf(clamp, DIRS[clamp.dir]), 0.23), true);
+    b.run(0.4);
+    expect(w.items.get(one)!.fixed?.p).toBe(clamp.id);
+    const { x } = b.pos(c);
+    w.itemBody(other)!.setTranslation({ x: x + off, y: 3.3, z: 29.25 }, true);
+    b.run(0.3);
+    b.steer(c, [[x, 31]], { top: 1.5, near: 0.3, limit: 6 });
+    // Further to the other side it runs into the box that is held already.
+    const free = which ? 0.5 : -0.5;
+    if (Math.abs(off - free) < 0.6) expect(w.items.get(other)!.fixed?.c, `held by ${which}, the other ${off} beside the seat`).toBe(c.id);
+  }
+}, 60000);
 
 test('eggs: a drone lands two baskets softly on the sky island', async () => {
   const b = await Bot.at('eggs');

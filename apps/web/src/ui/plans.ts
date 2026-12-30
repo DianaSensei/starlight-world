@@ -15,6 +15,8 @@ export function plansPanel(h: PanelHost): HTMLElement {
   const box = el('div.scroll');
   const tabs = el('div.tabs');
   const aimed = h.aimed();
+  // Whoever looks at nothing of their own wants a drawing, and an open order has one that suits it.
+  if (!aimed && h.m.town!.orders.some((o) => plansFor(o).length)) tab = 'ready';
   /** The machine looked at, with the ropes that belong to it. */
   const drawn = (as: string): Blueprint => toBlueprint(aimed as unknown as Construct, as, [...h.m.ropes.values()].map((r) => ({ ...r, via: r.via?.map(([c, id, s]) => ({ c, id, s })) })));
   const name = el<'input'>('input', { value: aimed?.name ?? '', placeholder: 'Tên máy', maxLength: 30 });
@@ -55,7 +57,7 @@ export function plansPanel(h: PanelHost): HTMLElement {
           else h.toast('bad', 'Trình duyệt không cho lưu.');
           draw();
         } }, 'Lưu')),
-        el('div.foot', el('span.soft', 'Tháo hết, trả lại nguyên liệu'), el('button', { onclick: () => { h.send({ c: 'scrap', con: aimed.id }); h.close(); } }, 'Tháo cả máy')))
+        el('div.foot', el('span.soft', 'Tháo hết, trả lại nguyên liệu'), el('button', { onclick: () => { h.send({ c: 'scrap', con: aimed.id }); tab = 'ready'; h.close(); } }, 'Tháo cả máy')))
       : el('div.card.plan', el('h3', 'Lưu máy của bạn'), el('p.soft', 'Đứng cạnh một máy rồi mở bảng này để lưu nó thành bản vẽ.'));
     const paste = el('div.card.plan', el('h3', 'Nhập mã'), code, el('div.foot', el('span.soft', 'Mã do bạn bè gửi'), el('button', { onclick: () => {
       const b = decodeBlueprint(code.value);

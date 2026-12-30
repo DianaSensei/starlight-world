@@ -32,6 +32,9 @@ export const MEDAL_XU = [0, 40, 60, 100] as const;
 const LIMIT = 150;
 /** So much further from the next ring than the one before it stands, m, and the runner has gone somewhere else. */
 const ASTRAY = 45;
+/** Whoever only came through the first ring on their way is let go sooner: so far, m, or after so long without the second one, s. */
+const PASSING = 8;
+const IDLE = 40;
 
 /** One bean on its way: race number, next ring, and when it left the first one. */
 export interface Run {
@@ -78,7 +81,8 @@ export function stepRaces(g: Game): void {
         continue;
       }
       // Many only swim or stroll through a first ring: their clock shall not follow them across the islands.
-      if (dist(at, race.rings[run.next]) > dist(race.rings[run.next - 1], race.rings[run.next]) + race.r + ASTRAY) {
+      const away = run.next > 1 ? ASTRAY : PASSING;
+      if ((run.next === 1 && w.time - run.t0 > IDLE) || dist(at, race.rings[run.next]) > dist(race.rings[run.next - 1], race.rings[run.next]) + race.r + away) {
         g.runs.delete(p.id);
         if (run.next > 1) g.note(p.id, 'info', `${race.name}: bạn đã rời đường đua. Quay lại vòng đầu để thử lần nữa.`);
         continue;

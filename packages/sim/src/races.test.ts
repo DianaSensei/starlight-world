@@ -136,10 +136,17 @@ test('whoever leaves the course is no longer in the race, and somebody who only 
   const told = (): number => g.notes.filter((n) => n.text.includes('rời đường đua')).length;
   go(rings[0]);
   expect(g.runs.get(1)?.next).toBe(1);
-  // Some way off is still on the way.
-  go(v3(rings[0].x - 25, rings[0].y, rings[0].z));
+  // A few steps back are still on the way.
+  go(v3(rings[0].x - 8, rings[0].y, rings[0].z));
   expect(g.runs.has(1)).toBe(true);
-  go(v3(rings[0].x - 70, 4, rings[0].z));
+  go(v3(rings[0].x - 25, rings[0].y, rings[0].z));
+  expect(g.runs.has(1)).toBe(false);
+  // Neither does it wait for somebody who sits down to fish beside the first ring.
+  go(rings[0]);
+  go(v3(rings[0].x + 7, 4, rings[0].z));
+  expect(g.runs.has(1)).toBe(true);
+  g.world.time += 60;
+  go(v3(rings[0].x + 7, 4, rings[0].z));
   expect(g.runs.has(1)).toBe(false);
   expect(told()).toBe(0);
   go(rings[0]);

@@ -371,7 +371,7 @@ export class Hud {
       const z = ZONES[o.to];
       const d = Math.hypot(z.x - me.x, z.y - me.y, z.z - me.z);
       const unit = o.now !== undefined || !o.from;
-      return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : `${PLACE_NAMES[o.to]}, giữ đủ công suất một lúc`, rule: o.brief && RULES[o.brief.rule], tip: o.story && this.fresh(o.id) && this.coachBox.hidden ? o.tip : '' };
+      return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}${o.id === 'wind' ? ' W' : ''}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : 'Dựng đâu trên đỉnh Đồi Gió cũng tính, giữ đủ tám giây', rule: o.brief && RULES[o.brief.rule], tip: o.story && this.fresh(o.id) && this.coachBox.hidden ? o.tip : '' };
     });
     const key = JSON.stringify(list);
     if (key === this.orderKey) return;
@@ -568,7 +568,12 @@ export class Hud {
     this.mends.textContent = known ? 'Mất mạng. Đang nối lại với phố…' : `Phố chưa trả lời, đang thử lại. Bấm ${this.root.classList.contains('touch') ? 'Dừng' : 'Esc'} nếu muốn ra.`;
   }
   note(n: Pick<Note, 'kind' | 'text' | 'more'>): void {
-    if (n.kind === 'story' || n.kind === 'level') return void this.big.push(el('div.banner', el('strong', n.text), n.more && el('p', n.more)));
+    if (n.kind === 'story' || n.kind === 'level') {
+      // An order that is done says so once: the count from a moment ago goes.
+      const what = n.text.split(': ')[1];
+      if (what) for (const t of [...this.toasts.children]) if (t.textContent?.endsWith(`: ${what}`)) t.remove();
+      return void this.big.push(el('div.banner', el('strong', n.text), n.more && el('p', n.more)));
+    }
     const last = this.toasts.lastElementChild;
     if (n.kind === 'found') {
       const pic = FINDS.find((f) => n.text.endsWith(`: ${f.name}`))?.icon;
