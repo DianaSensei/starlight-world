@@ -1,5 +1,5 @@
 import type { ItemView, Mirror } from '@starlight/net';
-import { bedSlot, LOB, LOB_FRIEND, norm, PLAYER_RADIUS, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Quat, type ResourceNode, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import { bedRoom, bedSlot, LOB, LOB_FRIEND, norm, PLAYER_RADIUS, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Quat, type ResourceNode, type Spot, type Terrain, type Vec } from '@starlight/sim';
 import { pick, type Hit } from './pick';
 
 /** Where goods in hand come to rest when set down now. */
@@ -42,6 +42,13 @@ function onBed(m: Mirror, terrain: Terrain, me: Vec, hit: Hit, it: ItemView, r: 
   const goods = [...m.items.entries()].filter(([id]) => id !== it.id).map(([, i]) => ({ p: i.track.p, r: sizeOf(i) }));
   const s = bedSlot(h.con.parts, h.part.g, pose, goods, hit.at, me, r);
   return s && { at: s.at, foot: v3(s.foot.x, s.foot.y + 0.02, s.foot.z), q: qYaw(s.yaw), r, yaw: s.yaw, home: false };
+}
+
+/** Whether another side of the vehicle still has room for it. */
+export function roomElsewhere(m: Mirror, hit: Extract<Hit, { t: 'part' }>, it: ItemView): boolean {
+  const pose = hit.con.bodies.get(hit.part.g);
+  const goods = [...m.items.values()].filter((i) => i !== it).map((i) => ({ p: i.track.p, r: sizeOf(i) }));
+  return !!pose && bedRoom(hit.con.parts, hit.part.g, pose, goods, sizeOf(it));
 }
 
 /** Looking past everything, somebody with goods in their arms may still mean the vehicle a little to the side, radians. */

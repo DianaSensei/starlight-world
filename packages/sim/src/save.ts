@@ -56,7 +56,7 @@ export interface SaveData {
   book?: Book;
   catch?: CatchSave[];
   offers: OrderDef[];
-  active: { def: OrderDef; done: number; /** World time a brief started at. */ t0?: number; /** Halves of a lamp order that are done. */ night?: boolean; day?: boolean; items: { kind: CargoKind; temp: number; p: Vec; broken?: boolean; /** Came down from high enough for a brief that asks for it. */ fell?: boolean; in?: Berth }[] }[];
+  active: { def: OrderDef; done: number; /** World time a brief started at. */ t0?: number; /** Halves of a lamp order that are done. */ night?: boolean; day?: boolean; items: { kind: CargoKind; temp: number; /** Still in the depot, where it neither cools nor melts. */ kept?: boolean; p: Vec; broken?: boolean; /** Came down from high enough for a brief that asks for it. */ fell?: boolean; in?: Berth }[] }[];
   ropes?: RopeSave[];
   /** Crates of goods for a stall, wherever they were left. */
   packs?: { load: { mat: MatId; n: number }; p: Vec; in?: Berth }[];
@@ -71,7 +71,7 @@ export function saveGame(g: Game): SaveData {
     today: g.today, deeds: g.deeds, marks: g.marks, bonds: g.bonds, book: g.book, catch: saveCatch(g), ropes: saveRopes(w),
     active: g.active.map((a) => ({ def: a.def, done: a.done, t0: a.trek?.t0, night: a.night, day: a.day, items: a.items.flatMap((i) => {
       const it = w.items.get(i);
-      return it ? [{ kind: it.kind, temp: it.temp, p: w.itemPos(i), broken: it.broken, fell: a.trek?.fell.has(i) || undefined, in: berth(w, it) }] : [];
+      return it ? [{ kind: it.kind, temp: it.temp, kept: it.kept, p: w.itemPos(i), broken: it.broken, fell: a.trek?.fell.has(i) || undefined, in: berth(w, it) }] : [];
     }) })),
     packs: [...w.items.values()].flatMap((it) => (it.load ? [{ load: it.load, p: w.itemPos(it.id), in: berth(w, it) }] : [])),
     constructs: [...w.constructs.values()].map((c) => ({ parts: c.parts, wires: c.wires, pos: c.pos, rot: c.rot, live: c.live, owner: c.owner || undefined, poses: c.poses, name: c.name, boxes: c.parts.flatMap((p): [number, number][] => (p.kind === 'icebox' ? [[p.id, w.boxes.get(`${c.id}:${p.id}`)?.temp ?? 28]] : [])) })),
@@ -101,6 +101,7 @@ export function loadGame(g: Game, s: SaveData): void {
     for (const i of a.items) {
       const it = w.spawnItem(i.kind, i.p, 1);
       it.temp = i.temp;
+      if (i.kept) it.kept = true;
       it.broken = i.broken;
       if (i.in && ids[i.in.c]) w.fix(it.id, ids[i.in.c], i.in.p, i.in.box);
       if (i.fell) o.trek?.fell.add(it.id);

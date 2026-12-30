@@ -6,10 +6,10 @@ import {
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
-import type { Lead } from './bridge';
+import type { Foot, Lead } from './bridge';
 import type { Eye } from './camera';
 import { aboutMachine } from './about';
-import { flight, landing, type Landing } from './carry';
+import { flight, landing, roomElsewhere, type Landing } from './carry';
 import { lacking, offer } from './cost';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
@@ -81,8 +81,8 @@ export class Hands {
   pull: Pull | null = null;
   /** The pull the coach asks for: near enough to its corners is as good as on them. */
   lead: Lead | null = null;
-  /** And the place on the ground where it asks for a foundation. */
-  foot: Vec | null = null;
+  /** And the place on the ground where it asks for a foundation, or for a drawing. */
+  foot: Foot | null = null;
   arrow: { p: Vec; d: Vec } | null = null;
   /** Where the goods in hand would be set down, or the path of a throw while the button is held. */
   land: Landing | null = null;
@@ -214,7 +214,10 @@ export class Hands {
     // Over the top of everything near: whatever lies below the reticle is meant.
     if (tool.t === 'part' || tool.t === 'stamp') for (let k = 1; !this.hit && k < 12; k++) this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, headed(eye.yaw, eye.pitch - k * 0.07), { ...how, max: 5.5 });
     if (tool.t === 'part') this.aimPart(tool.kind);
-    else if (tool.t === 'stamp') Object.assign(this, this.planning.aim(tool.plan, this.yaw, this.hit, this.lift));
+    else if (tool.t === 'stamp') {
+      const asked = this.asked();
+      Object.assign(this, this.planning.aim(tool.plan, (this.yaw + ((asked && this.foot?.yaw) ?? 0)) & 3, asked ?? this.hit, this.lift));
+    }
     else if (tool.t === 'wire') this.tip = this.wiring.aim(this.target(), this.me);
     else if (tool.t === 'brush') this.aimBrush(tool.what);
     else if (tool.t === 'feed') this.say(feeding(m, this.hit, tool.mat));
@@ -460,11 +463,14 @@ export class Hands {
   }
   /** The place on a bank the coach points at. A touch above it the look ends out of reach, and the stone would come down at the feet, beside the first one. */
   private footed(kind: PartKind): Extract<Hit, { t: 'ground' }> | null {
+    const hit = kind === 'foundation' ? this.asked() : null;
+    const p = hit && gridCentre(Math.floor(hit.at.x / CELL), Math.round(hit.at.y / CELL) - 1, Math.floor(hit.at.z / CELL));
+    return p && !this.away(p) && !taken(this.m, this.view.nodes, p) ? hit : null;
+  }
+  private asked(): Extract<Hit, { t: 'ground' }> | null {
     const { foot: at } = this;
-    const d = at && kind === 'foundation' && !this.lift ? this.by(at) : null;
-    if (!at || d === null) return null;
-    const p = gridCentre(Math.floor(at.x / CELL), Math.round(at.y / CELL) - 1, Math.floor(at.z / CELL));
-    return this.away(p) ?? taken(this.m, this.view.nodes, p) ? null : { t: 'ground', d, at, water: false };
+    const d = at && !this.lift ? this.by(at) : null;
+    return at && d !== null ? { t: 'ground', d, at, water: at.y < 1 } : null;
   }
   /** The corner the coach points at, when the reticle is close to it. */
   private led(kind: PartKind): Extract<Hit, { t: 'part' }> | null {
@@ -681,7 +687,7 @@ export class Hands {
         if (hit?.t === 'part' && !hit.con.anchored && this.land.yaw === undefined && this.land.r < 0.25) {
           // No room on the floor of the machine: one of its boxes or clamps will do.
           if (this.toHold(hit.con, hit.part, name, sizeOf(it))) return void (this.land = null);
-          this.tip.lines.push(dist(hit.at, this.me) > 2.6 ? 'Lại gần hơn để xếp lên xe' : 'Máy này không còn chỗ trống');
+          this.tip.lines.push(dist(hit.at, this.me) > 2.6 ? 'Lại gần hơn để xếp lên xe' : roomElsewhere(m, hit, it) ? 'Phía này hết chỗ, sang phía còn trống' : 'Máy này không còn chỗ trống');
         }
         this.setLabel = this.land.home ? 'Giao hàng' : this.land.yaw !== undefined ? 'Xếp lên xe' : 'Đặt xuống';
         this.tip.keys[0] = ['E', this.setLabel];

@@ -115,6 +115,11 @@ function lastHold(m: Mirror, r: RopeRow): { p: Vec; s: number } | undefined {
   const p = v ? viaPoint(m, v) : r.a && endPoint(m, r.a);
   return p && { p, s: v ? v[2] : 0 };
 }
+/** Where its free end hangs down to. */
+export function looseEnd(m: Mirror, r: RopeRow, terrain: Terrain): Vec | null {
+  const from = r.b ? undefined : lastHold(m, r);
+  return from ? v3(from.p.x, Math.max(from.p.y - (r.len - from.s), terrain.ground(from.p.x, from.p.y, from.p.z) + 0.2), from.p.z) : null;
+}
 /** What hangs on it has come all the way up to a pulley. */
 function atTop(m: Mirror, r: RopeRow): boolean {
   const from = r.a && endPoint(m, r.a);

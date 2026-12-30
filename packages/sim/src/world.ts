@@ -552,7 +552,7 @@ export class World {
     }
     for (const it of [...this.items.values()]) {
       const d = cargoDef(it.kind);
-      if (!d.c || it.fixed?.box) continue;
+      if (!d.c || it.fixed?.box || it.kept) continue;
       const at = this.itemPos(it.id);
       const k = 1 - Math.exp((-(d.ua ?? 1) * (at.y < 0 ? 6 : 1) * slow) / d.c);
       it.temp += (this.tempAt(at) - it.temp) * k;

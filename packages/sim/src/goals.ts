@@ -5,7 +5,7 @@ import { DIRS } from './grid';
 import { crew } from './haul';
 import { dist } from './math';
 import { hourAt } from './terrain';
-import { ZONES } from './town';
+import { DEPOTS, ZONES } from './town';
 import { daylight } from './weather';
 
 function good(it: Cargo): boolean {
@@ -27,6 +27,7 @@ export function checkOrders(g: Game, dt: number): void {
 function checkDelivery(g: Game, a: ActiveOrder, dt: number): void {
   const w = g.world;
   const z = ZONES[a.def.to];
+  const from = DEPOTS[a.def.from!];
   for (const id of [...a.items]) {
     const it = w.items.get(id);
     if (!it) {
@@ -35,6 +36,7 @@ function checkDelivery(g: Game, a: ActiveOrder, dt: number): void {
       continue;
     }
     const p = w.itemPos(id);
+    if (it.kept && (it.held || it.fixed || crew(w, id) || Math.hypot(p.x - from.x, p.z - from.z) > from.r + 1)) delete it.kept;
     const inside = Math.hypot(p.x - z.x, p.z - z.z) < z.r + 0.3 && p.y > z.y - 1.2 && p.y < z.y + 5 && !it.held && !crew(w, id);
     if (!inside) {
       g.settle.delete(id);
