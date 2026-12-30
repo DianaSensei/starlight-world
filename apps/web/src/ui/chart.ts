@@ -1,4 +1,4 @@
-import type { Mirror } from '@starlight/net';
+import type { ConView, Mirror } from '@starlight/net';
 import { defaultPaint, hourAt, LANES, MAP, MAP_D, MAP_W, MATS, PAINTS, rotate, sunlight, v3, type Command, type Part, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { el, fill, icon, show } from './dom';
@@ -55,11 +55,11 @@ const svg = (inner: string, box: string): HTMLElement => {
 /** The lanes of lanterns over the water. */
 const lanes = (): HTMLElement => svg(LANES.map((l) => `<polyline points="${l.road.map((p) => `${p.x},${p.z}`).join(' ')}" fill="none" stroke="${LANTERN[l.id]}" stroke-width="3" stroke-dasharray="1 9" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join(''), `${MAP.x0} ${MAP.z0} ${MAP_W} ${MAP_D}`);
 
-/** Everything players built, seen from above. */
-function drawBuilt(g: CanvasRenderingContext2D, m: Mirror): void {
+/** What players built, seen from above. */
+function drawBuilt(g: CanvasRenderingContext2D, cons: readonly ConView[]): void {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-  const all = [...m.cons.values()].flatMap((c) => c.parts.map((p) => ({ p, pose: partPose(c, p) }))).filter(({ pose }) => pose.p.y > -2).sort((a, b) => a.pose.p.y - b.pose.p.y);
+  const all = cons.flatMap((c) => c.parts.map((p) => ({ p, pose: partPose(c, p) }))).filter(({ pose }) => pose.p.y > -2).sort((a, b) => a.pose.p.y - b.pose.p.y);
   for (const shade of [true, false]) {
     for (const { p, pose } of all) {
       const [u, v] = onChart(pose.p);
@@ -89,9 +89,12 @@ const face = (k: Mark): HTMLElement => {
 export function chartPanel(h: ChartHost): HTMLElement {
   const day = el<'img'>('img', { src: './chart-day.webp', alt: '', draggable: false });
   const night = el<'img'>('img', { alt: '', draggable: false });
-  const built = el<'canvas'>('canvas', { width: MAP_W * FINE, height: MAP_D * FINE });
-  const pen = built.getContext('2d');
-  const land = el('div.chart-land', el('div.chart-photo', day, night), built, lanes());
+  // Houses, and over them what can move: one car that drives does not have the whole town drawn anew.
+  const layers = [false, true].map((live) => {
+    const e = el<'canvas'>('canvas', { width: MAP_W * FINE, height: MAP_D * FINE });
+    return { live, e, pen: e.getContext('2d'), key: '' };
+  });
+  const land = el('div.chart-land', el('div.chart-photo', day, night), ...layers.map((l) => l.e), lanes());
   const pins = el('div.chart-pins');
   const card = el('div.chart-card');
   const zoom = el('div.chart-zoom',
@@ -106,7 +109,7 @@ export function chartPanel(h: ChartHost): HTMLElement {
   let eye = last;
   let picked: Mark | null = null;
   let marks: Mark[] = [];
-  let [listKey, cardKey, builtKey] = ['', '', ''];
+  let [listKey, cardKey] = ['', ''];
   const pool = new Map<string, { e: HTMLElement; label: HTMLElement; wide: number; key: string }>();
   const me = (): Vec => h.m.players.get(h.m.you)?.track.p ?? v3();
   const fit = (): number => Math.min(sea.clientWidth / MAP_W, sea.clientHeight / MAP_D);
@@ -226,10 +229,12 @@ export function chartPanel(h: ChartHost): HTMLElement {
     if (dark > 0.02 && !night.src) night.src = './chart-night.webp';
     night.style.opacity = dark.toFixed(2);
     sea.style.setProperty('--dark', dark.toFixed(2));
-    const key = [...h.m.cons.values()].map((c) => { const p = c.parts[0] && partPose(c, c.parts[0]).p; return p ? `${c.id} ${c.rev} ${p.x.toFixed(1)} ${p.z.toFixed(1)}` : ''; }).join();
-    if (pen && key !== builtKey) {
-      builtKey = key;
-      drawBuilt(pen, h.m);
+    for (const l of layers) {
+      const cons = [...h.m.cons.values()].filter((c) => c.live === l.live);
+      const key = cons.map((c) => { const p = c.parts[0] && partPose(c, c.parts[0]).p; return p ? `${c.id} ${c.rev} ${p.x.toFixed(1)} ${p.z.toFixed(1)}` : ''; }).join();
+      if (!l.pen || key === l.key) continue;
+      l.key = key;
+      drawBuilt(l.pen, cons);
     }
     drawPins(v);
     drawCard();
