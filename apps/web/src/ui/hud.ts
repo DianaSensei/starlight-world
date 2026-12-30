@@ -12,6 +12,7 @@ import { Gauge, type Drive } from './gauge';
 import { Breath } from './dive';
 import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, pickUp, RaceBox, strayed } from './race';
+import { beside, boxOf, dodge, type Box } from './room';
 import { SkyPill } from './sky';
 import { TugBox } from './tug';
 import { LionBox } from './lion';
@@ -38,6 +39,11 @@ const BY_SEA = new Set(['boat', 'cream']);
 /** What can be done with nearly every part in hand: said only until it has been done a few times. */
 const ROUTINE = new Set(['Đặt', 'Cả dãy', 'Tháo', 'Xoay', 'Đổi hướng', 'Nâng, hạ', 'Cả hai bên', 'Chỉ một bên', 'Soi lực', 'Tắt soi lực', 'Thôi', 'Thu dây', 'Thả dây', 'Nhìn từ diều', 'Quăng câu', 'Quăng', 'Đổi mồi', 'Cất cần', 'Giật', 'Quấn dây', 'Nhả dây', 'Thu câu', 'Bỏ cá, thu câu']);
 const ENOUGH = 4;
+/** Signs that show a way or an errand keep clear of each other, the coach's own first. */
+const WAYS = new Set(['from', 'dock', 'ask', 'ring', 'star', 'ping']);
+/** What is written on goods and friends makes way for a sign by so much at most, px. */
+const STAYS = 34;
+const rank = (t: Tag): number => { const c = t.cls.split(' ')[0]; return c === 'goal' ? 0 : WAYS.has(c) ? 1 : 2; };
 
 /** Everything drawn over the picture while playing. */
 export class Hud {
@@ -114,12 +120,25 @@ export class Hud {
   private card: [number, number] = [0, 0];
   /** The buttons along the top, on a phone. */
   private pads: DOMRect | undefined;
+  /** What words must not lie over: orders, what is being announced, the buttons of a phone; and the signs as they hang now. */
+  private walls: Box[] = [];
+  private hung: Box[] = [];
+  private wallT = 0;
+  /** So often still they are looked up again soon. */
+  private recheck = 0;
+  /** How far each sign, and the label, has been moved out of the way, px. */
+  private readonly offs: number[] = [];
+  private tipOff = { x: 0, y: 0 };
+  private tipW = 0;
   private cardT = 0;
   private readonly pool: HTMLElement[] = [];
   private pays: { p: Vec; xu: number; t: number }[] = [];
   private readonly chatLog = el('div');
   readonly chatInput = el<'input'>('input', { hidden: true, maxLength: 120, placeholder: 'Nhắn cả phố, Enter để gửi' });
   private tipKey = '';
+  private tipOf: Tip | null = null;
+  /** How much of it is left out where there is no room: 0 nothing, 1 all but its first line, 2 all but its name. */
+  private brief = 0;
   private barKey = '';
   /** A tool is in hand. */
   private busy = false;
@@ -179,10 +198,11 @@ export class Hud {
     const dances = this.lion.frame(m, playing && !seat && !pulls, this.root.classList.contains('touch'));
     this.root.classList.toggle('pulling', pulls || flies || fishes || dances);
     this.drawTip(playing && !pulls && !tip?.quiet ? tip : null);
-    this.hang(cam, playing && tip && !pulls ? mark : null, dt);
     if (playing) this.stepBanners(dt);
     this.stepFinds(playing, dt);
-    if (!t) return;
+    this.measure(dt);
+    const on = playing && tip && !pulls ? mark : null;
+    if (!t) return this.hang(cam, on, dt);
     this.count(t.xu, dt);
     this.clockT += dt;
     if (t.flames.length !== this.flameN) {
@@ -206,6 +226,22 @@ export class Hud {
     this.drawOrders(m, me);
     this.ride(m, seat, me, ground, dt);
     this.drawTags(m, cam, me, dt);
+    this.hang(cam, on, dt);
+  }
+  /** Looks up now and then where the buttons and the announcements are. */
+  private measure(dt: number): void {
+    this.wallT -= dt;
+    if (this.wallT > 0) return;
+    this.wallT = this.recheck ? 0.03 : 0.2;
+    const touch = this.root.classList.contains('touch');
+    const over = this.root.parentElement;
+    const all = [...this.toasts.children, ...this.banners.children, ...this.finds.children, this.coachBox, ...this.orderList.children, this.check.root, ...(touch && over ? over.querySelectorAll('.acts button, .menu-pads button, .status .pill, .bar, .gauge') : [])];
+    this.walls = all.map((e) => boxOf(e.getBoundingClientRect())).filter((b) => b.r > b.l && b.b > b.t);
+    // Only now it is known how much room a new label has.
+    if (this.recheck && --this.recheck === 0 && this.brief && this.tipOf) {
+      this.brief = 0;
+      this.write(this.tipOf);
+    }
   }
 
   /** At the wheel the tools go away and the dashboard takes their place. */
@@ -238,23 +274,41 @@ export class Hud {
     const was = this.gripAt;
     show(this.grip, !!mark);
     this.tip.classList.toggle('hung', !!mark);
-    if (!mark) {
-      this.gripAt = null;
-      if (was) this.tip.style.translate = '';
-      return;
-    }
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;
+    const touch = this.root.classList.contains('touch');
+    if (!mark) {
+      this.gripAt = null;
+      if (touch) this.lay(w / 2 + 72, h / 2, w, h, dt);
+      else if (was) this.tip.style.translate = '';
+      return;
+    }
     const s = Vector3.Project(new Vector3(mark.x, mark.y, mark.z), Matrix.IdentityReadOnly, cam.getTransformationMatrix(), cam.viewport.toGlobal(w, h));
     const x = Math.max(w * 0.12, Math.min(w * 0.74, s.x));
     // Over neither the tools nor the line that stands above them at times.
-    const foot = this.root.classList.contains('touch') ? 0 : (this.breath.root.hidden ? 96 : 152) + this.tipH;
+    const foot = touch ? 0 : (this.breath.root.hidden ? 96 : 152) + this.tipH;
     const y = Math.max(h * 0.16, Math.min(h * 0.74, h - foot, s.y));
     // A jump to another thing is made at once, the sway of walking is smoothed.
     const k = !was || Math.hypot(x - was.x, y - was.y) > 60 ? 1 : Math.min(1, dt * 22);
     const at = (this.gripAt = was ? { x: was.x + (x - was.x) * k, y: was.y + (y - was.y) * k } : { x, y });
     this.grip.style.translate = `${at.x.toFixed(1)}px ${at.y.toFixed(1)}px`;
-    this.tip.style.translate = `${(at.x - w / 2).toFixed(1)}px ${(at.y - h / 2).toFixed(1)}px`;
+    if (touch) this.lay(at.x + 54, at.y, w, h, dt);
+    else this.tip.style.translate = `${(at.x - w / 2).toFixed(1)}px ${(at.y - h / 2).toFixed(1)}px`;
+  }
+  /** Puts the label on a phone with its lower left corner there, or where it neither lies under a button nor over a sign. */
+  private lay(x: number, y: number, w: number, h: number, dt: number): void {
+    if (!this.tipOf) return;
+    const left = (): number => Math.min(x, w - this.tipW - 8);
+    const find = (walls: readonly Box[]): { x: number; y: number } | null => beside({ l: left(), t: y - this.tipH, r: left() + this.tipW, b: y }, walls, 6, h - 6, this.tipOff.y);
+    // Between many buttons there is no room for all it has to say, but always for the name.
+    while (!find(this.walls) && this.brief < 2) {
+      this.brief++;
+      this.write(this.tipOf);
+    }
+    const to = find([...this.walls, ...this.hung]) ?? find(this.walls) ?? { x: 0, y: 0 };
+    const k = Math.hypot(to.x - this.tipOff.x, to.y - this.tipOff.y) > 90 ? 1 : Math.min(1, dt * 16);
+    this.tipOff = { x: this.tipOff.x + (to.x - this.tipOff.x) * k, y: this.tipOff.y + (to.y - this.tipOff.y) * k };
+    this.tip.style.translate = `${(left() + this.tipOff.x).toFixed(1)}px ${(y + this.tipOff.y).toFixed(1)}px`;
   }
 
   /** What of its keys the player has not used often enough to know them. */
@@ -266,10 +320,17 @@ export class Hud {
     if (key === this.tipKey) return;
     this.tipKey = key;
     this.tip.classList.toggle('block', !!t?.block);
+    [this.tipOf, this.brief] = [t, 0];
     if (!t) return fill(this.tip);
-    const keys = this.unknown(t);
-    fill(this.tip, el('b', t.title), ...t.lines.map((l) => el('div', l)), t.bad && el('div.bad', t.bad), t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd((this.root.classList.contains('pad') && PINCH[k]) || k), x))));
-    this.tipH = this.tip.offsetHeight;
+    this.write(t);
+    // Its buttons change as well, a picture later.
+    [this.wallT, this.recheck] = [0, 2];
+  }
+  private write(t: Tip): void {
+    const { brief } = this;
+    const keys = brief ? [] : this.unknown(t);
+    fill(this.tip, el('b', t.title), ...t.lines.slice(0, brief ? 2 - brief : undefined).map((l) => el('div', l)), t.bad && el('div.bad', t.bad), !brief && t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd((this.root.classList.contains('pad') && PINCH[k]) || k), x))));
+    [this.tipW, this.tipH] = [this.tip.offsetWidth, this.tip.offsetHeight];
   }
 
   setBar(slots: readonly (PartKind | null)[], tool: Tool, bag: Partial<Record<MatId, number>>, sandbox: boolean): void {
@@ -397,13 +458,20 @@ export class Hud {
     }
     const [right, below] = this.card;
     const { pads } = this;
-    list.forEach((t, i) => {
-      let e = this.pool[i];
-      if (!e) {
-        e = el('div.tag', el('span', el('i'), el('b')));
-        this.pool.push(e);
-        this.tags.append(e);
-      }
+    // What the coach points at comes first: the others make room for it.
+    this.hung = [];
+    // Nor does a sign for later hang right over the thing somebody is looking at.
+    const { gripAt } = this;
+    const aimed: Box[] = gripAt ? [{ l: gripAt.x - 18, t: gripAt.y - 18, r: gripAt.x + 18, b: gripAt.y + 18 }] : [];
+    const order = list.map((_, i) => i).sort((a, b) => rank(list[a]) - rank(list[b]));
+    for (let i = this.pool.length; i < list.length; i++) {
+      const e = el('div.tag', el('span', el('i'), el('b')));
+      this.pool.push(e);
+      this.tags.append(e);
+    }
+    for (const i of order) {
+      const t = list[i];
+      const e = this.pool[i];
       const s = Vector3.Project(new Vector3(t.p.x, t.p.y, t.p.z), Matrix.IdentityReadOnly, vm, vp);
       let x = s.x;
       let y = s.y;
@@ -432,9 +500,35 @@ export class Hud {
       const cls = `tag ${t.cls}${out ? ' off' : ''}`;
       if (e.className !== cls) e.className = cls;
       text(e.firstElementChild!.lastElementChild as HTMLElement, t.text);
+      const way = rank(t) < 2;
+      if (!out || (way && t.edge)) {
+        const [a, b] = this.size(t, out);
+        const box = { l: x - a / 2, t: y - b, r: x + a / 2, b: y };
+        const free = dodge(box, way ? [...this.walls, ...this.hung, ...(rank(t) ? aimed : [])] : this.hung, 2, h - 2, this.offs[i]);
+        // Where words fill the middle of the screen, a sign for later waits until they are read.
+        if (free === null && rank(t) === 1) {
+          show(e, false);
+          delete this.offs[i];
+          continue;
+        }
+        let dy = free ?? 0;
+        // What is written on a thing stays with it.
+        if (!way && Math.abs(dy) > STAYS) dy = 0;
+        // A new sign is there at once, one that has been moved slides.
+        const was = this.offs[i];
+        const off = (this.offs[i] = was === undefined || Math.abs(dy - was) > 90 ? dy : was + (dy - was) * Math.min(1, dt * 14));
+        if (way) this.hung.push({ ...box, t: box.t + dy, b: box.b + dy });
+        y += off;
+      } else delete this.offs[i];
       e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    });
+    }
+    this.offs.length = Math.min(this.offs.length, list.length);
     for (let i = list.length; i < this.pool.length; i++) show(this.pool[i], false);
+  }
+
+  /** Width and height of a sign, px. Letters are about equally wide, so that not every metre has to be measured. */
+  private size(t: Tag, out: boolean): [number, number] {
+    return [t.text.length * 6.1 + 20 + (out ? 17 : 0), 23];
   }
 
   private shown = -1;
