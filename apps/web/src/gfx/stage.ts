@@ -68,6 +68,8 @@ export class Stage {
   readonly sky: Sky;
   readonly shadow: CascadedShadowGenerator;
   readonly kit: KitMaterial;
+  /** The same for parts of machines between the lens and the bean. */
+  readonly parts: KitMaterial;
   readonly land: LandMaterial;
   /** Tracks in snow and sand; not on the lowest tier. */
   readonly prints: Prints | null;
@@ -116,7 +118,8 @@ export class Stage {
     this.fire = new Fire(s, this.air, this.surfaces);
     this.halos = new Halos(s, this.air);
     this.kit = kitMaterial(s, this.air, this.surfaces);
-    if (tier === 'low') this.kit.wear(false);
+    this.parts = kitMaterial(s, this.air, this.surfaces, 'parts', true);
+    if (tier === 'low') for (const k of [this.kit, this.parts]) k.wear(false);
     this.prints = tier === 'low' ? null : tier === 'mid' ? new Prints(s, 1024, 32) : new Prints(s, 2048, 48);
     this.land = landMaterial(s, this.air, this.surfaces, tier !== 'low', this.prints);
     const g = (this.shadow = new CascadedShadowGenerator(q.shadow, this.sky.light));

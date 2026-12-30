@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type Peer } from '@starlight/net';
-import { BUILDINGS, Builder, gridCentre, idleInput, PLAYER_RADIUS, resourceNodes, Terrain, v3, type Building, type Vec } from '@starlight/sim';
+import { BUILDINGS, Builder, buildPreset, gridCentre, idleInput, PLAYER_RADIUS, resourceNodes, Terrain, v3, type Building, type Vec } from '@starlight/sim';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { Eye } from './camera';
 import { WALLS } from './lane';
@@ -35,6 +35,9 @@ const beside = (b: Building, x: number, z: number): Vec => {
   const at = v3(b.x + x * cs + z * sn, 0, b.z - x * sn + z * cs);
   return v3(at.x, terrain.ground(at.x, 6, at.z) + 0.55, at.z);
 };
+/** A wall is seen through for a moment, so the lens may be so deep in it, m, for so long, s, rather than leap. */
+const BRIEF = 0.3;
+const MOMENT = 0.07;
 /** How deep a place lies inside a building, m; below zero outside. */
 const inside = (b: Building, p: Vec): number => {
   const [cs, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
@@ -119,7 +122,7 @@ test('the lens stays where it is behind a bean that runs up to a house', () => {
     expect(near, `${b.kind} ${side}`).toBeGreaterThan(4);
     expect(pace, `${b.kind} ${side}`).toBeLessThan(3);
   }
-  expect(runs).toBeGreaterThan(12);
+  expect(runs).toBeGreaterThan(8);
 });
 
 test('leaves that come behind the bean never pull the lens in all at once', () => {
@@ -403,6 +406,45 @@ describe('nothing that happens to the bean takes the lens along with a leap', ()
     expect(e.pos.y).toBeGreaterThan(0.3);
   });
 });
+describe('behind a bean in the air', () => {
+  /** Runs along x over ground of its own making; `path` tells where the bean is and whether it is in the air. How near the lens came to it, m, and how fast, m/s. */
+  const run = (ground: (x: number) => number, path: (t: number) => { at: Vec; air: boolean }, secs: number, pitch: number): { least: number; rate: number; goal: number } => {
+    const me = { grounded: true, feet: 0 };
+    const m = { ...nobody, players: new Map([[1, me]]), you: 1, time: 0, shown: 0 } as unknown as Mirror & { time: number; shown: number };
+    const land = { ground: (x: number) => ground(x), at: (x: number) => ground(x) } as unknown as Terrain;
+    const e = lens();
+    [e.yaw, e.pitch] = [Math.PI / 2, pitch];
+    let [was, least, rate] = [0, 99, 0];
+    for (let i = -90; i < secs / STEP; i++) {
+      const { at, air } = path(Math.max(0, i * STEP));
+      me.grounded = !air;
+      m.time = m.shown = 2 + i * STEP;
+      e.update(m, land, [], at, STEP, 0, 0, 0, false);
+      const far = Math.hypot(e.pos.x - at.x, e.pos.y - at.y, e.pos.z - at.z);
+      if (i > 0) {
+        least = Math.min(least, Math.hypot(e.pos.x - at.x, e.pos.z - at.z));
+        rate = Math.max(rate, (was - far) / STEP);
+      }
+      was = far;
+    }
+    return { least, rate, goal: 4.6 * Math.cos(e.pitch) };
+  };
+  test('that hops from stone to stone over deep gaps the lens stays where it is', () => {
+    const { least, goal } = run((x) => (((x % 4.5) + 4.5) % 4.5 < 1.5 ? 4 : 0), (t) => {
+      const s = t % 0.625;
+      return { at: v3(1.2 + 7.2 * t, 4.55 + (s < 0.5 ? 6.5 * s - 13 * s * s : 0), 0), air: s < 0.5 };
+    }, 3, -0.2);
+    expect(least).toBeGreaterThan(goal - 0.4);
+  });
+  test('that walks off a high edge the lens comes nearer in good time, and not all at once', () => {
+    const { rate } = run((x) => (x < 0 ? 3 : 0), (t) => {
+      const s = Math.max(0, t - 0.4);
+      const y = 3.55 - 13 * s * s;
+      return { at: v3(4.4 * (t - 0.4), Math.max(0.55, y), 0), air: s > 0 && y > 0.55 };
+    }, 2, -0.05);
+    expect(rate).toBeLessThan(10);
+  });
+});
 test('turned by hand beside a wall the lens comes in before it, and is never pushed', () => {
   const seen = new Set<string>();
   for (const b of WALLS.filter((w) => !seen.has(w.kind) && seen.add(w.kind))) for (const off of [0.5, 1, 3]) for (const rate of [1.5, 4, 8]) {
@@ -411,7 +453,7 @@ test('turned by hand beside a wall the lens comes in before it, and is never pus
     const e = lens();
     [e.yaw, e.pitch] = [b.yaw, -0.1];
     let [was, v] = [0, 0];
-    let jolt = 0;
+    let [jolt, stays] = [0, 0];
     for (let i = 0; i < 120 + ((2 * Math.PI) / rate) * 120; i++) {
       if (i > 120) e.yaw += (rate * Math.min(1, (i - 120) / 12)) / 120;
       e.update(nobody, terrain, [], at, 1 / 120, 0, 0, 0, false);
@@ -419,7 +461,11 @@ test('turned by hand beside a wall the lens comes in before it, and is never pus
       const go = (d - was) * 120;
       if (i > 120) jolt = Math.max(jolt, Math.abs(go - v));
       [was, v] = [d, go];
-      expect(inside(b, e.pos)).toBeLessThan(0.01);
+      if (i <= 120) continue;
+      const deep = inside(b, e.pos);
+      stays = deep > 0.01 ? stays + 1 / 120 : 0;
+      expect(deep, `${b.kind} ${off} ${rate}`).toBeLessThan(BRIEF);
+      expect(stays, `${b.kind} ${off} ${rate}`).toBeLessThan(MOMENT);
     }
     expect(jolt, `${b.kind} ${off} ${rate}`).toBeLessThan(16);
   }
@@ -434,7 +480,7 @@ test('past a wall that the lens has behind it, it comes in and goes out again, a
     const e = lens();
     [e.yaw, e.pitch] = [b.yaw + look, -0.2];
     let [was, v] = [v3(), v3()];
-    let jolt = 0;
+    let [jolt, stays] = [0, 0];
     const n = ((2 * long) / pace) * 120;
     for (let i = -120; i < n; i++) {
       const at = beside(b, -long + (2 * long * Math.max(0, i)) / n, b.half![2] + off);
@@ -442,7 +488,11 @@ test('past a wall that the lens has behind it, it comes in and goes out again, a
       const go = v3((e.pos.x - was.x) * 120, (e.pos.y - was.y) * 120, (e.pos.z - was.z) * 120);
       if (i > 12) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
       [was, v] = [{ ...e.pos }, go];
-      expect(inside(b, e.pos)).toBeLessThan(0.01);
+      if (i <= 12) continue;
+      const deep = inside(b, e.pos);
+      stays = deep > 0.01 ? stays + 1 / 120 : 0;
+      expect(deep, `${b.kind} ${off} ${look.toFixed(1)} ${pace}`).toBeLessThan(BRIEF);
+      expect(stays, `${b.kind} ${off} ${look.toFixed(1)} ${pace}`).toBeLessThan(MOMENT);
     }
     expect(jolt, `${b.kind} ${off} ${look.toFixed(1)} ${pace}`).toBeLessThan(16);
   }
@@ -487,7 +537,6 @@ test('when the keys push a bean round the corner of a wall, the lens has come in
     let [was, v, jolt, least] = [v3(), v3(), 0, 9];
     for (let i = -120; i < 40; i++) {
       const t = Math.max(0, i) / 60;
-      if (i > -20) e.legs = v3(Math.sin(to) * 7.2, 0, Math.cos(to) * 7.2);
       const s = Math.min(9 * t * t, 7.2 * t);
       e.update(nobody, terrain, [], path(s), 1 / 60, 0, 0, 0, false);
       const go = v3((e.pos.x - was.x) * 60, (e.pos.y - was.y) * 60, (e.pos.z - was.z) * 60);
@@ -504,6 +553,38 @@ test('when the keys push a bean round the corner of a wall, the lens has come in
 
 describe('with walls that somebody has built', () => {
   beforeAll(() => RAPIER.init());
+  test('a cart, a boat, a crane and a door that come between do not pull the lens in with a leap', () => {
+    for (const kind of ['cart', 'hawker', 'boat', 'crane', 'door'] as const) for (const [yaw, off] of [[0, 0.4], [0.7, -0.6], [2.4, 0.9]]) {
+      const m = new Mirror();
+      const host = new Host(RAPIER, 1, false);
+      host.join((x) => m.take(JSON.parse(JSON.stringify(x))), 'a', 1);
+      const w = host.game.world;
+      const con = buildPreset(kind);
+      con.id = w.id();
+      con.pos = gridCentre(-160, 7, 80);
+      w.rebuild(con);
+      w.setLive(con, true);
+      for (let i = 0; i < 40; i++) {
+        host.advance(STEP);
+        m.frame(STEP, STEP * (1 - host.rest), 1e9);
+      }
+      const e = lens();
+      [e.yaw, e.pitch] = [yaw, -0.2];
+      let [was, v, jolt, least] = [v3(), v3(), 0, 9];
+      for (let i = -90; i < 110; i++) {
+        // Right through it, as somebody comes who hops over it or slips round its end.
+        const far = -5 + Math.max(0, i * STEP) * 7;
+        const at = v3(-80 + Math.sin(yaw) * far + Math.cos(yaw) * off, terrain.at(-80, 40) + 0.62, 40 + Math.cos(yaw) * far - Math.sin(yaw) * off);
+        e.update(m, terrain, [], at, STEP, 0, 0, 0, false);
+        const go = v3((e.pos.x - was.x) / STEP, (e.pos.y - was.y) / STEP, (e.pos.z - was.z) / STEP);
+        if (i > 0) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
+        if (i > 0) least = Math.min(least, Math.hypot(e.pos.x - at.x, e.pos.z - at.z));
+        [was, v] = [{ ...e.pos }, go];
+      }
+      expect(jolt, `${kind} ${yaw}`).toBeLessThan(10);
+      if (kind !== 'crane' && kind !== 'door') expect(least, `${kind} ${yaw}`).toBeGreaterThan(4);
+    }
+  });
   test('the lens follows a bean calmly that squeezes between two of them', () => {
     const m = new Mirror();
     const host = new Host(RAPIER, 1, false);

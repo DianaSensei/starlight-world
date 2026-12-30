@@ -1,9 +1,9 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { add, addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, BUILDINGS, clamp, dist, dot, isMachine, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Feet, Follow, Hang, Height, Spring } from './calm';
-import { along, around, beside, floorUnder, free, groundOf, halt, indoors, lane, slides } from './lane';
+import { along, around, beside, floorUnder, free, groundOf, halt, indoors, lane, SOONEST, type Drop } from './lane';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -58,8 +58,9 @@ const FLOATS = 0.2;
 const HELD = 0.15;
 /** The ground may lift the lens so far off the line of sight, m, before it has to come nearer: the head of the bean stays in the picture. */
 const LIFTS = 0.5;
-/** The lens comes in this much later than it is told to, s. */
+/** The lens comes in this much later than it is told to, s; in half the time when the hand turns the view this fast, rad/s. */
 const LAGS = 0.09;
+const FLICKS = 8;
 /** From close behind the lens looks over the head, so much higher, m. */
 const OVER = 0.42;
 
@@ -75,30 +76,17 @@ const STAYS = 0.6;
 /** A bean stands so high above its feet, m, and falls so fast, m/s². */
 const STANDS = 0.55;
 const FALLS = 26;
-/** In the water, too, it goes on down as long as it is faster than that, m/s. */
-const SINKS = -2;
+/** One that comes down at least so far below where it is, m, goes behind the edge it has left. The lens looks so far ahead of it, s, and comes in at about this pace, m/s, to be there in time. */
+const EDGE = 1.2;
+const AHEAD = [0.08, 0.16, 0.25, 0.35, 0.46, 0.58];
+const COMES = 6;
 /** What brings the lens in sets off no faster than this, m/s². */
 const STARTS = 250;
 /** Where a wall gives the way free the lens goes back out, and gathers speed for that no faster than this, m/s². */
 const LEAVES = 60;
 /** What the lens asks of the sides of its way lies no further off that way than this, m. */
 const ROOMY = 3;
-/** The lens looks so far ahead of a bean in the air, s, and goes down after it by so much later. */
-const TRAILS = 0.03;
-const AHEAD = [0.04, 0.08, 0.12, 0.17, 0.23, 0.3, 0.38, 0.47, 0.57, 0.68];
 const BRUSHES = 0.2;
-/** While the hand turns the view, or the bean goes on, the lens sees walls coming so long before, s, up to so far round, rad, and looks every so many rad; it comes in fast at first and arrives slowly, the more so above 1. */
-const SEES = 0.33;
-const ROUND = 1.6;
-const EVERY = 0.2;
-const ARRIVES = 1.5;
-/** A view that turns more slowly than that, rad/s, has time enough. */
-const TURNING = 0.3;
-/** A bean that is faster than that, m/s, takes the lens past walls just as well; it is slower than the hand, and the lens has time to arrive more softly. */
-const PASSING = 1;
-const GENTLY = 2;
-/** Legs that push so much harder than the bean goes, m/s, are held up by something. */
-const HELD_UP = 1.5;
 /** Leaves come behind the bean all of a sudden and stop nobody: the lens leaves them in about this time, s. */
 const RUSTLES = 0.3;
 
@@ -137,8 +125,6 @@ export class Eye {
   self = false;
   /** Something else worth seeing, such as the hook of a crane for its driver: the view moves over to have both in it. */
   heed: Vec | null = null;
-  /** How fast the legs push the bean, and which way, m/s. */
-  legs: Vec = v3();
   /** From the bean to what stands still while it goes round in circles, m. */
   hub: Vec = v3();
   /** What the hand has turned and the view has not yet, rad. */
@@ -147,6 +133,7 @@ export class Eye {
   private dip = 0;
   private dipV = 0;
   private dist = USUAL;
+  private mid = v3();
   /** How far out the zoom and what is added to it have come, and both of them, m. */
   private far = USUAL;
   private readonly more = new Spring(0);
@@ -176,8 +163,6 @@ export class Eye {
   /** How fast the bean goes, m/s, and how high it was. */
   private readonly goes: Vec = v3();
   private high = 0;
-  /** How fast the lens comes in before a fall takes the bean out of sight, or a turn brings a wall, m/s; below 0 so fast it may go out. */
-  private hasty = 0;
   /** How fast it goes out by itself, or in, below 0, m/s. */
   private outs = 0;
   /** Since the wheel was last turned, s. */
@@ -305,10 +290,8 @@ export class Eye {
     this.dipV += (-this.dip * 260 - this.dipV * 24) * step;
     this.dip += this.dipV * step;
     const head = v3(this.focus.x, this.focus.y + 0.15, this.focus.z);
-    const falls = air === 'hop' || (this.goes.y < SINKS && !!m.players.get(m.you)?.swim);
-    const last = AHEAD[AHEAD.length - 1];
     // As far as the lens asks: to where it wants to be, from wherever the bean gets in the meantime.
-    const near = around(m, at, wide + ROOMY + dist(at, this.focus) + Math.hypot(this.goes.x, this.goes.z, falls ? this.goes.y : 0) * last + (falls ? (FALLS * last * last) / 2 : 0), carrier);
+    const near = around(m, at, wide + ROOMY + dist(at, this.focus) + Math.hypot(this.goes.x, this.goes.z) * SOONEST, carrier);
     const room = Math.abs(this.side.at) > 1e-3 ? beside(near, head, this.dir, scale(right, this.side.at), Math.max(this.dist, 1)) : 1;
     this.room += (room - this.room) * (1 - Math.exp(-dt * (room < this.room ? 16 : 3)));
     const out1 = this.side.at * this.room;
@@ -325,57 +308,41 @@ export class Eye {
     const ground = groundOf(terrain);
     // While the bean floats, the lens stays out of the water instead of cutting through its surface.
     const floor = (p: Vec): number => (swims ? Math.max(ground(p), AFLOAT) : ground(p));
-    let now = 0;
     let soon = 0;
-    let haste = -Infinity;
     if (goal > 0) {
       // The ground lifts the lens a little; further back the bean would leave the picture. Water lifts it as far as need be: a bean that dives in goes down below it.
       const into = (p: Vec): number => ground(p) - (swims ? Math.max(p.y, AFLOAT) : p.y) - LIFTS;
       const back = along(at0, into, goal);
-      const halts = halt(near, head, this.goes, last);
-      const l = lane(near, head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns, halts);
-      // Whoever has gone over the edge of a wall is behind it soon. The lens has to have come in by then, and does so as slowly as the time allows.
-      if (falls) for (const t of AHEAD) {
+      const halts = halt(near, head, this.goes, SOONEST);
+      const drops: Drop[] = [];
+      if (air === 'hop' && !carrier) for (const t of AHEAD) {
         const by = v3(this.goes.x * Math.min(t, halts), 0, this.goes.z * Math.min(t, halts));
         const lands = floorUnder(near, terrain, v3(at.x + by.x, at.y, at.z + by.z)) + STANDS;
-        const s = Math.max(0, t - TRAILS);
-        by.y = Math.min(0, Math.max(at.y + this.goes.y * s - (FALLS * s * s) / 2, lands) + 0.42 - this.focus.y);
-        haste = Math.max(haste, (this.dist - l.ahead(by, along((d) => add(at0(d), by), into, goal))) / t);
+        const y = at.y + this.goes.y * t - (FALLS * t * t) / 2;
+        if (lands > at.y - EDGE) {
+          // Over the gap: from there on it is on its feet again.
+          if (y <= lands) break;
+          continue;
+        }
+        by.y = Math.min(0, Math.max(y, lands) + 0.42 - focus.y);
+        drops.push({ by, back: along((d) => add(at0(d), by), into, goal), spare: COMES * t });
       }
-      // Legs that are held up by a wall push the bean round the corner of it, faster than it goes now.
-      const { legs, goes } = this;
-      const pace = Math.hypot(goes.x, goes.z);
-      const hard = carrier ? 0 : Math.hypot(legs.x, legs.z);
-      const held = hard > PASSING && Math.hypot(legs.x - goes.x, legs.z - goes.z) > HELD_UP;
-      const spins = Math.abs(this.turns);
-      if (spins > TURNING || pace > PASSING || held) {
-        const arrives = spins > TURNING ? ARRIVES : GENTLY;
-        const most = Math.min(SEES, ROUND / spins);
-        const n = Math.max(4, Math.ceil((most * spins) / EVERY));
-        const times = Array.from({ length: n }, (_, i) => most * ((i + 1) / n) ** (n > 5 ? 1 : 1.5));
-        // Only walls count here, too: over ground that rises the lens goes up.
-        slides(near, head, held ? scale(legs, (hard + pace) / 2 / hard) : goes, times).forEach((by, i) => {
-          haste = Math.max(haste, (arrives * (this.dist - l.ahead(by, goal, this.turns * times[i]))) / times[i]);
-        });
-      }
+      const walls = lane(near.filter((c) => c.anchored || !isMachine(c.parts)), head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns, halts, drops);
       const crown = leaves(nodes, head, scale(dir, -1), back);
-      // Only walls stop it at once: where the ground rises all of a sudden it goes up over that first.
-      now = l.now < back ? l.now : goal;
-      soon = Math.min(l.soon, back - this.shade.to(back - crown, RUSTLES, dt));
+      soon = Math.min(walls, back - this.shade.to(back - crown, RUSTLES, dt));
     }
     // Where there is room the lens goes out as fast as the wheel, and never lags behind it.
     this.dist += clamp(soon - this.dist, 0, grown);
-    // For what comes nearer there is time to make room, but never does the lens stand in a wall.
-    this.hasty = Math.min(haste, Math.max(0, this.hasty) + STARTS * dt);
+    // It never leaps in before a wall: for a moment it looks through that.
     const was = this.dist;
     // What only the sides feel is no reason to set off with a jerk either: the wall itself is not there yet.
-    const wants = (soon - was) * (1 - Math.exp(-dt * (soon < was ? 1 / LAGS : 4.5)));
+    const wants = (soon - was) * (1 - Math.exp(-dt * (soon < was ? (1 + Math.min(1, Math.abs(this.turns) / FLICKS)) / LAGS : 4.5)));
     // On its way in it does not stop with a jerk, either, when nothing comes after all.
     const most = this.outs < 0 ? Math.min(LEAVES * dt, this.outs + STARTS * dt) : this.outs + LEAVES * dt;
-    this.dist += Math.min(-this.hasty * dt, clamp(wants, (Math.min(0, this.outs) - STARTS * dt) * dt, most * dt));
-    this.dist = Math.max(0, Math.min(this.dist, now));
+    this.dist = clamp(was + clamp(wants, (Math.min(0, this.outs) - STARTS * dt) * dt, most * dt), 0, goal);
     this.outs = (this.dist - was) / Math.max(dt, 0.004);
     const p = at0(this.dist);
+    this.mid = lerpV(focus, pivot(this.dist), 0.5);
     const need = floor(p) - p.y;
     // A bank or a rock under the lens is a slope for it, not a kerb.
     if (this.dist < 0.3) this.raise.put(Math.max(0, need));
@@ -417,6 +384,10 @@ export class Eye {
   /** How much a wall behind the bean takes of the room that the lens asks for: 0 when more than half of it is left, 1 below a third. */
   get squeezed(): number {
     return this.goal > 0 ? 1 - smoothstep(0.33, 0.55, this.dist / this.goal) : 0;
+  }
+  /** What the lens looks at, halfway between the bean and the middle of the picture beside it, and how much it looks through what is in between. */
+  get through(): { at: Vec; k: number } {
+    return { at: this.mid, k: this.aloft ? 0 : smoothstep(0.75, 1.5, this.dist) };
   }
   get inside(): boolean {
     return this.dist < 0.75 && !this.aloft;
