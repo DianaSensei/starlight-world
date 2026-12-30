@@ -147,9 +147,9 @@ export function landing(m: Mirror, terrain: Terrain, nodes: readonly ResourceNod
   return null;
 }
 
-/** Nowhere to leave what spoils: no place at all, only water, or the rim of a boat, be it far below or right at the water. A bed always is one. */
-export const lostAt = (terrain: Terrain, me: Vec, l: Landing | null): boolean =>
-  !l || (l.yaw === undefined && (l.foot.y < me.y - BELOW || (l.foot.y < RIM && terrain.at(l.foot.x, l.foot.z) < l.foot.y - WADE)));
+/** Nowhere to leave what spoils: no place at all, only water, or the rim of a boat with water under it, be it far below or right at the surface. A bed is a place, and so are dry ground and the ring it is brought to. */
+export const lostAt = (terrain: Pick<Terrain, 'at'>, me: Vec, l: Landing | null): boolean =>
+  !l || (l.yaw === undefined && !l.home && (l.foot.y < me.y - BELOW || l.foot.y < RIM) && terrain.at(l.foot.x, l.foot.z) < l.foot.y - WADE);
 
 /** The path something thrown now would take, up to the first thing in its way. */
 export function flight(m: Mirror, terrain: Terrain, from: Vec, own: Vec, yaw: number, pitch: number, what: ItemView | 'friend', strong: boolean): Vec[] {
