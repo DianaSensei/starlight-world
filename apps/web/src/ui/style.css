@@ -296,8 +296,6 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .tag.nest { --lane: #8fd16b; }
 .tag.mate > span { opacity: .78; font-size: 12.5px; }
 .tag.pay > span { color: var(--lamp); font-size: 16px; font-weight: 800; }
-.chat { position: absolute; left: 18px; bottom: 150px; width: 340px; display: grid; gap: 3px; font-size: 14.5px; }
-.chat input { pointer-events: auto; }
 
 /* Talking with somebody: a strip above the quick slots, the world goes on behind it. */
 .talk { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(640px, calc(100vw - 40px)); display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; background: rgb(18 22 52 / .94); border-radius: 22px; padding: 14px 18px 13px 16px; animation: rise .18s ease-out; }
@@ -630,8 +628,8 @@ h2 .edition { margin-left: 10px; }
 #ui .pads button:active { background: #454b94; }
 .menu-pads { position: absolute; left: calc(max(10px, env(safe-area-inset-left)) + 218px); top: max(8px, env(safe-area-inset-top)); display: flex; flex-wrap: wrap; gap: 3px; max-width: calc(100vw - 418px); }
 .menu-pads .ico { width: 27px; height: 27px; }
-#ui .menu-pads button { font-size: 12.5px; padding: 3px 6px; background: rgb(16 20 46 / .58); min-height: 32px; justify-content: center; }
-#ui .menu-pads button:has(.ico) { padding: 0 5px; }
+#ui .menu-pads button { font-size: 12.5px; padding: 3px 5px; background: rgb(16 20 46 / .58); min-height: 32px; justify-content: center; }
+#ui .menu-pads button:has(.ico, svg) { padding: 0 4px; }
 .acts { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 9px; pointer-events: none; }
 .acts .hints { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 7px; max-width: 340px; }
 .acts .big { display: flex; gap: 9px; }
@@ -732,7 +730,6 @@ h2 .edition { margin-left: 10px; }
 .touch .toasts { max-width: 40vw; font-size: 13px; }
 /* Two buttons side by side reach far into the picture: what is announced ends before them, and rather takes a second line. */
 @media (max-width: 960px) { .touch .toasts { align-self: flex-start; justify-items: start; max-width: calc(100% - 196px); } .touch .toast { border-radius: 17px; text-wrap: balance; } }
-.touch .chat { bottom: 60px; width: 240px; }
 /* The column is told how wide it may be: a long row of tabs would else push the close button off the screen. */
 .touch .panel { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); gap: 9px; }
 .touch .esc { display: none; }

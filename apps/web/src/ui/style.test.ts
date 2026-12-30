@@ -9,7 +9,7 @@ const SHARED = new Set(['gauge', 'menu-keys']);
 
 /** The words of a talk once ran out of their box, because the calls in another game had the same class and hung in the middle of the screen. */
 test('a class that takes a box out of the flow belongs to one part of the screen alone', () => {
-  const css = (read('style.css') + read('chart.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = (read('style.css') + read('chart.css') + read('chat.css')).replace(/\/\*[\s\S]*?\*\//g, '');
   const loose = new Set<string>();
   for (const [, heads, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
     if (/position:\s*(absolute|fixed)/.test(body)) for (const h of heads.split(',')) { const m = /^\.([\w-]+)$/.exec(h.trim()); if (m) loose.add(m[1]); }

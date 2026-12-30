@@ -47,6 +47,16 @@ export interface ConMsg {
   con: Pick<Construct, 'id' | 'parts' | 'wires' | 'live' | 'name' | 'owner'>;
   bodies: BodyRow[];
 }
+/** A line of the chat: who said it, as they were then, and when, ms. */
+export interface Said {
+  from: number;
+  name: string;
+  color: number;
+  text: string;
+  when: number;
+  /** Where they stood, if they want to be found. */
+  at?: [x: number, y: number, z: number];
+}
 export type ServerMsg =
   | { t: 'welcome'; you: number; protocol: number; online: boolean }
   /** `away`: the line of that player broke, and the town waits for them. */
@@ -70,7 +80,11 @@ export type ServerMsg =
   | { t: 'stress'; id: number; ratio: [number, number][] }
   | { t: 'ev'; events: WorldEvent[] }
   | { t: 'note'; note: Note }
-  | { t: 'chat'; from: number; text: string }
+  | ({ t: 'chat' } & Said)
+  /** What was said shortly before somebody came in. */
+  | { t: 'said'; past: Said[] }
+  /** Somebody is writing, or has stopped. */
+  | { t: 'writes'; who: number; on: boolean }
   /** The player's own body: food at work with seconds left, and heat from -1 to 1. */
   /** `air`: seconds left of a chest that holds `lung`. */
   | { t: 'me'; fx: [FxId, number][]; feel: number; air: number; lung: number }
@@ -86,7 +100,9 @@ export type ClientMsg =
   | { t: 'input'; input: PlayerInput; n?: number }
   | { t: 'cmd'; cmd: Command }
   | { t: 'watch'; con: number }
-  | { t: 'chat'; text: string }
+  /** `here`: together with the place where the bean stands. */
+  | { t: 'chat'; text: string; here?: boolean }
+  | { t: 'writes'; on: boolean }
   /** The keeper shows a player out. */
   | { t: 'out'; who: number };
 
@@ -123,10 +139,16 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
       return { t: 'out', who: Math.floor(num(raw.who, 0, 1e9)) };
     case 'chat': {
       const text = cleanText(raw.text, 120);
-      return text ? { t: 'chat', text } : null;
+      return text ? { t: 'chat', text, here: raw.here === true } : null;
     }
+    case 'writes':
+      return { t: 'writes', on: raw.on === true };
   }
   return null;
 }
+/** Letters nobody sees, and those that turn the direction of all that follows. The one that joins two pictures into one stays. */
+const UNSEEN = /[\p{Cc}\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/gu;
+/** More marks over one letter than any language has: they would run over the lines above. */
+const PILES = /(\p{M}{2})\p{M}+/gu;
 export const cleanText = (v: unknown, max: number): string =>
-  typeof v === 'string' ? [...v].filter((c) => c >= ' ' && c !== '\u007f').join('').trim().slice(0, max) : '';
+  typeof v === 'string' ? v.slice(0, 4 * max).normalize('NFC').replace(UNSEEN, '').replace(PILES, '$1').trim().slice(0, max) : '';
