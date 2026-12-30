@@ -6,6 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { BUILDINGS, byRack, coldness, CRAGS, DEPOTS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, offPond, onCove, PADS, qYaw, qAxis, qMul, resourceNodes, roadX, SKY, Terrain, v3, type Quat, type Vec, ZONES } from '@starlight/sim';
 import { hangings } from './isle';
 import { Batch, type Model } from './kit';
+import { partsFor, tellParts } from './parts';
 import { shrubAt } from './shrubs';
 import type { Sight } from './sight';
 import { slopes } from './slopes';
@@ -75,11 +76,16 @@ export class Land {
       m.receiveShadows = true;
       m.isPickable = false;
       m.freezeWorldMatrix();
+      tellParts(m, partsFor(g));
       const { minimum: low, maximum: high } = m.getBoundingInfo();
       this.squares.push({ m, levels: new Levels(m, g, m.subMeshes), low, high });
     }
     // The bed has no triangle too many, and its rim is the rim of the map.
     this.squares.pop();
+  }
+  /** Has the card start on the shaders, as soon as the pictures they need are decoded. */
+  async prepare(): Promise<void> {
+    for (let i = 0; i < 25 && this.squares.filter(({ m }) => !m.isReady(true) && !m.subMeshes[0].effect).length; i++) await new Promise((ok) => setTimeout(ok, 20));
   }
   /** As many triangles as the eye can tell from the whole ground. */
   fit(sight: Sight): void {

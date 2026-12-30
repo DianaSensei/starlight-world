@@ -1,3 +1,4 @@
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import RAPIER from '@dimforge/rapier3d-compat';
 import '@fontsource/baloo-2/500.css';
 import '@fontsource/baloo-2/600.css';
@@ -11,7 +12,8 @@ import { Falls } from './gfx/falls';
 import { Sea } from './gfx/sea';
 import { Lawn } from './gfx/lawn';
 import { refresh } from './gfx/pace';
-import { Stage, TIERS } from './gfx/stage';
+import { Stage, TIERS, type Tier } from './gfx/stage';
+import { fairWeather } from './gfx/weather';
 import { App } from './play/app';
 import { loadSettings, loadSize, loadTop, saveSize, saveTop } from './play/store';
 import './ui/style.css';
@@ -42,30 +44,44 @@ async function fetchKit(): Promise<ArrayBuffer> {
   }
 }
 
-async function boot(): Promise<void> {
-  const beat = refresh();
-  const [, file] = await Promise.all([RAPIER.init(), fetchKit(), document.fonts.load('600 16px "Baloo 2"', 'Phố Đậu ộ').catch(() => null)]);
-  const canvas = document.getElementById('c') as HTMLCanvasElement;
-  const tier = loadSettings().tier;
+/** The ground, whose shaders take the longest: the card builds them while the models are still on their way. */
+async function lay(canvas: HTMLCanvasElement, tier: Tier): Promise<{ stage: Stage; terrain: Terrain; land: Land }> {
+  // The screen tells its pace only to a page that has nothing else to do.
+  const beat = await refresh();
   const stage = new Stage(canvas, tier, loadSize(tier), loadSize(tier, true), [loadTop(tier), loadTop(tier, true)]);
-  stage.pace.beat = await beat;
+  stage.pace.beat = beat;
   stage.onSize = (r, heavy, swift) => void (saveSize(tier, r, swift), saveTop(tier, heavy, swift));
-  const kit = await readKit(file);
-  await light(0.8);
   const terrain = new Terrain();
   const land = new Land(stage.scene, terrain, stage.land.mat);
   skyIsland(stage.scene, stage.land.mat);
+  // Without the light of some sky and a thing that casts a shadow they would be other shaders.
+  stage.sky.update(18, 0, fairWeather());
+  const thing = new Mesh('thing', stage.scene);
+  stage.shadow.addShadowCaster(thing);
+  await land.prepare();
+  thing.dispose();
+  return { stage, terrain, land };
+}
+
+async function boot(): Promise<void> {
+  const canvas = document.getElementById('c') as HTMLCanvasElement;
+  const tier = loadSettings().tier;
+  const [{ stage, terrain, land }, file] = await Promise.all([lay(canvas, tier), fetchKit(), RAPIER.init(), document.fonts.load('600 16px "Baloo 2"', 'Phố Đậu ộ').catch(() => null)]);
+  const kit = await readKit(file);
+  await light(0.8);
   const falls = new Falls(stage.scene, stage.air);
   const sea = new Sea(stage.scene, terrain, stage.air);
   const q = TIERS[tier];
   const free = isFree(taken);
   const plants = new Plants(stage.scene, terrain, kit, stage.kit.mat, q.density, stage.shadow, stage.sight, free);
-  const lawn = q.lawn > 0 ? new Lawn(stage.scene, terrain, q.lawn, q.lawnFill, stage.air, stage.surfaces, isFree(taken, 0.6)) : null;
+  const lawn = q.lawn > 0 ? new Lawn(stage.scene, stage.sight, terrain, q.lawn, q.lawnFill, stage.air, stage.surfaces, isFree(taken, 0.6)) : null;
   await light(0.9);
   const view = new WorldView(stage, kit, terrain, plants, lawn, sea.wake);
   const app = new App(RAPIER, stage, view, sea, terrain, canvas, document.getElementById('ui')!);
   if (import.meta.env.DEV) Object.assign(window, { pd: { stage, view, app } });
   await light(1);
+  // So can those of all the things, while the first picture is worked out.
+  stage.scene.isReady();
   let cover = 3;
   const drawn = performance.now();
   const fault = faultLog('a frame failed');

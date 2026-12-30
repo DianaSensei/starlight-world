@@ -8,6 +8,7 @@ import { breathe, type Air } from './air';
 import type { Surfaces } from './bake';
 import { GRASS, WIDE } from './ground';
 import { NOISE, SURFACES } from './material';
+import type { Sight } from './sight';
 
 /** Blade height before scaling, metres. */
 const TALL = 0.3;
@@ -54,7 +55,7 @@ vG=grass*mix(.8,1.55,tip*tip)*(.88+.24*kh(w));vG=mix(vG,vec3(.56,.44,.26)*(.75+.
   }
 }
 
-/** One tuft: thin blades seen from both sides, lit like the ground below them. */
+/** One tuft: thin blades, lit like the ground below them. */
 function tuft(blades: number): Model {
   const pos: number[] = [];
   const idx: number[] = [];
@@ -71,7 +72,7 @@ function tuft(blades: number): Model {
     const lz = Math.sin(a) * 0.09;
     const o = pos.length / 3;
     pos.push(x - wx, 0, z - wz, x + wx, 0, z + wz, x - wx * 0.8 + lx * 0.3, h * 0.55, z - wz * 0.8 + lz * 0.3, x + wx * 0.8 + lx * 0.3, h * 0.55, z + wz * 0.8 + lz * 0.3, x + lx, h, z + lz);
-    for (const t of [[0, 1, 2], [1, 3, 2], [2, 3, 4]]) idx.push(o + t[0], o + t[1], o + t[2], o + t[0], o + t[2], o + t[1]);
+    idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4);
   }
   const n = pos.length / 3;
   const nor = new Float32Array(n * 3);
@@ -94,15 +95,17 @@ export class Lawn {
   private readonly ground: Float32Array;
   private at = { x: 1e9, z: 1e9, up: false };
 
-  constructor(scene: Scene, private readonly t: Terrain, private readonly range: number, private readonly every: number, air: Air, surf: Surfaces, private readonly free: (x: number, z: number) => boolean) {
+  constructor(scene: Scene, sight: Sight, private readonly t: Terrain, private readonly range: number, private readonly every: number, air: Air, surf: Surfaces, private readonly free: (x: number, z: number) => boolean) {
     const m = new PBRMaterial('lawn', scene);
     m.metallic = 0;
     m.roughness = 0.9;
     m.specularIntensity = 0.3;
     m.maxSimultaneousLights = 2;
+    // Each blade is seen from both sides.
+    m.backFaceCulling = false;
     this.plugin = new LawnPlugin(m, range, surf);
     breathe(m, air);
-    this.batch = new Batch(scene, tuft(7), m, true);
+    this.batch = new Batch(scene, tuft(7), m, true).within(sight, false, true);
     this.ground = new Float32Array(this.w * this.d).fill(UNKNOWN);
   }
 
@@ -124,9 +127,9 @@ export class Lawn {
     this.plugin.time = time;
     // Whoever is up there sees the meadow of the sky island, not the one below it.
     const up = eye.y > SKY.h - 4 && Math.hypot(eye.x - SKY.x, eye.z - SKY.z) < SKY.r + this.range;
-    if (!changed && up === this.at.up && Math.hypot(eye.x - this.at.x, eye.z - this.at.z) < 2) return;
-    this.at = { x: eye.x, z: eye.z, up };
     const b = this.batch;
+    if (!changed && up === this.at.up && Math.hypot(eye.x - this.at.x, eye.z - this.at.z) < 2) return b.sort();
+    this.at = { x: eye.x, z: eye.z, up };
     b.begin();
     const R = this.range + 2;
     const i0 = Math.floor((eye.x - R - MAP.x0) / CELL);
@@ -146,5 +149,6 @@ export class Lawn {
         b.add({ x, y: (up ? y : this.t.at(x, z)) - 0.02, z }, qYaw(h % 7), 1.15, s, 1.15);
       }
     b.end();
+    b.sort();
   }
 }
