@@ -99,8 +99,8 @@ const wood = (at: [number, number, number], size: [number, number, number]) => (
   w.setLive(b.con, false);
 };
 /** A friend drives off, with the bean on the floor of the cart or at another place. */
-const cart = (from?: { x: number; y: number; z: number }) => (w: World, p: Player, host: Host): (() => void) => {
-  const c = buildPreset('cart');
+const cart = (from?: { x: number; y: number; z: number }, kind: 'cart' | 'hawker' = 'cart') => (w: World, p: Player, host: Host): (() => void) => {
+  const c = buildPreset(kind);
   c.id = w.id();
   c.pos = gridCentre(-160, 8, 80);
   w.rebuild(c);
@@ -112,8 +112,8 @@ const cart = (from?: { x: number; y: number; z: number }) => (w: World, p: Playe
     if (++n === 30) {
       const posOf = (q: (typeof c.parts)[number]) => w.machines.get(c.id)!.posOf(q);
       w.sit(w.players.get(friend.id)!, c.id, c.parts.find((q) => q.kind === 'seat')!.id);
-      const floor = posOf(c.parts.find((q) => q.kind === 'wood' && q.x === c.parts[0].x + 2 && q.z === c.parts[0].z + 1)!);
-      p.body.setTranslation(from ?? { x: floor.x, y: floor.y + 1, z: floor.z }, true);
+      const floor = from ?? posOf(c.parts.find((q) => q.kind === 'wood' && q.x === c.parts[0].x + 2 && q.z === c.parts[0].z + 1)!);
+      p.body.setTranslation({ x: floor.x, y: floor.y + (from ? 0 : 1), z: floor.z }, true);
     }
     const input = idleInput();
     if (n > 90) input.drive.fwd = 1;
@@ -280,6 +280,12 @@ describe('the own bean in a shared town', () => {
         return drive(w, p, host);
       });
       expect(jerk(seen), `from ${x} at ${at} s`).toBeLessThan(8);
+    }
+  });
+  it('nor by one that rolls past under a hop, when a friend drives into the bean', () => {
+    for (const [kind, x, z] of [['cart', -77, 41.5], ['cart', -76.5, 41.5], ['hawker', -79, 39.5], ['hawker', -76.5, 41]] as const) {
+      const seen = play({ x, z }, 4, (t, i) => void (i.jump = t % 0.7 < 0.1), cart({ x, y: terrain.ground(x, 6, z) + 0.7, z }, kind));
+      expect(jerk(seen), `${kind} at ${x} ${z}`).toBeLessThan(6);
     }
   });
 });
