@@ -9,6 +9,7 @@ import { layIce } from './ice';
 import { below, belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
 import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
+import { dryOff } from './dive';
 import { Elder, shove } from './elder';
 import type { Leap } from './jelly';
 import type { Sap } from './sap';
@@ -664,6 +665,7 @@ export class World {
     this.letGo(p);
     free(this, p);
     p.seat = { c, p: part };
+    dryOff(this, p);
     p.collider.setSensor(true);
     p.body.setGravityScale(0, true);
     return true;

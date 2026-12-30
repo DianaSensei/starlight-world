@@ -6,8 +6,8 @@ import { Coach } from './coach';
 const terrain = new Terrain();
 const way = new Ashore(terrain);
 /** A town with one bean in it, as much of it as the coach looks at. */
-function town(): { m: Mirror; me: { swim: boolean; dive: boolean; track: { p: ReturnType<typeof v3> } } } {
-  const me = { swim: false, dive: false, track: { p: v3(-40, 3.7, 40) } };
+function town(): { m: Mirror; me: { swim: boolean; dive: boolean; seated: boolean; track: { p: ReturnType<typeof v3> } } } {
+  const me = { swim: false, dive: false, seated: false, track: { p: v3(-40, 3.7, 40) } };
   const t = { sandbox: false, orders: [], offers: [], done: ['first', 'bridge', 'cart'], level: 4, found: [], bag: {}, stats: { briefs: 1 } };
   return { m: { town: t, players: new Map([[1, me]]), you: 1, cons: new Map(), items: new Map() } as unknown as Mirror, me };
 }
@@ -49,6 +49,21 @@ test('far out at sea it says nothing: there one swims back to the boat', () => {
   [me.swim, me.track.p] = [true, v3(185, 0, 120)];
   for (let now = 10; now < 14; now += 0.1) c.say(m, [], now);
   expect(c.signs).toEqual([]);
+});
+
+test('whoever climbs out of the water into the seat of a boat is not sent ashore any more', () => {
+  const { m, me } = town();
+  const c = new Coach({ touch: false }, way, terrain);
+  let now = 10;
+  const pass = (s: number): number => {
+    for (const end = now + s; now < end; now += 0.1) c.say(m, [], now);
+    return c.signs.length;
+  };
+  [me.swim, me.track.p] = [true, v3(-28, 0, 40)];
+  expect(pass(3)).toBe(1);
+  me.seated = true;
+  expect(pass(0.2)).toBe(0);
+  expect(pass(5)).toBe(0);
 });
 
 /** A building on the bank of the canal, or a loose piece of one. The first cell sits in the edge of the near bank. */
