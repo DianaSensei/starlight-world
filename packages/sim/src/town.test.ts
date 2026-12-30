@@ -32,7 +32,9 @@ test.each(LANES)('nothing stands in the way: %s', (_name, lane) => {
 
 test('everything in the town stands on the ground: nothing hovers, nothing has sunk in', () => {
   const t = new Terrain();
-  const off = BUILDINGS.filter((b) => Math.abs(b.y - t.ground(b.x, b.y + 1, b.z)) > 0.25).map((b) => `${b.kind} ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`);
+  // The lighthouse carries its lamp room, stairs and gallery.
+  const carried = ['lamphouse', 'tread', 'gallery', 'rail'];
+  const off = BUILDINGS.filter((b) => !carried.includes(b.kind)).filter((b) => Math.abs(b.y - t.ground(b.x, b.y + 1, b.z)) > 0.25).map((b) => `${b.kind} ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`);
   expect(off).toEqual([]);
 });
 

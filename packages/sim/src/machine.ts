@@ -11,7 +11,7 @@ import { Rigging } from './sail';
 import { isJoint, isWheel, kgOf, partDef, volOf, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
 import { slabs } from './slab';
 import { reeling } from './tackle';
-import { SLOW_CLOCK, turbineWatts, wind } from './terrain';
+import { onGrid, SLOW_CLOCK, turbineWatts, wind } from './terrain';
 import { airTemp, daylight, type Climate } from './weather';
 
 type Rapier = typeof RAPIER;
@@ -121,6 +121,8 @@ export class Machine {
   demand = 0;
   supply = 0;
   stored = 0;
+  /** What something outside of it draws from it, W: the lighthouse. */
+  tap = 0;
   capacity = 0;
   totalMass = 0;
   /** Kept when the machine is compiled again in mid-air. */
@@ -582,7 +584,7 @@ export class Machine {
   private electricity(dt: number): void {
     const { env } = this;
     let quick = 0;
-    let slow = 0;
+    let slow = this.tap;
     for (const p of this.con.parts) {
       const use = partDef(p.kind).use;
       if (!use) continue;
@@ -603,8 +605,10 @@ export class Machine {
         const w = turbineWatts(at, env.time, env.sky);
         this.effort.set(p.id, w / 900);
         free += w;
-      } else if (p.kind === 'charger' && this.anchored) free += 2000;
-      else if (p.kind === 'generator' && (p.wh ?? 0) > 0) fuelMax += 2500;
+      } else if (p.kind === 'charger' && this.anchored) {
+        const at = this.posOf(p);
+        if (onGrid(at.x, at.z)) free += 2000;
+      } else if (p.kind === 'generator' && (p.wh ?? 0) > 0) fuelMax += 2500;
       else if (partDef(p.kind).store && (p.wh ?? 0) > 0) cellMax += partDef(p.kind).supply ?? 0;
     }
     const need = quick + slow;

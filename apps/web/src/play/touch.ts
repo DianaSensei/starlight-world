@@ -4,9 +4,9 @@ import { PINCH } from './scroll';
 
 /** Keys shown in tips, and the key they stand for. */
 const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', V: 'KeyV', O: 'KeyO', I: 'KeyI', 'Giữ T': 'KeyT', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
-const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Nối'], ['KeyU', 'Thừng'], ['KeyL', 'Chỉ'], ['KeyO', 'Máy ảnh'], ['KeyI', 'Câu cá'], ['Escape', 'Dừng']];
+const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Nối'], ['KeyU', 'Thừng'], ['KeyL', 'Chỉ'], ['KeyO', 'Máy ảnh'], ['KeyI', 'Câu cá'], ['KeyM', 'Bản đồ'], ['Escape', 'Dừng']];
 /** The row is full, so these are pictures. */
-const PICTURES: Record<string, string> = { KeyO: 'j_snap', KeyI: 'c_bob' };
+const PICTURES: Record<string, string> = { KeyO: 'j_snap', KeyI: 'c_bob', KeyM: 'j_isle' };
 /** A quick tap still holds the key this long, ms, so the game sees it. */
 const TAP = 90;
 /** How far the thumb moves for a full step, px. */

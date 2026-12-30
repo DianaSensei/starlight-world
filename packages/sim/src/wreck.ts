@@ -63,7 +63,7 @@ export function layWreck(w: World): void {
 }
 
 /** Where the chests lie, one after the other; before them one in the hold. Harbours, where a crane is near, take turns with the deep. */
-export const CHESTS: readonly { x: number; z: number }[] = ([[56, 48], [74, 32], [-26, -2], [36, 106], [100, 71], [86, -34], [24, 102], [90, -57], [-34, 100], [90, 18]] as const).map(([x, z]) => ({ x, z }));
+export const CHESTS: readonly { x: number; z: number }[] = ([[56, 48], [74, 32], [-26, -2], [36, 106], [100, 71], [86, -34], [24, 102], [90, -57], [-44, -30], [90, 18]] as const).map(([x, z]) => ({ x, z }));
 export function chestSpot(n: number): Vec {
   if (n === 0) return onWreck(-0.3, 0.7, 0.4);
   const { x, z } = CHESTS[(n - 1) % CHESTS.length];

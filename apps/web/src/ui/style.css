@@ -293,6 +293,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .tag.village { --lane: #ffc233; }
 .tag.forge { --lane: #ff5a5f; }
 .tag.frost { --lane: #3da5ff; }
+.tag.nest { --lane: #8fd16b; }
 .tag.mate > span { opacity: .78; font-size: 12.5px; }
 .tag.pay > span { color: var(--lamp); font-size: 16px; font-weight: 800; }
 .chat { position: absolute; left: 18px; bottom: 150px; width: 340px; display: grid; gap: 3px; font-size: 14.5px; }
