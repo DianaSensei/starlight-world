@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, BED_REACH, BUILDINGS, CELL, clamp, dot, isBed, isCritter, len, lifted, LIFT_LIMIT, norm, partDef, qConj, rotate, sizeOf, sub, v3, weightOf, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, BED_REACH, bedCells, BUILDINGS, CELL, clamp, dot, isCritter, len, lifted, LIFT_LIMIT, norm, partDef, qConj, rotate, sizeOf, sub, v3, weightOf, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { FOLK } from '../view/residents';
 import type { Board } from './bridge';
@@ -116,8 +116,8 @@ export class Reach {
       for (const [g, b] of groupBounds(c)) {
         const body = c.bodies.get(g);
         if (!body || len(sub(add(body.p, rotate(body.q, b.c)), me)) > b.r + BED_REACH) continue;
-        for (const p of c.parts) {
-          if (p.g !== g || c.cells.get(p.x, p.y + 1, p.z) || !isBed(p.kind)) continue;
+        for (const { p, post } of bedCells(c.parts, g)) {
+          if (post) continue;
           const at = add(body.p, rotate(body.q, v3(p.x * CELL, (p.y + 0.5) * CELL, p.z * CELL)));
           const d = sub(at, me);
           const flat = Math.hypot(d.x, d.z);

@@ -40,6 +40,14 @@ export function rimless(parts: readonly Pick<Part, 'kind' | 'x' | 'y' | 'z'>[]):
   return free.length >= 4 && free.filter((p) => brinks(at, p) > 0).length > free.length * 0.4;
 }
 
+/** The floor goods can stand on, and on how many sides of a cell they could slide off. `post`: the post of a propeller beside the deck, which is no place for goods unless somebody points right at it. */
+export function bedCells(parts: readonly Part[], g: number): { p: Part; open: number; post: boolean }[] {
+  const at = new Set(parts.map((p) => cellKey(p.x, p.y, p.z)));
+  const free = parts.filter((p) => p.g === g && isBed(p.kind) && !at.has(cellKey(p.x, p.y + 1, p.z))).map((p) => ({ p, open: brinks(at, p) }));
+  const deck = free.some((f) => f.open < 3);
+  return free.map((f) => ({ ...f, post: deck && f.open > 2 }));
+}
+
 /** Whether goods of this size would find room anywhere on it, for hands long enough. */
 export function bedRoom(parts: readonly Part[], g: number, pose: Pose, goods: readonly { p: Vec; r: number }[], r: number): boolean {
   return parts.some((p) => {
@@ -55,17 +63,12 @@ export function bedRoom(parts: readonly Part[], g: number, pose: Pose, goods: re
  */
 export function bedSlot(parts: readonly Part[], g: number, pose: Pose, goods: Iterable<{ p: Vec; r: number }>, aim: Vec, me: Vec, r: number, sure = true): Slot | null {
   if (r > FITS) return null;
-  const at = new Set(parts.map((p) => cellKey(p.x, p.y, p.z)));
   const near = [...goods].filter((i) => dist(i.p, me) < BED_REACH + 1);
-  const free = parts.filter((p) => p.g === g && isBed(p.kind) && !at.has(cellKey(p.x, p.y + 1, p.z))).map((p) => ({ p, open: brinks(at, p) }));
-  const deck = free.some((f) => f.open < 3);
   let best: Slot | null = null;
   let low = Infinity;
-  for (const { p, open } of free) {
+  for (const { p, open, post } of bedCells(parts, g)) {
     let foot = add(pose.p, rotate(pose.q, v3(p.x * CELL, (p.y + 0.5) * CELL, p.z * CELL)));
     const off = Math.hypot(foot.x - aim.x, foot.z - aim.z);
-    // The post of a propeller beside the deck is no place for goods, unless somebody points right at it.
-    const post = deck && open > 2;
     if ((post && !sure) || off > (post ? CELL * 0.8 : STRAY)) continue;
     let cost = off + 0.35 * open;
     // Goods in the way: once on top of them, but no higher.

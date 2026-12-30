@@ -64,16 +64,18 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 **Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 2, mang phố riêng vào phố chung, mật khẩu phố, máy chủ ngoài internet.
 
-## 0.3.0: Phố lên đèn (đang làm)
+## 0.3.0: Phố lên đèn
+
+Đã phát hành ngày 30/12/2026, thẻ `v0.3.0`. Mục 7 và mục 8 chưa tới mốc đặt ra; số đo thật ghi trong bảng, phần thiếu chuyển sang 0.4.0.
 
 **Mục tiêu:** từ phố cấp 2, người mới, một mình hay cùng bạn trong nhà, chơi trọn bốn đơn cấp 2 chỉ nhờ chỉ dẫn trên màn hình. Chơi chung thấy nhẹ tay như chơi một mình, và chơi lâu không say.
 
 | # | Loại | Việc | Xong khi | Tình trạng |
 | --- | --- | --- | --- | --- |
-| 1 | Tính năng | Nhãn dẫn từng bước cho bốn đơn cấp 2: phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả bốn đơn | Xong (#544, chơi chung #550) |
+| 1 | Tính năng | Nhãn dẫn từng bước cho bốn đơn cấp 2: phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả bốn đơn | Xong (#544, chơi chung #550, hàng không rơi khỏi đuôi thuyền #561 #565, thuyền chạm cầu nhẹ thì dưa không vỡ #562, đậu không kẹt giữa hai vách #563) |
 | 2 | Tính năng | Làm xong đơn đèn đường thì cả phố tối sáng lên thật | Ảnh 21 giờ trước và sau đơn: mặt đường sáng hơn ít nhất 25 %, đèn soi lên đường ướt và mặt kênh, mức Thấp cũng thấy khác; card tốn thêm không quá 0,4 ms | Xong (#546): mặt đường sáng hơn 74 %, card tốn thêm tối đa 0,23 ms |
 | 3 | Tính năng | Mang phố riêng vào phố chung để bạn bè cùng xây tiếp | Mở phố riêng thành phố chung bằng một nút; công trình, hàng, Xu và đơn còn nguyên; phố riêng không mất | Xong (#548, #551) |
-| 4 | Điều chỉnh | Phố chung: đậu của mình đáp phím ngay | Bước đầu dưới 80 ms, đứng lại dưới 90 ms, kể cả khi đường truyền chậm 40 ms mỗi chiều (trước đó 200 và 247 ms); không lấn vào tường, không giật khi máy chủ trả lời | Xong (#545); đứng, bước và nhảy trên xe bạn lái cũng êm (#555) |
+| 4 | Điều chỉnh | Phố chung: đậu của mình đáp phím ngay | Bước đầu dưới 80 ms, đứng lại dưới 90 ms, kể cả khi đường truyền chậm 40 ms mỗi chiều (trước đó 200 và 247 ms); không lấn vào tường, không giật khi máy chủ trả lời | Xong (#545); đứng, bước và nhảy trên xe bạn lái cũng êm (#555), chạy vào tường thấp, vào thùng hay chạm vào bạn hình không giật lại (#557, #558, #559) |
 | 5 | Điều chỉnh | Phím nhảy dễ hơn | Chạm nhanh cỡ nào cũng tính; sớm 120 ms trước khi chạm đất hay muộn 100 ms sau mép vẫn nhảy; nhấn sát đất không bung đèn lồng | Xong (#545) |
 | 6 | Điều chỉnh | Lái xe không say: xe xoay tại chỗ thì khung nhìn không đảo qua đảo lại | Giữ trái hay phải 9 giây với cả bốn xe mẫu: khung nhìn không tự xoay (trước đó đảo qua lại 43 độ mỗi giây), thả phím mới từ từ về sau xe | Xong (#542) |
 | 7 | Điều chỉnh | Chạm đất sau khi buông dây êm hơn; ngồi ghế mà lưng sát tường thì khung nhìn quay về phía trống | Buông dây ở độ cao 10 m: khung nhìn khựng nhẹ hơn 0.2.0 (đo trên bản cuối: 323 m/s² một mình, 301 chơi chung; 0.2.0 là 351 và 325; mốc đặt ra 310); ghế tời ở chòi gác nhìn thấy cả móc lẫn chuông | Xong (#542, #545) |
@@ -85,7 +87,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 13 | Sửa lỗi | Điện thoại nhỏ: thẻ tên món khuất sau nút vàng, nhãn dẫn đè nhãn khác, thông báo đè thẻ đơn | Chơi bốn đơn cấp 2 bằng ngón tay ở bề ngang 568, 667 và 844: không chữ nào bị chữ hay nút khác che quá 3 giây | Xong (#552) |
 | 14 | Điều chỉnh | Góp ý khi chơi: thêm chi tiết nhìn gần, ở đúng những chỗ của bốn đơn: nồi phở, chuông trên chòi gác, cột đèn chợ, bến Làng Chài | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; nồi phở nóng nhìn khác nồi nguội; chợ tốn thêm không quá 0,3 ms | Xong (#553) |
 | 15 | Điều chỉnh | Góp ý khi chơi: mở lại trang thì hình không vấp vì thử lại cỡ hình quá nặng | Mở trang lần hai rồi chơi 5 phút: dưới 0,3 % hình trễ | Xong (#543); lượt chơi đủ 5 phút đo lúc cắt bản |
-| 16 | Điều chỉnh | Góp ý khi chơi: ống kính không nhảy khi đậu rơi xuống sau tường, nhảy từ bờ kênh xuống nước, ngồi vào ghế | Tốc độ ống kính giữa hai hình liền nhau không đổi quá 16 m/s trong cả ba cảnh (trước đó 154, 47 và 105) | Xong (#549) |
+| 16 | Điều chỉnh | Góp ý khi chơi: ống kính không nhảy khi đậu rơi xuống sau tường, nhảy từ bờ kênh xuống nước, ngồi vào ghế | Tốc độ ống kính giữa hai hình liền nhau không đổi quá 16 m/s trong cả ba cảnh (trước đó 154, 47 và 105) | Xong (#549); chạy tới tường hay ngang qua cây cũng không lao vào nữa (#560) |
 
 **Tiêu chí đạt**
 
@@ -105,6 +107,6 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 Mới là phác thảo. Phạm vi từng bản chốt khi bản trước cắt xong, sau khi có góp ý từ người chơi.
 
-- **0.4.0, Đi xa:** ba đơn cấp 3 (thùng sắt, kem lạnh, điện gió) và đường đi giữa các đảo.
+- **0.4.0, Đi xa:** ba đơn cấp 3 (thùng sắt, kem lạnh, điện gió) và đường đi giữa các đảo. Kèm phần 0.3.0 còn thiếu: card không quá 13 ms ở Bến Xưởng, Chợ Đêm, bờ biển sau chợ và Đảo Băng trong mọi thời tiết; buông dây ở độ cao 10 m không khựng quá 310 m/s².
 - **0.5.0, Thắp Đèn Lớn:** ba đơn cuối, cảnh kết, và những gì giữ người chơi ở lại sau đó.
 - **1.0.0:** cả 13 đơn đã chơi trọn, nối với tài khoản và cửa hàng của Starlight.
