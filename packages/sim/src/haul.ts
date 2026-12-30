@@ -22,13 +22,20 @@ export interface Haul {
   gaff?: boolean;
   /** It has come up through the surface. */
   rose?: boolean;
+  /** For how long it has been too far away already, s. */
+  slips?: number;
 }
 
 /** From the middle of a bean to its hands, metres. */
 const ARM = 0.66;
-/** Hands stretch this far, and slip off further away: whoever stands behind a friend can still hold on. */
+/**
+ * Hands stretch this far, and slip off further away: whoever stands behind a friend can still hold on.
+ * They hang on a moment longer, unless it is that much further, as two who go round a corner never turn at the same time.
+ */
 const REACH = 1.0;
 const SLIP = 1.7;
+const HANGS = 0.5;
+const HANGS_FAR = 0.5;
 /** How far from where it is now a load is asked to swing round a bean on the move, radians. */
 const LEAD = 0.35;
 /** From how far a bean may take hold: as far as it reaches for anything else, the feet do the rest. */
@@ -43,6 +50,11 @@ const STEP = 5;
 const LEVEL = 260;
 const STEADY = 60;
 const TWIST = 90;
+/** Whoever goes behind a load that they are still beside gives way until it is so far ahead of them, m, by so much of their pace in each step. */
+const BEHIND = 0.45;
+const YIELDS = 0.14;
+/** Two who are nearer to each other than this along their way are side by side, m. */
+const LEVELS = 0.25;
 /** Looking up lifts the load by up to this much, metres. */
 const RAISE = 1;
 
@@ -132,15 +144,32 @@ export function takeHold(w: World, p: Player, id: number, part?: number): string
   return undefined;
 }
 
+/** Two do not crowd at one end of a load: whoever is further on goes in front and pulls, the other comes behind it. Of more than two half of them go in front. */
+type Turn = 'front' | 'back' | undefined;
+function turnOf(w: World, p: Player): Turn {
+  const { mx, mz } = p.input;
+  const l = Math.hypot(mx, mz);
+  if (l < 0.3) return undefined;
+  const me = p.body.translation();
+  let [others, ahead] = [0, 0];
+  for (const q of w.players.values()) {
+    if (q === p || q.haul?.id !== p.haul!.id) continue;
+    const at = q.body.translation();
+    others++;
+    // Side by side it is whoever came to town first.
+    if (((at.x - me.x) * mx + (at.z - me.z) * mz) / l > (q.id < p.id ? -LEVELS : LEVELS)) ahead++;
+  }
+  return others ? (ahead < Math.floor((others + 1) / 2) ? 'front' : 'back') : undefined;
+}
 /**
  * The way from a bean to where it wants the load. On the move goods swing in line with the walk, ahead of whoever pushes and
  * behind whoever pulls: at the side they would hang over the edge of every bridge and stair.
  */
-function inLine(p: Player, to: Vec): Vec {
+function inLine(p: Player, to: Vec, end: Turn): Vec {
   const { mx, mz } = p.input;
   const l = Math.hypot(mx, mz);
   if (l < 0.3) return to;
-  const s = mx * to.x + mz * to.z < -0.2 * l ? -1 : 1;
+  const s = end ? (end === 'front' ? -1 : 1) : mx * to.x + mz * to.z < -0.2 * l ? -1 : 1;
   const now = Math.atan2(to.x, to.z);
   const d = Math.atan2(s * mx, s * mz) - now;
   const a = now + clamp(Math.atan2(Math.sin(d), Math.cos(d)), -LEAD, LEAD);
@@ -193,7 +222,8 @@ export function stepHaul(w: World, p: Player, dt: number): void {
   const flat = v3(g.x - me.x, 0, g.z - me.z);
   const far = len(flat);
   const coming = w.time - p.since < COMING;
-  if (far > (coming ? HAUL_REACH + 0.4 : SLIP) || Math.abs(g.y - me.y) > 2) {
+  h.slips = far > SLIP && !coming ? (h.slips ?? 0) + dt : 0;
+  if (far > (coming ? HAUL_REACH + 0.4 : SLIP + HANGS_FAR) || h.slips > HANGS || Math.abs(g.y - me.y) > 2) {
     p.haul = undefined;
     return w.emit({ t: 'drop', at: g });
   }
@@ -209,7 +239,8 @@ export function stepHaul(w: World, p: Player, dt: number): void {
   const most = liftLimit(p) * SPARE * 9.81;
   // Goods are held under their middle, a block where the hands are.
   const from = h.part === undefined ? c : g;
-  const aim = h.part === undefined ? inLine(p, to) : to;
+  const place = h.part === undefined ? turnOf(w, p) : undefined;
+  const aim = h.part === undefined ? inLine(p, to, place) : to;
   const hand = v3(me.x + aim.x * ARM, me.y + 0.06 + clamp((p.input.pitch + 0.12) / 0.75, 0, 1) * RAISE, me.z + aim.z * ARM);
   const d = sub(hand, v3(g.x, from.y, g.z));
   const pace = Math.min(1, 3.5 / Math.max(len(d) * 9, 1e-6));
@@ -233,6 +264,12 @@ export function stepHaul(w: World, p: Player, dt: number): void {
     const a = body.angvel();
     const twist = v3(-u.z * LEVEL - a.x * STEADY, 0, u.x * LEVEL - a.z * STEADY);
     body.applyTorqueImpulse(scale(twist, dt * Math.min(1, TWIST / Math.max(len(twist), 1e-6))), true);
+  }
+  if (place === 'back') {
+    const l = Math.hypot(p.input.mx, p.input.mz);
+    const [x, z] = [p.input.mx / l, p.input.mz / l];
+    const pace = pv.x * x + pv.z * z;
+    if ((c.x - me.x) * x + (c.z - me.z) * z < BEHIND && pace > 0) p.body.setLinvel(v3(pv.x - x * pace * YIELDS, pv.y, pv.z - z * pace * YIELDS), true);
   }
   // Nobody walks off alone with their half of it.
   const off = -((pv.x - gv.x) * to.x + (pv.z - gv.z) * to.z);

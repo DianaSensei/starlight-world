@@ -258,6 +258,27 @@ test('wind: a lull asks for patience, not for another mast', () => {
   h.game.world.dispose();
 }, 30000);
 
+test('wind: solar panels that stand on their edge are not counted on', () => {
+  const { h, m, w, cmd, go, wait } = town('wind');
+  const say = (): string => powering(m, { me: v3(), key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false })!.line.flat().join('');
+  w.wish = { season: 1, kind: 'clear' };
+  go(27, -61, 40);
+  cmd({ c: 'place', kind: 'foundation', con: 0, x: 60, y: 47, z: -124, dir: 2, yaw: 0, paint: 0 });
+  const base = [...m.cons.values()].find((c) => c.anchored && c.parts.length === 1)!;
+  const [on] = base.parts;
+  cmd({ c: 'place', kind: 'foundation', con: base.id, on: on.id, x: on.x, y: on.y + 1, z: on.z, dir: 2, yaw: 0, paint: 0 });
+  const upper = m.cons.get(base.id)!.parts.at(-1)!;
+  cmd({ c: 'place', kind: 'turbine', con: base.id, on: upper.id, x: on.x, y: on.y + 2, z: on.z, dir: 2, yaw: 0, paint: 0 });
+  for (const p of [on, upper]) for (const [dir, x, z] of [[0, 1, 0], [1, -1, 0], [4, 0, 1], [5, 0, -1]] as const) cmd({ c: 'place', kind: 'solar', con: base.id, on: p.id, x: p.x + x, y: p.y, z: p.z + z, dir, yaw: 0, paint: 0 });
+  // At noon, when flat ones would give the most.
+  while (Math.abs(hourAt(w.time) - 12) > 0.1) w.time += 1;
+  wait(30);
+  expect(m.cons.get(base.id)!.parts.filter((p) => p.kind === 'solar')).toHaveLength(8);
+  expect(m.town!.orders[0].now!).toBeLessThan(600);
+  expect(say()).toMatch(/^Mới được \d+ W, còn thiếu/);
+  h.game.world.dispose();
+}, 30000);
+
 test('boat: one that was built on the square is to be taken apart, and one on the water counts before it', () => {
   const { h, w, m, cmd, go, wait } = town('boat');
   const trip = TRIPS.find((t) => t.order === 'boat')!;

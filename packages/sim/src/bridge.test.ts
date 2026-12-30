@@ -95,9 +95,9 @@ test('whatever is dragged over the canal from one foot to another, one pier wher
     const cells = Array.from({ length: wide * long }, (_, i): [number, number] => (lengthwise ? [1 + (i % long), Math.floor(i / long)] : [1 + Math.floor(i / wide), i % wide]));
     const parts = [part(1, 'foundation', 0, 0, near), part(2, 'foundation', long, 0, far)];
     for (const [x, z] of cells) if (x !== long || z !== far) parts.push(part(parts.length + 1, 'wood', x, 0, z));
-    const at = weakSpot(parts, bridgeDeck(parts, 0)!, { cart: false });
+    const at = weakSpot(parts, bridgeDeck(parts, 0)!, { over: 'bean' });
     const firm = at ? [...parts, part(999, 'foundation', at.x, -1, at.z)] : parts;
-    if (!at || weakSpot(firm, bridgeDeck(firm, 0)!, { cart: false }) || spare(frameOf(firm), bridgeDeck(firm, 0)!).kg < WALKER) left.push(`${wide} wide, ${long} long, feet at ${near} and ${far}${lengthwise ? ', lengthwise' : ''}`);
+    if (!at || weakSpot(firm, bridgeDeck(firm, 0)!, { over: 'bean' }) || spare(frameOf(firm), bridgeDeck(firm, 0)!).kg < WALKER) left.push(`${wide} wide, ${long} long, feet at ${near} and ${far}${lengthwise ? ', lengthwise' : ''}`);
     seen++;
   }
   expect(seen).toBeGreaterThan(50);

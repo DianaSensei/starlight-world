@@ -213,3 +213,96 @@ test('a drawing goes away once a friend has built what it was for, but not one t
   expect(other.tool.t).toBe('stamp');
   h.game.world.dispose();
 }, 30000);
+
+/** A narrow bridge, and the pier that it needs for two with a crate, where they are told to put it. */
+function narrow({ an, binh, wait, cmd, go, says }: ReturnType<typeof pair>): void {
+  go(an, -34, 40);
+  for (const [kind, x0, x1] of [['foundation', -67, -67], ['foundation', -54, -54], ['wood', -66, -55]] as const) expect(cmd(an, { c: 'row', kind, con: 0, x: x0, y: 5, z: 79, dir: 2, yaw: 0, paint: 0, to: { x: x1, y: 5, z: 80 } })).toEqual([]);
+  // Looking for the weakest place takes a few pictures.
+  for (let k = 0; k < 200 && ![an, binh].every((who) => says(who).sign!.text === 'Chống móng ở đây'); k++) wait(1);
+  const { text, p: weak } = says(an).sign!;
+  expect(text).toBe('Chống móng ở đây');
+  expect(words(says(binh))).toContain('Hai đậu với một thùng sắt nặng lắm');
+  const con = [...an.m.cons.values()].find((c) => c.anchored && c.parts.some((q) => Math.hypot(partPose(c, q).p.x - weak.x, partPose(c, q).p.z - weak.z) < 0.3))!;
+  const deck = con.parts.find((q) => Math.hypot(partPose(con, q).p.x - weak.x, partPose(con, q).p.z - weak.z) < 0.3)!;
+  expect(cmd(an, { c: 'place', kind: 'foundation', con: con.id, x: deck.x, y: deck.y - 1, z: deck.z, dir: 2, yaw: 0, paint: 0, on: deck.id })).toEqual([]);
+}
+
+test('heavy for two: each has a place at the crate, both go the same way, and nobody needs a truck', () => {
+  const h = pair('heavy');
+  const { w, game, an, binh, wait, cmd, go, says } = h;
+  const two = [an, binh];
+  narrow(h);
+  go(an, -70, 33);
+  go(binh, -71, 35);
+  const seen: string[][] = [[], []];
+  let slips = 0;
+  let held = 0;
+  for (let k = 0; k < 60 * 100 && !game.done.includes('heavy'); k++) {
+    const aids = two.map(says);
+    two.forEach((who, i) => {
+      const { sign, line } = aids[i];
+      const { input, body, haul } = who.bean;
+      const p = body.translation();
+      const text = sign?.text ?? line.flat().join('');
+      if (seen[i].at(-1) !== text) seen[i].push(text);
+      const far = sign ? Math.hypot(sign.p.x - p.x, sign.p.z - p.z) : 0;
+      const goes = !!sign && !/^(Chỗ|Đặt)/.test(text) && far > (haul ? 0.1 : /^(Quay|Đi tới)/.test(text) ? 1.6 : 0.35);
+      Object.assign(input, { mx: goes ? (sign.p.x - p.x) / far : 0, mz: goes ? (sign.p.z - p.z) / far : 0 });
+    });
+    if (k % 20 === 10) {
+      const i = (k / 20) & 1;
+      const who = two[i];
+      const item = who.m.town!.orders[0]?.items.map((id) => ({ id, d: Math.hypot(who.m.items.get(id)!.track.p.x - who.bean.body.translation().x, who.m.items.get(id)!.track.p.z - who.bean.body.translation().z) })).sort((a, b) => a.d - b.d)[0];
+      const text = aids[i].sign?.text ?? '';
+      const at = aids[i].sign?.p;
+      if (/^(Đứng|Nắm)/.test(text) && item && at && Math.hypot(at.x - who.bean.body.translation().x, at.z - who.bean.body.translation().z) < 0.5) expect(cmd(who, { c: 'haul', item: item.id })).toEqual([]);
+      else if (/^Đặt/.test(text)) expect(cmd(who, { c: 'drop' })).toEqual([]);
+    } else wait(1);
+    const now = two.filter((t) => t.bean.haul).length;
+    if (now < held && !aids.some((a) => a.sign?.text.startsWith('Đặt'))) slips++;
+    held = now;
+  }
+  expect(game.done, seen.map((s) => s.join(' | ')).join(' / ')).toContain('heavy');
+  expect(slips).toBe(0);
+  for (const s of seen) expect(s).toContain('Cùng đi tới đây');
+  expect([...w.constructs.values()].filter((c) => c.live && c.parts.some((q) => q.kind === 'clamp'))).toEqual([]);
+}, 60000);
+
+test('heavy for two: whoever has taken a crate each is brought together at one of them', () => {
+  const h = pair('heavy');
+  const { an, binh, wait, cmd, go, says, game } = h;
+  const two = [an, binh];
+  narrow(h);
+  const crates = an.m.town!.orders[0].items;
+  // A place by one crate is never so near to the other one that somebody would take that.
+  for (let a = 0; a < 16; a++) for (const who of two) {
+    const c = an.m.items.get(crates[a % 2])!.track.p;
+    go(who, c.x + Math.sin((a / 16) * 2 * Math.PI) * 2.5, c.z + Math.cos((a / 16) * 2 * Math.PI) * 2.5);
+    const { sign } = says(who);
+    if (sign?.text !== 'Đứng đây khiêng') continue;
+    const [near, far] = crates.map((id) => an.m.items.get(id)!.track.p).map((p) => Math.hypot(p.x - sign.p.x, p.z - sign.p.z)).sort((x, y) => x - y);
+    expect(near, `from ${a}`).toBeCloseTo(0.95, 2);
+    expect(far - near, `from ${a}`).toBeGreaterThan(0.15);
+  }
+  crates.forEach((item, i) => {
+    const { x, z } = an.m.items.get(item)!.track.p;
+    go(two[i], x + (i ? 0.7 : -0.7) * Math.sign(x - an.m.items.get(crates[1 - i])!.track.p.x || 1), z + 0.7);
+    expect(cmd(two[i], { c: 'haul', item })).toEqual([]);
+  });
+  wait(10);
+  expect(two.every((who) => who.bean.haul)).toBe(true);
+  const signs = two.map((who) => says(who).sign!.text);
+  expect(signs.filter((t) => t.startsWith('Chỗ của '))).toHaveLength(1);
+  const goer = two[signs.indexOf('Nắm vào đây')];
+  const stays = two.find((who) => who !== goer)!;
+  expect(words(says(goer))).toMatch(/^Mỗi người một thùng thì không ai nhấc nổi\. Bấm E buông ra/);
+  expect(cmd(goer, { c: 'drop' })).toEqual([]);
+  const { sign } = says(goer);
+  expect(sign!.text).toBe('Nắm vào đây');
+  go(goer, sign!.p.x, sign!.p.z);
+  expect(cmd(goer, { c: 'haul', item: stays.bean.haul!.id })).toEqual([]);
+  wait(10);
+  for (const who of two) expect(says(who).sign!.text).toBe('Cùng đi tới đây');
+  game.world.dispose();
+}, 30000);
