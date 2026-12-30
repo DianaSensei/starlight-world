@@ -3,6 +3,7 @@ import { Host, Mirror } from '@starlight/net';
 import { buildPreset, dist, toBlueprint, v3, type Vec } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { landing } from './carry';
+import { Reach } from './reach';
 
 test('goods for a boat never land on the posts of its propellers for somebody who looks past it', async () => {
   await RAPIER.init();
@@ -31,11 +32,19 @@ test('goods for a boat never land on the posts of its propellers for somebody wh
   let on = 0;
   for (let x = 48.6; x < 50.4; x += 0.2) for (let z = 46.5; z < 52; z += 0.25) for (const off of [-0.5, -0.25, 0, 0.25, 0.5]) {
     const me = v3(x, 1.62, z);
-    const s = landing(m, world.terrain, [], me, Math.atan2(middle.x - x, middle.z - z) + off, null, melon);
-    if (s?.yaw === undefined) continue;
-    on++;
-    for (const p of posts) expect(dist(v3(s.foot.x, 0, s.foot.z), v3(p.x, 0, p.z)), `from ${x.toFixed(1)} ${z.toFixed(1)}, ${off} beside the middle`).toBeGreaterThan(0.3);
+    const yaw = Math.atan2(middle.x - x, middle.z - z) + off;
+    // The hands look for a vehicle ahead first; what they find has not been pointed at either.
+    const own = m.players.get(you.id)!;
+    own.faceNow = yaw;
+    Object.assign(own.track.p, me);
+    const found = new Reach(m, world.terrain, () => []).find(null, 'stow', { pos: v3(x - Math.sin(yaw) * 4, 4, z - Math.cos(yaw) * 4), dir: v3(Math.sin(yaw), 0, Math.cos(yaw)), yaw }, id);
+    for (const hit of [null, found]) {
+      const s = landing(m, world.terrain, [], me, yaw, hit, melon);
+      if (s?.yaw === undefined) continue;
+      on++;
+      for (const p of posts) expect(dist(v3(s.foot.x, 0, s.foot.z), v3(p.x, 0, p.z)), `from ${x.toFixed(1)} ${z.toFixed(1)}, ${off} beside the middle${hit ? ', found' : ''}`).toBeGreaterThan(0.3);
+    }
   }
   // From most of these places it does go on board.
-  expect(on).toBeGreaterThan(100);
+  expect(on).toBeGreaterThan(500);
 }, 20000);
