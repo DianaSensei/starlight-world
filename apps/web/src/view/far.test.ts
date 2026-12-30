@@ -4,6 +4,8 @@ import { expect, test } from 'vitest';
 import type { Model } from '../gfx/kit';
 import { TWIN } from '../gfx/land';
 import { readKit } from '../gfx/pack';
+import { HALF, OFF } from '../gfx/steps';
+import { ready, thin } from '../gfx/thin';
 import { spanOf } from './batches';
 
 type V = readonly [number, number, number];
@@ -103,6 +105,33 @@ test.each([['the town', 'kit.bin', 80], ['its goods and papers', 'dress.bin', 10
   }
   expect(seen).toBeGreaterThan(many);
   expect(torn).toEqual([]);
+}, 60_000);
+
+test('nor while the triangles of a thing get fewer and fewer', async () => {
+  await ready;
+  const torn: string[] = [];
+  let [n, seen, was, is] = [0, 0, 0, 0];
+  for (const file of ['kit.bin', 'dress.bin']) {
+    const kit = await read(file);
+    for (const [name, m] of kit) {
+      // Faces, letters and thin boards right on top of something, and of all others now and then one.
+      if (!/^(balloon\.bag\.far|sail\.cloth\.far|c_crate\.far|t_kitesao|t_sapmat|t_house)$/.test(name) && ++n % 9) continue;
+      const [from, to] = spanOf(kit, name, m);
+      const step = OFF.findIndex((off) => (off / HALF) * 1076 > from + 8);
+      const near = (OFF[step] / HALF) * 1076;
+      // What is a few dots wide there has no parts to lose.
+      if (step < 0 || near > to || (m.reach ?? 1) < near * 0.004) continue;
+      const idx = thin(m, m.idx, OFF[step]);
+      const { bad, all } = changes(m, m, { ...m, idx } as Model, near);
+      seen++;
+      was += m.idx.length;
+      is += idx.length;
+      if (bad > Math.max(1, all * 0.12)) torn.push(`${name} from ${near.toFixed(0)} m: ${bad} of ${all.toFixed(0)} spots`);
+    }
+  }
+  expect(seen).toBeGreaterThan(60);
+  expect(torn).toEqual([]);
+  expect(is / was).toBeLessThan(0.7);
 }, 60_000);
 
 test('plants keep their shape, their fullness and their colour from afar', async () => {

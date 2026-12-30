@@ -26,6 +26,8 @@ export default defineConfig({
   root: dir,
   base: './',
   resolve: { alias: { '@starlight/sim': pkg('sim'), '@starlight/net': pkg('net') } },
+  // Only a worker asks for it: found late, it would load a page that is open once more.
+  optimizeDeps: { include: ['meshoptimizer/simplifier'] },
   // A machine may be called by its name on its own network, too.
   preview: { allowedHosts: ['.local'] },
   build: { outDir: path.join(dir, 'dist'), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 4000 },

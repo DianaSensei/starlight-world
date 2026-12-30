@@ -19,7 +19,7 @@ const WEIGHT: readonly number[] = [BEND, BEND, BEND, TINT, TINT, TINT, TINT, TIN
 const TRIES = 5;
 
 /** How rough the surfaces are that the shader bends, see `WAVE`, `DRIFT` and `SWIM`: cloth, weed, tails, fish and squid. Fewer corners would make them stiff. */
-const LIVELY: readonly number[] = [0.875, 0.785, 0.665, 0.2314, 0.2902];
+export const LIVELY: readonly number[] = [0.875, 0.785, 0.665, 0.2314, 0.2902];
 /** For the simplifier: a corner that has to stay where it is, and one on the line between two colours, which has to stay on that line. */
 const FIXED = 1;
 const EDGE = 2;
@@ -69,9 +69,37 @@ export function thin(m: Corners, idx: Triangles, off: number): Uint32Array {
   }
 }
 
-/** The same for a square of the ground. Its rim stays as it is, so that it fits its neighbours whatever step those are at. */
+/** The same for a square of the ground, a grid of corners one metre apart. Its rim stays as it is, so that it fits its neighbours whatever step those are at. */
 export function thinGround(pos: Float32Array, nor: Float32Array, idx: Triangles, off: number): Uint32Array {
   const by = off / Simplifier.getScale(pos, 3);
   const bend = by * 10;
-  return Simplifier.simplifyWithAttributes(Uint32Array.from(idx), pos, 3, nor, 3, [bend, bend, bend], null, 0, by, ['LockBorder'])[0];
+  const n = pos.length / 3;
+  const wide = pos.findIndex((z, i) => i % 3 === 2 && z > pos[2]) / 3 | 0;
+  const fixed = new Uint8Array(n);
+  for (let k = 0; k < TRIES * 2; k++) {
+    const [got] = Simplifier.simplifyWithAttributes(Uint32Array.from(idx), pos, 3, nor, 3, [bend, bend, bend], fixed, 0, by, ['LockBorder']);
+    // The simplifier goes by the mean of what a place has been shifted so far. Corners that are a whole dot off by themselves have to stay.
+    const high = heights(pos, got, wide);
+    let far = 0;
+    for (let v = 0; v < n; v++) if (Math.abs(high[v] - pos[v * 3 + 1]) > off / HALF) far += fixed[v] = FIXED;
+    if (!far) return got;
+  }
+  return Uint32Array.from(idx);
+}
+/** How high the triangles `l` lie at every corner of a grid that is `wide` corners wide. */
+export function heights(pos: Float32Array, l: Triangles, wide: number): Float32Array {
+  const out = new Float32Array(pos.length / 3).fill(Infinity);
+  for (let t = 0; t < l.length; t += 3) {
+    const [a, b, c] = [l[t], l[t + 1], l[t + 2]];
+    const [ax, bx, cx] = [a % wide, b % wide, c % wide];
+    const [az, bz, cz] = [(a - ax) / wide, (b - bx) / wide, (c - cx) / wide];
+    const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+    for (let j = Math.min(az, bz, cz); j <= Math.max(az, bz, cz); j++)
+      for (let i = Math.min(ax, bx, cx); i <= Math.max(ax, bx, cx); i++) {
+        const u = ((i - ax) * (cz - az) - (cx - ax) * (j - az)) / area;
+        const w = ((bx - ax) * (j - az) - (i - ax) * (bz - az)) / area;
+        if (u > -1e-6 && w > -1e-6 && u + w < 1.000001) out[j * wide + i] = pos[a * 3 + 1] + u * (pos[b * 3 + 1] - pos[a * 3 + 1]) + w * (pos[c * 3 + 1] - pos[a * 3 + 1]);
+      }
+  }
+  return out;
 }
