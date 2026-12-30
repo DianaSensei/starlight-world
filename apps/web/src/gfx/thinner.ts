@@ -63,7 +63,7 @@ export class Levels {
     if (l !== undefined && want >= 0 && !this.own[want]) {
       // What will do from near by will do from here: now and then it is the shorter one.
       const best = this.own.slice(0, want).reduce((a, b) => (b && b[0].indexCount < a[0].indexCount ? b : a), this.whole);
-      this.own[want] = l && l.length < best[0].indexCount * WORTH ? this.add(l) : best;
+      this.own[want] = l && l.length < best[0].indexCount ? this.add(l) : best;
     }
     // As long as it is not there, the one that comes nearest to it and is no lighter.
     let k = want;

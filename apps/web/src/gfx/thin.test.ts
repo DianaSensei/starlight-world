@@ -9,7 +9,7 @@ import { beforeAll, expect, test } from 'vitest';
 import { landTiles } from './land';
 import { readKit } from './pack';
 import { HALF, OFF, stepFor } from './steps';
-import { heights, LIVELY, ready, thin, thinGround, type Triangles } from './thin';
+import { drift, heights, LIVELY, ready, thin, thinGround, type Triangles } from './thin';
 import type { Answer, Ask } from './thin.worker';
 import { Levels, Thinner } from './thinner';
 
@@ -35,21 +35,43 @@ test('the ground gives way by less than the eye can tell, and its squares still 
   }
 });
 
+const kitOf = (): ReturnType<typeof readKit> => {
+  const f = readFileSync(path.resolve(import.meta.dirname, '../../public/kit.bin'));
+  return readKit(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer);
+};
+
 test('what the shader bends keeps all its corners', async () => {
   // Each of these is known to the shader by how rough it is.
   const code = ['material.ts', 'swim.ts'].map((f) => readFileSync(path.join(import.meta.dirname, f), 'utf8')).join('\n');
   const bends = ['WAVE', 'DRIFT', 'SWIM'].flatMap((n) => [...new RegExp(`const ${n} = \`([^\`]*)\``).exec(code)![1].matchAll(/kSurf\.x-(\.\d+)/g)].map((m) => Number(m[1])));
-  expect(new Set(bends)).toEqual(new Set(LIVELY));
-  const f = readFileSync(path.resolve(import.meta.dirname, '../../public/kit.bin'));
-  const kit = await readKit(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer);
+  expect(new Set(bends)).toEqual(new Set([...LIVELY, 0.785]));
+  const kit = await kitOf();
   let seen = 0;
   for (const [name, m] of kit) {
-    if (!/^(r_kelp|r_fish1|t_flag|c_fish_ngu)$/.test(name)) continue;
+    if (!/^(r_fish1|t_flag|c_fish_ngu)$/.test(name)) continue;
     const alive = (l: Triangles): string => Array.from({ length: l.length / 3 }, (_, t) => [...l.slice(t * 3, t * 3 + 3)]).filter((t) => t.every((v) => LIVELY.some((x) => Math.abs(m.surf[v * 4] - x) < 0.006))).map((t) => t.sort((a, b) => a - b).join()).sort().join(' ');
     expect(alive(thin(m, m.idx, OFF[4])), name).toBe(alive(m.idx));
     if (alive(m.idx)) seen++;
   }
-  expect(seen).toBeGreaterThan(2);
+  expect(seen).toBe(2);
+});
+
+test('weed gets lighter and still bends with the current', async () => {
+  // The two waves of the shader, as `drift` knows them.
+  expect(readFileSync(path.join(import.meta.dirname, 'material.ts'), 'utf8')).toMatch(/sin\(da-dy\*\.55\)\+\.3\*sin\(dt\*1\.7-dy\*1\.3\+.*\*dy\*\(\.075\+\.009\*dy\)/);
+  const m = (await kitOf()).get('r_kelp')!;
+  for (const [step, most] of [[1, 0.6], [4, 0.45], [6, 0.4]]) {
+    const l = thin(m, m.idx, OFF[step]);
+    expect(l.length / m.idx.length, `step ${step}`).toBeLessThan(most);
+    // Between two corners it goes straight on, however the shader bends it: how far off is the middle?
+    const y = (v: number): number => m.pos[v * 3 + 1];
+    for (let t = 0; t < l.length; t += 3)
+      for (const [a, b] of [[0, 1], [1, 2], [2, 0]].map(([i, j]) => [l[t + i], l[t + j]])) {
+        const [p, q, mid] = [drift(y(a)), drift(y(b)), drift((y(a) + y(b)) / 2)];
+        const off = Math.max(...mid.map((v, k) => Math.abs(v - (p[k] + q[k]) / 2)));
+        if (off > Math.max(OFF[step] * 1.5, 0.06)) throw new Error(`step ${step}: an edge from ${y(a).toFixed(2)} to ${y(b).toFixed(2)} m is ${off.toFixed(3)} m off`);
+      }
+  }
 });
 
 test('a mesh takes the lighter list once that is there, and the whole one as soon as the eye comes near', () => {

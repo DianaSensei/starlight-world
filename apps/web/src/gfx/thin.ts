@@ -18,8 +18,16 @@ const WEIGHT: readonly number[] = [BEND, BEND, BEND, TINT, TINT, TINT, TINT, TIN
 /** Where it looks different after all, its corners have to stay, and it is tried again: so often. */
 const TRIES = 5;
 
-/** How rough the surfaces are that the shader bends, see `WAVE`, `DRIFT` and `SWIM`: cloth, weed, tails, fish and squid. Fewer corners would make them stiff. */
-export const LIVELY: readonly number[] = [0.875, 0.785, 0.665, 0.2314, 0.2902];
+/** How rough the surfaces are that the shader bends, see `WAVE`, `DRIFT` and `SWIM`: cloth, tails, fish and squid. Fewer corners would make them stiff. */
+export const LIVELY: readonly number[] = [0.875, 0.665, 0.2314, 0.2902];
+/** Weed: the current bends it by its height alone. */
+const WEED = 0.785;
+/** How far the two waves of `DRIFT` carry it `y` metres above its root, as they come and a quarter of a turn later, m. */
+export function drift(y: number): [number, number, number, number] {
+  const h = Math.abs(y);
+  const far = h * (0.075 + 0.009 * h);
+  return [Math.sin(h * 0.55) * far, Math.cos(h * 0.55) * far, 0.3 * Math.sin(h * 1.3) * far, 0.3 * Math.cos(h * 1.3) * far];
+}
 /** For the simplifier: a corner that has to stay where it is, and one on the line between two colours, which has to stay on that line. */
 const FIXED = 1;
 const EDGE = 2;
@@ -33,17 +41,20 @@ export function thin(m: Corners, idx: Triangles, off: number): Uint32Array {
   const { pos, nor, col, surf } = m;
   const n = pos.length / 3;
   const size = Simplifier.getScale(pos, 3);
-  // Seven numbers for the colour and the surface of a corner behind the three of its normal.
-  const looks = new Float32Array(n * 10);
+  const weed = (v: number): boolean => Math.abs(surf[v * 4] - WEED) < 0.006;
+  // Seven numbers for the colour and the surface of a corner behind the three of its normal, and then where the current takes it, or a long stalk would become a stick.
+  const many = surf.some((_, i) => i % 4 === 0 && weed(i / 4)) ? 14 : 10;
+  const looks = new Float32Array(n * many);
   const fixed = new Uint8Array(n);
   for (let v = 0; v < n; v++) {
-    for (let k = 0; k < 10; k++) looks[v * 10 + k] = k < 3 ? nor[v * 3 + k] : k < 6 ? Math.sqrt(col[v * 3 + k - 3]) : surf[v * 4 + k - 6];
+    for (let k = 0; k < 10; k++) looks[v * many + k] = k < 3 ? nor[v * 3 + k] : k < 6 ? Math.sqrt(col[v * 3 + k - 3]) : surf[v * 4 + k - 6];
+    if (weed(v)) looks.set(drift(pos[v * 3 + 1]), v * many + 10);
     if (LIVELY.some((x) => Math.abs(surf[v * 4] - x) < 0.006)) fixed[v] = FIXED;
   }
   const to = Simplifier.generatePositionRemap(pos, 3);
   for (let v = 0; v < n; v++) {
     if (to[v] === v || fixed[v]) continue;
-    for (let k = 3; k < 10; k++) if (Math.abs(looks[v * 10 + k] - looks[to[v] * 10 + k]) > APART) fixed[v] = fixed[to[v]] = EDGE;
+    for (let k = 3; k < 10; k++) if (Math.abs(looks[v * many + k] - looks[to[v] * many + k]) > APART) fixed[v] = fixed[to[v]] = EDGE;
   }
   // All corners at one place are of one mind.
   for (let v = 0; v < n; v++) if (fixed[to[v]] === EDGE) fixed[v] = EDGE;
@@ -60,8 +71,9 @@ export function thin(m: Corners, idx: Triangles, off: number): Uint32Array {
   const parts = Uint32Array.from({ length: n }, (_, v) => root(v));
   const glance = new Glance(m, idx, off / HALF, parts);
   const by = off / size;
+  const weight = [...WEIGHT.map((w) => w * by), ...Array(many - 10).fill(1 / size)];
   for (let k = 1; ; k++) {
-    const [got] = Simplifier.simplifyWithAttributes(Uint32Array.from(idx), pos, 3, looks, 10, WEIGHT.map((w) => w * by), fixed, 0, by, ['Permissive', 'PreserveFolds']);
+    const [got] = Simplifier.simplifyWithAttributes(Uint32Array.from(idx), pos, 3, looks, many, weight, fixed, 0, by, ['Permissive', 'PreserveFolds']);
     const torn = glance.changed(got, fixed, FIXED);
     if (!torn.size) return got;
     // What will not do at all stays whole.

@@ -6,6 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { BUILDINGS, byRack, coldness, CRAGS, DEPOTS, fireness, inFair, MAP, MAP_D, MAP_W, noise2, offPond, onCove, PADS, qYaw, qAxis, qMul, resourceNodes, roadX, SKY, Terrain, v3, type Quat, type Vec, ZONES } from '@starlight/sim';
 import { hangings } from './isle';
 import { Batch, type Model } from './kit';
+import { partsFor, tellParts } from './parts';
 import { shrubAt } from './shrubs';
 import type { Sight } from './sight';
 import { slopes } from './slopes';
@@ -75,6 +76,7 @@ export class Land {
       m.receiveShadows = true;
       m.isPickable = false;
       m.freezeWorldMatrix();
+      tellParts(m, partsFor(g));
       const { minimum: low, maximum: high } = m.getBoundingInfo();
       this.squares.push({ m, levels: new Levels(m, g, m.subMeshes), low, high });
     }
