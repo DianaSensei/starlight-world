@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { Ashore, CANAL, partDef, PARTS, PEOPLE, RESIDENTS, WORDS, ZONES, clamp, coldness, fireness, hourAt, isCritter, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { Ashore, CANAL, partDef, PARTS, PEOPLE, RESIDENTS, WORDS, ZONES, clamp, coldness, fireness, hourAt, isCritter, LEGS, RUN, scale, selfWired, v3, WALK, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -778,7 +778,9 @@ export class App {
   private sendInput(playing: boolean): void {
     // With the camera turned round, forward is still where the bean was going, not where the lens looks.
     const yaw = this.eye.yaw + (this.lens.self ? Math.PI : 0);
-    this.ahead.say(this.link, steer(this.keys, playing, { yaw, pitch: this.eye.pitch }, this.hands.tool.t, this.roped, !!this.mirror.players.get(this.mirror.you)?.lamp), this.stage.pace.now / 1000);
+    const input = steer(this.keys, playing, { yaw, pitch: this.eye.pitch }, this.hands.tool.t, this.roped, !!this.mirror.players.get(this.mirror.you)?.lamp);
+    this.eye.legs = scale(v3(input.mx, 0, input.mz), input.slow ? LEGS.slow : input.run ? RUN : WALK);
+    this.ahead.say(this.link, input, this.stage.pace.now / 1000);
   }
 
   /** Speed under a lantern or as a ball, m/s. */

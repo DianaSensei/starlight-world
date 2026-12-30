@@ -18,11 +18,12 @@ const GIVES = 1.45;
 /** It also feels where the bean will be in so many seconds, and the part of its way it gives up until then. */
 const SOON: readonly (readonly [number, number])[] = [[0.1, 0], [0.22, 0.22], [0.38, 0.5]];
 
-/** Seen from a thing: along its width, height and depth. */
+/** Seen from a thing: along its width, height and depth. Round a trunk or an igloo there is only out from the middle, and height: a box would have corners where beans can stand. */
 function local(b: Building, p: Vec): [number, number, number] {
+  const [x, y, z] = [p.x - b.x, p.y - b.y - b.half![1], p.z - b.z];
+  if (b.round) return [Math.hypot(x, z), y, 0];
   const [cs, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
-  const [x, z] = [p.x - b.x, p.z - b.z];
-  return [x * cs - z * sn, p.y - b.y - b.half![1], x * sn + z * cs];
+  return [x * cs - z * sn, y, x * sn + z * cs];
 }
 /**
  * Half its size with the room the lens keeps from it, for a way that begins at `from`; none when that is in it.
@@ -43,7 +44,15 @@ function wall(b: Building, a: Vec, way: Vec): number {
   const go = [way.x * cs - way.z * sn, way.y, way.x * sn + way.z * cs];
   let near = -Infinity;
   let far = Infinity;
-  for (let i = 0; i < 3; i++) {
+  if (b.round) {
+    const [x, z] = [a.x - b.x, a.z - b.z];
+    const l = way.x * way.x + way.z * way.z;
+    const mid = -(x * way.x + z * way.z) / Math.max(l, 1e-9);
+    const half = (h[0] * h[0] - (x + way.x * mid) ** 2 - (z + way.z * mid) ** 2) / Math.max(l, 1e-9);
+    if (half <= 0) return 1;
+    [near, far] = [mid - Math.sqrt(half), mid + Math.sqrt(half)];
+  }
+  for (let i = b.round ? 1 : 0; i < (b.round ? 2 : 3); i++) {
     if (Math.abs(go[i]) < 1e-6) {
       if (Math.abs(lo[i]) > h[i]) return 1;
       continue;
@@ -120,6 +129,47 @@ export function halt(cons: readonly ConView[], head: Vec, goes: Vec, most: numbe
   const long = pace * most + PLAYER_RADIUS;
   const open = free(cons, head, v3(head.x + (goes.x / pace) * long, head.y, head.z + (goes.z / pace) * long));
   return open < 1 ? Math.max(0, open * long + OFF - PLAYER_RADIUS) / pace : Infinity;
+}
+
+/** A bean that goes along a wall is looked for in steps this long, m, and slips off a corner so far before the end of it, as it is round itself. */
+const STRIDE = 0.12;
+const SLIPS = 0.2;
+/** How far a bean has come after each of these times, s, going that way, m/s: along the walls of the town and round their corners, but no further than blocks let it. */
+export function slides(cons: readonly ConView[], head: Vec, goes: Vec, times: readonly number[]): Vec[] {
+  const pace = Math.hypot(goes.x, goes.z);
+  const last = times[times.length - 1];
+  const reach = pace * last + PLAYER_RADIUS;
+  const near = WALLS.filter((b) => Math.hypot(b.x - head.x, b.z - head.z) < reach + Math.hypot(b.half![0], b.half![2]) && Math.abs(local(b, head)[1]) < b.half![1]);
+  const stops = cons.length && pace > 0.35 ? Math.max(0, (blocks(cons, head, v3((goes.x / pace) * reach, 0, (goes.z / pace) * reach), reach) * reach + OFF - PLAYER_RADIUS) / pace) : last;
+  const p = { ...head };
+  let was = 0;
+  return times.map((time) => {
+    const t = Math.min(time, stops) - was;
+    const n = Math.ceil((t * pace) / STRIDE);
+    for (let i = 0; i < n; i++) {
+      p.x += (goes.x * t) / n;
+      p.z += (goes.z * t) / n;
+      for (const b of near) beyond(b, p);
+    }
+    was += t;
+    return v3(p.x - head.x, 0, p.z - head.z);
+  });
+}
+/** Moves a bean out of a wall, to the nearest place where it has room. */
+function beyond(b: Building, p: Vec): void {
+  const [w, , d] = b.half!;
+  const [x, z] = [p.x - b.x, p.z - b.z];
+  const [cs, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+  const [u, v] = [x * cs - z * sn, x * sn + z * cs];
+  // What is left of it without its rounded corners: of a round one the middle.
+  const slips = b.round ? w : Math.min(SLIPS, w, d);
+  const [a, c] = [clamp(u, slips - w, w - slips), b.round ? 0 : clamp(v, slips - d, d - slips)];
+  const gap = Math.hypot(u - a, v - c);
+  const room = PLAYER_RADIUS + slips;
+  if (gap >= room || gap < 1e-6) return;
+  const [nu, nv] = [a + ((u - a) / gap) * room, c + ((v - c) / gap) * room];
+  p.x = b.x + nu * cs + nv * sn;
+  p.z = b.z - nu * sn + nv * cs;
 }
 
 /**

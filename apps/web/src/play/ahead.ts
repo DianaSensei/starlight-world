@@ -19,8 +19,6 @@ const GOES = 1.2;
 const RESTS = 0.5;
 /** That takes its time, for the bean falls back to where the news has it, 1/s. */
 const YIELDS = 2.5;
-/** Feet higher above a wheel than this are not on it, m: that of a cart that drives by below turns without the bean. */
-const OFF = 0.5;
 /** The spring in the legs brings the body up to a new height at this rate, 1/s. */
 const RISES = 14;
 /** Going down no floor is faster than that, m/s. */
@@ -199,7 +197,7 @@ export class Ahead {
   /** Whoever leaves a cart at full speed does so in the picture at another place than in the news, and both would have to meet again: there the picture stays with the news. */
   private ride(m: Mirror, at: Vec, under: Floor | null, dt: number): void {
     const { bed } = this;
-    const on = this.treads(at, under);
+    const on = this.treads(under);
     const b = on?.con.bodies.get(on.part.g);
     const was = bed && m.cons.get(bed.con)?.bodies.get(bed.g);
     if (bed && was) {
@@ -212,16 +210,16 @@ export class Ahead {
     if (!b && under && this.stood) this.aboard = false;
     this.bed = on && b ? { con: on.con.id, g: on.part.g, at: rotate(qConj(b.q), sub(at, b.p)), p: at } : null;
   }
-  /** The part of a machine that the feet are on. */
-  private treads(at: Vec, under: Floor | null): Floor['on'] {
-    return under?.on?.con.live && (!isWheel(under.on.part.kind) || at.y - under.y < PLAYER_STAND + OFF) ? under.on : undefined;
+  /** The part of a machine that takes along who is on it. A wheel turns away below the feet: how it throws them off is learned from the news. */
+  private treads(under: Floor | null): Floor['on'] {
+    return under?.on?.con.live && !isWheel(under.on.part.kind) ? under.on : undefined;
   }
   /** How far the bean in the news has come since the last picture on the floor it stands on, and how far that has carried it. */
   private since(m: Mirror, at: Vec, under: Floor | null): { moved: Vec; carried: Vec } {
     const { deck, last } = this;
     const body = deck && m.cons.get(deck.con)?.bodies.get(deck.g);
     const from = deck && body ? add(body.p, rotate(body.q, deck.at)) : last ?? at;
-    const on = this.treads(at, under);
+    const on = this.treads(under);
     const b = on?.con.bodies.get(on.part.g);
     this.deck = on && b ? { con: on.con.id, g: on.part.g, at: rotate(qConj(b.q), sub(at, b.p)) } : null;
     return { moved: sub(at, from), carried: last ? sub(from, last) : v3() };
