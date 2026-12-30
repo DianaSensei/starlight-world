@@ -8,7 +8,8 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Air, LampSpot } from './air';
 import { TOPS } from './tops';
 
-const MOST = 256;
+/** So many in front of the camera at once: the whole archipelago has more lanterns than that at night. */
+const MOST = 320;
 Effect.ShadersStore.pdHaloVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;uniform mat4 viewProjection;uniform vec3 right;uniform vec3 up;varying vec2 q;varying vec3 k;varying vec4 w;void main(){q=uv;k=color.rgb;w=vec4(position+(right*uv.x+up*uv.y)*color.a,color.a);gl_Position=viewProjection*vec4(w.xyz,1.);}';
 Effect.ShadersStore.pdHaloFragmentShader = `precision highp float;varying vec2 q;varying vec3 k;varying vec4 w;${TOPS}
 void main(){float d=length(q);if(d>=1.)discard;float e=1.-d;float f=e*e*(.16+.84*exp(-d*7.));if(w.w>2.5)f*=airSoft(w.xyz,w.w*.3);vec3 c=k*f;float h=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c,h/(h+.2));}`;
@@ -19,7 +20,8 @@ export class Halos {
   private readonly mat: ShaderMaterial;
   private readonly pos = new Float32Array(MOST * 12);
   private readonly col = new Float32Array(MOST * 16);
-  private used = 0;
+  /** How many are drawn. */
+  used = 0;
 
   constructor(scene: Scene, private readonly air: Air) {
     const m = (this.mesh = new Mesh('halos', scene));
@@ -51,6 +53,8 @@ export class Halos {
   update(spots: readonly LampSpot[], eye: Vector3, right: Vector3, up: Vector3, k: number): void {
     const { pos, col } = this;
     let n = 0;
+    // Where the camera looks, in a right-handed scene. What hangs behind it takes no place from what can be seen.
+    const [fx, fy, fz] = [up.y * right.z - up.z * right.y, up.z * right.x - up.x * right.z, up.x * right.y - up.y * right.x];
     if (k > 0.02)
       for (const s of spots) {
         if (!s.halo || n >= MOST) continue;
@@ -62,6 +66,7 @@ export class Halos {
         // In front of the paper, not cut in half by it; far ones keep a size that can be seen.
         const pull = Math.min(0.42 * s.halo, d * 0.3) / Math.max(d, 0.01);
         const size = s.halo * (1.5 + d * 0.012);
+        if (x * fx + y * fy + z * fz < -size) continue;
         const c = s.c ?? [1, 0.55, 0.22];
         const f = k * Math.min(1.6, 0.35 + s.k * 0.5) * Math.min(1, Math.max(0, d - 0.8) / Math.max(3, size * 0.9)) * Math.min(1, (210 - d) / 60);
         for (let i = 0; i < 4; i++) {

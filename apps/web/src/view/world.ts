@@ -29,6 +29,7 @@ import { fittings, SHELL } from './pieces';
 import { RopeView } from './ropes';
 import { Springs } from '../gfx/springs';
 import { FairView } from './fair';
+import { BuoyView } from './buoys';
 import { MarchView } from './march';
 import { holds, TugView } from './tug';
 import { PotsView } from './pots';
@@ -146,6 +147,7 @@ export class WorldView {
   readonly seasons: Seasons;
   private readonly springs: Springs;
   private readonly fair = new FairView();
+  private readonly buoys = new BuoyView();
   private readonly march: MarchView;
   private readonly tug = new TugView();
   readonly pots = new PotsView();
@@ -277,6 +279,7 @@ export class WorldView {
     this.dragon.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.wreck.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, seasons.weather.rain < 0.3 && seasons.weather.gale < 0.6, spots, this.wake);
     this.wall.draw(dyn, fx, m.town ?? undefined, eye, dt, time, stage.sky.state.night, spots);
+    this.buoys.draw(dyn, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     drawColumn(dyn, eye, time);
     drawRaces(dyn, m.run, eye, time, stage.sky.state.night, spots);
     this.drawNodes(m, dt, time);
