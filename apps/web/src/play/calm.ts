@@ -27,6 +27,42 @@ export class Spring {
   }
 }
 
+/** A bean that gets so much faster or slower from one picture to the next, m/s, has not walked: it has taken a seat, or something has flung it. The lens comes after it in about this time, s, and learns such a speed in that. */
+const LEAPS = 8;
+const AFTER = 0.25;
+const LEARNS = 0.3;
+/** Sideways the lens goes with the bean at once, for steering would feel late otherwise; but what takes the bean from one place to another in no time does not take the lens along. */
+export class Follow {
+  private readonly x = new Spring(0);
+  private readonly z = new Spring(0);
+  private was: Vec | null = null;
+  private v = { x: 0, z: 0 };
+  /** Where the lens looks, seen from the bean. */
+  step(at: Vec, dt: number): { x: number; z: number } {
+    const { was, v, x, z } = this;
+    this.was = { ...at };
+    if (!was) return { x: 0, z: 0 };
+    const [dx, dz] = [at.x - was.x, at.z - was.z];
+    // So far away the view is another one anyway.
+    if (Math.hypot(dx, dz) > LOST) {
+      this.v = { x: 0, z: 0 };
+      x.put(0);
+      z.put(0);
+      return { x: 0, z: 0 };
+    }
+    const t = Math.max(dt, 0.004);
+    const leaps = Math.hypot(dx / t - v.x, dz / t - v.z) > LEAPS;
+    if (leaps) {
+      x.at -= dx - v.x * t;
+      z.at -= dz - v.z * t;
+    }
+    const k = leaps ? 1 - Math.exp(-dt / LEARNS) : 1;
+    v.x += (dx / t - v.x) * k;
+    v.z += (dz / t - v.z) * k;
+    return { x: x.to(0, AFTER, dt), z: z.to(0, AFTER, dt) };
+  }
+}
+
 /** How quickly a turn gathers speed and loses it again, rad/s². */
 const GATHERS = 4;
 /** Turns the view where something else wants it. */

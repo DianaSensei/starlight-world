@@ -85,6 +85,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 13 | Sửa lỗi | Điện thoại nhỏ: thẻ tên món khuất sau nút vàng, nhãn dẫn đè nhãn khác, thông báo đè thẻ đơn | Chơi bốn đơn cấp 2 bằng ngón tay ở bề ngang 568, 667 và 844: không chữ nào bị chữ hay nút khác che quá 3 giây | Chưa làm |
 | 14 | Điều chỉnh | Góp ý khi chơi: thêm chi tiết nhìn gần, ở đúng những chỗ của bốn đơn: nồi phở, chuông trên chòi gác, cột đèn chợ, bến Làng Chài | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; nồi phở nóng nhìn khác nồi nguội; chợ tốn thêm không quá 0,3 ms | Chưa làm |
 | 15 | Điều chỉnh | Góp ý khi chơi: mở lại trang thì hình không vấp vì thử lại cỡ hình quá nặng | Mở trang lần hai rồi chơi 5 phút: dưới 0,3 % hình trễ | Xong (#543); lượt chơi đủ 5 phút đo lúc cắt bản |
+| 16 | Điều chỉnh | Góp ý khi chơi: ống kính không nhảy khi đậu rơi xuống sau tường, nhảy từ bờ kênh xuống nước, ngồi vào ghế | Tốc độ ống kính giữa hai hình liền nhau không đổi quá 16 m/s trong cả ba cảnh (trước đó 154, 47 và 105) | Xong (#549) |
 
 **Tiêu chí đạt**
 
