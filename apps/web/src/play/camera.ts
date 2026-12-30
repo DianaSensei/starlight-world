@@ -2,7 +2,7 @@ import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { add, addScaled, BUILDINGS, clamp, dist, dot, isMachine, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
-import { Feet, Follow, Hang, Height, Spring } from './calm';
+import { Feet, Follow, Hang, Height, Sink, Spring } from './calm';
 import { along, around, beside, floorUnder, free, groundOf, halt, indoors, lane, SOONEST, type Drop } from './lane';
 import { pick } from './pick';
 
@@ -70,6 +70,11 @@ const SHIFTS = 0.2;
 const BUMPS = 0.16;
 /** The lens stays so high above the water, m. */
 const AFLOAT = 0.32;
+/** With a bean that is so far down, m, the lens goes under water, to there at least, m, in about this time, s. So close to the surface, m, it would show both sides of it. */
+const DIVES = -0.7;
+const UNDER = -0.25;
+const PLUNGES = 0.2;
+const SURFACE = 0.07;
 /** Whoever jumps in from high up goes down so far, m, or for a moment farther. The lens goes after it once it has stayed there so long, s. */
 const SUNK = -2.6;
 const STAYS = 0.6;
@@ -153,6 +158,9 @@ export class Eye {
   private readonly side = new Spring(0);
   /** How far the ground lifts the lens off its line. */
   private readonly raise = new Spring(0);
+  private readonly plunge = new Spring(0);
+  private readonly sinks = new Sink();
+  private under = false;
   /** How much of its way leaves take from the lens, m. */
   private readonly shade = new Spring(0);
   /** How much of the shoulder walls leave room for, 0..1. */
@@ -345,11 +353,19 @@ export class Eye {
     this.mid = lerpV(focus, pivot(this.dist), 0.5);
     const need = floor(p) - p.y;
     // A bank or a rock under the lens is a slope for it, not a kerb.
+    // Out of a dive it comes up through the water by and by.
+    this.under = this.pos.y < 0 && (this.under || this.diving);
+    const must = this.under ? ground(p) - p.y : need;
     if (this.dist < 0.3) this.raise.put(Math.max(0, need));
-    else if (this.raise.to(Math.max(0, need), BUMPS, dt) < need - BRUSHES) this.raise.at = need - BRUSHES;
-    p.y += this.raise.at;
-    if (this.diving) p.y = Math.min(p.y, at.y < -0.7 ? -0.25 : p.y);
-    else if (!swims && Math.abs(p.y) < 0.2) p.y = p.y > 0 ? 0.2 : -0.2;
+    else if (this.raise.to(Math.max(0, need), BUMPS, dt) < must - BRUSHES) this.raise.at = must - BRUSHES;
+    // What the hand does with the view is not softened, only how the lens goes down with the bean.
+    const own = p.y - focus.y;
+    const high = focus.y + this.raise.at;
+    p.y = own + (this.dist < 0.3 ? this.sinks.put(high) : this.sinks.step(high, p.y + must - own - BRUSHES, dt));
+    // Behind a bean that dives the lens goes under as well, and comes up with it.
+    p.y += this.plunge.to(this.diving && at.y < DIVES ? Math.min(0, UNDER - p.y) : 0, PLUNGES, dt);
+    // The surface itself is passed in one picture.
+    if (Math.abs(p.y) < SURFACE) p.y = p.y > 0 ? SURFACE : -SURFACE;
     this.shake = Math.max(0, this.shake - dt * 1.6);
     const k = this.shake * this.shake * 0.35 * this.stir;
     this.pos.x = p.x + (Math.random() - 0.5) * k;
