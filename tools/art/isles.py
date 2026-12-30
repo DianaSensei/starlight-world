@@ -671,8 +671,33 @@ def t_dango(s):
 
 @model
 def t_post(s):
-    s.lathe((0, 0, 0), [(.29, 0), (.29, .06), (.25, .09), (.25, .12), (.19, .17), (.185, .25), (.13, .31), (0, .31)], 'stone', 16)
+    """A post for a lantern that is let down on a rope to be lit: a foot of stone with lotus petals, and a couplet on red paper."""
+    s.lathe((0, 0, 0), [(.3, 0), (.3, .06), (.27, .085), (.255, .09), (.25, .13), (.2, .15), (.178, .18), (.172, .25), (.13, .29), (.12, .31), (0, .31)], 'stone', 16)
+    for i in range(12):
+        a = i / 12 * TAU
+        s.ball((math.cos(a) * .214, .15, math.sin(a) * .214), .052, 'stone' if i % 2 else 'stone2', (.42, 1, .8), 8, (0, -a, .5))
+    s.ball((-.2, .02, .24), .06, 'moss', (1.4, .4, 1), 8)
+    s.ball((.26, .015, .17), .045, 'moss', (1, .45, 1.4), 8)
     s.cyl((0, 1.8, 0), .075, 3.3, 'wood2', 'y', 14, .015, .06)
+    # Four words of a couplet on each side, one below the other.
+    for z, words in ((1, ('ĐÈN', 'SÁNG', 'PHỐ', 'VUI')), (-1, ('BIỂN', 'LẶNG', 'TÀU', 'VỀ'))):
+        with s.place((0, 1.72, 0), (0, 0 if z > 0 else PI, 0)):
+            s.box((0, 0, .0745), (.14, .72, .005), 'silkred', 0)
+            for y in (-.366, .366):
+                s.rod((-.08, y, .0755), (.08, y, .0755), .0085, 'wood', 7)
+            for x in (-.062, .062):
+                s.box((x, 0, .0775), (.004, .69, .001), 'silkgold', 0)
+            for i, w in enumerate(words):
+                s.text((0, .255 - i * .17, .0785), w, .07, 'letters', wide=.108)
+            s.lathe((0, -.45, .0755), [(.004, -.045), (.012, -.04), (.009, .045), (.004, .055)], 'silkgold', 8)
+    # The rope of the lantern runs over the arm and is made fast on a cleat, so that it can be let down.
+    s.rod((.66, 3.42, .012), (.1, 3.42, .012), .0085, 'rope', 6)
+    s.limb([(.1, 3.42, .012), (.085, 3.3, .03), (.082, 2.6, .03), (.085, 1.32, .02)], .0085, .0085, 'rope', 6, 3, 0)
+    s.box((.083, 1.24, 0), (.03, .05, .03), 'iron2', .004)
+    s.limb([(.1, 1.33, 0), (.112, 1.27, 0), (.112, 1.21, 0), (.1, 1.15, 0)], .008, .008, 'iron2', 6, 3, 0)
+    for i in range(4):
+        s.torus((.108, 1.24, 0), .036 + i * .0035, .008, 'rope', 'x', 12, 5, 1, (.25 * (i % 2 * 2 - 1), 0, 0))
+    s.limb([(.112, 1.2, .02), (.12, 1.06, .03), (.112, .93, .018)], .008, .007, 'rope', 6, 3, 0)
     for y, r in ((.42, .077), (.5, .077), (2.86, .066)):
         s.torus((0, y, 0), r, .013, 'brass', 'y', 16, 5)
     # Rope wound round it where the brace is let in.

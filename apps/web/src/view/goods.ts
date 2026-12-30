@@ -1,4 +1,4 @@
-import type { MatId } from '@starlight/sim';
+import { cargoDef, type MatId } from '@starlight/sim';
 
 /** How each thing for sale looks on a counter: a small model and its colour. */
 export const GOODS: Partial<Record<MatId, [model: string, paint: number]>> = {
@@ -9,3 +9,8 @@ export const GOODS: Partial<Record<MatId, [model: string, paint: number]>> = {
   salt: ['g_sack', 9], spark: ['g_sack', 5], charcoal: ['g_sack', 10],
 };
 export const lookOf = (m: MatId): [model: string, paint: number] => GOODS[m] ?? ['g_sack', 0];
+/** Colour of the band round a pot of phở, which shows from afar how hot it still is: red, orange close to where people send it back, blue below that. */
+export function heatOf(temp: number): number {
+  const { min = 0 } = cargoDef('pho');
+  return temp < min ? 2 : temp < min + 8 ? 6 : 0;
+}

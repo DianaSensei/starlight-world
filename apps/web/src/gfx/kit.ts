@@ -35,7 +35,7 @@ export const lightFrom = (m: Model): number => Math.min(44, Math.max(17, (m.reac
 export const hex = (h: string): [number, number, number] => [0, 2, 4].map((i) => Math.pow(parseInt(h.slice(1 + i, 3 + i), 16) / 255, 2.2)) as [number, number, number];
 export const PAINT_RGB = PAINTS.map(hex);
 /** Bare timber, iron, cane and brick. */
-export const BARE: Readonly<Record<string, readonly [number, number, number]>> = { wood: hex('#b9814f'), wedge: hex('#b9814f'), iron: hex('#9aa5b4'), bamboo: hex('#d9bd62'), brick: hex('#c9654b'), foundation: [1, 1, 1], glass: [1, 1, 1] };
+export const BARE: Readonly<Record<string, readonly [number, number, number]>> = { wood: hex('#b9814f'), wedge: hex('#b9814f'), iron: hex('#9aa5b4'), bamboo: hex('#d9bd62'), brick: hex('#c9654b'), foundation: [1, 1, 1], glass: [1, 1, 1], c_pho: hex('#c8322c') };
 
 /** What weather does to a model: 0 snow settles on it, 1 it moves and shakes snow off, 2 it loses its leaves in autumn, 3 nothing, 4 it withers like grass, 5 it keeps its leaves all year and only turns gold in places, 6 a pine that is always under snow. */
 export type Bare = 0 | 1 | 2 | 3 | 4 | 5 | 6;
