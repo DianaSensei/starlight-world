@@ -116,8 +116,11 @@ export class NetLink implements Link {
   get lag(): number {
     return LAG - Math.min(STALE, (performance.now() - this.came) / 1000);
   }
+  get holds(): boolean {
+    return !!this.take && this.ws.readyState === WebSocket.OPEN;
+  }
   send(m: ClientMsg): void {
-    if (this.take && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+    if (this.holds) this.ws.send(JSON.stringify(m));
   }
   /** Once a picture: a line may die without a word. */
   advance(): void {

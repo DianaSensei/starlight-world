@@ -550,6 +550,22 @@ Luật nằm ở `packages/sim/src/residents.ts`, `ways.ts` và `bonds.ts`; lờ
 
 Luật nằm ở `packages/sim/src/friends.ts`, `haul.ts` và `mates.ts`.
 
+### Trò chuyện
+
+Bấm Enter (điện thoại: nút bong bóng, có chấm hồng khi có tin mới) là mở khung ở góc trái: các dòng cũ, tám câu nói sẵn, ô để gõ. Game không dừng, chuột được thả ra; Enter là gửi rồi chơi tiếp, Esc là về phố mà chữ đang gõ dở vẫn còn, mũi tên lên gọi lại câu vừa rồi.
+
+- **Bong bóng trên đầu**: đậu nói từng chữ, miệng mấp máy, giọng lí nhí cao thấp theo màu của mình. Bong bóng ở lại vừa đủ để đọc (2,6 giây cộng 0,06 giây mỗi chữ, nhiều nhất 9 giây), ai đứng gần thì được đặt trước, người sau xếp lên trên. Xa quá 45 m thì chỉ còn dòng chữ ở góc. Bong bóng của chính mình dạt sang bên, không che chỗ đang ngắm. Đang gõ thì trên đầu có ba chấm.
+- **Câu nói sẵn** đi kèm biểu cảm: "Qua đây nè!" thì vẫy tay, "Đi thôi!" thì nhảy, "Ha ha ha" thì múa.
+- **Chỉ chỗ mình** gửi nơi đang đứng, người nhận bấm một cái là có cờ dẫn tới đó.
+- **Bấm vào tên** trong khung: tới ngay cạnh người ấy, hoặc ẩn tin của họ (chỉ ở máy mình, bấm lại là hiện).
+- **Gõ tiếng Việt**: chữ đang ghép dở (Telex, VNI) được ghép xong rồi mới gửi, bấm Enter một lần là đủ.
+- **Người vào sau** thấy 30 dòng cuối trong vòng 30 phút. Máy chủ chỉ giữ trong bộ nhớ, không ghi vào phố và không ghi ra tệp nào; tắt máy chủ là hết.
+- **Không ngập tin**: nói liền được năm câu, sau đó 2,5 giây một câu. Mỗi câu nhiều nhất 120 chữ; ký tự vô hình, ký tự đảo chiều chữ và chồng dấu bị bỏ.
+
+Chưa làm, và phải có trước khi mở ra internet: lọc từ xấu, báo cáo người chơi, tắt trò chuyện cho trẻ em.
+
+Luật nằm ở `packages/net/src/gossip.ts`, màn hình ở `apps/web/src/ui/chatter.ts`.
+
 ### Phố của ai
 
 - Đậu đầu tiên vào một mã phố là **chủ phố**. Trình duyệt giữ một khoá bí mật nên lần sau vào lại vẫn đúng là mình; tệp lưu của phòng chỉ giữ dấu băm của khoá, và không bao giờ gửi cho người khác.
@@ -591,7 +607,7 @@ Cảm giác tay mỗi người một khác, nên trang "Chuột, camera, zoom" t
 
 Phần này nằm ở `play/calm.ts`, `play/hand.ts` và `packages/net/src/mirror.ts`.
 
-Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm, nhắn tin và trợ giúp nằm trong nút Dừng. Màn hình thấp (dưới 380 điểm) thì bảng Linh kiện xếp màu sơn thành một hàng vuốt ngang để thấy đủ hai hàng linh kiện, nút "Cầm lên" luôn nằm trong tầm mắt; thẻ khám máy đứng chung cột với đơn đang làm, và nhãn vàng không chui xuống dưới hàng nút trên cùng.
+Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm và trợ giúp nằm trong nút Dừng, trò chuyện có nút bong bóng riêng ở hàng trên khi trong phố có bạn. Màn hình thấp (dưới 380 điểm) thì bảng Linh kiện xếp màu sơn thành một hàng vuốt ngang để thấy đủ hai hàng linh kiện, nút "Cầm lên" luôn nằm trong tầm mắt; thẻ khám máy đứng chung cột với đơn đang làm, và nhãn vàng không chui xuống dưới hàng nút trên cùng.
 
 ## Số thật đang dùng
 
