@@ -1,5 +1,5 @@
-import type { ItemView, Mirror } from '@starlight/net';
-import { bedCells, bedRoom, bedSlot, LOB, LOB_FRIEND, norm, PLAYER_RADIUS, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Quat, type ResourceNode, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import type { ConView, ItemView, Mirror } from '@starlight/net';
+import { bedCells, bedRoom, bedSlot, LOB, LOB_FRIEND, norm, PLAYER_RADIUS, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Part, type Quat, type ResourceNode, type Spot, type Terrain, type Vec } from '@starlight/sim';
 import { pick, type Hit } from './pick';
 
 /** Where goods in hand come to rest when set down now. */
@@ -25,12 +25,21 @@ export function ringOf(m: Mirror, item: number): Spot | undefined {
   return o && ZONES[o.to];
 }
 
+/** The posts of its propellers: one look for a place asks many times, so they are looked up once for each change of the machine. */
+const POSTS = new WeakMap<ConView, { rev: number; posts: ReadonlySet<Part> }>();
+function postsOf(c: ConView): ReadonlySet<Part> {
+  const known = POSTS.get(c);
+  if (known?.rev === c.rev) return known.posts;
+  const posts = new Set([...new Set(c.parts.map((p) => p.g))].flatMap((g) => bedCells(c.parts, g).filter((f) => f.post).map((f) => f.p)));
+  POSTS.set(c, { rev: c.rev, posts });
+  return posts;
+}
 /** Height of whatever lies under a point, and the goods it belongs to. `post`: that of a propeller, no place for goods, which would stay behind when the boat sails. Whoever means it points right at it. */
 function under(m: Mirror, terrain: Terrain, x: number, z: number, top: number, skip: number): { y: number; on?: ItemView; post?: boolean } | null {
   const h = pick(m, terrain, [], v3(x, top, z), DOWN, { max: 3.8, items: true, things: true, water: true, skipItem: skip });
   if (!h) return null;
   const on = h.t === 'item' ? m.items.get(h.id) : undefined;
-  return on ? { y: on.track.p.y + sizeOf(on), on } : { y: h.at.y, post: h.t === 'part' && !h.con.anchored && bedCells(h.con.parts, h.part.g).some((c) => c.post && c.p === h.part) };
+  return on ? { y: on.track.p.y + sizeOf(on), on } : { y: h.at.y, post: h.t === 'part' && !h.con.anchored && postsOf(h.con).has(h.part) };
 }
 
 /** Room on the bed of the vehicle somebody points at, or at whose load they point. */

@@ -64,6 +64,51 @@ test('one bean cannot lift seventy kilos, three can, and they carry it where the
   expect(height(g, iron.id)).toBeLessThan(0.3);
 });
 
+test('two who take hold at the same end do not crowd there: on the way one goes in front and one behind', () => {
+  for (const [a, b] of [[45, 90], [45, 135], [90, 180], [0, 90], [225, 270]]) {
+    const { g, ps } = team(2);
+    const iron = g.world.spawnItem('heavy', v3(-58, 3.3, 48));
+    [a, b].forEach((deg, i) => {
+      const [x, z] = [-58 + Math.sin((deg * Math.PI) / 180) * 0.95, 48 + Math.cos((deg * Math.PI) / 180) * 0.95];
+      ps[i].body.setTranslation(v3(x, g.world.terrain.at(x, z) + 0.7, z), true);
+    });
+    for (let i = 0; i < 24; i++) g.tick();
+    for (const p of ps) g.command(p.id, { c: 'haul', item: iron.id });
+    for (let i = 0; i < 40 + 60 * 5; i++) {
+      // Both make for the same place.
+      if (i > 40) for (const p of ps) {
+        const at = p.body.translation();
+        const l = Math.hypot(-40 - at.x, 48 - at.z);
+        Object.assign(p.input, { mx: (-40 - at.x) / l, mz: (48 - at.z) / l });
+      }
+      g.tick();
+    }
+    const { x } = g.world.itemPos(iron.id);
+    const [p, q] = ps.map((r) => r.body.translation().x - x);
+    expect(ps.every((r) => r.haul), `from ${a} and ${b}`).toBe(true);
+    expect(p * q, `from ${a} and ${b}`).toBeLessThan(0);
+    expect(Math.abs(p - q), `from ${a} and ${b}`).toBeGreaterThan(0.8);
+  }
+});
+
+test('whoever falls behind for a moment still holds on, but not whoever stays behind', () => {
+  for (const back of [true, false]) {
+    const { g, ps, run } = team(2, -66, 40, 0.95);
+    const iron = g.world.spawnItem('heavy', v3(-66, 3.3, 40));
+    run(0.4);
+    for (const p of ps) g.command(p.id, { c: 'haul', item: iron.id });
+    run(1.2);
+    // Two steps too far away, as after a corner that the friend took first.
+    const at = g.world.itemPos(iron.id);
+    ps[0].body.setTranslation(v3(at.x - 1.9, ps[0].body.translation().y, at.z), true);
+    run(0.2, () => ps[0].body.setTranslation(v3(at.x - 1.9, ps[0].body.translation().y, at.z), true));
+    expect(ps[0].haul).toBeTruthy();
+    if (back) Object.assign(ps[0].input, { mx: 1, mz: 0 });
+    run(1, () => !back && ps[0].body.setTranslation(v3(at.x - 1.9, ps[0].body.translation().y, at.z), true));
+    expect(!!ps[0].haul, back ? 'came back' : 'stayed').toBe(back);
+  }
+});
+
 test('as many beans as the label says get it off the ground, one less does not', () => {
   for (const n of [1, 2]) {
     const { g, run } = team(n);

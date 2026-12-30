@@ -1,5 +1,5 @@
 import type { ConView } from '@starlight/net';
-import { add, bridgeDeck, cartOver, CELL, cellKey, clamp, DIRS, frameOf, isJoint, isPlank, isWheel, lying, PROP, qConj, rotate, ROW_MAX, ROW_SPAN, seekSpot, some, spare, sub, v3, WALKER, type Cell, type Command, type Frame, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, bridgeDeck, cartOver, CELL, cellKey, clamp, DIRS, frameOf, isJoint, isPlank, isWheel, lying, PROP, qConj, rotate, ROW_MAX, ROW_SPAN, seekSpot, some, spare, sub, v3, WALKER, type Cell, type Command, type Frame, type Over, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
 
 export type PlaceCmd = Extract<Command, { c: 'place' }>;
 /** The button went down on one cell; until it is let go, the reticle spans a row, a floor or a wall from there. */
@@ -140,12 +140,12 @@ export function belly(terrain: Terrain, c: ConView, on: Part): { part: Part; air
   return air > 0.1 ? { part, air } : null;
 }
 
-/** Where the bridge that `on` belongs to needs its next pier, in the cells of `c`. `cart`: it is meant for one, too. `fits`: whether a pier can stand under a part. */
-export function* pierSpot(terrain: Terrain, c: ConView, others: Iterable<ConView>, on: Part, cart: boolean, fits: (p: Part) => boolean): Generator<void, Cell | null> {
+/** Where the bridge that `on` belongs to needs its next pier, in the cells of `c`. `over`: whom it is meant for. `fits`: whether a pier can stand under a part. */
+export function* pierSpot(terrain: Terrain, c: ConView, others: Iterable<ConView>, on: Part, over: Over, fits: (p: Part) => boolean): Generator<void, Cell | null> {
   if (!c.anchored || c.parts.find((p) => p.kind === 'foundation')?.g !== on.g) return null;
   const parts = frameWith(c, others, []);
   const deck = bridgeDeck(parts, on.y);
-  return deck && (yield* seekSpot(parts, deck, { looks: looksFor(parts), cart, fits, stands: grounded(terrain, c, parts) }));
+  return deck && (yield* seekSpot(parts, deck, { looks: looksFor(parts), over, fits, stands: grounded(terrain, c, parts) }));
 }
 
 /**
@@ -157,7 +157,7 @@ export function* sagOf(terrain: Terrain, c: ConView, hangs: (p: Part) => boolean
   const level = new Map<number, number>();
   for (const p of parts) if (p.kind !== 'foundation' && hangs(p)) level.set(p.y, (level.get(p.y) ?? 0) + 1);
   const [top] = [...level].sort(([a, n], [b, k]) => k - n || b - a);
-  return top ? yield* seekSpot(parts, parts.filter((p) => p.y === top[0] && p.kind !== 'foundation'), { looks: looksFor(parts), cart: false, fits: hangs, stands: grounded(terrain, c, parts) }) : null;
+  return top ? yield* seekSpot(parts, parts.filter((p) => p.y === top[0] && p.kind !== 'foundation'), { looks: looksFor(parts), over: 'bean', fits: hangs, stands: grounded(terrain, c, parts) }) : null;
 }
 
 /** An answer that takes longer to find than one picture may: it is looked for a little at a time. */

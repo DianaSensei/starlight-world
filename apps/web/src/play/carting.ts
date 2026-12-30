@@ -1,8 +1,9 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { addScaled, blueprintCost, CANAL, cargoDef, CELL, DIRS, dist, dot, forecast, isMachine, lack, partDef, presetPlan, priceOf, qConj, rotate, sub, v3, type Bag, type CargoKind, type Forecast, type Part, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, blueprintCost, CANAL, cargoDef, CELL, DIRS, dist, dot, forecast, isMachine, lack, partDef, presetPlan, priceOf, qConj, rotate, sub, v3, type Bag, type CargoKind, type Forecast, type Over, type Part, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { crossing, dragOf, footAt, HIGH, signAt, span, take, Widening, type Aid, type Asked, type Foot, type Way } from './bridge';
 import type { Tool } from './hands';
+import { Bearing } from './bearing';
 import { friends, sitter } from './friends';
 import { belly, pierSpot, Slowly } from './pull';
 import { homeward, onward, TRIPS, type Trip } from './trips';
@@ -38,6 +39,8 @@ const BITES = 0.55;
 /** Two pieces this near to each other are driven at together, m, and one that is left behind is given up for this trip from here on. */
 const PAIR = 1.3;
 const LEFT = 8;
+/** Rows of floor for two who carry something together. */
+const TWO = 2;
 /** The cart lines up with the bridge between these places before it, m, and what it is to drive at stays so far ahead of it. */
 const RUNUP = [6.5, 0.5] as const;
 const LOOKS = 5;
@@ -60,6 +63,7 @@ interface Cart {
 export class Carting {
   private readonly wide = new Widening();
   private readonly pier = new Slowly<Vec | null>();
+  private readonly bearing = new Bearing();
   private readonly known = new WeakMap<ConView, { key: string; able: Forecast | null }>();
   private way: Way | null = null;
   private lookAt = 0;
@@ -84,10 +88,15 @@ export class Carting {
     for (const { carry } of m.players.values()) if (carry) this.held.set(carry, time);
     for (const [id, at] of this.held) if (time - at > LANDS) this.held.delete(id);
     const goods = all.filter((id) => !this.spoilt(m, id));
-    const haul = m.players.get(m.you)?.haul ?? 0;
-    if (haul && goods.includes(haul)) return { line: ['Cùng khiêng qua cầu tới vòng sáng ở Chợ Đêm, đi chậm và cùng một hướng.'] };
     if (all.length && !goods.length) return { line: [`${this.spoilt(m, all[0])}, khách không nhận. Bấm `, ['J'], ' mở sổ đơn, chọn Gọi lại hàng.'] };
     const cart = this.cart(m, goods, me);
+    // Whoever has the drawing in hand has made up their mind.
+    const two = this.trip.holds === 'clamp' && !hold.ride && hold.tool.t !== 'stamp' ? this.bearing.next(m, goods, this.trip.back!, time, me, !!cart) : null;
+    if (two) {
+      const floor = this.floor(m, null, time, asked, hold, TWO);
+      // With their hands full they are not asked to better a bridge that is there.
+      return floor && (!m.players.get(m.you)?.haul || !crossing(m).over) ? floor : two;
+    }
     const carry = m.players.get(m.you)?.carry ?? 0;
     const late = cart?.load.size ? this.late(m, cart, goods, time) : null;
     // On the way with goods nobody stops to build.
@@ -112,10 +121,10 @@ export class Carting {
     if (d.min !== undefined && it.temp < d.min) return `${d.name} nguội rồi`;
     return d.max !== undefined && d.fragile === undefined && it.temp > d.max ? `${d.name} chảy rồi` : null;
   }
-  private floor(m: Mirror, cart: Cart | null, time: number, asked: Asked, hold: Hold): Aid | null {
+  private floor(m: Mirror, cart: Cart | null, time: number, asked: Asked, hold: Hold, feet = 0): Aid | null {
     const canal = crossing(m);
     if (!canal.over) return span(canal, asked);
-    const rows = Math.min(12, Math.max(4, cart ? Math.ceil((cart.wide + SPARE) / CELL) : this.trip.rows));
+    const rows = feet || Math.min(12, Math.max(4, cart ? Math.ceil((cart.wide + SPARE) / CELL) : this.trip.rows));
     if (!this.way || time > this.lookAt) {
       this.lookAt = time + 0.25;
       this.way = this.wide.find(m, rows, asked.me!);
@@ -125,19 +134,19 @@ export class Carting {
     if (way.missing) {
       const wood = m.town?.bag.wood ?? 0;
       const cut = wood < Math.min(6, way.missing) ? ' Hết gỗ thì chặt cây, hoặc cầm khối gỗ rồi mua thêm.' : '';
-      if (!lead) return { sign: signAt('Đặt móng ở đây', CANAL.x0 - 0.3, 3.5, way.z), foot: footAt(CANAL.x0 - 0.3, way.z), line: ['Xe không leo được bậc. Đặt móng ở mép kênh cho ngang mặt bờ, rồi kéo sàn từ móng ra.'] };
+      if (!lead) return { sign: signAt('Đặt móng ở đây', CANAL.x0 - 0.3, 3.5, way.z), foot: footAt(CANAL.x0 - 0.3, way.z), line: [`${feet ? 'Khiêng nặng thì mặt cầu phải ngang bờ' : 'Xe không leo được bậc'}. Đặt móng ở mép kênh cho ngang mặt bờ, rồi kéo sàn từ móng ra.`] };
       if (hold.pulls) return { lead, sign: signAt('Kéo tới đây', lead.to.x, lead.to.y + HIGH, lead.to.z), line: [`Kéo chéo tới nhãn vàng ở góc bên kia rồi thả.${cut}`] };
-      return { lead, sign: signAt('Nới cầu từ đây', lead.from.x, lead.from.y + HIGH, lead.from.z), line: [`Xe cần cầu rộng ${metres(rows)}, cầu mới rộng ${metres(way.rows)}. `, ...take(asked, 'wood'), `Ngắm nhãn vàng, ${dragOf(asked.touch)} chéo sang góc bên kia.${cut}`] };
+      return { lead, sign: signAt('Nới cầu từ đây', lead.from.x, lead.from.y + HIGH, lead.from.z), line: [`${feet ? 'Khiêng đồ nặng' : 'Xe'} cần cầu rộng ${metres(rows)}, cầu mới rộng ${metres(way.rows)}. `, ...take(asked, 'wood'), `Ngắm nhãn vàng, ${dragOf(asked.touch)} chéo sang góc bên kia.${cut}`] };
     }
     if (on) {
-      const spot = this.pier.ask(`${on.con.id}:${on.con.rev}:${m.cons.size}`, () => this.weakest(m, on.con, on.part));
+      const spot = this.pier.ask(`${on.con.id}:${on.con.rev}:${m.cons.size}:${feet}`, () => this.weakest(m, on.con, on.part, feet ? 'crew' : 'cart'));
       if (spot !== undefined) this.weak = spot;
     }
     if (!this.weak) return null;
-    return { sign: signAt('Chống móng ở đây', this.weak.x, this.weak.y + HIGH, this.weak.z), line: ['Xe đầy hàng nặng lắm, cầu này chưa chịu nổi. ', ...take(asked, 'foundation'), 'Ngắm vào mặt sàn chỗ có nhãn vàng để chống từ dưới lên.'] };
+    return { sign: signAt('Chống móng ở đây', this.weak.x, this.weak.y + HIGH, this.weak.z), line: [`${feet ? 'Hai đậu với một thùng sắt' : 'Xe đầy hàng'} nặng lắm, cầu này chưa chịu nổi. `, ...take(asked, 'foundation'), 'Ngắm vào mặt sàn chỗ có nhãn vàng để chống từ dưới lên.'] };
   }
-  private *weakest(m: Mirror, con: ConView, on: Part): Generator<void, Vec | null> {
-    const at = yield* pierSpot(this.terrain, con, m.cons.values(), on, true, (p) => (belly(this.terrain, con, p)?.air ?? 99) < PILE);
+  private *weakest(m: Mirror, con: ConView, on: Part, over: Over): Generator<void, Vec | null> {
+    const at = yield* pierSpot(this.terrain, con, m.cons.values(), on, over, (p) => (belly(this.terrain, con, p)?.air ?? 99) < PILE);
     return at && partPose(con, { ...on, ...at }).p;
   }
 
@@ -154,8 +163,7 @@ export class Carting {
     const poor = this.poor(m);
     if (poor) return { sign, line: [`${name} còn thiếu chừng ${poor} Xu. ${or ?? ''}Tháo máy cũ là lấy lại đủ linh kiện: nhìn vào máy, bấm `, ['B'], ', chọn Của bạn, Tháo cả máy.'] };
     if (hold.tool.t === 'stamp') return { sign, foot: { ...yard, plan }, line: [`Nhìn xuống ${afloat ? 'mặt nước ' : ''}chỗ có nhãn vàng rồi `, touch ? 'chạm Dựng.' : 'bấm chuột trái.', ' Thiếu gì thì bấm ', ['M'], touch ? '.' : ' mua đủ.'] };
-    const two = this.trip.holds === 'clamp' && m.players.size > 1 ? ' Có bạn thì hai đậu khiêng từng thùng qua cầu cũng được.' : '';
-    return { sign, line: [...(beware ? [`${beware} Dựng ${short} trước đã. `] : []), 'Bấm ', ['B'], `, chọn ${name} rồi dựng ở chỗ có nhãn vàng.${two || ` Muốn tự ráp thì cần ${needs}.`}`] };
+    return { sign, line: [...(beware ? [`${beware} Dựng ${short} trước đã. `] : []), 'Bấm ', ['B'], `, chọn ${name} rồi dựng ở chỗ có nhãn vàng. Muốn tự ráp thì cần ${needs}.`] };
   }
   /** Where the drawing is to go up: the second place when something else stands in the first one. */
   private yard(m: Mirror, time: number): Foot {
