@@ -3,8 +3,9 @@ import { CANAL, cargoDef, CELL, dot, forecast, isMachine, partDef, qConj, rotate
 import { partPose } from '../view/machines';
 import { crossing, dragOf, footAt, HIGH, signAt, span, take, Widening, type Aid, type Asked, type Way } from './bridge';
 import type { Tool } from './hands';
+import { friends, sitter } from './friends';
 import { belly, pierSpot, Slowly } from './pull';
-import { onward, TRIPS, type Trip } from './trips';
+import { homeward, onward, TRIPS, type Trip } from './trips';
 
 /** What the hands are busy with, and the machine the player sits in. */
 export interface Hold {
@@ -23,6 +24,15 @@ const NEAR = 15;
 const FAR = 40;
 /** Crates and melons swim: whatever fell off the boat is fished out again. Lower than that it has sunk, m. */
 const ADRIFT = -0.6;
+/** Goods that have just left somebody's hands are still on their way in the picture, s: nobody is sent after them yet. */
+const LANDS = 0.6;
+/** For so long a driver is asked to wait for a friend who is bringing a piece, s: they may have other plans with it. */
+const PATIENCE = 20;
+/** Whoever is this near to the middle of its floor and this far above it rides along, m: not who stands beside it. */
+const ABOARD = 2.2;
+const UP = 0.5;
+/** The floor of a boat that swims lies lower than that, whatever the waves, m. */
+const DRY = 1.6;
 /** The cart lines up with the bridge between these places before it, m, and what it is to drive at stays so far ahead of it. */
 const RUNUP = [6.5, 0.5] as const;
 const LOOKS = 5;
@@ -49,6 +59,10 @@ export class Carting {
   private way: Way | null = null;
   private lookAt = 0;
   private weak: Vec | null = null;
+  /** When each piece was last in somebody's hands, s. */
+  private readonly held = new Map<number, number>();
+  /** Since when a friend has been bringing a piece to the cart, s. */
+  private since = 0;
 
   constructor(private readonly terrain: Terrain, private readonly trip: Trip = TRIPS[0]) {}
 
@@ -56,17 +70,26 @@ export class Carting {
   next(m: Mirror, all: readonly number[], time: number, asked: Asked, hold: Hold): Aid | null {
     const { me } = asked;
     if (!me) return null;
+    for (const { carry } of m.players.values()) if (carry) this.held.set(carry, time);
+    for (const [id, at] of this.held) if (time - at > LANDS) this.held.delete(id);
     const goods = all.filter((id) => !this.spoilt(m, id));
     if (all.length && !goods.length) return { line: [`${this.spoilt(m, all[0])}, khách không nhận. Bấm `, ['J'], ' mở sổ đơn, chọn Gọi lại hàng.'] };
     const cart = this.cart(m, goods, me);
     const carry = m.players.get(m.you)?.carry ?? 0;
+    const late = cart?.load.size ? this.late(m, cart, goods, time) : null;
     // On the way with goods nobody stops to build.
-    if (cart?.load.size && hold.ride === cart.con && !this.sunk(cart)) return this.drive(cart, goods);
+    if (cart?.load.size && hold.ride === cart.con && !this.lost(cart)) return late ?? this.drive(m, cart, goods);
     // First out of the water, then the bridge.
-    if (cart && hold.ride === cart.con && this.sunk(cart)) return this.build(m, cart, asked, hold);
-    return (this.trip.order === 'cart' ? this.floor(m, cart, time, asked, hold) : null) ?? this.build(m, cart, asked, hold) ?? this.stow(m, cart!, goods, carry, me, hold);
+    if (cart && hold.ride === cart.con && this.lost(cart)) return this.build(m, cart, asked, hold);
+    return (this.trip.order === 'cart' ? this.floor(m, cart, time, asked, hold) : null) ?? this.build(m, cart, asked, hold) ?? this.stow(m, cart!, goods, carry, me, hold, late);
   }
 
+  /** Nobody drives off while a friend is still on the way to the cart with a piece in their arms. */
+  private late(m: Mirror, cart: Cart, goods: readonly number[], time: number): Aid | null {
+    const who = friends(m).find((p) => goods.includes(p.carry) && Math.hypot(p.track.p.x - cart.p.x, p.track.p.z - cart.p.z) < NEAR);
+    this.since = who ? this.since || time : 0;
+    return who && time - this.since < PATIENCE ? { line: [`${who.name} đang mang ${this.trip.piece} tới. Đợi xếp lên rồi hãy chạy.`] } : null;
+  }
   /** What is wrong with a piece of the goods, if nobody would take it any more. */
   private spoilt(m: Mirror, id: number): string | null {
     const it = m.items.get(id);
@@ -106,12 +129,15 @@ export class Carting {
   }
 
   private build(m: Mirror, cart: Cart | null, { touch }: Asked, hold: Hold): Aid | null {
-    const { name, short, needs, yard, afloat } = this.trip;
-    if (cart && this.sunk(cart)) return { sign: signAt('Xe ở dưới này', cart.p.x, cart.p.y + 1.6, cart.p.z), line: ['Xe rơi xuống nước rồi. ', ...(hold.ride === cart.con ? ['Bấm ', ['E'], ' xuống xe, nhìn vào xe rồi bấm '] : ['Nhìn vào xe, bấm ']), ['B'], ', chọn Tháo cả máy để lấy lại hết linh kiện, rồi ráp lại trên bờ.'] as Aid['line'] };
+    const { plan, name, short, needs, yard, afloat } = this.trip;
+    if (cart && this.lost(cart)) {
+      const [said, there, back] = afloat ? ['Thuyền nằm trên cạn, không chạy được. ', 'Thuyền ở đây', 'dưới nước, chỗ có nhãn vàng.'] : ['Xe rơi xuống nước rồi. ', 'Xe ở dưới này', 'trên bờ.'];
+      return { sign: signAt(there, cart.p.x, cart.p.y + 1.6, cart.p.z), line: [said, ...(hold.ride === cart.con ? ['Bấm ', ['E'], ` ${afloat ? 'rời thuyền' : 'xuống xe'}, nhìn vào ${short} rồi bấm `] : [`Nhìn vào ${short}, bấm `]), ['B'], `, chọn Tháo cả máy để lấy lại hết linh kiện, rồi ráp lại ${back}`] as Aid['line'] };
+    }
     if (cart?.seat && this.goes(cart.able)) return null;
     if (cart) return { line: [`Thẻ Khám máy cho biết ${short} còn thiếu gì. Thiếu linh kiện thì bấm `, ['M'], touch ? '.' : ' mua.'] };
     const sign = signAt(`Ráp ${short} ở đây`, yard.x, yard.y + HIGH, yard.z);
-    if (hold.tool.t === 'stamp') return { sign, foot: yard, line: [`Nhìn xuống ${afloat ? 'mặt nước ' : ''}chỗ có nhãn vàng rồi `, touch ? 'chạm Dựng.' : 'bấm chuột trái.', ' Thiếu gì thì bấm ', ['M'], touch ? '.' : ' mua đủ.'] };
+    if (hold.tool.t === 'stamp') return { sign, foot: { ...yard, plan }, line: [`Nhìn xuống ${afloat ? 'mặt nước ' : ''}chỗ có nhãn vàng rồi `, touch ? 'chạm Dựng.' : 'bấm chuột trái.', ' Thiếu gì thì bấm ', ['M'], touch ? '.' : ' mua đủ.'] };
     return { sign, line: ['Bấm ', ['B'], `, chọn ${name} rồi dựng ở chỗ có nhãn vàng. Muốn tự ráp thì cần ${needs}.`] };
   }
   /** Whether a machine gets anywhere as it is. */
@@ -119,13 +145,14 @@ export class Carting {
     return this.trip.afloat ? able.driver && (able.floats ?? 0) > 0 && able.served > 0 : able.driven > 0 && able.served > 0;
   }
 
-  private sunk({ p }: Cart): boolean {
-    return !this.trip.afloat && p.y < 1.4 && this.terrain.ground(p.x, 4, p.z) < 1;
+  /** In the canal with a cart, up on the land with a boat: from there it gets nowhere. */
+  private lost({ p }: Pick<Cart, 'p'>): boolean {
+    return this.trip.afloat ? p.y > DRY : p.y < 1.4 && this.terrain.ground(p.x, 4, p.z) < 1;
   }
 
-  private stow(m: Mirror, cart: Cart, goods: readonly number[], carry: number, me: Vec, hold: Hold): Aid {
+  private stow(m: Mirror, cart: Cart, goods: readonly number[], carry: number, me: Vec, hold: Hold, late: Aid | null): Aid {
     const { trip } = this;
-    const { short, piece, boxes, stock } = trip;
+    const { short, piece, boxes } = trip;
     const n = cart.load.size;
     const all = goods.length;
     const own = goods.includes(carry);
@@ -136,24 +163,29 @@ export class Carting {
       if (box) return { sign: signAt('Cất vào thùng này', box.x, box.y + 0.9, box.z), line: ['Nhìn vào thùng giữ nhiệt trên xe, bấm ', ['E'], ` để cất nồi vào cho nóng (${n}/${all}).`] };
       return { sign: signAt(`Đặt lên ${short}`, cart.p.x, cart.p.y + 1.1, cart.p.z), line: [`Nhìn vào sàn ${short}, bấm `, ['E'], ` để xếp ${piece} lên (${n}/${all}).`] };
     }
-    const held = new Set([...m.players.values()].map((p) => p.carry));
     let next: Vec | undefined;
-    let least = NEAR;
+    let least = Infinity;
     let left = 0;
     for (const id of goods) {
       const p = m.items.get(id)?.track.p;
-      if (!p || cart.load.has(id) || held.has(id) || p.y < (trip.afloat ? ADRIFT : 1.4)) continue;
+      if (!p || cart.load.has(id) || this.held.has(id) || p.y < (trip.afloat ? ADRIFT : 1.4)) continue;
       left++;
-      const d = Math.hypot(p.x - cart.p.x, p.z - cart.p.z) < (trip.afloat ? FAR : NEAR) ? Math.hypot(p.x - me.x, p.z - me.z) * (trip.afloat ? NEAR / FAR : 1) : Infinity;
+      const d = Math.hypot(p.x - cart.p.x, p.z - cart.p.z) < (trip.afloat ? FAR : NEAR) ? Math.hypot(p.x - me.x, p.z - me.z) : Infinity;
       if (d < least) [next, least] = [p, d];
     }
     const seat = partPose(cart.con, cart.seat!).p;
     const board = signAt('Lên lái', seat.x, seat.y + 1.3, seat.z);
+    const driver = sitter(m, seat);
     const off = trip.afloat ? 'rời thuyền' : 'xuống xe';
     if (next) return { sign: signAt(`Ôm ${piece} này`, next.x, next.y + 0.8, next.z), line: [`${boxes ? `Cất ${piece} vào thùng giữ nhiệt` : `Xếp ${piece === 'món' ? 'hàng' : piece} lên sàn ${short}`}: ${n}/${all}. `, ...(hold.ride ? ['Bấm ', ['E'], ` ${off} trước đã.`] : ['Bấm ', ['E'], ` để ôm từng ${piece}.`])] as Aid['line'] };
+    if (driver && left && Math.hypot(me.x - cart.p.x, me.z - cart.p.z) > NEAR) return { line: [`${driver.name} chở chuyến này rồi, còn ${left} ${piece} cho chuyến sau. Đợi ${short} quay về rồi xếp tiếp.`] };
+    if (driver) return Math.hypot(me.x - cart.p.x, me.z - cart.p.z) < ABOARD && me.y > cart.p.y + UP ? { line: [`${driver.name} lái, bạn đi cùng. Món nào rơi thì xuống nhặt lên giúp.`] } : { sign: signAt(`Đi cùng ${driver.name}`, cart.p.x, cart.p.y + 1.6, cart.p.z), line: [`${driver.name} đang lái. Nhảy lên sàn ${short} đi cùng, món nào rơi thì nhặt lên giúp.`] };
+    if (n && late) return late;
     if (n) return { sign: board, board: { con: cart.con.id, load: cart.load }, line: [left ? `Trên ${short} có ${n} ${piece}, còn ${left} ${piece} chở chuyến sau. ` : 'Đủ hàng rồi. ', 'Tới ghế lái bấm ', ['E'], '.'] };
+    if (!left && this.held.size) return { line: [friends(m).some((p) => goods.includes(p.carry)) ? `Bạn trong phố đang mang ${piece} tới ${short}.` : `Đợi ${piece} nằm yên đã.`] };
     if (!left) return { line: [`${piece === 'thùng' ? 'Thùng hàng' : 'Hàng'} rơi mất rồi. Bấm `, ['J'], ' mở sổ đơn để xin lại hàng.'] };
-    return hold.ride ? { sign: signAt('Bãi hàng', stock.x + 5, stock.y + 1.6, stock.z + 4), line: [`Còn ${left} ${piece} ở bãi. Lái ${short} lại gần rồi xếp hàng lên.`] } : { sign: board, line: [`Còn ${left} ${piece} ở bãi. Tới ghế lái bấm `, ['E'], `, lái ${short} lại gần hàng.`] };
+    const back = homeward(trip, cart.p);
+    return hold.ride ? { sign: signAt(back.end ? 'Bãi hàng' : 'Đi tới đây', back.to.x, Math.max(back.to.y, this.terrain.ground(back.to.x, 60, back.to.z)) + 1.6, back.to.z), line: [`Còn ${left} ${piece} ở bãi. Lái ${short} lại gần rồi xếp hàng lên.`] } : { sign: board, line: [`Còn ${left} ${piece} ở bãi. Tới ghế lái bấm `, ['E'], `, lái ${short} lại gần hàng.`] };
   }
   /** An icebox of the machine with nothing in it. */
   private freeBox(m: Mirror, con: ConView): Vec | null {
@@ -166,16 +198,21 @@ export class Carting {
     return null;
   }
 
-  private drive({ p, load }: Cart, goods: readonly number[]): Aid {
+  private drive(m: Mirror, { p, load }: Cart, goods: readonly number[]): Aid {
     const { trip } = this;
-    const has = `Chở ${load.size}/${goods.length} ${trip.piece}. `;
+    // Whoever sat down too soon hears of what still lies beside it.
+    const rest = goods.filter((id) => {
+      const q = m.items.get(id)?.track.p;
+      return q && !load.has(id) && !this.held.has(id) && Math.hypot(q.x - p.x, q.z - p.z) < NEAR;
+    }).length;
+    const has: Aid['line'] = rest ? [`Mới xếp ${load.size}/${goods.length} ${trip.piece}, còn ${rest} ở gần đây. Bấm `, ['E'], ' xuống xếp nốt, hoặc chở chuyến sau. '] : [`Chở ${load.size}/${goods.length} ${trip.piece}. `];
     const to = onward(trip, p);
     if (to) {
       const end = to === trip.road.at(-1);
-      return { sign: signAt(end ? 'Đỗ ở đây' : 'Đi tới đây', to.x, Math.max(to.y, this.terrain.ground(to.x, 60, to.z)) + (end ? 2.2 : 1.6), to.z), line: [has + (end ? trip.arrive : trip.drive)] };
+      return { sign: signAt(end ? 'Đỗ ở đây' : 'Đi tới đây', to.x, Math.max(to.y, this.terrain.ground(to.x, 60, to.z)) + (end ? 2.2 : 1.6), to.z), line: [...has, end ? trip.arrive : trip.drive] };
     }
     const z = this.way?.z ?? 40;
-    if (p.x > CANAL.x1 + 1) return { line: [has + trip.arrive] };
+    if (p.x > CANAL.x1 + 1) return { line: [...has, trip.arrive] };
     const line: Aid['line'] = ['Chạy chậm, giữ giữa cầu. Xe tự nắn khi bánh gần mép.'];
     const [a, b] = RUNUP;
     if (p.x < CANAL.x0 - b - LOOKS) return { sign: signAt('Vào cầu ở đây', Math.max(CANAL.x0 - a, p.x + LOOKS), 4.2, z), line };
@@ -209,7 +246,7 @@ export class Carting {
         if (l.y > low * CELL && l.y < (low + 6) * CELL && (['x', 'z'] as const).every((k) => l[k] > (box[k][0] - 0.5) * CELL && l[k] < (box[k][1] + 0.5) * CELL)) load.add(id);
       }
       const p = v3(body.p.x + at.x, body.p.y + at.y, body.p.z + at.z);
-      const rank = load.size * 100 - Math.hypot(p.x - me.x, p.z - me.z) - (this.goes(able) ? 0 : 50);
+      const rank = load.size * 100 - Math.hypot(p.x - me.x, p.z - me.z) - (this.goes(able) ? 0 : 50) - (this.trip.afloat && this.lost({ p }) ? 1000 : 0);
       if (rank <= most) continue;
       most = rank;
       // The drawing looks along x; whoever builds their own may have it look along z.

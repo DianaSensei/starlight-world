@@ -28,7 +28,7 @@ export function lighting(m: Mirror, asked: Asked, hold: Hold): Aid | null {
   }
   if (wired < o.total) {
     const sign = signAt('Dựng đèn ở đây', YARD.x, YARD.y + HIGH, YARD.z);
-    if (hold.tool.t === 'stamp') return { sign, foot: YARD, line: ['Nhìn xuống chỗ có nhãn vàng rồi ', touch ? 'chạm Dựng.' : 'bấm chuột trái.', ' Thiếu gì thì bấm ', ['M'], touch ? '.' : ' mua đủ.'] };
+    if (hold.tool.t === 'stamp') return { sign, foot: { ...YARD, plan: 'lights' }, line: ['Nhìn xuống chỗ có nhãn vàng rồi ', touch ? 'chạm Dựng.' : 'bấm chuột trái.', ' Thiếu gì thì bấm ', ['M'], touch ? '.' : ' mua đủ.'] };
     if (wired || bare) return { ...(bare && { sign: signAt('Đèn này chưa nối dây', bare.x, bare.y + HIGH, bare.z) }), line: [`Mới có ${wired}/${o.total} đèn nối với mắt sáng. Bấm `, ['X'], ', chọn mắt sáng rồi chọn từng đèn.'] };
     return { sign, line: ['Bấm ', ['B'], ', chọn Hàng đèn tự sáng rồi dựng ở chỗ có nhãn vàng. Muốn tự ráp thì cần mắt sáng, năm đèn lồng và pin, nối dây từ mắt sáng tới từng đèn.'] };
   }

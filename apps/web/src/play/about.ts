@@ -1,6 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { cargoDef, isPlank, kgOf, MATS, partDef, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
 import { partPose } from '../view/machines';
+import { sitter } from './friends';
 import type { Tip } from './hands';
 
 /** What the label on a block says, and what E does with it. */
@@ -14,7 +15,9 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
     keys.push(['E', label]);
     cmd = { c: 'use', con: c.id, part: p.id };
   };
-  if (p.kind === 'seat') use('Ngồi lái');
+  const sits = p.kind === 'seat' && sitter(m, partPose(c, p).p);
+  if (sits) lines.push(`${sits.name} đang ngồi`);
+  else if (p.kind === 'seat') use('Ngồi lái');
   else if (p.kind === 'lever') use(p.on ? 'Tắt' : 'Bật');
   else if (p.kind === 'memory') use('Đổi trạng thái');
   else if (p.kind === 'bell') {
@@ -44,9 +47,11 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
     if (!roped) lines.push(p.kind === 'pulley' ? 'Lấy dây thừng (U) buộc vào hàng, rồi bấm vào đây để luồn dây qua' : 'Lấy dây thừng (U) buộc vào đây, đầu kia buộc vào hàng');
   } else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
   // Any other part of a vehicle leads to its seat, which is often boxed in by batteries and fans.
-  if (!cmd && p.kind !== 'furnace' && p.kind !== 'stove' && p.kind !== 'stall' && !c.anchored) {
+  if (!cmd && !sits && p.kind !== 'furnace' && p.kind !== 'stove' && p.kind !== 'stall' && !c.anchored) {
     const seat = c.parts.find((q) => q.kind === 'seat');
-    if (seat) {
+    const driver = seat && sitter(m, partPose(c, seat).p);
+    if (driver) lines.push(`${driver.name} đang lái`);
+    else if (seat) {
       keys.push(['E', 'Lên ghế lái']);
       cmd = { c: 'use', con: c.id, part: seat.id };
     }

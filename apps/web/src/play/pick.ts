@@ -137,6 +137,8 @@ export interface Clutter {
   nodes: readonly ResourceNode[];
   items: Iterable<ItemView>;
   players: Iterable<PlayerView>;
+  /** Who asks, so it is told that it stands in its own way. */
+  you?: number;
 }
 /** All there is of that within `r` metres of a place: looked up once, it answers for many parts there. */
 export function clutterAt(m: Mirror, nodes: readonly ResourceNode[], at: Vec, r: number): Clutter {
@@ -151,11 +153,12 @@ export function clutterAt(m: Mirror, nodes: readonly ResourceNode[], at: Vec, r:
     nodes: nodes.filter((n) => near(n, 2)),
     items: [...m.items.values()].filter((i) => near(i.track.p, 1)),
     players: [...m.players.values()].filter((p) => near(p.track.p, 1)),
+    you: m.you,
   };
 }
 /** What stands in the way of a new part, so the preview can say it before the rules do. */
-export const taken = (m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCon = 0): string | undefined => bumps({ cons: m.cons.values(), buildings: BUILDINGS, crags: CRAGS, nodes, items: m.items.values(), players: m.players.values() }, at, skipCon);
-export function bumps({ cons, buildings, crags, nodes, items, players }: Clutter, at: Vec, skipCon = 0): string | undefined {
+export const taken = (m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCon = 0): string | undefined => bumps({ cons: m.cons.values(), buildings: BUILDINGS, crags: CRAGS, nodes, items: m.items.values(), players: m.players.values(), you: m.you }, at, skipCon);
+export function bumps({ cons, buildings, crags, nodes, items, players, you }: Clutter, at: Vec, skipCon = 0): string | undefined {
   for (const c of cons) {
     if (c.id === skipCon) continue;
     for (const [g, b] of groupBounds(c)) {
@@ -198,9 +201,9 @@ export function bumps({ cons, buildings, crags, nodes, items, players }: Clutter
     // A crate that stands askew reaches further.
     const r = shape === 'box' ? half * (Math.abs(1 - 2 * (qy * qy + qz * qz)) + Math.abs(2 * (w * qy + qx * qz))) : half;
     const [x, y, z] = off(at, i.track.p.x, i.track.p.y, i.track.p.z);
-    if (!i.boxed && (shape === 'ball' || shape === 'cage' ? Math.hypot(x, y, z) : Math.max(x, y, z)) < r) return 'Có món hàng đang chắn';
+    if (!i.boxed && (shape === 'ball' || shape === 'cage' ? Math.hypot(x, y, z) : Math.max(x, y, z)) < r) return isCritter(i.kind as CargoKind) ? 'Có con vật đang đứng ở đây' : 'Có món hàng đang chắn';
   }
-  for (const p of players) if (!p.seated && !p.held && beside(p.track.p.x - at.x, p.track.p.z - at.z) < PLAYER_RADIUS && Math.abs(p.track.p.y - at.y) < 0.6) return 'Có đậu đang đứng ở đây';
+  for (const p of players) if (!p.seated && !p.held && beside(p.track.p.x - at.x, p.track.p.z - at.z) < PLAYER_RADIUS && Math.abs(p.track.p.y - at.y) < 0.6) return `${p.id === you ? 'Bạn' : p.name || 'Có đậu'} đang đứng ở đây`;
 }
 
 export interface PickOptions {

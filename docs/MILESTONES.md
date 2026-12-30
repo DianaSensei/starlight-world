@@ -70,9 +70,9 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 | # | Loại | Việc | Xong khi | Tình trạng |
 | --- | --- | --- | --- | --- |
-| 1 | Tính năng | Nhãn dẫn từng bước cho bốn đơn cấp 2: phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả bốn đơn | Xong (#544) |
+| 1 | Tính năng | Nhãn dẫn từng bước cho bốn đơn cấp 2: phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả bốn đơn | Xong (#544, chơi chung #550) |
 | 2 | Tính năng | Làm xong đơn đèn đường thì cả phố tối sáng lên thật | Ảnh 21 giờ trước và sau đơn: mặt đường sáng hơn ít nhất 25 %, đèn soi lên đường ướt và mặt kênh, mức Thấp cũng thấy khác; card tốn thêm không quá 0,4 ms | Xong (#546): mặt đường sáng hơn 74 %, card tốn thêm tối đa 0,23 ms |
-| 3 | Tính năng | Mang phố riêng vào phố chung để bạn bè cùng xây tiếp | Mở phố riêng thành phố chung bằng một nút; công trình, hàng, Xu và đơn còn nguyên; phố riêng không mất | Chưa làm |
+| 3 | Tính năng | Mang phố riêng vào phố chung để bạn bè cùng xây tiếp | Mở phố riêng thành phố chung bằng một nút; công trình, hàng, Xu và đơn còn nguyên; phố riêng không mất | Máy chủ xong (#548), nút trên trang đang làm |
 | 4 | Điều chỉnh | Phố chung: đậu của mình đáp phím ngay | Bước đầu dưới 80 ms, đứng lại dưới 90 ms, kể cả khi đường truyền chậm 40 ms mỗi chiều (trước đó 200 và 247 ms); không lấn vào tường, không giật khi máy chủ trả lời | Xong (#545) |
 | 5 | Điều chỉnh | Phím nhảy dễ hơn | Chạm nhanh cỡ nào cũng tính; sớm 120 ms trước khi chạm đất hay muộn 100 ms sau mép vẫn nhảy; nhấn sát đất không bung đèn lồng | Xong (#545) |
 | 6 | Điều chỉnh | Lái xe không say: xe xoay tại chỗ thì khung nhìn không đảo qua đảo lại | Giữ trái hay phải 9 giây với cả bốn xe mẫu: khung nhìn không tự xoay (trước đó đảo qua lại 43 độ mỗi giây), thả phím mới từ từ về sau xe | Xong (#542) |
