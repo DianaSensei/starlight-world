@@ -221,6 +221,12 @@ describe('the own bean in a shared town', () => {
       expect(Math.max(...seen.map((s) => s.y)) - seen[0].y).toBeLessThan(0.05);
     }
   });
+  it('stops once at a pig or a heavy chest on the ground', () => {
+    for (const kind of ['pig', 'chest', 'heavy'] as const) for (const run of [true, false]) {
+      const seen = play(SQUARE, 1.6, (_, i) => (goes(i, Math.PI), void (i.run = run)), (w) => void w.spawnItem(kind, { x: SQUARE.x, y: 3.8, z: 40 }));
+      expect(jerk(seen), `${kind}, ${run ? 'running' : 'walking'}`).toBeLessThan(8);
+    }
+  });
   it('stays with the news while something else moves it', () => {
     const seen = play(SQUARE, 1, (_, i) => goes(i, 0), (w, p) => {
       const b = new Builder();

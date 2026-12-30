@@ -15,6 +15,8 @@ export interface Floor {
 
 /** Heavier goods stop a bean, kg. */
 const STOPS = 20;
+/** So high above the feet the round body of a bean begins, m. */
+const BELLY = 0.29;
 /** Heights above the feet at which the body meets something built, m. */
 const CHEST = [STEP_UP + 0.08, 1];
 const DOWN = v3(0, -1, 0);
@@ -75,15 +77,15 @@ export function bump(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
     if (h && h.d < (best?.d ?? max)) best = h;
   };
   /** Whether something from one height to another is in the way of the body. */
-  const level = (low: number, high: number): boolean => high > from.y + STEP_UP && low < from.y + PLAYER_STAND * 2;
+  const level = (low: number, high: number, foot = from.y + STEP_UP): boolean => high > foot && low < from.y + PLAYER_STAND * 2;
   const near = (q: { x: number; z: number }, r: number): boolean => Math.abs(q.x - from.x) + Math.abs(q.z - from.z) < max + r;
   for (const b of BUILDINGS) {
     if (!b.half || !near(b, b.half[0] + b.half[2] + 1) || !level(b.y, b.y + b.half[1] * 2)) continue;
     take(b.round ? ring(from, dir, max, b, b.half[0] + PLAYER_RADIUS) : box(from, dir, max, b));
   }
-  const ball = (c: Vec, r: number): void => {
+  const ball = (c: Vec, r: number, foot?: number): void => {
     const up = Math.max(0, Math.abs(c.y - from.y - PLAYER_STAND) - 0.2);
-    if (up < r && level(c.y - r, c.y + r)) take(ring(from, dir, max, c, Math.sqrt(r * r - up * up) + PLAYER_RADIUS));
+    if (up < r && level(c.y - r, c.y + r, foot)) take(ring(from, dir, max, c, Math.sqrt(r * r - up * up) + PLAYER_RADIUS));
   };
   for (const n of nodes) {
     if (!near(n, 2.5)) continue;
@@ -92,7 +94,9 @@ export function bump(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
     else if (level(n.y, n.y + 3)) take(ring(from, dir, max, n, r + PLAYER_RADIUS));
   }
   for (const c of CRAGS) if (near(c, cragR(c) * 1.5 + 1)) ball(cragAt(c), cragR(c));
-  for (const i of m.items.values()) if (i.id !== p.carry && !i.boxed && near(i.track.p, 2) && weightOf(i) > STOPS && !m.taken(i.id)) ball(i.track.p, sizeOf(i));
+  // Goods and pigs are lower than a step, yet no foot steps over them: the body runs into them, unless it is up there already.
+  const belly = Math.max(from.y, p.track.p.y - PLAYER_STAND) + BELLY;
+  for (const i of m.items.values()) if (i.id !== p.carry && !i.boxed && near(i.track.p, 2) && weightOf(i) > STOPS && !m.taken(i.id)) ball(i.track.p, sizeOf(i), belly);
   for (const o of m.players.values()) if (o !== p && !o.seated && !o.held && !o.flies && near(o.track.p, 2)) ball(o.track.p, PLAYER_RADIUS);
   const cons = [...m.cons.values()];
   for (const h of CHEST) {
