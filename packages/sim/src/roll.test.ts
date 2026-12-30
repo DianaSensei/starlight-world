@@ -124,3 +124,23 @@ test('a cart that went down is still pulled up above the sea for the work', asyn
   for (const p of c.parts) expect(w.machines.get(c.id)!.posOf(p).y).toBeGreaterThan(0);
   w.dispose();
 });
+
+test('a melon breaks from a hard fall, and not from a crate that only squeezes it a little', async () => {
+  /** Lets it fall at this speed, or a crate onto it where it lies: tells whether it broke. */
+  const breaks = async (v: number, crate = false): Promise<boolean> => {
+    const w = await makeWorld();
+    const y = w.terrain.ground(-60, 9, 40);
+    const melon = w.spawnItem('melon', v3(-60, y + (crate ? 0.23 : 1.2), 40));
+    if (crate) run(w, 0.7);
+    const falls = crate ? w.spawnItem('crate', v3(-60, y + 1.3, 40)) : melon;
+    w.itemBody(falls.id)!.setLinvel(v3(0, -v, 0), true);
+    run(w, 0.7);
+    w.dispose();
+    return !!melon.broken;
+  };
+  expect(await breaks(9)).toBe(false);
+  expect(await breaks(13)).toBe(true);
+  // The ground pushes back as hard as the crate pushes: that is one blow, not two.
+  expect(await breaks(3, true)).toBe(false);
+  expect(await breaks(6, true)).toBe(true);
+});

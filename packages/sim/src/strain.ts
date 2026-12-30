@@ -3,7 +3,7 @@ import { floatsBy } from './afloat';
 import { hasFoundation, localCentre, type Construct, type Part, type Pose } from './construct';
 import { CELL } from './grid';
 import { GROUPS, type Machine } from './machine';
-import { add, dist, qConj, rotate, scale, sub, v3, yawOf, type Quat, type Vec } from './math';
+import { add, addScaled, dist, len, qConj, rotate, scale, sub, v3, yawOf, type Quat, type Vec } from './math';
 import { isJoint, isWheel, volOf, WHEEL_RADIUS, type PartKind } from './parts';
 import { analyse, frameOf, hangingFrom, lying, SINK, stressOf, type Frame, type Stress } from './structure';
 import type { World } from './world';
@@ -41,6 +41,13 @@ export function follow(kept: Map<number, number>, now: ReadonlyMap<number, numbe
   }
   for (const [h, f] of now) if (!kept.has(h)) kept.set(h, f * 0.16);
 }
+/** Adds a push to what each side of a contact feels: the one the other way of the other. */
+export function push(net: Map<number, Vec>, a: number, b: number, f: Vec): void {
+  net.set(a, addScaled(net.get(a) ?? v3(), f, -1));
+  net.set(b, add(net.get(b) ?? v3(), f));
+}
+/** The blow to one side of goods, N, out of the sum of all pushes and what is left of them. Between two others they feel one push twice; what comes from one side counts in full. */
+export const blowOf = (sum: number, net: Vec | undefined): number => (sum + (net ? len(net) : 0)) / 2;
 /** Two colliders press on each other: tells which part of a machine without a foundation has the other one on top of it. */
 export function rests(w: World, a: number, b: number): number | undefined {
   const [ca, cb] = [w.ownerAt(a), w.ownerAt(b)];
