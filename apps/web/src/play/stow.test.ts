@@ -77,6 +77,36 @@ test('a tub of ice cream goes into the box also from where only the floor beside
   h.game.world.dispose();
 });
 
+test('with the near box full the tub goes from the quay into the one on the far side', () => {
+  const { h, m, you, world, wait, boat, boxes, at } = quay();
+  world.setLive(world.constructs.get(boat.id)!, true);
+  const { id } = world.spawnItem('cream', { x: 20, y: 4, z: 44 });
+  wait(120);
+  const [near, over] = [...boxes].sort((a, b) => at(a).x - at(b).x);
+  world.fix(world.spawnItem('cream', { x: 20, y: 4, z: 40 }).id, boat.id, near.id, true);
+  wait(30);
+  const own = m.players.get(you.id)!;
+  const got: (number | string)[] = [];
+  let far = 0;
+  // Whoever looks at the box, or at the floor in front of it.
+  for (let z = at(over).z - 1.6; z <= at(over).z + 1.6; z += 0.2) for (const k of [0.7, 0.85, 1]) {
+    const me = v3(49.7, 1.62, z);
+    const b = at(over);
+    if (dist(b, me) > 3.55) continue;
+    if (dist(b, me) > 3) far++;
+    Object.assign(own.track.p, me);
+    const to = v3(me.x + (b.x - me.x) * k, b.y - 0.25, me.z + (b.z - me.z) * k);
+    const yaw = (own.faceNow = Math.atan2(to.x - me.x, to.z - me.z));
+    const pos = v3(me.x - Math.sin(yaw) * 3.4, 4, me.z - Math.cos(yaw) * 3.4);
+    const dir = norm(sub(to, pos));
+    const hit = new Reach(m, world.terrain, () => []).find(pick(m, world.terrain, [], pos, dir, { max: 12, things: true, skipItem: id }), 'stow', { pos, dir, yaw }, id);
+    got.push(hit?.t === 'part' ? (hit.part.kind === 'icebox' ? 'icebox' : hit.part.kind) : 'nothing');
+  }
+  expect(far).toBeGreaterThan(10);
+  expect(got.filter((k) => k !== 'icebox')).toEqual([]);
+  h.game.world.dispose();
+});
+
 test('whoever looks at the floor of another machine puts the tub there, and not into the box behind it', () => {
   const { h, m, you, world, wait, boat, boxes, at } = quay();
   world.setLive(world.constructs.get(boat.id)!, true);
@@ -125,13 +155,15 @@ test('a tub that lies on the floor beside a free box does not count as loaded', 
   world.itemBody(tubs[1])!.setTranslation({ x: spot.x, y: spot.y + 0.5, z: spot.z }, true);
   wait(60);
   let now = 0;
-  const say = (): { sign?: string; line: string } => {
-    const aid = guide.next(m, tubs, (now += 1), { me: m.players.get(you.id)!.track.p, key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false })!;
+  const say = (ride?: typeof con): { sign?: string; line: string } => {
+    const aid = guide.next(m, tubs, (now += 1), { me: m.players.get(you.id)!.track.p, key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false, ride })!;
     return { sign: aid.sign?.text, line: aid.line.flat().join('') };
   };
   expect(dist(m.items.get(tubs[1])!.track.p, deck)).toBeLessThan(1.2);
   expect(say().sign).toBe('Ôm thùng kem này');
   expect(say().line).toMatch(/^Thùng kem này nằm ngoài thùng giữ nhiệt.*cho lạnh \(1\/2\)\.$/);
+  // Whoever sits at the wheel already is not told that all of it is loaded.
+  expect(say(con).line).toMatch(/^Mới cất 1\/2 thùng kem vào thùng giữ nhiệt, 1 thùng kem còn nằm ngoài\. Bấm E rời thuyền/);
   bean.body.setTranslation({ x: 49.6, y: 1.8, z: deck.z }, true);
   wait(10);
   cmd({ c: 'grab', item: tubs[1] });
@@ -140,5 +172,6 @@ test('a tub that lies on the floor beside a free box does not count as loaded', 
   cmd({ c: 'use', con: boat.id, part: boxes[1].id });
   wait(60);
   expect(say()).toMatchObject({ sign: 'Lên lái', line: 'Đủ hàng rồi. Nhảy lên thuyền, tới ghế lái bấm E.' });
+  expect(say(m.cons.get(boat.id)).line).toMatch(/^Chở 2\/2 thùng kem\./);
   h.game.world.dispose();
 });

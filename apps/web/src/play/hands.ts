@@ -17,7 +17,7 @@ import { below, BUMPS, parked, pick, taken, type Hit } from './pick';
 import { astray, meant, Planning } from './planning';
 import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
-import { markOf, Reach } from './reach';
+import { emptyBoxes, markOf, Reach, spoils } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, underfoot, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
 import { myCloth, potting } from './pots';
@@ -708,6 +708,7 @@ export class Hands {
           if (this.toHold(hit.con, hit.part, name, sizeOf(it))) return void (this.land = null);
           this.tip.lines.push(dist(hit.at, this.me) > 2.6 ? 'Lại gần hơn để xếp lên xe' : roomElsewhere(m, hit, it) ? 'Phía này hết chỗ, sang phía còn trống' : 'Máy này không còn chỗ trống');
         }
+        if (this.land.yaw !== undefined && hit?.t === 'part' && spoils(it.kind) && emptyBoxes(m, hit.con).length) this.tip.lines.push('Nằm ngoài thì mau hỏng, lại gần thùng giữ nhiệt để cất vào');
         this.setLabel = this.land.home ? 'Giao hàng' : this.land.yaw !== undefined ? 'Xếp lên xe' : 'Đặt xuống';
         this.tip.keys[0] = ['E', this.setLabel];
         if (!isCritter(it.kind) && !isFish(it.kind) && it.kind !== 'star' && it.kind !== 'snow') this.ghosts.push({ model: `c_${it.kind}`, p: this.land.at, q: this.land.q, ok: true, paint: it.load ? lookOf(it.load.mat)[1] : 0 });
