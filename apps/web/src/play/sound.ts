@@ -154,6 +154,8 @@ export class Sound {
   }
 
   tone(f: number, dur: number, vol: number, type: OscillatorType = 'sine', to = f, when = 0): void {
+    // Browsers refuse a curve that leads to silence.
+    if (vol < 0.0001) return;
     const c = this.ctx!;
     const t = c.currentTime + when;
     const o = c.createOscillator();
@@ -577,6 +579,7 @@ export class Sound {
   bang(at: Vec): void {
     if (this.ctx?.state !== 'running') return;
     const v = this.near(at, 260);
+    if (v < 0.01) return;
     this.hiss(1200, 0.9, 0.5 * v, 'lowpass', 90);
     for (let i = 0; i < 5; i++) this.tone(1500 + Math.random() * 1800, 0.12, 0.05 * v, 'square', 900, 0.25 + Math.random() * 0.5);
   }
