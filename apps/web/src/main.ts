@@ -15,6 +15,7 @@ import { refresh } from './gfx/pace';
 import { Stage, TIERS, type Tier } from './gfx/stage';
 import { fairWeather } from './gfx/weather';
 import { App } from './play/app';
+import { regain } from './play/regain';
 import { loadSettings, loadSize, loadTop, saveSize, saveTop } from './play/store';
 import './ui/style.css';
 import { WorldView } from './view/world';
@@ -65,6 +66,7 @@ async function lay(canvas: HTMLCanvasElement, tier: Tier): Promise<{ stage: Stag
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('c') as HTMLCanvasElement;
+  regain(canvas);
   const tier = loadSettings().tier;
   const [{ stage, terrain, land }, file] = await Promise.all([lay(canvas, tier), fetchKit(), RAPIER.init(), document.fonts.load('600 16px "Baloo 2"', 'Phố Đậu ộ').catch(() => null)]);
   const kit = await readKit(file);
