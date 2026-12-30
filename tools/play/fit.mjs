@@ -52,7 +52,8 @@ for (const kind of kinds) {
       body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       app.eye.yaw = Math.atan2(mid.x - x, mid.z - z) + (rnd() - 0.5) * 0.7;
       app.eye.pitch = -0.02 - rnd() * 0.45;
-      for (let k = 0; k < 14; k++) app.frame(1 / 60);
+      // The lens does not leap after a bean that is put somewhere else: it needs a moment to get there.
+      for (let k = 0; k < 40; k++) app.frame(1 / 60);
       if (i % 8 === 7) await new Promise((ok) => setTimeout(ok, 0));
       const h = app.hands;
       const c = h.cmd;
