@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { beside, dodge, isClear, type Box } from './room';
+import { beside, dodge, isClear, lies, type Box } from './room';
 
 const box = (l: number, t: number, w: number, h: number): Box => ({ l, t, r: l + w, b: t + h });
 const moved = (a: Box, x: number, y: number): Box => ({ l: a.l + x, t: a.t + y, r: a.r + x, b: a.b + y });
@@ -49,4 +49,9 @@ test('it says so when there is no room for the card, and a smaller one fits', ()
   const walls = [box(10, 8, 210, 140), box(228, 8, 230, 67), box(500, 8, 157, 80), box(428, 180, 240, 52), box(228, 180, 130, 20)];
   expect(beside(box(385, 92, 270, 127), walls, 6, 325)).toBeNull();
   expect(beside(box(385, 191, 110, 28), walls, 6, 325)).not.toBeNull();
+});
+
+test('a figure lies under a button only where they really meet', () => {
+  expect(lies(box(420, 170, 47, 20), THUMBS)).toBe(true);
+  expect(lies(box(420, 158, 47, 20), THUMBS)).toBe(false);
 });

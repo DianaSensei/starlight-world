@@ -12,7 +12,7 @@ import { Gauge, type Drive } from './gauge';
 import { Breath } from './dive';
 import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, pickUp, RaceBox, strayed } from './race';
-import { beside, boxOf, dodge, type Box } from './room';
+import { beside, boxOf, dodge, lies, type Box } from './room';
 import { SkyPill } from './sky';
 import { TugBox } from './tug';
 import { LionBox } from './lion';
@@ -129,6 +129,8 @@ export class Hud {
   /** How far each sign, and the label, has been moved out of the way, px. */
   private readonly offs: number[] = [];
   private tipOff = { x: 0, y: 0 };
+  /** Where the label hangs, once it found no place beside the signs: those for later make room for it then. */
+  private tight: Box | null = null;
   private tipW = 0;
   private cardT = 0;
   private readonly pool: HTMLElement[] = [];
@@ -305,10 +307,12 @@ export class Hud {
       this.brief++;
       this.write(this.tipOf);
     }
-    const to = find([...this.walls, ...this.hung]) ?? find(this.walls) ?? { x: 0, y: 0 };
+    const beyond = find([...this.walls, ...this.hung]);
+    const to = beyond ?? find(this.walls) ?? { x: 0, y: 0 };
     const k = Math.hypot(to.x - this.tipOff.x, to.y - this.tipOff.y) > 90 ? 1 : Math.min(1, dt * 16);
     this.tipOff = { x: this.tipOff.x + (to.x - this.tipOff.x) * k, y: this.tipOff.y + (to.y - this.tipOff.y) * k };
     this.tip.style.translate = `${(left() + this.tipOff.x).toFixed(1)}px ${(y + this.tipOff.y).toFixed(1)}px`;
+    if (!beyond || this.tight) this.tight = { l: left() + to.x, t: y + to.y - this.tipH, r: left() + to.x + this.tipW, b: y + to.y };
   }
 
   /** What of its keys the player has not used often enough to know them. */
@@ -320,7 +324,7 @@ export class Hud {
     if (key === this.tipKey) return;
     this.tipKey = key;
     this.tip.classList.toggle('block', !!t?.block);
-    [this.tipOf, this.brief] = [t, 0];
+    [this.tipOf, this.brief, this.tight] = [t, 0, null];
     if (!t) return fill(this.tip);
     this.write(t);
     // Its buttons change as well, a picture later.
@@ -463,6 +467,7 @@ export class Hud {
     // Nor does a sign for later hang right over the thing somebody is looking at.
     const { gripAt } = this;
     const aimed: Box[] = gripAt ? [{ l: gripAt.x - 18, t: gripAt.y - 18, r: gripAt.x + 18, b: gripAt.y + 18 }] : [];
+    if (this.tight) aimed.push(this.tight);
     const order = list.map((_, i) => i).sort((a, b) => rank(list[a]) - rank(list[b]));
     for (let i = this.pool.length; i < list.length; i++) {
       const e = el('div.tag', el('span', el('i'), el('b')));
@@ -514,6 +519,12 @@ export class Hud {
         let dy = free ?? 0;
         // What is written on a thing stays with it.
         if (!way && Math.abs(dy) > STAYS) dy = 0;
+        // Under a button nobody can read it.
+        if (!way && lies({ ...box, t: box.t + dy, b: box.b + dy }, this.walls)) {
+          show(e, false);
+          delete this.offs[i];
+          continue;
+        }
         // A new sign is there at once, one that has been moved slides.
         const was = this.offs[i];
         const off = (this.offs[i] = was === undefined || Math.abs(dy - was) > 90 ? dy : was + (dy - was) * Math.min(1, dt * 14));

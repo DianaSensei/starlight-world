@@ -11,6 +11,8 @@ const GAP = 5;
 export const boxOf = (r: DOMRect): Box => ({ l: r.left, t: r.top, r: r.right, b: r.bottom });
 const meets = (a: Box, b: Box, gap = GAP): boolean => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
 export const isClear = (a: Box, walls: readonly Box[]): boolean => !walls.some((w) => meets(a, w, GAP - 0.5));
+/** Really over or under one of them, not only close to it. */
+export const lies = (a: Box, walls: readonly Box[]): boolean => walls.some((w) => meets(a, w, -3));
 const shifted = (a: Box, dx: number, dy: number): Box => ({ l: a.l + dx, t: a.t + dy, r: a.r + dx, b: a.b + dy });
 
 /**
