@@ -46,7 +46,7 @@ export const bareOf = (name: string): Bare => (LEAFY.has(name.replace('.far', ''
 export const OLD = /^(t_(?!cream|whirl$)|d_(home|gate|news))/;
 const GATE = /^[td]_gate/;
 /** The lens looks through these, wide as they are. */
-const SEEN = /^t_(board|zoetrope|pagoda)/;
+const SEEN = /^t_(board|zoetrope|pagoda|house|hut|igloo|smithy|photowall)/;
 
 interface Held {
   p: Vec;

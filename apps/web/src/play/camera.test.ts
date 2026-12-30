@@ -35,6 +35,9 @@ const beside = (b: Building, x: number, z: number): Vec => {
   const at = v3(b.x + x * cs + z * sn, 0, b.z - x * sn + z * cs);
   return v3(at.x, terrain.ground(at.x, 6, at.z) + 0.55, at.z);
 };
+/** A wall is seen through for a moment, so the lens may be so deep in it, m, for so long, s, rather than leap. */
+const BRIEF = 0.3;
+const MOMENT = 0.07;
 /** How deep a place lies inside a building, m; below zero outside. */
 const inside = (b: Building, p: Vec): number => {
   const [cs, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
@@ -411,7 +414,7 @@ test('turned by hand beside a wall the lens comes in before it, and is never pus
     const e = lens();
     [e.yaw, e.pitch] = [b.yaw, -0.1];
     let [was, v] = [0, 0];
-    let jolt = 0;
+    let [jolt, stays] = [0, 0];
     for (let i = 0; i < 120 + ((2 * Math.PI) / rate) * 120; i++) {
       if (i > 120) e.yaw += (rate * Math.min(1, (i - 120) / 12)) / 120;
       e.update(nobody, terrain, [], at, 1 / 120, 0, 0, 0, false);
@@ -419,7 +422,11 @@ test('turned by hand beside a wall the lens comes in before it, and is never pus
       const go = (d - was) * 120;
       if (i > 120) jolt = Math.max(jolt, Math.abs(go - v));
       [was, v] = [d, go];
-      expect(inside(b, e.pos)).toBeLessThan(0.01);
+      if (i <= 120) continue;
+      const deep = inside(b, e.pos);
+      stays = deep > 0.01 ? stays + 1 / 120 : 0;
+      expect(deep, `${b.kind} ${off} ${rate}`).toBeLessThan(BRIEF);
+      expect(stays, `${b.kind} ${off} ${rate}`).toBeLessThan(MOMENT);
     }
     expect(jolt, `${b.kind} ${off} ${rate}`).toBeLessThan(16);
   }
@@ -434,7 +441,7 @@ test('past a wall that the lens has behind it, it comes in and goes out again, a
     const e = lens();
     [e.yaw, e.pitch] = [b.yaw + look, -0.2];
     let [was, v] = [v3(), v3()];
-    let jolt = 0;
+    let [jolt, stays] = [0, 0];
     const n = ((2 * long) / pace) * 120;
     for (let i = -120; i < n; i++) {
       const at = beside(b, -long + (2 * long * Math.max(0, i)) / n, b.half![2] + off);
@@ -442,7 +449,11 @@ test('past a wall that the lens has behind it, it comes in and goes out again, a
       const go = v3((e.pos.x - was.x) * 120, (e.pos.y - was.y) * 120, (e.pos.z - was.z) * 120);
       if (i > 12) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
       [was, v] = [{ ...e.pos }, go];
-      expect(inside(b, e.pos)).toBeLessThan(0.01);
+      if (i <= 12) continue;
+      const deep = inside(b, e.pos);
+      stays = deep > 0.01 ? stays + 1 / 120 : 0;
+      expect(deep, `${b.kind} ${off} ${look.toFixed(1)} ${pace}`).toBeLessThan(BRIEF);
+      expect(stays, `${b.kind} ${off} ${look.toFixed(1)} ${pace}`).toBeLessThan(MOMENT);
     }
     expect(jolt, `${b.kind} ${off} ${look.toFixed(1)} ${pace}`).toBeLessThan(16);
   }
@@ -487,7 +498,6 @@ test('when the keys push a bean round the corner of a wall, the lens has come in
     let [was, v, jolt, least] = [v3(), v3(), 0, 9];
     for (let i = -120; i < 40; i++) {
       const t = Math.max(0, i) / 60;
-      if (i > -20) e.legs = v3(Math.sin(to) * 7.2, 0, Math.cos(to) * 7.2);
       const s = Math.min(9 * t * t, 7.2 * t);
       e.update(nobody, terrain, [], path(s), 1 / 60, 0, 0, 0, false);
       const go = v3((e.pos.x - was.x) * 60, (e.pos.y - was.y) * 60, (e.pos.z - was.z) * 60);
