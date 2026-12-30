@@ -29,7 +29,7 @@ export interface LampSpot {
   up?: number;
 }
 const WARM = [1, 0.55, 0.22] as const;
-const MOST = 384;
+const MOST = 512;
 
 Effect.ShadersStore.pdLampVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;varying vec2 q;varying vec4 k;varying float h;void main(){q=uv;k=color;h=position.z;gl_Position=vec4(position.xy,0.,1.);}';
 Effect.ShadersStore.pdLampFragmentShader = 'precision highp float;varying vec2 q;varying vec4 k;varying float h;void main(){float d=length(q);float w=max(0.,1.-d*d);float r=d*k.w;float f=w*w/(1.+r*r*.16);vec3 c=k.rgb*f;gl_FragColor=vec4(c,(c.r+c.g+c.b)*h);}';

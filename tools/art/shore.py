@@ -342,6 +342,65 @@ def t_thung(s):
     coil(s, -.36, .165, .22, .11, 3, .016)
 
 
+def lashing(s, x, y, z, r, turns=4, thick=.011):
+    """Rope wound round poles that meet."""
+    for i in range(turns):
+        s.torus((x, y + (i - (turns - 1) / 2) * thick * 1.7, z), r, thick, ('rope', 'cord')[i % 2], 'y', 14, 5, 1, (.12 * (-1) ** i, 0, .1))
+
+
+@model
+def t_beacon(s):
+    """What makes a buoy of a basket boat: three poles lashed to a mast, an arm for a lantern on either side, a bronze bell with a leaf for
+    the wind below it, a pennant in the colour of the lane, and jars for ballast. The basket is t_thung; both have the same origin."""
+    top = 2.62
+    s.limb([(0, .15, 0), (.012, .9, .006), (-.006, 1.8, 0), (.004, top, 0)], .036, .024, 'bamboo', 10, 4, .16)
+    knot = Vector((0, 1.34, 0))
+    for i in range(3):
+        a = i / 3 * TAU + .5
+        foot = Vector((math.cos(a) * .7, .44, math.sin(a) * .7))
+        s.limb([tuple(foot), tuple(foot.lerp(knot, .5) + Vector((0, .02, 0))), tuple(knot + (knot - foot).normalized() * .12 + Vector((math.cos(a + 1.6) * .035, 0, math.sin(a + 1.6) * .035)))], .022, .017, 'bamboo2', 8, 3, .14)
+        lashing(s, foot.x * .985, foot.y + .035, foot.z * .985, .034, 3, .009)
+        # A line from each foot down through the weave to the stone on the bed.
+        s.rod(tuple(foot), (math.cos(a) * .9, .12, math.sin(a) * .9), .008, 'rope', 5)
+        s.torus((math.cos(a) * .9, .1, math.sin(a) * .9), .026, .008, 'rope', 'z', 8, 4, 1, (0, -a, 0))
+    lashing(s, 0, 1.36, 0, .056, 6, .012)
+    # The arm bends under its lanterns; a stay on either side carries it.
+    arm = [(-.6, 2.06, 0), (-.36, 2.17, 0), (0, 2.21, .034), (.36, 2.17, 0), (.6, 2.06, 0)]
+    s.limb(arm, .019, .019, 'bamboo', 8, 4, .1)
+    lashing(s, 0, 2.21, .012, .046, 5, .01)
+    for x in (-1, 1):
+        s.rod((0, 2.5, 0), (x * .5, 2.115, 0), .006, 'rope', 4)
+        lashing(s, x * .5, 2.112, 0, .024, 3, .007)
+        s.torus((x * .575, 2.035, 0), .026, .006, 'iron2', 'z', 10, 4)
+        # Two streamers of red cloth, one shorter than the other.
+        for z, l in ((.018, .2), (-.016, .27)):
+            a, b = x * .62, x * .65 - .006
+            for line in ([(a, 2.05), (a + .018, 2.05), (b + .018, 2.075 - l), (b, 2.05 - l)], [(a + .018, 2.05), (a + .036, 2.05), (b + .036, 2.05 - l), (b + .018, 2.075 - l)]):
+                s._cards([([Vector((px, py, z + .004 * t)) for px, py in line][::-t], 'flagred') for t in (1, -1)], lambda p, m=z: Vector((0, 0, p.z - m)))
+    # A bell under the arm: the leaf below its clapper catches the wind.
+    y = 1.98
+    s.torus((0, y + .1, .07), .02, .006, 'iron2', 'x', 8, 4)
+    s.rod((0, 2.19, .06), (0, y + .11, .07), .006, 'cord', 4)
+    s.lathe((0, y - .1, .07), [(0, .15), (.05, .13), (.066, .02), (.084, 0), (.09, 0), (.092, .012), (.074, .03), (.066, .1), (.055, .155), (.02, .185), (0, .188)], 'brass', 18)
+    s.torus((0, y - .07, .07), .076, .005, 'copper', 'y', 18, 4)
+    s.rod((0, y + .02, .07), (0, y - .2, .07), .005, 'cord', 4)
+    s.ball((0, y - .1, .07), .022, 'iron2', seg=8)
+    s.box((0, y - .25, .07), (.075, .1, .008), 'silkred', .003)
+    # The pennant, and a knob on the mast.
+    s.flag(.03, .56, 2.3, 2.56, 'flag', 'flagtrim', 6, 3, .035)
+    for q in (2.32, 2.43, 2.54):
+        s.torus((.018, q, 0), .028, .006, 'rope', 'y', 10, 4)
+    s.lathe((0, top - .02, 0), [(.03, 0), (.044, .02), (.03, .045), (.05, .075), (.03, .115), (.01, .14), (0, .2)], 'brass', 12)
+    # Ballast on the floor of the basket, behind the board: jars with corks, a net float.
+    for x, z, k in ((.32, -.42, 1), (.13, -.52, .8)):
+        s.lathe((x, .165, z), [(0, 0), (.075 * k, 0), (.105 * k, .07 * k), (.1 * k, .14 * k), (.05 * k, .19 * k), (.045 * k, .22 * k), (.06 * k, .235 * k), (0, .235 * k)], 'glazebrown', 16)
+        s.lathe((x, .165 + .23 * k, z), [(.045 * k, 0), (.04 * k, .035 * k), (0, .038 * k)], 'cane', 10)
+        s.torus((x, .165 + .19 * k, z), .054 * k, .008, 'rope', 'y', 12, 4)
+    s.ball((-.27, .235, -.46), .08, 'glass', seg=12)
+    for a in (0, PI / 3, 2 * PI / 3):
+        s.torus((-.27, .235, -.46), .082, .005, 'rope', 'z', 14, 4, 1, (0, a, 0))
+
+
 def cleat(s, x, y, z):
     s.box((x, y + .03, z), (.05, .06, .1), 'iron2', .01)
     s.cyl((x, y + .075, z), .022, .3, 'iron2', 'z', 8, .008)

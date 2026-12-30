@@ -10,6 +10,7 @@ import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge, type Drive } from './gauge';
 import { Breath } from './dive';
+import { isleTags } from './isles';
 import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, pickUp, RaceBox, strayed } from './race';
 import { beside, boxOf, dodge, lies, type Box } from './room';
@@ -40,7 +41,7 @@ const BY_SEA = new Set(['boat', 'cream']);
 const ROUTINE = new Set(['Đặt', 'Cả dãy', 'Tháo', 'Xoay', 'Đổi hướng', 'Nâng, hạ', 'Cả hai bên', 'Chỉ một bên', 'Soi lực', 'Tắt soi lực', 'Thôi', 'Thu dây', 'Thả dây', 'Nhìn từ diều', 'Quăng câu', 'Quăng', 'Đổi mồi', 'Cất cần', 'Giật', 'Quấn dây', 'Nhả dây', 'Thu câu', 'Bỏ cá, thu câu']);
 const ENOUGH = 4;
 /** Signs that show a way or an errand keep clear of each other, the coach's own first. */
-const WAYS = new Set(['from', 'dock', 'ask', 'ring', 'star', 'ping']);
+const WAYS = new Set(['from', 'dock', 'ask', 'ring', 'star', 'ping', 'isle']);
 /** What is written on goods and friends makes way for a sign by so much at most, px. */
 const STAYS = 34;
 const rank = (t: Tag): number => { const c = t.cls.split(' ')[0]; return c === 'goal' ? 0 : WAYS.has(c) ? 1 : 2; };
@@ -227,7 +228,7 @@ export class Hud {
     this.drawBody(m);
     this.drawOrders(m, me);
     this.ride(m, seat, me, ground, dt);
-    this.drawTags(m, cam, me, dt);
+    this.drawTags(m, cam, me, seat, dt);
     this.hang(cam, on, dt);
   }
   /** Looks up now and then where the buttons and the announcements are. */
@@ -237,7 +238,7 @@ export class Hud {
     this.wallT = this.recheck ? 0.03 : 0.2;
     const touch = this.root.classList.contains('touch');
     const over = this.root.parentElement;
-    const all = [...this.toasts.children, ...this.banners.children, ...this.finds.children, this.coachBox, ...this.orderList.children, this.check.root, ...(touch && over ? over.querySelectorAll('.acts button, .menu-pads button, .status .pill, .bar, .gauge') : [])];
+    const all = [...this.toasts.children, ...this.banners.children, ...this.finds.children, this.coachBox, ...this.orderList.children, this.check.root, this.race.root, ...(touch && over ? over.querySelectorAll('.acts button, .menu-pads button, .status .pill, .bar, .gauge') : [])];
     this.walls = all.map((e) => boxOf(e.getBoundingClientRect())).filter((b) => b.r > b.l && b.b > b.t);
     // Only now it is known how much room a new label has.
     if (this.recheck && --this.recheck === 0 && this.brief && this.tipOf) {
@@ -386,7 +387,7 @@ export class Hud {
     return this.clockT - t < 35;
   }
 
-  private drawTags(m: Mirror, cam: Camera, me: Vec, dt: number): void {
+  private drawTags(m: Mirror, cam: Camera, me: Vec, seat: Drive | null, dt: number): void {
     const list = eventTags(m, me, this.guide);
     for (const x of this.pays) x.t += dt;
     this.pays = this.pays.filter((x) => x.t < 1.6);
@@ -444,7 +445,7 @@ export class Hud {
       const close = !bad && ((d.min !== undefined && i.temp < d.min + 8) || (d.max !== undefined && d.max < 50 && i.temp > d.max - 4));
       list.push({ cls: bad || close ? 'warn' : '', text: i.broken ? 'Hỏng' : `${i.temp.toFixed(0)} °C`, p: { x: i.track.p.x, y: i.track.p.y + 0.42, z: i.track.p.z } });
     }
-    list.push(...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.kite.tags(m, me), ...this.rod.tags(m, me), ...this.calls.tags(m, dt), ...this.signs);
+    list.push(...isleTags(m, me, seat), ...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.kite.tags(m, me), ...this.rod.tags(m, me), ...this.calls.tags(m, dt), ...this.signs);
     for (const x of this.pays) if (Math.hypot(x.p.x - me.x, x.p.z - me.z) < 40) list.push({ cls: 'pay', text: `+${x.xu} Xu`, p: { x: x.p.x, y: x.p.y + 0.95 + x.t * 0.45, z: x.p.z } });
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;

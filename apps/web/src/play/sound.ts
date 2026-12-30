@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { carries, strokes, type Hit, type Note, type Terrain, type Toll, type Vec, type WorldEvent } from '@starlight/sim';
+import { BUOYS, carries, strokes, type Hit, type Note, type Terrain, type Toll, type Vec, type WorldEvent } from '@starlight/sim';
 import { ZIP } from '../view/pops';
 import { Bronze } from './bronze';
 import { hall, Music, type Place } from './music';
@@ -21,6 +21,8 @@ import { DeepSound, WaterSound, type Wash } from './water';
 
 const PENTA = [0, 2, 4, 7, 9];
 const HORN = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
+/** How far the small bell on a lantern buoy carries, m. */
+const TINKLES = 46;
 const hz = (semi: number): number => 220 * Math.pow(2, semi / 12);
 
 /** All sound is made on the spot: no audio files. */
@@ -58,6 +60,7 @@ export class Sound {
   /** Where new sounds go: straight out, or through the ear that is nearer to them. */
   private to!: AudioNode;
   private birdAt = 0;
+  private buoyAt = 0;
   private chirpAt = [0, 0];
   private built = 0;
   private builtAt = -9;
@@ -203,6 +206,7 @@ export class Sound {
     this.ears.frequency.setTargetAtTime(under ? 620 : 20000, t, under ? 0.05 : 0.09);
     this.seabed!.frame(under, o.breath);
     this.water!.frame(o.ear, this.right, o.wash);
+    this.afloat(t, o.skies.gale);
     this.tune!.frame(o.place, o.night, o.speed);
   }
 
@@ -357,6 +361,17 @@ export class Sound {
       const side = (dx * this.right.x + dz * this.right.z) / Math.max(4, Math.hypot(dx, dz));
       this.from(side * 0.7, () => this.play(e, v, now));
     }
+  }
+  /** The swell rings the small bell on the nearest lantern buoy now and then, more often in a storm. */
+  private afloat(t: number, gale: number): void {
+    if (t < this.buoyAt) return;
+    this.buoyAt = t + (3.4 + 4.2 * Math.random()) / (1 + 1.4 * gale);
+    const far = BUOYS.map((b) => Math.hypot(b.x - this.ear.x, b.z - this.ear.z));
+    const d = Math.min(...far);
+    if (d > TINKLES) return;
+    const b = BUOYS[far.indexOf(d)];
+    const side = ((b.x - this.ear.x) * this.right.x + (b.z - this.ear.z) * this.right.z) / Math.max(4, d);
+    this.from(side * 0.7, () => this.bronze?.strike(this.to, -1 - b.no, 7, 0.1 + 0.1 * Math.random(), 0.5 * (1 - d / TINKLES) ** 1.5, 0, false));
   }
   /** The large ones carry across the water, and take their time to get here. */
   private toll(e: Toll): void {

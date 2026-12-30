@@ -288,6 +288,11 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .tag.star.hot > span { background: #ff9a4d; }
 .tag.warn > span { background: #a3304a; }
 .tag.ping > span { background: var(--jade); color: var(--deep); text-shadow: none; font-weight: 700; box-shadow: 0 0 0 2px rgb(255 255 255 / .75); }
+.tag.isle { font-size: 12.5px; --lane: #ffd9a0; }
+.tag.isle b::before { content: ''; display: inline-block; width: 8px; height: 10px; margin-right: 6px; border-radius: 45%; background: var(--lane); }
+.tag.village { --lane: #ffc233; }
+.tag.forge { --lane: #ff5a5f; }
+.tag.frost { --lane: #3da5ff; }
 .tag.mate > span { opacity: .78; font-size: 12.5px; }
 .tag.pay > span { color: var(--lamp); font-size: 16px; font-weight: 800; }
 .chat { position: absolute; left: 18px; bottom: 150px; width: 340px; display: grid; gap: 3px; font-size: 14.5px; }
@@ -592,6 +597,11 @@ h2 .edition { margin-left: 10px; }
 .stats b { display: block; font-size: 36px; line-height: 1; }
 /* Below the clock and the purse, until there is room between them and the orders. */
 @media (min-width: 1620px) { .says { top: 18px; } }
+/* Where the pills reach the middle of the screen, the clock of a race goes below them. */
+@media (max-width: 1440px) {
+  .race { top: 62px; }
+  .hud:has(.race:not([hidden])) .says { top: 180px; }
+}
 @media (max-width: 900px) {
   .parts, .split { grid-template-columns: 1fr; overflow: auto; }
   .menu-keys { display: none; }
@@ -711,7 +721,8 @@ h2 .edition { margin-left: 10px; }
 .touch .race .line, .touch .race .goal-m { font-size: 12px; line-height: 1.25; }
 .touch .race .time { font-size: 26px; }
 .touch.hud:has(.race:not([hidden])) .finds { top: 146px; }
-.touch.hud:has(.race:not([hidden])) .status .body { display: none; }
+/* It has the place of the second row and the third. */
+.touch.hud:has(.race:not([hidden])) .status :is(.body, .skies, .row > :nth-child(n + 4)) { display: none; }
 .touch .finds { right: max(10px, env(safe-area-inset-right)); top: 66px; width: 250px; }
 .touch .find p { font-size: 12px; }
 .touch .toasts { max-width: 40vw; font-size: 13px; }
