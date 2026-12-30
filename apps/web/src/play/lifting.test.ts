@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { presetPlan } from '@starlight/sim';
+import { MAT_IDS, presetPlan, type PresetId } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { town, words } from './follower';
 import { Lifting } from './lifting';
@@ -79,5 +79,36 @@ test('great: while one of them flies, the other gets the fireworks ready', () =>
   row('firework', floor.id, first.x, first.y + 1, first.z, first.id);
   t.wait(30);
   expect(words(binh.next())).toMatch(/đã sẵn 8 ống/);
+  t.h.game.world.dispose();
+}, 60000);
+
+test('great: without the money for it the sign points at the old machine that pays for it, not at one that hardly helps', () => {
+  const t = town('great', (terrain) => new Lifting(terrain), ['An', 'Bình']);
+  const [who, friend] = t.all;
+  const stamp = (plan: PresetId, x: number, z: number): void => {
+    t.go(who, x + 5, z);
+    expect(t.cmd(who, { c: 'stamp', plan: presetPlan(plan), x: Math.floor(x * 2), y: Math.round(t.w.terrain.ground(x, 9, z) * 2), z: Math.floor(z * 2), yaw: 0 })).toEqual([]);
+  };
+  stamp('cart', -58, 48);
+  stamp('drone', -50, 30);
+  t.go(who, -72, 26);
+  t.wait(60);
+  expect(who.next()!.sign!.text).toBe('Ráp máy bay ở đây');
+  for (const k of MAT_IDS) t.game.bag[k] = 0;
+  [t.game.xu, t.game.changed] = [1037, true];
+  t.wait(30);
+  const aid = who.next(1)!;
+  expect(aid.sign!.text).toBe('Tháo máy này');
+  expect(aid.sign!.p.x).toBeCloseTo(-50, -1);
+  expect(words(aid)).toMatch(/^Máy bay cẩu còn thiếu chừng \d+ Xu\. Tháo máy cũ ở nhãn vàng là đủ linh kiện: tới gần, nhìn vào nó, bấm B, chọn Của bạn, Tháo cả máy\.$/);
+  // Nobody is sent to a machine that somebody sits in.
+  t.sit(friend, aid.sign!.p);
+  t.wait(10);
+  expect(who.next(1)!.sign!.p.x).not.toBeCloseTo(-50, -1);
+  t.cmd(friend, { c: 'stand' });
+  const drone = [...who.m.cons.values()].find((c) => c.parts.some((p) => p.kind === 'fan'))!;
+  t.cmd(who, { c: 'scrap', con: drone.id });
+  t.wait(30);
+  expect(who.next(1)!.sign!.text).toBe('Ráp máy bay ở đây');
   t.h.game.world.dispose();
 }, 60000);

@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { addScaled, blueprintCost, CANAL, cargoDef, CELL, DIRS, dist, dot, forecast, isMachine, lack, partDef, presetPlan, priceOf, qConj, rotate, sub, v3, type Bag, type CargoKind, type Forecast, type Over, type Part, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, blueprintCost, CANAL, cargoDef, CELL, DIRS, dist, dot, forecast, isMachine, lack, type MatId, partDef, presetPlan, priceOf, qConj, rotate, sub, v3, type Bag, type CargoKind, type Forecast, type Over, type Part, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { crossing, dragOf, footAt, HIGH, signAt, span, take, Widening, type Aid, type Asked, type Foot, type Way } from './bridge';
 import type { Tool } from './hands';
@@ -29,6 +29,10 @@ const SPARES = 12;
 const DOWN = [1, 2.2] as const;
 /** A machine so far above or below cannot be got at, m. */
 const STOREY = 8;
+/** An old machine is worth the way to it when it leaves no more than this share still to be paid. A metre up or down counts as so many along the ground, and each Xu that is still missing as so many metres. */
+const LITTLE = 0.8;
+const STEEP = 3;
+const WORTH = 0.5;
 const leave = ({ afloat, aloft }: Trip): string => (afloat ? 'rời thuyền' : aloft ? 'xuống máy' : 'xuống xe');
 const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** Crates and melons swim: whatever fell off the boat is fished out again. Lower than that it has sunk, m. */
@@ -93,6 +97,9 @@ export class Carting {
   /** Where the drawing is to go up, and when that was last looked at, s. */
   private room: Foot | null = null;
   private roomAt = -1;
+  /** Which old machine is to be taken apart, and when that is looked at again, s. */
+  private spent: { at: Vec; enough: boolean } | null = null;
+  private oldAt = -1;
   private readonly cost: Bag;
   private readonly soar: Soar | null;
   /** Back to the goods, for what flies. */
@@ -196,7 +203,7 @@ export class Carting {
     return at && partPose(con, { ...on, ...at }).p;
   }
 
-  private build(m: Mirror, cart: Cart | null, time: number, { touch }: Asked, hold: Hold): Aid | null {
+  private build(m: Mirror, cart: Cart | null, time: number, { touch, me }: Asked, hold: Hold): Aid | null {
     const { plan, name, short, needs, or, beware, afloat } = this.trip;
     if (cart && this.lost(cart)) {
       const [said, there, back] = afloat ? ['Thuyền nằm trên cạn, không chạy được. ', 'Thuyền ở đây', 'dưới nước, chỗ có nhãn vàng.'] : [`${capital(short)} rơi xuống nước rồi. `, `${capital(short)} ở dưới này`, 'trên bờ.'];
@@ -207,7 +214,11 @@ export class Carting {
     const yard = this.yard(m, time);
     const sign = signAt(`Ráp ${short} ở đây`, yard.x, yard.y + HIGH, yard.z);
     const poor = this.poor(m);
-    if (poor) return { sign, line: [`${name} còn thiếu chừng ${poor} Xu. ${or ?? ''}Tháo máy cũ là lấy lại đủ linh kiện: nhìn vào máy, bấm `, ['B'], ', chọn Của bạn, Tháo cả máy.'] };
+    if (poor) {
+      const old = this.old(m, me, time);
+      const says = !old ? 'Tháo máy cũ là lấy lại linh kiện: nhìn vào máy' : old.enough ? 'Tháo máy cũ ở nhãn vàng là đủ linh kiện: tới gần, nhìn vào nó' : 'Tháo máy cũ ở nhãn vàng là bớt được một phần: tới gần, nhìn vào nó';
+      return { sign: old ? signAt('Tháo máy này', old.at.x, old.at.y + 1.6, old.at.z) : sign, line: [...(hold.ride ? ['Bấm ', ['E'], ' xuống đã. '] as Aid['line'] : []), `${name} còn thiếu chừng ${poor} Xu. ${or ?? ''}${says}, bấm `, ['B'], ', chọn Của bạn, Tháo cả máy.'] };
+    }
     if (hold.tool.t === 'stamp') return { sign, foot: { ...yard, plan }, line: [`Nhìn xuống ${afloat ? 'mặt nước ' : ''}chỗ có nhãn vàng rồi `, touch ? 'chạm Dựng.' : 'bấm chuột trái.', ' Thiếu gì thì bấm ', ['M'], touch ? '.' : ' mua đủ.'] };
     return { sign, line: [...(beware ? [`${beware} Dựng ${short} trước đã. `] : []), 'Bấm ', ['B'], `, chọn ${name} rồi dựng ở chỗ có nhãn vàng. Muốn tự ráp thì cần ${needs}.`] };
   }
@@ -227,6 +238,28 @@ export class Carting {
   private poor(m: Mirror): number {
     const { bag, xu } = m.town!;
     return Math.max(0, priceOf(lack(bag, this.cost)) - xu);
+  }
+  /** The old machine that pays for what is missing, or for most of it, without a long way there. Nobody sits in it. */
+  private old(m: Mirror, me: Vec | undefined, time: number): { at: Vec; enough: boolean } | null {
+    if (!me || time < this.oldAt) return this.spent;
+    this.oldAt = time + 0.5;
+    const { bag, xu } = m.town!;
+    const poor = this.poor(m);
+    let low = Infinity;
+    this.spent = null;
+    for (const c of m.cons.values()) {
+      if (c.anchored || !isMachine(c.parts) || m.locked(c)) continue;
+      const seat = c.parts.find((p) => p.kind === 'seat');
+      if (seat && sitter(m, partPose(c, seat).p)) continue;
+      const more: Bag = { ...bag };
+      for (const [k, n] of Object.entries(blueprintCost(c)) as [MatId, number][]) more[k] = (more[k] ?? 0) + n;
+      const left = Math.max(0, priceOf(lack(more, this.cost)) - xu);
+      if (left > poor * LITTLE) continue;
+      const at = partPose(c, seat ?? c.parts[0]).p;
+      const cost = Math.hypot(at.x - me.x, at.z - me.z) + Math.abs(at.y - me.y) * STEEP + left * WORTH;
+      if (cost < low) [low, this.spent] = [cost, { at, enough: !left }];
+    }
+    return this.spent;
   }
   /** Whether a machine gets anywhere as it is. */
   private goes(able: Forecast): boolean {
