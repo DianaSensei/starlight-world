@@ -27,6 +27,8 @@ interface Seen {
   news: { x: number; y: number; z: number };
   /** Where the town has it once the keys of this moment are heard. */
   town: { x: number; y: number; z: number };
+  /** Where the picture has the machine that somebody drives, if there is one. */
+  deck?: { x: number; y: number; z: number };
 }
 const goes = (i: PlayerInput, yaw: number): void => void Object.assign(i, { mx: Math.sin(yaw), mz: Math.cos(yaw), yaw, run: true });
 
@@ -72,7 +74,9 @@ function play(at: { x: number; z: number }, secs: number, keys: (t: number, i: P
     const me = mirror.players.get(mirror.you);
     const news = { ...me?.track.p ?? { x: 0, y: 0, z: 0 } };
     ahead.frame(mirror, terrain, nodes, real, 1 / 60);
-    if (me && real > LEAD && real < LEAD + secs) seen.push({ t: real - LEAD, x: me.track.p.x, y: me.track.p.y, z: me.track.p.z, news });
+    const decks = [...mirror.cons.values()].filter((c) => c.live).map((c) => c.bodies.values().next().value!.p);
+    const deck = me && decks.sort((a, b) => Math.hypot(a.x - me.track.p.x, a.z - me.track.p.z) - Math.hypot(b.x - me.track.p.x, b.z - me.track.p.z))[0];
+    if (me && real > LEAD && real < LEAD + secs) seen.push({ t: real - LEAD, x: me.track.p.x, y: me.track.p.y, z: me.track.p.z, news, deck: deck && { ...deck } });
   }
   return seen.map((s) => ({ ...s, town: town.find(([t]) => t >= s.t + LEAD + LINE + MORE / 2)![1] }));
 }
@@ -266,6 +270,39 @@ describe('the own bean in a shared town', () => {
       expect(Math.max(...seen.map((s, i) => (i ? (s.x - seen[i - 1].x) * 60 : 0))), name).toBeGreaterThan(5);
       const jolts = seen.slice(2).map((c, i) => Math.hypot(c.x - 2 * seen[i + 1].x + seen[i].x, c.z - 2 * seen[i + 1].z + seen[i].z) * 60);
       expect(Math.max(...jolts), name).toBeLessThan(3);
+    }
+  });
+  it('takes its first step at once on a cart at full speed, too', () => {
+    const at = 2;
+    const across = (s: Seen, seen: Seen[]): number => s.z - s.deck!.z - (seen[0].z - seen[0].deck!.z);
+    for (const way of [1, -1]) {
+      const seen = play({ x: -78, z: 40 }, 3, (t, i) => void (t > at && t < at + 0.2 && Object.assign(i, { mz: way })), cart());
+      const n = seen.findIndex((s) => s.t >= at) - 1;
+      const before = seen[n];
+      expect((before.x - seen[n - 1].x) * 60).toBeGreaterThan(4);
+      const first = seen.find((s) => s.t > at && Math.abs(across(s, seen) - across(before, seen)) > 0.03)!;
+      expect(first.t - at, `towards ${way}`).toBeLessThan(0.08);
+    }
+  });
+  it('hops along on one, past its counter and its posts', () => {
+    for (const yaw of [0.75, 1]) {
+      const seen = play({ x: -78, z: 40 }, 3, (t, i) => {
+        if (t > 1 && t < 2) goes(i, yaw * Math.PI);
+        i.jump = t > 1 && (t - 1) % 0.8 < 0.08;
+      }, cart(undefined, 'hawker'));
+      expect(jerk(seen), `towards ${yaw}`).toBeLessThan(3);
+    }
+  });
+  it('falls from a coast into the sea in one go', () => {
+    for (const [x, z, yaw] of [[-20, 20, -1.95], [55, 22, 2.6]]) {
+      const seen = play({ x, z }, 2.2, (t, i) => t > 0.2 && goes(i, yaw));
+      const wet = seen.findIndex((s) => s.y < -0.5);
+      expect(wet, `from ${x} ${z}`).toBeGreaterThan(0);
+      const v = seen.slice(1).map((s, k) => (s.y - seen[k].y) * 60);
+      const first = v.findIndex((u) => u < -5);
+      // It gets faster and faster up to the water, and only that slows it down.
+      for (let k = first + 1; k < wet + 6; k++) expect(v[k] - v[k - 1], `from ${x} ${z} at ${seen[k].t.toFixed(2)} s`).toBeLessThan(seen[k].y > 0 ? 2 : 3);
+      for (let k = first + 1; k < wet + 6; k++) expect(v[k], `from ${x} ${z} at ${seen[k].t.toFixed(2)} s`).toBeLessThan(-2);
     }
   });
   it('is not taken along by a wheel that turns below it', () => {
