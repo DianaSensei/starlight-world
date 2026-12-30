@@ -102,3 +102,17 @@ test('a size that was too heavy is remembered for two days, and no longer', () =
   expect(store.loadTop('high', true)).toBeUndefined();
   vi.useRealTimers();
 });
+
+test('a page that lost its card loads itself anew once, and not again and again', async () => {
+  vi.stubGlobal('sessionStorage', new Shelf(5000));
+  vi.useFakeTimers({ now: 1e12 });
+  expect(store.startsOver()).toBe(true);
+  vi.advanceTimersByTime(20_000);
+  expect(store.startsOver()).toBe(false);
+  vi.advanceTimersByTime(60_000);
+  expect(store.startsOver()).toBe(true);
+  // A browser that keeps nothing cannot tell whether it did.
+  vi.stubGlobal('sessionStorage', new Shelf(0));
+  expect(store.startsOver()).toBe(false);
+  vi.useRealTimers();
+});

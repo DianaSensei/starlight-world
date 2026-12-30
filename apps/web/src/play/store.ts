@@ -62,6 +62,7 @@ const KEY = 'phodau.key';
 const LAST = 'phodau.town';
 const TAB = 'phodau.tab';
 const IN = 'phodau.in';
+const ANEW = 'phodau.anew';
 /** A tab that is loaded again within this time goes on where it was, ms. */
 const BACK_MS = 30 * 60_000;
 
@@ -131,6 +132,14 @@ export const stayIn = (code: string): void => void tab(IN, code && `${code} ${Da
 export const stayedIn = (): string => {
   const [code, at] = tab(IN).split(' ');
   return code && Date.now() - Number(at) < BACK_MS ? code : '';
+};
+/** So soon, ms, a page that has just loaded itself anew does not do so again. */
+const SOON_MS = 60_000;
+/** Notes that this page loads itself anew. False when it did a short while ago, or when the browser lets it remember nothing. */
+export const startsOver = (): boolean => {
+  if (Date.now() - Number(tab(ANEW)) < SOON_MS) return false;
+  tab(ANEW, String(Date.now()));
+  return !!tab(ANEW);
 };
 /** Code of the town that was shared last from here. */
 export const lastTown = (): string => {
