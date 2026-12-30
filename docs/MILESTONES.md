@@ -166,6 +166,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 19 | Điều chỉnh | Card không còn chép qua chép lại những thứ không ai nhìn: bộ đệm chiều sâu của khung vẽ cuối, phần màu của bản đồ bóng, một lần xóa thừa | Bốn cảnh ở mức Cao: ảnh trước và sau không lệch một điểm nào; mỗi khung hình nhẹ đi ít nhất 1 ms ở chợ, nhà và bờ biển | Xong (#588) |
 | 20 | Sửa lỗi | Trình duyệt ngắt card đồ hoạ rồi trả lại thì nhà và cỏ không còn được vẽ nữa. Giờ trang tự lưu và mở lại phố | Card ngắt một lần: vào lại đúng phố, còn nguyên Xu; ở phố chung thì về đúng chỗ đang đứng. Ngắt lần nữa trong một phút, hoặc 8 giây không trở lại: trang chờ một cái bấm chứ không tự nạp mãi | Xong (#590) |
 | 21 | Điều chỉnh | Mẫu chỉ mang phần chương trình vẽ mà nó cần: vật đứng yên không mang phần đung đưa, bơi, trôi; màu sơn trộn ở góc thay vì ở từng điểm ảnh | Mức Cao, cỡ hình 1,4: chợ và nhà nhẹ đi ít nhất 0,3 ms, trang không chậm đi; ảnh trước và sau ở tám cảnh, vẽ theo cùng thứ tự, không điểm nào lệch quá một bậc màu | Xong (#591) |
+| 22 | Điều chỉnh | Khung nhìn không khựng khi rơi cạnh bến và không nhảy khi lặn xuống hay trồi lên. Có kịch bản `tools/play/calm.mjs` chơi mọi kiểu di chuyển và đo tiêu chí 5 | Trang thật ở 60 hình mỗi giây: đi, chạy, nhảy, rơi, bơi, lặn, lái, lên xuống xe, bay, đu dây, cưỡi rồng, khung nhìn không đổi tốc quá 16 m/s giữa hai hình và không tự xoay quá 1,5 rad/s | Xong (#595) |
 
 **Tiêu chí đạt**
 
