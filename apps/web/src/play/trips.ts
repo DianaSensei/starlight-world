@@ -43,7 +43,7 @@ export const TRIPS: readonly Trip[] = [
   {
     order: 'boat', plan: 'boat', name: 'Thuyền phao', short: 'thuyền', needs: 'sàn gỗ, phao hai bên, chân vịt chìm dưới nước, ghế lái và pin', could: (parts) => parts.some((p) => p.kind === 'float') && parts.some((p) => p.kind === 'prop' || p.kind === 'sail'), afloat: true, boxes: false, piece: 'món',
     // Alongside the quay, near enough to put the goods on it with dry feet.
-    yard: { ...v3(52.2, 0, 49.2), yaw: 3 }, stock: DEPOTS.market,
+    yard: { ...v3(52.2, 0, 49.2), yaw: 3, wet: true }, stock: DEPOTS.market,
     road: [v3(66, 0, 50), v3(88, 0, 67), v3(98, 0, 71), v3(104, 0, 71)], past: 11,
     drive: 'Quẹo sớm và êm, va mạnh là dưa vỡ.', arrive: 'Thuyền không có phanh: nhả ga từ sớm rồi trôi vào vòng sáng, người làng tự dỡ hàng.',
   },
@@ -62,4 +62,11 @@ export function onward({ road, past }: Pick<Trip, 'road' | 'past'>, p: Vec): Vec
   }
   while (at < road.length - 1 && Math.hypot(road[at].x - p.x, road[at].z - p.z) < past) at++;
   return road[at];
+}
+/** The way back to the goods that are still in store: the same road the other way round, then to where a machine can stand by them. */
+export function homeward({ road, past, afloat, yard, stock }: Pick<Trip, 'road' | 'past' | 'afloat' | 'yard' | 'stock'>, p: Vec): { to: Vec; end: boolean } {
+  const by = afloat ? yard : v3(stock.x + 5, stock.y, stock.z + 4);
+  const far = (q: Vec): number => Math.hypot(q.x - by.x, q.z - by.z);
+  const to = road.length && far(p) > far(road[0]) + past ? onward({ road: [...road].reverse(), past }, p) : null;
+  return to ? { to, end: false } : { to: by, end: true };
 }

@@ -23,7 +23,7 @@ import { guarded, KEEPER, setLaw, setPal, type Deeds } from './deeds';
 import { lift, putDown, record, treat } from './friends';
 import type { Player } from './players';
 import { skip, stepElements, untilHour } from './elements';
-import { hourAt, sunlight } from './terrain';
+import { DAY_SECONDS, hourAt, sunlight } from './terrain';
 import { untilSeason, type SkyWish } from './weather';
 import { BUILDINGS, DEPOTS } from './town';
 import { wear } from './hats';
@@ -510,7 +510,10 @@ export class Game {
       case 'resend':
         return this.resend(cmd.id);
       case 'sleep': {
-        skip(this, cmd.to === 'season' ? untilSeason(w.time) : untilHour(hourAt(w.time), cmd.to === 'day' ? 7 : 19.5));
+        const by = cmd.to === 'season' ? untilSeason(w.time) : untilHour(hourAt(w.time), cmd.to === 'day' ? 7 : 19.5);
+        // Two friends on the bench both ask for it: the second one would take a whole day more.
+        if (cmd.to !== 'season' && by > (DAY_SECONDS * 23) / 24) return cmd.to === 'day' ? 'Trời vừa sáng xong.' : 'Đêm vừa xuống xong.';
+        skip(this, by);
         // A new season announces itself.
         if (cmd.to !== 'season') this.note(0, 'info', cmd.to === 'day' ? 'Trời đã sáng.' : 'Đêm xuống rồi.');
         return;
