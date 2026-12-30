@@ -7,6 +7,7 @@ import { aim } from './aim';
 import { band } from './band';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
+import type { Street } from './street';
 import { outfit, passer } from './wear';
 
 interface Hang {
@@ -62,6 +63,7 @@ export class TownView {
   private wave = 0;
   /** Keeps the sea out of the moored boats. */
   dry: Dry | null = null;
+  street: Street | null = null;
   /** Called when a lantern catches fire: where, its paint, and which one of the wave it is. */
   onLight: (at: Vec, paint: number, no: number) => void = () => {};
 
@@ -209,6 +211,7 @@ export class TownView {
   /** Another town is shown: its lanterns simply are as they are. */
   forget(): void {
     for (const h of this.hangs) h.k = undefined;
+    this.street?.forget();
   }
   /** Lanterns of a finished order light up one after another, starting with the nearest. */
   private light(done: readonly string[], dt: number, eye: Vec): void {
@@ -239,6 +242,7 @@ export class TownView {
     this.boats(b, time, night, wake, spots);
     this.shades(b, dt, eye, me);
     this.light(done, dt, eye);
+    this.street?.draw(b, done, dt, time, night, eye, me, spots);
     for (const h of this.hangs) {
       const k = h.k ?? 0;
       if (h.pole) {

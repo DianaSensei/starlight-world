@@ -108,7 +108,7 @@ TWICE = {**fishes.FISHES, **{n: f for n, f in tackle.TACKLE.items() if n in ('c_
 # What else stands many times in the town, or is very fine, has a light model as well.
 FAR = {'t_house': .3, 't_gate': .3, 't_stall': .3, 't_cart': .25, 't_table': .25, 't_crates': .25, 't_kumquat': .3, 't_planter': .3, 't_fence': .25, 't_board': .4, 't_bench': .4, 't_barrel': .4,
        # Places and plain things of the town.
-       't_shrine': .3, 't_smithy': .3, 't_igloo': .4, 't_portal': .3, 't_toro': .35, 't_dango': .4, 't_post': .4, 't_greatlamp': .25, 't_banyan': .3, 't_curb': .35, 't_sapole': .35, 't_hut': .3, 't_crane': .3, 't_boat': .25, 't_sampan': .22, 't_thung': .2, 't_dock': .25, 't_pagoda': .25, 't_banner': .3,
+       't_shrine': .3, 't_smithy': .3, 't_igloo': .4, 't_portal': .3, 't_toro': .35, 't_dango': .4, 't_post': .4, 't_streetlamp': .3, 't_greatlamp': .25, 't_banyan': .3, 't_curb': .35, 't_sapole': .35, 't_hut': .3, 't_crane': .3, 't_boat': .25, 't_sampan': .22, 't_thung': .2, 't_dock': .25, 't_pagoda': .25, 't_banner': .3,
        't_brazier': .16, 't_mat': .25, 't_photowall': .2, 't_potframe': .25, 't_claypot': .3, 't_kiteden': .25, 't_greatlamp.paper': .45, 'fx_flame': .36,
        't_scale': .25, 'f_scale': .3, 'f_gaff': .5,
        't_zoetrope': .2, 't_campfire': .22, 't_snowbean': .22, 't_sledge': .22, 't_anvil': .35, 't_minecart': .2, 't_icecrystal': .4, 't_obsidian': .4, 't_rack': .22, 't_net': .3, 't_shells': .2, 't_parasol': .25, 't_sacks': .2, 't_pool': .25, 't_rill': .25,

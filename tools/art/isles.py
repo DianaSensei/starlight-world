@@ -593,6 +593,46 @@ def t_toro(s):
 
 
 @model
+def t_streetlamp(s):
+    """A lamp that the town puts up beside its paths: a bamboo pole with a crook, and on its tip an eye that knows when it gets dark."""
+    # Stones wedge it into the ground.
+    for i, (r, k) in enumerate(((.13, .088), (.12, .07), (.135, .08), (.115, .064), (.13, .076))):
+        a = i / 5 * TAU + .3
+        s.rock((math.cos(a) * r, k * .34, math.sin(a) * r), k, 'stone' if i % 2 else 'stone2', i + 3, .72, 2)
+    s.ball((-.05, .035, .16), .05, 'moss', (1.3, .45, 1), 8)
+    s.ball((.15, .03, -.06), .045, 'moss', (1, .45, 1.3), 8)
+    at = lambda y: (.012 * math.sin(y * 1.5), y, -.02 * math.sin(y * 1.1))  # noqa: E731
+    s.limb([at(y) for y in (0, .6, 1.2, 1.8, 2.4, 2.98)], .047, .034, 'bamboo', 12, 3, 0)
+    for i in range(7):
+        y = .28 + i * .42
+        s.torus(at(y), .0475 - y * .0044, .0055, 'bamboo2', 'y', 14, 5)
+        s.torus(at(y + .017), .046 - y * .0044, .0035, 'cream', 'y', 14, 4)
+    # Two leaves that nobody has cut off.
+    for y, d, l in ((1.96, .5, .26), (2.02, .95, .2)):
+        x, h, z = at(y)
+        s.blade((x - .03, h, z), (x - .03 - math.cos(d) * l, h + math.sin(d) * l * .55, z - .06), .034, .004, 'culm', .004)
+    # The crook, bound on with red cord.
+    s.limb([(.004, 2.3, .02), (.004, 2.62, .12), (.004, 2.86, .3), (.004, 2.9, .47), (.004, 2.84, .56)], .021, .012, 'bamboo2', 8, 4, .03)
+    for y, n in ((2.32, 5), (2.86, 0)):
+        for i in range(n):
+            s.torus((at(y)[0], y + i * .017, .008), .052, .0085, 'red', 'y', 14, 5)
+    s.limb([(.05, 2.34, .02), (.075, 2.24, .03), (.07, 2.14, .028)], .007, .006, 'red', 5, 3, 0)
+    s.ball((.07, 2.12, .028), .017, 'silkgold', seg=8)
+    s.lathe((.07, 2.0, .028), [(0, 0), (.02, .004), (.015, .07), (.009, .11), (0, .115)], 'red', 8, .2)
+    # What the lantern hangs from.
+    s.torus((.004, 2.8, .545), .02, .0055, 'iron2', 'x', 12, 5)
+    s.rod((.004, 2.78, .545), (.004, 2.7, .545), .0045, 'dark', 5)
+    # The eye that waits for the dark: a glass bead in a brass collar under a small roof, and its wire down to the lantern.
+    s.lathe((at(2.98)[0], 2.96, at(2.98)[2]), [(.036, 0), (.05, .012), (.05, .05), (.042, .062), (0, .062)], 'brass', 14)
+    s.ball((at(2.98)[0], 3.045, at(2.98)[2]), .036, 'cyan', (1, 1.05, 1), 14)
+    for i in range(3):
+        a = i / 3 * TAU + .5
+        s.rod((at(2.98)[0] + math.cos(a) * .042, 3.02, at(2.98)[2] + math.sin(a) * .042), (at(2.98)[0] + math.cos(a) * .042, 3.11, at(2.98)[2] + math.sin(a) * .042), .005, 'brass', 5)
+    s.lathe((at(2.98)[0], 3.1, at(2.98)[2]), [(.085, 0), (.088, .008), (.05, .035), (.018, .062), (.02, .078), (0, .09)], 'tile2', 14)
+    s.limb([(.03, 2.98, .03), (.034, 2.93, .14), (.026, 2.905, .3), (.022, 2.925, .46), (.012, 2.84, .54), (.006, 2.72, .546)], .0048, .0048, 'dark', 5, 4, 0)
+
+
+@model
 def t_dango(s):
     """A sign with a tasty picture: three sweet balls on a stick."""
     s.lathe((0, 0, 0), [(.24, 0), (.24, .07), (.15, .13), (.07, .17), (0, .17)], 'stone2', 16)
