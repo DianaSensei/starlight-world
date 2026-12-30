@@ -13,7 +13,7 @@ import { flight, landing, roomElsewhere, type Landing } from './carry';
 import { lacking, offer } from './cost';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
-import { BUMPS, parked, pick, taken, type Hit } from './pick';
+import { below, BUMPS, parked, pick, taken, type Hit } from './pick';
 import { Planning } from './planning';
 import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
@@ -212,7 +212,7 @@ export class Hands {
     const how = { from: eye.near, max: reach + 0.6, items: tool.t === 'none', pets: tool.t === 'feed' || (tool.t === 'brush' && tool.what === 'soap'), things: tool.t === 'none', beans: (tool.t === 'none' && !you.lifting) || tool.t === 'feed' || (tool.t === 'brush' && tool.what !== 'paint'), water: tool.t !== 'wire' && tool.t !== 'brush' && tool.t !== 'feed', skipItem: you.carry || undefined };
     this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, eye.dir, how);
     // Over the top of everything near: whatever lies below the reticle is meant.
-    if (tool.t === 'part' || tool.t === 'stamp') for (let k = 1; !this.hit && k < 12; k++) this.hit = pick(m, this.terrain, this.view.nodes, eye.pos, headed(eye.yaw, eye.pitch - k * 0.07), { ...how, max: 5.5 });
+    if (tool.t === 'part' || tool.t === 'stamp') this.hit ??= below((down) => pick(m, this.terrain, this.view.nodes, eye.pos, headed(eye.yaw, eye.pitch - down), how));
     if (tool.t === 'part') this.aimPart(tool.kind);
     else if (tool.t === 'stamp') {
       const asked = this.asked();

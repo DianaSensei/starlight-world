@@ -1,0 +1,206 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Host, Mirror, type ClientMsg, type ServerMsg } from '@starlight/net';
+import { Builder, gridCentre, idleInput, resourceNodes, Terrain, type Player, type PlayerInput, type World } from '@starlight/sim';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Ahead } from './ahead';
+import type { Link } from './link';
+
+let terrain: Terrain;
+let nodes: ReturnType<typeof resourceNodes>;
+beforeAll(async () => {
+  await RAPIER.init();
+  terrain = new Terrain();
+  nodes = resourceNodes(terrain);
+});
+
+/** Every way over the line takes so long, and up to so much more, s. */
+const LINE = 0.012;
+const MORE = 0.009;
+/** So long somebody stands there first. */
+const LEAD = 1.5;
+interface Seen {
+  t: number;
+  x: number;
+  y: number;
+  z: number;
+  /** Where the news has it. */
+  news: { x: number; y: number; z: number };
+  /** Where the town has it once the keys of this moment are heard. */
+  town: { x: number; y: number; z: number };
+}
+const goes = (i: PlayerInput, yaw: number): void => void Object.assign(i, { mx: Math.sin(yaw), mz: Math.cos(yaw), yaw, run: true });
+
+/** A shared town on a line that takes its time, and 60 pictures a second of the own bean in it. */
+function play(at: { x: number; z: number }, secs: number, keys: (t: number, i: PlayerInput) => void, set?: (w: World, p: Player) => void): Seen[] {
+  let seed = 7;
+  const late = (): number => LINE + ((seed = (seed * 16807) % 2147483647) / 2147483647) * MORE;
+  const down: { at: number; m: ServerMsg }[] = [];
+  const up: { at: number; m: ClientMsg }[] = [];
+  const host = new Host(RAPIER, 3, true);
+  const mirror = new Mirror();
+  const ahead = new Ahead();
+  let real = 0;
+  let clock = 0;
+  const peer = host.join((m) => down.push({ at: Math.max(down.at(-1)?.at ?? 0, clock + late()), m: structuredClone(m) }), 'An', 1);
+  if (typeof peer === 'string') throw new Error(peer);
+  const w = host.game.world;
+  const p = w.players.get(peer.id)!;
+  w.wish = { season: 1, kind: 'clear' };
+  p.body.setTranslation({ x: at.x, y: terrain.ground(at.x, 60, at.z) + 0.7, z: at.z }, true);
+  set?.(w, p);
+  const link = { online: true, send: (m: ClientMsg) => up.push({ at: Math.max(up.at(-1)?.at ?? 0, real + late()), m }) } as unknown as Link;
+  const town: [number, { x: number; y: number; z: number }][] = [];
+  const seen: Omit<Seen, 'town'>[] = [];
+  let [came, newest] = [0, 0];
+  for (let k = 0; k < (secs + LEAD + 0.2) * 60; k++) {
+    real += 1 / 60;
+    const input = idleInput();
+    if (real > LEAD) keys(real - LEAD, input);
+    ahead.say(link, input, real);
+    for (; clock < real; clock += 1 / 120) {
+      while (up.length && up[0].at <= clock) host.receive(peer.id, up.shift()!.m);
+      host.advance(1 / 120);
+      town.push([clock, { ...p.body.translation() }]);
+    }
+    for (; down.length && down[0].at <= real; down.shift()) {
+      const { m, at: then } = down[0];
+      if (m.t === 'snap' && m.time > newest) [newest, came] = [m.time, then];
+      mirror.take(m);
+    }
+    mirror.frame(1 / 60, 0.135 - Math.min(0.1, real - came), 1.6);
+    const me = mirror.players.get(mirror.you);
+    const news = { ...me?.track.p ?? { x: 0, y: 0, z: 0 } };
+    ahead.frame(mirror, terrain, nodes, real, 1 / 60);
+    if (me && real > LEAD && real < LEAD + secs) seen.push({ t: real - LEAD, x: me.track.p.x, y: me.track.p.y, z: me.track.p.z, news });
+  }
+  return seen.map((s) => ({ ...s, town: town.find(([t]) => t >= s.t + LEAD + LINE + MORE / 2)![1] }));
+}
+/** So far the picture is off on the ground, m: for all but a twentieth of the time. */
+const off = (seen: Seen[]): number => seen.map((s) => Math.hypot(s.x - s.town.x, s.z - s.town.z)).sort((a, b) => a - b)[Math.floor(seen.length * 0.95)];
+/** The market square has room to all sides here. */
+const SQUARE = { x: 14, z: 44 };
+const wall = (w: World): void => {
+  const b = new Builder();
+  b.box('wood', 0, 0, -5, 0, 5, 5);
+  b.con.id = w.id();
+  b.con.pos = gridCentre(-6, 6, 80);
+  w.rebuild(b.con);
+  w.setLive(b.con, false);
+};
+
+describe('the own bean in a shared town', () => {
+  it('takes its first step and stands still at once', () => {
+    const seen = play(SQUARE, 2, (t, i) => t > 0.2 && t < 1 && goes(i, Math.PI));
+    const first = seen.find((s) => Math.abs(s.z - seen[0].z) > 0.03)!;
+    expect(first.t).toBeLessThan(0.2 + 0.07);
+    const end = seen.at(-1)!;
+    const stands = seen.find((s) => s.t > 1 && Math.hypot(s.x - end.x, s.z - end.z) < 0.05)!;
+    expect(stands.t).toBeLessThan(1 + 0.2);
+    expect(Math.hypot(end.x - end.town.x, end.z - end.town.z)).toBeLessThan(0.03);
+  });
+  it('is where the town will have it when the keys are heard', () => {
+    expect(off(play({ x: -80, z: 40 }, 4, (t, i) => goes(i, t * 1.6)))).toBeLessThan(0.2);
+    // Up Wind hill.
+    expect(off(play({ x: 22, z: -8 }, 4, (t, i) => t % 2 < 1.4 && goes(i, Math.PI)))).toBeLessThan(0.25);
+  });
+  it('hops with the key and comes down once', () => {
+    const seen = play(SQUARE, 1.6, (t, i) => void (i.jump = t > 0.2 && t < 0.3));
+    const floor = seen[0].y;
+    expect(seen.find((s) => s.y > floor + 0.05)!.t).toBeLessThan(0.2 + 0.05);
+    expect(Math.max(...seen.map((s) => s.y - floor))).toBeGreaterThan(0.85);
+    const downs = seen.filter((s, i) => i > 0 && seen[i - 1].y > floor + 0.1 && s.y <= floor + 0.1);
+    expect(downs).toHaveLength(1);
+    expect(Math.max(...seen.map((s) => Math.abs(s.y - s.town.y)))).toBeLessThan(0.25);
+  });
+  it('hops on for a key pressed just before it is down', () => {
+    // The first hop ends at 0.75 s.
+    const seen = play(SQUARE, 1.8, (t, i) => void (i.jump = (t > 0.2 && t < 0.25) || (t > 0.72 && t < 0.77)));
+    const high = seen[0].y + 0.4;
+    expect(seen.filter((s, i) => i > 0 && seen[i - 1].y < high && s.y >= high)).toHaveLength(2);
+    expect(Math.max(...seen.map((s) => Math.abs(s.y - s.town.y)))).toBeLessThan(0.35);
+  });
+  it('still jumps just behind an edge', () => {
+    const ramp = (w: World, p: Player): void => {
+      const b = new Builder();
+      b.box('foundation', 0, 0, 0, 6, 2, 6);
+      b.con.id = w.id();
+      b.con.pos = gridCentre(20, 6, 84);
+      w.rebuild(b.con);
+      p.body.setTranslation({ x: 11, y: 5.4, z: 43.5 }, true);
+    };
+    const keys = (tap: number) => (t: number, i: PlayerInput): void => {
+      goes(i, Math.PI / 2);
+      i.jump = t > tap && t < tap + 0.05;
+    };
+    const walks = play(SQUARE, 1.2, keys(9), ramp);
+    const edge = walks.find((s) => s.y < walks[0].y - 0.05)!.t;
+    const seen = play(SQUARE, 1.2, keys(edge - 0.02), ramp);
+    expect(Math.max(...seen.map((s) => s.y))).toBeGreaterThan(walks[0].y + 0.6);
+    expect(Math.max(...seen.map((s) => Math.abs(s.y - s.town.y)))).toBeLessThan(0.45);
+  });
+  it('goes down a bank and over its edge without a jolt', () => {
+    const seen = play({ x: -25, z: 24 }, 1.2, (_, i) => goes(i, -Math.PI / 2));
+    // Nothing but the feet on uneven ground ever brings it up, and a fall never gets ahead of itself.
+    const steps = seen.slice(1).map((s, k) => s.y - seen[k].y);
+    expect(Math.max(...steps.filter((_, k) => seen[k].news.y > 0.8))).toBeLessThan(0.12);
+    expect(Math.min(...steps)).toBeGreaterThan(-0.3);
+  });
+  it('is never thrown about, wherever on the islands it runs and hops', () => {
+    let seed = 4 * 48271;
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    /** The largest change of speed from one picture to the next, m/s. */
+    const jolt = (at: { x: number; y: number; z: number }[]): number => {
+      const v = at.slice(1).map((s, k) => [s.x - at[k].x, s.y - at[k].y, s.z - at[k].z].map((d) => d * 60));
+      return Math.max(...v.slice(1).map((s, k) => Math.hypot(...s.map((x, i) => x - v[k][i]))));
+    };
+    const worse: number[] = [];
+    while (worse.length < 24) {
+      const [x, z] = [-110 + rnd() * 160, -75 + rnd() * 140];
+      if (terrain.at(x, z) < 1) continue;
+      const [yaw, turn, hops] = [rnd() * 6.28, (rnd() - 0.5) * 2, rnd() < 0.5];
+      const seen = play({ x, z }, 3, (t, i) => {
+        if (t % 1.5 < 1.1) goes(i, yaw + turn * t);
+        i.jump = hops && t % 0.7 < 0.08;
+      });
+      worse.push(jolt(seen) - jolt(seen.map((s) => s.town)));
+    }
+    worse.sort((a, b) => a - b);
+    expect(worse[12]).toBeLessThan(1);
+    expect(worse[23]).toBeLessThan(15);
+  }, 30000);
+  it('does not go into a wall', () => {
+    const seen = play({ x: -8, z: 40 }, 2.5, (_, i) => goes(i, Math.PI / 2 + 0.3), wall);
+    const most = Math.max(...seen.map((s) => s.town.x));
+    expect(seen.at(-1)!.z - seen[0].z).toBeLessThan(-1);
+    expect(Math.max(...seen.map((s) => s.x))).toBeLessThan(most + 0.06);
+    expect(Math.max(...seen.map((s) => s.x))).toBeGreaterThan(most - 0.06);
+    expect(off(seen)).toBeLessThan(0.45);
+  });
+  it('stays with the news while something else moves it', () => {
+    const seen = play(SQUARE, 1, (_, i) => goes(i, 0), (w, p) => {
+      const b = new Builder();
+      const seat = b.put('seat', 0, 0, 0);
+      b.con.id = w.id();
+      b.con.pos = gridCentre(28, 6, 88);
+      w.rebuild(b.con);
+      expect(w.sit(p, b.con.id, seat.id)).toBe(true);
+    });
+    expect(seen.every((s) => s.x === s.news.x && s.y === s.news.y && s.z === s.news.z)).toBe(true);
+  });
+});
+
+describe('what is told to the town', () => {
+  const told = (online: boolean, inputs: [number, Partial<PlayerInput>][]): ClientMsg[] => {
+    const sent: ClientMsg[] = [];
+    const ahead = new Ahead();
+    for (const [t, i] of inputs) ahead.say({ online, send: (m: ClientMsg) => sent.push(m) } as unknown as Link, { ...idleInput(), ...i }, t);
+    return sent;
+  };
+  it('a key at once, a look now and then', () => {
+    const sent = told(true, [[1, {}], [1.008, { yaw: 1 }], [1.016, { yaw: 1, jump: true }], [1.024, { yaw: 1 }], [1.032, { yaw: 2 }], [1.06, { yaw: 2 }]]);
+    expect(sent.map((m) => m.t === 'input' && [m.n, m.input.jump, m.input.yaw])).toEqual([[1, false, 0], [2, true, 1], [3, false, 1], [4, false, 2]]);
+  });
+  it('everything, without a number, in the own town', () => {
+    expect(told(false, [[1, {}], [1.008, {}]]).map((m) => m.t === 'input' && m.n)).toEqual([undefined, undefined]);
+  });
+});

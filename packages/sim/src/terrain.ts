@@ -334,6 +334,11 @@ export interface ResourceNode {
   /** Size factor for the picture. */
   s: number;
 }
+/** What stands in the way of a bean there: a trunk, or a ball half in the ground. */
+export function girth(n: ResourceNode): { r: number; tall: boolean } {
+  const tall = n.mat === 'bamboo' || n.mat === 'wood' || n.mat === 'latex';
+  return { r: n.mat === 'bamboo' ? 0.35 : tall ? 0.4 : 0.7 * n.s, tall };
+}
 export function resourceNodes(t: Terrain): ResourceNode[] {
   const out: ResourceNode[] = [];
   let id = 1;

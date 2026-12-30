@@ -11,6 +11,8 @@ export interface Peer {
   /** Construct whose joint loads this player is looking at. */
   watch: number;
   last: number;
+  /** Number of its last input, 0 when it does not count them. */
+  heard: number;
   /** Last body report sent. */
   body: string;
   run: string;
@@ -80,7 +82,7 @@ export class Host {
     const old = tab && [...this.peers.values()].find((p) => p.tab === tab && p.mark === mark);
     if (old) return this.back(old, send);
     if (this.peers.size >= MAX_PLAYERS) return `Phố này đã đủ ${MAX_PLAYERS} đậu.`;
-    const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0, body: '|0', run: '', mark, tab };
+    const peer: Peer = { id: this.nextPeer++, send, watch: 0, last: 0, heard: 0, body: '|0', run: '', mark, tab };
     this.peers.set(peer.id, peer);
     const bean = this.game.world.addPlayer(peer.id, name, color);
     enrol(this.game, bean, mark);
@@ -165,8 +167,11 @@ export class Host {
     const pl = w.players.get(id);
     const peer = this.peers.get(id);
     if (!pl || !peer) return;
-    if (m.t === 'input') pl.input = m.input;
-    else if (m.t === 'cmd') {
+    if (m.t === 'input') {
+      // A short tap can begin and end between two steps of the world.
+      if (m.input.jump && !pl.input.jump) pl.asked = w.time;
+      [pl.input, peer.heard] = [m.input, m.n ?? 0];
+    } else if (m.t === 'cmd') {
       const hat = pl.hat;
       this.game.command(id, m.cmd);
       if (pl.hat !== hat) this.who();
@@ -385,8 +390,9 @@ export class Host {
         gauges.push(row);
       }
     }
+    const heard = [...this.peers.values()].filter((p) => p.heard).map((p): [number, number] => [p.id, p.heard]);
     return {
-      t: 'snap', time: r4(w.time), bodies, gauges, tug: w.tug && r3(w.tug.x),
+      t: 'snap', time: r4(w.time), bodies, gauges, tug: w.tug && r3(w.tug.x), heard: heard.length ? heard : undefined,
       items: [...w.items.values()].map((i) => {
         const p = w.itemPos(i.id);
         const q = w.itemRot(i.id);

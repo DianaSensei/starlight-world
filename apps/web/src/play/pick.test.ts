@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror } from '@starlight/net';
-import { blocked, buildPreset, BUILDINGS, CRAGS, gridCentre, resourceNodes, toBlueprint } from '@starlight/sim';
+import { blocked, buildPreset, BUILDINGS, CRAGS, gridCentre, resourceNodes, toBlueprint, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
-import { taken } from './pick';
+import { below, pick, taken } from './pick';
 
 /** What the preview calls free is built with one click: it has to see exactly what the rules see. */
 test('the preview and the rules agree on what stands in the way', async () => {
@@ -42,4 +42,31 @@ test('the preview and the rules agree on what stands in the way', async () => {
   look(-70, 44, 4);
   expect(hits).toBeGreaterThan(1000);
   expect(odd).toEqual([]);
+}, 20000);
+
+test('what is held stays as far away as the hands go, however far off the look ends', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const m = new Mirror();
+  h.join((s) => m.take(s), 'Đậu', 1);
+  const { terrain } = h.game.world;
+  // On the open square, from the eyes of whoever stands there up to a view from far above the shoulder.
+  for (const high of [1.4, 2.4, 3.6]) {
+    const eye = v3(-74.02, terrain.ground(-74.02, 9, 44.03) + high, 44.03);
+    const at = (pitch: number): number => {
+      const cast = (down: number): ReturnType<typeof pick> => pick(m, terrain, [], eye, v3(Math.sin(1.2) * Math.cos(pitch - down), Math.sin(pitch - down), Math.cos(1.2) * Math.cos(pitch - down)), { max: 9.6 });
+      const hit = cast(0) ?? below(cast);
+      return hit ? Math.hypot(hit.at.x - eye.x, hit.at.z - eye.z) : 0;
+    };
+    let was = at(0.3);
+    let least = Infinity;
+    for (let pitch = 0.3; pitch > -0.12; pitch -= 0.01) {
+      const now = at(pitch);
+      least = Math.min(least, now);
+      // A little nod moves it by less than a block.
+      expect(Math.abs(now - was), `${high} m up, ${pitch.toFixed(2)}`).toBeLessThan(0.5);
+      was = now;
+    }
+    expect(least).toBeGreaterThan(8);
+  }
 }, 20000);

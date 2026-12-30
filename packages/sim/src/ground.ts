@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { MAP, MAP_D, MAP_W, SKY } from './terrain';
+import { girth, MAP, MAP_D, MAP_W, SKY } from './terrain';
 import type { World } from './world';
 
 /** The height map, the island in the sky, trees and rocks, as bodies that never move. */
@@ -14,9 +14,8 @@ export function layGround(w: World): RAPIER.Collider[] {
   );
   const sky = phys.createCollider(R.ColliderDesc.cylinder(3, SKY.r).setTranslation(SKY.x, SKY.h - 3, SKY.z).setFriction(0.9));
   for (const n of w.nodes) {
-    const r = n.mat === 'bamboo' ? 0.35 : n.mat === 'wood' || n.mat === 'latex' ? 0.4 : 0.7;
-    const tall = n.mat === 'bamboo' || n.mat === 'wood' || n.mat === 'latex';
-    phys.createCollider((tall ? R.ColliderDesc.cylinder(1.6, r) : R.ColliderDesc.ball(r * n.s)).setTranslation(n.x, n.y + (tall ? 1.4 : 0.25), n.z).setFriction(0.6));
+    const { r, tall } = girth(n);
+    phys.createCollider((tall ? R.ColliderDesc.cylinder(1.6, r) : R.ColliderDesc.ball(r)).setTranslation(n.x, n.y + (tall ? 1.4 : 0.25), n.z).setFriction(0.6));
   }
   return [land, sky];
 }
