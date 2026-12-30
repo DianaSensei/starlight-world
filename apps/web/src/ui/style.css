@@ -373,6 +373,13 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .invite .way { font-weight: 600; }
 .invite p { user-select: text; -webkit-user-select: text; pointer-events: auto; overflow-wrap: anywhere; }
 #ui .invite button { flex: none; }
+.bring .foot { flex-wrap: wrap; }
+.bring .foot > :first-child { flex: 1 1 180px; }
+#ui .bring button { flex: none; }
+.bring .rowb { display: flex; gap: 8px; }
+.bring label { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.bring input { width: 150px; }
+.bring .bad { color: #ff9c9c; font-weight: 600; }
 .folk .who { display: flex; align-items: center; gap: 9px; }
 .folk .who i { width: 14px; height: 18px; border-radius: 50%; flex: none; }
 #ui .folk .tabs button:disabled { opacity: .55; cursor: default; }

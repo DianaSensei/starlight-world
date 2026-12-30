@@ -20,6 +20,7 @@ import { Riding } from './riding';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
 import { Ahead } from './ahead';
+import { bring, codeFor } from './bring';
 import { Eye } from './camera';
 import { Coach } from './coach';
 import { snowy } from './carry';
@@ -44,7 +45,7 @@ import { bare, drum } from './drumming';
 import { myLion, prance } from './lion';
 import { washOf } from './water';
 import { Touch } from './touch';
-import { clearGame, FINGERS, lastTown, loadBar, loadGame, loadSettings, saveBar, saveSettings, saveTown, setAside, stayedIn, stayIn } from './store';
+import { clearGame, FINGERS, lastTown, loadBar, loadGame, loadSettings, myKey, saveBar, saveSettings, saveTown, setAside, stayedIn, stayIn } from './store';
 import { atHome, codeOf, linkTo, Neighbours } from './where';
 
 const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
@@ -247,7 +248,8 @@ export class App {
   /** Code of the shared town. */
   private town = '';
   private readonly near = new Neighbours(GIVEN, location);
-  private online(code: string, again = false): void {
+  /** `reads`: with the way in for friends on the screen, so the mouse stays free. */
+  private online(code: string, again = false, reads = false): void {
     this.link.close();
     if (again) stayIn(code);
     const first = this.attach();
@@ -265,7 +267,19 @@ export class App {
       // Loaded anew, this tab goes back in by itself.
       over: (why, old) => (old ? location.reload() : this.backHome(why)),
     }, again);
-    this.play();
+    this.play(!reads);
+    if (reads) this.open('pause');
+  }
+  /** Takes the own town to the server and goes on there. */
+  private async bring(code: string): Promise<string> {
+    const { link } = this;
+    if (!(link instanceof SoloLink)) return '';
+    const why = await bring(SERVER, code, { key: myKey(), name: this.myName, save: link.host.game.save() });
+    if (why || link !== this.link) return why;
+    this.closePanel(false);
+    this.online(code, false, true);
+    this.hud.note({ kind: 'good', text: `Phố ${code} đã mở. Phố riêng ở máy này vẫn còn nguyên.` });
+    return '';
   }
   cmd(c: Command): void {
     this.link.send({ t: 'cmd', cmd: c });
@@ -296,7 +310,7 @@ export class App {
     });
     this.ui.append(this.menuBox);
   }
-  private play(): void {
+  private play(looks = true): void {
     if (!this.link.play(true)) {
       this.solo(false);
       this.link.play(true);
@@ -309,7 +323,7 @@ export class App {
     if (this.keys.touch) void document.documentElement.requestFullscreen?.().catch(() => {});
     this.facing = false;
     this.lookAhead();
-    this.keys.lock();
+    if (looks) this.keys.lock();
   }
   /** Set once the look has been turned to where the game goes on. A shared town takes a moment to come in. */
   private facing = false;
@@ -369,6 +383,7 @@ export class App {
     this.lens.close();
     const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
       settings: this.settings, pace: this.stage.pace, apply: () => this.apply(), known: !!t, sandbox: !!t?.sandbox, sky: t?.sandbox ? skyBox(t, (c) => this.cmd(c)) : null, folk: t && this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
+      bring: SERVER && t && this.link instanceof SoloLink ? { m: this.mirror, suggest: () => codeFor(this.settings.name), bring: (code) => this.bring(code) } : null,
       more: t && this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
         this.closePanel(true);
         this.keys.press(code);
