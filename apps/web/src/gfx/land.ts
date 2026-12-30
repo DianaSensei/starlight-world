@@ -9,6 +9,7 @@ import { Batch, type Model } from './kit';
 import { shrubAt } from './shrubs';
 import type { Sight } from './sight';
 import { slopes } from './slopes';
+import { Levels } from './thinner';
 
 /** The bed goes on this far behind the end of the map, metres: clear water would show that there is nothing. */
 const BEYOND = 260;
@@ -59,19 +60,30 @@ export function landTiles(t: Terrain): Ground[] {
   out.push(g);
   return out;
 }
-/** Ground of the whole map, and the bed around it. */
-export function landMesh(scene: Scene, t: Terrain, mat: Material): void {
-  for (const g of landTiles(t)) {
-    const d = new VertexData();
-    d.positions = g.pos;
-    d.normals = g.nor;
-    d.indices = g.idx;
-    const m = new Mesh('land', scene);
-    d.applyToMesh(m);
-    m.material = mat;
-    m.receiveShadows = true;
-    m.isPickable = false;
-    m.freezeWorldMatrix();
+/** Ground of the whole map, and the bed around it: every square has fewer triangles the farther away it is. */
+export class Land {
+  private readonly squares: { m: Mesh; levels: Levels; low: Vec; high: Vec }[] = [];
+  constructor(scene: Scene, t: Terrain, mat: Material) {
+    for (const g of landTiles(t)) {
+      const d = new VertexData();
+      d.positions = g.pos;
+      d.normals = g.nor;
+      d.indices = g.idx;
+      const m = new Mesh('land', scene);
+      d.applyToMesh(m);
+      m.material = mat;
+      m.receiveShadows = true;
+      m.isPickable = false;
+      m.freezeWorldMatrix();
+      const { minimum: low, maximum: high } = m.getBoundingInfo();
+      this.squares.push({ m, levels: new Levels(m, g, m.subMeshes), low, high });
+    }
+    // The bed has no triangle too many, and its rim is the rim of the map.
+    this.squares.pop();
+  }
+  /** As many triangles as the eye can tell from the whole ground. */
+  fit(sight: Sight): void {
+    if (sight.thinner) for (const { m, levels, low, high } of this.squares) if (levels.fit(sight.thinner, sight.gap(low, high) * sight.dot)) m.subMeshes = levels.now;
   }
 }
 

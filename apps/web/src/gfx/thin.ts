@@ -1,4 +1,6 @@
 import { MeshoptSimplifier as Simplifier } from 'meshoptimizer/simplifier';
+import { Glance } from './glance';
+import { HALF } from './steps';
 
 /** The corners of a model, laid out as in `Model`. */
 export interface Corners {
@@ -7,28 +9,45 @@ export interface Corners {
   col: Float32Array;
   surf: Float32Array;
 }
+export type Triangles = Uint16Array | Uint32Array;
 
-/** How much a bend and a change of colour weigh against a shift: one of these is as bad as the whole of `off`. */
-export const WEIGH = { bend: 0.5, tint: 0.2 };
-/** So much of its surface a part may lose or win, in each of its colours; and all of them together in that colour. Nobody misses what has less than `spot` by `spot` dots. */
-export const KEEP = { share: 0.15, tries: 3, spot: 3, sum: 0.3, blot: 6 };
+/** A bend and a change of colour that are as bad as a shift by the whole of `off`. */
+const BEND = 2;
+const TINT = 5;
+const WEIGHT: readonly number[] = [BEND, BEND, BEND, TINT, TINT, TINT, TINT, TINT, TINT, TINT];
+/** Where it looks different after all, its corners have to stay, and it is tried again: so often. */
+const TRIES = 5;
+
+/** How rough the surfaces are that the shader bends, see `WAVE`, `DRIFT` and `SWIM`: cloth, weed, tails, fish and squid. Fewer corners would make them stiff. */
+const LIVELY: readonly number[] = [0.875, 0.785, 0.665, 0.2314, 0.2902];
+/** For the simplifier: a corner that has to stay where it is, and one on the line between two colours, which has to stay on that line. */
+const FIXED = 1;
+const EDGE = 2;
+/** Colours this far apart, 0..1, have a line between them. */
+const APART = 0.06;
 
 export const ready: Promise<void> = Simplifier.ready;
 
-/** The triangles `idx` over the corners of a model, as few as will do while no surface moves farther than `off` metres. Only for eyes that take such a shift for nothing. */
-export function thin(m: Corners, idx: Uint32Array, off: number): Uint32Array {
+/** The triangles `idx` over the corners of a model, as few as will do while no surface moves farther than `off` metres and it looks the same from where that is hardly to be seen. */
+export function thin(m: Corners, idx: Triangles, off: number): Uint32Array {
   const { pos, nor, col, surf } = m;
   const n = pos.length / 3;
   const size = Simplifier.getScale(pos, 3);
-  const all = new Float32Array(n * 10);
+  // Seven numbers for the colour and the surface of a corner behind the three of its normal.
+  const looks = new Float32Array(n * 10);
+  const fixed = new Uint8Array(n);
   for (let v = 0; v < n; v++) {
-    all.set(nor.subarray(v * 3, v * 3 + 3), v * 10);
-    for (let k = 0; k < 3; k++) all[v * 10 + 3 + k] = Math.sqrt(col[v * 3 + k]);
-    all.set(surf.subarray(v * 4, v * 4 + 4), v * 10 + 6);
+    for (let k = 0; k < 10; k++) looks[v * 10 + k] = k < 3 ? nor[v * 3 + k] : k < 6 ? Math.sqrt(col[v * 3 + k - 3]) : surf[v * 4 + k - 6];
+    if (LIVELY.some((x) => Math.abs(surf[v * 4] - x) < 0.006)) fixed[v] = FIXED;
   }
-  // Parts that touch nowhere, and in each of them the colours.
-  const spot = Simplifier.generatePositionRemap(pos, 3);
-  const to = Uint32Array.from({ length: n }, (_, v) => spot[v]);
+  const to = Simplifier.generatePositionRemap(pos, 3);
+  for (let v = 0; v < n; v++) {
+    if (to[v] === v || fixed[v]) continue;
+    for (let k = 3; k < 10; k++) if (Math.abs(looks[v * 10 + k] - looks[to[v] * 10 + k]) > APART) fixed[v] = fixed[to[v]] = EDGE;
+  }
+  // All corners at one place are of one mind.
+  for (let v = 0; v < n; v++) if (fixed[to[v]] === EDGE) fixed[v] = EDGE;
+  // Parts that touch nowhere.
   const root = (v: number): number => {
     while (to[v] !== v) v = to[v] = to[to[v]];
     return v;
@@ -38,74 +57,21 @@ export function thin(m: Corners, idx: Uint32Array, off: number): Uint32Array {
     to[root(idx[i + 1])] = a;
     to[root(idx[i + 2])] = a;
   }
-  const names = new Map<string, number>();
-  const tints = new Map<string, number>();
-  const kind = new Uint32Array(n);
-  const partOf: number[] = [];
-  const tintOf: number[] = [];
-  for (let v = 0; v < n; v++) {
-    const part = root(v);
-    let hue = '';
-    for (let k = 3; k < 10; k++) hue += `,${Math.round(all[v * 10 + k] * 6)}`;
-    const key = part + hue;
-    let id = names.get(key);
-    if (id === undefined) {
-      names.set(key, (id = names.size));
-      partOf.push(part);
-      if (!tints.has(hue)) tints.set(hue, tints.size);
-      tintOf.push(tints.get(hue)!);
-    }
-    kind[v] = id;
+  const parts = Uint32Array.from({ length: n }, (_, v) => root(v));
+  const glance = new Glance(m, idx, off / HALF, parts);
+  const by = off / size;
+  for (let k = 1; ; k++) {
+    const [got] = Simplifier.simplifyWithAttributes(Uint32Array.from(idx), pos, 3, looks, 10, WEIGHT.map((w) => w * by), fixed, 0, by, ['Permissive', 'PreserveFolds']);
+    const torn = glance.changed(got, fixed, FIXED);
+    if (!torn.size) return got;
+    // What will not do at all stays whole.
+    if (k === TRIES) return Uint32Array.from([...got.filter((v) => !torn.has(parts[v])), ...idx.filter((v) => torn.has(parts[v]))]);
   }
-  const dot = off * 2;
-  const areas = (l: Uint32Array): Float64Array => {
-    const out = new Float64Array(names.size);
-    for (let i = 0; i < l.length; i += 3) {
-      const [a, b, c] = [l[i] * 3, l[i + 1] * 3, l[i + 2] * 3];
-      const [ux, uy, uz, wx, wy, wz] = [pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2], pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]];
-      const s = Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 6;
-      for (let k = 0; k < 3; k++) out[kind[l[i + k]]] += s;
-    }
-    return out;
-  };
-  const done: Uint32Array[] = [];
-  let left = idx;
-  for (let k = 0, e = off; left.length; k++, e /= 2) {
-    if (k === KEEP.tries) {
-      done.push(left);
-      break;
-    }
-    const by = e / size;
-    const [tint, bend] = [by / WEIGH.tint, by / WEIGH.bend];
-    const [got] = Simplifier.simplifyWithAttributes(left, pos, 3, all, 10, [bend, bend, bend, tint, tint, tint, tint, tint, tint, tint], null, 0, by, ['Permissive', 'PreserveFolds', 'Sparse']);
-    const [was, is] = [areas(left), areas(got)];
-    const whole = new Map<number, number>();
-    was.forEach((s, i) => whole.set(partOf[i], (whole.get(partOf[i]) ?? 0) + s));
-    const torn = new Set<number>();
-    const [sum, lost] = [new Float64Array(tints.size), new Float64Array(tints.size)];
-    was.forEach((s, i) => {
-      const d = Math.abs(is[i] - s);
-      sum[tintOf[i]] += s;
-      lost[tintOf[i]] += d;
-      if (d > (KEEP.spot * dot) ** 2 && d > KEEP.share * s + 0.02 * whole.get(partOf[i])!) torn.add(partOf[i]);
-    });
-    was.forEach((s, i) => {
-      const t = tintOf[i];
-      if (lost[t] > (KEEP.blot * dot) ** 2 && lost[t] > KEEP.sum * sum[t] && Math.abs(is[i] - s) > KEEP.sum * s) torn.add(partOf[i]);
-    });
-    const pick = (l: Uint32Array, bad: boolean): Uint32Array => {
-      const out: number[] = [];
-      for (let i = 0; i < l.length; i += 3) if (torn.has(root(l[i])) === bad) out.push(l[i], l[i + 1], l[i + 2]);
-      return Uint32Array.from(out);
-    };
-    done.push(pick(got, false));
-    left = pick(left, true);
-  }
-  const out = new Uint32Array(done.reduce((s, l) => s + l.length, 0));
-  let o = 0;
-  for (const l of done) {
-    out.set(l, o);
-    o += l.length;
-  }
-  return out;
+}
+
+/** The same for a square of the ground. Its rim stays as it is, so that it fits its neighbours whatever step those are at. */
+export function thinGround(pos: Float32Array, nor: Float32Array, idx: Triangles, off: number): Uint32Array {
+  const by = off / Simplifier.getScale(pos, 3);
+  const bend = by * 10;
+  return Simplifier.simplifyWithAttributes(Uint32Array.from(idx), pos, 3, nor, 3, [bend, bend, bend], null, 0, by, ['LockBorder'])[0];
 }

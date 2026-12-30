@@ -1,6 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Vec } from '@starlight/sim';
+import type { Thinner } from './thinner';
 
 /** Still things are sorted again once the eye has moved or turned this much, so the view is kept wider by as much. */
 const STEP = 1.5;
@@ -31,6 +32,10 @@ export class Sight {
   readonly casters = new Map<unknown, { shade(map: number): boolean; whole(): void }>();
   /** Changes when still things need sorting again. */
   turn = 0;
+  /** Makes what is far away lighter, where there is one. */
+  thinner: Thinner | null = null;
+  /** How wide a dot of the picture is one metre away, m. */
+  dot = 0;
   private readonly at = new Vector3(0, -1e4, 0);
   private readonly f = new Vector3(0, 0, 1);
   private readonly r = new Vector3(1, 0, 0);
@@ -53,13 +58,14 @@ export class Sight {
   private hz = 1;
   private side = -1;
 
-  /** `sun` points the way the light travels. */
-  update(c: FreeCamera, aspect: number, sun: Vector3): void {
+  /** `sun` points the way the light travels; `high`: how many dots the picture has from top to bottom. */
+  update(c: FreeCamera, aspect: number, sun: Vector3, high = 1080): void {
     this.at.copyFrom(c.position);
     c.getDirectionToRef(FORWARD, this.f);
     c.getDirectionToRef(SIDE, this.r);
     c.getDirectionToRef(HIGH, this.u);
     const t = Math.tan(c.fov / 2);
+    this.dot = (2 * t) / high;
     this.ty = t + TURN * (1 + t * t);
     this.tx = t * aspect + TURN * (1 + t * t * aspect * aspect);
     this.corner = Math.hypot(1, this.tx, this.ty);
@@ -124,6 +130,17 @@ export class Sight {
     const eye = still ? this.lastAt : this.at;
     const d = span(p.x - eye.x, p.y - eye.y, p.z - eye.z) - wide;
     return d <= far && (!from || d > from);
+  }
+
+  /** How far away a place is, m. Still things are told how near it may come before they are sorted again. */
+  off(p: Vec, still: boolean): number {
+    return span(p.x - this.at.x, p.y - this.at.y, p.z - this.at.z) - (still ? STEP : 0);
+  }
+
+  /** How far away the nearest place in a box is, m. */
+  gap(low: Vec, high: Vec): number {
+    const { x, y, z } = this.at;
+    return span(Math.max(0, low.x - x, x - high.x), Math.max(0, low.y - y, y - high.y), Math.max(0, low.z - z, z - high.z));
   }
 
   /** Whether wet ground in the picture can shine back a lantern that hangs there. */
