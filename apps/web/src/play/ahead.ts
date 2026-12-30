@@ -12,22 +12,30 @@ const SAYS = 0.033;
 const MOST = 0.5;
 /** An input that came through quickly tells for so long how fast the line can be, s. */
 const TELLS = 3;
-/** How fast the guess comes and goes when the legs take over or let go, 1/s. */
+/** How fast the guess comes when the legs take over, 1/s. */
 const EASES = 6;
-/** On a machine that goes faster than the first of these the picture leaves the guess, and takes it up again when it is slower than the second, m/s. */
+/** On a machine that goes faster than the first of these the guess stays on board; it may leave it again when that is slower than the second, m/s. */
 const GOES = 1.2;
 const RESTS = 0.5;
-/** That takes its time, for the bean falls back to where the news has it, 1/s. */
-const YIELDS = 2.5;
-/** The spring in the legs brings the body up to a new height at this rate, 1/s. */
+/** So far below the feet that is still looked for: over a rail and in a hop the bean is on board, m. */
+const BELOW = 2.5;
+/** When the legs let go, or the news has left such a machine, the picture goes over to where that has the bean, softly, 1/s. */
+const YIELDS = 7;
+/** The edge that keeps the guess on board is found by halving a step so often. */
+const HALVES = 4;
+/** The spring in the legs brings the body up to a new height at this rate, and in the air a wrong height is put right at that, 1/s. */
 const RISES = 14;
+const DRIFTS = 5;
 /** Going down no floor is faster than that, m/s. */
 const STEEP = 8;
-/** A fall that the news lags behind by more than this is none, m. */
+/** A fall that the news lags behind by more than this is none, m, if it is slower there by so much as well, m/s: a deep one that began a little later there is as fast. */
 const WRONG = 0.45;
+const SLOWER = 3;
 /** The way ahead is felt in such steps, m. */
 const STEP = 0.3;
 const TOES = 0.36;
+/** So wide is a foot: with that much of it over an edge it still stands. */
+const SOLE = 0.17;
 
 /** Where the model has been: when, and how far the legs alone and with all that holds them up would have brought it by then. */
 interface Mark {
@@ -88,7 +96,6 @@ export class Ahead {
   private stood = false;
   private late = 0;
   private share = 0;
-  private ends = false;
   private readonly v = v3();
   /** What holds the bean up or carries it on, for a bean that walks, m/s. */
   private readonly drag = v3();
@@ -99,10 +106,16 @@ export class Ahead {
   /** The machine under the feet, and whether that carries the bean along. */
   private bed: { con: number; g: number; at: Vec; p: Vec } | null = null;
   private aboard = false;
-  private readonly shown = v3();
+  /** The news knows better now, and the picture is on its way to that. */
+  private left = false;
+  /** Where the picture is, seen from the news, m, and how fast that changes, m/s. */
+  private gap = v3();
+  private slip = v3();
   private readonly soften = new Soften();
   private rise = 0;
   private fly: Fly | null = null;
+  /** The news has it in the air, but not in free fall. */
+  private floats = false;
   private face = 0;
 
   /** What keys and stick ask of the body goes to the town: at once when that changes, or else every now and then, for where it looks. */
@@ -127,27 +140,25 @@ export class Ahead {
     if (!p || dt <= 0) return this.forget();
     this.hear(m, p, now);
     const at = { ...p.track.p };
-    const under = floorAt(m, terrain, at, this.fly ? 6 : 0.9);
+    const under = this.below(m, terrain, at, this.fly ? 6 : this.aboard ? BELOW : 0.9);
+    const rode = this.aboard;
     this.ride(m, at, under, dt);
-    const free = walks(m, p) && !this.aboard && this.trips.length > 0;
-    // Whatever took it from its legs, a lantern or a rope, leaves no hop as it was: the guess begins anew, with the feet on the floor.
-    if (!free) this.ends = true;
-    else if (this.share === 0) this.ends = !this.stood;
-    this.share = clamp(this.share + (this.ends ? -dt * (this.aboard ? YIELDS : EASES) : dt * EASES), 0, 1);
-    const { share, late } = this;
+    const free = walks(m, p) && this.trips.length > 0;
+    // Something else has it now, the water or a rope. And who leaves a cart at speed flies on with it, from where it is by then and not from where the
+    // picture has it: from there on the news knows better.
+    if (this.share > 0 && (!free || (rode && !this.bed))) this.left = true;
     const { moved, carried } = this.since(m, at, under);
-    if (!this.last || Math.hypot(at.x - this.last.x, at.y - this.last.y, at.z - this.last.z) > 3) this.forget();
+    const climbs = this.last ? (at.y - this.last.y) / dt : 0;
+    const there = !!this.last && Math.hypot(at.x - this.last.x, at.y - this.last.y, at.z - this.last.z) < 3;
+    if (!there) this.forget();
     this.last = { ...at };
-    if (share === 0) {
-      this.forget();
-      this.last = { ...at };
-      Object.assign(this.shown, at);
-      this.face = p.faceNow;
-      p.feet = undefined;
-      return;
-    }
+    if (this.left) return this.leave(m, p, at, free, dt);
+    // The guess begins with the feet on the floor.
+    if (!free || (this.share === 0 && !this.stood)) return this.rest(p, at);
+    this.share = Math.min(1, this.share + dt * EASES);
+    const { share, late } = this;
     this.walk(m, p, now, dt, moved);
-    if (!this.ends) this.hop(now, at.y);
+    if (!this.aboard) this.hop(now, at.y);
     // As far as the legs go while the news is on its way.
     const was = this.mark(now - late);
     const here = this.way[this.way.length - 1];
@@ -155,24 +166,52 @@ export class Ahead {
     const up = this.high(now) - this.high(now - late);
     const r = this.feel(m, terrain, nodes, p, at, far, under, up);
     const { soften } = this;
-    if (r.edge && !this.fly && !this.ends) this.fly = { at: now, up: clamp(soften.rises, -STEEP, 0), from: 0, y0: at.y + this.rise };
+    // Down a slope that gets steeper and steeper the feet lose the floor where the guess had them on it: then it falls on from there.
+    if (this.stood) this.floats = false;
+    const lost = !r.edge && !this.aboard && !this.floats && under === null && !this.stood && climbs < 0 && soften.rises < -1;
+    if ((r.edge || lost) && !this.fly) this.fly = { at: now, up: clamp(soften.rises, -STEEP, 0), from: 0, y0: at.y + this.rise + (lost ? (soften.rises - climbs) * dt : 0) };
     const { fly } = this;
     const to = v3(at.x + r.x, at.y + up, at.z + r.z);
     // On its way to where a hop began, the news still climbs or goes down there: that is behind the picture.
     if (fly?.y0 !== undefined && now - late < fly.at) this.rise = clamp(fly.y0 - at.y, -1.5, 1.5);
-    else this.rise += ((fly ? 0 : r.rise ?? this.rise * 0.8) - this.rise) * (1 - Math.exp(-dt * RISES));
+    else this.rise += ((fly ? 0 : r.rise ?? this.rise * 0.8) - this.rise) * (1 - Math.exp(-dt * (fly && fly.over === undefined ? DRIFTS : RISES)));
     to.y += this.rise;
     if (fly) this.land(fly, to, r.floor, at, under, now);
-    if (fly) this.check(fly, to, at, now);
+    if (fly) this.check(fly, to, at, climbs, now);
     const leaps = fly?.at === now ? fly.up : fly?.over === now ? 0 : undefined;
     const it = soften.step(to, carried, add(this.v, this.drag), r.stops, dt, leaps);
     const k = share * share * (3 - 2 * share);
-    Object.assign(this.shown, add(at, scale(sub(it, at), k)));
+    const gap = scale(sub(it, at), k);
+    this.slip = scale(sub(gap, this.gap), 1 / dt);
+    this.gap = gap;
     this.show(m, p, at);
+  }
+  /** The picture is where the news is. */
+  private rest(p: PlayerView, at: Vec): void {
+    this.share = 0;
+    this.forget();
+    this.last = { ...at };
+    this.face = p.faceNow;
+    p.feet = undefined;
+  }
+  /** Not all at once: it keeps the pace it had and comes over to the news from there. */
+  private leave(m: Mirror, p: PlayerView, at: Vec, free: boolean, dt: number): void {
+    const e = Math.exp(-YIELDS * dt);
+    const c = add(this.slip, scale(this.gap, YIELDS));
+    this.gap = scale(add(this.gap, scale(c, dt)), e);
+    this.slip = scale(sub(this.slip, scale(c, YIELDS * dt)), e);
+    // From there on it begins anew.
+    if (Math.hypot(this.gap.x, this.gap.y, this.gap.z) + Math.hypot(this.slip.x, this.slip.y, this.slip.z) * 0.1 < 0.01) return this.rest(p, at);
+    if (free) this.turn(p, dt);
+    else this.face += Math.atan2(Math.sin(p.faceNow - this.face), Math.cos(p.faceNow - this.face)) * Math.min(1, dt * YIELDS);
+    this.show(m, p, at, free);
   }
   private forget(): void {
     this.way.length = 0;
     this.last = this.deck = this.fly = null;
+    this.left = false;
+    this.gap = v3();
+    this.slip = v3();
     this.rise = 0;
     this.soften.forget();
     for (const v of [this.v, this.drag]) Object.assign(v, v3());
@@ -194,7 +233,19 @@ export class Ahead {
     const late = clamp(now + Math.min(...trips.map((t) => t[1])) - m.shown, 0, MOST);
     this.late += Math.abs(late - this.late) > 0.2 ? late - this.late : (late - this.late) * 0.05;
   }
-  /** Whoever leaves a cart at full speed does so in the picture at another place than in the news, and both would have to meet again: there the picture stays with the news. */
+  /** The floor that the news has the feet on. At an edge that is not below the middle of the bean. */
+  private below(m: Mirror, terrain: Terrain, at: Vec, down: number): Floor | null {
+    const mid = floorAt(m, terrain, at, down);
+    const feet = at.y - PLAYER_STAND;
+    if (!this.stood || (mid && mid.y > feet - 0.15)) return mid;
+    let best = mid;
+    for (let k = 0; k < 8; k++) {
+      const f = floorAt(m, terrain, v3(at.x + Math.sin((k * Math.PI) / 4) * SOLE, at.y, at.z + Math.cos((k * Math.PI) / 4) * SOLE), down);
+      if (f && f.y < feet + 0.15 && f.y > (best?.y ?? feet - 0.3)) best = f;
+    }
+    return best;
+  }
+  /** Finds the machine under the feet, and whether it is fast enough to carry whoever leaves it to another place than the picture would have thought. */
   private ride(m: Mirror, at: Vec, under: Floor | null, dt: number): void {
     const { bed } = this;
     const on = this.treads(under);
@@ -249,9 +300,14 @@ export class Ahead {
     const here = way[way.length - 1] ?? { t: now, x: 0, z: 0, lx: 0, lz: 0 };
     way.push({ t: now, x: here.x + (v.x + drag.x * same) * dt, z: here.z + (v.z + drag.z * same) * dt, lx: here.lx + v.x * dt, lz: here.lz + v.z * dt });
     while (way.length > 2 && way[1].t < now - MOST - 0.1) way.shift();
-    // Turns as fast as the town turns it.
-    const to = drive > 0.1 ? Math.atan2(i.mx, i.mz) : p.carry ? i.yaw : this.face;
-    this.face += Math.atan2(Math.sin(to - this.face), Math.cos(to - this.face)) * Math.min(1, dt * (drive > 0.1 ? 14 : 9));
+    this.turn(p, dt);
+  }
+  /** Turns as fast as the town turns it. */
+  private turn(p: PlayerView, dt: number): void {
+    const { input: i } = this;
+    const drives = Math.hypot(i.mx, i.mz) > 0.1;
+    const to = drives ? Math.atan2(i.mx, i.mz) : p.carry ? i.yaw : this.face;
+    this.face += Math.atan2(Math.sin(to - this.face), Math.cos(to - this.face)) * Math.min(1, dt * (drives ? 14 : 9));
   }
   private mark(t: number): Mark {
     const { way } = this;
@@ -287,19 +343,34 @@ export class Ahead {
     const landed = this.fly?.over === undefined ? undefined : this.fly.floor;
     let floor = landed === undefined ? under : { y: landed };
     let [stops, edge] = [false, false];
+    // Hopping on board the feet are above the deck, which still goes along below them.
+    const air = this.aboard && !this.stood && !hop;
     const moves = Math.hypot(far.x, far.z) > 0.05;
     for (let i = 0; i < 14; i++) {
       const long = Math.hypot(left.x, left.z);
       if (long < 1e-3) break;
       const dir = scale(left, 1 / long);
       // The feet of a hop are off the ground: only what is as high as they are is in the way.
-      const feet = edge && floor ? floor.y : hop || !floor ? at.y + up - PLAYER_STAND : floor.y;
+      const feet = edge && floor ? floor.y : hop || air || !floor ? at.y + up - PLAYER_STAND : floor.y;
+      const foot = (q: Vec): Floor | null => (air ? floorAt(m, terrain, v3(q.x, at.y, q.z), BELOW) : this.stair(m, terrain, q, dir, feet));
       const step = Math.min(long, STEP);
       const hit = bump(m, terrain, nodes, v3(to.x, feet, to.z), dir, step, p);
-      const goes = hit ? Math.min(step, hit.d) : step;
-      const next = addScaled(to, dir, goes);
+      let goes = hit ? Math.min(step, hit.d) : step;
+      let next = addScaled(to, dir, goes);
       if (!hop) {
-        const f = this.stair(m, terrain, next, dir, feet);
+        let f = foot(next);
+        if (this.aboard && !this.keeps(f)) {
+          // No farther than the edge. That is no wall: the picture runs on over it a little, as the news is about to do.
+          let [on, over] = [0, goes];
+          for (let k = 0; k < HALVES; k++) {
+            const mid = (on + over) / 2;
+            const g = foot(addScaled(to, dir, mid));
+            if (this.keeps(g)) [on, f] = [mid, g];
+            else over = mid;
+          }
+          Object.assign(to, addScaled(to, dir, on));
+          return { ...this.gone(at, to, this.keeps(f) ? f : floor, air ? null : under), stops: false, edge: false };
+        }
         if (f) floor = f;
         else if (landed !== undefined) floor = { y: feet };
         else if (this.input.slow) return { ...this.gone(at, to, floor, under), stops: true, edge: false };
@@ -315,7 +386,11 @@ export class Ahead {
     // The news has its toes on the next step already, too.
     const base = under && moves && !edge ? this.stair(m, terrain, at, norm(far), under.y) ?? under : under;
     if (hop) floor = floorAt(m, terrain, v3(to.x, (edge && floor ? floor.y + PLAYER_STAND : at.y + up) + 0.3, to.z), 6);
-    return { ...this.gone(at, to, floor, edge ? null : base), stops, edge };
+    return { ...this.gone(at, to, floor, edge || air ? null : base), stops, edge };
+  }
+  /** Whether that floor belongs to the machine that carries the bean. */
+  private keeps(f: Floor | null): boolean {
+    return this.treads(f)?.con.id === this.bed?.con;
   }
   private gone(at: Vec, to: Vec, floor: Floor | null, under: Floor | null): Pick<Way, 'x' | 'z' | 'rise' | 'floor'> {
     return { x: to.x - at.x, z: to.z - at.z, rise: floor && under ? clamp(floor.y - under.y, -1.5, 1.5) : null, floor: floor?.y ?? null };
@@ -340,26 +415,27 @@ export class Ahead {
     }
   }
   /** Down a slope too steep for feet, or below something that carries it, the news falls slower than anything free: then it knows better. */
-  private check(fly: Fly, to: Vec, at: Vec, now: number): void {
+  private check(fly: Fly, to: Vec, at: Vec, climbs: number, now: number): void {
     const then = now - this.late;
     if (then < fly.at || fly.was || this.fly !== fly) return;
     fly.told ??= at.y;
     if (then - fly.at < 0.15 || at.y - fly.told - this.high(then) + fly.from < WRONG) return;
+    if (climbs < (then < (fly.over ?? now) ? fly.up - LEGS.falls * (then - fly.at) : 0) + SLOWER) return;
     this.fly = null;
+    this.floats = true;
     this.rise = to.y - at.y;
   }
-  private show(m: Mirror, p: PlayerView, at: Vec): void {
-    const { shown, share } = this;
+  private show(m: Mirror, p: PlayerView, at: Vec, free = true): void {
+    const { gap, share } = this;
     if (share < 0.5) this.face = p.faceNow;
     else {
       p.faceNow = this.face;
-      p.strides = Math.hypot(this.input.mx, this.input.mz) > 0.1;
+      if (free) p.strides = Math.hypot(this.input.mx, this.input.mz) > 0.1;
     }
-    p.feet = share < 0.5 ? undefined : this.fly ? this.fly.over !== undefined : this.stood;
+    p.feet = share < 0.5 || !free ? undefined : this.fly ? this.fly.over !== undefined : this.stood;
     if (p.feet !== undefined) p.grounded = p.feet;
-    const by = sub(shown, at);
-    Object.assign(p.track.p, shown);
+    Object.assign(p.track.p, add(at, gap));
     const it = p.carry ? m.items.get(p.carry) : undefined;
-    if (it) Object.assign(it.track.p, add(it.track.p, by));
+    if (it) Object.assign(it.track.p, add(it.track.p, gap));
   }
 }
