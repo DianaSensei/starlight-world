@@ -6,6 +6,8 @@ import { addScaled, clamp, cross, dot, norm, rotate, scale, sub, v3, type Vec } 
 const G = 9.81;
 /** Share of the way to a new lean taken in one step: about a quarter of a second. */
 const SWING = 0.07;
+/** Lean for each m/s it is too fast with nobody pushing the stick, rad. */
+const BRAKES = 0.2;
 
 /** Solves a 3x3 system by Cramer's rule. */
 function solve3(m: number[], b: number[]): [number, number, number] {
@@ -105,8 +107,8 @@ export class FlightComputer {
     this.give = clamp(this.give + (this.maxed && short > 0 ? -0.015 * Math.min(1, short) : 0.015), 0, 1);
     const sink = clamp((Math.min(climb, 0) - v.y - 0.4) / 1.4, 0, 1);
     const max = clamp(Math.sqrt(Math.max(0, 1 / (need * need + 1e-6) - 1)) * 0.8, 0.04, 0.42) * (1 - 0.85 * sink) * this.give;
-    // Over a spot it answers quicker: small corrections cost no lift.
-    const firm = this.spot ? 0.2 : 0.07;
+    // Over a spot it answers quicker: small corrections cost no lift. And whoever lets go wants to stop.
+    const firm = this.spot ? 0.2 : Math.abs(c.fwd) > 0.1 ? 0.07 : BRAKES;
     const ahead = clamp(miss * firm + dot(this.trim, fw), -max, max);
     const aside = clamp(-sideV * firm + dot(this.trim, rt), -max * 0.8, max * 0.8);
     // Full swings from one side to the other cost all the lift, so a hasty stick is smoothed out.

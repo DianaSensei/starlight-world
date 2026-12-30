@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { BALL_STAND, glide, roll, wantsGlide, wantsRoll } from './air';
-import { footing } from './brace';
+import { footing, lean, shove } from './brace';
 import { cargoDef } from './cargo';
 import { add, addScaled, clamp, norm, rotate, scale, sub, v3, type Vec } from './math';
 import type { Coat } from './coat';
@@ -109,6 +109,10 @@ export interface Player {
   stood: number;
   /** For how long the legs have pushed on without getting anywhere, seconds. */
   pinned: number;
+  /** The speed it set out with in the last step, on its own feet. */
+  went?: Vec;
+  /** Stood on its feet in the last step. */
+  steps?: boolean;
   /** Hangs under an open lantern. */
   glide: boolean;
   /** Came down with the jump key still held from the flight or the climb: that press is used up, or the bean would hop on. */
@@ -153,6 +157,8 @@ const AWASH = -0.2;
 const HAUL = 1.2;
 /** Edges that a bean in the air can pull itself onto, metres below its middle: its feet hang almost half a block lower. */
 const RIM = { low: 0.42, high: 0.22 };
+/** Whoever walks over an edge with another one so far ahead takes a longer step, m, as high as that: the feet leave a little faster, never faster than this, m/s. */
+const STRIDE = { reach: [0.7, 0.95, 1.2], low: 0.8, high: 0.3, up: 3.2 };
 /** Speed that carries a bean so much higher, m/s. A jump falls faster than real, so it feels crisp. */
 const lift = (m: number): number => Math.sqrt(2 * 9.81 * 2.75 * Math.max(0.05, m));
 
@@ -233,6 +239,9 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (ground && fling(w, p, ground)) ground = null;
   p.floor = !ground?.body || ground.body.isFixed() ? null : ground.body.handle;
   p.grounded = ground !== null;
+  const con = hit && p.floor !== null ? w.ownerAt(hit.collider.handle) : undefined;
+  if (con !== undefined && p.went && !p.yank) lean(w, p, p.went, v, con);
+  p.went = undefined;
   p.swim = !ground && at.y < 0.15;
   if (p.swim) p.wet = w.time;
   const drive = clamp(Math.hypot(inp.mx, inp.mz), 0, 1);
@@ -280,6 +289,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   // Short of an edge by a little it would hang there, or slide off: the arms do the rest.
   const rim = !ground && !p.swim && !p.roll && !p.haul && !inp.slow && p.jumpLock <= 0 && drive > 0.4 && v.y > -7 && !hangs(p) ? ledge(w, p, dir, at.y - RIM.low, at.y - RIM.high, true) : undefined;
   const pull = rim === undefined ? -Infinity : lift(rim + 0.5 - at.y);
+  const far = rim === undefined && p.steps && !ground && !p.swim && !p.roll && !p.haul && !inp.slow && p.jumpLock <= 0 && drive > 0.4 && !hangs(p) ? STRIDE.reach.find((k) => ledge(w, p, dir, at.y - STRIDE.low, at.y - STRIDE.high, true, [k]) !== undefined) : undefined;
+  p.steps = ground !== null;
   if (ground) {
     if (ground.pad && v.y - ground.vel.y < 0.5) {
       nv.y = Math.max(9.5, Math.min(16, -v.y * 1.15));
@@ -326,6 +337,8 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   } else if (pull > v.y) {
     nv.y = pull;
     p.jumpLock = 0.12;
+  } else if (far !== undefined && p.asked <= p.stood) {
+    nv.y = Math.min(STRIDE.up, (LEGS.falls * (far - 0.4)) / Math.max(1, speed) / 2);
   } else if (p.asked > p.stood && w.time - p.stood < LATE && !hangs(p) && !p.flown) {
     // The eye sees the edge later than the feet have left it.
     nv.y = Math.max(v.y, spring);
@@ -359,11 +372,12 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   }
   if (ground || p.swim || !inp.jump) p.glide = false;
   nv.y = Math.max(nv.y, -38);
-  if (ground && !rolling && drive > 0.3 && p.jumpLock <= 0) nv = push(w, p, dir, nv, Math.min(PUSH, grip * PLAYER_KG) * dt);
+  if (ground && !rolling && drive > 0.3 && p.jumpLock <= 0) nv = push(w, p, dir, nv, Math.min(PUSH, grip * PLAYER_KG) * dt, con);
   if (drive <= 0.3 || p.rope) p.pinned = 0;
   const out = drive > 0.3 && !p.rope ? squirm(w, p, dir, Math.hypot(v.x - base.x, v.y - base.y, v.z - base.z), dt) : undefined;
   if (out) b.setTranslation(out, true);
   b.setLinvel(nv, true);
+  if (ground) p.went = nv;
   if (rolling && Math.hypot(nv.x, nv.z) > 1) p.face = Math.atan2(nv.x, nv.z);
   else if (p.haul) p.glide = false;
   else if (blind) p.face = inp.yaw;
@@ -386,12 +400,12 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
 }
 
 /** Top of a quay, a deck or a raft right in front of a bean in the water, in the air or on a rope that it can pull itself onto, between two heights. With `room` only where it would fit in. */
-function ledge(w: World, p: Player, dir: Vec, low: number, high: number, room = false): number | undefined {
+function ledge(w: World, p: Player, dir: Vec, low: number, high: number, room = false, reaches: readonly number[] = room ? [0.5] : [0.5, 0.8]): number | undefined {
   const { R, phys } = w;
   const at = p.body.translation();
   const flat = { x: 0, y: 0, z: 0, w: 1 };
   // Shores and hulls lean, so the edge may be a little further in.
-  for (const reach of room ? [0.5] : [0.5, 0.8]) {
+  for (const reach of reaches) {
     const from = v3(at.x + dir.x * reach, high + 0.4, at.z + dir.z * reach);
     const hit = phys.castShape(from, flat, { x: 0, y: -1, z: 0 }, new R.Ball(0.12), 0, high - low + 0.4, true, undefined, GROUPS.climb >>> 0, undefined, p.body);
     if (!hit || hit.time_of_impact < 0.02 || Math.abs(hit.normal1.y) < 0.8 || w.itemAt(hit.collider.handle)) continue;
@@ -403,7 +417,7 @@ function ledge(w: World, p: Player, dir: Vec, low: number, high: number, room = 
 }
 
 /** Feet against goods in the way: the push is real, so a dry floor can win. Returns the bean's own speed after it. */
-function push(w: World, p: Player, dir: Vec, v: Vec, impulse: number): Vec {
+function push(w: World, p: Player, dir: Vec, v: Vec, impulse: number, con: number | undefined): Vec {
   const { R, phys } = w;
   const at = p.body.translation();
   const hit = phys.castShape(v3(at.x, at.y - PLAYER_STAND + 0.24, at.z), { x: 0, y: 0, z: 0, w: 1 }, dir, new R.Ball(0.14), 0, 0.45, true, undefined, GROUPS.bean >>> 0, undefined, p.body);
@@ -416,7 +430,9 @@ function push(w: World, p: Player, dir: Vec, v: Vec, impulse: number): Vec {
   if (hit.time_of_impact < 0.26 && mine > its) {
     // Low down, or a tall box would tip over its front edge.
     const c = body.translation();
-    body.applyImpulseAtPoint(scale(dir, Math.min(impulse, (mine - its) * body.mass())), v3(c.x, c.y - 0.12, c.z), true);
+    const imp = scale(dir, Math.min(impulse, (mine - its) * body.mass()));
+    body.applyImpulseAtPoint(imp, v3(c.x, c.y - 0.12, c.z), true);
+    shove(w, p, hit.collider, imp, con);
   }
   // Walks up to it, then goes only as fast as it does.
   const top = Math.max(0, fast(body.linvel())) + Math.max(0, hit.time_of_impact - 0.2) * 12;
