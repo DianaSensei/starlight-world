@@ -5,6 +5,9 @@ import { goodsIn } from './testkit';
 
 test('lamps: five lanterns that follow day and night by themselves', async () => {
   const b = await Bot.at('lamps');
+  const said: string[] = [];
+  const note = b.g.note.bind(b.g);
+  b.g.note = (to, kind, text, more) => (said.push(text), note(to, kind, text, more));
   b.go(4, 4, 47);
   b.stamp('lights', 4, 2.5, 43, 0);
   b.cmd({ c: 'sleep', to: 'night' });
@@ -17,6 +20,8 @@ test('lamps: five lanterns that follow day and night by themselves', async () =>
     b.run(2);
   }
   expect(b.g.done).toContain('lamps');
+  // One half of it asks for the other; nothing is asked for any more once both are done.
+  expect(said.filter((t) => /Giờ (chờ|xem)/.test(t))).toHaveLength(1);
 }, 30000);
 
 test('boat: crates and melons reach the fishing village whole', async () => {
