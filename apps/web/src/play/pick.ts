@@ -23,9 +23,11 @@ function sphere(o: Vec, d: Vec, c: Vec, r: number): number {
   return t > 0 ? t : q < 0 ? 0 : Infinity;
 }
 
+/** It stands where it is, or bobs up and down there. */
+export const still = (m: Mirror, c: ConView): boolean => ![...c.bodies.values()].some((b) => b.pace(m.time) > PARKED);
 /** Nobody drives it and it stands still, so it can be worked on. */
 export function parked(m: Mirror, c: ConView): boolean {
-  if ([...c.bodies.values()].some((b) => b.pace(m.time) > PARKED)) return false;
+  if (!still(m, c)) return false;
   const seats = c.parts.filter((p) => p.kind === 'seat').map((p) => partPose(c, p).p);
   return ![...m.players.values()].some((p) => p.seated && seats.some((s) => len(sub(s, p.track.p)) < 1.2));
 }

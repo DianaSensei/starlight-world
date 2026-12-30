@@ -3,6 +3,10 @@ import { cargoDef, isPlank, kgOf, MATS, partDef, type CargoKind, type Command, t
 import { partPose } from '../view/machines';
 import { sitter } from './friends';
 import type { Tip } from './hands';
+import { still } from './pick';
+
+/** Two run to the same seat, and one is quicker: what the other one presses E for so soon after it is still the seat, s. */
+const BEATEN = 1.5;
 
 /** What the label on a block says, and what E does with it. */
 export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): { tip: Tip; cmd: Command | null } {
@@ -16,6 +20,9 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
     cmd = { c: 'use', con: c.id, part: p.id };
   };
   const sits = p.kind === 'seat' && sitter(m, partPose(c, p).p);
+  const wheel = c.anchored ? undefined : c.parts.find((q) => q.kind === 'seat');
+  const driver = wheel && sitter(m, partPose(c, wheel).p);
+  const beaten = !!driver && m.time - driver.sat < BEATEN;
   if (sits) lines.push(`${sits.name} đang ngồi`);
   else if (p.kind === 'seat') use('Ngồi lái');
   else if (p.kind === 'lever') use(p.on ? 'Tắt' : 'Bật');
@@ -24,14 +31,16 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
     lines.push(`Nặng ${kgOf(p).toFixed(0)} kg. Buộc dây thừng (U) vào rồi kéo thì đứng xa cũng gõ được`);
     use('Gõ chuông');
   }
-  else if (p.kind === 'clamp') use(p.on === false ? 'Bật kẹp' : 'Nhả kẹp');
+  else if (p.kind === 'clamp') beaten || use(p.on === false ? 'Bật kẹp' : 'Nhả kẹp');
   else if (p.kind === 'generator') {
     lines.push(`Còn ${Math.round(p.wh ?? 0)} Wh nhiên liệu`);
     use('Nạp 1 than củi');
   } else if (p.kind === 'icebox') {
     const inside = [...m.items.values()].find((i) => i.boxed && Math.hypot(i.track.p.x - partPose(c, p).p.x, i.track.p.y - partPose(c, p).p.y, i.track.p.z - partPose(c, p).p.z) < 0.6);
     lines.push(inside ? `${cargoDef(inside.kind as CargoKind).name}, ${inside.temp.toFixed(0)} °C` : 'Trống');
-    if (inside) use('Lấy hàng ra');
+    // Nobody means to unload while a friend drives.
+    if (inside && driver && (beaten || !still(m, c))) lines.push('Hàng cứ để yên trong thùng');
+    else if (inside) use('Lấy hàng ra');
     keys.push(['1', 'Bỏ gói tự nóng'], ['2', 'Bỏ gói siêu lạnh']);
   } else if (p.kind === 'furnace') keys.push(['E', 'Trộn nguyên liệu']);
   else if (p.kind === 'stove') keys.push(['E', 'Nấu ăn']);
@@ -48,12 +57,10 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
   } else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
   // Any other part of a vehicle leads to its seat, which is often boxed in by batteries and fans.
   if (!cmd && !sits && p.kind !== 'furnace' && p.kind !== 'stove' && p.kind !== 'stall' && !c.anchored) {
-    const seat = c.parts.find((q) => q.kind === 'seat');
-    const driver = seat && sitter(m, partPose(c, seat).p);
     if (driver) lines.push(`${driver.name} đang lái`);
-    else if (seat) {
+    else if (wheel) {
       keys.push(['E', 'Lên ghế lái']);
-      cmd = { c: 'use', con: c.id, part: seat.id };
+      cmd = { c: 'use', con: c.id, part: wheel.id };
     }
   }
   if (d.cfg && !locked) {
