@@ -196,30 +196,34 @@ export class Carting {
     const { trip } = this;
     const { short, piece } = trip;
     const boxes = trip.holds === 'box';
-    const n = cart.load.size;
+    // Beside a box that is free it only spoils.
+    const free = boxes ? this.freeBox(m, cart.con) : null;
+    const loose = (id: number): boolean => !!free && !m.items.get(id)?.boxed;
+    const n = cart.load.size - [...cart.load].filter(loose).length;
     const all = goods.length;
     const own = goods.includes(carry);
     // Whoever takes one over by hand goes their own way.
     if (own && trip.rows && me.x > CANAL.x0) return { line: ['Mang tới vòng sáng ở Chợ Đêm.'] };
     if (own) {
-      const box = boxes ? this.freeBox(m, cart.con) : null;
-      if (box) return { sign: signAt('Cất vào thùng này', box.x, box.y + 0.9, box.z), line: [`Nhìn vào thùng giữ nhiệt trên ${short}, bấm `, ['E'], ` để cất ${piece} vào ${trip.keeps} (${n}/${all}).`] };
+      if (free) return { sign: signAt('Cất vào thùng này', free.x, free.y + 0.9, free.z), line: [`Nhìn vào thùng giữ nhiệt trên ${short}, bấm `, ['E'], ` để cất ${piece} vào ${trip.keeps} (${n}/${all}).`] };
       return { sign: signAt(`Đặt lên ${short}`, cart.p.x, cart.p.y + 1.1, cart.p.z), line: [`Nhìn vào sàn ${short}, bấm `, ['E'], ` để xếp ${piece} lên (${n}/${all}).`] };
     }
     let next: Vec | undefined;
     let least = Infinity;
     let left = 0;
+    let beside = false;
     for (const id of goods) {
       const p = m.items.get(id)?.track.p;
-      if (!p || cart.load.has(id) || this.held.has(id) || p.y < (trip.afloat ? ADRIFT : 1.4)) continue;
+      if (!p || (cart.load.has(id) && !loose(id)) || this.held.has(id) || p.y < (trip.afloat ? ADRIFT : 1.4)) continue;
       left++;
       const d = Math.hypot(p.x - cart.p.x, p.z - cart.p.z) < (trip.afloat ? FAR : NEAR) ? Math.hypot(p.x - me.x, p.z - me.z) : Infinity;
-      if (d < least) [next, least] = [p, d];
+      if (d < least) [next, least, beside] = [p, d, cart.load.has(id)];
     }
     const seat = partPose(cart.con, cart.seat!).p;
     const board = signAt('Lên lái', seat.x, seat.y + 1.3, seat.z);
     const driver = sitter(m, seat);
     const off = trip.afloat ? 'rời thuyền' : 'xuống xe';
+    if (next && beside && !hold.ride) return { sign: signAt(`Ôm ${piece} này`, next.x, next.y + 0.8, next.z), line: [`${piece[0].toUpperCase()}${piece.slice(1)} này nằm ngoài thùng giữ nhiệt. Bấm `, ['E'], ` ôm lên, nhìn vào thùng rồi bấm `, ['E'], ` để cất vào ${trip.keeps} (${n}/${all}).`] };
     if (next) return { sign: signAt(`Ôm ${piece} này`, next.x, next.y + 0.8, next.z), line: [`${boxes ? `Cất ${piece} vào thùng giữ nhiệt` : `Xếp ${piece === 'món' ? 'hàng' : piece} lên sàn ${short}`}: ${n}/${all}. `, ...(hold.ride ? ['Bấm ', ['E'], ` ${off} trước đã.`] : ['Bấm ', ['E'], ` để ôm từng ${piece}.`, ...(trip.beware ? [` ${trip.beware}`] : [])])] as Aid['line'] };
     if (driver && left && Math.hypot(me.x - cart.p.x, me.z - cart.p.z) > NEAR) return { line: [`${driver.name} chở chuyến này rồi, còn ${left} ${piece} cho chuyến sau. Đợi ${short} quay về rồi xếp tiếp.`] };
     if (driver) return Math.hypot(me.x - cart.p.x, me.z - cart.p.z) < ABOARD && me.y > cart.p.y + UP ? { line: [`${driver.name} lái, bạn đi cùng. Món nào rơi thì xuống nhặt lên giúp.`] } : { sign: signAt(`Đi cùng ${driver.name}`, cart.p.x, cart.p.y + 1.6, cart.p.z), line: [`${driver.name} đang lái. Nhảy lên sàn ${short} đi cùng, món nào rơi thì nhặt lên giúp.`] };
