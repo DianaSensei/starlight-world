@@ -1,12 +1,12 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  freeHold, grip, dist, FIRM, isFish, isKite, add, cargoDef, CELL, defaultPaint, DIRS, dot, gridCentre, headway, hooked, isCritter, isJoint, isMachine, isPlank, isWheel, keel, layCells, len, MATS, nearestDir, partDef, partRot, qConj, qMul, rotate, rowCells, scale, sizeOf, sub, SUNK, times, twin, v3, WALKER,
+  freeHold, grip, dist, FIRM, isFish, isKite, add, cargoDef, CELL, defaultPaint, DIRS, dot, gridCentre, headway, hooked, isCritter, isJoint, isMachine, isPlank, isWheel, keel, layCells, len, MATS, nearestDir, partDef, partRot, PRESETS, qConj, qMul, rotate, rowCells, scale, sizeOf, sub, SUNK, times, twin, v3, WALKER,
   type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
-import type { Foot, Lead } from './bridge';
+import type { Board, Foot, Lead } from './bridge';
 import type { Eye } from './camera';
 import { aboutMachine } from './about';
 import { flight, landing, roomElsewhere, type Landing } from './carry';
@@ -14,7 +14,7 @@ import { lacking, offer } from './cost';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
 import { below, BUMPS, parked, pick, taken, type Hit } from './pick';
-import { Planning } from './planning';
+import { astray, meant, Planning } from './planning';
 import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
 import { markOf, Reach } from './reach';
@@ -121,6 +121,13 @@ export class Hands {
     this.aim = null;
     if (t.t === 'stamp') this.yaw = 0;
   }
+  /** Takes in what the coach asks for. Answers true when the drawing in hand is not needed there any more, as a friend has built it: it is put away, nobody needs a second one. */
+  asks({ lead, foot, board }: { lead: Lead | null; foot: Foot | null; board: Board | null }): boolean {
+    const late = !foot && this.tool.t === 'stamp' && meant(this.foot, this.tool.name) && this.m.players.size > 1;
+    [this.lead, this.foot, this.near.board] = [lead, foot, board];
+    if (late) this.setTool({ t: 'none' });
+    return late;
+  }
   get building(): boolean {
     return this.tool.t !== 'none';
   }
@@ -215,10 +222,10 @@ export class Hands {
     if (tool.t === 'part' || tool.t === 'stamp') this.hit ??= below((down) => pick(m, this.terrain, this.view.nodes, eye.pos, headed(eye.yaw, eye.pitch - down), how));
     if (tool.t === 'part') this.aimPart(tool.kind);
     else if (tool.t === 'stamp') {
-      const asked = this.asked();
-      Object.assign(this, this.planning.aim(tool.plan, (this.yaw + ((asked && this.foot?.yaw) ?? 0)) & 3, asked ?? this.hit, this.lift));
-    }
-    else if (tool.t === 'wire') this.tip = this.wiring.aim(this.target(), this.me);
+      const asked = this.asked(tool.name);
+      const { yaw = 0, exact } = (asked && this.foot) ?? {};
+      Object.assign(this, this.planning.aim(tool.plan, exact ? yaw : (this.yaw + yaw) & 3, asked ?? this.hit, asked ? 0 : this.lift, exact, asked ? undefined : astray(this.foot, tool.name, this.hit, this.me, BUILD_REACH)));
+    } else if (tool.t === 'wire') this.tip = this.wiring.aim(this.target(), this.me);
     else if (tool.t === 'brush') this.aimBrush(tool.what);
     else if (tool.t === 'feed') this.say(feeding(m, this.hit, tool.mat));
     else {
@@ -467,9 +474,10 @@ export class Hands {
     const p = hit && gridCentre(Math.floor(hit.at.x / CELL), Math.round(hit.at.y / CELL) - 1, Math.floor(hit.at.z / CELL));
     return p && !this.away(p) && !taken(this.m, this.view.nodes, p) ? hit : null;
   }
-  private asked(): Extract<Hit, { t: 'ground' }> | null {
+  /** The place that is asked for, when the reticle is close to it and the hands hold what belongs there: the drawing of that name, or a foundation. A turn of the wheel only takes a drawing off it that would do elsewhere, too. */
+  private asked(plan?: string): Extract<Hit, { t: 'ground' }> | null {
     const { foot: at } = this;
-    const d = at && !this.lift ? this.by(at) : null;
+    const d = at && (!this.lift || at.exact || at.wet) && plan === (at.plan && PRESETS[at.plan].name) ? this.by(at) : null;
     return at && d !== null ? { t: 'ground', d, at, water: at.y < 1 } : null;
   }
   /** The corner the coach points at, when the reticle is close to it. */
@@ -729,8 +737,7 @@ export class Hands {
     if (this.cmd.c === 'stamp') {
       if (held) return;
       this.send(this.cmd);
-      this.setTool({ t: 'none' });
-      return;
+      return this.setTool({ t: 'none' });
     }
     if (this.cmd.c !== 'place' || held || !this.start) return;
     this.pull = { ...this.start, cmd: this.cmd, stand: false, eye: { ...this.eye.pos }, dir: { ...this.eye.dir }, moved: false };
