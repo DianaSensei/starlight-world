@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { addScaled, BUILDINGS, clamp, cross, norm, scale, smoothstep, sub, v3, type Building, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, BUILDINGS, clamp, cross, norm, PLAYER_RADIUS, scale, smoothstep, sub, v3, type Building, type Terrain, type Vec } from '@starlight/sim';
 import { groupBounds, pickPart } from './pick';
 
 /** A thing of the town stops the lens from this width and height on, m. Posts, rails, trunks, crates and people do not: turning round beside them must not move the lens. */
@@ -113,12 +113,21 @@ export function free(cons: readonly ConView[], head: Vec, lens: Vec): number {
   return t;
 }
 
+/** In how many seconds a wall in front stops a bean that goes on like this; none within `most`: Infinity. What the lens would see from inside that wall, or from behind it, never comes. */
+export function halt(cons: readonly ConView[], head: Vec, goes: Vec, most: number): number {
+  const pace = Math.hypot(goes.x, goes.z);
+  if (pace < 0.35) return Infinity;
+  const long = pace * most + PLAYER_RADIUS;
+  const open = free(cons, head, v3(head.x + (goes.x / pace) * long, head.y, head.z + (goes.z / pace) * long));
+  return open < 1 ? Math.max(0, open * long + OFF - PLAYER_RADIUS) / pace : Infinity;
+}
+
 /**
  * How far back the lens may go, m, up to `back`: `now` as things are, and `soon` with what the sides feel, so that beside a wall it has come in before it gets there.
- * `at`: where it is after so many metres; `lead`: how far the view turns before the lens can follow, rad; `goes`, `turns`: how fast the bean walks, m/s, and the view turns, rad/s.
+ * `at`: where it is after so many metres; `lead`: how far the view turns before the lens can follow, rad; `goes`, `turns`: how fast the bean walks, m/s, and the view turns, rad/s; `halts`: when a wall stops it, s.
  * `ahead`: the same as `now` for a bean that has gone somewhere else, up to so many metres back.
  */
-export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec, back: number, lead: number, goes: Vec, turns: number): { now: number; soon: number; ahead: (by: Vec, back: number) => number } {
+export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec, back: number, lead: number, goes: Vec, turns: number, halts: number): { now: number; soon: number; ahead: (by: Vec, back: number) => number } {
   const here = within(head, back + 1);
   const reach = (turn: number, dx = 0, dz = 0, dy = 0, most = back): number => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -142,7 +151,7 @@ export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec
       const spare = back * GIVES * Math.max(0, far - Math.max(0, lead * to));
       if (spare < soon) soon = Math.min(soon, spare + reach(far * to));
     }
-  if (Math.abs(goes.x) + Math.abs(goes.z) > 0.5) for (const [t, k] of SOON) if (k * back < soon) soon = Math.min(soon, k * back + reach(clamp(turns * t, -0.6, 0.6), goes.x * t, goes.z * t));
+  if (Math.abs(goes.x) + Math.abs(goes.z) > 0.5) for (const [t, k] of SOON) if (k * back < soon) soon = Math.min(soon, k * back + reach(clamp(turns * t, -0.6, 0.6), goes.x * Math.min(t, halts), goes.z * Math.min(t, halts)));
   return { now, soon, ahead };
 }
 

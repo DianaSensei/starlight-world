@@ -49,7 +49,8 @@ if(abs(kSurf.x-.875)<.006){float wt=kitEnv.y+dot(finalWorld[3].xz,vec2(.37,.61))
  mat3 wm=mat3(finalWorld);worldPos.xyz+=wm*vec3(-.35*abs(dz),0.,dz);vPositionW=worldPos.xyz;vNormalW=normalize(wm*(sign(normal.z)*vec3(-gx,-gy,1.)));}`;
 
 /** Leaves of a tree right before the eye are left out, and boughs of a pine with their snow, or they would hide the picture: a triangle with a corner that is no number is not drawn. Its shadow stays. */
-const APART = 'if(position.y>.9&&kSurf.z<.05&&(iFx.z>5.5?dot(position.xz,position.xz)>.05:abs(kSurf.x-.82)<.006||abs(kSurf.x-.785)<.004)&&distance(worldPos.xyz,vEyePosition.xyz)<1.35)worldPos.x=uintBitsToFloat(0x7fc00000u);';
+const APART = `if(position.y>.9&&kSurf.z<.05&&(iFx.z>5.5?dot(position.xz,position.xz)>.05:abs(kSurf.x-.82)<.006||abs(kSurf.x-.785)<.004)&&distance(worldPos.xyz,vEyePosition.xyz)<1.35)worldPos.x=uintBitsToFloat(0x7fc00000u);
+if(abs(kSurf.x-.9)<.004&&abs(kSurf.w-.74)<.006&&distance(worldPos.xyz,vEyePosition.xyz)<1.9)worldPos.x=uintBitsToFloat(0x7fc00000u);`;
 /** Under water: weed leans with the current, more the farther it is from its root, and fish beat their tails as they go. */
 const DRIFT = `
 if(abs(kSurf.x-.785)<.004){vec3 dw=finalWorld[3].xyz;float dt=kitEnv.y;float dy=abs(position.y)*length(finalWorld[1].xyz);float da=dt*.75+dw.x*.33+dw.z*.21;
