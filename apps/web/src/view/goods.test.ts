@@ -1,5 +1,6 @@
 import { cargoDef } from '@starlight/sim';
 import { expect, test } from 'vitest';
+import { OLD } from '../gfx/kit';
 import { bandOf, creamOf } from './goods';
 
 test('the band round a pot shows whether it will still be taken', () => {
@@ -28,4 +29,9 @@ test('a box of ice cream shows at a glance whether it is frozen, about to melt, 
 
 test('other goods have no band', () => {
   for (const kind of ['crate', 'melon', 'heavy']) for (const t of [-20, 20, 90]) expect(bandOf(kind, t)).toBe(0);
+});
+
+test('no dirt of the years lies on ice, on cream or on paper wheels, but on what stands outside', () => {
+  expect(['t_creamice', 't_creamrun', 't_creamrun.far', 't_whirl', 'c_cream'].filter((n) => OLD.test(n))).toEqual([]);
+  expect(['t_whirlpole', 't_crates', 't_barrel', 'd_home0', 'd_gate1'].filter((n) => !OLD.test(n))).toEqual([]);
 });
