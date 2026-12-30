@@ -7,6 +7,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Air, LampSpot } from './air';
 import { TOPS } from './tops';
+import { showSquares } from './quads';
 
 /** So many in front of the camera at once: the whole archipelago has more lanterns than that at night. */
 const MOST = 320;
@@ -20,6 +21,7 @@ export class Halos {
   private readonly mat: ShaderMaterial;
   private readonly pos = new Float32Array(MOST * 12);
   private readonly col = new Float32Array(MOST * 16);
+  private readonly lists = [['position', this.pos, 3], ['color', this.col, 4]] as const;
   /** How many are drawn. */
   used = 0;
 
@@ -69,18 +71,20 @@ export class Halos {
         if (x * fx + y * fy + z * fz < -size) continue;
         const c = s.c ?? [1, 0.55, 0.22];
         const f = k * Math.min(1.6, 0.35 + s.k * 0.5) * Math.min(1, Math.max(0, d - 0.8) / Math.max(3, size * 0.9)) * Math.min(1, (210 - d) / 60);
-        for (let i = 0; i < 4; i++) {
-          pos.set([eye.x + x * (1 - pull), eye.y + y * (1 - pull), eye.z + z * (1 - pull)], n * 12 + i * 3);
-          col.set([c[0] * f, c[1] * f, c[2] * f, size], n * 16 + i * 4);
+        for (let i = n * 4; i < n * 4 + 4; i++) {
+          pos[i * 3] = eye.x + x * (1 - pull);
+          pos[i * 3 + 1] = eye.y + y * (1 - pull);
+          pos[i * 3 + 2] = eye.z + z * (1 - pull);
+          col[i * 4] = c[0] * f;
+          col[i * 4 + 1] = c[1] * f;
+          col[i * 4 + 2] = c[2] * f;
+          col[i * 4 + 3] = size;
         }
         n++;
       }
-    if (n < this.used) col.fill(0, n * 16, this.used * 16);
     this.used = n;
-    this.mesh.setEnabled(n > 0);
+    showSquares(this.mesh, n, this.lists);
     if (!n) return;
-    this.mesh.updateVerticesData('position', pos);
-    this.mesh.updateVerticesData('color', col);
     if (this.air.tops) this.mat.setTexture('topMap', this.air.tops.map);
     this.mat.setVector3('right', right);
     this.mat.setVector3('up', up);

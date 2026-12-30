@@ -8,6 +8,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Vec } from '@starlight/sim';
 import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
 import { LAYER, type Surfaces } from './bake';
+import { showSquares } from './quads';
 
 const MOST = 96;
 const UPRIGHT = new Vector3(0, 1.4, 0);
@@ -37,8 +38,8 @@ export class Fire {
   private readonly pos = new Float32Array(MOST * 12);
   private readonly col = new Float32Array(MOST * 16);
   private readonly ext = new Float32Array(MOST * 8);
-  private used = 0;
-  private list: { p: Vec; wide: number; tall: number; x: number; z: number; id: number; d: number }[] = [];
+  private readonly lists = [['position', this.pos, 3], ['color', this.col, 4], ['uv2', this.ext, 2]] as const;
+  private readonly list: { p: Vec; wide: number; tall: number; x: number; z: number; id: number; d: number }[] = [];
 
   constructor(scene: Scene, private readonly air: Air, surf: Surfaces) {
     const m = (this.mesh = new Mesh('fire', scene));
@@ -82,20 +83,23 @@ export class Fire {
     for (let i = 0; i < n; i++) {
       const x = list[list.length - n + i];
       const a = Math.min(1, Math.max(0, x.d / 0.9 - 0.35));
-      for (let k = 0; k < 4; k++) {
-        pos.set([x.p.x, x.p.y, x.p.z], i * 12 + k * 3);
-        col.set([x.x, x.z, x.tall, a], i * 16 + k * 4);
-        ext.set([x.wide, (x.id * 0.137) % 1], i * 8 + k * 2);
+      const { p } = x;
+      const own = (x.id * 0.137) % 1;
+      for (let k = i * 4; k < i * 4 + 4; k++) {
+        pos[k * 3] = p.x;
+        pos[k * 3 + 1] = p.y;
+        pos[k * 3 + 2] = p.z;
+        col[k * 4] = x.x;
+        col[k * 4 + 1] = x.z;
+        col[k * 4 + 2] = x.tall;
+        col[k * 4 + 3] = a;
+        ext[k * 2] = x.wide;
+        ext[k * 2 + 1] = own;
       }
     }
-    if (n < this.used) col.fill(0, n * 16, this.used * 16);
-    this.used = n;
-    this.list = [];
-    this.mesh.setEnabled(n > 0);
+    list.length = 0;
+    showSquares(this.mesh, n, this.lists);
     if (!n) return;
-    this.mesh.updateVerticesData('position', pos);
-    this.mesh.updateVerticesData('color', col);
-    this.mesh.updateVerticesData('uv2', ext);
     this.mat.setVector3('eye', eye);
     this.mat.setVector3('right', right);
     // Seen from above a flame would shrink to nothing if it stood quite upright.

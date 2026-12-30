@@ -246,8 +246,10 @@ export class WorldView {
     spots.length = 0;
     this.time = time;
     this.cheers = this.cheers.filter((c) => c.until > time);
-    for (const x of this.soon) if (x.at <= time) x.run();
-    this.soon = this.soon.filter((x) => x.at > time);
+    // Off the list first: what goes wrong there goes wrong once, and not in every picture from now on.
+    const due = this.soon.filter((x) => x.at <= time);
+    if (due.length) this.soon = this.soon.filter((x) => x.at > time);
+    for (const x of due) x.run();
     const hour = hourAt(m.shown);
     const { seasons } = this;
     seasons.step(m, eye, dt);

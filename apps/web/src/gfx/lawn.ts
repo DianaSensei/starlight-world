@@ -3,7 +3,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import { BUILDINGS, CELL, coldness, fireness, MAP, MAP_D, MAP_W, noise2, qYaw, SKY, type Terrain, type Vec } from '@starlight/sim';
-import { Batch, type Model } from './kit';
+import { Batch, type Held, type Model } from './kit';
 import { breathe, type Air } from './air';
 import type { Surfaces } from './bake';
 import { GRASS, WIDE } from './ground';
@@ -85,6 +85,14 @@ const POOLS = BUILDINGS.filter((b) => b.kind === 'pool');
 const cloudLawn = (x: number, z: number): boolean => Math.hypot(x - SKY.x, z - SKY.z) < SKY.r - 0.9 && !POOLS.some((p) => Math.hypot(x - p.x, z - p.z) < 2.8 || (Math.abs(z - p.z) < 0.95 && Math.abs(x - SKY.x) > Math.abs(p.x - SKY.x)));
 const UNKNOWN = -999;
 const NONE = -998;
+/** The ways a tuft may face. */
+const TURNS = Array.from({ length: 7 }, (_, i) => qYaw(i));
+const chance = (i: number, j: number): number => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0;
+/** Where in its cell a tuft stands. */
+const across = (i: number, h: number): number => MAP.x0 + (i + 0.2 + 0.6 * (((h >>> 7) & 255) / 255)) * CELL;
+const along = (j: number, h: number): number => MAP.z0 + (j + 0.2 + 0.6 * (((h >>> 15) & 255) / 255)) * CELL;
+/** How high it grows there, before scaling; under 0.45 it is not worth drawing. */
+const grown = (x: number, z: number, h: number): number => 0.75 + 0.5 * noise2(x * 0.16, z * 0.16, 5) + 0.35 * (((h >>> 3) & 63) / 63);
 
 /** Thick grass around the player, refilled as they walk. Ground under buildings stays bare. */
 export class Lawn {
@@ -92,7 +100,11 @@ export class Lawn {
   private readonly plugin: LawnPlugin;
   private readonly w = Math.ceil(MAP_W / CELL);
   private readonly d = Math.ceil(MAP_D / CELL);
-  private readonly ground: Float32Array;
+  /** The foot of the tuft in each cell, and its height: found out once, the first time somebody comes by. */
+  private readonly foot: Float32Array;
+  private readonly tall: Float32Array;
+  /** The tufts there are now, and more that wait for their turn. */
+  private readonly tufts: Held[] = [];
   private at = { x: 1e9, z: 1e9, up: false };
 
   constructor(scene: Scene, sight: Sight, private readonly t: Terrain, private readonly range: number, private readonly every: number, air: Air, surf: Surfaces, private readonly free: (x: number, z: number) => boolean) {
@@ -106,19 +118,20 @@ export class Lawn {
     this.plugin = new LawnPlugin(m, range, surf);
     breathe(m, air);
     this.batch = new Batch(scene, tuft(7), m, true).within(sight, false, true);
-    this.ground = new Float32Array(this.w * this.d).fill(UNKNOWN);
+    this.foot = new Float32Array(this.w * this.d).fill(UNKNOWN);
+    this.tall = new Float32Array(this.w * this.d);
   }
 
-  private height(i: number, j: number): number {
-    if (i < 0 || j < 0 || i >= this.w || j >= this.d) return NONE;
-    const k = j * this.w + i;
-    let y = this.ground[k];
-    if (y !== UNKNOWN) return y;
-    const x = MAP.x0 + (i + 0.5) * CELL;
-    const z = MAP.z0 + (j + 0.5) * CELL;
-    y = this.t.at(x, z);
-    const bare = y < 1.75 || this.t.slope(x, z) > 0.62 || coldness(x, z) > 0.12 || fireness(x, z) > 0.12 || Math.hypot(x - 128, z - 72) < 45 || (y > 23 && Math.hypot(x - 24, z + 62) < 13.6) || !this.free(x, z);
-    return (this.ground[k] = bare ? NONE : y);
+  /** The foot of the tuft that grows in a cell, or none. */
+  private look(i: number, j: number, k: number): number {
+    const h = chance(i, j);
+    const [x, z] = [across(i, h), along(j, h)];
+    const [mx, mz] = [MAP.x0 + (i + 0.5) * CELL, MAP.z0 + (j + 0.5) * CELL];
+    const y = this.t.at(mx, mz);
+    const tall = grown(x, z, h);
+    const bare = h % 100 >= this.every * 100 || tall < 0.45 || y < 1.75 || this.t.slope(mx, mz) > 0.62 || coldness(mx, mz) > 0.12 || fireness(mx, mz) > 0.12 || Math.hypot(mx - 128, mz - 72) < 45 || (y > 23 && Math.hypot(mx - 24, mz + 62) < 13.6) || !this.free(mx, mz);
+    this.tall[k] = tall;
+    return (this.foot[k] = bare ? NONE : this.t.at(x, z) - 0.02);
   }
 
   /** `changed` asks for a refill even when the eye has not moved. */
@@ -135,18 +148,33 @@ export class Lawn {
     const i0 = Math.floor((eye.x - R - MAP.x0) / CELL);
     const j0 = Math.floor((eye.z - R - MAP.z0) / CELL);
     const n = Math.ceil((R * 2) / CELL);
+    let used = 0;
+    const put = (x: number, y: number, z: number, h: number, tall: number): void => {
+      const t = (this.tufts[used++] ??= { p: { x, y, z }, q: TURNS[0], sx: 1.15, sy: tall, sz: 1.15, paint: 0, lit: 1 });
+      t.p.x = x;
+      t.p.y = y;
+      t.p.z = z;
+      t.q = TURNS[h % 7];
+      t.sy = tall;
+      b.hold(t);
+    };
     for (let j = j0; j <= j0 + n; j++)
       for (let i = i0; i <= i0 + n; i++) {
-        const h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0;
-        if (h % 100 >= this.every * 100) continue;
-        const x = MAP.x0 + (i + 0.2 + 0.6 * (((h >>> 7) & 255) / 255)) * CELL;
-        const z = MAP.z0 + (j + 0.2 + 0.6 * (((h >>> 15) & 255) / 255)) * CELL;
-        if (Math.hypot(x - eye.x, z - eye.z) > R) continue;
-        const y = !up ? this.height(i, j) : cloudLawn(x, z) && this.free(x, z) ? SKY.h : NONE;
-        if (y === NONE || covered(x, z)) continue;
-        const s = 0.75 + 0.5 * noise2(x * 0.16, z * 0.16, 5) + 0.35 * (((h >>> 3) & 63) / 63);
-        if (s < 0.45) continue;
-        b.add({ x, y: (up ? y : this.t.at(x, z)) - 0.02, z }, qYaw(h % 7), 1.15, s, 1.15);
+        if (up) {
+          const h = chance(i, j);
+          const [x, z] = [across(i, h), along(j, h)];
+          const tall = grown(x, z, h);
+          if (h % 100 < this.every * 100 && tall >= 0.45 && Math.hypot(x - eye.x, z - eye.z) <= R && cloudLawn(x, z) && this.free(x, z) && !covered(x, z)) put(x, SKY.h - 0.02, z, h, tall);
+          continue;
+        }
+        if (i < 0 || j < 0 || i >= this.w || j >= this.d) continue;
+        const k = j * this.w + i;
+        let y = this.foot[k];
+        if (y === UNKNOWN) y = this.look(i, j, k);
+        if (y === NONE) continue;
+        const h = chance(i, j);
+        const [x, z] = [across(i, h), along(j, h)];
+        if ((x - eye.x) ** 2 + (z - eye.z) ** 2 <= R * R && !covered(x, z)) put(x, y, z, h, this.tall[k]);
       }
     b.end();
     b.sort();
