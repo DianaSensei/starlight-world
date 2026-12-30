@@ -224,7 +224,7 @@ export class Carting {
     if (driver && left && Math.hypot(me.x - cart.p.x, me.z - cart.p.z) > NEAR) return { line: [`${driver.name} chở chuyến này rồi, còn ${left} ${piece} cho chuyến sau. Đợi ${short} quay về rồi xếp tiếp.`] };
     if (driver) return Math.hypot(me.x - cart.p.x, me.z - cart.p.z) < ABOARD && me.y > cart.p.y + UP ? { line: [`${driver.name} lái, bạn đi cùng. Món nào rơi thì xuống nhặt lên giúp.`] } : { sign: signAt(`Đi cùng ${driver.name}`, cart.p.x, cart.p.y + 1.6, cart.p.z), line: [`${driver.name} đang lái. Nhảy lên sàn ${short} đi cùng, món nào rơi thì nhặt lên giúp.`] };
     if (n && late) return late;
-    if (n) return { sign: board, board: { con: cart.con.id, load: cart.load }, line: [left ? `Trên ${short} có ${n} ${piece}, còn ${left} ${piece} chở chuyến sau. ` : 'Đủ hàng rồi. ', 'Tới ghế lái bấm ', ['E'], '.'] };
+    if (n) return { sign: board, board: { con: cart.con.id, load: cart.load }, line: [left ? `Trên ${short} có ${n} ${piece}, còn ${left} ${piece} chở chuyến sau. ` : 'Đủ hàng rồi. ', trip.afloat && !hold.ride && Math.hypot(me.x - cart.p.x, me.z - cart.p.z) > ABOARD ? 'Nhảy lên thuyền, tới ghế lái bấm ' : 'Tới ghế lái bấm ', ['E'], '.'] };
     if (!left && this.held.size) return { line: [friends(m).some((p) => goods.includes(p.carry)) ? `Bạn trong phố đang mang ${piece} tới ${short}.` : `Đợi ${piece} nằm yên đã.`] };
     if (!left) return { line: [`${piece === 'thùng' ? 'Thùng hàng' : 'Hàng'} rơi mất rồi. Bấm `, ['J'], ' mở sổ đơn để xin lại hàng.'] };
     const back = homeward(trip, cart.p);

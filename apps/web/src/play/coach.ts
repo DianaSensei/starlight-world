@@ -69,7 +69,8 @@ export class Coach {
   /** Most coasts are walls that nobody climbs, and from the water one does not see where the beaches are. */
   private ashore(me: PlayerView, time: number): Line | null {
     const { p } = me.track;
-    if (me.swim) {
+    const swims = me.swim && !me.seated;
+    if (swims) {
       this.wet ||= time;
       this.stood = time;
     } else if (this.wet && !me.dive && time - this.stood > 1) {
@@ -77,7 +78,7 @@ export class Coach {
       this.wet = 0;
       this.shore = undefined;
     }
-    if (!me.swim || time - this.wet < SWIMS || this.landed >= OFTEN) return null;
+    if (!swims || time - this.wet < SWIMS || this.landed >= OFTEN) return null;
     if (time > this.shoreAt) {
       this.shoreAt = time + 0.3;
       this.shore = this.way.from(p);
