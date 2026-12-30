@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, BED_REACH, bedCells, BUILDINGS, CELL, clamp, dot, isCritter, len, lifted, LIFT_LIMIT, norm, partDef, qConj, rotate, sizeOf, sub, v3, weightOf, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, BED_REACH, bedCells, BUILDINGS, cargoDef, type CargoKind, CELL, clamp, dot, isCritter, len, lifted, LIFT_LIMIT, norm, partDef, qConj, rotate, sizeOf, sub, v3, weightOf, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { FOLK } from '../view/residents';
 import type { Board } from './bridge';
@@ -15,8 +15,15 @@ const HANDY = new Set<PartKind>(['seat', 'lever', 'bell', 'memory', 'clamp', 'ge
 const OPENS = new Set<Building['kind']>(['board', 'bench', 'stall', 'portal', 'photowall', 'drum', 'scale']);
 /** What the thing in use is favoured by, so the choice does not flicker between two. */
 const KEEP = 0.22;
+/** Next to the way one looks: so near, rad, a box is meant by goods that spoil outside of it. */
+const BESIDE = 0.5;
 
 export const handy = (p: Part): boolean => HANDY.has(p.kind) || ((p.kind === 'rocket' || p.kind === 'firework') && !!p.used);
+/** Goods that are only taken hot or cold: they belong in a box, and that is as far away as the floor beside it. */
+export const spoils = (kind: string): boolean => {
+  const d = cargoDef(kind as CargoKind);
+  return d.min !== undefined || (d.max !== undefined && d.fragile === undefined);
+};
 export const opens = (b: Building): boolean => OPENS.has(b.kind);
 export const seatOf = (c: ConView): Part | undefined => (c.anchored ? undefined : c.parts.find((p) => p.kind === 'seat'));
 
@@ -37,6 +44,8 @@ interface Near {
   key: string;
   /** Lower is better. */
   score: number;
+  /** Away from the middle of the picture, rad. */
+  ray: number;
 }
 const turn = (a: number): number => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
 const keyOf = (h: Hit): string => (h.t === 'part' ? `p${h.con.id}:${h.part.id}` : h.t === 'item' || h.t === 'bean' ? `${h.t}${h.id}` : h.t === 'node' ? `n${h.node.id}` : h.t === 'person' ? h.person.name : h.t === 'building' ? `b${h.b.x}:${h.b.z}` : '');
@@ -78,10 +87,12 @@ export class Reach {
       if (off > 1.75 - 0.42 * gap) return;
       const ray = Math.acos(clamp(dot(norm(sub(at, eye.pos)), eye.dir), -1, 1));
       const key = keyOf(hit);
-      list.push({ hit, key, score: 0.4 * off + 0.45 * gap + ray + less - (key === this.last ? KEEP : 0) });
+      list.push({ hit, key, ray, score: 0.4 * off + 0.45 * gap + ray + less - (key === this.last ? KEEP : 0) });
     };
     if (want === 'use') this.things(me, skip, offer);
-    this.parts(me, want, offer);
+    const own = want === 'stow' ? this.m.items.get(skip) : undefined;
+    const quick = !!own && spoils(own.kind);
+    this.parts(me, want, quick ? BED_REACH - 0.4 : ARMS, offer);
     list.sort((a, b) => a.score - b.score);
     if (this.held) {
       const n = turn(this.held.yaw - eye.yaw) < 0.5 && list.find((x) => x.key === this.held!.key);
@@ -99,6 +110,9 @@ export class Reach {
     const load = direct?.t === 'bean' && list.find((n) => n.score < 1.3 && n.hit.t === 'item' && this.heavy(n.hit.id));
     if (load) return this.keep(load.hit);
     if (direct && sure === 2) return this.keep(direct);
+    // A hand's breadth beside the box, on the floor of the machine, they would only spoil.
+    const box = quick && sure === 1 && direct?.t === 'part' && list.find((n) => n.ray < BESIDE && n.hit.t === 'part' && n.hit.con.id === direct.con.id);
+    if (box) return this.keep(box.hit);
     // What the reticle rests on without a use of its own still beats things that are not much better placed.
     if (direct && sure === 1 && (!list[0] || list[0].score > 0.75)) return this.keep(direct);
     for (const n of list.slice(0, 5)) if (this.sees(me, n.hit, eye)) return this.keep(n.hit);
@@ -209,22 +223,23 @@ export class Reach {
     for (const p of m.players.values()) if (p.id !== m.you && !p.seated && !p.held) offer({ t: 'bean', d: len(sub(p.track.p, me)), at: { ...p.track.p }, id: p.id }, p.track.p, 0.35, 0.55);
   }
 
-  private parts(me: Vec, want: Want, offer: (hit: Hit, at: Vec, r: number, less?: number) => void): void {
+  private parts(me: Vec, want: Want, arms: number, offer: (hit: Hit, at: Vec, r: number, less?: number, arms?: number) => void): void {
+    const full = want === 'stow' ? [...this.m.items.values()].filter((i) => i.boxed) : [];
     for (const c of this.m.cons.values()) {
       const seat = want === 'use' ? seatOf(c) : undefined;
       let near: { d: number; p: Part; at: Vec } | null = null;
       for (const [g, b] of groupBounds(c)) {
         const body = c.bodies.get(g);
-        if (!body || len(sub(add(body.p, rotate(body.q, b.c)), me)) > b.r + ARMS + 0.5) continue;
+        if (!body || len(sub(add(body.p, rotate(body.q, b.c)), me)) > b.r + arms + 0.5) continue;
         const l = rotate(qConj(body.q), sub(me, body.p));
         for (const p of c.parts) {
           if (p.g !== g) continue;
           const good = want === 'use' ? handy(p) : this.fits(p, want);
           if (!good && !seat) continue;
           const d = Math.hypot(p.x * CELL - l.x, p.y * CELL - l.y, p.z * CELL - l.z);
-          if (d > ARMS + 0.4) continue;
+          if (d > arms + 0.4) continue;
           const at = add(body.p, rotate(body.q, v3(p.x * CELL, p.y * CELL, p.z * CELL)));
-          if (good) offer({ t: 'part', d, at, con: c, part: p, face: 2 as Dir }, at, 0.3);
+          if (good && !full.some((i) => len(sub(i.track.p, at)) < CELL / 2)) offer({ t: 'part', d, at, con: c, part: p, face: 2 as Dir }, at, 0.3, 0, arms);
           if (seat && d < (near?.d ?? 9)) near = { d, p, at };
           if (seat && c.id === this.board?.con && (p === seat || !handy(p)) && d < (this.side?.d ?? 9)) this.side = { t: 'part', d, at, con: c, part: p, face: 2 as Dir };
         }

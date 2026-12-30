@@ -1,0 +1,144 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Host, Mirror } from '@starlight/net';
+import { Builder, dist, gridCentre, norm, presetPlan, STORY, sub, v3, type Command, type Vec } from '@starlight/sim';
+import { beforeAll, expect, test } from 'vitest';
+import { partPose } from '../view/machines';
+import { Carting } from './carting';
+import { pick } from './pick';
+import { Reach } from './reach';
+import { TRIPS } from './trips';
+
+beforeAll(() => RAPIER.init());
+
+/** The cold boat alongside the quay, and somebody beside it who can have a tub in the arms. */
+function quay() {
+  const h = new Host(RAPIER, 3, true);
+  const m = new Mirror();
+  const you = h.join((s) => m.take(s), 'Đậu', 1) as { id: number };
+  const { game } = h;
+  const { world } = game;
+  game.done = STORY.slice(0, STORY.findIndex((s) => s.id === 'cream')).map((s) => s.id);
+  game.sandbox = true;
+  const bean = world.players.get(you.id)!;
+  const wait = (n: number): void => {
+    for (let i = 0; i < n; i++) {
+      h.step();
+      m.frame(1 / 60, 0.05);
+    }
+  };
+  const cmd = (c: Command): void => {
+    h.receive(you.id, { t: 'cmd', cmd: c });
+    wait(20);
+  };
+  bean.body.setTranslation({ x: 48.5, y: 1.8, z: 49 }, true);
+  cmd({ c: 'stamp', plan: presetPlan('coldboat'), x: 104, y: 0, z: 98, yaw: 3 });
+  const boat = [...m.cons.values()].find((c) => c.parts.some((p) => p.kind === 'icebox'))!;
+  const boxes = boat.parts.filter((p) => p.kind === 'icebox');
+  const at = (p: (typeof boxes)[number]): Vec => partPose(m.cons.get(boat.id)!, p).p;
+  return { h, m, you, world, bean, wait, cmd, boat, boxes, at };
+}
+
+test('a tub of ice cream goes into the box also from where only the floor beside it is near', () => {
+  const { h, m, you, world, wait, boat, boxes, at } = quay();
+  world.setLive(world.constructs.get(boat.id)!, true);
+  const { id } = world.spawnItem('cream', { x: 20, y: 4, z: 44 });
+  const melon = world.spawnItem('melon', { x: 20, y: 4, z: 46 }).id;
+  wait(120);
+  const own = m.players.get(you.id)!;
+  const near = boxes.reduce((a, b) => (at(a).x < at(b).x ? a : b));
+  /** What the hands find for somebody on the quay who looks at the boat that far beside the box. */
+  const found = (z: number, off: Vec, carry = id): string => {
+    const me = v3(49.7, 1.62, z);
+    Object.assign(own.track.p, me);
+    const b = at(near);
+    const to = v3(b.x + off.x, b.y - 0.25 + off.y, b.z + off.z);
+    const yaw = (own.faceNow = Math.atan2(to.x - me.x, to.z - me.z));
+    const pos = v3(me.x - Math.sin(yaw) * 3.4, 4, me.z - Math.cos(yaw) * 3.4);
+    const dir = norm(sub(to, pos));
+    const hit = new Reach(m, world.terrain, () => []).find(pick(m, world.terrain, [], pos, dir, { max: 12, things: true, skipItem: carry }), 'stow', { pos, dir, yaw }, carry);
+    return hit?.t === 'part' ? hit.part.kind : hit?.t ?? 'nothing';
+  };
+  const seen: string[] = [];
+  let far = 0;
+  for (let z = at(near).z - 2; z <= at(near).z + 2; z += 0.25) for (const x of [-0.5, 0, 0.5]) for (const dz of [-0.7, 0, 0.7]) {
+    if (dist(at(near), v3(49.7, 1.62, z)) > 2.85) continue;
+    if (dist(at(near), v3(49.7, 1.62, z)) > 2.4) far++;
+    seen.push(found(z, v3(x, 0, dz)));
+  }
+  expect(far).toBeGreaterThan(20);
+  expect(seen.filter((k) => k !== 'icebox')).toEqual([]);
+  // A melon does not mind the floor it is put on.
+  expect(found(at(near).z - 1, v3(-0.3, 0, 0.8), melon)).toMatch(/wood|float/);
+  // With both boxes full there is only the floor.
+  for (const b of boxes) world.fix(world.spawnItem('cream', { x: 20, y: 4, z: 40 }).id, boat.id, b.id, true);
+  wait(30);
+  expect([...m.items.values()].filter((i) => i.boxed)).toHaveLength(2);
+  expect(found(at(near).z - 1, v3(-0.3, 0, 0.8))).toMatch(/wood|float/);
+  h.game.world.dispose();
+});
+
+test('whoever looks at the floor of another machine puts the tub there, and not into the box behind it', () => {
+  const { h, m, you, world, wait, boat, boxes, at } = quay();
+  world.setLive(world.constructs.get(boat.id)!, true);
+  const { id } = world.spawnItem('cream', { x: 20, y: 4, z: 44 });
+  const raft = new Builder();
+  raft.box('wood', -1, 0, -1, 1, 0, 1);
+  raft.con.id = world.id();
+  raft.con.pos = gridCentre(99, 5, 92);
+  world.rebuild(raft.con);
+  wait(60);
+  const own = m.players.get(you.id)!;
+  const other = m.cons.get(raft.con.id)!;
+  const box = boxes.map(at).reduce((a, b) => (a.x < b.x ? a : b));
+  const got: number[] = [];
+  let close = 0;
+  for (const p of other.parts) for (let z = box.z - 2; z <= box.z + 2; z += 0.25) {
+    const a = partPose(other, p).p;
+    const me = v3(49.7, 1.62, z);
+    Object.assign(own.track.p, me);
+    const yaw = (own.faceNow = Math.atan2(a.x - me.x, a.z - me.z));
+    const pos = v3(me.x - Math.sin(yaw) * 3.4, 4, me.z - Math.cos(yaw) * 3.4);
+    const dir = norm(sub(a, pos));
+    const direct = pick(m, world.terrain, [], pos, dir, { max: 12, things: true, skipItem: id });
+    if (direct?.t !== 'part' || direct.con.id !== other.id) continue;
+    if (dist(box, me) < 2.8) close++;
+    const hit = new Reach(m, world.terrain, () => []).find(direct, 'stow', { pos, dir, yaw }, id);
+    got.push(hit?.t === 'part' ? hit.con.id : 0);
+  }
+  expect(close).toBeGreaterThan(20);
+  expect(got.filter((c) => c !== other.id)).toEqual([]);
+  h.game.world.dispose();
+});
+
+test('a tub that lies on the floor beside a free box does not count as loaded', () => {
+  const { h, m, you, world, bean, wait, cmd, boat, boxes, at } = quay();
+  const trip = TRIPS.find((t) => t.order === 'cream')!;
+  const guide = new Carting(world.terrain, trip);
+  world.setLive(world.constructs.get(boat.id)!, true);
+  wait(120);
+  const tubs = [0, 1].map(() => world.spawnItem('cream', { x: 20, y: 4, z: 44 }).id);
+  world.fix(tubs[0], boat.id, boxes[0].id, true);
+  const deck = at(boxes[0]);
+  const con = m.cons.get(boat.id)!;
+  const floor = con.parts.filter((p) => p.kind === 'wood' && !con.cells.get(p.x, p.y + 1, p.z)).map((p) => partPose(con, p).p);
+  const spot = floor.reduce((a, b) => (dist(a, deck) < dist(b, deck) ? a : b));
+  world.itemBody(tubs[1])!.setTranslation({ x: spot.x, y: spot.y + 0.5, z: spot.z }, true);
+  wait(60);
+  let now = 0;
+  const say = (): { sign?: string; line: string } => {
+    const aid = guide.next(m, tubs, (now += 1), { me: m.players.get(you.id)!.track.p, key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false })!;
+    return { sign: aid.sign?.text, line: aid.line.flat().join('') };
+  };
+  expect(dist(m.items.get(tubs[1])!.track.p, deck)).toBeLessThan(1.2);
+  expect(say().sign).toBe('Ôm thùng kem này');
+  expect(say().line).toMatch(/^Thùng kem này nằm ngoài thùng giữ nhiệt.*cho lạnh \(1\/2\)\.$/);
+  bean.body.setTranslation({ x: 49.6, y: 1.8, z: deck.z }, true);
+  wait(10);
+  cmd({ c: 'grab', item: tubs[1] });
+  expect(bean.carry).toBe(tubs[1]);
+  expect(say().sign).toBe('Cất vào thùng này');
+  cmd({ c: 'use', con: boat.id, part: boxes[1].id });
+  wait(60);
+  expect(say()).toMatchObject({ sign: 'Lên lái', line: 'Đủ hàng rồi. Nhảy lên thuyền, tới ghế lái bấm E.' });
+  h.game.world.dispose();
+});
