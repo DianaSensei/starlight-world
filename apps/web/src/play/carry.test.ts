@@ -1,0 +1,41 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Host, Mirror } from '@starlight/net';
+import { buildPreset, dist, toBlueprint, v3, type Vec } from '@starlight/sim';
+import { expect, test } from 'vitest';
+import { landing } from './carry';
+
+test('goods for a boat never land on the posts of its propellers for somebody who looks past it', async () => {
+  await RAPIER.init();
+  const h = new Host(RAPIER, 3, true);
+  const m = new Mirror();
+  const you = h.join((s) => m.take(s), 'Đậu', 1) as { id: number };
+  h.game.sandbox = true;
+  const { world } = h.game;
+  // Alongside the quay of the market, where the guide has it put together.
+  world.players.get(you.id)!.body.setTranslation({ x: 48.5, y: 1.8, z: 49 }, true);
+  h.receive(you.id, { t: 'cmd', cmd: { c: 'stamp', plan: toBlueprint(buildPreset('boat'), 'Thuyền'), x: 104, y: 0, z: 98, yaw: 3 } });
+  const c = [...world.constructs.values()].at(-1)!;
+  world.setLive(c, true);
+  const { id } = world.spawnItem('melon', { x: 20, y: 4, z: 44 });
+  for (let i = 0; i < 120; i++) {
+    h.step();
+    m.frame(1 / 60, 0.05);
+  }
+  const at = (p: { id: number }): Vec => world.machines.get(c.id)!.posOf(c.parts.find((x) => x.id === p.id)!);
+  const under = c.parts.filter((p) => p.kind === 'prop');
+  const posts = c.parts.filter((p) => p.kind === 'wood' && under.some((q) => q.x === p.x && q.z === p.z)).map(at);
+  expect(posts).toHaveLength(2);
+  const seat = at(c.parts.find((p) => p.kind === 'seat')!);
+  const middle = v3((posts[0].x + posts[1].x + seat.x) / 3, 0, (posts[0].z + posts[1].z + seat.z) / 3);
+  const melon = m.items.get(id)!;
+  let on = 0;
+  for (let x = 48.6; x < 50.4; x += 0.2) for (let z = 46.5; z < 52; z += 0.25) for (const off of [-0.5, -0.25, 0, 0.25, 0.5]) {
+    const me = v3(x, 1.62, z);
+    const s = landing(m, world.terrain, [], me, Math.atan2(middle.x - x, middle.z - z) + off, null, melon);
+    if (s?.yaw === undefined) continue;
+    on++;
+    for (const p of posts) expect(dist(v3(s.foot.x, 0, s.foot.z), v3(p.x, 0, p.z)), `from ${x.toFixed(1)} ${z.toFixed(1)}, ${off} beside the middle`).toBeGreaterThan(0.3);
+  }
+  // From most of these places it does go on board.
+  expect(on).toBeGreaterThan(100);
+}, 20000);
