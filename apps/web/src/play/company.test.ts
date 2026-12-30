@@ -107,7 +107,12 @@ test('pho for two: the driver waits for the last pot, and the friend is asked al
   // Whoever takes the seat too soon hears of the pot that is still there.
   const early = { ...an.hold, ride: an.m.cons.get(van.id) };
   const soon = an.guide.next(an.m, pots, 999, asked(an), early)!;
-  expect(words(soon)).toContain('Mới xếp 2/3 nồi, còn 1 ở gần đây');
+  expect(soon.sign!.text).toBe('Nồi này nằm ngoài');
+  expect(words(soon)).toContain('Khoan chạy đã. Bấm E rời xe, ôm nồi này');
+  // Who has other plans with it is shown the way after a while.
+  const later = an.guide.next(an.m, pots, 999 + 21, asked(an), early)!;
+  expect(later.sign!.text).toBe('Đi tới đây');
+  expect(words(later)).toContain('Mới xếp 2/3 nồi, còn 1 ở gần đây');
   grab(binh, pots.at(-1)!);
   go(binh, yard.x - 5, yard.z);
   // All the rest is on the van, but Bình is still coming with one.

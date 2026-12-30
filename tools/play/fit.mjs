@@ -59,8 +59,13 @@ for (const kind of kinds) {
       if (i % 8 === 7) await new Promise((ok) => setTimeout(ok, 0));
       const h = app.hands;
       const c = h.cmd;
-      // A wheel on top of a deck or hanging below it can be built, but nobody means that.
-      if (c && c.con === deck) ((kind === 'wheel' || kind === 'motor') && (c.dir === 2 || c.dir === 3) ? r.odd++ : r.ok++);
+      // The one part that belongs on the ground goes where the reticle meets it.
+      const down = kind === 'foundation' && c?.con === 0 && h.hit?.t === 'ground' && Math.hypot((c.x + 0.5) / 2 - h.hit.at.x, (c.z + 0.5) / 2 - h.hit.at.z) < 0.36;
+      if (down) {
+        r.down = (r.down ?? 0) + 1;
+        r.ok++;
+        // A wheel on top of a deck or hanging below it can be built, but nobody means that.
+      } else if (c && c.con === deck) ((kind === 'wheel' || kind === 'motor') && (c.dir === 2 || c.dir === 3) ? r.odd++ : r.ok++);
       else {
         const why = h.tip?.bad ?? (c ? 'on the ground instead' : 'nothing');
         r.missed[why] = (r.missed[why] ?? 0) + 1;
@@ -70,6 +75,6 @@ for (const kind of kinds) {
   }, [kind, TRIES, WIDE, LONG]));
 }
 const pct = (n) => `${Math.round((100 * n) / TRIES)}%`.padStart(5);
-for (const r of rows) console.log(r.kind.padEnd(14), pct(r.ok), r.odd ? `odd ${pct(r.odd)}` : '', JSON.stringify(r.missed));
+for (const r of rows) console.log(r.kind.padEnd(14), pct(r.ok), r.odd ? `odd ${pct(r.odd)}` : '', r.down ? `on the ground it points at ${pct(r.down)}` : '', JSON.stringify(r.missed));
 console.log('all'.padEnd(14), pct(rows.reduce((a, r) => a + r.ok, 0) / rows.length), 'errors', g.errors.length);
 await g.browser.close();
