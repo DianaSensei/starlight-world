@@ -19,6 +19,8 @@ const PAUSE = 8;
 const NAME = 27;
 /** The own bubble keeps so far from the middle, where the own hands and the friend one talks to are, px. */
 const AIM = 26;
+/** It only goes over to the other side once its bean is so far past the middle, px. */
+const OVER = 45;
 
 /** How long the bubble with a line stays once all of it is there, s: time to read it, and no longer. */
 export const readTime = (line: string): number => Math.min(9, 2.6 + [...line].length * 0.06);
@@ -27,10 +29,12 @@ export const hereLine = (at: Vec): string => `Mình đang ở ${whereabouts(at)}
 /** The lines of `past` that a page does not know yet: after a broken line the town tells the last ones again. */
 export const unknown = (past: readonly Said[], newest: number): Said[] => past.filter((s) => s.when > newest);
 
-/** Where the middle of the own bubble goes, `w` px wide over a bean at `x`: clear of the middle of a page `page` px wide. */
-export const besideAim = (x: number, w: number, page: number): number => {
+/** The side of the page the own bubble hangs on, -1 or 1, over a bean at `x`; `was`: where it hung until now, 0: nowhere. */
+export const sideOf = (x: number, page: number, was: number): number => (was && Math.abs(x - page / 2) < OVER ? was : x <= page / 2 ? -1 : 1);
+/** Where its middle goes, `w` px wide: clear of the middle of a page `page` px wide. */
+export const besideAim = (x: number, w: number, page: number, side = sideOf(x, page, 0)): number => {
   const free = w / 2 + AIM;
-  return x <= page / 2 ? Math.min(x, page / 2 - free) : Math.max(x, page / 2 + free);
+  return side < 0 ? Math.min(x, page / 2 - free) : Math.max(x, page / 2 + free);
 };
 
 interface Bubble {
@@ -46,6 +50,9 @@ interface Bubble {
   h: number;
   /** How far it is moved up, clear of the others, px. */
   up: number;
+  /** The own one: which side of the middle it hangs on, and how far beside its bean, px. */
+  side: number;
+  beside: number;
   /** Not seen, because it would lie over a button. */
   shy: boolean;
 }
@@ -273,13 +280,13 @@ export class Chatter {
     const e = el('div.bubble', spoken, rest);
     text(rest, s.text);
     this.air.append(e);
-    this.bubbles.set(s.from, { e, spoken, rest, letters: [...s.text], typed: 0, t: 0, stays: readTime(s.text), w: 0, h: 0, up: 0, shy: false });
+    this.bubbles.set(s.from, { e, spoken, rest, letters: [...s.text], typed: 0, t: 0, stays: readTime(s.text), w: 0, h: 0, up: 0, side: 0, beside: 0, shy: false });
   }
   /** Three dots over whoever writes. */
   private think(who: number): void {
     const e = el('div.bubble.dots', el('i'), el('i'), el('i'));
     this.air.append(e);
-    this.bubbles.set(who, { e, spoken: e, rest: e, letters: [], typed: 0, t: 0, stays: Infinity, w: 0, h: 0, up: 0, shy: false });
+    this.bubbles.set(who, { e, spoken: e, rest: e, letters: [], typed: 0, t: 0, stays: Infinity, w: 0, h: 0, up: 0, side: 0, beside: 0, shy: false });
   }
   private hush(who: number): void {
     this.bubbles.get(who)?.e.remove();
@@ -349,8 +356,13 @@ export class Chatter {
       const out = x < -20 || x > w + 20 || y < 0 || y > h + bh;
       show(b.e, !out);
       if (out) continue;
-      const side = mine ? besideAim(x, bw, w) : x;
-      const mid = Math.max(bw / 2 + 6, Math.min(w - bw / 2 - 6, side));
+      if (mine) {
+        const fresh = !b.side;
+        b.side = sideOf(x, w, b.side);
+        // To the other side it glides.
+        b.beside += (besideAim(x, bw, w, b.side) - x - b.beside) * (fresh ? 1 : Math.min(1, dt * 7));
+      }
+      const mid = Math.max(bw / 2 + 6, Math.min(w - bw / 2 - 6, x + b.beside));
       let foot = Math.max(bh + 6, y);
       for (const q of kept) if (mid - bw / 2 < q.r + 4 && mid + bw / 2 > q.l - 4 && foot > q.t - 4 && foot - bh < q.b + 4) foot = q.t - 6;
       const up = foot - y;

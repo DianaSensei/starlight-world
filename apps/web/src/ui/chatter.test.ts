@@ -1,7 +1,7 @@
 import { cleanText, type Said } from '@starlight/net';
 import { v3, WORDS } from '@starlight/sim';
 import { expect, test } from 'vitest';
-import { besideAim, hereLine, QUICK, readTime, unknown } from './chatter';
+import { besideAim, hereLine, QUICK, readTime, sideOf, unknown } from './chatter';
 
 const line = (when: number, text = 'x'): Said => ({ from: 1, name: 'An', color: 1, text, when });
 
@@ -37,4 +37,16 @@ test('the own bubble never hangs in front of the middle of the page', () => {
     expect(Math.abs(mid - page / 2) - w / 2).toBeGreaterThan(20);
   }
   expect(besideAim(80, 120, 1280)).toBe(80);
+});
+test('the own bubble stays on its side while the bean sways about the middle', () => {
+  // In a narrow lane the bean runs right in the middle of the picture.
+  let side = 0;
+  let turns = 0;
+  for (let t = 0; t < 10; t += 1 / 60) {
+    const now = sideOf(640 + Math.sin(t * 5) * 30, 1280, side);
+    if (side && now !== side) turns++;
+    side = now;
+  }
+  expect(turns).toBe(0);
+  expect([sideOf(700, 1280, -1), sideOf(560, 1280, 1)]).toEqual([1, -1]);
 });
