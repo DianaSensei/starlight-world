@@ -5,6 +5,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { smoothstep, type Vec } from '@starlight/sim';
 import { breathe, type Air } from './air';
 import { LAYER, type Surfaces } from './bake';
 import { CRAG } from './crag';
@@ -51,6 +52,29 @@ if(abs(kSurf.x-.875)<.006){float wt=kitEnv.y+dot(finalWorld[3].xz,vec2(.37,.61))
 /** Leaves of a tree right before the eye are left out, and boughs of a pine with their snow, or they would hide the picture: a triangle with a corner that is no number is not drawn. Its shadow stays. */
 const APART = `if(position.y>.9&&kSurf.z<.05&&(iFx.z>5.5?dot(position.xz,position.xz)>.05:abs(kSurf.x-.82)<.006||abs(kSurf.x-.785)<.004)&&distance(worldPos.xyz,vEyePosition.xyz)<1.35)worldPos.x=uintBitsToFloat(0x7fc00000u);
 if(abs(kSurf.x-.9)<.004&&abs(kSurf.w-.74)<.006&&distance(worldPos.xyz,vEyePosition.xyz)<1.9)worldPos.x=uintBitsToFloat(0x7fc00000u);`;
+/**
+ * The top of a gate, its beams, sign, roof and pennants, is gone while the lens is in it or close by, and comes back in a fine grain: the lens goes
+ * straight on instead of round it, and never has a rope of pennants before its eye. From below, where nothing is in the way, all of it stays.
+ */
+const TOP = { low: 2.3, high: 4.65, wide: 2.9, deep: 0.67, gone: 0.35, whole: 1.5 };
+/** How much of the top of a gate there is for an eye at `eye`, 0..1; the shader reckons the same for itself. */
+export function topOf(gate: { x: number; y: number; z: number; yaw: number }, eye: Vec): number {
+  const [x, y, z, cs, sn] = [eye.x - gate.x, eye.y - gate.y, eye.z - gate.z, Math.cos(gate.yaw), Math.sin(gate.yaw)];
+  const off = [Math.abs(x * cs - z * sn) - TOP.wide, Math.max(y - TOP.high, (TOP.low - y) * 3), Math.abs(x * sn + z * cs) - TOP.deep];
+  return smoothstep(TOP.gone, TOP.whole, Math.hypot(...off.map((v) => Math.max(0, v))));
+}
+const NEARS = `
+#ifdef KITGATE
+{vec3 ge=(vEyePosition.xyz-finalWorld[3].xyz)*mat3(finalWorld);
+vGate=smoothstep(${TOP.gone.toFixed(2)},${TOP.whole.toFixed(2)},length(max(vec3(abs(ge.x)-${TOP.wide.toFixed(2)},max(ge.y-${TOP.high.toFixed(2)},(${TOP.low.toFixed(2)}-ge.y)*3.),abs(ge.z)-${TOP.deep.toFixed(2)}),0.)));}
+#endif
+`;
+/** Its posts stay. */
+const GONE = `
+#ifdef KITGATE
+if(vGate<1.&&vL.y>${TOP.low.toFixed(2)}&&(vL.y>3.8||abs(abs(vL.x)-2.3)>.18)&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=vGate)discard;
+#endif
+`;
 /** Under water: weed leans with the current, more the farther it is from its root, and fish beat their tails as they go. */
 const DRIFT = `
 if(abs(kSurf.x-.785)<.004){vec3 dw=finalWorld[3].xyz;float dt=kitEnv.y;float dy=abs(position.y)*length(finalWorld[1].xyz);float da=dt*.75+dw.x*.33+dw.z*.21;
@@ -76,9 +100,9 @@ if(vF.w>=1.&&vS.z<.05&&abs(vS.x-.82)>.006){float big=airGrain(vL*1.9+vF.w*17.);f
 
 /**
  * What a model has none of is left out of its shader: a card runs a long one more slowly even past the parts it skips. `KITROCK` is for the
- * faces of loose rocks, `KITLEAF` for leaves and grass, what the seasons do to them and the sun behind them.
+ * faces of loose rocks, `KITLEAF` for leaves and grass, what the seasons do to them and the sun behind them, `KITGATE` for gates.
  */
-type Trait = 'KITROCK' | 'KITLEAF';
+type Trait = 'KITROCK' | 'KITLEAF' | 'KITGATE';
 const TRAITS: readonly Trait[] = ['KITROCK', 'KITLEAF'];
 const traits = new WeakMap<AbstractMesh, ReadonlySet<Trait>>();
 /** `surf`: the surface of every corner; `withers`: the seasons change all of it. */
@@ -101,7 +125,7 @@ class KitPlugin extends SurfacePlugin {
   /** Only an outline is left, like a soap bubble. */
   veil = false;
   constructor(m: PBRMaterial, surf: Surfaces | null) {
-    super(m, 'Kit', surf, { KITWORN: false, KITROCK: true, KITLEAF: true });
+    super(m, 'Kit', surf, { KITWORN: false, KITROCK: true, KITLEAF: true, KITGATE: false });
     this.detail = !!surf;
     this._enable(true);
   }
@@ -113,6 +137,7 @@ class KitPlugin extends SurfacePlugin {
     d.KITWORN = this.worn;
     const has = mesh && traits.get(mesh);
     for (const t of TRAITS) d[t] = has?.has(t) ?? true;
+    d.KITGATE = has?.has('KITGATE') ?? false;
   }
   getClassName(): string {
     return 'KitPlugin';
@@ -128,11 +153,11 @@ class KitPlugin extends SurfacePlugin {
     u.updateFloat4('kitEnv', this.glow, this.time, this.veil ? 1 : 0, 0);
   }
   getCustomCode(type: string): Record<string, string> | null {
-    const vary = 'varying vec3 vK;varying vec4 vS;varying vec4 vP;varying vec4 vF;varying vec3 vL;varying vec3 vNL;';
+    const vary = 'varying vec3 vK;varying vec4 vS;varying vec4 vP;varying vec4 vF;varying vec3 vL;varying vec3 vNL;\n#ifdef KITGATE\nvarying float vGate;\n#endif\n';
     if (type === 'vertex')
       return {
         CUSTOM_VERTEX_DEFINITIONS: `attribute vec3 kCol;attribute vec4 kSurf;attribute vec4 iPaint;attribute vec4 iFx;${vary}`,
-        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=(.018+.012*sin(ft*.31+fw.x*.05))*(1.+1.6*airWet.z);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE + DRIFT + SWIM + APART,
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=(.018+.012*sin(ft*.31+fw.x*.05))*(1.+1.6*airWet.z);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE + DRIFT + SWIM + APART + NEARS,
         CUSTOM_VERTEX_MAIN_END: 'vK=kCol;vS=kSurf;vP=iPaint;vF=iFx;vL=position;vNL=normal;',
       };
     // Grain, pores and weave lie in the space of the model and follow its faces; wood tells its long axis by its roughness.
@@ -150,7 +175,7 @@ if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGra
  vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),step(.98,vS.w)*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}${WORN}`;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);\n#ifdef KITROCK\nvec3 kG=vec3(0.);${CRAG}\n#endif\n` : 'float kR=0.;'}float kPap=0.;`,
-      CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
+      CUSTOM_FRAGMENT_UPDATE_ALBEDO: `${GONE}
 surfaceAlbedo=vK*mix(vec3(1.),vP.rgb,vS.w);
 // Paper shells are deeper in colour towards the foot, so they read as round in flat light.
 kPap=step(.84,vS.x)*step(.3,vS.z);float kv=smoothstep(-.34,.3,vL.y);kPap*=1.-kv;surfaceAlbedo*=mix(vec3(1.),vec3(.74,.62,.66),kPap);
