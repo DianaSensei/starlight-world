@@ -76,3 +76,37 @@ test('a thing is shown by one of its models at a time, never by two and never by
     for (const still of [true, false]) expect(steps.filter(([from, far]) => s.level({ x: 3, y: 1, z: -2 }, 3.3, from, far, still))).toHaveLength(1);
   }
 });
+
+test('no lantern is left out that wet stone in the picture shines back to the eye', () => {
+  let seed = 11;
+  const rnd = (a: number, b: number): number => a + (b - a) * ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let bright = 0;
+  let spared = 0;
+  for (let i = 0; i < 60000; i++) {
+    const high = rnd(0.5, 14);
+    const { s, f, r, u } = look(new Vector3(0, high, 0), rnd(0, 7), rnd(-1.4, 0.4), new Vector3(0.5, -0.8, 0).normalize());
+    // A spot on the ground somewhere in the picture, a little uneven, and a lantern around it.
+    const t = Math.tan(FOV / 2);
+    const way = f.add(r.scale(rnd(-t, t) * ASPECT)).add(u.scale(rnd(-t, t))).normalize();
+    const a = rnd(0, 7);
+    const far = rnd(1, 48);
+    const l = { x: Math.cos(a) * far, y: rnd(1, 9), z: Math.sin(a) * far };
+    if (!s.shines(l)) spared++;
+    if (way.y > -0.02) continue;
+    const spot = way.scale(-high / way.y);
+    const n = new Vector3(rnd(-0.06, 0.06), 1, rnd(-0.06, 0.06)).normalize();
+    const back = way.subtract(n.scale(2 * Vector3.Dot(way, n)));
+    const [bl, dx, dz] = [Math.hypot(back.x, back.z) || 1, l.x - spot.x, l.z - spot.z];
+    const d = Math.hypot(dx, dz);
+    const [along, side] = [(back.x * dx + back.z * dz) / bl / d, (back.x * dz - back.z * dx) / bl / d];
+    if (along < 0) continue;
+    const up = (l.y / d - back.y / bl) / (0.35 + back.y / bl);
+    // As `ground.ts` has it: how much of the lantern the spot shines back.
+    const gleam = Math.exp(-side * side * 34 - up * up * 1.3) / (1 + d * d * 0.006);
+    if (gleam < 0.02) continue;
+    bright++;
+    expect(s.shines(l)).toBe(true);
+  }
+  expect(bright).toBeGreaterThan(300);
+  expect(spared).toBeGreaterThan(20000);
+});

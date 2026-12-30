@@ -23,6 +23,13 @@ export function lightShade(): void {
   const depth = 'varying float vDeep{X};';
   for (const part of [lightVxUboDeclaration, lightVxFragmentDeclaration, lightUboDeclaration, lightFragmentDeclaration]) put(part, [handed, depth]);
   put(shadowsVertex, [/vPositionFromCamera\{X\}=view\*worldPos;for[\s\S]*?#endif\s*\}/, 'vDeep{X}=(view*worldPos).z;']);
-  // The filters in use never ask for the depth measure.
-  put(lightFragment, [/vPositionFromCamera\{X\}\.z/g, 'vDeep{X}'], [/vPositionFromLight\{X\}\[index\{X\}\]/g, '(lightMatrix{X}[index{X}]*vec4(vPositionW,1.))'], [/vDepthMetric\{X\}\[index\{X\}\]/g, '0.']);
+  put(
+    lightFragment,
+    // What faces away from the sun gets none of it, whatever its shadow map says.
+    [/#ifdef SHADOWCSMUSESHADOWMAXZ\{X\}\s*if \(index\{X\}>=0\)\s*#endif/, '#if defined(SHADOWCSMUSESHADOWMAXZ{X}) && defined(PBR)\nif (index{X}>=0 && preInfo.NdotLUnclamped>0.)\n#elif defined(SHADOWCSMUSESHADOWMAXZ{X})\nif (index{X}>=0)\n#endif'],
+    [/vPositionFromCamera\{X\}\.z/g, 'vDeep{X}'],
+    [/vPositionFromLight\{X\}\[index\{X\}\]/g, '(lightMatrix{X}[index{X}]*vec4(vPositionW,1.))'],
+    // The filters in use never ask for the depth measure.
+    [/vDepthMetric\{X\}\[index\{X\}\]/g, '0.'],
+  );
 }

@@ -4,6 +4,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
+import { RawTexture3D } from '@babylonjs/core/Materials/Textures/rawTexture3D';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
@@ -33,9 +34,35 @@ const MOST = 384;
 Effect.ShadersStore.pdLampVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;varying vec2 q;varying vec4 k;varying float h;void main(){q=uv;k=color;h=position.z;gl_Position=vec4(position.xy,0.,1.);}';
 Effect.ShadersStore.pdLampFragmentShader = 'precision highp float;varying vec2 q;varying vec4 k;varying float h;void main(){float d=length(q);float w=max(0.,1.-d*d);float r=d*k.w;float f=w*w/(1.+r*r*.16);vec3 c=k.rgb*f;gl_FragColor=vec4(c,(c.r+c.g+c.b)*h);}';
 
+/** One triangle over a whole picture that is worked out anew before every frame. */
+function sheet(scene: Scene, name: string, shader: string, map: RenderTargetTexture, options: { uniforms?: string[]; samplers?: string[] }): ShaderMaterial {
+  const m = new Mesh(name, scene);
+  const d = new VertexData();
+  d.positions = [-1, -1, 0, 3, -1, 0, -1, 3, 0];
+  d.indices = [0, 1, 2];
+  d.applyToMesh(m);
+  const mat = new ShaderMaterial(name, scene, { vertex: 'pdSheet', fragment: shader }, { attributes: ['position'], uniforms: [], ...options });
+  mat.backFaceCulling = false;
+  mat.disableDepthWrite = true;
+  m.material = mat;
+  m.isPickable = false;
+  m.alwaysSelectAsActiveMesh = true;
+  m.layerMask = 0;
+  map.renderList = [m];
+  map.activeCamera = scene.activeCamera;
+  scene.customRenderTargets.push(map);
+  return mat;
+}
+Effect.ShadersStore.pdSheetVertexShader = 'precision highp float;attribute vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}';
+Effect.ShadersStore.pdSlopeFragmentShader = `precision highp float;uniform sampler2D lampMap;uniform float by;
+float at(ivec2 p){vec3 c=texelFetch(lampMap,clamp(p,ivec2(0),textureSize(lampMap,0)-1),0).rgb;return c.r+c.g+c.b;}
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);int k=int(by);gl_FragColor=vec4(at(p+ivec2(k,0))-at(p-ivec2(k,0)),at(p+ivec2(0,k))-at(p-ivec2(0,k)),0.,1.);}`;
+
 /** Light of every lantern on the ground, drawn into one picture of the whole map: hundreds of lamps cost the same as one. */
 export class LampField {
   readonly map: RenderTargetTexture;
+  /** How much brighter it is a metre further east than a metre further west, and likewise south and north: worked out once for each spot of the ground, not four more looks for each pixel. */
+  readonly slope: RenderTargetTexture;
   private readonly mesh: Mesh;
   private readonly pos = new Float32Array(MOST * 12);
   private readonly col = new Float32Array(MOST * 16);
@@ -72,6 +99,11 @@ export class LampField {
     this.map.renderList = [m];
     this.map.activeCamera = scene.activeCamera;
     scene.customRenderTargets.push(this.map);
+    this.slope = new RenderTargetTexture('lampslope', this.map.getSize(), scene, { generateMipMaps: false, type: Constants.TEXTURETYPE_HALF_FLOAT, format: Constants.TEXTUREFORMAT_RG, generateDepthBuffer: false, samplingMode: Constants.TEXTURE_BILINEAR_SAMPLINGMODE });
+    this.slope.wrapU = this.slope.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
+    const steep = sheet(scene, 'lampslope', 'pdSlope', this.slope, { uniforms: ['by'], samplers: ['lampMap'] });
+    steep.setTexture('lampMap', this.map);
+    steep.setFloat('by', metre);
   }
 
   update(spots: readonly LampSpot[], glow: number): void {
@@ -118,6 +150,8 @@ export class Air {
   /** Cloud cover beyond a fair day, burning clouds of dusk, lightning, rainbow. */
   readonly mood = [0, 0, 0, 0];
   lamps: LampField | null = null;
+  haze: HazeMap | null = null;
+  grain: RawTexture3D | null = null;
   tops: Tops | null = null;
   /** The eye is under water. */
   wet = false;
@@ -160,23 +194,62 @@ float airNet(vec2 p){vec2 q=mod(p*.62,6.28318)-250.;vec2 i=q;float c=1.;float t=
 for(int n=0;n<4;n++){float s=t*(1.-3.5/float(n+1));i=q+vec2(cos(s-i.x)+sin(s+i.y),sin(s-i.y)+cos(s+i.x));c+=1./length(vec2(q.x/(sin(i.x+s)/.005),q.y/(cos(i.y+s)/.005)));}
 c=1.17-pow(c*.25,1.4);return min(1.6,pow(abs(c),8.));}`;
 const LAMP = `
-uniform sampler2D lampMap;
-float lampLum(vec2 u){vec3 c=texture2D(lampMap,u).rgb;return c.r+c.g+c.b;}
+uniform sampler2D lampMap;uniform sampler2D lampSlope;
 /** Light of the lanterns around a point with normal n; the slope of the picture tells where they hang. */
 vec3 lampAt(vec3 w,vec3 n){vec2 s=vec2(${(1 / MAP_W).toFixed(8)},${(1 / MAP_D).toFixed(8)});vec2 u=(w.xz-vec2(${MAP.x0.toFixed(1)},${MAP.z0.toFixed(1)}))*s;vec4 m=texture2D(lampMap,u);float l=m.r+m.g+m.b;if(l<.003)return vec3(0.);
-vec2 g=vec2(lampLum(u+vec2(s.x,0.))-lampLum(u-vec2(s.x,0.)),lampLum(u+vec2(0.,s.y))-lampLum(u-vec2(0.,s.y)))/(l*2.)*7.;float dy=m.a/l-w.y;vec3 d=normalize(vec3(g.x,clamp(dy,-6.,6.)+.02,g.y));
+vec2 g=textureLod(lampSlope,u,0.).rg/(l*2.)*7.;float dy=m.a/l-w.y;vec3 d=normalize(vec3(g.x,clamp(dy,-6.,6.)+.02,g.y));
 // Many lamps close together turn creamy instead of burning out.
 vec3 c=m.rgb/(1.+l*.17);c=mix(c,vec3(dot(c,vec3(.42,.42,.16))),clamp(l*.035,0.,.4));
 // What hangs over the water hardly gets down to the bed of the sea; between that and a lamp under water it changes little by little.
 if(w.y<0.)c*=mix(1.,exp(w.y*.9),smoothstep(-1.2,.6,m.a/l));return c*clamp(dot(n,d)*.62+.38,0.,1.)/(1.+dy*dy*.075);}`;
 
+/** Corners of the picture of the haze lie in the middle of its outermost pixels. */
+const VAULT = 128;
+/** The colour of the haze by the way one looks, all above the horizon folded into a square: what is far away needs it at every pixel, and it changes with the hour only. */
+export class HazeMap {
+  readonly map: RenderTargetTexture;
+  constructor(scene: Scene, air: Air) {
+    this.map = new RenderTargetTexture('haze', VAULT, scene, { generateMipMaps: false, type: Constants.TEXTURETYPE_HALF_FLOAT, format: Constants.TEXTUREFORMAT_RGBA, generateDepthBuffer: false, samplingMode: Constants.TEXTURE_BILINEAR_SAMPLINGMODE });
+    this.map.wrapU = this.map.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
+    const mat = sheet(scene, 'haze', 'pdHaze', this.map, { uniforms: [...AIR_UNIFORMS] });
+    this.map.onBeforeRenderObservable.add(() => bindAir(mat, air));
+  }
+}
+Effect.ShadersStore.pdHazeFragmentShader = `precision highp float;${DECL}${AIR}
+void main(){vec2 t=(gl_FragCoord.xy-.5)/${VAULT - 1}.*2.-1.;vec2 p=vec2(t.x+t.y,t.x-t.y)*.5;vec3 h=normalize(vec3(p.x,max(1.-abs(p.x)-abs(p.y),0.),p.y));gl_FragColor=vec4(airSky(h)+airGlow(h),1.);}`;
+/** The same as `airHaze`, with its colour looked up. */
+const HAZED = `
+#ifdef HAZEMAP
+uniform sampler2D hazeMap;
+vec4 airHazed(vec3 w,vec3 eye){if(airTop.w>.5)return airHaze(w,eye);vec3 v=w-eye;float l=length(v);v/=max(l,1e-3);float t=v.y*airFog.y;float o=airFog.x*exp(-airFog.y*max(eye.y,0.));o*=abs(t*l)<1e-3?l:(1.-exp(-t*l))/t;
+v.y=max(v.y,.012);vec2 p=v.xz/(abs(v.x)+v.y+abs(v.z));return vec4(textureLod(hazeMap,vec2(p.x+p.y,p.x-p.y)*${((VAULT - 1) / VAULT / 2).toFixed(6)}+.5,0.).rgb,1.-exp(-max(o,0.)));}
+#else
+#define airHazed airHaze
+#endif
+`;
+
+/** Pixels along each side of the block of noise. */
+const GRAINS = 64;
+/** Cloudy noise without a grid to see: random numbers in a block that repeats, and the card blends between eight of them in one step. */
+export function grainBlock(scene: Scene): RawTexture3D {
+  const data = new Uint8Array(GRAINS ** 3);
+  let n = 1;
+  for (let i = 0; i < data.length; i++) {
+    n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) + 0x9e3779b9;
+    data[i] = (n ^ (n >>> 13)) >>> 24;
+  }
+  const t = new RawTexture3D(data, GRAINS, GRAINS, GRAINS, Constants.TEXTUREFORMAT_R, scene, false, false, Constants.TEXTURE_BILINEAR_SAMPLINGMODE);
+  t.wrapU = t.wrapV = t.wrapR = Constants.TEXTURE_WRAP_ADDRESSMODE;
+  return t;
+}
+
 /** What the weather leaves on a surface: `xS` snow, `xW` water. Things on the frozen island are always snowed in. */
 const WEATHER = `
+uniform highp sampler3D grainMap;
 float xS=0.;float xW=0.;vec2 xB=vec2(0.);vec3 xL=vec3(1.);
 float airIce(vec2 p){return smoothstep(66.,44.,length(p-vec2(-104.,-96.)));}
 float airHot(vec2 p){return smoothstep(64.,42.,length(p-vec2(130.,-74.)));}
-float airGrain(vec3 p){vec3 i=floor(p);vec3 f=fract(p);f=f*f*(3.-2.*f);vec4 a=fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);vec4 b=fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453);
-vec4 m=mix(a,b,f.x);return mix(mix(m.x,m.y,f.y),mix(m.z,m.w,f.y),f.z);}
+float airGrain(vec3 p){vec3 f=fract(p);return textureLod(grainMap,(p-f+f*f*(3.-2.*f)+.5)/${GRAINS}.,0.).r;}
 // The same with its slope: x and z of it, then the height.
 vec3 airHeap(vec3 p){vec3 i=floor(p);vec3 f=fract(p);vec3 u=f*f*(3.-2.*f);vec4 a=fract(sin(vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.)))*43758.5453);vec4 d=fract(sin(vec4(1.,58.,114.,171.)+dot(i,vec3(1.,57.,113.)))*43758.5453)-a;
 vec4 m=a+d*u.x;vec2 lo=mix(vec2(m.x,d.x),vec2(m.y,d.y),u.y);vec2 hi=mix(vec2(m.z,d.z),vec2(m.w,d.w),u.y);vec2 r=mix(lo,hi,u.z);return vec3(vec2(r.y,hi.x-lo.x)*6.*f.xz*(1.-f.xz),r.x);}`;
@@ -202,7 +275,7 @@ export interface Skin {
 /** Haze, lantern light, rain and snow, added on top of whatever else a material does. */
 class AirPlugin extends MaterialPluginBase {
   constructor(m: PBRMaterial, private readonly air: Air, private readonly skin: Skin) {
-    super(m, 'Air', 300, { AIR: false });
+    super(m, 'Air', 300, { AIR: false, HAZEMAP: false });
     this._enable(true);
   }
   getClassName(): string {
@@ -210,12 +283,13 @@ class AirPlugin extends MaterialPluginBase {
   }
   prepareDefines(d: Record<string, unknown>): void {
     d.AIR = true;
+    d.HAZEMAP = !!this.air.haze;
   }
   getSamplers(s: string[]): void {
-    s.push('lampMap', 'topMap');
+    s.push('lampMap', 'lampSlope', 'topMap', 'hazeMap', 'grainMap');
   }
   hasTexture(t: BaseTexture): boolean {
-    return t === this.air.lamps?.map || t === this.air.tops?.map;
+    return t === this.air.lamps?.map || t === this.air.lamps?.slope || t === this.air.tops?.map || t === this.air.haze?.map || t === this.air.grain;
   }
   getUniforms(): { ubo: { name: string; size: number; type: string }[]; vertex: string; fragment: string } {
     return { ubo: AIR_UNIFORMS.map((name) => ({ name, size: 4, type: 'vec4' })), vertex: DECL, fragment: DECL };
@@ -225,15 +299,20 @@ class AirPlugin extends MaterialPluginBase {
       const v = this.air[k];
       u.updateFloat4(AIR_UNIFORMS[i], v[0], v[1], v[2], v[3]);
     });
-    if (this.air.lamps) u.setTexture('lampMap', this.air.lamps.map);
+    if (this.air.lamps) {
+      u.setTexture('lampMap', this.air.lamps.map);
+      u.setTexture('lampSlope', this.air.lamps.slope);
+    }
+    if (this.air.haze) u.setTexture('hazeMap', this.air.haze.map);
     if (this.air.tops) u.setTexture('topMap', this.air.tops.map);
+    if (this.air.grain) u.setTexture('grainMap', this.air.grain);
   }
   getCustomCode(type: string): Record<string, string> | null {
     if (type === 'vertex') return null;
     // Babylon asks once before the constructor has run.
     const { lit = '1.', bare = '' } = this.skin ?? {};
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: AIR + SHADE + NET + LAMP + TOPS + WEATHER,
+      CUSTOM_FRAGMENT_DEFINITIONS: AIR + SHADE + NET + LAMP + TOPS + WEATHER + HAZED,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: bare && settle(bare),
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: 'if(xS>.02)normalW=normalize(normalW-vec3(xB.x,0.,xB.y));',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness.g=mix(mix(metallicRoughness.g,min(metallicRoughness.g,.2),xW*.72),.7,xS);',
@@ -251,7 +330,7 @@ else{vec3 ab=exp(-sd*vec3(.11,.02,.018));finalDiffuse*=ab*1.65;finalIrradiance*=
 finalDiffuse*=xL;finalIrradiance*=xL;
 finalEmissive+=surfaceAlbedo*lampAt(vPositionW,normalW)*${lit};`,
       // How much of the mist lies before a thing also tells how much of its creases can be seen, see crease.ts.
-      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `vec4 az=airHaze(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `vec4 az=airHazed(vPositionW,vEyePosition.xyz);finalColor.rgb=mix(finalColor.rgb,az.rgb,az.a);
 #ifndef ALPHABLEND
 finalColor.a+=az.a;
 #endif
@@ -260,6 +339,8 @@ finalColor.a+=az.a;
   }
 }
 export function breathe(m: PBRMaterial, air: Air, skin: Skin = {}): void {
+  // Nothing here has a rough diffuse light of its own, and without one the long way to work it out ends at the same value.
+  m.brdf.baseDiffuseModel = Constants.MATERIAL_DIFFUSE_MODEL_LAMBERT;
   m.fogEnabled = false;
   new AirPlugin(m, air, skin);
 }

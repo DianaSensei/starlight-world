@@ -131,10 +131,11 @@ vec2 fd=g-vec2(-6.,11.4);vec2 fe=vec2(.8*fd.x-.6*fd.y,.6*fd.x+.8*fd.y);float fo=
 // Nobody sees the snow under the ice.
 float po=abs(g.x-(${POND.x}.))<14.&&abs(g.y-(${POND.z}.))<14.?offPond(g):99.;
 if(po>-1.6&&max(mk,max(hm,max(hp,mf)))<.999){
-${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}
 float gr=sst(.8,1.75,w.y+n2*.8-.4)*(1.-dry*.93)*(1.-sst(.05,.6,cold))*(1.-sst(.05,.6,hot));
+// Where the grass is closed, nobody sees the sand under it, nor the grass under grass that lies the other way.
+if(gr<.93){${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}}
 if(gr>.003){vec3 tn=tnR;mat2 r2=mat2(.8,.6,-.6,.8);float sw=sst(.35,.65,nb.a*1.2-.2);
-${lay('grass', 'gr', 'tn', 0.62)}
+if(sw<1.||gr<.93){${lay('grass', 'gr', 'tn', 0.62)}}
 if(sw>.01){vec3 c0=gC;vec3 s0=gS;float h0=gH;${lay('grass', 'gr', 'tn', 0.62, '(r2*g*.83+.37)', 'r2*gx*.83,r2*gy*.83', 'vec3(.8,0.,-.6)', 'vec3(.6,0.,.8)')}gC=mix(c0,gC,sw);gS=mix(s0,gS,sw);gH=mix(h0,gH,sw);}
 // Drifts of daisies, each a handful of petals round a yellow eye.
 float drift=sst(.62,.8,na.b+.18*nb.g-.06)*gr*(airYear.x+.8*airYear.y+.12*airYear.z);float fp=length(gx)+length(gy);if(drift>.01&&fp<.05){vec2 dq=g*5.2;vec2 di=floor(dq);float dk=kh(vec3(di,9.));vec2 df=dq-di-.5-.28*vec2(dk*2.-1.,fract(dk*13.)*2.-1.);float dr=length(df);float da=atan(df.y,df.x);
@@ -250,8 +251,8 @@ finalEmissive+=gV;if(gW>.01)finalEmissive+=embers(vW,gAsh);`,
 }
 export interface LandMaterial {
   mat: PBRMaterial;
-  /** `wet`: how much of the lantern light shines back from wet ground, 0 by day and on dry ground. */
-  set(time: number, spots: readonly LampSpot[], eye: { x: number; y: number; z: number }, wet: number): void;
+  /** `wet`: how much of the lantern light shines back from wet ground, 0 by day and on dry ground. `shines`: whether it can do so into the picture from there. */
+  set(time: number, spots: readonly LampSpot[], eye: { x: number; y: number; z: number }, wet: number, shines: (s: LampSpot) => boolean): void;
 }
 export function landMaterial(scene: Scene, air: Air, surf: Surfaces, fine: boolean, prints: Prints | null): LandMaterial {
   const m = new PBRMaterial('land', scene);
@@ -265,7 +266,7 @@ export function landMaterial(scene: Scene, air: Air, surf: Surfaces, fine: boole
   const near: { s: LampSpot; d: number }[] = [];
   return {
     mat: m,
-    set(time, spots, eye, wet) {
+    set(time, spots, eye, wet, shines) {
       p.time = time;
       p.gleams = 0;
       if (wet < 0.02) return;
@@ -275,16 +276,18 @@ export function landMaterial(scene: Scene, air: Air, surf: Surfaces, fine: boole
         if (d < 48 && s.k > 0.25) near.push({ s, d });
       }
       near.sort((a, b) => a.d - b.d);
-      const n = (p.gleams = Math.min(GLEAMS, near.length));
+      const n = Math.min(GLEAMS, near.length);
       // The farthest one fades out before another takes its place.
       const last = near.length > GLEAMS ? near[GLEAMS].d : 48;
       for (let i = 0; i < n; i++) {
         const { s, d } = near[i];
+        if (!shines(s)) continue;
         const k = wet * Math.min(1.6, s.k) * Math.min(1, ((last - d) / last) * 4);
         const c = s.c ?? PAPER;
         const most = Math.max(c[0], c[1], c[2]);
-        p.gleamAt.splice(i * 4, 3, s.x, s.y, s.z);
-        p.gleamC.splice(i * 4, 3, (c[0] / most) * k, (c[1] / most) * k, (c[2] / most) * k);
+        const to = p.gleams++ * 4;
+        p.gleamAt.splice(to, 3, s.x, s.y, s.z);
+        p.gleamC.splice(to, 3, (c[0] / most) * k, (c[1] / most) * k, (c[2] / most) * k);
       }
     },
   };
