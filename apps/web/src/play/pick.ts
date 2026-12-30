@@ -259,6 +259,30 @@ function ratherGoods(m: Mirror, o: Vec, d: Vec, q: PickOptions, best: Hit | null
   return out;
 }
 
+/** A look that ends in the air is lowered in steps of so much, rad, at most so often, and then raised again in halves. */
+const DOWN = 0.07;
+const LOWEST = 11;
+const HALVES = 4;
+/**
+ * What comes first below the reticle when nothing in reach lies under it. As far away as the hands go, so that what they hold
+ * stays out there and does not come down at the feet, and a small turn of the head moves it by as little.
+ */
+export function below(cast: (down: number) => Hit | null): Hit | null {
+  for (let k = 1; k <= LOWEST; k++) {
+    let hit = cast(k * DOWN);
+    if (!hit) continue;
+    let [air, on] = [(k - 1) * DOWN, k * DOWN];
+    for (let i = 0; i < HALVES; i++) {
+      const mid = (air + on) / 2;
+      const up = cast(mid);
+      if (up) [hit, on] = [up, mid];
+      else air = mid;
+    }
+    return hit;
+  }
+  return null;
+}
+
 /** Nearest thing under the reticle. */
 export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[], o0: Vec, d: Vec, q: PickOptions): Hit | null {
   const from = q.from ?? 0;

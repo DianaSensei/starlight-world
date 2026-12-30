@@ -19,6 +19,7 @@ import { below, helm, hookOf, strain } from './pilot';
 import { Riding } from './riding';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
+import { Ahead } from './ahead';
 import { Eye } from './camera';
 import { Coach } from './coach';
 import { snowy } from './carry';
@@ -74,7 +75,7 @@ export class App {
   private lastMe: Vec = v3();
   private emoteNo = 0;
   private emoteAt = -9;
-  private inputAt = 0;
+  private readonly ahead = new Ahead();
   private useAt = 0;
   private lastFood: MatId | null = null;
   private readonly finale = new Finale();
@@ -675,6 +676,7 @@ export class App {
     // A paused solo world stands still.
     if (this.link.online || this.panel !== 'pause') this.link.advance(dt);
     m.frame(dt, this.link.lag, this.link.pull);
+    if (this.link.online) this.ahead.frame(m, this.terrain, view.nodes, stage.pace.now / 1000, dt);
     if (playing && !this.facing) this.lookAhead();
     const p = m.players.get(m.you);
     const me = p?.track.p ?? v3(ZONES.home.x, 4, ZONES.home.z);
@@ -758,11 +760,9 @@ export class App {
   }
 
   private sendInput(playing: boolean): void {
-    if (this.link.online && this.time - this.inputAt < 0.033) return;
-    this.inputAt = this.time;
     // With the camera turned round, forward is still where the bean was going, not where the lens looks.
     const yaw = this.eye.yaw + (this.lens.self ? Math.PI : 0);
-    this.link.send({ t: 'input', input: steer(this.keys, playing, { yaw, pitch: this.eye.pitch }, this.hands.tool.t, this.roped, !!this.mirror.players.get(this.mirror.you)?.lamp) });
+    this.ahead.say(this.link, steer(this.keys, playing, { yaw, pitch: this.eye.pitch }, this.hands.tool.t, this.roped, !!this.mirror.players.get(this.mirror.you)?.lamp), this.stage.pace.now / 1000);
   }
 
   /** Speed under a lantern or as a ball, m/s. */

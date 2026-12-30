@@ -104,6 +104,9 @@ export interface Player {
   puffs: number;
   /** Jump key was down in the last step. */
   jumpWas: boolean;
+  /** When the jump key went down without a hop so far, and when the bean last stood on something it did not hop off. */
+  asked: number;
+  stood: number;
   /** Hangs under an open lantern. */
   glide: boolean;
   /** Came down with the jump key still held from the flight or the climb: that press is used up, or the bean would hop on. */
@@ -136,8 +139,13 @@ const SLOW = 2.2;
 /** With a bowl of sour soup inside a bean swims like a fish, m/s. */
 const FINS = 5.4;
 const JUMP = 7.4;
+/** The jump key counts this long before the feet touch the ground, and this long after they have left it over an edge, s: nobody hits the very moment. */
+const EARLY = 0.12;
+const LATE = 0.1;
+/** The same for whoever guesses where a bean goes before the news of it is here: speeds, m/s, how hard feet push on the ground and in the air, how fast it falls, m/s², and what the jump key forgives, s. */
+export const LEGS = { slow: SLOW, jump: JUMP, grips: 60, steers: 16, falls: 9.81 * 2.75, early: EARLY, late: LATE };
 /** Highest ledge a bean walks up without jumping, metres. */
-const STEP_UP = 0.56;
+export const STEP_UP = 0.56;
 /** Edges that a swimmer can climb, metres above the water: a loaded raft lies a little below it. */
 const AWASH = -0.2;
 const HAUL = 1.2;
@@ -153,7 +161,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, wet: -9, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, line: false, rod: false, angles: false, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, wet: -9, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, line: false, rod: false, angles: false, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, asked: -9, stood: -9, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -231,8 +239,10 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   const spring = JUMP * (p.fx.fizz ? 1.28 : 1) * (p.feel <= -1 ? 0.8 : 1) * (stuck ? 0.55 : 1);
   const pressed = inp.jump && !p.jumpWas;
   p.jumpWas = inp.jump;
+  if (pressed) p.asked = w.time;
   if (!inp.jump) p.spent = false;
   else if (ground && (p.glide || (p.rope && !p.line && wasAir))) p.spent = true;
+  const hops = !p.spent && (inp.jump || w.time - p.asked < EARLY);
   // With the line of a kite in the hands that key lets it out.
   const careful = inp.slow && !p.line && ground !== null && !inp.jump;
   const speed = (p.swim ? (p.fx.fins ? FINS : 3) : careful ? SLOW : inp.run ? RUN : WALK) * load * drive;
@@ -274,13 +284,15 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
       p.jumpLock = 0.2;
       p.grounded = false;
       w.emit({ t: 'bounce', at });
-    } else if (inp.jump && !p.spent) {
+    } else if (hops) {
       nv.y = ground.vel.y + spring;
       p.jumpLock = 0.22;
+      p.asked = p.stood = -9;
       p.grounded = false;
       w.emit({ t: 'jump', at, who: p.id });
       ground.body?.applyImpulseAtPoint(v3(0, -PLAYER_KG * spring, 0), at, true);
     } else {
+      p.stood = w.time;
       if (wasAir && v.y < -5) w.emit({ t: 'land', at, who: p.id });
       const gap = stand - ground.dist;
       const target = ground.vel.y + clamp(gap * 14, -6, 7);
@@ -312,7 +324,14 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   } else if (pull > v.y) {
     nv.y = pull;
     p.jumpLock = 0.12;
+  } else if (p.asked > p.stood && w.time - p.stood < LATE && !hangs(p) && !p.flown) {
+    // The eye sees the edge later than the feet have left it.
+    nv.y = Math.max(v.y, spring);
+    p.jumpLock = 0.22;
+    p.asked = p.stood = -9;
+    w.emit({ t: 'jump', at, who: p.id });
   } else if (!(pressed && p.fx.gas && p.puffs > 0) && wantsGlide(w, p, v.y)) {
+    p.asked = -9;
     if (!p.glide) w.emit({ t: 'open', at });
     p.glide = true;
     // Opening the lantern ends a throw: only free flight counts for the record.

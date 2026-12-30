@@ -84,7 +84,8 @@ export class Feet {
     if (air !== last) l.push({ at: air && !last ? this.seen : m.time, air });
     this.seen = m.time;
     while (l.length > 1 && l[1].at <= m.shown) l.shift();
-    return l[0].air;
+    // The own bean that is shown ahead of the news has the feet of the moment.
+    return m.players.get(m.you)?.feet === undefined ? l[0].air : air;
   }
 }
 

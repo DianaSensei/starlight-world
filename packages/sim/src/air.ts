@@ -2,7 +2,7 @@ import { cargoDef, isCritter, type CargoKind } from './cargo';
 import { DIRS } from './grid';
 import type { Machine } from './machine';
 import { addScaled, clamp, dot, len, scale, smoothstep, sub, v3, type Vec } from './math';
-import { PLAYER_KG, type Player, type PlayerInput } from './players';
+import { LEGS, PLAYER_KG, PLAYER_STAND, type Player, type PlayerInput } from './players';
 import { TAUT } from './rope';
 import { wind } from './terrain';
 import type { World } from './world';
@@ -150,7 +150,12 @@ export function wantsGlide(w: World, p: Player, vy: number): boolean {
   if (!p.input.jump || p.input.roll || p.swim || p.haul || p.rope) return false;
   // A leap off the dragon is a leap first, however long the key is held.
   if (p.glide || vy >= 1 || (p.flown?.by === DRAGON && w.time - p.flown.at < 0.6)) return p.glide;
-  return p.air > 0.3 || !w.phys.castRay(new w.R.Ray(p.body.translation(), { x: 0, y: -1, z: 0 }), DEEP, true, w.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, p.body);
+  const at = p.body.translation();
+  // A little aside: a ray right along a seam of the ground, as for one who stands on a full metre, finds nothing.
+  const above = (far: number): boolean => !!w.phys.castRay(new w.R.Ray({ x: at.x + 0.013, y: at.y, z: at.z + 0.007 }, { x: 0, y: -1, z: 0 }), far, true, w.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, p.body);
+  // Pressed right over the floor, the key means the next hop.
+  if (w.time - p.asked < LEGS.early && above(PLAYER_STAND + 0.1 - vy * LEGS.early)) return false;
+  return p.air > 0.3 || !above(DEEP);
 }
 /** Climb of a lantern on a line for each metre a second of air going past it, and at most, m/s. */
 const KITE = 0.6;

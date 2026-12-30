@@ -101,7 +101,8 @@ export class Riding {
     this.last = pose.p;
     // The view swings behind the machine when the mouse has rested for a good while: whoever looks aside on purpose is left alone.
     // Nor does it run after a machine that turns on the spot: that goes round faster than the view may, which would sway to and fro.
-    const eager = ease(idle) * smoothstep(1, 4.5, this.going);
+    // In a seat with a wall right behind the lens it swings too: there is nothing to see but that wall.
+    const eager = ease(idle) * Math.max(smoothstep(1, 4.5, this.going), eye.squeezed * (1 - round));
     if (eager > 0) {
       let d = Math.atan2(f.x, f.z) - eye.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));

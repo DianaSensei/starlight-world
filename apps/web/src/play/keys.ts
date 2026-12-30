@@ -18,6 +18,8 @@ const AGAIN = 1300;
 /** Keyboard, mouse, trackpad and pointer lock, gathered into one state. */
 export class Keys {
   readonly down = new Set<string>();
+  /** Went down since somebody asked: a quick tap is over before the next picture. */
+  private readonly taps = new Set<string>();
   /** How far the view is to turn, px of a mouse. */
   dx = 0;
   dy = 0;
@@ -72,7 +74,7 @@ export class Keys {
       if ((e.ctrlKey || e.metaKey) && e.code !== 'KeyC') return;
       if (!e.repeat) this.onKey(code, e);
       if (this.blocked()) return;
-      this.down.add(e.code);
+      this.sink(e.code);
       if (this.locked && !e.repeat) this.wheel += Number(OUT.includes(e.code)) - Number(IN.includes(e.code));
     });
     window.addEventListener('keyup', (e) => {
@@ -166,10 +168,14 @@ export class Keys {
     else this.rate = way * SPIN.from;
     this.dx += this.rate * dt * this.speed.turn;
   }
+  private sink(code: string): void {
+    if (!this.down.has(code)) this.taps.add(code);
+    this.down.add(code);
+  }
   /** A key pressed by a button on the screen. */
   press(code: string, shift = false): void {
     this.onKey(code, new KeyboardEvent('keydown', { code, shiftKey: shift }));
-    if (!this.blocked()) this.down.add(code);
+    if (!this.blocked()) this.sink(code);
   }
   /** `last`: refused once more, the pause screen comes back. */
   lock(last = false): void {
@@ -208,8 +214,13 @@ export class Keys {
   }
   clear(): void {
     this.down.clear();
+    this.taps.clear();
     this.hand.drop();
     this.left = this.right = this.ctrl = false;
+  }
+  /** Whether a key is down, or was for less than a picture since this was asked last. */
+  tapped(code: string): boolean {
+    return this.taps.delete(code) || this.down.has(code);
   }
   held(...codes: string[]): boolean {
     return codes.some((c) => this.down.has(c));
@@ -223,7 +234,7 @@ export function steer(k: Keys, on: boolean, look: { yaw: number; pitch: number }
   const r = on ? side('KeyD', 'ArrowRight') - side('KeyA', 'ArrowLeft') || k.stick.x : 0;
   const l = Math.max(1, Math.hypot(f, r));
   const { yaw, pitch } = look;
-  const jump = on && k.held('Space');
+  const jump = k.tapped('Space') && on;
   const low = on && k.held('KeyC');
   // With the line of a kite in the hands one button of the mouse winds it in and the other one lets it out.
   const line = on && roped === 'line';

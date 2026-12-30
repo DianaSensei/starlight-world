@@ -5,19 +5,20 @@ import type { Eye } from './camera';
 import { Riding } from './riding';
 
 const STEP = 1 / 60;
-/** Drives a machine that heads for +z at 8 m/s; `mouse`: does the hand move the view at this time, s? Tells where the view points in the end. */
-function drive(yaw: number, seconds: number, mouse: (t: number) => number | null): { yaw: number; pitch: number } {
+/** Drives a machine that heads for +z at 8 m/s, or sits in one that stands with its back to a wall that takes so much of the room for the lens; `mouse`: does the hand move the view at this time, s? Tells where the view points in the end. */
+function drive(yaw: number, seconds: number, mouse: (t: number) => number | null, squeezed?: (yaw: number) => number): { yaw: number; pitch: number } {
   const seat = { id: 1, kind: 'seat', x: 0, y: 0, z: 0, g: 0, dir: 2, yaw: 0, cfg: {} };
   const body = { p: v3(), q: { x: 0, y: 0, z: 0, w: 1 } };
   const con = { id: 5, parts: [seat], byId: new Map([[1, seat]]), bodies: new Map([[0, body]]) };
   const m = { cons: new Map([[5, con]]) } as unknown as Mirror;
-  const eye = { yaw, pitch: 0.3, hub: v3() };
+  const eye = { yaw, pitch: 0.3, hub: v3(), squeezed: 0 };
   const riding = new Riding(eye as unknown as Eye);
   // The mouse has rested for long before somebody sits down.
   let idle = 5;
   riding.frame(m, false, body.p, idle, false, STEP);
   for (let t = 0; t < seconds; t += STEP) {
-    body.p.z += 8 * STEP;
+    if (squeezed) eye.squeezed = squeezed(eye.yaw);
+    else body.p.z += 8 * STEP;
     const to = mouse(t);
     if (to !== null) [eye.yaw, idle] = [to, 0];
     else idle += STEP;
@@ -48,7 +49,7 @@ function round(rate: number, ahead: number, seconds: number): { turned: number; 
   const body = { p: v3(), q: { x: 0, y: 0, z: 0, w: 1 } };
   const con = { id: 5, parts, byId: new Map(parts.map((p) => [p.id, p])), bodies: new Map([[0, body]]) };
   const m = { cons: new Map([[5, con]]) } as unknown as Mirror;
-  const eye = { yaw: Math.PI / 2, pitch: -0.2, hub: v3() };
+  const eye = { yaw: Math.PI / 2, pitch: -0.2, hub: v3(), squeezed: 0 };
   const riding = new Riding(eye as unknown as Eye);
   const middle = v3(1.25, 0, 0);
   const at = v3();
@@ -79,4 +80,15 @@ test('while a machine turns on the spot the view stands still, and only the bean
   }
   // In a bend it still comes along behind the machine.
   expect(round(0.6, 5, 8).turned).toBeGreaterThan(0.5);
+});
+
+test('in a seat that stands, the view turns only when a wall leaves the lens no room, and only until there is some', () => {
+  expect(drive(AHEAD + 3, 12, () => null, () => 0).yaw).toBe(AHEAD + 3);
+  // The wall is on the side the seat looks to.
+  const behind = (yaw: number): number => (Math.cos(yaw - AHEAD) < 0.2 ? 1 : 0);
+  const { yaw } = drive(AHEAD + 3, 12, () => null, behind);
+  expect(Math.cos(yaw - AHEAD)).toBeGreaterThan(0.15);
+  expect(Math.cos(yaw - AHEAD)).toBeLessThan(0.6);
+  // Who has turned to it lately looks where they want.
+  expect(drive(AHEAD, 5, (t) => (t < 3 ? AHEAD + 3 : null), behind).yaw).toBeCloseTo(AHEAD + 3, 5);
 });
