@@ -1,4 +1,4 @@
-import { clamp, v3, type Vec } from '@starlight/sim';
+import { clamp, LEGS, scale, v3, type Vec } from '@starlight/sim';
 
 /** How fast a jump of the guess is made up for, 1/s: quickly beside a wall. */
 const MENDS = 14;
@@ -8,6 +8,12 @@ const SPARE = 1.5;
 /** Its speed upwards may change by so much from one picture to the next, m/s. */
 const HEAVE = 2.5;
 
+/** What of a way lies outside of a circle. */
+function past(d: Vec, x: number, z: number, r: number): [x: number, z: number] {
+  const k = Math.max(0, 1 - r / Math.max(1e-6, Math.hypot(d.x - x, d.z - z)));
+  return [(d.x - x) * k, (d.z - z) * k];
+}
+
 /**
  * A guess about what comes jumps when it turns out wrong: something stands in the way after all, or the floor ends. The picture never does: it goes
  * on as fast as before, and the difference fades like a door with a damper on it.
@@ -16,7 +22,7 @@ export class Soften {
   private goal: Vec | null = null;
   private readonly off = v3();
   private readonly pull = v3();
-  /** Where the guess went from the picture before to the last one, m. */
+  /** How fast the guess went from the picture before to the last one, m/s: pictures do not all take as long. */
   private went = v3();
   /** Speed upwards of the last picture, m/s. */
   rises = 0;
@@ -36,21 +42,29 @@ export class Soften {
       if (stops) {
         // Along a wall it is no matter how the legs would have gone, only how fast. But one that goes back all of a sudden has been pushed, by a cart
         // that came the other way, or has thought better of the side it slides off to: that is a jump.
-        const { went } = this;
+        const went = scale(this.went, dt);
         const back = Math.min(0, d.x * went.x + d.z * went.z) / Math.max(1e-9, went.x * went.x + went.z * went.z);
-        this.went = v3(d.x, 0, d.z);
+        this.went = v3(d.x / dt, 0, d.z / dt);
         off.x -= back * went.x;
         off.z -= back * went.z;
         d.x -= back * went.x;
         d.z -= back * went.z;
-        const long = Math.hypot(d.x, d.z);
-        const over = Math.max(0, 1 - ((Math.hypot(by.x, by.z) + SPARE) * dt) / Math.max(1e-6, long));
-        off.x -= d.x * over;
-        off.z -= d.z * over;
+        // Whichever way a wall runs, what it leaves of a way lies on the circle that has the whole way for its diameter. And whoever is pushed on and
+        // on goes as it did a picture ago.
+        const [mx, mz] = [(by.x * dt) / 2, (by.z * dt) / 2];
+        const jumps = [past(d, mx, mz, Math.hypot(mx, mz) + SPARE * dt), past(d, went.x, went.z, SPARE * dt)];
+        const [x, z] = Math.hypot(...jumps[0]) < Math.hypot(...jumps[1]) ? jumps[0] : jumps[1];
+        off.x -= x;
+        off.z -= z;
       } else {
-        this.went = v3(by.x * dt, 0, by.z * dt);
-        off.x -= d.x - by.x * dt;
-        off.z -= d.z - by.z * dt;
+        // Past the end of a wall the legs get up to their pace again, as they do in the town, and not from one picture to the next.
+        const { went } = this;
+        const most = Math.min(1, Math.hypot(by.x, by.z) / Math.max(1e-6, Math.hypot(went.x, went.z)));
+        const [x, z] = [went.x * most, went.z * most];
+        const k = Math.min(1, (LEGS.grips * dt) / Math.max(1e-6, Math.hypot(by.x - x, by.z - z)));
+        this.went = v3(x + (by.x - x) * k, 0, z + (by.z - z) * k);
+        off.x -= d.x - this.went.x * dt;
+        off.z -= d.z - this.went.z * dt;
       }
       const v = d.y / dt;
       this.rises = clamp(v, (leaps ?? this.rises) - HEAVE, (leaps ?? this.rises) + HEAVE);
