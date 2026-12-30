@@ -1,4 +1,4 @@
-import { DEPOTS, isWheel, v3, type Part, type PresetId, type Vec } from '@starlight/sim';
+import { DEPOTS, isWheel, laneOf, v3, type Part, type PresetId, type Vec } from '@starlight/sim';
 import type { Foot } from './bridge';
 
 /** A story order that goes by machine: the drawing that suits it, where there is room for that, and the way it takes. */
@@ -36,7 +36,7 @@ export interface Trip {
   arrive: string;
 }
 const rolls = (parts: readonly Part[]): boolean => parts.filter((p) => isWheel(p.kind)).length >= 3;
-const swims = (parts: readonly Part[]): boolean => parts.some((p) => p.kind === 'float') && parts.some((p) => p.kind === 'prop' || p.kind === 'sail');
+export const swims = (parts: readonly Part[]): boolean => parts.some((p) => p.kind === 'float') && parts.some((p) => p.kind === 'prop' || p.kind === 'sail');
 const some = (parts: readonly Part[], kind: Part['kind']): boolean => parts.some((p) => p.kind === kind);
 /** Alongside the quay of the market, near enough to put the goods on a boat with dry feet. */
 const QUAY: Foot = { ...v3(52.2, 0, 49.2), yaw: 3, wet: true };
@@ -58,8 +58,8 @@ export const TRIPS: readonly Trip[] = [
   {
     order: 'boat', plan: 'boat', name: 'Thuyền phao', short: 'thuyền', needs: 'sàn gỗ, phao hai bên, chân vịt chìm dưới nước, ghế lái và pin', could: swims, afloat: true, holds: 'floor', piece: 'món',
     yard: QUAY, spare: QUAY_TOO, stock: DEPOTS.market,
-    road: [v3(66, 0, 50), v3(88, 0, 67), v3(98, 0, 71), v3(104, 0, 71)], rows: 0, past: 11,
-    drive: 'Quẹo sớm và êm, va mạnh là dưa vỡ.', arrive: 'Thuyền không có phanh: nhả ga từ sớm rồi trôi vào vòng sáng, người làng tự dỡ hàng.',
+    road: laneOf('village').road, rows: 0, past: 11,
+    drive: 'Đi theo phao đèn vàng. Quẹo sớm và êm, va mạnh là dưa vỡ.', arrive: 'Thuyền không có phanh: nhả ga từ sớm rồi trôi vào vòng sáng, người làng tự dỡ hàng.',
   },
   {
     order: 'heavy', plan: 'tug', name: 'Xe kẹp', short: 'xe', needs: 'xe có hai tay kẹp ở đầu', could: (parts, load) => rolls(parts) && (load > 0 || some(parts, 'clamp')), afloat: false, holds: 'clamp', piece: 'thùng sắt',
@@ -70,8 +70,8 @@ export const TRIPS: readonly Trip[] = [
     order: 'cream', plan: 'coldboat', name: 'Thuyền lạnh', short: 'thuyền', needs: 'thuyền có thùng giữ nhiệt và máy lạnh', or: 'Gắn thùng giữ nhiệt và máy lạnh lên thuyền cũ cũng được. ',
     could: (parts) => swims(parts) && some(parts, 'icebox'), afloat: true, holds: 'box', piece: 'thùng kem', keeps: 'cho lạnh', beware: 'Kem để ngoài trời chừng một phút là chảy.',
     yard: QUAY, spare: QUAY_TOO, stock: DEPOTS.market,
-    road: [v3(66, 0, 48), v3(75, 0, 30), v3(79, 0, 0), v3(81, 0, -30), v3(82, 0, -45), v3(92, 0, -53)], rows: 0, past: 11,
-    drive: 'Đi giữa eo biển. Kem trong thùng có máy lạnh thì không cần vội.', arrive: 'Thuyền không có phanh: nhả ga từ sớm rồi trôi vào vòng sáng, thợ lò tự dỡ hàng.',
+    road: laneOf('forge').road, rows: 0, past: 11,
+    drive: 'Đi theo phao đèn đỏ. Kem trong thùng có máy lạnh thì không cần vội.', arrive: 'Thuyền không có phanh: nhả ga từ sớm rồi trôi vào vòng sáng, thợ lò tự dỡ hàng.',
   },
 ];
 /** The next place on the way: the first one ahead that is not under the wheels already. */
