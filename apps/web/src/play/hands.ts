@@ -66,6 +66,8 @@ const PILE = 6;
 /** What the coach points at draws the reticle from so far, m, and the far end of a pull from so many cells. */
 const DRAWS = 0.9;
 const DRAWS_END = 4;
+/** A click so soon after a drawing has left the hands by itself was still meant for the drawing, s. */
+const STARTLED = 0.5;
 
 export class Hands {
   tool: Tool = { t: 'none' };
@@ -122,11 +124,20 @@ export class Hands {
     if (t.t === 'stamp') this.yaw = 0;
   }
   /** Takes in what the coach asks for. Answers true when the drawing in hand is not needed there any more, as a friend has built it: it is put away, nobody needs a second one. */
-  asks({ lead, foot, board }: { lead: Lead | null; foot: Foot | null; board: Board | null }): boolean {
+  asks({ lead, foot, board }: { lead: Lead | null; foot: Foot | null; board: Board | null }, now: number): boolean {
     const late = !foot && this.tool.t === 'stamp' && meant(this.foot, this.tool.name) && this.m.players.size > 1;
     [this.lead, this.foot, this.near.board] = [lead, foot, board];
-    if (late) this.setTool({ t: 'none' });
+    if (late) this.putAway(now);
     return late;
+  }
+  private awayAt = -9;
+  private putAway(now: number): void {
+    this.setTool({ t: 'none' });
+    this.awayAt = now;
+  }
+  /** Hands that are empty all of a sudden do nothing for a moment: a click for the drawing would else take the seat of what a friend has just built there. */
+  startled(now: number): boolean {
+    return !this.building && now >= this.awayAt && now - this.awayAt < STARTLED;
   }
   get building(): boolean {
     return this.tool.t !== 'none';
@@ -737,7 +748,7 @@ export class Hands {
     if (this.cmd.c === 'stamp') {
       if (held) return;
       this.send(this.cmd);
-      return this.setTool({ t: 'none' });
+      return this.putAway(now);
     }
     if (this.cmd.c !== 'place' || held || !this.start) return;
     this.pull = { ...this.start, cmd: this.cmd, stand: false, eye: { ...this.eye.pos }, dir: { ...this.eye.dir }, moved: false };

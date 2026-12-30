@@ -65,7 +65,8 @@ function gather(w: World, mouth: Vec, dir: Vec): void {
     const d = sub(w.itemPos(it.id), mouth);
     const ahead = dot(d, dir);
     const side = addScaled(d, dir, -ahead);
-    if (ahead < -0.3 || ahead > 0.35 || Math.abs(side.y) > 0.4 || len(side) > least || crew(w, it.id)) continue;
+    // From higher up it would never get near enough to be held.
+    if (ahead < -0.3 || ahead > 0.35 || Math.hypot(ahead, side.y) > 0.4 || len(side) > least || crew(w, it.id)) continue;
     [best, aside, least] = [it, side, len(side)];
   }
   const body = best && w.itemBody(best.id);

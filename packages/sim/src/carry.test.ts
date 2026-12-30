@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { expect, test } from 'vitest';
-import { bedSlot, rimless } from './bed';
+import { bedCells, bedRoom, bedSlot, rimless } from './bed';
 import { Builder } from './builder';
 import { Bot } from './bots';
 import { buildPreset } from './presets';
@@ -259,6 +259,12 @@ test('goods never go on the posts behind the deck of a boat, unless somebody poi
   }
   expect(goods.length).toBeGreaterThanOrEqual(3);
   expect(bedSlot(c.parts, c.parts[0].g, { p, q }, [], posts[0], me, 0.21)!.at.x).toBeCloseTo(posts[0].x, 2);
+  // Nor are they what is meant by room on the other side, once two layers stand everywhere else.
+  const { g } = c.parts[0];
+  const deck = bedCells(c.parts, g).filter((f) => !f.post).map((f) => m.posOf(f.p));
+  const load = (cells: Vec[]): { p: Vec; r: number }[] => cells.flatMap((d) => [0.47, 0.9].map((y) => ({ p: v3(d.x, d.y + y, d.z), r: 0.21 })));
+  expect(bedRoom(c.parts, g, { p, q }, load(deck), 0.21)).toBe(false);
+  expect(bedRoom(c.parts, g, { p, q }, load(deck.slice(1)), 0.21)).toBe(true);
   b.g.world.dispose();
 });
 
