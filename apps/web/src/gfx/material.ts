@@ -120,11 +120,9 @@ if(vF.w>=1.&&vS.z<.05&&abs(vS.x-.82)>.006){float big=airGrain(vL*1.9+vF.w*17.);f
 
 /**
  * What a model has none of is left out of its shader: a card runs a long one more slowly even past the parts it skips. `KITROCK` is for the
- * faces of loose rocks, `KITLEAF` for leaves and grass, what the seasons do to them and the sun behind them, `KITGATE` for gates,
- * `KITSEE` for what the lens looks through.
+ * faces of loose rocks, `KITLEAF` for leaves and grass, what the seasons do to them and the sun behind them, `KITGATE` for gates.
  */
-type Trait = 'KITROCK' | 'KITLEAF' | 'KITGATE' | 'KITSEE';
-const TRAITS: readonly Trait[] = ['KITROCK', 'KITLEAF'];
+type Trait = 'KITROCK' | 'KITLEAF' | 'KITGATE';
 const traits = new WeakMap<AbstractMesh, ReadonlySet<Trait>>();
 /** `surf`: the surface of every corner; `withers`: the seasons change all of it. */
 export function traitsOf(surf: Float32Array, withers = false): Set<Trait> {
@@ -147,7 +145,7 @@ class KitPlugin extends SurfacePlugin {
   veil = false;
   /** The bean that the lens looks at, and how much it looks through what is in between, 0..1. */
   readonly see = { x: 0, y: 0, z: 0, k: 0 };
-  /** `parts`: for parts of machines that are in the way of the lens, and nothing else. */
+  /** `parts`: for what is in the way of the lens, parts of machines and houses, and nothing else. */
   constructor(m: PBRMaterial, surf: Surfaces | null, private readonly parts = false) {
     super(m, 'Kit', surf, { KITWORN: false, KITROCK: true, KITLEAF: true, KITGATE: false, KITSEE: false });
     this.detail = !!surf;
@@ -160,10 +158,11 @@ class KitPlugin extends SurfacePlugin {
     super.prepareDefines(d);
     d.KITWORN = this.worn;
     const has = mesh && traits.get(mesh);
-    // One shader for all parts, which is there before the first of them is in the way.
-    for (const t of TRAITS) d[t] = !this.parts && (has?.has(t) ?? true);
+    // One shader for all that is in the way, which is there before the first of it is. Houses have plants, but none is a rock.
+    d.KITROCK = !this.parts && (has?.has('KITROCK') ?? true);
+    d.KITLEAF = this.parts || (has?.has('KITLEAF') ?? true);
     d.KITGATE = has?.has('KITGATE') ?? false;
-    d.KITSEE = this.parts || (has?.has('KITSEE') ?? false);
+    d.KITSEE = this.parts;
   }
   getClassName(): string {
     return 'KitPlugin';

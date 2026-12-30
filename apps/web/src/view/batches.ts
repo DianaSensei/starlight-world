@@ -98,6 +98,10 @@ export class Batches {
     }
     return l;
   }
+  /** Draws a thing with another material, from near and far, or with its own again. */
+  paint(name: string, mat: Material = this.mat): void {
+    if (this.has(name)) for (const b of this.levels(name)) b.mesh.material = mat;
+  }
   /** Where the copies of a thing drawn now are, whichever of its models shows them. */
   spots(name: string): ReturnType<Batch['spots']> {
     return this.levels(name).flatMap((b) => b.spots());

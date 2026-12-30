@@ -1,6 +1,8 @@
-import { addScaled, dot, sub, v3 } from '@starlight/sim';
+import { addScaled, BUILDINGS, dot, sub, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
 import { seenOf } from '../gfx/material';
+import type { Batches } from './batches';
+import { ball, Hiders, WIDE_KINDS } from './hiders';
 import { between, WIDE } from './machines';
 
 const eye = v3(0, 3, 0);
@@ -35,4 +37,25 @@ test('every part with a corner that is gone is drawn by what can leave it out', 
     expect(between(p, wide, eye, bean), JSON.stringify([p, q, wide])).toBe(true);
   }
   expect(n).toBeGreaterThan(400);
+});
+
+test('a building has the shader that costs more only while one of its kind may be in the way', () => {
+  const now = new Map<string, unknown>();
+  const town = { paint: (n: string, mat?: unknown) => (mat ? now.set(n, mat) : now.delete(n)) } as unknown as Batches;
+  const hiders = new Hiders('through' as never);
+  const step = (t: number, at: { x: number; y: number; z: number } | null, k = 1): string[] => {
+    hiders.frame(at ? { at: v3(at.x, at.y, at.z), k } : undefined, at ? v3(at.x, at.y + 1, at.z - 4.4) : eye, t, town, town);
+    return [...now.keys()];
+  };
+  for (const kind of WIDE_KINDS) {
+    const b = BUILDINGS.find((x) => x.kind === kind)!;
+    const { at, wide } = ball(b);
+    // Right behind it, and just after that; long after that, and far from everything, it is like any other.
+    const t = 100 * (1 + WIDE_KINDS.indexOf(kind));
+    expect(step(t, v3(at.x, b.y + 0.6, at.z + wide - 1.2)), kind).toContain(`t_${kind}`);
+    expect(step(t + 1, null), kind).toContain(`t_${kind}`);
+    expect(step(t + 5, null), kind).toEqual([]);
+    expect(step(t + 6, v3(at.x, b.y + 0.6, at.z + wide - 1.2), 0), kind).toEqual([]);
+    expect(step(t + 7, v3(at.x, 300, at.z)), kind).toEqual([]);
+  }
 });

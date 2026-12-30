@@ -45,8 +45,6 @@ export const bareOf = (name: string): Bare => (LEAFY.has(name.replace('.far', ''
 /** Stands outside for years: dirt along its foot, streaks below its edges, moss on its stones. Not what lies on a box of ice cream, or folded paper. */
 export const OLD = /^(t_(?!cream|whirl$)|d_(home|gate|news))/;
 const GATE = /^[td]_gate/;
-/** The lens looks through these, wide as they are. */
-const SEEN = /^t_(board|zoetrope|pagoda|house|hut|igloo|smithy|photowall)/;
 
 interface Held {
   p: Vec;
@@ -130,7 +128,6 @@ export class Batch {
     m.setIndices(all.idx);
     const traits = traitsOf(all.surf, this.bare === 4);
     if (GATE.test(model.name)) traits.add('KITGATE');
-    if (SEEN.test(model.name)) traits.add('KITSEE');
     tellTraits(m, traits);
     if (light) {
       const [n, k] = [model.pos.length / 3, model.idx.length];
