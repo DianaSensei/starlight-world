@@ -50,7 +50,7 @@ async function page() {
       asked[0] = asked[1] = 0;
       own(dt);
       const c = stage.camera;
-      R.push({ dt, me: p?.y ?? 0, x: c.position.x, y: c.position.y, z: c.position.z, up: c.rotation.x, to: c.rotation.y, roll: c.rotation.z, yaw, pitch });
+      R.push({ dt, me: p?.y ?? 0, x: c.position.x, y: c.position.y, z: c.position.z, up: c.rotation.x, to: c.rotation.y, roll: c.rotation.z, yaw, pitch, dark: document.getElementById('ui').classList.contains('dark') });
     };
   }, sim);
   /** Runs a scene and measures from `lead` seconds after its start on. */
@@ -70,6 +70,12 @@ async function page() {
       for (let i = 1; i < r.length; i++) {
         const [a, b] = [r[i - 1], r[i]];
         if (b.dt > 0.04) late++;
+        // In the dark the lens may be anywhere.
+        if (b.dark || a.dark) {
+          v = null;
+          js.push(0);
+          continue;
+        }
         const n = [b.x - a.x, b.y - a.y, b.z - a.z].map((d) => d / b.dt);
         way += Math.hypot(...n) * b.dt;
         const j = v ? Math.hypot(n[0] - v[0], n[1] - v[1], n[2] - v[2]) : 0;
@@ -168,6 +174,10 @@ const PAGES = {
       });
     }, async () => { for (let i = 0; i < 3; i++) { await g.hold(['w'], 700); await g.hold(['s'], 700); } });
     await g.scene('let go of it', null, async () => { await g.ev(() => { me.rope = 0; line.hands.delete(me.id); }); await g.wait(1800); }, 0);
+    await g.scene('the ending', async () => {
+      await g.ev(() => { put(S.SKY.x + 7, S.SKY.z + 4, 0.7, S.SKY.h); window.pd.app.eye.yaw = 2; });
+      await g.wait(900);
+    }, async () => { await g.ev(() => window.pd.app.finale.start({ ...window.pd.app.mirror.players.get(window.pd.app.mirror.you).track.p })); await g.wait(14500); await g.key('Escape'); await g.wait(1200); });
     await g.scene('ride the dragon', async () => {
       await g.ev(() => {
         W.time = 1440 * 6 + (19.2 - 17.2) * 60;
@@ -182,10 +192,6 @@ const PAGES = {
       });
     }, () => g.wait(5000), 0.3);
     if (!(await g.ev(() => !!window.pd.app.mirror.players.get(window.pd.app.mirror.you).flies))) g.lines.push('NOT DONE  the dragon went without its rider'), g.bad++;
-    await g.scene('the ending', async () => {
-      await g.ev(() => { put(S.SKY.x + 7, S.SKY.z + 4, 0.7, S.SKY.h); window.pd.app.eye.yaw = 2; });
-      await g.wait(900);
-    }, async () => { await g.ev(() => window.pd.app.finale.start({ ...window.pd.app.mirror.players.get(window.pd.app.mirror.you).track.p })); await g.wait(14500); await g.key('Escape'); await g.wait(1200); });
   },
 };
 const names = (process.argv[2] ?? Object.keys(PAGES).join()).split(',');
