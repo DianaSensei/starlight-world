@@ -60,7 +60,7 @@ async function boot(): Promise<void> {
   const q = TIERS[tier];
   const free = isFree(taken);
   const plants = new Plants(stage.scene, terrain, kit, stage.kit.mat, q.density, stage.shadow, stage.sight, free);
-  const lawn = q.lawn > 0 ? new Lawn(stage.scene, terrain, q.lawn, q.lawnFill, stage.air, stage.surfaces, isFree(taken, 0.6)) : null;
+  const lawn = q.lawn > 0 ? new Lawn(stage.scene, stage.sight, terrain, q.lawn, q.lawnFill, stage.air, stage.surfaces, isFree(taken, 0.6)) : null;
   await light(0.9);
   const view = new WorldView(stage, kit, terrain, plants, lawn, sea.wake);
   const app = new App(RAPIER, stage, view, sea, terrain, canvas, document.getElementById('ui')!);
