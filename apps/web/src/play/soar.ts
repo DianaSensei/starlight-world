@@ -20,9 +20,12 @@ export interface Aloft {
 const SAGS = 3;
 /** Slower than this it hovers, m/s; nearer to the ring than this it is worth creeping there, m. */
 const HOVERS = 1.6;
-const CREEPS = 9;
+const CREEPS = 5;
 /** What the gyro needs to stop a machine once nobody pushes the stick, m: it leans over first, and then no further than it can carry itself. */
 export const glide = (v: number): number => 0.35 * v + (v * v) / 7.5;
+/** How long it takes to read that one is to let go and to do it, s, and what that is worth at most, m. */
+const READS = 0.8;
+const EARLY = 2.5;
 /** Above so much ground a machine is clear of what grows there, m. */
 const FREE = 5;
 /** Coming down it may drift out of the ring by so much and is brought back as low as it is, m. */
@@ -67,7 +70,7 @@ export class Soar {
     }
     // Whoever comes in at speed stops first, and creeps after that.
     this.creeps = far < CREEPS + r && (this.creeps || v < HOVERS);
-    this.stops = v > HOVERS && (this.stops || far < Math.max(glide(v) + r / 2, this.creeps ? 0 : CREEPS + r));
+    this.stops = v > HOVERS && (this.stops || far < glide(v) + r / 2 + (this.creeps ? 0 : Math.min(EARLY, v * READS)) || (!this.creeps && v > HOVERS * 2 && far < CREEPS + r));
     const at = (text: string): Aid['sign'] => signAt(text, ring.x, ring.y + 2, ring.z);
     if (this.stops) return { sign: at('Buông tay ra'), line: [...has, touch ? 'Thả cần lái ra' : 'Buông hết phím ra', ', máy tự hãm lại. Nó còn trôi một đoạn mới dừng.'] };
     if (far < CREEPS + r) return { sign: at('Nhích tới đây'), line: [...has, ...(touch ? ['Đẩy nhẹ cần lái'] : ['Bấm ', ['W'], ' từng cái ngắn']) as Aid['line'], `, nhích tới ngay trên ${on}.`] };

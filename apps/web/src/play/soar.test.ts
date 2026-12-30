@@ -24,8 +24,10 @@ test('the pilot is told to let go early enough, the faster the earlier', () => {
     expect(at['Buông tay ra']).toBeGreaterThan(glide(v));
     expect(at['Buông tay ra']).toBeLessThan(Math.max(glide(v) + TO.r, 14));
   }
+  // Whoever comes slowly may come close before that: from 8 m away one would creep for a quarter of a minute.
+  expect(pass(2.9, 70).at['Buông tay ra']).toBeLessThan(glide(2.9) + TO.r / 2 + 2.6);
   // Somebody who creeps along is left alone.
-  expect(pass(1, 12).said).toEqual(['Nhích tới đây', 'Hạ xuống đây']);
+  expect(pass(1, 8).said).toEqual(['Nhích tới đây', 'Hạ xuống đây']);
 });
 test('whoever climbs right under the island is sent out from below it first', () => {
   const s = new Soar(TO);

@@ -84,3 +84,28 @@ test('a machine left alone in the air stays over its spot', async () => {
   });
   expect(far).toBeLessThan(1.6);
 }, 30000);
+
+/** How far a machine gets with taps on the stick, each so long and so often, s; the last thing it does is to stop. */
+async function taps(kind: 'drone' | 'lifter', on: number, every: number, n: number): Promise<number> {
+  const drone = kind === 'drone';
+  const b = await Bot.at(drone ? 'eggs' : 'great');
+  b.go(drone ? 29 : -70, drone ? 25 : 5.5, drone ? -60 : 38);
+  const c = drone ? b.stamp(kind, 26, 24, -58, 0) : b.stamp(kind, -73, 4.5, 40, 0);
+  b.sit(c);
+  b.run(4, () => drive(b.me, { act: 1 }));
+  b.run(3, () => drive(b.me, {}));
+  const from = b.pos(c);
+  b.run(every * n, (t) => drive(b.me, { fwd: t % every < on ? 1 : 0 }));
+  b.run(4, () => drive(b.me, {}));
+  const to = b.pos(c);
+  return Math.hypot(to.x - from.x, to.z - from.z);
+}
+test.each(['drone', 'lifter'] as const)('a tap on the stick brings a %s closer, the longer the further', async (kind) => {
+  const short = await taps(kind, 0.12, 0.5, 1);
+  const long = await taps(kind, 0.3, 0.7, 1);
+  // It was 4 cm: whoever did as they were told, "từng cái ngắn", stayed where they were.
+  expect(short).toBeGreaterThan(0.3);
+  expect(long).toBeGreaterThan(short + 0.3);
+  expect(await taps(kind, 0.7, 1, 1)).toBeLessThan(2.5);
+  expect(await taps(kind, 0.18, 0.5, 12)).toBeGreaterThan(4);
+}, 60000);

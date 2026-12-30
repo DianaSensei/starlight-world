@@ -687,7 +687,7 @@ export class Machine {
       }
       effort.set(p.id, e);
     }
-    if (up.length && pilot && this.served > 0.2) this.flight.fly(this, up, this.asked(), this.bodyOf(up[0]));
+    if (up.length && pilot && this.served > 0.2) this.flight.fly(this, up, this.asked(), this.bodyOf(up[0]), dt);
     this.electricity(dt);
     this.push(dt);
     this.drive(dt);

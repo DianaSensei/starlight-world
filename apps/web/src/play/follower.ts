@@ -99,7 +99,8 @@ export function town(id: string, guide: (t: Terrain) => Guide, names = ['Đậu'
         const off = Math.atan2(a.sign.p.x - s.x, a.sign.p.z - s.z) - Math.atan2(nose.x, nose.z);
         const e = Math.atan2(Math.sin(off), Math.cos(off));
         drive.turn = Math.max(-1, Math.min(1, -e * 2.4));
-        drive.fwd = Math.abs(e) > 0.5 || w.speedOf(id) > (a.sign.text === 'Nhích tới đây' ? 1.5 : 7) ? 0 : 1;
+        // Does as it is told: "từng cái ngắn" is a fifth of a second, twice a second.
+        drive.fwd = Math.abs(e) > 0.5 || (a.sign.text === 'Nhích tới đây' ? w.tick % 30 > 11 : w.speedOf(id) > 7) ? 0 : 1;
       }
       return false;
     });
