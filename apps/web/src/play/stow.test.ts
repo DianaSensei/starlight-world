@@ -145,12 +145,14 @@ test('with a box for it near, a tub is not let go of into the water by a key tha
   const view = { nodes: [], ropes: { list: [] }, machines: { highlight: null }, kites: { aim: undefined } };
   const hands = new Hands(m, view as unknown as WorldView, world.terrain, eye as unknown as Eye, (c) => sent.push(c));
   /** What E would do for somebody at the edge of the quay with that in the arms, who looks out to the sea beside the boat. */
-  const asks = (kind: 'cream' | 'melon', z: number): [Command | null, string] => {
+  const asks = (kind: 'cream' | 'melon', z: number, swims?: Vec): [Command | null, string] => {
     const { id } = world.spawnItem(kind, { x: 48.6, y: 2.4, z });
     bean.body.setTranslation({ x: 49.7, y: 1.62, z }, true);
     wait(4);
     cmd({ c: 'grab', item: id });
     expect(bean.carry).toBe(id);
+    // The picture of a bean is behind for a moment when it is put somewhere else.
+    if (swims) Object.assign(m.players.get(you.id)!.track.p, swims);
     const { x, y } = m.players.get(you.id)!.track.p;
     Object.assign(eye, { pos: v3(x - 3.4, y + 1.6, z), dir: norm(v3(1, -0.2, 0)), yaw: Math.PI / 2 });
     m.players.get(you.id)!.faceNow = Math.PI / 2;
@@ -163,6 +165,10 @@ test('with a box for it near, a tub is not let go of into the water by a key tha
   };
   const beside = Math.max(...boxes.map((p) => at(p).z)) + 4.4;
   expect(asks('cream', beside)).toEqual([null, 'Lại gần thùng giữ nhiệt rồi bấm E để cất vào']);
+  // Nor for somebody who ran over the boat and fell in behind it, whatever height they are at.
+  const far = Math.max(...boxes.map((p) => at(p).x)) + 4.6;
+  for (const y of [-1.2, -0.8, -0.3]) expect(asks('cream', at(boxes[0]).z, v3(far, y, at(boxes[0]).z))).toEqual([null, 'Lại gần thùng giữ nhiệt rồi bấm E để cất vào']);
+  expect(asks('melon', at(boxes[0]).z, v3(far, -0.8, at(boxes[0]).z))[0]).toMatchObject({ c: 'drop' });
   // A melon swims, and without a box there is nothing better.
   expect(asks('melon', beside)[0]).toMatchObject({ c: 'drop' });
   for (const b of boxes) world.fix(world.spawnItem('cream', { x: 20, y: 4, z: 40 }).id, boat.id, b.id, true);

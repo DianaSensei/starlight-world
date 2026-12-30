@@ -9,7 +9,7 @@ import { partPose } from '../view/machines';
 import type { Board, Foot, Lead } from './bridge';
 import type { Eye } from './camera';
 import { aboutMachine } from './about';
-import { flight, landing, roomElsewhere, type Landing } from './carry';
+import { flight, landing, lostAt, roomElsewhere, type Landing } from './carry';
 import { lacking, offer } from './cost';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
@@ -56,8 +56,6 @@ const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'ro
 /** Parts a vehicle has on both sides: they go down in pairs unless told otherwise. */
 const PAIRS = new Set<PartKind>(['wheel', 'motor', 'fan', 'float', 'rocket']);
 const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
-/** So far below the middle of the bean nobody sets down what spoils, with a box for it near, m. */
-const DEEP = 1.3;
 const THROW: [string, string] = ['Giữ chuột trái', 'Ngắm rồi ném'];
 export const BUILD_REACH = 9;
 const USE_REACH = 3.4;
@@ -703,8 +701,8 @@ export class Hands {
           return;
         }
         this.land = landing(m, this.terrain, view.nodes, this.me, this.eye.yaw, hit, it);
-        if ((!this.land || (this.land.yaw === undefined && this.land.foot.y < this.me.y - DEEP)) && spoils(it.kind) && boxBy(m, this.me)) {
-          // Nothing but water there, or the rim of a boat far below: the key came a step too early for the box.
+        if (spoils(it.kind) && lostAt(this.terrain, this.me, this.land) && boxBy(m, this.me)) {
+          // The key came a step too early for the box, or one too late.
           this.tip = { title: name, lines: ['Lại gần thùng giữ nhiệt rồi bấm E để cất vào'], keys: [THROW] };
           this.cmd = this.land = null;
           return;
