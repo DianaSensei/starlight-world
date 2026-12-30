@@ -5,7 +5,8 @@ import { faultLog, Host, MAX_PLAYERS, type Peer, type ServerMsg, type TownSave }
 
 /** World steps between two snapshots: 20 a second. */
 const EVERY = 3;
-const SAVE_EVERY = 60;
+/** Seconds a town may lose when the machine goes down at once. Writing one with five thousand parts takes 2 ms. */
+const SAVE_EVERY = 10;
 /** An empty room stays in memory this long, so a reload does not restart it. */
 const LINGER = 45;
 

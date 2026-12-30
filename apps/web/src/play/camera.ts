@@ -331,6 +331,10 @@ export class Eye {
     this.cam.position.set(pos.x, pos.y, pos.z);
     this.cam.setTarget(new Vector3(pos.x + at.x, pos.y + at.y, pos.z + at.z));
   }
+  /** How much a wall behind the bean takes of the room that the lens asks for: 0 when more than half of it is left, 1 below a third. */
+  get squeezed(): number {
+    return this.goal > 0 ? 1 - smoothstep(0.33, 0.55, this.dist / this.goal) : 0;
+  }
   get inside(): boolean {
     return this.dist < 0.75 && !this.aloft;
   }

@@ -1,7 +1,7 @@
 import { parseCommand } from './command';
 import type { Cargo, CastState, Command, Construct, Controls, End, FxId, LionsState, Note, PlayerInput, PotsState, Run, TownState, TugState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 34;
+export const PROTOCOL = 35;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];
@@ -39,6 +39,8 @@ export interface Snap {
   gauges: GaugeRow[];
   /** Where the cloth on the rope of the tug of war is along the ground, m. */
   tug?: number;
+  /** Number of the last input that had come from each player by then, from those who count theirs. */
+  heard?: [who: number, n: number][];
 }
 export interface ConMsg {
   t: 'con';
@@ -80,7 +82,8 @@ export const MENDS = 4010;
 
 export type ClientMsg =
   | { t: 'hello'; protocol: number; name: string; color: number; /** Secret of this browser: proves on the next visit that it is the same bean. */ key: string; /** Which page of it: after its line broke, the same page gets its bean back. */ tab?: string }
-  | { t: 'input'; input: PlayerInput }
+  /** `n`: counts up, so that a snapshot can tell what it already knows of. */
+  | { t: 'input'; input: PlayerInput; n?: number }
   | { t: 'cmd'; cmd: Command }
   | { t: 'watch'; con: number }
   | { t: 'chat'; text: string }
@@ -108,7 +111,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
         mz /= l;
       }
       const drive: Controls = { fwd: num(d.fwd, -1, 1), turn: num(d.turn, -1, 1), act: num(d.act, 0, 1), down: num(d.down, 0, 1) };
-      return { t: 'input', input: { mx, mz, yaw: num(i.yaw, -100, 100), pitch: num(i.pitch, -1.6, 1.6), jump: i.jump === true, run: i.run === true, slow: i.slow === true, roll: i.roll === true, drive } };
+      return { t: 'input', n: raw.n === undefined ? undefined : Math.floor(num(raw.n, 0, 1e9)), input: { mx, mz, yaw: num(i.yaw, -100, 100), pitch: num(i.pitch, -1.6, 1.6), jump: i.jump === true, run: i.run === true, slow: i.slow === true, roll: i.roll === true, drive } };
     }
     case 'cmd': {
       const cmd = isRecord(raw.cmd) ? parseCommand(raw.cmd) : null;

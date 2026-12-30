@@ -156,6 +156,8 @@ export interface PlayerView {
   dust?: 'flour' | 'soot';
   /** Its legs move it, and not only the floor it stands on. */
   strides: boolean;
+  /** The own bean is shown ahead of the news: whether it stands in the picture. */
+  feet?: boolean;
   /** Pulls the rope in its hands in. */
   pulls: boolean;
   carry: number;
@@ -177,6 +179,8 @@ export class Mirror {
   you = 0;
   online = false;
   time = 0;
+  /** Number of the last own input the newest snapshot knows of, 0 when it tells of none. */
+  heard = 0;
   town?: TownState;
   readonly cons = new Map<number, ConView>();
   readonly items = new Map<number, ItemView>();
@@ -278,6 +282,7 @@ export class Mirror {
           if (m.time - this.time > 5) this.shown = m.time;
         }
         this.time = m.time;
+        this.heard = m.heard?.find(([who]) => who === this.you)?.[1] ?? 0;
         for (const b of m.bodies) this.cons.get(b[0])?.bodies.get(b[1])?.push(m.time, b[2], b[3], b[4], b[5], b[6], b[7], b[8], this.gap);
         for (const i of m.items) {
           const v = this.items.get(i[0]);

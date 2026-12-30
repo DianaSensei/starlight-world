@@ -229,3 +229,19 @@ describe('a click right after Esc', () => {
     expect(locks).toEqual([true, false]);
   });
 });
+
+it('a tap between two pictures still jumps, once', () => {
+  const jumps = (): boolean => steer(keys, true, { yaw: 0, pitch: 0 }, 'none', false).jump;
+  key('keydown', 'Space');
+  key('keyup', 'Space');
+  expect([jumps(), jumps()]).toEqual([true, false]);
+  key('keydown', 'Space');
+  expect([jumps(), jumps()]).toEqual([true, true]);
+  key('keyup', 'Space');
+  expect(jumps()).toBe(false);
+  // Written into the chat, or pressed behind a panel, it is no jump later on.
+  key('keydown', 'Space');
+  key('keyup', 'Space');
+  steer(keys, false, { yaw: 0, pitch: 0 }, 'none', false);
+  expect(jumps()).toBe(false);
+});
