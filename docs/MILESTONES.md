@@ -72,7 +72,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 | # | Loại | Việc | Xong khi | Tình trạng |
 | --- | --- | --- | --- | --- |
-| 1 | Tính năng | Nhãn dẫn từng bước cho bốn đơn cấp 2: phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả bốn đơn | Xong (#544, chơi chung #550) |
+| 1 | Tính năng | Nhãn dẫn từng bước cho bốn đơn cấp 2: phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả bốn đơn | Xong (#544, chơi chung #550, hàng không rơi khỏi đuôi thuyền #561) |
 | 2 | Tính năng | Làm xong đơn đèn đường thì cả phố tối sáng lên thật | Ảnh 21 giờ trước và sau đơn: mặt đường sáng hơn ít nhất 25 %, đèn soi lên đường ướt và mặt kênh, mức Thấp cũng thấy khác; card tốn thêm không quá 0,4 ms | Xong (#546): mặt đường sáng hơn 74 %, card tốn thêm tối đa 0,23 ms |
 | 3 | Tính năng | Mang phố riêng vào phố chung để bạn bè cùng xây tiếp | Mở phố riêng thành phố chung bằng một nút; công trình, hàng, Xu và đơn còn nguyên; phố riêng không mất | Xong (#548, #551) |
 | 4 | Điều chỉnh | Phố chung: đậu của mình đáp phím ngay | Bước đầu dưới 80 ms, đứng lại dưới 90 ms, kể cả khi đường truyền chậm 40 ms mỗi chiều (trước đó 200 và 247 ms); không lấn vào tường, không giật khi máy chủ trả lời | Xong (#545); đứng, bước và nhảy trên xe bạn lái cũng êm (#555), chạy vào tường thấp, vào thùng hay chạm vào bạn hình không giật lại (#557, #558, #559) |
