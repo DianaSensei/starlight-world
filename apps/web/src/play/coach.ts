@@ -2,10 +2,11 @@ import type { Mirror, PlayerView } from '@starlight/net';
 import { CANAL, HARBOURS, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type Part, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
-import { crossing, HIGH, ROW, signAt, span, take, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
+import { crossing, HIGH, ROW, signAt, span, take, type Aid, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
 import { hoisting } from './hoisting';
 import { lighting } from './lighting';
+import { powering } from './powering';
 import { TRIPS } from './trips';
 import { sagOf, Slowly } from './pull';
 
@@ -163,9 +164,14 @@ export class Coach {
     if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
     if (!t.orders.length && t.done.includes('cart') && !t.stats.briefs && once('brief', 20)) return ['Hôm nay có ba đề ráp máy, mỗi đề một luật riêng. Bấm ', ['J'], ', chọn Đề hôm nay.'];
     const [id, by] = this.trips.find(([x]) => has(x)) ?? [];
-    const aid = by?.next(m, t.orders.find((o) => o.id === id)!.items, time, asked, hold) ?? hoisting(m, this.terrain, asked, hold) ?? lighting(m, asked, hold);
-    if (aid) {
-      if (aid.sign) [this.signs, this.later] = [[aid.sign], id ?? (has('bell') ? 'bell' : 'lamps')];
+    const guides: [string, () => Aid | null | undefined][] = [
+      [id ?? '', () => by?.next(m, t.orders.find((o) => o.id === id)!.items, time, asked, hold)],
+      ['bell', () => hoisting(m, this.terrain, asked, hold)], ['lamps', () => lighting(m, asked, hold)], ['wind', () => powering(m, asked, hold)],
+    ];
+    for (const [order, next] of guides) {
+      const aid = next();
+      if (!aid) continue;
+      if (aid.sign) [this.signs, this.later] = [[aid.sign], order];
       this.lead = aid.lead ?? null;
       this.foot = aid.foot ?? null;
       this.board = aid.board ?? null;

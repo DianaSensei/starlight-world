@@ -253,6 +253,12 @@ export const ZONES: Record<string, Spot> = {
   /** On top of Mộc's lookout. */
   lookout: { x: -46.5, y: 8, z: 30.25, r: 0.85 },
 };
+/** Orders without goods: whatever stands so far around there counts, m, from that height on. */
+export const FIELDS: Record<'lamps' | 'wind', { x: number; z: number; r: number; low: number }> = {
+  lamps: { x: ZONES.market.x + 14, z: ZONES.market.z, r: 34, low: -99 },
+  wind: { x: ZONES.hill.x, z: ZONES.hill.z, r: 22, low: 15 },
+};
+export const inField = (id: keyof typeof FIELDS, p: { x: number; y: number; z: number }): boolean => Math.hypot(p.x - FIELDS[id].x, p.z - FIELDS[id].z) <= FIELDS[id].r && p.y >= FIELDS[id].low;
 export const PLACE_NAMES: Record<string, string> = {
   bench: 'bàn của bác Mộc', market: 'Chợ Đêm', hill: 'Đồi Gió', village: 'Làng Chài', frost: 'Đảo Băng', forge: 'Đảo Lửa', sky: 'Đảo Mây', home: 'Bến Xưởng', lookout: 'chòi gác',
 };

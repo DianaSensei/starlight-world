@@ -1,8 +1,9 @@
-import { sizeOf } from './cargo';
+import { isCritter, sizeOf, type Cargo } from './cargo';
 import type { Construct, Part } from './construct';
 import { CELL, DIRS } from './grid';
 import { GROUPS, type Machine } from './machine';
-import { addScaled, clamp, dist, qConj, rotate, scale, sub, type Vec } from './math';
+import { crew } from './haul';
+import { addScaled, clamp, dist, dot, len, qConj, rotate, scale, sub, v3, type Vec } from './math';
 import { clasp, clasped, free } from './friends';
 import type { Player } from './players';
 import type { World } from './world';
@@ -52,6 +53,29 @@ export function below(w: World, m: Machine): Vec | undefined {
   return best;
 }
 
+/** Goods so far beside the mouth of an empty clamp that looks ahead are drawn in front of it, m, and so fast, m/s: nobody parks a truck to a hand's breadth. */
+const WIDE = 0.85;
+const DRAWS = 1.6;
+function gather(w: World, mouth: Vec, dir: Vec): void {
+  let best: Cargo | undefined;
+  let aside = v3();
+  let least = WIDE;
+  for (const it of w.items.values()) {
+    if (it.fixed || it.held || it.kind === 'bob' || isCritter(it.kind)) continue;
+    const d = sub(w.itemPos(it.id), mouth);
+    const ahead = dot(d, dir);
+    const side = addScaled(d, dir, -ahead);
+    if (ahead < -0.3 || ahead > 0.35 || Math.abs(side.y) > 0.4 || len(side) > least || crew(w, it.id)) continue;
+    [best, aside, least] = [it, side, len(side)];
+  }
+  const body = best && w.itemBody(best.id);
+  if (!body) return;
+  // Only sideways: the truck may be pushing it along.
+  const n = scale(v3(aside.x, 0, aside.z), -1 / Math.max(0.01, Math.hypot(aside.x, aside.z)));
+  const v = body.linvel();
+  body.setLinvel(addScaled(v, n, DRAWS - dot(v, n)), true);
+}
+
 /** Parts that move goods: clamps, conveyor belts and drills. */
 export function clamps(w: World): void {
   for (const m of w.machines.values())
@@ -78,7 +102,10 @@ export function clamps(w: World): void {
           got = true;
           break;
         }
-        if (!got) clasp(w, m.con.id, p.id, at);
+        if (got) continue;
+        clasp(w, m.con.id, p.id, at);
+        const dir = m.dirOf(p, DIRS[p.dir]);
+        if (Math.abs(dir.y) < 0.5) gather(w, at, dir);
       }
     }
 }

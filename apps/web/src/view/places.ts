@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { addScaled, len, QID, qYaw, sub, v3, ZONES, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, FIELDS, len, QID, qYaw, sub, v3, wind, ZONES, type Spot, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Veils } from '../gfx/veil';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -32,9 +32,41 @@ export function layPlaces(b: Batches, t: Terrain): void {
   });
 }
 
-/** Rings where goods are awaited light up, with a few sparks rising out of them. */
-export function drawPlaces(b: Batches, veils: Veils, m: Mirror, eye: Vector3, time: number, night: number, spots: LampSpot[]): void {
-  const open = new Set<Spot>((m.town?.orders ?? []).map((o) => ZONES[o.to]));
+/** So many sparks tell that a whole field counts, not a ring in it. They rise where the ground is level. */
+const SOWN = 70;
+const fields = new Map<string, Vec[]>();
+function sown(t: Terrain, id: keyof typeof FIELDS): Vec[] {
+  let l = fields.get(id);
+  if (l) return l;
+  const { x, z, r, low } = FIELDS[id];
+  fields.set(id, (l = []));
+  for (let i = 0; i < SOWN; i++) {
+    const [a, d] = [i * 2.4, r * Math.sqrt((i + 0.5) / SOWN)];
+    const at = v3(x + Math.sin(a) * d, 0, z + Math.cos(a) * d);
+    at.y = t.ground(at.x, 60, at.z);
+    if (at.y >= low && [0.6, -0.6].every((s) => Math.abs(t.ground(at.x + s, 60, at.z + s) - at.y) < 0.25)) l.push(at);
+  }
+  return l;
+}
+
+/** Rings where goods are awaited light up, with a few sparks rising out of them. Orders without goods have no ring to stand in. */
+export function drawPlaces(b: Batches, veils: Veils, t: Terrain, m: Mirror, eye: Vector3, time: number, night: number, spots: LampSpot[]): void {
+  const orders = m.town?.orders ?? [];
+  const open = new Set<Spot>(orders.filter((o) => !(o.id in FIELDS)).map((o) => ZONES[o.to]));
+  const blow = wind(FIELDS.wind.x, 26, FIELDS.wind.z, m.shown, m.sky);
+  for (const o of orders) {
+    if (!(o.id in FIELDS)) continue;
+    for (const [i, p] of sown(t, o.id as keyof typeof FIELDS).entries()) {
+      if (Math.hypot(p.x - eye.x, p.z - eye.z) > 70) continue;
+      const u = (i * 0.618 + time * (o.id === 'wind' ? 0.45 : 0.13)) % 1;
+      const s = 0.06 * Math.sin(u * Math.PI);
+      if (o.id === 'wind') {
+        // Threads of light run with the wind, wherever a mast would catch it.
+        const l = 0.8 + 0.12 * blow.speed;
+        b.get('fx_spark').add(v3(p.x + (blow.x / blow.speed) * (u - 0.5) * 4, p.y + 0.35 + 0.5 * (i % 4) + 0.12 * Math.sin(u * 7 + i), p.z + (blow.z / blow.speed) * (u - 0.5) * 4), qYaw(Math.atan2(blow.x, blow.z)), s * 0.5, s * 0.5, s * 16 * l, 3, 2.2);
+      } else b.get('fx_spark').add(v3(p.x + Math.sin(i + time * 0.6) * 0.15, p.y + 0.1 + u * 1.6, p.z), QID, s, s, s, 3, 2.4);
+    }
+  }
   veils.update([...open], eye, night, time);
   for (const z of open) {
     if (Math.hypot(z.x - eye.x, z.z - eye.z) > 120) continue;

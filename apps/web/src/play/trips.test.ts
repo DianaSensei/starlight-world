@@ -1,12 +1,13 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type Peer } from '@starlight/net';
-import { bedSlot, MAT_IDS, presetPlan, rotate, STORY, v3, type Command, type Vec } from '@starlight/sim';
+import { bedSlot, hourAt, MAT_IDS, presetPlan, rotate, STORY, turbineWatts, v3, windOutlook, ZONES, type Command, type Vec } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
-import type { Aid } from './bridge';
+import { signAt, type Aid } from './bridge';
 import { Carting, type Hold } from './carting';
 import { hoisting } from './hoisting';
 import { lighting } from './lighting';
+import { powering } from './powering';
 import { homeward, onward, TRIPS } from './trips';
 
 beforeAll(() => RAPIER.init());
@@ -49,10 +50,22 @@ function town(id: string) {
   return { h, w, m, me, bean, game, wait, cmd, go };
 }
 
+/** A bridge so many rows wide, on a foot at either end. */
+function bridge(cmd: (c: Command) => void, go: (x: number, z: number) => void, rows: number): void {
+  go(-34, 40);
+  const row = (kind: 'foundation' | 'wood', x0: number, x1: number): void => cmd({ c: 'row', kind, con: 0, x: x0, y: 5, z: 77, dir: 2, yaw: 0, paint: 0, to: { x: x1, y: 5, z: 76 + rows } });
+  row('foundation', -67, -67);
+  row('foundation', -54, -54);
+  row('foundation', -60, -60);
+  row('wood', -66, -61);
+  row('wood', -59, -55);
+}
+
 /** Somebody who only does what the signs say, from an order just taken until it is done. `parked`: the cart of an order before still stands there. Returns the signs in turn. */
 function follow(id: string, idle = 0, parked = false): { signs: string[]; temps: number[]; whole: boolean } {
   const trip = TRIPS.find((t) => t.order === id)!;
   const { m, w, me, bean, game, wait, cmd, go } = town(id);
+  if (trip.rows) bridge(cmd, go, trip.rows);
   wait(idle * 60);
   if (parked) cmd({ c: 'stamp', plan: presetPlan('cart'), x: -8, y: 6, z: 80, yaw: 0 });
   const old = [...m.cons.values()].find((c) => parked && c.parts.some((x) => x.kind === 'seat'))?.id;
@@ -72,7 +85,7 @@ function follow(id: string, idle = 0, parked = false): { signs: string[]; temps:
     const { text, p } = aid.sign!;
     const machine = [...m.cons.values()].find((c) => !c.anchored && c.id !== old && c.parts.some((x) => x.kind === 'seat'));
     if (/^Ráp/.test(text)) {
-      go(...((trip.afloat ? [47, 48] : [p.x - 5, p.z]) as [number, number]));
+      go(...((trip.afloat ? [47, 48] : [p.x + (trip.rows ? 4 : -5), p.z]) as [number, number]));
       cmd({ c: 'stamp', plan: presetPlan(trip.plan), x: Math.floor(trip.yard.x * 2), y: Math.round(trip.yard.y * 2), z: Math.floor(trip.yard.z * 2), yaw: trip.yard.yaw ?? 0 });
       wait(90);
     } else if (/^Ôm/.test(text)) {
@@ -113,7 +126,8 @@ function follow(id: string, idle = 0, parked = false): { signs: string[]; temps:
         if (w.tick % 10 === 0) {
           const a = next();
           said(a);
-          to = a?.sign;
+          // Over the canal the ring itself is the sign.
+          to = a?.sign ?? (trip.rows ? signAt('Đỗ ở đây', ZONES.market.x - 1, 4, ZONES.market.z) : undefined);
           temps = [...w.items.values()].filter((x) => x.order).map((x) => x.temp);
         }
         if (!to || to.text === 'Lên lái') return game.done.includes(id);
@@ -122,7 +136,7 @@ function follow(id: string, idle = 0, parked = false): { signs: string[]; temps:
         const off = Math.atan2(Math.sin(Math.atan2(to.p.x - s.x, to.p.z - s.z) - ahead), Math.cos(Math.atan2(to.p.x - s.x, to.p.z - s.z) - ahead));
         const far = Math.hypot(to.p.x - s.x, to.p.z - s.z);
         const stop = to.text === 'Đỗ ở đây' && far < 1.6;
-        const top = to.text === 'Đỗ ở đây' ? Math.min(7, Math.max(trip.afloat ? 1 : 1.6, far * (trip.afloat ? 0.25 : 0.8))) : 7;
+        const top = /^(Chạm|Kẹp)/.test(to.text) ? 1.5 : trip.rows && to.text !== 'Đỗ ở đây' ? 4 : to.text === 'Đỗ ở đây' ? Math.min(7, Math.max(trip.afloat ? 1 : 1.6, far * (trip.afloat ? 0.25 : 0.8))) : 7;
         bean.input.drive = { fwd: stop ? 0 : w.speedOf(c.id) > top ? -0.3 : Math.abs(off) > 0.9 ? (trip.afloat ? 0 : 0.35) : 1, turn: stop ? 0 : Math.max(-1, Math.min(1, -off * 2.4)), act: 0, down: 0 };
         return game.done.includes(id);
       });
@@ -147,6 +161,103 @@ test('boat: whoever only follows the signs lands crates and melons at the fishin
   expect(signs.filter((t, i) => signs.indexOf(t) === i)).toEqual(['Ráp thuyền ở đây', 'Ôm món này', 'Đặt lên thuyền', 'Lên lái', 'Đi tới đây', 'Đỗ ở đây']);
 }, 60000);
 
+test('cream: whoever only follows the signs lands it frozen at the quay of the fire island', () => {
+  const { signs, temps, whole } = follow('cream', 60);
+  expect(whole).toBe(true);
+  expect(signs.filter((t, i) => signs.indexOf(t) === i)).toEqual(['Ráp thuyền ở đây', 'Ôm thùng kem này', 'Cất vào thùng này', 'Lên lái', 'Đi tới đây', 'Đỗ ở đây']);
+  for (const t of temps) expect(t).toBeLessThan(-12);
+}, 60000);
+
+test('heavy: whoever only follows the signs takes both irons in the clamps and over the bridge in one go', () => {
+  const { signs, whole } = follow('heavy');
+  expect(whole).toBe(true);
+  expect(signs.filter((t, i) => signs.indexOf(t) === i)).toEqual(['Ráp xe ở đây', 'Lên lái', 'Chạm vào đây', 'Đi tới đây', 'Vào cầu ở đây', 'Đi thẳng tới đây']);
+}, 60000);
+
+test('heavy: with one of them held it points at the other one and at the clamp that is free, and lets go of it further on', () => {
+  const { h, m, w, bean, cmd, go, wait } = town('heavy');
+  bridge(cmd, go, 6);
+  go(-73, 24);
+  cmd({ c: 'stamp', plan: presetPlan('tug'), x: -155, y: 6, z: 44, yaw: 3 });
+  const truck = [...m.cons.values()].find((c) => c.parts.some((p) => p.kind === 'clamp'))!;
+  const guide = new Carting(w.terrain, TRIPS.find((t) => t.order === 'heavy')!);
+  const [one, other] = m.town!.orders[0].items;
+  const seat = truck.parts.find((p) => p.kind === 'seat')!;
+  const s = partPose(truck, seat).p;
+  bean.body.setTranslation({ x: s.x, y: s.y + 1, z: s.z }, true);
+  wait(5);
+  cmd({ c: 'use', con: truck.id, part: seat.id });
+  // It looks along z, so what lies at the greater x is on its left.
+  w.itemBody(one)!.setTranslation({ x: s.x + 0.5, y: 3.4, z: s.z + 2 }, true);
+  w.itemBody(other)!.setTranslation({ x: s.x - 1, y: 3.3, z: s.z + 5 }, true);
+  wait(40);
+  expect(w.items.get(one)!.fixed).toBeTruthy();
+  const say = (t: number): Aid => guide.next(m, [one, other], t, { me: s, key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false, ride: m.cons.get(truck.id) })!;
+  expect(say(1).sign!.text).toBe('Kẹp nốt thùng này');
+  expect(say(2).line.flat().join('')).toMatch(/^Giữ được 1\/2 thùng.*tay kẹp bên phải chạm/);
+  w.itemBody(other)!.setTranslation({ x: s.x - 1, y: 3.3, z: s.z + 14 }, true);
+  wait(30);
+  expect(say(3).sign!.text).toBe('Đi tới đây');
+  h.game.world.dispose();
+}, 30000);
+
+test('wind: the signs lead to a mast on the hill, and say how much is missing when it stands too low', () => {
+  const { h, game, m, cmd, go, wait } = town('wind');
+  const hold: Hold = { tool: { t: 'none' }, pulls: false };
+  const say = (): Aid | null => powering(m, { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, hold);
+  const words = (): string => say()!.line.flat().join('');
+  expect(say()!.sign!.text).toBe('Dựng tua-bin ở đây');
+  // One on the square is of no use, and somebody has to say so.
+  go(4, 44);
+  cmd({ c: 'stamp', plan: presetPlan('windmill'), x: 16, y: 5, z: 88, yaw: 0 });
+  wait(60);
+  expect(words()).toMatch(/^Tua-bin phải ở trên đỉnh đồi/);
+  go(27, -61, 40);
+  cmd({ c: 'place', kind: 'foundation', con: 0, x: 60, y: 47, z: -124, dir: 2, yaw: 0, paint: 0 });
+  const base = [...m.cons.values()].find((c) => c.anchored && c.parts.length === 1)!;
+  cmd({ c: 'place', kind: 'turbine', con: base.id, on: base.parts[0].id, x: base.parts[0].x, y: base.parts[0].y + 1, z: base.parts[0].z, dir: 2, yaw: 0, paint: 0 });
+  wait(60);
+  const little = m.town!.orders[0].now!;
+  expect(little).toBeLessThan(600);
+  expect(words()).toMatch(`Mới được ${little} W, còn thiếu ${600 - little} W. Lên cao hơn`);
+  const { sign } = say()!;
+  expect(sign!.text).toBe(`${little}/600 W`);
+  hold.tool = { t: 'stamp', name: 'Cột tua-bin', plan: presetPlan('windmill') } as Hold['tool'];
+  expect(say()!.foot).toMatchObject({ plan: 'windmill' });
+  hold.tool = { t: 'none' };
+  cmd({ c: 'stamp', plan: presetPlan('windmill'), x: 48, y: 47, z: -128, yaw: 0 });
+  wait(60);
+  expect(words()).toMatch(/^Đủ \d+ W rồi/);
+  wait(600, () => game.done.includes('wind'));
+  expect(game.done).toContain('wind');
+  expect(say()).toBeNull();
+  h.game.world.dispose();
+}, 30000);
+
+test('wind: a lull asks for patience, not for another mast', () => {
+  const { h, m, w, game, cmd, go, wait } = town('wind');
+  const say = (): string => powering(m, { me: v3(), key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false })!.line.flat().join('');
+  // A moment when four turbines at the top of the mast give too little.
+  const top = [-1.5, -0.5, 0.5, 1.5].map((d) => v3(24.25, 28.25, -63.75 + d));
+  const calm = { gale: 0 };
+  const now = (t: number): number => top.reduce((s, p) => s + turbineWatts(p, t, calm), 0);
+  let t = w.time;
+  while (now(t) > 480 || now(t + 1) > 480) t += 0.5;
+  expect(windOutlook(top, t, calm)).toBeGreaterThan(700);
+  expect(windOutlook(top.slice(0, 1), t, calm)).toBeLessThan(600);
+  w.wish = { season: 0, kind: 'clear' };
+  go(27, -61, 40);
+  cmd({ c: 'stamp', plan: presetPlan('windmill'), x: 48, y: 47, z: -128, yaw: 0 });
+  w.time = t;
+  wait(30);
+  expect(hourAt(m.time)).toBeCloseTo(hourAt(t), 0);
+  expect(m.town!.orders[0].now!).toBeLessThan(600);
+  expect(say()).toMatch(/^Gió đang lặng nên mới được \d+ W\. Đợi một lát/);
+  wait(60 * 45, () => game.done.includes('wind'));
+  expect(game.done).toContain('wind');
+  h.game.world.dispose();
+}, 30000);
+
 test('boat: one that was built on the square is to be taken apart, and one on the water counts before it', () => {
   const { h, w, m, cmd, go, wait } = town('boat');
   const trip = TRIPS.find((t) => t.order === 'boat')!;
@@ -169,6 +280,36 @@ test('boat: one that was built on the square is to be taken apart, and one on th
   expect(m.cons.size).toBeGreaterThan(1);
   expect(say().sign!.text).toBe('Ôm món này');
   h.game.world.dispose();
+}, 30000);
+
+test('cream: another boat in the yard moves the sign along the quay, and an empty purse is told where parts come from', () => {
+  const { h, w, m, game, cmd, go, wait } = town('cream');
+  const guide = new Carting(w.terrain, TRIPS.find((t) => t.order === 'cream')!);
+  let now = 0;
+  const say = (): Aid => guide.next(m, m.town!.orders[0].items, (now += 1), { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false })!;
+  const first = say();
+  expect(first.sign!.text).toBe('Ráp thuyền ở đây');
+  expect(first.line.flat().join('')).toMatch(/^Kem để ngoài trời chừng một phút là chảy.*chọn Thuyền lạnh/);
+  go(48.6, 49);
+  cmd({ c: 'stamp', plan: presetPlan('boat'), x: 104, y: 0, z: 98, yaw: 3 });
+  wait(60);
+  expect(say().sign!.text).toBe('Ráp thuyền ở đây');
+  expect(say().sign!.p.z - first.sign!.p.z).toBeGreaterThan(4);
+  // There is room for the drawing at the second place, too.
+  go(48.6, 54);
+  const { x, z } = say().sign!.p;
+  cmd({ c: 'stamp', plan: presetPlan('coldboat'), x: Math.floor(x * 2), y: 0, z: Math.floor(z * 2), yaw: 3 });
+  wait(60);
+  expect(say().sign!.text).toBe('Ôm thùng kem này');
+  h.game.world.dispose();
+  const poor = town('cream');
+  for (const k of MAT_IDS) poor.game.bag[k] = 0;
+  [poor.game.xu, poor.game.changed] = [500, true];
+  poor.wait(30);
+  const line = guide.next(poor.m, poor.m.town!.orders[0].items, 99, { me: v3(), key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false })!.line.flat().join('');
+  expect(line).toMatch(/^Thuyền lạnh còn thiếu chừng 219 Xu\. Gắn .* lên thuyền cũ cũng được\. Tháo máy cũ.*Của bạn, Tháo cả máy/);
+  expect(game.done).not.toContain('cream');
+  poor.h.game.world.dispose();
 }, 30000);
 
 test('the next place to drive at lies ahead, never behind', () => {
