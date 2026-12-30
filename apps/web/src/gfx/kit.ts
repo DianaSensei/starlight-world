@@ -90,6 +90,11 @@ export class Sent {
   }
   /** Whether the first `n` numbers are not the ones the card has. They are counted as sent then. */
   lacks(a: Float32Array, n: number): boolean {
+    if (this.was.length < a.length) {
+      const longer = new Float32Array(a.length);
+      longer.set(this.was);
+      this.was = longer;
+    }
     const { was } = this;
     let i = 0;
     const known = Math.min(n, this.n);
@@ -320,10 +325,18 @@ export class Batch {
   }
   /** Its shader is made ready now, before the first copy is there. */
   ready(): void {
+    this.bind();
+  }
+  /** New lists on the card, as long as the ones here. */
+  private bind(): void {
+    const { mesh, sent } = this;
     this.bound = this.cap;
-    this.mesh.thinInstanceSetBuffer('matrix', this.mat, 16, false);
-    this.mesh.thinInstanceSetBuffer('iPaint', this.paint, 4, false);
-    this.mesh.thinInstanceSetBuffer('iFx', this.fx, 4, false);
+    mesh.thinInstanceSetBuffer('matrix', this.mat, 16, false);
+    mesh.thinInstanceSetBuffer('iPaint', this.paint, 4, false);
+    mesh.thinInstanceSetBuffer('iFx', this.fx, 4, false);
+    sent.mat.all(this.mat);
+    sent.paint.all(this.paint);
+    sent.fx.all(this.fx);
   }
   end(): void {
     if (this.held && !this.sorting) return void (this.seen = -1);
@@ -339,13 +352,7 @@ export class Batch {
       if (sent.paint.lacks(this.paint, n * 4)) m.getVertexBuffer('iPaint')!.updateDirectly(this.paint.subarray(0, n * 4), 0);
       if (sent.fx.lacks(this.fx, n * 4)) m.getVertexBuffer('iFx')!.updateDirectly(this.fx.subarray(0, n * 4), 0);
     } else {
-      this.bound = this.cap;
-      m.thinInstanceSetBuffer('matrix', this.mat, 16, false);
-      m.thinInstanceSetBuffer('iPaint', this.paint, 4, false);
-      m.thinInstanceSetBuffer('iFx', this.fx, 4, false);
-      sent.mat.all(this.mat);
-      sent.paint.all(this.paint);
-      sent.fx.all(this.fx);
+      this.bind();
       m.thinInstanceCount = n;
     }
     this.fit();

@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { addScaled, dot, len, scale, v3, type Vec } from './math';
-import { PLAYER_STAND, type Player } from './players';
+import { PLAYER_KG, PLAYER_STAND, type Player } from './players';
 import type { World } from './world';
 
 /** The thing that moves under the feet of a bean, if any. */
@@ -20,6 +20,39 @@ export function footing(way: Vec, yank: Vec | undefined, step: number): Vec {
   const h = dot(hold, way);
   const t = (Math.sqrt(Math.max(0, h * h + l2 * (step * step - dot(hold, hold)))) - h) / l2;
   return addScaled(hold, way, Math.min(1, t));
+}
+/** So much speed has to be lost in one step before anybody looks what took it, m/s. */
+const TAKEN = 0.02;
+/** What is flatter than this carries a bean and does not stop it; the edge of a low box is met from above. */
+const FLOOR = 0.8;
+/** Something of a machine, or what stands on it or leans against it: goods, a cart, a friend. */
+function belongs(w: World, o: RAPIER.Collider, con: number): boolean {
+  const own = w.ownerAt(o.handle);
+  if (own === con) return true;
+  const all = own === undefined ? [o.handle] : [...(w.machines.get(own)?.partOf.keys() ?? [])];
+  return all.some((h) => {
+    const c = w.phys.getCollider(h);
+    let on = false;
+    if (c) w.phys.contactPairsWith(c, (x) => void (on ||= w.ownerAt(x.handle) === con));
+    return on;
+  });
+}
+/**
+ * Whoever pushes something on the boat they stand on pushes the deck back with their feet as hard: together that is nothing, or a raft
+ * would run off with a bean that leans on its cabin. `imp` is what the bean gives, N·s, `con` what it stands on.
+ */
+export function shove(w: World, p: Player, o: RAPIER.Collider, imp: Vec, con: number | undefined): void {
+  if (con !== undefined && belongs(w, o, con)) pass(w, p, scale(imp, -1));
+}
+/** The same for whatever stopped a bean: `went` is the speed it had set out with, `v` what is left of it. */
+export function lean(w: World, p: Player, went: Vec, v: Vec, con: number): void {
+  const lost = v3(v.x - went.x, 0, v.z - went.z);
+  if (len(lost) < TAKEN) return;
+  let own = false;
+  w.phys.contactPairsWith(p.collider, (o) => {
+    if (!own && belongs(w, o, con)) w.phys.contactPair(p.collider, o, (m) => (own ||= m.numContacts() > 0 && Math.abs(m.normal().y) < FLOOR));
+  });
+  if (own) pass(w, p, scale(lost, PLAYER_KG));
 }
 /** What hands pull presses back on the feet; in the air, on the bean itself. */
 export function brace(w: World, p: Player, imp: Vec): void {

@@ -44,6 +44,30 @@ test('a loaded drone takes off with the stick pushed right away', async () => {
   expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(15);
 }, 30000);
 
+/** Flies for so many seconds, lets go of the stick and tells how fast the machine still goes five seconds later, m/s. */
+async function coasts(kind: 'drone' | 'lifter', secs: number, turn: number, core = false): Promise<number> {
+  const drone = kind === 'drone';
+  const b = await Bot.at(drone ? 'eggs' : 'great');
+  b.go(drone ? 29 : -70, drone ? 25 : 5.5, drone ? -60 : 38);
+  const c = drone ? b.stamp(kind, 26, 24, -58, 0) : b.stamp(kind, -73, 4.5, 40, 0);
+  b.sit(c);
+  const at = b.pos(c);
+  if (core) b.g.world.fix(b.g.world.spawnItem('core', { x: at.x, y: at.y + 2, z: at.z }).id, c.id, c.parts.find((p) => p.kind === 'clamp')!.id, true);
+  b.run(10, () => drive(b.me, { act: 1 }));
+  b.run(secs, () => drive(b.me, { fwd: 1, turn }));
+  b.run(4.5, () => drive(b.me, {}));
+  const from = b.pos(c);
+  b.run(0.5, () => drive(b.me, {}));
+  const to = b.pos(c);
+  return Math.hypot(to.x - from.x, to.z - from.z) / 0.5;
+}
+
+test('whoever lets go of the stick stops soon, with a lamp core in the clamp and out of a circle too', async () => {
+  expect(await coasts('lifter', 6, 0, true)).toBeLessThan(1);
+  expect(await coasts('lifter', 10, 0)).toBeLessThan(1);
+  expect(await coasts('drone', 10, 1)).toBeLessThan(1);
+}, 30000);
+
 test('a machine left alone in the air stays over its spot', async () => {
   const b = await Bot.at('great');
   b.go(-70, 3.8, 40);
