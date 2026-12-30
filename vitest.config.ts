@@ -9,5 +9,6 @@ export default defineConfig({
     environment: 'node',
     include: ['packages/**/*.test.ts', 'apps/**/*.test.ts', 'tools/**/*.test.ts'],
     testTimeout: 60_000,
+    setupFiles: ['tools/breathe.ts'],
   },
 });
