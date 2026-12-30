@@ -23,29 +23,44 @@ const KINDS: readonly (readonly Part[])[] = [
   ['LSHORE', 'LMEADOW', 'LCOLD', 'LPOND'],
   ['LSHORE', 'LMEADOW', 'LHOT'],
   ['LSHORE', 'LMEADOW', 'LDRY'],
-  ['LSHORE', 'LMEADOW', 'LROAD', 'LYARD'],
-  ['LSHORE', 'LMEADOW', 'LROAD', 'LMARKET', 'LFAIR', 'LHILL'],
+  ['LSHORE', 'LMEADOW', 'LYARD'],
+  ['LSHORE', 'LMEADOW', 'LMARKET'],
+  ['LSHORE', 'LMEADOW', 'LROAD', 'LYARD', 'LHILL'],
+  ['LSHORE', 'LMEADOW', 'LROAD', 'LMARKET', 'LFAIR'],
   PARTS,
 ];
 /** The shader for ground made of these triangles. */
-export const partsFor = (g: Parameters<typeof partsOf>[0]): readonly Part[] => {
+export function partsFor(g: Parameters<typeof partsOf>[0]): readonly Part[] {
   const has = [...partsOf(g)];
   return KINDS.find((k) => has.every((p) => k.includes(p)))!;
-};
+}
 /** What there is on it. */
-export function partsOf(g: { pos: Float32Array; idx: Uint32Array }): Set<Part> {
+export function partsOf({ pos, idx }: { pos: ArrayLike<number>; idx: ArrayLike<number> }): Set<Part> {
   const has = new Set<Part>();
-  for (let i = 0; i < g.idx.length; i += 3) {
-    let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (let k = 0; k < 3; k++) {
-      const a = g.idx[i + k] * 3;
-      const [x, y, z] = [g.pos[a], g.pos[a + 1], g.pos[a + 2]];
-      [x0, z0, x1, z1] = [Math.min(x0, x), Math.min(z0, z), Math.max(x1, x), Math.max(z1, z)];
-      if (y > MEADOW) has.add('LMEADOW');
-      if (y < SHORE) has.add('LSHORE');
+  let [x0, x1, y0, y1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+  const near = (x: number, z: number, r: number): boolean => Math.max(x0 - x, 0, x - x1) ** 2 + Math.max(z0 - z, 0, z - z1) ** 2 < r * r;
+  /** Takes the box around some corners. */
+  const box = (n: number, corner: (k: number) => number): void => {
+    [x0, x1, y0, y1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+    for (let k = 0; k < n; k++) {
+      const a = corner(k) * 3;
+      if (pos[a] < x0) x0 = pos[a];
+      if (pos[a] > x1) x1 = pos[a];
+      if (pos[a + 1] < y0) y0 = pos[a + 1];
+      if (pos[a + 1] > y1) y1 = pos[a + 1];
+      if (pos[a + 2] < z0) z0 = pos[a + 2];
+      if (pos[a + 2] > z1) z1 = pos[a + 2];
     }
-    for (const [name, [x, z, r]] of Object.entries(ROUND)) if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < r) has.add(name as Part);
-    for (const [a, b, c, d] of ROADS) if (x1 > a && x0 < c && z1 > b && z0 < d) has.add('LROAD');
+  };
+  box(pos.length / 3, (k) => k);
+  if (y1 > MEADOW) has.add('LMEADOW');
+  if (y0 < SHORE) has.add('LSHORE');
+  // The bed around the map is a ring of long triangles with nothing in the middle, so what lies in the box of all of them is looked for in each.
+  let left: [Part, () => boolean][] = [...Object.entries(ROUND).map(([p, [x, z, r]]): [Part, () => boolean] => [p as Part, () => near(x, z, r)]), ['LROAD', () => ROADS.some((s) => x1 > s[0] && x0 < s[2] && z1 > s[1] && z0 < s[3])]];
+  left = left.filter(([, meets]) => meets());
+  for (let i = 0; i < idx.length && left.length; i += 3) {
+    box(3, (k) => idx[i + k]);
+    left = left.filter(([part, meets]) => !meets() || !has.add(part));
   }
   return has;
 }

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { coldness, fireness, inFair, offPond, PADS, roadX, Terrain } from '@starlight/sim';
+import { islandShape } from './isle';
 import { landTiles } from './land';
 import { PARTS, partsFor, type Part } from './parts';
 
@@ -29,5 +30,6 @@ test('a square of the ground has the shader for everything that is on it', () =>
   }
   // Where two climates met, a square would need the shader with everything.
   expect(kinds.has(PARTS)).toBe(false);
-  expect(kinds.size).toBe(6);
+  expect(kinds.size).toBe(8);
+  expect(kinds.has(partsFor(islandShape()))).toBe(true);
 });

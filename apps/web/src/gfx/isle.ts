@@ -3,6 +3,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { noise2, qYaw, SKY, v3, type Quat, type Vec } from '@starlight/sim';
+import { partsFor, tellParts } from './parts';
 
 /** What hangs from the island in the sky: big pieces of its rock, ferns in the joints, and vines that make curtains. */
 export type HangKind = 'moss' | 'bare' | 'fern' | 'vine';
@@ -149,6 +150,7 @@ export function skyIsland(scene: Scene, mat: Material): Mesh {
   m.receiveShadows = true;
   m.isPickable = false;
   m.freezeWorldMatrix();
+  tellParts(m, partsFor(shape));
   return m;
 }
 
