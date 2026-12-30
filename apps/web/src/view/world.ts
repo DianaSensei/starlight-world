@@ -54,6 +54,7 @@ import { ElderView } from './elder';
 import { ReefView } from './reef';
 import { WallView } from './wall';
 import { WreckView } from './wreck';
+import { Street } from './street';
 import { rod, TownView } from './town';
 
 /** What lies on the ground rather than grows from it. */
@@ -197,6 +198,7 @@ export class WorldView {
       this.wreck.still(this.still);
     });
     this.town.dry = new Dry(stage.scene, kit);
+    this.town.street = new Street(terrain, this.cover.over);
     this.seasons = new Seasons(stage, kit, terrain, this.still);
     this.springs = new Springs(stage.scene, stage.air);
     this.veils = new Veils(stage.scene, stage.air);
