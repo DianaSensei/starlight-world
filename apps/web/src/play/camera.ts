@@ -86,6 +86,8 @@ const AHEAD = [0.04, 0.08, 0.12, 0.17, 0.23, 0.3, 0.38, 0.47, 0.57, 0.68];
 /** From this speed on a gate is behind the lens before anybody sees what it goes through, m/s: to dodge it would be a jolt. */
 const RACES = [6, 9] as const;
 const BRUSHES = 0.2;
+/** Leaves come behind the bean all of a sudden and stop nobody: the lens leaves them in about this time, s. */
+const RUSTLES = 0.3;
 
 const lerpV = (a: Vec, b: Vec, t: number): Vec => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
 /** It takes the lens so long up to a kite, s. */
@@ -150,6 +152,8 @@ export class Eye {
   private readonly raise = new Spring(0);
   /** And how far it goes up or down to pass the beams of a gate, m. */
   private readonly dodge = new Spring(0);
+  /** How much of its way leaves take from the lens, m. */
+  private readonly shade = new Spring(0);
   /** How much of the shoulder walls leave room for, 0..1. */
   private room = 1;
   /** How fast the view turns, rad/s. */
@@ -323,7 +327,7 @@ export class Eye {
       const crown = leaves(nodes, head, scale(dir, -1), back);
       // Only walls stop it at once: where the ground rises all of a sudden it goes up over that first.
       now = l.now < back ? l.now : goal;
-      soon = Math.min(l.soon, crown);
+      soon = Math.min(l.soon, back - this.shade.to(back - crown, RUSTLES, dt));
     }
     // Where there is room the lens goes out as fast as the wheel, and never lags behind it.
     this.dist += clamp(soon - this.dist, 0, grown);
