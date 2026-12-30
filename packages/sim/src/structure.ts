@@ -1,4 +1,4 @@
-import { CELL, DIRS, type Dir } from './grid';
+import { CELL, cellKey, DIRS, type Dir } from './grid';
 import type { Vec } from './math';
 import { kgOf, partDef } from './parts';
 import type { Part } from './construct';
@@ -251,6 +251,8 @@ export const WALKER = 27;
 export const CART = { kg: 83, along: 4, across: 6 } as const;
 /** A real cart jolts and leans on one wheel more than on the others: a way that would be loaded further than this without that may lose blocks. */
 export const FIRM = 0.9;
+/** Two beans with an iron crate between them: kilos on the feet of each, and cells from one to the other. */
+const CREW = { kg: 47, along: 3 } as const;
 const PROBE = 100;
 /** Places on a deck that are tried when nobody says how many. */
 const LOOKS = 160;
@@ -335,6 +337,16 @@ function walkOn(parts: readonly Part[], deck: readonly Part[]): Trial[] {
   const on = new Set(deck);
   return parts.flatMap((p, i) => (on.has(p) ? [[new Map([[i, WALKER]])]] : []));
 }
+/** Two who carry something together walk along it one behind the other, on any row; at the ends one of them is off it. */
+function crewOn(parts: readonly Part[], deck: readonly Part[], looks: number): Trial[] {
+  const at = new Map(parts.map((p, i) => [cellKey(p.x, p.y, p.z), i]));
+  const long = (k: 'x' | 'z'): number => Math.max(...deck.map((p) => p[k])) - Math.min(...deck.map((p) => p[k]));
+  const [dx, dz] = long('x') >= long('z') ? [CREW.along, 0] : [0, CREW.along];
+  return some(deck, looks).map((p) => {
+    const next = at.get(cellKey(p.x + dx, p.y, p.z + dz));
+    return [new Map([[at.get(cellKey(p.x, p.y, p.z))!, CREW.kg], ...(next === undefined ? [] : [[next, CREW.kg] as const])])];
+  });
+}
 
 /**
  * Rolls a loaded cart along a deck and gives the highest load over capacity on the way (1 = something breaks).
@@ -359,21 +371,23 @@ const PLACES = { least: 24, most: 64, work: 4000 };
 const TRIES = 48;
 /** From this much of what it can take a joint counts when places for a pier are compared: it is not yet too much, but near it. The worst ones count most, or a pier that spares many joints a little is put where it breaks one. */
 const NEAR = 0.6;
+/** Who is to get over: a bean with a crate, two with an iron one between them, or a loaded cart. */
+export type Over = 'bean' | 'crew' | 'cart';
 interface Search {
   looks?: number;
-  cart?: boolean;
+  over?: Over;
   fits?: (p: Part) => boolean;
   stands?: ReadonlySet<number>;
 }
 /**
  * The part of a bridge that should get a pier next: the one where that helps most.
- * Null when a bean with a crate gets over, and a loaded cart too, with a little to spare, where the bridge is wide enough and `cart` asks for it.
+ * Null when whoever is to get `over` it does. A cart gets over with a little to spare, and where the bridge is too narrow for one a bean with a crate has to.
  * `fits`: whether a pier can stand under this part, the lowest one there. `stands`: parts that lie on something.
  * On a large bridge that takes longer than one picture may, so it goes step by step.
  */
-export function* seekSpot(parts: readonly Part[], deck: readonly Part[], { looks = LOOKS, cart = true, fits = () => true, stands }: Search = {}): Generator<void, Part | null> {
-  const rolls = cart ? cartOn(parts, deck, looks) : null;
-  const trials = rolls ?? walkOn(parts, some(deck, looks));
+export function* seekSpot(parts: readonly Part[], deck: readonly Part[], { looks = LOOKS, over = 'cart', fits = () => true, stands }: Search = {}): Generator<void, Part | null> {
+  const rolls = over === 'cart' ? cartOn(parts, deck, looks) : null;
+  const trials = rolls ?? (over === 'crew' ? crewOn(parts, deck, looks) : walkOn(parts, some(deck, looks)));
   const known: Known = new Map();
   const now = frameOf(parts, stands);
   let weak = false;

@@ -110,7 +110,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | # | Loại | Việc | Xong khi | Tình trạng |
 | --- | --- | --- | --- | --- |
 | 1 | Tính năng | Nhãn dẫn từng bước cho ba đơn cấp 3: thùng sắt, kem lạnh, điện gió | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả ba đơn | Xong (#568) |
-| 2 | Tính năng | Hai người cùng khiêng thùng sắt: nhãn chỉ chỗ đứng cho từng người | Hai máy, chỉ theo nhãn, giao trọn đơn thùng sắt | Chưa làm |
+| 2 | Tính năng | Hai người cùng khiêng thùng sắt: nhãn chỉ chỗ đứng cho từng người | Hai máy, chỉ theo nhãn, giao trọn đơn thùng sắt | Xong (#570) |
 | 3 | Tính năng | Đường biển: phao đèn dẫn từ bến chợ tới Làng Chài, Đảo Lửa, Đảo Băng; đang lái thuyền thì thấy tên đảo và khoảng cách | Chỉ nhìn phao và nhãn, lái tới cả ba đảo mà không đụng đá, ban ngày và ban đêm | Chưa làm |
 | 4 | Điều chỉnh | Khung nhìn: qua cổng chợ, chạy tới mặt nhà, lọt khe giữa hai tường tự xây, xe đâm, buông dây | Không cảnh nào đổi tốc quá 16 m/s giữa hai hình liền nhau; buông dây ở độ cao 10 m không khựng quá 310 m/s², xe đâm không quá 100 m/s² (0.3.0: 22 m/s, 323 và 207) | Đang làm (#564) |
 | 5 | Điều chỉnh | Hình nhẹ ở mọi thời tiết | Mức Cao, máy M1 Pro, cỡ hình 1,4: Bến Xưởng, Chợ Đêm, bờ biển sau chợ và Đảo Băng tốn card không quá 13 ms, mưa, tuyết hay sương (0.3.0 tới 14,5), hình trông như cũ | Chưa làm |

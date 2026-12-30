@@ -521,7 +521,7 @@ export class Hands {
   private spotFor(c: ConView, on: Part): Vec | null {
     // What the coach asks for first is a way across for beans.
     const cart = !this.m.town?.orders.some((o) => o.id === 'bridge');
-    const at = this.weak.ask(`${c.id}:${c.rev}:${on.y}:${this.m.cons.size}:${cart}`, () => pierSpot(this.terrain, c, this.m.cons.values(), on, cart, (p) => (belly(this.terrain, c, p)?.air ?? 99) < PILE));
+    const at = this.weak.ask(`${c.id}:${c.rev}:${on.y}:${this.m.cons.size}:${cart}`, () => pierSpot(this.terrain, c, this.m.cons.values(), on, cart ? 'cart' : 'bean', (p) => (belly(this.terrain, c, p)?.air ?? 99) < PILE));
     const body = c.bodies.get(on.g);
     return at && body ? add(body.p, rotate(body.q, v3(at.x * CELL, (at.y + 0.5) * CELL, at.z * CELL))) : null;
   }
