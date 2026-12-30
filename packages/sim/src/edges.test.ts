@@ -183,3 +183,39 @@ test('nothing turns the feet on a hillside, however steep: there one goes where 
   expect(Math.hypot(dx, dz)).toBeGreaterThan(2);
   expect(Math.abs(dx * way.z - dz * way.x) / Math.hypot(dx, dz)).toBeLessThan(0.01);
 });
+
+/** Two walls of blocks with a ditch in between, and beans at the edge of the first who walk so fast, 0..1, towards the other. How many are across, and how high did they get? */
+async function ditch(wide: number, pace: number, o: { slow?: boolean; lower?: number } = {}): Promise<{ over: number; high: number }> {
+  const top = 2;
+  const cells = Math.round(wide * 2);
+  const { team, run } = await scene(v3(-73.6, YARD + top + 0.6, FRONT + 1), [null, null, 'crate'], [-150, YARD * 2, FRONT * 2], (b) => {
+    b.box('foundation', 0, 0, 0, 12, top * 2 - 1, 5);
+    b.box('foundation', 0, 0, 6, 12, 0, 5 + cells);
+    b.box('foundation', 0, 0, 6 + cells, 12, top * 2 - 1 - (o.lower ?? 0) * 2, 11 + cells);
+  });
+  const from = Math.max(...team.map(y));
+  let high = 0;
+  for (const p of team) Object.assign(p.input, { mz: pace, slow: !!o.slow });
+  const far = FRONT + 3 + wide;
+  run(4, () => {
+    for (const p of team) {
+      high = Math.max(high, y(p) - from);
+      if (p.grounded && p.body.translation().z > far + 0.5) p.input.mz = 0;
+    }
+  });
+  return { over: team.filter((p) => p.body.translation().z > far - 0.1 && y(p) > YARD + top - (o.lower ?? 0)).length, high };
+}
+
+test('a gap of a metre is one long step, also for whoever walks slowly, and it looks like a step', async () => {
+  for (const pace of [0.42, 0.5, 0.7, 1]) {
+    const r = await ditch(1, pace);
+    expect(r.over, `at ${pace}`).toBe(3);
+    expect(r.high).toBeLessThan(0.3);
+  }
+  expect((await ditch(1, 0.5, { lower: 0.5 })).over).toBe(3);
+});
+
+test('nobody steps over what is wider than that, nor with careful feet', async () => {
+  expect((await ditch(2, 0.5)).over).toBe(0);
+  expect((await ditch(1, 1, { slow: true })).over).toBe(0);
+});
