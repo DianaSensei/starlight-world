@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type Peer } from '@starlight/net';
-import { BUILDINGS, Builder, gridCentre, idleInput, Terrain, v3, type Building, type Vec } from '@starlight/sim';
+import { BUILDINGS, Builder, gridCentre, idleInput, resourceNodes, Terrain, v3, type Building, type Vec } from '@starlight/sim';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { Eye } from './camera';
 import { duck, WALLS } from './lane';
@@ -119,6 +119,43 @@ test('the lens stays where it is behind a bean that runs up to a house', () => {
     expect(pace, `${b.kind} ${side}`).toBeLessThan(3);
   }
   expect(runs).toBeGreaterThan(12);
+});
+
+test('leaves that come behind the bean never pull the lens in all at once', () => {
+  const nodes = resourceNodes(terrain);
+  /** Away from a tree or turning beside it, with its leaves or without them: the largest change of the way to the lens, m/s, and the shortest way. */
+  const go = (n: Vec, yaw: number, turns: number, trees: typeof nodes, off = 1.2): [number, number] => {
+    const e = lens();
+    e.yaw = yaw;
+    const at = v3(n.x + Math.sin(yaw) * off, 0, n.z + Math.cos(yaw) * off);
+    let [was, near, most] = [0, 9, 0];
+    for (let i = 0; i < 120; i++) {
+      if (i > 60) {
+        if (!turns) [at.x, at.z] = [at.x + Math.sin(yaw) * 6 * STEP, at.z + Math.cos(yaw) * 6 * STEP];
+        e.yaw += turns * STEP;
+      }
+      at.y = terrain.ground(at.x, n.y + 3, at.z) + 0.55;
+      e.update(nobody, terrain, trees, at, STEP, 0, 0, 0, false);
+      const d = Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
+      if (i > 60) [most, near] = [Math.max(most, Math.abs(d - was) / STEP), Math.min(near, d)];
+      was = d;
+    }
+    return [most, near];
+  };
+  let held = 0;
+  for (const n of nodes.filter((x) => x.mat === 'wood').slice(0, 24)) for (let k = 0; k < 8; k++) for (const turns of [0, 2]) {
+    const yaw = (k * Math.PI) / 4;
+    const [bare] = go(n, yaw, turns, []);
+    // A house on the way is another matter.
+    if (bare > 8) continue;
+    const [most, near] = go(n, yaw, turns, nodes);
+    expect(most, `${n.x.toFixed(0)} ${n.z.toFixed(0)} way ${k}, turning ${turns}`).toBeLessThan(12);
+    if (near < 4) held++;
+  }
+  // Still, it does make room for them.
+  expect(held).toBeGreaterThan(10);
+  // Cherry trees of the market and the village.
+  for (const [x, z, yaw] of [[-4, 23, Math.PI / 2], [22, 65, Math.PI / 4]]) expect(go(v3(x, 3, z), yaw, 0, [], 0)[0], `${x} ${z}`).toBeLessThan(6);
 });
 
 test('the lens goes round the beams of a gate, evenly, and stays as it is when it passes below them', () => {
