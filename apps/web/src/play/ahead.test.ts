@@ -89,6 +89,43 @@ const wall = (w: World): void => {
   w.setLive(b.con, false);
 };
 
+/** Something of wood that stands: from the middle of one block, so many blocks long, high and deep. */
+const wood = (at: [number, number, number], size: [number, number, number]) => (w: World): void => {
+  const b = new Builder();
+  b.box('wood', 0, 0, 0, size[0] - 1, size[1] - 1, size[2] - 1);
+  b.con.id = w.id();
+  b.con.pos = gridCentre(...at);
+  w.rebuild(b.con);
+  w.setLive(b.con, false);
+};
+/** A friend drives off, with the bean on the floor of the cart or at another place. */
+const cart = (from?: { x: number; y: number; z: number }) => (w: World, p: Player, host: Host): (() => void) => {
+  const c = buildPreset('cart');
+  c.id = w.id();
+  c.pos = gridCentre(-160, 8, 80);
+  w.rebuild(c);
+  w.setLive(c, true);
+  const friend = host.join(() => {}, 'Bình', 5);
+  if (typeof friend === 'string') throw new Error(friend);
+  let n = 0;
+  return () => {
+    if (++n === 30) {
+      const posOf = (q: (typeof c.parts)[number]) => w.machines.get(c.id)!.posOf(q);
+      w.sit(w.players.get(friend.id)!, c.id, c.parts.find((q) => q.kind === 'seat')!.id);
+      const floor = posOf(c.parts.find((q) => q.kind === 'wood' && q.x === c.parts[0].x + 2 && q.z === c.parts[0].z + 1)!);
+      p.body.setTranslation(from ?? { x: floor.x, y: floor.y + 1, z: floor.z }, true);
+    }
+    const input = idleInput();
+    if (n > 90) input.drive.fwd = 1;
+    host.receive(friend.id, { t: 'input', input });
+  };
+};
+/** The largest change of speed over the ground from one picture to the next, m/s. */
+const jerk = (seen: Seen[]): number => {
+  const v = seen.slice(1).map((s, k) => [(s.x - seen[k].x) * 60, (s.z - seen[k].z) * 60]);
+  return Math.max(...v.slice(1).map((s, k) => Math.hypot(s[0] - v[k][0], s[1] - v[k][1])));
+};
+
 describe('the own bean in a shared town', () => {
   it('takes its first step and stands still at once', () => {
     const seen = play(SQUARE, 2, (t, i) => t > 0.2 && t < 1 && goes(i, Math.PI));
@@ -177,6 +214,19 @@ describe('the own bean in a shared town', () => {
     expect(Math.max(...seen.map((s) => s.x))).toBeGreaterThan(most - 0.06);
     expect(off(seen)).toBeLessThan(0.45);
   });
+  it('stops once at a wall, however low', () => {
+    for (const high of [2, 3, 4]) for (const deep of [1, 2, 4]) {
+      const seen = play({ x: -59, z: 44 }, 1.5, (_, i) => goes(i, Math.PI), wood([-128, 6, 80], [21, high, deep]));
+      expect(jerk(seen), `${high} blocks high, ${deep} deep`).toBeLessThan(6);
+      expect(Math.max(...seen.map((s) => s.y)) - seen[0].y).toBeLessThan(0.05);
+    }
+  });
+  it('stops once at a pig or a heavy chest on the ground', () => {
+    for (const kind of ['pig', 'chest', 'heavy'] as const) for (const run of [true, false]) {
+      const seen = play(SQUARE, 1.6, (_, i) => (goes(i, Math.PI), void (i.run = run)), (w) => void w.spawnItem(kind, { x: SQUARE.x, y: 3.8, z: 40 }));
+      expect(jerk(seen), `${kind}, ${run ? 'running' : 'walking'}`).toBeLessThan(8);
+    }
+  });
   it('stays with the news while something else moves it', () => {
     const seen = play(SQUARE, 1, (_, i) => goes(i, 0), (w, p) => {
       const b = new Builder();
@@ -189,28 +239,6 @@ describe('the own bean in a shared town', () => {
     expect(seen.every((s) => s.x === s.news.x && s.y === s.news.y && s.z === s.news.z)).toBe(true);
   });
   it('goes on evenly on the cart of a friend, and off it', () => {
-    /** A friend drives off with the bean on the floor of the cart. */
-    const cart = (w: World, p: Player, host: Host): (() => void) => {
-      const c = buildPreset('cart');
-      c.id = w.id();
-      c.pos = gridCentre(-160, 8, 80);
-      w.rebuild(c);
-      w.setLive(c, true);
-      const friend = host.join(() => {}, 'Bình', 5);
-      if (typeof friend === 'string') throw new Error(friend);
-      let n = 0;
-      return () => {
-        if (++n === 30) {
-          const posOf = (q: (typeof c.parts)[number]) => w.machines.get(c.id)!.posOf(q);
-          w.sit(w.players.get(friend.id)!, c.id, c.parts.find((q) => q.kind === 'seat')!.id);
-          const floor = posOf(c.parts.find((q) => q.kind === 'wood' && q.x === c.parts[0].x + 2 && q.z === c.parts[0].z + 1)!);
-          p.body.setTranslation({ x: floor.x, y: floor.y + 1, z: floor.z }, true);
-        }
-        const input = idleInput();
-        if (n > 90) input.drive.fwd = 1;
-        host.receive(friend.id, { t: 'input', input });
-      };
-    };
     const ways: Record<string, (t: number, i: PlayerInput) => void> = {
       'walks on it': (t, i) => void (t > 1.5 && t < 1.75 && Object.assign(i, { mx: 1 })),
       'hops on it': (t, i) => void (i.jump = t > 1.5 && t < 1.6),
@@ -218,11 +246,25 @@ describe('the own bean in a shared town', () => {
       'walks off and on': (t, i) => void Object.assign(i, { mz: t > 1.5 && t < 3 ? -1 : 0 }),
     };
     for (const [name, keys] of Object.entries(ways)) {
-      const seen = play({ x: -78, z: 40 }, 3.4, keys, cart);
+      const seen = play({ x: -78, z: 40 }, 3.4, keys, cart());
       // It really goes along, and the last speed of all is that of the news.
       expect(Math.max(...seen.map((s, i) => (i ? (s.x - seen[i - 1].x) * 60 : 0))), name).toBeGreaterThan(5);
       const jolts = seen.slice(2).map((c, i) => Math.hypot(c.x - 2 * seen[i + 1].x + seen[i].x, c.z - 2 * seen[i + 1].z + seen[i].z) * 60);
       expect(Math.max(...jolts), name).toBeLessThan(3);
+    }
+  });
+  it('is not taken along by a wheel that turns below it', () => {
+    for (const [x, at] of [[-144, 1.3], [-141, 1.9], [-138, 2.1], [-135, 2.3]]) {
+      const top = { x: x / 2 + 0.75, y: 6, z: 43.75 };
+      const drive = cart(top);
+      const seen = play(top, 4, (t, i) => {
+        if (t > at && t < at + 0.55) goes(i, Math.PI);
+        i.jump = t > at + 0.05 && t < at + 0.15;
+      }, (w, p, host) => {
+        wood([x, 6, 86], [4, 4, 4])(w);
+        return drive(w, p, host);
+      });
+      expect(jerk(seen), `from ${x} at ${at} s`).toBeLessThan(8);
     }
   });
 });
