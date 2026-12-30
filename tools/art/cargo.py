@@ -254,7 +254,8 @@ def scoop(s, x, z, r, y, surf):
 
 @model
 def c_cream(s):
-    """The box of the ice cream seller: foam, a strap over the lid, frost that creeps out below it."""
+    """The box of the ice cream seller: foam, and a strap over the lid.
+    The strap turns with the heat like the band of the pot. Frost and what melts are laid over it, see `t_creamice`."""
     s.box((0, -.032, 0), (.38, .336, .38), 'k_foam', .03)
     s.box((0, .158, 0), (.4, .076, .4), 'k_pink', .026)
     s.box((0, .123, 0), (.386, .012, .386), 'k_foam2', 0)
@@ -262,14 +263,6 @@ def c_cream(s):
     for to, n in (('z', (0, 0, 1)), ('-z', (0, 0, -1)), ('x', (1, 0, 0)), ('-x', (-1, 0, 0))):
         with on(s, tuple(c * .19 for c in n) if n[0] else (0, 0, n[2] * .19), to):
             decal(s, [[(-.158, .0006, z - .003), (.158, .0006, z - .003), (.158, .0006, z + .003), (-.158, .0006, z + .003)] for z in (.135, .15)], 'k_foam2')
-            rnd = random.Random(n[0] * 3 + n[2] + 9)
-            # Frost and small icicles under the lid.
-            tips = []
-            for i in range(9):
-                x = -.16 + i * .04
-                l = rnd.uniform(.012, .042)
-                tips.append([(x - .02, .0012, -.124), (x - .008, .0012, -.124 + l * .7), (x, .0012, -.124 + l), (x + .009, .0012, -.124 + l * .6), (x + .02, .0012, -.124)])
-            decal(s, tips, 'k_frost')
             if n[2]:
                 s.text((.03, .0016, .0), 'KEM', .092, 'k_enamel', FLAT, .165)
                 decal(s, [[(-.048, .0016, .058), (.116, .0016, .058), (.116, .0016, .064), (-.048, .0016, .064)]], 'k_mint')
@@ -291,13 +284,63 @@ def c_cream(s):
                     decal(s, [[(-.034, .0008, -.0), (.034, .0008, .006), (.034, .0008, -.02), (.018, .0008, -.028), (.01, .0008, -.046), (-.014, .0008, -.05), (-.03, .0008, -.036), (-.034, .0008, -.02)]], 'k_choc')
     # The strap goes all the way round and ends in a buckle.
     for z in (-.192, .192):
-        s.box((.145, -.03, z), (.04, .335, .006), 'k_enamel', 0)
+        s.box((.145, -.03, z), (.04, .335, .006), 'k_heat', 0)
     for z in (-.203, .203):
-        s.box((.145, .158, z), (.04, .078, .006), 'k_enamel', 0)
-    s.box((.145, .198, 0), (.04, .006, .4), 'k_enamel', 0)
+        s.box((.145, .158, z), (.04, .078, .006), 'k_heat', 0)
+    s.box((.145, .198, 0), (.04, .006, .4), 'k_heat', 0)
     s.box((.145, .16, .208), (.056, .03, .007), 'm_zinc', .002)
     s.box((.145, .16, .212), (.03, .012, .005), 'k_enamel', 0)
     s.limb([(-.09, .19, 0), (-.085, .222, 0), (-.05, .23, 0), (.05, .23, 0), (.085, .222, 0), (.09, .19, 0)], .0095, .0095, 'm_ivory', 6, 2, 0)
+
+
+SIDES = ((0, 0, 1), (1, 0, 0), (0, 0, -1), (-1, 0, 0))
+
+
+def rim(n, x, y, out):
+    """A place on one of the four sides of the box, `x` along it and `out` from its middle."""
+    return (n[0] * out + n[2] * x, y, n[2] * out - n[0] * x)
+
+
+@model
+def t_creamice(s):
+    """What the cold leaves on the box of ice cream. It hangs from the lower edge of the lid, `y` 0, and is laid flatter and flatter as that gets warm:
+    first the rime on the lid sinks away, then the icicles get short."""
+    rnd = random.Random(21)
+    for n in SIDES:
+        tips = []
+        for i in range(12):
+            x = -.176 + i * .032
+            l = rnd.uniform(.03, .062)
+            tips.append([rim(n, a, b, .1925) for a, b in ((x - .017, .002), (x - .009, -l * .55), (x, -l), (x + .008, -l * .6), (x + .017, .002))][::1 if n[2] or n[0] else -1])
+        s.faces(tips, 'k_frost')
+        for i in range(7):
+            x = -.168 + i * .056 + rnd.uniform(-.014, .014)
+            l, r = rnd.uniform(.05, .125), rnd.uniform(.009, .0135)
+            s.lathe(rim(n, x, 0, .196), [(0, -l), (r * .42, -l * .62), (r * .8, -l * .25), (r, .004), (0, .006)], 'k_frost', 8)
+        # Rime along the edge of the lid, thickest in the corners.
+        for i in range(8):
+            x = -.18 + i * .0514
+            k = 1 + .5 * abs(x) / .18
+            s.ball(rim(n, x, .077, .184 - .008 * (i % 2)), .024 * k * rnd.uniform(.8, 1.15), 'k_frost', (1.25, .42, 1.25), 9)
+    for i in range(9):
+        a, q = i * 2.4, .035 * math.sqrt(i + .5)
+        s.ball((math.cos(a) * q * 1.15 - .05, .0785, math.sin(a) * q * 1.15), .026 * rnd.uniform(.7, 1.2), 'k_frost', (1.4, .24, 1.4), 9)
+
+
+@model
+def t_creamrun(s):
+    """Ice cream that has melted and runs down the box from under the lid, `y` 0. It is laid longer and longer the warmer it gets."""
+    rnd = random.Random(8)
+    for k, n in enumerate(SIDES):
+        spots = (-.15, -.088, -.02, .05, .108, .163)
+        for i, x in enumerate(spots):
+            l, r = rnd.uniform(.09, .285), rnd.uniform(.0125, .0195)
+            surf = ('k_pink', 'k_cream', 'k_choc', 'k_mint', 'k_cream', 'k_pink')[(i + k * 2) % 6]
+            bend = rnd.uniform(-.008, .008)
+            s.limb([rim(n, x, .008, .1905), rim(n, x + bend, -l * .5, .1915), rim(n, x + bend * .4, -l, .1925)], r * 1.15, r * .8, surf, 9, 4, 0)
+            s.ball(rim(n, x + bend * .4, -l, .1935), r * 1.12, surf, (1, 1.25, 1), 10)
+            # Where two of them meet under the lid.
+            s.ball(rim(n, x + .028, -.004, .188), .025, surf, (1.2, .62, .7) if n[2] else (.7, .62, 1.2), 8)
 
 
 def egg(s, at, rot, surf, r=.05, seg=9):

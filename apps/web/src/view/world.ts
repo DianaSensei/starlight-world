@@ -22,7 +22,7 @@ import { Cover } from './cover';
 import { drawColumn, FlameView, trail } from './flames';
 import { Fx } from './fx';
 import { drawHearths } from './hearths';
-import { heatOf, lookOf } from './goods';
+import { bandOf, drips, frostOf, lookOf, simmer } from './goods';
 import { drawFrame, drawSpot, type Frame } from './hologram';
 import { MachineView, partPose, PROUD } from './machines';
 import { fittings, SHELL } from './pieces';
@@ -258,7 +258,7 @@ export class WorldView {
     this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer, m.sky.rain > 0.2, m.sky.season[3] > 0.5);
     drawHearths(dyn, stage, time, stage.sky.state.night, eye, spots);
     this.folk.draw(dyn, m, dt, time, eye, own, cheer);
-    this.dress.draw(dyn, stage.smoke, time, stage.sky.state.night, eye, spots);
+    this.dress.draw(dyn, stage.smoke, m, dt, time, stage.sky.state.night, eye, spots);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
     this.springs.update(stage.camera.position, stage.sky.state, time, dt, m.players.values(), this.dragon.away);
@@ -408,25 +408,15 @@ export class WorldView {
     const d = cargoDef(i.kind as CargoKind);
     const p = i.track.p;
     if (i.broken) this.dyn.lay(`c_${i.kind}`, v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
-    else this.dyn.lay(`c_${i.kind}`, p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : i.kind === 'pho' ? heatOf(i.temp) : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
+    else this.dyn.lay(`c_${i.kind}`, p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : bandOf(i.kind, i.temp), i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
+    if (i.kind === 'cream' && !i.broken) frostOf(this.dyn, i);
     if (!puff || d.t0 === undefined || i.broken) return;
     if (p.y < -0.3) {
       if (i.temp > 55) this.bubble(v3(p.x, p.y + 0.24, p.z), 0.3);
-    } else if (i.kind === 'pho') this.simmer(i, held);
+    } else if (i.kind === 'pho') simmer(this.fx, i, held);
+    else if (i.kind === 'cream') drips(this.fx, i);
     else if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
     else if (i.temp < 0) this.fx.add({ p: v3(p.x + (Math.random() - 0.5) * 0.3, p.y - 0.1, p.z + (Math.random() - 0.5) * 0.3), v: v3(0, -0.2, 0), size: 0.05, grow: 0.12, paint: 7, life: 0.9, drag: 0.6 });
-  }
-
-  /** Steam from the slots of a pot: thick right off the fire, then thinner, and none once nobody would eat it any more. */
-  private simmer({ temp, track: { p } }: ItemView, held: boolean): void {
-    const hot = Math.min(1, (temp - 55) / 38);
-    if (hot <= 0) return;
-    // In somebody's arms it stands in the middle of their view.
-    for (let k = held || hot < 0.5 ? 1 : 2; k--; ) {
-      const a = Math.random() * Math.PI * 2;
-      const [x, z] = [Math.cos(a), Math.sin(a)];
-      this.fx.add({ p: v3(p.x + x * 0.12, p.y + 0.17, p.z + z * 0.12), v: v3(x * 0.12 + 0.05, 0.35 + 0.4 * hot * Math.random(), z * 0.12), size: 0.02 + 0.02 * hot, grow: 0.05 + 0.05 * hot, paint: 9, life: 0.7 + 0.5 * hot, drag: 0.6 });
-    }
   }
 
   /** Frosty breath, sweat, or fire, so friends can see how a bean is doing. */

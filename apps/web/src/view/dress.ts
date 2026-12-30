@@ -1,3 +1,4 @@
+import type { Mirror } from '@starlight/net';
 import { BUILDINGS, qYaw, rotate, v3, type BuildingKind, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { isFree, taken } from '../gfx/land';
@@ -8,6 +9,7 @@ import type { Smoke } from '../gfx/smoke';
 import type { Model } from '../gfx/kit';
 import type { Stage } from '../gfx/stage';
 import { Batches } from './batches';
+import { SPOTS, Whirls } from './spots';
 
 /** What dresses a kind of building up: a model for every one of them, or some that take turns. */
 export const SETS: Partial<Record<BuildingKind, readonly [name: string, models: number]>> = { stall: ['d_wares', 8], cart: ['d_cart', 4], board: ['d_news', 3], gate: ['d_gate', 3], house: ['d_home', 6], shrine: ['d_shrine', 1], smithy: ['d_smithy', 1], igloo: ['d_igloo', 2], hut: ['d_hut', 3], banyan: ['d_banyan', 1], dock: ['d_dock', 3] };
@@ -27,6 +29,7 @@ export class DressView {
   private litter: Litter | null = null;
   /** Vents of the island of fire, which breathe. */
   private vents: readonly Vec[] = [];
+  private readonly whirls = new Whirls();
   /** `kit`: where the clothes of beans and the lions go, for they move about; `wake` makes one of them ready to be drawn. */
   constructor(private readonly stage: Stage, private readonly kit: Map<string, Model>, private readonly land: Terrain, private readonly covered: (x: number, z: number) => boolean, private readonly wake: (name: string) => void) {}
 
@@ -59,6 +62,7 @@ export class DressView {
       if (set.has(name)) set.lay(name, v3(b.x, b.y, b.z), qYaw(b.yaw), 1, 1, 1, b.paint);
       await pause();
     }
+    for (const s of SPOTS) if (set.has(s.name)) set.lay(s.name, s.at, qYaw(s.yaw), 1, 1, 1);
     set.end();
     this.set = set;
     const low = this.stage.tier === 'low';
@@ -74,7 +78,8 @@ export class DressView {
     this.litter?.clear(this.covered);
   }
   /** Whoever sells in the evening lights a lamp: one after the other as it gets dark. */
-  draw(b: Batches, smoke: Smoke, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
+  draw(b: Batches, smoke: Smoke, m: Mirror, dt: number, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
+    this.whirls.draw(b, m, dt, eye, this.covered);
     this.vents.forEach((v, k) => {
       if (Math.hypot(v.x - eye.x, v.z - eye.z) > 75) return;
       spots.push({ x: v.x, y: v.y + 0.25, z: v.z, k: 0.5 + 0.12 * Math.sin(time * 2.1 + k * 3), c: [1, 0.4, 0.12], r: 3 });
