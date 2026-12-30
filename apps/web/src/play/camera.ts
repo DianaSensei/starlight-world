@@ -3,7 +3,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { add, addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Feet, Follow, Hang, Height, Spring } from './calm';
-import { along, around, beside, duck, floorUnder, free, groundOf, indoors, lane } from './lane';
+import { along, around, beside, duck, floorUnder, free, groundOf, halt, indoors, lane } from './lane';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -86,6 +86,8 @@ const AHEAD = [0.04, 0.08, 0.12, 0.17, 0.23, 0.3, 0.38, 0.47, 0.57, 0.68];
 /** From this speed on a gate is behind the lens before anybody sees what it goes through, m/s: to dodge it would be a jolt. */
 const RACES = [6, 9] as const;
 const BRUSHES = 0.2;
+/** Leaves come behind the bean all of a sudden and stop nobody: the lens leaves them in about this time, s. */
+const RUSTLES = 0.3;
 
 const lerpV = (a: Vec, b: Vec, t: number): Vec => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
 /** It takes the lens so long up to a kite, s. */
@@ -150,6 +152,8 @@ export class Eye {
   private readonly raise = new Spring(0);
   /** And how far it goes up or down to pass the beams of a gate, m. */
   private readonly dodge = new Spring(0);
+  /** How much of its way leaves take from the lens, m. */
+  private readonly shade = new Spring(0);
   /** How much of the shoulder walls leave room for, 0..1. */
   private room = 1;
   /** How fast the view turns, rad/s. */
@@ -311,10 +315,11 @@ export class Eye {
       // The ground lifts the lens a little; further back the bean would leave the picture. Water lifts it as far as need be: a bean that dives in goes down below it.
       const into = (p: Vec): number => ground(p) - (swims ? Math.max(p.y, AFLOAT) : p.y) - LIFTS;
       const back = along(at0, into, goal);
-      const l = lane(near, head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns);
+      const halts = halt(near, head, this.goes, last);
+      const l = lane(near, head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns, halts);
       // Whoever has gone over the edge of a wall is behind it soon. The lens has to have come in by then, and does so as slowly as the time allows.
       if (falls) for (const t of AHEAD) {
-        const by = v3(this.goes.x * t, 0, this.goes.z * t);
+        const by = v3(this.goes.x * Math.min(t, halts), 0, this.goes.z * Math.min(t, halts));
         const lands = floorUnder(near, terrain, v3(at.x + by.x, at.y, at.z + by.z)) + STANDS;
         const s = Math.max(0, t - TRAILS);
         by.y = Math.min(0, Math.max(at.y + this.goes.y * s - (FALLS * s * s) / 2, lands) + 0.42 - this.focus.y);
@@ -323,7 +328,7 @@ export class Eye {
       const crown = leaves(nodes, head, scale(dir, -1), back);
       // Only walls stop it at once: where the ground rises all of a sudden it goes up over that first.
       now = l.now < back ? l.now : goal;
-      soon = Math.min(l.soon, crown);
+      soon = Math.min(l.soon, back - this.shade.to(back - crown, RUSTLES, dt));
     }
     // Where there is room the lens goes out as fast as the wheel, and never lags behind it.
     this.dist += clamp(soon - this.dist, 0, grown);
