@@ -63,11 +63,11 @@ const WORN = `
 float kf=length(fwidth(vL));float kn2=0.;
 if(ly>=0.&&kf<.007){float fk=1.-smoothstep(.0025,.007,kf);vec2 fq=q*4.3/tl+.37;vec4 fa=textureGrad(surfA,vec3(fq,ly),qx*4.3/tl,qy*4.3/tl);vec4 fb=textureGrad(surfB,vec3(fq,ly),qx*4.3/tl,qy*4.3/tl);
  surfaceAlbedo*=mix(1.,.42+.82*fa.g,fk*min(amt+.15,.7));kB+=(fb.xy*2.-1.)*bmp*.4*fk;}
-if(kf<.02&&vF.z<3.5&&vS.z<.05&&abs(vS.x-.82)>.006){kn2=kn(vL*9.+vF.w*31.);float kc=length(fwidth(vNL))/max(kf,1e-5);
+if(kf<.02&&vF.z<3.5&&vS.z<.05&&abs(vS.x-.82)>.006){kn2=airGrain(vL*9.+vF.w*31.);float kc=length(fwidth(vNL))/max(kf,1e-5);
  float wear=smoothstep(16.,46.,kc)*smoothstep(.36,.66,kn2)*(1.-smoothstep(.008,.02,kf));surfaceAlbedo=mix(surfaceAlbedo,surfaceAlbedo*1.45+.035,wear*(vS.x<.84?.55:.3));}
-if(vF.w>=1.&&vS.z<.05&&abs(vS.x-.82)>.006){float big=kn(vL*1.9+vF.w*17.);float mid=kn(vL*6.7+3.);
+if(vF.w>=1.&&vS.z<.05&&abs(vS.x-.82)>.006){float big=airGrain(vL*1.9+vF.w*17.);float mid=airGrain(vL*6.7+3.);
  float low=1.-smoothstep(.0,.62,vL.y+(big-.5)*.5+(mid-.5)*.22);surfaceAlbedo=mix(surfaceAlbedo,surfaceAlbedo*vec3(.46,.40,.33)+vec3(.012,.009,.004),low*.62);
- float side=1.-abs(vNL.y);float run=smoothstep(.52,.86,kn(vec3(vL.x*7.3,vL.y*.5+vF.w*9.,vL.z*7.3)))*side*smoothstep(.0,.5,big);surfaceAlbedo*=1.-.26*run;
+ float side=1.-abs(vNL.y);float run=smoothstep(.52,.86,airGrain(vec3(vL.x*7.3,vL.y*.5+vF.w*9.,vL.z*7.3)))*side*smoothstep(.0,.5,big);surfaceAlbedo*=1.-.26*run;
  surfaceAlbedo*=.9+.2*big;
  float green=vS.x>.93||abs(vS.x-.70)<.012?smoothstep(.54,.92,big*.55+mid*.35+.16*max(vNL.y,0.)+.14*low):0.;surfaceAlbedo=mix(surfaceAlbedo,vec3(.062,.092,.024)*(.6+.9*mid),green*.7);kR+=.2*green+.12*low;}
 #endif
@@ -148,7 +148,7 @@ if(vS.x>.963){ly=-1.;surfaceAlbedo=crag(vPositionW,normalize(vNormalW));}
 if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGrad(surfB,vec3(q/tl,ly),qx/tl,qy/tl);
  vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),step(.98,vS.w)*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}${WORN}`;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${NOISE}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);\n#ifdef KITROCK\nvec3 kG=vec3(0.);${CRAG}\n#endif\n` : 'float kR=0.;'}float kPap=0.;`,
+      CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);\n#ifdef KITROCK\nvec3 kG=vec3(0.);${CRAG}\n#endif\n` : 'float kR=0.;'}float kPap=0.;`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
 surfaceAlbedo=vK*mix(vec3(1.),vP.rgb,vS.w);
 // Paper shells are deeper in colour towards the foot, so they read as round in flat light.
@@ -164,10 +164,10 @@ surfaceAlbedo=mix(surfaceAlbedo,vec3(1.),max(vF.y,0.)*.5);
 #ifdef KITLEAF
 // Trees and bushes that lose their leaves: each has its own gold, orange or red, some keep a little green; what is left in winter is brown.
 if(vF.z>1.5&&vF.z<2.5&&abs(vS.x-.82)<.006){float kt=fract(sin(dot(floor(vF.w*64.),12.9898))*43758.5453);float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));vec3 fall=kt<.4?mix(vec3(3.1,1.75,.2),vec3(3.2,1.25,.12),kt*2.5):kt<.75?mix(vec3(3.2,1.0,.14),vec3(2.7,.55,.13),(kt-.4)*2.8):vec3(2.0,1.5,.22);
-fall*=kg*(.8+.5*kn(vL*2.6+vF.w*9.));surfaceAlbedo=surfaceAlbedo*(airYear.x*vec3(1.12,1.1,.8)+airYear.y*vec3(.84,.96,.8))+airYear.z*mix(fall,surfaceAlbedo,.12)+airYear.w*kg*vec3(1.5,1.02,.62);}
+fall*=kg*(.8+.5*airGrain(vL*2.6+vF.w*9.));surfaceAlbedo=surfaceAlbedo*(airYear.x*vec3(1.12,1.1,.8)+airYear.y*vec3(.84,.96,.8))+airYear.z*mix(fall,surfaceAlbedo,.12)+airYear.w*kg*vec3(1.5,1.02,.62);}
 if(vF.z>3.5&&vF.z<4.5){float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));surfaceAlbedo=surfaceAlbedo*(airYear.x+.92*airYear.y)+airYear.z*mix(surfaceAlbedo,kg*vec3(1.75,1.15,.4),.75)+airYear.w*kg*vec3(1.4,1.15,.72);}
 // The old tree is green all year; in autumn whole boughs of it turn gold and copper, the outer leaves first.
-if(vF.z>4.5&&vF.z<5.5&&abs(vS.x-.82)<.006){float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));float ka=kn(vL*.62+3.);float kb=kn(vL*4.3);float turn=smoothstep(.30,.62,ka*.72+kb*.2+.035*(length(vL.xz)-2.));vec3 gold=mix(vec3(3.0,1.75,.2),vec3(3.1,1.05,.13),smoothstep(.35,.75,kn(vL*.9+11.)+.25*(kb-.5)));
+if(vF.z>4.5&&vF.z<5.5&&abs(vS.x-.82)<.006){float kg=dot(surfaceAlbedo,vec3(.3,.6,.1));float ka=airGrain(vL*.62+3.);float kb=airGrain(vL*4.3);float turn=smoothstep(.30,.62,ka*.72+kb*.2+.035*(length(vL.xz)-2.));vec3 gold=mix(vec3(3.0,1.75,.2),vec3(3.1,1.05,.13),smoothstep(.35,.75,airGrain(vL*.9+11.)+.25*(kb-.5)));
 surfaceAlbedo=surfaceAlbedo*(airYear.x*vec3(1.12,1.1,.8)+airYear.y+airYear.z+airYear.w*vec3(.92,.88,.9));surfaceAlbedo=mix(surfaceAlbedo,kg*gold*(.8+.4*kb),airYear.z*turn*.92);}
 #endif
 `,

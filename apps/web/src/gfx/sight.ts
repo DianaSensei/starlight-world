@@ -17,6 +17,9 @@ const HIGHEST = 5;
 /** Scenery stands on the ground, or at most this high above it, m. */
 export const LOW = 3;
 
+/** Wet stone shines a lantern back nearly straight towards the eye: no further to the side than this, rad. */
+const ASTRAY = 0.56;
+
 /** Asked for thousands of things in every picture, where `Math.hypot` takes several times as long. */
 const span = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 
@@ -45,6 +48,10 @@ export class Sight {
   private corner = 1;
   private kx = 1;
   private ky = 1;
+  /** Where the eye looks over the ground, and how far to the side of that something still shines back from it, as a cosine. */
+  private hx = 0;
+  private hz = 1;
+  private side = -1;
 
   /** `sun` points the way the light travels. */
   update(c: FreeCamera, aspect: number, sun: Vector3): void {
@@ -58,6 +65,12 @@ export class Sight {
     this.corner = Math.hypot(1, this.tx, this.ty);
     this.kx = Math.hypot(1, this.tx);
     this.ky = Math.hypot(1, this.ty);
+    const flat = Math.hypot(this.f.x, this.f.z);
+    this.hx = this.f.x / (flat || 1);
+    this.hz = this.f.z / (flat || 1);
+    // Whoever looks down sees more to the side at the lower edge of the picture, and all around with the own feet in it.
+    const ahead = flat - this.ty * Math.max(0, -this.f.y);
+    this.side = ahead > 0.1 ? Math.cos(Math.atan2(this.tx, ahead) + ASTRAY) : -1;
     const l = sun.length() || 1;
     this.sun = { x: sun.x / l, y: sun.y / l, z: sun.z / l };
     this.long = Math.min(5, 1 / Math.max(0.05, -this.sun.y));
@@ -111,6 +124,13 @@ export class Sight {
     const eye = still ? this.lastAt : this.at;
     const d = span(p.x - eye.x, p.y - eye.y, p.z - eye.z) - wide;
     return d <= far && (!from || d > from);
+  }
+
+  /** Whether wet ground in the picture can shine back a lantern that hangs there. */
+  shines(p: Vec): boolean {
+    const x = p.x - this.at.x;
+    const z = p.z - this.at.z;
+    return x * this.hx + z * this.hz >= this.side * Math.sqrt(x * x + z * z);
   }
 
   /** A ball around the thing. */

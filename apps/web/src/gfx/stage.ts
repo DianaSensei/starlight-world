@@ -11,7 +11,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import { Scene } from '@babylonjs/core/scene';
 import { MAP } from '@starlight/sim';
-import { Air, LampField, type LampSpot } from './air';
+import { Air, grainBlock, HazeMap, LampField, type LampSpot } from './air';
 import { bakeSurfaces, type Surfaces } from './bake';
 import { Crease } from './crease';
 import { DRY } from './dry';
@@ -107,6 +107,8 @@ export class Stage {
     this.camera.inputs.clear();
     this.surfaces = bakeSurfaces(s, q.tile);
     this.lampField = this.air.lamps = new LampField(s, q.lamp);
+    this.air.grain = grainBlock(s);
+    if (this.engine.getCaps().textureHalfFloatRender) this.air.haze = new HazeMap(s, this.air);
     this.sky = new Sky(s, this.air, this.surfaces);
     this.smoke = new Smoke(s, this.air, this.surfaces);
     this.fire = new Fire(s, this.air, this.surfaces);
@@ -172,7 +174,7 @@ export class Stage {
     this.lampField.update(spots, 0.1 + 2.2 * Math.max(0, Math.min(1.3, glow) - 0.33));
     const c = this.camera;
     const { air } = this;
-    this.land.set(air.dir[3], spots, c.position, this.tier === 'low' ? 0 : air.wear[0] * Math.max(0, Math.min(1, (glow - 0.5) / 0.6)));
+    this.land.set(air.dir[3], spots, c.position, this.tier === 'low' ? 0 : air.wear[0] * Math.max(0, Math.min(1, (glow - 0.5) / 0.6)), (l) => this.sight.shines(l));
     this.halos.update(spots, c.position, c.getDirection(RIGHT), c.getDirection(UP), this.air.wet ? 0 : Math.max(0, glow - 0.55) * 0.85);
   }
 
