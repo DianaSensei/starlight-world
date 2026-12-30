@@ -127,6 +127,20 @@ test('ghost: while one plants the flag the other gets the machine ready, and nob
   t.h.game.world.dispose();
 }, 60000);
 
+test('ghost: as soon as one of two sits in the aircraft the other one gets the second machine ready', () => {
+  const t = town(['An', 'Bình']);
+  const [an, binh] = t.all;
+  expect(until(t, an, /^Lên lái$/)).toEqual(['Ráp máy bay ở đây', 'Lên lái']);
+  const { sign } = an.next()!;
+  t.go(binh, -66, 34);
+  t.cmd(an, { c: 'eat', mat: 'hottea' });
+  expect(t.sit(an, sign!.p)).toEqual([]);
+  // Nobody builds a second aircraft for the flag.
+  expect(binh.next()!.sign!.text).toBe('Ráp máy tự lái ở đây');
+  expect(an.next()!.sign!.text).toBe('Đảo Băng');
+  t.h.game.world.dispose();
+}, 60000);
+
 test('ghost: a flag beside the ring, on another channel, or nearer than the right one is found out before the machine is off', () => {
   const t = town();
   const [an] = t.all;

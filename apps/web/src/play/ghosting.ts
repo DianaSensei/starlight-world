@@ -3,7 +3,7 @@ import { DEPOTS, dist, laneOf, SHY, v3, ZONES, type Part, type Terrain, type Vec
 import { partPose } from '../view/machines';
 import { HIGH, signAt, take, type Aid, type Asked } from './bridge';
 import { GRIPS, Carting, mouths, type Cart, type Hold } from './carting';
-import { friends } from './friends';
+import { friends, sitter } from './friends';
 import { landward, Soar } from './soar';
 import { homeward, onward, swims, type Trip } from './trips';
 
@@ -68,7 +68,7 @@ export class Ghosting {
     if (!flag) {
       if (isle && !up) return this.plant(m, me, asked, hold, flags);
       // One of two is enough for the flag: the other one gets the machine ready.
-      const friend = friends(m).some((p) => flat(p.track.p, RING) < ISLE);
+      const friend = friends(m).some((p) => flat(p.track.p, RING) < ISLE) || this.flown(m);
       if (!friend || hold.ride) return this.travel(m, time, asked, hold, true);
     } else if (isle && !hold.ride && this.comes(m, goods)) {
       if (flat(me, RING) > SHY + 2) return { line: ['Máy đang tới. Cứ đứng đây xem, đừng lại gần vòng sáng.'] };
@@ -78,6 +78,13 @@ export class Ghosting {
     return this.send(m, goods, flag, flags, time, asked, hold);
   }
 
+  /** A friend sits in something that flies, and will be over there in half a minute. */
+  private flown(m: Mirror): boolean {
+    return [...m.cons.values()].some((c) => {
+      const seat = flies(c.parts) && c.parts.find((p) => p.kind === 'seat');
+      return !!seat && !!sitter(m, partPose(c, seat).p);
+    });
+  }
   private air(p: Vec): number {
     return p.y - this.terrain.ground(p.x, p.y, p.z);
   }
