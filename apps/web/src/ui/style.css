@@ -772,9 +772,7 @@ h2 .edition { margin-left: 10px; }
   .touch .toast { padding: 6px 13px; }
   .touch .toast:not(:last-child) { display: none; }
   /* Those take two rows, so that they end below the middle, where the thing itself is seen. */
-  .acts { gap: 5px; }
-  /* A third row, for a thing with six uses, ends just below the weather. */
-  .acts .hints { gap: 5px 7px; }
+  .acts { gap: 8px; }
   #ui .acts .hints button { font-size: 12.5px; min-height: 38px; padding: 4px 9px; }
   #ui .acts .hints .main { font-size: 15px; min-height: 46px; padding: 4px 12px; }
   .touch .menu-pads { left: calc(max(10px, env(safe-area-inset-left)) + 179px); max-width: calc(100vw - 354px); }
@@ -794,7 +792,12 @@ h2 .edition { margin-left: 10px; }
 .touch .menu:has(> .near:not([hidden])) > .lead { display: none; }
 .touch .menu:has(> .near:not([hidden])) > :is(.big, .big + .rowb) { grid-column: auto; }
 .touch .menu:has(> .near:not([hidden])) .sure + button { display: none; }
-@media (max-height: 380px) { .touch .menu .lead { display: none; } }
+@media (max-height: 380px) {
+  .touch .menu .lead { display: none; }
+  /* A third row, for a thing with six uses, ends just below the weather. */
+  .touch .acts { gap: 5px; }
+  .touch .acts .hints { gap: 5px 7px; }
+}
 .turn { display: none; }
 @media (orientation: portrait) {
   .touch .turn { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 30px; background: var(--night); font-size: 24px; font-weight: 700; pointer-events: auto; z-index: 9; }
