@@ -22,7 +22,7 @@ import { Cover } from './cover';
 import { drawColumn, FlameView, trail } from './flames';
 import { Fx } from './fx';
 import { drawHearths } from './hearths';
-import { lookOf } from './goods';
+import { heatOf, lookOf } from './goods';
 import { drawFrame, drawSpot, type Frame } from './hologram';
 import { MachineView, partPose, PROUD } from './machines';
 import { fittings, SHELL } from './pieces';
@@ -405,12 +405,25 @@ export class WorldView {
     const d = cargoDef(i.kind as CargoKind);
     const p = i.track.p;
     if (i.broken) this.dyn.lay(`c_${i.kind}`, v3(p.x, p.y - 0.12, p.z), i.track.q, 1.15, 0.45, 1.15, 0, 0);
-    else this.dyn.lay(`c_${i.kind}`, p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
+    else this.dyn.lay(`c_${i.kind}`, p, i.track.q, 1, 1, 1, i.load ? lookOf(i.load.mat)[1] : i.kind === 'pho' ? heatOf(i.temp) : 0, i.kind === 'core' ? 0.8 + 0.3 * Math.sin(time * 3 + i.id) : 1, 0, target ? -0.5 - 0.15 * Math.sin(time * 5) : 0);
     if (!puff || d.t0 === undefined || i.broken) return;
     if (p.y < -0.3) {
       if (i.temp > 55) this.bubble(v3(p.x, p.y + 0.24, p.z), 0.3);
-    } else if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
+    } else if (i.kind === 'pho') this.simmer(i, held);
+    else if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
     else if (i.temp < 0) this.fx.add({ p: v3(p.x + (Math.random() - 0.5) * 0.3, p.y - 0.1, p.z + (Math.random() - 0.5) * 0.3), v: v3(0, -0.2, 0), size: 0.05, grow: 0.12, paint: 7, life: 0.9, drag: 0.6 });
+  }
+
+  /** Steam from the slots of a pot: thick right off the fire, then thinner, and none once nobody would eat it any more. */
+  private simmer({ temp, track: { p } }: ItemView, held: boolean): void {
+    const hot = Math.min(1, (temp - 55) / 38);
+    if (hot <= 0) return;
+    // In somebody's arms it stands in the middle of their view.
+    for (let k = held || hot < 0.5 ? 1 : 2; k--; ) {
+      const a = Math.random() * Math.PI * 2;
+      const [x, z] = [Math.cos(a), Math.sin(a)];
+      this.fx.add({ p: v3(p.x + x * 0.12, p.y + 0.17, p.z + z * 0.12), v: v3(x * 0.12 + 0.05, 0.35 + 0.4 * hot * Math.random(), z * 0.12), size: 0.02 + 0.02 * hot, grow: 0.05 + 0.05 * hot, paint: 9, life: 0.7 + 0.5 * hot, drag: 0.6 });
+    }
   }
 
   /** Frosty breath, sweat, or fire, so friends can see how a bean is doing. */

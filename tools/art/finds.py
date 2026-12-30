@@ -5,6 +5,7 @@ from mathutils import Euler, Matrix, Vector
 
 import beans
 import bells
+import cargo
 import critters
 import dragon as loong_
 import elder as old
@@ -21,7 +22,7 @@ import wreck
 from kit import SURF
 
 FINDS = {}
-ALL = {**models.ALL, **beans.BEANS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR, **paper.KITES, **beast.LION}
+ALL = {**models.ALL, **cargo.CARGO, **beans.BEANS, **hats.HATS, **critters.CRITTERS, **places.PLACES, **reef.REEF, **old.ELDER, **rigging.RIGGING, **bells.BELLS, **wreck.WRECK, **loong_.DRAGON, **walk.MARCH, **feast.FAIR, **paper.KITES, **beast.LION}
 for k, v in {'sun': 'ffc63a', 'jade': '4fbf8a', 'sky': '4d9bea', 'rose': 'ff7f9e', 'plum': '9a78e0', 'sea': '2f7fc4', 'bubble': 'd8f4ff'}.items():
     SURF.setdefault('y_' + k, (v, .55, 0, .12, 0))
 
@@ -140,7 +141,7 @@ def snowman(s):
 
 @find
 def thaw(s):
-    put(s, 'c_pho', (0, 0, 0), 1.3)
+    put(s, lambda s: cargo.c_pho(s, 'k_enamel'), (0, 0, 0), 1.3)
     s.ball((.04, .42, .06), .15, 'snow', (1, .9, 1), 20)
     for x, y, z in [(.24, .5, .1), (-.18, .56, .1), (.12, .68, 0)]:
         s.ball((x, y, z), .035, 'glass', (1, 1.3, 1), 12)
@@ -932,7 +933,7 @@ def leiden2(s):
 def stove(s):
     """The biggest stove in town."""
     lava(s, -.5)
-    put(s, 'c_pho', (0, -.2, .02), 1.36)
+    put(s, lambda s: cargo.c_pho(s, 'k_enamel'), (0, -.2, .02), 1.36)
     puffs(s, [(-.08, .36, .04, .11), (.08, .54, .0, .14), (-.06, .76, .02, .1)], 'y_smoke')
 
 

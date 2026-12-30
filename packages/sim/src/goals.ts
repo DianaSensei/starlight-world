@@ -109,12 +109,13 @@ function checkLights(g: Game, a: ActiveOrder): void {
   if (dark && on >= a.def.goal! && !a.night) {
     a.night = true;
     g.changed = true;
-    g.note(0, 'good', 'Trời tối, đủ đèn sáng. Giờ chờ trời sáng xem đèn có tự tắt không.');
+    // The second half of the order says for itself that all is done.
+    if (!a.day) g.note(0, 'good', 'Trời tối, đủ đèn sáng. Giờ chờ trời sáng xem đèn có tự tắt không.');
   }
   if (bright && all >= a.def.goal! && on === 0 && !a.day) {
     a.day = true;
     g.changed = true;
-    g.note(0, 'good', 'Trời sáng, đèn tự tắt. Giờ xem ban đêm có tự bật không.');
+    if (!a.night) g.note(0, 'good', 'Trời sáng, đèn tự tắt. Giờ xem ban đêm có tự bật không.');
   }
   if (a.night && a.day) g.finish(a);
 }

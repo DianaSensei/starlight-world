@@ -14,7 +14,7 @@ CARGO = {}
 SURF.update({
     'k_red': ('c9402f', .72, 0, 0, 0), 'k_foam': ('f4f9fb', .78, 0, 0, 0), 'k_foam2': ('dbe9ef', .78, 0, 0, 0), 'k_frost': ('eaf8ff', .5, 0, .1, 0), 'k_pink': ('ff8fb8', .5, 0, 0, 0), 'k_mint': ('8edcb8', .5, 0, 0, 0), 'k_choc': ('7a4a35', .48, 0, 0, 0),
     'k_cone': ('dda257', .6, 0, 0, 0), 'k_cone2': ('b9783a', .62, 0, 0, 0), 'k_rind': ('6db553', .38, 0, 0, 0), 'k_rind2': ('86c766', .38, 0, 0, 0), 'k_stripe': ('28602f', .38, 0, 0, 0), 'k_spot': ('e9dc8d', .42, 0, 0, 0),
-    'k_shell': ('f6dfc2', .5, 0, 0, 0), 'k_shell2': ('eac49b', .5, 0, 0, 0), 'k_freckle': ('b98a5c', .55, 0, 0, 0), 'k_steel2': ('9fabb8', .3, .85, 0, 0), 'k_enamel': ('c8322c', .3, 0, 0, 0), 'k_cream': ('fff4df', .4, 0, 0, 0),
+    'k_shell': ('f6dfc2', .5, 0, 0, 0), 'k_shell2': ('eac49b', .5, 0, 0, 0), 'k_freckle': ('b98a5c', .55, 0, 0, 0), 'k_steel2': ('9fabb8', .3, .85, 0, 0), 'k_enamel': ('c8322c', .3, 0, 0, 0), 'k_heat': ('ffffff', .3, 0, 0, 1), 'k_cream': ('fff4df', .4, 0, 0, 0),
     'k_heart': ('fff0b8', .5, 0, 1, 0), 'k_ember': ('ff9b3a', .5, 0, .9, 0), 'k_cup': ('f4f8fa', .2, 0, 0, 0), 'k_noodle': ('fbedc4', .5, 0, 0, 0),
 })
 
@@ -182,11 +182,12 @@ def c_heavy(s):
 
 
 @model
-def c_pho(s):
-    """A stock pot on its way to somebody hungry: its lid is clamped down, a cloth hangs on its ear."""
+def c_pho(s, band='k_heat'):
+    """A stock pot on its way to somebody hungry: its lid is clamped down, a cloth hangs on its ear.
+    The band turns with the heat: it takes the colour of the copy, see `heatOf` in apps/web/src/view/goods.ts."""
     s.lathe((0, 0, 0), [(0, -.21), (.182, -.21), (.196, -.2), (.201, -.186), (.202, -.09), (.205, -.082), (.205, -.076), (.202, -.068), (.202, .082), (.211, .088), (.213, .096), (.208, .102), (0, .102)], 'steel', 26)
     # The red band says what is in it.
-    s.lathe((0, 0, 0), [(.2015, -.052), (.2045, -.05), (.2045, .062), (.2015, .064)], 'k_enamel', 26)
+    s.lathe((0, 0, 0), [(.2015, -.052), (.2045, -.05), (.2045, .062), (.2015, .064)], band, 26)
     for y in (-.043, .055):
         s.lathe((0, 0, 0), [(.2042, y - .003), (.2055, y - .002), (.2055, y + .002), (.2042, y + .003)], 'k_cream', 26)
     for a in (0, PI):
@@ -212,6 +213,27 @@ def c_pho(s):
             s.box((0, .088, d * .008), (.036, .05, .01), 'brass', .003)
             s.box((0, .117, -d * .004), (.03, .008, .032), 'brass', .002)
             s.rod((-.024, .068, d * .014), (.024, .068, d * .014), .006, 'brass', 6)
+    # Steam gets out through slots in the lid.
+    for a in around(6, .3):
+        with s.place((0, 0, 0), (0, a, 0)):
+            s.box((0, .1455, .117), (.026, .003, .007), 'black', 0, (.36, 0, 0))
+    # A ladle hangs on the other ear.
+    s.limb([(-.232, .024, .012), (-.236, .043, .012), (-.252, .049, .012), (-.264, .032, .012), (-.262, -.04, .012), (-.258, -.132, .012)], .0065, .0055, 'k_steel2', 6, 3, 0)
+    s.lathe((-.262, -.166, .012), [(0, -.022), (.02, -.02), (.034, -.008), (.038, .012), (.035, .012), (.03, -.004), (0, -.014)], 'k_steel2', 14)
+    # Herbs, a lime and chillies for the top, wrapped in a leaf and tied to the knob.
+    with s.place((.088, .15, .04), (.1, -.5, -.3)):
+        s.box((0, .014, 0), (.1, .026, .052), 'leafdeep', .011)
+        for x in (-.02, .018):
+            s.box((x, .0145, 0), (.005, .0285, .0545), 'rope', .002)
+        rnd = random.Random(5)
+        for i in range(7):
+            z = (i - 3) * .006
+            tip = (.078 + rnd.random() * .022, .02 + rnd.random() * .02, z * 2.1)
+            s.limb([(.04, .015, z), (.062, .02, z * 1.4), tip], .003, .0022, 'leaf2' if i % 2 else 'leaf', 5, 2, 0)
+            s.ball(tip, .0095, 'leaf' if i % 2 else 'leaf2', (1.3, .35, .8), 6, (0, i, .3))
+        s.ball((-.05, .02, .012), .015, 'melon', (1, .94, 1), 10)
+        for z in (-.012, .0):
+            s.limb([(-.045, .024, z), (-.064, .029, z - .004), (-.079, .024, z - .007)], .0055, .0014, 'chilli', 6, 3, 0)
     # A chequered cloth over one ear.
     for j in range(3):
         for i in range(4):

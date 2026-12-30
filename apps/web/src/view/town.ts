@@ -1,4 +1,4 @@
-import { BUILDINGS, clamp, FOLKS, HOMES, HULLS, MOORED, RESIDENTS, qAxis, qMul, qYaw, rotate, SKY, smoothstep, v3, ZONES, type Building, type Vec } from '@starlight/sim';
+import { add, BUILDINGS, clamp, FOLKS, HOMES, HULLS, MOORED, RESIDENTS, qAxis, qMul, qYaw, rotate, SKY, smoothstep, v3, ZONES, type Building, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
 import type { Dry } from '../gfx/dry';
@@ -56,6 +56,8 @@ const ZOETROPES = BUILDINGS.filter((b) => b.kind === 'zoetrope');
 const SHADES = BUILDINGS.filter((b) => b.kind === 'table' || b.kind === 'parasol').map((b) => ({ b, at: v3(b.x, b.y + (b.kind === 'table' ? 2.25 : 2.1), b.z), k: 1 }));
 const PAGODAS = BUILDINGS.filter((b) => b.kind === 'pagoda');
 const DOCKS = BUILDINGS.filter((b) => b.kind === 'dock');
+/** Between the two storm lamps on the derrick of the fishing village, where goods from the sea come ashore (`d_dock1`). */
+const DERRICK = DOCKS.slice(1, 2).map((d) => add(v3(d.x, d.y, d.z), rotate(qYaw(d.yaw), v3(-2.05, 0.95, -1.6))));
 /** Buildings, hanging lanterns and strollers. Lanterns come on as the story moves along. */
 export class TownView {
   private readonly hangs: Hang[] = [];
@@ -274,6 +276,7 @@ export class TownView {
       // The two small lamps at the ends of a landing stage never go out.
       for (const s of [-6.1, 6.1]) spots.push({ x: d.x + 0.4 * Math.cos(d.yaw), y: d.y + 1.15, z: d.z + s, k: 0.55, r: 6, halo: 0.55 });
     }
+    for (const p of DERRICK) if (Math.hypot(p.x - eye.x, p.z - eye.z) < 130) spots.push({ ...p, k: 0.75, r: 7, halo: 0.6 });
     // The square fills up as lanterns return.
     const crowd = Math.min(16, Math.max(0, done.length - 1) * 2);
     for (let i = 0; i < crowd; i++) {
