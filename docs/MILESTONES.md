@@ -103,23 +103,23 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 **Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 3, mật khẩu phố, máy chủ ngoài internet, nối tài khoản Starlight, chỗ mới trên đảo.
 
-## 0.4.0: Đi xa (đang làm)
+## 0.4.0: Đi xa
+
+Đã phát hành ngày 30/12/2026, thẻ `v0.4.0`. Mục 5 đạt ở 22 trên 24 cảnh; số đo thật ghi trong bảng, phần thiếu chuyển sang 0.5.0.
 
 **Mục tiêu:** từ phố cấp 3, người mới, một mình hay cùng bạn trong nhà, chơi trọn ba đơn cấp 3 chỉ nhờ chỉ dẫn trên màn hình, và lái thuyền tới đảo nào cũng không lạc. Khung nhìn không còn cảnh nào tự giật.
 
 | # | Loại | Việc | Xong khi | Tình trạng |
 | --- | --- | --- | --- | --- |
-| 1 | Tính năng | Nhãn dẫn từng bước cho ba đơn cấp 3: thùng sắt, kem lạnh, điện gió | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả ba đơn | Xong (#568). Rơi xuống nước rồi trèo thẳng vào ghế lái thì lời dẫn đi tiếp chuyến, không còn bảo bơi vào bờ |
-| 2 | Tính năng | Hai người cùng khiêng thùng sắt: nhãn chỉ chỗ đứng cho từng người | Hai máy, chỉ theo nhãn, giao trọn đơn thùng sắt | Xong (#570) |
+| 1 | Tính năng | Nhãn dẫn từng bước cho ba đơn cấp 3: thùng sắt, kem lạnh, điện gió | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả ba đơn | Xong (#568). Rơi xuống nước rồi trèo thẳng vào ghế lái thì lời dẫn đi tiếp chuyến, không còn bảo bơi vào bờ (#577). Kem và phở vào thẳng thùng giữ nhiệt, không nằm ngoài sàn rồi hỏng (#578) |
+| 2 | Tính năng | Hai người cùng khiêng thùng sắt: nhãn chỉ chỗ đứng cho từng người | Hai máy, chỉ theo nhãn, giao trọn đơn thùng sắt | Xong (#570); đơn kem hai người cũng trọn, thùng thứ hai cất được từ trên bờ (#579) |
 | 3 | Tính năng | Đường biển: phao đèn dẫn từ bến chợ tới Làng Chài, Đảo Lửa, Đảo Băng; đang lái thuyền thì thấy tên đảo và khoảng cách | Chỉ nhìn phao và nhãn, lái tới cả ba đảo mà không đụng đá, ban ngày và ban đêm | Xong (#572): năm chuyến lái chỉ theo phao tới Làng Chài, Đảo Lửa, Đảo Băng, ngày và đêm, không chạm đá; nhãn đọc được ở 667 × 331 |
 | 4 | Điều chỉnh | Khung nhìn: qua cổng chợ, chạy tới mặt nhà, lọt khe giữa hai tường tự xây, xe đâm, buông dây | Không cảnh nào đổi tốc quá 16 m/s giữa hai hình liền nhau; buông dây ở độ cao 10 m không khựng quá 310 m/s², xe đâm không quá 100 m/s² (0.3.0: 22 m/s, 323 và 207) | Xong (#564, #567, #571). Còn lại: 32 trên 2.258 cảnh cố tình chạy vào mép đồ vật |
 | 5 | Điều chỉnh | Hình nhẹ ở mọi thời tiết | Mức Cao, máy M1 Pro, cỡ hình 1,4: Bến Xưởng, Chợ Đêm, bờ biển sau chợ và Đảo Băng tốn card không quá 13 ms, mưa, tuyết hay sương (0.3.0 tới 14,9), hình trông như cũ | Xong (#575, #580), còn thiếu một chỗ: Bến Xưởng đêm giông 13,3 và đêm bão tuyết 13,1 (trước đó 14,1 và 14,6), để lại 0.5.0. 22 cảnh kia, cả ngày lẫn đêm, từ 11,1 tới 12,9. Vật và đất ở xa tự nhẹ dần; mỗi loại ô đất có shader riêng, không mang phần nó không có |
 | 6 | Sửa lỗi | Phố chung: bị xe quệt trúng thì hình giật mạnh; đi bộ trên xe bạn đang lái thì phím đáp chậm | Bị quệt: không cú nào quá 16 m/s giữa hai hình liền nhau; trên xe đang chạy: bước đầu dưới 80 ms | Xong: bị quệt mạnh nhất 11,8 m/s (#571); trên xe bạn đang lái ở 5–6 m/s bước đầu hiện sau 26 tới 34 ms (trước đó 219 tới 245), bước xuống xe đang chạy hình nhanh nhất 8 m/s (trước đó 11, #576). Rơi khỏi bờ xuống biển hình không còn nảy ngược lên giữa chừng |
-| 7 | Sửa lỗi | Tay không làm việc người chơi không định làm: kéo sàn lệch khỏi ô có nhãn, bấm chuột đúng lúc bản vẽ tự cất thì thành ngồi vào ghế lái, hàng đặt trúng đầu cột chân vịt | Lệch tay 1 độ thì cú kéo vẫn bắt đầu ở ô có nhãn; bản vẽ vừa tự cất thì nửa giây sau bấm mới có tác dụng; quét 24.000 góc nhìn không lần nào đặt vào cột khi không chỉ vào nó | Xong (#569) |
+| 7 | Sửa lỗi | Tay không làm việc người chơi không định làm: kéo sàn lệch khỏi ô có nhãn, bấm chuột đúng lúc bản vẽ tự cất thì thành ngồi vào ghế lái, hàng đặt trúng đầu cột chân vịt | Lệch tay 1 độ thì cú kéo vẫn bắt đầu ở ô có nhãn; bản vẽ vừa tự cất thì nửa giây sau bấm mới có tác dụng; quét 24.000 góc nhìn không lần nào đặt vào cột khi không chỉ vào nó | Xong (#569); bạn đã ngồi vào ghế lái trước mình thì bấm E không lấy nhầm hàng ra khỏi thùng (#579) |
 | 8 | Sửa lỗi | Đơn điện gió: vòng sáng 4 m làm tưởng phải dựng bên trong, trong khi cả đỉnh đồi 22 m đều tính | Dựng ở đâu trên đỉnh cũng thấy là đúng chỗ; nhìn là biết còn thiếu bao nhiêu W | Xong (#568) |
 | 9 | Điều chỉnh | Thêm chi tiết nhìn gần ở những chỗ của ba đơn cấp 3: bãi thùng sắt, bến Đảo Lửa, đỉnh Đồi Gió; thùng kem nóng lên nhìn khác lúc còn lạnh | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; ba mức nhiệt của kem nhận ra ngay; mỗi chỗ tốn thêm không quá 0,3 ms | Xong: sàn Kho Hàng chín ô, góc than và sắt ở bến Đảo Lửa, vòng hướng gió với chín chong chóng quay theo gió thật trên Đồi Gió; tốn thêm 0,06 tới 0,24 ms mỗi chỗ |
-
-Góp ý khi chơi 0.3.0 được ghi thêm vào bảng này và làm trước.
 
 **Tiêu chí đạt**
 
