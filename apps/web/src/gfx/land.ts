@@ -84,8 +84,10 @@ function yardLawn(x: number, z: number): boolean {
 }
 
 const TAKEN = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS), ...Object.values(ZONES).map((z) => ({ ...z, r: z.r + 0.4 }))];
+/** The yard where goods wait, which is paved. */
+const onYard = (x: number, z: number, m: number): boolean => Math.abs(x - DEPOTS.home.x) < 2.66 + m && Math.abs(z - DEPOTS.home.z) < 2.52 + m;
 /** On or right beside a building, a store or a court. */
-export const taken = (x: number, z: number, m = 0): boolean => TAKEN.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + m) || (z < -98 && x < -76 && offPond(x, z) < m + 0.3);
+export const taken = (x: number, z: number, m = 0): boolean => onYard(x, z, m) || TAKEN.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + m) || (z < -98 && x < -76 && offPond(x, z) < m + 0.3);
 
 /** Open meadow: not a pad, a road or a building. `verge`: how much closer to the road it may come, m. */
 export const isFree = (avoid: (x: number, z: number) => boolean, verge = 0) => (x: number, z: number, m = 0): boolean =>

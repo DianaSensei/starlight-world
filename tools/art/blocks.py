@@ -19,7 +19,7 @@ AXES = [Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))]
 # Bare timber, cane, iron, brick: the colour of cells nobody has painted, as in apps/web/src/gfx/kit.ts. Here for the icons.
 # These are as simple as they can be, or have a model of their own for afar.
 PLAIN = {'bamboo.knot', 'bamboo.tie', 'glass.pane', 'glass.box', *(f'{k}.cove{n}' for k in ('wood', 'brick', 'foundation') for n in (1, 2, 3)), *(f'glass.{k}{n}' for k in ('bar', 'sill') for n in (1, 2, 3))}
-BARE = {'wood': 'b9814f', 'wedge': 'b9814f', 'iron': '9aa5b4', 'bamboo': 'd9bd62', 'brick': 'c9654b', 'foundation': 'ffffff', 'glass': 'ffffff', 'c_pho': 'c8322c'}
+BARE = {'wood': 'b9814f', 'wedge': 'b9814f', 'iron': '9aa5b4', 'bamboo': 'd9bd62', 'brick': 'c9654b', 'foundation': 'ffffff', 'glass': 'ffffff', 'c_pho': 'c8322c', 'c_cream': '3da5ff'}
 
 
 def model(fn):
