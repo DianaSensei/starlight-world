@@ -10,6 +10,7 @@ import critters
 import dragon as loong_
 import elder as old
 import fair as feast
+import islets
 import hats
 import kites as paper
 import lion as beast
@@ -1222,3 +1223,48 @@ def lion_all(s):
     for x in (-.62, .64):
         for i in range(5):
             put(s, 'd_luck_string', (x + .02 * math.sin(i * 2), .62 - .24 * i, -.05), 1.2, (0, i * .7, .06 * (-1) ** i))
+
+
+@find
+def lamp(s):
+    """The lighthouse with both of its beams out."""
+    def draw(t):
+        islets.t_lighthouse(t)
+        with t.place((0, islets.LAMP, 0)):
+            islets.t_lighthouse__lens(t)
+            for x in (-1, 1):
+                t.faces([[(x * .5, .2, 0), (x * 3.6, 1.1, 0), (x * 3.6, -1.1, 0), (x * .5, -.2, 0)][::x], [(x * .5, .2, -.02), (x * 3.6, 1.1, -.02), (x * 3.6, -1.1, -.02), (x * .5, -.2, -.02)][::-x]], 'y_sun')
+        for i in range(12):
+            with t.place(tuple(islets.out(i * math.pi / 6, 1.92, islets.FLOOR - .24)), (0, i * math.pi / 6 - math.pi / 2, 0)):
+                islets.t_gallery(t)
+            with t.place(tuple(islets.out(i * math.pi / 6, 2.72, islets.FLOOR)), (0, i * math.pi / 6 - math.pi / 2, 0)):
+                islets.t_rail(t)
+    put(s, draw, (0, -.55, 0), .115, (0, .55, 0))
+
+
+def turtle(s, at, k=1, yaw=0.0, stroke=.3):
+    """A hatchling with its flippers out."""
+    def draw(t):
+        put(t, islets.c_turtle)
+        for x in (-1, 1):
+            for z, size, turn in ((.095, 1, stroke * x), (-.105, .62, -.5)):
+                put(t, lambda q: islets.c_flipper(q), (x * .1, -.075, z), size, Euler((0, turn if x > 0 else math.pi - turn, 0), 'XYZ').to_matrix())
+    put(s, draw, at, k, (0, yaw, 0))
+
+
+@find
+def turtles(s):
+    """One of them at the edge of the water."""
+    s.lathe((0, -.2, 0), [(.9, -.1), (.86, 0), (0, .04)], 'sand', 40)
+    s.lathe((.28, -.17, .3), [(.52, -.05), (.52, 0), (0, .004)], 'y_sea', 36)
+    s.torus((.28, -.165, .3), .53, .025, 'white', 'y', 40, 6)
+    turtle(s, (-.1, .07, -.08), 2.2, .75)
+
+
+@find
+def turtles2(s):
+    """All eight in a line, on their way."""
+    s.lathe((0, -.2, 0), [(1.0, -.1), (.96, 0), (0, .04)], 'sand', 40)
+    for i in range(8):
+        a = -.9 + i * .3
+        turtle(s, (math.sin(a * 1.5) * .28 + (.22 if i % 2 else -.18), -.02, .72 - i * .2), 1, .3 * math.cos(a * 2), .3 if i % 2 else -.3)

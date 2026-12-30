@@ -84,6 +84,46 @@ function reefHeight(h: number, x: number, z: number): number {
 /** Where the banks of the canal come down to the water. */
 export const SLIPS = [30, 51.5] as const;
 
+/** A speck of land out at sea: rock all round but for one tongue of sand, where boats run aground softly and swimmers walk out. Or nothing but sand. */
+export interface Islet {
+  id: 'light' | 'dune';
+  name: string;
+  x: number;
+  z: number;
+  /** Radius of its level top, and how high that is, m. */
+  r: number;
+  h: number;
+  /** Way out to sea over the sand. */
+  out: { x: number; z: number };
+  /** So many times as long, from west to east, as it is wide. */
+  long?: number;
+  /** Sand all the way round, falling by so much with every metre. */
+  sand?: number;
+}
+export const ISLETS: readonly Islet[] = [
+  { id: 'light', name: 'Hòn Hải Đăng', x: -66, z: -38, r: 5.5, h: 3, out: { x: 0, z: 1 } },
+  { id: 'dune', name: 'Cồn Rùa', x: -28, z: 103, r: 3, h: 1.5, out: { x: 0, z: 1 }, long: 1.45, sand: 0.19 },
+];
+export const isletById = (id: Islet['id']): Islet => ISLETS.find((s) => s.id === id)!;
+/** How far the ground falls with every metre from the top outwards: over the sand, over the rocks, and once it is deep. */
+const SANDY = 0.3;
+const ROCKY = 1.35;
+const DROP = 3;
+function isletHeight(h: number, x: number, z: number): number {
+  for (const s of ISLETS) {
+    const [dx, dz] = [(x - s.x) / (s.long ?? 1), z - s.z];
+    const d = Math.hypot(dx, dz);
+    if (d > s.r + 26) continue;
+    const front = d > 0.01 ? (dx * s.out.x + dz * s.out.z) / d : 1;
+    const fall = s.sand ?? lerp(ROCKY, SANDY, smoothstep(0.45, 0.8, front));
+    const top = s.h - Math.max(0, d * (1 + 0.12 * noise2(x * 0.13, z * 0.13, 41)) - s.r) * fall;
+    // A flat beach would reach across half the bay: it ends where a boat floats.
+    const [low, drop] = s.sand ? [-1.4, 7] : [-2.6, DROP];
+    h = Math.max(h, top > low ? top : low + (top - low) * drop);
+  }
+  return h;
+}
+
 /** Shallow enough for foundation piles to carry a bridge deck. */
 const CANAL_BED = -3.2;
 
@@ -173,7 +213,7 @@ export const inFair = (x: number, z: number, m = 0): boolean => offFair(x, z) < 
 /** Middle of the road from the market up Wind hill: it winds, and comes straight through the market gate. */
 export const roadX = (z: number): number => 22 + 2 * Math.sin(z * 0.08) * smoothstep(13, -3, z);
 
-/** Exact ground height; the grid in `Terrain` samples this. */
+/** Exact ground height; the grid in `Terrain` samples this. Without `pond` it is the land as it was when the rocks were laid out: no pond, and no islets. */
 export function rawHeight(x: number, z: number, pond = true): number {
   let h = SEA_FLOOR + 2 * noise2(x * 0.03, z * 0.03, 5);
   for (const s of ISLANDS) {
@@ -183,6 +223,7 @@ export function rawHeight(x: number, z: number, pond = true): number {
     if (t > 0) h = Math.max(h, lerp(SEA_FLOOR, s.h, t));
   }
   if (h < -4) h = reefHeight(h, x, z);
+  if (pond) h = isletHeight(h, x, z);
   if (h > 0.5) h += 0.35 * noise2(x * 0.12, z * 0.12, 9) * smoothstep(0.5, 2.5, h);
   // Wind hill, with a road that climbs its south side.
   const hd = Math.hypot(x - 24, z + 62);
@@ -263,6 +304,9 @@ export class Terrain {
 /** How much of each climate reaches a point, 0..1. */
 export const coldness = (x: number, z: number): number => smoothstep(66, 38, Math.hypot(x + 104, z + 96));
 export const fireness = (x: number, z: number): number => smoothstep(66, 40, Math.hypot(x - 130, z + 74));
+
+/** The islands share one grid of current. Its cable does not reach the islets: there everybody makes their own. */
+export const onGrid = (x: number, z: number): boolean => ISLETS.every((s) => Math.hypot(x - s.x, z - s.z) > s.r + 16);
 
 /** Share of open water around a point: 0 ashore, 1 well clear of every beach. */
 export function openSea(x: number, z: number): number {

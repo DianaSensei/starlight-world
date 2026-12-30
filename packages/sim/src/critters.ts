@@ -7,6 +7,7 @@ import { MATS, type MatId } from './materials';
 import { clamp, dist, makeRng, v3, type Vec } from './math';
 import { called, fed, newEar, type Ear } from './pavlov';
 import type { Player } from './players';
+import { crawl } from './turtles';
 import { DAY_SECONDS, hourAt, ISLANDS, PADS, START_HOUR, type Terrain } from './terrain';
 import { BUILDINGS } from './town';
 import { DT, type World } from './world';
@@ -47,6 +48,7 @@ const GAIT: Record<CritterKind, Gait> = {
   hen: { walk: 1.1, run: 4.6, glide: 2.4, swims: false },
   duck: { walk: 0.9, run: 3.4, glide: 2.8, swims: true },
   pig: { walk: 1, run: 4.2, swims: false },
+  turtle: { walk: 0.55, run: 0.55, swims: true },
 };
 
 export interface Mind {
@@ -242,7 +244,7 @@ function think(g: Game, it: Cargo, b: RAPIER.RigidBody, m: Mind, fast: readonly 
     m.hz = p.z;
     m.goal = undefined;
   }
-  const goal = aim(g, m, p, swim, dt);
+  const goal = m.kind === 'turtle' ? crawl(g, it.id, m, p, swim, dt) : aim(g, m, p, swim, dt);
   let speed = goal ? goal.speed : 0;
   if (goal) {
     const d = Math.atan2(Math.sin(goal.yaw - m.yaw), Math.cos(goal.yaw - m.yaw));
@@ -258,7 +260,7 @@ function think(g: Game, it: Cargo, b: RAPIER.RigidBody, m: Mind, fast: readonly 
   const k = l > grip ? grip / l : 1;
   if (floor) {
     if (m.mood === 'fizz') vy = 5.6;
-    else if (speed > 0.4 && (m.stuck += Math.hypot(p.x - m.last.x - base.x * dt, p.z - m.last.z - base.z * dt) < speed * dt * 0.35 ? dt : -m.stuck) > 0.35) {
+    else if (speed > 0.4 && m.kind !== 'turtle' && (m.stuck += Math.hypot(p.x - m.last.x - base.x * dt, p.z - m.last.z - base.z * dt) < speed * dt * 0.35 ? dt : -m.stuck) > 0.35) {
       // Something in the way: jump, which is also how they get onto a cart.
       vy = 4.1;
       m.stuck = 0;
@@ -384,7 +386,7 @@ function voice(g: Game, m: Mind, p: Vec, dt: number): void {
   const w = g.world;
   const hour = hourAt(w.time);
   if (m.fear > 0) m.cry = Math.min(m.cry, 0.3);
-  if ((m.cry -= dt) > 0) return;
+  if (m.kind === 'turtle' || (m.cry -= dt) > 0) return;
   m.cry = m.fear > 0 ? 0.7 : 9 + g.whim() * 18;
   if (m.n === 0 && hour > 5.5 && hour < 6.4) w.emit({ t: 'crow', at: p });
   else if (m.fear > 0 || (hour > 5.4 && hour < 21)) w.emit({ t: 'cry', at: p, kind: m.kind, mad: m.fear > 0 });
