@@ -187,12 +187,13 @@ class KitPlugin extends SurfacePlugin {
     u.updateFloat4('kitSee', this.see.x, this.see.y, this.see.z, this.see.k);
   }
   getCustomCode(type: string): Record<string, string> | null {
-    const vary = 'varying vec3 vK;varying vec4 vS;varying vec4 vP;varying vec4 vF;varying vec3 vL;varying vec3 vNL;\n#ifdef KITGATE\nvarying float vGate;\n#endif\n';
+    // `vK`: the colour with its paint; `vC`: without. `vW`: the light of a lamp.
+    const vary = 'varying vec3 vK;varying vec4 vS;varying float vW;varying vec4 vF;varying vec3 vL;varying vec3 vNL;\n#ifdef KITROCK\nvarying vec3 vC;\n#endif\n#ifdef KITGATE\nvarying float vGate;\n#endif\n';
     if (type === 'vertex')
       return {
         CUSTOM_VERTEX_DEFINITIONS: `attribute vec3 kCol;attribute vec4 kSurf;attribute vec4 iPaint;attribute vec4 iFx;${vary}`,
         CUSTOM_VERTEX_UPDATE_WORLDPOS: '\n#ifdef KITLIVE\nif(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=(.018+.012*sin(ft*.31+fw.x*.05))*(1.+1.6*airWet.z);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE + DRIFT + SWIM + APART + '\n#endif\n' + NEARS,
-        CUSTOM_VERTEX_MAIN_END: 'vK=kCol;vS=kSurf;vP=iPaint;vF=iFx;vL=position;vNL=normal;',
+        CUSTOM_VERTEX_MAIN_END: `vK=kCol*mix(vec3(1.),iPaint.rgb,kSurf.w);vS=kSurf;vW=iPaint.w;vF=iFx;vL=position;vNL=normal;\n#ifdef KITROCK\nvC=kCol;\n#endif\n${this.detail ? 'if(abs(kSurf.x-.82)<.006)vK=mix(vK,kCol*vec3(.9,.82,.82),step(.98,kSurf.w)*.32);' : ''}`,
       };
     // Grain, pores and weave lie in the space of the model and follow its faces; wood tells its long axis by its roughness.
     const detail = `
@@ -206,17 +207,17 @@ else{ if(an.x>an.y&&an.x>an.z){q=vL.zy;qx=px.zy;qy=py.zy;}else if(an.y>an.z){q=v
 if(vS.x>.963){ly=-1.;surfaceAlbedo=crag(vPositionW,normalize(vNormalW));}
 #endif
 if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGrad(surfB,vec3(q/tl,ly),qx/tl,qy/tl);
- vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),step(.98,vS.w)*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}${WORN}`;
+ vec3 t=a.rgb*a.rgb;if(ly<.5)surfaceAlbedo*=.45+2.6*t.g;else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}${WORN}`;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);\n#ifdef KITROCK\nvec3 kG=vec3(0.);${CRAG}\n#endif\n` : 'float kR=0.;'}float kPap=0.;`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `${GONE}${SEEN}
-surfaceAlbedo=vK*mix(vec3(1.),vP.rgb,vS.w);
+surfaceAlbedo=vK;
 // Paper shells are deeper in colour towards the foot, so they read as round in flat light.
 kPap=step(.84,vS.x)*step(.3,vS.z);float kv=smoothstep(-.34,.3,vL.y);kPap*=1.-kv;surfaceAlbedo*=mix(vec3(1.),vec3(.74,.62,.66),kPap);
 // Without a flame inside, paper is grey and dusty: a lantern that is out tells so from far away, by day too.
-float kOut=step(.84,vS.x)*step(.3,vS.z)*(1.-smoothstep(.06,.5,vP.w));surfaceAlbedo=mix(surfaceAlbedo,vec3(.40,.37,.35)*(.45+.55*dot(surfaceAlbedo,vec3(.3,.6,.1))),kOut*.7);
+float kOut=step(.84,vS.x)*step(.3,vS.z)*(1.-smoothstep(.06,.5,vW));surfaceAlbedo=mix(surfaceAlbedo,vec3(.40,.37,.35)*(.45+.55*dot(surfaceAlbedo,vec3(.3,.6,.1))),kOut*.7);
 // And so does a small lamp of a machine: without power it is a bead of dark glass, which the sun cannot make look lit.
-surfaceAlbedo*=mix(1.,mix(.2,1.,smoothstep(.36,.95,vP.w)),step(vF.w,-.5)*step(.65,vS.z)*step(vS.x,.6));
+surfaceAlbedo*=mix(1.,mix(.2,1.,smoothstep(.36,.95,vW)),step(vF.w,-.5)*step(.65,vS.z)*step(vS.x,.6));
 ${this.detail ? detail : ''}
 vec3 hot=vF.x<.5?mix(vec3(.05,.55,.35),vec3(1.,.72,.1),vF.x*2.):mix(vec3(1.,.72,.1),vec3(1.,.08,.05),min(1.,vF.x*2.-1.));
 surfaceAlbedo=mix(surfaceAlbedo,hot,vF.x>0.?.78:0.);
@@ -244,9 +245,8 @@ normalW=normalize(abs(det)*normalW-sign(det)*(dh.x*r1+dh.y*r2)*.6);}`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'if(kitEnv.z>.5){float kv=1.-clamp(dot(viewDirectionW,normalW),0.,1.);finalColor.a*=max(.06+.94*kv*kv*kv,vS.z);}',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: 'metallicRoughness=vec2(vS.y,clamp(vS.x+kR,.05,1.));',
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
-vec3 kc=vK*mix(vec3(1.),vP.rgb,vS.w);
 // Paper is brightest where the flame is right behind it.
-float face=clamp(dot(viewDirectionW,normalW),0.,1.);finalEmissive+=kc*vS.z*vP.w*kitEnv.x*(vS.x>.8?mix(.55,1.25,face*face)*(1.-.45*kPap):1.);
+float face=clamp(dot(viewDirectionW,normalW),0.,1.);finalEmissive+=vK*vS.z*vW*kitEnv.x*(vS.x>.8?mix(.55,1.25,face*face)*(1.-.45*kPap):1.);
 float rim=pow(1.-face,3.);finalEmissive+=surfaceAlbedo*airMid.rgb*rim*(.55-.42*xS)*clamp(normalW.y*.5+.6,0.,1.);
 #ifdef KITLEAF
 // Sun comes through leaves and petals: the side turned away glows, most of all when we look towards the sun.
