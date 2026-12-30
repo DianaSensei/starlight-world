@@ -29,7 +29,7 @@ import { dropRope, loosen, stepRopes, type Rope } from './rope';
 import { struck } from './tolls';
 import { upkeep } from './upkeep';
 import { spawnPlayer, stepPlayer, type Player } from './players';
-import { counts, follow, heldPose, measure, newWorn, rests, stepBreaks, stepHolds } from './strain';
+import { blowOf, counts, follow, heldPose, measure, newWorn, push, rests, stepBreaks, stepHolds } from './strain';
 import type { Stress } from './structure';
 import { hourAt, PADS, resourceNodes, SLOW_CLOCK, Terrain, type ResourceNode } from './terrain';
 import { airTemp, CALM, climateAt, type Climate, type SkyWish } from './weather';
@@ -743,6 +743,7 @@ export class World {
   private contacts(): void {
     const pairs: [number, number][] = [];
     const now = this.now;
+    const net = new Map<number, Vec>();
     this.queue.drainContactForceEvents((e) => {
       const c1 = e.collider1();
       const c2 = e.collider2();
@@ -752,6 +753,7 @@ export class World {
       now.set(a, (now.get(a) ?? 0) + f);
       now.set(b, (now.get(b) ?? 0) + f);
       pairs.push([a, b]);
+      if (this.itemOf.has(a) || this.itemOf.has(b)) push(net, a, b, e.totalForce() as Vec);
       const low = this.bare.size ? rests(this, a, b) : undefined;
       if (low !== undefined) this.atop.set(low, (this.atop.get(low) ?? 0) + Math.abs(e.totalForce().y));
     });
@@ -774,7 +776,7 @@ export class World {
       const it = iid === undefined ? undefined : this.items.get(iid);
       if (!it || it.broken || it.fixed?.box) continue;
       const limit = cargoDef(it.kind).fragile;
-      if (limit && f > limit) {
+      if (limit && blowOf(f, net.get(h)) > limit) {
         if (it.kind === 'boom') this.blowUp(it);
         else {
           it.broken = true;
