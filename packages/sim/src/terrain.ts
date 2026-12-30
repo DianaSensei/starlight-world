@@ -285,6 +285,12 @@ export function wind(x: number, y: number, z: number, t: number, c: Pick<Climate
   return { x: Math.cos(a) * speed, z: Math.sin(a) * speed, speed };
 }
 
+/** What a wind turbine gives there and then, W: with the third power of the wind. */
+export function turbineWatts(p: { x: number; y: number; z: number }, t: number, c: Pick<Climate, 'gale'>): number {
+  const { speed } = wind(p.x, p.y, p.z, t, c);
+  return Math.min(900, 0.75 * speed * speed * speed);
+}
+
 /** One game day lasts 24 real minutes, so slow things (cooking, melting, sunshine) run 60 times faster than real ones. */
 export const SLOW_CLOCK = 60;
 export const DAY_SECONDS = 1440;

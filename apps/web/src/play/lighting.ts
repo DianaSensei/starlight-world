@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { daylight, hourAt, v3, ZONES } from '@starlight/sim';
+import { daylight, hourAt, inField, v3 } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { HIGH, signAt, type Aid, type Asked } from './bridge';
 import type { Hold } from './carting';
@@ -7,21 +7,18 @@ import type { Hold } from './carting';
 /** Room for a row of lamps on the square, and the bench where one can wait for the night. */
 const YARD = v3(6, 3, 43);
 const BENCH = v3(-66, 3, 23);
-/** Lamps count this far around the square, m. */
-const ROUND = 34;
 
 /** The order for street lamps that know the time, step by step. */
 export function lighting(m: Mirror, asked: Asked, hold: Hold): Aid | null {
   const o = m.town?.orders.find((x) => x.id === 'lamps');
   if (!o) return null;
   const { touch } = asked;
-  const z = ZONES[o.to];
   let wired = 0;
   let bare: { x: number; y: number; z: number } | null = null;
   for (const c of m.cons.values()) for (const p of c.parts) {
     if (p.kind !== 'lamp') continue;
     const at = partPose(c, p).p;
-    if (Math.hypot(at.x - z.x - 14, at.z - z.z) > ROUND) continue;
+    if (!inField('lamps', at)) continue;
     if (c.wires.some((w) => w.b === p.id)) wired++;
     // The lamps of a cart that stands on the square are not meant.
     else if (c.parts.some((x) => x.kind === 'lightsensor')) bare ??= at;

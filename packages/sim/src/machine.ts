@@ -11,7 +11,7 @@ import { Rigging } from './sail';
 import { isJoint, isWheel, kgOf, partDef, volOf, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
 import { slabs } from './slab';
 import { reeling } from './tackle';
-import { SLOW_CLOCK, wind } from './terrain';
+import { SLOW_CLOCK, turbineWatts, wind } from './terrain';
 import { airTemp, daylight, type Climate } from './weather';
 
 type Rapier = typeof RAPIER;
@@ -600,8 +600,7 @@ export class Machine {
         free += 110 * daylight(env.hour, env.sky) * up;
       } else if (p.kind === 'turbine') {
         const at = this.posOf(p);
-        const v = wind(at.x, at.y, at.z, env.time, env.sky).speed;
-        const w = Math.min(900, 0.75 * v * v * v);
+        const w = turbineWatts(at, env.time, env.sky);
         this.effort.set(p.id, w / 900);
         free += w;
       } else if (p.kind === 'charger' && this.anchored) free += 2000;

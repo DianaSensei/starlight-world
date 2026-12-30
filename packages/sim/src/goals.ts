@@ -3,10 +3,10 @@ import { RULES } from './daily';
 import type { ActiveOrder, Game } from './game';
 import { DIRS } from './grid';
 import { crew } from './haul';
-import { dist } from './math';
-import { hourAt } from './terrain';
-import { DEPOTS, ZONES } from './town';
-import { daylight } from './weather';
+import { dist, type Vec } from './math';
+import { hourAt, turbineWatts } from './terrain';
+import { DEPOTS, inField, ZONES } from './town';
+import { daylight, type Climate } from './weather';
 
 function good(it: Cargo): boolean {
   const d = cargoDef(it.kind);
@@ -87,14 +87,12 @@ function checkDelivery(g: Game, a: ActiveOrder, dt: number): void {
 
 function checkLights(g: Game, a: ActiveOrder): void {
   const w = g.world;
-  const z = ZONES[a.def.to];
   let on = 0;
   let all = 0;
   for (const m of w.machines.values())
     for (const p of m.con.parts) {
       if (p.kind !== 'lamp') continue;
-      const at = m.posOf(p);
-      if (Math.hypot(at.x - z.x - 14, at.z - z.z) > 34) continue;
+      if (!inField('lamps', m.posOf(p))) continue;
       // Each lamp must be driven by a circuit, not left on.
       if (!m.con.wires.some((x) => x.b === p.id)) continue;
       all++;
@@ -120,16 +118,25 @@ function checkLights(g: Game, a: ActiveOrder): void {
   if (a.night && a.day) g.finish(a);
 }
 
+/** Power on the hill has to last so long, s, and gusts come and go within so long. */
+const LASTS = 8;
+const GUSTS = 34;
+/** What turbines at those places will give for that long on end, once the next gusts have passed, W. */
+export function windOutlook(at: readonly Vec[], t: number, sky: Pick<Climate, 'gale'>): number {
+  const w = Array.from({ length: GUSTS + LASTS }, (_, i) => at.reduce((s, p) => s + turbineWatts(p, t + i, sky), 0));
+  let best = 0;
+  for (let i = 0; i < GUSTS; i++) best = Math.max(best, Math.min(...w.slice(i, i + LASTS + 1)));
+  return best;
+}
+
 function checkPower(g: Game, a: ActiveOrder, dt: number): void {
   const w = g.world;
-  const z = ZONES[a.def.to];
   let watts = 0;
   for (const m of w.machines.values())
     for (const p of m.con.parts) {
-      const at = m.posOf(p);
-      if (Math.hypot(at.x - z.x, at.z - z.z) > 22 || at.y < 15) continue;
+      if (!(p.kind === 'turbine' || p.kind === 'solar') || !inField('wind', m.posOf(p))) continue;
       if (p.kind === 'turbine') watts += (m.effort.get(p.id) ?? 0) * 900;
-      else if (p.kind === 'solar') watts += 110 * daylight(hourAt(w.time), w.sky) * Math.max(0, m.dirOf(p, DIRS[p.dir]).y);
+      else watts += 110 * daylight(hourAt(w.time), w.sky) * Math.max(0, m.dirOf(p, DIRS[p.dir]).y);
     }
   const now = Math.round(watts / 10) * 10;
   if (now !== a.now) {
@@ -137,5 +144,5 @@ function checkPower(g: Game, a: ActiveOrder, dt: number): void {
     g.changed = true;
   }
   a.held = watts >= a.def.goal! ? (a.held ?? 0) + dt : 0;
-  if (a.held >= 8) g.finish(a);
+  if (a.held >= LASTS) g.finish(a);
 }
