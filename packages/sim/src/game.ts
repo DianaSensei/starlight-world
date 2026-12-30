@@ -691,7 +691,9 @@ export class Game {
         }
         const col = i % 9;
         const at = a.def.spots?.[a.done + a.items.length] ?? v3(d.x + ((col % 3) - 1) * 0.75, d.y + 0.4 + Math.floor(i / 9) * 0.6, d.z + (Math.floor(col / 3) - 1) * 0.75);
-        a.items.push(this.world.spawnItem(kind, at, 1).id);
+        const it = this.world.spawnItem(kind, at, 1);
+        if (cargoDef(kind).c) it.kept = true;
+        a.items.push(it.id);
         i++;
       }
   }

@@ -20,13 +20,15 @@ export interface Board {
   con: number;
   load: ReadonlySet<number>;
 }
+/** A place on the ground where something is to be built, and how many quarters a drawing is turned there, for a way out. */
+export type Foot = Vec & { yaw?: number };
 /** What to do next, where, and the pull that does it. */
 export interface Aid {
   line: Line;
   sign?: Tag;
   lead?: Lead;
-  /** Ground that a foundation is asked for. */
-  foot?: Vec;
+  /** Ground that a foundation, or a drawing, is asked for. */
+  foot?: Foot;
   board?: Board;
 }
 export const signAt = (text: string, x: number, y: number, z: number): Tag => ({ cls: 'goal', text, p: v3(x, y, z), edge: true });

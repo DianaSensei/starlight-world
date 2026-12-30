@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { floatHull, trim } from './afloat';
+import { floatHull, lieAtAnchor, PUSHES, trim, type Anchor } from './afloat';
 import type { Jet } from './air';
 import { Bells, type Toll } from './bell';
 import { COATS } from './coat';
@@ -135,8 +135,9 @@ export class Machine {
   readonly vents: Part[] = [];
   private readonly rigging = new Rigging();
   readonly bells = new Bells();
-  /** Until then its brakes are off, because somebody tows it. */
+  /** Until then its brakes are off and its anchor is up, because somebody or something tows it. */
   towed = 0;
+  private anchor: Anchor | null = null;
   private readonly boxes: { part: Part; vol: number }[] = [];
   private readonly controls = new Map<number, Controls>();
   /** Steering angle wanted by each driven wheel, radians. */
@@ -695,6 +696,7 @@ export class Machine {
     this.push(dt);
     this.drive(dt);
     floatHull(this, this.boxes, dt);
+    this.anchor = env.time > this.towed && !this.con.parts.some((p) => (PUSHES.has(p.kind) && effort.get(p.id)) || env.driver(this.con.id, p.id)) ? lieAtAnchor(this, this.boxes, this.anchor, dt) : null;
     this.rigging.step(this, effort, env.jets, env.time, env.sky, dt);
   }
   asked(): Controls {

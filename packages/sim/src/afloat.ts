@@ -2,7 +2,8 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { cargoDef, isFish, sizeOf, weightOf } from './cargo';
 import type { Construct, Part } from './construct';
 import { CELL } from './grid';
-import { clamp, cross, dot, len, rotate, sub, v3, type Vec } from './math';
+import { clamp, cross, dot, len, rotate, sub, v3, yawOf, type Vec } from './math';
+import type { PartKind } from './parts';
 import type { World } from './world';
 
 const SEA_KG = 1025;
@@ -65,8 +66,13 @@ interface Wet {
   area: number;
   s: number;
 }
+interface Hull {
+  con: Construct;
+  bodyOf(p: Part): RAPIER.RigidBody;
+  posOf(p: Part): Vec;
+}
 /** Archimedes: every part pushes away its own volume of water. */
-export function floatHull(h: { con: Construct; seatForward: Vec; bodyOf(p: Part): RAPIER.RigidBody; posOf(p: Part): Vec }, boxes: readonly { part: Part; vol: number }[], dt: number): void {
+export function floatHull(h: Hull & { seatForward: Vec }, boxes: readonly { part: Part; vol: number }[], dt: number): void {
   const wet = new Map<RAPIER.RigidBody, number>();
   const cells: Wet[] = [];
   for (const { part, vol } of boxes) {
@@ -103,6 +109,44 @@ export function floatHull(h: { con: Construct; seatForward: Vec; bodyOf(p: Part)
     const push = -side * Math.min(1, 1.5 * dt * Math.min(1, n / 6));
     b.setLinvel(v3(v.x + (push * f.z) / l, v.y, v.z - (push * f.x) / l), false);
   }
+}
+
+/** Where a boat lies at anchor, seen from above, and which way it looks there. */
+export interface Anchor {
+  x: number;
+  z: number;
+  yaw: number;
+}
+/** What sends a boat on its way, also without a driver. */
+export const PUSHES: ReadonlySet<PartKind> = new Set(['prop', 'fan', 'rotor', 'rocket', 'motor', 'sail']);
+/** Slower than this a boat without a driver drops its anchor, m/s. */
+const STILL = 0.8;
+/** The anchor holds against so much, m/s²: a swimmer who leans on the hull moves it a little, a rope or a wave tears it along. */
+const HOLDS = 1.2;
+const TIGHT = 1.5;
+const curb = (v: number, most: number): number => clamp(v, -most, most);
+/** A boat that nobody steers stays where it came to rest, and is still there when its driver comes back with the goods. */
+export function lieAtAnchor(h: Hull, boxes: readonly { part: Part }[], at: Anchor | null, dt: number): Anchor | null {
+  const { parts } = h.con;
+  const seat = parts.find((p) => p.kind === 'seat');
+  const b = seat && h.bodyOf(seat);
+  if (!b?.isDynamic() || parts.some((p) => p.kind === 'autopilot') || !boxes.some((x) => h.posOf(x.part).y < CELL / 2)) return null;
+  const p = b.translation();
+  const v = b.linvel();
+  const yaw = yawOf(b.rotation());
+  if (!at) return Math.hypot(v.x, v.z) < STILL ? { x: p.x, z: p.z, yaw } : null;
+  if (b.isSleeping()) return at;
+  const turn = Math.atan2(Math.sin(at.yaw - yaw), Math.cos(at.yaw - yaw));
+  // As far as it holds, and no farther: then it comes along over the ground.
+  const give = HOLDS / TIGHT ** 2;
+  const [dx, dz] = [at.x - p.x, at.z - p.z];
+  const k = Math.min(1, give / Math.max(1e-6, Math.hypot(dx, dz)));
+  const [ax, az] = [dx * k * TIGHT ** 2 - v.x * 2 * TIGHT, dz * k * TIGHT ** 2 - v.z * 2 * TIGHT];
+  const f = Math.min(1, HOLDS / Math.max(1e-6, Math.hypot(ax, az)));
+  b.setLinvel({ x: v.x + ax * f * dt, y: v.y, z: v.z + az * f * dt }, false);
+  const w = b.angvel();
+  b.setAngvel({ x: w.x, y: w.y + curb(curb(turn, give) * TIGHT ** 2 - w.y * 2 * TIGHT, HOLDS) * dt, z: w.z }, false);
+  return { x: p.x + dx * k, z: p.z + dz * k, yaw: yaw + curb(turn, give) };
 }
 
 /** Propellers push far below the weight of a boat. The outboard eases off before the bow stands up and the boat goes over. */

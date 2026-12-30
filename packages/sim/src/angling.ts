@@ -583,6 +583,8 @@ function boat(g: Game, lines: readonly Rope[], at: Vec): void {
       if (!con) c.tow = undefined;
       continue;
     }
+    // It tears the anchor out.
+    con.towed = w.time + 1;
     const me = p.body.translation();
     c.tow ??= { ...me };
     if (Math.hypot(me.x - c.tow.x, me.z - c.tow.z) > TOWS && dist(me, at) > 1) g.discover('fish_tow');

@@ -40,6 +40,15 @@ export function rimless(parts: readonly Pick<Part, 'kind' | 'x' | 'y' | 'z'>[]):
   return free.length >= 4 && free.filter((p) => brinks(at, p) > 0).length > free.length * 0.4;
 }
 
+/** Whether goods of this size would find room anywhere on it, for hands long enough. */
+export function bedRoom(parts: readonly Part[], g: number, pose: Pose, goods: readonly { p: Vec; r: number }[], r: number): boolean {
+  return parts.some((p) => {
+    if (p.g !== g || !isBed(p.kind)) return false;
+    const at = add(pose.p, rotate(pose.q, v3(p.x * CELL, p.y * CELL, p.z * CELL)));
+    return !!bedSlot(parts, g, pose, goods, at, v3(at.x, at.y + 1, at.z), r);
+  });
+}
+
 /**
  * Finds room on the bed of a vehicle for goods in hand: the free cell nearest to `aim`, with walls round it rather than at an open edge.
  * When the floor is full they go on top of other goods.
