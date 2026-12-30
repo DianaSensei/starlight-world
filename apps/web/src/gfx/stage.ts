@@ -4,6 +4,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
@@ -23,6 +24,7 @@ import { kitMaterial, type KitMaterial } from './material';
 import { Pace } from './pace';
 import { Sky } from './sky';
 import { Prints } from './prints';
+import { lineUp, settle, settleSkin } from './settled';
 import { lightShade } from './shade';
 import { Sight } from './sight';
 import { Smoke } from './smoke';
@@ -102,6 +104,10 @@ export class Stage {
     s.skipPointerMovePicking = true;
     s.autoClear = true;
     s.clearColor = new Color4(0, 0, 0, 1);
+    const stir = lineUp(s);
+    s.onNewMaterialAddedObservable.add((m) => {
+      if (m instanceof PBRMaterial) settleSkin(m, stir);
+    });
     this.camera = new FreeCamera('cam', new Vector3(0, 10, 0), s);
     this.camera.minZ = 0.12;
     this.camera.maxZ = 1400;
@@ -130,6 +136,7 @@ export class Stage {
     g.usePercentageCloserFiltering = true;
     g.filteringQuality = tier === 'high' ? 0 : 1;
     g.transparencyShadow = false;
+    settle(g);
     // The batches do not keep their bounds, and depth is cut at the end of those: without this, islands on the far side from the sun have no shadows.
     g.freezeShadowCastersBoundingInfo = true;
     g.shadowCastersBoundingInfo = new BoundingInfo(new Vector3(MAP.x0 - 40, -20, MAP.z0 - 40), new Vector3(MAP.x1 + 40, 140, MAP.z1 + 40));

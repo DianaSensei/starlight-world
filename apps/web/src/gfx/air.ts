@@ -13,6 +13,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { MAP, MAP_D, MAP_W } from '@starlight/sim';
 import { TOPS, type Tops } from './tops';
+import { showSquares } from './quads';
 
 export interface LampSpot {
   x: number;
@@ -66,7 +67,7 @@ export class LampField {
   private readonly mesh: Mesh;
   private readonly pos = new Float32Array(MOST * 12);
   private readonly col = new Float32Array(MOST * 16);
-  private used = 0;
+  private readonly lists = [['position', this.pos, 3], ['color', this.col, 4]] as const;
 
   constructor(scene: Scene, metre: number) {
     this.map = new RenderTargetTexture('lamps', { width: Math.round(MAP_W * metre), height: Math.round(MAP_D * metre) }, scene, { generateMipMaps: false, type: Constants.TEXTURETYPE_HALF_FLOAT, format: Constants.TEXTUREFORMAT_RGBA, generateDepthBuffer: false, samplingMode: Constants.TEXTURE_BILINEAR_SAMPLINGMODE });
@@ -122,13 +123,14 @@ export class LampField {
         pos[o] = cx + (k === 0 || k === 3 ? -rx : rx);
         pos[o + 1] = cz + (k < 2 ? -rz : rz);
         pos[o + 2] = s.y;
-        col.set([c[0] * s.k * glow, c[1] * s.k * glow, c[2] * s.k * glow, r], i * 16 + k * 4);
+        const u = i * 16 + k * 4;
+        col[u] = c[0] * s.k * glow;
+        col[u + 1] = c[1] * s.k * glow;
+        col[u + 2] = c[2] * s.k * glow;
+        col[u + 3] = r;
       }
     }
-    if (n < this.used) pos.fill(0, n * 12, this.used * 12);
-    this.used = n;
-    this.mesh.updateVerticesData('position', pos);
-    this.mesh.updateVerticesData('color', col);
+    showSquares(this.mesh, n, this.lists);
   }
 }
 

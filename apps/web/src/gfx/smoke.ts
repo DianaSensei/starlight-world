@@ -9,6 +9,7 @@ import type { Vec } from '@starlight/sim';
 import { AIR_ALL, AIR_UNIFORMS, bindAir, type Air } from './air';
 import { LAYER, type Surfaces } from './bake';
 import { TOPS } from './tops';
+import { showSquares } from './quads';
 
 const MOST = 460;
 Effect.ShadersStore.pdSmokeVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 color;attribute vec2 uv;attribute vec2 uv2;uniform mat4 viewProjection;uniform vec3 right;uniform vec3 up;varying vec2 q;varying vec4 k;varying vec3 w;varying float id;varying float big;void main(){float s=uv2.x;big=s;id=uv2.y;q=uv;k=color;float a=id*6.28+id*3.;vec2 r=vec2(cos(a)*uv.x-sin(a)*uv.y,sin(a)*uv.x+cos(a)*uv.y);w=position+(right*uv.x+up*uv.y)*s;q=uv;gl_Position=viewProjection*vec4(w,1.);}';
@@ -27,8 +28,8 @@ export class Smoke {
   private readonly pos = new Float32Array(MOST * 12);
   private readonly col = new Float32Array(MOST * 16);
   private readonly ext = new Float32Array(MOST * 8);
-  private n = 0;
-  private list: { p: Vec; s: number; c: readonly [number, number, number]; a: number; id: number; d: number }[] = [];
+  private readonly lists = [['position', this.pos, 3], ['color', this.col, 4], ['uv2', this.ext, 2]] as const;
+  private readonly list: { p: Vec; s: number; c: readonly [number, number, number]; a: number; id: number; d: number }[] = [];
 
   constructor(scene: Scene, private readonly air: Air, surf: Surfaces) {
     const m = (this.mesh = new Mesh('smoke', scene));
@@ -72,20 +73,23 @@ export class Smoke {
       const x = list[list.length - n + i];
       // Thin out in front of the lens instead of filling it.
       const a = x.a * Math.min(1, Math.max(0, x.d / (x.s * 1.2) - 0.35));
-      for (let k = 0; k < 4; k++) {
-        pos.set([x.p.x, x.p.y, x.p.z], i * 12 + k * 3);
-        col.set([x.c[0], x.c[1], x.c[2], a], i * 16 + k * 4);
-        ext.set([x.s, (x.id * 0.137) % 1], i * 8 + k * 2);
+      const { p, c } = x;
+      const own = (x.id * 0.137) % 1;
+      for (let k = i * 4; k < i * 4 + 4; k++) {
+        pos[k * 3] = p.x;
+        pos[k * 3 + 1] = p.y;
+        pos[k * 3 + 2] = p.z;
+        col[k * 4] = c[0];
+        col[k * 4 + 1] = c[1];
+        col[k * 4 + 2] = c[2];
+        col[k * 4 + 3] = a;
+        ext[k * 2] = x.s;
+        ext[k * 2 + 1] = own;
       }
     }
-    if (n < this.n) ext.fill(0, n * 8, this.n * 8);
-    this.n = n;
-    this.list = [];
-    this.mesh.setEnabled(n > 0);
+    list.length = 0;
+    showSquares(this.mesh, n, this.lists);
     if (!n) return;
-    this.mesh.updateVerticesData('position', pos);
-    this.mesh.updateVerticesData('color', col);
-    this.mesh.updateVerticesData('uv2', ext);
     if (this.air.tops) this.mat.setTexture('topMap', this.air.tops.map);
     this.mat.setVector3('eye', eye);
     this.mat.setVector3('right', right);
