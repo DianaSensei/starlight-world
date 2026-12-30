@@ -103,24 +103,25 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 **Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 3, mật khẩu phố, máy chủ ngoài internet, nối tài khoản Starlight, chỗ mới trên đảo.
 
-## 0.4.0: Đi xa (đang làm)
+## 0.4.0: Đi xa
+
+Đã phát hành ngày 31/12/2026, thẻ `v0.4.0`. Mục 5 đạt ở 22 trên 24 cảnh; số đo thật ghi trong bảng, phần thiếu chuyển sang 0.5.0.
 
 **Mục tiêu:** từ phố cấp 3, người mới, một mình hay cùng bạn trong nhà, chơi trọn ba đơn cấp 3 chỉ nhờ chỉ dẫn trên màn hình, và lái thuyền tới đảo nào cũng không lạc. Khung nhìn không còn cảnh nào tự giật.
 
 | # | Loại | Việc | Xong khi | Tình trạng |
 | --- | --- | --- | --- | --- |
-| 1 | Tính năng | Nhãn dẫn từng bước cho ba đơn cấp 3: thùng sắt, kem lạnh, điện gió | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả ba đơn | Xong (#568). Rơi xuống nước rồi trèo thẳng vào ghế lái thì lời dẫn đi tiếp chuyến, không còn bảo bơi vào bờ |
-| 2 | Tính năng | Hai người cùng khiêng thùng sắt: nhãn chỉ chỗ đứng cho từng người | Hai máy, chỉ theo nhãn, giao trọn đơn thùng sắt | Xong (#570) |
+| 1 | Tính năng | Nhãn dẫn từng bước cho ba đơn cấp 3: thùng sắt, kem lạnh, điện gió | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả ba đơn | Xong (#568). Rơi xuống nước rồi trèo thẳng vào ghế lái thì lời dẫn đi tiếp chuyến, không còn bảo bơi vào bờ (#577). Kem và phở vào thẳng thùng giữ nhiệt, không nằm ngoài sàn rồi hỏng (#578) |
+| 2 | Tính năng | Hai người cùng khiêng thùng sắt: nhãn chỉ chỗ đứng cho từng người | Hai máy, chỉ theo nhãn, giao trọn đơn thùng sắt | Xong (#570); đơn kem hai người cũng trọn, thùng thứ hai cất được từ trên bờ (#579) |
 | 3 | Tính năng | Đường biển: phao đèn dẫn từ bến chợ tới Làng Chài, Đảo Lửa, Đảo Băng; đang lái thuyền thì thấy tên đảo và khoảng cách | Chỉ nhìn phao và nhãn, lái tới cả ba đảo mà không đụng đá, ban ngày và ban đêm | Xong (#572): năm chuyến lái chỉ theo phao tới Làng Chài, Đảo Lửa, Đảo Băng, ngày và đêm, không chạm đá; nhãn đọc được ở 667 × 331 |
 | 4 | Điều chỉnh | Khung nhìn: qua cổng chợ, chạy tới mặt nhà, lọt khe giữa hai tường tự xây, xe đâm, buông dây | Không cảnh nào đổi tốc quá 16 m/s giữa hai hình liền nhau; buông dây ở độ cao 10 m không khựng quá 310 m/s², xe đâm không quá 100 m/s² (0.3.0: 22 m/s, 323 và 207) | Xong (#564, #567, #571). Còn lại: 32 trên 2.258 cảnh cố tình chạy vào mép đồ vật |
 | 5 | Điều chỉnh | Hình nhẹ ở mọi thời tiết | Mức Cao, máy M1 Pro, cỡ hình 1,4: Bến Xưởng, Chợ Đêm, bờ biển sau chợ và Đảo Băng tốn card không quá 13 ms, mưa, tuyết hay sương (0.3.0 tới 14,9), hình trông như cũ | Xong (#575, #580), còn thiếu một chỗ: Bến Xưởng đêm giông 13,3 và đêm bão tuyết 13,1 (trước đó 14,1 và 14,6), để lại 0.5.0. 22 cảnh kia, cả ngày lẫn đêm, từ 11,1 tới 12,9. Vật và đất ở xa tự nhẹ dần; mỗi loại ô đất có shader riêng, không mang phần nó không có |
 | 6 | Sửa lỗi | Phố chung: bị xe quệt trúng thì hình giật mạnh; đi bộ trên xe bạn đang lái thì phím đáp chậm | Bị quệt: không cú nào quá 16 m/s giữa hai hình liền nhau; trên xe đang chạy: bước đầu dưới 80 ms | Xong: bị quệt mạnh nhất 11,8 m/s (#571); trên xe bạn đang lái ở 5–6 m/s bước đầu hiện sau 26 tới 34 ms (trước đó 219 tới 245), bước xuống xe đang chạy hình nhanh nhất 8 m/s (trước đó 11, #576). Rơi khỏi bờ xuống biển hình không còn nảy ngược lên giữa chừng |
-| 7 | Sửa lỗi | Tay không làm việc người chơi không định làm: kéo sàn lệch khỏi ô có nhãn, bấm chuột đúng lúc bản vẽ tự cất thì thành ngồi vào ghế lái, hàng đặt trúng đầu cột chân vịt | Lệch tay 1 độ thì cú kéo vẫn bắt đầu ở ô có nhãn; bản vẽ vừa tự cất thì nửa giây sau bấm mới có tác dụng; quét 24.000 góc nhìn không lần nào đặt vào cột khi không chỉ vào nó | Xong (#569) |
+| 7 | Sửa lỗi | Tay không làm việc người chơi không định làm: kéo sàn lệch khỏi ô có nhãn, bấm chuột đúng lúc bản vẽ tự cất thì thành ngồi vào ghế lái, hàng đặt trúng đầu cột chân vịt | Lệch tay 1 độ thì cú kéo vẫn bắt đầu ở ô có nhãn; bản vẽ vừa tự cất thì nửa giây sau bấm mới có tác dụng; quét 24.000 góc nhìn không lần nào đặt vào cột khi không chỉ vào nó | Xong (#569); bạn đã ngồi vào ghế lái trước mình thì bấm E không lấy nhầm hàng ra khỏi thùng (#579) |
 | 8 | Sửa lỗi | Đơn điện gió: vòng sáng 4 m làm tưởng phải dựng bên trong, trong khi cả đỉnh đồi 22 m đều tính | Dựng ở đâu trên đỉnh cũng thấy là đúng chỗ; nhìn là biết còn thiếu bao nhiêu W | Xong (#568) |
 | 9 | Điều chỉnh | Thêm chi tiết nhìn gần ở những chỗ của ba đơn cấp 3: bãi thùng sắt, bến Đảo Lửa, đỉnh Đồi Gió; thùng kem nóng lên nhìn khác lúc còn lạnh | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; ba mức nhiệt của kem nhận ra ngay; mỗi chỗ tốn thêm không quá 0,3 ms | Xong: sàn Kho Hàng chín ô, góc than và sắt ở bến Đảo Lửa, vòng hướng gió với chín chong chóng quay theo gió thật trên Đồi Gió; tốn thêm 0,06 tới 0,24 ms mỗi chỗ |
-| 10 | Sửa lỗi | Đơn kem lạnh, hai người: bấm E cất kem đúng lúc thuyền trôi ra thì thùng kem rơi xuống mép nước, và người lái vẫn được chỉ đường đi | Thùng giữ nhiệt đang mời cất thì vẫn mời khi thuyền trôi ra thêm 0,8 m; gần đó còn thùng trống thì phím E không thả kem, phở xuống nước; còn thùng nằm ngoài thì người lái được chỉ quay lại cất. Hai người giao trọn đơn kem năm lần liền | Lỗi chặn, thấy lúc thử bản phát hành |
-
-Góp ý khi chơi 0.3.0 được ghi thêm vào bảng này và làm trước.
+| 10 | Sửa lỗi | Đơn kem lạnh, hai người: bấm E cất kem đúng lúc thuyền trôi ra thì thùng kem rơi xuống mép nước, và người lái vẫn được chỉ đường đi | Thùng giữ nhiệt đang mời cất thì vẫn mời khi thuyền trôi ra thêm 0,8 m; gần đó còn thùng trống thì phím E không thả kem, phở xuống nước; còn thùng nằm ngoài thì người lái được chỉ quay lại cất. Hai người giao trọn đơn kem năm lần liền | Xong (#582); lỗi chặn, thấy lúc thử bản phát hành |
+| 11 | Sửa lỗi | Pháo hoa nổ xa hơn 260 m thì trang đứng hình tới khi tải lại, ví dụ đang ở Đảo Băng lúc Đèn Lớn sáng | Đứng ở Đảo Băng xem hết màn pháo hoa chợ đêm và màn Đèn Lớn: hình vẽ đều, không lỗi trang | Xong (#581); lỗi chặn có từ các bản trước, thấy lúc chụp bản đồ cho 0.5.0 |
 
 **Tiêu chí đạt**
 
@@ -136,9 +137,51 @@ Góp ý khi chơi 0.3.0 được ghi thêm vào bảng này và làm trước.
 
 **Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 4, mật khẩu phố, máy chủ ngoài internet, nối tài khoản Starlight.
 
+## 0.5.0: Thắp Đèn Lớn
+
+Đang làm.
+
+**Mục tiêu:** từ phố cấp 4, người mới, một mình hay cùng bạn trong nhà, chơi trọn ba đơn cuối chỉ nhờ chỉ dẫn trên màn hình, thấy Đèn Lớn sáng lên cùng cả phố, rồi có việc muốn làm tiếp. Bay không say.
+
+| # | Loại | Việc | Xong khi | Tình trạng |
+| --- | --- | --- | --- | --- |
+| 1 | Tính năng | Nhãn dẫn từng bước cho ba đơn cuối: trứng lên Đảo Mây, chuyến hàng không người lái, Đèn Lớn | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả ba đơn | Đang làm |
+| 2 | Tính năng | Hai người cùng làm đơn Đèn Lớn: một người lái, người kia dựng pháo hoa quanh phố; đêm Đèn Lớn sáng, ống nào còn đạn cũng tự bắn | Hai máy, chỉ theo nhãn, giao trọn ba lõi đèn; người không lái lúc nào cũng có nhãn nói làm gì; mọi ống đã nạp tự bắn trong 26 giây, không hai ống cùng lúc | Đang làm |
+| 3 | Điều chỉnh | Máy bay buông phím là hãm, và người lái biết lúc nào phải buông | Bay vòng rồi buông phím: sau 5 giây còn trôi dưới 1 m/s (trước đó 3,6); nhãn báo buông tay đủ sớm để dừng trên vòng đáp; đang bão thì nhãn bảo hạ xuống chờ, vì máy chở lõi không thắng nổi gió | Đang làm |
+| 4 | Tính năng | Cảnh Đèn Lớn sáng lên: êm, cả phố thấy cùng lúc, ai lỡ thì xem lại được | Khung nhìn trong cảnh không đổi tốc quá 16 m/s giữa hai hình và không tự xoay quá 1,5 rad/s; người ở đảo xa, người đang mở bảng và người vào sau đều có nút xem | Đang làm |
+| 5 | Tính năng | Sau đơn cuối: đề mỗi ngày, đường đua, chỗ chưa khám phá, mở được ngay từ trang cuối của sổ đơn | Từ trang cuối tới một việc mới không quá hai lần bấm, máy tính và điện thoại | Đang làm |
+| 6 | Sửa lỗi | Đứng trên thuyền mà đi đụng vách, hàng, bạn hay xe thì đẩy cả con thuyền đi | Tựa vào vách 5 giây: bè nằm trong 0,4 m (trước đó 27 m) | Đang làm |
+| 7 | Điều chỉnh | Đi chậm qua khe giữa bến và thuyền không còn rơi xuống nước | Khe tới 1 m, đi ở nửa tốc độ: không ngã lần nào trong 33 lần (trước đó 11) | Đang làm |
+| 8 | Điều chỉnh | Camera không giật khi đi sau xe, thuyền, nhà: vật lọt vào giữa thì nhìn xuyên qua trong chốc lát thay vì lao vào | Khung nhìn không đổi tốc quá 16 m/s: đi sau xe, thuyền còn 10 (trước đó 241), đi quanh nhà còn 10,3 (trước đó 39,5) | Xong, chờ vào main |
+| 9 | Điều chỉnh | Hình nhẹ ở Bến Xưởng đêm giông và đêm bão tuyết, phần còn thiếu của 0.4.0 | Mức Cao, máy M1 Pro, cỡ hình 1,4: không quá 13 ms, hình trông như cũ | Chưa làm |
+| 10 | Sửa lỗi | Nhãn nhiệt độ của hàng để cạnh nhau chồng lên nhau trên điện thoại | Hai thùng kem cạnh nhau ở 844 × 390: một nhãn "2 × −14 °C", không chồng mép | Đang làm |
+| 11 | Điều chỉnh | Thêm chi tiết nhìn gần ở những chỗ của ba đơn cuối: sân bay trên đồi, Đảo Mây, Đèn Lớn lúc tối và lúc sáng | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; mỗi chỗ tốn thêm không quá 0,3 ms | Chưa làm |
+| 12 | Tính năng | Bản đồ (phím M, nút Bản đồ trên điện thoại): ảnh chụp quần đảo từ trên cao, ngày và đêm; thấy mình, bạn, xe thuyền, đơn, đường đua, mọi thứ đã xây; cắm cờ thì có biển dẫn tới | Mở dưới 100 ms; ở 667 × 331 và 1512 × 860 không chữ nào chồng chữ nào, thẻ không che bản đồ; cắm cờ rồi đi tới nơi thì cờ tự nhổ | Đang làm |
+| 13 | Tính năng | Hòn Hải Đăng: tháp leo được, đèn sáng bằng điện người chơi tự dựng, quét chậm trên biển đêm | Tuabin và bình trữ điện giữ đèn sáng từ tối tới sáng, phố nhận Xu một lần mỗi đêm; leo từ chân tới ban công không kẹt; đèn không nhấp nháy | Đang làm |
+| 14 | Tính năng | Cồn Rùa: đêm đến rùa con nở, bò theo chỗ sáng nhất; bế từng con hoặc đặt đèn ở mép nước để dẫn cả đàn | Không ai giúp thì cả tám con mắc ở hàng cọc; có đèn ở mép nước thì cả tám ra biển trong 75 giây; hai người cùng làm được | Đang làm |
+| 15 | Sửa lỗi | Chạy quanh gốc cây không giật | Vừa chạy vừa nhảy sượt gốc cây, tảng đá: khung nhìn không đổi tốc quá 16 m/s giữa hai hình | Xong, chờ vào main |
+| 16 | Sửa lỗi | Hai danh sách khác còn gọi ra ngoài trước khi dọn (đồng xu bay ở `view/pops.ts`, việc hẹn giờ ở `view/world.ts`): một lỗi ở đó sẽ lặp lại mỗi khung hình | Bài kiểm tra: hàm được gọi ném lỗi thì chỉ hỏng một khung hình | Xong, chờ vào main |
+| 17 | Tính năng | Trò chuyện với bạn trong phố: bong bóng lời nói trên đầu đậu, khung tin cuộn được, câu nhanh một chạm, chỉ chỗ mình để bạn cắm cờ tới, ẩn tin của ai đó | Hai trang thật nhắn qua lại bằng phím và bằng ngón tay ở 667 × 331; gõ Telex một lần Enter là gửi trọn chữ; gửi xong chơi tiếp ngay; nhắn dồn thì bị giữ lại; vào sau vẫn đọc được mấy câu vừa nói | Đang làm |
+| 18 | Điều chỉnh | Game mượt hơn mà hình không đổi: bớt việc thừa của trang và của card ở mỗi khung hình | Ảnh cùng góc, cùng giờ trước và sau không khác nhau; bớt ít nhất một nửa rác và một phần tư thời gian của trang ở chợ đêm; không bớt chi tiết, vật thể hay cỡ hình | Đang làm |
+| 19 | Điều chỉnh | Card không còn chép qua chép lại những thứ không ai nhìn: bộ đệm chiều sâu của khung vẽ cuối, phần màu của bản đồ bóng, hai lần xóa thừa | Bốn cảnh ở mức Cao: ảnh trước và sau không lệch một điểm nào; mỗi khung hình nhẹ đi ít nhất 1 ms ở chợ, nhà và bờ biển | Xong, chờ vào main |
+
+**Tiêu chí đạt**
+
+1. Từ một phố vừa lên cấp 4, một kịch bản chỉ làm theo chỉ dẫn, tay ngắm lệch như người thật, xong cả ba đơn ba lần liền, không kẹt, không lỗi trang. Mười đơn trước vẫn chạy trọn như ở 0.4.0.
+2. Hai người chung một phố làm xong đơn Đèn Lớn và một đơn khác của cấp 4 trở lên.
+3. Khung điện thoại 667 × 331 và 844 × 390: làm trọn đơn trứng và đơn Đèn Lớn bằng ngón tay.
+4. Ba máy chung một phố trong 10 phút, một máy rớt mạng rồi tự vào lại; đậu của mình bước sau không quá 80 ms suốt thời gian đó.
+5. Đi, chạy, nhảy, bơi, lái, bay, đu dây, xem cảnh kết: khung nhìn không đổi tốc quá 16 m/s giữa hai hình và không tự xoay quá 1,5 rad/s.
+6. Phố lưu từ 0.1.0 tới 0.4.0 mở ra vẫn đứng nguyên và chơi tiếp được.
+7. `reach.mjs` từ 98 %, `fit.mjs` 100 %; vào phố dưới 10 giây; khung hình giữa không quá 16,7 ms ở mức Cao trên máy M1 Pro; máy chủ chạy 30 phút bộ nhớ không tăng dần.
+8. Kiểm tra tự động, kiểu và bản dựng đều đạt trên đúng commit phát hành.
+9. Bản đồ: ngày và đêm, máy tính và điện thoại, mọi tên đọc được; phố xây nhiều vẫn mở dưới 100 ms.
+10. Máy thật: một điện thoại và một máy thứ hai. Chưa ai thử thì ghi trong phần lỗi đã biết.
+
+**Không làm trong bản này:** mật khẩu phố, máy chủ ngoài internet, nối tài khoản Starlight, đảo lớn mới.
+
 ## Các bản sau
 
 Mới là phác thảo. Phạm vi từng bản chốt khi bản trước cắt xong, sau khi có góp ý từ người chơi.
 
-- **0.5.0, Thắp Đèn Lớn:** ba đơn cuối, cảnh kết, và những gì giữ người chơi ở lại sau đó.
 - **1.0.0:** cả 13 đơn đã chơi trọn, nối với tài khoản và cửa hàng của Starlight.
