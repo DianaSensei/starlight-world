@@ -103,10 +103,41 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 **Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 3, mật khẩu phố, máy chủ ngoài internet, nối tài khoản Starlight, chỗ mới trên đảo.
 
+## 0.4.0: Đi xa (đang làm)
+
+**Mục tiêu:** từ phố cấp 3, người mới, một mình hay cùng bạn trong nhà, chơi trọn ba đơn cấp 3 chỉ nhờ chỉ dẫn trên màn hình, và lái thuyền tới đảo nào cũng không lạc. Khung nhìn không còn cảnh nào tự giật.
+
+| # | Loại | Việc | Xong khi | Tình trạng |
+| --- | --- | --- | --- | --- |
+| 1 | Tính năng | Nhãn dẫn từng bước cho ba đơn cấp 3: thùng sắt, kem lạnh, điện gió | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả ba đơn | Chưa làm |
+| 2 | Tính năng | Hai người cùng khiêng thùng sắt: nhãn chỉ chỗ đứng cho từng người | Hai máy, chỉ theo nhãn, giao trọn đơn thùng sắt | Chưa làm |
+| 3 | Tính năng | Đường biển: phao đèn dẫn từ bến chợ tới Làng Chài, Đảo Lửa, Đảo Băng; đang lái thuyền thì thấy tên đảo và khoảng cách | Chỉ nhìn phao và nhãn, lái tới cả ba đảo mà không đụng đá, ban ngày và ban đêm | Chưa làm |
+| 4 | Điều chỉnh | Khung nhìn: qua cổng chợ, chạy tới mặt nhà, lọt khe giữa hai tường tự xây, xe đâm, buông dây | Không cảnh nào đổi tốc quá 16 m/s giữa hai hình liền nhau; buông dây ở độ cao 10 m không khựng quá 310 m/s², xe đâm không quá 100 m/s² (0.3.0: 22 m/s, 323 và 207) | Đang làm (#564) |
+| 5 | Điều chỉnh | Hình nhẹ ở mọi thời tiết | Mức Cao, máy M1 Pro, cỡ hình 1,4: Bến Xưởng, Chợ Đêm, bờ biển sau chợ và Đảo Băng tốn card không quá 13 ms, mưa, tuyết hay sương (0.3.0 tới 14,5), hình trông như cũ | Chưa làm |
+| 6 | Sửa lỗi | Phố chung: bị xe quệt trúng thì hình giật mạnh; đi bộ trên xe bạn đang lái thì phím đáp chậm | Bị quệt: không cú nào quá 16 m/s giữa hai hình liền nhau; trên xe đang chạy: bước đầu dưới 80 ms | Chưa làm |
+| 7 | Sửa lỗi | Tay không làm việc người chơi không định làm: kéo sàn lệch khỏi ô có nhãn, bấm chuột đúng lúc bản vẽ tự cất thì thành ngồi vào ghế lái, hàng đặt trúng đầu cột chân vịt | Lệch tay 1 độ thì cú kéo vẫn bắt đầu ở ô có nhãn; bản vẽ vừa tự cất thì nửa giây sau bấm mới có tác dụng; quét 24.000 góc nhìn không lần nào đặt vào cột khi không chỉ vào nó | Chưa làm |
+| 8 | Sửa lỗi | Đơn điện gió: vòng sáng 4 m làm tưởng phải dựng bên trong, trong khi cả đỉnh đồi 22 m đều tính | Dựng ở đâu trên đỉnh cũng thấy là đúng chỗ; nhìn là biết còn thiếu bao nhiêu W | Chưa làm |
+| 9 | Điều chỉnh | Thêm chi tiết nhìn gần ở những chỗ của ba đơn cấp 3: bãi thùng sắt, bến Đảo Lửa, đỉnh Đồi Gió; thùng kem nóng lên nhìn khác lúc còn lạnh | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; ba mức nhiệt của kem nhận ra ngay; mỗi chỗ tốn thêm không quá 0,3 ms | Chưa làm |
+
+Góp ý khi chơi 0.3.0 được ghi thêm vào bảng này và làm trước.
+
+**Tiêu chí đạt**
+
+1. Từ một phố vừa lên cấp 3, một kịch bản chỉ làm theo chỉ dẫn, tay ngắm lệch như người thật, xong cả ba đơn ba lần liền, không kẹt, không lỗi trang. Bảy đơn cấp 1 và cấp 2 vẫn chạy trọn như ở 0.3.0.
+2. Hai người chung một phố làm xong đơn thùng sắt và một đơn cấp 3 khác.
+3. Khung điện thoại 667 × 331 và 844 × 390: làm trọn đơn kem lạnh và đơn điện gió bằng ngón tay.
+4. Ba máy chung một phố trong 10 phút, một máy rớt mạng rồi tự vào lại; đậu của mình bước sau không quá 80 ms suốt thời gian đó.
+5. Đi, chạy, nhảy, bơi, lái, đu dây, xoay tại chỗ: khung nhìn đạt mục 4 và không tự xoay quá 1,5 rad/s.
+6. Phố lưu từ 0.1.0 tới 0.3.0 mở ra vẫn đứng nguyên và chơi tiếp được.
+7. `reach.mjs` từ 98 %, `fit.mjs` 100 %; vào phố dưới 10 giây; khung hình giữa không quá 16,7 ms ở mức Cao trên máy M1 Pro; máy chủ chạy 30 phút bộ nhớ không tăng dần.
+8. Kiểm tra tự động, kiểu và bản dựng đều đạt trên đúng commit phát hành.
+9. Máy thật: một điện thoại và một máy thứ hai. Chưa ai thử thì ghi trong phần lỗi đã biết.
+
+**Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 4, mật khẩu phố, máy chủ ngoài internet, nối tài khoản Starlight.
+
 ## Các bản sau
 
 Mới là phác thảo. Phạm vi từng bản chốt khi bản trước cắt xong, sau khi có góp ý từ người chơi.
 
-- **0.4.0, Đi xa:** ba đơn cấp 3 (thùng sắt, kem lạnh, điện gió) và đường đi giữa các đảo. Kèm phần 0.3.0 còn thiếu: card không quá 13 ms ở Bến Xưởng, Chợ Đêm, bờ biển sau chợ và Đảo Băng trong mọi thời tiết; buông dây ở độ cao 10 m không khựng quá 310 m/s².
 - **0.5.0, Thắp Đèn Lớn:** ba đơn cuối, cảnh kết, và những gì giữ người chơi ở lại sau đó.
 - **1.0.0:** cả 13 đơn đã chơi trọn, nối với tài khoản và cửa hàng của Starlight.
