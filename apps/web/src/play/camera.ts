@@ -1,9 +1,9 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { addScaled, BUILDINGS, clamp, dist, dot, isMachine, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
+import { add, addScaled, BUILDINGS, clamp, dist, dot, isMachine, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Feet, Follow, Hang, Height, Spring } from './calm';
-import { along, around, beside, free, groundOf, halt, indoors, lane, SOONEST } from './lane';
+import { along, around, beside, floorUnder, free, groundOf, halt, indoors, lane, SOONEST, type Drop } from './lane';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -73,6 +73,13 @@ const AFLOAT = 0.32;
 /** Whoever jumps in from high up goes down so far, m, or for a moment farther. The lens goes after it once it has stayed there so long, s. */
 const SUNK = -2.6;
 const STAYS = 0.6;
+/** A bean stands so high above its feet, m, and falls so fast, m/s². */
+const STANDS = 0.55;
+const FALLS = 26;
+/** One that comes down at least so far below where it is, m, goes behind the edge it has left. The lens looks so far ahead of it, s, and comes in at about this pace, m/s, to be there in time. */
+const EDGE = 1.2;
+const AHEAD = [0.08, 0.16, 0.25, 0.35, 0.46, 0.58];
+const COMES = 6;
 /** What brings the lens in sets off no faster than this, m/s². */
 const STARTS = 250;
 /** Where a wall gives the way free the lens goes back out, and gathers speed for that no faster than this, m/s². */
@@ -153,8 +160,9 @@ export class Eye {
   /** How fast the view turns, rad/s. */
   private turns = 0;
   private yaw0 = 2.6;
-  /** How fast the bean goes, m/s. */
+  /** How fast the bean goes, m/s, and how high it was. */
   private readonly goes: Vec = v3();
+  private high = 0;
   /** How fast it goes out by itself, or in, below 0, m/s. */
   private outs = 0;
   /** Since the wheel was last turned, s. */
@@ -257,6 +265,8 @@ export class Eye {
       this.started = true;
     }
     for (const a of ['x', 'z'] as const) this.goes[a] += (clamp((want[a] - this.focus[a]) / Math.max(dt, 0.004), -12, 12) - this.goes[a]) * Math.min(1, dt * 12);
+    this.goes.y += (clamp((at.y - this.high) / Math.max(dt, 0.004), -25, 25) - this.goes.y) * Math.min(1, dt * 30);
+    this.high = at.y;
     // Sideways the lens goes with the bean at once; up and down it stays calm.
     this.focus.x = want.x;
     this.focus.z = want.z;
@@ -304,7 +314,15 @@ export class Eye {
       const into = (p: Vec): number => ground(p) - (swims ? Math.max(p.y, AFLOAT) : p.y) - LIFTS;
       const back = along(at0, into, goal);
       const halts = halt(near, head, this.goes, SOONEST);
-      const walls = lane(near.filter((c) => c.anchored || !isMachine(c.parts)), head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns, halts);
+      const drops: Drop[] = [];
+      if (air === 'hop' && !carrier) for (const t of AHEAD) {
+        const by = v3(this.goes.x * Math.min(t, halts), 0, this.goes.z * Math.min(t, halts));
+        const lands = floorUnder(near, terrain, v3(at.x + by.x, at.y, at.z + by.z)) + STANDS;
+        if (lands > at.y - EDGE) continue;
+        by.y = Math.min(0, Math.max(at.y + this.goes.y * t - (FALLS * t * t) / 2, lands) + 0.42 - focus.y);
+        drops.push({ by, back: along((d) => add(at0(d), by), into, goal), spare: COMES * t });
+      }
+      const walls = lane(near.filter((c) => c.anchored || !isMachine(c.parts)), head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns, halts, drops);
       const crown = leaves(nodes, head, scale(dir, -1), back);
       soon = Math.min(walls, back - this.shade.to(back - crown, RUSTLES, dt));
     }

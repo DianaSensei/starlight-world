@@ -135,26 +135,42 @@ export function halt(cons: readonly ConView[], head: Vec, goes: Vec, most: numbe
   return open < 1 ? Math.max(0, open * long + OFF - PLAYER_RADIUS) / pace : Infinity;
 }
 
+export interface Drop {
+  by: Vec;
+  back: number;
+  spare: number;
+}
+/** So far below the surface the feet of a bean come that jumps in, m. */
+const DEEP = -2.4;
+/** The ground or the blocks that a bean above them comes down on; deep water stops it as well. */
+export function floorUnder(cons: readonly ConView[], terrain: Terrain, p: Vec): number {
+  const ground = Math.max(terrain.ground(p.x, p.y, p.z), DEEP);
+  const hit = cons.length && pickPart(cons, p, v3(0, -1, 0), 0, Math.max(0.01, p.y - ground));
+  return hit ? p.y - hit.d : ground;
+}
+
 /**
  * How far back the lens may go, m, up to `back`, with what the sides feel: beside a wall it has come in before it gets there.
+ * `drops`: where a bean that falls will be soon, how far back the ground lets the lens there, m, and how much of its way the lens keeps until then, m.
  * `at`: where it is after so many metres; `lead`: how far the view turns before the lens can follow, rad; `goes`, `turns`: how fast the bean walks, m/s, and the view turns, rad/s; `halts`: when a wall stops it, s.
  */
-export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec, back: number, lead: number, goes: Vec, turns: number, halts: number): number {
+export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec, back: number, lead: number, goes: Vec, turns: number, halts: number, drops: readonly Drop[] = []): number {
   const here = within(head, back + 1);
-  const reach = (turn: number, dx = 0, dz = 0): number => {
+  const reach = (turn: number, dx = 0, dz = 0, dy = 0, most = back): number => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     const p = (d: number): Vec => {
       const q = at(d);
       const [x, z] = [q.x - head.x, q.z - head.z];
-      return v3(head.x + dx + x * c + z * s, q.y, head.z + dz + z * c - x * s);
+      return v3(head.x + dx + x * c + z * s, q.y + dy, head.z + dz + z * c - x * s);
     };
-    const from = v3(head.x + dx, head.y, head.z + dz);
-    const deep = dx || dz ? within(from, back + 1) : here;
-    const way = sub(p(back), from);
-    const open = back * blocks(cons, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)));
+    const from = v3(head.x + dx, head.y + dy, head.z + dz);
+    const deep = dx || dz || dy ? within(from, most + 1) : here;
+    const way = sub(p(most), from);
+    const open = most * blocks(cons, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)));
     return deep ? along(p, deep, open) : open;
   };
   let soon = reach(0);
+  for (const d of drops) if (d.spare < soon) soon = Math.min(soon, d.spare + reach(0, d.by.x, d.by.z, d.by.y, d.back));
   if (!here && !cons.length) return soon;
   for (const far of FEELS)
     for (const to of [1, -1]) {
