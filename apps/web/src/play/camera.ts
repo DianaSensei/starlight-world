@@ -86,13 +86,16 @@ const ROOMY = 3;
 const TRAILS = 0.03;
 const AHEAD = [0.04, 0.08, 0.12, 0.17, 0.23, 0.3, 0.38, 0.47, 0.57, 0.68];
 const BRUSHES = 0.2;
-/** While the hand turns the view the lens sees walls coming so long before, s, up to so far round, rad, and looks every so many rad; it comes in fast at first and arrives slowly, the more so above 1. */
+/** While the hand turns the view, or the bean goes on, the lens sees walls coming so long before, s, up to so far round, rad, and looks every so many rad; it comes in fast at first and arrives slowly, the more so above 1. */
 const SEES = 0.33;
 const ROUND = 1.6;
 const EVERY = 0.2;
 const ARRIVES = 1.5;
 /** A view that turns more slowly than that, rad/s, has time enough. */
 const TURNING = 0.3;
+/** A bean that is faster than that, m/s, takes the lens past walls just as well; it is slower than the hand, and the lens has time to arrive more softly. */
+const PASSING = 1;
+const GENTLY = 2;
 /** Leaves come behind the bean all of a sudden and stop nobody: the lens leaves them in about this time, s. */
 const RUSTLES = 0.3;
 
@@ -332,14 +335,16 @@ export class Eye {
         by.y = Math.min(0, Math.max(at.y + this.goes.y * s - (FALLS * s * s) / 2, lands) + 0.42 - this.focus.y);
         haste = Math.max(haste, (this.dist - l.ahead(by, along((d) => add(at0(d), by), into, goal))) / t);
       }
+      // Only walls count here, too: over ground that rises the lens goes up.
       const spins = Math.abs(this.turns);
-      if (spins > TURNING) {
+      if (spins > TURNING || Math.hypot(this.goes.x, this.goes.z) > PASSING) {
+        const arrives = spins > TURNING ? ARRIVES : GENTLY;
         const most = Math.min(SEES, ROUND / spins);
         const n = Math.max(4, Math.ceil((most * spins) / EVERY));
         for (let i = 1; i <= n; i++) {
           const t = most * (i / n) ** (n > 5 ? 1 : 1.5);
           const by = v3(this.goes.x * Math.min(t, halts), 0, this.goes.z * Math.min(t, halts));
-          haste = Math.max(haste, (ARRIVES * (this.dist - l.ahead(by, back, this.turns * t))) / t);
+          haste = Math.max(haste, (arrives * (this.dist - l.ahead(by, goal, this.turns * t))) / t);
         }
       }
       const crown = leaves(nodes, head, scale(dir, -1), back);

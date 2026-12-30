@@ -417,6 +417,29 @@ test('turned by hand beside a wall the lens comes in before it, and is never pus
   }
 });
 
+test('past a wall that the lens has behind it, it comes in and goes out again, and is never pushed', () => {
+  const seen = new Set<string>();
+  for (const b of WALLS.filter((w) => !seen.has(w.kind) && seen.add(w.kind))) for (const off of [0.5, 1.5]) for (const look of [0, Math.PI / 4, -Math.PI / 4]) for (const pace of [4.4, 7.2]) {
+    const long = b.half![0] + 4;
+    const ends = [-long, long].map((x) => beside(b, x, b.half![2] + off));
+    if (ends.some((p) => Math.abs(p.y - b.y - 0.55) > 0.3)) continue;
+    const e = lens();
+    [e.yaw, e.pitch] = [b.yaw + look, -0.2];
+    let [was, v] = [v3(), v3()];
+    let jolt = 0;
+    const n = ((2 * long) / pace) * 120;
+    for (let i = -120; i < n; i++) {
+      const at = beside(b, -long + (2 * long * Math.max(0, i)) / n, b.half![2] + off);
+      e.update(nobody, terrain, [], at, 1 / 120, 0, 0, 0, false);
+      const go = v3((e.pos.x - was.x) * 120, (e.pos.y - was.y) * 120, (e.pos.z - was.z) * 120);
+      if (i > 12) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
+      [was, v] = [{ ...e.pos }, go];
+      expect(inside(b, e.pos)).toBeLessThan(0.01);
+    }
+    expect(jolt, `${b.kind} ${off} ${look.toFixed(1)} ${pace}`).toBeLessThan(16);
+  }
+});
+
 describe('with walls that somebody has built', () => {
   beforeAll(() => RAPIER.init());
   test('the lens follows a bean calmly that squeezes between two of them', () => {

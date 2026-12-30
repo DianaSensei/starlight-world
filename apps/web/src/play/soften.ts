@@ -16,12 +16,15 @@ export class Soften {
   private goal: Vec | null = null;
   private readonly off = v3();
   private readonly pull = v3();
+  /** Where the guess went from the picture before to the last one, m. */
+  private went = v3();
   /** Speed upwards of the last picture, m/s. */
   rises = 0;
 
   forget(): void {
     this.goal = null;
     this.rises = 0;
+    this.went = v3();
     Object.assign(this.off, v3());
     Object.assign(this.pull, v3());
   }
@@ -31,12 +34,21 @@ export class Soften {
     if (goal) {
       const d = v3(to.x - goal.x - carried.x, to.y - goal.y - carried.y, to.z - goal.z - carried.z);
       if (stops) {
-        // Along a wall it is no matter how the legs would have gone, only how fast.
+        // Along a wall it is no matter how the legs would have gone, only how fast. But one that goes back all of a sudden has been pushed, by a cart
+        // that came the other way, or has thought better of the side it slides off to: that is a jump.
+        const { went } = this;
+        const back = Math.min(0, d.x * went.x + d.z * went.z) / Math.max(1e-9, went.x * went.x + went.z * went.z);
+        this.went = v3(d.x, 0, d.z);
+        off.x -= back * went.x;
+        off.z -= back * went.z;
+        d.x -= back * went.x;
+        d.z -= back * went.z;
         const long = Math.hypot(d.x, d.z);
         const over = Math.max(0, 1 - ((Math.hypot(by.x, by.z) + SPARE) * dt) / Math.max(1e-6, long));
         off.x -= d.x * over;
         off.z -= d.z * over;
       } else {
+        this.went = v3(by.x * dt, 0, by.z * dt);
         off.x -= d.x - by.x * dt;
         off.z -= d.z - by.z * dt;
       }
