@@ -6,6 +6,7 @@ import type { Tool } from './hands';
 import { Bearing } from './bearing';
 import { friends, sitter } from './friends';
 import { belly, pierSpot, Slowly } from './pull';
+import { emptyBoxes } from './reach';
 import { homeward, onward, TRIPS, type Trip } from './trips';
 
 /** What the hands are busy with, and the machine the player sits in. */
@@ -196,10 +197,9 @@ export class Carting {
     const { trip } = this;
     const { short, piece } = trip;
     const boxes = trip.holds === 'box';
-    // Beside a box that is free it only spoils.
-    const free = boxes ? this.freeBox(m, cart.con) : null;
-    const loose = (id: number): boolean => !!free && !m.items.get(id)?.boxed;
-    const n = cart.load.size - [...cart.load].filter(loose).length;
+    const free = this.freeBox(m, cart.con);
+    const loose = this.beside(m, cart);
+    const n = cart.load.size - loose.size;
     const all = goods.length;
     const own = goods.includes(carry);
     // Whoever takes one over by hand goes their own way.
@@ -214,7 +214,7 @@ export class Carting {
     let beside = false;
     for (const id of goods) {
       const p = m.items.get(id)?.track.p;
-      if (!p || (cart.load.has(id) && !loose(id)) || this.held.has(id) || p.y < (trip.afloat ? ADRIFT : 1.4)) continue;
+      if (!p || (cart.load.has(id) && !loose.has(id)) || this.held.has(id) || p.y < (trip.afloat ? ADRIFT : 1.4)) continue;
       left++;
       const d = Math.hypot(p.x - cart.p.x, p.z - cart.p.z) < (trip.afloat ? FAR : NEAR) ? Math.hypot(p.x - me.x, p.z - me.z) : Infinity;
       if (d < least) [next, least, beside] = [p, d, cart.load.has(id)];
@@ -266,15 +266,14 @@ export class Carting {
     const s = partPose(con, seat!);
     return { p: a, side: rotate(qConj(s.q), sub(free[0].at, s.p)).x > 0 ? 'bên trái' : 'bên phải' };
   }
-  /** An icebox of the machine with nothing in it. */
+  /** An icebox of the machine with nothing in it, for goods that belong in one. */
   private freeBox(m: Mirror, con: ConView): Vec | null {
-    const full = [...m.items.values()].filter((i) => i.boxed).map((i) => i.track.p);
-    for (const p of con.parts) {
-      if (p.kind !== 'icebox') continue;
-      const at = partPose(con, p).p;
-      if (!full.some((q) => Math.hypot(q.x - at.x, q.y - at.y, q.z - at.z) < CELL)) return at;
-    }
-    return null;
+    const box = this.trip.holds === 'box' && emptyBoxes(m, con)[0];
+    return box ? partPose(con, box).p : null;
+  }
+  /** Goods on the floor beside a box that is free: there they only spoil. */
+  private beside(m: Mirror, { con, load }: Cart): Set<number> {
+    return new Set(this.freeBox(m, con) ? [...load].filter((id) => !m.items.get(id)?.boxed) : []);
   }
 
   private drive(m: Mirror, cart: Cart, goods: readonly number[]): Aid {
@@ -282,12 +281,13 @@ export class Carting {
     const { p, load } = cart;
     const more = trip.holds === 'clamp' && load.size < goods.length ? this.ahead(m, cart, goods) : null;
     if (more && Math.hypot(more.p.x - p.x, more.p.z - p.z) < LEFT) return { sign: signAt('Kẹp nốt thùng này', more.p.x, more.p.y + 0.9, more.p.z), line: [`Giữ được ${load.size}/${goods.length} thùng. Lùi ra rồi lái cho tay kẹp ${more.side} chạm thùng còn lại, hoặc qua cầu luôn rồi về chở chuyến sau.`] };
+    const loose = this.beside(m, cart).size;
     // Whoever sat down too soon hears of what still lies beside it.
     const rest = goods.filter((id) => {
       const q = m.items.get(id)?.track.p;
       return q && !load.has(id) && !this.held.has(id) && Math.hypot(q.x - p.x, q.z - p.z) < NEAR;
     }).length;
-    const has: Aid['line'] = rest ? [`Mới xếp ${load.size}/${goods.length} ${trip.piece}, còn ${rest} ở gần đây. Bấm `, ['E'], ' xuống xếp nốt, hoặc chở chuyến sau. '] : [`Chở ${load.size}/${goods.length} ${trip.piece}. `];
+    const has: Aid['line'] = loose ? [`Mới cất ${load.size - loose}/${goods.length} ${trip.piece} vào thùng giữ nhiệt, ${loose} ${trip.piece} còn nằm ngoài. Bấm `, ['E'], ` ${trip.afloat ? 'rời thuyền' : 'xuống xe'}, cất nốt cho khỏi hỏng. `] : rest ? [`Mới xếp ${load.size}/${goods.length} ${trip.piece}, còn ${rest} ở gần đây. Bấm `, ['E'], ' xuống xếp nốt, hoặc chở chuyến sau. '] : [`Chở ${load.size}/${goods.length} ${trip.piece}. `];
     const to = onward(trip, p);
     if (to) {
       const end = to === trip.road.at(-1);
