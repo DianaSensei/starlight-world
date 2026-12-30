@@ -746,7 +746,7 @@ export class App {
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time, { tool: hands.tool, pulls: !!hands.pull, ride: ride?.con }), this.coach);
-      if (hands.asks(this.coach)) hud.note({ kind: 'info', text: 'Có bạn dựng xong món này rồi, bản vẽ đã cất.' });
+      if (hands.asks(this.coach)) hud.note({ kind: 'info', text: 'Chỗ này không cần bản vẽ nữa, đã cất.' });
       hud.check.frame(playing && !ride ? hands.bench() : null, t.orders.some((o) => o.from));
       hud.angling = this.rod.info;
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);

@@ -31,6 +31,8 @@ const PATIENCE = 20;
 /** Whoever is this near to the middle of its floor and this far above it rides along, m: not who stands beside it. */
 const ABOARD = 2.2;
 const UP = 0.5;
+/** The floor of a boat that swims lies lower than that, whatever the waves, m. */
+const DRY = 1.6;
 /** The cart lines up with the bridge between these places before it, m, and what it is to drive at stays so far ahead of it. */
 const RUNUP = [6.5, 0.5] as const;
 const LOOKS = 5;
@@ -76,9 +78,9 @@ export class Carting {
     const carry = m.players.get(m.you)?.carry ?? 0;
     const late = cart?.load.size ? this.late(m, cart, goods, time) : null;
     // On the way with goods nobody stops to build.
-    if (cart?.load.size && hold.ride === cart.con && !this.sunk(cart)) return late ?? this.drive(m, cart, goods);
+    if (cart?.load.size && hold.ride === cart.con && !this.lost(cart)) return late ?? this.drive(m, cart, goods);
     // First out of the water, then the bridge.
-    if (cart && hold.ride === cart.con && this.sunk(cart)) return this.build(m, cart, asked, hold);
+    if (cart && hold.ride === cart.con && this.lost(cart)) return this.build(m, cart, asked, hold);
     return (this.trip.order === 'cart' ? this.floor(m, cart, time, asked, hold) : null) ?? this.build(m, cart, asked, hold) ?? this.stow(m, cart!, goods, carry, me, hold, late);
   }
 
@@ -128,7 +130,10 @@ export class Carting {
 
   private build(m: Mirror, cart: Cart | null, { touch }: Asked, hold: Hold): Aid | null {
     const { plan, name, short, needs, yard, afloat } = this.trip;
-    if (cart && this.sunk(cart)) return { sign: signAt('Xe ở dưới này', cart.p.x, cart.p.y + 1.6, cart.p.z), line: ['Xe rơi xuống nước rồi. ', ...(hold.ride === cart.con ? ['Bấm ', ['E'], ' xuống xe, nhìn vào xe rồi bấm '] : ['Nhìn vào xe, bấm ']), ['B'], ', chọn Tháo cả máy để lấy lại hết linh kiện, rồi ráp lại trên bờ.'] as Aid['line'] };
+    if (cart && this.lost(cart)) {
+      const [said, there, back] = afloat ? ['Thuyền nằm trên cạn, không chạy được. ', 'Thuyền ở đây', 'dưới nước, chỗ có nhãn vàng.'] : ['Xe rơi xuống nước rồi. ', 'Xe ở dưới này', 'trên bờ.'];
+      return { sign: signAt(there, cart.p.x, cart.p.y + 1.6, cart.p.z), line: [said, ...(hold.ride === cart.con ? ['Bấm ', ['E'], ` ${afloat ? 'rời thuyền' : 'xuống xe'}, nhìn vào ${short} rồi bấm `] : [`Nhìn vào ${short}, bấm `]), ['B'], `, chọn Tháo cả máy để lấy lại hết linh kiện, rồi ráp lại ${back}`] as Aid['line'] };
+    }
     if (cart?.seat && this.goes(cart.able)) return null;
     if (cart) return { line: [`Thẻ Khám máy cho biết ${short} còn thiếu gì. Thiếu linh kiện thì bấm `, ['M'], touch ? '.' : ' mua.'] };
     const sign = signAt(`Ráp ${short} ở đây`, yard.x, yard.y + HIGH, yard.z);
@@ -140,8 +145,9 @@ export class Carting {
     return this.trip.afloat ? able.driver && (able.floats ?? 0) > 0 && able.served > 0 : able.driven > 0 && able.served > 0;
   }
 
-  private sunk({ p }: Cart): boolean {
-    return !this.trip.afloat && p.y < 1.4 && this.terrain.ground(p.x, 4, p.z) < 1;
+  /** In the canal with a cart, up on the land with a boat: from there it gets nowhere. */
+  private lost({ p }: Pick<Cart, 'p'>): boolean {
+    return this.trip.afloat ? p.y > DRY : p.y < 1.4 && this.terrain.ground(p.x, 4, p.z) < 1;
   }
 
   private stow(m: Mirror, cart: Cart, goods: readonly number[], carry: number, me: Vec, hold: Hold, late: Aid | null): Aid {
@@ -240,7 +246,7 @@ export class Carting {
         if (l.y > low * CELL && l.y < (low + 6) * CELL && (['x', 'z'] as const).every((k) => l[k] > (box[k][0] - 0.5) * CELL && l[k] < (box[k][1] + 0.5) * CELL)) load.add(id);
       }
       const p = v3(body.p.x + at.x, body.p.y + at.y, body.p.z + at.z);
-      const rank = load.size * 100 - Math.hypot(p.x - me.x, p.z - me.z) - (this.goes(able) ? 0 : 50);
+      const rank = load.size * 100 - Math.hypot(p.x - me.x, p.z - me.z) - (this.goes(able) ? 0 : 50) - (this.trip.afloat && this.lost({ p }) ? 1000 : 0);
       if (rank <= most) continue;
       most = rank;
       // The drawing looks along x; whoever builds their own may have it look along z.

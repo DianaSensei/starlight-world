@@ -20,8 +20,8 @@ export interface Board {
   con: number;
   load: ReadonlySet<number>;
 }
-/** A place on the ground where something is to be built: the drawing that is meant, none for a foundation, and how many quarters it is turned there, for a way out. `exact`: half a metre beside it, or turned another way, it would be of no use. */
-export type Foot = Vec & { plan?: PresetId; yaw?: number; exact?: true };
+/** A place on the ground where something is to be built: the drawing that is meant, none for a foundation, and how many quarters it is turned there, for a way out. `exact`: half a metre beside it, or turned another way, it would be of no use. `wet`: on dry land it would be of no use. */
+export type Foot = Vec & { plan?: PresetId; yaw?: number; exact?: true; wet?: true };
 /** What to do next, where, and the pull that does it. */
 export interface Aid {
   line: Line;

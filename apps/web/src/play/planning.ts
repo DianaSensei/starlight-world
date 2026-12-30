@@ -1,6 +1,7 @@
 import type { Mirror } from '@starlight/net';
-import { add, blueprintCost, blueprintLevel, CELL, footing, gridCentre, localRot, turnBlueprint, v3, type Blueprint, type Cell, type Command, type Part, type ResourceNode, type Terrain } from '@starlight/sim';
+import { add, blueprintCost, blueprintLevel, CELL, dist, footing, gridCentre, localRot, PRESETS, turnBlueprint, v3, type Blueprint, type Cell, type Command, type Part, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import type { Ghost } from '../view/world';
+import type { Foot } from './bridge';
 import { lacking, offer } from './cost';
 import type { Tip } from './hands';
 import { bumps, clutterAt, type Clutter, type Hit } from './pick';
@@ -28,6 +29,18 @@ interface Aimed {
   ghosts: Ghost[];
 }
 
+/** Whether the drawing of that name is what that place is asked for. */
+export const meant = (foot: Foot | null, name: string): boolean => !!foot?.plan && PRESETS[foot.plan].name === name;
+/** Within so many metres of a place where only the very spot will do, that drawing goes up there or not at all. */
+const ROUND = 20;
+/** Why the drawing that is asked for may not go up where it is pointed at: it would be of no use there, and nobody would know why. */
+export function astray(foot: Foot | null, name: string, hit: Hit | null, me: Vec, reach: number): string | undefined {
+  if (!foot || !hit || !meant(foot, name)) return;
+  const fine = foot.wet ? hit.t === 'ground' && hit.water : !foot.exact || dist(hit.at, foot) > ROUND;
+  if (fine) return;
+  if (dist(me, foot) > reach) return 'Còn xa nhãn vàng, lại gần rồi dựng';
+  return foot.wet ? 'Phải dựng dưới nước, chỗ có nhãn vàng' : 'Phải dựng đúng chỗ có nhãn vàng';
+}
 /** A drawing in the hands. It goes up where it is pointed at, or as near to that as there is room for it; where only the very place will do, it waits until that is free. */
 export class Planning {
   private turned: { plan: Blueprint; yaw: number; out: Blueprint; r: number } | null = null;
@@ -39,7 +52,7 @@ export class Planning {
 
   constructor(private readonly m: Mirror, private readonly nodes: () => readonly ResourceNode[], private readonly terrain: Terrain) {}
 
-  aim(plan: Blueprint, yaw: number, hit: Hit | null, lift: number, exact = false): Aimed {
+  aim(plan: Blueprint, yaw: number, hit: Hit | null, lift: number, exact = false, stray?: string): Aimed {
     const { m, terrain } = this;
     const tip: Tip = { title: plan.name, lines: [], keys: [['Chuột trái', 'Dựng'], ...(exact ? [] : [['R', 'Xoay'] as [string, string]]), ['Lăn chuột', 'Nâng, hạ'], ['Chuột phải', 'Thôi']] };
     if (!hit) {
@@ -72,7 +85,8 @@ export class Planning {
     }
     const cost = blueprintCost(b);
     const lvl = blueprintLevel(b);
-    let bad = !m.town?.sandbox && lvl > (m.town?.level ?? 1) ? `Cần cấp ${lvl}` : lacking(m, cost);
+    // Said before what it costs: nobody buys the parts of a boat and then finds it on the square.
+    let bad = stray ?? (!m.town?.sandbox && lvl > (m.town?.level ?? 1) ? `Cần cấp ${lvl}` : lacking(m, cost));
     const o = gridCentre(at.x, at.y, at.z);
     bad ??= footing(terrain, b, o);
     const all = !bad;

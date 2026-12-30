@@ -147,6 +147,30 @@ test('boat: whoever only follows the signs lands crates and melons at the fishin
   expect(signs.filter((t, i) => signs.indexOf(t) === i)).toEqual(['Ráp thuyền ở đây', 'Ôm món này', 'Đặt lên thuyền', 'Lên lái', 'Đi tới đây', 'Đỗ ở đây']);
 }, 60000);
 
+test('boat: one that was built on the square is to be taken apart, and one on the water counts before it', () => {
+  const { h, w, m, cmd, go, wait } = town('boat');
+  const trip = TRIPS.find((t) => t.order === 'boat')!;
+  const carting = new Carting(w.terrain, trip);
+  const hold: Hold = { tool: { t: 'none' }, pulls: false };
+  let now = 0;
+  const say = (): Aid => carting.next(m, m.town!.orders.find((o) => o.id === 'boat')!.items, (now += 1), { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, hold)!;
+  go(-4, 49);
+  cmd({ c: 'stamp', plan: presetPlan('boat'), x: 0, y: 6, z: 98, yaw: 0 });
+  wait(60);
+  const [dry] = [...m.cons.values()].filter((c) => c.parts.some((p) => p.kind === 'float'));
+  expect(say().sign!.text).toBe('Thuyền ở đây');
+  expect(say().line.flat().join('')).toMatch(/^Thuyền nằm trên cạn.*Tháo cả máy.*dưới nước/);
+  hold.ride = dry;
+  expect(say().line.flat().join('')).toContain('Bấm E rời thuyền');
+  hold.ride = undefined;
+  go(48.6, 49);
+  cmd({ c: 'stamp', plan: presetPlan('boat'), x: Math.floor(trip.yard.x * 2), y: 0, z: Math.floor(trip.yard.z * 2), yaw: 3 });
+  wait(120);
+  expect(m.cons.size).toBeGreaterThan(1);
+  expect(say().sign!.text).toBe('Ôm món này');
+  h.game.world.dispose();
+}, 30000);
+
 test('the next place to drive at lies ahead, never behind', () => {
   const pho = TRIPS.find((t) => t.order === 'pho')!;
   expect(onward(pho, v3(21, 3, 36))).toBe(pho.road[0]);

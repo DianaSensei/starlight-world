@@ -1,9 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type Peer } from '@starlight/net';
-import { buildPreset, resourceNodes, toBlueprint, v3, type Vec } from '@starlight/sim';
+import { buildPreset, presetPlan, resourceNodes, toBlueprint, v3, type Vec } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import type { Hit } from './pick';
-import { Planning } from './planning';
+import { astray, Planning } from './planning';
 
 beforeAll(() => RAPIER.init());
 const cart = toBlueprint(buildPreset('cart'), 'Xe thồ');
@@ -102,4 +102,23 @@ test('where only the very place will do it waits until that is free, and says wh
   const { cmd, tip } = aim();
   expect(cmd).toMatchObject({ c: 'stamp', x: -120, z: 106, yaw: 0 });
   expect(tip.lines).toEqual([]);
+});
+
+test('the drawing of a boat that is asked for goes up on the water only, and says so before anything is bought', () => {
+  const { h, plans } = town(48, 49);
+  const boat = presetPlan('boat');
+  const yard = { ...v3(52.2, 0, 49.2), plan: 'boat', wet: true } as const;
+  const me = v3(48, 3.6, 49);
+  const quay = onGround(v3(40, h.game.world.terrain.ground(40, 99, 49), 49));
+  const says = (hit: Hit, by = me): string | undefined => plans.aim(boat, 3, hit, 0, false, astray(yard, boat.name, hit, by, 9)).tip.bad;
+  expect(plans.aim(boat, 3, quay, 0, false, astray(yard, boat.name, quay, me, 9))).toMatchObject({ cmd: null, tip: { bad: 'Phải dựng dưới nước, chỗ có nhãn vàng' } });
+  expect(says(quay, v3(4, 3.6, 49))).toBe('Còn xa nhãn vàng, lại gần rồi dựng');
+  expect(says(onGround(v3(52.2, 0, 49.2), true))).toBeUndefined();
+  // Another drawing goes where it likes, and so does a mast far from the bell.
+  expect(astray(yard, 'Xe thồ', quay, me, 9)).toBeUndefined();
+  const spot = { ...v3(-48.25, 3, 30.75), plan: 'mast', exact: true } as const;
+  const mast = presetPlan('mast').name;
+  expect(astray(spot, mast, onGround(v3(-52, 3, 30)), v3(-59, 3.6, 27), 9)).toBe('Còn xa nhãn vàng, lại gần rồi dựng');
+  expect(astray(spot, mast, onGround(v3(-51, 3, 30)), v3(-54, 3.6, 29), 9)).toBe('Phải dựng đúng chỗ có nhãn vàng');
+  expect(astray(spot, mast, onGround(v3(-10, 3, 40)), v3(-12, 3.6, 40), 9)).toBeUndefined();
 });
