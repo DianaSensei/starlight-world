@@ -153,7 +153,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 6 | Sửa lỗi | Đứng trên thuyền mà đi đụng vách, hàng, bạn hay xe thì đẩy cả con thuyền đi | Tựa vào vách 5 giây: bè nằm trong 0,4 m (trước đó 27 m) | Đang làm |
 | 7 | Điều chỉnh | Đi chậm qua khe giữa bến và thuyền không còn rơi xuống nước | Khe tới 1 m, đi ở nửa tốc độ: không ngã lần nào trong 33 lần (trước đó 11) | Đang làm |
 | 8 | Điều chỉnh | Camera không giật khi đi sau xe, thuyền, nhà: vật lọt vào giữa thì nhìn xuyên qua trong chốc lát thay vì lao vào | Khung nhìn không đổi tốc quá 16 m/s: đi sau xe, thuyền còn 10 (trước đó 241), đi quanh nhà còn 10,3 (trước đó 39,5) | Xong (#587) |
-| 9 | Điều chỉnh | Hình nhẹ ở Bến Xưởng đêm giông và đêm bão tuyết, phần còn thiếu của 0.4.0 | Mức Cao, máy M1 Pro, cỡ hình 1,4: không quá 13 ms, hình trông như cũ | Đang làm |
+| 9 | Điều chỉnh | Hình nhẹ ở Bến Xưởng đêm giông và đêm bão tuyết, phần còn thiếu của 0.4.0 | Mức Cao, máy M1 Pro, cỡ hình 1,4: không quá 13 ms, hình trông như cũ | Xong (#591) |
 | 10 | Sửa lỗi | Nhãn nhiệt độ của hàng để cạnh nhau chồng lên nhau trên điện thoại | Hai thùng kem cạnh nhau ở 844 × 390: một nhãn "2 × −14 °C", không chồng mép | Đang làm |
 | 11 | Điều chỉnh | Thêm chi tiết nhìn gần ở những chỗ của ba đơn cuối: sân bay trên đồi, Đảo Mây, Đèn Lớn lúc tối và lúc sáng | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; mỗi chỗ tốn thêm không quá 0,3 ms | Chưa làm |
 | 12 | Tính năng | Bản đồ (phím M, nút Bản đồ trên điện thoại): ảnh chụp quần đảo từ trên cao, ngày và đêm; thấy mình, bạn, xe thuyền, đơn, đường đua, mọi thứ đã xây; cắm cờ thì có biển dẫn tới | Mở dưới 100 ms; ở 667 × 331 và 1512 × 860 không chữ nào chồng chữ nào, thẻ không che bản đồ; cắm cờ rồi đi tới nơi thì cờ tự nhổ | Đang làm |
@@ -165,7 +165,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 18 | Điều chỉnh | Game mượt hơn mà hình không đổi: bớt việc thừa của trang và của card ở mỗi khung hình | Ảnh cùng góc, cùng giờ trước và sau không khác nhau; bớt ít nhất một nửa rác và một phần tư thời gian của trang ở chợ đêm; không bớt chi tiết, vật thể hay cỡ hình | Đang làm |
 | 19 | Điều chỉnh | Card không còn chép qua chép lại những thứ không ai nhìn: bộ đệm chiều sâu của khung vẽ cuối, phần màu của bản đồ bóng, một lần xóa thừa | Bốn cảnh ở mức Cao: ảnh trước và sau không lệch một điểm nào; mỗi khung hình nhẹ đi ít nhất 1 ms ở chợ, nhà và bờ biển | Xong (#588) |
 | 20 | Sửa lỗi | Trình duyệt ngắt card đồ hoạ rồi trả lại thì nhà và cỏ không còn được vẽ nữa. Giờ trang tự lưu và mở lại phố | Card ngắt một lần: vào lại đúng phố, còn nguyên Xu; ở phố chung thì về đúng chỗ đang đứng. Ngắt lần nữa trong một phút, hoặc 8 giây không trở lại: trang chờ một cái bấm chứ không tự nạp mãi | Xong (#590) |
-| 21 | Điều chỉnh | Mẫu chỉ mang phần chương trình vẽ mà nó cần: vật đứng yên không mang phần đung đưa, bơi, trôi; màu sơn trộn ở góc thay vì ở từng điểm ảnh | Mức Cao, cỡ hình 1,4: chợ và nhà nhẹ đi ít nhất 0,3 ms, trang không chậm đi; ảnh trước và sau ở tám cảnh không điểm nào lệch quá một bậc màu | Đang làm |
+| 21 | Điều chỉnh | Mẫu chỉ mang phần chương trình vẽ mà nó cần: vật đứng yên không mang phần đung đưa, bơi, trôi; màu sơn trộn ở góc thay vì ở từng điểm ảnh | Mức Cao, cỡ hình 1,4: chợ và nhà nhẹ đi ít nhất 0,3 ms, trang không chậm đi; ảnh trước và sau ở tám cảnh không điểm nào lệch quá một bậc màu | Xong (#591) |
 
 **Tiêu chí đạt**
 
