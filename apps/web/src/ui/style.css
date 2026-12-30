@@ -628,14 +628,10 @@ h2 .edition { margin-left: 10px; }
 #ui .one .acts .jump:active { background: #ffe08a; }
 #ui .one .acts .main { background: rgb(20 23 56 / .8); color: var(--text); font-weight: 500; font-size: 14px; min-height: 40px; }
 .touch .menu-keys, .touch .tip .keys { display: none; }
-/* The buttons are below on the right, so words go above. */
-.touch .tip { transform: translateY(-100%); }
+/* The buttons are below on the right, so words go above; where exactly is up to hud.ts. */
+.touch .tip { left: 0; top: 0; transform: translateY(-100%); }
 .touch .tip:not(:empty) { max-width: min(280px, calc(50vw - 40px)); }
-/* Beside a sign that hangs over the same thing: half of one is up to 70 px wide. */
-.touch .tip { left: calc(50% + 72px); }
-.touch .tip.hung { left: calc(50% + 54px); }
 .touch .tip:not(.hung, :empty) { max-width: min(280px, calc(50vw - 82px)); }
-.touch.hud:has(.find) .tip { transform: translateY(-14px); }
 .touch .slot { width: 44px; height: 44px; pointer-events: auto; z-index: 2; }
 .touch .slot .ico { width: 32px; height: 32px; }
 .touch .veil { z-index: 3; }
@@ -704,7 +700,9 @@ h2 .edition { margin-left: 10px; }
 .touch .dash .big { font-size: 25px; }
 .touch .says, .touch.hud:has(.race:not([hidden])) .says { top: 48px; }
 /* Here the buttons at the top take two rows. */
-@media (max-width: 860px) { .touch .says, .touch.hud:has(.race:not([hidden])) .says { top: 80px; } }
+@media (max-width: 860px) { .touch .says, .touch.hud:has(.race:not([hidden])) .says { top: 94px; } }
+/* Beside the orders, not over them. */
+@media (max-width: 960px) { .touch .says { left: calc(max(10px, env(safe-area-inset-left)) + 218px); right: max(10px, env(safe-area-inset-right)); width: auto; transform: none; } }
 .touch .banner { padding: 8px 18px 10px; border-radius: 16px; }
 .touch .banner strong { font-size: 22px; }
 .touch .banner p { font-size: 13.5px; }
@@ -717,6 +715,8 @@ h2 .edition { margin-left: 10px; }
 .touch .finds { right: max(10px, env(safe-area-inset-right)); top: 66px; width: 250px; }
 .touch .find p { font-size: 12px; }
 .touch .toasts { max-width: 40vw; font-size: 13px; }
+/* Two buttons side by side reach far into the picture: what is announced ends before them, and rather takes a second line. */
+@media (max-width: 960px) { .touch .toasts { align-self: flex-start; justify-items: start; max-width: calc(100% - 196px); } .touch .toast { border-radius: 17px; text-wrap: balance; } }
 .touch .chat { bottom: 60px; width: 240px; }
 /* The column is told how wide it may be: a long row of tabs would else push the close button off the screen. */
 .touch .panel { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); gap: 9px; }
@@ -754,6 +754,16 @@ h2 .edition { margin-left: 10px; }
   .touch .bar { gap: 3px; }
   .touch .slot { width: 36px; }
   .touch .orders, #ui.touch .coach { width: 172px; }
+  .touch .says { left: calc(max(10px, env(safe-area-inset-left)) + 180px); top: 80px; }
+  .touch .says > :empty { display: none; }
+  /* What is announced has the strip between the buttons at the top and those of a thing with many uses, the newest alone. */
+  .touch .toasts { max-width: calc(100% - 66px); font-size: 12.5px; line-height: 1.3; }
+  .touch .toast { padding: 6px 13px; }
+  .touch .toast:not(:last-child) { display: none; }
+  /* Those take two rows, so that they end below the middle, where the thing itself is seen. */
+  .acts { gap: 8px; }
+  #ui .acts .hints button { font-size: 12.5px; min-height: 38px; padding: 4px 9px; }
+  #ui .acts .hints .main { font-size: 15px; min-height: 46px; padding: 4px 12px; }
   .touch .menu-pads { left: calc(max(10px, env(safe-area-inset-left)) + 179px); max-width: calc(100vw - 354px); }
   .touch .tip:not(:empty) { font-size: 12px; padding-bottom: 6px; }
   /* A size stands beside its name, and where somebody is told what to do next the order needs no words of its own: else one reaches up to the buttons and the other down to the slots. */
