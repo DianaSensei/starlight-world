@@ -29,6 +29,10 @@ test.each([['kit.bin', 250], ['dress.bin', 40]] as const)('the shipped models of
     for (let i = 0; i < n; i++) off = Math.max(off, Math.abs(Math.hypot(m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]) - 1));
     expect(off, m.name).toBeLessThan(1e-5);
     expect([...m.col, ...m.surf].every((x) => x >= 0 && x <= 1), m.name).toBe(true);
+    // Colour and paint are mixed at the corners. That is the same as at every pixel only where all three corners take equally much paint.
+    let uneven = 0;
+    for (let i = 0; i < m.idx.length; i += 3) if (m.surf[m.idx[i] * 4 + 3] !== m.surf[m.idx[i + 1] * 4 + 3] || m.surf[m.idx[i] * 4 + 3] !== m.surf[m.idx[i + 2] * 4 + 3]) uneven++;
+    expect(uneven, m.name).toBe(0);
   }
 });
 
