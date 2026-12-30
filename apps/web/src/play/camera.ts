@@ -318,8 +318,13 @@ export class Eye {
       if (air === 'hop' && !carrier) for (const t of AHEAD) {
         const by = v3(this.goes.x * Math.min(t, halts), 0, this.goes.z * Math.min(t, halts));
         const lands = floorUnder(near, terrain, v3(at.x + by.x, at.y, at.z + by.z)) + STANDS;
-        if (lands > at.y - EDGE) continue;
-        by.y = Math.min(0, Math.max(at.y + this.goes.y * t - (FALLS * t * t) / 2, lands) + 0.42 - focus.y);
+        const y = at.y + this.goes.y * t - (FALLS * t * t) / 2;
+        if (lands > at.y - EDGE) {
+          // Over the gap: from there on it is on its feet again.
+          if (y <= lands) break;
+          continue;
+        }
+        by.y = Math.min(0, Math.max(y, lands) + 0.42 - focus.y);
         drops.push({ by, back: along((d) => add(at0(d), by), into, goal), spare: COMES * t });
       }
       const walls = lane(near.filter((c) => c.anchored || !isMachine(c.parts)), head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns, halts, drops);

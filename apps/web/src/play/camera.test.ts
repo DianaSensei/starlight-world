@@ -406,6 +406,45 @@ describe('nothing that happens to the bean takes the lens along with a leap', ()
     expect(e.pos.y).toBeGreaterThan(0.3);
   });
 });
+describe('behind a bean in the air', () => {
+  /** Runs along x over ground of its own making; `path` tells where the bean is and whether it is in the air. How near the lens came to it, m, and how fast, m/s. */
+  const run = (ground: (x: number) => number, path: (t: number) => { at: Vec; air: boolean }, secs: number, pitch: number): { least: number; rate: number; goal: number } => {
+    const me = { grounded: true, feet: 0 };
+    const m = { ...nobody, players: new Map([[1, me]]), you: 1, time: 0, shown: 0 } as unknown as Mirror & { time: number; shown: number };
+    const land = { ground: (x: number) => ground(x), at: (x: number) => ground(x) } as unknown as Terrain;
+    const e = lens();
+    [e.yaw, e.pitch] = [Math.PI / 2, pitch];
+    let [was, least, rate] = [0, 99, 0];
+    for (let i = -90; i < secs / STEP; i++) {
+      const { at, air } = path(Math.max(0, i * STEP));
+      me.grounded = !air;
+      m.time = m.shown = 2 + i * STEP;
+      e.update(m, land, [], at, STEP, 0, 0, 0, false);
+      const far = Math.hypot(e.pos.x - at.x, e.pos.y - at.y, e.pos.z - at.z);
+      if (i > 0) {
+        least = Math.min(least, Math.hypot(e.pos.x - at.x, e.pos.z - at.z));
+        rate = Math.max(rate, (was - far) / STEP);
+      }
+      was = far;
+    }
+    return { least, rate, goal: 4.6 * Math.cos(e.pitch) };
+  };
+  test('that hops from stone to stone over deep gaps the lens stays where it is', () => {
+    const { least, goal } = run((x) => (((x % 4.5) + 4.5) % 4.5 < 1.5 ? 4 : 0), (t) => {
+      const s = t % 0.625;
+      return { at: v3(1.2 + 7.2 * t, 4.55 + (s < 0.5 ? 6.5 * s - 13 * s * s : 0), 0), air: s < 0.5 };
+    }, 3, -0.2);
+    expect(least).toBeGreaterThan(goal - 0.4);
+  });
+  test('that walks off a high edge the lens comes nearer in good time, and not all at once', () => {
+    const { rate } = run((x) => (x < 0 ? 3 : 0), (t) => {
+      const s = Math.max(0, t - 0.4);
+      const y = 3.55 - 13 * s * s;
+      return { at: v3(4.4 * (t - 0.4), Math.max(0.55, y), 0), air: s > 0 && y > 0.55 };
+    }, 2, -0.05);
+    expect(rate).toBeLessThan(10);
+  });
+});
 test('turned by hand beside a wall the lens comes in before it, and is never pushed', () => {
   const seen = new Set<string>();
   for (const b of WALLS.filter((w) => !seen.has(w.kind) && seen.add(w.kind))) for (const off of [0.5, 1, 3]) for (const rate of [1.5, 4, 8]) {
