@@ -34,7 +34,7 @@ export function plansPanel(h: PanelHost): HTMLElement {
     return el(`div.card.plan${locked ? '.off' : ''}${fits ? '.fits' : ''}`, el('div.shot', h.picture(b), fits && el('span.rule', `Hợp đơn ${fits}`), locked && el('span.lock', `Mở ở phố cấp ${lvl}`), extra.length > 0 && el('div.tools', ...extra)),
       el('h3', b.name, el('span.soft.num', size(b))), text && el('p.soft', text),
       el('div.foot', !locked && (kinds.length ? el('div.kinds', { title: bagText(cost) }, 'Thiếu', ...kinds.map((k) => el('span', { title: MATS[k].name }, icon(`m_${k}`, 'mini'), `${short[k]}`))) : el('div.ready', { title: bagText(cost) }, 'Đủ nguyên liệu'))),
-      el('div.foot', el('div', !locked && buyRest(h, cost)), el('button.go', { disabled: locked, onclick: () => { if (!t.sandbox && !has(t.bag, cost)) h.toast('info', 'Chưa đủ nguyên liệu, bấm M để mua phần còn thiếu.'); h.pickPlan(b); h.close(); } }, 'Dựng')));
+      el('div.foot', el('div', !locked && buyRest(h, cost)), el('button.go', { disabled: locked, onclick: () => { if (!t.sandbox && !has(t.bag, cost)) h.toast('info', h.touch ? 'Chưa đủ nguyên liệu, chạm Mua đủ là có.' : 'Chưa đủ nguyên liệu, bấm M để mua phần còn thiếu.'); h.pickPlan(b); h.close(); } }, 'Dựng')));
   };
   const ready = (): Node[] => {
     const t = h.m.town!;

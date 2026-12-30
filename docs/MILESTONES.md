@@ -72,7 +72,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | --- | --- | --- | --- | --- |
 | 1 | Tính năng | Nhãn dẫn từng bước cho bốn đơn cấp 2: phở nóng, chuông báo bão, đèn đường, hàng ra Làng Chài | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả bốn đơn | Xong (#544, chơi chung #550) |
 | 2 | Tính năng | Làm xong đơn đèn đường thì cả phố tối sáng lên thật | Ảnh 21 giờ trước và sau đơn: mặt đường sáng hơn ít nhất 25 %, đèn soi lên đường ướt và mặt kênh, mức Thấp cũng thấy khác; card tốn thêm không quá 0,4 ms | Xong (#546): mặt đường sáng hơn 74 %, card tốn thêm tối đa 0,23 ms |
-| 3 | Tính năng | Mang phố riêng vào phố chung để bạn bè cùng xây tiếp | Mở phố riêng thành phố chung bằng một nút; công trình, hàng, Xu và đơn còn nguyên; phố riêng không mất | Máy chủ xong (#548), nút trên trang đang làm |
+| 3 | Tính năng | Mang phố riêng vào phố chung để bạn bè cùng xây tiếp | Mở phố riêng thành phố chung bằng một nút; công trình, hàng, Xu và đơn còn nguyên; phố riêng không mất | Xong (#548, #551) |
 | 4 | Điều chỉnh | Phố chung: đậu của mình đáp phím ngay | Bước đầu dưới 80 ms, đứng lại dưới 90 ms, kể cả khi đường truyền chậm 40 ms mỗi chiều (trước đó 200 và 247 ms); không lấn vào tường, không giật khi máy chủ trả lời | Xong (#545) |
 | 5 | Điều chỉnh | Phím nhảy dễ hơn | Chạm nhanh cỡ nào cũng tính; sớm 120 ms trước khi chạm đất hay muộn 100 ms sau mép vẫn nhảy; nhấn sát đất không bung đèn lồng | Xong (#545) |
 | 6 | Điều chỉnh | Lái xe không say: xe xoay tại chỗ thì khung nhìn không đảo qua đảo lại | Giữ trái hay phải 9 giây với cả bốn xe mẫu: khung nhìn không tự xoay (trước đó đảo qua lại 43 độ mỗi giây), thả phím mới từ từ về sau xe | Xong (#542) |
@@ -82,7 +82,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 10 | Điều chỉnh | Phố chung lưu dày hơn, và mở bảng Tạm dừng là lưu | Máy chủ mất điện thì phố lùi lại không quá 10 giây (trước đó 60); mở Tạm dừng xong thì cửa sổ khác thấy phố mới nhất | Xong (#542, #545) |
 | 11 | Sửa lỗi | Phở, kem nguội hay chảy ngay lúc còn nằm trong kho | Nhấc lên mới bắt đầu tính; hỏng thì lời dẫn nói cách gọi lại hàng | Xong (#544) |
 | 12 | Sửa lỗi | Cầm linh kiện ngắm quá tầm thì nó nhảy về sát chân | Ngắm xa cỡ nào linh kiện cũng dừng ở chỗ xa nhất còn với tới, không nhảy | Xong (#545) |
-| 13 | Sửa lỗi | Điện thoại nhỏ: thẻ tên món khuất sau nút vàng, nhãn dẫn đè nhãn khác, thông báo đè thẻ đơn | Chơi bốn đơn cấp 2 bằng ngón tay ở bề ngang 568, 667 và 844: không chữ nào bị chữ hay nút khác che quá 3 giây | Chưa làm |
+| 13 | Sửa lỗi | Điện thoại nhỏ: thẻ tên món khuất sau nút vàng, nhãn dẫn đè nhãn khác, thông báo đè thẻ đơn | Chơi bốn đơn cấp 2 bằng ngón tay ở bề ngang 568, 667 và 844: không chữ nào bị chữ hay nút khác che quá 3 giây | Xong (#552) |
 | 14 | Điều chỉnh | Góp ý khi chơi: thêm chi tiết nhìn gần, ở đúng những chỗ của bốn đơn: nồi phở, chuông trên chòi gác, cột đèn chợ, bến Làng Chài | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; nồi phở nóng nhìn khác nồi nguội; chợ tốn thêm không quá 0,3 ms | Xong (#553) |
 | 15 | Điều chỉnh | Góp ý khi chơi: mở lại trang thì hình không vấp vì thử lại cỡ hình quá nặng | Mở trang lần hai rồi chơi 5 phút: dưới 0,3 % hình trễ | Xong (#543); lượt chơi đủ 5 phút đo lúc cắt bản |
 | 16 | Điều chỉnh | Góp ý khi chơi: ống kính không nhảy khi đậu rơi xuống sau tường, nhảy từ bờ kênh xuống nước, ngồi vào ghế | Tốc độ ống kính giữa hai hình liền nhau không đổi quá 16 m/s trong cả ba cảnh (trước đó 154, 47 và 105) | Xong (#549) |
