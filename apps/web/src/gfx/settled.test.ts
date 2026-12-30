@@ -1,5 +1,6 @@
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
+import { Observable } from '@babylonjs/core/Misc/observable';
 import { expect, test } from 'vitest';
 import { lineUp, settle, settleSkin, type Holes } from './settled';
 
@@ -101,7 +102,8 @@ test('only what is there is handed over: glass first and as it was, the rest by 
   };
   const bare = { name: 'bare', isEnabled: () => true, material: null, subMeshes: undefined } as unknown as AbstractMesh;
   const [a, b, c, d, e] = [thing('a', 9), thing('b', 4, true), thing('c', 7), thing('d', 9), thing('e', 2, true)];
-  const s = { meshes: [a, b, c, d, bare, e], getActiveMeshCandidates: () => ({ data: [], length: 0 }) } as unknown as Parameters<typeof lineUp>[0];
+  const [come, gone] = [new Observable<AbstractMesh>(), new Observable<AbstractMesh>()];
+  const s = { meshes: [a, b, c, d, bare, e], getActiveMeshCandidates: () => ({ data: [], length: 0 }), onNewMeshAddedObservable: come, onMeshRemovedObservable: gone } as unknown as Parameters<typeof lineUp>[0];
   const stir = lineUp(s);
   const names = (): string => {
     const { data, length } = s.getActiveMeshCandidates();
@@ -116,6 +118,14 @@ test('only what is there is handed over: glass first and as it was, the rest by 
   expect(names()).toBe('bare e c a d');
   stir();
   expect(names()).toBe('bare e a d c');
-  s.meshes.push(thing('f', 9));
+  const f = thing('f', 9) as unknown as AbstractMesh;
+  s.meshes.push(f);
+  come.notifyObservers(f);
   expect(names()).toBe('bare e a d f c');
+  // One gone and another come between two pictures: as many as before.
+  const g = thing('g', 10) as unknown as AbstractMesh;
+  s.meshes[s.meshes.indexOf(f)] = g;
+  gone.notifyObservers(f);
+  come.notifyObservers(g);
+  expect(names()).toBe('bare e a d g c');
 });

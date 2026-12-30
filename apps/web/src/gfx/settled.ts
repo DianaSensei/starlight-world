@@ -58,13 +58,13 @@ export function settleSkin(m: Pick<Material, 'isReadyForSubMesh'>, stir: () => v
  * shader come one after the other, because every change of it means telling the card about sun, air and shadows again. What can be seen
  * through stays first and in its old order. Returns what to call when a shader has changed.
  */
-export function lineUp(s: Pick<Scene, 'meshes' | 'getActiveMeshCandidates'>): () => void {
+export function lineUp(s: Pick<Scene, 'meshes' | 'getActiveMeshCandidates' | 'onNewMeshAddedObservable' | 'onMeshRemovedObservable'>): () => void {
   const data: AbstractMesh[] = [];
   let all: AbstractMesh[] = [];
   let stirred = true;
   const shader = (m: AbstractMesh): number => (m.material?.needAlphaBlendingForMesh(m) === false ? (m.subMeshes?.[0]?.effect?.uniqueId ?? 0) : -1);
   s.getActiveMeshCandidates = () => {
-    if (stirred || all.length !== s.meshes.length) {
+    if (stirred) {
       stirred = false;
       const keys = new Map(s.meshes.map((m) => [m, shader(m)]));
       all = [...s.meshes].sort((a, b) => keys.get(a)! - keys.get(b)!);
@@ -73,5 +73,9 @@ export function lineUp(s: Pick<Scene, 'meshes' | 'getActiveMeshCandidates'>): ()
     for (const m of all) if (m.isEnabled()) data[length++] = m;
     return { data, length };
   };
-  return () => void (stirred = true);
+  const stir = (): void => void (stirred = true);
+  // Not by their number: one gone and one come between two pictures leaves it as it was.
+  s.onNewMeshAddedObservable.add(stir);
+  s.onMeshRemovedObservable.add(stir);
+  return stir;
 }
