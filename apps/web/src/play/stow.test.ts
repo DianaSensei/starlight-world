@@ -3,7 +3,10 @@ import { Host, Mirror } from '@starlight/net';
 import { Builder, dist, gridCentre, norm, presetPlan, STORY, sub, v3, type Command, type Vec } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
+import type { WorldView } from '../view/world';
+import type { Eye } from './camera';
 import { Carting } from './carting';
+import { Hands } from './hands';
 import { pick } from './pick';
 import { Reach } from './reach';
 import { TRIPS } from './trips';
@@ -107,6 +110,67 @@ test('with the near box full the tub goes from the quay into the one on the far 
   h.game.world.dispose();
 });
 
+test('a box that was on offer stays so while the boat drifts off a little, and is not offered from there anew', () => {
+  const { h, m, you, world, wait, boat, boxes, at } = quay();
+  world.setLive(world.constructs.get(boat.id)!, true);
+  const { id } = world.spawnItem('cream', { x: 20, y: 4, z: 44 });
+  wait(120);
+  const own = m.players.get(you.id)!;
+  const b = at(boxes.reduce((p, q) => (at(p).x < at(q).x ? p : q)));
+  const from = (reach: Reach, far: number, y = 1.62): string => {
+    const me = v3(b.x - Math.sqrt(far * far - (y - b.y) ** 2), y, b.z);
+    Object.assign(own.track.p, me);
+    own.faceNow = Math.PI / 2;
+    // The view goes over it, out to the sea.
+    const hit = reach.find(null, 'stow', { pos: v3(me.x - 3.4, 4, me.z), dir: norm(v3(1, -0.2, 0)), yaw: Math.PI / 2 }, id);
+    return hit?.t === 'part' ? hit.part.kind : 'nothing';
+  };
+  const reach = new Reach(m, world.terrain, () => []);
+  expect([3, 3.4, 3.8, 4.1].map((far) => from(reach, far))).toEqual(['icebox', 'icebox', 'icebox', 'icebox']);
+  expect(from(reach, 4.7)).toBe('nothing');
+  expect(from(reach, 4.1)).toBe('nothing');
+  // In the gap between quay and boat a bean goes under for a moment.
+  const sunk = new Reach(m, world.terrain, () => []);
+  expect([2, 2.3, 2.6].map((up) => from(sunk, 2.9, b.y - up))).toEqual(['icebox', 'icebox', 'icebox']);
+  expect(from(new Reach(m, world.terrain, () => []), 2.9, b.y - 2.3)).toBe('nothing');
+  h.game.world.dispose();
+});
+
+test('with a box for it near, a tub is not let go of into the water by a key that comes too early', () => {
+  const { h, m, you, world, bean, wait, cmd, boat, boxes, at } = quay();
+  world.setLive(world.constructs.get(boat.id)!, true);
+  wait(120);
+  const sent: Command[] = [];
+  const eye = { pos: v3(), dir: v3(), yaw: 0, pitch: -0.2, near: 0 };
+  const view = { nodes: [], ropes: { list: [] }, machines: { highlight: null }, kites: { aim: undefined } };
+  const hands = new Hands(m, view as unknown as WorldView, world.terrain, eye as unknown as Eye, (c) => sent.push(c));
+  /** What E would do for somebody at the edge of the quay with that in the arms, who looks out to the sea beside the boat. */
+  const asks = (kind: 'cream' | 'melon', z: number): [Command | null, string] => {
+    const { id } = world.spawnItem(kind, { x: 48.6, y: 2.4, z });
+    bean.body.setTranslation({ x: 49.7, y: 1.62, z }, true);
+    wait(4);
+    cmd({ c: 'grab', item: id });
+    expect(bean.carry).toBe(id);
+    const { x, y } = m.players.get(you.id)!.track.p;
+    Object.assign(eye, { pos: v3(x - 3.4, y + 1.6, z), dir: norm(v3(1, -0.2, 0)), yaw: Math.PI / 2 });
+    m.players.get(you.id)!.faceNow = Math.PI / 2;
+    hands.update();
+    const out: [Command | null, string] = [hands.action, hands.tip!.lines.join(' ')];
+    cmd({ c: 'drop' });
+    world.removeItem(id);
+    wait(4);
+    return out;
+  };
+  const beside = Math.max(...boxes.map((p) => at(p).z)) + 4.4;
+  expect(asks('cream', beside)).toEqual([null, 'Lại gần thùng giữ nhiệt rồi bấm E để cất vào']);
+  // A melon swims, and without a box there is nothing better.
+  expect(asks('melon', beside)[0]).toMatchObject({ c: 'drop' });
+  for (const b of boxes) world.fix(world.spawnItem('cream', { x: 20, y: 4, z: 40 }).id, boat.id, b.id, true);
+  wait(30);
+  expect(asks('cream', beside)[0]).toMatchObject({ c: 'drop' });
+  h.game.world.dispose();
+});
+
 test('whoever looks at the floor of another machine puts the tub there, and not into the box behind it', () => {
   const { h, m, you, world, wait, boat, boxes, at } = quay();
   world.setLive(world.constructs.get(boat.id)!, true);
@@ -163,6 +227,9 @@ test('a tub that lies on the floor beside a free box does not count as loaded', 
   expect(say().sign).toBe('Ôm thùng kem này');
   expect(say().line).toMatch(/^Thùng kem này nằm ngoài thùng giữ nhiệt.*cho lạnh \(1\/2\)\.$/);
   // Whoever sits at the wheel already is not told that all of it is loaded.
+  expect(say(con)).toEqual({ sign: 'Thùng kem này nằm ngoài', line: 'Khoan chạy đã. Bấm E rời thuyền, ôm thùng kem này cất vào thùng giữ nhiệt cho khỏi hỏng.' });
+  // And whoever means to go is told what they leave behind.
+  now += 20;
   expect(say(con).line).toMatch(/^Mới cất 1\/2 thùng kem vào thùng giữ nhiệt, 1 thùng kem còn nằm ngoài\. Bấm E rời thuyền/);
   bean.body.setTranslation({ x: 49.6, y: 1.8, z: deck.z }, true);
   wait(10);

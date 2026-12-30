@@ -17,7 +17,7 @@ import { below, BUMPS, parked, pick, taken, type Hit } from './pick';
 import { astray, meant, Planning } from './planning';
 import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
-import { emptyBoxes, markOf, Reach, spoils } from './reach';
+import { boxBy, emptyBoxes, markOf, Reach, spoils } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, underfoot, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
 import { myCloth, potting } from './pots';
@@ -56,6 +56,8 @@ const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'ro
 /** Parts a vehicle has on both sides: they go down in pairs unless told otherwise. */
 const PAIRS = new Set<PartKind>(['wheel', 'motor', 'fan', 'float', 'rocket']);
 const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
+/** So far below the middle of the bean nobody sets down what spoils, with a box for it near, m. */
+const DEEP = 1.3;
 const THROW: [string, string] = ['Giữ chuột trái', 'Ngắm rồi ném'];
 export const BUILD_REACH = 9;
 const USE_REACH = 3.4;
@@ -701,6 +703,12 @@ export class Hands {
           return;
         }
         this.land = landing(m, this.terrain, view.nodes, this.me, this.eye.yaw, hit, it);
+        if ((!this.land || (this.land.yaw === undefined && this.land.foot.y < this.me.y - DEEP)) && spoils(it.kind) && boxBy(m, this.me)) {
+          // Nothing but water there, or the rim of a boat far below: the key came a step too early for the box.
+          this.tip = { title: name, lines: ['Lại gần thùng giữ nhiệt rồi bấm E để cất vào'], keys: [THROW] };
+          this.cmd = this.land = null;
+          return;
+        }
         if (!this.land) return;
         this.cmd = { c: 'drop', at: this.land.at, yaw: this.land.yaw };
         if (hit?.t === 'part' && !hit.con.anchored && this.land.yaw === undefined && this.land.r < 0.25) {

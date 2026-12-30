@@ -26,8 +26,12 @@ const FAR = 40;
 const ADRIFT = -0.6;
 /** Goods that have just left somebody's hands are still on their way in the picture, s: nobody is sent after them yet. */
 const LANDS = 0.6;
-/** For so long a driver is asked to wait for a friend who is bringing a piece, s: they may have other plans with it. */
+/** For so long a driver is asked to wait for a friend who is bringing a piece, or for one that would spoil where it lies, s: they may have other plans with it. */
 const PATIENCE = 20;
+/** Goods this near to the store have not been fetched yet, m: there they keep. */
+const STORED = 4;
+/** Whoever is this near to a piece that lies about is there to pick it up, m. */
+const BY = 5;
 /** With anything this near to the middle of a yard there is no room for a drawing, m. */
 const ROOM = 2;
 /** Whoever is this near to the middle of its floor and this far above it rides along, m: not who stands beside it. */
@@ -35,6 +39,7 @@ const ABOARD = 2.2;
 const UP = 0.5;
 /** The floor of a boat that swims lies lower than that, whatever the waves, m. */
 const DRY = 1.6;
+const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** What a clamp holds is this near to the middle of its mouth, m. */
 const BITES = 0.55;
 /** Two pieces this near to each other are driven at together, m, and one that is left behind is given up for this trip from here on. */
@@ -73,6 +78,8 @@ export class Carting {
   private readonly held = new Map<number, number>();
   /** Since when a friend has been bringing a piece to the cart, s. */
   private since = 0;
+  /** Since when a piece that spoils has been lying outside while somebody sits at the wheel, s. */
+  private out = 0;
   /** Where the drawing is to go up, and when that was last looked at, s. */
   private room: Foot | null = null;
   private roomAt = -1;
@@ -101,7 +108,7 @@ export class Carting {
     const carry = m.players.get(m.you)?.carry ?? 0;
     const late = cart?.load.size ? this.late(m, cart, goods, time) : null;
     // On the way with goods nobody stops to build.
-    if (cart?.load.size && hold.ride === cart.con && !this.lost(cart)) return late ?? this.drive(m, cart, goods);
+    if (cart?.load.size && hold.ride === cart.con && !this.lost(cart)) return late ?? this.spilt(m, cart, goods, time) ?? this.drive(m, cart, goods);
     // First out of the water, then the bridge.
     if (cart && hold.ride === cart.con && this.lost(cart)) return this.build(m, cart, time, asked, hold);
     return (this.trip.rows ? this.floor(m, cart, time, asked, hold) : null) ?? this.build(m, cart, time, asked, hold) ?? (this.trip.holds === 'clamp' ? this.bite(m, cart!, goods, hold) : this.stow(m, cart!, goods, carry, me, hold, late));
@@ -112,6 +119,20 @@ export class Carting {
     const who = friends(m).find((p) => goods.includes(p.carry) && Math.hypot(p.track.p.x - cart.p.x, p.track.p.z - cart.p.z) < NEAR);
     this.since = who ? this.since || time : 0;
     return who && time - this.since < PATIENCE ? { line: [`${who.name} đang mang ${this.trip.piece} tới. Đợi xếp lên rồi hãy chạy.`] } : null;
+  }
+  /** A piece that would spoil lies outside, on the floor or fallen off, and there is a box for it: that comes before the way. */
+  private spilt(m: Mirror, cart: Cart, goods: readonly number[], time: number): Aid | null {
+    const { piece, afloat, stock } = this.trip;
+    const lies = this.freeBox(m, cart.con) ? goods.flatMap((id) => {
+      const it = m.items.get(id);
+      const p = it?.track.p;
+      return p && !it.boxed && !this.held.has(id) && Math.hypot(p.x - cart.p.x, p.z - cart.p.z) < LEFT && Math.hypot(p.x - stock.x, p.z - stock.z) > STORED ? [p] : [];
+    })[0] : undefined;
+    this.out = lies ? this.out || time : 0;
+    if (!lies || time - this.out > PATIENCE) return null;
+    const friend = friends(m).find((p) => !p.seated && dist(p.track.p, lies) < BY);
+    if (friend) return { line: [`Một ${piece} còn nằm ngoài, ${friend.name} đang ở gần đó. Đợi cất vào thùng giữ nhiệt rồi hãy chạy.`] };
+    return { sign: signAt(`${capital(piece)} này nằm ngoài`, lies.x, lies.y + 0.8, lies.z), line: ['Khoan chạy đã. Bấm ', ['E'], ` rời ${afloat ? 'thuyền' : 'xe'}, ôm ${piece} này cất vào thùng giữ nhiệt cho khỏi hỏng.`] };
   }
   /** What is wrong with a piece of the goods, if nobody would take it any more. */
   private spoilt(m: Mirror, id: number): string | null {
