@@ -69,8 +69,9 @@ const SHIFTS = 0.2;
 const BUMPS = 0.16;
 /** The lens stays so high above the water, m. */
 const AFLOAT = 0.32;
-/** Whoever jumps in from high up goes down so far, m, and is back in a moment. */
+/** Whoever jumps in from high up goes down so far, m, or for a moment farther. The lens goes after it once it has stayed there so long, s. */
 const SUNK = -2.6;
+const STAYS = 0.6;
 /** A bean stands so high above its feet, m, and falls so fast, m/s². */
 const STANDS = 0.55;
 const FALLS = 26;
@@ -124,6 +125,7 @@ export class Eye {
   near = 0;
   /** The bean is under water, and the lens goes there with it. */
   diving = false;
+  private sunk = 0;
   /** A cloth is over the eyes of the bean: the lens goes behind it, too, and stays there. */
   blind = false;
   shake = 0;
@@ -318,7 +320,8 @@ export class Eye {
       return v3(focus.x + right.x * out1 * out, focus.y + dip + this.lift.at * out + over, focus.z + right.z * out1 * out);
     };
     const at0 = (d: number): Vec => addScaled(pivot(d), dir, -d);
-    const swims = !this.diving && at.y > SUNK;
+    this.sunk = at.y > SUNK ? 0 : this.sunk + dt;
+    const swims = !this.diving && this.sunk < STAYS;
     const ground = groundOf(terrain);
     // While the bean floats, the lens stays out of the water instead of cutting through its surface.
     const floor = (p: Vec): number => (swims ? Math.max(ground(p), AFLOAT) : ground(p));

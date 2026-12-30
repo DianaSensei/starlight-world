@@ -395,6 +395,13 @@ describe('nothing that happens to the bean takes the lens along with a leap', ()
     expect(jolt).toBeLessThan(14);
     expect(e.pos.y).toBeGreaterThan(0.3);
   });
+  test('and from higher up, for a moment deep below', () => {
+    const deep = (t: number): number => -0.9 - 2 * (1 - Math.exp(-7.5 * (t - 0.79)));
+    const path = (t: number): Vec => v3(-26 - 3 * t, t < 0.2 ? 3.6 : t < 0.79 ? 3.6 - 13 * (t - 0.2) ** 2 : t < 1.3 ? deep(t) : deep(1.3) + (-0.3 - deep(1.3)) * Math.min(1, (t - 1.3) / 0.6), 24);
+    const { jolt, e } = follow(path, 3, -Math.PI / 2);
+    expect(jolt).toBeLessThan(14);
+    expect(e.pos.y).toBeGreaterThan(0.3);
+  });
 });
 test('turned by hand beside a wall the lens comes in before it, and is never pushed', () => {
   const seen = new Set<string>();
