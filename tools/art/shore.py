@@ -581,6 +581,55 @@ def d_dock1(s):
         z = -5.2 + i * .42
         buoy(s, (.5, -.12 - .07 * (i % 2), z), c, .11)
         s.rod((.5, 0, z), (.42, .32, z), .008, 'rope', 4)
+    # Where boats unload: chalked on the planks, to be read from the water, with a derrick of bamboo and two lamps that are lit all night.
+    for z in (-1.32, 1.32):
+        s.box((-.72, .0335, z), (1.5, .003, .05), 'chalk', 0)
+    for x in (-1.46, .02):
+        s.box((x, .0335, 0), (.05, .003, 2.69), 'chalk', 0)
+    with s.place((-.62, .036, 0), (0, PI / 2, 0)):
+        s.text((0, 0, 0), 'DỠ HÀNG', .4, 'chalk', (-PI / 2, 0, 0), 2.2)
+    with s.place((-1.16, .036, 0), (0, PI / 2, 0)):
+        s.text((0, 0, 0), 'LÀNG CHÀI', .17, 'chalk', (-PI / 2, 0, 0), 1.3)
+    foot, top = (-2.16, .02, -1.75), (-1.3, 2.75, -1.6)
+    s.limb([foot, (-1.78, 1.2, -1.69), top], .055, .042, 'bamboo', 10, 4, .06)
+    for q in ((-2.24, .02, -.85), (-2.24, .02, -2.5)):
+        s.limb([q, (-1.52, 2.05, -1.64)], .036, .03, 'bamboo2', 8, 3, .05)
+    for i in range(4):
+        s.torus((-1.52, 2.02 + i * .026, -1.64), .062, .012, 'rope', 'y', 12, 5, 1, (0, 0, -.3))
+    s.cyl((-1.3, 2.62, -1.6), .062, .035, 'wood2', 'z', 14, .006)
+    s.torus((-1.3, 2.7, -1.6), .03, .009, 'iron2', 'z', 10, 5)
+    # A sling with two melons hangs from it, and its rope is belayed at the foot.
+    s.limb([(-1.24, 2.62, -1.6), (-1.24, 1.28, -1.6)], .009, .009, 'rope', 5, 1, 0)
+    s.limb([(-1.36, 2.62, -1.6), (-1.72, 1.4, -1.66), (-2.02, .5, -1.7)], .009, .009, 'rope', 5, 3, 0)
+    for i in range(3):
+        s.torus((-2.05, .46 + i * .022, -1.72), .068, .01, 'rope', 'y', 12, 5, 1, (0, 0, -.3))
+    for i, (x, y, z) in enumerate(((-1.3, .86, -1.68), (-1.18, .9, -1.5))):
+        s.ball((x, y, z), .145, 'melon', (1.12, .96, 1), 14)
+        for j in range(6):
+            b = j / 6 * TAU
+            s.limb([(x + math.cos(b) * .147 * math.sin(t) * 1.12, y + math.cos(t) * .141, z + math.sin(b) * .147 * math.sin(t)) for t in (.3, .9, 1.57, 2.2, 2.8)], .008, .008, 'melon2', 4, 2, 0)
+    for j in range(8):
+        b = j / 8 * TAU
+        c, d = math.cos(b), math.sin(b)
+        s.limb([(-1.24, 1.28, -1.6), (-1.24 + c * .2, 1.0, -1.59 + d * .24), (-1.24 + c * .22, .84, -1.59 + d * .27), (-1.24 + c * .1, .7, -1.59 + d * .12), (-1.24, .68, -1.59)], .0055, .0055, 'rope', 4, 3, 0)
+    for y, r in ((1.06, .17), (.92, .235), (.78, .19)):
+        s.torus((-1.24, y, -1.59), r, .005, 'rope', 'y', 16, 4)
+    for z, k in ((-1.02, 1), (-2.2, .84)):
+        # Storm lamps on the legs of the derrick.
+        t = .68 if z > -1.6 else .62
+        x, y = -2.24 + (.72 * t), .02 + 2.03 * t
+        q = -.85 - .79 * t if z > -1.6 else -2.5 + .86 * t
+        s.rod((x, y, q), (x + .13, y + .02, q), .009, 'iron2', 5)
+        s.torus((x + .13, y - .05, q), .05 * k, .004, 'iron2', 'z', 12, 4)
+        s.lathe((x + .13, y - .3 * k, q), [(.05 * k, 0), (.055 * k, .02 * k), (.045 * k, .035 * k)], 'iron2', 12)
+        s.lathe((x + .13, y - .3 * k, q), [(.036 * k, .035 * k), (.052 * k, .08 * k), (.05 * k, .12 * k), (.032 * k, .165 * k)], 'glow', 12)
+        s.lathe((x + .13, y - .3 * k, q), [(.036 * k, .165 * k), (.058 * k, .175 * k), (.03 * k, .215 * k), (0, .225 * k)], 'iron2', 12)
+    # Two oars and a cone hat wait against the edge of the bank.
+    for i, z in enumerate((2.2, 2.42)):
+        s.rod((-2.2, .05, z), (-2.34, 1.72, z + .16 - i * .06), .019, 'wood', 7)
+        s.box((-2.213, .24, z + .017), (.022, .46, .135), 'wood2', .012, (0, 0, .083))
+    s.lathe((-2.12, .86, 2.62), [(.2, 0), (.1, .1), (0, .165)], 'straw', 18, 0, (0, 0, -1.2))
+    s.rod((-2.33, .9, 2.62), (-2.1, .94, 2.62), .014, 'wood2', 6)
 
 
 @model

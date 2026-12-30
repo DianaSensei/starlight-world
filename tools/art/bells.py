@@ -1,12 +1,13 @@
 """Bronze bells for Phố Đậu: the wooden cot a bell hangs in, its body, its clapper with a leaf for the wind, and the big one as goods.
 The body has the lines of a Vietnamese temple bell: a loop of two dragons, straps that cross, lotus petals and a rim that opens."""
 import math
+import random
 
 from kit import SURF
 
 BELLS = {}
 PI, TAU = math.pi, math.tau
-SURF.update({'z_bronze': ('c08a42', .34, .85, 0, 0), 'z_bronze2': ('8f5c2b', .46, .8, 0, 0), 'z_worn': ('e6bd6c', .26, .9, 0, 0)})
+SURF.update({'z_bronze': ('c08a42', .34, .85, 0, 0), 'z_bronze2': ('8f5c2b', .46, .8, 0, 0), 'z_worn': ('e6bd6c', .26, .9, 0, 0), 'z_green': ('5f9c84', .8, .15, 0, 0)})
 
 # Radius and height of the outside, from the rim up. The axle is the origin.
 OUT = [(.196, -.385), (.2, -.372), (.194, -.35), (.176, -.314), (.163, -.27), (.156, -.22), (.151, -.17), (.144, -.13), (.128, -.1), (.096, -.079), (.05, -.068), (0, -.066)]
@@ -44,6 +45,17 @@ def body(s, k=1, lift=0):
             c = j / 8 * TAU
             y = -.28 + math.sin(c) * .031
             s.ball(at(outside(y) + .001, y, b + math.cos(c) * .031 / r), .0115 * k, 'z_bronze2', (1, 1, 1), 6)
+    # What it is there for, cast between the straps; and rain has drawn green runs down from the rings.
+    from fittings import outward, wrap
+    with s.place((0, -.186 * k + lift, 0)):
+        for i, word in enumerate(('PHỐ', 'ĐẬU', 'BÁO', 'BÃO')):
+            wrap(s, word, .158 * k, 0, .05 * k, 'z_worn', i / 4 * TAU, .84)
+    rnd = random.Random(11)
+    for i in range(15):
+        a, y = rnd.random() * TAU, (-.24, -.146, -.342)[i % 3]
+        r, l, w = outside(y - .012) + .0008, rnd.uniform(.014, .034), rnd.uniform(.0025, .005)
+        q = [at(r, y, a - w / r), at(r, y, a + w / r), at(outside(y - l) + .001, y - l, a)]
+        s.faces(outward([q], (0, y * k + lift, 0)), 'z_green')
     # Lotus petals that lie round the shoulder, in two rows.
     for i in range(24):
         a = i / 24 * TAU
@@ -101,3 +113,11 @@ def c_bell(s):
     """The bell of the lookout, 60 kg, standing on its rim."""
     k = 1.2
     body(s, k, .385 * k - .24)
+    # Around the loop is what the storm left of its rope.
+    c, d = math.cos(.62), math.sin(.62)
+    lie = lambda r, y, t=0: (c * r - d * t, y, d * r + c * t)  # noqa: E731
+    for i in range(3):
+        s.torus((0, .243 + i * .011, 0), .021, .0075, 'rope', 'z', 10, 5, 1, (0, .5 * i, 0))
+    s.limb([lie(.02, .25), lie(.075, .19), lie(.135, .13), lie(.186, .055, .004), lie(.2, -.05, .012), lie(.226, -.15, .012), lie(.265, -.218, .002), lie(.34, -.229, -.03)], .0088, .0085, 'rope', 6, 3, 0)
+    for t, r in ((-.062, .39), (-.044, .41), (-.026, .4), (-.012, .385)):
+        s.limb([lie(.337, -.229, -.029), lie((.337 + r) / 2, -.226, -.029 + (t + .029) * .7), lie(r, -.234, t)], .0045, .0012, 'rope', 4, 2, 0)
