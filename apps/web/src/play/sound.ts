@@ -328,6 +328,12 @@ export class Sound {
     this.tone(f * 1.12, 0.075, 0.05 * v, 'triangle', f * (letter % 3 ? 0.94 : 1.1));
     this.tone(f * 2.1, 0.05, 0.012 * v, 'sine', f * 1.9);
   }
+  /** Two soft drops: a friend has said something. */
+  word(): void {
+    if (this.ctx?.state !== 'running') return;
+    this.tone(hz(19), 0.12, 0.05);
+    this.tone(hz(24), 0.2, 0.045, 'sine', hz(24), 0.075);
+  }
   private near(at: Vec, reach = 40): number {
     const d = Math.hypot(at.x - this.ear.x, at.y - this.ear.y, at.z - this.ear.z);
     return Math.max(0, 1 - d / reach) ** 1.5;

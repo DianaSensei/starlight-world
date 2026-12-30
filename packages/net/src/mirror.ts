@@ -1,5 +1,6 @@
 import { BREATH, CellMap, climateAt, makerName, mayChange, type Cargo, type CastState, type Climate, type Construct, type FxId, type Part, type LionsState, type PotsState, type Quat, type Run, type TownState, tugAt, type TugState, type Vec, type WorldEvent, type Note, v3 } from '@starlight/sim';
-import type { GaugeRow, RopeRow, ServerMsg } from './protocol';
+import { speechOf } from './gossip';
+import type { GaugeRow, RopeRow, Said, ServerMsg } from './protocol';
 
 interface Sample {
   t: number;
@@ -126,6 +127,9 @@ export interface PlayerView {
   folk: number;
   /** Has lost the line; the town waits for them. */
   away: boolean;
+  /** Writes to the others just now, and speaks until then, by the time of the world. */
+  writes: boolean;
+  says: number;
   track: Track;
   face: number;
   faceNow: number;
@@ -208,7 +212,9 @@ export class Mirror {
   shown = 0;
   onEvents: (e: WorldEvent[]) => void = () => {};
   onNote: (n: Note) => void = () => {};
-  onChat: (from: number, text: string) => void = () => {};
+  /** Somebody says something. `onPast`: what was said before this page came in. */
+  onChat: (s: Said) => void = () => {};
+  onPast: (past: Said[]) => void = () => {};
   onTown: (t: TownState) => void = () => {};
   private gap = 1 / 60;
   private lastSnap = 0;
@@ -390,8 +396,18 @@ export class Mirror {
         return this.onEvents(m.events);
       case 'note':
         return this.onNote(m.note);
-      case 'chat':
-        return this.onChat(m.from, m.text);
+      case 'chat': {
+        const p = this.players.get(m.from);
+        if (p) [p.writes, p.says] = [false, this.shown + speechOf(m.text)];
+        return this.onChat(m);
+      }
+      case 'said':
+        return this.onPast(m.past);
+      case 'writes': {
+        const p = this.players.get(m.who);
+        if (p) p.writes = m.on;
+        return;
+      }
     }
   }
   private gauge(g: GaugeRow): void {
@@ -407,7 +423,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', folk: 0, away: false, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, sat: -99, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, lamp: 0, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0, rod: false };
+      v = { id, name: '', color: 0, hat: '', folk: 0, away: false, writes: false, says: -99, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, sat: -99, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, lamp: 0, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0, rod: false };
       this.players.set(id, v);
     }
     return v;
