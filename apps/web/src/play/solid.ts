@@ -13,7 +13,7 @@ export interface Floor {
   on?: { con: ConView; part: Part };
 }
 
-/** Heavier goods stop a bean, kg. */
+/** Heavier goods stop a bean, kg. Friends are lighter: they give way, and where the news has them is where they were. */
 const STOPS = 20;
 /** So high above the feet the round body of a bean begins, m. */
 const BELLY = 0.29;
@@ -97,7 +97,6 @@ export function bump(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
   // Goods and pigs are lower than a step, yet no foot steps over them: the body runs into them, unless it is up there already.
   const belly = Math.max(from.y, p.track.p.y - PLAYER_STAND) + BELLY;
   for (const i of m.items.values()) if (i.id !== p.carry && !i.boxed && near(i.track.p, 2) && weightOf(i) > STOPS && !m.taken(i.id)) ball(i.track.p, sizeOf(i), belly);
-  for (const o of m.players.values()) if (o !== p && !o.seated && !o.held && !o.flies && near(o.track.p, 2)) ball(o.track.p, PLAYER_RADIUS);
   const cons = [...m.cons.values()];
   for (const h of CHEST) {
     const hit = pickPart(cons, v3(from.x, from.y + h, from.z), dir, 0, max + PLAYER_RADIUS);
