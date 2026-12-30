@@ -48,6 +48,9 @@ for (const kind of kinds) {
       const gap = 0.5 + rnd() * 1.4;
       const x = mid.x + (side < 2 ? (side ? 1 : -1) * (W / 4 + gap) : (u * W) / 2);
       const z = mid.z + (side < 2 ? (u * L) / 2 : (side === 3 ? 1 : -1) * (L / 4 + gap));
+      // From far away: after a bean that is put a few metres further the lens takes its time, and it would be asked on its way.
+      body.setTranslation({ x: x + 60, y: 40, z }, true);
+      app.frame(1 / 60);
       body.setTranslation({ x, y: app.terrain.ground(x, 5, z) + 0.6, z }, true);
       body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       app.eye.yaw = Math.atan2(mid.x - x, mid.z - z) + (rnd() - 0.5) * 0.7;
