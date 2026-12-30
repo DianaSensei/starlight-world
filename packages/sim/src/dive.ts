@@ -113,6 +113,14 @@ export function stepDive(w: World, p: Player, dt: number): boolean {
   return true;
 }
 
+/** Out of the water into a seat: nothing else looks at how it got there while it sits. In a wreck deep down a diver stays one, or it would shoot up when it leaves. */
+export function dryOff(w: World, p: Player): void {
+  const m = p.seat ? w.machines.get(p.seat.c) : undefined;
+  const chair = m?.byId.get(p.seat!.p);
+  p.swim = false;
+  if (p.dive && m && chair && m.posOf(chair).y > UNDER) p.dive.under = false;
+}
+
 export function breathe(w: World, p: Player, d: Dive, at: Vec, dt: number): void {
   if (at.y > UNDER || p.seat || inSpring(at)) {
     d.air = Math.min(d.lung, d.air + FILL * dt);

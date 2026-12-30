@@ -64,6 +64,25 @@ test('whoever gets out of the water straight into a seat does not swim any more'
     expect([p.swim, !!p.dive?.under]).toEqual([false, false]);
     w.standUp(p);
   }
+  // On a wreck deep down it rests between two strokes, and nothing pulls it up when it leaves.
+  const wreck = new Builder();
+  wreck.box('iron', -1, 0, -1, 1, 0, 1);
+  wreck.put('seat', 0, 1, 0, { yaw: 1 });
+  const d = drop(w, wreck.con, 160, 0, 100);
+  run(w, 6);
+  const deep = w.machines.get(d.id)!.posOf(find(d, 'seat'));
+  expect(deep.y).toBeLessThan(-4);
+  p.body.setTranslation(v3(deep.x - 1.5, deep.y + 0.5, deep.z), true);
+  p.input.drive.down = 1;
+  run(w, 0.6);
+  w.sit(p, d.id, find(d, 'seat').id);
+  p.input.drive.down = 0;
+  run(w, 1);
+  expect(p.swim).toBe(false);
+  w.standUp(p);
+  run(w, 3);
+  expect(p.dive?.under).toBe(true);
+  expect(pos(p).y).toBeLessThan(deep.y + 2);
   w.dispose();
 });
 

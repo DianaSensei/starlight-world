@@ -113,6 +113,11 @@ function follow(id: string, idle = 0, parked = false): { signs: string[]; temps:
       wait(20);
       expect(bean.carry).toBe(0);
     } else if (text === 'Lên lái') {
+      if (trip.afloat) {
+        // Whoever just walks there from the edge of the quay ends in the gap.
+        go(49, 48);
+        expect(next()!.line.flat().join('')).toContain('Nhảy lên thuyền, tới ghế lái bấm E');
+      }
       const seat = machine!.parts.find((x) => x.kind === 'seat')!;
       const at = partPose(machine!, seat).p;
       bean.body.setTranslation({ x: at.x, y: at.y + 1, z: at.z }, true);
