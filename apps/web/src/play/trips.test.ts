@@ -365,7 +365,7 @@ test('cream: with a crate still outside, on the boat or in the water beside it, 
   cmd({ c: 'use', con: boat.id, part: seat.id });
   const guide = new Carting(w.terrain, trip);
   let now = 0;
-  const next = (secs = 0.3): Aid => guide.next(m, m.town!.orders.find((o) => o.id === 'cream')!.items, (now += secs), { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false, ride: m.cons.get(boat.id) })!;
+  const next = (secs = 0.3, sits = true): Aid => guide.next(m, m.town!.orders.find((o) => o.id === 'cream')!.items, (now += secs), { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false, ride: sits ? m.cons.get(boat.id) : undefined })!;
   const put = (p: Vec): void => {
     w.itemBody(second)!.setTranslation(p, true);
     w.itemBody(second)!.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -388,6 +388,9 @@ test('cream: with a crate still outside, on the boat or in the water beside it, 
     wait(4);
     // Whoever means to go all the same is shown the way in the end.
     expect(next(21).sign!.text).toBe('Đi tới đây');
+    // And who gets up and sits down again without it is told once more.
+    next(0.3, false);
+    expect(next().sign!.text).toBe('Thùng kem này nằm ngoài');
     put(v3(24, 4.4, 42));
     expect(next().sign!.text).toBe('Đi tới đây');
   }

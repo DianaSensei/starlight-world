@@ -107,6 +107,8 @@ export class Carting {
     }
     const carry = m.players.get(m.you)?.carry ?? 0;
     const late = cart?.load.size ? this.late(m, cart, goods, time) : null;
+    // Who gets up and sits down again is told anew.
+    if (!hold.ride) this.out = 0;
     // On the way with goods nobody stops to build.
     if (cart?.load.size && hold.ride === cart.con && !this.lost(cart)) return late ?? this.spilt(m, cart, goods, time) ?? this.drive(m, cart, goods);
     // First out of the water, then the bridge.
