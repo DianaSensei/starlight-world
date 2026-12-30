@@ -84,6 +84,8 @@ vec3 gC=vec3(0.);vec3 gS=vec3(0.);float gH=.3;float gR=.9;float gAsh=1.;float gO
 ${PRESSED}
 #endif
 ${WIDE}${LAVA}${SWASH}
+// A layer this thick hides whatever was there, however high that stands.
+#define SHUT .93
 void lay(float l,float k,vec2 p,vec2 dx,vec2 dy,float tile,float bump,vec3 tint,vec3 U,vec3 V){if(k<.004)return;
 vec4 a=textureGrad(surfA,vec3(p/tile,l),dx/tile,dy/tile);vec4 b=textureGrad(surfB,vec3(p/tile,l),dx/tile,dy/tile);if(l>4.5&&l<5.5)gAsh=a.a;
 k=smoothstep(.26,.74,k+(a.a-gH)*2.6*k*(1.-k));vec2 s=b.xy*2.-1.;gC=mix(gC,a.rgb*a.rgb*tint,k);gS=mix(gS,(U*s.x+V*s.y)*bump,k);gH=mix(gH,a.a,k);gR=mix(gR,b.z,k);}
@@ -128,20 +130,30 @@ float wob=(nc.r-.5)*.55+(n3-.5)*.2;
 float flat1=step(2.6,w.y)*step(.8,up);float mk=(1.-sst(25.3,25.65,length(g-vec2(14.,38.))+wob*.25))*flat1;vec2 hd=g-vec2(-72.,40.);float hr=length(hd);float hs=min(hr-8.6,max(min(min(abs(hd.x),abs(hd.y))-1.5,17.6-hr),hr-20.4));float hm=(1.-sst(-.17,.17,hs+wob*.4))*flat1;float hp=(1.-sst(13.3,13.7,length(g-vec2(24.,-62.))+wob*.3))*sst(23.,23.8,w.y);
 // The festival ground: the same place as FAIR of the rules.
 vec2 fd=g-vec2(-6.,11.4);vec2 fe=vec2(.8*fd.x-.6*fd.y,.6*fd.x+.8*fd.y);float fo=max(abs(fe.x)-12.,abs(fe.y)-8.);float mf=(1.-sst(-.07,.07,fo+wob*.08))*flat1*(1.-mk);
-// Nobody sees the snow under the ice.
+// Same line as roadX() of the rules; the courts lie on top of its ends.
+float rx=abs(g.x-22.-2.*sin(g.y*.08)*sst(13.,-3.,g.y));float road=(1.-sst(1.7,2.35,rx+wob*.7))*sst(-62.,-58.,g.y)*step(g.y,16.);
+road=max(road,(1.-sst(1.6,2.25,abs(g.y-40.)+wob*.7))*sst(-54.,-51.,g.x)*(1.-sst(-10.,-8.,g.x)));
+road*=sst(2.4,2.9,w.y)*sst(.6,.78,up);
+if(mf>.004)gT=mf;else gT=road;float trod=max(gT,max(mk,max(hm,hp)));
+float sn=cold*sst(.3,1.1,w.y+n2*.5);float as=hot*sst(.2,1.,w.y+n2*.4);
+// Weather: snow settles where the sky is open, thinner on trodden stone. Where it is closed nobody sees what lies below, and that is not computed at all.
+float op=1.;float sk=0.;if(airWet.x+airWet.y>.004){op=airOpen(vPositionW);float cv=airWet.y*op*(1.-hot)*(1.-cold)*sst(.25,.8,w.y+n3*.25);
+sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n2-.3*n3-.18*nb.a),0.,1.);}
 float po=abs(g.x-(${POND.x}.))<14.&&abs(g.y-(${POND.z}.))<14.?offPond(g):99.;
+if(sk<SHUT){
+// Nobody sees the snow under the ice.
 if(po>-1.6&&max(mk,max(hm,max(hp,mf)))<.999){
 float gr=sst(.8,1.75,w.y+n2*.8-.4)*(1.-dry*.93)*(1.-sst(.05,.6,cold))*(1.-sst(.05,.6,hot));
-// Where the grass is closed, nobody sees the sand under it, nor the grass under grass that lies the other way.
-if(gr<.93){${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}}
+// Where grass, snow or ash are closed, nobody sees the sand under them, nor the grass under grass that lies the other way.
+if(max(gr,max(sn,as))<SHUT){${lay('sand', '1.', 'mix(vec3(.88,.86,.84),vec3(1.05,1.01,.95),n2)', 0.5)}}
 if(gr>.003){vec3 tn=tnR;mat2 r2=mat2(.8,.6,-.6,.8);float sw=sst(.35,.65,nb.a*1.2-.2);
-if(sw<1.||gr<.93){${lay('grass', 'gr', 'tn', 0.62)}}
+if(sw<1.||gr<SHUT){${lay('grass', 'gr', 'tn', 0.62)}}
 if(sw>.01){vec3 c0=gC;vec3 s0=gS;float h0=gH;${lay('grass', 'gr', 'tn', 0.62, '(r2*g*.83+.37)', 'r2*gx*.83,r2*gy*.83', 'vec3(.8,0.,-.6)', 'vec3(.6,0.,.8)')}gC=mix(c0,gC,sw);gS=mix(s0,gS,sw);gH=mix(h0,gH,sw);}
 // Drifts of daisies, each a handful of petals round a yellow eye.
 float drift=sst(.62,.8,na.b+.18*nb.g-.06)*gr*(airYear.x+.8*airYear.y+.12*airYear.z);float fp=length(gx)+length(gy);if(drift>.01&&fp<.05){vec2 dq=g*5.2;vec2 di=floor(dq);float dk=kh(vec3(di,9.));vec2 df=dq-di-.5-.28*vec2(dk*2.-1.,fract(dk*13.)*2.-1.);float dr=length(df);float da=atan(df.y,df.x);
 float on=step(1.-drift*.55,fract(dk*7.3))*(1.-sst(.02,.05,fp));float pet=sst(.2,.15,dr*(1.+.22*cos(da*6.+dk*9.)));vec3 dc=fract(dk*31.)<.72?vec3(.86,.85,.8):vec3(.82,.42,.55);gC=mix(gC,mix(dc,vec3(.85,.52,.05),sst(.075,.05,dr)),pet*on);gR=mix(gR,.7,pet*on);}}
-float sn=cold*sst(.3,1.1,w.y+n2*.5);${lay('snow', 'sn', 'vec3(.78,.82,.88)', 1.7)}if(sn>.004)drifts(g,gx,gy,sn);
-float as=hot*sst(.2,1.,w.y+n2*.4);${lay('ash', 'as', 'vec3(1.05,.92,.88)', 0.8)}
+${lay('snow', 'sn', 'vec3(.78,.82,.88)', 1.7)}if(sn>.004)drifts(g,gx,gy,sn);
+${lay('ash', 'as', 'vec3(1.05,.92,.88)', 0.8)}
 // Black sand has blown over the plates and lies in their cracks.
 if(as>.01&&landEnv.z>.5){float fw=length(gx)+length(gy);vec4 z=textureGrad(surfA,vec3(g*1.7+.4,${LAYER.noise}.),gx*1.7,gy*1.7);float heap=as*sst(.44,.62,nb.g*.55+n1*.25+.2*z.g+.22*(.45-gH));vec3 dust=mix(vec3(.030,.026,.030),vec3(.085,.068,.066),z.b);float chip=sst(.70,.74,z.b*.6+z.g*.4)*(1.-sst(.01,.05,fw));dust=mix(dust,vec3(.15,.115,.105),chip);
 gC=mix(gC,dust,heap*.9);gS*=1.-.75*heap;gR=mix(gR,.96,heap);gH=mix(gH,.3+.3*z.b,heap);gC*=1.+.5*(z.b-.5)*(1.-heap)*as*(1.-sst(.02,.08,fw));}
@@ -157,11 +169,7 @@ if(zx>.01){vec3 c0=gC;vec3 s0=gS;${lay('rock', 'cl', 'rk', 0.95, 'px', 'wx.zy,wy
 float rf=length(wx)+length(wy);float rn=(1.-sst(.014,.06,rf))*abs(zx*2.-1.)*cl;if(rn>.01){vec2 rp=zx>.5?px:pz;vec2 r1=zx>.5?wx.zy:zdx;vec2 r2=zx>.5?wy.zy:zdy;mat2 rm=mat2(.985,.174,-.174,.985)/${TILE[LAYER.chip]}.;vec3 rq=vec3(rm*rp+.37,${LAYER.chip}.);
 vec4 ra=textureGrad(surfA,rq,rm*r1,rm*r2);vec2 rs=(textureGrad(surfB,rq,rm*r1,rm*r2).xy*2.-1.)*rm*3.;vec4 rg=wide(textureGrad(surfA,vec3(rp*2.3,${LAYER.noise}.),r1*2.3,r2*2.3));
 float rc=ra.g*ra.g;gC*=mix(1.,rc*1.5*mix(.86,1.1,sst(.2,.8,rg.b*.6+rg.g*.4)),rn);float li=landEnv.z*rn*(1.-hot)*(1.-cold)*step(.6,w.y)*sst(.62,.72,rg.g*.5+rg.b*.22+n1*.34);gC=mix(gC,gC*mix(vec3(.98,1.12,.74),vec3(1.28,.92,.5),sst(.68,.8,n3)),li*.62);gS+=(zx>.5?vec3(0.,rs.y,rs.x):flt?vec3(rs.x,0.,rs.y):vec3(rs,0.))*3.2*rn;gH=mix(gH,gH*.5+ra.a*.6,rn);}}
-// Same line as roadX() of the rules; the courts lie on top of its ends.
-float rx=abs(g.x-22.-2.*sin(g.y*.08)*sst(13.,-3.,g.y));float road=(1.-sst(1.7,2.35,rx+wob*.7))*sst(-62.,-58.,g.y)*step(g.y,16.);
-road=max(road,(1.-sst(1.6,2.25,abs(g.y-40.)+wob*.7))*sst(-54.,-51.,g.x)*(1.-sst(-10.,-8.,g.x)));
-road*=sst(2.4,2.9,w.y)*sst(.6,.78,up);
-gT=road;gD=(1.-gr)*(1.-cl)*(1.-.45*as)*(1.-road)*(1.-max(mk,max(hm,max(hp,mf))));
+gD=(1.-gr)*(1.-cl)*(1.-.45*as)*(1.-road)*(1.-max(mk,max(hm,max(hp,mf))));
 // Flagstones; along the edges some are missing.
 if(road>.004){float side=g.y<16.&&g.y>-62.?rx:99.;side=min(side,g.x>-56.&&g.x<-8.?abs(g.y-40.):99.);
 vec4 s=slabs(g*.92+vec2(.3,.17));float keep=step(side+.5*s.y,2.02);
@@ -180,7 +188,7 @@ if(mf>.004){float in1=sst(-1.12,-1.02,fo);if(in1<.999){${lay('dirt', 'mf', 'mix(
 vec3 even=mix(vec3(.30,.195,.12),vec3(.40,.285,.185),n1*.6+n2*.4);gC=mix(gC,even,(.45+.3*sst(.35,.7,n2+.2*n3))*mf);
 float fp=length(gx)+length(gy);float rub=sst(.25,.6,n3*.6+gH*.5);vec2 ft=vec2(abs(fe.x),abs(fe.y+5.5));float chalk=max(sst(.055+fp,.045,abs(ft.x-2.))*sst(1.15,1.1,ft.y),sst(.075+fp,.06,ft.x)*sst(1.5,1.45,ft.y));gC=mix(gC,vec3(.72,.70,.64),chalk*rub*.8*mf);}
 if(in1>.001){vec4 s=slabs(fe*2.3+vec2(.13,.42));s.x/=2.3;s.zw=vec2(.8*s.z+.6*s.w,.8*s.w-.6*s.z);float old=sst(.5,.8,nb.b+.2*n3);pave(s,mf*in1,g,gx,gy,mix(vec3(.62,.30,.19),vec3(.50,.27,.20),fract(s.y*9.7)),mix(vec3(.16,.13,.10),vec3(.14,.2,.07),old),.013,0.);}
-gT=mf;}
+}
 if(hm>.004){float moss=sst(.45,.7,nb.b+.12*n3);vec3 col=mix(vec3(.55,.475,.38),vec3(.48,.40,.32),n1);vec4 s=slabs(g);
 // A round court with a bean laid in coloured stone, four paths and a ring walk.
 if(hr<8.6||hr>17.6){s=rings(hd);float k=floor(hr/1.15);col=mix(col,vec3(.44,.27,.20),step(abs(k-6.),.1)+step(abs(k-15.),.1));}
@@ -196,15 +204,15 @@ if(hp>.004)pave(rings(g-vec2(24.,-62.)),hp,g,gx,gy,vec3(.50,.46,.42),vec3(.13,.1
 gC*=.88+.24*n4;
 {float fw=length(gx)+length(gy);float fin=landEnv.z*(1.-sst(.004,.016,fw))*(1.-max(max(mk,hm),max(hp,gI)))*(1.-.8*gT);if(fin>.01){vec4 z=textureGrad(surfA,vec3(g*2.9+.13,${LAYER.noise}.),gx*2.9,gy*2.9);vec2 zs=textureGrad(surfB,vec3(g*2.9+.13,${LAYER.noise}.),gx*2.9,gy*2.9).xy*2.-1.;gC*=1.+.42*(z.b*.6+z.g*.4-.5)*fin;gS+=vec3(zs.x,0.,zs.y)*.3*fin*step(.7,up);}}
 // What the trees let go of lies about in drifts: petals in spring, leaves in autumn, thicker on grass than where people walk.
-float shed=airYear.x*.42+airYear.z;float lf=length(gx)+length(gy);if(shed>.02&&lf<.07&&up>.8&&w.y>1.6&&cold<.5&&hot<.5){float trod=max(gT,max(mk,max(hm,hp)));float heap=sst(mix(.46,.57,airYear.x),.8,nb.a*.7+na.g*.35)*(1.-.45*trod)+mix(.05,.012,airYear.x);
+float shed=airYear.x*.42+airYear.z;float lf=length(gx)+length(gy);if(shed>.02&&lf<.07&&up>.8&&w.y>1.6&&cold<.5&&hot<.5){float heap=sst(mix(.46,.57,airYear.x),.8,nb.a*.7+na.g*.35)*(1.-.45*trod)+mix(.05,.012,airYear.x);
 for(int k=0;k<2;k++){vec2 lq=(g+float(k)*vec2(3.7,1.9))*mix(2.7,4.6,airYear.x);vec2 li=floor(lq);float lh=kh(vec3(li,11.+float(k)));if(fract(lh*7.7)>heap*shed*1.25)continue;vec2 lp=lq-li-.5-.34*vec2(lh*2.-1.,fract(lh*13.)*2.-1.);float la=lh*40.;lp=mat2(cos(la),sin(la),-sin(la),cos(la))*lp;
 // Two arcs that meet in a point, with a rib down the middle.
 float half0=.115*(1.-pow(abs(lp.x)/.23,2.))*mix(1.,1.25,airYear.x);float in0=sst(-.012-lf,.012+lf,half0-abs(lp.y))*step(abs(lp.x),.23);if(in0<.01)continue;float pick=fract(lh*31.);
 vec3 lc=airYear.x>.5?mix(vec3(.82,.34,.46),vec3(.86,.55,.62),pick):pick<.4?vec3(.62,.30,.04):pick<.7?vec3(.56,.16,.03):pick<.88?vec3(.42,.08,.03):vec3(.36,.22,.07);
 lc*=.82+.3*sst(.0,.03,abs(lp.y));in0*=1.-sst(.035,.07,lf);gC=mix(gC,lc,in0);gR=mix(gR,.75,in0);gH=mix(gH,.7,in0);gO=mix(gO,1.,in0);}}
-// Weather: snow settles where the sky is open, thinner on trodden stone; water darkens the ground and stands in hollows.
-if(airWet.x+airWet.y>.004){float op=airOpen(vPositionW);float trod=max(gT,max(mk,max(hm,hp)));float cv=airWet.y*op*(1.-hot)*(1.-cold)*sst(.25,.8,w.y+n3*.25);
-float sk=clamp(cv*1.5-(1.-up)*1.5-.42*(1.-cv)*(.4+n3)-trod*(1.5-.3*airWet.z-.5*n2-.3*n3-.18*nb.a),0.,1.);if(sk>.004){${lay('snow', 'sk', 'mix(mix(vec3(.94,.90,.845),vec3(.93,.895,.85),airMood.x),vec3(.84,.865,.91),airSun.w)', 1.5)}drifts(g,gx,gy,sk*(1.-.7*trod));gO=mix(gO,1.,sk);gD=max(gD,sk*(1.-.7*trod));}
+}
+// The snow itself, and water, which darkens the ground and stands in hollows.
+if(airWet.x+airWet.y>.004){if(sk>.004){${lay('snow', 'sk', 'mix(mix(vec3(.94,.90,.845),vec3(.93,.895,.85),airMood.x),vec3(.84,.865,.91),airSun.w)', 1.5)}drifts(g,gx,gy,sk*(1.-.7*trod));gO=mix(gO,1.,sk);gD=max(gD,sk*(1.-.7*trod));}
 float wt=airWet.x*op*(1.-sk)*(1.-.65*hot)*step(0.,w.y);float dip=na.g*.45+nb.r*.55+.12*(n3-.5);gP=sst(.60,.67,dip+.07*trod)*sst(.975,.992,up)*sst(.35,1.,wt)*sst(1.2,1.7,w.y);
 gC*=mix(1.,.6,wt);gR=mix(gR,min(gR,mix(.5,.3,trod)),wt*.8);gC*=mix(1.,.62,gP);gR=mix(gR,.06+.2*airMood.x,gP);gS*=1.-.94*gP;gO=mix(gO,1.,gP);gF=max(gP,wt*trod*.6);gL=1.-.34*gF;gP=max(gP,wt*trod*.35);
 if(airWet.w>.03&&gP>.02&&length(gx)+length(gy)<.03){for(int k=0;k<3;k++){vec2 rq=g*(2.1+.5*float(k))+float(k)*3.7;vec2 ri=floor(rq);float rh=kh(vec3(ri,float(k)));float rt=fract(landEnv.x*1.15+rh*7.);if(rh>airWet.w)continue;vec2 rf=rq-ri-.5-.3*vec2(fract(rh*17.)-.5,fract(rh*31.)-.5);float rr=length(rf);float rw=(rr-rt*.42)*26.;gS.xz+=rf/max(rr,.02)*sin(rw)*exp(-rw*rw*.16)*(1.-rt)*.5*gP;}}}
