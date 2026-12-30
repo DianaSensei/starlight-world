@@ -227,6 +227,21 @@ describe('the own bean in a shared town', () => {
       expect(jerk(seen), `${kind}, ${run ? 'running' : 'walking'}`).toBeLessThan(8);
     }
   });
+  it('brushes past a friend without a jolt', () => {
+    const friend = (x: number, z: number, yaw?: number) => (w: World, _p: Player, host: Host): (() => void) => {
+      const f = host.join(() => {}, 'Bình', 5);
+      if (typeof f === 'string') throw new Error(f);
+      w.players.get(f.id)!.body.setTranslation({ x, y: 4.2, z }, true);
+      let n = 0;
+      return () => {
+        const input = idleInput();
+        if (++n > LEAD * 60 && yaw !== undefined) goes(input, yaw);
+        host.receive(f.id, { t: 'input', input });
+      };
+    };
+    const ways: Record<string, ReturnType<typeof friend>> = { 'leans in': friend(10.7, 44, Math.PI + 0.3), crosses: friend(7, 41, Math.PI / 2), 'comes at an angle': friend(7.5, 37.5, Math.PI / 4), 'stands there': friend(10.3, 40) };
+    for (const [name, set] of Object.entries(ways)) expect(jerk(play({ x: 10, z: 44 }, 1.3, (_, i) => goes(i, Math.PI), set)), name).toBeLessThan(2.5);
+  });
   it('stays with the news while something else moves it', () => {
     const seen = play(SQUARE, 1, (_, i) => goes(i, 0), (w, p) => {
       const b = new Builder();
