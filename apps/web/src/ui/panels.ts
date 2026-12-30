@@ -36,6 +36,8 @@ export interface PanelHost {
   guide: { get(): string; set(id: string): void };
   /** Machine under the reticle or closest to the player. */
   aimed(): ConView | null;
+  /** The part that the signs ask for now. */
+  want?: PartKind;
   /** Opens the book of the town there. */
   look(tab: Tab): void;
   /** Shows how the great lantern was lit, to whoever was too far away. */
@@ -60,6 +62,8 @@ export function palettePanel(h: PanelHost): HTMLElement {
   const tabs = el('div.tabs');
   const paints = el('div.paints');
   let over: PartKind | null = null;
+  const { want } = h;
+  if (want) category = partDef(want).cat;
   const tell = (k: PartKind): void => {
     over = k;
     const d = partDef(k);
@@ -79,9 +83,9 @@ export function palettePanel(h: PanelHost): HTMLElement {
     fill(grid, ...list.map((k) => {
       const d = partDef(k);
       const locked = !h.m.town!.sandbox && d.level > h.m.town!.level;
-      return el(`button.cell${locked ? '.off' : ''}`, { onpointerenter: () => !h.touch && tell(k), onfocus: () => !h.touch && tell(k), onclick: () => (h.touch && over !== k ? tell(k) : locked ? h.toast('bad', `${d.name} mở ở phố cấp ${d.level}. Làm thêm đơn chính để lên cấp.`) : (h.pickPart(k), h.close())) }, icon(k), d.name, locked && el('span.lock', `Cấp ${d.level}`));
+      return el(`button.cell${locked ? '.off' : ''}${k === want ? '.on' : ''}`, { onpointerenter: () => !h.touch && tell(k), onfocus: () => !h.touch && tell(k), onclick: () => (h.touch && over !== k ? tell(k) : locked ? h.toast('bad', `${d.name} mở ở phố cấp ${d.level}. Làm thêm đơn chính để lên cấp.`) : (h.pickPart(k), h.close())) }, icon(k), d.name, locked ? el('span.lock', `Cấp ${d.level}`) : k === want && el('span.lock', 'Đang cần'));
     }));
-    tell(list[0]);
+    tell(list.find((k) => k === want) ?? list[0]);
   };
   const drawPaints = (): void => fill(paints, el('span.soft', 'Màu sơn'), el(`button.auto${h.paint.get() < 0 ? '.on' : ''}`, { onclick: () => { h.paint.set(-1); drawPaints(); } }, 'Tự chọn'), ...PAINTS.map((c, i) => el(`button${h.paint.get() === i ? '.on' : ''}`, { style: { background: c }, 'aria-label': `Màu ${i + 1}`, onclick: () => { h.paint.set(i); drawPaints(); } })), el('button.auto', { onclick: () => { h.brush('paint'); h.close(); } }, 'Sơn lại đồ đã xây'));
   draw();

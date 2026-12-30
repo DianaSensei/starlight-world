@@ -20,6 +20,7 @@ import { Riding } from './riding';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
 import { Ahead } from './ahead';
+import { partFor } from './bridge';
 import { bring, codeFor } from './bring';
 import { Eye } from './camera';
 import { Coach } from './coach';
@@ -377,7 +378,7 @@ export class App {
     film: () => (this.closePanel(false), this.finale.again()),
   };
   private open(p: Panel, con = 0, part = 0): void {
-    const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch, missed: this.finale.missed });
+    const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch, missed: this.finale.missed, want: partFor(this.hands) });
     const t = this.mirror.town;
     // Before the town has answered there is nothing to look up, but there is a way out.
     if (!t && p !== 'pause') return;

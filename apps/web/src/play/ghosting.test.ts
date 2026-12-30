@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { presetPlan, v3, ZONES } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
-import type { Aid } from './bridge';
+import { partFor, type Aid } from './bridge';
 import { flat, town as townOf, words, type Follower, type Town } from './follower';
 import { Ghosting } from './ghosting';
 
@@ -99,6 +99,8 @@ test('ghost: while one plants the flag the other gets the machine ready, and nob
   // Nobody has to go there twice.
   expect(until(t, binh, /^Máy có hàng rồi/)).toEqual(['Ráp máy tự lái ở đây', 'Ôm thùng này', 'Đưa vào tay kẹp', 'Máy có hàng rồi. Đợi bạn trong phố cắm xong cờ hiệu ở Đảo Băng.']);
   expect(an.next()!.sign!.text).toBe('Cắm cờ hiệu ở đây');
+  // Whoever looks for the flag finds the shelf of parts open at it.
+  expect(partFor(an.next()!)).toBe('beacon');
   obey(t, an, an.next()!);
   expect(binh.next()!.sign!.text).toBe('Cho máy bay');
   obey(t, binh, binh.next()!);
