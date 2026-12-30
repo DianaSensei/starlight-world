@@ -726,8 +726,13 @@ h2 .edition { margin-left: 10px; }
 .touch.hud:has(.race:not([hidden])) .finds { top: 146px; }
 /* It has the place of the second row and the third. */
 .touch.hud:has(.race:not([hidden])) .status :is(.body, .skies, .row > :nth-child(n + 4)) { display: none; }
-.touch .finds { right: max(10px, env(safe-area-inset-right)); top: 66px; width: 250px; }
-.touch .find p { font-size: 12px; }
+/* Wide and low: it ends above the buttons for the thumb, and beside the middle of the picture. */
+.touch .finds { right: max(10px, env(safe-area-inset-right)); top: 66px; width: min(318px, 47vw); }
+.touch .find { padding: 8px 12px 9px; gap: 2px; }
+.touch .find:has(.ico) { grid-template-columns: 38px 1fr; column-gap: 9px; }
+.touch .find .ico { width: 38px; height: 38px; }
+.touch .find b { font-size: 13.5px; }
+.touch .find p { font-size: 11.8px; line-height: 1.34; }
 .touch .toasts { max-width: 40vw; font-size: 13px; }
 /* Two buttons side by side reach far into the picture: what is announced ends before them, and rather takes a second line. */
 @media (max-width: 960px) { .touch .toasts { align-self: flex-start; justify-items: start; max-width: calc(100% - 196px); } .touch .toast { border-radius: 17px; text-wrap: balance; } }
