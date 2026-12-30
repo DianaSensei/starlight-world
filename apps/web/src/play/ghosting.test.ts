@@ -1,9 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { presetPlan, v3, ZONES } from '@starlight/sim';
+import { add, norm, presetPlan, sub, v3, ZONES } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
+import { partPose } from '../view/machines';
 import { partFor, type Aid } from './bridge';
 import { flat, town as townOf, words, type Follower, type Town } from './follower';
 import { Ghosting } from './ghosting';
+import { pick } from './pick';
+import { Reach } from './reach';
 
 beforeAll(() => RAPIER.init());
 
@@ -139,3 +142,56 @@ test('ghost: a flag beside the ring, on another channel, or nearer than the righ
   expect(an.next()!.sign!.text).toBe('Cờ này gần hơn');
   t.h.game.world.dispose();
 }, 60000);
+
+test('ghost: beside the machine the crate goes into its claw from every side, also when the look is only roughly on it', () => {
+  const t = town();
+  const who = t.all[0];
+  until(t, who, /^Đưa vào tay kẹp$/);
+  const { m } = who;
+  const { world } = t.game;
+  const carry = m.players.get(m.you)!.carry;
+  expect(carry).toBeGreaterThan(0);
+  const con = [...m.cons.values()].find((c) => c.parts.some((x) => x.kind === 'autopilot'))!;
+  const claw = partPose(con, con.parts.find((x) => x.kind === 'clamp')!).p;
+  const reach = new Reach(m, world.terrain, () => []);
+  const stand = (a: number): void => {
+    t.go(who, claw.x + Math.sin(a) * 2.1, claw.z + Math.cos(a) * 2.1);
+    // Moved about like this the crate stays behind at a leg now and then.
+    if (who.bean.carry) return;
+    world.itemBody(carry)!.setTranslation(add(who.bean.body.translation(), v3(Math.sin(a) * 0.8, 0.5, Math.cos(a) * 0.8)), true);
+    world.hold(who.bean, carry);
+    t.wait(20);
+  };
+  /** What somebody finds who stands on that side and looks so far beside the claw. */
+  const found = (a: number, up: number, aside: number): string => {
+    const me = m.players.get(m.you)!;
+    me.faceNow = a + Math.PI;
+    const to = v3(claw.x + Math.cos(a) * aside, claw.y + up, claw.z - Math.sin(a) * aside);
+    const pos = v3(me.track.p.x + Math.sin(a) * 3.4, me.track.p.y + 2.2, me.track.p.z + Math.cos(a) * 3.4);
+    const dir = norm(sub(to, pos));
+    const hit = reach.find(pick(m, world.terrain, [], pos, dir, { max: 12, things: true, skipItem: carry }), 'stow', { pos, dir, yaw: a + Math.PI }, carry);
+    return hit?.t === 'part' ? hit.part.kind : hit?.t ?? 'nothing';
+  };
+  const aid = who.next()!;
+  expect(aid.board).toEqual({ con: con.id, load: new Set([carry]) });
+  const missed: string[] = [];
+  let loose = 0;
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * 2 * Math.PI;
+    stand(a);
+    for (const up of [-1, -0.5, 0, 0.6]) for (const aside of [-0.7, 0, 0.7]) {
+      reach.board = aid.board!;
+      const what = found(a, up, aside);
+      if (what !== 'clamp') missed.push(`${what}, side ${k}, ${up} up, ${aside} aside`);
+      // Any other machine has to be pointed at.
+      reach.board = null;
+      if (found(a, up, aside) !== 'clamp') loose++;
+    }
+  }
+  expect(missed).toEqual([]);
+  expect(loose).toBeGreaterThan(120);
+  // Turned away from it the crate goes down on the ground as ever.
+  reach.board = aid.board!;
+  expect(found(0, -1, 5)).toBe('ground');
+  world.dispose();
+});

@@ -688,6 +688,9 @@ export class Hands {
           this.tip = { title: 'Thùng giữ nhiệt', lines: [], keys: [], bad: 'Thùng nào cũng có hàng rồi' };
           this.cmd = null;
         }
+        // A clamp that holds something, or is on a wire, is only in the way.
+      } else if (it && !this.winding && hit?.t === 'part' && hit.part.kind === 'clamp' && this.toHold(hit.con, hit.part, name, sizeOf(it))) {
+        return;
       } else if (it?.load && hit?.t === 'part' && hit.part.kind === 'stall') {
         this.tip = { title: 'Quầy hàng', lines: [`${name}, ${it.load.n} phần`], keys: [['E', 'Xếp lên quầy']] };
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };

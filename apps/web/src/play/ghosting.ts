@@ -142,7 +142,7 @@ export class Ghosting {
   }
   private load(m: Mirror, goods: readonly number[], { con }: Cart, mouth: Vec, { me }: Asked): Aid {
     const carry = m.players.get(m.you)?.carry ?? 0;
-    if (goods.includes(carry)) return { sign: signAt('Đưa vào tay kẹp', mouth.x, mouth.y + 1.4, mouth.z), line: ['Đứng sát máy, nhìn vào tay kẹp dưới bụng nó rồi bấm ', ['E'], '.', ...(con.live ? [' Máy đang chạy thì bấm ', ['F'], ' giữ lại đã.'] as Aid['line'] : [])] };
+    if (goods.includes(carry)) return { sign: signAt('Đưa vào tay kẹp', mouth.x, mouth.y + 1.4, mouth.z), board: { con: con.id, load: new Set([carry]) }, line: ['Đứng sát máy, nhìn vào tay kẹp dưới bụng nó rồi bấm ', ['E'], '.', ...(con.live ? [' Máy đang chạy thì bấm ', ['F'], ' giữ lại đã.'] as Aid['line'] : [])] };
     const friend = friends(m).find((p) => goods.includes(p.carry));
     if (friend) return { line: [`${friend.name} đang ôm thùng hàng tới máy.`] };
     const it = goods.map((id) => m.items.get(id)?.track.p).filter((p): p is Vec => !!p && p.y > 1.4).sort((a, b) => flat(a, me!) - flat(b, me!))[0];
