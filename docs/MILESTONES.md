@@ -105,7 +105,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 ## 0.4.0: Đi xa
 
-Đã phát hành ngày 30/12/2026, thẻ `v0.4.0`. Mục 5 đạt ở 22 trên 24 cảnh; số đo thật ghi trong bảng, phần thiếu chuyển sang 0.5.0.
+Đã phát hành ngày 31/12/2026, thẻ `v0.4.0`. Mục 5 đạt ở 22 trên 24 cảnh; số đo thật ghi trong bảng, phần thiếu chuyển sang 0.5.0.
 
 **Mục tiêu:** từ phố cấp 3, người mới, một mình hay cùng bạn trong nhà, chơi trọn ba đơn cấp 3 chỉ nhờ chỉ dẫn trên màn hình, và lái thuyền tới đảo nào cũng không lạc. Khung nhìn không còn cảnh nào tự giật.
 
@@ -120,6 +120,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 7 | Sửa lỗi | Tay không làm việc người chơi không định làm: kéo sàn lệch khỏi ô có nhãn, bấm chuột đúng lúc bản vẽ tự cất thì thành ngồi vào ghế lái, hàng đặt trúng đầu cột chân vịt | Lệch tay 1 độ thì cú kéo vẫn bắt đầu ở ô có nhãn; bản vẽ vừa tự cất thì nửa giây sau bấm mới có tác dụng; quét 24.000 góc nhìn không lần nào đặt vào cột khi không chỉ vào nó | Xong (#569); bạn đã ngồi vào ghế lái trước mình thì bấm E không lấy nhầm hàng ra khỏi thùng (#579) |
 | 8 | Sửa lỗi | Đơn điện gió: vòng sáng 4 m làm tưởng phải dựng bên trong, trong khi cả đỉnh đồi 22 m đều tính | Dựng ở đâu trên đỉnh cũng thấy là đúng chỗ; nhìn là biết còn thiếu bao nhiêu W | Xong (#568) |
 | 9 | Điều chỉnh | Thêm chi tiết nhìn gần ở những chỗ của ba đơn cấp 3: bãi thùng sắt, bến Đảo Lửa, đỉnh Đồi Gió; thùng kem nóng lên nhìn khác lúc còn lạnh | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; ba mức nhiệt của kem nhận ra ngay; mỗi chỗ tốn thêm không quá 0,3 ms | Xong: sàn Kho Hàng chín ô, góc than và sắt ở bến Đảo Lửa, vòng hướng gió với chín chong chóng quay theo gió thật trên Đồi Gió; tốn thêm 0,06 tới 0,24 ms mỗi chỗ |
+| 10 | Sửa lỗi | Đơn kem lạnh, hai người: bấm E cất kem đúng lúc thuyền trôi ra thì thùng kem rơi xuống mép nước, và người lái vẫn được chỉ đường đi | Thùng giữ nhiệt đang mời cất thì vẫn mời khi thuyền trôi ra thêm 0,8 m; gần đó còn thùng trống thì phím E không thả kem, phở xuống nước; còn thùng nằm ngoài thì người lái được chỉ quay lại cất. Hai người giao trọn đơn kem năm lần liền | Xong (#582); lỗi chặn, thấy lúc thử bản phát hành |
 
 **Tiêu chí đạt**
 

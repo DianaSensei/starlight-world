@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type Peer } from '@starlight/net';
-import { bedSlot, hourAt, MAT_IDS, presetPlan, rotate, STORY, turbineWatts, v3, windOutlook, ZONES, type Command, type Vec } from '@starlight/sim';
+import { bedSlot, hourAt, MAT_IDS, presetPlan, rotate, STORY, turbineWatts, v3, windOutlook, ZONES, type Command, type Part, type Vec } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
 import { signAt, type Aid } from './bridge';
@@ -337,6 +337,64 @@ test('cream: another boat in the yard moves the sign along the quay, and an empt
   expect(game.done).not.toContain('cream');
   poor.h.game.world.dispose();
 }, 30000);
+
+test('cream: with a crate still outside, on the boat or in the water beside it, the driver is not sent off', () => {
+  const trip = TRIPS.find((t) => t.order === 'cream')!;
+  const { h, m, w, bean, wait, cmd, go } = town('cream');
+  const pal = h.join(() => {}, 'Bình', 2) as Peer;
+  const other = w.players.get(pal.id)!;
+  other.body.setTranslation({ x: 20, y: w.terrain.ground(20, 9, 60) + 1, z: 60 }, true);
+  go(47, 48);
+  cmd({ c: 'stamp', plan: presetPlan(trip.plan), x: Math.floor(trip.yard.x * 2), y: Math.round(trip.yard.y * 2), z: Math.floor(trip.yard.z * 2), yaw: trip.yard.yaw ?? 0 });
+  wait(90);
+  const boat = [...m.cons.values()].find((c) => !c.anchored && c.parts.some((x) => x.kind === 'seat'))!;
+  const [first, second] = m.town!.orders.find((o) => o.id === 'cream')!.items;
+  const boxes = boat.parts.filter((x) => x.kind === 'icebox');
+  const at = (part: Part): Vec => partPose(m.cons.get(boat.id)!, part).p;
+  bean.body.setTranslation({ x: 24, y: 4, z: 42 }, true);
+  wait(10);
+  cmd({ c: 'grab', item: first });
+  wait(30);
+  go(at(boxes[0]).x - 1.2, at(boxes[0]).z);
+  cmd({ c: 'use', con: boat.id, part: boxes[0].id });
+  wait(20);
+  const seat = boat.parts.find((x) => x.kind === 'seat')!;
+  const s = at(seat);
+  bean.body.setTranslation({ x: s.x, y: s.y + 1, z: s.z }, true);
+  wait(10);
+  cmd({ c: 'use', con: boat.id, part: seat.id });
+  const guide = new Carting(w.terrain, trip);
+  let now = 0;
+  const next = (secs = 0.3, sits = true): Aid => guide.next(m, m.town!.orders.find((o) => o.id === 'cream')!.items, (now += secs), { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false, ride: sits ? m.cons.get(boat.id) : undefined })!;
+  const put = (p: Vec): void => {
+    w.itemBody(second)!.setTranslation(p, true);
+    w.itemBody(second)!.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    wait(40);
+  };
+  // In the store it keeps, and may stay for another trip.
+  expect(next().sign!.text).toBe('Đi tới đây');
+  for (const p of [v3(s.x - 0.3, s.y + 0.4, s.z - 1), v3(s.x - 3.2, 0.2, s.z - 1)]) {
+    put(p);
+    const aid = next();
+    expect(aid.sign!.text).toBe('Thùng kem này nằm ngoài');
+    expect(Math.hypot(aid.sign!.p.x - m.items.get(second)!.track.p.x, aid.sign!.p.z - m.items.get(second)!.track.p.z)).toBeLessThan(0.1);
+    expect(aid.line.flat().join('')).toContain('Bấm E rời thuyền');
+    // A friend who is there puts it away.
+    const q = m.items.get(second)!.track.p;
+    other.body.setTranslation({ x: q.x + 1, y: q.y + 1.5, z: q.z }, true);
+    wait(4);
+    expect(next()).toEqual({ line: [expect.stringMatching(/Bình đang ở gần đó. Đợi cất/)] });
+    other.body.setTranslation({ x: 20, y: w.terrain.ground(20, 9, 60) + 1, z: 60 }, true);
+    wait(4);
+    // Whoever means to go all the same is shown the way in the end.
+    expect(next(21).sign!.text).toBe('Đi tới đây');
+    // And who gets up and sits down again without it is told once more.
+    next(0.3, false);
+    expect(next().sign!.text).toBe('Thùng kem này nằm ngoài');
+    put(v3(24, 4.4, 42));
+    expect(next().sign!.text).toBe('Đi tới đây');
+  }
+});
 
 test('the next place to drive at lies ahead, never behind', () => {
   const pho = TRIPS.find((t) => t.order === 'pho')!;

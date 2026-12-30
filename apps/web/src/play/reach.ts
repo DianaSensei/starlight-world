@@ -19,6 +19,10 @@ const KEEP = 0.22;
 const BESIDE = 0.5;
 /** And so far away, m: from the quay to the far side of a boat. */
 const OVER = 3.6;
+/** Once it is offered it stays so for that much further, and higher, m: a boat sways and drifts off, and a bean drops into the gap, just as the key goes down. */
+const STAYS = 0.8;
+/** With a box for them this near, m, goods that spoil are not let go of into the water. */
+const NEARBY = 6;
 
 export const handy = (p: Part): boolean => HANDY.has(p.kind) || ((p.kind === 'rocket' || p.kind === 'firework') && !!p.used);
 /** Goods that are only taken hot or cold: they belong in a box, and not on the floor beside it. */
@@ -32,6 +36,8 @@ export const emptyBoxes = (m: Mirror, c: ConView): Part[] => {
   const full = boxes.length ? [...m.items.values()].filter((i) => i.boxed).map((i) => i.track.p) : [];
   return boxes.filter((p) => !full.some((q) => len(sub(q, partPose(c, p).p)) < CELL / 2));
 };
+/** Whether a box that is free for goods stands near. */
+export const boxBy = (m: Mirror, me: Vec): boolean => [...m.cons.values()].some((c) => emptyBoxes(m, c).some((p) => len(sub(partPose(c, p).p, me)) < NEARBY));
 export const opens = (b: Building): boolean => OPENS.has(b.kind);
 export const seatOf = (c: ConView): Part | undefined => (c.anchored ? undefined : c.parts.find((p) => p.kind === 'seat'));
 
@@ -83,10 +89,14 @@ export class Reach {
     const me = you.track.p;
     const list: Near[] = (this.list = []);
     this.side = null;
+    const own = want === 'stow' ? this.m.items.get(skip) : undefined;
+    const quick = !!own && spoils(own.kind);
     const offer = (hit: Hit, at: Vec, r: number, less = 0, arms = ARMS): void => {
       const d = sub(at, me);
-      const gap = Math.max(0, len(d) - r);
-      if (gap > arms || d.y > 2.1 || d.y < (you.dive ? -2.4 : -1.7)) return;
+      const key = keyOf(hit);
+      const more = quick && key === this.last ? STAYS : 0;
+      const gap = Math.max(0, len(d) - r - more);
+      if (gap > arms || d.y > 2.1 + more || d.y < (you.dive ? -2.4 : -1.7)) return;
       const way = Math.atan2(d.x, d.z);
       const ahead = Math.min(turn(way - eye.yaw), turn(way - you.faceNow) + 0.25);
       // A diver hangs right above things, where no side is ahead and nobody can look straight down.
@@ -94,13 +104,10 @@ export class Reach {
       // Right at the feet nearly every side will do, at arm's length it has to be ahead.
       if (off > 1.75 - 0.42 * gap) return;
       const ray = Math.acos(clamp(dot(norm(sub(at, eye.pos)), eye.dir), -1, 1));
-      const key = keyOf(hit);
       list.push({ hit, key, ray, score: 0.4 * off + 0.45 * gap + ray + less - (key === this.last ? KEEP : 0) });
     };
     if (want === 'use') this.things(me, skip, offer);
-    const own = want === 'stow' ? this.m.items.get(skip) : undefined;
-    const quick = !!own && spoils(own.kind);
-    this.parts(me, want, quick ? OVER - 0.4 : ARMS, offer);
+    this.parts(me, want, quick ? OVER - 0.4 : ARMS, offer, quick ? STAYS : 0);
     list.sort((a, b) => a.score - b.score);
     if (this.held) {
       const n = turn(this.held.yaw - eye.yaw) < 0.5 && list.find((x) => x.key === this.held!.key);
@@ -231,21 +238,21 @@ export class Reach {
     for (const p of m.players.values()) if (p.id !== m.you && !p.seated && !p.held) offer({ t: 'bean', d: len(sub(p.track.p, me)), at: { ...p.track.p }, id: p.id }, p.track.p, 0.35, 0.55);
   }
 
-  private parts(me: Vec, want: Want, arms: number, offer: (hit: Hit, at: Vec, r: number, less?: number, arms?: number) => void): void {
+  private parts(me: Vec, want: Want, arms: number, offer: (hit: Hit, at: Vec, r: number, less?: number, arms?: number) => void, more = 0): void {
     for (const c of this.m.cons.values()) {
       const seat = want === 'use' ? seatOf(c) : undefined;
       const free = want === 'stow' ? new Set(emptyBoxes(this.m, c)) : null;
       let near: { d: number; p: Part; at: Vec } | null = null;
       for (const [g, b] of groupBounds(c)) {
         const body = c.bodies.get(g);
-        if (!body || len(sub(add(body.p, rotate(body.q, b.c)), me)) > b.r + arms + 0.5) continue;
+        if (!body || len(sub(add(body.p, rotate(body.q, b.c)), me)) > b.r + arms + more + 0.5) continue;
         const l = rotate(qConj(body.q), sub(me, body.p));
         for (const p of c.parts) {
           if (p.g !== g) continue;
           const good = want === 'use' ? handy(p) : this.fits(p, want);
           if (!good && !seat) continue;
           const d = Math.hypot(p.x * CELL - l.x, p.y * CELL - l.y, p.z * CELL - l.z);
-          if (d > arms + 0.4) continue;
+          if (d > arms + more + 0.4) continue;
           const at = add(body.p, rotate(body.q, v3(p.x * CELL, p.y * CELL, p.z * CELL)));
           if (good && (!free || free.has(p))) offer({ t: 'part', d, at, con: c, part: p, face: 2 as Dir }, at, 0.3, 0, arms);
           if (seat && d < (near?.d ?? 9)) near = { d, p, at };
