@@ -36,11 +36,26 @@ export class Soften {
     Object.assign(this.pull, v3());
   }
   /** `to`: the guess. `carried`: so far the floor has brought it since the last picture. `by`: what the legs did, m/s. `leaps`: the speed upwards it has just begun a hop or a fall with, or come down with. */
-  step(to: Vec, carried: Vec, by: Vec, stops: boolean, dt: number, leaps?: number): Vec {
+  step(to: Vec, carried: Vec, by: Vec, stops: boolean, dt: number, leaps?: number, goes?: Vec): Vec {
     const { goal, off, pull } = this;
     if (goal) {
       const d = v3(to.x - goal.x - carried.x, to.y - goal.y - carried.y, to.z - goal.z - carried.z);
-      if (stops) {
+      if (goes) {
+        // It is known how fast it goes there, bumps and all: whatever else the guess does is a second thought. Only in the picture of the bump itself it
+        // goes on up to there: that is a part of what it did before.
+        const [x, z] = [this.went.x - goes.x, this.went.z - goes.z];
+        const k = clamp(((d.x / dt - goes.x) * x + (d.z / dt - goes.z) * z) / Math.max(1e-9, x * x + z * z), 0, 1);
+        const next = v3(goes.x + x * k, 0, goes.z + z * k);
+        // A bump takes no time: whichever way that runs, what it leaves of a speed lies in the circle that has the whole speed for its diameter. But
+        // to get up to a pace takes some, and so does another way round, even if the guess has just found out about it.
+        const { went } = this;
+        const [dx, dz] = [next.x - went.x, next.z - went.z];
+        const bumps = Math.hypot(next.x - went.x / 2, next.z - went.z / 2) < Math.hypot(went.x, went.z) / 2 + 0.1;
+        const l = bumps ? 1 : Math.min(1, (LEGS.grips * 1.2 * dt) / Math.max(1e-6, Math.hypot(dx, dz)));
+        this.went = v3(went.x + dx * l, 0, went.z + dz * l);
+        off.x -= d.x - this.went.x * dt;
+        off.z -= d.z - this.went.z * dt;
+      } else if (stops) {
         // Along a wall it is no matter how the legs would have gone, only how fast. But one that goes back all of a sudden has been pushed, by a cart
         // that came the other way, or has thought better of the side it slides off to: that is a jump.
         const went = scale(this.went, dt);
