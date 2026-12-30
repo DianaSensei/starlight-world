@@ -102,32 +102,34 @@ export function free(m: Mirror, head: Vec, lens: Vec, skip = 0): number {
 /**
  * How far back the lens may go, m, up to `back`: `now` as things are, and `soon` with what the sides feel, so that beside a wall it has come in before it gets there.
  * `at`: where it is after so many metres; `lead`: how far the view turns before the lens can follow, rad; `goes`, `turns`: how fast the bean walks, m/s, and the view turns, rad/s.
+ * `ahead`: the same as `now` for a bean that has gone somewhere else, up to so many metres back.
  */
-export function lane(m: Mirror, head: Vec, at: (d: number) => Vec, back: number, skip: number, lead: number, goes: Vec, turns: number): { now: number; soon: number } {
+export function lane(m: Mirror, head: Vec, at: (d: number) => Vec, back: number, skip: number, lead: number, goes: Vec, turns: number): { now: number; soon: number; ahead: (by: Vec, back: number) => number } {
   const here = within(head, back + 1);
-  const reach = (turn: number, dx = 0, dz = 0): number => {
+  const reach = (turn: number, dx = 0, dz = 0, dy = 0, most = back): number => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     const p = (d: number): Vec => {
       const q = at(d);
       const [x, z] = [q.x - head.x, q.z - head.z];
-      return v3(head.x + dx + x * c + z * s, q.y, head.z + dz + z * c - x * s);
+      return v3(head.x + dx + x * c + z * s, q.y + dy, head.z + dz + z * c - x * s);
     };
-    const from = v3(head.x + dx, head.y, head.z + dz);
-    const deep = dx || dz ? within(from, back + 1) : here;
-    const way = sub(p(back), from);
-    const open = back * blocks(m, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)), skip);
+    const from = v3(head.x + dx, head.y + dy, head.z + dz);
+    const deep = dx || dz || dy ? within(from, back + 1) : here;
+    const way = sub(p(most), from);
+    const open = most * blocks(m, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)), skip);
     return deep ? along(p, deep, open) : open;
   };
   const now = reach(0);
   let soon = now;
-  if (!here && m.cons.size === 0) return { now, soon };
+  const ahead = (by: Vec, most: number): number => reach(0, by.x, by.z, by.y, most);
+  if (!here && m.cons.size === 0) return { now, soon, ahead };
   for (const far of FEELS)
     for (const to of [1, -1]) {
       const spare = back * GIVES * Math.max(0, far - Math.max(0, lead * to));
       if (spare < soon) soon = Math.min(soon, spare + reach(far * to));
     }
   if (Math.abs(goes.x) + Math.abs(goes.z) > 0.5) for (const [t, k] of SOON) if (k * back < soon) soon = Math.min(soon, k * back + reach(clamp(turns * t, -0.6, 0.6), goes.x * t, goes.z * t));
-  return { now, soon };
+  return { now, soon, ahead };
 }
 
 /** Where it is asked whether there is room beside the way of the lens: a bit ahead of the bean, and in steps back to the lens, m. */
@@ -185,6 +187,14 @@ export function along(at: (d: number) => Vec, into: (p: Vec) => number, goal: nu
     if (to >= goal) return goal;
     last = to;
   }
+}
+/** So far below the surface the feet of a bean come that jumps in, m. */
+const DEEP = -2.4;
+/** The ground or the blocks that a bean above them comes down on; deep water stops it as well. */
+export function floorUnder(m: Mirror, terrain: Terrain, p: Vec): number {
+  const ground = Math.max(terrain.ground(p.x, p.y, p.z), DEEP);
+  const hit = m.cons.size && pickPart([...m.cons.values()], p, v3(0, -1, 0), 0, Math.max(0.01, p.y - ground));
+  return hit ? p.y - hit.d : ground;
 }
 /** What the lens has to stay above. */
 export const groundOf = (terrain: Terrain): ((p: Vec) => number) => (p) => terrain.ground(p.x, p.y + 1, p.z) + CLEAR;
