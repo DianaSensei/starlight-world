@@ -14,6 +14,11 @@ const MOST = 0.5;
 const TELLS = 3;
 /** How fast the guess comes and goes when the legs take over or let go, 1/s. */
 const EASES = 6;
+/** On a machine that goes faster than the first of these the picture leaves the guess, and takes it up again when it is slower than the second, m/s. */
+const GOES = 1.2;
+const RESTS = 0.5;
+/** That takes its time, for the bean falls back to where the news has it, 1/s. */
+const YIELDS = 2.5;
 /** The spring in the legs brings the body up to a new height at this rate, 1/s. */
 const RISES = 14;
 /** Going down no floor is faster than that, m/s. */
@@ -91,6 +96,9 @@ export class Ahead {
   /** The bean in the news a picture ago, and seen from the machine it stood on. */
   private last: Vec | null = null;
   private deck: { con: number; g: number; at: Vec } | null = null;
+  /** The machine under the feet, and whether that carries the bean along. */
+  private bed: { con: number; g: number; at: Vec; p: Vec } | null = null;
+  private aboard = false;
   private readonly shown = v3();
   private readonly soften = new Soften();
   private rise = 0;
@@ -118,14 +126,15 @@ export class Ahead {
     const p = m.players.get(m.you);
     if (!p || dt <= 0) return this.forget();
     this.hear(m, p, now);
-    const free = walks(m, p) && this.trips.length > 0;
+    const at = { ...p.track.p };
+    const under = floorAt(m, terrain, at, this.fly ? 6 : 0.9);
+    this.ride(m, at, under, dt);
+    const free = walks(m, p) && !this.aboard && this.trips.length > 0;
     // Whatever took it from its legs, a lantern or a rope, leaves no hop as it was: the guess begins anew, with the feet on the floor.
     if (!free) this.ends = true;
     else if (this.share === 0) this.ends = !this.stood;
-    this.share = clamp(this.share + (this.ends ? -dt : dt) * EASES, 0, 1);
+    this.share = clamp(this.share + (this.ends ? -dt * (this.aboard ? YIELDS : EASES) : dt * EASES), 0, 1);
     const { share, late } = this;
-    const at = { ...p.track.p };
-    const under = floorAt(m, terrain, at, this.fly ? 6 : 0.9);
     const { moved, carried } = this.since(m, at, under);
     if (!this.last || Math.hypot(at.x - this.last.x, at.y - this.last.y, at.z - this.last.z) > 3) this.forget();
     this.last = { ...at };
@@ -184,6 +193,22 @@ export class Ahead {
     if (!trips.length) return;
     const late = clamp(now + Math.min(...trips.map((t) => t[1])) - m.shown, 0, MOST);
     this.late += Math.abs(late - this.late) > 0.2 ? late - this.late : (late - this.late) * 0.05;
+  }
+  /** Whoever leaves a cart at full speed does so in the picture at another place than in the news, and both would have to meet again: there the picture stays with the news. */
+  private ride(m: Mirror, at: Vec, under: Floor | null, dt: number): void {
+    const { bed } = this;
+    const on = under?.on;
+    const b = on?.con.live ? on.con.bodies.get(on.part.g) : undefined;
+    const was = bed && m.cons.get(bed.con)?.bodies.get(bed.g);
+    if (bed && was) {
+      const p = add(was.p, rotate(was.q, bed.at));
+      const pace = Math.hypot(p.x - bed.p.x, p.y - bed.p.y, p.z - bed.p.z) / dt;
+      if (b && pace > GOES) this.aboard = true;
+      else if (b && pace < RESTS) this.aboard = false;
+    }
+    // Both feet in the air change nothing: most hops end where they began.
+    if (!b && under && this.stood) this.aboard = false;
+    this.bed = on && b ? { con: on.con.id, g: on.part.g, at: rotate(qConj(b.q), sub(at, b.p)), p: at } : null;
   }
   /** How far the bean in the news has come since the last picture on the floor it stands on, and how far that has carried it. */
   private since(m: Mirror, at: Vec, under: Floor | null): { moved: Vec; carried: Vec } {
