@@ -18,6 +18,7 @@ const STOPS = 20;
 /** Heights above the feet at which the body meets something built, m. */
 const CHEST = [STEP_UP + 0.08, 1];
 const DOWN = v3(0, -1, 0);
+const UP = v3(0, 1, 0);
 /** Ground that rises more than this a metre does not carry a bean. */
 const STEEPEST = 1.5;
 
@@ -119,4 +120,9 @@ export function floorAt(m: Mirror, terrain: Terrain, from: Vec, down: number): F
   const hit = pickPart([...m.cons.values()], from, DOWN, 0, down);
   if (hit && from.y - hit.d > y) [y, on] = [from.y - hit.d, { con: hit.con, part: hit.part }];
   return from.y - y > down || y > from.y ? null : { y, on };
+}
+
+/** Whether something built stands right on a floor, up to a height: seen from inside a wall the top of each block of it would be one. */
+export function covered(m: Mirror, x: number, z: number, f: Floor, up: number): boolean {
+  return !!f.on && !!pickPart([...m.cons.values()], v3(x, f.y - 0.05, z), UP, 0, up - f.y + 0.05);
 }

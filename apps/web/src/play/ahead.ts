@@ -1,10 +1,10 @@
 import type { Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, clamp, idleInput, LEGS, norm, onIce, PLAYER_STAND, qConj, rotate, RUN, scale, STEP_UP, sub, v3, WALK, weightOf, type PlayerInput, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, addScaled, clamp, idleInput, isWheel, LEGS, norm, onIce, PLAYER_STAND, qConj, rotate, RUN, scale, STEP_UP, sub, v3, WALK, weightOf, type PlayerInput, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { holds } from '../view/tug';
 import type { Link } from './link';
 import { myLion } from './lion';
 import { Soften } from './soften';
-import { bump, floorAt, type Floor } from './solid';
+import { bump, covered, floorAt, type Floor } from './solid';
 
 /** Which way one looks is told so often, s. */
 const SAYS = 0.033;
@@ -19,6 +19,8 @@ const GOES = 1.2;
 const RESTS = 0.5;
 /** That takes its time, for the bean falls back to where the news has it, 1/s. */
 const YIELDS = 2.5;
+/** Feet higher above a wheel than this are not on it, m: that of a cart that drives by below turns without the bean. */
+const OFF = 0.5;
 /** The spring in the legs brings the body up to a new height at this rate, 1/s. */
 const RISES = 14;
 /** Going down no floor is faster than that, m/s. */
@@ -197,8 +199,8 @@ export class Ahead {
   /** Whoever leaves a cart at full speed does so in the picture at another place than in the news, and both would have to meet again: there the picture stays with the news. */
   private ride(m: Mirror, at: Vec, under: Floor | null, dt: number): void {
     const { bed } = this;
-    const on = under?.on;
-    const b = on?.con.live ? on.con.bodies.get(on.part.g) : undefined;
+    const on = this.treads(at, under);
+    const b = on?.con.bodies.get(on.part.g);
     const was = bed && m.cons.get(bed.con)?.bodies.get(bed.g);
     if (bed && was) {
       const p = add(was.p, rotate(was.q, bed.at));
@@ -210,13 +212,17 @@ export class Ahead {
     if (!b && under && this.stood) this.aboard = false;
     this.bed = on && b ? { con: on.con.id, g: on.part.g, at: rotate(qConj(b.q), sub(at, b.p)), p: at } : null;
   }
+  /** The part of a machine that the feet are on. */
+  private treads(at: Vec, under: Floor | null): Floor['on'] {
+    return under?.on?.con.live && (!isWheel(under.on.part.kind) || at.y - under.y < PLAYER_STAND + OFF) ? under.on : undefined;
+  }
   /** How far the bean in the news has come since the last picture on the floor it stands on, and how far that has carried it. */
   private since(m: Mirror, at: Vec, under: Floor | null): { moved: Vec; carried: Vec } {
     const { deck, last } = this;
     const body = deck && m.cons.get(deck.con)?.bodies.get(deck.g);
     const from = deck && body ? add(body.p, rotate(body.q, deck.at)) : last ?? at;
-    const on = under?.on;
-    const b = on?.con.live ? on.con.bodies.get(on.part.g) : undefined;
+    const on = this.treads(at, under);
+    const b = on?.con.bodies.get(on.part.g);
     this.deck = on && b ? { con: on.con.id, g: on.part.g, at: rotate(qConj(b.q), sub(at, b.p)) } : null;
     return { moved: sub(at, from), carried: last ? sub(from, last) : v3() };
   }
@@ -318,8 +324,9 @@ export class Ahead {
   }
   /** The floor at the next step; a ledge in front of the toes counts already, as it does for the legs. */
   private stair(m: Mirror, terrain: Terrain, at: Vec, dir: Vec, last: number): Floor | null {
-    const [here, toes] = [0, TOES].map((k) => floorAt(m, terrain, v3(at.x + dir.x * k, last + STEP_UP + 0.1, at.z + dir.z * k), STEP_UP + 0.7));
-    return here && toes && toes.y > here.y && toes.y - last < STEP_UP ? toes : here;
+    const high = last + STEP_UP + 0.1;
+    const [here, toes] = [0, TOES].map((k) => floorAt(m, terrain, v3(at.x + dir.x * k, high, at.z + dir.z * k), STEP_UP + 0.7));
+    return here && toes && toes.y > here.y && toes.y - last < STEP_UP && !covered(m, at.x + dir.x * TOES, at.z + dir.z * TOES, toes, high) ? toes : here;
   }
   /** A hop ends on the floor it comes down to, a little before the news of that is here. */
   private land(fly: Fly, to: Vec, floor: number | null, at: Vec, under: Floor | null, now: number): void {
