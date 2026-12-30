@@ -131,18 +131,19 @@ export class Ghosting {
     if (!held) return this.load(m, goods, got, mouth, asked);
     if (!flag) return { line: ['Máy có hàng rồi. Đợi bạn trong phố cắm xong cờ hiệu ở Đảo Băng.'] };
     const { cfg } = got.seat!;
-    if (cfg !== flag.cfg) return { sign: here('Đổi kênh ở đây', pilot), line: [`Cờ hiệu ở kênh ${flag.cfg}, máy đang nghe kênh ${cfg}. Nhìn vào bộ lái tự động, bấm `, ['G'], ` cho tới kênh ${flag.cfg}.`] };
+    const tune = (asked.touch ? ['chạm nút Kênh'] : ['bấm ', ['G']]) as Aid['line'];
+    if (cfg !== flag.cfg) return { sign: here('Đổi kênh ở đây', pilot), line: [`Cờ hiệu ở kênh ${flag.cfg}, máy đang nghe kênh ${cfg}. Nhìn vào bộ lái tự động, `, ...tune, ` cho tới kênh ${flag.cfg}.`] };
     // It takes the nearest one that it hears.
     const wrong = flags.filter((f) => f.cfg === cfg && f !== flag && flat(f.at, RING) > RING.r).find((f) => dist(f.at, pilot) < dist(flag.at, pilot));
-    if (wrong) return { sign: here('Cờ này gần hơn', wrong.at), line: ['Máy bay tới cờ hiệu gần nhất cùng kênh, là lá này. Tháo nó ra, hoặc nhìn vào nó bấm ', ['G'], ' cho sang kênh khác.'] };
-    if (!con.live) return { sign: here('Cho máy bay', pilot), line: ['Đủ cả rồi. Nhìn vào máy, bấm ', ['F'], ' là nó tự bay.'] };
+    if (wrong) return { sign: here('Cờ này gần hơn', wrong.at), line: ['Máy bay tới cờ hiệu gần nhất cùng kênh, là lá này. Tháo nó ra, hoặc nhìn vào nó rồi ', ...tune, ' cho sang kênh khác.'] };
+    if (!con.live) return { sign: here('Cho máy bay', pilot), line: ['Đủ cả rồi. Nhìn vào máy, ', ...(asked.touch ? ['chạm Thả cho chạy'] : ['bấm ', ['F']]) as Aid['line'], ' là nó tự bay.'] };
     const near = friends(m).find((p) => flat(p.track.p, RING) < SHY);
     if (near) return { line: [`${near.name} đang đứng gần vòng sáng ở Đảo Băng. Phải cách ${SHY} m thì khách mới nhận.`] };
     return { line: ['Máy tự tìm đường tới cờ hiệu. Đừng đi theo: không ai được đứng cách vòng sáng dưới ', `${SHY} m.`] };
   }
-  private load(m: Mirror, goods: readonly number[], { con }: Cart, mouth: Vec, { me }: Asked): Aid {
+  private load(m: Mirror, goods: readonly number[], { con }: Cart, mouth: Vec, { me, touch }: Asked): Aid {
     const carry = m.players.get(m.you)?.carry ?? 0;
-    if (goods.includes(carry)) return { sign: signAt('Đưa vào tay kẹp', mouth.x, mouth.y + 1.4, mouth.z), board: { con: con.id, load: new Set([carry]) }, line: ['Đứng sát máy, nhìn vào tay kẹp dưới bụng nó rồi bấm ', ['E'], '.', ...(con.live ? [' Máy đang chạy thì bấm ', ['F'], ' giữ lại đã.'] as Aid['line'] : [])] };
+    if (goods.includes(carry)) return { sign: signAt('Đưa vào tay kẹp', mouth.x, mouth.y + 1.4, mouth.z), board: { con: con.id, load: new Set([carry]) }, line: ['Đứng sát máy, nhìn vào tay kẹp dưới bụng nó rồi bấm ', ['E'], '.', ...(con.live ? [' Máy đang chạy thì ', ...(touch ? ['chạm Giữ lại để sửa'] : ['bấm ', ['F'], ' giữ lại']), ' đã.'] as Aid['line'] : [])] };
     const friend = friends(m).find((p) => goods.includes(p.carry));
     if (friend) return { line: [`${friend.name} đang ôm thùng hàng tới máy.`] };
     const it = goods.map((id) => m.items.get(id)?.track.p).filter((p): p is Vec => !!p && p.y > 1.4).sort((a, b) => flat(a, me!) - flat(b, me!))[0];

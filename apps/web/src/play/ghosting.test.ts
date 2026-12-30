@@ -11,6 +11,8 @@ import { Reach } from './reach';
 beforeAll(() => RAPIER.init());
 
 const RING = ZONES.frost;
+/** Keys that a phone has a button for with the same name everywhere. */
+const THUMBS = new Set(['E', 'B', 'Q', 'J', 'M', 'Tab']);
 function town(names?: string[]): Town {
   const t = townOf('ghost', (terrain) => new Ghosting(terrain), names);
   t.go(t.all[0], -70, 32);
@@ -91,6 +93,7 @@ test('ghost: whoever only follows the signs plants the flag, flies home, and sen
     'Ráp máy tự lái ở đây', 'Ôm thùng này', 'Đưa vào tay kẹp', 'Cho máy bay', expect.stringMatching(/^Máy tự tìm đường/),
   ]);
   expect(t.game.done).toContain('ghost');
+  expect([...t.all[0].keys].filter((k) => !THUMBS.has(k))).toEqual([]);
   t.h.game.world.dispose();
 }, 60000);
 
@@ -140,6 +143,7 @@ test('ghost: a flag beside the ring, on another channel, or nearer than the righ
   flag(t, an, -60, 44, 3);
   t.go(an, -70, 36);
   expect(an.next()!.sign!.text).toBe('Cờ này gần hơn');
+  expect([...an.keys].filter((k) => !THUMBS.has(k))).toEqual([]);
   t.h.game.world.dispose();
 }, 60000);
 

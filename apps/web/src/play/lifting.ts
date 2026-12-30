@@ -61,7 +61,7 @@ export class Lifting {
     this.store.ring = v3(core.x, core.y - 0.4, core.z);
     const aid = this.down.next(p, air, time, touch, [count], '');
     // Standing beside it with nothing in the clamp: first up.
-    return air < STANDS && !aid.sign ? { line: [count, 'Giữ ', ['Space'], ' để bay lên trước đã.'] } : aid;
+    return air < STANDS && !aid.sign ? { line: [count, ...(touch ? ['Giữ nút Lên'] : ['Giữ ', ['Space']]) as Aid['line'], ' để bay lên trước đã.'] } : aid;
   }
   /** What a friend of the pilot gets ready meanwhile. */
   private party(m: Mirror): Aid['line'] {

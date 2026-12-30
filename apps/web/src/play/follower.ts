@@ -16,6 +16,8 @@ export interface Follower {
   next: (dt?: number) => Aid | null;
   /** What it has been told off for. */
   told: string[];
+  /** Keys that the same words name on a phone: only some of them are a button there. */
+  keys: Set<string>;
 }
 export const flat = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.z - b.z);
 export const words = (a: Aid | null): string => a?.line.flat().join('') ?? '';
@@ -40,11 +42,15 @@ export function town(id: string, guide: (t: Terrain) => Guide, names = ['Đậu'
     const by = guide(w.terrain);
     const hold: Hold = { tool: { t: 'none' }, pulls: false };
     let now = 0;
+    const keys = new Set<string>();
     const next = (dt = 0.3): Aid | null => {
       hold.ride = bean.seat ? m.cons.get(bean.seat.c) : undefined;
-      return by.next(m, m.town!.orders.find((o) => o.id === id)?.items ?? [], (now += dt), { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, hold);
+      const say = (touch: boolean): Aid | null => by.next(m, m.town!.orders.find((o) => o.id === id)?.items ?? [], now, { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch }, hold);
+      now += dt;
+      for (const p of say(true)?.line ?? []) if (typeof p !== 'string') keys.add(p[0]);
+      return say(false);
     };
-    return { m, peer, bean, next, told };
+    return { m, peer, bean, next, told, keys };
   });
   const wait = (n = 20, each?: () => boolean): boolean => {
     for (let k = 0; k < n; k++) {

@@ -32,6 +32,8 @@ test('great: whoever only follows the signs brings up all three cores, one after
   const trip = (n: number): unknown[] => ['Bến Xưởng', 'Hạ xuống đây', 'Đảo Mây', 'Hạ xuống đây', expect.stringContaining(`Lõi ${n}/3. Đáp trong vòng sáng rồi`)];
   expect(plain).toEqual(['Ráp máy bay ở đây', 'Lên lái', ...trip(1), ...trip(2), ...trip(3)]);
   expect(t.game.done).toContain('great');
+  // What a phone says names only buttons that are there.
+  expect([...t.all[0].keys].filter((k) => !['E', 'B', 'Q', 'J', 'M'].includes(k))).toEqual([]);
   t.h.game.world.dispose();
 }, 60000);
 
