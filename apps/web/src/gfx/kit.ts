@@ -6,6 +6,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { PAINTS, type Quat, type Vec } from '@starlight/sim';
 import { tellTraits, traitsOf } from './material';
 import { LOW, type Sight } from './sight';
+import { Levels } from './thinner';
 
 /** Where a piece that moves lies while nothing does: place and turn on the thing it belongs to, and how much it is drawn out along its own Y. */
 export interface Rest {
@@ -105,8 +106,12 @@ export class Batch {
   /** It gives way as a pole does: thinner and thinner, as high as before. */
   slim = false;
   private wary = false;
-  /** The model itself, and the light one that casts its shadows: nobody can tell them apart, and a crowd costs a third fewer triangles. */
-  private readonly parts: readonly [SubMesh[], SubMesh[]] | null = null;
+  /** The model itself, with fewer triangles the farther away the nearest copy is. */
+  private readonly levels: Levels;
+  /** The light model that casts its shadows: nobody can tell them apart, and a crowd costs a third fewer triangles. */
+  private readonly dark: SubMesh[] | null = null;
+  /** The nearest copy, m, as if it had the size of the model. */
+  private near = 1e9;
 
   constructor(scene: Scene, model: Model, material: Material, shadows: boolean, light?: Model) {
     this.reach = model.reach ?? 1;
@@ -127,9 +132,10 @@ export class Batch {
     if (light) {
       const [n, k] = [model.pos.length / 3, model.idx.length];
       m.releaseSubMeshes();
-      this.parts = [[new SubMesh(0, 0, n, 0, k, m)], [new SubMesh(0, n, light.pos.length / 3, k, light.idx.length, m)]];
+      this.levels = new Levels(m, model, [new SubMesh(0, 0, n, 0, k, m)]);
+      this.dark = [new SubMesh(0, n, light.pos.length / 3, k, light.idx.length, m)];
       this.whole();
-    }
+    } else this.levels = new Levels(m, model, m.subMeshes);
     m.material = material;
     m.alwaysSelectAsActiveMesh = true;
     m.isPickable = false;
@@ -150,6 +156,7 @@ export class Batch {
   }
   begin(): void {
     this.n = 0;
+    this.near = 1e9;
     if (this.held && !this.sorting) this.held.length = 0;
   }
   /** Picks the copies of scenery that are in view now. */
@@ -158,7 +165,7 @@ export class Batch {
     if (!held || !sight) return;
     if (this.shy) this.wary = held.some((h) => sight.near(h.p, this.shy, this.slim));
     // While the eye is close to one of these the picture changes with every step of it.
-    if (this.seen === sight.turn && !wary && !this.wary) return;
+    if (this.seen === sight.turn && !wary && !this.wary) return this.fit();
     this.seen = sight.turn;
     this.sorting = true;
     this.begin();
@@ -188,13 +195,19 @@ export class Batch {
   shade(map: number): boolean {
     const n = this.upTo[map];
     if (n) this.mesh.thinInstanceCount = n;
-    if (this.parts) this.mesh.subMeshes = this.parts[1];
+    const { dark, levels } = this;
+    if (dark && dark[0].indexCount < levels.now[0].indexCount) this.mesh.subMeshes = dark;
     return n > 0;
   }
   /** Back to all copies of the model itself, once all shadow maps are drawn. */
   whole(): void {
     if (this.n) this.mesh.thinInstanceCount = this.n;
-    if (this.parts) this.mesh.subMeshes = this.parts[0];
+    this.mesh.subMeshes = this.levels.now;
+  }
+  /** As many triangles as the nearest copy needs. */
+  private fit(): void {
+    const { sight } = this;
+    if (this.n && sight?.thinner && this.levels.fit(sight.thinner, Math.max(0, this.near) * sight.dot)) this.mesh.subMeshes = this.levels.now;
   }
   /** Every copy of scenery, in view or not. */
   get copies(): readonly Readonly<Held>[] {
@@ -272,6 +285,7 @@ export class Batch {
     // A number of its own for every copy, from where it stands unless it is told; past 1 for what weather has worn for years.
     this.fx[k + 3] = (this.over.seed ?? Math.abs((p.x * 0.731 + p.z * 0.417) % 1)) * 0.999 + (this.old ? 1 : 0);
     if (this.cast) this.band[this.n] = this.sight!.band(p, this.reach * size, high);
+    if (this.sight) this.near = Math.min(this.near, this.sight.off(p, this.held !== null) / size - this.reach);
     this.n++;
   }
   end(): void {
@@ -290,5 +304,6 @@ export class Batch {
     m.thinInstanceCount = this.n;
     if (this.sent === this.cap) for (const k of ['matrix', 'iPaint', 'iFx']) m.thinInstanceBufferUpdated(k);
     this.sent = this.cap;
+    this.fit();
   }
 }

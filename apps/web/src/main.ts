@@ -5,7 +5,7 @@ import '@fontsource/baloo-2/700.css';
 import { faultLog } from '@starlight/net';
 import { Terrain } from '@starlight/sim';
 import { skyIsland } from './gfx/isle';
-import { isFree, landMesh, Plants, taken } from './gfx/land';
+import { isFree, Land, Plants, taken } from './gfx/land';
 import { readKit } from './gfx/pack';
 import { Falls } from './gfx/falls';
 import { Sea } from './gfx/sea';
@@ -53,7 +53,7 @@ async function boot(): Promise<void> {
   const kit = await readKit(file);
   await light(0.8);
   const terrain = new Terrain();
-  landMesh(stage.scene, terrain, stage.land.mat);
+  const land = new Land(stage.scene, terrain, stage.land.mat);
   skyIsland(stage.scene, stage.land.mat);
   const falls = new Falls(stage.scene, stage.air);
   const sea = new Sea(stage.scene, terrain, stage.air);
@@ -75,6 +75,7 @@ async function boot(): Promise<void> {
       stage.begin();
       app.frame(Math.min(0.1, stage.pace.step / 1000));
       falls.update(stage.camera.position, stage.sky.state);
+      land.fit(stage.sight);
       app.render();
       stage.pace.took = performance.now() - from;
     } catch (e) {

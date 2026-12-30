@@ -26,6 +26,7 @@ import { Prints } from './prints';
 import { lightShade } from './shade';
 import { Sight } from './sight';
 import { Smoke } from './smoke';
+import { Thinner } from './thinner';
 
 export type Tier = 'low' | 'mid' | 'high';
 interface Quality {
@@ -93,6 +94,7 @@ export class Stage {
       return requestAnimationFrame(next);
     } };
     lightShade();
+    this.sight.thinner = Thinner.start();
     const s = (this.scene = new Scene(this.engine));
     // The game reads the mouse itself. The scene would cancel every press, and without a locked pointer no click would come through.
     s.detachControl();
@@ -165,7 +167,7 @@ export class Stage {
     this.air.wet = this.camera.position.y < 0;
     // Colours fade a little in the dark, except the lanterns, which are far above grey.
     this.finish.colour = 1.2 - 0.14 * this.sky.state.night;
-    this.sight.update(this.camera, this.engine.getAspectRatio(this.camera), this.sky.light.direction);
+    this.sight.update(this.camera, this.engine.getAspectRatio(this.camera), this.sky.light.direction, this.engine.getRenderHeight());
   }
 
   lamps(spots: readonly LampSpot[]): void {
