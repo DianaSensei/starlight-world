@@ -120,15 +120,22 @@ if(vF.w>=1.&&vS.z<.05&&abs(vS.x-.82)>.006){float big=airGrain(vL*1.9+vF.w*17.);f
 
 /**
  * What a model has none of is left out of its shader: a card runs a long one more slowly even past the parts it skips. `KITROCK` is for the
- * faces of loose rocks, `KITLEAF` for leaves and grass, what the seasons do to them and the sun behind them, `KITGATE` for gates.
+ * faces of loose rocks, `KITLEAF` for leaves and grass, what the seasons do to them and the sun behind them, `KITGATE` for gates, `KITLIVE` for what
+ * sways, waves and swims, and for what is left out right before the eye.
  */
-type Trait = 'KITROCK' | 'KITLEAF' | 'KITGATE';
+type Trait = 'KITROCK' | 'KITLEAF' | 'KITGATE' | 'KITLIVE';
+/** How rough the surfaces are that `WAVE`, `DRIFT`, `SWIM` and the wind in the leaves know their corners by, a little wider than they ask. */
+const LIVE: readonly number[] = [0.82, 0.875, 0.785, 0.665, 0.2314, 0.2902];
 const traits = new WeakMap<AbstractMesh, ReadonlySet<Trait>>();
 /** `surf`: the surface of every corner; `withers`: the seasons change all of it. */
 export function traitsOf(surf: Float32Array, withers = false): Set<Trait> {
   const has = new Set<Trait>(withers ? ['KITLEAF'] : []);
-  for (let i = 0; i < surf.length && has.size < 2; i += 4) {
+  for (let i = 0; i < surf.length && has.size < 3; i += 4) {
     const rough = surf[i];
+    // Most corners have the surface of the one before.
+    if (i && rough === surf[i - 4] && surf[i + 2] === surf[i - 2] && surf[i + 3] === surf[i - 1]) continue;
+    // And the snow on the boughs of a pine, see `APART`.
+    if (LIVE.some((x) => Math.abs(rough - x) < 0.007) || (Math.abs(rough - 0.9) < 0.005 && Math.abs(surf[i + 3] - 0.74) < 0.007)) has.add('KITLIVE');
     if (rough > 0.96) has.add('KITROCK');
     else if (surf[i + 2] < 0.05 && (Math.abs(rough - 0.82) < 0.006 || Math.abs(rough - 0.785) < 0.004)) has.add('KITLEAF');
   }
@@ -147,7 +154,7 @@ class KitPlugin extends SurfacePlugin {
   readonly see = { x: 0, y: 0, z: 0, k: 0 };
   /** `parts`: for what is in the way of the lens, parts of machines and houses, and nothing else. */
   constructor(m: PBRMaterial, surf: Surfaces | null, private readonly parts = false) {
-    super(m, 'Kit', surf, { KITWORN: false, KITROCK: true, KITLEAF: true, KITGATE: false, KITSEE: false });
+    super(m, 'Kit', surf, { KITWORN: false, KITROCK: true, KITLEAF: true, KITGATE: false, KITLIVE: true, KITSEE: false });
     this.detail = !!surf;
     this._enable(true);
   }
@@ -162,6 +169,7 @@ class KitPlugin extends SurfacePlugin {
     d.KITROCK = !this.parts && (has?.has('KITROCK') ?? true);
     d.KITLEAF = this.parts || (has?.has('KITLEAF') ?? true);
     d.KITGATE = has?.has('KITGATE') ?? false;
+    d.KITLIVE = this.parts || (has?.has('KITLIVE') ?? true);
     d.KITSEE = this.parts;
   }
   getClassName(): string {
@@ -183,7 +191,7 @@ class KitPlugin extends SurfacePlugin {
     if (type === 'vertex')
       return {
         CUSTOM_VERTEX_DEFINITIONS: `attribute vec3 kCol;attribute vec4 kSurf;attribute vec4 iPaint;attribute vec4 iFx;${vary}`,
-        CUSTOM_VERTEX_UPDATE_WORLDPOS: 'if(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=(.018+.012*sin(ft*.31+fw.x*.05))*(1.+1.6*airWet.z);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE + DRIFT + SWIM + APART + NEARS,
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: '\n#ifdef KITLIVE\nif(abs(kSurf.x-.82)<.006&&kSurf.z<.05){vec3 fw=worldPos.xyz;float ft=kitEnv.y;float fa=(.018+.012*sin(ft*.31+fw.x*.05))*(1.+1.6*airWet.z);worldPos.xyz+=vec3(sin(ft*1.9+fw.x*2.3+fw.y*1.7),.6*sin(ft*2.6+fw.z*2.9),sin(ft*2.2+fw.z*2.1+fw.y*1.3))*fa*clamp(position.y*1.4,0.,1.);}' + WAVE + DRIFT + SWIM + APART + '\n#endif\n' + NEARS,
         CUSTOM_VERTEX_MAIN_END: 'vK=kCol;vS=kSurf;vP=iPaint;vF=iFx;vL=position;vNL=normal;',
       };
     // Grain, pores and weave lie in the space of the model and follow its faces; wood tells its long axis by its roughness.
